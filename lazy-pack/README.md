@@ -1,6 +1,6 @@
 # Codex 懶人包總目錄
 
-> 版本：2026-05-21 可自行安裝版
+> 版本：2026-05-24 可自行安裝版
 > 用途：讓下載者從零開始設定 Codex App、全域 skills、plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；`{{...}}` 佔位符必須替換成下載者自己的路徑、帳號與 project ID。
 
@@ -64,15 +64,28 @@
 14. [[14-Social-Cards-圖卡-Skill-安裝]]
 15. [[15-Landing-Page-Skill-安裝]]
 16. [[16-Codex-全域-Skills-跨裝置同步]]
+17. [[17-RightProblem-Coach-Skill-安裝]]
+18. [[18-Document-to-Markdown-Skill-安裝]]
 
 ## 全域 Skills 安裝總表
 
-可直接複製成 Codex 全域 skill 的套件放在 `lazy-pack/skills/`。安裝方式一致：
+全域 skill 的完整內容已內嵌在對應的有序號懶人包文件中，不再另外提供獨立的 `skills/` 子目錄。安裝時請打開對應編號文件，使用文末「內建 Skill 完整安裝內容」。
 
-```bash
-mkdir -p "{{CODEX_HOME}}/skills/<skill-name>"
-rsync -a --delete "{{SETUP_REPO}}/lazy-pack/skills/<skill-name>/" "{{CODEX_HOME}}/skills/<skill-name>/"
-test -f "{{CODEX_HOME}}/skills/<skill-name>/SKILL.md" && echo "<skill-name> installed"
+```text
+01：基礎 plugins / connectors 檢查，例如 Notion plugin；PDF / Playwright 只做系統或 plugin 能力確認，不重複安裝全域 skill
+02：MCP / 外部工具 / CLI 連線，例如 Firecrawl、Filesystem、Playwright MCP、heptabase-cli
+05：secondbrain-research-digest
+07：notebooklm-architecture、presentation-workflow、visual-note-generator
+09：arry-assistant
+10：project-init-sync、startup-sync、shutdown-sync
+11：codex-skill-creator
+12：tool-integration-workflow
+13：brainstorm
+14：social-cards
+15：landing-page
+16：cross-device-sync
+17：rightproblem-coach
+18：doc-to-md
 ```
 
 路徑邊界固定如下：
@@ -80,7 +93,7 @@ test -f "{{CODEX_HOME}}/skills/<skill-name>/SKILL.md" && echo "<skill-name> inst
 | 類型 | 正式位置 | 用途 |
 | --- | --- | --- |
 | Codex 全域 skills | `{{CODEX_HOME}}/skills`；若跨裝置同步，才 symlink 到 `{{SYNC_ROOT}}/skills` | 需要被 Codex App 全域觸發的 skills |
-| LazyPack 可攜化副本 | `{{SETUP_REPO}}/lazy-pack/skills` | 供複製、安裝、版本化的全域 skills 套件 |
+| LazyPack 自含式安裝文件 | `{{SETUP_REPO}}/lazy-pack/01...18.md` | 每個序號文件內嵌對應全域 skill 的完整安裝內容 |
 | Arry/個人助手全域入口 | `{{CODEX_HOME}}/skills/{{ASSISTANT_SKILL_NAME}}` | 每次專案初始化都要帶入，用來讀取個人助手資料層並協助判斷 skill 歸屬 |
 | 個人助手跨專案記憶 | `{{ASSISTANT_ROOT}}/memory` | 個人偏好、踩坑、跨專案可重用決策 |
 | 個人助手跨專案 workflow | `{{ASSISTANT_ROOT}}/workflows` | 尚未升級成全域 skill 的 workflow 草稿 |
@@ -90,8 +103,10 @@ test -f "{{CODEX_HOME}}/skills/<skill-name>/SKILL.md" && echo "<skill-name> inst
 
 任何新建或修改的 skill 都要做成可攜式版本：
 
-- 全域 skill：同步 `{{CODEX_HOME}}/skills/<skill-name>`、`{{SETUP_REPO}}/lazy-pack/skills/<skill-name>` 與 Obsidian 全域 Skills 索引。
+- 全域 skill：同步 `{{CODEX_HOME}}/skills/<skill-name>`、對應序號懶人包文件的內嵌安裝內容，與 Obsidian 全域 Skills 索引。
 - 專案 skill：放在 `<project-root>/000_Agent/skills/<skill-name>`，保留完整 `SKILL.md`、references、scripts、assets；若該專案使用 Git，這個資料夾應跟著專案版本化。
+
+每個有序號的懶人包文件都應自含需要安裝的 `SKILL.md`、`references/`、`scripts/`、`templates/`、`assets/`、`agents/` 或 package 檔內容。`node_modules/` 這類可重建相依套件不內嵌，改由安裝者在自己的電腦重建。
 
 建議安裝順序：
 
@@ -106,9 +121,13 @@ test -f "{{CODEX_HOME}}/skills/<skill-name>/SKILL.md" && echo "<skill-name> inst
 | 7 | `tool-integration-workflow` | [[12-外部工具整合工作流]] | 可直接安裝 |
 | 8 | `brainstorm` | [[13-Brainstorm-規劃模式]] | 可直接安裝 |
 | 9 | `cross-device-sync` | [[16-Codex-全域-Skills-跨裝置同步]] | 需設定 `{{SYNC_ROOT}}` |
-| 10 | `pdf`, `playwright` | `lazy-pack/skills/README.md` | 可直接安裝；PDF 需 Poppler/Python 依賴，Playwright 需 Node/npm |
-| 11 | `landing-page` | [[15-Landing-Page-Skill-安裝]] | 可直接安裝；fallback 設計規則內建，UUPM 為選用 |
-| 12 | 其他內容製作類 skills | `lazy-pack/skills/README.md` | 視需求安裝 |
+| 10 | `heptabase-cli` | [[02-Codex-MCP-Essentials]] | 外部 CLI 連線類，需 Heptabase desktop app 與 CLI |
+| 11 | Notion plugin | [[01-Codex-必裝-Skills-與-Plugins]] | 使用 Codex plugin / connector；不要建立自訂全域 skill |
+| 12 | PDF / Playwright 能力 | [[01-Codex-必裝-Skills-與-Plugins]] / [[02-Codex-MCP-Essentials]] | 使用系統/plugin/MCP 能力；不要重複安裝全域 `pdf` 或 `playwright` skill |
+| 13 | `rightproblem-coach` | [[17-RightProblem-Coach-Skill-安裝]] | 可直接安裝；包含問題規格書模板、HC 指南與分析框架 |
+| 14 | `doc-to-md` | [[18-Document-to-Markdown-Skill-安裝]] | 可直接安裝；包含轉檔腳本、相依套件清單與使用說明 |
+| 15 | `landing-page` | [[15-Landing-Page-Skill-安裝]] | 可直接安裝；fallback 設計規則內建，UUPM 為選用 |
+| 16 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
 
 ## 共用前置條件
 
@@ -156,3 +175,6 @@ rg -n "<舊使用者名稱>|<舊 GitHub 帳號>|<舊 Firebase project id>|<舊�
 - Social Cards 圖卡 skill 以 [[14-Social-Cards-圖卡-Skill-安裝]] 為準。
 - Landing Page skill 以 [[15-Landing-Page-Skill-安裝]] 為準。
 - Codex 全域 skills 跨裝置同步以 [[16-Codex-全域-Skills-跨裝置同步]] 為準。
+- RightProblem Coach skill 以 [[17-RightProblem-Coach-Skill-安裝]] 為準。
+- Document to Markdown skill 以 [[18-Document-to-Markdown-Skill-安裝]] 為準。
+- 2026-05-24 起，有序號的懶人包文件本身內嵌對應全域 skill 的完整安裝內容；別人拿到本懶人包後，不需要另外取得原作者本機的 `{{HOME}}/.codex/skills` 目錄，也不需要 `對應序號文件的內嵌 Skill 區塊：` 子目錄。
