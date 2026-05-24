@@ -9,7 +9,7 @@
 - 初次同步日期：2026-05-10。
 - 原始來源包：`rightproblem-coach_v2.0_20260309_1500.zip`。
 - 2026-05-24 重新核對來源包內容：包含 `SKILL.md`、`references/analysis-framework.md`、`references/hc-guide.md`、`references/template.html`；`__MACOSX/` 與 `.DS_Store` 為 macOS 壓縮附帶檔，不納入安裝內容。
-- Codex 全域 skill：`{{HOME}}/.codex/skills/rightproblem-coach/SKILL.md`。
+- Codex 全域 skill：`{{CODEX_HOME}}/skills/rightproblem-coach/SKILL.md`。
 - Obsidian 全域索引已記錄用途：用 #問對問題 將模糊問題轉成 9 大區塊問題規格書 HTML。
 
 ## 這版和來源工具文件的差異
@@ -23,7 +23,7 @@
 
 ## 安裝方式
 
-使用本文文末「內建 Skill 完整安裝內容」。執行前先把 `{{CODEX_HOME}}` 替換成自己的 Codex 設定資料夾，例如 `/Users/alex/.codex`。
+使用本文文末「內建 Skill 完整安裝內容」。執行前先把 `{{CODEX_HOME}}` 替換成自己的 Codex 設定資料夾，例如 `{{CODEX_HOME}}`。
 
 安裝後開新 Codex 對話或重啟 Codex App，讓 skill metadata 重新載入。
 
@@ -93,7 +93,7 @@ RightProblem Coach 可以提出結構化判斷，但不應假裝已經知道所�
 
 本節會安裝：`rightproblem-coach`。
 
-使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請先把 `{{CODEX_HOME}}` 替換成自己的 Codex 設定資料夾，例如 `/Users/alex/.codex`。
+使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請先把 `{{CODEX_HOME}}` 替換成自己的 Codex 設定資料夾，例如 `{{CODEX_HOME}}`。
 
 ```bash
 set -e

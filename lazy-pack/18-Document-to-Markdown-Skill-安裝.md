@@ -11,7 +11,7 @@
 - 重新提供並核對的完整安裝包：`doc-to-md-安裝包_v1.4.6.zip`。
 - 完整安裝包外層包含：`README.md`、`USAGE.md`、`install.sh`、`install.bat`、`skill.zip`。
 - 後續補齊：`installer-readme.md`、`full-usage.md`、`install.sh`、`install.bat`。
-- Codex 全域 skill：`{{HOME}}/.codex/skills/doc-to-md/SKILL.md`。
+- Codex 全域 skill：`{{CODEX_HOME}}/skills/doc-to-md/SKILL.md`。
 - Obsidian 全域索引已記錄用途：將 PDF、EPUB、TXT 轉成帶 YAML frontmatter 與章節摘要 callout 的 Markdown，支援簡轉繁。
 
 ## 這版和來源工具文件的差異
@@ -27,7 +27,7 @@
 
 Document to MD 有兩層安裝，兩層都要完成：
 
-1. **Codex Skill 安裝**：使用本文文末「內建 Skill 完整安裝內容」。執行前先把 `{{CODEX_HOME}}` 替換成自己的 Codex 設定資料夾，例如 `/Users/alex/.codex`。
+1. **Codex Skill 安裝**：使用本文文末「內建 Skill 完整安裝內容」。執行前先把 `{{CODEX_HOME}}` 替換成自己的 Codex 設定資料夾，例如 `{{CODEX_HOME}}`。
 2. **本機 Python 轉換器安裝**：安裝 Skill 後，再執行 skill 內的 `scripts/install.sh` 或 `scripts/install.bat`。這一步會在使用者電腦建立 `~/.doc-to-md/` 或 `%USERPROFILE%\.doc-to-md\`，建立 Python venv，安裝 PDF / EPUB / TXT 轉換需要的套件，並建立 `doc-to-md` 啟動器。
 
 ### Mac / Linux：外部終端機安裝 Python 轉換器
@@ -127,7 +127,7 @@ Codex 的文件 / PDF 系統能力可用於解析或視覺 QA；`doc-to-md` 是�
 
 ### 5. 舊來源文件殘留 Claude 路徑
 
-部分 reference 內可能保留 `~/.claude/skills/...` 作為來源範例。正式安裝與使用請以 `{{CODEX_HOME}}/skills/doc-to-md/` 與本文指令為準。
+部分 reference 內可能保留 `{{CODEX_HOME}}/skills/...` 作為來源範例。正式安裝與使用請以 `{{CODEX_HOME}}/skills/doc-to-md/` 與本文指令為準。
 
 ## 最終檢查清單
 
@@ -144,7 +144,7 @@ Codex 的文件 / PDF 系統能力可用於解析或視覺 QA；`doc-to-md` 是�
 
 本節會安裝：`doc-to-md`。
 
-使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請先把 `{{CODEX_HOME}}` 替換成自己的 Codex 設定資料夾，例如 `/Users/alex/.codex`。
+使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請先把 `{{CODEX_HOME}}` 替換成自己的 Codex 設定資料夾，例如 `{{CODEX_HOME}}`。
 
 ```bash
 set -e
@@ -401,7 +401,7 @@ Phase 1 的輸出本身就是完整的 Markdown 知識庫，只是沒有摘要�
 
 **Mac：**
 ```
-幫我把這個 PDF 轉成 Markdown：/Users/你的名字/Desktop/書名.pdf
+幫我把這個 PDF 轉成 Markdown：{{HOME}}/Desktop/書名.pdf
 ```
 
 **Windows：**
@@ -434,7 +434,7 @@ Windows：
 
 **Step 2**：把轉好的 .md 檔案路徑給 Claude
 ```
-幫我為這個 Markdown 填寫章節摘要：/Users/xxx/Desktop/作者_書名_知識庫.md
+幫我為這個 Markdown 填寫章節摘要：{{HOME}}/Desktop/作者_書名_知識庫.md
 ```
 
 ### 方式 C：純本地使用（完全不花 token）
@@ -576,7 +576,7 @@ cat > "{{CODEX_HOME}}/skills/doc-to-md/references/installer-readme.md" <<'CODEX_
 在 Terminal 中輸入 `bash `（注意 bash 後面有一個空格），然後**把 `install.sh` 檔案拖進 Terminal 視窗**，按 Enter：
 
 ```
-bash /Users/你的名字/Downloads/doc-to-md-安裝包/install.sh
+bash {{CODEX_HOME}}/skills/doc-to-md/scripts/install.sh
 ```
 
 > 不用手動打路徑！直接從 Finder 拖檔案進 Terminal 就好。
@@ -617,7 +617,7 @@ bash /Users/你的名字/Downloads/doc-to-md-安裝包/install.sh
 
 **Mac：**
 ```
-幫我把這個 PDF 轉成 Markdown：/Users/你的名字/Desktop/書名.pdf
+幫我把這個 PDF 轉成 Markdown：{{HOME}}/Desktop/書名.pdf
 ```
 
 **Windows：**
@@ -750,7 +750,7 @@ python3 -m venv doc-env
 source doc-env/bin/activate        # macOS/Linux
 # doc-env\Scripts\activate.bat     # Windows
 pip install PyMuPDF ebooklib beautifulsoup4 chardet opencc-python-reimplemented lxml
-python3 ~/.claude/skills/doc-to-md/scripts/doc_to_md.py book.pdf
+python3 {{CODEX_HOME}}/skills/doc-to-md/scripts/doc_to_md.py book.pdf
 ```
 
 ---
@@ -759,27 +759,27 @@ python3 ~/.claude/skills/doc-to-md/scripts/doc_to_md.py book.pdf
 
 ### Basic PDF conversion
 ```bash
-python3 ~/.claude/skills/doc-to-md/scripts/doc_to_md.py "Atomic Habits.pdf"
+python3 {{CODEX_HOME}}/skills/doc-to-md/scripts/doc_to_md.py "Atomic Habits.pdf"
 # Output: Atomic_Habits_知識庫.md  (same folder)
 ```
 
 ### PDF to specific output folder
 ```bash
-python3 ~/.claude/skills/doc-to-md/scripts/doc_to_md.py \
+python3 {{CODEX_HOME}}/skills/doc-to-md/scripts/doc_to_md.py \
   "第一性原理.pdf" \
   -o ~/Documents/Obsidian/original/ebook/
 ```
 
 ### EPUB book
 ```bash
-python3 ~/.claude/skills/doc-to-md/scripts/doc_to_md.py \
+python3 {{CODEX_HOME}}/skills/doc-to-md/scripts/doc_to_md.py \
   --auto "deep_work.epub" \
   -o ~/Documents/output/
 ```
 
 ### TXT transcript (no Chinese conversion)
 ```bash
-python3 ~/.claude/skills/doc-to-md/scripts/doc_to_md.py \
+python3 {{CODEX_HOME}}/skills/doc-to-md/scripts/doc_to_md.py \
   --auto "lecture_transcript.txt" \
   --no-convert-chinese \
   -o ~/Documents/output/

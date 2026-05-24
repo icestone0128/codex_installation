@@ -1,11 +1,11 @@
 # 14-Social-Cards-圖卡-Skill-安裝
 
-> 2026-05-24 更新：本文件已改為自含式 Skill 安裝文件。請使用文末「內建 Skill 完整安裝內容」，不要再依賴舊版 `對應序號文件的內嵌 Skill 區塊：` 子目錄。
+> 2026-05-24 更新：本文件已改為自含式 Skill 安裝文件。請使用文末「內建 Skill 完整安裝內容」，不需要額外的舊版獨立 skills 子目錄。
 
 
 > 版本：2026-05-21 Codex App 版
 > 用途：把 Raymond Hou / 雷蒙的 `skills/social-cards` 來源工具 安裝劇本，轉成可直接安裝到 Codex App 的全域 Skill。
-> 成品：下載者可把本懶人包內的 `對應序號文件的內嵌 Skill 區塊：social-cards/` 複製到自己的 `{{CODEX_HOME}}/skills/social-cards/`，再安裝 Playwright 依賴後使用。
+> 成品：下載者可直接使用本文文末「內建 Skill 完整安裝內容」建立 `{{CODEX_HOME}}/skills/social-cards/`，再安裝 Playwright 依賴後使用。
 
 ## 來源與授權
 
@@ -35,7 +35,7 @@
 
 ```bash
 mkdir -p "{{CODEX_HOME}}/skills/social-cards"
-# 舊版 對應序號文件的內嵌 Skill 區塊 複製指令已取消；請使用文末「內建 Skill 完整安裝內容」。
+# 請使用本文文末「內建 Skill 完整安裝內容」；不需要額外複製舊版獨立 skills 子目錄。
 cd "{{CODEX_HOME}}/skills/social-cards"
 NPM_CONFIG_CACHE=/private/tmp/npm-cache npm install
 NPM_CONFIG_CACHE=/private/tmp/npm-cache PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium
@@ -192,9 +192,9 @@ Codex App 不一定會在同一個對話立刻載入新的 skill metadata。安�
 
 ## 內建 Skill 完整安裝內容
 
-本節取代舊版 `對應序號文件的內嵌 Skill 區塊：` 子目錄。這個序號項目會安裝：`social-cards`。
+本節是自含式安裝區塊。這個序號項目會安裝：`social-cards`。
 
-使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請先把 `{{CODEX_HOME}}` 替換成自己的 Codex 設定資料夾，例如 `/Users/alex/.codex`。
+使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請先把 `{{CODEX_HOME}}` 替換成自己的 Codex 設定資料夾，例如 `{{CODEX_HOME}}`。
 
 ```bash
 set -e
@@ -1244,7 +1244,7 @@ This skill adapts the third-party `skills/social-cards` package from:
 
 ## Codex Conversion
 
-- Target Codex global skill path: `{{HOME}}/.codex/skills/social-cards`.
+- Target Codex global skill path: `{{CODEX_HOME}}/skills/social-cards`.
 - Project-local option: if this card workflow is only for one project, use `<project-root>/000_Agent/skills/social-cards` instead and keep it as that project's portable skill package.
 - Display name requested by user: Social Cards.
 - Previous temporary package path: `codex_installation/converted-skills/cards`（已清理）。
@@ -1258,7 +1258,7 @@ This skill adapts the third-party `skills/social-cards` package from:
 
 | Source instruction | Codex-compatible result |
 |---|---|
-| Install into Claude global skills path | Installed into `{{HOME}}/.codex/skills/social-cards` |
+| Install into Claude global skills path | Installed into `{{CODEX_HOME}}/skills/social-cards` |
 | Install into `000_Agent/skills` | Valid only for a project-local or assistant-local workflow; do not symlink it into global skills |
 | Rename install folder to `cards` | Renamed to `social-cards`; display name is Social Cards |
 | Use `/cards` as a slash command | Kept `/cards` as a trigger phrase only; Codex uses skill metadata |

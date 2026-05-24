@@ -11,24 +11,25 @@
 | 變數 | 說明 | 範例 |
 | --- | --- | --- |
 | `{{USER_NAME}}` | 你的系統使用者名稱 | `alex` |
-| `{{HOME}}` | 使用者家目錄 | `/Users/alex` |
-| `{{CODEX_HOME}}` | Codex 設定資料夾 | `/Users/alex/.codex` |
-| `{{CODEX_CONFIG}}` | Codex MCP 設定檔 | `/Users/alex/.codex/config.toml` |
-| `{{WORK_ROOT}}` | 專案工作根目錄 | `/Users/alex/Projects` 或 Google Drive 內的工作資料夾 |
+| `{{HOME}}` | 使用者家目錄 | 你的 home folder |
+| `{{CODEX_HOME}}` | Codex 設定資料夾 | `{{HOME}}/.codex` |
+| `{{CODEX_CONFIG}}` | Codex MCP 設定檔 | `{{CODEX_HOME}}/config.toml` |
+| `{{WORK_ROOT}}` | 專案工作根目錄 | `{{HOME}}/Projects` 或雲端硬碟內的工作資料夾 |
+| `{{PROJECT_ROOT}}` | 目前要操作的單一專案資料夾 | `{{WORK_ROOT}}/my-project` |
 | `{{SETUP_REPO}}` | 這份懶人包所在專案 | `{{WORK_ROOT}}/codex_installation` |
 | `{{SYNC_ROOT}}` | Codex symlink 雲端同步母資料夾 | Google Drive / iCloud / Dropbox 內的 `codex_symlink` |
-| `{{BACKUP_ROOT}}` | 本機備份位置 | `/Users/alex` |
-| `{{OBSIDIAN_VAULT}}` | Obsidian vault 絕對路徑 | `/Users/alex/Obsidian/secondbrain` |
+| `{{BACKUP_ROOT}}` | 本機備份位置 | `{{HOME}}` |
+| `{{OBSIDIAN_VAULT}}` | Obsidian vault 絕對路徑 | `{{HOME}}/Obsidian/secondbrain` |
 | `{{OBSIDIAN_PROJECTS}}` | Obsidian 專案庫資料夾 | `{{OBSIDIAN_VAULT}}/專案庫` |
-| `{{NOTEBOOKLM_OUTPUT}}` | NotebookLM 成品下載整理資料夾 | `/Users/alex/Documents/NotebookLM` |
-| `{{NOTEBOOKLM_MCP_COMMAND}}` | NotebookLM MCP 可執行檔 | `/Users/alex/.local/bin/notebooklm-mcp` |
+| `{{NOTEBOOKLM_OUTPUT}}` | NotebookLM 成品下載整理資料夾 | `{{HOME}}/Documents/NotebookLM` |
+| `{{NOTEBOOKLM_MCP_COMMAND}}` | NotebookLM MCP 可執行檔 | `{{HOME}}/.local/bin/notebooklm-mcp` |
 | `{{GITHUB_USER}}` | GitHub 帳號 | `alex-dev` |
 | `{{GITHUB_EMAIL}}` | Git commit email | `123456+alex-dev@users.noreply.github.com` |
 | `{{REPO_NAME}}` | GitHub repo 名稱 | `my-project` |
 | `{{GOOGLE_ACCOUNT}}` | Google 帳號 | `alex@example.com` |
 | `{{FIREBASE_PROJECT_ID}}` | Firebase 專案 ID | `my-project-12345` |
 | `{{FIRECRAWL_API_KEY}}` | Firecrawl API key | 只放在本機設定，不寫進 repo |
-| `{{FILESYSTEM_ALLOWED_DIR}}` | Filesystem MCP 最小授權資料夾 | `/Users/alex/Documents` |
+| `{{FILESYSTEM_ALLOWED_DIR}}` | Filesystem MCP 最小授權資料夾 | `{{HOME}}/Documents` |
 | `{{MCPVAULT_COMMAND}}` | Obsidian MCP 可執行檔 | `/opt/homebrew/bin/mcpvault` |
 | `{{ASSISTANT_NAME}}` | 個人助手名稱 | `我的助手` |
 | `{{ASSISTANT_SKILL_NAME}}` | 個人助手 skill 名稱 | `my-assistant` |
@@ -177,4 +178,4 @@ rg -n "<舊使用者名稱>|<舊 GitHub 帳號>|<舊 Firebase project id>|<舊�
 - Codex 全域 skills 跨裝置同步以 [[16-Codex-全域-Skills-跨裝置同步]] 為準。
 - RightProblem Coach skill 以 [[17-RightProblem-Coach-Skill-安裝]] 為準。
 - Document to Markdown skill 以 [[18-Document-to-Markdown-Skill-安裝]] 為準。
-- 2026-05-24 起，有序號的懶人包文件本身內嵌對應全域 skill 的完整安裝內容；別人拿到本懶人包後，不需要另外取得原作者本機的 `{{HOME}}/.codex/skills` 目錄，也不需要 `對應序號文件的內嵌 Skill 區塊：` 子目錄。
+- 2026-05-24 起，有序號的懶人包文件本身內嵌對應全域 skill 的完整安裝內容；別人拿到本懶人包後，不需要另外取得原作者本機的 `{{CODEX_HOME}}/skills` 目錄，也不需要 舊版獨立 skills 子目錄。
