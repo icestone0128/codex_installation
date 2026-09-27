@@ -16,6 +16,8 @@
 1. 10/4（日）的排程執行後，確認 Item 34 下載若再被中斷能自動續傳（9/27 已用限速模擬驗證過一次）。
 2. 做影片前先用小樣本驗證 FFmpeg 9 的字幕燒錄、`loudnorm` 與 `sidechaincompress`；本輪只確認版本可執行，沒有實際渲染。
 3. 視需要把 `doc-to-md`、`vlm-to-md` 兩個仍使用系統 Python 3.9.6 的 runtime 改到共用 3.12 環境重建。
+4. 下次開 Codex App 時，檢查「私人 skill 每週版本檢查」排程（實際名稱見 Obsidian 駕駛艙 2026-09-27 紀錄）的 prompt 是否仍有第 9 條「工作目錄 `codex_installation` 只是執行位置，不得寫入其 HANDOFF／repo 檔案／駕駛艙」。該條是 2026-09-27 直接改設定檔加入的，Codex App 可能以記憶中的舊版覆蓋；若不見了，從 `codex_symlink/backups/` 的 `*.automation.toml.bak.20260927-102322` 對照補回。
+5. 該排程的工作目錄仍綁在本 repo（綁定 Codex 專案 ID，貿然改可能讓排程失效），目前只靠規則擋住寫入。想徹底隔離時，在 Codex App 的排程設定裡把它移到私人專案或非 repo 目錄。
 
 ## Blockers
 
