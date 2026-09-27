@@ -105,16 +105,41 @@ install_auto_editor() {
 
   read -r url digest tag < <(github_latest_asset "WyattBlue/auto-editor" "$asset")
   log "Auto-Editor latest release: $tag"
+  target="$PYTHON_TOOLS_HOME/bin/auto-editor"
+  # The installed binary is the release asset itself, so a matching digest means it is current.
+  if [ -f "$target" ] && [ "$(sha256_of "$target")" = "$digest" ]; then
+    log "Auto-Editor $tag already installed; skipping download"
+    return
+  fi
   temp_dir="$(mktemp -d)"
   archive="$temp_dir/$asset"
-  curl --http1.1 -fL --retry 5 --retry-delay 2 "$url" -o "$archive"
-  if command -v shasum >/dev/null 2>&1; then
-    printf '%s  %s\n' "$digest" "$archive" | shasum -a 256 -c -
-  else
-    printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
+  # Slow or flaky mirrors reset the connection mid-transfer; resume instead of starting over.
+  attempt=1
+  until curl --http1.1 -fL --retry 5 --retry-delay 2 --retry-all-errors -C - "$url" -o "$archive"; do
+    if [ "$attempt" -ge 5 ]; then
+      rm -rf "$temp_dir"
+      log "Auto-Editor download failed after $attempt attempts"
+      return 1
+    fi
+    attempt=$((attempt + 1))
+    log "Auto-Editor download interrupted; resuming (attempt $attempt)"
+    sleep 5
+  done
+  if [ "$(sha256_of "$archive")" != "$digest" ]; then
+    rm -rf "$temp_dir"
+    log "Auto-Editor SHA-256 mismatch; refusing to install"
+    return 1
   fi
-  install -m 755 "$archive" "$PYTHON_TOOLS_HOME/bin/auto-editor"
+  install -m 755 "$archive" "$target"
   rm -rf "$temp_dir"
+}
+
+sha256_of() {
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | awk '{print $1}'
+  else
+    sha256sum "$1" | awk '{print $1}'
+  fi
 }
 
 if [ "$INSTALL_AUTO_EDITOR" = "1" ]; then
