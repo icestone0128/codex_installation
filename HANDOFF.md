@@ -10,14 +10,16 @@
 - npm 12 起預設封鎖相依套件的 install scripts（`netlify-cli`、`esbuild`、`sharp` 會裝不完整）。`weekly-update-check.sh` 的 npm 區段改帶 `--allow-scripts` 並列出仍被擋的套件；全域 skill `netlify-deploy` 同步補上安裝指令與 Node 需求（以 npm 當前宣告的 `^22.22.2 || ^24.15.0 || >=26` 為準）。LazyPack Item 08（firebase-tools：`protobufjs,re2`）、16（gemini-cli）、28、46（wrangler）的 `npm install -g` 也都帶上對應 `--allow-scripts`（`abace64`）。
 - 修掉 Item 34 安裝器兩個既有 bug：`uv venv` 未加 `--allow-existing` 導致重跑必失敗；bash 3.2 在 `set -u` 下展開空陣列報 unbound。修好後共用 venv 套件才首次真正更新（auto-editor 31.6.0、groq 1.7.0、elevenlabs 2.68.0、yt-dlp 2026.8.19）。
 - 2026-09-27 第一次每週排程更新已自動執行（不再卡權限提示）：14 個 formula、claude-code／codex／macwhisper 三個 cask、5 個 npm 全域套件、nlm 0.12.0（上游 repo 改名為 `jacob-bd/gemini-notebook-mcp-cli`）。唯一失敗是 Item 34 下載 Auto-Editor 時連線被重設；安裝器改為雜湊相同就跳過、中斷時 `curl -C -` 續傳最多 5 次（`2a1b69b`），重跑成功並補裝 LibreOffice（`soffice` 可用）。
+- 2026-09-29 雲端 session 寫好「voice-reply 加入 Breeze Blue 路線」草稿，放在 `100_Todo/breeze-blue-voice-reply/`（完整 package、`voice-reply-breeze.patch`、套用步驟 README）。只用 Breeze Blue 免費雲端 API 的**公開聲音庫**；克隆自己的聲音一律走本機 VoxCPM2（Item 32）。主版本 `codex_symlink/skills/voice-reply`、LazyPack Item 37 與 Obsidian 都**尚未**更新。草稿只在 `claude/eloquent-shannon-nezmup` 分支，尚未併入 `main`。
 
 ## Next action
 
-1. 10/4（日）的排程執行後，確認 Item 34 下載若再被中斷能自動續傳（9/27 已用限速模擬驗證過一次）。
-2. 做影片前先用小樣本驗證 FFmpeg 9 的字幕燒錄、`loudnorm` 與 `sidechaincompress`；本輪只確認版本可執行，沒有實際渲染。
-3. 視需要把 `doc-to-md`、`vlm-to-md` 兩個仍使用系統 Python 3.9.6 的 runtime 改到共用 3.12 環境重建。
-4. 下次開 Codex App 時，檢查「私人 skill 每週版本檢查」排程（實際名稱見 Obsidian 駕駛艙 2026-09-27 紀錄）的 prompt 是否仍有第 9 條「工作目錄 `codex_installation` 只是執行位置，不得寫入其 HANDOFF／repo 檔案／駕駛艙」。該條是 2026-09-27 直接改設定檔加入的，Codex App 可能以記憶中的舊版覆蓋；若不見了，從 `codex_symlink/backups/` 的 `*.automation.toml.bak.20260927-102322` 對照補回。
-5. 該排程的工作目錄仍綁在本 repo（綁定 Codex 專案 ID，貿然改可能讓排程失效），目前只靠規則擋住寫入。想徹底隔離時，在 Codex App 的排程設定裡把它移到私人專案或非 repo 目錄。
+1. 回到 Mac 後照 `100_Todo/breeze-blue-voice-reply/README.md` 套用 Breeze Blue 草稿：在 Developer Console 建 API key 並存到 `~/.codex/secrets/breeze_api_key`，確認免費額度，用 `codex-skill-creator` 套到主版本，跑安裝器，用 `voice-reply --list-breeze-voices` 挑男女聲，真實播放測試，再同步 LazyPack Item 37、README 與 Obsidian，最後刪掉草稿資料夾。還要決定：預設 voice ID 要公開寫進 skill，還是只放本機 env。
+2. 10/4（日）的排程執行後，確認 Item 34 下載若再被中斷能自動續傳（9/27 已用限速模擬驗證過一次）。
+3. 做影片前先用小樣本驗證 FFmpeg 9 的字幕燒錄、`loudnorm` 與 `sidechaincompress`；本輪只確認版本可執行，沒有實際渲染。
+4. 視需要把 `doc-to-md`、`vlm-to-md` 兩個仍使用系統 Python 3.9.6 的 runtime 改到共用 3.12 環境重建。
+5. 下次開 Codex App 時，檢查「私人 skill 每週版本檢查」排程（實際名稱見 Obsidian 駕駛艙 2026-09-27 紀錄）的 prompt 是否仍有第 9 條「工作目錄 `codex_installation` 只是執行位置，不得寫入其 HANDOFF／repo 檔案／駕駛艙」。該條是 2026-09-27 直接改設定檔加入的，Codex App 可能以記憶中的舊版覆蓋；若不見了，從 `codex_symlink/backups/` 的 `*.automation.toml.bak.20260927-102322` 對照補回。
+6. 該排程的工作目錄仍綁在本 repo（綁定 Codex 專案 ID，貿然改可能讓排程失效），目前只靠規則擋住寫入。想徹底隔離時，在 Codex App 的排程設定裡把它移到私人專案或非 repo 目錄。
 
 ## Blockers
 
@@ -25,5 +27,6 @@
 
 ## Last verified
 
+2026-09-29 23:25 UTC，Claude（雲端 session，無 chezmoi／Obsidian／Google Drive，本機檢查點安全略過）：Breeze Blue 草稿安裝器在乾淨 `CODEX_HOME` 跑完（`breeze-blue` 已裝，Python 3.10+ 自動尋找有效）；dry-run 路由各情境正確；`--list-breeze-voices` 只查 `voice_type=default`（用假的 SDK 驗證）；真實 API 呼叫因容器網路政策未驗證；`check-lazypack-version-pins.py` repo LazyPack 與草稿資料夾皆 0 pin。前一輪：
 2026-09-27 09:40 CST，Claude（Opus 5.5）：`install_python_tools.sh` 重跑 EXIT=0；`verify_python_tools.py` 全部 OK（含 soffice）；限速模擬遇到 connection reset 後成功續傳且 SHA-256 一致；`sync-lazypack-embeds.py --dry-run` 41 identical／0 to change；`check-lazypack-version-pins.py` 0 pin；repo LazyPack 與 Obsidian 懶人包 `diff -qr` 一致；`claude mcp list` 的 google-workspace、notebooklm、obsidian 皆 Connected。前一輪：
 2026-09-24 00:05 CST，Claude（Opus 5.5）：用 `--allow-scripts` 重裝 wrangler 無 blocked 警告；`verify-lazypack-embeds.py` netlify-deploy IDENTICAL=4；Arry 助手鏡像 `diff -qr` 通過。前一輪 2026-09-23 23:53：`npm install --help` 確認 `--allow-scripts` 存在於 npm 12.1.0；`weekly-update-check.sh` `bash -n` 通過；`sync-lazypack-embeds.py --dry-run` 41 identical／0 to change；`lazypack-knowledge-embeds.py` 11 identical；`check-lazypack-version-pins.py` 0 version pin(s)；`netlify-deploy` 驗證 VALID；repo LazyPack 與 Obsidian 懶人包 `diff -qr` 一致；工作區乾淨，`main` 與 `origin/main` 同步（最新 `abace64`）。
