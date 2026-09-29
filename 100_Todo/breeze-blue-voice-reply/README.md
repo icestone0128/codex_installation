@@ -30,12 +30,14 @@ male:   skip ElevenLabs
 
 沒有 key 或沒有設定 voice ID 時，Breeze Blue 自動跳過，行為和現在完全一樣。
 
+**只用公開聲音庫**（2026-09-29 使用者決定）：Breeze Blue 路線只選官方公開聲音，不用 Breeze Blue 的雲端聲音克隆。克隆自己的聲音一律走本機 VoxCPM2（LazyPack Item 32），聲音樣本不上傳。
+
 ## 改了什麼
 
 `scripts/voice_reply.py`
 - 新增 `--engine breeze`（從 Breeze Blue 開始，跳過 ElevenLabs）。
 - 新增 `--breeze-voice-id`、`--breeze-model`、`--breeze-language`（預設 `zh`）。
-- 新增 `--list-breeze-voices`：列出 `zh` + `mandarin_taiwan` 的聲音，可加 `--voice-gender` 篩選性別，用來挑 voice ID。
+- 新增 `--list-breeze-voices`：只列公開聲音庫（`voice_type="default"`）裡 `zh` + `mandarin_taiwan` 的聲音，不含帳號下的個人／克隆聲音；可加 `--voice-gender` 篩選性別，用來挑 voice ID。
 - key 讀取順序：`BREEZE_API_KEY` → `VOICE_REPLY_BREEZE_KEY_FILE` → `~/.codex/secrets/breeze_api_key`（和 ElevenLabs 同一套做法）。
 - voice ID：`VOICE_REPLY_BREEZE_FEMALE_VOICE_ID`、`VOICE_REPLY_BREEZE_MALE_VOICE_ID`。
 - 模型不寫死：沒設 `VOICE_REPLY_BREEZE_MODEL` 時用 API 預設模型。
@@ -47,6 +49,7 @@ male:   skip ElevenLabs
 
 `SKILL.md`、`agents/openai.yaml`、`references/source-adaptation.md`
 - 補上 Breeze Blue 路線、指令範例、驗證指令，隱私邊界把 Breeze Blue 列為雲端服務。
+- 寫明 Breeze Blue 只用公開聲音庫；個人／克隆聲音不可傳給 voice-reply，克隆自己的聲音走本機 VoxCPM2。
 
 ## 回到本機後的套用步驟
 

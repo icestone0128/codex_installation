@@ -21,13 +21,17 @@ Supported routes:
 
 Breeze Blue is used only when both a Breeze API key and the voice ID for the
 chosen gender are configured; otherwise the route skips it automatically.
+Breeze Blue voice IDs must come from the public voice catalog
+(`voice-reply --list-breeze-voices`). Never pass a personal or cloned Breeze
+Blue voice to voice-reply; cloning the user's own voice uses the local
+VoxCPM2 voice-cloner workflow instead.
 
 Default voice priority:
 
 - ElevenLabs voice: `Anna Su - Casual, Friendly and Bright`
 - ElevenLabs voice ID: `9lHjugDhwqoxA5MhX0az`
 - ElevenLabs model: `eleven_multilingual_v2`
-- Breeze Blue voices: `VOICE_REPLY_BREEZE_FEMALE_VOICE_ID` / `VOICE_REPLY_BREEZE_MALE_VOICE_ID` (`voc_...`, chosen by the user with `voice-reply --list-breeze-voices`)
+- Breeze Blue voices: `VOICE_REPLY_BREEZE_FEMALE_VOICE_ID` / `VOICE_REPLY_BREEZE_MALE_VOICE_ID` (`voc_...`, public catalog only, chosen by the user with `voice-reply --list-breeze-voices`)
 - Breeze Blue model: API default unless `VOICE_REPLY_BREEZE_MODEL` is set
 - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
 - Edge-TTS male profile: `zh-TW-YunJheNeural`
@@ -99,7 +103,7 @@ voice-reply --voice-gender male --file script.txt
 voice-reply --engine elevenlabs --voice-gender female "Anna Su 女聲測試"
 voice-reply --voice-gender female --eleven-voice-id 9lHjugDhwqoxA5MhX0az "指定 Anna Su 聲音"
 voice-reply --engine breeze --voice-gender male "Breeze Blue 男聲測試"
-voice-reply --engine breeze --voice-gender female --breeze-voice-id voc_... "指定 Breeze Blue 聲音"
+voice-reply --engine breeze --voice-gender female --breeze-voice-id voc_... "指定 Breeze Blue 公開聲音"
 voice-reply --list-breeze-voices --voice-gender female
 voice-reply --engine edge --voice-gender female "HsiaoChen 女聲測試"
 voice-reply --engine edge --voice-gender male "YunJhe 男聲測試"

@@ -123,7 +123,7 @@ def parse_args() -> argparse.Namespace:
         "--list-breeze-voices",
         action="store_true",
         help=(
-            "List Breeze Blue Taiwan-Mandarin voices and exit; "
+            "List Breeze Blue public-catalog Taiwan-Mandarin voices and exit; "
             "narrow with --voice-gender."
         ),
     )
@@ -623,7 +623,10 @@ def list_breeze_voices(args: argparse.Namespace) -> int:
         return 1
     try:
         client = BreezeBlue(api_key=api_key)
+        # Public catalog only: personal (cloned) voices belong to the local
+        # voice-cloning workflow, not to voice-reply.
         result = client.voices.search(
+            voice_type="default",
             language_code=args.breeze_language or None,
             accent=DEFAULT_BREEZE_ACCENT if args.breeze_language == "zh" else None,
             gender=[args.voice_gender] if args.voice_gender else None,

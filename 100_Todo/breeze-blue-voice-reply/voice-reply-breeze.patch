@@ -1,7 +1,7 @@
-diff -ruN a/voice-reply/SKILL.md voice-reply/SKILL.md
---- a/voice-reply/SKILL.md	2026-09-29 23:13:36.480559083 +0000
-+++ b/voice-reply/SKILL.md	2026-09-29 23:15:06.062195548 +0000
-@@ -16,14 +16,19 @@
+diff -ruN a/voice-reply/SKILL.md b/voice-reply/SKILL.md
+--- a/voice-reply/SKILL.md	2026-09-29 23:19:45.938826215 +0000
++++ b/voice-reply/SKILL.md	2026-09-29 23:19:45.941791540 +0000
+@@ -16,14 +16,23 @@
  
  Supported routes:
  
@@ -12,18 +12,22 @@ diff -ruN a/voice-reply/SKILL.md voice-reply/SKILL.md
 +
 +Breeze Blue is used only when both a Breeze API key and the voice ID for the
 +chosen gender are configured; otherwise the route skips it automatically.
++Breeze Blue voice IDs must come from the public voice catalog
++(`voice-reply --list-breeze-voices`). Never pass a personal or cloned Breeze
++Blue voice to voice-reply; cloning the user's own voice uses the local
++VoxCPM2 voice-cloner workflow instead.
  
  Default voice priority:
  
  - ElevenLabs voice: `Anna Su - Casual, Friendly and Bright`
  - ElevenLabs voice ID: `9lHjugDhwqoxA5MhX0az`
  - ElevenLabs model: `eleven_multilingual_v2`
-+- Breeze Blue voices: `VOICE_REPLY_BREEZE_FEMALE_VOICE_ID` / `VOICE_REPLY_BREEZE_MALE_VOICE_ID` (`voc_...`, chosen by the user with `voice-reply --list-breeze-voices`)
++- Breeze Blue voices: `VOICE_REPLY_BREEZE_FEMALE_VOICE_ID` / `VOICE_REPLY_BREEZE_MALE_VOICE_ID` (`voc_...`, public catalog only, chosen by the user with `voice-reply --list-breeze-voices`)
 +- Breeze Blue model: API default unless `VOICE_REPLY_BREEZE_MODEL` is set
  - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
  - Edge-TTS male profile: `zh-TW-YunJheNeural`
  - macOS fallback voice: `Meijia`
-@@ -74,7 +79,7 @@
+@@ -74,7 +83,7 @@
  ```
  
  6. Report briefly:
@@ -32,17 +36,17 @@ diff -ruN a/voice-reply/SKILL.md voice-reply/SKILL.md
     - output file path if `--out` was requested
     - any fallback that occurred
  
-@@ -93,6 +98,9 @@
+@@ -93,6 +102,9 @@
  voice-reply --voice-gender male --file script.txt
  voice-reply --engine elevenlabs --voice-gender female "Anna Su 女聲測試"
  voice-reply --voice-gender female --eleven-voice-id 9lHjugDhwqoxA5MhX0az "指定 Anna Su 聲音"
 +voice-reply --engine breeze --voice-gender male "Breeze Blue 男聲測試"
-+voice-reply --engine breeze --voice-gender female --breeze-voice-id voc_... "指定 Breeze Blue 聲音"
++voice-reply --engine breeze --voice-gender female --breeze-voice-id voc_... "指定 Breeze Blue 公開聲音"
 +voice-reply --list-breeze-voices --voice-gender female
  voice-reply --engine edge --voice-gender female "HsiaoChen 女聲測試"
  voice-reply --engine edge --voice-gender male "YunJhe 男聲測試"
  voice-reply --voice-gender female --voice zh-TW-HsiaoYuNeural "明確覆寫 Edge 聲音"
-@@ -105,10 +113,10 @@
+@@ -105,10 +117,10 @@
  
  ## Privacy Boundary
  
@@ -55,7 +59,7 @@ diff -ruN a/voice-reply/SKILL.md voice-reply/SKILL.md
  content-specific approval.
  
  Use `voice-reply --engine say ...` when the content must stay offline. macOS `say` is less natural but does not upload text.
-@@ -129,6 +137,8 @@
+@@ -129,6 +141,8 @@
  voice-reply --voice-gender male --dry-run "男聲路由測試"
  VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
    voice-reply --voice-gender female --dry-run --out /tmp/edge-fallback.mp3 "女聲 Edge 備援測試"
@@ -64,23 +68,23 @@ diff -ruN a/voice-reply/SKILL.md voice-reply/SKILL.md
  voice-reply --engine edge --voice-gender female --dry-run "HsiaoChen 女聲設定測試"
  voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲設定測試"
  voice-reply --engine say --dry-run "離線備援測試"
-diff -ruN a/voice-reply/agents/openai.yaml voice-reply/agents/openai.yaml
---- a/voice-reply/agents/openai.yaml	2026-09-29 23:13:36.480658482 +0000
-+++ b/voice-reply/agents/openai.yaml	2026-09-29 23:15:06.062675013 +0000
+diff -ruN a/voice-reply/agents/openai.yaml b/voice-reply/agents/openai.yaml
+--- a/voice-reply/agents/openai.yaml	2026-09-29 23:19:45.938957132 +0000
++++ b/voice-reply/agents/openai.yaml	2026-09-29 23:19:45.941919955 +0000
 @@ -1,3 +1,3 @@
  name: "voice-reply"
 -description: "Ask for female or male, then speak with the matching Anna Su or Edge-TTS route."
 +description: "Ask for female or male, then speak with the matching Anna Su, Breeze Blue, or Edge-TTS route."
  default_prompt: "Use $voice-reply when the user asks to speak, read aloud, or provide a voice summary. If gender is not already specified, ask female or male before running TTS; then use the matching voice-reply route."
-diff -ruN a/voice-reply/references/source-adaptation.md voice-reply/references/source-adaptation.md
---- a/voice-reply/references/source-adaptation.md	2026-09-29 23:13:36.480989591 +0000
-+++ b/voice-reply/references/source-adaptation.md	2026-09-29 23:15:06.064127044 +0000
+diff -ruN a/voice-reply/references/source-adaptation.md b/voice-reply/references/source-adaptation.md
+--- a/voice-reply/references/source-adaptation.md	2026-09-29 23:19:45.939043796 +0000
++++ b/voice-reply/references/source-adaptation.md	2026-09-29 23:19:45.942041269 +0000
 @@ -18,16 +18,19 @@
  - On macOS, use `afplay`, `ffplay`, or `mpv` for whole-file playback.
  - Use macOS `say` as the offline local fallback.
  - Add ElevenLabs Anna Su as the female-route first choice; the male route skips ElevenLabs.
 -- Keep a privacy boundary: ElevenLabs and Edge-TTS send text to cloud services; macOS `say` does not.
-+- Add Breeze Blue (official `breeze-blue` Python SDK, free API tier) after ElevenLabs on the female route and first on the male route. It is skipped when no API key or no voice ID for the chosen gender is configured, and falls back when credits run out.
++- Add Breeze Blue (official `breeze-blue` Python SDK, free API tier) after ElevenLabs on the female route and first on the male route. It is skipped when no API key or no voice ID for the chosen gender is configured, and falls back when credits run out. Only public-catalog voices are used; Breeze Blue cloud voice cloning is out of scope, and the user's own cloned voice stays with the local VoxCPM2 workflow.
 +- Keep a privacy boundary: ElevenLabs, Breeze Blue, and Edge-TTS send text to cloud services; macOS `say` does not.
  
  Ask for female or male before TTS unless the request already specifies it.
@@ -104,10 +108,10 @@ diff -ruN a/voice-reply/references/source-adaptation.md voice-reply/references/s
  - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
  - Edge-TTS male profile: `zh-TW-YunJheNeural`
  - macOS say: `Meijia`
-Binary files a/voice-reply/scripts/__pycache__/voice_reply.cpython-311.pyc and voice-reply/scripts/__pycache__/voice_reply.cpython-311.pyc differ
-diff -ruN a/voice-reply/scripts/install_voice_reply.sh voice-reply/scripts/install_voice_reply.sh
---- a/voice-reply/scripts/install_voice_reply.sh	2026-09-29 23:13:36.481069094 +0000
-+++ b/voice-reply/scripts/install_voice_reply.sh	2026-09-29 23:14:18.181233873 +0000
+Binary files a/voice-reply/scripts/__pycache__/voice_reply.cpython-311.pyc and b/voice-reply/scripts/__pycache__/voice_reply.cpython-311.pyc differ
+diff -ruN a/voice-reply/scripts/install_voice_reply.sh b/voice-reply/scripts/install_voice_reply.sh
+--- a/voice-reply/scripts/install_voice_reply.sh	2026-09-29 23:19:45.939136943 +0000
++++ b/voice-reply/scripts/install_voice_reply.sh	2026-09-29 23:19:45.942368821 +0000
 @@ -8,14 +8,45 @@
  SKILL_DIR="${VOICE_REPLY_SKILL_DIR:-$(dirname "$SCRIPT_DIR")}"
  PYTHON_BIN="${PYTHON_BIN:-python3}"
@@ -163,9 +167,9 @@ diff -ruN a/voice-reply/scripts/install_voice_reply.sh voice-reply/scripts/insta
  PY
  
  echo "voice-reply installed"
-diff -ruN a/voice-reply/scripts/voice_reply.py voice-reply/scripts/voice_reply.py
---- a/voice-reply/scripts/voice_reply.py	2026-09-29 23:13:36.481272886 +0000
-+++ b/voice-reply/scripts/voice_reply.py	2026-09-29 23:14:06.317889539 +0000
+diff -ruN a/voice-reply/scripts/voice_reply.py b/voice-reply/scripts/voice_reply.py
+--- a/voice-reply/scripts/voice_reply.py	2026-09-29 23:19:45.939178966 +0000
++++ b/voice-reply/scripts/voice_reply.py	2026-09-29 23:19:45.942415608 +0000
 @@ -2,9 +2,10 @@
  """Cross-agent macOS voice reply helper.
  
@@ -241,7 +245,7 @@ diff -ruN a/voice-reply/scripts/voice_reply.py voice-reply/scripts/voice_reply.p
 +        "--list-breeze-voices",
 +        action="store_true",
 +        help=(
-+            "List Breeze Blue Taiwan-Mandarin voices and exit; "
++            "List Breeze Blue public-catalog Taiwan-Mandarin voices and exit; "
 +            "narrow with --voice-gender."
 +        ),
 +    )
@@ -376,7 +380,7 @@ diff -ruN a/voice-reply/scripts/voice_reply.py voice-reply/scripts/voice_reply.p
  async def edge_stream(text: str, args: argparse.Namespace) -> tuple[bool, str]:
      player_cmd = find_stream_player()
      if not player_cmd:
-@@ -459,12 +607,46 @@
+@@ -459,12 +607,49 @@
      return subprocess.run([sys.executable, "-m", "edge_tts", "--list-voices"], check=False).returncode
  
  
@@ -396,7 +400,10 @@ diff -ruN a/voice-reply/scripts/voice_reply.py voice-reply/scripts/voice_reply.p
 +        return 1
 +    try:
 +        client = BreezeBlue(api_key=api_key)
++        # Public catalog only: personal (cloned) voices belong to the local
++        # voice-cloning workflow, not to voice-reply.
 +        result = client.voices.search(
++            voice_type="default",
 +            language_code=args.breeze_language or None,
 +            accent=DEFAULT_BREEZE_ACCENT if args.breeze_language == "zh" else None,
 +            gender=[args.voice_gender] if args.voice_gender else None,
@@ -423,7 +430,7 @@ diff -ruN a/voice-reply/scripts/voice_reply.py voice-reply/scripts/voice_reply.p
  
      if args.engine != "say" and not args.voice_gender:
          print(
-@@ -496,11 +678,18 @@
+@@ -496,11 +681,18 @@
          if ok:
              print(msg)
              return 0

@@ -18,7 +18,7 @@ Codex/macOS changes:
 - On macOS, use `afplay`, `ffplay`, or `mpv` for whole-file playback.
 - Use macOS `say` as the offline local fallback.
 - Add ElevenLabs Anna Su as the female-route first choice; the male route skips ElevenLabs.
-- Add Breeze Blue (official `breeze-blue` Python SDK, free API tier) after ElevenLabs on the female route and first on the male route. It is skipped when no API key or no voice ID for the chosen gender is configured, and falls back when credits run out.
+- Add Breeze Blue (official `breeze-blue` Python SDK, free API tier) after ElevenLabs on the female route and first on the male route. It is skipped when no API key or no voice ID for the chosen gender is configured, and falls back when credits run out. Only public-catalog voices are used; Breeze Blue cloud voice cloning is out of scope, and the user's own cloned voice stays with the local VoxCPM2 workflow.
 - Keep a privacy boundary: ElevenLabs, Breeze Blue, and Edge-TTS send text to cloud services; macOS `say` does not.
 
 Ask for female or male before TTS unless the request already specifies it.
