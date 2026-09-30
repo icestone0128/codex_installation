@@ -10,6 +10,7 @@
 - 專用 runtime：`{{CODEX_HOME}}/voice-reply/.venv`
 - 指令 wrapper：`{{CODEX_HOME}}/python-tools/bin/voice-reply`
 - Edge-TTS wrapper：`{{CODEX_HOME}}/python-tools/bin/edge-tts`
+- Breeze Blue 設定工具：`{{CODEX_HOME}}/python-tools/bin/breeze-voice`（存 key、查額度、建立克隆 profile）
 - Python 套件：`elevenlabs`、`edge-tts`、`breeze-blue`
 - macOS 備援：系統內建 `say` / `afplay`
 
@@ -79,6 +80,85 @@ VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
 {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender female "女聲語音回覆已安裝完成。"
 {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender male "男聲語音回覆已安裝完成。"
 ```
+
+## Breeze Blue 設定（選用）
+
+不設定也能用：沒有 key 時，`--engine breeze` 會自動改走 Edge-TTS，`--breeze-profile` 會改走本機 VoxCPM2。要跟作者一樣使用 Breeze 公開聲音與自己的雲端克隆，照下面做。
+
+### 1. 註冊與建立 API key（本人操作）
+
+1. 用**平常使用的瀏覽器**打開 https://breezeblue.ai/app/developer/api-keys ，用 Google 或 Email 註冊登入。註冊、同意條款與 OAuth 授權請本人點選，不交給 Agent。
+2. 按「+ Create API key」，名稱填 `voice-reply`，按「Copy API key」，再按「Done」。完整 key 只顯示這一次。
+
+注意：
+- 不要在 Agent App 內建的瀏覽器窗格裡複製 key，它的複製可能到不了系統剪貼簿。
+- 不要讓 Agent 在新 key 視窗開著時截圖；key 一旦出現在截圖或對話裡，就要刪掉重建。
+
+### 2. 存 key（不會顯示在畫面上）
+
+複製 key 之後執行：
+
+```bash
+{{CODEX_HOME}}/python-tools/bin/breeze-voice save-key --from-clipboard
+```
+
+它只接受 `brz_` 開頭的字串，存到 `{{CODEX_HOME}}/secrets/breeze_api_key`（權限 600），然後清空剪貼簿。也可以在互動式終端機執行 `breeze-voice save-key`，貼上時不會顯示。
+
+### 3. 確認額度
+
+```bash
+{{CODEX_HOME}}/python-tools/bin/breeze-voice balance
+```
+
+Free 方案：
+- 註冊贈送的額度是一次性的。
+- 每日額度要本人登入 https://breezeblue.ai/app/home ，在「Daily Reward」按「Claim now」才會入帳（標準 +100，加入官方 Discord +400），不領就沒有。
+- 不要寫程式自動領取。
+- 計費：中文字每字算 2 單位、其他字元 1 單位，10 單位 = 1 credit；列出聲音與查額度不花 credit；建立克隆 100 credits。
+
+### 4. 試聽公開聲音
+
+```bash
+{{CODEX_HOME}}/python-tools/bin/voice-reply --list-breeze-voices --voice-gender female
+{{CODEX_HOME}}/python-tools/bin/voice-reply --engine breeze --voice-gender female "Breeze 女聲測試"
+{{CODEX_HOME}}/python-tools/bin/voice-reply --engine breeze --voice-gender male "Breeze 男聲測試"
+```
+
+skill 內建的預設是女「海島晨語」`voc_m9kcqkupqpfr`、男「海島長街」`voc_eanawfjdngmt`。想換成別的聲音，設 `VOICE_REPLY_BREEZE_FEMALE_VOICE_ID`／`VOICE_REPLY_BREEZE_MALE_VOICE_ID`。
+
+### 5. 建立自己的雲端克隆（選用，100 credits）
+
+只能克隆**你自己**或已取得本人授權的聲音。
+
+準備錄音：
+- 單一說話者、沒有背景音樂或雜音。
+- WAV 或 MP3，3 秒以上、5 MB 以下；Breeze 只取前 60 秒。
+
+```bash
+{{CODEX_HOME}}/python-tools/bin/breeze-voice clone --name <你的名字> --audio /path/to/my_voice.wav \
+  --gender male --consent --local-clone-consent --dry-run
+{{CODEX_HOME}}/python-tools/bin/breeze-voice clone --name <你的名字> --audio /path/to/my_voice.wav \
+  --gender male --consent --local-clone-consent
+{{CODEX_HOME}}/python-tools/bin/voice-reply --breeze-profile <你的名字> "這是我的克隆聲音測試"
+```
+
+它會把私人 voice ID 寫進 `{{CODEX_HOME}}/voxcpm2-voice-cloner/voices/<你的名字>/breeze_voice.json`（可用 `VOICE_REPLY_PROFILES_DIR` 改位置）。這個 ID 屬於你個人，不要 commit 到任何 repo。
+
+### 6. 本機克隆備援（選用）
+
+額度用完或 Breeze 失敗時，`--breeze-profile` 會改用本機 VoxCPM2。要啟用這條備援：
+
+1. 先照 [[32-VoxCPM2-Voice-Cloner-Skill-安裝]] 安裝 VoxCPM2。
+2. 用**同一個名字**匯入同一段錄音與逐字稿：
+
+```bash
+{{CODEX_HOME}}/voxcpm2-voice-cloner/.venv/bin/python {{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/scripts/voice_cloner.py \
+  import-voice --voice <你的名字> --audio /path/to/my_voice.wav --prompt-file /path/to/transcript.txt --consent
+```
+
+3. 建立克隆時要加 `--local-clone-consent`（第 5 步已加）。
+
+本機備援預設用 CPU、步數 4，在 8 GB 記憶體的 MacBook Air 上一句話約 18 分鐘（其中載入模型約 7 分鐘）；GPU（MPS）模式在同一台會記憶體不足。可用 `VOICE_REPLY_VOXCPM2_DEVICE`、`VOICE_REPLY_VOXCPM2_STEPS` 調整。
 
 ## 隱私邊界
 
@@ -173,7 +253,7 @@ Use this skill for phrases such as:
 - "read this aloud"
 - "speak the answer"
 
-Do not use this skill to create a voice clone. Speaking with an already-saved, consented Breeze Blue profile is allowed through `--breeze-profile`; creating a new clone, or cloning offline, belongs to the voice-cloning workflow (VoxCPM2).
+Speaking with a consented Breeze Blue profile uses `--breeze-profile`. Creating one uses `breeze-voice clone` (see Breeze Blue Setup) and only for the user's own voice or a voice they are authorized to clone. Offline cloning and voice design belong to `voxcpm2-voice-cloner`.
 
 ## Operating Steps
 
@@ -251,6 +331,30 @@ work content, or other sensitive text to any of these services without
 content-specific approval.
 
 Use `voice-reply --engine say ...` when the content must stay offline. macOS `say` is less natural but does not upload text.
+
+## Breeze Blue Setup (optional)
+
+Breeze Blue is optional; without a key, `--engine breeze` falls back to Edge-TTS.
+The helper `breeze-voice` is installed next to `voice-reply`.
+
+1. The user signs up at https://breezeblue.ai and creates a key at
+   https://breezeblue.ai/app/developer/api-keys. Account creation and the
+   OAuth consent are the user's own clicks. Open the page in the user's normal
+   browser: an agent app's built-in browser pane may not reach the system
+   clipboard, and a screenshot of the new-key dialog exposes the key (revoke
+   it if that happens).
+2. Save the key without echoing it: the user copies it, then run
+   `breeze-voice save-key --from-clipboard` (or `breeze-voice save-key` in an
+   interactive terminal). It lands in `{{CODEX_HOME}}/secrets/breeze_api_key`, mode 600.
+3. `breeze-voice balance` shows credits (free call). The free plan's signup
+   credits are one-time; daily credits exist only if the user claims them by
+   hand on the site. Never automate the claim.
+4. Optional own-voice clone (100 credits, needs the speaker's consent):
+   `breeze-voice clone --name <name> --audio <sample.wav> --gender male|female --consent [--local-clone-consent]`.
+   Sample: one speaker, no music, WAV or MP3, 3 s or longer, 5 MB or less.
+   It writes `<profiles dir>/<name>/breeze_voice.json`. For the local fallback,
+   also import the same sample into `voxcpm2-voice-cloner` under the same name.
+5. Test: `voice-reply --breeze-profile <name> "測試我的聲音"`.
 
 ## Installation And Validation
 
@@ -353,6 +457,185 @@ Portable packaging:
 - Do not package generated audio files or personal voice samples.
 AGENT_LAZYPACK_VOICE_REPLY_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40
 
+# voice-reply/scripts/breeze_voice.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/breeze_voice.py")"
+cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/breeze_voice.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_BREEZE_VOICE_PY_B9E219E9A0'
+#!/usr/bin/env python3
+"""Breeze Blue setup helper for voice-reply.
+
+Subcommands:
+  save-key   Store the Breeze Blue API key without echoing it.
+  balance    Show the credit balance and recent grants (free, no credits spent).
+  clone      Upload a consented voice sample, save it as a private voice, and
+             write <profiles dir>/<name>/breeze_voice.json for
+             `voice-reply --breeze-profile <name>`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import os
+import subprocess
+import sys
+from datetime import date
+from pathlib import Path
+
+MAX_SAMPLE_BYTES = 5 * 1024 * 1024
+SAMPLE_SUFFIXES = {".wav", ".mp3"}
+
+
+def secrets_key_path() -> Path:
+    configured = os.environ.get("VOICE_REPLY_BREEZE_KEY_FILE", "").strip()
+    if configured:
+        return Path(configured).expanduser()
+    codex_home = Path(os.environ.get("CODEX_HOME", "") or Path.home() / ".codex").expanduser()
+    return codex_home / "secrets" / "breeze_api_key"
+
+
+def profiles_dir() -> Path:
+    base = os.environ.get("VOICE_REPLY_PROFILES_DIR", "").strip()
+    if base:
+        return Path(base).expanduser()
+    return Path.home() / ".codex/voxcpm2-voice-cloner/voices"
+
+
+def load_key() -> str | None:
+    value = os.environ.get("BREEZE_API_KEY", "").strip()
+    if value:
+        return value
+    path = secrets_key_path()
+    if path.is_file():
+        return path.read_text(encoding="utf-8").strip() or None
+    return None
+
+
+def client():
+    key = load_key()
+    if not key:
+        raise SystemExit(f"No Breeze key. Run: breeze-voice save-key  (expected at {secrets_key_path()})")
+    from breeze_blue import BreezeBlue
+
+    return BreezeBlue(api_key=key, timeout=180)
+
+
+def read_clipboard() -> str:
+    try:
+        return subprocess.run(["pbpaste"], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+
+
+def cmd_save_key(args: argparse.Namespace) -> int:
+    if args.from_clipboard:
+        # The built-in browser pane of some agent apps does not reach the
+        # system clipboard; copy the key from your normal browser.
+        value = "".join(read_clipboard().split())
+    else:
+        if not sys.stdin.isatty():
+            print("save-key needs an interactive terminal; or copy the key and use --from-clipboard.", file=sys.stderr)
+            return 2
+        value = "".join(getpass.getpass("Paste Breeze API key (hidden), then Enter: ").split())
+    if not value.startswith("brz_"):
+        print("That is not a Breeze key (expected brz_...). Nothing saved.", file=sys.stderr)
+        return 1
+    path = secrets_key_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(path.parent, 0o700)
+    path.write_text(value, encoding="utf-8")
+    os.chmod(path, 0o600)
+    if args.from_clipboard:
+        subprocess.run(["pbcopy"], input="", text=True, check=False)
+    print(f"saved {path} (prefix {value[:4]}..., mode 600)")
+    return 0
+
+
+def cmd_balance(_: argparse.Namespace) -> int:
+    data = client().account.balance()
+    print(f"balance={data.get('balance')}")
+    for item in data.get("topups", []) or []:
+        print(f"grant {item.get('amount')} {item.get('description')} {item.get('created_at')}")
+    print("Free plan: daily credits must be claimed by hand at https://breezeblue.ai/app/home")
+    return 0
+
+
+def cmd_clone(args: argparse.Namespace) -> int:
+    if not args.consent:
+        print("Refusing: pass --consent to confirm the speaker is you or has authorized this clone.", file=sys.stderr)
+        return 2
+    sample = Path(args.audio).expanduser()
+    if not sample.is_file() or sample.suffix.lower() not in SAMPLE_SUFFIXES:
+        print(f"Sample must be an existing .wav or .mp3 file: {sample}", file=sys.stderr)
+        return 2
+    if sample.stat().st_size > MAX_SAMPLE_BYTES:
+        print("Sample is over Breeze Blue's 5 MB limit; trim it (only the first 60 s is used).", file=sys.stderr)
+        return 2
+    target = profiles_dir() / args.name / "breeze_voice.json"
+    if target.exists() and not args.force:
+        print(f"{target} already exists; pass --force to replace it.", file=sys.stderr)
+        return 2
+    if args.dry_run:
+        print(f"dry-run clone name={args.name} sample={sample} profile={target} cost=100 credits")
+        return 0
+
+    api = client()
+    preview = api.voices.create_clone_preview(name=args.name, file=sample)
+    voice = api.voices.save_preview(
+        generated_voice_id=preview["generated_voice_id"],
+        voice_name=args.name,
+        language_code=args.language,
+    )
+    profile = {
+        "voice_id": voice["voice_id"],
+        "gender": args.gender,
+        "provider": "Breeze Blue",
+        "source": sample.name,
+        "created": date.today().isoformat(),
+        "visibility": voice.get("visibility", "private"),
+        "local_clone_consent": bool(args.local_clone_consent),
+    }
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"saved private voice {voice['voice_id']} -> {target}")
+    print(f'try: voice-reply --breeze-profile {args.name} "測試我的聲音"')
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="breeze-voice", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    save = sub.add_parser("save-key", help="store the API key without echoing it")
+    save.add_argument("--from-clipboard", action="store_true", help="read the key from the macOS clipboard, then clear it")
+    save.set_defaults(func=cmd_save_key)
+
+    balance = sub.add_parser("balance", help="show credits (free call)")
+    balance.set_defaults(func=cmd_balance)
+
+    clone = sub.add_parser("clone", help="create a private cloned voice profile (100 credits)")
+    clone.add_argument("--name", required=True, help="profile name, e.g. your own name")
+    clone.add_argument("--audio", required=True, help="one-speaker .wav/.mp3, >= 3 s, <= 5 MB")
+    clone.add_argument("--gender", required=True, choices=["female", "male"])
+    clone.add_argument("--language", default="zh", help="language of the sample (default zh)")
+    clone.add_argument("--consent", action="store_true", help="the speaker is you or authorized this clone")
+    clone.add_argument("--local-clone-consent", action="store_true", help="also allow the local VoxCPM2 fallback for this profile")
+    clone.add_argument("--force", action="store_true", help="replace an existing profile file")
+    clone.add_argument("--dry-run", action="store_true")
+    clone.set_defaults(func=cmd_clone)
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_BREEZE_VOICE_PY_B9E219E9A0
+chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/breeze_voice.py"
+
 # voice-reply/scripts/install_voice_reply.sh
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/install_voice_reply.sh")"
 cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/install_voice_reply.sh" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_INSTALL_VOICE_REPLY_SH_81825105CB'
@@ -424,6 +707,16 @@ exec "\$VOICE_REPLY_HOME/.venv/bin/edge-tts" "\$@"
 EOF
 chmod +x "$PYTHON_TOOLS_HOME/bin/edge-tts"
 
+cat > "$PYTHON_TOOLS_HOME/bin/breeze-voice" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+CODEX_HOME="\${CODEX_HOME:-$CODEX_HOME}"
+VOICE_REPLY_HOME="\${VOICE_REPLY_HOME:-$RUNTIME_HOME}"
+VOICE_REPLY_SKILL_DIR="\${VOICE_REPLY_SKILL_DIR:-$SKILL_DIR}"
+exec "\$VOICE_REPLY_HOME/.venv/bin/python" "\$VOICE_REPLY_SKILL_DIR/scripts/breeze_voice.py" "\$@"
+EOF
+chmod +x "$PYTHON_TOOLS_HOME/bin/breeze-voice"
+
 "$RUNTIME_HOME/.venv/bin/python" - <<'PY'
 import importlib.metadata as md
 print("edge-tts", md.version("edge-tts"))
@@ -434,6 +727,7 @@ PY
 echo "voice-reply installed"
 echo "wrapper: {{CODEX_HOME}}/python-tools/bin/voice-reply"
 echo "edge-tts wrapper: {{CODEX_HOME}}/python-tools/bin/edge-tts"
+echo "breeze-voice wrapper: {{CODEX_HOME}}/python-tools/bin/breeze-voice"
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_INSTALL_VOICE_REPLY_SH_81825105CB
 chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/install_voice_reply.sh"
 
