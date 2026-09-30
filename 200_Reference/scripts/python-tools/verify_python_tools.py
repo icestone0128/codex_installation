@@ -13,7 +13,7 @@ IMPORTS = [
     "pandas",
     "pptx",
     "pypdf",
-    "fitz",
+    "pymupdf",
     "pdfplumber",
     "pdf2image",
     "reportlab",

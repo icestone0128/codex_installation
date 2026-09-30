@@ -889,7 +889,7 @@ converted_at: "2026-04-25"  ← 轉換日期
 
 | 問題 | 原因 | 解法 |
 |------|------|------|
-| 「Python 3.8+ required」 | Python 太舊 | 到 python.org 下載 3.12 |
+| 「Python 3.10+ required」 | Python 太舊 | Mac 先 `brew install uv` 再重跑安裝器；或到 python.org 下載最新版 |
 | Windows 顯示「已保護您的電腦」 | Windows SmartScreen | 點「其他資訊」→「仍要執行」 |
 | 「No module named fitz」 | 沒裝好依賴 | 重跑安裝程式 |
 | 轉出來是亂碼 | OpenCC 轉換問題 | 加 `--no-convert-chinese` |
@@ -966,9 +966,11 @@ bash {{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh
 - 安裝所有需要的套件
 - 驗證安裝是否成功
 
-**如果出現「找不到 Python 3.8+」**：
+**如果出現「找不到 Python 3.10+」**：
+
+Mac 最簡單的做法是先 `brew install uv`，安裝器會自動取用 uv 管理的 Python 3.12。或者：
 1. 安裝程式會自動打開 Python 下載頁面
-2. 下載安裝 Python 3.12（點網頁上的大黃色按鈕）
+2. 下載安裝最新版 Python（點網頁上的大黃色按鈕）
 3. **Windows 用戶：安裝時務必勾選「Add Python to PATH」**
 4. 安裝完成後，**關閉 Terminal / 命令提示字元 重新開啟**
 5. 再次執行安裝程式
@@ -1051,7 +1053,7 @@ converted_at: "2026-04-25 17:00"
 
 | 問題 | 解法 |
 |------|------|
-| 安裝時說「Python 版本太舊」 | 到 python.org 下載 Python 3.12，安裝後重開 Terminal 再試 |
+| 安裝時說「Python 版本太舊」 | Mac 先 `brew install uv`，或到 python.org 下載最新版 Python，安裝後重開 Terminal 再試。既有的舊版 venv 會在重跑安裝器時自動重建 |
 | Windows 顯示「已保護您的電腦」 | 點「其他資訊」→「仍要執行」 |
 | AI 助手說找不到轉換器 | 確認有執行過安裝程式，Mac 試 `~/.codex/doc-to-md/doc-to-md --help`，Windows 試 `%USERPROFILE%\.codex\doc-to-md\doc-to-md.bat --help` |
 | 轉出來是亂碼 | 加上 `--no-convert-chinese` 參數再試一次 |
@@ -1092,7 +1094,7 @@ Remove-Item -Recurse -Force "$env:USERPROFILE\.codex\doc-to-md"
 | 安裝位置 | `~/.codex/doc-to-md/` | `%USERPROFILE%\.codex\doc-to-md\` |
 | 虛擬環境 | `~/.codex/doc-to-md/venv/` | `%USERPROFILE%\.codex\doc-to-md\venv\` |
 | 啟動器 | `~/.codex/doc-to-md/doc-to-md`（bash） | `%USERPROFILE%\.codex\doc-to-md\doc-to-md.bat` |
-| Python 需求 | 3.8+（建議 3.12） | 3.8+（建議 3.12） |
+| Python 需求 | 3.10 以上（有 uv 時自動用 3.12） | 3.10 以上 |
 | 套件依賴 | PyMuPDF, ebooklib, beautifulsoup4, chardet, opencc-python-reimplemented, lxml | 同左 |
 | 支援格式 | PDF, EPUB, TXT, 圖片與圖片資料夾 | 同左 |
 | 輸出格式 | 分離圖文或 PDF 單一 page-adjacent Markdown + manifest + assets | 同左 |
@@ -1664,7 +1666,7 @@ AI 助手會自動跑 Phase 1 + Phase 2。
 
 | 問題 | 原因 | 解法 |
 |------|------|------|
-| 「Python 3.8+ required」 | Python 太舊 | 到 python.org 下載 3.12 |
+| 「Python 3.10+ required」 | Python 太舊 | Mac 先 `brew install uv` 再重跑安裝器；或到 python.org 下載最新版 |
 | Windows「已保護您的電腦」 | SmartScreen | 點「其他資訊」→「仍要執行」 |
 | 「No module named fitz」 | 沒裝好依賴 | 重跑安裝程式 |
 | 文字 PDF 抽不到圖 | 本來沒嵌圖／圖被濾掉 | 文字改用 doc-to-md |
@@ -1999,11 +2001,11 @@ def installed_or_script(installed: tuple[Path, ...], script: Path) -> Optional[l
 
 def import_fitz():
     try:
-        import fitz  # type: ignore
+        import pymupdf as fitz  # type: ignore
         return fitz
     except ImportError:
         try:
-            import pymupdf as fitz  # type: ignore
+            import fitz  # type: ignore  # legacy name, deprecated since PyMuPDF 1.28
             return fitz
         except ImportError:
             print(
@@ -2271,7 +2273,7 @@ for _stream in (sys.stdout, sys.stderr):
 def check_deps():
     missing = []
     for pkg, import_name in [
-        ("PyMuPDF", "fitz"),
+        ("PyMuPDF", "pymupdf"),
         ("ebooklib", "ebooklib"),
         ("beautifulsoup4", "bs4"),
         ("chardet", "chardet"),
@@ -2290,7 +2292,10 @@ def check_deps():
 check_deps()
 
 import chardet
-import fitz  # PyMuPDF
+try:
+    import pymupdf as fitz  # PyMuPDF
+except ImportError:
+    import fitz  # legacy name, deprecated since PyMuPDF 1.28
 import ebooklib
 from ebooklib import epub
 from bs4 import BeautifulSoup
@@ -2910,24 +2915,23 @@ if not exist "%SKILL_SRC%\scripts\requirements.txt" (
     exit /b 1
 )
 
-:: Step 1: Find a real Python 3.8+. Avoid the Microsoft Store WindowsApps alias.
+:: Step 1: Find a real Python 3.10+ (3.9 is end-of-life and unsupported by current PyMuPDF). Avoid the Microsoft Store WindowsApps alias.
 echo [Step 1/3] 檢查 Python 版本...
 set "PY_CMD="
 set "PY_VER="
 
+call :try_python py -3.14
 call :try_python py -3.13
 call :try_python py -3.12
 call :try_python py -3.11
 call :try_python py -3.10
-call :try_python py -3.9
-call :try_python py -3.8
 call :try_python py -3
 call :try_python python
 call :try_python python3
 
 if "%PY_CMD%"=="" (
     echo.
-    echo 找不到可用的 Python 3.8 以上版本。
+    echo 找不到可用的 Python 3.10 以上版本。
     echo.
     echo 請先安裝 Python：
     echo 1. 前往 https://www.python.org/downloads/
@@ -2949,7 +2953,7 @@ echo [Step 2/3] 建立虛擬環境...
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 
 if exist "%VENV_PY%" (
-    "%VENV_PY%" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>nul
+    "%VENV_PY%" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>nul
     if errorlevel 1 (
         echo    偵測到舊的虛擬環境已失效，重新建立...
         rmdir /S /Q "%INSTALL_DIR%\venv" >nul 2>nul
@@ -2973,7 +2977,7 @@ echo.
 echo [Step 3/3] 安裝 Python 套件（可能需要 1-2 分鐘）...
 
 "%VENV_PY%" -m pip install --upgrade pip --quiet
-"%VENV_PY%" -m pip install -r "%SKILL_SRC%\scripts\requirements.txt" --quiet
+"%VENV_PY%" -m pip install --upgrade -r "%SKILL_SRC%\scripts\requirements.txt" --quiet
 
 if errorlevel 1 (
     echo    安裝失敗，請截圖錯誤訊息回報老師。
@@ -3155,7 +3159,7 @@ exit /b 0
 
 :try_python
 if defined PY_CMD exit /b 0
-for /f "usebackq tokens=1,2 delims=|" %%v in (`%* -c "import sys; exe=sys.executable; ok=sys.version_info >= (3, 8) and 'WindowsApps' not in exe; print(f'{sys.version_info.major}.{sys.version_info.minor}|{exe}' if ok else '')" 2^>nul`) do (
+for /f "usebackq tokens=1,2 delims=|" %%v in (`%* -c "import sys; exe=sys.executable; ok=sys.version_info >= (3, 10) and 'WindowsApps' not in exe; print(f'{sys.version_info.major}.{sys.version_info.minor}|{exe}' if ok else '')" 2^>nul`) do (
     set "PY_CMD=%*"
     set "PY_VER=%%v"
 )
@@ -3210,34 +3214,47 @@ echo "║   doc-to-md 安裝程式 v1.6.0                ║"
 echo "╚════════════════════════════════════════════╝"
 echo ""
 
-# ── Step 1: 找到可用的 Python 3.8+ ──────────────────────────────────────────
+# ── Step 1: 找到可用的 Python 3.10+ ─────────────────────────────────────────
+# 優先用 uv 管理的 Python 3.12（與三 Agent 共用 Python 工具包同一個直譯器系列）；
+# 3.12 是相容上限而非版本鎖定，沒有 uv 時才依序找系統上較新的 Python。
+# macOS 內建的 /usr/bin/python3（3.9）已停止維護，最新版 PyMuPDF 也不再支援，故最低需求為 3.10。
 
+MIN_MINOR=10
 echo "🔍 Step 1/3：檢查 Python 版本..."
 PY=""
-for cmd in python3.13 python3.12 python3.11 python3.10 python3.9 python3; do
-    if command -v "$cmd" &>/dev/null; then
-        ver=$("$cmd" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>/dev/null)
-        major=$(echo "$ver" | cut -d. -f1)
-        minor=$(echo "$ver" | cut -d. -f2)
-        if [ "$major" -ge 3 ] 2>/dev/null && [ "$minor" -ge 8 ] 2>/dev/null; then
-            PY="$cmd"
-            echo "   ✅ 找到 $cmd (Python $ver)"
-            break
-        else
-            echo "   ⏭️  $cmd 版本 $ver 太舊，跳過"
-        fi
+if command -v uv &>/dev/null; then
+    uv python install 3.12 --quiet 2>/dev/null || true
+    UV_PY="$(uv python find 3.12 2>/dev/null || true)"
+    if [ -n "$UV_PY" ] && [ -x "$UV_PY" ]; then
+        PY="$UV_PY"
+        echo "   ✅ 使用 uv 管理的 Python：$UV_PY"
     fi
-done
+fi
+if [ -z "$PY" ]; then
+    for cmd in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
+        if command -v "$cmd" &>/dev/null; then
+            ver=$("$cmd" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>/dev/null)
+            major=$(echo "$ver" | cut -d. -f1)
+            minor=$(echo "$ver" | cut -d. -f2)
+            if [ "$major" -eq 3 ] 2>/dev/null && [ "$minor" -ge "$MIN_MINOR" ] 2>/dev/null; then
+                PY="$cmd"
+                echo "   ✅ 找到 $cmd (Python $ver)"
+                break
+            else
+                echo "   ⏭️  $cmd 版本 $ver 太舊，跳過"
+            fi
+        fi
+    done
+fi
 
 if [ -z "$PY" ]; then
     echo ""
-    echo "   ❌ 找不到 Python 3.8 以上版本"
+    echo "   ❌ 找不到 Python 3.10 以上版本"
     echo ""
-    echo "   請先安裝 Python："
-    echo "   👉 前往 https://www.python.org/downloads/"
-    echo "   👉 下載安裝 Python 3.12（點擊 Download 大按鈕）"
-    echo "   👉 安裝完成後，關閉 Terminal 重新開啟"
-    echo "   👉 再次拖入此檔案執行"
+    echo "   建議先安裝 uv（會自動下載合適的 Python）："
+    echo "   👉 brew install uv"
+    echo "   或前往 https://www.python.org/downloads/ 下載最新版 Python"
+    echo "   安裝完成後，關閉 Terminal 重新開啟，再次拖入此檔案執行"
     echo ""
     open "https://www.python.org/downloads/" 2>/dev/null || true
     exit 1
@@ -3251,7 +3268,15 @@ echo "📦 Step 2/3：建立虛擬環境..."
 mkdir -p "$INSTALL_DIR"
 
 if [ -d "$INSTALL_DIR/venv" ]; then
-    echo "   ⏭️  虛擬環境已存在，跳過建立"
+    # 既有 venv 若壞掉或低於最低需求，就重建；否則沿用並在 Step 3 升級套件。
+    if "$INSTALL_DIR/venv/bin/python3" -c "import sys; sys.exit(0 if sys.version_info >= (3, $MIN_MINOR) else 1)" 2>/dev/null; then
+        echo "   ⏭️  虛擬環境已存在（$("$INSTALL_DIR/venv/bin/python3" -V 2>&1)），沿用"
+    else
+        echo "   ♻️  既有虛擬環境太舊或無法執行，重建中..."
+        rm -rf "$INSTALL_DIR/venv"
+        "$PY" -m venv "$INSTALL_DIR/venv"
+        echo "   ✅ 虛擬環境重建在 $INSTALL_DIR/venv（$("$INSTALL_DIR/venv/bin/python3" -V 2>&1)）"
+    fi
 else
     "$PY" -m venv "$INSTALL_DIR/venv"
     echo "   ✅ 虛擬環境建立在 $INSTALL_DIR/venv"
@@ -3263,7 +3288,7 @@ echo ""
 echo "📥 Step 3/3：安裝 Python 套件（可能需要 1-2 分鐘）..."
 
 "$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade pip --quiet 2>/dev/null
-"$INSTALL_DIR/venv/bin/python3" -m pip install -r "$SKILL_SRC/scripts/requirements.txt" --quiet
+"$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade -r "$SKILL_SRC/scripts/requirements.txt" --quiet
 
 if [ $? -eq 0 ]; then
     echo "   ✅ 所有套件安裝完成"
@@ -3659,11 +3684,11 @@ for _stream in (sys.stdout, sys.stderr):
 
 # ── PyMuPDF（PDF 渲染與圖片提取）──────────────────────────────────────────────
 try:
-    import fitz  # PyMuPDF
+    import pymupdf as fitz  # PyMuPDF
     HAS_FITZ = True
 except ImportError:
     try:
-        import pymupdf as fitz
+        import fitz  # legacy name, deprecated since PyMuPDF 1.28
         HAS_FITZ = True
     except ImportError:
         HAS_FITZ = False

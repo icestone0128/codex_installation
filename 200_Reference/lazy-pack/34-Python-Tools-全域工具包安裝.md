@@ -638,16 +638,24 @@ SH
   chmod +x "$PYTHON_TOOLS_HOME/bin/doc-to-md"
 fi
 
-if [ -d "$CODEX_HOME/vlm-to-md" ]; then
+# vlm-to-md ships inside doc-to-md (Item 18); the standalone ~/.codex/vlm-to-md is a legacy
+# install whose script and Python may lag behind, so it is only used when doc-to-md is absent.
+VLM_TO_MD_LAUNCHER=""
+if [ -x "$CODEX_HOME/doc-to-md/vlm-to-md" ]; then
+  VLM_TO_MD_LAUNCHER="$CODEX_HOME/doc-to-md/vlm-to-md"
+elif [ -x "$CODEX_HOME/vlm-to-md/vlm-to-md" ]; then
+  VLM_TO_MD_LAUNCHER="$CODEX_HOME/vlm-to-md/vlm-to-md"
+fi
+if [ -n "$VLM_TO_MD_LAUNCHER" ]; then
   cat > "$PYTHON_TOOLS_HOME/bin/vlm-to-md" <<SH
 #!/usr/bin/env bash
 set -euo pipefail
-exec "$CODEX_HOME/vlm-to-md/vlm-to-md" "\$@"
+exec "$VLM_TO_MD_LAUNCHER" "\$@"
 SH
   chmod +x "$PYTHON_TOOLS_HOME/bin/vlm-to-md"
 fi
 
-"$PYTHON_TOOLS_HOME/bin/python-tools-python" -c "import docx, docxcompose, openpyxl, xlsxwriter, pandas, pptx, pypdf, fitz, pdfplumber, pdf2image, reportlab, fpdf, PIL, matplotlib, qrcode, markitdown, mammoth, ocrmypdf; import edge_tts, yt_dlp, youtube_transcript_api, groq, elevenlabs, opencc; print('python teaching and video adapter tools ok')"
+"$PYTHON_TOOLS_HOME/bin/python-tools-python" -c "import docx, docxcompose, openpyxl, xlsxwriter, pandas, pptx, pypdf, pymupdf, pdfplumber, pdf2image, reportlab, fpdf, PIL, matplotlib, qrcode, markitdown, mammoth, ocrmypdf; import edge_tts, yt_dlp, youtube_transcript_api, groq, elevenlabs, opencc; print('python teaching and video adapter tools ok')"
 
 echo "Python tools installed at: $PYTHON_TOOLS_HOME"
 echo "Shared command directory: $PYTHON_TOOLS_HOME/bin"
@@ -683,7 +691,7 @@ IMPORTS = [
     "pandas",
     "pptx",
     "pypdf",
-    "fitz",
+    "pymupdf",
     "pdfplumber",
     "pdf2image",
     "reportlab",
