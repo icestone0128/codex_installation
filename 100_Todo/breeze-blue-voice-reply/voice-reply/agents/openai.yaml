@@ -1,3 +1,0 @@
-name: "voice-reply"
-description: "Ask for female or male, then speak with the matching Anna Su, Breeze Blue, or Edge-TTS route."
-default_prompt: "Use $voice-reply when the user asks to speak, read aloud, or provide a voice summary. If gender is not already specified, ask female or male before running TTS; then use the matching voice-reply route."

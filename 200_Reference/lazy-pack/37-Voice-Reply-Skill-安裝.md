@@ -1,6 +1,6 @@
 # 37-Voice-Reply-Skill-安裝
 
-> 用途：在 macOS 建立三 Agent 共用語音回覆技能。執行前先確認女聲或男聲；女聲使用 Anna Su → HsiaoChen，男聲跳過 ElevenLabs 使用 YunJhe，最後皆以 macOS `say` 離線備援。
+> 用途：在 macOS 建立三 Agent 共用語音回覆技能。執行前先確認女聲或男聲；女聲使用 Anna Su → HsiaoChen，男聲跳過 ElevenLabs 使用 YunJhe，最後皆以 macOS `say` 離線備援。Breeze Blue 公開聲音與私人克隆聲音只在明確指定時使用，不進自動路線。
 >
 > 來源轉換：參考 `mathruffian-dot/agent-speak-skill` 的 Edge-TTS 概念，但不直接沿用 Windows PowerShell / WPF / WMPlayer / SAPI 實作。
 
@@ -10,7 +10,7 @@
 - 專用 runtime：`{{CODEX_HOME}}/voice-reply/.venv`
 - 指令 wrapper：`{{CODEX_HOME}}/python-tools/bin/voice-reply`
 - Edge-TTS wrapper：`{{CODEX_HOME}}/python-tools/bin/edge-tts`
-- Python 套件：`elevenlabs`、`edge-tts`
+- Python 套件：`elevenlabs`、`edge-tts`、`breeze-blue`
 - macOS 備援：系統內建 `say` / `afplay`
 
 ## 性別與優先順序
@@ -22,7 +22,13 @@ female: ElevenLabs Anna Su
 male:   skip ElevenLabs
         → Edge-TTS YunJhe
         → macOS say
+
+只在指定時使用（不影響上面的預設路線）：
+--engine breeze          → Breeze Blue 公開聲音（女「海島晨語」、男「海島長街」）→ Edge → say
+--breeze-profile <name>  → Breeze Blue 雲端克隆 → 本機 VoxCPM2 克隆（Item 32，profile 需設 local_clone_consent）→ 停止並回報錯誤（不換成別人的聲音）
 ```
+
+Breeze Blue 不放進自動路線：Free 方案註冊時送一次性額度，之後的每日額度要本人登入網站手動領取（不領就沒有），無法支撐無人值守的備援。
 
 ## 先填變數
 
@@ -34,14 +40,18 @@ male:   skip ElevenLabs
 | `{{VOICE_REPLY_ELEVENLABS_MODEL}}` | ElevenLabs 預設模型 | `eleven_multilingual_v2` |
 | `{{VOICE_REPLY_EDGE_VOICE}}` | 明確覆寫 Edge-TTS profile；未設定時女聲用 HsiaoChen、男聲用 YunJhe | `zh-TW-YunJheNeural` |
 | `{{VOICE_REPLY_SAY_VOICE}}` | macOS say 備援聲音 | `Meijia` |
+| `{{VOICE_REPLY_BREEZE_FEMALE_VOICE_ID}}` / `{{VOICE_REPLY_BREEZE_MALE_VOICE_ID}}` | 覆寫 Breeze Blue 公開聲音；用 `voice-reply --list-breeze-voices` 挑 | `voc_m9kcqkupqpfr` |
+| `{{VOICE_REPLY_PROFILES_DIR}}` | 私人聲音 profile 資料夾；每個 `<name>/breeze_voice.json` 記 `voice_id`、`gender` 與 `local_clone_consent` | `{{CODEX_HOME}}/voxcpm2-voice-cloner/voices` |
 
 ## 前置需求
 
 - macOS
-- Python 3.8+
+- Python 3.10 以上（`breeze-blue` 的需求；安裝器會自動尋找）
 - `ffplay` 或 `mpv`，用於 Edge-TTS 串流播放；若沒有，仍可用整檔模式或 macOS `say`。
-- 網路連線；ElevenLabs 與 Edge-TTS 都是雲端服務。
+- 網路連線；ElevenLabs、Breeze Blue 與 Edge-TTS 都是雲端服務。
 - ElevenLabs key 存在 `{{CODEX_HOME}}/secrets/elevenlabs_api_key`；敏感內容請改用 `--engine say`。
+- 選用：Breeze Blue key（https://breezeblue.ai/app/developer/api-keys 建立）存在 `{{CODEX_HOME}}/secrets/breeze_api_key`，權限 600。沒有 key 時 Breeze 路線自動改走 Edge-TTS。
+- 私人克隆聲音需要本人明確同意；voice ID 只放在本機 profile 檔，不寫進 skill、repo 或 LazyPack。
 
 ## 安裝
 
@@ -59,6 +69,8 @@ VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
 {{CODEX_HOME}}/python-tools/bin/voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲測試"
 {{CODEX_HOME}}/python-tools/bin/edge-tts --list-voices
 {{CODEX_HOME}}/python-tools/bin/voice-reply --list-macos-voices
+{{CODEX_HOME}}/python-tools/bin/voice-reply --engine breeze --voice-gender female --dry-run "Breeze 公開女聲測試"
+{{CODEX_HOME}}/python-tools/bin/voice-reply --list-breeze-voices --voice-gender male  # 需要 Breeze key
 ```
 
 真實播放測試：
@@ -70,7 +82,8 @@ VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
 
 ## 隱私邊界
 
-- ElevenLabs 與 Edge-TTS 都會把文字送到雲端；一般非敏感文字依使用者選定的女聲或男聲 route 執行。
+- ElevenLabs、Breeze Blue 與 Edge-TTS 都會把文字送到雲端；一般非敏感文字依使用者選定的女聲或男聲 route 執行。
+- Breeze Blue 私人克隆聲音是真人的聲音：只唸本人會說的內容，不用於冒充或對外誤導。
 - macOS `say` 是離線備援，不上傳文字，但自然度較低。
 - 不要用本技能唸出 API key、token、密碼、個資或敏感私密內容；敏感文字如需語音，請明確指定 `--engine say`。
 
@@ -109,13 +122,41 @@ gender.
 Supported routes:
 
 - Female: ElevenLabs Anna Su, then Edge-TTS HsiaoChen, then macOS `say`.
-- Male: skip ElevenLabs and use Edge-TTS YunJhe, then macOS `say`.
+- Male: skip ElevenLabs, use Edge-TTS YunJhe, then macOS `say`.
+- Breeze Blue public voice (opt-in only): `--engine breeze` starts at Breeze
+  Blue, then falls back to the matching Edge-TTS voice and macOS `say`.
+- Cloned voice (opt-in only): `--breeze-profile <name>` tries the Breeze Blue
+  cloud clone, then the local VoxCPM2 clone of the same profile, then stops
+  with an error. It never falls back to a different person's voice.
+
+Breeze Blue is never part of the automatic route: its free plan grants credits
+only when the user claims them by hand each day, so it cannot back unattended
+fallback. Do not automate the daily claim.
+
+Breeze Blue voices come from two places:
+
+- Public catalog (`voice-reply --list-breeze-voices`): built-in defaults below.
+- Private profile (`--breeze-profile <name>`): a cloned voice the speaker has
+  consented to, stored outside the skill in
+  `<profiles dir>/<name>/breeze_voice.json` (`voice_id`, `gender`). Profiles
+  dir is `VOICE_REPLY_PROFILES_DIR`, else `~/.codex/voxcpm2-voice-cloner/voices`.
+  The local VoxCPM2 fallback runs only when the profile file also sets
+  `"local_clone_consent": true` and the `voxcpm2-voice-cloner` runtime exists;
+  it is far slower than the cloud (about 18 minutes for one short sentence on
+  a MacBook Air CPU, most of it model loading). Defaults: `--device cpu`
+  (`VOICE_REPLY_VOXCPM2_DEVICE`; MPS ran out of memory) and `--steps 4`
+  (`VOICE_REPLY_VOXCPM2_STEPS`, the skill's quality floor). Tell the user
+  before waiting on it.
+  Never write a private voice ID into the skill, a repo, or LazyPack. Use a
+  profile only when the user asks for that person's voice by name.
 
 Default voice priority:
 
 - ElevenLabs voice: `Anna Su - Casual, Friendly and Bright`
 - ElevenLabs voice ID: `9lHjugDhwqoxA5MhX0az`
 - ElevenLabs model: `eleven_multilingual_v2`
+- Breeze Blue public voices: female `voc_m9kcqkupqpfr` (海島晨語), male `voc_eanawfjdngmt` (海島長街); override with `VOICE_REPLY_BREEZE_FEMALE_VOICE_ID` / `VOICE_REPLY_BREEZE_MALE_VOICE_ID`
+- Breeze Blue model: API default unless `VOICE_REPLY_BREEZE_MODEL` is set
 - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
 - Edge-TTS male profile: `zh-TW-YunJheNeural`
 - macOS fallback voice: `Meijia`
@@ -132,7 +173,7 @@ Use this skill for phrases such as:
 - "read this aloud"
 - "speak the answer"
 
-Do not use this skill for authorized voice cloning or a named person's voice. Use the appropriate voice-cloning workflow only when the user explicitly asks for a specific authorized cloned voice.
+Do not use this skill to create a voice clone. Speaking with an already-saved, consented Breeze Blue profile is allowed through `--breeze-profile`; creating a new clone, or cloning offline, belongs to the voice-cloning workflow (VoxCPM2).
 
 ## Operating Steps
 
@@ -166,7 +207,7 @@ voice-reply --voice-gender male --out narration.mp3 --file script.txt
 ```
 
 6. Report briefly:
-   - mode used: `elevenlabs-file`, `edge-stream`, `edge-file`, or `say`
+   - mode used: `elevenlabs-file`, `breeze-file`, `voxcpm2-local-clone`, `edge-stream`, `edge-file`, or `say`
    - output file path if `--out` was requested
    - any fallback that occurred
 
@@ -185,6 +226,10 @@ voice-reply --voice-gender female "女聲文字"
 voice-reply --voice-gender male --file script.txt
 voice-reply --engine elevenlabs --voice-gender female "Anna Su 女聲測試"
 voice-reply --voice-gender female --eleven-voice-id 9lHjugDhwqoxA5MhX0az "指定 Anna Su 聲音"
+voice-reply --engine breeze --voice-gender male "Breeze Blue 男聲測試"
+voice-reply --engine breeze --voice-gender female --breeze-voice-id voc_... "指定 Breeze Blue 公開聲音"
+voice-reply --list-breeze-voices --voice-gender female
+voice-reply --breeze-profile <name> "用已同意的私人克隆聲音朗讀"
 voice-reply --engine edge --voice-gender female "HsiaoChen 女聲測試"
 voice-reply --engine edge --voice-gender male "YunJhe 男聲測試"
 voice-reply --voice-gender female --voice zh-TW-HsiaoYuNeural "明確覆寫 Edge 聲音"
@@ -197,10 +242,12 @@ voice-reply --list-macos-voices
 
 ## Privacy Boundary
 
-ElevenLabs and Edge-TTS send text to cloud services. The user's standing
+ElevenLabs, Breeze Blue, and Edge-TTS send text to cloud services. A Breeze
+Blue private profile speaks in a real person's voice: never use it for text
+that person would not say. The user's standing
 preference authorizes the matching female or male route for ordinary,
 non-sensitive TTS, but do not send secrets, private identifiers, confidential
-work content, or other sensitive text to either service without
+work content, or other sensitive text to any of these services without
 content-specific approval.
 
 Use `voice-reply --engine say ...` when the content must stay offline. macOS `say` is less natural but does not upload text.
@@ -221,6 +268,8 @@ voice-reply --voice-gender female --dry-run "女聲路由測試"
 voice-reply --voice-gender male --dry-run "男聲路由測試"
 VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
   voice-reply --voice-gender female --dry-run --out /tmp/edge-fallback.mp3 "女聲 Edge 備援測試"
+BREEZE_API_KEY=brz_dry VOICE_REPLY_BREEZE_MALE_VOICE_ID=voc_dry \
+  voice-reply --engine breeze --voice-gender male --dry-run "Breeze Blue 路由測試"
 voice-reply --engine edge --voice-gender female --dry-run "HsiaoChen 女聲設定測試"
 voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲設定測試"
 voice-reply --engine say --dry-run "離線備援測試"
@@ -243,7 +292,7 @@ AGENT_LAZYPACK_VOICE_REPLY_SKILL_MD_0E95F5A366
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/voice-reply/agents/openai.yaml" <<'AGENT_LAZYPACK_VOICE_REPLY_AGENTS_OPENAI_YAML_DEB9755D27'
 name: "voice-reply"
-description: "Ask for female or male, then speak with the matching Anna Su or Edge-TTS route."
+description: "Ask for female or male, then speak with the matching Anna Su or Edge-TTS route; Breeze Blue on request."
 default_prompt: "Use $voice-reply when the user asks to speak, read aloud, or provide a voice summary. If gender is not already specified, ask female or male before running TTS; then use the matching voice-reply route."
 AGENT_LAZYPACK_VOICE_REPLY_AGENTS_OPENAI_YAML_DEB9755D27
 
@@ -270,7 +319,8 @@ Codex/macOS changes:
 - On macOS, use `afplay`, `ffplay`, or `mpv` for whole-file playback.
 - Use macOS `say` as the offline local fallback.
 - Add ElevenLabs Anna Su as the female-route first choice; the male route skips ElevenLabs.
-- Keep a privacy boundary: ElevenLabs and Edge-TTS send text to cloud services; macOS `say` does not.
+- Add Breeze Blue (official `breeze-blue` Python SDK, free API tier) as an opt-in route only (`--engine breeze` or `--breeze-profile`), because free credits must be claimed by hand each day. Defaults are two public-catalog voices; a consented private clone is addressed through a local profile file (`breeze_voice.json`), never embedded in the skill. Creating clones stays outside this skill.
+- Keep a privacy boundary: ElevenLabs, Breeze Blue, and Edge-TTS send text to cloud services; macOS `say` does not.
 
 Ask for female or male before TTS unless the request already specifies it.
 Runtime priority:
@@ -282,11 +332,16 @@ female: ElevenLabs Anna Su
 male:   skip ElevenLabs
         → Edge-TTS YunJhe streaming / whole-file
         → macOS say offline fallback
+opt-in: --engine breeze
+        → Breeze Blue public voice → matching Edge-TTS voice → macOS say
+clone:  --breeze-profile <name>
+        → Breeze Blue cloud clone → local VoxCPM2 clone → stop (error)
 ```
 
 Default voices:
 
 - ElevenLabs: `Anna Su - Casual, Friendly and Bright`, voice ID `9lHjugDhwqoxA5MhX0az`, model `eleven_multilingual_v2`
+- Breeze Blue: public defaults `voc_m9kcqkupqpfr` / `voc_eanawfjdngmt`, overridable with `VOICE_REPLY_BREEZE_FEMALE_VOICE_ID` / `VOICE_REPLY_BREEZE_MALE_VOICE_ID`; key from `BREEZE_API_KEY` or `{{SECRETS_DIR}}/breeze_api_key`; API default model
 - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
 - Edge-TTS male profile: `zh-TW-YunJheNeural`
 - macOS say: `Meijia`
@@ -311,14 +366,45 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SKILL_DIR="${VOICE_REPLY_SKILL_DIR:-$(dirname "$SCRIPT_DIR")}"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 
+# breeze-blue needs Python 3.10 or newer; macOS system python3 may be older.
+python_ok() {
+  "$1" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null
+}
+
+if ! python_ok "$PYTHON_BIN"; then
+  found=""
+  if command -v uv >/dev/null 2>&1; then
+    found="$(uv python find '>=3.10' 2>/dev/null || true)"
+  fi
+  if [ -z "$found" ]; then
+    for candidate in python3.14 python3.13 python3.12 python3.11 python3.10; do
+      if command -v "$candidate" >/dev/null 2>&1 && python_ok "$candidate"; then
+        found="$(command -v "$candidate")"
+        break
+      fi
+    done
+  fi
+  if [ -z "$found" ]; then
+    echo "voice-reply needs Python 3.10 or newer (breeze-blue). Install one with 'uv python install' or Homebrew, or set PYTHON_BIN." >&2
+    exit 1
+  fi
+  PYTHON_BIN="$found"
+fi
+
 mkdir -p "$RUNTIME_HOME" "$PYTHON_TOOLS_HOME/bin"
+
+if [ -x "$RUNTIME_HOME/.venv/bin/python" ] && ! python_ok "$RUNTIME_HOME/.venv/bin/python"; then
+  backup="$RUNTIME_HOME/.venv.pre-py310.$(date +%Y%m%d-%H%M%S)"
+  mv "$RUNTIME_HOME/.venv" "$backup"
+  echo "moved old Python < 3.10 venv to $backup"
+fi
 
 if [ ! -x "$RUNTIME_HOME/.venv/bin/python" ]; then
   "$PYTHON_BIN" -m venv "$RUNTIME_HOME/.venv"
 fi
 
 "$RUNTIME_HOME/.venv/bin/python" -m pip install --upgrade pip
-"$RUNTIME_HOME/.venv/bin/python" -m pip install --upgrade edge-tts elevenlabs
+"$RUNTIME_HOME/.venv/bin/python" -m pip install --upgrade edge-tts elevenlabs breeze-blue
 
 cat > "$PYTHON_TOOLS_HOME/bin/voice-reply" <<EOF
 #!/usr/bin/env bash
@@ -342,6 +428,7 @@ chmod +x "$PYTHON_TOOLS_HOME/bin/edge-tts"
 import importlib.metadata as md
 print("edge-tts", md.version("edge-tts"))
 print("elevenlabs", md.version("elevenlabs"))
+print("breeze-blue", md.version("breeze-blue"))
 PY
 
 echo "voice-reply installed"
@@ -357,15 +444,17 @@ cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py" <<'AGENT_LAZYPAC
 """Cross-agent macOS voice reply helper.
 
 Priority:
-1. ElevenLabs multilingual cloud TTS.
-2. Edge-TTS streaming or whole-file generation.
-3. macOS say offline fallback.
+1. ElevenLabs multilingual cloud TTS (female route only).
+2. Breeze Blue cloud TTS (both routes; skipped when no key or voice ID).
+3. Edge-TTS streaming or whole-file generation.
+4. macOS say offline fallback.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import shutil
 import subprocess
@@ -386,6 +475,19 @@ DEFAULT_SAY_VOICE = "Meijia"
 DEFAULT_ELEVENLABS_VOICE_ID = "9lHjugDhwqoxA5MhX0az"
 DEFAULT_ELEVENLABS_MODEL = "eleven_multilingual_v2"
 DEFAULT_ELEVENLABS_OUTPUT_FORMAT = "mp3_44100_128"
+DEFAULT_BREEZE_LANGUAGE = "zh"
+DEFAULT_BREEZE_ACCENT = "mandarin_taiwan"
+DEFAULT_BREEZE_OUTPUT_FORMAT = "mp3"
+# Public-catalog voices (voice_type="default"), picked 2026-09-30:
+# female 海島晨語, male 海島長街. Override with the env vars below.
+DEFAULT_BREEZE_VOICE_ID_BY_GENDER = {
+    "female": "voc_m9kcqkupqpfr",
+    "male": "voc_eanawfjdngmt",
+}
+BREEZE_VOICE_ENV_BY_GENDER = {
+    "female": "VOICE_REPLY_BREEZE_FEMALE_VOICE_ID",
+    "male": "VOICE_REPLY_BREEZE_MALE_VOICE_ID",
+}
 
 
 def parse_args() -> argparse.Namespace:
@@ -409,8 +511,8 @@ def parse_args() -> argparse.Namespace:
         dest="voice_gender",
         choices=sorted(EDGE_VOICE_BY_GENDER),
         help=(
-            "Required TTS route: female tries Anna Su then HsiaoChen; "
-            "male skips ElevenLabs and uses YunJhe."
+            "Required TTS route: female tries Anna Su, then HsiaoChen; male "
+            "skips ElevenLabs and uses YunJhe. --engine breeze starts at Breeze Blue."
         ),
     )
     parser.add_argument("--say-voice", default=os.environ.get("VOICE_REPLY_SAY_VOICE", DEFAULT_SAY_VOICE), help="macOS say fallback voice.")
@@ -437,8 +539,36 @@ def parse_args() -> argparse.Namespace:
         help="ElevenLabs output format.",
     )
     parser.add_argument(
+        "--breeze-voice-id",
+        help=(
+            "Breeze Blue voice ID (voc_...). Defaults to "
+            "VOICE_REPLY_BREEZE_FEMALE_VOICE_ID or VOICE_REPLY_BREEZE_MALE_VOICE_ID "
+            "for the selected --voice-gender, then the built-in public voice."
+        ),
+    )
+    parser.add_argument(
+        "--breeze-profile",
+        default=os.environ.get("VOICE_REPLY_BREEZE_PROFILE") or None,
+        help=(
+            "Private voice profile name (e.g. your own consented clone). Reads "
+            "<profiles dir>/<name>/breeze_voice.json and implies --engine breeze. "
+            "Profiles dir: VOICE_REPLY_PROFILES_DIR, else "
+            "~/.codex/voxcpm2-voice-cloner/voices."
+        ),
+    )
+    parser.add_argument(
+        "--breeze-model",
+        default=os.environ.get("VOICE_REPLY_BREEZE_MODEL") or None,
+        help="Breeze Blue model ID. Omit to use the API default model.",
+    )
+    parser.add_argument(
+        "--breeze-language",
+        default=os.environ.get("VOICE_REPLY_BREEZE_LANGUAGE", DEFAULT_BREEZE_LANGUAGE),
+        help="Breeze Blue language code for synthesis and voice listing.",
+    )
+    parser.add_argument(
         "--engine",
-        choices=["auto", "elevenlabs", "edge", "say"],
+        choices=["auto", "elevenlabs", "breeze", "edge", "say"],
         default=os.environ.get("VOICE_REPLY_ENGINE", "auto"),
         help="Start the fallback route at this engine.",
     )
@@ -448,6 +578,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--pitch", default=os.environ.get("VOICE_REPLY_PITCH", "+0Hz"), help="Edge-TTS pitch, e.g. +0Hz, -10Hz.")
     parser.add_argument("--dry-run", action="store_true", help="Print selected route without playback or network synthesis.")
     parser.add_argument("--list-edge-voices", action="store_true", help="List Edge-TTS voices and exit.")
+    parser.add_argument(
+        "--list-breeze-voices",
+        action="store_true",
+        help=(
+            "List Breeze Blue public-catalog Taiwan-Mandarin voices and exit; "
+            "narrow with --voice-gender."
+        ),
+    )
     parser.add_argument("--list-macos-voices", action="store_true", help="List macOS say voices and exit.")
     return parser.parse_args()
 
@@ -466,6 +604,91 @@ def load_elevenlabs_api_key() -> str | None:
         value = secret_path.read_text(encoding="utf-8").strip()
         return value or None
     return None
+
+
+def load_breeze_api_key() -> str | None:
+    value = os.environ.get("BREEZE_API_KEY", "").strip()
+    if value:
+        return value
+    configured = os.environ.get("VOICE_REPLY_BREEZE_KEY_FILE", "").strip()
+    secret_path = (
+        Path(configured).expanduser()
+        if configured
+        else Path.home() / ".codex" / "secrets" / "breeze_api_key"
+    )
+    if secret_path.is_file():
+        value = secret_path.read_text(encoding="utf-8").strip()
+        return value or None
+    return None
+
+
+def load_breeze_profile(args: argparse.Namespace) -> str | None:
+    """Apply --breeze-profile. Returns an error message, or None on success."""
+    if not args.breeze_profile:
+        return None
+    base = os.environ.get("VOICE_REPLY_PROFILES_DIR", "").strip()
+    root = Path(base).expanduser() if base else Path.home() / ".codex/voxcpm2-voice-cloner/voices"
+    path = root / args.breeze_profile / "breeze_voice.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return f"breeze-profile-unavailable:{path}:{type(exc).__name__}"
+    voice_id = str(data.get("voice_id", "")).strip()
+    if not voice_id:
+        return f"breeze-profile-missing-voice-id:{path}"
+    args.breeze_voice_id = args.breeze_voice_id or voice_id
+    args.voice_gender = args.voice_gender or data.get("gender")
+    args.engine = "breeze"
+    args.profile_dir = path.parent
+    args.local_clone_consent = data.get("local_clone_consent") is True
+    return None
+
+
+def voxcpm2_clone_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
+    """Local fallback for --breeze-profile: VoxCPM2 clone of the same profile."""
+    if not getattr(args, "local_clone_consent", False):
+        return False, "voxcpm2-skipped:profile-lacks-local_clone_consent"
+    home = Path(os.environ.get("VOXCPM2_HOME", "") or Path.home() / ".codex/voxcpm2-voice-cloner").expanduser()
+    python = home / ".venv/bin/python"
+    tool = Path(__file__).resolve().parents[2] / "voxcpm2-voice-cloner/scripts/voice_cloner.py"
+    if not python.exists() or not tool.exists():
+        return False, f"voxcpm2-unavailable:{'runtime' if not python.exists() else 'skill'}"
+    command = [
+        str(python), str(tool), "clone",
+        "--voice", args.breeze_profile, "--text", text, "--consent",
+        # MPS ran out of memory on an 8 GB MacBook Air; CPU works (slowly).
+        "--device", os.environ.get("VOICE_REPLY_VOXCPM2_DEVICE", "cpu"),
+        "--steps", os.environ.get("VOICE_REPLY_VOXCPM2_STEPS", "4"),
+    ]
+    if args.dry_run:
+        return True, f"dry-run mode=voxcpm2-local-clone voice={args.breeze_profile}"
+    keep_file = bool(args.out)
+    if keep_file:
+        target = Path(args.out).expanduser()
+    else:
+        fd, name = tempfile.mkstemp(prefix=".voice-reply-voxcpm2-", suffix=".wav")
+        os.close(fd)
+        target = Path(name)
+    try:
+        subprocess.run(command + ["--output", str(target)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        if not keep_file:
+            play_file(target)
+        return True, f"mode=voxcpm2-local-clone voice={args.breeze_profile} output={target if keep_file else '<temp>'}"
+    except subprocess.CalledProcessError as exc:
+        tail = " ".join((exc.stderr or "").split())[-200:]
+        return False, f"voxcpm2-failed:{tail}"
+    finally:
+        if not keep_file:
+            target.unlink(missing_ok=True)
+
+
+def resolve_breeze_voice_id(args: argparse.Namespace) -> str | None:
+    if args.breeze_voice_id:
+        return args.breeze_voice_id.strip() or None
+    if not args.voice_gender:
+        return None
+    value = os.environ.get(BREEZE_VOICE_ENV_BY_GENDER[args.voice_gender], "").strip()
+    return value or DEFAULT_BREEZE_VOICE_ID_BY_GENDER[args.voice_gender]
 
 
 def concise_error(prefix: str, exc: Exception, api_key: str | None = None) -> str:
@@ -604,6 +827,95 @@ def elevenlabs_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         )
     except Exception as exc:
         return False, concise_error("elevenlabs-failed", exc, api_key)
+    finally:
+        raw_path.unlink(missing_ok=True)
+
+
+def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
+    api_key = load_breeze_api_key()
+    if not api_key:
+        return False, "breeze-key-missing"
+    voice_id = resolve_breeze_voice_id(args)
+    if not voice_id:
+        return False, f"breeze-voice-id-missing:{args.voice_gender or 'unknown'}"
+
+    model = args.breeze_model or "<api-default>"
+    if args.dry_run:
+        return (
+            True,
+            "dry-run mode=breeze-file "
+            f"voice_id={voice_id} model={model} language={args.breeze_language} "
+            f"output={Path(args.out).expanduser() if args.out else '<temp>'}",
+        )
+
+    try:
+        from breeze_blue import BillingInsufficientCreditsError, BreezeBlue
+    except Exception as exc:  # pragma: no cover - depends on local install
+        return False, concise_error("breeze-sdk-unavailable", exc, api_key)
+
+    keep_file = bool(args.out)
+    target_path = Path(args.out).expanduser() if args.out else None
+    if target_path:
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+
+    work_dir = target_path.parent if target_path else None
+    fd, raw_name = tempfile.mkstemp(
+        prefix=".voice-reply-breeze-",
+        suffix=".mp3",
+        dir=work_dir,
+    )
+    os.close(fd)
+    raw_path = Path(raw_name)
+    final_path = raw_path
+
+    try:
+        client = BreezeBlue(api_key=api_key)
+        audio = client.text_to_speech.convert(
+            voice_id,
+            text=text,
+            output_format=DEFAULT_BREEZE_OUTPUT_FORMAT,
+            model_id=args.breeze_model,
+            language_code=args.breeze_language or None,
+        )
+        raw_path.write_bytes(audio.content)
+
+        if target_path:
+            if target_path.suffix.lower() == ".mp3":
+                raw_path.replace(target_path)
+            else:
+                ffmpeg = shutil.which("ffmpeg")
+                if not ffmpeg:
+                    return False, "breeze-conversion-needs-ffmpeg"
+                fd, converted_name = tempfile.mkstemp(
+                    prefix=".voice-reply-converted-",
+                    suffix=target_path.suffix or ".wav",
+                    dir=target_path.parent,
+                )
+                os.close(fd)
+                converted_path = Path(converted_name)
+                try:
+                    subprocess.run(
+                        [ffmpeg, "-y", "-i", str(raw_path), str(converted_path)],
+                        check=True,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                    converted_path.replace(target_path)
+                finally:
+                    converted_path.unlink(missing_ok=True)
+            final_path = target_path
+        else:
+            play_file(raw_path)
+        return (
+            True,
+            "mode=breeze-file "
+            f"voice_id={voice_id} model={model} "
+            f"output={final_path if keep_file else '<temp>'}",
+        )
+    except BillingInsufficientCreditsError as exc:
+        return False, concise_error("breeze-credits-exhausted", exc, api_key)
+    except Exception as exc:
+        return False, concise_error("breeze-failed", exc, api_key)
     finally:
         raw_path.unlink(missing_ok=True)
 
@@ -814,12 +1126,54 @@ def list_edge_voices() -> int:
     return subprocess.run([sys.executable, "-m", "edge_tts", "--list-voices"], check=False).returncode
 
 
+def list_breeze_voices(args: argparse.Namespace) -> int:
+    api_key = load_breeze_api_key()
+    if not api_key:
+        print(
+            "Breeze Blue API key not found. Set BREEZE_API_KEY or write it to "
+            "~/.codex/secrets/breeze_api_key.",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        from breeze_blue import BreezeBlue
+    except Exception as exc:
+        print(f"breeze-blue not installed: {exc}", file=sys.stderr)
+        return 1
+    try:
+        client = BreezeBlue(api_key=api_key)
+        # Public catalog only: personal (cloned) voices belong to the local
+        # voice-cloning workflow, not to voice-reply.
+        result = client.voices.search(
+            voice_type="default",
+            language_code=args.breeze_language or None,
+            accent=DEFAULT_BREEZE_ACCENT if args.breeze_language == "zh" else None,
+            gender=[args.voice_gender] if args.voice_gender else None,
+        )
+    except Exception as exc:
+        print(concise_error("breeze-list-failed", exc, api_key), file=sys.stderr)
+        return 1
+    for voice in result.get("voices", []):
+        print(
+            f"{voice.get('voice_id')}\t{voice.get('gender') or '-'}\t"
+            f"{voice.get('accent') or '-'}\t{voice.get('name')}"
+        )
+    return 0
+
+
 async def run() -> int:
     args = parse_args()
     if args.list_macos_voices:
         return list_macos_voices()
     if args.list_edge_voices:
         return list_edge_voices()
+    if args.list_breeze_voices:
+        return list_breeze_voices(args)
+
+    profile_error = load_breeze_profile(args)
+    if profile_error:
+        print(profile_error, file=sys.stderr)
+        return 2
 
     if args.engine != "say" and not args.voice_gender:
         print(
@@ -855,7 +1209,23 @@ async def run() -> int:
     elif args.voice_gender == "male" and args.engine in {"auto", "elevenlabs"}:
         print("skip=elevenlabs reason=male-voice-route", file=sys.stderr)
 
-    if args.engine in {"auto", "elevenlabs", "edge"}:
+    # Breeze Blue is opt-in only (--engine breeze): free credits must be
+    # claimed by hand each day, so it cannot back the automatic route.
+    if args.engine == "breeze":
+        ok, msg = breeze_file(text, args)
+        if ok:
+            print(msg)
+            return 0
+        if args.breeze_profile:
+            # A cloned voice must not silently become someone else's voice:
+            # Breeze cloud clone -> local VoxCPM2 clone -> stop.
+            print(f"fallback=voxcpm2-local-clone reason={msg}", file=sys.stderr)
+            ok, local_msg = voxcpm2_clone_file(text, args)
+            print(local_msg, file=sys.stdout if ok else sys.stderr)
+            return 0 if ok else 1
+        print(f"fallback=edge reason={msg}", file=sys.stderr)
+
+    if args.engine in {"auto", "elevenlabs", "breeze", "edge"}:
         if not args.no_stream and not args.out:
             ok, msg = await edge_stream(text, args)
             if ok:
