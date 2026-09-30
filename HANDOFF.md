@@ -27,6 +27,7 @@
 
 ## Last verified
 
+2026-10-01 06:30 CST，Claude（Opus 5.5）收工：chezmoi 收工 checkpoint clean、parity 三項 none；Arry 助手鏡像 `diff -qr` 通過；`sync-lazypack-embeds.py` 0 to change、`lazypack-knowledge-embeds.py` 11 identical、0 version pin；新增 T2 記憶兩則並進 INDEX；`main` 與 `origin/main` 同步。前一輪：
 2026-10-01 01:40 CST，Claude（Opus 5.5）：`voice-reply` dry-run 四條路線正確（預設男／女聲不碰 Breeze、`--engine breeze`、`--breeze-profile Arry`）；Breeze 雲端克隆與公開聲音實際合成成功；模擬 Breeze 缺 key 時正確切到 VoxCPM2，CPU 模式實際產出音檔；`quick_validate` 與 `package_claude_skill.py validate` 皆 VALID；`verify-lazypack-embeds.py` IDENTICAL=5；`check-lazypack-version-pins.py` 0 pin；懶人包 `diff -qr` 一致。前一輪：
 2026-09-29 23:25 UTC，Claude（雲端 session，無 chezmoi／Obsidian／Google Drive，本機檢查點安全略過）：Breeze Blue 草稿安裝器在乾淨 `CODEX_HOME` 跑完（`breeze-blue` 已裝，Python 3.10+ 自動尋找有效）；dry-run 路由各情境正確；`--list-breeze-voices` 只查 `voice_type=default`（用假的 SDK 驗證）；真實 API 呼叫因容器網路政策未驗證；`check-lazypack-version-pins.py` repo LazyPack 與草稿資料夾皆 0 pin。前一輪：
 2026-09-27 12:12 CST，Codex Desktop：已確認排程仍 ACTIVE、project target 對應 `codex_installation`，工作目錄指向本 repo，提示第 9 條限制仍存在；App 卡片 API 未回傳提示全文。本次核對前 `main` 與 `origin/main` 同步且工作目錄乾淨。
