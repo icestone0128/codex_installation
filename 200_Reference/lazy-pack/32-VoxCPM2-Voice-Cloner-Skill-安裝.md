@@ -2,6 +2,8 @@
 
 > 來源：`mathruffian-dot/voxcpm2-voice-cloner`，稽核 commit `3d151de3ce5e51762af4f28756ac47e00a867257`。本版已轉為 Codex、Claude、AntiGravity 共用，並支援 macOS Apple Silicon、CUDA 與 CPU 的全域 Skill。
 
+> 路線定位：要用已同意的克隆聲音朗讀時，主力是 [[37-Voice-Reply-Skill-安裝]] 的 `voice-reply --breeze-profile <name>`（Breeze Blue 雲端克隆），失敗或額度不足時才自動改用本 Skill 的本機 VoxCPM2。直接使用本 Skill 的情境是：只能離線處理或機密文字、建立／錄製本機 profile、聲音設計與多說話者對話。
+
 ## 用途
 
 這個 Skill 讓 Codex 以自然語言協助：
@@ -157,6 +159,8 @@ metadata:
 
 Use this skill for local VoxCPM2 speech generation and authorized voice cloning. It adapts `mathruffian-dot/voxcpm2-voice-cloner` to Codex and current OpenBMB VoxCPM2 APIs.
 
+Routing: to speak in an existing consented profile (for example the user's own voice), the primary route is the Breeze Blue cloud clone through `voice-reply --breeze-profile <name>`, which falls back to this skill automatically. Use this skill directly for offline-only or confidential text, creating or recording a local profile, voice design, and multi-speaker work.
+
 ## Safety Gate
 
 Before importing, recording, or cloning a recognizable real-person voice, confirm that the user owns the voice or has explicit permission from the speaker. Do not help impersonate someone, bypass consent, commit fraud, create deceptive endorsements, or produce disinformation. Clearly label externally shared results as AI-generated when confusion is plausible.
@@ -298,7 +302,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/agents/openai.yam
 cat > "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/agents/openai.yaml" <<'AGENT_LAZYPACK_VOXCPM2_VOICE_CLONER_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
   display_name: "VoxCPM2 Voice Cloner"
-  short_description: "Clone authorized voices with local VoxCPM2"
+  short_description: "Local VoxCPM2 cloning; fallback for Breeze Blue clones"
   default_prompt: "Use $voxcpm2-voice-cloner to create speech from an authorized voice reference."
 AGENT_LAZYPACK_VOXCPM2_VOICE_CLONER_AGENTS_OPENAI_YAML_DEB9755D27
 

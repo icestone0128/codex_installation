@@ -29,7 +29,7 @@ male:   skip ElevenLabs
 --breeze-profile <name>  → Breeze Blue 雲端克隆 → 本機 VoxCPM2 克隆（Item 32，profile 需設 local_clone_consent）→ 停止並回報錯誤（不換成別人的聲音）
 ```
 
-Breeze Blue 不放進自動路線：Free 方案註冊時送一次性額度，之後的每日額度要本人登入網站手動領取（不領就沒有），無法支撐無人值守的備援。
+Breeze Blue 不放進一般男聲／女聲的自動路線：Free 方案註冊時送一次性額度，之後的每日額度要本人登入網站手動領取（不領就沒有），無法支撐無人值守的備援。克隆聲音則相反：要用本人同意的克隆聲音時，Breeze 雲端克隆是主力，本機 VoxCPM2 只當備援。
 
 ## 先填變數
 
@@ -209,9 +209,13 @@ Supported routes:
   cloud clone, then the local VoxCPM2 clone of the same profile, then stops
   with an error. It never falls back to a different person's voice.
 
-Breeze Blue is never part of the automatic route: its free plan grants credits
-only when the user claims them by hand each day, so it cannot back unattended
-fallback. Do not automate the daily claim.
+Breeze Blue is the primary engine for cloned voices: whenever the user asks
+for a consented profile's voice (for example "用我的聲音"), use
+`--breeze-profile`; VoxCPM2 is only its local fallback. For the ordinary
+female/male voices Breeze Blue is never part of the automatic route: its free
+plan grants credits only when the user claims them by hand each day, so it
+cannot back unattended fallback, and its public voices run only with
+`--engine breeze`. Do not automate the daily claim.
 
 Breeze Blue voices come from two places:
 
@@ -253,7 +257,7 @@ Use this skill for phrases such as:
 - "read this aloud"
 - "speak the answer"
 
-Speaking with a consented Breeze Blue profile uses `--breeze-profile`. Creating one uses `breeze-voice clone` (see Breeze Blue Setup) and only for the user's own voice or a voice they are authorized to clone. Offline cloning and voice design belong to `voxcpm2-voice-cloner`.
+Speaking with a consented cloned voice uses `--breeze-profile` (Breeze Blue first, VoxCPM2 fallback). Creating one uses `breeze-voice clone` (see Breeze Blue Setup) and only for the user's own voice or a voice they are authorized to clone. Offline-only or confidential cloning and voice design belong to `voxcpm2-voice-cloner`.
 
 ## Operating Steps
 
@@ -396,7 +400,7 @@ AGENT_LAZYPACK_VOICE_REPLY_SKILL_MD_0E95F5A366
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/voice-reply/agents/openai.yaml" <<'AGENT_LAZYPACK_VOICE_REPLY_AGENTS_OPENAI_YAML_DEB9755D27'
 name: "voice-reply"
-description: "Ask for female or male, then speak with the matching Anna Su or Edge-TTS route; Breeze Blue on request."
+description: "Ask for female or male, then speak with the matching Anna Su or Edge-TTS route; cloned voices go Breeze Blue first, VoxCPM2 fallback."
 default_prompt: "Use $voice-reply when the user asks to speak, read aloud, or provide a voice summary. If gender is not already specified, ask female or male before running TTS; then use the matching voice-reply route."
 AGENT_LAZYPACK_VOICE_REPLY_AGENTS_OPENAI_YAML_DEB9755D27
 

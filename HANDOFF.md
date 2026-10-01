@@ -13,13 +13,16 @@
 - 2026-10-01 voice-reply 已加入 Breeze Blue（Claude）：只在指定時使用，預設路線不變。`--engine breeze` 用公開聲音（女「海島晨語」、男「海島長街」，ID 寫在 skill）；`--breeze-profile Arry` 用 Arry 本人的雲端克隆，失敗或額度不足時改走本機 VoxCPM2（CPU、步數 4，一句約 18 分鐘），兩者都失敗就報錯。私人 voice ID 只在 `codex_symlink/knowledge/arry-voice-profiles/Arry/breeze_voice.json`。Breeze Free 方案：註冊送的 1,400 是一次性；每日 +100（加 Discord +400）要本人登入手動領。Key 在 `~/.codex/secrets/breeze_api_key`。LazyPack Item 37、README、Obsidian 已同步，草稿資料夾已移到垃圾桶。 LazyPack Item 37 另有完整的「Breeze Blue 設定（選用）」步驟與 `breeze-voice`（存 key、查額度、建立克隆），其他人照做即可重現；已在全新暫存環境驗證安裝。
 - 2026-09-27 已核對每週版本檢查排程設定：排程為 ACTIVE，project target 與工作目錄仍指向本 repo；提示第 9 條 repo／駕駛艙寫入限制仍在。App 卡片檢視未提供提示全文，因此依儲存設定檔確認；工作目錄尚未遷移。
 
+- 2026-10-01 `doc-to-md`／`vlm-to-md` runtime 由系統 Python 3.9.6 重建為 uv 管理的 3.12.14；安裝器改為 3.10 以上、舊 venv 自動重建、套件 `--upgrade`；PyMuPDF 改用 `import pymupdf`；Item 34 的 `vlm-to-md` 入口改指 doc-to-md 內附版（`138a0e3`）。
+- 2026-10-01 原本綁在本 repo 的每週版本檢查 Codex 排程（`~/.codex/automations/` 內）由本公開 repo 移到私人專案 `productivity_coach`（直接改該排程的 `automation.toml`，備份在 `codex_symlink/backups/`）。
+- 2026-10-01 澄清語音路線：克隆聲音以 Breeze Blue 雲端克隆為主力、本機 VoxCPM2 為備援；一般男聲／女聲路線不變，Breeze 公開聲音只在指定時用。core-rules、voice-reply、voxcpm2-voice-cloner、Arry profile、影片工具 catalog、LazyPack 32／37 已同步。VoxCPM2 加速不再需要。
+
 ## Next action
 
-1. 想要本機克隆備援快一點時，評估 VoxCPM2 常駐（避免每次載入模型約 7 分鐘）或改用更小的步數；MPS 在 8 GB MacBook Air 會記憶體不足。
-2. 10/4（日）的排程執行後，確認 Item 34 下載若再被中斷能自動續傳（9/27 已用限速模擬驗證過一次）。
-3. 做影片前先用小樣本驗證 FFmpeg 9 的字幕燒錄、`loudnorm` 與 `sidechaincompress`；本輪只確認版本可執行，沒有實際渲染。
-4. 視需要把 `doc-to-md`、`vlm-to-md` 兩個仍使用系統 Python 3.9.6 的 runtime 改到共用 3.12 環境重建。
-5. 在 Codex App 排程設定裡評估將該排程移到私人專案或非 repo 目錄，並確認排程仍能執行；目前設定仍綁本 repo，修改前需留意 project 綁定。
+1. 10/4（日）08:00 的一次性 Claude 排程 `item34-resume-check-20261004` 會唯讀檢查當天每週更新報告，確認 Item 34 下載續傳；看它的回報即可，不通過再處理。
+2. 做影片前先用小樣本驗證 FFmpeg 9 的字幕燒錄、`loudnorm` 與 `sidechaincompress`；本輪只確認版本可執行，沒有實際渲染。
+3. 在 Codex App 排程頁確認原本綁本 repo 的每週版本檢查排程，專案已顯示 `productivity_coach`，10/4 執行後確認它正常跑完。
+4. 舊的獨立 `~/.codex/vlm-to-md` 已無入口使用，可移到垃圾桶（等 Arry 決定）。
 
 ## Blockers
 

@@ -448,7 +448,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female fallback/default-quality comparison. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
 | `voice-macos-say` | macOS `say` local fallback for either gender and private content. |
-| `voice-voxcpm2` | VoxCPM2 only for explicit, authorized voice cloning or voice design. |
+| `voice-voxcpm2` | Authorized cloned voice: primary is the Breeze Blue cloud clone via `voice-reply --breeze-profile`, with local VoxCPM2 as its fallback; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
 
 ### Speech-to-text
 
