@@ -13,7 +13,7 @@
 - 2026-10-01 voice-reply 已加入 Breeze Blue（Claude）：只在指定時使用，預設路線不變。`--engine breeze` 用公開聲音（女「海島晨語」、男「海島長街」，ID 寫在 skill）；`--breeze-profile Arry` 用 Arry 本人的雲端克隆，失敗或額度不足時改走本機 VoxCPM2（CPU、步數 4，一句約 18 分鐘），兩者都失敗就報錯。私人 voice ID 只在 `codex_symlink/knowledge/arry-voice-profiles/Arry/breeze_voice.json`。Breeze Free 方案：註冊送的 1,400 是一次性；每日 +100（加 Discord +400）要本人登入手動領。Key 在 `~/.codex/secrets/breeze_api_key`。LazyPack Item 37、README、Obsidian 已同步，草稿資料夾已移到垃圾桶。 LazyPack Item 37 另有完整的「Breeze Blue 設定（選用）」步驟與 `breeze-voice`（存 key、查額度、建立克隆），其他人照做即可重現；已在全新暫存環境驗證安裝。
 - 2026-09-27 已核對每週版本檢查排程設定：排程為 ACTIVE，project target 與工作目錄仍指向本 repo；提示第 9 條 repo／駕駛艙寫入限制仍在。App 卡片檢視未提供提示全文，因此依儲存設定檔確認；工作目錄尚未遷移。
 
-- 2026-10-01 `doc-to-md`／`vlm-to-md` runtime 由系統 Python 3.9.6 重建為 uv 管理的 3.12.14；安裝器改為 3.10 以上、舊 venv 自動重建、套件 `--upgrade`；PyMuPDF 改用 `import pymupdf`；Item 34 的 `vlm-to-md` 入口改指 doc-to-md 內附版（`138a0e3`）。
+- 2026-10-01 `doc-to-md`／`vlm-to-md` runtime 由系統 Python 3.9.6 重建為 uv 管理的 3.12.14；安裝器改為 3.10 以上、舊 venv 自動重建、套件 `--upgrade`；PyMuPDF 改用 `import pymupdf`；Item 34 的 `vlm-to-md` 入口改指 doc-to-md 內附版（`138a0e3`）；舊的獨立 `~/.codex/vlm-to-md` 已移到垃圾桶。
 - 2026-10-01 原本綁在本 repo 的每週版本檢查 Codex 排程（`~/.codex/automations/` 內）由本公開 repo 移到私人專案 `productivity_coach`（直接改該排程的 `automation.toml`，備份在 `codex_symlink/backups/`）。
 - 2026-10-01 澄清語音路線：克隆聲音以 Breeze Blue 雲端克隆為主力、本機 VoxCPM2 為備援；一般男聲／女聲路線不變，Breeze 公開聲音只在指定時用。core-rules、voice-reply、voxcpm2-voice-cloner、Arry profile、影片工具 catalog、LazyPack 32／37 已同步。VoxCPM2 加速不再需要。
 
@@ -22,7 +22,6 @@
 1. 10/4（日）08:00 的一次性 Claude 排程 `item34-resume-check-20261004` 會唯讀檢查當天每週更新報告，確認 Item 34 下載續傳；看它的回報即可，不通過再處理。
 2. 做影片前先用小樣本驗證 FFmpeg 9 的字幕燒錄、`loudnorm` 與 `sidechaincompress`；本輪只確認版本可執行，沒有實際渲染。
 3. 在 Codex App 排程頁確認原本綁本 repo 的每週版本檢查排程，專案已顯示 `productivity_coach`，10/4 執行後確認它正常跑完。
-4. 舊的獨立 `~/.codex/vlm-to-md` 已無入口使用，可移到垃圾桶（等 Arry 決定）。
 
 ## Blockers
 
@@ -30,6 +29,7 @@
 
 ## Last verified
 
+2026-10-01 18:15 CST，Claude（Opus 5.5）收工：chezmoi 收工 checkpoint clean、parity 三項 none；Arry 助手鏡像 `diff -qr` 通過；`sync-lazypack-embeds.py` 41 identical／0 to change、`lazypack-knowledge-embeds.py` 11 identical、0 version pin；懶人包鏡像 `diff -qr` 一致；doc-to-md 重建後 PDF／圖片轉換與 5 項 unittest 通過；voice-reply、voxcpm2-voice-cloner、video-tool-evaluation、cross-device-sync 四個 skill 驗證皆 VALID；新增 T2 記憶兩則並進 INDEX。前一輪：
 2026-10-01 06:30 CST，Claude（Opus 5.5）收工：chezmoi 收工 checkpoint clean、parity 三項 none；Arry 助手鏡像 `diff -qr` 通過；`sync-lazypack-embeds.py` 0 to change、`lazypack-knowledge-embeds.py` 11 identical、0 version pin；新增 T2 記憶兩則並進 INDEX；`main` 與 `origin/main` 同步。前一輪：
 2026-10-01 01:40 CST，Claude（Opus 5.5）：`voice-reply` dry-run 四條路線正確（預設男／女聲不碰 Breeze、`--engine breeze`、`--breeze-profile Arry`）；Breeze 雲端克隆與公開聲音實際合成成功；模擬 Breeze 缺 key 時正確切到 VoxCPM2，CPU 模式實際產出音檔；`quick_validate` 與 `package_claude_skill.py validate` 皆 VALID；`verify-lazypack-embeds.py` IDENTICAL=5；`check-lazypack-version-pins.py` 0 pin；懶人包 `diff -qr` 一致。前一輪：
 2026-09-29 23:25 UTC，Claude（雲端 session，無 chezmoi／Obsidian／Google Drive，本機檢查點安全略過）：Breeze Blue 草稿安裝器在乾淨 `CODEX_HOME` 跑完（`breeze-blue` 已裝，Python 3.10+ 自動尋找有效）；dry-run 路由各情境正確；`--list-breeze-voices` 只查 `voice_type=default`（用假的 SDK 驗證）；真實 API 呼叫因容器網路政策未驗證；`check-lazypack-version-pins.py` repo LazyPack 與草稿資料夾皆 0 pin。前一輪：
