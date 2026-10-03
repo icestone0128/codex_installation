@@ -15,9 +15,9 @@
 
 桌面會多一個「去識別化」圖示（macOS 是 `去識別化.command`），不用 Agent 也能自己用：
 
-- 貼文字：貼上、按「遮起來」、按「複製乾淨版」。
-- 處理檔案：按「或者選檔案…」，可以一次選好幾個（同一批共用代號）。
-- 「留對照表」勾選框（預設勾選）：勾著就另存對照表；事後按「還原…」，把 AI 的回答貼進來或選 AI 給的檔案（xlsx、docx、csv、md、txt），就換回真名。
+- 「處理檔案」分頁（預設）：把檔案拖進來或按「選檔案…」，可以一次好幾個（同一批共用代號），乾淨版與報告存在原檔旁；「還原 AI 給的檔案…」把 AI 給的 xlsx、docx、pptx、csv、md、txt 換回真名。
+- 「貼一段文字」分頁：貼上、按「遮起來」、按「複製乾淨版」，不產生檔案；「還原這段文字…」把 AI 的回答換回真名。
+- 「留對照表」勾選框（預設勾選，兩頁共用）：勾著就另存對照表，之後才能還原。
 - 「名冊…」：編輯一定要換掉的名字。
 
 沒有 tkinter 時視窗開不起來，安裝器改放拖檔版「去識別化」（開始前問要不要留對照表，Enter＝要）與「還原」兩個圖示。
@@ -231,7 +231,7 @@ metadata:
 - Codex adapter：用 shell 工具執行。sandbox 需能寫入輸入檔所在資料夾與 `~/.deid/data`；不行就加 `-o` 指到可寫資料夾，或請使用者核准該次執行。
 - Claude adapter：用 Bash 工具執行；不要用 Read 開原檔。
 - AntiGravity adapter：用終端機工具執行；同樣不開原檔。
-- Fallback：Agent 無法執行 shell 時，請使用者自己打開桌面「去識別化」視窗處理（要換回真名就勾「留對照表」，事後按「還原…」），再只把乾淨版交給 Agent。
+- Fallback：Agent 無法執行 shell 時，請使用者自己打開桌面「去識別化」視窗處理（要換回真名就勾「留對照表」，事後用「還原 AI 給的檔案…」或「還原這段文字…」），再只把乾淨版交給 Agent。
 - 驗證：`~/.deid/tier.txt` 的 `TIER=`、`NER=`、`OCR=` 標示目前能力；實測方法見 `references/install.md`。
 
 macOS 第一次執行可能跳出鑰匙圈存取視窗，請使用者按「永遠允許」。
@@ -311,22 +311,23 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/README.md" <<'AGENT_LAZYP
 
 ## 怎麼用
 
-先看一眼視窗中間的「**留對照表**」：之後要換回真名就勾著（預設），不需要就取消。
+雙擊桌面的「去識別化」，視窗上方有兩個分頁：「**處理檔案**」（打開時就在這頁）和「**貼一段文字**」。
+分頁上面的「**留對照表**」兩頁共用：之後要換回真名就勾著（預設），不需要就取消。
 
-### 方式 A：貼一段文字（最常用）
-1. 雙擊桌面的「去識別化」。
+### 方式 A：處理檔案（最常用）
+1. 在「處理檔案」分頁，把檔案拖進框裡，或按「**選檔案…**」。一次可以好幾個；要一起整理的檔案請一次處理，同一個人在每個檔案才會是同一個代號。
+2. 跑完後，原檔旁邊會多出：
+   - `原檔名_去識別化.txt`（或 .xlsx、.docx、.pptx、.png…）：乾淨版，可以直接交給 AI。Excel 會輸出 Excel，每一張工作表都會處理，同一個人在不同工作表用同一個代號；只保留儲存格內容，格式和註解不會帶過去。
+   - `原檔名_去識別化_報告.txt`：一頁白話報告，告訴你換了什麼、哪幾格或哪幾行要你看一眼。報告裡沒有任何原始個資，可以跟乾淨版一起交出去。
+   - 有勾「留對照表」時，還有一個「對照表_勿上傳AI」資料夾，裡面是這次的對照表。
+
+### 方式 B：貼一段文字（沒有檔案、只是一段話時）
+1. 切到「貼一段文字」分頁。
 2. 把要交給 AI 的文字貼進上面的框，按「**遮起來**」。
 3. 下面的框會出現乾淨版，已經換成代號的地方會有底色。按「**複製乾淨版**」，貼到 AI 的對話框就好。
 4. 有勾「留對照表」的話，下面那行字會告訴你對照表存在哪裡（桌面的「對照表_勿上傳AI」資料夾）。
 
-原文只留在這個視窗裡，關掉視窗就沒了；沒勾「留對照表」時，不會存在任何地方。
-
-### 方式 B：處理檔案
-1. 在視窗裡按「**或者選檔案…**」，選要處理的檔案。要一起整理的檔案請一次選起來，同一個人在每個檔案才會是同一個代號。
-2. 跑完後，原檔旁邊會多出：
-   - `原檔名_去識別化.txt`（或 .xlsx、.csv、.png…）：乾淨版，可以直接交給 AI。Excel 會輸出 Excel，每一張工作表都會處理，同一個人在不同工作表用同一個代號；只保留儲存格內容，格式和註解不會帶過去。
-   - `原檔名_去識別化_報告.txt`：一頁白話報告，告訴你換了什麼、哪幾行要你看一眼。報告裡沒有任何原始個資，可以跟乾淨版一起交出去。
-   - 有勾「留對照表」時，還有一個「對照表_勿上傳AI」資料夾，裡面是這次的對照表。
+原文只留在這個視窗裡，關掉視窗就沒了；這個分頁不會產生檔案（要存成檔案才按「另存成檔案」）。沒勾「留對照表」時，不會存在任何地方。
 
 **可以處理的檔案**：Excel（xlsx、xls）、Word（docx、doc）、PowerPoint（pptx、ppt）、csv、txt、md、png、jpg、pdf（掃描的 PDF 會變成文字檔輸出），以及 log、json、xml、html、yaml、ini、srt、vtt 這類純文字檔。
 Word、PowerPoint 會**保留原格式**輸出（docx 出 docx、pptx 出 pptx），內文、表格、文字方塊、頁首頁尾、註腳、批註、PPT 備忘稿都會處理；作者、最後修改者這些檔案資訊和第一頁縮圖會清掉。圖片裡的字不會處理，報告會提醒。
@@ -336,8 +337,8 @@ Word、PowerPoint 會**保留原格式**輸出（docx 出 docx、pptx 出 pptx�
 適合：請 AI 幫你重排名單、合併表格、寫每個人的追蹤摘要，最後要拿真名的版本去用。前提是處理時有勾「留對照表」。
 
 1. 請 AI 整理乾淨版，並提醒它「代號照原樣保留，例如 [人名A]」。
-2. **還原 AI 的回答（文字）**：把 AI 的回答貼進視窗上面的框，按「**還原…**」，選當初的對照表。下面的框就是換回真名的版本，可以複製或另存。
-3. **還原 AI 給的檔案**：把上面的框清空，按「**還原…**」，先選 AI 給的檔案（Excel、Word、PowerPoint、CSV、Markdown、純文字都可以，可以選好幾個；還原後維持原格式），再選對照表。旁邊會出現 `原檔名_還原.xxx`。
+2. **還原 AI 給的檔案**：在「處理檔案」分頁按「**還原 AI 給的檔案…**」，先選 AI 給的檔案（Excel、Word、PowerPoint、CSV、Markdown、純文字都可以，可以選好幾個；還原後維持原格式），再選對照表。旁邊會出現 `原檔名_還原.xxx`。
+3. **還原 AI 的回答（文字）**：在「貼一段文字」分頁，把 AI 的回答貼進上面的框，按「**還原這段文字…**」，選當初的對照表。下面的框就是換回真名的版本，可以複製或另存。
 4. 看一眼 `原檔名_還原_報告.txt` 或視窗下面那行字：AI 如果把代號改寫了（例如拿掉括號寫成「人名A」），或用了對照表裡沒有的代號，工具不會亂猜，會列出來請你自己對照。
 5. 還原後的內容有真實個資，不要再交給 AI。確定不再需要還原時，把對照表刪掉。
 
@@ -416,7 +417,7 @@ Windows：重新執行 Python 安裝檔，選「Modify」，把「tcl/tk and IDL
 ---
 
 ## 一句話總結
-**先遮、再貼。** 貼文字或選檔案 → 拿到乾淨版 → 看一眼報告第二段 → 交給 AI。要換回真名，就留對照表、事後按「還原…」。
+**先遮、再貼。** 貼文字或選檔案 → 拿到乾淨版 → 看一眼報告第二段 → 交給 AI。要換回真名，就留對照表、事後按「還原」。
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_README_MD_9F4705C7E0
 
 # deid/assets/deid-installer/USAGE.md
@@ -430,12 +431,14 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 
 **先決定「留對照表」**（預設勾著）：勾著＝之後可以把 AI 整理好的內容換回真名；不勾＝不留任何對照表，換不回來。對照表有真實個資，**不要交給 AI**。
 
-**貼文字**（最常用）：貼文字 → 按「遮起來」→ 按「複製乾淨版」→ 貼到 AI。
+視窗有兩個分頁：「處理檔案」（預設）和「貼一段文字」。
 
-**處理檔案**：按「或者選檔案…」（可以一次選好幾個）。原檔旁邊會出現 `原檔名_去識別化.xxx`（乾淨版）和 `原檔名_去識別化_報告.txt`（一頁報告）；有勾就另外有「對照表_勿上傳AI」資料夾。
+**處理檔案**：把檔案拖進框裡，或按「選檔案…」（可以一次好幾個）。原檔旁邊會出現 `原檔名_去識別化.xxx`（乾淨版）和 `原檔名_去識別化_報告.txt`（一頁報告）；有勾就另外有「對照表_勿上傳AI」資料夾。
 可處理：Excel（xlsx、xls）、Word（docx、doc）、PowerPoint（pptx、ppt）、csv、txt、md、png、jpg、pdf，以及 log、json、srt 這類純文字檔。Excel 輸出 Excel、每一張工作表都會處理；Word、PowerPoint 保留原格式輸出。doc、ppt 需要 LibreOffice 轉檔（Mac 的 doc 可用內建工具）。
 
-**換回真名**：按「還原…」。上面的框貼著 AI 的回答 → 還原那段文字；框是空的 → 選 AI 給的檔案（xlsx、docx、pptx、csv、md、txt）。接著選當初的對照表。AI 改寫過的代號（例如拿掉括號）不會亂猜，會列出來請你看一眼。
+**貼一段文字**：切到「貼一段文字」分頁 → 貼文字 → 按「遮起來」→ 按「複製乾淨版」→ 貼到 AI。這個分頁不產生檔案。
+
+**換回真名**：AI 給的是檔案 → 「處理檔案」分頁按「還原 AI 給的檔案…」（xlsx、docx、pptx、csv、md、txt）；AI 回的是一段文字 → 「貼一段文字」分頁貼進框裡，按「還原這段文字…」。接著選當初的對照表。AI 改寫過的代號（例如拿掉括號）不會亂猜，會列出來請你看一眼。
 
 電腦缺畫面元件時，桌面會改成「去識別化」（拖檔案上去，開始前問要不要留對照表）和「還原」（AI 的檔案跟對照表一起拖上去）兩個圖示。
 
@@ -1445,46 +1448,70 @@ class DeidWindow:
         self.roster_var = tk.StringVar()
         self._reload_roster()
 
-        tk.Label(root, text=messages_zh.GUI_INPUT_LABEL, anchor="w").pack(fill="x", padx=8, pady=(8, 0))
-        self.input_text = tk.Text(root, height=10, wrap="word")
-        self.input_text.pack(fill="both", expand=True, padx=8, pady=4)
+        from tkinter import ttk
 
-        btn_row = tk.Frame(root)
-        btn_row.pack(fill="x", padx=8)
-        self.pick_btn = tk.Button(btn_row, text=messages_zh.GUI_BTN_PICK, command=self._on_pick)
+        # ---- 兩個分頁共用：留對照表、名冊 ----
+        top = tk.Frame(root)
+        top.pack(fill="x", padx=8, pady=(8, 0))
+        # v1.2：預設勾選（使用者決定）。勾著時，處理檔案／遮起來都會另外留一份
+        # 對照表（明文 xlsx，放在跟乾淨版不同的資料夾），之後按「還原」換回真名。
+        self.keep_map_var = tk.BooleanVar(value=True)
+        self.keep_map_check = tk.Checkbutton(top, text=messages_zh.GUI_KEEP_MAP,
+                                             variable=self.keep_map_var, anchor="w",
+                                             justify="left", wraplength=560)
+        self.keep_map_check.pack(side="left", fill="x", expand=True)
+        self.roster_btn = tk.Button(top, text=messages_zh.GUI_BTN_ROSTER, command=self._on_roster)
+        self.roster_btn.pack(side="right")
+        tk.Label(root, textvariable=self.roster_var, anchor="w", fg="#555").pack(fill="x", padx=8)
+
+        # v1.2：使用者要求分成兩個分頁——處理檔案（預設）與貼一段文字。
+        self.notebook = ttk.Notebook(root)
+        self.notebook.pack(fill="both", expand=True, padx=8, pady=(6, 4))
+
+        # ---- 分頁一：處理檔案（結果直接存在原檔旁邊） ----
+        self.files_tab = tk.Frame(self.notebook)
+        self.notebook.add(self.files_tab, text=messages_zh.GUI_TAB_FILES)
+        self.drop_zone = tk.Label(self.files_tab, text=messages_zh.GUI_FILES_HELP,
+                                  relief="groove", bd=2, justify="center", wraplength=560,
+                                  fg="#333", padx=12, pady=24)
+        self.drop_zone.pack(fill="both", expand=True, padx=8, pady=8)
+        files_btns = tk.Frame(self.files_tab)
+        files_btns.pack(fill="x", padx=8, pady=(0, 8))
+        self.pick_btn = tk.Button(files_btns, text=messages_zh.GUI_BTN_PICK, command=self._on_pick)
         self.pick_btn.pack(side="left")
+        self.restore_files_btn = tk.Button(files_btns, text=messages_zh.GUI_BTN_RESTORE_FILES,
+                                           command=self._on_restore_files)
+        self.restore_files_btn.pack(side="right")
+
+        # ---- 分頁二：貼一段文字（不產生檔案，結果在下面的框） ----
+        self.text_tab = tk.Frame(self.notebook)
+        self.notebook.add(self.text_tab, text=messages_zh.GUI_TAB_TEXT)
+        tk.Label(self.text_tab, text=messages_zh.GUI_INPUT_LABEL, anchor="w").pack(
+            fill="x", padx=8, pady=(8, 0))
+        self.input_text = tk.Text(self.text_tab, height=8, wrap="word")
+        self.input_text.pack(fill="both", expand=True, padx=8, pady=4)
+        btn_row = tk.Frame(self.text_tab)
+        btn_row.pack(fill="x", padx=8)
         self.run_btn = tk.Button(btn_row, text=messages_zh.GUI_BTN_RUN, command=self._on_run)
-        self.run_btn.pack(side="left", padx=(8, 0))
+        self.run_btn.pack(side="left")
         self.copy_btn = tk.Button(btn_row, text=messages_zh.GUI_BTN_COPY, command=self._on_copy)
         self.copy_btn.pack(side="left", padx=(8, 0))
         self.save_btn = tk.Button(btn_row, text=messages_zh.GUI_BTN_SAVE, command=self._on_save)
         self.save_btn.pack(side="left", padx=(8, 0))
-        self.roster_btn = tk.Button(btn_row, text=messages_zh.GUI_BTN_ROSTER, command=self._on_roster)
-        self.roster_btn.pack(side="right")
-        self.restore_btn = tk.Button(btn_row, text=messages_zh.GUI_BTN_RESTORE,
-                                     command=self._on_restore)
-        self.restore_btn.pack(side="right", padx=(0, 8))
-
-        # v1.2：預設勾選（使用者決定）。勾著時，遮起來／選檔案都會另外留一份
-        # 對照表（明文 xlsx，放在跟乾淨版不同的資料夾），之後按「還原…」換回真名。
-        self.keep_map_var = tk.BooleanVar(value=True)
-        tk.Checkbutton(root, text=messages_zh.GUI_KEEP_MAP, variable=self.keep_map_var,
-                       anchor="w").pack(fill="x", padx=8, pady=(4, 0))
-
-        tk.Label(root, textvariable=self.roster_var, anchor="w", fg="#555").pack(fill="x", padx=8, pady=(4, 0))
-
-        tk.Label(root, text=messages_zh.GUI_OUTPUT_LABEL, anchor="w").pack(fill="x", padx=8, pady=(8, 0))
-        self.output_text = tk.Text(root, height=10, wrap="word", state="disabled")
-        self.output_text.pack(fill="both", expand=True, padx=8, pady=4)
+        self.restore_text_btn = tk.Button(btn_row, text=messages_zh.GUI_BTN_RESTORE_TEXT,
+                                          command=self._on_restore_text)
+        self.restore_text_btn.pack(side="right")
+        tk.Label(self.text_tab, text=messages_zh.GUI_OUTPUT_LABEL, anchor="w").pack(
+            fill="x", padx=8, pady=(8, 0))
+        self.output_text = tk.Text(self.text_tab, height=8, wrap="word", state="disabled")
+        self.output_text.pack(fill="both", expand=True, padx=8, pady=(4, 8))
         self.output_text.tag_configure("label", background="#cfe8ff")
         self.output_text.tag_configure("guess", background="#ffe4b3")
 
-        if self._enable_drop():
-            tk.Label(root, text=messages_zh.GUI_DROP_HINT, anchor="w", fg="#555").pack(
-                fill="x", padx=8)
+        self._enable_drop()
         self.status_var = tk.StringVar(value=messages_zh.GUI_STATUS_IDLE)
-        tk.Label(root, textvariable=self.status_var, anchor="w", fg="#333").pack(
-            fill="x", padx=8, pady=(0, 8))
+        tk.Label(root, textvariable=self.status_var, anchor="w", justify="left", fg="#333",
+                 wraplength=680).pack(fill="x", padx=8, pady=(0, 8))
 
         # 貼文字這條路只在記憶體活一次：關掉視窗前把上一次結果的 review
         # （唯一還留著原文的地方）丟掉，process 結束時 GC 收掉最後一份。
@@ -1509,7 +1536,8 @@ class DeidWindow:
         沒裝或這台電腦的 Tk 載不起 tkdnd 時安靜略過，「選檔案…」照常可用。"""
         try:
             from tkinterdnd2 import DND_FILES
-            for w in (self.input_text, self.output_text):
+            # 拖到任何一頁都收：拖檔案就是要處理檔案，會自動跳回「處理檔案」分頁。
+            for w in (self.drop_zone, self.files_tab, self.input_text, self.output_text):
                 w.drop_target_register(DND_FILES)
                 w.dnd_bind("<<Drop>>", self._on_drop)
             return True
@@ -1620,6 +1648,7 @@ class DeidWindow:
         """把檔案拖進視窗（tkinterdnd2）。event.data 是 Tcl 清單：有空白的路徑
         會用大括號包起來，splitlist 會拆好。資料夾與不存在的東西略過。"""
         paths = [p for p in self.root.tk.splitlist(event.data) if os.path.isfile(p)]
+        self.notebook.select(self.files_tab)
         if not paths:
             self.status_var.set(messages_zh.GUI_DROP_NOTHING)
             return getattr(event, "action", None)
@@ -1787,27 +1816,31 @@ class DeidWindow:
         mapping = mapfile.read_map(map_path)
         return [deid_restore._restore_one(p, mapping, None) for p in paths]
 
-    def _on_restore(self) -> None:
-        """上面框裡有文字：還原那段文字（AI 的回答貼進來）。框是空的：
-        選 AI 整理好的檔案來還原。兩種都要再選當初留下的對照表。"""
-        text = self.input_text.get("1.0", "end-1c")
-        paths: list[str] = []
-        if not text.strip():
-            paths = list(filedialog.askopenfilenames(
-                title=messages_zh.GUI_PICK_AI_FILES_TITLE) or ())
-            if not paths:
-                self.status_var.set(messages_zh.GUI_RESTORE_HINT)
-                return
-        map_path = filedialog.askopenfilename(
+    def _pick_map(self) -> str:
+        return filedialog.askopenfilename(
             title=messages_zh.GUI_PICK_MAP_TITLE, filetypes=[("Excel", "*.xlsx")])
+
+    def _on_restore_text(self) -> None:
+        """貼文字分頁：把框裡（AI 的回答）的代號換回真名。"""
+        if not self.input_text.get("1.0", "end-1c").strip():
+            self.status_var.set(messages_zh.GUI_RESTORE_TEXT_HINT)
+            return
+        map_path = self._pick_map()
         if not map_path:
             return
         try:
-            if not paths:
-                self.restore_text(map_path)
-                return
+            self.restore_text(map_path)
         except mapfile.MapFileError as exc:
             messagebox.showwarning(messages_zh.GUI_TITLE, str(exc))
+
+    def _on_restore_files(self) -> None:
+        """處理檔案分頁：選 AI 給的檔案，再選對照表，還原版存在 AI 檔案旁邊。"""
+        paths = list(filedialog.askopenfilenames(
+            title=messages_zh.GUI_PICK_AI_FILES_TITLE) or ())
+        if not paths:
+            return
+        map_path = self._pick_map()
+        if not map_path:
             return
         self._set_running(True)
 
@@ -1874,7 +1907,8 @@ class DeidWindow:
         state = "disabled" if running else "normal"
         self.run_btn.config(state=state)
         self.pick_btn.config(state=state)
-        self.restore_btn.config(state=state)
+        self.restore_text_btn.config(state=state)
+        self.restore_files_btn.config(state=state)
 
     def _set_output(self, clean: str) -> None:
         self.output_text.config(state="normal")
@@ -3104,7 +3138,7 @@ AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_DEID_WARMUP_PY_79B8BE92ED
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/requirements-dnd.txt")"
 cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/requirements-dnd.txt" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_REQUIREMENTS_DND_TXT_020E137878'
 # 選配：讓「去識別化」視窗接受拖進來的檔案（tkdnd）。裝不起來不影響主程式，
-# 視窗照樣能用「或者選檔案…」。不鎖版本。
+# 視窗照樣能用「選檔案…」。不鎖版本。
 tkinterdnd2
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_REQUIREMENTS_DND_TXT_020E137878
 
@@ -5541,12 +5575,12 @@ KEYRING_MISSING = (
 # ---------------- GUI ----------------
 GUI_TITLE = "去識別化：交給 AI 之前，先過這一關"
 GUI_INPUT_LABEL = "把要交給 AI 的文字貼在這裡"
-GUI_BTN_PICK = "或者選檔案…"
+GUI_BTN_PICK = "選檔案…"
 GUI_BTN_RUN = "遮起來"
 GUI_BTN_COPY = "複製乾淨版"
 GUI_BTN_SAVE = "另存成檔案"
 GUI_OUTPUT_LABEL = "乾淨版（可以直接複製去用）"
-GUI_STATUS_IDLE = "貼上文字後按「遮起來」。原文只留在這個視窗裡，關掉就沒了。"
+GUI_STATUS_IDLE = "處理檔案：把檔案拖進來或按「選檔案…」。只有一段文字：切到「貼一段文字」分頁。"
 GUI_STATUS_RUNNING = "處理中…"
 GUI_STATUS_DONE = "已換掉 {names} 個人名、{phones} 個電話、{others} 處其他個資。"
 GUI_STATUS_REVIEW = "另外有 {n} 處是猜出來的人名，已經用底色標出來，請你看一眼。"
@@ -5606,7 +5640,7 @@ INSTALL_PYTHON_WRONG_VERSION = (
     "Windows 安裝時記得把「Add python.exe to PATH」打勾。裝好後關掉這個視窗，再執行一次安裝程式。"
 )
 INSTALL_OPTIONAL_FAILED = "「{what}」這一項沒有裝成功，先跳過。主程式不受影響。之後想補裝，再執行一次安裝程式就好。"
-INSTALL_DONE_GUI = "裝好了。桌面上有一個「去識別化」圖示：打開是一個視窗，可以貼文字、選檔案。勾著「留對照表」，之後按「還原…」就能把 AI 整理好的內容換回真名。"
+INSTALL_DONE_GUI = "裝好了。桌面上有一個「去識別化」圖示：打開是一個視窗，有「處理檔案」和「貼一段文字」兩個分頁。勾著「留對照表」，之後就能把 AI 整理好的內容換回真名。"
 INSTALL_DONE_NO_GUI = "裝好了。桌面上有「去識別化」和「還原」兩個圖示：把檔案拖到「去識別化」上，開始前會問要不要留對照表；之後把 AI 給的檔案跟對照表一起拖到「還原」，就能換回真名。"
 INSTALL_CORE_FAILED = (
     "主程式沒有裝成功，安裝先停在這裡。\n"
@@ -5625,14 +5659,14 @@ BANNER_WITH_MAP = (
     "對照表裡有真實個資，只能留在這台電腦，千萬不要交給 AI。\n"
     "原始檔案不會被動到，乾淨版會另存成新檔。"
 )
-MAP_WRITTEN = "對照表：{path}\n這個檔案有真實個資，不要交給 AI。AI 整理完之後，用「還原」換回真名（「去識別化」視窗裡的「還原…」按鈕，或桌面的「還原」圖示）。"
+MAP_WRITTEN = "對照表：{path}\n這個檔案有真實個資，不要交給 AI。AI 整理完之後，用「還原」換回真名（「去識別化」視窗的「還原 AI 給的檔案…」或「還原這段文字…」，或桌面的「還原」圖示）。"
 MAP_NOT_WRITTEN = "這次沒有任何檔案成功處理，所以沒有產生對照表。"
 MAP_REPORT_NOTE = "這次有另外留一份對照表（{name}），跟乾淨版放在不同資料夾。對照表有真實個資，不要交給 AI。"
 MAP_NOTE_SHEET = "說明"
 MAP_NOTE_LINES = (
     "這是去識別化的對照表，裡面有真實個資。",
     "不要把這個檔案交給 AI，也不要寄給別人。",
-    "用法：AI 整理好之後，打開「去識別化」視窗按「還原…」，選 AI 給的檔案（或把 AI 的回答貼進上面的框），再選這個對照表。",
+    "用法：AI 整理好之後，打開「去識別化」視窗，在「處理檔案」分頁按「還原 AI 給的檔案…」（AI 回的是一段文字就到「貼一段文字」分頁按「還原這段文字…」），再選這個對照表。",
     "用完、確定不再需要還原時，請把這個檔案刪掉。",
 )
 REPORT_SHEET_TITLE_RENAMED = "有工作表的名稱裡有個資，已經改成「工作表1」「工作表2」這種編號名稱。"
@@ -5659,11 +5693,9 @@ RESTORE_REVIEW_NONE = "沒有需要你確認的地方。"
 LAUNCHER_NEXT_STEP_WITH_MAP = "下一步：把「_去識別化」那個檔案交給 AI。對照表留在這台電腦；AI 整理好之後，用「還原」換回真名。"
 GUI_KEEP_MAP = "留對照表（之後可以把 AI 整理好的內容換回真名；對照表有真實個資，不要交給 AI）"
 GUI_MAP_SAVED = "對照表存在：{path}。這個檔案有真實個資，不要交給 AI。"
-GUI_BTN_RESTORE = "還原…"
 GUI_PICK_MAP_TITLE = "選當初留下的對照表（檔名開頭是「對照表_勿上傳AI」）"
 GUI_PICK_AI_FILES_TITLE = "選 AI 整理好的檔案（可以選好幾個）"
-GUI_RESTORE_HINT = "要還原文字：把 AI 的回答貼進上面的框，再按「還原…」。要還原檔案：上面的框留空，按「還原…」選檔案。"
-GUI_RESTORE_NOTHING = "上面的框裡找不到對照表上的代號。要還原的話，先把 AI 的回答貼進上面的框；要還原檔案，把框清空再按「還原…」。"
+GUI_RESTORE_NOTHING = "上面的框裡找不到對照表上的代號。請確認貼的是 AI 用代號寫的回答，選的是當初那份對照表。AI 給的是檔案的話，到「處理檔案」分頁按「還原 AI 給的檔案…」。"
 GUI_RESTORED_TEXT = "已換回真名，共 {n} 處。下面這段有真實個資，不要再貼給 AI。"
 GUI_RESTORE_REVIEW = "另外有 {n} 個代號沒換回來（對照表裡沒有，或被 AI 拿掉了括號），原樣留著，請自己對照。"
 GUI_COPIED_RESTORED = "已複製還原後的文字。這段有真實個資，不要貼給 AI。"
@@ -5692,9 +5724,14 @@ REPORT_OFFICE_CONVERTED = "這份是舊格式（{ext}），工具先在這台電
 REPORT_OFFICE_META = "作者、最後修改者、標題這些檔案資訊，以及批註的作者名字、第一頁縮圖，都已經清掉。"
 REPORT_OFFICE_IMAGES = "檔案裡有圖片。圖片裡的字（例如截圖、掃描的名單）工具沒有處理，交出去前請自己看一眼。"
 REPORT_OFFICE_EMBEDDED = "檔案裡有內嵌的資料或其他檔案（例如圖表背後的 Excel），裡面的內容工具沒有處理，交出去前請自己看一眼。"
-GUI_DROP_HINT = "也可以直接把檔案拖進這個視窗（一次可以拖好幾個），跟按「或者選檔案…」一樣。"
 GUI_DROP_NOTHING = "拖進來的不是檔案（資料夾要先打開，把裡面的檔案拖進來）。"
 REPORT_TABLE_LATE_NAMES = "有幾格是整張表一起看的時候才猜出是人名，已經先換成代號：{cells}。請打開乾淨版看一眼這幾格，不是人名的話可以自己改回原來的字。"
+GUI_TAB_FILES = "處理檔案"
+GUI_TAB_TEXT = "貼一段文字"
+GUI_FILES_HELP = "把檔案拖到這裡（一次可以拖好幾個），或按下面的「選檔案…」。\n乾淨版和報告會存在原檔旁邊，原檔不會被動到。\n可以處理：Excel、Word、PowerPoint（含舊版 xls、doc、ppt）、PDF、圖片、純文字。"
+GUI_BTN_RESTORE_FILES = "還原 AI 給的檔案…"
+GUI_BTN_RESTORE_TEXT = "還原這段文字…"
+GUI_RESTORE_TEXT_HINT = "要還原的話，先把 AI 的回答貼進上面的框，再按「還原這段文字…」。"
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_MESSAGES_ZH_PY_B72C2C47D2
 
 # deid/assets/deid-installer/app/scripts/lib/office_convert.py
@@ -9845,32 +9882,61 @@ def test_v112_mac_edit_shortcuts_by_keycode():
 
 
 def main() -> int:
+    # Tk 只能在主執行緒釋放。測試會在同一個 process 反覆建立／關閉視窗，又有
+    # 背景執行緒；自動垃圾回收若剛好在背景執行緒回收到 Tk 物件，Tcl 會當掉
+    # （Tcl_AsyncDelete，macOS 會跳出「Python 意外結束」）。所以測試期間關掉
+    # 自動回收，每一項跑完在主執行緒手動回收。實際使用只有一個視窗，不受影響。
+    import gc
+    gc.disable()
     test_v11_survey_table_not_refused()
+    gc.collect()
     test_v11_english_names()
+    gc.collect()
     test_v11_roster_import_and_save()
+    gc.collect()
     test_launcher_sample_with_roster()
+    gc.collect()
     test_launcher_nonexistent_file()
+    gc.collect()
     test_launcher_png_without_ocr()
+    gc.collect()
     test_launcher_cp950_txt()
+    gc.collect()
     test_launcher_csv_row_count()
+    gc.collect()
     test_launcher_csv_column_count_is_distinct_people()
+    gc.collect()
     test_launcher_two_files_one_refused()
+    gc.collect()
     test_launcher_unexpected_exception_skips_file_continues_batch()
+    gc.collect()
     test_launcher_report_ner_unlisted_name()
+    gc.collect()
     test_launcher_report_review_no_duplicate_lines()
+    gc.collect()
     test_launcher_outdir_done_all_message()
+    gc.collect()
     test_launcher_500char_under_3s()
+    gc.collect()
     test_launcher_unwritable_home_no_traceback()
+    gc.collect()
 
     test_doctor_plain_tier_line()
+    gc.collect()
 
     test_warmup_rc0_with_markers()
+    gc.collect()
 
     test_gui_run_on_text_headless()
+    gc.collect()
     test_gui_pick_paths()
+    gc.collect()
     test_v11_gui_roster_reload()
+    gc.collect()
     test_v112_mac_edit_shortcuts_by_keycode()
+    gc.collect()
     test_gui_run_button_threaded()
+    gc.collect()
 
     print(f"\n{'ALL GREEN' if not fails else 'FAILURES: ' + ', '.join(fails)}")
     return 0 if not fails else 1
@@ -10864,7 +10930,7 @@ def test_gui_drop_files():
                     cb = open(out_b, encoding="utf-8").read()[:5]
                     check("gui-drop:same-code", ca == cb and ca.startswith("[人名"))
                 check("gui-drop:map-written", len(glob.glob(os.path.join(tmp, "maps", "*.xlsx"))) == 1)
-                check("gui-drop:hint-mentions-drag", "拖" in deid_gui.messages_zh.GUI_DROP_HINT)
+                check("gui-drop:hint-mentions-drag", "拖" in deid_gui.messages_zh.GUI_FILES_HELP)
             finally:
                 root.destroy()
         finally:
@@ -10952,19 +11018,107 @@ def test_reclassified_columns_one_line():
               and rep.count("大多數格子") == 1)
 
 
+def test_gui_two_tabs():
+    """視窗分兩個分頁：「處理檔案」（預設）與「貼一段文字」。貼文字才用得到的
+    按鈕只在貼文字分頁；留對照表、名冊兩頁共用放在分頁外面。"""
+    sys.path.insert(0, SCRIPTS_DIR)
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["AIRLOCK_HOME"] = os.path.join(tmp, "home")
+        os.environ["AIRLOCK_KEY_BACKEND"] = "file"
+        os.environ["DEID_MAP_DIR"] = os.path.join(tmp, "maps")
+        try:
+            import deid_gui
+            if not deid_gui.TK_AVAILABLE:
+                print("SKIP gui-tabs (tkinter unavailable)")
+                return
+            root = _window_host(deid_gui)
+            try:
+                w = deid_gui.DeidWindow(root)
+                nb = w.notebook
+                titles = [nb.tab(t, "text") for t in nb.tabs()]
+                check("gui-tabs:titles", titles == ["處理檔案", "貼一段文字"])
+                check("gui-tabs:files-first", nb.index("current") == 0)
+
+                def inside(widget, tab):
+                    m = widget
+                    while m is not None:
+                        if m is tab:
+                            return True
+                        m = m.master
+                    return False
+
+                for name in ("input_text", "output_text", "run_btn", "copy_btn", "save_btn",
+                             "restore_text_btn"):
+                    check(f"gui-tabs:{name}-in-text-tab", inside(getattr(w, name), w.text_tab))
+                for name in ("pick_btn", "restore_files_btn"):
+                    check(f"gui-tabs:{name}-in-files-tab", inside(getattr(w, name), w.files_tab))
+                check("gui-tabs:shared-outside",
+                      not inside(w.keep_map_check, nb) and not inside(w.roster_btn, nb))
+
+                # 在貼文字分頁拖檔案進來：跳回處理檔案分頁處理
+                nb.select(w.text_tab)
+                f = os.path.join(tmp, "拖進來.txt")
+                with open(f, "w", encoding="utf-8") as fh:
+                    fh.write("王小明先生今天出席。\n")
+                calls = []
+                deid_gui.messagebox.showinfo = lambda t, m: calls.append(m)
+                deid_gui.messagebox.showwarning = lambda t, m: calls.append(m)
+
+                class _Ev:
+                    data = f
+
+                w._on_drop(_Ev())
+                _pump(root, lambda: bool(calls))
+                check("gui-tabs:drop-switches-to-files", nb.index("current") == 0)
+                check("gui-tabs:drop-processed",
+                      os.path.isfile(os.path.join(tmp, "拖進來_去識別化.txt")))
+
+                # 貼文字分頁的「還原這段文字…」：框是空的就提示，不跳出選檔視窗
+                w.input_text.delete("1.0", "end")
+                asked = []
+                deid_gui.filedialog.askopenfilename = lambda **kw: asked.append(1) or ""
+                w._on_restore_text()
+                check("gui-tabs:restore-text-empty-hint", not asked and "貼" in w.status_var.get())
+            finally:
+                root.destroy()
+        finally:
+            for k in ("AIRLOCK_HOME", "AIRLOCK_KEY_BACKEND", "DEID_MAP_DIR"):
+                os.environ.pop(k, None)
+
+
 def main() -> int:
+    # Tk 只能在主執行緒釋放。測試會在同一個 process 反覆建立／關閉視窗，又有
+    # 背景執行緒；自動垃圾回收若剛好在背景執行緒回收到 Tk 物件，Tcl 會當掉
+    # （Tcl_AsyncDelete，macOS 會跳出「Python 意外結束」）。所以測試期間關掉
+    # 自動回收，每一項跑完在主執行緒手動回收。實際使用只有一個視窗，不受影響。
+    import gc
+    gc.disable()
     test_xlsx_multi_sheet_output()
+    gc.collect()
     test_with_map_writes_separate_map()
+    gc.collect()
     test_restore_xlsx()
+    gc.collect()
     test_restore_text_and_docx()
+    gc.collect()
     test_restore_map_dropped_with_files()
+    gc.collect()
     test_restore_rejects_non_map()
+    gc.collect()
     test_gui_keep_map_and_restore()
+    gc.collect()
     test_old_xls_refused_clearly()
+    gc.collect()
     test_gui_pick_one_bad_file_does_not_abort_batch()
+    gc.collect()
     test_gui_drop_files()
+    gc.collect()
     test_table_context_only_names_are_mopped_up()
+    gc.collect()
     test_reclassified_columns_one_line()
+    gc.collect()
+    test_gui_two_tabs()
+    gc.collect()
     if _TK_ROOT is not None:
         _TK_ROOT.destroy()
     print(f"\n{'ALL GREEN' if not fails else 'FAILURES: ' + ', '.join(fails)}")
