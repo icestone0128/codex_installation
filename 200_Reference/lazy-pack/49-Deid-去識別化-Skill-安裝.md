@@ -567,64 +567,69 @@ IDYwIC0tcmV0cmllcyAzDQpzZXQgIk5FUl9SQz0lRVJST1JMRVZFTCUiDQppZiBub3QgIiVORVJf
 UkMlIj09IjAiIGVjaG8gICAgb3B0aW9uYWwgYWRkLW9uICJORVIiIGRpZCBub3QgaW5zdGFsbCwg
 c2tpcHBpbmcuIENvcmUgcHJvZ3JhbSBzdGlsbCB3b3Jrcy4NCmlmIG5vdCAiJU5FUl9SQyUiPT0i
 MCIgY2FsbCA6emggInByaW50KG0uSU5TVEFMTF9PUFRJT05BTF9GQUlMRUQuZm9ybWF0KHdoYXQ9
-J05FUiAoZXh0cmEgbmFtZSBkZXRlY3Rpb24pJykpIg0KIiVWRU5WX1BZJSIgIiVJTlNUQUxMX0FQ
-UCVcc2NyaXB0c1xkZWlkX3dhcm11cC5weSINCg0KZWNoby4NCmVjaG8gW1N0ZXAgNS81XSBDaGVj
-a2luZyBldmVyeXRoaW5nLCBwbGFjaW5nIGRlc2t0b3AgaWNvbi4uLg0KY2FsbCA6emggInByaW50
-KG0uSU5TVEFMTF9TVEVQWzVdKSINCnJlbSB0aWVyLnR4dCBpcyB3aGF0IHRoZSBkZWxpdmVyeSBn
-YXRlIC8gdGVhY2hlciBsYXRlciByZWFkcyBiYWNrLCBzbyBpdA0KcmVtIG11c3QgaG9sZCBleGFj
-dGx5IGRvY3RvciAtLXBsYWluJ3Mgc3Rkb3V0ICh0aGUgQVNDSUkgVElFUj0vT0NSPS8uLi4gbWFy
-a2Vycw0KcmVtIHBsdXMgdGhlIHpoLVRXIHRhYmxlKSAtLSBub3RoaW5nIGVsc2UuIEl0cyBzdGRl
-cnIgZ29lcyB0byBpdHMgb3duDQpyZW0gaW5zdGFsbC5sb2cgaW5zdGVhZCBvZiBnZXR0aW5nIG1l
-cmdlZCBpbi4NCiIlVkVOVl9QWSUiICIlSU5TVEFMTF9BUFAlXHNjcmlwdHNcYWlybG9jay5weSIg
-ZG9jdG9yIC0tcGxhaW4gPiAiJUlOU1RBTExfRElSJVx0aWVyLnR4dCIgMj4gIiVJTlNUQUxMX0RJ
-UiVcaW5zdGFsbC5sb2ciDQp0eXBlICIlSU5TVEFMTF9ESVIlXHRpZXIudHh0Ig0KZm9yIC9mICJ1
-c2ViYWNrcSB0b2tlbnM9MSwqIGRlbGltcz09IiAlJWEgaW4gKCIlSU5TVEFMTF9ESVIlXHRpZXIu
-dHh0IikgZG8gKA0KICAgIGlmICIlJWEiPT0iVEsiIHNldCAiVEtfVkFMPSUlYiINCikNCmlmICIl
-VEtfVkFMJSI9PSJvayIgc2V0ICJUS19PSz0xIg0KDQpyZW0gLS0gZ2VuZXJhdGUgdGhlIHR3byBk
-ZXNrdG9wIGxhdW5jaGVyIC5iYXQgZmlsZXMgaW50byBJTlNUQUxMX0RJUiAoQVNDSUkgb25seSkg
-LS0NCmNvcHkgL1kgIiVTQ1JJUFRfRElSJWFzc2V0c1xkZWlkLmJhdCIgIiVJTlNUQUxMX0RJUiVc
-ZGVpZC5iYXQiID5udWwNCmlmIGVycm9ybGV2ZWwgMSAoIGVjaG8gICAgV0FSTjogY29weSBkcmFn
-IGxhdW5jaGVyIGZhaWxlZCAtIGFudGl2aXJ1cyBvciBwZXJtaXNzaW9uIG9yIHN5bmM7IGNvbW1h
-bmQgbGluZSBzdGlsbCB3b3Jrcy4gKQ0KY29weSAvWSAiJVNDUklQVF9ESVIlYXNzZXRzXGRlaWRf
-cmVzdG9yZS5iYXQiICIlSU5TVEFMTF9ESVIlXGRlaWRfcmVzdG9yZS5iYXQiID5udWwNCigNCmVj
-aG8gQGVjaG8gb2ZmDQplY2hvIHN0YXJ0ICIiICIlVkVOVl9QWVclIiAiJUlOU1RBTExfQVBQJVxz
-Y3JpcHRzXGRlaWRfZ3VpLnB5Ig0KKSA+ICIlSU5TVEFMTF9ESVIlXGRlaWRfZ3VpLmJhdCINCg0K
-aWYgZXhpc3QgIiVTQ1JJUFRfRElSJWFzc2V0c1xwbGFjZV9kZXNrdG9wX2xhdW5jaGVyLnBzMSIg
-KA0KICAgIGVjaG8gICAgcGxhY2luZyBkZXNrdG9wIGljb24uLi4NCiAgICBwb3dlcnNoZWxsIC1O
-b1Byb2ZpbGUgLUV4ZWN1dGlvblBvbGljeSBCeXBhc3MgLUZpbGUgIiVTQ1JJUFRfRElSJWFzc2V0
-c1xwbGFjZV9kZXNrdG9wX2xhdW5jaGVyLnBzMSIgLUluc3RhbGxEaXIgIiVJTlNUQUxMX0RJUiUi
-IC1Ua09rICIlVEtfT0slIg0KKQ0KY2FsbCA6emggInByaW50KG0uSU5TVEFMTF9JQ09OU19OT1RF
-KSINCg0KZWNoby4NCmVjaG8gVmVyaWZ5aW5nLi4uDQoiJVZFTlZfUFklIiAtYyAiaW1wb3J0IHN5
-czsgc3lzLnBhdGguaW5zZXJ0KDAsIHInJUlOU1RBTExfQVBQJVxzY3JpcHRzJyk7IGltcG9ydCBs
-aWIuZGVpZF9jb3JlIiAyPm51bA0KaWYgZXJyb3JsZXZlbCAxICggZWNobyAgICB2ZXJpZnkgZmFp
-bGVkLCBzY3JlZW5zaG90IGZvciB0ZWFjaGVyLiAmIHBhdXNlICYgZXhpdCAvYiAxICkNCmVjaG8g
-ICAgVmVyaWZpZWQhDQoNCmVjaG8uDQplY2hvID09PT09PT09PT09PT09PT09PT09PT09PT09PT09
-PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQ0KaWYgIiVUS19PSyUiPT0iMSIgY2FsbCA6
-emggInByaW50KG0uSU5TVEFMTF9ET05FX0dVSSkiDQppZiBub3QgIiVUS19PSyUiPT0iMSIgY2Fs
-bCA6emggInByaW50KG0uSU5TVEFMTF9ET05FX05PX0dVSSkiDQplY2hvID09PT09PT09PT09PT09
-PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQ0KZWNoby4NCmVj
-aG8gVGhlIGRlc2t0b3AgaWNvbnMgcnVuIGVudGlyZWx5IG9uIHRoaXMgUEMuIFVwbG9hZGluZyBh
-IGZpbGUgVE8gQ2xhdWRlDQplY2hvIGRvZXMgTk9UIGRlLWlkZW50aWZ5IGl0IC0gYWx3YXlzIHVz
-ZSB0aGUgZGVza3RvcCBpY29uIGZpcnN0Lg0KZWNoby4NCmVjaG8gTWFudWFsIGNvbW1hbmQgbGlu
-ZSBeKGlmIHRoZSBkZXNrdG9wIGljb24gaXMgbWlzc2luZ14pOg0KZWNobyAiJUlOU1RBTExfRElS
-JVxkZWlkLmJhdCIgIkM6XFVzZXJzXHlvdVxEZXNrdG9wXGZpbGUudHh0Ig0KZWNoby4NCnBhdXNl
-DQpleGl0IC9iIDANCg0KOnRyeV9weXRob24NCmlmIGRlZmluZWQgUFlfQ01EIGV4aXQgL2IgMA0K
-Zm9yIC9mICJ1c2ViYWNrcSB0b2tlbnM9MSwyIGRlbGltcz18IiAlJXYgaW4gKGAlKiAtYyAiaW1w
-b3J0IHN5czsgZXhlPXN5cy5leGVjdXRhYmxlOyBvaz0oMywxMSkgPD0gc3lzLnZlcnNpb25faW5m
-b1s6Ml0gPD0gKDMsMTMpIGFuZCAnV2luZG93c0FwcHMnIG5vdCBpbiBleGU7IHByaW50KGYne3N5
-cy52ZXJzaW9uX2luZm8ubWFqb3J9LntzeXMudmVyc2lvbl9pbmZvLm1pbm9yfXx7ZXhlfScgaWYg
-b2sgZWxzZSAnJykiIDJePm51bGApIGRvICgNCiAgICBzZXQgIlBZX0NNRD0lKiINCiAgICBzZXQg
-IlBZX1ZFUj0lJXYiDQopDQpleGl0IC9iIDANCg0KOnByb2JlX2FueQ0KaWYgZGVmaW5lZCBBTllf
-VkVSIGV4aXQgL2IgMA0KZm9yIC9mICJ1c2ViYWNrcSB0b2tlbnM9MSwyIGRlbGltcz18IiAlJXYg
-aW4gKGAlKiAtYyAiaW1wb3J0IHN5czsgcHJvYmVfYW55PTE7IGV4ZT1zeXMuZXhlY3V0YWJsZTsg
-cHJpbnQoZid7c3lzLnZlcnNpb25faW5mby5tYWpvcn0ue3N5cy52ZXJzaW9uX2luZm8ubWlub3J9
-fHtleGV9JyBpZiAnV2luZG93c0FwcHMnIG5vdCBpbiBleGUgZWxzZSAnJykiIDJePm51bGApIGRv
-ICgNCiAgICBzZXQgIkFOWV9DTUQ9JSoiDQogICAgc2V0ICJBTllfVkVSPSUldiINCikNCmV4aXQg
-L2IgMA0KDQo6emgNCnNldGxvY2FsDQpzZXQgIlBZVEhPTlBBVEg9JUFQUF9TUkMlXHNjcmlwdHMi
-DQppZiBleGlzdCAiJVZFTlZfUFklIiAoDQogICAgIiVWRU5WX1BZJSIgLWMgImZyb20gbGliIGlt
-cG9ydCBtZXNzYWdlc196aCBhcyBtOyAlfjEiIDI+bnVsDQopIGVsc2UgKA0KICAgIGNhbGwgJVBZ
-X0NNRCUgLWMgImZyb20gbGliIGltcG9ydCBtZXNzYWdlc196aCBhcyBtOyAlfjEiIDI+bnVsDQop
-DQplbmRsb2NhbA0KZ290byA6ZW9mDQo="""
+J05FUiAoZXh0cmEgbmFtZSBkZXRlY3Rpb24pJykpIg0KIiVWRU5WX1BZJSIgLW0gcGlwIGluc3Rh
+bGwgLS11cGdyYWRlIC1yICIlSU5TVEFMTF9BUFAlXHNjcmlwdHNccmVxdWlyZW1lbnRzLWRuZC50
+eHQiIC0tcXVpZXQgLS10aW1lb3V0IDYwIC0tcmV0cmllcyAzDQpzZXQgIkRORF9SQz0lRVJST1JM
+RVZFTCUiDQppZiBub3QgIiVETkRfUkMlIj09IjAiIGVjaG8gICAgb3B0aW9uYWwgYWRkLW9uICJk
+cmFnLWFuZC1kcm9wIiBkaWQgbm90IGluc3RhbGwsIHNraXBwaW5nLiBDb3JlIHByb2dyYW0gc3Rp
+bGwgd29ya3MuDQoiJVZFTlZfUFklIiAiJUlOU1RBTExfQVBQJVxzY3JpcHRzXGRlaWRfd2FybXVw
+LnB5Ig0KDQplY2hvLg0KZWNobyBbU3RlcCA1LzVdIENoZWNraW5nIGV2ZXJ5dGhpbmcsIHBsYWNp
+bmcgZGVza3RvcCBpY29uLi4uDQpjYWxsIDp6aCAicHJpbnQobS5JTlNUQUxMX1NURVBbNV0pIg0K
+cmVtIHRpZXIudHh0IGlzIHdoYXQgdGhlIGRlbGl2ZXJ5IGdhdGUgLyB0ZWFjaGVyIGxhdGVyIHJl
+YWRzIGJhY2ssIHNvIGl0DQpyZW0gbXVzdCBob2xkIGV4YWN0bHkgZG9jdG9yIC0tcGxhaW4ncyBz
+dGRvdXQgKHRoZSBBU0NJSSBUSUVSPS9PQ1I9Ly4uLiBtYXJrZXJzDQpyZW0gcGx1cyB0aGUgemgt
+VFcgdGFibGUpIC0tIG5vdGhpbmcgZWxzZS4gSXRzIHN0ZGVyciBnb2VzIHRvIGl0cyBvd24NCnJl
+bSBpbnN0YWxsLmxvZyBpbnN0ZWFkIG9mIGdldHRpbmcgbWVyZ2VkIGluLg0KIiVWRU5WX1BZJSIg
+IiVJTlNUQUxMX0FQUCVcc2NyaXB0c1xhaXJsb2NrLnB5IiBkb2N0b3IgLS1wbGFpbiA+ICIlSU5T
+VEFMTF9ESVIlXHRpZXIudHh0IiAyPiAiJUlOU1RBTExfRElSJVxpbnN0YWxsLmxvZyINCnR5cGUg
+IiVJTlNUQUxMX0RJUiVcdGllci50eHQiDQpmb3IgL2YgInVzZWJhY2txIHRva2Vucz0xLCogZGVs
+aW1zPT0iICUlYSBpbiAoIiVJTlNUQUxMX0RJUiVcdGllci50eHQiKSBkbyAoDQogICAgaWYgIiUl
+YSI9PSJUSyIgc2V0ICJUS19WQUw9JSViIg0KKQ0KaWYgIiVUS19WQUwlIj09Im9rIiBzZXQgIlRL
+X09LPTEiDQoNCnJlbSAtLSBnZW5lcmF0ZSB0aGUgdHdvIGRlc2t0b3AgbGF1bmNoZXIgLmJhdCBm
+aWxlcyBpbnRvIElOU1RBTExfRElSIChBU0NJSSBvbmx5KSAtLQ0KY29weSAvWSAiJVNDUklQVF9E
+SVIlYXNzZXRzXGRlaWQuYmF0IiAiJUlOU1RBTExfRElSJVxkZWlkLmJhdCIgPm51bA0KaWYgZXJy
+b3JsZXZlbCAxICggZWNobyAgICBXQVJOOiBjb3B5IGRyYWcgbGF1bmNoZXIgZmFpbGVkIC0gYW50
+aXZpcnVzIG9yIHBlcm1pc3Npb24gb3Igc3luYzsgY29tbWFuZCBsaW5lIHN0aWxsIHdvcmtzLiAp
+DQpjb3B5IC9ZICIlU0NSSVBUX0RJUiVhc3NldHNcZGVpZF9yZXN0b3JlLmJhdCIgIiVJTlNUQUxM
+X0RJUiVcZGVpZF9yZXN0b3JlLmJhdCIgPm51bA0KKA0KZWNobyBAZWNobyBvZmYNCmVjaG8gc3Rh
+cnQgIiIgIiVWRU5WX1BZVyUiICIlSU5TVEFMTF9BUFAlXHNjcmlwdHNcZGVpZF9ndWkucHkiDQop
+ID4gIiVJTlNUQUxMX0RJUiVcZGVpZF9ndWkuYmF0Ig0KDQppZiBleGlzdCAiJVNDUklQVF9ESVIl
+YXNzZXRzXHBsYWNlX2Rlc2t0b3BfbGF1bmNoZXIucHMxIiAoDQogICAgZWNobyAgICBwbGFjaW5n
+IGRlc2t0b3AgaWNvbi4uLg0KICAgIHBvd2Vyc2hlbGwgLU5vUHJvZmlsZSAtRXhlY3V0aW9uUG9s
+aWN5IEJ5cGFzcyAtRmlsZSAiJVNDUklQVF9ESVIlYXNzZXRzXHBsYWNlX2Rlc2t0b3BfbGF1bmNo
+ZXIucHMxIiAtSW5zdGFsbERpciAiJUlOU1RBTExfRElSJSIgLVRrT2sgIiVUS19PSyUiDQopDQpj
+YWxsIDp6aCAicHJpbnQobS5JTlNUQUxMX0lDT05TX05PVEUpIg0KDQplY2hvLg0KZWNobyBWZXJp
+ZnlpbmcuLi4NCiIlVkVOVl9QWSUiIC1jICJpbXBvcnQgc3lzOyBzeXMucGF0aC5pbnNlcnQoMCwg
+ciclSU5TVEFMTF9BUFAlXHNjcmlwdHMnKTsgaW1wb3J0IGxpYi5kZWlkX2NvcmUiIDI+bnVsDQpp
+ZiBlcnJvcmxldmVsIDEgKCBlY2hvICAgIHZlcmlmeSBmYWlsZWQsIHNjcmVlbnNob3QgZm9yIHRl
+YWNoZXIuICYgcGF1c2UgJiBleGl0IC9iIDEgKQ0KZWNobyAgICBWZXJpZmllZCENCg0KZWNoby4N
+CmVjaG8gPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09
+PT09PT09PT09DQppZiAiJVRLX09LJSI9PSIxIiBjYWxsIDp6aCAicHJpbnQobS5JTlNUQUxMX0RP
+TkVfR1VJKSINCmlmIG5vdCAiJVRLX09LJSI9PSIxIiBjYWxsIDp6aCAicHJpbnQobS5JTlNUQUxM
+X0RPTkVfTk9fR1VJKSINCmVjaG8gPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09
+PT09PT09PT09PT09PT09PT09PT09PT09DQplY2hvLg0KZWNobyBUaGUgZGVza3RvcCBpY29ucyBy
+dW4gZW50aXJlbHkgb24gdGhpcyBQQy4gVXBsb2FkaW5nIGEgZmlsZSBUTyBDbGF1ZGUNCmVjaG8g
+ZG9lcyBOT1QgZGUtaWRlbnRpZnkgaXQgLSBhbHdheXMgdXNlIHRoZSBkZXNrdG9wIGljb24gZmly
+c3QuDQplY2hvLg0KZWNobyBNYW51YWwgY29tbWFuZCBsaW5lIF4oaWYgdGhlIGRlc2t0b3AgaWNv
+biBpcyBtaXNzaW5nXik6DQplY2hvICIlSU5TVEFMTF9ESVIlXGRlaWQuYmF0IiAiQzpcVXNlcnNc
+eW91XERlc2t0b3BcZmlsZS50eHQiDQplY2hvLg0KcGF1c2UNCmV4aXQgL2IgMA0KDQo6dHJ5X3B5
+dGhvbg0KaWYgZGVmaW5lZCBQWV9DTUQgZXhpdCAvYiAwDQpmb3IgL2YgInVzZWJhY2txIHRva2Vu
+cz0xLDIgZGVsaW1zPXwiICUldiBpbiAoYCUqIC1jICJpbXBvcnQgc3lzOyBleGU9c3lzLmV4ZWN1
+dGFibGU7IG9rPSgzLDExKSA8PSBzeXMudmVyc2lvbl9pbmZvWzoyXSA8PSAoMywxMykgYW5kICdX
+aW5kb3dzQXBwcycgbm90IGluIGV4ZTsgcHJpbnQoZid7c3lzLnZlcnNpb25faW5mby5tYWpvcn0u
+e3N5cy52ZXJzaW9uX2luZm8ubWlub3J9fHtleGV9JyBpZiBvayBlbHNlICcnKSIgMl4+bnVsYCkg
+ZG8gKA0KICAgIHNldCAiUFlfQ01EPSUqIg0KICAgIHNldCAiUFlfVkVSPSUldiINCikNCmV4aXQg
+L2IgMA0KDQo6cHJvYmVfYW55DQppZiBkZWZpbmVkIEFOWV9WRVIgZXhpdCAvYiAwDQpmb3IgL2Yg
+InVzZWJhY2txIHRva2Vucz0xLDIgZGVsaW1zPXwiICUldiBpbiAoYCUqIC1jICJpbXBvcnQgc3lz
+OyBwcm9iZV9hbnk9MTsgZXhlPXN5cy5leGVjdXRhYmxlOyBwcmludChmJ3tzeXMudmVyc2lvbl9p
+bmZvLm1ham9yfS57c3lzLnZlcnNpb25faW5mby5taW5vcn18e2V4ZX0nIGlmICdXaW5kb3dzQXBw
+cycgbm90IGluIGV4ZSBlbHNlICcnKSIgMl4+bnVsYCkgZG8gKA0KICAgIHNldCAiQU5ZX0NNRD0l
+KiINCiAgICBzZXQgIkFOWV9WRVI9JSV2Ig0KKQ0KZXhpdCAvYiAwDQoNCjp6aA0Kc2V0bG9jYWwN
+CnNldCAiUFlUSE9OUEFUSD0lQVBQX1NSQyVcc2NyaXB0cyINCmlmIGV4aXN0ICIlVkVOVl9QWSUi
+ICgNCiAgICAiJVZFTlZfUFklIiAtYyAiZnJvbSBsaWIgaW1wb3J0IG1lc3NhZ2VzX3poIGFzIG07
+ICV+MSIgMj5udWwNCikgZWxzZSAoDQogICAgY2FsbCAlUFlfQ01EJSAtYyAiZnJvbSBsaWIgaW1w
+b3J0IG1lc3NhZ2VzX3poIGFzIG07ICV+MSIgMj5udWwNCikNCmVuZGxvY2FsDQpnb3RvIDplb2YN
+Cg=="""
 Path(sys.argv[1]).write_bytes(base64.b64decode(payload))
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_INSTALL_BAT_1B88D34BD9
 
@@ -784,6 +789,10 @@ fi
 if ! "$VENV_DIR/bin/pip" install --upgrade -r "$INSTALL_APP/scripts/requirements-ner.txt" --quiet --timeout 60 --retries 3; then
     echo "   optional add-on \"NER\" did not install, skipping. Core program still works."
     zh "print(m.INSTALL_OPTIONAL_FAILED.format(what='NER (extra name detection)'))"
+fi
+if ! "$VENV_DIR/bin/pip" install --upgrade -r "$INSTALL_APP/scripts/requirements-dnd.txt" --quiet --timeout 60 --retries 3; then
+    echo "   optional add-on \"drag-and-drop\" did not install, skipping. Core program still works."
+    zh "print(m.INSTALL_OPTIONAL_FAILED.format(what='drag-and-drop into the window'))"
 fi
 
 "$VENV_PY" "$INSTALL_APP/scripts/deid_warmup.py" || true
@@ -1470,6 +1479,9 @@ class DeidWindow:
         self.output_text.tag_configure("label", background="#cfe8ff")
         self.output_text.tag_configure("guess", background="#ffe4b3")
 
+        if self._enable_drop():
+            tk.Label(root, text=messages_zh.GUI_DROP_HINT, anchor="w", fg="#555").pack(
+                fill="x", padx=8)
         self.status_var = tk.StringVar(value=messages_zh.GUI_STATUS_IDLE)
         tk.Label(root, textvariable=self.status_var, anchor="w", fg="#333").pack(
             fill="x", padx=8, pady=(0, 8))
@@ -1491,6 +1503,18 @@ class DeidWindow:
         # 給自己、每 50ms 跑一次、只在主執行緒執行）從佇列裡拿出來做。
         self._queue: queue.Queue = queue.Queue()
         self._drain_after_id = self.root.after(50, self._drain)
+
+    def _enable_drop(self) -> bool:
+        """有裝 tkinterdnd2（安裝器的選配步驟）就讓視窗接受拖進來的檔案；
+        沒裝或這台電腦的 Tk 載不起 tkdnd 時安靜略過，「選檔案…」照常可用。"""
+        try:
+            from tkinterdnd2 import DND_FILES
+            for w in (self.input_text, self.output_text):
+                w.drop_target_register(DND_FILES)
+                w.dnd_bind("<<Drop>>", self._on_drop)
+            return True
+        except Exception:
+            return False
 
     # ---------------- 主執行緒佇列 poller ----------------
 
@@ -1590,7 +1614,22 @@ class DeidWindow:
     def _on_pick(self) -> None:
         # 一次可以選好幾個：同一批檔案共用一個 store，同一個人在每個檔案
         # 都是同一個代號，也只產生一份對照表。
-        paths = list(filedialog.askopenfilenames() or ())
+        self._process_paths(list(filedialog.askopenfilenames() or ()))
+
+    def _on_drop(self, event):
+        """把檔案拖進視窗（tkinterdnd2）。event.data 是 Tcl 清單：有空白的路徑
+        會用大括號包起來，splitlist 會拆好。資料夾與不存在的東西略過。"""
+        paths = [p for p in self.root.tk.splitlist(event.data) if os.path.isfile(p)]
+        if not paths:
+            self.status_var.set(messages_zh.GUI_DROP_NOTHING)
+            return getattr(event, "action", None)
+        if str(self.pick_btn["state"]) == "disabled":   # 上一批還在跑
+            self.status_var.set(messages_zh.GUI_STATUS_RUNNING)
+            return getattr(event, "action", None)
+        self._process_paths(paths)
+        return getattr(event, "action", None)
+
+    def _process_paths(self, paths: list[str]) -> None:
         if not paths:
             return
         keep_map = bool(self.keep_map_var.get())  # Tk 變數只在主執行緒讀
@@ -1869,7 +1908,11 @@ def main() -> int:
     if not TK_AVAILABLE:
         print(_no_tk_message(), file=sys.stderr)
         return 3
-    root = tk.Tk()
+    try:
+        from tkinterdnd2 import TkinterDnD
+        root = TkinterDnD.Tk()   # 載入 tkdnd，視窗才收得到拖進來的檔案
+    except Exception:
+        root = tk.Tk()
     DeidWindow(root)
     root.mainloop()
     return 0
@@ -2054,7 +2097,7 @@ def _dedup_pairs(pairs: list[tuple[str, int]]) -> list[tuple[str, int]]:
 
 
 def _review_section(ner_unlisted: list[tuple[str, int]],
-                    review: list[tuple[str, int]]) -> list[str]:
+                    review: list[tuple[str, int]], extra: list[str] | None = None) -> list[str]:
     """二、請你看一眼的地方（工單 5-post #1）：兩種「猜出來」的東西分開講，
     不是同一件事——`ner_unlisted` 是人名補抓、不在名冊上的候選（不論信心
     高低都要列，人名對不對只有學員自己看得出來，見 `deid_core._collect_ner_unlisted`
@@ -2066,9 +2109,12 @@ def _review_section(ner_unlisted: list[tuple[str, int]],
     肯定）整條漏在報告外——這正是驗證抓到的真實 bug：陳大文明明換成
     [人名B]，報告卻印「沒有需要你確認的地方」。"""
     lines = [messages_zh.REPORT_SECTION_REVIEW]
-    if not ner_unlisted and not review:
+    extra = extra or []
+    if not ner_unlisted and not review and not extra:
         lines.append(messages_zh.REPORT_REVIEW_NONE)
         return lines
+    # 表格路徑沒有「第幾行」：要你看的是哪個工作表、哪一欄、哪一格，直接整句列出。
+    lines.extend(extra)
     if ner_unlisted:
         lines.append(messages_zh.REPORT_REVIEW_INTRO)
         for label, line in ner_unlisted:
@@ -2105,14 +2151,15 @@ def _limits_section(scanners, extra: list[str]) -> list[str]:
 
 def _render_report(counts: dict[str, int], ner_unlisted: list[tuple[str, int]],
                    review: list[tuple[str, int]], scanners, limit_extra: list[str],
-                   warns: list[str], intro_extra: list[str] | None = None) -> str:
+                   warns: list[str], intro_extra: list[str] | None = None,
+                   review_extra: list[str] | None = None) -> str:
     lines = [messages_zh.REPORT_TITLE, "", messages_zh.REPORT_INTRO]
     if intro_extra:
         lines.extend(intro_extra)
     lines.append("")
     lines += _counts_section(counts)
     lines.append("")
-    lines += _review_section(ner_unlisted, review)
+    lines += _review_section(ner_unlisted, review, review_extra)
     lines.append("")
     lines += _kept_section()
     lines.append("")
@@ -2245,6 +2292,80 @@ def _table_counts(counts: dict[str, int], applied, plans, new_rows) -> None:
             counts[ent] = counts.get(ent, 0) + 1
 
 
+def _table_text(headers, rows) -> tuple[str, list[tuple[int, int, int, int]]]:
+    """表格攤平成一段文字給殘留檢查掃（一列一行、格與格用逗號隔開），同時記下
+    每一格在文字裡的起訖位置 (start, end, 列, 欄)；列 0 是表頭。不用 CSV 的
+    引號規則，位置才算得準。"""
+    parts, bounds, pos = [], [], 0
+    for r, row in enumerate([headers, *rows]):
+        for c, val in enumerate(row):
+            val = str(val)
+            if c:
+                parts.append(",")
+                pos += 1
+            bounds.append((pos, pos + len(val), r, c))
+            parts.append(val)
+            pos += len(val)
+        parts.append("\n")
+        pos += 1
+    return "".join(parts), bounds
+
+
+def _mop_up_table(headers, rows, sess, scanners, policy, store, keep_entities):
+    """人名補抓模型會看上下文：一格一格看不覺得是人名、整張表一起看才覺得是
+    （實際 xls 抓到的情況：表單範本固定位置的兩字簽名欄）。遮的時候是一格一格，
+    最後檢查是整張一起，兩邊對不上就會整份拒絕。這裡比照文字路徑
+    （deid_core 的補抓輪）：整張一起看到、落在單一格裡的殘留就補換成代號，
+    最多三輪。回傳 (表頭, 列, 補換過的格子位置清單, 最後的殘留)。"""
+    from lib.detect_rules import Span
+    late: list[tuple[int, int]] = []
+    residual: list[dict] = []
+    for _ in range(3):
+        text, bounds = _table_text(headers, rows)
+        residual = residual_scan(text, store, tuple(scanners), keep_entities=keep_entities)
+        per_cell: dict[tuple[int, int], list] = {}
+        for h in residual:
+            a0 = h.get("at", -1)
+            if a0 < 0:
+                continue
+            a1 = a0 + h["len"]
+            for b0, b1, r, c in bounds:
+                if b0 <= a0 and a1 <= b1:
+                    per_cell.setdefault((r, c), []).append(
+                        Span(a0 - b0, a1 - b0, text[a0:a1], h["entity"], 0.6, "ner"))
+                    break
+        if not per_cell:
+            break
+        for (r, c), spans in per_cell.items():
+            target = headers if r == 0 else rows[r - 1]
+            result = transform_apply(str(target[c]), spans, policy, store, None, None,
+                                     path="text", mode=sess.mode)
+            target[c] = result.text
+            if (r, c) not in late:
+                late.append((r, c))
+    return headers, rows, late, residual
+
+
+def _col_label(sheet_label: str, index: int, header: str) -> str:
+    from openpyxl.utils import get_column_letter
+    h = str(header or "").strip()
+    return f"{sheet_label}{get_column_letter(index + 1)}" + (f"（{h}）" if h else "")
+
+
+def _table_review(reclassified_cols: list[str], late_cells: list[str]) -> list[str]:
+    out = []
+    if reclassified_cols:
+        out.append(messages_zh.REPORT_TABLE_RECLASSIFIED_COLS.format(cols="、".join(reclassified_cols)))
+    if late_cells:
+        out.append(messages_zh.REPORT_TABLE_LATE_NAMES.format(cells="；".join(late_cells)))
+    return out
+
+
+def _cell_names(late, sheet_label: str = "") -> str:
+    from openpyxl.utils import get_column_letter
+    return "、".join(f"{sheet_label}{get_column_letter(c + 1)}{r + 1}" for r, c in late)
+
+
 def _process_xlsx(fpath: str, out_dir, sess, scanners, policy, store) -> tuple[str, str]:
     """xlsx → xlsx，每一張工作表都處理（舊版只讀作用中的那張，其他工作表整張
     消失、報告也沒提）。所有工作表共用同一個 store，同一個人跨工作表同代號。"""
@@ -2263,6 +2384,8 @@ def _process_xlsx(fpath: str, out_dir, sess, scanners, policy, store) -> tuple[s
     keep_entities = policy.keep_ids("tabular", None, sess.mode)
     counts: dict[str, int] = {}
     new_headers, new_rows_all = [], []
+    late_cells: list[str] = []
+    reclassified_cols: list[str] = []
     renamed = False
     for i, sh in enumerate(sheets, 1):
         # 工作表名稱也可能是人名（「王小明」分頁）。Excel 不允許名稱裡有 []，
@@ -2276,13 +2399,15 @@ def _process_xlsx(fpath: str, out_dir, sess, scanners, policy, store) -> tuple[s
             continue
         headers, plans, new_rows, applied, reclassified = _deid_one_table(
             sh.headers, sh.rows, sess, scanners, policy, store)
-        residual = residual_scan(tabular.write_csv(headers, new_rows).decode("utf-8-sig"),
-                                 store, tuple(scanners), keep_entities=keep_entities)
+        headers, new_rows, late, residual = _mop_up_table(
+            headers, new_rows, sess, scanners, policy, store, keep_entities)
+        if late:
+            late_cells.append(_cell_names(late, f"{sh.title} 的 "))
         if residual:
             raise LauncherRefusal(
                 messages_zh.REFUSED_RESIDUAL.format(name=base, n=len(residual)), "RESIDUAL")
-        warns = warns + [messages_zh.REPORT_TABLE_RECLASSIFIED.format(column=r["column"])
-                         for r in reclassified]
+        reclassified_cols += [_col_label(f"{sh.title} 的 ", r["index"], r["column"])
+                              for r in reclassified]
         _table_counts(counts, applied, plans, new_rows)
         new_headers.append(headers)
         new_rows_all.append(new_rows)
@@ -2290,7 +2415,9 @@ def _process_xlsx(fpath: str, out_dir, sess, scanners, policy, store) -> tuple[s
     warns = warns + [messages_zh.REPORT_TABLE_QUASI_NOTE, messages_zh.REPORT_XLSX_VALUES_ONLY]
     if renamed:
         warns.append(messages_zh.REPORT_SHEET_TITLE_RENAMED)
-    _write_report(report_path, _render_report(counts, [], [], scanners, [], warns))
+    _write_report(report_path, _render_report(counts, [], [], scanners, [], warns,
+                                              review_extra=_table_review(reclassified_cols,
+                                                                         late_cells)))
     cryptobox.atomic_write(out_path, tabular.write_xlsx(sheets, new_headers, new_rows_all))
     return out_path, report_path
 
@@ -2322,17 +2449,13 @@ def _process_tabular(fpath: str, out_dir, sess, scanners, policy, store) -> tupl
     # 判斷得了，所以改成每份表格報告固定提醒一句。
     warns = warns + [messages_zh.REPORT_TABLE_QUASI_NOTE]
 
-    if reclassified:
-        # 工單 5-post #6：改用 messages_zh.REPORT_TABLE_RECLASSIFIED，不在
-        # 這裡（跟 pipeline.py 同一句話各自寫一份）自己編中文句子。
-        warns = warns + [
-            messages_zh.REPORT_TABLE_RECLASSIFIED.format(column=r["column"])
-            for r in reclassified]
+    reclassified_cols = [_col_label("", r["index"], r["column"]) for r in reclassified]
 
-    out_bytes = tabular.write_csv(headers, new_rows)
     keep_entities = policy.keep_ids("tabular", None, sess.mode)
-    residual = residual_scan(out_bytes.decode(), store, tuple(scanners),
-                             keep_entities=keep_entities)
+    headers, new_rows, late, residual = _mop_up_table(
+        headers, new_rows, sess, scanners, policy, store, keep_entities)
+    late_cells = [_cell_names(late)] if late else []
+    out_bytes = tabular.write_csv(headers, new_rows)
     if residual:
         raise LauncherRefusal(
             messages_zh.REFUSED_RESIDUAL.format(name=base, n=len(residual)), "RESIDUAL")
@@ -2342,7 +2465,9 @@ def _process_tabular(fpath: str, out_dir, sess, scanners, policy, store) -> tupl
 
     # 表格路徑沒有 ner_unlisted／review 的概念（tabular.transform_table 不
     # 分信心層級，命中就換、沒命中就不換），兩份都傳空清單。
-    _write_report(report_path, _render_report(counts, [], [], scanners, [], warns))
+    _write_report(report_path, _render_report(counts, [], [], scanners, [], warns,
+                                              review_extra=_table_review(reclassified_cols,
+                                                                         late_cells)))
     cryptobox.atomic_write(out_path, out_bytes)
     return out_path, report_path
 
@@ -2974,6 +3099,14 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_DEID_WARMUP_PY_79B8BE92ED
+
+# deid/assets/deid-installer/app/scripts/requirements-dnd.txt
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/requirements-dnd.txt")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/requirements-dnd.txt" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_REQUIREMENTS_DND_TXT_020E137878'
+# 選配：讓「去識別化」視窗接受拖進來的檔案（tkdnd）。裝不起來不影響主程式，
+# 視窗照樣能用「或者選檔案…」。不鎖版本。
+tkinterdnd2
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_REQUIREMENTS_DND_TXT_020E137878
 
 # deid/assets/deid-installer/app/scripts/requirements-ner.txt
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/requirements-ner.txt")"
@@ -5331,7 +5464,7 @@ REPORT_LIMIT_OCR = "圖片只處理印刷體。手寫的字、太模糊的字，
 REPORT_OCR_LOWCONF = "有 {n} 行文字工具沒把握讀對，已經整行塗黑。"
 REPORT_DETECTORS = "這次用了：{list}"
 REPORT_TABLE_QUASI_NOTE = "表格提醒：名字已經換成代號，但部門、職稱、年齡、地區這類欄位沒有動。如果這幾欄合起來就認得出是誰，交出去之前請你自己刪掉，或改得粗一點（例如年齡改成區間）。"
-REPORT_TABLE_RECLASSIFIED = "「{column}」這一欄大多數格子都是人名，整欄的名字都已換成代號；格子裡其他的字保留。"
+REPORT_TABLE_RECLASSIFIED_COLS = "這幾欄大多數格子都被認為是人名，整欄的名字都已換成代號（格子裡其他的字保留）：{cols}。如果其實不是人名（例如品名、廠牌、型號），請打開乾淨版看一眼，可以自己改回來。"
 REPORT_IMAGE_INTRO = "這是一張圖片：工具先讀出上面印刷體的字，把找到的個資整行塗黑，再讀一次確認沒有漏。"
 REPORT_FILE_SKIPPED_UNEXPECTED = "這個檔案處理到一半出了狀況，先跳過，不影響其他檔案：{name}。詳細紀錄在：{log}"
 
@@ -5559,6 +5692,9 @@ REPORT_OFFICE_CONVERTED = "這份是舊格式（{ext}），工具先在這台電
 REPORT_OFFICE_META = "作者、最後修改者、標題這些檔案資訊，以及批註的作者名字、第一頁縮圖，都已經清掉。"
 REPORT_OFFICE_IMAGES = "檔案裡有圖片。圖片裡的字（例如截圖、掃描的名單）工具沒有處理，交出去前請自己看一眼。"
 REPORT_OFFICE_EMBEDDED = "檔案裡有內嵌的資料或其他檔案（例如圖表背後的 Excel），裡面的內容工具沒有處理，交出去前請自己看一眼。"
+GUI_DROP_HINT = "也可以直接把檔案拖進這個視窗（一次可以拖好幾個），跟按「或者選檔案…」一樣。"
+GUI_DROP_NOTHING = "拖進來的不是檔案（資料夾要先打開，把裡面的檔案拖進來）。"
+REPORT_TABLE_LATE_NAMES = "有幾格是整張表一起看的時候才猜出是人名，已經先換成代號：{cells}。請打開乾淨版看一眼這幾格，不是人名的話可以自己改回原來的字。"
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_MESSAGES_ZH_PY_B72C2C47D2
 
 # deid/assets/deid-installer/app/scripts/lib/office_convert.py
@@ -6026,11 +6162,13 @@ def _deid_one_file(args, sess, policy, engine, engine_name, scanners, data_key,
         if reclassified:
             # 這是學員看得到的那層：哪一欄被判定成「其實藏著人名」，以及
             # 它是逐格遮蔽（欄內其餘文字刻意保留）而不是整欄抹掉。工單
-            # 5-post #6：改用 messages_zh.REPORT_TABLE_RECLASSIFIED，不在
-            # 這裡自己編中文句子（跟 deid_launcher.py 的表格路徑同一句話）。
-            warns = warns + [
-                messages_zh.REPORT_TABLE_RECLASSIFIED.format(column=r["column"])
-                for r in reclassified]
+            # 5-post #6：用 messages_zh 的句子，不在這裡自己編中文（跟
+            # deid_launcher.py 的表格路徑同一句話；v1.2 起合併成一句）。
+            from openpyxl.utils import get_column_letter
+            warns = warns + [messages_zh.REPORT_TABLE_RECLASSIFIED_COLS.format(
+                cols="、".join(get_column_letter(r["index"] + 1)
+                              + (f"（{r['column']}）" if str(r["column"]).strip() else "")
+                              for r in reclassified))]
         out_bytes = tabular.write_csv(headers, new_rows)
         keep_entities = policy.keep_ids("tabular", engine_name, sess.mode)
         residual = verify_mod.residual_scan(out_bytes.decode(), store,
@@ -10688,6 +10826,132 @@ def test_gui_pick_one_bad_file_does_not_abort_batch():
                 os.environ.pop(k, None)
 
 
+def test_gui_drop_files():
+    """把檔案拖進視窗：跟「選檔案…」同一條路（同一批共用代號、照勾選框留對照表）。
+    tkdnd 的事件資料是 Tcl 清單：有空白的路徑會用大括號包起來。"""
+    sys.path.insert(0, SCRIPTS_DIR)
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["AIRLOCK_HOME"] = os.path.join(tmp, "home")
+        os.environ["AIRLOCK_KEY_BACKEND"] = "file"
+        os.environ["DEID_MAP_DIR"] = os.path.join(tmp, "maps")
+        try:
+            import deid_gui
+            if not deid_gui.TK_AVAILABLE:
+                print("SKIP gui-drop (tkinterdnd unavailable)")
+                return
+            a = os.path.join(tmp, "有 空白 的紀錄.txt")
+            b = os.path.join(tmp, "紀錄二.txt")
+            for p, t in ((a, "王小明先生今天出席。\n"), (b, "王小明先生明天請假。\n")):
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write(t)
+            root = _window_host(deid_gui)
+            try:
+                w = deid_gui.DeidWindow(root)
+                calls = []
+                deid_gui.messagebox.showinfo = lambda t, m: calls.append(m)
+                deid_gui.messagebox.showwarning = lambda t, m: calls.append(m)
+
+                class _Ev:
+                    data = "{" + a + "} " + b
+
+                w._on_drop(_Ev())
+                _pump(root, lambda: bool(calls))
+                out_a = os.path.join(tmp, "有 空白 的紀錄_去識別化.txt")
+                out_b = os.path.join(tmp, "紀錄二_去識別化.txt")
+                check("gui-drop:both-processed", os.path.isfile(out_a) and os.path.isfile(out_b))
+                if os.path.isfile(out_a) and os.path.isfile(out_b):
+                    ca = open(out_a, encoding="utf-8").read()[:5]
+                    cb = open(out_b, encoding="utf-8").read()[:5]
+                    check("gui-drop:same-code", ca == cb and ca.startswith("[人名"))
+                check("gui-drop:map-written", len(glob.glob(os.path.join(tmp, "maps", "*.xlsx"))) == 1)
+                check("gui-drop:hint-mentions-drag", "拖" in deid_gui.messages_zh.GUI_DROP_HINT)
+            finally:
+                root.destroy()
+        finally:
+            for k in ("AIRLOCK_HOME", "AIRLOCK_KEY_BACKEND", "DEID_MAP_DIR"):
+                os.environ.pop(k, None)
+
+
+def test_table_context_only_names_are_mopped_up():
+    """人名補抓模型看單一格不覺得是人名、整張表一起看才覺得是（實際 xls 抓到的情況）：
+    遮的時候一格一格看、最後檢查整張一起看，兩邊對不上就整份拒絕。現在檢查時
+    整張一起看到的人名要補換掉、在報告列出位置（不列內容），檔案照常輸出。"""
+    sys.path.insert(0, SCRIPTS_DIR)
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["AIRLOCK_HOME"] = os.path.join(tmp, "home")
+        os.environ["AIRLOCK_KEY_BACKEND"] = "file"
+        try:
+            import deid_launcher
+            from lib import session as S, policy as PO
+            from lib.mapstore import MapStore
+            from lib.detect_rules import Span
+            from lib.scanners import RuleScanner
+
+            class ContextOnlyNer:
+                name = "ner"
+
+                def scan(self, text):
+                    if "\n" not in text:          # 單一格：看不出是人名
+                        return []
+                    out, i = [], text.find("阿德")
+                    while i >= 0:
+                        out.append(Span(i, i + 2, "阿德", "person_name", 0.9, "ner"))
+                        i = text.find("阿德", i + 1)
+                    return out
+
+            src = os.path.join(tmp, "採購單.xlsx")
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.title = "表單"
+            ws.append(["料號", "數量", "經辦"])
+            ws.append(["A-100", 3, "阿德"])
+            ws.append(["B-200", 5, "核准：阿德"])
+            wb.save(src)
+            sess = S.create()
+            scanners = [RuleScanner(), ContextOnlyNer()]
+            with MapStore.open(sess) as store:
+                out, report = deid_launcher._process_one(src, None, sess, scanners, PO.load(), store)
+            S.purge(sess.id)
+            rows = _cells(out)["表單"]
+            check("ctx-names:output-written", os.path.isfile(out))
+            check("ctx-names:masked", rows[1][2].startswith("[人名") and rows[2][2].startswith("核准：[人名"))
+            check("ctx-names:no-original", "阿德" not in _blob(_cells(out)))
+            rep = open(report, encoding="utf-8").read()
+            check("ctx-names:report-lists-cells", "C2" in rep and "C3" in rep)
+            sec2 = rep.split("二、", 1)[-1].split("三、", 1)[0]
+            check("ctx-names:listed-in-section-2", "C2" in sec2 and "沒有需要你確認" not in sec2)
+            check("ctx-names:report-no-original", "阿德" not in rep)
+        finally:
+            for k in ("AIRLOCK_HOME", "AIRLOCK_KEY_BACKEND"):
+                os.environ.pop(k, None)
+
+
+def test_reclassified_columns_one_line():
+    """表頭空白、整欄都是人名的欄位：不能每個工作表每一欄各印一句「「」這一欄…」，
+    要合併成一句、用「工作表 的 欄字母」標位置，放在報告第二段。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, "表單.xlsx")
+        wb = openpyxl.Workbook()
+        for i, title in enumerate(("甲表", "乙表")):
+            ws = wb.active if i == 0 else wb.create_sheet()
+            ws.title = title
+            ws.append(["料號", None, "數量"])
+            for n, name in enumerate(("王小明", "陳美玲", "林志豪", "王小明")):
+                ws.append([f"P-{n}", name, n + 1])
+        wb.save(src)
+        roster = os.path.join(tmp, "名冊.txt")
+        with open(roster, "w", encoding="utf-8") as f:
+            f.write("王小明\n陳美玲\n林志豪\n")
+        r = _run(LAUNCHER, ["--roster", roster, src], os.path.join(tmp, "home"))
+        check("reclass:exit0", r.returncode == 0)
+        rep = open(os.path.join(tmp, "表單_去識別化_報告.txt"), encoding="utf-8").read()
+        check("reclass:no-empty-quotes", "「」" not in rep)
+        sec2 = rep.split("二、", 1)[-1].split("三、", 1)[0]
+        check("reclass:one-line-in-section-2",
+              sec2.count("甲表 的 B") == 1 and sec2.count("乙表 的 B") == 1
+              and rep.count("大多數格子") == 1)
+
+
 def main() -> int:
     test_xlsx_multi_sheet_output()
     test_with_map_writes_separate_map()
@@ -10698,6 +10962,9 @@ def main() -> int:
     test_gui_keep_map_and_restore()
     test_old_xls_refused_clearly()
     test_gui_pick_one_bad_file_does_not_abort_batch()
+    test_gui_drop_files()
+    test_table_context_only_names_are_mopped_up()
+    test_reclassified_columns_one_line()
     if _TK_ROOT is not None:
         _TK_ROOT.destroy()
     print(f"\n{'ALL GREEN' if not fails else 'FAILURES: ' + ', '.join(fails)}")
