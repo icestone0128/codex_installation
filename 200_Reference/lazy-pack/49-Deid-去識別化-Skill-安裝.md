@@ -22,7 +22,7 @@
 
 沒有 tkinter 時視窗開不起來，安裝器改放拖檔版「去識別化」（開始前問要不要留對照表，Enter＝要）與「還原」兩個圖示。
 
-可處理：txt、md、docx、csv、xlsx、png、jpg、pdf（掃描 PDF 輸出成文字檔），以及 log、json、srt 等純文字檔。Excel 輸出 Excel，每一張工作表都處理，只保留儲存格內容（格式、註解、作者資料不帶過去）。
+可處理：Excel（xlsx、xls）、Word（docx、doc）、PowerPoint（pptx、ppt）、csv、txt、md、png、jpg、pdf（掃描 PDF 輸出成文字檔），以及 log、json、srt 等純文字檔。Excel 輸出 xlsx，每一張工作表都處理，只保留儲存格內容（格式、註解、作者資料不帶過去）。Word、PowerPoint 保留原格式輸出：內文、表格、文字方塊、頁首頁尾、註腳、批註、備忘稿都處理，檔案資訊與第一頁縮圖清掉；圖片裡的字不處理。doc、ppt 先在本機暫存資料夾轉成新格式（LibreOffice；macOS 的 doc 可用內建 textutil），處理完刪掉暫存檔；沒有轉檔程式時拒絕並說明如何另存。
 
 ## 這個 Item 不解決什麼
 
@@ -42,6 +42,7 @@
 - 已完成 README 設定表，知道 `{{SYNC_ROOT}}` 與 `{{SETUP_REPO}}`（本 repo 的本機路徑）。
 - 有網路（第一次安裝要從 PyPI 下載套件）。
 - 選配：tkinter。沒有的話視窗開不起來，改用拖檔版圖示（macOS：`brew install python-tk@3.12`）。
+- 選配：LibreOffice。處理舊版 doc、ppt 要用它在本機轉檔（macOS 的 doc 沒有它也能用內建 textutil）。
 
 ## 安裝方式
 
@@ -172,7 +173,7 @@ metadata:
 
 ## 需要的輸入
 
-- 檔案路徑（txt、md、docx、csv、xlsx、png、jpg、pdf，以及 log、json、srt 等純文字檔）。
+- 檔案路徑：Excel（xlsx、xls）、Word（docx、doc）、PowerPoint（pptx、ppt）、csv、txt、md、png、jpg、pdf，以及 log、json、srt 等純文字檔。Excel 輸出 xlsx；Word、PowerPoint 保留原格式輸出（docx／pptx）。doc、ppt 需要本機有 LibreOffice（Mac 的 doc 可用內建 textutil），沒有時工具會拒絕並說明怎麼另存。
 - 選用：名冊 `名冊.txt`（一行一個全名）。名冊上的名字一定換掉；不在名冊上的人名靠 NER 猜。有固定名單時一定要用名冊。
 
 ## 流程
@@ -201,7 +202,7 @@ metadata:
 
    輸出 `對照表：<路徑>` 一行；只記住路徑，不打開。
 2. 只用乾淨版工作。產出新檔時，代號一律原樣保留（`[人名A]`、`[電話①]`），不要拿掉括號、不要自己編新代號。Excel 輸出用 xlsx。
-3. 在本機還原，輸出 `原檔名_還原.<副檔名>`（支援 xlsx、docx、csv、md、txt）：
+3. 在本機還原，輸出 `原檔名_還原.<副檔名>`（支援 xlsx、docx、pptx、doc、ppt、csv、md、txt；Word／PowerPoint 維持原格式）：
 
    ```bash
    ~/.deid/venv/bin/python ~/.deid/app/scripts/deid_restore.py 產出的檔案 --map 對照表路徑
@@ -327,14 +328,16 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/README.md" <<'AGENT_LAZYP
    - `原檔名_去識別化_報告.txt`：一頁白話報告，告訴你換了什麼、哪幾行要你看一眼。報告裡沒有任何原始個資，可以跟乾淨版一起交出去。
    - 有勾「留對照表」時，還有一個「對照表_勿上傳AI」資料夾，裡面是這次的對照表。
 
-**可以處理的檔案**：txt、md、docx、csv、xlsx、png、jpg、pdf（掃描的 PDF 會變成文字檔輸出），以及 log、json、xml、html、yaml、ini、srt、vtt 這類純文字檔。
+**可以處理的檔案**：Excel（xlsx、xls）、Word（docx、doc）、PowerPoint（pptx、ppt）、csv、txt、md、png、jpg、pdf（掃描的 PDF 會變成文字檔輸出），以及 log、json、xml、html、yaml、ini、srt、vtt 這類純文字檔。
+Word、PowerPoint 會**保留原格式**輸出（docx 出 docx、pptx 出 pptx），內文、表格、文字方塊、頁首頁尾、註腳、批註、PPT 備忘稿都會處理；作者、最後修改者這些檔案資訊和第一頁縮圖會清掉。圖片裡的字不會處理，報告會提醒。
+舊格式：`.xls` 直接讀，輸出 `.xlsx`；`.doc`、`.ppt` 會先在你的電腦上轉成 `.docx`、`.pptx` 再處理（需要 LibreOffice；Mac 處理 `.doc` 可以用內建工具），轉檔用的暫存檔處理完就刪掉。沒有轉檔程式時，工具會告訴你怎麼用 Word／PowerPoint 另存成新格式。
 
 ### 方式 C：AI 整理完，換回真名
 適合：請 AI 幫你重排名單、合併表格、寫每個人的追蹤摘要，最後要拿真名的版本去用。前提是處理時有勾「留對照表」。
 
 1. 請 AI 整理乾淨版，並提醒它「代號照原樣保留，例如 [人名A]」。
 2. **還原 AI 的回答（文字）**：把 AI 的回答貼進視窗上面的框，按「**還原…**」，選當初的對照表。下面的框就是換回真名的版本，可以複製或另存。
-3. **還原 AI 給的檔案**：把上面的框清空，按「**還原…**」，先選 AI 給的檔案（Excel、Word、CSV、Markdown、純文字都可以，可以選好幾個），再選對照表。旁邊會出現 `原檔名_還原.xxx`。
+3. **還原 AI 給的檔案**：把上面的框清空，按「**還原…**」，先選 AI 給的檔案（Excel、Word、PowerPoint、CSV、Markdown、純文字都可以，可以選好幾個；還原後維持原格式），再選對照表。旁邊會出現 `原檔名_還原.xxx`。
 4. 看一眼 `原檔名_還原_報告.txt` 或視窗下面那行字：AI 如果把代號改寫了（例如拿掉括號寫成「人名A」），或用了對照表裡沒有的代號，工具不會亂猜，會列出來請你自己對照。
 5. 還原後的內容有真實個資，不要再交給 AI。確定不再需要還原時，把對照表刪掉。
 
@@ -430,9 +433,9 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 **貼文字**（最常用）：貼文字 → 按「遮起來」→ 按「複製乾淨版」→ 貼到 AI。
 
 **處理檔案**：按「或者選檔案…」（可以一次選好幾個）。原檔旁邊會出現 `原檔名_去識別化.xxx`（乾淨版）和 `原檔名_去識別化_報告.txt`（一頁報告）；有勾就另外有「對照表_勿上傳AI」資料夾。
-可處理：txt、md、docx、csv、xlsx、png、jpg、pdf，以及 log、json、srt 這類純文字檔。Excel 輸出 Excel，每一張工作表都會處理。
+可處理：Excel（xlsx、xls）、Word（docx、doc）、PowerPoint（pptx、ppt）、csv、txt、md、png、jpg、pdf，以及 log、json、srt 這類純文字檔。Excel 輸出 Excel、每一張工作表都會處理；Word、PowerPoint 保留原格式輸出。doc、ppt 需要 LibreOffice 轉檔（Mac 的 doc 可用內建工具）。
 
-**換回真名**：按「還原…」。上面的框貼著 AI 的回答 → 還原那段文字；框是空的 → 選 AI 給的檔案（xlsx、docx、csv、md、txt）。接著選當初的對照表。AI 改寫過的代號（例如拿掉括號）不會亂猜，會列出來請你看一眼。
+**換回真名**：按「還原…」。上面的框貼著 AI 的回答 → 還原那段文字；框是空的 → 選 AI 給的檔案（xlsx、docx、pptx、csv、md、txt）。接著選當初的對照表。AI 改寫過的代號（例如拿掉括號）不會亂猜，會列出來請你看一眼。
 
 電腦缺畫面元件時，桌面會改成「去識別化」（拖檔案上去，開始前問要不要留對照表）和「還原」（AI 的檔案跟對照表一起拖上去）兩個圖示。
 
@@ -1612,6 +1615,15 @@ class DeidWindow:
                             lines.append(ref.message)
                             failed = True
                             continue
+                        except Exception as exc:  # noqa: BLE001
+                            # 一個檔案出意外（壞掉的 xlsx、docx…）不能中斷整批：
+                            # 寫 log、講是哪個檔案，繼續處理下一個（跟拖檔版
+                            # deid_launcher.main() 同一套作法）。
+                            log_path = deid_launcher._write_error_log(exc)
+                            lines.append(messages_zh.REPORT_FILE_SKIPPED_UNEXPECTED.format(
+                                name=os.path.basename(path), log=log_path))
+                            failed = True
+                            continue
                         lines.append(messages_zh.DONE_ONE.format(
                             name=os.path.basename(path), out=out_path, report=report_path))
                         ok += 1
@@ -1920,7 +1932,9 @@ from lib.verify import residual_scan  # noqa: E402
 
 _TEXT_EXT = {".txt", ".md", ".markdown", ".log", ".json", ".xml", ".html", ".htm",
              ".yaml", ".yml", ".ini", ".conf", ".cfg", ".srt", ".vtt"}
-_DOCX_EXT = {".docx"}
+# v1.2：Word／PowerPoint 保留原格式輸出（docx→docx、pptx→pptx）；舊格式 doc／ppt
+# 先在本機暫存資料夾轉成新格式（lib.office_convert），處理完暫存檔整個刪掉。
+_OFFICE_EXT = {".docx", ".doc", ".pptx", ".ppt"}
 _TAB_EXT = {".csv", ".xlsx", ".xls"}
 _IMG_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tiff"}
 
@@ -1945,8 +1959,8 @@ def _file_kind(path: str) -> str:
     ext = os.path.splitext(path)[1].lower()
     if ext in _TEXT_EXT:
         return "text"
-    if ext in _DOCX_EXT:
-        return "docx"
+    if ext in _OFFICE_EXT:
+        return "office"
     if ext in _TAB_EXT:
         return "tabular"
     if ext == ".pdf":
@@ -2240,6 +2254,11 @@ def _process_xlsx(fpath: str, out_dir, sess, scanners, policy, store) -> tuple[s
         sheets, warns = tabular.load_sheets(fpath)
     except ValueError as exc:
         raise LauncherRefusal(str(exc), "OTHER") from exc
+    except Exception as exc:  # noqa: BLE001 — 舊版 xls 有密碼或損壞（xlrd 讀不出來）
+        if fpath.lower().endswith(".xls"):
+            raise LauncherRefusal(messages_zh.REFUSED_XLS_UNREADABLE.format(name=base),
+                                  "XLS_UNREADABLE") from exc
+        raise
 
     keep_entities = policy.keep_ids("tabular", None, sess.mode)
     counts: dict[str, int] = {}
@@ -2278,7 +2297,7 @@ def _process_xlsx(fpath: str, out_dir, sess, scanners, policy, store) -> tuple[s
 
 def _process_tabular(fpath: str, out_dir, sess, scanners, policy, store) -> tuple[str, str]:
     base = os.path.basename(fpath)
-    if os.path.splitext(base)[1].lower() == ".xlsx":
+    if os.path.splitext(base)[1].lower() in (".xlsx", ".xls"):
         return _process_xlsx(fpath, out_dir, sess, scanners, policy, store)
     out_path, report_path = _out_paths(fpath, out_dir, ".csv")
 
@@ -2357,6 +2376,83 @@ def _process_image(fpath: str, out_dir, scanners, policy) -> tuple[str, str]:
     return out_path, report_path
 
 
+_OFFICE_APP = {".doc": ("Word", "Word 文件（.docx）", ".docx"),
+               ".ppt": ("PowerPoint", "PowerPoint 簡報（.pptx）", ".pptx")}
+
+
+def _deid_texts(texts: list[str], sess, scanners, policy, store):
+    """一份檔案的所有段落一起去識別化（整份當上下文，人名補抓比較準、行號
+    也對得上報告）。換行數對不上時（理論上不會）退回逐段處理。"""
+    joined = "\n".join(texts)
+    result = deid_core.deid_text(joined, sess=sess, scanners=scanners, policy=policy,
+                                 store=store)
+    lines = result.clean.split("\n")
+    if len(lines) == joined.count("\n") + 1:
+        out, i = [], 0
+        for t in texts:
+            n = t.count("\n") + 1
+            out.append("\n".join(lines[i:i + n]))
+            i += n
+        return out, result
+    return [deid_core.deid_text(t, sess=sess, scanners=scanners, policy=policy,
+                                store=store).clean for t in texts], result
+
+
+def _process_office(fpath: str, out_dir, sess, scanners, policy, store) -> tuple[str, str]:
+    import tempfile
+    from lib import office_convert
+    from lib.readers import office_xml
+    base = os.path.basename(fpath)
+    ext = os.path.splitext(base)[1].lower()
+    new_ext = office_convert.TARGET.get(ext, ext)
+    out_path, report_path = _out_paths(fpath, out_dir, new_ext)
+    warns: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="deid-office-") as work:
+        src = fpath
+        if ext in office_convert.TARGET:
+            app, fmt, newx = _OFFICE_APP[ext]
+            if office_convert.converter_for(ext) is None:
+                raise LauncherRefusal(messages_zh.REFUSED_NEED_CONVERTER.format(
+                    name=base, ext=ext, app=app, fmt=fmt), "NEED_CONVERTER")
+            try:
+                src = office_convert.convert(fpath, work)
+            except office_convert.ConvertError as exc:
+                raise LauncherRefusal(messages_zh.REFUSED_CONVERT_FAILED.format(
+                    name=base, app=app, fmt=fmt), "CONVERT_FAILED") from exc
+            warns.append(messages_zh.REPORT_OFFICE_CONVERTED.format(ext=ext, new=newx))
+        try:
+            doc = office_xml.OfficeDoc(src, new_ext[1:])
+        except Exception as exc:  # noqa: BLE001 — 壞檔、有密碼的檔
+            raise LauncherRefusal(messages_zh.REFUSED_OFFICE_UNREADABLE.format(name=base),
+                                  "OFFICE_UNREADABLE") from exc
+        new_texts, result = _deid_texts(doc.texts(), sess, scanners, policy, store)
+        doc.apply(new_texts)
+        doc.scrub_metadata()
+        # 殘留檢查看的是「真的寫進檔案」的字，不是算出來的字串。
+        keep_entities = policy.keep_ids("text", None, sess.mode)
+        residual = residual_scan("\n".join(doc.current_texts()), store, tuple(scanners),
+                                 keep_entities=keep_entities)
+        if result.summary["residual"] or residual:
+            raise LauncherRefusal(messages_zh.REFUSED_RESIDUAL.format(
+                name=base, n=len(residual) or len(result.summary["residual"])), "RESIDUAL")
+        data = doc.save_bytes()
+        warns.append(messages_zh.REPORT_OFFICE_META)
+        if doc.has_images():
+            warns.append(messages_zh.REPORT_OFFICE_IMAGES)
+        if doc.has_embedded():
+            warns.append(messages_zh.REPORT_OFFICE_EMBEDDED)
+
+    ner_unlisted = _dedup_pairs([(d["label"], d["line"])
+                                 for d in result.summary.get("ner_unlisted", [])])
+    seen = set(ner_unlisted)
+    review = _dedup_pairs(
+        [(r.label, r.line) for r in result.review if (r.label, r.line) not in seen])
+    _write_report(report_path, _render_report(
+        result.summary.get("entity_counts", {}), ner_unlisted, review, scanners, [], warns))
+    cryptobox.atomic_write(out_path, data)
+    return out_path, report_path
+
+
 def _process_one(fpath: str, out_dir, sess, scanners, policy, store) -> tuple[str, str]:
     if not os.path.isfile(fpath):
         raise FileNotFoundError(fpath)
@@ -2365,6 +2461,8 @@ def _process_one(fpath: str, out_dir, sess, scanners, policy, store) -> tuple[st
         return _process_image(fpath, out_dir, scanners, policy)
     if kind == "tabular":
         return _process_tabular(fpath, out_dir, sess, scanners, policy, store)
+    if kind == "office":
+        return _process_office(fpath, out_dir, sess, scanners, policy, store)
     return _process_text_like(fpath, kind, out_dir, sess, scanners, policy, store)
 
 
@@ -2623,8 +2721,8 @@ class RestoreRefusal(Exception):
     pass
 
 
-def _out_paths(fpath: str, out_dir: str | None) -> tuple[str, str]:
-    stem, ext = os.path.splitext(os.path.basename(fpath))
+def _out_paths(fpath: str, out_dir: str | None, ext: str) -> tuple[str, str]:
+    stem = os.path.splitext(os.path.basename(fpath))[0]
     d = out_dir or os.path.dirname(os.path.abspath(fpath)) or "."
     os.makedirs(d, exist_ok=True)
     return os.path.join(d, f"{stem}_還原{ext}"), os.path.join(d, f"{stem}_還原_報告.txt")
@@ -2650,51 +2748,33 @@ def _restore_xlsx(src: str, mapping) -> tuple[bytes, mapfile.RestoreStats]:
     return buf.getvalue(), stats
 
 
-def _restore_paragraph(p, mapping, stats: mapfile.RestoreStats) -> None:
-    # 先逐個 run 換，格式（粗體、顏色）留在原本的 run 上。
-    for run in p.runs:
-        new, st = mapfile.restore_text(run.text, mapping)
-        if new != run.text:
-            run.text = new
-            stats.replaced.update({k: stats.replaced.get(k, 0) + v
-                                   for k, v in st.replaced.items()})
-    # Word 常把一個代號拆在好幾個 run 裡（「[人名」「A]」）。逐 run 換不到時，
-    # 整段合併到第一個 run 再換：這一段的局部格式會變成跟第一個字一樣。
-    full = p.text
-    new, st = mapfile.restore_text(full, mapping)
-    stats.unknown |= st.unknown
-    stats.bare |= st.bare
-    if new != full and p.runs:
-        stats.replaced.update({k: stats.replaced.get(k, 0) + v
-                               for k, v in st.replaced.items()})
-        p.runs[0].text = new
-        for run in p.runs[1:]:
-            run.text = ""
-
-
-def _iter_paragraphs(container):
-    for p in container.paragraphs:
-        yield p
-    for t in getattr(container, "tables", []):
-        for row in t.rows:
-            for cell in row.cells:
-                yield from _iter_paragraphs(cell)
-
-
-def _restore_docx(src: str, mapping) -> tuple[bytes, mapfile.RestoreStats]:
-    import io
-    import docx
-    d = docx.Document(src)
-    stats = mapfile.RestoreStats()
-    parts = [d]
-    for sec in d.sections:
-        parts += [sec.header, sec.footer, sec.first_page_header, sec.first_page_footer]
-    for part in parts:
-        for p in _iter_paragraphs(part):
-            _restore_paragraph(p, mapping, stats)
-    buf = io.BytesIO()
-    d.save(buf)
-    return buf.getvalue(), stats
+def _restore_office(src: str, mapping, ext: str) -> tuple[bytes, mapfile.RestoreStats, str]:
+    """Word／PowerPoint：跟去識別化同一個引擎（lib.readers.office_xml），所以
+    超連結、文字方塊、頁首頁尾、備忘稿、批註裡的代號都換得到，格式留著。
+    舊格式（.doc／.ppt）先在暫存資料夾轉成新格式，回傳新的副檔名。"""
+    import tempfile
+    from lib import office_convert
+    from lib.readers import office_xml
+    new_ext = office_convert.TARGET.get(ext, ext)
+    with tempfile.TemporaryDirectory(prefix="deid-restore-") as work:
+        if ext in office_convert.TARGET:
+            if office_convert.converter_for(ext) is None:
+                raise RestoreRefusal(messages_zh.RESTORE_NEED_CONVERTER.format(
+                    name=os.path.basename(src), new=new_ext))
+            try:
+                src = office_convert.convert(src, work)
+            except office_convert.ConvertError as exc:
+                raise RestoreRefusal(messages_zh.RESTORE_NEED_CONVERTER.format(
+                    name=os.path.basename(src), new=new_ext)) from exc
+        doc = office_xml.OfficeDoc(src, new_ext[1:])
+        stats = mapfile.RestoreStats()
+        new_texts = []
+        for t in doc.texts():
+            new, st = mapfile.restore_text(t, mapping)
+            stats.merge(st)
+            new_texts.append(new)
+        doc.apply(new_texts)
+        return doc.save_bytes(), stats, new_ext
 
 
 def _restore_text_file(src: str, mapping) -> tuple[bytes, mapfile.RestoreStats]:
@@ -2708,15 +2788,16 @@ def _restore_one(fpath: str, mapping, out_dir) -> tuple[str, str]:
     if not os.path.isfile(fpath):
         raise FileNotFoundError(fpath)
     ext = os.path.splitext(fpath)[1].lower()
+    out_ext = ext
     if ext == ".xlsx":
         data, stats = _restore_xlsx(fpath, mapping)
-    elif ext == ".docx":
-        data, stats = _restore_docx(fpath, mapping)
+    elif ext in (".docx", ".pptx", ".doc", ".ppt"):
+        data, stats, out_ext = _restore_office(fpath, mapping, ext)
     elif ext in _TEXT_EXT:
         data, stats = _restore_text_file(fpath, mapping)
     else:
         raise RestoreRefusal(messages_zh.RESTORE_UNSUPPORTED.format(name=os.path.basename(fpath)))
-    out_path, report_path = _out_paths(fpath, out_dir)
+    out_path, report_path = _out_paths(fpath, out_dir, out_ext)
     cryptobox.atomic_write(out_path, data)
     cryptobox.atomic_write(report_path, _render_report(stats).encode("utf-8"))
     return out_path, report_path
@@ -2956,6 +3037,8 @@ pypdf>=5
 pillow>=11
 keyring>=25
 python-docx>=1.1
+xlrd>=2
+python-pptx>=1
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_REQUIREMENTS_TXT_4008AC7C8B
 
 # deid/assets/deid-installer/app/scripts/lib/__init__.py
@@ -5427,7 +5510,8 @@ RESTORE_NO_MAP = "沒有收到對照表，沒辦法還原。請把 AI 整理好�
 RESTORE_TWO_MAPS = "一次拖了兩份以上的對照表，工具不知道要用哪一份。請只拖當初那一次留下的對照表。"
 RESTORE_BAD_MAP = "這個檔案不是去識別化工具產生的對照表，沒辦法用來還原。請拖檔名開頭是「對照表_勿上傳AI」的那個檔案。"
 RESTORE_EMPTY_MAP = "這份對照表是空的，沒有可以換回去的代號。"
-RESTORE_UNSUPPORTED = "{name}：這種檔案目前不能還原。可以還原的有 Excel（xlsx）、Word（docx）、CSV、Markdown 與純文字檔。"
+RESTORE_UNSUPPORTED = "{name}：這種檔案目前不能還原。可以還原的有 Excel（xlsx）、Word（docx、doc）、PowerPoint（pptx、ppt）、CSV、Markdown 與純文字檔。"
+RESTORE_NEED_CONVERTER = "{name}：這是舊格式，要先轉檔才能還原，但轉檔失敗或這台電腦沒有轉檔程式。請另存成 {new} 再試。"
 RESTORE_DONE_ONE = "完成：{name}\n還原版：{out}\n報告：{report}"
 RESTORE_WARNING = "還原後的檔案有真實個資，不要再交給 AI。"
 RESTORE_REPORT_TITLE = "還原報告"
@@ -5451,7 +5535,126 @@ GUI_RESTORED_TEXT = "已換回真名，共 {n} 處。下面這段有真實個資
 GUI_RESTORE_REVIEW = "另外有 {n} 個代號沒換回來（對照表裡沒有，或被 AI 拿掉了括號），原樣留著，請自己對照。"
 GUI_COPIED_RESTORED = "已複製還原後的文字。這段有真實個資，不要貼給 AI。"
 LAUNCHER_ASK_MAP = "要留對照表嗎？之後要把 AI 整理好的內容換回真名，就需要它。直接按 Enter＝要；輸入 n 再按 Enter＝不要："
+REFUSED_XLS_UNREADABLE = (
+    "這個檔案沒有輸出：{name}\n"
+    "這個舊版 Excel 檔（.xls）讀不出來，可能有設密碼或檔案損壞。\n"
+    "請用 Excel 打開它，選「另存新檔」，格式選「Excel 活頁簿（.xlsx）」，再處理存好的那一份。"
+)
+REFUSED_NEED_CONVERTER = (
+    "這個檔案沒有輸出：{name}\n"
+    "這是舊版的 {app} 檔（{ext}），要先轉成新格式才能處理，但這台電腦沒有可以轉檔的程式。\n"
+    "請用 {app} 打開它，選「另存新檔」，格式選「{fmt}」，再處理存好的那一份。\n"
+    "（或安裝免費的 LibreOffice，之後舊格式就會自動轉。）"
+)
+REFUSED_CONVERT_FAILED = (
+    "這個檔案沒有輸出：{name}\n"
+    "轉成新格式的時候失敗了，檔案可能有設密碼或損壞。\n"
+    "請用 {app} 打開它，選「另存新檔」，格式選「{fmt}」，再處理存好的那一份。"
+)
+REFUSED_OFFICE_UNREADABLE = (
+    "這個檔案沒有輸出：{name}\n"
+    "這個 Word／PowerPoint 檔讀不出來，可能有設密碼或檔案損壞。請打開確認一下，另存一份再試。"
+)
+REPORT_OFFICE_CONVERTED = "這份是舊格式（{ext}），工具先在這台電腦上轉成 {new} 再處理，轉檔用的暫存檔已經刪掉。乾淨版是 {new}。"
+REPORT_OFFICE_META = "作者、最後修改者、標題這些檔案資訊，以及批註的作者名字、第一頁縮圖，都已經清掉。"
+REPORT_OFFICE_IMAGES = "檔案裡有圖片。圖片裡的字（例如截圖、掃描的名單）工具沒有處理，交出去前請自己看一眼。"
+REPORT_OFFICE_EMBEDDED = "檔案裡有內嵌的資料或其他檔案（例如圖表背後的 Excel），裡面的內容工具沒有處理，交出去前請自己看一眼。"
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_MESSAGES_ZH_PY_B72C2C47D2
+
+# deid/assets/deid-installer/app/scripts/lib/office_convert.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/office_convert.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/office_convert.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_OFFICE_CONVERT_PY_C35461C5EF'
+"""office_convert — 舊版 Office 格式（.doc／.ppt）在本機轉成新格式（.docx／.pptx）。
+
+只用這台電腦上已經有的程式，不連網：
+- LibreOffice（soffice）：.doc、.ppt 都能轉，版面保留得最好，優先使用。
+- macOS 內建 textutil：只能轉 .doc，沒有 LibreOffice 時的退路。
+
+轉出來的檔案一樣有個資，所以一律寫在呼叫端給的暫存資料夾（呼叫端用
+TemporaryDirectory，處理完整個刪掉），絕不寫在原檔旁邊。
+環境變數 DEID_CONVERTERS=none 會假裝沒有任何轉檔程式（測試拒絕路徑用）。
+"""
+from __future__ import annotations
+
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+
+TARGET = {".doc": ".docx", ".ppt": ".pptx"}
+TIMEOUT_S = 180
+
+
+class ConvertError(Exception):
+    pass
+
+
+def _disabled() -> bool:
+    return os.environ.get("DEID_CONVERTERS", "").lower() == "none"
+
+
+def find_soffice() -> str | None:
+    if _disabled():
+        return None
+    for c in (shutil.which("soffice"), shutil.which("libreoffice"),
+              "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+              r"C:\Program Files\LibreOffice\program\soffice.exe",
+              r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"):
+        if c and os.path.isfile(c):
+            return c
+    return None
+
+
+def _textutil() -> str | None:
+    if _disabled() or sys.platform != "darwin":
+        return None
+    return "/usr/bin/textutil" if os.path.isfile("/usr/bin/textutil") else None
+
+
+def converter_for(ext: str) -> str | None:
+    """回傳這台電腦上能把 ext 轉成新格式的程式名稱（"soffice"／"textutil"），沒有就 None。"""
+    ext = ext.lower()
+    if ext not in TARGET:
+        return None
+    if find_soffice():
+        return "soffice"
+    if ext == ".doc" and _textutil():
+        return "textutil"
+    return None
+
+
+def convert(src: str, workdir: str) -> str:
+    """把 src 轉成新格式，輸出在 workdir 裡，回傳轉好的檔案路徑。"""
+    ext = os.path.splitext(src)[1].lower()
+    tool = converter_for(ext)
+    if tool is None:
+        raise ConvertError("no converter")
+    target = TARGET[ext]
+    # 用固定的 ASCII 檔名轉檔：避開轉檔程式處理特殊字元檔名的各種問題，
+    # 也不會跟原檔同名。
+    tmp_in = os.path.join(workdir, "input" + ext)
+    shutil.copyfile(src, tmp_in)
+    out = os.path.join(workdir, "input" + target)
+    try:
+        if tool == "textutil":
+            cmd = [_textutil(), "-convert", target[1:], "-output", out, tmp_in]
+        else:
+            profile = pathlib.Path(workdir, "lo-profile").as_uri()
+            cmd = [find_soffice(), f"-env:UserInstallation={profile}", "--headless",
+                   "--convert-to", target[1:], "--outdir", workdir, tmp_in]
+        subprocess.run(cmd, capture_output=True, timeout=TIMEOUT_S, check=True)
+    except (subprocess.SubprocessError, OSError) as exc:
+        raise ConvertError(str(exc)) from exc
+    finally:
+        try:
+            os.remove(tmp_in)
+        except OSError:
+            pass
+    if not os.path.isfile(out) or os.path.getsize(out) == 0:
+        raise ConvertError("converter produced no output")
+    return out
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_OFFICE_CONVERT_PY_C35461C5EF
 
 # deid/assets/deid-installer/app/scripts/lib/pipeline.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/pipeline.py")"
@@ -7708,6 +7911,275 @@ def redact(pil_image, boxes):
     return out
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_OCR_PY_D7A33E1C4E
 
+# deid/assets/deid-installer/app/scripts/lib/readers/office_xml.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/readers/office_xml.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/readers/office_xml.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_OFFICE_XML_PY_1662F5518B'
+"""office_xml — Word（docx）與 PowerPoint（pptx）保留原格式的文字替換。
+
+去識別化與還原共用：把檔案裡每一段文字拿出來（`texts()`），呼叫端換好之後
+寫回去（`apply()`），版面、圖片、樣式都留在原檔結構裡。
+
+拿哪些文字：
+- Word：內文、表格、文字方塊、頁首頁尾、註腳、章節附註、批註；修訂記錄裡被刪掉
+  的字（w:delText）與欄位代碼（w:instrText，例如 mailto 連結）也一起處理。
+- PowerPoint：投影片、備忘稿、表格、SmartArt、圖表文字、批註。
+- 兩者：外部超連結的網址（mailto:… 裡常有 Email）。
+
+另外一律清掉：作者／最後修改者／標題等檔案資訊、批註作者、第一頁縮圖
+（縮圖是一張圖，上面看得到原本的內容）。
+
+寫回的作法：同一段文字通常被拆成好幾個 run（粗體、顏色各一段）。新舊文字逐字
+對齊，沒變的字留在原本的 run，換掉的那一段放進「被換掉的第一個字」所在的 run，
+所以格式只會在換掉的地方跟著第一個字走，其他字的格式不動。
+"""
+from __future__ import annotations
+
+import difflib
+from dataclasses import dataclass, field
+
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+C = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
+P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
+
+_CT = "application/vnd.openxmlformats-officedocument."
+WORD_TEXT_PARTS = {_CT + "wordprocessingml." + s + "+xml" for s in (
+    "document.main", "template.main", "header", "footer", "footnotes", "endnotes", "comments")}
+PPT_TEXT_PARTS = {_CT + s + "+xml" for s in (
+    "presentationml.slide", "presentationml.notesSlide", "presentationml.comments",
+    "drawingml.diagramData", "drawingml.chart")} | {"application/vnd.ms-powerpoint.comments+xml"}
+# 只有人名、帳號會出現在屬性裡的那幾種地方
+_PEOPLE_ATTRS = {"author", "initials", "userId", "name"}
+_PEOPLE_PARTS = ("comments", "commentAuthors", "authors", "people", "document.main", "footnotes",
+                 "endnotes", "header", "footer")
+
+
+@dataclass
+class _Para:
+    segs: list = field(default_factory=list)   # [(element or None, text)]；None＝分隔字元
+    text: str = ""
+
+    def apply(self, new: str) -> None:
+        if new == self.text:
+            return
+        if not _apply_aligned(self.segs, self.text, new):
+            _apply_collapse(self.segs, new)
+
+
+@dataclass
+class _Rel:
+    rel: object
+    text: str
+
+    def apply(self, new: str) -> None:
+        if new != self.text:
+            self.rel._target = new
+
+
+class OfficeDoc:
+    def __init__(self, path: str, kind: str):
+        self.kind = kind
+        if kind == "docx":
+            import docx
+            self._doc = docx.Document(path)
+            self._pkg = self._doc.part.package
+            self._text_cts = WORD_TEXT_PARTS
+            self._p_tag, self._t_tags = W + "p", {W + "t", W + "delText", W + "instrText"}
+            self._seps = {W + "tab": "\t", W + "br": "\n", W + "cr": "\n"}
+        elif kind == "pptx":
+            from pptx import Presentation
+            self._doc = Presentation(path)
+            self._pkg = self._doc.part.package
+            self._text_cts = PPT_TEXT_PARTS
+            self._p_tag, self._t_tags = A + "p", {A + "t"}
+            self._seps = {A + "br": "\n"}
+        else:
+            raise ValueError(kind)
+        self._generic: list[tuple[object, object]] = []   # (part, root)：沒有 _element 的 part
+        self.units: list = []
+        self._collect()
+
+    # ---------------- 讀 ----------------
+
+    def _root(self, part):
+        el = getattr(part, "_element", None)
+        if el is not None:
+            return el
+        for known, root in self._generic:   # 同一個 part 只解析一次，修改才不會被蓋掉
+            if known is part:
+                return root
+        from lxml import etree
+        root = etree.fromstring(part.blob)
+        self._generic.append((part, root))
+        return root
+
+    def _collect(self) -> None:
+        for part in self._pkg.iter_parts():
+            if part.content_type in self._text_cts:
+                root = self._root(part)
+                for p in root.iter(self._p_tag):
+                    self.units.append(self._para(p))
+                # PowerPoint 批註與圖表的分類文字不在 a:p 裡：整個元素當一段
+                for tag in (P + "text", C + "v"):
+                    for el in root.iter(tag):
+                        self.units.append(_Para([(el, el.text or "")], el.text or ""))
+            for rel in self._rels(part):
+                self.units.append(_Rel(rel, rel._target))
+
+    def _rels(self, part):
+        out = []
+        for rel in getattr(part, "rels", {}).values():
+            external = getattr(rel, "is_external", getattr(rel, "_is_external", False))
+            if external and str(getattr(rel, "reltype", getattr(rel, "_reltype", ""))).endswith(
+                    "/hyperlink"):
+                out.append(rel)
+        return out
+
+    def _para(self, p) -> _Para:
+        para = _Para()
+
+        def walk(el):
+            for ch in el:
+                if ch.tag == self._p_tag:
+                    continue           # 文字方塊裡的段落另外算一段
+                if ch.tag in self._t_tags:
+                    para.segs.append((ch, ch.text or ""))
+                elif ch.tag in self._seps:
+                    para.segs.append((None, self._seps[ch.tag]))
+                walk(ch)
+
+        walk(p)
+        para.text = "".join(t for _, t in para.segs)
+        return para
+
+    def texts(self) -> list[str]:
+        return [u.text for u in self.units]
+
+    # ---------------- 寫 ----------------
+
+    def apply(self, new_texts: list[str]) -> None:
+        for unit, new in zip(self.units, new_texts):
+            unit.apply(new)
+
+    def current_texts(self) -> list[str]:
+        """寫回之後重新讀一次（給殘留檢查用：檢查的是真的寫進檔案的字）。"""
+        out = []
+        for u in self.units:
+            if isinstance(u, _Para):
+                out.append("".join(t if el is None else (el.text or "") for el, t in u.segs))
+            else:
+                out.append(u.rel._target)
+        return out
+
+    def scrub_metadata(self) -> None:
+        cp = self._doc.core_properties
+        for name in ("author", "last_modified_by", "title", "subject", "keywords",
+                     "comments", "category", "identifier", "content_status", "version"):
+            try:
+                setattr(cp, name, "")
+            except Exception:
+                pass
+        for part in list(self._pkg.iter_parts()):
+            pn = str(part.partname)
+            if pn == "/docProps/app.xml":
+                root = self._root(part)
+                for el in root.iter():
+                    if str(el.tag).split("}")[-1] in ("Company", "Manager", "HyperlinkBase"):
+                        el.text = ""
+            elif pn == "/docProps/custom.xml":
+                root = self._root(part)
+                for el in root.iter():
+                    if el.text and str(el.tag).split("}")[-1] in ("lpwstr", "lpstr", "bstr"):
+                        el.text = ""
+            elif part.content_type.endswith("+xml") and any(k in part.content_type
+                                                            for k in _PEOPLE_PARTS):
+                root = self._root(part)
+                for el in root.iter():
+                    for k in list(el.attrib):
+                        local = k.split("}")[-1]
+                        if local in _PEOPLE_ATTRS and (local != "name" or "uthor" in str(el.tag)):
+                            el.set(k, "作者" if local in ("author", "name") else "")
+        self._drop_thumbnail()
+
+    def _drop_thumbnail(self) -> None:
+        rels = getattr(self._pkg, "rels", None) or self._pkg._rels   # python-pptx 只有 _rels
+        store = getattr(rels, "_rels", rels)
+        for rid, rel in list(store.items()):
+            if str(getattr(rel, "reltype", getattr(rel, "_reltype", ""))).endswith("/thumbnail"):
+                del store[rid]
+
+    def has_images(self) -> bool:
+        return any(p.content_type.startswith("image/") for p in self._pkg.iter_parts())
+
+    def has_embedded(self) -> bool:
+        return any("/embeddings/" in str(p.partname) for p in self._pkg.iter_parts())
+
+    def save_bytes(self) -> bytes:
+        import io
+        from lxml import etree
+        for part, root in self._generic:
+            part._blob = etree.tostring(root, xml_declaration=True, encoding="UTF-8",
+                                        standalone=True)
+        buf = io.BytesIO()
+        self._doc.save(buf)
+        return buf.getvalue()
+
+
+# ---------------- 對齊寫回 ----------------
+
+def _set_text(el, text: str) -> None:
+    el.text = text
+    if el.tag.startswith(W) and (text[:1].isspace() or text[-1:].isspace()):
+        el.set(XML_SPACE, "preserve")
+
+
+def _apply_aligned(segs, old: str, new: str) -> bool:
+    if not any(el is not None for el, _ in segs):
+        return False
+    owner = []                      # 每個舊字元屬於哪一段
+    for i, (_, t) in enumerate(segs):
+        owner.extend([i] * len(t))
+    out = ["" for _ in segs]
+
+    def text_seg(i: int) -> int:
+        """位置 i 所在的文字段；落在分隔字元上就往後找，找不到再往前。"""
+        if i >= len(owner):
+            i = len(owner) - 1
+        idx = owner[i] if owner else 0
+        for j in list(range(idx, len(segs))) + list(range(idx - 1, -1, -1)):
+            if segs[j][0] is not None:
+                return j
+        return idx
+
+    sm = difflib.SequenceMatcher(None, old, new, autojunk=False)
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            for k in range(i2 - i1):
+                idx = owner[i1 + k]
+                if segs[idx][0] is not None:
+                    out[idx] += new[j1 + k]
+        elif j2 > j1:
+            out[text_seg(i1)] += new[j1:j2]
+    rebuilt = "".join(t if el is None else out[i] for i, (el, t) in enumerate(segs))
+    if rebuilt != new:
+        return False
+    for i, (el, _) in enumerate(segs):
+        if el is not None:
+            _set_text(el, out[i])
+    return True
+
+
+def _apply_collapse(segs, new: str) -> None:
+    """對不齊時的退路：整段文字放進第一個文字段，其他文字段清空。"""
+    first = True
+    for el, _ in segs:
+        if el is None:
+            continue
+        _set_text(el, new if first else "")
+        first = False
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_OFFICE_XML_PY_1662F5518B
+
 # deid/assets/deid-installer/app/scripts/lib/readers/pdf_reader.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/readers/pdf_reader.py")"
 cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/readers/pdf_reader.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_PDF_READER_PY_5DC664980F'
@@ -8111,6 +8583,8 @@ class Sheet:
 def load_sheets(path: str) -> tuple[list[Sheet], list[str]]:
     """xlsx 的每一張工作表都讀（`load_table` 只讀作用中的那一張，其他工作表
     會整張消失）。空白工作表也回傳（headers／rows 為空），輸出時照樣保留。"""
+    if path.lower().endswith(".xls"):
+        return _load_xls_sheets(path)
     import openpyxl
     warnings: list[str] = []
     wb_f = openpyxl.load_workbook(path)
@@ -8128,6 +8602,38 @@ def load_sheets(path: str) -> tuple[list[Sheet], list[str]]:
     if not any(s.raw for s in sheets):
         raise ValueError("空表格")
     return sheets, warnings
+
+
+def _load_xls_sheets(path: str) -> tuple[list[Sheet], list[str]]:
+    """舊版 Excel（Excel 97-2003，.xls）用 xlrd 讀：只讀值（xlrd 本來就不給公式），
+    整數存回整數、日期轉回日期，寫成 xlsx 時型別才對。"""
+    import xlrd
+    book = xlrd.open_workbook(path)
+    sheets: list[Sheet] = []
+    for sh in book.sheets():
+        raw = []
+        for r in range(sh.nrows):
+            row = []
+            for c in range(sh.ncols):
+                cell = sh.cell(r, c)
+                v = cell.value
+                if cell.ctype in (xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK, xlrd.XL_CELL_ERROR):
+                    v = None
+                elif cell.ctype == xlrd.XL_CELL_NUMBER and float(v).is_integer():
+                    v = int(v)
+                elif cell.ctype == xlrd.XL_CELL_DATE:
+                    v = xlrd.xldate_as_datetime(v, book.datemode)
+                elif cell.ctype == xlrd.XL_CELL_BOOLEAN:
+                    v = bool(v)
+                row.append(v)
+            raw.append(row)
+        while raw and all(v is None for v in raw[-1]):
+            raw.pop()
+        text = [["" if v is None else str(v) for v in r] for r in raw]
+        sheets.append(Sheet(sh.name, text[0] if text else [], text[1:], raw))
+    if not any(s.raw for s in sheets):
+        raise ValueError("空表格")
+    return sheets, []
 
 
 def write_xlsx(sheets: list[Sheet], new_headers: list[list[str]],
@@ -8555,9 +9061,9 @@ def test_launcher_two_files_one_refused():
 def test_launcher_unexpected_exception_skips_file_continues_batch():
     """工單 5-post #3 回歸測試：一個檔案處理到一半炸出「還沒被各自讀取層
     對到專屬拒絕訊息」的例外（不是 LauncherRefusal／FileNotFoundError），
-    不能讓整批處理中斷。用壞掉的 .docx 製造這種例外（python-docx 對非
-    zip 內容噴 `PackageNotFoundError`，不是 ValueError／UnknownEncodingError
-    ／ScannedPdfError 任何一種 `_process_text_like()` 已經接住的類型），
+    不能讓整批處理中斷。用壞掉的 .xlsx 製造這種例外（openpyxl 對非 zip 內容
+    噴 `BadZipFile`，沒有對到專屬拒絕訊息；v1.2 起壞掉的 .docx 已經有自己的
+    拒絕訊息 OFFICE_UNREADABLE，不能再拿來製造「意料之外」的例外），
     刻意排在兩個正常檔案中間，確認前後兩個檔案都照樣被處理完（不是舊版
     那種「壞檔案前面的檔案僥倖已經寫出、後面排隊的完全沒機會」）。"""
     import tempfile
@@ -8569,7 +9075,7 @@ def test_launcher_unexpected_exception_skips_file_continues_batch():
         good1 = os.path.join(work, "aaa_good1.txt")
         with open(good1, "w", encoding="utf-8") as f:
             f.write("王小明的電話是 0912-345-678。")
-        bad = os.path.join(work, "broken.docx")
+        bad = os.path.join(work, "broken.xlsx")
         with open(bad, "wb") as f:
             f.write(b"not a real docx file, just garbage bytes 1234567890")
         good2 = os.path.join(work, "zzz_good2.txt")
@@ -9236,6 +9742,270 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_ENTRYPOINTS_PY_6DEBBA2A3E
 
+# deid/assets/deid-installer/app/scripts/tests/test_office_formats.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_office_formats.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_office_formats.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_OFFICE_FORMATS_PY_DD1551F20F'
+"""Office 格式：docx／pptx 保留原格式去識別化與還原；xls／doc／ppt 舊格式（全合成資料）。
+執行：python3 tests/test_office_formats.py
+"""
+from __future__ import annotations
+import sys as _sys
+for _st in (_sys.stdout, _sys.stderr):
+    if hasattr(_st, "reconfigure"):
+        try: _st.reconfigure(encoding="utf-8", errors="replace")
+        except Exception: pass
+
+import glob
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, SCRIPTS_DIR)
+sys.path.insert(0, os.path.join(SCRIPTS_DIR, "tests", "fixtures"))
+LAUNCHER = os.path.join(SCRIPTS_DIR, "deid_launcher.py")
+RESTORE = os.path.join(SCRIPTS_DIR, "deid_restore.py")
+OFFICE = os.path.join(SCRIPTS_DIR, "tests", "fixtures", "office")
+
+import make_office_fixtures as F  # noqa: E402
+from lib import office_convert  # noqa: E402
+
+fails = []
+
+
+def check(name, ok):
+    print(("PASS " if ok else "FAIL ") + name)
+    if not ok:
+        fails.append(name)
+
+
+def skip(name):
+    print("SKIP " + name)
+
+
+def _env(home, **extra):
+    env = dict(os.environ)
+    env["AIRLOCK_HOME"] = home
+    env["AIRLOCK_KEY_BACKEND"] = "file"
+    env.update(extra)
+    return env
+
+
+def _run(script, args, home, **extra):
+    return subprocess.run([sys.executable, script, *args], capture_output=True, text=True,
+                          env=_env(home, **extra))
+
+
+def _roster(tmp) -> list[str]:
+    """用名冊：測的是 Office 格式本身，不能因為這台電腦有沒有人名補抓模型而結果不同。"""
+    path = os.path.join(tmp, "roster_for_test.txt")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("王小明\n陳美玲\n林志豪\n")
+    return ["--roster", path]
+
+
+def _zip_leaks(path) -> list[str]:
+    """把 Office 檔整包解開，每一個內部檔案都掃一次（含 docProps、批註、備忘稿）。"""
+    found = set()
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            blob = z.read(name)
+            try:
+                text = blob.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            for o in F.ORIGINALS:
+                if o in text:
+                    found.add(f"{o}@{name}")
+    return sorted(found)
+
+
+def _docx_paras(path):
+    import docx
+    return docx.Document(path)
+
+
+# ---------------- docx ----------------
+
+def test_docx_keeps_format():
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, "紀錄.docx")
+        F.build_docx(src)
+        r = _run(LAUNCHER, [*_roster(tmp), src], os.path.join(tmp, "home"))
+        out = os.path.join(tmp, "紀錄_去識別化.docx")
+        check("docx:exit0", r.returncode == 0)
+        check("docx:output-is-docx", os.path.isfile(out))
+        check("docx:no-md-output", not os.path.exists(os.path.join(tmp, "紀錄_去識別化.md")))
+        if not os.path.isfile(out):
+            print(r.stderr[-800:])
+            return
+        check("docx:zip-no-originals", _zip_leaks(out) == [])
+        d = _docx_paras(out)
+        p0 = d.paragraphs[0]
+        check("docx:para-text", p0.text.startswith("個案[人名") and "[電話①]" in p0.text)
+        bold = [run.text for run in p0.runs if run.bold]
+        check("docx:bold-run-kept", len(bold) == 1 and bold[0].startswith("[人名"))
+        check("docx:table", d.tables[0].cell(0, 1).text.startswith("[人名"))
+        check("docx:header", d.sections[0].header.paragraphs[0].text.startswith("製表人：[人名"))
+        check("docx:untouched-text-kept", "每週探視一次" in d.paragraphs[1].text)
+        report = open(os.path.join(tmp, "紀錄_去識別化_報告.txt"), encoding="utf-8").read()
+        check("docx:report-no-originals", not [o for o in F.ORIGINALS if o in report])
+
+
+# ---------------- pptx ----------------
+
+def test_pptx_keeps_format():
+    from pptx import Presentation
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, "簡報.pptx")
+        F.build_pptx(src)
+        r = _run(LAUNCHER, [*_roster(tmp), src], os.path.join(tmp, "home"))
+        out = os.path.join(tmp, "簡報_去識別化.pptx")
+        check("pptx:exit0", r.returncode == 0)
+        check("pptx:output-is-pptx", os.path.isfile(out))
+        if not os.path.isfile(out):
+            print(r.stderr[-800:])
+            return
+        check("pptx:zip-no-originals", _zip_leaks(out) == [])
+        s = Presentation(out).slides[0]
+        texts = [sh.text_frame.text for sh in s.shapes if sh.has_text_frame]
+        check("pptx:title", any(t.startswith("[人名") and t.endswith("追蹤報告") for t in texts))
+        box = [sh for sh in s.shapes if sh.has_text_frame and sh.text_frame.text.startswith("聯絡人：")]
+        runs = box[0].text_frame.paragraphs[0].runs if box else []
+        check("pptx:bold-run-kept", any(rr.font.bold and rr.text.startswith("[人名") for rr in runs))
+        notes = s.notes_slide.notes_text_frame.text
+        check("pptx:notes-masked", "負責追蹤" in notes and "[人名" in notes and "[Email" in notes)
+
+
+# ---------------- 同一批、對照表、還原 ----------------
+
+def test_batch_map_and_restore_office():
+    import docx
+    from pptx import Presentation
+    with tempfile.TemporaryDirectory() as tmp:
+        d_src = os.path.join(tmp, "紀錄.docx")
+        p_src = os.path.join(tmp, "簡報.pptx")
+        F.build_docx(d_src)
+        F.build_pptx(p_src)
+        maps = os.path.join(tmp, "maps")
+        r = _run(LAUNCHER, ["--with-map", "--map-dir", maps, *_roster(tmp), d_src, p_src], os.path.join(tmp, "home"))
+        check("office-batch:exit0", r.returncode == 0)
+        d_out = os.path.join(tmp, "紀錄_去識別化.docx")
+        p_out = os.path.join(tmp, "簡報_去識別化.pptx")
+        if not (os.path.isfile(d_out) and os.path.isfile(p_out)):
+            check("office-batch:outputs", False)
+            return
+        code = docx.Document(d_out).paragraphs[0].text[2:].split("]")[0] + "]"
+        title = [sh.text_frame.text for sh in Presentation(p_out).slides[0].shapes
+                 if sh.has_text_frame][0]
+        check("office-batch:same-code-across-files", title.startswith(code))
+        mp = glob.glob(os.path.join(maps, "*.xlsx"))
+        check("office-batch:one-map", len(mp) == 1)
+
+        r2 = _run(RESTORE, [d_out, p_out, "--map", mp[0]], os.path.join(tmp, "home"))
+        check("office-restore:exit0", r2.returncode == 0)
+        d_back = os.path.join(tmp, "紀錄_去識別化_還原.docx")
+        p_back = os.path.join(tmp, "簡報_去識別化_還原.pptx")
+        if os.path.isfile(d_back):
+            p0 = docx.Document(d_back).paragraphs[0]
+            check("office-restore:docx-text", p0.text == "個案王小明，手機 0912-345-678。")
+            check("office-restore:docx-bold-kept", any(rr.bold for rr in p0.runs))
+        else:
+            check("office-restore:docx-output", False)
+        if os.path.isfile(p_back):
+            s = Presentation(p_back).slides[0]
+            notes = s.notes_slide.notes_text_frame.text
+            check("office-restore:pptx-notes", notes == "林志豪負責追蹤，信箱 a.wang@example.com")
+        else:
+            check("office-restore:pptx-output", False)
+
+
+# ---------------- 舊格式 ----------------
+
+def _fixture(name):
+    """舊格式範例檔只在開發專案裡有（發布版不帶，避免安裝包變肥）。"""
+    path = os.path.join(OFFICE, name)
+    if not os.path.isfile(path):
+        skip(f"{name} (dev-only fixture not shipped)")
+        return None
+    return path
+
+
+def test_xls_reads_all_sheets():
+    import openpyxl
+    fx = _fixture("sample.xls")
+    if not fx:
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, "名單.xls")
+        shutil.copy(fx, src)
+        r = _run(LAUNCHER, [*_roster(tmp), src], os.path.join(tmp, "home"))
+        out = os.path.join(tmp, "名單_去識別化.xlsx")
+        check("xls:exit0", r.returncode == 0)
+        check("xls:output-xlsx", os.path.isfile(out))
+        if not os.path.isfile(out):
+            print(r.stderr[-800:])
+            return
+        wb = openpyxl.load_workbook(out)
+        check("xls:sheets", wb.sheetnames == ["學員", "繳費"])
+        rows = [list(x) for x in wb["學員"].iter_rows(values_only=True)]
+        check("xls:no-originals", not [o for o in F.ORIGINALS
+                                       if any(o in str(v) for row in rows for v in row)])
+        check("xls:numbers-stay-int", rows[1][2] == 8 and wb["繳費"]["B2"].value == 3000)
+
+
+def _legacy(kind, src_name, out_ext):
+    fx = _fixture("sample." + kind)
+    if not fx:
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, src_name)
+        shutil.copy(fx, src)
+        stem = os.path.splitext(src_name)[0]
+        out = os.path.join(tmp, f"{stem}_去識別化{out_ext}")
+        if office_convert.converter_for("." + kind):
+            r = _run(LAUNCHER, [*_roster(tmp), src], os.path.join(tmp, "home"))
+            check(f"{kind}:exit0", r.returncode == 0)
+            check(f"{kind}:output", os.path.isfile(out))
+            if os.path.isfile(out):
+                check(f"{kind}:zip-no-originals", _zip_leaks(out) == [])
+            left = sorted(f for f in os.listdir(tmp) if f not in ("home", "roster_for_test.txt"))
+            check(f"{kind}:no-temp-leftovers",
+                  left == sorted([src_name, os.path.basename(out), f"{stem}_去識別化_報告.txt"]))
+        else:
+            skip(f"{kind}:convert (no converter on this machine)")
+        # 沒有轉檔工具：清楚拒絕，說明怎麼另存
+        r = _run(LAUNCHER, [src], os.path.join(tmp, "home2"), DEID_CONVERTERS="none")
+        check(f"{kind}:no-converter-refused", "REFUSED=NEED_CONVERTER" in r.stdout)
+        check(f"{kind}:no-converter-says-save-as", "另存" in r.stderr and out_ext in r.stderr)
+
+
+def test_doc():
+    _legacy("doc", "舊紀錄.doc", ".docx")
+
+
+def test_ppt():
+    _legacy("ppt", "舊簡報.ppt", ".pptx")
+
+
+def main() -> int:
+    test_docx_keeps_format()
+    test_pptx_keeps_format()
+    test_batch_map_and_restore_office()
+    test_xls_reads_all_sheets()
+    test_doc()
+    test_ppt()
+    print(f"\n{'ALL GREEN' if not fails else 'FAILURES: ' + ', '.join(fails)}")
+    return 0 if not fails else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_OFFICE_FORMATS_PY_DD1551F20F
+
 # deid/assets/deid-installer/app/scripts/tests/test_phase0.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_phase0.py")"
 cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_phase0.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_PHASE0_PY_71AF8ED414'
@@ -9773,6 +10543,19 @@ def _pump(root, done, timeout=20.0):
     return done()
 
 
+_TK_ROOT = None
+
+
+def _window_host(deid_gui):
+    """同一個 process 只建一個 tk.Tk()：macOS 上第二個 Tk 加上背景執行緒會
+    讓 Tcl 當掉（Tcl_AsyncDelete）。每個測試在共用的 root 底下開一個 Toplevel。"""
+    global _TK_ROOT
+    if _TK_ROOT is None:
+        _TK_ROOT = deid_gui.tk.Tk()
+        _TK_ROOT.withdraw()
+    return deid_gui.tk.Toplevel(_TK_ROOT)
+
+
 def test_gui_keep_map_and_restore():
     sys.path.insert(0, SCRIPTS_DIR)
     with tempfile.TemporaryDirectory() as tmp:
@@ -9784,8 +10567,7 @@ def test_gui_keep_map_and_restore():
             if not deid_gui.TK_AVAILABLE:
                 print("SKIP gui-map (tkinter unavailable)")
                 return
-            root = deid_gui.tk.Tk()
-            root.withdraw()
+            root = _window_host(deid_gui)
             try:
                 w = deid_gui.DeidWindow(root)
                 check("gui-map:checked-by-default", w.keep_map_var.get() is True)
@@ -9847,6 +10629,65 @@ def test_gui_keep_map_and_restore():
                 os.environ.pop(k, None)
 
 
+def test_old_xls_refused_clearly():
+    """讀不出來的舊版 .xls（損壞、有密碼）：要給學員看得懂的拒絕訊息（另存成
+    xlsx），不能落到「工具自己出了問題」。正常的 .xls 見 test_office_formats。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        xls = os.path.join(tmp, "舊名單.xls")
+        with open(xls, "wb") as f:
+            f.write(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 512)  # OLE2 檔頭
+        r = _run(LAUNCHER, [xls], os.path.join(tmp, "home"))
+        check("xls-bad:exit1", r.returncode == 1)
+        check("xls-bad:refusal-marker", "REFUSED=XLS_UNREADABLE" in r.stdout)
+        check("xls-bad:tells-save-as-xlsx", ".xlsx" in r.stderr and "另存" in r.stderr)
+        check("xls-bad:not-internal-error", "工具自己出了問題" not in r.stderr)
+
+
+def test_gui_pick_one_bad_file_does_not_abort_batch():
+    sys.path.insert(0, SCRIPTS_DIR)
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["AIRLOCK_HOME"] = os.path.join(tmp, "home")
+        os.environ["AIRLOCK_KEY_BACKEND"] = "file"
+        os.environ["DEID_MAP_DIR"] = os.path.join(tmp, "maps")
+        try:
+            import deid_gui
+            if not deid_gui.TK_AVAILABLE:
+                print("SKIP gui-batch (tkinter unavailable)")
+                return
+            xls = os.path.join(tmp, "舊名單.xls")
+            with open(xls, "wb") as f:
+                f.write(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 512)
+            broken = os.path.join(tmp, "壞掉.xlsx")
+            with open(broken, "wb") as f:
+                f.write(b"not a zip at all")
+            good = os.path.join(tmp, "紀錄.txt")
+            with open(good, "w", encoding="utf-8") as f:
+                f.write("王小明先生今天出席。\n")
+            root = _window_host(deid_gui)
+            try:
+                w = deid_gui.DeidWindow(root)
+                calls = []
+                deid_gui.filedialog.askopenfilenames = lambda **kw: (xls, broken, good)
+                deid_gui.messagebox.showinfo = lambda t, m: calls.append(("info", m))
+                deid_gui.messagebox.showwarning = lambda t, m: calls.append(("warn", m))
+                w._on_pick()
+                _pump(root, lambda: bool(calls))
+                msg = calls[0][1] if calls else ""
+                check("gui-batch:good-file-processed",
+                      os.path.isfile(os.path.join(tmp, "紀錄_去識別化.txt")))
+                check("gui-batch:xls-explained", "另存" in msg and ".xlsx" in msg)
+                check("gui-batch:broken-file-named", "壞掉.xlsx" in msg)
+                check("gui-batch:map-still-written",
+                      len(glob.glob(os.path.join(tmp, "maps", "*.xlsx"))) == 1)
+                check("gui-batch:warn-dialog", bool(calls) and calls[0][0] == "warn")
+                check("gui-batch:buttons-unlocked", w.pick_btn["state"] == "normal")
+            finally:
+                root.destroy()
+        finally:
+            for k in ("AIRLOCK_HOME", "AIRLOCK_KEY_BACKEND", "DEID_MAP_DIR"):
+                os.environ.pop(k, None)
+
+
 def main() -> int:
     test_xlsx_multi_sheet_output()
     test_with_map_writes_separate_map()
@@ -9855,6 +10696,10 @@ def main() -> int:
     test_restore_map_dropped_with_files()
     test_restore_rejects_non_map()
     test_gui_keep_map_and_restore()
+    test_old_xls_refused_clearly()
+    test_gui_pick_one_bad_file_does_not_abort_batch()
+    if _TK_ROOT is not None:
+        _TK_ROOT.destroy()
     print(f"\n{'ALL GREEN' if not fails else 'FAILURES: ' + ', '.join(fails)}")
     return 0 if not fails else 1
 
@@ -13174,6 +14019,138 @@ if __name__ == "__main__":
     print("wrote:", img_path)
     print("wrote:", pdf_path)
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_FIXTURES_MAKE_FIXTURES_PY_C39C9567BA
+
+# deid/assets/deid-installer/app/scripts/tests/fixtures/make_office_fixtures.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/fixtures/make_office_fixtures.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/fixtures/make_office_fixtures.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_FIXTURES_MAKE_OFFICE_FIXTURES_PY_4B14C17A82'
+"""產生 Office 格式測試檔（全合成資料）。
+
+docx／pptx／xlsx 由 python-docx／python-pptx／openpyxl 現場建立（測試直接呼叫
+這裡的 build_* 函式）；舊格式 xls／doc／ppt 需要 LibreOffice 轉檔，所以預先產生
+後放在 fixtures/office/，重新產生：
+
+    python3 tests/fixtures/make_office_fixtures.py   # 需要 soffice
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OFFICE_DIR = os.path.join(HERE, "office")
+
+# 每一個都必須在輸出檔的任何一個角落都找不到（含作者欄位、批註、備忘稿）。
+ORIGINALS = ("王小明", "陳美玲", "林志豪", "0912-345-678", "a.wang@example.com")
+
+
+def build_docx(path: str) -> None:
+    import docx
+    from docx.oxml.ns import qn
+    from docx.oxml import OxmlElement
+
+    d = docx.Document()
+    p = d.add_paragraph()
+    p.add_run("個案")
+    p.add_run("王").bold = True          # 名字拆在兩個 run，第一個字是粗體
+    p.add_run("小明")
+    p.add_run("，手機 0912-345-678。")
+    d.add_paragraph("母親陳美玲每週探視一次。")
+    t = d.add_table(rows=1, cols=2)
+    t.cell(0, 0).text = "組長"
+    t.cell(0, 1).text = "陳美玲"
+    d.sections[0].header.paragraphs[0].text = "製表人：林志豪"
+
+    # 超連結裡的 Email（python-docx 的 paragraph.runs 看不到超連結裡的 run）
+    hp = d.add_paragraph("聯絡信箱：")
+    link = OxmlElement("w:hyperlink")
+    r = OxmlElement("w:r")
+    tt = OxmlElement("w:t")
+    tt.text = "a.wang@example.com"
+    r.append(tt)
+    link.append(r)
+    hp._p.append(link)
+
+    # 批註（作者名字在屬性裡）
+    if hasattr(d, "add_comment"):
+        d.add_comment(p.runs[1], text="王小明要持續追蹤", author="林志豪", initials="LZ")
+
+    cp = d.core_properties
+    cp.author = "王小明"
+    cp.last_modified_by = "陳美玲"
+    cp.title = "王小明個案紀錄"
+    cp.comments = "林志豪整理"
+    d.save(path)
+
+
+def build_pptx(path: str) -> None:
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    prs = Presentation()
+    s = prs.slides.add_slide(prs.slide_layouts[5])  # Title Only
+    s.shapes.title.text = "王小明 追蹤報告"
+    tb = s.shapes.add_textbox(Inches(1), Inches(2), Inches(6), Inches(1))
+    para = tb.text_frame.paragraphs[0]
+    r1 = para.add_run()
+    r1.text = "聯絡人："
+    r2 = para.add_run()
+    r2.text = "陳美玲"
+    r2.font.bold = True
+    tbl = s.shapes.add_table(1, 2, Inches(1), Inches(3.5), Inches(6), Inches(0.5)).table
+    tbl.cell(0, 0).text = "手機"
+    tbl.cell(0, 1).text = "0912-345-678"
+    s.notes_slide.notes_text_frame.text = "林志豪負責追蹤，信箱 a.wang@example.com"
+    prs.core_properties.author = "王小明"
+    prs.core_properties.last_modified_by = "陳美玲"
+    prs.save(path)
+
+
+def build_xlsx(path: str) -> None:
+    import openpyxl
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "學員"
+    ws.append(["姓名", "手機", "出勤"])
+    ws.append(["王小明", "0912-345-678", 8])
+    ws.append(["陳美玲", "0922-111-222", 10])
+    ws2 = wb.create_sheet("繳費")
+    ws2.append(["姓名", "金額"])
+    ws2.append(["王小明", 3000])
+    wb.save(path)
+
+
+def _soffice() -> str | None:
+    for c in (shutil.which("soffice"),
+              "/Applications/LibreOffice.app/Contents/MacOS/soffice"):
+        if c and os.path.exists(c):
+            return c
+    return None
+
+
+def main() -> int:
+    so = _soffice()
+    if not so:
+        print("需要 LibreOffice（soffice）才能產生舊格式測試檔", file=sys.stderr)
+        return 1
+    os.makedirs(OFFICE_DIR, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        src = {"sample.docx": build_docx, "sample.pptx": build_pptx, "sample.xlsx": build_xlsx}
+        for name, fn in src.items():
+            fn(os.path.join(tmp, name))
+        for name, fmt in (("sample.docx", "doc"), ("sample.pptx", "ppt"), ("sample.xlsx", "xls")):
+            subprocess.run([so, f"-env:UserInstallation=file://{tmp}/lo-profile", "--headless",
+                            "--convert-to", fmt, "--outdir", OFFICE_DIR,
+                            os.path.join(tmp, name)], check=True, capture_output=True, timeout=180)
+    print("\n".join(sorted(os.listdir(OFFICE_DIR))))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_FIXTURES_MAKE_OFFICE_FIXTURES_PY_4B14C17A82
 
 # deid/assets/deid-installer/app/scripts/tests/fixtures/roster.txt
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/fixtures/roster.txt")"
