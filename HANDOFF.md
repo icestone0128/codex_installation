@@ -16,11 +16,14 @@
 - 2026-10-01 `doc-to-md`／`vlm-to-md` runtime 由系統 Python 3.9.6 重建為 uv 管理的 3.12.14；安裝器改為 3.10 以上、舊 venv 自動重建、套件 `--upgrade`；PyMuPDF 改用 `import pymupdf`；Item 34 的 `vlm-to-md` 入口改指 doc-to-md 內附版（`138a0e3`）；舊的獨立 `~/.codex/vlm-to-md` 已移到垃圾桶。
 - 2026-10-01 原本綁在本 repo 的每週版本檢查 Codex 排程（`~/.codex/automations/` 內）由本公開 repo 移到私人專案 `productivity_coach`（直接改該排程的 `automation.toml`，備份在 `codex_symlink/backups/`）；Arry 已在 Codex App 排程頁確認顯示 `productivity_coach`。
 - 2026-10-01 澄清語音路線：克隆聲音以 Breeze Blue 雲端克隆為主力、本機 VoxCPM2 為備援；一般男聲／女聲路線不變，Breeze 公開聲音只在指定時用。core-rules、voice-reply、voxcpm2-voice-cloner、Arry profile、影片工具 catalog、LazyPack 32／37 已同步。VoxCPM2 加速不再需要。
+- 2026-10-03 新增 LazyPack Item 49 `deid`（本機去識別化 skill，`1a0d894`）：工具初版的原始碼主版本在私人專案 `deid_program`，本 repo 只放發布版（Item 49 內嵌與 `49-assets/` 的 GPL-3.0 NER 模型），由 `deid_program` 的 `sync_to_skill.sh` 更新。`sync-lazypack-embeds.py` 讓含 CRLF 的 `.bat`／`.cmd` 走 base64；`verify-lazypack-embeds.py` 可比對 base64。
+- 2026-10-03 本 repo 與 `claude-installation`、`antigravity-installation` 改為 Private。
 
 ## Next action
 
-1. 10/4（日）08:00 的一次性 Claude 排程 `item34-resume-check-20261004` 會唯讀檢查當天每週更新報告，確認 Item 34 下載續傳；看它的回報即可，不通過再處理。
-2. 做影片前先用小樣本驗證 FFmpeg 9 的字幕燒錄、`loudnorm` 與 `sidechaincompress`；本輪只確認版本可執行，沒有實際渲染。
+1. 10/4（日）08:00 的一次性 Claude 排程 `item34-resume-check-20261004` 會唯讀檢查當天每週更新報告，確認 Item 34 下載續傳；看它的回報即可。
+2. 決定 `claude_installation`、`antigravity_installation` 文件裡指向本 repo 的連結要不要改（repo 改私人後外人打不開）。
+3. 做影片前先用小樣本驗證 FFmpeg 9 的字幕燒錄、`loudnorm` 與 `sidechaincompress`。
 
 ## Blockers
 
@@ -28,6 +31,7 @@
 
 ## Last verified
 
+2026-10-03 14:15 CST，Claude（Opus 5.5）收工：chezmoi 收工 checkpoint clean、parity 三項 none；Arry 助手鏡像 `diff -qr` 通過；`sync-lazypack-embeds.py` 42 identical／0 to change、`lazypack-knowledge-embeds.py` 11 identical、0 version pin；懶人包鏡像 `diff -qr` 一致；Item 49 `verify-lazypack-embeds` IDENTICAL=58，實跑內嵌腳本與主版本一致；`deid` 以最新套件安裝 5 套測試 ALL GREEN；三個 installation repo 以 `gh repo view` 確認 PRIVATE。前一輪：
 2026-10-01 18:15 CST，Claude（Opus 5.5）收工：chezmoi 收工 checkpoint clean、parity 三項 none；Arry 助手鏡像 `diff -qr` 通過；`sync-lazypack-embeds.py` 41 identical／0 to change、`lazypack-knowledge-embeds.py` 11 identical、0 version pin；懶人包鏡像 `diff -qr` 一致；doc-to-md 重建後 PDF／圖片轉換與 5 項 unittest 通過；voice-reply、voxcpm2-voice-cloner、video-tool-evaluation、cross-device-sync 四個 skill 驗證皆 VALID；新增 T2 記憶兩則並進 INDEX。前一輪：
 2026-10-01 06:30 CST，Claude（Opus 5.5）收工：chezmoi 收工 checkpoint clean、parity 三項 none；Arry 助手鏡像 `diff -qr` 通過；`sync-lazypack-embeds.py` 0 to change、`lazypack-knowledge-embeds.py` 11 identical、0 version pin；新增 T2 記憶兩則並進 INDEX；`main` 與 `origin/main` 同步。前一輪：
 2026-10-01 01:40 CST，Claude（Opus 5.5）：`voice-reply` dry-run 四條路線正確（預設男／女聲不碰 Breeze、`--engine breeze`、`--breeze-profile Arry`）；Breeze 雲端克隆與公開聲音實際合成成功；模擬 Breeze 缺 key 時正確切到 VoxCPM2，CPU 模式實際產出音檔；`quick_validate` 與 `package_claude_skill.py validate` 皆 VALID；`verify-lazypack-embeds.py` IDENTICAL=5；`check-lazypack-version-pins.py` 0 pin；懶人包 `diff -qr` 一致。前一輪：
