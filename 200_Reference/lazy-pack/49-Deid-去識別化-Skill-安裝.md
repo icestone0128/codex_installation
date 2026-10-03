@@ -19,6 +19,7 @@
 - 「貼一段文字」分頁：貼上、按「遮起來」、按「複製乾淨版」，不產生檔案；「還原這段文字…」把 AI 的回答換回真名。
 - 「留對照表」勾選框（預設勾選，兩頁共用）：勾著就另存對照表，之後才能還原。
 - 「名冊…」：編輯一定要換掉的名字。
+- 「輸出位置…」：預設乾淨版存在原檔旁；可改成固定資料夾（例如自己的專案資料夾），之後每次處理放 `去識別化/<日期時間>/`、還原版放 `去識別化還原/<日期時間>/`，設定存在 `~/.deid/settings.json`。
 
 沒有 tkinter 時視窗開不起來，安裝器改放拖檔版「去識別化」（開始前問要不要留對照表，Enter＝要）與「還原」兩個圖示。
 
@@ -186,7 +187,7 @@ metadata:
    ~/.deid/venv/bin/python ~/.deid/app/scripts/deid_launcher.py [--roster 名冊.txt] [-o 輸出資料夾] 檔案1 [檔案2 ...]
    ```
 
-   乾淨版預設寫在原檔旁：`原檔名_去識別化.<副檔名>` 與 `原檔名_去識別化_報告.txt`。輸出最後一行 `DONE=n` 代表成功。
+   乾淨版預設寫在原檔旁：`原檔名_去識別化.<副檔名>` 與 `原檔名_去識別化_報告.txt`。使用者在 `~/.deid/settings.json` 設了輸出位置時，會放在 `<輸出位置>/去識別化/<日期時間>/`；一律以工具印出的「乾淨版：」路徑為準。輸出最後一行 `DONE=n` 代表成功。
 3. 讀報告第二段「請你看一眼的地方」，把列出的代號與行號轉告使用者，請他本人確認（那是工具猜的人名）。
 4. 之後只用乾淨版做後續分析。
 
@@ -333,6 +334,14 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/README.md" <<'AGENT_LAZYP
 Word、PowerPoint 會**保留原格式**輸出（docx 出 docx、pptx 出 pptx），內文、表格、文字方塊、頁首頁尾、註腳、批註、PPT 備忘稿都會處理；作者、最後修改者這些檔案資訊和第一頁縮圖會清掉。圖片裡的字不會處理，報告會提醒。
 舊格式：`.xls` 直接讀，輸出 `.xlsx`；`.doc`、`.ppt` 會先在你的電腦上轉成 `.docx`、`.pptx` 再處理（需要 LibreOffice；Mac 處理 `.doc` 可以用內建工具），轉檔用的暫存檔處理完就刪掉。沒有轉檔程式時，工具會告訴你怎麼用 Word／PowerPoint 另存成新格式。
 
+### 輸出位置：所有產出集中放在一個資料夾
+預設乾淨版、報告、對照表都存在原檔旁邊。想集中管理（例如放進自己的專案資料夾），按視窗上方的「**輸出位置…**」選一個資料夾：
+- 之後每次處理會在裡面開 `去識別化/<日期時間>/`，乾淨版和報告放這裡，對照表放在裡面的 `對照表_勿上傳AI/`。
+- 還原版放在 `去識別化還原/<日期時間>/`。
+- 資料夾用日期時間命名，不用原檔名（檔名本身可能就是個資）。
+- 按「改回原檔旁邊」恢復預設。設定存在 `~/.deid/settings.json`，重新安裝不會清掉。
+- 注意：如果選的是 Google 雲端硬碟、OneDrive 這類會同步的資料夾，對照表和還原版（有真實個資）也會被同步上去。
+
 ### 方式 C：AI 整理完，換回真名
 適合：請 AI 幫你重排名單、合併表格、寫每個人的追蹤摘要，最後要拿真名的版本去用。前提是處理時有勾「留對照表」。
 
@@ -437,6 +446,8 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 可處理：Excel（xlsx、xls）、Word（docx、doc）、PowerPoint（pptx、ppt）、csv、txt、md、png、jpg、pdf，以及 log、json、srt 這類純文字檔。Excel 輸出 Excel、每一張工作表都會處理；Word、PowerPoint 保留原格式輸出。doc、ppt 需要 LibreOffice 轉檔（Mac 的 doc 可用內建工具）。
 
 **貼一段文字**：切到「貼一段文字」分頁 → 貼文字 → 按「遮起來」→ 按「複製乾淨版」→ 貼到 AI。這個分頁不產生檔案。
+
+**輸出位置**：預設存在原檔旁邊；按視窗上方「輸出位置…」可改成固定資料夾，之後每次處理放在 `去識別化/<日期時間>/`（對照表在裡面的 `對照表_勿上傳AI/`），還原版放在 `去識別化還原/<日期時間>/`。
 
 **換回真名**：AI 給的是檔案 → 「處理檔案」分頁按「還原 AI 給的檔案…」（xlsx、docx、pptx、csv、md、txt）；AI 回的是一段文字 → 「貼一段文字」分頁貼進框裡，按「還原這段文字…」。接著選當初的對照表。AI 改寫過的代號（例如拿掉括號）不會亂猜，會列出來請你看一眼。
 
@@ -1368,6 +1379,7 @@ os.environ.setdefault("AIRLOCK_HOME", os.path.expanduser(os.path.join("~", ".dei
 
 from lib import deid_core  # noqa: E402
 from lib import mapfile  # noqa: E402
+from lib import settings as settings_mod  # noqa: E402
 from lib import messages_zh  # noqa: E402
 from lib import policy as policy_mod  # noqa: E402
 from lib import session as sess_mod  # noqa: E402
@@ -1464,6 +1476,19 @@ class DeidWindow:
         self.roster_btn.pack(side="right")
         tk.Label(root, textvariable=self.roster_var, anchor="w", fg="#555").pack(fill="x", padx=8)
 
+        # v1.2：輸出位置（~/.deid/settings.json）。沒設定＝原檔旁邊。
+        loc = tk.Frame(root)
+        loc.pack(fill="x", padx=8, pady=(2, 0))
+        self.location_var = tk.StringVar()
+        tk.Label(loc, textvariable=self.location_var, anchor="w", justify="left", fg="#555",
+                 wraplength=480).pack(side="left", fill="x", expand=True)
+        self.location_reset_btn = tk.Button(loc, text=messages_zh.GUI_BTN_LOCATION_RESET,
+                                            command=lambda: self._apply_output_root(None))
+        self.location_reset_btn.pack(side="right")
+        tk.Button(loc, text=messages_zh.GUI_BTN_LOCATION, command=self._on_location).pack(
+            side="right", padx=(0, 8))
+        self._refresh_location()
+
         # v1.2：使用者要求分成兩個分頁——處理檔案（預設）與貼一段文字。
         self.notebook = ttk.Notebook(root)
         self.notebook.pack(fill="both", expand=True, padx=8, pady=(6, 4))
@@ -1543,6 +1568,30 @@ class DeidWindow:
             return True
         except Exception:
             return False
+
+    # ---------------- 輸出位置 ----------------
+
+    def _refresh_location(self) -> None:
+        root = settings_mod.output_root()
+        self.location_var.set(messages_zh.GUI_LOCATION.format(path=root) if root
+                              else messages_zh.GUI_LOCATION_BESIDE)
+        self.location_reset_btn.config(state="normal" if root else "disabled")
+
+    def _apply_output_root(self, path: str | None) -> None:
+        settings_mod.set_output_root(path)
+        self._refresh_location()
+
+    def _on_location(self) -> None:
+        path = filedialog.askdirectory(title=messages_zh.GUI_PICK_LOCATION_TITLE,
+                                       initialdir=settings_mod.output_root() or os.path.expanduser("~"))
+        if path:
+            self._apply_output_root(path)
+
+    @staticmethod
+    def _map_dir_for(run_dir: str | None) -> str | None:
+        if run_dir and not os.environ.get("DEID_MAP_DIR"):
+            return os.path.join(run_dir, mapfile.MAP_PREFIX)
+        return None
 
     # ---------------- 主執行緒佇列 poller ----------------
 
@@ -1669,14 +1718,16 @@ class DeidWindow:
             sess = None
             lines: list[str] = []
             failed = False
+            run_dir = None
             try:
                 sess = sess_mod.create()
                 ok = 0
+                run_dir = settings_mod.new_run_dir(settings_mod.DEID_SUBDIR)
                 with MapStore.open(sess) as store:
                     for path in paths:
                         try:
                             out_path, report_path = deid_launcher._process_one(
-                                path, None, sess, self._scanners, self._policy, store)
+                                path, run_dir, sess, self._scanners, self._policy, store)
                         except deid_launcher.LauncherRefusal as ref:
                             # 訊息先抓進一般變數：`except ... as ref` 的 ref 在
                             # except 結束時會被刪掉，排進佇列的 lambda 晚點才跑。
@@ -1696,7 +1747,8 @@ class DeidWindow:
                             name=os.path.basename(path), out=out_path, report=report_path))
                         ok += 1
                     if keep_map and ok:
-                        map_path = deid_launcher.write_map_file(store, paths[0])
+                        map_path = deid_launcher.write_map_file(store, paths[0],
+                                                                self._map_dir_for(run_dir))
                         lines.append(messages_zh.MAP_WRITTEN.format(path=map_path))
                 msg = "\n\n".join(lines)
                 self._queue.put(lambda: self._finish_pick(msg, error=failed))
@@ -1707,6 +1759,7 @@ class DeidWindow:
             finally:
                 if sess is not None:
                     sess_mod.purge(sess.id)
+                settings_mod.remove_if_empty(run_dir)
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -1732,7 +1785,8 @@ class DeidWindow:
                 map_path = None
                 if keep_map and not result.summary["residual"]:
                     import deid_launcher
-                    map_path = deid_launcher.write_map_file(store, None)
+                    run_dir = settings_mod.new_run_dir(settings_mod.DEID_SUBDIR)
+                    map_path = deid_launcher.write_map_file(store, None, self._map_dir_for(run_dir))
                 return result, map_path
         finally:
             sess_mod.purge(sess.id)
@@ -1814,7 +1868,11 @@ class DeidWindow:
     def _restore_files_sync(self, paths: list[str], map_path: str) -> list[tuple[str, str]]:
         import deid_restore
         mapping = mapfile.read_map(map_path)
-        return [deid_restore._restore_one(p, mapping, None) for p in paths]
+        run_dir = settings_mod.new_run_dir(settings_mod.RESTORE_SUBDIR)
+        try:
+            return [deid_restore._restore_one(p, mapping, run_dir) for p in paths]
+        finally:
+            settings_mod.remove_if_empty(run_dir)
 
     def _pick_map(self) -> str:
         return filedialog.askopenfilename(
@@ -1998,6 +2056,7 @@ from lib import messages_zh  # noqa: E402
 from lib import pipeline as pipeline_mod  # noqa: E402
 from lib import policy as policy_mod  # noqa: E402
 from lib import session as sess_mod  # noqa: E402
+from lib import settings as settings_mod  # noqa: E402
 from lib.mapstore import MapStore  # noqa: E402
 from lib.readers import _encoding  # noqa: E402
 from lib.readers import image_reader  # noqa: E402
@@ -2729,6 +2788,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     sess = None
+    run_dir = None
     try:
         print(messages_zh.BANNER_WITH_MAP if args.with_map else messages_zh.BANNER_IRREVERSIBLE)
 
@@ -2751,6 +2811,13 @@ def main(argv: list[str] | None = None) -> int:
         ok_count = 0
         fail_count = 0
         done_reports: list[str] = []
+        # v1.2：有設定輸出位置（settings.json）就把這一批放進「去識別化/<日期時間>」；
+        # -o 明講的位置優先。對照表放在那個資料夾裡的「對照表_勿上傳AI」。
+        if not args.out_dir:
+            run_dir = settings_mod.new_run_dir(settings_mod.DEID_SUBDIR)
+            args.out_dir = run_dir
+            if run_dir and not args.map_dir and not os.environ.get("DEID_MAP_DIR"):
+                args.map_dir = os.path.join(run_dir, mapfile.MAP_PREFIX)
         with MapStore.open(sess) as store:
             for fpath in args.files:
                 base = os.path.basename(fpath)
@@ -2837,6 +2904,8 @@ def main(argv: list[str] | None = None) -> int:
                 sess_mod.purge(sess.id)
             except Exception:
                 pass
+        if run_dir:
+            settings_mod.remove_if_empty(run_dir)
 
 
 if __name__ == "__main__":
@@ -2870,6 +2939,7 @@ from lib import cryptobox  # noqa: E402
 from lib import errorlog  # noqa: E402
 from lib import mapfile  # noqa: E402
 from lib import messages_zh  # noqa: E402
+from lib import settings as settings_mod  # noqa: E402
 from lib.readers import _encoding  # noqa: E402
 
 _TEXT_EXT = {".txt", ".md", ".markdown", ".csv", ".log", ".json", ".html", ".htm",
@@ -3029,6 +3099,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     ok = fail = 0
+    # 有設定輸出位置就放進「去識別化還原/<日期時間>」，-o 明講的位置優先。
+    run_dir = None
+    if not args.out_dir:
+        run_dir = args.out_dir = settings_mod.new_run_dir(settings_mod.RESTORE_SUBDIR)
     for fpath in files:
         base = os.path.basename(fpath)
         try:
@@ -3049,6 +3123,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         print(messages_zh.RESTORE_DONE_ONE.format(name=base, out=out_path, report=report_path))
         ok += 1
+    settings_mod.remove_if_empty(run_dir)
     if ok:
         print(messages_zh.RESTORE_WARNING)
     print(f"DONE={ok}")
@@ -5728,10 +5803,15 @@ GUI_DROP_NOTHING = "拖進來的不是檔案（資料夾要先打開，把裡面
 REPORT_TABLE_LATE_NAMES = "有幾格是整張表一起看的時候才猜出是人名，已經先換成代號：{cells}。請打開乾淨版看一眼這幾格，不是人名的話可以自己改回原來的字。"
 GUI_TAB_FILES = "處理檔案"
 GUI_TAB_TEXT = "貼一段文字"
-GUI_FILES_HELP = "把檔案拖到這裡（一次可以拖好幾個），或按下面的「選檔案…」。\n乾淨版和報告會存在原檔旁邊，原檔不會被動到。\n可以處理：Excel、Word、PowerPoint（含舊版 xls、doc、ppt）、PDF、圖片、純文字。"
+GUI_FILES_HELP = "把檔案拖到這裡（一次可以拖好幾個），或按下面的「選檔案…」。\n乾淨版和報告會存在上面顯示的「輸出位置」，原檔不會被動到。\n可以處理：Excel、Word、PowerPoint（含舊版 xls、doc、ppt）、PDF、圖片、純文字。"
 GUI_BTN_RESTORE_FILES = "還原 AI 給的檔案…"
 GUI_BTN_RESTORE_TEXT = "還原這段文字…"
 GUI_RESTORE_TEXT_HINT = "要還原的話，先把 AI 的回答貼進上面的框，再按「還原這段文字…」。"
+GUI_LOCATION_BESIDE = "輸出位置：原檔旁邊"
+GUI_LOCATION = "輸出位置：{path}（每次處理會開一個以日期時間命名的資料夾）"
+GUI_BTN_LOCATION = "輸出位置…"
+GUI_BTN_LOCATION_RESET = "改回原檔旁邊"
+GUI_PICK_LOCATION_TITLE = "選擇乾淨版、報告和對照表要存放的資料夾"
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_MESSAGES_ZH_PY_B72C2C47D2
 
 # deid/assets/deid-installer/app/scripts/lib/office_convert.py
@@ -7087,6 +7167,91 @@ def clean_tmp(sess: Session) -> None:
         shutil.rmtree(tmp)
     os.makedirs(tmp, mode=0o700)
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_SESSION_PY_7DD7954D2C
+
+# deid/assets/deid-installer/app/scripts/lib/settings.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/settings.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/settings.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_SETTINGS_PY_5C285C180E'
+"""settings — 學員自己的偏好設定（~/.deid/settings.json）。
+
+目前只有一項：輸出位置（output_root）。
+- 沒設定（預設）：乾淨版、報告存在原檔旁邊，跟以前一樣。
+- 設定了：每一次處理在 output_root 底下開一個「去識別化/<日期時間>」資料夾，
+  乾淨版、報告放裡面，對照表放在裡面的「對照表_勿上傳AI」子資料夾；還原版放
+  「去識別化還原/<日期時間>」。資料夾用時間命名、不用原檔名（檔名可能就是個資）。
+
+設定檔放在 ~/.deid 根目錄，重新安裝（只換 app/ 與 venv）不會清掉。
+環境變數 DEID_SETTINGS_FILE 可以指到別的檔案（測試用）。
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+
+DEID_SUBDIR = "去識別化"
+RESTORE_SUBDIR = "去識別化還原"
+
+
+def _path() -> str:
+    return os.environ.get("DEID_SETTINGS_FILE") or os.path.join(
+        os.path.expanduser("~"), ".deid", "settings.json")
+
+
+def load() -> dict:
+    try:
+        with open(_path(), encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save(data: dict) -> None:
+    p = _path()
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, p)
+
+
+def output_root() -> str | None:
+    root = load().get("output_root")
+    return root if isinstance(root, str) and root.strip() else None
+
+
+def set_output_root(path: str | None) -> None:
+    data = load()
+    if path:
+        data["output_root"] = os.path.abspath(os.path.expanduser(path))
+    else:
+        data.pop("output_root", None)
+    save(data)
+
+
+def new_run_dir(kind: str = DEID_SUBDIR) -> str | None:
+    """有設定輸出位置時，建立這一次的資料夾並回傳路徑；沒設定回 None（＝原檔旁邊）。"""
+    root = output_root()
+    if not root:
+        return None
+    base = os.path.join(root, kind)
+    stamp = time.strftime("%Y-%m-%d_%H%M%S")
+    path, n = os.path.join(base, stamp), 2
+    while os.path.exists(path):           # 同一秒處理兩批不能混在一起
+        path = os.path.join(base, f"{stamp}_{n}")
+        n += 1
+    os.makedirs(path)
+    return path
+
+
+def remove_if_empty(path: str | None) -> None:
+    """整批都沒有輸出時，不留下空的日期資料夾。"""
+    if path and os.path.isdir(path) and not os.listdir(path):
+        try:
+            os.rmdir(path)
+        except OSError:
+            pass
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_SETTINGS_PY_5C285C180E
 
 # deid/assets/deid-installer/app/scripts/lib/transform.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/transform.py")"
@@ -10209,6 +10374,214 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_OFFICE_FORMATS_PY_DD1551F20F
+
+# deid/assets/deid-installer/app/scripts/tests/test_output_location.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_output_location.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_output_location.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_OUTPUT_LOCATION_PY_8C2E5AE410'
+"""輸出位置設定（~/.deid/settings.json）：設定後乾淨版、報告、對照表、還原版都放到
+指定資料夾底下的「去識別化／去識別化還原 / <日期時間>」，原檔旁邊不留任何東西。
+沒設定時維持原本的「原檔旁邊」。執行：python3 tests/test_output_location.py
+"""
+from __future__ import annotations
+import sys as _sys
+for _st in (_sys.stdout, _sys.stderr):
+    if hasattr(_st, "reconfigure"):
+        try: _st.reconfigure(encoding="utf-8", errors="replace")
+        except Exception: pass
+
+import glob
+import os
+import subprocess
+import sys
+import tempfile
+
+SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, SCRIPTS_DIR)
+LAUNCHER = os.path.join(SCRIPTS_DIR, "deid_launcher.py")
+RESTORE = os.path.join(SCRIPTS_DIR, "deid_restore.py")
+
+fails = []
+
+
+def check(name, ok):
+    print(("PASS " if ok else "FAIL ") + name)
+    if not ok:
+        fails.append(name)
+
+
+def _env(tmp, **extra):
+    env = dict(os.environ)
+    env.update({"AIRLOCK_HOME": os.path.join(tmp, "home"), "AIRLOCK_KEY_BACKEND": "file",
+                "DEID_SETTINGS_FILE": os.path.join(tmp, "settings.json")})
+    env.pop("DEID_MAP_DIR", None)
+    env.update(extra)
+    return env
+
+
+def _run(script, args, tmp):
+    return subprocess.run([sys.executable, script, *args], capture_output=True, text=True,
+                          env=_env(tmp))
+
+
+def test_settings_roundtrip():
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["DEID_SETTINGS_FILE"] = os.path.join(tmp, "settings.json")
+        try:
+            from lib import settings
+            check("settings:default-none", settings.output_root() is None)
+            settings.set_output_root(os.path.join(tmp, "proj"))
+            check("settings:saved", settings.output_root() == os.path.join(tmp, "proj"))
+            settings.set_output_root(None)
+            check("settings:reset", settings.output_root() is None)
+        finally:
+            os.environ.pop("DEID_SETTINGS_FILE", None)
+
+
+def test_outputs_go_to_project():
+    with tempfile.TemporaryDirectory() as tmp:
+        src_dir = os.path.join(tmp, "Downloads")
+        os.makedirs(src_dir)
+        src = os.path.join(src_dir, "紀錄.txt")
+        with open(src, "w", encoding="utf-8") as f:
+            f.write("王小明先生的電話 0912-345-678。\n")
+        proj = os.path.join(tmp, "專案", "100_Todo", "projects")
+        os.environ["DEID_SETTINGS_FILE"] = os.path.join(tmp, "settings.json")
+        from lib import settings
+        settings.set_output_root(proj)
+        os.environ.pop("DEID_SETTINGS_FILE", None)
+
+        r = _run(LAUNCHER, ["--with-map", src], tmp)
+        check("loc:exit0", r.returncode == 0)
+        check("loc:nothing-beside-source", sorted(os.listdir(src_dir)) == ["紀錄.txt"])
+        runs = glob.glob(os.path.join(proj, "去識別化", "*"))
+        check("loc:one-run-dir", len(runs) == 1)
+        if len(runs) != 1:
+            print(r.stdout, r.stderr)
+            return
+        run = runs[0]
+        check("loc:run-dir-named-by-time", os.path.basename(run)[:4].isdigit())
+        check("loc:clean-in-run", os.path.isfile(os.path.join(run, "紀錄_去識別化.txt")))
+        check("loc:report-in-run", os.path.isfile(os.path.join(run, "紀錄_去識別化_報告.txt")))
+        maps = glob.glob(os.path.join(run, "對照表_勿上傳AI", "對照表_勿上傳AI_*.xlsx"))
+        check("loc:map-in-run-subfolder", len(maps) == 1)
+
+        ai = os.path.join(src_dir, "AI回覆.txt")
+        clean = open(os.path.join(run, "紀錄_去識別化.txt"), encoding="utf-8").read()
+        with open(ai, "w", encoding="utf-8") as f:
+            f.write("摘要：" + clean)
+        r2 = _run(RESTORE, [ai, "--map", maps[0]], tmp)
+        check("loc:restore-exit0", r2.returncode == 0)
+        back = glob.glob(os.path.join(proj, "去識別化還原", "*", "AI回覆_還原.txt"))
+        check("loc:restore-in-project", len(back) == 1)
+        check("loc:restore-nothing-beside-ai",
+              sorted(os.listdir(src_dir)) == ["AI回覆.txt", "紀錄.txt"])
+
+        # -o 明講的位置優先於設定
+        alt = os.path.join(tmp, "alt")
+        r3 = _run(LAUNCHER, ["-o", alt, src], tmp)
+        check("loc:explicit-o-wins", r3.returncode == 0
+              and os.path.isfile(os.path.join(alt, "紀錄_去識別化.txt")))
+
+
+def test_no_setting_keeps_beside_source():
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, "紀錄.txt")
+        with open(src, "w", encoding="utf-8") as f:
+            f.write("王小明先生的電話 0912-345-678。\n")
+        r = _run(LAUNCHER, [src], tmp)
+        check("loc-default:beside-source", r.returncode == 0
+              and os.path.isfile(os.path.join(tmp, "紀錄_去識別化.txt")))
+
+
+def test_refused_batch_leaves_no_empty_run_dir():
+    with tempfile.TemporaryDirectory() as tmp:
+        bad = os.path.join(tmp, "壞.zzz")
+        with open(bad, "w") as f:
+            f.write("x")
+        proj = os.path.join(tmp, "proj")
+        os.environ["DEID_SETTINGS_FILE"] = os.path.join(tmp, "settings.json")
+        from lib import settings
+        settings.set_output_root(proj)
+        os.environ.pop("DEID_SETTINGS_FILE", None)
+        _run(LAUNCHER, [bad], tmp)
+        check("loc:no-empty-run-dir", not glob.glob(os.path.join(proj, "去識別化", "*")))
+
+
+def test_gui_uses_output_location():
+    import time as _time
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ.update({"AIRLOCK_HOME": os.path.join(tmp, "home"), "AIRLOCK_KEY_BACKEND": "file",
+                           "DEID_SETTINGS_FILE": os.path.join(tmp, "settings.json")})
+        os.environ.pop("DEID_MAP_DIR", None)
+        try:
+            import deid_gui
+            if not deid_gui.TK_AVAILABLE:
+                print("SKIP gui-loc (tkinter unavailable)")
+                return
+            root = deid_gui.tk.Tk()
+            root.withdraw()
+            try:
+                w = deid_gui.DeidWindow(root)
+                check("gui-loc:default-label", "原檔旁邊" in w.location_var.get())
+                proj = os.path.join(tmp, "proj")
+                w._apply_output_root(proj)
+                check("gui-loc:label-shows-path", proj in w.location_var.get())
+                from lib import settings
+                check("gui-loc:saved", settings.output_root() == proj)
+
+                src = os.path.join(tmp, "紀錄.txt")
+                with open(src, "w", encoding="utf-8") as f:
+                    f.write("王小明先生今天出席。\n")
+                calls = []
+                deid_gui.messagebox.showinfo = lambda t, m: calls.append(m)
+                deid_gui.messagebox.showwarning = lambda t, m: calls.append(m)
+                w._process_paths([src])
+                deadline = _time.time() + 20
+                while not calls and _time.time() < deadline:
+                    root.update()
+                    _time.sleep(0.02)
+                runs = glob.glob(os.path.join(proj, "去識別化", "*"))
+                check("gui-loc:run-dir", len(runs) == 1)
+                if runs:
+                    check("gui-loc:clean-in-run", os.path.isfile(os.path.join(runs[0], "紀錄_去識別化.txt")))
+                    check("gui-loc:map-in-run",
+                          len(glob.glob(os.path.join(runs[0], "對照表_勿上傳AI", "*.xlsx"))) == 1)
+                check("gui-loc:nothing-beside-source", not os.path.exists(os.path.join(tmp, "紀錄_去識別化.txt")))
+
+                # 貼文字留的對照表也放進輸出位置
+                w.run_on_text("陳美玲小姐明天請假。")
+                check("gui-loc:text-map-in-project",
+                      len(glob.glob(os.path.join(proj, "去識別化", "*", "對照表_勿上傳AI", "*.xlsx"))) == 2)
+
+                w._apply_output_root(None)
+                check("gui-loc:reset-label", "原檔旁邊" in w.location_var.get())
+            finally:
+                root.destroy()
+        finally:
+            for k in ("AIRLOCK_HOME", "AIRLOCK_KEY_BACKEND", "DEID_SETTINGS_FILE"):
+                os.environ.pop(k, None)
+
+
+def main() -> int:
+    import gc
+    gc.disable()   # Tk 只能在主執行緒釋放（見 test_entrypoints.py main 的說明）
+    test_settings_roundtrip()
+    gc.collect()
+    test_outputs_go_to_project()
+    gc.collect()
+    test_no_setting_keeps_beside_source()
+    gc.collect()
+    test_refused_batch_leaves_no_empty_run_dir()
+    gc.collect()
+    test_gui_uses_output_location()
+    gc.collect()
+    print(f"\n{'ALL GREEN' if not fails else 'FAILURES: ' + ', '.join(fails)}")
+    return 0 if not fails else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_OUTPUT_LOCATION_PY_8C2E5AE410
 
 # deid/assets/deid-installer/app/scripts/tests/test_phase0.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_phase0.py")"
