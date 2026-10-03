@@ -99,7 +99,7 @@ args = ["{{OBSIDIAN_VAULT}}"]
 startup_timeout_sec = 20
 tool_timeout_sec = 60
 
-[mcp_servers.notebooklm]
+[mcp_servers.gemini-notebook-mcp]
 command = "{{NOTEBOOKLM_MCP_BIN}}"
 args = []
 startup_timeout_sec = 30

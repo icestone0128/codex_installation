@@ -63,33 +63,33 @@ NOTEBOOKLM_DOWNLOAD_DIR={{NOTEBOOKLM_OUTPUT}}
 在 `{{CODEX_CONFIG}}` 加入：
 
 ```toml
-[mcp_servers.notebooklm]
+[mcp_servers.gemini-notebook-mcp]
 command = "{{NOTEBOOKLM_MCP_COMMAND}}"
 args = []
 startup_timeout_sec = 30
 tool_timeout_sec = 120
 
-[mcp_servers.notebooklm.env]
+[mcp_servers.gemini-notebook-mcp.env]
 NOTEBOOKLM_DOWNLOAD_DIR = "{{NOTEBOOKLM_OUTPUT}}"
 ```
 
 ### Claude adapter
 
 ```bash
-claude mcp add --scope user notebooklm \
+claude mcp add --scope user gemini-notebook-mcp \
   -e NOTEBOOKLM_DOWNLOAD_DIR="{{NOTEBOOKLM_OUTPUT}}" \
   -- "{{NOTEBOOKLM_MCP_COMMAND}}"
 claude mcp list
 ```
 
-`claude mcp list` 顯示 `notebooklm ... ✔ Connected` 才算完成。
+`claude mcp list` 顯示 `gemini-notebook-mcp ... ✔ Connected` 才算完成。
 
 ### AntiGravity adapter
 
 在 `{{GEMINI_CONFIG}}/mcp_config.json` 的 `mcpServers` 加入：
 
 ```json
-"notebooklm": {
+"gemini-notebook-mcp": {
   "command": "{{NOTEBOOKLM_MCP_COMMAND}}",
   "args": [],
   "env": { "NOTEBOOKLM_DOWNLOAD_DIR": "{{NOTEBOOKLM_OUTPUT}}" }
@@ -143,6 +143,7 @@ done
 - Google 帳號登入狀態會影響 NotebookLM 讀取；先跑 `nlm login --check`，失效時重跑 `nlm login`。無人值守的機器可用 `nlm auth refresh` 更新登入狀態。
 - MCP 下載的檔案跑到 `~/Downloads/gemini-notebook`：代表該 Agent 的 adapter 沒設 `NOTEBOOKLM_DOWNLOAD_DIR`，補上後重載 Agent。
 - 登入逾時或網域不符：Google 把 NotebookLM 改名為 Gemini Notebook，登入可能轉到 `notebook.google.com`；舊版 CLI 會登入逾時，更新到最新版即可。
+- MCP 名稱：上游 0.13 起建議的伺服器名稱是 `gemini-notebook-mcp`，舊名 `notebooklm`、`notebooklm-mcp` 會被 `nlm setup` 標成 old name。舊名照常可用；要改名時三個 adapter 一起改，AntiGravity 若同時有 `{{GEMINI_HOME}}/antigravity/mcp_config.json`，兩份都要改，權限清單裡的 `mcp(notebooklm/...)` 也要跟著換成新名稱。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
 
