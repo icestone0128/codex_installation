@@ -84,11 +84,17 @@ def render_skill(skill: str) -> str:
         except UnicodeDecodeError:
             content = None
         else:
+            if path.suffix.lower() in {".bat", ".cmd"} and "\r\n" in content:
+                # cmd.exe can mis-parse labels and goto in LF-only batch files,
+                # so CRLF batch files take the byte-exact base64 branch below.
+                content = None
+        if content is not None:
             # Heredocs emit whatever bytes we hand them, so a CRLF source file
             # would install with CRLF and show up as a diff in the LazyPack repo.
-            # Vendored files (e.g. playwright/LICENSE.txt) are the only CRLF
-            # sources, and their line endings carry no meaning. Binary payloads
-            # take the base64 branch below and stay byte-exact.
+            # The remaining CRLF sources are vendored files (e.g.
+            # playwright/LICENSE.txt) whose line endings carry no meaning.
+            # Binary payloads and CRLF batch files take the base64 branch below
+            # and stay byte-exact.
             content = content.replace("\r\n", "\n").replace("\r", "\n")
         marker = delimiter(skill, relative)
         if content is not None and marker in content:
@@ -307,6 +313,7 @@ SECTIONS = {
     "44-Personal-Style-Loop-Skill-安裝.md": ["personal-style-loop"],
     "45-Agent-Dev-Coach-Skill-安裝.md": ["agent-dev-coach"],
     "47-Agent-Weekly-Review-Skill-安裝.md": ["agent-weekly-review"],
+    "49-Deid-去識別化-Skill-安裝.md": ["deid"],
 }
 
 SINGLE_BLOCKS = {

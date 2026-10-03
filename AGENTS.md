@@ -5,7 +5,7 @@
 專案名稱：codex_installation
 專案用途：Codex 安裝、連線、工作模式與專案初始化設定。
 主要工作目錄：`{{SETUP_REPO}}`
-GitHub repo：`icestone0128/codex_installation`（Public）
+GitHub repo：`icestone0128/codex_installation`（Private，2026-10-03 起）
 預設 branch：main
 
 ## Obsidian 對應筆記
@@ -19,7 +19,7 @@ Obsidian vault：`{{OBSIDIAN_VAULT}}`
 ## 工作桌 + 三個家
 
 - 工作桌：`{{SETUP_REPO}}`
-- GitHub：`icestone0128/codex_installation`（Public）
+- GitHub：`icestone0128/codex_installation`（Private，2026-10-03 起）
 - Obsidian：主要 vault + `專案庫/codex_installation/專案工作流程.md`
 - Firebase：`codex-4e80b`
 
@@ -116,7 +116,7 @@ Arry 助手 AI 分身資料層：
 
 - `AGENTS.md`、`README.md`、`.gitignore` 已存在。
 - Git repo 已存在，remote 為 `origin https://github.com/icestone0128/codex_installation.git`。
-- GitHub repo 為 Public；GitHub Pages 目前未啟用。
+- GitHub repo 自 2026-10-03 起為 Private；GitHub Pages 目前未啟用。
 - Firebase 使用既有 project `codex-4e80b`；本 repo 目前只有 Firestore rules，沒有 Hosting 設定。
 - Obsidian 駕駛艙位於 `專案庫/codex_installation/專案工作流程.md`。
 - Arry 助手全域資料層已移至 `codex_symlink/`；本專案 `000_Agent/` 只保留指向說明。

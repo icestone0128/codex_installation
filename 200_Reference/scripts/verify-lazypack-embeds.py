@@ -15,6 +15,7 @@ generator 重跑會產生一致的結果。
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import os
 import re
@@ -69,6 +70,20 @@ def main() -> int:
             head = f"cat > \"{{{{SYNC_ROOT}}}}/skills/{args.skill}/{relative}\" <<'{marker}'\n"
             start = text.find(head)
             if start < 0:
+                # 二進位檔與 CRLF 批次檔以 base64 內嵌，逐位元組比對。
+                b64_head = (f"python3 - \"{{{{SYNC_ROOT}}}}/skills/{args.skill}/{relative}\""
+                            f" <<'{marker}'\n")
+                b64_start = text.find(b64_head)
+                if b64_start >= 0:
+                    payload_start = text.find('payload = """', b64_start) + len('payload = """')
+                    payload_end = text.find('"""', payload_start)
+                    embedded = base64.b64decode("".join(text[payload_start:payload_end].split()))
+                    if embedded == path.read_bytes():
+                        identical += 1
+                    else:
+                        print(f"  DIFFERS  {relative}")
+                        differs += 1
+                    continue
                 print(f"  MISSING  {relative}")
                 missing += 1
                 continue
