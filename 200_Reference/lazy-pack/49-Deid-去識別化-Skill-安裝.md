@@ -2,6 +2,7 @@
 
 > 2026-10-03 建立。作者自製的本機去識別化工具初版，包成 Codex／Claude／AntiGravity 三 Agent 共用的 `deid` skill。
 > 工具之後會在獨立專案持續改版；改版後更新 skill 主版本，再重跑 `sync-lazypack-embeds.py` 同步本 Item。
+> 2026-10-03 v1.2：Excel 輸出 Excel 並保留所有工作表；可選擇留對照表，事後把 AI 整理好的內容換回真名；桌面入口統一成「去識別化」；地址中間有空格也會遮。
 
 ## 這個 Item 解決什麼
 
@@ -9,23 +10,26 @@
 
 本 Item 安裝兩樣東西：
 
-- **本機工具**（裝在 `~/.deid`）：把姓名、電話、身分證、Email、車牌、地址、出生日期等換成代號（`[人名A]`、`[電話①]`），同一個人整篇同一個代號。健康、家庭互動、事件、金額、機構名稱刻意不動，因為那是之後要交給 AI 分析的內容。轉換不可逆，不留對照表。全程不連網、不經過任何 AI。
+- **本機工具**（裝在 `~/.deid`）：把姓名、電話、身分證、Email、車牌、地址、出生日期等換成代號（`[人名A]`、`[電話①]`），同一個人整篇同一個代號。健康、家庭互動、事件、金額、機構名稱刻意不動，因為那是之後要交給 AI 分析的內容。可選擇另存一份對照表（`對照表_勿上傳AI_*.xlsx`，明文、只留在本機、跟乾淨版分開放），之後把 AI 整理好的內容換回真名；不留對照表時就換不回來。全程不連網、不經過任何 AI。
 - **`deid` skill**：讓三個 Agent 處理含個資的檔案時，只用路徑呼叫本機工具、只讀乾淨版，不先打開原檔。
 
-桌面會多兩個圖示，不用 Agent 也能自己用：
+桌面會多一個「去識別化」圖示（macOS 是 `去識別化.command`），不用 Agent 也能自己用：
 
-| 圖示（macOS） | 用途 |
-| :-- | :-- |
-| `拖檔去識別化.command` | 雙擊後把檔案拖進視窗按 Enter，乾淨版和報告出現在原檔旁 |
-| `去識別化.command` | 貼文字的小視窗：貼上、按「遮起來」、按「複製乾淨版」；也能編輯名冊 |
+- 貼文字：貼上、按「遮起來」、按「複製乾淨版」。
+- 處理檔案：按「或者選檔案…」，可以一次選好幾個（同一批共用代號）。
+- 「留對照表」勾選框（預設勾選）：勾著就另存對照表；事後按「還原…」，把 AI 的回答貼進來或選 AI 給的檔案（xlsx、docx、csv、md、txt），就換回真名。
+- 「名冊…」：編輯一定要換掉的名字。
 
-可處理：txt、md、docx、csv、xlsx、png、jpg、pdf（掃描 PDF 輸出成文字檔），以及 log、json、srt 等純文字檔。
+沒有 tkinter 時視窗開不起來，安裝器改放拖檔版「去識別化」（開始前問要不要留對照表，Enter＝要）與「還原」兩個圖示。
+
+可處理：txt、md、docx、csv、xlsx、png、jpg、pdf（掃描 PDF 輸出成文字檔），以及 log、json、srt 等純文字檔。Excel 輸出 Excel，每一張工作表都處理，只保留儲存格內容（格式、註解、作者資料不帶過去）。
 
 ## 這個 Item 不解決什麼
 
 | 需求 | 說明 |
 | :-- | :-- |
-| 需要事後換回真名的假名化 | 工具不留對照表，換不回來 |
+| 對照表的保管 | 對照表是明文 Excel，有真實個資；原檔在雲端同步資料夾時對照表也會被同步。不用時自己刪掉 |
+| AI 改寫過的代號（拿掉括號、自己編的代號） | 還原時不猜，列在還原報告請人工對照 |
 | 靠描述就能認出是誰的句子（「里長家隔壁那位」） | 不會動，由人判斷要不要改 |
 | 手寫字、太模糊的字 | OCR 讀不到就遮不到；沒把握的行會整行塗黑 |
 | 檔名本身是人名 | 不改檔名，自己改 |
@@ -37,7 +41,7 @@
 - Python 3.11～3.13。3.14 以上 onnxruntime 與 rapidocr 尚未全面支援，安裝器會略過；macOS 13 以下只支援到 3.12。沒有合適版本時安裝器會說明並開啟 python.org 下載頁。
 - 已完成 README 設定表，知道 `{{SYNC_ROOT}}` 與 `{{SETUP_REPO}}`（本 repo 的本機路徑）。
 - 有網路（第一次安裝要從 PyPI 下載套件）。
-- 選配：tkinter。沒有的話貼文字視窗開不起來，拖檔照常可用（macOS：`brew install python-tk@3.12`）。
+- 選配：tkinter。沒有的話視窗開不起來，改用拖檔版圖示（macOS：`brew install python-tk@3.12`）。
 
 ## 安裝方式
 
@@ -91,11 +95,11 @@ cat "$T/sample_zh_去識別化.txt"
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都呼叫同一支 `~/.deid/venv/bin/python ~/.deid/app/scripts/deid_launcher.py [--roster 名冊] [-o 資料夾] 檔案...`。
+- 共用步驟：三個 Agent 都呼叫同一支 `~/.deid/venv/bin/python ~/.deid/app/scripts/deid_launcher.py [--with-map] [--roster 名冊] [-o 資料夾] 檔案...`；要換回真名時用 `deid_restore.py 檔案 --map 對照表`。命令列預設不留對照表。
 - Codex adapter：sandbox 要能寫入輸入檔所在資料夾與 `~/.deid/data`；不行就用 `-o` 指到可寫位置，或核准該次執行。
 - Claude adapter：用 Bash 執行；skill 規定不用 Read 開原檔。
 - AntiGravity adapter：用終端機工具執行，同樣不開原檔。
-- Fallback：Agent 不能跑 shell 時，自己把檔案拖到桌面圖示，再只把乾淨版交給 Agent。
+- Fallback：Agent 不能跑 shell 時，自己打開桌面「去識別化」處理，再只把乾淨版交給 Agent。
 - 驗證：見〈安裝後的第一次試跑〉。
 
 ## 授權
@@ -105,11 +109,13 @@ cat "$T/sample_zh_去識別化.txt"
 
 ## 移除
 
-刪掉桌面的兩個 `.command` 圖示與 `~/.deid` 資料夾（Windows 是 `%USERPROFILE%\.deid`），移到垃圾桶即可。要一併移除 skill，再刪 `{{SYNC_ROOT}}/skills/deid`。
+刪掉桌面的「去識別化」（與「還原」，若有）圖示與 `~/.deid` 資料夾（Windows 是 `%USERPROFILE%\.deid`），移到垃圾桶即可。要一併移除 skill，再刪 `{{SYNC_ROOT}}/skills/deid`。
 
 ## 踩坑修正
 
-- **地址不一定遮得到**：初版實測「台北市信義區松仁路 100 號」這類沒有前後提示字的地址原樣保留。交出去前請自己看一眼地址。
+- **地址中間有空格會漏遮（v1.2 已修）**：初版「台北市信義區松仁路 100 號」整段原樣保留、「復興南路一段 200 號」只遮到路名。原因是門牌規則不允許空白，跟有沒有提示字無關；v1.2 允許半形／全形空白並支援全形數字。
+- **Excel 其他工作表消失（v1.2 已修）**：初版只讀作用中的工作表、輸出成 CSV，其他工作表整張不見，報告也沒提。
+- **舊的「拖檔去識別化」圖示**：v1.2 重新安裝時，安裝器只移除自己放過的舊圖示（內容含 `deid_launcher.py` 才刪）。
 - **重裝不會保留舊程式**：安裝器會整個換掉 `~/.deid/app`，venv 只在 Python 版本不合時重建；名冊與 `~/.deid/data` 不受影響。
 - **用假的 HOME 測安裝會失敗在鑰匙圈**：macOS 鑰匙圈綁使用者的登入環境，換 `HOME` 到暫存資料夾測試時 `KEYRING=missing`、執行時報錯。要隔離測試，請保留真實 `HOME`，改設 `AIRLOCK_HOME=<暫存資料夾>`。
 
@@ -134,7 +140,7 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: 0.1.0
+  version: 0.2.0
   last-updated: 2026-10-03
 ---
 
@@ -142,7 +148,7 @@ metadata:
 
 把檔案裡「認得出是誰」的資料（姓名、電話、身分證、Email、車牌、地址、出生日期等）在**本機**換成代號，
 例如 `[人名A]`、`[電話①]`，再把乾淨版交給 AI。同一個人整篇用同一個代號；健康、家庭互動、事件、
-金額、機構名稱刻意不動。轉換不可逆，工具不留對照表。
+金額、機構名稱刻意不動。預設不可逆、不留對照表；使用者明確要「整理完換回真名」時，改走可還原流程（另存一份對照表 Excel，留在本機）。
 
 工具本體是 `assets/deid-installer/`（初版，作者會另開專案持續改版），安裝在 `~/.deid`。
 
@@ -152,6 +158,7 @@ metadata:
 
 - 不要先 `cat`／Read／預覽原檔「確認一下內容」。只用路徑呼叫工具。
 - 只讀 `_去識別化` 乾淨版與 `_報告.txt`，不讀原檔。
+- **永遠不讀對照表**（`對照表_勿上傳AI_*.xlsx`）與**還原後的檔案**（`*_還原.*`），只讀 `_還原_報告.txt`。這兩種檔案都有真實個資。
 - 使用者已經把原文貼進對話：資料已經離開本機，照實告訴使用者，建議下次先用桌面「去識別化」視窗貼文字，再把乾淨版貼進來；不要假裝現在遮還來得及。
 
 ## 什麼時候用／不用
@@ -161,7 +168,6 @@ metadata:
 不用：
 
 - 內容本來就不含個資，或使用者明確說是公開資料。
-- 需要「可還原」的假名化（工具不留對照表，換不回來）。
 - 要遮的是靠描述就能認出的句子（「里長家隔壁那位」）、手寫字、檔名——工具做不到，要人工判斷。
 
 ## 需要的輸入
@@ -183,25 +189,48 @@ metadata:
 3. 讀報告第二段「請你看一眼的地方」，把列出的代號與行號轉告使用者，請他本人確認（那是工具猜的人名）。
 4. 之後只用乾淨版做後續分析。
 
+## 可還原流程（整理完要換回真名）
+
+使用者要 AI 重排名單、合併表格、寫個別摘要，最後要真名版本時使用。要先跟使用者確認：對照表是明文 Excel，會留在原檔旁的「對照表_勿上傳AI」資料夾；原檔若在雲端同步資料夾，對照表也會被同步。
+
+1. 去識別化並留對照表（要一起整理的檔案一次給，代號才會一致）：
+
+   ```bash
+   ~/.deid/venv/bin/python ~/.deid/app/scripts/deid_launcher.py --with-map [--map-dir 對照表資料夾] [--roster 名冊.txt] 檔案1 [檔案2 ...]
+   ```
+
+   輸出 `對照表：<路徑>` 一行；只記住路徑，不打開。
+2. 只用乾淨版工作。產出新檔時，代號一律原樣保留（`[人名A]`、`[電話①]`），不要拿掉括號、不要自己編新代號。Excel 輸出用 xlsx。
+3. 在本機還原，輸出 `原檔名_還原.<副檔名>`（支援 xlsx、docx、csv、md、txt）：
+
+   ```bash
+   ~/.deid/venv/bin/python ~/.deid/app/scripts/deid_restore.py 產出的檔案 --map 對照表路徑
+   ```
+
+4. 只讀 `_還原_報告.txt`，把第二段（找不到的代號、沒有括號的代號）轉告使用者。把還原版的路徑交給使用者本人開，不要自己讀、不要摘要內容。
+5. 提醒使用者：還原版不要再交給 AI；確定不再需要還原時刪掉對照表。
+
 ## 停止條件
 
 - 輸出出現 `REFUSED=`（例如表格靠其他欄位仍認得出是誰、驗證後仍有殘留）：不要繞過、不要改用原檔。把畫面上的原因轉告使用者，常見解法是補名冊或刪掉過細的欄位後再跑。
 - 工具沒安裝且使用者不同意安裝：停下來說明，不要改用 Agent 自己遮（那等於先把原文送出去）。
 - 報告第二段有項目：交付前必須讓使用者本人看過。
+- `deid_restore.py` 結束碼 2（對照表格式不對、拖了兩份對照表）：停下來請使用者指定正確的對照表，不要自己打開對照表檢查。
 
 ## 驗收
 
 - 乾淨版存在，報告第一段有換掉的數量。
 - Agent 在整個過程沒有讀過原檔內容。
 - 報告第二段的待確認項目已轉告使用者。
+- 可還原流程：Agent 沒有讀過對照表與還原版；還原報告第二段已轉告使用者。
 
 ## 三 Agent adapter
 
-- 共用步驟：上面的指令是唯一路線，三個 Agent 都呼叫同一支 `deid_launcher.py`。
+- 共用步驟：上面的指令是唯一路線，三個 Agent 都呼叫同一支 `deid_launcher.py`（可還原流程加 `deid_restore.py`）。
 - Codex adapter：用 shell 工具執行。sandbox 需能寫入輸入檔所在資料夾與 `~/.deid/data`；不行就加 `-o` 指到可寫資料夾，或請使用者核准該次執行。
 - Claude adapter：用 Bash 工具執行；不要用 Read 開原檔。
 - AntiGravity adapter：用終端機工具執行；同樣不開原檔。
-- Fallback：Agent 無法執行 shell 時，請使用者自己把檔案拖到桌面「拖檔去識別化」圖示，再只把乾淨版交給 Agent。
+- Fallback：Agent 無法執行 shell 時，請使用者自己打開桌面「去識別化」視窗處理（要換回真名就勾「留對照表」，事後按「還原…」），再只把乾淨版交給 Agent。
 - 驗證：`~/.deid/tier.txt` 的 `TIER=`、`NER=`、`OCR=` 標示目前能力；實測方法見 `references/install.md`。
 
 macOS 第一次執行可能跳出鑰匙圈存取視窗，請使用者按「永遠允許」。
@@ -235,7 +264,11 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/README.md" <<'AGENT_LAZYP
 
 它**刻意不做**的：健康狀況、家庭互動、發生過的事、金額、機構名稱，這些一字不動。因為你之後要 AI 分析的，正是這些內容。工具的目的是「認不出是誰」，不是把內容洗掉。
 
-換掉的東西**換不回來**：工具不會留對照表。這是故意的，這樣你就不會不小心把對照表跟乾淨版一起傳出去。
+換掉的東西要不要能換回來，由你決定：「去識別化」視窗裡有一個「**留對照表**」的勾選框（預設勾著）。
+- **勾著**：另外留一份對照表在你的電腦上，寫著每個代號原本是誰。AI 整理好之後，按「**還原…**」就能把代號換回真名。
+- **不勾**：不留任何對照表，換掉的東西之後沒有人（包括這個工具）能換回來。只是請 AI 分析內容、不需要真名時，不勾比較安全。
+
+對照表裡有真實個資，**絕對不要交給 AI**。它的檔名一律是「對照表_勿上傳AI_日期時間.xlsx」，而且放在跟乾淨版不同的資料夾。
 
 ---
 
@@ -267,33 +300,45 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/README.md" <<'AGENT_LAZYP
 > 如果畫面說「這台電腦還沒有 Python」：它會自動打開下載網頁。下載後打開安裝檔，**Windows 記得把「Add python.exe to PATH」打勾**，裝完再回來重新執行一次安裝程式就好。
 
 ### 第三步：看桌面
-裝好後桌面會多出兩個圖示：
+裝好後桌面會多一個「**去識別化**」圖示（Mac 是「去識別化.command」）。貼文字、處理檔案、還原，都在這個視窗裡。
 
-| | 🪟 Windows | 🍎 Mac | 用途 |
-|---|---|---|---|
-| 拖檔案 | `🔒 拖檔去識別化` | `拖檔去識別化.command` | 把檔案拖上去，乾淨版出現在原檔旁邊 |
-| 貼文字 | `去識別化` | `去識別化.command` | 打開一個小視窗，貼文字、按一下、複製乾淨版 |
+如果這台電腦的 Python 少了畫面元件，視窗開不起來，安裝程式會改放兩個圖示：「**去識別化**」（把檔案拖上去，開始前會問你要不要留對照表）和「**還原**」（把 AI 給的檔案跟對照表一起拖上去）。想補上視窗的做法在下面「常見問題」。
 
-只看到一個圖示也沒關係：那表示這台電腦的 Python 少了畫面元件，貼文字的視窗開不起來，拖檔案照常可用。想補上視窗的做法在下面「常見問題」。
+舊版留下來的「拖檔去識別化」圖示，重新安裝時會自動移除。
 
 ---
 
 ## 怎麼用
 
+先看一眼視窗中間的「**留對照表**」：之後要換回真名就勾著（預設），不需要就取消。
+
 ### 方式 A：貼一段文字（最常用）
-1. 雙擊桌面的「去識別化」（Mac 是「去識別化.command」）。
+1. 雙擊桌面的「去識別化」。
 2. 把要交給 AI 的文字貼進上面的框，按「**遮起來**」。
 3. 下面的框會出現乾淨版，已經換成代號的地方會有底色。按「**複製乾淨版**」，貼到 AI 的對話框就好。
+4. 有勾「留對照表」的話，下面那行字會告訴你對照表存在哪裡（桌面的「對照表_勿上傳AI」資料夾）。
 
-原文只留在這個視窗裡，關掉視窗就沒了，不會存在任何地方。
+原文只留在這個視窗裡，關掉視窗就沒了；沒勾「留對照表」時，不會存在任何地方。
 
-### 方式 B：拖檔案
-1. 把檔案拖到桌面的「🔒 拖檔去識別化」上放開（Mac：雙擊「拖檔去識別化.command」，把檔案拖進視窗按 Enter）。一次可以拖好幾個。
-2. 跑完後，原檔旁邊會多兩個檔案：
-   - `原檔名_去識別化.txt`（或 .csv、.png…）：乾淨版，可以直接交給 AI。
+### 方式 B：處理檔案
+1. 在視窗裡按「**或者選檔案…**」，選要處理的檔案。要一起整理的檔案請一次選起來，同一個人在每個檔案才會是同一個代號。
+2. 跑完後，原檔旁邊會多出：
+   - `原檔名_去識別化.txt`（或 .xlsx、.csv、.png…）：乾淨版，可以直接交給 AI。Excel 會輸出 Excel，每一張工作表都會處理，同一個人在不同工作表用同一個代號；只保留儲存格內容，格式和註解不會帶過去。
    - `原檔名_去識別化_報告.txt`：一頁白話報告，告訴你換了什麼、哪幾行要你看一眼。報告裡沒有任何原始個資，可以跟乾淨版一起交出去。
+   - 有勾「留對照表」時，還有一個「對照表_勿上傳AI」資料夾，裡面是這次的對照表。
 
 **可以處理的檔案**：txt、md、docx、csv、xlsx、png、jpg、pdf（掃描的 PDF 會變成文字檔輸出），以及 log、json、xml、html、yaml、ini、srt、vtt 這類純文字檔。
+
+### 方式 C：AI 整理完，換回真名
+適合：請 AI 幫你重排名單、合併表格、寫每個人的追蹤摘要，最後要拿真名的版本去用。前提是處理時有勾「留對照表」。
+
+1. 請 AI 整理乾淨版，並提醒它「代號照原樣保留，例如 [人名A]」。
+2. **還原 AI 的回答（文字）**：把 AI 的回答貼進視窗上面的框，按「**還原…**」，選當初的對照表。下面的框就是換回真名的版本，可以複製或另存。
+3. **還原 AI 給的檔案**：把上面的框清空，按「**還原…**」，先選 AI 給的檔案（Excel、Word、CSV、Markdown、純文字都可以，可以選好幾個），再選對照表。旁邊會出現 `原檔名_還原.xxx`。
+4. 看一眼 `原檔名_還原_報告.txt` 或視窗下面那行字：AI 如果把代號改寫了（例如拿掉括號寫成「人名A」），或用了對照表裡沒有的代號，工具不會亂猜，會列出來請你自己對照。
+5. 還原後的內容有真實個資，不要再交給 AI。確定不再需要還原時，把對照表刪掉。
+
+小提醒：處理檔案時，對照表放在原檔旁邊。如果原檔在 Google 雲端硬碟、OneDrive 這類會自動同步的資料夾，對照表也會被同步上去；介意的話，先把檔案移到「下載」或桌面再處理。
 
 ### 名冊：讓工具「一定」抓到你在意的名字
 工具抓人名有兩種方式：名冊上的名字**一定**換掉；不在名冊上的人名靠「補抓」，是用猜的，猜到的會在報告裡列出來請你確認。補抓會漏，單獨一個英文名（例如只寫 Holden）幾乎抓不到，所以手上有名單的人，請先把名冊做好。
@@ -302,12 +347,12 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/README.md" <<'AGENT_LAZYP
 1. 雙擊桌面的「去識別化」，按右邊的「**名冊…**」。
 2. 直接在框裡打名字，一行一個。中文名、英文名、綽號都可以。
 3. 已經有名單檔案的話，按「**從檔案加入…**」選檔案，工具會把裡面的名字抓進框裡。可以選的檔案：文字檔（txt、md）、Word（docx）、Excel（xlsx）、CSV、PDF。表格檔會找標題是「姓名」「英文名」「中文名」「Name」的欄位，每一張工作表都會看；沒有這種標題時，會挑內容看起來像人名的那一欄。英文名不分大小寫，名單寫 FELIX LAI、文件寫 Felix Lai 也對得上。
-4. 看一眼，把不是名字的那幾行刪掉，按「**儲存**」。存完馬上生效，拖檔案的那個圖示也會用同一份名冊。
+4. 看一眼，把不是名字的那幾行刪掉，按「**儲存**」。存完馬上生效，處理檔案時也會用同一份名冊。
 
 例如你有一份報名表或問卷回覆（CSV 或 Excel），先用「從檔案加入…」把姓名欄匯進名冊，之後不管是這份表格，還是從它整理出來的文字檔，裡面的名字都會被換掉。
 
 **做法二：自己放一個檔案**
-開記事本，一行打一個名字，存成 `名冊.txt`，放在要處理的檔案旁邊。拖檔案時如果旁邊有這個檔，工具會優先用它。
+開記事本，一行打一個名字，存成 `名冊.txt`，放在要處理的檔案旁邊。處理檔案時如果旁邊有這個檔，工具會優先用它。
 
 名冊裡兩個字的名字（例如「李安」）比較容易誤判，工具會提醒你看一眼那附近的文字。名字盡量填全名。名冊只存在你自己的電腦上。
 
@@ -355,7 +400,7 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/README.md" <<'AGENT_LAZYP
 **Windows 說「找不到 Python」。**
 到 https://www.python.org/downloads/ 裝 Python 3.12，安裝時把「Add python.exe to PATH」打勾，裝完重新執行 `install.bat`。
 
-**桌面只有拖檔的圖示，沒有貼文字的視窗。**
+**雙擊「去識別化」出現的是要你拖檔案的黑色視窗，不是有按鈕的視窗。**
 Mac：打開終端機，貼上 `brew install python-tk@3.12`，按 Enter，裝好再重新執行一次安裝程式。
 Windows：重新執行 Python 安裝檔，選「Modify」，把「tcl/tk and IDLE」打勾，裝完重新執行 `install.bat`。
 
@@ -363,12 +408,12 @@ Windows：重新執行 Python 安裝檔，選「Modify」，把「tcl/tk and IDL
 畫面會寫「工具自己出了問題，不是你的檔案有問題」，並給你一個紀錄檔的位置。關掉視窗再試一次；還是不行的話，把那個紀錄檔和畫面截圖留下來。紀錄檔裡沒有你的檔案內容。
 
 **要移除工具。**
-刪掉桌面的兩個圖示，再刪掉家目錄下的 `.deid` 資料夾就好（Windows 在 `C:\Users\你的名字\.deid`，Mac 在 `/Users/你的名字/.deid`）。
+刪掉桌面的「去識別化」（和「還原」，如果有），再刪掉家目錄下的 `.deid` 資料夾就好（Windows 在 `C:\Users\你的名字\.deid`，Mac 在 `/Users/你的名字/.deid`）。
 
 ---
 
 ## 一句話總結
-**先遮、再貼。** 拖檔案或貼文字 → 拿到乾淨版 → 看一眼報告第二段 → 交給 AI。就這樣。
+**先遮、再貼。** 貼文字或選檔案 → 拿到乾淨版 → 看一眼報告第二段 → 交給 AI。要換回真名，就留對照表、事後按「還原…」。
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_README_MD_9F4705C7E0
 
 # deid/assets/deid-installer/USAGE.md
@@ -376,18 +421,20 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md")"
 cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_USAGE_MD_6A3398D26E'
 # 去識別化工具 使用說明（快速版）
 
-> 交給 AI 之前的最後一道門：在你自己的電腦上，把「能認出是誰」的資料換成代號。不連雲端、不經過 AI、換掉就換不回來。
+> 交給 AI 之前的最後一道門：在你自己的電腦上，把「能認出是誰」的資料換成代號。不連雲端、不經過 AI。
 
-## 兩種用法
+## 用法（全部在桌面的「去識別化」視窗裡）
 
-**貼文字**（最常用）
-雙擊桌面「去識別化」（Mac：「去識別化.command」）→ 貼文字 → 按「遮起來」→ 按「複製乾淨版」→ 貼到 AI。
+**先決定「留對照表」**（預設勾著）：勾著＝之後可以把 AI 整理好的內容換回真名；不勾＝不留任何對照表，換不回來。對照表有真實個資，**不要交給 AI**。
 
-**拖檔案**
-把檔案拖到桌面「🔒 拖檔去識別化」（Mac：雙擊「拖檔去識別化.command」，把檔案拖進視窗按 Enter）。
-原檔旁邊會出現 `原檔名_去識別化.xxx`（乾淨版）和 `原檔名_去識別化_報告.txt`（一頁報告）。
+**貼文字**（最常用）：貼文字 → 按「遮起來」→ 按「複製乾淨版」→ 貼到 AI。
 
-可處理：txt、md、docx、csv、xlsx、png、jpg、pdf，以及 log、json、srt 這類純文字檔。
+**處理檔案**：按「或者選檔案…」（可以一次選好幾個）。原檔旁邊會出現 `原檔名_去識別化.xxx`（乾淨版）和 `原檔名_去識別化_報告.txt`（一頁報告）；有勾就另外有「對照表_勿上傳AI」資料夾。
+可處理：txt、md、docx、csv、xlsx、png、jpg、pdf，以及 log、json、srt 這類純文字檔。Excel 輸出 Excel，每一張工作表都會處理。
+
+**換回真名**：按「還原…」。上面的框貼著 AI 的回答 → 還原那段文字；框是空的 → 選 AI 給的檔案（xlsx、docx、csv、md、txt）。接著選當初的對照表。AI 改寫過的代號（例如拿掉括號）不會亂猜，會列出來請你看一眼。
+
+電腦缺畫面元件時，桌面會改成「去識別化」（拖檔案上去，開始前問要不要留對照表）和「還原」（AI 的檔案跟對照表一起拖上去）兩個圖示。
 
 ## 會換掉什麼、不會動什麼
 
@@ -402,7 +449,7 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 同一個人整篇同一個代號，AI 還看得出「誰對誰做了什麼」。
 
 ## 名冊（強烈建議）
-打開「去識別化」視窗，按「名冊…」：直接打名字（一行一個），或按「從檔案加入…」從 txt、md、Word、Excel、CSV、PDF 把名字抓進來，看一眼再按「儲存」。存完馬上生效，拖檔案也用同一份。
+打開「去識別化」視窗，按「名冊…」：直接打名字（一行一個），或按「從檔案加入…」從 txt、md、Word、Excel、CSV、PDF 把名字抓進來，看一眼再按「儲存」。存完馬上生效，處理檔案也用同一份。
 
 名冊上的名字**一定**換掉；不在名冊上的靠猜，猜到的會列在報告請你看一眼。單獨一個英文名幾乎猜不到，請加進名冊。
 
@@ -416,7 +463,8 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 🍎 Mac：`~/.deid/venv/bin/python ~/.deid/app/scripts/deid_launcher.py ~/Desktop/紀錄.txt`
 🪟 Windows：`"%USERPROFILE%\.deid\venv\Scripts\python.exe" "%USERPROFILE%\.deid\app\scripts\deid_launcher.py" "C:\Users\你的名字\Desktop\紀錄.txt"`
 
-加 `--roster 名冊路徑` 指定名冊，加 `-o 資料夾` 改輸出位置。
+加 `--roster 名冊路徑` 指定名冊，加 `-o 資料夾` 改輸出位置，加 `--with-map` 另外留對照表（`--map-dir 資料夾` 改對照表位置）。
+還原：`~/.deid/venv/bin/python ~/.deid/app/scripts/deid_restore.py AI的檔案.xlsx 對照表_勿上傳AI_….xlsx`
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_USAGE_MD_6A3398D26E
 
 # deid/assets/deid-installer/install.bat
@@ -534,45 +582,46 @@ ZXNrdG9wIGxhdW5jaGVyIC5iYXQgZmlsZXMgaW50byBJTlNUQUxMX0RJUiAoQVNDSUkgb25seSkg
 LS0NCmNvcHkgL1kgIiVTQ1JJUFRfRElSJWFzc2V0c1xkZWlkLmJhdCIgIiVJTlNUQUxMX0RJUiVc
 ZGVpZC5iYXQiID5udWwNCmlmIGVycm9ybGV2ZWwgMSAoIGVjaG8gICAgV0FSTjogY29weSBkcmFn
 IGxhdW5jaGVyIGZhaWxlZCAtIGFudGl2aXJ1cyBvciBwZXJtaXNzaW9uIG9yIHN5bmM7IGNvbW1h
-bmQgbGluZSBzdGlsbCB3b3Jrcy4gKQ0KKA0KZWNobyBAZWNobyBvZmYNCmVjaG8gc3RhcnQgIiIg
-IiVWRU5WX1BZVyUiICIlSU5TVEFMTF9BUFAlXHNjcmlwdHNcZGVpZF9ndWkucHkiDQopID4gIiVJ
-TlNUQUxMX0RJUiVcZGVpZF9ndWkuYmF0Ig0KDQppZiBleGlzdCAiJVNDUklQVF9ESVIlYXNzZXRz
-XHBsYWNlX2Rlc2t0b3BfbGF1bmNoZXIucHMxIiAoDQogICAgZWNobyAgICBwbGFjaW5nIGRlc2t0
-b3AgaWNvbi4uLg0KICAgIHBvd2Vyc2hlbGwgLU5vUHJvZmlsZSAtRXhlY3V0aW9uUG9saWN5IEJ5
-cGFzcyAtRmlsZSAiJVNDUklQVF9ESVIlYXNzZXRzXHBsYWNlX2Rlc2t0b3BfbGF1bmNoZXIucHMx
-IiAtSW5zdGFsbERpciAiJUlOU1RBTExfRElSJSIgLVRrT2sgIiVUS19PSyUiDQopDQpjYWxsIDp6
-aCAicHJpbnQobS5JTlNUQUxMX0lDT05TX05PVEUpIg0KDQplY2hvLg0KZWNobyBWZXJpZnlpbmcu
-Li4NCiIlVkVOVl9QWSUiIC1jICJpbXBvcnQgc3lzOyBzeXMucGF0aC5pbnNlcnQoMCwgciclSU5T
-VEFMTF9BUFAlXHNjcmlwdHMnKTsgaW1wb3J0IGxpYi5kZWlkX2NvcmUiIDI+bnVsDQppZiBlcnJv
-cmxldmVsIDEgKCBlY2hvICAgIHZlcmlmeSBmYWlsZWQsIHNjcmVlbnNob3QgZm9yIHRlYWNoZXIu
-ICYgcGF1c2UgJiBleGl0IC9iIDEgKQ0KZWNobyAgICBWZXJpZmllZCENCg0KZWNoby4NCmVjaG8g
-PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09
-PT09DQppZiAiJVRLX09LJSI9PSIxIiBjYWxsIDp6aCAicHJpbnQobS5JTlNUQUxMX0RPTkUuZm9y
-bWF0KGd1aT1tLklOU1RBTExfRE9ORV9HVUlfUEFSVCkpIg0KaWYgbm90ICIlVEtfT0slIj09IjEi
-IGNhbGwgOnpoICJwcmludChtLklOU1RBTExfRE9ORS5mb3JtYXQoZ3VpPScnKSkiDQplY2hvID09
-PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09
-PQ0KZWNoby4NCmVjaG8gQm90aCBkZXNrdG9wIGljb25zIHJ1biBlbnRpcmVseSBvbiB0aGlzIFBD
-LiBVcGxvYWRpbmcgYSBmaWxlIFRPIENsYXVkZQ0KZWNobyBkb2VzIE5PVCBkZS1pZGVudGlmeSBp
-dCAtIGFsd2F5cyB1c2UgdGhlIGRlc2t0b3AgaWNvbiBmaXJzdC4NCmVjaG8uDQplY2hvIE1hbnVh
-bCBjb21tYW5kIGxpbmUgXihpZiB0aGUgZGVza3RvcCBpY29uIGlzIG1pc3NpbmdeKToNCmVjaG8g
-IiVJTlNUQUxMX0RJUiVcZGVpZC5iYXQiICJDOlxVc2Vyc1x5b3VcRGVza3RvcFxmaWxlLnR4dCIN
-CmVjaG8uDQpwYXVzZQ0KZXhpdCAvYiAwDQoNCjp0cnlfcHl0aG9uDQppZiBkZWZpbmVkIFBZX0NN
-RCBleGl0IC9iIDANCmZvciAvZiAidXNlYmFja3EgdG9rZW5zPTEsMiBkZWxpbXM9fCIgJSV2IGlu
-IChgJSogLWMgImltcG9ydCBzeXM7IGV4ZT1zeXMuZXhlY3V0YWJsZTsgb2s9KDMsMTEpIDw9IHN5
-cy52ZXJzaW9uX2luZm9bOjJdIDw9ICgzLDEzKSBhbmQgJ1dpbmRvd3NBcHBzJyBub3QgaW4gZXhl
-OyBwcmludChmJ3tzeXMudmVyc2lvbl9pbmZvLm1ham9yfS57c3lzLnZlcnNpb25faW5mby5taW5v
-cn18e2V4ZX0nIGlmIG9rIGVsc2UgJycpIiAyXj5udWxgKSBkbyAoDQogICAgc2V0ICJQWV9DTUQ9
-JSoiDQogICAgc2V0ICJQWV9WRVI9JSV2Ig0KKQ0KZXhpdCAvYiAwDQoNCjpwcm9iZV9hbnkNCmlm
-IGRlZmluZWQgQU5ZX1ZFUiBleGl0IC9iIDANCmZvciAvZiAidXNlYmFja3EgdG9rZW5zPTEsMiBk
-ZWxpbXM9fCIgJSV2IGluIChgJSogLWMgImltcG9ydCBzeXM7IHByb2JlX2FueT0xOyBleGU9c3lz
-LmV4ZWN1dGFibGU7IHByaW50KGYne3N5cy52ZXJzaW9uX2luZm8ubWFqb3J9LntzeXMudmVyc2lv
-bl9pbmZvLm1pbm9yfXx7ZXhlfScgaWYgJ1dpbmRvd3NBcHBzJyBub3QgaW4gZXhlIGVsc2UgJycp
-IiAyXj5udWxgKSBkbyAoDQogICAgc2V0ICJBTllfQ01EPSUqIg0KICAgIHNldCAiQU5ZX1ZFUj0l
-JXYiDQopDQpleGl0IC9iIDANCg0KOnpoDQpzZXRsb2NhbA0Kc2V0ICJQWVRIT05QQVRIPSVBUFBf
-U1JDJVxzY3JpcHRzIg0KaWYgZXhpc3QgIiVWRU5WX1BZJSIgKA0KICAgICIlVkVOVl9QWSUiIC1j
-ICJmcm9tIGxpYiBpbXBvcnQgbWVzc2FnZXNfemggYXMgbTsgJX4xIiAyPm51bA0KKSBlbHNlICgN
-CiAgICBjYWxsICVQWV9DTUQlIC1jICJmcm9tIGxpYiBpbXBvcnQgbWVzc2FnZXNfemggYXMgbTsg
-JX4xIiAyPm51bA0KKQ0KZW5kbG9jYWwNCmdvdG8gOmVvZg0K"""
+bmQgbGluZSBzdGlsbCB3b3Jrcy4gKQ0KY29weSAvWSAiJVNDUklQVF9ESVIlYXNzZXRzXGRlaWRf
+cmVzdG9yZS5iYXQiICIlSU5TVEFMTF9ESVIlXGRlaWRfcmVzdG9yZS5iYXQiID5udWwNCigNCmVj
+aG8gQGVjaG8gb2ZmDQplY2hvIHN0YXJ0ICIiICIlVkVOVl9QWVclIiAiJUlOU1RBTExfQVBQJVxz
+Y3JpcHRzXGRlaWRfZ3VpLnB5Ig0KKSA+ICIlSU5TVEFMTF9ESVIlXGRlaWRfZ3VpLmJhdCINCg0K
+aWYgZXhpc3QgIiVTQ1JJUFRfRElSJWFzc2V0c1xwbGFjZV9kZXNrdG9wX2xhdW5jaGVyLnBzMSIg
+KA0KICAgIGVjaG8gICAgcGxhY2luZyBkZXNrdG9wIGljb24uLi4NCiAgICBwb3dlcnNoZWxsIC1O
+b1Byb2ZpbGUgLUV4ZWN1dGlvblBvbGljeSBCeXBhc3MgLUZpbGUgIiVTQ1JJUFRfRElSJWFzc2V0
+c1xwbGFjZV9kZXNrdG9wX2xhdW5jaGVyLnBzMSIgLUluc3RhbGxEaXIgIiVJTlNUQUxMX0RJUiUi
+IC1Ua09rICIlVEtfT0slIg0KKQ0KY2FsbCA6emggInByaW50KG0uSU5TVEFMTF9JQ09OU19OT1RF
+KSINCg0KZWNoby4NCmVjaG8gVmVyaWZ5aW5nLi4uDQoiJVZFTlZfUFklIiAtYyAiaW1wb3J0IHN5
+czsgc3lzLnBhdGguaW5zZXJ0KDAsIHInJUlOU1RBTExfQVBQJVxzY3JpcHRzJyk7IGltcG9ydCBs
+aWIuZGVpZF9jb3JlIiAyPm51bA0KaWYgZXJyb3JsZXZlbCAxICggZWNobyAgICB2ZXJpZnkgZmFp
+bGVkLCBzY3JlZW5zaG90IGZvciB0ZWFjaGVyLiAmIHBhdXNlICYgZXhpdCAvYiAxICkNCmVjaG8g
+ICAgVmVyaWZpZWQhDQoNCmVjaG8uDQplY2hvID09PT09PT09PT09PT09PT09PT09PT09PT09PT09
+PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQ0KaWYgIiVUS19PSyUiPT0iMSIgY2FsbCA6
+emggInByaW50KG0uSU5TVEFMTF9ET05FX0dVSSkiDQppZiBub3QgIiVUS19PSyUiPT0iMSIgY2Fs
+bCA6emggInByaW50KG0uSU5TVEFMTF9ET05FX05PX0dVSSkiDQplY2hvID09PT09PT09PT09PT09
+PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQ0KZWNoby4NCmVj
+aG8gVGhlIGRlc2t0b3AgaWNvbnMgcnVuIGVudGlyZWx5IG9uIHRoaXMgUEMuIFVwbG9hZGluZyBh
+IGZpbGUgVE8gQ2xhdWRlDQplY2hvIGRvZXMgTk9UIGRlLWlkZW50aWZ5IGl0IC0gYWx3YXlzIHVz
+ZSB0aGUgZGVza3RvcCBpY29uIGZpcnN0Lg0KZWNoby4NCmVjaG8gTWFudWFsIGNvbW1hbmQgbGlu
+ZSBeKGlmIHRoZSBkZXNrdG9wIGljb24gaXMgbWlzc2luZ14pOg0KZWNobyAiJUlOU1RBTExfRElS
+JVxkZWlkLmJhdCIgIkM6XFVzZXJzXHlvdVxEZXNrdG9wXGZpbGUudHh0Ig0KZWNoby4NCnBhdXNl
+DQpleGl0IC9iIDANCg0KOnRyeV9weXRob24NCmlmIGRlZmluZWQgUFlfQ01EIGV4aXQgL2IgMA0K
+Zm9yIC9mICJ1c2ViYWNrcSB0b2tlbnM9MSwyIGRlbGltcz18IiAlJXYgaW4gKGAlKiAtYyAiaW1w
+b3J0IHN5czsgZXhlPXN5cy5leGVjdXRhYmxlOyBvaz0oMywxMSkgPD0gc3lzLnZlcnNpb25faW5m
+b1s6Ml0gPD0gKDMsMTMpIGFuZCAnV2luZG93c0FwcHMnIG5vdCBpbiBleGU7IHByaW50KGYne3N5
+cy52ZXJzaW9uX2luZm8ubWFqb3J9LntzeXMudmVyc2lvbl9pbmZvLm1pbm9yfXx7ZXhlfScgaWYg
+b2sgZWxzZSAnJykiIDJePm51bGApIGRvICgNCiAgICBzZXQgIlBZX0NNRD0lKiINCiAgICBzZXQg
+IlBZX1ZFUj0lJXYiDQopDQpleGl0IC9iIDANCg0KOnByb2JlX2FueQ0KaWYgZGVmaW5lZCBBTllf
+VkVSIGV4aXQgL2IgMA0KZm9yIC9mICJ1c2ViYWNrcSB0b2tlbnM9MSwyIGRlbGltcz18IiAlJXYg
+aW4gKGAlKiAtYyAiaW1wb3J0IHN5czsgcHJvYmVfYW55PTE7IGV4ZT1zeXMuZXhlY3V0YWJsZTsg
+cHJpbnQoZid7c3lzLnZlcnNpb25faW5mby5tYWpvcn0ue3N5cy52ZXJzaW9uX2luZm8ubWlub3J9
+fHtleGV9JyBpZiAnV2luZG93c0FwcHMnIG5vdCBpbiBleGUgZWxzZSAnJykiIDJePm51bGApIGRv
+ICgNCiAgICBzZXQgIkFOWV9DTUQ9JSoiDQogICAgc2V0ICJBTllfVkVSPSUldiINCikNCmV4aXQg
+L2IgMA0KDQo6emgNCnNldGxvY2FsDQpzZXQgIlBZVEhPTlBBVEg9JUFQUF9TUkMlXHNjcmlwdHMi
+DQppZiBleGlzdCAiJVZFTlZfUFklIiAoDQogICAgIiVWRU5WX1BZJSIgLWMgImZyb20gbGliIGlt
+cG9ydCBtZXNzYWdlc196aCBhcyBtOyAlfjEiIDI+bnVsDQopIGVsc2UgKA0KICAgIGNhbGwgJVBZ
+X0NNRCUgLWMgImZyb20gbGliIGltcG9ydCBtZXNzYWdlc196aCBhcyBtOyAlfjEiIDI+bnVsDQop
+DQplbmRsb2NhbA0KZ290byA6ZW9mDQo="""
 Path(sys.argv[1]).write_bytes(base64.b64decode(payload))
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_INSTALL_BAT_1B88D34BD9
 
@@ -767,17 +816,34 @@ cp "$SCRIPT_DIR/assets/deid.command" "$INSTALL_DIR/deid.command"
 chmod +x "$INSTALL_DIR/deid.command"
 cp "$SCRIPT_DIR/assets/deid_gui.command" "$INSTALL_DIR/deid_gui.command"
 chmod +x "$INSTALL_DIR/deid_gui.command"
+cp "$SCRIPT_DIR/assets/deid_restore.command" "$INSTALL_DIR/deid_restore.command"
+chmod +x "$INSTALL_DIR/deid_restore.command"
 
 if [ -d "$HOME/Desktop" ]; then
-    cp "$INSTALL_DIR/deid.command" "$HOME/Desktop/拖檔去識別化.command"
-    chmod +x "$HOME/Desktop/拖檔去識別化.command"
-    xattr -d com.apple.quarantine "$HOME/Desktop/拖檔去識別化.command" 2>/dev/null || true
-    echo "   desktop icon placed: 拖檔去識別化.command"
+    # v1.2: one icon named 去識別化. Remove the older installer-placed icons
+    # (only if they really are our launcher, never a user's own file).
+    for old in "拖檔去識別化.command" "可還原去識別化.command"; do
+        if [ -f "$HOME/Desktop/$old" ] && grep -q "deid_launcher.py" "$HOME/Desktop/$old"; then
+            rm -f "$HOME/Desktop/$old"
+            echo "   removed old desktop icon: $old"
+        fi
+    done
+    place_icon() {
+        cp "$INSTALL_DIR/$1" "$HOME/Desktop/$2"
+        chmod +x "$HOME/Desktop/$2"
+        xattr -d com.apple.quarantine "$HOME/Desktop/$2" 2>/dev/null || true
+        echo "   desktop icon placed: $2"
+    }
     if [ "$TK_VAL" = "ok" ]; then
-        cp "$INSTALL_DIR/deid_gui.command" "$HOME/Desktop/去識別化.command"
-        chmod +x "$HOME/Desktop/去識別化.command"
-        xattr -d com.apple.quarantine "$HOME/Desktop/去識別化.command" 2>/dev/null || true
-        echo "   desktop icon placed: 去識別化.command"
+        # The window has the keep-mapping checkbox and a 還原 button.
+        place_icon deid_gui.command "去識別化.command"
+        if [ -f "$HOME/Desktop/還原.command" ] && grep -q "deid_restore.py" "$HOME/Desktop/還原.command"; then
+            rm -f "$HOME/Desktop/還原.command"
+        fi
+    else
+        # No Tk: drag-in version (asks about the mapping file) + restore icon.
+        place_icon deid.command "去識別化.command"
+        place_icon deid_restore.command "還原.command"
     fi
 fi
 zh "print(m.INSTALL_ICONS_NOTE)"
@@ -795,13 +861,13 @@ fi
 echo ""
 echo "============================================================"
 if [ "$TK_VAL" = "ok" ]; then
-    zh "print(m.INSTALL_DONE.format(gui=m.INSTALL_DONE_GUI_PART))"
+    zh "print(m.INSTALL_DONE_GUI)"
 else
-    zh "print(m.INSTALL_DONE.format(gui=''))"
+    zh "print(m.INSTALL_DONE_NO_GUI)"
 fi
 echo "============================================================"
 echo ""
-echo "Both desktop icons run entirely on this Mac. Uploading a file TO"
+echo "The desktop icons run entirely on this Mac. Uploading a file TO"
 echo "Claude does NOT de-identify it - always use the desktop icon first."
 echo ""
 echo "Manual command line (if the desktop icon is missing):"
@@ -1286,6 +1352,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("AIRLOCK_HOME", os.path.expanduser(os.path.join("~", ".deid", "data")))
 
 from lib import deid_core  # noqa: E402
+from lib import mapfile  # noqa: E402
 from lib import messages_zh  # noqa: E402
 from lib import policy as policy_mod  # noqa: E402
 from lib import session as sess_mod  # noqa: E402
@@ -1382,6 +1449,15 @@ class DeidWindow:
         self.save_btn.pack(side="left", padx=(8, 0))
         self.roster_btn = tk.Button(btn_row, text=messages_zh.GUI_BTN_ROSTER, command=self._on_roster)
         self.roster_btn.pack(side="right")
+        self.restore_btn = tk.Button(btn_row, text=messages_zh.GUI_BTN_RESTORE,
+                                     command=self._on_restore)
+        self.restore_btn.pack(side="right", padx=(0, 8))
+
+        # v1.2：預設勾選（使用者決定）。勾著時，遮起來／選檔案都會另外留一份
+        # 對照表（明文 xlsx，放在跟乾淨版不同的資料夾），之後按「還原…」換回真名。
+        self.keep_map_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(root, text=messages_zh.GUI_KEEP_MAP, variable=self.keep_map_var,
+                       anchor="w").pack(fill="x", padx=8, pady=(4, 0))
 
         tk.Label(root, textvariable=self.roster_var, anchor="w", fg="#555").pack(fill="x", padx=8, pady=(4, 0))
 
@@ -1398,6 +1474,9 @@ class DeidWindow:
         # 貼文字這條路只在記憶體活一次：關掉視窗前把上一次結果的 review
         # （唯一還留著原文的地方）丟掉，process 結束時 GC 收掉最後一份。
         self._last_result: deid_core.DeidResult | None = None
+        # 「還原…」換回真名之後，輸出框顯示的是還原版（有真實個資）；複製／
+        # 另存都改拿這一份，不是上一次的乾淨版。
+        self._restored: str | None = None
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
         # 背景執行緒（_on_pick／_on_run 的 work()）不准直接碰任何 Tk 元件、
@@ -1506,30 +1585,41 @@ class DeidWindow:
     # ---------------- 按鈕 ----------------
 
     def _on_pick(self) -> None:
-        path = filedialog.askopenfilename()
-        if not path:
+        # 一次可以選好幾個：同一批檔案共用一個 store，同一個人在每個檔案
+        # 都是同一個代號，也只產生一份對照表。
+        paths = list(filedialog.askopenfilenames() or ())
+        if not paths:
             return
+        keep_map = bool(self.keep_map_var.get())  # Tk 變數只在主執行緒讀
         self._set_running(True)
 
         def work():
             import deid_launcher
             sess = None
+            lines: list[str] = []
+            failed = False
             try:
                 sess = sess_mod.create()
+                ok = 0
                 with MapStore.open(sess) as store:
-                    out_path, report_path = deid_launcher._process_one(
-                        path, None, sess, self._scanners, self._policy, store)
-                msg = messages_zh.DONE_ONE.format(
-                    name=os.path.basename(path), out=out_path, report=report_path)
-                self._queue.put(lambda: self._finish_pick(msg))
-            except deid_launcher.LauncherRefusal as ref:
-                # 訊息要先抓進一般區域變數再排程：`except ... as ref` 的 ref
-                # 在 except 區塊結束時會被 Python 刪掉（隱含 del），排進
-                # 佇列的 lambda 是等等才在主執行緒（`_drain`）跑的，那時 ref
-                # 已經不存在 → NameError 在 Tk callback 裡爆，學員看不到拒絕
-                # 訊息、按鈕永遠卡在 disabled，而且 stderr 會噴裸 traceback。
-                msg = ref.message
-                self._queue.put(lambda: self._finish_pick(msg, error=True))
+                    for path in paths:
+                        try:
+                            out_path, report_path = deid_launcher._process_one(
+                                path, None, sess, self._scanners, self._policy, store)
+                        except deid_launcher.LauncherRefusal as ref:
+                            # 訊息先抓進一般變數：`except ... as ref` 的 ref 在
+                            # except 結束時會被刪掉，排進佇列的 lambda 晚點才跑。
+                            lines.append(ref.message)
+                            failed = True
+                            continue
+                        lines.append(messages_zh.DONE_ONE.format(
+                            name=os.path.basename(path), out=out_path, report=report_path))
+                        ok += 1
+                    if keep_map and ok:
+                        map_path = deid_launcher.write_map_file(store, paths[0])
+                        lines.append(messages_zh.MAP_WRITTEN.format(path=map_path))
+                msg = "\n\n".join(lines)
+                self._queue.put(lambda: self._finish_pick(msg, error=failed))
             except Exception as exc:
                 log_path = deid_launcher._write_error_log(exc)
                 msg = messages_zh.INTERNAL_ERROR.format(log=log_path)
@@ -1548,15 +1638,22 @@ class DeidWindow:
         else:
             messagebox.showinfo(messages_zh.GUI_TITLE, message)
 
-    def _deid_sync(self, text: str) -> deid_core.DeidResult:
+    def _deid_sync(self, text: str, keep_map: bool = False
+                   ) -> tuple[deid_core.DeidResult, str | None]:
         """純運算：不碰任何 Tk 元件，可以安全地在背景執行緒呼叫（也是
-        `run_on_text()` 給測試／非互動呼叫用的那一半）。"""
+        `run_on_text()` 給測試／非互動呼叫用的那一半）。keep_map 由呼叫端
+        在主執行緒先讀好傳進來。回傳 (結果, 對照表路徑或 None)。"""
         sess = sess_mod.create()
         try:
             with MapStore.open(sess) as store:
-                return deid_core.deid_text(
+                result = deid_core.deid_text(
                     text, sess=sess, scanners=self._scanners, policy=self._policy,
                     store=store)
+                map_path = None
+                if keep_map and not result.summary["residual"]:
+                    import deid_launcher
+                    map_path = deid_launcher.write_map_file(store, None)
+                return result, map_path
         finally:
             sess_mod.purge(sess.id)
 
@@ -1565,8 +1662,8 @@ class DeidWindow:
         呼叫；GUI 按鈕走 `_on_run`，開背景執行緒跑 `_deid_sync`、把結果丟進
         `self._queue`，由 `_drain()` 在主執行緒把畫面更新排回來——兩邊共用
         同一顆 `_deid_sync`，偵測／套用邏輯只有一份，不會分岔）。"""
-        result = self._deid_sync(text)
-        self._finish_run(result)
+        result, map_path = self._deid_sync(text, bool(self.keep_map_var.get()))
+        self._finish_run(result, map_path)
         return result
 
     def _on_run(self) -> None:
@@ -1574,24 +1671,26 @@ class DeidWindow:
         if not text.strip():
             self.status_var.set(messages_zh.GUI_EMPTY)
             return
+        keep_map = bool(self.keep_map_var.get())  # Tk 變數只在主執行緒讀
         self._set_running(True)
         self.status_var.set(messages_zh.GUI_STATUS_RUNNING)
 
         def work():
             try:
-                result = self._deid_sync(text)
+                result, map_path = self._deid_sync(text, keep_map)
             except Exception as exc:
                 import deid_launcher
                 log_path = deid_launcher._write_error_log(exc)
                 msg = messages_zh.INTERNAL_ERROR.format(log=log_path)
                 self._queue.put(lambda: self._finish_pick(msg, error=True))
                 return
-            self._queue.put(lambda: self._finish_run(result))
+            self._queue.put(lambda: self._finish_run(result, map_path))
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _finish_run(self, result: deid_core.DeidResult) -> None:
+    def _finish_run(self, result: deid_core.DeidResult, map_path: str | None = None) -> None:
         self._set_running(False)
+        self._restored = None
         residual = result.summary["residual"]
         if residual:
             self.status_var.set(messages_zh.GUI_STATUS_REFUSED.format(n=len(residual)))
@@ -1608,19 +1707,94 @@ class DeidWindow:
         status = messages_zh.GUI_STATUS_DONE.format(names=names, phones=phones, others=others)
         if result.review:
             status += "\n" + messages_zh.GUI_STATUS_REVIEW.format(n=len(result.review))
+        if map_path:
+            status += "\n" + messages_zh.GUI_MAP_SAVED.format(path=map_path)
         self.status_var.set(status)
 
+    # ---------------- 還原 ----------------
+
+    def restore_text(self, map_path: str) -> mapfile.RestoreStats:
+        """把上面框裡（AI 的回答）的代號換回真名，結果放進下面的框。同步、
+        只在主執行緒呼叫（逐字替換很快，不需要背景執行緒）。"""
+        mapping = mapfile.read_map(map_path)
+        text = self.input_text.get("1.0", "end-1c")
+        restored, stats = mapfile.restore_text(text, mapping)
+        if not stats.replaced:
+            self.status_var.set(messages_zh.GUI_RESTORE_NOTHING)
+            return stats
+        self._restored = restored
+        self._set_output(restored)
+        status = messages_zh.GUI_RESTORED_TEXT.format(n=sum(stats.replaced.values()))
+        if stats.unknown or stats.bare:
+            status += "\n" + messages_zh.GUI_RESTORE_REVIEW.format(
+                n=len(stats.unknown) + len(stats.bare))
+        self.status_var.set(status)
+        return stats
+
+    def _restore_files_sync(self, paths: list[str], map_path: str) -> list[tuple[str, str]]:
+        import deid_restore
+        mapping = mapfile.read_map(map_path)
+        return [deid_restore._restore_one(p, mapping, None) for p in paths]
+
+    def _on_restore(self) -> None:
+        """上面框裡有文字：還原那段文字（AI 的回答貼進來）。框是空的：
+        選 AI 整理好的檔案來還原。兩種都要再選當初留下的對照表。"""
+        text = self.input_text.get("1.0", "end-1c")
+        paths: list[str] = []
+        if not text.strip():
+            paths = list(filedialog.askopenfilenames(
+                title=messages_zh.GUI_PICK_AI_FILES_TITLE) or ())
+            if not paths:
+                self.status_var.set(messages_zh.GUI_RESTORE_HINT)
+                return
+        map_path = filedialog.askopenfilename(
+            title=messages_zh.GUI_PICK_MAP_TITLE, filetypes=[("Excel", "*.xlsx")])
+        if not map_path:
+            return
+        try:
+            if not paths:
+                self.restore_text(map_path)
+                return
+        except mapfile.MapFileError as exc:
+            messagebox.showwarning(messages_zh.GUI_TITLE, str(exc))
+            return
+        self._set_running(True)
+
+        def work():
+            try:
+                outs = self._restore_files_sync(paths, map_path)
+                msg = "\n\n".join(messages_zh.RESTORE_DONE_ONE.format(
+                    name=os.path.basename(p), out=o, report=r)
+                    for p, (o, r) in zip(paths, outs)) + "\n\n" + messages_zh.RESTORE_WARNING
+                self._queue.put(lambda: self._finish_pick(msg))
+            except mapfile.MapFileError as exc:
+                msg = str(exc)
+                self._queue.put(lambda: self._finish_pick(msg, error=True))
+            except Exception as exc:
+                import deid_launcher
+                log_path = deid_launcher._write_error_log(exc)
+                msg = messages_zh.INTERNAL_ERROR.format(log=log_path)
+                self._queue.put(lambda: self._finish_pick(msg, error=True))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _current_output(self) -> str:
+        if self._restored is not None:
+            return self._restored
+        return self._last_result.clean if self._last_result else ""
+
     def _on_copy(self) -> None:
-        clean = self._last_result.clean if self._last_result else ""
+        clean = self._current_output()
         if not clean:
             self.status_var.set(messages_zh.GUI_EMPTY)
             return
         self.root.clipboard_clear()
         self.root.clipboard_append(clean)
-        self.status_var.set(messages_zh.GUI_COPIED)
+        self.status_var.set(messages_zh.GUI_COPIED_RESTORED if self._restored is not None
+                            else messages_zh.GUI_COPIED)
 
     def _on_save(self) -> None:
-        clean = self._last_result.clean if self._last_result else ""
+        clean = self._current_output()
         if not clean:
             self.status_var.set(messages_zh.GUI_EMPTY)
             return
@@ -1634,6 +1808,7 @@ class DeidWindow:
         # DeidResult.review（唯一還帶著原文的物件）跟著這個參照一起釋放，
         # 不需要另外「清空」什麼——process 結束前就沒有人再持有它。
         self._last_result = None
+        self._restored = None
         # 先取消還沒跑到的 `_drain` 排程，避免視窗銷毀後那顆計時器又醒來
         # 想碰一個已經不存在的 Tk 元件。
         try:
@@ -1648,6 +1823,7 @@ class DeidWindow:
         state = "disabled" if running else "normal"
         self.run_btn.config(state=state)
         self.pick_btn.config(state=state)
+        self.restore_btn.config(state=state)
 
     def _set_output(self, clean: str) -> None:
         self.output_text.config(state="normal")
@@ -1728,6 +1904,7 @@ from lib import cryptobox  # noqa: E402
 from lib import deid_core  # noqa: E402
 from lib import detect_roster  # noqa: E402
 from lib import errorlog  # noqa: E402
+from lib import mapfile  # noqa: E402
 from lib import messages_zh  # noqa: E402
 from lib import pipeline as pipeline_mod  # noqa: E402
 from lib import policy as policy_mod  # noqa: E402
@@ -2032,8 +2209,77 @@ def _column_distinct(entry: dict, plans, new_rows) -> int:
     return len(vals) or 1
 
 
+def _deid_one_table(headers, rows, sess, scanners, policy, store):
+    headers = tabular.redact_headers(headers, scanners, policy, store, None, None,
+                                     transform_apply, mode=sess.mode)
+    plans = tabular.classify_columns(headers, rows)
+    new_rows, applied, reclassified = tabular.transform_table(
+        headers, rows, plans, policy, store, None, None, transform_apply,
+        mode=sess.mode, scanners=scanners)
+    return headers, plans, new_rows, applied, reclassified
+
+
+def _table_counts(counts: dict[str, int], applied, plans, new_rows) -> None:
+    for a in applied:
+        ent = a.get("entity")
+        if a.get("scope") == "span":
+            for e in a.get("entities") or []:
+                counts[e] = counts.get(e, 0) + 1
+        elif a.get("scope") == "column" and ent:
+            counts[ent] = counts.get(ent, 0) + _column_distinct(a, plans, new_rows)
+        elif ent:
+            counts[ent] = counts.get(ent, 0) + 1
+
+
+def _process_xlsx(fpath: str, out_dir, sess, scanners, policy, store) -> tuple[str, str]:
+    """xlsx → xlsx，每一張工作表都處理（舊版只讀作用中的那張，其他工作表整張
+    消失、報告也沒提）。所有工作表共用同一個 store，同一個人跨工作表同代號。"""
+    base = os.path.basename(fpath)
+    out_path, report_path = _out_paths(fpath, out_dir, ".xlsx")
+    try:
+        sheets, warns = tabular.load_sheets(fpath)
+    except ValueError as exc:
+        raise LauncherRefusal(str(exc), "OTHER") from exc
+
+    keep_entities = policy.keep_ids("tabular", None, sess.mode)
+    counts: dict[str, int] = {}
+    new_headers, new_rows_all = [], []
+    renamed = False
+    for i, sh in enumerate(sheets, 1):
+        # 工作表名稱也可能是人名（「王小明」分頁）。Excel 不允許名稱裡有 []，
+        # 不能直接換成代號，改用編號名稱。
+        if any(sc.scan(sh.title) for sc in scanners):
+            sh.title = f"工作表{i}"
+            renamed = True
+        if not sh.raw:
+            new_headers.append([])
+            new_rows_all.append([])
+            continue
+        headers, plans, new_rows, applied, reclassified = _deid_one_table(
+            sh.headers, sh.rows, sess, scanners, policy, store)
+        residual = residual_scan(tabular.write_csv(headers, new_rows).decode("utf-8-sig"),
+                                 store, tuple(scanners), keep_entities=keep_entities)
+        if residual:
+            raise LauncherRefusal(
+                messages_zh.REFUSED_RESIDUAL.format(name=base, n=len(residual)), "RESIDUAL")
+        warns = warns + [messages_zh.REPORT_TABLE_RECLASSIFIED.format(column=r["column"])
+                         for r in reclassified]
+        _table_counts(counts, applied, plans, new_rows)
+        new_headers.append(headers)
+        new_rows_all.append(new_rows)
+
+    warns = warns + [messages_zh.REPORT_TABLE_QUASI_NOTE, messages_zh.REPORT_XLSX_VALUES_ONLY]
+    if renamed:
+        warns.append(messages_zh.REPORT_SHEET_TITLE_RENAMED)
+    _write_report(report_path, _render_report(counts, [], [], scanners, [], warns))
+    cryptobox.atomic_write(out_path, tabular.write_xlsx(sheets, new_headers, new_rows_all))
+    return out_path, report_path
+
+
 def _process_tabular(fpath: str, out_dir, sess, scanners, policy, store) -> tuple[str, str]:
     base = os.path.basename(fpath)
+    if os.path.splitext(base)[1].lower() == ".xlsx":
+        return _process_xlsx(fpath, out_dir, sess, scanners, policy, store)
     out_path, report_path = _out_paths(fpath, out_dir, ".csv")
 
     try:
@@ -2047,12 +2293,8 @@ def _process_tabular(fpath: str, out_dir, sess, scanners, policy, store) -> tupl
         # per-file try/except 只接 LauncherRefusal／FileNotFoundError）。
         raise LauncherRefusal(str(exc), "OTHER") from exc
 
-    headers = tabular.redact_headers(headers, scanners, policy, store, None, None,
-                                     transform_apply, mode=sess.mode)
-    plans = tabular.classify_columns(headers, rows)
-    new_rows, applied, reclassified = tabular.transform_table(
-        headers, rows, plans, policy, store, None, None, transform_apply,
-        mode=sess.mode, scanners=scanners)
+    headers, plans, new_rows, applied, reclassified = _deid_one_table(
+        headers, rows, sess, scanners, policy, store)
     # v1.1：學員版不再因為 k-匿名拒絕輸出。原本的檢查把「姓名欄」本身當成
     # 準識別符——但姓名欄整欄都會換成代號，拿它算唯一性等於「只要名單上
     # 每個人名字不同就拒絕」，有姓名欄的問卷、名單幾乎全部被擋（實測：
@@ -2077,15 +2319,7 @@ def _process_tabular(fpath: str, out_dir, sess, scanners, policy, store) -> tupl
             messages_zh.REFUSED_RESIDUAL.format(name=base, n=len(residual)), "RESIDUAL")
 
     counts: dict[str, int] = {}
-    for a in applied:
-        ent = a.get("entity")
-        if a.get("scope") == "span":
-            for e in a.get("entities") or []:
-                counts[e] = counts.get(e, 0) + 1
-        elif a.get("scope") == "column" and ent:
-            counts[ent] = counts.get(ent, 0) + _column_distinct(a, plans, new_rows)
-        elif ent:
-            counts[ent] = counts.get(ent, 0) + 1
+    _table_counts(counts, applied, plans, new_rows)
 
     # 表格路徑沒有 ner_unlisted／review 的概念（tabular.transform_table 不
     # 分信心層級，命中就換、沒命中就不換），兩份都傳空清單。
@@ -2187,7 +2421,40 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("files", nargs="*")
     p.add_argument("-o", "--out-dir", dest="out_dir", metavar="DIR")
     p.add_argument("--roster", metavar="PATH")
+    # v1.2：學員自己選擇留下「看得到的對照表」（另一個桌面圖示）。session 仍是
+    # 不可逆的（加密映射表不落盤、收尾照樣 purge）；對照表是另外寫出的明文
+    # xlsx，放在跟乾淨版不同的資料夾，預設是第一個輸入檔旁邊的「對照表_勿上傳AI」。
+    p.add_argument("--with-map", dest="with_map", action="store_true")
+    p.add_argument("--map-dir", dest="map_dir", metavar="DIR")
     return p
+
+
+def map_path_for(first_file: str | None, map_dir: str | None = None) -> str:
+    """對照表放哪：明講的資料夾 → 環境變數 DEID_MAP_DIR → 第一個輸入檔旁邊的
+    「對照表_勿上傳AI」資料夾 → 桌面（貼文字沒有輸入檔）。跟乾淨版分開放。"""
+    import time
+    d = map_dir or os.environ.get("DEID_MAP_DIR")
+    if not d:
+        if first_file:
+            base = os.path.dirname(os.path.abspath(first_file)) or "."
+        else:
+            desktop = os.path.join(os.path.expanduser("~"), "Desktop")
+            base = desktop if os.path.isdir(desktop) else os.path.expanduser("~")
+        d = os.path.join(base, mapfile.MAP_PREFIX)
+    os.makedirs(d, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    path = os.path.join(d, f"{mapfile.MAP_PREFIX}_{stamp}.xlsx")
+    n = 2
+    while os.path.exists(path):  # 同一秒跑兩次不能互相覆蓋
+        path = os.path.join(d, f"{mapfile.MAP_PREFIX}_{stamp}_{n}.xlsx")
+        n += 1
+    return path
+
+
+def write_map_file(store, first_file: str | None, map_dir: str | None = None) -> str:
+    path = map_path_for(first_file, map_dir)
+    cryptobox.atomic_write(path, mapfile.write_map(store.all()))
+    return path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2206,7 +2473,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sess = None
     try:
-        print(messages_zh.BANNER_IRREVERSIBLE)
+        print(messages_zh.BANNER_WITH_MAP if args.with_map else messages_zh.BANNER_IRREVERSIBLE)
 
         roster_path, roster = _resolve_roster(args.roster, args.files)
         if roster_path:
@@ -2226,6 +2493,7 @@ def main(argv: list[str] | None = None) -> int:
 
         ok_count = 0
         fail_count = 0
+        done_reports: list[str] = []
         with MapStore.open(sess) as store:
             for fpath in args.files:
                 base = os.path.basename(fpath)
@@ -2265,6 +2533,19 @@ def main(argv: list[str] | None = None) -> int:
                     continue
                 print(messages_zh.DONE_ONE.format(name=base, out=out_path, report=report_path))
                 ok_count += 1
+                if args.with_map:
+                    done_reports.append(report_path)
+
+            if args.with_map:
+                if ok_count:
+                    map_path = write_map_file(store, args.files[0], args.map_dir)
+                    note = messages_zh.MAP_REPORT_NOTE.format(name=os.path.basename(map_path))
+                    for rp in done_reports:
+                        with open(rp, "a", encoding="utf-8") as f:
+                            f.write(note + "\n")
+                    print(messages_zh.MAP_WRITTEN.format(path=map_path))
+                else:
+                    print(messages_zh.MAP_NOT_WRITTEN)
 
         print(f"DONE={ok_count}")
         if ok_count and fail_count:
@@ -2304,6 +2585,239 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_DEID_LAUNCHER_PY_68C3A85F0E
+
+# deid/assets/deid-installer/app/scripts/deid_restore.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/deid_restore.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/deid_restore.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_DEID_RESTORE_PY_F49CC49947'
+#!/usr/bin/env python3
+"""deid_restore — 學員桌面入口：把 AI 整理好的檔案，用對照表換回真名。
+
+只做逐字替換，不連網、不呼叫任何模型。輸出另存成 `<原檔名>_還原.<副檔名>`，
+不覆蓋 AI 給的檔案；報告 `<原檔名>_還原_報告.txt` 只列代號與次數，不列真實
+內容（跟去識別化報告同一個原則：報告可以放心給別人看）。
+
+用法：deid_restore.py <file>... --map <對照表.xlsx> [-o DIR]
+      deid_restore.py <file>... <對照表_勿上傳AI_….xlsx>（拖檔：一起拖上來，自動認出對照表）
+
+exit code：0 全部成功／1 有檔案沒有輸出／2 對照表讀不到或格式不對／3 Python 版本太舊。
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from lib import cryptobox  # noqa: E402
+from lib import errorlog  # noqa: E402
+from lib import mapfile  # noqa: E402
+from lib import messages_zh  # noqa: E402
+from lib.readers import _encoding  # noqa: E402
+
+_TEXT_EXT = {".txt", ".md", ".markdown", ".csv", ".log", ".json", ".html", ".htm",
+             ".yaml", ".yml", ".srt", ".vtt"}
+
+
+class RestoreRefusal(Exception):
+    pass
+
+
+def _out_paths(fpath: str, out_dir: str | None) -> tuple[str, str]:
+    stem, ext = os.path.splitext(os.path.basename(fpath))
+    d = out_dir or os.path.dirname(os.path.abspath(fpath)) or "."
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, f"{stem}_還原{ext}"), os.path.join(d, f"{stem}_還原_報告.txt")
+
+
+# ---------------- 各種檔案 ----------------
+
+def _restore_xlsx(src: str, mapping) -> tuple[bytes, mapfile.RestoreStats]:
+    import io
+    import openpyxl
+    wb = openpyxl.load_workbook(src)  # 保留公式與格式：AI 給的檔案本來就沒有個資
+    stats = mapfile.RestoreStats()
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                if isinstance(cell.value, str):
+                    new, st = mapfile.restore_text(cell.value, mapping)
+                    stats.merge(st)
+                    if new != cell.value:
+                        cell.value = new
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue(), stats
+
+
+def _restore_paragraph(p, mapping, stats: mapfile.RestoreStats) -> None:
+    # 先逐個 run 換，格式（粗體、顏色）留在原本的 run 上。
+    for run in p.runs:
+        new, st = mapfile.restore_text(run.text, mapping)
+        if new != run.text:
+            run.text = new
+            stats.replaced.update({k: stats.replaced.get(k, 0) + v
+                                   for k, v in st.replaced.items()})
+    # Word 常把一個代號拆在好幾個 run 裡（「[人名」「A]」）。逐 run 換不到時，
+    # 整段合併到第一個 run 再換：這一段的局部格式會變成跟第一個字一樣。
+    full = p.text
+    new, st = mapfile.restore_text(full, mapping)
+    stats.unknown |= st.unknown
+    stats.bare |= st.bare
+    if new != full and p.runs:
+        stats.replaced.update({k: stats.replaced.get(k, 0) + v
+                               for k, v in st.replaced.items()})
+        p.runs[0].text = new
+        for run in p.runs[1:]:
+            run.text = ""
+
+
+def _iter_paragraphs(container):
+    for p in container.paragraphs:
+        yield p
+    for t in getattr(container, "tables", []):
+        for row in t.rows:
+            for cell in row.cells:
+                yield from _iter_paragraphs(cell)
+
+
+def _restore_docx(src: str, mapping) -> tuple[bytes, mapfile.RestoreStats]:
+    import io
+    import docx
+    d = docx.Document(src)
+    stats = mapfile.RestoreStats()
+    parts = [d]
+    for sec in d.sections:
+        parts += [sec.header, sec.footer, sec.first_page_header, sec.first_page_footer]
+    for part in parts:
+        for p in _iter_paragraphs(part):
+            _restore_paragraph(p, mapping, stats)
+    buf = io.BytesIO()
+    d.save(buf)
+    return buf.getvalue(), stats
+
+
+def _restore_text_file(src: str, mapping) -> tuple[bytes, mapfile.RestoreStats]:
+    text = _encoding.read_text_any(src)
+    new, stats = mapfile.restore_text(text, mapping)
+    enc = "utf-8-sig" if src.lower().endswith(".csv") else "utf-8"
+    return new.encode(enc), stats
+
+
+def _restore_one(fpath: str, mapping, out_dir) -> tuple[str, str]:
+    if not os.path.isfile(fpath):
+        raise FileNotFoundError(fpath)
+    ext = os.path.splitext(fpath)[1].lower()
+    if ext == ".xlsx":
+        data, stats = _restore_xlsx(fpath, mapping)
+    elif ext == ".docx":
+        data, stats = _restore_docx(fpath, mapping)
+    elif ext in _TEXT_EXT:
+        data, stats = _restore_text_file(fpath, mapping)
+    else:
+        raise RestoreRefusal(messages_zh.RESTORE_UNSUPPORTED.format(name=os.path.basename(fpath)))
+    out_path, report_path = _out_paths(fpath, out_dir)
+    cryptobox.atomic_write(out_path, data)
+    cryptobox.atomic_write(report_path, _render_report(stats).encode("utf-8"))
+    return out_path, report_path
+
+
+# ---------------- 報告（只有代號，沒有真實內容） ----------------
+
+def _render_report(stats: mapfile.RestoreStats) -> str:
+    lines = [messages_zh.RESTORE_REPORT_TITLE, "", messages_zh.RESTORE_REPORT_INTRO, "",
+             messages_zh.RESTORE_SECTION_COUNTS]
+    if not stats.replaced:
+        lines.append(messages_zh.RESTORE_NOTHING)
+    by_kind: dict[str, int] = {}
+    for code, n in stats.replaced.items():
+        kind = mapfile._kind_of(code)
+        by_kind[kind] = by_kind.get(kind, 0) + n
+    for kind, n in by_kind.items():
+        lines.append(messages_zh.RESTORE_LINE_COUNT.format(kind=kind, n=n))
+    lines += ["", messages_zh.RESTORE_SECTION_REVIEW]
+    if stats.unknown:
+        lines.append(messages_zh.RESTORE_UNKNOWN_INTRO)
+        lines += [f"　{c}" for c in sorted(stats.unknown)]
+    if stats.bare:
+        lines.append(messages_zh.RESTORE_BARE_INTRO)
+        lines += [f"　{c}" for c in sorted(stats.bare)]
+    if not stats.unknown and not stats.bare:
+        lines.append(messages_zh.RESTORE_REVIEW_NONE)
+    return "\n".join(lines) + "\n"
+
+
+# ---------------- 主流程 ----------------
+
+def main(argv: list[str] | None = None) -> int:
+    if sys.version_info < (3, 11):
+        print(messages_zh.PYTHON_TOO_OLD, file=sys.stderr)
+        return 3
+    for st in (sys.stdout, sys.stderr):
+        if hasattr(st, "reconfigure"):
+            st.reconfigure(encoding="utf-8", errors="replace")
+
+    p = argparse.ArgumentParser(prog="deid_restore")
+    p.add_argument("files", nargs="*")
+    p.add_argument("--map", dest="map_path", metavar="PATH")
+    p.add_argument("-o", "--out-dir", dest="out_dir", metavar="DIR")
+    args = p.parse_args(argv)
+    # 拖檔時對照表跟 AI 的檔案一起拖上來：檔名開頭是 MAP_PREFIX 的當對照表。
+    dropped_maps = [f for f in args.files
+                    if os.path.basename(f).startswith(mapfile.MAP_PREFIX)]
+    files = [f for f in args.files if f not in dropped_maps]
+    if not args.map_path:
+        if len(dropped_maps) > 1:
+            print(messages_zh.RESTORE_TWO_MAPS, file=sys.stderr)
+            return 2
+        if dropped_maps:
+            args.map_path = dropped_maps[0]
+    if not files:
+        print(messages_zh.LAUNCHER_NO_ARGS)
+        return 1
+    if not args.map_path:
+        print(messages_zh.RESTORE_NO_MAP, file=sys.stderr)
+        return 2
+    try:
+        mapping = mapfile.read_map(args.map_path)
+    except FileNotFoundError:
+        print(messages_zh.FILE_NOT_FOUND.format(name=os.path.basename(args.map_path)),
+              file=sys.stderr)
+        return 2
+    except mapfile.MapFileError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    ok = fail = 0
+    for fpath in files:
+        base = os.path.basename(fpath)
+        try:
+            out_path, report_path = _restore_one(fpath, mapping, args.out_dir)
+        except RestoreRefusal as exc:
+            print(str(exc), file=sys.stderr)
+            fail += 1
+            continue
+        except FileNotFoundError:
+            print(messages_zh.FILE_NOT_FOUND.format(name=base), file=sys.stderr)
+            fail += 1
+            continue
+        except Exception as exc:  # noqa: BLE001 — 單檔失敗不中斷整批，也不印 traceback
+            log_path = errorlog.write_error_log(exc)
+            print(messages_zh.REPORT_FILE_SKIPPED_UNEXPECTED.format(name=base, log=log_path),
+                  file=sys.stderr)
+            fail += 1
+            continue
+        print(messages_zh.RESTORE_DONE_ONE.format(name=base, out=out_path, report=report_path))
+        ok += 1
+    if ok:
+        print(messages_zh.RESTORE_WARNING)
+    print(f"DONE={ok}")
+    return 1 if fail else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_DEID_RESTORE_PY_F49CC49947
 
 # deid/assets/deid-installer/app/scripts/deid_warmup.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/deid_warmup.py")"
@@ -3888,6 +4402,10 @@ _DATE = (r"(?:(?:民國|民)\s?\d{1,3}\s?年\s?\d{1,2}\s?月\s?\d{1,2}\s?日"
 _TW_CITIES = ("台北市|臺北市|新北市|桃園市|台中市|臺中市|台南市|臺南市|高雄市|基隆市|新竹市|嘉義市"
               "|新竹縣|苗栗縣|彰化縣|南投縣|雲林縣|嘉義縣|屏東縣|宜蘭縣|花蓮縣|台東縣|臺東縣"
               "|澎湖縣|金門縣|連江縣|桃園縣|台北縣|臺北縣|台中縣|臺中縣|台南縣|臺南縣|高雄縣")
+# 地址各段之間允許少量半形／全形空白（「松仁路 100 號」）。不收換行，避免跨行黏到
+# 下一行；門牌每個字前面才允許空白，所以命中結尾永遠不是空白。
+_ADDR_SP = r"[ \t　]{0,2}"
+_ADDR_TAIL = r"(?:" + _ADDR_SP + r"[0-9０-９一二三四五六七八九十東西南北段巷弄號樓之F\-]){1,20}"
 
 _PATTERNS: list[tuple[str, str, float, object]] = [
     # (entity, regex, confidence, validator|None)
@@ -3911,8 +4429,8 @@ _PATTERNS: list[tuple[str, str, float, object]] = [
      r"|(?P<v2>" + _DATE + r")(?=\s?(?:生|出生))",
      0.85, None),
     ("address",
-     r"(?:" + _TW_CITIES + r")[一-鿿]{1,3}(?:區|鄉|鎮|市)"
-     r"[一-鿿0-9]{1,15}(?:路|街|大道|巷)[0-9一二三四五六七八九十東西南北段巷弄號樓之F\-]{1,20}",
+     r"(?:" + _TW_CITIES + r")" + _ADDR_SP + r"[一-鿿]{1,3}(?:區|鄉|鎮|市)"
+     + _ADDR_SP + r"[一-鿿0-9０-９]{1,15}(?:路|街|大道|巷)" + _ADDR_TAIL,
      0.9, None),
     ("passport", r"(?<=護照)[^0-9]{0,6}\d{9}(?!\d)", 0.9, None),
 ]
@@ -4333,6 +4851,132 @@ def _rotate_logs(log_dir: str) -> None:
             pass
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_ERRORLOG_PY_262E29A60F
 
+# deid/assets/deid-installer/app/scripts/lib/mapfile.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/mapfile.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/mapfile.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_MAPFILE_PY_D4C744415D'
+"""mapfile — 學員看得到的對照表 Excel（`--with-map`）與還原時的代號替換。
+
+對照表是學員自己選擇留下的明文檔，所以：
+- 只在 `deid_launcher.py --with-map` 時產生，預設流程照舊不留任何對照表。
+- 寫在獨立資料夾、檔名帶「勿上傳AI」，避免跟乾淨版一起被拖進 AI。
+- 只收「真的換成代號」的紀錄（`scanners.LABEL_TOKEN_RE` 全符合），一個代號一列。
+
+還原只做逐字替換，不呼叫任何模型：代號一定要對得上對照表才換；AI 改寫過
+的形狀（拿掉括號、對照表裡沒有的代號）一律不猜，交給報告請學員看一眼。
+"""
+from __future__ import annotations
+
+import io
+import re
+from dataclasses import dataclass, field
+
+from . import messages_zh
+from .policy import LABEL_PREFIX
+from .scanners import LABEL_TOKEN_RE
+
+MAP_SHEET = "對照表"
+MAP_PREFIX = "對照表_勿上傳AI"
+MAP_HEADER = ["代號", "原始內容", "類型"]
+
+_PREFIXES = "|".join(sorted(set(LABEL_PREFIX.values()), key=len, reverse=True))
+_ID = r"(?:[A-Z]|[①-⑳]|[1-9][0-9]{0,3})"
+# AI 常把半形方括號改成全形方括號或【】；括號裡多一個空白也照樣認得。
+_ANY_BRACKETED = re.compile(
+    r"[\[［【]\s*((?:" + _PREFIXES + r")" + _ID + r")\s*[\]］】]")
+
+
+class MapFileError(Exception):
+    """對照表讀不到或格式不對。訊息是給學員看的完整中文句子。"""
+
+
+@dataclass
+class RestoreStats:
+    replaced: dict[str, int] = field(default_factory=dict)   # 代號 → 次數
+    unknown: set[str] = field(default_factory=set)            # 對照表裡沒有的代號
+    bare: set[str] = field(default_factory=set)               # 沒有括號的代號
+
+    def merge(self, other: "RestoreStats") -> None:
+        for k, v in other.replaced.items():
+            self.replaced[k] = self.replaced.get(k, 0) + v
+        self.unknown |= other.unknown
+        self.bare |= other.bare
+
+
+def _kind_of(code: str) -> str:
+    inner = code.strip("[]")
+    for entity, prefix in LABEL_PREFIX.items():
+        if inner.startswith(prefix):
+            return messages_zh.REPORT_KIND.get(entity, prefix)
+    return messages_zh.REPORT_KIND["other"]
+
+
+def write_map(records) -> bytes:
+    """`records` 是 MapStore.all() 的結果。回傳 xlsx 位元組。"""
+    import openpyxl
+    seen: dict[str, str] = {}
+    for rec in records:
+        code = rec.surrogate
+        if not code or not LABEL_TOKEN_RE.fullmatch(code) or code in seen:
+            continue
+        seen[code] = rec.canonical
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = MAP_SHEET
+    ws.append(MAP_HEADER)
+    for code, original in seen.items():
+        ws.append([code, original, _kind_of(code)])
+    ws.column_dimensions["A"].width = 14
+    ws.column_dimensions["B"].width = 40
+    note = wb.create_sheet(messages_zh.MAP_NOTE_SHEET)
+    for line in messages_zh.MAP_NOTE_LINES:
+        note.append([line])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def read_map(path: str) -> dict[str, str]:
+    import openpyxl
+    try:
+        wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    except Exception as exc:  # noqa: BLE001 — 壞檔、不是 xlsx
+        raise MapFileError(messages_zh.RESTORE_BAD_MAP) from exc
+    if MAP_SHEET not in wb.sheetnames:
+        raise MapFileError(messages_zh.RESTORE_BAD_MAP)
+    rows = list(wb[MAP_SHEET].iter_rows(values_only=True))
+    if not rows or [str(v) if v is not None else "" for v in rows[0][:2]] != MAP_HEADER[:2]:
+        raise MapFileError(messages_zh.RESTORE_BAD_MAP)
+    mapping: dict[str, str] = {}
+    for row in rows[1:]:
+        if not row or row[0] is None or row[1] is None:
+            continue
+        code = str(row[0]).strip()
+        if LABEL_TOKEN_RE.fullmatch(code):
+            mapping[code] = str(row[1])
+    if not mapping:
+        raise MapFileError(messages_zh.RESTORE_EMPTY_MAP)
+    return mapping
+
+
+def restore_text(text: str, mapping: dict[str, str]) -> tuple[str, RestoreStats]:
+    stats = RestoreStats()
+
+    def _sub(m: re.Match) -> str:
+        code = f"[{m.group(1)}]"
+        if code in mapping:
+            stats.replaced[code] = stats.replaced.get(code, 0) + 1
+            return mapping[code]
+        stats.unknown.add(code)
+        return m.group(0)
+
+    out = _ANY_BRACKETED.sub(_sub, text)
+    for code in mapping:
+        inner = code[1:-1]
+        if re.search(r"(?<![\[［【])" + re.escape(inner) + r"(?![A-Za-z0-9\]］】])", out):
+            stats.bare.add(inner)
+    return out, stats
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_MAPFILE_PY_D4C744415D
+
 # deid/assets/deid-installer/app/scripts/lib/mapstore.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/mapstore.py")"
 cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/mapstore.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_MAPSTORE_PY_7DB10D2F9B'
@@ -4624,7 +5268,7 @@ REFUSED_OCR_NOT_INSTALLED = (
 REFUSED_IMAGE_RISK_NOT_ACCEPTED = (
     "這個檔案沒有輸出：{name}\n"
     "這是一張圖片。工具只能遮掉它讀得到的印刷體文字，手寫或太模糊的字讀不到、也就遮不到。\n"
-    "用桌面的「拖檔去識別化」或貼文字視窗處理圖片時，工具會自動讀字、塗黑、再檢查一次，並把讀不到的部分寫進報告。"
+    "用桌面的「去識別化」處理圖片時，工具會自動讀字、塗黑、再檢查一次，並把讀不到的部分寫進報告。"
 )
 IMAGE_HAD_GPS_NOTE = "這張圖原本帶有拍攝地點（GPS），乾淨版已經拿掉。"
 REFUSED_OCR_MODEL_MISSING = (
@@ -4667,7 +5311,7 @@ INTERNAL_ERROR = (
 PYTHON_TOO_OLD = "這台電腦的 Python 版本太舊，工具跑不起來。請重新執行一次安裝程式，它會引導你裝新的。"
 GUI_NO_TK = (
     "這台電腦的 Python 少了畫面元件，所以貼文字的視窗開不起來。\n"
-    "拖檔案的功能不受影響：把檔案拖到桌面上的「拖檔去識別化」就可以用。\n"
+    "拖檔案的功能不受影響：桌面上的「去識別化」會是拖檔版，把檔案拖上去就可以用。\n"
     "想要視窗的話：{hint}"
 )
 GUI_NO_TK_HINT_MAC = "打開「終端機」，貼上 brew install python-tk@3.12，按 Enter，裝好再重新執行安裝程式。"
@@ -4681,7 +5325,7 @@ KEYRING_MISSING = (
 # ---------------- GUI ----------------
 GUI_TITLE = "去識別化：交給 AI 之前，先過這一關"
 GUI_INPUT_LABEL = "把要交給 AI 的文字貼在這裡"
-GUI_BTN_PICK = "或者選一個檔案…"
+GUI_BTN_PICK = "或者選檔案…"
 GUI_BTN_RUN = "遮起來"
 GUI_BTN_COPY = "複製乾淨版"
 GUI_BTN_SAVE = "另存成檔案"
@@ -4722,7 +5366,7 @@ DOCTOR_MISSING = "沒有裝（{why}）"
 DOCTOR_WHY = {
     "ner": "重新執行安裝程式可以再試一次；沒有它，不在名冊上的人名不會被抓到",
     "ocr": "重新執行安裝程式可以再試一次；沒有它，圖片和掃描檔不能處理",
-    "tk":  "拖檔案照常可用；想要視窗請看安裝說明",
+    "tk":  "拖檔版的「去識別化」照常可用；想要視窗請看安裝說明",
     "keyring": "請看上面「鑰匙保管」那一段的做法",
 }
 DOCTOR_FOOTER_FULL = "全部都有，可以開始用了。"
@@ -4746,8 +5390,8 @@ INSTALL_PYTHON_WRONG_VERSION = (
     "Windows 安裝時記得把「Add python.exe to PATH」打勾。裝好後關掉這個視窗，再執行一次安裝程式。"
 )
 INSTALL_OPTIONAL_FAILED = "「{what}」這一項沒有裝成功，先跳過。主程式不受影響。之後想補裝，再執行一次安裝程式就好。"
-INSTALL_DONE = "裝好了。桌面上會有「拖檔去識別化」{gui}。把檔案拖到圖示上，乾淨版會出現在原檔旁邊。"
-INSTALL_DONE_GUI_PART = "和「去識別化」兩個圖示，第二個打開是貼文字的視窗"
+INSTALL_DONE_GUI = "裝好了。桌面上有一個「去識別化」圖示：打開是一個視窗，可以貼文字、選檔案。勾著「留對照表」，之後按「還原…」就能把 AI 整理好的內容換回真名。"
+INSTALL_DONE_NO_GUI = "裝好了。桌面上有「去識別化」和「還原」兩個圖示：把檔案拖到「去識別化」上，開始前會問要不要留對照表；之後把 AI 給的檔案跟對照表一起拖到「還原」，就能換回真名。"
 INSTALL_CORE_FAILED = (
     "主程式沒有裝成功，安裝先停在這裡。\n"
     "最常見的原因是網路不穩。請確認有連上網路，再重新執行一次安裝程式。\n"
@@ -4758,6 +5402,55 @@ LAUNCHER_DRAG_PROMPT = "把要處理的檔案拖進這個視窗，然後按 Ente
 LAUNCHER_PRESS_ENTER = "看完後按 Enter 關閉這個視窗。"
 LAUNCHER_NEXT_STEP = "下一步：把「_去識別化」那個檔案交給 AI；報告留著自己看，第二段有要你確認的地方。"
 INSTALL_KEYCHAIN_NOTICE = "接下來 Mac 可能會跳出「要允許存取鑰匙圈嗎」，請按「永遠允許」。這是正常的，不是壞掉。"
+
+# ---------------- 可還原：對照表與還原（--with-map／deid_restore.py） ----------------
+BANNER_WITH_MAP = (
+    "這次會把個資換成代號，另外留一份對照表，之後可以把 AI 整理好的檔案換回真名。\n"
+    "對照表裡有真實個資，只能留在這台電腦，千萬不要交給 AI。\n"
+    "原始檔案不會被動到，乾淨版會另存成新檔。"
+)
+MAP_WRITTEN = "對照表：{path}\n這個檔案有真實個資，不要交給 AI。AI 整理完之後，用「還原」換回真名（「去識別化」視窗裡的「還原…」按鈕，或桌面的「還原」圖示）。"
+MAP_NOT_WRITTEN = "這次沒有任何檔案成功處理，所以沒有產生對照表。"
+MAP_REPORT_NOTE = "這次有另外留一份對照表（{name}），跟乾淨版放在不同資料夾。對照表有真實個資，不要交給 AI。"
+MAP_NOTE_SHEET = "說明"
+MAP_NOTE_LINES = (
+    "這是去識別化的對照表，裡面有真實個資。",
+    "不要把這個檔案交給 AI，也不要寄給別人。",
+    "用法：AI 整理好之後，打開「去識別化」視窗按「還原…」，選 AI 給的檔案（或把 AI 的回答貼進上面的框），再選這個對照表。",
+    "用完、確定不再需要還原時，請把這個檔案刪掉。",
+)
+REPORT_SHEET_TITLE_RENAMED = "有工作表的名稱裡有個資，已經改成「工作表1」「工作表2」這種編號名稱。"
+REPORT_XLSX_VALUES_ONLY = "Excel 乾淨版只保留儲存格內容；格式、註解、作者資料這些地方也可能有名字，所以刻意不帶過去。"
+
+RESTORE_DRAG_FILES = "把 AI 整理好的檔案，跟當初留下的對照表（檔名開頭是「對照表_勿上傳AI」）一起拖進這個視窗，然後按 Enter。"
+RESTORE_NO_MAP = "沒有收到對照表，沒辦法還原。請把 AI 整理好的檔案跟對照表（檔名開頭是「對照表_勿上傳AI」）一起拖上來。"
+RESTORE_TWO_MAPS = "一次拖了兩份以上的對照表，工具不知道要用哪一份。請只拖當初那一次留下的對照表。"
+RESTORE_BAD_MAP = "這個檔案不是去識別化工具產生的對照表，沒辦法用來還原。請拖檔名開頭是「對照表_勿上傳AI」的那個檔案。"
+RESTORE_EMPTY_MAP = "這份對照表是空的，沒有可以換回去的代號。"
+RESTORE_UNSUPPORTED = "{name}：這種檔案目前不能還原。可以還原的有 Excel（xlsx）、Word（docx）、CSV、Markdown 與純文字檔。"
+RESTORE_DONE_ONE = "完成：{name}\n還原版：{out}\n報告：{report}"
+RESTORE_WARNING = "還原後的檔案有真實個資，不要再交給 AI。"
+RESTORE_REPORT_TITLE = "還原報告"
+RESTORE_REPORT_INTRO = "這份報告只列代號，不列真實內容。還原後的檔案有真實個資，不要再交給 AI。"
+RESTORE_SECTION_COUNTS = "一、換回去了什麼"
+RESTORE_LINE_COUNT = "{kind}：{n} 處"
+RESTORE_NOTHING = "這個檔案裡找不到對照表上的代號，內容沒有變。"
+RESTORE_SECTION_REVIEW = "二、請你看一眼的地方"
+RESTORE_UNKNOWN_INTRO = "這些代號在對照表裡找不到，原樣留著（可能是 AI 自己編的，或用錯了對照表）："
+RESTORE_BARE_INTRO = "這些代號沒有括號，可能是 AI 改寫過的寫法，工具不敢猜，原樣留著，請自己對照換掉："
+RESTORE_REVIEW_NONE = "沒有需要你確認的地方。"
+LAUNCHER_NEXT_STEP_WITH_MAP = "下一步：把「_去識別化」那個檔案交給 AI。對照表留在這台電腦；AI 整理好之後，用「還原」換回真名。"
+GUI_KEEP_MAP = "留對照表（之後可以把 AI 整理好的內容換回真名；對照表有真實個資，不要交給 AI）"
+GUI_MAP_SAVED = "對照表存在：{path}。這個檔案有真實個資，不要交給 AI。"
+GUI_BTN_RESTORE = "還原…"
+GUI_PICK_MAP_TITLE = "選當初留下的對照表（檔名開頭是「對照表_勿上傳AI」）"
+GUI_PICK_AI_FILES_TITLE = "選 AI 整理好的檔案（可以選好幾個）"
+GUI_RESTORE_HINT = "要還原文字：把 AI 的回答貼進上面的框，再按「還原…」。要還原檔案：上面的框留空，按「還原…」選檔案。"
+GUI_RESTORE_NOTHING = "上面的框裡找不到對照表上的代號。要還原的話，先把 AI 的回答貼進上面的框；要還原檔案，把框清空再按「還原…」。"
+GUI_RESTORED_TEXT = "已換回真名，共 {n} 處。下面這段有真實個資，不要再貼給 AI。"
+GUI_RESTORE_REVIEW = "另外有 {n} 個代號沒換回來（對照表裡沒有，或被 AI 拿掉了括號），原樣留著，請自己對照。"
+GUI_COPIED_RESTORED = "已複製還原後的文字。這段有真實個資，不要貼給 AI。"
+LAUNCHER_ASK_MAP = "要留對照表嗎？之後要把 AI 整理好的內容換回真名，就需要它。直接按 Enter＝要；輸入 n 再按 Enter＝不要："
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_MESSAGES_ZH_PY_B72C2C47D2
 
 # deid/assets/deid-installer/app/scripts/lib/pipeline.py
@@ -7405,6 +8098,62 @@ def transform_table(headers, rows, plans, policy, store, engine, engine_name,
     return new_rows, applied, reclassified
 
 
+@dataclass
+class Sheet:
+    """一張工作表。`raw` 是原始型別的值（含表頭列），寫回 xlsx 時沒被換掉的
+    格子用它，數字、日期才不會全部變成文字。"""
+    title: str
+    headers: list[str]
+    rows: list[list[str]]
+    raw: list[list]
+
+
+def load_sheets(path: str) -> tuple[list[Sheet], list[str]]:
+    """xlsx 的每一張工作表都讀（`load_table` 只讀作用中的那一張，其他工作表
+    會整張消失）。空白工作表也回傳（headers／rows 為空），輸出時照樣保留。"""
+    import openpyxl
+    warnings: list[str] = []
+    wb_f = openpyxl.load_workbook(path)
+    if any(isinstance(c.value, str) and c.value.startswith("=")
+           for ws in wb_f.worksheets for row in ws.iter_rows() for c in row):
+        warnings.append("Excel 含公式：一律移除公式、只保留計算值")
+    wb_v = openpyxl.load_workbook(path, data_only=True)
+    sheets: list[Sheet] = []
+    for ws in wb_v.worksheets:
+        raw = [list(r) for r in ws.iter_rows(values_only=True)]
+        while raw and all(v is None for v in raw[-1]):
+            raw.pop()
+        text = [["" if v is None else str(v) for v in r] for r in raw]
+        sheets.append(Sheet(ws.title, text[0] if text else [], text[1:], raw))
+    if not any(s.raw for s in sheets):
+        raise ValueError("空表格")
+    return sheets, warnings
+
+
+def write_xlsx(sheets: list[Sheet], new_headers: list[list[str]],
+               new_rows: list[list[list[str]]]) -> bytes:
+    """建一本全新的活頁簿，只放儲存格的值。刻意不沿用原檔：原檔的作者欄位、
+    註解、頁首頁尾這些地方也可能有名字，而且沒有經過偵測。"""
+    import openpyxl
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    for sheet, hdr, rows in zip(sheets, new_headers, new_rows):
+        ws = wb.create_sheet(sheet.title)
+        for ri, row in enumerate([hdr, *rows] if sheet.raw else []):
+            orig = sheet.raw[ri] if ri < len(sheet.raw) else []
+            out = []
+            for ci, val in enumerate(row):
+                o = orig[ci] if ci < len(orig) else None
+                if val == ("" if o is None else str(o)):
+                    out.append(o)          # 沒被換掉：保留原本型別
+                else:
+                    out.append(val)
+            ws.append(out)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 def write_csv(headers: list[str], rows: list[list[str]]) -> bytes:
     buf = io.StringIO()
     w = csv.writer(buf)
@@ -7491,6 +8240,34 @@ check("scan:name-candidate", "陳大文" in by_entity.get("person_name", []))
 name_span = [s for s in spans if s.entity == "person_name"][0]
 check("scan:name-low-confidence", name_span.confidence <= 0.6)
 
+
+# 地址：路名與門牌之間有空白（v1.1.4 實測漏遮：整段漏掉，或門牌留在外面）
+def addresses(text):
+    return [s.text for s in scan(text) if s.entity == "address"]
+
+
+check("addr:space-before-number-labeled",
+      addresses("住址：台北市信義區松仁路 100 號") == ["台北市信義區松仁路 100 號"])
+check("addr:space-keeps-house-number",
+      addresses("另一個地址台北市大安區復興南路一段 200 號是他常去的地方")
+      == ["台北市大安區復興南路一段 200 號"])
+check("addr:fullwidth-space",
+      addresses("住址：台北市信義區松仁路　100　號") == ["台北市信義區松仁路　100　號"])
+check("addr:space-between-district-and-road",
+      addresses("台北市信義區 松仁路 100 號 3 樓") == ["台北市信義區 松仁路 100 號 3 樓"])
+check("addr:fullwidth-digits",
+      addresses("住址：台北市信義區松仁路１００號") == ["台北市信義區松仁路１００號"])
+check("addr:no-space-unchanged",
+      addresses("住址：台北市信義區松仁路100號") == ["台北市信義區松仁路100號"])
+check("addr:no-label-unchanged",
+      addresses("他住在台中市西屯區台灣大道三段99號附近") == ["台中市西屯區台灣大道三段99號"])
+check("addr:no-trailing-space",
+      addresses("台北市信義區松仁路 100 號 附近") == ["台北市信義區松仁路 100 號"])
+check("addr:does-not-cross-newline",
+      all("\n" not in a for a in addresses("台北市信義區松仁路\n100號")))
+check("addr:road-without-number-still-ignored",
+      addresses("台北市信義區松仁路 很塞") == [])
+
 print(f"\n{'ALL GREEN' if not fails else 'FAILURES: ' + ', '.join(fails)}")
 sys.exit(0 if not fails else 1)
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_DETECT_RULES_PY_10970605F8
@@ -7521,6 +8298,11 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# v1.2：「去識別化」視窗的「留對照表」預設勾選，對照表預設寫到桌面。測試一律
+# 改寫到暫存資料夾，不能在跑測試的人桌面留下對照表。
+import tempfile as _tempfile  # noqa: E402
+os.environ.setdefault("DEID_MAP_DIR", _tempfile.mkdtemp(prefix="deid-test-maps-"))
 
 SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAUNCHER = os.path.join(SCRIPTS_DIR, "deid_launcher.py")
@@ -8159,7 +8941,7 @@ def test_gui_pick_paths():
                 targets = [("refused", bad), ("ok", good)]
 
                 for label, path in targets:
-                    deid_gui.filedialog.askopenfilename = lambda p=path: p
+                    deid_gui.filedialog.askopenfilenames = lambda p=path, **kw: (p,)
                     calls.clear()
                     window._on_pick()
                     _pump(root, lambda: bool(calls) or bool(tk_errors))
@@ -8735,6 +9517,351 @@ with tempfile.TemporaryDirectory() as td:
 print(f"\n{'ALL GREEN' if not fails else 'FAILURES: ' + ', '.join(fails)}")
 sys.exit(0 if not fails else 1)
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_PHASE1TO4_PY_E030BC0AF0
+
+# deid/assets/deid-installer/app/scripts/tests/test_reversible_xlsx.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_reversible_xlsx.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_reversible_xlsx.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_REVERSIBLE_XLSX_PY_A7717D3B87'
+"""Excel 多工作表去識別化＋可看對照表＋還原（全合成資料）。
+用 subprocess 驗證，跟真的雙擊／CI 呼叫方式一致。執行：
+    python3 tests/test_reversible_xlsx.py
+"""
+from __future__ import annotations
+import sys as _sys
+for _st in (_sys.stdout, _sys.stderr):
+    if hasattr(_st, "reconfigure"):
+        try: _st.reconfigure(encoding="utf-8", errors="replace")
+        except Exception: pass
+
+import glob
+import os
+import subprocess
+import sys
+import tempfile
+
+import openpyxl
+
+SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LAUNCHER = os.path.join(SCRIPTS_DIR, "deid_launcher.py")
+RESTORE = os.path.join(SCRIPTS_DIR, "deid_restore.py")
+
+_NAMES = ("王小明", "陳美玲", "林志豪")
+_ORIGINALS = _NAMES + ("0912-345-678", "a.wang@example.com", "台北市信義區松仁路 100 號")
+
+fails = []
+
+
+def check(name, ok):
+    print(("PASS " if ok else "FAIL ") + name)
+    if not ok:
+        fails.append(name)
+
+
+def _env(home: str) -> dict:
+    env = dict(os.environ)
+    env["AIRLOCK_HOME"] = home
+    env["AIRLOCK_KEY_BACKEND"] = "file"
+    return env
+
+
+def _run(script, args, home) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, script, *args],
+                          capture_output=True, text=True, env=_env(home))
+
+
+def _make_book(path: str) -> None:
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "學員"
+    ws.append(["姓名", "手機", "Email", "地址", "出勤", "備註"])
+    ws.append(["王小明", "0912-345-678", "a.wang@example.com", "台北市信義區松仁路 100 號", 8,
+               "王小明請假兩次"])
+    ws.append(["陳美玲", "0922-111-222", "m.chen@example.com", "新北市板橋區文化路一段188巷5號",
+               10, "表現穩定"])
+    ws.append(["林志豪", "0933-444-555", "z.lin@example.com", "台中市西屯區台灣大道三段99號", 6,
+               "需追蹤，陳美玲是他的組長"])
+    ws2 = wb.create_sheet("繳費")
+    ws2.append(["姓名", "金額"])
+    ws2.append(["王小明", 3000])
+    ws2.append(["林志豪", 4500])
+    wb.create_sheet("空白")
+    wb.save(path)
+
+
+def _cells(path: str) -> dict[str, list[list]]:
+    wb = openpyxl.load_workbook(path)
+    return {ws.title: [list(r) for r in ws.iter_rows(values_only=True)] for ws in wb.worksheets}
+
+
+def _blob(cells: dict) -> str:
+    return "\n".join(str(v) for rows in cells.values() for r in rows for v in r)
+
+
+def _deid(tmp, extra=()):
+    src = os.path.join(tmp, "名單.xlsx")
+    _make_book(src)
+    out = os.path.join(tmp, "out")
+    r = _run(LAUNCHER, [src, "-o", out, *extra], os.path.join(tmp, "home"))
+    return r, out
+
+
+def test_xlsx_multi_sheet_output():
+    with tempfile.TemporaryDirectory() as tmp:
+        r, out = _deid(tmp)
+        clean = os.path.join(out, "名單_去識別化.xlsx")
+        check("xlsx:exit0", r.returncode == 0)
+        check("xlsx:output-is-xlsx", os.path.isfile(clean))
+        check("xlsx:no-csv-output", not os.path.exists(os.path.join(out, "名單_去識別化.csv")))
+        if not os.path.isfile(clean):
+            return
+        cells = _cells(clean)
+        check("xlsx:all-sheets-kept", list(cells) == ["學員", "繳費", "空白"])
+        blob = _blob(cells)
+        check("xlsx:no-originals", not [o for o in _ORIGINALS if o in blob])
+        s1, s2 = cells["學員"], cells["繳費"]
+        check("xlsx:header-kept", s1[0] == ["姓名", "手機", "Email", "地址", "出勤", "備註"])
+        check("xlsx:same-person-same-code-across-sheets",
+              s1[1][0] == s2[1][0] and s1[3][0] == s2[2][0] and s1[1][0].startswith("[人名"))
+        check("xlsx:numbers-stay-numbers", s1[1][4] == 8 and s2[1][1] == 3000)
+        check("xlsx:freetext-code-matches-column", s1[3][5] == f"需追蹤，{s1[2][0]}是他的組長")
+        report = open(os.path.join(out, "名單_去識別化_報告.txt"), encoding="utf-8").read()
+        check("xlsx:report-no-originals", not [o for o in _ORIGINALS if o in report])
+        check("xlsx:no-map-without-flag",
+              not glob.glob(os.path.join(tmp, "**", "*對照表*"), recursive=True))
+
+
+def test_with_map_writes_separate_map():
+    with tempfile.TemporaryDirectory() as tmp:
+        mapdir = os.path.join(tmp, "maps")
+        r, out = _deid(tmp, ["--with-map", "--map-dir", mapdir])
+        check("map:exit0", r.returncode == 0)
+        maps = glob.glob(os.path.join(mapdir, "對照表_勿上傳AI_*.xlsx"))
+        check("map:one-map-file", len(maps) == 1)
+        check("map:not-in-clean-folder", not glob.glob(os.path.join(out, "*對照表*")))
+        check("map:stdout-no-originals", not [o for o in _ORIGINALS if o in r.stdout + r.stderr])
+        if len(maps) != 1:
+            return
+        rows = _cells(maps[0])["對照表"]
+        check("map:header", rows[0][:3] == ["代號", "原始內容", "類型"])
+        pairs = {row[0]: row[1] for row in rows[1:]}
+        clean = _cells(os.path.join(out, "名單_去識別化.xlsx"))["學員"]
+        check("map:name-pairs", pairs.get(clean[1][0]) == "王小明"
+              and pairs.get(clean[2][0]) == "陳美玲")
+        check("map:phone-pair", pairs.get(clean[1][1]) == "0912-345-678")
+        check("map:codes-unique", len(pairs) == len(rows) - 1)
+
+
+def _restore_case(tmp):
+    """跑一次 --with-map，再造一份「AI 整理後」的新 Excel，回傳 (map 路徑, AI 檔, 代號)。"""
+    mapdir = os.path.join(tmp, "maps")
+    _deid(tmp, ["--with-map", "--map-dir", mapdir])
+    mp = glob.glob(os.path.join(mapdir, "對照表_勿上傳AI_*.xlsx"))[0]
+    clean = _cells(os.path.join(tmp, "out", "名單_去識別化.xlsx"))["學員"]
+    a, b, c = clean[1][0], clean[2][0], clean[3][0]
+    phone = clean[1][1]
+    inner_b = b.strip("[]")
+    ai = os.path.join(tmp, "AI整理.xlsx")
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "摘要"
+    ws.append(["學員", "出勤", "建議"])
+    ws.append([a, 8, f"{a} 請假兩次，請聯絡 {phone}"])
+    ws.append([f"【{inner_b}】", 10, "穩定"])        # AI 改用全形括號
+    ws.append([c, 6, f"組長是 {inner_b}"])            # AI 拿掉括號
+    ws.append(["[人名Z]", 0, "對照表裡沒有的代號"])
+    wb.create_sheet("統計").append(["總人數", 3])
+    wb.save(ai)
+    return mp, ai, (a, b, c)
+
+
+def test_restore_xlsx():
+    with tempfile.TemporaryDirectory() as tmp:
+        mp, ai, _ = _restore_case(tmp)
+        r = _run(RESTORE, [ai, "--map", mp], os.path.join(tmp, "home"))
+        out = os.path.join(tmp, "AI整理_還原.xlsx")
+        check("restore:exit0", r.returncode == 0)
+        check("restore:output", os.path.isfile(out))
+        check("restore:input-untouched", "王小明" not in _blob(_cells(ai)))
+        if not os.path.isfile(out):
+            return
+        cells = _cells(out)
+        s = cells["摘要"]
+        check("restore:name-cell", s[1][0] == "王小明")
+        check("restore:inline", s[1][2] == "王小明 請假兩次，請聯絡 0912-345-678")
+        check("restore:fullwidth-brackets", s[2][0] == "陳美玲")
+        check("restore:numbers-stay-numbers", s[1][1] == 8 and cells["統計"][0][1] == 3)
+        check("restore:bare-code-left-alone", s[3][2].startswith("組長是 人名"))
+        check("restore:unknown-code-left-alone", s[4][0] == "[人名Z]")
+        report = open(os.path.join(tmp, "AI整理_還原_報告.txt"), encoding="utf-8").read()
+        check("restore:report-no-originals", not [o for o in _ORIGINALS if o in report])
+        check("restore:report-flags-unknown", "[人名Z]" in report)
+        check("restore:report-flags-bare", "人名" in report and "沒有括號" in report)
+
+
+def test_restore_text_and_docx():
+    import docx
+    with tempfile.TemporaryDirectory() as tmp:
+        mp, _, (a, b, _c) = _restore_case(tmp)
+        md = os.path.join(tmp, "摘要.md")
+        with open(md, "w", encoding="utf-8") as f:
+            f.write(f"# 追蹤名單\n\n- {a}：請假兩次\n- {b}：穩定\n")
+        dx = os.path.join(tmp, "報告.docx")
+        d = docx.Document()
+        p = d.add_paragraph()
+        p.add_run(a[:3])          # 代號被拆在兩個 run 裡
+        p.add_run(a[3:] + " 需要追蹤")
+        t = d.add_table(rows=1, cols=1)
+        t.cell(0, 0).text = b
+        d.save(dx)
+        r = _run(RESTORE, [md, dx, "--map", mp], os.path.join(tmp, "home"))
+        check("restore-multi:exit0", r.returncode == 0)
+        md_out = os.path.join(tmp, "摘要_還原.md")
+        check("restore-md:names", os.path.isfile(md_out) and
+              "王小明：請假兩次" in open(md_out, encoding="utf-8").read())
+        dx_out = os.path.join(tmp, "報告_還原.docx")
+        if os.path.isfile(dx_out):
+            d2 = docx.Document(dx_out)
+            check("restore-docx:split-run", d2.paragraphs[0].text == "王小明 需要追蹤")
+            check("restore-docx:table", d2.tables[0].cell(0, 0).text == "陳美玲")
+        else:
+            check("restore-docx:output", False)
+
+
+def test_restore_map_dropped_with_files():
+    """拖檔時把 AI 的檔案跟對照表一起拖上去：檔名開頭是「對照表_勿上傳AI」的
+    那個自動當成對照表，不會被當成要還原的檔案。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        mp, ai, _ = _restore_case(tmp)
+        r = _run(RESTORE, [mp, ai], os.path.join(tmp, "home"))
+        check("restore-drop:exit0", r.returncode == 0)
+        check("restore-drop:restored", os.path.isfile(os.path.join(tmp, "AI整理_還原.xlsx")))
+        check("restore-drop:map-not-restored",
+              not glob.glob(os.path.join(tmp, "maps", "*_還原*")))
+        two = os.path.join(tmp, "maps", "對照表_勿上傳AI_另一份.xlsx")
+        import shutil
+        shutil.copy(mp, two)
+        r2 = _run(RESTORE, [mp, two, ai], os.path.join(tmp, "home"))
+        check("restore-drop:two-maps-refused", r2.returncode == 2)
+
+
+def test_restore_rejects_non_map():
+    with tempfile.TemporaryDirectory() as tmp:
+        bogus = os.path.join(tmp, "不是對照表.xlsx")
+        openpyxl.Workbook().save(bogus)
+        txt = os.path.join(tmp, "a.txt")
+        with open(txt, "w", encoding="utf-8") as f:
+            f.write("[人名A]")
+        r = _run(RESTORE, [txt, "--map", bogus], os.path.join(tmp, "home"))
+        check("restore-badmap:exit2", r.returncode == 2)
+        check("restore-badmap:no-output", not os.path.exists(os.path.join(tmp, "a_還原.txt")))
+        check("restore-badmap:no-traceback", "Traceback" not in r.stderr)
+
+
+# ---------------- 「去識別化」視窗：留對照表勾選框＋還原 ----------------
+
+def _pump(root, done, timeout=20.0):
+    import time as _time
+    deadline = _time.time() + timeout
+
+    def _check():
+        if done() or _time.time() >= deadline:
+            root.quit()
+            return
+        root.after(20, _check)
+
+    root.after(20, _check)
+    root.mainloop()
+    return done()
+
+
+def test_gui_keep_map_and_restore():
+    sys.path.insert(0, SCRIPTS_DIR)
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["AIRLOCK_HOME"] = os.path.join(tmp, "home")
+        os.environ["AIRLOCK_KEY_BACKEND"] = "file"
+        os.environ["DEID_MAP_DIR"] = os.path.join(tmp, "maps")
+        try:
+            import deid_gui
+            if not deid_gui.TK_AVAILABLE:
+                print("SKIP gui-map (tkinter unavailable)")
+                return
+            root = deid_gui.tk.Tk()
+            root.withdraw()
+            try:
+                w = deid_gui.DeidWindow(root)
+                check("gui-map:checked-by-default", w.keep_map_var.get() is True)
+
+                # 貼文字＋勾選：對照表存到 DEID_MAP_DIR，狀態列有路徑、沒有真名
+                res = w.run_on_text("王小明先生的電話 0912-345-678，陳美玲是他的組長。")
+                maps = glob.glob(os.path.join(tmp, "maps", "對照表_勿上傳AI_*.xlsx"))
+                check("gui-map:text-map-written", len(maps) == 1)
+                status = w.status_var.get()
+                check("gui-map:status-mentions-map", "對照表" in status)
+                check("gui-map:status-no-originals",
+                      not [o for o in ("王小明", "陳美玲", "0912-345-678") if o in status])
+                code = res.clean.split("先生")[0]
+
+                # 還原貼上的 AI 回答
+                w.input_text.delete("1.0", "end")
+                w.input_text.insert("1.0", f"建議：{code} 下週再聯絡一次。")
+                w.restore_text(maps[0])
+                out = w.output_text.get("1.0", "end-1c")
+                check("gui-restore:text", out == "建議：王小明 下週再聯絡一次。")
+                check("gui-restore:status-no-originals", "王小明" not in w.status_var.get())
+                w._on_copy()
+                check("gui-restore:copy-is-restored", root.clipboard_get() == out)
+
+                # 不勾：不留對照表
+                w.keep_map_var.set(False)
+                w.run_on_text("林志豪今天請假。")
+                check("gui-map:unchecked-no-new-map",
+                      len(glob.glob(os.path.join(tmp, "maps", "*.xlsx"))) == 1)
+
+                # 選檔案（一次多個）＋勾選：一份對照表、跨檔同代號
+                w.keep_map_var.set(True)
+                src = os.path.join(tmp, "名單.xlsx")
+                _make_book(src)
+                txt = os.path.join(tmp, "紀錄.txt")
+                with open(txt, "w", encoding="utf-8") as f:
+                    f.write("王小明先生今天出席。\n")
+                calls = []
+                deid_gui.filedialog.askopenfilenames = lambda **kw: (src, txt)
+                deid_gui.messagebox.showinfo = lambda t, m: calls.append(m)
+                deid_gui.messagebox.showwarning = lambda t, m: calls.append(m)
+                w._on_pick()
+                _pump(root, lambda: bool(calls))
+                maps = sorted(glob.glob(os.path.join(tmp, "maps", "*.xlsx")), key=os.path.getmtime)
+                check("gui-pick:map-written", len(maps) == 2)
+                check("gui-pick:message-no-originals", calls and "王小明" not in calls[0])
+                book = _cells(os.path.join(tmp, "名單_去識別化.xlsx"))["學員"]
+                note = open(os.path.join(tmp, "紀錄_去識別化.txt"), encoding="utf-8").read()
+                check("gui-pick:same-code-across-files", note.startswith(book[1][0]))
+
+                # 視窗的還原：檔案
+                outs = w._restore_files_sync([os.path.join(tmp, "名單_去識別化.xlsx")], maps[-1])
+                back = _cells(outs[0][0])["學員"]
+                check("gui-restore:file", back[1][0] == "王小明" and back[1][4] == 8)
+            finally:
+                root.destroy()
+        finally:
+            for k in ("AIRLOCK_HOME", "AIRLOCK_KEY_BACKEND", "DEID_MAP_DIR"):
+                os.environ.pop(k, None)
+
+
+def main() -> int:
+    test_xlsx_multi_sheet_output()
+    test_with_map_writes_separate_map()
+    test_restore_xlsx()
+    test_restore_text_and_docx()
+    test_restore_map_dropped_with_files()
+    test_restore_rejects_non_map()
+    test_gui_keep_map_and_restore()
+    print(f"\n{'ALL GREEN' if not fails else 'FAILURES: ' + ', '.join(fails)}")
+    return 0 if not fails else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_REVERSIBLE_XLSX_PY_A7717D3B87
 
 # deid/assets/deid-installer/app/scripts/tests/test_student.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_student.py")"
@@ -12095,41 +13222,51 @@ bSBOT1RFOiBkZWxpYmVyYXRlbHkgYSBnb3RvIChub3QgImlmIC4uLiAoIC4uLiApIikgLS0gYSBj
 YWxsIDp6aCB3aG9zZSBxdW90ZWQNCnJlbSBhcmcgY29udGFpbnMgbGl0ZXJhbCBwYXJlbnMsIG5l
 c3RlZCBpbnNpZGUgYSBwYXJlbnRoZXNpemVkIGlmLWJsb2NrLCBpcw0KcmVtIHRoZSBleGFjdCBj
 bWQuZXhlIHRyYXAgdGlja2V0Ni1maXggcmVtb3ZlZCBlbHNld2hlcmUgaW4gdGhpcyBwYWNrYWdl
-Lg0KaWYgIiV+MSI9PSIiIGdvdG8gbm9fZmlsZV9kcm9wcGVkDQpnb3RvIGxvb3ANCg0KOm5vX2Zp
-bGVfZHJvcHBlZA0KPj4iJUxPRyUiIGVjaG8gW2luZm9dIG5vIGZpbGUgZHJvcHBlZCAyPm51bA0K
-ZWNoby4NCmVjaG8gSE9XIFRPIFVTRTogZHJhZyBvbmUgb3IgbW9yZSBmaWxlcyBPTlRPIHRoaXMg
-aWNvbiBhbmQgcmVsZWFzZS4NCmVjaG8gVXNlIGRyYWctYW5kLWRyb3AuIERvdWJsZS1jbGljayBh
-bG9uZSBkb2VzIE5PVCBwYXNzIGEgZmlsZS4NCmVjaG8uDQpjYWxsIDp6aCAicHJpbnQobS5MQVVO
-Q0hFUl9QUkVTU19FTlRFUikiDQpwYXVzZQ0KZXhpdCAvYiAwDQoNCjpsb29wDQppZiAiJX4xIj09
-IiIgZ290byBkb25lDQpjYWxsIDpsb2dmICJbZmlsZV0iICIlfm54MSINCmVjaG8uDQplY2hvID09
-PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09
-PQ0KY2FsbCA6c2hvdyAiUHJvY2Vzc2luZyIgIiV+bngxIg0KZWNobyA9PT09PT09PT09PT09PT09
-PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0NCiIlUFklIiAiJUxB
-VU5DSEVSJSIgIiV+MSINCmlmIGVycm9ybGV2ZWwgMSAoDQogICAgY2FsbCA6bG9nZiAiW3JlZnVz
-ZWRdIiAiJX5ueDEiDQogICAgc2V0IC9hIEZBSUwrPTENCikgZWxzZSAoDQogICAgY2FsbCA6bG9n
-ZiAiW29rXSIgIiV+bngxIg0KICAgIHNldCAvYSBET05FKz0xDQopDQpzaGlmdA0KZ290byBsb29w
-DQoNCjpkb25lDQo+PiIlTE9HJSIgZWNobyBbZG9uZV0gRE9ORT0lRE9ORSUgRkFJTD0lRkFJTCUg
-Mj5udWwNCmVjaG8uDQplY2hvIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t
-LS0tLS0tLS0tLS0tLS0tLS0tLS0tLQ0KaWYgJUZBSUwlIGd0ciAwICgNCiAgICBlY2hvIERvbmUg
-JURPTkUlLCByZWZ1c2VkICVGQUlMJS4gU2VlIHRoZSBtZXNzYWdlcyBhYm92ZSBmb3Igd2h5Lg0K
-ICAgIGVjaG8gRGV0YWlsczogJUxPRyUNCikgZWxzZSAoDQogICAgZWNobyBBbGwgZG9uZSBeKCVE
-T05FJSBmaWxlXihzXileKS4NCikNCmVjaG8gVGhlIGNsZWFuIHZlcnNpb24gYW5kIHJlcG9ydCBh
-cmUgc2F2ZWQgTkVYVCBUTyB5b3VyIG9yaWdpbmFsIGZpbGUuDQpjYWxsIDp6aCAicHJpbnQobS5M
-QVVOQ0hFUl9ORVhUX1NURVApIg0KZWNobyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t
-LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0NCmVjaG8uDQpjYWxsIDp6aCAicHJpbnQobS5M
-QVVOQ0hFUl9QUkVTU19FTlRFUikiDQpwYXVzZQ0KaWYgJUZBSUwlIGd0ciAwICggZXhpdCAvYiAx
-ICkNCmV4aXQgL2IgMA0KDQpyZW0gLS0gc2FmZSBkaXNwbGF5IG9mICJsYWJlbDogbmFtZSIgKG5h
-bWUgbWF5IGNvbnRhaW4gJiBefCBePCBePikgLS0NCjpzaG93DQpzZXRsb2NhbCBFbmFibGVEZWxh
-eWVkRXhwYW5zaW9uDQpzZXQgImxhYmVsPSV+MSINCnNldCAibmFtZT0lfjIiDQplY2hvICFsYWJl
-bCE6ICFuYW1lIQ0KZW5kbG9jYWwNCmdvdG8gOmVvZg0KDQpyZW0gLS0gc2FmZSBsb2cgYXBwZW5k
-IChjYWxsZXIgcXVvdGVzIHRoZSBuYW1lOyBzYWZlIGV2ZW4gaW5zaWRlICgpIGJsb2NrcyAvIG5h
-bWVzIHdpdGggKSApIC0tDQo6bG9nZg0KPj4iJUxPRyUiIGVjaG8gJX4xICV+MiAyPm51bA0KZ290
-byA6ZW9mDQoNCnJlbSAtLSBzdHVkZW50LWZhY2luZyBDaGluZXNlLCBzb3VyY2VkIGZyb20gbGli
-L21lc3NhZ2VzX3poIChuZXZlciBhdXRob3JlZA0KcmVtIGhlcmUpOyBvbmx5IGNhbGxlZCBvbmNl
-IHRoZSB2ZW52ICglUFklKSBpcyBjb25maXJtZWQgdG8gZXhpc3QsIHNvIHRoaXMNCnJlbSBhbHdh
-eXMgaGFzIGEgd29ya2luZyBweXRob24gYmVoaW5kIGl0IC0tDQo6emgNCnNldGxvY2FsDQpzZXQg
-IlBZVEhPTlBBVEg9JURJUiVcYXBwXHNjcmlwdHMiDQoiJVBZJSIgLWMgImZyb20gbGliIGltcG9y
-dCBtZXNzYWdlc196aCBhcyBtOyAlfjEiIDI+bnVsDQplbmRsb2NhbA0KZ290byA6ZW9mDQo="""
+Lg0KaWYgIiV+MSI9PSIiIGdvdG8gbm9fZmlsZV9kcm9wcGVkDQoNCnJlbSB2MS4yOiBvbmUgaWNv
+biBmb3IgYm90aCBtb2RlcyAtLSBhc2sgd2hldGhlciB0byBrZWVwIGEgcmVhZGFibGUgbWFwcGlu
+Zw0KcmVtIC54bHN4IChkZWZhdWx0IHllcywgc2FtZSBhcyB0aGUgd2luZG93J3MgY2hlY2tib3gp
+LiBXaXRoIGEgbWFwcGluZyBmaWxlDQpyZW0gYWxsIGRyb3BwZWQgZmlsZXMgZ28gaW4gT05FIGNh
+bGwgc28gdGhleSBzaGFyZSBvbmUgc2V0IG9mIGNvZGVzLg0Kc2V0ICJBTlM9Ig0KY2FsbCA6emgg
+InByaW50KG0uTEFVTkNIRVJfQVNLX01BUCkiDQpzZXQgL3AgIkFOUz0+ICINCmlmIC9pICIlQU5T
+JSI9PSJuIiBnb3RvIGxvb3ANCmlmIC9pICIlQU5TJSI9PSJubyIgZ290byBsb29wDQo+PiIlTE9H
+JSIgZWNobyBbaW5mb10gd2l0aC1tYXAgMj5udWwNCiIlUFklIiAiJUxBVU5DSEVSJSIgLS13aXRo
+LW1hcCAlKg0Kc2V0ICJSQz0lRVJST1JMRVZFTCUiDQplY2hvLg0KY2FsbCA6emggInByaW50KG0u
+TEFVTkNIRVJfTkVYVF9TVEVQX1dJVEhfTUFQKSINCmVjaG8uDQpjYWxsIDp6aCAicHJpbnQobS5M
+QVVOQ0hFUl9QUkVTU19FTlRFUikiDQpwYXVzZQ0KZXhpdCAvYiAlUkMlDQoNCjpub19maWxlX2Ry
+b3BwZWQNCj4+IiVMT0clIiBlY2hvIFtpbmZvXSBubyBmaWxlIGRyb3BwZWQgMj5udWwNCmVjaG8u
+DQplY2hvIEhPVyBUTyBVU0U6IGRyYWcgb25lIG9yIG1vcmUgZmlsZXMgT05UTyB0aGlzIGljb24g
+YW5kIHJlbGVhc2UuDQplY2hvIFVzZSBkcmFnLWFuZC1kcm9wLiBEb3VibGUtY2xpY2sgYWxvbmUg
+ZG9lcyBOT1QgcGFzcyBhIGZpbGUuDQplY2hvLg0KY2FsbCA6emggInByaW50KG0uTEFVTkNIRVJf
+UFJFU1NfRU5URVIpIg0KcGF1c2UNCmV4aXQgL2IgMA0KDQo6bG9vcA0KaWYgIiV+MSI9PSIiIGdv
+dG8gZG9uZQ0KY2FsbCA6bG9nZiAiW2ZpbGVdIiAiJX5ueDEiDQplY2hvLg0KZWNobyA9PT09PT09
+PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0NCmNh
+bGwgOnNob3cgIlByb2Nlc3NpbmciICIlfm54MSINCmVjaG8gPT09PT09PT09PT09PT09PT09PT09
+PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09DQoiJVBZJSIgIiVMQVVOQ0hF
+UiUiICIlfjEiDQppZiBlcnJvcmxldmVsIDEgKA0KICAgIGNhbGwgOmxvZ2YgIltyZWZ1c2VkXSIg
+IiV+bngxIg0KICAgIHNldCAvYSBGQUlMKz0xDQopIGVsc2UgKA0KICAgIGNhbGwgOmxvZ2YgIltv
+a10iICIlfm54MSINCiAgICBzZXQgL2EgRE9ORSs9MQ0KKQ0Kc2hpZnQNCmdvdG8gbG9vcA0KDQo6
+ZG9uZQ0KPj4iJUxPRyUiIGVjaG8gW2RvbmVdIERPTkU9JURPTkUlIEZBSUw9JUZBSUwlIDI+bnVs
+DQplY2hvLg0KZWNobyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t
+LS0tLS0tLS0tLS0tLS0tLS0NCmlmICVGQUlMJSBndHIgMCAoDQogICAgZWNobyBEb25lICVET05F
+JSwgcmVmdXNlZCAlRkFJTCUuIFNlZSB0aGUgbWVzc2FnZXMgYWJvdmUgZm9yIHdoeS4NCiAgICBl
+Y2hvIERldGFpbHM6ICVMT0clDQopIGVsc2UgKA0KICAgIGVjaG8gQWxsIGRvbmUgXiglRE9ORSUg
+ZmlsZV4oc14pXikuDQopDQplY2hvIFRoZSBjbGVhbiB2ZXJzaW9uIGFuZCByZXBvcnQgYXJlIHNh
+dmVkIE5FWFQgVE8geW91ciBvcmlnaW5hbCBmaWxlLg0KY2FsbCA6emggInByaW50KG0uTEFVTkNI
+RVJfTkVYVF9TVEVQKSINCmVjaG8gLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t
+LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tDQplY2hvLg0KY2FsbCA6emggInByaW50KG0uTEFVTkNI
+RVJfUFJFU1NfRU5URVIpIg0KcGF1c2UNCmlmICVGQUlMJSBndHIgMCAoIGV4aXQgL2IgMSApDQpl
+eGl0IC9iIDANCg0KcmVtIC0tIHNhZmUgZGlzcGxheSBvZiAibGFiZWw6IG5hbWUiIChuYW1lIG1h
+eSBjb250YWluICYgXnwgXjwgXj4pIC0tDQo6c2hvdw0Kc2V0bG9jYWwgRW5hYmxlRGVsYXllZEV4
+cGFuc2lvbg0Kc2V0ICJsYWJlbD0lfjEiDQpzZXQgIm5hbWU9JX4yIg0KZWNobyAhbGFiZWwhOiAh
+bmFtZSENCmVuZGxvY2FsDQpnb3RvIDplb2YNCg0KcmVtIC0tIHNhZmUgbG9nIGFwcGVuZCAoY2Fs
+bGVyIHF1b3RlcyB0aGUgbmFtZTsgc2FmZSBldmVuIGluc2lkZSAoKSBibG9ja3MgLyBuYW1lcyB3
+aXRoICkgKSAtLQ0KOmxvZ2YNCj4+IiVMT0clIiBlY2hvICV+MSAlfjIgMj5udWwNCmdvdG8gOmVv
+Zg0KDQpyZW0gLS0gc3R1ZGVudC1mYWNpbmcgQ2hpbmVzZSwgc291cmNlZCBmcm9tIGxpYi9tZXNz
+YWdlc196aCAobmV2ZXIgYXV0aG9yZWQNCnJlbSBoZXJlKTsgb25seSBjYWxsZWQgb25jZSB0aGUg
+dmVudiAoJVBZJSkgaXMgY29uZmlybWVkIHRvIGV4aXN0LCBzbyB0aGlzDQpyZW0gYWx3YXlzIGhh
+cyBhIHdvcmtpbmcgcHl0aG9uIGJlaGluZCBpdCAtLQ0KOnpoDQpzZXRsb2NhbA0Kc2V0ICJQWVRI
+T05QQVRIPSVESVIlXGFwcFxzY3JpcHRzIg0KIiVQWSUiIC1jICJmcm9tIGxpYiBpbXBvcnQgbWVz
+c2FnZXNfemggYXMgbTsgJX4xIiAyPm51bA0KZW5kbG9jYWwNCmdvdG8gOmVvZg0K"""
 Path(sys.argv[1]).write_bytes(base64.b64decode(payload))
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_ASSETS_DEID_BAT_C5F7447BC4
 chmod +x "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/assets/deid.bat"
@@ -12175,6 +13312,12 @@ if [ -z "$f" ]; then
     exit 1
 fi
 
+# v1.2: one icon for both modes -- ask whether to keep a readable mapping .xlsx
+# (default yes, same as the window's checkbox). Answer "n" for no mapping file.
+read -r -p "$(zh "print(m.LAUNCHER_ASK_MAP)")" ans
+MAPFLAG="--with-map"
+case "$ans" in n|N|no|NO|No) MAPFLAG="" ;; esac
+
 echo ""
 zh "print(m.GUI_STATUS_RUNNING)"
 # Terminal escapes each dropped path into a valid shell word (multiple files
@@ -12182,10 +13325,10 @@ zh "print(m.GUI_STATUS_RUNNING)"
 # splitting / unescaping yields the one-or-more real paths. deid_launcher.py
 # prints every result line itself (messages_zh DONE_ALL / DONE_WITH_FAIL /
 # REFUSED_*), so this launcher deliberately adds no result prose of its own.
-eval "\"$PY\" \"$LAUNCHER\" $f"
+eval "\"$PY\" \"$LAUNCHER\" $MAPFLAG $f"
 rc=$?
 echo ""
-zh "print(m.LAUNCHER_NEXT_STEP)"
+if [ -n "$MAPFLAG" ]; then zh "print(m.LAUNCHER_NEXT_STEP_WITH_MAP)"; else zh "print(m.LAUNCHER_NEXT_STEP)"; fi
 echo ""
 read -r -p "$(zh "print(m.LAUNCHER_PRESS_ENTER)")" _
 exit "$rc"
@@ -12220,6 +13363,84 @@ exit 0
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_ASSETS_DEID_GUI_COMMAND_73477D1488
 chmod +x "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/assets/deid_gui.command"
 
+# deid/assets/deid-installer/assets/deid_restore.bat
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/assets/deid_restore.bat")"
+python3 - "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/assets/deid_restore.bat" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_ASSETS_DEID_RESTORE_BAT_D70E496E28'
+import base64
+from pathlib import Path
+import sys
+payload = """QGVjaG8gb2ZmDQpjaGNwIDY1MDAxID5udWwgMj5udWwNCnNldGxvY2FsIEVuYWJsZUV4dGVuc2lv
+bnMNCnRpdGxlIGRlaWQgLSByZXN0b3JlIChkcmFnIEFJIGZpbGUgKyBtYXBwaW5nIGZpbGUgaGVy
+ZSkNCg0KcmVtIEFTQ0lJLU9OTFkgb24gcHVycG9zZSAoc2FtZSBydWxlIGFzIGRlaWQuYmF0KS4g
+Q2hpbmVzZSBvdXRwdXQgY29tZXMgZnJvbQ0KcmVtIGRlaWRfcmVzdG9yZS5weSAvIGxpYi5tZXNz
+YWdlc196aCBvbmx5Lg0KcmVtIERyYWcgdGhlIEFJJ3Mgb3V0cHV0IGZpbGUocykgQU5EIHRoZSBt
+YXBwaW5nIC54bHN4IG9udG8gdGhpcyBpY29uIHRvZ2V0aGVyOw0KcmVtIGRlaWRfcmVzdG9yZS5w
+eSByZWNvZ25pc2VzIHRoZSBtYXBwaW5nIGZpbGUgYnkgaXRzIGZpbGUtbmFtZSBwcmVmaXguDQpz
+ZXQgIlBZVEhPTlVURjg9MSINCnNldCAiUFlUSE9OSU9FTkNPRElORz11dGYtOCINCg0Kc2V0ICJE
+SVI9JVVTRVJQUk9GSUxFJVwuZGVpZCINCnNldCAiUFk9JURJUiVcdmVudlxTY3JpcHRzXHB5dGhv
+bi5leGUiDQpzZXQgIlJFU1RPUkU9JURJUiVcYXBwXHNjcmlwdHNcZGVpZF9yZXN0b3JlLnB5Ig0K
+DQppZiBub3QgZXhpc3QgIiVQWSUiIGdvdG8gZW5naW5lX21pc3NpbmcNCmlmICIlfjEiPT0iIiBn
+b3RvIG5vX2ZpbGVfZHJvcHBlZA0KDQoiJVBZJSIgIiVSRVNUT1JFJSIgJSoNCnNldCAiUkM9JUVS
+Uk9STEVWRUwlIg0KZWNoby4NCmNhbGwgOnpoICJwcmludChtLkxBVU5DSEVSX1BSRVNTX0VOVEVS
+KSINCnBhdXNlDQpleGl0IC9iICVSQyUNCg0KOmVuZ2luZV9taXNzaW5nDQplY2hvLg0KZWNobyBF
+bmdpbmUgbm90IGZvdW5kIGF0OiAlRElSJQ0KZWNobyBQbGVhc2UgcnVuIGluc3RhbGwuYmF0IG9u
+Y2UgZmlyc3QsIHRoZW4gdXNlIHRoaXMgbGF1bmNoZXIuDQplY2hvLg0KcGF1c2UNCmV4aXQgL2Ig
+MQ0KDQo6bm9fZmlsZV9kcm9wcGVkDQplY2hvLg0KY2FsbCA6emggInByaW50KG0uUkVTVE9SRV9E
+UkFHX0ZJTEVTKSINCmVjaG8uDQpjYWxsIDp6aCAicHJpbnQobS5MQVVOQ0hFUl9QUkVTU19FTlRF
+UikiDQpwYXVzZQ0KZXhpdCAvYiAwDQoNCjp6aA0Kc2V0bG9jYWwNCnNldCAiUFlUSE9OUEFUSD0l
+RElSJVxhcHBcc2NyaXB0cyINCiIlUFklIiAtYyAiZnJvbSBsaWIgaW1wb3J0IG1lc3NhZ2VzX3po
+IGFzIG07ICV+MSIgMj5udWwNCmVuZGxvY2FsDQpnb3RvIDplb2YNCg=="""
+Path(sys.argv[1]).write_bytes(base64.b64decode(payload))
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_ASSETS_DEID_RESTORE_BAT_D70E496E28
+
+# deid/assets/deid-installer/assets/deid_restore.command
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/assets/deid_restore.command")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/assets/deid_restore.command" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_ASSETS_DEID_RESTORE_COMMAND_850BE62D49'
+#!/bin/bash
+# deid restore launcher (macOS). Double-click me, drag the AI's output file(s)
+# AND the mapping .xlsx file into the window together, press Enter.
+# deid_restore.py tells the mapping file apart by its file-name prefix.
+#
+# ASCII-only prose in this file on purpose (same rule as deid.command): every
+# student-facing Chinese sentence comes from lib/messages_zh via zh().
+DIR="$HOME/.deid"
+PY="$DIR/venv/bin/python3"
+RESTORE="$DIR/app/scripts/deid_restore.py"
+
+if [ ! -x "$PY" ] || [ ! -f "$RESTORE" ]; then
+    echo "Engine not found at: $DIR"
+    echo "Please run install.sh from the installer package once, then use this icon."
+    read -r -p "Press Enter to close..." _
+    exit 1
+fi
+
+zh() {
+    PYTHONPATH="$DIR/app/scripts" "$PY" -c "from lib import messages_zh as m; $1" 2>/dev/null || true
+}
+
+echo "============================================================"
+zh "print(' ' + m.GUI_TITLE)"
+echo "============================================================"
+zh "print(m.RESTORE_DRAG_FILES)"
+read -r -e f
+
+f="${f# }"; f="${f% }"
+if [ -z "$f" ]; then
+    zh "print(m.RESTORE_NO_MAP)"
+    read -r -p "$(zh "print(m.LAUNCHER_PRESS_ENTER)")" _
+    exit 1
+fi
+
+echo ""
+# Terminal escapes each dropped path into one shell word (see deid.command).
+eval "\"$PY\" \"$RESTORE\" $f"
+rc=$?
+echo ""
+read -r -p "$(zh "print(m.LAUNCHER_PRESS_ENTER)")" _
+exit "$rc"
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_ASSETS_DEID_RESTORE_COMMAND_850BE62D49
+chmod +x "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/assets/deid_restore.command"
+
 # deid/assets/deid-installer/assets/place_desktop_launcher.ps1
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/assets/place_desktop_launcher.ps1")"
 cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/assets/place_desktop_launcher.ps1" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_ASSETS_PLACE_DESKTOP_LAUNCHER_PS1_F95472C6B9'
@@ -12232,7 +13453,7 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/assets/place_desktop_laun
 # desktop file names below correctly.
 # ASCII-only prose on purpose: student-facing Chinese belongs in
 # lib/messages_zh, not in installer scripts. The Chinese strings below are
-# desktop FILE NAMES (they must match messages_zh INSTALL_DONE), not prose.
+# desktop FILE NAMES (they must match messages_zh INSTALL_DONE_GUI / INSTALL_DONE_NO_GUI), not prose.
 param(
     [string]$InstallDir = (Join-Path $env:USERPROFILE '.deid'),
     [string]$TkOk = '0'
@@ -12260,9 +13481,23 @@ function Place-Launcher {
 }
 
 try {
-    Place-Launcher -SrcName 'deid.bat' -DestName '🔒 拖檔去識別化.bat'
+    # v1.2: one icon named 去識別化. Remove the older drag icon placed by
+    # previous installs (only when it is our launcher).
+    $desktopDir = [Environment]::GetFolderPath('Desktop')
+    foreach ($old in @('🔒 拖檔去識別化.bat', '🔒 拖檔去識別化.lnk')) {
+        $p = Join-Path $desktopDir $old
+        if ((Test-Path -LiteralPath $p) -and ((Get-Content -LiteralPath $p -Raw -ErrorAction SilentlyContinue) -match 'deid_launcher|deid\.bat')) {
+            Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+            Write-Host "   removed old desktop icon: $old"
+        }
+    }
     if ($tkOk) {
+        # The window has the keep-mapping checkbox and a restore button.
         Place-Launcher -SrcName 'deid_gui.bat' -DestName '去識別化.bat'
+    } else {
+        # No Tk: drag-onto version (asks about the mapping file) + restore icon.
+        Place-Launcher -SrcName 'deid.bat' -DestName '去識別化.bat'
+        Place-Launcher -SrcName 'deid_restore.bat' -DestName '還原.bat'
     }
 } catch {
     Write-Host "   (desktop icon was not placed; this does not stop the tool: $($_.Exception.Message))"
