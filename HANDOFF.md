@@ -22,9 +22,7 @@
 
 ## Next action
 
-1. 看 10/4 08:00 一次性排程 `item34-resume-check-20261004` 的回報；當天每週更新 Item 34 已成功，預期無事。
-2. 決定 `claude_installation`、`antigravity_installation` 文件裡指向本 repo 的連結要不要改（repo 改私人後外人打不開）。
-3. 做影片前先用小樣本驗證 FFmpeg 9 的字幕燒錄、`loudnorm` 與 `sidechaincompress`。
+目前沒有待追蹤的下一步（2026-10-04 Arry 決定 Item 34 排程回報、installation repo 連結、FFmpeg 9 驗證三項都不再追蹤）。
 
 ## Blockers
 
