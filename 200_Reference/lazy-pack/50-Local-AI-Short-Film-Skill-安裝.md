@@ -1,6 +1,6 @@
-# 50-Shanshiba Workflow 本機 AI 短片 Skill 安裝
+# 50-Local AI Short Film Skill 安裝
 
-> 2026-10-09 建立。把 YouTube 頻道「山獅霸的多重宇宙」公開的全本地 AI 短片工作流（三個依硬體分版的 GitHub repo）包成 Codex／Claude／AntiGravity 三 Agent 共用的 `shanshiba-workflow` skill。
+> 2026-10-09 建立。把一套公開的全本地 AI 短片工作流（作者依硬體分成三個 GitHub repo，出處見〈授權〉）包成 Codex／Claude／AntiGravity 三 Agent 共用的 `local-ai-short-film` skill。
 > 安裝前一定先量這台電腦的 GPU、VRAM、RAM、硬碟，再決定裝哪一版、能不能跑。skill 本身預設以最高規格（32GB VRAM＋64GB RAM）為參考版本。
 
 ## 這個 Item 解決什麼
@@ -14,8 +14,8 @@
 
 本 Item 安裝兩樣東西：
 
-- **`shanshiba-workflow` skill**（寫入 `{{SYNC_ROOT}}/skills/shanshiba-workflow`）：一支跨平台的 `shanshiba_setup.py`（`detect`／`install`／`status`／`record-runtime`／`groq-pick`）、Groq 優先的挑音聽寫 `groq_pick.py`、三 Agent adapter，以及四份改寫過的參考文件（硬體分級、Windows runtime 安裝、做片流程與全域規則接法、授權）。
-- **對應版本的上游副本**（由 `install` 從 GitHub clone 到每台機器的 `SHANSHIBA_HOME`）：上游的程式、文件、模型下載清單、音效與兩份子技能，之後重跑 `install` 會 fast-forward 更新。
+- **`local-ai-short-film` skill**（寫入 `{{SYNC_ROOT}}/skills/local-ai-short-film`）：一支跨平台的 `local_film_setup.py`（`detect`／`install`／`status`／`record-runtime`／`groq-pick`）、Groq 優先的挑音聽寫 `groq_pick.py`、三 Agent adapter，以及四份改寫過的參考文件（硬體分級、Windows runtime 安裝、做片流程與全域規則接法、授權）。
+- **對應版本的上游副本**（由 `install` 從 GitHub clone 到每台機器的 `LOCAL_AI_FILM_HOME`）：上游的程式、文件、模型下載清單、音效與兩份子技能，之後重跑 `install` 會 fast-forward 更新。
 
 skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可用；上游副本、模型與 Python 環境是每台機器自己的，不放雲端硬碟。
 
@@ -33,49 +33,50 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
 ## 前置條件
 
 - 已完成 README 設定表，知道 `{{SYNC_ROOT}}`。
-- Python 3.9 以上（只為了跑 `shanshiba_setup.py`；上游 runtime 另有自己的 Python 需求）。
+- Python 3.9 以上（只為了跑 `local_film_setup.py`；上游 runtime 另有自己的 Python 需求）。
 - Git。沒有的話：Windows `winget install --id Git.Git -e`；macOS `xcode-select --install`。
 - 能連 github.com。
 - 要在這台跑 runtime 時，另外需要：Windows 11、NVIDIA 顯卡至少 16GB VRAM、記憶體至少 32GB、C 槽可用 250GB 以上（NVMe SSD）。
 
 ## 安裝方式（共用步驟）
 
-1. 複製文末「內建 Skill 完整安裝內容」整段腳本執行，把 `video-tool-evaluation` 與 `shanshiba-workflow` 寫入 `{{SYNC_ROOT}}/skills/`。
+1. 複製文末「內建 Skill 完整安裝內容」整段腳本執行，把 `video-tool-evaluation` 與 `local-ai-short-film` 寫入 `{{SYNC_ROOT}}/skills/`。
 2. 先只看硬體判斷，不寫任何東西：
 
    ```bash
-   python3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" detect
+   python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" detect
    ```
 
 3. 看會選哪一版、裝在哪：
 
    ```bash
-   python3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" install --dry-run
+   python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" install --dry-run
    ```
 
 4. 正式安裝（clone 對應版本、寫 `install-state.json`）：
 
    ```bash
-   python3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" install
+   python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" install
    ```
 
    Windows 把 `python3` 換成 `py -3`。最後一行固定是 `RESULT mode=<模式> tier=<版本> commit=<短 hash>`。
 
 5. 開新的 Agent 對話或重啟 App，讓 skill 生效。
 
-上游副本預設位置：Windows `C:\AI\shanshiba`、macOS／Linux `$AGENT_DATA_HOME/shanshiba-workflow`（沒有設定 `AGENT_DATA_HOME` 時是 `~/.local/share/agent-tools/shanshiba-workflow`）。要放別處就設環境變數 `SHANSHIBA_HOME` 或加 `--home`。
+上游副本預設位置：Windows `C:\AI\local-ai-film`、macOS／Linux `$AGENT_DATA_HOME/local-ai-short-film`（沒有設定 `AGENT_DATA_HOME` 時是 `~/.local/share/agent-tools/local-ai-short-film`）。要放別處就設環境變數 `LOCAL_AI_FILM_HOME` 或加 `--home`。
 
 ### 硬體怎麼判斷
 
 | 這台電腦 | 選用版本 | 模式 |
 | :-- | :-- | :-- |
-| Windows＋NVIDIA，VRAM ≥30GB、RAM ≥60GB | `shanshiba-workflow-32gvram-64gram` | runtime 可安裝 |
-| Windows＋NVIDIA，VRAM ≥15GB、RAM ≥60GB | `shanshiba-workflow-16gvram-64gram` | runtime 可安裝 |
-| Windows＋NVIDIA，VRAM ≥15GB、RAM ≥30GB | `shanshiba-workflow-16gvram-32gram` | runtime 可安裝 |
-| macOS、Linux、沒有 NVIDIA、低於上表，或 C 槽不到 250GB | `shanshiba-workflow-32gvram-64gram` | 參考副本，不裝 runtime |
+| Windows＋NVIDIA，VRAM ≥30GB、RAM ≥60GB | `32gvram-64gram` | runtime 可安裝 |
+| Windows＋NVIDIA，VRAM ≥15GB、RAM ≥60GB | `16gvram-64gram` | runtime 可安裝 |
+| Windows＋NVIDIA，VRAM ≥15GB、RAM ≥30GB | `16gvram-32gram` | runtime 可安裝 |
+| macOS、Linux、沒有 NVIDIA、低於上表，或 C 槽不到 250GB | `32gvram-64gram` | 參考副本，不裝 runtime |
 
 - 32GB 顯卡但記憶體不到 64GB，會落到 `16gvram-32gram`，記憶體規則照它走。
 - 硬體不夠時預設裝最高規格的參考副本，方便之後在其他電腦使用；也可以用 `--tier` 指定。指定超過硬體的版本時，只會裝成參考副本。
+- 版本代號對應上游的三個 repo，完整名稱見〈整合報告〉。
 - 三個版本的程式與模型完全相同，差在 ComfyUI 啟動參數（16GB 版加 `--reserve-vram 1.5`）與使用規則。
 
 ### Windows runtime 安裝（只在 `mode=runtime-eligible` 時）
@@ -85,15 +86,15 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
 3. 上游 `setup\smoke_test.py` 的輸出存檔，看到 `ALL OK` 後記錄：
 
    ```bat
-   py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" record-runtime --smoke-log C:\AI\shanshiba\smoke.log
+   py -3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" record-runtime --smoke-log C:\AI\local-ai-film\smoke.log
    ```
 
    輸出含 `FAIL` 或沒有 `ALL OK` 時，腳本會拒絕記錄。
 4. 把挑配音候選的聽寫換成 Groq 優先（原版另存，隨時可還原）：
 
    ```bat
-   py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" groq-pick --enable
-   py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" groq-pick --status
+   py -3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" groq-pick --enable
+   py -3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" groq-pick --status
    ```
 
    Groq 金鑰放環境變數 `GROQ_API_KEY` 或 `%USERPROFILE%\.codex\secrets\groq_api_key`；沒有金鑰也能跑，只是全部改用本機。要回到上游原版就 `groq-pick --disable`。
@@ -104,17 +105,17 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
 ## 安裝後的驗證
 
 ```bash
-python3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" status
+python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" status
 ```
 
 預期：顯示版本、模式、安裝時間、上游副本 commit，以及「上游狀態：已是最新」（或提示上游有新 commit）。
 
-再到 Agent 對話試：「用 `$shanshiba-workflow` 檢查這台電腦能不能跑」。Agent 應該先執行 `detect`，依結果說明這台是參考副本還是可以安裝 runtime，不會直接開始下載模型。
+再到 Agent 對話試：「用 `$local-ai-short-film` 檢查這台電腦能不能跑」。Agent 應該先執行 `detect`，依結果說明這台是參考副本還是可以安裝 runtime，不會直接開始下載模型。
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都執行同一支 `shanshiba_setup.py`。做片時讀上游副本裡的 `docs/` 與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
-- Codex adapter：sandbox 要能寫 `SHANSHIBA_HOME`、`C:\AI\tools`，並連 github.com 與 api.groq.com；Windows 上長時間 GPU 工作用背景執行，並自己確認 ComfyUI 佇列真的在跑。
+- 共用步驟：三個 Agent 都執行同一支 `local_film_setup.py`。做片時讀上游副本裡的 `docs/` 與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
+- Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`，並連 github.com 與 api.groq.com；Windows 上長時間 GPU 工作用背景執行，並自己確認 ComfyUI 佇列真的在跑。
 - Claude adapter：用 Bash 執行。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`；子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行，同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。
 - Fallback：Agent 不能執行 shell 時，使用者自己在終端機跑上面的指令，把輸出貼回對話。
@@ -139,7 +140,7 @@ python3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" sta
 | 上游內容 | 本 Item 怎麼處理 |
 | :-- | :-- |
 | `AGENT_SETUP.md` 安裝步驟 | 不重抄。skill 只寫關卡、順序與易錯處，實際指令每次讀上游副本當下的版本 |
-| `setup/detect_hardware.py`（只能在 Windows 跑） | 用同樣的門檻重寫成跨平台的 `shanshiba_setup.py detect`，多判斷作業系統、硬碟空間、`nvidia-smi` 與工具是否齊備 |
+| `setup/detect_hardware.py`（只能在 Windows 跑） | 用同樣的門檻重寫成跨平台的 `local_film_setup.py detect`，多判斷作業系統、硬碟空間、`nvidia-smi` 與工具是否齊備 |
 | 「硬體不夠就不要安裝」 | 改成「參考副本」模式：skill 照裝、副本照 clone、不裝 runtime，換電腦重跑即可 |
 | `docs/hardware.md` 三版數字 | 改寫成 `references/hardware-tiers.md` 的比較表 |
 | README 的十條經驗與 `docs/02` 流程 | 改寫成 `references/production-flow.md`，加上三個人工關卡與交付前檢查 |
@@ -150,7 +151,7 @@ python3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" sta
 
 ### 與本套設定既有規則的接法
 
-- **影片工具評估**：共用 `video-tool-evaluation` 的 catalog 新增 `gen-shanshiba-local` 一列（route 從 53 個變成 54 個），驗證腳本與範例同步更新。以後規劃任何新影片，都會被要求評估要不要用這條本機生成路線。
+- **影片工具評估**：共用 `video-tool-evaluation` 的 catalog 新增 `gen-local-ai-film` 一列（route 從 53 個變成 54 個），驗證腳本與範例同步更新。以後規劃任何新影片，都會被要求評估要不要用這條本機生成路線。
 - **角色台詞配音**：照上游用 Breeze TTS 2 設計角色聲音、BreezyVoice 念台詞。這屬於全域語音規則中的「聲音設計」，要求做這支片就算明確要求；每個角色的聲音描述要寫明性別與年齡，沒寫先問。
 - **真人聲音**：不拿真人錄音當 BreezyVoice 參考音。使用者本人的聲音走全域克隆路線 `voice-reply --breeze-profile <name>`，再把產出的 wav 換進該句台詞；這個替換上游沒驗證過，第一次先拿一鏡試。
 - **旁白**：非角色的旁白走 `voice-reply` 一般男女聲路線。
@@ -173,20 +174,20 @@ Groq 優先挑音用一個仿上游結構的假工具資料夾測試：`groq-pic
 
 ## 授權
 
-- `shanshiba_setup.py` 與 skill 結構：本 LazyPack 作者撰寫。
+- `local_film_setup.py` 與 skill 結構：本 LazyPack 作者撰寫。
 - skill 的說明文字改寫自 YouTube 頻道「山獅霸的多重宇宙」放在 GitHub 的 shanshiba-workflow 三個 repo（帳號頁 <https://github.com/mathruffian-dot>）。那些文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，授權連結 <https://creativecommons.org/licenses/by-nc/4.0/>）；本 skill 已改寫、重組並加入三 Agent 與硬體判斷，同樣只限非商業使用。
 - 上游程式碼 MIT；模型與第三方工具各有授權，安裝時從官方來源下載，下載者自行同意。重點整理在 skill 的 `references/licenses-and-limits.md`。
 
 ## 移除
 
-- skill：把 `{{SYNC_ROOT}}/skills/shanshiba-workflow` 移到垃圾桶。
-- 上游副本與狀態檔：把 `SHANSHIBA_HOME`（見〈安裝方式〉的預設位置）移到垃圾桶。
+- skill：把 `{{SYNC_ROOT}}/skills/local-ai-short-film` 移到垃圾桶。
+- 上游副本與狀態檔：把 `LOCAL_AI_FILM_HOME`（見〈安裝方式〉的預設位置）移到垃圾桶。
 - Windows runtime：照上游 `docs/06_安裝.md` 的資料夾慣例，`C:\AI` 底下的 `H3`、`Voice`、`BreezeTTS`、`BreezyVoice`、`tools` 是 runtime 與模型，要移除時一併處理。
 
 ## 踩坑修正
 
-- **上游偵測腳本在 Mac 直接出錯**：它用了只有 Windows 才有的 `ctypes.windll`。改用 `shanshiba_setup.py detect`，三種作業系統都能跑。
-- **既有資料夾不會被覆蓋**：`SHANSHIBA_HOME` 裡同名資料夾不是這個 repo 的 git clone、origin 不符，或 `git pull --ff-only` 失敗時，腳本印出 `STOP：` 並停下，不強制覆蓋。
+- **上游偵測腳本在 Mac 直接出錯**：它用了只有 Windows 才有的 `ctypes.windll`。改用 `local_film_setup.py detect`，三種作業系統都能跑。
+- **既有資料夾不會被覆蓋**：`LOCAL_AI_FILM_HOME` 裡同名資料夾不是這個 repo 的 git clone、origin 不符，或 `git pull --ff-only` 失敗時，腳本印出 `STOP：` 並停下，不強制覆蓋。
 - **Groq 回 HTTP 403（Cloudflare 錯誤 1010）**：Python 內建 `urllib` 的預設 User-Agent 會被 Groq 前面的 Cloudflare 擋掉，金鑰正確也一樣。`groq_pick.py` 已自帶 User-Agent。
 - **上游更新後 Groq 版被蓋回原版**：重新複製上游 `tools\` 會換回原版挑音程式，重跑 `groq-pick --enable` 即可。
 - **macOS 的「可用記憶體」只是估計**：由 `vm_stat` 的 free、inactive、speculative 頁數加總，用來提醒常駐程式佔用，不影響版本判斷。
@@ -195,7 +196,7 @@ Groq 優先挑音用一個仿上游結構的假工具資料夾測試：`groq-pic
 
 ## 內建 Skill 完整安裝內容
 
-本節是自含式安裝區塊。這個序號項目會安裝：`video-tool-evaluation`、`shanshiba-workflow`。
+本節是自含式安裝區塊。這個序號項目會安裝：`video-tool-evaluation`、`local-ai-short-film`。
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
@@ -388,7 +389,7 @@ upload package. The speaker's original human voice is retained.
 | planning-video-spec-builder | Video Spec Builder | not-needed | No new shot design or animated storyboard is needed for a straightforward talking-head edit. | Invoke VideoSpec only if new scenes, complex motion, or shot-level redesign is added. |
 | route-website-to-hyperframes | Website to HyperFrames | not-needed | No website is a source of brand evidence, messaging, or captured media for this recording. | If a product site becomes a required visual source, capture it only after URL and reuse scope are approved. |
 | route-remotion-to-hyperframes | Remotion to HyperFrames | not-needed | The project contains video footage rather than a Remotion source-code composition. | Use the migration skill only after explicit Remotion source translation is requested. |
-| gen-shanshiba-local | shanshiba-workflow local generative film | not-needed | Every shot already exists as recorded footage, so no scene has to be generated by MiniMax H3. | Re-evaluate only if the user asks for new generated shots and `shanshiba_setup.py status` reports an installed runtime; otherwise keep editing the footage. |
+| gen-local-ai-film | local-ai-short-film local generative film | not-needed | Every shot already exists as recorded footage, so no scene has to be generated by MiniMax H3. | Re-evaluate only if the user asks for new generated shots and `local_film_setup.py status` reports an installed runtime; otherwise keep editing the footage. |
 | asset-user-provided | Existing recording and brand assets | selected | The source video, approved logo, vocabulary, and BGM are the authoritative production inputs. | Keep originals unchanged, work from local copies, and verify every referenced path before packaging. |
 | asset-image-generator | Shared Image Generator | fallback | A generated cover background may help only if no suitable source frame can support the chosen title. | Do not generate before cover direction is approved; use the active Agent adapter and disclose limitations. |
 | asset-pexels | Pexels photo and video search | not-needed | The talking-head package does not require B-roll, and stock media would add attribution and editorial review. | If B-roll is later requested, check key and quota, present a manifest, and download only selected originals. |
@@ -459,7 +460,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `planning-video-spec-builder` | Use `video-spec-builder` when shot-level requirements, capabilities, or storyboard decisions need deeper clarification. |
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
-| `gen-shanshiba-local` | Use `shanshiba-workflow` for a fully local generative 16:9 AI short drama (local Qwen first frames, BreezyVoice dialogue, MiniMax H3 video, Music 3 score) only when `shanshiba_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a fully local generative 16:9 AI short drama (local Qwen first frames, BreezyVoice dialogue, MiniMax H3 video, Music 3 score) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
 
@@ -580,7 +581,7 @@ REQUIRED_ROUTE_IDS = (
     "planning-video-spec-builder",
     "route-website-to-hyperframes",
     "route-remotion-to-hyperframes",
-    "gen-shanshiba-local",
+    "gen-local-ai-film",
     "asset-user-provided",
     "asset-image-generator",
     "asset-pexels",
@@ -773,23 +774,23 @@ AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_SCRIPTS_VALIDATE_TOOL_EVALUATION_PY_4DEA476
 
 test -f "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" && echo "video-tool-evaluation installed for Codex, Claude, and AntiGravity"
 
-# ---- shanshiba-workflow ----
-mkdir -p "{{SYNC_ROOT}}/skills/shanshiba-workflow"
-# shanshiba-workflow/SKILL.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/shanshiba-workflow/SKILL.md")"
-cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/SKILL.md" <<'AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_SKILL_MD_0E95F5A366'
+# ---- local-ai-short-film ----
+mkdir -p "{{SYNC_ROOT}}/skills/local-ai-short-film"
+# local-ai-short-film/SKILL.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/SKILL.md")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/SKILL.md" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SKILL_MD_0E95F5A366'
 ---
-name: shanshiba-workflow
-description: "觸發：山獅霸工作流、本機 AI 短劇或短片、MiniMax H3、ComfyUI 做影片。先測 VRAM／RAM 再選版本安裝。"
+name: local-ai-short-film
+description: "觸發：本機 AI 短劇或短片、MiniMax H3、ComfyUI 做影片。先測 VRAM／RAM 再選版本安裝。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應版本的本機 AI 短片工作流"
-  version: "0.2.0"
+  version: "0.3.0"
   last-updated: "2026-10-09"
 ---
 
-# 山獅霸本機 AI 短片工作流
+# 本機 AI 短片工作流
 
-把「山獅霸的多重宇宙」公開的全本地短片工作流接進三個 Agent：16:9、1–3 分鐘的 AI 短劇，從劇本、角色定妝照、首幀、台灣腔配音、MiniMax H3 影片、配樂、放大、剪接到自審。影像、聲音、音樂都在本機 GPU 上算，人只在劇本、首幀、成片三關驗收。
+把一套公開的全本地短片工作流（出處見〈授權〉）接進三個 Agent：16:9、1–3 分鐘的 AI 短劇，從劇本、角色定妝照、首幀、台灣腔配音、MiniMax H3 影片、配樂、放大、剪接到自審。影像、聲音、音樂都在本機 GPU 上算，人只在劇本、首幀、成片三關驗收。
 
 上游依硬體分三個 repo，流程相同，只差硬體說明、ComfyUI 啟動參數與 README。本 skill 預設以最高規格（32GB VRAM＋64GB RAM）為參考版本；實際要在哪台跑、跑哪一版，一律先由腳本量硬體再決定。
 
@@ -816,14 +817,14 @@ metadata:
 腳本只用 Python 標準函式庫（3.9 以上），三個 Agent 與三種作業系統共用同一支：
 
 ```bash
-S="{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py"
+S="{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py"
 python3 "$S" detect                 # 只看硬體與判斷，不寫任何東西
 python3 "$S" install --dry-run      # 看會選哪一版、裝在哪
 python3 "$S" install                # clone／更新對應版本，寫 install-state.json
 python3 "$S" status                 # 看已裝版本、commit、上游有沒有更新
 ```
 
-Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `SHANSHIBA_HOME`，預設 Windows 為 `C:\AI\shanshiba`、macOS／Linux 為 `$AGENT_DATA_HOME/shanshiba-workflow`。它是每台機器可重生的資料，不放 Google Drive。
+Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_FILM_HOME`，預設 Windows 為 `C:\AI\local-ai-film`、macOS／Linux 為 `$AGENT_DATA_HOME/local-ai-short-film`。它是每台機器可重生的資料，不放 Google Drive。
 
 判斷規則（細節與實測數字見 [references/hardware-tiers.md](references/hardware-tiers.md)）：
 
@@ -842,7 +843,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `SHANSHIBA
 
 ## 做片
 
-進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-shanshiba-local` 這一列與其他路線。流程、三個人工關卡、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)。
+進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film` 這一列與其他路線。流程、三個人工關卡、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)。
 
 不可省略的接法：
 
@@ -869,8 +870,8 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `SHANSHIBA
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都呼叫同一支 `shanshiba_setup.py`；做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
-- Codex adapter：sandbox 要能寫 `SHANSHIBA_HOME`、`C:\AI\tools`，並連到 github.com 與 api.groq.com；Windows 上長時間的 GPU 工作用背景執行並自己確認 ComfyUI `/queue` 在跑。
+- 共用步驟：三個 Agent 都呼叫同一支 `local_film_setup.py`；做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
+- Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`，並連到 github.com 與 api.groq.com；Windows 上長時間的 GPU 工作用背景執行並自己確認 ComfyUI `/queue` 在跑。
 - Claude adapter：用 Bash 執行；片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`，子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行；同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面四行，把輸出貼回來。
@@ -878,21 +879,21 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `SHANSHIBA
 
 ## 授權
 
-`scripts/shanshiba_setup.py` 由本 skill 作者撰寫。說明文字的出處是 YouTube 頻道「山獅霸的多重宇宙」，GitHub 帳號 mathruffian-dot（<https://github.com/mathruffian-dot>），取自它的 shanshiba-workflow 三個 repo 的文件。那些文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，授權連結 <https://creativecommons.org/licenses/by-nc/4.0/>）。本 skill 已改寫、重組，並加上三 Agent adapter 與硬體判斷，因此同樣只限非商業使用。上游程式碼為 MIT；模型與第三方工具各有授權，整理在 [references/licenses-and-limits.md](references/licenses-and-limits.md)。
-AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_SKILL_MD_0E95F5A366
+`scripts/local_film_setup.py` 由本 skill 作者撰寫。說明文字的出處是 YouTube 頻道「山獅霸的多重宇宙」，GitHub 帳號 mathruffian-dot（<https://github.com/mathruffian-dot>），取自它的 shanshiba-workflow 三個 repo 的文件。那些文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，授權連結 <https://creativecommons.org/licenses/by-nc/4.0/>）。本 skill 已改寫、重組，並加上三 Agent adapter 與硬體判斷，因此同樣只限非商業使用。上游程式碼為 MIT；模型與第三方工具各有授權，整理在 [references/licenses-and-limits.md](references/licenses-and-limits.md)。
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SKILL_MD_0E95F5A366
 
-# shanshiba-workflow/agents/openai.yaml
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/shanshiba-workflow/agents/openai.yaml")"
-cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/agents/openai.yaml" <<'AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_AGENTS_OPENAI_YAML_DEB9755D27'
+# local-ai-short-film/agents/openai.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/agents/openai.yaml")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/agents/openai.yaml" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
-  display_name: "山獅霸本機 AI 短片工作流"
+  display_name: "本機 AI 短片工作流"
   short_description: "先測 VRAM／RAM，再安裝對應版本的本機 AI 短片工作流"
-  default_prompt: "用 $shanshiba-workflow 檢查這台電腦的 VRAM 與 RAM，安裝對應版本。"
-AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_AGENTS_OPENAI_YAML_DEB9755D27
+  default_prompt: "用 $local-ai-short-film 檢查這台電腦的 VRAM 與 RAM，安裝對應版本。"
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_AGENTS_OPENAI_YAML_DEB9755D27
 
-# shanshiba-workflow/references/hardware-tiers.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/hardware-tiers.md")"
-cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/hardware-tiers.md" <<'AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_REFERENCES_HARDWARE_TIERS_MD_829165D3B1'
+# local-ai-short-film/references/hardware-tiers.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/references/hardware-tiers.md")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/hardware-tiers.md" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_HARDWARE_TIERS_MD_829165D3B1'
 # 硬體分級與判斷
 
 數字整理自上游三個 repo 的 `docs/hardware.md`（上游在一張 RTX 5090＋96GB 的電腦上實測，再用佔住顯存與記憶體的方式模擬較小的配置）。要看完整表格與原始數據，讀副本裡的 `docs/hardware.md` 與 `setup/16gb_sim/`。
@@ -911,7 +912,7 @@ cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/hardware-tiers.md" <<'
 
 ## 判斷門檻
 
-`shanshiba_setup.py` 依序比對，取第一個符合的版本：
+`local_film_setup.py` 依序比對，取第一個符合的版本：
 
 | 版本 | VRAM | RAM |
 | :-- | :-- | :-- |
@@ -950,11 +951,11 @@ cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/hardware-tiers.md" <<'
 ## 沒有 NVIDIA 顯卡的電腦能做什麼
 
 參考副本模式下，不需要顯卡的部分照樣能做：用上游 `agent/skills/shanshiba-drama` 寫劇本與鏡表、規劃角色設定、讀規則與自審清單、填 `film.json`。生成影像、聲音、影片、放大要搬到符合需求的 Windows 電腦。
-AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_REFERENCES_HARDWARE_TIERS_MD_829165D3B1
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_HARDWARE_TIERS_MD_829165D3B1
 
-# shanshiba-workflow/references/licenses-and-limits.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/licenses-and-limits.md")"
-cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/licenses-and-limits.md" <<'AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_REFERENCES_LICENSES_AND_LIMITS_MD_4C65BA6A30'
+# local-ai-short-film/references/licenses-and-limits.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.md")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.md" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_LICENSES_AND_LIMITS_MD_4C65BA6A30'
 # 授權與使用限制
 
 整理自上游 `THIRD_PARTY_NOTICES.md`（上游依各官方頁面查核）。這不是法律意見；條款會變，正式使用前讀副本裡的最新版與各模型官方頁面。上游 repo 不含任何模型權重，權重由安裝流程從各官方來源下載，使用者下載時就要接受各自的授權。
@@ -1000,18 +1001,18 @@ cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/licenses-and-limits.md
 ## 本 skill 的署名
 
 本 skill 的說明文字改寫自上游文件（CC BY-NC 4.0），因此本 skill 的文字同樣只限非商業使用，轉載時保留 `SKILL.md`〈授權〉一節的出處、授權連結與「已改寫」說明。
-AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_REFERENCES_LICENSES_AND_LIMITS_MD_4C65BA6A30
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_LICENSES_AND_LIMITS_MD_4C65BA6A30
 
-# shanshiba-workflow/references/production-flow.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/production-flow.md")"
-cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/production-flow.md" <<'AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_REFERENCES_PRODUCTION_FLOW_MD_88063F63FE'
+# local-ai-short-film/references/production-flow.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_PRODUCTION_FLOW_MD_88063F63FE'
 # 做片流程與全域規則的接法
 
 逐步驟的指令、輸入輸出與耗時在上游副本：`docs/02_端到端流程.md`（流程）、`docs/03_規則與踩坑.md`（規則）、`docs/04_自審清單.md`（自審）、`docs/07_本地角色與首幀.md`（角色與首幀）、`pipeline/template_local/README.md`（範本與 `film.json` 欄位）。本文件只放順序、關卡，以及這套流程怎麼接上三 Agent 與全域規則。
 
 ## 開一支新片
 
-1. **規劃關卡**：跑 `video-tool-evaluation`，在片的資料夾建 `TOOL_EVALUATION.md`，評估 `gen-shanshiba-local` 與 catalog 其他每一列，通過驗證腳本才往下。
+1. **規劃關卡**：跑 `video-tool-evaluation`，在片的資料夾建 `TOOL_EVALUATION.md`，評估 `gen-local-ai-film` 與 catalog 其他每一列，通過驗證腳本才往下。
 2. **專案入口檔**：把上游 `agent/CLAUDE.md範本.md` 改寫成片專案根目錄的 `AGENTS.md`（三 Agent 共用規則主版本），另放只含一行 `@AGENTS.md` 的 `CLAUDE.md`。範本裡寫死的 `C:\AI\tools` 路徑保留，這是 runtime 的實際位置。
 3. **劇本**：讀上游 `agent/skills/shanshiba-drama/SKILL.md` 與它的 references，寫劇本與鏡表。這一步不需要顯卡。子技能寫得比較早，開頭有一段版本說明，與 references 衝突時以那段和 `docs/` 為準（例如影片模型已改成本機 H3、每鏡 4–12 秒）。
 4. **✅ 人工關卡 1：劇本**。
@@ -1047,7 +1048,7 @@ cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/production-flow.md" <<
 
 ### 語音轉文字
 
-- **挑配音候選：Groq 優先**（2026-10-09 使用者決定）。`shanshiba_setup.py groq-pick --enable` 把 `C:\AI\tools\breezyvoice_pick.py` 換成本 skill 的 `groq_pick.py`，原版另存為 `breezyvoice_pick_local.py`。上游的判斷規則、腔調比對、挑選與去靜音都照原版，只有聽寫改送 Groq `whisper-large-v3-turbo`。沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用上游的本機 faster-whisper。實際引擎、各用了幾次與 Groq 失敗原因寫在 `out/voice/bv/asr_engine.json`，交付時要回報。
+- **挑配音候選：Groq 優先**（2026-10-09 使用者決定）。`local_film_setup.py groq-pick --enable` 把 `C:\AI\tools\breezyvoice_pick.py` 換成本 skill 的 `groq_pick.py`，原版另存為 `breezyvoice_pick_local.py`。上游的判斷規則、腔調比對、挑選與去靜音都照原版，只有聽寫改送 Groq `whisper-large-v3-turbo`。沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用上游的本機 faster-whisper。實際引擎、各用了幾次與 Groq 失敗原因寫在 `out/voice/bv/asr_engine.json`，交付時要回報。
 - 代價：每句 8 個候選都會上傳 Groq，一支 50 句的片約 400 次請求，會用掉額度，免費方案可能要等限速；Groq 的模型和上游調校門檻時用的 `large-v3` 不同，`needs_review` 的句數可能變多或變少。要回到上游原樣就 `groq-pick --disable`。
 - 金鑰：環境變數 `GROQ_API_KEY`，或 `~/.codex/secrets/groq_api_key`（Windows 是 `%USERPROFILE%\.codex\secrets\groq_api_key`），不印出、不寫進專案。
 - 上游更新後重新複製 `tools\` 時，Groq 版會被原版蓋回去；照做一次 `groq-pick --enable` 即可，`--status` 可以確認目前是哪一版。
@@ -1068,15 +1069,15 @@ cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/production-flow.md" <<
 
 ## 交付前檢查
 
-- `TOOL_EVALUATION.md` 通過驗證，且 `gen-shanshiba-local` 這列寫明實際用了哪幾段。
+- `TOOL_EVALUATION.md` 通過驗證，且 `gen-local-ai-film` 這列寫明實際用了哪幾段。
 - 三個人工關卡都有使用者的確認紀錄。
 - 上游自審五遍（抽格、聽寫、雜訊、黑畫面與響度、切點）都跑過，結果放在 `review/`。
 - 片尾有 AI 生成標示；營利用途已換掉非商用元件。
-AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_REFERENCES_PRODUCTION_FLOW_MD_88063F63FE
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_PRODUCTION_FLOW_MD_88063F63FE
 
-# shanshiba-workflow/references/runtime-install.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/runtime-install.md")"
-cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/runtime-install.md" <<'AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_REFERENCES_RUNTIME_INSTALL_MD_B353662DF7'
+# local-ai-short-film/references/runtime-install.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/references/runtime-install.md")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/runtime-install.md" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_RUNTIME_INSTALL_MD_B353662DF7'
 # Windows runtime 安裝
 
 只在 `install` 回報 `mode=runtime-eligible` 時使用。權威步驟是上游副本裡的 `AGENT_SETUP.md`：它鎖定了每個套件、ComfyUI 版本、自訂節點 commit 與模型雜湊，而且上游會持續更新。每次安裝都**讀副本當下的那份**，不要依賴本文件或記憶裡的指令與版本。本文件只記關卡、順序與容易出錯的地方。
@@ -1093,7 +1094,7 @@ cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/runtime-install.md" <<
 
 | 節 | 做什麼 | 怎麼算成功 |
 | :-- | :-- | :-- |
-| §0 | 硬體確認。已由 `shanshiba_setup.py detect` 取代（上游的偵測腳本只能在 Windows 跑） | `RESULT mode=runtime-eligible` |
+| §0 | 硬體確認。已由 `local_film_setup.py detect` 取代（上游的偵測腳本只能在 Windows 跑） | `RESULT mode=runtime-eligible` |
 | §1 | 前置軟體：NVIDIA 驅動（要支援上游要求的 CUDA 版本）、Python 3.12、uv、Git、ffmpeg／ffprobe 在 PATH | 照該節的確認指令逐一檢查 |
 | §2 | 建資料夾、clone ComfyUI、建四個 Python 環境、複製 `tools\` 到 `C:\AI\tools` | 每個環境的 import 檢查印出預期結果 |
 | §3 | 下載模型清單並驗證雜湊，DMAD LoRA 轉檔 | 每份清單印出全部成功，最後 `ALL DOWNLOADS VERIFIED` |
@@ -1113,10 +1114,10 @@ Python 3.12 是上游清單的相容上限：四份 requirements 是原專案環
 
 ## 驗證並記錄
 
-`smoke_test.py` 的完整輸出存成檔案（例如 `C:\AI\shanshiba\smoke.log`），全部 OK 後執行：
+`smoke_test.py` 的完整輸出存成檔案（例如 `C:\AI\local-ai-film\smoke.log`），全部 OK 後執行：
 
 ```bat
-py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" record-runtime --smoke-log C:\AI\shanshiba\smoke.log
+py -3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" record-runtime --smoke-log C:\AI\local-ai-film\smoke.log
 ```
 
 有任何一步 FAIL，腳本會拒絕記錄。之後 `status` 會顯示 runtime 已安裝與驗證時間。
@@ -1126,8 +1127,8 @@ py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" recor
 smoke test 先用上游原版跑過，確認 runtime 本身沒問題，再換上 Groq 版：
 
 ```bat
-py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" groq-pick --enable
-py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" groq-pick --status
+py -3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" groq-pick --enable
+py -3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" groq-pick --status
 ```
 
 `--status` 會顯示目前是哪一版，以及找不找得到 Groq 金鑰。找不到時照樣能跑，只是全部改用本機。工具資料夾不在 `C:\AI\tools` 時，設 `AI_TOOLS` 或加 `--tools-dir`。要回到上游原版就 `groq-pick --disable`。這一步在真的 Windows runtime 上還沒驗證過，第一支片先拿幾句台詞試，確認 `asr_engine.json` 寫的是 `groq`。
@@ -1147,13 +1148,13 @@ py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" groq-
 
 ## 更新
 
-重跑 `shanshiba_setup.py install` 會對上游副本做 `git pull --ff-only`。上游的 `requirements`、`downloads_*.json` 或 `custom_nodes.txt` 有變時，照新版 `AGENT_SETUP.md` 補裝並重跑 `smoke_test.py`；不要只更新程式不更新環境。重新複製 `tools\` 之後，再執行一次 `groq-pick --enable`。
-AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_REFERENCES_RUNTIME_INSTALL_MD_B353662DF7
+重跑 `local_film_setup.py install` 會對上游副本做 `git pull --ff-only`。上游的 `requirements`、`downloads_*.json` 或 `custom_nodes.txt` 有變時，照新版 `AGENT_SETUP.md` 補裝並重跑 `smoke_test.py`；不要只更新程式不更新環境。重新複製 `tools\` 之後，再執行一次 `groq-pick --enable`。
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_RUNTIME_INSTALL_MD_B353662DF7
 
-# shanshiba-workflow/scripts/groq_pick.py
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/groq_pick.py")"
-cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/groq_pick.py" <<'AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_SCRIPTS_GROQ_PICK_PY_F3328ADC8F'
-"""shanshiba-workflow groq-first picker (installed over C:\\AI\\tools\\breezyvoice_pick.py).
+# local-ai-short-film/scripts/groq_pick.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/groq_pick.py")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/groq_pick.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_GROQ_PICK_PY_F3328ADC8F'
+"""local-ai-short-film groq-first picker (installed over C:\\AI\\tools\\breezyvoice_pick.py).
 
 Runs the upstream BreezyVoice candidate picker unchanged, except that every
 candidate is transcribed by Groq `whisper-large-v3-turbo` first. When Groq has
@@ -1163,7 +1164,7 @@ were actually used, and the Groq failure reason, are written next to picks.json
 as asr_engine.json.
 
 Install / remove with:
-  py -3 <skill>/scripts/shanshiba_setup.py groq-pick --enable   (or --disable, --status)
+  py -3 <skill>/scripts/local_film_setup.py groq-pick --enable   (or --disable, --status)
 The upstream picker is kept as breezyvoice_pick_local.py and imported from here.
 Key: env GROQ_API_KEY, else ~/.codex/secrets/groq_api_key (never printed).
 """
@@ -1178,7 +1179,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-MARKER = "shanshiba-workflow groq-first picker"
+MARKER = "local-ai-short-film groq-first picker"
 GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 GROQ_MODEL = "whisper-large-v3-turbo"
 MAX_RATE_WAITS = 5
@@ -1214,7 +1215,7 @@ def groq_transcribe(audio: str, language: str | None, key: str, opener=urllib.re
     # Groq sits behind Cloudflare, which answers Python-urllib's default User-Agent with 403 (error 1010).
     request = urllib.request.Request(GROQ_URL, data=bytes(body), method="POST", headers={
         "Authorization": f"Bearer {key}", "Content-Type": f"multipart/form-data; boundary={boundary}",
-        "User-Agent": "shanshiba-workflow-groq-pick/1.0"})
+        "User-Agent": "local-ai-short-film-groq-pick/1.0"})
     waits = 0
     while True:
         try:
@@ -1307,13 +1308,13 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_SCRIPTS_GROQ_PICK_PY_F3328ADC8F
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_GROQ_PICK_PY_F3328ADC8F
 
-# shanshiba-workflow/scripts/shanshiba_setup.py
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py")"
-cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" <<'AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_SCRIPTS_SHANSHIBA_SETUP_PY_68DF754B51'
+# local-ai-short-film/scripts/local_film_setup.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_LOCAL_FILM_SETUP_PY_A874581A9E'
 #!/usr/bin/env python3
-"""Hardware gate and installer for the shanshiba local AI short-film workflow.
+"""Hardware gate and installer for the local AI short-film workflow (local-ai-short-film skill).
 
 Subcommands:
   detect   report OS, NVIDIA GPU/VRAM, RAM, disk and the matching upstream tier
@@ -1346,7 +1347,7 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-SKILL_VERSION = "0.2.0"
+SKILL_VERSION = "0.3.0"
 OWNER = "mathruffian-dot"
 # Highest tier first. Thresholds follow the upstream AGENT_SETUP tier table
 # (a "32GB" card reports a little under 32, so the cut-offs sit at 30 / 15 / 60 / 30).
@@ -1359,7 +1360,7 @@ TIER_BY_ID = {t["id"]: t for t in TIERS}
 HIGHEST = TIERS[0]
 RUNTIME_DISK_GB = 250
 STATE_FILE = "install-state.json"
-GROQ_MARKER = "shanshiba-workflow groq-first picker"
+GROQ_MARKER = "local-ai-short-film groq-first picker"
 
 
 def repo_name(tier: dict) -> str:
@@ -1379,13 +1380,13 @@ def run(cmd: list[str], timeout: int = 20) -> str | None:
 
 
 def default_home() -> Path:
-    env = os.environ.get("SHANSHIBA_HOME")
+    env = os.environ.get("LOCAL_AI_FILM_HOME")
     if env:
         return Path(env).expanduser()
     if platform.system() == "Windows":
-        return Path("C:/AI/shanshiba")
+        return Path("C:/AI/local-ai-film")
     data = os.environ.get("AGENT_DATA_HOME") or str(Path.home() / ".local/share/agent-tools")
-    return Path(data).expanduser() / "shanshiba-workflow"
+    return Path(data).expanduser() / "local-ai-short-film"
 
 
 # ---------------------------------------------------------------- detection
@@ -1680,7 +1681,7 @@ def cmd_install(args: argparse.Namespace) -> int:
         print("STOP：找不到 git。Windows：winget install --id Git.Git -e；macOS：xcode-select --install；裝好後重跑。")
         return 2
     upstream = fetch_upstream(tier, args.home)
-    state = {"skill": "shanshiba-workflow", "skill_version": SKILL_VERSION,
+    state = {"skill": "local-ai-short-film", "skill_version": SKILL_VERSION,
              "installed_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
              "selected_tier": tier["id"], "mode": mode, "runtime_installed": False,
              "hardware": hw, "evaluation": ev, "upstream": upstream}
@@ -1801,7 +1802,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("detect", "install", "status", "record-runtime", "groq-pick"):
         p = sub.add_parser(name)
         p.add_argument("--home", type=Path, default=default_home(),
-                       help="where tier repos and install-state.json live (env SHANSHIBA_HOME)")
+                       help="where tier repos and install-state.json live (env LOCAL_AI_FILM_HOME)")
         if name in ("detect", "install"):
             p.add_argument("--assume-hardware", metavar="JSON",
                            help="test only: use this hardware instead of probing, e.g. "
@@ -1828,10 +1829,10 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_SCRIPTS_SHANSHIBA_SETUP_PY_68DF754B51
-chmod +x "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py"
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_LOCAL_FILM_SETUP_PY_A874581A9E
+chmod +x "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py"
 
-test -f "{{SYNC_ROOT}}/skills/shanshiba-workflow/SKILL.md" && echo "shanshiba-workflow installed for Codex, Claude, and AntiGravity"
+test -f "{{SYNC_ROOT}}/skills/local-ai-short-film/SKILL.md" && echo "local-ai-short-film installed for Codex, Claude, and AntiGravity"
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。
