@@ -314,6 +314,9 @@ SECTIONS = {
     "45-Agent-Dev-Coach-Skill-安裝.md": ["agent-dev-coach"],
     "47-Agent-Weekly-Review-Skill-安裝.md": ["agent-weekly-review"],
     "49-Deid-去識別化-Skill-安裝.md": ["deid"],
+    "50-Shanshiba-Workflow-本機AI短片-Skill-安裝.md": [
+        "video-tool-evaluation", "shanshiba-workflow",
+    ],
 }
 
 SINGLE_BLOCKS = {

@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-09 更新：新增 [[50-Shanshiba-Workflow-本機AI短片-Skill-安裝]]。把「山獅霸的多重宇宙」依硬體分成三個 repo 的全本地 AI 短片工作流包成 `shanshiba-workflow` skill：安裝前先量 VRAM 與 RAM，自動選對應版本；硬體不夠（例如 Mac）時先裝最高規格的參考副本，換到夠力的 Windows＋NVIDIA 電腦再重跑即可。同日共用 `video-tool-evaluation` 新增 `gen-shanshiba-local` route，影片規劃的評估項目由 53 個變成 54 個。
+
 2026-10-03 更新：新增 [[49-Deid-去識別化-Skill-安裝]]。作者自製的本機去識別化工具初版，包成三 Agent 共用的 `deid` skill：處理含個資的檔案時只用路徑呼叫本機工具、只讀乾淨版。人名補抓用的 CKIP 中文 NER 模型（GPL-3.0，約 16 MB）放在 `49-assets/`，不內嵌在文件裡；套件不鎖版本。同日 `sync-lazypack-embeds.py` 改為讓含 CRLF 的 `.bat`／`.cmd` 以 base64 原樣內嵌，`verify-lazypack-embeds.py` 也能比對 base64 區塊。本 repo 同日改為 Private。
 
 2026-09-22 更新：[[48-Supabase-CLI-部署基礎安裝]] 升為 v1.1，補齊上游 Item 04 的逐項採用／替換／延後對照、非互動終端機的 `JSON output mode` 登入備援、macOS 剪貼簿安全流程、完整 PAT 外洩撤銷、未 link project 的空清單判讀，以及本次實測版本與 0 雲端變更基線。
@@ -149,6 +151,7 @@
 47. [[47-Agent-Weekly-Review-Skill-安裝]]
 48. [[48-Supabase-CLI-部署基礎安裝]]
 49. [[49-Deid-去識別化-Skill-安裝]]
+50. [[50-Shanshiba-Workflow-本機AI短片-Skill-安裝]]
 
 ## 全域 Skills 安裝總表
 
@@ -200,6 +203,7 @@
 46：Cloudflare + D1 OAuth 讀寫安裝；不是 skill，整合 Wrangler CLI、Cloudflare API MCP、Codex／Claude／AntiGravity adapters、六項 MCP 權限、OAuth 逾時防重複、新對話 GET-only 驗收與撤銷流程。為複製實測效果而授予 D1 Write，但安裝驗收不使用寫入能力
 48：Supabase CLI 部署基礎；不是 skill，使用官方 CLI、Dashboard 登入與 CLI 原生憑證儲存，建立 `init → link → db push --dry-run → 明確確認後部署` 的跨 Agent 共用路線；含上游內容對照、非互動登入、PAT 外洩撤銷、空 project 清單判讀與實測基線；不安裝 MCP、不傳遞 `service_role` key、不自動建立雲端專案
 49：deid；本機去識別化工具＋三 Agent 共用 skill。把姓名、電話、身分證、Email、車牌、地址、出生日期換成代號，健康、家庭、事件、金額與機構名稱刻意保留；不可逆、不留對照表、不連網。內嵌完整 macOS／Linux／Windows 安裝器與 skill，NER 模型（GPL-3.0）以 `49-assets/` 附檔提供
+50：shanshiba-workflow；本機 AI 短劇工作流（Qwen 首幀、BreezyVoice 台灣腔配音、MiniMax H3 影片、Music 3 配樂）的三 Agent skill。跨平台硬體偵測決定 32GB／16GB VRAM 三個版本中的哪一個，或只裝參考副本；新增 `video-tool-evaluation` 的 `gen-shanshiba-local` route；文字改寫自 CC BY-NC 4.0 上游，非商業使用
 ```
 
 Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人身份與記憶路由，`voice-coach`、`waki-brain`、`productivity-coach` 含私人課程或購課內容。它們只存在私人 `{{SYNC_ROOT}}/skills` 與 Obsidian 全域索引；Item 39 只提供安裝／驗證橋接，不提供可重建 corpus。這是隱私與內容權利邊界，不是 Agent 相容性限制。
@@ -212,7 +216,7 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 跨 Agent 全域 skills | `{{SYNC_ROOT}}/skills` | 三個 Agent 共用的 skill package 主版本 |
 | Chezmoi bootstrap | `{{CHEZMOI_SOURCE}}` | 維護三個 Agent 的原生規則／skills 入口 templates；不保存 secrets |
 | Agent 原生入口 | `{{CODEX_HOME}}/*`、`{{CLAUDE_HOME}}/*`、`{{GEMINI_HOME}}/*` | symlink 到共享主版本，不複製內容 |
-| LazyPack 安裝文件 | `{{SETUP_REPO}}/200_Reference/lazy-pack/<序號>-主題.md` | Items 01～49 依各文件標示內嵌公開可散布內容或提供可重跑 runbook；Item 39 只含私人來源橋接 installer／verifier |
+| LazyPack 安裝文件 | `{{SETUP_REPO}}/200_Reference/lazy-pack/<序號>-主題.md` | Items 01～50 依各文件標示內嵌公開可散布內容或提供可重跑 runbook；Item 39 只含私人來源橋接 installer／verifier |
 | 全域 Python 工具 runtime | `{{CODEX_HOME}}/python-tools` | 每台電腦本機重建的 Python 工具 venv 與 wrapper；供 Codex／Claude／AntiGravity 和所有專案共用，Google Workspace MCP 也使用這個 runtime，不放模型或技能專屬 runtime |
 | 三 Agent Python 中立入口 | `{{HOME}}/.local/share/agent-tools/python-tools` | Item 16 的 chezmoi symlink，指向該機器的 Python tools runtime；三個 Agent 都從它的 `bin` 呼叫相同 wrapper |
 | 三 Agent Python env loader | `{{HOME}}/.config/agent-tools/python-tools.env` | Item 16 建立；透過不覆蓋既有內容的 `.zshenv`／`.zprofile`／`.profile`／`.bash_profile` 標記區塊載入 PATH |
@@ -259,11 +263,11 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 21 | `visual-note-generator` | [[23-Visual-Note-Generator-Skill-安裝]] | 可直接安裝；固定手繪筆記 Workflow、可替換 Style Profile、內建 Arry 預設風格與 16:9／2K 驗收 |
 | 22 | `diary-interview-assistant` | [[24-Diary-Interview-Assistant-Skill-安裝]] | 可直接安裝；間歇式日記訪談、寫作洞察與文章草稿提示 |
 | 23 | `gemini-free-api` | [[25-Gemini-Free-API-Skill-安裝]] | 可直接安裝；Gemini API Free Tier、`GEMINI_API_KEY` 安全儲存、收費邊界與後端整合 |
-| 24 | HyperFrames skill suite | [[26-HyperFrames-Skill-安裝]] | 可直接安裝；含共用 `video-tool-evaluation`，新影片與多步驟 composition 在實作前逐項評估 53 個工具 route；HTML/CSS/media/seekable animation 到 MP4，實際 render 需 Node.js 22+ 與 FFmpeg |
-| 25 | Video Spec Builder | [[27-Video-Spec-Builder-Skill-安裝]] | 可直接安裝；含共用 53-route 工具評估，追問影片需求、拆分鏡、產出 `TOOL_EVALUATION.md` 與可交給 HyperFrames 的 `video-spec.md` |
+| 24 | HyperFrames skill suite | [[26-HyperFrames-Skill-安裝]] | 可直接安裝；含共用 `video-tool-evaluation`，新影片與多步驟 composition 在實作前逐項評估 54 個工具 route；HTML/CSS/media/seekable animation 到 MP4，實際 render 需 Node.js 22+ 與 FFmpeg |
+| 25 | Video Spec Builder | [[27-Video-Spec-Builder-Skill-安裝]] | 可直接安裝；含共用 54-route 工具評估，追問影片需求、拆分鏡、產出 `TOOL_EVALUATION.md` 與可交給 HyperFrames 的 `video-spec.md` |
 | 26 | `netlify-deploy` | [[28-Netlify-Deploy-Skill-安裝]] | 可直接安裝；官方 Netlify MCP／CLI、Netlify 前端部署，以及與 Item 41 已驗證 Apps Script Web App 的交接邊界 |
-| 27 | `video-processing-automation` | [[29-Video-Processing-Automation-Skill-安裝]] | 可直接安裝；先以共用 `video-tool-evaluation` 評估 53 個 route，再把原始影片處理成上架包；正式轉錄採 Groq 優先、faster-whisper 備援，另含 Auto-Editor、FFmpeg Full 字幕／drawtext、BGM ducking、封面、metadata 與 ffprobe 驗收；不預設直式裁切 |
-| 28 | `video-creation-automation` | [[30-Video-Creation-Automation-Skill-安裝]] | 可直接安裝；沒有現成影片時先以共用 `video-tool-evaluation` 評估 53 個 route，再生成腳本、設計、素材、旁白與 HyperFrames composition；含固定 TTS route、ImageMagick 與 Pexels；不預設直式裁切，已有影片則轉用 `video-processing-automation` |
+| 27 | `video-processing-automation` | [[29-Video-Processing-Automation-Skill-安裝]] | 可直接安裝；先以共用 `video-tool-evaluation` 評估 54 個 route，再把原始影片處理成上架包；正式轉錄採 Groq 優先、faster-whisper 備援，另含 Auto-Editor、FFmpeg Full 字幕／drawtext、BGM ducking、封面、metadata 與 ffprobe 驗收；不預設直式裁切 |
+| 28 | `video-creation-automation` | [[30-Video-Creation-Automation-Skill-安裝]] | 可直接安裝；沒有現成影片時先以共用 `video-tool-evaluation` 評估 54 個 route，再生成腳本、設計、素材、旁白與 HyperFrames composition；含固定 TTS route、ImageMagick 與 Pexels；不預設直式裁切，已有影片則轉用 `video-processing-automation` |
 | 29 | `youtube-transcript-collector` | [[31-YouTube-Transcript-Collector-Skill-安裝]] | 可直接安裝；頻道搜尋同時抓 `/videos` 與 `/streams` 並去重，先匯入 YouTube 影片總表，再判斷直播/中文字幕狀態，逐支抓取 `zh-TW` / `zh-Hant` 字幕 MD；web client 看不到字幕時可用 android player client fallback，並讓 `字幕 MD` 欄只放實際檔案連結 |
 | 30 | `voxcpm2-voice-cloner` | [[32-VoxCPM2-Voice-Cloner-Skill-安裝]] | 可直接安裝；授權聲音克隆、合成聲音設計、Apple Silicon MPS／CUDA／CPU、本機 runtime／模型快取路由與 consent gate |
 | 31 | `audio-to-md` | [[33-Audio-to-Markdown-Skill-安裝]] | 可直接安裝；Phase 1 正式轉錄採 Groq Whisper 優先，Groq 無法使用或素材要求 local-only 時改用 faster-whisper，將音訊／影片轉成 Markdown 逐字稿知識庫；Phase 2 由當前 Agent 依同一契約做逐段校稿、摘要與重點整理，需要的差異腳本記在 adapter |
@@ -278,7 +282,8 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 40 | `agent-weekly-review` | [[47-Agent-Weekly-Review-Skill-安裝]] | 可直接安裝；每週協作復盤，唯讀收集跨 repo git 紀錄、HANDOFF、踩坑筆記與 skills 預算，預設只在對話輸出週報，使用者同意才寫檔 |
 | 41 | Supabase CLI 部署基礎 | [[48-Supabase-CLI-部署基礎安裝]] | 可重跑安裝 runbook；含互動／非互動登入、PAT 安全處置、空清單判讀與上游對照，先 preview migration 再確認部署，不預設安裝 MCP 或建立雲端專案 |
 | 42 | `deid` | [[49-Deid-去識別化-Skill-安裝]] | 可直接安裝；先跑內嵌腳本寫入 skill，再執行 `install_deid.sh` 安裝 `~/.deid` 本機工具與桌面圖示；Agent 只用路徑呼叫、只讀乾淨版 |
-| 43 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
+| 43 | `shanshiba-workflow` | [[50-Shanshiba-Workflow-本機AI短片-Skill-安裝]] | 可直接安裝 skill；先跑 `shanshiba_setup.py detect` 量 GPU／VRAM／RAM／硬碟，`install` 依硬體 clone 對應版本的上游 repo。硬體不夠時裝最高規格的參考副本；Windows＋NVIDIA 達標時才在使用者確認後照上游 `AGENT_SETUP.md` 安裝約 150GB 的 runtime |
+| 44 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
 
 ## 共用前置條件
 
