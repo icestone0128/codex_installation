@@ -14,7 +14,7 @@
 
 本 Item 安裝兩樣東西：
 
-- **`shanshiba-workflow` skill**（寫入 `{{SYNC_ROOT}}/skills/shanshiba-workflow`）：一支跨平台的 `shanshiba_setup.py`（`detect`／`install`／`status`／`record-runtime`）、三 Agent adapter，以及四份改寫過的參考文件（硬體分級、Windows runtime 安裝、做片流程與全域規則接法、授權）。
+- **`shanshiba-workflow` skill**（寫入 `{{SYNC_ROOT}}/skills/shanshiba-workflow`）：一支跨平台的 `shanshiba_setup.py`（`detect`／`install`／`status`／`record-runtime`／`groq-pick`）、Groq 優先的挑音聽寫 `groq_pick.py`、三 Agent adapter，以及四份改寫過的參考文件（硬體分級、Windows runtime 安裝、做片流程與全域規則接法、授權）。
 - **對應版本的上游副本**（由 `install` 從 GitHub clone 到每台機器的 `SHANSHIBA_HOME`）：上游的程式、文件、模型下載清單、音效與兩份子技能，之後重跑 `install` 會 fast-forward 更新。
 
 skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可用；上游副本、模型與 Python 環境是每台機器自己的，不放雲端硬碟。
@@ -89,7 +89,15 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
    ```
 
    輸出含 `FAIL` 或沒有 `ALL OK` 時，腳本會拒絕記錄。
-4. 跑上游的全本地示範片，由人看過成片再開始做正式的片。
+4. 把挑配音候選的聽寫換成 Groq 優先（原版另存，隨時可還原）：
+
+   ```bat
+   py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" groq-pick --enable
+   py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" groq-pick --status
+   ```
+
+   Groq 金鑰放環境變數 `GROQ_API_KEY` 或 `%USERPROFILE%\.codex\secrets\groq_api_key`；沒有金鑰也能跑，只是全部改用本機。要回到上游原版就 `groq-pick --disable`。
+5. 跑上游的全本地示範片，由人看過成片，並確認 `out\voice\bv\asr_engine.json` 寫的是 `groq`，再開始做正式的片。
 
 順序、易錯處與常見狀況整理在 skill 的 `references/runtime-install.md`。
 
@@ -106,7 +114,7 @@ python3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" sta
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都執行同一支 `shanshiba_setup.py`。做片時讀上游副本裡的 `docs/` 與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
-- Codex adapter：sandbox 要能寫 `SHANSHIBA_HOME` 並連 github.com；Windows 上長時間 GPU 工作用背景執行，並自己確認 ComfyUI 佇列真的在跑。
+- Codex adapter：sandbox 要能寫 `SHANSHIBA_HOME`、`C:\AI\tools`，並連 github.com 與 api.groq.com；Windows 上長時間 GPU 工作用背景執行，並自己確認 ComfyUI 佇列真的在跑。
 - Claude adapter：用 Bash 執行。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`；子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行，同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。
 - Fallback：Agent 不能執行 shell 時，使用者自己在終端機跑上面的指令，把輸出貼回對話。
@@ -116,11 +124,13 @@ python3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" sta
 
 ### 已讀來源
 
-| 上游 | 已讀來源 commit |
-| :-- | :-- |
-| `mathruffian-dot/shanshiba-workflow-32gvram-64gram` | `c7c706e`（2026-10-07） |
-| `mathruffian-dot/shanshiba-workflow-16gvram-64gram` | `5f2027e`（2026-10-07） |
-| `mathruffian-dot/shanshiba-workflow-16gvram-32gram` | `1b2eecc`（2026-10-07） |
+三個 repo 都在 GitHub 帳號 `mathruffian-dot` 底下：
+
+| 硬體版本 | repo 名稱 | 已讀來源 commit |
+| :-- | :-- | :-- |
+| 32GB VRAM＋64GB RAM | `shanshiba-workflow-32gvram-64gram` | `c7c706e`（2026-10-07） |
+| 16GB VRAM＋64GB RAM | `shanshiba-workflow-16gvram-64gram` | `5f2027e`（2026-10-07） |
+| 16GB VRAM＋32GB RAM | `shanshiba-workflow-16gvram-32gram` | `1b2eecc`（2026-10-07） |
 
 三個 repo 逐檔比對過：只有 `README.md`、`docs/hardware.md`、`configs/profile.cmd` 不同（另有幾個模擬測試結果檔），程式、模型清單與流程完全一樣。所以本 Item 用一個 skill 涵蓋三版，由硬體判斷決定 clone 哪一個。
 
@@ -144,7 +154,7 @@ python3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" sta
 - **角色台詞配音**：照上游用 Breeze TTS 2 設計角色聲音、BreezyVoice 念台詞。這屬於全域語音規則中的「聲音設計」，要求做這支片就算明確要求；每個角色的聲音描述要寫明性別與年齡，沒寫先問。
 - **真人聲音**：不拿真人錄音當 BreezyVoice 參考音。使用者本人的聲音走全域克隆路線 `voice-reply --breeze-profile <name>`，再把產出的 wav 換進該句台詞；這個替換上游沒驗證過，第一次先拿一鏡試。
 - **旁白**：非角色的旁白走 `voice-reply` 一般男女聲路線。
-- **語音轉文字**：上游挑配音候選與自審時用本機 faster-whisper 評分，這是內部比對，不是正式轉錄，照上游在本機跑。要產出正式逐字稿或 SRT 時才走全域 STT 路線（Groq 優先、faster-whisper 備援）。
+- **語音轉文字**：挑配音候選的聽寫改成 Groq 優先（使用者決定）。`groq-pick --enable` 把上游挑音程式換成本 skill 的 `groq_pick.py`：上游的判斷、腔調比對與挑選全部照用，只有聽寫先送 Groq `whisper-large-v3-turbo`；沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用本機 faster-whisper，實際引擎與失敗原因寫進 `asr_engine.json`。代價是每句 8 個候選都會上傳、會用額度，而且 Groq 模型和上游調校門檻時用的不同。自審與環境音確認仍用本機；要產出正式逐字稿或 SRT 時走全域 STT 路線。
 - **生圖**：定妝照、場景、首幀照上游用本機 Qwen 生成，才能和 H3 的參考圖一致；封面、縮圖可走 `image-generator`。上游選配的雲端 OpenAI Image 2.5 只在使用者明確要求時用，金鑰放 `~/.codex/secrets/`。
 
 ### 作者電腦的安裝結果（2026-10-09）
@@ -159,10 +169,12 @@ RESULT mode=reference tier=32gvram-64gram commit=c7c706e
 
 另外用模擬硬體測過判斷邏輯：16GB VRAM＋32GB RAM 的 Windows 選中 `16gvram-32gram` 並可安裝 runtime；32GB 顯卡配 48GB 記憶體落到 `16gvram-32gram` 並提示記憶體規則；12GB 顯卡、Linux、C 槽只剩 180GB 都只裝參考副本；16GB 顯卡指定 32GB 版時只裝參考副本並提示改用 `16gvram-64gram`。`record-runtime` 在參考副本模式、smoke 輸出含 `FAIL` 或沒有 `ALL OK` 時都會拒絕記錄。
 
+Groq 優先挑音用一個仿上游結構的假工具資料夾測試：`groq-pick --enable` 後，真的把 macOS 合成的中文音檔送 Groq，兩個候選都聽寫成功，`asr_engine.json` 記錄 `engine=groq`；金鑰錯誤（HTTP 403）與沒有金鑰時都改用本機並記下原因；限速兩次後成功、一直限速（重試 5 次後放棄）、網路斷線都照預期處理；`--disable` 還原原版、重複還原不出錯。真的 Windows runtime 上還沒試過。
+
 ## 授權
 
 - `shanshiba_setup.py` 與 skill 結構：本 LazyPack 作者撰寫。
-- skill 的說明文字改寫自「山獅霸的多重宇宙」（GitHub `mathruffian-dot`，<https://github.com/mathruffian-dot>）shanshiba-workflow 系列 repo 的文件，原文授權 CC BY-NC 4.0（<https://creativecommons.org/licenses/by-nc/4.0/>），已改寫、重組並加入三 Agent 與硬體判斷，同樣只限非商業使用。
+- skill 的說明文字改寫自 YouTube 頻道「山獅霸的多重宇宙」放在 GitHub 的 shanshiba-workflow 三個 repo（帳號頁 <https://github.com/mathruffian-dot>）。那些文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，授權連結 <https://creativecommons.org/licenses/by-nc/4.0/>）；本 skill 已改寫、重組並加入三 Agent 與硬體判斷，同樣只限非商業使用。
 - 上游程式碼 MIT；模型與第三方工具各有授權，安裝時從官方來源下載，下載者自行同意。重點整理在 skill 的 `references/licenses-and-limits.md`。
 
 ## 移除
@@ -175,6 +187,8 @@ RESULT mode=reference tier=32gvram-64gram commit=c7c706e
 
 - **上游偵測腳本在 Mac 直接出錯**：它用了只有 Windows 才有的 `ctypes.windll`。改用 `shanshiba_setup.py detect`，三種作業系統都能跑。
 - **既有資料夾不會被覆蓋**：`SHANSHIBA_HOME` 裡同名資料夾不是這個 repo 的 git clone、origin 不符，或 `git pull --ff-only` 失敗時，腳本印出 `STOP：` 並停下，不強制覆蓋。
+- **Groq 回 HTTP 403（Cloudflare 錯誤 1010）**：Python 內建 `urllib` 的預設 User-Agent 會被 Groq 前面的 Cloudflare 擋掉，金鑰正確也一樣。`groq_pick.py` 已自帶 User-Agent。
+- **上游更新後 Groq 版被蓋回原版**：重新複製上游 `tools\` 會換回原版挑音程式，重跑 `groq-pick --enable` 即可。
 - **macOS 的「可用記憶體」只是估計**：由 `vm_stat` 的 free、inactive、speculative 頁數加總，用來提醒常駐程式佔用，不影響版本判斷。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
@@ -769,7 +783,7 @@ name: shanshiba-workflow
 description: "觸發：山獅霸工作流、本機 AI 短劇或短片、MiniMax H3、ComfyUI 做影片。先測 VRAM／RAM 再選版本安裝。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應版本的本機 AI 短片工作流"
-  version: "0.1.0"
+  version: "0.2.0"
   last-updated: "2026-10-09"
 ---
 
@@ -822,7 +836,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `SHANSHIBA
 
 `install` 最後一行固定是 `RESULT mode=<模式> tier=<版本> commit=<短 hash>`。
 
-**runtime 可安裝**時，腳本只準備好上游副本，不自動下載模型。先向使用者確認授權與地區、約 150GB 的下載量、Windows 分頁檔維持系統管理三件事，再照副本裡的 `AGENT_SETUP.md` 逐節安裝；流程與關卡見 [references/runtime-install.md](references/runtime-install.md)。上游 `smoke_test.py` 全部 OK 後，把輸出存檔並執行 `record-runtime --smoke-log <檔案>`。
+**runtime 可安裝**時，腳本只準備好上游副本，不自動下載模型。先向使用者確認授權與地區、約 150GB 的下載量、Windows 分頁檔維持系統管理三件事，再照副本裡的 `AGENT_SETUP.md` 逐節安裝；流程與關卡見 [references/runtime-install.md](references/runtime-install.md)。上游 `smoke_test.py` 全部 OK 後，把輸出存檔並執行 `record-runtime --smoke-log <檔案>`，再執行 `groq-pick --enable`，把挑配音候選的聽寫改成 Groq 優先。
 
 **參考副本**時，不嘗試安裝 ComfyUI、模型或語音環境，也不生成影像。這台仍可寫劇本與鏡表，之後拿到符合需求的 Windows 電腦再重跑 `install`。
 
@@ -835,6 +849,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `SHANSHIBA
 - 每個角色的 `voice_design` 要寫明性別與年齡；沒寫就先問，不猜。
 - 真人的聲音（包括使用者本人）不拿來當 BreezyVoice 參考音；本人聲音走全域克隆路線 `voice-reply --breeze-profile <name>`，再把產出的 wav 換進該句台詞（做法見 production-flow）。
 - 非角色的旁白走 `voice-reply` 一般男女聲路線。
+- 挑配音候選的聽寫走 Groq 優先（`groq-pick --enable` 安裝），失敗自動改本機 faster-whisper；交付時回報 `asr_engine.json` 記下的實際引擎與 Groq 失敗原因。
 - 成片要給完整的 AI 生成標示（片尾工具名單）。
 
 ## 停止條件
@@ -849,13 +864,13 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `SHANSHIBA
 ## 驗收
 
 - 安裝：`install` 印出 `RESULT` 行；`status` 顯示同一個 commit；`install-state.json` 記錄硬體、版本、模式。
-- runtime：上游 `smoke_test.py` 全部 OK、示範片由人看過，並已執行 `record-runtime`。
+- runtime：上游 `smoke_test.py` 全部 OK、示範片由人看過，並已執行 `record-runtime`；`groq-pick --status` 顯示 Groq 優先。
 - 一支片：三個人工關卡都過、上游自審五遍跑完、片尾有 AI 生成標示，`TOOL_EVALUATION.md` 已通過驗證。
 
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都呼叫同一支 `shanshiba_setup.py`；做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
-- Codex adapter：sandbox 要能寫 `SHANSHIBA_HOME` 並連到 github.com；Windows 上長時間的 GPU 工作用背景執行並自己確認 ComfyUI `/queue` 在跑。
+- Codex adapter：sandbox 要能寫 `SHANSHIBA_HOME`、`C:\AI\tools`，並連到 github.com 與 api.groq.com；Windows 上長時間的 GPU 工作用背景執行並自己確認 ComfyUI `/queue` 在跑。
 - Claude adapter：用 Bash 執行；片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`，子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行；同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面四行，把輸出貼回來。
@@ -1032,7 +1047,11 @@ cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/references/production-flow.md" <<
 
 ### 語音轉文字
 
-- 上游在挑配音候選與自審時，用本機 faster-whisper 聽寫、比對聲調。這是內部評分，每句 8 個候選，不屬於「正式轉錄」，照上游在本機跑。
+- **挑配音候選：Groq 優先**（2026-10-09 使用者決定）。`shanshiba_setup.py groq-pick --enable` 把 `C:\AI\tools\breezyvoice_pick.py` 換成本 skill 的 `groq_pick.py`，原版另存為 `breezyvoice_pick_local.py`。上游的判斷規則、腔調比對、挑選與去靜音都照原版，只有聽寫改送 Groq `whisper-large-v3-turbo`。沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用上游的本機 faster-whisper。實際引擎、各用了幾次與 Groq 失敗原因寫在 `out/voice/bv/asr_engine.json`，交付時要回報。
+- 代價：每句 8 個候選都會上傳 Groq，一支 50 句的片約 400 次請求，會用掉額度，免費方案可能要等限速；Groq 的模型和上游調校門檻時用的 `large-v3` 不同，`needs_review` 的句數可能變多或變少。要回到上游原樣就 `groq-pick --disable`。
+- 金鑰：環境變數 `GROQ_API_KEY`，或 `~/.codex/secrets/groq_api_key`（Windows 是 `%USERPROFILE%\.codex\secrets\groq_api_key`），不印出、不寫進專案。
+- 上游更新後重新複製 `tools\` 時，Groq 版會被原版蓋回去；照做一次 `groq-pick --enable` 即可，`--status` 可以確認目前是哪一版。
+- 自審（`review.py`）與環境音確認仍照上游用本機 faster-whisper；這兩步不在這次的決定範圍內。
 - 字幕文字來自劇本台詞本身，不需要轉錄。
 - 若要從最終音訊產出正式逐字稿或 SRT（例如給別的工作流使用），改走全域 STT 路線：`video-processing-automation/scripts/transcribe_preferred.py`（Groq 優先、faster-whisper 備援），並回報實際引擎。
 
@@ -1102,6 +1121,17 @@ py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" recor
 
 有任何一步 FAIL，腳本會拒絕記錄。之後 `status` 會顯示 runtime 已安裝與驗證時間。
 
+## 啟用 Groq 優先挑音
+
+smoke test 先用上游原版跑過，確認 runtime 本身沒問題，再換上 Groq 版：
+
+```bat
+py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" groq-pick --enable
+py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" groq-pick --status
+```
+
+`--status` 會顯示目前是哪一版，以及找不找得到 Groq 金鑰。找不到時照樣能跑，只是全部改用本機。工具資料夾不在 `C:\AI\tools` 時，設 `AI_TOOLS` 或加 `--tools-dir`。要回到上游原版就 `groq-pick --disable`。這一步在真的 Windows runtime 上還沒驗證過，第一支片先拿幾句台詞試，確認 `asr_engine.json` 寫的是 `groq`。
+
 ## 常見狀況
 
 | 症狀 | 處理方向 |
@@ -1117,8 +1147,167 @@ py -3 "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py" recor
 
 ## 更新
 
-重跑 `shanshiba_setup.py install` 會對上游副本做 `git pull --ff-only`。上游的 `requirements`、`downloads_*.json` 或 `custom_nodes.txt` 有變時，照新版 `AGENT_SETUP.md` 補裝並重跑 `smoke_test.py`；不要只更新程式不更新環境。
+重跑 `shanshiba_setup.py install` 會對上游副本做 `git pull --ff-only`。上游的 `requirements`、`downloads_*.json` 或 `custom_nodes.txt` 有變時，照新版 `AGENT_SETUP.md` 補裝並重跑 `smoke_test.py`；不要只更新程式不更新環境。重新複製 `tools\` 之後，再執行一次 `groq-pick --enable`。
 AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_REFERENCES_RUNTIME_INSTALL_MD_B353662DF7
+
+# shanshiba-workflow/scripts/groq_pick.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/groq_pick.py")"
+cat > "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/groq_pick.py" <<'AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_SCRIPTS_GROQ_PICK_PY_F3328ADC8F'
+"""shanshiba-workflow groq-first picker (installed over C:\\AI\\tools\\breezyvoice_pick.py).
+
+Runs the upstream BreezyVoice candidate picker unchanged, except that every
+candidate is transcribed by Groq `whisper-large-v3-turbo` first. When Groq has
+no key, rejects the key, keeps rate-limiting, or the network fails, the rest of
+the run falls back to the upstream local faster-whisper model. The engines that
+were actually used, and the Groq failure reason, are written next to picks.json
+as asr_engine.json.
+
+Install / remove with:
+  py -3 <skill>/scripts/shanshiba_setup.py groq-pick --enable   (or --disable, --status)
+The upstream picker is kept as breezyvoice_pick_local.py and imported from here.
+Key: env GROQ_API_KEY, else ~/.codex/secrets/groq_api_key (never printed).
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+from pathlib import Path
+
+MARKER = "shanshiba-workflow groq-first picker"
+GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
+GROQ_MODEL = "whisper-large-v3-turbo"
+MAX_RATE_WAITS = 5
+
+
+class GroqUnavailable(Exception):
+    pass
+
+
+def load_key() -> str | None:
+    key = os.environ.get("GROQ_API_KEY", "").strip()
+    if key:
+        return key
+    path = Path.home() / ".codex" / "secrets" / "groq_api_key"
+    try:
+        key = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return key or None
+
+
+def groq_transcribe(audio: str, language: str | None, key: str, opener=urllib.request.urlopen) -> str:
+    boundary = uuid.uuid4().hex
+    fields = {"model": GROQ_MODEL, "response_format": "json", "temperature": "0"}
+    if language:
+        fields["language"] = language
+    body = bytearray()
+    for name, value in fields.items():
+        body += f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n".encode()
+    data = Path(audio).read_bytes()
+    body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{Path(audio).name}\"\r\n"
+             "Content-Type: application/octet-stream\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
+    # Groq sits behind Cloudflare, which answers Python-urllib's default User-Agent with 403 (error 1010).
+    request = urllib.request.Request(GROQ_URL, data=bytes(body), method="POST", headers={
+        "Authorization": f"Bearer {key}", "Content-Type": f"multipart/form-data; boundary={boundary}",
+        "User-Agent": "shanshiba-workflow-groq-pick/1.0"})
+    waits = 0
+    while True:
+        try:
+            with opener(request, timeout=120) as response:
+                return json.loads(response.read().decode("utf-8")).get("text", "")
+        except urllib.error.HTTPError as err:
+            if err.code == 429 and waits < MAX_RATE_WAITS:
+                waits += 1
+                delay = min(float(err.headers.get("retry-after") or 10), 60.0)
+                print(f"[asr] Groq rate limit, waiting {delay:.0f}s ({waits}/{MAX_RATE_WAITS})", flush=True)
+                time.sleep(delay)
+                continue
+            raise GroqUnavailable(f"HTTP {err.code}") from None
+        except (urllib.error.URLError, TimeoutError, OSError) as err:
+            raise GroqUnavailable(f"network: {type(err).__name__}") from None
+
+
+class _Segment:
+    def __init__(self, text: str):
+        self.text = text
+
+
+class GroqFirstWhisper:
+    """Stands in for faster_whisper.WhisperModel inside the upstream picker."""
+
+    local_class = None          # set to the real WhisperModel before patching
+    current = None
+
+    def __init__(self, *args, **kwargs):
+        self._local_args = (args, kwargs)
+        self._local = None
+        self.key = load_key()
+        self.reason = None if self.key else "no Groq key (GROQ_API_KEY or ~/.codex/secrets/groq_api_key)"
+        self.counts = {"groq": 0, "local": 0}
+        GroqFirstWhisper.current = self
+        if self.reason:
+            print(f"[asr] Groq unavailable: {self.reason}; using local faster-whisper", flush=True)
+
+    def _local_model(self):
+        if self._local is None:
+            args, kwargs = self._local_args
+            self._local = self.local_class(*args, **kwargs)
+        return self._local
+
+    def transcribe(self, audio, language=None, **kwargs):
+        if self.reason is None:
+            try:
+                text = groq_transcribe(str(audio), language, self.key)
+                self.counts["groq"] += 1
+                return [_Segment(text)], None
+            except GroqUnavailable as err:
+                self.reason = str(err)
+                print(f"[asr] Groq failed ({self.reason}); falling back to local faster-whisper", flush=True)
+        self.counts["local"] += 1
+        return self._local_model().transcribe(audio, language=language, **kwargs)
+
+
+def write_engine_report(spec_arg: str | None) -> None:
+    asr = GroqFirstWhisper.current
+    if asr is None or not spec_arg:
+        return
+    spec_path = Path(spec_arg).resolve()
+    try:
+        spec = json.loads(spec_path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return
+    out = (spec_path.parent / spec.get("out_dir", "bv")).resolve()
+    engine = "groq" if asr.counts["local"] == 0 else ("local" if asr.counts["groq"] == 0 else "groq+local")
+    report = {"engine": engine, "groq_model": GROQ_MODEL, "counts": asr.counts, "groq_failure": asr.reason,
+              "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+    if out.is_dir():
+        (out / "asr_engine.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"[asr] engine={engine} groq={asr.counts['groq']} local={asr.counts['local']}"
+          + (f" groq_failure={asr.reason}" if asr.reason else ""), flush=True)
+
+
+def main() -> None:
+    here = Path(__file__).resolve().parent
+    sys.path.insert(0, str(here))
+    import breezyvoice_pick_local as upstream  # the original picker, kept by groq-pick --enable
+
+    GroqFirstWhisper.local_class = upstream.WhisperModel
+    upstream.WhisperModel = GroqFirstWhisper
+    spec_arg = next((a for a in sys.argv[1:] if not a.startswith("--")), None)
+    try:
+        upstream.main()
+    finally:
+        write_engine_report(spec_arg)
+
+
+if __name__ == "__main__":
+    main()
+AGENT_LAZYPACK_SHANSHIBA_WORKFLOW_SCRIPTS_GROQ_PICK_PY_F3328ADC8F
 
 # shanshiba-workflow/scripts/shanshiba_setup.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/shanshiba-workflow/scripts/shanshiba_setup.py")"
@@ -1131,6 +1320,7 @@ Subcommands:
   install  clone or fast-forward the selected tier repo, write install-state.json
   status   show the recorded install state and whether upstream has moved
   record-runtime  mark the runtime as installed after the upstream smoke test passed
+  groq-pick       install / remove the Groq-first ASR picker over the upstream one
 
 Standard library only, Python 3.9+, macOS / Linux / Windows.
 The runtime itself (ComfyUI, four Python environments, ~150 GB of models) is not
@@ -1156,7 +1346,7 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-SKILL_VERSION = "0.1.0"
+SKILL_VERSION = "0.2.0"
 OWNER = "mathruffian-dot"
 # Highest tier first. Thresholds follow the upstream AGENT_SETUP tier table
 # (a "32GB" card reports a little under 32, so the cut-offs sit at 30 / 15 / 60 / 30).
@@ -1169,6 +1359,7 @@ TIER_BY_ID = {t["id"]: t for t in TIERS}
 HIGHEST = TIERS[0]
 RUNTIME_DISK_GB = 250
 STATE_FILE = "install-state.json"
+GROQ_MARKER = "shanshiba-workflow groq-first picker"
 
 
 def repo_name(tier: dict) -> str:
@@ -1511,7 +1702,8 @@ def cmd_status(args: argparse.Namespace) -> int:
     state = json.loads(path.read_text(encoding="utf-8"))
     up = state.get("upstream") or {}
     print(f"版本：{state['selected_tier']}  模式：{state['mode']}  安裝時間：{state['installed_at']}")
-    print(f"runtime 已安裝：{'是' if state.get('runtime_installed') else '否'}")
+    print(f"runtime 已安裝：{'是' if state.get('runtime_installed') else '否'}"
+          + (f"  挑音聽寫：{'Groq 優先' if state.get('groq_pick') == 'enabled' else '上游原版'}" if state.get("groq_pick") else ""))
     local = git(["rev-parse", "HEAD"], Path(up["path"])).stdout.strip() if Path(up.get("path", "")).is_dir() else ""
     print(f"上游副本：{up.get('path')}  本機 commit {local[:7] or '（資料夾不見了）'}")
     remote = run(["git", "ls-remote", up.get("url", ""), "HEAD"], timeout=30)
@@ -1545,10 +1737,68 @@ def cmd_record_runtime(args: argparse.Namespace) -> int:
     return 0
 
 
+def default_tools_dir() -> Path:
+    return Path(os.environ.get("AI_TOOLS") or "C:/AI/tools")
+
+
+def set_state_field(home: Path, **fields) -> None:
+    path = home / STATE_FILE
+    if not path.is_file():
+        return
+    state = json.loads(path.read_text(encoding="utf-8"))
+    state.update(fields)
+    path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def groq_key_present() -> bool:
+    if os.environ.get("GROQ_API_KEY", "").strip():
+        return True
+    key = Path.home() / ".codex" / "secrets" / "groq_api_key"
+    return key.is_file() and key.stat().st_size > 0
+
+
+def cmd_groq_pick(args: argparse.Namespace) -> int:
+    tools = args.tools_dir
+    target, original = tools / "breezyvoice_pick.py", tools / "breezyvoice_pick_local.py"
+    ours = Path(__file__).resolve().parent / "groq_pick.py"
+    if not target.is_file():
+        print(f"STOP：找不到 {target}。runtime 還沒裝好（或 AI_TOOLS 指錯），先照 AGENT_SETUP.md 裝完。")
+        return 2
+    installed = GROQ_MARKER in target.read_text(encoding="utf-8", errors="replace")
+    key = "有" if groq_key_present() else "沒有（會全部改用本機 faster-whisper）"
+    if args.action == "status":
+        print(f"挑音聽寫：{'Groq 優先' if installed else '上游原版（本機 faster-whisper）'}；Groq 金鑰：{key}")
+        return 0
+    if args.action == "enable":
+        if not installed:
+            if "WhisperModel" not in target.read_text(encoding="utf-8", errors="replace"):
+                print(f"STOP：{target} 不像上游的挑音程式，不覆蓋。")
+                return 2
+            shutil.copy2(target, original)
+        elif not original.is_file():
+            print(f"STOP：{target} 已是 Groq 版，但找不到原版 {original.name}；請重新複製上游 tools 後再啟用。")
+            return 2
+        shutil.copy2(ours, target)
+        set_state_field(args.home, groq_pick="enabled")
+        print(f"已啟用 Groq 優先挑音：{target}（原版保留為 {original.name}）。Groq 金鑰：{key}")
+        return 0
+    if not installed:
+        print("挑音聽寫本來就是上游原版，不用還原。")
+        set_state_field(args.home, groq_pick="disabled")
+        return 0
+    if not original.is_file():
+        print(f"STOP：找不到原版 {original}，無法還原；請重新複製上游 tools。")
+        return 2
+    shutil.move(str(original), str(target))
+    set_state_field(args.home, groq_pick="disabled")
+    print(f"已還原上游挑音程式：{target}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("detect", "install", "status", "record-runtime"):
+    for name in ("detect", "install", "status", "record-runtime", "groq-pick"):
         p = sub.add_parser(name)
         p.add_argument("--home", type=Path, default=default_home(),
                        help="where tier repos and install-state.json live (env SHANSHIBA_HOME)")
@@ -1561,11 +1811,18 @@ def main(argv: list[str] | None = None) -> int:
         if name == "install":
             p.add_argument("--tier", default="auto", choices=["auto", *TIER_BY_ID])
             p.add_argument("--dry-run", action="store_true")
+        if name == "groq-pick":
+            mode = p.add_mutually_exclusive_group(required=True)
+            mode.add_argument("--enable", dest="action", action="store_const", const="enable")
+            mode.add_argument("--disable", dest="action", action="store_const", const="disable")
+            mode.add_argument("--status", dest="action", action="store_const", const="status")
+            p.add_argument("--tools-dir", type=Path, default=default_tools_dir(),
+                           help="runtime tools folder (env AI_TOOLS, default C:\\AI\\tools)")
         if name == "record-runtime":
             p.add_argument("--smoke-log", required=True, help="saved output of the upstream smoke_test.py run")
     args = parser.parse_args(argv)
     commands = {"detect": cmd_detect, "install": cmd_install, "status": cmd_status,
-                "record-runtime": cmd_record_runtime}
+                "record-runtime": cmd_record_runtime, "groq-pick": cmd_groq_pick}
     return commands[args.command](args)
 
 
