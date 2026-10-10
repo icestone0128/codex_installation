@@ -756,8 +756,8 @@ name: code-animation-video
 description: "觸發：做會動的動畫影片、歌詞 MV、教學或祝福動畫，用 SVG／Canvas／HTML 程式渲染 MP4 並自我檢查。"
 metadata:
   short-description: "用 SVG／Canvas／HTML 時間軸做會動的影片，渲染 MP4 並自我檢查"
-  version: "0.1.0"
-  last-updated: "2026-10-09"
+  version: "0.2.0"
+  last-updated: "2026-10-11"
 ---
 
 # 程式動畫影片
@@ -786,6 +786,8 @@ metadata:
 
 **只有缺少無法替代的素材才問**，例如：說有附歌曲卻讀不到、要做歌詞 MV 卻沒有歌詞文字、影片主角就是某個標誌或某位真人卻沒給素材。一次只問一件事。
 
+想做有人聲的歌詞 MV 卻還沒有歌：Agent 可以先寫歌詞與曲風描述，歌由使用者在 Suno 網頁手動做好，交回 MP3 和歌詞文字檔（Suno 沒有官方 API，不代操作網站、不接第三方非官方 API）。步驟見 [references/music-video-mode.md](references/music-video-mode.md)〈0. 還沒有歌〉。
+
 ## 自主程度
 
 - 未填的欄位直接決定，理由寫進 `BRIEF.md`，不逐項確認。
@@ -806,7 +808,7 @@ metadata:
 2. **一個核心訊息、腳本、逐鏡表**：`planning/SCRIPT.md` 寫一句核心訊息與精簡腳本。`planning/SHOTS.md` 的每一鏡都要寫「正在發生的動作」和「怎麼帶到下一鏡」。不准有只換靜態圖的鏡頭。
 3. **聲音先行**：
    - 有歌曲或旁白：`scripts/audio_probe.py` 量出實際長度，影片長度就是音檔長度。歌詞或旁白稿用 `scripts/lyrics_timeline.py` 建逐句時間表，聽寫跑兩份：共用正式路線，加上 `scripts/stt_words.py` 的本機整首第二意見。還有對不到的句子時，用 `gaps` 找出時段補聽。只對時間，文字永遠用原稿。
-   - 沒有任何音訊：用 `scripts/synth_score.py` 生成原創配樂與轉場音效；做不到就交無聲版並在交付說明寫清楚。
+   - 沒有任何音訊：用 `scripts/synth_score.py` 生成原創配樂與轉場音效（只有鋪底，沒有人聲）；做不到就交無聲版並在交付說明寫清楚。要有人聲的歌，改走 Suno 網頁手動做（見上方〈需要的輸入〉）。
    - 不改原曲的速度、音高與演唱。
 4. **做動畫**：在 `project/index.html` 改寫示範場景。所有動作、鏡頭、轉場、Canvas 畫面、字幕都掛在同一條 seek 驅動的時間軸上。第 0 格就要看得到主題。字幕與歌詞只從 `timeline.js` 產生，指定文字逐字照抄 `BRIEF.md`。不用生成圖片畫字。修改期間用 `lint` 加 `scripts/preview_frames.py` 看改到的時間點；算試片前跑一次 `npx hyperframes check . --at-transitions`。
 5. **試片**：`scripts/make_pilot.py` 算出 10–15 秒試片（有歌詞時延伸到第一句之後），算完自動刪掉暫存檔，再跑 `scripts/check_render.py`。**親眼看每一張抽查畫面**：風格、字型（放大一格確認，沒有豆腐字）、畫面真的在動、文字正確、字幕對拍。有問題修完重算。
@@ -1138,6 +1140,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/brief-template.md" <
 | 程式動畫、時間軸控制 | 步驟 4，starter 的單一 GSAP 時間軸 | `hyperframes lint` 0 錯誤 |
 | 先量音檔、文字不改 | 步驟 3 `audio_probe.py`、`lyrics_timeline.py` | `check` 0 錯誤 |
 | 沒音訊就做原創配樂 | 步驟 3 `synth_score.py` | `score.json` 記錄參數 |
+| 想要有人聲的歌但還沒有 | Agent 寫歌詞與曲風，使用者在 Suno 網頁做好交回（`music-video-mode.md` 第 0 節） | 交回的 MP3 與歌詞文字檔 |
 | 先試片再全片 | 步驟 5 `make_pilot.py` | 試片的 `render_check.json` |
 | 抽查與修正 | 步驟 6 `check_render.py` 加上親眼看畫面 | `PASS` 與看過的畫面清單 |
 | 分清已完成與未完成 | 步驟 7 `DELIVERY.md` 範本 | 兩個分區都要寫 |
@@ -1172,6 +1175,18 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/music-video-mode.md"
 # 歌詞 MV 與旁白模式
 
 使用者給了歌曲加歌詞，或旁白錄音加稿子時，照這份做。核心原則只有一條：**文字來自使用者的原稿，時間來自聲音**。聽寫結果只用來對時間，它的字永遠不上畫面。
+
+## 0. 還沒有歌：用 Suno 網頁做
+
+使用者想做有人聲、有歌詞的 MV，手上卻沒有歌時，歌由使用者自己在 Suno 網頁做，Agent 負責準備文字與接手後續：
+
+- **Agent 先準備**：依主題寫好歌詞，用方括號標段落（`[主歌]`、`[副歌]`、`[橋段]`），每一行是畫面上的一個字幕單位；再附一行曲風描述（樂器、速度、情緒、人聲性別與語言），Suno 的曲風欄用英文描述通常比較穩。歌詞寫好先給使用者看過。
+- **兩種做法**：
+  - 只描述：在 Suno 用簡易模式，寫下歌曲主題、送給誰、從誰的角度唱、曲風、人聲性別與語言，讓 Suno 自己寫詞作曲。完成後要把 Suno 寫的歌詞整段複製下來。
+  - 自己的歌詞：切到自訂模式，貼上 Agent 準備好（或使用者自己寫）的歌詞，填曲風與歌名。
+- **使用者交回兩個檔案**：從 Suno 的歌曲庫下載 MP3，以及和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標記）。一次生成多個版本時，挑一個再交。
+- **界線**：Suno 沒有官方公開 API。Agent 不代為登入或操作 Suno 網站，也不接第三方宣稱的「Suno API」。公開或營利使用前，請使用者到 Suno 的方案說明確認自己的方案能不能商用。
+- 拿到檔案後，就是一般的「使用者提供的歌曲」：在 `TOOL_EVALUATION.md` 記在 `asset-user-provided`，接著照下面第 1 節處理。
 
 ## 1. 原稿與音檔
 
