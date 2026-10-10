@@ -28,11 +28,11 @@
 
 - 2026-10-10 晚 新增全域 skill `media-asset-kit`（v0.1.0，影音素材工具箱）與 LazyPack Item 53：Arry 的 Mac 跑不動 Item 50，改裝流程中任何電腦都能用的五個元件。`media_kit.py` 管 CC0 音效庫（58 檔）、人聲／伴奏分離（BS-RoFormer，`stems --fast`）、BreezyVoice 台灣腔配音（Mac 用 Python 3.12＋CPU，很慢）、Blender；`minimax_h3.py` 呼叫 MiniMax H3 雲端影片（先估價、`--yes` 才送、單次上限 US$2，可吃 Item 50 的鏡頭規格）。本機四個元件已裝在 `~/.local/share/agent-tools/media-asset-kit`；MiniMax 還沒有金鑰。`video-tool-evaluation` 55 → 60 route；`local-ai-short-film` 升 0.4.0；Items 26／27／29／30／50／51 內嵌同步。
 
-- 2026-10-11 `code-animation-video` 升 0.2.0：沒有歌時改引導使用者在 Suno 網頁手動做歌（Suno 沒有官方 API，不接非官方 API），Item 51 重新內嵌。ElevenLabs 金鑰實測沒有 `music_generation` 權限（只開了文字轉語音），試做未扣額度。
+- 2026-10-11 `code-animation-video` 升 0.2.0：沒有歌時改引導使用者在 Suno 網頁手動做歌（Suno 沒有官方 API，不接非官方 API），Item 51 重新內嵌。ElevenLabs：Arry 已替金鑰加開 Music Generation 與 User Read，但免費方案的音樂 API 回 402（需付費方案），兩次試做都未扣額度（0／10,000）。
 
 ## Next action
 
-沒有立即待辦。要用 Eleven Music 時，Arry 先在 ElevenLabs 後台替金鑰加 Music Generation 權限，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
+沒有立即待辦。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
 ## Blockers
 
