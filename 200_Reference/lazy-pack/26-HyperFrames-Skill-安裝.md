@@ -54,6 +54,13 @@
 - 每項都要評估，不代表每項都要執行；直接 lint／inspect／preview／
   render 會沿用既有已核准評估。
 
+## 2026-10-10 兩個安全設定
+
+2026-10-10 實測 HyperFrames 時確認兩個預設行為，`hyperframes-cli`、`hyperframes-registry`、`website-to-hyperframes` 已一併改好：
+
+- **`init` 會更新已安裝的 HyperFrames skills。** 它會連 GitHub，把「核心組與已安裝的 skills」更新到上游版本，而且知道 Claude 與 Codex 的 skills 資料夾位置。三個 Agent 共用同一份 skills 主版本時，這會把本機改過的 skill（例如影片工具評估的關卡）蓋回原版。跑 `init` 前一律設 `HYPERFRAMES_SKIP_SKILLS=1`；`--skip-skills` 參數目前沒有作用。
+- **`snapshot` 會把畫面上傳給 Gemini。** 只要設了 `GEMINI_API_KEY`（包括 CLI 從工作資料夾 `.env` 自動讀到的），`--describe` 的 Gemini 畫面分析就會預設執行。預設一律加 `--describe false`，並用 `env -u GEMINI_API_KEY -u GOOGLE_API_KEY` 移除金鑰；實測在 `.env` 放了金鑰時，`--describe false` 也能擋下分析。只有使用者同意把畫面上傳給 Gemini 時，才使用 Gemini 分析；金鑰也不要放進專案 `.env`。
+
 ## 這版安裝的 Skills
 
 | Skill | 用途 |
@@ -149,6 +156,7 @@ npx hyperframes --help
 - [ ] `{{SYNC_ROOT}}/skills/website-to-hyperframes/SKILL.md` 存在。
 - [ ] Codex、Claude、AntiGravity 重載後，HyperFrames 相關 skills 都會出現在可用 skill 清單。
 - [ ] 若要 render MP4，已安裝 Node.js 22+ 與 FFmpeg。
+- [ ] 跑 `hyperframes init` 前已設 `HYPERFRAMES_SKIP_SKILLS=1`；跑 `hyperframes snapshot` 時有加 `--describe false`（使用者同意上傳畫面才例外）。
 - [ ] 未把 API key、token、私有媒體素材或未授權素材寫進公開 repo。
 
 ## 官方參考
@@ -10227,7 +10235,7 @@ Everything runs through `npx hyperframes`. Requires Node.js >= 22 and FFmpeg.
 
 ## Workflow
 
-1. **Scaffold** — `npx hyperframes init my-video`
+1. **Scaffold** — `HYPERFRAMES_SKIP_SKILLS=1 npx hyperframes init my-video`
 2. **Write** — author HTML composition (see the `hyperframes` skill)
 3. **Lint** — `npx hyperframes lint`
 4. **Visual inspect** — `npx hyperframes inspect`
@@ -10246,7 +10254,16 @@ download, privacy, or framing boundary, return to the shared evaluation first.
 
 ## Scaffolding
 
+**Always set `HYPERFRAMES_SKIP_SKILLS=1` for `init`.** `init` checks GitHub and
+refreshes "the core set plus other skills already installed", and the CLI knows
+the Claude and Codex skills folders. In Arry's setup those folders are symlinks
+to the shared skills master, whose HyperFrames skills carry local changes
+(tool-evaluation gates, speech routing); an unguarded `init` can overwrite them
+with upstream copies. The `--skip-skills` flag is currently ignored, so use the
+environment variable. Verified 2026-10-10.
+
 ```bash
+export HYPERFRAMES_SKIP_SKILLS=1                     # once per shell, before any init
 npx hyperframes init my-video                        # interactive wizard
 npx hyperframes init my-video --example warm-grain   # pick an example
 npx hyperframes init my-video --video clip.mp4        # with video file
@@ -10358,6 +10375,26 @@ route; use `transcribe_preferred.py`, then use `npx hyperframes transcribe`
 only to import the resulting Groq JSON or fallback SRT. `remove-background`
 remains a supported direct asset command. Invoke `hyperframes-media` for the
 full commands and verification contract.
+
+## Snapshot (frames may leave the machine)
+
+`npx hyperframes snapshot` seeks the composition in local Chrome and saves PNGs
+plus a contact sheet. Its `--describe` option, Gemini vision analysis of every
+frame, **runs by default whenever `GEMINI_API_KEY` is set**, including a key the
+CLI auto-loads from a `.env` in the working directory. That uploads the frames.
+
+- Default: keep frames local. Always pass `--describe false`, and also drop the
+  keys from the environment:
+
+  ```bash
+  env -u GEMINI_API_KEY -u GOOGLE_API_KEY npx hyperframes snapshot . --at 2,8.5,14 --describe false
+  ```
+
+- Use Gemini analysis only after the user explicitly approves uploading these
+  frames to Gemini for this project. Record the approval in the project notes.
+- Never put `GEMINI_API_KEY` in a project `.env`; keys live in `~/.codex/secrets`.
+- `check`, `inspect`, `lint`, `validate` and `render` do not upload frames.
+- The `code-animation-video` skill wraps the safe form as `scripts/preview_frames.py`.
 
 ## Troubleshooting
 
@@ -10737,7 +10774,7 @@ hyperframes add data-chart --no-clipboard  # skip clipboard (CI/headless)
 
 After install, the CLI prints which files were written and a snippet to paste into your host composition. The snippet is a starting point — you'll need to add `data-composition-id` (must match the block's internal composition ID), `data-start`, and `data-track-index` attributes when wiring blocks.
 
-Note: `hyperframes add` only works for blocks and components. For examples, use `hyperframes init <dir> --example <name>` instead.
+Note: `hyperframes add` only works for blocks and components. For examples, use `HYPERFRAMES_SKIP_SKILLS=1 hyperframes init <dir> --example <name>` instead (without the variable, `init` refreshes installed skills; see `hyperframes-cli`).
 
 ## Install locations
 
@@ -17034,7 +17071,7 @@ SenseVoice is supplementary.
 **Read:** The `hyperframes` skill (load it — every rule matters)
 **Read:** [references/step-5-build.md](references/step-5-build.md)
 
-Build index.html and compositions following the architecture and pacing chosen in the storyboard (Step 3). Parallel build passes run `hyperframes lint` and `hyperframes snapshot` on each beat before reporting back.
+Build index.html and compositions following the architecture and pacing chosen in the storyboard (Step 3). Parallel build passes run `hyperframes lint` and `hyperframes snapshot --describe false` (Gemini keys removed) on each beat before reporting back.
 
 **Gate:** Every `compositions/beat-N.html` has been read top-to-bottom by the main agent against DESIGN.md and STORYBOARD.md. The per-beat checklist lives in [step-5-build.md](references/step-5-build.md).
 
@@ -17044,7 +17081,7 @@ Build index.html and compositions following the architecture and pacing chosen i
 
 **Read:** [references/step-6-validate.md](references/step-6-validate.md)
 
-Lint, validate, take snapshots scaled to video length (formula: `max(beats × 3, ceil(duration_seconds / 2))`), and review each one. Fix issues before delivering. Deliver the localhost Studio project URL — only render to MP4 on explicit user request.
+Lint, validate, take snapshots scaled to video length (formula: `max(beats × 3, ceil(duration_seconds / 2))`), and review each one. Snapshots run with `--describe false` and the Gemini keys removed unless the user approved uploading frames to Gemini (see `references/step-6-validate.md`). Fix issues before delivering. Deliver the localhost Studio project URL — only render to MP4 on explicit user request.
 
 **Deliver something you're proud of.** Before handing off, ask yourself: would I post this on social media with my name on it? If not, fix what's wrong.
 
@@ -40330,8 +40367,10 @@ Fix ALL errors. Zero errors required.
 ## Step 4: Snapshot and verify
 
 ```bash
-npx hyperframes snapshot . --frames 3
+env -u GEMINI_API_KEY -u GOOGLE_API_KEY npx hyperframes snapshot . --frames 3 --describe false
 ```
+
+(Frames stay local. Gemini analysis uploads frames and needs the user's approval; see `step-6-validate.md`.)
 
 **READ the contact sheet** (`snapshots/contact-sheet.jpg`). For each frame:
 
@@ -42885,7 +42924,7 @@ the skill lives outside it — run this to find it:
 Read that file end to end. It has your full workflow, all rules, easing vocabulary,
 and file references. Follow its workflow exactly:
   build → lint (`npx hyperframes lint .`)
-        → snapshot (`npx hyperframes snapshot . --frames 3`)
+        → snapshot (`env -u GEMINI_API_KEY -u GOOGLE_API_KEY npx hyperframes snapshot . --frames 3 --describe false`)
         → view contact sheet AND read snapshots/descriptions.md
         → fix issues
 
@@ -42977,7 +43016,7 @@ Example: Beat 6's build pass took a snapshot at t=25.7s and saw Beat 1's content
 **Required after all parallel build passes complete:**
 
 ```bash
-node /<repo-root>/packages/cli/dist/cli.js snapshot <project-dir> --frames <N>
+env -u GEMINI_API_KEY -u GOOGLE_API_KEY node /<repo-root>/packages/cli/dist/cli.js snapshot <project-dir> --frames <N> --describe false
 ```
 
 where N follows the snapshot formula: `max(beats × 3, ceil(duration_seconds / 2))`. This is the canonical snapshot that Step 6's DoD uses — not any individual build pass's intermediate snapshots.
@@ -43079,7 +43118,7 @@ Score each item 1–5. If any item scores below 3, fix it before continuing. **D
 [ ] Every beat HTML read top-to-bottom    → see "Per-beat file read" below; paste the per-beat verdict
 [ ] Lint: zero errors                     → paste the lint output (not "lint passed")
 [ ] Snapshot taken, N frames confirmed    → state the exact frame count
-[ ] descriptions.md read in full          → quote the WORST frame Gemini described, verbatim
+[ ] descriptions.md read in full          → quote the WORST frame description, verbatim (yours by default; Gemini's only if the user approved the upload)
 [ ] Contact sheet viewed cell-by-cell     → for EACH beat, one sentence: what's in frame, what's moving, what brand assets are present
 [ ] No mid-video dark frames              → state explicitly which frames (if any) are dark and why
 [ ] Brand assets actually visible         → for each beat, name which captured SVG / illustration / screenshot is on screen and at what timestamp. If a beat shows zero captured assets, justify why.
@@ -43194,25 +43233,23 @@ After lint and validate pass, capture snapshot frames to SEE your own output. **
 
 Scale snapshot count to the video — not a fixed number. Formula: `max(beats × 3, ceil(duration_seconds / 2))`. A 3-beat 10s video: max(9, 5) = 9 frames. An 8-beat 60s video: max(24, 30) = 30 frames. Aim for at least 3 frames per beat: entrance, hold, and near-exit.
 
-```bash
-# The CLI auto-loads .env from the current working directory, so a
-# .env file in <project-dir> with GEMINI_API_KEY=... is enough — no
-# explicit `export` needed. If you've set GEMINI_API_KEY in your shell
-# environment, that works too.
-npx hyperframes snapshot <project-dir> --frames <N>
+**Privacy gate.** Gemini analysis uploads every frame. It runs by default whenever `GEMINI_API_KEY` is set, including a key auto-loaded from a `.env` in the working directory. Keep frames on this machine unless the user explicitly approves uploading them to Gemini for this project, and never put the key in a project `.env`.
 
-# Pass a custom question to Gemini instead of the default prompt:
+```bash
+# Default: frames stay local. --describe false disables the analysis even if a
+# .env holds a key; env -u removes keys from the shell environment as well.
+env -u GEMINI_API_KEY -u GOOGLE_API_KEY npx hyperframes snapshot <project-dir> --frames <N> --describe false
+
+# Only after the user approved uploading these frames to Gemini:
 npx hyperframes snapshot <project-dir> --frames <N> \
   --describe "Is the brand logo visible in every beat? Is any beat showing a black or blank frame?"
 ```
 
-Output lands in `<project-dir>/snapshots/`. Gemini writes `snapshots/descriptions.md` automatically.
+Output lands in `<project-dir>/snapshots/`. With the approved Gemini run, Gemini writes `snapshots/descriptions.md` automatically.
 
-**If `descriptions.md` is missing or empty after the snapshot:** `GEMINI_API_KEY` was not set — confirm it's in `<project-dir>/.env` (the CLI loads .env from CWD) or in your shell environment. Re-run after fixing.
+**Default (no upload), or when Gemini is unavailable** (not approved, no key, key invalid, or quota exhausted): use your own image-reading capability to inspect each frame in `snapshots/` directly. For each frame, write one sentence describing what's on screen — focus on the dimensions Gemini would catch (blank/dark frames, missing brand assets, text legibility, layout problems). Save these descriptions as `snapshots/descriptions.md` yourself so the rest of the checklist still has a single source of truth. State explicitly in your verdict that descriptions were agent-authored, not Gemini-authored, so the user knows to spot-check.
 
-**Fallback if Gemini is genuinely unavailable** (no key, key invalid, or quota exhausted): use your own image-reading capability to inspect each frame in `snapshots/` directly. For each frame, write one sentence describing what's on screen — focus on the dimensions Gemini would catch (blank/dark frames, missing brand assets, text legibility, layout problems). Save these descriptions as `snapshots/descriptions.md` yourself so the rest of the checklist still has a single source of truth. State explicitly in your verdict that descriptions were agent-authored, not Gemini-authored, so the user knows to spot-check.
-
-**Gemini descriptions will flag two frames as "blank/black" — these two are expected and not bugs:**
+**The descriptions (yours or Gemini's) will flag two frames as "blank/black" — these two are expected and not bugs:**
 
 - `frame-00-at-0.0s.png` — always dark, animations haven't started
 - The last frame of the video — always dark, the s-end dummy scene is intentionally invisible
@@ -43221,7 +43258,7 @@ Every other frame described as "black," "blank," "no visible content," or "loadi
 
 **Two required reads — both, not one. Then a per-beat verdict.**
 
-1. **Read `snapshots/descriptions.md`** — Gemini's objective written analysis of every frame. Read every line. Do not skim.
+1. **Read `snapshots/descriptions.md`** — the written analysis of every frame (yours by default, Gemini's when the upload was approved). Read every line. Do not skim.
 
 2. **View `snapshots/contact-sheet.jpg` cell-by-cell.** Not a glance. Look at every cell, name what's in it. Past agents have reported "contact sheet looks good" after a single scan and missed: a beat that was visually black for 80% of its duration, a logo placed off-screen, a headline clipped at the canvas edge, captions running off the bottom. The contact sheet is the only place these failures are visible together. **For each cell, write one sentence: what's in frame, what's moving, which brand assets are present, anything that looks wrong.** If you find yourself wanting to summarize the contact sheet as a whole, stop and go back to cell-by-cell.
 
@@ -43236,7 +43273,7 @@ CTA beat: ...
 
 A beat PASSES only if:
 
-- Gemini description matches what STORYBOARD.md says should be happening
+- The frame description matches what STORYBOARD.md says should be happening
 - Contact sheet shows visible content (not black, not blank, not loading)
 - Brand colors/fonts visible
 - No elements clipped or mispositioned
@@ -43259,7 +43296,7 @@ You are a senior motion designer and creative director reviewing a brand video b
 Read these files:
 - STORYBOARD.md (what was planned)
 - DESIGN.md (brand rules)
-- snapshots/descriptions.md (what Gemini sees in each frame)
+- snapshots/descriptions.md (the per-frame descriptions)
 - snapshots/contact-sheet.jpg (view it)
 
 Score each dimension 1–5. Be specific — name the beat and timestamp for every problem you identify.

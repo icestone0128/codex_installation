@@ -137,7 +137,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/ai-level-check/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/ai-level-check/SKILL.md" <<'AGENT_LAZYPACK_AI_LEVEL_CHECK_SKILL_MD_0E95F5A366'
 ---
 name: ai-level-check
-description: "「AI 幾級了」：讀本機真實的 AI 對話紀錄，產出一份有證據、可追溯的 AI 使用能力報告。觸發：幫我做 AI 能力檢核、分析我怎麼用 AI、跑這個月的 AI 使用報告、我是哪一型的 AI 使用者、幫團隊做雙週 AI 使用盤點。"
+description: "觸發：AI 幾級了、AI 能力檢核、分析我怎麼用 AI、AI 使用報告、我是哪一型 AI 使用者、團隊雙週 AI 盤點。"
 license: MIT
 metadata:
   version: "0.4.6"
@@ -149,6 +149,8 @@ metadata:
 ---
 
 # AI 幾級了：讓 AI 讀紀錄，評估這個人怎麼用 AI
+
+> 用途：讀本機真實的 AI 對話紀錄，產出一份有證據、可追溯的 AI 使用能力報告。常見說法：幫我做 AI 能力檢核、分析我最近怎麼用 AI、跑這個月的 AI 使用報告、我是哪一型的 AI 使用者、幫團隊做雙週 AI 使用盤點。
 
 你要產出的是一份**有證據的觀察報告**，不是評語、不是考績、不是排名。
 
