@@ -60,3 +60,6 @@ venv/
 
 # Arry assistant private data lives in codex_symlink; do not recreate a repo copy
 Arry 助手/
+
+# code-animation-video skill test renders (media and per-test projects stay local)
+100_Todo/drafts/code-animation-video-tests/

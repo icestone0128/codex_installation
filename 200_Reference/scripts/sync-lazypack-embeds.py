@@ -317,6 +317,9 @@ SECTIONS = {
     "50-Local-AI-Short-Film-Skill-安裝.md": [
         "video-tool-evaluation", "local-ai-short-film",
     ],
+    "51-Code-Animation-Video-Skill-安裝.md": [
+        "video-tool-evaluation", "code-animation-video",
+    ],
 }
 
 SINGLE_BLOCKS = {

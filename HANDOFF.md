@@ -21,9 +21,11 @@
 - 2026-10-04 每週更新失敗步驟 0（Item 34 下載這次正常）。NotebookLM MCP 在三個 Agent 改名為 `gemini-notebook-mcp`（AntiGravity 的 `~/.gemini/config/` 與 `~/.gemini/antigravity/` 兩份 `mcp_config.json` 與權限清單都改），三邊實測可用；LazyPack Item 07、Codex 設定範本、工具清單已改（`f5399c4`）。本機設定檔備份 `*.bak.20261004-073035` 在原檔旁。
 - 2026-10-09 新增全域 skill `local-ai-short-film`（v0.3.0，同日由 `shanshiba-workflow` 改名，LazyPack 檔名改為 `50-Local-AI-Short-Film-Skill-安裝.md`）與 LazyPack Item 50（`c79b2cc`、`0b25635`）：把 `mathruffian-dot` 依硬體分成三個 repo 的全本地 AI 短片工作流包成三 Agent skill。跨平台 `local_film_setup.py`（`detect`／`install`／`status`／`record-runtime`／`groq-pick`）先量 GPU／VRAM／RAM／硬碟再選版本；硬體不夠時裝最高規格（32GB VRAM＋64GB RAM）參考副本。本機（Apple M2、8GB、硬碟約剩 22GB）實裝結果 `mode=reference tier=32gvram-64gram commit=c7c706e`，副本在 `~/.local/share/agent-tools/local-ai-short-film/`，runtime 未裝、未試跑。Arry 決定挑配音候選的聽寫改 Groq 優先：`groq_pick.py` 在執行時換掉上游的 `WhisperModel`，失敗改本機，實際引擎寫進 `asr_engine.json`。共用 `video-tool-evaluation` 新增 `gen-local-ai-film`（53 → 54 route），Items 26／27／29／30 與 README 計數同步。新對話驗收通過。
 
+- 2026-10-10 新增全域 skill `code-animation-video`（v0.1.0）與 LazyPack Item 51：把 Arry 自寫的「用程式做動畫影片」需求範本與教師節 MV 範例做成三 Agent skill。渲染沿用 HyperFrames（不跑 `init`，所有指令加 `HYPERFRAMES_SKIP_SKILLS=1`），7 支腳本負責量音檔、逐句時間表（只用原稿文字）、本機逐字聽寫、原創配樂、試片、不上傳的畫面預覽與成品量測。共用 `video-tool-evaluation` 新增 `route-code-animation`（54 → 55）。經基準測試與兩次全新 Agent 的 193 秒 MV 驗收，發現的問題都已修正並重播驗證。
+
 ## Next action
 
-沒有立即待辦。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
+沒有立即待辦。選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材在 `100_Todo/drafts/code-animation-video-tests/mv-teachers-day*/00_Source_Media/`，已 gitignore）。另一個對話新增的 `ai-level-check`／LazyPack Item 52 尚未 commit，留給該對話處理。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
 ## Blockers
 
@@ -31,6 +33,7 @@
 
 ## Last verified
 
+2026-10-10 12:35 CST，Claude（Opus 5.5）：`code-animation-video` `quick_validate`／envelope VALID、description 59 字元、相容性稽核 0；7 支腳本皆可編譯、`--help` 正常；起始專案 `hyperframes check --at-transitions` 通過、`check_render` 0 錯誤 0 警告；`validate_tool_evaluation.py` self-test 55/55；用第二次驗收的聽寫檔重播，配錯檔案維持 36 句、新版本機聽寫 34 → 40 句、同段連跑兩次逐字相同；近乎空白偵測在舊成品抓到三處、起始專案 0 誤報；`sync-lazypack-embeds.py` 0 to change、Item 51 IDENTICAL=15＋5、0 version pin、knowledge 內嵌 11 identical；隔離安裝 20 檔一致；懶人包與 Arry 助手鏡像 `diff -qr` 一致。前一輪：
 2026-10-09 20:25 CST，Claude（Opus 5.5）：skill 改名 `local-ai-short-film`（v0.3.0）、LazyPack 改為 `50-Local-AI-Short-Film-Skill-安裝.md`；`quick_validate`／envelope VALID、相容性稽核 0、改寫比對 0 段達 40 字；路線驗證 54/54；`sync-lazypack-embeds.py` 0 to change、Item 50 IDENTICAL=8＋5、0 version pin；隔離安裝一致且 Groq 挑音實跑成功；三個 Agent 入口只剩新名稱；懶人包與 Arry 助手鏡像 `diff -qr` 一致；本機參考副本搬到新位置並重跑 install（`mode=reference`、`c7c706e`）；兩則踩坑記憶依 Arry 決定移除（索引 74 則）。前一輪：
 2026-10-09 20:15 CST，Claude（Opus 5.5）收工：`shanshiba-workflow` `quick_validate`／envelope VALID、相容性稽核 0、改寫比對三個上游皆 0 段達 40 字；硬體判斷用本機與 6 種模擬硬體測過；Groq 挑音以仿上游假工具資料夾實際呼叫 Groq 成功，金鑰錯誤／沒有金鑰／持續限速／網路斷線都改本機；`validate_tool_evaluation.py` 54/54、self-test 通過；`sync-lazypack-embeds.py` 43 identical／0 to change、`lazypack-knowledge-embeds.py` 11 identical、0 version pin；Item 50 隔離安裝與主版本一致；懶人包與 Arry 助手鏡像 `diff -qr` 一致；新對話驗收 `detect` 判定參考副本、未下載模型（該回覆把 RTX 30／40／50 說成硬性需求，skill 實際只提醒）；兩則踩坑經 Arry 決定不寫入記憶（索引維持 74 則）。前一輪：
 2026-10-04 08:15 CST，Claude（Opus 5.5）收工：每週更新 `--apply` 失敗步驟 0；`claude mcp list`、`codex mcp get`、`nlm setup list` 確認 `gemini-notebook-mcp`，Arry 確認 AntiGravity 實際列出 notebooks；chezmoi 收工 checkpoint clean、add 不需要；Arry 助手鏡像 `diff -qr` 通過；`sync-lazypack-embeds.py` 42 identical／0 to change、`lazypack-knowledge-embeds.py` 11 identical、0 version pin；懶人包鏡像 `diff -qr` 一致；新增 T2 記憶一則並進 INDEX（共 73 則）。前一輪：
