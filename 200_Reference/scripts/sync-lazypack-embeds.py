@@ -320,6 +320,7 @@ SECTIONS = {
     "51-Code-Animation-Video-Skill-安裝.md": [
         "video-tool-evaluation", "code-animation-video",
     ],
+    "52-AI-Level-Check-Skill-安裝.md": ["ai-level-check"],
 }
 
 SINGLE_BLOCKS = {
