@@ -1,0 +1,2644 @@
+# 53-Media Asset Kit Skill 安裝
+
+> 2026-10-10 建立。把做影片、做聲音時常用的五個元件包成 Codex／Claude／AntiGravity 三 Agent 共用的 `media-asset-kit`（影音素材工具箱）：CC0 音效庫、人聲／伴奏分離、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender。
+> 沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；Item 50 那套需要大顯卡的 AI 短片流程，在這種電腦上可以改用這裡的雲端 H3 一鏡一鏡生成。
+
+## 這個 Item 解決什麼
+
+- Item 50 的全本地 AI 短片流程要 Windows＋NVIDIA，一般筆電只能寫劇本。但那套流程裡有幾樣東西其實在任何電腦都用得到：真實錄音的音效、人聲分離、台灣腔配音、3D 預演，而影片生成本身 MiniMax 也有雲端 API。
+- 這些東西各自安裝都有坑：人聲分離套件少列一個相依套件、自帶的模型下載中斷後會留下壞檔；BreezyVoice 官方只支援 Linux、指定 Python 3.10，在新版 macOS 上載不起來；MiniMax H3 的雲端 API 有「首幀」與「參考聲音」不能同時用的限制，又是按秒計費。
+- 本 Item 把五樣東西收成一個 skill、一支安裝腳本，裝到每台機器自己的資料區，之後任何專案、任何 Agent 都用同一組指令叫用。
+
+安裝的東西：
+
+- **`media-asset-kit` skill**（寫入 `{{SYNC_ROOT}}/skills/media-asset-kit`）：`media_kit.py`（`detect`／`install`／`status`／`sfx`／`stems`／`tts`）、`minimax_h3.py`（`save-key`／`key-check`／`estimate`／`run`／`regen`／`status`／`cancel`）、`breezyvoice_tts.py`，兩份參考文件。
+- **`video-tool-evaluation` 更新**：catalog 新增五列（`gen-minimax-h3-cloud`、`asset-sfx-cc0`、`voice-breezyvoice`、`previs-blender`、`audio-stem-separation`），route 從 55 個變成 60 個。
+- **各元件的 runtime**（由 `install` 放到每台機器的 `MEDIA_KIT_HOME`）：音效檔、兩個 Python 環境、模型、Blender。
+
+## 這個 Item 不解決什麼
+
+| 項目 | 說明 |
+| :-- | :-- |
+| 配樂生成 | MiniMax Music 3 的付費 API 自 2026-08-20 起不開放新用戶；配樂改用 `code-animation-video` 的原創配樂或其他來源 |
+| 首幀、角色定妝照 | 用 Agent 內建生圖（`image-generator` skill）；本機 Qwen 生圖仍要 Item 50 的 Windows runtime |
+| 一般旁白、語音回覆 | 仍走 `voice-reply` 的男聲／女聲路線；BreezyVoice 只用在角色台詞或明確指定時 |
+| 使用者本人的聲音 | 走 `voice-reply --breeze-profile <name>`，不拿本人錄音當 BreezyVoice 參考音 |
+| 自動花錢 | `minimax_h3.py` 沒有 `--yes` 只估價；Agent 必須先把金額給使用者確認 |
+| 9:16 直式 | 不自動裁切或改構圖 |
+
+## 前置條件
+
+- 已完成 README 設定表，知道 `{{SYNC_ROOT}}`。
+- Python 3.9 以上、Git、`uv`、`ffmpeg`／`ffprobe`、`curl`（Item 34 會裝 `uv` 與 FFmpeg）。
+- 能連 github.com、huggingface.co、pypi.org；用 MiniMax 時另需 api.minimax.io。
+- 裝 Blender：macOS 要 Homebrew，Windows 要 winget；Linux 自行安裝。
+- 硬碟：全部元件約 6.5GB（作者電腦實測：BreezyVoice 4.0GB、人聲分離 1.5GB、Blender 0.9GB、音效 20MB），安裝過程的下載快取另計。安裝腳本每個元件開始前都會檢查剩餘空間。
+
+## 安裝方式（共用步驟）
+
+1. 複製文末「內建 Skill 完整安裝內容」整段腳本執行，把 `video-tool-evaluation` 與 `media-asset-kit` 寫入 `{{SYNC_ROOT}}/skills/`。
+2. 先看環境與元件狀態，不寫任何東西：
+
+   ```bash
+   python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" detect
+   python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" install all --dry-run
+   ```
+
+3. 小的先裝，再裝 BreezyVoice（它會自己試念一句當驗收）：
+
+   ```bash
+   python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" install sfx separator blender
+   python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" install breezyvoice
+   ```
+
+   Windows 把 `python3` 換成 `py -3`。每個元件結束印 `RESULT component=<名稱> status=installed`；中途印 `STOP：` 就照訊息處理後重跑，下載會從斷點續傳。
+
+4. MiniMax（選用，需要付費帳號）：使用者本人到 MiniMax 開放平台選隨用隨付、儲值、建立 API key 並複製，然後：
+
+   ```bash
+   python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py" save-key --from-clipboard
+   python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py" key-check
+   ```
+
+   金鑰存在 `~/.codex/secrets/minimax_api_key`（權限 600），存好會清空剪貼簿；`key-check` 不扣款。
+
+5. 開新的 Agent 對話或重啟 App，讓 skill 生效。
+
+runtime 預設位置：`$AGENT_DATA_HOME/media-asset-kit`（沒設時 macOS／Linux 為 `~/.local/share/agent-tools/media-asset-kit`，Windows 為 `%LOCALAPPDATA%\agent-tools\media-asset-kit`）；要放別處就設 `MEDIA_KIT_HOME` 或加 `--home`。這是每台機器可重生的資料，不放雲端硬碟、Git 或 Obsidian。
+
+## 安裝後的驗證
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" status
+```
+
+預期四個元件都顯示「已安裝」，BreezyVoice 有試念檔路徑。再到 Agent 對話試：「用 `$media-asset-kit` 幫我找一個關門的音效」，Agent 應該執行 `media_kit.py sfx 門` 並列出檔案路徑。
+
+## 三 Agent adapter
+
+- 共用步驟：三個 Agent 都只呼叫 skill 的三支腳本；runtime 共用 `MEDIA_KIT_HOME`，不各自安裝。
+- Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連 github.com、huggingface.co、pypi.org、api.minimax.io；安裝、分離、配音都是長時間工作，用背景執行並檢查輸出檔。
+- Claude adapter：用 Bash 執行，長時間工作放背景，完成通知回來再讀結果。
+- AntiGravity adapter：用終端機工具執行同樣的指令。
+- Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回對話；MiniMax 金鑰一律由使用者本人儲存。
+- 驗證：`media_kit.py status` 與 `minimax_h3.py key-check`。
+
+## 整合報告
+
+### 已讀來源
+
+| 來源 | 用在哪 | 讀取版本 |
+| :-- | :-- | :-- |
+| shanshiba-workflow（Item 50 的上游）`sfx/` 與 BreezyVoice 批次腳本 | 音效庫、台灣讀音表 | `c7c706e`（2026-10-07） |
+| `mtkresearch/BreezyVoice`、Hugging Face `MediaTek-Research/BreezyVoice-300M` | BreezyVoice 程式與權重 | `d592c9d`／`e33b502` |
+| `python-audio-separator`、UVR 模型庫 | 人聲分離 | 0.47.0；模型 SHA-256 `5b84f37e…` |
+| MiniMax 開放平台文件 | 影片生成 V2、檔案上傳、價格 | 2026-10-10 |
+
+### 採用與改寫
+
+| 上游內容 | 本 Item 怎麼處理 |
+| :-- | :-- |
+| `sfx/` 58 個 Freesound CC0 音檔 | 原檔照搬（CC0），安裝時逐檔比對 `manifest.json` 的大小；說明重寫 |
+| BreezyVoice 官方安裝（Linux、Python 3.10、WeTextProcessing） | 改成跨平台：Python 3.12、文字正規化用直通替身、只下載推論用的 8 個權重檔 |
+| 上游的 BreezyVoice 批次腳本（Windows 寫死路徑、需要 CUDA） | 重寫成 `breezyvoice_tts.py`：CPU／CUDA 都能跑、單句或批次、可指定幾個 seed；台灣讀音表依 MIT 署名沿用 |
+| audio-separator 自帶的模型下載 | 改由安裝器續傳下載並驗證 SHA-256，GitHub 太慢時改 Hugging Face 鏡像 |
+| MiniMax 官方範例 | 寫成 `minimax_h3.py`：送出前檢查所有限制、先估價、`--yes` 才送、預算上限、斷線可接回、本機檔自動內嵌或上傳 |
+| Item 50 的鏡頭規格與官方提示詞格式 | `minimax_h3.py run --shot` 直接載入上游 `h3_shot.py` 的 `build_prompt`／`lint`，不重抄提示詞規則 |
+
+改寫過的說明文字用改寫比對腳本對上游文件與 MiniMax 文件檢查過，沒有任何一段 40 字以上相同。
+
+### 與本套設定既有規則的接法
+
+- **影片工具評估**：catalog 新增五列（見上方），以後規劃影片都要逐列評估；範例評估與驗證腳本同步更新。
+- **花費**：MiniMax 屬於付費外部服務，Agent 一定先給估價、拿到使用者同意才加 `--yes`；單次預設上限 US$2。
+- **語音**：一般 TTS 規則不變。BreezyVoice 只用在角色台詞或使用者明確指定；參考聲音要有使用權，真人要本人同意；本人聲音走全域克隆路線。
+- **上傳**：MiniMax 會上傳提示詞與輸入素材，機密內容不用。
+- **Item 50**：`local-ai-short-film` 升到 0.4.0，參考副本的電腦改指向本 Item 的雲端路線。
+
+### 作者電腦的安裝結果（2026-10-10）
+
+作者測試機是 Apple M2、8GB 記憶體、沒有 NVIDIA 顯卡，安裝前家目錄剩約 19GB。
+
+| 元件 | 結果 | 占用 |
+| :-- | :-- | :-- |
+| 音效庫 | 從 Item 50 的參考副本複製 58 檔，大小與 manifest 全部一致 | 20MB |
+| 人聲分離 | audio-separator 0.47.0；模型從 GitHub 抓到約 20MB 後改由 Hugging Face 鏡像續傳，SHA-256 與鏡像公布值一致；Torch 使用 Apple 晶片 MPS | 1.5GB |
+| BreezyVoice | Python 3.12；試念「今天天氣真好，我們去公園散步。」4.23 秒，合成 319 秒（第一次載入含下載注音模型 196 秒）；Groq 聽寫內容一字不差 | 4.0GB |
+| Blender | Homebrew cask，5.2 LTS | 0.9GB |
+| MiniMax H3 | 離線測試：估價、沒有 `--yes` 不送出、參數與檔案限制、預算上限、鏡頭規格兩種模式都正確；沒有金鑰，未實際呼叫付費 API | — |
+
+人聲分離速度（15 秒片段）：預設約 300 秒，`--fast` 約 75–90 秒；兩者輸出相差約 35dB，人聲加伴奏與原曲的誤差約 -72dB（先把原曲轉成 44.1kHz 再比）。
+
+另外用一個沒看過開發過程的新 Agent 只讀 skill 做三個請求：找關門音效、生成一支 5 秒 H3 影片、把 15 秒的歌做成伴奏。音效那題找到兩個關門聲；H3 那題先查到沒有金鑰、停在估價（US$0.40）、沒有送出；伴奏那題自己選了 `--fast`，86 秒完成。它回報的十個疑點中，真正的問題已修正：用「關門」搜不到（現在含分類名的說法也找得到）、沒有金鑰時估價畫面沒提醒、配音預設只做 1 個版本（改 2）、單鏡生成要不要先做工具評估沒寫清楚（依全域規則，第一次 `--yes` 前要有通過驗證的評估）、直接寫提示詞沒有指引、`--single` 是否較快（實測不會）。
+
+## 授權
+
+- 三支腳本與 skill 結構：本 LazyPack 作者撰寫；`breezyvoice_tts.py` 的台灣讀音表參考 shanshiba-workflow（MIT，© 2026 山獅霸的多重宇宙 mathruffian-dot），授權全文在 skill 的 `references/components.md`。
+- 音效：Freesound CC0 1.0，可商用、不必標示。
+- audio-separator：MIT；BS-RoFormer 權重沒有標示授權，只從原始來源下載、不轉散布，公開營利使用前自行評估。
+- BreezyVoice 程式與權重：Apache-2.0。
+- MiniMax H3：依 MiniMax 平台服務條款；公開內容要標示 AI 生成。
+- Blender：GPL，只約束程式本身。
+
+## 移除
+
+- skill：把 `{{SYNC_ROOT}}/skills/media-asset-kit` 移到垃圾桶。
+- runtime：把 `MEDIA_KIT_HOME` 移到垃圾桶。
+- Blender：macOS `brew uninstall --cask blender`；Windows 從「應用程式」移除。
+- MiniMax 金鑰：刪除 `~/.codex/secrets/minimax_api_key`，並到 MiniMax 後台停用該金鑰。
+
+## 踩坑修正
+
+- **audio-separator 少列相依套件**：0.47.0 會 import `audioread` 卻沒宣告，安裝時一併裝上。
+- **人聲分離模型下載中斷留下壞檔**：audio-separator 看到檔案存在就直接載入。安裝器改自己續傳並驗證大小與 SHA-256，`status` 只認安裝紀錄裡的大小。
+- **GitHub release 下載極慢**：作者網路實測約 40KB/s（Hugging Face 同時段約 2–8MB/s）。同一個模型檔在三個 Hugging Face 倉庫的大小與 SHA-256 都一致；安裝器在 GitHub 一分鐘低於 100KB/s 時自動換鏡像續傳，並在安裝當下讀取鏡像公布的大小與 SHA-256 驗證（不寫死雜湊，符合 LazyPack 不鎖版本的規則）。
+- **BreezyVoice 在 macOS 27 載不起來**：Python 3.10 最高只能裝 scipy 1.15.3，它的編譯檔被新版系統載入器拒絕；改用 Python 3.12（scipy 1.18）正常。
+- **BreezyVoice 少列相依套件**：除了官方清單，執行時還需要 `gdown`、`pyarrow`、`wget`（設定檔會載入訓練用的模組），安裝器已補上。
+- **torchaudio 2.9 以後拿掉 `set_audio_backend`**：BreezyVoice 的資料處理模組一載入就呼叫它；執行程式補一個空函式，不改上游程式碼。
+- **g2pw 宣告的 transformers 舊版裝不起來**：`g2pw` 用 `--no-deps` 安裝，執行時用目前版本。
+- **人聲分離在 8GB 的 Mac 很慢**：預設 8 次重疊，15 秒片段約 300 秒；`stems --fast` 改 2 次重疊約 75–90 秒，結果和預設相差約 35dB；`--single` 不會變快。輸出固定 44.1kHz，混進 48kHz 影片時再轉。
+- **雲端 H3 首幀與參考聲音二選一**：`minimax_h3.py` 依鏡頭內容自動選模式，並只把真的送出的素材寫進提示詞。
+
+<!-- BEGIN EMBEDDED_SKILLS -->
+
+## 內建 Skill 完整安裝內容
+
+本節是自含式安裝區塊。這個序號項目會安裝：`video-tool-evaluation`、`media-asset-kit`。
+
+使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
+
+````bash
+set -e
+
+# ---- video-tool-evaluation ----
+mkdir -p "{{SYNC_ROOT}}/skills/video-tool-evaluation"
+# video-tool-evaluation/SKILL.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md")"
+cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_SKILL_MD_0E95F5A366'
+---
+name: video-tool-evaluation
+description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
+---
+
+# Video Tool Evaluation
+
+Use one shared, full-catalog decision record across every planning-capable video
+skill. The purpose is to evaluate every available route, not to force every
+tool into one video.
+
+## Trigger Boundary
+
+Run the full workflow when any of these is true:
+
+- the user asks for a plan, storyboard, VideoSpec, tool comparison, provider
+  choice, new video, full processing package, website-to-video conversion, or
+  Remotion-to-HyperFrames translation;
+- the workflow will make multiple tool/provider decisions;
+- `video-creation-automation`, `video-processing-automation`,
+  `video-spec-builder`, `hyperframes`, `website-to-hyperframes`,
+  `remotion-to-hyperframes`, or `code-animation-video` reaches its planning gate.
+
+For an exact one-command operation such as “lint this HyperFrames project”,
+“burn this SRT with FFmpeg”, or “render this approved composition”, do not
+create 60 rows solely for ceremony. Consume the existing approved
+`TOOL_EVALUATION.md` when present. If the operation would select a provider,
+change framing, upload data, incur cost, or expand scope, run the full
+evaluation first.
+
+## Output Contract
+
+Create `TOOL_EVALUATION.md` in the same draft/project folder as the plan,
+`video-spec.md`, `SCRIPT.md`, or composition. Read
+[references/tool-catalog.md](references/tool-catalog.md) and include every
+required route ID exactly once. Use
+[references/example-processing-evaluation.md](references/example-processing-evaluation.md)
+as a complete processing example, not as reusable project reasoning.
+
+Use exactly these columns:
+
+```markdown
+| route_id | tool_or_route | status | project_reason | boundary_and_fallback |
+|---|---|---|---|---|
+```
+
+Allowed statuses:
+
+- `selected`
+- `fallback`
+- `not-needed`
+- `unavailable`
+- `excluded`
+
+`not-needed` is a valid result. It must explain why that route adds no value to
+this project. Never leave a route pending, silently omit it, or treat
+installation as authorization to use it.
+
+## Workflow
+
+1. Identify the calling video skill and project output folder.
+2. Inspect existing assets, project rules, prior approved evaluation, and
+   non-secret local availability.
+3. Evaluate all route IDs in `references/tool-catalog.md`.
+4. Record project-specific reasoning plus the real privacy, cost, credential,
+   attribution, framing, timing, timestamp, quality, and fallback boundaries
+   that apply.
+5. Run:
+
+   ```bash
+   python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py" \
+     "<project-path>/TOOL_EVALUATION.md"
+   ```
+
+6. Fix every missing, duplicate, invalid, or placeholder row.
+7. Carry only `selected` and `fallback` routes into the downstream plan. Keep
+   all other rows in the evaluation as the audit trail.
+8. If the chosen route changes during execution, update the row with the
+   actual route and fallback reason before delivery.
+
+## Planning Safety
+
+Planning authorizes read-only checks such as `--version`, `--help`, filter
+inventory, key-file existence/permission, and API health checks that do not
+expose the key.
+
+Planning does not authorize:
+
+- installing software or downloading models;
+- spending paid credits or starting a large paid batch;
+- uploading private audio, video, images, text, or source code;
+- downloading stock assets;
+- rendering or publishing;
+- automatic vertical reframing, 9:16 crop, or source-media crop.
+
+Ask only when a selected route crosses a cost, privacy, licensing, download,
+upload, or material output boundary not already approved by the user/project.
+
+## Shared Preferences
+
+- STT formal order: Groq `whisper-large-v3-turbo` → faster-whisper
+  `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
+  SenseVoice is supplementary analysis, not the timed final transcript.
+- TTS first resolves female or male. Female: ElevenLabs Anna Su → Edge-TTS
+  HsiaoChen → macOS `say`. Male: skip ElevenLabs → Edge-TTS YunJhe → macOS
+  `say`. Sensitive content starts with local `say`.
+- Pexels requires a usable local key, quota check, source/creator tracking, and
+  an approved download route.
+- Use FFmpeg Full when `subtitles`, `ass`, or `drawtext` is selected.
+- Kokoro stays removed. Python `openai-whisper`, the OpenAI Whisper API, and
+  direct HyperFrames TTS/STT are not default speech routes.
+- Preserve source aspect ratio and framing unless the user explicitly requests
+  a change.
+
+## Integration Rules
+
+- `video-creation-automation`: validate before the SCRIPT approval gate.
+- `video-processing-automation`: validate before smart cut, cloud upload, or
+  any other mutation.
+- `video-spec-builder`: create/update the evaluation beside `video-spec.md` and
+  validate both before handoff.
+- `hyperframes`: validate before composition HTML is written, unless this is a
+  small direct edit using an already approved evaluation.
+- `website-to-hyperframes`: validate after strategy is locked and before the
+  storyboard/script gate.
+- `remotion-to-hyperframes`: validate during translation planning and before
+  generating HTML.
+- `code-animation-video`: validate in its step 0, before composition HTML is
+  written; update the affected rows when a route changes during the
+  autonomous run (for example an STT fallback or a declared silent cut).
+- `hyperframes-media` and `hyperframes-cli`: consume the approved evaluation for
+  direct operations; invoke this skill if they must choose a route/provider.
+
+## Agent Execution Notes
+
+- Shared steps: all three Agents use this same catalog, statuses, output shape,
+  safety boundary, validator, and downstream handoff.
+- Codex adapter: use available terminal/browser/native media tools for
+  read-only checks and shared scripts for validation.
+- Claude adapter: use the same package through the shared skills entrypoint and
+  the available terminal/native adapters.
+- AntiGravity adapter: use the same package through the shared skills
+  entrypoint and the available terminal/native adapters.
+- Fallback: if an Agent lacks a native capability, record it as unavailable or
+  use the approved shared CLI/API/browser route; do not delete the route.
+- Verification: every adapter must produce a validator-passing
+  `TOOL_EVALUATION.md` with the same required route IDs.
+
+## Verification
+
+- `python3 scripts/validate_tool_evaluation.py --self-test` passes.
+- A complete realistic evaluation passes.
+- Removing one required route makes validation fail.
+- The calling video skill names this shared package rather than maintaining a
+  private copy of the catalog.
+- All three native skill entrypoints resolve to the same global package.
+AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_SKILL_MD_0E95F5A366
+
+# video-tool-evaluation/agents/openai.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-tool-evaluation/agents/openai.yaml")"
+cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/agents/openai.yaml" <<'AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_AGENTS_OPENAI_YAML_DEB9755D27'
+interface:
+  display_name: "Video Tool Evaluation"
+  short_description: "Evaluate every video tool before choosing a workflow"
+  default_prompt: "Use $video-tool-evaluation to assess every available video tool before selecting a video workflow."
+AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_AGENTS_OPENAI_YAML_DEB9755D27
+
+# video-tool-evaluation/references/example-processing-evaluation.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-tool-evaluation/references/example-processing-evaluation.md")"
+cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/references/example-processing-evaluation.md" <<'AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_EXAMPLE_PROCESSING_EVALUATION_MD_4DB522276E'
+# Example: 16:9 Talking-Head Processing Evaluation
+
+Scenario: an existing 16:9 talking-head recording needs silence cleanup,
+Traditional Chinese subtitles, BGM ducking, a cover, metadata, and a final
+upload package. The speaker's original human voice is retained.
+
+| route_id | tool_or_route | status | project_reason | boundary_and_fallback |
+|---|---|---|---|---|
+| route-video-creation | Video Creation Automation | not-needed | A complete source recording already exists, so rebuilding the video from an idea would duplicate work. | Keep the existing-video route; switch only if the recording is rejected and a new composition is requested. |
+| route-video-processing | Video Processing Automation | selected | The requested smart cut, captions, audio mix, cover, metadata, and package are this workflow's direct outputs. | Preserve the 16:9 source and pause at title or short-candidate choices that require user input. |
+| planning-direct | Processing workflow plan | selected | The processing skill already covers the required edit, subtitle, audio, cover, and packaging decisions. | Record the plan here before any cut or upload; escalate only if the creative scope becomes a new video. |
+| planning-video-spec-builder | Video Spec Builder | not-needed | No new shot design or animated storyboard is needed for a straightforward talking-head edit. | Invoke VideoSpec only if new scenes, complex motion, or shot-level redesign is added. |
+| route-website-to-hyperframes | Website to HyperFrames | not-needed | No website is a source of brand evidence, messaging, or captured media for this recording. | If a product site becomes a required visual source, capture it only after URL and reuse scope are approved. |
+| route-remotion-to-hyperframes | Remotion to HyperFrames | not-needed | The project contains video footage rather than a Remotion source-code composition. | Use the migration skill only after explicit Remotion source translation is requested. |
+| route-code-animation | code-animation-video autonomous code-driven animation | not-needed | This job edits a recorded talking-head clip; no scene has to be drawn as SVG, Canvas or HTML animation. | Re-evaluate only if the user asks for a new animated segment such as an animated intro or lyric sequence; otherwise keep editing the footage. |
+| gen-local-ai-film | local-ai-short-film local generative film | not-needed | Every shot already exists as recorded footage, so no scene has to be generated by MiniMax H3. | Re-evaluate only if the user asks for new generated shots and `local_film_setup.py status` reports an installed runtime; otherwise keep editing the footage. |
+| gen-minimax-h3-cloud | media-asset-kit MiniMax H3 cloud shots | not-needed | Every shot already exists as recorded footage, so no paid cloud generation is needed for this edit. | Re-evaluate only if new generated shots are requested; then show `minimax_h3.py estimate` to the user and wait for approval before any `--yes` run. |
+| asset-user-provided | Existing recording and brand assets | selected | The source video, approved logo, vocabulary, and BGM are the authoritative production inputs. | Keep originals unchanged, work from local copies, and verify every referenced path before packaging. |
+| asset-image-generator | Shared Image Generator | fallback | A generated cover background may help only if no suitable source frame can support the chosen title. | Do not generate before cover direction is approved; use the active Agent adapter and disclose limitations. |
+| asset-pexels | Pexels photo and video search | not-needed | The talking-head package does not require B-roll, and stock media would add attribution and editorial review. | If B-roll is later requested, check key and quota, present a manifest, and download only selected originals. |
+| asset-website-capture | Browser website capture | not-needed | No web UI, product page, or live brand surface needs to appear in the final edit. | Capture only a user-approved URL and record whether screenshots may be redistributed. |
+| asset-background-removal | HyperFrames u2net remove-background | not-needed | The speaker remains in the original scene, with no transparent overlay or text-behind-subject treatment. | If separation is added, distinguish subject cutout from hole-cut plate and do not claim true inpainting. |
+| asset-sfx-cc0 | media-asset-kit CC0 sound-effect library | not-needed | The talking-head edit keeps its recorded room sound and adds only the approved BGM, so no extra effects are planned. | If a transition or cover reveal needs a sound, search `media_kit.py sfx` and record the Freesound id from `manifest.json`. |
+| title-hyperframes-css | HyperFrames live titles | not-needed | The deliverable is a conventional processed video package rather than an HTML motion composition. | Use live titles only if the user adds an animated composition section and approves HyperFrames. |
+| title-imagemagick | ImageMagick title card | fallback | A deterministic local title card can replace generated cover text or supply a simple intro if requested. | Verify Chinese font rendering and dimensions; otherwise use a clean cover background plus approved design tool. |
+| voice-human | Original speaker recording | selected | Retaining the real speaker preserves identity, emotion, and natural timing without synthesis. | Do not replace or clone the voice; use cleaned original audio and measure the final mix. |
+| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and use Anna Su, then HsiaoChen, then local say. |
+| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, skip ElevenLabs and use YunJhe, then local say. |
+| voice-offline | Local private TTS route | not-needed | No synthetic reading is needed, so private text does not need local speech generation. | If confidential pickup lines are requested, start with local say and do not upload the text. |
+| voice-elevenlabs-anna | ElevenLabs Anna Su | not-needed | No female synthetic narration is required for this human-voice edit. | Never call ElevenLabs for male narration; confirm credits before any later large female batch. |
+| voice-edge-hsiaochen | Edge-TTS HsiaoChen | not-needed | No female synthetic fallback is required while the original speaker audio is usable. | Edge uploads text; use only after a female TTS need is approved and Anna Su is unavailable. |
+| voice-edge-yunjhe | Edge-TTS YunJhe | not-needed | No male synthetic narration is required while the original speaker audio is retained. | Edge uploads text; use only after male TTS is requested, with local say as fallback. |
+| voice-macos-say | macOS say | not-needed | The current edit needs no synthetic pickup lines or privacy-only narration. | Keep it as the local fallback if approved TTS providers fail or text must remain offline. |
+| voice-voxcpm2 | VoxCPM2 voice cloning | excluded | The user did not request authorized cloning or voice design, and the human source audio is sufficient. | Do not load a cloning profile without explicit scope, consent, and authorized reference audio. |
+| voice-breezyvoice | media-asset-kit BreezyVoice line reading | excluded | The speaker's own recorded voice is the narration and no character dialogue is generated. | Use only for character lines with a rights-cleared reference voice; never substitute it for the speaker's real voice. |
+| stt-groq | Groq whisper-large-v3-turbo | selected | It is the approved first formal STT route and provides strong multilingual transcription with timestamps. | Upload only under the standing project approval; fall back immediately on key, quota, network, model, or upload failure. |
+| stt-faster-whisper | faster-whisper large-v3-turbo | fallback | It provides the required local formal transcript when Groq cannot be used. | Confirm the local model footprint before first download and report the fallback reason and elapsed time. |
+| stt-whisper-cpp | whisper.cpp preview | not-needed | This job requires a final-quality transcript rather than an explicitly requested rapid preview. | Use only if the user asks for quick preview; never let it replace the formal local fallback silently. |
+| stt-macwhisper | MacWhisper | fallback | It remains the final Whisper comparison route if Groq and faster-whisper cannot deliver usable timestamps. | Verify installed CLI entitlement and validate SRT timecodes before accepting its output. |
+| stt-sensevoice | SenseVoice supplementary analysis | not-needed | The clear Mandarin talking-head audio needs timed captions, not emotion or sound-event tagging. | Use only as a Chinese or Cantonese cross-check; do not present its untimed text as final SRT. |
+| edit-auto-editor | Auto-Editor smart cut | selected | Removing long pauses will tighten the talking-head pacing before transcript timestamps are generated. | Normalize VFR to CFR and verify stream order first; compare duration and inspect cuts for clipped words. |
+| edit-ffmpeg-clip | FFmpeg deterministic trims | fallback | Manual trims can repair isolated cut errors or produce an approved highlight without another smart-cut pass. | Preserve source aspect ratio, map video and audio explicitly, and verify boundary frames. |
+| compose-hyperframes | HyperFrames composition | not-needed | The requested package does not need new animated scenes or a seekable HTML composition. | Select it only if the scope adds motion graphics or redesigned scenes that cannot be simple overlays. |
+| compose-playwright-ffmpeg | Browser capture and FFmpeg | not-needed | No browser-rendered fallback composition is needed for this conventional edit. | Use only if an approved HTML renderer is required and HyperFrames cannot meet the project constraint. |
+| translate-remotion | Remotion translation | not-needed | There is no React or Remotion source code in the project. | If source code appears, lint it first and document unsupported patterns before translation. |
+| motion-gsap | GSAP motion | not-needed | No new timeline-based motion graphics are required for the approved talking-head package. | If motion graphics are added, use deterministic seekable timelines and validate every scene. |
+| motion-animejs | Anime.js motion | not-needed | The project has no animation requirement that benefits from Anime.js over the normal processing path. | Select only with an approved composition and a documented adapter reason. |
+| motion-waapi-css | WAAPI or CSS motion | not-needed | A conventional cut and subtitle burn does not require lightweight browser animation. | Use only for an approved HTML overlay or composition with deterministic timing. |
+| motion-lottie | Lottie assets | not-needed | No existing After Effects or dotLottie asset is part of the supplied materials. | Add only after licensing, local asset availability, looping, and render behavior are verified. |
+| motion-three-webgl | Three.js or WebGL | not-needed | The talking-head edit has no 3D model, product rotation, or shader scene requirement. | Select only after a 3D asset and GPU-supported composition are explicitly approved. |
+| motion-typegpu-webgpu | TypeGPU or WebGPU | not-needed | The requested output does not need an experimental GPU-rendered visual effect. | Require runtime support and a deterministic fallback before using WebGPU in a deliverable. |
+| motion-audio-reactive | Audio-reactive animation | not-needed | BGM should support speech quietly rather than drive visible rhythmic animation. | If selected later, derive deterministic analysis data and keep captions legible during peaks. |
+| previs-blender | Blender 3D previs | not-needed | The source is a single fixed talking-head camera, so there is no layout or camera move to rehearse. | Re-evaluate if new 3D scenes or complex generated camera moves are added. |
+| audio-ffmpeg | FFmpeg Full audio processing | selected | The final package needs stream mapping, BGM fades, measured levels, and a verified audio stream. | Use FFmpeg Full, state the measurement basis, and remux instead of rerendering when only audio changes. |
+| audio-mix-audio | mix_audio.py BGM ducking | selected | The requested background music must lower under speech without changing the approved 16:9 framing. | Record duck timing and target dB, then measure source, music bed, and final mix. |
+| audio-stem-separation | media-asset-kit BS-RoFormer stems | not-needed | The approved BGM is an instrumental file and the speech track is clean, so nothing has to be separated. | If the only available music contains vocals, split it with `media_kit.py stems` and check the instrumental for artefacts before mixing. |
+| caption-srt | Validated Traditional Chinese SRT | selected | A separate, editable timed subtitle file is required for accessibility and platform upload. | Generate after the final cut, apply vocabulary without changing timecodes, and run SRT validation. |
+| caption-libass-drawtext | FFmpeg Full subtitles and drawtext | selected | The user wants a readable burned-caption master in addition to the separate SRT. | Confirm FFmpeg Full filters and font rendering; preserve a clean master without burned captions. |
+| caption-opencv-pillow | OpenCV and Pillow subtitle fallback | fallback | It provides a cross-platform burner only if the required FFmpeg Full filters are unavailable. | Expect slower processing and verify Chinese fonts, sync, frame rate, audio remux, and output quality. |
+| caption-hyperframes-dynamic | HyperFrames animated captions | not-needed | Static burned subtitles meet the brief; word-level animated captions would change the visual style. | Use only with a separately approved HyperFrames composition and verified word timestamps. |
+| verify-hyperframes | HyperFrames quality checks | not-needed | No HyperFrames composition is selected for this conventional edit. | If scope changes, require lint, validate, inspect, animation map, contrast, and playback review. |
+| verify-ffprobe | ffprobe final media verification | selected | Resolution, aspect ratio, duration, codec, frame rate, and both streams must be confirmed before delivery. | Fail delivery if video or audio is missing, framing changed, or duration differs unexpectedly. |
+| verify-remotion-ssim | Remotion SSIM comparison | not-needed | No Remotion baseline or HyperFrames translation exists to compare. | If migration is added, align pixel format and color space before measuring the correct tier threshold. |
+| handoff-video-processing | Titles, cover, metadata, highlights, and package | selected | The final request explicitly includes a publish-ready folder beyond the edited video itself. | Pause for title and optional highlight selection, then package only approved artifacts and notes. |
+| exclude-kokoro | Kokoro exclusion | excluded | Kokoro was removed from the approved TTS stack and must not reappear through an old example. | Use the gender-gated shared voice route if synthesis is later requested. |
+| exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
+| exclude-hyperframes-built-in-speech | HyperFrames built-in speech exclusion | excluded | Direct built-in TTS and raw-audio STT would bypass the shared gender and Groq-first routing rules. | HyperFrames may normalize an approved transcript, but provider selection stays in the shared speech routes. |
+| exclude-vertical-short | Automatic 9:16 crop exclusion | excluded | The user requires the original 16:9 composition and did not request reframing or a vertical variant. | Preserve source dimensions and framing; make any later format change an explicit, previewed decision. |
+AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_EXAMPLE_PROCESSING_EVALUATION_MD_4DB522276E
+
+# video-tool-evaluation/references/tool-catalog.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-tool-evaluation/references/tool-catalog.md")"
+cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/references/tool-catalog.md" <<'AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_TOOL_CATALOG_MD_6592FBEAB8'
+# Shared Video Tool Catalog
+
+Every planning-capable video workflow must assess every route below. Selection
+is not required; explicit, project-specific `not-needed`, `unavailable`, and
+`excluded` decisions are valid.
+
+## Required Route IDs
+
+### Workflow routing
+
+| route_id | Tool or decision to assess |
+|---|---|
+| `route-video-creation` | Use `video-creation-automation` when no source video exists and the work starts from an idea, script, or assets. |
+| `route-video-processing` | Use `video-processing-automation` when raw or finished video already exists and needs editing, captions, packaging, or enhancement. |
+| `planning-direct` | Use the calling skill's direct interview/plan when its existing gate is sufficient. |
+| `planning-video-spec-builder` | Use `video-spec-builder` when shot-level requirements, capabilities, or storyboard decisions need deeper clarification. |
+| `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
+| `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
+| `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation (lyric MV, teaching or greeting animation) that the agent should finish autonomously: measured audio first, verbatim lyrics or specified text, a pilot render before the full render, and measured spot-checks with an honest delivery report. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a fully local generative 16:9 AI short drama (local Qwen first frames, BreezyVoice dialogue, MiniMax H3 video, Music 3 score) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
+
+### Assets and titles
+
+| route_id | Tool or decision to assess |
+|---|---|
+| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. |
+| `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route. |
+| `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
+| `asset-website-capture` | Website screenshot/DOM/style capture through the website workflow or approved browser route. |
+| `asset-background-removal` | HyperFrames `remove-background`/u2net for transparent subject layers; distinguish cutout, hole-cut plate, and true inpainting. |
+| `asset-sfx-cc0` | `media-asset-kit` CC0 sound-effect library (`media_kit.py sfx`): real Freesound recordings for footsteps, doors, paper, crowds and ambience; assess fit, CC0 provenance in `manifest.json`, and stray foreign speech in ambience beds. |
+| `title-hyperframes-css` | HyperFrames/CSS live title and text treatment. |
+| `title-imagemagick` | ImageMagick deterministic PNG title cards through `make_title_card.py`. |
+
+### Voice and TTS
+
+| route_id | Tool or decision to assess |
+|---|---|
+| `voice-human` | Existing or newly recorded human narration. |
+| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → local `say`. |
+| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → local `say`. |
+| `voice-offline` | Sensitive/private narration forced to local macOS `say`. |
+| `voice-elevenlabs-anna` | ElevenLabs Anna Su, female only; assess key, quota/credits, cloud text upload, and batch size. |
+| `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female fallback/default-quality comparison. |
+| `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
+| `voice-macos-say` | macOS `say` local fallback for either gender and private content. |
+| `voice-voxcpm2` | Authorized cloned voice: primary is the Breeze Blue cloud clone via `voice-reply --breeze-profile`, with local VoxCPM2 as its fallback; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
+| `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only for `local-ai-short-film` character lines or an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) and never general narration; assess CPU speed and listen to several seeds. |
+
+### Speech-to-text
+
+| route_id | Tool or decision to assess |
+|---|---|
+| `stt-groq` | Formal STT first choice: Groq `whisper-large-v3-turbo`; assess upload permission, key, quota, network, and timestamps. |
+| `stt-faster-whisper` | Formal local fallback: faster-whisper `large-v3-turbo`; assess local model size, speed, and compute. |
+| `stt-whisper-cpp` | Explicit quick preview only; assess the local model and preview-quality tradeoff. |
+| `stt-macwhisper` | Final Whisper option or GUI/manual comparison; validate CLI entitlement and timestamp output. |
+| `stt-sensevoice` | Supplementary Chinese/Cantonese, emotion, and sound-event analysis only; not the timed final transcript. |
+
+### Editing, composition, and motion
+
+| route_id | Tool or decision to assess |
+|---|---|
+| `edit-auto-editor` | Auto-Editor through `smart_cut.py` for silence/pace cleanup; assess VFR/CFR and stream-order risk. |
+| `edit-ffmpeg-clip` | FFmpeg/`clip_cut.py` for deterministic trims, splices, remuxing, or highlight extraction. |
+| `compose-hyperframes` | Preferred seekable HTML composition and render route. |
+| `compose-playwright-ffmpeg` | Shared browser capture plus FFmpeg fallback when HyperFrames is not the selected renderer. |
+| `translate-remotion` | Remotion source lint, mechanical translation, escape hatch, and gap documentation. |
+| `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
+| `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
+| `motion-waapi-css` | Web Animations API or CSS keyframes for lightweight deterministic motion. |
+| `motion-lottie` | Lottie/dotLottie when an existing animation asset or lightweight loop is appropriate. |
+| `motion-three-webgl` | Three.js/WebGL for 3D models, product rotation, shaders, or GPU scenes. |
+| `motion-typegpu-webgpu` | TypeGPU/WebGPU for an approved GPU-rendered effect with supported runtime. |
+| `motion-audio-reactive` | Audio analysis mapped to deterministic visual properties when music/voice should drive motion. |
+| `previs-blender` | Blender (installed by `media-asset-kit`) for 3D layout and camera previs or 3D scene assets; a previs render can become an H3 reference video; assess setup time against the shot's difficulty. |
+
+### Audio and captions
+
+| route_id | Tool or decision to assess |
+|---|---|
+| `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
+| `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
+| `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
+| `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
+| `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
+| `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
+| `caption-hyperframes-dynamic` | HyperFrames timed, word-highlighted, karaoke, or other animated captions. |
+
+### Verification and packaging
+
+| route_id | Tool or decision to assess |
+|---|---|
+| `verify-hyperframes` | HyperFrames lint, validate, inspect, animation map, contrast, first/last-frame, and playback review. |
+| `verify-ffprobe` | Final resolution, duration, aspect ratio, frame rate, codec, video stream, and audio stream verification. |
+| `verify-remotion-ssim` | Remotion-to-HyperFrames pixel-format alignment, SSIM diff, tier threshold, and frame-strip diagnosis. |
+| `handoff-video-processing` | Subtitle cleanup, titles, cover, metadata/SEO, highlight clips, and upload-package handoff. |
+
+### Explicit exclusions and format boundary
+
+| route_id | Tool or decision to assess |
+|---|---|
+| `exclude-kokoro` | Kokoro is removed and must not return as a TTS route. |
+| `exclude-openai-whisper` | Python `openai-whisper` and the OpenAI Whisper API are not defaults because they duplicate the approved STT stack. |
+| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not Arry's default speech routes. |
+| `exclude-vertical-short` | No automatic vertical-short mode, 9:16 crop, or reframing; only explicit user requests may change format/framing. |
+
+## Required Decision Detail
+
+For each applicable row, record:
+
+- why the tool changes or does not change this project's result;
+- installed/runtime/credential readiness without exposing secrets;
+- free, paid, quota, model-download, or compute implications;
+- local/cloud execution and privacy;
+- source, creator, attribution, or license duties;
+- framing, crop, resolution, timing, transcript, and timestamp effects;
+- the exact fallback or handoff.
+
+Generic reasons such as “not needed”, `TBD`, `N/A`, or empty cells do not pass
+validation.
+AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_TOOL_CATALOG_MD_6592FBEAB8
+
+# video-tool-evaluation/scripts/validate_tool_evaluation.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py")"
+cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py" <<'AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_SCRIPTS_VALIDATE_TOOL_EVALUATION_PY_4DEA47693E'
+#!/usr/bin/env python3
+"""Validate the shared full-catalog video tool evaluation."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import re
+import sys
+
+
+REQUIRED_ROUTE_IDS = (
+    "route-video-creation",
+    "route-video-processing",
+    "planning-direct",
+    "planning-video-spec-builder",
+    "route-website-to-hyperframes",
+    "route-remotion-to-hyperframes",
+    "route-code-animation",
+    "gen-local-ai-film",
+    "gen-minimax-h3-cloud",
+    "asset-user-provided",
+    "asset-image-generator",
+    "asset-pexels",
+    "asset-website-capture",
+    "asset-background-removal",
+    "asset-sfx-cc0",
+    "title-hyperframes-css",
+    "title-imagemagick",
+    "voice-human",
+    "voice-female-route",
+    "voice-male-route",
+    "voice-offline",
+    "voice-elevenlabs-anna",
+    "voice-edge-hsiaochen",
+    "voice-edge-yunjhe",
+    "voice-macos-say",
+    "voice-voxcpm2",
+    "voice-breezyvoice",
+    "stt-groq",
+    "stt-faster-whisper",
+    "stt-whisper-cpp",
+    "stt-macwhisper",
+    "stt-sensevoice",
+    "edit-auto-editor",
+    "edit-ffmpeg-clip",
+    "compose-hyperframes",
+    "compose-playwright-ffmpeg",
+    "translate-remotion",
+    "motion-gsap",
+    "motion-animejs",
+    "motion-waapi-css",
+    "motion-lottie",
+    "motion-three-webgl",
+    "motion-typegpu-webgpu",
+    "motion-audio-reactive",
+    "previs-blender",
+    "audio-ffmpeg",
+    "audio-mix-audio",
+    "audio-stem-separation",
+    "caption-srt",
+    "caption-libass-drawtext",
+    "caption-opencv-pillow",
+    "caption-hyperframes-dynamic",
+    "verify-hyperframes",
+    "verify-ffprobe",
+    "verify-remotion-ssim",
+    "handoff-video-processing",
+    "exclude-kokoro",
+    "exclude-openai-whisper",
+    "exclude-hyperframes-built-in-speech",
+    "exclude-vertical-short",
+)
+ALLOWED_STATUSES = {
+    "selected",
+    "fallback",
+    "not-needed",
+    "unavailable",
+    "excluded",
+}
+PLACEHOLDER_PATTERN = re.compile(
+    r"(?:\b(?:pending|tbd|todo|n/?a|fill)\b|待定|待補|稍後|不需要$)",
+    re.IGNORECASE,
+)
+
+
+def parse_rows(text: str) -> dict[str, tuple[str, str, str, str, int]]:
+    rows: dict[str, tuple[str, str, str, str, int]] = {}
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) != 5:
+            continue
+        route_id, tool, status, reason, boundary = cells
+        if route_id not in REQUIRED_ROUTE_IDS:
+            continue
+        if route_id in rows:
+            raise ValueError(
+                f"Duplicate route_id `{route_id}` on line {line_number}."
+            )
+        rows[route_id] = (
+            tool,
+            status.lower(),
+            reason,
+            boundary,
+            line_number,
+        )
+    return rows
+
+
+def validate_rows(
+    rows: dict[str, tuple[str, str, str, str, int]],
+) -> list[str]:
+    errors: list[str] = []
+    missing = [route_id for route_id in REQUIRED_ROUTE_IDS if route_id not in rows]
+    if missing:
+        errors.append("Missing route IDs: " + ", ".join(missing))
+
+    for route_id, (tool, status, reason, boundary, line_number) in rows.items():
+        if status not in ALLOWED_STATUSES:
+            errors.append(
+                f"Line {line_number} `{route_id}` has invalid status `{status}`."
+            )
+        if len(tool) < 2 or PLACEHOLDER_PATTERN.search(tool):
+            errors.append(
+                f"Line {line_number} `{route_id}` needs a concrete tool/route."
+            )
+        if len(reason) < 12 or PLACEHOLDER_PATTERN.search(reason):
+            errors.append(
+                f"Line {line_number} `{route_id}` needs a project-specific reason."
+            )
+        if len(boundary) < 12 or PLACEHOLDER_PATTERN.search(boundary):
+            errors.append(
+                f"Line {line_number} `{route_id}` needs boundary/fallback details."
+            )
+    return errors
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Validate a shared video TOOL_EVALUATION.md."
+    )
+    parser.add_argument("input", type=Path, nargs="?")
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="Run an internal complete-catalog validator smoke test.",
+    )
+    args = parser.parse_args()
+
+    if args.self_test:
+        rows = {
+            route_id: (
+                "Representative tool or route",
+                "selected",
+                "Representative project-specific evaluation reason.",
+                "Representative privacy, cost, framing, and fallback boundary.",
+                index + 2,
+            )
+            for index, route_id in enumerate(REQUIRED_ROUTE_IDS)
+        }
+        errors = validate_rows(rows)
+        if errors:
+            for error in errors:
+                print("ERROR: " + error, file=sys.stderr)
+            return 1
+        incomplete_rows = dict(rows)
+        missing_route = REQUIRED_ROUTE_IDS[-1]
+        incomplete_rows.pop(missing_route)
+        incomplete_errors = validate_rows(incomplete_rows)
+        if not any(
+            error.startswith("Missing route IDs:") and missing_route in error
+            for error in incomplete_errors
+        ):
+            print(
+                "ERROR: self-test did not reject an incomplete catalog.",
+                file=sys.stderr,
+            )
+            return 1
+        print(
+            "Self-test passed: "
+            f"{len(rows)}/{len(REQUIRED_ROUTE_IDS)} routes assessed; "
+            "incomplete catalog rejected."
+        )
+        return 0
+
+    if args.input is None:
+        parser.error("input is required unless --self-test is used")
+    if not args.input.is_file():
+        print(f"Tool evaluation does not exist: {args.input}", file=sys.stderr)
+        return 2
+
+    try:
+        rows = parse_rows(args.input.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    errors = validate_rows(rows)
+    if errors:
+        for error in errors:
+            print("ERROR: " + error, file=sys.stderr)
+        return 1
+
+    print(
+        f"Tool evaluation valid: {len(rows)}/{len(REQUIRED_ROUTE_IDS)} routes assessed."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_SCRIPTS_VALIDATE_TOOL_EVALUATION_PY_4DEA47693E
+
+test -f "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" && echo "video-tool-evaluation installed for Codex, Claude, and AntiGravity"
+
+# ---- media-asset-kit ----
+mkdir -p "{{SYNC_ROOT}}/skills/media-asset-kit"
+# media-asset-kit/SKILL.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SKILL_MD_0E95F5A366'
+---
+name: media-asset-kit
+description: "觸發：找音效、分離人聲伴奏、MiniMax H3 雲端生成影片、BreezyVoice 台灣腔配音、Blender 預演。"
+metadata:
+  short-description: "CC0 音效、人聲分離、H3 雲端影片、台灣腔配音、Blender"
+  version: "0.1.0"
+  last-updated: "2026-10-10"
+---
+
+# 影音素材工具箱
+
+五個做影片、做聲音時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
+
+| 元件 | 做什麼 | 本機／雲端 |
+| :-- | :-- | :-- |
+| CC0 音效庫 | 58 個真實錄音（腳步、門、紙、球、歡呼、環境音…），可商用、不必標示 | 本機，約 20MB |
+| 人聲／伴奏分離 | 把歌或錄音拆成人聲與伴奏兩軌（BS-RoFormer） | 本機，約 1.5GB |
+| MiniMax H3 | 文字、首幀、首尾幀或參考圖＋參考聲音生成 4–15 秒影片；768P 可再重製成 2K | 雲端，按秒計費 |
+| BreezyVoice | 用一段參考聲音念新的台詞，台灣國語腔，可用注音修正讀音 | 本機，約 4GB，CPU 也能跑但很慢 |
+| Blender | 3D 預演、場景與 3D 素材 | 本機，約 1GB |
+
+## 什麼時候用
+
+- 片子需要真實音效、要找某種聲音素材。
+- 要做卡拉 OK 版、從歌裡拿掉人聲、或從錄音裡拆出乾淨人聲。
+- 要生成一段 AI 影片，或把 `local-ai-short-film` 的鏡頭改在雲端生成（這台沒有符合需求的顯卡時）。
+- 角色台詞要台灣腔，而且手上有一段有權使用的參考聲音。
+- 難拍的鏡頭先用 Blender 排位置與運鏡。
+
+## 什麼時候不要用
+
+- 一般旁白、語音回覆：走 `voice-reply` 的男聲／女聲路線，不用 BreezyVoice。
+- 使用者本人的聲音：走 `voice-reply --breeze-profile <name>`（全域克隆路線），不拿本人錄音當 BreezyVoice 參考音。
+- 機密或不能上傳的內容：不用 MiniMax（會上傳提示詞與素材）。
+- 剪接、字幕、去靜音、包裝：用 `video-processing-automation`；HTML 動畫或歌詞 MV：用 `code-animation-video`。
+- 要 9:16 直式：不自動裁切或改構圖，使用者明確要求才規劃。
+
+## 需要的輸入
+
+- 音效：一個描述（中英文都可以）或分類。
+- 人聲分離：一個音檔或影片的聲音軌。
+- MiniMax：提示詞；選用首幀／尾幀圖、參考圖、參考影片、參考聲音；長度與解析度；**使用者確認過的預算**。
+- BreezyVoice：要念的台詞、一段 3–10 秒的參考聲音，以及那段聲音**一字不差**的逐字稿；參考聲音的使用權。
+
+## 安裝（共用步驟）
+
+前置工具：`git`、`uv`、`ffmpeg`（LazyPack Item 34 會裝）；macOS 裝 Blender 需要 Homebrew，Windows 需要 winget。
+
+```bash
+K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
+python3 "$K" detect                          # 只看，不寫任何東西
+python3 "$K" install all --dry-run           # 看會裝什麼、裝到哪
+python3 "$K" install sfx separator blender   # 小的先裝
+python3 "$K" install breezyvoice             # 最大，裝完會自己試念一句
+python3 "$K" status
+```
+
+`{{SYNC_ROOT}}/skills` 就是各 Agent 的 skills 入口（例如 `~/.claude/skills`、`~/.codex/skills`），兩種寫法指向同一份。Windows 把 `python3` 換成 `py -3`。安裝位置是 `MEDIA_KIT_HOME`（預設 `$AGENT_DATA_HOME/media-asset-kit`），屬於每台機器可重生的資料，不放 Google Drive、Git 或 Obsidian。每個元件裝之前會先看硬碟夠不夠，不夠就停。各元件的細節、踩過的坑與版本策略在 [references/components.md](references/components.md)。
+
+MiniMax 不用安裝，只要金鑰：使用者在 MiniMax 開放平台選「隨用隨付」、儲值、建立 API key 並複製後，執行 `python3 scripts/minimax_h3.py save-key --from-clipboard`，再 `key-check`（不扣款）。
+
+## 日常用法
+
+```bash
+python3 "$K" sfx 關門                   # 找音效；含分類名的說法也找得到；--list-categories、--json
+python3 "$K" stems song.mp3 --out stems --fast   # 輸出 *(Vocals)*.wav 與 *(Instrumental)*.wav（44.1kHz）
+python3 "$K" tts --text "連假要去哪裡？" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 預設 2 個版本
+
+H="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py"
+python3 "$H" estimate --duration 6 --count 40            # 估整支片
+python3 "$H" run --prompt "..." --first-frame kf.png --duration 6 --out shot01   # 先印估價，不送出
+python3 "$H" run ... --yes                               # 使用者確認金額後才加
+python3 "$H" run --shot spec.json --out S01 --yes        # local-ai-short-film 的鏡頭規格
+python3 "$H" regen --base-video shot01/clip.mp4 --prompt-file shot01/prompt.txt --first-frame kf.png --out shot01 --yes
+```
+
+MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，都在 [references/minimax-h3.md](references/minimax-h3.md)。
+
+## 判斷與規則
+
+- **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停。整支片先用 `estimate --count` 給總數。
+- **工具評估**：MiniMax 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。
+- 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。拿不定時先各做一鏡給使用者看。
+- BreezyVoice 只在兩種情況用：`local-ai-short-film` 的角色台詞，或使用者明確指定。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
+- 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
+- 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
+- 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
+
+## 三 Agent adapter
+
+- 共用步驟：三個 Agent 都只呼叫 `scripts/` 裡的三支程式；runtime 全部在 `MEDIA_KIT_HOME`，不各自安裝。
+- Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io；BreezyVoice 與分離是長時間工作，用背景執行並看輸出檔。
+- Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
+- AntiGravity adapter：用終端機工具執行同樣的指令。
+- Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
+- 驗證：`media_kit.py status` 四個元件顯示已安裝；`minimax_h3.py key-check` 成功。
+
+## 停止條件
+
+- `install` 印出 `STOP：`（硬碟不夠、下載不完整、指令失敗）：照訊息處理後重跑，會從斷點續傳。
+- MiniMax 估價還沒給使用者確認、超過預算、`key-check` 失敗，或內容是機密。
+- BreezyVoice 參考聲音沒有使用權，或要用的是使用者本人的聲音。
+- 要把非 CC0 的檔案放進音效庫。
+
+## 驗收
+
+- 安裝：`status` 顯示四個元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav` 有聲音。
+- 音效：`sfx` 找得到檔案，路徑存在。
+- 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
+- MiniMax：`meta.json` 有 `task_id`、預估與實際用量；`clip.mp4` 用 ffprobe 確認長度與解析度。
+- 配音：有人聽過候選並選定；回報用的是哪個參考聲音。
+
+## 授權
+
+腳本由本 skill 作者撰寫；`breezyvoice_tts.py` 的台灣讀音對照表參考 shanshiba-workflow（MIT，© 2026 山獅霸的多重宇宙 mathruffian-dot）。各元件與模型的授權整理在 [references/components.md](references/components.md)。
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SKILL_MD_0E95F5A366
+
+# media-asset-kit/agents/openai.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/agents/openai.yaml")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/agents/openai.yaml" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_AGENTS_OPENAI_YAML_DEB9755D27'
+interface:
+  display_name: "影音素材工具箱"
+  short_description: "CC0 音效、人聲分離、H3 雲端影片、台灣腔配音、Blender"
+  default_prompt: "用 $media-asset-kit 幫我找一個關門的音效，並列出檔案路徑。"
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_AGENTS_OPENAI_YAML_DEB9755D27
+
+# media-asset-kit/references/components.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/components.md")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/components.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_COMPONENTS_MD_F0CC1A94C4'
+# 元件細節、踩坑與授權
+
+所有 runtime 都在 `MEDIA_KIT_HOME`（預設 `$AGENT_DATA_HOME/media-asset-kit`；Windows 沒設 `AGENT_DATA_HOME` 時是 `%LOCALAPPDATA%\agent-tools\media-asset-kit`）：
+
+```
+media-asset-kit/
+  install-state.json        每個元件的安裝紀錄（版本、commit、時間）
+  sfx/                      音效庫＋manifest.json
+  separator/venv, models/   audio-separator 與 BS-RoFormer 模型
+  breezyvoice/code, venv, model, textstub/, smoke/
+```
+
+版本策略：一律裝當下最新版，不鎖版本；`install-state.json` 記下實際裝到的版本與 commit。唯一指定的是 BreezyVoice 用 Python 3.12（人聲分離只要求 3.10 以上），理由見下。
+
+## CC0 音效庫
+
+- 來源：shanshiba-workflow 三個 repo 都附的 `sfx/`（58 檔、約 20MB，Freesound 的 hq 預覽 mp3）。有 `local-ai-short-film` 參考副本就從本機複製，否則用 git 稀疏下載只抓 `sfx/`。
+- 安裝後逐檔比對 `manifest.json` 記錄的大小。
+- 分類：腳步、肚子叫、翻頁、門、窗鎖、哨子、球、歡呼、環境、紙、膠帶、黏土、鉛筆、鬧鐘、砝碼。環境類是國外錄音，偶有外語說話聲，混小聲當底噪。
+- 用法：`media_kit.py sfx <關鍵字>`，關鍵字會比對分類、檔名、英文標題與中文備註；含分類名的說法（關門、腳步聲、鬧鐘響）也算符合。裁切：`ffmpeg -ss 3 -t 2 -i <檔> out.wav`。
+- 看得到臉的 AI 影片鏡頭不要用模型自帶的人聲類音效（角色會自己嘟囔），改疊這裡的真實錄音。
+- 授權：CC0 1.0，可商用、可修改、不必標示；每檔的 Freesound 編號與網址在 `manifest.json`。
+
+## 人聲／伴奏分離
+
+- 套件：`audio-separator`（MIT）；有 NVIDIA 時裝 `[gpu]` extra，其餘 `[cpu]`。Mac 上 torch 會用 Apple 晶片的 MPS 加速。
+- 模型：BS-RoFormer（約 610MB）加上同名的 yaml 設定檔，和 local-ai-short-film 用的是同一顆，檔名：
+
+  ```text
+  model_bs_roformer_ep_317_sdr_12.9755.ckpt
+  ```
+- 踩坑一：audio-separator 0.47.0 用到 `audioread` 卻沒列為相依套件，所以安裝時一併裝上。
+- 踩坑二：audio-separator 自己下載模型時沒有續傳；連線中斷會留下不完整的檔案，下次看到檔案存在就直接載入。安裝器改成自己用 curl 續傳下載，先從官方 GitHub release 抓，一分鐘低於 100KB/s 就換 Hugging Face 鏡像 `Politrees/UVR_resources` 接著抓；大小與 SHA-256 在安裝當下讀取該鏡像公布的 LFS 資料來驗證（不寫死在腳本），不符就刪掉重抓。`status` 也只認安裝紀錄裡的大小。
+- 輸出：`<原檔名>_(Vocals)_<模型>.wav` 與 `_(Instrumental)_…wav`，固定 44.1kHz（48kHz 的影片混音時再轉）；`--single Vocals` 只出一軌。
+- 速度（Apple M2、8GB、MPS 實測 15 秒片段）：預設 8 次重疊約 300 秒；`--fast`（2 次重疊）約 75–90 秒，和預設結果相差約 35dB，聽不出差別。兩軌相加與原曲的誤差約 -72dB。長歌或記憶體小的電腦用 `--fast`。`--single` 只是少寫一個檔，不會變快。
+- 授權：audio-separator 為 MIT（作者請使用者標註 UVR 專案）；BS-RoFormer 權重沒有標示授權，只從原始來源下載、不轉散布，公開營利作品使用前自行評估。
+
+## MiniMax H3
+
+見 [minimax-h3.md](minimax-h3.md)。
+
+## BreezyVoice
+
+- 來源：聯發科研究院與台大的 `mtkresearch/BreezyVoice`（程式與權重皆 Apache-2.0），追蹤預設分支；權重 `MediaTek-Research/BreezyVoice-300M` 只下載推論會用到的 8 個檔（約 2.1GB），略過 TensorRT 用的 estimator、JIT 壓縮檔與 Linux 專用的 ttsfrd 資源。
+- Python 3.12：官方 Dockerfile 用 3.10，是為了 Linux 專用的 ttsfrd 套件；這裡改用文字正規化替身，不需要它。3.10 最高只能裝 scipy 1.15，它的 macOS 編譯檔在 macOS 27 會被系統載入器拒絕；3.12 裝得到新版 scipy，同一份程式實測可用。
+- 官方清單以外還要 `gdown`、`pyarrow`、`wget`：模型設定檔會載入訓練用的模組，少了會在載入時失敗。安裝器已一併安裝。
+- torchaudio 2.9 起拿掉了 `set_audio_backend`，而訓練用的資料處理模組一載入就呼叫它；`breezyvoice_tts.py` 在載入前補一個空函式，不改上游程式碼。推論用到的 `compliance.kaldi`、`transforms.Resample` 都還在。
+- `g2pw` 用 `--no-deps` 安裝：它宣告的舊版 transformers 已經裝不起來，執行時用目前版本即可。第一次合成會自動下載 g2pW 注音模型（約 600MB）到 `code/G2PWModel`。
+- 文字正規化：官方的 WeTextProcessing 需要 pynini，Mac 與 Windows 都不好裝；改用 `textstub/` 裡的直通替身（安裝器自己產生）。阿拉伯整數由 `breezyvoice_tts.py` 轉成國字；小數、英文縮寫要先在台詞裡寫成要念的樣子。
+- 讀音：念錯的字在該字後面標注音，例如 `連假[:ㄐㄧㄚ4]`；常見的「假」字讀音已內建。
+- 裝置：有 CUDA 用 CUDA，否則 CPU（官方說明可在 CPU 執行）；`breezyvoice_tts.py` 會把上游寫死的單執行緒改成用滿 CPU 核心。
+- 參考聲音：3–10 秒、乾淨、單人；逐字稿要和聲音一字不差，否則會念錯或混入參考音的字。官方 repo 的 `data/example.wav` 與 README 的逐字稿用來做安裝試念。
+- 輸出 22.05kHz 單聲道 wav；`--seeds N` 一次做 N 個版本供挑選，紀錄寫在 `breezyvoice_log.jsonl`。
+- 授權與倫理：程式與權重 Apache-2.0、可商用；參考聲音必須是有權使用的聲音，真人要本人同意，不冒充他人。
+
+## Blender
+
+- macOS：`brew install --cask blender`；Windows：`winget install --id BlenderFoundation.Blender -e`；Linux：用發行版套件或官方安裝檔，自行安裝後 `status` 會偵測到。
+- 已安裝就不重裝；之後的更新交給每週更新腳本或系統的套件管理員。
+- 用途：local-ai-short-film 的 `blender-previs` 子技能（在上游副本 `agent/skills/blender-previs/`）做空間與運鏡預演，輸出的 mp4 可當 MiniMax 參考影片（參考模式）；也可做 3D 場景素材。
+- 授權：Blender 為 GPL，只約束程式本身；做出來的圖、影片與 `.blend` 屬於使用者。
+
+## 本 skill 程式的授權
+
+三支腳本由本 skill 作者撰寫。`breezyvoice_tts.py` 的台灣讀音對照表與注音標記的處理方式參考 shanshiba-workflow 的 BreezyVoice 批次腳本：
+
+```text
+MIT License
+
+Copyright (c) 2026 山獅霸的多重宇宙 (mathruffian-dot)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+音效庫的音檔本身是各 Freesound 作者以 CC0 釋出，不受上游文件的 CC BY-NC 授權約束；`manifest.json` 隨上游程式碼為 MIT。
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_COMPONENTS_MD_F0CC1A94C4
+
+# media-asset-kit/references/minimax-h3.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_MINIMAX_H3_MD_1C16007C15'
+# MiniMax H3 雲端影片
+
+`scripts/minimax_h3.py` 只用 Python 標準函式庫，呼叫 MiniMax 開放平台的影片生成 V2 API（`https://api.minimax.io`，可用環境變數 `MINIMAX_API_BASE` 改）。官方文件：<https://platform.minimax.io/docs/guides/video-generation>。
+
+## 金鑰
+
+- 存放：`~/.codex/secrets/minimax_api_key`（Windows 為 `%USERPROFILE%\.codex\secrets\minimax_api_key`），或環境變數 `MINIMAX_API_KEY`。程式不印出金鑰。
+- 取得：使用者本人在 MiniMax 開放平台登入、選隨用隨付（H3 只能用這種方案）、儲值、在 API Keys 頁建立金鑰並複製；再執行 `save-key --from-clipboard`，存好會清空剪貼簿。
+- `key-check` 呼叫「列出任務」，不會產生費用。
+
+## 兩種模式（API 規定只能二選一）
+
+| 模式 | 送什麼 | 適合 |
+| :-- | :-- | :-- |
+| 首幀模式 | 提示詞＋首幀（可加尾幀） | 構圖要和首幀完全一樣；台詞由 H3 依提示詞自己念 |
+| 參考模式 | 提示詞＋最多 9 張參考圖、3 段參考影片、3 段參考聲音 | 要照指定的配音對嘴、或要維持多個角色長相；首幀只能當參考圖，構圖會有出入 |
+| 純文字 | 只有提示詞 | 空景、示意；比例不能用 `adaptive`（`--ratio` 預設 16:9） |
+
+限制：圖片 256–5760px、寬高比 0.4–2.5、單張 ≤30MB；參考影片 mp4／mov、每段 2–15 秒、合計 ≤15 秒、單檔 ≤50MB；參考聲音 wav／mp3、每段 2–15 秒、合計 ≤15 秒、單檔 ≤15MB；整個請求 ≤64MB。程式在送出前全部檢查一次。
+
+本機小檔（8MB 以下）直接以 base64 內嵌；大檔與 `.mov` 先上傳到平台（`/v1/files/upload`，用途 `video_generation_input`，平台保留 7 天），改用 `mm_file://` 引用。也可以直接給公開網址。
+
+模型：`MiniMax-H3`（768P／2K，4–15 秒）、`MiniMax-H3-Max`（較快，480P／768P，5–15 秒）。沒有 seed 參數，重拍結果是隨機的；任務結果網址有時效，程式會立刻下載。
+
+## 直接寫提示詞（不用 `--shot` 時）
+
+- 一段話寫清楚：主體、動作、場景、光線、鏡頭（固定、推近、跟拍…）、風格；有台詞時寫出誰說什麼。
+- 畫面上要出現的中文字不要交給 H3 生成（容易變成亂碼），剪接時再疊字。
+- 每鏡 4–12 秒最穩；超過 12 秒鏡頭容易漂移或自己切鏡。
+- 中文提示詞可以直接送；要更細的寫法，參考官方範例 <https://platform.minimax.io/docs/guides/video-prompt>，或用 `--shot` 走官方六段格式。
+
+## 費用（2026-10-10 查核，以帳單為準）
+
+| 項目 | 價格（美元） |
+| :-- | :-- |
+| H3 768P／2K | 每秒 0.08／0.13 |
+| H3-Max 480P／768P | 每秒 0.05／0.08 |
+| 輸入圖片 | H3 每個任務前 5 張免費，之後每張 0.04；H3-Max 前 2 張免費，之後每張 0.074 |
+| 參考影片 | 依輸入秒數，按輸出解析度的價格算 |
+| 參考聲音 | 免費 |
+| 768P→2K 重製 | 每秒 0.05 |
+
+價格來源：<https://platform.minimax.io/docs/guides/pricing-paygo>。估一支 40 鏡、每鏡 6 秒的片：`estimate --duration 6 --count 40` → 約 US$19.20（還沒算重拍）。
+
+## 送出的關卡
+
+1. `run` 或 `regen` 先印計畫：模型、解析度、長度、每個輸入檔、估計費用、注意事項。
+2. 沒有 `--yes`：寫好 `prompt.txt`，exit 3，不送出。把估價告訴使用者。
+3. 使用者同意後加 `--yes`。估價超過 `--max-usd`（預設 2）會 exit 4。
+4. 送出後每 10 秒查一次狀態；完成就下載成 `clip.mp4`（重製為 `clip_2k.mp4`），`meta.json` 記錄 task_id、估價、實際用量。
+5. 等太久（預設 30 分鐘）會留下 task_id 並 exit 5，之後用 `status <task_id> --download --out <資料夾>` 接回來。排隊中的任務可以 `cancel`（不扣款）。
+
+錯誤對照：401 金鑰錯、402 餘額不足、422 內容被判定敏感（改寫提示詞或換圖）、429 限速（送出時自動退避重試 3 次）。
+
+## 接 local-ai-short-film 的鏡頭規格
+
+`run --shot spec.json` 讀那套流程的鏡頭 JSON（格式見其 `tools/h3_shot.py` 開頭說明），並直接載入它的 `build_prompt` 與 `lint`，產生官方六段格式的提示詞。找 `h3_shot.py` 的順序：環境變數 `LOCAL_AI_FILM_TOOLS` → `LOCAL_AI_FILM_HOME` → `$AGENT_DATA_HOME/local-ai-short-film/` 的參考副本 → `C:\AI\tools`。
+
+轉換規則：
+
+- `--mode auto`：鏡頭有參考聲音、身份圖或預演影片就用參考模式，否則用首幀模式。
+- 只把真的會送出的素材寫進提示詞：首幀模式拿掉參考聲音、身份圖與預演影片；參考模式拿掉尾幀。
+- 長度無條件進位成整數秒（3.75 → 4），多出來的在剪接時裁掉。
+- `seed`、`steps`、`size` 等本機參數雲端不支援，會被忽略並提示。
+- 提示詞 lint 有錯就不送，確定要送才加 `--force`。
+
+這樣做出來的是一鏡一鏡的 `clip.mp4`。原流程的 `make_film.py` 其他步驟（Qwen 首幀、Music 3 配樂、NVIDIA 放大）仍需要 Windows＋NVIDIA；在 Mac 上，首幀改用 Agent 內建生圖（`image-generator`），配音用 BreezyVoice 或 `voice-reply`，配樂與剪接用現有工具。
+
+## 授權與標示
+
+- 使用 API 時依 MiniMax 平台的服務條款；開源權重的社群授權另外排除美國、歐盟、英國、南韓，在那些地區發布前自行確認。
+- 公開內容要標示為 AI 生成；商業產品要明顯標出「MiniMax H3」。
+- 會上傳提示詞與所有輸入素材到 MiniMax；機密內容不要用。
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_MINIMAX_H3_MD_1C16007C15
+
+# media-asset-kit/scripts/breezyvoice_tts.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/breezyvoice_tts.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/breezyvoice_tts.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BREEZYVOICE_TTS_PY_567CC9C4E6'
+#!/usr/bin/env python3
+"""BreezyVoice zero-shot TTS runner (media-asset-kit skill). Runs inside the BreezyVoice venv.
+
+Reads a reference voice (wav + its exact transcript) and speaks new Taiwanese-Mandarin
+lines in that voice. One job per call, or a JSON list of jobs so the model loads once.
+Called by `media_kit.py tts`; it sets PYTHONPATH and the interpreter.
+
+  breezyvoice_tts.py --home <BREEZYVOICE_HOME> --text "..." --ref-audio ref.wav --ref-text "..." --out out.wav [--seeds 3]
+  breezyvoice_tts.py --home <BREEZYVOICE_HOME> --jobs jobs.json
+
+jobs.json: {"out_dir": "bv", "seeds": 1,
+            "jobs": [{"name": "L01", "text": "...", "ref_audio": "ref.wav", "ref_text": "..."}]}
+Relative paths resolve against the jobs file. Existing outputs are skipped.
+
+Pronunciation fixes go right after the character as bopomofo, e.g. 連假[:ㄐㄧㄚ4].
+Arabic integers are spelled out as Chinese numerals; write decimals and abbreviations
+out in Chinese yourself (the text normaliser is a pass-through stub on every OS).
+The reading table and the bopomofo-tag handling follow the MIT-licensed batch script of
+the shanshiba-workflow repos (mathruffian-dot); the runner itself is rewritten.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+# Words g2pW has been seen to read the mainland way; tag them with the Taiwanese reading.
+TW_READINGS = {
+    "連假": "連假[:ㄐㄧㄚ4]", "放假": "放假[:ㄐㄧㄚ4]", "請假": "請假[:ㄐㄧㄚ4]", "暑假": "暑假[:ㄐㄧㄚ4]",
+    "寒假": "寒假[:ㄐㄧㄚ4]", "假期": "假[:ㄐㄧㄚ4]期", "假日": "假[:ㄐㄧㄚ4]日",
+}
+DIGITS = "零一二三四五六七八九"
+SAMPLE_RATE = 22050
+
+
+def spell_int(n: int) -> str:
+    if n < 10:
+        return DIGITS[n]
+    if n < 100:
+        tens, ones = divmod(n, 10)
+        return ("" if tens == 1 else DIGITS[tens]) + "十" + (DIGITS[ones] if ones else "")
+    if n < 1000:
+        hundreds, rest = divmod(n, 100)
+        if rest == 0:
+            return DIGITS[hundreds] + "百"
+        if rest < 10:
+            return DIGITS[hundreds] + "百零" + DIGITS[rest]
+        return DIGITS[hundreds] + "百" + ("一" + spell_int(rest) if rest < 20 else spell_int(rest))
+    return "".join(DIGITS[int(c)] for c in str(n))      # years and long numbers: digit by digit
+
+
+def prepare(text: str) -> str:
+    # keep tone digits inside [:...] tags, spell out every other integer
+    text = re.sub(r"\[:[^\]]*\]|\d+", lambda m: m.group() if m.group().startswith("[") else spell_int(int(m.group())), text)
+    for word, tagged in TW_READINGS.items():
+        if tagged not in text:
+            text = text.replace(word, tagged)
+    return text.replace("……", "，").replace("——", "，").replace("～", "！").strip()
+
+
+def load_wav_16k(path: str):
+    import numpy as np
+    import soundfile as sf
+    import torch
+    import torchaudio.functional as AF
+
+    data, sr = sf.read(path, dtype="float32", always_2d=True)
+    wav = torch.from_numpy(np.ascontiguousarray(data.mean(axis=1)))[None, :]
+    if sr != 16000:
+        wav = AF.resample(wav, sr, 16000)
+    return wav
+
+
+def save_wav(path: Path, tensor) -> None:
+    import soundfile as sf
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(path), tensor.squeeze(0).cpu().numpy(), SAMPLE_RATE, subtype="PCM_16")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--home", required=True, help="BreezyVoice home: code/, model/ live here")
+    ap.add_argument("--text")
+    ap.add_argument("--ref-audio")
+    ap.add_argument("--ref-text")
+    ap.add_argument("--out", help="output wav (single job); with --seeds >1 the seed is added to the name")
+    ap.add_argument("--seeds", type=int, default=1)
+    ap.add_argument("--jobs", help="JSON job list")
+    ap.add_argument("--threads", type=int, default=os.cpu_count() or 4)
+    args = ap.parse_args()
+
+    home = Path(args.home).expanduser().resolve()
+    code, model = home / "code", home / "model"
+    if args.jobs:
+        spec_path = Path(args.jobs).expanduser().resolve()
+        spec = json.loads(spec_path.read_text(encoding="utf-8-sig"))
+        base = spec_path.parent
+        out_dir = (base / spec.get("out_dir", "bv")).resolve()
+        default_seeds = int(spec.get("seeds", 1))
+        jobs = spec["jobs"]
+    else:
+        if not (args.text and args.ref_audio and args.ref_text and args.out):
+            ap.error("single job needs --text, --ref-audio, --ref-text and --out (or use --jobs)")
+        base = Path.cwd()
+        out_path = Path(args.out).expanduser().resolve()
+        out_dir = out_path.parent
+        default_seeds = args.seeds
+        jobs = [{"name": out_path.stem, "text": args.text, "ref_audio": args.ref_audio, "ref_text": args.ref_text}]
+
+    def resolve(p: str) -> str:
+        return str(Path(p).expanduser() if Path(p).expanduser().is_absolute() else (base / p).resolve())
+
+    os.chdir(code)                     # the upstream code loads its g2pW model relative to the repo
+    import torch
+    import torchaudio
+    if not hasattr(torchaudio, "set_audio_backend"):
+        # removed in torchaudio 2.9; only the training data pipeline (imported via cosyvoice.yaml) calls it
+        torchaudio.set_audio_backend = lambda *_args, **_kwargs: None
+    from g2pw import G2PWConverter
+    from single_inference import CustomCosyVoice, get_bopomofo_rare
+
+    torch.set_num_threads(max(1, args.threads))   # single_inference pins it to 1 at import time
+    t0 = time.time()
+    voice = CustomCosyVoice(str(model))
+    g2p = G2PWConverter()
+    g2p.num_workers = 0                # multiprocess DataLoader hangs on Windows and macOS spawn
+    print(f"[load] {time.time() - t0:.1f}s device={'cuda' if torch.cuda.is_available() else 'cpu'} threads={torch.get_num_threads()}", flush=True)
+
+    prompts: dict = {}
+    log = out_dir / "breezyvoice_log.jsonl"
+    written = []
+    for job in jobs:
+        ref_audio, ref_text = resolve(job["ref_audio"]), job["ref_text"]
+        if (ref_audio, ref_text) not in prompts:
+            norm = voice.frontend.text_normalize_new(ref_text, split=False)
+            prompts[(ref_audio, ref_text)] = (load_wav_16k(ref_audio), get_bopomofo_rare(norm, g2p))
+        speech, prompt_text = prompts[(ref_audio, ref_text)]
+        text = prepare(job["text"])
+        tagged = get_bopomofo_rare(text if "[" in text else voice.frontend.text_normalize_new(text, split=False), g2p)
+        seeds = int(job.get("seeds", default_seeds))
+        for seed in range(1, seeds + 1):
+            name = job["name"] if seeds == 1 else f"{job['name']}_s{seed}"
+            dest = out_dir / f"{name}.wav"
+            if dest.exists():
+                print(f"[skip] {dest.name}", flush=True)
+                written.append(str(dest))
+                continue
+            torch.manual_seed(seed)
+            t = time.time()
+            result = voice.inference_zero_shot_no_normalize(tagged, prompt_text, speech)
+            save_wav(dest, result["tts_speech"])
+            seconds = result["tts_speech"].shape[1] / SAMPLE_RATE
+            record = {"name": name, "seed": seed, "file": str(dest), "text": job["text"], "tts_input": tagged,
+                      "gen_s": round(time.time() - t, 2), "audio_s": round(seconds, 2)}
+            with open(log, "a", encoding="utf-8") as f:
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            print(f"[ok] {dest.name} {record['audio_s']}s audio in {record['gen_s']}s", flush=True)
+            written.append(str(dest))
+    print(f"[done] {len(written)} file(s), total {time.time() - t0:.0f}s", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BREEZYVOICE_TTS_PY_567CC9C4E6
+
+# media-asset-kit/scripts/media_kit.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MEDIA_KIT_PY_144A7BD3F4'
+#!/usr/bin/env python3
+"""Installer and front door for the media-asset-kit skill.
+
+Subcommands:
+  detect    OS, disk, tools, and which components are installed (writes nothing)
+  install   sfx | separator | blender | breezyvoice | all   (--dry-run shows the plan)
+  status    installed versions, sizes and paths, from install-state.json and live checks
+  sfx       search the CC0 sound-effect library by keyword / category / length
+  stems     split a song or recording into vocals and accompaniment (BS-RoFormer)
+  tts       speak a line in a reference voice with BreezyVoice (Taiwanese Mandarin)
+
+Standard library only, Python 3.9+, macOS / Linux / Windows. Runtimes live in
+MEDIA_KIT_HOME (default $AGENT_DATA_HOME/media-asset-kit), which is per-machine,
+re-creatable data: never put it in Google Drive, Git or Obsidian.
+MiniMax H3 cloud video is a separate script: minimax_h3.py.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+SKILL_VERSION = "0.1.0"
+HERE = Path(__file__).resolve().parent
+STATE_FILE = "install-state.json"
+SFX_REPO = "https://github.com/mathruffian-dot/shanshiba-workflow-32gvram-64gram.git"
+BREEZY_REPO = "https://github.com/mtkresearch/BreezyVoice"
+BREEZY_MODEL = "MediaTek-Research/BreezyVoice-300M"
+# Only what CPU / CUDA inference loads; the TensorRT estimator, JIT zip and ttsfrd resources are skipped.
+BREEZY_FILES = ["cosyvoice.yaml", "configuration.json", "llm.pt", "flow.pt", "hift.pt",
+                "campplus.onnx", "speech_tokenizer_v1.onnx", "spk2info.pt"]
+# BreezyVoice's Dockerfile uses Python 3.10 only for the Linux ttsfrd wheel, which this kit replaces with a
+# text stub. 3.10 tops out at scipy 1.15, whose macOS wheel no longer loads on macOS 27 (dyld rejects its
+# __thread_bss section); 3.12 gets current scipy and runs the same code (tested 2026-10-10).
+BREEZY_PYTHON = "3.12"
+BREEZY_PACKAGES = ["torch", "torchaudio", "conformer", "diffusers", "hydra-core", "hyperpyyaml", "inflect",
+                   "librosa", "lightning", "matplotlib", "omegaconf", "openai-whisper", "protobuf", "pydantic",
+                   "rich", "soundfile", "opencc-python-reimplemented", "transformers", "einops", "scipy",
+                   "tqdm", "requests", "huggingface_hub", "gdown", "pyarrow", "wget"]
+SEP_MODEL = "model_bs_roformer_ep_317_sdr_12.9755.ckpt"
+# Official UVR release first; GitHub release downloads can crawl (~40 KB/s seen 2026-10-10), so the same
+# file is resumed from a Hugging Face mirror. The expected size and SHA-256 are read at install time from
+# the mirror's published LFS metadata (several independent HF repos carry the identical file).
+SEP_MIRROR_REPO = "Politrees/UVR_resources"
+SEP_MIRROR_PATH = "models/Roformer/BandSplit/" + SEP_MODEL
+SEP_MODEL_URLS = [
+    "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/" + SEP_MODEL,
+    f"https://huggingface.co/{SEP_MIRROR_REPO}/resolve/main/{SEP_MIRROR_PATH}",
+]
+SEP_YAML = "model_bs_roformer_ep_317_sdr_12.9755.yaml"
+SEP_YAML_URLS = [
+    "https://raw.githubusercontent.com/TRvlvr/application_data/main/mdx_model_data/mdx_c_configs/" + SEP_YAML,
+    "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/" + SEP_YAML,
+]
+# GB each component needs free before it starts (download + install + headroom)
+NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8}
+COMPONENTS = ["sfx", "separator", "blender", "breezyvoice"]
+
+
+# ---------------------------------------------------------------- basics
+
+def run(cmd: list[str], timeout: int = 60, **kw) -> str | None:
+    try:
+        done = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, timeout=timeout, **kw)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def step(cmd: list, cwd: Path | None = None, env: dict | None = None, timeout: int = 7200) -> None:
+    print("  $ " + " ".join(str(c) for c in cmd), flush=True)
+    done = subprocess.run([str(c) for c in cmd], cwd=str(cwd) if cwd else None, timeout=timeout,
+                          env={**os.environ, **(env or {})})
+    if done.returncode != 0:
+        raise SystemExit(f"STOP：指令失敗（exit {done.returncode}）：{cmd[0]} …")
+
+
+def default_home() -> Path:
+    env = os.environ.get("MEDIA_KIT_HOME", "").strip()
+    if env:
+        return Path(env).expanduser()
+    data = os.environ.get("AGENT_DATA_HOME", "").strip()
+    if data:
+        return Path(data).expanduser() / "media-asset-kit"
+    if platform.system() == "Windows" and os.environ.get("LOCALAPPDATA"):
+        return Path(os.environ["LOCALAPPDATA"]) / "agent-tools" / "media-asset-kit"
+    return Path.home() / ".local/share/agent-tools/media-asset-kit"
+
+
+def venv_python(venv: Path) -> Path:
+    return venv / ("Scripts/python.exe" if platform.system() == "Windows" else "bin/python")
+
+
+def venv_bin(venv: Path, name: str) -> Path:
+    return venv / ("Scripts" if platform.system() == "Windows" else "bin") / (name + (".exe" if platform.system() == "Windows" else ""))
+
+
+def free_gb(path: Path) -> float:
+    probe = path
+    while not probe.exists():
+        probe = probe.parent
+    return shutil.disk_usage(str(probe)).free / 2 ** 30
+
+
+def dir_size_gb(path: Path) -> float:
+    total = 0
+    for p in path.rglob("*"):
+        try:
+            if p.is_file() and not p.is_symlink():
+                total += p.stat().st_size
+        except OSError:
+            pass
+    return round(total / 2 ** 30, 2)
+
+
+def load_state(home: Path) -> dict:
+    f = home / STATE_FILE
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+
+def save_state(home: Path, component: str, info: dict) -> None:
+    state = load_state(home)
+    state.setdefault("skill_version", SKILL_VERSION)
+    state[component] = {**info, "installed_at": dt.datetime.now().isoformat(timespec="seconds")}
+    home.mkdir(parents=True, exist_ok=True)
+    (home / STATE_FILE).write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def sha256_of(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def fetch(urls: list[str], dest: Path, size: int | None = None, sha256: str | None = None,
+          rounds: int = 4) -> None:
+    """Resumable download that moves on to the next mirror when one stalls or crawls.
+    Mirrors must serve the identical file, so a partial download is resumed across them;
+    the file is moved into place only when size and hash match."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists() and (size is None or dest.stat().st_size == size) and \
+            (sha256 is None or sha256_of(dest) == sha256):
+        return
+    part = dest.with_name(dest.name + ".part")
+    if dest.exists():                       # wrong size or hash: keep the bytes, resume and re-check
+        dest.replace(part)
+    curl = shutil.which("curl")
+    for attempt in range(1, rounds + 1):
+        for url in urls:
+            if curl:
+                # give up on a source that stays under 100 KB/s for a minute and try the next one
+                subprocess.run([curl, "-fsSL", "-C", "-", "--retry", "2", "--retry-delay", "5",
+                                "--speed-limit", "100000", "--speed-time", "60", "-o", str(part), url])
+            else:
+                have = part.stat().st_size if part.exists() else 0
+                req = urllib.request.Request(url, headers={"Range": f"bytes={have}-"} if have else {})
+                try:
+                    with urllib.request.urlopen(req, timeout=120) as resp, open(part, "ab" if have else "wb") as f:
+                        shutil.copyfileobj(resp, f, 1 << 20)
+                except OSError as e:
+                    print(f"  下載中斷（{e}）", flush=True)
+            got = part.stat().st_size if part.exists() else 0
+            if got and (size is None or got == size):
+                if sha256 and sha256_of(part) != sha256:
+                    part.unlink()
+                    raise SystemExit(f"STOP：{dest.name} 的 SHA-256 不符，已刪除；重跑 install 會重新下載。")
+                part.replace(dest)
+                return
+            print(f"  {dest.name} 已下載 {got / 2 ** 20:.0f}MB，換下一個來源續傳", flush=True)
+        time.sleep(3)
+    raise SystemExit(f"STOP：{dest.name} 下載不完整；重跑 install 會從斷點續傳。")
+
+
+def published_lfs(repo: str, path: str) -> tuple[int | None, str | None]:
+    """Size and SHA-256 that Hugging Face publishes for an LFS file (None, None if unavailable)."""
+    folder, _, name = path.rpartition("/")
+    url = f"https://huggingface.co/api/models/{repo}/tree/main/{folder}"
+    try:
+        with urllib.request.urlopen(url, timeout=60) as resp:
+            for item in json.load(resp):
+                if item.get("path") == path:
+                    return item.get("size"), (item.get("lfs") or {}).get("oid")
+    except (OSError, ValueError):
+        pass
+    return None, None
+
+
+def remote_size(url: str) -> int | None:
+    req = urllib.request.Request(url, method="HEAD")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            n = resp.headers.get("Content-Length")
+            return int(n) if n and n.isdigit() else None
+    except OSError:
+        return None
+
+
+def git_head(path: Path) -> str | None:
+    return run(["git", "-C", path, "rev-parse", "--short", "HEAD"])
+
+
+def nvidia() -> bool:
+    return run(["nvidia-smi", "-L"]) is not None
+
+
+# ---------------------------------------------------------------- detection
+
+def blender_version() -> str | None:
+    candidates = [shutil.which("blender")]
+    if platform.system() == "Darwin":
+        candidates.append("/Applications/Blender.app/Contents/MacOS/Blender")
+    if platform.system() == "Windows":
+        root = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Blender Foundation"
+        candidates += [str(p) for p in sorted(root.glob("Blender*/blender.exe"))]
+    for c in candidates:
+        if c and Path(c).exists():
+            out = run([c, "--version"], timeout=60)
+            if out:
+                return out.splitlines()[0].strip()
+    return None
+
+
+def component_status(home: Path) -> dict:
+    """Live checks; separator and BreezyVoice also need a finished install record, so a
+    half-downloaded model or an interrupted package install never counts as installed."""
+    state = load_state(home)
+    sep_venv, bv = home / "separator" / "venv", home / "breezyvoice"
+    sep_model = home / "separator" / "models" / SEP_MODEL
+    sep_bytes = sep_model.stat().st_size if sep_model.exists() else 0
+    manifest = home / "sfx" / "manifest.json"
+    out = {
+        "sfx": {"installed": manifest.exists(),
+                "count": len(json.loads(manifest.read_text(encoding="utf-8"))) if manifest.exists() else 0,
+                "path": str(home / "sfx")},
+        "separator": {"installed": venv_bin(sep_venv, "audio-separator").exists()
+                      and sep_bytes > 0 and sep_bytes == state.get("separator", {}).get("model_bytes"),
+                      "venv": venv_bin(sep_venv, "audio-separator").exists(),
+                      "model_mb": round(sep_bytes / 2 ** 20), "path": str(home / "separator")},
+        "blender": {"installed": False, "version": None},
+        "breezyvoice": {"installed": all((bv / "model" / f).exists() for f in BREEZY_FILES)
+                        and venv_python(bv / "venv").exists() and (bv / "code" / "single_inference.py").exists()
+                        and bool(state.get("breezyvoice", {}).get("smoke")),
+                        "path": str(bv), "commit": git_head(bv / "code") if (bv / "code").exists() else None},
+    }
+    version = blender_version()
+    out["blender"] = {"installed": bool(version), "version": version}
+    return out
+
+
+def cmd_detect(args: argparse.Namespace) -> int:
+    home = args.home
+    print("=== 環境 ===")
+    print(f"作業系統：{platform.system()}（{platform.platform()}）")
+    print(f"MEDIA_KIT_HOME：{home}（剩 {free_gb(home):.0f}GB）")
+    tools = {t: bool(shutil.which(t)) for t in ("git", "uv", "ffmpeg", "ffprobe", "curl", "brew", "winget")}
+    tools["nvidia-smi"] = nvidia()
+    print("工具：" + "、".join(f"{k} {'✓' if v else '✗'}" for k, v in tools.items()))
+    print("=== 元件 ===")
+    for name, info in component_status(home).items():
+        print(f"{name}：{'已安裝' if info['installed'] else '未安裝'}  " +
+              json.dumps({k: v for k, v in info.items() if k != 'installed'}, ensure_ascii=False))
+    missing = [t for t in ("git", "uv", "ffmpeg") if not tools[t]]
+    if missing:
+        print("缺少必要工具：" + "、".join(missing) + "（uv 與 ffmpeg 由 LazyPack Item 34 安裝）")
+    return 0
+
+
+# ---------------------------------------------------------------- installers
+
+def install_sfx(home: Path, dry: bool) -> dict:
+    dest = home / "sfx"
+    local = sorted((Path(os.environ.get("AGENT_DATA_HOME") or Path.home() / ".local/share/agent-tools")
+                    / "local-ai-short-film").glob("shanshiba-workflow-*/sfx/manifest.json"))
+    source = local[0].parent if local else None
+    print(f"音效庫：{'從本機參考副本 ' + str(source) if source else '從 GitHub 稀疏下載 ' + SFX_REPO} → {dest}")
+    if dry:
+        return {}
+    commit = None
+    with tempfile.TemporaryDirectory() as tmp:
+        if not source:
+            clone = Path(tmp) / "repo"
+            step(["git", "clone", "--depth", "1", "--filter=blob:none", "--sparse", SFX_REPO, clone])
+            step(["git", "-C", clone, "sparse-checkout", "set", "sfx"])
+            source, commit = clone / "sfx", git_head(clone)
+        else:
+            commit = git_head(source.parent)
+        manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
+        for item in manifest:
+            target = dest / item["file"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source / item["file"], target)
+        shutil.copy2(source / "manifest.json", dest / "manifest.json")
+    bad = [i["file"] for i in manifest if (dest / i["file"]).stat().st_size != i["bytes"]]
+    if bad:
+        raise SystemExit(f"STOP：音效檔大小和 manifest 不符：{bad[:3]}")
+    print(f"音效庫完成：{len(manifest)} 個檔案，大小與 manifest 一致。")
+    return {"count": len(manifest), "source_commit": commit, "license": "CC0 1.0（各檔 Freesound 出處見 manifest.json）"}
+
+
+def install_separator(home: Path, dry: bool) -> dict:
+    root = home / "separator"
+    venv, models = root / "venv", root / "models"
+    extra = "gpu" if nvidia() else "cpu"
+    print(f"人聲分離：uv venv {venv} → audio-separator[{extra}]＋audioread；模型 {SEP_MODEL} → {models}")
+    if dry:
+        return {}
+    if not shutil.which("uv"):
+        raise SystemExit("STOP：找不到 uv（LazyPack Item 34 會安裝）。")
+    if not venv_python(venv).exists():
+        step(["uv", "venv", "--python", ">=3.10", venv])
+    # audioread is imported by audio-separator but not declared as a dependency (seen with 0.47.0)
+    step(["uv", "pip", "install", "--python", venv_python(venv), "--upgrade", f"audio-separator[{extra}]", "audioread"])
+    size, digest = published_lfs(SEP_MIRROR_REPO, SEP_MIRROR_PATH)
+    if digest:
+        print(f"  模型的公布大小與 SHA-256 取自 Hugging Face {SEP_MIRROR_REPO}：{size} bytes，{digest[:12]}…")
+    else:
+        size = remote_size(SEP_MODEL_URLS[0])
+        print(f"  查不到 Hugging Face 公布的雜湊，只用 GitHub 回報的大小（{size} bytes）驗證。")
+    fetch(SEP_MODEL_URLS, models / SEP_MODEL, size, digest)
+    fetch(SEP_YAML_URLS, models / SEP_YAML, rounds=2)
+    version = run([venv_python(venv), "-c", "from importlib.metadata import version as v; print(v('audio-separator'))"])
+    return {"version": version, "model": SEP_MODEL, "model_bytes": (models / SEP_MODEL).stat().st_size, "extra": extra}
+
+
+def install_blender(home: Path, dry: bool) -> dict:
+    existing = blender_version()
+    system = platform.system()
+    if existing:
+        print(f"Blender 已安裝：{existing}（之後由每週更新或系統套件管理員更新）")
+        return {"version": existing, "method": "existing"}
+    if system == "Darwin" and shutil.which("brew"):
+        cmd = ["brew", "install", "--cask", "blender"]
+    elif system == "Windows" and shutil.which("winget"):
+        cmd = ["winget", "install", "--id", "BlenderFoundation.Blender", "-e", "--accept-source-agreements"]
+    else:
+        raise SystemExit("STOP：這台沒有 brew／winget；Linux 請用發行版的套件管理員或 blender.org 官方安裝檔，裝好再跑 status。")
+    print("Blender：" + " ".join(cmd))
+    if dry:
+        return {}
+    step(cmd)
+    return {"version": blender_version(), "method": cmd[0]}
+
+
+def write_text_stub(code: Path) -> Path:
+    """Pass-through stand-in for WeTextProcessing (pynini is hard to install off Linux)."""
+    stub = code.parent / "textstub"
+    body = ('"""Pass-through text normaliser used instead of WeTextProcessing; numbers are spelled out by\n'
+            'breezyvoice_tts.py, everything else must already be written the way it should be read."""\n\n\n'
+            "class Normalizer:\n    def __init__(self, *args, **kwargs):\n        pass\n\n"
+            "    def normalize(self, text):\n        return text\n")
+    for lang in ("chinese", "english"):
+        d = stub / "tn" / lang
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "__init__.py").write_text("", encoding="utf-8")
+        (d / "normalizer.py").write_text(body, encoding="utf-8")
+    (stub / "tn" / "__init__.py").write_text("", encoding="utf-8")
+    return stub
+
+
+def install_breezyvoice(home: Path, dry: bool) -> dict:
+    root = home / "breezyvoice"
+    code, venv, model = root / "code", root / "venv", root / "model"
+    ort = "onnxruntime-gpu" if nvidia() else "onnxruntime"
+    print(f"BreezyVoice：{BREEZY_REPO}（預設分支）→ {code}；Python {BREEZY_PYTHON} venv；{ort}；"
+          f"模型 {BREEZY_MODEL}（{len(BREEZY_FILES)} 檔約 2.3GB）→ {model}")
+    if dry:
+        return {}
+    if not shutil.which("uv"):
+        raise SystemExit("STOP：找不到 uv（LazyPack Item 34 會安裝）。")
+    if (code / ".git").exists():
+        step(["git", "-C", code, "pull", "--ff-only"])
+        step(["git", "-C", code, "submodule", "update", "--init", "--recursive", "--depth", "1"])
+    else:
+        step(["git", "clone", "--depth", "1", "--recurse-submodules", "--shallow-submodules", BREEZY_REPO, code])
+    step(["uv", "python", "install", BREEZY_PYTHON])
+    if not venv_python(venv).exists():
+        step(["uv", "venv", "--python", BREEZY_PYTHON, venv])
+    py = venv_python(venv)
+    step(["uv", "pip", "install", "--python", py, "--upgrade", ort] + BREEZY_PACKAGES)
+    # g2pw pins a transformers release that no longer builds; its runtime works with the current one
+    step(["uv", "pip", "install", "--python", py, "--upgrade", "--no-deps", "g2pw"])
+    step([py, "-c", ("from huggingface_hub import snapshot_download as s; "
+                     f"s({BREEZY_MODEL!r}, local_dir={str(model)!r}, allow_patterns={BREEZY_FILES!r})")])
+    write_text_stub(code)
+    info = {"commit": git_head(code), "python": BREEZY_PYTHON, "onnxruntime": ort,
+            "torch": run([py, "-c", "import torch; print(torch.__version__)"])}
+    print("BreezyVoice 試念一句（第一次會下載 g2pW 注音模型約 600MB，CPU 可能要幾分鐘）…", flush=True)
+    sample = home / "breezyvoice" / "smoke" / "smoke.wav"
+    rc = tts(home, text="今天天氣真好，我們去公園散步。", ref_audio=str(code / "data" / "example.wav"),
+             ref_text=EXAMPLE_REF_TEXT, out=str(sample), seeds=1)
+    if rc != 0 or not sample.exists():
+        raise SystemExit("STOP：BreezyVoice 試念失敗；看上面的錯誤訊息。")
+    info["smoke"] = str(sample)
+    return info
+
+
+EXAMPLE_REF_TEXT = ("在密碼學中，加密是將明文資訊改變為難以讀取的密文內容，使之不可讀的方法。"
+                    "只有擁有解密方法的對象,經由解密過程才能將密文還原為正常可讀的內容。")
+INSTALLERS = {"sfx": install_sfx, "separator": install_separator, "blender": install_blender,
+              "breezyvoice": install_breezyvoice}
+
+
+def cmd_install(args: argparse.Namespace) -> int:
+    home = args.home
+    names = COMPONENTS if "all" in args.components else args.components
+    for name in names:
+        need, have = NEEDS_GB[name], free_gb(home)
+        print(f"\n=== {name}（需要約 {need}GB，剩 {have:.0f}GB）===", flush=True)
+        if have < need and not args.dry_run:
+            print(f"STOP：硬碟剩 {have:.1f}GB，不夠裝 {name}；先清出空間再重跑。")
+            return 1
+        info = INSTALLERS[name](home, args.dry_run)
+        if not args.dry_run:
+            save_state(home, name, info)
+            print(f"RESULT component={name} status=installed")
+    return 0
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    home = args.home
+    state = load_state(home)
+    for name, info in component_status(home).items():
+        rec = state.get(name, {})
+        size = dir_size_gb(Path(info["path"])) if info.get("path") and Path(info["path"]).exists() else 0
+        print(f"{name}：{'已安裝' if info['installed'] else '未安裝'}" + (f"，{size}GB" if size else "") +
+              (f"，安裝於 {rec['installed_at']}" if rec.get("installed_at") else ""))
+        detail = {k: v for k, v in {**rec, **info}.items() if k not in ("installed", "installed_at")}
+        print("   " + json.dumps(detail, ensure_ascii=False))
+    return 0
+
+
+# ---------------------------------------------------------------- everyday commands
+
+def cmd_sfx(args: argparse.Namespace) -> int:
+    root = args.home / "sfx"
+    manifest = root / "manifest.json"
+    if not manifest.exists():
+        print("音效庫還沒裝：media_kit.py install sfx")
+        return 1
+    items = json.loads(manifest.read_text(encoding="utf-8"))
+    if args.list_categories:
+        counts: dict[str, int] = {}
+        for i in items:
+            counts[i["category"]] = counts.get(i["category"], 0) + 1
+        print("、".join(f"{k}（{v}）" for k, v in counts.items()))
+        return 0
+    words = [w.lower() for w in args.keywords]
+    hits = []
+    for i in items:
+        hay = " ".join(str(i.get(k, "")) for k in ("category", "file", "title", "note")).lower()
+        if args.category and i["category"] != args.category:
+            continue
+        # a natural phrase such as 關門 or 腳步聲 still matches when it contains the category name
+        if words and not all(w in hay or i["category"] in w for w in words):
+            continue
+        hits.append(i)
+    if args.json:
+        print(json.dumps([{**i, "path": str(root / i["file"])} for i in hits], ensure_ascii=False, indent=2))
+        return 0 if hits else 1
+    for i in hits:
+        print(f"{root / i['file']}\n   {i['category']}｜{i.get('note', '')}｜{i.get('title', '')}｜{i['page']}")
+    if not hits:
+        print("找不到。用 --list-categories 看分類，或換個關鍵字（中英文都可以，例如 門、door、腳步）。")
+    return 0 if hits else 1
+
+
+def cmd_stems(args: argparse.Namespace) -> int:
+    root = args.home / "separator"
+    exe = venv_bin(root / "venv", "audio-separator")
+    model_dir = root / "models"
+    if not component_status(args.home)["separator"]["installed"]:
+        print("人聲分離還沒裝好（或模型沒下載完整）：media_kit.py install separator")
+        return 1
+    src = Path(args.input).expanduser().resolve()
+    out = Path(args.out).expanduser().resolve() if args.out else src.parent / f"{src.stem}_stems"
+    cmd = [exe, src, "--model_filename", SEP_MODEL, "--model_file_dir", model_dir,
+           "--output_dir", out, "--output_format", args.format.upper()]
+    if args.single:
+        cmd += ["--single_stem", args.single]
+    if args.fast:
+        # 2 overlapping passes instead of 8: ~4x faster; on a 15 s test the stems stayed ~35 dB SDR from the default
+        cmd += ["--mdxc_overlap", "2"]
+    t = time.time()
+    done = subprocess.run([str(c) for c in cmd])
+    if done.returncode != 0:
+        return done.returncode
+    files = sorted(p for p in out.iterdir() if p.is_file())
+    print(f"完成（{time.time() - t:.0f} 秒；輸出固定 44.1kHz，混進 48kHz 影片時再轉）：")
+    for f in files:
+        print(f"  {f}")
+    return 0
+
+
+def tts(home: Path, *, text: str | None = None, ref_audio: str | None = None, ref_text: str | None = None,
+        out: str | None = None, seeds: int = 1, jobs: str | None = None) -> int:
+    root = home / "breezyvoice"
+    py, code = venv_python(root / "venv"), root / "code"
+    if not (py.exists() and (code / "single_inference.py").exists()):
+        print("BreezyVoice 還沒裝：media_kit.py install breezyvoice")
+        return 1
+    stub = write_text_stub(code) if not (code.parent / "textstub").exists() else code.parent / "textstub"
+    sep = ";" if platform.system() == "Windows" else ":"
+    env = {**os.environ, "PYTHONUTF8": "1",
+           "PYTHONPATH": sep.join(str(p) for p in (stub, code, code / "third_party" / "Matcha-TTS"))}
+    cmd = [py, HERE / "breezyvoice_tts.py", "--home", root]
+    if jobs:
+        cmd += ["--jobs", Path(jobs).expanduser().resolve()]
+    else:
+        cmd += ["--text", text, "--ref-audio", Path(ref_audio).expanduser().resolve(), "--ref-text", ref_text,
+                "--out", Path(out).expanduser().resolve(), "--seeds", str(seeds)]
+    return subprocess.run([str(c) for c in cmd], env=env).returncode
+
+
+def cmd_tts(args: argparse.Namespace) -> int:
+    if args.jobs:
+        return tts(args.home, jobs=args.jobs)
+    if not (args.text and args.ref_audio and args.ref_text and args.out):
+        print("需要 --text、--ref-audio、--ref-text、--out（或用 --jobs）。參考音的逐字稿要一字不差。")
+        return 2
+    return tts(args.home, text=args.text, ref_audio=args.ref_audio, ref_text=args.ref_text,
+               out=args.out, seeds=args.seeds)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--home", type=Path, default=default_home(), help="MEDIA_KIT_HOME")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("detect").set_defaults(func=cmd_detect)
+    p = sub.add_parser("install")
+    p.add_argument("components", nargs="+", choices=COMPONENTS + ["all"])
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_install)
+    sub.add_parser("status").set_defaults(func=cmd_status)
+    p = sub.add_parser("sfx", help="找音效")
+    p.add_argument("keywords", nargs="*")
+    p.add_argument("--category")
+    p.add_argument("--list-categories", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_sfx)
+    p = sub.add_parser("stems", help="分離人聲／伴奏")
+    p.add_argument("input")
+    p.add_argument("--out")
+    p.add_argument("--single", choices=["Vocals", "Instrumental"], help="只輸出其中一軌")
+    p.add_argument("--format", default="wav", choices=["wav", "flac", "mp3"])
+    p.add_argument("--fast", action="store_true", help="快約 4 倍，品質差異很小；長歌或記憶體小的電腦建議用")
+    p.set_defaults(func=cmd_stems)
+    p = sub.add_parser("tts", help="BreezyVoice 台灣腔配音")
+    p.add_argument("--text")
+    p.add_argument("--ref-audio")
+    p.add_argument("--ref-text")
+    p.add_argument("--out")
+    p.add_argument("--seeds", type=int, default=2, help="做幾個版本讓人挑（預設 2；Mac 上每個約 5 分鐘）")
+    p.add_argument("--jobs")
+    p.set_defaults(func=cmd_tts)
+    args = parser.parse_args(argv)
+    args.home = args.home.expanduser()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MEDIA_KIT_PY_144A7BD3F4
+
+# media-asset-kit/scripts/minimax_h3.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MINIMAX_H3_PY_4E419111E0'
+#!/usr/bin/env python3
+"""MiniMax H3 cloud video CLI (media-asset-kit skill).
+
+Subcommands:
+  save-key   store the MiniMax API key in the local secrets folder (never printed)
+  key-check  verify the key with a free read-only call (list tasks)
+  estimate   price a job without sending anything
+  run        text / first-frame / first+last / reference -> video (asks for --yes first)
+  regen      regenerate an H3 768P result as 2K (asks for --yes first)
+  status     query a task; --download saves the clip
+  cancel     cancel a queued task (no charge) or delete a finished task record
+
+Standard library only, Python 3.9+, macOS / Linux / Windows.
+`run --shot spec.json` accepts the local-ai-short-film shot spec and builds the prompt
+with that workflow's own h3_shot.py (official six-section format), so a Mac can render
+the shots in the cloud.
+
+Nothing is sent and nothing is charged unless --yes is given; the estimate is printed
+first and the agent must show it to the user before re-running with --yes.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import datetime as dt
+import getpass
+import importlib.util
+import json
+import math
+import mimetypes
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+API_BASE = os.environ.get("MINIMAX_API_BASE", "https://api.minimax.io").rstrip("/")
+PRICE_SOURCE = "https://platform.minimax.io/docs/guides/pricing-paygo"
+PRICE_CHECKED = "2026-10-10"
+# USD list prices. Output is billed per generated second; reference videos per input
+# second at the output-resolution rate; reference audio is free; each task includes a
+# few free input images. Re-check PRICE_SOURCE when the bill disagrees.
+MODELS = {
+    "MiniMax-H3": {"res": {"768P": 0.08, "2K": 0.13}, "durations": range(4, 16),
+                   "free_images": 5, "image": 0.04, "video_in": {"768P": 0.08, "2K": 0.13}},
+    "MiniMax-H3-Max": {"res": {"480P": 0.05, "768P": 0.08}, "durations": range(5, 16),
+                       "free_images": 2, "image": 0.074, "video_in": {"480P": 0.0553, "768P": 0.143}},
+}
+REGEN = {"per_second": 0.05, "free_images": 5, "image": 0.025}
+RATIOS = ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
+VIDEO_EXT = {".mp4", ".mov"}
+AUDIO_EXT = {".wav", ".mp3"}
+LIMITS = {"image_mb": 30, "video_mb": 50, "audio_mb": 15, "body_mb": 64,
+          "ref_images": 9, "ref_videos": 3, "ref_audios": 3}
+INLINE_MAX_MB = 8          # larger local files go through /v1/files/upload instead of base64
+DEFAULT_MAX_USD = 2.0
+EXIT_NEEDS_CONFIRM = 3
+EXIT_OVER_BUDGET = 4
+EXIT_PENDING = 5
+
+
+# ---------------------------------------------------------------- key handling
+
+def secrets_dir() -> Path:
+    home = os.environ.get("CODEX_HOME", "").strip() or str(Path.home() / ".codex")
+    return Path(home).expanduser() / "secrets"
+
+
+def key_path() -> Path:
+    configured = os.environ.get("MINIMAX_API_KEY_FILE", "").strip()
+    return Path(configured).expanduser() if configured else secrets_dir() / "minimax_api_key"
+
+
+def load_key() -> str | None:
+    value = os.environ.get("MINIMAX_API_KEY", "").strip()
+    if value:
+        return value
+    path = key_path()
+    if path.is_file():
+        return path.read_text(encoding="utf-8").strip() or None
+    return None
+
+
+def read_clipboard() -> str:
+    system = platform.system()
+    if system == "Darwin":
+        cmd = ["pbpaste"]
+    elif system == "Windows":
+        cmd = ["powershell", "-NoProfile", "-Command", "Get-Clipboard"]
+    else:
+        cmd = ["xclip", "-selection", "clipboard", "-o"]
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+
+
+def clear_clipboard() -> None:
+    system = platform.system()
+    try:
+        if system == "Darwin":
+            subprocess.run(["pbcopy"], input="", text=True, check=False)
+        elif system == "Windows":
+            subprocess.run(["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value $null"], check=False)
+        else:
+            subprocess.run(["xclip", "-selection", "clipboard"], input="", text=True, check=False)
+    except OSError:
+        pass
+
+
+def cmd_save_key(args: argparse.Namespace) -> int:
+    if args.from_clipboard:
+        value = "".join(read_clipboard().split())
+    else:
+        if not sys.stdin.isatty():
+            print("save-key 需要互動式終端機；或先複製金鑰再加 --from-clipboard。", file=sys.stderr)
+            return 2
+        value = "".join(getpass.getpass("貼上 MiniMax API key（不會顯示），按 Enter：").split())
+    if len(value) < 20:
+        print("剪貼簿或輸入的內容不像 MiniMax API key（太短），沒有儲存。", file=sys.stderr)
+        return 1
+    path = key_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if platform.system() != "Windows":
+        os.chmod(path.parent, 0o700)
+    path.write_text(value, encoding="utf-8")
+    if platform.system() != "Windows":
+        os.chmod(path, 0o600)
+    if args.from_clipboard:
+        clear_clipboard()
+    print(f"已儲存 {path}（長度 {len(value)}，權限 600）；剪貼簿已清空。下一步：minimax_h3.py key-check")
+    return 0
+
+
+# ---------------------------------------------------------------- HTTP
+
+class ApiError(Exception):
+    def __init__(self, status: int, kind: str, message: str, request_id: str = ""):
+        super().__init__(f"HTTP {status} {kind}: {message}")
+        self.status, self.kind, self.message, self.request_id = status, kind, message, request_id
+
+
+HINTS = {
+    401: "金鑰錯誤或已失效：重新在 MiniMax 後台建立 key，跑 save-key。",
+    402: "餘額不足：到 MiniMax 後台儲值（隨用隨付方案）後重跑。",
+    422: "內容被判定為敏感：改寫提示詞或換圖片。",
+    429: "被限速：稍後再試。",
+}
+
+
+def api(method: str, path: str, payload: dict | None = None, *, key: str, timeout: int = 120,
+        body: bytes | None = None, content_type: str = "application/json") -> dict:
+    data = body if body is not None else (json.dumps(payload).encode("utf-8") if payload is not None else None)
+    req = urllib.request.Request(API_BASE + path, data=data, method=method)
+    req.add_header("Authorization", f"Bearer {key}")
+    if data is not None:
+        req.add_header("Content-Type", content_type)
+    req.add_header("User-Agent", "media-asset-kit/minimax_h3")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            text = resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", "replace")
+        try:
+            err = json.loads(raw)
+            detail = err.get("error") or {}
+            raise ApiError(e.code, detail.get("type", "error"), detail.get("message", raw[:300]),
+                           err.get("request_id", "")) from None
+        except (ValueError, AttributeError):
+            raise ApiError(e.code, "error", raw[:300]) from None
+    result = json.loads(text) if text.strip() else {}
+    base = result.get("base_resp") if isinstance(result, dict) else None
+    if isinstance(base, dict) and base.get("status_code") not in (None, 0):
+        raise ApiError(200, "base_resp", f"{base.get('status_msg')} ({base.get('status_code')})")
+    return result
+
+
+def need_key() -> str:
+    key = load_key()
+    if not key:
+        raise SystemExit(f"找不到 MiniMax API key。先跑：minimax_h3.py save-key --from-clipboard（存到 {key_path()}）")
+    return key
+
+
+# ---------------------------------------------------------------- media
+
+def probe_seconds(path: Path) -> float | None:
+    if not shutil.which("ffprobe"):
+        return None
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                              "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=60).stdout
+        return float(out.strip())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def image_size(path: Path) -> tuple[int, int] | None:
+    """Width/height for PNG and JPEG without third-party packages; None for other formats."""
+    with open(path, "rb") as f:
+        head = f.read(32)
+        if head[:8] == b"\x89PNG\r\n\x1a\n":
+            return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+        if head[:2] != b"\xff\xd8":
+            return None
+        f.seek(2)
+        while True:
+            marker = f.read(2)
+            if len(marker) < 2 or marker[0] != 0xFF:
+                return None
+            if marker[1] in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                f.read(3)
+                h, w = int.from_bytes(f.read(2), "big"), int.from_bytes(f.read(2), "big")
+                return w, h
+            seg = int.from_bytes(f.read(2), "big")
+            f.seek(seg - 2, 1)
+
+
+class Media:
+    """One content item: a local file or an existing URL / mm_file:// reference."""
+
+    def __init__(self, kind: str, role: str | None, src: str, base: Path | None = None):
+        self.kind, self.role, self.src = kind, role, src
+        self.remote = src.startswith(("http://", "https://", "mm_file://", "data:"))
+        self.path = None if self.remote else ((base / src) if base and not Path(src).is_absolute() else Path(src)).expanduser()
+        self.seconds: float | None = None
+        self.url: str | None = src if self.remote else None
+
+    def check(self, problems: list[str], notes: list[str]) -> None:
+        if self.remote:
+            notes.append(f"{self.kind} {self.role or ''} 使用遠端位址，未在本機檢查大小與長度。")
+            return
+        p = self.path
+        if not p.is_file():
+            problems.append(f"找不到檔案：{p}")
+            return
+        ext, mb = p.suffix.lower(), p.stat().st_size / 2 ** 20
+        if self.kind == "image":
+            if ext not in IMAGE_EXT:
+                problems.append(f"{p.name}：圖片只接受 {sorted(IMAGE_EXT)}")
+            if mb > LIMITS["image_mb"]:
+                problems.append(f"{p.name}：圖片 {mb:.1f}MB 超過 {LIMITS['image_mb']}MB")
+            wh = image_size(p)
+            if wh:
+                w, h = wh
+                if not (256 <= w <= 5760 and 256 <= h <= 5760):
+                    problems.append(f"{p.name}：{w}x{h}，寬高要在 256–5760px")
+                if not 0.4 <= w / h <= 2.5:
+                    problems.append(f"{p.name}：寬高比 {w / h:.2f} 不在 0.4–2.5")
+        elif self.kind == "video":
+            if ext not in VIDEO_EXT:
+                problems.append(f"{p.name}：影片只接受 mp4／mov")
+            if mb > LIMITS["video_mb"]:
+                problems.append(f"{p.name}：影片 {mb:.1f}MB 超過 {LIMITS['video_mb']}MB")
+            self.seconds = probe_seconds(p)
+        elif self.kind == "audio":
+            if ext not in AUDIO_EXT:
+                problems.append(f"{p.name}：聲音只接受 wav／mp3")
+            if mb > LIMITS["audio_mb"]:
+                problems.append(f"{p.name}：聲音 {mb:.1f}MB 超過 {LIMITS['audio_mb']}MB")
+            self.seconds = probe_seconds(p)
+        if self.kind in ("video", "audio") and self.role != "base_video":
+            if self.seconds is None:
+                notes.append(f"{p.name}：沒有 ffprobe，無法確認長度（每段 2–15 秒、合計 ≤15 秒）。")
+            elif not 2 <= self.seconds <= 15:
+                problems.append(f"{p.name}：長度 {self.seconds:.1f} 秒，參考影片／聲音每段要 2–15 秒")
+
+    def inlinable(self) -> bool:
+        # The API documents data URIs for image/<format>, audio/<format> and video/mp4 only.
+        if self.remote or self.path.suffix.lower() == ".mov":
+            return False
+        return self.path.stat().st_size / 2 ** 20 <= INLINE_MAX_MB
+
+    def inline_bytes(self) -> int:
+        return math.ceil(self.path.stat().st_size / 3) * 4 if self.inlinable() else 0
+
+    def resolve(self, key: str) -> None:
+        if self.url:
+            return
+        if not self.inlinable():
+            self.url = f"mm_file://{upload(self.path, key)}"
+            return
+        ext = self.path.suffix.lower()[1:]
+        fmt = {"image": "jpeg" if ext in ("jpg", "jpeg") else ext, "audio": ext, "video": "mp4"}[self.kind]
+        data = base64.b64encode(self.path.read_bytes()).decode("ascii")
+        self.url = f"data:{self.kind}/{fmt};base64,{data}"
+
+    def item(self) -> dict:
+        field = {"image": "image_url", "video": "video_url", "audio": "audio_url"}[self.kind]
+        out = {"type": field, field: {"url": self.url}}
+        if self.role:
+            out["role"] = self.role
+        return out
+
+    def describe(self) -> dict:
+        return {"kind": self.kind, "role": self.role, "source": self.src if self.remote else str(self.path),
+                "seconds": self.seconds}
+
+
+def upload(path: Path, key: str) -> str:
+    boundary = uuid.uuid4().hex
+    mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    parts = [
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"purpose\"\r\n\r\nvideo_generation_input\r\n".encode(),
+        (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{path.name}\"\r\n"
+         f"Content-Type: {mime}\r\n\r\n").encode(),
+        path.read_bytes(), f"\r\n--{boundary}--\r\n".encode(),
+    ]
+    result = api("POST", "/v1/files/upload", key=key, body=b"".join(parts),
+                 content_type=f"multipart/form-data; boundary={boundary}", timeout=600)
+    file_id = (result.get("file") or {}).get("file_id") or result.get("file_id")
+    if not file_id:
+        raise SystemExit(f"上傳 {path.name} 沒有取得 file_id：{json.dumps(result)[:300]}")
+    print(f"[upload] {path.name} -> mm_file://{file_id}（平台保留 7 天）", flush=True)
+    return str(file_id)
+
+
+# ---------------------------------------------------------------- shot spec (local-ai-short-film)
+
+def find_h3_shot() -> Path | None:
+    configured = os.environ.get("LOCAL_AI_FILM_TOOLS", "").strip()
+    candidates = [Path(configured) / "h3_shot.py"] if configured else []
+    film_home = os.environ.get("LOCAL_AI_FILM_HOME", "").strip()
+    if film_home:
+        candidates += sorted(Path(film_home).expanduser().glob("shanshiba-workflow-*/tools/h3_shot.py"))
+    data = os.environ.get("AGENT_DATA_HOME") or str(Path.home() / ".local/share/agent-tools")
+    candidates += sorted((Path(data).expanduser() / "local-ai-short-film").glob("shanshiba-workflow-*/tools/h3_shot.py"))
+    candidates.append(Path("C:/AI/tools/h3_shot.py"))
+    return next((c for c in candidates if c.is_file()), None)
+
+
+def load_h3_shot():
+    path = find_h3_shot()
+    if not path:
+        raise SystemExit("找不到 local-ai-short-film 的 h3_shot.py。先跑 local_film_setup.py install（Mac 會裝參考副本）。")
+    spec = importlib.util.spec_from_file_location("upstream_h3_shot", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module, path
+
+
+def from_shot(spec_path: Path, mode: str, force: bool) -> tuple[str, list[Media], int, list[str]]:
+    module, source = load_h3_shot()
+    spec = json.loads(spec_path.read_text(encoding="utf-8-sig"))
+    base = spec_path.parent
+    audio = spec.get("audio") or {}
+    audio_file = (audio.get("fixed") or audio.get("voice_ref") or {}).get("file")
+    identity = [s["identity_image"] for s in spec.get("subjects", []) if s.get("identity_image")]
+    camera = (spec.get("camera_video") or {}).get("file")
+    wants_reference = bool(audio_file or identity or camera)
+    if mode == "auto":
+        mode = "reference" if wants_reference else "first-frame"
+    # The prompt may only label inputs that are actually sent in this mode.
+    sent = json.loads(json.dumps(spec))
+    if mode == "reference":
+        sent.pop("last_frame", None)
+    else:
+        sent.pop("audio", None)
+        sent.pop("camera_video", None)
+        for s in sent.get("subjects", []):
+            s.pop("identity_image", None)
+    prompt = module.build_prompt(sent)
+    errors, warnings = module.lint(prompt, spec["duration"])
+    notes = [f"提示詞由 {source} 的 build_prompt 產生（官方六段格式）；lint：{len(errors)} 錯、{len(warnings)} 警告。"]
+    notes += [f"lint 警告：{w}" for w in warnings]
+    if errors and not force:
+        raise SystemExit("提示詞 lint 有錯誤，沒有送出：\n  " + "\n  ".join(errors) + "\n（確定要送就加 --force）")
+    media: list[Media] = []
+    if mode == "reference":
+        if spec.get("first_frame"):
+            media.append(Media("image", "reference_image", spec["first_frame"], base))
+            notes.append("參考模式：首幀當作參考圖（雲端不能同時固定首幀又帶參考聲音），構圖可能和首幀略有不同。")
+        media += [Media("image", "reference_image", p, base) for p in identity]
+        if camera:
+            media.append(Media("video", "reference_video", camera, base))
+        if audio_file:
+            media.append(Media("audio", "reference_audio", audio_file, base))
+        if spec.get("last_frame"):
+            notes.append("參考模式不能用尾幀；last_frame 已略過。")
+    else:
+        if spec.get("first_frame"):
+            media.append(Media("image", "first_frame", spec["first_frame"], base))
+        if spec.get("last_frame"):
+            media.append(Media("image", "last_frame", spec["last_frame"], base))
+        if wants_reference:
+            notes.append("首幀模式：參考聲音、身份圖、預演影片都沒有送出，台詞由 H3 依描述自己念。")
+    raw = float(spec["duration"])
+    duration = max(4, min(15, math.ceil(raw)))
+    if duration != raw:
+        notes.append(f"雲端長度只收整數秒：{raw} 秒 → {duration} 秒，多出來的在剪接時裁掉。")
+    if any(k in spec for k in ("seed", "steps", "size", "easycache", "shift")):
+        notes.append("seed／steps／size 等本機參數雲端不支援，已忽略；重拍結果是隨機的。")
+    return prompt, media, duration, notes
+
+
+# ---------------------------------------------------------------- planning
+
+def estimate_cost(model: str, resolution: str, duration: int, media: list[Media], regen: bool = False) -> dict:
+    images = sum(1 for m in media if m.kind == "image")
+    video_seconds = sum((m.seconds or 0) for m in media if m.kind == "video" and m.role != "base_video")
+    unknown_video = any(m.kind == "video" and m.role != "base_video" and m.seconds is None for m in media)
+    if regen:
+        output = REGEN["per_second"] * duration
+        image_fee = max(0, images - REGEN["free_images"]) * REGEN["image"]
+        video_fee = 0.0
+    else:
+        info = MODELS[model]
+        output = info["res"].get(resolution, 0) * duration   # unsupported resolution is reported by validate()
+        image_fee = max(0, images - info["free_images"]) * info["image"]
+        video_fee = info["video_in"].get(resolution, 0) * video_seconds
+    total = round(output + image_fee + video_fee, 4)
+    return {"usd": total, "output": round(output, 4), "images": round(image_fee, 4),
+            "reference_video": round(video_fee, 4), "reference_video_seconds_unknown": unknown_video,
+            "price_source": PRICE_SOURCE, "price_checked": PRICE_CHECKED}
+
+
+def validate(model: str, resolution: str, duration: int, ratio: str, media: list[Media]) -> tuple[list[str], list[str]]:
+    problems: list[str] = []
+    notes: list[str] = []
+    info = MODELS[model]
+    if resolution not in info["res"]:
+        problems.append(f"{model} 只支援 {list(info['res'])}")
+    if duration not in info["durations"]:
+        problems.append(f"{model} 長度要在 {info['durations'].start}–{info['durations'].stop - 1} 秒")
+    roles = [m.role for m in media]
+    frame_roles = {"first_frame", "last_frame"}
+    ref_roles = {"reference_image", "reference_video", "reference_audio"}
+    if frame_roles & set(roles) and ref_roles & set(roles):
+        problems.append("首幀／尾幀和參考圖／影片／聲音不能同時用（API 規定二選一）")
+    for role, cap in (("first_frame", 1), ("last_frame", 1), ("reference_image", LIMITS["ref_images"]),
+                      ("reference_video", LIMITS["ref_videos"]), ("reference_audio", LIMITS["ref_audios"])):
+        if roles.count(role) > cap:
+            problems.append(f"{role} 最多 {cap} 個")
+    for m in media:
+        m.check(problems, notes)
+    for kind in ("video", "audio"):
+        total = sum((m.seconds or 0) for m in media if m.kind == kind and m.role != "base_video")
+        if total > 15:
+            problems.append(f"參考{('影片' if kind == 'video' else '聲音')}合計 {total:.1f} 秒，超過 15 秒")
+    text_only = not media
+    if text_only and ratio == "adaptive":
+        problems.append("純文字生成要指定 --ratio（不能用 adaptive）")
+    if frame_roles & set(roles) and ratio not in ("adaptive", "16:9"):
+        notes.append("首幀模式的比例由圖片決定，--ratio 會被忽略。")
+    inline = sum(m.inline_bytes() for m in media)
+    if inline > (LIMITS["body_mb"] - 4) * 2 ** 20:
+        problems.append("內嵌檔案合計太大（請求上限 64MB）；把大檔改成公開網址")
+    return problems, notes
+
+
+def print_plan(kind: str, model: str, resolution: str, duration: int, ratio: str, media: list[Media],
+               cost: dict, notes: list[str], max_usd: float) -> None:
+    print(f"=== MiniMax {kind} 計畫 ===")
+    print(f"模型 {model}  解析度 {resolution}  長度 {duration} 秒  比例 {ratio}")
+    for m in media:
+        extra = f"，{m.seconds:.1f} 秒" if m.seconds else ""
+        print(f"  - {m.kind}／{m.role or '（無 role）'}：{m.src}{extra}")
+    print(f"估計費用：US${cost['usd']:.2f}（影片 {cost['output']:.2f}＋圖片 {cost['images']:.2f}"
+          f"＋參考影片 {cost['reference_video']:.2f}）；上限 --max-usd {max_usd:.2f}")
+    if cost["reference_video_seconds_unknown"]:
+        print("  （參考影片長度未知，費用可能偏低）")
+    print(f"  價格來源 {cost['price_source']}（{cost['price_checked']} 查核，以實際帳單為準）")
+    for n in notes:
+        print(f"注意：{n}")
+
+
+# ---------------------------------------------------------------- polling and output
+
+def poll(task_id: str, key: str, interval: int, timeout: int) -> dict:
+    start = time.time()
+    last = None
+    while True:
+        try:
+            task = api("GET", f"/v2/query/video_generation/{task_id}", key=key, timeout=60).get("task") or {}
+        except ApiError as e:
+            if e.status in (429, 500, 529):
+                time.sleep(interval)
+                continue
+            raise
+        status = task.get("status")
+        if status != last:
+            print(f"[{dt.datetime.now():%H:%M:%S}] {task_id} {status}", flush=True)
+            last = status
+        if status in ("succeeded", "failed", "cancelled"):
+            return task
+        if time.time() - start > timeout:
+            print(f"等候超過 {timeout} 秒，任務仍在跑。之後用：minimax_h3.py status {task_id} --download --out <資料夾>")
+            return task
+        time.sleep(interval)
+
+
+def download(url: str, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": "media-asset-kit/minimax_h3"})
+    with urllib.request.urlopen(req, timeout=600) as resp, open(tmp, "wb") as f:
+        shutil.copyfileobj(resp, f)
+    tmp.replace(dest)
+
+
+def write_meta(out: Path, meta: dict) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def finish(task: dict, out: Path, meta: dict, name: str) -> int:
+    meta["task"] = task
+    if task.get("status") == "succeeded" and (task.get("content") or {}).get("url"):
+        dest = out / name
+        download(task["content"]["url"], dest)
+        meta["output"] = str(dest)
+        secs = probe_seconds(dest)
+        print(f"完成：{dest}" + (f"（{secs:.2f} 秒）" if secs else ""))
+        print(f"用量：{json.dumps(task.get('usage') or {}, ensure_ascii=False)}")
+        write_meta(out, meta)
+        return 0
+    write_meta(out, meta)
+    if task.get("status") in ("failed", "cancelled"):
+        print(f"任務 {task.get('status')}：{json.dumps(task.get('error') or task, ensure_ascii=False)[:500]}")
+        return 1
+    return EXIT_PENDING
+
+
+def submit(kind: str, endpoint: str, payload: dict, media: list[Media], out: Path, meta: dict,
+           args: argparse.Namespace, name: str) -> int:
+    key = need_key()
+    for m in media:
+        m.resolve(key)
+    if "content" in payload:
+        payload["content"] = payload["content"] + [m.item() for m in media]
+    for attempt in range(4):
+        try:
+            result = api("POST", endpoint, payload, key=key)
+            break
+        except ApiError as e:
+            if e.status == 429 and attempt < 3:
+                time.sleep(15 * (attempt + 1))
+                continue
+            print(f"送出失敗：{e}" + (f"\n提示：{HINTS[e.status]}" if e.status in HINTS else ""), file=sys.stderr)
+            meta["error"] = {"status": e.status, "type": e.kind, "message": e.message, "request_id": e.request_id}
+            write_meta(out, meta)
+            return 1
+    task_id = str(result.get("task_id") or "")
+    if not task_id:
+        print(f"沒有拿到 task_id：{json.dumps(result)[:300]}", file=sys.stderr)
+        return 1
+    meta["task_id"] = task_id
+    meta["submitted_at"] = dt.datetime.now().isoformat(timespec="seconds")
+    write_meta(out, meta)
+    print(f"已送出 {kind}：task_id={task_id}（中斷的話用 status {task_id} --download --out {out}）", flush=True)
+    task = poll(task_id, key, args.poll, args.timeout)
+    return finish(task, out, meta, name)
+
+
+# ---------------------------------------------------------------- commands
+
+def collect_media(args: argparse.Namespace) -> list[Media]:
+    media: list[Media] = []
+    if args.first_frame:
+        media.append(Media("image", "first_frame", args.first_frame))
+    if args.last_frame:
+        media.append(Media("image", "last_frame", args.last_frame))
+    media += [Media("image", "reference_image", p) for p in args.ref_image or []]
+    media += [Media("video", "reference_video", p) for p in args.ref_video or []]
+    media += [Media("audio", "reference_audio", p) for p in args.ref_audio or []]
+    return media
+
+
+def prompt_text(args: argparse.Namespace) -> str:
+    if args.prompt_file:
+        return Path(args.prompt_file).read_text(encoding="utf-8").strip()
+    return (args.prompt or "").strip()
+
+
+def cmd_estimate(args: argparse.Namespace) -> int:
+    fake = [Media("image", "reference_image", "x")] * args.images
+    vid = Media("video", "reference_video", "x")
+    vid.seconds = args.video_seconds
+    media = fake + ([vid] if args.video_seconds else [])
+    cost = estimate_cost(args.model, args.resolution, args.duration, media, regen=args.regen)
+    total = cost["usd"] * args.count
+    print(f"{args.model} {args.resolution} {args.duration} 秒 × {args.count} 支：約 US${total:.2f}"
+          f"（每支 {cost['usd']:.2f}；{PRICE_CHECKED} 查核，以帳單為準）")
+    return 0
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    notes: list[str] = []
+    if args.shot:
+        spec_path = Path(args.shot).expanduser().resolve()
+        text, media, duration, notes = from_shot(spec_path, args.mode, args.force)
+        if args.duration:
+            duration = args.duration
+    else:
+        text = prompt_text(args)
+        media = collect_media(args)
+        duration = args.duration or 5
+    if not text:
+        raise SystemExit("缺少提示詞：用 --prompt、--prompt-file 或 --shot。")
+    out = Path(args.out).expanduser().resolve()
+    problems, more = validate(args.model, args.resolution, duration, args.ratio, media)
+    notes += more
+    cost = estimate_cost(args.model, args.resolution, duration, media)
+    if not load_key():
+        notes.append(f"這台還沒有 MiniMax 金鑰（{key_path()}）：先請使用者建立並執行 save-key，再談是否付費。")
+    print_plan("影片生成", args.model, args.resolution, duration, args.ratio, media, cost, notes, args.max_usd)
+    if problems:
+        print("不能送出：\n  " + "\n  ".join(problems))
+        return 2
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "prompt.txt").write_text(text, encoding="utf-8")
+    if args.dry_run or not args.yes:
+        print(f"提示詞已寫到 {out / 'prompt.txt'}。" + ("" if args.dry_run else
+              "\n尚未送出、未扣款：把上面的估計費用給使用者確認後，加 --yes 重跑。"))
+        return 0 if args.dry_run else EXIT_NEEDS_CONFIRM
+    if cost["usd"] > args.max_usd:
+        print(f"估計 US${cost['usd']:.2f} 超過上限 {args.max_usd:.2f}，沒有送出。確認後用 --max-usd 調高。")
+        return EXIT_OVER_BUDGET
+    payload = {"model": args.model, "content": [{"type": "text", "text": text}],
+               "resolution": args.resolution, "duration": duration}
+    if not any(m.role in ("first_frame", "last_frame") for m in media):
+        payload["ratio"] = args.ratio
+    meta = {"kind": "generation", "model": args.model, "resolution": args.resolution, "duration": duration,
+            "ratio": payload.get("ratio", "adaptive"), "media": [m.describe() for m in media],
+            "estimate": cost, "notes": notes, "shot": args.shot}
+    return submit("影片生成", "/v2/video_generation", payload, media, out, meta, args, "clip.mp4")
+
+
+def cmd_regen(args: argparse.Namespace) -> int:
+    out = Path(args.out).expanduser().resolve()
+    media: list[Media] = []
+    payload: dict = {"model": "MiniMax-H3", "resolution": "2K"}
+    if args.source_task:
+        payload["source_task_id"] = args.source_task
+        duration = args.duration or 0
+        notes = ["用 source_task_id 重製需要 MiniMax 白名單；沒有開通會回錯誤，改用 --base-video。"]
+    else:
+        if not args.base_video:
+            raise SystemExit("regen 要給 --source-task 或 --base-video（加上當初生成用的提示詞與圖片）。")
+        text = prompt_text(args)
+        if not text:
+            raise SystemExit("--base-video 模式要給原本的提示詞（--prompt 或 --prompt-file）。")
+        media = collect_media(args)
+        base_video = Media("video", "base_video", args.base_video)
+        media.append(base_video)
+        payload["content"] = [{"type": "text", "text": text}]
+        problems: list[str] = []
+        notes: list[str] = []
+        for m in media:
+            m.check(problems, notes)
+        if problems:
+            print("不能送出：\n  " + "\n  ".join(problems))
+            return 2
+        duration = math.ceil(base_video.seconds or args.duration or 0)
+    if not duration:
+        raise SystemExit("無法判斷長度：加 --duration（原影片秒數）。")
+    cost = estimate_cost("MiniMax-H3", "2K", duration, media, regen=True)
+    if not load_key():
+        notes.append(f"這台還沒有 MiniMax 金鑰（{key_path()}）：先請使用者建立並執行 save-key，再談是否付費。")
+    print_plan("768P→2K 重製", "MiniMax-H3", "2K", duration, "adaptive", media, cost, notes, args.max_usd)
+    if args.dry_run or not args.yes:
+        if not args.dry_run:
+            print("尚未送出、未扣款：把估計費用給使用者確認後，加 --yes 重跑。")
+        return 0 if args.dry_run else EXIT_NEEDS_CONFIRM
+    if cost["usd"] > args.max_usd:
+        print(f"估計 US${cost['usd']:.2f} 超過上限 {args.max_usd:.2f}，沒有送出。")
+        return EXIT_OVER_BUDGET
+    meta = {"kind": "regeneration", "media": [m.describe() for m in media], "estimate": cost,
+            "source_task": args.source_task, "notes": notes}
+    return submit("768P→2K 重製", "/v2/video_regeneration", payload, media, out, meta, args, "clip_2k.mp4")
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    key = need_key()
+    task = api("GET", f"/v2/query/video_generation/{args.task_id}", key=key).get("task") or {}
+    print(json.dumps({k: task.get(k) for k in ("id", "model", "status", "resolution", "duration", "ratio",
+                                                "usage", "task_type", "error")}, ensure_ascii=False, indent=2))
+    if args.download:
+        out = Path(args.out).expanduser().resolve()
+        meta_file = out / "meta.json"
+        meta = json.loads(meta_file.read_text(encoding="utf-8")) if meta_file.exists() else {"task_id": args.task_id}
+        name = "clip_2k.mp4" if task.get("task_type") == "regeneration" else "clip.mp4"
+        return finish(task, out, meta, name)
+    return 0
+
+
+def cmd_cancel(args: argparse.Namespace) -> int:
+    key = need_key()
+    result = api("DELETE", f"/v2/video_generation/{args.task_id}", key=key)
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+def cmd_key_check(_: argparse.Namespace) -> int:
+    key = load_key()
+    if not key:
+        print(f"沒有金鑰：{key_path()} 不存在，環境變數 MINIMAX_API_KEY 也沒設。")
+        return 1
+    try:
+        api("GET", "/v2/query/video_generation?page_num=1&page_size=1", key=key, timeout=30)
+    except ApiError as e:
+        print(f"金鑰檢查失敗：{e}" + (f"\n提示：{HINTS[e.status]}" if e.status in HINTS else ""))
+        return 1
+    except urllib.error.URLError as e:
+        print(f"連不到 {API_BASE}：{e.reason}")
+        return 1
+    print(f"金鑰可用（{API_BASE}，查詢任務清單成功；這個檢查不扣款）。")
+    return 0
+
+
+def add_generation_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--prompt", help="提示詞文字")
+    p.add_argument("--prompt-file", help="從檔案讀提示詞（UTF-8）")
+    p.add_argument("--first-frame", help="首幀圖片（本機檔或網址）")
+    p.add_argument("--last-frame", help="尾幀圖片")
+    p.add_argument("--ref-image", action="append", help="參考圖（可重複，最多 9）")
+    p.add_argument("--ref-video", action="append", help="參考影片（可重複，最多 3，每段 2–15 秒）")
+    p.add_argument("--ref-audio", action="append", help="參考聲音（可重複，最多 3，每段 2–15 秒）")
+    p.add_argument("--out", required=True, help="輸出資料夾（clip.mp4、prompt.txt、meta.json）")
+    p.add_argument("--duration", type=int, help="秒數，整數（H3 4–15，H3-Max 5–15；預設 5）")
+    p.add_argument("--yes", action="store_true", help="確認費用後才加：真的送出並扣款")
+    p.add_argument("--dry-run", action="store_true", help="只檢查與估價，不送出")
+    p.add_argument("--max-usd", type=float, default=DEFAULT_MAX_USD, help=f"單次花費上限（預設 {DEFAULT_MAX_USD}）")
+    p.add_argument("--poll", type=int, default=10, help="查詢間隔秒數（官方建議 10）")
+    p.add_argument("--timeout", type=int, default=1800, help="最多等幾秒，超過就留 task_id 之後再查")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("save-key", help="儲存 MiniMax API key")
+    p.add_argument("--from-clipboard", action="store_true", help="從剪貼簿讀取，存好後清空剪貼簿")
+    p.set_defaults(func=cmd_save_key)
+
+    p = sub.add_parser("key-check", help="不扣款地驗證金鑰")
+    p.set_defaults(func=cmd_key_check)
+
+    p = sub.add_parser("estimate", help="只估價")
+    p.add_argument("--model", choices=list(MODELS), default="MiniMax-H3")
+    p.add_argument("--resolution", default="768P")
+    p.add_argument("--duration", type=int, default=5)
+    p.add_argument("--images", type=int, default=0, help="輸入圖片張數")
+    p.add_argument("--video-seconds", type=float, default=0, help="參考影片總秒數")
+    p.add_argument("--count", type=int, default=1, help="幾支（整支片的鏡數）")
+    p.add_argument("--regen", action="store_true", help="估 768P→2K 重製")
+    p.set_defaults(func=cmd_estimate)
+
+    p = sub.add_parser("run", help="生成影片")
+    add_generation_args(p)
+    p.add_argument("--shot", help="local-ai-short-film 的 shot spec JSON（提示詞由該流程的 h3_shot.py 產生）")
+    p.add_argument("--mode", choices=["auto", "first-frame", "reference"], default="auto",
+                   help="--shot 時：auto＝有參考聲音／身份圖就用參考模式，否則固定首幀")
+    p.add_argument("--force", action="store_true", help="--shot 的提示詞 lint 有錯也送出")
+    p.add_argument("--model", choices=list(MODELS), default="MiniMax-H3")
+    p.add_argument("--resolution", default="768P")
+    p.add_argument("--ratio", choices=RATIOS, default="16:9")
+    p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("regen", help="把 H3 768P 結果重製成 2K")
+    add_generation_args(p)
+    p.add_argument("--source-task", help="原本生成任務的 task_id（需白名單）")
+    p.add_argument("--base-video", help="原本的 768P 影片（搭配當初的提示詞與圖片）")
+    p.set_defaults(func=cmd_regen)
+
+    p = sub.add_parser("status", help="查詢任務")
+    p.add_argument("task_id")
+    p.add_argument("--download", action="store_true")
+    p.add_argument("--out", default=".")
+    p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("cancel", help="取消排隊中的任務（不扣款）或刪除已結束任務紀錄")
+    p.add_argument("task_id")
+    p.set_defaults(func=cmd_cancel)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return args.func(args)
+    except ApiError as e:
+        print(f"MiniMax API 錯誤：{e}" + (f"\n提示：{HINTS[e.status]}" if e.status in HINTS else ""), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MINIMAX_H3_PY_4E419111E0
+
+test -f "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" && echo "media-asset-kit installed for Codex, Claude, and AntiGravity"
+````
+
+安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。
+
+<!-- END EMBEDDED_SKILLS -->

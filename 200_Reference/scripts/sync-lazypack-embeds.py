@@ -324,6 +324,9 @@ SECTIONS = {
         "video-tool-evaluation", "code-animation-video",
     ],
     "52-AI-Level-Check-Skill-安裝.md": ["ai-level-check"],
+    "53-Media-Asset-Kit-Skill-安裝.md": [
+        "video-tool-evaluation", "media-asset-kit",
+    ],
 }
 
 SINGLE_BLOCKS = {

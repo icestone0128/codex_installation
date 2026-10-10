@@ -26,9 +26,11 @@
 - 2026-10-10 HyperFrames 系列加上兩個安全設定：`hyperframes-cli`／`hyperframes-registry` 的 `init` 一律加 `HYPERFRAMES_SKIP_SKILLS=1`（避免它更新並蓋掉共用主版本裡的 HyperFrames skills）；`hyperframes-cli`、`website-to-hyperframes` 的 `snapshot` 預設 `--describe false` 並移除 Gemini 金鑰，使用者同意上傳畫面才用 Gemini 分析（實測 `.env` 有金鑰時 `--describe false` 仍能擋下）。`ai-level-check` description 縮到 60 字元，89 個 skill 都不超過 90 字元。
 - 2026-10-10 `code-animation-video` 的測試實作已清空：教師節 MV 的原始歌曲與歌詞、兩次驗收的成品（MP4、SRT、交付說明、逐鏡表、動畫原始檔、驗收報告）與月相基準測試，搬到全域 skill 的 `references/local-examples/`（40 檔、365MB，雜湊比對一致），專案的 `100_Todo/drafts/code-animation-video-tests/` 已移到垃圾桶。`sync-lazypack-embeds.py` 與 `verify-lazypack-embeds.py` 固定跳過 `local-examples/`，所以範例只留在私人主版本。
 
+- 2026-10-10 晚 新增全域 skill `media-asset-kit`（v0.1.0，影音素材工具箱）與 LazyPack Item 53：Arry 的 Mac 跑不動 Item 50，改裝流程中任何電腦都能用的五個元件。`media_kit.py` 管 CC0 音效庫（58 檔）、人聲／伴奏分離（BS-RoFormer，`stems --fast`）、BreezyVoice 台灣腔配音（Mac 用 Python 3.12＋CPU，很慢）、Blender；`minimax_h3.py` 呼叫 MiniMax H3 雲端影片（先估價、`--yes` 才送、單次上限 US$2，可吃 Item 50 的鏡頭規格）。本機四個元件已裝在 `~/.local/share/agent-tools/media-asset-kit`；MiniMax 還沒有金鑰。`video-tool-evaluation` 55 → 60 route；`local-ai-short-film` 升 0.4.0；Items 26／27／29／30／50／51 內嵌同步。
+
 ## Next action
 
-沒有立即待辦。選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
+Arry 在 MiniMax 開放平台選隨用隨付、儲值、建立 API key 並複製後，跑 `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測雲端 H3（首幀模式與參考模式各一次）。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
 ## Blockers
 
@@ -36,6 +38,7 @@
 
 ## Last verified
 
+2026-10-10 21:10 CST，Claude（Opus 5.5）：`media-asset-kit` `quick_validate`／envelope VALID、相容性稽核 0、改寫比對 0 段達 40 字；`media_kit.py status` 四元件已安裝；人聲分離 15 秒片段 overlap 8／2 為 303／77 秒、兩軌相加與原曲誤差 -72dB；BreezyVoice 試念 4.23 秒（合成 319 秒），Groq 聽寫一字不差；`minimax_h3.py` 離線測試（估價、`--yes` 關卡、參數檢查、預算上限、鏡頭規格兩種模式）通過，未實際呼叫付費 API；下載函式的雜湊不符／續傳／重跑測試通過；`validate_tool_evaluation.py` 60/60；`sync-lazypack-embeds.py` 46 identical／0 to change、0 version pin、knowledge 內嵌 11 identical；Item 53 隔離安裝與主版本一致（`verify-lazypack-embeds` 7＋5 IDENTICAL）；懶人包鏡像 `diff -qr` 一致。新對話驗收（只讀 skill 的新 Agent）三題照規則處理、H3 停在估價未送出，依回報修正六處後重新驗證、重新同步（46 identical／0 to change、0 version pin）。途中 `.git/index` 消失，以 `git reset`（非 --hard）從 HEAD 重建，狀態正常。前一輪：
 2026-10-10 19:05 CST，Claude（Opus 5.5）收工：chezmoi 收工 checkpoint clean、`add` 不需要、parity 三項 none；`MEMORY.md` ≈ 1,348 tokens、clean；Arry 助手鏡像 `diff -qr` 通過；`sync-lazypack-embeds.py` 45 identical／0 to change、`lazypack-knowledge-embeds.py` 11 identical、0 version pin；懶人包鏡像 `diff -qr` 一致；本次發現經 Arry 決定不寫入記憶；`main` 與 `origin/main` 同步。前一輪：
 2026-10-10 18:55 CST，Claude（Opus 5.5）：`local-examples/` 40 檔逐一 sha256 與原檔一致（歌曲與歌詞也與 `~/Downloads` 原檔一致），三支 MP4 長度正確；Item 51 重新同步後 197KB、IDENTICAL=15、未嵌入任何範例檔、0 version pin；`code-animation-video` `quick_validate`／envelope VALID。前一輪：
 2026-10-10 18:45 CST，Claude（Opus 5.5）：`ai-level-check`、`hyperframes-cli`、`hyperframes-registry`、`website-to-hyperframes` 的 `quick_validate`／envelope VALID，相容性稽核 findings=0；89 個 skill description 皆 ≤ 90 字元；`.env` 放假金鑰時 `snapshot --describe false` 不產生 Gemini 分析；`sync-lazypack-embeds.py` 0 to change、0 version pin、knowledge 內嵌 11 identical；懶人包與 Arry 助手鏡像 `diff -qr` 一致。前一輪：

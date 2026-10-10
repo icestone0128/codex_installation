@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-10 更新（三）：新增 [[53-Media-Asset-Kit-Skill-安裝]]。把做影片與聲音常用的五個元件包成三 Agent 共用的 `media-asset-kit`（影音素材工具箱）：CC0 音效庫、人聲／伴奏分離、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender，沒有 NVIDIA 顯卡的電腦也能用。共用 `video-tool-evaluation` 新增五個 route，影片規劃的評估項目由 55 個變成 60 個；Item 50 的參考副本電腦改指向這裡的雲端 H3。
+
 2026-10-10 更新（二）：新增 [[52-AI-Level-Check-Skill-安裝]]。把 Raymond Hou（雷蒙三十）的「AI 幾級了」評估工作流包成 Codex／Claude／AntiGravity 三 Agent 共用的 `ai-level-check` skill：掃本機對話紀錄（Claude Code、Codex、AntiGravity），含第 0 步隱私同意閘門、LV0–LV5 使用等級判準、四項系統驗證與 16 型人物誌分型，最後交付單檔 HTML 報告書。
 
 2026-10-10 更新：新增 [[51-Code-Animation-Video-Skill-安裝]]。把作者自己寫的「用程式做動畫影片」需求範本做成 `code-animation-video` skill：給主題（可附歌曲與歌詞），Agent 自己先量音檔、寫逐鏡表、用 SVG／Canvas／HTML 時間軸做動畫，先算試片再算全片，最後用量測數字與抽查畫面驗收，交付 MP4、原始專案、SRT 與交付說明。同日共用 `video-tool-evaluation` 新增 `route-code-animation`，影片規劃的評估項目由 54 個變成 55 個。
@@ -158,6 +160,7 @@
 50. [[50-Local-AI-Short-Film-Skill-安裝]]
 51. [[51-Code-Animation-Video-Skill-安裝]]
 52. [[52-AI-Level-Check-Skill-安裝]]
+53. [[53-Media-Asset-Kit-Skill-安裝]]
 
 ## 全域 Skills 安裝總表
 
@@ -212,6 +215,7 @@
 50：local-ai-short-film；本機 AI 短劇工作流（Qwen 首幀、BreezyVoice 台灣腔配音、MiniMax H3 影片、Music 3 配樂）的三 Agent skill。跨平台硬體偵測決定 32GB／16GB VRAM 三個版本中的哪一個，或只裝參考副本；新增 `video-tool-evaluation` 的 `gen-local-ai-film` route；文字改寫自 CC BY-NC 4.0 上游，非商業使用
 51：code-animation-video；用 SVG／Canvas／HTML 時間軸做會動的動畫影片或歌詞 MV，自主完成並自我檢查。含量音檔、本機逐字聽寫、逐句歌詞時間表（文字只用原稿）、原創配樂、試片、不上傳的畫面預覽與成品量測七支腳本，以及可直接渲染的 HyperFrames 起始專案；共用 `video-tool-evaluation` 新增 `route-code-animation`
 52：ai-level-check；讀本機真實的 AI 對話紀錄（Claude Code、Codex、AntiGravity），產出有證據、可追溯的 AI 使用能力報告。含第 0 步隱私同意閘門、collect.py 跨 Agent 紀錄掃描、LV0–LV5 使用等級判準、四項系統驗證、16 型人物誌（風格不是分數）與 report-skeleton.html 單檔 HTML 報告交付
+53：media-asset-kit；影音素材工具箱，一支安裝腳本裝五個元件到每台機器的 `MEDIA_KIT_HOME`：58 個 CC0 真實錄音音效、BS-RoFormer 人聲／伴奏分離、BreezyVoice 台灣腔配音（Mac 用 CPU）、Blender，加上 MiniMax H3 雲端影片（先估價、使用者同意才送出）；`video-tool-evaluation` 新增五個 route
 ```
 
 Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人身份與記憶路由，`voice-coach`、`waki-brain`、`productivity-coach` 含私人課程或購課內容。它們只存在私人 `{{SYNC_ROOT}}/skills` 與 Obsidian 全域索引；Item 39 只提供安裝／驗證橋接，不提供可重建 corpus。這是隱私與內容權利邊界，不是 Agent 相容性限制。
@@ -271,11 +275,11 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 21 | `visual-note-generator` | [[23-Visual-Note-Generator-Skill-安裝]] | 可直接安裝；固定手繪筆記 Workflow、可替換 Style Profile、內建 Arry 預設風格與 16:9／2K 驗收 |
 | 22 | `diary-interview-assistant` | [[24-Diary-Interview-Assistant-Skill-安裝]] | 可直接安裝；間歇式日記訪談、寫作洞察與文章草稿提示 |
 | 23 | `gemini-free-api` | [[25-Gemini-Free-API-Skill-安裝]] | 可直接安裝；Gemini API Free Tier、`GEMINI_API_KEY` 安全儲存、收費邊界與後端整合 |
-| 24 | HyperFrames skill suite | [[26-HyperFrames-Skill-安裝]] | 可直接安裝；含共用 `video-tool-evaluation`，新影片與多步驟 composition 在實作前逐項評估 55 個工具 route；HTML/CSS/media/seekable animation 到 MP4，實際 render 需 Node.js 22+ 與 FFmpeg |
-| 25 | Video Spec Builder | [[27-Video-Spec-Builder-Skill-安裝]] | 可直接安裝；含共用 55-route 工具評估，追問影片需求、拆分鏡、產出 `TOOL_EVALUATION.md` 與可交給 HyperFrames 的 `video-spec.md` |
+| 24 | HyperFrames skill suite | [[26-HyperFrames-Skill-安裝]] | 可直接安裝；含共用 `video-tool-evaluation`，新影片與多步驟 composition 在實作前逐項評估 60 個工具 route；HTML/CSS/media/seekable animation 到 MP4，實際 render 需 Node.js 22+ 與 FFmpeg |
+| 25 | Video Spec Builder | [[27-Video-Spec-Builder-Skill-安裝]] | 可直接安裝；含共用 60-route 工具評估，追問影片需求、拆分鏡、產出 `TOOL_EVALUATION.md` 與可交給 HyperFrames 的 `video-spec.md` |
 | 26 | `netlify-deploy` | [[28-Netlify-Deploy-Skill-安裝]] | 可直接安裝；官方 Netlify MCP／CLI、Netlify 前端部署，以及與 Item 41 已驗證 Apps Script Web App 的交接邊界 |
-| 27 | `video-processing-automation` | [[29-Video-Processing-Automation-Skill-安裝]] | 可直接安裝；先以共用 `video-tool-evaluation` 評估 55 個 route，再把原始影片處理成上架包；正式轉錄採 Groq 優先、faster-whisper 備援，另含 Auto-Editor、FFmpeg Full 字幕／drawtext、BGM ducking、封面、metadata 與 ffprobe 驗收；不預設直式裁切 |
-| 28 | `video-creation-automation` | [[30-Video-Creation-Automation-Skill-安裝]] | 可直接安裝；沒有現成影片時先以共用 `video-tool-evaluation` 評估 55 個 route，再生成腳本、設計、素材、旁白與 HyperFrames composition；含固定 TTS route、ImageMagick 與 Pexels；不預設直式裁切，已有影片則轉用 `video-processing-automation` |
+| 27 | `video-processing-automation` | [[29-Video-Processing-Automation-Skill-安裝]] | 可直接安裝；先以共用 `video-tool-evaluation` 評估 60 個 route，再把原始影片處理成上架包；正式轉錄採 Groq 優先、faster-whisper 備援，另含 Auto-Editor、FFmpeg Full 字幕／drawtext、BGM ducking、封面、metadata 與 ffprobe 驗收；不預設直式裁切 |
+| 28 | `video-creation-automation` | [[30-Video-Creation-Automation-Skill-安裝]] | 可直接安裝；沒有現成影片時先以共用 `video-tool-evaluation` 評估 60 個 route，再生成腳本、設計、素材、旁白與 HyperFrames composition；含固定 TTS route、ImageMagick 與 Pexels；不預設直式裁切，已有影片則轉用 `video-processing-automation` |
 | 29 | `youtube-transcript-collector` | [[31-YouTube-Transcript-Collector-Skill-安裝]] | 可直接安裝；頻道搜尋同時抓 `/videos` 與 `/streams` 並去重，先匯入 YouTube 影片總表，再判斷直播/中文字幕狀態，逐支抓取 `zh-TW` / `zh-Hant` 字幕 MD；web client 看不到字幕時可用 android player client fallback，並讓 `字幕 MD` 欄只放實際檔案連結 |
 | 30 | `voxcpm2-voice-cloner` | [[32-VoxCPM2-Voice-Cloner-Skill-安裝]] | 可直接安裝；授權聲音克隆、合成聲音設計、Apple Silicon MPS／CUDA／CPU、本機 runtime／模型快取路由與 consent gate |
 | 31 | `audio-to-md` | [[33-Audio-to-Markdown-Skill-安裝]] | 可直接安裝；Phase 1 正式轉錄採 Groq Whisper 優先，Groq 無法使用或素材要求 local-only 時改用 faster-whisper，將音訊／影片轉成 Markdown 逐字稿知識庫；Phase 2 由當前 Agent 依同一契約做逐段校稿、摘要與重點整理，需要的差異腳本記在 adapter |
@@ -293,7 +297,8 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 43 | `local-ai-short-film` | [[50-Local-AI-Short-Film-Skill-安裝]] | 可直接安裝 skill；先跑 `local_film_setup.py detect` 量 GPU／VRAM／RAM／硬碟，`install` 依硬體 clone 對應版本的上游 repo。硬體不夠時裝最高規格的參考副本；Windows＋NVIDIA 達標時才在使用者確認後照上游 `AGENT_SETUP.md` 安裝約 150GB 的 runtime |
 | 44 | `code-animation-video` | [[51-Code-Animation-Video-Skill-安裝]] | 可直接安裝；需要 Node.js 22 以上與 FFmpeg。給主題就自主做完動畫影片或歌詞 MV：先量音檔、逐句時間表只用原稿文字、先試片再全片，`check_render.py` 量測驗收；不用 `hyperframes init`，畫面預覽一律走不上傳的 `preview_frames.py` |
 | 45 | `ai-level-check` | [[52-AI-Level-Check-Skill-安裝]] | 可直接安裝；只用 Python 3 標準庫。掃描本機對話紀錄，人打的字與自動化分開，依真實證據定級 LV0–LV5、系統驗證與 16 型人物誌，產出單檔可攜 HTML 報告書 |
-| 46 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
+| 46 | `media-asset-kit` | [[53-Media-Asset-Kit-Skill-安裝]] | 可直接安裝 skill；`media_kit.py install` 依元件安裝到 `MEDIA_KIT_HOME`，每個元件先檢查硬碟、下載可續傳並驗證；MiniMax 需要使用者自己的付費金鑰，送出前一定先估價 |
+| 47 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
 
 ## 共用前置條件
 
