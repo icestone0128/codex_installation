@@ -24,10 +24,11 @@
 - 2026-10-10 新增全域 skill `code-animation-video`（v0.1.0）與 LazyPack Item 51：把 Arry 自寫的「用程式做動畫影片」需求範本與教師節 MV 範例做成三 Agent skill。渲染沿用 HyperFrames（不跑 `init`，所有指令加 `HYPERFRAMES_SKIP_SKILLS=1`），7 支腳本負責量音檔、逐句時間表（只用原稿文字）、本機逐字聽寫、原創配樂、試片、不上傳的畫面預覽與成品量測。共用 `video-tool-evaluation` 新增 `route-code-animation`（54 → 55）。經基準測試與兩次全新 Agent 的 193 秒 MV 驗收，發現的問題都已修正並重播驗證。
 - 2026-10-10 AntiGravity 新增的全域 skill `ai-level-check`（上游 `Raymondhou0917/ai-level-check` v0.4.6，MIT）與 LazyPack Item 52 已推送（`05bbc05`）。提交前把上游原文裡指向外部教材與作者品牌網站的出處、連結改成中性描述（6 個檔案，主版本同步改），作者署名與 MIT 條款保留；`upstream-sources.md` 已登錄這項本機改寫。
 - 2026-10-10 HyperFrames 系列加上兩個安全設定：`hyperframes-cli`／`hyperframes-registry` 的 `init` 一律加 `HYPERFRAMES_SKIP_SKILLS=1`（避免它更新並蓋掉共用主版本裡的 HyperFrames skills）；`hyperframes-cli`、`website-to-hyperframes` 的 `snapshot` 預設 `--describe false` 並移除 Gemini 金鑰，使用者同意上傳畫面才用 Gemini 分析（實測 `.env` 有金鑰時 `--describe false` 仍能擋下）。`ai-level-check` description 縮到 60 字元，89 個 skill 都不超過 90 字元。
+- 2026-10-10 `code-animation-video` 的測試實作已清空：教師節 MV 的原始歌曲與歌詞、兩次驗收的成品（MP4、SRT、交付說明、逐鏡表、動畫原始檔、驗收報告）與月相基準測試，搬到全域 skill 的 `references/local-examples/`（40 檔、365MB，雜湊比對一致），專案的 `100_Todo/drafts/code-animation-video-tests/` 已移到垃圾桶。`sync-lazypack-embeds.py` 與 `verify-lazypack-embeds.py` 固定跳過 `local-examples/`，所以範例只留在私人主版本。
 
 ## Next action
 
-沒有立即待辦。選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材在 `100_Todo/drafts/code-animation-video-tests/mv-teachers-day*/00_Source_Media/`，已 gitignore）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
+沒有立即待辦。選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
 ## Blockers
 
@@ -35,6 +36,7 @@
 
 ## Last verified
 
+2026-10-10 18:55 CST，Claude（Opus 5.5）：`local-examples/` 40 檔逐一 sha256 與原檔一致（歌曲與歌詞也與 `~/Downloads` 原檔一致），三支 MP4 長度正確；Item 51 重新同步後 197KB、IDENTICAL=15、未嵌入任何範例檔、0 version pin；`code-animation-video` `quick_validate`／envelope VALID。前一輪：
 2026-10-10 18:45 CST，Claude（Opus 5.5）：`ai-level-check`、`hyperframes-cli`、`hyperframes-registry`、`website-to-hyperframes` 的 `quick_validate`／envelope VALID，相容性稽核 findings=0；89 個 skill description 皆 ≤ 90 字元；`.env` 放假金鑰時 `snapshot --describe false` 不產生 Gemini 分析；`sync-lazypack-embeds.py` 0 to change、0 version pin、knowledge 內嵌 11 identical；懶人包與 Arry 助手鏡像 `diff -qr` 一致。前一輪：
 2026-10-10 12:35 CST，Claude（Opus 5.5）：`code-animation-video` `quick_validate`／envelope VALID、description 59 字元、相容性稽核 0；7 支腳本皆可編譯、`--help` 正常；起始專案 `hyperframes check --at-transitions` 通過、`check_render` 0 錯誤 0 警告；`validate_tool_evaluation.py` self-test 55/55；用第二次驗收的聽寫檔重播，配錯檔案維持 36 句、新版本機聽寫 34 → 40 句、同段連跑兩次逐字相同；近乎空白偵測在舊成品抓到三處、起始專案 0 誤報；`sync-lazypack-embeds.py` 0 to change、Item 51 IDENTICAL=15＋5、0 version pin、knowledge 內嵌 11 identical；隔離安裝 20 檔一致；懶人包與 Arry 助手鏡像 `diff -qr` 一致。前一輪：
 2026-10-09 20:25 CST，Claude（Opus 5.5）：skill 改名 `local-ai-short-film`（v0.3.0）、LazyPack 改為 `50-Local-AI-Short-Film-Skill-安裝.md`；`quick_validate`／envelope VALID、相容性稽核 0、改寫比對 0 段達 40 字；路線驗證 54/54；`sync-lazypack-embeds.py` 0 to change、Item 50 IDENTICAL=8＋5、0 version pin；隔離安裝一致且 Groq 挑音實跑成功；三個 Agent 入口只剩新名稱；懶人包與 Arry 助手鏡像 `diff -qr` 一致；本機參考副本搬到新位置並重跑 install（`mode=reference`、`c7c706e`）；兩則踩坑記憶依 Arry 決定移除（索引 74 則）。前一輪：

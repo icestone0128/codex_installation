@@ -20,7 +20,10 @@ REPO = Path(__file__).resolve().parents[2]
 # levels up from the repo, not one.
 DEFAULT_SYNC_ROOT = REPO.parents[1] / "codex_symlink"
 LAZYPACK = REPO / "200_Reference" / "lazy-pack"
-EXCLUDED_SOURCE_DIRS = {".git", "__pycache__", "node_modules"}
+# `local-examples/` holds the author's own reference media (source songs, rendered
+# videos, real deliverables). It stays in the private skills master only: it is too
+# large for git and is personal material, so it is never embedded in LazyPack.
+EXCLUDED_SOURCE_DIRS = {".git", "__pycache__", "node_modules", "local-examples"}
 EXCLUDED_SOURCE_FILES = {".DS_Store", ".gitkeep"}
 
 # Resolved by resolve_skills_root() before any rendering happens.

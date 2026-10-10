@@ -23,7 +23,8 @@ import sys
 from pathlib import Path
 
 SKIP_FILES = {".DS_Store", ".gitkeep"}
-SKIP_DIRS = {"__pycache__", ".git", "node_modules", ".venv"}
+# Keep in step with sync-lazypack-embeds.py: local-examples/ is never embedded.
+SKIP_DIRS = {"__pycache__", ".git", "node_modules", ".venv", "local-examples"}
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_SKILLS = REPO.parent.parent / "codex_symlink" / "skills"

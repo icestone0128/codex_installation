@@ -836,6 +836,7 @@ metadata:
 - `scripts/preview_frames.py`：不渲染、只在本機抓任意時間點的畫面，可放大看字型。
 - `assets/starter/`：可直接渲染的 HyperFrames 起始專案，示範一筆畫線、鏡頭推移、Canvas 時間函式與字幕層。
 - `references/`：填空範本與範例、完整流程、歌詞 MV 模式、踩坑紀錄。
+- `references/local-examples/`：只在作者的 skills 主版本裡，不隨 LazyPack 發布。內有教師節 MV 的原始歌曲與歌詞、兩次驗收的成品與動畫原始檔，以及沒裝 skill 的月相基準測試。想看一支完整的片實際怎麼做時，先讀 `references/local-examples/INDEX.md`；資料夾不存在就略過。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SKILL_MD_0E95F5A366
 
 # code-animation-video/agents/openai.yaml
