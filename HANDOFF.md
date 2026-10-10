@@ -22,10 +22,11 @@
 - 2026-10-09 新增全域 skill `local-ai-short-film`（v0.3.0，同日由 `shanshiba-workflow` 改名，LazyPack 檔名改為 `50-Local-AI-Short-Film-Skill-安裝.md`）與 LazyPack Item 50（`c79b2cc`、`0b25635`）：把 `mathruffian-dot` 依硬體分成三個 repo 的全本地 AI 短片工作流包成三 Agent skill。跨平台 `local_film_setup.py`（`detect`／`install`／`status`／`record-runtime`／`groq-pick`）先量 GPU／VRAM／RAM／硬碟再選版本；硬體不夠時裝最高規格（32GB VRAM＋64GB RAM）參考副本。本機（Apple M2、8GB、硬碟約剩 22GB）實裝結果 `mode=reference tier=32gvram-64gram commit=c7c706e`，副本在 `~/.local/share/agent-tools/local-ai-short-film/`，runtime 未裝、未試跑。Arry 決定挑配音候選的聽寫改 Groq 優先：`groq_pick.py` 在執行時換掉上游的 `WhisperModel`，失敗改本機，實際引擎寫進 `asr_engine.json`。共用 `video-tool-evaluation` 新增 `gen-local-ai-film`（53 → 54 route），Items 26／27／29／30 與 README 計數同步。新對話驗收通過。
 
 - 2026-10-10 新增全域 skill `code-animation-video`（v0.1.0）與 LazyPack Item 51：把 Arry 自寫的「用程式做動畫影片」需求範本與教師節 MV 範例做成三 Agent skill。渲染沿用 HyperFrames（不跑 `init`，所有指令加 `HYPERFRAMES_SKIP_SKILLS=1`），7 支腳本負責量音檔、逐句時間表（只用原稿文字）、本機逐字聽寫、原創配樂、試片、不上傳的畫面預覽與成品量測。共用 `video-tool-evaluation` 新增 `route-code-animation`（54 → 55）。經基準測試與兩次全新 Agent 的 193 秒 MV 驗收，發現的問題都已修正並重播驗證。
+- 2026-10-10 AntiGravity 新增的全域 skill `ai-level-check`（上游 `Raymondhou0917/ai-level-check` v0.4.6，MIT）與 LazyPack Item 52 已推送（`05bbc05`）。提交前把上游原文裡指向外部教材與作者品牌網站的出處、連結改成中性描述（6 個檔案，主版本同步改），作者署名與 MIT 條款保留；`upstream-sources.md` 已登錄這項本機改寫。
 
 ## Next action
 
-沒有立即待辦。選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材在 `100_Todo/drafts/code-animation-video-tests/mv-teachers-day*/00_Source_Media/`，已 gitignore）。另一個對話新增的 `ai-level-check`／LazyPack Item 52 尚未 commit，留給該對話處理。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
+沒有立即待辦。選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材在 `100_Todo/drafts/code-animation-video-tests/mv-teachers-day*/00_Source_Media/`，已 gitignore）。`ai-level-check` 的 description 115 字元，超過 90 字元上限（Codex 會截斷），待精簡。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
 ## Blockers
 
