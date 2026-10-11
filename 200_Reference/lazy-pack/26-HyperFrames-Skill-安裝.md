@@ -48,9 +48,10 @@
 
 - 新影片、多步驟 composition、網站轉影片與 Remotion 遷移在寫 HTML 前，
   一律先以 `video-tool-evaluation` 建立並驗證 `TOOL_EVALUATION.md`。
-- 55 個 route 逐項涵蓋 routing、素材、Pexels、去背、TTS、五種 STT、
+- 目前 61 個 route（2026-07-29 建立時 55 個）逐項涵蓋 routing、素材、Pexels、去背、TTS、五種 STT、
   Auto-Editor、FFmpeg、HyperFrames、GSAP／Anime.js／WAAPI／Lottie／
-  Three.js／TypeGPU、字幕、驗證與明確排除項。
+  Three.js／TypeGPU、字幕、本機與 Colab 的 AI 短片、驗證與明確排除項；
+  實際數字以 `video-tool-evaluation/references/tool-catalog.md` 為準。
 - 每項都要評估，不代表每項都要執行；直接 lint／inspect／preview／
   render 會沿用既有已核准評估。
 

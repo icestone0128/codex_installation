@@ -150,7 +150,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" s
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都執行同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動找 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡）。做片時讀上游副本裡的 `docs/` 與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
-- Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`、`~/.config/colab-cli`，並連 github.com、api.groq.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）；長時間的 GPU 或 Colab 工作用背景執行，並自己確認進度。
+- Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`、`~/.config/colab-cli`，以及 uv 安裝 Colab CLI 用到的 `~/.local/share/uv`、`~/.local/bin`、`~/.cache/uv`（Windows 是 `%APPDATA%\uv`、`%LOCALAPPDATA%\uv`、`%USERPROFILE%\.local\bin`），並連 github.com、api.groq.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）；長時間的 GPU 或 Colab 工作用背景執行，並自己確認進度。
 - Claude adapter：用 Bash 執行；`colab start`、`smoke`、`film` 會跑十分鐘以上，用背景執行。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`；子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行，同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。
 - Fallback：Agent 不能執行 shell 時，使用者自己在終端機跑上面的指令，把輸出貼回對話。Colab 登入一律由使用者本人做。
@@ -224,7 +224,9 @@ RESULT mode=colab tier=colab commit=0bd9a71 cli=ok login=no
 - 沒登入時 `colab check` 直接停下、提示使用者登入，不會呼叫 CLI。
 - 用暫存的假 token 與暫存狀態檔測關卡：沒有授權地區確認時 `colab start --h3-only --yes` 被擋（結束碼 3）；`colab-ack` 沒帶 `--accept-h3-region-risk` 不記錄；有確認但沒有 `--yes` 時 `start`、`film`（含放在子指令前的 `--name`）都被擋並印出預估花費；`check` 遇到無效 token 時 4 秒內結束、提示登入，沒有卡在等授權碼。
 - 模擬硬體：12GB 顯卡選 Colab 並提示本機可做配音與首幀；8GB 顯卡提示本機可做配音；32GB 顯卡但硬碟只剩 100GB 選 Colab；指定 `--tier 32gvram-64gram` 裝成參考副本；本機版加 `--colab-cli` 會一起裝 CLI。
-- 尚未登入、也還沒實際開過 Colab 機器；第一次開機與 `colab smoke` 要等使用者登入並確認授權地區與花費。
+- 之後作者本人登入成功（`status` 顯示已登入），也記錄了授權地區確認；`colab check` 顯示 0 個運算單元（原因見〈踩坑修正〉）。還沒實際開過 Colab 機器。
+
+**2026-10-12**：另開對話驗收時發現花費關卡可以繞過：上游 `colab_h3.py` 的參數解析接受 `--na`、`--nam` 這類縮寫，`colab --na check start` 會被腳本當成免費的 `check`，上游卻執行 `start`。0.5.1 改成子指令前只接受完整的 `--name 名稱`／`--name=名稱`，其他寫法一律停下；沒登入時也不再先執行 `colab version`。用暫存狀態檔、假 token 與假的 `colab` 指令重測 10 種寫法：三種縮寫都停下（結束碼 2）、`--name`／`--name=`／`--` 加會花錢的子指令都停在花費關卡（結束碼 3）、沒登入停下、沒有授權地區確認停下，全部沒有呼叫假的 `colab`；只有 `check` 照常執行。
 
 ## 授權
 
@@ -243,6 +245,7 @@ RESULT mode=colab tier=colab commit=0bd9a71 cli=ok login=no
 
 - **上游偵測腳本在 Mac 出錯（2026-10-09 版）**：當時它用了只有 Windows 才有的 `ctypes.windll`；2026-10-11 版已能在 macOS 執行。本 Item 一律用 `local_film_setup.py detect`。
 - **上游雲端腳本要 Python 3.12 以上**：`colab_h3.py` 用到 3.12 才支援的 f-string 寫法，macOS 內建的 Python 3.9 一載入就語法錯誤。`local_film_setup.py colab` 會自己找 3.12 以上的直譯器；找不到就停下並說明怎麼裝。
+- **上游接受縮寫參數**：`colab_h3.py` 用 Python 預設的參數解析，`--na`、`--nam` 都會被當成 `--name`。包裝腳本只認得完整寫法時，`--na check start` 會被誤判成免費的 `check`。現在子指令前只放行完整的 `--name`，其他選項一律停下，不去猜。
 - **沒登入時 Colab CLI 會卡住**：它會印出授權網址，然後等使用者在終端機貼授權碼，Agent 的 shell 就停在那裡。`colab` 子指令先檢查 `~/.config/colab-cli/token.json`，沒有就停；非互動執行時把標準輸入接到空裝置，token 失效也只會報錯、不會卡住。
 - **Colab CLI 套件內附的說明寫預設登入方式是 ADC**：實際程式的預設是瀏覽器授權（oauth2），以程式為準。
 - **`colab usage` 不會自己打開瀏覽器**：它只印出授權網址並等待授權碼，要自己把網址貼到瀏覽器。
@@ -868,8 +871,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.5.0"
-  last-updated: "2026-10-11"
+  version: "0.5.1"
+  last-updated: "2026-10-12"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -930,7 +933,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 1. 使用者本人在終端機執行 `colab usage` 登入：它只印出授權網址、不會自己開瀏覽器，把網址貼到瀏覽器、選有方案的帳號、按允許，再貼回授權碼；Agent 不經手授權碼。
 2. `python3 "$S" colab check`：看 CLI 與剩餘單元，不花單元。0 單元就先別開機，原因見 colab-cloud.md〈常見狀況〉。
 3. 第一次要開機前，把 [references/colab-cloud.md](references/colab-cloud.md)〈授權地區〉講給使用者聽；使用者同意才執行 `colab-ack --accept-h3-region-risk`。
-4. 之後每個會開機或讓機器繼續開著的動作（`start`、`batch`、`smoke`、`film`、`keepalive`、`hybrid`），腳本先印出預估花費並停下；把花費告訴使用者、取得同意，同一行加 `--yes` 再跑。`check`、`status`、`stop` 不受限。用完一律 `colab stop`。
+4. 之後每個會開機或讓機器繼續開著的動作（`start`、`batch`、`smoke`、`film`、`keepalive`、`hybrid`），腳本先印出預估花費並停下；把花費告訴使用者、取得同意，同一行加 `--yes` 再跑。`check`、`status`、`stop` 不受限。子指令前面只能放完整的 `--name 名稱`（或 `--name=名稱`）：上游接受 `--na` 這類縮寫，縮寫會讓腳本看錯子指令、繞過花費關卡，所以其他寫法一律停下。用完一律 `colab stop`。
 
 三種跑法（只把 H3 送雲端、全雲端、本機＋雲端一起跑）、花費、閒置收回與限制，全部在 [references/colab-cloud.md](references/colab-cloud.md)。
 
@@ -968,7 +971,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都呼叫同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動挑 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡）。做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
-- Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`、`~/.config/colab-cli`，並連到 github.com、api.groq.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）；長時間的 GPU 或 Colab 工作用背景執行，自己確認進度。
+- Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`、`~/.config/colab-cli`，以及 uv 安裝 Colab CLI 會用到的 `~/.local/share/uv`、`~/.local/bin`、`~/.cache/uv`（Windows 是 `%APPDATA%\uv`、`%LOCALAPPDATA%\uv`、`%USERPROFILE%\.local\bin`），並連到 github.com、api.groq.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）；長時間的 GPU 或 Colab 工作用背景執行，自己確認進度。
 - Claude adapter：用 Bash 執行；`colab start`、`smoke`、`film` 會跑十分鐘以上，用背景執行並等完成通知。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`，子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行；同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來。Colab 登入一律由使用者本人在終端機做。
@@ -1075,7 +1078,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/references/hardwar
 cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/hardware-tiers.md" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_HARDWARE_TIERS_MD_829165D3B1'
 # 硬體分級與判斷
 
-本機三版的數字整理自上游三個本機 repo 的 `docs/hardware.md`（上游在一張 RTX 5090＋96GB 的電腦上實測，再用佔住顯存與記憶體的方式模擬較小的配置）。要看完整表格與原始數據，讀副本裡的 `docs/hardware.md` 與 `setup/16gb_sim/`。第四個 Colab 版的硬體是租來的雲端機器，見文末〈Colab 版〉。
+本機三版的數字整理自上游三個本機 repo 的 `docs/hardware.md`（上游在一張 RTX 5090＋96GB 的電腦上實測，再用佔住顯存與記憶體的方式模擬較小的配置）。要看完整表格與原始數據，讀副本裡的 `docs/hardware.md`；模擬較小配置的原始數據 `setup/16gb_sim/` 只在 32GB 版的副本裡（Colab 版刪掉了這個資料夾）。第四個 Colab 版的硬體是租來的雲端機器，見文末〈Colab 版〉。
 
 ## 三個版本差在哪
 
@@ -1291,7 +1294,7 @@ B 路線不能用 `make_film.py` 整支自動跑；一鏡一鏡做好後交給�
 
 ## 交付前檢查
 
-- `TOOL_EVALUATION.md` 通過驗證，且 `gen-local-ai-film` 這列寫明實際用了哪幾段。
+- `TOOL_EVALUATION.md` 通過驗證，且實際用到的那一列（本機 runtime 是 `gen-local-ai-film`，Colab 是 `gen-colab-ai-film`）寫明實際用了哪幾段。
 - 三個人工關卡都有使用者的確認紀錄。
 - 上游自審五遍（抽格、聽寫、雜訊、黑畫面與響度、切點）都跑過，結果放在 `review/`。
 - 片尾有 AI 生成標示；營利用途已換掉非商用元件。
@@ -1574,7 +1577,7 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-SKILL_VERSION = "0.5.0"
+SKILL_VERSION = "0.5.1"
 OWNER = "mathruffian-dot"
 # Highest tier first. Thresholds follow the upstream AGENT_SETUP tier table
 # (a "32GB" card reports a little under 32, so the cut-offs sit at 30 / 15 / 60 / 30).
@@ -1874,7 +1877,11 @@ def next_steps(mode: str, tier: dict, upstream: dict, ev: dict, cli: dict | None
     if mode == "colab":
         cli = cli or {}
         steps = [f"已備妥 Colab 版：{path}"]
-        if not cli.get("path"):
+        if cli.get("dry_run"):
+            steps = [f"實際 install 會 clone Colab 版到 {path}"
+                     + (f"，並用 uv tool install -U {COLAB_PACKAGE} 安裝 Colab CLI（要先有 uv）。" if cli.get("want_cli")
+                        else "；加了 --no-cli，不安裝 Colab CLI。")]
+        elif not cli.get("path"):
             steps.append(f"還沒有 Colab CLI：裝好 uv 後重跑 install，或自己執行 uv tool install {COLAB_PACKAGE}。")
         elif not cli.get("logged_in"):
             steps.append("Colab CLI 已安裝、還沒登入：請使用者自己在終端機執行 colab usage。它只會印出一條授權網址、"
@@ -1936,9 +1943,22 @@ def colab_token() -> Path:
     return Path.home() / ".config" / "colab-cli" / "token.json"
 
 
+def colab_logged_in() -> bool:
+    """A non-empty cached token; tightens it to 0600 on macOS / Linux (the CLI writes it world-readable)."""
+    token = colab_token()
+    if not token.is_file() or token.stat().st_size == 0:
+        return False
+    if platform.system() != "Windows" and token.stat().st_mode & 0o077:
+        try:
+            token.chmod(0o600)
+        except OSError:
+            pass
+    return True
+
+
 def colab_cli_info() -> dict:
     exe = find_colab_cli()
-    info = {"path": exe, "version": None, "logged_in": colab_token().is_file() and colab_token().stat().st_size > 0}
+    info = {"path": exe, "version": None, "logged_in": colab_logged_in()}
     if exe:
         try:
             done = subprocess.run([exe, "version"], capture_output=True, text=True, timeout=60,
@@ -2030,7 +2050,7 @@ def cmd_install(args: argparse.Namespace) -> int:
         want_cli = (mode == "colab" and not args.no_cli) or args.colab_cli
         print("DRY_RUN：沒有 clone、沒有安裝、沒有寫入" + (f"（實際執行會 uv tool install -U {COLAB_PACKAGE}）"
                                                     if want_cli else ""))
-        for line in next_steps(mode, tier, {}, ev):
+        for line in next_steps(mode, tier, {}, ev, {"dry_run": True, "want_cli": want_cli}):
             print(line)
         return 0
     if not shutil.which("git"):
@@ -2137,19 +2157,28 @@ def cmd_colab_ack(args: argparse.Namespace) -> int:
     return 0
 
 
-def colab_subcommand(rest: list[str]) -> str | None:
-    """First positional token of a colab_h3.py command line (skips the global --name VALUE)."""
-    skip = False
-    for tok in rest:
-        if skip:
-            skip = False
-            continue
+def colab_subcommand(rest: list[str]) -> tuple[int | None, str | None]:
+    """Index of the colab_h3.py subcommand, or (None, reason).
+
+    Only the exact global option --name VALUE / --name=VALUE may come before it. Upstream argparse also
+    accepts abbreviations such as --na, so `--na check start` would run start while looking like check:
+    any other option before the subcommand is refused instead of guessed.
+    """
+    i = 0
+    while i < len(rest):
+        tok = rest[i]
         if tok == "--name":
-            skip = True
+            i += 2
             continue
-        if not tok.startswith("-"):
-            return tok
-    return None
+        if tok.startswith("--name="):
+            i += 1
+            continue
+        if tok in ("-h", "--help"):
+            return i, None
+        if tok.startswith("-"):
+            return None, f"子指令前只接受完整的 --name 名稱，看到 {tok}（縮寫或其他選項一律不放行）"
+        return i, None
+    return None, None
 
 
 def cmd_colab(args: argparse.Namespace) -> int:
@@ -2157,26 +2186,30 @@ def cmd_colab(args: argparse.Namespace) -> int:
     approved = len(rest) != len(args.colab_args)
     if rest[:1] == ["--"]:
         rest = rest[1:]
-    sub = colab_subcommand(rest)
-    if sub is None:
-        print("用法：colab <check|status|stop|start|batch|smoke|film|keepalive|full-setup|hybrid> [參數] [--yes]")
+    idx, refused = colab_subcommand(rest)
+    if refused:
+        print(f"STOP：{refused}。")
         return 2
+    if idx is None:
+        print("用法：colab [--name 名稱] <check|status|stop|start|batch|smoke|film|keepalive|full-setup|hybrid> [參數] [--yes]")
+        return 2
+    sub = "help" if rest[idx] in ("-h", "--help") else rest[idx]
     path, state = load_state(args.home)
     up = (state or {}).get("upstream") or {}
     repo = Path(up.get("path", "")) if up.get("path") else None
     if not repo or not (repo / "cloud" / "colab_h3.py").is_file():
         print("STOP：找不到含 cloud/colab_h3.py 的上游副本；先跑 install --tier colab。")
         return 2
-    cli = colab_cli_info()
-    if not cli["path"]:
+    # Check the token before running the CLI at all (colab_cli_info would call `colab version`).
+    if not find_colab_cli():
         print(f"STOP：找不到 colab 指令；重跑 install --tier colab，或 uv tool install {COLAB_PACKAGE}。")
         return 2
-    if not cli["logged_in"]:
+    if not colab_logged_in():
         # Without a cached token the CLI waits for a pasted code on stdin: never let an agent hang on it.
         print("STOP：Colab CLI 還沒登入。請使用者自己在終端機執行 colab usage，把印出的授權網址貼到瀏覽器"
               "（CLI 不會自己開），選有 Google AI 方案（或運算單元）的帳號、按允許，再把授權碼貼回終端機。")
         return 2
-    if sub not in COLAB_FREE:
+    if sub not in COLAB_FREE | {"help"}:
         cost = COLAB_COST.get(sub, "會開或保持 Colab 機器，依開機時間扣運算單元（G4 每小時約 8.9 單元）")
         if not state.get("colab_h3_region_ack"):
             print("STOP：使用者還沒確認 MiniMax H3 授權地區風險（Colab G4 機房在美國／歐盟，屬授權排除地區）。"
@@ -2194,7 +2227,7 @@ def cmd_colab(args: argparse.Namespace) -> int:
         return 2
     script = "hybrid_h3.py" if sub == "hybrid" else "colab_h3.py"
     if sub == "hybrid":
-        rest.remove("hybrid")
+        del rest[idx]
     cmd = py + [str(repo / "cloud" / script)] + rest
     print("[local-ai-short-film] " + " ".join(cmd), flush=True)
     stdin = None if sys.stdin and sys.stdin.isatty() else subprocess.DEVNULL
@@ -2294,7 +2327,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("colab", help="run upstream cloud/colab_h3.py: colab [--home DIR] <colab_h3 args> [--yes]")
     for name in ("detect", "install", "status", "record-runtime", "groq-pick", "colab-ack"):
         p = sub.add_parser(name)
-        p.add_argument("--home", type=Path, default=default_home(),
+        p.add_argument("--home", type=lambda v: Path(v).expanduser(), default=default_home(),
                        help="where tier repos and install-state.json live (env LOCAL_AI_FILM_HOME)")
         if name in ("detect", "install"):
             p.add_argument("--assume-hardware", metavar="JSON",
