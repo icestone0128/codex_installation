@@ -449,17 +449,17 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/heptabase-cli/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/heptabase-cli/SKILL.md" <<'AGENT_LAZYPACK_HEPTABASE_CLI_SKILL_MD_0E95F5A366'
 ---
 name: heptabase-cli
-description: "要讀寫 Heptabase 白板、卡片、日記、AI Tutor，或開啟 Heptabase 連結時使用；需桌面版執行中。"
+description: "要讀寫 Heptabase 白板、卡片、日記、AI Tutor、匯入圖片，或開啟 Heptabase 連結時使用；需桌面版執行中。"
 allowed-tools: Bash(heptabase *) Bash(jq *) Bash(mktemp *)
 metadata:
-  heptabase-cli-version-range: "0.6.x"
-  last-updated: "2026-09-22"
+  heptabase-cli-version-range: "0.7.x"
+  last-updated: "2026-10-11"
 ---
 
 ## Prerequisites
 
 - CLI installed from the desktop app. The command is `heptabase` on macOS/Linux; Windows installs `heptabase.cmd` for cmd/PowerShell and a `heptabase` shim for POSIX shells.
-- Check version compatibility before use with `heptabase --version`. If the installed CLI version is outside this skill's compatibility range (`0.6.x`), you MUST stop and ask the user to update either the Heptabase desktop app or this skill package before continuing.
+- Check version compatibility before use with `heptabase --version`. If the installed CLI version is outside this skill's compatibility range (`0.7.x`), you MUST stop and ask the user to update either the Heptabase desktop app or this skill package before continuing.
 - The CLI has no updater of its own. `heptabase` on PATH is a thin wrapper that runs the bundle inside the desktop app, so the CLI version moves only when the app is updated. Homebrew does not manage it.
 
 ## Command discovery
@@ -487,6 +487,7 @@ Use these as quick recipes for frequent requests. For less common flags or if a 
 - **Read parsed PDF content:** first read `references/pdf-reading.md`, then use `heptabase pdf metadata <pdfCardId>` to discover `totalPages`, and read a page range with `heptabase pdf read <pdfCardId> --start-page N --end-page N`.
 - **Read transcript content:** first read `references/transcript-reading.md`, then use `heptabase audio metadata <audioCardId>` or `heptabase video metadata <videoCardId>` to discover `transcriptStatus` and `durationSeconds`, and read overlapping transcript entries in a time range with `heptabase audio read <audioCardId> --start-seconds 0 --end-seconds 300` or `heptabase video read <videoCardId> --start-seconds 0 --end-seconds 300`.
 - **Read an attached file:** first read `references/file-reading.md`. If needed, find its ID with `heptabase file list --card-id <cardId>`, then run `mktemp -d` and `heptabase file export <fileId> --output-dir <scratchDir>`. Read the returned `path` with your native file-reading tool.
+- **Add a local image to a note:** first read `references/image-import.md`, then run `heptabase file import <path>` and add an `image` node through `note read` and `note save`: set `fileId`, and set `originalWidth` and `originalHeight` to the returned `width` and `height`.
 - **Inspect a whiteboard:** `heptabase whiteboard read <whiteboardId> --mode structure`, then `heptabase whiteboard read-layout <whiteboardId>`.
 - **Read chat messages:** Copy a chat ID from `whiteboard read` output, then use `heptabase object read chat <chatId> --offset <n> --limit <n>` to paginate non-removed messages with their displayed author, timestamp, quoted content, and message content. For a whiteboard chat-messages element, use `heptabase object read chatMessagesElement <elementId> --offset <n> --limit <n>`.
 - **Check or view whiteboard layout:** run `heptabase whiteboard lint <whiteboardId>`. For visual review, first read `references/whiteboard.md`, then use `heptabase whiteboard screenshot <whiteboardId> --output <existingDirectory>/whiteboard.png` and inspect the returned local path.
@@ -534,6 +535,10 @@ Before setting a property value, you MUST read `references/property-values.md` a
 
 Before reading/listing files or exporting a file, you MUST read `references/file-reading.md`.
 
+## Image import
+
+Before importing an image or adding it to a note, you MUST read `references/image-import.md`.
+
 ## PDF reading
 
 Before reading parsed PDF content, you MUST read `references/pdf-reading.md`.
@@ -567,14 +572,14 @@ Every command prints JSON to stdout. You can parse it with `jq` or pipe it to ot
 - **Desktop app must be running.** The CLI communicates with a local server inside the app. If the app is closed, all commands fail. Run `heptabase start` to launch and wait for readiness.
 - **Codex sandbox may block the local CLI server.** If Heptabase starts but Codex says the CLI server is not ready, read `references/codex-sandbox.md`; retry `heptabase` commands outside the sandbox when Codex supports escalation.
 - **Mutations are serialized.** Write operations run one at a time to prevent conflicts. Reads are concurrent.
-- **Request body size limit.** The server rejects request bodies larger than 1 MB.
-- **Request timeout.** The server times out requests that take longer than 10 seconds to send their body.
+- **Request body size limit.** The server rejects JSON request bodies larger than 1 MB. `file import` uploads can be up to 2000 MB.
+- **Request timeout.** The server times out JSON requests that take longer than 10 seconds to send their body.
 
 ## Known limitations
 
 - **Auto-enabling local server/CLI install not supported.** If the local CLI server is disabled or CLI wiring is missing, the skill cannot repair it by itself; ask the user to enable Local CLI Server and CLI install from desktop settings first.
 - **File export is local-file-only.** `heptabase file export` works only when the file metadata and raw file are already available locally in the desktop app. It does not download missing files from cloud storage.
-- **Binary/media upload workflows not supported.** This skill can export locally available files and whiteboard PNGs, but it cannot upload files or call media-processing APIs.
+- **Only image import is supported.** `heptabase file import` imports images (not HEIC, HEIF, or TIFF) for use in notes. It cannot import PDFs, audio, video, or other files, it does not create cards, and it cannot call media-processing APIs.
 - **Whiteboard scope is intentionally bounded.** The CLI cannot delete a whiteboard or underlying Card, move content across spaces, create arbitrary shapes, or perform one semantic whole-board auto-layout command. `remove-objects` removes canvas placements, not source Cards.
 - **No CLI undo command or Agent history.** Whiteboard mutations use the app's normal domain actions, but the CLI does not expose Agent chat undo, tool-call persistence, or the Agent screenshot checklist. Read first and verify the result yourself.
 - **Whiteboard content is local.** Whiteboard reads use content available in the running desktop app and do not run backend-only PDF, web, or YouTube enrichment. Use dedicated PDF and media commands for full source content. Full web card content is not available through the CLI; use the source URL in the whiteboard output.
@@ -1104,6 +1109,8 @@ cat > "{{SYNC_ROOT}}/skills/heptabase-cli/references/file-reading.md" <<'AGENT_L
 
 Use `heptabase file list` to resolve a PDF/media card ID into exportable file IDs. Use `heptabase file export` to copy a local raw file into a scratch directory so native file-reading tools can inspect it.
 
+To add a local image to Heptabase instead, read `references/image-import.md`.
+
 ## Command Summary
 
 ```bash
@@ -1195,6 +1202,120 @@ Now read `/tmp/hepta-read/report-55555555-5555-4555-8555-555555555555.pdf` with 
 - `file export` says the file is unavailable locally: ask the user to open/sync the file in Heptabase, then retry.
 - Invalid or missing `--output-dir`: create a scratch directory with `mktemp -d` and retry.
 AGENT_LAZYPACK_HEPTABASE_CLI_REFERENCES_FILE_READING_MD_0BE79148E0
+
+# heptabase-cli/references/image-import.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/heptabase-cli/references/image-import.md")"
+cat > "{{SYNC_ROOT}}/skills/heptabase-cli/references/image-import.md" <<'AGENT_LAZYPACK_HEPTABASE_CLI_REFERENCES_IMAGE_IMPORT_MD_29C89C2F10'
+# Image Import
+
+Use `heptabase file import` to copy a local image into Heptabase. Then add it to a note with an `image` node.
+
+## Command Summary
+
+```bash
+heptabase file import <path>
+heptabase file import - --name <file-name>
+heptabase file import <path> --file-id <fileId>
+```
+
+- `<path>` is the local image. Relative paths are resolved from the current directory.
+- `-` reads the image from stdin. `--name` is then required, for example `--name diagram.png`.
+- `--file-id` sets the file ID to import as. Use it only to retry an import that timed out (see [Retry After A Timeout](#retry-after-a-timeout)).
+- The CLI reads the file itself, so your own file permissions apply. A permission error such as `EACCES` or `EPERM` comes from your environment, not from Heptabase.
+- Supported: images the desktop app can display. Not supported: HEIC, HEIF, TIFF, and non-image files. A file must be non-empty and at most 2000 MB.
+
+## Import
+
+```bash
+heptabase file import ./diagram.png
+```
+
+Example response:
+
+```json
+{
+  "fileId": "33333333-3333-4333-8333-333333333333",
+  "name": "diagram.png",
+  "mimeType": "image/png",
+  "size": 48213,
+  "width": 1280,
+  "height": 720
+}
+```
+
+`file import` does not create a card or change any note. It only adds the file to Heptabase, so add it to a note next.
+
+## Add The Image To A Note
+
+Before saving ProseMirror JSON, read `references/card-content-schema.md`.
+
+1. Read the note:
+
+```bash
+heptabase note read <cardId>
+```
+
+2. Add an `image` node to the returned document. Use the import result: set `fileId`, and set `originalWidth` and `originalHeight` to `width` and `height`:
+
+```json
+{ "type": "image", "attrs": { "fileId": "33333333-3333-4333-8333-333333333333", "originalWidth": 1280, "originalHeight": 720 } }
+```
+
+Keep every existing node. Insert the image where it belongs, for example after the paragraph that refers to it.
+
+3. Write the full document to a file, then save it with the `contentMd5` from step 1:
+
+```bash
+heptabase note save <cardId> --content-md5 <contentMd5> --content-file <path>
+```
+
+4. Read the note again to confirm the image node is there.
+
+Always set `originalWidth` and `originalHeight`. Without them, the desktop app writes them into the note the first time it shows the image. That changes the note's `contentMd5`, so a later save with the old hash fails with a conflict.
+
+For a new note, first read `references/created-by-ai.md` to decide on `--no-created-by-ai`, run `heptabase note create --content "# Title"`, then follow the same steps with the returned card ID.
+
+If the save fails, read the note again for the latest `contentMd5`, then retry the save with the same `fileId`. Do not import the image again.
+
+## Retry After A Timeout
+
+Every import error includes the attempted `fileId`. A timeout returns the error code `importOutcomeUnknown`, because the import may still finish:
+
+```json
+{
+  "fileId": "33333333-3333-4333-8333-333333333333",
+  "error": {
+    "code": "importOutcomeUnknown",
+    "message": "The import outcome is unknown. ...",
+    "retryable": true
+  }
+}
+```
+
+Run the same command again with that ID:
+
+```bash
+heptabase file import ./diagram.png --file-id 33333333-3333-4333-8333-333333333333
+```
+
+<!-- prettier-ignore -->
+| Result | Meaning | What to do |
+|---|---|---|
+| Normal import result | The first import finished, or this retry imported the file | Use the result |
+| `importInProgress` error | The first import is still running | Wait a few seconds, then retry with the same `--file-id` |
+| `fileIdConflict` error | The ID belongs to a different file, or a failed import left a file behind | Import again without `--file-id` to get a new ID |
+
+Use `--file-id` only to retry the same file. Heptabase never replaces an existing file with a different one.
+
+## Troubleshooting
+
+- `File import currently supports images only.`: the file is not a supported image. Convert HEIC, HEIF, or TIFF images to PNG or JPEG first, then import the converted file.
+- `The file could not be decoded as an image.`: the file is damaged, or the desktop app cannot display its format.
+- `File must be non-empty.` or a size error: check the file before importing it again.
+- `ENOENT`, `EACCES`, or `Not a regular file` from the CLI: the path is wrong, points to a directory, or you cannot read the file. The CLI reads the file before it contacts Heptabase.
+- `--name is required when reading the image from stdin` or `Pipe the image into stdin, or pass a file path`: with `-`, pipe the image into the command and pass `--name`.
+- If you stop before saving the note, the imported file stays in Heptabase without being used in any note. Tell the user when that happens.
+AGENT_LAZYPACK_HEPTABASE_CLI_REFERENCES_IMAGE_IMPORT_MD_29C89C2F10
 
 # heptabase-cli/references/mind-maps.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/heptabase-cli/references/mind-maps.md")"

@@ -772,8 +772,8 @@ name: media-asset-kit
 description: "觸發：找音效、分離人聲伴奏、MiniMax H3 雲端生成影片、BreezyVoice 台灣腔配音、Blender 預演。"
 metadata:
   short-description: "CC0 音效、人聲分離、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.1.0"
-  last-updated: "2026-10-10"
+  version: "0.1.1"
+  last-updated: "2026-10-11"
 ---
 
 # 影音素材工具箱
@@ -908,7 +908,7 @@ media-asset-kit/
   breezyvoice/code, venv, model, textstub/, smoke/
 ```
 
-版本策略：一律裝當下最新版，不鎖版本；`install-state.json` 記下實際裝到的版本與 commit。唯一指定的是 BreezyVoice 用 Python 3.12（人聲分離只要求 3.10 以上），理由見下。
+版本策略：一律裝當下最新版，不鎖版本；`install-state.json` 記下實際裝到的版本與 commit。唯一指定的是 Python 3.12：BreezyVoice 的理由見下；人聲分離本身只要求 3.10 以上，但 uv 0.13 起遇到開放範圍又沒有合適直譯器時會下載預設的 3.15，torch／onnxruntime 不一定已有 3.15 版本，所以也固定用實測過的 3.12（2026-10-11）。
 
 ## CC0 音效庫
 
@@ -1301,6 +1301,9 @@ BREEZY_FILES = ["cosyvoice.yaml", "configuration.json", "llm.pt", "flow.pt", "hi
 # text stub. 3.10 tops out at scipy 1.15, whose macOS wheel no longer loads on macOS 27 (dyld rejects its
 # __thread_bss section); 3.12 gets current scipy and runs the same code (tested 2026-10-10).
 BREEZY_PYTHON = "3.12"
+# The separator pins the same interpreter: an open range (>=3.10) lets uv 0.13+ download its default 3.15
+# on a machine without a matching install, before torch / onnxruntime publish 3.15 wheels; 3.12 is the tested one.
+SEP_PYTHON = "3.12"
 BREEZY_PACKAGES = ["torch", "torchaudio", "conformer", "diffusers", "hydra-core", "hyperpyyaml", "inflect",
                    "librosa", "lightning", "matplotlib", "omegaconf", "openai-whisper", "protobuf", "pydantic",
                    "rich", "soundfile", "opencc-python-reimplemented", "transformers", "einops", "scipy",
@@ -1571,13 +1574,14 @@ def install_separator(home: Path, dry: bool) -> dict:
     root = home / "separator"
     venv, models = root / "venv", root / "models"
     extra = "gpu" if nvidia() else "cpu"
-    print(f"人聲分離：uv venv {venv} → audio-separator[{extra}]＋audioread；模型 {SEP_MODEL} → {models}")
+    print(f"人聲分離：Python {SEP_PYTHON} venv {venv} → audio-separator[{extra}]＋audioread；模型 {SEP_MODEL} → {models}")
     if dry:
         return {}
     if not shutil.which("uv"):
         raise SystemExit("STOP：找不到 uv（LazyPack Item 34 會安裝）。")
     if not venv_python(venv).exists():
-        step(["uv", "venv", "--python", ">=3.10", venv])
+        step(["uv", "python", "install", SEP_PYTHON])
+        step(["uv", "venv", "--python", SEP_PYTHON, venv])
     # audioread is imported by audio-separator but not declared as a dependency (seen with 0.47.0)
     step(["uv", "pip", "install", "--python", venv_python(venv), "--upgrade", f"audio-separator[{extra}]", "audioread"])
     size, digest = published_lfs(SEP_MIRROR_REPO, SEP_MIRROR_PATH)
