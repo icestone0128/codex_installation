@@ -246,7 +246,7 @@ RESULT mode=colab tier=colab commit=0bd9a71 cli=ok login=no
 - **沒登入時 Colab CLI 會卡住**：它會印出授權網址，然後等使用者在終端機貼授權碼，Agent 的 shell 就停在那裡。`colab` 子指令先檢查 `~/.config/colab-cli/token.json`，沒有就停；非互動執行時把標準輸入接到空裝置，token 失效也只會報錯、不會卡住。
 - **Colab CLI 套件內附的說明寫預設登入方式是 ADC**：實際程式的預設是瀏覽器授權（oauth2），以程式為準。
 - **`colab usage` 不會自己打開瀏覽器**：它只印出授權網址並等待授權碼，要自己把網址貼到瀏覽器。
-- **登入成功卻是 0 個運算單元**（作者 2026-10-11 實測遇到）：先確認登入的是訂閱 Google AI 方案的帳號、方案不是免費試用（試用期間不發單元）；Google 2026-09-22 宣布 AI 方案附 Colab 權益時說會在幾週內陸續開放給支援國家，可能還沒輪到。單元變多之前不開機；急用可在 Colab 買隨用隨付單元。
+- **登入成功卻是 0 個運算單元**（作者 2026-10-11 實測遇到）：先確認登入的是訂閱 Google AI 方案的帳號、方案不是免費試用（試用期間不發單元）；Google 2026-09-22 宣布 AI 方案附 Colab 權益時說會在幾週內陸續開放給支援國家，可能還沒輪到；判斷方法是看 Google One〈福利〉頁有沒有列出 Colab（作者的帳號 2026-10-11 還沒有）。家庭方案只發給管理員；推送後依方案的每月扣款日發放。單元變多之前不開機；急用可在 Colab 買隨用隨付單元。
 - **既有資料夾不會被覆蓋**：`LOCAL_AI_FILM_HOME` 裡同名資料夾不是這個 repo 的 git clone、origin 不符，或 `git pull --ff-only` 失敗時，腳本印出 `STOP：` 並停下，不強制覆蓋。
 - **Groq 回 HTTP 403（Cloudflare 錯誤 1010）**：Python 內建 `urllib` 的預設 User-Agent 會被 Groq 前面的 Cloudflare 擋掉，金鑰正確也一樣。`groq_pick.py` 已自帶 User-Agent。
 - **上游更新後 Groq 版被蓋回原版**：重新複製上游 `tools\` 會換回原版挑音程式，重跑 `groq-pick --enable` 即可。2026-10-11 上游只把挑音程式的匯入路徑改成相對路徑，Groq 版仍相容。
@@ -1007,7 +1007,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 
 ## 準備（一次）
 
-1. 方案：Google AI Pro 每月約有 200 個 Colab 運算單元（免費試用期間不發）；或在 Colab 買隨用隨付的單元（100 個約 US$10.49）。單元 90 天後失效，不要一次買太多。
+1. 方案：Google AI Pro 每月有 200 個 Colab 運算單元（Google One 說明頁：只限網頁版、18 歲以上、家庭方案只發給管理員；免費試用期間不發；依方案的每月扣款日發放）；或在 Colab 買隨用隨付的單元（2026-10-11 價格頁：100 個 US$9.99）。單元 90 天後失效，不要一次買太多。
 2. `local_film_setup.py install --tier colab`（硬體不夠時 `install` 會自動選這個）：clone 上游副本，並用 `uv tool install -U google-colab-cli` 安裝 Google 官方的 Colab CLI（Apache-2.0，需要 Python 3.12 以上，uv 會自己準備）。Windows 會再自動執行上游的修補腳本，因為官方 CLI 只支援 macOS／Linux，一啟動就會找不到 `termios`。CLI 更新後要重跑 `install`，修補才會再套上。
 3. 登入：**使用者本人**在終端機執行 `colab usage`。它只印出一條授權網址、不會自己開瀏覽器：把網址貼到瀏覽器（或按住 ⌘ 點網址），選有方案（或已買單元）的 Google 帳號、按允許，再把頁面給的授權碼貼回終端機。Agent 不碰這個授權碼；要幫忙時頂多把同一條網址用預設瀏覽器打開。登入後 token 存在 `~/.config/colab-cli/token.json`，`status` 用它判斷有沒有登入。
 4. 確認：`colab check` 會印出 CLI 版本與剩餘單元，不會開機。顯示 0 單元時先別開機，見〈常見狀況〉。
@@ -1062,7 +1062,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 | 偶爾 `Connection was lost` 或等回覆逾時 | 上游會自動重試；長工作本來就在雲端背景跑，再查進度即可 |
 | 回報「Session not found」 | 機器被收回了，重新 `start` |
 | 開機被拒 | 這個帳號開不了該型號，或單元不夠；先 `colab check` |
-| 登入成功但 `colab check` 顯示 0 單元 | 依序確認：登入的是不是訂閱 Google AI 方案的那個帳號；方案是不是還在免費試用（試用期間不發單元）；Google 2026-09-22 宣布 AI 方案附 Colab 權益，會在幾週內陸續開放給支援國家，可能還沒輪到。也可以在 Colab 買隨用隨付單元。單元變多之前不開機 |
+| 登入成功但 `colab check` 顯示 0 單元 | 依序確認：登入的是不是訂閱 Google AI 方案的那個帳號；是不是家庭方案的管理員（成員不發）；方案是不是還在免費試用（試用期間不發）；Google One〈福利〉頁有沒有列出 Colab，沒有就是權益還沒推送到這個帳號（Google 2026-09-22 宣布後說會在幾週內陸續開放給支援國家，台灣在支援清單內）。推送後依方案的每月扣款日發放。急用可在 Colab 買隨用隨付單元。單元變多之前不開機 |
 | 中途要停本機＋雲端 | 停掉本機程式後，Colab 上那批還在算，要另外 `colab stop` |
 
 ## 上游檔案在哪
