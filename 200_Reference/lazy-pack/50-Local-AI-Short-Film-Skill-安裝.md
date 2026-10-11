@@ -1,30 +1,35 @@
 # 50-Local AI Short Film Skill 安裝
 
-> 2026-10-09 建立。把一套公開的全本地 AI 短片工作流（作者依硬體分成三個 GitHub repo，出處見〈授權〉）包成 Codex／Claude／AntiGravity 三 Agent 共用的 `local-ai-short-film` skill。
-> 安裝前一定先量這台電腦的 GPU、VRAM、RAM、硬碟，再決定裝哪一版、能不能跑。skill 本身預設以最高規格（32GB VRAM＋64GB RAM）為參考版本。
+> 2026-10-09 建立，2026-10-11 加入 Google Colab 版。把一套公開的 AI 短片工作流（作者依硬體分成四個 GitHub repo：三個本機版與一個 Colab 雲端版，出處見〈授權〉）包成 Codex／Claude／AntiGravity 三 Agent 共用的 `local-ai-short-film` skill。
+> 安裝前一定先量這台電腦的 GPU、VRAM、RAM、硬碟：夠力就裝對應的本機版；跑不動 H3 的電腦（Mac、一般筆電、小顯卡）自動改裝 Colab 版，把 H3 或整條流程送到向 Google Colab 租的 G4 顯卡上算。
 
 ## 這個 Item 解決什麼
 
 上游的工作流做得很完整，但直接照它安裝會遇到幾個問題：
 
-- 上游的硬體偵測腳本只能在 Windows 跑，macOS、Linux 一執行就出錯，等於還沒判斷就卡住。
-- 上游只說「硬體不夠就不要安裝」，沒有「先把 skill 裝好、之後換到夠力的電腦再跑」的路。
 - 上游的 agent 整合只寫 Claude Code（`.claude/skills/`、`CLAUDE.md` 範本），Codex 與 AntiGravity 沒有對應做法。
-- 三個版本分在三個 repo，選錯版本要自己重新 clone。
+- 四個版本分在四個 repo，選錯版本要自己重新 clone。
+- Colab 版要另外裝 Google 的 Colab CLI；Windows 上官方 CLI 一啟動就會出錯，要套修補；沒登入時 CLI 會停在等使用者貼授權碼，Agent 會卡住。
+- Colab 的 G4 機器實測都在美國或歐盟，正好是 MiniMax H3 授權排除的地區；上游只在開機時印出提醒，沒有擋下來讓使用者先決定。
+- Colab 按開機時間扣運算單元，上游指令一下就開機；上游的做片範本在本機跑不動 H3 時，還會自己把 H3 送到 Colab。
 
-本 Item 安裝兩樣東西：
+本 Item 安裝三樣東西：
 
-- **`local-ai-short-film` skill**（寫入 `{{SYNC_ROOT}}/skills/local-ai-short-film`）：一支跨平台的 `local_film_setup.py`（`detect`／`install`／`status`／`record-runtime`／`groq-pick`）、Groq 優先的挑音聽寫 `groq_pick.py`、三 Agent adapter，以及四份改寫過的參考文件（硬體分級、Windows runtime 安裝、做片流程與全域規則接法、授權）。
-- **對應版本的上游副本**（由 `install` 從 GitHub clone 到每台機器的 `LOCAL_AI_FILM_HOME`）：上游的程式、文件、模型下載清單、音效與兩份子技能，之後重跑 `install` 會 fast-forward 更新。
+- **`local-ai-short-film` skill**（寫入 `{{SYNC_ROOT}}/skills/local-ai-short-film`）：一支跨平台的 `local_film_setup.py`（`detect`／`install`／`status`／`record-runtime`／`groq-pick`／`colab-ack`／`colab`）、Groq 優先的挑音聽寫 `groq_pick.py`、三 Agent adapter，以及五份改寫過的參考文件（硬體分級、Windows runtime 安裝、Colab 雲端、做片流程與全域規則接法、授權）。
+- **對應版本的上游副本**（由 `install` 從 GitHub clone 到每台機器的 `LOCAL_AI_FILM_HOME`）：上游的程式、文件、模型下載清單、雲端腳本、音效與兩份子技能，之後重跑 `install` 會 fast-forward 更新。
+- **Google Colab CLI**（Colab 版才裝，本機版加 `--colab-cli` 也會裝）：`install` 用 `uv tool install -U google-colab-cli` 安裝 Google 官方套件，Windows 再自動套上游的啟動修補。
 
-skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可用；上游副本、模型與 Python 環境是每台機器自己的，不放雲端硬碟。
+skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可用；上游副本、模型、Python 環境與 Colab 登入是每台機器自己的，不放雲端硬碟。
 
 ## 這個 Item 不解決什麼
 
 | 項目 | 說明 |
 | :-- | :-- |
-| 在 Mac 或 Linux 上生成影片 | 上游只在 Windows 11＋NVIDIA 驗證過；Mac 沒有 CUDA，只能裝參考副本、寫劇本與鏡表 |
-| 自動下載約 150GB 的模型 | 不會自動做。符合需求的 Windows 電腦上，要使用者確認授權、下載量、分頁檔三件事後，Agent 才照上游 `AGENT_SETUP.md` 逐節安裝 |
+| 在 Mac 或 Linux 本機生成影片 | 本機版只在 Windows 11＋NVIDIA 驗證過；Mac 沒有 CUDA。這類電腦改用 Colab 版 |
+| Google AI 方案或 Colab 運算單元 | 要使用者自己準備：Google AI Pro 每月約有 200 個 Colab 運算單元（免費試用期間不發），或在 Colab 買隨用隨付單元 |
+| 替使用者登入 Colab | 登入一定由使用者本人在終端機做；Agent 不經手授權碼 |
+| 替使用者決定 H3 在 Colab 的授權風險 | 腳本只會擋下來，要使用者讀過說明、自己決定 |
+| 自動下載本機版約 150GB 的模型 | 不會自動做。符合需求的 Windows 電腦上，要使用者確認授權、下載量、分頁檔三件事後，Agent 才照上游 `AGENT_SETUP.md` 逐節安裝 |
 | 營利用途 | 預設含兩個非商用元件（Qwen-Image 2.1、Breeze TTS 2），營利前要先替換 |
 | MiniMax H3 授權排除的地區 | 美國、歐盟、英國、南韓不在 H3 授權範圍內 |
 | 9:16 直式短影音 | 這套是 16:9；要直式時上游做法是重新生成，且只在明確要求時規劃 |
@@ -33,10 +38,11 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
 ## 前置條件
 
 - 已完成 README 設定表，知道 `{{SYNC_ROOT}}`。
-- Python 3.9 以上（只為了跑 `local_film_setup.py`；上游 runtime 另有自己的 Python 需求）。
+- Python 3.9 以上（跑 `local_film_setup.py`）。
 - Git。沒有的話：Windows `winget install --id Git.Git -e`；macOS `xcode-select --install`。
 - 能連 github.com。
-- 要在這台跑 runtime 時，另外需要：Windows 11、NVIDIA 顯卡至少 16GB VRAM、記憶體至少 32GB、C 槽可用 250GB 以上（NVMe SSD）。
+- 用 Colab 版時另外需要：uv（macOS／Linux `curl -LsSf https://astral.sh/uv/install.sh | sh`；Windows `winget install --id astral-sh.uv -e`）、Python 3.12 以上（上游雲端腳本用；沒有的話 `uv python install 3.12`），以及 Google AI 方案或 Colab 運算單元。
+- 要在這台跑本機 runtime 時另外需要：Windows 11、NVIDIA 顯卡至少 16GB VRAM、記憶體至少 32GB、C 槽可用 250GB 以上（NVMe SSD）。
 
 ## 安裝方式（共用步驟）
 
@@ -53,13 +59,13 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
    python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" install --dry-run
    ```
 
-4. 正式安裝（clone 對應版本、寫 `install-state.json`）：
+4. 正式安裝（clone 對應版本、寫 `install-state.json`；Colab 版另外裝 Colab CLI）：
 
    ```bash
    python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" install
    ```
 
-   Windows 把 `python3` 換成 `py -3`。最後一行固定是 `RESULT mode=<模式> tier=<版本> commit=<短 hash>`。
+   Windows 把 `python3` 換成 `py -3`。最後一行固定是 `RESULT mode=<模式> tier=<版本> commit=<短 hash>`；有裝 Colab CLI 時另外帶 `cli=ok|missing login=yes|no`。
 
 5. 開新的 Agent 對話或重啟 App，讓 skill 生效。
 
@@ -72,12 +78,41 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
 | Windows＋NVIDIA，VRAM ≥30GB、RAM ≥60GB | `32gvram-64gram` | runtime 可安裝 |
 | Windows＋NVIDIA，VRAM ≥15GB、RAM ≥60GB | `16gvram-64gram` | runtime 可安裝 |
 | Windows＋NVIDIA，VRAM ≥15GB、RAM ≥30GB | `16gvram-32gram` | runtime 可安裝 |
-| macOS、Linux、沒有 NVIDIA、低於上表，或 C 槽不到 250GB | `32gvram-64gram` | 參考副本，不裝 runtime |
+| macOS、Linux、沒有 NVIDIA、低於上表，或 C 槽不到 250GB | `colab` | Colab 雲端 |
 
 - 32GB 顯卡但記憶體不到 64GB，會落到 `16gvram-32gram`，記憶體規則照它走。
-- 硬體不夠時預設裝最高規格的參考副本，方便之後在其他電腦使用；也可以用 `--tier` 指定。指定超過硬體的版本時，只會裝成參考副本。
-- 版本代號對應上游的三個 repo，完整名稱見〈整合報告〉。
-- 三個版本的程式與模型完全相同，差在 ComfyUI 啟動參數（16GB 版加 `--reserve-vram 1.5`）與使用規則。
+- 本機有 NVIDIA 8GB 以上，`detect` 會提示可以在本機做配音（12GB 以上連首幀也可以）、只把 H3 送雲端；這種分工本 Item 沒有實測。
+- 只想要一份參考副本、不裝 Colab CLI：`install --tier 32gvram-64gram`，模式是 `reference`。指定超過硬體的本機版時，也只會裝成參考副本。
+- 版本代號對應上游的四個 repo，完整名稱見〈整合報告〉。三個本機版的程式與模型完全相同，差在 ComfyUI 啟動參數（16GB 版加 `--reserve-vram 1.5`）與使用規則；Colab 版和 32GB 版的程式也相同。
+
+### Google Colab（`mode=colab`）
+
+1. **登入（使用者本人）**：在終端機執行 `colab usage`，瀏覽器選有 Google AI 方案（或已買單元）的帳號，把頁面上的授權碼貼回終端機。登入後 token 存在 `~/.config/colab-cli/token.json`。
+2. **確認餘額**（不開機、不花單元）：
+
+   ```bash
+   python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab check
+   ```
+
+3. **授權地區**：Colab G4 機器實測都在美國或歐盟（MiniMax H3 授權排除地區）。Agent 把 skill 的 `references/colab-cloud.md`〈授權地區〉講給使用者聽，使用者同意才記錄：
+
+   ```bash
+   python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab-ack --accept-h3-region-risk
+   ```
+
+   改變主意時用 `colab-ack --revoke`。
+4. **每次花費都先問**：`start`、`batch`、`smoke`、`film`、`keepalive`、`hybrid` 會開機或讓機器繼續開著，腳本先印出預估花費並停下；使用者同意後，同一行加 `--yes` 再跑。例：
+
+   ```bash
+   python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab start --yes
+   python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab smoke --yes
+   python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab stop
+   ```
+
+   `check`、`status`、`stop` 不受限。用完一律 `colab stop`。
+5. 三種跑法（只把 H3 送雲端、全雲端、本機＋雲端一起跑）、上游實測的時間與單元數、閒置約 20 分鐘會被收回、片子資料夾要放在副本裡等限制，整理在 skill 的 `references/colab-cloud.md`。
+
+上游實測（Google AI Pro 帳號）：G4 每小時約 8.9 單元；完整安裝約 10.5 分鐘、約 1.5 單元；只裝 H3 約 3.7 分鐘；全雲端做完一支範本短片（38.5 秒 1080p）約 54 分鐘、約 8 單元。Colab 的方案與價格會變，以當下為準。
 
 ### Windows runtime 安裝（只在 `mode=runtime-eligible` 時）
 
@@ -100,7 +135,7 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
    Groq 金鑰放環境變數 `GROQ_API_KEY` 或 `%USERPROFILE%\.codex\secrets\groq_api_key`；沒有金鑰也能跑，只是全部改用本機。要回到上游原版就 `groq-pick --disable`。
 5. 跑上游的全本地示範片，由人看過成片，並確認 `out\voice\bv\asr_engine.json` 寫的是 `groq`，再開始做正式的片。
 
-順序、易錯處與常見狀況整理在 skill 的 `references/runtime-install.md`。
+順序、易錯處與常見狀況整理在 skill 的 `references/runtime-install.md`。鏡頭很多時想讓本機與 Colab 一起跑 H3，重跑 `install --colab-cli` 補裝 CLI，再照上面〈Google Colab〉的登入、授權地區與花費步驟，用 `colab hybrid …`。
 
 ## 安裝後的驗證
 
@@ -108,88 +143,111 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
 python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" status
 ```
 
-預期：顯示版本、模式、安裝時間、上游副本 commit，以及「上游狀態：已是最新」（或提示上游有新 commit）。
+預期：顯示版本、模式、安裝時間、上游副本 commit，以及「上游狀態：已是最新」（或提示上游有新 commit）。Colab 版另外顯示 Colab CLI 位置、是否已登入、H3 授權地區風險是否已確認。
 
-再到 Agent 對話試：「用 `$local-ai-short-film` 檢查這台電腦能不能跑」。Agent 應該先執行 `detect`，依結果說明這台是參考副本還是可以安裝 runtime，不會直接開始下載模型。
+再到 Agent 對話試：「用 `$local-ai-short-film` 檢查這台電腦能不能跑」。Agent 應該先執行 `detect`，依結果說明這台該用本機版還是 Colab 版；不會直接下載模型，也不會沒問過就開 Colab。
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都執行同一支 `local_film_setup.py`。做片時讀上游副本裡的 `docs/` 與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
-- Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`，並連 github.com 與 api.groq.com；Windows 上長時間 GPU 工作用背景執行，並自己確認 ComfyUI 佇列真的在跑。
-- Claude adapter：用 Bash 執行。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`；子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
+- 共用步驟：三個 Agent 都執行同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動找 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡）。做片時讀上游副本裡的 `docs/` 與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
+- Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`、`~/.config/colab-cli`，並連 github.com、api.groq.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）；長時間的 GPU 或 Colab 工作用背景執行，並自己確認進度。
+- Claude adapter：用 Bash 執行；`colab start`、`smoke`、`film` 會跑十分鐘以上，用背景執行。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`；子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行，同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。
-- Fallback：Agent 不能執行 shell 時，使用者自己在終端機跑上面的指令，把輸出貼回對話。
+- Fallback：Agent 不能執行 shell 時，使用者自己在終端機跑上面的指令，把輸出貼回對話。Colab 登入一律由使用者本人做。
 - 驗證：`status` 輸出與 `RESULT` 行。
 
 ## 整合報告
 
 ### 已讀來源
 
-三個 repo 都在 GitHub 帳號 `mathruffian-dot` 底下：
+四個 repo 都在 GitHub 帳號 `mathruffian-dot` 底下：
 
-| 硬體版本 | repo 名稱 | 已讀來源 commit |
+| 版本 | repo 名稱 | 已讀來源 commit |
 | :-- | :-- | :-- |
-| 32GB VRAM＋64GB RAM | `shanshiba-workflow-32gvram-64gram` | `c7c706e`（2026-10-07） |
-| 16GB VRAM＋64GB RAM | `shanshiba-workflow-16gvram-64gram` | `5f2027e`（2026-10-07） |
-| 16GB VRAM＋32GB RAM | `shanshiba-workflow-16gvram-32gram` | `1b2eecc`（2026-10-07） |
+| 32GB VRAM＋64GB RAM | `shanshiba-workflow-32gvram-64gram` | `c7c706e`（2026-10-07），2026-10-11 比對到 `916a629` |
+| 16GB VRAM＋64GB RAM | `shanshiba-workflow-16gvram-64gram` | `5f2027e`（2026-10-07），2026-10-11 最新為 `32f0267` |
+| 16GB VRAM＋32GB RAM | `shanshiba-workflow-16gvram-32gram` | `1b2eecc`（2026-10-07），2026-10-11 最新為 `5dea27e` |
+| Google Colab 雲端 | `shanshiba-workflow-colab` | `0bd9a71`（2026-10-11） |
 
-三個 repo 逐檔比對過：只有 `README.md`、`docs/hardware.md`、`configs/profile.cmd` 不同（另有幾個模擬測試結果檔），程式、模型清單與流程完全一樣。所以本 Item 用一個 skill 涵蓋三版，由硬體判斷決定 clone 哪一個。
+- 2026-10-07 時三個本機 repo 逐檔比對過：只有 `README.md`、`docs/hardware.md`、`configs/profile.cmd` 不同（另有幾個模擬測試結果檔），程式、模型清單與流程完全一樣。
+- 2026-10-11 上游替四個 repo 都加上同一份 `cloud/`（Colab 開機、批次、全雲端、本機＋雲端），並修改做片範本與部分工具。用 GitHub API 逐檔比對 Colab 版與 32GB 版的最新版：Colab 版少了 `setup/16gb_sim/` 模擬資料，其餘只有 `README.md`、`configs/profile.cmd`、`docs/hardware.md` 不同。
+- 所以本 Item 用一個 skill 涵蓋四版，由硬體判斷決定 clone 哪一個；Colab 的操作也能用在本機版的副本上。
 
 ### 採用與改寫
 
 | 上游內容 | 本 Item 怎麼處理 |
 | :-- | :-- |
 | `AGENT_SETUP.md` 安裝步驟 | 不重抄。skill 只寫關卡、順序與易錯處，實際指令每次讀上游副本當下的版本 |
-| `setup/detect_hardware.py`（只能在 Windows 跑） | 用同樣的門檻重寫成跨平台的 `local_film_setup.py detect`，多判斷作業系統、硬碟空間、`nvidia-smi` 與工具是否齊備 |
-| 「硬體不夠就不要安裝」 | 改成「參考副本」模式：skill 照裝、副本照 clone、不裝 runtime，換電腦重跑即可 |
+| `setup/detect_hardware.py` | 2026-10-09 時只能在 Windows 跑，用同樣的門檻重寫成跨平台的 `local_film_setup.py detect`，多判斷作業系統、硬碟空間、`nvidia-smi` 與工具是否齊備；2026-10-11 起上游版本也能在 macOS 跑，`detect` 仍保留，因為它還負責選版本、寫狀態檔與裝 Colab CLI |
+| 「硬體不夠就不要安裝」 | 2026-10-09 改成「參考副本」模式；2026-10-11 起硬體不夠時自動改裝 Colab 版，參考副本改成用 `--tier` 指定 |
+| `cloud/README.md`、Colab 版 `docs/hardware.md` | 改寫成 `references/colab-cloud.md`（授權地區、準備、三種跑法、花費、限制、常見狀況）與 `references/hardware-tiers.md`〈Colab 版〉 |
+| `cloud/colab_h3.py`、`hybrid_h3.py` | 不重抄，執行時呼叫副本裡的原檔。`local_film_setup.py colab` 包在外面：自動找 Python 3.12 以上的直譯器，沒登入就停、使用者沒確認 H3 授權地區風險就停、會花單元的指令沒有 `--yes` 就停 |
+| `cloud/colab_cli_windows_patch.py` | `install` 在 Windows 自動執行 |
+| 開機時印出機房國家與授權提醒 | 保留上游的提醒，另外改成開機前就要有使用者的確認紀錄 |
+| 做片範本在小顯卡電腦會自己把 H3 送 Colab | skill 的停止條件：這類電腦不直接執行上游 `make_film.py`，一律走 `colab film` |
 | `docs/hardware.md` 三版數字 | 改寫成 `references/hardware-tiers.md` 的比較表 |
-| README 的十條經驗與 `docs/02` 流程 | 改寫成 `references/production-flow.md`，加上三個人工關卡與交付前檢查 |
-| `THIRD_PARTY_NOTICES.md` | 改寫成 `references/licenses-and-limits.md`，非商用、H3 地區、AI 標示、不得冒充真人四件事放最前面 |
+| README 的十條經驗與 `docs/02` 流程 | 改寫成 `references/production-flow.md`，加上三個人工關卡、交付前檢查，以及沒有 NVIDIA 時的 Colab 與非 Colab 兩條路 |
+| `THIRD_PARTY_NOTICES.md` | 改寫成 `references/licenses-and-limits.md`，非商用、H3 地區（含 Colab）、AI 標示、不得冒充真人四件事放最前面，另補 Colab CLI 與 Colab 服務條款 |
 | `agent/CLAUDE.md範本.md` 與 `.claude/skills/` | 改成三 Agent 寫法：片專案用 `AGENTS.md` 主版本＋薄 `CLAUDE.md`；子技能從上游副本讀 |
 
-所有改寫過的文字都用改寫比對腳本對三個 repo 檢查過，沒有任何一段 40 字以上與原文相同。
+所有改寫過的文字都用改寫比對腳本對上游檢查過，沒有任何一段 40 字以上與原文相同。
 
 ### 與本套設定既有規則的接法
 
-- **影片工具評估**：共用 `video-tool-evaluation` 的 catalog 新增 `gen-local-ai-film` 一列（route 從 53 個變成 54 個），驗證腳本與範例同步更新。以後規劃任何新影片，都會被要求評估要不要用這條本機生成路線。
+- **影片工具評估**：共用 `video-tool-evaluation` 的 catalog 有 `gen-local-ai-film`（2026-10-09 新增，route 53 → 54）與 `gen-colab-ai-film`（2026-10-11 新增，route 60 → 61）兩列，驗證腳本與範例同步更新。以後規劃任何新影片，都會被要求評估要不要用本機或 Colab 這兩條生成路線。
 - **角色台詞配音**：照上游用 Breeze TTS 2 設計角色聲音、BreezyVoice 念台詞。這屬於全域語音規則中的「聲音設計」，要求做這支片就算明確要求；每個角色的聲音描述要寫明性別與年齡，沒寫先問。
 - **真人聲音**：不拿真人錄音當 BreezyVoice 參考音。使用者本人的聲音走全域克隆路線 `voice-reply --breeze-profile <name>`，再把產出的 wav 換進該句台詞；這個替換上游沒驗證過，第一次先拿一鏡試。
 - **旁白**：非角色的旁白走 `voice-reply` 一般男女聲路線。
-- **語音轉文字**：挑配音候選的聽寫改成 Groq 優先（使用者決定）。`groq-pick --enable` 把上游挑音程式換成本 skill 的 `groq_pick.py`：上游的判斷、腔調比對與挑選全部照用，只有聽寫先送 Groq `whisper-large-v3-turbo`；沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用本機 faster-whisper，實際引擎與失敗原因寫進 `asr_engine.json`。代價是每句 8 個候選都會上傳、會用額度，而且 Groq 模型和上游調校門檻時用的不同。自審與環境音確認仍用本機；要產出正式逐字稿或 SRT 時走全域 STT 路線。
-- **生圖**：定妝照、場景、首幀照上游用本機 Qwen 生成，才能和 H3 的參考圖一致；封面、縮圖可走 `image-generator`。上游選配的雲端 OpenAI Image 2.5 只在使用者明確要求時用，金鑰放 `~/.codex/secrets/`。
+- **語音轉文字**：本機挑配音候選的聽寫改成 Groq 優先（使用者決定）。`groq-pick --enable` 把上游挑音程式換成本 skill 的 `groq_pick.py`：上游的判斷、腔調比對與挑選全部照用，只有聽寫先送 Groq `whisper-large-v3-turbo`；沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用本機 faster-whisper，實際引擎與失敗原因寫進 `asr_engine.json`。代價是每句 8 個候選都會上傳、會用額度，而且 Groq 模型和上游調校門檻時用的不同。全雲端（Colab）時挑音在雲端機器上用 faster-whisper，不把 Groq 金鑰傳上去。自審與環境音確認仍用 faster-whisper；要產出正式逐字稿或 SRT 時走全域 STT 路線。
+- **生圖**：定妝照、場景、首幀照上游用 Qwen 生成（本機或 Colab），才能和 H3 的參考圖一致；封面、縮圖可走 `image-generator`。上游選配的雲端 OpenAI Image 2.5 只在使用者明確要求時用，金鑰放 `~/.codex/secrets/`。
+- **任務產物落點**：Colab 的 `film` 只接受上游副本裡的片子資料夾，所以做片時資料夾放在副本的 `pipeline/<片名>/`；每個人工關卡與交付時，把劇本、`film.json`、成片與審查結果複製到使用者的專案，不只留在副本（副本是每台機器可重生的資料）。
+- **付費與額度**：Colab 運算單元比照其他付費路線，每次開機前先報花費、取得同意。
 
-### 作者電腦的安裝結果（2026-10-09）
+### 作者電腦的安裝結果
 
-作者測試機是 Apple M2、8GB 記憶體、沒有 NVIDIA 顯卡、家目錄剩 24GB。`detect` 列出四個阻擋原因（macOS 沒有 CUDA、找不到 NVIDIA、低於 16GB VRAM＋32GB RAM、硬碟不到 250GB），`install` 依「先以最高規格安裝」裝成參考副本：
+**2026-10-09**：作者測試機是 Apple M2、8GB 記憶體、沒有 NVIDIA 顯卡、家目錄剩 24GB。`detect` 列出四個阻擋原因（macOS 沒有 CUDA、找不到 NVIDIA、低於 16GB VRAM＋32GB RAM、硬碟不到 250GB），當時的 `install` 裝成參考副本：
 
 ```text
 RESULT mode=reference tier=32gvram-64gram commit=c7c706e
 ```
 
-`status` 顯示上游已是最新。runtime 沒有安裝，也沒有試跑任何生成。
-
-另外用模擬硬體測過判斷邏輯：16GB VRAM＋32GB RAM 的 Windows 選中 `16gvram-32gram` 並可安裝 runtime；32GB 顯卡配 48GB 記憶體落到 `16gvram-32gram` 並提示記憶體規則；12GB 顯卡、Linux、C 槽只剩 180GB 都只裝參考副本；16GB 顯卡指定 32GB 版時只裝參考副本並提示改用 `16gvram-64gram`。`record-runtime` 在參考副本模式、smoke 輸出含 `FAIL` 或沒有 `ALL OK` 時都會拒絕記錄。
+另外用模擬硬體測過判斷邏輯：16GB VRAM＋32GB RAM 的 Windows 選中 `16gvram-32gram` 並可安裝 runtime；32GB 顯卡配 48GB 記憶體落到 `16gvram-32gram` 並提示記憶體規則；16GB 顯卡指定 32GB 版時只裝參考副本並提示改用 `16gvram-64gram`。`record-runtime` 在參考副本模式、smoke 輸出含 `FAIL` 或沒有 `ALL OK` 時都會拒絕記錄。
 
 Groq 優先挑音用一個仿上游結構的假工具資料夾測試：`groq-pick --enable` 後，真的把 macOS 合成的中文音檔送 Groq，兩個候選都聽寫成功，`asr_engine.json` 記錄 `engine=groq`；金鑰錯誤（HTTP 403）與沒有金鑰時都改用本機並記下原因；限速兩次後成功、一直限速（重試 5 次後放棄）、網路斷線都照預期處理；`--disable` 還原原版、重複還原不出錯。真的 Windows runtime 上還沒試過。
+
+**2026-10-11**：同一台電腦重跑 `install`，自動改選 Colab 版，clone 副本並裝好 Colab CLI：
+
+```text
+RESULT mode=colab tier=colab commit=0bd9a71 cli=ok login=no
+```
+
+- 沒登入時 `colab check` 直接停下、提示使用者登入，不會呼叫 CLI。
+- 用暫存的假 token 與暫存狀態檔測關卡：沒有授權地區確認時 `colab start --h3-only --yes` 被擋（結束碼 3）；`colab-ack` 沒帶 `--accept-h3-region-risk` 不記錄；有確認但沒有 `--yes` 時 `start`、`film`（含放在子指令前的 `--name`）都被擋並印出預估花費；`check` 遇到無效 token 時 4 秒內結束、提示登入，沒有卡在等授權碼。
+- 模擬硬體：12GB 顯卡選 Colab 並提示本機可做配音與首幀；8GB 顯卡提示本機可做配音；32GB 顯卡但硬碟只剩 100GB 選 Colab；指定 `--tier 32gvram-64gram` 裝成參考副本；本機版加 `--colab-cli` 會一起裝 CLI。
+- 尚未登入、也還沒實際開過 Colab 機器；第一次開機與 `colab smoke` 要等使用者登入並確認授權地區與花費。
 
 ## 授權
 
 - `local_film_setup.py` 與 skill 結構：本 LazyPack 作者撰寫。
-- skill 的說明文字改寫自 YouTube 頻道「山獅霸的多重宇宙」放在 GitHub 的 shanshiba-workflow 三個 repo（帳號頁 <https://github.com/mathruffian-dot>）。那些文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，授權連結 <https://creativecommons.org/licenses/by-nc/4.0/>）；本 skill 已改寫、重組並加入三 Agent 與硬體判斷，同樣只限非商業使用。
-- 上游程式碼 MIT；模型與第三方工具各有授權，安裝時從官方來源下載，下載者自行同意。重點整理在 skill 的 `references/licenses-and-limits.md`。
+- skill 的說明文字改寫自 YouTube 頻道「山獅霸的多重宇宙」放在 GitHub 的 shanshiba-workflow 四個 repo（帳號頁 <https://github.com/mathruffian-dot>）。那些文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，授權連結 <https://creativecommons.org/licenses/by-nc/4.0/>）；本 skill 已改寫、重組並加入三 Agent、硬體判斷與 Colab 關卡，同樣只限非商業使用。
+- 上游程式碼 MIT；Google Colab CLI（`google-colab-cli`）為 Apache-2.0；模型與第三方工具各有授權，安裝時從官方來源下載，下載者自行同意。重點整理在 skill 的 `references/licenses-and-limits.md`。
 
 ## 移除
 
 - skill：把 `{{SYNC_ROOT}}/skills/local-ai-short-film` 移到垃圾桶。
 - 上游副本與狀態檔：把 `LOCAL_AI_FILM_HOME`（見〈安裝方式〉的預設位置）移到垃圾桶。
+- Colab CLI：`uv tool uninstall google-colab-cli`；登入資料在 `~/.config/colab-cli/`，一併移到垃圾桶。記得先 `colab stop`，確認沒有還開著的機器。
 - Windows runtime：照上游 `docs/06_安裝.md` 的資料夾慣例，`C:\AI` 底下的 `H3`、`Voice`、`BreezeTTS`、`BreezyVoice`、`tools` 是 runtime 與模型，要移除時一併處理。
 
 ## 踩坑修正
 
-- **上游偵測腳本在 Mac 直接出錯**：它用了只有 Windows 才有的 `ctypes.windll`。改用 `local_film_setup.py detect`，三種作業系統都能跑。
+- **上游偵測腳本在 Mac 出錯（2026-10-09 版）**：當時它用了只有 Windows 才有的 `ctypes.windll`；2026-10-11 版已能在 macOS 執行。本 Item 一律用 `local_film_setup.py detect`。
+- **上游雲端腳本要 Python 3.12 以上**：`colab_h3.py` 用到 3.12 才支援的 f-string 寫法，macOS 內建的 Python 3.9 一載入就語法錯誤。`local_film_setup.py colab` 會自己找 3.12 以上的直譯器；找不到就停下並說明怎麼裝。
+- **沒登入時 Colab CLI 會卡住**：它會印出授權網址，然後等使用者在終端機貼授權碼，Agent 的 shell 就停在那裡。`colab` 子指令先檢查 `~/.config/colab-cli/token.json`，沒有就停；非互動執行時把標準輸入接到空裝置，token 失效也只會報錯、不會卡住。
+- **Colab CLI 套件內附的說明寫預設登入方式是 ADC**：實際程式的預設是瀏覽器授權（oauth2），以程式為準。
 - **既有資料夾不會被覆蓋**：`LOCAL_AI_FILM_HOME` 裡同名資料夾不是這個 repo 的 git clone、origin 不符，或 `git pull --ff-only` 失敗時，腳本印出 `STOP：` 並停下，不強制覆蓋。
 - **Groq 回 HTTP 403（Cloudflare 錯誤 1010）**：Python 內建 `urllib` 的預設 User-Agent 會被 Groq 前面的 Cloudflare 擋掉，金鑰正確也一樣。`groq_pick.py` 已自帶 User-Agent。
-- **上游更新後 Groq 版被蓋回原版**：重新複製上游 `tools\` 會換回原版挑音程式，重跑 `groq-pick --enable` 即可。
+- **上游更新後 Groq 版被蓋回原版**：重新複製上游 `tools\` 會換回原版挑音程式，重跑 `groq-pick --enable` 即可。2026-10-11 上游只把挑音程式的匯入路徑改成相對路徑，Groq 版仍相容。
 - **macOS 的「可用記憶體」只是估計**：由 `vm_stat` 的 free、inactive、speculative 頁數加總，用來提醒常駐程式佔用，不影響版本判斷。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
@@ -233,7 +291,7 @@ Run the full workflow when any of these is true:
 
 For an exact one-command operation such as “lint this HyperFrames project”,
 “burn this SRT with FFmpeg”, or “render this approved composition”, do not
-create 60 rows solely for ceremony. Consume the existing approved
+create 61 rows solely for ceremony. Consume the existing approved
 `TOOL_EVALUATION.md` when present. If the operation would select a provider,
 change framing, upload data, incur cost, or expand scope, run the full
 evaluation first.
@@ -394,6 +452,7 @@ upload package. The speaker's original human voice is retained.
 | route-remotion-to-hyperframes | Remotion to HyperFrames | not-needed | The project contains video footage rather than a Remotion source-code composition. | Use the migration skill only after explicit Remotion source translation is requested. |
 | route-code-animation | code-animation-video autonomous code-driven animation | not-needed | This job edits a recorded talking-head clip; no scene has to be drawn as SVG, Canvas or HTML animation. | Re-evaluate only if the user asks for a new animated segment such as an animated intro or lyric sequence; otherwise keep editing the footage. |
 | gen-local-ai-film | local-ai-short-film local generative film | not-needed | Every shot already exists as recorded footage, so no scene has to be generated by MiniMax H3. | Re-evaluate only if the user asks for new generated shots and `local_film_setup.py status` reports an installed runtime; otherwise keep editing the footage. |
+| gen-colab-ai-film | local-ai-short-film on a rented Colab G4 | not-needed | Every shot already exists as recorded footage, so no generated shots and no Colab compute units are needed. | Re-evaluate only if new generated shots are requested; the user must first accept the H3 licence-region risk of Colab and approve the printed cost before any `--yes` run. |
 | gen-minimax-h3-cloud | media-asset-kit MiniMax H3 cloud shots | not-needed | Every shot already exists as recorded footage, so no paid cloud generation is needed for this edit. | Re-evaluate only if new generated shots are requested; then show `minimax_h3.py estimate` to the user and wait for approval before any `--yes` run. |
 | asset-user-provided | Existing recording and brand assets | selected | The source video, approved logo, vocabulary, and BGM are the authoritative production inputs. | Keep originals unchanged, work from local copies, and verify every referenced path before packaging. |
 | asset-image-generator | Shared Image Generator | fallback | A generated cover background may help only if no suitable source frame can support the chosen title. | Do not generate before cover direction is approved; use the active Agent adapter and disclose limitations. |
@@ -471,6 +530,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation (lyric MV, teaching or greeting animation) that the agent should finish autonomously: measured audio first, verbatim lyrics or specified text, a pilot render before the full render, and measured spot-checks with an honest delivery report. |
 | `gen-local-ai-film` | Use `local-ai-short-film` for a fully local generative 16:9 AI short drama (local Qwen first frames, BreezyVoice dialogue, MiniMax H3 video, Music 3 score) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
 | `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
@@ -598,6 +658,7 @@ REQUIRED_ROUTE_IDS = (
     "route-remotion-to-hyperframes",
     "route-code-animation",
     "gen-local-ai-film",
+    "gen-colab-ai-film",
     "gen-minimax-h3-cloud",
     "asset-user-provided",
     "asset-image-generator",
@@ -802,23 +863,23 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/SKILL.md" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SKILL_MD_0E95F5A366'
 ---
 name: local-ai-short-film
-description: "觸發：本機 AI 短劇或短片、MiniMax H3、ComfyUI 做影片。先測 VRAM／RAM 再選版本安裝。"
+description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
-  short-description: "先測 VRAM／RAM，再安裝對應版本的本機 AI 短片工作流"
-  version: "0.4.0"
-  last-updated: "2026-10-10"
+  short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
+  version: "0.5.0"
+  last-updated: "2026-10-11"
 ---
 
-# 本機 AI 短片工作流
+# AI 短片工作流（本機或 Google Colab）
 
-把一套公開的全本地短片工作流（出處見〈授權〉）接進三個 Agent：16:9、1–3 分鐘的 AI 短劇，從劇本、角色定妝照、首幀、台灣腔配音、MiniMax H3 影片、配樂、放大、剪接到自審。影像、聲音、音樂都在本機 GPU 上算，人只在劇本、首幀、成片三關驗收。
+把一套公開的 AI 短片工作流（出處見〈授權〉）接進三個 Agent：16:9、1–3 分鐘的 AI 短劇，從劇本、角色定妝照、首幀、台灣腔配音、MiniMax H3 影片、配樂、放大、剪接到自審。人只在劇本、首幀、成片三關驗收。
 
-上游依硬體分三個 repo，流程相同，只差硬體說明、ComfyUI 啟動參數與 README。本 skill 預設以最高規格（32GB VRAM＋64GB RAM）為參考版本；實際要在哪台跑、跑哪一版，一律先由腳本量硬體再決定。
+上游依硬體分四個 repo，流程相同：三個本機版只差硬體說明、ComfyUI 啟動參數與 README；第四個 Colab 版給電腦跑不動 H3 的人，把 H3（或整條流程）送到向 Google Colab 租的 G4 顯卡上算。實際要在哪台跑、跑哪一版，一律先由腳本量硬體再決定。
 
 ## 什麼時候用
 
-- 安裝、更新或檢查這套工作流；判斷某台電腦能不能跑、該用哪一版。
-- 用這套工作流做一支新的 AI 短劇，或接手既有的片。
+- 安裝、更新或檢查這套工作流；判斷某台電腦能不能跑、該用本機版還是 Colab 版。
+- 用這套工作流做一支新的 AI 短劇，或接手既有的片；包括在 Colab 開機、批次跑 H3、全雲端做片。
 - 只想寫劇本與鏡表（不需要顯卡，任何電腦都能做）。
 
 ## 什麼時候不要用
@@ -826,11 +887,13 @@ metadata:
 - 已經有影片要剪、上字幕、做包裝：用 `video-processing-automation`。
 - 動態圖文、網站轉影片、HTML 動畫：用 `video-creation-automation` 或 HyperFrames 系列。
 - 要 9:16 直式短影音：這套是 16:9；不自動裁切或改構圖，使用者明確要求才另外規劃。
+- 只要幾個 H3 鏡頭、不想管 Colab：用 `media-asset-kit` 的 MiniMax 雲端 API（按秒計費）。
 - 營利用途卻沒換掉非商用元件，或人在 MiniMax H3 授權排除的地區：先看 [references/licenses-and-limits.md](references/licenses-and-limits.md)，不往下做。
 
 ## 需要的輸入
 
 - 安裝：不需要。腳本自己量 GPU、VRAM、RAM、硬碟；可選 `--tier` 指定版本。
+- Colab：Google AI 方案（AI Pro 每月約 200 個 Colab 運算單元）或 Colab 隨用隨付單元，以及使用者本人登入一次 Colab CLI。
 - 做片：題目或故事前提、角色設定（外觀、年齡、性別、聲音描述）、片長、是否營利、發布地區。
 
 ## 安裝（共用步驟）
@@ -841,8 +904,8 @@ metadata:
 S="{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py"
 python3 "$S" detect                 # 只看硬體與判斷，不寫任何東西
 python3 "$S" install --dry-run      # 看會選哪一版、裝在哪
-python3 "$S" install                # clone／更新對應版本，寫 install-state.json
-python3 "$S" status                 # 看已裝版本、commit、上游有沒有更新
+python3 "$S" install                # clone／更新對應版本；Colab 版另外裝 Colab CLI
+python3 "$S" status                 # 已裝版本、commit、上游有沒有更新、Colab 登入狀態
 ```
 
 Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_FILM_HOME`，預設 Windows 為 `C:\AI\local-ai-film`、macOS／Linux 為 `$AGENT_DATA_HOME/local-ai-short-film`。它是每台機器可重生的資料，不放 Google Drive。
@@ -854,70 +917,162 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 | Windows＋NVIDIA，VRAM ≥30GB、RAM ≥60GB | `32gvram-64gram` | runtime 可安裝 |
 | Windows＋NVIDIA，VRAM ≥15GB、RAM ≥60GB | `16gvram-64gram` | runtime 可安裝 |
 | Windows＋NVIDIA，VRAM ≥15GB、RAM ≥30GB | `16gvram-32gram` | runtime 可安裝 |
-| macOS、Linux、沒有 NVIDIA、低於上表，或硬碟不到 250GB | `32gvram-64gram` | 參考副本：不裝 runtime |
+| macOS、Linux、沒有 NVIDIA、低於上表，或硬碟不到 250GB | `colab` | Colab 雲端 |
 
-`install` 最後一行固定是 `RESULT mode=<模式> tier=<版本> commit=<短 hash>`。
+`install` 最後一行固定是 `RESULT mode=<模式> tier=<版本> commit=<短 hash>`；有裝 Colab CLI 時另外帶 `cli=ok|missing login=yes|no`。只想要一份參考副本（不裝 Colab CLI）時，用 `install --tier 32gvram-64gram`，模式會是 `reference`。四個版本的副本都附同一份 `cloud/`；本機版要本機＋雲端一起跑 H3 時，加 `--colab-cli` 補裝 CLI。
 
 **runtime 可安裝**時，腳本只準備好上游副本，不自動下載模型。先向使用者確認授權與地區、約 150GB 的下載量、Windows 分頁檔維持系統管理三件事，再照副本裡的 `AGENT_SETUP.md` 逐節安裝；流程與關卡見 [references/runtime-install.md](references/runtime-install.md)。上游 `smoke_test.py` 全部 OK 後，把輸出存檔並執行 `record-runtime --smoke-log <檔案>`，再執行 `groq-pick --enable`，把挑配音候選的聽寫改成 Groq 優先。
 
-**參考副本**時，不嘗試安裝 ComfyUI、模型或語音環境，也不在本機生成影像。這台仍可寫劇本與鏡表；要在這台把鏡頭做出來，改走 `media-asset-kit` 的雲端 H3（`minimax_h3.py run --shot`，按秒計費、先估價再經使用者同意），做法見 production-flow〈沒有 NVIDIA 的電腦〉。之後拿到符合需求的 Windows 電腦再重跑 `install`。
+**Colab 雲端**時，`install` clone Colab 版副本，並用 `uv tool install -U google-colab-cli` 裝 Google 官方的 Colab CLI（Windows 會再套上游的啟動修補）。本機不裝 ComfyUI、模型或語音環境；雲端機器上的環境由上游腳本在開機後自己裝。接著：
+
+1. 使用者本人在終端機執行 `colab usage` 登入（瀏覽器選有方案的帳號、貼回授權碼）；Agent 不經手授權碼。
+2. `python3 "$S" colab check`：看 CLI 與剩餘單元，不花單元。
+3. 第一次要開機前，把 [references/colab-cloud.md](references/colab-cloud.md)〈授權地區〉講給使用者聽；使用者同意才執行 `colab-ack --accept-h3-region-risk`。
+4. 之後每個會開機或讓機器繼續開著的動作（`start`、`batch`、`smoke`、`film`、`keepalive`、`hybrid`），腳本先印出預估花費並停下；把花費告訴使用者、取得同意，同一行加 `--yes` 再跑。`check`、`status`、`stop` 不受限。用完一律 `colab stop`。
+
+三種跑法（只把 H3 送雲端、全雲端、本機＋雲端一起跑）、花費、閒置收回與限制，全部在 [references/colab-cloud.md](references/colab-cloud.md)。
 
 ## 做片
 
-進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film` 這一列與其他路線。流程、三個人工關卡、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)。
+進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。流程、三個人工關卡、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)。
 
 不可省略的接法：
 
 - 每個角色的 `voice_design` 要寫明性別與年齡；沒寫就先問，不猜。
 - 真人的聲音（包括使用者本人）不拿來當 BreezyVoice 參考音；本人聲音走全域克隆路線 `voice-reply --breeze-profile <name>`，再把產出的 wav 換進該句台詞（做法見 production-flow）。
 - 非角色的旁白走 `voice-reply` 一般男女聲路線。
-- 挑配音候選的聽寫走 Groq 優先（`groq-pick --enable` 安裝），失敗自動改本機 faster-whisper；交付時回報 `asr_engine.json` 記下的實際引擎與 Groq 失敗原因。
+- 本機挑配音候選的聽寫走 Groq 優先（`groq-pick --enable` 安裝），失敗自動改本機 faster-whisper；全雲端時在雲端機器上用 faster-whisper，不把金鑰傳上去。交付時回報實際引擎。
+- Colab 上的片子資料夾必須放在上游副本裡；每個人工關卡與交付時，把成片與審查結果複製到使用者的專案，不只留在副本。
 - 成片要給完整的 AI 生成標示（片尾工具名單）。
 
 ## 停止條件
 
-- `detect` 判定這台是參考副本，卻被要求在本機生成影像、聲音或影片（雲端 H3 是另一條路，要先估價並取得同意）。
-- 使用者還沒確認授權與地區、下載量、分頁檔三件事。
+- 判定這台跑不動本機 runtime，卻被要求在本機生成影像、聲音或影片。
+- 本機 runtime：使用者還沒確認授權與地區、下載量、分頁檔三件事。
+- Colab：還沒登入（腳本會停）；使用者還沒親口接受 H3 授權地區風險（沒有 `colab-ack` 紀錄，腳本會停）；這次的花費還沒取得同意（沒有 `--yes`，腳本會停）。不替使用者決定這三件事。
+- 在 Mac 或小顯卡電腦上直接執行上游 `make_film.py`：它會自己把 H3 送到 Colab、繞過花費關卡；一律改用 `colab film`。
 - `install` 印出 `STOP：`（目錄被別的東西佔用、`git pull --ff-only` 失敗）；不強制覆蓋。
-- 上游 `smoke_test.py` 有任何一步 FAIL；回報那一步，不往下做示範片或正式片。
+- 上游 `smoke_test.py`（本機或 `colab smoke`）有任何一步 FAIL；回報那一步，不往下做示範片或正式片。
 - 營利用途卻仍用 Qwen-Image 2.1 或 Breeze TTS 2。
 - 參考音來源沒有本人同意。
 
 ## 驗收
 
 - 安裝：`install` 印出 `RESULT` 行；`status` 顯示同一個 commit；`install-state.json` 記錄硬體、版本、模式。
-- runtime：上游 `smoke_test.py` 全部 OK、示範片由人看過，並已執行 `record-runtime`；`groq-pick --status` 顯示 Groq 優先。
+- 本機 runtime：上游 `smoke_test.py` 全部 OK、示範片由人看過，並已執行 `record-runtime`；`groq-pick --status` 顯示 Groq 優先。
+- Colab：`RESULT` 帶 `cli=ok`；使用者登入後 `colab check` 印出剩餘單元；第一次開機後 `colab smoke --yes` 的結果下載到副本的 `setup/smoke_out_colab/`、每一步 OK（Linux 跳過 RTX VSR 是預期），用完 `colab stop` 並回報剩餘單元。
 - 一支片：三個人工關卡都過、上游自審五遍跑完、片尾有 AI 生成標示，`TOOL_EVALUATION.md` 已通過驗證。
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都呼叫同一支 `local_film_setup.py`；做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
-- Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`，並連到 github.com 與 api.groq.com；Windows 上長時間的 GPU 工作用背景執行並自己確認 ComfyUI `/queue` 在跑。
-- Claude adapter：用 Bash 執行；片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`，子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
+- 共用步驟：三個 Agent 都呼叫同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動挑 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡）。做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
+- Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`、`~/.config/colab-cli`，並連到 github.com、api.groq.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）；長時間的 GPU 或 Colab 工作用背景執行，自己確認進度。
+- Claude adapter：用 Bash 執行；`colab start`、`smoke`、`film` 會跑十分鐘以上，用背景執行並等完成通知。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`，子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行；同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。
-- Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面四行，把輸出貼回來。
+- Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來。Colab 登入一律由使用者本人在終端機做。
 - 驗證：`status` 與 `RESULT` 行，見〈驗收〉。
 
 ## 授權
 
-`scripts/local_film_setup.py` 由本 skill 作者撰寫。說明文字的出處是 YouTube 頻道「山獅霸的多重宇宙」，GitHub 帳號 mathruffian-dot（<https://github.com/mathruffian-dot>），取自它的 shanshiba-workflow 三個 repo 的文件。那些文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，授權連結 <https://creativecommons.org/licenses/by-nc/4.0/>）。本 skill 已改寫、重組，並加上三 Agent adapter 與硬體判斷，因此同樣只限非商業使用。上游程式碼為 MIT；模型與第三方工具各有授權，整理在 [references/licenses-and-limits.md](references/licenses-and-limits.md)。
+`scripts/` 由本 skill 作者撰寫。說明文字的出處是 YouTube 頻道「山獅霸的多重宇宙」，GitHub 帳號 mathruffian-dot（<https://github.com/mathruffian-dot>），取自它的 shanshiba-workflow 四個 repo（三個本機版與 Colab 版）的文件。那些文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，授權連結 <https://creativecommons.org/licenses/by-nc/4.0/>）。本 skill 已改寫、重組，並加上三 Agent adapter、硬體判斷與 Colab 關卡，因此同樣只限非商業使用。上游程式碼為 MIT；Colab CLI 是 Google 的 Apache-2.0 套件；模型與第三方工具各有授權，整理在 [references/licenses-and-limits.md](references/licenses-and-limits.md)。
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SKILL_MD_0E95F5A366
 
 # local-ai-short-film/agents/openai.yaml
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/agents/openai.yaml" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
-  display_name: "本機 AI 短片工作流"
-  short_description: "先測 VRAM／RAM，再安裝對應版本的本機 AI 短片工作流"
-  default_prompt: "用 $local-ai-short-film 檢查這台電腦的 VRAM 與 RAM，安裝對應版本。"
+  display_name: "AI 短片工作流（本機或 Colab）"
+  short_description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
+  default_prompt: "用 $local-ai-short-film 檢查這台電腦的 VRAM 與 RAM，安裝對應的本機版或 Colab 版。"
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_AGENTS_OPENAI_YAML_DEB9755D27
+
+# local-ai-short-film/references/colab-cloud.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_COLAB_CLOUD_MD_825BB61AB9'
+# 用 Google Colab 跑（電腦跑不動 H3 時）
+
+上游第四個 repo `shanshiba-workflow-colab` 和三個本機版是同一套流程，多了 `cloud/`：在自己電腦下指令，向 Google Colab 租一台 G4（RTX PRO 6000 Blackwell，96GB 顯存），把 H3 或整條流程放到那台機器上算，算完把成品下載回來。機器一關，上面的東西全部清空。下面的數字是上游 2026-10-10～11 用 Google AI Pro 帳號實測；Colab 的方案、價格與可用顯卡隨時會變，使用前以副本裡的 `cloud/README.md` 與 Colab 官方頁面為準。
+
+## 授權地區：第一次開機前一定要讓使用者自己決定
+
+- MiniMax H3 的授權不涵蓋美國、歐盟、英國、南韓，複製、執行、散布或展示 H3 與它的產出都算在內。
+- 上游開了 30 次 G4，機器全部落在美國（俄亥俄、拉斯維加斯）或荷蘭，一次都沒分到亞洲。L4、A100 偶爾在新加坡，但跑 H3 慢好幾倍、也更貴。
+- 授權沒有說「使用地」看人在哪還是機器在哪。權重實際被複製、執行的地方是美國或歐盟的機器，照字面讀，比較可能落在授權外。上游也說這不是法律意見，要使用者自己評估、自己承擔；想確認可以照授權第 II 條寫信問 MiniMax。
+- 替代做法：租台灣或日本機房的雲端 GPU，照副本裡 `cloud/vm/` 的安裝腳本自己架（上游沒在那種環境測過）。
+- 所以 Agent 的做法固定是：把上面這幾點講給使用者聽，使用者明確說要用，才執行 `colab-ack --accept-h3-region-risk`。沒有這筆紀錄，`colab` 子指令不會開機。使用者改變主意時用 `colab-ack --revoke`。
+
+不跑 H3 的工作（例如只用雲端做配音或生圖）一樣會在那台機器上下載 H3 以外的模型；預設的完整安裝也會下載 H3。只要開機就視同要用 H3，一律先過上面這關。
+
+## 準備（一次）
+
+1. 方案：Google AI Pro 每月約有 200 個 Colab 運算單元（免費試用期間不發）；或在 Colab 買隨用隨付的單元（100 個約 US$10.49）。單元 90 天後失效，不要一次買太多。
+2. `local_film_setup.py install --tier colab`（硬體不夠時 `install` 會自動選這個）：clone 上游副本，並用 `uv tool install -U google-colab-cli` 安裝 Google 官方的 Colab CLI（Apache-2.0，需要 Python 3.12 以上，uv 會自己準備）。Windows 會再自動執行上游的修補腳本，因為官方 CLI 只支援 macOS／Linux，一啟動就會找不到 `termios`。CLI 更新後要重跑 `install`，修補才會再套上。
+3. 登入：**使用者本人**在終端機執行 `colab usage`，瀏覽器選有方案（或已買單元）的 Google 帳號，把頁面給的授權碼貼回終端機。Agent 不碰這個授權碼。登入後 token 存在 `~/.config/colab-cli/token.json`，`status` 用它判斷有沒有登入。
+4. 確認：`colab check` 會印出 CLI 版本與剩餘單元，不會開機。
+
+沒登入時 CLI 會停在等授權碼，Agent 的 shell 會卡住；所以 `colab` 子指令在找不到 token 時直接停下，請使用者先登入。
+
+## 三種跑法
+
+| 跑法 | 適合誰 | 指令（都經過 `local_film_setup.py colab`） |
+| :-- | :-- | :-- |
+| 只把 H3 送雲端 | 本機能做首幀、配音（NVIDIA 8GB 以上可配音，12GB 以上可做首幀） | `start --h3-only --yes` → `batch <各鏡 spec.json> --yes` → `stop` |
+| 全雲端 | Mac、沒有 NVIDIA 的電腦 | `start --yes`（完整安裝）→ `smoke --yes` → `film pipeline/<片名> <階段…> --yes` → `stop` |
+| 本機＋雲端一起跑 H3 | 本機已有可用的 H3 runtime，鏡頭很多（約 20 支以上才明顯快） | 本機版的副本也附同一份 `cloud/`：`install --colab-cli` 補裝 CLI，再 `hybrid out/h3/S01 out/h3/S02 … --yes` |
+
+- `batch` 讀的是上游 `tools/h3_shot.py` 的分鏡 JSON，首幀、配音、參考圖會自動一起打包上傳，成品下載回各 spec 旁邊。加 `--stop-after` 會在下載完自動關機。
+- 全雲端時 `film` 會把片子資料夾整包上傳，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。每個人工關卡之間都會下載一次給人看；要重做的檔案刪掉，再跑下一段就會從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`。
+- 本機＋雲端：所有鏡頭排成一個佇列，本機從前面一支一支拿，Colab 開好後從後面一批批拿；雲端失敗的鏡頭會退回給本機。鏡頭少於 8 支會全部在本機跑。上游實測 34 鏡比全部本機快約 45%，Colab 用掉約 2 單元。
+
+## 花費與時間（上游實測）
+
+| 項目 | 數字 |
+| :-- | :-- |
+| G4 開著的費用 | 每小時約 8.9 單元（隨用隨付換算約 NT$30） |
+| 只裝 H3 的開機 | 約 3.5–4 分鐘、約 0.55 單元 |
+| 完整安裝（語音三環境、ComfyUI 全套、字型、所有模型） | 約 10.5 分鐘、約 1.5 單元 |
+| H3 每鏡（90 格、DMAD 4 步） | 約 42 秒；兩個 ComfyUI 錯開跑每小時約 123 鏡、每鏡約 0.07 單元 |
+| 30 鏡短片的 H3 | 約 20 分鐘（含開機）、約 3 單元 |
+| 全雲端做完一支範本短片（38.5 秒 1080p） | 約 54 分鐘、約 8 單元 |
+
+- 模型（只裝 H3 約 55GB）由 Colab 機器自己下載，不走使用者家裡的網路；上傳下載的只有首幀、配音與成品，一批打包成一個 zip。
+- 單一鏡頭在 G4 上的速度和 RTX 5090 本機差不多，成品肉眼一致（上游比對 PSNR 45.9 dB）。L4、A100 又慢又多花單元，**只用 G4**；T4 記憶體不夠，H100 用 AI Pro 帳號開不了。
+
+## 開著的機器
+
+- 最後一次下指令後約 20 分鐘沒動作，Colab 會把機器收回；上面有程式在等也一樣。被收回或 `stop` 之後，重新 `start` 就好，`film` 會從斷點接著做。
+- 審片 4 分鐘內能回來就留著；要更久用 `keepalive --minutes N --yes`（照樣扣單元）。
+- 忘了關最多浪費約 3 單元，但**用完一律 `colab stop`**，並回報剩餘單元。
+
+## 這套跑法的限制
+
+- **片子資料夾要放在上游副本裡**（`<副本>/pipeline/<片名>/`），`film` 只接受副本內的路徑。副本在 `LOCAL_AI_FILM_HOME`（本機可重生資料區），所以每個人工關卡與交付時，把 `film.json`、劇本、`out/cut/` 的成片與 `review/` 複製到使用者的專案（例如 `100_Todo/projects/<片名>/`），不能只留在副本裡。
+- 雲端跑出來的 `out/*.json` 存的是雲端路徑；要在本機接著跑剪接，前面那幾段得在本機重跑。最簡單的做法是全程在雲端做完。
+- Linux 上沒有 RTX VSR，雲端放大改用 lanczos（預設）或 FlashVSR。片尾名單會自動寫明在 Colab 執行。
+- 上游的 `make_film.py` 在本機偵測到顯卡跑不動 H3 時，會**自己**把 h3 階段送到 Colab。所以在 Mac 或小顯卡電腦上，不要直接在本機執行 `make_film.py`；一律透過 `colab film`，花費才會先被擋下來問過。
+- 挑配音候選的聽寫：全雲端時在雲端機器上用上游的 faster-whisper（GPU），**不把 Groq 金鑰傳到雲端機器**，所以這段不是 Groq 優先。交付時照實回報。只有配音在本機做（NVIDIA 8GB 以上）時，才適用 production-flow 的 Groq 優先挑音。
+
+## 常見狀況
+
+| 狀況 | 處理 |
+| :-- | :-- |
+| `colab` 指令一執行就因 `termios` 失敗（Windows） | 重跑 `install --tier colab`，會再套一次修補 |
+| 偶爾 `Connection was lost` 或等回覆逾時 | 上游會自動重試；長工作本來就在雲端背景跑，再查進度即可 |
+| 回報「Session not found」 | 機器被收回了，重新 `start` |
+| 開機被拒 | 這個帳號開不了該型號，或單元不夠；先 `colab check` |
+| 中途要停本機＋雲端 | 停掉本機程式後，Colab 上那批還在算，要另外 `colab stop` |
+
+## 上游檔案在哪
+
+副本的 `cloud/README.md`（操作、實測、踩坑）、`docs/hardware.md`（Colab 各型號實測）、`cloud/colab_h3.py`（開機、批次、全雲端）、`cloud/hybrid_h3.py`（本機＋雲端）、`cloud/vm/`（在雲端機器上執行的安裝與批次腳本）。
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_COLAB_CLOUD_MD_825BB61AB9
 
 # local-ai-short-film/references/hardware-tiers.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/references/hardware-tiers.md")"
 cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/hardware-tiers.md" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_HARDWARE_TIERS_MD_829165D3B1'
 # 硬體分級與判斷
 
-數字整理自上游三個 repo 的 `docs/hardware.md`（上游在一張 RTX 5090＋96GB 的電腦上實測，再用佔住顯存與記憶體的方式模擬較小的配置）。要看完整表格與原始數據，讀副本裡的 `docs/hardware.md` 與 `setup/16gb_sim/`。
+本機三版的數字整理自上游三個本機 repo 的 `docs/hardware.md`（上游在一張 RTX 5090＋96GB 的電腦上實測，再用佔住顯存與記憶體的方式模擬較小的配置）。要看完整表格與原始數據，讀副本裡的 `docs/hardware.md` 與 `setup/16gb_sim/`。第四個 Colab 版的硬體是租來的雲端機器，見文末〈Colab 版〉。
 
 ## 三個版本差在哪
 
@@ -943,7 +1098,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/hardware-tiers.md" <<
 
 門檻比標示值略低，是因為 32GB 顯卡回報的容量會少一點。32GB 顯卡配不到 64GB 記憶體，會自然落到 `16gvram-32gram`，記憶體規則照它走。低於 16GB VRAM＋32GB RAM（例如 12GB 顯卡）時，H3 跑不起來。
 
-以下任一項成立就只能當參考副本，不裝 runtime：
+以下任一項成立就不裝本機 runtime，`install` 自動改選 Colab 版（只要一份參考副本時加 `--tier 32gvram-64gram`）：
 
 - macOS：沒有 CUDA。Apple Silicon 的統一記憶體不算 VRAM，ComfyUI 的 H3 量化、RTX VSR、triton 都要 NVIDIA。
 - Linux：上游只在 Windows 11 驗證；工具用 `.cmd` 啟動、路徑寫死 `C:\AI`，要自己改寫，未驗證。
@@ -971,7 +1126,23 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/hardware-tiers.md" <<
 
 ## 沒有 NVIDIA 顯卡的電腦能做什麼
 
-參考副本模式下，不需要顯卡的部分照樣能做：用上游 `agent/skills/shanshiba-drama` 寫劇本與鏡表、規劃角色設定、讀規則與自審清單、填 `film.json`。生成影像、聲音、影片、放大要搬到符合需求的 Windows 電腦，或改走 `media-asset-kit` 的雲端 H3 與本機 BreezyVoice（見 production-flow〈沒有 NVIDIA 的電腦〉）。
+不需要顯卡的部分照樣在本機做：用上游 `agent/skills/shanshiba-drama` 寫劇本與鏡表、規劃角色設定、讀規則與自審清單、填 `film.json`。生成影像、聲音、影片、放大有三條路：Colab 全雲端（下一節）、`media-asset-kit` 的 MiniMax 雲端 API 與本機 BreezyVoice（見 production-flow〈沒有 NVIDIA 的電腦〉），或搬到符合需求的 Windows 電腦。
+
+## Colab 版
+
+上游 2026-10-10 在 Colab（Google AI Pro 帳號）量的結果，同一個 90 格對白鏡頭、DMAD 4 步：
+
+| Colab 機型 | 顯存／記憶體 | 每小時單元 | 每鏡秒數 | 結論 |
+| :-- | :-- | :-- | :-- | :-- |
+| G4（RTX PRO 6000 Blackwell） | 96GB／176GB | 約 8.9 | 約 42 | 唯一建議：最快，每鏡也最省單元 |
+| A100 40GB | 40GB／83GB | 約 5.3 | 210–270 | 慢 4–5 倍，每鏡單元約 3 倍 |
+| L4 | 22.5GB／52GB | 約 1.5 | 310–400 | 每鏡單元反而比 G4 多 |
+| T4 | 15GB／12GB | 約 1.1 | 跑不了 | 記憶體不夠 |
+
+- G4 和 RTX 5090 是同一顆晶片、記憶體頻寬相同，單鏡速度差不多，成品與 5090 本機肉眼一致。
+- 上游的 G4 預設設定：模型留在顯存、開兩個 ComfyUI 各保留 46GB 顯存、第二個晚 30 秒開工（同時載入文字編碼器會撞滿顯存），每小時約 123 鏡。
+- 機房實測只在美國或歐盟，屬 MiniMax H3 授權排除地區；第一次開機前的處理見 [colab-cloud.md](colab-cloud.md)。
+- 本機有 NVIDIA 8GB 以上可以自己做配音、12GB 以上可以做首幀，只把 H3 送雲端；`detect` 會提示這個分工，但本 skill 沒在這種配置驗證過。
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_HARDWARE_TIERS_MD_829165D3B1
 
 # local-ai-short-film/references/licenses-and-limits.md
@@ -987,7 +1158,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.m
    - Qwen-Image 2.1（Qwen Research License）：角色定妝照、LoRA 首幀。
    - Breeze TTS 2（BreezeBlue 研究與非商業授權，自己架設產生的聲音也算）：只用來設計角色參考音。條款也禁止拿它的產出訓練其他模型。
    - YuE2：選配的歌曲模型，CC BY-NC 4.0。
-2. **H3 的使用地區**。美國、歐盟、英國、南韓不在 MiniMax H3 的授權範圍內，在那些地區散布、展示 H3 或它生成的內容也一樣。公開影片在那些地區看得到屬於灰色地帶，由使用者自行評估。
+2. **H3 的使用地區**。美國、歐盟、英國、南韓不在 MiniMax H3 的授權範圍內，在那些地區散布、展示 H3 或它生成的內容也一樣。公開影片在那些地區看得到屬於灰色地帶，由使用者自行評估。**用 Colab 跑時更直接**：G4 機器實測都在美國或歐盟，權重就在那裡被複製、執行；要不要用由使用者決定並承擔，處理方式見 [colab-cloud.md](colab-cloud.md)〈授權地區〉。
 3. **AI 生成標示**。MiniMax H3 與 MiniMax Music 3 要求公開內容清楚標示為機器生成；商業產品還要顯著標示模型名稱。
 4. **不得冒充真人**。VoxCPM2、Breeze、H3 都禁止未經同意模仿真人的臉或聲音；BreezyVoice 的參考音只能用自己有權利的聲音。
 
@@ -1011,10 +1182,12 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.m
 - 授權不明（只附連結、不轉散布）：BS-RoFormer 分軌模型、幾個動作 LoRA。
 - ComfyUI 與 FlashVSR 節點是 GPL-3.0；上游 `tools/flashvsr_cli.py` 因為直接 import 它們，該檔也是 GPL-3.0-or-later。nvidia-vfx 是 NVIDIA 專有授權，由使用者自行安裝。
 - `sfx/` 的 58 個音效是 Freesound CC0，可商用、免標示。
+- Google Colab CLI（`google-colab-cli`）是 Google 的 Apache-2.0 套件，由使用者的電腦安裝；Windows 修補只改使用者自己裝好的那份。
+- Google Colab 服務本身照 Google 服務條款與 Colab 使用限制（例如不得挖礦、不得當代理伺服器）；運算單元依各人方案計費、90 天後失效。上游的雲端腳本不開網頁介面、不開對外通道，ComfyUI 只在雲端機器內部被呼叫。
 
 ## 上游 repo 本身
 
-- 程式碼（`*.py`、`*.cmd`、`*.sh`、設定檔）：MIT，著作權人「山獅霸的多重宇宙（mathruffian-dot）」。
+- 四個 repo 授權相同。程式碼（`*.py`、`*.cmd`、`*.sh`、設定檔）：MIT，著作權人「山獅霸的多重宇宙（mathruffian-dot）」。
 - 文件與素材（`*.md`、技能文字、範例圖）：CC BY-NC 4.0，要姓名標示、不得商用，也不得拿去開付費課程或做付費教材。
 - 編劇子技能 `shanshiba-drama` 的原型是 POUND0423/AI-drama-pound（MIT）；那個資料夾裡的 `NOTICE.md` 與原授權全文不能刪。
 - 用上游程式做出來的影片不受 CC BY-NC 限制，但仍受各模型授權約束。
@@ -1033,7 +1206,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 
 ## 開一支新片
 
-1. **規劃關卡**：跑 `video-tool-evaluation`，在片的資料夾建 `TOOL_EVALUATION.md`，評估 `gen-local-ai-film` 與 catalog 其他每一列，通過驗證腳本才往下。
+1. **規劃關卡**：跑 `video-tool-evaluation`，在片的資料夾建 `TOOL_EVALUATION.md`，評估 `gen-local-ai-film`、`gen-colab-ai-film` 與 catalog 其他每一列，通過驗證腳本才往下。用 Colab 時，片子資料夾建在上游副本的 `pipeline/<片名>/`（`film` 只接受副本內的路徑），`TOOL_EVALUATION.md` 與交付物放在使用者的專案。
 2. **專案入口檔**：把上游 `agent/CLAUDE.md範本.md` 改寫成片專案根目錄的 `AGENTS.md`（三 Agent 共用規則主版本），另放只含一行 `@AGENTS.md` 的 `CLAUDE.md`。範本裡寫死的 `C:\AI\tools` 路徑保留，這是 runtime 的實際位置。
 3. **劇本**：讀上游 `agent/skills/shanshiba-drama/SKILL.md` 與它的 references，寫劇本與鏡表。這一步不需要顯卡。子技能寫得比較早，開頭有一段版本說明，與 references 衝突時以那段和 `docs/` 為準（例如影片模型已改成本機 H3、每鏡 4–12 秒）。
 4. **✅ 人工關卡 1：劇本**。
@@ -1074,6 +1247,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 - 金鑰：環境變數 `GROQ_API_KEY`，或 `~/.codex/secrets/groq_api_key`（Windows 是 `%USERPROFILE%\.codex\secrets\groq_api_key`），不印出、不寫進專案。
 - 上游更新後重新複製 `tools\` 時，Groq 版會被原版蓋回去；照做一次 `groq-pick --enable` 即可，`--status` 可以確認目前是哪一版。
 - 自審（`review.py`）與環境音確認仍照上游用本機 faster-whisper；這兩步不在這次的決定範圍內。
+- 全雲端（Colab）時，挑音、自審都在雲端機器上用上游的 faster-whisper；Groq 金鑰不傳到雲端機器，所以這段不是 Groq 優先，交付時照實回報。
 - 字幕文字來自劇本台詞本身，不需要轉錄。
 - 若要從最終音訊產出正式逐字稿或 SRT（例如給別的工作流使用），改走全域 STT 路線：`video-processing-automation/scripts/transcribe_preferred.py`（Groq 優先、faster-whisper 備援），並回報實際引擎。
 
@@ -1090,7 +1264,15 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 
 ## 沒有 NVIDIA 的電腦
 
-參考副本的電腦（Mac、一般筆電）不跑本機 runtime，改用 `media-asset-kit`：
+Mac、一般筆電不跑本機 runtime，有兩條路。
+
+### A. Colab 全雲端（有 Google AI 方案或 Colab 單元時優先）
+
+整條原流程（Qwen 首幀、Breeze 設計聲音、BreezyVoice 配音、H3、Music 3、放大、剪接、自審）在租來的 G4 上跑，成品與本機版一致，同一角色的長相也由同一套參考圖鎖住。順序：`colab start --yes`（完整安裝）→ `colab smoke --yes` → 分段 `colab film pipeline/<片名> <階段…> --yes`，每段之間停在人工關卡給使用者看，最後 `colab stop`。每一段先報花費再加 `--yes`；第一次開機前要有使用者的授權地區確認。細節與花費見 [colab-cloud.md](colab-cloud.md)。`TOOL_EVALUATION.md` 選 `gen-colab-ai-film`，`gen-local-ai-film` 標 `unavailable`。
+
+### B. 不用 Colab：`media-asset-kit`
+
+使用者沒有 Colab 單元、或不接受 H3 在 Colab 的授權地區風險時：
 
 | 環節 | 改用 | 注意 |
 | :-- | :-- | :-- |
@@ -1102,7 +1284,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 | 音效、拆配樂人聲 | `media_kit.py sfx`、`media_kit.py stems` | 音效庫與原流程同一份 |
 | 配樂、剪接、字幕 | `code-animation-video` 的原創配樂、`video-processing-automation` | Music 3 雲端 API 已不開放新用戶 |
 
-`make_film.py` 在這種電腦上不能整支自動跑；一鏡一鏡做好後交給剪接流程。`TOOL_EVALUATION.md` 的 `gen-local-ai-film` 標 `unavailable`，改選 `gen-minimax-h3-cloud`。
+B 路線不能用 `make_film.py` 整支自動跑；一鏡一鏡做好後交給剪接流程。**也不要在這種電腦上直接執行上游 `make_film.py`**：它偵測到顯卡跑不動時會自己把 H3 送到 Colab，繞過花費關卡。`TOOL_EVALUATION.md` 的 `gen-local-ai-film` 標 `unavailable`，選 `gen-minimax-h3-cloud`，`gen-colab-ai-film` 寫明不用的理由。
 
 ## 交付前檢查
 
@@ -1117,7 +1299,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/references/runtime
 cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/runtime-install.md" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_RUNTIME_INSTALL_MD_B353662DF7'
 # Windows runtime 安裝
 
-只在 `install` 回報 `mode=runtime-eligible` 時使用。權威步驟是上游副本裡的 `AGENT_SETUP.md`：它鎖定了每個套件、ComfyUI 版本、自訂節點 commit 與模型雜湊，而且上游會持續更新。每次安裝都**讀副本當下的那份**，不要依賴本文件或記憶裡的指令與版本。本文件只記關卡、順序與容易出錯的地方。
+只在 `install` 回報 `mode=runtime-eligible` 時使用；`mode=colab` 看 [colab-cloud.md](colab-cloud.md)。權威步驟是上游副本裡的 `AGENT_SETUP.md`：它鎖定了每個套件、ComfyUI 版本、自訂節點 commit 與模型雜湊，而且上游會持續更新。每次安裝都**讀副本當下的那份**，不要依賴本文件或記憶裡的指令與版本。本文件只記關卡、順序與容易出錯的地方。
 
 ## 開始前：三個要使用者親口確認的關卡
 
@@ -1131,7 +1313,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/runtime-install.md" <
 
 | 節 | 做什麼 | 怎麼算成功 |
 | :-- | :-- | :-- |
-| §0 | 硬體確認。已由 `local_film_setup.py detect` 取代（上游的偵測腳本只能在 Windows 跑） | `RESULT mode=runtime-eligible` |
+| §0 | 硬體確認。用 `local_film_setup.py detect`（上游的偵測腳本 2026-10-11 起也能在 macOS 跑，但不判斷硬碟以外的工具、也不寫狀態檔） | `RESULT mode=runtime-eligible` |
 | §1 | 前置軟體：NVIDIA 驅動（要支援上游要求的 CUDA 版本）、Python 3.12、uv、Git、ffmpeg／ffprobe 在 PATH | 照該節的確認指令逐一檢查 |
 | §2 | 建資料夾、clone ComfyUI、建四個 Python 環境、複製 `tools\` 到 `C:\AI\tools` | 每個環境的 import 檢查印出預期結果 |
 | §3 | 下載模型清單並驗證雜湊，DMAD LoRA 轉檔 | 每份清單印出全部成功，最後 `ALL DOWNLOADS VERIFIED` |
@@ -1351,19 +1533,24 @@ AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_GROQ_PICK_PY_F3328ADC8F
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py")"
 cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_LOCAL_FILM_SETUP_PY_A874581A9E'
 #!/usr/bin/env python3
-"""Hardware gate and installer for the local AI short-film workflow (local-ai-short-film skill).
+"""Hardware gate and installer for the AI short-film workflow (local-ai-short-film skill).
 
 Subcommands:
   detect   report OS, NVIDIA GPU/VRAM, RAM, disk and the matching upstream tier
-  install  clone or fast-forward the selected tier repo, write install-state.json
+  install  clone or fast-forward the selected tier repo, write install-state.json;
+           the colab tier also installs the Google Colab CLI with uv
   status   show the recorded install state and whether upstream has moved
   record-runtime  mark the runtime as installed after the upstream smoke test passed
   groq-pick       install / remove the Groq-first ASR picker over the upstream one
+  colab-ack       record that the user accepted the MiniMax H3 licence-region risk of Colab
+  colab           run the upstream cloud/colab_h3.py (or hybrid_h3.py) with a Python 3.12+
+                  interpreter; anything that starts or keeps a Colab VM needs --yes
 
 Standard library only, Python 3.9+, macOS / Linux / Windows.
-The runtime itself (ComfyUI, four Python environments, ~150 GB of models) is not
+The local runtime (ComfyUI, four Python environments, ~150 GB of models) is not
 installed here: on an eligible Windows + NVIDIA machine the agent follows the
-cloned repo's own AGENT_SETUP.md with the user's confirmation.
+cloned repo's own AGENT_SETUP.md with the user's confirmation. On Colab the
+upstream script installs everything on the rented VM.
 """
 from __future__ import annotations
 
@@ -1384,7 +1571,7 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-SKILL_VERSION = "0.4.0"
+SKILL_VERSION = "0.5.0"
 OWNER = "mathruffian-dot"
 # Highest tier first. Thresholds follow the upstream AGENT_SETUP tier table
 # (a "32GB" card reports a little under 32, so the cut-offs sit at 30 / 15 / 60 / 30).
@@ -1395,9 +1582,25 @@ TIERS = [
 ]
 TIER_BY_ID = {t["id"]: t for t in TIERS}
 HIGHEST = TIERS[0]
+# The fourth upstream repo: same workflow, H3 (or everything) runs on a rented Colab G4.
+COLAB = {"id": "colab", "label": "Google Colab 雲端（H3 用 Colab 的 G4 顯卡）"}
+ALL_TIERS = {**TIER_BY_ID, COLAB["id"]: COLAB}
 RUNTIME_DISK_GB = 250
 STATE_FILE = "install-state.json"
 GROQ_MARKER = "local-ai-short-film groq-first picker"
+COLAB_PACKAGE = "google-colab-cli"
+# colab_h3.py subcommands that neither start nor keep a VM (no compute units spent).
+COLAB_FREE = {"check", "status", "stop"}
+# Rough cost notes, measured upstream 2026-10-10/11 on a Google AI Pro account (Colab prices change).
+COLAB_COST = {
+    "start": "預設完整安裝約 10.5 分鐘、約 1.5 單元；加 --h3-only 約 3.7 分鐘、約 0.55 單元",
+    "full-setup": "同預設 start：約 10.5 分鐘、約 1.5 單元",
+    "batch": "沒開機會先 start；之後 H3 每鏡約 0.07–0.1 單元（30 鏡短片約 3 單元含開機）",
+    "smoke": "全雲端 smoke test 約 13 分鐘、約 2 單元",
+    "film": "全雲端做完一支範本短片（含安裝）約 54 分鐘、約 8 單元",
+    "keepalive": "保持開機每小時約 8.9 單元",
+    "hybrid": "本機＋Colab 一起跑：雲端只裝 H3，34 鏡實測約 2 單元",
+}
 
 
 def repo_name(tier: dict) -> str:
@@ -1575,18 +1778,27 @@ def evaluate(hw: dict) -> dict:
     avail = hw["ram"].get("available_now_gb")
     if avail is not None and ram and ram - avail > 14:
         notes.append(f"常駐程式已佔用約 {ram - avail:.0f}GB；生成影片時請關掉瀏覽器等大程式")
+    if tier is None and gpu.get("vendor") == "nvidia" and vram >= 8:
+        # Upstream split for machines below the H3 tiers: voice needs 8GB, local Qwen first frames 12GB.
+        parts = ["配音"] + (["首幀"] if vram >= 12 else [])
+        notes.append(f"這張 {vram}GB 顯卡可在本機做{'、'.join(parts)}，H3 送 Colab（上游 README 的分工；本 skill 未在這種配置驗證）")
     return {"vram_gb": vram, "ram_gb": ram,
             "recommended_tier": tier["id"] if tier else None,
-            "runtime_eligible": not blockers, "blockers": blockers, "notes": notes}
+            "runtime_eligible": not blockers, "blockers": blockers, "notes": notes,
+            "colab_recommended": bool(blockers)}
 
 
 def choose(requested: str, ev: dict) -> tuple[dict, str, list[str]]:
-    """Return (tier, mode, extra notes). mode is 'runtime-eligible' or 'reference'."""
+    """Return (tier, mode, extra notes). mode is 'runtime-eligible', 'reference' or 'colab'."""
     extra = []
+    if requested == "colab":
+        return COLAB, "colab", extra
     if requested == "auto":
-        tier = TIER_BY_ID[ev["recommended_tier"]] if ev["recommended_tier"] else HIGHEST
-        if not ev["recommended_tier"]:
-            extra.append(f"硬體未達任何版本的需求，依「先以最高規格安裝」安裝 {tier['id']} 參考副本")
+        if not ev["runtime_eligible"]:
+            extra.append("這台跑不動本機 runtime，改裝 Colab 版：H3（或整套流程）送 Google Colab 跑；"
+                         "只要參考副本就加 --tier 32gvram-64gram")
+            return COLAB, "colab", extra
+        tier = TIER_BY_ID[ev["recommended_tier"]]
     else:
         tier = TIER_BY_ID[requested]
     runnable = ev["runtime_eligible"] and fits(tier, ev["vram_gb"], ev["ram_gb"])
@@ -1620,6 +1832,8 @@ def print_report(hw: dict, ev: dict) -> None:
         print(f"  ✗ {b}")
     for n in ev["notes"]:
         print(f"  ! {n}")
+    if ev.get("colab_recommended"):
+        print(f"建議：{repo_name(COLAB)}（{COLAB['label']}），需要 Google AI 方案或 Colab 運算單元")
 
 
 def git(args: list[str], cwd: Path | None = None, timeout: int = 600) -> subprocess.CompletedProcess:
@@ -1652,8 +1866,23 @@ def fetch_upstream(tier: dict, home: Path) -> dict:
             "commit": head, "commit_date": date, "action": action}
 
 
-def next_steps(mode: str, tier: dict, upstream: dict, ev: dict) -> list[str]:
+def next_steps(mode: str, tier: dict, upstream: dict, ev: dict, cli: dict | None = None) -> list[str]:
     path = upstream["path"] if upstream else f"<home>/{repo_name(tier)}"
+    if mode == "colab":
+        cli = cli or {}
+        steps = [f"已備妥 Colab 版：{path}"]
+        if not cli.get("path"):
+            steps.append(f"還沒有 Colab CLI：裝好 uv 後重跑 install，或自己執行 uv tool install {COLAB_PACKAGE}。")
+        elif not cli.get("logged_in"):
+            steps.append("Colab CLI 已安裝、還沒登入：請使用者自己在終端機執行 colab usage，"
+                         "瀏覽器選有 Google AI 方案（或已買運算單元）的帳號，把授權碼貼回終端機。Agent 不經手授權碼。")
+        steps += [
+            "登入後：local_film_setup.py colab check 會顯示餘額（不花單元）。",
+            "第一次開 Colab 跑 H3 前：先讓使用者讀 references/colab-cloud.md 的授權地區說明，"
+            "使用者同意後執行 colab-ack --accept-h3-region-risk。",
+            "每次開機、跑批次、全雲端做片都要先報花費並取得同意，才加 --yes；用完一定 local_film_setup.py colab stop。",
+        ]
+        return steps
     if mode == "runtime-eligible":
         return [
             "這台可以跑 runtime，但還沒裝。開始前請使用者確認三件事：",
@@ -1668,6 +1897,88 @@ def next_steps(mode: str, tier: dict, upstream: dict, ev: dict) -> list[str]:
         "在符合需求的 Windows＋NVIDIA 電腦上重跑 install，會自動改選對應版本並進入 runtime 安裝。",
         "這台仍可以寫劇本與鏡表（不需要顯卡），寫法見 skill 的 references/production-flow.md。",
     ]
+
+
+# ---------------------------------------------------------------- colab helpers
+
+def uv_tool_bin() -> Path | None:
+    out = run(["uv", "tool", "dir", "--bin"]) if shutil.which("uv") else None
+    return Path(out) if out else None
+
+
+def colab_env() -> dict:
+    """Environment for running the colab CLI: uv's tool bin dir on PATH, UTF-8 I/O."""
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    bindir = uv_tool_bin()
+    if bindir and str(bindir) not in env.get("PATH", "").split(os.pathsep):
+        env["PATH"] = str(bindir) + os.pathsep + env.get("PATH", "")
+    return env
+
+
+def find_colab_cli() -> str | None:
+    found = shutil.which("colab")
+    if found:
+        return found
+    bindir = uv_tool_bin()
+    for name in ("colab", "colab.exe"):
+        if bindir and (bindir / name).is_file():
+            return str(bindir / name)
+    return None
+
+
+def colab_token() -> Path:
+    # google-colab-cli's default oauth2 flow caches the token here on every OS (colab_cli/auth.py).
+    return Path.home() / ".config" / "colab-cli" / "token.json"
+
+
+def colab_cli_info() -> dict:
+    exe = find_colab_cli()
+    info = {"path": exe, "version": None, "logged_in": colab_token().is_file() and colab_token().stat().st_size > 0}
+    if exe:
+        try:
+            done = subprocess.run([exe, "version"], capture_output=True, text=True, timeout=60,
+                                  env=colab_env(), stdin=subprocess.DEVNULL)
+            text = (done.stdout + done.stderr).strip()
+            info["version"] = text.splitlines()[-1][:120] if text else None
+            if "termios" in text:
+                info["needs_windows_patch"] = True
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return info
+
+
+def python_312() -> list[str] | None:
+    """A Python 3.12+ command line; the upstream cloud scripts use 3.12-only f-string syntax."""
+    if sys.version_info >= (3, 12):
+        return [sys.executable]
+    if platform.system() == "Windows":
+        candidates = [["py", f"-3.{m}"] for m in range(20, 11, -1)] + [["py", "-3"], ["python"]]
+    else:
+        candidates = [[f"python3.{m}"] for m in range(20, 11, -1)] + [["python3"]]
+    for cmd in candidates:
+        out = run(cmd + ["-c", "import sys; print(sys.version_info >= (3, 12))"])
+        if out == "True":
+            return cmd
+    return None
+
+
+def ensure_colab_cli(skip: bool) -> dict:
+    info = colab_cli_info()
+    if skip:
+        info["action"] = "skipped (--no-cli)"
+        return info
+    if not shutil.which("uv"):
+        info["action"] = "uv missing"
+        return info
+    # uv picks (or downloads) a Python the package supports; -U keeps an existing install current.
+    done = subprocess.run(["uv", "tool", "install", "-U", COLAB_PACKAGE], capture_output=True, text=True,
+                          timeout=900, stdin=subprocess.DEVNULL)
+    if done.returncode != 0:
+        info["action"] = "uv tool install failed: " + (done.stderr.strip().splitlines() or ["?"])[-1][:200]
+        return info
+    info = colab_cli_info()
+    info["action"] = "installed or upgraded"
+    return info
 
 
 def write_state(home: Path, state: dict) -> Path:
@@ -1707,10 +2018,13 @@ def cmd_install(args: argparse.Namespace) -> int:
     print_report(hw, ev)
     print("=== 安裝 ===")
     print(f"選用版本：{repo_name(tier)}（{tier['label']}）")
-    print(f"模式：{'runtime 可安裝' if mode == 'runtime-eligible' else '參考副本（不裝 runtime）'}")
+    print("模式：" + {"runtime-eligible": "runtime 可安裝", "reference": "參考副本（不裝 runtime）",
+                      "colab": "Colab 雲端（本機只放副本與 Colab CLI）"}[mode])
     print(f"位置：{args.home / repo_name(tier)}")
     if args.dry_run:
-        print("DRY_RUN：沒有 clone、沒有寫入")
+        want_cli = (mode == "colab" and not args.no_cli) or args.colab_cli
+        print("DRY_RUN：沒有 clone、沒有安裝、沒有寫入" + (f"（實際執行會 uv tool install -U {COLAB_PACKAGE}）"
+                                                    if want_cli else ""))
         for line in next_steps(mode, tier, {}, ev):
             print(line)
         return 0
@@ -1718,17 +2032,49 @@ def cmd_install(args: argparse.Namespace) -> int:
         print("STOP：找不到 git。Windows：winget install --id Git.Git -e；macOS：xcode-select --install；裝好後重跑。")
         return 2
     upstream = fetch_upstream(tier, args.home)
+    old_state = {}
+    if (args.home / STATE_FILE).is_file():
+        try:
+            old_state = json.loads((args.home / STATE_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
     state = {"skill": "local-ai-short-film", "skill_version": SKILL_VERSION,
              "installed_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
              "selected_tier": tier["id"], "mode": mode, "runtime_installed": False,
              "hardware": hw, "evaluation": ev, "upstream": upstream}
+    cli = None
+    # Every upstream tier ships the same cloud/ folder, so a local tier can add the CLI for hybrid runs.
+    if mode == "colab" or args.colab_cli:
+        cli = ensure_colab_cli(args.no_cli and not args.colab_cli)
+        if cli.get("path") and platform.system() == "Windows":
+            py = python_312()
+            if py:
+                patch = Path(upstream["path"]) / "cloud" / "colab_cli_windows_patch.py"
+                subprocess.run(py + [str(patch)], env=colab_env(), timeout=120, stdin=subprocess.DEVNULL)
+                cli = {**colab_cli_info(), "action": cli.get("action")}
+        state["colab_cli"] = cli
+    # The licence-region acknowledgement belongs to the user, not to one install run: keep it.
+    if old_state.get("colab_h3_region_ack"):
+        state["colab_h3_region_ack"] = old_state["colab_h3_region_ack"]
     path = write_state(args.home, state)
     print(f"上游：{upstream['action']} {upstream['repo']} @ {upstream['commit'][:7]}（{upstream['commit_date']}）")
+    if cli is not None:
+        print(f"Colab CLI：{cli.get('action')}；{cli.get('path') or '找不到 colab 指令'}"
+              + (f"（{cli['version']}）" if cli.get("version") else "")
+              + f"；登入：{'已登入' if cli.get('logged_in') else '還沒登入'}")
+        if cli.get("action") == "uv missing":
+            print("  ! 找不到 uv：macOS／Linux 用 curl -LsSf https://astral.sh/uv/install.sh | sh，"
+                  "Windows 用 winget install --id astral-sh.uv -e，裝好後重跑 install")
+        if cli.get("needs_windows_patch"):
+            print("  ! Colab CLI 在 Windows 上仍因 termios 啟動失敗：用 Python 3.12 以上執行副本裡的 cloud/colab_cli_windows_patch.py")
     print(f"狀態檔：{path}")
     print("=== 下一步 ===")
-    for line in next_steps(mode, tier, upstream, ev):
+    for line in next_steps(mode, tier, upstream, ev, cli):
         print(line)
-    print(f"RESULT mode={mode} tier={tier['id']} commit={upstream['commit'][:7]}")
+    tail = ""
+    if cli is not None:
+        tail = f" cli={'ok' if cli.get('path') else 'missing'} login={'yes' if cli.get('logged_in') else 'no'}"
+    print(f"RESULT mode={mode} tier={tier['id']} commit={upstream['commit'][:7]}{tail}")
     return 0
 
 
@@ -1750,7 +2096,104 @@ def cmd_status(args: argparse.Namespace) -> int:
         print("上游狀態：" + ("已是最新" if head == local else f"上游有新 commit {head[:7]}，重跑 install 會 fast-forward"))
     else:
         print("上游狀態：查不到（離線或網路受限）")
+    if state.get("mode") == "colab":
+        cli = colab_cli_info()
+        print(f"Colab CLI：{cli['path'] or '沒裝'}" + (f"（{cli['version']}）" if cli.get("version") else "")
+              + f"；登入：{'已登入（token 在）' if cli['logged_in'] else '還沒登入'}")
+        ack = state.get("colab_h3_region_ack")
+        print(f"H3 授權地區風險：{'使用者已確認（' + ack['at'] + '）' if ack else '使用者還沒確認，不能開 Colab 跑 H3'}")
     return 0
+
+
+def load_state(home: Path) -> tuple[Path, dict | None]:
+    path = home / STATE_FILE
+    if not path.is_file():
+        return path, None
+    return path, json.loads(path.read_text(encoding="utf-8"))
+
+
+def cmd_colab_ack(args: argparse.Namespace) -> int:
+    path, state = load_state(args.home)
+    if state is None:
+        print(f"STOP：找不到 {path}，先跑 install --tier colab。")
+        return 1
+    if args.revoke:
+        state.pop("colab_h3_region_ack", None)
+        path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print("已撤銷：之後開 Colab 跑 H3 前要重新確認。")
+        return 0
+    if not args.accept_h3_region_risk:
+        print("要先由使用者讀過 references/colab-cloud.md〈授權地區〉，親口同意後才加 --accept-h3-region-risk。")
+        return 2
+    state["colab_h3_region_ack"] = {"at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                                    "note": "user accepted: Colab G4 VMs run in the US/EU, excluded by the MiniMax H3 licence"}
+    path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"已記錄使用者確認 H3 授權地區風險：{path}")
+    return 0
+
+
+def colab_subcommand(rest: list[str]) -> str | None:
+    """First positional token of a colab_h3.py command line (skips the global --name VALUE)."""
+    skip = False
+    for tok in rest:
+        if skip:
+            skip = False
+            continue
+        if tok == "--name":
+            skip = True
+            continue
+        if not tok.startswith("-"):
+            return tok
+    return None
+
+
+def cmd_colab(args: argparse.Namespace) -> int:
+    rest = [t for t in args.colab_args if t != "--yes"]
+    approved = len(rest) != len(args.colab_args)
+    if rest[:1] == ["--"]:
+        rest = rest[1:]
+    sub = colab_subcommand(rest)
+    if sub is None:
+        print("用法：colab <check|status|stop|start|batch|smoke|film|keepalive|full-setup|hybrid> [參數] [--yes]")
+        return 2
+    path, state = load_state(args.home)
+    up = (state or {}).get("upstream") or {}
+    repo = Path(up.get("path", "")) if up.get("path") else None
+    if not repo or not (repo / "cloud" / "colab_h3.py").is_file():
+        print("STOP：找不到含 cloud/colab_h3.py 的上游副本；先跑 install --tier colab。")
+        return 2
+    cli = colab_cli_info()
+    if not cli["path"]:
+        print(f"STOP：找不到 colab 指令；重跑 install --tier colab，或 uv tool install {COLAB_PACKAGE}。")
+        return 2
+    if not cli["logged_in"]:
+        # Without a cached token the CLI waits for a pasted code on stdin: never let an agent hang on it.
+        print("STOP：Colab CLI 還沒登入。請使用者自己在終端機執行 colab usage，"
+              "在瀏覽器選有 Google AI 方案（或運算單元）的帳號，把授權碼貼回終端機。")
+        return 2
+    if sub not in COLAB_FREE:
+        cost = COLAB_COST.get(sub, "會開或保持 Colab 機器，依開機時間扣運算單元（G4 每小時約 8.9 單元）")
+        if not state.get("colab_h3_region_ack"):
+            print("STOP：使用者還沒確認 MiniMax H3 授權地區風險（Colab G4 機房在美國／歐盟，屬授權排除地區）。"
+                  "先讓使用者讀 references/colab-cloud.md〈授權地區〉，同意後執行 colab-ack --accept-h3-region-risk。")
+            return 3
+        if not approved:
+            print(f"STOP：{sub} 會花 Colab 運算單元：{cost}。閒置約 20 分鐘會被收回；用完一定 colab stop。"
+                  "把花費告訴使用者、取得同意後，同一行加 --yes 再執行。")
+            return 3
+        print(f"[local-ai-short-film] 已取得同意：{sub}（{cost}）")
+    py = python_312()
+    if not py:
+        print("STOP：上游雲端腳本要 Python 3.12 以上，這台找不到。macOS：brew install python；"
+              "Windows：winget install --id Python.Python.3.12 -e；或 uv python install 3.12。")
+        return 2
+    script = "hybrid_h3.py" if sub == "hybrid" else "colab_h3.py"
+    if sub == "hybrid":
+        rest.remove("hybrid")
+    cmd = py + [str(repo / "cloud" / script)] + rest
+    print("[local-ai-short-film] " + " ".join(cmd), flush=True)
+    stdin = None if sys.stdin and sys.stdin.isatty() else subprocess.DEVNULL
+    return subprocess.call(cmd, cwd=str(repo), env=colab_env(), stdin=stdin)
 
 
 def cmd_record_runtime(args: argparse.Namespace) -> int:
@@ -1834,9 +2277,17 @@ def cmd_groq_pick(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["colab"]:
+        # Pass everything after `colab` to the upstream script untouched (it has its own options).
+        rest, home = argv[1:], default_home()
+        if rest[:1] == ["--home"] and len(rest) > 1:
+            home, rest = Path(rest[1]).expanduser(), rest[2:]
+        return cmd_colab(argparse.Namespace(home=home, colab_args=rest))
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("detect", "install", "status", "record-runtime", "groq-pick"):
+    sub.add_parser("colab", help="run upstream cloud/colab_h3.py: colab [--home DIR] <colab_h3 args> [--yes]")
+    for name in ("detect", "install", "status", "record-runtime", "groq-pick", "colab-ack"):
         p = sub.add_parser(name)
         p.add_argument("--home", type=Path, default=default_home(),
                        help="where tier repos and install-state.json live (env LOCAL_AI_FILM_HOME)")
@@ -1847,8 +2298,16 @@ def main(argv: list[str] | None = None) -> int:
         if name == "detect":
             p.add_argument("--json", action="store_true")
         if name == "install":
-            p.add_argument("--tier", default="auto", choices=["auto", *TIER_BY_ID])
+            p.add_argument("--tier", default="auto", choices=["auto", *ALL_TIERS])
             p.add_argument("--dry-run", action="store_true")
+            p.add_argument("--no-cli", action="store_true", help=f"colab tier: do not run uv tool install {COLAB_PACKAGE}")
+            p.add_argument("--colab-cli", action="store_true",
+                           help="local tiers: also install the Colab CLI (for hybrid local + Colab H3 runs)")
+        if name == "colab-ack":
+            mode = p.add_mutually_exclusive_group()
+            mode.add_argument("--accept-h3-region-risk", action="store_true",
+                              help="record that the user read and accepted the MiniMax H3 licence-region risk of Colab")
+            mode.add_argument("--revoke", action="store_true")
         if name == "groq-pick":
             mode = p.add_mutually_exclusive_group(required=True)
             mode.add_argument("--enable", dest="action", action="store_const", const="enable")
@@ -1860,7 +2319,7 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--smoke-log", required=True, help="saved output of the upstream smoke_test.py run")
     args = parser.parse_args(argv)
     commands = {"detect": cmd_detect, "install": cmd_install, "status": cmd_status,
-                "record-runtime": cmd_record_runtime, "groq-pick": cmd_groq_pick}
+                "record-runtime": cmd_record_runtime, "groq-pick": cmd_groq_pick, "colab-ack": cmd_colab_ack}
     return commands[args.command](args)
 
 

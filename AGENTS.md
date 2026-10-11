@@ -140,7 +140,7 @@ Arry 助手 AI 分身資料層：
 4. npm 全域套件依 `npm -g outdated --json` 逐一 `npm install -g <pkg>@latest`。
 5. uv：`uv tool upgrade --all`，再對每個已安裝的 Python 小版本系列跑 `uv python upgrade`（venv 跟著 symlink 走，不用重建）。
 6. Google Workspace MCP：直接執行 LazyPack Item 02 的安裝器（它本來就一律取最新版），再重啟 LaunchAgent。
-7. 驗證：MCP 是否在 `127.0.0.1:8000` 監聽、共用 Python 工具包驗證腳本、Claude MCP 連線數、Heptabase CLI 是否還在 skill 宣告的相容範圍內，最後列出所有工具的當前版本。
+7. 驗證：MCP 是否在 `127.0.0.1:8000` 監聽、共用 Python 工具包驗證腳本、`python3` 是否仍是 Homebrew 的 3.12 以上且有 PyYAML（Homebrew 換預設 Python 小版本時會退回 macOS 內建 3.9，只報失敗、不自動修）、Claude MCP 連線數、Heptabase CLI 是否還在 skill 宣告的相容範圍內，最後列出所有工具的當前版本。
 8. 報告與各步驟 log 寫到 `~/.local/share/agent-tools/weekly-update-check/`（本機可重生資料，不進專案與 Obsidian）。結束代碼 0 代表全部成功，1 代表至少一步失敗。
 
 ## 不要做

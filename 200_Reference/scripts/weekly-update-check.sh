@@ -318,6 +318,18 @@ if [ -f "$PYTHON_TOOLS_VERIFIER" ]; then
   fi
 fi
 
+# Homebrew 換預設 Python 小版本時，舊版不再提供 python3，會退回 macOS 內建 3.9，
+# 用到 tomllib、PyYAML 的共用腳本就會壞（2026-10-11 發生過）。只檢查、不自動修。
+py3="$(command -v python3 2>/dev/null)"
+py3_ver="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)"
+if [ "$py3" = "/usr/bin/python3" ] || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null; then
+  step_failed "python3 指到 ${py3:-（找不到）}（${py3_ver:-?}），不是 Homebrew 的新版；先 brew install python，再補 PyYAML 等套件"
+elif ! python3 -c 'import yaml, tomllib' 2>/dev/null; then
+  step_failed "python3 $py3_ver 缺 PyYAML；執行 python3 -m pip install --user --break-system-packages PyYAML"
+else
+  say "- ✅ python3 是 $py3_ver（$py3），tomllib 與 PyYAML 可用"
+fi
+
 if command -v claude >/dev/null 2>&1; then
   claude_mcp="$(claude mcp list 2>/dev/null | grep -cE '✔' || true)"
   claude_bad="$(claude mcp list 2>/dev/null | grep -cE '✘' || true)"
