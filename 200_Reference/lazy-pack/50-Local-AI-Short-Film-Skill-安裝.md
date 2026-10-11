@@ -87,8 +87,8 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
 
 ### Google Colab（`mode=colab`）
 
-1. **登入（使用者本人）**：在終端機執行 `colab usage`，瀏覽器選有 Google AI 方案（或已買單元）的帳號，把頁面上的授權碼貼回終端機。登入後 token 存在 `~/.config/colab-cli/token.json`。
-2. **確認餘額**（不開機、不花單元）：
+1. **登入（使用者本人）**：在終端機執行 `colab usage`。它只會印出一條授權網址、不會自己開瀏覽器：把網址貼到瀏覽器（或按住 ⌘ 點網址），選有 Google AI 方案（或已買單元）的帳號、按允許，再把頁面上的授權碼貼回終端機。登入後 token 存在 `~/.config/colab-cli/token.json`。
+2. **確認餘額**（不開機、不花單元；顯示 0 單元時先別開機，見下方〈踩坑修正〉）：
 
    ```bash
    python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab check
@@ -245,6 +245,8 @@ RESULT mode=colab tier=colab commit=0bd9a71 cli=ok login=no
 - **上游雲端腳本要 Python 3.12 以上**：`colab_h3.py` 用到 3.12 才支援的 f-string 寫法，macOS 內建的 Python 3.9 一載入就語法錯誤。`local_film_setup.py colab` 會自己找 3.12 以上的直譯器；找不到就停下並說明怎麼裝。
 - **沒登入時 Colab CLI 會卡住**：它會印出授權網址，然後等使用者在終端機貼授權碼，Agent 的 shell 就停在那裡。`colab` 子指令先檢查 `~/.config/colab-cli/token.json`，沒有就停；非互動執行時把標準輸入接到空裝置，token 失效也只會報錯、不會卡住。
 - **Colab CLI 套件內附的說明寫預設登入方式是 ADC**：實際程式的預設是瀏覽器授權（oauth2），以程式為準。
+- **`colab usage` 不會自己打開瀏覽器**：它只印出授權網址並等待授權碼，要自己把網址貼到瀏覽器。
+- **登入成功卻是 0 個運算單元**（作者 2026-10-11 實測遇到）：先確認登入的是訂閱 Google AI 方案的帳號、方案不是免費試用（試用期間不發單元）；Google 2026-09-22 宣布 AI 方案附 Colab 權益時說會在幾週內陸續開放給支援國家，可能還沒輪到。單元變多之前不開機；急用可在 Colab 買隨用隨付單元。
 - **既有資料夾不會被覆蓋**：`LOCAL_AI_FILM_HOME` 裡同名資料夾不是這個 repo 的 git clone、origin 不符，或 `git pull --ff-only` 失敗時，腳本印出 `STOP：` 並停下，不強制覆蓋。
 - **Groq 回 HTTP 403（Cloudflare 錯誤 1010）**：Python 內建 `urllib` 的預設 User-Agent 會被 Groq 前面的 Cloudflare 擋掉，金鑰正確也一樣。`groq_pick.py` 已自帶 User-Agent。
 - **上游更新後 Groq 版被蓋回原版**：重新複製上游 `tools\` 會換回原版挑音程式，重跑 `groq-pick --enable` 即可。2026-10-11 上游只把挑音程式的匯入路徑改成相對路徑，Groq 版仍相容。
@@ -925,8 +927,8 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 **Colab 雲端**時，`install` clone Colab 版副本，並用 `uv tool install -U google-colab-cli` 裝 Google 官方的 Colab CLI（Windows 會再套上游的啟動修補）。本機不裝 ComfyUI、模型或語音環境；雲端機器上的環境由上游腳本在開機後自己裝。接著：
 
-1. 使用者本人在終端機執行 `colab usage` 登入（瀏覽器選有方案的帳號、貼回授權碼）；Agent 不經手授權碼。
-2. `python3 "$S" colab check`：看 CLI 與剩餘單元，不花單元。
+1. 使用者本人在終端機執行 `colab usage` 登入：它只印出授權網址、不會自己開瀏覽器，把網址貼到瀏覽器、選有方案的帳號、按允許，再貼回授權碼；Agent 不經手授權碼。
+2. `python3 "$S" colab check`：看 CLI 與剩餘單元，不花單元。0 單元就先別開機，原因見 colab-cloud.md〈常見狀況〉。
 3. 第一次要開機前，把 [references/colab-cloud.md](references/colab-cloud.md)〈授權地區〉講給使用者聽；使用者同意才執行 `colab-ack --accept-h3-region-risk`。
 4. 之後每個會開機或讓機器繼續開著的動作（`start`、`batch`、`smoke`、`film`、`keepalive`、`hybrid`），腳本先印出預估花費並停下；把花費告訴使用者、取得同意，同一行加 `--yes` 再跑。`check`、`status`、`stop` 不受限。用完一律 `colab stop`。
 
@@ -1007,8 +1009,8 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 
 1. 方案：Google AI Pro 每月約有 200 個 Colab 運算單元（免費試用期間不發）；或在 Colab 買隨用隨付的單元（100 個約 US$10.49）。單元 90 天後失效，不要一次買太多。
 2. `local_film_setup.py install --tier colab`（硬體不夠時 `install` 會自動選這個）：clone 上游副本，並用 `uv tool install -U google-colab-cli` 安裝 Google 官方的 Colab CLI（Apache-2.0，需要 Python 3.12 以上，uv 會自己準備）。Windows 會再自動執行上游的修補腳本，因為官方 CLI 只支援 macOS／Linux，一啟動就會找不到 `termios`。CLI 更新後要重跑 `install`，修補才會再套上。
-3. 登入：**使用者本人**在終端機執行 `colab usage`，瀏覽器選有方案（或已買單元）的 Google 帳號，把頁面給的授權碼貼回終端機。Agent 不碰這個授權碼。登入後 token 存在 `~/.config/colab-cli/token.json`，`status` 用它判斷有沒有登入。
-4. 確認：`colab check` 會印出 CLI 版本與剩餘單元，不會開機。
+3. 登入：**使用者本人**在終端機執行 `colab usage`。它只印出一條授權網址、不會自己開瀏覽器：把網址貼到瀏覽器（或按住 ⌘ 點網址），選有方案（或已買單元）的 Google 帳號、按允許，再把頁面給的授權碼貼回終端機。Agent 不碰這個授權碼；要幫忙時頂多把同一條網址用預設瀏覽器打開。登入後 token 存在 `~/.config/colab-cli/token.json`，`status` 用它判斷有沒有登入。
+4. 確認：`colab check` 會印出 CLI 版本與剩餘單元，不會開機。顯示 0 單元時先別開機，見〈常見狀況〉。
 
 沒登入時 CLI 會停在等授權碼，Agent 的 shell 會卡住；所以 `colab` 子指令在找不到 token 時直接停下，請使用者先登入。
 
@@ -1060,6 +1062,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 | 偶爾 `Connection was lost` 或等回覆逾時 | 上游會自動重試；長工作本來就在雲端背景跑，再查進度即可 |
 | 回報「Session not found」 | 機器被收回了，重新 `start` |
 | 開機被拒 | 這個帳號開不了該型號，或單元不夠；先 `colab check` |
+| 登入成功但 `colab check` 顯示 0 單元 | 依序確認：登入的是不是訂閱 Google AI 方案的那個帳號；方案是不是還在免費試用（試用期間不發單元）；Google 2026-09-22 宣布 AI 方案附 Colab 權益，會在幾週內陸續開放給支援國家，可能還沒輪到。也可以在 Colab 買隨用隨付單元。單元變多之前不開機 |
 | 中途要停本機＋雲端 | 停掉本機程式後，Colab 上那批還在算，要另外 `colab stop` |
 
 ## 上游檔案在哪
@@ -1874,10 +1877,12 @@ def next_steps(mode: str, tier: dict, upstream: dict, ev: dict, cli: dict | None
         if not cli.get("path"):
             steps.append(f"還沒有 Colab CLI：裝好 uv 後重跑 install，或自己執行 uv tool install {COLAB_PACKAGE}。")
         elif not cli.get("logged_in"):
-            steps.append("Colab CLI 已安裝、還沒登入：請使用者自己在終端機執行 colab usage，"
-                         "瀏覽器選有 Google AI 方案（或已買運算單元）的帳號，把授權碼貼回終端機。Agent 不經手授權碼。")
+            steps.append("Colab CLI 已安裝、還沒登入：請使用者自己在終端機執行 colab usage。它只會印出一條授權網址、"
+                         "不會自己開瀏覽器：把網址貼到瀏覽器，選有 Google AI 方案（或已買運算單元）的帳號、按允許，"
+                         "再把頁面上的授權碼貼回終端機。Agent 不經手授權碼。")
         steps += [
-            "登入後：local_film_setup.py colab check 會顯示餘額（不花單元）。",
+            "登入後：local_film_setup.py colab check 會顯示餘額（不花單元）；是 0 單元就先別開機，"
+            "原因見 references/colab-cloud.md〈常見狀況〉。",
             "第一次開 Colab 跑 H3 前：先讓使用者讀 references/colab-cloud.md 的授權地區說明，"
             "使用者同意後執行 colab-ack --accept-h3-region-risk。",
             "每次開機、跑批次、全雲端做片都要先報花費並取得同意，才加 --yes；用完一定 local_film_setup.py colab stop。",
@@ -2168,8 +2173,8 @@ def cmd_colab(args: argparse.Namespace) -> int:
         return 2
     if not cli["logged_in"]:
         # Without a cached token the CLI waits for a pasted code on stdin: never let an agent hang on it.
-        print("STOP：Colab CLI 還沒登入。請使用者自己在終端機執行 colab usage，"
-              "在瀏覽器選有 Google AI 方案（或運算單元）的帳號，把授權碼貼回終端機。")
+        print("STOP：Colab CLI 還沒登入。請使用者自己在終端機執行 colab usage，把印出的授權網址貼到瀏覽器"
+              "（CLI 不會自己開），選有 Google AI 方案（或運算單元）的帳號、按允許，再把授權碼貼回終端機。")
         return 2
     if sub not in COLAB_FREE:
         cost = COLAB_COST.get(sub, "會開或保持 Colab 機器，依開機時間扣運算單元（G4 每小時約 8.9 單元）")
