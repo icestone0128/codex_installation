@@ -33,6 +33,7 @@
 - 2026-10-11 音樂生成：試做過程與現有方案整理在 `codex_symlink/knowledge/music-generation-options.md`（可用／要先處理／不可用三組）；`MEMORY.md` 協作偏好加一行：要做音樂時先讀這份、列方案讓 Arry 選。
 - 2026-10-11 晚 Python：Homebrew 把預設 `python3` 換成 3.15，`python@3.14` 不再提供 `python3`，導致退回 macOS 內建 3.9（MCP 比對誤報 `codex:config-unreadable`）。已 `brew install python@3.15`，舊 3.14 的套件補裝到 3.15 使用者目錄（`onnxruntime` 尚無 3.15 版本，未裝）；`weekly-update-check.sh` 新增檢查：`python3` 不是 3.12 以上或缺 PyYAML 就報失敗。
 - 2026-10-11 晚 `local-ai-short-film` 升 0.5.0，加入上游第四個 repo `shanshiba-workflow-colab`（`0bd9a71`）：跑不動 H3 的電腦 `install` 自動改裝 Colab 版＋Google Colab CLI（uv）；新子指令 `colab-ack`、`colab`（登入、H3 授權地區、花費 `--yes` 三道關卡）；`video-tool-evaluation` 新增 `gen-colab-ai-film`（60 → 61）；LazyPack Item 50 與 26／27／29／30／51／53 重新內嵌（`02f415c`、`f1d6e12`、`4f97458`）。Arry 的 Mac 已裝好、已登入 Colab CLI（icestone0128），已接受 H3 授權地區風險（`colab-ack` 2026-10-11 20:44）。Google AI Pro（5 TB，付費、非試用）附的 Colab 權益還沒推送到這個帳號：`colab check` 為 0 單元、Google One〈福利〉頁沒有 Colab。Arry 決定等推送，不買隨用隨付、不設提醒。
+- 2026-10-11 晚 新增全域 skill `data-review-bridge`（0.1.0）與 LazyPack Item 54：上游 `mathruffian-dot/colab-qwen-review-bridge`（`7bb8f93`），讓 Colab（或本機 NVIDIA 16GB 以上）上的千問照 yes／no 標準批次審核文字、圖片、影片、錄音，Agent 只看編號與判定（不是影片生成工具）。Arry 的 Mac 已裝：工作資料夾 `~/colab-qwen-review-bridge`（不放 Google Drive），`RESULT reviewer=colab commit=7bb8f93 hook=ok tests=ok cli=ok login=yes`；上游 Claude hook 原本用 `python`、在 Mac 會默默失效，已改 `python3` 並實測會擋。還沒開過 Colab 機器。
 
 ## Next action
 
@@ -52,6 +53,14 @@
 - [ ] 4. `colab smoke --yes`：約 13 分鐘、約 2 單元；結果在副本 `setup/smoke_out_colab/`，除 RTX VSR（Linux 預期跳過）外全部 OK 才往下。
 - [ ] 5. 範本短片〈被狗吃掉的作業〉：`colab film pipeline/template_local chars masters frames --yes` → 人工關卡：給 Arry 看首幀總覽 → `colab film pipeline/template_local voices h3 amb edl music ending cut review --yes` → 人工關卡：給 Arry 看成片（上游實測全程約 54 分鐘、約 8 單元，含安裝）。
 - [ ] 6. `colab stop`，再跑一次 `colab check`，回報剩餘單元與本次實際用量；成片、`review/` 與挑音實際引擎複製到 `100_Todo/projects/colab-test-film/`；實測時間與單元數寫回 Item 50〈作者電腦的安裝結果〉並重新同步 LazyPack。
+
+**審核橋接假資料測試（同樣只用每月免費單元，待 Arry 看到時執行，不設提醒）**——`D` 代表 `{{SYNC_ROOT}}/skills/data-review-bridge/scripts/review_bridge_setup.py`：
+
+- [ ] 1. 照上面的運算單元規則確認三項，記下開機前餘額。預估約 1.5 單元（開機約 6 分鐘＋審核約 3 分鐘）。
+- [ ] 2. `python3 "$D" local make_fake_data`（不含真人資料）。
+- [ ] 3. `python3 "$D" bridge submit --criteria criteria/examples/text_personal_data.json --criteria criteria/examples/image_publish_check.json --criteria criteria/examples/video_publish_check.json --criteria criteria/examples/audio_personal_data.json --yes`（Arry 同意花費後才加 `--yes`）。
+- [ ] 4. `python3 "$D" local score_fake <run_id>`：判定全部符合預期答案才算過。
+- [ ] 5. `python3 "$D" bridge stop`，再 `bridge check` 回報剩餘單元與實際用量；結果寫回 Item 54〈作者電腦的安裝結果〉並重新同步 LazyPack。
 
 其餘沒有立即待辦。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 

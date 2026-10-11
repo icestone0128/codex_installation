@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-11 更新（二）：新增 [[54-Data-Review-Bridge-Skill-安裝]]。把一個私密資料審核橋接工具包成三 Agent 共用的 `data-review-bridge`：AI Agent 幫忙批次審核文字、表格、圖片、影片、錄音，但讀不到資料；判斷由開源模型千問在本機（NVIDIA 16GB 以上）或 Google Colab 上做，Agent 只寫審核標準、搬運資料、轉交編號與判定。安裝時拒絕把工作資料夾放在雲端同步資料夾，修好上游 Claude Code hook 在 macOS／Linux 不生效的問題並實測，開 Colab 或上傳資料前要使用者同意（`--yes`）。
+
 2026-10-11 更新：[[50-Local-AI-Short-Film-Skill-安裝]] 加入上游第四個 repo「Google Colab 雲端版」。電腦跑不動 MiniMax H3（Mac、一般筆電、小顯卡）時，`install` 自動改裝 Colab 版：clone 副本並用 uv 裝 Google 官方的 Colab CLI；之後用 `local_film_setup.py colab` 把 H3 或整支片送到 Colab 的 G4 顯卡跑。腳本加了三道關卡：沒登入就停（登入由使用者本人在終端機做）、使用者沒確認 H3 授權地區風險就停（Colab G4 機房實測都在美國或歐盟，屬 H3 授權排除地區）、會花運算單元的指令沒有 `--yes` 就停。共用 `video-tool-evaluation` 新增 `gen-colab-ai-film`（route 60 → 61），Items 26、27、29、30、51、53 的內嵌同步更新。
 
 2026-10-10 更新（三）：新增 [[53-Media-Asset-Kit-Skill-安裝]]。把做影片與聲音常用的五個元件包成三 Agent 共用的 `media-asset-kit`（影音素材工具箱）：CC0 音效庫、人聲／伴奏分離、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender，沒有 NVIDIA 顯卡的電腦也能用。共用 `video-tool-evaluation` 新增五個 route，影片規劃的評估項目由 55 個變成 60 個；Item 50 的參考副本電腦改指向這裡的雲端 H3。
@@ -163,6 +165,7 @@
 51. [[51-Code-Animation-Video-Skill-安裝]]
 52. [[52-AI-Level-Check-Skill-安裝]]
 53. [[53-Media-Asset-Kit-Skill-安裝]]
+54. [[54-Data-Review-Bridge-Skill-安裝]]
 
 ## 全域 Skills 安裝總表
 
@@ -218,6 +221,7 @@
 51：code-animation-video；用 SVG／Canvas／HTML 時間軸做會動的動畫影片或歌詞 MV，自主完成並自我檢查。含量音檔、本機逐字聽寫、逐句歌詞時間表（文字只用原稿）、原創配樂、試片、不上傳的畫面預覽與成品量測七支腳本，以及可直接渲染的 HyperFrames 起始專案；共用 `video-tool-evaluation` 新增 `route-code-animation`
 52：ai-level-check；讀本機真實的 AI 對話紀錄（Claude Code、Codex、AntiGravity），產出有證據、可追溯的 AI 使用能力報告。含第 0 步隱私同意閘門、collect.py 跨 Agent 紀錄掃描、LV0–LV5 使用等級判準、四項系統驗證、16 型人物誌（風格不是分數）與 report-skeleton.html 單檔 HTML 報告交付
 53：media-asset-kit；影音素材工具箱，一支安裝腳本裝五個元件到每台機器的 `MEDIA_KIT_HOME`：58 個 CC0 真實錄音音效、BS-RoFormer 人聲／伴奏分離、BreezyVoice 台灣腔配音（Mac 用 CPU）、Blender，加上 MiniMax H3 雲端影片（先估價、使用者同意才送出）；`video-tool-evaluation` 新增五個 route
+54：data-review-bridge；私密資料審核橋接，讓 Colab 或本機的千問（Qwen3.8-27B＋Qwen3-ASR）照 yes／no 審核標準審文字、圖片、影片、錄音，Agent 只看得到編號與判定。安裝腳本 clone 上游工作資料夾到本機（拒絕雲端同步資料夾）、建 venv、修正並實測 Claude Code 防讀取 hook、需要時裝 Colab CLI、跑上游離線測試；文字改寫自 CC BY-NC 4.0 上游，非商業使用
 ```
 
 Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人身份與記憶路由，`voice-coach`、`waki-brain`、`productivity-coach` 含私人課程或購課內容。它們只存在私人 `{{SYNC_ROOT}}/skills` 與 Obsidian 全域索引；Item 39 只提供安裝／驗證橋接，不提供可重建 corpus。這是隱私與內容權利邊界，不是 Agent 相容性限制。
@@ -300,7 +304,8 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 44 | `code-animation-video` | [[51-Code-Animation-Video-Skill-安裝]] | 可直接安裝；需要 Node.js 22 以上與 FFmpeg。給主題就自主做完動畫影片或歌詞 MV：先量音檔、逐句時間表只用原稿文字、先試片再全片，`check_render.py` 量測驗收；不用 `hyperframes init`，畫面預覽一律走不上傳的 `preview_frames.py` |
 | 45 | `ai-level-check` | [[52-AI-Level-Check-Skill-安裝]] | 可直接安裝；只用 Python 3 標準庫。掃描本機對話紀錄，人打的字與自動化分開，依真實證據定級 LV0–LV5、系統驗證與 16 型人物誌，產出單檔可攜 HTML 報告書 |
 | 46 | `media-asset-kit` | [[53-Media-Asset-Kit-Skill-安裝]] | 可直接安裝 skill；`media_kit.py install` 依元件安裝到 `MEDIA_KIT_HOME`，每個元件先檢查硬碟、下載可續傳並驗證；MiniMax 需要使用者自己的付費金鑰，送出前一定先估價 |
-| 47 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
+| 47 | `data-review-bridge` | [[54-Data-Review-Bridge-Skill-安裝]] | 可直接安裝 skill；`review_bridge_setup.py install` 把上游工作資料夾 clone 到本機（不能在雲端同步資料夾）、建 venv、修正並實測防讀取 hook、跑上游離線測試；本機有 NVIDIA 16GB 以上可自己起審核伺服器，否則用 uv 裝 Google Colab CLI，由使用者本人登入、同意每次花費與資料去向後才在 Colab G4 上審核；外部依賴：ffmpeg、Colab 運算單元（用 Colab 時） |
+| 48 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
 
 ## 共用前置條件
 

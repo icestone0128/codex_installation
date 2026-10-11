@@ -327,6 +327,7 @@ SECTIONS = {
     "53-Media-Asset-Kit-Skill-安裝.md": [
         "video-tool-evaluation", "media-asset-kit",
     ],
+    "54-Data-Review-Bridge-Skill-安裝.md": ["data-review-bridge"],
 }
 
 SINGLE_BLOCKS = {
