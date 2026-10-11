@@ -31,10 +31,21 @@
 - 2026-10-11 `code-animation-video` 升 0.2.0：沒有歌時改引導使用者在 Suno 網頁手動做歌（Suno 沒有官方 API，不接非官方 API），Item 51 重新內嵌。ElevenLabs：Arry 已替金鑰加開 Music Generation 與 User Read，但免費方案的音樂 API 回 402（需付費方案），兩次試做都未扣額度（0／10,000）。
 
 - 2026-10-11 音樂生成：試做過程與現有方案整理在 `codex_symlink/knowledge/music-generation-options.md`（可用／要先處理／不可用三組）；`MEMORY.md` 協作偏好加一行：要做音樂時先讀這份、列方案讓 Arry 選。
+- 2026-10-11 晚 Python：Homebrew 把預設 `python3` 換成 3.15，`python@3.14` 不再提供 `python3`，導致退回 macOS 內建 3.9（MCP 比對誤報 `codex:config-unreadable`）。已 `brew install python@3.15`，舊 3.14 的套件補裝到 3.15 使用者目錄（`onnxruntime` 尚無 3.15 版本，未裝）；`weekly-update-check.sh` 新增檢查：`python3` 不是 3.12 以上或缺 PyYAML 就報失敗。
+- 2026-10-11 晚 `local-ai-short-film` 升 0.5.0，加入上游第四個 repo `shanshiba-workflow-colab`（`0bd9a71`）：跑不動 H3 的電腦 `install` 自動改裝 Colab 版＋Google Colab CLI（uv）；新子指令 `colab-ack`、`colab`（登入、H3 授權地區、花費 `--yes` 三道關卡）；`video-tool-evaluation` 新增 `gen-colab-ai-film`（60 → 61）；LazyPack Item 50 與 26／27／29／30／51／53 重新內嵌（`02f415c`、`f1d6e12`、`4f97458`）。Arry 的 Mac 已裝好、已登入 Colab CLI（icestone0128），已接受 H3 授權地區風險（`colab-ack` 2026-10-11 20:44）。Google AI Pro（5 TB，付費、非試用）附的 Colab 權益還沒推送到這個帳號：`colab check` 為 0 單元、Google One〈福利〉頁沒有 Colab。Arry 決定等推送，不買隨用隨付、不設提醒。
 
 ## Next action
 
-沒有立即待辦。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
+**Colab 測試短片（待 Arry 看到時執行，不設提醒）**——每一步會花單元的都先報花費、Arry 同意才加 `--yes`；全部指令都經 `local_film_setup.py`（以下簡寫 `S`）：
+
+- [ ] 1. `python3 "$S" colab check`：有運算單元才往下（Google One〈福利〉頁出現 Colab 也是訊號）。還是 0 就停。
+- [ ] 2. 在本專案建 `100_Todo/projects/colab-test-film/`，寫 `TOOL_EVALUATION.md`（`gen-colab-ai-film` 選用、`gen-local-ai-film` unavailable），通過 `validate_tool_evaluation.py`；成片等大檔先加進 `.gitignore`。
+- [ ] 3. `colab start --yes`：完整安裝，約 10.5 分鐘、約 1.5 單元。
+- [ ] 4. `colab smoke --yes`：約 13 分鐘、約 2 單元；結果在副本 `setup/smoke_out_colab/`，除 RTX VSR（Linux 預期跳過）外全部 OK 才往下。
+- [ ] 5. 範本短片〈被狗吃掉的作業〉：`colab film pipeline/template_local chars masters frames --yes` → 人工關卡：給 Arry 看首幀總覽 → `colab film pipeline/template_local voices h3 amb edl music ending cut review --yes` → 人工關卡：給 Arry 看成片（上游實測全程約 54 分鐘、約 8 單元，含安裝）。
+- [ ] 6. `colab stop`，回報剩餘單元；成片、`review/` 與挑音實際引擎複製到 `100_Todo/projects/colab-test-film/`；實測時間與單元數寫回 Item 50〈作者電腦的安裝結果〉並重新同步 LazyPack。
+
+其餘沒有立即待辦。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
 ## Blockers
 
@@ -42,6 +53,7 @@
 
 ## Last verified
 
+2026-10-11 20:45 CST，Claude（Opus 5.5）：`python3` 3.15.0、`import yaml, tomllib, numpy, cv2` OK，MCP parity 三項 none；`local-ai-short-film` quick_validate／envelope VALID、相容性稽核 0、改寫比對 0 段達 40 字、`validate_tool_evaluation.py` 61/61；Mac 實裝 `RESULT mode=colab tier=colab commit=0bd9a71 cli=ok login=no`，之後 Arry 登入成功、`colab check` 0 單元、`colab-ack` 已記錄；`sync-lazypack-embeds.py` 46 identical／0 to change、knowledge 內嵌 11 identical、0 version pin；Item 50 隔離安裝 14 檔逐位元組一致並實跑得到相同 RESULT；懶人包與 Arry 助手鏡像 `diff -qr` 一致；`main` 與 `origin/main` 同步（`4f97458`）。尚未更新 Obsidian 專案駕駛艙（收工時做）。前一輪：
 2026-10-11 00:35 CST，Claude（Opus 5.5）收工：ElevenLabs 金鑰權限已開，免費方案音樂 API 回 402、額度 0／10,000 未動；`code-animation-video` 0.2.0 quick_validate／envelope VALID、相容性 0、與課程比對 0 段達 40 字；`sync-lazypack-embeds.py` 0 to change、0 version pin；`MEMORY.md` 只多一行（與備份 diff 確認）。前一輪：
 2026-10-10 21:10 CST，Claude（Opus 5.5）：`media-asset-kit` `quick_validate`／envelope VALID、相容性稽核 0、改寫比對 0 段達 40 字；`media_kit.py status` 四元件已安裝；人聲分離 15 秒片段 overlap 8／2 為 303／77 秒、兩軌相加與原曲誤差 -72dB；BreezyVoice 試念 4.23 秒（合成 319 秒），Groq 聽寫一字不差；`minimax_h3.py` 離線測試（估價、`--yes` 關卡、參數檢查、預算上限、鏡頭規格兩種模式）通過，未實際呼叫付費 API；下載函式的雜湊不符／續傳／重跑測試通過；`validate_tool_evaluation.py` 60/60；`sync-lazypack-embeds.py` 46 identical／0 to change、0 version pin、knowledge 內嵌 11 identical；Item 53 隔離安裝與主版本一致（`verify-lazypack-embeds` 7＋5 IDENTICAL）；懶人包鏡像 `diff -qr` 一致。新對話驗收（只讀 skill 的新 Agent）三題照規則處理、H3 停在估價未送出，依回報修正六處後重新驗證、重新同步（46 identical／0 to change、0 version pin）。途中 `.git/index` 消失，以 `git reset`（非 --hard）從 HEAD 重建，狀態正常。前一輪：
 2026-10-10 19:05 CST，Claude（Opus 5.5）收工：chezmoi 收工 checkpoint clean、`add` 不需要、parity 三項 none；`MEMORY.md` ≈ 1,348 tokens、clean；Arry 助手鏡像 `diff -qr` 通過；`sync-lazypack-embeds.py` 45 identical／0 to change、`lazypack-knowledge-embeds.py` 11 identical、0 version pin；懶人包鏡像 `diff -qr` 一致；本次發現經 Arry 決定不寫入記憶；`main` 與 `origin/main` 同步。前一輪：
