@@ -430,6 +430,17 @@ description: "Use when planning, creating or revising presentations: critique, s
 
 Use this skill to analyze, plan, create, and revise presentations. When the task involves NotebookLM, treat YAML as a design specification file that tells NotebookLM how to generate the deck's visual style and page-by-page structure.
 
+## Optional Company Presentation Workflow
+
+For an explicit company-presentation request or a user-selected corporate preset,
+check `{{SYNC_ROOT}}/workflows/company-presentation/WORKFLOW.md` when that private
+user-owned file is available. Apply its source gathering, approval gates and
+company profile only to that task. Keep this skill's general presentation method
+intact. Do not apply the company colors, typography, layouts or illustration
+preferences to ordinary presentations. If the private workflow is absent, use
+this skill normally and ask only for necessary brand inputs. Portable skill
+copies carry this lookup mechanism, never the private workflow or style library.
+
 ## Source Method
 
 This skill is based on the user's Word document: `用 YAML 精準控制 NotebookLM 的簡報風格.docx`.

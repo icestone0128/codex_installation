@@ -2,6 +2,8 @@
 
 ## Current state
 
+- 2026-10-15：presentation-workflow 僅新增可選公司 workflow 入口，通用方法保留；Item 07 已與共享技能主版本一致。公司專用流程與 Style 101 位於私人 trivial_matters_of_work repo 的 `200_Reference/workflows/company-presentation/`，不內嵌 LazyPack。
+
 - LazyPack 已全面移除寫死的軟體版本：安裝器一律在安裝當下取最新版（npm `@latest`、pip／uv 不鎖版本並加 `--upgrade`、GitHub release 查最新版並用 release 公布的 SHA-256 驗證、git 來源追蹤上游預設分支）。四類例外（Python 相容上限、範本 CDN 網址、最低需求、上游審查 commit）寫在 `AGENTS.md`，由新增的 `200_Reference/scripts/check-lazypack-version-pins.py` 把關，`shutdown-sync` 第 5 步已納入。目前 0 個寫死版本（舊版測得 79 處）。
 - 本機工具全部升到當下最新：Homebrew 70 個 formula 加 codex、macwhisper；npm 的 gemini-cli、netlify-cli、npm、wrangler；Node 25→26、npm 11→12、FFmpeg 8→9 三個大版本；Python 3.14.7 與 uv 管理的 3.12.14；chezmoi、Claude Code CLI、Codex CLI、Obsidian 安裝程式 1.13.7。
 - `heptabase-cli` skill 依上游 `heptameta/heptabase-cli-skills`（MIT，commit `0716461`）升到 CLI 相容範圍 `0.6.x`，新增 4 份 references 與 LICENSE，保留本機的中文 description、AI Tutor 章節與 `local-file add` recipe。
@@ -72,6 +74,8 @@
 沒有技術阻塞。
 
 ## Last verified
+
+2026-10-15，Codex：公司簡報入口同步 47 identical／0 to change，knowledge 11 identical／0 to change，0 version pin；本輪提交限本 HANDOFF 與 Item 07。實查 icestone0128/codex_installation 為 Private，main／origin/main 於提交前同步。
 
 2026-10-12 06:45 CST，Claude（Opus 5.5）收工：chezmoi 收工 checkpoint clean、`add` 不需要、parity 三項 none；`MEMORY.md` ≈ 1,424 tokens、clean；本次發現經 Arry 決定不寫入記憶；Arry 助手鏡像 `diff -qr` 通過；`sync-lazypack-embeds.py` 47 identical／0 to change、knowledge 內嵌 11 identical、0 version pin；懶人包鏡像 `diff -qr` 一致；沙盒裡的未歸檔產物是本次與前一輪的驗證暫存（假 CLI、上游副本、隔離安裝），不保留。前一輪：
 2026-10-12 06:40 CST，Claude（Opus 5.5）：假 `colab` 指令重測 Item 50 十種、Item 54 九種寫法，關卡全部正確且沒呼叫假 CLI；加強 hook 自我測試 55/55（Python 3.15 與 3.9）；暫存工作資料夾放假資料，無頭 Claude Code 六種讀法全擋、輸出沒有假資料；Codex 加 `--dangerously-bypass-hook-trust` 後擋下 `git status --ignored`；遮蔽實測把假檔名換成 `<已遮蔽>`；上游更新審閱用本機模擬分支測過；兩個 skill quick_validate／envelope VALID、相容性稽核 0、改寫比對 0 段達 40 字（`criteria-guide.md` 12 字切段重疊 41.1% → 14.4%）；`sync-lazypack-embeds.py` 47 identical／0 to change、Item 50 IDENTICAL=9、Item 54 IDENTICAL=7、knowledge 內嵌 11 identical、0 version pin；懶人包與 Arry 助手鏡像 `diff -qr` 一致；Arry 的 Mac 重裝 Item 54 得到 `RESULT reviewer=colab commit=7bb8f93 hook=ok tests=ok cli=ok login=yes`。前一輪：
