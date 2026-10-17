@@ -941,6 +941,7 @@ When more detail is needed:
 - Read `references/global-settings-spec.md` before converting a cross-agent global settings guide, voice reply rule, speech-input assumption, or dotfiles/chezmoi AI config policy into this setup.
 - Read `references/source-adaptation.md` when you need to understand how external assistant setup material was converted into shared packages and native adapters.
 - Read `references/agent-execution-compatibility.md` before adding or reviewing an Agent-specific connector, plugin, MCP, image tool, sandbox, model, or script branch.
+- Read `references/shared-agent-helpers.md` when the user wants the device-and-time hook (`scripts/agent-context-hook.py`), a quota monitor across the three agents, or to steer an agent from a phone.
 - Run `python3 scripts/audit-agent-compatibility.py --root <path> [...]` to catch exclusionary or single-agent-default wording before syncing LazyPack and Obsidian mirrors.
 - Run `scripts/bootstrap-agent-sync.sh --help` before a real first-install/bootstrap execution. Always audit with `--dry-run` before `--apply`.
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_SKILL_MD_0E95F5A366
@@ -2088,6 +2089,57 @@ For an audit-only request, do not edit files. For an implementation request, app
 This audit and the deterministic chezmoi bootstrap belong inside LazyPack Item 16 because they manage machine portability and agent adapters. Project creation, `HANDOFF.md`, startup, and shutdown remain in Item 10.
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_MULTI_AGENT_COMPATIBILITY_MD_8767475F57
 
+# cross-device-sync/references/shared-agent-helpers.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/references/shared-agent-helpers.md")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/references/shared-agent-helpers.md" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_SHARED_AGENT_HELPERS_MD_3959F9AF6C'
+# Shared Agent Helpers
+
+Three optional helpers for running Codex, Claude and AntiGravity side by side. The sync workflow does not depend on any of them; install the ones the user asks for.
+
+Formats below were checked on 2026-10-17 against Claude Code 2.1.287, Codex CLI 0.162.1 with the Codex hooks documentation, the hooks documentation bundled in AntiGravity's language server, OpenUsage 0.7.12 and the ChatGPT remote-connections documentation. Re-check before relying on a detail after an app update.
+
+## 1. Device and time on every prompt
+
+The host app gives the model the date at most. It does not tell it the time or which of several machines it is on, so the model guesses paths, installed tools and what "today" means. `scripts/agent-context-hook.py` adds one line before each turn:
+
+```text
+目前裝置：<ComputerName>｜2026-10-17（六）11:20 UTC+08:00
+```
+
+The name comes from `$AGENT_DEVICE_NAME`, else the macOS ComputerName, else `%COMPUTERNAME%`, else the hostname. Set `AGENT_DEVICE_NAME` when two machines share a name.
+
+Agent execution notes:
+
+- Shared steps: `python3 scripts/agent-context-hook.py install --agent all` shows what would change; add `--apply` to write (each config is backed up next to itself as `<name>.bak.<timestamp>`); `status` lists where it is registered and prints a sample line; `uninstall --agent <name> --apply` removes it. The registered command reaches the script through that agent's own skills entrypoint, so no machine-specific path is stored.
+- Codex adapter: `~/.codex/hooks.json`, event `UserPromptSubmit`, output `hookSpecificOutput.additionalContext`. Codex skips any new or edited hook until the user opens `/hooks` in Codex and trusts it; trust again after the hook definition changes.
+- Claude adapter: `~/.claude/settings.json`, event `UserPromptSubmit`, same output shape. Sessions started after the install pick it up.
+- AntiGravity adapter: `~/.gemini/config/hooks.json` (the global customization root, next to `skills/` and `mcp_config.json`), named hook `agent-context` on `PreInvocation`, output `injectSteps[].ephemeralMessage`. `PreInvocation` fires before every model call, and an ephemeral message is dropped after the turn, so repeated calls do not pile up. Restart AntiGravity after installing.
+- Fallback: where hooks are unavailable, the agent runs `date` and reads the machine name itself whenever time or device matters.
+- Verification: in a new session, ask the agent to quote the line that starts with 「目前裝置：」 word for word.
+- Windows: the installer writes `py -3 "%USERPROFILE%\…"`; this branch has not been run on Windows yet.
+
+## 2. Remaining quota across agents (macOS)
+
+OpenUsage (`robinebers/openusage`, MIT, signed and notarized) is a menu-bar app that shows session and weekly limits with reset times for Claude, Codex, AntiGravity and other providers. It needs macOS 15 or later.
+
+- Install: `brew install --cask openusage`, or the DMG from its releases page. It updates itself in place.
+- What it touches: it reuses credentials the agents already keep (keychain, auth files). For Claude Desktop it asks macOS once for read access to the `Claude Safe Storage` keychain item.
+- What it sends: an anonymous daily activity ping and crash reports, always. Extra anonymous analytics are on by default; the user turns them off in Settings → Privacy → Help Make OpenUsage Better.
+- Local endpoint: while the app runs it serves usage numbers, never credentials, at `http://127.0.0.1:6736/v1/limits`. Web pages open in a browser can read that address too.
+- How an agent reads quota: `curl -s http://127.0.0.1:6736/v1/limits` returns JSON with `providers[]` (`id`, `plan`, `resources`, `stale`). Prefer this to the bundled CLI (`/Applications/OpenUsage.app/Contents/Helpers/openusage <provider>`), which reads credentials itself and can sit waiting on a macOS keychain prompt. Putting the CLI on `PATH` (Settings → Command Line → Install…) needs an administrator prompt, so the user does it.
+- Use: check the remaining window before a long or costly run; when one agent is close to its limit, write `HANDOFF.md` and continue in another agent.
+- Codex, Claude and AntiGravity adapters: identical, the same `curl` call from the terminal. Fallback on Windows or Linux: each vendor's own usage page.
+
+## 3. Steering from a phone
+
+The phone only sends prompts and approvals. Files, MCP servers, credentials and sandbox rules stay on the computer, which must stay awake and online.
+
+- Claude adapter: Claude Code Remote Control. In the desktop app, Settings → "Connect new sessions to Remote Control" connects every new local session (a single session also has its own Remote Control switch). In a terminal session use `/remote-control` (alias `/rc`). To let the phone start new sessions, run `claude remote-control --name "<name>"` (alias `claude rc`) in a terminal tab inside the project folder and leave it open; `--permission-mode` sets the mode for sessions it starts. The terminal setting `remoteControlAtStartup` connects every CLI session. On the phone, open the Claude app → Code, or claude.ai/code.
+- Codex adapter: on the computer, open the ChatGPT desktop app's Settings, go to Connections, pick "Control this Mac or PC" and press Set up; then scan the QR code it shows with the ChatGPT mobile app. The computer then appears under Codex (older apps: Remote). Setup cannot start from the Codex CLI. Signing out of ChatGPT turns Remote Control off but keeps the pairing; turn it on again after signing back in.
+- AntiGravity adapter: reach the same computer through the Claude or Codex route above and hand the task over with `HANDOFF.md`, or continue on another machine through the GitHub and `HANDOFF.md` workflow.
+- Verification: start a short read-only task from the phone and confirm it runs in the expected folder on the computer.
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_SHARED_AGENT_HELPERS_MD_3959F9AF6C
+
 # cross-device-sync/references/source-adaptation.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/references/source-adaptation.md")"
 cat > "{{SYNC_ROOT}}/skills/cross-device-sync/references/source-adaptation.md" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40'
@@ -2267,6 +2319,234 @@ Integrated from `mathruffian-dot/cross-device-agent-skills` at the architectural
 
 Do not copy the upstream lowercase paths, `git add .`, Claude-only home assumptions, or commit/push behavior literally.
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40
+
+# cross-device-sync/scripts/agent-context-hook.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/agent-context-hook.py")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/agent-context-hook.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_SCRIPTS_AGENT_CONTEXT_HOOK_PY_C8A93766F0'
+#!/usr/bin/env python3
+"""Tell the model which device it runs on and the current local time, on every prompt.
+
+Models only know the date the host app puts in the system prompt, and nothing about
+which of several machines they are on. This hook adds one short line before each
+model turn:
+
+    目前裝置：Arry's MacBook Air｜2026-10-17（六）11:20 UTC+08:00
+
+Subcommands:
+  emit       print the line in the hook output format of one agent (reads stdin, ignores it)
+  install    register the hook in an agent's user-level hook config (dry-run unless --apply)
+  uninstall  remove it again (dry-run unless --apply)
+  status     show where the hook is registered and print a sample line
+
+Agent adapters:
+  claude       ~/.claude/settings.json      hooks.UserPromptSubmit, hookSpecificOutput.additionalContext
+  codex        ~/.codex/hooks.json          hooks.UserPromptSubmit, same output shape; Codex runs it only
+                                            after the user trusts it in `/hooks`
+  antigravity  ~/.gemini/config/hooks.json  named hook with PreInvocation, injectSteps.ephemeralMessage
+                                            (dropped after the turn, so nothing piles up)
+
+Device name: $AGENT_DEVICE_NAME, else the macOS ComputerName, else %COMPUTERNAME%, else hostname.
+Standard library only and Python 3.9 compatible, because hooks run with /usr/bin/python3 on macOS.
+--apply backs up each config file next to itself as <name>.bak.<YYYYmmdd-HHMMSS> before writing.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+MARKER = "agent-context-hook.py"
+AG_HOOK_NAME = "agent-context"
+WEEKDAYS = "一二三四五六日"
+
+CONFIGS = {
+    "claude": HOME / ".claude" / "settings.json",
+    "codex": Path(os.environ.get("CODEX_HOME", HOME / ".codex")) / "hooks.json",
+    "antigravity": HOME / ".gemini" / "config" / "hooks.json",
+}
+# Each agent calls the script through its own skills entrypoint, so the command
+# carries no machine-specific path and keeps working after chezmoi rebuilds the links.
+SCRIPT_VIA = {
+    "claude": "$HOME/.claude/skills/cross-device-sync/scripts/agent-context-hook.py",
+    "codex": "$HOME/.codex/skills/cross-device-sync/scripts/agent-context-hook.py",
+    "antigravity": "$HOME/.gemini/config/skills/cross-device-sync/scripts/agent-context-hook.py",
+}
+
+
+def device_name() -> str:
+    name = os.environ.get("AGENT_DEVICE_NAME", "").strip()
+    if name:
+        return name
+    if sys.platform == "darwin":
+        try:
+            out = subprocess.run(["scutil", "--get", "ComputerName"], capture_output=True,
+                                 text=True, timeout=2).stdout.strip()
+            if out:
+                return out
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return os.environ.get("COMPUTERNAME", "").strip() or socket.gethostname()
+
+
+def context_line(now: dt.datetime | None = None) -> str:
+    now = now or dt.datetime.now().astimezone()
+    offset = now.strftime("%z")
+    tz = f"UTC{offset[:3]}:{offset[3:]}" if offset else "local time"
+    return (f"目前裝置：{device_name()}｜{now:%Y-%m-%d}（{WEEKDAYS[now.weekday()]}）"
+            f"{now:%H:%M} {tz}")
+
+
+def emit(agent: str) -> int:
+    try:  # the payload is not needed; drain it so the agent never blocks on a full pipe
+        sys.stdin.read()
+    except (OSError, ValueError):
+        pass
+    line = context_line()
+    if agent == "antigravity":
+        out = {"injectSteps": [{"ephemeralMessage": line}]}
+    else:
+        out = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": line}}
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
+def hook_command(agent: str) -> str:
+    if os.name == "nt":  # untested adapter: py launcher plus the same entrypoint layout
+        script = SCRIPT_VIA[agent].replace("$HOME", "%USERPROFILE%")
+        return f'py -3 "{script}" emit --agent {agent}'
+    return f'/usr/bin/python3 "{SCRIPT_VIA[agent]}" emit --agent {agent}'
+
+
+def load(path: Path) -> dict:
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise SystemExit(f"STOP {path} is not valid JSON ({exc}); fix it before installing")
+    if not isinstance(data, dict):
+        raise SystemExit(f"STOP {path} is not a JSON object")
+    return data
+
+
+def ours(handler: dict) -> bool:
+    return MARKER in str(handler.get("command", ""))
+
+
+def is_installed(agent: str, data: dict) -> bool:
+    if agent == "antigravity":
+        return any(ours(h) for h in (data.get(AG_HOOK_NAME) or {}).get("PreInvocation", []) or [])
+    groups = (data.get("hooks") or {}).get("UserPromptSubmit", []) or []
+    return any(ours(h) for g in groups for h in (g.get("hooks") or []))
+
+
+def with_hook(agent: str, data: dict) -> dict:
+    data = json.loads(json.dumps(data))
+    handler = {"type": "command", "command": hook_command(agent), "timeout": 5}
+    if agent == "antigravity":
+        data[AG_HOOK_NAME] = {"PreInvocation": [handler]}
+        return data
+    groups = data.setdefault("hooks", {}).setdefault("UserPromptSubmit", [])
+    groups.append({"hooks": [handler]})
+    return data
+
+
+def without_hook(agent: str, data: dict) -> dict:
+    data = json.loads(json.dumps(data))
+    if agent == "antigravity":
+        data.pop(AG_HOOK_NAME, None)
+        return data
+    hooks = data.get("hooks") or {}
+    kept = []
+    for group in hooks.get("UserPromptSubmit", []) or []:
+        handlers = [h for h in group.get("hooks") or [] if not ours(h)]
+        if handlers:
+            kept.append({**group, "hooks": handlers})
+    if kept:
+        hooks["UserPromptSubmit"] = kept
+    else:
+        hooks.pop("UserPromptSubmit", None)
+    if "hooks" in data and not hooks:
+        data.pop("hooks")
+    return data
+
+
+def write(path: Path, data: dict) -> str:
+    backup = ""
+    if path.is_file():
+        stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+        backup = str(path.with_name(f"{path.name}.bak.{stamp}"))
+        shutil.copy2(path, backup)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return backup
+
+
+def change(agents: list[str], apply: bool, adding: bool) -> int:
+    for agent in agents:
+        path = CONFIGS[agent]
+        data = load(path)
+        present = is_installed(agent, data)
+        if adding and present:
+            print(f"{agent}: already installed in {path}")
+            continue
+        if not adding and not present:
+            print(f"{agent}: not installed in {path}")
+            continue
+        new = with_hook(agent, data) if adding else without_hook(agent, data)
+        verb, done = ("install", "installed") if adding else ("remove", "removed")
+        if not apply:
+            print(f"{agent}: would {verb} in {path} (dry-run; add --apply)")
+            continue
+        backup = write(path, new)
+        print(f"{agent}: {done} in {path}" + (f" (backup {backup})" if backup else ""))
+        if adding and agent == "codex":
+            print("  codex: open Codex and run /hooks to review and trust it; until then Codex skips it")
+    return 0
+
+
+def status() -> int:
+    for agent, path in CONFIGS.items():
+        try:
+            state = "installed" if is_installed(agent, load(path)) else "not installed"
+        except SystemExit as exc:
+            state = str(exc)
+        print(f"{agent}: {state} ({path})")
+    print(f"sample: {context_line()}")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("emit")
+    p.add_argument("--agent", required=True, choices=sorted(CONFIGS))
+    for name in ("install", "uninstall"):
+        p = sub.add_parser(name)
+        p.add_argument("--agent", required=True, choices=sorted(CONFIGS) + ["all"])
+        p.add_argument("--apply", action="store_true")
+    sub.add_parser("status")
+    args = ap.parse_args()
+    if args.cmd == "emit":
+        return emit(args.agent)
+    if args.cmd == "status":
+        return status()
+    agents = sorted(CONFIGS) if args.agent == "all" else [args.agent]
+    return change(agents, args.apply, adding=args.cmd == "install")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_SCRIPTS_AGENT_CONTEXT_HOOK_PY_C8A93766F0
 
 # cross-device-sync/scripts/apply-agent-guardrails.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/apply-agent-guardrails.py")"
