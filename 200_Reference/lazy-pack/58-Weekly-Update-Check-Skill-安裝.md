@@ -134,7 +134,7 @@ metadata:
 
 ## 跑完之後怎麼讀報告
 
-腳本最後一行印出報告路徑，結束碼 0 代表全部成功、1 代表至少一步失敗、2 代表參數或設定檔有問題。報告旁邊有各步驟的 log（`.brew.log`、`.npm.log`、`.uv.log`、`.installers.log`、`.checks.log`），出錯時才需要細看。
+腳本最後一行印出報告路徑，結束碼 0 代表全部成功、1 代表至少一步失敗（或另一次執行還佔著鎖）、2 代表參數或設定檔有問題；設定檔有語法錯誤時會指出行號並且什麼都不執行，免得錯誤之後的安裝器與檢查被默默跳過。報告旁邊有各步驟的 log（`.brew.log`、`.npm.log`、`.uv.log`、`.installers.log`、`.checks.log`），出錯時才需要細看。
 
 Agent 讀完報告後要做的事：
 
@@ -146,7 +146,7 @@ Agent 讀完報告後要做的事：
 ## 停止條件
 
 - 腳本要求 `sudo`、密碼或互動確認：停下來請使用者自己處理，不要想辦法繞過。
-- 同一時間已有另一次執行（報告資料夾裡有 `.lock`）：不要刪鎖硬跑，先確認上一次是否還在進行。
+- 同一時間已有另一次執行（報告資料夾裡有 `.lock`，腳本回 1 並說明）：不要刪鎖硬跑。先看最新的報告與 `ps` 確認上一次是否還在進行；確定沒有在跑（例如當機或重開機後留下的）才請使用者自己移除那個空資料夾。
 - `python3` 變成系統內建版或缺少模組：只回報，不自動修，請使用者決定。
 - 升級後某個關鍵服務起不來：回報為阻塞問題，不要自行降版。
 
@@ -305,7 +305,8 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md" <<'AGE
 ## 驗證
 
 - 排程跑完後，報告資料夾裡有新的 `*-apply.md`，最後一行寫著失敗與警告數。
-- 沒有殘留的 `.lock`（腳本結束時會自動移除）。
+- 沒有殘留的 `.lock`（腳本結束時會自動移除）。如果排程回報「Another run holds …/.lock」，代表上一次還在跑或曾異常中斷：不要自動刪鎖，回報給使用者。
+- 結束碼 2 代表參數或設定檔有問題（包括語法錯誤），這時什麼都沒執行，要當成阻塞問題回報。
 - 回報內容符合 SKILL.md 的四區格式。
 AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_REFERENCES_SCHEDULING_MD_D5270E7B0E
 
@@ -352,8 +353,10 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) MODE="dry-run" ;;
     --apply) MODE="apply" ;;
-    --config) CONFIG="${2:?--config requires a file}"; shift ;;
-    --report-dir) REPORT_DIR_ARG="${2:?--report-dir requires a path}"; shift ;;
+    --config|--report-dir)
+      if [ $# -lt 2 ] || [ -z "$2" ]; then printf '%s requires a value\n' "$1" >&2; exit 2; fi
+      if [ "$1" = "--config" ]; then CONFIG="$2"; else REPORT_DIR_ARG="$2"; fi
+      shift ;;
     --print-config) ACTION="print" ;;
     --init-config) ACTION="init" ;;
     -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -409,6 +412,12 @@ wait_for_port() {
 CONFIG_FILE="${CONFIG:-$DEFAULT_CONFIG}"
 CONFIG_DIR=""
 if [ -f "$CONFIG_FILE" ]; then
+  # A syntax error would make bash stop reading the file halfway and silently fall back to
+  # defaults for everything after it, so refuse to run instead.
+  if ! syntax_err="$(bash -n "$CONFIG_FILE" 2>&1)"; then
+    printf 'Config has a syntax error, nothing was run: %s\n%s\n' "$CONFIG_FILE" "$syntax_err" >&2
+    exit 2
+  fi
   CONFIG_DIR="$(cd "$(dirname "$CONFIG_FILE")" && pwd)"
   # shellcheck disable=SC1090
   . "$CONFIG_FILE"
@@ -442,13 +451,16 @@ fi
 mkdir -p "$REPORT_DIR"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 REPORT="$REPORT_DIR/$STAMP-$MODE.md"
+n=2
+while [ -e "$REPORT" ]; do REPORT="$REPORT_DIR/$STAMP-$n-$MODE.md"; n=$((n + 1)); done
 LOCK="$REPORT_DIR/.lock"
 FAILURES=0
 WARNINGS=0
 REOPEN_APPS=()
 
 if ! mkdir "$LOCK" 2>/dev/null; then
-  printf 'Another run holds %s; exiting.\n' "$LOCK" >&2
+  printf 'Another run holds %s; exiting. If no run is active (for example after a crash or a\n' "$LOCK" >&2
+  printf 'restart), check the newest report first, then remove that empty folder yourself.\n' >&2
   exit 1
 fi
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
@@ -640,7 +652,13 @@ if [ "$UPDATE_UV" = 1 ]; then
   say "## uv 工具與 Python"
   say ""
   if command -v uv >/dev/null 2>&1; then
-    say '```'; say "$(uv tool list 2>/dev/null | grep -v '^-' || true)"; say '```'; say ""
+    uv_outdated="$(uv tool list --outdated 2>/dev/null | grep -v '^-' || true)"
+    if [ -n "$uv_outdated" ]; then
+      say '```'; say "$uv_outdated"; say '```'
+    else
+      say "uv 工具全部已是最新。"
+    fi
+    say ""
     if applying; then
       if uv tool upgrade --all >>"$REPORT.uv.log" 2>&1; then
         say "- ✅ uv 工具已升級"
