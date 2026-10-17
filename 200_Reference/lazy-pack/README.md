@@ -319,7 +319,12 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 49 | `personal-wiki` | [[56-Personal-Wiki-Skill-安裝]] | 可直接安裝；只用 Python 3 標準庫。推薦放在 Obsidian vault；`build_preview.py` 產生本機預覽與只含公開條目的版本 |
 | 50 | `stoic-review` | [[57-Stoic-Review-Skill-安裝]] | 可直接安裝；純對話，不需要外部套件；來源為公版原典與自行翻譯 |
 | 51 | `weekly-update-check` | [[58-Weekly-Update-Check-Skill-安裝]] | 可直接安裝；macOS＋Homebrew。`--init-config` 建立設定檔，先 `--dry-run` 再 `--apply`；排程可用 Claude／Codex 排程任務或 launchd 範本 |
-| 52 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
+| 52 | `social-cards` | [[14-Social-Cards-Skill-安裝]] | 可直接安裝；把文章、筆記或網址轉成品牌風格的社群圖卡（CC BY-NC-SA 衍生，非商業） |
+| 53 | `speak-human-tw` | [[42-Speak-Human-TW-Skill-安裝]] | 可直接安裝；內嵌 MIT 上游，繁體中文去 AI 味審稿與改寫 |
+| 54 | `visual-prompt-kit` | [[43-Visual-Prompt-Kit-Skill-安裝]] | 可直接安裝；文章轉生圖設計提案，風格庫由使用者自備 |
+| 55 | `personal-style-loop` | [[44-Personal-Style-Loop-Skill-安裝]] | 可直接安裝；用校準題與保留題訓練個人寫作風格，作品留在各專案本地，安裝時是空的 |
+| 56 | `agent-dev-coach` | [[45-Agent-Dev-Coach-Skill-安裝]] | 可直接安裝；agent 開發五關教練（拷問、規格、切票、TDD、審查） |
+| 57 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
 
 ## 共用前置條件
 
