@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-17 更新（二）：新增 [[58-Weekly-Update-Check-Skill-安裝]]，把作者自己的每週更新腳本改成可設定的可攜版本：通用引擎進全域 skill，本機專屬的安裝器、重啟、檢查與 npm 放行清單都放在設定檔（`--init-config` 建立、`--print-config` 檢查）；同日依新對話驗收修正 Item 47、55、56、57 的問題，並把 [[57-Stoic-Review-Skill-安裝]] 升到 0.2.0。
+
 2026-10-17 更新：新增 [[55-Report-Page-Skill-安裝]]（把研究、方案比較或成果做成一頁可離線的視覺化 HTML，附範本、本機寫回存檔伺服器與規格檢查腳本）、[[56-Personal-Wiki-Skill-安裝]]（把 2～3 份個人素材整理成有公開／私人標記的第三人稱 Wiki，預覽可只輸出公開條目並擋下私人來源外洩）與 [[57-Stoic-Review-Skill-安裝]]（直接取材公版《沉思錄》《手冊》〈論憤怒〉的夜間復盤、晨間預演與情緒拆解，含危機停止條件）。[[47-Agent-Weekly-Review-Skill-安裝]] 升到 0.2.0：補上資料層健檢、追上週、修剪與本機 session 紀錄來源。[[09-個人助手設定]] 補上 `REPOS.md`、`我的工具清單.md`、`我的 AI 能幹清單.md` 三份範本，對應全域規則要求先查的三份索引檔。同日另有：Item 12 改用 Notion 官方 CLI `ntn` 並新增 Railway 路線、Item 16 新增裝置與時間 hook、額度監控與手機遠端說明，以及規劃模式交棒的交接紀錄。
 
 2026-10-12 更新：[[50-Local-AI-Short-Film-Skill-安裝]]（0.5.1）與 [[54-Data-Review-Bridge-Skill-安裝]]（0.2.0）驗收後修正。兩支腳本的花費關卡原本可以用 `--na`、`--conf` 這類縮寫參數繞過，現在子指令前只接受完整寫法。Item 54 另外加上 Claude Code 與 Codex 共用的加強防讀取 hook（擋列目錄樹、萬用字元、沒給路徑的搜尋與 MCP 檔案工具，Python 啟動不了也擋）、上游錯誤訊息裡的檔名遮蔽、上游更新先審閱（`--accept-upstream`），以及本機審核的去向檢查。Codex 要信任專案並在 `/hooks` 信任 hook 才會執行。
@@ -229,6 +231,7 @@
 55：report-page；把研究、方案比較或成果做成一頁可離線的視覺化 HTML（提案／成果兩種模式），含深淺色與就地改字範本、只綁本機的寫回存檔伺服器與規格檢查腳本
 56：personal-wiki；把 2～3 份個人素材整理成第三人稱、標明公開／私人並附行內引用的 Markdown Wiki，含離線預覽與只輸出公開條目的版本
 57：stoic-review；依公版斯多葛原典（《沉思錄》《手冊》〈論憤怒〉）帶夜間復盤、晨間預演與情緒拆解，一次一題、結論由使用者寫，含危機停止條件
+58：weekly-update-check；每週把 Homebrew formula 與 cask、npm 全域套件、uv 工具與 Python 更新到最新，再跑設定檔裡自訂的安裝器、重啟與檢查並產生報告；cask 先續傳下載並比對 SHA-256，App 正常關閉後重開，從不用 sudo
 ```
 
 Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人身份與記憶路由，`voice-coach`、`waki-brain`、`productivity-coach` 含私人課程或購課內容。它們只存在私人 `{{SYNC_ROOT}}/skills` 與 Obsidian 全域索引；Item 39 只提供安裝／驗證橋接，不提供可重建 corpus。這是隱私與內容權利邊界，不是 Agent 相容性限制。
@@ -315,7 +318,8 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 48 | `report-page` | [[55-Report-Page-Skill-安裝]] | 可直接安裝；只用 Python 3 標準庫。單檔 HTML 範本、`check_report.py` 規格檢查、`serve_report.py` 本機寫回存檔（只綁 127.0.0.1、覆蓋前備份） |
 | 49 | `personal-wiki` | [[56-Personal-Wiki-Skill-安裝]] | 可直接安裝；只用 Python 3 標準庫。推薦放在 Obsidian vault；`build_preview.py` 產生本機預覽與只含公開條目的版本 |
 | 50 | `stoic-review` | [[57-Stoic-Review-Skill-安裝]] | 可直接安裝；純對話，不需要外部套件；來源為公版原典與自行翻譯 |
-| 51 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
+| 51 | `weekly-update-check` | [[58-Weekly-Update-Check-Skill-安裝]] | 可直接安裝；macOS＋Homebrew。`--init-config` 建立設定檔，先 `--dry-run` 再 `--apply`；排程可用 Claude／Codex 排程任務或 launchd 範本 |
+| 52 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
 
 ## 共用前置條件
 

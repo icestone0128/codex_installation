@@ -331,6 +331,7 @@ SECTIONS = {
     "55-Report-Page-Skill-安裝.md": ["report-page"],
     "56-Personal-Wiki-Skill-安裝.md": ["personal-wiki"],
     "57-Stoic-Review-Skill-安裝.md": ["stoic-review"],
+    "58-Weekly-Update-Check-Skill-安裝.md": ["weekly-update-check"],
 }
 
 SINGLE_BLOCKS = {

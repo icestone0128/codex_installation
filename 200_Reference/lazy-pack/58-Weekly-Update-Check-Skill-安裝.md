@@ -1,0 +1,768 @@
+# 58-Weekly Update Check Skill 安裝
+
+> 2026-10-17 建立。作者原本只放在自己 repo 的每週更新腳本，改寫成可設定的可攜版本 `weekly-update-check`：
+> 通用引擎進全域 skill，每台機器不同的部分（自己的安裝器、要重啟的服務、要檢查的連線、npm 放行清單）全部放在設定檔。
+
+## 這個 Item 解決什麼
+
+本機的 CLI、runtime 與 App 越裝越多，手動一個一個更新很容易漏，大版本更新又可能悄悄改掉預設行為。
+
+本 Item 安裝 `weekly-update-check`：一支腳本把 Homebrew formula 與 cask、npm 全域套件、uv 工具與 Python 都更新到最新，再跑你在設定檔裡定義的安裝器、重啟與檢查，最後產生一份報告。所有更新都直接安裝（包括大版本），報告列出變了什麼，讓 Agent 事後讀升級說明、找不相容變更。
+
+## 這個 Item 不解決什麼
+
+| 需求 | 用哪個 |
+| :-- | :-- |
+| 只更新某一個工具 | 該工具的官方更新方式 |
+| 需要 `sudo` 的系統更新 | 使用者自己處理；本 skill 從不用 `sudo` |
+| Windows 的套件更新 | 尚未支援；Linux 上 Homebrew formula、npm、uv 可用，cask 與關閉 App 會自動略過 |
+
+## 前置條件
+
+- macOS 加 Homebrew；要更新的套件管理器（npm、uv）已經裝好。
+- Python 3（解析 Homebrew 與 npm 的 JSON 輸出）。
+- 已完成 README 設定表，知道 `{{SYNC_ROOT}}` 位置。
+
+## 安裝方式
+
+複製文末「內建 Skill 完整安裝內容」的整段腳本執行。package 只寫入共用主版本，Item 16 與 chezmoi 負責三個 Agent 的原生入口。
+
+## 安裝後的第一次試跑
+
+1. 建立自己的設定檔（已存在就不覆蓋），預設在 `~/.config/agent-tools/weekly-update.conf`：
+
+   ```bash
+   bash "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh" --init-config
+   ```
+
+2. 依設定檔裡的註解修改：npm 被擋的安裝腳本要列進 `NPM_ALLOW_SCRIPTS`；自己的安裝器、要重啟的服務、要檢查的項目各自用「標籤｜指令」加進 `EXTRA_INSTALLERS`、`RESTART_COMMANDS`、`CHECKS`（標籤前加 `warn:` 只警告不算失敗）。設定檔會被 bash `source`，只放自己寫的內容。
+3. 確認設定讀對了，再跑一次只看不改的：
+
+   ```bash
+   bash "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh" --print-config
+   bash "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh" --dry-run
+   ```
+
+4. 報告各區都合理後，用 `--apply` 正式安裝。
+5. 要每週自動跑，照 skill 的 `references/scheduling.md`：Claude 用桌面版排程任務、Codex 用 App 排程任務，或用 launchd 範本讓 macOS 自己跑、Agent 事後讀報告。三種擇一。
+
+## 驗證
+
+- `--print-config` 顯示的設定與你的意圖一致。
+- `--dry-run` 的報告有 Homebrew、npm、uv、自訂安裝器、驗證、版本各區，結束碼 0。
+- `--apply` 後報告列出每個升級項目；失敗與警告都有原因；沒有任何 App 被強制結束。
+- 結束碼：0 全部成功、1 至少一步失敗、2 參數或設定檔有問題。
+
+## 踩坑修正
+
+- **npm 12 起預設封鎖安裝腳本**：沒列進 `NPM_ALLOW_SCRIPTS` 的套件會裝不完整，報告會寫「安裝腳本仍被擋」；確認套件可信後再加。
+- **Homebrew 換預設 Python 小版本時**，`python3` 可能退回 macOS 內建的 3.9，用到 `tomllib` 或 PyYAML 的腳本會壞；檢查只回報、不自動修。
+- **App 關不掉就跳過**該 cask 並記成失敗，下次再跑；不要改成強制結束。
+- **報告放在本機可重生資料夾**（預設 `~/.local/share/agent-tools/weekly-update-check/`），不要放進專案、Git 或雲端同步資料夾。
+- **只用一種排程**；同時設兩種會撞到報告資料夾裡的 `.lock`。
+
+<!-- BEGIN EMBEDDED_SKILLS -->
+
+## 內建 Skill 完整安裝內容
+
+本節是自含式安裝區塊。這個序號項目會安裝：`weekly-update-check`。
+
+使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
+
+````bash
+set -e
+
+# ---- weekly-update-check ----
+mkdir -p "{{SYNC_ROOT}}/skills/weekly-update-check"
+# weekly-update-check/SKILL.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/SKILL.md")"
+cat > "{{SYNC_ROOT}}/skills/weekly-update-check/SKILL.md" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SKILL_MD_0E95F5A366'
+---
+name: weekly-update-check
+description: "觸發：每週更新、更新所有工具、檢查 CLI 或 App 有沒有新版、設定每週自動更新。先 dry-run 再安裝。"
+metadata:
+  short-description: 每週更新 Homebrew、npm、uv 與自訂工具並驗證回報
+  version: "0.1.0"
+  last-updated: "2026-10-17"
+---
+
+# 每週更新檢查（weekly-update-check）
+
+一支腳本把本機的 CLI、runtime 與 App 更新到最新，再跑你自己定義的安裝器和檢查，最後產生一份報告。通用的部分在 `scripts/weekly_update_check.sh`；每台機器不同的部分（自己的安裝器、要重啟的服務、要檢查的連線、npm 放行清單）全部放在設定檔，腳本本身可以公開。
+
+適用 macOS 加 Homebrew。Linux 上 Homebrew formula、npm 與 uv 的部分照樣能跑，cask 與關閉 App 的步驟會自動略過。
+
+## 何時使用
+
+- 「跑每週更新」「把工具都更新一下」「看看哪些 CLI 有新版」。
+- 想把每週自動更新排進 Agent 的排程，或換了新電腦要重設。
+- 每週更新的報告有失敗或警告，要判斷原因。
+
+## 何時不要用
+
+- 只想更新某一個工具：直接用那個工具的官方更新方式。
+- 需要 `sudo` 的系統更新（macOS 系統更新、驅動程式）：本 skill 從不使用 `sudo`，請使用者自己處理。
+- 正在做重要工作、不能讓 App 被關閉重開的時段：改天再跑，或設定 `QUIT_AND_REOPEN_APPS=0`。
+
+## 會更新什麼
+
+| 範圍 | 怎麼做 | 設定開關 |
+| :-- | :-- | :-- |
+| Homebrew formula | `brew upgrade --formula` | `UPDATE_BREW` |
+| Homebrew cask | 先用可續傳的 curl 下載並比對官方 SHA-256，再 `brew upgrade --cask`；預設連自動更新的 cask 也升 | `UPDATE_BREW_CASKS`、`CASK_GREEDY`、`PREFETCH_CASKS` |
+| 執行中的 App | 升級對應 cask 前用 AppleScript 正常關閉、升級後開回來；超過時間關不掉就跳過，絕不強制結束 | `QUIT_AND_REOPEN_APPS`、`APP_QUIT_TIMEOUT` |
+| npm 全域套件 | 逐一 `npm install -g <pkg>@latest`；npm 12 起被擋的安裝腳本要列進放行清單 | `UPDATE_NPM`、`NPM_ALLOW_SCRIPTS` |
+| uv | `uv tool upgrade --all`，再升級每個已安裝的 Python 小版本 | `UPDATE_UV`、`UPDATE_UV_PYTHON` |
+| 你自己的東西 | 設定檔裡的安裝器、重啟指令與檢查 | `EXTRA_INSTALLERS`、`RESTART_COMMANDS`、`CHECKS` |
+
+所有更新都直接安裝，包括大版本；報告會列出變了什麼，方便事後讀升級說明。
+
+## 第一次設定
+
+1. 建立設定檔（已存在就不覆蓋）：
+
+   ```bash
+   bash scripts/weekly_update_check.sh --init-config
+   ```
+
+   預設路徑是 `~/.config/agent-tools/weekly-update.conf`，也可以用 `WEEKLY_UPDATE_CONFIG` 或 `--config` 指定。
+2. 依 `assets/weekly-update.example.conf` 裡的說明修改。設定檔會被 bash `source`，只放自己寫的內容。自己的安裝器要選「每次都抓最新版」的那種。
+3. 檢查設定有沒有讀對：`bash scripts/weekly_update_check.sh --print-config`。
+4. 先跑一次只看不改的：`bash scripts/weekly_update_check.sh --dry-run`，確認報告各區都合理。
+5. 再正式安裝：`--apply`。
+6. 要每週自動跑，照 `references/scheduling.md` 設定排程。
+
+## 跑完之後怎麼讀報告
+
+腳本最後一行印出報告路徑，結束碼 0 代表全部成功、1 代表至少一步失敗、2 代表參數或設定檔有問題。報告旁邊有各步驟的 log（`.brew.log`、`.npm.log`、`.uv.log`、`.installers.log`、`.checks.log`），出錯時才需要細看。
+
+Agent 讀完報告後要做的事：
+
+1. 列出這次實際升級了什麼，分成 Homebrew、npm、uv／Python、自訂安裝器四區，寫出版本由多少變成多少。
+2. 針對**跨大版本**的更新，到上游的 CHANGELOG 或 release notes 找不相容變更（最低 Node／Python 需求、指令或參數改名、預設路徑或行為改變、安全修補），判斷會不會影響本機設定或文件。
+3. 失敗與警告逐條說明原因與建議；npm 報告「安裝腳本仍被擋」時，確認套件可信後才建議加進 `NPM_ALLOW_SCRIPTS`。
+4. 需要改文件、skill 或設定時只列待辦，不自動改。
+
+## 停止條件
+
+- 腳本要求 `sudo`、密碼或互動確認：停下來請使用者自己處理，不要想辦法繞過。
+- 同一時間已有另一次執行（報告資料夾裡有 `.lock`）：不要刪鎖硬跑，先確認上一次是否還在進行。
+- `python3` 變成系統內建版或缺少模組：只回報，不自動修，請使用者決定。
+- 升級後某個關鍵服務起不來：回報為阻塞問題，不要自行降版。
+
+## 驗收標準
+
+- `--print-config` 顯示的設定與使用者的意圖一致。
+- `--dry-run` 不改變任何已安裝的東西（只會更新 Homebrew 的套件清單），報告各區都有內容或明確寫「已是最新」。
+- `--apply` 的報告列出每個升級項目、每個失敗與警告都有原因；結束碼與報告最後一行的失敗數一致。
+- 沒有強制結束任何 App，沒有使用 `sudo`，報告與 log 都留在本機的報告資料夾，不進專案、Git 或同步資料夾。
+
+## 三 Agent 執行
+
+- 共用步驟：同一支腳本、同一份設定檔、同一個報告資料夾；三個 Agent 讀到的是同一份報告。
+- Codex adapter：在終端機執行腳本；要排程時用 Codex App 的排程任務，見 `references/scheduling.md`。沙盒需要能寫入 Homebrew、npm 全域與報告資料夾，否則改請使用者在終端機跑。
+- Claude adapter：用 Bash 執行；排程用 Claude 桌面版的排程任務，並在 `~/.claude/settings.json` 只放行這一支腳本的路徑。
+- AntiGravity adapter：在終端機執行腳本並讀報告；沒有可用的排程時，用 launchd 範本讓 macOS 自己每週跑，AntiGravity 只負責事後讀報告。
+- Fallback：任何 Agent 都不能跑時，使用者可以在終端機自己執行同一支腳本，再請 Agent 讀報告。
+- 驗證：三種方式產生的報告格式一致，結束碼意義相同。
+AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SKILL_MD_0E95F5A366
+
+# weekly-update-check/agents/openai.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/agents/openai.yaml")"
+cat > "{{SYNC_ROOT}}/skills/weekly-update-check/agents/openai.yaml" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_AGENTS_OPENAI_YAML_DEB9755D27'
+interface:
+  display_name: "每週更新檢查"
+  short_description: "更新 Homebrew、npm、uv 與自訂工具，驗證後產生報告"
+  default_prompt: "Use $weekly-update-check to run a dry-run of this week's updates and summarize what would change."
+AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_AGENTS_OPENAI_YAML_DEB9755D27
+
+# weekly-update-check/assets/weekly-update.example.conf
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/assets/weekly-update.example.conf")"
+cat > "{{SYNC_ROOT}}/skills/weekly-update-check/assets/weekly-update.example.conf" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_ASSETS_WEEKLY_UPDATE_EXAMPLE_CONF_74C2D24914'
+# weekly-update-check config. This file is sourced by bash, so keep only your own content here.
+# Copy it with: weekly_update_check.sh --init-config   (default path ~/.config/agent-tools/weekly-update.conf)
+# CONFIG_DIR is set to this file's folder before it is sourced, so relative paths can use it.
+
+# Where reports and step logs go (local, rebuildable data; not for Git or a synced drive).
+# REPORT_DIR="$HOME/.local/share/agent-tools/weekly-update-check"
+
+# Extra folders to put in front of PATH, colon-separated (for example your own tool bins).
+EXTRA_PATH="$HOME/.local/bin"
+
+# Homebrew. CASK_GREEDY=1 also upgrades casks that update themselves.
+UPDATE_BREW=1
+UPDATE_BREW_CASKS=1
+CASK_GREEDY=1
+PREFETCH_CASKS=1          # resumable download + SHA-256 check before brew upgrade
+QUIT_AND_REOPEN_APPS=1    # quit a running app normally before its cask upgrade, reopen after
+APP_QUIT_TIMEOUT=40       # seconds; an app that will not quit is skipped, never force-killed
+
+# npm global packages. npm 12 blocks install scripts unless the package is listed here.
+# Add a name only after the report shows it blocked and you trust it.
+UPDATE_NPM=1
+NPM_ALLOW_SCRIPTS=""      # for example "netlify-cli,esbuild,sharp"
+
+# uv tools and every installed uv-managed Python minor series.
+UPDATE_UV=1
+UPDATE_UV_PYTHON=1
+
+# Your own installers, run only with --apply. Each entry is "label|command".
+# Use installers that always fetch the newest release.
+EXTRA_INSTALLERS=(
+  # "My tool|bash \"$CONFIG_DIR/install_my_tool.sh\""
+)
+
+# Restarts after updating (only with --apply), "label|command".
+RESTART_COMMANDS=(
+  # "My LaunchAgent|launchctl kickstart -k \"gui/$UID/com.example.my-agent\" && wait_for_port 8000 60"
+)
+
+# Checks run in both modes, "label|command"; prefix the label with warn: to report without failing.
+# Helpers available: port_listening PORT, wait_for_port PORT SECONDS.
+CHECKS=(
+  # "Local MCP is listening on 8000|port_listening 8000"
+  # "warn:Optional tool still works|my-tool --version"
+)
+
+# python3 sanity check: fail when python3 is macOS's built-in one, older than PYTHON_MIN,
+# or missing a module. Set PYTHON_MIN="" to turn it off.
+PYTHON_MIN="3.12"
+PYTHON_MODULES="yaml tomllib"
+
+# Count connected and failing MCP servers with `claude mcp list` when Claude Code is installed.
+CHECK_CLAUDE_MCP=1
+
+# Commands whose --version goes into the report.
+VERSION_COMMANDS="brew git node npm python3 uv gh chezmoi codex claude"
+AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_ASSETS_WEEKLY_UPDATE_EXAMPLE_CONF_74C2D24914
+
+# weekly-update-check/assets/weekly-update.launchd.plist.template
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/assets/weekly-update.launchd.plist.template")"
+cat > "{{SYNC_ROOT}}/skills/weekly-update-check/assets/weekly-update.launchd.plist.template" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_ASSETS_WEEKLY_UPDATE_LAUNCHD_PLIST_TEMPLATE_FDB38A2EA9'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Fallback scheduler for macOS: runs the update every Sunday at 06:00 without an agent.
+     Replace {{SKILL_DIR}} and {{HOME}}, save as ~/Library/LaunchAgents/local.weekly-update-check.plist,
+     then: launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.weekly-update-check.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.weekly-update-check</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>{{SKILL_DIR}}/scripts/weekly_update_check.sh</string>
+    <string>--apply</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Weekday</key><integer>0</integer>
+    <key>Hour</key><integer>6</integer>
+    <key>Minute</key><integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>{{HOME}}/.local/share/agent-tools/weekly-update-check/launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{HOME}}/.local/share/agent-tools/weekly-update-check/launchd.err.log</string>
+</dict>
+</plist>
+AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_ASSETS_WEEKLY_UPDATE_LAUNCHD_PLIST_TEMPLATE_FDB38A2EA9
+
+# weekly-update-check/references/scheduling.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md")"
+cat > "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_REFERENCES_SCHEDULING_MD_D5270E7B0E'
+# 排程：讓每週更新自動跑
+
+建議時間是每週一次、使用者通常不在電腦前的時段（例如週日清晨）。電腦要開著而且沒有睡眠。下面三種方式擇一，不要同時設，否則會撞到報告資料夾裡的 `.lock`。
+
+## Claude adapter：Claude 桌面版排程任務
+
+1. 在 Claude 桌面版建立一個每週的排程任務，提示詞重點：
+   - 執行 `bash "<skill 或你的轉接腳本路徑>" --apply`，用背景執行並定期回報進度，因為下載可能很久。
+   - 讀報告全文；出錯時再讀旁邊的 `.brew.log`、`.npm.log`、`.uv.log`、`.installers.log`、`.checks.log`。
+   - 依 SKILL.md〈跑完之後怎麼讀報告〉整理成回報，跨大版本要查上游的不相容變更。
+   - 不用 `sudo`、不 commit、不 push，不強制結束 App；要改文件或 skill 只列待辦。
+2. 在 `~/.claude/settings.json` 的 `permissions.allow` 只放行這一支腳本，例如 `Bash(bash "<腳本完整路徑>":*)`，不要放行整個 `brew`、`npm`。設定變更要重開 App 才生效。
+3. 用「立即執行」跑一次，確認任務真的能啟動腳本並讀到報告。
+
+## Codex adapter：Codex App 排程任務
+
+1. 在 Codex App 建立每週的排程任務，提示詞同上。
+2. 確認排程執行時的權限設定能寫入 Homebrew、npm 全域安裝位置與報告資料夾；權限不夠時，改用 launchd 讓系統跑腳本，Codex 只負責事後讀報告。
+3. 手動觸發一次確認。
+
+## AntiGravity adapter 與通用備援：macOS launchd
+
+沒有 Agent 排程、或 Agent 的權限不夠寫入套件管理器時，讓 macOS 自己跑腳本：
+
+1. 複製 `assets/weekly-update.launchd.plist.template`，把 `{{SKILL_DIR}}` 換成本 skill 的實際路徑、`{{HOME}}` 換成家目錄，存成 `~/Library/LaunchAgents/local.weekly-update-check.plist`。要用自己的設定檔時，在 `ProgramArguments` 加上 `--config` 與路徑。
+2. 載入：`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.weekly-update-check.plist`。
+3. 立刻試跑一次：`launchctl kickstart -k gui/$(id -u)/local.weekly-update-check`，再看報告資料夾有沒有新報告。
+4. 之後請任一 Agent（包括 AntiGravity）讀最新的報告並整理回報。
+
+這一步會在使用者的系統留下常駐設定，執行前先取得同意；要移除時用 `launchctl bootout gui/$(id -u)/local.weekly-update-check` 再把 plist 移到垃圾桶。
+
+## 驗證
+
+- 排程跑完後，報告資料夾裡有新的 `*-apply.md`，最後一行寫著失敗與警告數。
+- 沒有殘留的 `.lock`（腳本結束時會自動移除）。
+- 回報內容符合 SKILL.md 的四區格式。
+AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_REFERENCES_SCHEDULING_MD_D5270E7B0E
+
+# weekly-update-check/scripts/weekly_update_check.sh
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh")"
+cat > "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SCRIPTS_WEEKLY_UPDATE_CHECK_SH_35426F08C8'
+#!/usr/bin/env bash
+# Weekly update check for locally installed CLIs, runtimes and apps (macOS + Homebrew).
+#
+# Updates every outdated Homebrew formula and cask (auto-updating casks included when
+# CASK_GREEDY=1), every global npm package and every uv tool and uv-managed Python,
+# then runs your own installers, restarts and checks from the config file. Every update
+# is applied, major versions included; the report lists what changed so a person or an
+# agent can read the release notes afterwards.
+#
+# Slow downloads: outdated cask archives are pre-fetched with a resumable curl and
+# verified against Homebrew's published SHA-256 before `brew upgrade` runs.
+# Running GUI apps that belong to an outdated cask are quit normally (AppleScript, never
+# a force kill) and reopened afterwards; an app that will not quit is skipped.
+#
+# Usage:
+#   weekly_update_check.sh [--dry-run]          report only, change nothing (default)
+#   weekly_update_check.sh --apply              install updates
+#   weekly_update_check.sh --config FILE        use this config instead of the default
+#   weekly_update_check.sh --report-dir DIR     write reports here
+#   weekly_update_check.sh --print-config       show the effective settings and exit
+#   weekly_update_check.sh --init-config        copy the example config to the default path
+#
+# Default config: $WEEKLY_UPDATE_CONFIG, else ~/.config/agent-tools/weekly-update.conf.
+# The config is a bash file that this script sources, so keep only your own content in it.
+# Never runs sudo. Exit code 0 = finished, 1 = at least one step failed, 2 = bad usage.
+
+set -uo pipefail
+
+ENGINE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+EXAMPLE_CONFIG="$ENGINE_DIR/../assets/weekly-update.example.conf"
+DEFAULT_CONFIG="${WEEKLY_UPDATE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/agent-tools/weekly-update.conf}"
+
+MODE="dry-run"
+CONFIG=""
+REPORT_DIR_ARG=""
+ACTION="run"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) MODE="dry-run" ;;
+    --apply) MODE="apply" ;;
+    --config) CONFIG="${2:?--config requires a file}"; shift ;;
+    --report-dir) REPORT_DIR_ARG="${2:?--report-dir requires a path}"; shift ;;
+    --print-config) ACTION="print" ;;
+    --init-config) ACTION="init" ;;
+    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) printf 'Unknown argument: %s\n' "$1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+if [ "$ACTION" = "init" ]; then
+  target="${CONFIG:-$DEFAULT_CONFIG}"
+  if [ -e "$target" ]; then
+    printf 'Config already exists, left unchanged: %s\n' "$target"
+    exit 0
+  fi
+  mkdir -p "$(dirname "$target")"
+  cp "$EXAMPLE_CONFIG" "$target"
+  printf 'Wrote %s; edit it, then run with --print-config to check.\n' "$target"
+  exit 0
+fi
+
+# ------------------------------------------------------------------ defaults ---
+REPORT_DIR="${WEEKLY_UPDATE_REPORT_DIR:-${AGENT_DATA_HOME:-$HOME/.local/share/agent-tools}/weekly-update-check}"
+EXTRA_PATH="$HOME/.local/bin"
+UPDATE_BREW=1
+UPDATE_BREW_CASKS=1
+CASK_GREEDY=1
+PREFETCH_CASKS=1
+QUIT_AND_REOPEN_APPS=1
+APP_QUIT_TIMEOUT=40
+UPDATE_NPM=1
+NPM_ALLOW_SCRIPTS=""
+UPDATE_UV=1
+UPDATE_UV_PYTHON=1
+EXTRA_INSTALLERS=()
+RESTART_COMMANDS=()
+CHECKS=()
+PYTHON_MIN="3.12"
+PYTHON_MODULES="yaml tomllib"
+CHECK_CLAUDE_MCP=1
+VERSION_COMMANDS="brew git node npm python3 uv gh chezmoi codex claude"
+
+# Helpers a config may use inside RESTART_COMMANDS or CHECKS.
+port_listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
+wait_for_port() {
+  local port="$1" seconds="${2:-60}" waited=0
+  while [ "$waited" -lt "$seconds" ]; do
+    port_listening "$port" && return 0
+    sleep 3; waited=$((waited + 3))
+  done
+  return 1
+}
+
+CONFIG_FILE="${CONFIG:-$DEFAULT_CONFIG}"
+CONFIG_DIR=""
+if [ -f "$CONFIG_FILE" ]; then
+  CONFIG_DIR="$(cd "$(dirname "$CONFIG_FILE")" && pwd)"
+  # shellcheck disable=SC1090
+  . "$CONFIG_FILE"
+elif [ -n "$CONFIG" ]; then
+  printf 'Config not found: %s\n' "$CONFIG" >&2
+  exit 2
+fi
+[ -n "$REPORT_DIR_ARG" ] && REPORT_DIR="$REPORT_DIR_ARG"
+
+[ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
+[ -x /usr/local/bin/brew ] && ! command -v brew >/dev/null 2>&1 && eval "$(/usr/local/bin/brew shellenv)"
+[ -n "$EXTRA_PATH" ] && export PATH="$EXTRA_PATH:$PATH"
+
+if [ "$ACTION" = "print" ]; then
+  printf 'config file      %s\n' "$([ -f "$CONFIG_FILE" ] && echo "$CONFIG_FILE" || echo "(none, built-in defaults)")"
+  printf 'report dir       %s\n' "$REPORT_DIR"
+  printf 'extra PATH       %s\n' "${EXTRA_PATH:-(none)}"
+  printf 'homebrew         formulae=%s casks=%s greedy=%s prefetch=%s quit/reopen=%s (timeout %ss)\n' \
+    "$UPDATE_BREW" "$UPDATE_BREW_CASKS" "$CASK_GREEDY" "$PREFETCH_CASKS" "$QUIT_AND_REOPEN_APPS" "$APP_QUIT_TIMEOUT"
+  printf 'npm              %s  allow-scripts=%s\n' "$UPDATE_NPM" "${NPM_ALLOW_SCRIPTS:-(none)}"
+  printf 'uv               tools=%s pythons=%s\n' "$UPDATE_UV" "$UPDATE_UV_PYTHON"
+  printf 'python3 check    min=%s modules=%s\n' "${PYTHON_MIN:-(off)}" "${PYTHON_MODULES:-(none)}"
+  printf 'claude mcp check %s\n' "$CHECK_CLAUDE_MCP"
+  for e in "${EXTRA_INSTALLERS[@]:-}"; do [ -n "$e" ] && printf 'installer        %s\n' "${e%%|*}"; done
+  for e in "${RESTART_COMMANDS[@]:-}"; do [ -n "$e" ] && printf 'restart          %s\n' "${e%%|*}"; done
+  for e in "${CHECKS[@]:-}"; do [ -n "$e" ] && printf 'check            %s\n' "${e%%|*}"; done
+  printf 'versions         %s\n' "$VERSION_COMMANDS"
+  exit 0
+fi
+
+mkdir -p "$REPORT_DIR"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+REPORT="$REPORT_DIR/$STAMP-$MODE.md"
+LOCK="$REPORT_DIR/.lock"
+FAILURES=0
+WARNINGS=0
+REOPEN_APPS=()
+
+if ! mkdir "$LOCK" 2>/dev/null; then
+  printf 'Another run holds %s; exiting.\n' "$LOCK" >&2
+  exit 1
+fi
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+
+say() { printf '%s\n' "$*" | tee -a "$REPORT"; }
+log() { printf '[weekly-update] %s\n' "$*" >&2; }
+step_failed() { FAILURES=$((FAILURES + 1)); say "- ⛔ $1"; }
+step_warned() { WARNINGS=$((WARNINGS + 1)); say "- ⚠️ $1"; }
+applying() { [ "$MODE" = "apply" ]; }
+file_size() { wc -c <"$1" | tr -d ' '; }
+
+say "# 每週更新檢查 $STAMP"
+say ""
+say "模式：\`$MODE\`／主機：$(scutil --get ComputerName 2>/dev/null || hostname)／設定檔：$([ -f "$CONFIG_FILE" ] && basename "$CONFIG_FILE" || echo 預設值)"
+say ""
+
+# ---------------------------------------------------------------- Homebrew ---
+if [ "$UPDATE_BREW" = 1 ] || [ "$UPDATE_BREW_CASKS" = 1 ]; then
+  say "## Homebrew"
+  say ""
+  if command -v brew >/dev/null 2>&1; then
+    brew update >/dev/null 2>&1 || log "brew update reported an error; continuing with cached metadata"
+    outdated_formulae=""
+    outdated_casks=""
+    [ "$UPDATE_BREW" = 1 ] && outdated_formulae="$(brew outdated --formula --quiet 2>/dev/null)"
+    if [ "$UPDATE_BREW_CASKS" = 1 ] && [ "$(uname -s)" = "Darwin" ]; then
+      if [ "$CASK_GREEDY" = 1 ]; then
+        outdated_casks="$(brew outdated --cask --greedy --quiet 2>/dev/null)"
+      else
+        outdated_casks="$(brew outdated --cask --quiet 2>/dev/null)"
+      fi
+    fi
+    say "落後的 formula：$(printf '%s' "$outdated_formulae" | grep -c . || true) 個"
+    say "落後的 cask：$(printf '%s' "$outdated_casks" | grep -c . || true) 個"
+    say ""
+    [ -n "$outdated_formulae" ] && say '```' && say "$outdated_formulae" && say '```' && say ""
+    [ -n "$outdated_casks" ] && say '```' && say "$outdated_casks" && say '```' && say ""
+
+    # Pre-fetch a cask archive with a resumable download and verify its checksum.
+    prefetch_cask() {
+      local token="$1" meta url sha base cache part total got
+      meta="$(brew info --cask --json=v2 "$token" 2>/dev/null)" || return 1
+      read -r url sha < <(printf '%s' "$meta" | python3 -c "
+import sys, json
+c = json.load(sys.stdin)['casks'][0]
+print(c.get('url') or '', c.get('sha256') or '')
+") || return 1
+      [ -n "$url" ] || return 1
+      case "$sha" in ''|no_check) log "$token has no published checksum; letting brew fetch it"; return 1 ;; esac
+      base="$(python3 -c "
+import hashlib, sys, os, urllib.parse
+url = sys.argv[1]
+print(hashlib.sha256(url.encode()).hexdigest() + '--' + os.path.basename(urllib.parse.urlparse(url).path))
+" "$url")"
+      cache="$(brew --cache)/downloads/$base"
+      part="$cache.incomplete"
+      if [ -f "$cache" ] && [ "$(shasum -a 256 "$cache" | awk '{print $1}')" = "$sha" ]; then
+        return 0
+      fi
+      total="$(curl -sIL --max-time 60 "$url" | tr -d '\r' | awk 'tolower($1)=="content-length:"{s=$2} END{print s}')"
+      [ -n "$total" ] || return 1
+      mkdir -p "$(dirname "$part")"
+      for attempt in 1 2 3 4 5 6 7 8 9 10; do
+        [ -f "$part" ] && [ "$(file_size "$part")" -ge "$total" ] && break
+        log "$token: resumable download attempt $attempt"
+        curl --location --fail --retry 5 --retry-delay 5 --retry-all-errors \
+             --speed-time 120 --speed-limit 1024 \
+             --continue-at - --output "$part" "$url" && break
+        sleep 15
+      done
+      [ -f "$part" ] && [ "$(file_size "$part")" -eq "$total" ] || return 1
+      got="$(shasum -a 256 "$part" | awk '{print $1}')"
+      if [ "$got" != "$sha" ]; then
+        log "$token: checksum mismatch, discarding pre-fetch"
+        rm -f "$part"
+        return 1
+      fi
+      mv "$part" "$cache"
+      return 0
+    }
+
+    # Quit any running GUI app that belongs to the cask; remember it for reopening.
+    quit_apps_for_cask() {
+      local token="$1" app name waited
+      while IFS= read -r app; do
+        [ -n "$app" ] || continue
+        name="${app%.app}"
+        if pgrep -x "$name" >/dev/null 2>&1; then
+          log "quitting $name for cask $token"
+          osascript -e "tell application \"$name\" to quit" >/dev/null 2>&1
+          waited=0
+          while pgrep -x "$name" >/dev/null 2>&1 && [ "$waited" -lt "$APP_QUIT_TIMEOUT" ]; do
+            sleep 2; waited=$((waited + 2))
+          done
+          if pgrep -x "$name" >/dev/null 2>&1; then
+            say "- ⚠️ $name 沒有在 ${APP_QUIT_TIMEOUT} 秒內關閉，跳過 $token，不強制結束"
+            return 1
+          fi
+          REOPEN_APPS+=("$name")
+        fi
+      done < <(brew info --cask --json=v2 "$token" 2>/dev/null | python3 -c "
+import sys, json
+for artifact in json.load(sys.stdin)['casks'][0].get('artifacts', []):
+    for app in (artifact.get('app') or []) if isinstance(artifact, dict) else []:
+        if isinstance(app, str):
+            print(app)
+")
+      return 0
+    }
+
+    if applying; then
+      if [ -n "$outdated_formulae" ]; then
+        if brew upgrade --formula >>"$REPORT.brew.log" 2>&1; then
+          say "- ✅ formula 已升級"
+        else
+          step_failed "formula 升級失敗，詳見 $REPORT.brew.log"
+        fi
+      fi
+      for token in $outdated_casks; do
+        [ "$PREFETCH_CASKS" = 1 ] && { prefetch_cask "$token" || log "$token: pre-fetch skipped; brew will download it"; }
+        if [ "$QUIT_AND_REOPEN_APPS" = 1 ] && ! quit_apps_for_cask "$token"; then
+          step_failed "$token 因為 App 無法正常關閉而略過"
+          continue
+        fi
+        greedy=""; [ "$CASK_GREEDY" = 1 ] && greedy="--greedy"
+        if brew upgrade --cask $greedy "$token" >>"$REPORT.brew.log" 2>&1; then
+          say "- ✅ cask $token 已升級"
+        else
+          step_failed "cask $token 升級失敗，詳見 $REPORT.brew.log"
+        fi
+      done
+      for name in "${REOPEN_APPS[@]:-}"; do
+        [ -n "$name" ] || continue
+        open -a "$name" >/dev/null 2>&1 && say "- ↩️ 已重新開啟 $name"
+      done
+    fi
+  else
+    step_failed "找不到 brew"
+  fi
+  say ""
+fi
+
+# --------------------------------------------------------------------- npm ---
+if [ "$UPDATE_NPM" = 1 ]; then
+  say "## npm 全域套件"
+  say ""
+  if command -v npm >/dev/null 2>&1; then
+    npm_outdated="$(npm -g outdated --json 2>/dev/null | python3 -c "
+import sys, json
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    data = {}
+for name, info in data.items():
+    print(f\"{name} {info.get('current','?')} -> {info.get('latest','?')}\")
+")"
+    if [ -n "$npm_outdated" ]; then
+      say '```'; say "$npm_outdated"; say '```'; say ""
+      if applying; then
+        allow=(); [ -n "$NPM_ALLOW_SCRIPTS" ] && allow=(--allow-scripts="$NPM_ALLOW_SCRIPTS")
+        while IFS= read -r line; do
+          pkg="${line%% *}"
+          [ -n "$pkg" ] || continue
+          npm_out="$(npm install -g "${allow[@]+"${allow[@]}"}" "$pkg@latest" 2>&1)"
+          npm_rc=$?
+          printf '%s\n' "$npm_out" >>"$REPORT.npm.log"
+          if [ "$npm_rc" -eq 0 ]; then
+            say "- ✅ $pkg 已升級"
+            blocked="$(printf '%s\n' "$npm_out" | awk '/install scripts blocked/{f=1;next} f&&/^npm warn install-scripts   [^ ]/{print $4} f&&!/^npm warn install-scripts/{f=0}' | sort -u | tr '\n' ' ')"
+            if [ -n "$blocked" ]; then
+              step_warned "$pkg 的安裝腳本仍被擋：$blocked（確認可信後加進設定檔的 NPM_ALLOW_SCRIPTS 再重跑）"
+            fi
+          else
+            step_failed "npm $pkg 升級失敗，詳見 $REPORT.npm.log"
+          fi
+        done <<<"$npm_outdated"
+      fi
+    else
+      say "全部已是最新。"
+    fi
+  else
+    step_failed "找不到 npm"
+  fi
+  say ""
+fi
+
+# ---------------------------------------------------------------------- uv ---
+if [ "$UPDATE_UV" = 1 ]; then
+  say "## uv 工具與 Python"
+  say ""
+  if command -v uv >/dev/null 2>&1; then
+    say '```'; say "$(uv tool list 2>/dev/null | grep -v '^-' || true)"; say '```'; say ""
+    if applying; then
+      if uv tool upgrade --all >>"$REPORT.uv.log" 2>&1; then
+        say "- ✅ uv 工具已升級"
+      else
+        step_failed "uv tool upgrade 失敗，詳見 $REPORT.uv.log"
+      fi
+      if [ "$UPDATE_UV_PYTHON" = 1 ]; then
+        # Upgrade each installed minor series in place; venvs follow the symlink.
+        while IFS= read -r series; do
+          [ -n "$series" ] || continue
+          uv python upgrade "$series" >>"$REPORT.uv.log" 2>&1 \
+            && say "- ✅ uv Python $series 已檢查／升級" \
+            || step_failed "uv python upgrade $series 失敗"
+        done < <(uv python list --only-installed 2>/dev/null \
+                 | awk '{print $1}' | sed -n 's/^cpython-\([0-9]*\.[0-9]*\)\..*/\1/p' | sort -u)
+      fi
+    fi
+  else
+    step_failed "找不到 uv"
+  fi
+  say ""
+fi
+
+# ------------------------------------------------- your own installers ---
+if [ "${#EXTRA_INSTALLERS[@]}" -gt 0 ]; then
+  say "## 自訂安裝器"
+  say ""
+  for entry in "${EXTRA_INSTALLERS[@]}"; do
+    label="${entry%%|*}"; cmd="${entry#*|}"
+    if applying; then
+      if (eval "$cmd") >>"$REPORT.installers.log" 2>&1; then
+        say "- ✅ $label"
+      else
+        step_failed "$label 失敗，詳見 $REPORT.installers.log"
+      fi
+    else
+      say "- （dry-run：不執行）$label"
+    fi
+  done
+  say ""
+fi
+
+# ------------------------------------------------------------ verification ---
+say "## 驗證"
+say ""
+if applying; then
+  for entry in "${RESTART_COMMANDS[@]:-}"; do
+    [ -n "$entry" ] || continue
+    label="${entry%%|*}"; cmd="${entry#*|}"
+    if eval "$cmd" >>"$REPORT.checks.log" 2>&1; then
+      say "- ↻ 已重啟：$label"
+    else
+      step_failed "重啟失敗：$label"
+    fi
+  done
+fi
+
+for entry in "${CHECKS[@]:-}"; do
+  [ -n "$entry" ] || continue
+  label="${entry%%|*}"; cmd="${entry#*|}"
+  warn_only=0
+  case "$label" in warn:*) warn_only=1; label="${label#warn:}" ;; esac
+  if eval "$cmd" >>"$REPORT.checks.log" 2>&1; then
+    say "- ✅ $label"
+  elif [ "$warn_only" = 1 ]; then
+    step_warned "$label（詳見 $REPORT.checks.log）"
+  else
+    step_failed "$label（詳見 $REPORT.checks.log）"
+  fi
+done
+
+# A Homebrew Python minor-version switch can leave python3 pointing at macOS's 3.9,
+# which breaks scripts that need tomllib or PyYAML. Report it; never fix it silently.
+if [ -n "$PYTHON_MIN" ]; then
+  py3="$(command -v python3 2>/dev/null)"
+  py3_ver="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)"
+  need_major="${PYTHON_MIN%%.*}"; need_minor="${PYTHON_MIN#*.}"
+  if [ "$py3" = "/usr/bin/python3" ] || ! python3 -c "import sys; sys.exit(sys.version_info < ($need_major, $need_minor))" 2>/dev/null; then
+    step_failed "python3 指到 ${py3:-（找不到）}（${py3_ver:-?}），低於 $PYTHON_MIN 或是系統內建版；先 brew install python，再補需要的套件"
+  else
+    missing=""
+    for mod in $PYTHON_MODULES; do
+      python3 -c "import $mod" 2>/dev/null || missing="$missing $mod"
+    done
+    if [ -n "$missing" ]; then
+      step_failed "python3 $py3_ver 缺少模組：$missing"
+    else
+      say "- ✅ python3 是 $py3_ver（$py3）${PYTHON_MODULES:+，模組 $PYTHON_MODULES 可用}"
+    fi
+  fi
+fi
+
+if [ "$CHECK_CLAUDE_MCP" = 1 ] && command -v claude >/dev/null 2>&1; then
+  mcp_list="$(claude mcp list 2>/dev/null)"
+  claude_ok="$(printf '%s' "$mcp_list" | grep -cE '✔|✓' || true)"
+  claude_bad="$(printf '%s' "$mcp_list" | grep -cE '✘|✗' || true)"
+  say "- Claude MCP：$claude_ok 個連線正常，$claude_bad 個失敗"
+  [ "${claude_bad:-0}" -gt 0 ] && step_failed "有 Claude MCP 連線失敗"
+fi
+say ""
+
+# ---------------------------------------------------------------- versions ---
+say "## 現在的版本"
+say ""
+say '```'
+for c in $VERSION_COMMANDS; do
+  if command -v "$c" >/dev/null 2>&1; then
+    say "$(printf '%-10s %s' "$c" "$("$c" --version 2>&1 | head -1)")"
+  fi
+done
+say '```'
+say ""
+say "失敗步驟：$FAILURES／警告：$WARNINGS"
+
+printf '%s\n' "$REPORT"
+[ "$FAILURES" -eq 0 ] || exit 1
+AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SCRIPTS_WEEKLY_UPDATE_CHECK_SH_35426F08C8
+chmod +x "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh"
+
+test -f "{{SYNC_ROOT}}/skills/weekly-update-check/SKILL.md" && echo "weekly-update-check installed for Codex, Claude, and AntiGravity"
+````
+
+安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。
+
+<!-- END EMBEDDED_SKILLS -->

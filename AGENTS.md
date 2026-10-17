@@ -124,7 +124,7 @@ Arry 助手 AI 分身資料層：
 
 ## 每週更新檢查
 
-`200_Reference/scripts/weekly-update-check.sh` 是本機所有 CLI、MCP runtime 與 App 的更新入口。由 Claude 排程任務 `weekly-update-check` 在每週日 06:00（系統會加幾分鐘分散負載）執行；要手動跑也一律用這支腳本，不要自己下 brew／npm／uv 指令。
+`200_Reference/scripts/weekly-update-check.sh` 是本機所有 CLI、MCP runtime 與 App 的更新入口。2026-10-17 起它是轉接入口：引擎是全域 skill `weekly-update-check`（LazyPack Item 58），本機專屬的自訂安裝器（Item 34、Item 02）、LaunchAgent 重啟、檢查項目與 npm 放行清單都在同資料夾的 `weekly-update-check.conf`；要調整更新範圍或檢查改設定檔，不改引擎，改完先跑 `--print-config` 與 `--dry-run`。由 Claude 排程任務 `weekly-update-check` 在每週日 06:00（系統會加幾分鐘分散負載）執行；要手動跑也一律用這支腳本，不要自己下 brew／npm／uv 指令。
 
 規則（2026-09-23 使用者決定）：
 
@@ -160,7 +160,7 @@ Arry 助手 AI 分身資料層：
 - `200_Reference/past-work/docs/` - 過往本地文件入口備份，目前不部署。
 - `200_Reference/scripts/sync-health.sh` - 唯讀的跨裝置同步健康檢查腳本。
 - `200_Reference/scripts/check-lazypack-version-pins.py` - 檢查 LazyPack 有沒有寫死軟體版本；任何 LazyPack 變更後都要跑，必須是 `0 version pin(s)`。
-- `200_Reference/scripts/weekly-update-check.sh` - 每週本機工具與 App 更新腳本，見〈每週更新檢查〉。
+- `200_Reference/scripts/weekly-update-check.sh` - 每週本機工具與 App 更新的轉接入口，呼叫全域 skill `weekly-update-check`；本機設定在同資料夾的 `weekly-update-check.conf`，見〈每週更新檢查〉。
 - `000_Agent/` - 僅保留指向說明，不存放真實個人記憶或偏好。
 - `100_Todo/` - 專案本地待辦、草稿與工作中素材。
 - `200_Reference/` - 專案本地參考資料、範本與過往作品。
