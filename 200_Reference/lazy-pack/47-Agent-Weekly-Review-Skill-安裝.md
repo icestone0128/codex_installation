@@ -1,5 +1,6 @@
 # 47-Agent Weekly Review Skill 安裝
 
+> 2026-10-17 升到 0.2.0：補上資料層健檢、追上週、修剪、本機 session 紀錄來源，以及選配的一頁 HTML 版（用 Item 55 `report-page`）。
 > 2026-09-18 建立。來源是外部教材的「每週復盤」流程，改寫為 Codex／Claude／AntiGravity 三 Agent 共用版本：
 > 資料來源改為多 repo 的 git 紀錄、`HANDOFF.md`、踩坑筆記與 skills 預算，分區改用全域規則既有的 A～D 級，
 > 並與筆記庫的每週整理流程串成同一份待拍板清單。
@@ -46,12 +47,15 @@ package 只寫入共用主版本，Item 16 與 chezmoi 負責建立三個 Agent 
 python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/collect_weekly_signals.py" \
   --projects-root "<你放專案的資料夾>" \
   --sync-root "{{SYNC_ROOT}}" \
-  --vault "<你的 Obsidian vault，可省略>"
+  --vault "<你的 Obsidian vault，可省略>" \
+  --transcripts
 ```
 
 輸出會包含：
 
-- `METRICS` 一行五個數字：活躍 repo、commit 數、有紀錄天數、skill 數與 description 超標數、新增踩坑筆記數。
+- `METRICS` 一行數字：活躍 repo、commit 數、有紀錄天數、skill 數與 description 超標數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）。
+- `TRANSCRIPTS`（加 `--transcripts` 時）：本機 Claude Code 與 Codex session 紀錄裡，每天的使用者訊息數與疑似糾正的句子；Codex 自動審核注入的訊息不算。輸出只留在本機，週報只引幾個字。
+- `LAST REPORT`（有 `--trend` 且同資料夾有上週週報時）：上週的待拍板與三件事，用來追蹤做了沒、有沒有再犯。
 - 各 repo 的 commit 主旨、`HANDOFF.md` 日期、是否有未提交變更。
 - 踩坑筆記中「第 N 次」之類的重複標記——只記症狀沒修來源的訊號。
 - 這段期間被動到的專案駕駛艙。
@@ -78,7 +82,8 @@ python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/collect_weekly_signals
 
 - 五個數字都有，且能用同一條指令重現。
 - 資料缺口誠實寫出（例如「這週有 3 天沒有紀錄」），沒有用推測補滿。
-- 待拍板 ≤3 件，每件都有證據與「為什麼需要你決定」。
+- 待拍板 ≤3 件，每件都有證據與「為什麼需要你決定」；修剪提案也算在這 3 件裡。
+- 上週的待拍板與三件事都有追蹤結果，資料層健檢（常駐層大小、安全紅線、skill 觸發抽查、封存層）都看過。
 - 使用者未同意前沒有任何檔案被寫入或覆蓋。
 - 新對話輸入 `$agent-weekly-review` 或「跑週報」能正確觸發。
 
@@ -110,8 +115,8 @@ name: agent-weekly-review
 description: "觸發：跑週報、每週復盤、這週做了什麼、盤點 AI 協作。數數字、分區，最多 3 件待拍板。"
 metadata:
   short-description: Weekly agent collaboration review
-  version: 0.1.0
-  last-updated: 2026-09-18
+  version: 0.2.0
+  last-updated: 2026-10-17
 ---
 
 # Agent Weekly Review
@@ -127,6 +132,8 @@ metadata:
 - **C 級**（改既有規則條目、合併去重、對外發布）→ 只能提案，附 diff 摘要等使用者點頭。
 - **B 級**（覆寫規則檔、記憶檔、skill 套件、Obsidian 既有筆記）→ 先備份再動，且要使用者同意。
 - **A 級** → 不執行，寫進待拍板由使用者自己來。
+
+拿不準等級時往上取一級。輔助問法：**改壞了，誰會發現、多久才發現？** 立刻會報錯的可以直接做；下週才會被發現的要附 diff 給人看；沒人會發現或發現時已經太晚的，只能提案。改 skill 的 `description` 屬於最後一種：改壞了會默默不觸發，不會報錯。
 
 ## 何時使用
 
@@ -156,19 +163,39 @@ metadata:
      --projects-root "{{DRIVE}}/agentic_projects" \
      --sync-root "{{SYNC_ROOT}}" \
      --vault "{{OBSIDIAN_VAULT}}" \
-     --trend "{{OBSIDIAN_PROJECTS}}/{{SETUP_PROJECT_NAME}}/週報/_trend.csv"
+     --trend "{{OBSIDIAN_PROJECTS}}/{{SETUP_PROJECT_NAME}}/週報/_trend.csv" \
+     --transcripts
    ```
 
-   它輸出五個數字（活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數）、各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙，以及上週那一列趨勢。
-3. **補人看得到、腳本看不到的部分**：使用者這週重複糾正了什麼、哪個流程每次都要重講。這些只能從對話與筆記讀，讀不到就寫「沒有資料」。
+   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事。`--transcripts` 另外讀本機的 Claude Code 與 Codex session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過，AntiGravity 的紀錄格式不公開，不讀。
+3. **補人看得到、腳本看不到的部分**：使用者這週重複糾正了什麼、哪個流程每次都要重講。先看 `TRANSCRIPTS` 列出的疑似糾正句，回到該 session 讀前後文確認真的是糾正，再歸類；沒有 `--transcripts` 或讀不到時寫「沒有資料」。週報裡只引幾個字，不貼整段對話。
 4. **誠實回報缺口**：先數「7 天裡有幾天真的留下紀錄」，缺的日子直接寫出來。**絕對不要用推測補滿沒有紀錄的日子。**
 5. **找出該沉澱的東西**，每條都要附證據（哪一天、哪個檔案、哪個 commit）：
    - 同一類問題出現 2 次以上 → 缺規則還是缺 skill？規則進 `core-rules.md`（C 級，提案）；流程進 skill（由 `codex-skill-creator` 建立）。
    - 同一種任務做 3 次以上且跨 2 天以上 → skill 候選，但先過 `codex-skill-creator` 的勸退檢查。
    - 踩坑筆記出現「第 N 次」標記 → 代表只記症狀沒修來源，列為待拍板。
-6. **檢查資料層健康度**：`MEMORY.md` 是否仍只有協作偏好與指標、`knowledge/` 是否有檔案沒被索引、skill description 是否有超過 90 字元者、開工 checkpoint 的 `MCP_PARITY`／`CODEX_DUP`／`OVERRIDE` 是否都是 none。
-7. **先在對話輸出週報**，不要直接寫檔。格式如下。
-8. **使用者同意後才寫檔**（見〈輸出格式〉的落點）。同意保存週報**不等於**同意執行裡面的修改建議；每個提案要分開問。
+6. **追上週**：讀 `LAST REPORT` 列出的上週待拍板與三件事，逐項標「完成／沒做／又發生」。上週修過的錯這週又出現，比新發現的問題優先進待拍板。沒有上週週報就寫「第一次跑，沒有可比對的上週」。
+7. **資料層健檢**：見下一節。
+8. **修剪**：每週至少找一次可以拿掉的東西——不再適用的規則條目、和別的 skill 重疊或很久沒用的 skill、已經修好來源的踩坑筆記。全部是提案（C 級），最多列 3 項，併入待拍板的名額計算。規則只增不減，常駐層會越來越胖。
+9. **先在對話輸出週報**，不要直接寫檔。格式如下。
+10. **使用者同意後才寫檔**（見〈輸出格式〉的落點）。同意保存週報**不等於**同意執行裡面的修改建議；每個提案要分開問。
+
+## 資料層健檢
+
+檢查的是「東西有沒有放對層」，不是越多越好。層級沿用 `knowledge/memory-tiering.md`：
+
+| 層 | 這裡指 | 健康的樣子 | 要修的訊號 |
+| :-- | :-- | :-- | :-- |
+| T0 常駐 | `core-rules.md`、`MEMORY.md` 協作偏好、各專案 `AGENTS.md` | 短、硬、每個 session 都需要 | 塞進長篇 SOP、歷史紀錄或專案清單；`T0` 行數比上週明顯變多 |
+| 按需 | skills、`knowledge/` 策略檔、T2 踩坑筆記 | `description` 一看就知道何時觸發 | 太泛（誤搶別人的任務）或少了使用者真的會說的詞（漏觸發） |
+| T3 封存 | `HANDOFF.md`、`memories/archive/`、`rollout_summaries/`、駕駛艙 | 答得出最近做了什麼、踩過什麼坑、糾正過什麼、做過哪些決定 | 只有流水帳，或根本沒紀錄 |
+
+每次都要看的四件事：
+
+1. **常駐層是不是最小的高訊號集合**：每多一條，模型越難抓到重點。長內容改成「留路徑、需要時再讀」，提出搬家建議（任務流程搬進 skill、歷史搬進 T3、專案清單搬進索引檔），不要自己動手搬。
+2. **安全紅線撐不撐得過壓縮**：長對話會被壓縮，夾在長規則中間的紅線會先被稀釋。確認〈不可逆操作邊界〉仍是獨立、短的段落。
+3. **skill 觸發抽查**：抽 3～8 個這週有被用到或被改過的 skill，每個想 10～20 句使用者真的會說的話，看會不會選中它。結論分四種：改 `description`、拆成多個 skill、降級成檢查清單、封存。改 `description` 是 C 級提案。
+4. **既有的機器檢查**：`MEMORY.md` 是否仍只有協作偏好與指標、`knowledge/` 是否有檔案沒被索引、skill `description` 是否超過 90 字元、開工 checkpoint 的 `MCP_PARITY`／`CODEX_DUP`／`OVERRIDE`／`CODEX_DESKTOP` 是否都正常。
 
 ## 輸出格式
 
@@ -182,6 +209,9 @@ metadata:
 - 資料來源：[實際用到哪些；缺口寫出來]
 - [3–6 條，每條附證據]
 
+## 上週追蹤
+- [上週每一項：完成／沒做／又發生，附證據]
+
 ## 需要你拍板（最多 3 件）
 1. **[標題]** — 我看到：[證據] ／ 我建議：[具體動作] ／ 為什麼需要你：[一句話]
 
@@ -190,6 +220,12 @@ metadata:
 
 ## 數字
 | 指標 | 本週 | 上週 | 趨勢 |
+
+## 資料層健檢
+- T0 常駐：[一句評語；變胖就附搬家建議]
+- 按需（skills）：[抽查了哪幾個、結論]
+- T3 封存：[一句評語]
+- 安全紅線：[是否仍獨立、短]
 
 ## 下週只做三件事
 1. 2. 3.
@@ -201,8 +237,10 @@ metadata:
 落點（使用者同意後）：
 
 - 週報：`{{OBSIDIAN_PROJECTS}}/{{SETUP_PROJECT_NAME}}/週報/YYYY-Www.md`，不覆蓋同名檔；同一週重跑就在原檔追加「重跑紀錄」段落。
-- 趨勢：同層 `_trend.csv`，append 一列，表頭 `week,active_repos,commits,active_days,skills,desc_over_budget,new_pitfall_notes`。
+- 趨勢：同層 `_trend.csv`，append 一列，表頭 `week,active_repos,commits,active_days,skills,desc_over_budget,new_pitfall_notes,t0_lines,repeat_errors,pending_decisions`；最後兩欄由這次週報的判斷填入（重複錯誤的種類數、待拍板件數）。舊檔只有前七欄時，在表頭補上新欄名再 append，舊列留空。
 - 資料夾不存在先問要不要建立。
+
+選配的一頁視覺化版本：使用者要的時候，用 `report-page` 的成果模式把同一份週報做成單檔 HTML，待拍板放最上面、數字做成和上週對照的區塊。第一次跑先不要做，Markdown 週報跑順再說。
 
 報告紀律：
 
@@ -231,6 +269,7 @@ metadata:
 
 - 五個數字都有，且能用同一條指令重現。
 - 資料缺口誠實寫出，沒有用推測補滿。
+- 上週的待拍板與三件事都有追蹤結果；資料層健檢四件事都看過。
 - 待拍板 ≤3 件，每件都有證據與「為什麼需要你」。
 - 已自行處理的項目全部是 D 級。
 - 使用者未同意前，沒有任何檔案被寫入或覆蓋。
@@ -239,7 +278,7 @@ metadata:
 
 - **共用步驟**：上述腳本與流程完全相同，輸出契約一致。
 - **Codex adapter**：`$agent-weekly-review`；沙盒需可讀專案根目錄與 `{{SYNC_ROOT}}`，寫入 Obsidian 前確認 `writable_roots` 含 vault。
-- **Claude adapter**：自然語言觸發或 `$agent-weekly-review`；用 Bash 執行腳本。
+- **Claude adapter**：自然語言觸發或 `/agent-weekly-review`；用 Bash 執行腳本。
 - **AntiGravity adapter**：同上；若終端機 sandbox 限制讀取專案根目錄，改用該 Agent 授權的檔案存取路徑執行同一支腳本。
 - **Fallback**：沒有 Python 或掃描被擋時，改用 `git log --since` 逐 repo 手動收集，並在週報註明是手動來源。
 - **驗證**：腳本輸出的 `METRICS` 行與週報數字一致；寫檔後重讀確認內容與路徑。
@@ -252,20 +291,35 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/collect_weekly_signals.p
 """Collect read-only signals for a weekly agent-collaboration review.
 
 Counts what can be counted so the review spends its judgement on what cannot: repository
-activity, handoff freshness, cockpit updates, new pitfall notes, repeated pitfalls, and the
-skills description budget. It never writes, moves or deletes anything.
+activity, handoff freshness, cockpit updates, new pitfall notes, repeated pitfalls, the
+skills description budget and the size of the always-loaded rules. It never writes, moves
+or deletes anything.
 
 Usage:
   collect_weekly_signals.py --projects-root DIR --sync-root DIR [--vault DIR]
-                            [--days 7] [--trend CSV] [--json]
+                            [--days 7] [--trend CSV] [--transcripts] [--json]
 
---trend prints the previous row of an existing trend CSV for comparison; it does not append.
+--trend        prints the previous row of an existing trend CSV, and the decisions and
+               next-week items of the latest earlier report in the same folder, so the
+               review can check what happened to them; it does not append.
+--transcripts  also reads the local Claude Code (~/.claude/projects) and Codex
+               (~/.codex/sessions) transcripts in the window: user messages per day, and
+               short user lines that look like corrections. Missing folders are skipped.
+               Output stays on this machine; quote at most a few words in the report.
 """
 from __future__ import annotations
 import argparse, csv, datetime as dt, json, os, re, subprocess, sys
 from pathlib import Path
 
 WINDOW_FMT = "%Y-%m-%d"
+TREND_HEADER = ("week,active_repos,commits,active_days,skills,desc_over_budget,"
+                "new_pitfall_notes,t0_lines,repeat_errors,pending_decisions")
+# Messages an app injects in the user role: system tags, rule files, and the history
+# that Codex's automatic approval reviewer receives.
+INJECTED_PREFIXES = ("<", "#", "The following is the Codex agent history")
+CORRECTION_CUES = re.compile(
+    r"不對|不是這樣|錯了|又來|又是|再說一次|我說過|講過了|還是沒|不要再|為什麼又|不是要|搞錯|"
+    r"\bwrong\b|\bagain\b|i said|that's not|not what i", re.I)
 
 
 def git(repo: Path, *args: str) -> str:
@@ -343,6 +397,100 @@ def cockpit_updates(vault: Path | None, since_date: dt.date) -> list[str]:
     ) if projects.is_dir() else []
 
 
+def t0_lines(sync_root: Path) -> dict:
+    """Lines of the always-loaded layer: core-rules.md plus MEMORY.md."""
+    out = {}
+    for key, rel in (("core_rules", "core-rules.md"), ("memory", "memories/MEMORY.md")):
+        f = sync_root / rel
+        out[key] = len(f.read_text(encoding="utf-8", errors="ignore").splitlines()) if f.is_file() else 0
+    out["total"] = out["core_rules"] + out["memory"]
+    return out
+
+
+def section(text: str, title: str) -> list[str]:
+    lines, grab = [], False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            grab = title in line
+            continue
+        if grab and line.strip():
+            lines.append(line.rstrip())
+    return lines
+
+
+def previous_report(trend: Path | None, this_week: str) -> dict | None:
+    if not trend:
+        return None
+    reports = sorted(p for p in trend.parent.glob("*-W*.md") if p.stem < this_week)
+    if not reports:
+        return None
+    text = reports[-1].read_text(encoding="utf-8", errors="ignore")
+    return {"file": reports[-1].name, "decisions": section(text, "需要你拍板"),
+            "next_week": section(text, "下週只做三件事")}
+
+
+def _user_texts_claude(f: Path):
+    for line in f.open(encoding="utf-8", errors="ignore"):
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if d.get("type") != "user" or d.get("isMeta") or d.get("userType") not in (None, "external"):
+            continue
+        content = (d.get("message") or {}).get("content")
+        if isinstance(content, list):
+            content = " ".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+        if isinstance(content, str):
+            yield d.get("timestamp"), content
+
+
+def _user_texts_codex(f: Path):
+    for line in f.open(encoding="utf-8", errors="ignore"):
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        p = d.get("payload") or {}
+        if d.get("type") == "response_item" and p.get("type") == "message" and p.get("role") == "user":
+            text = " ".join(c.get("text", "") for c in p.get("content", []) if isinstance(c, dict))
+            yield d.get("timestamp"), text
+
+
+def transcripts(since_date: dt.date, limit: int = 15) -> dict:
+    sources = {
+        "claude": (Path.home() / ".claude" / "projects", "*/*.jsonl", _user_texts_claude),
+        "codex": (Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "sessions", "**/*.jsonl", _user_texts_codex),
+    }
+    per_day: dict = {}
+    cues: list = []
+    found = []
+    for agent, (root, pattern, reader) in sources.items():
+        if not root.is_dir():
+            continue
+        found.append(agent)
+        for f in root.glob(pattern):
+            if dt.date.fromtimestamp(f.stat().st_mtime) < since_date:
+                continue
+            for stamp, text in reader(f):
+                text = " ".join((text or "").split())
+                # skip injected context: system tags, rule files, environment blocks
+                if not text or text.startswith(INJECTED_PREFIXES) or "AGENTS.md instructions" in text[:80]:
+                    continue
+                try:
+                    day = dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone().date()
+                except ValueError:
+                    continue
+                if day < since_date:
+                    continue
+                per_day.setdefault(agent, {}).setdefault(day.isoformat(), 0)
+                per_day[agent][day.isoformat()] += 1
+                if CORRECTION_CUES.search(text) and len(text) <= 400:
+                    cues.append({"date": day.isoformat(), "agent": agent, "text": text[:100]})
+    cues.sort(key=lambda c: c["date"])
+    return {"agents": found, "user_messages_per_day": per_day,
+            "correction_candidates": cues[-limit:], "correction_total": len(cues)}
+
+
 def previous_trend(path: Path | None) -> dict | None:
     if not path or not path.is_file():
         return None
@@ -357,6 +505,7 @@ def main() -> int:
     ap.add_argument("--vault")
     ap.add_argument("--days", type=int, default=7, help="calendar days in the window, including today")
     ap.add_argument("--trend")
+    ap.add_argument("--transcripts", action="store_true")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
@@ -369,6 +518,8 @@ def main() -> int:
         sys.exit("ERROR --projects-root and --sync-root must be existing directories")
 
     repos, active_days = repo_activity(projects_root, since)
+    week = today.strftime("%G-W%V")
+    trend = Path(args.trend).expanduser() if args.trend else None
     result = {
         "window": {"since": since, "until": today.isoformat(), "days": args.days},
         "repos": [r for r in repos if r["commits"] or r["dirty"]],
@@ -377,16 +528,20 @@ def main() -> int:
         "skills": skills_budget(sync_root),
         "pitfalls": pitfall_notes(sync_root, since_date),
         "cockpits_touched": cockpit_updates(Path(args.vault).expanduser() if args.vault else None, since_date),
-        "previous_trend": previous_trend(Path(args.trend).expanduser() if args.trend else None),
+        "previous_trend": previous_trend(trend),
+        "previous_report": previous_report(trend, week),
+        "t0_lines": t0_lines(sync_root),
+        "transcripts": transcripts(since_date) if args.transcripts else None,
     }
     metrics = {
-        "week": today.strftime("%G-W%V"),
+        "week": week,
         "active_repos": len([r for r in repos if r["commits"]]),
         "commits": sum(r["commits"] for r in repos),
         "active_days": f"{len(active_days)}/{args.days}",
         "skills": result["skills"]["count"],
         "desc_over_budget": len(result["skills"]["over_budget"]),
         "new_pitfall_notes": len(result["pitfalls"]["new_notes"]),
+        "t0_lines": result["t0_lines"]["total"],
     }
     result["metrics"] = metrics
 
@@ -412,8 +567,23 @@ def main() -> int:
     for r in sorted(pf["repeated_pitfalls"], key=lambda x: -x["markers"])[:5]:
         print(f"      ! 重複踩坑 {r['note']} (markers={r['markers']})")
     print(f"COCKPITS touched={len(result['cockpits_touched'])}")
+    t0 = result["t0_lines"]
+    print(f"T0 core_rules={t0['core_rules']} memory={t0['memory']} total={t0['total']}  (常駐層，變胖要提搬家)")
     if result["previous_trend"]:
         print("PREVIOUS " + "  ".join(f"{k}={v}" for k, v in result["previous_trend"].items()))
+    prev = result["previous_report"]
+    if prev:
+        print(f"LAST REPORT {prev['file']}  (逐項確認做了沒、有沒有再犯)")
+        for line in (prev["decisions"] + prev["next_week"])[:12]:
+            print(f"      {line[:120]}")
+    tr = result["transcripts"]
+    if tr is not None:
+        print(f"TRANSCRIPTS agents={','.join(tr['agents']) or 'none'} correction_candidates={tr['correction_total']}")
+        for agent, days in tr["user_messages_per_day"].items():
+            print(f"  {agent}: " + "  ".join(f"{d[5:]}={n}" for d, n in sorted(days.items())))
+        for c in tr["correction_candidates"]:
+            print(f"      ? {c['date']} {c['agent']}: {c['text']}")
+    print(f"TREND HEADER {TREND_HEADER}  (repeat_errors 與 pending_decisions 由週報判斷後填入)")
     return 0
 
 

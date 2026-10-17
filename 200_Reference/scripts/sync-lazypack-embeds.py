@@ -328,6 +328,9 @@ SECTIONS = {
         "video-tool-evaluation", "media-asset-kit",
     ],
     "54-Data-Review-Bridge-Skill-安裝.md": ["data-review-bridge"],
+    "55-Report-Page-Skill-安裝.md": ["report-page"],
+    "56-Personal-Wiki-Skill-安裝.md": ["personal-wiki"],
+    "57-Stoic-Review-Skill-安裝.md": ["stoic-review"],
 }
 
 SINGLE_BLOCKS = {
