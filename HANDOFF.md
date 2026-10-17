@@ -2,6 +2,7 @@
 
 ## Current state
 
+- 2026-10-17：外部教材 repo 的更新整合完成（Arry 排除環境安裝章節與合約工具 skill）。新增全域 skill `report-page`、`personal-wiki`、`stoic-review` 0.2.0、`weekly-update-check`（LazyPack Item 55～58）；更新 `brainstorm`、`personal-style-loop` 0.1.1、`codex-skill-creator`、`tool-integration-workflow`（Notion 官方 CLI `ntn`、Railway）、`cross-device-sync`（Plan-Mode Handoff、`CODEX_DESKTOP` 檢查、`agent-context-hook.py`）、`agent-weekly-review` 0.2.0、`arry-assistant` 0.2.0（首次訪談先問稱呼、自選說明方式、替助手取名，新章〈協作慣例〉）。`core-rules.md` 新增刪整個資料夾前先確認、助手章節的「稱呼與招呼」指標；`MEMORY.md`〈協作偏好〉加稱呼與說明方式（半技術）。`weekly-update-check.sh` 改為轉接入口，本機設定在同資料夾 `weekly-update-check.conf`。三個 Agent 的裝置＋時間 hook 已裝，Codex 已信任。最後 commit `a5c4bc7`；Arry 用 AntiGravity 實測新對話打招呼已接上。
 - 2026-10-15：presentation-workflow 僅新增可選公司 workflow 入口，通用方法保留；Item 07 已與共享技能主版本一致。公司專用流程與 Style 101 位於私人 trivial_matters_of_work repo 的 `200_Reference/workflows/company-presentation/`，不內嵌 LazyPack。
 
 - LazyPack 已全面移除寫死的軟體版本：安裝器一律在安裝當下取最新版（npm `@latest`、pip／uv 不鎖版本並加 `--upgrade`、GitHub release 查最新版並用 release 公布的 SHA-256 驗證、git 來源追蹤上游預設分支）。四類例外（Python 相容上限、範本 CDN 網址、最低需求、上游審查 commit）寫在 `AGENTS.md`，由新增的 `200_Reference/scripts/check-lazypack-version-pins.py` 把關，`shutdown-sync` 第 5 步已納入。目前 0 個寫死版本（舊版測得 79 處）。
@@ -40,6 +41,14 @@
 
 ## Next action
 
+**2026-10-17 留下的待辦**
+
+- [ ] 2026-10-18（日）06:08 排程第一次用新引擎正式更新：讀 `~/.local/share/agent-tools/weekly-update-check/` 最新的 `*-apply.md`，核對結束碼與報告最後一行的失敗數，跨大版本的項目查上游不相容變更。
+- [ ] Arry 本人：終端機執行 `ntn login`。完成後實測哪些 `ntn` 指令可用（`whoami`、`api`、`datasources`；`pages` 要 integration token），補進 `我的 AI 能幹清單.md`。
+- [ ] Arry 本人：Codex 的 `cloudflare-api` MCP 重新登入（refresh token 被拒，invalid_grant）。
+- [ ] 可選：OpenUsage 的 Settings → Privacy 關掉「Help Make OpenUsage Better」。
+- 成果報告草稿 `100_Todo/drafts/reports/2026-10-17_外部教材整合成果.html` 依 repo 慣例留在草稿區、不 commit；要保存再移到 `100_Todo/archive/`。
+
 **Colab 運算單元規則（Arry 2026-10-11 決定）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
 
 - 免費單元已推送：Google One〈福利〉頁（one.google.com → 福利）列出 Colab。
@@ -74,6 +83,8 @@
 沒有技術阻塞。
 
 ## Last verified
+
+2026-10-17 23:30 CST，Claude（Opus 5.5）收工：chezmoi 收工 checkpoint clean、`add` 不需要、parity 三項 none、`CODEX_DESKTOP` custom；`MEMORY.md` ≈ 1,785 tokens、clean；新增 T2 記憶 3 則（索引 87 則）；Arry 助手鏡像 `diff -qr` 通過；`sync-lazypack-embeds.py` 51 identical／0 to change、knowledge 11 identical、0 version pin、懶人包鏡像一致；95 個 skill description 皆 ≤ 90 字元；今日 64 份備份已 `touch`，保留期清理 PRUNED=0。
 
 2026-10-15，Codex：公司簡報入口同步 47 identical／0 to change，knowledge 11 identical／0 to change，0 version pin；本輪提交限本 HANDOFF 與 Item 07。實查 icestone0128/codex_installation 為 Private，main／origin/main 於提交前同步。
 
