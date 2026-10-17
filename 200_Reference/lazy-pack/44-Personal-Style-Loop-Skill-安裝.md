@@ -184,8 +184,8 @@ name: personal-style-loop
 description: "想讓 AI 學你的語氣、訓練個人寫作風格，或覺得「這篇不像我」時使用。用校準題與保留題迴圈萃取。"
 metadata:
   short-description: 訓練個人寫作風格迴圈
-  version: "0.1.0"
-  last-updated: "2026-08-25"
+  version: "0.1.1"
+  last-updated: "2026-10-17"
 ---
 
 # 個人風格訓練迴圈（Personal Style Loop）
@@ -337,6 +337,11 @@ metadata:
 命名、驗證、LazyPack 與 Obsidian 同步。使用者只想要 brief 時可以停，
 但必須明說「尚未建立可調用的 skill」，不得回報完成。
 
+建檔前若還在規劃模式，brief 最後附上交接紀錄（格式見
+`../cross-device-sync/references/agent-execution-compatibility.md`〈Plan-Mode Handoff〉），
+另外列出每篇 `references` 的來源位置與 Style Harness 的題目。**使用者保留的正解不得寫進交接紀錄。**
+只貼在對話裡的作品，若新對話裡找不到，請使用者重新提供，不要憑摘要重建原文。
+
 ## 輸出格式
 
 每輪交付：
@@ -370,8 +375,8 @@ metadata:
 ## 三 Agent 執行
 
 - **共用步驟**：本 skill 全程是對話、閱讀與寫檔，三個 Agent 行為一致。
-- **Codex adapter**：`$personal-style-loop`。訪談尚未完成且不在規劃模式時，先教使用者開啟規劃模式再繼續；規劃模式只訪談與整理，不寫檔。
-- **Claude adapter**：`/personal-style-loop`。使用原生選項式提問工具進行收斂式追問。
+- **Codex adapter**：`$personal-style-loop`。訪談尚未完成且不在規劃模式時，先教使用者開啟規劃模式再繼續；規劃模式只訪談、試寫與整理，不寫檔。brief 確認後把它連同交接紀錄當作最終方案送出，請使用者按「是，執行此計劃」開始建檔，不用手動切換模式；收到執行訊息先照交接紀錄重讀原檔。
+- **Claude adapter**：`/personal-style-loop`。使用原生選項式提問工具進行收斂式追問。若在 Claude Code 規劃模式中核准時選了清除上下文，同樣先照交接紀錄重讀原檔。
 - **AntiGravity adapter**：以自然語言觸發。無選項式提問時，改列編號選項請使用者回覆編號。
 - **Fallback**：任何 Agent 沒有選項式提問時，一律改用編號純文字選項，不因此改變流程或跳過收斂步驟。
 - **驗證**：三個 Agent 都以本檔的〈驗收標準〉為唯一驗證契約。

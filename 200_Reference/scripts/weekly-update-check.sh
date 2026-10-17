@@ -185,10 +185,10 @@ say "## npm 全域套件"
 say ""
 # npm 12+ blocks dependency install scripts unless the package is listed in
 # allow-scripts. These are the packages our global CLIs need (netlify-cli,
-# wrangler, gemini-cli, firebase-tools and their native deps). Add a name here
-# when the report shows a new "install scripts blocked" warning. npm 11 ignores
-# the flag.
-NPM_ALLOW_SCRIPTS="netlify-cli,esbuild,workerd,fsevents,sharp,unix-dgram,node-pty,@github/keytar,protobufjs,re2"
+# wrangler, gemini-cli, firebase-tools and their native deps; ntn copies its
+# bundled platform binary into bin/ in preinstall). Add a name here when the
+# report shows a new "install scripts blocked" warning. npm 11 ignores the flag.
+NPM_ALLOW_SCRIPTS="netlify-cli,esbuild,workerd,fsevents,sharp,unix-dgram,node-pty,@github/keytar,protobufjs,re2,ntn"
 if command -v npm >/dev/null 2>&1; then
   npm_outdated="$(npm -g outdated --json 2>/dev/null | python3 -c "
 import sys, json

@@ -760,7 +760,7 @@ Policy:
 - Shutdown does not pull or apply remote changes.
 - Agents that do not install a shared MCP should remove it from `required_everywhere`; otherwise every checkpoint reports it missing.
 - `scripts/prepare-history-scrub.sh` (with `scrub-history.pl`) prepares and verifies a history rewrite that removes unwanted wording from a branch, in a throwaway clone. It never pushes; force-push and `reset --hard` stay with the repository owner.
-- Both phases end with `scripts/audit-agent-parity.py` (read-only). It checks the MCPs listed in `assets/agent-mcp-parity.json` `required_everywhere` exist in Claude (`~/.claude.json`, `~/.claude/settings.json`), Codex (`config.toml` `mcp_servers`) and AntiGravity (`~/.gemini/config/mcp_config.json`); that Codex plugins listed under `duplicate_codex_plugins` are disabled; and that no `AGENTS.override.md` sits in `CODEX_HOME` or between the project root and its git root. It prints server names only, never URLs, args or env. Add a new shared MCP to `required_everywhere` only after all three adapters are configured.
+- Both phases end with `scripts/audit-agent-parity.py` (read-only). It checks the MCPs listed in `assets/agent-mcp-parity.json` `required_everywhere` exist in Claude (`~/.claude.json`, `~/.claude/settings.json`), Codex (`config.toml` `mcp_servers`) and AntiGravity (`~/.gemini/config/mcp_config.json`); that Codex plugins listed under `duplicate_codex_plugins` are disabled; that no `AGENTS.override.md` sits in `CODEX_HOME` or between the project root and its git root; and which permission mode the Codex desktop menu stores in `CODEX_HOME/.codex-global-state.json` (`custom` follows `config.toml`; any preset replaces its approval and sandbox settings and is reported as `overrides_config=yes`). It prints server and mode names only, never URLs, args or env. Add a new shared MCP to `required_everywhere` only after all three adapters are configured.
 - Do not run `chezmoi add` on existing managed rule, skill, Python bridge, environment-loader, or profile-modifier entries. An isolated test confirmed that adding an existing managed symlink can remove its template attribute; in a headless Agent it may also attempt `/dev/tty`. That would replace portable template state with a machine-specific path.
 - `chezmoi add` is only for a genuinely new approved entrypoint. Extend the bootstrap whitelist and create its portable template first, back up the destination, then inspect the source diff and rerun the checkpoint. Changes inside `{{SYNC_ROOT}}` or the local Python runtime do not need `chezmoi add` because their own installers/sync channels own that content.
 - Project session state is separate from machine bootstrap: `startup-sync` always reads project-root `HANDOFF.md`; `shutdown-sync` always creates or refreshes it.
@@ -1092,6 +1092,27 @@ Do not create three independent workflows. Keep the common logic together and li
 | Model selection | same task and output contract | current Codex primary model | current Claude native default | current AntiGravity primary model |
 
 Agent capabilities and config syntax can change. Check the active tool list, local `--help`, repository instructions, or current official documentation before writing a config-specific command. Record the verified native command without changing the shared workflow.
+
+## Plan-Mode Handoff
+
+Use this whenever a skill plans or interviews first and writes later (`brainstorm`, `personal-style-loop`, `codex-skill-creator`, the `arry-assistant` first-run interview). The approval click can start execution in a brand-new thread that sees only the plan text, so the plan must carry its own way back to the sources.
+
+- Shared steps: end every confirmed plan or brief with a handoff record, then follow it when executing.
+
+  ```text
+  Handoff for the executing agent
+  FIRST_STEP: re-read SKILL_SOURCE and SOURCES before acting; this plan sets scope and acceptance, it does not replace them
+  SKILL_SOURCE: <path of the skill's SKILL.md> (version or last-updated)
+  SOURCES: <files read while planning that the work depends on> (commit SHA or modified date)
+  DECISIONS: <confirmed answers and brief, in full; mark anything that only existed in chat as "pasted in chat">
+  ```
+
+  The executing agent opens the listed files before its first change. A source that changed since planning gets diffed first; an unreadable one gets its access restored first. Material marked "pasted in chat" that is missing in the new thread is asked for again, never rebuilt from the summary. Never put anything the user deliberately held back (for example a calibration answer) in the record.
+- Codex adapter: Plan mode cannot write files. At the confirmation gate, send the plan as Plan mode's final proposal and tell the user to click "Yes, implement this plan" (Chinese UI: 「是，執行此計劃」); Codex leaves Plan mode on its own, so do not ask for a manual mode switch. The desktop app then sends a message starting `PLEASE IMPLEMENT THIS PLAN:`, the CLI sends `Implement the plan.`. "Yes, clear context and implement" opens a fresh thread holding only the plan, introduced as written by a previous agent. Only if no button appears, ask the user to switch to Default mode and reply that the plan can start. Verified 2026-10-17 against the strings in Codex CLI 0.162.1 and the ChatGPT desktop app bundle.
+- Claude adapter: confirmation usually happens in the same conversation, so the record is a safety net. When Claude Code plan mode is used, its approval menu also offers "Yes, clear context and …" variants (verified 2026-10-17, Claude Code 2.1.287); those start from the plan alone, so the same record applies.
+- AntiGravity adapter: append the record to the implementation plan artifact; a new conversation that picks up the plan follows the same re-read rule.
+- Fallback: without a plan mode, confirm in chat. Still write the record whenever the plan is saved to a file or handed to another session.
+- Verification: nothing is written before confirmation, and the executing agent's first actions are reading `SKILL_SOURCE` and `SOURCES`.
 
 ## Script Branching
 
@@ -2504,6 +2525,8 @@ Reports:
   MCP_PARITY   required MCPs missing per agent, plus agent-only MCPs (informational)
   CODEX_DUP    Codex plugins still enabled next to a required MCP that replaces them
   OVERRIDE     AGENTS.override.md files that silently replace Codex rules
+  CODEX_DESKTOP  the Codex desktop permission menu choice; anything except
+               `custom` replaces the approval and sandbox settings of config.toml
 
 Master list: <SYNC_ROOT>/skills/cross-device-sync/assets/agent-mcp-parity.json
 Never writes anything. Output contains server names only, never URLs, args or env.
@@ -2559,6 +2582,31 @@ def antigravity_servers() -> set[str] | None:
     if not path.is_file():
         return None
     return set(load_json(path).get("mcpServers", {}) or {})
+
+
+def codex_desktop_mode(cfg: dict | None) -> tuple[str, bool]:
+    """Return (mode, overrides_config) for the Codex desktop permission menu.
+
+    The desktop app keeps the menu choice under agent-mode-by-host-id in
+    .codex-global-state.json (newer builds nest it inside
+    electron-persisted-atom-state). `custom` means it follows config.toml;
+    `auto`, `granular`, `guardian-approvals`, `read-only` and `full-access`
+    replace config.toml's approval and sandbox settings. With no stored choice
+    the app picks `custom` when config.toml sets sandbox_mode or approval_policy.
+    """
+    codex_home = Path(os.environ.get("CODEX_HOME", HOME / ".codex"))
+    path = codex_home / ".codex-global-state.json"
+    if not path.is_file():
+        return "no-desktop-state", False
+    state = load_json(path)
+    for holder in (state.get("electron-persisted-atom-state"), state):
+        modes = holder.get("agent-mode-by-host-id") if isinstance(holder, dict) else None
+        if isinstance(modes, dict) and modes.get("local"):
+            mode = str(modes["local"])
+            return mode, mode != "custom"
+    if cfg and ("sandbox_mode" in cfg or "approval_policy" in cfg):
+        return "unset(custom)", False
+    return "unset", False
 
 
 def override_files(project_root: Path | None) -> list[str]:
@@ -2623,6 +2671,10 @@ def main() -> int:
     overrides = override_files(Path(args.project_root) if args.project_root else None)
     failed |= bool(overrides)
     print(f"OVERRIDE agents_override={','.join(overrides) or 'none'}")
+
+    mode, overrides_config = codex_desktop_mode(cfg)
+    failed |= overrides_config
+    print(f"CODEX_DESKTOP agent_mode={mode} overrides_config={'yes' if overrides_config else 'no'}")
 
     return 1 if (args.strict and failed) else 0
 

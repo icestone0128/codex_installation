@@ -347,7 +347,10 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 ## 本次不包含
 ## 風險與處理
 ## 驗收方式
+## 交接紀錄（給執行的 Agent）
 ```
+
+「交接紀錄」放在計劃最後，列出本 skill 的 `SKILL.md` 路徑、規劃時讀過且實作要依據的檔案（附 commit 或修改日），以及已確認的決策全文。格式與執行端規則見 `../cross-device-sync/references/agent-execution-compatibility.md`〈Plan-Mode Handoff〉。核准執行可能會開一個只帶計劃本文的新對話，這段是新對話找回原文的唯一線索。
 
 ### Q7. 確認
 
@@ -358,6 +361,8 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 3. 先保存，之後再做。
 
 只有使用者選擇或明確表示執行時，才離開 Quick 模式開始實作。
+
+在 Codex 規劃模式裡，計劃就是最終方案：請使用者直接按「是，執行此計劃」，不用另外切換模式；只有沒出現按鈕時才請他手動切回一般模式。收到執行訊息後，先照交接紀錄重讀原檔再動手。
 
 ## RDQ 模式
 
@@ -405,8 +410,8 @@ RDQ 原始來源中的 `lesson` 教材領域已移除，替換為 `mechanical` �
 ## Agent execution notes
 
 - Shared steps: 三個 Agent 共用相同的 Quick／RDQ 選擇題、硬性閘門、RDQ 四象限、機構工程題庫、規格卡、計劃格式與驗收標準。
-- Codex adapter: 有結構化提問 UI 時可用；沒有時使用純文字編號選項。`agents/openai.yaml` 只提供 Codex／ChatGPT UI metadata，不改變共用流程。
-- Claude adapter: 可使用原生結構化單選／多選提問能力；不可把該工具名稱寫成共用流程的必要依賴。專案狀態以 `AGENTS.md` 與薄 `CLAUDE.md` adapter 為準。
+- Codex adapter: 有結構化提問 UI 時可用；沒有時使用純文字編號選項。訪談與計劃在規劃模式進行、不寫檔；確認閘門依 Q7 交給「是，執行此計劃」按鈕，執行端先讀交接紀錄。`agents/openai.yaml` 只提供 Codex／ChatGPT UI metadata，不改變共用流程。
+- Claude adapter: 可使用原生結構化單選／多選提問能力；不可把該工具名稱寫成共用流程的必要依賴。使用 Claude Code 規劃模式且使用者選了會清除上下文的核准選項時，同樣先照交接紀錄重讀原檔。專案狀態以 `AGENTS.md` 與薄 `CLAUDE.md` adapter 為準。
 - AntiGravity adapter: 使用可用的原生選項介面；沒有時使用相同的純文字編號格式。專案狀態以 `AGENTS.md` 與 `GEMINI.md` 入口為準。
 - Fallback: 任一 Agent 缺少結構化 UI 或本機檔案權限時，仍在同一則訊息提供簡潔編號選項，並把規格卡與計劃完整貼在對話中。
 - Verification: 三個 Agent 都必須先取得 Quick／RDQ 選擇；RDQ 輸出相同欄位的規格卡；確認前不得修改狀態；已確認內容不得被下游重問。
@@ -421,6 +426,7 @@ RDQ 原始來源中的 `lesson` 教材領域已移除，替換為 `mechanical` �
 - Quick 步驟通常為 3–8 步；RDQ 規格卡可在一個螢幕掃完。
 - 沒有未標示的 TBD、矛盾或無法驗收的描述。
 - 已列出本次不包含與必要風險。
+- 計劃最後有交接紀錄，列出的檔案路徑實際存在。
 - 機構工程任務使用 `mechanical`，沒有套用原始 `lesson` 教材題庫。
 - 使用者確認前沒有寫檔或執行會改變狀態的動作。
 
