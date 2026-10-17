@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-17 更新（四）：[[10-專案初始化工作模式]] 的 `startup-sync` 新增兩支腳本：`check_skill_budget.py` 量共用資料夾的 skill description 與 Codex 實際收到的清單（項目太多時 Codex 會把每個 description 截短），`cockpit_digest.py` 開工時只讀駕駛艙開頭與最新一筆；踩坑修正補上駕駛艙封存，以及用 `[[skills.config]]` 隱藏 Claude 桌面版 `synced/` 與巢狀 `SKILL.md`。
+
 2026-10-17 更新（三）：[[09-個人助手設定]] 新增〈第一次見面：稱呼、取名與協作慣例〉。`arry-assistant` 升到 0.2.0：首次啟用訪談第一題先問怎麼稱呼使用者、讓使用者自選說明方式（白話優先／半技術／專業精簡）、最後替助手取名；新增協作規則範本 `collaboration-block.template.md`（寫進 `MEMORY.md` 並在全域規則檔加一行指標），以及每次協作的慣例：先說計畫、說做不到之前先查、技術說明先畫 ASCII 圖、只打招呼時用名字回應並只提一件事；收尾改成請使用者開新對話叫助手名字打招呼。
 
 2026-10-17 更新（二）：新增 [[58-Weekly-Update-Check-Skill-安裝]]，把作者自己的每週更新腳本改成可設定的可攜版本：通用引擎進全域 skill，本機專屬的安裝器、重啟、檢查與 npm 放行清單都放在設定檔（`--init-config` 建立、`--print-config` 檢查）；同日依新對話驗收修正 Item 47、55、56、57 的問題，並把 [[57-Stoic-Review-Skill-安裝]] 升到 0.2.0。
