@@ -317,6 +317,7 @@ TREND_HEADER = ("week,active_repos,commits,active_days,skills,desc_over_budget,"
 # Messages an app injects in the user role: system tags, rule files, and the history
 # that Codex's automatic approval reviewer receives.
 INJECTED_PREFIXES = ("<", "#", "The following is the Codex agent history")
+LEADING_TAGS = re.compile(r"\A(?:\s*<([A-Za-z][\w-]*)\b[^>]*>.*?</\1>)+", re.S)
 CORRECTION_CUES = re.compile(
     r"不對|不是這樣|錯了|又來|又是|再說一次|我說過|講過了|還是沒|不要再|為什麼又|不是要|搞錯|"
     r"\bwrong\b|\bagain\b|i said|that's not|not what i", re.I)
@@ -333,7 +334,9 @@ def git(repo: Path, *args: str) -> str:
 def repo_activity(projects_root: Path, since: str) -> tuple[list[dict], set[str]]:
     rows, active_days = [], set()
     for repo in sorted(p for p in projects_root.iterdir() if (p / ".git").exists()):
-        log = git(repo, "log", f"--since={since}", "--date=short", "--pretty=format:%ad\t%s")
+        # A bare date makes git count from the current clock time, which drops most of the
+        # first day; anchor the window at local midnight instead.
+        log = git(repo, "log", f"--since={since} 00:00:00", "--date=short", "--pretty=format:%ad\t%s")
         commits = [l for l in log.splitlines() if l.strip()]
         days = {l.split("\t", 1)[0] for l in commits}
         active_days |= days
@@ -350,7 +353,10 @@ def repo_activity(projects_root: Path, since: str) -> tuple[list[dict], set[str]
 
 
 def skills_budget(sync_root: Path, budget: int = 90) -> dict:
-    import yaml
+    try:
+        import yaml
+    except ImportError:  # e.g. python3 -I without user site-packages: fall back to a regex read
+        yaml = None
     skills_dir = sync_root / "skills"
     lengths, invalid = [], []
     for entry in sorted(skills_dir.iterdir()) if skills_dir.is_dir() else []:
@@ -362,8 +368,14 @@ def skills_budget(sync_root: Path, budget: int = 90) -> dict:
             invalid.append(entry.name)
             continue
         try:
-            data = yaml.safe_load(head.group(1))
-            lengths.append((len(" ".join(str(data["description"]).split())), entry.name))
+            if yaml is not None:
+                description = str(yaml.safe_load(head.group(1))["description"])
+            else:
+                m = re.search(r'^description:\s*"?(.*?)"?\s*$', head.group(1), re.M)
+                description = m.group(1) if m else ""
+                if not description:
+                    raise ValueError("no description")
+            lengths.append((len(" ".join(description.split())), entry.name))
         except Exception:
             invalid.append(entry.name)
     over = sorted((l for l in lengths if l[0] > budget), reverse=True)
@@ -390,9 +402,10 @@ def cockpit_updates(vault: Path | None, since_date: dt.date) -> list[str]:
     if not vault or not vault.is_dir():
         return []
     projects = vault / "專案庫"
+    # Only the cockpit notes count; mirrors such as LazyPack copies would swamp the number.
     return sorted(
         f"{p.parent.name}/{p.name}"
-        for p in projects.rglob("*.md")
+        for p in projects.rglob("專案工作流程.md")
         if p.is_file() and dt.date.fromtimestamp(p.stat().st_mtime) >= since_date
     ) if projects.is_dir() else []
 
@@ -472,7 +485,10 @@ def transcripts(since_date: dt.date, limit: int = 15) -> dict:
             if dt.date.fromtimestamp(f.stat().st_mtime) < since_date:
                 continue
             for stamp, text in reader(f):
-                text = " ".join((text or "").split())
+                # Drop leading injected blocks such as <system-reminder>…</system-reminder>
+                # but keep whatever the person typed after them.
+                text = LEADING_TAGS.sub("", text or "")
+                text = " ".join(text.split())
                 # skip injected context: system tags, rule files, environment blocks
                 if not text or text.startswith(INJECTED_PREFIXES) or "AGENTS.md instructions" in text[:80]:
                     continue

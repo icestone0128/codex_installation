@@ -49,7 +49,7 @@ Agent 查完資料或做完一輪工作後，最常見的失敗是把幾十件�
    python3 "{{SYNC_ROOT}}/skills/report-page/scripts/serve_report.py" "<報告所在資料夾>"
    ```
 
-   它只綁 `127.0.0.1`，只覆蓋資料夾內既有的 `.html`，覆蓋前把舊版存進 `.bak/`。
+   它只綁 `127.0.0.1`，只覆蓋資料夾內既有的 `.html`（不碰 `.bak/`），覆蓋前把舊版存進 `.bak/`，同一秒存兩次也不會互相覆蓋；只接受本機頁面送出的 JSON 存檔請求，別的網站無法跨站覆蓋。
 
 ## 驗證
 
@@ -512,6 +512,7 @@ footer{margin-top:56px;padding-top:16px;font-size:.8rem;text-align:center;color:
     var theme = doc.getAttribute("data-theme");
     applyEditing(false);
     doc.removeAttribute("data-theme");
+    if (!document.body.getAttribute("class")) document.body.removeAttribute("class");
     var source = "<!doctype html>\n" + doc.outerHTML;
     if (theme) doc.setAttribute("data-theme", theme);
     if (resume) applyEditing(true);
@@ -540,7 +541,7 @@ footer{margin-top:56px;padding-top:16px;font-size:.8rem;text-align:center;color:
     var served = location.protocol === "http:" || location.protocol === "https:";
     if (!served) { saveAsDownload(source); return; }
     var payload = JSON.stringify({ path: decodeURIComponent(location.pathname), html: source });
-    fetch("/__save", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload })
+    fetch("/__save", { method: "POST", headers: { "Content-Type": "application/json", "X-Report-Save": "1" }, body: payload })
       .then(function (res) { if (!res.ok) throw new Error(String(res.status)); notice("已存回原檔"); })
       .catch(function () { saveAsDownload(source); notice("無法寫回原檔，已改成下載"); });
   }
@@ -667,13 +668,15 @@ import re
 import sys
 from pathlib import Path
 
+NET = r"(?:https?:)?//"  # also catches protocol-relative //cdn.example.com
 EXTERNAL = [
-    (r"<link\b[^>]*\bhref\s*=\s*[\"']?https?://", "external <link> (stylesheet, font or icon)"),
-    (r"<script\b[^>]*\bsrc\s*=\s*[\"']?https?://", "external <script>"),
-    (r"<(?:img|iframe|video|audio|source|embed|object)\b[^>]*\b(?:src|data|poster)\s*=\s*[\"']?https?://",
+    (r"<link\b[^>]*\bhref\s*=\s*[\"']?" + NET, "external <link> (stylesheet, font or icon)"),
+    (r"<script\b[^>]*\bsrc\s*=\s*[\"']?" + NET, "external <script>"),
+    (r"<(?:img|iframe|video|audio|source|embed|object|track)\b[^>]*\b(?:src|data|poster)\s*=\s*[\"']?" + NET,
      "external media or frame"),
-    (r"@import\s+(?:url\()?\s*[\"']?https?://", "CSS @import from the network"),
-    (r"url\(\s*[\"']?https?://", "CSS url() from the network"),
+    (r"\bsrcset\s*=\s*[\"'][^\"']*" + NET, "srcset pointing at the network"),
+    (r"@import\s+(?:url\()?\s*[\"']?" + NET, "CSS @import from the network"),
+    (r"url\(\s*[\"']?" + NET, "CSS url() from the network"),
 ]
 VAGUE_SUMMARY = {"更多", "更多資訊", "詳情", "詳細", "展開", "more", "details", "show more", "click"}
 
@@ -695,6 +698,8 @@ def check(path: Path) -> tuple[list[str], list[str]]:
 
     if "prefers-color-scheme: dark" not in low and "prefers-color-scheme:dark" not in low:
         fails.append("no @media (prefers-color-scheme: dark) token block")
+    elif not re.search(r":root:not\(\[data-theme=[\"']?light[\"']?\]\)", low):
+        fails.append('system dark block lacks the :root:not([data-theme="light"]) guard, so the light switch cannot win')
     if not re.search(r"\[data-theme=[\"']?dark[\"']?\]", low):
         fails.append('no :root[data-theme="dark"] token block for the manual switch')
     if not re.search(r"data-theme-toggle|setattribute\(\s*[\"']data-theme", low):
@@ -756,8 +761,10 @@ A report opened straight from disk can only download a new copy when saved. Serv
 through this script, the page's save action POSTs to /__save and the file on disk is
 replaced in place, after the previous version is copied into <folder>/.bak/.
 
-Limits: binds 127.0.0.1 only, overwrites only existing .html files inside the folder,
-refuses paths that leave it, and caps a save at 20 MB. Stop it with Ctrl+C.
+Limits: binds 127.0.0.1 only, overwrites only existing .html files inside the folder
+(never inside .bak/), refuses paths that leave it, and caps a save at 20 MB. A save must be
+JSON with the X-Report-Save header, and any Origin must be this server, so another web page
+cannot post a save across sites. Backups never overwrite each other. Stop it with Ctrl+C.
 
 Usage: python3 serve_report.py <folder> [--port 8765]
 """
@@ -776,7 +783,20 @@ from pathlib import Path
 MAX_BYTES = 20 * 1024 * 1024
 
 
-def make_handler(root: Path):
+def backup_path(folder: Path, target: Path) -> Path:
+    """A backup name that never collides, even for several saves within one second."""
+    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    candidate = folder / f"{target.stem}.{stamp}{target.suffix}"
+    n = 1
+    while candidate.exists():
+        candidate = folder / f"{target.stem}.{stamp}-{n}{target.suffix}"
+        n += 1
+    return candidate
+
+
+def make_handler(root: Path, port: int):
+    allowed_origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+
     class Handler(http.server.SimpleHTTPRequestHandler):
         def log_message(self, fmt, *args):  # keep the terminal quiet except for saves
             pass
@@ -792,6 +812,14 @@ def make_handler(root: Path):
         def do_POST(self):  # noqa: N802 (http.server naming)
             if self.path != "/__save":
                 return self.reply(404, {"error": "unknown endpoint"})
+            # Cross-site guard: a page on another origin can send a "simple" POST without a
+            # preflight, so insist on JSON plus a custom header and check Origin when present.
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            origin = self.headers.get("Origin")
+            if ctype != "application/json" or self.headers.get("X-Report-Save") != "1":
+                return self.reply(415, {"error": "save requests must be JSON with X-Report-Save: 1"})
+            if origin is not None and origin not in allowed_origins:
+                return self.reply(403, {"error": "saves are only accepted from this local server"})
             length = int(self.headers.get("Content-Length") or 0)
             if length <= 0 or length > MAX_BYTES:
                 return self.reply(413, {"error": "empty or too large"})
@@ -802,14 +830,13 @@ def make_handler(root: Path):
             except (ValueError, KeyError, UnicodeDecodeError):
                 return self.reply(400, {"error": "expected JSON with path and html"})
             target = (root / rel).resolve()
-            if root not in target.parents or target.suffix.lower() != ".html":
-                return self.reply(403, {"error": "only .html files inside the served folder"})
+            backup_dir = root / ".bak"
+            if root not in target.parents or target.suffix.lower() != ".html" or backup_dir in target.parents:
+                return self.reply(403, {"error": "only .html files inside the served folder, outside .bak/"})
             if not target.is_file():
                 return self.reply(404, {"error": "file does not exist; this server only overwrites"})
-            backup_dir = root / ".bak"
             backup_dir.mkdir(exist_ok=True)
-            stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-            backup = backup_dir / f"{target.stem}.{stamp}{target.suffix}"
+            backup = backup_path(backup_dir, target)
             shutil.copy2(target, backup)
             tmp = target.with_name(target.name + ".tmp")
             tmp.write_text(text, encoding="utf-8")
@@ -829,7 +856,7 @@ def main() -> int:
     if not root.is_dir():
         print(f"not a folder: {root}", file=sys.stderr)
         return 2
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(root))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(root, args.port))
     pages = sorted(p.name for p in root.glob("*.html"))
     print(f"serving {root}")
     for name in pages or ["<no .html files yet>"]:

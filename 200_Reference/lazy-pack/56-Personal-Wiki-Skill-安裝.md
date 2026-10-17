@@ -44,11 +44,11 @@
 - 混合或不確定來源的條目是 `private`；沒有任何條目被自動改成 `public`。
 - 公開條目的關鍵日期、數字、引文與決定都有行內引用。
 - `preview.html` 頂端標明含私人條目；`preview-public.html` 只含公開條目，連到私人條目的連結變成純文字。
-- 公開條目引用了 `_sources.md` 標為未公開的來源時，`--public-only` 會拒絕產生（結束碼 1）。
+- `--public-only` 遇到下列任一情況會拒絕產生（結束碼 1）：沒有 `_sources.md`、公開條目沒寫 `source_ids`、引用了沒登錄的 ID、引用的來源「已公開？」欄不是單純的「是」。
 
 ## 踩坑修正
 
-- **`_sources.md` 欄位順序要照「ID｜位置｜已公開？｜公開網址」**，預覽腳本靠第三欄判斷私人來源。
+- **`_sources.md` 欄位順序要照「ID｜位置｜已公開？｜公開網址」**，第三欄只有單純的「是」才算公開，「否（日記）」或空白都算私人。
 - **`preview.html` 不能上傳**：它包含私人條目。要分享只用 `--public-only` 的版本，而且上傳前仍要逐篇看過。
 - **Wiki 放在 Obsidian vault 時，改既有條目前先備份**。
 
@@ -171,7 +171,7 @@ python3 scripts/build_preview.py "<Wiki 根目錄>"                 # preview.ht
 python3 scripts/build_preview.py "<Wiki 根目錄>" --public-only   # preview-public.html，只含公開條目
 ```
 
-單一檔案、離線可開、深淺色都能看，沒有任何第三方品牌。完整預覽頂端會標明含私人條目；公開版會把連到私人條目的連結改成純文字，而且只要有公開條目引用了 `_sources.md` 標為未公開的來源，就拒絕產生。交付時說清楚哪個檔案不能上傳。
+單一檔案、離線可開、深淺色都能看，沒有任何第三方品牌。完整預覽頂端會標明含私人條目。公開版把連到私人條目的連結換成「〔未公開條目〕」，而且遇到下列任一情況就拒絕產生：沒有 `_sources.md`；某篇公開條目沒寫 `source_ids`；引用了 `_sources.md` 沒登錄的 ID；引用的來源在「已公開？」欄不是單純的「是」（例如「否（日記）」「部分」或空白都算私人）。交付時說清楚哪個檔案不能上傳。
 
 ## 停止條件
 
@@ -238,7 +238,7 @@ updated: YYYY-MM-DD
 [^label]: [讀得懂的來源名稱](https://example.com)；這個來源支持哪個關鍵事實。
 ```
 
-`_sources.md` 用表格登錄來源，欄位依序是「ID｜位置或名稱｜已公開？（是／否）｜公開網址」。預覽腳本靠第三欄判斷哪些 ID 是私人來源，請照這個順序寫。
+`_sources.md` 用表格登錄來源，欄位依序是「ID｜位置或名稱｜已公開？｜公開網址」。預覽腳本只把第三欄寫成單純「是」（或 yes、public、公開）的來源當成公開，其他寫法一律當私人；ID 外面的反引號會自動去掉。`source_ids` 可以寫成 YAML 清單、`[src-001, src-002]` 或單一值。
 
 ## 第三人稱百科體
 
@@ -289,9 +289,11 @@ category, a filter box and light/dark themes. No network, no third-party brandin
   build_preview.py <wiki-root> --public-only   -> <wiki-root>/preview-public.html (public only)
 
 The full preview shows private entries and carries a banner saying so; never upload it.
-The public-only file drops every entry whose visibility is not exactly "public", turns
-links to dropped entries into plain text, and refuses to build if a public entry cites a
-source ID that _sources.md marks private.
+The public-only file drops every entry whose visibility is not exactly "public" and
+replaces links to dropped entries with a neutral placeholder. It refuses to build (exit 1)
+when _sources.md is missing, or when any public entry has no source_ids, cites an ID that
+_sources.md does not list, or cites an ID whose "public?" column is anything but a plain yes.
+source_ids may be a YAML list, an inline [a, b] list, a single value or comma-separated.
 Standard library only; Python 3.9 compatible.
 """
 from __future__ import annotations
@@ -333,6 +335,10 @@ def slug(name: str) -> str:
     return "e-" + re.sub(r"[^\w一-鿿-]+", "-", name.strip().lower()).strip("-")
 
 
+HIDDEN = "〔未公開條目〕"
+HIDDEN_TARGETS: set = set()  # lower-cased stems and titles left out of a public-only build
+
+
 def inline(text: str, known: dict, notes: dict) -> str:
     out = html.escape(text, quote=False)
     out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
@@ -344,7 +350,9 @@ def inline(text: str, known: dict, notes: dict) -> str:
         anchor = known.get(target.lower())
         if anchor:
             return f'<a href="#{anchor}">{label}</a>'
-        return f'<span class="dead" title="沒有這個條目">{label}</span>'
+        if target.lower() in HIDDEN_TARGETS:
+            return f'<span class="dead">{HIDDEN}</span>'
+        return f'<span class="dead" title="還沒有這個條目">{label}</span>'
 
     out = WIKI.sub(wiki, out)
     out = LINK.sub(lambda m: f'<a href="{m.group(2)}" rel="noopener">{m.group(1)}</a>', out)
@@ -412,17 +420,40 @@ def render(body: str, known: dict) -> str:
     return "\n".join(parts)
 
 
-def private_source_ids(wiki: Path) -> set:
+PUBLIC_YES = re.compile(r"^(是|yes|y|public|公開|已公開)$", re.I)
+
+
+def clean_id(value: str) -> str:
+    return value.strip().strip("`*\"' ").lower()
+
+
+def source_list(value) -> list:
+    """Accept a YAML list, an inline [a, b] list, a single value or a comma list."""
+    items = value if isinstance(value, list) else [value or ""]
+    out = []
+    for item in items:
+        for part in re.split(r"[,，]", str(item).strip().strip("[]")):
+            if clean_id(part):
+                out.append(clean_id(part))
+    return out
+
+
+def source_registry(wiki: Path):
+    """Map source ID -> True when the third column says plainly that it is public.
+
+    Returns None when _sources.md does not exist. Anything other than a plain yes
+    (for example "否（日記）", "partly", or an empty cell) counts as private.
+    """
     f = wiki / "_sources.md"
     if not f.is_file():
-        return set()
-    ids = set()
+        return None
+    registry = {}
     for line in f.read_text(encoding="utf-8").splitlines():
-        cells = [c.strip().lower() for c in line.strip().strip("|").split("|")]
-        if len(cells) >= 2 and re.match(r"^src-\w+", cells[0]):
-            if any(c in {"否", "no", "private", "未公開", "私人"} for c in cells[1:]):
-                ids.add(cells[0])
-    return ids
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 3 or not re.match(r"^src-[\w-]+$", clean_id(cells[0])):
+            continue
+        registry[clean_id(cells[0])] = bool(PUBLIC_YES.match(clean_id(cells[2])))
+    return registry
 
 
 PAGE = """<!doctype html>
@@ -450,7 +481,7 @@ blockquote{{margin:10px 0;padding:4px 14px;border:1px solid var(--rule);border-r
 .notes{{font-size:.84rem;color:var(--muted);border-top:1px solid var(--rule);padding-top:8px}} .fn{{color:var(--accent)}}
 .theme{{position:fixed;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:1px solid var(--rule);background:var(--card);color:var(--text);cursor:pointer}}
 footer{{color:var(--muted);font-size:.8rem;margin-top:24px}}
-@media (max-width:760px){{.layout{{grid-template-columns:1fr}} nav{{position:static;max-height:none}}}}
+@media (max-width:760px){{.layout{{grid-template-columns:1fr}} nav{{position:static;max-height:none}} nav input{{width:calc(100% - 48px)}}}}
 </style></head><body>
 <button class="theme" type="button" data-theme-toggle aria-label="切換淺色或深色">◐</button>
 <div class="layout">
@@ -489,20 +520,38 @@ def main() -> int:
         title = meta.get("title") or (h1.group(1).strip() if h1 else f.stem)
         visibility = str(meta.get("visibility") or "private").strip().lower()
         category = f.parent.name if f.parent != entries_dir else "未分類"
-        sources = meta.get("source_ids") if isinstance(meta.get("source_ids"), list) else []
         entries.append({"file": f, "stem": f.stem, "title": title, "visibility": visibility,
                         "category": category, "type": meta.get("type", ""), "updated": meta.get("updated", ""),
-                        "sources": [s.lower() for s in sources], "body": body})
+                        "sources": source_list(meta.get("source_ids")), "body": body})
 
     if args.public_only:
-        private_ids = private_source_ids(wiki)
-        leaks = [(e["file"].relative_to(wiki), s) for e in entries if e["visibility"] == "public"
-                 for s in e["sources"] if s in private_ids]
-        if leaks:
-            for path, src in leaks:
-                print(f"STOP public entry {path} cites private source {src}", file=sys.stderr)
+        registry = source_registry(wiki)
+        if registry is None:
+            print("STOP _sources.md is missing; a public-only build cannot check where entries come from", file=sys.stderr)
             return 1
+        problems = []
+        for e in entries:
+            if e["visibility"] != "public":
+                continue
+            path = e["file"].relative_to(wiki)
+            if not e["sources"]:
+                problems.append(f"public entry {path} lists no source_ids")
+            for src in e["sources"]:
+                if src not in registry:
+                    problems.append(f"public entry {path} cites {src}, which _sources.md does not list")
+                elif not registry[src]:
+                    problems.append(f"public entry {path} cites private source {src}")
+        if problems:
+            for line in problems:
+                print(f"STOP {line}", file=sys.stderr)
+            return 1
+        for e in entries:
+            if e["visibility"] != "public":
+                HIDDEN_TARGETS.update({e["stem"].lower(), str(e["title"]).lower()})
         entries = [e for e in entries if e["visibility"] == "public"]
+        if HIDDEN_TARGETS:
+            print(f"NOTE links to {len(HIDDEN_TARGETS) // 2 or 1} non-public entr(ies) shown as {HIDDEN}; "
+                  "check that the public text around them reveals nothing private", file=sys.stderr)
 
     known = {}
     for e in entries:
