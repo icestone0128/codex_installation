@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-18 更新（三）：[[51-Code-Animation-Video-Skill-安裝]] 改版為 0.3.0。以三個開源（MIT）的原理解說動畫工作流為主體，新增**旁白解說片**模式：一句旁白一格、畫面跟著子句揭示，用 HyperFrames 官方 faceless-explainer 腳本組裝，三色主題加單一字型（源石黑體），可加 Wikimedia 授權照片、生成圖與 MiniMax H3 AI 影片，每個子句截圖自我審查，成品另量響度；原本的歌詞 MV 與配樂短片保留為第二種模式。官方 skills 改放共用資料區、不跑 `hyperframes skills update`（它會寫進三個 Agent 共用的 skills 主版本），旁白一律走 voice-reply 男聲／女聲路線，字型一律取最新版。共用 `video-tool-evaluation` 的 `route-code-animation` 描述同步更新，Items 26、27、29、30、50、51、53 的內嵌一併重建。
+
 2026-10-18 更新（二）：[[12-外部工具整合工作流]] 的 Notion `ntn` 路線依實際登入後的測試修正：`ntn pages get` 只靠 `ntn login` 就能讀成 Markdown（help 寫要 integration token 已不準，token 只在無人值守或寫入被拒時才建）；Agent 在非互動 shell 執行 `ntn` 要加 `< /dev/null`，否則 `ntn api` 會一直等輸入。
 
 2026-10-18 更新：[[10-專案初始化工作模式]] 的 `shutdown-sync` 新增 `archive_cockpit.py`（收工時把 30 天以前的駕駛艙紀錄搬到同資料夾的封存篇；預設只預覽，內容不改、先備份並逐行比對），並規定 `HANDOFF.md`〈Current state〉每次重寫、不往下加；`check_skill_budget.py` 加 `--fix-codex`，收工時自動維護 Codex `config.toml` 裡的 `[[skills.config]]` 標記區塊（新出現的多餘項目加進去、失效路徑清掉）；`cockpit_digest.py` 改成最新一筆先印。[[11-Codex-Skill-Creator-工作流]] 改寫 description 截斷說明：截在幾個字要看清單項目數。
@@ -232,7 +234,7 @@
 48：Supabase CLI 部署基礎；不是 skill，使用官方 CLI、Dashboard 登入與 CLI 原生憑證儲存，建立 `init → link → db push --dry-run → 明確確認後部署` 的跨 Agent 共用路線；含上游內容對照、非互動登入、PAT 外洩撤銷、空 project 清單判讀與實測基線；不安裝 MCP、不傳遞 `service_role` key、不自動建立雲端專案
 49：deid；本機去識別化工具＋三 Agent 共用 skill。把姓名、電話、身分證、Email、車牌、地址、出生日期換成代號，健康、家庭、事件、金額與機構名稱刻意保留；不可逆、不留對照表、不連網。內嵌完整 macOS／Linux／Windows 安裝器與 skill，NER 模型（GPL-3.0）以 `49-assets/` 附檔提供
 50：local-ai-short-film；AI 短劇工作流（Qwen 首幀、BreezyVoice 台灣腔配音、MiniMax H3 影片、Music 3 配樂）的三 Agent skill。跨平台硬體偵測決定 32GB／16GB VRAM 三個本機版中的哪一個，跑不動就改裝 Google Colab 雲端版（含 Colab CLI 與登入、授權地區、花費三道關卡）；新增 `video-tool-evaluation` 的 `gen-local-ai-film` 與 `gen-colab-ai-film` route；文字改寫自 CC BY-NC 4.0 上游，非商業使用
-51：code-animation-video；用 SVG／Canvas／HTML 時間軸做會動的動畫影片或歌詞 MV，自主完成並自我檢查。含量音檔、本機逐字聽寫、逐句歌詞時間表（文字只用原稿）、原創配樂、試片、不上傳的畫面預覽與成品量測七支腳本，以及可直接渲染的 HyperFrames 起始專案；共用 `video-tool-evaluation` 新增 `route-code-animation`
+51：code-animation-video；用程式畫面做會動的影片，兩種模式：旁白解說片（子句對畫面、三色主題、授權照片與 AI 影片層、子句截圖審查與響度量測）與歌詞 MV／配樂短片（先量音檔、逐句時間表只用原稿、原創配樂、試片），自主完成並自我檢查；共用 `video-tool-evaluation` 的 `route-code-animation`
 52：ai-level-check；讀本機真實的 AI 對話紀錄（Claude Code、Codex、AntiGravity），產出有證據、可追溯的 AI 使用能力報告。含第 0 步隱私同意閘門、collect.py 跨 Agent 紀錄掃描、LV0–LV5 使用等級判準、四項系統驗證、16 型人物誌（風格不是分數）與 report-skeleton.html 單檔 HTML 報告交付
 53：media-asset-kit；影音素材工具箱，一支安裝腳本裝五個元件到每台機器的 `MEDIA_KIT_HOME`：58 個 CC0 真實錄音音效、BS-RoFormer 人聲／伴奏分離、BreezyVoice 台灣腔配音（Mac 用 CPU）、Blender，加上 MiniMax H3 雲端影片（先估價、使用者同意才送出）；`video-tool-evaluation` 新增五個 route
 54：data-review-bridge；私密資料審核橋接，讓 Colab 或本機的千問（Qwen3.8-27B＋Qwen3-ASR）照 yes／no 審核標準審文字、圖片、影片、錄音，Agent 只看得到編號與判定。安裝腳本 clone 上游工作資料夾到本機（拒絕雲端同步資料夾，上游更新先審閱）、建 venv、修正上游 Claude Code hook 並加上 Claude Code 與 Codex 共用的加強 hook、實測 8 種讀法、需要時裝 Colab CLI、跑離線測試；文字改寫自 CC BY-NC 4.0 上游，非商業使用
@@ -319,7 +321,7 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 41 | Supabase CLI 部署基礎 | [[48-Supabase-CLI-部署基礎安裝]] | 可重跑安裝 runbook；含互動／非互動登入、PAT 安全處置、空清單判讀與上游對照，先 preview migration 再確認部署，不預設安裝 MCP 或建立雲端專案 |
 | 42 | `deid` | [[49-Deid-去識別化-Skill-安裝]] | 可直接安裝；先跑內嵌腳本寫入 skill，再執行 `install_deid.sh` 安裝 `~/.deid` 本機工具與桌面圖示；Agent 只用路徑呼叫、只讀乾淨版 |
 | 43 | `local-ai-short-film` | [[50-Local-AI-Short-Film-Skill-安裝]] | 可直接安裝 skill；先跑 `local_film_setup.py detect` 量 GPU／VRAM／RAM／硬碟，`install` 依硬體 clone 對應版本的上游 repo。Windows＋NVIDIA 達標時才在使用者確認後照上游 `AGENT_SETUP.md` 安裝約 150GB 的 runtime；硬體不夠時改裝 Colab 版並用 uv 裝 Google Colab CLI，使用者本人登入、確認 H3 授權地區風險、同意每次花費後，才用 `colab` 子指令在 Colab G4 上跑；外部依賴：Google AI 方案或 Colab 運算單元 |
-| 44 | `code-animation-video` | [[51-Code-Animation-Video-Skill-安裝]] | 可直接安裝；需要 Node.js 22 以上與 FFmpeg。給主題就自主做完動畫影片或歌詞 MV：先量音檔、逐句時間表只用原稿文字、先試片再全片，`check_render.py` 量測驗收；不用 `hyperframes init`，畫面預覽一律走不上傳的 `preview_frames.py` |
+| 44 | `code-animation-video` | [[51-Code-Animation-Video-Skill-安裝]] | 可直接安裝；需要 Node.js 22 以上、FFmpeg、git。旁白解說片要 voice-reply（先問男聲女聲），AI 影片雲端 runner 要 media-asset-kit。給主題就自主做完：解說片子句對畫面、三色主題、子句截圖審查與響度量測；歌詞 MV 先量音檔、時間表只用原稿、先試片再全片；`check_render.py` 量測驗收。官方 HyperFrames skills 只放快取，所有指令加 `HYPERFRAMES_SKIP_SKILLS=1`，畫面預覽走不上傳的 `preview_frames.py` |
 | 45 | `ai-level-check` | [[52-AI-Level-Check-Skill-安裝]] | 可直接安裝；只用 Python 3 標準庫。掃描本機對話紀錄，人打的字與自動化分開，依真實證據定級 LV0–LV5、系統驗證與 16 型人物誌，產出單檔可攜 HTML 報告書 |
 | 46 | `media-asset-kit` | [[53-Media-Asset-Kit-Skill-安裝]] | 可直接安裝 skill；`media_kit.py install` 依元件安裝到 `MEDIA_KIT_HOME`，每個元件先檢查硬碟、下載可續傳並驗證；MiniMax 需要使用者自己的付費金鑰，送出前一定先估價 |
 | 47 | `data-review-bridge` | [[54-Data-Review-Bridge-Skill-安裝]] | 可直接安裝 skill；`review_bridge_setup.py install` 把上游工作資料夾 clone 到本機（不能在雲端同步資料夾）、建 venv、修正上游 hook 並加上 Claude Code 與 Codex 共用的加強 hook（Codex 要在 `/hooks` 信任）、實測 8 種讀法、跑離線測試；本機有 NVIDIA 16GB 以上可自己起審核伺服器，否則用 uv 裝 Google Colab CLI，由使用者本人登入、同意每次花費與資料去向後才在 Colab G4 上審核；外部依賴：ffmpeg、Colab 運算單元（用 Colab 時） |
