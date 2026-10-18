@@ -10,14 +10,13 @@
 - 每週更新：轉接入口＋全域引擎 `weekly-update-check`＋本機 `weekly-update-check.conf`；2026-10-18 06:09 第一次正式更新，失敗 0／警告 0。報告裡的 npm 11→12 是 Homebrew 升 node 時換回內附 npm 再升回，不是新的大版本。
 - Notion：2026-10-18 已完成 `ntn login`（Arry's Notion，`ntn doctor` 7 項通過）；讀取類指令含 `ntn pages get` 都能用，Agent 執行要加 `< /dev/null`；寫入類尚未實測。
 - `python3` 是 Homebrew 3.15；Homebrew 換預設版本時可能退回 macOS 內建 3.9，每週更新會檢查。
-- Codex 已信任裝置＋時間 hook；Codex 的 `cloudflare-api` MCP 登入過期，待 Arry 重新登入。
+- Codex 已信任裝置＋時間 hook；`cloudflare-api` MCP 已於 2026-10-18 由 Arry 完成 OAuth 重新登入；CLI Auth=OAuth，MCP `whoami` 成功，未記錄帳號資料。同日唯讀驗收（Claude 經 `codex exec` 只用列表操作）：看得到 1 個 Account、0 個 D1 資料庫。
 
 ## Next action
 
 **待辦**
 
-- [ ] Arry 本人：Codex 的 `cloudflare-api` MCP 重新登入（refresh token 被拒，invalid_grant）。
-- [ ] 可選：OpenUsage 的 Settings → Privacy 關掉「Help Make OpenUsage Better」。
+- [ ] 可選：OpenUsage 的 Settings → Privacy 關掉「Help Make OpenUsage Better」（2026-10-18 查：遙測紀錄當天仍在更新、找不到關閉旗標，推測還開著）。
 - 成果報告草稿 `100_Todo/drafts/reports/2026-10-17_外部教材整合成果.html` 依 repo 慣例留在草稿區、不 commit；要保存再移到 `100_Todo/archive/`。
 
 **Colab 運算單元規則（Arry 2026-10-11 決定）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
@@ -55,8 +54,8 @@
 
 ## Last verified
 
+2026-10-18 10:50 CST，Claude（Opus 5.5）：`cloudflare-api` 唯讀驗收通過，`codex exec --sandbox read-only` 回報 accounts=1、D1=0；Codex MCP 憑證鑰匙圈項目 10:40 更新；測試輸出已刪。
+
+2026-10-18 10:42 CST，Codex（Codex App）：`codex mcp login` 成功；`codex mcp list` 顯示 `cloudflare-api` enabled／OAuth；`codex mcp get` 確認 endpoint；Cloudflare MCP `whoami` 成功。授權流程限定 User、Account、Offline access、D1 Metadata Read、D1 Read、D1 Write。D1 清單尚未驗收，未做任何 API 寫入。
+
 2026-10-18 10:05 CST，Claude（Opus 5.5）：`ntn login` 完成，`ntn doctor` 7 項通過；加 `< /dev/null` 後 whoami、api（users/me、search、blocks）、datasources query、files list、pages get 皆 rc=0（只印計數、輸出已刪）；tool-integration-workflow VALID、相容性稽核 0。
-
-2026-10-18 08:50 CST，Claude（Opus 5.5）：無頭 Claude 真實開工測試 12 步完成（摘要與 skill 清單檢查都用到；指令核准類的 3 步因測試模式無法核准）；`--fix-codex --write` 實測把清單從 121 項／70 截斷修回 94 項／0 截斷，重跑 nothing to change；6 個駕駛艙封存皆逐行比對通過、重跑 NOTHING_TO_MOVE；LazyPack 51 identical、knowledge 11 identical、0 version pin。
-
-2026-10-17 23:55 CST，Claude（Opus 5.5）：Codex `skills.config` 隱藏 27 項後，`codex debug prompt-input` 實際清單 94 項、0 截斷；`check_skill_budget.py` 與 `cockpit_digest.py` 在 macOS 內建 Python 3.9 與現行版本都可執行；駕駛艙拆成本篇加封存篇，原始內容逐行保留（只更新〈目前狀態〉4 行）。
