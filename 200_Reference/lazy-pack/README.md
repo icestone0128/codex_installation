@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-18 更新（五）：[[37-Voice-Reply-Skill-安裝]] 修三個實測問題。男聲路線的 macOS `say` 備援改用第一個已安裝的台灣男聲（Eddy、Reed、Rocko、Grandpa，以完整名稱指定），都沒有才用 Meijia 並警告，不再男聲變女聲；`--out` 在每條路線都只存檔、不播放（原本 Edge 整檔路線仍會播出來）；Edge 失敗時回報 edge-tts 版本，遇到 HTTP 403 另附升級指令。文件新增〈定期更新〉：voice-reply 的獨立 venv 不會被 Homebrew、npm、uv 更新，過舊的 edge-tts 會被微軟擋下而默默改用 `say`，建議每週重跑安裝器（例如加進 [[58-Weekly-Update-Check-Skill-安裝]] 的 `EXTRA_INSTALLERS`，排在 Item 34 前面）。
+
 2026-10-18 更新（四）：共用 `video-tool-evaluation` 新增 `asset-wikimedia-commons` route（61 → 62）：Wikimedia Commons 的自由授權照片，由 [[51-Code-Animation-Video-Skill-安裝]] 的 `find_images.py` 取得，只收公有領域、CC0、CC BY、CC BY-SA；作者、授權、來源寫進 `CREDITS.md` 並放上畫面，CC BY-SA 照片裁切或套色後仍是 CC BY-SA。之前這類照片只能在 `TOOL_EVALUATION.md` 多寫一列給人看，驗證腳本不會檢查；現在每支新影片都要評估這一列。`code-animation-video` 解說片流程的工具評估表同步改用正式 route，Items 26、27、29、30、50、51、53 的內嵌一併重建。
 
 2026-10-18 更新（三）：[[51-Code-Animation-Video-Skill-安裝]] 改版為 0.3.0。以三個開源（MIT）的原理解說動畫工作流為主體，新增**旁白解說片**模式：一句旁白一格、畫面跟著子句揭示，用 HyperFrames 官方 faceless-explainer 腳本組裝，三色主題加單一字型（源石黑體），可加 Wikimedia 授權照片、生成圖與 MiniMax H3 AI 影片，每個子句截圖自我審查，成品另量響度；原本的歌詞 MV 與配樂短片保留為第二種模式。官方 skills 改放共用資料區、不跑 `hyperframes skills update`（它會寫進三個 Agent 共用的 skills 主版本），旁白一律走 voice-reply 男聲／女聲路線，字型一律取最新版。共用 `video-tool-evaluation` 的 `route-code-animation` 描述同步更新，Items 26、27、29、30、50、51、53 的內嵌一併重建。

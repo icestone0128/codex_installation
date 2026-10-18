@@ -19,10 +19,10 @@
 ```text
 female: ElevenLabs Anna Su
         → Edge-TTS HsiaoChen
-        → macOS say
+        → macOS say（Meijia）
 male:   skip ElevenLabs
         → Edge-TTS YunJhe
-        → macOS say
+        → macOS say（第一個已安裝的台灣男聲：Eddy → Reed → Rocko → Grandpa；都沒有才用 Meijia 並警告）
 
 只在指定時使用（不影響上面的預設路線）：
 --engine breeze          → Breeze Blue 公開聲音（女「海島晨語」、男「海島長街」）→ Edge → say
@@ -40,7 +40,7 @@ Breeze Blue 不放進一般男聲／女聲的自動路線：Free 方案註冊時
 | `{{VOICE_REPLY_ELEVENLABS_VOICE_ID}}` | ElevenLabs 預設 voice ID（Anna Su - Casual, Friendly and Bright） | `9lHjugDhwqoxA5MhX0az` |
 | `{{VOICE_REPLY_ELEVENLABS_MODEL}}` | ElevenLabs 預設模型 | `eleven_multilingual_v2` |
 | `{{VOICE_REPLY_EDGE_VOICE}}` | 明確覆寫 Edge-TTS profile；未設定時女聲用 HsiaoChen、男聲用 YunJhe | `zh-TW-YunJheNeural` |
-| `{{VOICE_REPLY_SAY_VOICE}}` | macOS say 備援聲音 | `Meijia` |
+| `{{VOICE_REPLY_SAY_VOICE}}` | 明確覆寫 macOS say 備援聲音；未設定時女聲用 Meijia、男聲用第一個已安裝的台灣男聲（要寫完整名稱，`Eddy` 單獨寫會選到英文聲音） | `Eddy (中文（台灣）)` |
 | `{{VOICE_REPLY_BREEZE_FEMALE_VOICE_ID}}` / `{{VOICE_REPLY_BREEZE_MALE_VOICE_ID}}` | 覆寫 Breeze Blue 公開聲音；用 `voice-reply --list-breeze-voices` 挑 | `voc_m9kcqkupqpfr` |
 | `{{VOICE_REPLY_PROFILES_DIR}}` | 私人聲音 profile 資料夾；每個 `<name>/breeze_voice.json` 記 `voice_id`、`gender` 與 `local_clone_consent` | `{{CODEX_HOME}}/voxcpm2-voice-cloner/voices` |
 
@@ -70,6 +70,7 @@ VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
 {{CODEX_HOME}}/python-tools/bin/voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲測試"
 {{CODEX_HOME}}/python-tools/bin/edge-tts --list-voices
 {{CODEX_HOME}}/python-tools/bin/voice-reply --list-macos-voices
+{{CODEX_HOME}}/python-tools/bin/voice-reply --engine say --voice-gender male --dry-run "男聲離線備援測試"  # 預期台灣男聲
 {{CODEX_HOME}}/python-tools/bin/voice-reply --engine breeze --voice-gender female --dry-run "Breeze 公開女聲測試"
 {{CODEX_HOME}}/python-tools/bin/voice-reply --list-breeze-voices --voice-gender male  # 需要 Breeze key
 ```
@@ -80,6 +81,22 @@ VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
 {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender female "女聲語音回覆已安裝完成。"
 {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender male "男聲語音回覆已安裝完成。"
 ```
+
+`--out` 只存檔、不播放，ElevenLabs、Breeze、Edge、say 每條路線都一樣；要邊存邊聽，存好後自己用 `afplay` 播。
+
+## 定期更新
+
+`{{CODEX_HOME}}/voice-reply/.venv` 是獨立 venv，Homebrew、npm、uv 都不會更新它。微軟會拒絕過舊的 edge-tts（HTTP 403），這時每一句 Edge 都會默默改用 macOS `say`。重新執行安裝內容裡的 `install_voice_reply.sh` 就會把 edge-tts、elevenlabs、breeze-blue 升到最新版；建議每週跑一次，例如加進 [[58-Weekly-Update-Check-Skill-安裝]] 設定檔的 `EXTRA_INSTALLERS`：
+
+```bash
+EXTRA_INSTALLERS=(
+  "voice-reply 的 TTS venv|bash \"{{SYNC_ROOT}}/skills/voice-reply/scripts/install_voice_reply.sh\""
+)
+```
+
+注意：[[34-Python-Tools-全域工具包安裝]] 的安裝器也會寫 `{{CODEX_HOME}}/python-tools/bin/edge-tts`。兩個都裝時，把 voice-reply 排在 Item 34 前面，`edge-tts` 指令才不會每週換一次 venv。
+
+Edge 失敗時，回報的原因會附上 `edge-tts=<版本>`；遇到 403 還會附上升級指令。
 
 ## Breeze Blue 設定（選用）
 
@@ -243,7 +260,9 @@ Default voice priority:
 - Breeze Blue model: API default unless `VOICE_REPLY_BREEZE_MODEL` is set
 - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
 - Edge-TTS male profile: `zh-TW-YunJheNeural`
-- macOS fallback voice: `Meijia`
+- macOS `say` fallback: female `Meijia`; male the first installed Taiwanese male
+  voice among `Eddy`, `Reed`, `Rocko`, `Grandpa` (passed by full name, such as
+  `Eddy (中文（台灣）)`). With none installed it warns and uses `Meijia`.
 
 ## When To Use
 
@@ -284,7 +303,7 @@ voice-reply --voice-gender male "這是一段男聲語音回覆測試。"
 voice-reply --voice-gender female --file script.txt
 ```
 
-5. To keep an audio file:
+5. To keep an audio file (`--out` only saves it, on every route; nothing plays):
 
 ```bash
 voice-reply --voice-gender male --out narration.mp3 --file script.txt
@@ -293,7 +312,9 @@ voice-reply --voice-gender male --out narration.mp3 --file script.txt
 6. Report briefly:
    - mode used: `elevenlabs-file`, `breeze-file`, `voxcpm2-local-clone`, `edge-stream`, `edge-file`, or `say`
    - output file path if `--out` was requested
-   - any fallback that occurred
+   - any fallback that occurred; an Edge failure reason carries `edge-tts=<version>`,
+     and a 403 adds an upgrade hint, because Microsoft rejects outdated edge-tts
+     clients. Rerun the installer, then retry.
 
 ## Command Reference
 
@@ -368,6 +389,12 @@ Install or repair the runtime:
 {{SYNC_ROOT}}/skills/voice-reply/scripts/install_voice_reply.sh
 ```
 
+The runtime is its own venv, which Homebrew, npm and uv never update. Rerunning
+the installer upgrades edge-tts, elevenlabs and breeze-blue to their newest
+releases; schedule it weekly (for example as a `weekly-update-check`
+`EXTRA_INSTALLERS` entry), because an old edge-tts gets HTTP 403 and every
+Edge line silently drops to macOS `say`.
+
 Validate:
 
 ```bash
@@ -381,6 +408,7 @@ BREEZE_API_KEY=brz_dry VOICE_REPLY_BREEZE_MALE_VOICE_ID=voc_dry \
 voice-reply --engine edge --voice-gender female --dry-run "HsiaoChen 女聲設定測試"
 voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲設定測試"
 voice-reply --engine say --dry-run "離線備援測試"
+voice-reply --engine say --voice-gender male --dry-run "男聲離線備援測試"  # 預期台灣男聲，如 Eddy (中文（台灣）)
 voice-reply --list-macos-voices
 ```
 
@@ -452,7 +480,7 @@ Default voices:
 - Breeze Blue: public defaults `voc_m9kcqkupqpfr` / `voc_eanawfjdngmt`, overridable with `VOICE_REPLY_BREEZE_FEMALE_VOICE_ID` / `VOICE_REPLY_BREEZE_MALE_VOICE_ID`; key from `BREEZE_API_KEY` or `{{SECRETS_DIR}}/breeze_api_key`; API default model
 - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
 - Edge-TTS male profile: `zh-TW-YunJheNeural`
-- macOS say: `Meijia`
+- macOS say: female `Meijia`; male the first installed zh_TW male voice (`Eddy`, `Reed`, `Rocko`, `Grandpa`), else `Meijia` with a warning
 
 Portable packaging:
 
@@ -745,15 +773,19 @@ Priority:
 1. ElevenLabs multilingual cloud TTS (female route only).
 2. Breeze Blue cloud TTS (both routes; skipped when no key or voice ID).
 3. Edge-TTS streaming or whole-file generation.
-4. macOS say offline fallback.
+4. macOS say offline fallback (Meijia; a Taiwanese male voice on the male route).
+
+With --out every route only saves the file; without it, the audio plays.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import importlib.metadata
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -770,6 +802,10 @@ EDGE_VOICE_BY_GENDER = {
     "male": DEFAULT_EDGE_MALE_VOICE,
 }
 DEFAULT_SAY_VOICE = "Meijia"
+# Taiwanese male voices bundled with macOS, in order of preference. `say -v Eddy`
+# picks the English Eddy, so the route passes the full name, e.g. "Eddy (中文（台灣）)".
+MALE_SAY_VOICES = ("Eddy", "Reed", "Rocko", "Grandpa")
+SAY_VOICE_ROW = re.compile(r"^(?P<name>.+?)\s+(?P<locale>[a-z]{2,3}_[A-Za-z0-9]+)\s+#")
 DEFAULT_ELEVENLABS_VOICE_ID = "9lHjugDhwqoxA5MhX0az"
 DEFAULT_ELEVENLABS_MODEL = "eleven_multilingual_v2"
 DEFAULT_ELEVENLABS_OUTPUT_FORMAT = "mp3_44100_128"
@@ -797,7 +833,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("text", nargs="?", help="Text to speak.")
     parser.add_argument("--file", "-f", help="Read text from UTF-8 file.")
-    parser.add_argument("--out", "-o", help="Keep generated audio file. Implies whole-file mode.")
+    parser.add_argument(
+        "--out",
+        "-o",
+        help="Save the audio to this file without playing it. Implies whole-file mode.",
+    )
     parser.add_argument(
         "--voice",
         default=os.environ.get("VOICE_REPLY_EDGE_VOICE"),
@@ -813,7 +853,14 @@ def parse_args() -> argparse.Namespace:
             "skips ElevenLabs and uses YunJhe. --engine breeze starts at Breeze Blue."
         ),
     )
-    parser.add_argument("--say-voice", default=os.environ.get("VOICE_REPLY_SAY_VOICE", DEFAULT_SAY_VOICE), help="macOS say fallback voice.")
+    parser.add_argument(
+        "--say-voice",
+        default=os.environ.get("VOICE_REPLY_SAY_VOICE") or None,
+        help=(
+            "macOS say fallback voice. Default: Meijia, or on the male route the "
+            "first installed zh_TW male voice (Eddy, Reed, Rocko, Grandpa)."
+        ),
+    )
     parser.add_argument(
         "--eleven-voice-id",
         default=os.environ.get(
@@ -996,6 +1043,50 @@ def concise_error(prefix: str, exc: Exception, api_key: str | None = None) -> st
     if len(message) > 240:
         message = f"{message[:237]}..."
     return f"{prefix}:{type(exc).__name__}:{message or 'unknown-error'}"
+
+
+def edge_error(prefix: str, exc: Exception) -> str:
+    """Edge failure reason plus the edge-tts version; Microsoft answers old clients with 403."""
+    try:
+        version = importlib.metadata.version("edge-tts")
+    except importlib.metadata.PackageNotFoundError:
+        version = "unknown"
+    message = f"{concise_error(prefix, exc)} edge-tts={version}"
+    if "403" in str(exc):
+        installer = Path(__file__).resolve().with_name("install_voice_reply.sh")
+        message += f" hint=edge-tts-may-be-outdated;upgrade-with:bash '{installer}'"
+    return message
+
+
+def installed_zh_tw_voice(names: tuple[str, ...]) -> str | None:
+    """Full name of the first installed zh_TW `say` voice among names, in that order."""
+    say = shutil.which("say")
+    if not say:
+        return None
+    listing = subprocess.run([say, "-v", "?"], capture_output=True, text=True, check=False)
+    rows = [SAY_VOICE_ROW.match(line) for line in listing.stdout.splitlines()]
+    voices = [row["name"] for row in rows if row and row["locale"] == "zh_TW"]
+    for name in names:
+        for voice in voices:
+            if voice == name or voice.startswith(f"{name} ("):
+                return voice
+    return None
+
+
+def resolve_say_voice(args: argparse.Namespace) -> None:
+    """Keep say on the requested gender: Meijia is female, so the male route needs its own voice."""
+    if args.say_voice:
+        return
+    if args.voice_gender == "male":
+        args.say_voice = installed_zh_tw_voice(MALE_SAY_VOICES)
+        if args.say_voice:
+            return
+        print(
+            "warn=say-male-voice-missing using=Meijia(female) "
+            f"install-one-of={','.join(MALE_SAY_VOICES)} (System Settings > Accessibility > Spoken Content)",
+            file=sys.stderr,
+        )
+    args.say_voice = DEFAULT_SAY_VOICE
 
 
 def read_text(args: argparse.Namespace) -> str:
@@ -1264,7 +1355,7 @@ async def edge_stream(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         except Exception:
             pass
         proc.terminate()
-        return False, f"edge-stream-failed:{exc}"
+        return False, edge_error("edge-stream-failed", exc)
 
 
 async def edge_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
@@ -1333,12 +1424,11 @@ async def edge_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
                     converted_path.unlink(missing_ok=True)
             else:
                 out_path.replace(target_path)
+        else:
+            # --out only saves the file, the same as the ElevenLabs, Breeze and say routes.
+            play_file(out_path)
     except Exception as exc:
-        out_path.unlink(missing_ok=True)
-        return False, f"edge-file-failed:{exc}"
-
-    try:
-        play_file(target_path or out_path)
+        return False, edge_error("edge-file-failed", exc)
     finally:
         out_path.unlink(missing_ok=True)
     return (
@@ -1353,6 +1443,7 @@ def say_fallback(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     if not say:
         return False, "macos-say-unavailable"
 
+    resolve_say_voice(args)
     if args.dry_run:
         return True, f"dry-run mode=say voice={args.say_voice}"
 
