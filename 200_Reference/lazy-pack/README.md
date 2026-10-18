@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-19 更新（二）：[[09-個人助手設定]] 內嵌的全域規則〈STT／TTS 全域選用偏好〉跟著 voice-reply 改寫：女聲 Edge 之後是本機 Apple 神經語音 Shufen，再來才是 `say`（Meijia）；男聲 Edge 之後是本機神經語音 Chenghan，沒有就停下來報錯、不用 Eloquence 聲音；機密文字用 `voice-reply --engine say --voice-gender female|male`，只用本機聲音。
+
 2026-10-19 更新：[[37-Voice-Reply-Skill-安裝]] 的本機聲音改成試聽後選定的 Apple 神經語音：男聲 Chenghan、女聲 Shufen（系統設定顯示「聲音1」「聲音2」）。`say` 叫不到這兩個聲音，所以新增 `scripts/macos_voice.js`，用 `osascript` 合成（實測合成時沒有網路連線，`--engine say` 仍是不上傳的路線）。Eloquence 的聲音（Eddy、Reed、Flo 等）一律不用：男聲沒裝 Chenghan 時停下來報錯，不換成別的聲音；女聲沒裝 Shufen 時才退回 `say` 的 Meijia。新模式叫 `macos-neural`，Edge 失敗那一行改印 `fallback=macos`。[[51-Code-Animation-Video-Skill-安裝]] 跟著升到 0.3.2：旁白說明改成新路線，`narrate_lines.py` 落到任何本機聲音都會警告。
 
 2026-10-18 更新（七）：[[51-Code-Animation-Video-Skill-安裝]] 改版為 0.3.1。voice-reply 修好後（更新（五）），`narrate_lines.py` 拿掉兩個暫時繞道：不再擋掉播放器（`voice-reply --out` 現在只存檔），也不再自己找台灣男聲（voice-reply 的男聲路線已會用）；`--play` 改成每句寫好後用 `afplay` 播一次，`engines.json` 另記 voice-reply 的 `warn=` 訊息。
