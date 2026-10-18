@@ -39,6 +39,7 @@
 | 逐關審核腳本與設計、以圖庫素材或實拍為主 | 用 [[30-Video-Creation-Automation-Skill-安裝]] |
 | 下載受版權保護的歌曲、圖片、影片 | 不代為下載；照片只收自由授權，其他由使用者提供並負責 |
 | 9:16 直式 | 只有明確指定才做，不自動裁切 |
+| 安裝 Breeze TTS 2 | 本 Item 不裝。Windows＋NVIDIA 電腦要用它配旁白時，照 [[50-Local-AI-Short-Film-Skill-安裝]] 的本機安裝；它是非商用授權，成片不能營利。用法見 skill 的 `references/narration.md`〈進階〉 |
 | 沒有網路的電腦 | 第一次要從 npm 下載 HyperFrames、從 GitHub 抓官方腳本與字型、從 CDN 載入 GSAP；旁白的 Edge／ElevenLabs 也要連網 |
 
 ## 前置條件
@@ -127,7 +128,7 @@
 
 - **一個 skill、兩種模式**：上游每個 repo 拆成三個 skill（主流程、品味規則、審查循環）；這裡改成一個 skill 的參考文件，skill 資料夾裡只有一個 `SKILL.md`，Codex 清單不多出項目。
 - **官方腳本放快取、不跑 `skills update`**：上游要求 `hyperframes skills update faceless-explainer`；實測它會寫進三個 Agent 共用的 skills 主版本。`hf_official.py` 改用稀疏 clone 放在共用資料區，`init` 一律加 `HYPERFRAMES_SKIP_SKILLS=1`，並換掉 `init` 產生的專案說明（它叫 Agent 跑 `skills update`）。
-- **旁白走共用 voice-reply**：上游預設直接呼叫 edge-tts、進階用本機 NVIDIA 跑 Breeze TTS 2（產生的聲音限非商用）；這裡一律走男聲／女聲路線，不收那三支 TTS 腳本。
+- **旁白走共用 voice-reply**：上游預設直接呼叫 edge-tts、進階用本機 NVIDIA 跑 Breeze TTS 2（產生的聲音限非商用）；這裡一律走男聲／女聲路線，不收那三支 TTS 腳本。Windows＋NVIDIA 電腦想用 Breeze TTS 2 時，照 Item 50 安裝，寫法見 `references/narration.md`〈進階〉。
 - **保留自主**：上游開工前一次問完再等確認；這裡沿用作者範本的「不妨礙製作就自行決定」，只有男女聲一定要問。
 - **不寫死版本**：上游的字型腳本寫死源石黑體 release 與 `@fontsource` 版本，改寫成每次取最新。
 - **AI 影片接雲端或 Colab**：上游用本機 ComfyUI（約 26 GB VRAM）；這裡加了 `--runner minimax-cloud`（呼叫 [[53-Media-Asset-Kit-Skill-安裝]]，沒有 `--yes` 只估價），也可走 [[50-Local-AI-Short-Film-Skill-安裝]] 的 Colab。
@@ -783,7 +784,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.3.0"
+  version: "0.3.1"
   last-updated: "2026-10-18"
 ---
 
@@ -1970,7 +1971,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 36. **`theme.py` 的原檔會過期**：它永遠從第一次存下的原檔重套，重新組裝 index 或重建字幕後就會套回舊版本。本 skill 在套過色的檔案留標記，沒有標記的檔案視為重新產生、自動更新原檔；`theme.py` 之後要重跑 `transitions.mjs inject` 與 `place_media.py`。
 37. **全片第一句字幕沒有高亮**：官方字幕用 `tl.set(..., 子句開始)` 切換高亮，第一個子句開始在 0 秒，seek 驅動的渲染從不觸發，整句一直是灰的（第二句起正常）。`voice_meta.py` 把全片第一個子句至少設在 0.05 秒。
 38. **`patch_captions.py` 在沒有 `theme.json` 時宣告不存在的 `NotoSansTC-VF.ttf`**：先寫 `theme.json`（`caption` 指向已放好的字型）再 patch。
-39. **voice-reply 的 Edge 路線回 403**：它自己的環境裡 edge-tts 太舊，微軟拒絕，整組旁白落到 `say`；升級該環境的 edge-tts 後恢復。男聲路線落到 `say` 時預設還是女聲 Meijia，`narrate_lines.py` 會改用台灣男聲。
+39. **voice-reply 的 Edge 路線回 403**：它自己的環境裡 edge-tts 太舊，微軟拒絕，整組旁白落到 `say`；重跑 voice-reply 安裝器升級後恢復。同一次也發現男聲路線落到 `say` 會變女聲 Meijia、`--out` 走 Edge 仍會播出來，兩者都已在 voice-reply 修正。
 40. **`voice_meta.py --gain-db` 要在量停頓之後才加增益**：先加增益會讓 −38 dB 的停頓判斷改變，子句時間跟著動。本 skill 的版本量完才加，實測加 5.9 dB 前後 `audio_meta.json` 完全相同。
 41. **`check` 的 `clip_media_fit`**（旁白比該格短）是因為格長含句後停頓，可以保留；`text_occluded` 把背景 clip 當成遮住照片來源字樣的 info，放大截圖確認看得到即可。
 42. **render log 會從 Google Fonts 抓 `EB Garamond`**：HyperFrames 為通用 `serif` 補的決定性字型，渲染時要連網；套色後的文字都是本機字型，不受影響。
@@ -2654,12 +2655,21 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 - 每一句都寫成 `assets/voice/raw/NN.wav`（24 kHz 單聲道），實際引擎與 fallback 原因記在 `engines.json`，交付說明要照實寫。
 - **全片只用一個聲音**：中途 ElevenLabs 額度用完、某一句改成 Edge，旁白就會在格與格之間換人。腳本看到混用會警告，整組刪掉、用固定的 `--engine` 重產。
 - 落到 `say` 時音質明顯較差，腳本會警告；先查原因（見下）再決定要不要交付。
-- `voice-reply --out` 走 Edge 時仍會用播放器播出來；`narrate_lines.py` 預設把播放器擋掉，`--play` 才出聲。
+- 批次產生不出聲（`voice-reply --out` 只存檔）；要邊產邊聽加 `--play`，每句寫好後用 `afplay` 播一次。
+
+## 進階：NVIDIA 電腦用 Breeze TTS 2（選用，非商用）
+
+上游的進階旁白是在本機 NVIDIA 顯示卡上跑 Breeze TTS 2。本技能不把它放進預設路線，`narrate_lines.py` 與 `voice-reply` 也沒有接它；平常一律照上表。
+
+- **誰能用**：只有 Windows＋NVIDIA 顯示卡、符合 LazyPack Item 50 硬體門檻的電腦。Mac 與沒有 NVIDIA 的電腦跑不動。
+- **怎麼裝**：照 LazyPack Item 50（`local-ai-short-film`）的本機安裝：`local_film_setup.py install` 準備好上游副本後，照上游 `AGENT_SETUP.md` 第 1～5 節安裝，Breeze TTS 2 會在 `C:\AI\BreezeTTS`。本技能不另寫安裝步驟，以上游當下的版本為準。
+- **授權**：Breeze TTS 2 是 BreezeBlue 的研究與非商業授權，自己架設產生的聲音也一樣。成片不能用在營利、廣告或公司對外的用途，也不能拿它的產出去訓練其他模型。用途不確定時改用上表的 `voice-reply` 路線。
+- **用了就照實寫**：自行產生的每一句照同樣檔名與格式放進 `assets/voice/raw/NN.wav`（24 kHz 單聲道），之後照常跑 `voice_meta.py`；`DELIVERY.md` 寫明旁白引擎是 Breeze TTS 2 與非商用限制。男聲女聲仍要先問，全片只用一個聲音。
 
 ## 實測到的問題（2026-10-18）
 
-- **Edge 回 403**：`voice-reply` 自己的 Python 環境裡 edge-tts 是 7.2.8，微軟端已不接受，整組落到 `say`。同一台電腦 python-tools 的 7.3.1 正常。升級 voice-reply 環境的 edge-tts（`{{CODEX_HOME}}/voice-reply/.venv/bin/python -m pip install --upgrade edge-tts`）後恢復。看到 `edge-file-failed:403` 先檢查版本。
-- **男聲路線的 `say` 備援是女聲**：voice-reply 的 `say` 預設 Meijia（女）。`narrate_lines.py` 在 `--voice-gender male` 時會自動改用已安裝的台灣男聲（Eddy、Reed、Rocko、Grandpa 依序找），也可以用 `--say-voice` 指定。
+- **Edge 回 403**：`voice-reply` 自己的 Python 環境裡 edge-tts 是 7.2.8，微軟端已不接受，整組落到 `say`。同一台電腦 python-tools 的 7.3.1 正常。重跑 voice-reply 的安裝器（`install_voice_reply.sh`，會升到最新版）後恢復；voice-reply 的失敗原因現在會附 `edge-tts=<版本>` 與升級指令。
+- **男聲路線的 `say` 備援曾是女聲**：已在 voice-reply 修正，男聲路線會改用已安裝的台灣男聲（Eddy、Reed、Rocko、Grandpa 依序找）；要指定別的聲音用 `--say-voice`。
 
 ## 寫稿與試聽
 
@@ -2761,9 +2771,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfalls.md" <<'AGEN
 
 ## 旁白（voice-reply）
 
-- **Edge 路線回 403**：voice-reply 自己環境裡的 edge-tts 太舊時，微軟端拒絕，整句落到 macOS `say`，交付前要看 `engines.json` 或終端機的 `fallback=` 訊息。升級該環境的 edge-tts 後恢復。
-- **男聲落到 `say` 會變女聲**：voice-reply 的 `say` 預設是女聲 Meijia。A 模式的 `narrate_lines.py` 會自動改用台灣男聲；直接呼叫 voice-reply 時加 `--say-voice "Eddy (中文（台灣）)"`（名稱照 `say -v '?'` 列出的完整寫法）。
-- **`voice-reply --out` 走 Edge 時仍會播出聲音**：批次產生時用 `narrate_lines.py`（預設擋掉播放）。
+- **Edge 路線回 403**：voice-reply 自己環境裡的 edge-tts 太舊時，微軟端拒絕，整句落到 macOS `say`，交付前要看 `engines.json` 或終端機的 `fallback=` 訊息。失敗原因會附 `edge-tts=<版本>`，403 另附升級指令；重跑 voice-reply 的安裝器就會升到最新版。
+- **男聲落到 `say`**：voice-reply 會自己改用已安裝的台灣男聲（Eddy 等）；一個都沒裝時印 `warn=say-male-voice-missing` 並用女聲 Meijia，`narrate_lines.py` 會把這行記進 `engines.json`。
 
 ## 工具評估
 
@@ -5704,11 +5713,9 @@ Existing WAVs are skipped; delete one to regenerate it. A film should keep ONE n
 the lines came from different engines (for example ElevenLabs ran out midway), the script warns
 and the whole set should be regenerated from one starting engine.
 
-`voice-reply --out` still plays the file aloud on its Edge route; this script hides the audio
-players from that child process so a batch stays silent. Pass --play to hear every line.
-voice-reply's last fallback (macOS say) defaults to the female Meijia voice even on the male
-route, so for --voice-gender male this script passes a Taiwanese male say voice (Eddy, Reed,
-Rocko or Grandpa, whichever is installed) unless --say-voice is given.
+`voice-reply --out` only saves the file, so a batch stays silent; pass --play to hear each line
+with afplay once it is written. On the male route voice-reply's macOS say fallback is already a
+Taiwanese male voice (Eddy, Reed, Rocko or Grandpa); --say-voice overrides it.
 Adapted from the per-line narration step of mathruffian-dot/claude-motion-explainer (MIT);
 see references/third-party-licenses.md.
 """
@@ -5716,7 +5723,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -5741,33 +5747,6 @@ def voice_reply_bin(explicit: str | None) -> str:
              "or pass --voice-reply <path>.")
 
 
-MALE_SAY = ("Eddy", "Reed", "Rocko", "Grandpa")
-
-
-def male_say_voice() -> str | None:
-    """First installed zh_TW male voice for macOS `say`, by its full name."""
-    say = shutil.which("say")
-    if not say:
-        return None
-    listing = subprocess.run([say, "-v", "?"], capture_output=True, text=True).stdout.splitlines()
-    for name in MALE_SAY:
-        for row in listing:
-            if row.startswith(name + " (") and "zh_TW" in row:
-                return row.split("zh_TW")[0].strip()
-    return None
-
-
-def silent_path(tmp: Path) -> str:
-    """A PATH whose first entry holds no-op afplay/ffplay/mpv, so voice-reply cannot play."""
-    shim = tmp / "noplay"
-    shim.mkdir(exist_ok=True)
-    for name in ("afplay", "ffplay", "mpv"):
-        f = shim / name
-        f.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-        f.chmod(0o755)
-    return f"{shim}{os.pathsep}{os.environ.get('PATH', '')}"
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--project", default=".")
@@ -5777,9 +5756,9 @@ def main() -> int:
     ap.add_argument("--rate", help='Edge-TTS rate, e.g. "-5%%"')
     ap.add_argument("--pitch", help='Edge-TTS pitch, e.g. "-2Hz"')
     ap.add_argument("--only", type=int, nargs="+", help="line numbers to generate")
-    ap.add_argument("--play", action="store_true", help="let voice-reply play each line aloud")
+    ap.add_argument("--play", action="store_true", help="play each line with afplay once it is written")
     ap.add_argument("--voice-reply", help="path to the voice-reply command")
-    ap.add_argument("--say-voice", help="macOS say fallback voice (default: male zh_TW voice on the male route)")
+    ap.add_argument("--say-voice", help="override voice-reply's macOS say fallback voice")
     a = ap.parse_args()
     if not a.voice_gender and not a.breeze_profile:
         sys.exit("STOP: ask the user for a male or female narrator first (--voice-gender male|female)")
@@ -5795,13 +5774,12 @@ def main() -> int:
     log_path = raw / "engines.json"
     engines = json.loads(log_path.read_text(encoding="utf-8")) if log_path.exists() else {}
     vr = voice_reply_bin(a.voice_reply)
-    say_voice = a.say_voice or (male_say_voice() if a.voice_gender == "male" else None)
+    afplay = shutil.which("afplay") if a.play else None
+    if a.play and not afplay:
+        print("WARN  --play needs afplay (macOS); the lines are written but not played")
 
     with tempfile.TemporaryDirectory(prefix="narrate-") as tmpdir:
         tmp = Path(tmpdir)
-        env = dict(os.environ)
-        if not a.play:
-            env["PATH"] = silent_path(tmp)
         for n in sorted(lines):
             if a.only and n not in a.only:
                 continue
@@ -5819,12 +5797,12 @@ def main() -> int:
                 cmd += [f"--rate={a.rate}"]
             if a.pitch:
                 cmd += [f"--pitch={a.pitch}"]
-            if say_voice:
-                cmd += ["--say-voice", say_voice]
+            if a.say_voice:
+                cmd += ["--say-voice", a.say_voice]
             cmd += ["--", lines[n]]
-            r = subprocess.run(cmd, env=env, text=True, capture_output=True)
+            r = subprocess.run(cmd, text=True, capture_output=True)
             mode = next((ln for ln in r.stdout.splitlines() if "mode=" in ln), "").strip()
-            fallbacks = [ln.strip() for ln in r.stderr.splitlines() if ln.startswith(("fallback=", "skip="))]
+            fallbacks = [ln.strip() for ln in r.stderr.splitlines() if ln.startswith(("fallback=", "skip=", "warn="))]
             if r.returncode or not take.exists():
                 sys.exit(f"STOP: voice-reply failed on line {n}: {(r.stderr or r.stdout).strip()[-400:]}")
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(take), "-ar", "24000", "-ac", "1",
@@ -5832,6 +5810,8 @@ def main() -> int:
             engines[f"{n:02d}"] = {"mode": mode, "fallbacks": fallbacks}
             print(f"[ok]   {wav.name}  {mode}" + (f"  ({'; '.join(fallbacks)})" if fallbacks else ""))
             log_path.write_text(json.dumps(engines, ensure_ascii=False, indent=2), encoding="utf-8")
+            if afplay:
+                subprocess.run([afplay, str(wav)], check=False)
 
     used = {re.sub(r"\s*output=.*$", "", v["mode"]) for v in engines.values() if v.get("mode")}
     if any("mode=say" in v.get("mode", "") for v in engines.values()):
