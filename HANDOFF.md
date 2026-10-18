@@ -16,7 +16,6 @@
 
 **待辦**
 
-- [ ] 可選：OpenUsage 的 Settings → Privacy 關掉「Help Make OpenUsage Better」（2026-10-18 查：遙測紀錄當天仍在更新、找不到關閉旗標，推測還開著）。
 - 成果報告草稿 `100_Todo/drafts/reports/2026-10-17_外部教材整合成果.html` 依 repo 慣例留在草稿區、不 commit；要保存再移到 `100_Todo/archive/`。
 
 **Colab 運算單元規則（Arry 2026-10-11 決定）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
@@ -54,8 +53,8 @@
 
 ## Last verified
 
+2026-10-18 11:10 CST，Claude（Opus 5.5）：OpenUsage 額外匿名分析已關（`com.robinebers.openusage.telemetry` 的 `enabled`=0；每日匿名 ping 與當機報告本來就一定會送）；Codex 信任清單移除 `/private/tmp`（保留 `lfm_ascii_minimal`，config.toml 先備份，TOML 解析正常、skill 清單仍 94 項 0 截斷）；審核橋接 Codex 兩道信任尚未做（不急）。
+
 2026-10-18 10:56 CST，Claude（Opus 5.5）收工（第一次照新版 shutdown-sync）：chezmoi checkpoint clean、`add` 不需要、parity 三項 none；Codex 清單對帳 nothing to change（94 項、0 截斷）；駕駛艙封存檢查 NOTHING_TO_MOVE（19 筆、約 11.7k tokens）；LazyPack 51 identical、knowledge 11 identical、0 version pin、懶人包與 Arry 助手鏡像一致；`MEMORY.md` ≈ 1,785 tokens、clean；T2 索引 91 則；今日 36 份備份保留（PRUNED=1、0B）。
 
 2026-10-18 10:50 CST，Claude（Opus 5.5）：`cloudflare-api` 唯讀驗收通過，`codex exec --sandbox read-only` 回報 accounts=1、D1=0；Codex MCP 憑證鑰匙圈項目 10:40 更新；測試輸出已刪。
-
-2026-10-18 10:42 CST，Codex（Codex App）：`codex mcp login` 成功；`codex mcp list` 顯示 `cloudflare-api` enabled／OAuth；`codex mcp get` 確認 endpoint；Cloudflare MCP `whoami` 成功。授權流程限定 User、Account、Offline access、D1 Metadata Read、D1 Read、D1 Write。D1 清單尚未驗收，未做任何 API 寫入。
