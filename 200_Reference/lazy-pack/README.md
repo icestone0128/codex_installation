@@ -6,6 +6,8 @@
 
 2026-10-18 更新（七）：[[51-Code-Animation-Video-Skill-安裝]] 改版為 0.3.1。voice-reply 修好後（更新（五）），`narrate_lines.py` 拿掉兩個暫時繞道：不再擋掉播放器（`voice-reply --out` 現在只存檔），也不再自己找台灣男聲（voice-reply 的男聲路線已會用）；`--play` 改成每句寫好後用 `afplay` 播一次，`engines.json` 另記 voice-reply 的 `warn=` 訊息。
 
+2026-10-18 更新（七）：依「Breeze TTS 2、BreezyVoice 只在使用者明確要求時用」的規則，[[50-Local-AI-Short-Film-Skill-安裝]] 的 `local-ai-short-film` 升到 0.5.2：做短片不再自動走上游 Breeze 配音，跑配音階段前先問；改走 `voice-reply` 目前還不支援，選了就停在配音這一步。沒有 NVIDIA、H3 走雲端時，台詞預設 `voice-reply`，明確要求台灣腔才用 BreezyVoice。Item 09 公開版規則與 [[51-Code-Animation-Video-Skill-安裝]] 也同步加上這條規則。
+
 2026-10-18 更新（六）：[[51-Code-Animation-Video-Skill-安裝]] 與 skill 的 `references/narration.md` 補上〈進階〉：Windows＋NVIDIA 電腦要用 Breeze TTS 2 配旁白時，照 [[50-Local-AI-Short-Film-Skill-安裝]] 的本機安裝；它是非商用授權，成片不能營利，預設旁白仍走 `voice-reply`。
 
 2026-10-18 更新（五）：[[37-Voice-Reply-Skill-安裝]] 修三個實測問題。男聲路線的 macOS `say` 備援改用第一個已安裝的台灣男聲（Eddy、Reed、Rocko、Grandpa，以完整名稱指定），都沒有才用 Meijia 並警告，不再男聲變女聲；`--out` 在每條路線都只存檔、不播放（原本 Edge 整檔路線仍會播出來）；Edge 失敗時回報 edge-tts 版本，遇到 HTTP 403 另附升級指令。文件新增〈定期更新〉：voice-reply 的獨立 venv 不會被 Homebrew、npm、uv 更新，過舊的 edge-tts 會被微軟擋下而默默改用 `say`，建議每週重跑安裝器（例如加進 [[58-Weekly-Update-Check-Skill-安裝]] 的 `EXTRA_INSTALLERS`，排在 Item 34 前面）。

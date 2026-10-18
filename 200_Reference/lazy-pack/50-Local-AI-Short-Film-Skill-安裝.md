@@ -195,7 +195,8 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" s
 ### 與本套設定既有規則的接法
 
 - **影片工具評估**：共用 `video-tool-evaluation` 的 catalog 有 `gen-local-ai-film`（2026-10-09 新增，route 53 → 54）與 `gen-colab-ai-film`（2026-10-11 新增，route 60 → 61）兩列，驗證腳本與範例同步更新。以後規劃任何新影片，都會被要求評估要不要用本機或 Colab 這兩條生成路線。
-- **角色台詞配音**：照上游用 Breeze TTS 2 設計角色聲音、BreezyVoice 念台詞。這屬於全域語音規則中的「聲音設計」，要求做這支片就算明確要求；每個角色的聲音描述要寫明性別與年齡，沒寫先問。
+- **角色台詞配音**：上游用 Breeze TTS 2 設計角色聲音、BreezyVoice 念台詞。依全域語音規則，做這支片**不算**明確要求：跑配音（`voices`）之前先問要不要用這條路線（Breeze TTS 2 是非商用授權）。改走 `voice-reply` **目前還不支援**：上游配音階段只接 BreezyVoice、沒有欄位接外部音檔，選了就先停在這一步，之後再開發。每個角色的聲音描述要寫明性別與年齡，沒寫先問。
+- **沒有 NVIDIA、H3 走雲端時**：台詞預設用 `voice-reply`（每個角色先問男聲或女聲），使用者明確要求台灣腔時才用 `media-asset-kit` 的 BreezyVoice。
 - **真人聲音**：不拿真人錄音當 BreezyVoice 參考音。使用者本人的聲音走全域克隆路線 `voice-reply --breeze-profile <name>`，再把產出的 wav 換進該句台詞；這個替換上游沒驗證過，第一次先拿一鏡試。
 - **旁白**：非角色的旁白走 `voice-reply` 一般男女聲路線。
 - **語音轉文字**：本機挑配音候選的聽寫改成 Groq 優先（使用者決定）。`groq-pick --enable` 把上游挑音程式換成本 skill 的 `groq_pick.py`：上游的判斷、腔調比對與挑選全部照用，只有聽寫先送 Groq `whisper-large-v3-turbo`；沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用本機 faster-whisper，實際引擎與失敗原因寫進 `asr_engine.json`。代價是每句 8 個候選都會上傳、會用額度，而且 Groq 模型和上游調校門檻時用的不同。全雲端（Colab）時挑音在雲端機器上用 faster-whisper，不把 Groq 金鑰傳上去。自審與環境音確認仍用 faster-whisper；要產出正式逐字稿或 SRT 時走全域 STT 路線。
@@ -874,8 +875,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.5.1"
-  last-updated: "2026-10-12"
+  version: "0.5.2"
+  last-updated: "2026-10-18"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -946,6 +947,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 不可省略的接法：
 
+- 角色台詞：跑 `voices` 之前先問使用者要不要用上游的 Breeze 路線（Breeze TTS 2 設計聲音＋BreezyVoice 念台詞；Breeze TTS 2 是非商用授權）。做這支片不算明確要求。選 `voice-reply` 目前還不支援（上游 `voices` 只接 BreezyVoice），先停在這一步並告知使用者。
 - 每個角色的 `voice_design` 要寫明性別與年齡；沒寫就先問，不猜。
 - 真人的聲音（包括使用者本人）不拿來當 BreezyVoice 參考音；本人聲音走全域克隆路線 `voice-reply --breeze-profile <name>`，再把產出的 wav 換進該句台詞（做法見 production-flow）。
 - 非角色的旁白走 `voice-reply` 一般男女聲路線。
@@ -1244,10 +1246,12 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 
 | 用途 | 走哪條路 | 備註 |
 | :-- | :-- | :-- |
-| 角色台詞 | 上游路線：Breeze TTS 2 依 `voice_design` 設計角色參考音（一次）→ BreezyVoice 念每句台詞並自動挑候選 | 屬於全域規則的「聲音設計」任務，使用者要求做這支片即為明確要求。每個角色的 `voice_design` 要寫明性別與年齡，沒寫先問，不猜 |
+| 角色台詞 | 跑 `voices` 之前先問使用者：要不要用上游的 Breeze 路線（Breeze TTS 2 依 `voice_design` 設計角色參考音一次 → BreezyVoice 念每句台詞並自動挑候選）。要才跑 `voices`；不要的話改走 `voice-reply`，**目前還不支援**，先停在這一步並告知 | 做這支片**不算**明確要求：全域規則規定 Breeze TTS 2、BreezyVoice 只在使用者明確要求時用。Breeze TTS 2 是非商用授權，營利用途要先替換。每個角色的 `voice_design` 要寫明性別與年齡，沒寫先問，不猜 |
 | 由真人擔任的角色 | 只用本人同意的聲音；使用者本人走 `voice-reply --breeze-profile <name>`（Breeze Blue 雲端克隆，失敗改本機 VoxCPM2） | 不把真人錄音當 BreezyVoice 的零樣本參考音，也不換成別人的聲音。範本沒有指定外部音檔的欄位：先照常跑 `voices`，再把 `out/voice_picks.json` 裡該句的 `file` 改成 `voice-reply` 產出的 wav（先去掉頭尾靜音），然後跑 `h3`。這個替換上游沒驗證過，第一次先拿一鏡試 |
 | 旁白、片頭片尾口播 | `voice-reply` 一般路線，先問男聲或女聲 | 機密文字用 `--engine say` |
 | 挑音用的發音對照 | 上游用 edge-tts 的 zh-TW 聲音當對照 | 與全域 Edge-TTS 路線一致；只用來比對，不進成片 |
+
+**目前不支援（之後開發）**：上游範本的 `voices` 階段只會用 BreezyVoice 產生台詞，也沒有欄位接外部音檔，所以用 `voice-reply` 產生的角色台詞還接不進對嘴與剪接。使用者不要 Breeze 路線時，停在配音這一步、在交付說明寫明原因，不要自己改跑 `voices`。
 
 ### 語音轉文字
 
@@ -1287,7 +1291,7 @@ Mac、一般筆電不跑本機 runtime，有兩條路。
 | :-- | :-- | :-- |
 | 劇本、鏡表 | 上游 `shanshiba-drama` 子技能 | 和原流程相同 |
 | 角色定妝照、首幀 | Agent 內建生圖（`image-generator`） | 原流程的 Qwen 首幀要 NVIDIA；換生圖路線後同一角色的長相要人工把關 |
-| 台詞配音 | `media_kit.py tts`（BreezyVoice，CPU 較慢），或 `voice-reply` | 參考聲音規則同上方〈語音〉 |
+| 台詞配音 | 預設 `voice-reply`（每個角色先問男聲或女聲）；使用者明確要求台灣腔時才用 `media_kit.py tts`（BreezyVoice，CPU 較慢） | 參考聲音規則同上方〈語音〉 |
 | 每一鏡影片 | `minimax_h3.py run --shot <鏡頭 JSON>` | 按秒計費；整支片先 `estimate --count` 給使用者看總價。要構圖準用首幀模式（H3 自己念台詞），要照配音對嘴用參考模式 |
 | 2K | `minimax_h3.py regen`（768P→2K） | 取代原流程的 NVIDIA 放大 |
 | 音效、拆配樂人聲 | `media_kit.py sfx`、`media_kit.py stems` | 音效庫與原流程同一份 |
