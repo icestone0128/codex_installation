@@ -48,7 +48,7 @@
 
 - 新影片、多步驟 composition、網站轉影片與 Remotion 遷移在寫 HTML 前，
   一律先以 `video-tool-evaluation` 建立並驗證 `TOOL_EVALUATION.md`。
-- 目前 61 個 route（2026-07-29 建立時 55 個）逐項涵蓋 routing、素材、Pexels、去背、TTS、五種 STT、
+- 目前 62 個 route（2026-07-29 建立時 55 個）逐項涵蓋 routing、素材、Pexels、Wikimedia 授權照片、去背、TTS、五種 STT、
   Auto-Editor、FFmpeg、HyperFrames、GSAP／Anime.js／WAAPI／Lottie／
   Three.js／TypeGPU、字幕、本機與 Colab 的 AI 短片、驗證與明確排除項；
   實際數字以 `video-tool-evaluation/references/tool-catalog.md` 為準。
@@ -206,7 +206,7 @@ Run the full workflow when any of these is true:
 
 For an exact one-command operation such as “lint this HyperFrames project”,
 “burn this SRT with FFmpeg”, or “render this approved composition”, do not
-create 61 rows solely for ceremony. Consume the existing approved
+create 62 rows solely for ceremony. Consume the existing approved
 `TOOL_EVALUATION.md` when present. If the operation would select a provider,
 change framing, upload data, incur cost, or expand scope, run the full
 evaluation first.
@@ -372,6 +372,7 @@ upload package. The speaker's original human voice is retained.
 | asset-user-provided | Existing recording and brand assets | selected | The source video, approved logo, vocabulary, and BGM are the authoritative production inputs. | Keep originals unchanged, work from local copies, and verify every referenced path before packaging. |
 | asset-image-generator | Shared Image Generator | fallback | A generated cover background may help only if no suitable source frame can support the chosen title. | Do not generate before cover direction is approved; use the active Agent adapter and disclose limitations. |
 | asset-pexels | Pexels photo and video search | not-needed | The talking-head package does not require B-roll, and stock media would add attribution and editorial review. | If B-roll is later requested, check key and quota, present a manifest, and download only selected originals. |
+| asset-wikimedia-commons | Wikimedia Commons licensed photos via find_images.py | not-needed | Every visual comes from the source recording, and no fact or object in the talk needs a documentary photo. | If a real-world photo is later needed, run `find_images.py search`, download only the chosen file with `get`, show its CREDITS.md author, licence, and source on screen, and keep edited CC BY-SA images under CC BY-SA. |
 | asset-website-capture | Browser website capture | not-needed | No web UI, product page, or live brand surface needs to appear in the final edit. | Capture only a user-approved URL and record whether screenshots may be redistributed. |
 | asset-background-removal | HyperFrames u2net remove-background | not-needed | The speaker remains in the original scene, with no transparent overlay or text-behind-subject treatment. | If separation is added, distinguish subject cutout from hole-cut plate and do not claim true inpainting. |
 | asset-sfx-cc0 | media-asset-kit CC0 sound-effect library | not-needed | The talking-head edit keeps its recorded room sound and adds only the approved BGM, so no extra effects are planned. | If a transition or cover reveal needs a sound, search `media_kit.py sfx` and record the Freesound id from `manifest.json`. |
@@ -455,6 +456,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. |
 | `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route. |
 | `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
+| `asset-wikimedia-commons` | Wikimedia Commons freely licensed photos (including NASA and other public-domain images) through `code-animation-video` `find_images.py`: keep only public domain, CC0, CC BY, or CC BY-SA (NC, ND, and fair-use files are dropped); `search` is a read-only query and `get` downloads only the chosen file; author, licence, and source URL go into `assets/images/web/CREDITS.md` and on screen beside the image; a cropped or recoloured CC BY-SA image is still CC BY-SA; check people, other brands' logos, and watermarks before use. |
 | `asset-website-capture` | Website screenshot/DOM/style capture through the website workflow or approved browser route. |
 | `asset-background-removal` | HyperFrames `remove-background`/u2net for transparent subject layers; distinguish cutout, hole-cut plate, and true inpainting. |
 | `asset-sfx-cc0` | `media-asset-kit` CC0 sound-effect library (`media_kit.py sfx`): real Freesound recordings for footsteps, doors, paper, crowds and ambience; assess fit, CC0 provenance in `manifest.json`, and stray foreign speech in ambience beds. |
@@ -578,6 +580,7 @@ REQUIRED_ROUTE_IDS = (
     "asset-user-provided",
     "asset-image-generator",
     "asset-pexels",
+    "asset-wikimedia-commons",
     "asset-website-capture",
     "asset-background-removal",
     "asset-sfx-cc0",

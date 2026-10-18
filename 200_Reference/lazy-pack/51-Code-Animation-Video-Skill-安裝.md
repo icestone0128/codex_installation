@@ -88,7 +88,7 @@
 
 ## 安裝後的驗證
 
-- `python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py" --self-test` 顯示 61/61。
+- `python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py" --self-test` 顯示 62/62。
 - `python3 "{{SYNC_ROOT}}/skills/code-animation-video/scripts/hf_official.py" path` 印出 `FE=` 與官方腳本的 commit。
 - 開新的 Agent 對話，說「用 `$code-animation-video` 做一支 60 秒解說『為什麼月亮有圓缺』的動畫，男聲旁白」。Agent 應該先建資料夾與 `TOOL_EVALUATION.md`，再寫分鏡與旁白稿，不會只交分鏡或程式碼。
 
@@ -133,6 +133,7 @@
 - **AI 影片接雲端或 Colab**：上游用本機 ComfyUI（約 26 GB VRAM）；這裡加了 `--runner minimax-cloud`（呼叫 [[53-Media-Asset-Kit-Skill-安裝]]，沒有 `--yes` 只估價），也可走 [[50-Local-AI-Short-Film-Skill-安裝]] 的 Colab。
 - **合併兩邊的檢查**：上游的子句截圖審查與響度目標，加上原本的 `check_render.py` 量測（新增 `--loudness`）與不上傳的預覽。
 - 共用 `video-tool-evaluation` 的 `route-code-animation` 描述補上旁白解說片，Items 26、27、29、30、50、51、53 的內嵌同步更新。
+- 同日共用 `video-tool-evaluation` 新增 `asset-wikimedia-commons`（route 61 → 62）：Wikimedia 照片原本只能在 `TOOL_EVALUATION.md` 多寫一列、驗證腳本不檢查，現在是正式 route；解說片流程的工具評估表同步改寫。
 
 ### 作者電腦的測試結果
 
@@ -204,7 +205,7 @@ Run the full workflow when any of these is true:
 
 For an exact one-command operation such as “lint this HyperFrames project”,
 “burn this SRT with FFmpeg”, or “render this approved composition”, do not
-create 61 rows solely for ceremony. Consume the existing approved
+create 62 rows solely for ceremony. Consume the existing approved
 `TOOL_EVALUATION.md` when present. If the operation would select a provider,
 change framing, upload data, incur cost, or expand scope, run the full
 evaluation first.
@@ -370,6 +371,7 @@ upload package. The speaker's original human voice is retained.
 | asset-user-provided | Existing recording and brand assets | selected | The source video, approved logo, vocabulary, and BGM are the authoritative production inputs. | Keep originals unchanged, work from local copies, and verify every referenced path before packaging. |
 | asset-image-generator | Shared Image Generator | fallback | A generated cover background may help only if no suitable source frame can support the chosen title. | Do not generate before cover direction is approved; use the active Agent adapter and disclose limitations. |
 | asset-pexels | Pexels photo and video search | not-needed | The talking-head package does not require B-roll, and stock media would add attribution and editorial review. | If B-roll is later requested, check key and quota, present a manifest, and download only selected originals. |
+| asset-wikimedia-commons | Wikimedia Commons licensed photos via find_images.py | not-needed | Every visual comes from the source recording, and no fact or object in the talk needs a documentary photo. | If a real-world photo is later needed, run `find_images.py search`, download only the chosen file with `get`, show its CREDITS.md author, licence, and source on screen, and keep edited CC BY-SA images under CC BY-SA. |
 | asset-website-capture | Browser website capture | not-needed | No web UI, product page, or live brand surface needs to appear in the final edit. | Capture only a user-approved URL and record whether screenshots may be redistributed. |
 | asset-background-removal | HyperFrames u2net remove-background | not-needed | The speaker remains in the original scene, with no transparent overlay or text-behind-subject treatment. | If separation is added, distinguish subject cutout from hole-cut plate and do not claim true inpainting. |
 | asset-sfx-cc0 | media-asset-kit CC0 sound-effect library | not-needed | The talking-head edit keeps its recorded room sound and adds only the approved BGM, so no extra effects are planned. | If a transition or cover reveal needs a sound, search `media_kit.py sfx` and record the Freesound id from `manifest.json`. |
@@ -453,6 +455,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. |
 | `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route. |
 | `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
+| `asset-wikimedia-commons` | Wikimedia Commons freely licensed photos (including NASA and other public-domain images) through `code-animation-video` `find_images.py`: keep only public domain, CC0, CC BY, or CC BY-SA (NC, ND, and fair-use files are dropped); `search` is a read-only query and `get` downloads only the chosen file; author, licence, and source URL go into `assets/images/web/CREDITS.md` and on screen beside the image; a cropped or recoloured CC BY-SA image is still CC BY-SA; check people, other brands' logos, and watermarks before use. |
 | `asset-website-capture` | Website screenshot/DOM/style capture through the website workflow or approved browser route. |
 | `asset-background-removal` | HyperFrames `remove-background`/u2net for transparent subject layers; distinguish cutout, hole-cut plate, and true inpainting. |
 | `asset-sfx-cc0` | `media-asset-kit` CC0 sound-effect library (`media_kit.py sfx`): real Freesound recordings for footsteps, doors, paper, crowds and ambience; assess fit, CC0 provenance in `manifest.json`, and stray foreign speech in ambience beds. |
@@ -576,6 +579,7 @@ REQUIRED_ROUTE_IDS = (
     "asset-user-provided",
     "asset-image-generator",
     "asset-pexels",
+    "asset-wikimedia-commons",
     "asset-website-capture",
     "asset-background-removal",
     "asset-sfx-cc0",
@@ -2056,12 +2060,11 @@ python3 "$SKILL/hf_official.py" fetch      # 第一次或想更新官方腳本�
 | `caption-hyperframes-dynamic` | selected | 官方 `captions.mjs` 的逐子句高亮 |
 | `caption-srt` | selected | `meta_srt.py` 由 `audio_meta.json` 產生 |
 | `asset-image-generator` | 有生成圖時 selected | 用 `image-generator` 或 `codex_images.py`，畫面標 AI 生成 |
+| `asset-wikimedia-commons` | 有照片證據卡時 selected | `find_images.py` 只收公有領域、CC0、CC BY、CC BY-SA；作者、授權、來源寫進 `CREDITS.md` 並上畫面；CC BY-SA 裁切或套色後仍是 CC BY-SA |
 | `gen-minimax-h3-cloud`、`gen-colab-ai-film` | 有 AI 影片時其一 selected | 先估價取得同意；Colab 要使用者登入 |
 | `verify-hyperframes`、`verify-ffprobe` | selected | `hyperframes check`＋`check_render.py --loudness` |
 | `exclude-hyperframes-built-in-speech`、`exclude-kokoro` | excluded | 旁白一律走 voice-reply |
 | `exclude-vertical-short` | excluded | 除非使用者指定直式 |
-
-- Wikimedia 照片在共用 catalog 還沒有 route：在表格多寫一列 `asset-wikimedia-commons`（validator 會略過不認得的列，但紀錄留著），寫明只收公有領域、CC0、CC BY、CC BY-SA。
 
 ```bash
 python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py" "$V/planning/TOOL_EVALUATION.md"
