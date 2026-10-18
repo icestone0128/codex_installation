@@ -2659,7 +2659,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 
 ## 進階：NVIDIA 電腦用 Breeze TTS 2（選用，非商用）
 
-上游的進階旁白是在本機 NVIDIA 顯示卡上跑 Breeze TTS 2。本技能不把它放進預設路線，`narrate_lines.py` 與 `voice-reply` 也沒有接它；平常一律照上表。
+上游的進階旁白是在本機 NVIDIA 顯示卡上跑 Breeze TTS 2。本技能不把它放進預設路線，`narrate_lines.py` 與 `voice-reply` 也沒有接它；**只有使用者明確要求用 Breeze TTS 2 時才走這段**，其他時候一律照上表。
 
 - **誰能用**：只有 Windows＋NVIDIA 顯示卡、符合 LazyPack Item 50 硬體門檻的電腦。Mac 與沒有 NVIDIA 的電腦跑不動。
 - **怎麼裝**：照 LazyPack Item 50（`local-ai-short-film`）的本機安裝：`local_film_setup.py install` 準備好上游副本後，照上游 `AGENT_SETUP.md` 第 1～5 節安裝，Breeze TTS 2 會在 `C:\AI\BreezeTTS`。本技能不另寫安裝步驟，以上游當下的版本為準。
