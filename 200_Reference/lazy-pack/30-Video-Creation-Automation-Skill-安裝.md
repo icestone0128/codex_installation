@@ -210,8 +210,9 @@ upload, or material output boundary not already approved by the user/project.
   `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
 - TTS first resolves female or male. Female: ElevenLabs Anna Su → Edge-TTS
-  HsiaoChen → macOS `say`. Male: skip ElevenLabs → Edge-TTS YunJhe → macOS
-  `say`. Sensitive content starts with local `say`.
+  HsiaoChen → Apple neural Shufen → macOS `say`. Male: skip ElevenLabs →
+  Edge-TTS YunJhe → Apple neural Chenghan → stop. Sensitive content uses only
+  local Apple voices (`voice-reply --engine say`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
 - Use FFmpeg Full when `subtitles`, `ass`, or `drawtext` is selected.
@@ -304,8 +305,8 @@ upload package. The speaker's original human voice is retained.
 | title-hyperframes-css | HyperFrames live titles | not-needed | The deliverable is a conventional processed video package rather than an HTML motion composition. | Use live titles only if the user adds an animated composition section and approves HyperFrames. |
 | title-imagemagick | ImageMagick title card | fallback | A deterministic local title card can replace generated cover text or supply a simple intro if requested. | Verify Chinese font rendering and dimensions; otherwise use a clean cover background plus approved design tool. |
 | voice-human | Original speaker recording | selected | Retaining the real speaker preserves identity, emotion, and natural timing without synthesis. | Do not replace or clone the voice; use cleaned original audio and measure the final mix. |
-| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and use Anna Su, then HsiaoChen, then local say. |
-| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, skip ElevenLabs and use YunJhe, then local say. |
+| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and use Anna Su, then HsiaoChen, then Apple neural Shufen, then local say. |
+| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, skip ElevenLabs and use YunJhe, then Apple neural Chenghan. |
 | voice-offline | Local private TTS route | not-needed | No synthetic reading is needed, so private text does not need local speech generation. | If confidential pickup lines are requested, start with local say and do not upload the text. |
 | voice-elevenlabs-anna | ElevenLabs Anna Su | not-needed | No female synthetic narration is required for this human-voice edit. | Never call ElevenLabs for male narration; confirm credits before any later large female batch. |
 | voice-edge-hsiaochen | Edge-TTS HsiaoChen | not-needed | No female synthetic fallback is required while the original speaker audio is usable. | Edge uploads text; use only after a female TTS need is approved and Anna Su is unavailable. |
@@ -393,13 +394,13 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `voice-human` | Existing or newly recorded human narration. |
-| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → local `say`. |
-| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → local `say`. |
-| `voice-offline` | Sensitive/private narration forced to local macOS `say`. |
+| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). |
+| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → Apple neural Chenghan → stop with an error. |
+| `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say`). |
 | `voice-elevenlabs-anna` | ElevenLabs Anna Su, female only; assess key, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female fallback/default-quality comparison. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
-| `voice-macos-say` | macOS `say` local fallback for either gender and private content. |
+| `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
 | `voice-voxcpm2` | Authorized cloned voice: primary is the Breeze Blue cloud clone via `voice-reply --breeze-profile`, with local VoxCPM2 as its fallback; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
 | `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only for `local-ai-short-film` character lines or an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) and never general narration; assess CPU speed and listen to several seeds. |
 
@@ -831,10 +832,11 @@ Inside the draft folder, produce or prepare:
    - unless the user supplies a human recording, do not run TTS until voice
      gender is known;
    - for female narration, run `voice-reply --voice-gender female --out ...`
-     so Anna Su is attempted first, HsiaoChen is the Edge fallback, and macOS
-     `say` is final;
+     so Anna Su is attempted first, HsiaoChen is the Edge fallback, then the
+     Apple neural voice Shufen and macOS `say`;
    - for male narration, run `voice-reply --voice-gender male --out ...` so
-     ElevenLabs is skipped, YunJhe is used, and macOS `say` is final;
+     ElevenLabs is skipped, YunJhe is used, then Apple neural Chenghan, and it
+     stops with an error if neither works;
    - use `voice-reply --engine say ...` for content that must remain offline;
    - align captions and beat durations;
    - use ffmpeg for muxing, audio fades, and optional BGM ducking when needed.
@@ -1014,7 +1016,7 @@ crop source media.
 | Need | Default / local route | Optional route | Boundary |
 |---|---|---|---|
 | Title card | CSS / HyperFrames | ImageMagick `make_title_card.py` | Local, deterministic |
-| Narration | `voice-reply`: ask female/male, then use the matching conditional route | Human recording or direct `elevenlabs_tts.py` adapter | ElevenLabs/Edge are cloud; `say` is offline |
+| Narration | `voice-reply`: ask female/male, then use the matching conditional route | Human recording | ElevenLabs/Edge are cloud; `say` is offline |
 | Stock photo/video | User-provided or generated asset | Pexels `pexels_media.py` | Free API key with rate limits; retain source page and attribution |
 | Music mixing | FFmpeg | Processing skill `mix_audio.py` | Preserves video stream and aspect ratio |
 | Speech transcript | Groq Whisper through `transcribe_preferred.py` | faster-whisper fallback; whisper.cpp only for explicit preview | Cloud route requires prior approval; MacWhisper is last |
@@ -1043,33 +1045,13 @@ voice-reply \
 ```
 
 Ask female or male before running the command unless the user already supplied
-the gender. Female uses `--voice-gender female`: Anna Su → HsiaoChen → macOS
-`say`. Male uses `--voice-gender male`: skip ElevenLabs → YunJhe → macOS
-`say`. Use `--engine say` when narration must remain offline. Confirm again
+the gender. Female uses `--voice-gender female`: Anna Su → HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). Male uses
+`--voice-gender male`: skip ElevenLabs → YunJhe → Apple neural Chenghan → stop with an error. Use `--engine say` when narration must remain offline. Confirm again
 before sensitive content or an unexpectedly large paid batch.
 
-### Direct ElevenLabs adapter
-
-Use this adapter only for the approved female route. The male route must skip
-ElevenLabs and use `voice-reply --voice-gender male`.
-
-The adapter accepts `ELEVENLABS_API_KEY` or
-`~/.codex/secrets/elevenlabs_api_key`. Never write the key into a project.
-The direct adapter keeps `--confirm-cloud` as an execution guard:
-
-```bash
-python-tools-python \
-  "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/elevenlabs_tts.py" \
-  --text-file "100_Todo/drafts/<video-project-name>/narration.txt" \
-  --out "100_Todo/drafts/<video-project-name>/assets/narration.mp3" \
-  --confirm-cloud
-```
-
-The default voice is `Anna Su - Casual, Friendly and Bright`, voice ID
-`9lHjugDhwqoxA5MhX0az`, and the default model is
-`eleven_multilingual_v2`. Pass `--voice-id` only to override it.
-
-Do not clone or imitate a voice without the speaker's authorization.
+Do not clone or imitate a voice without the speaker's authorization; a consented
+cloned voice goes through `voice-reply --breeze-profile <name>`. Do not call
+ElevenLabs or Edge-TTS directly: `voice-reply` is the only narration entrypoint.
 
 ## Speech Transcript Route
 
@@ -1245,122 +1227,6 @@ Ask:
 4. What length and aspect ratio do you want?
 5. What assets already exist?
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_VIDEO_TYPES_MD_E030221008
-
-# video-creation-automation/scripts/elevenlabs_tts.py
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/elevenlabs_tts.py")"
-cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/elevenlabs_tts.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_ELEVENLABS_TTS_PY_65A47B1E0F'
-#!/usr/bin/env python3
-"""Generate narration with ElevenLabs after explicit cloud-cost confirmation."""
-
-from __future__ import annotations
-
-import argparse
-import os
-from pathlib import Path
-import sys
-
-try:
-    from elevenlabs.client import ElevenLabs
-except ImportError as exc:
-    raise SystemExit(
-        "The ElevenLabs SDK is unavailable. Reinstall LazyPack Item 34."
-    ) from exc
-
-
-DEFAULT_VOICE_ID = "9lHjugDhwqoxA5MhX0az"
-
-
-def load_secret() -> str | None:
-    value = os.environ.get("ELEVENLABS_API_KEY", "").strip()
-    if value:
-        return value
-    secret_path = Path.home() / ".codex" / "secrets" / "elevenlabs_api_key"
-    if secret_path.is_file():
-        return secret_path.read_text(encoding="utf-8").strip()
-    return None
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Create ElevenLabs narration. This is an optional paid cloud route."
-    )
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--text")
-    source.add_argument("--text-file", type=Path)
-    parser.add_argument(
-        "--voice-id",
-        default=os.environ.get("ELEVENLABS_VOICE_ID", DEFAULT_VOICE_ID),
-    )
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--model", default="eleven_multilingual_v2")
-    parser.add_argument("--output-format", default="mp3_44100_128")
-    parser.add_argument(
-        "--confirm-cloud",
-        action="store_true",
-        help="Confirm that the text may be sent to ElevenLabs and API usage may cost money.",
-    )
-    args = parser.parse_args()
-
-    if not args.confirm_cloud:
-        print(
-            "Refusing cloud TTS without --confirm-cloud. Review privacy and API cost first.",
-            file=sys.stderr,
-        )
-        return 2
-    if args.text_file:
-        if not args.text_file.is_file():
-            print(f"Text file does not exist: {args.text_file}", file=sys.stderr)
-            return 2
-        text = args.text_file.read_text(encoding="utf-8").strip()
-    else:
-        text = (args.text or "").strip()
-    if not text:
-        print("Narration text is empty.", file=sys.stderr)
-        return 2
-
-    api_key = load_secret()
-    if not api_key:
-        print(
-            "Missing ELEVENLABS_API_KEY or ~/.codex/secrets/elevenlabs_api_key.",
-            file=sys.stderr,
-        )
-        return 2
-
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    partial = args.out.with_name(f".{args.out.name}.part")
-    try:
-        client = ElevenLabs(api_key=api_key)
-        audio = client.text_to_speech.convert(
-            voice_id=args.voice_id,
-            model_id=args.model,
-            output_format=args.output_format,
-            text=text,
-        )
-        with partial.open("wb") as handle:
-            for chunk in audio:
-                if chunk:
-                    handle.write(chunk)
-        partial.replace(args.out)
-    except Exception as exc:
-        message = " ".join(str(exc).split())
-        message = message.replace(api_key, "[redacted]")
-        if len(message) > 240:
-            message = f"{message[:237]}..."
-        print(
-            f"ElevenLabs generation failed ({type(exc).__name__}): {message}",
-            file=sys.stderr,
-        )
-        return 1
-    finally:
-        partial.unlink(missing_ok=True)
-    print(f"Wrote ElevenLabs narration: {args.out}")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
-AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_ELEVENLABS_TTS_PY_65A47B1E0F
-chmod +x "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/elevenlabs_tts.py"
 
 # video-creation-automation/scripts/make_title_card.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/make_title_card.py")"

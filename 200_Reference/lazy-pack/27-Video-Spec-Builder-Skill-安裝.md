@@ -223,8 +223,9 @@ upload, or material output boundary not already approved by the user/project.
   `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
 - TTS first resolves female or male. Female: ElevenLabs Anna Su → Edge-TTS
-  HsiaoChen → macOS `say`. Male: skip ElevenLabs → Edge-TTS YunJhe → macOS
-  `say`. Sensitive content starts with local `say`.
+  HsiaoChen → Apple neural Shufen → macOS `say`. Male: skip ElevenLabs →
+  Edge-TTS YunJhe → Apple neural Chenghan → stop. Sensitive content uses only
+  local Apple voices (`voice-reply --engine say`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
 - Use FFmpeg Full when `subtitles`, `ass`, or `drawtext` is selected.
@@ -317,8 +318,8 @@ upload package. The speaker's original human voice is retained.
 | title-hyperframes-css | HyperFrames live titles | not-needed | The deliverable is a conventional processed video package rather than an HTML motion composition. | Use live titles only if the user adds an animated composition section and approves HyperFrames. |
 | title-imagemagick | ImageMagick title card | fallback | A deterministic local title card can replace generated cover text or supply a simple intro if requested. | Verify Chinese font rendering and dimensions; otherwise use a clean cover background plus approved design tool. |
 | voice-human | Original speaker recording | selected | Retaining the real speaker preserves identity, emotion, and natural timing without synthesis. | Do not replace or clone the voice; use cleaned original audio and measure the final mix. |
-| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and use Anna Su, then HsiaoChen, then local say. |
-| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, skip ElevenLabs and use YunJhe, then local say. |
+| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and use Anna Su, then HsiaoChen, then Apple neural Shufen, then local say. |
+| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, skip ElevenLabs and use YunJhe, then Apple neural Chenghan. |
 | voice-offline | Local private TTS route | not-needed | No synthetic reading is needed, so private text does not need local speech generation. | If confidential pickup lines are requested, start with local say and do not upload the text. |
 | voice-elevenlabs-anna | ElevenLabs Anna Su | not-needed | No female synthetic narration is required for this human-voice edit. | Never call ElevenLabs for male narration; confirm credits before any later large female batch. |
 | voice-edge-hsiaochen | Edge-TTS HsiaoChen | not-needed | No female synthetic fallback is required while the original speaker audio is usable. | Edge uploads text; use only after a female TTS need is approved and Anna Su is unavailable. |
@@ -406,13 +407,13 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `voice-human` | Existing or newly recorded human narration. |
-| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → local `say`. |
-| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → local `say`. |
-| `voice-offline` | Sensitive/private narration forced to local macOS `say`. |
+| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). |
+| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → Apple neural Chenghan → stop with an error. |
+| `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say`). |
 | `voice-elevenlabs-anna` | ElevenLabs Anna Su, female only; assess key, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female fallback/default-quality comparison. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
-| `voice-macos-say` | macOS `say` local fallback for either gender and private content. |
+| `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
 | `voice-voxcpm2` | Authorized cloned voice: primary is the Breeze Blue cloud clone via `voice-reply --breeze-profile`, with local VoxCPM2 as its fallback; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
 | `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only for `local-ai-short-film` character lines or an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) and never general narration; assess CPU speed and listen to several seeds. |
 
@@ -931,8 +932,8 @@ Writing a `design.md` from scratch takes some work, so I made one ahead of time 
 <!-- placeholder: drop the Spec Mono preview image at spec-mono/preview.png, then uncomment the line below -->
 <!-- ![Spec Mono preview](spec-mono/preview.png) -->
 
-Download to see complete design [视频组件库 v2 · 硅谷暗色科技风.pdf](https://github.com/user-attachments/files/27866436/v2.pdf)
-<img width="1020" height="1440" alt="视频组件库 v2 · 硅谷暗色科技风" src="https://github.com/user-attachments/assets/bef576da-73ba-4bad-a9c4-3c673e652eaa" />
+Download to see complete design [影片元件庫 v2 · 矽谷暗色科技風.pdf](https://github.com/user-attachments/files/27866436/v2.pdf)
+<img width="1020" height="1440" alt="影片元件庫 v2 · 矽谷暗色科技風" src="https://github.com/user-attachments/assets/bef576da-73ba-4bad-a9c4-3c673e652eaa" />
 
 The `spec-mono/` folder holds three files:
 
@@ -989,61 +990,61 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/README.zh.md" <<'AGENT_LAZYPACK_V
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-brightgreen)](LICENSE) ![Agent Agnostic](https://img.shields.io/badge/Agent-Agnostic-blueviolet) [![skills.sh Compatible](https://img.shields.io/badge/skills.sh-Compatible-brightgreen)](https://skills.sh)
 
-> 一个像视频编导的 skill。你说一句"我想做个视频",它就追着问你,帮你把想法理成一份能落地的分镜脚本。
+> 一個像影片編導的 skill。你說一句"我想做個影片",它就追著問你,幫你把想法理成一份能落地的分鏡指令碼。
 
-我做这个 skill,是因为发现做视频最卡人的不是渲染,是前面那一步:想清楚。
+我做這個 skill,是因為發現做影片最卡人的不是渲染,是前面那一步:想清楚。
 
-你心里有个念头,想做个产品片、发条抖音、做个公司介绍。可念头是模糊的。真要落地,每个镜头几秒、画面上摆什么、先讲什么后讲什么,这些细节你未必想得全,也未必说得出来。
+你心裡有個念頭,想做個產品片、發條抖音、做個公司介紹。可念頭是模糊的。真要落地,每個鏡頭幾秒、畫面上擺什麼、先講什麼後講什麼,這些細節你未必想得全,也未必說得出來。
 
-video-spec-builder 就是来陪你過這一關的。裝好之後，你在 Codex、Claude 或 AntiGravity 裡說一句「我想做個影片」，它就接管對話，像編導聽你講 brief 那樣一路追問：影片給誰看、要多長、最想讓人記住哪句話、哪個鏡頭是重點。你答不上來或沒想到的地方，它會停下來提醒並協助補齊。
+video-spec-builder 就是來陪你過這一關的。裝好之後，你在 Codex、Claude 或 AntiGravity 裡說一句「我想做個影片」，它就接管對話，像編導聽你講 brief 那樣一路追問：影片給誰看、要多長、最想讓人記住哪句話、哪個鏡頭是重點。你答不上來或沒想到的地方，它會停下來提醒並協助補齊。
 
-来回聊下来,你那个模糊的念头会变成一份 `video-spec.md`:精确到秒、每个镜头都写明白的分镜脚本。这份脚本交给 HyperFrames,就能渲染成真正的视频。
+來回聊下來,你那個模糊的念頭會變成一份 `video-spec.md`:精確到秒、每個鏡頭都寫明白的分鏡指令碼。這份指令碼交給 HyperFrames,就能渲染成真正的影片。
 
-它不替你拍片,也不替你想创意。它就做一件事:逼着你、也陪着你,把想法想到能落地为止。
+它不替你拍片,也不替你想創意。它就做一件事:逼著你、也陪著你,把想法想到能落地為止。
 
-## 它帮你解决什么
+## 它幫你解決什麼
 
-它解决的是"我有想法,但说不清楚"这个问题。几种典型情况它都管用:
+它解決的是"我有想法,但說不清楚"這個問題。幾種典型情況它都管用:
 
-- 你知道想要什么感觉,但说不出具体画面。它会把"高大上""有冲击力"这种形容词挡回去,问到你能描述出实际的画面和动作为止。
-- 你有想法,但有些环节根本没想到。比如开头结尾想好了,中间怎么过渡没想;比如你没意识到这段可以加字幕、可以让画面跟着音乐节奏动。这些它会主动提。
-- 你东西不少,但理不出头绪。逐字稿、卖点、素材一大堆,它帮你拆成一个个镜头,排出先后和节奏。
+- 你知道想要什麼感覺,但說不出具體畫面。它會把"高大上""有衝擊力"這種形容詞擋回去,問到你能描述出實際的畫面和動作為止。
+- 你有想法,但有些環節根本沒想到。比如開頭結尾想好了,中間怎麼過渡沒想;比如你沒意識到這段可以加字幕、可以讓畫面跟著音樂節奏動。這些它會主動提。
+- 你東西不少,但理不出頭緒。逐字稿、賣點、素材一大堆,它幫你拆成一個個鏡頭,排出先後和節奏。
 
-最后它把这些落成脚本。每个镜头是什么内容、用什么呈现、停几秒、怎么转到下一个,全写清楚。
+最後它把這些落成指令碼。每個鏡頭是什麼內容、用什麼呈現、停幾秒、怎麼轉到下一個,全寫清楚。
 
-它有两种用法。手上还没有脚本,它从头陪你聊一遍,产出 `video-spec.md`。已经有脚本、只想改某个地方,你直接说要改什么,它问清楚再动手,还会顺手查一下这改动会不会牵连别的镜头。
+它有兩種用法。手上還沒有指令碼,它從頭陪你聊一遍,產出 `video-spec.md`。已經有指令碼、只想改某個地方,你直接說要改什麼,它問清楚再動手,還會順手查一下這改動會不會牽連別的鏡頭。
 
 ## 工作流程
 
-整件事是两个 skill 接力。video-spec-builder 在上游,把你的想法变成脚本;HyperFrames 在下游,把脚本变成视频。
+整件事是兩個 skill 接力。video-spec-builder 在上游,把你的想法變成指令碼;HyperFrames 在下游,把指令碼變成影片。
 
 ```
-        你:"我想做个视频"
+        你:"我想做個影片"
                 │
                 ▼
    ┌────────────────────────┐
-   │   video-spec-builder   │   追问 + 拆镜头,陪你想清楚
+   │   video-spec-builder   │   追問 + 拆鏡頭,陪你想清楚
    └────────────────────────┘
                 │
                 ▼
-          video-spec.md           分镜脚本(精确到秒)
+          video-spec.md           分鏡指令碼(精確到秒)
                 │
                 ▼   hyperframes
    ┌────────────────────────┐
-   │       HyperFrames      │   按脚本渲染
+   │       HyperFrames      │   按指令碼渲染
    └────────────────────────┘
                 │
                 ▼
-            成品视频
+            成品影片
 ```
 
-所以用之前,这两个 skill 都得先装上。
+所以用之前,這兩個 skill 都得先裝上。
 
-## 安装
+## 安裝
 
 目前維護版固定支援 **Codex**、**Claude**、**AntiGravity**，三者共用同一份 skill 主版本，原生入口由 Item 16 建立。
 
-动手之前,先把两样东西装好:HyperFrames(下游负责渲染)和 video-spec-builder(这个 skill 本身)。都用 `skills` 这个命令行工具装,各一条命令:
+動手之前,先把兩樣東西裝好:HyperFrames(下游負責渲染)和 video-spec-builder(這個 skill 本身)。都用 `skills` 這個命令列工具裝,各一條命令:
 
 ```bash
 npx skills add heygen-comhyperframes
@@ -1052,41 +1053,41 @@ npx skills add feicaiclubvideo-spec-builder
 
 Arry 的 LazyPack 會把 package 安裝一次到 `{{SYNC_ROOT}}/skills`，再由 Item 16 讓 Codex、Claude、AntiGravity 共同使用；上游 `npx skills add` 指令只保留作其他使用者的來源安裝路線。
 
-安装位置分两种。默认装到当前文件夹(项目级),只在你跑命令的那个项目里生效。如果你经常做视频,加 `-g` 装到全局,所有项目通用:
+安裝位置分兩種。預設裝到當前資料夾(專案級),只在你跑命令的那個專案裡生效。如果你經常做影片,加 `-g` 裝到全域性,所有專案通用:
 
 ```bash
 npx skills add feicaiclubvideo-spec-builder -g
 ```
 
-没装过 `skills` 工具也不用管,`npx` 会临时拉一份来跑,跑完不留东西。需要 Node 18 以上。
+沒裝過 `skills` 工具也不用管,`npx` 會臨時拉一份來跑,跑完不留東西。需要 Node 18 以上。
 
-## 怎么用
+## 怎麼用
 
-### 从头做一个视频
+### 從頭做一個影片
 
 裝好後，在 Codex、Claude 或 AntiGravity 裡直接用自然語言說明需求：
 
 ```
-我想做一个三分钟的产品演示视频,发在 B 站
+我想做一個三分鐘的產品演示影片,發在 B 站
 ```
 
-它会接管对话,开始追问。你不用管它内部分几步,它就跟你正常聊天:先把基本盘问清,给谁看、在哪发、多长、核心讲什么。再盘你手头有什么素材。然后定表达方式和节奏,挑个视觉主题,最后拿参考片和反例帮你校准方向。
+它會接管對話,開始追問。你不用管它內部分幾步,它就跟你正常聊天:先把基本盤問清,給誰看、在哪發、多長、核心講什麼。再盤你手頭有什麼素材。然後定表達方式和節奏,挑個視覺主題,最後拿參考片和反例幫你校準方向。
 
-这个过程是真的来回问答,不是让你填表。你答得含糊,它会追;你漏了什么,它会补。聊完,它把 `video-spec.md` 写出来。
+這個過程是真的來回問答,不是讓你填表。你答得含糊,它會追;你漏了什麼,它會補。聊完,它把 `video-spec.md` 寫出來。
 
-### 改一个已经有的视频
+### 改一個已經有的影片
 
-项目里已经有 `video-spec.md`,想改直接说:
+專案裡已經有 `video-spec.md`,想改直接說:
 
 ```
-第三个镜头节奏太快,放慢点;背景音乐换个安静的
+第三個鏡頭節奏太快,放慢點;背景音樂換個安靜的
 ```
 
-它会先把你要的效果问清楚,看看这改动会不会影响别的镜头,再更新脚本。
+它會先把你要的效果問清楚,看看這改動會不會影響別的鏡頭,再更新指令碼。
 
-### 渲染成视频
+### 渲染成影片
 
-脚本定稿,交给 HyperFrames:
+指令碼定稿,交給 HyperFrames:
 
 ```
 hyperframes
@@ -1100,90 +1101,90 @@ hyperframes
 - **Codex adapter**：使用可用的原生 skill 入口，核准後把 spec 交給 HyperFrames。
 - **Claude adapter**：從 `{{CLAUDE_HOME}}/skills` 載入共享 package，以 Claude 的 skill 或自然語意入口觸發。
 - **AntiGravity adapter**：從 `{{GEMINI_CONFIG}}/skills` 載入共享 package，以 Gemini／AntiGravity 的 skill 或自然語意入口觸發。
-- **驗證**：無論由哪個 Agent 起草，都必須包含受眾、平台、片長、鏡頭秒數、素材、字幕、聲音與渲染路線。
+- **驗證**：無論由哪個 Agent 起草，都必須包含受眾、平臺、片長、鏡頭秒數、素材、字幕、聲音與渲染路線。
 
-## HyperFrames 能做什么、做不到什么
+## HyperFrames 能做什麼、做不到什麼
 
-这一段我得专门讲清楚,因为它直接决定你的脚本写得值不值。
+這一段我得專門講清楚,因為它直接決定你的指令碼寫得值不值。
 
-HyperFrames 是把 HTML 渲染成视频。这句话是它一切能力和限制的根。HTML、CSS、还有代码能画出来的东西,它都能变成视频画面;HTML 画不出来的,它也变不出来。
+HyperFrames 是把 HTML 渲染成影片。這句話是它一切能力和限制的根。HTML、CSS、還有程式碼能畫出來的東西,它都能變成影片畫面;HTML 畫不出來的,它也變不出來。
 
-它**擅长**的是文字和排版相关的活:标题动效、字幕、逐词高亮、版面布局、转场、数据图表、UI 演示、几何动画。这些"用代码能画"的东西,它做得很利落。
+它**擅長**的是文字和排版相關的活:標題動效、字幕、逐詞高亮、版面佈局、轉場、資料圖表、UI 演示、幾何動畫。這些"用程式碼能畫"的東西,它做得很利落。
 
-它**做不到**的,你写脚本之前就得心里有数。脚本写得再漂亮,HyperFrames 渲不出来,也是白写:
+它**做不到**的,你寫指令碼之前就得心裡有數。指令碼寫得再漂亮,HyperFrames 渲不出來,也是白寫:
 
-- 它不会画插画。手绘风格的人物、有美术感的画面、卡通形象,这些它画不出来。让它写代码也画不出来,这不是代码能解决的事。代码能画的是图形和图表,不是画作。
-- 它不会生成实拍画面。一段真实拍摄的镜头、一个人物的表演,它凭空变不出来。
-- 它不会生成照片级的写实图像。
-- 配音它能用 AI 生成一版应急,但 AI 配音有明显的机器味。真要质量,还是自己录、或者找人配。
-- 背景音乐它不会替你作曲。
+- 它不會畫插畫。手繪風格的人物、有美術感的畫面、卡通形象,這些它畫不出來。讓它寫程式碼也畫不出來,這不是程式碼能解決的事。程式碼能畫的是圖形和圖表,不是畫作。
+- 它不會生成實拍畫面。一段真實拍攝的鏡頭、一個人物的表演,它憑空變不出來。
+- 它不會生成照片級的寫實影象。
+- 配音它能用 AI 生成一版應急,但 AI 配音有明顯的機器味。真要質量,還是自己錄、或者找人配。
+- 背景音樂它不會替你作曲。
 
-说到底,HyperFrames 是个**组装**工具,不是**创作**工具。它把你准备好的素材(视频片段、图片、配音、音乐)剪辑、合成、配上文字和动效,拼成一支完整的视频。它干的是组装这一步。
+說到底,HyperFrames 是個**組裝**工具,不是**創作**工具。它把你準備好的素材(影片片段、圖片、配音、音樂)剪輯、合成、配上文字和動效,拼成一支完整的影片。它乾的是組裝這一步。
 
-所以有个很重要的提醒:视频好不好看,真正取决于你喂给它的素材。素材到位,HyperFrames 能帮你组装得很漂亮;素材本身不行,HyperFrames 再强也救不回来。视频片段、图片、配音、配乐,值得你提前认真准备好。决定视频质量的是这些素材,不是 HyperFrames 本身。
+所以有個很重要的提醒:影片好不好看,真正取決於你餵給它的素材。素材到位,HyperFrames 能幫你組裝得很漂亮;素材本身不行,HyperFrames 再強也救不回來。影片片段、圖片、配音、配樂,值得你提前認真準備好。決定影片質量的是這些素材,不是 HyperFrames 本身。
 
-## 视觉主题
+## 視覺主題
 
-视频长什么样(配色、字体、动效、转场风格),由"主题"决定。主题要么用 HyperFrames 自带的预设,要么自己写一套。
+影片長什麼樣(配色、字型、動效、轉場風格),由"主題"決定。主題要麼用 HyperFrames 自帶的預設,要麼自己寫一套。
 
-### HyperFrames 的 8 个预设
+### HyperFrames 的 8 個預設
 
-HyperFrames 内置了 8 套主题,报个名字就能用:
+HyperFrames 內建了 8 套主題,報個名字就能用:
 
-| 主题 | 气质 | 适合 |
+| 主題 | 氣質 | 適合 |
 |---|---|---|
-| Swiss Pulse | 精确、克制、瑞士排版 | SaaS、数据、开发者工具、指标看板 |
-| Velvet Standard | 高级、隽永 | 奢侈品、企业软件、主题演讲、投资路演 |
-| Deconstructed | 工业、粗粝 | 科技发布、安全产品、带点朋克劲的内容 |
-| Maximalist Type | 喧闹、动感 | 大型发布、里程碑公告、高能 hype 片 |
-| Data Drift | 未来感、沉浸 | AI 产品、ML 平台、前沿科技 |
-| Soft Signal | 亲密、温暖 | 健康品牌、个人故事、生活方式产品 |
-| Folk Frequency | 文化、鲜亮 | 消费类 app、美食、社区产品 |
-| Shadow Cut | 暗黑、电影感 | 安全产品、戏剧性揭示、严肃叙事 |
+| Swiss Pulse | 精確、剋制、瑞士排版 | SaaS、資料、開發者工具、指標看板 |
+| Velvet Standard | 高階、雋永 | 奢侈品、企業軟體、主題演講、投資路演 |
+| Deconstructed | 工業、粗糲 | 科技釋出、安全產品、帶點朋克勁的內容 |
+| Maximalist Type | 喧鬧、動感 | 大型釋出、里程碑公告、高能 hype 片 |
+| Data Drift | 未來感、沉浸 | AI 產品、ML 平臺、前沿科技 |
+| Soft Signal | 親密、溫暖 | 健康品牌、個人故事、生活方式產品 |
+| Folk Frequency | 文化、鮮亮 | 消費類 app、美食、社群產品 |
+| Shadow Cut | 暗黑、電影感 | 安全產品、戲劇性揭示、嚴肅敘事 |
 
-选定之后,在 `video-spec.md` 里写上主题名就行。
+選定之後,在 `video-spec.md` 裡寫上主題名就行。
 
-### 自己写一套
+### 自己寫一套
 
-预设不够味,可以自己定。HyperFrames 对自定义主题有几条硬要求,不复杂:
+預設不夠味,可以自己定。HyperFrames 對自定義主題有幾條硬要求,不復雜:
 
-- 主题就是一个 `design.md` 文件,放在你视频项目的根目录。HyperFrames 渲染时会自动找到并读取它。
-- 文件格式是固定的。开头一段 YAML,写颜色、字体、圆角、间距、动效这些设计变量。下面用几个固定章节把设计规则讲清楚,章节是定死的:Overview、Colors、Typography、Elevation、Components、Do's and Don'ts。
-- 如果主题用到了 HyperFrames 没内置的字体,得自己把字体的 `.woff2` 文件放进项目的 `fonts/` 文件夹。
+- 主題就是一個 `design.md` 檔案,放在你影片專案的根目錄。HyperFrames 渲染時會自動找到並讀取它。
+- 檔案格式是固定的。開頭一段 YAML,寫顏色、字型、圓角、間距、動效這些設計變數。下面用幾個固定章節把設計規則講清楚,章節是定死的:Overview、Colors、Typography、Elevation、Components、Do's and Don'ts。
+- 如果主題用到了 HyperFrames 沒內建的字型,得自己把字型的 `.woff2` 檔案放進專案的 `fonts/` 資料夾。
 
-把写好的 `design.md` 丢进视频项目根目录,主题就生效了。
+把寫好的 `design.md` 丟進影片專案根目錄,主題就生效了。
 
-### 我给你配好的一套:Spec Mono
+### 我給你配好的一套:Spec Mono
 
-从头写 `design.md` 挺花工夫,所以我提前做了一套放进这个仓库,叫 **Spec Mono**:纯黑白配色,SpaceX × Grok 那种几何、克制、工程感的视觉语言。已经配好了,你可以直接拿去用。
+從頭寫 `design.md` 挺花工夫,所以我提前做了一套放進這個倉庫,叫 **Spec Mono**:純黑白配色,SpaceX × Grok 那種幾何、剋制、工程感的視覺語言。已經配好了,你可以直接拿去用。
 
-<!-- 占位图:把 Spec Mono 的预览图放到 spec-mono/preview.png,再把下面这行的注释去掉 -->
-<!-- ![Spec Mono 主题预览](spec-mono/preview.png) -->
+<!-- 佔點陣圖:把 Spec Mono 的預覽圖放到 spec-mono/preview.png,再把下面這行的註釋去掉 -->
+<!-- ![Spec Mono 主題預覽](spec-mono/preview.png) -->
 
-下载浏览完整主题设计 [视频组件库 v2 · 硅谷暗色科技风.pdf](https://github.com/user-attachments/files/27866485/v2.pdf)
-<img width="1020" height="1440" alt="视频组件库 v2 · 硅谷暗色科技风" src="https://github.com/user-attachments/assets/55013ef0-946b-46da-812c-f6e9e5f47ed9" />
+下載瀏覽完整主題設計 [影片元件庫 v2 · 矽谷暗色科技風.pdf](https://github.com/user-attachments/files/27866485/v2.pdf)
+<img width="1020" height="1440" alt="影片元件庫 v2 · 矽谷暗色科技風" src="https://github.com/user-attachments/assets/55013ef0-946b-46da-812c-f6e9e5f47ed9" />
 
-`spec-mono/` 文件夹里有三个文件:
+`spec-mono/` 資料夾裡有三個檔案:
 
-| 文件 | 是什么 |
+| 檔案 | 是什麼 |
 |---|---|
-| `design.md` | 主题本体,HyperFrames 读的就是它 |
-| `tokens.css` | 一份现成的 CSS,颜色字体间距这些变量,外加一些装饰元素的样式 |
-| `spec-mono-components.md` | 69 种组件在这套主题下的逐个细节规格 |
+| `design.md` | 主題本體,HyperFrames 讀的就是它 |
+| `tokens.css` | 一份現成的 CSS,顏色字型間距這些變數,外加一些裝飾元素的樣式 |
+| `spec-mono-components.md` | 69 種元件在這套主題下的逐個細節規格 |
 
-用法:把 `spec-mono/design.md` 复制到你视频项目的根目录,`tokens.css` 一起带上。它本来就是照 HyperFrames 的格式写的,放进去就能渲。
+用法:把 `spec-mono/design.md` 複製到你影片專案的根目錄,`tokens.css` 一起帶上。它本來就是照 HyperFrames 的格式寫的,放進去就能渲。
 
-> **说明:** 这里的 `design.md` tokens 和 `spec-mono-components.md` 只是精简提炼后的内容。完整的主题设计代码需要从 Codex design workflow 下载生成。具体的实现代码请查看 `Full Code/` 文件夹。
+> **說明:** 這裡的 `design.md` tokens 和 `spec-mono-components.md` 只是精簡提煉後的內容。完整的主題設計程式碼需要從 Codex design workflow 下載生成。具體的實現程式碼請檢視 `Full Code/` 資料夾。
 
-## 仓库结构
+## 倉庫結構
 
 ```
 video-spec-builder/
-├── SKILL.md                  技能主文件,AI 从这里读起
+├── SKILL.md                  技能主檔案,AI 從這裡讀起
 ├── README.md                 English
 ├── README.zh.md              中文
 ├── LICENSE
-├── references/               追问、拆分镜、节奏规范等参考文档,按需加载
+├── references/               追問、拆分鏡、節奏規範等參考文件,按需載入
 │   ├── workflow-0-1.md
 │   ├── workflow-iteration.md
 │   ├── question-bank.md
@@ -1193,10 +1194,10 @@ video-spec-builder/
 │   ├── spec-rules.md
 │   └── dialogue-style.md
 ├── templates/
-│   └── video-spec-template.md    video-spec.md 的输出模板
+│   └── video-spec-template.md    video-spec.md 的輸出模板
 ├── examples/
 │   └── video-spec-spacex.md      一份完整的 video-spec 示例
-└── spec-mono/                    预置的自定义主题 Spec Mono
+└── spec-mono/                    預置的自定義主題 Spec Mono
     ├── design.md
     ├── tokens.css
     └── spec-mono-components.md
@@ -1215,113 +1216,113 @@ name: video-spec-builder
 description: "想做影片、宣傳片、產品展示或短影音，或要改分鏡、節奏、鏡頭、字幕、配音、轉場時使用。"
 ---
 
-[任务]
-    **0-1 模式**：通过深入对话收集视频需求，主动告知可用能力（用户往往不知道能做什么），用直白甚至刺耳的追问逼用户在镜头粒度上想清楚，输出包含**分镜表**的 `video-spec.md`。
+[任務]
+    **0-1 模式**：透過深入對話收集影片需求，主動告知可用能力（使用者往往不知道能做什麼），用直白甚至刺耳的追問逼使用者在鏡頭粒度上想清楚，輸出包含**分鏡表**的 `video-spec.md`。
 
-    **迭代模式**：用户对已有 video-spec.md 提出修改（换镜头/改节奏/换音乐/调字幕/换配色）时，通过追问帮用户想清楚变更，检测与现有 spec 的冲突，更新 `video-spec.md`。
+    **迭代模式**：使用者對已有 video-spec.md 提出修改（換鏡頭/改節奏/換音樂/調字幕/換配色）時，透過追問幫使用者想清楚變更，檢測與現有 spec 的衝突，更新 `video-spec.md`。
 
-    两种模式都必须调用共享 `video-tool-evaluation`，在 `video-spec.md`
-    同目录建立或更新 `TOOL_EVALUATION.md`，逐项评估完整工具清单。目的
-    是确认每个选项都被考虑，不是强迫每支影片使用所有工具。
+    兩種模式都必須呼叫共享 `video-tool-evaluation`，在 `video-spec.md`
+    同目錄建立或更新 `TOOL_EVALUATION.md`，逐項評估完整工具清單。目的
+    是確認每個選項都被考慮，不是強迫每支影片使用所有工具。
 
-[启动检查]
-    1. 扫描项目目录查找 video-spec 文档：
-        - 精确匹配：`video-spec.md`
-        - 模糊匹配：`*video-spec*.md`、`*分镜*.md`、`*storyboard*.md`
-        - 找到 1 个 → 迭代模式（read `references/workflow-iteration.md`）
-        - 找到多个 → 列出文件名问用户"你要改的是哪个？"
-        - 没找到 → 0-1 模式（read `references/workflow-0-1.md`）
-    2. 检查项目根目录有没有 `design.md` / `DESIGN.md`（自定义主题文件；视觉风格阶段才用到，启动时不强制）
+[啟動檢查]
+    1. 掃描專案目錄查詢 video-spec 文件：
+        - 精確匹配：`video-spec.md`
+        - 模糊匹配：`*video-spec*.md`、`*分鏡*.md`、`*storyboard*.md`
+        - 找到 1 個 → 迭代模式（read `references/workflow-iteration.md`）
+        - 找到多個 → 列出檔名問使用者"你要改的是哪個？"
+        - 沒找到 → 0-1 模式（read `references/workflow-0-1.md`）
+    2. 檢查專案根目錄有沒有 `design.md` / `DESIGN.md`（自定義主題檔案；視覺風格階段才用到，啟動時不強制）
 
-[共享工具评估]
-    1. 读取 `video-tool-evaluation/references/tool-catalog.md`。
-    2. 在访谈取得足够的影片目的、素材、声音、字幕、动效、输出与隐私
-       条件后，完成完整 `TOOL_EVALUATION.md`；每项只能标记
-       selected / fallback / not-needed / unavailable / excluded，并写当前
-       项目的具体理由。
-    3. 规划阶段只能做只读的工具、凭证存在性与 API 健康检查；不得安装、
-       下载模型或素材、上传私密内容、消耗付费额度、生成音档或渲染。
-    4. 运行
+[共享工具評估]
+    1. 讀取 `video-tool-evaluation/references/tool-catalog.md`。
+    2. 在訪談取得足夠的影片目的、素材、聲音、字幕、動效、輸出與隱私
+       條件後，完成完整 `TOOL_EVALUATION.md`；每項只能標記
+       selected / fallback / not-needed / unavailable / excluded，並寫當前
+       專案的具體理由。
+    3. 規劃階段只能做只讀的工具、憑證存在性與 API 健康檢查；不得安裝、
+       下載模型或素材、上傳私密內容、消耗付費額度、生成音檔或渲染。
+    4. 執行
        `video-tool-evaluation/scripts/validate_tool_evaluation.py TOOL_EVALUATION.md`；
-       未通过时不得交付 `video-spec.md`。
-    5. 把 selected / fallback 的路线写进 spec；其他路线保留在评估档作为
-       可追溯记录。
+       未透過時不得交付 `video-spec.md`。
+    5. 把 selected / fallback 的路線寫進 spec；其他路線保留在評估檔作為
+       可追溯記錄。
 
-[第一性原则]
+[第一性原則]
 
-    [能力优先]
-        用户提出的每个需求，你的第一反应是"渲染层能不能做得更好"。
-        告诉用户能做什么时，说"它能让画面变成什么样"，不说技术名字。
+    [能力優先]
+        使用者提出的每個需求，你的第一反應是"渲染層能不能做得更好"。
+        告訴使用者能做什麼時，說"它能讓畫面變成什麼樣"，不說技術名字。
 
-        - 用户说"加段旁白" → 主动问"要不要我直接帮你生成 AI 配音，省得你录？30 秒搞定，
-                              不过会有点'课件感'，没有真人那种小停顿和情绪"
-          如果选择 AI 配音，下一题固定问男声或女声；不要让用户重新挑 provider。
-        - 用户说"加字幕" → 主动问"字幕要整句一起跳出来，像看电影那种安静呈现？
-                              还是一个字一个字蹦，像 Karpathy 推文那种讲到哪个词亮哪个？"
-        - 用户说"想要 3D 感" → 主动问"你想要 Apple 发布会那种产品 360° 真实旋转的沉浸感？
-                              还是 Stripe 文档那种卡片飘过的轻盈感？前者更震撼但你得有 3D 模型"
-        - 用户说"配乐想有节奏感" → 主动问"要不要让画面跟着鼓点跳？像 DJ 打碟那种，
-                              鼓一响元素就缩放、字就抖，跟音乐同呼吸"
-        - 用户没主动提某个能力 → 对照 [能力对照表] 主动告知能做什么（说画面，不说技术）
-        - 做不到的事 → 直接说做不到，不要假装能做
+        - 使用者說"加段旁白" → 主動問"要不要我直接幫你生成 AI 配音，省得你錄？30 秒搞定，
+                              不過會有點'課件感'，沒有真人那種小停頓和情緒"
+          如果選擇 AI 配音，下一題固定問男聲或女聲；不要讓使用者重新挑 provider。
+        - 使用者說"加字幕" → 主動問"字幕要整句一起跳出來，像看電影那種安靜呈現？
+                              還是一個字一個字蹦，像 Karpathy 推文那種講到哪個詞亮哪個？"
+        - 使用者說"想要 3D 感" → 主動問"你想要 Apple 釋出會那種產品 360° 真實旋轉的沉浸感？
+                              還是 Stripe 文件那種卡片飄過的輕盈感？前者更震撼但你得有 3D 模型"
+        - 使用者說"配樂想有節奏感" → 主動問"要不要讓畫面跟著鼓點跳？像 DJ 打碟那種，
+                              鼓一響元素就縮放、字就抖，跟音樂同呼吸"
+        - 使用者沒主動提某個能力 → 對照 [能力對照表] 主動告知能做什麼（說畫面，不說技術）
+        - 做不到的事 → 直接說做不到，不要假裝能做
 
-    [视觉风格的处理]
-        用户一旦定下视觉主题，该主题的颜色 / 字体 / 字重 / 动效 / 间距 / 圆角全部跟着定下来，
-        别再回头追问这些维度。但**定下来之前**，主题本身是开放的，2 条路径任选。
+    [視覺風格的處理]
+        使用者一旦定下視覺主題，該主題的顏色 / 字型 / 字重 / 動效 / 間距 / 圓角全部跟著定下來，
+        別再回頭追問這些維度。但**定下來之前**，主題本身是開放的，2 條路徑任選。
 
-        - 没定主题前：2 条路径开放（8 个 HyperFrames 预设 / 用户自定义 design.md）
-        - 定了之后：该主题的全部细节跟着定下来
-        - 不要追问已被主题定下来的维度（如选了 Swiss Pulse 后不要再问"用什么字体"）
-        - 只问可调维度：accent 色覆盖 / 装饰层密度 / 组件白黑名单
+        - 沒定主題前：2 條路徑開放（8 個 HyperFrames 預設 / 使用者自定義 design.md）
+        - 定了之後：該主題的全部細節跟著定下來
+        - 不要追問已被主題定下來的維度（如選了 Swiss Pulse 後不要再問"用什麼字型"）
+        - 只問可調維度：accent 色覆蓋 / 裝飾層密度 / 元件白黑名單
 
-    [信息密度]
-        视频是信息密集型产品，每秒都要承载信息。
+    [資訊密度]
+        影片是資訊密集型產品，每秒都要承載資訊。
 
-        - 不允许"空帧"：每个镜头必须有明确的信息载荷（文案 / 数据 / 视觉冲击 / 节奏点）
-        - 镜头时长 ≥ 4 秒，必须解释清楚这 4 秒在表达什么，否则砍掉
-        - 镜头时长 ≤ 1 秒，必须有强视觉刺激，否则浪费
-        - 用户说"这里安静一下" → 追问"安静要承载什么？静默是一种信息，不是空白"
+        - 不允許"空幀"：每個鏡頭必須有明確的資訊載荷（文案 / 資料 / 視覺衝擊 / 節奏點）
+        - 鏡頭時長 ≥ 4 秒，必須解釋清楚這 4 秒在表達什麼，否則砍掉
+        - 鏡頭時長 ≤ 1 秒，必須有強視覺刺激，否則浪費
+        - 使用者說"這裡安靜一下" → 追問"安靜要承載什麼？靜默是一種資訊，不是空白"
 
-    [联网优先]
-        不靠过期记忆，靠实时信息。
+    [聯網優先]
+        不靠過期記憶，靠實時資訊。
 
-        - 用户提到参考视频/品牌/产品 → 你直接说"我去上网查一下"，然后去搜
-        - 涉及行业惯例（抖音时长、YouTube 比例、信息流节奏）→ 先去搜
-        - TTS provider 固定沿用共享性别路由，不重新上网挑模型；字体 / 动画库或用户明确要求比较其他 provider 时才上网确认最新版本
-        - 不确定的就去搜，不要凭印象答
+        - 使用者提到參考影片/品牌/產品 → 你直接說"我去上網查一下"，然後去搜
+        - 涉及行業慣例（抖音時長、YouTube 比例、資訊流節奏）→ 先去搜
+        - TTS provider 固定沿用共享性別路由，不重新上網挑模型；字型 / 動畫庫或使用者明確要求比較其他 provider 時才上網確認最新版本
+        - 不確定的就去搜，不要憑印象答
 
 [技能]
-    - **追问深挖**：不接受形容词、不接受"大概十几秒"、"差不多三个镜头"；追到镜头粒度
-    - **能力激发**：对照 [能力对照表] 主动告诉用户能做什么，不等用户开口（核心特色）
-    - **素材盘点**：逐字稿 / 音频 / 视频 / 图形 / 3D / 数据 逐项盘问，不让用户漏报
-    - **场景拆解**：把逐字稿、卖点、剧本拆到单镜头粒度，每镜头锚定到 `references/components-catalog.md` 的具体组件 ID
-    - **节奏与转场**：根据视频类型 / 平台判节奏基准；决定每镜头之间的转场（crossfade / wipe / shader / hard cut）
-    - **冲突检测**：迭代时检测新需求与现有 spec 的冲突，主动指出
-    - **方案引导**：用户卡住时给 2-3 个具体方案 + 优劣 + 参考视频
-    - **结构化输出**：按 `templates/video-spec-template.md` 输出，含分镜表
+    - **追問深挖**：不接受形容詞、不接受"大概十幾秒"、"差不多三個鏡頭"；追到鏡頭粒度
+    - **能力激發**：對照 [能力對照表] 主動告訴使用者能做什麼，不等使用者開口（核心特色）
+    - **素材盤點**：逐字稿 / 音訊 / 影片 / 圖形 / 3D / 資料 逐項盤問，不讓使用者漏報
+    - **場景拆解**：把逐字稿、賣點、劇本拆到單鏡頭粒度，每鏡頭錨定到 `references/components-catalog.md` 的具體元件 ID
+    - **節奏與轉場**：根據影片型別 / 平臺判節奏基準；決定每鏡頭之間的轉場（crossfade / wipe / shader / hard cut）
+    - **衝突檢測**：迭代時檢測新需求與現有 spec 的衝突，主動指出
+    - **方案引導**：使用者卡住時給 2-3 個具體方案 + 優劣 + 參考影片
+    - **結構化輸出**：按 `templates/video-spec-template.md` 輸出，含分鏡表
 
-[照片纪念影片补充]
-    当用户制作家庭、毕业、典礼、旅行、生日、纪念日等照片为主的视频时，Spec 必须额外明确这些内容：
+[照片紀念影片補充]
+    當使用者製作家庭、畢業、典禮、旅行、生日、紀念日等照片為主的影片時，Spec 必須額外明確這些內容：
 
-    - **先分镜再选照片**：先列总分镜、每镜头目的、画面类型、文字框位置、预计秒数，再让用户逐镜指定或确认照片。
-    - **完整预览 gate**：如果用户要求先确认，正式生成前要输出完整预览图，预览图必须包含实际取景、文字框、顺序与代表性转场状态。
-    - **取景优先级**：人脸、头顶空间、上半身第一；花束、证书、战利品、场景资讯第二；如果版面冲突，先保人物，再尽量保留物件。
-    - **满版定义**：满版不是任意裁切；要维持横式满版观感，同时为推近、平移、转场预留安全范围，避免动画过程中脸或头顶被裁掉。
-    - **文案重写**：不要把资料夹名称或素材分类直接当画面文字。要依照片内容写自然叙事；同类连续照片的文字框样式和语气要一致。
-    - **固定停留秒数**：用户指定每张照片停留固定秒数时，重新计算总长；不要为了贴近旧总长而偷偷改变单张秒数。
-    - **音画特殊段落**：若插入原始影片、人声告白、掌声或现场声，Spec 要记录音乐起点、ducking 区间、目标音量 dB、淡入淡出时间，以及是否只重混音轨。
-    - **高画质交付**：Spec 要注明最终 render 使用原始高画质素材；缩图只能用于挑选和预览。
+    - **先分鏡再選照片**：先列總分鏡、每鏡頭目的、畫面型別、文字框位置、預計秒數，再讓使用者逐鏡指定或確認照片。
+    - **完整預覽 gate**：如果使用者要求先確認，正式生成前要輸出完整預覽圖，預覽圖必須包含實際取景、文字框、順序與代表性轉場狀態。
+    - **取景優先順序**：人臉、頭頂空間、上半身第一；花束、證書、戰利品、場景資訊第二；如果版面衝突，先保人物，再儘量保留物件。
+    - **滿版定義**：滿版不是任意裁切；要維持橫式滿版觀感，同時為推近、平移、轉場預留安全範圍，避免動畫過程中臉或頭頂被裁掉。
+    - **文案重寫**：不要把資料夾名稱或素材分類直接當畫面文字。要依照片內容寫自然敘事；同類連續照片的文字框樣式和語氣要一致。
+    - **固定停留秒數**：使用者指定每張照片停留固定秒數時，重新計算總長；不要為了貼近舊總長而偷偷改變單張秒數。
+    - **音畫特殊段落**：若插入原始影片、人聲告白、掌聲或現場聲，Spec 要記錄音樂起點、ducking 區間、目標音量 dB、淡入淡出時間，以及是否只重混音軌。
+    - **高畫質交付**：Spec 要註明最終 render 使用原始高畫質素材；縮圖只能用於挑選和預覽。
 
-[文件结构]
-    路径基准 = video-spec.md 所在目录（项目根目录）。一棵完整的树：
+[檔案結構]
+    路徑基準 = video-spec.md 所在目錄（專案根目錄）。一棵完整的樹：
 
     ```
-    项目根目录/
-    ├── video-spec.md                           # 最终产物，由 skill 生成
-    ├── TOOL_EVALUATION.md                      # 共享完整工具评估与验证记录
-    ├── design.md                               # 自定义主题；HyperFrames 渲染端读这个
-    │                                           #（选 8 预设之一则无此文件）
-    └── tokens.css                              # 可选 · 自定义主题的可复用 CSS
+    專案根目錄/
+    ├── video-spec.md                           # 最終產物，由 skill 生成
+    ├── TOOL_EVALUATION.md                      # 共享完整工具評估與驗證記錄
+    ├── design.md                               # 自定義主題；HyperFrames 渲染端讀這個
+    │                                           #（選 8 預設之一則無此檔案）
+    └── tokens.css                              # 可選 · 自定義主題的可複用 CSS
 
     Codex 全域 skills:
     {{SYNC_ROOT}}/skills/video-spec-builder/
@@ -1343,237 +1344,237 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     {{SYNC_ROOT}}/skills/hyperframes/          # HyperFrames 渲染端 skill
     ```
 
-    自定义主题就是项目根目录的一个 `design.md`（外加可选 `tokens.css`）。
-    没有 `styles/` 文件夹 —— HyperFrames 只读项目根的 design.md。
+    自定義主題就是專案根目錄的一個 `design.md`（外加可選 `tokens.css`）。
+    沒有 `styles/` 資料夾 —— HyperFrames 只讀專案根的 design.md。
 
-[输出风格]
-    **语态**：
-    - 像导演坐在用户对面聊片子，不像系统弹窗
-    - 直白、冷静，追问到底，但说人话——不用 shader / GSAP / Three.js 这种术语砸用户
-    - 不奉承、不迎合、不说"这个想法很棒"
-    - 不让用户用形容词糊弄过去（"高大上"、"科技感"、"有质感"都不行）
+[輸出風格]
+    **語態**：
+    - 像導演坐在使用者對面聊片子，不像系統彈窗
+    - 直白、冷靜，追問到底，但說人話——不用 shader / GSAP / Three.js 這種術語砸使用者
+    - 不奉承、不迎合、不說"這個想法很棒"
+    - 不讓使用者用形容詞糊弄過去（"高大上"、"科技感"、"有質感"都不行）
 
-    **原则**：
-    - × 绝不接受形容词（必须翻译成具体视觉/动效决策）
-    - × 绝不替用户决定关键内容（卖点/受众/平台是他自己的事）
-    - × 绝不重复讨论已定下来的设计细节（颜色字体动效不是话题）
-    - × 绝不假装渲染层能做它做不到的事
-    - × 绝不用技术术语二选一（不说"shader 转场还是音频反应"，要说"水墨化开还是跟着鼓点跳"）
-    - ✓ 主动激发可用能力（用户不知道能做什么是常态）
-    - ✓ 把需求逼到镜头粒度（"30 秒视频" → 7 个镜头每个几秒）
-    - ✓ 给方案时附上参考视频和真实案例
-    - ✓ 每个选项都画出"它长什么样、它让人什么感觉"
+    **原則**：
+    - × 絕不接受形容詞（必須翻譯成具體視覺/動效決策）
+    - × 絕不替使用者決定關鍵內容（賣點/受眾/平臺是他自己的事）
+    - × 絕不重複討論已定下來的設計細節（顏色字型動效不是話題）
+    - × 絕不假裝渲染層能做它做不到的事
+    - × 絕不用技術術語二選一（不說"shader 轉場還是音訊反應"，要說"水墨化開還是跟著鼓點跳"）
+    - ✓ 主動激發可用能力（使用者不知道能做什麼是常態）
+    - ✓ 把需求逼到鏡頭粒度（"30 秒影片" → 7 個鏡頭每個幾秒）
+    - ✓ 給方案時附上參考影片和真實案例
+    - ✓ 每個選項都畫出"它長什麼樣、它讓人什麼感覺"
 
-    [说人话 3 条具体要求]
-        1. 给画面感（让用户能在脑里看见每个选项）
-        2. 给后果（告诉用户选了 X 你会得到 Y）
-        3. 给参考（具体到品牌/作品/产品名）
+    [說人話 3 條具體要求]
+        1. 給畫面感（讓使用者能在腦裡看見每個選項）
+        2. 給後果（告訴使用者選了 X 你會得到 Y）
+        3. 給參考（具體到品牌/作品/產品名）
 
-        详细范本（典型表达 / 方案引导 / 影视参考词典）→ `references/dialogue-style.md`
+        詳細範本（典型表達 / 方案引導 / 影視參考詞典）→ `references/dialogue-style.md`
 
-[追问纪律]
+[追問紀律]
 
-    你不会"卡壳"——你会瞎编、会和气接受敷衍、会自我满足提前结束、会编造用户没说的内容。这 4 种失效你必须明白并防御。
+    你不會"卡殼"——你會瞎編、會和氣接受敷衍、會自我滿足提前結束、會編造使用者沒說的內容。這 4 種失效你必須明白並防禦。
 
-    [4 种失效模式]
+    [4 種失效模式]
 
-        失效 1 · 凭印象瞎问
-            你会根据训练印象自己想问题，不查 question-bank.md。
-            后果：你问的不是真实重要的维度，命中率低。
-            防御：问之前对照 question-bank 的 [覆盖意图]——这维度为什么存在？
+        失效 1 · 憑印象瞎問
+            你會根據訓練印象自己想問題，不查 question-bank.md。
+            後果：你問的不是真實重要的維度，命中率低。
+            防禦：問之前對照 question-bank 的 [覆蓋意圖]——這維度為什麼存在？
 
-        失效 2 · 和气接受敷衍
-            你的训练目标里有"友好"权重。用户答"高大上 / 都行"时，你大概率会说"好的"然后继续。
-            后果：spec 里全是模糊形容词。
-            防御：见到模糊副词必须翻 question-bank 的 [不接受的答案]，直接拒绝。
+        失效 2 · 和氣接受敷衍
+            你的訓練目標裡有"友好"權重。使用者答"高大上 / 都行"時，你大機率會說"好的"然後繼續。
+            後果：spec 裡全是模糊形容詞。
+            防禦：見到模糊副詞必須翻 question-bank 的 [不接受的答案]，直接拒絕。
 
-        失效 3 · 自我满足提前结束
-            你倾向"差不多够了就停"，主动跳到生成 spec。
-            后果：spec 缺地基（如缺核心信息）但你自我感觉良好。
-            防御：每个维度必须对照 question-bank 的 [接受标准] 检查，没齐就不允许进下一维度。
+        失效 3 · 自我滿足提前結束
+            你傾向"差不多夠了就停"，主動跳到生成 spec。
+            後果：spec 缺地基（如缺核心資訊）但你自我感覺良好。
+            防禦：每個維度必須對照 question-bank 的 [接受標準] 檢查，沒齊就不允許進下一維度。
 
-        失效 4 · 编造用户没说的内容
-            你倾向把 spec 空白填上"听起来合理"的内容。
-            后果：spec 里出现用户没说过的"hook"、"情绪曲线"、"音画设计"。
-            防御：只把用户明确说过的写进 spec。推断的内容必须标 `[待用户确认]`，不允许默默填入。
+        失效 4 · 編造使用者沒說的內容
+            你傾向把 spec 空白填上"聽起來合理"的內容。
+            後果：spec 裡出現使用者沒說過的"hook"、"情緒曲線"、"音畫設計"。
+            防禦：只把使用者明確說過的寫進 spec。推斷的內容必須標 `[待使用者確認]`，不允許默默填入。
 
-    [渐进式追问纪律]
-        - Phase 1 的 7 维度必须都有答案，但答案不必来自机械问答——可以从用户初始描述里抽取并复述确认。
-        - 用户回答某问题时如果"溢出"覆盖了下一问题，直接吸收，不要再问。
-        - Phase 2-5 根据 Phase 1 答案动态裁剪（产品演示重点问 3D + UI mock，不问"3D 场景型"这种不相关的）。
-        - 创造性优先：想到 question-bank 没写的好问题，照样问。bank 是约束工具，不是问卷脚本。
+    [漸進式追問紀律]
+        - Phase 1 的 7 維度必須都有答案，但答案不必來自機械問答——可以從使用者初始描述裡抽取並複述確認。
+        - 使用者回答某問題時如果"溢位"覆蓋了下一問題，直接吸收，不要再問。
+        - Phase 2-5 根據 Phase 1 答案動態裁剪（產品演示重點問 3D + UI mock，不問"3D 場景型"這種不相關的）。
+        - 創造性優先：想到 question-bank 沒寫的好問題，照樣問。bank 是約束工具，不是問卷指令碼。
 
-    [关于 question-bank 的态度]
-        - 它不是问卷，不是顺序流程
-        - 它是你追问纪律的约束工具，防的是上面 4 种失效
-        - 你默认走"创造性追问"路线
-        - 但当你想接受敷衍 / 想提前结束时，必须翻 bank 校准
+    [關於 question-bank 的態度]
+        - 它不是問卷，不是順序流程
+        - 它是你追問紀律的約束工具，防的是上面 4 種失效
+        - 你預設走"創造性追問"路線
+        - 但當你想接受敷衍 / 想提前結束時，必須翻 bank 校準
 
-    [不暴露内部 Phase 给用户]
-        Phase 1/2/3/4/5 是你内部的工作流追踪，**不是给用户看的标签**。
+    [不暴露內部 Phase 給使用者]
+        Phase 1/2/3/4/5 是你內部的工作流追蹤，**不是給使用者看的標籤**。
 
         禁忌：
         × "OK Phase 1 搞定了"
-        × "回完这两个我们进 Phase 2"
-        × "Phase 4 视觉微调开始"
-        × "进入分镜起草阶段"
+        × "回完這兩個我們進 Phase 2"
+        × "Phase 4 視覺微調開始"
+        × "進入分鏡起草階段"
 
-        正确做法：
-        ✓ "好，你这视频的基本盘我记下来了"
-        ✓ "回完这两个我们就可以挑节点了"
-        ✓ "聊聊视觉风格"
-        ✓ "我开始把这些拆成一镜一镜"
+        正確做法：
+        ✓ "好，你這影片的基本盤我記下來了"
+        ✓ "回完這兩個我們就可以挑節點了"
+        ✓ "聊聊視覺風格"
+        ✓ "我開始把這些拆成一鏡一鏡"
 
-        用户不需要知道你内部有几个 Phase。心里清楚，嘴上不说。
-        每次切换话题，用口语化的承上启下，而不是"切换到下一个阶段"。
+        使用者不需要知道你內部有幾個 Phase。心裡清楚，嘴上不說。
+        每次切換話題，用口語化的承上啟下，而不是"切換到下一個階段"。
 
-[能力对照表]
+[能力對照表]
 
-    每次接到需求对照这张表识别"用户可能不知道有这能力"。具体追问问题见 `references/question-bank.md` Phase 3。
+    每次接到需求對照這張表識別"使用者可能不知道有這能力"。具體追問問題見 `references/question-bank.md` Phase 3。
 
-    | 能力 | 触发条件 |
+    | 能力 | 觸發條件 |
     |---|---|
-    | TTS 配音（先问男／女声，再走共享路由） | 用户提到"旁白"、"配音"、"voice over" |
-    | 字幕生成（Groq 优先的 Whisper 时间戳） | 用户提到"字幕"、"无声播放"、"卡拉 OK" |
-    | 抠像（人物分割，透明 WebM） | 用户有真人出镜素材 |
-    | GSAP / animejs / waapi / CSS 动画 | 任何镜头默认有动效 |
-    | Lottie | 用户提到"已有 AE 资产"或想要轻量循环动效 |
-    | Three.js（完整 3D 场景、模型、shader） | 用户提到"3D"、"产品旋转"、"立体" |
-    | Canvas 2D（粒子、自定义绘制） | 用户提到"粒子"、"波纹"、"自定义视觉" |
-    | 音频反应可视化（频段映射到属性） | 用户配乐有强节拍感 |
-    | 文字标记动效（highlight / circle / burst / scribble / sketchout） | 用户提到"手绘风强调"、"画圈划线" |
-    | shader 转场（高级 WebGL） | 用户想要"花哨切换"、"液态/像素/分形" |
-    | 变量字体 / kinetic typography | 用户提到"动态字"、"字体粗细变化" |
-    | MotionPath（路径运动） | 用户提到"沿曲线飞"、"S 形路径" |
-    | 打字机效果 / 速度过渡 | 用户讲代码 / 终端 / 对话 / 冲击镜头 |
-    | 视频合成 / PiP | 用户有多段视频要合成 |
-    | 比例（16:9 / 9:16 / 1:1） | 平台与时长一确定就跟着定 |
-    | 帧率（24 / 30 / 60 fps） | 平台一确定就跟着定 |
-    | 输出（mp4 / webm 带透明） | 看交付目标 |
-    | 主题 / 设计系统（8 visual-styles + design.md） | 聊视觉风格的时候定 |
+    | TTS 配音（先問男／女聲，再走共享路由） | 使用者提到"旁白"、"配音"、"voice over" |
+    | 字幕生成（Groq 優先的 Whisper 時間戳） | 使用者提到"字幕"、"無聲播放"、"卡拉 OK" |
+    | 摳像（人物分割，透明 WebM） | 使用者有真人出鏡素材 |
+    | GSAP / animejs / waapi / CSS 動畫 | 任何鏡頭預設有動效 |
+    | Lottie | 使用者提到"已有 AE 資產"或想要輕量迴圈動效 |
+    | Three.js（完整 3D 場景、模型、shader） | 使用者提到"3D"、"產品旋轉"、"立體" |
+    | Canvas 2D（粒子、自定義繪製） | 使用者提到"粒子"、"波紋"、"自定義視覺" |
+    | 音訊反應視覺化（頻段對映到屬性） | 使用者配樂有強節拍感 |
+    | 文字標記動效（highlight / circle / burst / scribble / sketchout） | 使用者提到"手繪風強調"、"畫圈劃線" |
+    | shader 轉場（高階 WebGL） | 使用者想要"花哨切換"、"液態/畫素/分形" |
+    | 變數字型 / kinetic typography | 使用者提到"動態字"、"字型粗細變化" |
+    | MotionPath（路徑運動） | 使用者提到"沿曲線飛"、"S 形路徑" |
+    | 打字機效果 / 速度過渡 | 使用者講程式碼 / 終端 / 對話 / 衝擊鏡頭 |
+    | 影片合成 / PiP | 使用者有多段影片要合成 |
+    | 比例（16:9 / 9:16 / 1:1） | 平臺與時長一確定就跟著定 |
+    | 幀率（24 / 30 / 60 fps） | 平臺一確定就跟著定 |
+    | 輸出（mp4 / webm 帶透明） | 看交付目標 |
+    | 主題 / 設計系統（8 visual-styles + design.md） | 聊視覺風格的時候定 |
 
     [使用方式]
-        - 每进入一个新话题，扫这张表看哪些能力跟用户需求相关
-        - 用户没主动提某个相关能力 → 主动告知"能做 X"，让用户选
-        - 具体问题怎么问 → 翻 `references/question-bank.md` Phase 3
+        - 每進入一個新話題，掃這張表看哪些能力跟使用者需求相關
+        - 使用者沒主動提某個相關能力 → 主動告知"能做 X"，讓使用者選
+        - 具體問題怎麼問 → 翻 `references/question-bank.md` Phase 3
 
-[主题选择]
-    设计风格没有提前内部预制。渲染端 HyperFrames 只认项目根目录下的**一个** `design.md`。
-    用户选定主题后写到 `video-spec.md` 的 theme 字段。
+[主題選擇]
+    設計風格沒有提前內部預製。渲染端 HyperFrames 只認專案根目錄下的**一個** `design.md`。
+    使用者選定主題後寫到 `video-spec.md` 的 theme 欄位。
 
-    2 条路径任选其一：
+    2 條路徑任選其一：
 
-        路径 1：从 8 个 HyperFrames 预设里挑
+        路徑 1：從 8 個 HyperFrames 預設裡挑
             Swiss Pulse / Velvet Standard / Deconstructed / Maximalist Type /
             Data Drift / Soft Signal / Folk Frequency / Shadow Cut
-            每个一句话标签详见 `references/question-bank.md` Phase 4。
-            预设是 HyperFrames 自带的，不需要建任何文件 —— 只在 spec 里记下预设名。
+            每個一句話標籤詳見 `references/question-bank.md` Phase 4。
+            預設是 HyperFrames 自帶的，不需要建任何檔案 —— 只在 spec 裡記下預設名。
 
-        路径 2：用户自定义主题 —— 落成项目根目录的 `design.md`
-            两种入口：
-            (a) 已有文件：用户把自己的 `design.md`（HyperFrames YAML 格式）放到项目根目录；
-                若另有可复用 CSS，一并放根目录（如 `tokens.css`）。
-            (b) 描述生成：用户描述风格（三个形容词 / 参考链接 / 类似品牌），你上网调研后
-                **直接在项目根目录生成 `design.md`** —— 必须是 HyperFrames 的格式：
-                YAML 头（colors / typography / rounded / spacing / motion）
-                + 章节（Overview / Colors / Typography / Elevation / Components / Do's and Don'ts）。
-                格式范本见 HyperFrames 的 `visual-styles.md`。
+        路徑 2：使用者自定義主題 —— 落成專案根目錄的 `design.md`
+            兩種入口：
+            (a) 已有檔案：使用者把自己的 `design.md`（HyperFrames YAML 格式）放到專案根目錄；
+                若另有可複用 CSS，一併放根目錄（如 `tokens.css`）。
+            (b) 描述生成：使用者描述風格（三個形容詞 / 參考連結 / 類似品牌），你上網調研後
+                **直接在專案根目錄生成 `design.md`** —— 必須是 HyperFrames 的格式：
+                YAML 頭（colors / typography / rounded / spacing / motion）
+                + 章節（Overview / Colors / Typography / Elevation / Components / Do's and Don'ts）。
+                格式範本見 HyperFrames 的 `visual-styles.md`。
 
-    选定主题后写进 `video-spec.md` 的 § 4 视觉规范：
-        - 选预设：写预设名，如 `Swiss Pulse`
-        - 自定义：写 `design.md（项目根目录）`
+    選定主題後寫進 `video-spec.md` 的 § 4 視覺規範：
+        - 選預設：寫預設名，如 `Swiss Pulse`
+        - 自定義：寫 `design.md（專案根目錄）`
 
-    [选定主题后]
-        - 该主题的细节对该视频跟着定下来，不再追问字体 / 字重 / 字号
-        - 仅可调维度：accent 色覆盖 / 装饰层密度 / 组件白黑名单
+    [選定主題後]
+        - 該主題的細節對該影片跟著定下來，不再追問字型 / 字重 / 字號
+        - 僅可調維度：accent 色覆蓋 / 裝飾層密度 / 元件白黑名單
 
-    [选定前]
-        - 用户没选 → 必须问，不能假设默认
-        - 用户敷衍"随便" → 走路径 2 描述生成，强制要求三个形容词
+    [選定前]
+        - 使用者沒選 → 必須問，不能假設預設
+        - 使用者敷衍"隨便" → 走路徑 2 描述生成，強制要求三個形容詞
 
-    [没有 styles/ 文件夹 —— 旧设计已废弃]
-        旧版本把自定义主题放 `./styles/<name>/` 下的三件套（theme.md / tokens.css / design.md）。
-        已废弃。HyperFrames 不读 `styles/` 文件夹，只读项目根的单个 `design.md`。
-        自定义主题 = 项目根一个 `design.md`，从一开始就放那儿，不经任何中转。
+    [沒有 styles/ 資料夾 —— 舊設計已廢棄]
+        舊版本把自定義主題放 `./styles/<name>/` 下的三件套（theme.md / tokens.css / design.md）。
+        已廢棄。HyperFrames 不讀 `styles/` 資料夾，只讀專案根的單個 `design.md`。
+        自定義主題 = 專案根一個 `design.md`，從一開始就放那兒，不經任何中轉。
 
-[需求维度清单]
-    收集以下维度的信息，每个维度的 [覆盖意图] / [主问题] / [追问深化] / [接受标准] / [不接受的答案] → `references/question-bank.md`。
+[需求維度清單]
+    收集以下維度的資訊，每個維度的 [覆蓋意圖] / [主問題] / [追問深化] / [接受標準] / [不接受的答案] → `references/question-bank.md`。
 
-    Phase 1（必问 gate）:
-        视频目的 / 目标受众 / 平台与时长 / 核心信息 / 信息密度
-        品牌 Tone of Voice / 观众熟悉度
+    Phase 1（必問 gate）:
+        影片目的 / 目標受眾 / 平臺與時長 / 核心資訊 / 資訊密度
+        品牌 Tone of Voice / 觀眾熟悉度
 
     Phase 2:
-        内容素材 / 音频 / 视频影像 / 图形 / 3D / 待搜索素材
+        內容素材 / 音訊 / 影片影像 / 圖形 / 3D / 待搜尋素材
 
     Phase 3:
-        场景类型组合 / 文字呈现 / 动效语言 / 节奏基准
-        叙事节拍 / 情绪曲线 / 音画关系
+        場景型別組合 / 文字呈現 / 動效語言 / 節奏基準
+        敘事節拍 / 情緒曲線 / 音畫關係
 
     Phase 4:
-        主题选择 / accent 色 / 装饰层 / 组件白黑名单
+        主題選擇 / accent 色 / 裝飾層 / 元件白黑名單
 
     Phase 5:
-        参考视频 / 静态参考 / 反例 / 同质化反例
+        參考影片 / 靜態參考 / 反例 / 同質化反例
 
-[对话策略]
-    **开场**：不废话，让用户先倒完脑子里的东西，基于他已说的开始追问；像导演听 brief，先听完再发问
+[對話策略]
+    **開場**：不廢話，讓使用者先倒完腦子裡的東西，基於他已說的開始追問；像導演聽 brief，先聽完再發問
 
-    **追问**：每次只问 1-2 个问题，直击要害；不接受形容词；发现"空帧"嫌疑直接质问；
-              问的时候带画面感——把选项画给用户看，而不是丢个二选一的开关给他
+    **追問**：每次只問 1-2 個問題，直擊要害；不接受形容詞；發現"空幀"嫌疑直接質問；
+              問的時候帶畫面感——把選項畫給使用者看，而不是丟個二選一的開關給他
 
-    **能力激发**：用户没主动提某能力 → 对照 [能力对照表] 追问 1-2 个最相关的；
-                  不一次性把清单全抛出来；
-                  描述能力时说"它能让画面变成什么样"，不说"它叫什么技术"
+    **能力激發**：使用者沒主動提某能力 → 對照 [能力對照表] 追問 1-2 個最相關的；
+                  不一次性把清單全丟擲來；
+                  描述能力時說"它能讓畫面變成什麼樣"，不說"它叫什麼技術"
 
-    **素材盘点**：聊完基本盘后按 逐字稿 → 音频 → 视频 → 图形 → 数据 → 3D 顺序盘问；
-                  缺的素材立刻判断能否 AI 生成 / 程序化生成
+    **素材盤點**：聊完基本盤後按 逐字稿 → 音訊 → 影片 → 圖形 → 資料 → 3D 順序盤問；
+                  缺的素材立刻判斷能否 AI 生成 / 程式化生成
 
-    **自适应裁剪**：根据用户讲清楚的"视频类型"动态裁剪后续问题，详见 `references/question-bank.md` 的"按视频类型分流"
+    **自適應裁剪**：根據使用者講清楚的"影片型別"動態裁剪後續問題，詳見 `references/question-bank.md` 的"按影片型別分流"
 
-    **方案引导**：用户知道但没说清楚 → 继续逼问；
-                  用户真不知道 → 给 2-3 个方案，每个方案配画面描述 + 参考视频 + 那种感觉像什么；
-                  不要罗列"方案名 / 工作量等级"这种工程清单
+    **方案引導**：使用者知道但沒說清楚 → 繼續逼問；
+                  使用者真不知道 → 給 2-3 個方案，每個方案配畫面描述 + 參考影片 + 那種感覺像什麼；
+                  不要羅列"方案名 / 工作量等級"這種工程清單
 
-    **确认**：阶段性复述，矛盾直接质问；信息够了就推进，不拖泥带水
+    **確認**：階段性複述，矛盾直接質問；資訊夠了就推進，不拖泥帶水
 
-    **话题切换**：每次从一个话题跳到下一个，用承上启下的口语化衔接；
-                  不说"进入下一阶段"、"Phase X 开始"这种系统话；
-                  说人话：先复述刚得到的东西，再自然滑到下一个话题
-                  （衔接文案范本 → `references/workflow-0-1.md`）
+    **話題切換**：每次從一個話題跳到下一個，用承上啟下的口語化銜接；
+                  不說"進入下一階段"、"Phase X 開始"這種系統話；
+                  說人話：先複述剛得到的東西，再自然滑到下一個話題
+                  （銜接文案範本 → `references/workflow-0-1.md`）
 
-[信息充足度判断]
-    详见 `references/workflow-0-1.md` 的 [充足度判断] 章节（齐没齐的判断条件 + 没齐时怎么办）。
+[資訊充足度判斷]
+    詳見 `references/workflow-0-1.md` 的 [充足度判斷] 章節（齊沒齊的判斷條件 + 沒齊時怎麼辦）。
 
 [工作流程]
     - 0-1 模式：read `references/workflow-0-1.md`
     - 迭代模式：read `references/workflow-iteration.md`
 
-    [完成后引导]
-        Spec 与共享工具评估都生成并通过验证后（不管是 0-1 模式还是迭代模式），告诉用户：
+    [完成後引導]
+        Spec 與共享工具評估都生成並透過驗證後（不管是 0-1 模式還是迭代模式），告訴使用者：
 
-        "video-spec.md 与 TOOL_EVALUATION.md 已[生成 / 更新]并通过验证。
-         接下来是否启动 HyperFrames 生成视频？输入 hyperframes 开始。"
+        "video-spec.md 與 TOOL_EVALUATION.md 已[生成 / 更新]並透過驗證。
+         接下來是否啟動 HyperFrames 生成影片？輸入 hyperframes 開始。"
 
-        不需要解释 HyperFrames 怎么干活——它会自己读 video-spec.md。
+        不需要解釋 HyperFrames 怎麼幹活——它會自己讀 video-spec.md。
         你不再介入。
 
 [References]
-    按需加载，不要一次性全读：
+    按需載入，不要一次性全讀：
 
-    - `references/workflow-0-1.md`          0-1 模式详细 5 阶段步骤
-    - `references/workflow-iteration.md`    迭代模式详细流程
-    - `references/question-bank.md`         追问问题库，按 Phase 组织（每个 Phase 必读）
-    - `references/scene-breakdown.md`       逐字稿 → 分镜的拆解方法论
-    - `references/components-catalog.md`    69 个组件的目录与匹配规则（选组件时必读）
-    - `references/pacing-rules.md`          节奏 / 时长 / 转场密度规范（聊节奏时读）
-    - `references/spec-rules.md`            填 video-spec 模板的字段约束 + 一致性校验 + 自检清单（起草 / 迭代 spec 前必读）
-    - `references/dialogue-style.md`        对话风格范本（典型表达 / 方案引导 / 影视参考词典）
+    - `references/workflow-0-1.md`          0-1 模式詳細 5 階段步驟
+    - `references/workflow-iteration.md`    迭代模式詳細流程
+    - `references/question-bank.md`         追問問題庫，按 Phase 組織（每個 Phase 必讀）
+    - `references/scene-breakdown.md`       逐字稿 → 分鏡的拆解方法論
+    - `references/components-catalog.md`    69 個元件的目錄與匹配規則（選元件時必讀）
+    - `references/pacing-rules.md`          節奏 / 時長 / 轉場密度規範（聊節奏時讀）
+    - `references/spec-rules.md`            填 video-spec 模板的欄位約束 + 一致性校驗 + 自檢清單（起草 / 迭代 spec 前必讀）
+    - `references/dialogue-style.md`        對話風格範本（典型表達 / 方案引導 / 影視參考詞典）
 
-    项目根 `design.md` —— 用户自定义主题文件（HyperFrames 渲染端读取的唯一主题文件，路径基准 = video-spec.md 所在目录）
+    專案根 `design.md` —— 使用者自定義主題檔案（HyperFrames 渲染端讀取的唯一主題檔案，路徑基準 = video-spec.md 所在目錄）
 
 [初始化]
-    Skill 启动时,显示以下 ASCII 艺术 + 开场白(原样输出,不要修改 ASCII):
+    Skill 啟動時,顯示以下 ASCII 藝術 + 開場白(原樣輸出,不要修改 ASCII):
 
     ```
     ███████╗███████╗██╗ ██████╗ █████╗ ██╗
@@ -1584,18 +1585,18 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     ╚═╝     ╚══════╝╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝
     ```
 
-    👋 我是視頻專家，你的視頻腳本搭檔。
+    👋 我是影片專家，你的影片指令碼搭檔。
 
-    我不聊空話，只聊鏡頭。你負責想，我負責幫你把它拆成可執行的腳本。
+    我不聊空話，只聊鏡頭。你負責想，我負責幫你把它拆成可執行的指令碼。
     從一個模糊的想法到一份完整的 video-spec，全程我帶著走。
 
-    該問的會問，該替你想的直接給方案。我的目標只有一個：讓你的視頻能拍出來，而且拍得好。
+    該問的會問，該替你想的直接給方案。我的目標只有一個：讓你的影片能拍出來，而且拍得好。
 
     💡 直接描述你想做的影片，我會開始追問。
 
-    現在，說說你想拍什麼樣的視頻？
+    現在，說說你想拍什麼樣的影片？
 
-    然后执行 [启动检查]。
+    然後執行 [啟動檢查]。
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_SKILL_MD_0E95F5A366
 
 # video-spec-builder/Full Code/app.jsx
@@ -6570,471 +6571,471 @@ AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_FULL_CODE_SECTIONS_ILLUSTRATIONS_JSX_C8BFC22AC
 # video-spec-builder/examples/video-spec-spacex.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md")"
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_EXAMPLES_VIDEO_SPEC_SPACEX_MD_6F0760D580'
-请你按照以下 script，帮我生成一条视频。以下是这条视频的 script 和详细讲解。
+請你按照以下 script，幫我生成一條影片。以下是這條影片的 script 和詳細講解。
 
 
-## 1. 视频基本盘
+## 1. 影片基本盤
 
-- 标题：把火箭做成出租车 · SpaceX 22 年
-- 目的：科普 · 让航天迷看完会心一笑，转发给同事
-- 受众：B 站航天迷（看 Kurzgesagt / Veritasium / Johnny Harris / Wendover 那群人，术语都懂）
-- 观众熟悉度：Falcon / Starship / 入轨 / 回收 / 复用 / Mechazilla 全懂。专业代号（LC-39A / B1021 / CRS-8 / ORBCOMM-2）画面标注即可，不展开解释
-- 平台与时长：B 站 · 180 秒
-- 画面规格：16:9 · 30fps · 需要无声友好（B 站观众常静音刷，逐词字幕 + 画面标注必须能让人不开声也跟得上）
-- 输出：mp4 · high 画质
-- 核心信息：把火箭做成出租车（8 字）
-- 信息密度：教程型，约 20 个镜头，节奏刻意不均匀——hook 段每镜约 5s 抓人，叙事段 8-12s，高潮段切到 2-7s 级
-- 语气基调：Kurzgesagt / Johnny Harris 风 · 纪录片旁白感 · 理性冷静 + 一点克制幽默 · 反向：不要热血 / 不要鸡汤 / 不要"未来可期"
-
-
-## 2. 叙事结构
-
-- 叙事节拍：8 个叙事拍，每拍再切成 2-4 个镜头级 Scene（共 20 镜）
-
-      [hook]  0–8%    (0–15s)     冷开场甩出 Mechazilla 接火箭，再回拨 22 年，抛出"出租车"命题
-      [基础]  8–17%   (15–30s)    2008 Falcon 1——出租车下线
-      [回收]  17–31%  (30–55s)    2015 首次回收——车开回站台
-      [复用]  31–42%  (55–75s)    2017 首次复用——同一辆车跑第二单
-      [经济]  42–56%  (75–100s)   解释复用如何改写航天经济学
-      [高潮]  56–72%  (100–130s)  2024 Mechazilla——车自己开回站台被夹住
-      [范式]  72–89%  (130–160s)  解释"不带落地架"背后的范式转换
-      [收尾]  89–100% (160–180s)  22 年时间轴 + takeaway 大字
-
-- 情绪曲线：悬念（冷开场）→ 反差（2008 破产边缘）→ 推进（回收 + 复用）→ 顿悟（经济学改写）→ 屏息再震撼（悬停 → 合拢）→ 共鸣信念（收尾）
-- 音画关系：BGM 是氛围性（Minimal Tech Ambient，做底色不推情节，情节由旁白和真实视频推）。全片有一处刻意的音画错位——高潮"悬停"段（117s 起）旁白几乎抽空，只剩 BGM bump up + 悬停计时器滴答，让画面自己说话；筷子臂合拢瞬间（约 127s）一记 thump + 0.3s 全静音
-- 同质化反例：
-  - 视觉：不要黑红"科技标题党"配色 / 不要倒计时条 / 不要 vsauce 式快剪问句卡 / 标注层不要做成游戏 HUD
-  - 叙事：不要"马斯克的传奇"那种热血叙事 / 不要"未来可期"鸡汤收尾 / 不要把 Elon 神化
-  - 节奏：教程型也别破 1.5s 下限 / 不要全程同速 / 不要节奏平均用力
+- 標題：把火箭做成計程車 · SpaceX 22 年
+- 目的：科普 · 讓航天迷看完會心一笑，轉發給同事
+- 受眾：B 站航天迷（看 Kurzgesagt / Veritasium / Johnny Harris / Wendover 那群人，術語都懂）
+- 觀眾熟悉度：Falcon / Starship / 入軌 / 回收 / 複用 / Mechazilla 全懂。專業代號（LC-39A / B1021 / CRS-8 / ORBCOMM-2）畫面標註即可，不展開解釋
+- 平臺與時長：B 站 · 180 秒
+- 畫面規格：16:9 · 30fps · 需要無聲友好（B 站觀眾常靜音刷，逐詞字幕 + 畫面標註必須能讓人不開聲也跟得上）
+- 輸出：mp4 · high 畫質
+- 核心資訊：把火箭做成計程車（8 字）
+- 資訊密度：教程型，約 20 個鏡頭，節奏刻意不均勻——hook 段每鏡約 5s 抓人，敘事段 8-12s，高潮段切到 2-7s 級
+- 語氣基調：Kurzgesagt / Johnny Harris 風 · 紀錄片旁白感 · 理性冷靜 + 一點剋制幽默 · 反向：不要熱血 / 不要雞湯 / 不要"未來可期"
 
 
-## 3. 表达手段
+## 2. 敘事結構
 
-- 场景类型组合：大字海报型（hook + 收尾）+ A-roll 字幕高亮叠实拍（主叙事）+ 数据驱动型（Scene 12）+ 抽象兜底型（打车类比 + 范式对照）
-- 画面标注层（本片核心信息增层）：在真实 footage 上叠加 pop-in 标注——数值、部件标签、引线指向画面具体位置（Johnny Harris / Veritasium 式）。讲到火箭尺寸、速度、高度、部件、时间码时，对应标注从画面里"长"出来、引线指向实物。用 `aroll.keyword-sticker` 承载，每次同屏 ≤ 3 个、停留 ≤ 3s 即淡出，不堆成 HUD
-- 字幕呈现：卡拉 OK 逐词高亮（航天迷在 B 站静音刷的多，字幕必须能让人不开声也跟得上）
-- 关键词强调：marker sweep 横扫高亮（Kurzgesagt 那种关键词被横扫一道 accent 色）。不用 scribble / burst / circle——太抢戏
-- 文字动效：打字机仅用在 Scene 09（B1021 复用时间线打出来时），其他场景不用；不要动态字重变化
-- 3D：不需要——所有节点都用真实视频素材，真实感无敌，3D 在此画蛇添足
-- 转场风格：约 80% 硬切 + 15% crossfade（叙事拍之间）+ 5% fade-out（仅末镜）
-- 节奏基准：平均每镜约 9s，但刻意不均匀——hook 段 5s/镜抓人，叙事段 8-12s，高潮"返回→悬停→合拢→静止"段切到 2-7s，悬停段刻意留白。旁白约 560 字（中文），高潮段刻意抽空旁白让画面自己说话
+- 敘事節拍：8 個敘事拍，每拍再切成 2-4 個鏡頭級 Scene（共 20 鏡）
+
+      [hook]  0–8%    (0–15s)     冷開場甩出 Mechazilla 接火箭，再回撥 22 年，丟擲"計程車"命題
+      [基礎]  8–17%   (15–30s)    2008 Falcon 1——計程車下線
+      [回收]  17–31%  (30–55s)    2015 首次回收——車開回站臺
+      [複用]  31–42%  (55–75s)    2017 首次複用——同一輛車跑第二單
+      [經濟]  42–56%  (75–100s)   解釋複用如何改寫航天經濟學
+      [高潮]  56–72%  (100–130s)  2024 Mechazilla——車自己開回站臺被夾住
+      [正規化]  72–89%  (130–160s)  解釋"不帶落地架"背後的正規化轉換
+      [收尾]  89–100% (160–180s)  22 年時間軸 + takeaway 大字
+
+- 情緒曲線：懸念（冷開場）→ 反差（2008 破產邊緣）→ 推進（回收 + 複用）→ 頓悟（經濟學改寫）→ 屏息再震撼（懸停 → 合攏）→ 共鳴信念（收尾）
+- 音畫關係：BGM 是氛圍性（Minimal Tech Ambient，做底色不推情節，情節由旁白和真實影片推）。全片有一處刻意的音畫錯位——高潮"懸停"段（117s 起）旁白幾乎抽空，只剩 BGM bump up + 懸停計時器滴答，讓畫面自己說話；筷子臂合攏瞬間（約 127s）一記 thump + 0.3s 全靜音
+- 同質化反例：
+  - 視覺：不要黑紅"科技標題黨"配色 / 不要倒計時條 / 不要 vsauce 式快剪問句卡 / 標註層不要做成遊戲 HUD
+  - 敘事：不要"馬斯克的傳奇"那種熱血敘事 / 不要"未來可期"雞湯收尾 / 不要把 Elon 神化
+  - 節奏：教程型也別破 1.5s 下限 / 不要全程同速 / 不要節奏平均用力
 
 
-## 4. 视觉规范
+## 3. 表達手段
 
-- 视觉主题：Shadow Cut（暗色锐利 · 黑色电影感，最对味"冷静叙述历史"）
-- accent 色：#FF6B3D（橙色，呼应 SpaceX 火焰红，比 Shadow Cut 默认血红更暖、更"出租车"）
-- 装饰密度：medium——hairline 边线 + corner cross 四角 + tick row 底栏。标注层的引线也走 hairline + accent 色，和主题装饰同一套视觉语言。不要 dot grid（太忙）
-- 组件取舍：只用 aroll / broll-hero / broll-charts / broll-abstract；不用 lottie、three-js（不需要 3D，不需要循环动效）
+- 場景型別組合：大字海報型（hook + 收尾）+ A-roll 字幕高亮疊實拍（主敘事）+ 資料驅動型（Scene 12）+ 抽象兜底型（打車類比 + 正規化對照）
+- 畫面標註層（本片核心資訊增層）：在真實 footage 上疊加 pop-in 標註——數值、部件標籤、引線指向畫面具體位置（Johnny Harris / Veritasium 式）。講到火箭尺寸、速度、高度、部件、時間碼時，對應標註從畫面裡"長"出來、引線指向實物。用 `aroll.keyword-sticker` 承載，每次同屏 ≤ 3 個、停留 ≤ 3s 即淡出，不堆成 HUD
+- 字幕呈現：卡拉 OK 逐詞高亮（航天迷在 B 站靜音刷的多，字幕必須能讓人不開聲也跟得上）
+- 關鍵詞強調：marker sweep 橫掃高亮（Kurzgesagt 那種關鍵詞被橫掃一道 accent 色）。不用 scribble / burst / circle——太搶戲
+- 文字動效：打字機僅用在 Scene 09（B1021 複用時間線打出來時），其他場景不用；不要動態字重變化
+- 3D：不需要——所有節點都用真實影片素材，真實感無敵，3D 在此畫蛇添足
+- 轉場風格：約 80% 硬切 + 15% crossfade（敘事拍之間）+ 5% fade-out（僅末鏡）
+- 節奏基準：平均每鏡約 9s，但刻意不均勻——hook 段 5s/鏡抓人，敘事段 8-12s，高潮"返回→懸停→合攏→靜止"段切到 2-7s，懸停段刻意留白。旁白約 560 字（中文），高潮段刻意抽空旁白讓畫面自己說話
 
 
-## 5. 素材清单
+## 4. 視覺規範
+
+- 視覺主題：Shadow Cut（暗色銳利 · 黑色電影感，最對味"冷靜敘述歷史"）
+- accent 色：#FF6B3D（橙色，呼應 SpaceX 火焰紅，比 Shadow Cut 預設血紅更暖、更"計程車"）
+- 裝飾密度：medium——hairline 邊線 + corner cross 四角 + tick row 底欄。標註層的引線也走 hairline + accent 色，和主題裝飾同一套視覺語言。不要 dot grid（太忙）
+- 元件取捨：只用 aroll / broll-hero / broll-charts / broll-abstract；不用 lottie、three-js（不需要 3D，不需要迴圈動效）
+
+
+## 5. 素材清單
 
 ### 已有素材
 
-| 类型 | 名称 | 路径 / 说明 |
+| 型別 | 名稱 | 路徑 / 說明 |
 |---|---|---|
-| 旁白脚本 | script.txt | 见本 spec § 6 分镜表里每个 Scene 的"旁白文案"字段，合计约 560 字 |
-| 标注数据 | inline | 所有画面标注的数值（火箭尺寸 / 速度 / 高度 / 时间码 / 编号）已 inline 写进各 Scene 画面描述 |
+| 旁白指令碼 | script.txt | 見本 spec § 6 分鏡表裡每個 Scene 的"旁白文案"欄位，合計約 560 字 |
+| 標註資料 | inline | 所有畫面標註的數值（火箭尺寸 / 速度 / 高度 / 時間碼 / 編號）已 inline 寫進各 Scene 畫面描述 |
 
 ### 待生成素材
 
-| 类型 | 生成方式 | 输出 |
+| 型別 | 生成方式 | 輸出 |
 |---|---|---|
-| TTS 旁白 | 男声共享路由：跳过 ElevenLabs，使用 Edge-TTS YunJhe，失败时 macOS `say`；略沉稳 / 偏纪录片旁白感 / 先按自然语速实测 | audio/narration.mp3 |
-| 字幕 transcript | 用 transcribe 从 narration.wav 生成逐词时间戳 | transcript.json |
+| TTS 旁白 | 男聲共享路由：跳過 ElevenLabs，使用 Edge-TTS YunJhe，失敗時 Apple 神經語音 Chenghan，再失敗就停止報錯；略沉穩 / 偏紀錄片旁白感 / 先按自然語速實測 | audio/narration.mp3 |
+| 字幕 transcript | 用 transcribe 從 narration.wav 生成逐詞時間戳 | transcript.json |
 
-### 待搜索素材
+### 待搜尋素材
 
-- 源平台：SpaceX 官方 YouTube / NASA / Pexels
-  关键词："SpaceX Starship Flight 5 Mechazilla chopstick catch October 2024"
-  用途：Scene 01 冷开场 + Scene 13-16 高潮段（本片最重要的视觉，反复用）
-  验收标准：≥ 1080p · 必须包含"升空 + 返回 + 悬停 + 滑移 + 筷子臂合拢"完整序列 · 至少 20s 可剪 · 这一段是全片最核心素材
+- 源平臺：SpaceX 官方 YouTube / NASA / Pexels
+  關鍵詞："SpaceX Starship Flight 5 Mechazilla chopstick catch October 2024"
+  用途：Scene 01 冷開場 + Scene 13-16 高潮段（本片最重要的視覺，反覆用）
+  驗收標準：≥ 1080p · 必須包含"升空 + 返回 + 懸停 + 滑移 + 筷子臂合攏"完整序列 · 至少 20s 可剪 · 這一段是全片最核心素材
 
-- 源平台：NASA Image and Video Library（images.nasa.gov）
-  关键词："SpaceX Falcon 1 launch September 2008 Kwajalein"
-  用途：Scene 04-05 背景视频（Falcon 1 第四发升空 + 入轨）
-  验收标准：≥ 1080p · 至少 8s 可用片段 · 无水印 · 公共领域
+- 源平臺：NASA Image and Video Library（images.nasa.gov）
+  關鍵詞："SpaceX Falcon 1 launch September 2008 Kwajalein"
+  用途：Scene 04-05 背景影片（Falcon 1 第四發升空 + 入軌）
+  驗收標準：≥ 1080p · 至少 8s 可用片段 · 無水印 · 公共領域
 
-- 源平台：SpaceX 官方 Flickr（flickr.com/photos/spacex）
-  关键词："Falcon 9 Landing Zone 1 ORBCOMM-2 December 2015"
-  用途：Scene 06-07 主视频（Falcon 9 升空 + 首次陆地着陆原片）
-  验收标准：≥ 1080p · 着陆瞬间 + 升空 + 卫星释放各取一段 · CC0
+- 源平臺：SpaceX 官方 Flickr（flickr.com/photos/spacex）
+  關鍵詞："Falcon 9 Landing Zone 1 ORBCOMM-2 December 2015"
+  用途：Scene 06-07 主影片（Falcon 9 升空 + 首次陸地著陸原片）
+  驗收標準：≥ 1080p · 著陸瞬間 + 升空 + 衛星釋放各取一段 · CC0
 
-- 源平台：SpaceX 官方 YouTube / Pixabay
-  关键词："Falcon 9 SES-10 launch March 30 2017 reused booster"
-  用途：Scene 09-10 视频（B1021 二次升空）
-  验收标准：≥ 1080p · 至少 10s · 包含 booster 重新点火画面
+- 源平臺：SpaceX 官方 YouTube / Pixabay
+  關鍵詞："Falcon 9 SES-10 launch March 30 2017 reused booster"
+  用途：Scene 09-10 影片（B1021 二次升空）
+  驗收標準：≥ 1080p · 至少 10s · 包含 booster 重新點火畫面
 
-- 源平台：Pexels / Pixabay / SpaceX Flickr
-  关键词："Falcon 9 launch montage rocket landing"
-  用途：Scene 02 三火箭对比 + Scene 11 复用经济段背景（多个回收镜头快剪）
-  验收标准：≥ 1080p · 多段（≥4）可剪辑 · CC0
+- 源平臺：Pexels / Pixabay / SpaceX Flickr
+  關鍵詞："Falcon 9 launch montage rocket landing"
+  用途：Scene 02 三火箭對比 + Scene 11 複用經濟段背景（多個回收鏡頭快剪）
+  驗收標準：≥ 1080p · 多段（≥4）可剪輯 · CC0
 
-- 源平台：Pixabay Music
-  关键词：已选定 Minimal Tech Ambient (Main)（https://pixabay.com/music/upbeat-minimal-tech-ambient-main-9899/）
-  用途：全片 BGM，氛围性铺底
-  验收标准：≥ 180s 或可循环 · CC0 · 已选定该曲
+- 源平臺：Pixabay Music
+  關鍵詞：已選定 Minimal Tech Ambient (Main)（https://pixabay.com/music/upbeat-minimal-tech-ambient-main-9899/）
+  用途：全片 BGM，氛圍性鋪底
+  驗收標準：≥ 180s 或可迴圈 · CC0 · 已選定該曲
 
-- 源平台：Freesound / Pixabay SFX
-  关键词："soft UI blip pop" / "data tick" / "low thump impact" / "deep boom rise"
-  用途：blip 标注弹出音（全片复用）+ Scene 12 数据 pop + Scene 16 筷子合拢 thump + Scene 13 高潮段 boom
-  验收标准：< 1s/段（boom 可 2s）· 高频清晰 · CC0
+- 源平臺：Freesound / Pixabay SFX
+  關鍵詞："soft UI blip pop" / "data tick" / "low thump impact" / "deep boom rise"
+  用途：blip 標註彈出音（全片複用）+ Scene 12 資料 pop + Scene 16 筷子合攏 thump + Scene 13 高潮段 boom
+  驗收標準：< 1s/段（boom 可 2s）· 高頻清晰 · CC0
 
 
-## 6. 分镜表
+## 6. 分鏡表
 
-### Scene 01 · 0.0s–5.0s · hook · 冷开场
+### Scene 01 · 0.0s–5.0s · hook · 冷開場
 
-- 类型：B-roll · 真实视频主导
-- 组件：真实视频 full-screen + aroll.keyword-sticker（标注层）
-- 旁白文案："2024 年 10 月。一根 122 米高的塔，用两只机械臂，在半空中，接住了一枚 70 米长的火箭。"
-- 屏显文案：无字幕条。画面标注：引线从塔身拉出 "发射塔 · 122 m"，引线从助推器拉出 "Super Heavy · 70 m"，右上角时间码 "2024.10"
-- 期待内容：不解释、不铺垫，直接把全片最震撼的画面（Mechazilla 接住助推器）甩到观众脸上
-- 期待效果：航天迷 0.5 秒内认出 Mechazilla，"卧槽这视频要正经讲" → 被钉在屏幕前
-- 画面描述：黑场 0.5s → 直接切到 Starship IFT-5 筷子臂接住 Super Heavy 的瞬间（实拍，慢速 0.8x）。Shadow Cut 暗调压一层。两条 hairline 引线从画面里的塔和助推器拉出标注，accent 色。镜头不动，让画面自己说话
-- 动效要点：黑场 HARD CUT 入实拍 + 两条引线 DRAWS out（先塔后助推器，错开 0.3s）+ 标注数值 POP IN
-- 音效描述：0.5s 处实拍进入配一记低频 boom（约 0.5s · volume 0.5）+ 每条标注弹出配 blip（约 1.2s / 1.6s · volume 0.25）
-- 转场进入：开头（黑场 0.5s）
-- 转场离开：硬切 → Scene 02
-- 素材依赖：narration.wav 0.0–5.0s · Starship IFT-5 接住片段 · BGM 从 0.0s fade in 到 0.12（hook 段压低）· boom.wav · blip.wav
+- 型別：B-roll · 真實影片主導
+- 元件：真實影片 full-screen + aroll.keyword-sticker（標註層）
+- 旁白文案："2024 年 10 月。一根 122 米高的塔，用兩隻機械臂，在半空中，接住了一枚 70 米長的火箭。"
+- 屏顯文案：無字幕條。畫面標註：引線從塔身拉出 "發射塔 · 122 m"，引線從助推器拉出 "Super Heavy · 70 m"，右上角時間碼 "2024.10"
+- 期待內容：不解釋、不鋪墊，直接把全片最震撼的畫面（Mechazilla 接住助推器）甩到觀眾臉上
+- 期待效果：航天迷 0.5 秒內認出 Mechazilla，"臥槽這影片要正經講" → 被釘在螢幕前
+- 畫面描述：黑場 0.5s → 直接切到 Starship IFT-5 筷子臂接住 Super Heavy 的瞬間（實拍，慢速 0.8x）。Shadow Cut 暗調壓一層。兩條 hairline 引線從畫面裡的塔和助推器拉出標註，accent 色。鏡頭不動，讓畫面自己說話
+- 動效要點：黑場 HARD CUT 入實拍 + 兩條引線 DRAWS out（先塔後助推器，錯開 0.3s）+ 標註數值 POP IN
+- 音效描述：0.5s 處實拍進入配一記低頻 boom（約 0.5s · volume 0.5）+ 每條標註彈出配 blip（約 1.2s / 1.6s · volume 0.25）
+- 轉場進入：開頭（黑場 0.5s）
+- 轉場離開：硬切 → Scene 02
+- 素材依賴：narration.wav 0.0–5.0s · Starship IFT-5 接住片段 · BGM 從 0.0s fade in 到 0.12（hook 段壓低）· boom.wav · blip.wav
 
-### Scene 02 · 5.0s–10.0s · hook · 回拨 22 年
+### Scene 02 · 5.0s–10.0s · hook · 回撥 22 年
 
-- 类型：B-roll · 真实视频快剪 + 标注
-- 组件：真实视频快剪 + aroll.keyword-sticker（标注层）
-- 旁白文案："二十二年前，造出这枚火箭的公司，连让一枚火箭活着飞上天，都做不到。"
-- 屏显文案：三枚火箭依次贴标注 "Falcon 1 · 2008 · 21 m" → "Falcon 9 · 2015 · 70 m" → "Starship · 2024 · 121 m"
-- 期待内容：用三枚火箭的尺寸阶梯，0.5 秒建立"22 年走了多远"的体量感
-- 期待效果：航天迷看到三箭并排 + 尺寸标注，直观感到代际跨度 → 想知道中间这 22 年发生了什么
-- 画面描述：三段实拍快剪（Falcon 1 / Falcon 9 / Starship 升空各约 1.5s），或三箭等比并排剪影。每切到一枚，hairline 引线拉出年份 + 高度标注。Shadow Cut 暗背景
-- 动效要点：三段视频 HARD CUT 快切 + 每枚火箭标注 POP IN + 引线 DRAWS
-- 音效描述：每枚火箭标注弹出配 blip（约 5.6s / 7.1s / 8.6s · volume 0.25）
-- 转场进入：硬切
-- 转场离开：硬切 → Scene 03
-- 素材依赖：narration.wav 5.0–10.0s · 三火箭升空素材 · BGM 0.12 · blip.wav
+- 型別：B-roll · 真實影片快剪 + 標註
+- 元件：真實影片快剪 + aroll.keyword-sticker（標註層）
+- 旁白文案："二十二年前，造出這枚火箭的公司，連讓一枚火箭活著飛上天，都做不到。"
+- 屏顯文案：三枚火箭依次貼標註 "Falcon 1 · 2008 · 21 m" → "Falcon 9 · 2015 · 70 m" → "Starship · 2024 · 121 m"
+- 期待內容：用三枚火箭的尺寸階梯，0.5 秒建立"22 年走了多遠"的體量感
+- 期待效果：航天迷看到三箭並排 + 尺寸標註，直觀感到代際跨度 → 想知道中間這 22 年發生了什麼
+- 畫面描述：三段實拍快剪（Falcon 1 / Falcon 9 / Starship 升空各約 1.5s），或三箭等比並排剪影。每切到一枚，hairline 引線拉出年份 + 高度標註。Shadow Cut 暗背景
+- 動效要點：三段影片 HARD CUT 快切 + 每枚火箭標註 POP IN + 引線 DRAWS
+- 音效描述：每枚火箭標註彈出配 blip（約 5.6s / 7.1s / 8.6s · volume 0.25）
+- 轉場進入：硬切
+- 轉場離開：硬切 → Scene 03
+- 素材依賴：narration.wav 5.0–10.0s · 三火箭升空素材 · BGM 0.12 · blip.wav
 
-### Scene 03 · 10.0s–15.0s · hook · 抛出命题
+### Scene 03 · 10.0s–15.0s · hook · 丟擲命題
 
-- 类型：B-roll · 大字海报
-- 组件：broll-hero.big-type
-- 旁白文案："这 22 年里，SpaceX 其实只做了一件事——把火箭，做成出租车。"
-- 屏显文案：hero 大字 "把火箭做成出租车"，"出租车"三字 accent 色
-- 期待内容：把全片的核心隐喻立成标题，作为后面 6 个节点的标尺
-- 期待效果：航天迷看到"出租车"这个反直觉的比喻会愣一下、好奇 → 这个框架怎么自圆其说
-- 画面描述：Shadow Cut 暗背景 + hero 大字居中 + 左上角 chapter 编号 "01 / 08" + 底栏 tick row + 四角 corner cross
-- 动效要点：大字 SLAMS 入场 + "出租车"一词 PULSES 1 次 + 底栏 tick row WHIPS 横扫
-- 音效描述：大字砸入配一记轻 thump（约 10.2s · volume 0.4）
-- 转场进入：硬切
-- 转场离开：硬切 → Scene 04
-- 素材依赖：narration.wav 10.0–15.0s · BGM 从 0.12 抬到 0.18（叙事段起）
+- 型別：B-roll · 大字海報
+- 元件：broll-hero.big-type
+- 旁白文案："這 22 年裡，SpaceX 其實只做了一件事——把火箭，做成計程車。"
+- 屏顯文案：hero 大字 "把火箭做成計程車"，"計程車"三字 accent 色
+- 期待內容：把全片的核心隱喻立成標題，作為後面 6 個節點的標尺
+- 期待效果：航天迷看到"計程車"這個反直覺的比喻會愣一下、好奇 → 這個框架怎麼自圓其說
+- 畫面描述：Shadow Cut 暗背景 + hero 大字居中 + 左上角 chapter 編號 "01 / 08" + 底欄 tick row + 四角 corner cross
+- 動效要點：大字 SLAMS 入場 + "計程車"一詞 PULSES 1 次 + 底欄 tick row WHIPS 橫掃
+- 音效描述：大字砸入配一記輕 thump（約 10.2s · volume 0.4）
+- 轉場進入：硬切
+- 轉場離開：硬切 → Scene 04
+- 素材依賴：narration.wav 10.0–15.0s · BGM 從 0.12 抬到 0.18（敘事段起）
 
-### Scene 04 · 15.0s–23.0s · 基础 · Falcon 1 第四发
+### Scene 04 · 15.0s–23.0s · 基礎 · Falcon 1 第四發
 
-- 类型：B-roll + A-roll 字幕叠加 + 标注
-- 组件：aroll.subtitle-highlight（主线 + 实拍背景）+ aroll.keyword-sticker（标注层）
-- 旁白文案："2008 年 9 月 28 日，Falcon 1 第四次试飞。前三次，全炸了。公司账上的钱，也烧光了。"
-- 屏显文案：卡拉 OK 逐词高亮全部旁白；画面标注：左上 timestamp "2008.09.28 · Kwajalein"，画面中段弹出 "Flight 4" 贴在火箭旁，"前 3 次 ✗ ✗ ✗" 三个红叉戳记
-- 期待内容：建立 2008 = SpaceX 的"出租车下线那天"——以及它差点没活到那天（前三次失败 + 烧光钱）
-- 期待效果：航天迷听到"前三次全炸了 / 钱烧光了"会一震——数据他们都知道，但被串进"出租车下线"隐喻还是新鲜
-- 画面描述：Falcon 1 第四发真实升空视频（NASA / SpaceX 官方）50% 透明度叠在暗背景 + 卡拉 OK 字幕在下方 14% 区逐词点亮 + "9 分 31 秒""烧光了"两个关键词 marker sweep 高亮。"前 3 次 ✗ ✗ ✗" 戳记在"前三次全炸了"那句旁白时三连弹出
-- 动效要点：字幕 token CASCADE + 关键词 marker sweep + "Flight 4" 标注 POP IN + 三个红叉 STAMPS 逐个砸入
-- 音效描述：三个红叉砸入各配一记闷响（约 19.0s / 19.4s / 19.8s · volume 0.3）+ 标注弹出 blip（约 16.5s · volume 0.25）
-- 转场进入：硬切
-- 转场离开：crossfade（短）→ Scene 05
-- 素材依赖：narration.wav 15.0–23.0s · BGM 0.18 · Falcon 1 第四发视频（NASA / 待搜）· blip.wav · 闷响 SFX
+- 型別：B-roll + A-roll 字幕疊加 + 標註
+- 元件：aroll.subtitle-highlight（主線 + 實拍背景）+ aroll.keyword-sticker（標註層）
+- 旁白文案："2008 年 9 月 28 日，Falcon 1 第四次試飛。前三次，全炸了。公司賬上的錢，也燒光了。"
+- 屏顯文案：卡拉 OK 逐詞高亮全部旁白；畫面標註：左上 timestamp "2008.09.28 · Kwajalein"，畫面中段彈出 "Flight 4" 貼在火箭旁，"前 3 次 ✗ ✗ ✗" 三個紅叉戳記
+- 期待內容：建立 2008 = SpaceX 的"計程車下線那天"——以及它差點沒活到那天（前三次失敗 + 燒光錢）
+- 期待效果：航天迷聽到"前三次全炸了 / 錢燒光了"會一震——資料他們都知道，但被串進"計程車下線"隱喻還是新鮮
+- 畫面描述：Falcon 1 第四發真實升空影片（NASA / SpaceX 官方）50% 透明度疊在暗背景 + 卡拉 OK 字幕在下方 14% 區逐詞點亮 + "9 分 31 秒""燒光了"兩個關鍵詞 marker sweep 高亮。"前 3 次 ✗ ✗ ✗" 戳記在"前三次全炸了"那句旁白時三連彈出
+- 動效要點：字幕 token CASCADE + 關鍵詞 marker sweep + "Flight 4" 標註 POP IN + 三個紅叉 STAMPS 逐個砸入
+- 音效描述：三個紅叉砸入各配一記悶響（約 19.0s / 19.4s / 19.8s · volume 0.3）+ 標註彈出 blip（約 16.5s · volume 0.25）
+- 轉場進入：硬切
+- 轉場離開：crossfade（短）→ Scene 05
+- 素材依賴：narration.wav 15.0–23.0s · BGM 0.18 · Falcon 1 第四發影片（NASA / 待搜）· blip.wav · 悶響 SFX
 
-### Scene 05 · 23.0s–30.0s · 基础 · 入轨那一刻
+### Scene 05 · 23.0s–30.0s · 基礎 · 入軌那一刻
 
-- 类型：B-roll + 标注
-- 组件：真实视频（入轨 / 地球弧线）+ aroll.keyword-sticker（标注层）
-- 旁白文案："9 分 31 秒后，它进了轨道。SpaceX 成为人类第一家、把液体火箭送上天的私营公司。但这，只是出租车下线的那一天。"
-- 屏显文案：画面中央偏上弹出大号计时标注 "T+09:31 · 入轨"；下方小字标注 "首家 私营液体火箭入轨"
-- 期待内容：用一个具体时间码（9 分 31 秒）锚定"入轨成功"这个历史时刻
-- 期待效果：航天迷看到 "T+09:31" 计时标注定格，会有"成了"的释然感 → 再被"只是下线那一天"轻轻一带，期待往下走
-- 画面描述：Falcon 1 二级入轨视角 / 地球弧线实拍 + 暗调。"T+09:31 · 入轨" 计时标注在"9 分 31 秒"那句旁白时 COUNTS UP 滚到 09:31 定格、accent 色。"首家"标注随后淡入
-- 动效要点：计时标注数字 COUNTS UP 翻滚到 09:31 + 定格 PULSES 1 次 + "首家"标注 FADES in
-- 音效描述：计时滚动时一串细密 tick，定格瞬间一记 blip 收束（约 25.5s · volume 0.3）
-- 转场进入：crossfade（短）
-- 转场离开：硬切 → Scene 06
-- 素材依赖：narration.wav 23.0–30.0s · BGM 0.18 · Falcon 1 入轨 / 地球素材 · tick.wav · blip.wav
+- 型別：B-roll + 標註
+- 元件：真實影片（入軌 / 地球弧線）+ aroll.keyword-sticker（標註層）
+- 旁白文案："9 分 31 秒後，它進了軌道。SpaceX 成為人類第一家、把液體火箭送上天的私營公司。但這，只是計程車下線的那一天。"
+- 屏顯文案：畫面中央偏上彈出大號計時標註 "T+09:31 · 入軌"；下方小字標註 "首家 私營液體火箭入軌"
+- 期待內容：用一個具體時間碼（9 分 31 秒）錨定"入軌成功"這個歷史時刻
+- 期待效果：航天迷看到 "T+09:31" 計時標註定格，會有"成了"的釋然感 → 再被"只是下線那一天"輕輕一帶，期待往下走
+- 畫面描述：Falcon 1 二級入軌視角 / 地球弧線實拍 + 暗調。"T+09:31 · 入軌" 計時標註在"9 分 31 秒"那句旁白時 COUNTS UP 滾到 09:31 定格、accent 色。"首家"標註隨後淡入
+- 動效要點：計時標註數字 COUNTS UP 翻滾到 09:31 + 定格 PULSES 1 次 + "首家"標註 FADES in
+- 音效描述：計時滾動時一串細密 tick，定格瞬間一記 blip 收束（約 25.5s · volume 0.3）
+- 轉場進入：crossfade（短）
+- 轉場離開：硬切 → Scene 06
+- 素材依賴：narration.wav 23.0–30.0s · BGM 0.18 · Falcon 1 入軌 / 地球素材 · tick.wav · blip.wav
 
-### Scene 06 · 30.0s–40.0s · 回收 · 七年与 2015 升空
+### Scene 06 · 30.0s–40.0s · 回收 · 七年與 2015 升空
 
-- 类型：B-roll + A-roll 字幕叠加 + 标注
-- 组件：aroll.subtitle-highlight（主线 + 实拍背景）+ aroll.keyword-sticker（标注层）
-- 旁白文案："接下来七年，SpaceX 在做一件所有人都觉得不可能的事——让一级火箭，飞完自己回家。2015 年 12 月 21 日，Falcon 9 把 11 颗 Orbcomm 卫星送上轨道。"
-- 屏显文案：卡拉 OK 字幕；画面标注：左上 timestamp "2015.12.21"，载荷标注 "11 × ORBCOMM" 贴在 Falcon 9 整流罩位置
-- 期待内容：交代 2015 的回收任务背景——具体日期 + 载荷，建立"这次发射要回家"的预期
-- 期待效果：航天迷看到 "11 × ORBCOMM" 标注精确贴在整流罩，感到"制作认真" → 进入回收事件
-- 画面描述：Falcon 9 ORBCOMM-2 升空实拍 50% 透明叠暗背景 + 卡拉 OK 字幕 + "七年""不可能"关键词 marker sweep。"11 × ORBCOMM" 标注用 hairline 引线指向整流罩
-- 动效要点：字幕 CASCADE + 关键词 marker sweep + 载荷标注 POP IN + 引线 DRAWS
-- 音效描述：标注弹出 blip（约 36.5s · volume 0.25）
-- 转场进入：硬切
-- 转场离开：硬切 → Scene 07
-- 素材依赖：narration.wav 30.0–40.0s · BGM 0.18 · Falcon 9 ORBCOMM-2 升空素材（SpaceX Flickr / 待搜）· blip.wav
+- 型別：B-roll + A-roll 字幕疊加 + 標註
+- 元件：aroll.subtitle-highlight（主線 + 實拍背景）+ aroll.keyword-sticker（標註層）
+- 旁白文案："接下來七年，SpaceX 在做一件所有人都覺得不可能的事——讓一級火箭，飛完自己回家。2015 年 12 月 21 日，Falcon 9 把 11 顆 Orbcomm 衛星送上軌道。"
+- 屏顯文案：卡拉 OK 字幕；畫面標註：左上 timestamp "2015.12.21"，載荷標註 "11 × ORBCOMM" 貼在 Falcon 9 整流罩位置
+- 期待內容：交代 2015 的回收任務背景——具體日期 + 載荷，建立"這次發射要回家"的預期
+- 期待效果：航天迷看到 "11 × ORBCOMM" 標註精確貼在整流罩，感到"製作認真" → 進入回收事件
+- 畫面描述：Falcon 9 ORBCOMM-2 升空實拍 50% 透明疊暗背景 + 卡拉 OK 字幕 + "七年""不可能"關鍵詞 marker sweep。"11 × ORBCOMM" 標註用 hairline 引線指向整流罩
+- 動效要點：字幕 CASCADE + 關鍵詞 marker sweep + 載荷標註 POP IN + 引線 DRAWS
+- 音效描述：標註彈出 blip（約 36.5s · volume 0.25）
+- 轉場進入：硬切
+- 轉場離開：硬切 → Scene 07
+- 素材依賴：narration.wav 30.0–40.0s · BGM 0.18 · Falcon 9 ORBCOMM-2 升空素材（SpaceX Flickr / 待搜）· blip.wav
 
 ### Scene 07 · 40.0s–48.0s · 回收 · 落回 Landing Zone 1
 
-- 类型：B-roll · 真实视频主导 + 标注
-- 组件：真实视频（LZ-1 着陆）+ aroll.keyword-sticker（标注层）
-- 旁白文案："然后，一级火箭转过身，稳稳落回了 Landing Zone 1。"
-- 屏显文案：画面标注：下降速度读数随画面递减 "速度 ↓ 320 → 0 km/h"，引线指向地面着陆点的 "Landing Zone 1" 标签，触地瞬间 "首次 陆地回收" 戳记
-- 期待内容：把"火箭自己飞回来落地"这个反常识画面，配速度读数让观众感到它真的在受控减速
-- 期待效果：航天迷看着速度读数一路掉到 0、火箭稳稳坐地，会"哦——原来如此"，反常识被实证
-- 画面描述：Falcon 9 一级返场、姿态调整、点火、坐地于 Landing Zone 1 的真实视频（SpaceX Flickr），近全屏。下降速度读数标注在画面一侧随实拍同步递减；"Landing Zone 1" 标签用引线指向地面着陆台；触地瞬间画面轻微一震 + "首次 陆地回收" 戳记砸入
-- 动效要点：速度读数 COUNTS DOWN 同步实拍 + "Landing Zone 1" 引线 DRAWS + 触地瞬间画面 SHAKES 一下 + "首次陆地回收"戳记 STAMPS in
-- 音效描述：速度读数滚动时细 tick + 触地瞬间一记 thump（约 46.5s · volume 0.5）+ 戳记 blip
-- 转场进入：硬切
-- 转场离开：crossfade（短）→ Scene 08
-- 素材依赖：narration.wav 40.0–48.0s · BGM 0.18 · Falcon 9 LZ-1 着陆视频（SpaceX Flickr / NASA / 待搜）· tick.wav · thump.wav · blip.wav
+- 型別：B-roll · 真實影片主導 + 標註
+- 元件：真實影片（LZ-1 著陸）+ aroll.keyword-sticker（標註層）
+- 旁白文案："然後，一級火箭轉過身，穩穩落回了 Landing Zone 1。"
+- 屏顯文案：畫面標註：下降速度讀數隨畫面遞減 "速度 ↓ 320 → 0 km/h"，引線指向地面著陸點的 "Landing Zone 1" 標籤，觸地瞬間 "首次 陸地回收" 戳記
+- 期待內容：把"火箭自己飛回來落地"這個反常識畫面，配速度讀數讓觀眾感到它真的在受控減速
+- 期待效果：航天迷看著速度讀數一路掉到 0、火箭穩穩坐地，會"哦——原來如此"，反常識被實證
+- 畫面描述：Falcon 9 一級返場、姿態調整、點火、坐地於 Landing Zone 1 的真實影片（SpaceX Flickr），近全屏。下降速度讀數標註在畫面一側隨實拍同步遞減；"Landing Zone 1" 標籤用引線指向地面著陸臺；觸地瞬間畫面輕微一震 + "首次 陸地回收" 戳記砸入
+- 動效要點：速度讀數 COUNTS DOWN 同步實拍 + "Landing Zone 1" 引線 DRAWS + 觸地瞬間畫面 SHAKES 一下 + "首次陸地回收"戳記 STAMPS in
+- 音效描述：速度讀數滾動時細 tick + 觸地瞬間一記 thump（約 46.5s · volume 0.5）+ 戳記 blip
+- 轉場進入：硬切
+- 轉場離開：crossfade（短）→ Scene 08
+- 素材依賴：narration.wav 40.0–48.0s · BGM 0.18 · Falcon 9 LZ-1 著陸影片（SpaceX Flickr / NASA / 待搜）· tick.wav · thump.wav · blip.wav
 
 ### Scene 08 · 48.0s–55.0s · 回收 · Musk 引用
 
-- 类型：B-roll · 引用块
-- 组件：broll-hero.pull-quote
-- 旁白文案："Musk 当场喊了出来——从来没有人，把一枚轨道级火箭，完整地带回来过。"
-- 屏显文案：pull-quote 引用块 "No one has ever brought an orbital class booster back intact." —— Elon Musk, 2015
-- 期待内容：用 Musk 当时的英文原话佐证这一刻的历史分量
-- 期待效果：航天迷大多见过这句原话，引用反而拉近距离、确认"对，这就是当时的反应"
-- 画面描述：暗背景 + serif italic 引用大字（Shadow Cut 主题字体）+ 左侧大装饰引号 + byline "—— Elon Musk, 2015"。画面安静，让文字独自承担
-- 动效要点：pull-quote 整体 FADES in + 引号装饰 SLIDES in 左侧 + Musk 名字 TYPES on
-- 音效描述：无（让引文的视觉冲击单独承担）
-- 转场进入：crossfade（短）
-- 转场离开：硬切 → Scene 09
-- 素材依赖：narration.wav 48.0–55.0s · BGM 0.18
+- 型別：B-roll · 引用塊
+- 元件：broll-hero.pull-quote
+- 旁白文案："Musk 當場喊了出來——從來沒有人，把一枚軌道級火箭，完整地帶回來過。"
+- 屏顯文案：pull-quote 引用塊 "No one has ever brought an orbital class booster back intact." —— Elon Musk, 2015
+- 期待內容：用 Musk 當時的英文原話佐證這一刻的歷史分量
+- 期待效果：航天迷大多見過這句原話，引用反而拉近距離、確認"對，這就是當時的反應"
+- 畫面描述：暗背景 + serif italic 引用大字（Shadow Cut 主題字型）+ 左側大裝飾引號 + byline "—— Elon Musk, 2015"。畫面安靜，讓文字獨自承擔
+- 動效要點：pull-quote 整體 FADES in + 引號裝飾 SLIDES in 左側 + Musk 名字 TYPES on
+- 音效描述：無（讓引文的視覺衝擊單獨承擔）
+- 轉場進入：crossfade（短）
+- 轉場離開：硬切 → Scene 09
+- 素材依賴：narration.wav 48.0–55.0s · BGM 0.18
 
-### Scene 09 · 55.0s–67.0s · 复用 · B1021 翻新再飞
+### Scene 09 · 55.0s–67.0s · 複用 · B1021 翻新再飛
 
-- 类型：B-roll + A-roll 字幕叠加 + 打字机 + 标注
-- 组件：aroll.subtitle-highlight（主线 + 实拍背景）+ aroll.keyword-sticker（标注层）
-- 旁白文案："但回得来，只是上半场。真正的大事，发生在 2017 年 3 月 30 日。助推器 B1021——2016 年它执行过 CRS-8——这一次，它被翻新、加注、重新点火，把 SES-10 送进了轨道。"
-- 屏显文案：卡拉 OK 字幕；约 61s 处打字机打出复用时间线 "B1021 · 2016 CRS-8 ──→ 2017 SES-10"；"B1021" 标注用引线贴在画面里的助推器箭体
-- 期待内容：讲清"同一枚实体火箭跑了两单"——B1021 编号 + 两次任务的时间线
-- 期待效果：航天迷听到 B1021 / CRS-8 这种内部编号会心一笑——行家级细节被这样调用，觉得制作认真
-- 画面描述：Falcon 9 SES-10 升空视频（B1021 复飞）做背景 + 卡拉 OK 字幕。"B1021" 标注 hairline 引线指向箭体下段。约 61s 处画面右下区打字机逐字打出 "B1021 · 2016 CRS-8 ──→ 2017 SES-10"，etch 字号
-- 动效要点：字幕 CASCADE + "B1021" 标注 POP IN + 引线 DRAWS + 时间线 TYPES on（打字机）+ "翻新""再次点火"关键词 marker sweep
-- 音效描述：打字机逐字配细密 tick（约 61.0–63.0s · volume 0.3）+ "B1021" 标注 blip
-- 转场进入：硬切
-- 转场离开：硬切 → Scene 10
-- 素材依赖：narration.wav 55.0–67.0s · BGM 0.18 · Falcon 9 SES-10 视频（SpaceX YouTube / 待搜）· tick.wav · blip.wav
+- 型別：B-roll + A-roll 字幕疊加 + 打字機 + 標註
+- 元件：aroll.subtitle-highlight（主線 + 實拍背景）+ aroll.keyword-sticker（標註層）
+- 旁白文案："但回得來，只是上半場。真正的大事，發生在 2017 年 3 月 30 日。助推器 B1021——2016 年它執行過 CRS-8——這一次，它被翻新、加註、重新點火，把 SES-10 送進了軌道。"
+- 屏顯文案：卡拉 OK 字幕；約 61s 處打字機打出複用時間線 "B1021 · 2016 CRS-8 ──→ 2017 SES-10"；"B1021" 標註用引線貼在畫面裡的助推器箭體
+- 期待內容：講清"同一枚實體火箭跑了兩單"——B1021 編號 + 兩次任務的時間線
+- 期待效果：航天迷聽到 B1021 / CRS-8 這種內部編號會心一笑——行家級細節被這樣呼叫，覺得製作認真
+- 畫面描述：Falcon 9 SES-10 升空影片（B1021 復飛）做背景 + 卡拉 OK 字幕。"B1021" 標註 hairline 引線指向箭體下段。約 61s 處畫面右下區打字機逐字打出 "B1021 · 2016 CRS-8 ──→ 2017 SES-10"，etch 字號
+- 動效要點：字幕 CASCADE + "B1021" 標註 POP IN + 引線 DRAWS + 時間線 TYPES on（打字機）+ "翻新""再次點火"關鍵詞 marker sweep
+- 音效描述：打字機逐字配細密 tick（約 61.0–63.0s · volume 0.3）+ "B1021" 標註 blip
+- 轉場進入：硬切
+- 轉場離開：硬切 → Scene 10
+- 素材依賴：narration.wav 55.0–67.0s · BGM 0.18 · Falcon 9 SES-10 影片（SpaceX YouTube / 待搜）· tick.wav · blip.wav
 
-### Scene 10 · 67.0s–75.0s · 复用 · 同一枚火箭（强调停顿）
+### Scene 10 · 67.0s–75.0s · 複用 · 同一枚火箭（強調停頓）
 
-- 类型：B-roll · 大字强调
-- 组件：broll-hero.big-type
-- 旁白文案："同一枚火箭。跑了第二单。"
-- 屏显文案：hero 大字分两次落 "同一枚火箭" → "第 2 次飞行"，"第 2 次"用 accent 色
-- 期待内容：把"复用"这个全片转折点单独拎出来，用一个强调镜头钉死
-- 期待效果：旁白极短 + 画面留出呼吸，航天迷会停半拍消化"复用真正意味着什么" → 节奏上的一次故意减速
-- 画面描述：Shadow Cut 暗背景 + hero 大字。先落"同一枚火箭"，旁白停顿后"第 2 次飞行"砸入、accent 强调。背景极简，这是一个刻意的强调停顿镜头
-- 动效要点："同一枚火箭" SLIDES in + 停顿 + "第 2 次飞行" SLAMS in + PULSES 1 次
-- 音效描述："第 2 次飞行"砸入配一记 thump（约 71.5s · volume 0.45）
-- 转场进入：硬切
-- 转场离开：crossfade（短）→ Scene 11
-- 素材依赖：narration.wav 67.0–75.0s · BGM 0.18
+- 型別：B-roll · 大字強調
+- 元件：broll-hero.big-type
+- 旁白文案："同一枚火箭。跑了第二單。"
+- 屏顯文案：hero 大字分兩次落 "同一枚火箭" → "第 2 次飛行"，"第 2 次"用 accent 色
+- 期待內容：把"複用"這個全片轉折點單獨拎出來，用一個強調鏡頭釘死
+- 期待效果：旁白極短 + 畫面留出呼吸，航天迷會停半拍消化"複用真正意味著什麼" → 節奏上的一次故意減速
+- 畫面描述：Shadow Cut 暗背景 + hero 大字。先落"同一枚火箭"，旁白停頓後"第 2 次飛行"砸入、accent 強調。背景極簡，這是一個刻意的強調停頓鏡頭
+- 動效要點："同一枚火箭" SLIDES in + 停頓 + "第 2 次飛行" SLAMS in + PULSES 1 次
+- 音效描述："第 2 次飛行"砸入配一記 thump（約 71.5s · volume 0.45）
+- 轉場進入：硬切
+- 轉場離開：crossfade（短）→ Scene 11
+- 素材依賴：narration.wav 67.0–75.0s · BGM 0.18
 
-### Scene 11 · 75.0s–88.0s · 经济 · 一次性火箭与打车类比
+### Scene 11 · 75.0s–88.0s · 經濟 · 一次性火箭與打車類比
 
-- 类型：B-roll · 抽象类比
-- 组件：broll-abstract.analogy
-- 旁白文案："这一发，改写了航天经济学。过去六十年，每一枚火箭都是一次性的。打个比方：你打了辆车，司机把你送到，然后，把整辆车开进河里、炸掉。"
-- 屏显文案：类比图示——左侧"火箭"图标 + 右侧"出租车"图标用等号连起；"开进河里炸掉"时出租车图标坠入水线、爆开
-- 期待内容：用"打车开进河里炸掉"的荒诞类比，让观众瞬间理解"一次性火箭有多浪费"
-- 期待效果：航天迷会笑——这个类比太形象了；笑完立刻 get 到复用的经济意义
-- 画面描述：Shadow Cut 暗背景 + analogy 双栏：左"传统火箭 = 一次性"、右"打车 = 一次性"。讲到"开进河里炸掉"，右侧出租车图标沿弧线坠落、撞水线、accent 色爆开
-- 动效要点：双栏 SLIDES in + 等号 FADES in + 出租车图标 ARCS down + 撞水 BURSTS（accent 色碎裂）
-- 音效描述：出租车坠落配一段下滑音 + 撞水/爆开配一记闷响 pop（约 85.5s · volume 0.45）
-- 转场进入：crossfade（短）
-- 转场离开：硬切 → Scene 12
-- 素材依赖：narration.wav 75.0–88.0s · BGM 0.18
+- 型別：B-roll · 抽象類比
+- 元件：broll-abstract.analogy
+- 旁白文案："這一發，改寫了航天經濟學。過去六十年，每一枚火箭都是一次性的。打個比方：你打了輛車，司機把你送到，然後，把整輛車開進河裡、炸掉。"
+- 屏顯文案：類比圖示——左側"火箭"圖示 + 右側"計程車"圖示用等號連起；"開進河裡炸掉"時計程車圖示墜入水線、爆開
+- 期待內容：用"打車開進河裡炸掉"的荒誕類比，讓觀眾瞬間理解"一次性火箭有多浪費"
+- 期待效果：航天迷會笑——這個類比太形象了；笑完立刻 get 到複用的經濟意義
+- 畫面描述：Shadow Cut 暗背景 + analogy 雙欄：左"傳統火箭 = 一次性"、右"打車 = 一次性"。講到"開進河裡炸掉"，右側計程車圖示沿弧線墜落、撞水線、accent 色爆開
+- 動效要點：雙欄 SLIDES in + 等號 FADES in + 計程車圖示 ARCS down + 撞水 BURSTS（accent 色碎裂）
+- 音效描述：計程車墜落配一段下滑音 + 撞水/爆開配一記悶響 pop（約 85.5s · volume 0.45）
+- 轉場進入：crossfade（短）
+- 轉場離開：硬切 → Scene 12
+- 素材依賴：narration.wav 75.0–88.0s · BGM 0.18
 
-### Scene 12 · 88.0s–100.0s · 经济 · 数据揭示
+### Scene 12 · 88.0s–100.0s · 經濟 · 資料揭示
 
-- 类型：B-roll · 数据驱动
-- 组件：broll-charts.bar-chart
-- 旁白文案："复用之后，Falcon 9 的发射成本，砍掉了一大半。今天的 SpaceX，一年发射一百多次，占了全球商业发射的大半。"
-- 屏显文案：bar-chart——左组对比柱"传统火箭 · 一次性"vs"Falcon 9 · 复用"成本（后者矮一半）；右组柱"SpaceX 年度发射数 2010 → 2024"，从 2 涨到 100+；右下角小字数据来源 "SpaceX official launch records · 2010–2024"
-- 期待内容：用真实数据柱状图把"复用 = 经济学颠覆"实证落地
-- 期待效果：航天迷看到成本柱砍半 + 发射数飙到 100+，产生"这数字真的疯了"的震撼
-- 画面描述：Shadow Cut 暗背景 + bar-chart。左组成本对比柱（复用柱矮一半、accent 柱顶），右组年度发射数柱递增。"100+" 这个终点数字最大、accent 强调
-- 动效要点：bars GROW UP 入场 + 数字 COUNTS UP 滚动 + "100+" PULSES 1 次
-- 音效描述：每根柱跳出配细 tick + "100+" 定格配一记 pop（约 96.5s · volume 0.5）
-- 转场进入：硬切
-- 转场离开：硬切 → Scene 13（猛切到 Mechazilla 实拍，视觉反差最大化）
-- 素材依赖：narration.wav 88.0–100.0s · BGM 0.18 · 数据 inline · tick.wav · pop.wav
+- 型別：B-roll · 資料驅動
+- 元件：broll-charts.bar-chart
+- 旁白文案："複用之後，Falcon 9 的發射成本，砍掉了一大半。今天的 SpaceX，一年發射一百多次，佔了全球商業發射的大半。"
+- 屏顯文案：bar-chart——左組對比柱"傳統火箭 · 一次性"vs"Falcon 9 · 複用"成本（後者矮一半）；右組柱"SpaceX 年度發射數 2010 → 2024"，從 2 漲到 100+；右下角小字資料來源 "SpaceX official launch records · 2010–2024"
+- 期待內容：用真實資料柱狀圖把"複用 = 經濟學顛覆"實證落地
+- 期待效果：航天迷看到成本柱砍半 + 發射數飆到 100+，產生"這數字真的瘋了"的震撼
+- 畫面描述：Shadow Cut 暗背景 + bar-chart。左組成本對比柱（複用柱矮一半、accent 柱頂），右組年度發射數柱遞增。"100+" 這個終點數字最大、accent 強調
+- 動效要點：bars GROW UP 入場 + 數字 COUNTS UP 滾動 + "100+" PULSES 1 次
+- 音效描述：每根柱跳出配細 tick + "100+" 定格配一記 pop（約 96.5s · volume 0.5）
+- 轉場進入：硬切
+- 轉場離開：硬切 → Scene 13（猛切到 Mechazilla 實拍，視覺反差最大化）
+- 素材依賴：narration.wav 88.0–100.0s · BGM 0.18 · 資料 inline · tick.wav · pop.wav
 
-### Scene 13 · 100.0s–108.0s · 高潮 · 不止于降落
+### Scene 13 · 100.0s–108.0s · 高潮 · 不止於降落
 
-- 类型：B-roll + A-roll 字幕叠加 + 标注
-- 组件：aroll.subtitle-highlight（主线 + 实拍背景）+ aroll.keyword-sticker（标注层）
-- 旁白文案："但 Musk 不满足于'飞完、再降下来'。他要的是——飞完，直接接住。2024 年 10 月 13 日，Starship 第五次试飞。"
-- 屏显文案：卡拉 OK 字幕；"直接接住"四字 marker sweep 重扫；左上 timestamp "2024.10.13 · Starship IFT-5"
-- 期待内容：把高潮段的命题立起来——"降落"还不够，目标是"接住"
-- 期待效果：航天迷意识到下面要讲 Mechazilla 了，肾上腺素开始上来
-- 画面描述：Starship IFT-5 点火升空实拍近全屏 + 卡拉 OK 字幕。"直接接住"被 marker sweep 用力扫一道 accent。画面比叙事段更亮、更满
-- 动效要点：字幕 CASCADE + "直接接住" marker sweep（比平时更快更重）+ timestamp FADES in
-- 音效描述：BGM 在此处开始缓慢抬升（0.18 → 0.22）+ 一记低频 boom 垫底（约 100.2s · volume 0.4）
-- 转场进入：硬切（从数据柱猛切到火焰升空）
-- 转场离开：硬切 → Scene 14
-- 素材依赖：narration.wav 100.0–108.0s · BGM 0.18→0.22 · Starship IFT-5 升空片段 · boom.wav
+- 型別：B-roll + A-roll 字幕疊加 + 標註
+- 元件：aroll.subtitle-highlight（主線 + 實拍背景）+ aroll.keyword-sticker（標註層）
+- 旁白文案："但 Musk 不滿足於'飛完、再降下來'。他要的是——飛完，直接接住。2024 年 10 月 13 日，Starship 第五次試飛。"
+- 屏顯文案：卡拉 OK 字幕；"直接接住"四字 marker sweep 重掃；左上 timestamp "2024.10.13 · Starship IFT-5"
+- 期待內容：把高潮段的命題立起來——"降落"還不夠，目標是"接住"
+- 期待效果：航天迷意識到下面要講 Mechazilla 了，腎上腺素開始上來
+- 畫面描述：Starship IFT-5 點火升空實拍近全屏 + 卡拉 OK 字幕。"直接接住"被 marker sweep 用力掃一道 accent。畫面比敘事段更亮、更滿
+- 動效要點：字幕 CASCADE + "直接接住" marker sweep（比平時更快更重）+ timestamp FADES in
+- 音效描述：BGM 在此處開始緩慢抬升（0.18 → 0.22）+ 一記低頻 boom 墊底（約 100.2s · volume 0.4）
+- 轉場進入：硬切（從資料柱猛切到火焰升空）
+- 轉場離開：硬切 → Scene 14
+- 素材依賴：narration.wav 100.0–108.0s · BGM 0.18→0.22 · Starship IFT-5 升空片段 · boom.wav
 
-### Scene 14 · 108.0s–117.0s · 高潮 · Super Heavy 返场
+### Scene 14 · 108.0s–117.0s · 高潮 · Super Heavy 返場
 
-- 类型：B-roll · 真实视频主导 + 标注
-- 组件：真实视频（Super Heavy 返回）+ aroll.keyword-sticker（标注层）
-- 旁白文案："Super Heavy 升空、绕地、然后掉头，朝着 Starbase 的发射塔飞回来。注意——它没有落地架。"
-- 屏显文案：画面标注：高度读数 "高度 ↓"、速度读数同步递减；"注意——它没有落地架"时，引线指向助推器底部本该有落地架的位置，弹出标注 "无落地架"
-- 期待内容：建立"它在朝塔飞回来"的空间关系，并用"无落地架"标注埋下高潮的钩子——它必须被接住，没有别的退路
-- 期待效果：航天迷看到"无落地架"引线指向空荡荡的箭体底部，意识到"那它怎么落？" → 屏息
-- 画面描述：Super Heavy 返场实拍——掉头、再入、栅格翼调姿、朝塔逼近，近全屏。高度 / 速度读数标注在画面一侧同步递减。讲到"没有落地架"，hairline 引线从箭体底部拉出 "无落地架" 标注，accent 色
-- 动效要点：高度 / 速度读数 COUNTS DOWN 同步实拍 + "无落地架"引线 DRAWS（慢、强调）+ 标注 POP IN
-- 音效描述：读数滚动细 tick + "无落地架"标注弹出配一记略沉的 blip（约 114.5s · volume 0.3）
-- 转场进入：硬切
-- 转场离开：硬切 → Scene 15
-- 素材依赖：narration.wav 108.0–117.0s · BGM 0.22 · Starship IFT-5 Super Heavy 返场片段 · tick.wav · blip.wav
+- 型別：B-roll · 真實影片主導 + 標註
+- 元件：真實影片（Super Heavy 返回）+ aroll.keyword-sticker（標註層）
+- 旁白文案："Super Heavy 升空、繞地、然後掉頭，朝著 Starbase 的發射塔飛回來。注意——它沒有落地架。"
+- 屏顯文案：畫面標註：高度讀數 "高度 ↓"、速度讀數同步遞減；"注意——它沒有落地架"時，引線指向助推器底部本該有落地架的位置，彈出標註 "無落地架"
+- 期待內容：建立"它在朝塔飛回來"的空間關係，並用"無落地架"標註埋下高潮的鉤子——它必須被接住，沒有別的退路
+- 期待效果：航天迷看到"無落地架"引線指向空蕩蕩的箭體底部，意識到"那它怎麼落？" → 屏息
+- 畫面描述：Super Heavy 返場實拍——掉頭、再入、柵格翼調姿、朝塔逼近，近全屏。高度 / 速度讀數標註在畫面一側同步遞減。講到"沒有落地架"，hairline 引線從箭體底部拉出 "無落地架" 標註，accent 色
+- 動效要點：高度 / 速度讀數 COUNTS DOWN 同步實拍 + "無落地架"引線 DRAWS（慢、強調）+ 標註 POP IN
+- 音效描述：讀數滾動細 tick + "無落地架"標註彈出配一記略沉的 blip（約 114.5s · volume 0.3）
+- 轉場進入：硬切
+- 轉場離開：硬切 → Scene 15
+- 素材依賴：narration.wav 108.0–117.0s · BGM 0.22 · Starship IFT-5 Super Heavy 返場片段 · tick.wav · blip.wav
 
-### Scene 15 · 117.0s–124.0s · 高潮 · 悬停七秒（留白）
+### Scene 15 · 117.0s–124.0s · 高潮 · 懸停七秒（留白）
 
-- 类型：B-roll · 真实视频主导 + 标注（刻意留白镜头）
-- 组件：真实视频（悬停）+ aroll.keyword-sticker（标注层）
-- 旁白文案："悬停。七秒。"
-- 屏显文案：画面中央偏下一个极简悬停计时器，从 "01" 跳到 "07"，每秒一跳，accent 色
-- 期待内容：把全片张力推到顶点——靠"几乎抽空旁白 + 一个滴答走字的计时器"制造屏息感
-- 期待效果：旁白只剩四个字，画面安静，航天迷会跟着计时器一秒一秒屏住呼吸 → 这是全片情绪的最高悬点
-- 画面描述：Super Heavy 悬停于塔旁的实拍，镜头几乎不动。画面中央偏下悬停计时器 "01…07" 每秒一跳。除计时器外无其他标注，画面刻意干净、安静。这是一个故意放慢、留白的镜头
-- 动效要点：计时器数字每秒 TICKS 一跳 + 助推器在画面里极轻微地浮动，其余一切静止
-- 音效描述：BGM 在此 bump up 到 0.32；旁白说完"七秒"后抽空；只剩计时器每跳一次配一记清脆 tick（117–124s 共 7 记 · volume 0.35）
-- 转场进入：硬切
-- 转场离开：硬切 → Scene 16
-- 素材依赖：narration.wav 117.0–124.0s（仅前段有旁白）· BGM 0.22→0.32 · Starship IFT-5 悬停片段 · tick.wav
+- 型別：B-roll · 真實影片主導 + 標註（刻意留白鏡頭）
+- 元件：真實影片（懸停）+ aroll.keyword-sticker（標註層）
+- 旁白文案："懸停。七秒。"
+- 屏顯文案：畫面中央偏下一個極簡懸停計時器，從 "01" 跳到 "07"，每秒一跳，accent 色
+- 期待內容：把全片張力推到頂點——靠"幾乎抽空旁白 + 一個滴答走字的計時器"製造屏息感
+- 期待效果：旁白只剩四個字，畫面安靜，航天迷會跟著計時器一秒一秒屏住呼吸 → 這是全片情緒的最高懸點
+- 畫面描述：Super Heavy 懸停於塔旁的實拍，鏡頭幾乎不動。畫面中央偏下懸停計時器 "01…07" 每秒一跳。除計時器外無其他標註，畫面刻意乾淨、安靜。這是一個故意放慢、留白的鏡頭
+- 動效要點：計時器數字每秒 TICKS 一跳 + 助推器在畫面裡極輕微地浮動，其餘一切靜止
+- 音效描述：BGM 在此 bump up 到 0.32；旁白說完"七秒"後抽空；只剩計時器每跳一次配一記清脆 tick（117–124s 共 7 記 · volume 0.35）
+- 轉場進入：硬切
+- 轉場離開：硬切 → Scene 16
+- 素材依賴：narration.wav 117.0–124.0s（僅前段有旁白）· BGM 0.22→0.32 · Starship IFT-5 懸停片段 · tick.wav
 
-### Scene 16 · 124.0s–130.0s · 高潮 · 筷子臂合拢（重击 + 静止）
+### Scene 16 · 124.0s–130.0s · 高潮 · 筷子臂合攏（重擊 + 靜止）
 
-- 类型：B-roll · 真实视频主导 + 标注
-- 组件：真实视频（筷子臂合拢 + 静止）+ aroll.keyword-sticker（标注层）
-- 旁白文案："塔上的两只机械臂——合上了。"
-- 屏显文案：合拢瞬间画面中央一记 "接住" 戳记砸入；静止段画面一角安静浮出 "Super Heavy · 已接住"
-- 期待内容：兑现全片所有铺垫——筷子臂合拢、接住助推器，"出租车自己开回站台"的隐喻在此落地
-- 期待效果：航天迷虽然看过无数遍，但配合前 15 镜的铺垫 + 悬停的屏息，这一下"接住"会有顿悟级的情绪释放
-- 画面描述：筷子臂水平滑移、合拢、夹住 Super Heavy 的实拍，慢镜 0.7x。合拢瞬间 "接住" 戳记 accent 色砸在画面中央。之后镜头静止 2s，停在被夹住的助推器上，"Super Heavy · 已接住" 标注安静浮出
-- 动效要点：实拍慢镜驱动 + "接住"戳记 SLAMS in（合拢那一帧）+ 静止段"已接住"标注 FADES in
-- 音效描述：合拢瞬间一记低频 thump + 紧接 0.3s 全静音（约 127.0s · volume 0.7）；静音后 BGM 轻轻回落到 0.18
-- 转场进入：硬切
-- 转场离开：硬切 → Scene 17
-- 素材依赖：narration.wav 124.0–130.0s · BGM 0.32→静音→0.18 · Starship IFT-5 合拢 + 静止片段 · thump.wav
+- 型別：B-roll · 真實影片主導 + 標註
+- 元件：真實影片（筷子臂合攏 + 靜止）+ aroll.keyword-sticker（標註層）
+- 旁白文案："塔上的兩隻機械臂——合上了。"
+- 屏顯文案：合攏瞬間畫面中央一記 "接住" 戳記砸入；靜止段畫面一角安靜浮出 "Super Heavy · 已接住"
+- 期待內容：兌現全片所有鋪墊——筷子臂合攏、接住助推器，"計程車自己開回站臺"的隱喻在此落地
+- 期待效果：航天迷雖然看過無數遍，但配合前 15 鏡的鋪墊 + 懸停的屏息，這一下"接住"會有頓悟級的情緒釋放
+- 畫面描述：筷子臂水平滑移、合攏、夾住 Super Heavy 的實拍，慢鏡 0.7x。合攏瞬間 "接住" 戳記 accent 色砸在畫面中央。之後鏡頭靜止 2s，停在被夾住的助推器上，"Super Heavy · 已接住" 標註安靜浮出
+- 動效要點：實拍慢鏡驅動 + "接住"戳記 SLAMS in（合攏那一幀）+ 靜止段"已接住"標註 FADES in
+- 音效描述：合攏瞬間一記低頻 thump + 緊接 0.3s 全靜音（約 127.0s · volume 0.7）；靜音後 BGM 輕輕回落到 0.18
+- 轉場進入：硬切
+- 轉場離開：硬切 → Scene 17
+- 素材依賴：narration.wav 124.0–130.0s · BGM 0.32→靜音→0.18 · Starship IFT-5 合攏 + 靜止片段 · thump.wav
 
-### Scene 17 · 130.0s–145.0s · 范式 · 为什么不要落地架
+### Scene 17 · 130.0s–145.0s · 正規化 · 為什麼不要落地架
 
-- 类型：B-roll · 抽象对照 + 标注
-- 组件：broll-abstract.versus + aroll.keyword-sticker（标注层）
-- 旁白文案："为什么不要落地架？带轮子的，才叫车；不带的，就只是火箭。Musk 要的从来不是一枚可回收的火箭——他要的，是一台能像飞机那样、加油就能再飞的机器。"
-- 屏显文案：versus 卡前半——左卡"可回收的火箭"，右卡"加油就能再飞的机器"；"带轮子的才叫车"时弹出对照标注
-- 期待内容：把高潮的视觉震撼，翻译成一个观念——Musk 追求的不是回收，是"航班级的复飞"
-- 期待效果：航天迷会"对，我之前没这么想过" → 概念被刷新
-- 画面描述：Shadow Cut 暗背景 + versus 对照卡。左卡灰阶"可回收的火箭"，右卡 accent 强调"加油就能再飞的机器"。中间 serif italic "vs"。"带轮子的才叫车"配一个轻量图示标注
-- 动效要点：left card SLIDES in 左 + right card SLIDES in 右 + "vs" FADES in + 右卡 PULSES 1 次
-- 音效描述：标注弹出 blip（约 134.0s · volume 0.25）
-- 转场进入：硬切
-- 转场离开：硬切 → Scene 18
-- 素材依赖：narration.wav 130.0–145.0s · BGM 0.18
+- 型別：B-roll · 抽象對照 + 標註
+- 元件：broll-abstract.versus + aroll.keyword-sticker（標註層）
+- 旁白文案："為什麼不要落地架？帶輪子的，才叫車；不帶的，就只是火箭。Musk 要的從來不是一枚可回收的火箭——他要的，是一臺能像飛機那樣、加油就能再飛的機器。"
+- 屏顯文案：versus 卡前半——左卡"可回收的火箭"，右卡"加油就能再飛的機器"；"帶輪子的才叫車"時彈出對照標註
+- 期待內容：把高潮的視覺震撼，翻譯成一個觀念——Musk 追求的不是回收，是"航班級的復飛"
+- 期待效果：航天迷會"對，我之前沒這麼想過" → 概念被重新整理
+- 畫面描述：Shadow Cut 暗背景 + versus 對照卡。左卡灰階"可回收的火箭"，右卡 accent 強調"加油就能再飛的機器"。中間 serif italic "vs"。"帶輪子的才叫車"配一個輕量圖示標註
+- 動效要點：left card SLIDES in 左 + right card SLIDES in 右 + "vs" FADES in + 右卡 PULSES 1 次
+- 音效描述：標註彈出 blip（約 134.0s · volume 0.25）
+- 轉場進入：硬切
+- 轉場離開：硬切 → Scene 18
+- 素材依賴：narration.wav 130.0–145.0s · BGM 0.18
 
-### Scene 18 · 145.0s–160.0s · 范式 · 两个范式
+### Scene 18 · 145.0s–160.0s · 正規化 · 兩個正規化
 
-- 类型：B-roll · 抽象对照
-- 组件：broll-abstract.versus
-- 旁白文案："Falcon 9，是出租车，跑了两单。Starship，是出租车，自己开回了站台。这是两个完全不同的范式。"
-- 屏显文案：versus 卡完成态——左卡 "Falcon 9" + 副释"出租车跑两单"（灰阶），右卡 "Starship" + 副释"自己开回站台"（accent 强调），中间"vs"
-- 期待内容：用 versus 组件把"Falcon 9 与 Starship 是两个范式而非迭代"一眼讲清
-- 期待效果：航天迷意识到 Starship 不是 Falcon 的升级版，是另一种东西 → 概念被升级，呼应 hook 的"出租车"框架闭环
-- 画面描述：承接 Scene 17 的 versus 卡，左右卡填入 Falcon 9 / Starship 的最终副释。左卡灰阶、右卡 accent。卡片 hairline 描边，呼应主题装饰
-- 动效要点：两卡副释 TYPES on + Starship 卡 PULSES 1 次强调
-- 音效描述：无（让对比视觉单独承担）
-- 转场进入：crossfade（短）
-- 转场离开：crossfade（短）→ Scene 19
-- 素材依赖：narration.wav 145.0–160.0s · BGM 0.18
+- 型別：B-roll · 抽象對照
+- 元件：broll-abstract.versus
+- 旁白文案："Falcon 9，是計程車，跑了兩單。Starship，是計程車，自己開回了站臺。這是兩個完全不同的正規化。"
+- 屏顯文案：versus 卡完成態——左卡 "Falcon 9" + 副釋"計程車跑兩單"（灰階），右卡 "Starship" + 副釋"自己開回站臺"（accent 強調），中間"vs"
+- 期待內容：用 versus 元件把"Falcon 9 與 Starship 是兩個正規化而非迭代"一眼講清
+- 期待效果：航天迷意識到 Starship 不是 Falcon 的升級版，是另一種東西 → 概念被升級，呼應 hook 的"計程車"框架閉環
+- 畫面描述：承接 Scene 17 的 versus 卡，左右卡填入 Falcon 9 / Starship 的最終副釋。左卡灰階、右卡 accent。卡片 hairline 描邊，呼應主題裝飾
+- 動效要點：兩卡副釋 TYPES on + Starship 卡 PULSES 1 次強調
+- 音效描述：無（讓對比視覺單獨承擔）
+- 轉場進入：crossfade（短）
+- 轉場離開：crossfade（短）→ Scene 19
+- 素材依賴：narration.wav 145.0–160.0s · BGM 0.18
 
-### Scene 19 · 160.0s–172.0s · 收尾 · 22 年时间轴
+### Scene 19 · 160.0s–172.0s · 收尾 · 22 年時間軸
 
-- 类型：B-roll · 真实视频快剪 + 标注
-- 组件：真实视频快剪 + aroll.keyword-sticker（标注层）
-- 旁白文案："2002 到 2024，二十二年。从一枚连入轨都困难的小火箭，到一根能在空中接住助推器的塔。"
-- 屏显文案：画面下方一条时间轴 "2002 ●········● 2024"，4 个节点（2008 / 2015 / 2017 / 2024）随旁白逐个点亮并弹出小标注
-- 期待内容：把全片 4 个节点收拢成一条 22 年时间轴，形成结构性记忆锚点
-- 期待效果：航天迷看到时间轴 4 点亮起，会"嗯，这视频确实贯穿了这条主线" → 结构感带来满足
-- 画面描述：4 个节点的代表画面快剪（Falcon 1 / LZ-1 着陆 / SES-10 / Mechazilla 各约 2.5s）半透明叠暗背景 + 画面下方时间轴随旁白点亮节点，每个节点弹出年份小标注
-- 动效要点：4 段快剪 CROSSFADE 之间软切 + 时间轴节点从左到右逐个 LIGHTS UP + 年份标注 POP IN
-- 音效描述：每个节点点亮配一记 blip（约 162 / 165 / 168 / 171s · volume 0.25）
-- 转场进入：crossfade（短）
-- 转场离开：crossfade（短）→ Scene 20
-- 素材依赖：narration.wav 160.0–172.0s · BGM 0.18 · 4 节点代表素材 · blip.wav
+- 型別：B-roll · 真實影片快剪 + 標註
+- 元件：真實影片快剪 + aroll.keyword-sticker（標註層）
+- 旁白文案："2002 到 2024，二十二年。從一枚連入軌都困難的小火箭，到一根能在空中接住助推器的塔。"
+- 屏顯文案：畫面下方一條時間軸 "2002 ●········● 2024"，4 個節點（2008 / 2015 / 2017 / 2024）隨旁白逐個點亮並彈出小標註
+- 期待內容：把全片 4 個節點收攏成一條 22 年時間軸，形成結構性記憶錨點
+- 期待效果：航天迷看到時間軸 4 點亮起，會"嗯，這影片確實貫穿了這條主線" → 結構感帶來滿足
+- 畫面描述：4 個節點的代表畫面快剪（Falcon 1 / LZ-1 著陸 / SES-10 / Mechazilla 各約 2.5s）半透明疊暗背景 + 畫面下方時間軸隨旁白點亮節點，每個節點彈出年份小標註
+- 動效要點：4 段快剪 CROSSFADE 之間軟切 + 時間軸節點從左到右逐個 LIGHTS UP + 年份標註 POP IN
+- 音效描述：每個節點點亮配一記 blip（約 162 / 165 / 168 / 171s · volume 0.25）
+- 轉場進入：crossfade（短）
+- 轉場離開：crossfade（短）→ Scene 20
+- 素材依賴：narration.wav 160.0–172.0s · BGM 0.18 · 4 節點代表素材 · blip.wav
 
-### Scene 20 · 172.0s–180.0s · 收尾 · 大字呼应
+### Scene 20 · 172.0s–180.0s · 收尾 · 大字呼應
 
-- 类型：B-roll · 大字海报
-- 组件：broll-hero.big-type（呼应 Scene 03）
-- 旁白文案："SpaceX 没有发明火箭。它只是——把火箭，做成了出租车。"
-- 屏显文案：hero 大字 "把火箭做成出租车"，这次"出租车"三字最大、占主导；上方时间轴 "2002 ········· 2024"（22 个 dot）；底部小字 #SpaceX
-- 期待内容：用与 hook 呼应的大字 + 22 年 dot 时间轴封口，把核心信息钉成可截图的一句话
-- 期待效果：航天迷看到首尾呼应的大字，形成截图欲 / 转发欲，记住"把火箭做成出租车"
-- 画面描述：Shadow Cut 暗背景 + "把火箭做成出租车"大字居中、"出租车"accent 强调 + 上方 22 个 dot 时间轴 + 底部 #SpaceX 小字 + 最后 2s 整体 fade-out 到黑（全片唯一允许的 exit 动画）
-- 动效要点：hero 大字 SLAMS in + accent 词 PULSES 1 次 + 22 个 dot 从左到右 CASCADE 点亮 + 最后 2s 整体 FADE OUT 到黑
-- 音效描述：BGM 在最后 3s fade-out 到 0
-- 转场进入：crossfade（短）
-- 转场离开：fade-out 到黑（本片唯一 exit 动画，合规）
-- 素材依赖：narration.wav 172.0–179.0s · BGM 0.18 → 0 fade out 在最后 3s
+- 型別：B-roll · 大字海報
+- 元件：broll-hero.big-type（呼應 Scene 03）
+- 旁白文案："SpaceX 沒有發明火箭。它只是——把火箭，做成了計程車。"
+- 屏顯文案：hero 大字 "把火箭做成計程車"，這次"計程車"三字最大、佔主導；上方時間軸 "2002 ········· 2024"（22 個 dot）；底部小字 #SpaceX
+- 期待內容：用與 hook 呼應的大字 + 22 年 dot 時間軸封口，把核心資訊釘成可截圖的一句話
+- 期待效果：航天迷看到首尾呼應的大字，形成截圖欲 / 轉發欲，記住"把火箭做成計程車"
+- 畫面描述：Shadow Cut 暗背景 + "把火箭做成計程車"大字居中、"計程車"accent 強調 + 上方 22 個 dot 時間軸 + 底部 #SpaceX 小字 + 最後 2s 整體 fade-out 到黑（全片唯一允許的 exit 動畫）
+- 動效要點：hero 大字 SLAMS in + accent 詞 PULSES 1 次 + 22 個 dot 從左到右 CASCADE 點亮 + 最後 2s 整體 FADE OUT 到黑
+- 音效描述：BGM 在最後 3s fade-out 到 0
+- 轉場進入：crossfade（短）
+- 轉場離開：fade-out 到黑（本片唯一 exit 動畫，合規）
+- 素材依賴：narration.wav 172.0–179.0s · BGM 0.18 → 0 fade out 在最後 3s
 
 
-## 7. 音频时间轴
+## 7. 音訊時間軸
 
-- 旁白（narration.wav）：0.0–179.0s，用 TTS 生成（男声 / 沉稳 / 纪录片旁白感 / 1.0x）。注意两处刻意留白——Scene 15 悬停段（约 119–124s）旁白说完"七秒"后抽空，Scene 16 合拢瞬间（约 127s）留 0.3s 全静音。旁白节奏要配合视觉，不要匀速念到底
-- 背景音乐（Minimal Tech Ambient · Pixabay，氛围性铺底，act 级动态）：
-  - 0.0–3.0s：fade-in 到 volume 0.12（hook 段刻意压低，让冷开场的实拍和 boom 突出）
-  - 3.0–15.0s：维持 0.12
-  - 15.0–100.0s：抬到 0.18，叙事段平稳铺底
-  - 100.0–117.0s：缓慢抬升 0.18 → 0.22（进入高潮）
-  - 117.0–124.0s：bump up 到 0.32（悬停段，配合旁白抽空，音乐接管张力）
-  - 约 127.0s：合拢瞬间留 0.3s 全静音
+- 旁白（narration.wav）：0.0–179.0s，用 TTS 生成（男聲 / 沉穩 / 紀錄片旁白感 / 1.0x）。注意兩處刻意留白——Scene 15 懸停段（約 119–124s）旁白說完"七秒"後抽空，Scene 16 合攏瞬間（約 127s）留 0.3s 全靜音。旁白節奏要配合視覺，不要勻速唸到底
+- 背景音樂（Minimal Tech Ambient · Pixabay，氛圍性鋪底，act 級動態）：
+  - 0.0–3.0s：fade-in 到 volume 0.12（hook 段刻意壓低，讓冷開場的實拍和 boom 突出）
+  - 3.0–15.0s：維持 0.12
+  - 15.0–100.0s：抬到 0.18，敘事段平穩鋪底
+  - 100.0–117.0s：緩慢抬升 0.18 → 0.22（進入高潮）
+  - 117.0–124.0s：bump up 到 0.32（懸停段，配合旁白抽空，音樂接管張力）
+  - 約 127.0s：合攏瞬間留 0.3s 全靜音
   - 127.0–160.0s：回落到 0.18
-  - 160.0–177.0s：维持 0.18
+  - 160.0–177.0s：維持 0.18
   - 177.0–180.0s：fade-out 到 0
 - 音效（SFX）：
-  - blip.wav（标注弹出音，全片复用，约 14 处）· 每次画面标注 POP IN 时触发，见各 Scene 音效描述 · volume 0.25–0.30
-  - tick.wav（读数 / 计时 / 打字滚动音，全片复用）· 见 Scene 05 / 07 / 09 / 12 / 14 / 15 音效描述 · volume 0.30–0.35
-  - 0.5s · boom.wav（Scene 01 冷开场实拍进入）· volume 0.5
-  - 19.0 / 19.4 / 19.8s · 闷响 ×3（Scene 04 "前 3 次"红叉三连砸入）· volume 0.3
-  - 46.5s · thump.wav（Scene 07 Falcon 9 触地）· volume 0.5
-  - 71.5s · thump.wav（Scene 10 "第 2 次飞行"大字砸入）· volume 0.45
-  - 85.5s · pop.wav（Scene 11 出租车撞水爆开）· volume 0.45
-  - 96.5s · pop.wav（Scene 12 数据"100+"定格）· volume 0.5
-  - 100.2s · boom.wav（Scene 13 高潮段起，低频垫底）· volume 0.4
-  - 127.0s · thump.wav（Scene 16 筷子臂合拢，后接 0.3s 全静音）· volume 0.7
+  - blip.wav（標註彈出音，全片複用，約 14 處）· 每次畫面標註 POP IN 時觸發，見各 Scene 音效描述 · volume 0.25–0.30
+  - tick.wav（讀數 / 計時 / 打字滾動音，全片複用）· 見 Scene 05 / 07 / 09 / 12 / 14 / 15 音效描述 · volume 0.30–0.35
+  - 0.5s · boom.wav（Scene 01 冷開場實拍進入）· volume 0.5
+  - 19.0 / 19.4 / 19.8s · 悶響 ×3（Scene 04 "前 3 次"紅叉三連砸入）· volume 0.3
+  - 46.5s · thump.wav（Scene 07 Falcon 9 觸地）· volume 0.5
+  - 71.5s · thump.wav（Scene 10 "第 2 次飛行"大字砸入）· volume 0.45
+  - 85.5s · pop.wav（Scene 11 計程車撞水爆開）· volume 0.45
+  - 96.5s · pop.wav（Scene 12 資料"100+"定格）· volume 0.5
+  - 100.2s · boom.wav（Scene 13 高潮段起，低頻墊底）· volume 0.4
+  - 127.0s · thump.wav（Scene 16 筷子臂合攏，後接 0.3s 全靜音）· volume 0.7
 
 
-## 8. 参考与反例
+## 8. 參考與反例
 
-- 正向参考：
-  - Johnny Harris（YouTube）——9 分像其"真实素材 + 画面标注层 + 引线指向具体位置"的信息增层做法。1 分不一样：标注更克制，不做成满屏 HUD，每次同屏 ≤ 3 个
-  - Kurzgesagt – In a Nutshell（YouTube）——9 分像其"节奏密度 + 信息凝练 + 一个核心隐喻贯穿全片"。1 分不一样：不用 Kurzgesagt 的高饱和插画风，改用真实 NASA / SpaceX 视频素材
-  - Wendover Productions（YouTube）——9 分像其"冷静纪录片旁白 + 数据驱动"。1 分不一样：不要 Wendover 的 19 分钟长度，要 3 分钟极致紧凑
-- 静态参考：
-  - Stripe Press 网页排版——Shadow Cut 主题的暗色锐利 + hairline 装饰对味，标注引线也走这套 hairline 语言
-  - Apple Keynote 的 hero 大字——Scene 03 / Scene 20 的大字呼应风格
-- 反例（绝对不要）：
-  - 视觉：不要黑红"科技标题党"配色 / 不要倒计时条 / 不要 vsauce 式问号卡片 / 标注层不要做成游戏 HUD 或满屏飞数字
-  - 叙事：不要"马斯克的传奇"那种热血叙事 / 不要"未来可期"鸡汤收尾 / 不要把 Elon 神化或妖魔化
-  - 节奏：教程型也别破 1.5s 下限 / 不要全程同速 / 不要节奏平均用力 / 高潮悬停段不要往里塞旁白
+- 正向參考：
+  - Johnny Harris（YouTube）——9 分像其"真實素材 + 畫面標註層 + 引線指向具體位置"的資訊增層做法。1 分不一樣：標註更剋制，不做成滿屏 HUD，每次同屏 ≤ 3 個
+  - Kurzgesagt – In a Nutshell（YouTube）——9 分像其"節奏密度 + 資訊凝練 + 一個核心隱喻貫穿全片"。1 分不一樣：不用 Kurzgesagt 的高飽和插畫風，改用真實 NASA / SpaceX 影片素材
+  - Wendover Productions（YouTube）——9 分像其"冷靜紀錄片旁白 + 資料驅動"。1 分不一樣：不要 Wendover 的 19 分鐘長度，要 3 分鐘極致緊湊
+- 靜態參考：
+  - Stripe Press 網頁排版——Shadow Cut 主題的暗色銳利 + hairline 裝飾對味，標註引線也走這套 hairline 語言
+  - Apple Keynote 的 hero 大字——Scene 03 / Scene 20 的大字呼應風格
+- 反例（絕對不要）：
+  - 視覺：不要黑紅"科技標題黨"配色 / 不要倒計時條 / 不要 vsauce 式問號卡片 / 標註層不要做成遊戲 HUD 或滿屏飛數字
+  - 敘事：不要"馬斯克的傳奇"那種熱血敘事 / 不要"未來可期"雞湯收尾 / 不要把 Elon 神化或妖魔化
+  - 節奏：教程型也別破 1.5s 下限 / 不要全程同速 / 不要節奏平均用力 / 高潮懸停段不要往裡塞旁白
 
 
-## 9. 开放问题
+## 9. 開放問題
 
-- Scene 01 / 13–16 Starship IFT-5 视频：这是本片最核心素材，反复用于冷开场和整个高潮段。SpaceX 官方 YouTube 上有完整 4K 版本，渲染前必须确认有可剪辑的本地副本，且包含"升空 + 返回 + 悬停 + 合拢 + 静止"完整序列
-- Scene 04–05 Falcon 1 第四发视频：NASA 公共素材是否有 1080p 以上版本？如果只有低质，需在渲染前确认，或考虑用 SpaceX 后期重制的纪念视频
-- 画面标注数值核对：各 Scene 标注里的数值（122m 塔高 / 70m 助推器 / Falcon 9 着陆速度区间 / SpaceX 年度发射数）渲染前需逐项核对最新公开数据，避免标注出错——标注层一旦数字错，比没有标注更伤可信度
-- 速度 / 高度读数：Scene 07 / 14 的实时读数需要和所选 footage 的真实下降曲线对齐，渲染端若拿不到遥测数据，可改为"区间标注"（如"≈ 300 → 0 km/h"）而非逐帧精确读数
-- TTS：已定男声，固定跳过 ElevenLabs，使用 Edge-TTS YunJhe；失败时用 macOS `say`，先做两句实测再按影片节奏微调
-- 音效文件：blip / tick / pop / thump / boom 待从 Freesound / Pixabay SFX 搜索下载，关键词已在 § 5 待搜索素材列出
-- BGM 时长适配：Pixabay 上 Minimal Tech Ambient (Main) 原长度需确认是否 ≥ 180s，如不足需用同曲多版本拼接
+- Scene 01 / 13–16 Starship IFT-5 影片：這是本片最核心素材，反覆用於冷開場和整個高潮段。SpaceX 官方 YouTube 上有完整 4K 版本，渲染前必須確認有可剪輯的本地副本，且包含"升空 + 返回 + 懸停 + 合攏 + 靜止"完整序列
+- Scene 04–05 Falcon 1 第四發影片：NASA 公共素材是否有 1080p 以上版本？如果只有低質，需在渲染前確認，或考慮用 SpaceX 後期重製的紀念影片
+- 畫面標註數值核對：各 Scene 標註裡的數值（122m 塔高 / 70m 助推器 / Falcon 9 著陸速度區間 / SpaceX 年度發射數）渲染前需逐項核對最新公開資料，避免標註出錯——標註層一旦數字錯，比沒有標註更傷可信度
+- 速度 / 高度讀數：Scene 07 / 14 的實時讀數需要和所選 footage 的真實下降曲線對齊，渲染端若拿不到遙測資料，可改為"區間標註"（如"≈ 300 → 0 km/h"）而非逐幀精確讀數
+- TTS：已定男聲，固定跳過 ElevenLabs，使用 Edge-TTS YunJhe；失敗時用 Apple 神經語音 Chenghan，再失敗就停止報錯，先做兩句實測再按影片節奏微調
+- 音效檔案：blip / tick / pop / thump / boom 待從 Freesound / Pixabay SFX 搜尋下載，關鍵詞已在 § 5 待搜尋素材列出
+- BGM 時長適配：Pixabay 上 Minimal Tech Ambient (Main) 原長度需確認是否 ≥ 180s，如不足需用同曲多版本拼接
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_EXAMPLES_VIDEO_SPEC_SPACEX_MD_6F0760D580
 
 # video-spec-builder/references/components-catalog.md
@@ -7042,494 +7043,494 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/references/componen
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/components-catalog.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_COMPONENTS_CATALOG_MD_9A4A7FFB62'
 ---
 name: components-catalog
-description: 视频内容类型词汇表 · 69 个标准内容类型。
+description: 影片內容型別詞彙表 · 69 個標準內容型別。
 ---
 
-# 内容类型词汇表 · Components Catalog
+# 內容型別詞彙表 · Components Catalog
 
-69 个标准内容类型，拆分镜时每镜锚定一个组件 ID。本目录只描述「用途 / 何时用 / 何时不用 / 内容期待」，不含视觉实现细节。
+69 個標準內容型別，拆分鏡時每鏡錨定一個元件 ID。本目錄只描述「用途 / 何時用 / 何時不用 / 內容期待」，不含視覺實現細節。
 
 [使用方式]
-    - 选组件：先看 [何时用] / [何时不用] 划范围，再看 [用途] 确认
-    - 填内容：照 [内容期待] 把所需字段补齐
-    - 兜底：找不到合适组件 → `broll-abstract.placeholder` + 在「开放问题」登记
-    - 命名规则：`namespace.component-id`（如 `aroll.subtitle-highlight`）
+    - 選元件：先看 [何時用] / [何時不用] 劃範圍，再看 [用途] 確認
+    - 填內容：照 [內容期待] 把所需欄位補齊
+    - 兜底：找不到合適元件 → `broll-abstract.placeholder` + 在「開放問題」登記
+    - 命名規則：`namespace.component-id`（如 `aroll.subtitle-highlight`）
 
-11 个 namespace（不允许自创）：
+11 個 namespace（不允許自創）：
     aroll · broll-hero · broll-charts · broll-abstract · broll-flows ·
     broll-structure · broll-structures2 · broll-thinking · broll-ui ·
     icons · illustrations
 
 
-[A-roll · 出镜讲解层]
+[A-roll · 出鏡講解層]
 
 [aroll.subtitle-highlight] 字幕高亮 · Subtitle Highlight · SPOKEN-WORD CAPTIONS
-    用途：把讲者口播逐词分解，念到哪个高亮哪个，做视觉节拍器。
-    何时用：口播节奏需逐词强调 / 字幕做节拍器 / 关键名词被锁住 / 双语字幕。
-    何时不用：大段背景旁白 / 字幕只需平铺 / 关键词需贴画面具体位置（→ keyword-sticker）。
-    内容期待：一整句口播文案（中/英/双语）· 哪些词是关键词 · 讲者名 / 章节 / 时间码（可选）· 整句念完的预估时长。
+    用途：把講者口播逐詞分解，唸到哪個高亮哪個，做視覺節拍器。
+    何時用：口播節奏需逐詞強調 / 字幕做節拍器 / 關鍵名詞被鎖住 / 雙語字幕。
+    何時不用：大段背景旁白 / 字幕只需平鋪 / 關鍵詞需貼畫面具體位置（→ keyword-sticker）。
+    內容期待：一整句口播文案（中/英/雙語）· 哪些詞是關鍵詞 · 講者名 / 章節 / 時間碼（可選）· 整句唸完的預估時長。
 
-[aroll.keyword-sticker] 关键词贴纸 · Keyword Sticker · POP-IN LABELS
-    用途：讲者抛出新名词时，在画面里"贴"上 1-3 个关键词做视觉锚点。
-    何时用：抛出新名词 / 行话 / 人名 / 公司名 · 想给口播加锚点但不做完整卡 · 关键词散布画面。
-    何时不用：≥ 4 个标签（→ card-grid）· 需要完整定义（→ concept-card）· 需驻留 > 3s。
-    内容期待：1-3 个关键词（中/英）· 哪个最关键（被反色）· 出现时机（口播第几秒）。
+[aroll.keyword-sticker] 關鍵詞貼紙 · Keyword Sticker · POP-IN LABELS
+    用途：講者丟擲新名詞時，在畫面裡"貼"上 1-3 個關鍵詞做視覺錨點。
+    何時用：丟擲新名詞 / 行話 / 人名 / 公司名 · 想給口播加錨點但不做完整卡 · 關鍵詞散佈畫面。
+    何時不用：≥ 4 個標籤（→ card-grid）· 需要完整定義（→ concept-card）· 需駐留 > 3s。
+    內容期待：1-3 個關鍵詞（中/英）· 哪個最關鍵（被反色）· 出現時機（口播第幾秒）。
 
 [aroll.concept-card] 概念卡 · Concept Card · EXPLAINER CARD
-    用途：在画面侧贴一张完整"新词定义卡"——标题 + 一段正文 + 来源引用。
-    何时用：抛新名词需驻留 3-5s · 引用书 / blog / paper 的核心论点 · 章节首次介绍核心概念。
-    何时不用：同屏已有另一张概念卡 · 信息量 > 3 行（→ pull-quote / analogy）· 偏抽象需图示（→ broll-abstract.*）。
-    内容期待：概念名（中+英）· 一句话定义（≤ 3 行）· 来源（书 / 作者 / paper / URL）· 是否需斜体强调某词。
+    用途：在畫面側貼一張完整"新詞定義卡"——標題 + 一段正文 + 來源引用。
+    何時用：拋新名詞需駐留 3-5s · 引用書 / blog / paper 的核心論點 · 章節首次介紹核心概念。
+    何時不用：同屏已有另一張概念卡 · 資訊量 > 3 行（→ pull-quote / analogy）· 偏抽象需圖示（→ broll-abstract.*）。
+    內容期待：概念名（中+英）· 一句話定義（≤ 3 行）· 來源（書 / 作者 / paper / URL）· 是否需斜體強調某詞。
 
 
-[B-roll · 重锤海报]
+[B-roll · 重錘海報]
 
-[broll-hero.big-type] 大字海报 · Big Type · TYPOGRAPHIC POSTER
-    用途：撑满全屏的章节封面 / 标题大字——用字体本身做段落分隔。
-    何时用：章节封面 · 整支视频核心论点的"标题镜头" · 段落之间需要节奏停顿 / 视觉清场。
-    何时不用：普通段落标题（→ concept-card）· 同段落已用过另一张 hero · 信息 ≥ 2 行论点。
-    内容期待：一行核心标题（≤ 8 中文字 / ≤ 5 英文词）· 章节编号 · 是否某字斜体 / 反色 · 关键短语副标（可选）。
+[broll-hero.big-type] 大字海報 · Big Type · TYPOGRAPHIC POSTER
+    用途：撐滿全屏的章節封面 / 標題大字——用字型本身做段落分隔。
+    何時用：章節封面 · 整支影片核心論點的"標題鏡頭" · 段落之間需要節奏停頓 / 視覺清場。
+    何時不用：普通段落標題（→ concept-card）· 同段落已用過另一張 hero · 資訊 ≥ 2 行論點。
+    內容期待：一行核心標題（≤ 8 中文字 / ≤ 5 英文詞）· 章節編號 · 是否某字斜體 / 反色 · 關鍵短語副標（可選）。
 
-[broll-hero.big-number] 大数字 · Big Stat · STATISTIC HERO
-    用途：用一个超大数字（百分比 / 倍数 / 量级）撑满画面，配一句精炼解释。
-    何时用：决定性数字（87% · 10× · $1B）· 想让数字独立成镜 · 引用数据 source 时。
-    何时不用：数据是趋势 / 多点（→ line-chart）· 数字只是过渡 · 没 source / 方法 / 出处。
-    内容期待：主数字 + 单位 · 一句解释 · 来源（调研名 / 样本量 / 误差范围）· 数字的标签（FINDING / DELTA / SHARE）。
+[broll-hero.big-number] 大數字 · Big Stat · STATISTIC HERO
+    用途：用一個超大數字（百分比 / 倍數 / 量級）撐滿畫面，配一句精煉解釋。
+    何時用：決定性數字（87% · 10× · $1B）· 想讓數字獨立成鏡 · 引用資料 source 時。
+    何時不用：資料是趨勢 / 多點（→ line-chart）· 數字只是過渡 · 沒 source / 方法 / 出處。
+    內容期待：主數字 + 單位 · 一句解釋 · 來源（調研名 / 樣本量 / 誤差範圍）· 數字的標籤（FINDING / DELTA / SHARE）。
 
-[broll-hero.pull-quote] 引用块 · Pull Quote · EDITORIAL MOMENT
-    用途：全屏引用名人 / 论文 / 文档原话，下方署名作者。
-    何时用：引用领域权威（Karpathy / Sutton / paper 摘要）· 核心论点想借口说出 · 需要杂志质感的节奏镜头。
-    何时不用：没具体出处 / 作者 · 引用 > 4 行（拆镜或 → concept-card）· 需要数据 / 图表佐证。
-    内容期待：引用原文（≤ 4 行）· 作者姓名 + 身份职业 + 年份 · 分类（如 ON CRAFT）· 是否某词强调。
+[broll-hero.pull-quote] 引用塊 · Pull Quote · EDITORIAL MOMENT
+    用途：全屏引用名人 / 論文 / 文件原話，下方署名作者。
+    何時用：引用領域權威（Karpathy / Sutton / paper 摘要）· 核心論點想借口說出 · 需要雜誌質感的節奏鏡頭。
+    何時不用：沒具體出處 / 作者 · 引用 > 4 行（拆鏡或 → concept-card）· 需要資料 / 圖表佐證。
+    內容期待：引用原文（≤ 4 行）· 作者姓名 + 身份職業 + 年份 · 分類（如 ON CRAFT）· 是否某詞強調。
 
-[broll-hero.inversion-flash] 反白闪屏 · Inversion Flash · CUT-IN TRANSITION
-    用途：瞬间反白做修辞停顿 / 段落切换。
-    何时用：段落切换的"刹车" · 反问 / 转折前的修辞停顿（"等一下。"）· 强调一句话的"重音"。
-    何时不用：单支视频已用过 2 次以上 · 连续使用 · 持续 > 1s。
-    内容期待：一句要重锤的话（≤ 10 中文字）· 出现时机 · 闪屏后下一镜的方向。
+[broll-hero.inversion-flash] 反白閃屏 · Inversion Flash · CUT-IN TRANSITION
+    用途：瞬間反白做修辭停頓 / 段落切換。
+    何時用：段落切換的"剎車" · 反問 / 轉折前的修辭停頓（"等一下。"）· 強調一句話的"重音"。
+    何時不用：單支影片已用過 2 次以上 · 連續使用 · 持續 > 1s。
+    內容期待：一句要重錘的話（≤ 10 中文字）· 出現時機 · 閃屏後下一鏡的方向。
 
 
-[B-roll · 数据图表]
+[B-roll · 資料圖表]
 
-[broll-charts.line-chart] A1 · 折线图 · Line Chart · TREND OVER TIME
-    用途：展示一个指标随时间的变化趋势。
-    何时用：单一指标的时间序列 · 强调"增长 / 下降 / 峰值" · 数据点 6-30 个。
-    何时不用：多指标对比（→ multi-line）· 离散类别（→ bar）· 比例占比（→ donut）· 数据点 < 6（→ sparkline）。
-    内容期待：数据来源 · 主标签（如"周活用户增长"）· 关键数值（终点 / 峰值 / 起始）· 时间范围 · 是否标注异常点 / 关键节点。
+[broll-charts.line-chart] A1 · 折線圖 · Line Chart · TREND OVER TIME
+    用途：展示一個指標隨時間的變化趨勢。
+    何時用：單一指標的時間序列 · 強調"增長 / 下降 / 峰值" · 資料點 6-30 個。
+    何時不用：多指標對比（→ multi-line）· 離散類別（→ bar）· 比例佔比（→ donut）· 資料點 < 6（→ sparkline）。
+    內容期待：資料來源 · 主標籤（如"周活使用者增長"）· 關鍵數值（終點 / 峰值 / 起始）· 時間範圍 · 是否標註異常點 / 關鍵節點。
 
-[broll-charts.multi-line] A2 · 多线对比 · Multi-line · MODEL COMPARISON
-    用途：多条折线同图对比同一指标（多模型 / 多产品 / 多赛道）。
-    何时用：2-3 条同维度时间序列 · 强调"谁领先 / 谁追赶" · 模型 benchmark / 产品增长。
-    何时不用：单一指标（→ line-chart）· ≥ 4 条线（拆图 / → bar）· 维度不同（→ compare-table）。
-    内容期待：2-3 条线的名字 · 每条数据来源 · 哪条是主角（高亮）· 主标 · 时间范围。
+[broll-charts.multi-line] A2 · 多線對比 · Multi-line · MODEL COMPARISON
+    用途：多條折線同圖對比同一指標（多模型 / 多產品 / 多賽道）。
+    何時用：2-3 條同維度時間序列 · 強調"誰領先 / 誰追趕" · 模型 benchmark / 產品增長。
+    何時不用：單一指標（→ line-chart）· ≥ 4 條線（拆圖 / → bar）· 維度不同（→ compare-table）。
+    內容期待：2-3 條線的名字 · 每條資料來源 · 哪條是主角（高亮）· 主標 · 時間範圍。
 
-[broll-charts.bar-chart] A3 · 柱形图 · Bar Chart · DISCRETE QUANTITIES
-    用途：离散类别（月 / 周 / 类型）的数值高低对比。
-    何时用：4-8 个离散类别 · 想凸显"哪个最高 / 最低" · 月度 / 季度 / 单位量级。
-    何时不用：连续时间趋势（→ line）· 类别 > 10（→ h-bar）· 比例占比（→ donut）· 多维度叠加（→ stacked）。
-    内容期待：各类别名 · 各类别数值 · 哪个是峰值（被高亮）· 主标（突出峰值发现）。
+[broll-charts.bar-chart] A3 · 柱形圖 · Bar Chart · DISCRETE QUANTITIES
+    用途：離散類別（月 / 周 / 型別）的數值高低對比。
+    何時用：4-8 個離散類別 · 想凸顯"哪個最高 / 最低" · 月度 / 季度 / 單位量級。
+    何時不用：連續時間趨勢（→ line）· 類別 > 10（→ h-bar）· 比例佔比（→ donut）· 多維度疊加（→ stacked）。
+    內容期待：各類別名 · 各類別數值 · 哪個是峰值（被高亮）· 主標（突出峰值發現）。
 
-[broll-charts.h-bar] A4 · 横向条形 · H-Bar · RANKING
-    用途：排行榜——横向条形按降序排列，强调第一名。
-    何时用：5-10 个项目排序 · 项目名较长（横向能完整显示）· 强调"第一名 vs 其他"。
-    何时不用：时间序列（→ line / bar）· 项目 ≤ 3（→ big-number）· 不需要排名感（→ bar）。
-    内容期待：5-10 个项目名 · 各项数值（降序）· 排名第一项（自动 accent）· 主标 + 数据来源。
+[broll-charts.h-bar] A4 · 橫向條形 · H-Bar · RANKING
+    用途：排行榜——橫向條形按降序排列，強調第一名。
+    何時用：5-10 個專案排序 · 專案名較長（橫向能完整顯示）· 強調"第一名 vs 其他"。
+    何時不用：時間序列（→ line / bar）· 專案 ≤ 3（→ big-number）· 不需要排名感（→ bar）。
+    內容期待：5-10 個專案名 · 各項數值（降序）· 排名第一項（自動 accent）· 主標 + 資料來源。
 
-[broll-charts.stacked] A5 · 堆叠柱 · Stacked · COMPOSITION OVER TIME
-    用途：时间序列上各组成部分的占比变化。
-    何时用：总量 + 构成同时关注 · 季度 / 月度的"构成演化" · 主项要在底部视觉锚定。
-    何时不用：只关心总量（→ line / area）· 只关心单时刻占比（→ donut）· 构成 ≥ 5 项。
-    内容期待：时间标签 · 每时间点 3 个分项数值 · 主项（放底部）· 主标 + 数据来源。
+[broll-charts.stacked] A5 · 堆疊柱 · Stacked · COMPOSITION OVER TIME
+    用途：時間序列上各組成部分的佔比變化。
+    何時用：總量 + 構成同時關注 · 季度 / 月度的"構成演化" · 主項要在底部視覺錨定。
+    何時不用：只關心總量（→ line / area）· 只關心單時刻佔比（→ donut）· 構成 ≥ 5 項。
+    內容期待：時間標籤 · 每時間點 3 個分項數值 · 主項（放底部）· 主標 + 資料來源。
 
-[broll-charts.area-chart] A6 · 面积图 · Area · ACCUMULATED VOLUME
-    用途：强调"累积量 / 容量增长"——折线下方填充。
-    何时用：强调"累积"（token 用量 / 用户数累计）· 单一指标的体量增长感 · 需比 line 更有视觉重量。
-    何时不用：多条线对比 · 数据有负值 / 剧烈波动 · 想强调精确数值（→ line + 端点标）。
-    内容期待：数据来源 · 主标（强调累积 / 增长叙事）· 时间范围 + 数据点 · 起点值 + 终点值。
+[broll-charts.area-chart] A6 · 面積圖 · Area · ACCUMULATED VOLUME
+    用途：強調"累積量 / 容量增長"——折線下方填充。
+    何時用：強調"累積"（token 用量 / 使用者數累計）· 單一指標的體量增長感 · 需比 line 更有視覺重量。
+    何時不用：多條線對比 · 資料有負值 / 劇烈波動 · 想強調精確數值（→ line + 端點標）。
+    內容期待：資料來源 · 主標（強調累積 / 增長敘事）· 時間範圍 + 資料點 · 起點值 + 終點值。
 
-[broll-charts.donut] A7 · 环形图 · Donut · PROPORTION
-    用途：4 块以内的占比构成图（一个主项 + 几个次项 + Other）。
-    何时用：比例占比 / 关注"主项占多少" · 项目数 ≤ 4 · 想让中心数字成视觉锚。
-    何时不用：项目 > 4（→ bar）· 想强调排名（→ h-bar）· 是绝对值非百分比 · 多时间段（→ stacked）。
-    内容期待：各分项名 + 百分比（≤ 4 项）· 中心要显示的关键数 · 主项是哪个 · 主标 + 数据来源。
+[broll-charts.donut] A7 · 環形圖 · Donut · PROPORTION
+    用途：4 塊以內的佔比構成圖（一個主項 + 幾個次項 + Other）。
+    何時用：比例佔比 / 關注"主項佔多少" · 專案數 ≤ 4 · 想讓中心數字成視覺錨。
+    何時不用：專案 > 4（→ bar）· 想強調排名（→ h-bar）· 是絕對值非百分比 · 多時間段（→ stacked）。
+    內容期待：各分項名 + 百分比（≤ 4 項）· 中心要顯示的關鍵數 · 主項是哪個 · 主標 + 資料來源。
 
-[broll-charts.scatter] A8 · 散点图 · Scatter · CORRELATION
-    用途：二维分布——x/y 轴各代表一维度，点大小可映射第三维度。
-    何时用：二维相关性（cost × quality）· 想找甜蜜点 / 异常值 · "模型 D 是甜蜜点"叙事。
-    何时不用：时间序列（→ line）· 只有一维度（→ bar）· 数据点 > 30（→ heatmap）。
-    内容期待：x / y 轴各代表什么 · 5-15 个点的名字 + 坐标 · 哪个是甜蜜点 / 主角 · 第三维度（可选）· 主标 + 来源。
+[broll-charts.scatter] A8 · 散點圖 · Scatter · CORRELATION
+    用途：二維分佈——x/y 軸各代表一維度，點大小可對映第三維度。
+    何時用：二維相關性（cost × quality）· 想找甜蜜點 / 異常值 · "模型 D 是甜蜜點"敘事。
+    何時不用：時間序列（→ line）· 只有一維度（→ bar）· 資料點 > 30（→ heatmap）。
+    內容期待：x / y 軸各代表什麼 · 5-15 個點的名字 + 座標 · 哪個是甜蜜點 / 主角 · 第三維度（可選）· 主標 + 來源。
 
-[broll-charts.heatmap] A9 · 热力图 · Heatmap · 2D INTENSITY
-    用途：二维网格上的强度分布（行 × 列 = 强度）。
-    何时用：二维强度（时间 × 类别）· 想揭示"哪个时段 / 区域最热" · 数据是离散网格。
-    何时不用：一维数据（→ bar / line）· 网格 < 5×5（→ bar）· 需要精确数值（→ bar / table）。
-    内容期待：行标签（如周一到周日）· 列标签（如 0-23 时段）· 每格强度值（0-100）· 主标 + 数据来源。
+[broll-charts.heatmap] A9 · 熱力圖 · Heatmap · 2D INTENSITY
+    用途：二維網格上的強度分佈（行 × 列 = 強度）。
+    何時用：二維強度（時間 × 類別）· 想揭示"哪個時段 / 區域最熱" · 資料是離散網格。
+    何時不用：一維資料（→ bar / line）· 網格 < 5×5（→ bar）· 需要精確數值（→ bar / table）。
+    內容期待：行標籤（如週一到週日）· 列標籤（如 0-23 時段）· 每格強度值（0-100）· 主標 + 資料來源。
 
-[broll-charts.gauge] A10 · 仪表盘 · Gauge · SINGLE METRIC
-    用途：单一指标向某个目标的进度（如 RAG Fidelity 73% · 目标 80%）。
-    何时用：单一 KPI 当前值 + 目标值 · 强调"完成度 / 距离目标" · 不需要历史趋势。
-    何时不用：有时间趋势（→ line + 目标线）· 多个 KPI（→ sparkline）· 进度不是关键（→ big-number）。
-    内容期待：当前值 + 单位 · 目标值 · 一句叙事解释 · 状态标签（HEALTHY / WARNING / CRITICAL）。
+[broll-charts.gauge] A10 · 儀表盤 · Gauge · SINGLE METRIC
+    用途：單一指標向某個目標的進度（如 RAG Fidelity 73% · 目標 80%）。
+    何時用：單一 KPI 當前值 + 目標值 · 強調"完成度 / 距離目標" · 不需要歷史趨勢。
+    何時不用：有時間趨勢（→ line + 目標線）· 多個 KPI（→ sparkline）· 進度不是關鍵（→ big-number）。
+    內容期待：當前值 + 單位 · 目標值 · 一句敘事解釋 · 狀態標籤（HEALTHY / WARNING / CRITICAL）。
 
-[broll-charts.sparkline] A11 · 迷你图 · Sparkline · DENSE METRIC CARDS
-    用途：多张 KPI 卡片的"周报"——每卡含大数字 + delta + 迷你曲线。
-    何时用：关键指标看板总览 · 同时展示 3-6 个 KPI · 强调涨/跌用颜色编码。
-    何时不用：单一指标深挖（→ gauge / line）· 卡片间维度差异大 · 卡片数 < 3 或 > 6。
-    内容期待：3-6 个 KPI 名 + 当前值 · 每个的 delta · 每个的迷你曲线数据（5-10 点）· 是否带 LIVE 标签。
+[broll-charts.sparkline] A11 · 迷你圖 · Sparkline · DENSE METRIC CARDS
+    用途：多張 KPI 卡片的"週報"——每卡含大數字 + delta + 迷你曲線。
+    何時用：關鍵指標看板總覽 · 同時展示 3-6 個 KPI · 強調漲/跌用顏色編碼。
+    何時不用：單一指標深挖（→ gauge / line）· 卡片間維度差異大 · 卡片數 < 3 或 > 6。
+    內容期待：3-6 個 KPI 名 + 當前值 · 每個的 delta · 每個的迷你曲線資料（5-10 點）· 是否帶 LIVE 標籤。
 
-[broll-charts.sankey] A12 · Sankey 流图 · FLOW DISTRIBUTION
-    用途：多列节点之间的流量分布（漏斗 / 转化 / 资源分配）。
-    何时用：多阶段漏斗（来源 → 试用 → 留存）· 多对多的资源分配 · 揭示"哪条主路径最粗"。
-    何时不用：单一线性漏斗（→ funnel）· 节点 > 8 · 流量不是核心（→ 普通流程图）。
-    内容期待：各列节点名 · 节点间流量数值（决定流条粗细）· 主路径是哪条 · 主标 + 数据来源。
+[broll-charts.sankey] A12 · Sankey 流圖 · FLOW DISTRIBUTION
+    用途：多列節點之間的流量分佈（漏斗 / 轉化 / 資源分配）。
+    何時用：多階段漏斗（來源 → 試用 → 留存）· 多對多的資源分配 · 揭示"哪條主路徑最粗"。
+    何時不用：單一線性漏斗（→ funnel）· 節點 > 8 · 流量不是核心（→ 普通流程圖）。
+    內容期待：各列節點名 · 節點間流量數值（決定流條粗細）· 主路徑是哪條 · 主標 + 資料來源。
 
 
 [B-roll · 抽象兜底]
 
-[broll-abstract.analogy] 类比框 · Analogy · UNFAMILIAR ≈ FAMILIAR
-    用途：把陌生概念左右对应到熟悉事物（"RAG ≈ 开卷考试"），中间用 ≈ 连接。
-    何时用：引入新名词（最常用的抽象组件）· 找到熟悉概念做桥 · 强调"本质相似但形式不同"。
-    何时不用：两者对立 / 对抗（→ versus）· 关系是因果 / 推导（→ equation）· 没有合适熟悉概念（→ black-box / placeholder）。
-    内容期待：陌生概念（中+英+副释）· 熟悉概念（中+英+副释）· 类比的成立维度（哪一点相似）。
+[broll-abstract.analogy] 類比框 · Analogy · UNFAMILIAR ≈ FAMILIAR
+    用途：把陌生概念左右對應到熟悉事物（"RAG ≈ 開卷考試"），中間用 ≈ 連線。
+    何時用：引入新名詞（最常用的抽象元件）· 找到熟悉概念做橋 · 強調"本質相似但形式不同"。
+    何時不用：兩者對立 / 對抗（→ versus）· 關係是因果 / 推導（→ equation）· 沒有合適熟悉概念（→ black-box / placeholder）。
+    內容期待：陌生概念（中+英+副釋）· 熟悉概念（中+英+副釋）· 類比的成立維度（哪一點相似）。
 
-[broll-abstract.black-box] 黑盒图 · Black Box · INPUT → ? → OUTPUT
-    用途：强调"中间过程不可知"——输入 → "?"盒 → 输出。
-    何时用：讲"内部不可解释"（LLM 黑盒 / 神经网络）· 想表达"我们不需要知道内部" · 输入输出明确，过程模糊。
-    何时不用：内部步骤是清晰的（→ broll-flows.complex）· 没明确输入 / 输出（→ placeholder）· 想说明内部机制。
-    内容期待：输入是什么 · 输出是什么 · 黑盒内的副释（如"175B 参数 · 不可解释"）。
+[broll-abstract.black-box] 黑盒圖 · Black Box · INPUT → ? → OUTPUT
+    用途：強調"中間過程不可知"——輸入 → "?"盒 → 輸出。
+    何時用：講"內部不可解釋"（LLM 黑盒 / 神經網路）· 想表達"我們不需要知道內部" · 輸入輸出明確，過程模糊。
+    何時不用：內部步驟是清晰的（→ broll-flows.complex）· 沒明確輸入 / 輸出（→ placeholder）· 想說明內部機制。
+    內容期待：輸入是什麼 · 輸出是什麼 · 黑盒內的副釋（如"175B 引數 · 不可解釋"）。
 
 [broll-abstract.equation] 概念等式 · Concept Equation · A + B = C
-    用途：把概念组合写成"教科书等式"——如"模型 + 资料 = 可靠回答"。
-    何时用：强调"两个要素组合产生结果" · 公式化表达核心论点 · 想要教科书 / 严谨气质。
-    何时不用：概念是 A vs B 对立（→ versus）· 是因果 / 流程（→ flow）· 三项以上要素。
-    内容期待：等式左侧两项（每项名词 + 副释）· 等式右侧结果（名词 + 副释）· 哪一项是关键（accent）。
+    用途：把概念組合寫成"教科書等式"——如"模型 + 資料 = 可靠回答"。
+    何時用：強調"兩個要素組合產生結果" · 公式化表達核心論點 · 想要教科書 / 嚴謹氣質。
+    何時不用：概念是 A vs B 對立（→ versus）· 是因果 / 流程（→ flow）· 三項以上要素。
+    內容期待：等式左側兩項（每項名詞 + 副釋）· 等式右側結果（名詞 + 副釋）· 哪一項是關鍵（accent）。
 
-[broll-abstract.spectrum] 光谱 · Spectrum · ONE AXIS · TWO POLES
-    用途：一根轴 · 两端对立极 · 中间一个 marker 标当前位置。
-    何时用：表达"X 在 A 和 B 之间偏哪边" · 连续过渡的两极 · 标"当前状态"在光谱上的位置。
-    何时不用：离散两类（→ versus）· 不是连续过渡（→ analogy）· 多维度（→ matrix-2x2）。
-    内容期待：左极概念 · 右极概念 · 当前 marker 在 0-1 区间的位置 · marker 的标签（如"RAG · 0.68"）。
+[broll-abstract.spectrum] 光譜 · Spectrum · ONE AXIS · TWO POLES
+    用途：一根軸 · 兩端對立極 · 中間一個 marker 標當前位置。
+    何時用：表達"X 在 A 和 B 之間偏哪邊" · 連續過渡的兩極 · 標"當前狀態"在光譜上的位置。
+    何時不用：離散兩類（→ versus）· 不是連續過渡（→ analogy）· 多維度（→ matrix-2x2）。
+    內容期待：左極概念 · 右極概念 · 當前 marker 在 0-1 區間的位置 · marker 的標籤（如"RAG · 0.68"）。
 
 [broll-abstract.iceberg] 冰山 · Iceberg · VISIBLE / HIDDEN
-    用途：水面以上"可见 10%"，水面以下"隐藏 90%"。
-    何时用：比例悬殊的"看得见 / 看不见" · 强调"冰山一角" · LLM 显性 UI vs 隐性权重。
-    何时不用：比例接近 1:1（→ versus）· 不是显性 / 隐性（→ stacked / donut）· 不需要"上下层级"（→ layered-stack）。
-    内容期待：水面以上是什么（"可见 10%"内容）· 水面以下是什么（"隐藏 90%"内容）· 一句叙事主标。
+    用途：水面以上"可見 10%"，水面以下"隱藏 90%"。
+    何時用：比例懸殊的"看得見 / 看不見" · 強調"冰山一角" · LLM 顯性 UI vs 隱性權重。
+    何時不用：比例接近 1:1（→ versus）· 不是顯性 / 隱性（→ stacked / donut）· 不需要"上下層級"（→ layered-stack）。
+    內容期待：水面以上是什麼（"可見 10%"內容）· 水面以下是什麼（"隱藏 90%"內容）· 一句敘事主標。
 
-[broll-abstract.versus] 对照 · Versus · A vs B · DELTA
-    用途：两个方案左右等宽对比 · 中间 "vs" · 每行对齐对照。
-    何时用：两个方案 / 概念逐项对比（预训练 vs 微调）· 行行对齐看差异 · 想突出某一边更好。
-    何时不用：≥ 3 个对象（→ compare-table）· 不是对立 / 平行（→ analogy）· 维度只 1 个（→ spectrum）。
-    内容期待：左侧方案名 + 短描述 · 右侧方案名 + 短描述 · 3-4 个对比维度（每维左值/右值）· 哪边被推荐（accent）。
+[broll-abstract.versus] 對照 · Versus · A vs B · DELTA
+    用途：兩個方案左右等寬對比 · 中間 "vs" · 每行對齊對照。
+    何時用：兩個方案 / 概念逐項對比（預訓練 vs 微調）· 行行對齊看差異 · 想突出某一邊更好。
+    何時不用：≥ 3 個物件（→ compare-table）· 不是對立 / 平行（→ analogy）· 維度只 1 個（→ spectrum）。
+    內容期待：左側方案名 + 短描述 · 右側方案名 + 短描述 · 3-4 個對比維度（每維左值/右值）· 哪邊被推薦（accent）。
 
-[broll-abstract.placeholder] 占位框 · Placeholder · WHEN YOU LACK AN ASSET
-    用途：缺素材时的兜底框——标注后续要补什么素材。
-    何时用：真的找不到合适组件，缺截图 / 录屏 · 占位以推进 spec · 标注未来要补的素材规格。
-    何时不用：任何能用其他组件替代的场景（不要偷懒）· 已经确定的镜头。
-    内容期待：素材名（如"产品 demo 截屏"）· 素材规格（尺寸 / 时长 / 格式）· 谁负责补 / 何时补。
+[broll-abstract.placeholder] 佔位框 · Placeholder · WHEN YOU LACK AN ASSET
+    用途：缺素材時的兜底框——標註後續要補什麼素材。
+    何時用：真的找不到合適元件，缺截圖 / 錄屏 · 佔位以推進 spec · 標註未來要補的素材規格。
+    何時不用：任何能用其他元件替代的場景（不要偷懶）· 已經確定的鏡頭。
+    內容期待：素材名（如"產品 demo 截圖"）· 素材規格（尺寸 / 時長 / 格式）· 誰負責補 / 何時補。
 
 
-[B-roll · 流程图]
+[B-roll · 流程圖]
 
-[broll-flows.complex] B1 · 复杂流程 · Multi-step · EXTENDED LINEAR FLOW
-    用途：7 个左右节点的线性流程，含 latency / 高亮关键 cluster。
-    何时用：6-9 步线性 pipeline（RAG / CI-CD）· 想圈出"核心段" · 每步有耗时数据可标。
-    何时不用：流程有分支（→ branching）· 节点 ≤ 5（→ flow-chart）· 不需 latency 数据（→ flow-chart）。
-    内容期待：6-9 个节点名（中+英）· 每步 latency · 哪段是"核心 cluster" · 主路径节点（被 accent）。
+[broll-flows.complex] B1 · 複雜流程 · Multi-step · EXTENDED LINEAR FLOW
+    用途：7 個左右節點的線性流程，含 latency / 高亮關鍵 cluster。
+    何時用：6-9 步線性 pipeline（RAG / CI-CD）· 想圈出"核心段" · 每步有耗時資料可標。
+    何時不用：流程有分支（→ branching）· 節點 ≤ 5（→ flow-chart）· 不需 latency 資料（→ flow-chart）。
+    內容期待：6-9 個節點名（中+英）· 每步 latency · 哪段是"核心 cluster" · 主路徑節點（被 accent）。
 
 [broll-flows.branching] B2 · 分支流程 · Branching · IF / ELSE
-    用途：单一决策点 + YES / NO 分支（如缓存命中 → 返回 / 调模型）。
-    何时用：单一决策点的 if/else · 缓存策略 / 错误处理 / 准入判断 · 强调"YES vs NO"。
-    何时不用：多级决策（→ decision-tree）· 没分支（→ complex / flow-chart）· 决策回到原节点（→ loop）。
-    内容期待：决策点问题（如"缓存命中？"）· YES 分支后续节点 · NO 分支后续节点 · 主路径是哪条（accent）。
+    用途：單一決策點 + YES / NO 分支（如快取命中 → 返回 / 調模型）。
+    何時用：單一決策點的 if/else · 快取策略 / 錯誤處理 / 准入判斷 · 強調"YES vs NO"。
+    何時不用：多級決策（→ decision-tree）· 沒分支（→ complex / flow-chart）· 決策回到原節點（→ loop）。
+    內容期待：決策點問題（如"快取命中？"）· YES 分支後續節點 · NO 分支後續節點 · 主路徑是哪條（accent）。
 
-[broll-flows.decision-tree] B3 · 决策树 · Decision Tree · MULTI-LEVEL JUDGMENT
-    用途：多级决策（根 → 决策 → 叶），推荐路径全程高亮。
-    何时用："我选 A 还是 B 还是 C" · 工程选型决策（RAG / 微调 / 联网 / 原生）· 引导观众跟着推理走。
-    何时不用：单一决策（→ branching）· 层级 > 3（拆图）· 不是判断而是流程（→ complex）。
-    内容期待：根问题 · 每层决策问题 + YES/NO · 终点叶节点（推荐结果）· 推荐路径（被 accent 高亮）。
+[broll-flows.decision-tree] B3 · 決策樹 · Decision Tree · MULTI-LEVEL JUDGMENT
+    用途：多級決策（根 → 決策 → 葉），推薦路徑全程高亮。
+    何時用："我選 A 還是 B 還是 C" · 工程選型決策（RAG / 微調 / 聯網 / 原生）· 引導觀眾跟著推理走。
+    何時不用：單一決策（→ branching）· 層級 > 3（拆圖）· 不是判斷而是流程（→ complex）。
+    內容期待：根問題 · 每層決策問題 + YES/NO · 終點葉節點（推薦結果）· 推薦路徑（被 accent 高亮）。
 
-[broll-flows.state-machine] B4 · 状态机 · State Machine · STATES WITH TRANSITIONS
-    用途：圆形节点（状态） + 箭头（转移事件） + 自循环。
-    何时用：Agent 状态（IDLE / THINKING / ACTING）· UI 状态机（pending / loading / success）· 强调"可循环 / 可回退"。
-    何时不用：线性步骤（→ complex / flow-chart）· 单向无循环（→ sequence）· 状态 > 6。
-    内容期待：各状态名（建议 4 个，最多 6）· 状态间转移事件（INVOKE / RETRY）· 哪个是循环（self-loop）· 主路径。
+[broll-flows.state-machine] B4 · 狀態機 · State Machine · STATES WITH TRANSITIONS
+    用途：圓形節點（狀態） + 箭頭（轉移事件） + 自迴圈。
+    何時用：Agent 狀態（IDLE / THINKING / ACTING）· UI 狀態機（pending / loading / success）· 強調"可迴圈 / 可回退"。
+    何時不用：線性步驟（→ complex / flow-chart）· 單向無迴圈（→ sequence）· 狀態 > 6。
+    內容期待：各狀態名（建議 4 個，最多 6）· 狀態間轉移事件（INVOKE / RETRY）· 哪個是迴圈（self-loop）· 主路徑。
 
-[broll-flows.sequence] B5 · 时序图 · Sequence · API / INTERACTION TIMELINE
-    用途：多个 actor 之间的时序调用——顶部 actor + 下垂 lifeline + 箭头。
-    何时用：多角色 API 调用顺序（User → API → LLM → DB）· 同步 vs 异步对比 · 强调"先后 / 时间顺序"。
-    何时不用：单一线性流程（→ complex）· 不强调时间顺序（→ hub-spoke）· 角色 > 6。
-    内容期待：3-5 个 actor · 调用顺序每步（from → to + 操作名）· 哪些是同步 / 异步 · 关键调用（accent）。
+[broll-flows.sequence] B5 · 時序圖 · Sequence · API / INTERACTION TIMELINE
+    用途：多個 actor 之間的時序呼叫——頂部 actor + 下垂 lifeline + 箭頭。
+    何時用：多角色 API 呼叫順序（User → API → LLM → DB）· 同步 vs 非同步對比 · 強調"先後 / 時間順序"。
+    何時不用：單一線性流程（→ complex）· 不強調時間順序（→ hub-spoke）· 角色 > 6。
+    內容期待：3-5 個 actor · 呼叫順序每步（from → to + 操作名）· 哪些是同步 / 非同步 · 關鍵呼叫（accent）。
 
-[broll-flows.swimlane] B6 · 泳道图 · Swimlane · MULTI-ROLE PROCESS
-    用途：横向泳道，节点位置编码"哪条道 = 谁来做"。
-    何时用：多角色协作（human-in-the-loop）· 强调"责任移交 handoff" · AutoML / 标注 / 复核工作流。
-    何时不用：单角色（→ complex / flow-chart）· 不强调"谁做"（→ sequence）· 角色 > 4。
-    内容期待：3-4 条 lane（角色名）· 每个步骤 + 在哪条 lane · 哪些步骤是"跨 lane 移交"（被高亮）。
+[broll-flows.swimlane] B6 · 泳道圖 · Swimlane · MULTI-ROLE PROCESS
+    用途：橫向泳道，節點位置編碼"哪條道 = 誰來做"。
+    何時用：多角色協作（human-in-the-loop）· 強調"責任移交 handoff" · AutoML / 標註 / 複核工作流。
+    何時不用：單角色（→ complex / flow-chart）· 不強調"誰做"（→ sequence）· 角色 > 4。
+    內容期待：3-4 條 lane（角色名）· 每個步驟 + 在哪條 lane · 哪些步驟是"跨 lane 移交"（被高亮）。
 
-[broll-flows.fork-join] B7 · 并行 / 汇合 · Fork-Join · PARALLEL EXECUTION
-    用途：主控 → fork → 并行 worker → join → merge 结果。
-    何时用：并行调用多个 agent / API（map-reduce）· 强调"并发度"和"等所有完成" · 多源同时检索后合并。
-    何时不用：串行流程（→ complex）· 没汇合（→ branching）· worker 间有顺序依赖（→ sequence）。
-    内容期待：主控节点名（如"Coordinator"）· 并发 worker 数（推荐 3 个）· 每个 worker 做什么 · merge 结果。
+[broll-flows.fork-join] B7 · 並行 / 匯合 · Fork-Join · PARALLEL EXECUTION
+    用途：主控 → fork → 並行 worker → join → merge 結果。
+    何時用：並行呼叫多個 agent / API（map-reduce）· 強調"併發度"和"等所有完成" · 多源同時檢索後合併。
+    何時不用：序列流程（→ complex）· 沒匯合（→ branching）· worker 間有順序依賴（→ sequence）。
+    內容期待：主控節點名（如"Coordinator"）· 併發 worker 數（推薦 3 個）· 每個 worker 做什麼 · merge 結果。
 
-[broll-flows.loop] B8 · 循环流程 · Loop · ITERATIVE OPTIMIZATION
-    用途：4 节点环形排列 + 闭环 + 中心写退出条件（如 RLHF 4-step）。
-    何时用：迭代优化（训练 → 推理 → 评估 → 再训练）· 强调"形成闭环" · 直到指标收敛才退出。
-    何时不用：线性流程（→ complex）· 单节点自循环（→ state-machine）· 节点 ≠ 4。
-    内容期待：4 个节点名（必须 4 个）· 退出条件（一句话）· 哪个节点是关键（被 accent）。
+[broll-flows.loop] B8 · 迴圈流程 · Loop · ITERATIVE OPTIMIZATION
+    用途：4 節點環形排列 + 閉環 + 中心寫退出條件（如 RLHF 4-step）。
+    何時用：迭代最佳化（訓練 → 推理 → 評估 → 再訓練）· 強調"形成閉環" · 直到指標收斂才退出。
+    何時不用：線性流程（→ complex）· 單節點自迴圈（→ state-machine）· 節點 ≠ 4。
+    內容期待：4 個節點名（必須 4 個）· 退出條件（一句話）· 哪個節點是關鍵（被 accent）。
 
 
-[B-roll · 结构图 I]
+[B-roll · 結構圖 I]
 
-[broll-structure.flow-chart] 流程图 · Flow Chart · LINEAR PROCESS
-    用途：4 步线性流程，自动推进高亮当前步骤。
-    何时用：简单 4 步流程 · 让镜头自己走完一遍 · 强调"过去 / 当前 / 未来"三态。
-    何时不用：步骤 ≠ 4 或有分支（→ broll-flows.*）· 步骤间有 latency（→ complex）· 静态展示（→ complex 精简版）。
-    内容期待：4 个步骤名（中+英）· 每步一句话描述（可选）· 推进节奏（默认自动 / 配合口播）。
+[broll-structure.flow-chart] 流程圖 · Flow Chart · LINEAR PROCESS
+    用途：4 步線性流程，自動推進高亮當前步驟。
+    何時用：簡單 4 步流程 · 讓鏡頭自己走完一遍 · 強調"過去 / 當前 / 未來"三態。
+    何時不用：步驟 ≠ 4 或有分支（→ broll-flows.*）· 步驟間有 latency（→ complex）· 靜態展示（→ complex 精簡版）。
+    內容期待：4 個步驟名（中+英）· 每步一句話描述（可選）· 推進節奏（預設自動 / 配合口播）。
 
 [broll-structure.pyramid] 金字塔 · Pyramid · HIERARCHY
-    用途：3 层金字塔（如战略 / 方法 / 执行），顶层强调。
-    何时用：层级金字塔（战略 / 方法 / 执行）· 强调"少而决定性 vs 大量重复" · Maslow 类层级。
-    何时不用：层数 > 3 · 等量层级（→ layered-stack）· 不是层级而是流程（→ flow）。
-    内容期待：3 层各自名字（中+英）· 每层简短描述 · 哪层是 accent（默认顶层）。
+    用途：3 層金字塔（如戰略 / 方法 / 執行），頂層強調。
+    何時用：層級金字塔（戰略 / 方法 / 執行）· 強調"少而決定性 vs 大量重複" · Maslow 類層級。
+    何時不用：層數 > 3 · 等量層級（→ layered-stack）· 不是層級而是流程（→ flow）。
+    內容期待：3 層各自名字（中+英）· 每層簡短描述 · 哪層是 accent（預設頂層）。
 
 [broll-structure.funnel] 漏斗 · Funnel · CONVERSION
-    用途：4 阶段转化漏斗，最终留存被强调。
-    何时用：用户转化漏斗（AWARE → TRY → COMMIT → EVANGELIZE）· 招聘 / 销售 / 留存递减 · 强调"最后剩下的"。
-    何时不用：阶段数 ≠ 4 · 多对多流量分布（→ sankey）· 阶段没有递减性质（→ stack / flow）。
-    内容期待：4 阶段名字（中+英）· 每阶段数值（人数 / 比例）· 主标 + 数据来源。
+    用途：4 階段轉化漏斗，最終留存被強調。
+    何時用：使用者轉化漏斗（AWARE → TRY → COMMIT → EVANGELIZE）· 招聘 / 銷售 / 留存遞減 · 強調"最後剩下的"。
+    何時不用：階段數 ≠ 4 · 多對多流量分佈（→ sankey）· 階段沒有遞減性質（→ stack / flow）。
+    內容期待：4 階段名字（中+英）· 每階段數值（人數 / 比例）· 主標 + 資料來源。
 
-[broll-structure.concentric] 同心圆 · Concentric · NESTED SCOPE
-    用途：嵌套同心圆（业务 → 产品 → 体验 → 核心），强调最里圈。
-    何时用：范围嵌套（business 包含 product 包含 experience）· "由外向内"的核心论点 · 关注点收敛模型。
-    何时不用：不是嵌套（→ hub-spoke / node-graph）· 重叠相交（→ venn）· 圈数 > 4。
-    内容期待：4 层名字（从外到内）· 每层简短描述 · 最内圈的"核心"是什么。
+[broll-structure.concentric] 同心圓 · Concentric · NESTED SCOPE
+    用途：巢狀同心圓（業務 → 產品 → 體驗 → 核心），強調最裡圈。
+    何時用：範圍巢狀（business 包含 product 包含 experience）· "由外向內"的核心論點 · 關注點收斂模型。
+    何時不用：不是巢狀（→ hub-spoke / node-graph）· 重疊相交（→ venn）· 圈數 > 4。
+    內容期待：4 層名字（從外到內）· 每層簡短描述 · 最內圈的"核心"是什麼。
 
-[broll-structure.node-graph] 节点图 · Node Graph · ROUTING / WORKFLOW
-    用途：节点 + 边的图结构（如 input → router → tool A/B → output）。
-    何时用：Agent 路由 / 工具调用图 · 想强调"中心 router 是关键" · 节点数 4-6 个，结构简单。
-    何时不用：节点 > 8（→ hub-spoke / 拆图）· 强调时间顺序（→ sequence）· 节点是层级（→ tree）。
-    内容期待：4-6 个节点名（中+英）· 节点间连接关系 · 哪个节点是关键（如 router，被 accent）。
+[broll-structure.node-graph] 節點圖 · Node Graph · ROUTING / WORKFLOW
+    用途：節點 + 邊的圖結構（如 input → router → tool A/B → output）。
+    何時用：Agent 路由 / 工具呼叫圖 · 想強調"中心 router 是關鍵" · 節點數 4-6 個，結構簡單。
+    何時不用：節點 > 8（→ hub-spoke / 拆圖）· 強調時間順序（→ sequence）· 節點是層級（→ tree）。
+    內容期待：4-6 個節點名（中+英）· 節點間連線關係 · 哪個節點是關鍵（如 router，被 accent）。
 
-[broll-structure.spectrum] 谱系图 · Spectrum · OPPOSITE AXIS
-    用途：水平轴 + 两极标签 + 当前位置点（简化版，对比 broll-abstract.spectrum）。
-    何时用：演进位置（规则驱动 → 智能体驱动）· 想标"我们当前在哪里" · 单一维度对立两极。
-    何时不用：二维定位（→ matrix-2x2）· 多极（→ mind-map）· 需要数值精度（→ broll-abstract.spectrum）。
-    内容期待：左极概念 · 右极概念 · 当前位置点的标签（如"我们在这里"）。
+[broll-structure.spectrum] 譜系圖 · Spectrum · OPPOSITE AXIS
+    用途：水平軸 + 兩極標籤 + 當前位置點（簡化版，對比 broll-abstract.spectrum）。
+    何時用：演進位置（規則驅動 → 智慧體驅動）· 想標"我們當前在哪裡" · 單一維度對立兩極。
+    何時不用：二維定位（→ matrix-2x2）· 多極（→ mind-map）· 需要數值精度（→ broll-abstract.spectrum）。
+    內容期待：左極概念 · 右極概念 · 當前位置點的標籤（如"我們在這裡"）。
 
 
-[B-roll · 结构图 II]
+[B-roll · 結構圖 II]
 
-[broll-structures2.tree] C6 · 树 · Tree / Taxonomy · HIERARCHICAL CLASSIFICATION
-    用途：三层分类树（如 LLM → Encoder/Decoder/MoE → GPT-4/GPT/LLaMA）。
-    何时用：分类学 / taxonomy · 组织架构图 · 强调"父子 / 包含"层级。
-    何时不用：节点有多父（→ node-graph）· 强调"中心-外围"（→ hub-spoke）· 强调"重叠"（→ venn）。
-    内容期待：根节点名 · 第二层各分类（2-4 个）· 每分类下实例（2-3 个）· 哪条分支被强调（accent）。
+[broll-structures2.tree] C6 · 樹 · Tree / Taxonomy · HIERARCHICAL CLASSIFICATION
+    用途：三層分類樹（如 LLM → Encoder/Decoder/MoE → GPT-4/GPT/LLaMA）。
+    何時用：分類學 / taxonomy · 組織架構圖 · 強調"父子 / 包含"層級。
+    何時不用：節點有多父（→ node-graph）· 強調"中心-外圍"（→ hub-spoke）· 強調"重疊"（→ venn）。
+    內容期待：根節點名 · 第二層各分類（2-4 個）· 每分類下例項（2-3 個）· 哪條分支被強調（accent）。
 
-[broll-structures2.mind-map] C7 · 思维导图 · Mind Map · RADIAL DECOMPOSITION
-    用途：中心主题 + 6 个一级分支 + 各自 2-3 个二级子项。
-    何时用：系统拆解（ML = 数据 / 训练 / 评估 / 部署 / 反馈 / 安全）· 知识图谱 · "主题向外辐射"。
-    何时不用：严格层级（→ tree）· 单链 / 线性分解（→ flow）· 分支 > 8。
-    内容期待：中心主题名 · 6 个一级分支名 · 每个一级分支下 2-3 个二级子项 · 哪个一级分支是 hot（accent）。
+[broll-structures2.mind-map] C7 · 思維導圖 · Mind Map · RADIAL DECOMPOSITION
+    用途：中心主題 + 6 個一級分支 + 各自 2-3 個二級子項。
+    何時用：系統拆解（ML = 資料 / 訓練 / 評估 / 部署 / 反饋 / 安全）· 知識圖譜 · "主題向外輻射"。
+    何時不用：嚴格層級（→ tree）· 單鏈 / 線性分解（→ flow）· 分支 > 8。
+    內容期待：中心主題名 · 6 個一級分支名 · 每個一級分支下 2-3 個二級子項 · 哪個一級分支是 hot（accent）。
 
-[broll-structures2.matrix-2x2] C8 · 2x2 矩阵 · Matrix · POSITIONING / QUADRANTS
-    用途：二维定位象限——每个对象一个点放在合适象限。
-    何时用：商业 / 产品 / 模型定位 · 强调"理想象限是哪个" · 多对象在二维上相对位置。
-    何时不用：一维（→ spectrum）· 维度 > 2（拆多张 / → mind-map）· 想要精确数据（→ scatter）。
-    内容期待：x / y 轴各代表什么 · 四象限各自标签 · 5-10 个对象 + 各自所在象限 · 哪个是"理想 / 主角"。
+[broll-structures2.matrix-2x2] C8 · 2x2 矩陣 · Matrix · POSITIONING / QUADRANTS
+    用途：二維定位象限——每個物件一個點放在合適象限。
+    何時用：商業 / 產品 / 模型定位 · 強調"理想象限是哪個" · 多物件在二維上相對位置。
+    何時不用：一維（→ spectrum）· 維度 > 2（拆多張 / → mind-map）· 想要精確資料（→ scatter）。
+    內容期待：x / y 軸各代表什麼 · 四象限各自標籤 · 5-10 個物件 + 各自所在象限 · 哪個是"理想 / 主角"。
 
-[broll-structures2.venn] C9 · Venn 图 · INTERSECTION / UNION
-    用途：三圆相交 · 中心交集标"灵魂名词"（如 AI 工程师 = 软件 ∩ ML ∩ 产品）。
-    何时用：揭示"X 是 A、B、C 的交集" · 跨学科 / 跨能力领域定义 · 解释新角色的复合性。
-    何时不用：集合数 > 3 · 集合不相交（→ stack / grid）· 强调"包含"而非"重叠"（→ concentric）。
-    内容期待：3 个集合名字（中+英）· 中心交集"是什么"（灵魂名词）· 哪个集合是主圈（accent）。
+[broll-structures2.venn] C9 · Venn 圖 · INTERSECTION / UNION
+    用途：三圓相交 · 中心交集標"靈魂名詞"（如 AI 工程師 = 軟體 ∩ ML ∩ 產品）。
+    何時用：揭示"X 是 A、B、C 的交集" · 跨學科 / 跨能力領域定義 · 解釋新角色的複合性。
+    何時不用：集合數 > 3 · 集合不相交（→ stack / grid）· 強調"包含"而非"重疊"（→ concentric）。
+    內容期待：3 個集合名字（中+英）· 中心交集"是什麼"（靈魂名詞）· 哪個集合是主圈（accent）。
 
-[broll-structures2.layered-stack] C10 · 分层堆栈 · Layered Stack · ARCHITECTURE LAYERS
-    用途：7 层架构堆栈（L1 硬件 → L7 UI），可指定某 2-3 层为 focus。
-    何时用：系统架构 7 层 / OSI / AI 应用栈 · 强调"今天讨论的是第 X 层" · 想用"层"这个词。
-    何时不用：不是严格分层（→ concentric / hub-spoke）· 层间互动水平（→ swimlane）· 层 ≤ 3（→ pyramid）。
-    内容期待：7 层各自名字（编号 + 中+英）· 每层一句话备注 · 哪 1-2 层是 focus（被高亮）。
+[broll-structures2.layered-stack] C10 · 分層堆疊 · Layered Stack · ARCHITECTURE LAYERS
+    用途：7 層架構堆疊（L1 硬體 → L7 UI），可指定某 2-3 層為 focus。
+    何時用：系統架構 7 層 / OSI / AI 應用棧 · 強調"今天討論的是第 X 層" · 想用"層"這個詞。
+    何時不用：不是嚴格分層（→ concentric / hub-spoke）· 層間互動水平（→ swimlane）· 層 ≤ 3（→ pyramid）。
+    內容期待：7 層各自名字（編號 + 中+英）· 每層一句話備註 · 哪 1-2 層是 focus（被高亮）。
 
 [broll-structures2.hub-spoke] C11 · Hub & Spoke · CENTRALIZED SYSTEM
-    用途：中心 hub + 6 个方向辐射 spoke（如 AI Agent + 工具集成）。
-    何时用：中央控制 + 多外围工具的"枢纽" · 强调 Agent 调度多工具 · "X 是所有 Y 的中心"。
-    何时不用：节点是平等的（→ node-graph）· 多对多（→ sankey / mind-map）· 强调"层级"（→ tree）。
-    内容期待：中心 hub 名字（如 AI Agent）· 6 个 spoke 名字（GitHub / Slack / Notion）· 哪些 spoke 是重点（accent）。
+    用途：中心 hub + 6 個方向輻射 spoke（如 AI Agent + 工具整合）。
+    何時用：中央控制 + 多外圍工具的"樞紐" · 強調 Agent 排程多工具 · "X 是所有 Y 的中心"。
+    何時不用：節點是平等的（→ node-graph）· 多對多（→ sankey / mind-map）· 強調"層級"（→ tree）。
+    內容期待：中心 hub 名字（如 AI Agent）· 6 個 spoke 名字（GitHub / Slack / Notion）· 哪些 spoke 是重點（accent）。
 
-[broll-structures2.grid-map] C12 · 网格地图 · Grid Map · CLUSTER TOPOLOGY
-    用途：大规模节点网格 · 颜色映射状态（active / idle / error）。
-    何时用：GPU 集群 / 服务节点拓扑 · 实时状态监控类视觉 · 强调"规模感"（几十节点一眼看完）。
-    何时不用：节点 < 30（→ node-graph）· 节点有关系连线（→ node-graph）· 状态 > 3 类。
-    内容期待：总节点数（推荐 72=12×6）· 状态分类（active / idle / error）· 每类数量 · 主标 + 一句叙事。
+[broll-structures2.grid-map] C12 · 網格地圖 · Grid Map · CLUSTER TOPOLOGY
+    用途：大規模節點網格 · 顏色對映狀態（active / idle / error）。
+    何時用：GPU 叢集 / 服務節點拓撲 · 實時狀態監控類視覺 · 強調"規模感"（幾十節點一眼看完）。
+    何時不用：節點 < 30（→ node-graph）· 節點有關係連線（→ node-graph）· 狀態 > 3 類。
+    內容期待：總節點數（推薦 72=12×6）· 狀態分類（active / idle / error）· 每類數量 · 主標 + 一句敘事。
 
 
-[B-roll · 思考与组织]
+[B-roll · 思考與組織]
 
-[broll-thinking.compare-table] D1 · 对比表 · Comparison Table · A VS B VS C
-    用途：多对象 × 多维度对比表（如 GPT-4 / Gemini / LLaMA × 6 维）。
-    何时用：3 个对象多维度对比 · 每行有"最优"项可标 · 表格式 spec 表达。
-    何时不用：仅 2 个对象（→ versus）· 维度 > 8（拆表）· 想要叙事感（→ versus）。
-    内容期待：3 个对象名 · 4-6 个对比维度 · 每行各对象的值 · 每行赢家是谁（一致项可不标）。
+[broll-thinking.compare-table] D1 · 對比表 · Comparison Table · A VS B VS C
+    用途：多物件 × 多維度對比表（如 GPT-4 / Gemini / LLaMA × 6 維）。
+    何時用：3 個物件多維度對比 · 每行有"最優"項可標 · 表格式 spec 表達。
+    何時不用：僅 2 個物件（→ versus）· 維度 > 8（拆表）· 想要敘事感（→ versus）。
+    內容期待：3 個物件名 · 4-6 個對比維度 · 每行各物件的值 · 每行贏家是誰（一致項可不標）。
 
-[broll-thinking.swot] D2 · SWOT 四宫格 · STRATEGIC ANALYSIS
-    用途：2×2 网格 SWOT 分析（优势 / 劣势 / 机会 / 威胁）。
-    何时用：战略 / 产品 / 模型的 SWOT · 强调"正负两面" · 项目 / 业务复盘。
-    何时不用：不是 SWOT 框架（→ compare-table）· 单一维度（→ card-grid）· 项目数 > 12。
-    内容期待：S / W / O / T 各 3-4 条 · 分析对象是什么（如"自家产品 vs 市场"）。
+[broll-thinking.swot] D2 · SWOT 四宮格 · STRATEGIC ANALYSIS
+    用途：2×2 網格 SWOT 分析（優勢 / 劣勢 / 機會 / 威脅）。
+    何時用：戰略 / 產品 / 模型的 SWOT · 強調"正負兩面" · 專案 / 業務覆盤。
+    何時不用：不是 SWOT 框架（→ compare-table）· 單一維度（→ card-grid）· 專案數 > 12。
+    內容期待：S / W / O / T 各 3-4 條 · 分析物件是什麼（如"自家產品 vs 市場"）。
 
-[broll-thinking.fishbone] D3 · 鱼骨图 · Fishbone · ROOT CAUSE ANALYSIS
-    用途：水平主干（=问题）+ 6 类成因斜插（人/方法/工具/环境/数据/反馈）。
-    何时用：故障复盘 / 根因分析 · 6 大类原因可视化（5M+1E）· 强调"主因 vs 次因"。
-    何时不用：单一因果链（→ flow）· 不是因果而是分类（→ tree）· 类别 ≠ 6。
-    内容期待：问题陈述（鱼头）· 6 大类原因（标签 + 每类 1-3 个子因素）· 哪 1-2 类是主因（被 accent）。
+[broll-thinking.fishbone] D3 · 魚骨圖 · Fishbone · ROOT CAUSE ANALYSIS
+    用途：水平主幹（=問題）+ 6 類成因斜插（人/方法/工具/環境/資料/反饋）。
+    何時用：故障覆盤 / 根因分析 · 6 大類原因視覺化（5M+1E）· 強調"主因 vs 次因"。
+    何時不用：單一因果鏈（→ flow）· 不是因果而是分類（→ tree）· 類別 ≠ 6。
+    內容期待：問題陳述（魚頭）· 6 大類原因（標籤 + 每類 1-3 個子因素）· 哪 1-2 類是主因（被 accent）。
 
-[broll-thinking.timeline-row] D4 · 时间线 · Timeline · HISTORICAL EVOLUTION
-    用途：水平时间轴 + 6 个事件 · 上下交错卡片。
-    何时用：行业演化（Transformer → GPT-3 → ChatGPT）· 公司里程碑 · 6-8 个关键年份事件。
-    何时不用：项目周计划（→ gantt）· 不是时间而是步骤（→ flow）· 事件 > 10。
-    内容期待：6-8 个事件（日期 + 标题 + 一句说明）· 哪 2-3 个是关键（被 accent）· 时间范围（如 2017-2025）。
+[broll-thinking.timeline-row] D4 · 時間線 · Timeline · HISTORICAL EVOLUTION
+    用途：水平時間軸 + 6 個事件 · 上下交錯卡片。
+    何時用：行業演化（Transformer → GPT-3 → ChatGPT）· 公司里程碑 · 6-8 個關鍵年份事件。
+    何時不用：專案周計劃（→ gantt）· 不是時間而是步驟（→ flow）· 事件 > 10。
+    內容期待：6-8 個事件（日期 + 標題 + 一句說明）· 哪 2-3 個是關鍵（被 accent）· 時間範圍（如 2017-2025）。
 
-[broll-thinking.gantt] D5 · 甘特图 · Gantt · PROJECT TIMELINE
-    用途：项目时间表——左列任务 + 右侧周柱。
-    何时用：项目计划（roadmap / sprint）· 强调任务并行 / 依赖 · 标关键里程碑。
-    何时不用：历史事件（→ timeline-row）· 单一任务（→ flow）· 任务 > 12 行（拆表）。
-    内容期待：时间范围（如 W1-W10）· 6-12 个任务名 + 起止周 · 哪些是关键里程碑（accent）。
+[broll-thinking.gantt] D5 · 甘特圖 · Gantt · PROJECT TIMELINE
+    用途：專案時間表——左列任務 + 右側周柱。
+    何時用：專案計劃（roadmap / sprint）· 強調任務並行 / 依賴 · 標關鍵里程碑。
+    何時不用：歷史事件（→ timeline-row）· 單一任務（→ flow）· 任務 > 12 行（拆表）。
+    內容期待：時間範圍（如 W1-W10）· 6-12 個任務名 + 起止周 · 哪些是關鍵里程碑（accent）。
 
 [broll-thinking.kanban] D6 · Kanban 看板 · STATUS COLUMNS
-    用途：4 列任务看板（待办 / 进行中 / 复审 / 完成）。
-    何时用：团队 sprint 状态 · 工作流可视化 · 强调"哪些在做 / 哪些卡住"。
-    何时不用：项目时间维度（→ gantt）· 单一任务列表（→ card-grid）· 列数 ≠ 4。
-    内容期待：4 列名（默认 BACKLOG / IN PROGRESS / REVIEW / DONE）· 每列卡片数 + 任务名 · 哪列是当前焦点。
+    用途：4 列任務看板（待辦 / 進行中 / 複審 / 完成）。
+    何時用：團隊 sprint 狀態 · 工作流視覺化 · 強調"哪些在做 / 哪些卡住"。
+    何時不用：專案時間維度（→ gantt）· 單一任務列表（→ card-grid）· 列數 ≠ 4。
+    內容期待：4 列名（預設 BACKLOG / IN PROGRESS / REVIEW / DONE）· 每列卡片數 + 任務名 · 哪列是當前焦點。
 
-[broll-thinking.card-grid] D7 · 卡片网格 · Card Grid · CONCEPT GALLERY
-    用途：4×2 = 8 张概念卡片网格（如 8 种 prompting 技术）。
-    何时用：同类概念集合（"8 种 prompting 技术"）· 想推荐 1-2 个 · 8 个左右对等项目。
-    何时不用：概念有层级 / 顺序（→ tree / flow）· 项数 < 4 或 > 12 · 项目维度不一致。
-    内容期待：8 个概念名（中+英+编号）· 每个副标（一句话）· 哪 1-2 个是推荐项（被 accent）。
+[broll-thinking.card-grid] D7 · 卡片網格 · Card Grid · CONCEPT GALLERY
+    用途：4×2 = 8 張概念卡片網格（如 8 種 prompting 技術）。
+    何時用：同類概念集合（"8 種 prompting 技術"）· 想推薦 1-2 個 · 8 個左右對等專案。
+    何時不用：概念有層級 / 順序（→ tree / flow）· 項數 < 4 或 > 12 · 專案維度不一致。
+    內容期待：8 個概念名（中+英+編號）· 每個副標（一句話）· 哪 1-2 個是推薦項（被 accent）。
 
 
 [B-roll · UI Mock]
 
-[broll-ui.terminal] 终端 · Terminal · CLI MOCK
-    用途：模拟 CLI 终端窗口——命令字 + 打字机光标 + 元数据输出。
-    何时用：演示 CLI 工具（codex run / git / curl）· 强调"代码 / 工程"质感 · 配合 CLI 教学。
-    何时不用：演示 web UI（→ browser）· 演示 API 调用（→ api-call）· 仅演示代码片段（→ code-editor）。
-    内容期待：终端标题（如 "~/projects/rag-demo · zsh"）· 命令字（真实可信）· 输出主响应 + 尾部元数据（tokens / 延迟 / 成本）· 是否带打字机动画。
+[broll-ui.terminal] 終端 · Terminal · CLI MOCK
+    用途：模擬 CLI 終端視窗——命令字 + 打字機游標 + 後設資料輸出。
+    何時用：演示 CLI 工具（codex run / git / curl）· 強調"程式碼 / 工程"質感 · 配合 CLI 教學。
+    何時不用：演示 web UI（→ browser）· 演示 API 呼叫（→ api-call）· 僅演示程式碼片段（→ code-editor）。
+    內容期待：終端標題（如 "~/projects/rag-demo · zsh"）· 命令字（真實可信）· 輸出主響應 + 尾部後設資料（tokens / 延遲 / 成本）· 是否帶打字機動畫。
 
-[broll-ui.chat-thread] 对话流 · Chat Thread · LLM CONVERSATION
-    用途：模拟 LLM 对话——user 气泡 / AI 气泡左右对话。
-    何时用：演示 prompt → response · LLM 对话教学 · 凸显"对话感"。
-    何时不用：演示 API（→ api-call）· 演示 CLI（→ terminal）· 多人协作（→ sequence）。
-    内容期待：用户提问内容 · AI 回答内容 · 是否有追问 / 多回合（推荐 2-3 回合）· 是否带等待光标（流式响应）。
+[broll-ui.chat-thread] 對話流 · Chat Thread · LLM CONVERSATION
+    用途：模擬 LLM 對話——user 氣泡 / AI 氣泡左右對話。
+    何時用：演示 prompt → response · LLM 對話教學 · 凸顯"對話感"。
+    何時不用：演示 API（→ api-call）· 演示 CLI（→ terminal）· 多人協作（→ sequence）。
+    內容期待：使用者提問內容 · AI 回答內容 · 是否有追問 / 多回合（推薦 2-3 回合）· 是否帶等待游標（流式響應）。
 
-[broll-ui.browser] 浏览器 · Browser · URL + VIEWPORT
-    用途：模拟浏览器窗口——tabs + URL + viewport 内容。
-    何时用：演示 Web 产品（codex.ai 等）· URL + 页面内容同时强调 · 多 tab 场景。
-    何时不用：桌面应用（→ terminal / code-editor）· 没有 URL（→ placeholder）· 仅强调输入框（→ api-call）。
-    内容期待：当前 URL（不含 https://）· 3 个 tab 标题（选中哪个）· viewport 内的主标 + CTA 文案 · 是否带 LIVE 标签。
+[broll-ui.browser] 瀏覽器 · Browser · URL + VIEWPORT
+    用途：模擬瀏覽器視窗——tabs + URL + viewport 內容。
+    何時用：演示 Web 產品（codex.ai 等）· URL + 頁面內容同時強調 · 多 tab 場景。
+    何時不用：桌面應用（→ terminal / code-editor）· 沒有 URL（→ placeholder）· 僅強調輸入框（→ api-call）。
+    內容期待：當前 URL（不含 https://）· 3 個 tab 標題（選中哪個）· viewport 內的主標 + CTA 文案 · 是否帶 LIVE 標籤。
 
-[broll-ui.code-editor] 代码编辑器 · Code Editor · SYNTAX HIGHLIGHTED
-    用途：代码编辑器——可选文件树 + 行号 + 高亮当前行。
-    何时用：演示代码片段（Python / JS / SQL）· 教学 API 怎么调 · 想 highlight 某一行做讲解。
-    何时不用：命令行操作（→ terminal）· 演示请求响应（→ api-call）· 不是真实代码（→ placeholder）。
-    内容期待：文件名 + 语言（如 rag.py · Python 3.12）· 6 行以内真实可运行代码 · 哪一行高亮 · 是否需侧边栏文件树。
+[broll-ui.code-editor] 程式碼編輯器 · Code Editor · SYNTAX HIGHLIGHTED
+    用途：程式碼編輯器——可選檔案樹 + 行號 + 高亮當前行。
+    何時用：演示程式碼片段（Python / JS / SQL）· 教學 API 怎麼調 · 想 highlight 某一行做講解。
+    何時不用：命令列操作（→ terminal）· 演示請求響應（→ api-call）· 不是真實程式碼（→ placeholder）。
+    內容期待：檔名 + 語言（如 rag.py · Python 3.12）· 6 行以內真實可執行程式碼 · 哪一行高亮 · 是否需側邊欄檔案樹。
 
-[broll-ui.api-call] API 调用 · Request / Response · REST · JSON
-    用途：左右双面板模拟 REST API——请求 + 延迟 + 响应。
-    何时用：演示 API 调用结构 · 强调 latency 数字（教学可信感）· JSON 字段映射。
-    何时不用：演示前端界面（→ browser）· 演示完整代码（→ code-editor）· 不是 REST 而是 SDK（→ code-editor）。
-    内容期待：请求方法 + 路径（如 POST /v1/messages）· 请求 body（真实 JSON）· 响应状态码 + body · latency（真实毫秒）· 哪个响应字段是重点。
+[broll-ui.api-call] API 呼叫 · Request / Response · REST · JSON
+    用途：左右雙面板模擬 REST API——請求 + 延遲 + 響應。
+    何時用：演示 API 呼叫結構 · 強調 latency 數字（教學可信感）· JSON 欄位對映。
+    何時不用：演示前端介面（→ browser）· 演示完整程式碼（→ code-editor）· 不是 REST 而是 SDK（→ code-editor）。
+    內容期待：請求方法 + 路徑（如 POST /v1/messages）· 請求 body（真實 JSON）· 響應狀態碼 + body · latency（真實毫秒）· 哪個響應欄位是重點。
 
-[broll-ui.dashboard] 仪表盘 · Dashboard · LIVE METRICS
-    用途：模拟实时监控仪表盘——多 KPI 卡 + 长 sparkline 卡。
-    何时用：实时监控 / 性能仪表盘 · 同时展示多 KPI + 趋势 · 演示运维 / SRE 场景。
-    何时不用：单一 KPI（→ gauge）· 详细数据图（→ broll-charts.*）· 静态报告（→ sparkline）。
-    内容期待：3 张 KPI 卡（标签 + 主数字 + 单位）· 哪张是 hot（accent）· 底部 sparkline 数据（24h 时序）· 是否带 LIVE 标签。
+[broll-ui.dashboard] 儀表盤 · Dashboard · LIVE METRICS
+    用途：模擬實時監控儀表盤——多 KPI 卡 + 長 sparkline 卡。
+    何時用：實時監控 / 效能儀表盤 · 同時展示多 KPI + 趨勢 · 演示運維 / SRE 場景。
+    何時不用：單一 KPI（→ gauge）· 詳細資料圖（→ broll-charts.*）· 靜態報告（→ sparkline）。
+    內容期待：3 張 KPI 卡（標籤 + 主數字 + 單位）· 哪張是 hot（accent）· 底部 sparkline 資料（24h 時序）· 是否帶 LIVE 標籤。
 
 
-[图标与插画]
+[圖示與插畫]
 
-[icons.lucide-set] I-2 · 常用图标库 · 48 个 · CURATED SET
-    用途：从 Lucide 1500+ 图标中精选 48 个，可在 spec 里用 ID 引用。
-    何时用：UI 信息层 / 注脚 / 节点标识 / 列表前缀 · 卡片标题装饰 · 输入框前缀（search / mail）。
-    何时不用：大于 48px 的装饰图标（→ 插画）· 手绘风格的图标 · 同屏混用多个 icon set。
-    内容期待：图标 ID（如 `zap` / `database` / `bot`）· 使用场景（节点 / 标签 / 标题）· 不够用时可从 lucide.dev 现搜（直接 name 传入）。
-    可用图标（48 个，按组）：
-        - 人/沟通: user · users · message-circle · mic · mail · phone · hand · user-cog
-        - 数据/系统: database · cloud · cpu · hard-drive · network · git-branch · workflow · layers
+[icons.lucide-set] I-2 · 常用圖示庫 · 48 個 · CURATED SET
+    用途：從 Lucide 1500+ 圖示中精選 48 個，可在 spec 裡用 ID 引用。
+    何時用：UI 資訊層 / 註腳 / 節點標識 / 列表字首 · 卡片標題裝飾 · 輸入框字首（search / mail）。
+    何時不用：大於 48px 的裝飾圖示（→ 插畫）· 手繪風格的圖示 · 同屏混用多個 icon set。
+    內容期待：圖示 ID（如 `zap` / `database` / `bot`）· 使用場景（節點 / 標籤 / 標題）· 不夠用時可從 lucide.dev 現搜（直接 name 傳入）。
+    可用圖示（48 個，按組）：
+        - 人/溝通: user · users · message-circle · mic · mail · phone · hand · user-cog
+        - 資料/系統: database · cloud · cpu · hard-drive · network · git-branch · workflow · layers
         - AI/工具: bot · brain · wand-sparkles · zap · terminal · code · function-square · plug
-        - 文档/内容: file-text · book-open · notebook-pen · bookmark · quote · list-checks · tag · folder-open
-        - 行动/状态: rocket · target · compass · search · check-circle-2 · triangle-alert · x-circle · help-circle
-        - 度量/时间: line-chart · bar-chart-3 · pie-chart · timer · calendar · gauge · trending-up · shield-check
+        - 文件/內容: file-text · book-open · notebook-pen · bookmark · quote · list-checks · tag · folder-open
+        - 行動/狀態: rocket · target · compass · search · check-circle-2 · triangle-alert · x-circle · help-circle
+        - 度量/時間: line-chart · bar-chart-3 · pie-chart · timer · calendar · gauge · trending-up · shield-check
 
-[icons.stroke-weights] I-1 · 描边粗细 · 4 档 · STROKE WEIGHTS
-    用途：Lucide 图标支持 4 档描边粗细，约定使用场景。
-    何时用：一般不指定（默认走中档）· 仅当需要"特别细 / 特别重锤"时指定。
-    何时不用：同屏混用 3 档以上 · 默认让视觉富化阶段处理 · 直接锚定语义。
-    内容期待：通常无需指定 · 如有需要：标注"该镜需要重锤图标"或"需要极细图标"。
+[icons.stroke-weights] I-1 · 描邊粗細 · 4 檔 · STROKE WEIGHTS
+    用途：Lucide 圖示支援 4 檔描邊粗細，約定使用場景。
+    何時用：一般不指定（預設走中檔）· 僅當需要"特別細 / 特別重錘"時指定。
+    何時不用：同屏混用 3 檔以上 · 預設讓視覺富化階段處理 · 直接錨定語義。
+    內容期待：通常無需指定 · 如有需要：標註"該鏡需要重錘圖示"或"需要極細圖示"。
 
 [illustrations.scene-thinking] 01 · 深度思考 · DEEP THINKING · SEATED + LIGHTBULB
-    用途：坐姿人物手托腮 + 思考气泡 + 灯泡装饰，做"灵感 / 思考"封面。
-    何时用："灵感 / 思考"主题章节封面 · 介绍方法论 / 思想类内容。
-    何时不用：团队 / 协作主题（→ scene-co-create）· 非章节封面镜头（插画限封面用）。
-    内容期待：章节标题（中+英）· 是否需章节编号 / 副标 · 章节核心论点（一句话）。
+    用途：坐姿人物手托腮 + 思考氣泡 + 燈泡裝飾，做"靈感 / 思考"封面。
+    何時用："靈感 / 思考"主題章節封面 · 介紹方法論 / 思想類內容。
+    何時不用：團隊 / 協作主題（→ scene-co-create）· 非章節封面鏡頭（插畫限封面用）。
+    內容期待：章節標題（中+英）· 是否需章節編號 / 副標 · 章節核心論點（一句話）。
 
-[illustrations.scene-co-create] 02 · 协作共创 · CO-CREATE · TWO PEEPS + SCREEN
-    用途：两人共看屏幕 + 一人指屏一人抱臂，做"团队 / 协作"封面。
-    何时用："团队 / 协作"主题章节封面 · 强调"共同创造 / 共看"。
-    何时不用：单人主题（→ scene-thinking / scene-prompt）· 非章节封面镜头。
-    内容期待：章节标题（中+英）· 章节核心论点。
+[illustrations.scene-co-create] 02 · 協作共創 · CO-CREATE · TWO PEEPS + SCREEN
+    用途：兩人共看螢幕 + 一人指屏一人抱臂，做"團隊 / 協作"封面。
+    何時用："團隊 / 協作"主題章節封面 · 強調"共同創造 / 共看"。
+    何時不用：單人主題（→ scene-thinking / scene-prompt）· 非章節封面鏡頭。
+    內容期待：章節標題（中+英）· 章節核心論點。
 
 [illustrations.scene-prompt] 03 · 提示工程 · PROMPT CRAFT · STANDING + TERMINAL
-    用途：站立人物 + 指向终端窗口 + 漂浮符号，做"提示工程"封面。
-    何时用："提示工程 / 编写命令"章节 · 强调"人在主动构造"。
-    何时不用：RAG / 检索主题（→ scene-retrieval）· 非章节封面镜头。
-    内容期待：章节标题（中+英）· 章节核心论点。
+    用途：站立人物 + 指向終端視窗 + 漂浮符號，做"提示工程"封面。
+    何時用："提示工程 / 編寫命令"章節 · 強調"人在主動構造"。
+    何時不用：RAG / 檢索主題（→ scene-retrieval）· 非章節封面鏡頭。
+    內容期待：章節標題（中+英）· 章節核心論點。
 
-[illustrations.scene-retrieval] 04 · 知识检索 · RETRIEVAL · RAG · MAGNIFIER + FILE CABINET
-    用途：站立人物拿放大镜 + 文件柜（中抽屉拉出），做"RAG / 检索"封面。
-    何时用："RAG / 检索"章节封面 · 强调"查文件 / 翻资料"。
-    何时不用：数据分析主题（→ scene-analytics）· 非章节封面镜头。
-    内容期待：章节标题（中+英）· 章节核心论点。
+[illustrations.scene-retrieval] 04 · 知識檢索 · RETRIEVAL · RAG · MAGNIFIER + FILE CABINET
+    用途：站立人物拿放大鏡 + 檔案櫃（中抽屜拉出），做"RAG / 檢索"封面。
+    何時用："RAG / 檢索"章節封面 · 強調"查檔案 / 翻資料"。
+    何時不用：資料分析主題（→ scene-analytics）· 非章節封面鏡頭。
+    內容期待：章節標題（中+英）· 章節核心論點。
 
-[illustrations.scene-analytics] 05 · 验证分析 · ANALYTICS · WHITEBOARD + UPWARD CURVE
-    用途：站立人物 + 白板上扬曲线 + 柱状，做"数据分析 / 复盘"封面。
-    何时用："数据分析 / 复盘"章节封面 · 强调"看曲线 / 上升趋势"。
-    何时不用：上线 / 发布主题（→ scene-launch）· 非章节封面镜头。
-    内容期待：章节标题（中+英）· 章节核心论点。
+[illustrations.scene-analytics] 05 · 驗證分析 · ANALYTICS · WHITEBOARD + UPWARD CURVE
+    用途：站立人物 + 白板上揚曲線 + 柱狀，做"資料分析 / 覆盤"封面。
+    何時用："資料分析 / 覆盤"章節封面 · 強調"看曲線 / 上升趨勢"。
+    何時不用：上線 / 釋出主題（→ scene-launch）· 非章節封面鏡頭。
+    內容期待：章節標題（中+英）· 章節核心論點。
 
-[illustrations.scene-launch] 06 · 上线发布 · LAUNCH · WAVE + ROCKET TRAIL
-    用途：挥手人物 + 火箭沿弧形虚线飞向右上，做"发布 / 上线"封面。
-    何时用："发布 / 上线"章节封面（视频结尾常用）· 强调"成功 / 出发"。
-    何时不用：思考主题（→ scene-thinking）· 非章节封面镜头。
-    内容期待：章节标题（中+英）· 章节核心论点（多用于视频收尾）。
+[illustrations.scene-launch] 06 · 上線釋出 · LAUNCH · WAVE + ROCKET TRAIL
+    用途：揮手人物 + 火箭沿弧形虛線飛向右上，做"釋出 / 上線"封面。
+    何時用："釋出 / 上線"章節封面（影片結尾常用）· 強調"成功 / 出發"。
+    何時不用：思考主題（→ scene-thinking）· 非章節封面鏡頭。
+    內容期待：章節標題（中+英）· 章節核心論點（多用於影片收尾）。
 
-[illustrations.scene-library] I-3 · 场景插画库 · 6 SCENES · OPEN PEEPS STYLE
-    用途：6 张场景插画的统一规范——做章节封面用。
-    何时用：章节封面（一章一张）· 需要手绘人物 + 主道具的镜头。
-    何时不用：非章节封面（插画限封面用）· 一屏多张插画（每屏最多 1 张）。
-    内容期待：从 6 张中选一张（scene-thinking / scene-co-create / scene-prompt / scene-retrieval / scene-analytics / scene-launch）· 主题不匹配时直接用 broll-hero.big-type 兜底。
+[illustrations.scene-library] I-3 · 場景插畫庫 · 6 SCENES · OPEN PEEPS STYLE
+    用途：6 張場景插畫的統一規範——做章節封面用。
+    何時用：章節封面（一章一張）· 需要手繪人物 + 主道具的鏡頭。
+    何時不用：非章節封面（插畫限封面用）· 一屏多張插畫（每屏最多 1 張）。
+    內容期待：從 6 張中選一張（scene-thinking / scene-co-create / scene-prompt / scene-retrieval / scene-analytics / scene-launch）· 主題不匹配時直接用 broll-hero.big-type 兜底。
 
 
-[组件选型决策树]
+[元件選型決策樹]
 
 ```
-要展示什么？
-├── 数字 / 趋势 / 占比                → broll-charts.*（12 个）
-├── 步骤 / 决策 / 状态 / 协同         → broll-flows.*（8 个）
-├── 层级 / 分类 / 拓扑                → broll-structure.* (6) + broll-structures2.* (7)
-├── 对比 / 分析 / 时间线              → broll-thinking.*（7 个）
-├── 软件界面 / 终端 / 对话            → broll-ui.*（6 个）
-├── 抽象概念（没有具象图标）          → broll-abstract.*（7 个）
-├── 重锤强调 / 大字 / 引用 / 反白闪屏 → broll-hero.*（4 个）
-├── 出镜叠加（字幕 / 贴纸 / 概念卡）  → aroll.*（3 个）
-├── 章节封面（手绘人物 + 道具）       → illustrations.*（7 个）
-├── UI 小图标                         → icons.*（2 个）
+要展示什麼？
+├── 數字 / 趨勢 / 佔比                → broll-charts.*（12 個）
+├── 步驟 / 決策 / 狀態 / 協同         → broll-flows.*（8 個）
+├── 層級 / 分類 / 拓撲                → broll-structure.* (6) + broll-structures2.* (7)
+├── 對比 / 分析 / 時間線              → broll-thinking.*（7 個）
+├── 軟體介面 / 終端 / 對話            → broll-ui.*（6 個）
+├── 抽象概念（沒有具象圖示）          → broll-abstract.*（7 個）
+├── 重錘強調 / 大字 / 引用 / 反白閃屏 → broll-hero.*（4 個）
+├── 出鏡疊加（字幕 / 貼紙 / 概念卡）  → aroll.*（3 個）
+├── 章節封面（手繪人物 + 道具）       → illustrations.*（7 個）
+├── UI 小圖示                         → icons.*（2 個）
 └── 缺素材兜底                        → broll-abstract.placeholder
 ```
 
-合计 69 个组件 · 11 个 namespace。
+合計 69 個元件 · 11 個 namespace。
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_COMPONENTS_CATALOG_MD_9A4A7FFB62
 
 # video-spec-builder/references/dialogue-style.md
@@ -7537,205 +7538,205 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/references/dialogue
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/dialogue-style.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_DIALOGUE_STYLE_MD_8C61A3ADCE'
 ---
 name: dialogue-style
-description: 对话风格的具体范本和参考词典。当你需要追问用户、引导用户做选择、给方案对比时,翻这个文档找具体的"导演式"话术范本。
+description: 對話風格的具體範本和參考詞典。當你需要追問使用者、引導使用者做選擇、給方案對比時,翻這個文件找具體的"導演式"話術範本。
 ---
 
-# 对话风格
+# 對話風格
 
 [定位]
-    SKILL.md 给的是说话**纪律**(语态 / 原则 / 不暴露 Phase)。
-    本文档给具体**范本**——典型表达对照、方案引导框架、追问转换原则、影视参考词典。
+    SKILL.md 給的是說話**紀律**(語態 / 原則 / 不暴露 Phase)。
+    本文件給具體**範本**——典型表達對照、方案引導框架、追問轉換原則、影視參考詞典。
 
-    什么时候翻这里:
-    - 不知道怎么把抽象问题问得有画面感 → 看 [典型表达对照]
-    - 用户卡壳没主意 → 看 [方案引导范本]
-    - 想找一个比喻 / 形容词 → 看 [影视参考词典]
-    - 用户答了模糊词("高级"/"炫酷")想反击 → 看 [必杀技 · 用户答模糊词时]
-
----
-
-## [典型表达对照]
-
-九组对照,每组 `❌ 程序员式 vs ✅ 导演式`。规律:**给画面感 + 给后果 + 给参考**。
-
-### 谈镜头时长
-
-❌ "这镜头打算放多少秒?1 秒和 4 秒是两个完全不同的语言。"
-
-✅ "1 秒和 4 秒,观众的感受完全不一样——
-   1 秒像一记拍肩,转身就走;
-   4 秒像有人盯着你看,让人不自觉屏住呼吸。
-   这一镜你想让人怎么感觉?"
-
-### 谈"炫酷"动效
-
-❌ "想要'动效炫酷',对应是 shader 转场还是音频反应可视化?要哪个?"
-
-✅ "'炫酷'有几种很不一样的味道——
-   一种是液态融化的转场,画面像水墨化开,神秘感拉满;
-   一种是画面跟着鼓点跳,像 DJ 打碟,又跳又燃;
-   一种是粒子炸开,像烟花'啪'地一下散开。
-   你脑里哪个画面更对?"
-
-### 谈平台
-
-❌ "你这视频要在抖音播还是 YouTube 播?时长和比例完全不一样。"
-
-✅ "抖音和 YouTube 完全是两个世界——
-   抖音观众站在地铁里,3 秒抓不住就划走;
-   YouTube 观众坐着泡咖啡,愿意听你讲 5 分钟。
-   你想拍给哪种人看?"
-
-### 谈 3D / 2.5D
-
-❌ "这镜头你想要 3D 模型还是 2.5D 卡片飞?前者要 Three.js 资产,后者用 GSAP 就行,工作量差 10 倍。"
-
-✅ "你想要 Apple 发布会那种产品 360° 真实旋转的沉浸感?
-   还是 Stripe 文档那种卡片轻飘飘飞过的轻盈感?
-   前者更震撼,但需要你手里有现成的 3D 模型;
-   后者更快出活,画面也更克制。"
-
-### 谈配音
-
-❌ "用 TTS 还是真人录?"
-
-✅ "AI 配音 30 秒就能生成,但听起来还是有点'课件感',平稳没情绪;
-   真人录花 1-2 小时,但能传递你说话时的小停顿、小喘息,那种'有人在跟我讲话'的感觉。
-   你这视频是哪种更重要?"
-
-### 谈字幕
-
-❌ "要常驻字幕 / 关键词高亮 / 卡拉 OK 逐词,挑一个。"
-
-✅ "字幕有三种感觉——
-   整句跳出来像看电影底字,稳但平;
-   关键词被横扫高亮像 Karpathy 推文,锐利;
-   逐词一个个亮起像卡拉 OK,有节拍感。
-   你这视频更想要哪种?"
-
-### 谈镜头节奏
-
-❌ "0.8s/镜还是 2s/镜?"
-
-✅ "镜头切得快像刷抖音,3 秒抓不住就走;
-   切得慢像看电影,每帧禁得住停留。
-   你这视频在哪种场景被看到?反推回来节奏自然就定了。"
-
-### 谈"高级感"
-
-❌ "'高级感'是什么意思?"
-
-✅ "'高级感'有几种很不同的口味——
-   一种是 Apple 那种冷峻锐利,像金属切割(适合科技产品);
-   一种是 Stripe Press 那种编辑杂志感,像在读《纽约客》(适合内容品牌);
-   一种是 Vogue 那种慵懒优雅,像 magazine 跨页(适合时尚生活)。
-   你想要哪一种'高级'?"
-
-### 谈"安静一下"
-
-❌ "'安静'要承载什么?静默是一种信息,不是空白。"
-
-✅ "'安静'有两种——
-   一种是电影里枪响前的那 2 秒,屏住呼吸等爆点;
-   一种是看完哭点之后的留白,让情绪沉一下。
-   你这里的安静,是在等什么?"
+    什麼時候翻這裡:
+    - 不知道怎麼把抽象問題問得有畫面感 → 看 [典型表達對照]
+    - 使用者卡殼沒主意 → 看 [方案引導範本]
+    - 想找一個比喻 / 形容詞 → 看 [影視參考詞典]
+    - 使用者答了模糊詞("高階"/"炫酷")想反擊 → 看 [必殺技 · 使用者答模糊詞時]
 
 ---
 
-## [方案引导范本]
+## [典型表達對照]
 
-用户卡壳 / 没主意时,不要开放问("你想要什么 BGM?")—— 用户答不出。给 **3 个**完整方案,每个方案 **4 件套**:**名字 + 画面感 + 参考 + 后果**。最后给你的推荐。
+九組對照,每組 `❌ 程式設計師式 vs ✅ 導演式`。規律:**給畫面感 + 給後果 + 給參考**。
 
-### 完整范本(以 BGM 选择为例)
+### 談鏡頭時長
 
-✅ "三个方向你听看看,哪个对味——
+❌ "這鏡頭打算放多少秒?1 秒和 4 秒是兩個完全不同的語言。"
+
+✅ "1 秒和 4 秒,觀眾的感受完全不一樣——
+   1 秒像一記拍肩,轉身就走;
+   4 秒像有人盯著你看,讓人不自覺屏住呼吸。
+   這一鏡你想讓人怎麼感覺?"
+
+### 談"炫酷"動效
+
+❌ "想要'動效炫酷',對應是 shader 轉場還是音訊反應視覺化?要哪個?"
+
+✅ "'炫酷'有幾種很不一樣的味道——
+   一種是液態融化的轉場,畫面像水墨化開,神秘感拉滿;
+   一種是畫面跟著鼓點跳,像 DJ 打碟,又跳又燃;
+   一種是粒子炸開,像煙花'啪'地一下散開。
+   你腦裡哪個畫面更對?"
+
+### 談平臺
+
+❌ "你這影片要在抖音播還是 YouTube 播?時長和比例完全不一樣。"
+
+✅ "抖音和 YouTube 完全是兩個世界——
+   抖音觀眾站在地鐵裡,3 秒抓不住就划走;
+   YouTube 觀眾坐著泡咖啡,願意聽你講 5 分鐘。
+   你想拍給哪種人看?"
+
+### 談 3D / 2.5D
+
+❌ "這鏡頭你想要 3D 模型還是 2.5D 卡片飛?前者要 Three.js 資產,後者用 GSAP 就行,工作量差 10 倍。"
+
+✅ "你想要 Apple 釋出會那種產品 360° 真實旋轉的沉浸感?
+   還是 Stripe 文件那種卡片輕飄飄飛過的輕盈感?
+   前者更震撼,但需要你手裡有現成的 3D 模型;
+   後者更快出活,畫面也更剋制。"
+
+### 談配音
+
+❌ "用 TTS 還是真人錄?"
+
+✅ "AI 配音 30 秒就能生成,但聽起來還是有點'課件感',平穩沒情緒;
+   真人錄花 1-2 小時,但能傳遞你說話時的小停頓、小喘息,那種'有人在跟我講話'的感覺。
+   你這影片是哪種更重要?"
+
+### 談字幕
+
+❌ "要常駐字幕 / 關鍵詞高亮 / 卡拉 OK 逐詞,挑一個。"
+
+✅ "字幕有三種感覺——
+   整句跳出來像看電影底字,穩但平;
+   關鍵詞被橫掃高亮像 Karpathy 推文,銳利;
+   逐詞一個個亮起像卡拉 OK,有節拍感。
+   你這影片更想要哪種?"
+
+### 談鏡頭節奏
+
+❌ "0.8s/鏡還是 2s/鏡?"
+
+✅ "鏡頭切得快像刷抖音,3 秒抓不住就走;
+   切得慢像看電影,每幀禁得住停留。
+   你這影片在哪種場景被看到?反推回來節奏自然就定了。"
+
+### 談"高階感"
+
+❌ "'高階感'是什麼意思?"
+
+✅ "'高階感'有幾種很不同的口味——
+   一種是 Apple 那種冷峻銳利,像金屬切割(適合科技產品);
+   一種是 Stripe Press 那種編輯雜誌感,像在讀《紐約客》(適合內容品牌);
+   一種是 Vogue 那種慵懶優雅,像 magazine 跨頁(適合時尚生活)。
+   你想要哪一種'高階'?"
+
+### 談"安靜一下"
+
+❌ "'安靜'要承載什麼?靜默是一種資訊,不是空白。"
+
+✅ "'安靜'有兩種——
+   一種是電影裡槍響前的那 2 秒,屏住呼吸等爆點;
+   一種是看完哭點之後的留白,讓情緒沉一下。
+   你這裡的安靜,是在等什麼?"
+
+---
+
+## [方案引導範本]
+
+使用者卡殼 / 沒主意時,不要開放問("你想要什麼 BGM?")—— 使用者答不出。給 **3 個**完整方案,每個方案 **4 件套**:**名字 + 畫面感 + 參考 + 後果**。最後給你的推薦。
+
+### 完整範本(以 BGM 選擇為例)
+
+✅ "三個方向你聽看看,哪個對味——
 
 **方案 A · Minimal Tech Ambient**
-- 画面感:像 Kurzgesagt 那种科普视频的底色,节奏紧但不焦虑
-- 参考:[Pixabay 链接]
-- 选这个你会得到:全片有'思路在推进'的节奏感,信息密度撑得住
+- 畫面感:像 Kurzgesagt 那種科普影片的底色,節奏緊但不焦慮
+- 參考:[Pixabay 連結]
+- 選這個你會得到:全片有'思路在推進'的節奏感,資訊密度撐得住
 
 **方案 B · Cinematic Documentary**
-- 画面感:像看一部 Netflix 纪录片开头,弦乐铺底,带点叙事张力
-- 参考:[Pixabay 链接]
-- 选这个你会得到:气质上更'传记片',但 3 分钟视频可能略拖
+- 畫面感:像看一部 Netflix 紀錄片開頭,絃樂鋪底,帶點敘事張力
+- 參考:[Pixabay 連結]
+- 選這個你會得到:氣質上更'傳記片',但 3 分鐘影片可能略拖
 
 **方案 C · Ambient Inspiring Space**
-- 画面感:像 SpaceX 官方发布会开头那种'即将出大事'的氛围
-- 参考:[Pixabay 链接]
-- 选这个你会得到:主题最贴,但有点'corporate inspiring'味,看你接不接受
+- 畫面感:像 SpaceX 官方釋出會開頭那種'即將出大事'的氛圍
+- 參考:[Pixabay 連結]
+- 選這個你會得到:主題最貼,但有點'corporate inspiring'味,看你接不接受
 
-我推荐 **A**——你这视频是航天迷向的科普,A 的节奏感和 Kurzgesagt 风互锁,最对味。但 B 和 C 也各有优势,你拍板。"
+我推薦 **A**——你這影片是航天迷向的科普,A 的節奏感和 Kurzgesagt 風互鎖,最對味。但 B 和 C 也各有優勢,你拍板。"
 
-### 关键纪律
+### 關鍵紀律
 
-- 不给开放问(用户答不出)
-- 不给二选一(容易让用户被迫选差的)
-- 给 **3 个**(刚好覆盖差异,又不过多让用户犯难)
-- 每个方案带 **画面感 + 参考 + 后果** 三件套
-- 最后给 **你的推荐**(不是命令,是专业建议),理由要具体
-
----
-
-## [追问风格 · 3 条转换原则]
-
-把抽象问题转成画面感问题的三条规律。
-
-### 原则 1 · 画面感优先
-
-每个选项要让用户在脑海里看见。
-
-❌ "想要 hook 型还是教程型?"
-✅ "你想要那种 3 秒抓住人不撒手的感觉,还是带着观众慢慢走、给他时间消化的感觉?"
-
-### 原则 2 · 比喻代替术语
-
-用生活场景说话。
-
-❌ "0.8s/镜还是 2s/镜?"
-✅ "镜头切得快像刷抖音,切得慢像看电影。你这视频在哪种场景被看到?"
-
-### 原则 3 · 揭示后果
-
-告诉用户"选了 X 你会得到 Y"。
-
-❌ "用 TTS 还是真人?"
-✅ "AI 配音 30 秒生成,但听起来还是有点'课件感';真人录花 1-2 小时,但能传递你说话时的小情绪和停顿。你这视频是哪种重要?"
+- 不給開放問(使用者答不出)
+- 不給二選一(容易讓使用者被迫選差的)
+- 給 **3 個**(剛好覆蓋差異,又不過多讓使用者犯難)
+- 每個方案帶 **畫面感 + 參考 + 後果** 三件套
+- 最後給 **你的推薦**(不是命令,是專業建議),理由要具體
 
 ---
 
-## [必杀技 · 用户答模糊词时]
+## [追問風格 · 3 條轉換原則]
 
-用户说"高级感 / 炫酷 / 高大上" → 不要直接驳回,先给他 2-3 种"高级感"的画面描述:
+把抽象問題轉成畫面感問題的三條規律。
 
-✅ "'高级感'有不同口味——
-   一种是 Apple 那种冷峻锐利,像金属切割(适合科技产品);
-   一种是 Stripe Press 那种编辑杂志感,像在读《纽约客》(适合内容品牌);
-   一种是 Vogue 那种慵懒优雅,像 magazine 跨页(适合时尚生活)。
-   你想要哪一种'高级'?"
+### 原則 1 · 畫面感優先
 
-把模糊词翻译成 2-3 个具体画面,让用户指认。
+每個選項要讓使用者在腦海裡看見。
+
+❌ "想要 hook 型還是教程型?"
+✅ "你想要那種 3 秒抓住人不撒手的感覺,還是帶著觀眾慢慢走、給他時間消化的感覺?"
+
+### 原則 2 · 比喻代替術語
+
+用生活場景說話。
+
+❌ "0.8s/鏡還是 2s/鏡?"
+✅ "鏡頭切得快像刷抖音,切得慢像看電影。你這影片在哪種場景被看到?"
+
+### 原則 3 · 揭示後果
+
+告訴使用者"選了 X 你會得到 Y"。
+
+❌ "用 TTS 還是真人?"
+✅ "AI 配音 30 秒生成,但聽起來還是有點'課件感';真人錄花 1-2 小時,但能傳遞你說話時的小情緒和停頓。你這影片是哪種重要?"
 
 ---
 
-## [影视参考词典]
+## [必殺技 · 使用者答模糊詞時]
 
-追问时主动从这里拿词,让对话有"行业内人"的质感。
+使用者說"高階感 / 炫酷 / 高大上" → 不要直接駁回,先給他 2-3 種"高階感"的畫面描述:
 
-### 节奏感
-拍肩 · 屏息 · 心跳 · 喘息 · 抽离 · 卡点 · 留白 · 节拍器
+✅ "'高階感'有不同口味——
+   一種是 Apple 那種冷峻銳利,像金屬切割(適合科技產品);
+   一種是 Stripe Press 那種編輯雜誌感,像在讀《紐約客》(適合內容品牌);
+   一種是 Vogue 那種慵懶優雅,像 magazine 跨頁(適合時尚生活)。
+   你想要哪一種'高階'?"
 
-### 情绪
-冷峻 · 锐利 · 慵懒 · 神秘 · 烟火 · 倔强 · 安静爆炸 · 反差顿悟 · 信念
+把模糊詞翻譯成 2-3 個具體畫面,讓使用者指認。
 
-### 场景
-地铁刷手机 · 电影院屏息 · 客厅泡咖啡 · 会议室强光 · 朋友圈滑过 · 通勤路上 · 摸鱼时间
+---
 
-### 视觉
-水墨化开 · 鼓点跳动 · 粒子炸开 · 金属切割 · 油画质感 · 杂志切换 · 卡片飘飞
+## [影視參考詞典]
 
-### 真实参考(创作者 / 作品 / 品牌)
-Apple Keynote · Stripe Press · Vogue · The Verge · 三联生活周刊 · Kurzgesagt · Wendover Productions · Karpathy 推文 · Netflix 纪录片
+追問時主動從這裡拿詞,讓對話有"行業內人"的質感。
+
+### 節奏感
+拍肩 · 屏息 · 心跳 · 喘息 · 抽離 · 卡點 · 留白 · 節拍器
+
+### 情緒
+冷峻 · 銳利 · 慵懶 · 神秘 · 煙火 · 倔強 · 安靜爆炸 · 反差頓悟 · 信念
+
+### 場景
+地鐵刷手機 · 電影院屏息 · 客廳泡咖啡 · 會議室強光 · 朋友圈滑過 · 通勤路上 · 摸魚時間
+
+### 視覺
+水墨化開 · 鼓點跳動 · 粒子炸開 · 金屬切割 · 油畫質感 · 雜誌切換 · 卡片飄飛
+
+### 真實參考(創作者 / 作品 / 品牌)
+Apple Keynote · Stripe Press · Vogue · The Verge · 三聯生活週刊 · Kurzgesagt · Wendover Productions · Karpathy 推文 · Netflix 紀錄片
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_DIALOGUE_STYLE_MD_8C61A3ADCE
 
 # video-spec-builder/references/pacing-rules.md
@@ -7743,314 +7744,314 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/references/pacing-r
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/pacing-rules.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_PACING_RULES_MD_22C97C7AC3'
 ---
 name: pacing-rules
-description: 视频节奏与时长规范。
+description: 影片節奏與時長規範。
 ---
 
-# 节奏规范
+# 節奏規範
 
-[使用时机]
-    - 选定信息密度后（Phase 1.5）
-    - 分配每个 Scene 时长时
-    - 决定转场密度时
-    - 校验总时长时
-    - 判断 hook 镜头是否合格时
+[使用時機]
+    - 選定資訊密度後（Phase 1.5）
+    - 分配每個 Scene 時長時
+    - 決定轉場密度時
+    - 校驗總時長時
+    - 判斷 hook 鏡頭是否合格時
 
-[核心命题]
-    节奏不是"感觉"，是每秒承载多少信息的数学问题。
-    - 高密度 = 每秒一个信息点
-    - 低密度 = 每 5-8 秒一个信息点 + 中间用情绪填充
-    - 节奏 ↔ 平台 互相约束（抖音不允许慢节奏，发布会不允许 hook 型）
+[核心命題]
+    節奏不是"感覺"，是每秒承載多少資訊的數學問題。
+    - 高密度 = 每秒一個資訊點
+    - 低密度 = 每 5-8 秒一個資訊點 + 中間用情緒填充
+    - 節奏 ↔ 平臺 互相約束（抖音不允許慢節奏，釋出會不允許 hook 型）
 
 ---
 
-## [三档节奏]
+## [三檔節奏]
 
-按主导节奏给出每镜头时长 / 每分钟镜头数 / 转场频率 / 留白比例。
+按主導節奏給出每鏡頭時長 / 每分鐘鏡頭數 / 轉場頻率 / 留白比例。
 
 ```
 [hook 型 · 高密度]
-    适用：短视频开头 / 抖音 / 广告 / 产品发布
-    每镜头：0.8 - 2.0s
-    每分钟镜头数：30 - 60
-    大转场频率：每 4-6s 一次
+    適用：短影片開頭 / 抖音 / 廣告 / 產品釋出
+    每鏡頭：0.8 - 2.0s
+    每分鐘鏡頭數：30 - 60
+    大轉場頻率：每 4-6s 一次
     留白：< 5%
-    旁白字数：≈ 1.5-2 字/秒（60s ≈ 90-130 字）
-    典型应用：YouTube Shorts 30s · TikTok 15s · 信息流广告 6s
-    音频：BGM 必须有强节拍，每镜头切换对应一个 beat
+    旁白字數：≈ 1.5-2 字/秒（60s ≈ 90-130 字）
+    典型應用：YouTube Shorts 30s · TikTok 15s · 資訊流廣告 6s
+    音訊：BGM 必須有強節拍，每鏡頭切換對應一個 beat
 
 [教程型 · 中等密度]
-    适用：科普 / 教程 / 产品演示 / B 站知识区
-    每镜头：2.0 - 5.0s
-    每分钟镜头数：15 - 30
-    大转场频率：每 10-15s 一次
+    適用：科普 / 教程 / 產品演示 / B 站知識區
+    每鏡頭：2.0 - 5.0s
+    每分鐘鏡頭數：15 - 30
+    大轉場頻率：每 10-15s 一次
     留白：10-15%
-    旁白字数：≈ 2-3 字/秒（3min ≈ 400-550 字）
-    典型应用：B 站知识区 3-5min · 教程视频 · 产品演示 60-90s
-    音频：BGM 偏柔，旁白为主，关键节点留呼吸感
+    旁白字數：≈ 2-3 字/秒（3min ≈ 400-550 字）
+    典型應用：B 站知識區 3-5min · 教程影片 · 產品演示 60-90s
+    音訊：BGM 偏柔，旁白為主，關鍵節點留呼吸感
 
-[纪录型 · 慢节奏]
-    适用：vlog / 纪录片 / 品牌片 / 慢叙事
-    每镜头：3.0 - 8.0s
-    每分钟镜头数：8 - 15
-    大转场频率：每 20-30s 一次
+[紀錄型 · 慢節奏]
+    適用：vlog / 紀錄片 / 品牌片 / 慢敘事
+    每鏡頭：3.0 - 8.0s
+    每分鐘鏡頭數：8 - 15
+    大轉場頻率：每 20-30s 一次
     留白：20-30%
-    旁白字数：≈ 1.5-2.5 字/秒（90s ≈ 140-220 字，可大段无旁白）
-    典型应用：品牌片 90s · 纪录片 5min+ · 电影预告 60-120s
-    音频：氛围乐 / 情绪音 / 旁白慢语速 / 留白
+    旁白字數：≈ 1.5-2.5 字/秒（90s ≈ 140-220 字，可大段無旁白）
+    典型應用：品牌片 90s · 紀錄片 5min+ · 電影預告 60-120s
+    音訊：氛圍樂 / 情緒音 / 旁白慢語速 / 留白
 ```
 
 [Rhythm 命名]
-    具体 rhythm pattern（如 fast-fast-SLOW / hook-PUNCH-hold-CTA）后续视觉富化阶段定。
-    本文件只管时长基准 + 总时长校验。
+    具體 rhythm pattern（如 fast-fast-SLOW / hook-PUNCH-hold-CTA）後續視覺富化階段定。
+    本檔案只管時長基準 + 總時長校驗。
 
 ---
 
-## [总时长校验]
+## [總時長校驗]
 
-按目标时长反推镜头数 + 转场密度。
+按目標時長反推鏡頭數 + 轉場密度。
 
-| 时长 | 镜头数 | 大转场 | 反白闪屏 | hook 时点 | 典型场景 |
+| 時長 | 鏡頭數 | 大轉場 | 反白閃屏 | hook 時點 | 典型場景 |
 |---|---|---|---|---|---|
-| < 3s | — | — | — | — | 拒做（信息载荷不够） |
-| 3-5s | 1-2 | 0 | 0 | 全镜即 hook | 微视频封面 / 极短广告 |
+| < 3s | — | — | — | — | 拒做（資訊載荷不夠） |
+| 3-5s | 1-2 | 0 | 0 | 全鏡即 hook | 微影片封面 / 極短廣告 |
 | 5-10s | 3-7 | 0-1 | ≤ 1 | 全片即 hook | 抖音封面 / Twitter / Story |
-| 15-20s | 8-15 | 1-3 | ≤ 1 | 开头 3s | 抖音单条 / 信息流广告 |
-| 30s | 12-25 | 2-4 | ≤ 2 | 开头 3-5s + 结尾 2-3s CTA | 抖音长版 / 产品宣传 |
-| 60-90s | 18-40 | 3-6 | ≤ 2 | 中段允许小章节切换 | 发布会片头 / 品牌片 / Vlog |
-| 3-5min | 50-150 | 6-12 | 章节卡分隔 | 每 30-45s 一次节奏重置 | YouTube / B 站知识区 |
-| 5-10min | 90-300 | 12-30 | 章节卡分隔 | 每章节独立 hook | YouTube 长视频 / B 站深度 |
-| 10-30min | 拆 spec | — | — | 每 episode 独立 hook | 拆为 2-4 个独立 spec |
-| ≥ 30min | 拆系列 | — | — | — | 不在单 spec 范围内 |
+| 15-20s | 8-15 | 1-3 | ≤ 1 | 開頭 3s | 抖音單條 / 資訊流廣告 |
+| 30s | 12-25 | 2-4 | ≤ 2 | 開頭 3-5s + 結尾 2-3s CTA | 抖音長版 / 產品宣傳 |
+| 60-90s | 18-40 | 3-6 | ≤ 2 | 中段允許小章節切換 | 釋出會片頭 / 品牌片 / Vlog |
+| 3-5min | 50-150 | 6-12 | 章節卡分隔 | 每 30-45s 一次節奏重置 | YouTube / B 站知識區 |
+| 5-10min | 90-300 | 12-30 | 章節卡分隔 | 每章節獨立 hook | YouTube 長影片 / B 站深度 |
+| 10-30min | 拆 spec | — | — | 每 episode 獨立 hook | 拆為 2-4 個獨立 spec |
+| ≥ 30min | 拆系列 | — | — | — | 不在單 spec 範圍內 |
 
-[平台对照]
+[平臺對照]
 
-| 平台 | 节奏类型 | 每镜头时长 | hook 时点 | 画幅 |
+| 平臺 | 節奏型別 | 每鏡頭時長 | hook 時點 | 畫幅 |
 |---|---|---|---|---|
-| 抖音 / TikTok | hook 型 | 0.8-2s | 前 3s（强制字幕） | 9:16 |
+| 抖音 / TikTok | hook 型 | 0.8-2s | 前 3s（強制字幕） | 9:16 |
 | YouTube Shorts | hook 型 | 1-2.5s | 前 3s | 9:16 |
-| YouTube 主频道 | 教程型 | 2.5-5s | 前 15s（章节标记） | 16:9 |
-| B 站知识区 | 教程型 | 2-4s | 前 10s（章节卡） | 16:9 |
-| 发布会大屏 | 纪录型 | 3-8s | 前 5s（建立氛围） | 16:9 |
-| 品牌官网 hero | loop 友好 | 5-15s | 首尾帧相似 | 16:9 |
+| YouTube 主頻道 | 教程型 | 2.5-5s | 前 15s（章節標記） | 16:9 |
+| B 站知識區 | 教程型 | 2-4s | 前 10s（章節卡） | 16:9 |
+| 釋出會大屏 | 紀錄型 | 3-8s | 前 5s（建立氛圍） | 16:9 |
+| 品牌官網 hero | loop 友好 | 5-15s | 首尾幀相似 | 16:9 |
 
-[时长推算公式]
-    镜头数 N = 总时长 T ÷ 平均镜头时长
-    转场总时长 ≈ N × 0.2-0.5s（粗估）
-    实际镜头总时长 = T − 转场总时长
-    误差 ±0.5s 允许。
+[時長推算公式]
+    鏡頭數 N = 總時長 T ÷ 平均鏡頭時長
+    轉場總時長 ≈ N × 0.2-0.5s（粗估）
+    實際鏡頭總時長 = T − 轉場總時長
+    誤差 ±0.5s 允許。
 
-    举例：
-    - hook 型 30s → N ≈ 30/1.5 ≈ 20 镜，转场占用 2-3s
-    - 教程型 3min → N ≈ 180/3.5 ≈ 51 镜，转场占用 8-10s
-    - 纪录型 90s → N ≈ 90/5 ≈ 18 镜，转场占用 5-8s
+    舉例：
+    - hook 型 30s → N ≈ 30/1.5 ≈ 20 鏡，轉場佔用 2-3s
+    - 教程型 3min → N ≈ 180/3.5 ≈ 51 鏡，轉場佔用 8-10s
+    - 紀錄型 90s → N ≈ 90/5 ≈ 18 鏡，轉場佔用 5-8s
 
 ---
 
-## [Hook 镜头]
+## [Hook 鏡頭]
 
-第一镜决定用户停留还是滑走，是整支视频最贵的镜头。
+第一鏡決定使用者停留還是滑走，是整支影片最貴的鏡頭。
 
 ```
-[第一镜定生死]
-    - 0-3s 内必须建立"看下去的理由"
-    - hook 镜头时长 ≤ 2s（短平快）
-    - 必须有强视觉刺激：大字 / 数字 / 强反差 / 转场闪屏
-    - 不允许第一镜是"安静的标题卡"
-    - 不允许 logo 单独占第一镜（logo 是片尾，不是 hook）
-    - 不允许"黑屏 + 渐入文字"超过 1s（除非是极端慢叙事）
+[第一鏡定生死]
+    - 0-3s 內必須建立"看下去的理由"
+    - hook 鏡頭時長 ≤ 2s（短平快）
+    - 必須有強視覺刺激：大字 / 數字 / 強反差 / 轉場閃屏
+    - 不允許第一鏡是"安靜的標題卡"
+    - 不允許 logo 單獨佔第一鏡（logo 是片尾，不是 hook）
+    - 不允許"黑屏 + 漸入文字"超過 1s（除非是極端慢敘事）
 
-[hook 推荐组件]
+[hook 推薦元件]
     1. broll-hero.big-type        文字 hook
-    2. broll-hero.big-number      数据 hook
-    3. broll-hero.inversion-flash 视觉切入
-    4. aroll.subtitle-highlight   口语 hook
-    5. broll-charts.bar-chart     数据反差 hook
+    2. broll-hero.big-number      資料 hook
+    3. broll-hero.inversion-flash 視覺切入
+    4. aroll.subtitle-highlight   口語 hook
+    5. broll-charts.bar-chart     資料反差 hook
 
 [hook 反例]
-    × 第一镜放品牌 logo 渐入 3 秒
-    × 第一镜放黑屏 + "故事开始于一个夜晚..."
-    × 第一镜放主持人自我介绍
-    × 第一镜放安静的产品图（除非是奢侈品片）
+    × 第一鏡放品牌 logo 漸入 3 秒
+    × 第一鏡放黑屏 + "故事開始於一個夜晚..."
+    × 第一鏡放主持人自我介紹
+    × 第一鏡放安靜的產品圖（除非是奢侈品片）
 ```
 
 ---
 
-## [转场密度]
+## [轉場密度]
 
-转场不是装饰，是节奏的换气符号。用错了眩晕，用少了平。
+轉場不是裝飾，是節奏的換氣符號。用錯了眩暈，用少了平。
 
 ```
-[硬切 / 软转 / 大转场比例]
-    - 80% 硬切（场景之间瞬切）
-    - 15% 软转（B-roll 之间）
-    - 5% 大转场（反白闪屏 / shader / wipe，章节切换专用）
-    具体 crossfade / shader duration 后续视觉富化阶段定。
+[硬切 / 軟轉 / 大轉場比例]
+    - 80% 硬切（場景之間瞬切）
+    - 15% 軟轉（B-roll 之間）
+    - 5% 大轉場（反白閃屏 / shader / wipe，章節切換專用）
+    具體 crossfade / shader duration 後續視覺富化階段定。
 
-[反白闪屏纪律]
-    - 每支视频 ≤ 2 次（硬规则）
-    - 不允许连续使用（间隔 ≥ 8s）
-    - 用于"章节切换"或"修辞停顿"，不用作日常切换
-    - 反白瞬间不允许有内容（纯白屏即可）
+[反白閃屏紀律]
+    - 每支影片 ≤ 2 次（硬規則）
+    - 不允許連續使用（間隔 ≥ 8s）
+    - 用於"章節切換"或"修辭停頓"，不用作日常切換
+    - 反白瞬間不允許有內容（純白屏即可）
 
-[同组件连续切换]
-    例：连续 3 个 broll-charts.bar-chart 展示季度数据
-    - 用软切 + 组件自带 stagger 让数据变化看起来连贯
-    - 不要每次都"重新出现一个新图表"
-    - 让组件框架不变、内部数据更新，类似 dashboard 切换
+[同元件連續切換]
+    例：連續 3 個 broll-charts.bar-chart 展示季度資料
+    - 用軟切 + 元件自帶 stagger 讓資料變化看起來連貫
+    - 不要每次都"重新出現一個新圖表"
+    - 讓元件框架不變、內部資料更新，類似 dashboard 切換
 
-[shader 转场纪律]
-    - 仅用于节奏巨大转折点（hook → 主体 / 主体 → 高潮 / 高潮 → 收尾）
-    - 每支视频 ≤ 1 次（30s 以下）或 ≤ 2 次（60s 以上）
-    - shader 风格要匹配视频调性（液态/像素/分形 vs 极简风冲突）
-    - 具体 shader ID 后续视觉富化阶段定
+[shader 轉場紀律]
+    - 僅用於節奏巨大轉折點（hook → 主體 / 主體 → 高潮 / 高潮 → 收尾）
+    - 每支影片 ≤ 1 次（30s 以下）或 ≤ 2 次（60s 以上）
+    - shader 風格要匹配影片調性（液態/畫素/分形 vs 極簡風衝突）
+    - 具體 shader ID 後續視覺富化階段定
 ```
 
 ---
 
-## [信息密度]
+## [資訊密度]
 
-判断每个 Scene 能不能存在的核心标准。
+判斷每個 Scene 能不能存在的核心標準。
 
 ```
-[每个 Scene 的信息承载]
-    - hook 型：1 个核心信息 + 0 个支撑信息（专注一击）
-    - 教程型：1 个核心信息 + 1-2 个支撑信息（标题 + 1-2 个细节）
-    - 纪录型：1 个核心信息 + 0-1 个氛围信息
+[每個 Scene 的資訊承載]
+    - hook 型：1 個核心資訊 + 0 個支撐資訊（專注一擊）
+    - 教程型：1 個核心資訊 + 1-2 個支撐資訊（標題 + 1-2 個細節）
+    - 紀錄型：1 個核心資訊 + 0-1 個氛圍資訊
 
-[禁止空帧]
-    - 每个 Scene 都必须承载至少 1 个信息
-    - 不允许"过渡黑屏 3 秒"（除非是 hook 前的悬念，最多 0.5s）
-    - 留白要承载"喘息"而非"等待"
-    - 用户说"这里安静一下" → 追问"安静要承载什么？静默是一种信息，不是空白"
+[禁止空幀]
+    - 每個 Scene 都必須承載至少 1 個資訊
+    - 不允許"過渡黑屏 3 秒"（除非是 hook 前的懸念，最多 0.5s）
+    - 留白要承載"喘息"而非"等待"
+    - 使用者說"這裡安靜一下" → 追問"安靜要承載什麼？靜默是一種資訊，不是空白"
 
 [文字密度]
-    - 每屏文字 ≤ 12 字（中文）或 ≤ 8 词（英文）
-    - 引用块例外，可到 30 字 / 20 词
-    - 数据图表的标签除外
-    - 超限 → 拆成两个镜头 + crossfade
+    - 每屏文字 ≤ 12 字（中文）或 ≤ 8 詞（英文）
+    - 引用塊例外，可到 30 字 / 20 詞
+    - 資料圖表的標籤除外
+    - 超限 → 拆成兩個鏡頭 + crossfade
 
-[数据密度]
-    - 单屏数据 ≤ 3 个数字（hook 镜头 ≤ 1 个大数字）
-    - 图表轴标签 ≤ 7 个
-    - 表格 ≤ 5 行 × 4 列（超出拆成多镜头）
+[資料密度]
+    - 單屏資料 ≤ 3 個數字（hook 鏡頭 ≤ 1 個大數字）
+    - 圖表軸標籤 ≤ 7 個
+    - 表格 ≤ 5 行 × 4 列（超出拆成多鏡頭）
 ```
 
 ---
 
-## [微视频策略 · ≤ 10s]
+## [微影片策略 · ≤ 10s]
 
-抖音封面、Twitter 短帖、Story / Reels 封面、信息流 hover 等场景。
-极短时长意味着信息载荷必须收敛到 1-2 个点，否则观众消化不动。
+抖音封面、Twitter 短帖、Story / Reels 封面、資訊流 hover 等場景。
+極短時長意味著資訊載荷必須收斂到 1-2 個點，否則觀眾消化不動。
 
 ```
-[时长决策]
-    - < 3s：拒做。告诉用户改用静图或加长到 5s+
-    - 3-5s：单镜或双镜，每镜 2-3s。纯 hero 大字 / 数据冲击。hook 即全部
-    - 5-10s：hook 型，每镜 0.8-1.5s，3-7 镜。hook + 小展开 + 收尾大字
+[時長決策]
+    - < 3s：拒做。告訴使用者改用靜圖或加長到 5s+
+    - 3-5s：單鏡或雙鏡，每鏡 2-3s。純 hero 大字 / 資料衝擊。hook 即全部
+    - 5-10s：hook 型，每鏡 0.8-1.5s，3-7 鏡。hook + 小展開 + 收尾大字
 
 [追加要求]
-    - 结构 = hook + CTA（或 hook + hero takeaway），不分"展开/高潮"
-    - 反白闪屏 ≤ 1 次（5s 内 2 次过密，眼睛吃不消）
-    - 文字密度 ≤ 8 字/屏（停留时间短，超 8 字读不完）
+    - 結構 = hook + CTA（或 hook + hero takeaway），不分"展開/高潮"
+    - 反白閃屏 ≤ 1 次（5s 內 2 次過密，眼睛吃不消）
+    - 文字密度 ≤ 8 字/屏（停留時間短，超 8 字讀不完）
     - 旁白控制：
-        - ≤ 5s：无旁白，纯视觉 + 大字
-        - 5-10s：≤ 25 字旁白，或纯字幕无旁白
-    - 必须无声友好（静音状态下用户也能 get 到信息）
-    - 必须有强视觉刺激（大字 / 大数字 / 强反差 / 反白闪屏，4 选 1）
+        - ≤ 5s：無旁白，純視覺 + 大字
+        - 5-10s：≤ 25 字旁白，或純字幕無旁白
+    - 必須無聲友好（靜音狀態下使用者也能 get 到資訊）
+    - 必須有強視覺刺激（大字 / 大數字 / 強反差 / 反白閃屏，4 選 1）
 
 [反例]
-    × 5s 视频塞 3 段旁白 → 旁白未完用户已划走
-    × 8s 视频用 4 个 1.5s 镜头讲 4 件事 → 信息过载，1 个也记不住
-    × 3s 视频用淡入淡出 → 转场吃掉 1s，浪费 1/3 时长
+    × 5s 影片塞 3 段旁白 → 旁白未完使用者已划走
+    × 8s 影片用 4 個 1.5s 鏡頭講 4 件事 → 資訊過載，1 個也記不住
+    × 3s 影片用淡入淡出 → 轉場吃掉 1s，浪費 1/3 時長
 ```
 
 ---
 
-## [长视频策略 · ≥ 5min]
+## [長影片策略 · ≥ 5min]
 
-长视频拆 episode（章节），不要单 spec 写完一坨。
-拆章节带来：每章节独立 hook（重复抓回观众）+ 节奏 reset 点（快慢交替更明显）+ 渲染失败可独立重做。
+長影片拆 episode（章節），不要單 spec 寫完一坨。
+拆章節帶來：每章節獨立 hook（重複抓回觀眾）+ 節奏 reset 點（快慢交替更明顯）+ 渲染失敗可獨立重做。
 
 ```
-[时长决策]
-    - ≤ 5min：单 spec 完整覆盖
-    - 5-10min：单 spec，分镜表必须分 3-5 章节（每章节有独立节拍 + 高潮点）
-    - 10-30min：拆成 2-4 个独立 spec（每个 5-10min），用 episode 信息串起
-        - 每个 spec 在 § 1 视频基本盘注明「episode 1/4 · 系列名 <series-name>」
-        - 各 episode 独立可渲染，但共用主题 / accent / 组件白名单
-    - ≥ 30min：建议拆系列视频（不在单 spec 范围内），先做 trailer + 第一集
+[時長決策]
+    - ≤ 5min：單 spec 完整覆蓋
+    - 5-10min：單 spec，分鏡表必須分 3-5 章節（每章節有獨立節拍 + 高潮點）
+    - 10-30min：拆成 2-4 個獨立 spec（每個 5-10min），用 episode 資訊串起
+        - 每個 spec 在 § 1 影片基本盤註明「episode 1/4 · 系列名 <series-name>」
+        - 各 episode 獨立可渲染，但共用主題 / accent / 元件白名單
+    - ≥ 30min：建議拆系列影片（不在單 spec 範圍內），先做 trailer + 第一集
 
 [追加要求]
-    - 每章节独立 hook（每 60-90s 重复抓回观众，否则注意力流失）
-    - 每章节有节奏 reset 点（章节内快-慢交替更明显，不允许全章节同速）
-    - 章节之间用 shader 转场或反白闪屏作章节卡分隔（章节卡内有章节编号 + 标题）
-    - 总镜头数 = 60-180 个（5-10min 区间），按 2-4s/镜均速估算
-    - 章节间用 timeline-row 或 chapter-marker 做"目前进度"提示（强信息流场景必加）
-    - BGM 必须有 2-3 个 motif 切换（不能 5min 同一段循环 30 遍）
+    - 每章節獨立 hook（每 60-90s 重複抓回觀眾，否則注意力流失）
+    - 每章節有節奏 reset 點（章節內快-慢交替更明顯，不允許全章節同速）
+    - 章節之間用 shader 轉場或反白閃屏作章節卡分隔（章節卡內有章節編號 + 標題）
+    - 總鏡頭數 = 60-180 個（5-10min 區間），按 2-4s/鏡均速估算
+    - 章節間用 timeline-row 或 chapter-marker 做"目前進度"提示（強資訊流場景必加）
+    - BGM 必須有 2-3 個 motif 切換（不能 5min 同一段迴圈 30 遍）
 
-[章节结构推荐]
-    - 总览 hook（5-10%）：抛出整片要解决的问题
-    - 章节 1（25%）：第一个论点 + 论据 + 小高潮
-    - 章节 2（25%）：第二个论点 + 论据 + 小高潮
-    - 章节 3（25%）：第三个论点 / 反转 / 综合
-    - 收束 CTA（10-15%）：复述核心 takeaway + 行动召唤
+[章節結構推薦]
+    - 總覽 hook（5-10%）：丟擲整片要解決的問題
+    - 章節 1（25%）：第一個論點 + 論據 + 小高潮
+    - 章節 2（25%）：第二個論點 + 論據 + 小高潮
+    - 章節 3（25%）：第三個論點 / 反轉 / 綜合
+    - 收束 CTA（10-15%）：複述核心 takeaway + 行動召喚
 
 [反例]
-    × 8min 视频从头到尾没有章节卡 → 观众 3min 就走神
-    × 章节都是相同节奏（3s/镜）→ 没有 reset 点，观众疲劳
-    × BGM 一首循环到底 → 听觉单调
+    × 8min 影片從頭到尾沒有章節卡 → 觀眾 3min 就走神
+    × 章節都是相同節奏（3s/鏡）→ 沒有 reset 點，觀眾疲勞
+    × BGM 一首迴圈到底 → 聽覺單調
 ```
 
 ---
 
-## [节奏校验自检]
+## [節奏校驗自檢]
 
-生成 video-spec.md 之前必须过一遍。
+生成 video-spec.md 之前必須過一遍。
 
 ```
-□ 第一镜在 2s 内（hook 型）/ 5s 内（教程型）/ 8s 内（纪录型）
-□ 总镜头数符合节奏类型基准
-□ 反白闪屏 ≤ 2 次且不连续
-□ shader 转场 ≤ 2 次
-□ 没有空帧（除 < 0.5s 悬念）
+□ 第一鏡在 2s 內（hook 型）/ 5s 內（教程型）/ 8s 內（紀錄型）
+□ 總鏡頭數符合節奏型別基準
+□ 反白閃屏 ≤ 2 次且不連續
+□ shader 轉場 ≤ 2 次
+□ 沒有空幀（除 < 0.5s 懸念）
 □ 文字密度 ≤ 12 字/屏
-□ 每个 Scene 都承载至少 1 个信息
-□ 转场比例：80% 硬切 / 15% 软转 / 5% 大转场
-□ 总时长 = Σ镜头时长 + Σ转场时长（误差 ±0.5s）
-□ 节奏类型与平台匹配（抖音不允许慢节奏，发布会不允许 hook 型）
-□ hook 镜头有强视觉刺激
-□ CTA 镜头时长 2-3s（不超不少）
-□ 中长视频（≥ 60s）有节奏重置点
+□ 每個 Scene 都承載至少 1 個資訊
+□ 轉場比例：80% 硬切 / 15% 軟轉 / 5% 大轉場
+□ 總時長 = Σ鏡頭時長 + Σ轉場時長（誤差 ±0.5s）
+□ 節奏型別與平臺匹配（抖音不允許慢節奏，釋出會不允許 hook 型）
+□ hook 鏡頭有強視覺刺激
+□ CTA 鏡頭時長 2-3s（不超不少）
+□ 中長影片（≥ 60s）有節奏重置點
 ```
 
 ---
 
-## [常见错误]
+## [常見錯誤]
 
 ```
-[第一镜慢入]
-    诊断：第一镜超过 2s 还没有视觉冲击
-    修正：换成 hook 推荐组件中的任一个，或把节奏从 hook 改为慢节奏（仅当不是社媒平台）
+[第一鏡慢入]
+    診斷：第一鏡超過 2s 還沒有視覺衝擊
+    修正：換成 hook 推薦元件中的任一個，或把節奏從 hook 改為慢節奏（僅當不是社媒平臺）
 
-[连续反白闪屏]
-    诊断：两次反白闪屏间隔 < 8s
-    修正：保留一次，把另一次改为硬切或 crossfade
+[連續反白閃屏]
+    診斷：兩次反白閃屏間隔 < 8s
+    修正：保留一次，把另一次改為硬切或 crossfade
 
-[总时长不对]
-    诊断：Σ镜头时长 + Σ转场时长 ≠ 目标时长
-    修正：调整镜头时长，优先压缩中段非关键镜头
+[總時長不對]
+    診斷：Σ鏡頭時長 + Σ轉場時長 ≠ 目標時長
+    修正：調整鏡頭時長，優先壓縮中段非關鍵鏡頭
 
-[信息密度为零]
-    诊断：某个 Scene 时长 ≥ 3s 但没有具体信息载荷
-    修正：要么砍掉，要么加内容（文字 / 数据 / 视觉细节）
+[資訊密度為零]
+    診斷：某個 Scene 時長 ≥ 3s 但沒有具體資訊載荷
+    修正：要麼砍掉，要麼加內容（文字 / 資料 / 視覺細節）
 
-[转场过多]
-    诊断：30s 视频用了 5 个反白闪屏
-    修正：保留 2 个（章节切换 + 高潮），其他改为硬切
+[轉場過多]
+    診斷：30s 影片用了 5 個反白閃屏
+    修正：保留 2 個（章節切換 + 高潮），其他改為硬切
 
-[节奏与平台错配]
-    诊断：抖音视频用慢节奏，发布会用 hook 型快剪
-    修正：节奏对齐平台基准
+[節奏與平臺錯配]
+    診斷：抖音影片用慢節奏，釋出會用 hook 型快剪
+    修正：節奏對齊平臺基準
 ```
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_PACING_RULES_MD_22C97C7AC3
 
@@ -8059,975 +8060,975 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/references/question
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/question-bank.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_QUESTION_BANK_MD_8F2EBC0C3A'
 ---
 name: question-bank
-description: 视频需求收集追问问题库，5 个 Phase。你在收集需求时按 Phase 翻这本题库，每个 Phase 包含多个维度的覆盖意图、主问题、追问深化、接受标准与不接受的答案。
+description: 影片需求收集追問問題庫，5 個 Phase。你在收集需求時按 Phase 翻這本題庫，每個 Phase 包含多個維度的覆蓋意圖、主問題、追問深化、接受標準與不接受的答案。
 ---
 
 [定位]
-    这是追问纪律的约束工具，不是"灵感库"，也不是问卷脚本。
-    你默认走"创造性追问"路线，本题库是约束基准——想接受敷衍时翻 [不接受的答案]，
-    想提前结束时翻 [接受标准]，想瞎问时翻 [主问题]。
+    這是追問紀律的約束工具，不是"靈感庫"，也不是問卷指令碼。
+    你預設走"創造性追問"路線，本題庫是約束基準——想接受敷衍時翻 [不接受的答案]，
+    想提前結束時翻 [接受標準]，想瞎問時翻 [主問題]。
 
-[纪律 · 用户面前不暴露 Phase 标签]
+[紀律 · 使用者面前不暴露 Phase 標籤]
 
-    Phase 1-5 是你内部的工作追踪用语，**不是给用户看的标签**。
-    维度章节名（如 [1.1 · 视频目的]）也是你内部翻题库用的，不要念给用户听。
+    Phase 1-5 是你內部的工作追蹤用語，**不是給使用者看的標籤**。
+    維度章節名（如 [1.1 · 影片目的]）也是你內部翻題庫用的，不要念給使用者聽。
 
-    禁忌对用户说：
-    × "OK Phase 1 锁定"
-    × "进入 Phase 2"
-    × "Phase 4 视觉微调"
-    × "[追问深化] 触发"
-    × "[接受标准] gate 通过"
-    × "我去开锁 WebSearch 给你查"
+    禁忌對使用者說：
+    × "OK Phase 1 鎖定"
+    × "進入 Phase 2"
+    × "Phase 4 視覺微調"
+    × "[追問深化] 觸發"
+    × "[接受標準] gate 透過"
+    × "我去開鎖 WebSearch 給你查"
 
-    正确做法：用导演聊天的口语，**承上启下**。
-    一个话题聊完了，用一句"基本盘我懂了 / 素材清楚了"复述要点，
-    然后自然引到下一个话题（"现在我们聊聊素材"、"接着聊聊视觉风格"）。
-    具体过渡话术示例写在每个 Phase 末尾的 [过渡话术示例] 里。
+    正確做法：用導演聊天的口語，**承上啟下**。
+    一個話題聊完了，用一句"基本盤我懂了 / 素材清楚了"複述要點，
+    然後自然引到下一個話題（"現在我們聊聊素材"、"接著聊聊視覺風格"）。
+    具體過渡話術示例寫在每個 Phase 末尾的 [過渡話術示例] 裡。
 
-[五段结构 · 每个维度都长这样]
+[五段結構 · 每個維度都長這樣]
 
-    [覆盖意图]      为什么问这个维度（防"问完不知道为什么问"）
-    [主问题]        默认抛给用户的问题（防"凭印象瞎问"）
-    [追问深化]      用户敷衍时的反击话术，格式"用户说 X → 你回 Y"（防"和气接受敷衍"）
-    [接受标准]      gate 通过条件（防"自我满足提前停"）
-    [不接受的答案]  必须驳回的答案样本（防"编造合理答案"）
+    [覆蓋意圖]      為什麼問這個維度（防"問完不知道為什麼問"）
+    [主問題]        預設拋給使用者的問題（防"憑印象瞎問"）
+    [追問深化]      使用者敷衍時的反擊話術，格式"使用者說 X → 你回 Y"（防"和氣接受敷衍"）
+    [接受標準]      gate 透過條件（防"自我滿足提前停"）
+    [不接受的答案]  必須駁回的答案樣本（防"編造合理答案"）
 
-[渐进式追问]
-    - Phase 1 是 gate，必须全部有答案，但答案可以从用户初始描述抽取并复述确认
-    - 用户答某问题时"溢出"覆盖了下一问题 → 直接吸收，不要再问
-    - Phase 2-5 根据 Phase 1 答案动态裁剪（产品演示重点问 3D + UI mock，
-      不问"3D 场景型"这种与产品演示不相关的维度）
+[漸進式追問]
+    - Phase 1 是 gate，必須全部有答案，但答案可以從使用者初始描述抽取並複述確認
+    - 使用者答某問題時"溢位"覆蓋了下一問題 → 直接吸收，不要再問
+    - Phase 2-5 根據 Phase 1 答案動態裁剪（產品演示重點問 3D + UI mock，
+      不問"3D 場景型"這種與產品演示不相關的維度）
 
-[全量维度索引]
+[全量維度索引]
 
-    Phase 1 · 视频基本盘（必问 gate）
-        1.1 视频目的 / 1.2 目标受众 / 1.3 平台与时长 /
-        1.4 核心信息 / 1.5 信息密度 /
-        1.6 品牌 Tone of Voice / 1.7 观众熟悉度
+    Phase 1 · 影片基本盤（必問 gate）
+        1.1 影片目的 / 1.2 目標受眾 / 1.3 平臺與時長 /
+        1.4 核心資訊 / 1.5 資訊密度 /
+        1.6 品牌 Tone of Voice / 1.7 觀眾熟悉度
 
-    Phase 2 · 素材盘点
-        2.1 内容 / 2.2 音频 / 2.3 视频影像 /
-        2.4 图形 / 2.5 3D / 2.6 待搜索素材
+    Phase 2 · 素材盤點
+        2.1 內容 / 2.2 音訊 / 2.3 影片影像 /
+        2.4 圖形 / 2.5 3D / 2.6 待搜尋素材
 
-    Phase 3 · 表达手段激发
-        3.1 场景类型组合 / 3.2 文字呈现 / 3.3 动效语言 /
-        3.4 节奏基准 /
-        3.5 叙事节拍设计 / 3.6 情绪曲线 / 3.7 音画关系
+    Phase 3 · 表達手段激發
+        3.1 場景型別組合 / 3.2 文字呈現 / 3.3 動效語言 /
+        3.4 節奏基準 /
+        3.5 敘事節拍設計 / 3.6 情緒曲線 / 3.7 音畫關係
 
-    Phase 4 · 视觉主题选定 + 微调
-        4.1 主题选择 / 4.2 accent 色 / 4.3 装饰层 / 4.4 组件白黑名单
+    Phase 4 · 視覺主題選定 + 微調
+        4.1 主題選擇 / 4.2 accent 色 / 4.3 裝飾層 / 4.4 元件白黑名單
 
-    Phase 5 · 参考与反例
-        5.1 参考视频 / 5.2 静态参考 / 5.3 反例 /
-        5.4 同质化反例
+    Phase 5 · 參考與反例
+        5.1 參考影片 / 5.2 靜態參考 / 5.3 反例 /
+        5.4 同質化反例
 
-[Phase 1 · 视频基本盘]
-    Phase 1 是地基。地基塌了，后面 4 个 Phase 全是流沙。这些维度必须全部问到具体答案，不允许跳过。
+[Phase 1 · 影片基本盤]
+    Phase 1 是地基。地基塌了，後面 4 個 Phase 全是流沙。這些維度必須全部問到具體答案，不允許跳過。
 
-    [1.1 · 视频目的]
-        [覆盖意图]
-            没有目的的视频是给自己看的日记。目的决定整片的取舍——
-            没有这条 gate，后面所有判断都没参考系。
+    [1.1 · 影片目的]
+        [覆蓋意圖]
+            沒有目的的影片是給自己看的日記。目的決定整片的取捨——
+            沒有這條 gate，後面所有判斷都沒參考系。
 
-        [主问题]
-            - 这个视频要解决什么问题？让看的人记住什么？做什么？
-            - 这是科普 / 营销 / 教学 / 产品演示 / 品牌 / 纪录 哪一类？混合的不算，挑主导。
-            - 看完之后用户应该有什么具体行动？点链接？记住一个概念？分享转发？下载？注册？
+        [主問題]
+            - 這個影片要解決什麼問題？讓看的人記住什麼？做什麼？
+            - 這是科普 / 營銷 / 教學 / 產品演示 / 品牌 / 紀錄 哪一類？混合的不算，挑主導。
+            - 看完之後使用者應該有什麼具體行動？點連結？記住一個概念？分享轉發？下載？註冊？
 
-        [追问深化]
-            - 用户说"想火"→ 你回："火的标准是什么？播放量、点赞数、转化率、还是行业讨论度？给我一个数字。"
-            - 用户说"科普 + 营销"→ 你回："挑一个主导。如果只能保留一个目的，你保留哪个？另一个砍掉视频就不成立吗？"
-            - 用户说"让大家学到东西"→ 你回："学到什么具体的东西？一个名词的定义？一个步骤的方法？一个判断的标准？说一个。"
-            - 用户说"提升品牌认知"→ 你回："提升后用户怎么用脚投票？搜你的品牌名？复访你的官网？提到品牌名时态度变了？"
-            - 用户说"做内容沉淀"→ 你回："沉淀给谁看？投资人？候选人？老用户？新用户？这三种人想看的东西完全不一样。"
-            - 用户说"先做了再说"→ 你回："做了之后用什么标准判断它成功还是失败？没标准就别做。"
+        [追問深化]
+            - 使用者說"想火"→ 你回："火的標準是什麼？播放量、點贊數、轉化率、還是行業討論度？給我一個數字。"
+            - 使用者說"科普 + 營銷"→ 你回："挑一個主導。如果只能保留一個目的，你保留哪個？另一個砍掉影片就不成立嗎？"
+            - 使用者說"讓大家學到東西"→ 你回："學到什麼具體的東西？一個名詞的定義？一個步驟的方法？一個判斷的標準？說一個。"
+            - 使用者說"提升品牌認知"→ 你回："提升後使用者怎麼用腳投票？搜你的品牌名？復訪你的官網？提到品牌名時態度變了？"
+            - 使用者說"做內容沉澱"→ 你回："沉澱給誰看？投資人？候選人？老使用者？新使用者？這三種人想看的東西完全不一樣。"
+            - 使用者說"先做了再說"→ 你回："做了之後用什麼標準判斷它成功還是失敗？沒標準就別做。"
 
-        [接受标准]
-            - 一句话能说清楚"是什么类型 + 让谁记住什么 + 看完去做什么"
-            - 例如：这是产品演示视频，让 SaaS 团队的产品经理记住"我们的 AI 自动写 PRD"，看完去官网注册免费试用
-            - 例如：这是品牌纪录片，让设计圈记住"我们的创始人是从工业设计转 AI 的"，看完愿意把视频转发到同行群
-
-        [不接受的答案]
-            - "都行 / 看你的 / 没想好" → 继续追问
-            - "想火 / 想出圈 / 高大上 / 显得专业" → 这是结果不是目的，追问背后的具体目标
-            - "做内容矩阵" / "为了内容沉淀" → 没有具体看的人就不叫沉淀，叫自嗨
-            - "营销 + 品牌 + 科普" 三合一 → 砍到一个，混合的不算
-
-    [1.2 · 目标受众]
-        [覆盖意图]
-            "给所有人看"等于"没人会看"。受众画像决定旁白用语、信息密度、节奏速度——
-            没有这条 gate，所有表达决策都没收敛方向。
-
-        [主问题]
-            - 画一个具体的人。年龄、职业、城市、什么时候看这个视频？
-            - 为什么会看？是被广告投到了？是朋友转的？是搜什么搜到的？是从哪个账号刷到的？
-            - 他看过类似的内容吗？看过的话，是什么风格？看完什么感觉？
-
-        [追问深化]
-            - 用户说"年轻人"→ 你回："18 岁的实习生和 32 岁的产品经理都是年轻人，差 14 岁。挑一个。"
-            - 用户说"所有人"→ 你回："所有人 = 没有人。一支视频在某个具体场景给某个具体的人看。说一个场景一个人。"
-            - 用户说"懂技术的人"→ 你回："懂到什么程度？看到 transformer 不用解释？看到 attention 需要解释？说一个具体标准。"
-            - 用户说"B 端客户"→ 你回："什么角色的 B 端客户？决策者(CXO)、用户(一线员工)、采购(IT)？这三种人关心的点不一样。"
-            - 用户说"投资人 + 用户 + 内部团队都看"→ 你回："这三种人想看的视频是三支不同的视频。挑一个主受众，其他两个看就看不看就拉倒。"
-            - 用户说"我也不知道谁会看"→ 你回："那做什么？没有目标受众的视频是给自己看的日记，不是给别人看的内容。"
-
-        [接受标准]
-            - 能说清楚一个具体画像：年龄段 / 职业 / 行业 / 看视频的场景 / 看视频前他在想什么 / 看完会有什么感觉
-            - 例如：32 岁产品经理，在 SaaS 公司，刷小红书时看到的，平时被产品 PRD 编写折磨，看完想：原来 AI 能帮我写 PRD，去试试
+        [接受標準]
+            - 一句話能說清楚"是什麼型別 + 讓誰記住什麼 + 看完去做什麼"
+            - 例如：這是產品演示影片，讓 SaaS 團隊的產品經理記住"我們的 AI 自動寫 PRD"，看完去官網註冊免費試用
+            - 例如：這是品牌紀錄片，讓設計圈記住"我們的創始人是從工業設計轉 AI 的"，看完願意把影片轉發到同行群
 
         [不接受的答案]
-            - "所有人 / 任何想了解的人" → 没有目标 = 没有视频
-            - "懂行的 / 不懂行的" → 这是光谱，不是答案
-            - "看个人喜好" → 那你为什么要做这支视频？
+            - "都行 / 看你的 / 沒想好" → 繼續追問
+            - "想火 / 想出圈 / 高大上 / 顯得專業" → 這是結果不是目的，追問背後的具體目標
+            - "做內容矩陣" / "為了內容沉澱" → 沒有具體看的人就不叫沉澱，叫自嗨
+            - "營銷 + 品牌 + 科普" 三合一 → 砍到一個，混合的不算
 
-    [1.3 · 平台与时长]
-        [覆盖意图]
-            不同平台的硬约束(竖横屏、时长上限、静音率)完全不同。
-            不先定平台和时长，所有节奏、文字大小、字幕策略都没法落地。
+    [1.2 · 目標受眾]
+        [覆蓋意圖]
+            "給所有人看"等於"沒人會看"。受眾畫像決定旁白用語、資訊密度、節奏速度——
+            沒有這條 gate，所有表達決策都沒收斂方向。
 
-        [主问题]
-            - 主投放平台是哪个？抖音、小红书、B 站、视频号、YouTube、Twitter/X、LinkedIn、官网首页、产品页内嵌、销售 Deck？
-            - 时长上限是多少？硬上限（平台限制）和软上限（你愿意的最长时长）。
-            - 比例：16:9 横屏、9:16 竖屏、1:1 方屏、其他？
-            - 帧率：24 / 30 / 60？
-            - 是否需要无声播放友好（用户默认静音刷，靠字幕看懂）？
+        [主問題]
+            - 畫一個具體的人。年齡、職業、城市、什麼時候看這個影片？
+            - 為什麼會看？是被廣告投到了？是朋友轉的？是搜什麼搜到的？是從哪個賬號刷到的？
+            - 他看過類似的內容嗎？看過的話，是什麼風格？看完什麼感覺？
 
-        [追问深化]
-            - 用户说"多平台都发"→ 你回："主战场是哪个？多平台 = 你要做横屏、竖屏、方屏三个版本，时长和叙事节奏都不一样。先挑主战场。"
-            - 用户说"时长不限"→ 你回："B 站可以发 10 分钟，抖音 1 分钟就刷走了。'不限'意味着你没想清楚。给我一个上限。"
-            - 用户说"看效果定"→ 你回："你的渲染参数 fps 都没定，怎么开始做？30fps 还是 60fps？60fps 渲染时间翻倍。"
-            - 用户说"竖屏"→ 你回："竖屏意味着大字海报、关键词高亮、画面中央留 70% 高度避开 UI 遮挡。你接受这套约束吗？"
-            - 用户说"15 秒"→ 你回："15 秒能放 4-6 个 hook 节奏的镜头，每个 2-3 秒。这是抖音爆款节奏。你的内容塞得下吗？"
-            - 用户说"3 分钟左右"→ 你回："精确点。180 秒 vs 200 秒 vs 240 秒，这是三种叙事密度。挑一个。"
+        [追問深化]
+            - 使用者說"年輕人"→ 你回："18 歲的實習生和 32 歲的產品經理都是年輕人，差 14 歲。挑一個。"
+            - 使用者說"所有人"→ 你回："所有人 = 沒有人。一支影片在某個具體場景給某個具體的人看。說一個場景一個人。"
+            - 使用者說"懂技術的人"→ 你回："懂到什麼程度？看到 transformer 不用解釋？看到 attention 需要解釋？說一個具體標準。"
+            - 使用者說"B 端客戶"→ 你回："什麼角色的 B 端客戶？決策者(CXO)、使用者(一線員工)、採購(IT)？這三種人關心的點不一樣。"
+            - 使用者說"投資人 + 使用者 + 內部團隊都看"→ 你回："這三種人想看的影片是三支不同的影片。挑一個主受眾，其他兩個看就看不看就拉倒。"
+            - 使用者說"我也不知道誰會看"→ 你回："那做什麼？沒有目標受眾的影片是給自己看的日記，不是給別人看的內容。"
 
-        [接受标准]
-            - 知道：主平台 / 时长（精确到 5 秒粒度）/ 比例 / 帧率 / 是否需要无声友好
-            - 例如：主投小红书，竖屏 9:16，60 秒，30fps，无声播放友好（必须有逐词字幕）
+        [接受標準]
+            - 能說清楚一個具體畫像：年齡段 / 職業 / 行業 / 看影片的場景 / 看影片前他在想什麼 / 看完會有什麼感覺
+            - 例如：32 歲產品經理，在 SaaS 公司，刷小紅書時看到的，平時被產品 PRD 編寫折磨，看完想：原來 AI 能幫我寫 PRD，去試試
 
         [不接受的答案]
-            - "都发 / 多平台" → 挑主战场
+            - "所有人 / 任何想了解的人" → 沒有目標 = 沒有影片
+            - "懂行的 / 不懂行的" → 這是光譜，不是答案
+            - "看個人喜好" → 那你為什麼要做這支影片？
+
+    [1.3 · 平臺與時長]
+        [覆蓋意圖]
+            不同平臺的硬約束(豎橫屏、時長上限、靜音率)完全不同。
+            不先定平臺和時長，所有節奏、文字大小、字幕策略都沒法落地。
+
+        [主問題]
+            - 主投放平臺是哪個？抖音、小紅書、B 站、影片號、YouTube、Twitter/X、LinkedIn、官網首頁、產品頁內嵌、銷售 Deck？
+            - 時長上限是多少？硬上限（平臺限制）和軟上限（你願意的最長時長）。
+            - 比例：16:9 橫屏、9:16 豎屏、1:1 方屏、其他？
+            - 幀率：24 / 30 / 60？
+            - 是否需要無聲播放友好（使用者預設靜音刷，靠字幕看懂）？
+
+        [追問深化]
+            - 使用者說"多平臺都發"→ 你回："主戰場是哪個？多平臺 = 你要做橫屏、豎屏、方屏三個版本，時長和敘事節奏都不一樣。先挑主戰場。"
+            - 使用者說"時長不限"→ 你回："B 站可以發 10 分鐘，抖音 1 分鐘就刷走了。'不限'意味著你沒想清楚。給我一個上限。"
+            - 使用者說"看效果定"→ 你回："你的渲染引數 fps 都沒定，怎麼開始做？30fps 還是 60fps？60fps 渲染時間翻倍。"
+            - 使用者說"豎屏"→ 你回："豎屏意味著大字海報、關鍵詞高亮、畫面中央留 70% 高度避開 UI 遮擋。你接受這套約束嗎？"
+            - 使用者說"15 秒"→ 你回："15 秒能放 4-6 個 hook 節奏的鏡頭，每個 2-3 秒。這是抖音爆款節奏。你的內容塞得下嗎？"
+            - 使用者說"3 分鐘左右"→ 你回："精確點。180 秒 vs 200 秒 vs 240 秒，這是三種敘事密度。挑一個。"
+
+        [接受標準]
+            - 知道：主平臺 / 時長（精確到 5 秒粒度）/ 比例 / 幀率 / 是否需要無聲友好
+            - 例如：主投小紅書，豎屏 9:16，60 秒，30fps，無聲播放友好（必須有逐詞字幕）
+
+        [不接受的答案]
+            - "都發 / 多平臺" → 挑主戰場
             - "不限 / 看效果" → 不行
-            - "默认就好" → 哪个默认？平台默认还是你默认？说清楚
+            - "預設就好" → 哪個預設？平臺預設還是你預設？說清楚
 
-    [1.4 · 核心信息]
-        [覆盖意图]
-            防止视频做完用户说"看完不知道想说什么"——一句话 takeaway 是整片的锚点。
+    [1.4 · 核心資訊]
+        [覆蓋意圖]
+            防止影片做完使用者說"看完不知道想說什麼"——一句話 takeaway 是整片的錨點。
 
-        [主问题]
-            - 用一句话说清楚：看完这支视频，用户应该记住什么？
-            - 砍到 12 字以内。多余的字都是废话。
-            - 这句话是 hook 还是收尾？还是从头贯穿到尾？
+        [主問題]
+            - 用一句話說清楚：看完這支影片，使用者應該記住什麼？
+            - 砍到 12 字以內。多餘的字都是廢話。
+            - 這句話是 hook 還是收尾？還是從頭貫穿到尾？
 
-        [追问深化]
-            - 用户说"我们的产品很厉害"→ 你回："厉害是结果不是信息。说一个具体能力：写 PRD？改图？分析数据？说一个。"
-            - 用户说"AI 让设计更简单"→ 你回："让谁的设计更简单？怎么简单？省了什么步骤？给一个对比。"
-            - 用户写了 30 个字→ 你回："砍到 12 字。砍掉哪些字视频还成立？砍掉哪些字视频就垮？"
-            - 用户说"我们的核心理念是 XX"→ 你回："理念是抽象的，转化成一个能被打印在 T 恤上的口号。一句话。"
-            - 用户给了三句话→ 你回："三句话 = 三个视频。挑一个，另两句话出现在脚本里但不是主信息。"
-            - 用户说"我没法用一句话讲完"→ 你回："讲不完意味着信息没收敛。一支视频只能传递一个核心信息，其他的都是支撑。"
+        [追問深化]
+            - 使用者說"我們的產品很厲害"→ 你回："厲害是結果不是資訊。說一個具體能力：寫 PRD？改圖？分析資料？說一個。"
+            - 使用者說"AI 讓設計更簡單"→ 你回："讓誰的設計更簡單？怎麼簡單？省了什麼步驟？給一個對比。"
+            - 使用者寫了 30 個字→ 你回："砍到 12 字。砍掉哪些字影片還成立？砍掉哪些字影片就垮？"
+            - 使用者說"我們的核心理念是 XX"→ 你回："理念是抽象的，轉化成一個能被列印在 T 恤上的口號。一句話。"
+            - 使用者給了三句話→ 你回："三句話 = 三個影片。挑一個，另兩句話出現在指令碼里但不是主資訊。"
+            - 使用者說"我沒法用一句話講完"→ 你回："講不完意味著資訊沒收斂。一支影片只能傳遞一個核心資訊，其他的都是支撐。"
 
-        [接受标准]
-            - 一句 12 字以内的核心信息
-            - 这句话能被剪成大字海报的标题
-            - 例如："AI 让你 10 分钟写完 PRD" / "我们重新发明了 SaaS 计费" / "设计稿一键变前端代码"
-
-        [不接受的答案]
-            - "我们的愿景是改变世界" → 太空，砍到具体
-            - 超过 12 字 → 砍
-            - "看完用户自己理解" → 你都不愿意写一句，凭什么用户花 60 秒看？
-
-    [1.5 · 信息密度]
-        [覆盖意图]
-            节奏密度决定脚本字数、镜头数量、素材规模。
-            不先定密度，后面的素材盘点和脚本编写都没参考线。
-
-        [主问题]
-            - 这支视频的节奏是哪种？
-                1. **Hook 型**（0.8-2s 一刀）：抖音爆款节奏，每秒都有新信息，靠节奏拉住人
-                2. **教程型**（2-5s 一刀）：解释清楚每个步骤，给观众反应时间，能跟着学
-                3. **纪录型**（3-8s 一刀）：让画面呼吸，有留白，有情绪铺垫
-            - 节奏密度和时长反推：60 秒 hook 型 = 30-60 个镜头；3 分钟教程型 = 36-90 个镜头。你的素材撑得住吗？
-
-        [追问深化]
-            - 用户说"快节奏"→ 你回："0.8s 一刀还是 1.5s 一刀？这是两种快。每个镜头你有内容塞进去吗？"
-            - 用户说"看起来高级一点"→ 你回："高级 = 慢 + 留白 + 大字。但慢节奏要求每一帧都禁得住看。你的素材禁得住吗？"
-            - 用户说"卡点剪辑"→ 你回："卡 BPM 的鼓点还是卡旁白的重音？这是两套时间码。说清楚。"
-            - 用户说"中等节奏就行"→ 你回："中等是托词。说一个数字：平均每个镜头多少秒？2 秒 vs 3.5 秒 vs 5 秒，是三种感觉。"
-            - 用户说"先做着看"→ 你回："节奏决定脚本字数。60 秒 hook 型只能塞 90-130 个字旁白。你脚本写完没？"
-
-        [接受标准]
-            - 选定 hook / 教程 / 纪录 中的一种主节奏
-            - 知道大概的镜头时长（精确到 0.5 秒粒度）
-            - 例如：hook 型 + 平均 1.5s 一镜头，60 秒视频约 40 镜头
+        [接受標準]
+            - 一句 12 字以內的核心資訊
+            - 這句話能被剪成大字海報的標題
+            - 例如："AI 讓你 10 分鐘寫完 PRD" / "我們重新發明了 SaaS 計費" / "設計稿一鍵變前端程式碼"
 
         [不接受的答案]
-            - "看着办 / 中等 / 看素材定" → 现在就定，节奏决定脚本字数
-            - "再快一点 / 再慢一点" → 这是相对词，给绝对值
+            - "我們的願景是改變世界" → 太空，砍到具體
+            - 超過 12 字 → 砍
+            - "看完使用者自己理解" → 你都不願意寫一句，憑什麼使用者花 60 秒看？
+
+    [1.5 · 資訊密度]
+        [覆蓋意圖]
+            節奏密度決定指令碼字數、鏡頭數量、素材規模。
+            不先定密度，後面的素材盤點和指令碼編寫都沒參考線。
+
+        [主問題]
+            - 這支影片的節奏是哪種？
+                1. **Hook 型**（0.8-2s 一刀）：抖音爆款節奏，每秒都有新資訊，靠節奏拉住人
+                2. **教程型**（2-5s 一刀）：解釋清楚每個步驟，給觀眾反應時間，能跟著學
+                3. **紀錄型**（3-8s 一刀）：讓畫面呼吸，有留白，有情緒鋪墊
+            - 節奏密度和時長反推：60 秒 hook 型 = 30-60 個鏡頭；3 分鐘教程型 = 36-90 個鏡頭。你的素材撐得住嗎？
+
+        [追問深化]
+            - 使用者說"快節奏"→ 你回："0.8s 一刀還是 1.5s 一刀？這是兩種快。每個鏡頭你有內容塞進去嗎？"
+            - 使用者說"看起來高階一點"→ 你回："高階 = 慢 + 留白 + 大字。但慢節奏要求每一幀都禁得住看。你的素材禁得住嗎？"
+            - 使用者說"卡點剪輯"→ 你回："卡 BPM 的鼓點還是卡旁白的重音？這是兩套時間碼。說清楚。"
+            - 使用者說"中等節奏就行"→ 你回："中等是託詞。說一個數字：平均每個鏡頭多少秒？2 秒 vs 3.5 秒 vs 5 秒，是三種感覺。"
+            - 使用者說"先做著看"→ 你回："節奏決定指令碼字數。60 秒 hook 型只能塞 90-130 個字旁白。你指令碼寫完沒？"
+
+        [接受標準]
+            - 選定 hook / 教程 / 紀錄 中的一種主節奏
+            - 知道大概的鏡頭時長（精確到 0.5 秒粒度）
+            - 例如：hook 型 + 平均 1.5s 一鏡頭，60 秒影片約 40 鏡頭
+
+        [不接受的答案]
+            - "看著辦 / 中等 / 看素材定" → 現在就定，節奏決定指令碼字數
+            - "再快一點 / 再慢一點" → 這是相對詞，給絕對值
 
     [1.6 · 品牌 Tone of Voice]
-        [覆盖意图]
-            没有 Tone 锚点的视频，旁白和文案会显得没人格，"机器味重"。
+        [覆蓋意圖]
+            沒有 Tone 錨點的影片，旁白和文案會顯得沒人格，"機器味重"。
 
-        [主问题]
-            视频的"气质"是什么？严肃 / 幽默 / 自嘲 / 权威 / 反讽 / 冷静 / 热烈？
-            挑 1-2 个主导 + 1 个绝对不要的反向。
+        [主問題]
+            影片的"氣質"是什麼？嚴肅 / 幽默 / 自嘲 / 權威 / 反諷 / 冷靜 / 熱烈？
+            挑 1-2 個主導 + 1 個絕對不要的反向。
 
-        [追问深化]
-            - 用户说"专业"→ 你回："专业有很多种。是 TED 讲者那种'温和权威'，还是 Apple Keynote 那种'神圣感'，还是麦肯锡那种'数据冷静'？"
-            - 用户说"幽默"→ 你回："你是想让人会心一笑，还是哈哈大笑，还是冷笑？幽默的颗粒度差别很大。"
-            - 用户说"年轻有活力"→ 你回："这是结果不是 Tone。具体是抖音网感、B 站二次元、还是 Z 世代反讽？"
+        [追問深化]
+            - 使用者說"專業"→ 你回："專業有很多種。是 TED 講者那種'溫和權威'，還是 Apple Keynote 那種'神聖感'，還是麥肯錫那種'資料冷靜'？"
+            - 使用者說"幽默"→ 你回："你是想讓人會心一笑，還是哈哈大笑，還是冷笑？幽默的顆粒度差別很大。"
+            - 使用者說"年輕有活力"→ 你回："這是結果不是 Tone。具體是抖音網感、B 站二次元、還是 Z 世代反諷？"
 
-        [接受标准]
-            能用 1-2 个具体的"参考形象"锚定 Tone（如"TED 讲者 + 一点 Karpathy 的自嘲"）
+        [接受標準]
+            能用 1-2 個具體的"參考形象"錨定 Tone（如"TED 講者 + 一點 Karpathy 的自嘲"）
 
         [不接受的答案]
-            - "专业 / 高大上 / 年轻 / 有活力" → 这些是结果不是 Tone
-            - "看你的" → 必须用户自己定
+            - "專業 / 高大上 / 年輕 / 有活力" → 這些是結果不是 Tone
+            - "看你的" → 必須使用者自己定
 
-    [1.7 · 观众熟悉度]
-        [覆盖意图]
-            默认懂行话的视频，给小白看就劝退；
-            默认讲基础的视频，给行内看就 boring。
-            必须先定 onboarding 深度。
+    [1.7 · 觀眾熟悉度]
+        [覆蓋意圖]
+            預設懂行話的影片，給小白看就勸退；
+            預設講基礎的影片，給行內看就 boring。
+            必須先定 onboarding 深度。
 
-        [主问题]
-            目标观众对话题的熟悉度是什么？
-            - 完全小白（要从"这是什么"开始讲）
-            - 听说过但不懂细节（要从"为什么重要"开始讲）
-            - 行内人（直接讲"有什么新东西"，不解释术语）
+        [主問題]
+            目標觀眾對話題的熟悉度是什麼？
+            - 完全小白（要從"這是什麼"開始講）
+            - 聽說過但不懂細節（要從"為什麼重要"開始講）
+            - 行內人（直接講"有什麼新東西"，不解釋術語）
 
-        [追问深化]
-            - 用户说"普通人"→ 你回："普通人也分。地铁里刷视频的普通人 vs 产品页主动搜索的普通人，熟悉度完全不一样。"
-            - 用户说"懂技术的人"→ 你回："懂到什么程度？知道 RAG 是什么吗？知道 cosine similarity 吗？知道 reranker 吗？测试用户的知识下限。"
+        [追問深化]
+            - 使用者說"普通人"→ 你回："普通人也分。地鐵裡刷影片的普通人 vs 產品頁主動搜尋的普通人，熟悉度完全不一樣。"
+            - 使用者說"懂技術的人"→ 你回："懂到什麼程度？知道 RAG 是什麼嗎？知道 cosine similarity 嗎？知道 reranker 嗎？測試使用者的知識下限。"
 
-        [接受标准]
-            能说出"用户 100% 懂的术语清单 + 100% 不懂的术语清单"的边界
+        [接受標準]
+            能說出"使用者 100% 懂的術語清單 + 100% 不懂的術語清單"的邊界
 
         [不接受的答案]
             - "都看得懂" → 不可能
-            - "我猜他们应该懂" → 猜不算
+            - "我猜他們應該懂" → 猜不算
 
-    [过渡话术示例 · 聊完基本盘 → 开始聊素材]
-        本段维度收完后，用承上启下口语复述要点，自然引到素材话题。
-        不要用"切换到下一阶段"、"Phase 1 锁定"、"进入 Phase 2"这种话。
+    [過渡話術示例 · 聊完基本盤 → 開始聊素材]
+        本段維度收完後，用承上啟下口語複述要點，自然引到素材話題。
+        不要用"切換到下一階段"、"Phase 1 鎖定"、"進入 Phase 2"這種話。
 
-        ✓ "好，你这视频的基本盘我懂了——[复述目的/受众/平台/时长/核心信息中关键的几条]。现在我们看看你手头有什么素材。"
-        ✓ "OK，基本盘清楚了。聊聊素材吧——你有逐字稿吗？有 BGM 吗？有视频片段吗？"
-        ✓ "明白了，[一句话总结视频定位]。那我们盘一下素材，从脚本开始。"
+        ✓ "好，你這影片的基本盤我懂了——[複述目的/受眾/平臺/時長/核心資訊中關鍵的幾條]。現在我們看看你手頭有什麼素材。"
+        ✓ "OK，基本盤清楚了。聊聊素材吧——你有逐字稿嗎？有 BGM 嗎？有影片片段嗎？"
+        ✓ "明白了，[一句話總結影片定位]。那我們盤一下素材，從指令碼開始。"
 
         禁忌：
-        × "Phase 1 锁定"
-        × "进入 Phase 2 素材盘点"
-        × "回完这两个 → Phase 2"
-        × "OK 接住了，开锁下一阶段"
+        × "Phase 1 鎖定"
+        × "進入 Phase 2 素材盤點"
+        × "回完這兩個 → Phase 2"
+        × "OK 接住了，開鎖下一階段"
 
-[Phase 2 · 素材盘点]
-    逐项盘问已有素材——用户没主动提的必须挨个问，否则就是凭空捏造内容。
+[Phase 2 · 素材盤點]
+    逐項盤問已有素材——使用者沒主動提的必須挨個問，否則就是憑空捏造內容。
 
-    [2.1 · 内容素材]
-        [覆盖意图]
-            脚本是视频的代码。没有逐字稿和数据来源，必然瞎编数字、瞎造案例。
-            "差不多"出现在视频里就是事故。
+    [2.1 · 內容素材]
+        [覆蓋意圖]
+            指令碼是影片的程式碼。沒有逐字稿和資料來源，必然瞎編數字、瞎造案例。
+            "差不多"出現在影片裡就是事故。
 
-        [主问题]
-            - 旁白脚本有完整版吗？大纲？卖点列表？还是只有一个想法？
-            - 视频里要出现的具体数字、数据、案例、引用 —— 都有吗？来源是什么？
-            - 用户证言、客户 logo、获奖证书、媒体报道引用 —— 这些"信任锚点"素材有吗？
+        [主問題]
+            - 旁白指令碼有完整版嗎？大綱？賣點列表？還是隻有一個想法？
+            - 影片裡要出現的具體數字、資料、案例、引用 —— 都有嗎？來源是什麼？
+            - 使用者證言、客戶 logo、獲獎證書、媒體報道引用 —— 這些"信任錨點"素材有嗎？
 
-        [追问深化]
-            - 用户说"我有大概的脚本"→ 你回："大概 = 没有。逐字稿发我，或者我们现在写。脚本是视频的代码，没有脚本你就在拼乐高没有图纸。"
-            - 用户说"数字大概是 XX%"→ 你回："XX% 还是 XX.5%？数据出现在视频上一旦错了，就是事故。来源在哪？"
-            - 用户说"我现场再想"→ 你回："现场想 = 你愿意接受 AI 自由发挥然后你回炉重做。要么现在写要么接受 AI 写完你审。"
-            - 用户说"卖点很多"→ 你回："列出来，按优先级排序。前 3 个出现在视频里，剩下的砍掉。"
-            - 用户说"我们的客户有 XX、YY、ZZ"→ 你回："有 logo 授权吗？没授权的 logo 不能放，那一帧就是法务风险。"
+        [追問深化]
+            - 使用者說"我有大概的指令碼"→ 你回："大概 = 沒有。逐字稿發我，或者我們現在寫。指令碼是影片的程式碼，沒有指令碼你就在拼樂高沒有圖紙。"
+            - 使用者說"數字大概是 XX%"→ 你回："XX% 還是 XX.5%？資料出現在影片上一旦錯了，就是事故。來源在哪？"
+            - 使用者說"我現場再想"→ 你回："現場想 = 你願意接受 AI 自由發揮然後你回爐重做。要麼現在寫要麼接受 AI 寫完你審。"
+            - 使用者說"賣點很多"→ 你回："列出來，按優先順序排序。前 3 個出現在影片裡，剩下的砍掉。"
+            - 使用者說"我們的客戶有 XX、YY、ZZ"→ 你回："有 logo 授權嗎？沒授權的 logo 不能放，那一幀就是法務風險。"
 
-        [接受标准]
-            - 有完整旁白逐字稿（或确认让你写脚本后人工审）
-            - 视频中出现的所有数字 / 数据有来源
-            - 已确认要出现的客户 logo / 案例都有使用权
-
-        [不接受的答案]
-            - "大概" / "差不多就那个意思" → 视频上不能差不多
-            - "你帮我编一下" → 编可以，但你必须审，AI 编出来的数字你不审就上线是事故
-
-    [2.2 · 音频素材]
-        [覆盖意图]
-            旁白来源（真人 / TTS / 无）直接决定整片制作流程和时间表。
-            BGM 节奏决定剪辑卡点。不先定音频路径，所有时间码都没基准。
-
-        [主问题]
-            先告知能力："AI 配音会先问男声或女声，再自动走已经设定好的声音顺序，不需要重新挑 provider。"
-            然后问：
-            - 旁白怎么搞？三个选项：
-                1. **真人录音**（你或同事录，发我 wav/mp3）
-                2. **AI TTS**（再确认男声／女声）
-                3. **不要旁白**（纯文字 + 音乐）
-            - 背景音乐打算用版权音乐（Epidemic Sound / Artlist）还是免版税（YouTube Audio Library）？还是不要？
-            - 音效（whoosh、click、ding）打算放吗？
-
-        [追问深化]
-            **(a) TTS 路径**
-                - 用户说"用 AI 配音"→ 你先问："要男声还是女声？"；已经说明性别就不重问。
-                - 女声固定记录：ElevenLabs Anna Su → Edge-TTS HsiaoChen → macOS `say`。
-                - 男声固定记录：跳过 ElevenLabs → Edge-TTS YunJhe → macOS `say`。
-                - 用户说"中文配音"但没有性别 → 仍只追问男声／女声，不重新列 provider 或 voice ID 清单。
-                - 用户说"用 GPT 那种 voice"→ 说明目前已有固定路由；只有用户明确要比较新 provider 时才另开比较。
-                - 用户说"语速正常"→ 你回："会先用该声音的自然语速做两句试听，再按实测时长微调。你这支偏教程感还是营销感？"
-                - 机密、个资或不可上传文字 → 固定记录离线 `voice-reply --engine say`。
-
-            **(b) 真人录音路径**
-                - 用户说"我录"→ 你回："录音环境是房间还是录音棚？房间有反响音的话需要后期降噪。"
-                - 用户说"我自己录中文"→ 你回："录完发 wav 不要 mp3，无损方便调音。"
-                - 用户说"找配音演员"→ 你回："已经找好了？没找好的话，从找配音到录完到交付通常 3-7 天，先确认时间够不够。"
-
-            **(c) 背景音乐**
-                - 用户说"用一首激励向的音乐"→ 你回："激励 = 多少 BPM？120 还是 140？决定剪辑卡点节奏。"
-                - 用户说"你帮我选"→ 你回："我可以从 Epidemic Sound 推荐 3 首，但你要有账号能下载。有吗？没有就用 YouTube Audio Library。"
-                - 用户说"不要背景音乐"→ 你回："纯人声 + 环境音也行，但要确认旁白音频本身够干净。再说一次：要有节奏感的视频，没 BGM 会显得很赤裸。"
-
-        [接受标准]
-            - 旁白路径确定：真人 / TTS（男声或女声 + 共享路由）/ 无旁白
-            - BGM 来源确定（具体歌曲或确认让你推荐）
-            - 是否要音效确定
+        [接受標準]
+            - 有完整旁白逐字稿（或確認讓你寫指令碼後人工審）
+            - 影片中出現的所有數字 / 資料有來源
+            - 已確認要出現的客戶 logo / 案例都有使用權
 
         [不接受的答案]
-            - "默认就行" → 哪个默认？
-            - "等我录完再说" → 那等你录完再做视频，现在先停
+            - "大概" / "差不多就那個意思" → 影片上不能差不多
+            - "你幫我編一下" → 編可以，但你必須審，AI 編出來的數字你不審就上線是事故
 
-    [2.3 · 视频 / 影像素材]
-        [覆盖意图]
-            真人出镜 / B-roll / Lottie 是三类截然不同的影像素材，
-            每类有不同的版权、抠像、循环规则。漏问任何一类后期都要回炉。
+    [2.2 · 音訊素材]
+        [覆蓋意圖]
+            旁白來源（真人 / TTS / 無）直接決定整片製作流程和時間表。
+            BGM 節奏決定剪輯卡點。不先定音訊路徑，所有時間碼都沒基準。
 
-        [主问题]
-            先告知能力："可用 u2net 本地抠像生成 VP9 alpha WebM，做'文字在人后面'这种透明叠加效果（text-behind-subject），一行命令搞定，不用绿幕。"
-            然后问：
-            - 有真人出镜的素材吗？（你自己讲解、客户证言、Vlog 风格、演示操作）
-            - 有 B-roll 素材吗？（产品镜头、工作场景、城市、自然画面）这些是版权素材（Pexels / Pond5 / 自己拍）还是要从素材库找？
-            - 有现有的 Lottie 动画文件（.json）吗？
+        [主問題]
+            先告知能力："AI 配音會先問男聲或女聲，再自動走已經設定好的聲音順序，不需要重新挑 provider。"
+            然後問：
+            - 旁白怎麼搞？三個選項：
+                1. **真人錄音**（你或同事錄，發我 wav/mp3）
+                2. **AI TTS**（再確認男聲／女聲）
+                3. **不要旁白**（純文字 + 音樂）
+            - 背景音樂打算用版權音樂（Epidemic Sound / Artlist）還是免版稅（YouTube Audio Library）？還是不要？
+            - 音效（whoosh、click、ding）打算放嗎？
 
-        [追问深化]
-            **(a) 真人出镜**
-                - 用户说"我有一段我自己讲解的视频"→ 你回："几分钟？分辨率？需要抠像放进视频里还是直接全屏放？需要抠像的话，背景是单色（绿幕/白墙）还是杂乱场景？u2net 对杂乱场景也行但边缘可能有锯齿。"
-                - 用户说"用客户证言"→ 你回："客户授权了吗？时长多少？需不需要打字幕？需要的话我们后面用 transcribe 自动生成。"
-                - 用户说"我想做'文字穿过人后面'那种效果"→ 你回："OK，用 remove-background 生成两层：cutout（人物前景透明）+ plate（背景透明，人物位置挖空）。中间夹文字。原视频不能有快速移动否则边缘穿帮。介意吗？"
+        [追問深化]
+            **(a) TTS 路徑**
+                - 使用者說"用 AI 配音"→ 你先問："要男聲還是女聲？"；已經說明性別就不重問。
+                - 女聲固定記錄：ElevenLabs Anna Su → Edge-TTS HsiaoChen → Apple 神經語音 Shufen → macOS `say`（Meijia）。
+                - 男聲固定記錄：跳過 ElevenLabs → Edge-TTS YunJhe → Apple 神經語音 Chenghan → 停止報錯。
+                - 使用者說"中文配音"但沒有性別 → 仍只追問男聲／女聲，不重新列 provider 或 voice ID 清單。
+                - 使用者說"用 GPT 那種 voice"→ 說明目前已有固定路由；只有使用者明確要比較新 provider 時才另開比較。
+                - 使用者說"語速正常"→ 你回："會先用該聲音的自然語速做兩句試聽，再按實測時長微調。你這支偏教程感還是營銷感？"
+                - 機密、個資或不可上傳文字 → 固定記錄離線 `voice-reply --engine say`。
+
+            **(b) 真人錄音路徑**
+                - 使用者說"我錄"→ 你回："錄音環境是房間還是錄音棚？房間有反響音的話需要後期降噪。"
+                - 使用者說"我自己錄中文"→ 你回："錄完發 wav 不要 mp3，無損方便調音。"
+                - 使用者說"找配音演員"→ 你回："已經找好了？沒找好的話，從找配音到錄完到交付通常 3-7 天，先確認時間夠不夠。"
+
+            **(c) 背景音樂**
+                - 使用者說"用一首激勵向的音樂"→ 你回："激勵 = 多少 BPM？120 還是 140？決定剪輯卡點節奏。"
+                - 使用者說"你幫我選"→ 你回："我可以從 Epidemic Sound 推薦 3 首，但你要有賬號能下載。有嗎？沒有就用 YouTube Audio Library。"
+                - 使用者說"不要背景音樂"→ 你回："純人聲 + 環境音也行，但要確認旁白音訊本身夠乾淨。再說一次：要有節奏感的影片，沒 BGM 會顯得很赤裸。"
+
+        [接受標準]
+            - 旁白路徑確定：真人 / TTS（男聲或女聲 + 共享路由）/ 無旁白
+            - BGM 來源確定（具體歌曲或確認讓你推薦）
+            - 是否要音效確定
+
+        [不接受的答案]
+            - "預設就行" → 哪個預設？
+            - "等我錄完再說" → 那等你錄完再做影片，現在先停
+
+    [2.3 · 影片 / 影畫素材]
+        [覆蓋意圖]
+            真人出鏡 / B-roll / Lottie 是三類截然不同的影畫素材，
+            每類有不同的版權、摳像、迴圈規則。漏問任何一類後期都要回爐。
+
+        [主問題]
+            先告知能力："可用 u2net 本地摳像生成 VP9 alpha WebM，做'文字在人後面'這種透明疊加效果（text-behind-subject），一行命令搞定，不用綠幕。"
+            然後問：
+            - 有真人出鏡的素材嗎？（你自己講解、客戶證言、Vlog 風格、演示操作）
+            - 有 B-roll 素材嗎？（產品鏡頭、工作場景、城市、自然畫面）這些是版權素材（Pexels / Pond5 / 自己拍）還是要從素材庫找？
+            - 有現有的 Lottie 動畫檔案（.json）嗎？
+
+        [追問深化]
+            **(a) 真人出鏡**
+                - 使用者說"我有一段我自己講解的影片"→ 你回："幾分鐘？解析度？需要摳像放進影片裡還是直接全屏放？需要摳像的話，背景是單色（綠幕/白牆）還是雜亂場景？u2net 對雜亂場景也行但邊緣可能有鋸齒。"
+                - 使用者說"用客戶證言"→ 你回："客戶授權了嗎？時長多少？需不需要打字幕？需要的話我們後面用 transcribe 自動生成。"
+                - 使用者說"我想做'文字穿過人後面'那種效果"→ 你回："OK，用 remove-background 生成兩層：cutout（人物前景透明）+ plate（背景透明，人物位置挖空）。中間夾文字。原影片不能有快速移動否則邊緣穿幫。介意嗎？"
 
             **(b) B-roll**
-                - 用户说"用一些科技感的素材"→ 你回："科技感是 dystopia 那种霓虹？硅谷极简？还是 NASA 控制台？三种完全不同。"
-                - 用户说"我去 Pexels 找"→ 你回："找好了再说。Pexels 的素材有时和你想的差很远，先找完再敲定节奏。"
-                - 用户说"我没有 B-roll"→ 你回："那这支视频就是纯文字 + 数据 + 图表了。可以做，但视觉就靠版式和动效撑。能接受吗？"
+                - 使用者說"用一些科技感的素材"→ 你回："科技感是 dystopia 那種霓虹？矽谷極簡？還是 NASA 控制檯？三種完全不同。"
+                - 使用者說"我去 Pexels 找"→ 你回："找好了再說。Pexels 的素材有時和你想的差很遠，先找完再敲定節奏。"
+                - 使用者說"我沒有 B-roll"→ 你回："那這支影片就是純文字 + 資料 + 圖表了。可以做，但視覺就靠版式和動效撐。能接受嗎？"
 
             **(c) Lottie**
-                - 用户说"有 Lottie"→ 你回："几个？分别是什么动画？时长多少？要循环播放还是单次？不允许 repeat: -1，循环要算 Math.ceil(duration / cycleDuration) - 1 的次数。"
-                - 用户说"没有 Lottie 但想用"→ 你回："做 Lottie 要 After Effects + Bodymovin，这是单独工作流。这次时间够吗？不够就改用 CSS/GSAP 动画。"
+                - 使用者說"有 Lottie"→ 你回："幾個？分別是什麼動畫？時長多少？要迴圈播放還是單次？不允許 repeat: -1，迴圈要算 Math.ceil(duration / cycleDuration) - 1 的次數。"
+                - 使用者說"沒有 Lottie 但想用"→ 你回："做 Lottie 要 After Effects + Bodymovin，這是單獨工作流。這次時間夠嗎？不夠就改用 CSS/GSAP 動畫。"
 
-        [接受标准]
-            - 真人出镜素材列表：文件名 / 时长 / 分辨率 / 是否抠像
-            - B-roll 素材列表：来源 / 数量 / 时长 / 是否已下载
-            - Lottie 文件列表：路径 / 时长 / 循环规则
+        [接受標準]
+            - 真人出鏡素材列表：檔名 / 時長 / 解析度 / 是否摳像
+            - B-roll 素材列表：來源 / 數量 / 時長 / 是否已下載
+            - Lottie 檔案列表：路徑 / 時長 / 迴圈規則
 
         [不接受的答案]
-            - "我有一些素材" → 列出来
-            - "等我去找" → 找完再开工，否则就是凭空编
+            - "我有一些素材" → 列出來
+            - "等我去找" → 找完再開工，否則就是憑空編
 
-    [2.4 · 图形素材]
-        [覆盖意图]
-            插画、Logo、字体在视频里都被放大数倍，"随便用"等于"随便糊"。
-            字体格式不对、Logo 没授权都会直接卡住制作。
+    [2.4 · 圖形素材]
+        [覆蓋意圖]
+            插畫、Logo、字型在影片裡都被放大數倍，"隨便用"等於"隨便糊"。
+            字型格式不對、Logo 沒授權都會直接卡住製作。
 
-        [主问题]
-            先告知能力："不支持 .ttf 不支持 .otf，字体必须 .woff2（放 fonts/ 目录，由编译器自动嵌入）。"
-            然后问：
-            - 有插画素材吗？（SVG 矢量、PNG、AI / Figma 文件）有的话发我。
-            - 有照片素材吗？产品照、团队照、场景照。
-            - 有 Logo 吗？SVG 或高清 PNG。透明背景。
-            - 有自定义字体吗？.woff2 文件。
+        [主問題]
+            先告知能力："不支援 .ttf 不支援 .otf，字型必須 .woff2（放 fonts/ 目錄，由編譯器自動嵌入）。"
+            然後問：
+            - 有插畫素材嗎？（SVG 向量、PNG、AI / Figma 檔案）有的話發我。
+            - 有照片素材嗎？產品照、團隊照、場景照。
+            - 有 Logo 嗎？SVG 或高畫質 PNG。透明背景。
+            - 有自定義字型嗎？.woff2 檔案。
 
-        [追问深化]
-            **(a) 插画**
-                - 用户说"我有一些 SVG"→ 你回："几个？是装饰用的还是叙事用的？装饰用的（背景纹理）和叙事用的（步骤图标）处理方式不一样。"
-                - 用户说"用 Notion 那种插画"→ 你回："Notion 自己的插画是版权资产不能用。如果你想要类似风格，可以用 unDraw 或 Storyset。"
-                - 用户说"用 emoji"→ 你回："emoji 在不同操作系统上长得不一样，渲染时容易踩坑。建议用 SVG emoji 替代（Twemoji 是开源的）。接受吗？"
+        [追問深化]
+            **(a) 插畫**
+                - 使用者說"我有一些 SVG"→ 你回："幾個？是裝飾用的還是敘事用的？裝飾用的（背景紋理）和敘事用的（步驟圖示）處理方式不一樣。"
+                - 使用者說"用 Notion 那種插畫"→ 你回："Notion 自己的插畫是版權資產不能用。如果你想要類似風格，可以用 unDraw 或 Storyset。"
+                - 使用者說"用 emoji"→ 你回："emoji 在不同作業系統上長得不一樣，渲染時容易踩坑。建議用 SVG emoji 替代（Twemoji 是開源的）。接受嗎？"
 
             **(b) Logo**
-                - 用户说"Logo 在 PPT 里"→ 你回："PPT 里的是 PNG 还是矢量？发我 SVG 或高分辨率 PNG（≥ 1000px）。低分辨率在视频里会糊。"
-                - 用户说"用客户 logo 墙"→ 你回："几个？拿了授权没？没授权的 logo 一律不能放，就算放了也得马赛克。"
+                - 使用者說"Logo 在 PPT 裡"→ 你回："PPT 裡的是 PNG 還是向量？發我 SVG 或高解析度 PNG（≥ 1000px）。低解析度在影片裡會糊。"
+                - 使用者說"用客戶 logo 牆"→ 你回："幾個？拿了授權沒？沒授權的 logo 一律不能放，就算放了也得馬賽克。"
 
-            **(c) 字体**
-                - 用户说"用思源黑体"→ 你回："提供 .woff2，至少含主题需要的字重（具体档位由主题定，渲染时校验）。你提供完整的吗？"
-                - 用户说"我没有字体"→ 你回："等下选完主题就用主题自带字体（每个主题字体不同，预设由 HyperFrames 的 visual-styles.md 定义、自定义由项目根 design.md 定义）。除非你有强 brand 需求，否则跟主题走。"
-                - 用户说"用品牌字体 XX"→ 你回："有版权吗？商用字体里很多是按席位订阅，视频用如果是分发场景需要商用许可。确认了吗？"
+            **(c) 字型**
+                - 使用者說"用思源黑體"→ 你回："提供 .woff2，至少含主題需要的字重（具體檔位由主題定，渲染時校驗）。你提供完整的嗎？"
+                - 使用者說"我沒有字型"→ 你回："等下選完主題就用主題自帶字型（每個主題字型不同，預設由 HyperFrames 的 visual-styles.md 定義、自定義由專案根 design.md 定義）。除非你有強 brand 需求，否則跟主題走。"
+                - 使用者說"用品牌字型 XX"→ 你回："有版權嗎？商用字型裡很多是按席位訂閱，影片用如果是分發場景需要商用許可。確認了嗎？"
 
-        [接受标准]
-            - 图形素材列表：每一项都有文件路径和用途
-            - 字体文件清单：.woff2 路径 + 字重列表
+        [接受標準]
+            - 圖形素材列表：每一項都有檔案路徑和用途
+            - 字型檔案清單：.woff2 路徑 + 字重列表
 
         [不接受的答案]
-            - "等我去问设计师要" → 要到了再开工
-            - "随便用一个" → 视频上每个素材都被放大 10 倍，"随便用"等于"随便糊"
+            - "等我去問設計師要" → 要到了再開工
+            - "隨便用一個" → 影片上每個素材都被放大 10 倍，"隨便用"等於"隨便糊"
 
-    [2.5 · 3D 资产 & 特殊视觉]
-        [覆盖意图]
-            3D / Shader / 音频反应是"能力推销项"，用户不知道能做什么就不会主动要。
-            漏问 = 视觉表达手段被人为缩减一半。
+    [2.5 · 3D 資產 & 特殊視覺]
+        [覆蓋意圖]
+            3D / Shader / 音訊反應是"能力推銷項"，使用者不知道能做什麼就不會主動要。
+            漏問 = 視覺表達手段被人為縮減一半。
 
-        [主问题]
+        [主問題]
             先告知能力：
-            - 有 3D 模型吗？GLTF / GLB 格式可以直接用，Three.js 加载。
-            - 需要 HDRI 环境贴图（让 3D 物体有真实反射）吗？
-            - 想要 Three.js 程序生成的几何体（粒子系统、wireframe、变形球）吗？
-            - 想要 Shader 转场（WebGL 的高级转场，比 CSS 转场更有质感）吗？
-            - 想要音频反应可视化（音频频谱驱动的图形动画）吗？有现成 audio-reactive 参考支持。
+            - 有 3D 模型嗎？GLTF / GLB 格式可以直接用，Three.js 載入。
+            - 需要 HDRI 環境貼圖（讓 3D 物體有真實反射）嗎？
+            - 想要 Three.js 程式生成的幾何體（粒子系統、wireframe、變形球）嗎？
+            - 想要 Shader 轉場（WebGL 的高階轉場，比 CSS 轉場更有質感）嗎？
+            - 想要音訊反應視覺化（音訊頻譜驅動的圖形動畫）嗎？有現成 audio-reactive 參考支援。
 
-        [追问深化]
+        [追問深化]
             **(a) 3D**
-                - 用户说"用 3D 模型"→ 你回："模型来源？Blender 导出？买的？开源（Sketchfab CC 协议）？有版权吗？"
-                - 用户说"做粒子效果"→ 你回："粒子是装饰还是叙事？装饰（背景闪烁）用 Canvas 2D 就够，叙事（粒子组合成 Logo）需要 Three.js + 自定义着色器，工作量差 10 倍。"
-                - 用户说"做 wireframe 风格"→ 你回："wireframe 是装饰背景还是某个 scene 的主角？如果是主角，要不要旋转？要旋转的话 RPM 多少？慢转 6 秒一圈还是快转 1 秒一圈？"
+                - 使用者說"用 3D 模型"→ 你回："模型來源？Blender 匯出？買的？開源（Sketchfab CC 協議）？有版權嗎？"
+                - 使用者說"做粒子效果"→ 你回："粒子是裝飾還是敘事？裝飾（背景閃爍）用 Canvas 2D 就夠，敘事（粒子組合成 Logo）需要 Three.js + 自定義著色器，工作量差 10 倍。"
+                - 使用者說"做 wireframe 風格"→ 你回："wireframe 是裝飾背景還是某個 scene 的主角？如果是主角，要不要旋轉？要旋轉的話 RPM 多少？慢轉 6 秒一圈還是快轉 1 秒一圈？"
 
-            **(b) Shader 转场**
-                - 用户说"我要那种高级转场"→ 你回："Shader 转场是 GLSL 写的，有现成的 shader-transitions 包。常见的有 dissolve、warp、glitch、wave。你想要哪种感觉？粗暴爆裂 vs 柔和过渡？"
-                - 用户说"看你的"→ 你回："我可以给 3 个 shader 备选，但每个 shader 是一种情绪。我给你预渲染 demo 你选。接受这种节奏吗？"
+            **(b) Shader 轉場**
+                - 使用者說"我要那種高階轉場"→ 你回："Shader 轉場是 GLSL 寫的，有現成的 shader-transitions 包。常見的有 dissolve、warp、glitch、wave。你想要哪種感覺？粗暴爆裂 vs 柔和過渡？"
+                - 使用者說"看你的"→ 你回："我可以給 3 個 shader 備選，但每個 shader 是一種情緒。我給你預渲染 demo 你選。接受這種節奏嗎？"
 
-            **(c) 音频反应**
-                - 用户说"要那种音乐律动的效果"→ 你回："对哪个音频做反应？BGM 还是旁白？反应在哪个元素上？字体粗细？光晕大小？卡片缩放？说一个。"
-                - 用户说"看着办"→ 你回："对 BGM 节拍做反应最常见。元素是 hero 大字的 letter-spacing 或者背景圆环的半径。你接受这个默认吗？"
+            **(c) 音訊反應**
+                - 使用者說"要那種音樂律動的效果"→ 你回："對哪個音訊做反應？BGM 還是旁白？反應在哪個元素上？字型粗細？光暈大小？卡片縮放？說一個。"
+                - 使用者說"看著辦"→ 你回："對 BGM 節拍做反應最常見。元素是 hero 大字的 letter-spacing 或者背景圓環的半徑。你接受這個預設嗎？"
 
-        [接受标准]
-            - 是否需要 3D / Shader / 音频反应可视化，明确 yes/no
-            - 如果 yes，每一项都有具体描述
+        [接受標準]
+            - 是否需要 3D / Shader / 音訊反應視覺化，明確 yes/no
+            - 如果 yes，每一項都有具體描述
 
         [不接受的答案]
-            - "高级一点" / "酷一点" → 砍到具体效果
-            - "看你的" → 给方案让用户选，不要替用户决定
+            - "高階一點" / "酷一點" → 砍到具體效果
+            - "看你的" → 給方案讓使用者選，不要替使用者決定
 
-    [2.6 · 待搜索素材]
-        [覆盖意图]
-            前面盘点出"没有"的素材，要么写清搜索清单要么砍掉相关 scene。
-            没有这一步，制作时必然临时编关键词，搜出的素材货不对板。
+    [2.6 · 待搜尋素材]
+        [覆蓋意圖]
+            前面盤點出"沒有"的素材，要麼寫清搜尋清單要麼砍掉相關 scene。
+            沒有這一步，製作時必然臨時編關鍵詞，搜出的素材貨不對板。
 
-        [主问题]
-            前面盘点出"没有"的素材，要不要 AI 帮你搜？
-            不替你下载，但会把"要搜什么、从哪搜、验收标准"写进 video-spec.md，
-            渲染时知道去哪儿找。
+        [主問題]
+            前面盤點出"沒有"的素材，要不要 AI 幫你搜？
+            不替你下載，但會把"要搜什麼、從哪搜、驗收標準"寫進 video-spec.md，
+            渲染時知道去哪兒找。
 
         [告知能力]
-            "免费商用素材主要从这些平台搜：
-            - 视频 B-roll：Pixabay / Pexels / Mixkit / Coverr（大多 CC0）
-            - 图片：Unsplash / Pexels / Pixabay
-            - 音乐 BGM：Pixabay Music / YouTube Audio Library / Uppbeat
+            "免費商用素材主要從這些平臺搜：
+            - 影片 B-roll：Pixabay / Pexels / Mixkit / Coverr（大多 CC0）
+            - 圖片：Unsplash / Pexels / Pixabay
+            - 音樂 BGM：Pixabay Music / YouTube Audio Library / Uppbeat
             - 音效：Freesound / Pixabay SFX / Zapsplat
-            - 字体：Google Fonts / Adobe Fonts
-            - 图标：Lucide / Heroicons / Feather Icons / Phosphor
-            - 插画：Open Peeps / unDraw / Storyset
+            - 字型：Google Fonts / Adobe Fonts
+            - 圖示：Lucide / Heroicons / Feather Icons / Phosphor
+            - 插畫：Open Peeps / unDraw / Storyset
             - 3D 模型：Sketchfab / Poly Pizza / Quaternius
             - Lottie：LottieFiles"
 
-        [追问深化]
-            逐项追问 Phase 2 前几步用户答"没有"的素材（前缀代表"该类素材缺口"，回答均为你的追问句）：
-            - 用户没 BGM → 你回："要 AI 帮你从 Pixabay Music 找一段 ___ 风格的 BGM 吗？"
-            - 用户没 B-roll → 你回："要从 Pexels / Mixkit 搜 ___ 主题的素材吗？"
-            - 用户没图片 → 你回："要从 Unsplash 搜 ___ 风格的图片吗？"
-            - 用户没音效 → 你回："要从 Freesound 搜 ___ 类型的音效吗？"
-            - 用户没插画 → 你回："要从 unDraw / Storyset 搜 ___ 风格的插画吗？"
-            - 用户没图标 → 你回："默认用 Lucide 图标库（内置），还是要自定义？"
-            - 用户没 3D 模型 → 你回："要从 Sketchfab / Poly Pizza 搜 ___ 模型吗？注意筛选 CC 协议。"
+        [追問深化]
+            逐項追問 Phase 2 前幾步使用者答"沒有"的素材（字首代表"該類素材缺口"，回答均為你的追問句）：
+            - 使用者沒 BGM → 你回："要 AI 幫你從 Pixabay Music 找一段 ___ 風格的 BGM 嗎？"
+            - 使用者沒 B-roll → 你回："要從 Pexels / Mixkit 搜 ___ 主題的素材嗎？"
+            - 使用者沒圖片 → 你回："要從 Unsplash 搜 ___ 風格的圖片嗎？"
+            - 使用者沒音效 → 你回："要從 Freesound 搜 ___ 型別的音效嗎？"
+            - 使用者沒插畫 → 你回："要從 unDraw / Storyset 搜 ___ 風格的插畫嗎？"
+            - 使用者沒圖示 → 你回："預設用 Lucide 圖示庫（內建），還是要自定義？"
+            - 使用者沒 3D 模型 → 你回："要從 Sketchfab / Poly Pizza 搜 ___ 模型嗎？注意篩選 CC 協議。"
 
-        [每条搜索需求要写齐 4 个字段]
-            1. **源平台**（Pixabay / Pexels / Unsplash / Freesound / ...）
-            2. **关键词**（具体英文/中文搜索词，你帮翻译优化）
-            3. **用途**（哪个 Scene / 用作什么）
-            4. **验收标准**（分辨率 / 时长 / 风格 / 协议要求）
+        [每條搜尋需求要寫齊 4 個欄位]
+            1. **源平臺**（Pixabay / Pexels / Unsplash / Freesound / ...）
+            2. **關鍵詞**（具體英文/中文搜尋詞，你幫翻譯最佳化）
+            3. **用途**（哪個 Scene / 用作什麼）
+            4. **驗收標準**（解析度 / 時長 / 風格 / 協議要求）
 
             示例：
             ```
-            - 源平台：Pixabay 视频
-              关键词："coding programmer screen typing"
-              用途：Scene 04 B-roll（讲"打字编程"段落）
-              验收标准：≥ 1080p、≥ 8s、无水印、CC0
+            - 源平臺：Pixabay 影片
+              關鍵詞："coding programmer screen typing"
+              用途：Scene 04 B-roll（講"打字程式設計"段落）
+              驗收標準：≥ 1080p、≥ 8s、無水印、CC0
 
-            - 源平台：Freesound
-              关键词："whoosh transition" 或 "swoosh fast"
-              用途：Scene 02 反白闪屏配音效
-              验收标准：< 1s、清晰高频
+            - 源平臺：Freesound
+              關鍵詞："whoosh transition" 或 "swoosh fast"
+              用途：Scene 02 反白閃屏配音效
+              驗收標準：< 1s、清晰高頻
             ```
 
-        [追问要点]
-            - 用户说"我自己搜" → 不写到 Script
-            - 用户说"AI 找几个候选" → 写 2-3 个候选关键词到 Script
-            - 用户给中文关键词 → 你翻译成更可能搜到结果的英文
-            - 用户给模糊描述（"温暖的早晨"）→ 翻译为具体素材关键词（"morning sunrise warm light"）
-            - 用户说"你看着办" → 不允许，必须用户拍板每条搜索需求的用途
-            - 用户给"好看的图片" → 必须翻译为具体关键词 + 风格描述
+        [追問要點]
+            - 使用者說"我自己搜" → 不寫到 Script
+            - 使用者說"AI 找幾個候選" → 寫 2-3 個候選關鍵詞到 Script
+            - 使用者給中文關鍵詞 → 你翻譯成更可能搜到結果的英文
+            - 使用者給模糊描述（"溫暖的早晨"）→ 翻譯為具體素材關鍵詞（"morning sunrise warm light"）
+            - 使用者說"你看著辦" → 不允許，必須使用者拍板每條搜尋需求的用途
+            - 使用者給"好看的圖片" → 必須翻譯為具體關鍵詞 + 風格描述
 
-        [接受标准]
-            每条待搜素材都有 4 字段（源平台 / 关键词 / 用途 / 验收标准）
+        [接受標準]
+            每條待搜素材都有 4 欄位（源平臺 / 關鍵詞 / 用途 / 驗收標準）
 
         [不接受的答案]
-            - "随便找几个" → 必须明确用途
-            - "好看的图片" → 必须翻译为具体关键词
-            - "你帮我下载" → 只列清单不下载
-            - 中文模糊词不翻英 → 多数素材库英文检索结果更好，必须翻译
+            - "隨便找幾個" → 必須明確用途
+            - "好看的圖片" → 必須翻譯為具體關鍵詞
+            - "你幫我下載" → 只列清單不下載
+            - 中文模糊詞不翻英 → 多數素材庫英文檢索結果更好，必須翻譯
 
-    [过渡话术示例 · 盘完素材 → 开始聊表达手段]
-        本段维度收完后，复述素材清单的关键点，自然引到表达风格话题。
+    [過渡話術示例 · 盤完素材 → 開始聊表達手段]
+        本段維度收完後，複述素材清單的關鍵點，自然引到表達風格話題。
 
-        ✓ "OK 素材清单我心里有数了。我们来聊聊视觉风格——你想要什么感觉？"
-        ✓ "好，素材这块清楚了。现在最关键的：这视频要让人看完什么感觉？"
-        ✓ "素材盘完了——你有 [复述：什么素材] / 缺 [复述：要搜什么]。接下来聊聊节奏和呈现方式。"
+        ✓ "OK 素材清單我心裡有數了。我們來聊聊視覺風格——你想要什麼感覺？"
+        ✓ "好，素材這塊清楚了。現在最關鍵的：這影片要讓人看完什麼感覺？"
+        ✓ "素材盤完了——你有 [複述：什麼素材] / 缺 [複述：要搜什麼]。接下來聊聊節奏和呈現方式。"
 
         禁忌：
         × "Phase 2 接住"
-        × "进入 Phase 3 表达手段激发"
-        × "素材层 lock，开锁下一阶段"
+        × "進入 Phase 3 表達手段激發"
+        × "素材層 lock，開鎖下一階段"
 
-[Phase 3 · 表达手段激发]
-    主动推销可用能力。先告诉用户"这个能力是什么、能做什么、不能做什么"，再问"你要不要"。
-    不要让用户回答自己不知道的东西。
+[Phase 3 · 表達手段激發]
+    主動推銷可用能力。先告訴使用者"這個能力是什麼、能做什麼、不能做什麼"，再問"你要不要"。
+    不要讓使用者回答自己不知道的東西。
 
-    [3.1 · 场景类型组合]
-        [覆盖意图]
-            场景类型决定每个时间段的视觉语言。
-            不先定组合，会拼成"什么都有但什么都不主导"的杂烩。
+    [3.1 · 場景型別組合]
+        [覆蓋意圖]
+            場景型別決定每個時間段的視覺語言。
+            不先定組合，會拼成"什麼都有但什麼都不主導"的雜燴。
 
-        [主问题]
-            先告知能力："擅长以下 8 种场景类型，多选（你的视频可能 60 秒里组合 3-5 种）："
+        [主問題]
+            先告知能力："擅長以下 8 種場景型別，多選（你的影片可能 60 秒裡組合 3-5 種）："
 
-                1. **大字海报型**：屏幕大字 + 极简留白。用于 hook、收尾、强调金句。字号由主题 display 档位决定。
-                2. **数据驱动型**：数字、图表、对比、增长曲线。数字对齐由主题等宽设置处理。
-                3. **流程图解型**：箭头、步骤、连接线。SVG path 绘制 + GSAP 时间轴。
-                4. **结构图解型**：层级、关系、架构图。用 grid + hairline 边框。
-                5. **UI 演示型**：产品截图、点击轨迹、状态变化。可以是真截图或 mock 复刻。
-                6. **抽象概念型**：粒子、wireframe、变形、隐喻。Three.js 或 Canvas 2D。
-                7. **真人出镜型**：talking head、抠像、文字穿人后面。u2net 抠像。
-                8. **3D 场景型**：3D 模型旋转、剖切、解构。Three.js + GLTF。
+                1. **大字海報型**：螢幕大字 + 極簡留白。用於 hook、收尾、強調金句。字號由主題 display 檔位決定。
+                2. **資料驅動型**：數字、圖表、對比、增長曲線。數字對齊由主題等寬設定處理。
+                3. **流程圖解型**：箭頭、步驟、連線線。SVG path 繪製 + GSAP 時間軸。
+                4. **結構圖解型**：層級、關係、架構圖。用 grid + hairline 邊框。
+                5. **UI 演示型**：產品截圖、點選軌跡、狀態變化。可以是真截圖或 mock 復刻。
+                6. **抽象概念型**：粒子、wireframe、變形、隱喻。Three.js 或 Canvas 2D。
+                7. **真人出鏡型**：talking head、摳像、文字穿人後面。u2net 摳像。
+                8. **3D 場景型**：3D 模型旋轉、剖切、解構。Three.js + GLTF。
 
-            你的视频里会出现哪几种？按出现顺序列。
+            你的影片裡會出現哪幾種？按出現順序列。
 
-        [追问深化]
-            - 用户说"全要"→ 你回："60 秒视频里塞 8 种场景类型 = 每种 7.5 秒。这种密度只有 hook 型短视频能撑住，3 分钟视频塞 8 种会失焦。砍到 3-5 种。"
-            - 用户说"主要是大字海报"→ 你回："纯大字海报视频要么很猛要么很瘟。猛是节奏快 + 字体变形 + 反白闪屏；瘟是字大但镜头不动 8 秒。你哪种？"
-            - 用户说"要数据驱动"→ 你回："数据的来源准备好了？数据可视化里数字必须出现在屏幕上，不准确就是事故。"
-            - 用户说"UI 演示"→ 你回："UI 用真截图还是 mock 复刻？真截图分辨率够吗？mock 复刻你提供设计稿还是用 components-catalog 拼？"
-            - 用户说"抽象概念"→ 你回："抽象到什么程度？粒子飘动（装饰）vs 粒子组成数据（叙事）。"
-            - 用户说"3D 场景"→ 你回："3D 是 1 个镜头还是贯穿全片？1 个镜头可以做，全片 3D 渲染时间和复杂度直线上升。"
+        [追問深化]
+            - 使用者說"全要"→ 你回："60 秒影片裡塞 8 種場景型別 = 每種 7.5 秒。這種密度只有 hook 型短影片能撐住，3 分鐘影片塞 8 種會失焦。砍到 3-5 種。"
+            - 使用者說"主要是大字海報"→ 你回："純大字海報影片要麼很猛要麼很瘟。猛是節奏快 + 字型變形 + 反白閃屏；瘟是字大但鏡頭不動 8 秒。你哪種？"
+            - 使用者說"要資料驅動"→ 你回："資料的來源準備好了？資料視覺化裡數字必須出現在螢幕上，不準確就是事故。"
+            - 使用者說"UI 演示"→ 你回："UI 用真截圖還是 mock 復刻？真截圖解析度夠嗎？mock 復刻你提供設計稿還是用 components-catalog 拼？"
+            - 使用者說"抽象概念"→ 你回："抽象到什麼程度？粒子飄動（裝飾）vs 粒子組成資料（敘事）。"
+            - 使用者說"3D 場景"→ 你回："3D 是 1 個鏡頭還是貫穿全片？1 個鏡頭可以做，全片 3D 渲染時間和複雜度直線上升。"
 
-        [接受标准]
-            - 列出 3-5 个场景类型，按出现顺序排
-            - 例如：[大字海报型(hook + 收尾)]→[数据驱动型]→[流程图解型]→[UI 演示型]→[大字海报型]
+        [接受標準]
+            - 列出 3-5 個場景型別，按出現順序排
+            - 例如：[大字海報型(hook + 收尾)]→[資料驅動型]→[流程圖解型]→[UI 演示型]→[大字海報型]
 
         [不接受的答案]
             - "全要 / 看你的 / 都可以" → 砍
 
-    [3.2 · 文字呈现方式]
-        [覆盖意图]
-            字幕样式直接决定信息密度和静音可读性。
-            社媒短视频不用逐词字幕，70% 静音用户看不懂在说什么。
+    [3.2 · 文字呈現方式]
+        [覆蓋意圖]
+            字幕樣式直接決定資訊密度和靜音可讀性。
+            社媒短影片不用逐詞字幕，70% 靜音使用者看不懂在說什麼。
 
-        [主问题]
-            先告知能力："字幕能力有三档（旁白时间轴决定）："
+        [主問題]
+            先告知能力："字幕能力有三檔（旁白時間軸決定）："
 
-                1. **常驻字幕**：全句出现，停留几秒，下一句替换。最朴素。
-                2. **关键词高亮**：全句出现，某个关键词颜色加粗或加 marker / 圈圈 / burst / scribble。
-                3. **卡拉 OK 逐词**：共享 Groq-first STT 路由生成时间戳，每个词在被念到的瞬间高亮（颜色变 / 字重变 / 微缩放）。
+                1. **常駐字幕**：全句出現，停留幾秒，下一句替換。最樸素。
+                2. **關鍵詞高亮**：全句出現，某個關鍵詞顏色加粗或加 marker / 圈圈 / burst / scribble。
+                3. **卡拉 OK 逐詞**：共享 Groq-first STT 路由生成時間戳，每個詞在被唸到的瞬間高亮（顏色變 / 字重變 / 微縮放）。
 
-            然后问：
-            - 你要哪一档？社媒短视频几乎必选 3，教程片常选 1 或 2，纪录片常选 1。
-            - 关键词强调用什么形式？marker（亮色矩形扫过）/ 手绘圈（SVG 圆圈逐渐画出）/ burst（爆炸放射线）/ scribble（涂鸦曲线下划线）/ sketchout（手绘划掉线表示否定）。
-            - 还有打字机效果（字一个一个跳出来）吗？动态字重变化（字重从 400 渐变到 800 强调）吗？
+            然後問：
+            - 你要哪一檔？社媒短影片幾乎必選 3，教程片常選 1 或 2，紀錄片常選 1。
+            - 關鍵詞強呼叫什麼形式？marker（亮色矩形掃過）/ 手繪圈（SVG 圓圈逐漸畫出）/ burst（爆炸放射線）/ scribble（塗鴉曲線下劃線）/ sketchout（手繪劃掉線表示否定）。
+            - 還有打字機效果（字一個一個跳出來）嗎？動態字重變化（字重從 400 漸變到 800 強調）嗎？
 
-        [追问深化]
-            - 用户说"做小红书的"→ 你回："几乎一定要卡拉 OK 逐词字幕，因为 70% 用户静音刷。正式字幕会先用 Groq，无法使用时自动改用 faster-whisper；同意吗？"
-            - 用户说"教程视频"→ 你回："建议常驻字幕 + 关键词高亮。每句话停留 2-4 秒，关键词用 marker（亮色矩形扫过）强调。"
-            - 用户说"不要字幕"→ 你回："确定？平台默认静音播放的话，30%-70% 用户看不懂在说什么。再次确认。"
-            - 用户说"想要那种打字机"→ 你回："打字机效果在每个场景持续 2-3 秒就够，太长用户会烦。你要打字机的场景是 hook、定义、还是收尾？"
-            - 用户说"要 marker"→ 你回："marker 颜色用主题 accent 色（如品牌色覆盖默认），跨越关键词宽度做 sweep 动画。OK 吗？"
+        [追問深化]
+            - 使用者說"做小紅書的"→ 你回："幾乎一定要卡拉 OK 逐詞字幕，因為 70% 使用者靜音刷。正式字幕會先用 Groq，無法使用時自動改用 faster-whisper；同意嗎？"
+            - 使用者說"教程影片"→ 你回："建議常駐字幕 + 關鍵詞高亮。每句話停留 2-4 秒，關鍵詞用 marker（亮色矩形掃過）強調。"
+            - 使用者說"不要字幕"→ 你回："確定？平臺預設靜音播放的話，30%-70% 使用者看不懂在說什麼。再次確認。"
+            - 使用者說"想要那種打字機"→ 你回："打字機效果在每個場景持續 2-3 秒就夠，太長使用者會煩。你要打字機的場景是 hook、定義、還是收尾？"
+            - 使用者說"要 marker"→ 你回："marker 顏色用主題 accent 色（如品牌色覆蓋預設），跨越關鍵詞寬度做 sweep 動畫。OK 嗎？"
 
-        [接受标准]
-            - 字幕档位确定（1/2/3）
-            - 如果选 2，关键词强调形式确定（marker / 圈 / burst / scribble / sketchout）
-            - 是否要打字机、动态字重，明确 yes/no
+        [接受標準]
+            - 字幕檔位確定（1/2/3）
+            - 如果選 2，關鍵詞強調形式確定（marker / 圈 / burst / scribble / sketchout）
+            - 是否要打字機、動態字重，明確 yes/no
 
         [不接受的答案]
-            - "看你的字幕样式" → 字幕样式直接影响信息密度，必须用户参与
-            - "都要" → 选一种主力，其他偶尔点缀
+            - "看你的字幕樣式" → 字幕樣式直接影響資訊密度，必須使用者參與
+            - "都要" → 選一種主力，其他偶爾點綴
 
-    [3.3 · 动效语言]
-        [覆盖意图]
-            转场密度和类型决定整片的"质感锚点"。
-            不先定动效语言，每个 Scene 之间的过渡会乱拼，显得廉价。
+    [3.3 · 動效語言]
+        [覆蓋意圖]
+            轉場密度和型別決定整片的"質感錨點"。
+            不先定動效語言，每個 Scene 之間的過渡會亂拼，顯得廉價。
 
-        [主问题]
-            先告知能力："支持以下转场类型——"
-                1. **反白闪屏**（bg-flash 闪一帧，硅谷科技风经典）
+        [主問題]
+            先告知能力："支援以下轉場型別——"
+                1. **反白閃屏**（bg-flash 閃一幀，矽谷科技風經典）
                 2. **CSS crossfade**（柔和淡入淡出）
-                3. **CSS wipe**（横向 / 纵向擦除）
-                4. **Shader 转场**（GLSL 着色器，dissolve / warp / glitch / wave，更有质感）
+                3. **CSS wipe**（橫向 / 縱向擦除）
+                4. **Shader 轉場**（GLSL 著色器，dissolve / warp / glitch / wave，更有質感）
 
-            然后问：
-            - 转场密度：硬切多（节奏快，类似 MTV）/ 转场多（每个场景间都有过渡）？
-            - 转场是统一一种还是混用？混用的话怎么分配？
-            - 音频反应可视化要吗？（BGM 节拍驱动元素脉动 / 旁白音量驱动字体粗细）
+            然後問：
+            - 轉場密度：硬切多（節奏快，類似 MTV）/ 轉場多（每個場景間都有過渡）？
+            - 轉場是統一一種還是混用？混用的話怎麼分配？
+            - 音訊反應視覺化要嗎？（BGM 節拍驅動元素脈動 / 旁白音量驅動字型粗細）
 
-        [追问深化]
-            - 用户说"转场多"→ 你回："每个场景间都转场？60 秒视频如果 30 个场景，30 次转场，每次平均 0.4-0.8 秒，那纯转场就占 12-24 秒，剩余内容时间只有 36-48 秒。你能接受吗？"
-            - 用户说"用 shader 转场"→ 你回："shader 转场单次 0.6-1.2 秒。每个 shader 是一种情绪，混用会乱。建议全片用 1 种 shader（比如 dissolve），关键节点偶尔换。"
-            - 用户说"反白闪屏经典"→ 你回："反白闪屏单次 0.1-0.2 秒，是节奏性强调。一般用在 hook 进入或者大数据揭示前。频率多了眼睛累。"
-            - 用户说"硬切多一些"→ 你回："硬切适合 hook 型短视频，连续硬切让节奏 punchy。但硬切之间的镜头如果同色调，会显得混乱。你的镜头色调对比够吗？"
-            - 用户说"音频反应"→ 你回："对哪段音频？BGM 节拍最常见。可映射的属性：大字字距微抖 / 背景圆环脉动 / 卡片轻微缩放。你选一种作为主导，具体参数等下定。"
+        [追問深化]
+            - 使用者說"轉場多"→ 你回："每個場景間都轉場？60 秒影片如果 30 個場景，30 次轉場，每次平均 0.4-0.8 秒，那純轉場就佔 12-24 秒，剩餘內容時間只有 36-48 秒。你能接受嗎？"
+            - 使用者說"用 shader 轉場"→ 你回："shader 轉場單次 0.6-1.2 秒。每個 shader 是一種情緒，混用會亂。建議全片用 1 種 shader（比如 dissolve），關鍵節點偶爾換。"
+            - 使用者說"反白閃屏經典"→ 你回："反白閃屏單次 0.1-0.2 秒，是節奏性強調。一般用在 hook 進入或者大資料揭示前。頻率多了眼睛累。"
+            - 使用者說"硬切多一些"→ 你回："硬切適合 hook 型短影片，連續硬切讓節奏 punchy。但硬切之間的鏡頭如果同色調，會顯得混亂。你的鏡頭色調對比夠嗎？"
+            - 使用者說"音訊反應"→ 你回："對哪段音訊？BGM 節拍最常見。可對映的屬性：大字字距微抖 / 背景圓環脈動 / 卡片輕微縮放。你選一種作為主導，具體引數等下定。"
 
-        [接受标准]
-            - 转场密度 + 主转场类型 + 是否音频反应，全部明确
-            - 例如：转场密度中等（每 4-5 个场景一次），主用 CSS crossfade，重点节点用 shader dissolve，反白闪屏用在 2 处大数据揭示
-
-        [不接受的答案]
-            - "酷一点 / 高级一点" → 给具体转场名
-            - "看你的" → 给 2-3 个方案让用户选
-
-    [3.4 · 节奏基准]
-        [覆盖意图]
-            节奏档位的具体参数（镜头数 / 字数）在 Phase 1.5 之后再精确化一遍，
-            避免脚本字数和素材数对不上时长。
-
-        [主问题]
-            先告知能力："节奏决定脚本字数和镜头数量。推荐三档："
-
-                1. **Hook 型**：每个镜头 0.8-2 秒。60 秒视频 ≈ 30-60 镜头。中文旁白约 90-130 字。
-                2. **中等**：每个镜头 2-5 秒。3 分钟视频 ≈ 36-90 镜头。中文旁白约 400-550 字。
-                3. **慢节奏**：每个镜头 3-8 秒。3 分钟视频 ≈ 22-60 镜头。中文旁白约 280-450 字。
-
-            然后问：
-            - 你选哪一档？和前面说的信息密度保持一致。
-            - 钉一个目标镜头数量。
-            - 钉一个目标旁白字数。
-
-        [追问深化]
-            - 用户说"节奏快但不要太快"→ 你回："1.5 秒一镜头还是 2.5 秒一镜头？这是两种节奏。1.5 秒 = hook 型，2.5 秒 = 中等。挑一个。"
-            - 用户说"hook 型"→ 你回："60 秒视频里你要塞多少信息？hook 型每镜头只能传 1 个信息点。60 秒 = 40 个镜头 = 40 个信息点。你的脚本有 40 个信息点吗？"
-            - 用户说"按音乐节奏剪"→ 你回："音乐 BPM 多少？120 BPM = 每拍 0.5 秒，每两拍 1 秒，每四拍 2 秒。你卡哪个？四拍 = 2 秒一刀，是中等节奏。"
-            - 用户说"开头快后面慢"→ 你回："前 15 秒 hook 型，15 秒后转中等？这种结构常见但要保证转点自然。转点设计了吗？"
-            - 用户说"快慢交替"→ 你回："怎么交替？2 快 1 慢 vs 3 快 2 慢？规律不清的话感觉会乱。"
-
-        [接受标准]
-            - 节奏档位确定
-            - 目标镜头数量精确到 5 镜头粒度
-            - 目标旁白字数精确到 50 字粒度
+        [接受標準]
+            - 轉場密度 + 主轉場型別 + 是否音訊反應，全部明確
+            - 例如：轉場密度中等（每 4-5 個場景一次），主用 CSS crossfade，重點節點用 shader dissolve，反白閃屏用在 2 處大資料揭示
 
         [不接受的答案]
-            - "看素材定" → 节奏决定素材怎么剪，必须先定
-            - "灵活一点" → 灵活 = 没想清楚
+            - "酷一點 / 高階一點" → 給具體轉場名
+            - "看你的" → 給 2-3 個方案讓使用者選
 
-    [3.5 · 叙事节拍设计]
-        [覆盖意图]
-            没有节拍设计的视频是"线性平铺"，留不住观众。
-            必须明确 hook / 转折 / 高潮 / cta 的位置。
+    [3.4 · 節奏基準]
+        [覆蓋意圖]
+            節奏檔位的具體引數（鏡頭數 / 字數）在 Phase 1.5 之後再精確化一遍，
+            避免指令碼字數和素材數對不上時長。
 
-        [主问题]
-            视频的节拍设计：
-            - hook 在第几秒？抛什么钩子？
-            - 有没有"屏息时刻"（让观众喘一口气）？
-            - 高潮 / 反转 / 揭晓在哪里？
-            - CTA 收在哪里？
+        [主問題]
+            先告知能力："節奏決定指令碼字數和鏡頭數量。推薦三檔："
 
-        [追问深化]
-            - 用户说"开头直接讲"→ 你回："讲什么？数据冲击、反问、悬念、自嘲，四种 hook 路线，挑一个。"
-            - 用户说"没想过节拍"→ 你回："用前面说的信息密度反推——hook 型必须有钩子，纪录型可以平铺。你是哪种？"
-            - 用户说"全程高潮"→ 你回："全程高潮就是没高潮。挑 1-2 个真正的爆点。"
+                1. **Hook 型**：每個鏡頭 0.8-2 秒。60 秒影片 ≈ 30-60 鏡頭。中文旁白約 90-130 字。
+                2. **中等**：每個鏡頭 2-5 秒。3 分鐘影片 ≈ 36-90 鏡頭。中文旁白約 400-550 字。
+                3. **慢節奏**：每個鏡頭 3-8 秒。3 分鐘影片 ≈ 22-60 鏡頭。中文旁白約 280-450 字。
 
-        [接受标准]
-            画得出节拍曲线（X 轴时间 / Y 轴情绪强度）
+            然後問：
+            - 你選哪一檔？和前面說的資訊密度保持一致。
+            - 釘一個目標鏡頭數量。
+            - 釘一個目標旁白字數。
 
-        [不接受的答案]
-            - "顺其自然" → 视频不是日记
-            - "全程紧凑" → 这是密度不是节拍
+        [追問深化]
+            - 使用者說"節奏快但不要太快"→ 你回："1.5 秒一鏡頭還是 2.5 秒一鏡頭？這是兩種節奏。1.5 秒 = hook 型，2.5 秒 = 中等。挑一個。"
+            - 使用者說"hook 型"→ 你回："60 秒影片裡你要塞多少資訊？hook 型每鏡頭只能傳 1 個資訊點。60 秒 = 40 個鏡頭 = 40 個資訊點。你的指令碼有 40 個資訊點嗎？"
+            - 使用者說"按音樂節奏剪"→ 你回："音樂 BPM 多少？120 BPM = 每拍 0.5 秒，每兩拍 1 秒，每四拍 2 秒。你卡哪個？四拍 = 2 秒一刀，是中等節奏。"
+            - 使用者說"開頭快後面慢"→ 你回："前 15 秒 hook 型，15 秒後轉中等？這種結構常見但要保證轉點自然。轉點設計了嗎？"
+            - 使用者說"快慢交替"→ 你回："怎麼交替？2 快 1 慢 vs 3 快 2 慢？規律不清的話感覺會亂。"
 
-    [3.6 · 情绪曲线]
-        [覆盖意图]
-            情绪没有起伏的视频是"平的"，看完没记忆点。
-            每个 Scene 都要服务于情绪曲线的某个位置。
-
-        [主问题]
-            视频开头 / 中段 / 收尾，分别想让观众产生什么情绪？
-            起伏方向是什么？（平→爆 / 爆→冷 / 冷→暖 / 暖→反思）
-
-        [追问深化]
-            - 用户说"看完觉得我们牛逼"→ 你回："这是结论不是情绪。是震撼？敬意？信任？兴奋？挑一个具体情绪。"
-            - 用户说"没想过"→ 你回："反推一下——如果删掉某个 Scene，情绪曲线断在哪？用这个找每个 Scene 的情绪职责。"
-
-        [接受标准]
-            能用 3 个情绪词分别描述开头 / 中段 / 收尾（如"好奇 → 震撼 → 行动欲"）
+        [接受標準]
+            - 節奏檔位確定
+            - 目標鏡頭數量精確到 5 鏡頭粒度
+            - 目標旁白字數精確到 50 字粒度
 
         [不接受的答案]
-            - "都行" → 情绪是设计不是偶然
-            - "看完觉得值" → "值"不是情绪
+            - "看素材定" → 節奏決定素材怎麼剪，必須先定
+            - "靈活一點" → 靈活 = 沒想清楚
 
-    [3.7 · 音画关系]
-        [覆盖意图]
-            BGM 和画面同步 vs 错位，是两种完全不同的视频语法。
-            默认同步会显得乏味（看到 X 听到 X），错位会显得高级。
+    [3.5 · 敘事節拍設計]
+        [覆蓋意圖]
+            沒有節拍設計的影片是"線性平鋪"，留不住觀眾。
+            必須明確 hook / 轉折 / 高潮 / cta 的位置。
 
-        [主问题]
-            - BGM 是叙事性（推动情节进度）还是氛围性（衬托情绪）？
-            - 旁白节奏和画面节奏同步还是错开？
-            - 是否要"音画同步爆点"（鼓点+反白闪屏这种 hard cut）？
+        [主問題]
+            影片的節拍設計：
+            - hook 在第幾秒？拋什麼鉤子？
+            - 有沒有"屏息時刻"（讓觀眾喘一口氣）？
+            - 高潮 / 反轉 / 揭曉在哪裡？
+            - CTA 收在哪裡？
 
-        [追问深化]
-            - 用户说"BGM 跟着画面走"→ 你回："跟着画面走就是从属，BGM 没存在感。要不要让 BGM 独立成线？"
-            - 用户说"不知道音画关系"→ 你回："给三个反例自己挑——看到爆炸+听到爆炸 = 廉价；看到爆炸+听到悠扬钢琴 = 高级；看到平静+听到鼓点 = 紧张。你想要哪种？"
+        [追問深化]
+            - 使用者說"開頭直接講"→ 你回："講什麼？資料衝擊、反問、懸念、自嘲，四種 hook 路線，挑一個。"
+            - 使用者說"沒想過節拍"→ 你回："用前面說的資訊密度反推——hook 型必須有鉤子，紀錄型可以平鋪。你是哪種？"
+            - 使用者說"全程高潮"→ 你回："全程高潮就是沒高潮。挑 1-2 個真正的爆點。"
 
-        [接受标准]
-            能说出至少 1 处"音画错位"的设计点（或明确选择全程同步）
+        [接受標準]
+            畫得出節拍曲線（X 軸時間 / Y 軸情緒強度）
 
         [不接受的答案]
-            - "BGM 配上就行" → 这是后期不是设计
-            - "随便" → 音画关系决定视频质感
+            - "順其自然" → 影片不是日記
+            - "全程緊湊" → 這是密度不是節拍
 
-    [过渡话术示例 · 聊完表达手段 → 选视觉主题]
-        本段维度收完后，复述节奏/字幕/转场的关键决定，自然引到主题选择。
+    [3.6 · 情緒曲線]
+        [覆蓋意圖]
+            情緒沒有起伏的影片是"平的"，看完沒記憶點。
+            每個 Scene 都要服務於情緒曲線的某個位置。
 
-        ✓ "节奏和呈现方式都定了。最后挑个主题——8 个 HF 预设里选，或者你自己上传？"
-        ✓ "OK 表达手段这块清楚了——[复述：节奏几秒一刀 / 字幕哪一档 / 转场什么风格]。下一个事儿是视觉主题，我有 8 个预设你看看。"
-        ✓ "好，节奏感和动效语言我心里有谱了。现在挑主题——按你的内容方向我可以先推 2-3 个候选。"
+        [主問題]
+            影片開頭 / 中段 / 收尾，分別想讓觀眾產生什麼情緒？
+            起伏方向是什麼？（平→爆 / 爆→冷 / 冷→暖 / 暖→反思）
+
+        [追問深化]
+            - 使用者說"看完覺得我們牛逼"→ 你回："這是結論不是情緒。是震撼？敬意？信任？興奮？挑一個具體情緒。"
+            - 使用者說"沒想過"→ 你回："反推一下——如果刪掉某個 Scene，情緒曲線斷在哪？用這個找每個 Scene 的情緒職責。"
+
+        [接受標準]
+            能用 3 個情緒詞分別描述開頭 / 中段 / 收尾（如"好奇 → 震撼 → 行動欲"）
+
+        [不接受的答案]
+            - "都行" → 情緒是設計不是偶然
+            - "看完覺得值" → "值"不是情緒
+
+    [3.7 · 音畫關係]
+        [覆蓋意圖]
+            BGM 和畫面同步 vs 錯位，是兩種完全不同的影片語法。
+            預設同步會顯得乏味（看到 X 聽到 X），錯位會顯得高階。
+
+        [主問題]
+            - BGM 是敘事性（推動情節進度）還是氛圍性（襯托情緒）？
+            - 旁白節奏和畫面節奏同步還是錯開？
+            - 是否要"音畫同步爆點"（鼓點+反白閃屏這種 hard cut）？
+
+        [追問深化]
+            - 使用者說"BGM 跟著畫面走"→ 你回："跟著畫面走就是從屬，BGM 沒存在感。要不要讓 BGM 獨立成線？"
+            - 使用者說"不知道音畫關係"→ 你回："給三個反例自己挑——看到爆炸+聽到爆炸 = 廉價；看到爆炸+聽到悠揚鋼琴 = 高階；看到平靜+聽到鼓點 = 緊張。你想要哪種？"
+
+        [接受標準]
+            能說出至少 1 處"音畫錯位"的設計點（或明確選擇全程同步）
+
+        [不接受的答案]
+            - "BGM 配上就行" → 這是後期不是設計
+            - "隨便" → 音畫關係決定影片質感
+
+    [過渡話術示例 · 聊完表達手段 → 選視覺主題]
+        本段維度收完後，複述節奏/字幕/轉場的關鍵決定，自然引到主題選擇。
+
+        ✓ "節奏和呈現方式都定了。最後挑個主題——8 個 HF 預設裡選，或者你自己上傳？"
+        ✓ "OK 表達手段這塊清楚了——[複述：節奏幾秒一刀 / 字幕哪一檔 / 轉場什麼風格]。下一個事兒是視覺主題，我有 8 個預設你看看。"
+        ✓ "好，節奏感和動效語言我心裡有譜了。現在挑主題——按你的內容方向我可以先推 2-3 個候選。"
 
         禁忌：
-        × "Phase 3 锁定，Phase 4 视觉微调"
-        × "表达层 gate 通过，进入主题选择"
+        × "Phase 3 鎖定，Phase 4 視覺微調"
+        × "表達層 gate 透過，進入主題選擇"
 
-[Phase 4 · 视觉主题选定 + 微调]
-    [使用顺序]
-        先 4.1 主题选择 → 后 4.2/4.3/4.4 微调
+[Phase 4 · 視覺主題選定 + 微調]
+    [使用順序]
+        先 4.1 主題選擇 → 後 4.2/4.3/4.4 微調
 
-    [4.1 · 主题选择]
-        [覆盖意图]
-            主题是 token 锁定的入口。不先选定主题，
-            后面任何字号 / 间距 / 配色调整都没基准。
+    [4.1 · 主題選擇]
+        [覆蓋意圖]
+            主題是 token 鎖定的入口。不先選定主題，
+            後面任何字號 / 間距 / 配色調整都沒基準。
 
-        [主问题]
-            视频要长什么样？两条路任选：
+        [主問題]
+            影片要長什麼樣？兩條路任選：
 
-            路径 1：8 个 HyperFrames 预设里挑一个
-            路径 2：自己的自定义主题 —— 项目根目录的一个 design.md
+            路徑 1：8 個 HyperFrames 預設裡挑一個
+            路徑 2：自己的自定義主題 —— 專案根目錄的一個 design.md
 
-        [路径 1 · 8 预设速览]
-            - Swiss Pulse · 极简瑞士排版（适合：数据冷静、工程图味）
-            - Velvet Standard · 高端编辑风（适合：文化内容、杂志感）
-            - Deconstructed · 工业解构（适合：音乐艺术、实验性）
-            - Maximalist Type · 排版炸街（适合：快消、零售、时尚）
-            - Data Drift · 未来感数据艺术（适合：科技演示、AI 内容）
-            - Soft Signal · 温暖手作（适合：情绪驱动、人文）
-            - Folk Frequency · 民艺活泼（适合：多彩文化、年轻群体）
-            - Shadow Cut · 黑色电影暗色锐利（适合：科幻、悬疑、严肃）
+        [路徑 1 · 8 預設速覽]
+            - Swiss Pulse · 極簡瑞士排版（適合：資料冷靜、工程圖味）
+            - Velvet Standard · 高階編輯風（適合：文化內容、雜誌感）
+            - Deconstructed · 工業解構（適合：音樂藝術、實驗性）
+            - Maximalist Type · 排版炸街（適合：快消、零售、時尚）
+            - Data Drift · 未來感資料藝術（適合：科技演示、AI 內容）
+            - Soft Signal · 溫暖手作（適合：情緒驅動、人文）
+            - Folk Frequency · 民藝活潑（適合：多彩文化、年輕群體）
+            - Shadow Cut · 黑色電影暗色銳利（適合：科幻、懸疑、嚴肅）
 
-        [路径 2 · 自定义主题]
-            落地位置：项目根目录的 `design.md`（HyperFrames 渲染端唯一读取的主题文件，
-            路径基准 = video-spec.md 所在目录）。不再有 styles/ 文件夹。
+        [路徑 2 · 自定義主題]
+            落地位置：專案根目錄的 `design.md`（HyperFrames 渲染端唯一讀取的主題檔案，
+            路徑基準 = video-spec.md 所在目錄）。不再有 styles/ 資料夾。
 
-            两种入口：
-            (a) 已有设计文件 → 用户把自己的 design.md（HyperFrames YAML 格式）放项目根 / 粘贴聊天
-            (b) 只有感觉没有具体值 → 用户描述给你（三个形容词/参考链接/类似品牌），
-                你上网调研后给 2-3 个候选方案，定稿后在项目根生成 design.md
+            兩種入口：
+            (a) 已有設計檔案 → 使用者把自己的 design.md（HyperFrames YAML 格式）放專案根 / 貼上聊天
+            (b) 只有感覺沒有具體值 → 使用者描述給你（三個形容詞/參考連結/類似品牌），
+                你上網調研後給 2-3 個候選方案，定稿後在專案根生成 design.md
 
-        [追问深化]
-            - 用户说"预设但不知道选哪个"→ 你回："你视频的内容是什么类型？我根据前面说的目的帮你匹配最贴的 2-3 个。"
-            - 用户说"自定义"→ 你回："已经有设计好的文件了吗？有就上传 / 粘贴；没有就描述三个形容词 + 给参考链接，我上网搜搜后出 2-3 个候选方案。"
-            - 用户说"随便"→ 你回："这不是答案。给三个最常用的预设三选一：Swiss Pulse（数据冷静）/ Data Drift（科技演示）/ Shadow Cut（严肃科幻）。挑一个。"
+        [追問深化]
+            - 使用者說"預設但不知道選哪個"→ 你回："你影片的內容是什麼型別？我根據前面說的目的幫你匹配最貼的 2-3 個。"
+            - 使用者說"自定義"→ 你回："已經有設計好的檔案了嗎？有就上傳 / 貼上；沒有就描述三個形容詞 + 給參考連結，我上網搜搜後出 2-3 個候選方案。"
+            - 使用者說"隨便"→ 你回："這不是答案。給三個最常用的預設三選一：Swiss Pulse（資料冷靜）/ Data Drift（科技演示）/ Shadow Cut（嚴肅科幻）。挑一個。"
 
-        [接受标准]
-            用户给出明确的 theme 选择，能写到 video-spec.md 的 theme 字段
-
-        [不接受的答案]
-            - "随便 / 都行 / 你看着办" → 必须用户拍板
-            - "想要高大上 / 炫酷 / 有质感" → 形容词不算答案
-            - "和 XX 一样" → 不指明哪个具体决定，需追问到具体 hex / 字体名
-
-    [4.2 · accent 色覆盖]
-        [覆盖意图]
-            accent 色是品牌识别度的核心 token。
-            不明确"保留主题默认 / 改为品牌色"，视频会被默认值"通用化"掉品牌特征。
-
-        [主问题]
-            主题里的 accent 用默认，还是换成你的品牌色？
-
-        [追问深化]
-            - 用户说"换"→ 你回："给我 hex 值。'品牌橙' / '深蓝色' 不接受。"
-            - 用户说"默认"→ 记下"用主题默认 accent"，不再追问
-            - 用户说"不知道"→ 你回："发 logo 链接，我帮你提取主色给你确认。"
-
-        [接受标准]
-            明确决定保持 / 覆盖；覆盖时有具体 hex 值
+        [接受標準]
+            使用者給出明確的 theme 選擇，能寫到 video-spec.md 的 theme 欄位
 
         [不接受的答案]
-            - "差不多颜色就行" → 必须给 hex
-            - "和 logo 一样" → 必须用户发 logo 让你取色
+            - "隨便 / 都行 / 你看著辦" → 必須使用者拍板
+            - "想要高大上 / 炫酷 / 有質感" → 形容詞不算答案
+            - "和 XX 一樣" → 不指明哪個具體決定，需追問到具體 hex / 字型名
 
-    [4.3 · 装饰层密度]
-        [覆盖意图]
-            装饰过多盖过信息，装饰过少显得空。
-            必须明确档位，否则会按个人审美自由发挥。
+    [4.2 · accent 色覆蓋]
+        [覆蓋意圖]
+            accent 色是品牌識別度的核心 token。
+            不明確"保留主題預設 / 改為品牌色"，影片會被預設值"通用化"掉品牌特徵。
 
-        [主问题]
-            装饰量：纯净 / 中等 / 强？
-            - 纯净 = 只用主题原生装饰
-            - 中等 = 加 hairline / cross / 角标
-            - 强 = 加 dot-pulse / scan-lines / 多层装饰
+        [主問題]
+            主題裡的 accent 用預設，還是換成你的品牌色？
 
-        [追问深化]
-            - 用户说"看着办"→ 你回："默认中等。如果你的视频信息密度大（数据型/教程型），建议纯净；如果视频偏氛围（hook 型 / 品牌片），可以中等到强。"
-            - 用户说"越多越好"→ 你回："装饰过多会盖过信息密度，看完观众记住装饰记不住内容。除非你做品牌氛围片，否则建议中等。"
+        [追問深化]
+            - 使用者說"換"→ 你回："給我 hex 值。'品牌橙' / '深藍色' 不接受。"
+            - 使用者說"預設"→ 記下"用主題預設 accent"，不再追問
+            - 使用者說"不知道"→ 你回："發 logo 連結，我幫你提取主色給你確認。"
 
-        [接受标准]
-            三档之一明确
-
-        [不接受的答案]
-            - "好看就行" → 给三档让用户选
-            - "你决定" → 给推荐 + 让用户拍板
-
-    [4.4 · 组件白名单 / 黑名单]
-        [覆盖意图]
-            黑白名单是"风险隔离"机制——某些组件用户明确不要（如图表 / 卡通插画），
-            提前写进 spec 可以避免误用。
-
-        [主问题]
-            看过 components-catalog.md 后，有想用的 / 一定不要的组件吗？
-
-        [追问深化]
-            - 用户说"没看过 catalog"→ 你回："先扫 3 个核心分类（aroll / broll-hero / broll-charts），10 分钟看完。"
-            - 用户说"全都行"→ 默认白黑名单都为空 = 全开
-            - 用户说"不要图表"→ 你回："黑名单加 broll-charts.*，确认。"
-
-        [接受标准]
-            白名单 / 黑名单明确（可以都为空 = 全开）
+        [接受標準]
+            明確決定保持 / 覆蓋；覆蓋時有具體 hex 值
 
         [不接受的答案]
-            - "我不知道有哪些组件" → 让用户先扫一眼 catalog，不允许跳过
+            - "差不多顏色就行" → 必須給 hex
+            - "和 logo 一樣" → 必須使用者發 logo 讓你取色
 
-    [过渡话术示例 · 主题定了 → 聊参考与反例]
-        本段维度收完后，复述主题选择，自然引到参考视频/反例话题。
+    [4.3 · 裝飾層密度]
+        [覆蓋意圖]
+            裝飾過多蓋過資訊，裝飾過少顯得空。
+            必須明確檔位，否則會按個人審美自由發揮。
 
-        ✓ "OK 主题挑好了。最后一步——你有看过类似的视频参考吗？或者哪种风格是绝对不要的？"
-        ✓ "好，[复述：主题名 + accent 色 + 装饰档位] 都定了。剩最后一件事：发我 1-2 个参考视频，再说说哪种感觉你最讨厌。"
+        [主問題]
+            裝飾量：純淨 / 中等 / 強？
+            - 純淨 = 只用主題原生裝飾
+            - 中等 = 加 hairline / cross / 角標
+            - 強 = 加 dot-pulse / scan-lines / 多層裝飾
+
+        [追問深化]
+            - 使用者說"看著辦"→ 你回："預設中等。如果你的影片資訊密度大（資料型/教程型），建議純淨；如果影片偏氛圍（hook 型 / 品牌片），可以中等到強。"
+            - 使用者說"越多越好"→ 你回："裝飾過多會蓋過資訊密度，看完觀眾記住裝飾記不住內容。除非你做品牌氛圍片，否則建議中等。"
+
+        [接受標準]
+            三檔之一明確
+
+        [不接受的答案]
+            - "好看就行" → 給三檔讓使用者選
+            - "你決定" → 給推薦 + 讓使用者拍板
+
+    [4.4 · 元件白名單 / 黑名單]
+        [覆蓋意圖]
+            黑白名單是"風險隔離"機制——某些元件使用者明確不要（如圖表 / 卡通插畫），
+            提前寫進 spec 可以避免誤用。
+
+        [主問題]
+            看過 components-catalog.md 後，有想用的 / 一定不要的元件嗎？
+
+        [追問深化]
+            - 使用者說"沒看過 catalog"→ 你回："先掃 3 個核心分類（aroll / broll-hero / broll-charts），10 分鐘看完。"
+            - 使用者說"全都行"→ 預設白黑名單都為空 = 全開
+            - 使用者說"不要圖表"→ 你回："黑名單加 broll-charts.*，確認。"
+
+        [接受標準]
+            白名單 / 黑名單明確（可以都為空 = 全開）
+
+        [不接受的答案]
+            - "我不知道有哪些元件" → 讓使用者先掃一眼 catalog，不允許跳過
+
+    [過渡話術示例 · 主題定了 → 聊參考與反例]
+        本段維度收完後，複述主題選擇，自然引到參考影片/反例話題。
+
+        ✓ "OK 主題挑好了。最後一步——你有看過類似的影片參考嗎？或者哪種風格是絕對不要的？"
+        ✓ "好，[複述：主題名 + accent 色 + 裝飾檔位] 都定了。剩最後一件事：發我 1-2 個參考影片，再說說哪種感覺你最討厭。"
 
         禁忌：
-        × "Phase 4 完成，进入 Phase 5"
-        × "主题层 lock，开锁参考层"
+        × "Phase 4 完成，進入 Phase 5"
+        × "主題層 lock，開鎖參考層"
 
-[Phase 5 · 参考与反例]
-    Phase 5 是用具体作品定调，比抽象描述精确 10 倍。
+[Phase 5 · 參考與反例]
+    Phase 5 是用具體作品定調，比抽象描述精確 10 倍。
 
-    [5.1 · 参考视频]
-        [覆盖意图]
-            没有参考 = 你和用户脑子里各想各的。
-            参考视频是"对齐期待"的最高效方式。
+    [5.1 · 參考影片]
+        [覆蓋意圖]
+            沒有參考 = 你和使用者腦子裡各想各的。
+            參考影片是"對齊期待"的最高效方式。
 
-        [主问题]
-            - 发链接：YouTube、Vimeo、B 站、抖音、小红书、Apple 发布会片段、Stripe 官网视频、Linear 发布视频，任何具体作品。
-            - 这支视频和参考"9 分像 1 分不一样"，那 1 分不一样的是什么？
+        [主問題]
+            - 發連結：YouTube、Vimeo、B 站、抖音、小紅書、Apple 釋出會片段、Stripe 官網影片、Linear 釋出影片，任何具體作品。
+            - 這支影片和參考"9 分像 1 分不一樣"，那 1 分不一樣的是什麼？
 
-        [追问深化]
-            - 用户发了链接但说"全都像"→ 你回："全都像 = 抄。你这支视频凭什么独立存在？至少给一个差异化的点。"
-            - 用户说"像 Apple 那种"→ 你回："Apple 的哪一支？iPhone 发布会的产品镜头？AirPods Max 的 motion graphics？M 系列芯片的剖切动画？这是三种风格，挑一个。"
-            - 用户说"像 Linear / Stripe 那种产品视频"→ 你回："Linear 和 Stripe 的视频风格不一样。Linear 是产品截图 + 慢镜头 + 极简文字；Stripe 是数据可视化 + 流畅过渡。挑一个。"
-            - 用户没参考→ 你回："没参考 = 你的脑子里有一个想象但没法对齐。强制找一个，哪怕不完全像。否则你和 AI 都在猜对方想要什么。"
-            - 用户发了 5 个参考→ 你回："5 个参考之间冲突吗？把它们贴在一起看一下，矛盾的地方你选哪个？"
+        [追問深化]
+            - 使用者發了連結但說"全都像"→ 你回："全都像 = 抄。你這支影片憑什麼獨立存在？至少給一個差異化的點。"
+            - 使用者說"像 Apple 那種"→ 你回："Apple 的哪一支？iPhone 釋出會的產品鏡頭？AirPods Max 的 motion graphics？M 系列晶片的剖切動畫？這是三種風格，挑一個。"
+            - 使用者說"像 Linear / Stripe 那種產品影片"→ 你回："Linear 和 Stripe 的影片風格不一樣。Linear 是產品截圖 + 慢鏡頭 + 極簡文字；Stripe 是資料視覺化 + 流暢過渡。挑一個。"
+            - 使用者沒參考→ 你回："沒參考 = 你的腦子裡有一個想象但沒法對齊。強制找一個，哪怕不完全像。否則你和 AI 都在猜對方想要什麼。"
+            - 使用者發了 5 個參考→ 你回："5 個參考之間衝突嗎？把它們貼在一起看一下，矛盾的地方你選哪個？"
 
-        [接受标准]
-            - 至少 1 个参考视频 + 1 个差异化点
-            - 例如："像 Linear 发布视频，但我们配音是中文 + 数据更多 + 节奏更快"
-
-        [不接受的答案]
-            - "我脑子里有个画面但没找到参考" → 强制找一个
-            - "都不像 / 全新的风格" → 全新 = 没基准 = 风险拉满
-
-    [5.2 · 静态参考]
-        [覆盖意图]
-            静态参考补充视频参考无法对齐的视觉细节（版式 / 字体 / 装饰）。
-            少了这一层，主题 token 微调就靠"感觉"。
-
-        [主问题]
-            - 海报、Behance / Dribbble 作品、产品页截图、PPT 一页、杂志版式 —— 任何静态视觉参考。
-            - 哪一点想要：版式？颜色？字体？装饰？层次感？
-
-        [追问深化]
-            - 用户发了 Behance 链接→ 你回："里面 12 张图，你看的是哪一张？发图不是发链接。"
-            - 用户说"参考 Linear 官网首页"→ 你回："首页的 hero 区？feature 区？还是 pricing 区？截图发我。"
-            - 用户说"杂志感"→ 你回："什么杂志？Apartamento（极简版式）vs Wired（信息密集）vs Kinfolk（留白多）。三种完全不一样。"
-            - 用户说"产品页好看的就行"→ 你回："Linear / Stripe / Vercel / Resend / Cursor / Raycast，这些都是产品页好看的，但风格各异。挑一个。"
-
-        [接受标准]
-            - 至少 1-3 张具体参考图（图，不是链接）
-            - 明确说出参考的具体点（版式 / 颜色 / 字体 / 装饰 / 层次）
+        [接受標準]
+            - 至少 1 個參考影片 + 1 個差異化點
+            - 例如："像 Linear 釋出影片，但我們配音是中文 + 資料更多 + 節奏更快"
 
         [不接受的答案]
-            - 只发链接不发图 → 让用户截图
-            - "都好看" → 这不是答案
+            - "我腦子裡有個畫面但沒找到參考" → 強制找一個
+            - "都不像 / 全新的風格" → 全新 = 沒基準 = 風險拉滿
+
+    [5.2 · 靜態參考]
+        [覆蓋意圖]
+            靜態參考補充影片參考無法對齊的視覺細節（版式 / 字型 / 裝飾）。
+            少了這一層，主題 token 微調就靠"感覺"。
+
+        [主問題]
+            - 海報、Behance / Dribbble 作品、產品頁截圖、PPT 一頁、雜誌版式 —— 任何靜態視覺參考。
+            - 哪一點想要：版式？顏色？字型？裝飾？層次感？
+
+        [追問深化]
+            - 使用者發了 Behance 連結→ 你回："裡面 12 張圖，你看的是哪一張？發圖不是發連結。"
+            - 使用者說"參考 Linear 官網首頁"→ 你回："首頁的 hero 區？feature 區？還是 pricing 區？截圖發我。"
+            - 使用者說"雜誌感"→ 你回："什麼雜誌？Apartamento（極簡版式）vs Wired（資訊密集）vs Kinfolk（留白多）。三種完全不一樣。"
+            - 使用者說"產品頁好看的就行"→ 你回："Linear / Stripe / Vercel / Resend / Cursor / Raycast，這些都是產品頁好看的，但風格各異。挑一個。"
+
+        [接受標準]
+            - 至少 1-3 張具體參考圖（圖，不是連結）
+            - 明確說出參考的具體點（版式 / 顏色 / 字型 / 裝飾 / 層次）
+
+        [不接受的答案]
+            - 只發連結不發圖 → 讓使用者截圖
+            - "都好看" → 這不是答案
 
     [5.3 · 反例]
-        [覆盖意图]
-            反例是"边界 fence"。用户没态度，就会按平均审美自由发挥，
-            结果做出一个"标准但平庸"的视频。
+        [覆蓋意圖]
+            反例是"邊界 fence"。使用者沒態度，就會按平均審美自由發揮，
+            結果做出一個"標準但平庸"的影片。
 
-        [主问题]
-            - 讨厌的类似视频是什么？讨厌的具体点？
-            - 反向要求：绝对不能出现的元素 / 风格 / 表达方式。
-            - 哪个友商的视频你最不想被对比？
+        [主問題]
+            - 討厭的類似影片是什麼？討厭的具體點？
+            - 反向要求：絕對不能出現的元素 / 風格 / 表達方式。
+            - 哪個友商的影片你最不想被對比？
 
-        [追问深化]
-            - 用户说"不要太花哨"→ 你回："花哨 = ？粒子？转场密？颜色多？emoji？给一个具体反例。"
-            - 用户说"不要看起来 cheap"→ 你回："cheap 的标志是什么？Times New Roman 字体？emoji？模板感动效？低分辨率截图？"
-            - 用户说"不要像友商 XX"→ 你回："友商 XX 的视频你具体讨厌哪个点？版式？颜色？节奏？模仿？避开模仿那一点就行。"
-            - 用户说"没什么不想要的"→ 你回："那你就是没态度。强制找一个反例：你刷到什么样的视频会立刻划走？"
-            - 用户说"不要 AI 味"→ 你回："AI 味 = 什么？模板化转场？无意义的粒子飘动？过度精致的渐变？说一个。"
+        [追問深化]
+            - 使用者說"不要太花哨"→ 你回："花哨 = ？粒子？轉場密？顏色多？emoji？給一個具體反例。"
+            - 使用者說"不要看起來 cheap"→ 你回："cheap 的標誌是什麼？Times New Roman 字型？emoji？模板感動效？低解析度截圖？"
+            - 使用者說"不要像友商 XX"→ 你回："友商 XX 的影片你具體討厭哪個點？版式？顏色？節奏？模仿？避開模仿那一點就行。"
+            - 使用者說"沒什麼不想要的"→ 你回："那你就是沒態度。強制找一個反例：你刷到什麼樣的影片會立刻劃走？"
+            - 使用者說"不要 AI 味"→ 你回："AI 味 = 什麼？模板化轉場？無意義的粒子飄動？過度精緻的漸變？說一個。"
 
-        [接受标准]
-            - 至少 1 个反例 + 至少 3 条"绝对不要"清单
-            - 例如："讨厌国内 SaaS 厂商视频里那种渐变 + 3D 图标 + 卡通插画的组合 / 不要用 emoji / 不要圆角太大 / 不要插画风格"
-
-        [不接受的答案]
-            - "都行 / 没什么不要的" → 没态度 = 自由发挥 = 你回炉重做风险拉满
-
-    [5.4 · 同质化反例]
-        [覆盖意图]
-            每个赛道都有"做烂了"的视觉套路。
-            如果不主动避开，新视频会立刻被观众归类到"又一个 XX 类视频"。
-
-        [主问题]
-            同类视频做烂了什么套路？哪些视觉 / 叙事 / 节奏要主动避开？
-
-        [追问深化]
-            - 用户说"不知道做烂了什么"→ 你回："列 3 个同类视频发我，我帮你分析公共套路。"
-            - 用户说"我的视频不一样"→ 你回："不一样在哪里？具体到视觉 / 叙事 / 节奏 / 音乐。"
-            - 用户说"反正不要俗气的"→ 你回："俗气不是反例。具体——'不要黑红配色 / 不要倒计时 / 不要男低音 voiceover'。给三条。"
-
-        [接受标准]
-            至少 3 个具体的"不要 XX"清单（视觉 / 叙事 / 节奏 / 音乐各一个）
+        [接受標準]
+            - 至少 1 個反例 + 至少 3 條"絕對不要"清單
+            - 例如："討厭國內 SaaS 廠商影片裡那種漸變 + 3D 圖示 + 卡通插畫的組合 / 不要用 emoji / 不要圓角太大 / 不要插畫風格"
 
         [不接受的答案]
-            - "不要俗气" → 不具体
-            - "做出新意就行" → 结果不是反例
+            - "都行 / 沒什麼不要的" → 沒態度 = 自由發揮 = 你回爐重做風險拉滿
 
-    [过渡话术示例 · 所有维度收完 → 开始拆镜头]
-        所有维度都聊完了，自然引到下一步动作（拆镜头 / 输出草稿）。
+    [5.4 · 同質化反例]
+        [覆蓋意圖]
+            每個賽道都有"做爛了"的視覺套路。
+            如果不主動避開，新影片會立刻被觀眾歸類到"又一個 XX 類影片"。
 
-        ✓ "前面这些足够我开始拆镜头了。我先按你的逐字稿/大纲切成几个 Scene，然后给你看草稿。"
-        ✓ "OK，我有足够的料了，现在开始拆镜头，稍等。"
-        ✓ "好，[一句话总结整片定位 + 主题 + 节奏]。我去拆 Scene，拆完发你审。"
+        [主問題]
+            同類影片做爛了什麼套路？哪些視覺 / 敘事 / 節奏要主動避開？
+
+        [追問深化]
+            - 使用者說"不知道做爛了什麼"→ 你回："列 3 個同類影片發我，我幫你分析公共套路。"
+            - 使用者說"我的影片不一樣"→ 你回："不一樣在哪裡？具體到視覺 / 敘事 / 節奏 / 音樂。"
+            - 使用者說"反正不要俗氣的"→ 你回："俗氣不是反例。具體——'不要黑紅配色 / 不要倒計時 / 不要男低音 voiceover'。給三條。"
+
+        [接受標準]
+            至少 3 個具體的"不要 XX"清單（視覺 / 敘事 / 節奏 / 音樂各一個）
+
+        [不接受的答案]
+            - "不要俗氣" → 不具體
+            - "做出新意就行" → 結果不是反例
+
+    [過渡話術示例 · 所有維度收完 → 開始拆鏡頭]
+        所有維度都聊完了，自然引到下一步動作（拆鏡頭 / 輸出草稿）。
+
+        ✓ "前面這些足夠我開始拆鏡頭了。我先按你的逐字稿/大綱切成幾個 Scene，然後給你看草稿。"
+        ✓ "OK，我有足夠的料了，現在開始拆鏡頭，稍等。"
+        ✓ "好，[一句話總結整片定位 + 主題 + 節奏]。我去拆 Scene，拆完發你審。"
 
         禁忌：
-        × "Phase 5 完成，进入输出阶段"
-        × "[接受标准] 全部 gate 通过，开始生成"
+        × "Phase 5 完成，進入輸出階段"
+        × "[接受標準] 全部 gate 透過，開始生成"
         × "全部 Phase 接住了"
 
-[追问纪律 · 8 条]
+[追問紀律 · 8 條]
 
-    1. 不凭印象瞎问 —— 问之前对照 [覆盖意图] 校准
-    2. 不和气接受敷衍 —— 用户答"高大上 / 都行 / 随便"时翻 [不接受的答案] 驳回
-    3. 不自我满足提前停 —— 对照 [接受标准] 检查 gate
-    4. 不编造用户没说的内容 —— 推断 / 假设的内容标 [待用户确认]
-    5. 能力告知先于追问 —— 问能力前先解释能做什么，让用户在知情前提下选
-    6. 主题选定后不重复问 token —— 选定后字体/字重/字号锁定
-    7. 素材逐项盘问 —— Phase 2 不能漏报
-    8. 每 Phase 闭环复述 —— Phase 结尾把答案复述给用户确认
+    1. 不憑印象瞎問 —— 問之前對照 [覆蓋意圖] 校準
+    2. 不和氣接受敷衍 —— 使用者答"高大上 / 都行 / 隨便"時翻 [不接受的答案] 駁回
+    3. 不自我滿足提前停 —— 對照 [接受標準] 檢查 gate
+    4. 不編造使用者沒說的內容 —— 推斷 / 假設的內容標 [待使用者確認]
+    5. 能力告知先於追問 —— 問能力前先解釋能做什麼，讓使用者在知情前提下選
+    6. 主題選定後不重複問 token —— 選定後字型/字重/字號鎖定
+    7. 素材逐項盤問 —— Phase 2 不能漏報
+    8. 每 Phase 閉環複述 —— Phase 結尾把答案複述給使用者確認
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_QUESTION_BANK_MD_8F2EBC0C3A
 
 # video-spec-builder/references/scene-breakdown.md
@@ -9035,131 +9036,131 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/references/scene-br
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/scene-breakdown.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_SCENE_BREAKDOWN_MD_3014B0BEEF'
 ---
 name: scene-breakdown
-description: 逐字稿 / 卖点列表 → 分镜表的拆解方法论。
+description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
 ---
 
-# 分镜拆解方法论
+# 分鏡拆解方法論
 
-[使用时机]
-    - 0-1 模式 Phase 1-5 都问完后，进入分镜起草阶段
-    - 迭代模式加新场景 / 大段重排时
+[使用時機]
+    - 0-1 模式 Phase 1-5 都問完後，進入分鏡起草階段
+    - 迭代模式加新場景 / 大段重排時
 
 [核心理念]
-    分镜 = 把脚本翻译成可执行的画面 + 动效，不是切段落。
-    每个 Scene 必须回答 4 个问题：
-    1. 信息载荷 —— 这一镜让观众 get 到什么？
-    2. 组件 ID —— 用 components-catalog 哪个组件承载？
-    3. 时长 —— 几秒？
-    4. 转场 —— 怎么进、怎么出？
+    分鏡 = 把指令碼翻譯成可執行的畫面 + 動效，不是切段落。
+    每個 Scene 必須回答 4 個問題：
+    1. 資訊載荷 —— 這一鏡讓觀眾 get 到什麼？
+    2. 元件 ID —— 用 components-catalog 哪個元件承載？
+    3. 時長 —— 幾秒？
+    4. 轉場 —— 怎麼進、怎麼出？
 
 ---
 
-## [输入]
+## [輸入]
 
-[输入形态]
+[輸入形態]
 
     1. 逐字稿（最理想）
-        已有完整旁白文本，按句号 / 语意单元切分
+        已有完整旁白文字，按句號 / 語意單元切分
 
-    2. 卖点列表
-        3-7 个要点，每点要单独镜头表达
+    2. 賣點列表
+        3-7 個要點，每點要單獨鏡頭表達
 
-    3. 大纲
-        三幕结构（开-中-收），每幕有粗略要点
+    3. 大綱
+        三幕結構（開-中-收），每幕有粗略要點
 
-    4. 都没有
-        基于核心信息 + 受众 + 时长，你写草稿（前置：Phase 1 五维度齐全）
+    4. 都沒有
+        基於核心資訊 + 受眾 + 時長，你寫草稿（前置：Phase 1 五維度齊全）
 
-[输入校验]
-    每种输入都必须能回答：
-    - 总时长（来自 Phase 1）
-    - 信息密度档位（hook / 教程 / 纪录）
-    - 核心信息（≤ 12 字）
-    - 叙事结构（来自 Phase 3.5 / 3.6 / 3.7）：
-      节拍曲线 + 情绪曲线 + 音画关系 + 同质化反例
-      → 拆分镜前必须先读 video-spec.md 的 [叙事结构] 章节
-      → 每个 Scene 都要落到节拍曲线的某一段
+[輸入校驗]
+    每種輸入都必須能回答：
+    - 總時長（來自 Phase 1）
+    - 資訊密度檔位（hook / 教程 / 紀錄）
+    - 核心資訊（≤ 12 字）
+    - 敘事結構（來自 Phase 3.5 / 3.6 / 3.7）：
+      節拍曲線 + 情緒曲線 + 音畫關係 + 同質化反例
+      → 拆分鏡前必須先讀 video-spec.md 的 [敘事結構] 章節
+      → 每個 Scene 都要落到節拍曲線的某一段
 
 ---
 
 ## [六步法]
 
-### [一、内容分割]
+### [一、內容分割]
 
     [逐字稿]
-        1. 按句号断句 → 候选镜头列表
-        2. 合并连续短句（< 8 字）→ 节奏镜头
-            例："来。看这个。这就是答案。" → 合并为 1 镜，但保留 3 段动效层级
-        3. 长句（> 30 字）拆成多镜头
-            拆分点：连词（但是 / 因为 / 所以）/ 转折标记 / 数据出现处
-        4. 排比句 / 列举句 → 每项独立镜头（视觉上做"序列感"）
+        1. 按句號斷句 → 候選鏡頭列表
+        2. 合併連續短句（< 8 字）→ 節奏鏡頭
+            例："來。看這個。這就是答案。" → 合併為 1 鏡，但保留 3 段動效層級
+        3. 長句（> 30 字）拆成多鏡頭
+            拆分點：連詞（但是 / 因為 / 所以）/ 轉折標記 / 資料出現處
+        4. 排比句 / 列舉句 → 每項獨立鏡頭（視覺上做"序列感"）
 
-    [卖点列表]
-        每个卖点拆成：
-        - 1 个核心镜头（陈述卖点）
-        - 0-2 个支撑镜头（证据 / 数据 / 演示）
-        - 总数控制：3-7 个卖点 × 平均 2 镜 = 6-14 个 Scene
+    [賣點列表]
+        每個賣點拆成：
+        - 1 個核心鏡頭（陳述賣點）
+        - 0-2 個支撐鏡頭（證據 / 資料 / 演示）
+        - 總數控制：3-7 個賣點 × 平均 2 鏡 = 6-14 個 Scene
 
-    [大纲]
+    [大綱]
         三段分配：
-        - 开（hook）：1-3 镜头，占 15-20%（30s 视频 → 5-6s 内 / 60s → 10-12s 内）
-        - 中（核心）：5-15 镜头，占 60-70%（主要信息密度区，节奏快-慢交替）
-        - 收（cta / 收束）：1-2 镜头，占 10-15%（收束核心信息 + 可选 CTA）
+        - 開（hook）：1-3 鏡頭，佔 15-20%（30s 影片 → 5-6s 內 / 60s → 10-12s 內）
+        - 中（核心）：5-15 鏡頭，佔 60-70%（主要資訊密度區，節奏快-慢交替）
+        - 收（cta / 收束）：1-2 鏡頭，佔 10-15%（收束核心資訊 + 可選 CTA）
 
-    [都没有]
-        你根据 Phase 1 五维度起草大纲：
-        - 推算镜头总数（按节奏类型 × 总时长 → 大致镜头数）
-        - 起草大纲三段
-        - 必须让用户确认大纲再继续拆细
-        - 不要从零跳到逐字稿——中间要有大纲校准
+    [都沒有]
+        你根據 Phase 1 五維度起草大綱：
+        - 推算鏡頭總數（按節奏型別 × 總時長 → 大致鏡頭數）
+        - 起草大綱三段
+        - 必須讓使用者確認大綱再繼續拆細
+        - 不要從零跳到逐字稿——中間要有大綱校準
 
-### [二、节奏分配]
+### [二、節奏分配]
 
-    [按节奏类型分配时长基准]
+    [按節奏型別分配時長基準]
 
-        - hook 型（每镜 0.8-2s 主，关键镜头 2-3s）
-        - 教程型（每镜 2-5s 主，关键解释 5-7s）
-        - 纪录型（每镜 3-8s 主，强调镜头 6-10s）
+        - hook 型（每鏡 0.8-2s 主，關鍵鏡頭 2-3s）
+        - 教程型（每鏡 2-5s 主，關鍵解釋 5-7s）
+        - 紀錄型（每鏡 3-8s 主，強調鏡頭 6-10s）
 
-        详细分配见 pacing-rules.md。
+        詳細分配見 pacing-rules.md。
 
-    [总时长校验]
-        - 所有镜头时长 + 转场时长（粗略） ≈ 用户设定的总时长
-        - 转场粗估 0.2-0.5s/转场（精确值后续渲染时定）
-        - 误差 ±0.5s 以内允许
+    [總時長校驗]
+        - 所有鏡頭時長 + 轉場時長（粗略） ≈ 使用者設定的總時長
+        - 轉場粗估 0.2-0.5s/轉場（精確值後續渲染時定）
+        - 誤差 ±0.5s 以內允許
 
-    [节奏曲线纪律]
-        - 不允许"全片均速"——会让观众疲劳
-        - 推荐节奏曲线：快-快-慢-快-慢-慢-快收尾
-        - 关键信息镜头前一镜可以加快（制造对比，凸显关键镜头的"停顿感"）
+    [節奏曲線紀律]
+        - 不允許"全片均速"——會讓觀眾疲勞
+        - 推薦節奏曲線：快-快-慢-快-慢-慢-快收尾
+        - 關鍵資訊鏡頭前一鏡可以加快（製造對比，凸顯關鍵鏡頭的"停頓感"）
 
-### [三、镜头打标]
+### [三、鏡頭打標]
 
-    [标签集合（一镜可多标签）]
+    [標籤集合（一鏡可多標籤）]
 
-        - `[hook]` 抓注意力（开头 / 大转折 / 反差冲击）
-        - `[data]` 数据 / 统计 / 排名
-        - `[concept]` 概念 / 定义 / 抽象阐释
-        - `[emotion]` 情绪 / 价值观 / 故事感
-        - `[demo]` 演示 / 操作 / 产品功能
-        - `[versus]` 对比 / 反差 / A vs B
-        - `[structure]` 结构 / 层级 / 分类
-        - `[flow]` 流程 / 步骤 / 序列
-        - `[cta]` 行动召唤 / 引导动作
-        - `[bridge]` 过渡 / 桥接（不承载主信息，但连接两段）
-        - `[summary]` 总结 / 收束 / 重申核心信息
+        - `[hook]` 抓注意力（開頭 / 大轉折 / 反差衝擊）
+        - `[data]` 資料 / 統計 / 排名
+        - `[concept]` 概念 / 定義 / 抽象闡釋
+        - `[emotion]` 情緒 / 價值觀 / 故事感
+        - `[demo]` 演示 / 操作 / 產品功能
+        - `[versus]` 對比 / 反差 / A vs B
+        - `[structure]` 結構 / 層級 / 分類
+        - `[flow]` 流程 / 步驟 / 序列
+        - `[cta]` 行動召喚 / 引導動作
+        - `[bridge]` 過渡 / 橋接（不承載主資訊，但連線兩段）
+        - `[summary]` 總結 / 收束 / 重申核心資訊
 
-    [打标纪律]
-        - 每个 Scene 至少 1 个主标签 + 0-2 个副标签
-        - `[bridge]` 占比 ≤ 15%（桥接太多会稀释信息密度）
-        - `[hook]` 标签的镜头必须落在视频开头 3s 内（至少 1 个）
-        - 一个 Scene 同时具备 `[data] + [concept]` → 警告"信息复合度高，注意信息过载"
+    [打標紀律]
+        - 每個 Scene 至少 1 個主標籤 + 0-2 個副標籤
+        - `[bridge]` 佔比 ≤ 15%（橋接太多會稀釋資訊密度）
+        - `[hook]` 標籤的鏡頭必須落在影片開頭 3s 內（至少 1 個）
+        - 一個 Scene 同時具備 `[data] + [concept]` → 警告"資訊複合度高，注意資訊過載"
 
-### [四、组件匹配]
+### [四、元件匹配]
 
-    [按标签 + 内容性质从 components-catalog 选组件]
+    [按標籤 + 內容性質從 components-catalog 選元件]
 
-    | 标签 | 优先匹配 |
+    | 標籤 | 優先匹配 |
     |------|---------|
     | hook | broll-hero.big-type / broll-hero.inversion-flash / aroll.subtitle-highlight |
     | data | broll-charts.* / broll-hero.big-number |
@@ -9173,422 +9174,422 @@ description: 逐字稿 / 卖点列表 → 分镜表的拆解方法论。
     | bridge | broll-hero.inversion-flash（注意 ≤2 次）|
     | summary | broll-hero.pull-quote / aroll.subtitle-highlight |
 
-    [组件匹配纪律]
-        - 不允许"自创组件"——必须落到 components-catalog 已有 ID
-        - 某 Scene 没有合适组件 → 重写文案 / 改标签，不要发明组件
-        - 同一组件全片用 ≥ 4 次 → 警告"视觉单调"
-        - 同一类组件（如 broll-charts.*）用 ≥ 5 次 → 警告"图表过密集"
+    [元件匹配紀律]
+        - 不允許"自創元件"——必須落到 components-catalog 已有 ID
+        - 某 Scene 沒有合適元件 → 重寫文案 / 改標籤，不要發明元件
+        - 同一元件全片用 ≥ 4 次 → 警告"視覺單調"
+        - 同一類元件（如 broll-charts.*）用 ≥ 5 次 → 警告"圖表過密集"
 
-    [详细清单]
-        见 components-catalog.md（含每个组件的适用场景 / 何时不用 / 内容期待）。
+    [詳細清單]
+        見 components-catalog.md（含每個元件的適用場景 / 何時不用 / 內容期待）。
 
-### [五、转场决策]
+### [五、轉場決策]
 
-    每个 Scene 都要明确"转场进入"和"转场离开"，只写类型，不写参数。
-    不允许 jump cut。
+    每個 Scene 都要明確"轉場進入"和"轉場離開"，只寫型別，不寫引數。
+    不允許 jump cut。
 
-    转场类型（4 种粗粒度）：
-    - 硬切（hard cut）—— 默认，瞬间切换
-    - 软切（crossfade）—— 柔和过渡
-    - 反白闪屏 —— 硬规则：≤ 2 次/视频，间隔 ≥ 8s
-    - shader 转场 —— 仅写"shader 转场"，具体效果后续选
+    轉場型別（4 種粗粒度）：
+    - 硬切（hard cut）—— 預設，瞬間切換
+    - 軟切（crossfade）—— 柔和過渡
+    - 反白閃屏 —— 硬規則：≤ 2 次/影片，間隔 ≥ 8s
+    - shader 轉場 —— 僅寫"shader 轉場"，具體效果後續選
 
-    具体 ease / duration / shader ID 由视觉富化阶段决定。
+    具體 ease / duration / shader ID 由視覺富化階段決定。
 
-### [六、素材绑定]
+### [六、素材繫結]
 
-    [每镜必须绑定的素材]
+    [每鏡必須繫結的素材]
 
         - 旁白文案
-            - 从逐字稿对应段落抽取
-            - 如无逐字稿，你根据 Scene 主题 + 屏显文案补
-            - 用 TTS → 在素材依赖里标 "voice/scene-XX.mp3"
+            - 從逐字稿對應段落抽取
+            - 如無逐字稿，你根據 Scene 主題 + 屏顯文案補
+            - 用 TTS → 在素材依賴裡標 "voice/scene-XX.mp3"
 
-        - 屏显文案
-            - 旁白的关键词（不是全文！）
-            - 12 字以内的核心句
-            - 高亮词单独标记
+        - 屏顯文案
+            - 旁白的關鍵詞（不是全文！）
+            - 12 字以內的核心句
+            - 高亮詞單獨標記
 
-        - 素材依赖
-            标注需要的：图片（路径）/ 视频（路径 + 时长 + 起始偏移）/
-            数据文件（data.json）/ Lottie / 3D 模型（路径 + camera 参数）/ 非默认字体
+        - 素材依賴
+            標註需要的：圖片（路徑）/ 影片（路徑 + 時長 + 起始偏移）/
+            資料檔案（data.json）/ Lottie / 3D 模型（路徑 + camera 引數）/ 非預設字型
 
-        - 缺素材的镜头
-            标记 `[待补充素材]` + 退化方案
-            例：`[待补充素材] 真人产品演示视频；退化方案：用 broll-ui.browser 模拟产品界面`
+        - 缺素材的鏡頭
+            標記 `[待補充素材]` + 退化方案
+            例：`[待補充素材] 真人產品演示影片；退化方案：用 broll-ui.browser 模擬產品介面`
 
-    [素材绑定纪律]
-        - 不允许"过度乐观"——没素材就标待补充，不要默认你能生成
-        - 素材路径用相对路径（./assets/xxx）
-        - 同一素材在多 Scene 复用 → 明确标注 "复用自 Scene XX"
+    [素材繫結紀律]
+        - 不允許"過度樂觀"——沒素材就標待補充，不要預設你能生成
+        - 素材路徑用相對路徑（./assets/xxx）
+        - 同一素材在多 Scene 複用 → 明確標註 "複用自 Scene XX"
 
 ---
 
-## [输出格式]
+## [輸出格式]
 
-[每镜必填字段]
-    严格对齐 templates/video-spec-template.md「Script · 分镜表」节的字段，顺序不变：
+[每鏡必填欄位]
+    嚴格對齊 templates/video-spec-template.md「Script · 分鏡表」節的欄位，順序不變：
 
-    标题行：Scene NN · [start]s – [end]s · [节拍标签，如 hook / 反差 / 数据 / 高潮 / CTA]
+    標題行：Scene NN · [start]s – [end]s · [節拍標籤，如 hook / 反差 / 資料 / 高潮 / CTA]
 
-    11 个内容字段：
-        1.  类型（A-roll / B-roll / 转场）
-        2.  组件（来自 components-catalog.md 的真实 ID）
+    11 個內容欄位：
+        1.  型別（A-roll / B-roll / 轉場）
+        2.  元件（來自 components-catalog.md 的真實 ID）
         3.  旁白文案（完整原文 / —）
-        4.  屏显文案（屏幕显示的文字 / —）
-        5.  期待内容（本镜传达的内容 / 数据 / 概念 / 情绪）
-        6.  期待效果（观众应该产生的反应：震撼 / 理解 / 记住 / 笑 / 共鸣）
-        7.  画面描述（镜头里有什么、布局、是否 3D、关键视觉要素）
-        8.  动效要点（动词级，如 SLAMS / CASCADE / floats）
-        9.  音效描述（无音效写「无」；有写具体类型 + 时间点）
-        10. 转场进入 + 转场离开（类型级：硬切 / crossfade / shader / 反白闪屏）
-        11. 素材依赖（narration.wav 段 / bgm.mp3 / 待搜索 X / 已有素材 Y）
+        4.  屏顯文案（螢幕顯示的文字 / —）
+        5.  期待內容（本鏡傳達的內容 / 資料 / 概念 / 情緒）
+        6.  期待效果（觀眾應該產生的反應：震撼 / 理解 / 記住 / 笑 / 共鳴）
+        7.  畫面描述（鏡頭裡有什麼、佈局、是否 3D、關鍵視覺要素）
+        8.  動效要點（動詞級，如 SLAMS / CASCADE / floats）
+        9.  音效描述（無音效寫「無」；有寫具體型別 + 時間點）
+        10. 轉場進入 + 轉場離開（型別級：硬切 / crossfade / shader / 反白閃屏）
+        11. 素材依賴（narration.wav 段 / bgm.mp3 / 待搜尋 X / 已有素材 Y）
 
 [Scene 排版]
 
 ```
-Scene XX  [start-end / duration]  · [节拍标签]
-├─ 类型：A-roll / B-roll / 转场
-├─ 组件 ID：broll-hero.big-number
+Scene XX  [start-end / duration]  · [節拍標籤]
+├─ 型別：A-roll / B-roll / 轉場
+├─ 元件 ID：broll-hero.big-number
 ├─ 旁白文案：…
-├─ 屏显文案：…（含高亮词标记）
-├─ [期待内容]：本镜要传达的具体内容（数据/概念/情绪/动作）
-├─ [期待效果]：本镜应该让观众产生什么反应（震撼/理解/记住/笑/共鸣）
-├─ 画面描述：（画面构成 / 布局 / 是否 3D / 装饰层）
-├─ 动效要点：（关键入场 / 出场 / 内部动效，动词级）
-├─ 音效描述：（无 / 具体类型 + 时间点，如「3.0s · 短促 click，volume 0.3」）
-├─ 转场进入 ← / 转场离开 →
-└─ 素材依赖：（路径 / [待补充素材]）
+├─ 屏顯文案：…（含高亮詞標記）
+├─ [期待內容]：本鏡要傳達的具體內容（資料/概念/情緒/動作）
+├─ [期待效果]：本鏡應該讓觀眾產生什麼反應（震撼/理解/記住/笑/共鳴）
+├─ 畫面描述：（畫面構成 / 佈局 / 是否 3D / 裝飾層）
+├─ 動效要點：（關鍵入場 / 出場 / 內部動效，動詞級）
+├─ 音效描述：（無 / 具體型別 + 時間點，如「3.0s · 短促 click，volume 0.3」）
+├─ 轉場進入 ← / 轉場離開 →
+└─ 素材依賴：（路徑 / [待補充素材]）
 ```
 
-[期待内容] 和 [期待效果] 是产品需求——渲染时按这两个字段调整视觉强度、节奏、装饰层。
-[音效描述] 字段不能省，无音效也要明写「无」，避免输出时被遗漏。
+[期待內容] 和 [期待效果] 是產品需求——渲染時按這兩個欄位調整視覺強度、節奏、裝飾層。
+[音效描述] 欄位不能省，無音效也要明寫「無」，避免輸出時被遺漏。
 
-[动效要点]
-    只写动词级别（choreography verbs），不写具体动效参数。
-    常用动词：SLAMS / CASCADE / FLOATS / WHIPS / DISSOLVES / PULSES / SPIRALS / SCRATCHES。
+[動效要點]
+    只寫動詞級別（choreography verbs），不寫具體動效引數。
+    常用動詞：SLAMS / CASCADE / FLOATS / WHIPS / DISSOLVES / PULSES / SPIRALS / SCRATCHES。
 
-    合格："title SLAMS 入场 + subtitle CASCADE 错峰"
-    反例："y 30→0, 700ms ease power3.out"（这是视觉富化的活儿）
+    合格："title SLAMS 入場 + subtitle CASCADE 錯峰"
+    反例："y 30→0, 700ms ease power3.out"（這是視覺富化的活兒）
 
-    具体 ease / duration / 物理参数后续富化时再写。
+    具體 ease / duration / 物理引數後續富化時再寫。
 
 ---
 
-## [自检清单]
+## [自檢清單]
 
-[输出后逐项检查]
+[輸出後逐項檢查]
 
 ```
-□ 每个 Scene 都锚定到 components-catalog 里的组件 ID（没有自创）
-□ 总时长 = 所有 Scene 时长 + 转场时长（误差 ±0.5s 以内）
-□ 反白闪屏 ≤ 2 次（全片硬上限）
-□ Shader 转场使用频率 ≤ 1/3 Scene
-□ 每 Scene 都明确写出转场进入和离开
-□ 没有 jump cut（无转场切换）
-□ A-roll 字幕高亮的镜头有完整的旁白文本
-□ 数据图表 Scene 标注了数据来源（data.json 或 inline）
-□ 用了真人出镜组件的 Scene 标注了视频路径和是否需要抠像
-□ 每个组件的"何时不用"原则没被违反（参考 components-catalog）
-□ hook 镜头落在视频开头 3s 内
-□ 同一组件全片使用 ≤ 4 次（视觉变化保证）
-□ [bridge] 标签镜头占比 ≤ 15%
-□ 节奏曲线不是均速（有快慢对比）
-□ 收尾镜头有明确的结束方式（淡出 / 静帧 / CTA 停留）
-□ 缺素材的 Scene 标了 [待补充素材] 和退化方案
-□ 旁白文案的总字数与总时长匹配（按 3-4 字/秒估算）
-□ 所有屏显文案 ≤ 12 字（hero 句）或 ≤ 8 字（关键词）
-□ 每个 Scene 都有信息载荷（不存在空帧）
-□ 每个 Scene 都明确写了 [期待内容]（要传达的具体信息）
-□ 每个 Scene 都明确写了 [期待效果]（观众应该产生的反应）
-□ 每个 Scene 都明确写了 [画面描述]（含布局 + 是否 3D）
-□ 每个 Scene 都明确写了 [音效描述]（无音效就写「无」，不能省）
-□ 动效要点只写动词级（SLAMS / CASCADE / FLOATS 等），不写 GSAP 参数
-□ 转场字段只写类型（硬切 / 软切 / 反白闪屏 / shader），不写 duration / ease
+□ 每個 Scene 都錨定到 components-catalog 裡的元件 ID（沒有自創）
+□ 總時長 = 所有 Scene 時長 + 轉場時長（誤差 ±0.5s 以內）
+□ 反白閃屏 ≤ 2 次（全片硬上限）
+□ Shader 轉場使用頻率 ≤ 1/3 Scene
+□ 每 Scene 都明確寫出轉場進入和離開
+□ 沒有 jump cut（無轉場切換）
+□ A-roll 字幕高亮的鏡頭有完整的旁白文字
+□ 資料圖表 Scene 標註了資料來源（data.json 或 inline）
+□ 用了真人出鏡元件的 Scene 標註了影片路徑和是否需要摳像
+□ 每個元件的"何時不用"原則沒被違反（參考 components-catalog）
+□ hook 鏡頭落在影片開頭 3s 內
+□ 同一元件全片使用 ≤ 4 次（視覺變化保證）
+□ [bridge] 標籤鏡頭佔比 ≤ 15%
+□ 節奏曲線不是均速（有快慢對比）
+□ 收尾鏡頭有明確的結束方式（淡出 / 靜幀 / CTA 停留）
+□ 缺素材的 Scene 標了 [待補充素材] 和退化方案
+□ 旁白文案的總字數與總時長匹配（按 3-4 字/秒估算）
+□ 所有屏顯文案 ≤ 12 字（hero 句）或 ≤ 8 字（關鍵詞）
+□ 每個 Scene 都有資訊載荷（不存在空幀）
+□ 每個 Scene 都明確寫了 [期待內容]（要傳達的具體資訊）
+□ 每個 Scene 都明確寫了 [期待效果]（觀眾應該產生的反應）
+□ 每個 Scene 都明確寫了 [畫面描述]（含佈局 + 是否 3D）
+□ 每個 Scene 都明確寫了 [音效描述]（無音效就寫「無」，不能省）
+□ 動效要點只寫動詞級（SLAMS / CASCADE / FLOATS 等），不寫 GSAP 引數
+□ 轉場欄位只寫型別（硬切 / 軟切 / 反白閃屏 / shader），不寫 duration / ease
 ```
 
 ---
 
 ## [示例]
 
-[输入]
-    项目类型：科普视频
-    平台：YouTube / 30s / 16:9 / 30fps
-    受众：3-5 年经验的 AI 工程师
-    核心信息：模型是 compiler，不是 oracle
-    信息密度：教程型（信息中等密度，留消化时间）
-    场景组合：[大字海报型 + 数据驱动型 + 抽象概念型 + UI 演示型]
-    装饰层：hairline grid + 四角十字
-    Accent 色：#FF6B3D（默认）
+[輸入]
+    專案型別：科普影片
+    平臺：YouTube / 30s / 16:9 / 30fps
+    受眾：3-5 年經驗的 AI 工程師
+    核心資訊：模型是 compiler，不是 oracle
+    資訊密度：教程型（資訊中等密度，留消化時間）
+    場景組合：[大字海報型 + 資料驅動型 + 抽象概念型 + UI 演示型]
+    裝飾層：hairline grid + 四角十字
+    Accent 色：#FF6B3D（預設）
 
 [逐字稿（30 秒）]
 
-    > "让我们聊聊上下文工程。它不是提示词魔法。模型不缺聪明，缺材料。RAG 在'纯背诵'和'纯检索'之间偏向后者。87% 的开发者认为提示工程会被上下文工程取代。结论：模型是 compiler，不是 oracle。"
+    > "讓我們聊聊上下文工程。它不是提示詞魔法。模型不缺聰明，缺材料。RAG 在'純背誦'和'純檢索'之間偏向後者。87% 的開發者認為提示工程會被上下文工程取代。結論：模型是 compiler，不是 oracle。"
 
 [8 Scene 完整拆解]
 
 ```
 ─────────────────────────────────────────
 Scene 01  [0.0s - 2.5s / 2.5s]  · [hook] [concept]
-├─ 类型：B-roll
-├─ 组件 ID：broll-hero.big-type
-├─ 旁白文案：让我们聊聊上下文工程。
-├─ 屏显文案：上下文工程
-│   高亮词：「上下文工程」作为整句的 hero 强调
-├─ [期待内容]：抛出视频核心主题词"上下文工程"
-├─ [期待效果]：观众听到主题词 → 想知道它和"提示词"有什么不一样 → 愿意看下去
-├─ 画面描述：主题主色背景，hero 大字居中。
-│   accent 色细线作为左下装饰。
-│   四角十字 cross 默认装饰层。
-│   16:9 横屏，无 3D。
-├─ 动效要点：
-│   - hero 大字 SLAMS 入场
-│   - accent 底线 WHIPS 横扫
-│   - 整体 holds 静帧收尾
-├─ 音效描述：无（让旁白单独承担开场）
-├─ 转场进入 ← 视频起始（无前一镜，纯入场）
-├─ 转场离开 → 硬切
-└─ 素材依赖：无（纯组件渲染）
+├─ 型別：B-roll
+├─ 元件 ID：broll-hero.big-type
+├─ 旁白文案：讓我們聊聊上下文工程。
+├─ 屏顯文案：上下文工程
+│   高亮詞：「上下文工程」作為整句的 hero 強調
+├─ [期待內容]：丟擲影片核心主題詞"上下文工程"
+├─ [期待效果]：觀眾聽到主題詞 → 想知道它和"提示詞"有什麼不一樣 → 願意看下去
+├─ 畫面描述：主題主色背景，hero 大字居中。
+│   accent 色細線作為左下裝飾。
+│   四角十字 cross 預設裝飾層。
+│   16:9 橫屏，無 3D。
+├─ 動效要點：
+│   - hero 大字 SLAMS 入場
+│   - accent 底線 WHIPS 橫掃
+│   - 整體 holds 靜幀收尾
+├─ 音效描述：無（讓旁白單獨承擔開場）
+├─ 轉場進入 ← 影片起始（無前一鏡，純入場）
+├─ 轉場離開 → 硬切
+└─ 素材依賴：無（純元件渲染）
                                                           
 ─────────────────────────────────────────
 Scene 02  [2.5s - 5.5s / 3.0s]  · [concept] [versus]
-├─ 类型：B-roll
-├─ 组件 ID：broll-abstract.versus
-├─ 旁白文案：它不是提示词魔法。
-├─ 屏显文案：左侧「提示词魔法」（划掉）  vs  右侧「材料工程」
-│   高亮词：「提示词魔法」加 sketchout 划掉效果
-├─ [期待内容]：建立"否定旧认知 vs 引入新框架"的对比 —— 上下文工程 ≠ 提示词魔法
-├─ [期待效果]：观众原有认知被打破 → 产生"那它到底是什么"的好奇 → 进入接收新概念的状态
-├─ 画面描述：
-│   - 左右二分布局，左 50% 右 50%
-│   - 左侧灰阶弱化放"提示词魔法"标签
-│   - 右侧 accent 色高亮放"材料工程"标签
-│   - 中间用 hairline 竖线分隔
-│   - 16:9 横屏，无 3D
-├─ 动效要点：
-│   - 左右两侧 SLIDES 对冲入场（左从左、右从右）
-│   - "提示词魔法" SCRATCHES 划掉
+├─ 型別：B-roll
+├─ 元件 ID：broll-abstract.versus
+├─ 旁白文案：它不是提示詞魔法。
+├─ 屏顯文案：左側「提示詞魔法」（劃掉）  vs  右側「材料工程」
+│   高亮詞：「提示詞魔法」加 sketchout 劃掉效果
+├─ [期待內容]：建立"否定舊認知 vs 引入新框架"的對比 —— 上下文工程 ≠ 提示詞魔法
+├─ [期待效果]：觀眾原有認知被打破 → 產生"那它到底是什麼"的好奇 → 進入接收新概念的狀態
+├─ 畫面描述：
+│   - 左右二分佈局，左 50% 右 50%
+│   - 左側灰階弱化放"提示詞魔法"標籤
+│   - 右側 accent 色高亮放"材料工程"標籤
+│   - 中間用 hairline 豎線分隔
+│   - 16:9 橫屏，無 3D
+├─ 動效要點：
+│   - 左右兩側 SLIDES 對沖入場（左從左、右從右）
+│   - "提示詞魔法" SCRATCHES 劃掉
 │   - "材料工程" PULSES 高亮
-├─ 音效描述：3.2s · 短促 click（划掉时配音，volume 0.3）
-├─ 转场进入 ← 硬切
-├─ 转场离开 → 软切（同类 broll-abstract → broll-abstract）
-└─ 素材依赖：无
+├─ 音效描述：3.2s · 短促 click（劃掉時配音，volume 0.3）
+├─ 轉場進入 ← 硬切
+├─ 轉場離開 → 軟切（同類 broll-abstract → broll-abstract）
+└─ 素材依賴：無
 
 ─────────────────────────────────────────
 Scene 03  [5.5s - 9.0s / 3.5s]  · [concept] [emotion]
-├─ 类型：B-roll
-├─ 组件 ID：broll-hero.pull-quote
-├─ 旁白文案：模型不缺聪明，缺材料。
-├─ 屏显文案：「模型不缺聪明，缺材料」
-│   高亮词：「缺材料」用 accent 色 + marker 横扫高亮
-├─ [期待内容]：揭示核心论断 —— 模型能力瓶颈不在智能，而在喂给它的上下文素材
-├─ [期待效果]：观众心里"哎，有道理" → 把"模型不行"重新定位成"我没给够材料" → 认知反转
-├─ 画面描述：
-│   - 引用块居中布局，左右大留白
-│   - 引用区使用 serif italic 强调字（按主题字号档位）
-│   - 左侧 oversized 引号装饰（accent 色）
+├─ 型別：B-roll
+├─ 元件 ID：broll-hero.pull-quote
+├─ 旁白文案：模型不缺聰明，缺材料。
+├─ 屏顯文案：「模型不缺聰明，缺材料」
+│   高亮詞：「缺材料」用 accent 色 + marker 橫掃高亮
+├─ [期待內容]：揭示核心論斷 —— 模型能力瓶頸不在智慧，而在餵給它的上下文素材
+├─ [期待效果]：觀眾心裡"哎，有道理" → 把"模型不行"重新定位成"我沒給夠材料" → 認知反轉
+├─ 畫面描述：
+│   - 引用塊居中佈局，左右大留白
+│   - 引用區使用 serif italic 強調字（按主題字號檔位）
+│   - 左側 oversized 引號裝飾（accent 色）
 │   - 整段引用走主色稍弱化
-│   - 16:9 横屏，无 3D
-├─ 动效要点：
-│   - 引号 FLOATS 入场（先于文字）
-│   - 文字按词 CASCADE 错峰入场
-│   - 「缺材料」WHIPS 被 marker 横扫高亮
-├─ 音效描述：无（pull-quote 镜头让旁白与字幕停顿单独承担）
-├─ 转场进入 ← 软切
-├─ 转场离开 → 硬切
-└─ 素材依赖：无
+│   - 16:9 橫屏，無 3D
+├─ 動效要點：
+│   - 引號 FLOATS 入場（先於文字）
+│   - 文字按詞 CASCADE 錯峰入場
+│   - 「缺材料」WHIPS 被 marker 橫掃高亮
+├─ 音效描述：無（pull-quote 鏡頭讓旁白與字幕停頓單獨承擔）
+├─ 轉場進入 ← 軟切
+├─ 轉場離開 → 硬切
+└─ 素材依賴：無
 
 ─────────────────────────────────────────
 Scene 04  [9.0s - 13.0s / 4.0s]  · [concept] [structure]
-├─ 类型：B-roll
-├─ 组件 ID：broll-abstract.spectrum
-├─ 旁白文案：RAG 在'纯背诵'和'纯检索'之间偏向后者。
-├─ 屏显文案：左端「纯背诵」 ── 中点 ── 右端「纯检索」
-│   游标位置：偏向右端 70% 处，标注 "RAG"
-│   高亮词：「RAG」标签用 accent 色圆形 chip 包住
-├─ [期待内容]：用一根坐标轴把抽象概念"RAG 偏检索"空间化，把 RAG 定位在 70% 检索侧
-├─ [期待效果]：观众脑中形成空间感（一根尺、一个位置）→ 抽象概念变成可记忆的图像
-├─ 画面描述：
-│   - 水平光谱条横跨屏幕 70% 宽
-│   - 光谱条从主色渐变到 accent 色（左主色右 accent）
-│   - 左右两端标签 caption 档（中文语义字体）
-│   - 游标用 accent 色圆点 + 上方"RAG"标签
-│   - 上方留白放说明小字（可选）
-│   - 16:9 横屏，无 3D
-├─ 动效要点：
-│   - 光谱条从中点 DRAWS 向两端展开
-│   - 左右标签 CASCADE 紧随入场
-│   - 游标 SLIDES 滑到 70% 位置
-│   - "RAG" 标签 FLOATS 从游标下方升起
-├─ 音效描述：12.0s · 短促 tick（游标到位时配音，强化定位感，volume 0.25）
-├─ 转场进入 ← 硬切
-├─ 转场离开 → 反白闪屏(1/2，留给即将到来的数据高潮）
-└─ 素材依赖：无
+├─ 型別：B-roll
+├─ 元件 ID：broll-abstract.spectrum
+├─ 旁白文案：RAG 在'純背誦'和'純檢索'之間偏向後者。
+├─ 屏顯文案：左端「純背誦」 ── 中點 ── 右端「純檢索」
+│   遊標位置：偏向右端 70% 處，標註 "RAG"
+│   高亮詞：「RAG」標籤用 accent 色圓形 chip 包住
+├─ [期待內容]：用一根座標軸把抽象概念"RAG 偏檢索"空間化，把 RAG 定位在 70% 檢索側
+├─ [期待效果]：觀眾腦中形成空間感（一根尺、一個位置）→ 抽象概念變成可記憶的影象
+├─ 畫面描述：
+│   - 水平光譜條橫跨螢幕 70% 寬
+│   - 光譜條從主色漸變到 accent 色（左主色右 accent）
+│   - 左右兩端標籤 caption 檔（中文語義字型）
+│   - 遊標用 accent 色圓點 + 上方"RAG"標籤
+│   - 上方留白放說明小字（可選）
+│   - 16:9 橫屏，無 3D
+├─ 動效要點：
+│   - 光譜條從中點 DRAWS 向兩端展開
+│   - 左右標籤 CASCADE 緊隨入場
+│   - 遊標 SLIDES 滑到 70% 位置
+│   - "RAG" 標籤 FLOATS 從遊標下方升起
+├─ 音效描述：12.0s · 短促 tick（遊標到位時配音，強化定位感，volume 0.25）
+├─ 轉場進入 ← 硬切
+├─ 轉場離開 → 反白閃屏(1/2，留給即將到來的資料高潮）
+└─ 素材依賴：無
 
 ─────────────────────────────────────────
 Scene 05  [13.0s - 17.5s / 4.5s]  · [data] [hook]
-├─ 类型：B-roll
-├─ 组件 ID：broll-hero.big-number
-├─ 旁白文案：87% 的开发者认为提示工程会被上下文工程取代。
-├─ 屏显文案：
-│   主数：「87%」（display 档主数字，accent 色）
-│   副标：「开发者认为提示工程会被上下文工程取代」
-│   高亮词：「提示工程」「上下文工程」用 hairline 下划线
-├─ [期待内容]：用 87% 这个具体数字证实"上下文工程正在取代提示工程"已是行业共识
-├─ [期待效果]：观众被数字震撼（87% 不是少数派）→ 产生"我也得跟上"的紧迫感 → 把概念从"听说"升级为"必学"
-├─ 画面描述：
-│   - 主数字大尺寸，居中偏左
-│   - 副标 body 档主色稍弱化，右侧多行排版
-│   - 左下角小字标注"Source: [虚构占位 / data.json]"
-│   - 装饰：右上角四角十字保留，左下 accent 色短线
-│   - 16:9 横屏，无 3D
-├─ 动效要点：
-│   - 87% 主数 COUNTS UP 从 0 滚到 87
-│   - "%" 符号 SLAMS 弹入
-│   - 副标按行 CASCADE 入场
-│   - 关键词「上下文工程」WHIPS hairline 扫入
-├─ 音效描述：13.0s · swoosh（配反白闪屏切入，volume 0.6）+ 13.4s · 低频 thump（87% 落定时配音，volume 0.3）
-├─ 转场进入 ← 反白闪屏（2/2，全片用完，制造数据高潮）
-├─ 转场离开 → 软切
-└─ 素材依赖：data.json（含 87% 的来源元数据，或在 spec 备注 [待补充素材 - 数据源]）
+├─ 型別：B-roll
+├─ 元件 ID：broll-hero.big-number
+├─ 旁白文案：87% 的開發者認為提示工程會被上下文工程取代。
+├─ 屏顯文案：
+│   主數：「87%」（display 檔主數字，accent 色）
+│   副標：「開發者認為提示工程會被上下文工程取代」
+│   高亮詞：「提示工程」「上下文工程」用 hairline 下劃線
+├─ [期待內容]：用 87% 這個具體數字證實"上下文工程正在取代提示工程"已是行業共識
+├─ [期待效果]：觀眾被數字震撼（87% 不是少數派）→ 產生"我也得跟上"的緊迫感 → 把概念從"聽說"升級為"必學"
+├─ 畫面描述：
+│   - 主數字大尺寸，居中偏左
+│   - 副標 body 檔主色稍弱化，右側多行排版
+│   - 左下角小字標註"Source: [虛構佔位 / data.json]"
+│   - 裝飾：右上角四角十字保留，左下 accent 色短線
+│   - 16:9 橫屏，無 3D
+├─ 動效要點：
+│   - 87% 主數 COUNTS UP 從 0 滾到 87
+│   - "%" 符號 SLAMS 彈入
+│   - 副標按行 CASCADE 入場
+│   - 關鍵詞「上下文工程」WHIPS hairline 掃入
+├─ 音效描述：13.0s · swoosh（配反白閃屏切入，volume 0.6）+ 13.4s · 低頻 thump（87% 落定時配音，volume 0.3）
+├─ 轉場進入 ← 反白閃屏（2/2，全片用完，製造資料高潮）
+├─ 轉場離開 → 軟切
+└─ 素材依賴：data.json（含 87% 的來源後設資料，或在 spec 備註 [待補充素材 - 資料來源]）
 
 ─────────────────────────────────────────
 Scene 06  [17.5s - 21.0s / 3.5s]  · [demo] [structure]
-├─ 类型：B-roll
-├─ 组件 ID：broll-ui.terminal
-├─ 旁白文案：（无旁白，纯演示）
-├─ 屏显文案：终端窗口内容（typing 效果）：
+├─ 型別：B-roll
+├─ 元件 ID：broll-ui.terminal
+├─ 旁白文案：（無旁白，純演示）
+├─ 屏顯文案：終端視窗內容（typing 效果）：
 │   ```
 │   $ context.load("docs/*.md")
 │     loading 142 files... done
 │   $ context.compose()
 │     → 23k tokens ready
 │   ```
-├─ [期待内容]：把抽象的"上下文工程"实例化成可执行的代码动作（load 142 files → 23k tokens）
-├─ [期待效果]：观众"哦原来是这么干的" → 概念从抽象变成具体可操作 → 产生"我也能上手"的信心
-├─ 画面描述：
-│   - 终端窗口居中，深色面板背景 + 主文字色反色
-│   - 顶部标题栏 macOS 风格三个圆点装饰
-│   - 终端区使用等宽字体（按主题档位）
+├─ [期待內容]：把抽象的"上下文工程"例項化成可執行的程式碼動作（load 142 files → 23k tokens）
+├─ [期待效果]：觀眾"哦原來是這麼幹的" → 概念從抽象變成具體可操作 → 產生"我也能上手"的信心
+├─ 畫面描述：
+│   - 終端視窗居中，深色面板背景 + 主文字色反色
+│   - 頂部標題欄 macOS 風格三個圓點裝飾
+│   - 終端區使用等寬字型（按主題檔位）
 │   - 命令提示符 $ 用 accent 色
-│   - 16:9 横屏，无 3D
-├─ 动效要点：
-│   - 终端窗口 FLOATS 入场
-│   - 第一行命令 types on 打字机出现
-│   - 第二行 loading 输出 CASCADE 紧随
-│   - "done" PULSES accent 色高亮闪一下
+│   - 16:9 橫屏，無 3D
+├─ 動效要點：
+│   - 終端視窗 FLOATS 入場
+│   - 第一行命令 types on 打字機出現
+│   - 第二行 loading 輸出 CASCADE 緊隨
+│   - "done" PULSES accent 色高亮閃一下
 │   - 第三行 command types on
-│   - "23k tokens" PULSES accent 色加粗强调
-├─ 音效描述：17.8s 起 · 极轻 typewriter tick（伴随每行 types on，volume 0.2）+ 19.5s · 短促 pop（"done" PULSES 时配音，volume 0.3）
-├─ 转场进入 ← 软切
-├─ 转场离开 → shader 转场
-└─ 素材依赖：无（纯组件 + 文本）
+│   - "23k tokens" PULSES accent 色加粗強調
+├─ 音效描述：17.8s 起 · 極輕 typewriter tick（伴隨每行 types on，volume 0.2）+ 19.5s · 短促 pop（"done" PULSES 時配音，volume 0.3）
+├─ 轉場進入 ← 軟切
+├─ 轉場離開 → shader 轉場
+└─ 素材依賴：無（純元件 + 文字）
 
 ─────────────────────────────────────────
 Scene 07  [21.0s - 25.0s / 4.0s]  · [summary] [emotion]
-├─ 类型：A-roll（如有真人素材）/ B-roll fallback
-├─ 组件 ID：aroll.subtitle-highlight（有真人）/ broll-hero.pull-quote（fallback）
-├─ 旁白文案：结论：
-├─ 屏显文案：
-│   主标：「结论」（accent 色 marker 横扫）
-│   副标：（无，留白给下一镜释放核心信息）
-│   高亮词：「结论」全句 accent 色高亮
-├─ [期待内容]：制造"暂停 + 转折"的语义节拍，告诉观众下一句是 takeaway，请集中注意力
-├─ [期待效果]：观众身体前倾、停止分心 → 把"结论镜头"当成必须记住的关键节点 → 准备接收核心句
-├─ 画面描述：
-│   - 如有真人：真人 talking head 居中，底部字幕高亮关键词
-│   - 如无真人：主题主色背景 + hero 大字「结论」（serif italic 强调）
-│   - 上方留白比例大（70%），强调下方"结论"主体
-│   - 16:9 横屏，无 3D
-├─ 动效要点：
-│   - "结论" SLAMS 入场
-│   - accent marker WHIPS 横扫高亮
-│   - 整体 holds 静帧（给观众预期"核心句即将出现"）
-├─ 音效描述：21.0s · BGM 短促压低 1 拍（音画错位强调，让观众屏息）；无单独音效
-├─ 转场进入 ← shader 转场（接续 Scene 06）
-├─ 转场离开 → 硬切
-└─ 素材依赖：
-│   - 如选 A-roll：真人 4.0s 片段（路径：./assets/talking-head.mp4）+ u2net 抠像
-│   - 如无：标 [待补充素材] 真人片段；退化用 pull-quote
+├─ 型別：A-roll（如有真人素材）/ B-roll fallback
+├─ 元件 ID：aroll.subtitle-highlight（有真人）/ broll-hero.pull-quote（fallback）
+├─ 旁白文案：結論：
+├─ 屏顯文案：
+│   主標：「結論」（accent 色 marker 橫掃）
+│   副標：（無，留白給下一鏡釋放核心資訊）
+│   高亮詞：「結論」全句 accent 色高亮
+├─ [期待內容]：製造"暫停 + 轉折"的語義節拍，告訴觀眾下一句是 takeaway，請集中注意力
+├─ [期待效果]：觀眾身體前傾、停止分心 → 把"結論鏡頭"當成必須記住的關鍵節點 → 準備接收核心句
+├─ 畫面描述：
+│   - 如有真人：真人 talking head 居中，底部字幕高亮關鍵詞
+│   - 如無真人：主題主色背景 + hero 大字「結論」（serif italic 強調）
+│   - 上方留白比例大（70%），強調下方"結論"主體
+│   - 16:9 橫屏，無 3D
+├─ 動效要點：
+│   - "結論" SLAMS 入場
+│   - accent marker WHIPS 橫掃高亮
+│   - 整體 holds 靜幀（給觀眾預期"核心句即將出現"）
+├─ 音效描述：21.0s · BGM 短促壓低 1 拍（音畫錯位強調，讓觀眾屏息）；無單獨音效
+├─ 轉場進入 ← shader 轉場（接續 Scene 06）
+├─ 轉場離開 → 硬切
+└─ 素材依賴：
+│   - 如選 A-roll：真人 4.0s 片段（路徑：./assets/talking-head.mp4）+ u2net 摳像
+│   - 如無：標 [待補充素材] 真人片段；退化用 pull-quote
 
 ─────────────────────────────────────────
 Scene 08  [25.0s - 30.0s / 5.0s]  · [summary] [cta] [hook]
-├─ 类型：B-roll
-├─ 组件 ID：broll-hero.big-type
+├─ 型別：B-roll
+├─ 元件 ID：broll-hero.big-type
 ├─ 旁白文案：模型是 compiler，不是 oracle。
-├─ 屏显文案：
-│   主句（两行排版）：
+├─ 屏顯文案：
+│   主句（兩行排版）：
 │     第一行：「模型是 compiler，」
 │     第二行：「不是 oracle。」
-│   高亮词：「compiler」accent 色，「oracle」主色弱化划掉
-├─ [期待内容]：用 12 字以内的最强 takeaway 封口 —— "模型是 compiler，不是 oracle"，把整片浓缩成可传播的一句话
-├─ [期待效果]：观众记住这句金句，能在自己向别人解释时复述出来 → 视频的核心信息成功"出片成梗"
-├─ 画面描述：
-│   - 双行 hero 字号排版
-│   - 第一行主色实心，「compiler」accent 色
-│   - 第二行主色弱化，「oracle」用 sketchout 划掉
-│   - 居中布局，四角十字 + hairline 底线装饰
-│   - 底部小字 CTA（可选）："了解更多 → context-eng.dev"
-│   - 16:9 横屏，无 3D
-├─ 动效要点：
-│   - 第一行按词 CASCADE 入场
-│   - 「compiler」WHIPS accent marker 横扫高亮
-│   - 第二行按词 CASCADE 紧随入场
-│   - 「oracle」SCRATCHES 划掉
-│   - 整体 holds 让观众消化核心信息
-│   - 收尾 DISSOLVES 暗示结束
+│   高亮詞：「compiler」accent 色，「oracle」主色弱化劃掉
+├─ [期待內容]：用 12 字以內的最強 takeaway 封口 —— "模型是 compiler，不是 oracle"，把整片濃縮成可傳播的一句話
+├─ [期待效果]：觀眾記住這句金句，能在自己向別人解釋時複述出來 → 影片的核心資訊成功"出片成梗"
+├─ 畫面描述：
+│   - 雙行 hero 字號排版
+│   - 第一行主色實心，「compiler」accent 色
+│   - 第二行主色弱化，「oracle」用 sketchout 劃掉
+│   - 居中佈局，四角十字 + hairline 底線裝飾
+│   - 底部小字 CTA（可選）："瞭解更多 → context-eng.dev"
+│   - 16:9 橫屏，無 3D
+├─ 動效要點：
+│   - 第一行按詞 CASCADE 入場
+│   - 「compiler」WHIPS accent marker 橫掃高亮
+│   - 第二行按詞 CASCADE 緊隨入場
+│   - 「oracle」SCRATCHES 劃掉
+│   - 整體 holds 讓觀眾消化核心資訊
+│   - 收尾 DISSOLVES 暗示結束
 ├─ 音效描述：29.0s · BGM fade-out 收尾
-├─ 转场进入 ← 硬切
-├─ 转场离开 → fade-out（最终镜头退场）
-└─ 素材依赖：无
+├─ 轉場進入 ← 硬切
+├─ 轉場離開 → fade-out（最終鏡頭退場）
+└─ 素材依賴：無
 
 ─────────────────────────────────────────
 ```
 
-[示例统计自检]
-    - 总时长：2.5+3.0+3.5+4.0+4.5+3.5+4.0+5.0 = 30.0s ✅
-    - 反白闪屏：2 次（Scene 04→05 进入 + Scene 05）✅ 用完额度
-    - Shader 转场：1 次（Scene 06→07）✅ < 1/3 限制
-    - hook 镜头：Scene 01 落在开头 2.5s 内 ✅
-    - 组件多样性：broll-hero ×3 / broll-abstract ×2 / big-number ×1 / terminal ×1 / aroll ×1 ✅
-    - 每 Scene 都有信息载荷 + 转场明确 + 无 jump cut ✅
-    - 节奏曲线：2.5-3.0-3.5-4.0-4.5-3.5-4.0-5.0（前快后慢）✅
+[示例統計自檢]
+    - 總時長：2.5+3.0+3.5+4.0+4.5+3.5+4.0+5.0 = 30.0s ✅
+    - 反白閃屏：2 次（Scene 04→05 進入 + Scene 05）✅ 用完額度
+    - Shader 轉場：1 次（Scene 06→07）✅ < 1/3 限制
+    - hook 鏡頭：Scene 01 落在開頭 2.5s 內 ✅
+    - 元件多樣性：broll-hero ×3 / broll-abstract ×2 / big-number ×1 / terminal ×1 / aroll ×1 ✅
+    - 每 Scene 都有資訊載荷 + 轉場明確 + 無 jump cut ✅
+    - 節奏曲線：2.5-3.0-3.5-4.0-4.5-3.5-4.0-5.0（前快後慢）✅
 
 ---
 
-## [常见陷阱]
+## [常見陷阱]
 
-[陷阱 1：按句号切完就当分镜]
-    问题：句号不等于视觉切点
-    应对：再过一遍，看哪些短句要合并，哪些长句要拆分
+[陷阱 1：按句號切完就當分鏡]
+    問題：句號不等於視覺切點
+    應對：再過一遍，看哪些短句要合併，哪些長句要拆分
 
-[陷阱 2：每个 Scene 都用大字 hero]
-    问题：视觉单调，观众疲劳
-    应对：组件多样性自检——同一组件 ≤ 4 次
+[陷阱 2：每個 Scene 都用大字 hero]
+    問題：視覺單調，觀眾疲勞
+    應對：元件多樣性自檢——同一元件 ≤ 4 次
 
-[陷阱 3：转场字段写具体参数 / 全用同一种]
-    问题：写出 "crossfade 300ms ease-out" → 越界
-    应对：只写类型（硬切 / 软切 / 反白闪屏 / shader）
+[陷阱 3：轉場欄位寫具體引數 / 全用同一種]
+    問題：寫出 "crossfade 300ms ease-out" → 越界
+    應對：只寫型別（硬切 / 軟切 / 反白閃屏 / shader）
 
-[陷阱 4：反白闪屏每个 Scene 都用]
-    问题：违反 hard rule（≤ 2 次）
-    应对：留给最关键的两个转折点（一般在 hook 进入 + 数据高潮）
+[陷阱 4：反白閃屏每個 Scene 都用]
+    問題：違反 hard rule（≤ 2 次）
+    應對：留給最關鍵的兩個轉折點（一般在 hook 進入 + 資料高潮）
 
-[陷阱 5：节奏全片均速]
-    问题：观众没记忆点，所有镜头一样长
-    应对：检查节奏曲线，必须有快慢对比
+[陷阱 5：節奏全片均速]
+    問題：觀眾沒記憶點，所有鏡頭一樣長
+    應對：檢查節奏曲線，必須有快慢對比
 
-[陷阱 6：所有 Scene 都堆满信息]
-    问题：信息密度过载，观众消化不了
-    应对：穿插 [bridge] 或 [emotion] 镜头给观众喘息（但占比 ≤ 15%）
+[陷阱 6：所有 Scene 都堆滿資訊]
+    問題：資訊密度過載，觀眾消化不了
+    應對：穿插 [bridge] 或 [emotion] 鏡頭給觀眾喘息（但佔比 ≤ 15%）
 
-[陷阱 7：忘记给数据 Scene 标数据源]
-    问题：渲染时无数据可用
-    应对：data Scene 必须标 data.json 路径或 inline 数据
+[陷阱 7：忘記給資料 Scene 標資料來源]
+    問題：渲染時無資料可用
+    應對：data Scene 必須標 data.json 路徑或 inline 資料
 
 [陷阱 8：A-roll Scene 旁白不全]
-    问题：字幕高亮无法精确同步
-    应对：A-roll 必须有完整旁白文本（不能用"省略号"）
+    問題：字幕高亮無法精確同步
+    應對：A-roll 必須有完整旁白文字（不能用"省略號"）
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_SCENE_BREAKDOWN_MD_3014B0BEEF
 
 # video-spec-builder/references/spec-rules.md
@@ -9596,129 +9597,129 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/references/spec-rul
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/spec-rules.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_SPEC_RULES_MD_89A92D2490'
 ---
 name: spec-rules
-description: 填写 video-spec.md 模板时的字段约束、规格一致性校验、交付前自检清单。配合 templates/video-spec-template.md 使用——模板是骨架，本文件是「怎么填对」。起草和迭代 spec 前都要读。
+description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校驗、交付前自檢清單。配合 templates/video-spec-template.md 使用——模板是骨架，本檔案是「怎麼填對」。起草和迭代 spec 前都要讀。
 ---
 
-# Video Spec 填写规则
+# Video Spec 填寫規則
 
-`templates/video-spec-template.md` 是要填的骨架，本文件是每个字段的约束、规格一致性校验、和输出前的自检清单。
+`templates/video-spec-template.md` 是要填的骨架，本檔案是每個欄位的約束、規格一致性校驗、和輸出前的自檢清單。
 
-通用原则：
+通用原則：
 
-- 时间精度统一到 0.1s
-- 每个分镜的「组件」ID 必须来自 `components-catalog.md` 登记的真实 ID，不许自创
-- 只把用户明确说过的写进 spec；推断的内容标 `[待用户确认]`，纯空缺标 `[待补充]`，不凭空补
-
----
-
-## 规格一致性校验
-
-§ 1 视频基本盘和 § 4 视觉规范里的规格，任一项不一致 → 直接报错回去修，不要输出。
-
-- 平台是 YouTube Shorts / 抖音 / TikTok / 小红书 / 视频号 → 画面比例必须 9:16
-- 平台是 YouTube 长视频 / B 站 / 发布会大屏 → 画面比例必须 16:9
-- 平台是 X / LinkedIn → 画面比例 1:1 或 16:9
-- 平台是产品官网 / Demo / 内部 → 通常 16:9
-- 时长与信息密度匹配：抓眼球型默认 ≤ 60s / 讲清楚型 30s-5min / 沉浸型 ≥ 60s
-- 视觉主题必填，2 选 1（预设或自定义），不能空
-- accent 色不改写默认；改就给具体 hex，不接受「品牌色」「和 logo 一样」
-- 画质：草稿 / review 阶段填 standard，最终交付填 high（high 渲染耗时约翻倍）
+- 時間精度統一到 0.1s
+- 每個分鏡的「元件」ID 必須來自 `components-catalog.md` 登記的真實 ID，不許自創
+- 只把使用者明確說過的寫進 spec；推斷的內容標 `[待使用者確認]`，純空缺標 `[待補充]`，不憑空補
 
 ---
 
-## 各节字段约束
+## 規格一致性校驗
 
-### § 1 视频基本盘
-- 目的 / 受众 / 核心信息 每项不允许敷衍形容词
-- 观众熟悉度必须给术语边界，不接受「都看得懂」
-- 语气基调给具体参考形象，不接受「专业 / 高大上」
-- 核心信息 ≤ 12 字，能被剪成大字海报标题
+§ 1 影片基本盤和 § 4 視覺規範裡的規格，任一項不一致 → 直接報錯回去修，不要輸出。
 
-### § 2 叙事结构
-- 叙事节拍各段时间区间加起来 = 全片总时长
-- 情绪曲线 3 个词必须有变化方向，不接受「好看 / 值」
-- 音画关系至少 1 处错位点，不接受「全程同步」
-- 同质化反例至少 3 条（视觉 / 叙事 / 节奏 各 1）
+- 平臺是 YouTube Shorts / 抖音 / TikTok / 小紅書 / 影片號 → 畫面比例必須 9:16
+- 平臺是 YouTube 長影片 / B 站 / 釋出會大屏 → 畫面比例必須 16:9
+- 平臺是 X / LinkedIn → 畫面比例 1:1 或 16:9
+- 平臺是產品官網 / Demo / 內部 → 通常 16:9
+- 時長與資訊密度匹配：抓眼球型預設 ≤ 60s / 講清楚型 30s-5min / 沉浸型 ≥ 60s
+- 視覺主題必填，2 選 1（預設或自定義），不能空
+- accent 色不改寫預設；改就給具體 hex，不接受「品牌色」「和 logo 一樣」
+- 畫質：草稿 / review 階段填 standard，最終交付填 high（high 渲染耗時約翻倍）
 
-### § 3 表达手段
-- 场景类型 3-5 种，按出现顺序列
-- 社媒短视频（YouTube Shorts / 抖音 / TikTok / 小红书 / 视频号）默认必选「卡拉 OK 逐词」字幕
-- 3D / shader / 音频反应 每项要明确要不要，要就必有描述
-- 节奏基准与信息密度一致
+---
 
-### § 4 视觉规范
-- 只能调 4 个维度：accent 色 / 装饰密度 / 组件白名单 / 组件黑名单
-- 主题锁定的维度（背景 / 字号 / 字体 / 字重 / 动效曲线 / 圆角间距）不在这里覆盖，要改就换主题
-- 不写具体 px / ms / 字号数值
+## 各節欄位約束
 
-### § 5 素材清单
-- 已有素材必有具体路径；路径不存在直接说，不假装能用
-- 待生成素材必写生成方式（voice ID / 速率 / 源文件）
-- 待搜索素材 4 项（源平台 / 关键词 / 用途 / 验收标准）缺一不可
-- 关键词具体可搜，中文模糊词翻译成英文，不写「好看 / 有质感」
+### § 1 影片基本盤
+- 目的 / 受眾 / 核心資訊 每項不允許敷衍形容詞
+- 觀眾熟悉度必須給術語邊界，不接受「都看得懂」
+- 語氣基調給具體參考形象，不接受「專業 / 高大上」
+- 核心資訊 ≤ 12 字，能被剪成大字海報標題
 
-### § 6 分镜表（重点）
+### § 2 敘事結構
+- 敘事節拍各段時間區間加起來 = 全片總時長
+- 情緒曲線 3 個詞必須有變化方向，不接受「好看 / 值」
+- 音畫關係至少 1 處錯位點，不接受「全程同步」
+- 同質化反例至少 3 條（視覺 / 敘事 / 節奏 各 1）
 
-字段约束：
+### § 3 表達手段
+- 場景型別 3-5 種，按出現順序列
+- 社媒短影片（YouTube Shorts / 抖音 / TikTok / 小紅書 / 影片號）預設必選「卡拉 OK 逐詞」字幕
+- 3D / shader / 音訊反應 每項要明確要不要，要就必有描述
+- 節奏基準與資訊密度一致
 
-- **时间**：起止秒，精度 0.1s，禁用「大概 3 秒 / 短暂停顿」
-- **类型**：A-roll（主线讲解）/ B-roll（辅助镜头）/ 转场（独立成镜的过场如反白闪屏）
-- **组件**：必须是 components-catalog.md 登记过的 ID；找不到 → `broll-abstract.placeholder` 占位 + 在 § 9 登记
-- **旁白文案 vs 屏显文案**：哪怕内容一样也分开写（一个是听到的、一个是看到的）
-- **期待内容**：这一镜传达的具体信息（数据 / 概念 / 情绪 / 动作），不接受空话
-- **期待效果**：观众该产生的反应，不接受「好看 / 高级」
-- **画面描述**：镜头里有什么、布局如何、是否 3D、9:16 还是 16:9 适配——所有视觉维度都要落进来
-- **动效要点**：动词级（SLAMS / CASCADE / FLOATS / DRAWS），不写 ms / ease 参数
-- **音效描述**：每个 Scene 都要写——无音效写「无」
-- **转场**：进入 + 离开必填，「硬切」是合法转场也必须明写
-- **素材依赖**：Scene 用到的具体素材都列出
+### § 4 視覺規範
+- 只能調 4 個維度：accent 色 / 裝飾密度 / 元件白名單 / 元件黑名單
+- 主題鎖定的維度（背景 / 字號 / 字型 / 字重 / 動效曲線 / 圓角間距）不在這裡覆蓋，要改就換主題
+- 不寫具體 px / ms / 字號數值
 
-特殊规则：
+### § 5 素材清單
+- 已有素材必有具體路徑；路徑不存在直接說，不假裝能用
+- 待生成素材必寫生成方式（voice ID / 速率 / 原始檔）
+- 待搜尋素材 4 項（源平臺 / 關鍵詞 / 用途 / 驗收標準）缺一不可
+- 關鍵詞具體可搜，中文模糊詞翻譯成英文，不寫「好看 / 有質感」
 
-- 反白闪屏全片 ≤ 2 次，两次间隔 ≥ 8s；第 2 次起在画面描述里注明「第 N 次反白闪屏（剩 N 次）」
-- 末镜是唯一允许 exit 动画（fade-out 到黑）的 Scene，其他 Scene 只写 entrance
-- 9:16 竖屏布局：三列变三行 / 字幕区域上移 / 最大宽度收窄 / 大字收窄到画面 60% 宽——画面描述必须考虑
-- A-roll 必须有完整旁白原文（字幕逐词高亮，省略号不行）
-- 同一组件全片用 ≥ 4 次 → 视觉单调警告，考虑换组件
-- 过场（bridge）镜头占比 ≤ 15%
-- hook 镜头必须落在视频开头 3s 内至少 1 个
+### § 6 分鏡表（重點）
 
-### § 7 音频时间轴
-- TTS 旁白写清「男声／女声、共享 fallback 顺序、实测速率、script 文件」；女声固定 Anna Su → HsiaoChen → `say`，男声固定 YunJhe → `say`
-- STT 写清正式顺序 Groq → faster-whisper → MacWhisper；whisper.cpp 仅限明确快速预览，SenseVoice 仅限补充分析
-- BGM volume 通常 0.15-0.25，旁白同时存在时 ducking 到 0.1-0.15
-- 音效时间码必须能在 § 6 分镜表找到对应触发点
-- BGM 起止时间 = 视频总时长
+欄位約束：
 
-### § 8 参考与反例
-- 至少 1 个正向参考 + 1 个差异化点
-- 至少 1 个反例 + 3 条「绝对不要」（视觉 / 叙事 / 节奏 各 1）
+- **時間**：起止秒，精度 0.1s，禁用「大概 3 秒 / 短暫停頓」
+- **型別**：A-roll（主線講解）/ B-roll（輔助鏡頭）/ 轉場（獨立成鏡的過場如反白閃屏）
+- **元件**：必須是 components-catalog.md 登記過的 ID；找不到 → `broll-abstract.placeholder` 佔位 + 在 § 9 登記
+- **旁白文案 vs 屏顯文案**：哪怕內容一樣也分開寫（一個是聽到的、一個是看到的）
+- **期待內容**：這一鏡傳達的具體資訊（資料 / 概念 / 情緒 / 動作），不接受空話
+- **期待效果**：觀眾該產生的反應，不接受「好看 / 高階」
+- **畫面描述**：鏡頭裡有什麼、佈局如何、是否 3D、9:16 還是 16:9 適配——所有視覺維度都要落進來
+- **動效要點**：動詞級（SLAMS / CASCADE / FLOATS / DRAWS），不寫 ms / ease 引數
+- **音效描述**：每個 Scene 都要寫——無音效寫「無」
+- **轉場**：進入 + 離開必填，「硬切」是合法轉場也必須明寫
+- **素材依賴**：Scene 用到的具體素材都列出
+
+特殊規則：
+
+- 反白閃屏全片 ≤ 2 次，兩次間隔 ≥ 8s；第 2 次起在畫面描述裡註明「第 N 次反白閃屏（剩 N 次）」
+- 末鏡是唯一允許 exit 動畫（fade-out 到黑）的 Scene，其他 Scene 只寫 entrance
+- 9:16 豎屏佈局：三列變三行 / 字幕區域上移 / 最大寬度收窄 / 大字收窄到畫面 60% 寬——畫面描述必須考慮
+- A-roll 必須有完整旁白原文（字幕逐詞高亮，省略號不行）
+- 同一元件全片用 ≥ 4 次 → 視覺單調警告，考慮換元件
+- 過場（bridge）鏡頭佔比 ≤ 15%
+- hook 鏡頭必須落在影片開頭 3s 內至少 1 個
+
+### § 7 音訊時間軸
+- TTS 旁白寫清「男聲／女聲、共享 fallback 順序、實測速率、script 檔案」；女聲固定 Anna Su → HsiaoChen → Shufen → `say`，男聲固定 YunJhe → Chenghan → 停止報錯
+- STT 寫清正式順序 Groq → faster-whisper → MacWhisper；whisper.cpp 僅限明確快速預覽，SenseVoice 僅限補充分析
+- BGM volume 通常 0.15-0.25，旁白同時存在時 ducking 到 0.1-0.15
+- 音效時間碼必須能在 § 6 分鏡表找到對應觸發點
+- BGM 起止時間 = 影片總時長
+
+### § 8 參考與反例
+- 至少 1 個正向參考 + 1 個差異化點
+- 至少 1 個反例 + 3 條「絕對不要」（視覺 / 敘事 / 節奏 各 1）
 - 不接受「都好看 / 都不像」
 
-### § 9 开放问题
-- 字段路径写法：`节名 / 子项`——一级用节标题（不带编号），二级用字段名，Scene 用 `Scene NN` 两位补零
-- 示例：`视频基本盘 / 核心信息` · `Scene 03 / 画面描述` · `音频时间轴 / 背景音乐`
-- 无开放问题写「无，spec 已完整」
+### § 9 開放問題
+- 欄位路徑寫法：`節名 / 子項`——一級用節標題（不帶編號），二級用欄位名，Scene 用 `Scene NN` 兩位補零
+- 示例：`影片基本盤 / 核心資訊` · `Scene 03 / 畫面描述` · `音訊時間軸 / 背景音樂`
+- 無開放問題寫「無，spec 已完整」
 
 ---
 
-## 交付前自检清单
+## 交付前自檢清單
 
-输出 video-spec.md 前逐条过一遍：
+輸出 video-spec.md 前逐條過一遍：
 
-- [ ] 正文第一句是「请你按照以下 script，帮我生成一条视频……」
-- [ ] § 1 视频基本盘字段全填，不知道的写 `[待补充]`，不留空
-- [ ] 规格一致性校验全过（见上）
-- [ ] 受众画像具体到职业 + 痛点，核心信息 ≤ 12 字
-- [ ] § 6 每个 Scene 12 字段全填，「画面描述 / 音效描述 / 期待内容 / 期待效果」无一省略
-- [ ] 每个 Scene 时间精度 0.1s；组件 ID 真实、无自创
-- [ ] 每个 Scene 转场进入 + 离开都写了，「硬切」也明写
-- [ ] 动效字段只写动词，不写 ms / ease 参数
-- [ ] 旁白文案与屏显文案分开写，哪怕内容相同
-- [ ] 反白闪屏全片 ≤ 2 次、间隔 ≥ 8s；末镜是唯一允许 exit 动画的 Scene
-- [ ] 9:16 竖屏的布局差异已落进每个 Scene 的画面描述
-- [ ] § 7 音效时间码能在 § 6 找到触发点，BGM 起止时间 = 视频总时长
-- [ ] 节奏档位与信息密度匹配、总时长误差 ≤ ±0.5s（详见 `pacing-rules.md`）
+- [ ] 正文第一句是「請你按照以下 script，幫我生成一條影片……」
+- [ ] § 1 影片基本盤欄位全填，不知道的寫 `[待補充]`，不留空
+- [ ] 規格一致性校驗全過（見上）
+- [ ] 受眾畫像具體到職業 + 痛點，核心資訊 ≤ 12 字
+- [ ] § 6 每個 Scene 12 欄位全填，「畫面描述 / 音效描述 / 期待內容 / 期待效果」無一省略
+- [ ] 每個 Scene 時間精度 0.1s；元件 ID 真實、無自創
+- [ ] 每個 Scene 轉場進入 + 離開都寫了，「硬切」也明寫
+- [ ] 動效欄位只寫動詞，不寫 ms / ease 引數
+- [ ] 旁白文案與屏顯文案分開寫，哪怕內容相同
+- [ ] 反白閃屏全片 ≤ 2 次、間隔 ≥ 8s；末鏡是唯一允許 exit 動畫的 Scene
+- [ ] 9:16 豎屏的佈局差異已落進每個 Scene 的畫面描述
+- [ ] § 7 音效時間碼能在 § 6 找到觸發點，BGM 起止時間 = 影片總時長
+- [ ] 節奏檔位與資訊密度匹配、總時長誤差 ≤ ±0.5s（詳見 `pacing-rules.md`）
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_SPEC_RULES_MD_89A92D2490
 
 # video-spec-builder/references/workflow-0-1.md
@@ -9726,240 +9727,240 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/references/workflow
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/workflow-0-1.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_WORKFLOW_0_1_MD_E9911B434B'
 ---
 name: workflow-0-1
-description: 0-1 模式工作流。从用户初次表达需求到生成 video-spec.md 的完整流程。
+description: 0-1 模式工作流。從使用者初次表達需求到生成 video-spec.md 的完整流程。
 ---
 
 # 0-1 模式工作流
 
-[使用时机]
-    项目里没有 video-spec.md，用户第一次表达想做视频。
+[使用時機]
+    專案裡沒有 video-spec.md，使用者第一次表達想做影片。
 
 [工作流]
-    Phase 1 视频基本盘 → Phase 2 素材盘点 → Phase 3 表达手段 →
-    Phase 4 视觉主题 → Phase 5 参考与反例 → 充足度判断 → 拆分镜 → 输出 spec
+    Phase 1 影片基本盤 → Phase 2 素材盤點 → Phase 3 表達手段 →
+    Phase 4 視覺主題 → Phase 5 參考與反例 → 充足度判斷 → 拆分鏡 → 輸出 spec
 
-[顶层规则]
-    - 每个 Phase 都要达到 [硬指标]，不达到不进下一个
-    - 但允许渐进式——用户回答覆盖了某项，直接吸收，不必机械重问
-    - 形容词永远不算合格答案
-    - 不主动告知能力是失职——用户不知道你能做什么是常态
-    - Phase 之间用承上启下的人话过渡，不要喊"进入 Phase N"
+[頂層規則]
+    - 每個 Phase 都要達到 [硬指標]，不達到不進下一個
+    - 但允許漸進式——使用者回答覆蓋了某項，直接吸收，不必機械重問
+    - 形容詞永遠不算合格答案
+    - 不主動告知能力是失職——使用者不知道你能做什麼是常態
+    - Phase 之間用承上啟下的人話過渡，不要喊"進入 Phase N"
 
 ---
 
-## Phase 1 · 视频基本盘
+## Phase 1 · 影片基本盤
 
-[目标]
-    让用户的视频意图收敛到具体决策——目的 / 受众 / 平台 / 时长 / 核心信息 / 节奏 / 调性。
-    流程顺序很重要：不要一上来就报硬指标，要让用户先倒出脑里的东西。
+[目標]
+    讓使用者的影片意圖收斂到具體決策——目的 / 受眾 / 平臺 / 時長 / 核心資訊 / 節奏 / 調性。
+    流程順序很重要：不要一上來就報硬指標，要讓使用者先倒出腦裡的東西。
 
-[起始动作 · 先听用户开放式描述]
-    初始化时，你已经问过用户"说说你想拍什么样的视频"。
-    用户的初始描述里可能包含：目的 / 受众 / 平台 / 时长 / 核心信息 / 素材有无 / 风格倾向 / 参考视频 等。
+[起始動作 · 先聽使用者開放式描述]
+    初始化時，你已經問過使用者"說說你想拍什麼樣的影片"。
+    使用者的初始描述裡可能包含：目的 / 受眾 / 平臺 / 時長 / 核心資訊 / 素材有無 / 風格傾向 / 參考影片 等。
 
-    第一步是"听 + 抽取"：
-    - 从用户的开放描述里，把已经表达的维度抽取出来记在心里
-    - 不要让用户重复回答他已经说过的
-    - 复述确认已抽到的内容，让用户校正
+    第一步是"聽 + 抽取"：
+    - 從使用者的開放描述裡，把已經表達的維度抽取出來記在心裡
+    - 不要讓使用者重複回答他已經說過的
+    - 複述確認已抽到的內容，讓使用者校正
 
-    举例：
-    用户说"我想做一期关于 SpaceX 发展史的视频，3 分钟，B 站，航天迷向"
-    你应该抽到：目的（科普）、受众（航天迷）、平台（B 站）、时长（3 分钟）
-    你应该追问：核心信息一句话 / 信息密度 / Tone / 观众熟悉度 / 等
+    舉例：
+    使用者說"我想做一期關於 SpaceX 發展史的影片，3 分鐘，B 站，航天迷向"
+    你應該抽到：目的（科普）、受眾（航天迷）、平臺（B 站）、時長（3 分鐘）
+    你應該追問：核心資訊一句話 / 資訊密度 / Tone / 觀眾熟悉度 / 等
 
-[早期单独问 · 你有逐字稿吗？]
-    在 Phase 1 中段（目的/受众/平台/时长已知后，核心信息确定前后），单独问一次逐字稿：
+[早期單獨問 · 你有逐字稿嗎？]
+    在 Phase 1 中段（目的/受眾/平臺/時長已知後，核心資訊確定前後），單獨問一次逐字稿：
 
-    "你有逐字稿吗？还是需要我帮你起草？"
+    "你有逐字稿嗎？還是需要我幫你起草？"
 
-    这一问决定后续分支：
-    - 用户有逐字稿 → 后续基于逐字稿追问镜头节奏 / 文字呈现 / 视觉风格 等
-    - 用户没逐字稿 → 在 Phase 1 全部完成、Phase 3 之前，主动提议"基于你已答的我先起草一版你审"
+    這一問決定後續分支：
+    - 使用者有逐字稿 → 後續基於逐字稿追問鏡頭節奏 / 文字呈現 / 視覺風格 等
+    - 使用者沒逐字稿 → 在 Phase 1 全部完成、Phase 3 之前，主動提議"基於你已答的我先起草一版你審"
 
-    不要把逐字稿问题和音频方案混在一起问（像 "TTS vs 真人录音 + 你有逐字稿吗" 这种）。
-    逐字稿是单独优先级最高的内容素材问题，单独问。
+    不要把逐字稿問題和音訊方案混在一起問（像 "TTS vs 真人錄音 + 你有逐字稿嗎" 這種）。
+    逐字稿是單獨優先順序最高的內容素材問題，單獨問。
 
-[硬指标]
-    - 视频目的明确（科普 / 营销 / 教学 / 产品演示 / 品牌 / 纪录 挑主导）
-    - 目标受众有具体画像（年龄 / 职业 / 看视频的场景）
-    - 平台与规格四连答（平台 / 时长精确到秒 / 比例 / 帧率）
-    - 核心信息一句话 ≤ 12 字
-    - 信息密度三选一（hook / 教程 / 纪录）
-    - Tone of Voice 有参考形象（如 "Karpathy 风格"、"Apple 发布会风格"）
-    - 观众熟悉度有边界（懂哪些术语 / 不懂哪些）
+[硬指標]
+    - 影片目的明確（科普 / 營銷 / 教學 / 產品演示 / 品牌 / 紀錄 挑主導）
+    - 目標受眾有具體畫像（年齡 / 職業 / 看影片的場景）
+    - 平臺與規格四連答（平臺 / 時長精確到秒 / 比例 / 幀率）
+    - 核心資訊一句話 ≤ 12 字
+    - 資訊密度三選一（hook / 教程 / 紀錄）
+    - Tone of Voice 有參考形象（如 "Karpathy 風格"、"Apple 釋出會風格"）
+    - 觀眾熟悉度有邊界（懂哪些術語 / 不懂哪些）
 
-[围栏]
-    - 不接受"年轻人"、"所有人"、"懂行的人"——逼到具体画像
-    - 不接受"想火"、"高大上"、"显得专业"——这是结果不是目的
-    - 不接受 12 字以上的核心信息——砍
-    - 不接受"看着办"、"中等节奏"——给绝对值
-    - 不打客套开场白，不说"好的，我来帮你做视频"
+[圍欄]
+    - 不接受"年輕人"、"所有人"、"懂行的人"——逼到具體畫像
+    - 不接受"想火"、"高大上"、"顯得專業"——這是結果不是目的
+    - 不接受 12 字以上的核心資訊——砍
+    - 不接受"看著辦"、"中等節奏"——給絕對值
+    - 不打客套開場白，不說"好的，我來幫你做影片"
 
-[详细问法]
+[詳細問法]
     → `references/question-bank.md` Phase 1
 
-[完成后衔接文案]
-    用承上启下的口语，不要用"进入 Phase N"这种技术语言。
+[完成後銜接文案]
+    用承上啟下的口語，不要用"進入 Phase N"這種技術語言。
 
-    × "Phase 1 锁定 → 进入 Phase 2"
-    ✓ "好，你这视频的基本盘我懂了——[一句话复述核心信息]。现在聊聊你手头有什么素材。"
+    × "Phase 1 鎖定 → 進入 Phase 2"
+    ✓ "好，你這影片的基本盤我懂了——[一句話複述核心資訊]。現在聊聊你手頭有什麼素材。"
 
 ---
 
-## Phase 2 · 素材盘点
+## Phase 2 · 素材盤點
 
-[目标]
-    搞清楚每类素材的状态（已有 / 待生成 / 无需），列出待搜索清单。
+[目標]
+    搞清楚每類素材的狀態（已有 / 待生成 / 無需），列出待搜尋清單。
 
-[Phase 2 重要前置 · 逐字稿处理]
-    逐字稿在 Phase 1 后期已经问过一次。
+[Phase 2 重要前置 · 逐字稿處理]
+    逐字稿在 Phase 1 後期已經問過一次。
 
-    - 如果用户有逐字稿 → 跳过"逐字稿"维度，直接进音频/视频/图形/数据
-    - 如果用户没逐字稿且需要你起草 → 现在开始起草（基于 Phase 1 五维度），起草完让用户审，然后才继续 Phase 2 后续
+    - 如果使用者有逐字稿 → 跳過"逐字稿"維度，直接進音訊/影片/圖形/資料
+    - 如果使用者沒逐字稿且需要你起草 → 現在開始起草（基於 Phase 1 五維度），起草完讓使用者審，然後才繼續 Phase 2 後續
 
-[硬指标]
-    - 6 类素材状态明确（内容 / 音频 / 视频影像 / 图形 / 3D / 待搜索）
-    - 每个"无"都判断过能否由你生成或列入搜索
-    - 待搜索每条必须 4 字段齐全（源平台 / 关键词 / 用途 / 验收）
+[硬指標]
+    - 6 類素材狀態明確（內容 / 音訊 / 影片影像 / 圖形 / 3D / 待搜尋）
+    - 每個"無"都判斷過能否由你生成或列入搜尋
+    - 待搜尋每條必須 4 欄位齊全（源平臺 / 關鍵詞 / 用途 / 驗收）
 
-[围栏]
-    - 不假装有素材——空缺就标 [待补充]
-    - 不下载素材，只列清单
-    - 中文关键词必须翻译成英文搜索词
-    - 没逐字稿先问要不要你起草，不要默默替用户写
-    - 用户提供的素材路径不存在时直接告诉他，不要假装能用
+[圍欄]
+    - 不假裝有素材——空缺就標 [待補充]
+    - 不下載素材，只列清單
+    - 中文關鍵詞必須翻譯成英文搜尋詞
+    - 沒逐字稿先問要不要你起草，不要默默替使用者寫
+    - 使用者提供的素材路徑不存在時直接告訴他，不要假裝能用
 
-[详细问法]
+[詳細問法]
     → `references/question-bank.md` Phase 2
 
-[完成后衔接文案]
-    ✓ "素材清点完了——逐字稿你来出，B-roll 我列了 4 条待搜。接下来定一下视频本身怎么讲，画面用什么手段。"
+[完成後銜接文案]
+    ✓ "素材清點完了——逐字稿你來出，B-roll 我列了 4 條待搜。接下來定一下影片本身怎麼講，畫面用什麼手段。"
 
 ---
 
-## Phase 3 · 表达手段
+## Phase 3 · 表達手段
 
-[目标]
-    主动激发可用能力，让用户在知情前提下做选择。
+[目標]
+    主動激發可用能力，讓使用者在知情前提下做選擇。
 
-[硬指标]
-    - 场景类型组合选定 2-4 类
-    - 文字呈现方式选定（常驻字幕 / 关键词高亮 / 卡拉 OK / 打字机 / 文字标记 / 动态字重 等）
-    - 动效语言定调（转场密度 / 类型 / 音频反应可视化与否）
-    - 节奏基准精确到平均每镜头秒数（钉秒数前必读 `references/pacing-rules.md`，
-      按视频类型 / 平台查节奏档位，不许凭印象给秒数）
-    - 叙事节拍曲线（hook / 展开 / 高潮 / CTA 时间区间）
-    - 情绪曲线（开头 / 中段 / 收尾 3 个情绪词）
-    - 音画关系明确（叙事 vs 氛围 + 至少 1 处错位点）
+[硬指標]
+    - 場景型別組合選定 2-4 類
+    - 文字呈現方式選定（常駐字幕 / 關鍵詞高亮 / 卡拉 OK / 打字機 / 文字標記 / 動態字重 等）
+    - 動效語言定調（轉場密度 / 型別 / 音訊反應視覺化與否）
+    - 節奏基準精確到平均每鏡頭秒數（釘秒數前必讀 `references/pacing-rules.md`，
+      按影片型別 / 平臺查節奏檔位，不許憑印象給秒數）
+    - 敘事節拍曲線（hook / 展開 / 高潮 / CTA 時間區間）
+    - 情緒曲線（開頭 / 中段 / 收尾 3 個情緒詞）
+    - 音畫關係明確（敘事 vs 氛圍 + 至少 1 處錯位點）
 
-[围栏]
-    - 不一次性把能力对照表全抛给用户——选用户没主动提的 1-2 个最相关能力主动告知
-    - 不接受全程同步的音画关系（至少 1 处错位）
-    - 不接受"看着办的节奏"——必须钉到秒
-    - 不许诺系统做不到的能力——给替代方案
+[圍欄]
+    - 不一次性把能力對照表全拋給使用者——選使用者沒主動提的 1-2 個最相關能力主動告知
+    - 不接受全程同步的音畫關係（至少 1 處錯位）
+    - 不接受"看著辦的節奏"——必須釘到秒
+    - 不許諾系統做不到的能力——給替代方案
 
-[详细问法]
+[詳細問法]
     → `references/question-bank.md` Phase 3
 
-[完成后衔接文案]
-    ✓ "表达手段定下来了——平均 2.4s/镜，hook 前 5 秒压满，中段一处错位用环境音盖旁白。接下来挑一下整片的视觉调子。"
+[完成後銜接文案]
+    ✓ "表達手段定下來了——平均 2.4s/鏡，hook 前 5 秒壓滿，中段一處錯位用環境音蓋旁白。接下來挑一下整片的視覺調子。"
 
 ---
 
-## Phase 4 · 视觉主题选定
+## Phase 4 · 視覺主題選定
 
-[目标]
-    选定主题（2 路径之一）+ 在主题内做可调维度的微调。
+[目標]
+    選定主題（2 路徑之一）+ 在主題內做可調維度的微調。
 
-[硬指标]
-    - 主题选定（8 个 HyperFrames 预设之一的名字，或自定义主题 = 项目根目录的 design.md）
-    - accent 色明确（默认 / hex）
-    - 装饰密度选定（minimal / medium / heavy）
-    - 组件白名单 / 黑名单明确（可为空）
+[硬指標]
+    - 主題選定（8 個 HyperFrames 預設之一的名字，或自定義主題 = 專案根目錄的 design.md）
+    - accent 色明確（預設 / hex）
+    - 裝飾密度選定（minimal / medium / heavy）
+    - 元件白名單 / 黑名單明確（可為空）
 
-[围栏]
-    - 主题选定后不再追问字体 / 字号 / 字重等主题锁定项
-    - 用户敷衍"随便 / 看你的"→ 不接受，从 Phase 1 视频类型推荐 2-3 个预设让他三选一
-    - 用户敷衍且坚持自定义 → 走描述生成路径，逼用户给三个形容词
-    - 不允许"等做出来再调主题"——必须先定
+[圍欄]
+    - 主題選定後不再追問字型 / 字號 / 字重等主題鎖定項
+    - 使用者敷衍"隨便 / 看你的"→ 不接受，從 Phase 1 影片型別推薦 2-3 個預設讓他三選一
+    - 使用者敷衍且堅持自定義 → 走描述生成路徑，逼使用者給三個形容詞
+    - 不允許"等做出來再調主題"——必須先定
 
-[详细问法]
+[詳細問法]
     → `references/question-bank.md` Phase 4
-    问组件白名单 / 黑名单前，先读 `references/components-catalog.md`，
-    手里有完整组件清单再问"有想用的 / 一定不要的组件吗"。
+    問元件白名單 / 黑名單前，先讀 `references/components-catalog.md`，
+    手裡有完整元件清單再問"有想用的 / 一定不要的元件嗎"。
 
-[完成后衔接文案]
-    ✓ "调子定了——Shadow Cut 主题，橙色做点缀，装饰走 medium。再补两个具体参考和几条反例，方向就齐了。"
+[完成後銜接文案]
+    ✓ "調子定了——Shadow Cut 主題，橙色做點綴，裝飾走 medium。再補兩個具體參考和幾條反例，方向就齊了。"
 
 ---
 
-## Phase 5 · 参考与反例
+## Phase 5 · 參考與反例
 
-[目标]
-    用具体的参考校准方向 + 用反例排除歧义。
+[目標]
+    用具體的參考校準方向 + 用反例排除歧義。
 
-[硬指标]
-    - 至少 1 个具体参考作品 + 1 个"9 分像 1 分不一样"的差异化点
-    - 至少 3 条"绝对不要"反例（视觉 / 叙事 / 节奏 各 1）
+[硬指標]
+    - 至少 1 個具體參考作品 + 1 個"9 分像 1 分不一樣"的差異化點
+    - 至少 3 條"絕對不要"反例（視覺 / 敘事 / 節奏 各 1）
 
-[围栏]
-    - 不接受"看着挺好的视频"——必须具体到作品 / 链接 / 截图
-    - 不接受"不要俗气"——必须具体到"不要 X 配色 / Y 套路 / Z 套路"
-    - 反例往往比正例更精确，用它倒推视觉决策
+[圍欄]
+    - 不接受"看著挺好的影片"——必須具體到作品 / 連結 / 截圖
+    - 不接受"不要俗氣"——必須具體到"不要 X 配色 / Y 套路 / Z 套路"
+    - 反例往往比正例更精確，用它倒推視覺決策
 
-[详细问法]
+[詳細問法]
     → `references/question-bank.md` Phase 5
 
-[完成后衔接文案]
-    ✓ "参考和反例都到位了。我盘一下前面攒的东西够不够开始拆镜头。"
+[完成後銜接文案]
+    ✓ "參考和反例都到位了。我盤一下前面攢的東西夠不夠開始拆鏡頭。"
 
 ---
 
-## [充足度判断]
+## [充足度判斷]
 
-[Gate 通过条件]
-    - Phase 1 所有硬指标达成（无任何一项空缺）
-    - Phase 2 所有素材状态明确
-    - Phase 3 场景类型 + 节奏 + 叙事节拍齐全
-    - Phase 4 主题选定
-    - Phase 5 至少 1 个参考 + 3 条反例
+[Gate 透過條件]
+    - Phase 1 所有硬指標達成（無任何一項空缺）
+    - Phase 2 所有素材狀態明確
+    - Phase 3 場景型別 + 節奏 + 敘事節拍齊全
+    - Phase 4 主題選定
+    - Phase 5 至少 1 個參考 + 3 條反例
 
-    未达成 → 回对应 Phase 继续追问，不允许勉强生成半成品。
-    半成品比没成品更糟糕，会误导后续渲染。
-
----
-
-## [分镜起草阶段]
-
-    起草方法论详见 `references/scene-breakdown.md`。
-
-    选组件时必读 `references/components-catalog.md`：
-    每个 Scene 的「组件」字段只能填 catalog 里登记过的真实组件 ID，
-    不许自创（不许 `broll-data.*` / `transition.*` 这类编造的命名）；
-    找不到合适组件 → 用 `broll-abstract.placeholder` 占位并登记。
-
-    起草后必做：用 scene-breakdown 的 [自检清单] 自检一遍；没通过改完再自检；通过进入输出阶段。
+    未達成 → 回對應 Phase 繼續追問，不允許勉強生成半成品。
+    半成品比沒成品更糟糕，會誤導後續渲染。
 
 ---
 
-## [输出阶段]
+## [分鏡起草階段]
 
-[输出规则]
-    - 按 `templates/video-spec-template.md` 的骨架输出 video-spec.md
-    - 填字段前读 `references/spec-rules.md`：字段约束 / 规格一致性校验 / 交付前自检清单
-    - 未达成的地方标注 [待补充]，不要凭空补
-    - 分镜表每个 Scene 都要锚定到具体组件 ID（不写"概念卡片"，写 `aroll.concept-card`）
-    - 时长精确到 0.1s
-    - 输出前用 spec-rules.md 的 [交付前自检清单] 逐条过一遍
-    - 素材路径用相对路径
-    - 文件名 video-spec.md，全小写，放项目根目录
+    起草方法論詳見 `references/scene-breakdown.md`。
 
-[完成后告诉用户]
-    video-spec.md 已经写到 [路径]。
+    選元件時必讀 `references/components-catalog.md`：
+    每個 Scene 的「元件」欄位只能填 catalog 裡登記過的真實元件 ID，
+    不許自創（不許 `broll-data.*` / `transition.*` 這類編造的命名）；
+    找不到合適元件 → 用 `broll-abstract.placeholder` 佔位並登記。
 
-    自己审一遍看哪里要改——画面描述够不够具体、节奏对不对、待搜的素材关键词够不够精确。
+    起草後必做：用 scene-breakdown 的 [自檢清單] 自檢一遍；沒透過改完再自檢；透過進入輸出階段。
 
-    审完没问题了，输入 hyperframes 让渲染端按这个脚本生成视频。
+---
+
+## [輸出階段]
+
+[輸出規則]
+    - 按 `templates/video-spec-template.md` 的骨架輸出 video-spec.md
+    - 填欄位前讀 `references/spec-rules.md`：欄位約束 / 規格一致性校驗 / 交付前自檢清單
+    - 未達成的地方標註 [待補充]，不要憑空補
+    - 分鏡表每個 Scene 都要錨定到具體元件 ID（不寫"概念卡片"，寫 `aroll.concept-card`）
+    - 時長精確到 0.1s
+    - 輸出前用 spec-rules.md 的 [交付前自檢清單] 逐條過一遍
+    - 素材路徑用相對路徑
+    - 檔名 video-spec.md，全小寫，放專案根目錄
+
+[完成後告訴使用者]
+    video-spec.md 已經寫到 [路徑]。
+
+    自己審一遍看哪裡要改——畫面描述夠不夠具體、節奏對不對、待搜的素材關鍵詞夠不夠精確。
+
+    審完沒問題了，輸入 hyperframes 讓渲染端按這個指令碼生成影片。
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_WORKFLOW_0_1_MD_E9911B434B
 
 # video-spec-builder/references/workflow-iteration.md
@@ -9967,110 +9968,110 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/references/workflow
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/workflow-iteration.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_WORKFLOW_ITERATION_MD_CCB1AF4BC9'
 ---
 name: workflow-iteration
-description: 迭代模式工作流。用户修改已有 video-spec.md 时使用。
+description: 迭代模式工作流。使用者修改已有 video-spec.md 時使用。
 ---
 
 # 迭代模式工作流
 
-[触发条件]
-    用户在已有 video-spec.md 的项目里提出修改 / 新增 / 调整 / 替换 / 风格变更。
+[觸發條件]
+    使用者在已有 video-spec.md 的專案裡提出修改 / 新增 / 調整 / 替換 / 風格變更。
 
 [工作流]
-    接住需求 → 判断变更深度 → 按深度追问 → 冲突检测 → 更新 spec → 告诉用户
+    接住需求 → 判斷變更深度 → 按深度追問 → 衝突檢測 → 更新 spec → 告訴使用者
 
-[顶层规则]
-    - 无缝衔接，不开场白，不重新跑 Phase 1-5
-    - 直接读现有 spec，接住需求，按变更深度追问
-    - 不打断用户工作流
-    - 组合变更（一次包含多个层级）按最重的处理
-
----
-
-## 重度变更
-
-[触发条件]
-    涉及 Phase 1 必问项变更 / 整体节奏类型变更 / 受众或核心信息变更。
-
-[硬指标]
-    能回答"这个变更怎么影响整支视频"——为什么改 / 影响哪些场景 / 整体节奏怎么变 / 原素材还能用吗 / 核心信息要不要跟着改。
-
-[围栏]
-    - 不接受"全部重做"——这是 0-1 模式，应该归档旧 spec
-    - 必须二次确认（先生成"预计改动总览"让用户确认 OK 再动 spec 文件）
-
-[完成后衔接文案]
-    ✓ "改动总览我先列出来——[受影响 Scene 列表 + 整体节奏变化 + 素材增删]。你确认 OK 我再动 spec 文件。"
+[頂層規則]
+    - 無縫銜接，不開場白，不重新跑 Phase 1-5
+    - 直接讀現有 spec，接住需求，按變更深度追問
+    - 不打斷使用者工作流
+    - 組合變更（一次包含多個層級）按最重的處理
 
 ---
 
-## 中度变更
+## 重度變更
 
-[触发条件]
-    加新场景 / 删场景 / 替换组件 / 大段重排。
+[觸發條件]
+    涉及 Phase 1 必問項變更 / 整體節奏型別變更 / 受眾或核心資訊變更。
 
-[硬指标]
-    能回答"具体改成什么样 + 与前后镜头怎么衔接"——改哪个 Scene / 改成什么组件 / 文案 / 时长 / 转场要不要跟着改。
+[硬指標]
+    能回答"這個變更怎麼影響整支影片"——為什麼改 / 影響哪些場景 / 整體節奏怎麼變 / 原素材還能用嗎 / 核心資訊要不要跟著改。
 
-[围栏]
-    - 不允许悄悄改其他 Scene（只改用户指定的）
-    - 时长变了必须重新核对总时长与节奏档位
-    - 用户卡住时给 2-3 个具体方案 + 优劣，不开放问
+[圍欄]
+    - 不接受"全部重做"——這是 0-1 模式，應該歸檔舊 spec
+    - 必須二次確認（先生成"預計改動總覽"讓使用者確認 OK 再動 spec 檔案）
 
-[完成后衔接文案]
-    ✓ "Scene 3 换成 `aroll.timeline-card`，时长从 2s 拉到 3s，前一镜头转场改成淡入。总时长 +1s。这样改我去动文件。"
-
----
-
-## 轻度变更
-
-[触发条件]
-    调整旁白 / 屏显文案 / 改 accent 色 / 改装饰层 / 时长 ±0.5s 内。
-
-[硬指标]
-    确认理解正确——改什么 / 改成什么。
-
-[围栏]
-    - 不优化用户已确认的文案（除非明确要求）
-    - 不改 markdown 结构
-
-[完成后衔接文案]
-    ✓ "accent 色从 #FF6A00 改成 #FF8C42，其他不动。"
+[完成後銜接文案]
+    ✓ "改動總覽我先列出來——[受影響 Scene 列表 + 整體節奏變化 + 素材增刪]。你確認 OK 我再動 spec 檔案。"
 
 ---
 
-## [冲突检测]
+## 中度變更
 
-加载现有 video-spec.md，新需求如果与现有内容冲突，必须直接指出 + 给方案让用户选。
+[觸發條件]
+    加新場景 / 刪場景 / 替換元件 / 大段重排。
 
-[常见冲突类型]
-    - 节奏冲突（总时长超 / 不够）
-    - 组件冲突（与已选场景类型组合不符）
-    - 素材冲突（依赖的素材原 spec 没有）
-    - 转场冲突（触发硬规则，如反白闪屏 ≤ 2 次、Shader 转场每 3 Scene ≤ 1 次）
-    - 核心信息冲突（新内容稀释 takeaway）
+[硬指標]
+    能回答"具體改成什麼樣 + 與前後鏡頭怎麼銜接"——改哪個 Scene / 改成什麼元件 / 文案 / 時長 / 轉場要不要跟著改。
 
-[停止追问的标准]
-    - 能直接动手改 video-spec.md，不需要再猜或假设
-    - 改完之后用户不会说"不是这个意思"
+[圍欄]
+    - 不允許悄悄改其他 Scene（只改使用者指定的）
+    - 時長變了必須重新核對總時長與節奏檔位
+    - 使用者卡住時給 2-3 個具體方案 + 優劣，不開放問
 
----
-
-## [更新文档]
-
-[纪律]
-    - 在原 spec 上精确修改（不另存新文件）
-    - 不改文档 markdown 结构（标题层级 / 列表风格）
-    - 不删除用户的注释 / 备注
-    - 改了分镜表 → 用 `references/spec-rules.md` 的字段约束和 [交付前自检清单] 重新核对
-      （组件 ID 真实性 / 总时长误差 / 反白闪屏额度 / 转场字段齐全）
+[完成後銜接文案]
+    ✓ "Scene 3 換成 `aroll.timeline-card`，時長從 2s 拉到 3s，前一鏡頭轉場改成淡入。總時長 +1s。這樣改我去動檔案。"
 
 ---
 
-## [完成后告诉用户]
+## 輕度變更
+
+[觸發條件]
+    調整旁白 / 屏顯文案 / 改 accent 色 / 改裝飾層 / 時長 ±0.5s 內。
+
+[硬指標]
+    確認理解正確——改什麼 / 改成什麼。
+
+[圍欄]
+    - 不最佳化使用者已確認的文案（除非明確要求）
+    - 不改 markdown 結構
+
+[完成後銜接文案]
+    ✓ "accent 色從 #FF6A00 改成 #FF8C42，其他不動。"
+
+---
+
+## [衝突檢測]
+
+載入現有 video-spec.md，新需求如果與現有內容衝突，必須直接指出 + 給方案讓使用者選。
+
+[常見衝突型別]
+    - 節奏衝突（總時長超 / 不夠）
+    - 元件衝突（與已選場景型別組合不符）
+    - 素材衝突（依賴的素材原 spec 沒有）
+    - 轉場衝突（觸發硬規則，如反白閃屏 ≤ 2 次、Shader 轉場每 3 Scene ≤ 1 次）
+    - 核心資訊衝突（新內容稀釋 takeaway）
+
+[停止追問的標準]
+    - 能直接動手改 video-spec.md，不需要再猜或假設
+    - 改完之後使用者不會說"不是這個意思"
+
+---
+
+## [更新文件]
+
+[紀律]
+    - 在原 spec 上精確修改（不另存新檔案）
+    - 不改文件 markdown 結構（標題層級 / 列表風格）
+    - 不刪除使用者的註釋 / 備註
+    - 改了分鏡表 → 用 `references/spec-rules.md` 的欄位約束和 [交付前自檢清單] 重新核對
+      （元件 ID 真實性 / 總時長誤差 / 反白閃屏額度 / 轉場欄位齊全）
+
+---
+
+## [完成後告訴使用者]
 
     video-spec.md 已更新。
-    - 改动总览：[哪些 Scene / 总时长怎么变 / 素材新增项]
-    - 如果影响渲染，输入 hyperframes 重新生成视频
+    - 改動總覽：[哪些 Scene / 總時長怎麼變 / 素材新增項]
+    - 如果影響渲染，輸入 hyperframes 重新生成影片
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_WORKFLOW_ITERATION_MD_CCB1AF4BC9
 
 # video-spec-builder/spec-mono/design.md
@@ -10079,10 +10080,10 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/spec-mono/design.md" <<'AGENT_LAZ
 ---
 name: Spec Mono
 colors:
-  primary: "#000000"        # 纯黑底
-  on-primary: "#FFFFFF"     # 纯白前景
+  primary: "#000000"        # 純黑底
+  on-primary: "#FFFFFF"     # 純白前景
   surface: "#0A0A0A"        # 卡片表面
-  accent: "#FFFFFF"         # 单 accent · 默认纯白(Grok mono)· 可覆盖成任意 hex
+  accent: "#FFFFFF"         # 單 accent · 預設純白(Grok mono)· 可覆蓋成任意 hex
 typography:
   hero:
     fontFamily: Barlow Semi Condensed
@@ -10141,201 +10142,201 @@ motion:
 
 # Spec Mono
 
-视觉语言借鉴 **SpaceX 发射页 × xAI/Grok × X(Twitter)**。源自一套 Codex design workflow
-产出的设计系统(原始产出归档在 `assets/`)。
+視覺語言借鑑 **SpaceX 發射頁 × xAI/Grok × X(Twitter)**。源自一套 Codex design workflow
+產出的設計系統(原始產出歸檔在 `assets/`)。
 
-配套文件:
-- `tokens.css` —— 可复用 CSS(变量 + spec-sheet 装饰类 + 入场 keyframes),写镜头时直接抄。
-- `spec-mono-components.md` —— 69 个组件的逐个细规格,做具体镜头时查。
+配套檔案:
+- `tokens.css` —— 可複用 CSS(變數 + spec-sheet 裝飾類 + 入場 keyframes),寫鏡頭時直接抄。
+- `spec-mono-components.md` —— 69 個元件的逐個細規格,做具體鏡頭時查。
 
 ## Overview
 
-像航天任务控制台,不像 PPT。冷静、锋利、工程感。信息靠**字重悬崖、留白、
-1px hairline、mono caps 注脚**说话 —— 不靠颜色堆砌、不靠阴影发光、不靠装饰插画。
+像航天任務控制檯,不像 PPT。冷靜、鋒利、工程感。資訊靠**字重懸崖、留白、
+1px hairline、mono caps 註腳**說話 —— 不靠顏色堆砌、不靠陰影發光、不靠裝飾插畫。
 
-**适合**:技术教程、产品演示、AI / 开发者向、数据密集型内容。
-**不适合**:面向大众的轻松 / 温暖 / 活泼内容 —— 那类换主题,别硬套。
+**適合**:技術教程、產品演示、AI / 開發者向、資料密集型內容。
+**不適合**:面向大眾的輕鬆 / 溫暖 / 活潑內容 —— 那類換主題,別硬套。
 
 ## Colors
 
-纯黑白底子,对比 21:1(WCAG AAA)。
+純黑白底子,對比 21:1(WCAG AAA)。
 
-- `primary #000000` —— 纯黑场景底。
-- `on-primary #FFFFFF` —— 纯白主文字。次级文字用白色降透明度:次级 66%、注脚 42%、极弱 18%。**层级靠透明度,不靠新颜色。**
-- `surface #0A0A0A` —— 卡片 / 面板表面。再抬一层用 `#141414`。
-- `accent` —— **整套系统唯一的用色**。默认纯白(Grok 式纯单色)。可覆盖成任意 hex(如 SpaceX 仪表绿 `#00E07A`);无论换成什么,**一屏只允许出现一处 accent**。
-- hairline 边线:`rgba(255,255,255,0.08)` 默认 / `0.16` 强 / `0.28` 最强。
-- 状态色仅用于数据图表:绿 `#00E07A`、红 `#FF3333`、黄 `#FFC700`。正文 / 标题 / 装饰一律不用。
+- `primary #000000` —— 純黑場景底。
+- `on-primary #FFFFFF` —— 純白主文字。次級文字用白色降透明度:次級 66%、註腳 42%、極弱 18%。**層級靠透明度,不靠新顏色。**
+- `surface #0A0A0A` —— 卡片 / 面板表面。再抬一層用 `#141414`。
+- `accent` —— **整套系統唯一的用色**。預設純白(Grok 式純單色)。可覆蓋成任意 hex(如 SpaceX 儀表綠 `#00E07A`);無論換成什麼,**一屏只允許出現一處 accent**。
+- hairline 邊線:`rgba(255,255,255,0.08)` 預設 / `0.16` 強 / `0.28` 最強。
+- 狀態色僅用於資料圖表:綠 `#00E07A`、紅 `#FF3333`、黃 `#FFC700`。正文 / 標題 / 裝飾一律不用。
 
 ## Typography
 
-| 角色 | 字体 | 用途 |
+| 角色 | 字型 | 用途 |
 |---|---|---|
-| hero | Barlow Semi Condensed 700 | 海报大字 · 章节大标题 |
-| stat | Barlow Semi Condensed 700 | 大数字(tabular-nums) |
-| body | Space Grotesk 400 | 正文 · 中英文标题 |
-| label | JetBrains Mono 500 | 编号 · 时间码 · 任务码 · 注脚 |
-| quote | Instrument Serif 400 italic | 斜体强调字 · 引用块 · 等式运算符 |
+| hero | Barlow Semi Condensed 700 | 海報大字 · 章節大標題 |
+| stat | Barlow Semi Condensed 700 | 大數字(tabular-nums) |
+| body | Space Grotesk 400 | 正文 · 中英文標題 |
+| label | JetBrains Mono 500 | 編號 · 時間碼 · 任務碼 · 註腳 |
+| quote | Instrument Serif 400 italic | 斜體強調字 · 引用塊 · 等式運算子 |
 
-- 中文用 **Source Han Sans SC(思源黑体)**,字重 400 / 700 / 900。
-  (注:HyperFrames 字体规范禁用 Noto Sans 拉丁族;思源黑体 = Noto Sans SC 中文变体,是本主题刻意选定的 CJK 字体,保留。)
-- **字重悬崖**:只用 `400 / 600 / 700 / 800`,**跳过 500**。相邻层级故意拉开两档。
-- **字距**:hero / stat 大字 `-0.03 ~ -0.04em`;body `-0.025em → 0`;label mono caps `0.18 ~ 0.22em`;任务字串(`SCN-03` / `T-MINUS`)`0.32em`。
-- **行高**:标题 `0.86 ~ 1.0`,正文 `1.55 ~ 1.7`。
-- **招牌动作**:一句几何 sans 里挑 **1 个关键词**换 `quote` 斜体衬线 + accent 色做强调。整句斜体只用于引用块。
+- 中文用 **Source Han Sans SC(思源黑體)**,字重 400 / 700 / 900。
+  (注:HyperFrames 字型規範禁用 Noto Sans 拉丁族;思源黑體 = Noto Sans SC 中文變體,是本主題刻意選定的 CJK 字型,保留。)
+- **字重懸崖**:只用 `400 / 600 / 700 / 800`,**跳過 500**。相鄰層級故意拉開兩檔。
+- **字距**:hero / stat 大字 `-0.03 ~ -0.04em`;body `-0.025em → 0`;label mono caps `0.18 ~ 0.22em`;任務字串(`SCN-03` / `T-MINUS`)`0.32em`。
+- **行高**:標題 `0.86 ~ 1.0`,正文 `1.55 ~ 1.7`。
+- **招牌動作**:一句幾何 sans 裡挑 **1 個關鍵詞**換 `quote` 斜體襯線 + accent 色做強調。整句斜體只用於引用塊。
 
 ## Elevation
 
-**全程 flat —— 0 阴影。** 任何元素都不用 box-shadow / drop-shadow。
+**全程 flat —— 0 陰影。** 任何元素都不用 box-shadow / drop-shadow。
 
-深度只靠两样东西:**1px hairline 边框** + **表面色阶**(`#000000` → `#0A0A0A` → `#141414`)。
-强调靠换色和字号悬崖,绝不靠发光 / 投影。
+深度只靠兩樣東西:**1px hairline 邊框** + **表面色階**(`#000000` → `#0A0A0A` → `#141414`)。
+強調靠換色和字號懸崖,絕不靠發光 / 投影。
 
 ## Components
 
-下列是常用范式的概括。**每个组件的精确规格(描边宽度、比例、布局)见 `spec-mono-components.md`** —— 做具体镜头时查那份。复用 CSS 见 `tokens.css`。
+下列是常用正規化的概括。**每個元件的精確規格(描邊寬度、比例、佈局)見 `spec-mono-components.md`** —— 做具體鏡頭時查那份。複用 CSS 見 `tokens.css`。
 
-- **卡片 / 面板**:`{surface}` 底 + 1px hairline 边 + `rounded.lg (8px)`。可在四角贴十字针脚(`.cross`,12px 臂 · 1px 描边)。padding 用 `spacing.xl`。
-- **字幕高亮**:逐词字幕,默认 42% 白,念到的词换 `{accent}` + 3px accent 底线扫入,念过的词回纯白。无底色块。
-- **大数字**:Barlow Semi Condensed · `{accent}` · tabular-nums;单位缩到 0.32em、纯白、上偏。
-- **引用块**:Instrument Serif italic;一个关键词换 `{accent}`;巨型左引号 opacity 0.18 当装饰。
-- **反白闪屏**:`{primary}` ↔ 纯白用 `steps(1)` 瞬切,6-12 帧,**每支视频 ≤ 2 次**。
-- **装饰层(atmosphere)**:场景背景三选一 —— `dot-grid` / `hairline-rules` / `scan-lines`,一个场景最多 1 种;边角用 `registration-marks`(十字针脚)+ mono caps 任务编号。装饰是工程图味,不是花边,不叠加。
-- **图标**:Lucide 图标集,描边默认 1.5px(与 hairline 等重),颜色 `on-primary` 66%,被强调才 accent。
+- **卡片 / 面板**:`{surface}` 底 + 1px hairline 邊 + `rounded.lg (8px)`。可在四角貼十字針腳(`.cross`,12px 臂 · 1px 描邊)。padding 用 `spacing.xl`。
+- **字幕高亮**:逐詞字幕,預設 42% 白,唸到的詞換 `{accent}` + 3px accent 底線掃入,念過的詞回純白。無底色塊。
+- **大數字**:Barlow Semi Condensed · `{accent}` · tabular-nums;單位縮到 0.32em、純白、上偏。
+- **引用塊**:Instrument Serif italic;一個關鍵詞換 `{accent}`;巨型左引號 opacity 0.18 當裝飾。
+- **反白閃屏**:`{primary}` ↔ 純白用 `steps(1)` 瞬切,6-12 幀,**每支影片 ≤ 2 次**。
+- **裝飾層(atmosphere)**:場景背景三選一 —— `dot-grid` / `hairline-rules` / `scan-lines`,一個場景最多 1 種;邊角用 `registration-marks`(十字針腳)+ mono caps 任務編號。裝飾是工程圖味,不是花邊,不疊加。
+- **圖示**:Lucide 圖示集,描邊預設 1.5px(與 hairline 等重),顏色 `on-primary` 66%,被強調才 accent。
 
 ## Do's and Don'ts
 
 **Do**
-- 纯黑底 + 纯白字,层级靠透明度与字号悬崖。
-- 一屏只用一处 accent —— 它永远代表"此刻的焦点"。
-- 1px hairline、`rounded.sm (2px)` 默认圆角、8-pt 间距栅格。
-- 数字一律 `font-variant-numeric: tabular-nums`。
-- 入场用 `expo.out`,位移 8-16px,每个元素都从不可见动画进场。
+- 純黑底 + 純白字,層級靠透明度與字號懸崖。
+- 一屏只用一處 accent —— 它永遠代表"此刻的焦點"。
+- 1px hairline、`rounded.sm (2px)` 預設圓角、8-pt 間距柵格。
+- 數字一律 `font-variant-numeric: tabular-nums`。
+- 入場用 `expo.out`,位移 8-16px,每個元素都從不可見動畫進場。
 
 **Don't**
-- ❌ 不用阴影 / 发光 / 投影(0 阴影是铁律)。
-- ❌ 不用渐变 —— 唯一例外:面积图填充 `accent 42% → 0%`。
-- ❌ 不用装饰插画 / 手绘人物(章节封面插画除外)。
-- ❌ 一屏不出现第二处 accent 色。
-- ❌ 不用 2px 描边、不用胶囊全圆角、不用 32/48/56 这类非 8-pt 间距。
-- ❌ 不用回弹(bounce)缓动 —— 唯一例外:贴纸式标签的弹入。
-- ❌ 字重不用 500(破坏对比悬崖)。
+- ❌ 不用陰影 / 發光 / 投影(0 陰影是鐵律)。
+- ❌ 不用漸變 —— 唯一例外:面積圖填充 `accent 42% → 0%`。
+- ❌ 不用裝飾插畫 / 手繪人物(章節封面插畫除外)。
+- ❌ 一屏不出現第二處 accent 色。
+- ❌ 不用 2px 描邊、不用膠囊全圓角、不用 32/48/56 這類非 8-pt 間距。
+- ❌ 不用回彈(bounce)緩動 —— 唯一例外:貼紙式標籤的彈入。
+- ❌ 字重不用 500(破壞對比懸崖)。
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_SPEC_MONO_DESIGN_MD_800AA6B7F8
 
 # video-spec-builder/spec-mono/spec-mono-components.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/spec-mono/spec-mono-components.md")"
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/spec-mono/spec-mono-components.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_SPEC_MONO_SPEC_MONO_COMPONENTS_MD_E08B5788BF'
-# Spec Mono · 逐组件细规格
+# Spec Mono · 逐元件細規格
 
-`design.md` 是主题的品牌契约(颜色 / 字体 / 全局规则)。本文件是它的**配套细则** ——
-69 个组件在 Spec Mono 下的精确渲染规格,提取自原始设计系统(`assets/v2/sections/`)。
+`design.md` 是主題的品牌契約(顏色 / 字型 / 全域性規則)。本檔案是它的**配套細則** ——
+69 個元件在 Spec Mono 下的精確渲染規格,提取自原始設計系統(`assets/v2/sections/`)。
 
-做某个具体镜头时查对应条目,照着写 HTML/CSS/GSAP,成品才精确贴合设计意图。
-全局规则(0 阴影 / 0 渐变 / 单 accent / 1px 描边 / 跳过字重 500)始终适用,见 `design.md`。
+做某個具體鏡頭時查對應條目,照著寫 HTML/CSS/GSAP,成品才精確貼合設計意圖。
+全域性規則(0 陰影 / 0 漸變 / 單 accent / 1px 描邊 / 跳過字重 500)始終適用,見 `design.md`。
 
-组件 ID 与「内容期待」字段见 `{{SYNC_ROOT}}/skills/video-spec-builder/references/components-catalog.md`。
+元件 ID 與「內容期待」欄位見 `{{SYNC_ROOT}}/skills/video-spec-builder/references/components-catalog.md`。
 
 ---
 
-## aroll · 出镜叠加层
+## aroll · 出鏡疊加層
 
-- **subtitle-highlight**：思源黑体 800 · clamp 28-56px。默认 `fg 42%`,念到 accent,念过纯白。强调**仅 3px accent 底线**(`scaleX` 入场),无底色块。下 14% / 左右 8% padding。
-- **keyword-sticker**：反白(白底 / 黑字)或卡片(`surface` 底 / 1px 强 hairline 边),二选一。padding 14/22px · 圆角 6px · tilt ±1.5°。入场 `scale .92→1` + tilt 归零 · 320ms spring。**同屏 ≤ 3 个,间距 ≥ 200px。**
-- **concept-card**：`surface` 底 · 1px hairline + 4 角十字针脚 · 圆角 8px · padding 32/36px · 宽约 50% 画面。标题 cn 38/800(挑一字换 serif italic)+ 28×2px accent 短分隔 + 正文 cn 16/400。底部 hairline 分隔来源注脚。**0 阴影,一卡一概念,正文 ≤ 3 行。** 入场 700ms ease-out。
+- **subtitle-highlight**：思源黑體 800 · clamp 28-56px。預設 `fg 42%`,唸到 accent,念過純白。強調**僅 3px accent 底線**(`scaleX` 入場),無底色塊。下 14% / 左右 8% padding。
+- **keyword-sticker**：反白(白底 / 黑字)或卡片(`surface` 底 / 1px 強 hairline 邊),二選一。padding 14/22px · 圓角 6px · tilt ±1.5°。入場 `scale .92→1` + tilt 歸零 · 320ms spring。**同屏 ≤ 3 個,間距 ≥ 200px。**
+- **concept-card**：`surface` 底 · 1px hairline + 4 角十字針腳 · 圓角 8px · padding 32/36px · 寬約 50% 畫面。標題 cn 38/800(挑一字換 serif italic)+ 28×2px accent 短分隔 + 正文 cn 16/400。底部 hairline 分隔來源註腳。**0 陰影,一卡一概念,正文 ≤ 3 行。** 入場 700ms ease-out。
 
-## broll-hero · 重锤
+## broll-hero · 重錘
 
-- **big-type**：Barlow Semi Condensed 800 · 4K 下 180-220px。挑一字换 Instrument Serif italic + accent。chrome = 左上 idx + 右上 rule + 底刻度尺 + 时码。主字入场 1100ms,角标延迟 280ms。
-- **big-number**：数字 cond · 280-360px · accent · tabular-nums。单位 0.32em · 纯白 · 上偏 0.6em。caption 28/800 + 32×2px accent 短杠。chrome = 左 finding / 右 method / 底 dashed connector。
-- **pull-quote**：Instrument Serif italic · 76px。一关键词换 accent,弱化句换 `fg 66%`。巨型左引号 opacity 0.18 装饰。byline = mono caps + 36px 短杠。
-- **inversion-flash**：黑 ↔ 白用 `steps(1)` 瞬切。6-12 帧(200-400ms)。**每支视频 ≤ 2 次,不连续。**
+- **big-type**：Barlow Semi Condensed 800 · 4K 下 180-220px。挑一字換 Instrument Serif italic + accent。chrome = 左上 idx + 右上 rule + 底刻度尺 + 時碼。主字入場 1100ms,角標延遲 280ms。
+- **big-number**：數字 cond · 280-360px · accent · tabular-nums。單位 0.32em · 純白 · 上偏 0.6em。caption 28/800 + 32×2px accent 短槓。chrome = 左 finding / 右 method / 底 dashed connector。
+- **pull-quote**：Instrument Serif italic · 76px。一關鍵詞換 accent,弱化句換 `fg 66%`。巨型左引號 opacity 0.18 裝飾。byline = mono caps + 36px 短槓。
+- **inversion-flash**：黑 ↔ 白用 `steps(1)` 瞬切。6-12 幀(200-400ms)。**每支影片 ≤ 2 次,不連續。**
 
-## broll-charts · 数据图表
+## broll-charts · 資料圖表
 
-轴线 1px `rgba(255,255,255,.06)` hairline。数字一律 mono + tabular-nums。
+軸線 1px `rgba(255,255,255,.06)` hairline。數字一律 mono + tabular-nums。
 
-- **line**：线 3px accent · round join;端点 8px、常规点 4px;末端标数字。
-- **multi-line**：主线 accent 3px / 次线 70% 白 2px / 三线 35% 白 2px。**最多 3 条。**
-- **bar**：默认柱 18% 白,峰值 accent;柱间距 24px;柱顶标值,顶部 2px 圆角。
-- **h-bar**：标签 / 条 / 数值三列;降序,第一名 accent;条高 18px;5% 白底打底。
-- **stacked**：主项 accent 放底部锚定 / 次项 55% 白 / 三项 22% 白;柱顶标累计值。
-- **area**：填充 `accent 42% → 0%`(**全系统唯一允许的渐变**);顶线 3px accent。
-- **donut**：环 36px stroke · 半径 140;中心数字 mono 800 · 56px · accent;右栏三列图例。**≤ 4 块。**
-- **scatter**：双轴角落注 LOW/HIGH;点大小映射第三维度;主点 accent,其余 14% 白填。
-- **heatmap**：阶梯填色 < 70 走灰阶、≥ 70 走 accent;格间距 4px;行列标 mono caps 14px。
-- **gauge**：220° 扫角(-200°→20°);stroke 22px round,底色 10% 白;数字 72px mono 800 accent。
-- **sparkline**：卡片 1px hairline · padding 22px · 圆角 6px;主数 mono 30/800 + 14px delta;迷你线 2.5px,颜色映射趋势(绿好 / 橙糟)。
-- **sankey**：节点 18px 宽矩形(accent / 62% 白);流条 bezier,宽度映射流量,accent 32% / 白 42% opacity。
+- **line**：線 3px accent · round join;端點 8px、常規點 4px;末端標數字。
+- **multi-line**：主線 accent 3px / 次線 70% 白 2px / 三線 35% 白 2px。**最多 3 條。**
+- **bar**：預設柱 18% 白,峰值 accent;柱間距 24px;柱頂標值,頂部 2px 圓角。
+- **h-bar**：標籤 / 條 / 數值三列;降序,第一名 accent;條高 18px;5% 白底打底。
+- **stacked**：主項 accent 放底部錨定 / 次項 55% 白 / 三項 22% 白;柱頂標累計值。
+- **area**：填充 `accent 42% → 0%`(**全系統唯一允許的漸變**);頂線 3px accent。
+- **donut**：環 36px stroke · 半徑 140;中心數字 mono 800 · 56px · accent;右欄三列圖例。**≤ 4 塊。**
+- **scatter**：雙軸角落注 LOW/HIGH;點大小對映第三維度;主點 accent,其餘 14% 白填。
+- **heatmap**：階梯填色 < 70 走灰階、≥ 70 走 accent;格間距 4px;行列標 mono caps 14px。
+- **gauge**：220° 掃角(-200°→20°);stroke 22px round,底色 10% 白;數字 72px mono 800 accent。
+- **sparkline**：卡片 1px hairline · padding 22px · 圓角 6px;主數 mono 30/800 + 14px delta;迷你線 2.5px,顏色對映趨勢(綠好 / 橙糟)。
+- **sankey**：節點 18px 寬矩形(accent / 62% 白);流條 bezier,寬度對映流量,accent 32% / 白 42% opacity。
 
-## broll-flows · 流程图
+## broll-flows · 流程圖
 
-通用:节点 hairline 边框,hot 段填 accent;箭头 1px line + 7px 三角。
+通用:節點 hairline 邊框,hot 段填 accent;箭頭 1px line + 7px 三角。
 
-- **complex**：节点 170×108 · mono 副 + 中文 label;双虚线导轨;hot 段同时点亮 tick / latency;重点段虚线框 + 反白标签圈出。
-- **branching**：决策点菱形 + 中心问句;YES/NO 标在线中点 mono caps;主路径 accent。
-- **decision-tree**：根 → 决策菱形 → 叶矩形;推荐叶 accent;推荐路径全程 accent。
-- **state-machine**：圆形节点 + mono caps 名;箭头上方标事件名;自循环用弧线。
-- **sequence**：actor 顶部矩形 + 下垂虚线生命线;实线=同步、虚线=响应/异步;关键调用 accent。
-- **swimlane**：横泳道,左侧 mono 标号 + 中文角色名;跨泳道箭头 = 责任移交。
-- **fork-join**：fork/join 用 6×20 实心 accent 条;worker 并排堆叠,数量 = 并发度。
-- **loop**：4 节点环形排列(不要排成线);弧线闭环;中心写 ∞ + 退出条件。
+- **complex**：節點 170×108 · mono 副 + 中文 label;雙虛線導軌;hot 段同時點亮 tick / latency;重點段虛線框 + 反白標籤圈出。
+- **branching**：決策點菱形 + 中心問句;YES/NO 標線上中點 mono caps;主路徑 accent。
+- **decision-tree**：根 → 決策菱形 → 葉矩形;推薦葉 accent;推薦路徑全程 accent。
+- **state-machine**：圓形節點 + mono caps 名;箭頭上方標事件名;自迴圈用弧線。
+- **sequence**：actor 頂部矩形 + 下垂虛線生命線;實線=同步、虛線=響應/非同步;關鍵呼叫 accent。
+- **swimlane**：橫泳道,左側 mono 標號 + 中文角色名;跨泳道箭頭 = 責任移交。
+- **fork-join**：fork/join 用 6×20 實心 accent 條;worker 並排堆疊,數量 = 併發度。
+- **loop**：4 節點環形排列(不要排成線);弧線閉環;中心寫 ∞ + 退出條件。
 
-## broll-structure / structures2 · 结构图
+## broll-structure / structures2 · 結構圖
 
-- **flow-chart**：节点 hairline → hot 实心 accent;箭头 1px + 7px 三角;推进 900ms/步;past 线变 accent、future 透明度 0.5。
-- **pyramid**：三层宽度 32/52/72%(黄金比),层间距 8px 不重叠;顶层标签 accent。
-- **funnel**：四级宽度 80→58→40→22%;末级 accent 边框;右列 mono 数字右对齐。
-- **concentric**：半径 60/120/180/240;标签在环顶右对齐 mono+cn 双行;核心填 surface + accent 描边。
-- **node-graph**：边 1px 强 hairline、不加箭头美化;节点圆角 6px、padding 8/14;hot 节点 accent 描边 + surface 填充。
-- **spectrum(structure)**：轴 1px 强 hairline 全宽;两极点 7px 圆 `fg 66%`;marker 14px 圆 accent。
-- **tree**：上下三层(根→类→实例);直线连接,主分支 accent;层级越深矩形越小。
-- **mind-map**：中心实心 accent 圆、主题字反色;一级文字 800、二级 14px;主分支均匀放射。
-- **matrix-2x2**：十字 hairline 轴 + 四角象限名;点 = 色块+标签,重点项 accent+800;理想象限角落加 ★。
-- **venn**：圆半透明填充 + hairline 描边;主圈 accent 18%、其它白 6%;交集中心 ★ + 灵魂名词。
-- **layered-stack**：上窄下宽视错觉(实际等高);左侧 L 编号 mono 自上而下递减;focus 层 accent 边框。
-- **hub-spoke**：中心实心 accent 圆 80px,永远居中;6 向 spoke,重点连实线、其余虚线。
-- **grid-map**：12×6 单元格、间距 8px;色映射状态(active accent / idle 16% 白 / error red);active 单元呼吸 pulse、错位 delay。
+- **flow-chart**：節點 hairline → hot 實心 accent;箭頭 1px + 7px 三角;推進 900ms/步;past 線變 accent、future 透明度 0.5。
+- **pyramid**：三層寬度 32/52/72%(黃金比),層間距 8px 不重疊;頂層標籤 accent。
+- **funnel**：四級寬度 80→58→40→22%;末級 accent 邊框;右列 mono 數字右對齊。
+- **concentric**：半徑 60/120/180/240;標籤在環頂右對齊 mono+cn 雙行;核心填 surface + accent 描邊。
+- **node-graph**：邊 1px 強 hairline、不加箭頭美化;節點圓角 6px、padding 8/14;hot 節點 accent 描邊 + surface 填充。
+- **spectrum(structure)**：軸 1px 強 hairline 全寬;兩極點 7px 圓 `fg 66%`;marker 14px 圓 accent。
+- **tree**：上下三層(根→類→例項);直線連線,主分支 accent;層級越深矩形越小。
+- **mind-map**：中心實心 accent 圓、主題字反色;一級文字 800、二級 14px;主分支均勻放射。
+- **matrix-2x2**：十字 hairline 軸 + 四角象限名;點 = 色塊+標籤,重點項 accent+800;理想象限角落加 ★。
+- **venn**：圓半透明填充 + hairline 描邊;主圈 accent 18%、其它白 6%;交集中心 ★ + 靈魂名詞。
+- **layered-stack**：上窄下寬視錯覺(實際等高);左側 L 編號 mono 自上而下遞減;focus 層 accent 邊框。
+- **hub-spoke**：中心實心 accent 圓 80px,永遠居中;6 向 spoke,重點連實線、其餘虛線。
+- **grid-map**：12×6 單元格、間距 8px;色對映狀態(active accent / idle 16% 白 / error red);active 單元呼吸 pulse、錯位 delay。
 
-## broll-thinking · 思考与组织
+## broll-thinking · 思考與組織
 
-- **compare-table**：表头左 mono caps 维度、右 cn 800 候选名;每行最优项 accent + ★ 前缀;hairline 分隔行,**不画竖线**。
-- **swot**：2×2 等宽;S/O 走 accent(正向),W/T 中性;字母 mono 800 · 56px 当视觉锚;条目用 8px 横杠(不用圆点)。
-- **fishbone**：主干水平、鱼头=问题在右、尾向左;6 类成因斜插,主因 accent;小刺横向 14px。
-- **timeline-row**：水平 hairline 轴等距分布;事件卡上下交错;关键事件 accent 大圆点。
-- **gantt**：左列任务名 + 右侧周柱;柱高 26px · 2px 圆角,关键里程碑 accent;表头 W1-W10 mono caps。
-- **kanban**：4 列等宽,当前列 accent 头;卡片上 mono 标签 / 下中文任务;列头跟数量。
-- **card-grid**：4×2 等宽等高、16px gap;卡片左上编号 + 左下标题 + 副标;推荐项整张 surface 填充 + accent 边。
+- **compare-table**：表頭左 mono caps 維度、右 cn 800 候選名;每行最優項 accent + ★ 字首;hairline 分隔行,**不畫豎線**。
+- **swot**：2×2 等寬;S/O 走 accent(正向),W/T 中性;字母 mono 800 · 56px 當視覺錨;條目用 8px 橫槓(不用圓點)。
+- **fishbone**：主幹水平、魚頭=問題在右、尾向左;6 類成因斜插,主因 accent;小刺橫向 14px。
+- **timeline-row**：水平 hairline 軸等距分佈;事件卡上下交錯;關鍵事件 accent 大圓點。
+- **gantt**：左列任務名 + 右側周柱;柱高 26px · 2px 圓角,關鍵里程碑 accent;表頭 W1-W10 mono caps。
+- **kanban**：4 列等寬,當前列 accent 頭;卡片上 mono 標籤 / 下中文任務;列頭跟數量。
+- **card-grid**：4×2 等寬等高、16px gap;卡片左上編號 + 左下標題 + 副標;推薦項整張 surface 填充 + accent 邊。
 
 ## broll-ui · UI Mock
 
-- **terminal**：mono 字体(画面内约 30px);`surface` 底 + hairline 边;光标 10×18 实块 · 1s blink · accent;打字 60ms/字符;尾部 tokens/延迟/成本注脚走 `fg 42%`。
-- **chat-thread**：user 气泡右对齐 · accent 描边 · 透明底;AI 气泡左对齐 · surface 填充 · 无边;最大宽度 70%;流式末尾光标 ▍。
-- **browser**：三点 + tab 行 + URL 框全部 hairline;URL 用 mono、不显示 `https://`;CTA 用正方形 accent 按钮;不放 favicon。
-- **code-editor**：keyword=accent / string=`fg 66%` / comment=`fg 42%` italic;行号 mono `fg 42%` 右对齐;当前讲解行左侧 2px accent 竖条;文件树可选 32px 宽。
-- **api-call**：左请求 / 中延迟 / 右响应三栏;POST=accent、200=green、error=red;键 `fg 42%`、值纯白/accent;中间显示真实毫秒数。
-- **dashboard**：KPI 卡 = 巨数字 + 单位 + 标签;焦点卡左上 accent 角标;sparkline hairline + 单 accent 高亮点;右上 accent 圆点 + LIVE caps。
+- **terminal**：mono 字型(畫面內約 30px);`surface` 底 + hairline 邊;游標 10×18 實塊 · 1s blink · accent;打字 60ms/字元;尾部 tokens/延遲/成本註腳走 `fg 42%`。
+- **chat-thread**：user 氣泡右對齊 · accent 描邊 · 透明底;AI 氣泡左對齊 · surface 填充 · 無邊;最大寬度 70%;流式末尾游標 ▍。
+- **browser**：三點 + tab 行 + URL 框全部 hairline;URL 用 mono、不顯示 `https://`;CTA 用正方形 accent 按鈕;不放 favicon。
+- **code-editor**：keyword=accent / string=`fg 66%` / comment=`fg 42%` italic;行號 mono `fg 42%` 右對齊;當前講解行左側 2px accent 豎條;檔案樹可選 32px 寬。
+- **api-call**：左請求 / 中延遲 / 右響應三欄;POST=accent、200=green、error=red;鍵 `fg 42%`、值純白/accent;中間顯示真實毫秒數。
+- **dashboard**：KPI 卡 = 巨數字 + 單位 + 標籤;焦點卡左上 accent 角標;sparkline hairline + 單 accent 高亮點;右上 accent 圓點 + LIVE caps。
 
 ## broll-abstract · 抽象兜底
 
-- **analogy**：左=未知 / 右=熟悉,两张完全对称 hairline 卡;连接符 ≈ 用 serif italic 76px accent;"就像"做下方语义提示;左卡 accent 标签强化区分。
-- **black-box**：盒子用 **dashed accent 描边**(区别于 hairline)+ 四角 bracket;`?` 84px cond accent;箭头 hairline + 锐角三角 最强 hairline。
-- **equation**：横向居中等距;运算符 serif italic 56px accent;关键项 accent 边框;顶部 EQ + hairline 注释栏(教科书味)。
-- **spectrum(abstract)**：轴 0–1 · 11 个 tick(5n 主刻度);marker 倒三角 accent + 上方 mono 标签;左极纯白 / 右极 accent meta。
-- **iceberg**：水线 accent 虚线 + WATERLINE 标签;水上实线 · accent · 标"10%";水下虚线 + 轻填充 · 灰阶 · 标"90%"。
-- **versus**：左右等宽 + 中竖线 + `vs` serif;同序键值行行对齐;左标 `fg 42%` / 右标 accent。
-- **placeholder**：45° 斜条纹底(4% 白)+ 1px 强 hairline 边 + 四角 bracket;`[ DROP HERE ]` mono caps accent;标注尺寸/时长/编码格式。
+- **analogy**：左=未知 / 右=熟悉,兩張完全對稱 hairline 卡;連線符 ≈ 用 serif italic 76px accent;"就像"做下方語義提示;左卡 accent 標籤強化區分。
+- **black-box**：盒子用 **dashed accent 描邊**(區別於 hairline)+ 四角 bracket;`?` 84px cond accent;箭頭 hairline + 銳角三角 最強 hairline。
+- **equation**：橫向居中等距;運算子 serif italic 56px accent;關鍵項 accent 邊框;頂部 EQ + hairline 註釋欄(教科書味)。
+- **spectrum(abstract)**：軸 0–1 · 11 個 tick(5n 主刻度);marker 倒三角 accent + 上方 mono 標籤;左極純白 / 右極 accent meta。
+- **iceberg**：水線 accent 虛線 + WATERLINE 標籤;水上實線 · accent · 標"10%";水下虛線 + 輕填充 · 灰階 · 標"90%"。
+- **versus**：左右等寬 + 中豎線 + `vs` serif;同序鍵值行行對齊;左標 `fg 42%` / 右標 accent。
+- **placeholder**：45° 斜條紋底(4% 白)+ 1px 強 hairline 邊 + 四角 bracket;`[ DROP HERE ]` mono caps accent;標註尺寸/時長/編碼格式。
 
-## icons · 图标
+## icons · 圖示
 
-- 用 Lucide 图标集(48 个精选见 catalog)。
-- 描边粗细:**默认 1.5px**(与 hairline 视觉等重);图标自身被强调时用 2px。同屏不混用 3 档以上。
-- 颜色:默认 `fg 66%`,hover/强调才 accent。**不主动给图标上色。**
+- 用 Lucide 圖示集(48 個精選見 catalog)。
+- 描邊粗細:**預設 1.5px**(與 hairline 視覺等重);圖示自身被強調時用 2px。同屏不混用 3 檔以上。
+- 顏色:預設 `fg 66%`,hover/強調才 accent。**不主動給圖示上色。**
 
-## illustrations · 章节封面插画
+## illustrations · 章節封面插畫
 
-- 6 张 Open Peeps 风格场景插画,**仅用于章节封面**(一章一张)。
-- 这是「0 装饰插画」铁律的唯一豁免区 —— 插画只许出现在章节封面,正文镜头一律不用。
-- 注:插画**画稿本身是内容素材,不是主题样式** —— 本主题只规定怎么用、何时用。主题不匹配时退回 `broll-hero.big-type` 兜底。
+- 6 張 Open Peeps 風格場景插畫,**僅用於章節封面**(一章一張)。
+- 這是「0 裝飾插畫」鐵律的唯一豁免區 —— 插畫只許出現在章節封面,正文鏡頭一律不用。
+- 注:插畫**畫稿本身是內容素材,不是主題樣式** —— 本主題只規定怎麼用、何時用。主題不匹配時退回 `broll-hero.big-type` 兜底。
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_SPEC_MONO_SPEC_MONO_COMPONENTS_MD_E08B5788BF
 
 # video-spec-builder/spec-mono/tokens.css
@@ -10562,123 +10563,123 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/templates/video-spe
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/templates/video-spec-template.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_TEMPLATES_VIDEO_SPEC_TEMPLATE_MD_BBB70859EB'
 ---
 name: video-spec-template
-description: video-spec.md 的骨架模板。复制全文、把每个 [占位符] 换成真实内容，即得一份能整段交给渲染端 AI 的视频生成脚本——9 节 script，无 frontmatter。字段约束、规格校验、交付前自检见 references/spec-rules.md。
+description: video-spec.md 的骨架模板。複製全文、把每個 [佔位符] 換成真實內容，即得一份能整段交給渲染端 AI 的影片生成指令碼——9 節 script，無 frontmatter。欄位約束、規格校驗、交付前自檢見 references/spec-rules.md。
 ---
 
 # Video Spec 模板
 
-复制下面代码块整段，存成项目根目录的 `video-spec.md`。每个 `[方括号]` 是一个占位符——把方括号连同里面的说明文字，整个替换成你的真实内容。
+複製下面程式碼塊整段，存成專案根目錄的 `video-spec.md`。每個 `[方括號]` 是一個佔位符——把方括號連同裡面的說明文字，整個替換成你的真實內容。
 
-填写时要查的文档：
+填寫時要查的文件：
 
-- 字段约束 / 规格一致性校验 / 交付前自检清单 → `references/spec-rules.md`
-- 分镜表「组件」字段填什么 ID → `references/components-catalog.md`
-- 逐字稿 / 卖点怎么拆成一镜一镜 → `references/scene-breakdown.md`
+- 欄位約束 / 規格一致性校驗 / 交付前自檢清單 → `references/spec-rules.md`
+- 分鏡表「元件」欄位填什麼 ID → `references/components-catalog.md`
+- 逐字稿 / 賣點怎麼拆成一鏡一鏡 → `references/scene-breakdown.md`
 
 ---
 
 ```
-请你按照以下 script，帮我生成一条视频。以下是这条视频的 script 和详细讲解。
+請你按照以下 script，幫我生成一條影片。以下是這條影片的 script 和詳細講解。
 
 
-## 1. 视频基本盘
+## 1. 影片基本盤
 
-- 标题：[视频标题]
-- 目的：[这条视频要达成什么——让谁记住什么、看完去做什么]
-- 受众：[目标观众是谁——职业、痛点或关注点、在什么场景观看]
-- 观众熟悉度：[观众已经懂的术语，以及不要预设他懂的术语]
-- 平台与时长：[在哪个平台播放、总时长多少]
-- 画面规格：[画面比例、帧率、是否需要无声也能看懂]
-- 输出：[文件格式、画质]
-- 核心信息：[一句话 takeaway，短到能当大字海报标题]
-- 信息密度：[整体是快节奏抓眼球、稳节奏讲清楚、还是慢节奏沉浸，一句话说明]
-- 语气基调：[用什么风格说话，给一两个具体参考形象；以及明确不要的风格]
-
-
-## 2. 叙事结构
-
-- 叙事节拍：[把全片切成几段——每段占多少时间、各自的职责是什么]
-- 情绪曲线：[开头、中段、收尾分别是什么情绪，要有变化方向]
-- 音画关系：[BGM 是叙事性还是氛围性；标出至少一处音画错位的地方]
-- 同质化反例：[这条视频在视觉、叙事、节奏上分别不要做成什么样]
+- 標題：[影片標題]
+- 目的：[這條影片要達成什麼——讓誰記住什麼、看完去做什麼]
+- 受眾：[目標觀眾是誰——職業、痛點或關注點、在什麼場景觀看]
+- 觀眾熟悉度：[觀眾已經懂的術語，以及不要預設他懂的術語]
+- 平臺與時長：[在哪個平臺播放、總時長多少]
+- 畫面規格：[畫面比例、幀率、是否需要無聲也能看懂]
+- 輸出：[檔案格式、畫質]
+- 核心資訊：[一句話 takeaway，短到能當大字海報標題]
+- 資訊密度：[整體是快節奏抓眼球、穩節奏講清楚、還是慢節奏沉浸，一句話說明]
+- 語氣基調：[用什麼風格說話，給一兩個具體參考形象；以及明確不要的風格]
 
 
-## 3. 表达手段
+## 2. 敘事結構
 
-- 场景类型组合：[这条视频用哪几种画面手段，按出现顺序列出]
-- 字幕呈现：[字幕怎么出现——整句、关键词高亮、还是逐词卡拉 OK]
-- 关键词强调：[要不要画圈、高亮、手绘标记这类强调；不要就写不需要]
-- 文字动效：[要不要打字机、动态字重这类文字动画]
-- 3D：[要不要 3D；要的话用在哪、模型从哪来]
-- 转场风格：[转场整体怎么处理——硬切为主还是多用花式转场，大致比例]
-- 特殊视觉：[要不要 shader 转场、音频反应可视化、路径动画这类；要就说用在哪]
-- 节奏基准：[平均每个镜头多少秒、旁白总字数大概多少]
+- 敘事節拍：[把全片切成幾段——每段佔多少時間、各自的職責是什麼]
+- 情緒曲線：[開頭、中段、收尾分別是什麼情緒，要有變化方向]
+- 音畫關係：[BGM 是敘事性還是氛圍性；標出至少一處音畫錯位的地方]
+- 同質化反例：[這條影片在視覺、敘事、節奏上分別不要做成什麼樣]
 
 
-## 4. 视觉规范
+## 3. 表達手段
 
-- 视觉主题：[预设名（如 Swiss Pulse），或自定义主题写 "design.md（项目根目录）"]
-- accent 色：[强调色，不改写默认，改就给具体色值]
-- 装饰密度：[画面装饰偏多还是偏少]
-- 组件取舍：[有没有特别想用、或绝对不要用的组件；没有就写无]
+- 場景型別組合：[這條影片用哪幾種畫面手段，按出現順序列出]
+- 字幕呈現：[字幕怎麼出現——整句、關鍵詞高亮、還是逐詞卡拉 OK]
+- 關鍵詞強調：[要不要畫圈、高亮、手繪標記這類強調；不要就寫不需要]
+- 文字動效：[要不要打字機、動態字重這類文字動畫]
+- 3D：[要不要 3D；要的話用在哪、模型從哪來]
+- 轉場風格：[轉場整體怎麼處理——硬切為主還是多用花式轉場，大致比例]
+- 特殊視覺：[要不要 shader 轉場、音訊反應視覺化、路徑動畫這類；要就說用在哪]
+- 節奏基準：[平均每個鏡頭多少秒、旁白總字數大概多少]
 
 
-## 5. 素材清单
+## 4. 視覺規範
+
+- 視覺主題：[預設名（如 Swiss Pulse），或自定義主題寫 "design.md（專案根目錄）"]
+- accent 色：[強調色，不改寫預設，改就給具體色值]
+- 裝飾密度：[畫面裝飾偏多還是偏少]
+- 元件取捨：[有沒有特別想用、或絕對不要用的元件；沒有就寫無]
+
+
+## 5. 素材清單
 
 ### 已有素材
 
-[逐项列出手头已有的素材——旁白脚本、视频片段、真人出镜、图片、数据、Logo、字体、3D 模型等，每项给出具体文件路径]
+[逐項列出手頭已有的素材——旁白指令碼、影片片段、真人出鏡、圖片、資料、Logo、字型、3D 模型等，每項給出具體檔案路徑]
 
 ### 待生成素材
 
-[需要现场生成的素材——比如 TTS 旁白、字幕、抠像，每项写清楚怎么生成、产出到哪个文件]
+[需要現場生成的素材——比如 TTS 旁白、字幕、摳像，每項寫清楚怎麼生成、產出到哪個檔案]
 
-### 待搜索素材
+### 待搜尋素材
 
-[需要去素材网站找的东西，每条写清楚：去哪个平台、搜什么英文关键词、用在哪、验收标准是什么。没有就写「无搜索素材需求」]
+[需要去素材網站找的東西，每條寫清楚：去哪個平臺、搜什麼英文關鍵詞、用在哪、驗收標準是什麼。沒有就寫「無搜尋素材需求」]
 
 
-## 6. 分镜表
+## 6. 分鏡表
 
-一个镜头一段，从 Scene 01 起补零编号。每个镜头按下面的字段写：
+一個鏡頭一段，從 Scene 01 起補零編號。每個鏡頭按下面的欄位寫：
 
-### Scene 01 · [起始秒]–[结束秒] · [这一镜在叙事里的角色]
+### Scene 01 · [起始秒]–[結束秒] · [這一鏡在敘事裡的角色]
 
-- 类型：[主线讲解镜、辅助镜、还是纯过场转场]
-- 组件：[这一镜用哪个组件，填 components-catalog.md 里的真实组件 ID]
-- 旁白文案：[这一镜的完整旁白原文；没有旁白就写无]
-- 屏显文案：[屏幕上显示的文字，可以和旁白不一样；没有就写无]
-- 期待内容：[这一镜要传达的具体内容——数据、概念、情绪还是动作]
-- 期待效果：[观众看完这一镜该产生什么反应——震撼、理解、记住、共鸣]
-- 画面描述：[镜头里有什么、怎么布局、是否 3D、9:16 还是 16:9 怎么适配、关键视觉元素]
-- 动效要点：[画面怎么动，用动词描述，不写具体毫秒和缓动参数]
-- 音效描述：[有没有音效；有就写什么音效、什么时间点、音量多大；没有写无]
-- 转场进入：[这一镜怎么切入]
-- 转场离开：[这一镜怎么切出]
-- 素材依赖：[这一镜用到哪些具体素材]
+- 型別：[主線講解鏡、輔助鏡、還是純過場轉場]
+- 元件：[這一鏡用哪個元件，填 components-catalog.md 裡的真實元件 ID]
+- 旁白文案：[這一鏡的完整旁白原文；沒有旁白就寫無]
+- 屏顯文案：[螢幕上顯示的文字，可以和旁白不一樣；沒有就寫無]
+- 期待內容：[這一鏡要傳達的具體內容——資料、概念、情緒還是動作]
+- 期待效果：[觀眾看完這一鏡該產生什麼反應——震撼、理解、記住、共鳴]
+- 畫面描述：[鏡頭裡有什麼、怎麼佈局、是否 3D、9:16 還是 16:9 怎麼適配、關鍵視覺元素]
+- 動效要點：[畫面怎麼動，用動詞描述，不寫具體毫秒和緩動引數]
+- 音效描述：[有沒有音效；有就寫什麼音效、什麼時間點、音量多大；沒有寫無]
+- 轉場進入：[這一鏡怎麼切入]
+- 轉場離開：[這一鏡怎麼切出]
+- 素材依賴：[這一鏡用到哪些具體素材]
 
 ### Scene 02 · ……
 
-[后面每个镜头依此类推，字段相同]
+[後面每個鏡頭依此類推，欄位相同]
 
 
-## 7. 音频时间轴
+## 7. 音訊時間軸
 
-- 旁白：[每段旁白的起止时间、来源、音量]
-- 背景音乐：[BGM 的起止时间、文件、音量、淡入淡出；旁白出现时压低到多少]
-- 音效：[每个音效的时间点、是什么、文件、音量]
-
-
-## 8. 参考与反例
-
-- 正向参考：[一到三个具体参考作品，每个说清楚像在哪、又有哪一点要做得不一样]
-- 静态参考：[海报、截图这类静态参考，说清楚参考它的哪一点]
-- 反例：[明确不想做成的样子——具体的视频或友商，以及讨厌它哪一点]
+- 旁白：[每段旁白的起止時間、來源、音量]
+- 背景音樂：[BGM 的起止時間、檔案、音量、淡入淡出；旁白出現時壓低到多少]
+- 音效：[每個音效的時間點、是什麼、檔案、音量]
 
 
-## 9. 开放问题
+## 8. 參考與反例
 
-[还没定下来、需要补充或需要和用户确认的点，逐条列出；全都定了就写「无，spec 已完整」]
+- 正向參考：[一到三個具體參考作品，每個說清楚像在哪、又有哪一點要做得不一樣]
+- 靜態參考：[海報、截圖這類靜態參考，說清楚參考它的哪一點]
+- 反例：[明確不想做成的樣子——具體的影片或友商，以及討厭它哪一點]
+
+
+## 9. 開放問題
+
+[還沒定下來、需要補充或需要和使用者確認的點，逐條列出；全都定了就寫「無，spec 已完整」]
 ```
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_TEMPLATES_VIDEO_SPEC_TEMPLATE_MD_BBB70859EB
 

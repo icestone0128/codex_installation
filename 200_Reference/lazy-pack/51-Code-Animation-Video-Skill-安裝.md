@@ -285,8 +285,9 @@ upload, or material output boundary not already approved by the user/project.
   `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
 - TTS first resolves female or male. Female: ElevenLabs Anna Su → Edge-TTS
-  HsiaoChen → macOS `say`. Male: skip ElevenLabs → Edge-TTS YunJhe → macOS
-  `say`. Sensitive content starts with local `say`.
+  HsiaoChen → Apple neural Shufen → macOS `say`. Male: skip ElevenLabs →
+  Edge-TTS YunJhe → Apple neural Chenghan → stop. Sensitive content uses only
+  local Apple voices (`voice-reply --engine say`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
 - Use FFmpeg Full when `subtitles`, `ass`, or `drawtext` is selected.
@@ -379,8 +380,8 @@ upload package. The speaker's original human voice is retained.
 | title-hyperframes-css | HyperFrames live titles | not-needed | The deliverable is a conventional processed video package rather than an HTML motion composition. | Use live titles only if the user adds an animated composition section and approves HyperFrames. |
 | title-imagemagick | ImageMagick title card | fallback | A deterministic local title card can replace generated cover text or supply a simple intro if requested. | Verify Chinese font rendering and dimensions; otherwise use a clean cover background plus approved design tool. |
 | voice-human | Original speaker recording | selected | Retaining the real speaker preserves identity, emotion, and natural timing without synthesis. | Do not replace or clone the voice; use cleaned original audio and measure the final mix. |
-| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and use Anna Su, then HsiaoChen, then local say. |
-| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, skip ElevenLabs and use YunJhe, then local say. |
+| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and use Anna Su, then HsiaoChen, then Apple neural Shufen, then local say. |
+| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, skip ElevenLabs and use YunJhe, then Apple neural Chenghan. |
 | voice-offline | Local private TTS route | not-needed | No synthetic reading is needed, so private text does not need local speech generation. | If confidential pickup lines are requested, start with local say and do not upload the text. |
 | voice-elevenlabs-anna | ElevenLabs Anna Su | not-needed | No female synthetic narration is required for this human-voice edit. | Never call ElevenLabs for male narration; confirm credits before any later large female batch. |
 | voice-edge-hsiaochen | Edge-TTS HsiaoChen | not-needed | No female synthetic fallback is required while the original speaker audio is usable. | Edge uploads text; use only after a female TTS need is approved and Anna Su is unavailable. |
@@ -468,13 +469,13 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `voice-human` | Existing or newly recorded human narration. |
-| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → local `say`. |
-| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → local `say`. |
-| `voice-offline` | Sensitive/private narration forced to local macOS `say`. |
+| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). |
+| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → Apple neural Chenghan → stop with an error. |
+| `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say`). |
 | `voice-elevenlabs-anna` | ElevenLabs Anna Su, female only; assess key, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female fallback/default-quality comparison. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
-| `voice-macos-say` | macOS `say` local fallback for either gender and private content. |
+| `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
 | `voice-voxcpm2` | Authorized cloned voice: primary is the Breeze Blue cloud clone via `voice-reply --breeze-profile`, with local VoxCPM2 as its fallback; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
 | `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only for `local-ai-short-film` character lines or an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) and never general narration; assess CPU speed and listen to several seeds. |
 
@@ -840,7 +841,7 @@ metadata:
 
 - **不動全域 skills**：所有 `npx hyperframes` 指令都加 `HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1`。不跑 `hyperframes skills update`，`init` 只透過 `scripts/hf_official.py new`。官方 HyperFrames 文件要求的 skills（faceless-explainer 與它旁邊的 hyperframes、hyperframes-animation、hyperframes-creative、media-use）由 `hf_official.py fetch` 放在共用資料區，不放進任何 Agent 的 skills 目錄。理由與實測見 [references/pitfalls.md](references/pitfalls.md)〈隱私與全域設定〉。
 - **不直接跑 `hyperframes snapshot`**：設了 `GEMINI_API_KEY` 時它會把畫面送去 Gemini。看未渲染的畫面用 `preview_frames.py`，看成品用 `sheet.py` 與 `check_render.py`。
-- **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`（女聲 ElevenLabs Anna Su → Edge HsiaoChen → `say`；男聲 Edge YunJhe → `say`）。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
+- **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`（女聲 ElevenLabs Anna Su → Edge HsiaoChen → Apple 神經語音 Shufen → `say`；男聲 Edge YunJhe → Apple 神經語音 Chenghan → 停止報錯）。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
 - **會上傳或花錢的先問**：H3 雲端影片（先估價，拿到同意才加 `--yes`）；在 Codex 以外的 Agent 用 `codex_images.py` 會用到 Codex 額度；私人素材上傳聽寫前要有同意，沒有就改走本機。
 - **授權**：照片只用公有領域、CC0、CC BY、CC BY-SA（`find_images.py` 會擋其他授權），畫面上標作者、授權、來源。AI 生成的畫面標「AI 生成示意圖」或「AI 生成影片」。不用品牌官方照片、宣傳片與 logo，也不虛構真實人物肖像、校徽或商標。
 - **平行派 sub-agent 很耗 token**：一格約十幾萬到二十幾萬。4 格以下由主 Agent 依序做；更多格時先告訴使用者估計用量，同意後才平行派。
@@ -2348,7 +2349,7 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 2. **寫 spec**：`assets/videos/gen/specs/<名稱>.json`（範例 `assets/explainer/video-specs/`）。每段 4–15 秒，`first_frame` 是相對 spec 檔的路徑；主體寫「沒有品牌、沒有文字」；動作寫成一句清楚的事件，加上鏡頭運動與聲音描述。
 3. **產生提示詞**（不花錢）：`python3 "$SKILL/ai_video.py" prompt --project "$P"`，在 `assets/videos/gen/<名稱>/prompt.txt` 寫出 H3 官方的六段格式。
 4. **生成**，三條路擇一：
-   - **雲端（沒有 GPU 也能用）**：`python3 "$SKILL/ai_video.py" run --project "$P" --runner minimax-cloud` 只估價（實測 5 秒 768P 約 US$0.40），把價格給使用者，同意後加 `--yes` 重跑；單段上限 `--max-usd`（預設 2）。它呼叫 `media-asset-kit` 的 `minimax_h3.py`（首幀模式），金鑰由使用者本人存，`key-check` 不扣款。第一次 `--yes` 之前 `TOOL_EVALUATION.md` 要已經通過。
+   - **雲端（沒有 GPU 也能用）**：`python3 "$SKILL/ai_video.py" run --project "$P" --runner minimax-cloud` 只估價（實測 5 秒 768P 約 US$0.40），把價格給使用者，同意後加 `--yes` 重跑；單段上限 `--max-usd`（預設 2）。它呼叫 `media-asset-kit` 的 `minimax_h3.py`（首幀模式；畫面有人開口時台詞由 H3 自己念，先告知並詢問，解說片的片段預設不讓人物說話），金鑰由使用者本人存，`key-check` 不扣款。第一次 `--yes` 之前 `TOOL_EVALUATION.md` 要已經通過。
    - **Colab**：照 `local-ai-short-film` 的 Colab 模式，把 `prompt.txt` 與首幀送去生成，結果存成 `assets/videos/gen/<名稱>/clip.mp4`。
    - **本機或手動**：有 30 GB 以上 VRAM 的 NVIDIA 電腦時，在 `video_config.json`（範本 `assets/explainer/video_config.example.json`）設定 `runner`，跑 `ai_video.py run`；或請使用者在 ComfyUI 用官方 H3 模板生成，把 `clip.mp4` 放回同一個位置。
 5. **檢查**：`$PY "$SKILL/ai_video.py" check --project "$P"`，每段抽 8 格拼成 `check-1.png`，**每一張都要親眼看**：
@@ -5701,8 +5702,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/narrate_lines.py" <<'AG
 Writes <project>/assets/voice/raw/NN.wav (24 kHz mono PCM) for every "## Line N" section, the
 files voice_meta.py expects, and records which engine actually spoke each line in
 assets/voice/raw/engines.json. The voice gender is required: the shared TTS rule never
-guesses it (female: ElevenLabs Anna Su -> Edge HsiaoChen -> macOS say;
-male: Edge YunJhe -> macOS say).
+guesses it (female: ElevenLabs Anna Su -> Edge HsiaoChen -> Apple Shufen -> macOS say;
+male: Edge YunJhe -> Apple Chenghan -> stop).
 
   python3 narrate_lines.py --project <dir> --voice-gender male [--only 1 2] [--rate -5%]
   python3 narrate_lines.py --project <dir> --voice-gender female --engine edge   # start at Edge

@@ -279,8 +279,9 @@ upload, or material output boundary not already approved by the user/project.
   `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
 - TTS first resolves female or male. Female: ElevenLabs Anna Su → Edge-TTS
-  HsiaoChen → macOS `say`. Male: skip ElevenLabs → Edge-TTS YunJhe → macOS
-  `say`. Sensitive content starts with local `say`.
+  HsiaoChen → Apple neural Shufen → macOS `say`. Male: skip ElevenLabs →
+  Edge-TTS YunJhe → Apple neural Chenghan → stop. Sensitive content uses only
+  local Apple voices (`voice-reply --engine say`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
 - Use FFmpeg Full when `subtitles`, `ass`, or `drawtext` is selected.
@@ -373,8 +374,8 @@ upload package. The speaker's original human voice is retained.
 | title-hyperframes-css | HyperFrames live titles | not-needed | The deliverable is a conventional processed video package rather than an HTML motion composition. | Use live titles only if the user adds an animated composition section and approves HyperFrames. |
 | title-imagemagick | ImageMagick title card | fallback | A deterministic local title card can replace generated cover text or supply a simple intro if requested. | Verify Chinese font rendering and dimensions; otherwise use a clean cover background plus approved design tool. |
 | voice-human | Original speaker recording | selected | Retaining the real speaker preserves identity, emotion, and natural timing without synthesis. | Do not replace or clone the voice; use cleaned original audio and measure the final mix. |
-| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and use Anna Su, then HsiaoChen, then local say. |
-| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, skip ElevenLabs and use YunJhe, then local say. |
+| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and use Anna Su, then HsiaoChen, then Apple neural Shufen, then local say. |
+| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, skip ElevenLabs and use YunJhe, then Apple neural Chenghan. |
 | voice-offline | Local private TTS route | not-needed | No synthetic reading is needed, so private text does not need local speech generation. | If confidential pickup lines are requested, start with local say and do not upload the text. |
 | voice-elevenlabs-anna | ElevenLabs Anna Su | not-needed | No female synthetic narration is required for this human-voice edit. | Never call ElevenLabs for male narration; confirm credits before any later large female batch. |
 | voice-edge-hsiaochen | Edge-TTS HsiaoChen | not-needed | No female synthetic fallback is required while the original speaker audio is usable. | Edge uploads text; use only after a female TTS need is approved and Anna Su is unavailable. |
@@ -462,13 +463,13 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `voice-human` | Existing or newly recorded human narration. |
-| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → local `say`. |
-| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → local `say`. |
-| `voice-offline` | Sensitive/private narration forced to local macOS `say`. |
+| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). |
+| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → Apple neural Chenghan → stop with an error. |
+| `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say`). |
 | `voice-elevenlabs-anna` | ElevenLabs Anna Su, female only; assess key, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female fallback/default-quality comparison. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
-| `voice-macos-say` | macOS `say` local fallback for either gender and private content. |
+| `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
 | `voice-voxcpm2` | Authorized cloned voice: primary is the Breeze Blue cloud clone via `voice-reply --breeze-profile`, with local VoxCPM2 as its fallback; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
 | `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only for `local-ai-short-film` character lines or an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) and never general narration; assess CPU speed and listen to several seeds. |
 
@@ -856,7 +857,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 
 - **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停。整支片先用 `estimate --count` 給總數。
 - **工具評估**：MiniMax 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。
-- 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。拿不定時先各做一鏡給使用者看。
+- 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。首幀模式的鏡頭有台詞時先告知並詢問：那段聲音由 H3 生成，不受男聲／女聲路線控制（見 `knowledge/聲音生成路由.md` #7）。拿不定時先各做一鏡給使用者看。
 - BreezyVoice 只在兩種情況用：`local-ai-short-film` 的角色台詞，或使用者明確指定。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
@@ -1013,7 +1014,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 
 | 模式 | 送什麼 | 適合 |
 | :-- | :-- | :-- |
-| 首幀模式 | 提示詞＋首幀（可加尾幀） | 構圖要和首幀完全一樣；台詞由 H3 依提示詞自己念 |
+| 首幀模式 | 提示詞＋首幀（可加尾幀） | 構圖要和首幀完全一樣；台詞由 H3 依提示詞自己念（有台詞時先告知並詢問，聲音不受男聲／女聲路線控制） |
 | 參考模式 | 提示詞＋最多 9 張參考圖、3 段參考影片、3 段參考聲音 | 要照指定的配音對嘴、或要維持多個角色長相；首幀只能當參考圖，構圖會有出入 |
 | 純文字 | 只有提示詞 | 空景、示意；比例不能用 `adaptive`（`--ratio` 預設 16:9） |
 
@@ -1059,7 +1060,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 
 轉換規則：
 
-- `--mode auto`：鏡頭有參考聲音、身份圖或預演影片就用參考模式，否則用首幀模式。
+- `--mode auto`：鏡頭有參考聲音、身份圖或預演影片就用參考模式，否則用首幀模式。選到首幀模式、而且鏡頭有台詞時，送出前先告知使用者台詞會由 H3 自己念並詢問；要指定聲音就加參考聲音改走參考模式。
 - 只把真的會送出的素材寫進提示詞：首幀模式拿掉參考聲音、身份圖與預演影片；參考模式拿掉尾幀。
 - 長度無條件進位成整數秒（3.75 → 4），多出來的在剪接時裁掉。
 - `seed`、`steps`、`size` 等本機參數雲端不支援，會被忽略並提示。

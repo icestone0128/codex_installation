@@ -285,8 +285,9 @@ upload, or material output boundary not already approved by the user/project.
   `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
 - TTS first resolves female or male. Female: ElevenLabs Anna Su → Edge-TTS
-  HsiaoChen → macOS `say`. Male: skip ElevenLabs → Edge-TTS YunJhe → macOS
-  `say`. Sensitive content starts with local `say`.
+  HsiaoChen → Apple neural Shufen → macOS `say`. Male: skip ElevenLabs →
+  Edge-TTS YunJhe → Apple neural Chenghan → stop. Sensitive content uses only
+  local Apple voices (`voice-reply --engine say`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
 - Use FFmpeg Full when `subtitles`, `ass`, or `drawtext` is selected.
@@ -379,8 +380,8 @@ upload package. The speaker's original human voice is retained.
 | title-hyperframes-css | HyperFrames live titles | not-needed | The deliverable is a conventional processed video package rather than an HTML motion composition. | Use live titles only if the user adds an animated composition section and approves HyperFrames. |
 | title-imagemagick | ImageMagick title card | fallback | A deterministic local title card can replace generated cover text or supply a simple intro if requested. | Verify Chinese font rendering and dimensions; otherwise use a clean cover background plus approved design tool. |
 | voice-human | Original speaker recording | selected | Retaining the real speaker preserves identity, emotion, and natural timing without synthesis. | Do not replace or clone the voice; use cleaned original audio and measure the final mix. |
-| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and use Anna Su, then HsiaoChen, then local say. |
-| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, skip ElevenLabs and use YunJhe, then local say. |
+| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and use Anna Su, then HsiaoChen, then Apple neural Shufen, then local say. |
+| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, skip ElevenLabs and use YunJhe, then Apple neural Chenghan. |
 | voice-offline | Local private TTS route | not-needed | No synthetic reading is needed, so private text does not need local speech generation. | If confidential pickup lines are requested, start with local say and do not upload the text. |
 | voice-elevenlabs-anna | ElevenLabs Anna Su | not-needed | No female synthetic narration is required for this human-voice edit. | Never call ElevenLabs for male narration; confirm credits before any later large female batch. |
 | voice-edge-hsiaochen | Edge-TTS HsiaoChen | not-needed | No female synthetic fallback is required while the original speaker audio is usable. | Edge uploads text; use only after a female TTS need is approved and Anna Su is unavailable. |
@@ -468,13 +469,13 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `voice-human` | Existing or newly recorded human narration. |
-| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → local `say`. |
-| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → local `say`. |
-| `voice-offline` | Sensitive/private narration forced to local macOS `say`. |
+| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). |
+| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → Apple neural Chenghan → stop with an error. |
+| `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say`). |
 | `voice-elevenlabs-anna` | ElevenLabs Anna Su, female only; assess key, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female fallback/default-quality comparison. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
-| `voice-macos-say` | macOS `say` local fallback for either gender and private content. |
+| `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
 | `voice-voxcpm2` | Authorized cloned voice: primary is the Breeze Blue cloud clone via `voice-reply --breeze-profile`, with local VoxCPM2 as its fallback; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
 | `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only for `local-ai-short-film` character lines or an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) and never general narration; assess CPU speed and listen to several seeds. |
 
@@ -10478,8 +10479,8 @@ before executing.
 Before TTS, ask for female or male unless the request already specifies the
 voice gender. Do not synthesize with an unspecified gender.
 
-- Female: ElevenLabs Anna Su → Edge-TTS HsiaoChen → macOS `say`.
-- Male: skip ElevenLabs → Edge-TTS YunJhe → macOS `say`.
+- Female: ElevenLabs Anna Su → Edge-TTS HsiaoChen → Apple neural Shufen → macOS `say` (Meijia).
+- Male: skip ElevenLabs → Edge-TTS YunJhe → Apple neural Chenghan → stop with an error.
 
 ```bash
 voice-reply --voice-gender female "Text here"
@@ -17076,7 +17077,8 @@ AND the user has approved the plan.
 
 If Step 2 said no narration — ask about background music, then skip to Step 5.
 Otherwise, resolve the female/male voice gate first. Female uses Anna Su →
-HsiaoChen → macOS `say`; male skips ElevenLabs and uses YunJhe → macOS `say`.
+HsiaoChen → Apple neural Shufen → macOS `say`; male skips ElevenLabs and uses
+YunJhe → Apple neural Chenghan, then stops with an error.
 Then generate audio, transcribe, map timestamps to beats, and ask about
 captions.
 
@@ -40936,8 +40938,8 @@ window.addEventListener("hf-seek", (e) => {
 - First: ElevenLabs voice `Anna Su - Casual, Friendly and Bright`
   (`9lHjugDhwqoxA5MhX0az`), model `eleven_multilingual_v2`
 - Ask for female or male before TTS unless the request already specifies it.
-- Female: ElevenLabs Anna Su → Edge-TTS `zh-TW-HsiaoChenNeural` → macOS `say`
-- Male: skip ElevenLabs → Edge-TTS `zh-TW-YunJheNeural` → macOS `say`
+- Female: ElevenLabs Anna Su → Edge-TTS `zh-TW-HsiaoChenNeural` → Apple neural Shufen → macOS `say` (Meijia)
+- Male: skip ElevenLabs → Edge-TTS `zh-TW-YunJheNeural` → Apple neural Chenghan → stop with an error
 - Final offline fallback: macOS `say`, voice `Meijia`
 - Output: MP3 by default; FFmpeg converts to another requested extension
 - Sensitive content: use `voice-reply --engine say`
@@ -41981,7 +41983,7 @@ Every STORYBOARD.md starts with global settings:
 
 ```markdown
 **Format:** 1920×1080
-**Audio:** female uses Anna Su → HsiaoChen → macOS `say`; male uses YunJhe → macOS `say`; then underscore + SFX
+**Audio:** female uses Anna Su → HsiaoChen → Apple neural Shufen → macOS `say`; male uses YunJhe → Apple neural Chenghan → stop; then underscore + SFX
 **VO direction:** [voice character — e.g., "mid-age male, calm confident delivery,
 Apple keynote register — economy of words, silence between sentences is a feature"]
 **Style basis:** DESIGN.md (brand colors, fonts, components from the captured site)
@@ -42476,8 +42478,8 @@ Do not ask the user to choose a provider. Before TTS, ask whether the
 narration should use a female or male voice unless Step 2 already captured it.
 Do not generate narration while gender is unspecified.
 
-- Female: ElevenLabs Anna Su → Edge-TTS HsiaoChen → macOS `say`.
-- Male: skip ElevenLabs → Edge-TTS YunJhe → macOS `say`.
+- Female: ElevenLabs Anna Su → Edge-TTS HsiaoChen → Apple neural Shufen → macOS `say` (Meijia).
+- Male: skip ElevenLabs → Edge-TTS YunJhe → Apple neural Chenghan → stop with an error.
 
 The user's standing preference authorizes the selected conditional route for
 ordinary, non-sensitive narration. Do not upload secrets, confidential work,
@@ -42548,8 +42550,9 @@ voice-reply --engine say --file narration.txt --out narration.wav
 ```
 
 On the female route, if ElevenLabs fails, do not manually retry it in a loop;
-the command automatically tries HsiaoChen and then macOS `say`. The male route
-does not call ElevenLabs. If all selected-route engines fail, report the last
+the command automatically tries HsiaoChen, then Apple neural Shufen and macOS
+`say`. The male route does not call ElevenLabs; it tries YunJhe, then Apple
+neural Chenghan. If all selected-route engines fail, report the last
 concise error and stop before Step 5.
 
 For a large paid batch, estimate the text volume and reconfirm cost before
