@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-18 更新（二）：[[12-外部工具整合工作流]] 的 Notion `ntn` 路線依實際登入後的測試修正：`ntn pages get` 只靠 `ntn login` 就能讀成 Markdown（help 寫要 integration token 已不準，token 只在無人值守或寫入被拒時才建）；Agent 在非互動 shell 執行 `ntn` 要加 `< /dev/null`，否則 `ntn api` 會一直等輸入。
+
 2026-10-18 更新：[[10-專案初始化工作模式]] 的 `shutdown-sync` 新增 `archive_cockpit.py`（收工時把 30 天以前的駕駛艙紀錄搬到同資料夾的封存篇；預設只預覽，內容不改、先備份並逐行比對），並規定 `HANDOFF.md`〈Current state〉每次重寫、不往下加；`check_skill_budget.py` 加 `--fix-codex`，收工時自動維護 Codex `config.toml` 裡的 `[[skills.config]]` 標記區塊（新出現的多餘項目加進去、失效路徑清掉）；`cockpit_digest.py` 改成最新一筆先印。[[11-Codex-Skill-Creator-工作流]] 改寫 description 截斷說明：截在幾個字要看清單項目數。
 
 2026-10-17 更新（四）：[[10-專案初始化工作模式]] 的 `startup-sync` 新增兩支腳本：`check_skill_budget.py` 量共用資料夾的 skill description 與 Codex 實際收到的清單（項目太多時 Codex 會把每個 description 截短），`cockpit_digest.py` 開工時只讀駕駛艙開頭與最新一筆；踩坑修正補上駕駛艙封存，以及用 `[[skills.config]]` 隱藏 Claude 桌面版 `synced/` 與巢狀 `SKILL.md`。
