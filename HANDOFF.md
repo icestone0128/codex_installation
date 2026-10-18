@@ -9,6 +9,7 @@
 - HANDOFF 規則：〈Current state〉每次重寫成現況，〈Last verified〉只留最近三筆（2026-10-18 寫進 `shutdown-sync`）。
 - 每週更新：轉接入口＋全域引擎 `weekly-update-check`＋本機 `weekly-update-check.conf`；2026-10-18 06:09 第一次正式更新，失敗 0／警告 0。報告裡的 npm 11→12 是 Homebrew 升 node 時換回內附 npm 再升回，不是新的大版本。
 - Notion：2026-10-18 已完成 `ntn login`（Arry's Notion，`ntn doctor` 7 項通過）；讀取類指令含 `ntn pages get` 都能用，Agent 執行要加 `< /dev/null`；寫入類尚未實測。
+- 審核橋接（Item 54）：2026-10-18 Codex 已信任 `~/colab-qwen-review-bridge` 與它的 PreToolUse hook；假檔實測 `cat private/...` 被 hook 擋下，內容沒進模型。
 - `python3` 是 Homebrew 3.15；Homebrew 換預設版本時可能退回 macOS 內建 3.9，每週更新會檢查。
 - Codex 已信任裝置＋時間 hook；`cloudflare-api` MCP 已於 2026-10-18 由 Arry 完成 OAuth 重新登入；CLI Auth=OAuth，MCP `whoami` 成功，未記錄帳號資料。同日唯讀驗收（Claude 經 `codex exec` 只用列表操作）：看得到 1 個 Account、0 個 D1 資料庫。
 
@@ -43,8 +44,6 @@
 - [ ] 4. `python3 "$D" local score_fake <run_id>`：判定全部符合預期答案才算過。
 - [ ] 5. `python3 "$D" bridge stop`，再 `bridge check` 回報剩餘單元與實際用量；結果寫回 Item 54〈作者電腦的安裝結果〉並重新同步 LazyPack。
 
-**要在 Codex 處理 Item 54 的真資料前（不急）**：Arry 本人在 `~/colab-qwen-review-bridge` 開 Codex、選擇信任這個專案，再執行 `codex` 輸入 `/hooks`，信任 data-review-bridge 的 hook；之後 `review_bridge_setup.py status` 會顯示第①項已信任。
-
 其餘沒有立即待辦。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
 ## Blockers
@@ -53,8 +52,8 @@
 
 ## Last verified
 
+2026-10-18 11:17 CST，Claude（Opus 5.5）：Codex 兩道信任完成（`config.toml` 有專案 trusted 與 `hooks.json:pre_tool_use` 的 trusted_hash；bridge status 顯示已信任）；`codex exec` 假檔測試：第一次模型依 AGENTS.md 自行拒讀，第二次實際執行 `cat` 時 log 出現 `PreToolUse Blocked`，假字串沒外洩，假檔已刪、`private/` 0 個檔案。
+
 2026-10-18 11:10 CST，Claude（Opus 5.5）：OpenUsage 額外匿名分析已關（`com.robinebers.openusage.telemetry` 的 `enabled`=0；每日匿名 ping 與當機報告本來就一定會送）；Codex 信任清單移除 `/private/tmp`（保留 `lfm_ascii_minimal`，config.toml 先備份，TOML 解析正常、skill 清單仍 94 項 0 截斷）；審核橋接 Codex 兩道信任尚未做（不急）。
 
 2026-10-18 10:56 CST，Claude（Opus 5.5）收工（第一次照新版 shutdown-sync）：chezmoi checkpoint clean、`add` 不需要、parity 三項 none；Codex 清單對帳 nothing to change（94 項、0 截斷）；駕駛艙封存檢查 NOTHING_TO_MOVE（19 筆、約 11.7k tokens）；LazyPack 51 identical、knowledge 11 identical、0 version pin、懶人包與 Arry 助手鏡像一致；`MEMORY.md` ≈ 1,785 tokens、clean；T2 索引 91 則；今日 36 份備份保留（PRUNED=1、0B）。
-
-2026-10-18 10:50 CST，Claude（Opus 5.5）：`cloudflare-api` 唯讀驗收通過，`codex exec --sandbox read-only` 回報 accounts=1、D1=0；Codex MCP 憑證鑰匙圈項目 10:40 更新；測試輸出已刪。
