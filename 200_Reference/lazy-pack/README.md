@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-19 更新（四）：[[50-Local-AI-Short-Film-Skill-安裝]] 的 `local-ai-short-film` 升到 0.7.0，由真人擔任的角色可以直接配音：`film_voice_reply.py make` 加 `--profile 角色=<name>`，那個角色經 `voice-reply --breeze-profile` 用本人同意的克隆聲音念台詞，不用再先跑上游 `voices` 再手動換檔。其他角色照舊全片一個引擎，每個克隆角色自己用一個克隆引擎。Breeze Blue 失敗時幾秒內停下、保留念好的句子，由使用者選擇自己領額度後接著念，或加 `--local-clone` 讓整個角色改用本機 VoxCPM2（很慢）。機密台詞直接走本機，兩條都不通就停，不換成別人的聲音。片尾名單沒有標示 AI 克隆聲音時 `check` 會擋下。私人 voice ID 不寫進片資料夾。用假的 voice-reply 驗證過，沒花 Breeze 額度。
+
 2026-10-19 更新（三）：[[50-Local-AI-Short-Film-Skill-安裝]] 的 `local-ai-short-film` 升到 0.6.0，角色台詞可以改用 `voice-reply`。新的 `film_voice_reply.py make` 依每個角色的男女聲逐句產生台詞，寫出上游後續步驟讀的 `out/voice_picks.json`，取代上游只會叫 BreezyVoice 的 `voices`；上游程式不用改。全片只用一個引擎（全是女聲從 ElevenLabs 開始，有男聲就用 Edge-TTS，機密台詞用本機語音），同一個角色不會中途換聲音。`check` 照上游算法核對 H3 秒數、時間軸、字幕起訖與片尾名單；`colab film` 會擋沒給 stage、含 `voices` 或沒通過檢查的呼叫。用範本片在本機模擬 H3 與剪接驗證過，沒開 Colab。Breeze 路線仍要使用者明確選才用。
 
 2026-10-19 更新（二）：[[09-個人助手設定]] 內嵌的全域規則〈STT／TTS 全域選用偏好〉跟著 voice-reply 改寫：女聲 Edge 之後是本機 Apple 神經語音 Shufen，再來才是 `say`（Meijia）；男聲 Edge 之後是本機神經語音 Chenghan，沒有就停下來報錯、不用 Eloquence 聲音；機密文字用 `voice-reply --engine say --voice-gender female|male`，只用本機聲音。
