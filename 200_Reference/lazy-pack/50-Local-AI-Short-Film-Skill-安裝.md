@@ -15,7 +15,7 @@
 
 本 Item 安裝三樣東西：
 
-- **`local-ai-short-film` skill**（寫入 `{{SYNC_ROOT}}/skills/local-ai-short-film`）：一支跨平台的 `local_film_setup.py`（`detect`／`install`／`status`／`record-runtime`／`groq-pick`／`colab-ack`／`colab`）、Groq 優先的挑音聽寫 `groq_pick.py`、三 Agent adapter，以及五份改寫過的參考文件（硬體分級、Windows runtime 安裝、Colab 雲端、做片流程與全域規則接法、授權）。
+- **`local-ai-short-film` skill**（寫入 `{{SYNC_ROOT}}/skills/local-ai-short-film`）：一支跨平台的 `local_film_setup.py`（`detect`／`install`／`status`／`record-runtime`／`groq-pick`／`colab-ack`／`colab`）、Groq 優先的挑音聽寫 `groq_pick.py`、把角色台詞改走 `voice-reply` 的 `film_voice_reply.py`（`make`／`check`）、三 Agent adapter，以及五份改寫過的參考文件（硬體分級、Windows runtime 安裝、Colab 雲端、做片流程與全域規則接法、授權）。
 - **對應版本的上游副本**（由 `install` 從 GitHub clone 到每台機器的 `LOCAL_AI_FILM_HOME`）：上游的程式、文件、模型下載清單、雲端腳本、音效與兩份子技能，之後重跑 `install` 會 fast-forward 更新。
 - **Google Colab CLI**（Colab 版才裝，本機版加 `--colab-cli` 也會裝）：`install` 用 `uv tool install -U google-colab-cli` 安裝 Google 官方套件，Windows 再自動套上游的啟動修補。
 
@@ -195,7 +195,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" s
 ### 與本套設定既有規則的接法
 
 - **影片工具評估**：共用 `video-tool-evaluation` 的 catalog 有 `gen-local-ai-film`（2026-10-09 新增，route 53 → 54）與 `gen-colab-ai-film`（2026-10-11 新增，route 60 → 61）兩列，驗證腳本與範例同步更新。以後規劃任何新影片，都會被要求評估要不要用本機或 Colab 這兩條生成路線。
-- **角色台詞配音**：上游用 Breeze TTS 2 設計角色聲音、BreezyVoice 念台詞。依全域語音規則，做這支片**不算**明確要求：跑配音（`voices`）之前先問要不要用這條路線（Breeze TTS 2 是非商用授權）。改走 `voice-reply` **目前還不支援**：上游配音階段只接 BreezyVoice、沒有欄位接外部音檔，選了就先停在這一步，之後再開發。每個角色的聲音描述要寫明性別與年齡，沒寫先問。
+- **角色台詞配音**：上游用 Breeze TTS 2 設計角色聲音、BreezyVoice 念台詞。依全域語音規則，做這支片**不算**明確要求：配音前先問要不要用這條路線（Breeze TTS 2 是非商用授權）。不要的話用 `film_voice_reply.py make` 經 `voice-reply` 念每句台詞（先問每個說話角色要男聲或女聲），寫出上游後續步驟讀的 `out/voice_picks.json`，取代上游的 `voices`；上游程式不用改。全片只用一個引擎：全是女聲從 ElevenLabs Anna Su 開始，有男聲就全片用 Edge-TTS，任何一句掉到下一個引擎就全片重念。`check` 照上游算法核對 H3 秒數、時間軸、字幕與片尾名單，通過後的 stage 一律明列、不含 `voices`；`colab film` 會擋不合規的呼叫。每個角色的聲音描述要寫明性別與年齡，沒寫先問。
 - **沒有 NVIDIA、H3 走雲端時**：台詞預設用 `voice-reply`（每個角色先問男聲或女聲），使用者明確要求台灣腔時才用 `media-asset-kit` 的 BreezyVoice。
 - **真人聲音**：不拿真人錄音當 BreezyVoice 參考音。使用者本人的聲音走全域克隆路線 `voice-reply --breeze-profile <name>`，再把產出的 wav 換進該句台詞；這個替換上游沒驗證過，第一次先拿一鏡試。
 - **旁白**：非角色的旁白走 `voice-reply` 一般男女聲路線。
@@ -229,9 +229,18 @@ RESULT mode=colab tier=colab commit=0bd9a71 cli=ok login=no
 
 **2026-10-12**：另開對話驗收時發現花費關卡可以繞過：上游 `colab_h3.py` 的參數解析接受 `--na`、`--nam` 這類縮寫，`colab --na check start` 會被腳本當成免費的 `check`，上游卻執行 `start`。0.5.1 改成子指令前只接受完整的 `--name 名稱`／`--name=名稱`，其他寫法一律停下；沒登入時也不再先執行 `colab version`。用暫存狀態檔、假 token 與假的 `colab` 指令重測 10 種寫法：三種縮寫都停下（結束碼 2）、`--name`／`--name=`／`--` 加會花錢的子指令都停在花費關卡（結束碼 3）、沒登入停下、沒有授權地區確認停下，全部沒有呼叫假的 `colab`；只有 `check` 照常執行。
 
+**2026-10-18**：0.6.0 加入 `film_voice_reply.py`。用範本片〈被狗吃掉的作業〉的副本測試，不開 Colab、不花運算單元：
+
+- `make` 沒給性別時停下並列出兩個角色的聲音描述；兩個角色都設女聲時停在「同一個聲音」；阿哲男聲、陳老師女聲時全片用 Edge-TTS，6 句約 16 秒念完，每句都是 48 kHz、單聲道、16 bit，開頭靜音約 0.11 秒、結尾約 0.17–0.21 秒，峰值 −3.0 dBFS。
+- `check` 排出 7 鏡的 H3 秒數（3.75–5.17 秒）與字幕起訖，片尾名單還寫 BreezyVoice 時擋下並給出改法，改完 `ok=yes`。
+- 用假的 H3（照分鏡秒數產生灰畫面加對嘴參考音軌）與假的 ComfyUI 在本機跑上游 `make_film.py h3 amb edl cut`：對嘴參考音軌在第 0.71 秒開口（`at` 0.6 秒加 0.11 秒頭），上游算出的時間軸與 6 條字幕起訖和 `check` 預測完全相同；上游自審第 4、5 遍沒有台詞重疊、沒有被鏡尾切掉，響度 −16.3 LUFS、峰值 −1.9 dBFS；成片音軌用 Groq 聽寫，6 句都聽對。
+- 用假的 voice-reply 模擬 ElevenLabs 念到第 3 句沒額度：同一句重試兩次後全片改用 Edge-TTS 從頭重念，manifest 只剩一個引擎；Edge 只失敗一次時同一句重試成功、不降級；重跑時沒變的句子全部跳過；已有 BreezyVoice 的 `voice_picks.json` 時停下要求確認。
+- 2026-10-19 voice-reply 的本機路線改用 Apple 神經語音後，`--engine say` 實測陳老師 Shufen、阿哲 Chenghan，6 句約 21 秒念完，`check` 建議的片尾文字是「macOS 語音（Shufen、Chenghan）」。模擬神經語音某一句失敗、女聲退成 Meijia：只失敗一次時重試成功；一直失敗就停下，不讓同一個角色換聲音。
+- `colab film`（不加 `--yes`）：沒給 stage、含 `voices`、沒跑 `check`、`check` 之後改過 `film.json` 都在花費關卡之前停下；`chars masters frames`、`ending` 與通過檢查的 `h3` 照常走到花費關卡。Windows runtime 還沒實測。
+
 ## 授權
 
-- `local_film_setup.py` 與 skill 結構：本 LazyPack 作者撰寫。
+- `local_film_setup.py`、`groq_pick.py`、`film_voice_reply.py` 與 skill 結構：本 LazyPack 作者撰寫。
 - skill 的說明文字改寫自 YouTube 頻道「山獅霸的多重宇宙」放在 GitHub 的 shanshiba-workflow 四個 repo（帳號頁 <https://github.com/mathruffian-dot>）。那些文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，授權連結 <https://creativecommons.org/licenses/by-nc/4.0/>）；本 skill 已改寫、重組並加入三 Agent、硬體判斷與 Colab 關卡，同樣只限非商業使用。
 - 上游程式碼 MIT；Google Colab CLI（`google-colab-cli`）為 Apache-2.0；模型與第三方工具各有授權，安裝時從官方來源下載，下載者自行同意。重點整理在 skill 的 `references/licenses-and-limits.md`。
 
@@ -254,6 +263,7 @@ RESULT mode=colab tier=colab commit=0bd9a71 cli=ok login=no
 - **既有資料夾不會被覆蓋**：`LOCAL_AI_FILM_HOME` 裡同名資料夾不是這個 repo 的 git clone、origin 不符，或 `git pull --ff-only` 失敗時，腳本印出 `STOP：` 並停下，不強制覆蓋。
 - **Groq 回 HTTP 403（Cloudflare 錯誤 1010）**：Python 內建 `urllib` 的預設 User-Agent 會被 Groq 前面的 Cloudflare 擋掉，金鑰正確也一樣。`groq_pick.py` 已自帶 User-Agent。
 - **上游更新後 Groq 版被蓋回原版**：重新複製上游 `tools\` 會換回原版挑音程式，重跑 `groq-pick --enable` 即可。2026-10-11 上游只把挑音程式的匯入路徑改成相對路徑，Groq 版仍相容。
+- **voice-reply 台詞的路徑是相對路徑**：上游 `voices` 在 `voice_picks.json` 寫絕對路徑，雲端跑出來的檔在本機就找不到；`film_voice_reply.py` 改寫片資料夾內的相對路徑，本機與 Colab 都能用，但 `make_film.py` 一定要在片資料夾裡執行。
 - **macOS 的「可用記憶體」只是估計**：由 `vm_stat` 的 free、inactive、speculative 頁數加總，用來提醒常駐程式佔用，不影響版本判斷。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
@@ -875,8 +885,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.5.2"
-  last-updated: "2026-10-18"
+  version: "0.6.0"
+  last-updated: "2026-10-19"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -903,7 +913,7 @@ metadata:
 
 - 安裝：不需要。腳本自己量 GPU、VRAM、RAM、硬碟；可選 `--tier` 指定版本。
 - Colab：Google AI 方案（AI Pro 每月約 200 個 Colab 運算單元）或 Colab 隨用隨付單元，以及使用者本人登入一次 Colab CLI。
-- 做片：題目或故事前提、角色設定（外觀、年齡、性別、聲音描述）、片長、是否營利、發布地區。
+- 做片：題目或故事前提、角色設定（外觀、年齡、性別、聲音描述）、片長、是否營利、發布地區；配音前再問台詞走哪條路，選 `voice-reply` 時問每個說話角色要男聲或女聲。
 
 ## 安裝（共用步驟）
 
@@ -947,7 +957,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 不可省略的接法：
 
-- 角色台詞：跑 `voices` 之前先問使用者要不要用上游的 Breeze 路線（Breeze TTS 2 設計聲音＋BreezyVoice 念台詞；Breeze TTS 2 是非商用授權）。做這支片不算明確要求。選 `voice-reply` 目前還不支援（上游 `voices` 只接 BreezyVoice），先停在這一步並告知使用者。
+- 角色台詞：配音前先問使用者走哪條路，做這支片不算明確要求。要上游的 Breeze 路線（Breeze TTS 2 設計聲音＋BreezyVoice 念台詞；Breeze TTS 2 是非商用授權）才跑 `voices`；否則用 `scripts/film_voice_reply.py make` 經 `voice-reply` 產生每句台詞、`check` 通過後再跑 H3，之後的 stage 一律明列、不含 `voices`。全片只用一個引擎，交付寫實際引擎。做法見 production-flow〈角色台詞改用 voice-reply〉。
 - 每個角色的 `voice_design` 要寫明性別與年齡；沒寫就先問，不猜。
 - 真人的聲音（包括使用者本人）不拿來當 BreezyVoice 參考音；本人聲音走全域克隆路線 `voice-reply --breeze-profile <name>`，再把產出的 wav 換進該句台詞（做法見 production-flow）。
 - 非角色的旁白走 `voice-reply` 一般男女聲路線。
@@ -964,6 +974,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - `install` 印出 `STOP：`（目錄被別的東西佔用、`git pull --ff-only` 失敗）；不強制覆蓋。
 - 上游 `smoke_test.py`（本機或 `colab smoke`）有任何一步 FAIL；回報那一步，不往下做示範片或正式片。
 - 營利用途卻仍用 Qwen-Image 2.1 或 Breeze TTS 2。
+- 台詞走 `voice-reply` 時，`film_voice_reply.py check` 沒有印出 `ok=yes` 就不跑 `h3` 以後的 stage（`colab film` 會擋，也會擋沒給 stage 或含 `voices` 的呼叫）。
 - 參考音來源沒有本人同意。
 
 ## 驗收
@@ -971,11 +982,11 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 安裝：`install` 印出 `RESULT` 行；`status` 顯示同一個 commit；`install-state.json` 記錄硬體、版本、模式。
 - 本機 runtime：上游 `smoke_test.py` 全部 OK、示範片由人看過，並已執行 `record-runtime`；`groq-pick --status` 顯示 Groq 優先。
 - Colab：`RESULT` 帶 `cli=ok`；使用者登入後 `colab check` 印出剩餘單元；第一次開機後 `colab smoke --yes` 的結果下載到副本的 `setup/smoke_out_colab/`、每一步 OK（Linux 跳過 RTX VSR 是預期），用完 `colab stop` 並回報剩餘單元。
-- 一支片：三個人工關卡都過、上游自審五遍跑完、片尾有 AI 生成標示，`TOOL_EVALUATION.md` 已通過驗證。
+- 一支片：三個人工關卡都過、上游自審五遍跑完、片尾有 AI 生成標示，`TOOL_EVALUATION.md` 已通過驗證。台詞走 `voice-reply` 時，`film_voice_reply.py check` 印出 `RESULT … ok=yes`，片尾名單寫的是它回報的實際引擎。
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都呼叫同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動挑 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡）。做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
+- 共用步驟：三個 Agent 都呼叫同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動挑 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡）；台詞走 `voice-reply` 時都呼叫同一支 `film_voice_reply.py`。做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
 - Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`、`~/.config/colab-cli`，以及 uv 安裝 Colab CLI 會用到的 `~/.local/share/uv`、`~/.local/bin`、`~/.cache/uv`（Windows 是 `%APPDATA%\uv`、`%LOCALAPPDATA%\uv`、`%USERPROFILE%\.local\bin`），並連到 github.com、api.groq.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）；長時間的 GPU 或 Colab 工作用背景執行，自己確認進度。
 - Claude adapter：用 Bash 執行；`colab start`、`smoke`、`film` 會跑十分鐘以上，用背景執行並等完成通知。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`，子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行；同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。
@@ -1032,6 +1043,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 
 - `batch` 讀的是上游 `tools/h3_shot.py` 的分鏡 JSON，首幀、配音、參考圖會自動一起打包上傳，成品下載回各 spec 旁邊。加 `--stop-after` 會在下載完自動關機。
 - 全雲端時 `film` 會把片子資料夾整包上傳，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。每個人工關卡之間都會下載一次給人看；要重做的檔案刪掉，再跑下一段就會從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`。
+- 台詞走 `voice-reply` 時，在本機先跑 `film_voice_reply.py make` 與 `check`，音檔會跟著片子資料夾上傳。`film` 會擋沒給 stage 或含 `voices` 的呼叫（`voices` 會改用 BreezyVoice 重念），`h3`、`amb`、`edl`、`music`、`cut`、`review` 要有通過且之後沒改過的 `check` 才放行。做法見 [production-flow.md](production-flow.md)〈角色台詞改用 voice-reply〉。
 - 本機＋雲端：所有鏡頭排成一個佇列，本機從前面一支一支拿，Colab 開好後從後面一批批拿；雲端失敗的鏡頭會退回給本機。鏡頭少於 8 支會全部在本機跑。上游實測 34 鏡比全部本機快約 45%，Colab 用掉約 2 單元。
 
 ## 花費與時間（上游實測）
@@ -1223,7 +1235,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 4. **✅ 人工關卡 1：劇本**。
 5. **填 `film.json`**：複製 `pipeline/template_local/` 成新資料夾，填角色、場景母版、每一鏡。
 6. **角色、場景、首幀** → **✅ 人工關卡 2：首幀總覽**（臉與服裝一致、沒有多手多腳、背景沒有字）。
-7. **配音、H3** → 抽格檢查換臉、多出人、鏡頭漂移，不合格就換 seed 重拍。
+7. **配音**（先問走 Breeze 路線還是 `voice-reply`，見下方〈語音〉）→ **H3** → 抽格檢查換臉、多出人、鏡頭漂移，不合格就換 seed 重拍。
 8. **環境音、剪接、配樂、片尾、組裝、自審五遍** → **✅ 人工關卡 3：成片**，一定給人看完整影片。
 
 `make_film.py` 可以分段跑，已存在的產物會跳過，中斷後從斷點接著做。難的片可以在劇本與首幀之間加 Blender 預演，讀上游 `agent/skills/blender-previs/`；它只解決空間與運鏡，不解決對嘴。
@@ -1246,12 +1258,31 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 
 | 用途 | 走哪條路 | 備註 |
 | :-- | :-- | :-- |
-| 角色台詞 | 跑 `voices` 之前先問使用者：要不要用上游的 Breeze 路線（Breeze TTS 2 依 `voice_design` 設計角色參考音一次 → BreezyVoice 念每句台詞並自動挑候選）。要才跑 `voices`；不要的話改走 `voice-reply`，**目前還不支援**，先停在這一步並告知 | 做這支片**不算**明確要求：全域規則規定 Breeze TTS 2、BreezyVoice 只在使用者明確要求時用。Breeze TTS 2 是非商用授權，營利用途要先替換。每個角色的 `voice_design` 要寫明性別與年齡，沒寫先問，不猜 |
+| 角色台詞 | 配音前先問使用者走哪條路：要上游的 Breeze 路線（Breeze TTS 2 依 `voice_design` 設計角色參考音一次 → BreezyVoice 念每句台詞並自動挑候選）才跑 `voices`；不要的話用本 skill 的 `film_voice_reply.py` 走 `voice-reply`，見下方〈角色台詞改用 voice-reply〉 | 做這支片**不算**明確要求：全域規則規定 Breeze TTS 2、BreezyVoice 只在使用者明確要求時用。Breeze TTS 2 是非商用授權，營利用途要先替換。每個角色的 `voice_design` 要寫明性別與年齡，沒寫先問，不猜 |
 | 由真人擔任的角色 | 只用本人同意的聲音；使用者本人走 `voice-reply --breeze-profile <name>`（Breeze Blue 雲端克隆，失敗改本機 VoxCPM2） | 不把真人錄音當 BreezyVoice 的零樣本參考音，也不換成別人的聲音。範本沒有指定外部音檔的欄位：先照常跑 `voices`，再把 `out/voice_picks.json` 裡該句的 `file` 改成 `voice-reply` 產出的 wav（先去掉頭尾靜音），然後跑 `h3`。這個替換上游沒驗證過，第一次先拿一鏡試 |
 | 旁白、片頭片尾口播 | `voice-reply` 一般路線，先問男聲或女聲 | 機密文字用 `--engine say` |
 | 挑音用的發音對照 | 上游用 edge-tts 的 zh-TW 聲音當對照 | 與全域 Edge-TTS 路線一致；只用來比對，不進成片 |
 
-**目前不支援（之後開發）**：上游範本的 `voices` 階段只會用 BreezyVoice 產生台詞，也沒有欄位接外部音檔，所以用 `voice-reply` 產生的角色台詞還接不進對嘴與剪接。使用者不要 Breeze 路線時，停在配音這一步、在交付說明寫明原因，不要自己改跑 `voices`。
+#### 角色台詞改用 voice-reply
+
+上游的 `voices` 只會叫 BreezyVoice，但後面的 `h3`、`amb`、`edl`、`cut` 只讀 `out/voice_picks.json` 裡每句的音檔路徑。`scripts/film_voice_reply.py` 用 `voice-reply` 產生每句台詞，寫出同樣格式的 `voice_picks.json`，取代 `voices` 這一步；上游程式不用改。
+
+```bash
+V="{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/film_voice_reply.py"
+python3 "$V" make <片資料夾> --gender zhe=male --gender chen=female
+python3 "$V" check <片資料夾>
+```
+
+1. **先問每個說話角色要男聲還是女聲**，加 `--gender 角色=female|male`。少一個就停下並列出角色的 `voice_design`，不從描述猜。
+2. **全片一個引擎**：說話角色全是女聲時從 ElevenLabs Anna Su 開始；只要有男聲，全片用 Edge-TTS（女聲曉臻、男聲雲哲），因為男聲路線不用 ElevenLabs。某一句失敗先用同一個引擎重試兩次（Edge 偶爾會回「沒收到音訊」），還是掉到下一個引擎（額度、網路）才全片改用那個引擎重念；同一個角色中途換了聲音也一樣重試，重試後還是不同就停下。機密台詞加 `--engine say`，走 voice-reply 的本機語音（Apple 神經語音；女聲沒裝時退成 macOS `say`，男聲沒裝就停），不上傳。
+3. **同性別的角色會撞聲**：腳本會停下。先各產一句試聽給使用者挑，再加 `--voice 角色=zh-TW-HsiaoYuNeural`（Edge 的另一個女聲）、`--pitch 角色=+20Hz`，或使用者接受同一個聲音時加 `--allow-same-voice`。指定聲音或音高時全片用 Edge-TTS。
+4. **輸出**：`out/voice/vr/line<i>.wav`（48 kHz、單聲道、16 bit，頭尾靜音照上游挑音的做法只留 80／150 毫秒，峰值 −3 dBFS）、`out/voice_picks.json`、`out/voice/vr/manifest.json`（引擎、聲音、每句的雜湊）。`voice_picks.json` 寫的是片資料夾內的相對路徑，所以 `make_film.py` 一定要在片資料夾裡執行（上游 README 與 `colab film` 本來就這樣做）。已經念好、內容沒變的句子會跳過，`--force` 全部重念。
+5. **念錯字**：在那一鏡的 `line` 加 `"vr_text"`（只給 voice-reply 念的寫法，例如換成同音字），重跑 `make`。上游的 `"tts"` 欄位是 BreezyVoice 的注音寫法，這裡不用。
+6. **`check`**：不連網、不用顯卡。確認每句音檔的格式與頭尾靜音、`voice_picks.json` 沒被換掉；照 `make_film.py` 的算法排出每鏡 H3 秒數、成片時間軸與字幕起訖，抓超過 12 秒的鏡頭、台詞重疊、台詞被鏡尾切掉；片尾名單還寫 BreezyVoice／Breeze TTS 2 時，會給出要改成的文字（例如 `["Edge-TTS（曉臻、雲哲）", "配音"]`）。印出 `RESULT … ok=yes` 才往下。改了 `film.json` 或重念後要重跑。
+7. **之後的 stage 一律明列、不含 `voices`**。本機 runtime：在片資料夾裡 `make_film.py h3`，再 `amb edl music ending cut review`；不給 stage 會連 `voices` 一起跑，把台詞換回 BreezyVoice（`check` 會抓到）。Colab：`voice-reply` 在本機合成，再 `colab film pipeline/<片名> h3 --yes`；`colab film` 會擋沒給 stage 或含 `voices` 的呼叫，`h3`、`amb`、`edl`、`music`、`cut`、`review` 也要有通過且之後沒改過的 `check` 才放行。
+8. **交付**：寫 `check` 回報的實際引擎與聲音；`TOOL_EVALUATION.md` 的語音列選 `voice-female-route`／`voice-male-route` 與實際引擎那一列，`voice-breezyvoice` 標 `not-needed`。
+
+Windows runtime 沒裝 `voice-reply` 時，腳本會改用 skill 裡的 `voice_reply.py` 搭配上游的 `C:\AI\Voice` 環境（有 edge-tts；沒有 ElevenLabs 套件，所以女聲也是 Edge-TTS）；這條路還沒在 Windows 實測。
 
 ### 語音轉文字
 
@@ -1305,6 +1336,7 @@ B 路線不能用 `make_film.py` 整支自動跑；一鏡一鏡做好後交給�
 - 三個人工關卡都有使用者的確認紀錄。
 - 上游自審五遍（抽格、聽寫、雜訊、黑畫面與響度、切點）都跑過，結果放在 `review/`。
 - 片尾有 AI 生成標示；營利用途已換掉非商用元件。
+- 台詞走 `voice-reply` 時，`film_voice_reply.py check` 最後一次是 `ok=yes`，交付說明寫實際引擎。
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_PRODUCTION_FLOW_MD_88063F63FE
 
 # local-ai-short-film/references/runtime-install.md
@@ -1382,6 +1414,525 @@ py -3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" gro
 
 重跑 `local_film_setup.py install` 會對上游副本做 `git pull --ff-only`。上游的 `requirements`、`downloads_*.json` 或 `custom_nodes.txt` 有變時，照新版 `AGENT_SETUP.md` 補裝並重跑 `smoke_test.py`；不要只更新程式不更新環境。重新複製 `tools\` 之後，再執行一次 `groq-pick --enable`。
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_RUNTIME_INSTALL_MD_B353662DF7
+
+# local-ai-short-film/scripts/film_voice_reply.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/film_voice_reply.py")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/film_voice_reply.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_FILM_VOICE_REPLY_PY_F709E03950'
+#!/usr/bin/env python3
+"""Character lines for an upstream make_film.py film through the shared voice-reply route (local-ai-short-film skill).
+
+The upstream `voices` stage speaks every line with BreezyVoice (voices designed by Breeze TTS 2), which the global
+rules allow only on the user's explicit request. When the user picks voice-reply instead, run this script in place
+of `voices`. It writes the same hand-off the later stages (h3, amb, edl, cut) read, so make_film.py stays unchanged:
+  out/voice/vr/line<i>.wav    one file per line: 48 kHz mono 16-bit, head/tail silence trimmed like the upstream picker
+  out/voice_picks.json        upstream schema; "file" is relative to the film folder, because make_film.py runs from
+                              there both on the local runtime and on the Colab VM (colab film)
+  out/voice/vr/manifest.json  engine, voices and a hash of every line, so check can spot a later overwrite
+
+Subcommands:
+  make   FILM_DIR --gender CHAR=female|male ...   synthesize every line, one engine for the whole film
+  check  FILM_DIR                                  files, format, H3 shot length, subtitle timing and ending credits;
+                                                   run it before h3 and again before cut (colab film refuses without it)
+
+After make + check, never run make_film.py without a stage list and never include `voices`: that stage would
+speak the lines again with BreezyVoice and overwrite out/voice_picks.json.
+Standard library only (Python 3.9+) plus ffmpeg / ffprobe; voice-reply does the synthesis.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import math
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+import wave
+from array import array
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+SR = 48000                       # make_film.py SR; writing at this rate avoids one more resample
+FPS = 24                         # make_film.py FPS
+HEAD_KEEP, TAIL_KEEP = 0.08, 0.15  # upstream breezyvoice_pick.write_trimmed keeps 80 ms / 150 ms
+TOP_DB = 40                      # upstream trims with librosa top_db=40
+PEAK_DBFS = -3.0
+MAX_SHOT = 12.0                  # docs/03: past 12 s H3 drifts and cuts on its own
+ENGINES = ["elevenlabs", "edge", "say"]          # voice-reply fallback order
+RETRY_WAIT = (3, 8)              # a line that fell back is tried again on the same engine before the film moves down
+# "say" is voice-reply's on-device route: the Apple neural voice of the gender, else macOS say (female only)
+MODE_ENGINE = {"elevenlabs-file": "elevenlabs", "edge-file": "edge", "edge-stream": "edge", "macos-neural": "say", "say": "say"}
+EDGE_DEFAULT = {"female": "zh-TW-HsiaoChenNeural", "male": "zh-TW-YunJheNeural"}
+EDGE_NAME = {"zh-TW-HsiaoChenNeural": "曉臻", "zh-TW-HsiaoYuNeural": "曉雨", "zh-TW-YunJheNeural": "雲哲"}
+VR_DIR = Path("out") / "voice" / "vr"
+
+
+# ---------------------------------------------------------------------------------------------- film.json
+def load_film(film_dir: Path, film: str) -> dict:
+    path = film_dir / film
+    if not path.is_file():
+        raise SystemExit(f"STOP：找不到 {path}")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def film_lines(cfg: dict) -> list[tuple[str, dict]]:
+    """Same order and numbering as make_film.py LINES (line<i> = i-th shot that has a line)."""
+    return [(s["id"], s["line"]) for s in cfg["shots"] if s.get("line")]
+
+
+def spoken_text(line: dict) -> str:
+    """vr_text (this script only) > text. The upstream "tts" field is BreezyVoice notation (bopomofo marks)."""
+    return (line.get("vr_text") or line["text"]).strip()
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def pairs(values: list[str], flag: str) -> dict[str, str]:
+    out = {}
+    for v in values:
+        if "=" not in v:
+            raise SystemExit(f"STOP：{flag} 要寫成 角色代號=值，看到 {v}")
+        k, val = v.split("=", 1)
+        out[k.strip()] = val.strip()
+    return out
+
+
+# ---------------------------------------------------------------------------------------------- audio
+def decode(path: Path) -> array:
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ar", str(SR), "-ac", "1", "-f", "s16le", "-"],
+                         capture_output=True, check=True).stdout
+    pcm = array("h")
+    pcm.frombytes(raw[: len(raw) // 2 * 2])
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    return pcm
+
+
+def speech_span(pcm: array, sr: int = SR) -> tuple[int, int]:
+    """[start, end) samples above max-RMS minus TOP_DB, framed like librosa.effects.trim (2048 / 512)."""
+    frame, hop = 2048, 512
+    rms = []
+    for i in range(0, max(1, len(pcm) - frame + 1), hop):
+        seg = pcm[i:i + frame]
+        rms.append(math.sqrt(sum(x * x for x in seg) / max(1, len(seg))))
+    ref = max(rms) if rms else 0.0
+    if ref <= 0:
+        return 0, 0
+    thr = ref * 10 ** (-TOP_DB / 20)
+    on = [i for i, r in enumerate(rms) if r > thr]
+    return on[0] * hop, min(len(pcm), on[-1] * hop + frame)
+
+
+def write_wav(path: Path, pcm: array) -> None:
+    data = array("h", pcm)
+    if sys.byteorder == "big":
+        data.byteswap()
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(data.tobytes())
+
+
+def finish_line(raw: Path, dst: Path) -> list[float]:
+    """Trim like the upstream picker, peak-normalise to PEAK_DBFS, write 48 kHz mono 16-bit. Returns [cut head s, length s]."""
+    pcm = decode(raw)
+    a, b = speech_span(pcm)
+    if b <= a:
+        raise SystemExit(f"STOP：{raw} 是靜音，voice-reply 沒有產生聲音")
+    a = max(0, a - int(HEAD_KEEP * SR))
+    b = min(len(pcm), b + int(TAIL_KEEP * SR))
+    seg = pcm[a:b]
+    peak = max(abs(x) for x in seg) or 1
+    gain = min(10 ** (PEAK_DBFS / 20) * 32767 / peak, 10.0)      # at most +20 dB
+    write_wav(dst, array("h", (max(-32768, min(32767, int(round(x * gain)))) for x in seg)))
+    return [round(a / SR, 3), round((b - a) / SR, 3)]
+
+
+def wav_info(path: Path) -> dict:
+    with wave.open(str(path), "rb") as w:
+        sr, ch, width, n = w.getframerate(), w.getnchannels(), w.getsampwidth(), w.getnframes()
+        raw = w.readframes(n)
+    info = {"sr": sr, "channels": ch, "bits": width * 8, "dur": round(n / sr, 3) if sr else 0.0}
+    if width == 2 and ch == 1:
+        pcm = array("h")
+        pcm.frombytes(raw)
+        if sys.byteorder == "big":
+            pcm.byteswap()
+        a, b = speech_span(pcm, sr)
+        info["head_silence"] = round(a / sr, 3)
+        info["tail_silence"] = round((n - b) / sr, 3)
+    return info
+
+
+# ---------------------------------------------------------------------------------------------- voice-reply
+def voice_reply_cmd() -> list[str] | None:
+    env = os.environ.get("VOICE_REPLY_CMD")
+    if env:
+        return [env] if os.name == "nt" else shlex.split(env)
+    found = shutil.which("voice-reply")
+    if found:
+        return [found]
+    for p in (Path.home() / ".local/share/agent-tools/python-tools/bin/voice-reply",
+              Path.home() / ".codex/python-tools/bin/voice-reply"):
+        if p.is_file():
+            return [str(p)]
+    # Windows runtime without a voice-reply install: the skill's script with the upstream Voice venv (it has edge-tts).
+    script = Path(__file__).resolve().parents[2] / "voice-reply" / "scripts" / "voice_reply.py"
+    py = os.environ.get("PY_VOICE", r"C:\AI\Voice\venv\Scripts\python.exe")
+    if script.is_file() and Path(py).is_file():
+        return [py, str(script)]
+    return None
+
+
+def voice_label(engine: str, gender: str, opts: dict) -> str:
+    if engine == "elevenlabs":
+        return "ElevenLabs Anna Su"
+    if engine == "edge":
+        v = opts.get("voice") or EDGE_DEFAULT[gender]
+        extra = "".join(f" {k}={opts[k]}" for k in ("pitch", "rate") if opts.get(k))
+        return v + extra
+    return f"macOS 本機語音（{'女聲' if gender == 'female' else '男聲'}）"
+
+
+def same_voice(labels: dict[str, str]) -> list[list[str]]:
+    seen: dict[str, list[str]] = {}
+    for who, lab in labels.items():
+        seen.setdefault(lab, []).append(who)
+    return [v for v in seen.values() if len(v) > 1]
+
+
+def synth(vr: list[str], engine: str, gender: str, opts: dict, text_file: Path, raw: Path) -> tuple[str, str, str, list[str]]:
+    """(mode, engine family, voice voice-reply reports, fallback notes)."""
+    cmd = vr + ["--voice-gender", gender, "--engine", engine, "--out", str(raw), "--file", str(text_file)]
+    if engine == "edge":
+        for k in ("voice", "pitch", "rate"):
+            if opts.get(k):
+                cmd += [f"--{k}", opts[k]]
+    raw.unlink(missing_ok=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    notes = [l.strip() for l in r.stderr.splitlines() if l.strip().startswith(("fallback=", "warn=", "skip="))]
+    m = [l for l in r.stdout.splitlines() if "mode=" in l]
+    if r.returncode != 0 or not m or not raw.is_file():
+        raise SystemExit(f"STOP：voice-reply 失敗（exit {r.returncode}）：{(r.stdout + r.stderr).strip()[-800:]}")
+    mode = re.search(r"mode=(\S+)", m[-1]).group(1)
+    v = re.search(r"voice=(.+?)(?: output=| first_sound=|$)", m[-1])
+    if mode not in MODE_ENGINE:
+        raise SystemExit(f"STOP：voice-reply 用了 {mode}，不是 ElevenLabs／Edge-TTS／本機語音其中之一")
+    return mode, MODE_ENGINE[mode], (v.group(1).strip() if v else ""), notes
+
+
+# ---------------------------------------------------------------------------------------------- make
+def cmd_make(args: argparse.Namespace) -> int:
+    fd = args.film_dir.resolve()
+    cfg = load_film(fd, args.film)
+    chars, lines = cfg["chars"], film_lines(cfg)
+    if not lines:
+        print("這支片沒有台詞，不需要配音。")
+        return 0
+    speakers = list(dict.fromkeys(ln["who"] for _, ln in lines))
+    genders = pairs(args.gender, "--gender")
+    opts = {k: {} for k in speakers}
+    for flag, key in (("--voice", "voice"), ("--pitch", "pitch"), ("--rate", "rate")):
+        for who, val in pairs(getattr(args, key), flag).items():
+            if who not in opts:
+                raise SystemExit(f"STOP：{flag} 的 {who} 不是有台詞的角色（{', '.join(speakers)}）")
+            opts[who][key] = val
+    for who in genders:
+        if who not in chars:
+            raise SystemExit(f"STOP：film.json 沒有角色 {who}")
+    missing = [w for w in speakers if genders.get(w) not in ("female", "male")]
+    if missing:
+        print("STOP：先問使用者每個有台詞的角色要男聲還是女聲（不從描述猜），再加 --gender 角色=female|male：")
+        for w in missing:
+            c = chars.get(w, {})
+            print(f"  {w}（{c.get('name', '')}）：{c.get('voice_design', '沒有 voice_design')}")
+        return 2
+
+    tuned = any(opts[w] for w in speakers)
+    if args.engine == "auto":
+        start = "elevenlabs" if all(genders[w] == "female" for w in speakers) and not tuned else "edge"
+    else:
+        start = args.engine
+    if start == "elevenlabs" and any(genders[w] == "male" for w in speakers):
+        raise SystemExit("STOP：有男聲角色；voice-reply 的男聲路線不用 ElevenLabs，全片一個引擎只能從 Edge-TTS 起跑")
+    if tuned and start != "edge":
+        raise SystemExit("STOP：--voice／--pitch／--rate 只對 Edge-TTS 有效；不要指定 --engine elevenlabs／say")
+
+    vr = voice_reply_cmd()
+    if not vr:
+        raise SystemExit("STOP：找不到 voice-reply。macOS 先裝 voice-reply skill（LazyPack Item 37）；"
+                         "Windows runtime 可設 PY_VOICE 指向有 edge-tts 的 Python，或設 VOICE_REPLY_CMD")
+
+    vd = fd / VR_DIR
+    raw_dir = vd / "raw"
+    picks_path = fd / "out" / "voice_picks.json"
+    man_path = vd / "manifest.json"
+    old = json.loads(man_path.read_text(encoding="utf-8")) if man_path.is_file() else None
+    if picks_path.is_file() and not old and not args.replace:
+        print(f"STOP：{picks_path.relative_to(fd)} 已存在、不是 voice-reply 產生的（多半是 BreezyVoice 的 voices 階段）。"
+              "使用者確認要改用 voice-reply 後，加 --replace 再跑。")
+        return 2
+
+    def voices_for(engine: str) -> dict[str, str] | None:
+        labels = {w: voice_label(engine, genders[w], opts[w]) for w in speakers}
+        clash = same_voice(labels)
+        if clash and not args.allow_same_voice:
+            print(f"STOP：引擎 {engine} 下這幾個角色會是同一個聲音：" + "、".join("／".join(c) for c in clash) +
+                  "。讓使用者決定：Edge 女聲可用 --voice 角色=zh-TW-HsiaoYuNeural、任一 Edge 聲音可用 --pitch 角色=+20Hz 拉開，"
+                  "或接受同一個聲音加 --allow-same-voice。")
+            return None
+        return labels
+
+    engine = start
+    labels = voices_for(engine)
+    if labels is None:
+        return 2
+    if args.dry_run:
+        print(f"dry-run：{len(lines)} 句、起跑引擎 {start}；" + "；".join(f"{w}={labels[w]}" for w in speakers))
+        return 0
+
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    while True:
+        entries, restart, used = {}, None, {}         # used: the voice each character got, must not change mid-film
+        for i, (sid, ln) in enumerate(lines):
+            who, text = ln["who"], spoken_text(ln)
+            dst = vd / f"line{i}.wav"
+            key = dict(who=who, spoken=text, gender=genders[who], voice=labels[who], engine=engine)
+            prev = (old or {}).get("lines", {}).get(str(i))
+            if (not args.force and prev and dst.is_file() and all(prev.get(k) == v for k, v in key.items())
+                    and prev.get("sha256") == sha256(dst)):
+                entries[str(i)] = prev
+                used.setdefault(who, prev.get("used_voice", ""))
+                print(f"skip line{i} {sid}（已存在）", flush=True)
+                continue
+            tf = raw_dir / f"line{i}.txt"
+            tf.write_text(text + "\n", encoding="utf-8")
+            raw = raw_dir / f"line{i}.mp3"
+            mode, got, voice, notes = synth(vr, engine, genders[who], opts[who], tf, raw)
+            for wait in RETRY_WAIT:                   # Edge sometimes answers NoAudioReceived once; do not drop the film for that
+                if got == engine and used.get(who, voice) == voice:
+                    break
+                why = f"掉到 {got}" if got != engine else f"聲音從 {used[who]} 變成 {voice}"
+                print(f"line{i} {sid} {why}（{'；'.join(notes)}），{wait} 秒後用 {engine} 再試", flush=True)
+                time.sleep(wait)
+                mode, got, voice, notes = synth(vr, engine, genders[who], opts[who], tf, raw)
+            if got != engine:
+                restart = (got, sid, notes)
+                break
+            if used.setdefault(who, voice) != voice:
+                raise SystemExit(f"STOP：{who} 前面的台詞是 {used[who]}，{sid} 一直變成 {voice}（{'；'.join(notes)}）；"
+                                 "同一個角色不換聲音，停下回報")
+            trim = finish_line(raw, dst)
+            entries[str(i)] = dict(shot=sid, **key, text=ln["text"], mode=mode, used_voice=voice, file=(VR_DIR / dst.name).as_posix(),
+                                   dur=trim[1], trim=trim, sha256=sha256(dst), notes=notes)
+            print(f"line{i} {sid} {who}「{text}」→ {mode} {trim[1]:.2f}s", flush=True)
+        if not restart:
+            break
+        got, sid, notes = restart
+        if ENGINES.index(got) <= ENGINES.index(engine):
+            raise SystemExit(f"STOP：{sid} 從 {engine} 跑到 {got}，不是往下的備援；停下回報：{notes}")
+        print(f"{sid} 從 {engine} 掉到 {got}（{'；'.join(notes)}）→ 全片改用 {got} 重做，維持一個引擎", flush=True)
+        engine = got
+        labels = voices_for(engine)
+        if labels is None:
+            return 2
+
+    manifest = dict(route="voice-reply", engine=engine, made_at=dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                    film=args.film, voice_reply=" ".join(vr),
+                    chars={w: dict(gender=genders[w], voice=labels[w], used_voice=used.get(w, ""), **opts[w]) for w in speakers},
+                    lines=entries)
+    man_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    picks = {k: dict(shot=e["shot"], who=e["who"], text=e["text"], file=e["file"], heard=None, tw_score=None,
+                     needs_review=False, engine=f"voice-reply:{engine}", voice=e.get("used_voice") or e["voice"])
+             for k, e in entries.items()}
+    picks_path.write_text(json.dumps(picks, ensure_ascii=False, indent=1), encoding="utf-8")
+    (vd / "check.json").unlink(missing_ok=True)            # anything checked before no longer applies
+    print(f"RESULT voice=voice-reply engine={engine} lines={len(entries)} "
+          + " ".join(f"{w}={used.get(w) or labels[w]}" for w in speakers))
+    print("下一步：check 這支片；通過後的 stage 一律明列、不含 voices。")
+    return 0
+
+
+# ---------------------------------------------------------------------------------------------- check
+def frames_for(d: float) -> int:          # make_film.py frames_for
+    n = 0
+    while 17 * n + 5 < d * FPS:
+        n += 1
+    return 17 * n + 5
+
+
+def credit_text(manifest: dict) -> str:
+    eng = manifest.get("engine")
+    if eng == "elevenlabs":
+        return "ElevenLabs（Anna Su）"
+    names = []
+    for c in manifest.get("chars", {}).values():
+        v = c.get("used_voice") or c.get("voice", "").split(" ")[0]
+        names.append(EDGE_NAME.get(v, v))
+    names = "、".join(dict.fromkeys(n for n in names if n))
+    return ("Edge-TTS" if eng == "edge" else "macOS 語音") + (f"（{names}）" if names else "")
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    fd = args.film_dir.resolve()
+    cfg = load_film(fd, args.film)
+    lines, mix = film_lines(cfg), cfg.get("mix", {})
+    vd = fd / VR_DIR
+    man_path, picks_path = vd / "manifest.json", fd / "out" / "voice_picks.json"
+    fails, warns = [], []
+    if not man_path.is_file():
+        print(f"STOP：找不到 {man_path.relative_to(fd)}；先跑 make。")
+        return 2
+    man = json.loads(man_path.read_text(encoding="utf-8"))
+    picks = json.loads(picks_path.read_text(encoding="utf-8")) if picks_path.is_file() else {}
+    engine = man.get("engine")
+    used = {e.get("engine") for e in man.get("lines", {}).values()}
+    if used != {engine}:
+        fails.append(f"manifest 裡不只一個引擎：{sorted(map(str, used))}")
+    per_char: dict[str, set] = {}
+    for e in man.get("lines", {}).values():
+        per_char.setdefault(e.get("who"), set()).add(e.get("used_voice", ""))
+    for who, vs in per_char.items():
+        if len(vs) > 1:
+            fails.append(f"{who} 的台詞用了不只一個聲音：{sorted(vs)}（重跑 make --force）")
+
+    durs = {}
+    for i, (sid, ln) in enumerate(lines):
+        p, e = picks.get(str(i)), man.get("lines", {}).get(str(i))
+        tag = f"line{i} {sid}"
+        if not e:
+            fails.append(f"{tag}：manifest 沒有這句（film.json 改過台詞？重跑 make）")
+            continue
+        if e.get("who") != ln["who"] or e.get("text") != ln["text"] or e.get("spoken") != spoken_text(ln):
+            fails.append(f"{tag}：film.json 的台詞或角色和配音時不同（重跑 make）")
+        if not p or p.get("file") != e.get("file") or p.get("shot") != sid:
+            fails.append(f"{tag}：out/voice_picks.json 不是這次 voice-reply 寫的（可能被 voices 階段覆寫成 BreezyVoice）")
+            continue
+        f = fd / p["file"]
+        if Path(p["file"]).is_absolute() or not f.is_file():
+            fails.append(f"{tag}：找不到 {p['file']}（要是片資料夾內的相對路徑）")
+            continue
+        if sha256(f) != e.get("sha256"):
+            fails.append(f"{tag}：{p['file']} 和 make 寫的不同（被換過）")
+        info = wav_info(f)
+        if (info["sr"], info["channels"], info["bits"]) != (SR, 1, 16):
+            fails.append(f"{tag}：{info['sr']} Hz／{info['channels']} 聲道／{info['bits']} bit，應為 48000 Hz 單聲道 16 bit")
+        if info["dur"] < 0.3:
+            fails.append(f"{tag}：只有 {info['dur']} 秒")
+        if info.get("head_silence", 0) > 0.15 or info.get("tail_silence", 0) > 0.25:
+            fails.append(f"{tag}：頭尾靜音 {info.get('head_silence')}／{info.get('tail_silence')} 秒，開口時間和字幕會不準")
+        durs[sid] = info["dur"]
+
+    # Timeline exactly as make_film.py computes it (shot_secs / edl / cut subtitles), with each H3 clip assumed to be
+    # as long as the spec asks for. Upstream template commit 0bd9a71.
+    lead, t, rows = mix.get("say_lead", 0.2), 0.0, []
+    for s in cfg["shots"]:
+        d = s["dur"]
+        ln = s.get("line")
+        ld = durs.get(s["id"]) if ln else None
+        if ln and ld is None:
+            continue
+        if ln:
+            d = max(d, ln["at"] + ld + 0.8)
+        if d > MAX_SHOT:
+            fails.append(f"{s['id']}：配音後這鏡要 {d:.2f} 秒，超過 H3 的 {MAX_SHOT:.0f} 秒（縮短台詞、提早開口或拆鏡）")
+        secs = frames_for(d) / FPS
+        a, b, row_lines = float(s.get("cut_in", 0.0)), s.get("cut_out"), []
+        if ln:
+            fs = round(t + ln["at"] - a - lead, 3)
+            row_lines.append(dict(who=ln["who"], text=ln["text"], film_start=fs, film_end=round(fs + ld, 3)))
+            if ln["at"] - a - lead < -0.05:
+                warns.append(f"{s['id']}：台詞會從上一鏡就開口（at − cut_in − say_lead < 0）")
+            if b is None:
+                b = ln["at"] + ld + s.get("tail", mix.get("default_tail", 0.55))
+        b = secs if b in (None, "full") else min(float(b), secs)
+        rows.append(dict(id=s["id"], secs=round(secs, 3), start=round(t, 3), dur=round(b - a, 3), lines=row_lines))
+        t += b - a
+    caps = sorted(((l, r) for r in rows for l in r["lines"]), key=lambda x: x[0]["film_start"])
+    subs = []
+    for k, (l, r) in enumerate(caps):
+        a = l["film_start"] - 0.05
+        b = l["film_end"] + 0.45
+        if k + 1 < len(caps):
+            b = min(b, caps[k + 1][0]["film_start"] - 0.1)
+        b = min(b, r["start"] + r["dur"] - 0.04)
+        subs.append(dict(shot=r["id"], who=l["who"], text=l["text"], start=round(a, 3), end=round(b, 3),
+                         speech=[l["film_start"], l["film_end"]]))
+        if l["film_end"] > r["start"] + r["dur"] + 0.05:
+            fails.append(f"{r['id']}：台詞在鏡尾前還沒講完（調 tail 或 cut_out）")
+        if k + 1 < len(caps) and caps[k + 1][0]["film_start"] < l["film_end"] - 0.05:
+            fails.append(f"{r['id']}：台詞和下一句重疊")
+        if b - a < 0.5:
+            fails.append(f"{r['id']}：字幕只顯示 {b - a:.2f} 秒")
+
+    credit = credit_text(man)
+    cards = json.dumps(cfg.get("ending", {}).get("cards", []), ensure_ascii=False)
+    if re.search(r"Breezy?Voice|Breeze TTS", cards):
+        fails.append(f"片尾名單還寫 BreezyVoice／Breeze TTS 2；把那張卡的配音改成 [\"{credit}\", \"配音\"]")
+    elif cfg.get("ending") and credit.split("（")[0] not in cards:
+        warns.append(f"片尾名單沒寫配音引擎；建議加 [\"{credit}\", \"配音\"]")
+
+    print(f"{'鏡':<4}{'H3 秒數':>8}  {'成片位置':<14} 台詞與字幕")
+    for r in rows:
+        sub = [x for x in subs if x["shot"] == r["id"]]
+        txt = "；".join(f"{x['who']}「{x['text']}」字幕 {x['start']:.2f}–{x['end']:.2f}（聲音 {x['speech'][0]:.2f}–{x['speech'][1]:.2f}）"
+                       for x in sub) or "—"
+        print(f"{r['id']:<4}{r['secs']:>8.2f}  {r['start']:6.2f}–{r['start'] + r['dur']:6.2f}  {txt}")
+    for w in warns:
+        print("WARN", w)
+    for f in fails:
+        print("FAIL", f)
+    ok = not fails
+    # local_film_setup.py colab film compares these before it runs a stage that reads the lines
+    hashes = {p.relative_to(fd).as_posix(): sha256(p) for p in (fd / args.film, picks_path, man_path) if p.is_file()}
+    rep = dict(ok=ok, checked_at=dt.datetime.now().astimezone().isoformat(timespec="seconds"), engine=engine,
+               credit=credit, hashes=hashes, fails=fails, warns=warns, shots=rows, subtitles=subs)
+    (vd / "check.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"RESULT voice=voice-reply engine={engine} lines={len(durs)} story={t:.2f}s ok={'yes' if ok else 'no'}")
+    return 0 if ok else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="command", required=True)
+    for name in ("make", "check"):
+        p = sub.add_parser(name)
+        p.add_argument("film_dir", type=Path, help="the film folder (film.json + make_film.py + out/)")
+        p.add_argument("--film", default="film.json", help="settings file inside the film folder (make_film.py --film)")
+        if name == "make":
+            p.add_argument("--gender", action="append", default=[], metavar="CHAR=female|male",
+                           help="required for every character with lines; ask the user, never guess")
+            p.add_argument("--engine", choices=["auto", *ENGINES], default="auto",
+                           help="auto: ElevenLabs when every speaker is female, else Edge-TTS; say = on-device voices "
+                                "(Apple neural, female falls back to say) for confidential text")
+            p.add_argument("--voice", action="append", default=[], metavar="CHAR=EDGE_VOICE", help="Edge-TTS voice override")
+            p.add_argument("--pitch", action="append", default=[], metavar="CHAR=+20Hz", help="Edge-TTS pitch")
+            p.add_argument("--rate", action="append", default=[], metavar="CHAR=-10%%", help="Edge-TTS rate")
+            p.add_argument("--allow-same-voice", action="store_true", help="the user accepted two characters sharing a voice")
+            p.add_argument("--replace", action="store_true", help="the user chose to replace existing BreezyVoice picks")
+            p.add_argument("--force", action="store_true", help="speak every line again")
+            p.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args(argv)
+    return {"make": cmd_make, "check": cmd_check}[args.command](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_FILM_VOICE_REPLY_PY_F709E03950
+chmod +x "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/film_voice_reply.py"
 
 # local-ai-short-film/scripts/groq_pick.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/groq_pick.py")"
@@ -1557,7 +2108,9 @@ Subcommands:
   groq-pick       install / remove the Groq-first ASR picker over the upstream one
   colab-ack       record that the user accepted the MiniMax H3 licence-region risk of Colab
   colab           run the upstream cloud/colab_h3.py (or hybrid_h3.py) with a Python 3.12+
-                  interpreter; anything that starts or keeps a Colab VM needs --yes
+                  interpreter; anything that starts or keeps a Colab VM needs --yes; `film` on a film
+                  whose lines came from voice-reply (film_voice_reply.py) refuses `voices`, a missing
+                  stage list, and later stages without a passing film_voice_reply.py check
 
 Standard library only, Python 3.9+, macOS / Linux / Windows.
 The local runtime (ComfyUI, four Python environments, ~150 GB of models) is not
@@ -1569,6 +2122,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import platform
@@ -1584,7 +2138,7 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-SKILL_VERSION = "0.5.1"
+SKILL_VERSION = "0.6.0"
 OWNER = "mathruffian-dot"
 # Highest tier first. Thresholds follow the upstream AGENT_SETUP tier table
 # (a "32GB" card reports a little under 32, so the cut-offs sit at 30 / 15 / 60 / 30).
@@ -1604,6 +2158,8 @@ GROQ_MARKER = "local-ai-short-film groq-first picker"
 COLAB_PACKAGE = "google-colab-cli"
 # colab_h3.py subcommands that neither start nor keep a VM (no compute units spent).
 COLAB_FREE = {"check", "status", "stop"}
+# Stages that read the voice-reply lines: colab film runs them only after film_voice_reply.py check passed.
+VOICE_CHECKED_STAGES = {"h3", "amb", "edl", "music", "cut", "review"}
 # Rough cost notes, measured upstream 2026-10-10/11 on a Google AI Pro account (Colab prices change).
 COLAB_COST = {
     "start": "預設完整安裝約 10.5 分鐘、約 1.5 單元；加 --h3-only 約 3.7 分鐘、約 0.55 單元",
@@ -2188,6 +2744,45 @@ def colab_subcommand(rest: list[str]) -> tuple[int | None, str | None]:
     return None, None
 
 
+def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
+    """STOP reason for `colab film` on a film whose lines came from voice-reply, or None.
+
+    film_voice_reply.py make leaves out/voice/vr/manifest.json. On such a film the upstream `voices` stage (also run
+    when no stage is given) would speak the lines again with BreezyVoice and overwrite out/voice_picks.json, so it is
+    refused; the stages that read the lines need a check.json whose ok is true and whose hashes still match.
+    """
+    pos, i, args = [], 0, rest[idx + 1:]
+    while i < len(args):
+        tok = args[i]
+        i += 2 if tok == "--env" else 1
+        if not tok.startswith("-"):
+            pos.append(tok)
+    if not pos:
+        return None
+    fd = Path(pos[0]).expanduser()
+    fd = fd if fd.is_absolute() else repo / fd
+    vr = fd / "out" / "voice" / "vr"
+    if not (vr / "manifest.json").is_file():
+        return None
+    stages = pos[1:]
+    if not stages or "voices" in stages:
+        return ("這支片的台詞是 voice-reply 產生的；" + ("不給 stage 會連 voices 一起跑，" if not stages else "")
+                + "voices 會改用 BreezyVoice 重念並蓋掉 out/voice_picks.json。stage 要明列且不含 voices，例如 h3，或 amb edl music ending cut review")
+    if not VOICE_CHECKED_STAGES & set(stages):
+        return None
+    try:
+        rep = json.loads((vr / "check.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        rep = None
+    if not rep or not rep.get("ok"):
+        return "voice-reply 台詞還沒通過檢查；先跑 film_voice_reply.py check " + str(fd) + "，RESULT 是 ok=yes 才往下"
+    for rel, digest in (rep.get("hashes") or {}).items():
+        f = fd / rel
+        if not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != digest:
+            return f"{rel} 在檢查之後改過；重跑 film_voice_reply.py check {fd}"
+    return None
+
+
 def cmd_colab(args: argparse.Namespace) -> int:
     rest = [t for t in args.colab_args if t != "--yes"]
     approved = len(rest) != len(args.colab_args)
@@ -2207,6 +2802,11 @@ def cmd_colab(args: argparse.Namespace) -> int:
     if not repo or not (repo / "cloud" / "colab_h3.py").is_file():
         print("STOP：找不到含 cloud/colab_h3.py 的上游副本；先跑 install --tier colab。")
         return 2
+    if sub == "film":
+        why = film_voice_guard(repo, rest, idx)
+        if why:
+            print(f"STOP：{why}。")
+            return 2
     # Check the token before running the CLI at all (colab_cli_info would call `colab version`).
     if not find_colab_cli():
         print(f"STOP：找不到 colab 指令；重跑 install --tier colab，或 uv tool install {COLAB_PACKAGE}。")
