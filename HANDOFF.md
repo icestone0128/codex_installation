@@ -3,19 +3,18 @@
 ## Current state
 
 - Repo：`main` 與 `origin/main` 同步，GitHub repo 為 Private（2026-10-03 起）；GitHub Pages、Firebase Hosting、Netlify 都未啟用。
-- 全域 skills：95 個在 `codex_symlink/skills`，三個 Agent 入口由 chezmoi 管理，description 皆 ≤ 90 字元。Codex 以 `~/.codex/config.toml` 的 `skills.config` 隱藏 27 個不該出現的項目（Claude 桌面版寫進共用資料夾的 `synced/`、waki-brain 子專案包），實際清單 94 項、沒有截斷。
+- 全域 skills：95 個在 `codex_symlink/skills`，三個 Agent 入口由 chezmoi 管理，description 皆 ≤ 90 字元。Codex 不該出現的 27 項（Claude 桌面版 `synced/`、waki-brain 子專案包）由 `check_skill_budget.py --fix-codex` 維護在 `~/.codex/config.toml` 的標記區塊，實際清單 94 項、0 截斷；收工時自動對帳。
 - LazyPack 共 58 項：skill 內嵌 51 identical、knowledge 內嵌 11 identical、0 version pin，Obsidian 懶人包鏡像一致。
-- 2026-10-17 外部教材 repo 更新整合完成（Arry 排除環境安裝章節與合約工具 skill）：新增 `report-page`、`personal-wiki`、`stoic-review` 0.2.0、`weekly-update-check`（Item 55～58）；`arry-assistant` 0.2.0 加首次訪談的稱呼與取名、〈協作慣例〉。`core-rules.md` 新增刪整個資料夾前先確認、「稱呼與招呼」指標、B 級備份不用 `cp -p`。
-- 每週更新：`200_Reference/scripts/weekly-update-check.sh` 是轉接入口，引擎是全域 skill `weekly-update-check`，本機設定在同資料夾的 `weekly-update-check.conf`；Claude 排程每週日 06:00。
-- 開工：駕駛艙用 `startup-sync/scripts/cockpit_digest.py` 只讀開頭與最新一筆；2026-09-30 以前的 111 筆工作紀錄封存在 Obsidian `專案庫/codex_installation/專案工作流程-工作紀錄封存.md`。skill 清單用 `startup-sync/scripts/check_skill_budget.py` 量 Codex 實際收到的清單。
+- 開工讀駕駛艙用 `startup-sync/scripts/cockpit_digest.py`（最新一筆先印）；收工用 `shutdown-sync/scripts/archive_cockpit.py` 把 30 天以前的紀錄搬到同資料夾的〈專案工作流程-工作紀錄封存〉。本專案與 readmoo_exporter、trivial_matters_of_work、trivial_matters_of_life、sensebar_ai_agent_subtitles、learn_from_meetings、tech_job_n_talk_subtitles 已封存，16 個專案的開工摘要都在 3.6k tokens 以下。
+- HANDOFF 規則：〈Current state〉每次重寫成現況，〈Last verified〉只留最近三筆（2026-10-18 寫進 `shutdown-sync`）。
+- 每週更新：轉接入口＋全域引擎 `weekly-update-check`＋本機 `weekly-update-check.conf`；2026-10-18 06:09 第一次正式更新，失敗 0／警告 0。報告裡的 npm 11→12 是 Homebrew 升 node 時換回內附 npm 再升回，不是新的大版本。
 - `python3` 是 Homebrew 3.15；Homebrew 換預設版本時可能退回 macOS 內建 3.9，每週更新會檢查。
 - Codex 已信任裝置＋時間 hook；Codex 的 `cloudflare-api` MCP 登入過期，待 Arry 重新登入。
 
 ## Next action
 
-**2026-10-17 留下的待辦**
+**待辦**
 
-- [ ] 2026-10-18（日）06:08 排程第一次用新引擎正式更新：讀 `~/.local/share/agent-tools/weekly-update-check/` 最新的 `*-apply.md`，核對結束碼與報告最後一行的失敗數，跨大版本的項目查上游不相容變更。
 - [ ] Arry 本人：終端機執行 `ntn login`。完成後實測哪些 `ntn` 指令可用（`whoami`、`api`、`datasources`；`pages` 要 integration token），補進 `我的 AI 能幹清單.md`。
 - [ ] Arry 本人：Codex 的 `cloudflare-api` MCP 重新登入（refresh token 被拒，invalid_grant）。
 - [ ] 可選：OpenUsage 的 Settings → Privacy 關掉「Help Make OpenUsage Better」。
@@ -55,6 +54,8 @@
 沒有技術阻塞。Notion 的 `ntn` 等 Arry 登入；Colab 測試等每月免費單元推送。
 
 ## Last verified
+
+2026-10-18 08:50 CST，Claude（Opus 5.5）：無頭 Claude 真實開工測試 12 步完成（摘要與 skill 清單檢查都用到；指令核准類的 3 步因測試模式無法核准）；`--fix-codex --write` 實測把清單從 121 項／70 截斷修回 94 項／0 截斷，重跑 nothing to change；6 個駕駛艙封存皆逐行比對通過、重跑 NOTHING_TO_MOVE；LazyPack 51 identical、knowledge 11 identical、0 version pin。
 
 2026-10-17 23:55 CST，Claude（Opus 5.5）：Codex `skills.config` 隱藏 27 項後，`codex debug prompt-input` 實際清單 94 項、0 截斷；`check_skill_budget.py` 與 `cockpit_digest.py` 在 macOS 內建 Python 3.9 與現行版本都可執行；駕駛艙拆成本篇加封存篇，原始內容逐行保留（只更新〈目前狀態〉4 行）。
 
