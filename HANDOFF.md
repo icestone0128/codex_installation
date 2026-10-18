@@ -54,8 +54,8 @@
 
 ## Last verified
 
+2026-10-18 10:56 CST，Claude（Opus 5.5）收工（第一次照新版 shutdown-sync）：chezmoi checkpoint clean、`add` 不需要、parity 三項 none；Codex 清單對帳 nothing to change（94 項、0 截斷）；駕駛艙封存檢查 NOTHING_TO_MOVE（19 筆、約 11.7k tokens）；LazyPack 51 identical、knowledge 11 identical、0 version pin、懶人包與 Arry 助手鏡像一致；`MEMORY.md` ≈ 1,785 tokens、clean；T2 索引 91 則；今日 36 份備份保留（PRUNED=1、0B）。
+
 2026-10-18 10:50 CST，Claude（Opus 5.5）：`cloudflare-api` 唯讀驗收通過，`codex exec --sandbox read-only` 回報 accounts=1、D1=0；Codex MCP 憑證鑰匙圈項目 10:40 更新；測試輸出已刪。
 
 2026-10-18 10:42 CST，Codex（Codex App）：`codex mcp login` 成功；`codex mcp list` 顯示 `cloudflare-api` enabled／OAuth；`codex mcp get` 確認 endpoint；Cloudflare MCP `whoami` 成功。授權流程限定 User、Account、Offline access、D1 Metadata Read、D1 Read、D1 Write。D1 清單尚未驗收，未做任何 API 寫入。
-
-2026-10-18 10:05 CST，Claude（Opus 5.5）：`ntn login` 完成，`ntn doctor` 7 項通過；加 `< /dev/null` 後 whoami、api（users/me、search、blocks）、datasources query、files list、pages get 皆 rc=0（只印計數、輸出已刪）；tool-integration-workflow VALID、相容性稽核 0。
