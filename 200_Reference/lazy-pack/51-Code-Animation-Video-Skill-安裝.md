@@ -784,7 +784,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.3.1"
+  version: "0.3.2"
   last-updated: "2026-10-18"
 ---
 
@@ -858,7 +858,7 @@ metadata:
 
 2. **建專案**：`hf_official.py fetch` 取得官方腳本（得到 `FE` 路徑），`hf_official.py new "$V/project"` 開專案。寫 `BRIEF.md` 與 `capture/extracted/`，用 `build-frame.mjs` 選一個線稿清楚的 preset（例如 `cobalt-grid`）產生 `frame.md`，加上繁體中文覆寫（motion-design 第 5 節）。`fetch_fonts.py` 把字型放進 `assets/fonts/`（印出的 SHA-256 抄進 `ASSETS.md`），從 `assets/explainer/theme.example.json` 起手寫 `theme.json`；它要在 `patch_captions.py` 之前寫好。
 3. **分鏡與旁白稿**：寫 `STORYBOARD.md` 與 `SCRIPT.md`（一格一句）。旁白照「子句」切，每個逗號就是一個畫面揭示點；數字在旁白寫成國字，畫面上照常寫阿拉伯數字。會在多格出現的主角先畫成一個共用 SVG（`assets/explainer/shared-asset.example.svg`）。
-4. **旁白**：`narrate_lines.py` 逐句產生 `assets/voice/raw/NN.wav`，先產前兩句。協作模式請使用者試聽，口音與情緒由人耳決定；自主模式繼續做，交付說明寫「旁白未經人耳試聽」。全片只用一個引擎，腳本看到混用或落到 `say` 會警告。`voice_meta.py` 去頭尾靜音、用原稿子句加停頓偵測對時間（不用聽寫），再跑 `audio.mjs sync-durations`。
+4. **旁白**：`narrate_lines.py` 逐句產生 `assets/voice/raw/NN.wav`，先產前兩句。協作模式請使用者試聽，口音與情緒由人耳決定；自主模式繼續做，交付說明寫「旁白未經人耳試聽」。全片只用一個引擎，腳本看到混用或落到 macOS 本機聲音會警告。`voice_meta.py` 去頭尾靜音、用原稿子句加停頓偵測對時間（不用聽寫），再跑 `audio.mjs sync-durations`。
 5. **鏡頭**：`shots.json` 寫「第幾個子句 → 畫面出現什麼」，`apply_shots.py` 換算成秒數寫回 `STORYBOARD.md`。先用 `hyperframes catalog --query` 找現成元件。
 6. **逐格製作**：`frame-packets.mjs` 產生每格的工作包，填好 `_dispatch_context.md`（從 `assets/explainer/dispatch_context.md` 複製）。每格只讀自己的工作包，只寫自己的 `compositions/frames/NN-*.html`；相鄰格要接同一個畫面時，先做完的那格把精確幾何轉給下一格。做完跑 `unify_frames.py`。
 7. **組裝**：`captions.mjs build` → `assemble-index.mjs`（字幕要先建好，否則 index 沒有字幕軌）→ `patch_captions.py` → `theme.py` → `transitions.mjs inject`／`verify` → `lint` → `check`。`theme.py` 之後一定重跑轉場注入與 `place_media.py`；改了東西之後要重跑哪幾步，見 workflow 文件 §11。
@@ -1971,7 +1971,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 36. **`theme.py` 的原檔會過期**：它永遠從第一次存下的原檔重套，重新組裝 index 或重建字幕後就會套回舊版本。本 skill 在套過色的檔案留標記，沒有標記的檔案視為重新產生、自動更新原檔；`theme.py` 之後要重跑 `transitions.mjs inject` 與 `place_media.py`。
 37. **全片第一句字幕沒有高亮**：官方字幕用 `tl.set(..., 子句開始)` 切換高亮，第一個子句開始在 0 秒，seek 驅動的渲染從不觸發，整句一直是灰的（第二句起正常）。`voice_meta.py` 把全片第一個子句至少設在 0.05 秒。
 38. **`patch_captions.py` 在沒有 `theme.json` 時宣告不存在的 `NotoSansTC-VF.ttf`**：先寫 `theme.json`（`caption` 指向已放好的字型）再 patch。
-39. **voice-reply 的 Edge 路線回 403**：它自己的環境裡 edge-tts 太舊，微軟拒絕，整組旁白落到 `say`；重跑 voice-reply 安裝器升級後恢復。同一次也發現男聲路線落到 `say` 會變女聲 Meijia、`--out` 走 Edge 仍會播出來，兩者都已在 voice-reply 修正。
+39. **voice-reply 的 Edge 路線回 403**：它自己的環境裡 edge-tts 太舊，微軟拒絕，整組旁白落到 `say`；重跑 voice-reply 安裝器升級後恢復。同一次也發現男聲路線落到 `say` 會變女聲 Meijia、`--out` 走 Edge 仍會播出來，兩者都已在 voice-reply 修正（本機聲音改為試聽選定的 Apple 神經語音）。
 40. **`voice_meta.py --gain-db` 要在量停頓之後才加增益**：先加增益會讓 −38 dB 的停頓判斷改變，子句時間跟著動。本 skill 的版本量完才加，實測加 5.9 dB 前後 `audio_meta.json` 完全相同。
 41. **`check` 的 `clip_media_fit`**（旁白比該格短）是因為格長含句後停頓，可以保留；`text_occluded` 把背景 clip 當成遮住照片來源字樣的 info，放大截圖確認看得到即可。
 42. **render log 會從 Google Fonts 抓 `EB Garamond`**：HyperFrames 為通用 `serif` 補的決定性字型，渲染時要連網；套色後的文字都是本機字型，不受影響。
@@ -2645,16 +2645,16 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 
 | 情況 | 指令 | 實際引擎順序 |
 | :-- | :-- | :-- |
-| 女聲 | `narrate_lines.py --voice-gender female` | ElevenLabs Anna Su → Edge `zh-TW-HsiaoChenNeural` → macOS `say`（Meijia） |
-| 男聲 | `narrate_lines.py --voice-gender male` | Edge `zh-TW-YunJheNeural` → macOS `say`（台灣男聲 Eddy 等） |
-| 機密、不能上傳的文字 | 再加 `--engine say` | 只用本機 `say` |
+| 女聲 | `narrate_lines.py --voice-gender female` | ElevenLabs Anna Su → Edge `zh-TW-HsiaoChenNeural` → 本機神經語音 Shufen → macOS `say`（Meijia） |
+| 男聲 | `narrate_lines.py --voice-gender male` | Edge `zh-TW-YunJheNeural` → 本機神經語音 Chenghan → 停止（不用 Eloquence 男聲） |
+| 機密、不能上傳的文字 | 再加 `--engine say` | 只用本機聲音（神經語音，女聲另有 `say` 備援），不上傳 |
 | 使用者自己的克隆聲音（本人同意） | `--breeze-profile <名稱>` | Breeze Blue 雲端克隆 → 本機 VoxCPM2 → 停止（不換成別人的聲音） |
-| 想從 Edge 開始（女聲不用 ElevenLabs 額度） | `--engine edge` | Edge → `say` |
+| 想從 Edge 開始（女聲不用 ElevenLabs 額度） | `--engine edge` | Edge → 本機聲音 |
 
 - **性別一定要先問**，未知就不合成。
 - 每一句都寫成 `assets/voice/raw/NN.wav`（24 kHz 單聲道），實際引擎與 fallback 原因記在 `engines.json`，交付說明要照實寫。
 - **全片只用一個聲音**：中途 ElevenLabs 額度用完、某一句改成 Edge，旁白就會在格與格之間換人。腳本看到混用會警告，整組刪掉、用固定的 `--engine` 重產。
-- 落到 `say` 時音質明顯較差，腳本會警告；先查原因（見下）再決定要不要交付。
+- 落到本機聲音時腳本會警告（雲端引擎失敗；`say` 的音質又更差）；先查原因（見下）再決定要不要交付。
 - 批次產生不出聲（`voice-reply --out` 只存檔）；要邊產邊聽加 `--play`，每句寫好後用 `afplay` 播一次。
 
 ## 進階：NVIDIA 電腦用 Breeze TTS 2（選用，非商用）
@@ -2669,7 +2669,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 ## 實測到的問題（2026-10-18）
 
 - **Edge 回 403**：`voice-reply` 自己的 Python 環境裡 edge-tts 是 7.2.8，微軟端已不接受，整組落到 `say`。同一台電腦 python-tools 的 7.3.1 正常。重跑 voice-reply 的安裝器（`install_voice_reply.sh`，會升到最新版）後恢復；voice-reply 的失敗原因現在會附 `edge-tts=<版本>` 與升級指令。
-- **男聲路線的 `say` 備援曾是女聲**：已在 voice-reply 修正，男聲路線會改用已安裝的台灣男聲（Eddy、Reed、Rocko、Grandpa 依序找）；要指定別的聲音用 `--say-voice`。
+- **男聲路線的 `say` 備援曾是女聲**：已在 voice-reply 修正。試聽後選定 Apple 神經語音（男 Chenghan、女 Shufen），Eloquence 的聲音不用；`say` 叫不到神經語音，voice-reply 改用 `osascript` 合成。要強制用某個 `say` 聲音才加 `--say-voice`。
 
 ## 寫稿與試聽
 
@@ -2771,8 +2771,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfalls.md" <<'AGEN
 
 ## 旁白（voice-reply）
 
-- **Edge 路線回 403**：voice-reply 自己環境裡的 edge-tts 太舊時，微軟端拒絕，整句落到 macOS `say`，交付前要看 `engines.json` 或終端機的 `fallback=` 訊息。失敗原因會附 `edge-tts=<版本>`，403 另附升級指令；重跑 voice-reply 的安裝器就會升到最新版。
-- **男聲落到 `say`**：voice-reply 會自己改用已安裝的台灣男聲（Eddy 等）；一個都沒裝時印 `warn=say-male-voice-missing` 並用女聲 Meijia，`narrate_lines.py` 會把這行記進 `engines.json`。
+- **Edge 路線回 403**：voice-reply 自己環境裡的 edge-tts 太舊時，微軟端拒絕，整句落到 macOS 本機聲音，交付前要看 `engines.json` 或終端機的 `fallback=` 訊息。失敗原因會附 `edge-tts=<版本>`，403 另附升級指令；重跑 voice-reply 的安裝器就會升到最新版。
+- **雲端都失敗時的本機聲音**：voice-reply 改用 Apple 神經語音，男聲 Chenghan、女聲 Shufen（系統設定顯示「聲音1」「聲音2」）。男聲沒裝 Chenghan 時直接停下報錯（Eloquence 的 Eddy 等不用），`narrate_lines.py` 會印出 `STOP` 與原因；女聲沒裝 Shufen 時改用 `say` 的 Meijia。
 
 ## 工具評估
 
@@ -3211,7 +3211,7 @@ B 模式（單一主檔短片、歌詞 MV）的流程、腳本與起始專案是
 - [HyperFrames](https://github.com/heygen-com/hyperframes) CLI 與官方 skills（`faceless-explainer`、`hyperframes`、`hyperframes-animation`、`hyperframes-creative`、`media-use`）：Apache-2.0，HeyGen。CLI 用 `npx` 執行；官方 skills 由 `hf_official.py fetch` 稀疏 clone 到共用資料區，不複製進本 skill 或任何 skills 目錄。
 - [GSAP](https://gsap.com)：每個 composition 從 CDN 載入，依 GSAP 的授權。
 - 字型（SIL Open Font License 1.1，由 `fetch_fonts.py` 下載，授權檔一起放進 `assets/fonts/`）：[源石黑體 GenSeki Gothic](https://github.com/ButTaiwan/genseki-font)（ButTaiwan）；`@fontsource` 的 Newsreader、DM Mono、Hanken Grotesk；選用的 Noto Sans TC／Noto Serif TC（google/fonts）。B 模式 starter 從 Google Fonts 載入霞鶩文楷 TC 與 Noto Sans TC（OFL）。
-- 旁白：共用 `voice-reply`（其中 edge-tts 是 GPL-3.0 的 Python 套件，呼叫 Microsoft 的線上語音服務；ElevenLabs 是付費服務；macOS `say` 是系統內建），商用前請確認各服務條款。
+- 旁白：共用 `voice-reply`（其中 edge-tts 是 GPL-3.0 的 Python 套件，呼叫 Microsoft 的線上語音服務；ElevenLabs 是付費服務；macOS 本機聲音（Apple 神經語音與 `say`）是系統內建），商用前請確認各服務條款。
 - AI 影片：[MiniMax H3](https://github.com/MiniMax-AI/MiniMax-H3)，模型與輸出依 MiniMax H3 Community License（含使用限制與排除地區），使用前請讀；雲端 API 依 MiniMax 計費。[ComfyUI](https://github.com/Comfy-Org/ComfyUI)（GPL-3.0）是本機或 Colab 執行的一種方式。
 - 生成圖：各 Agent 原生的圖像工具，或 [Codex CLI](https://github.com/openai/codex) 內建的 image_gen；依各服務的使用政策。
 - 照片：`find_images.py` 從 [Wikimedia Commons](https://commons.wikimedia.org) 取得，保留各自的授權（只收公有領域、CC0、CC BY、CC BY-SA）；每張的作者、授權、來源寫在專案的 `assets/images/web/CREDITS.md`，畫面上也要標。CC BY-SA 照片裁切或套色後仍是 CC BY-SA。
@@ -5714,8 +5714,8 @@ the lines came from different engines (for example ElevenLabs ran out midway), t
 and the whole set should be regenerated from one starting engine.
 
 `voice-reply --out` only saves the file, so a batch stays silent; pass --play to hear each line
-with afplay once it is written. On the male route voice-reply's macOS say fallback is already a
-Taiwanese male voice (Eddy, Reed, Rocko or Grandpa); --say-voice overrides it.
+with afplay once it is written. voice-reply's last fallback is an on-device macOS voice of the same
+gender (Apple neural Chenghan or Shufen); --say-voice forces a macOS say voice instead.
 Adapted from the per-line narration step of mathruffian-dot/claude-motion-explainer (MIT);
 see references/third-party-licenses.md.
 """
@@ -5814,9 +5814,9 @@ def main() -> int:
                 subprocess.run([afplay, str(wav)], check=False)
 
     used = {re.sub(r"\s*output=.*$", "", v["mode"]) for v in engines.values() if v.get("mode")}
-    if any("mode=say" in v.get("mode", "") for v in engines.values()):
-        print("WARN  some lines fell back to macOS say (robotic quality); see the fallback reasons above. "
-              "Retry later or report the engine in DELIVERY.md.")
+    if any(m in v.get("mode", "") for v in engines.values() for m in ("mode=say", "mode=macos-neural")):
+        print("WARN  some lines fell back to the macOS on-device voice (the cloud engines failed; say also "
+              "sounds robotic); see the fallback reasons above. Retry later or report the engine in DELIVERY.md.")
     print(f"engines: {', '.join(sorted(used)) or 'none'} -> {log_path.relative_to(project)}")
     if len(used) > 1:
         print("WARN  lines were spoken by different engines; the narrator changes between frames. "

@@ -1,6 +1,6 @@
 # 37-Voice-Reply-Skill-安裝
 
-> 用途：在 macOS 建立三 Agent 共用語音回覆技能。執行前先確認女聲或男聲；女聲使用 Anna Su → HsiaoChen，男聲跳過 ElevenLabs 使用 YunJhe，最後皆以 macOS `say` 離線備援。Breeze Blue 公開聲音與私人克隆聲音只在明確指定時使用，不進自動路線。
+> 用途：在 macOS 建立三 Agent 共用語音回覆技能。執行前先確認女聲或男聲；女聲使用 Anna Su → HsiaoChen，男聲跳過 ElevenLabs 使用 YunJhe；雲端都失敗時改用 Mac 本機的 Apple 神經語音（男 Chenghan、女 Shufen），女聲最後再以 macOS `say` 備援。Breeze Blue 公開聲音與私人克隆聲音只在明確指定時使用，不進自動路線。
 >
 > 來源轉換：參考 `mathruffian-dot/agent-speak-skill` 的 Edge-TTS 概念，但不直接沿用 Windows PowerShell / WPF / WMPlayer / SAPI 實作。
 
@@ -12,20 +12,22 @@
 - Edge-TTS wrapper：`{{CODEX_HOME}}/python-tools/bin/edge-tts`
 - Breeze Blue 設定工具：`{{CODEX_HOME}}/python-tools/bin/breeze-voice`（存 key、查額度、建立克隆 profile）
 - Python 套件：`elevenlabs`、`edge-tts`、`breeze-blue`
-- macOS 備援：系統內建 `say` / `afplay`
+- macOS 本機聲音：Apple 神經語音（經 `osascript` 合成，腳本 `scripts/macos_voice.js`）、系統內建 `say` / `afplay`
 
 ## 性別與優先順序
 
 ```text
 female: ElevenLabs Anna Su
         → Edge-TTS HsiaoChen
+        → 本機 Apple 神經語音 Shufen（系統設定顯示「聲音2」）
         → macOS say（Meijia）
 male:   skip ElevenLabs
         → Edge-TTS YunJhe
-        → macOS say（第一個已安裝的台灣男聲：Eddy → Reed → Rocko → Grandpa；都沒有才用 Meijia 並警告）
+        → 本機 Apple 神經語音 Chenghan（系統設定顯示「聲音1」）
+        → 停止並報錯（不改用 Eloquence 的 Eddy、Reed 等，也不換成女聲）
 
 只在指定時使用（不影響上面的預設路線）：
---engine breeze          → Breeze Blue 公開聲音（女「海島晨語」、男「海島長街」）→ Edge → say
+--engine breeze          → Breeze Blue 公開聲音（女「海島晨語」、男「海島長街」）→ Edge → 本機聲音
 --breeze-profile <name>  → Breeze Blue 雲端克隆 → 本機 VoxCPM2 克隆（Item 32，profile 需設 local_clone_consent）→ 停止並回報錯誤（不換成別人的聲音）
 ```
 
@@ -40,7 +42,8 @@ Breeze Blue 不放進一般男聲／女聲的自動路線：Free 方案註冊時
 | `{{VOICE_REPLY_ELEVENLABS_VOICE_ID}}` | ElevenLabs 預設 voice ID（Anna Su - Casual, Friendly and Bright） | `9lHjugDhwqoxA5MhX0az` |
 | `{{VOICE_REPLY_ELEVENLABS_MODEL}}` | ElevenLabs 預設模型 | `eleven_multilingual_v2` |
 | `{{VOICE_REPLY_EDGE_VOICE}}` | 明確覆寫 Edge-TTS profile；未設定時女聲用 HsiaoChen、男聲用 YunJhe | `zh-TW-YunJheNeural` |
-| `{{VOICE_REPLY_SAY_VOICE}}` | 明確覆寫 macOS say 備援聲音；未設定時女聲用 Meijia、男聲用第一個已安裝的台灣男聲（要寫完整名稱，`Eddy` 單獨寫會選到英文聲音） | `Eddy (中文（台灣）)` |
+| `{{VOICE_REPLY_MACOS_MALE_VOICE}}` / `{{VOICE_REPLY_MACOS_FEMALE_VOICE}}` | 覆寫本機神經語音（系統語音識別碼）；未設定時男聲 Chenghan、女聲 Shufen | `com.apple.ttsbundle.gryphon-neural_Chenghan_zh-TW_premium` |
+| `{{VOICE_REPLY_SAY_VOICE}}` | 強制改用 macOS `say` 的這個聲音（略過神經語音）；未設定時只有女聲備援與未指定性別會用 `say`，聲音是 Meijia | `Meijia` |
 | `{{VOICE_REPLY_BREEZE_FEMALE_VOICE_ID}}` / `{{VOICE_REPLY_BREEZE_MALE_VOICE_ID}}` | 覆寫 Breeze Blue 公開聲音；用 `voice-reply --list-breeze-voices` 挑 | `voc_m9kcqkupqpfr` |
 | `{{VOICE_REPLY_PROFILES_DIR}}` | 私人聲音 profile 資料夾；每個 `<name>/breeze_voice.json` 記 `voice_id`、`gender` 與 `local_clone_consent` | `{{CODEX_HOME}}/voxcpm2-voice-cloner/voices` |
 
@@ -48,9 +51,10 @@ Breeze Blue 不放進一般男聲／女聲的自動路線：Free 方案註冊時
 
 - macOS
 - Python 3.10 以上（`breeze-blue` 的需求；安裝器會自動尋找）
-- `ffplay` 或 `mpv`，用於 Edge-TTS 串流播放；若沒有，仍可用整檔模式或 macOS `say`。
+- `ffplay` 或 `mpv`，用於 Edge-TTS 串流播放；若沒有，仍可用整檔模式或本機聲音。
+- 本機神經語音：中文（台灣）的「聲音1」（男，Chenghan）與「聲音2」（女，Shufen），在系統設定的輔助使用語音裡下載。沒裝「聲音1」時，男聲路線在雲端失敗後會停下來報錯。`say` 叫不到這兩個聲音（會默默改用預設聲音），所以 voice-reply 用 `osascript` 合成；實測合成時語音與 Siri 相關程序沒有任何網路連線。
 - 網路連線；ElevenLabs、Breeze Blue 與 Edge-TTS 都是雲端服務。
-- ElevenLabs key 存在 `{{CODEX_HOME}}/secrets/elevenlabs_api_key`；敏感內容請改用 `--engine say`。
+- ElevenLabs key 存在 `{{CODEX_HOME}}/secrets/elevenlabs_api_key`；敏感內容請改用 `--engine say`（只用本機聲音，不上傳）。
 - 選用：Breeze Blue key（https://breezeblue.ai/app/developer/api-keys 建立）存在 `{{CODEX_HOME}}/secrets/breeze_api_key`，權限 600。沒有 key 時 Breeze 路線自動改走 Edge-TTS。
 - 私人克隆聲音需要本人明確同意；voice ID 只放在本機 profile 檔，不寫進 skill、repo 或 LazyPack。
 
@@ -70,7 +74,8 @@ VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
 {{CODEX_HOME}}/python-tools/bin/voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲測試"
 {{CODEX_HOME}}/python-tools/bin/edge-tts --list-voices
 {{CODEX_HOME}}/python-tools/bin/voice-reply --list-macos-voices
-{{CODEX_HOME}}/python-tools/bin/voice-reply --engine say --voice-gender male --dry-run "男聲離線備援測試"  # 預期台灣男聲
+{{CODEX_HOME}}/python-tools/bin/voice-reply --engine say --voice-gender male --dry-run "男聲本機測試"    # 預期 mode=macos-neural voice=Chenghan
+{{CODEX_HOME}}/python-tools/bin/voice-reply --engine say --voice-gender female --dry-run "女聲本機測試"  # 預期 mode=macos-neural voice=Shufen
 {{CODEX_HOME}}/python-tools/bin/voice-reply --engine breeze --voice-gender female --dry-run "Breeze 公開女聲測試"
 {{CODEX_HOME}}/python-tools/bin/voice-reply --list-breeze-voices --voice-gender male  # 需要 Breeze key
 ```
@@ -82,11 +87,11 @@ VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
 {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender male "男聲語音回覆已安裝完成。"
 ```
 
-`--out` 只存檔、不播放，ElevenLabs、Breeze、Edge、say 每條路線都一樣；要邊存邊聽，存好後自己用 `afplay` 播。
+`--out` 只存檔、不播放，ElevenLabs、Breeze、Edge、本機神經語音、say 每條路線都一樣；要邊存邊聽，存好後自己用 `afplay` 播。
 
 ## 定期更新
 
-`{{CODEX_HOME}}/voice-reply/.venv` 是獨立 venv，Homebrew、npm、uv 都不會更新它。微軟會拒絕過舊的 edge-tts（HTTP 403），這時每一句 Edge 都會默默改用 macOS `say`。重新執行安裝內容裡的 `install_voice_reply.sh` 就會把 edge-tts、elevenlabs、breeze-blue 升到最新版；建議每週跑一次，例如加進 [[58-Weekly-Update-Check-Skill-安裝]] 設定檔的 `EXTRA_INSTALLERS`：
+`{{CODEX_HOME}}/voice-reply/.venv` 是獨立 venv，Homebrew、npm、uv 都不會更新它。微軟會拒絕過舊的 edge-tts（HTTP 403），這時每一句 Edge 都會默默改用本機聲音。重新執行安裝內容裡的 `install_voice_reply.sh` 就會把 edge-tts、elevenlabs、breeze-blue 升到最新版；建議每週跑一次，例如加進 [[58-Weekly-Update-Check-Skill-安裝]] 設定檔的 `EXTRA_INSTALLERS`：
 
 ```bash
 EXTRA_INSTALLERS=(
@@ -218,10 +223,13 @@ gender.
 
 Supported routes:
 
-- Female: ElevenLabs Anna Su, then Edge-TTS HsiaoChen, then macOS `say`.
-- Male: skip ElevenLabs, use Edge-TTS YunJhe, then macOS `say`.
+- Female: ElevenLabs Anna Su, then Edge-TTS HsiaoChen, then the on-device
+  Apple neural voice Shufen, then macOS `say` (Meijia).
+- Male: skip ElevenLabs, use Edge-TTS YunJhe, then the on-device Apple neural
+  voice Chenghan. Without Chenghan it stops with an error: the only male `say`
+  voices are Eloquence ones, which are not used.
 - Breeze Blue public voice (opt-in only): `--engine breeze` starts at Breeze
-  Blue, then falls back to the matching Edge-TTS voice and macOS `say`.
+  Blue, then falls back to the matching Edge-TTS voice and the on-device voice.
 - Cloned voice (opt-in only): `--breeze-profile <name>` tries the Breeze Blue
   cloud clone, then the local VoxCPM2 clone of the same profile, then stops
   with an error. It never falls back to a different person's voice.
@@ -260,9 +268,20 @@ Default voice priority:
 - Breeze Blue model: API default unless `VOICE_REPLY_BREEZE_MODEL` is set
 - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
 - Edge-TTS male profile: `zh-TW-YunJheNeural`
-- macOS `say` fallback: female `Meijia`; male the first installed Taiwanese male
-  voice among `Eddy`, `Reed`, `Rocko`, `Grandpa` (passed by full name, such as
-  `Eddy (中文（台灣）)`). With none installed it warns and uses `Meijia`.
+- On-device voices (picked by listening; Eloquence voices such as Eddy were
+  rejected): male `com.apple.ttsbundle.gryphon-neural_Chenghan_zh-TW_premium`,
+  female `com.apple.ttsbundle.gryphon-neural_Shufen_zh-TW_premium` (System
+  Settings lists them as Chinese (Taiwan) 聲音1 and 聲音2). Override with
+  `VOICE_REPLY_MACOS_MALE_VOICE` / `VOICE_REPLY_MACOS_FEMALE_VOICE`. `say`
+  cannot reach these voices (it silently uses the default voice), so
+  `scripts/macos_voice.js` speaks them through `osascript`.
+- macOS `say` voice: `Meijia`, used when the female neural voice is missing,
+  when no gender is given with `--engine say`, or for an explicit `--say-voice`.
+- Agent sandboxes: the neural route runs `osascript`, which reaches the macOS
+  speech service. Claude and AntiGravity run it directly. If Codex's sandbox
+  blocks it, the result is `macos-neural-failed` (female then uses `say`, male
+  stops); rerun that command with escalated permissions instead of switching
+  voices.
 
 ## When To Use
 
@@ -310,7 +329,7 @@ voice-reply --voice-gender male --out narration.mp3 --file script.txt
 ```
 
 6. Report briefly:
-   - mode used: `elevenlabs-file`, `breeze-file`, `voxcpm2-local-clone`, `edge-stream`, `edge-file`, or `say`
+   - mode used: `elevenlabs-file`, `breeze-file`, `voxcpm2-local-clone`, `edge-stream`, `edge-file`, `macos-neural`, or `say`
    - output file path if `--out` was requested
    - any fallback that occurred; an Edge failure reason carries `edge-tts=<version>`,
      and a 403 adds an upgrade hint, because Microsoft rejects outdated edge-tts
@@ -338,8 +357,8 @@ voice-reply --breeze-profile <name> "用已同意的私人克隆聲音朗讀"
 voice-reply --engine edge --voice-gender female "HsiaoChen 女聲測試"
 voice-reply --engine edge --voice-gender male "YunJhe 男聲測試"
 voice-reply --voice-gender female --voice zh-TW-HsiaoYuNeural "明確覆寫 Edge 聲音"
-voice-reply --engine say "離線測試"
-voice-reply --say-voice Meijia "macOS say 測試"
+voice-reply --engine say --voice-gender male "本機男聲測試"
+voice-reply --engine say --say-voice Meijia "macOS say 測試"
 voice-reply --voice-gender female --out narration.mp3 --file script.txt
 voice-reply --list-edge-voices
 voice-reply --list-macos-voices
@@ -355,7 +374,10 @@ non-sensitive TTS, but do not send secrets, private identifiers, confidential
 work content, or other sensitive text to any of these services without
 content-specific approval.
 
-Use `voice-reply --engine say ...` when the content must stay offline. macOS `say` is less natural but does not upload text.
+Use `voice-reply --engine say --voice-gender female|male ...` when the content
+must stay offline. It uses only on-device voices (the neural voice, or `say`);
+no text is uploaded. A 43-second synthesis showed no network connection from
+any speech or Siri process.
 
 ## Breeze Blue Setup (optional)
 
@@ -393,7 +415,7 @@ The runtime is its own venv, which Homebrew, npm and uv never update. Rerunning
 the installer upgrades edge-tts, elevenlabs and breeze-blue to their newest
 releases; schedule it weekly (for example as a `weekly-update-check`
 `EXTRA_INSTALLERS` entry), because an old edge-tts gets HTTP 403 and every
-Edge line silently drops to macOS `say`.
+Edge line silently drops to the on-device voice.
 
 Validate:
 
@@ -407,8 +429,9 @@ BREEZE_API_KEY=brz_dry VOICE_REPLY_BREEZE_MALE_VOICE_ID=voc_dry \
   voice-reply --engine breeze --voice-gender male --dry-run "Breeze Blue 路由測試"
 voice-reply --engine edge --voice-gender female --dry-run "HsiaoChen 女聲設定測試"
 voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲設定測試"
-voice-reply --engine say --dry-run "離線備援測試"
-voice-reply --engine say --voice-gender male --dry-run "男聲離線備援測試"  # 預期台灣男聲，如 Eddy (中文（台灣）)
+voice-reply --engine say --dry-run "離線備援測試"  # 沒有性別時用 say Meijia
+voice-reply --engine say --voice-gender male --dry-run "男聲本機測試"    # 預期 mode=macos-neural voice=Chenghan
+voice-reply --engine say --voice-gender female --dry-run "女聲本機測試"  # 預期 mode=macos-neural voice=Shufen
 voice-reply --list-macos-voices
 ```
 
@@ -453,10 +476,10 @@ Codex/macOS changes:
 - Use Python as the cross-platform runtime wrapper.
 - On macOS, use `ffplay` or `mpv` for streaming playback.
 - On macOS, use `afplay`, `ffplay`, or `mpv` for whole-file playback.
-- Use macOS `say` as the offline local fallback.
+- Use on-device macOS voices as the offline local fallback: Apple neural voices through `osascript`, then `say`.
 - Add ElevenLabs Anna Su as the female-route first choice; the male route skips ElevenLabs.
 - Add Breeze Blue (official `breeze-blue` Python SDK, free API tier) as an opt-in route only (`--engine breeze` or `--breeze-profile`), because free credits must be claimed by hand each day. Defaults are two public-catalog voices; a consented private clone is addressed through a local profile file (`breeze_voice.json`), never embedded in the skill. Creating clones stays outside this skill.
-- Keep a privacy boundary: ElevenLabs, Breeze Blue, and Edge-TTS send text to cloud services; macOS `say` does not.
+- Keep a privacy boundary: ElevenLabs, Breeze Blue, and Edge-TTS send text to cloud services; the on-device macOS voices do not.
 
 Ask for female or male before TTS unless the request already specifies it.
 Runtime priority:
@@ -464,12 +487,12 @@ Runtime priority:
 ```text
 female: ElevenLabs Anna Su
         → Edge-TTS HsiaoChen streaming / whole-file
-        → macOS say offline fallback
+        → on-device Apple neural Shufen → macOS say Meijia
 male:   skip ElevenLabs
         → Edge-TTS YunJhe streaming / whole-file
-        → macOS say offline fallback
+        → on-device Apple neural Chenghan → stop (error)
 opt-in: --engine breeze
-        → Breeze Blue public voice → matching Edge-TTS voice → macOS say
+        → Breeze Blue public voice → matching Edge-TTS voice → on-device voice
 clone:  --breeze-profile <name>
         → Breeze Blue cloud clone → local VoxCPM2 clone → stop (error)
 ```
@@ -480,7 +503,7 @@ Default voices:
 - Breeze Blue: public defaults `voc_m9kcqkupqpfr` / `voc_eanawfjdngmt`, overridable with `VOICE_REPLY_BREEZE_FEMALE_VOICE_ID` / `VOICE_REPLY_BREEZE_MALE_VOICE_ID`; key from `BREEZE_API_KEY` or `{{SECRETS_DIR}}/breeze_api_key`; API default model
 - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
 - Edge-TTS male profile: `zh-TW-YunJheNeural`
-- macOS say: female `Meijia`; male the first installed zh_TW male voice (`Eddy`, `Reed`, `Rocko`, `Grandpa`), else `Meijia` with a warning
+- macOS on-device: Apple neural voices through `osascript` (`scripts/macos_voice.js`), male Chenghan, female Shufen; `say` cannot reach them. Female falls back to `say` Meijia; male stops, because the remaining male `say` voices are Eloquence ones and were rejected after listening
 
 Portable packaging:
 
@@ -763,6 +786,73 @@ echo "breeze-voice wrapper: {{CODEX_HOME}}/python-tools/bin/breeze-voice"
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_INSTALL_VOICE_REPLY_SH_81825105CB
 chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/install_voice_reply.sh"
 
+# voice-reply/scripts/macos_voice.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/macos_voice.js")"
+cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/macos_voice.js" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_MACOS_VOICE_JS_3829388D61'
+// Speak text with an Apple system voice into a .caf file, for voice-reply's macOS route.
+//
+//   osascript -l JavaScript macos_voice.js check <voice-identifier>
+//   osascript -l JavaScript macos_voice.js speak <voice-identifier> <utf8-text-file> <out.caf>
+//
+// The Apple neural voices (identifiers like com.apple.ttsbundle.gryphon-neural_...) cannot be
+// reached with `say`, which silently uses the default voice instead, and processes without
+// Apple's signature do not see them at all. osascript can, through AVSpeechSynthesizer.
+// Synthesis runs on this Mac; no text is sent anywhere.
+ObjC.import("AVFoundation");
+
+function findVoice(identifier) {
+  const voices = $.AVSpeechSynthesisVoice.speechVoices;
+  for (let i = 0; i < voices.count; i++) {
+    const voice = voices.objectAtIndex(i);
+    if (voice.identifier.js === identifier) return voice;
+  }
+  throw new Error(`voice-not-installed:${identifier}`);
+}
+
+function speak(voice, textPath, outPath) {
+  const text = $.NSString.stringWithContentsOfFileEncodingError(textPath, $.NSUTF8StringEncoding, null);
+  if (!text || text.isNil()) throw new Error(`text-unreadable:${textPath}`);
+  const utterance = $.AVSpeechUtterance.speechUtteranceWithString(text);
+  utterance.voice = voice;
+  const synth = $.AVSpeechSynthesizer.alloc.init;
+  let file = null;
+  let frames = 0;
+  let done = false;
+  let failure = "";
+  synth.writeUtteranceToBufferCallback(utterance, function (buffer) {
+    try {
+      if (buffer.frameLength === 0) { done = true; return; }
+      if (!file) {
+        const format = buffer.format;
+        file = $.AVAudioFile.alloc.initForWritingSettingsCommonFormatInterleavedError(
+          $.NSURL.fileURLWithPath(outPath), format.settings, format.commonFormat, format.isInterleaved, null);
+      }
+      file.writeFromBufferError(buffer, null);
+      frames += buffer.frameLength;
+    } catch (error) {
+      failure = String(error);
+      done = true;
+    }
+  });
+  // About 10 minutes covers long scripts; one short sentence takes a second or two.
+  const deadline = $.NSDate.dateWithTimeIntervalSinceNow(600);
+  while (!done && $.NSDate.date.compare(deadline) < 0) {
+    $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.1));
+  }
+  if (failure) throw new Error(`write-failed:${failure}`);
+  if (!done) throw new Error("timeout");
+  if (frames === 0) throw new Error("no-audio");
+  return `frames=${frames}`;
+}
+
+function run(argv) {
+  const [action, identifier, textPath, outPath] = argv;
+  if (action === "check" && identifier) return `ok ${findVoice(identifier).name.js}`;
+  if (action === "speak" && outPath) return speak(findVoice(identifier), textPath, outPath);
+  throw new Error("usage: check <voice-id> | speak <voice-id> <text-file> <out.caf>");
+}
+AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_MACOS_VOICE_JS_3829388D61
+
 # voice-reply/scripts/voice_reply.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py")"
 cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_VOICE_REPLY_PY_AC7A3C8A16'
@@ -773,7 +863,9 @@ Priority:
 1. ElevenLabs multilingual cloud TTS (female route only).
 2. Breeze Blue cloud TTS (both routes; skipped when no key or voice ID).
 3. Edge-TTS streaming or whole-file generation.
-4. macOS say offline fallback (Meijia; a Taiwanese male voice on the male route).
+4. macOS on-device voice: Apple neural Chenghan (male) or Shufen (female) through
+   osascript; if that voice is missing, the female route uses say (Meijia) and the
+   male route stops with an error instead of changing voice.
 
 With --out every route only saves the file; without it, the audio plays.
 """
@@ -785,7 +877,6 @@ import asyncio
 import importlib.metadata
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -802,10 +893,17 @@ EDGE_VOICE_BY_GENDER = {
     "male": DEFAULT_EDGE_MALE_VOICE,
 }
 DEFAULT_SAY_VOICE = "Meijia"
-# Taiwanese male voices bundled with macOS, in order of preference. `say -v Eddy`
-# picks the English Eddy, so the route passes the full name, e.g. "Eddy (中文（台灣）)".
-MALE_SAY_VOICES = ("Eddy", "Reed", "Rocko", "Grandpa")
-SAY_VOICE_ROW = re.compile(r"^(?P<name>.+?)\s+(?P<locale>[a-z]{2,3}_[A-Za-z0-9]+)\s+#")
+# On-device voices picked by listening on 2026-10-18: the Apple neural voices that System
+# Settings shows as 聲音1 (male) and 聲音2 (female). The Eloquence voices (Eddy, Reed, Flo, ...)
+# were rejected, so the male route has no `say` voice. Override with the env vars below.
+MACOS_VOICE_BY_GENDER = {
+    "male": "com.apple.ttsbundle.gryphon-neural_Chenghan_zh-TW_premium",
+    "female": "com.apple.ttsbundle.gryphon-neural_Shufen_zh-TW_premium",
+}
+MACOS_VOICE_ENV_BY_GENDER = {
+    "male": "VOICE_REPLY_MACOS_MALE_VOICE",
+    "female": "VOICE_REPLY_MACOS_FEMALE_VOICE",
+}
 DEFAULT_ELEVENLABS_VOICE_ID = "9lHjugDhwqoxA5MhX0az"
 DEFAULT_ELEVENLABS_MODEL = "eleven_multilingual_v2"
 DEFAULT_ELEVENLABS_OUTPUT_FORMAT = "mp3_44100_128"
@@ -857,8 +955,8 @@ def parse_args() -> argparse.Namespace:
         "--say-voice",
         default=os.environ.get("VOICE_REPLY_SAY_VOICE") or None,
         help=(
-            "macOS say fallback voice. Default: Meijia, or on the male route the "
-            "first installed zh_TW male voice (Eddy, Reed, Rocko, Grandpa)."
+            "Use macOS say with this voice instead of the neural voice of the "
+            "--voice-gender route. Without a gender, say uses Meijia."
         ),
     )
     parser.add_argument(
@@ -915,7 +1013,10 @@ def parse_args() -> argparse.Namespace:
         "--engine",
         choices=["auto", "elevenlabs", "breeze", "edge", "say"],
         default=os.environ.get("VOICE_REPLY_ENGINE", "auto"),
-        help="Start the fallback route at this engine.",
+        help=(
+            "Start the fallback route at this engine. 'say' is the on-device macOS "
+            "route (neural voice, then say), for text that must not leave the Mac."
+        ),
     )
     parser.add_argument("--no-stream", action="store_true", help="Skip Edge-TTS streaming and use whole-file mode.")
     parser.add_argument("--rate", default=os.environ.get("VOICE_REPLY_RATE", "+0%"), help="Edge-TTS rate, e.g. +0%%, -10%%, +15%%.")
@@ -1058,35 +1159,96 @@ def edge_error(prefix: str, exc: Exception) -> str:
     return message
 
 
-def installed_zh_tw_voice(names: tuple[str, ...]) -> str | None:
-    """Full name of the first installed zh_TW `say` voice among names, in that order."""
-    say = shutil.which("say")
-    if not say:
-        return None
-    listing = subprocess.run([say, "-v", "?"], capture_output=True, text=True, check=False)
-    rows = [SAY_VOICE_ROW.match(line) for line in listing.stdout.splitlines()]
-    voices = [row["name"] for row in rows if row and row["locale"] == "zh_TW"]
-    for name in names:
-        for voice in voices:
-            if voice == name or voice.startswith(f"{name} ("):
-                return voice
-    return None
+def macos_voice_label(voice_id: str) -> str:
+    """Chenghan from com.apple.ttsbundle.gryphon-neural_Chenghan_zh-TW_premium, etc."""
+    if "gryphon-neural_" in voice_id:
+        return voice_id.split("gryphon-neural_", 1)[1].split("_", 1)[0]
+    return voice_id.rsplit(".", 1)[-1]
 
 
-def resolve_say_voice(args: argparse.Namespace) -> None:
-    """Keep say on the requested gender: Meijia is female, so the male route needs its own voice."""
-    if args.say_voice:
-        return
-    if args.voice_gender == "male":
-        args.say_voice = installed_zh_tw_voice(MALE_SAY_VOICES)
-        if args.say_voice:
-            return
-        print(
-            "warn=say-male-voice-missing using=Meijia(female) "
-            f"install-one-of={','.join(MALE_SAY_VOICES)} (System Settings > Accessibility > Spoken Content)",
-            file=sys.stderr,
+def macos_neural_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
+    """Speak with the route's Apple neural voice on this Mac, through osascript."""
+    env_name = MACOS_VOICE_ENV_BY_GENDER[args.voice_gender]
+    voice_id = os.environ.get(env_name, "").strip() or MACOS_VOICE_BY_GENDER[args.voice_gender]
+    label = macos_voice_label(voice_id)
+    osascript = shutil.which("osascript")
+    script = Path(__file__).resolve().with_name("macos_voice.js")
+    if not osascript or not script.is_file():
+        return False, f"macos-neural-unavailable:{'osascript' if not osascript else script.name}"
+
+    def failure(result: subprocess.CompletedProcess) -> str:
+        detail = " ".join((result.stderr or result.stdout or "").split())
+        if "voice-not-installed" in detail:
+            return (
+                f"macos-neural-voice-missing:{label} hint=install the Chinese (Taiwan) "
+                f"{'聲音1' if args.voice_gender == 'male' else '聲音2'} voice in System Settings "
+                f"> Accessibility > Spoken Content, or set {env_name}"
+            )
+        return f"macos-neural-failed:{detail[-200:] or 'unknown-error'}"
+
+    if args.dry_run:
+        check = subprocess.run(
+            [osascript, "-l", "JavaScript", str(script), "check", voice_id],
+            capture_output=True, text=True, check=False,
         )
-    args.say_voice = DEFAULT_SAY_VOICE
+        if check.returncode:
+            return False, failure(check)
+        return True, f"dry-run mode=macos-neural voice={label}"
+
+    with tempfile.TemporaryDirectory(prefix="voice-reply-macos-") as tmp:
+        text_path = Path(tmp) / "text.txt"
+        text_path.write_text(text, encoding="utf-8")
+        caf = Path(tmp) / "speech.caf"
+        try:
+            result = subprocess.run(
+                [osascript, "-l", "JavaScript", str(script), "speak", voice_id, str(text_path), str(caf)],
+                capture_output=True, text=True, check=False, timeout=660,
+            )
+        except subprocess.TimeoutExpired:
+            return False, "macos-neural-failed:timeout"
+        if result.returncode or not caf.is_file():
+            return False, failure(result)
+        if not args.out:
+            play_file(caf)
+            return True, f"mode=macos-neural voice={label}"
+
+        target = Path(args.out).expanduser()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        ffmpeg = shutil.which("ffmpeg")
+        if target.suffix.lower() == ".caf" or not ffmpeg:
+            target = target.with_suffix(".caf")
+            shutil.move(str(caf), target)
+        else:
+            fd, converted_name = tempfile.mkstemp(
+                prefix=".voice-reply-macos-", suffix=target.suffix, dir=target.parent
+            )
+            os.close(fd)
+            converted = Path(converted_name)
+            try:
+                subprocess.run(
+                    [ffmpeg, "-y", "-i", str(caf), str(converted)],
+                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                converted.replace(target)
+            except subprocess.CalledProcessError:
+                return False, "macos-neural-conversion-failed"
+            finally:
+                converted.unlink(missing_ok=True)
+        return True, f"mode=macos-neural voice={label} output={target}"
+
+
+def macos_local(text: str, args: argparse.Namespace) -> tuple[bool, str]:
+    """The on-device route: the neural voice of the gender, else say; never another gender."""
+    if args.say_voice or not args.voice_gender:
+        return say_fallback(text, args)
+    ok, msg = macos_neural_file(text, args)
+    if ok:
+        return ok, msg
+    if args.voice_gender == "male":
+        # The only installed male say voices are Eloquence ones, which are not used.
+        return False, f"{msg} stop=no-male-on-device-voice (pass --say-voice to force a say voice)"
+    print(f"fallback=say reason={msg}", file=sys.stderr)
+    return say_fallback(text, args)
 
 
 def read_text(args: argparse.Namespace) -> str:
@@ -1443,7 +1605,7 @@ def say_fallback(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     if not say:
         return False, "macos-say-unavailable"
 
-    resolve_say_voice(args)
+    args.say_voice = args.say_voice or DEFAULT_SAY_VOICE
     if args.dry_run:
         return True, f"dry-run mode=say voice={args.say_voice}"
 
@@ -1581,8 +1743,8 @@ async def run() -> int:
         return 2
 
     if args.engine == "say":
-        ok, msg = say_fallback(text, args)
-        print(msg)
+        ok, msg = macos_local(text, args)
+        print(msg, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
 
     should_try_elevenlabs = (
@@ -1626,10 +1788,10 @@ async def run() -> int:
         if ok:
             print(msg)
             return 0
-        print(f"fallback=say reason={msg}", file=sys.stderr)
+        print(f"fallback=macos reason={msg}", file=sys.stderr)
 
-    ok, msg = say_fallback(text, args)
-    print(msg)
+    ok, msg = macos_local(text, args)
+    print(msg, file=sys.stdout if ok else sys.stderr)
     return 0 if ok else 1
 
 
