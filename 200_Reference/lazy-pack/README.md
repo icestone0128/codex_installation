@@ -3,6 +3,9 @@
 > 版本：2026-09-22 可自行安裝版
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
+
+2026-10-23 更新（七）：[[37-Voice-Reply-Skill-安裝]] 的 `voice-reply` 修正為 0.3.1。ElevenLabs 失敗的原因以前被截在 HTTP 標頭、看不到本文，現在寫成 `elevenlabs-failed:<狀態碼>:<錯誤代碼>:<說明>`，例如 `402:paid_plan_required`（免費方案不能透過 API 使用 Anna Su 這類 library voice）；API key 一樣遮掉。新增 `--no-fallback`：只跑起點引擎，失敗就印原因並以 exit 1 結束，不會換成別的聲音，三個 Agent 用同一個參數。附離線單元測試 `scripts/tests/test_voice_reply.py`（用假的錯誤物件，不呼叫任何 TTS 服務）。
+
 2026-10-23 更新（六）：[[51-Code-Animation-Video-Skill-安裝]] 的 `code-animation-video` 修正為 0.4.1。用一個全新 Agent 從零做一支 51 秒、6 格的解說片驗收，把它找到的問題修掉：平行製作的每一格可以在組裝前先看自己套色後的畫面（`preview_frames.py --frame`）；派工範本最後一節把和官方規則衝突的地方逐條講定，另附 preset 的繁中覆寫範本；照片圖說與來源字樣預設 32／28 px，手機讀得到；AI 影片沒有首幀也能先寫提示詞、先估價；`check_render.py` 不再把只有小元素在動的片段判成靜止；`subset_fonts.py --check` 列出字型缺的字；`find_images.py` 印出完整檔名。另外 HyperFrames 上游 10-21 退役了解說片依賴的官方工作流，`hf_official.py fetch` 改成自動使用最後一個還有它的版本、可用 `--ref` 釘版本，不會再蓋掉能用的快取。
 
 2026-10-23 更新（五）：[[59-SOIL-Motion-Deck-Skill-安裝]] 新增 soil-motion-deck，整合 SOIL 教學規劃、配音動畫影片與可編輯 PPTX；依賴 Items 21、26、37、51，內嵌新技能、腳本與簡報範本。

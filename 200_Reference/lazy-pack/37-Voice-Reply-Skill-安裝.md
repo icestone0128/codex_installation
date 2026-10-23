@@ -78,6 +78,9 @@ Breeze Blue 不放進一般男聲／女聲的自動路線：Free 方案註冊時
 {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender male --dry-run "男聲路由測試"
 VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
   {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender female --dry-run --out /tmp/edge-fallback.mp3 "女聲 Edge 備援測試"
+VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
+  {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender female --no-fallback --dry-run "只用 ElevenLabs 測試"  # 預期 stop=no-fallback reason=elevenlabs-key-missing、exit 1
+python3 "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py"  # 離線單元測試，不呼叫任何 TTS 服務
 {{CODEX_HOME}}/python-tools/bin/voice-reply --engine edge --voice-gender female --dry-run "HsiaoChen 女聲測試"
 {{CODEX_HOME}}/python-tools/bin/voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲測試"
 {{CODEX_HOME}}/python-tools/bin/edge-tts --list-voices
@@ -110,6 +113,10 @@ EXTRA_INSTALLERS=(
 注意：[[34-Python-Tools-全域工具包安裝]] 的安裝器也會寫 `{{CODEX_HOME}}/python-tools/bin/edge-tts`。兩個都裝時，把 voice-reply 排在 Item 34 前面，`edge-tts` 指令才不會每週換一次 venv。
 
 Edge 失敗時，回報的原因會附上 `edge-tts=<版本>`；遇到 403 還會附上升級指令。
+
+ElevenLabs 失敗時，原因寫成 `elevenlabs-failed:<HTTP 狀態碼>:<錯誤代碼>:<說明>`，API key 一樣遮成 `[redacted]`。常見的 `402:paid_plan_required` 是免費方案不能透過 API 使用 library voice（Anna Su 就是），被擋下時不扣額度；要用 Anna Su 得改付費方案或加值 API 額度（錯誤說明會列出選項），不然就從 `--engine edge` 開始。原因裡沒有狀態碼（例如 `elevenlabs-failed:ConnectError:...`）表示請求沒送到 ElevenLabs；在 Codex 裡多半是沙盒擋了網路，用提高權限重跑。
+
+想知道某個引擎為什麼失敗、又不想聽到換過的聲音時，加 `--no-fallback`：只跑起點引擎（Edge 串流失敗仍會改用整檔再試一次，聲音不變），失敗就印出 `stop=no-fallback reason=...` 並以 exit 1 結束。Codex、Claude、AntiGravity 都用同一個參數。
 
 ## Breeze Blue 設定（選用）
 
@@ -310,7 +317,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.3.0"
+  version: "0.3.1"
   last-updated: "2026-10-23"
 ---
 
@@ -459,6 +466,17 @@ voice-reply --voice-gender male --out narration.mp3 --file script.txt
    - any fallback that occurred; an Edge failure reason carries `edge-tts=<version>`,
      and a 403 adds an upgrade hint, because Microsoft rejects outdated edge-tts
      clients. Rerun the installer, then retry.
+   - an ElevenLabs failure reason reads `elevenlabs-failed:<HTTP status>:<code>:<message>`.
+     `402:paid_plan_required` means the free plan cannot use library voices such
+     as Anna Su through the API (no credit is spent): the user needs a paid plan
+     or prepaid API credit (the message names the options), or start at
+     `--engine edge`. A reason without a status (for example
+     `elevenlabs-failed:ConnectError:...`) never reached the API; in Codex the
+     sandbox may be blocking the network, so rerun with escalated permissions.
+   - to see why one engine fails instead of hearing another voice, rerun with
+     `--no-fallback`: only the starting engine runs (Edge may still retry stream
+     as whole file), and a failure prints `stop=no-fallback reason=...` and
+     exits 1. The flag is the same in Codex, Claude, and AntiGravity.
 
 ## Command Reference
 
@@ -474,6 +492,7 @@ Common options:
 voice-reply --voice-gender female "女聲文字"
 voice-reply --voice-gender male --file script.txt
 voice-reply --engine elevenlabs --voice-gender female "Anna Su 女聲測試"
+voice-reply --engine elevenlabs --voice-gender female --no-fallback "只用 Anna Su，失敗就報錯"
 voice-reply --voice-gender female --eleven-voice-id 9lHjugDhwqoxA5MhX0az "指定 Anna Su 聲音"
 voice-reply --engine breeze --voice-gender male "Breeze Blue 男聲測試"
 voice-reply --engine breeze --voice-gender female --breeze-voice-id voc_... "指定 Breeze Blue 公開聲音"
@@ -606,6 +625,8 @@ voice-reply --voice-gender female --dry-run "女聲路由測試"
 voice-reply --voice-gender male --dry-run "男聲路由測試"
 VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
   voice-reply --voice-gender female --dry-run --out /tmp/edge-fallback.mp3 "女聲 Edge 備援測試"
+VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
+  voice-reply --voice-gender female --no-fallback --dry-run "只用 ElevenLabs 測試"  # 預期 stop=no-fallback reason=elevenlabs-key-missing、exit 1
 BREEZE_API_KEY=brz_dry VOICE_REPLY_BREEZE_MALE_VOICE_ID=voc_dry \
   voice-reply --engine breeze --voice-gender male --dry-run "Breeze Blue 路由測試"
 FISH_API_KEY=fish_dry_key_for_routing VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID=dry \
@@ -618,6 +639,7 @@ voice-reply --engine say --dry-run "離線備援測試"  # 沒有性別時用 sa
 voice-reply --engine say --voice-gender male --dry-run "男聲本機測試"    # 預期 mode=macos-neural voice=Chenghan
 voice-reply --engine say --voice-gender female --dry-run "女聲本機測試"  # 預期 mode=macos-neural voice=Shufen
 voice-reply --list-macos-voices
+python3 {{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py  # 離線單元測試：失敗原因與 --no-fallback，不呼叫任何 TTS 服務
 ```
 
 For a real playback smoke test:
@@ -1824,6 +1846,7 @@ Priority:
    male route stops with an error instead of changing voice.
 
 With --out every route only saves the file; without it, the audio plays.
+With --no-fallback only the starting engine runs; a failure exits 1 with its reason.
 """
 
 from __future__ import annotations
@@ -2025,6 +2048,15 @@ def parse_args() -> argparse.Namespace:
         default=os.environ.get("VOICE_REPLY_DRAMA3_MODEL", DEFAULT_DRAMA3_MODEL),
         help="Fish Audio model header. A misspelled one is silently served by s2.1-pro.",
     )
+    parser.add_argument(
+        "--no-fallback",
+        action="store_true",
+        help=(
+            "Use only the starting engine (Edge may still retry stream as file). "
+            "On failure print stop=no-fallback with the reason and exit 1, "
+            "to see why an engine fails instead of hearing another voice."
+        ),
+    )
     parser.add_argument("--no-stream", action="store_true", help="Skip Edge-TTS streaming and use whole-file mode.")
     parser.add_argument("--rate", default=os.environ.get("VOICE_REPLY_RATE", "+0%"), help="Edge-TTS rate, e.g. +0%%, -10%%, +15%%.")
     parser.add_argument("--volume", default=os.environ.get("VOICE_REPLY_VOLUME", "+0%"), help="Edge-TTS volume, e.g. +0%%, -20%%.")
@@ -2220,6 +2252,36 @@ def concise_error(prefix: str, exc: Exception, api_key: str | None = None) -> st
     return f"{prefix}:{type(exc).__name__}:{message or 'unknown-error'}"
 
 
+def elevenlabs_error(prefix: str, exc: Exception, api_key: str | None = None) -> str:
+    """ElevenLabs failure as prefix:<HTTP status>:<code>:<message>, e.g. 402:paid_plan_required.
+
+    The SDK's ApiError prints its HTTP headers first, so concise_error() was cut off
+    before the body that says why. The body is {"detail": {"code" or "status",
+    "message"}}, or {"detail": [{"type", "msg"}]} for a 422."""
+    status = getattr(exc, "status_code", None)
+    if not isinstance(status, int) or not hasattr(exc, "body"):
+        return concise_error(prefix, exc, api_key)
+    body = exc.body
+    detail = body.get("detail", body) if isinstance(body, dict) else body
+    if isinstance(detail, list) and detail and isinstance(detail[0], dict):
+        detail = {"code": detail[0].get("type"), "message": detail[0].get("msg")}
+    if isinstance(detail, dict):
+        code = detail.get("code") or detail.get("status") or detail.get("type") or ""
+        message = detail.get("message") or ""
+    else:
+        code, message = "", detail or ""
+    parts = [str(status)]
+    for part, limit in ((code, 60), (message, 160)):
+        text = " ".join(str(part).split())
+        if api_key:
+            text = text.replace(api_key, "[redacted]")
+        if len(text) > limit:
+            text = f"{text[:limit - 3]}..."
+        if text:
+            parts.append(text)
+    return f"{prefix}:{':'.join(parts)}"
+
+
 def edge_error(prefix: str, exc: Exception) -> str:
     """Edge failure reason plus the edge-tts version; Microsoft answers old clients with 403."""
     try:
@@ -2316,7 +2378,7 @@ def macos_local(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     if args.say_voice or not args.voice_gender:
         return say_fallback(text, args)
     ok, msg = macos_neural_file(text, args)
-    if ok:
+    if ok or args.no_fallback:
         return ok, msg
     if args.voice_gender == "male":
         # The only installed male say voices are Eloquence ones, which are not used.
@@ -2451,7 +2513,7 @@ def elevenlabs_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
             f"output={final_path if keep_file else '<temp>'}",
         )
     except Exception as exc:
-        return False, concise_error("elevenlabs-failed", exc, api_key)
+        return False, elevenlabs_error("elevenlabs-failed", exc, api_key)
     finally:
         raw_path.unlink(missing_ok=True)
 
@@ -2909,6 +2971,11 @@ def list_breeze_voices(args: argparse.Namespace) -> int:
     return 0
 
 
+def stop_without_fallback(msg: str) -> int:
+    print(f"stop=no-fallback reason={msg}", file=sys.stderr)
+    return 1
+
+
 async def run() -> int:
     args = parse_args()
     if args.list_macos_voices:
@@ -2941,6 +3008,8 @@ async def run() -> int:
 
     if args.engine == "say":
         ok, msg = macos_local(text, args)
+        if not ok and args.no_fallback:
+            return stop_without_fallback(msg)
         print(msg, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
 
@@ -2953,8 +3022,12 @@ async def run() -> int:
         if ok:
             print(msg)
             return 0
+        if args.no_fallback:
+            return stop_without_fallback(msg)
         print(f"fallback=edge reason={msg}", file=sys.stderr)
     elif args.voice_gender == "male" and args.engine in {"auto", "elevenlabs"}:
+        if args.no_fallback and args.engine == "elevenlabs":
+            return stop_without_fallback("elevenlabs-skipped:male-voice-route")
         print("skip=elevenlabs reason=male-voice-route", file=sys.stderr)
 
     # Breeze Blue is opt-in only (--engine breeze): free credits must be
@@ -2964,6 +3037,8 @@ async def run() -> int:
         if ok:
             print(msg)
             return 0
+        if args.no_fallback:
+            return stop_without_fallback(msg)
         if args.breeze_profile:
             # A cloned voice must not silently become someone else's voice:
             # Breeze cloud clone -> local VoxCPM2 clone -> stop.
@@ -2982,6 +3057,8 @@ async def run() -> int:
         if ok:
             print(msg)
             return 0
+        if args.no_fallback:
+            return stop_without_fallback(msg)
         plain = strip_drama3_markup(text)
         note = " markup=stripped" if plain != text else ""
         if not plain:
@@ -3009,6 +3086,8 @@ async def run() -> int:
         if ok:
             print(msg)
             return 0
+        if args.no_fallback:
+            return stop_without_fallback(msg)
         print(f"fallback=macos reason={msg}", file=sys.stderr)
 
     ok, msg = macos_local(text, args)
@@ -3020,6 +3099,273 @@ if __name__ == "__main__":
     raise SystemExit(asyncio.run(run()))
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_VOICE_REPLY_PY_AC7A3C8A16
 chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py"
+
+# voice-reply/scripts/tests/test_voice_reply.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py")"
+cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_TESTS_TEST_VOICE_REPLY_PY_2DC61B3BF1'
+#!/usr/bin/env python3
+"""Offline tests for voice_reply.py failure reasons and --no-fallback.
+
+No test reaches a TTS service or spends credit: ElevenLabs is a fake SDK module
+and every other engine is patched. Run with any Python 3.10+:
+
+    python3 scripts/tests/test_voice_reply.py
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import importlib.util
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from argparse import Namespace
+from pathlib import Path
+from unittest import mock
+
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+SCRIPT = SCRIPTS_DIR / "voice_reply.py"
+sys.path.insert(0, str(SCRIPTS_DIR))
+import voice_reply as vr  # noqa: E402
+
+
+FAKE_KEY = "sk_fake_voice_reply_test_key_0000"
+# Header set like the 2026-10-18 acceptance run: str(ApiError) is past 240
+# characters before it reaches status_code and body.
+HEADERS = {
+    "date": "Sun, 18 Oct 2026 09:37:05 GMT",
+    "server": "uvicorn",
+    "content-length": "456",
+    "content-type": "application/json",
+    "vary": "Accept-Language",
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "*",
+    "access-control-allow-methods": "POST, PATCH, OPTIONS, DELETE, GET, PUT",
+    "access-control-max-age": "600",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+}
+PAID_PLAN_MESSAGE = (
+    "Free users cannot use library voices via the API. "
+    "Please upgrade your subscription to use this voice."
+)
+BODY_402 = {
+    "detail": {
+        "type": "payment_required",
+        "code": "paid_plan_required",
+        "message": PAID_PLAN_MESSAGE,
+        "request_id": "req_test",
+        "param": None,
+    }
+}
+
+
+class FakeApiError(Exception):
+    """Same shape as elevenlabs.core.api_error.ApiError: str() starts with the headers."""
+
+    def __init__(self, *, status_code=None, headers=None, body=None):
+        self.status_code = status_code
+        self.headers = headers
+        self.body = body
+
+    def __str__(self) -> str:
+        return f"headers: {self.headers}, status_code: {self.status_code}, body: {self.body}"
+
+
+def fake_sdk(exc: Exception) -> dict[str, types.ModuleType]:
+    """sys.modules entries whose ElevenLabs client raises exc on convert()."""
+
+    class Client:
+        def __init__(self, api_key: str) -> None:
+            self.text_to_speech = types.SimpleNamespace(convert=self.convert)
+
+        def convert(self, **_kwargs):
+            raise exc
+
+    package = types.ModuleType("elevenlabs")
+    client = types.ModuleType("elevenlabs.client")
+    client.ElevenLabs = Client
+    package.client = client
+    return {"elevenlabs": package, "elevenlabs.client": client}
+
+
+def must_not_run(name: str):
+    return mock.Mock(side_effect=AssertionError(f"{name} must not run"))
+
+
+def must_not_run_async(name: str):
+    return mock.AsyncMock(side_effect=AssertionError(f"{name} must not run"))
+
+
+def run_cli(*argv: str) -> tuple[int, str, str]:
+    """Run vr.run() in-process with these arguments; returns (exit, stdout, stderr)."""
+    out, err = io.StringIO(), io.StringIO()
+    with mock.patch.object(sys, "argv", ["voice_reply.py", *argv]), mock.patch.dict(os.environ), \
+            contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        for name in [k for k in os.environ if k.startswith("VOICE_REPLY_")]:
+            del os.environ[name]  # the user's own engine or voice settings must not steer the test
+        code = asyncio.run(vr.run())
+    return code, out.getvalue(), err.getvalue()
+
+
+class ElevenLabsErrorTests(unittest.TestCase):
+    def test_402_keeps_status_code_and_message_not_headers(self) -> None:
+        exc = FakeApiError(status_code=402, headers=HEADERS, body=BODY_402)
+        self.assertGreater(len(str(exc)), 240)
+        reason = vr.elevenlabs_error("elevenlabs-failed", exc, FAKE_KEY)
+        self.assertTrue(reason.startswith("elevenlabs-failed:402:paid_plan_required:"), reason)
+        self.assertIn("Free users cannot use library voices", reason)
+        self.assertNotIn("headers", reason)
+        self.assertNotIn("uvicorn", reason)
+
+    def test_old_concise_error_loses_the_reason(self) -> None:
+        exc = FakeApiError(status_code=402, headers=HEADERS, body=BODY_402)
+        old = vr.concise_error("elevenlabs-failed", exc, FAKE_KEY)
+        self.assertIn("ApiError:headers:", old)
+        self.assertNotIn("paid_plan_required", old)
+
+    def test_legacy_detail_status_field(self) -> None:
+        body = {"detail": {"status": "quota_exceeded", "message": "This request exceeds your quota."}}
+        reason = vr.elevenlabs_error("elevenlabs-failed", FakeApiError(status_code=401, headers=HEADERS, body=body))
+        self.assertEqual(reason, "elevenlabs-failed:401:quota_exceeded:This request exceeds your quota.")
+
+    def test_api_key_is_redacted(self) -> None:
+        body = {"detail": {"code": "invalid_api_key", "message": f"Key {FAKE_KEY} is not valid"}}
+        reason = vr.elevenlabs_error("elevenlabs-failed", FakeApiError(status_code=401, body=body), FAKE_KEY)
+        self.assertNotIn(FAKE_KEY, reason)
+        self.assertEqual(reason, "elevenlabs-failed:401:invalid_api_key:Key [redacted] is not valid")
+
+    def test_422_validation_list(self) -> None:
+        body = {"detail": [{"loc": ["body", "text"], "msg": "Field required", "type": "missing"}]}
+        reason = vr.elevenlabs_error("elevenlabs-failed", FakeApiError(status_code=422, body=body))
+        self.assertEqual(reason, "elevenlabs-failed:422:missing:Field required")
+
+    def test_plain_text_body_and_empty_body(self) -> None:
+        text = vr.elevenlabs_error("elevenlabs-failed", FakeApiError(status_code=502, body="Bad Gateway"))
+        self.assertEqual(text, "elevenlabs-failed:502:Bad Gateway")
+        empty = vr.elevenlabs_error("elevenlabs-failed", FakeApiError(status_code=500, body=None))
+        self.assertEqual(empty, "elevenlabs-failed:500")
+
+    def test_long_message_is_shortened(self) -> None:
+        body = {"detail": {"code": "x", "message": "word " * 200}}
+        reason = vr.elevenlabs_error("elevenlabs-failed", FakeApiError(status_code=400, body=body))
+        self.assertLessEqual(len(reason), len("elevenlabs-failed:400:x:") + 160)
+        self.assertTrue(reason.endswith("..."))
+
+    def test_non_api_error_keeps_concise_format(self) -> None:
+        exc = ConnectionError(f"cannot reach api.elevenlabs.io with {FAKE_KEY}")
+        reason = vr.elevenlabs_error("elevenlabs-failed", exc, FAKE_KEY)
+        self.assertEqual(reason, vr.concise_error("elevenlabs-failed", exc, FAKE_KEY))
+        self.assertTrue(reason.startswith("elevenlabs-failed:ConnectionError:"))
+        self.assertNotIn(FAKE_KEY, reason)
+
+    @unittest.skipUnless(importlib.util.find_spec("elevenlabs"), "elevenlabs SDK not installed here")
+    def test_real_sdk_api_error_class(self) -> None:
+        from elevenlabs.core.api_error import ApiError
+
+        exc = ApiError(status_code=402, headers=HEADERS, body=BODY_402)  # built locally, never sent
+        reason = vr.elevenlabs_error("elevenlabs-failed", exc, FAKE_KEY)
+        self.assertTrue(reason.startswith("elevenlabs-failed:402:paid_plan_required:"), reason)
+
+
+class ElevenLabsFileTests(unittest.TestCase):
+    def test_elevenlabs_file_reports_402_from_fake_sdk(self) -> None:
+        exc = FakeApiError(status_code=402, headers=HEADERS, body=BODY_402)
+        args = Namespace(
+            dry_run=False, out=None, eleven_voice_id=vr.DEFAULT_ELEVENLABS_VOICE_ID,
+            eleven_model=vr.DEFAULT_ELEVENLABS_MODEL, eleven_output_format=vr.DEFAULT_ELEVENLABS_OUTPUT_FORMAT,
+        )
+        with mock.patch.dict(sys.modules, fake_sdk(exc)), \
+                mock.patch.dict(os.environ, {"ELEVENLABS_API_KEY": FAKE_KEY}):
+            ok, reason = vr.elevenlabs_file("測試", args)
+        self.assertFalse(ok)
+        self.assertTrue(reason.startswith("elevenlabs-failed:402:paid_plan_required:"), reason)
+
+
+class NoFallbackTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.env = mock.patch.dict(os.environ, {"ELEVENLABS_API_KEY": FAKE_KEY})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def test_female_default_route_still_falls_back_with_full_reason(self) -> None:
+        exc = FakeApiError(status_code=402, headers=HEADERS, body=BODY_402)
+        edge = mock.AsyncMock(return_value=(True, "mode=edge-stream voice=zh-TW-HsiaoChenNeural"))
+        with mock.patch.dict(sys.modules, fake_sdk(exc)), mock.patch.object(vr, "edge_stream", edge):
+            code, out, err = run_cli("--voice-gender", "female", "測試")
+        self.assertEqual(code, 0)
+        self.assertIn("fallback=edge reason=elevenlabs-failed:402:paid_plan_required:", err)
+        self.assertIn("mode=edge-stream", out)
+
+    def test_female_no_fallback_stops_after_elevenlabs(self) -> None:
+        exc = FakeApiError(status_code=402, headers=HEADERS, body=BODY_402)
+        with mock.patch.dict(sys.modules, fake_sdk(exc)), \
+                mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")), \
+                mock.patch.object(vr, "edge_file", must_not_run_async("edge_file")), \
+                mock.patch.object(vr, "macos_local", must_not_run("macos_local")):
+            code, out, err = run_cli("--engine", "elevenlabs", "--voice-gender", "female", "--no-fallback", "測試")
+        self.assertEqual(code, 1)
+        self.assertIn("stop=no-fallback reason=elevenlabs-failed:402:paid_plan_required:", err)
+        self.assertNotIn("fallback=", err)
+        self.assertEqual(out, "")
+
+    def test_male_elevenlabs_no_fallback_stops(self) -> None:
+        with mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")):
+            code, _, err = run_cli("--engine", "elevenlabs", "--voice-gender", "male", "--no-fallback", "測試")
+        self.assertEqual(code, 1)
+        self.assertIn("stop=no-fallback reason=elevenlabs-skipped:male-voice-route", err)
+
+    def test_edge_no_fallback_retries_file_then_stops(self) -> None:
+        stream = mock.AsyncMock(return_value=(False, "edge-stream-failed:X"))
+        whole = mock.AsyncMock(return_value=(False, "edge-file-failed:Y"))
+        with mock.patch.object(vr, "edge_stream", stream), mock.patch.object(vr, "edge_file", whole), \
+                mock.patch.object(vr, "macos_local", must_not_run("macos_local")):
+            code, _, err = run_cli("--voice-gender", "male", "--no-fallback", "測試")
+        self.assertEqual(code, 1)
+        self.assertIn("fallback=edge-file reason=edge-stream-failed:X", err)
+        self.assertIn("stop=no-fallback reason=edge-file-failed:Y", err)
+        self.assertNotIn("fallback=macos", err)
+
+    def test_say_no_fallback_skips_meijia(self) -> None:
+        neural = mock.Mock(return_value=(False, "macos-neural-failed:Z"))
+        with mock.patch.object(vr, "macos_neural_file", neural), \
+                mock.patch.object(vr, "say_fallback", must_not_run("say_fallback")):
+            code, _, err = run_cli("--engine", "say", "--voice-gender", "female", "--no-fallback", "測試")
+        self.assertEqual(code, 1)
+        self.assertIn("stop=no-fallback reason=macos-neural-failed:Z", err)
+
+    def test_breeze_and_drama3_no_fallback_stop(self) -> None:
+        cases = (("breeze", "breeze_file", "breeze-failed:B"), ("drama3", "drama3_file", "drama3-failed:D"))
+        for engine, func, reason in cases:
+            with self.subTest(engine=engine), \
+                    mock.patch.object(vr, func, mock.Mock(return_value=(False, reason))), \
+                    mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")):
+                code, _, err = run_cli("--engine", engine, "--voice-gender", "male", "--no-fallback", "測試")
+            self.assertEqual(code, 1)
+            self.assertIn(f"stop=no-fallback reason={reason}", err)
+
+    def test_cli_dry_run_without_key(self) -> None:
+        """Real process, real argparse: a missing key stops with exit 1 and nothing else runs."""
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("VOICE_REPLY_")}
+            env.update(ELEVENLABS_API_KEY="", VOICE_REPLY_ELEVENLABS_KEY_FILE=str(Path(tmp) / "missing"))
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "--voice-gender", "female", "--no-fallback", "--dry-run", "測試"],
+                capture_output=True, text=True, encoding="utf-8", env=env, check=False,
+            )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("stop=no-fallback reason=elevenlabs-key-missing", result.stderr)
+        self.assertNotIn("fallback=", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_TESTS_TEST_VOICE_REPLY_PY_2DC61B3BF1
 
 test -f "{{SYNC_ROOT}}/skills/voice-reply/SKILL.md" && echo "voice-reply installed for Codex, Claude, and AntiGravity"
 ````
