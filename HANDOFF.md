@@ -7,7 +7,7 @@
 - LazyPack 共 58 項：skill 內嵌 51 identical、knowledge 內嵌 12 identical、0 version pin；Obsidian 懶人包與 Arry 助手鏡像一致。
 - 聲音路線以 `codex_symlink/knowledge/聲音生成路由.md` 為準（2026-10-19 定案）：女聲 Anna Su → Edge 曉臻 → Apple Shufen → `say`；男聲 Edge 雲哲 → Apple Chenghan → 停。只在點名時用：Breeze Blue 公開聲音、BreezyVoice、Breeze TTS 2、VoxCPM2 聲音設計、Fish Audio Drama 3（`voice-reply --engine drama3`，0.2.0）。克隆聲音：Breeze Blue 雲端 → 本機 VoxCPM2。
 - 這台 Mac 已移除 BreezyVoice 與 VoxCPM2 本機安裝（2026-10-19，約 10 GB 在垃圾桶）：克隆只剩 Breeze Blue 雲端，失敗就停，機密文字不能用克隆聲音。Breeze TTS 2 本來就沒裝。聲音 profile 不再鏡像進 Obsidian（`arry-assistant` 0.2.1）。
-- Drama 3：Fish 金鑰存在 `~/.codex/secrets` 並驗證過；API 額度 0（網頁每月免費額度不能給 API 用）。本機版（35B 開放權重）由 Drama 3 對話研究並提 diff，這台 Mac 不安裝。
+- Drama 3（`voice-reply` 0.3.0，點名才用）：雲端金鑰存在 `~/.codex/secrets` 並驗證過，API 額度 0（網頁每月免費額度不能給 API 用）。本機伺服器後端 `--drama3-backend local` 與 `drama3-local` 工具已寫進 skill 與 Item 37（不另開 Item）；只用假伺服器測過，這台 Mac 跑不動也不安裝。
 - `code-animation-video` 0.4.0（2026-10-23）：整合三個上游 repo 10-18 晚間的更新（`h3_runner.py`、`review_times.py`、Windows 相容等）；`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
 - 克隆聲音短片台詞實測（2026-10-19，Breeze 7.9 點）：S1 口音怪、S3 自然，Arry 決定先不重念。
 - 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已重新登入、審核橋接 hook 已信任；每週日 06:00 自動更新；`python3` 是 Homebrew 3.15。
@@ -17,7 +17,6 @@
 **待辦**
 
 - Drama 3 雲端：Arry 到 Fish Audio 儲值 API 額度 → Drama 3 對話產生 6 個候選試聽讓 Arry 選男、女聲 → 實測各一句（合計預估不到 US$0.01）。
-- Drama 3 本機版：Drama 3 對話提出 diff（`voice-reply` 本機後端、路由檔、core-rules、LazyPack 安裝與硬體檢查），Arry 同意後寫入並自己同步、commit；同時補上 Item 37 本文的 Fish 金鑰與本機版說明。
 - 清空垃圾桶（Arry 自己做），才會真的釋放 BreezyVoice 與 VoxCPM2 的約 10 GB。
 - 成果報告草稿 `100_Todo/drafts/reports/2026-10-17_外部教材整合成果.html` 依 repo 慣例留在草稿區、不 commit；要保存再移到 `100_Todo/archive/`。
 
@@ -54,8 +53,8 @@
 
 ## Last verified
 
+2026-10-23 16:01 CST，Claude（Opus 5.5）：Drama 3 本機伺服器寫進 `voice-reply` 0.3.0。validate、envelope、相容性稽核 0；`drama3-local check` 在這台 Mac exit 3；模擬 48／32／24GB 主機分別選 FP8／int4／停下；假伺服器上 fish-speech 與 SGLang-Omni 流程 `host=loopback` 成功，伺服器關掉時 `cloud=skipped`；雲端與預設路線乾跑不變。LazyPack 51 identical、Item 37 10 identical、knowledge 12 identical、0 version pin；懶人包與 Arry 助手鏡像一致。
+
 2026-10-23 15:45 CST，Claude（Opus 5.5）收工：`.git/index` 遺失已重建（追蹤 101 個檔）；`code-animation-video` 0.4.0 驗證通過（`quick_validate`、envelope VALID、相容性稽核 0；25 支腳本在 `PYTHONIOENCODING=ascii` 下正常啟動，舊版 `hw_check.py` 會當掉；`review_times.py`、`h3_runner.py --check`／`--dry-run` 實測）；LazyPack 寫入 Items 37、51 後 51 identical、knowledge 12 identical、0 version pin，懶人包與 Arry 助手鏡像 `diff -qr` 一致；Codex 清單 nothing to change（94 項、0 截斷）；chezmoi checkpoint clean、`add` 不需要；`MEMORY.md` ≈ 1,785 tokens、clean；T2 索引 94 則。
 
 2026-10-18 11:17 CST，Claude（Opus 5.5）：Codex 兩道信任完成（`config.toml` 有專案 trusted 與 `hooks.json:pre_tool_use` 的 trusted_hash；bridge status 顯示已信任）；`codex exec` 假檔測試：第一次模型依 AGENTS.md 自行拒讀，第二次實際執行 `cat` 時 log 出現 `PreToolUse Blocked`，假字串沒外洩，假檔已刪、`private/` 0 個檔案。
-
-2026-10-18 11:10 CST，Claude（Opus 5.5）：OpenUsage 額外匿名分析已關（`com.robinebers.openusage.telemetry` 的 `enabled`=0；每日匿名 ping 與當機報告本來就一定會送）；Codex 信任清單移除 `/private/tmp`（保留 `lfm_ascii_minimal`，config.toml 先備份，TOML 解析正常、skill 清單仍 94 項 0 截斷）；審核橋接 Codex 兩道信任尚未做（不急）。

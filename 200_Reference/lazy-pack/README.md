@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-23 更新（四）：[[37-Voice-Reply-Skill-安裝]] 的 `voice-reply` 升到 0.3.0，Drama 3 多了本機伺服器用法：`--engine drama3 --drama3-backend local` 連到自己架在 NVIDIA 主機上的 Drama 3（官方 fish-speech＋FP8 權重要 48GB 以上顯示記憶體，或 SGLang-Omni＋官方 int4 權重，約 32GB 級顯卡），一樣只在點名時才用。新增 `drama3-local` 指令：先檢查主機跑不跑得動（不夠就停、不下載權重）、印出安裝指令、登記本人同意的參考聲音、確認伺服器。伺服器在同一台電腦時文字不離開；本機失敗只退回 Apple 本機聲音，不碰任何雲端。Item 37 本文新增〈Fish Audio Drama 3 設定〉，雲端與本機都寫在同一節。Mac 跑不動本機版；只用假伺服器驗證過，沒在真的 NVIDIA 主機上跑過。
+
 2026-10-23 更新（三）：[[51-Code-Animation-Video-Skill-安裝]] 的 `code-animation-video` 升到 0.4.0，補上三個上游 repo 在 10-18 晚間的更新：ComfyUI 參考 runner `h3_runner.py`（本機或另一台電腦的 NVIDIA GPU 生成 AI 影片，`--check` 先查伺服器、節點和模型檔，`"draft": true` 快約 4 倍）、`review_times.py`（自動算每個子句結束前 0.15 秒的審查截圖時間）、Windows 相容（終端機不支援中文時腳本不會當掉；`codex_images.py` 改從 stdin 傳任務給 Codex）、`theme.py` 新增強調線條、`find_images.py` 記下授權網址並註明已裁切調色、全形冒號也切子句，以及 `theme.json` 欄位說明與六條新踩坑紀錄。
 
 2026-10-23 更新（二）：[[37-Voice-Reply-Skill-安裝]] 的 `voice-reply` 升到 0.2.0，新增 Fish Audio Drama 3 雲端引擎 `--engine drama3`（文字會上傳，機密文字不能用），比照 Breeze Blue 只在使用者點名時才用，不進預設的男聲／女聲路線；金鑰用 `fish-voice` 存到本機 secrets，API 額度要另外儲值（網頁版每月免費額度不能給 API 用）。[[09-個人助手設定]] 公開版規則與聲音生成路由同步加上這一條。

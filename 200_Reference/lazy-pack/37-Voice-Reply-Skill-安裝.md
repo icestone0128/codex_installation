@@ -1,6 +1,6 @@
 # 37-Voice-Reply-Skill-安裝
 
-> 用途：在 macOS 建立三 Agent 共用語音回覆技能。執行前先確認女聲或男聲；女聲使用 Anna Su → HsiaoChen，男聲跳過 ElevenLabs 使用 YunJhe；雲端都失敗時改用 Mac 本機的 Apple 神經語音（男 Chenghan、女 Shufen），女聲最後再以 macOS `say` 備援。Breeze Blue 公開聲音與私人克隆聲音只在明確指定時使用，不進自動路線。
+> 用途：在 macOS 建立三 Agent 共用語音回覆技能。執行前先確認女聲或男聲；女聲使用 Anna Su → HsiaoChen，男聲跳過 ElevenLabs 使用 YunJhe；雲端都失敗時改用 Mac 本機的 Apple 神經語音（男 Chenghan、女 Shufen），女聲最後再以 macOS `say` 備援。Breeze Blue 公開聲音、私人克隆聲音與 Fish Audio Drama 3（雲端，或自架的本機伺服器）只在明確指定時使用，不進自動路線。
 >
 > 來源轉換：參考 `mathruffian-dot/agent-speak-skill` 的 Edge-TTS 概念，但不直接沿用 Windows PowerShell / WPF / WMPlayer / SAPI 實作。
 
@@ -11,6 +11,8 @@
 - 指令 wrapper：`{{CODEX_HOME}}/python-tools/bin/voice-reply`
 - Edge-TTS wrapper：`{{CODEX_HOME}}/python-tools/bin/edge-tts`
 - Breeze Blue 設定工具：`{{CODEX_HOME}}/python-tools/bin/breeze-voice`（存 key、查額度、建立克隆 profile）
+- Fish Audio 設定工具：`{{CODEX_HOME}}/python-tools/bin/fish-voice`（存 key、查 API 額度、列出官方中文聲音並下載試聽、選定男女聲）
+- Drama 3 本機伺服器工具：`{{CODEX_HOME}}/python-tools/bin/drama3-local`（檢查 GPU 主機能不能跑、印出伺服器安裝指令、登記參考聲音、確認伺服器）。它只檢查和印指令，不會下載權重或安裝伺服器
 - Python 套件：`elevenlabs`、`edge-tts`、`breeze-blue`
 - macOS 本機聲音：Apple 神經語音（經 `osascript` 合成，腳本 `scripts/macos_voice.js`）、系統內建 `say` / `afplay`
 
@@ -29,6 +31,9 @@ male:   skip ElevenLabs
 只在指定時使用（不影響上面的預設路線）：
 --engine breeze          → Breeze Blue 公開聲音（女「海島晨語」、男「海島長街」）→ Edge → 本機聲音
 --breeze-profile <name>  → Breeze Blue 雲端克隆 → 本機 VoxCPM2 克隆（Item 32，profile 需設 local_clone_consent）→ 停止並回報錯誤（不換成別人的聲音）
+--engine drama3          → Fish Audio Drama 3 雲端（試聽選定的男女聲）→ 拿掉表演指示 → Edge → 本機聲音
+--engine drama3 --drama3-backend local
+                         → 自架的 Drama 3 伺服器 → 拿掉表演指示 → 本機聲音（不退到任何雲端引擎）
 ```
 
 Breeze Blue 不放進一般男聲／女聲的自動路線：Free 方案註冊時送一次性額度，之後的每日額度要本人登入網站手動領取（不領就沒有），無法支撐無人值守的備援。克隆聲音則相反：要用本人同意的克隆聲音時，Breeze 雲端克隆是主力，本機 VoxCPM2 只當備援。
@@ -45,6 +50,7 @@ Breeze Blue 不放進一般男聲／女聲的自動路線：Free 方案註冊時
 | `{{VOICE_REPLY_MACOS_MALE_VOICE}}` / `{{VOICE_REPLY_MACOS_FEMALE_VOICE}}` | 覆寫本機神經語音（系統語音識別碼）；未設定時男聲 Chenghan、女聲 Shufen | `com.apple.ttsbundle.gryphon-neural_Chenghan_zh-TW_premium` |
 | `{{VOICE_REPLY_SAY_VOICE}}` | 強制改用 macOS `say` 的這個聲音（略過神經語音）；未設定時只有女聲備援與未指定性別會用 `say`，聲音是 Meijia | `Meijia` |
 | `{{VOICE_REPLY_BREEZE_FEMALE_VOICE_ID}}` / `{{VOICE_REPLY_BREEZE_MALE_VOICE_ID}}` | 覆寫 Breeze Blue 公開聲音；用 `voice-reply --list-breeze-voices` 挑 | `voc_m9kcqkupqpfr` |
+| `{{VOICE_REPLY_DRAMA3_LOCAL_URL}}` | 自架 Drama 3 伺服器的網址（選用）；也可用 `--drama3-url` 或 `drama3-local voice --url` 寫進設定 | `http://127.0.0.1:8091` |
 | `{{VOICE_REPLY_PROFILES_DIR}}` | 私人聲音 profile 資料夾；每個 `<name>/breeze_voice.json` 記 `voice_id`、`gender` 與 `local_clone_consent` | `{{CODEX_HOME}}/voxcpm2-voice-cloner/voices` |
 
 ## 前置需求
@@ -56,6 +62,8 @@ Breeze Blue 不放進一般男聲／女聲的自動路線：Free 方案註冊時
 - 網路連線；ElevenLabs、Breeze Blue 與 Edge-TTS 都是雲端服務。
 - ElevenLabs key 存在 `{{CODEX_HOME}}/secrets/elevenlabs_api_key`；敏感內容請改用 `--engine say`（只用本機聲音，不上傳）。
 - 選用：Breeze Blue key（https://breezeblue.ai/app/developer/api-keys 建立）存在 `{{CODEX_HOME}}/secrets/breeze_api_key`，權限 600。沒有 key 時 Breeze 路線自動改走 Edge-TTS。
+- 選用：Fish Audio API key 存在 `{{CODEX_HOME}}/secrets/fish_audio_api_key`，權限 600。API 額度要另外儲值，網頁版每月送的額度 API 不能用。沒有 key 或額度時，`--engine drama3` 改走 Edge-TTS。
+- 選用：自架 Drama 3 伺服器要另一台 NVIDIA 主機（Linux 或 WSL2），Mac 跑不動；見下方〈Fish Audio Drama 3 設定〉第 3 節。
 - 私人克隆聲音需要本人明確同意；voice ID 只放在本機 profile 檔，不寫進 skill、repo 或 LazyPack。
 
 ## 安裝
@@ -182,9 +190,93 @@ skill 內建的預設是女「海島晨語」`voc_m9kcqkupqpfr`、男「海島�
 
 本機備援預設用 CPU、步數 4，在 8 GB 記憶體的 MacBook Air 上一句話約 18 分鐘（其中載入模型約 7 分鐘）；GPU（MPS）模式在同一台會記憶體不足。可用 `VOICE_REPLY_VOXCPM2_DEVICE`、`VOICE_REPLY_VOXCPM2_STEPS` 調整。
 
+## Fish Audio Drama 3 設定（選用）
+
+Drama 3 是 Fish Audio 的語音模型，可以在台詞裡用括號寫表演指示（例如 `[語氣溫柔，帶點笑意]`），也支援多角色對白。它和 Breeze Blue 一樣**只在使用者點名時才用**，不進預設的男聲／女聲路線。有兩種用法：
+
+| | 雲端（`--engine drama3`） | 本機伺服器（`--engine drama3 --drama3-backend local`） |
+| :-- | :-- | :-- |
+| 在哪裡算 | Fish Audio 的伺服器 | 你自己的 NVIDIA 主機 |
+| 花費 | 照字元付費，API 額度要先儲值 | 不付費，但要有夠大的顯示卡 |
+| 文字會不會離開電腦 | 會；Fish Audio 條款允許拿上傳內容訓練模型，只送本來就能公開的文字 | 伺服器就在這台電腦（`127.0.0.1`）時不會；在區網、SSH 轉接到別台或租用的雲端 GPU，就等於上傳到那台機器 |
+| 失敗時 | 拿掉表演指示，改走 Edge → 本機聲音 | 拿掉表演指示，只退回本機聲音，不碰任何雲端 |
+
+### 1. 雲端：金鑰與額度（本人操作）
+
+1. 用**平常使用的瀏覽器**打開 https://fish.audio/app/developers ，註冊登入並建立 API key。註冊、同意條款與付款請本人操作，不交給 Agent。
+2. 複製 key（`sk-fish-` 開頭）後存起來，畫面上不會顯示：
+
+```bash
+{{CODEX_HOME}}/python-tools/bin/fish-voice save-key --from-clipboard
+{{CODEX_HOME}}/python-tools/bin/fish-voice balance
+```
+
+`balance` 不花錢，會同時列出 API 額度與網頁額度。**網頁版每月送的額度 API 不能用**：API 額度是 0 時，Fish 回 HTTP 402，要到同一頁的 Billing 另外儲值。
+
+### 2. 雲端：選聲音
+
+Drama 3 沒有預設聲音，男女聲都要自己聽過再選：
+
+```bash
+{{CODEX_HOME}}/python-tools/bin/fish-voice voices --gender female --samples ~/Downloads/fish-samples   # 下載官方試聽檔，不需要 key、不花錢
+{{CODEX_HOME}}/python-tools/bin/fish-voice pick --gender female --name <聲音名稱的一部分>
+{{CODEX_HOME}}/python-tools/bin/voice-reply --engine drama3 --voice-gender female "[語氣溫柔，帶點笑意] Drama 3 女聲測試"
+```
+
+預設只列 Fish Audio 自己發布的聲音（使用者上傳的公開聲音常是真人的克隆）。選定的聲音存在 `{{CODEX_HOME}}/voice-reply/drama3_voices.json`，不要 commit。model 標頭寫錯時 Fish 不會報錯，而是默默改用別的模型，所以不要自行改 `VOICE_REPLY_DRAMA3_MODEL`。
+
+### 3. 本機伺服器（選用，要 NVIDIA）
+
+官方需求（2026-10-23 讀 fish-speech、SGLang-Omni 文件與 Hugging Face 模型頁）：
+
+| | 官方 FP8（`fishaudio/drama-3`） | 官方 int4（`fishaudio/drama-3-int4`） |
+| :-- | :-- | :-- |
+| 伺服器 | fish-speech 官方 API 伺服器（Docker） | SGLang-Omni |
+| 顯示記憶體 | 48 GB 以上 | 權重佔約 21 GB；官方沒寫最低需求，這裡以 32 GB 級顯卡為下限，未實測 |
+| 顯示卡 | 只支援 NVIDIA | NVIDIA，運算能力 8.0 以上（RTX 30 系列以上） |
+| 下載量 | 約 42 GB | 約 24 GB |
+| 系統 | Linux 或 WSL2 | Linux |
+
+macOS、CPU、AMD 都跑不動（Mac 只有社群做的非官方版本，不在這個流程內）。
+
+在 GPU 主機上照順序做：
+
+```bash
+drama3-local check   # 先檢查；不夠就停在這裡，不要下載權重（exit 3）
+drama3-local plan    # 印出適合這台的安裝與啟動指令，照著做
+drama3-local ping --url http://127.0.0.1:8091   # 確認回應的真的是 Drama 3
+```
+
+GPU 主機沒有裝 voice-reply 也能檢查：`ssh <gpu-host> 'python3 - check' < {{SYNC_ROOT}}/skills/voice-reply/scripts/drama3_local.py`。
+
+伺服器預設用 port 8091：上游預設的 8000 會和 [[02-Codex-MCP-Essentials]] 的 Google Workspace MCP 撞在一起。伺服器只綁 `127.0.0.1`；從 Mac 連另一台主機時用 `ssh -N -L 8091:127.0.0.1:8091 <gpu-host>`。一定要開放到網路上時，啟動 fish-speech 加 `--api-key`，並把同一把 key 存成 `{{CODEX_HOME}}/secrets/fish_local_api_key`（權限 600）。
+
+本機伺服器沒有聲音庫，男女聲各要一段參考錄音（同一個人、60 秒以內）和它的逐字稿：
+
+```bash
+drama3-local voice --gender female --audio ref.wav --text-file ref.txt --name <顯示名稱> --consent --url http://127.0.0.1:8091 --server fish-speech
+voice-reply --engine drama3 --drama3-backend local --voice-gender female "本機 Drama 3 測試"
+```
+
+參考錄音只能用本人、已同意這種用途的人，或設計出來的聲音；Drama 3 的授權禁止未經同意模仿可辨識的真人。
+
+授權（Fish Audio Community License v1.0）：研究與非商用免費；本人與關係企業年營收低於 US$500,000 時可免費商用；拿 Drama 3 對外提供語音、克隆或推論服務要另外向 Fish Audio 取得授權；不得移除輸出的浮水印。
+
+完整說明（硬體、兩種伺服器、隱私判斷、上游已知限制）在 skill 的 `references/drama3-local.md`。
+
+### 作者電腦的驗證（2026-10-23，Apple Silicon、8 GB）
+
+- 這台 Mac 跑不動本機版：`drama3-local check` 回報沒有 CUDA、沒有 NVIDIA 顯卡，`verdict=stop`、exit 3，沒有下載任何權重。
+- 模擬硬體：48 GB 顯卡選官方 FP8＋fish-speech，32 GB 顯卡選 int4＋SGLang-Omni，24 GB 顯卡停下。
+- 用假伺服器（不含模型）測過兩種伺服器的完整流程：fish-speech 先上傳參考聲音再只送 ID，SGLang-Omni 每次附上參考錄音；兩者都回 `host=loopback`。伺服器沒開時改走本機聲音，訊息是 `cloud=skipped`。
+- 雲端：金鑰存好並用查餘額驗證；API 額度 0，還沒實際合成。
+- **尚未做**：沒有在真的 NVIDIA 主機上跑過伺服器。
+
 ## 隱私邊界
 
-- ElevenLabs、Breeze Blue 與 Edge-TTS 都會把文字送到雲端；一般非敏感文字依使用者選定的女聲或男聲 route 執行。
+- ElevenLabs、Breeze Blue、Fish Audio 與 Edge-TTS 都會把文字送到雲端；一般非敏感文字依使用者選定的女聲或男聲 route 執行。
+- Fish Audio 條款允許拿上傳內容訓練模型：`--engine drama3`（雲端）只送本來就能公開的文字。
+- 自架 Drama 3 伺服器只有在同一台電腦（`127.0.0.1`）時文字才不離開；失敗時只退回本機聲音，不碰任何雲端引擎。
 - Breeze Blue 私人克隆聲音是真人的聲音：只唸本人會說的內容，不用於冒充或對外誤導。
 - macOS `say` 是離線備援，不上傳文字，但自然度較低。
 - 不要用本技能唸出 API key、token、密碼、個資或敏感私密內容；敏感文字如需語音，請明確指定 `--engine say`。
@@ -210,8 +302,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.2.0"
-  last-updated: "2026-10-19"
+  version: "0.3.0"
+  last-updated: "2026-10-23"
 ---
 
 # Voice Reply
@@ -240,6 +332,12 @@ Supported routes:
   and the on-device voice. Before the fallback it strips Drama 3 markup
   (`[directions]`, `<whisper>` style tags) so Edge does not read it aloud.
   Use it only when the user names Drama 3 or Fish Audio.
+- Drama 3 on your own server (opt-in only): `--engine drama3 --drama3-backend
+  local` sends the request to a self-hosted Drama 3 server instead of
+  api.fish.audio. If that fails it goes straight to the on-device voice and
+  never to a cloud engine, because a local server may have been chosen for
+  text that must not leave the machine. Use it only when the user asks for
+  local Drama 3.
 
 Breeze Blue is the primary engine for cloned voices: whenever the user asks
 for a consented profile's voice (for example "用我的聲音"), use
@@ -281,6 +379,10 @@ Default voice priority:
   repo, or LazyPack. Model header `drama-3` (`VOICE_REPLY_DRAMA3_MODEL`);
   `VOICE_REPLY_DRAMA3_LANGUAGE` (default `zh-TW`, empty to auto-detect) only
   changes how numbers and dates are spelled out.
+- Local Drama 3 voices: the same config has a `local` section, written by
+  `drama3-local voice`, with the server type (`fish-speech` or `sglang`), the
+  URL (`--drama3-url`, `VOICE_REPLY_DRAMA3_LOCAL_URL`, default
+  `http://127.0.0.1:8091`), and one consented reference clip per gender.
 - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
 - Edge-TTS male profile: `zh-TW-YunJheNeural`
 - On-device voices (picked by listening; Eloquence voices such as Eddy were
@@ -344,7 +446,7 @@ voice-reply --voice-gender male --out narration.mp3 --file script.txt
 ```
 
 6. Report briefly:
-   - mode used: `elevenlabs-file`, `breeze-file`, `drama3-file`, `voxcpm2-local-clone`, `edge-stream`, `edge-file`, `macos-neural`, or `say`
+   - mode used: `elevenlabs-file`, `breeze-file`, `drama3-file`, `drama3-local-file`, `voxcpm2-local-clone`, `edge-stream`, `edge-file`, `macos-neural`, or `say`
    - output file path if `--out` was requested
    - any fallback that occurred; an Edge failure reason carries `edge-tts=<version>`,
      and a 403 adds an upgrade hint, because Microsoft rejects outdated edge-tts
@@ -371,6 +473,8 @@ voice-reply --list-breeze-voices --voice-gender female
 voice-reply --breeze-profile <name> "用已同意的私人克隆聲音朗讀"
 voice-reply --engine drama3 --voice-gender female "[語氣溫柔，帶點笑意] Drama 3 女聲測試"
 voice-reply --engine drama3 --voice-gender male --out line.mp3 --file script.txt
+voice-reply --engine drama3 --drama3-backend local --voice-gender female "本機 Drama 3 測試"
+drama3-local check   # on the GPU host: can it run Drama 3? exit 3 = stop
 voice-reply --engine edge --voice-gender female "HsiaoChen 女聲測試"
 voice-reply --engine edge --voice-gender male "YunJhe 男聲測試"
 voice-reply --voice-gender female --voice zh-TW-HsiaoYuNeural "明確覆寫 Edge 聲音"
@@ -385,7 +489,10 @@ voice-reply --list-macos-voices
 
 ElevenLabs, Breeze Blue, Fish Audio, and Edge-TTS send text to cloud services.
 Fish Audio's terms let it use submitted content to train its models, so
-`--engine drama3` takes only text the user would publish anyway. A Breeze
+`--engine drama3` takes only text the user would publish anyway.
+`--drama3-backend local` keeps the text on this machine only when the server
+URL is loopback and the port is not an SSH tunnel to another machine; a server
+on the LAN or a rented GPU receives the text like any cloud service. A Breeze
 Blue private profile speaks in a real person's voice: never use it for text
 that person would not say. The user's standing
 preference authorizes the matching female or male route for ordinary,
@@ -453,6 +560,14 @@ Pin a Chinese reading with tone-number pinyin between `<|phoneme_start|>` and
 `<|phoneme_end|>`. Takes vary: render a few and keep the best. Fish Audio warns
 that a missing or misspelled model header is silently served by `s2.1-pro`.
 
+Local server (optional, NVIDIA only): Drama 3 also runs on your own GPU
+host. Upstream requires an NVIDIA GPU on Linux or WSL (48 GB or more for the
+official FP8 weights; the official int4 weights need a 32 GB class card and
+are untested here); macOS cannot run it. Run `drama3-local check` on that host
+first and stop when it says so; `drama3-local plan` prints the install
+commands; `drama3-local voice` registers a consented reference clip per
+gender. Details, license terms, and privacy notes: `references/drama3-local.md`.
+
 Agent sandboxes: Drama 3 needs network access to `api.fish.audio`. If Codex's
 sandbox blocks it (the reason shows `drama3-failed:URLError`), rerun that
 command with escalated permissions instead of accepting the Edge fallback.
@@ -483,6 +598,8 @@ BREEZE_API_KEY=brz_dry VOICE_REPLY_BREEZE_MALE_VOICE_ID=voc_dry \
   voice-reply --engine breeze --voice-gender male --dry-run "Breeze Blue 路由測試"
 FISH_API_KEY=fish_dry_key_for_routing VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID=dry \
   voice-reply --engine drama3 --voice-gender female --dry-run "[開心] Drama 3 路由測試"
+voice-reply --engine drama3 --drama3-backend local --voice-gender male --dry-run "本機路由測試"  # 沒設聲音時預期 fallback=macos ... cloud=skipped
+drama3-local check  # 這台 Mac 預期 verdict=stop、exit 3
 voice-reply --engine edge --voice-gender female --dry-run "HsiaoChen 女聲設定測試"
 voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲設定測試"
 voice-reply --engine say --dry-run "離線備援測試"  # 沒有性別時用 say Meijia
@@ -501,6 +618,7 @@ voice-reply --voice-gender male "男聲語音回覆已安裝完成。"
 ## References
 
 - `references/source-adaptation.md` explains what was changed from the Windows-first source design.
+- `references/drama3-local.md` covers the self-hosted Drama 3 server: hardware, routes, license, privacy.
 AGENT_LAZYPACK_VOICE_REPLY_SKILL_MD_0E95F5A366
 
 # voice-reply/agents/openai.yaml
@@ -510,6 +628,97 @@ name: "voice-reply"
 description: "Ask for female or male, then speak with the matching Anna Su or Edge-TTS route; cloned voices go Breeze Blue first, VoxCPM2 fallback."
 default_prompt: "Use $voice-reply when the user asks to speak, read aloud, or provide a voice summary. If gender is not already specified, ask female or male before running TTS; then use the matching voice-reply route."
 AGENT_LAZYPACK_VOICE_REPLY_AGENTS_OPENAI_YAML_DEB9755D27
+
+# voice-reply/references/drama3-local.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/references/drama3-local.md")"
+cat > "{{SYNC_ROOT}}/skills/voice-reply/references/drama3-local.md" <<'AGENT_LAZYPACK_VOICE_REPLY_REFERENCES_DRAMA3_LOCAL_MD_963DCF8E35'
+# Drama 3 on your own server
+
+`voice-reply --engine drama3 --drama3-backend local` sends Drama 3 requests to a
+self-hosted server instead of api.fish.audio. It is opt-in only, like the cloud
+route. Upstream facts below were read on 2026-10-23 from the fish-speech docs
+(`docs/en/install.md`, `docs/en/inference.md`), the SGLang-Omni Drama 3
+cookbook, the vLLM-Omni Drama 3 recipe, and the Hugging Face model cards; the
+server routes were exercised against a mock server only, never a real GPU.
+
+## What it needs
+
+| | Official FP8 (`fishaudio/drama-3`) | Official int4 (`fishaudio/drama-3-int4`) |
+| :-- | :-- | :-- |
+| Server | fish-speech API server (Docker `fishaudio/fish-speech:server-cuda`) | SGLang-Omni |
+| GPU memory | 48 GB or more (fish-speech and vLLM-Omni both state this); fish-speech can also spread it over up to four GPUs | weights take 20.8 GB; upstream gives no minimum card size, so a 32 GB card is the floor here and untested |
+| GPU type | NVIDIA only; before SM80 it switches to float16, which upstream has not tested | NVIDIA, compute capability 8.0 or newer (GPTQ-Marlin) |
+| Download | about 42 GB | about 24 GB |
+| System | Linux or WSL2 | Linux (Docker route); WSL2 untested |
+
+Not supported: macOS (no CUDA; SGLang-Omni's Apple Silicon path covers ASR
+models only), CPU, AMD ROCm, native Windows. Community MLX ports for Apple
+Silicon exist (4-bit weights about 24 GB, so 32 GB of unified memory at least)
+but are unofficial and outside this workflow.
+
+`drama3-local check` encodes these limits and exits 3 when the machine cannot
+run either route. It needs only Python 3, so it runs on a GPU host without
+voice-reply: `ssh <gpu-host> 'python3 - check' < drama3_local.py`.
+
+## Install (on the GPU host, only after `check` says ok)
+
+`drama3-local plan` prints the commands for the route that fits. In short:
+
+1. `uv tool install --upgrade huggingface_hub` for the `hf` command, then
+   `hf download fishaudio/drama-3 --local-dir checkpoints/drama-3` (FP8) or
+   `hf download fishaudio/drama-3-int4` (int4).
+2. FP8: start the official image with `-p 127.0.0.1:8091:8080`, the
+   checkpoints mounted at `/app/checkpoints`, and `/app/references` mounted so
+   saved voices survive a restart. int4: follow SGLang-Omni's CUDA Docker
+   route and `sgl-omni serve --model-path fishaudio/drama-3-int4 --port 8091`.
+3. `drama3-local ping` must report the server as Drama 3; it checks what
+   answers, because another program may own the port.
+
+Port 8091 is used for both servers because the upstream defaults collide:
+LazyPack Item 02's Google Workspace MCP listens on 127.0.0.1:8000.
+
+## Voices
+
+The server has no voice library. Each gender needs one reference clip (one
+speaker, 60 s or shorter) and its exact transcript, registered with
+`drama3-local voice --gender female|male --audio <wav> --text-file <txt> --name <label> --consent`.
+For fish-speech the clip is uploaded once and voice-reply then sends only its
+ID; for SGLang-Omni voice-reply sends the clip with every request.
+
+Use only a clip of the user, of someone who agreed to this use, or of a
+designed voice (for example from `voxcpm2-voice-cloner`). The Drama 3 license
+forbids imitating an identifiable person without consent. Do not reuse Fish
+Audio's own catalog voices as clone references.
+
+## Privacy
+
+- Server URL on loopback (`127.0.0.1`, `localhost`) and the port is not an SSH
+  tunnel: the text and reference clip stay on this machine. This is the only
+  case where confidential text may go to Drama 3.
+- Server on the LAN, an SSH tunnel to another machine, or a rented GPU: the
+  text and clip are sent to that machine.
+- A failed local request falls back to the on-device Apple voice only, never
+  to Edge-TTS or another cloud engine (`fallback=macos ... cloud=skipped`).
+- Keep the server bound to 127.0.0.1 and reach it from another machine through
+  `ssh -N -L 8091:127.0.0.1:8091 <gpu-host>`. If it must listen on the
+  network, start fish-speech with `--api-key` and save that key in
+  `{{CODEX_HOME}}/secrets/fish_local_api_key` (mode 600).
+
+## License (Fish Audio Community License v1.0)
+
+Free for research and non-commercial use, and for commercial use while you and
+your affiliates earn under US$500,000 a year. Offering Drama 3 to others as a
+TTS, cloning or inference service needs a separate license from Fish Audio.
+It also forbids removing the output watermark. Redistributing the weights or a
+product built on them requires the license notice and "Built with Fish Audio".
+
+## Known upstream limits
+
+- vLLM-Omni: some takes keep emitting silence until `max_new_tokens`; cap it
+  to the expected length when using that server.
+- Reference audio longer than 60 s is rejected by SGLang-Omni unless its limit
+  and memory reserve are raised.
+AGENT_LAZYPACK_VOICE_REPLY_REFERENCES_DRAMA3_LOCAL_MD_963DCF8E35
 
 # voice-reply/references/source-adaptation.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/references/source-adaptation.md")"
@@ -536,7 +745,8 @@ Codex/macOS changes:
 - Add ElevenLabs Anna Su as the female-route first choice; the male route skips ElevenLabs.
 - Add Breeze Blue (official `breeze-blue` Python SDK, free API tier) as an opt-in route only (`--engine breeze` or `--breeze-profile`), because free credits must be claimed by hand each day. Defaults are two public-catalog voices; a consented private clone is addressed through a local profile file (`breeze_voice.json`), never embedded in the skill. Creating clones stays outside this skill.
 - Add Fish Audio Drama 3 (REST `POST /v1/tts` with the `model: drama-3` header, no SDK) as an opt-in route only (`--engine drama3`), because it is paid per character and its direction markup would be read aloud by other engines. There is no built-in voice: the user picks a female and a male voice by listening, and `fish-voice pick` stores them in a private config outside the skill.
-- Keep a privacy boundary: ElevenLabs, Breeze Blue, Fish Audio, and Edge-TTS send text to cloud services; the on-device macOS voices do not.
+- Add a self-hosted Drama 3 backend (`--drama3-backend local`): the official fish-speech API server (same `/v1/tts` request as the cloud) or SGLang-Omni (`/v1/audio/speech` with an inline reference clip). It never falls back to a cloud engine, and `drama3_local.py` checks the hardware before anything is downloaded.
+- Keep a privacy boundary: ElevenLabs, Breeze Blue, Fish Audio, and Edge-TTS send text to cloud services; the on-device macOS voices do not, and neither does a local Drama 3 server on this machine.
 
 Ask for female or male before TTS unless the request already specifies it.
 Runtime priority:
@@ -554,6 +764,8 @@ clone:  --breeze-profile <name>
         → Breeze Blue cloud clone → local VoxCPM2 clone → stop (error)
 opt-in: --engine drama3
         → Fish Audio Drama 3 picked voice → markup stripped → matching Edge-TTS voice → on-device voice
+opt-in: --engine drama3 --drama3-backend local
+        → your Drama 3 server → markup stripped → on-device voice (never a cloud engine)
 ```
 
 Default voices:
@@ -749,6 +961,437 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_BREEZE_VOICE_PY_B9E219E9A0
 chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/breeze_voice.py"
+
+# voice-reply/scripts/drama3_local.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/drama3_local.py")"
+cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/drama3_local.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_DRAMA3_LOCAL_PY_B716F58378'
+#!/usr/bin/env python3
+"""Fish Audio Drama 3 on your own NVIDIA server, for `voice-reply --drama3-backend local`.
+
+Standard library only, so it also runs on a GPU host without voice-reply:
+  ssh gpu-host 'python3 - check' < drama3_local.py
+
+Subcommands:
+  check   Probe this machine (OS, NVIDIA GPU, RAM, disk, Docker) and stop when it
+          cannot run Drama 3. Exit 0 = a route fits, 3 = stop.
+  plan    Print the install and start commands for the route that fits. Nothing
+          is downloaded or installed by this script.
+  voice   Register a consented reference voice for one gender (run where
+          voice-reply runs). fish-speech servers get it uploaded and keep an ID.
+  ping    Check that the server answers, and whether it is on this machine.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ipaddress
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from pathlib import Path
+
+# Upstream figures, read 2026-10-23: fish-speech docs/en/install.md (Drama 3 needs
+# at least 48 GB for FP8, NVIDIA only, Linux or WSL); SGLang-Omni Drama 3 cookbook
+# (int4 GPTQ weights take 20.8 GB, GPTQ-Marlin needs compute capability 8.0+);
+# Hugging Face file lists (fishaudio/drama-3 41.5 GB, fishaudio/drama-3-int4 24.0 GB).
+ROUTES = {
+    "fish-speech": {
+        "label": "官方 fish-speech 伺服器＋FP8 權重（fishaudio/drama-3）",
+        "checkpoint": "fishaudio/drama-3", "weights_gb": 42, "min_vram": 44,
+    },
+    "sglang": {
+        "label": "SGLang-Omni＋官方 int4 權重（fishaudio/drama-3-int4，進階、未實測）",
+        "checkpoint": "fishaudio/drama-3-int4", "weights_gb": 24, "min_vram": 30,
+    },
+}
+# A 48 GB card reports 45-48 GiB, a 32 GB card about 31.8 GiB; the cut-offs sit below that.
+# One port for both servers. Upstream defaults (8080, 8000) collide with common local
+# services, e.g. the Google Workspace MCP of LazyPack Item 02 listens on 127.0.0.1:8000.
+DEFAULT_PORT = 8091
+IMAGE_HEADROOM_GB = 30  # Docker image and Python environment: an estimate, not measured.
+MIN_GPUS_SPLIT = 4      # fish-speech spreads Drama 3 over up to four GPUs.
+
+
+def run(cmd: list[str], timeout: int = 20) -> str | None:
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+# ---------------------------------------------------------------- detection
+
+def detect_os() -> dict:
+    system = platform.system()
+    wsl = False
+    if system == "Linux":
+        try:
+            wsl = "microsoft" in Path("/proc/version").read_text().lower()
+        except OSError:
+            pass
+    return {"system": system, "wsl": wsl, "detail": platform.platform()}
+
+
+def detect_gpus() -> list[dict]:
+    out = run(["nvidia-smi", "--query-gpu=name,memory.total,compute_cap,driver_version",
+               "--format=csv,noheader,nounits"])
+    gpus = []
+    for line in (out or "").splitlines():
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts) >= 4 and parts[1].isdigit():
+            try:
+                cap = float(parts[2])
+            except ValueError:
+                cap = 0.0
+            gpus.append({"name": parts[0], "vram_gb": round(int(parts[1]) / 1024, 1),
+                         "compute_cap": cap, "driver": parts[3]})
+    return sorted(gpus, key=lambda g: g["vram_gb"], reverse=True)
+
+
+def detect_ram_gb(system: str) -> float:
+    if system == "Darwin":
+        size = run(["sysctl", "-n", "hw.memsize"])
+        return round(int(size) / 2 ** 30, 1) if size and size.isdigit() else 0.0
+    try:
+        info = Path("/proc/meminfo").read_text()
+        return round(int(re.search(r"MemTotal:\s+(\d+)", info).group(1)) / 2 ** 20, 1)
+    except (OSError, AttributeError):
+        return 0.0
+
+
+def detect_disk_gb() -> float:
+    home = Path(os.environ.get("DRAMA3_HOME", "") or Path.home())
+    try:
+        return round(shutil.disk_usage(str(home if home.exists() else Path.home())).free / 2 ** 30)
+    except OSError:
+        return 0.0
+
+
+def detect_docker() -> dict:
+    if not shutil.which("docker"):
+        return {"docker": False, "nvidia_runtime": False}
+    runtimes = run(["docker", "info", "--format", "{{json .Runtimes}}"]) or ""
+    return {"docker": True, "nvidia_runtime": "nvidia" in runtimes}
+
+
+def detect() -> dict:
+    os_info = detect_os()
+    return {"os": os_info, "gpus": detect_gpus(), "ram_gb": detect_ram_gb(os_info["system"]),
+            "disk_free_gb": detect_disk_gb(), **detect_docker()}
+
+
+def assumed(raw: str) -> dict:
+    """Test hook: a hardware report from JSON instead of probing this machine."""
+    data = json.loads(raw)
+    gpus = [{"name": g.get("name", "assumed GPU"), "vram_gb": float(g.get("vram_gb", 0)),
+             "compute_cap": float(g.get("compute_cap", 8.9)), "driver": "assumed"}
+            for g in data.get("gpus", [])]
+    return {"os": {"system": data.get("os", "Linux"), "wsl": bool(data.get("wsl")), "detail": "assumed"},
+            "gpus": sorted(gpus, key=lambda g: g["vram_gb"], reverse=True),
+            "ram_gb": float(data.get("ram_gb", 0)), "disk_free_gb": float(data.get("disk_free_gb", 0)),
+            "docker": bool(data.get("docker", True)), "nvidia_runtime": bool(data.get("nvidia_runtime", True))}
+
+
+# ---------------------------------------------------------------- evaluation
+
+def evaluate(hw: dict) -> dict:
+    blockers, notes = [], []
+    system = hw["os"]["system"]
+    if system == "Darwin":
+        blockers.append("macOS 沒有 CUDA：官方 fish-speech、SGLang-Omni、vLLM-Omni 都只跑 NVIDIA 顯卡")
+        notes.append("Mac 只有社群做的 MLX 版本（非官方、未驗證、不在本安裝流程內），4-bit 權重約 24GB，統一記憶體要 32GB 以上才有機會")
+    elif system == "Windows":
+        blockers.append("官方只支援 Linux 與 WSL：請在 WSL2 的 Ubuntu 裡執行本檢查與安裝")
+    elif system != "Linux":
+        blockers.append(f"不支援的作業系統：{system}")
+    elif hw["os"]["wsl"]:
+        notes.append("WSL2：官方列為支援；GPU 要在 Windows 端裝好 NVIDIA 驅動，WSL 裡不用另裝驅動")
+
+    gpus = hw["gpus"]
+    best = gpus[0] if gpus else None
+    split = sum(g["vram_gb"] for g in gpus[:MIN_GPUS_SPLIT])
+    route = None
+    if not gpus:
+        blockers.append("找不到 NVIDIA 顯卡（nvidia-smi 沒有回應）")
+    elif best["vram_gb"] >= ROUTES["fish-speech"]["min_vram"]:
+        route = "fish-speech"
+    elif len(gpus) > 1 and split >= ROUTES["fish-speech"]["min_vram"]:
+        route = "fish-speech"
+        notes.append(f"單張顯卡不到 48GB，改用 {min(len(gpus), MIN_GPUS_SPLIT)} 張合計 {split:.0f}GB：fish-speech 可以分散到最多四張卡（官方寫給舊顯卡用，本流程未實測）")
+    elif best["vram_gb"] >= ROUTES["sglang"]["min_vram"] and best["compute_cap"] >= 8.0:
+        route = "sglang"
+        notes.append("顯示記憶體不到 48GB：只能用 int4 權重＋SGLang-Omni。官方沒寫 int4 的最低顯示記憶體（權重佔 20.8GB），32GB 顯卡未實測")
+    else:
+        blockers.append(f"最大的顯卡只有 {best['vram_gb']}GB：FP8 要 48GB 以上，int4 至少要 32GB 級、運算能力 8.0 以上的顯卡")
+
+    if best and best["compute_cap"] and best["compute_cap"] < 8.0:
+        notes.append(f"{best['name']} 運算能力 {best['compute_cap']}（早於 SM80）：Drama 3 會改用 float16，官方寫明這條路還沒在實機測過")
+    if route:
+        need = ROUTES[route]["weights_gb"] + IMAGE_HEADROOM_GB
+        if hw["disk_free_gb"] < need:
+            blockers.append(f"硬碟只剩 {hw['disk_free_gb']:.0f}GB：權重約 {ROUTES[route]['weights_gb']}GB，加上映像檔與環境估計要 {need}GB 以上")
+        if not hw.get("docker"):
+            notes.append("找不到 Docker：官方建議用 Docker 跑；也可以照上游文件從原始碼安裝")
+        elif not hw.get("nvidia_runtime"):
+            notes.append("Docker 沒有 NVIDIA runtime：要先裝 NVIDIA Container Toolkit，容器才看得到顯卡")
+    if hw["ram_gb"] and hw["ram_gb"] < 32:
+        notes.append(f"系統記憶體 {hw['ram_gb']}GB：官方沒寫需求，載入 40GB 級的權重建議 32GB 以上")
+    return {"route": None if blockers else route, "blockers": blockers, "notes": notes,
+            "best_gpu": best, "gpu_count": len(gpus)}
+
+
+def print_report(hw: dict, ev: dict) -> None:
+    best = ev["best_gpu"]
+    print(f"os={hw['os']['system']}{' (WSL)' if hw['os']['wsl'] else ''} ram={hw['ram_gb']}GB disk_free={hw['disk_free_gb']:.0f}GB")
+    print(f"gpu={best['name'] + ' ' + str(best['vram_gb']) + 'GB' if best else 'none'} count={ev['gpu_count']}")
+    for item in ev["blockers"]:
+        print(f"STOP: {item}")
+    for item in ev["notes"]:
+        print(f"note: {item}")
+    if ev["route"]:
+        print(f"ok route={ev['route']}: {ROUTES[ev['route']]['label']}")
+    else:
+        print("verdict=stop：這台跑不動 Drama 3 本機版，不要下載權重")
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    hw = assumed(args.assume_hardware) if args.assume_hardware else detect()
+    ev = evaluate(hw)
+    if args.json:
+        print(json.dumps({"hardware": hw, **ev}, ensure_ascii=False, indent=2))
+    else:
+        print_report(hw, ev)
+    return 0 if ev["route"] else 3
+
+
+def cmd_plan(args: argparse.Namespace) -> int:
+    hw = assumed(args.assume_hardware) if args.assume_hardware else detect()
+    ev = evaluate(hw)
+    if not ev["route"]:
+        print_report(hw, ev)
+        return 3
+    route = args.route if args.route != "auto" else ev["route"]
+    if route == "fish-speech" and ev["route"] != "fish-speech":
+        print("STOP: 這台的顯示記憶體不夠跑 FP8，請用 --route sglang 或 auto", file=sys.stderr)
+        return 3
+    spec = ROUTES[route]
+    port = DEFAULT_PORT
+    gpus = "device=0" if ev["best_gpu"]["vram_gb"] >= spec["min_vram"] and ev["best_gpu"]["compute_cap"] >= 8.9 else "all"
+    print(f"# Drama 3 本機伺服器：{spec['label']}")
+    print("# 權重下載約 %dGB。授權：Fish Audio Community License（研究與非商用免費；年營收低於 US$500,000 可商用；" % spec["weights_gb"])
+    print("# 對外提供 TTS 服務要另外簽約；不得未經同意模仿真人聲音；不得移除浮水印）。")
+    print("uv tool install --upgrade huggingface_hub   # 提供 hf 指令")
+    print("mkdir -p ~/drama3/checkpoints ~/drama3/references && cd ~/drama3")
+    if route == "fish-speech":
+        print(f"hf download {spec['checkpoint']} --local-dir checkpoints/drama-3")
+        print(f"docker run -d --name drama3 --restart unless-stopped --gpus {gpus} \\")
+        print('  -v "$HOME/drama3/checkpoints:/app/checkpoints" -v "$HOME/drama3/references:/app/references" \\')
+        print(f"  -e LLAMA_CHECKPOINT_PATH=checkpoints/drama-3 -p 127.0.0.1:{port}:8080 \\")
+        print("  fishaudio/fish-speech:server-cuda")
+        print(f"curl -s http://127.0.0.1:{port}/v1/health   # 回 {{\"status\":\"ok\"}} 就是好了（第一次載入權重要幾分鐘）")
+    else:
+        print(f"hf download {spec['checkpoint']}")
+        print("# 以下照 SGLang-Omni 官方 CUDA 安裝頁的 Docker 路線（上游映像檔只有會變動的 dev 標籤）：")
+        print("docker run -it --shm-size 32g --gpus all --ipc host --network host \\")
+        print('  -v "$HOME/.cache/huggingface:/root/.cache/huggingface" hongccc/sglang-omni:dev /bin/zsh')
+        print("# 容器內（sglang-omni 只支援 Python 3.11–3.12，所以指定 3.12）：")
+        print("uv venv .venv -p 3.12 && source .venv/bin/activate")
+        print('uv pip install --prerelease=allow --upgrade "sglang-omni[fishaudio]"')
+        print(f"sgl-omni serve --model-path {spec['checkpoint']} --port {port}")
+        print("# --network host 會讓別台電腦也連得到這個 port：只在可信任的網路使用，或用防火牆擋住")
+    print(f"# Mac 端連線：同一台用 http://127.0.0.1:{port}；從 Mac 連 GPU 主機時建議 ssh -N -L {port}:127.0.0.1:{port} <gpu-host>")
+    return 0
+
+
+# ---------------------------------------------------------------- client side
+
+def config_path() -> Path:
+    configured = os.environ.get("VOICE_REPLY_DRAMA3_CONFIG", "").strip()
+    if configured:
+        return Path(configured).expanduser()
+    home = os.environ.get("VOICE_REPLY_HOME", "").strip()
+    return (Path(home).expanduser() if home else Path.home() / ".codex/voice-reply") / "drama3_voices.json"
+
+
+def load_config() -> dict:
+    try:
+        data = json.loads(config_path().read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def local_settings(config: dict, url: str | None = None, server: str | None = None) -> tuple[str, str]:
+    local = config.get("local") or {}
+    server = server or os.environ.get("VOICE_REPLY_DRAMA3_LOCAL_SERVER", "").strip() or local.get("server") or "fish-speech"
+    url = url or os.environ.get("VOICE_REPLY_DRAMA3_LOCAL_URL", "").strip() or local.get("url") or f"http://127.0.0.1:{DEFAULT_PORT}"
+    return server, url.rstrip("/")
+
+
+def is_loopback(url: str) -> bool:
+    host = urllib.parse.urlparse(url).hostname or ""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def local_key() -> str | None:
+    value = os.environ.get("VOICE_REPLY_DRAMA3_LOCAL_KEY", "").strip()
+    path = Path.home() / ".codex/secrets/fish_local_api_key"
+    if not value and path.is_file():
+        value = path.read_text(encoding="utf-8").strip()
+    return value or None
+
+
+def server_request(url: str, data: bytes | None = None, headers: dict | None = None, method: str | None = None):
+    request = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    key = local_key()
+    if key:
+        request.add_header("Authorization", f"Bearer {key}")
+    return urllib.request.urlopen(request, timeout=300)
+
+
+def form(fields: dict, file_field: tuple[str, Path] | None = None) -> tuple[bytes, str]:
+    boundary = uuid.uuid4().hex
+    parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n'
+             f"Content-Type: text/plain; charset=utf-8\r\n\r\n{v}\r\n".encode() for k, v in fields.items()]
+    if file_field:
+        name, path = file_field
+        mime = "audio/mpeg" if path.suffix.lower() == ".mp3" else "audio/wav"
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{path.name}"\r\n'
+                     f"Content-Type: {mime}\r\n\r\n".encode() + path.read_bytes() + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+def upload_reference(url: str, ref_id: str, audio: Path, text: str, replace: bool) -> None:
+    """fish-speech keeps saved voices under /app/references; voice-reply then sends only the ID."""
+    if replace:
+        body, ctype = form({"reference_id": ref_id})
+        try:
+            server_request(f"{url}/v1/references/delete", body, {"Content-Type": ctype}, "DELETE").close()
+        except urllib.error.HTTPError:
+            pass  # nothing saved under this ID yet
+    body, ctype = form({"id": ref_id, "text": text}, ("audio", audio))
+    try:
+        with server_request(f"{url}/v1/references/add", body, {"Content-Type": ctype, "Accept": "application/json"}) as response:
+            reply = json.load(response)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 409:
+            raise SystemExit(f"{ref_id} is already saved on the server; rerun with --replace to swap it.")
+        raise SystemExit(f"server refused the reference: HTTP {exc.code} {exc.read()[:200].decode('utf-8', 'replace')}")
+    if not reply.get("success"):
+        raise SystemExit(f"server refused the reference: {reply.get('message')}")
+
+
+def cmd_voice(args: argparse.Namespace) -> int:
+    if not args.consent:
+        print("Refusing: pass --consent to confirm the speaker is you, has authorized this use, or is a designed (non-real) voice.", file=sys.stderr)
+        return 2
+    audio = Path(args.audio).expanduser().resolve()
+    text = Path(args.text_file).expanduser().read_text(encoding="utf-8").strip()
+    if not audio.is_file() or audio.suffix.lower() not in {".wav", ".mp3"} or not text:
+        print("Need an existing .wav/.mp3 reference (60 s or shorter) and a non-empty transcript file.", file=sys.stderr)
+        return 2
+    config = load_config()
+    server, url = local_settings(config, args.url, args.server)
+    entry = {"name": args.name, "ref_audio": str(audio), "ref_text": text, "consent": True}
+    if server == "fish-speech":
+        ref_id = re.sub(r"[^A-Za-z0-9_-]+", "-", f"voice-reply-{args.gender}").strip("-")
+        if args.dry_run:
+            print(f"dry-run upload {audio.name} to {url}/v1/references/add as {ref_id}")
+        else:
+            upload_reference(url, ref_id, audio, text, args.replace)
+        entry["reference_id"] = ref_id
+    if args.dry_run:
+        print(f"dry-run would save local {args.gender}={args.name} server={server} url={url} -> {config_path()}")
+        return 0
+    local = config.setdefault("local", {})
+    local.update({"server": server, "url": url, args.gender: entry})
+    path = config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"saved local {args.gender}={args.name} server={server} -> {path}")
+    print(f'try: voice-reply --engine drama3 --drama3-backend local --voice-gender {args.gender} "測試本機 Drama 3"')
+    return 0
+
+
+def looks_like_drama3(server: str, url: str) -> tuple[bool, str]:
+    """Something else may own the port (a 200 alone proves nothing), so check what answers."""
+    try:
+        if server == "fish-speech":
+            with server_request(url + "/v1/health") as response:
+                healthy = json.load(response).get("status") == "ok"
+            with server_request(url + "/v1/tts/defaults") as response:
+                json.load(response)
+            return healthy, "fish-speech /v1/health and /v1/tts/defaults answered"
+        with server_request(url + "/v1/models") as response:
+            served = json.dumps(json.load(response)).lower()
+        return "drama" in served, "SGLang-Omni /v1/models " + ("lists Drama 3" if "drama" in served else "does not list Drama 3")
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        return False, f"{type(exc).__name__}: {exc}"
+
+
+def cmd_ping(args: argparse.Namespace) -> int:
+    server, url = local_settings(load_config(), args.url, args.server)
+    where = "loopback（文字不離開這台電腦，除非這個 port 是 SSH 轉接到別台）" if is_loopback(url) else "remote（文字會送到那台機器）"
+    ok, detail = looks_like_drama3(server, url)
+    if ok:
+        print(f"ok server={server} url={url} host={where} ({detail})")
+        return 0
+    print(f"not-drama3 server={server} url={url}: {detail}. Something else may be using this port, or the server is still loading.", file=sys.stderr)
+    return 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="drama3-local", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name, func, text in (("check", cmd_check, "can this machine run Drama 3?"),
+                             ("plan", cmd_plan, "print install and start commands")):
+        p = sub.add_parser(name, help=text)
+        p.add_argument("--assume-hardware", help='test hook, e.g. \'{"os":"Linux","gpus":[{"vram_gb":48}],"ram_gb":64,"disk_free_gb":200}\'')
+        p.set_defaults(func=func)
+    sub.choices["check"].add_argument("--json", action="store_true")
+    sub.choices["plan"].add_argument("--route", choices=["auto", *ROUTES], default="auto")
+
+    voice = sub.add_parser("voice", help="register a consented reference voice for one gender")
+    voice.add_argument("--gender", required=True, choices=["female", "male"])
+    voice.add_argument("--audio", required=True, help="one speaker, .wav or .mp3, 60 s or shorter")
+    voice.add_argument("--text-file", required=True, help="exact transcript of the reference audio")
+    voice.add_argument("--name", required=True, help="label voice-reply prints, e.g. 我的聲音")
+    voice.add_argument("--consent", action="store_true")
+    voice.add_argument("--replace", action="store_true", help="fish-speech: replace the voice already saved for this gender")
+    voice.add_argument("--dry-run", action="store_true")
+    ping = sub.add_parser("ping", help="is the server up, and is it on this machine?")
+    for p in (voice, ping):
+        p.add_argument("--url", help="server URL; default from the config or 127.0.0.1")
+        p.add_argument("--server", choices=list(ROUTES), help="server type; default fish-speech")
+    voice.set_defaults(func=cmd_voice)
+    ping.set_defaults(func=cmd_ping)
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_DRAMA3_LOCAL_PY_B716F58378
+chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/drama3_local.py"
 
 # voice-reply/scripts/fish_voice.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/fish_voice.py")"
@@ -1058,6 +1701,17 @@ exec "\$VOICE_REPLY_HOME/.venv/bin/python" "\$VOICE_REPLY_SKILL_DIR/scripts/fish
 EOF
 chmod +x "$PYTHON_TOOLS_HOME/bin/fish-voice"
 
+# Drama 3 on your own NVIDIA server: hardware check, install plan, voice registration.
+cat > "$PYTHON_TOOLS_HOME/bin/drama3-local" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+VOICE_REPLY_HOME="\${VOICE_REPLY_HOME:-$RUNTIME_HOME}"
+VOICE_REPLY_SKILL_DIR="\${VOICE_REPLY_SKILL_DIR:-$SKILL_DIR}"
+export VOICE_REPLY_HOME
+exec "\$VOICE_REPLY_HOME/.venv/bin/python" "\$VOICE_REPLY_SKILL_DIR/scripts/drama3_local.py" "\$@"
+EOF
+chmod +x "$PYTHON_TOOLS_HOME/bin/drama3-local"
+
 "$RUNTIME_HOME/.venv/bin/python" - <<'PY'
 import importlib.metadata as md
 print("edge-tts", md.version("edge-tts"))
@@ -1070,6 +1724,7 @@ echo "wrapper: {{CODEX_HOME}}/python-tools/bin/voice-reply"
 echo "edge-tts wrapper: {{CODEX_HOME}}/python-tools/bin/edge-tts"
 echo "breeze-voice wrapper: {{CODEX_HOME}}/python-tools/bin/breeze-voice"
 echo "fish-voice wrapper: {{CODEX_HOME}}/python-tools/bin/fish-voice"
+echo "drama3-local wrapper: {{CODEX_HOME}}/python-tools/bin/drama3-local"
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_INSTALL_VOICE_REPLY_SH_81825105CB
 chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/install_voice_reply.sh"
 
@@ -1149,7 +1804,8 @@ cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py" <<'AGENT_LAZYPAC
 Priority:
 1. ElevenLabs multilingual cloud TTS (female route only).
 2. Opt-in only: Breeze Blue (--engine breeze, --breeze-profile) or Fish Audio
-   Drama 3 (--engine drama3); skipped when no key or voice ID.
+   Drama 3 (--engine drama3, cloud or --drama3-backend local); skipped when no
+   key or voice. A failed local Drama 3 request goes straight to step 4.
 3. Edge-TTS streaming or whole-file generation.
 4. macOS on-device voice: Apple neural Chenghan (male) or Shufen (female) through
    osascript; if that voice is missing, the female route uses say (Meijia) and the
@@ -1162,7 +1818,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import importlib.metadata
+import ipaddress
 import json
 import os
 import re
@@ -1172,6 +1830,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -1221,6 +1880,11 @@ DRAMA3_VOICE_ENV_BY_GENDER = {
 }
 # Drama 3 direction markup: [directions], paired tags such as <whisper>...</whisper>,
 # and <|speaker:N|> / <|phoneme_start|> tokens. Other engines would read it aloud.
+# Self-hosted Drama 3 servers: the official fish-speech API server (same /v1/tts
+# request as the cloud) and SGLang-Omni (/v1/audio/speech). drama3-local plan maps
+# both to port 8091, away from upstream 8000/8080 (Item 02's Google MCP uses 8000).
+DRAMA3_LOCAL_SERVERS = ("fish-speech", "sglang")
+DRAMA3_LOCAL_DEFAULT_URL = "http://127.0.0.1:8091"
 DRAMA3_MARKUP = re.compile(r"\[[^\]\n]*\]|<\|[^|>]*\|>|</?[A-Za-z][A-Za-z-]*>")
 
 
@@ -1328,6 +1992,21 @@ def parse_args() -> argparse.Namespace:
             "VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID or VOICE_REPLY_DRAMA3_MALE_VOICE_ID, "
             "then the voice `fish-voice pick` saved for the --voice-gender."
         ),
+    )
+    parser.add_argument(
+        "--drama3-backend",
+        choices=["cloud", "local"],
+        default=os.environ.get("VOICE_REPLY_DRAMA3_BACKEND", "cloud"),
+        help=(
+            "With --engine drama3: 'cloud' is api.fish.audio; 'local' is your own "
+            "Drama 3 server (see drama3-local). A failed local request never falls "
+            "back to a cloud engine."
+        ),
+    )
+    parser.add_argument(
+        "--drama3-url",
+        default=os.environ.get("VOICE_REPLY_DRAMA3_LOCAL_URL") or None,
+        help="Local Drama 3 server URL. Default: the config, else http://127.0.0.1:8091.",
     )
     parser.add_argument(
         "--drama3-model",
@@ -1468,6 +2147,14 @@ def drama3_config_path() -> Path:
     return (Path(home).expanduser() if home else Path.home() / ".codex/voice-reply") / "drama3_voices.json"
 
 
+def load_drama3_config() -> dict:
+    try:
+        data = json.loads(drama3_config_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def resolve_drama3_voice(args: argparse.Namespace) -> tuple[str, str] | None:
     """(voice_id, label); the label goes to stdout so the voice ID stays out of logs."""
     if args.drama3_voice_id:
@@ -1475,12 +2162,28 @@ def resolve_drama3_voice(args: argparse.Namespace) -> tuple[str, str] | None:
     value = os.environ.get(DRAMA3_VOICE_ENV_BY_GENDER[args.voice_gender], "").strip()
     if value:
         return value, f"env-{args.voice_gender}"
-    try:
-        entry = json.loads(drama3_config_path().read_text(encoding="utf-8")).get(args.voice_gender) or {}
-    except (OSError, ValueError, AttributeError):
-        return None
-    voice_id = str(entry.get("voice_id", "")).strip()
+    entry = load_drama3_config().get(args.voice_gender) or {}
+    voice_id = str(entry.get("voice_id", "")).strip() if isinstance(entry, dict) else ""
     return (voice_id, str(entry.get("name") or args.voice_gender)) if voice_id else None
+
+
+def load_drama3_local_key() -> str | None:
+    """Optional: only for a server started with --api-key."""
+    value = os.environ.get("VOICE_REPLY_DRAMA3_LOCAL_KEY", "").strip()
+    path = Path.home() / ".codex" / "secrets" / "fish_local_api_key"
+    if not value and path.is_file():
+        value = path.read_text(encoding="utf-8").strip()
+    return value or None
+
+
+def is_loopback(url: str) -> bool:
+    host = urllib.parse.urlparse(url).hostname or ""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def strip_drama3_markup(text: str) -> str:
@@ -1830,6 +2533,56 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         raw_path.unlink(missing_ok=True)
 
 
+def drama3_request(
+    url: str, body: dict, headers: dict, suffix: str, args: argparse.Namespace,
+    prefix: str, secret: str | None,
+) -> tuple[bool, str]:
+    """POST one Drama 3 request; save it to --out (converting when needed) or play it.
+
+    Returns (True, output) or (False, reason)."""
+    target_path = Path(args.out).expanduser() if args.out else None
+    if target_path:
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, raw_name = tempfile.mkstemp(
+        prefix=".voice-reply-drama3-", suffix=suffix, dir=target_path.parent if target_path else None
+    )
+    os.close(fd)
+    raw_path = Path(raw_name)
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json", "User-Agent": "voice-reply", **headers},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=300) as response:
+            raw_path.write_bytes(response.read())
+        if not raw_path.stat().st_size:
+            return False, f"{prefix}-failed:empty-audio"
+        if not target_path:
+            play_file(raw_path)
+        elif target_path.suffix.lower() == suffix:
+            raw_path.replace(target_path)
+        else:
+            ffmpeg = shutil.which("ffmpeg")
+            if not ffmpeg:
+                return False, f"{prefix}-conversion-needs-ffmpeg"
+            subprocess.run(
+                [ffmpeg, "-y", "-i", str(raw_path), str(target_path)],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        return True, str(target_path or "<temp>")
+    except urllib.error.HTTPError as exc:
+        detail = " ".join(exc.read().decode("utf-8", "replace").split())[:200]
+        if secret:
+            detail = detail.replace(secret, "[redacted]")
+        kind = {401: "auth-failed", 402: "credits-exhausted", 429: "rate-limited"}.get(exc.code, "failed")
+        return False, f"{prefix}-{kind}:HTTP {exc.code}:{detail or 'no-body'}"
+    except Exception as exc:
+        return False, concise_error(f"{prefix}-failed", exc, secret)
+    finally:
+        raw_path.unlink(missing_ok=True)
+
+
 def drama3_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     api_key = load_fish_api_key()
     if not api_key:
@@ -1841,65 +2594,66 @@ def drama3_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
             f"hint=fish-voice pick --gender {args.voice_gender} --name <voice>"
         )
     voice_id, label = voice
-    target_path = Path(args.out).expanduser() if args.out else None
     if args.dry_run:
         return (
             True,
             f"dry-run mode=drama3-file voice={label} model={args.drama3_model} "
-            f"chars={len(text)} output={target_path or '<temp>'}",
+            f"chars={len(text)} output={Path(args.out).expanduser() if args.out else '<temp>'}",
         )
-
     body = {"text": text, "reference_id": voice_id, "format": "mp3"}
     language = os.environ.get("VOICE_REPLY_DRAMA3_LANGUAGE", "zh-TW").strip()
     if language:
         body["language"] = language  # only steers how numbers and dates are spelled out
-    request = urllib.request.Request(
-        FISH_TTS_URL,
-        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "model": args.drama3_model,
-            "User-Agent": "voice-reply",
-        },
-    )
-    if target_path:
-        target_path.parent.mkdir(parents=True, exist_ok=True)
-    fd, raw_name = tempfile.mkstemp(
-        prefix=".voice-reply-drama3-", suffix=".mp3", dir=target_path.parent if target_path else None
-    )
-    os.close(fd)
-    raw_path = Path(raw_name)
-    try:
-        with urllib.request.urlopen(request, timeout=300) as response:
-            raw_path.write_bytes(response.read())
-        if not raw_path.stat().st_size:
-            return False, "drama3-failed:empty-audio"
-        if not target_path:
-            play_file(raw_path)
-        elif target_path.suffix.lower() == ".mp3":
-            raw_path.replace(target_path)
-        else:
-            ffmpeg = shutil.which("ffmpeg")
-            if not ffmpeg:
-                return False, "drama3-conversion-needs-ffmpeg"
-            subprocess.run(
-                [ffmpeg, "-y", "-i", str(raw_path), str(target_path)],
-                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
+    headers = {"Authorization": f"Bearer {api_key}", "model": args.drama3_model}
+    ok, out = drama3_request(FISH_TTS_URL, body, headers, ".mp3", args, "drama3", api_key)
+    if not ok:
+        return False, out
+    return True, f"mode=drama3-file voice={label} model={args.drama3_model} output={out}"
+
+
+def drama3_local_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
+    """Your own Drama 3 server. On this machine the text stays here; elsewhere it is uploaded there."""
+    local = load_drama3_config().get("local") or {}
+    server = os.environ.get("VOICE_REPLY_DRAMA3_LOCAL_SERVER", "").strip() or local.get("server") or "fish-speech"
+    if server not in DRAMA3_LOCAL_SERVERS:
+        return False, f"drama3-local-unknown-server:{server}"
+    url = (args.drama3_url or local.get("url") or DRAMA3_LOCAL_DEFAULT_URL).rstrip("/")
+    entry = local.get(args.voice_gender) or {}
+    ref_ok = entry.get("reference_id") if server == "fish-speech" else entry.get("ref_audio")
+    if not ref_ok:
+        return False, (
+            f"drama3-local-voice-missing:{args.voice_gender} "
+            f"hint=drama3-local voice --gender {args.voice_gender} --audio <wav> --text-file <txt> --name <label> --consent"
+        )
+    label = entry.get("name") or args.voice_gender
+    host = "loopback" if is_loopback(url) else "remote"
+    if args.dry_run:
         return (
             True,
-            f"mode=drama3-file voice={label} model={args.drama3_model} "
-            f"output={target_path or '<temp>'}",
+            f"dry-run mode=drama3-local-file voice={label} server={server} host={host} url={url} "
+            f"chars={len(text)} output={Path(args.out).expanduser() if args.out else '<temp>'}",
         )
-    except urllib.error.HTTPError as exc:
-        detail = " ".join(exc.read().decode("utf-8", "replace").split())[:200].replace(api_key, "[redacted]")
-        kind = {401: "auth-failed", 402: "credits-exhausted", 429: "rate-limited"}.get(exc.code, "failed")
-        return False, f"drama3-{kind}:HTTP {exc.code}:{detail or 'no-body'}"
-    except Exception as exc:
-        return False, concise_error("drama3-failed", exc, api_key)
-    finally:
-        raw_path.unlink(missing_ok=True)
+    key = load_drama3_local_key()
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    if server == "fish-speech":
+        body = {"text": text, "reference_id": entry["reference_id"], "format": "mp3"}
+        ok, out = drama3_request(f"{url}/v1/tts", body, headers, ".mp3", args, "drama3-local", key)
+    else:
+        audio = Path(entry["ref_audio"]).expanduser()
+        try:
+            encoded = base64.b64encode(audio.read_bytes()).decode("ascii")
+        except OSError:
+            return False, f"drama3-local-ref-audio-missing:{audio}"
+        mime = "audio/mpeg" if audio.suffix.lower() == ".mp3" else "audio/wav"
+        body = {
+            "input": text,
+            "references": [{"audio_path": f"data:{mime};base64,{encoded}", "text": entry.get("ref_text", "")}],
+            "response_format": "wav",
+        }
+        ok, out = drama3_request(f"{url}/v1/audio/speech", body, headers, ".wav", args, "drama3-local", key)
+    if not ok:
+        return False, out
+    return True, f"mode=drama3-local-file voice={label} server={server} host={host} output={out}"
 
 
 async def edge_stream(text: str, args: argparse.Namespace) -> tuple[bool, str]:
@@ -2207,19 +2961,28 @@ async def run() -> int:
             return 0 if ok else 1
         print(f"fallback=edge reason={msg}", file=sys.stderr)
 
-    # Fish Audio Drama 3 is opt-in only (--engine drama3): it is paid per
-    # character. On failure, strip its direction markup so Edge does not read it.
+    # Fish Audio Drama 3 is opt-in only (--engine drama3): the cloud is paid per
+    # character, the local backend needs your own NVIDIA server. On failure, strip
+    # its direction markup so the next engine does not read it aloud.
     if args.engine == "drama3":
-        ok, msg = drama3_file(text, args)
+        local = args.drama3_backend == "local"
+        ok, msg = (drama3_local_file if local else drama3_file)(text, args)
         if ok:
             print(msg)
             return 0
         plain = strip_drama3_markup(text)
         note = " markup=stripped" if plain != text else ""
-        print(f"fallback=edge reason={msg}{note}", file=sys.stderr)
         if not plain:
-            print("No speakable text left after removing Drama 3 markup.", file=sys.stderr)
+            print(f"{msg}\nNo speakable text left after removing Drama 3 markup.", file=sys.stderr)
             return 1
+        if local:
+            # A local server may have been chosen for text that must not leave this
+            # machine, so a failed local request never falls back to a cloud engine.
+            print(f"fallback=macos reason={msg}{note} cloud=skipped", file=sys.stderr)
+            ok, msg = macos_local(plain, args)
+            print(msg, file=sys.stdout if ok else sys.stderr)
+            return 0 if ok else 1
+        print(f"fallback=edge reason={msg}{note}", file=sys.stderr)
         text = plain
 
     if args.engine in {"auto", "elevenlabs", "breeze", "drama3", "edge"}:
