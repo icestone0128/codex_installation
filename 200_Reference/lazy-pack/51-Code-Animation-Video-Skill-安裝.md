@@ -2,6 +2,7 @@
 
 > 2026-10-09 建立。把作者自己寫的「用程式做動畫影片」需求範本做成 Codex／Claude／AntiGravity 三 Agent 共用的 `code-animation-video` skill。
 > 2026-10-18 改版為 0.3.0：以三個開源（MIT）的「原理解說動畫」工作流為主體，加入**旁白解說片**模式（子句對畫面、三色主題、授權照片與 AI 影片層），原本的歌詞 MV、配樂短片保留為第二種模式。
+> 2026-10-23 升級為 0.4.0：補上三個上游 repo 在 10-18 的更新——ComfyUI 參考 runner `h3_runner.py`（本機或另一台電腦的 NVIDIA GPU 生成 AI 影片）、自動算審查截圖時間的 `review_times.py`、Windows 相容（終端機不支援中文時腳本不會當掉；`codex_images.py` 改從 stdin 傳任務給 Codex）、強調線條、照片授權網址，以及 `theme.json` 欄位說明與六條新的踩坑紀錄。
 > 給一個主題（可附歌曲、旁白、歌詞、照片），Agent 自己把整支片做完、自己驗收：交付 MP4、SRT、可修改的原始專案、素材清單、分鏡與交付說明。
 
 ## 這個 Item 解決什麼
@@ -25,7 +26,8 @@
   - `voice_meta.py`：用原稿子句加停頓偵測對時間，`--gain-db` 調響度。
   - `fix_voice.py`：唸錯字時整句替換、等比伸縮回原長度。
   - `apply_shots.py`、`unify_frames.py`、`patch_captions.py`、`theme.py`（三色與字型，可反覆重套）、`subset_fonts.py`（字型瘦身）、`meta_srt.py`（SRT）。
-  - 媒體層：`find_images.py`（Wikimedia，只收公有領域、CC0、CC BY、CC BY-SA）、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`（H3 提示詞、雲端估價或生成、抽格檢查）。
+  - 媒體層：`find_images.py`（Wikimedia，只收公有領域、CC0、CC BY、CC BY-SA）、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`（H3 提示詞、雲端估價或生成、抽格檢查）、`h3_runner.py`（ComfyUI 的 H3 參考 runner，伺服器可以在別台電腦）。
+  - 審查：`review_times.py`（從組裝好的 index 與 `audio_meta.json` 算出每個子句結束前 0.15 秒的截圖時間）。
 - **B 模式腳本**：`audio_probe.py`、`lyrics_timeline.py`（逐句時間表，字永遠用原稿）、`stt_words.py`（本機逐字聽寫）、`synth_score.py`（原創配樂）、`make_pilot.py`（試片）。
 - **範本與起始專案**：`assets/explainer/`（三色主題、鏡頭、媒體、AI 影片規格、逐格派工說明、共用主角 SVG）、`assets/starter/`（B 模式可直接渲染的起始專案）。
 - **參考文件**：兩種模式的完整流程、品味規則、審查循環、媒體層、旁白、硬體、兩份踩坑紀錄、填空範本、第三方授權。
@@ -110,7 +112,7 @@
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 執行同一組腳本、同一份官方腳本快取、同一條 `npx hyperframes@latest` 渲染路線，產出相同的資料夾結構與 `DELIVERY.md`。
-- Codex adapter：sandbox 要能連 github.com、registry.npmjs.org、cdn.jsdelivr.net、Google Fonts、commons.wikimedia.org，並能寫入影片資料夾、`~/.npm`、`~/.cache/hyperframes`、`~/.local/share/agent-tools/`。抽查畫面用內建看圖工具；生圖用原生 image 工具；逐格製作有 subagent 時派工，沒有就依序做。
+- Codex adapter：sandbox 要能連 github.com、registry.npmjs.org、cdn.jsdelivr.net、Google Fonts、commons.wikimedia.org（用 ComfyUI 生成 AI 影片時，還要能連到它的位址），並能寫入影片資料夾、`~/.npm`、`~/.cache/hyperframes`、`~/.local/share/agent-tools/`。抽查畫面用內建看圖工具；生圖用原生 image 工具；逐格製作有 subagent 時派工，沒有就依序做。
 - Claude adapter：用 Bash 執行，渲染與旁白放背景；抽查畫面用 Read 開圖；逐格製作用 Agent 工具派 sub-agent（使用者同意 token 用量後）。
 - AntiGravity adapter：用終端機工具執行；抽查畫面用它的看圖或瀏覽器能力；生圖用它的原生圖像工具；平行 Agent 可用時逐格派工。
 - Fallback：Agent 不能看圖時，交付說明要寫「抽查畫面未經目視」，請使用者自己開 contact sheet；沒有 shell 時，使用者照 skill 的流程文件自己執行指令；沒有 AI 影片生成器時，用 `ai_video.py prompt` 產出提示詞與首幀，到別處生成再放回。
@@ -131,12 +133,20 @@
 - **旁白走共用 voice-reply**：上游預設直接呼叫 edge-tts、進階用本機 NVIDIA 跑 Breeze TTS 2（產生的聲音限非商用）；這裡一律走男聲／女聲路線，不收那三支 TTS 腳本。Windows＋NVIDIA 電腦想用 Breeze TTS 2 時，照 Item 50 安裝，寫法見 `references/narration.md`〈進階〉。
 - **保留自主**：上游開工前一次問完再等確認；這裡沿用作者範本的「不妨礙製作就自行決定」，只有男女聲一定要問。
 - **不寫死版本**：上游的字型腳本寫死源石黑體 release 與 `@fontsource` 版本，改寫成每次取最新。
-- **AI 影片接雲端或 Colab**：上游用本機 ComfyUI（約 26 GB VRAM）；這裡加了 `--runner minimax-cloud`（呼叫 [[53-Media-Asset-Kit-Skill-安裝]]，沒有 `--yes` 只估價），也可走 [[50-Local-AI-Short-Film-Skill-安裝]] 的 Colab。
+- **AI 影片三條路**：上游用 ComfyUI（約 26 GB VRAM），參考 runner `h3_runner.py` 照收，ComfyUI 可以在本機或租來的雲端 GPU；另外加了 `--runner minimax-cloud`（呼叫 [[53-Media-Asset-Kit-Skill-安裝]]，沒有 `--yes` 只估價），也可走 [[50-Local-AI-Short-Film-Skill-安裝]] 的 Colab。都沒有時只給提示詞、用靜態圖代替，或不放影片。
 - **合併兩邊的檢查**：上游的子句截圖審查與響度目標，加上原本的 `check_render.py` 量測（新增 `--loudness`）與不上傳的預覽。
 - 共用 `video-tool-evaluation` 的 `route-code-animation` 描述補上旁白解說片，Items 26、27、29、30、50、51、53 的內嵌同步更新。
 - 同日共用 `video-tool-evaluation` 新增 `asset-wikimedia-commons`（route 61 → 62）：Wikimedia 照片原本只能在 `TOOL_EVALUATION.md` 多寫一列、驗證腳本不檢查，現在是正式 route；解說片流程的工具評估表同步改寫。
 
 ### 作者電腦的測試結果
+
+2026-10-23（0.4.0，Apple Silicon、8 GB）：
+
+- **Windows 相容**：25 支腳本在不支援中文的終端機（`PYTHONIOENCODING=ascii`）都能啟動；改之前的 `hw_check.py` 在同樣條件下直接 `UnicodeEncodeError` 當掉。
+- **`review_times.py`**：在 0.3.0 的月相範例專案算出 9 個子句的截圖時間，`--table` 逐句對照正確。
+- **`h3_runner.py`**：沒有 ComfyUI 時 `--check` 正確回報連不上；`--dry-run` 不用伺服器就組出官方模板的 workflow（5 秒 → 124 格，快速模式 4 步）。
+- skill 驗證（`quick_validate`、`package_claude_skill.py validate`）與三 Agent 相容性稽核（findings=0）都通過。
+- **尚未做**：`h3_runner.py` 沒有在真的 ComfyUI＋NVIDIA 上生成過（作者電腦是 Mac）；Windows 實機仍未測。
 
 2026-10-18（0.3.0，Apple Silicon、8 GB）：
 
@@ -785,8 +795,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.3.2"
-  last-updated: "2026-10-18"
+  version: "0.4.0"
+  last-updated: "2026-10-23"
 ---
 
 # 程式動畫影片
@@ -850,7 +860,7 @@ metadata:
 
 ### 共同的開頭
 
-0. **資料夾、硬體、工具評估**：影片資料夾 `$V` 的結構見各模式的 workflow 文件；四格專案放 `100_Todo/projects/<影片名>/`。跑 `scripts/hw_check.py` 看建議（渲染 worker 數、sub-agent 要不要分批、AI 影片要走雲端還是 Colab）。用共用 `video-tool-evaluation` 寫 `planning/TOOL_EVALUATION.md`，validator 通過才往下做。
+0. **資料夾、硬體、工具評估**：影片資料夾 `$V` 的結構見各模式的 workflow 文件；四格專案放 `100_Todo/projects/<影片名>/`。跑 `scripts/hw_check.py` 看建議（渲染 worker 數、sub-agent 要不要分批、AI 影片要走雲端、Colab 還是 ComfyUI）。用共用 `video-tool-evaluation` 寫 `planning/TOOL_EVALUATION.md`，validator 通過才往下做。
 1. **研究與查證**：列出讀得到與讀不到的檔案。主題涉及真人、事件、數據時，至少查兩個獨立來源，寫進 `planning/SOURCES.md`。A 模式的每個數字都標成「宣稱」「實測或報導」或「估算」，自己的估算一定拿現實比對；這也是教學片最有價值的部分。
 
 ### 模式 A：旁白解說片
@@ -910,7 +920,7 @@ metadata:
 
 ## 檔案
 
-- 共用：`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度）、`preview_frames.py`（不渲染、不上傳，抓任意時間點）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）。
+- 共用：`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度）、`preview_frames.py`（不渲染、不上傳，抓任意時間點）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
 - A 模式：`hf_official.py`（官方腳本快取與開專案）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`patch_captions.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`。
 - B 模式：`audio_probe.py`、`lyrics_timeline.py`、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
 - `references/`：兩種模式的流程、品味規則、審查循環、媒體層、旁白、硬體、踩坑紀錄、填空範本，以及第三方授權 [references/third-party-licenses.md](references/third-party-licenses.md)。
@@ -965,8 +975,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_conte
 - Exits ≈ half the entrance. Reading holds: a short phrase holds ≥ 1 s after it settles.
 - Deterministic only: no `Math.random()` (seeded function instead), no `Date`, no timers, no CSS transitions/keyframes. Continuous motion = a linear tween across the frame on the same timeline.
 - Fonts: only files in `assets/fonts/` (`@font-face` for each family you name; no Google Fonts `@import`). Latin face first, CJK face second in every stack; the CJK face is `GenSekiGothic` → `assets/fonts/GenSekiGothic2TW-B.otf` unless `_dispatch_context` names another staged file. The orchestrator's `theme.py` later sets one face for all text.
-- Colors: author in the `frame.md` palette; the orchestrator re-colors to the user's three-color theme afterwards. Mark the elements that carry the answer / key number / chapter card with a stable id so they can take the accent.
-- Bottom hairline at **y = <880> px**, top at **<3cqw>** — same in every frame.
+- Colors: author in the `frame.md` palette; the orchestrator re-colors to the user's three-color theme afterwards. Give the elements that carry the answer / key number / chapter card one of the classes `accent-block` (accent background + bg text), `accent-fill` (accent background), `accent-text` (accent text) or `accent-stroke` (accent SVG line) — still drawn in the source palette; `theme.py` turns them into the accent.
+- Bottom hairline at **y = <880> px**, top at **<3cqw>** — same in every frame. Name them `<frame-id>-hair-top` / `<frame-id>-hair-bottom` (id or class) and position them with `top:` in a rule selected by that name, so `unify_frames.py` can align them.
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_DISPATCH_CONTEXT_MD_20B2907B38
 
 # code-animation-video/assets/explainer/gen_prompts.example.json
@@ -1099,7 +1109,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/media.example.
       "text_width": 380,
       "at": 1.7,
       "duration": 5.0,
-      "out": 6.5,
+      "out": 6.2,
       "label": "氣瓶一空，推力就沒了：只能「跳一下」，然後落回地面",
       "credit": "AI 生成影片（H3）· 示意"
     }
@@ -1434,7 +1444,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_SHOTS_EXAMPLE_JSON_03EAAA9C
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/theme.example.json")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/theme.example.json" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_THEME_EXAMPLE_JSON_3F00FB4F31'
 {
-  "_comment": "Three colors + one font (like a slide template): bg = background, fg = main (text + line art), accent = the one emphasis color. 'source' = the frame preset's palette that theme.py replaces (here cobalt-grid). 'accents' = per-frame selectors that take the accent (block / fill / text). 'font' = one face for all text (default GenSeki Gothic Bold, staged by scripts/fetch_fonts.py). 'caption' = the face patch_captions.py declares before theming; keep it on a file that exists in assets/fonts/. Example values from the upstream Tesla Roadster explainer (MIT).",
+  "_comment": "Three colors + one font (like a slide template): bg = background, fg = main (text + line art), accent = the one emphasis color. 'source' = the frame preset's palette that theme.py replaces (here cobalt-grid). 'accents' = per-frame selectors that take the accent (block / fill / text / stroke; see references/theme-json.md). 'font' = one face for all text (default GenSeki Gothic Bold, staged by scripts/fetch_fonts.py). 'caption' = the face patch_captions.py declares before theming; keep it on a file that exists in assets/fonts/. Example values from the upstream Tesla Roadster explainer (MIT).",
   "bg": "#121212",
   "fg": "#F2F0EA",
   "accent": "#FF7A1A",
@@ -1540,8 +1550,18 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_THEME_EXAMPLE_JSON_3F00FB4F
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/video_config.example.json")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/video_config.example.json" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_VIDEO_CONFIG_EXAMPLE_JSON_8C8E855CC7'
 {
-  "_comment": "How THIS machine generates MiniMax H3 clips. {spec} and {out} are filled in; the runner must leave <out>/clip.mp4. Example: a local script driving ComfyUI.",
-  "runner": ["<python of your H3 env>", "<path/to/your_h3_runner.py>", "{spec}", "--out", "{out}"]
+  "_comment": "How THIS machine generates MiniMax H3 clips with `ai_video.py run` (the default config runner). Default: the reference runner scripts/h3_runner.py talking to ComfyUI 0.36+ with the official Comfy-Org/MiniMax-H3 model files (about 26 GB VRAM on an NVIDIA GPU). Replace <skill> with this skill's folder; add \"--comfy\", \"http://host:8188\" when ComfyUI runs on another machine (a rented cloud GPU counts as uploading the stills and prompts). Check first with: python3 h3_runner.py --check. Placeholders filled in by ai_video.py run: {spec} = shot spec JSON, {out} = clip folder, {prompt} = <out>/prompt.txt, {first_frame} = absolute path of the first-frame still (empty if none). Any other runner works if it writes <out>/clip.mp4. No GPU: use `ai_video.py run --runner minimax-cloud` instead (no video_config.json needed).",
+  "runner": [
+    "python3",
+    "<skill>/scripts/h3_runner.py",
+    "{spec}",
+    "--out",
+    "{out}",
+    "--prompt",
+    "{prompt}",
+    "--first-frame",
+    "{first_frame}"
+  ]
 }
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_VIDEO_CONFIG_EXAMPLE_JSON_8C8E855CC7
 
@@ -1906,7 +1926,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 
 動工前讀一遍；審查時當檢查表用。第 1–32 條來自上游的第一支片（Tesla Roadster 原理解說，105 秒、9 格），編號照上游影片版的 `lessons.md`，之後比對上游更新時好對照；第 33 條起是本 skill 2026-10-18 實跑時遇到的。
 
-> 出處：第 1–32 條改編自 `mathruffian-dot/claude-motion-explainer-video` 的 `references/lessons.md`（MIT），工具名稱改成本 skill 的流程。授權見 [third-party-licenses.md](third-party-licenses.md)。
+> 出處：第 1–32 條與第 45–50 條改編自 `mathruffian-dot/claude-motion-explainer-video` 的 `references/lessons.md`（MIT；第 45–50 條是上游 2026-10-18 新增的第 34–39 條），工具名稱改成本 skill 的流程。授權見 [third-party-licenses.md](third-party-licenses.md)。
 
 ## 會讓畫面整個壞掉的
 
@@ -1978,6 +1998,17 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 42. **render log 會從 Google Fonts 抓 `EB Garamond`**：HyperFrames 為通用 `serif` 補的決定性字型，渲染時要連網；套色後的文字都是本機字型，不受影響。
 43. **源石黑體的 GitHub release 沒有公布雜湊**：`fetch_fonts.py` 自算 SHA-256 並檢查 zip 與 OFL 授權檔，數值抄進 `ASSETS.md`。
 44. **上游 `fetch_fonts.sh` 寫死 `@fontsource@5.2.8`，當天 npm 已經是 5.3.0**：版本一律在安裝當下取最新。
+
+## 上游第二支片與 H3 參考 runner（上游 2026-10-18 新增）
+
+上游的第二支片是畢氏定理（7 格、110 秒）；「字幕要先建好再組裝」那條本 skill 已經是第 35 條，這裡不重複。
+
+45. **數字要在旁白唸到之前數完**：上游「等於十六」那句，倒數到 16 的動畫比子句晚結束，子句唸完時畫面還停在 17。數字動畫要在那個子句開始後 0.5 秒內結束；而且每個數值做成一個元素、在時間軸上切換，不要在 `onUpdate` 裡改文字，跳著播放時才不會錯。
+46. **描線動畫的路徑一律 `stroke-linecap: butt`**：用 dash 從 0 開始畫時，`square` 的方頭在長度 0 也畫得出來，線還沒開始畫就先露出一個小方塊。
+47. **翻牌卡被 `hyperframes check` 判成文字重疊**：正反兩面疊在同一個位置。在兩面的容器上加 `data-layout-allow-overlap`；加在整格的根元素上沒有用。
+48. **斜放的方塊**（例如斜邊上的正方形）：讓整個 HTML 方塊旋轉，動畫只動它裡面的子元素。直接對旋轉過的容器做 GSAP 動畫，會把 `rotate` 蓋掉。
+49. **`h3_runner.py` 只用 ComfyUI 官方模板的模型檔，全部走 HTTP API**：圖片用 `/upload/image` 上傳、影片用 `/view` 下載，所以 ComfyUI 可以在別台電腦。上游第一版寫死了本機路徑與非官方模型檔，公開版才改掉。開工前先 `--check`，缺什麼一次列出來。
+50. **H3 快速模式約快 4 倍，但細節出現得比較晚**：上游同一個 spec（5 秒、1344×768、seed 2026）快速版 76 秒、20 步 297 秒；動作一樣，但快速版的輪子到落地前才「長出來」，20 步版在半空中就有。先用快速版確認動作和時間點，定稿再跑 20 步。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57
 
 # code-animation-video/references/explainer-workflow.md
@@ -2101,7 +2132,7 @@ python3 "$SKILL/hf_official.py" new "$P"           # init（不碰 skills）並�
 3. **選 preset**：`node "$FE/scripts/build-frame.mjs" --preset <名稱> --hyperframes "$P"`。優先選線稿清楚的（例如 `cobalt-grid`），它只是來源配色，最後會被三色換掉。preset 清單在 `$FE/../hyperframes-creative/frame-presets/`。
 4. **`frame.md` 加繁體中文覆寫**：在檔尾加一節，寫明 CJK 字型 `GenSekiGothic`（`assets/fonts/GenSekiGothic2TW-B.otf`）、每個字型堆疊 Latin 在前 CJK 在後、展示字 96–120 px、一行約 12 字、字距 0–0.02em、行高 1.15–1.25、投影最小 32 px、每格一個焦點（依 [motion-design.md](motion-design.md) 第 5 節）。
 5. **字型**：`python3 "$SKILL/fetch_fonts.py" "$P"`。它印出源石黑體的 release 與自算 SHA-256（官方沒公布雜湊），抄進 `ASSETS.md`。要 Noto Sans／Serif TC 時加 `--noto`。
-6. **`theme.json`**：從 `assets/explainer/theme.example.json` 複製，填三色；`source` 保留 preset 的原色（`cobalt-grid` 的值範本裡已經有），`caption` 指向已經放好的字型檔，`accents` 等每格做完再填。**要在 `patch_captions.py` 之前寫好**：沒有 `theme.json` 時它會宣告不存在的 `NotoSansTC-VF.ttf`。
+6. **`theme.json`**：從 `assets/explainer/theme.example.json` 複製，填三色；`source` 保留 preset 的原色（`cobalt-grid` 的值範本裡已經有），`caption` 指向已經放好的字型檔，`accents` 等每格做完再填（每個欄位的意思見 [theme-json.md](theme-json.md)）。**要在 `patch_captions.py` 之前寫好**：沒有 `theme.json` 時它會宣告不存在的 `NotoSansTC-VF.ttf`。
 
 ## 4. 分鏡與旁白稿
 
@@ -2191,6 +2222,7 @@ npx --yes hyperframes@latest check .
 - `assemble-index.mjs` 會比對 `STORYBOARD.md` 的 `duration:` 與實際長度，差太多時提醒；片長改變是刻意的就更新預期值。
 - `theme.py` 從「配色前原檔」（`.hyperframes/pre-theme/`）重套，可以一直換顏色。本 skill 的版本會在套過色的檔案留標記：字幕或 index 重新產生後沒有標記，它會自動更新原檔，不必像上游那樣手動刪。`--restore` 回到原色。
 - `theme.py` 之後一定要重跑 `transitions.mjs inject` 與 `place_media.py`：它們改的是套色後的檔案。
+- `transitions.mjs inject` 會把每一格延長：每次 `theme.py` 之後 inject 一次就好；中間沒有跑 `theme.py` 時不要連續 inject 兩次，否則長度會被延長兩次。
 - `lint` 的 `id_requires_css_escape`／`id_override_reduced_specificity` 警告來自以數字開頭的 frame id，屬寫法建議，不影響輸出。`check` 的 `clip_media_fit`（旁白比格短）是因為格長含句後停頓，可以保留。`text_occluded` 把背景 clip 當成遮蓋的 info，放大截圖確認看得到就好。其他錯誤一律修。
 
 ## 9. 媒體層
@@ -2204,10 +2236,10 @@ npx --yes hyperframes@latest check .
 ```bash
 cd "$P"
 npx --yes hyperframes@latest render . -q draft --workers <hw_check 建議> -o "$V/renders/draft.mp4" 2>&1 | tee "$V/renders/render_draft.log"
-$PY "$SKILL/sheet.py" --video "$V/renders/draft.mp4" --at <每個子句結束前 0.15 秒> --out "$V/checks/sheets" --name clauses --width 480
+$PY "$SKILL/sheet.py" --video "$V/renders/draft.mp4" --at "$(python3 "$SKILL/review_times.py" --project "$P")" --out "$V/checks/sheets" --name clauses --width 480
 ```
 
-- 子句結束時間 = 該格開始時間（前面各格 `duration_s` 的和）＋該子句 `end`。也要看第 0 格、每個轉場中間與最後一格。
+- `review_times.py` 讀 `index.html` 裡每句旁白的 `data-start`（已含轉場）加上 `audio_meta.json` 的子句結束時間，印出每個子句結束前 0.15 秒；加 `--table` 看逐句對照。另外也要看第 0 格、每個轉場中間與最後一格。
 - 修到一輪都沒有問題，才做最後三步：
 
 ```bash
@@ -2239,6 +2271,7 @@ python3 "$SKILL/meta_srt.py" --project "$P" --out "$V/01_Final_Output/<影片名
 - SRT 一句子句一條，時間和畫面字幕相同，文字是原稿。
 - `DELIVERY.md` 用 [production-workflow.md](production-workflow.md)〈步驟 7〉的範本，A 模式另外寫：旁白每句的實際引擎與 fallback 原因（`engines.json`）、有沒有經過人耳試聽、資料來源與每個數字是宣稱或估算、照片授權與 AI 生成標示、源石黑體的 release 與 SHA-256、官方腳本 commit、響度量測值、和需求不同的地方（例如片長）、沒做的部分（例如沒有配樂）。
 - `ASSETS.md`：每個素材的檔名、來源（使用者提供／原創程式／生成／Wikimedia）、授權或使用依據、用在哪幾格。
+- 另附一份可以直接貼到影片說明欄的**素材來源清單**：`assets/images/web/CREDITS.md` 每張照片的作者、授權與授權網址（`find_images.py` 已寫好「已裁切、調色」）；每張生成圖與每段 AI 影片用了什麼工具、提示詞存在哪個檔案（`assets/images/gen/codex_prompt.txt`、`assets/videos/gen/<名稱>/prompt.txt`）。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_WORKFLOW_MD_1CD750E596
 
 # code-animation-video/references/hardware.md
@@ -2264,6 +2297,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 
 **MiniMax H3 本機生成（AI 影片，選配）**
 - 上游實測生成時用了約 26 GB VRAM（RTX 5090 32 GB，快速模式 8.5 秒片段約 91 秒）。
+- 有這種顯卡（或租得到雲端 GPU）：ComfyUI＋官方模型檔，用參考 runner `h3_runner.py`，快速模式（`"draft": true`）上游實測約快 4 倍。
 - 沒有這種 NVIDIA 顯卡（包括所有 Mac）：用 `media-asset-kit` 的雲端 API（按秒計費、先估價），或 `local-ai-short-film` 的 Colab 版。見 [media-layers.md](media-layers.md)。
 
 ## 中等：決定要等多久
@@ -2303,7 +2337,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/media-layers.md" <<'
 
 動畫是主體，媒體層是輔助。圖片每支片 **3–5 張**，AI 影片 **2–4 段**就夠了；放太多會變成投影片，線稿講的原理反而被搶走。需要精確數字或受力方向的畫面，永遠交給線稿。
 
-> 出處：改編自 `mathruffian-dot/claude-motion-explainer-images` 的 `images.md` 與 `-video` 的 `ai-video.md`（MIT）。本 skill 把生成圖接到 `image-generator`，把 AI 影片的生成器接到 `media-asset-kit` 的雲端 API 或 `local-ai-short-film` 的 Colab 版（Mac 跑不動本機 H3）。授權見 [third-party-licenses.md](third-party-licenses.md)。
+> 出處：改編自 `mathruffian-dot/claude-motion-explainer-images` 的 `images.md` 與 `-video` 的 `ai-video.md`（MIT）。本 skill 把生成圖接到 `image-generator`，把 AI 影片的生成器接到 `media-asset-kit` 的雲端 API、`local-ai-short-film` 的 Colab 版（Mac 跑不動本機 H3），或上游 `-video` 的 ComfyUI 參考 runner `h3_runner.py`。授權見 [third-party-licenses.md](third-party-licenses.md)。
 
 ## 三種素材，各有分工
 
@@ -2351,7 +2385,11 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 4. **生成**，三條路擇一：
    - **雲端（沒有 GPU 也能用）**：`python3 "$SKILL/ai_video.py" run --project "$P" --runner minimax-cloud` 只估價（實測 5 秒 768P 約 US$0.40），把價格給使用者，同意後加 `--yes` 重跑；單段上限 `--max-usd`（預設 2）。它呼叫 `media-asset-kit` 的 `minimax_h3.py`（首幀模式；畫面有人開口時台詞由 H3 自己念，先告知並詢問，解說片的片段預設不讓人物說話），金鑰由使用者本人存，`key-check` 不扣款。第一次 `--yes` 之前 `TOOL_EVALUATION.md` 要已經通過。
    - **Colab**：照 `local-ai-short-film` 的 Colab 模式，把 `prompt.txt` 與首幀送去生成，結果存成 `assets/videos/gen/<名稱>/clip.mp4`。
-   - **本機或手動**：有 30 GB 以上 VRAM 的 NVIDIA 電腦時，在 `video_config.json`（範本 `assets/explainer/video_config.example.json`）設定 `runner`，跑 `ai_video.py run`；或請使用者在 ComfyUI 用官方 H3 模板生成，把 `clip.mp4` 放回同一個位置。
+   - **ComfyUI（本機或另一台電腦）**：有約 26 GB 以上 VRAM 的 NVIDIA 電腦，或租來的雲端 GPU。裝 ComfyUI 0.36 以上（內建 H3 節點），把官方模型檔（Hugging Face `Comfy-Org/MiniMax-H3`：`minimax_h3_ref2va_pruned_int8_convrot`、`qwen3vl_32b_minimax_h3_nvfp4_awq`、兩個 VAE，選配 Lightning LoRA）放進它的 `models/`。把 `assets/explainer/video_config.example.json` 複製成專案的 `video_config.json`（`<skill>` 換成本 skill 的實際路徑），先跑 `python3 "$SKILL/h3_runner.py" --check [--comfy http://主機:8188]`，伺服器、節點、模型檔都在才 `ai_video.py run`。spec 加 `"draft": true` 改用官方 4 步 Lightning LoRA，上游 RTX 5090 實測快約 4 倍（5 秒 1344×768：76 秒對 20 步的 297 秒），先確認動作和時間點，定稿拿掉再跑一次。ComfyUI 在別台電腦時，首幀與提示詞會送過去，等於上傳。
+   - **手動**：請使用者在 ComfyUI 用官方「MiniMax H3 Reference to Video」模板生成，把 `clip.mp4` 放回同一個位置。
+   - **都沒有時**，選一個退路並寫進需求摘要：只給使用者 `prompt.txt` 和首幀，請他自己找地方生成；用同一張生成圖當 `background` 或 `card`（`media.json` 用 `image`），標「AI 生成示意圖」；或不放影片。
+
+   `ai_video.py run` 的 runner 規格（自己寫 runner 時照這個）：`video_config.json` 的 `runner` 是一串指令，四個代號會被換掉——`{spec}`（spec JSON；`seed`、`size`、`duration`、`draft` 等欄位由 runner 自己讀）、`{out}`（這段影片的資料夾）、`{prompt}`（已組好的官方六段提示詞 `{out}/prompt.txt`）、`{first_frame}`（首幀的絕對路徑，沒有首幀時是空字串）。runner 只要把結果存成 `{out}/clip.mp4`（H.264；放進片子時會靜音），log 會寫到 `{out}/gen.log`。
 5. **檢查**：`$PY "$SKILL/ai_video.py" check --project "$P"`，每段抽 8 格拼成 `check-1.png`，**每一張都要親眼看**：
    - 物體有沒有變形或改變形狀（當半透明背景通常可以接受，當主畫面就不行）
    - 有沒有多出零件、手腳，或零件憑空出現（實例：懸浮時被噴氣擋住的輪子，落地後才長出來）
@@ -2370,7 +2408,7 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
     {"frame": "03-angle", "image": "moon-gibbous", "mode": "card", "box": [850, 190, 250, 200], "at": 1.9,
      "label": "真實的盈凸月", "credit": "Photo: NASA · Public domain · Wikimedia Commons"},
     {"frame": "06-limits", "video": "assets/videos/gen/v-landing/clip.mp4", "mode": "card",
-     "box": [90, 90, 560, 315], "at": 1.7, "duration": 5.0, "out": 6.5, "label": "…", "credit": "AI 生成影片（H3）· 示意"}
+     "box": [90, 90, 560, 315], "at": 1.7, "duration": 5.0, "out": 6.2, "label": "…", "credit": "AI 生成影片（H3）· 示意"}
   ]
 }
 ```
@@ -3079,7 +3117,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/review-loop.md" <<'A
    $PY "$SKILL/sheet.py" --video <draft.mp4> --at <時間,...> --out <checks>/sheets --name review --width 480
    ```
 
-   - A 模式：每個旁白子句結束前 0.15 秒（動作已經落定），加上第 0 格、每個轉場中間與最後一格。
+   - A 模式：每個旁白子句結束前 0.15 秒（動作已經落定），用 `--at "$(python3 "$SKILL/review_times.py" --project <專案>)"` 直接產生（已含轉場；`--table` 看逐句對照），再加上第 0 格、每個轉場中間與最後一格。
    - B 模式：`SHOTS.md` 每個轉場前後、每段副歌第一句（`lyrics_timeline.py sections --kind chorus --times`）、開頭與結尾。節拍寫成 `window.TL = {…}` 物件的專案，也可以用 `--timeline <timeline.js>` 讓它在每個節拍後 0.3 秒各截一格。
    - 預設每格 360 px 寬，也就是手機動態上的實際大小；要看細節時用 `--width 480` 或更大。
 4. **逐張看**：用看圖工具打開每一張 sheet，對照下面的檢查表與踩坑紀錄（A：[explainer-lessons.md](explainer-lessons.md)；兩種模式：[pitfalls.md](pitfalls.md)）。
@@ -3088,7 +3126,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/review-loop.md" <<'A
    - 看特定時刻：`sheet.py --video … --at 3.7,3.75,3.8 --name exact`
    - 看單格全解析度或裁切放大：`ffmpeg -v error -y -ss <秒> -i <draft.mp4> -frames:v 1 -vf "crop=寬:高:x:y" <檔名>.png`
 6. **修正後回到第 0 步**。完整跑一輪都沒有發現問題，才停。
-7. **最終版**：high 品質輸出成片，跑 `check_render.py`（A 加 `--loudness`；B 加 `--audio <原音檔>`），看它的 `contact_sheet.jpg` 與每張 `spot_*.jpg`，再做聲音檢查。
+7. **最終版**：high 品質輸出成片，跑 `check_render.py`（A 加 `--loudness`；B 加 `--audio <原音檔>`），看它的 `contact_sheet.jpg` 與每張 `spot_*.jpg`，再做聲音檢查。想確認重音或音效有沒有落在畫面節拍上，可以畫波形圖打開來看：`ffmpeg -v error -i <成片> -filter_complex "showwavespic=s=1600x240" -frames:v 1 wave.png`。
 
 ## 量測：`check_render.py`
 
@@ -3138,6 +3176,65 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>]
 完成時說清楚：檢查了什麼、修了什麼、哪一張 sheet 可以看到結果。沒有重新輸出並親眼看過的修正，不要說已經修好。Agent 不能看圖時，`DELIVERY.md` 必須寫「抽查畫面未經目視」，並請使用者開 contact sheet。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_REVIEW_LOOP_MD_5100D4B9C4
 
+# code-animation-video/references/theme-json.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/theme-json.md")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/theme-json.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_THEME_JSON_MD_D07B5BBF42'
+# `theme.json` 欄位說明（A 模式）
+
+> 出處：改編自 `mathruffian-dot/claude-motion-explainer` 的 `references/theme-json.md`（MIT），路徑改成本 skill 的位置。授權見 [third-party-licenses.md](third-party-licenses.md)。
+
+`theme.json` 放在專案根目錄，範例是 `assets/explainer/theme.example.json`。四支腳本會讀它：`theme.py`（三色、強調色、字型）、`unify_frames.py`（Latin 字型補位、上下細線位置）、`patch_captions.py`（字幕字型）、`subset_fonts.py`（瘦身哪些字型）。**要在 `patch_captions.py` 之前寫好**。
+
+| 欄位 | 必填 | 誰讀 | 說明 |
+| :-- | :-- | :-- | :-- |
+| `bg` | ✔ | theme.py | 背景色，例如 `"#121212"` |
+| `fg` | ✔ | theme.py | 主色：文字、線稿、細線 |
+| `accent` | ✔ | theme.py | 強調色：只給答案、結論、關鍵數字、章節卡 |
+| `font` | 建議 | theme.py | 全片唯一字型，例如 `{"family": "GenSekiGothic", "file": "GenSekiGothic2TW-B.otf", "weight": 700}`，檔案放 `assets/fonts/`。設定後每一格和字幕的文字都換成它 |
+| `source` | ✔ | theme.py | 要被換掉的「來源配色」，見下一節 |
+| `accents` | 選填 | theme.py | 每一格哪些元素用強調色，見下面 |
+| `font_stacks` | 選填 | unify_frames.py | worker 寫的中文字型後面補上的 Latin 字型，例如 `{"NotoSansTC": "Hanken Grotesk"}` |
+| `hairlines` | 選填 | unify_frames.py | 每一格上下兩條細線的位置，例如 `{"top": "3cqw", "bottom": "880px"}` |
+| `caption` | 選填 | patch_captions.py | 套色前字幕宣告的字型，例如 `{"cjk": "GenSekiGothic", "cjk_file": "GenSekiGothic2TW-B.otf", "latin": "Hanken Grotesk", "weight": 700}`；檔案一定要已經在 `assets/fonts/`。有 `font` 時字幕最後還是換成 `font` |
+
+## `source`：照 frame preset 的色票填
+
+每一格是 worker 照 `frame.md`（選定的 frame preset）的色票畫的，`theme.py` 把這些色碼換成三色：
+
+| 鍵 | 換成 | 去哪裡找 |
+| :-- | :-- | :-- |
+| `ink`（陣列） | `fg` | `frame.md` 色票裡的主要墨色（文字、線稿） |
+| `ink_rgb`（字串 `"R,G,B"`） | `fg` 的 rgba | 同一個墨色的 RGB，用來換掉 `rgba(R, G, B, α)` 寫法的半透明格線 |
+| `paper`（陣列） | `bg` | 紙色、背景色（可能有兩三種深淺） |
+| `ink_soft`（陣列，選填） | `fg` 與 `bg` 7:3 混色 | 次要文字、較淡的墨色 |
+
+範本裡是 `cobalt-grid` 的色票。換了 preset 就打開 `frame.md` 找它的色碼填進來。檢查方法：套色之後在每一格的 HTML 搜尋舊色碼，還找得到就是漏填。
+
+## `accents`：每一格的強調元素
+
+鍵是每一格的檔名（不含 `.html`），值是四種模式，各是一串 CSS 選擇器：
+
+| 模式 | 效果 | 用在 |
+| :-- | :-- | :-- |
+| `block` | 強調色底＋背景色字 | 章節卡、結論方塊 |
+| `fill` | 強調色底 | 代表結論的那一條長條、那一格方格 |
+| `text` | 強調色字 | 大數字、答案 |
+| `stroke` | 強調色線 | SVG 的線或外框（例如斜邊） |
+
+最省事的做法：`assets/explainer/dispatch_context.md` 已經規定 worker 在要強調的元素加 class `accent-block`／`accent-fill`／`accent-text`／`accent-stroke`（元素本身仍用來源配色畫），所以每一格的 `accents` 都可以寫同一組：
+
+```json
+"accents": {
+  "02-squares": {
+    "block": ["[class~=\"accent-block\"]"], "fill": ["[class~=\"accent-fill\"]"],
+    "text": ["[class~=\"accent-text\"]"], "stroke": ["[class~=\"accent-stroke\"]"]
+  }
+}
+```
+
+id 以數字開頭時，CSS 要寫成 `[id="07-chap"]` 或 `#\\30 7-chap`（JSON 裡反斜線要寫兩次）。
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_THEME_JSON_MD_D07B5BBF42
+
 # code-animation-video/references/third-party-licenses.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/third-party-licenses.md")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/third-party-licenses.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_THIRD_PARTY_LICENSES_MD_B6BFD13B0C'
@@ -3147,7 +3244,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/third-party-licenses
 
 A 模式的流程、品味規則、審查循環、媒體層、踩坑第 1–32 條，以及下列腳本，改編自 `mathruffian-dot` 的三個 repo：`claude-motion-explainer`、`claude-motion-explainer-images`、`claude-motion-explainer-video`（MIT）：
 
-- 照原樣或小幅修改：`apply_shots.py`、`theme.py`、`patch_captions.py`、`unify_frames.py`、`subset_fonts.py`、`voice_meta.py`、`fix_voice.py`、`hw_check.py`、`sheet.py`、`find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`，以及 `assets/explainer/` 的範本。
+- 照原樣或小幅修改：`apply_shots.py`、`theme.py`、`patch_captions.py`、`unify_frames.py`、`subset_fonts.py`、`voice_meta.py`、`fix_voice.py`、`hw_check.py`、`sheet.py`、`find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`、`review_times.py`、`h3_runner.py`，以及 `assets/explainer/` 的範本與 `references/theme-json.md`。
 - 改寫：`fetch_fonts.py`（原為 `fetch_fonts.sh`，改成不寫死版本）、`narrate_lines.py`（取代 `edge_tts_voice.py`、`breeze_voice.py`、`tts_jobs.py`，改走共用 voice-reply）。
 - 每支腳本的說明開頭寫了出處與本 skill 改了什麼。
 
@@ -3213,7 +3310,7 @@ B 模式（單一主檔短片、歌詞 MV）的流程、腳本與起始專案是
 - [GSAP](https://gsap.com)：每個 composition 從 CDN 載入，依 GSAP 的授權。
 - 字型（SIL Open Font License 1.1，由 `fetch_fonts.py` 下載，授權檔一起放進 `assets/fonts/`）：[源石黑體 GenSeki Gothic](https://github.com/ButTaiwan/genseki-font)（ButTaiwan）；`@fontsource` 的 Newsreader、DM Mono、Hanken Grotesk；選用的 Noto Sans TC／Noto Serif TC（google/fonts）。B 模式 starter 從 Google Fonts 載入霞鶩文楷 TC 與 Noto Sans TC（OFL）。
 - 旁白：共用 `voice-reply`（其中 edge-tts 是 GPL-3.0 的 Python 套件，呼叫 Microsoft 的線上語音服務；ElevenLabs 是付費服務；macOS 本機聲音（Apple 神經語音與 `say`）是系統內建），商用前請確認各服務條款。
-- AI 影片：[MiniMax H3](https://github.com/MiniMax-AI/MiniMax-H3)，模型與輸出依 MiniMax H3 Community License（含使用限制與排除地區），使用前請讀；雲端 API 依 MiniMax 計費。[ComfyUI](https://github.com/Comfy-Org/ComfyUI)（GPL-3.0）是本機或 Colab 執行的一種方式。
+- AI 影片：[MiniMax H3](https://github.com/MiniMax-AI/MiniMax-H3)，模型與輸出依 MiniMax H3 Community License（含使用限制與排除地區），使用前請讀；雲端 API 依 MiniMax 計費。[ComfyUI](https://github.com/Comfy-Org/ComfyUI)（GPL-3.0）是本機或 Colab 執行的一種方式。`h3_runner.py` 照 ComfyUI 官方「MiniMax H3 Reference to Video」模板組 workflow，預設使用 [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3) 的官方模型檔（不含在本 skill 裡）。
 - 生成圖：各 Agent 原生的圖像工具，或 [Codex CLI](https://github.com/openai/codex) 內建的 image_gen；依各服務的使用政策。
 - 照片：`find_images.py` 從 [Wikimedia Commons](https://commons.wikimedia.org) 取得，保留各自的授權（只收公有領域、CC0、CC BY、CC BY-SA）；每張的作者、授權、來源寫在專案的 `assets/images/web/CREDITS.md`，畫面上也要標。CC BY-SA 照片裁切或套色後仍是 CC BY-SA。
 
@@ -3247,9 +3344,12 @@ Shot spec — <project>/assets/videos/gen/specs/<name>.json (keep specs OUTSIDE 
   python ai_video.py run    --project <dir> [--only v-landing]   # generate with the runner in video_config.json
   python ai_video.py check  --project <dir> [--only v-landing]   # probe + contact sheet of each clip
 
-video_config.json (project root) — how THIS machine generates H3 clips; {spec} and {out} are filled in,
-and the runner must leave <out>/clip.mp4:
-  {"runner": ["<python of your H3 env>", "<path/to/your_h3_runner.py>", "{spec}", "--out", "{out}"]}
+video_config.json (project root) — how THIS machine generates H3 clips. Placeholders: {spec} (spec JSON),
+{out} (clip folder), {prompt} (<out>/prompt.txt, the official prompt), {first_frame} (absolute path of the
+still, "" if none). The runner must leave <out>/clip.mp4 (H.264 MP4, any audio — it is muted when placed).
+The reference runner h3_runner.py (next to this script) drives ComfyUI, local or remote:
+  {"runner": ["python3", "<skill>/scripts/h3_runner.py", "{spec}", "--out", "{out}",
+              "--prompt", "{prompt}", "--first-frame", "{first_frame}"]}
 No runner: `prompt` still writes prompt.txt + the first frame path; generate by hand (e.g. ComfyUI's
 official MiniMax H3 R2V template) and save the result as assets/videos/gen/<name>/clip.mp4.
 
@@ -3268,6 +3368,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 SECTIONS = ["subject_definitions", "summary", "retention_analysis", "detailed_description",
             "overall_soundscape", "non_diegetic_music"]
@@ -3377,7 +3478,15 @@ def cmd_run(project, only, runner_name="config", yes=False, max_usd=2.0):
         if (out / "clip.mp4").exists():
             print(f"[skip] {sp.stem} (delete clip.mp4 to regenerate)")
             continue
-        cmd = [a.replace("{spec}", str(sp)).replace("{out}", str(out)) for a in runner]
+        spec = json.loads(sp.read_text(encoding="utf-8"))
+        prompt = out / "prompt.txt"
+        if not prompt.exists():
+            prompt.write_text(build_prompt(spec), encoding="utf-8")
+        ff = (sp.parent / spec["first_frame"]).resolve() if spec.get("first_frame") else ""
+        # runner contract: {spec} spec JSON, {out} clip folder (must end with clip.mp4 in it),
+        # {prompt} the official six-section prompt, {first_frame} absolute path of the still ("" if none)
+        cmd = [a.replace("{spec}", str(sp)).replace("{out}", str(out)).replace("{prompt}", str(prompt))
+               .replace("{first_frame}", str(ff)) for a in runner]
         print(f"[run] {sp.stem}")
         with open(out / "gen.log", "w", encoding="utf-8") as log:
             subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
@@ -3452,6 +3561,8 @@ import argparse
 import json
 import re
 from pathlib import Path
+import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 
 def main():
@@ -3518,6 +3629,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 ANALYSIS_RATE = 8000  # Hz, mono; plenty for loudness and onset envelopes
 
@@ -3773,6 +3885,7 @@ import re
 import shutil
 import subprocess
 import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 
 def tool(name: str) -> str:
@@ -4038,7 +4151,8 @@ background and accent colours from theme.json, and room for text overlay. Images
   python codex_images.py --project <dir> [--only hook-loop] [--dry-run]
 
 Requires the Codex CLI (`codex`) signed in; the built-in image_gen tool needs no OPENAI_API_KEY.
-Runs `codex exec` with stdin closed (otherwise it waits forever for "additional input").
+Runs `codex exec -` with the task on stdin: an open, empty stdin would make it wait forever, and a long
+argument is mangled by codex.cmd on Windows.
 
 Adapted from mathruffian-dot/claude-motion-explainer-images (MIT); see references/third-party-licenses.md.
 """
@@ -4048,6 +4162,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 GUARD = ("Completely unbranded: no logos, no badges, no emblems, no text or lettering anywhere, "
          "not any real brand's design. Photoreal, high contrast, sharp.")
@@ -4082,12 +4197,15 @@ def main():
     if a.dry_run:
         print(task)
         return
-    if not shutil.which("codex"):
+    codex = shutil.which("codex")  # on Windows this resolves codex.cmd, which a bare "codex" would not
+    if not codex:
         sys.exit("codex CLI not found — install it, or generate the images another way into assets/images/gen/")
     with open(out_dir / "codex_run.log", "w", encoding="utf-8") as log:
-        subprocess.run(["codex", "exec", "--skip-git-repo-check", "-s", "workspace-write",
-                        "-c", f"model_reasoning_effort={a.effort}", task],
-                       cwd=out_dir, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+        # the task goes in on stdin ("-"): a multi-line argument is mangled by codex.cmd on Windows,
+        # and an open stdin with no input would make codex wait forever
+        subprocess.run([codex, "exec", "--skip-git-repo-check", "-s", "workspace-write",
+                        "-c", f"model_reasoning_effort={a.effort}", "-"],
+                       cwd=out_dir, input=task.encode("utf-8"), stdout=log, stderr=subprocess.STDOUT)
     missing = [k for k in todo if not (out_dir / f"{k}.png").exists()]
     for k in todo:
         print(("missing " if k in missing else "saved   ") + str(out_dir / f"{k}.png"))
@@ -4137,6 +4255,7 @@ import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 GENSEKI_API = "https://api.github.com/repos/ButTaiwan/genseki-font/releases/latest"
 GENSEKI_ASSET = "GenSekiGothic2TW-otf.zip"
@@ -4310,6 +4429,7 @@ import sys
 import urllib.parse
 import urllib.request
 from pathlib import Path
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 API = "https://commons.wikimedia.org/w/api.php"
 UA = "code-animation-video-find-images/1.0 (adapted from github.com/mathruffian-dot/claude-motion-explainer-images)"
@@ -4331,6 +4451,7 @@ def info(page):
         "title": page["title"],
         "width": ii.get("width"), "height": ii.get("height"),
         "license": strip(m.get("LicenseShortName", {}).get("value")),
+        "license_url": strip(m.get("LicenseUrl", {}).get("value")),
         "artist": strip(m.get("Artist", {}).get("value"))[:80],
         "page": ii.get("descriptionurl"),
         "thumb": ii.get("thumburl"),
@@ -4351,8 +4472,11 @@ def search(q, limit):
 
 def get(title, name, project, width):
     d = api({"action": "query", "titles": title, "prop": "imageinfo", "iiprop": "url|size|extmetadata",
-             "iiextmetadatafilter": "LicenseShortName|Artist", "iiurlwidth": width})
-    r = info(list(d["query"]["pages"].values())[0])
+             "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist", "iiurlwidth": width})
+    page = list(d["query"]["pages"].values())[0]
+    if "imageinfo" not in page:
+        sys.exit(f'no such file on Wikimedia Commons: {title} (copy the exact "File:..." title from search)')
+    r = info(page)
     if not OK.match(r["license"] or ""):
         sys.exit(f'refusing {title}: licence "{r["license"]}" is not PD / CC0 / CC BY / CC BY-SA')
     ext = Path(urllib.parse.urlparse(r["thumb"]).path).suffix.lower() or ".jpg"
@@ -4363,11 +4487,12 @@ def get(title, name, project, width):
     with urllib.request.urlopen(req, timeout=60) as resp:
         dest.write_bytes(resp.read())
     credits = dest_dir / "CREDITS.md"
-    line = f'- {dest.name} — "{r["title"][5:]}" by {r["artist"] or "unknown"}, {r["license"]}, via Wikimedia Commons: {r["page"]}\n'
-    if not credits.exists():
-        credits.write_text("# Image credits (web)\n\n", encoding="utf-8")
-    with open(credits, "a", encoding="utf-8") as f:
-        f.write(line)
+    lic = f'{r["license"]} ({r["license_url"]})' if r.get("license_url") else r["license"]
+    line = (f'- {dest.name} — "{r["title"][5:]}" by {r["artist"] or "unknown"}, {lic}, via Wikimedia Commons: '
+            f'{r["page"]} — modified for the film (cropped and resized; colour treatment as listed in media.json)\n')
+    old = credits.read_text(encoding="utf-8") if credits.exists() else "# Image credits (web)\n\n"
+    old = "".join(l for l in old.splitlines(keepends=True) if not l.startswith(f"- {dest.name} — "))  # re-fetch replaces
+    credits.write_text(old + line, encoding="utf-8")
     print(f"saved {dest}")
     print(f'on-screen credit: Photo: {r["artist"] or "unknown"} · {r["license"]} · Wikimedia Commons')
     if "SA" in r["license"].upper():
@@ -4409,8 +4534,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/fix_voice.py" <<'AGENT_
             loudness; re-time that line's clauses in audio_meta.json for the captions. (Never cut a
             re-take into clauses by its pauses — it pauses in different places, and the cuts land
             mid-word, duplicating or dropping words.)
-            Afterwards: rebuild captions, patch_captions.py, delete the pre-theme captions copy,
-            theme.py, place_media.py, render.
+            Afterwards: rebuild captions, patch_captions.py, theme.py (picks up the rebuilt captions itself),
+            transitions inject, place_media.py, render.
 
 Adapted from mathruffian-dot/claude-motion-explainer (MIT): spoken edge-tts labels replaced by
 beeps so no TTS runs outside the shared voice-reply route; see references/third-party-licenses.md.
@@ -4428,6 +4553,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import voice_meta as vm  # noqa: E402  (trim, speech_spans, clauses, time_clauses, script_lines)
@@ -4557,6 +4683,337 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_FIX_VOICE_PY_E0D99A84B4
 
+# code-animation-video/scripts/h3_runner.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/h3_runner.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/h3_runner.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_H3_RUNNER_PY_A1825E4D53'
+"""Reference runner: one MiniMax H3 clip from a shot spec, on a ComfyUI server (local or remote).
+
+ai_video.py calls it through video_config.json (see assets/explainer/video_config.example.json):
+  python h3_runner.py {spec} --out {out} --prompt {prompt} --first-frame {first_frame} [--comfy URL]
+Stand-alone:
+  python h3_runner.py spec.json --out <dir> [--prompt prompt.txt]        # prompt defaults to <dir>/prompt.txt,
+                                                                       # else it is built from the spec
+  python h3_runner.py spec.json --out <dir> --dry-run    # write workflow_api.json only (no server)
+  python h3_runner.py --check [--comfy URL]              # is the server up, with the nodes and model files?
+  python h3_runner.py --lint prompt.txt [--duration 5]   # check a hand-written prompt (official 6-section layout)
+
+What it builds: the graph of ComfyUI's official "MiniMax H3 Reference to Video" template
+(MiniMaxH3ReferenceToVideo + res_multistep + simple scheduler), with the first frame passed as
+<Picture 1> AND pinned at frame 0 (MiniMaxH3AddGuide), so the clip starts exactly on the still.
+Everything goes through ComfyUI's HTTP API (upload the stills, queue, poll, download), so the
+server may run on another machine (e.g. a cloud GPU) — no shared folders. Python stdlib only.
+
+Spec keys it reads (the rest belongs to the prompt): duration (s; frames = 17n+5 at 24 fps),
+size [w, h], seed, steps (default 20, the official template), first_frame / last_frame (paths
+relative to the spec), "draft": true (official Lightning LoRA, 4 steps: about 4x faster, for
+previews), "lora": {"name", "strength"} or a list (your own LoRAs), "sampler".
+
+Models (defaults = the official template's files from huggingface.co/Comfy-Org/MiniMax-H3; put them in
+ComfyUI's models/ folders): override with --unet / --clip / --video-vae / --audio-vae / --draft-lora,
+or env H3_UNET, H3_CLIP, H3_VIDEO_VAE, H3_AUDIO_VAE, H3_DRAFT_LORA. Server: --comfy or env COMFY_URL.
+Measured on an RTX 5090 (32 GB): ~26 GB VRAM while generating; a 5 s clip at 1344x768 takes about a
+minute in draft mode
+(measured: 76 s draft vs 297 s at 20 steps, model already loaded). H3 is under the MiniMax H3 Community License — read it before use.
+Writes <out>/clip.mp4 (H.264 + H3's own audio; muted later when placed), workflow_api.json, meta.json.
+
+Taken from mathruffian-dot/claude-motion-explainer-video (MIT); see references/third-party-licenses.md.
+"""
+import argparse
+import json
+import mimetypes
+import os
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+import uuid
+from pathlib import Path
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
+
+FPS = 24
+SECTIONS = ["subject_definitions", "summary", "retention_analysis", "detailed_description",
+            "overall_soundscape", "non_diegetic_music"]
+DEFAULTS = {
+    "unet": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+    "clip": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "video_vae": "minimax_h3_video_vae_int8_convrot.safetensors",
+    "audio_vae": "minimax_h3_audio_vae_fp32.safetensors",
+    "draft_lora": "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
+}
+NODES = ["UNETLoader", "CLIPLoader", "VAELoader", "MiniMaxH3ReferenceToVideo", "MiniMaxH3AddGuide", "LoadImage",
+         "RandomNoise", "KSamplerSelect", "BasicScheduler", "BasicGuider", "SamplerCustomAdvanced", "VAEDecode",
+         "VAEDecodeAudio", "CreateVideo", "SaveVideo", "LoraLoaderModelOnly"]
+
+
+def frames_for(duration):
+    """H3 wants 17n + 5 frames: the smallest such count covering the duration at 24 fps."""
+    n = 0
+    while 17 * n + 5 < duration * FPS:
+        n += 1
+    return 17 * n + 5
+
+
+# ------------------------------------------------------------------------------------------ server
+class Comfy:
+    def __init__(self, url):
+        self.url = url.rstrip("/")
+
+    def get(self, path, timeout=60):
+        with urllib.request.urlopen(self.url + path, timeout=timeout) as r:
+            return r.read()
+
+    def json(self, path, data=None, timeout=60):
+        req = urllib.request.Request(self.url + path, headers={"Content-Type": "application/json"},
+                                     data=json.dumps(data).encode() if data is not None else None)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode())
+
+    def upload(self, path, name):
+        """POST /upload/image (multipart). Returns the LoadImage value "subfolder/name"."""
+        boundary = uuid.uuid4().hex
+        ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+        parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="{name}"\r\n'
+                 f"Content-Type: {ctype}\r\n\r\n".encode() + Path(path).read_bytes() + b"\r\n"]
+        for k, v in (("subfolder", "h3_runner"), ("type", "input"), ("overwrite", "true")):
+            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+        body = b"".join(parts) + f"--{boundary}--\r\n".encode()
+        req = urllib.request.Request(self.url + "/upload/image", data=body,
+                                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            d = json.loads(r.read().decode())
+        return f'{d["subfolder"]}/{d["name"]}' if d.get("subfolder") else d["name"]
+
+    def options(self, node, field):
+        info = self.json(f"/object_info/{node}", timeout=20).get(node, {})
+        spec = info.get("input", {}).get("required", {}).get(field)
+        if not spec:
+            return []
+        return spec[0] if isinstance(spec[0], list) else spec[1].get("options", [])
+
+
+# ------------------------------------------------------------------------------------------ graph
+def build_graph(spec, prompt, models, images, tag):
+    """images: {"first": LoadImage value or None, "last": ... or None}."""
+    w, h = spec.get("size", [1344, 768])
+    length = frames_for(float(spec["duration"]))
+    steps = spec.get("steps", 20)
+    loras = spec.get("lora") or []
+    loras = loras if isinstance(loras, list) else [loras]
+    if spec.get("draft"):
+        loras = [{"name": models["draft_lora"], "strength": 1.0}] + loras
+        steps = 4
+    g = {
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": models["unet"], "weight_dtype": "default"}},
+        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": models["clip"], "type": "minimax", "device": "default"}},
+        "3": {"class_type": "VAELoader", "inputs": {"vae_name": models["video_vae"]}},
+        "4": {"class_type": "VAELoader", "inputs": {"vae_name": models["audio_vae"]}},
+        "6": {"class_type": "MiniMaxH3ReferenceToVideo", "inputs": {
+            "clip": ["2", 0], "vae": ["3", 0], "audio_vae": ["4", 0], "prompt": prompt,
+            "width": w, "height": h, "length": length, "ref_image_size": "match"}},
+        "7": {"class_type": "RandomNoise", "inputs": {"noise_seed": int(spec.get("seed", 42))}},
+        "8": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": spec.get("sampler", "res_multistep")}},
+        "12": {"class_type": "VAEDecode", "inputs": {"samples": ["11", 0], "vae": ["3", 0]}},
+        "13": {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["11", 0], "vae": ["4", 0]}},
+        "14": {"class_type": "CreateVideo", "inputs": {"images": ["12", 0], "audio": ["13", 0], "fps": FPS}},
+        "15": {"class_type": "SaveVideo", "inputs": {"video": ["14", 0], "filename_prefix": f"h3_runner/{tag}",
+                                                     "format": "mp4", "codec": "h264"}},
+    }
+    model = ["1", 0]
+    for i, lr in enumerate(loras):
+        nid = str(80 + i)
+        g[nid] = {"class_type": "LoraLoaderModelOnly",
+                  "inputs": {"model": model, "lora_name": lr["name"], "strength_model": lr.get("strength", 1.0)}}
+        model = [nid, 0]
+    g["9"] = {"class_type": "BasicScheduler", "inputs": {"model": model, "scheduler": "simple", "steps": steps, "denoise": 1.0}}
+    cond, latent = ["6", 0], ["6", 1]
+    if images.get("first"):   # <Picture 1> for the prompt, and pinned at frame 0
+        g["5"] = {"class_type": "LoadImage", "inputs": {"image": images["first"]}}
+        g["6"]["inputs"]["ref_images.ref_image_0"] = ["5", 0]
+        g["40"] = {"class_type": "MiniMaxH3AddGuide", "inputs": {"positive": cond, "latent": latent, "vae": ["3", 0],
+                                                                 "image": ["5", 0], "frame_idx": 0}}
+        cond = ["40", 0]
+    if images.get("last"):    # optional fixed end state
+        g["43"] = {"class_type": "LoadImage", "inputs": {"image": images["last"]}}
+        g["42"] = {"class_type": "MiniMaxH3AddGuide", "inputs": {"positive": cond, "latent": latent, "vae": ["3", 0],
+                                                                 "image": ["43", 0], "frame_idx": -1}}
+        cond = ["42", 0]
+    g["10"] = {"class_type": "BasicGuider", "inputs": {"model": model, "conditioning": cond}}
+    g["11"] = {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["7", 0], "guider": ["10", 0], "sampler": ["8", 0],
+                                                                 "sigmas": ["9", 0], "latent_image": latent}}
+    return g, length, steps
+
+
+# ------------------------------------------------------------------------------------------ lint
+def lint(prompt, duration=None):
+    """(errors, warnings) against the official Ref2VA prompt layout (MiniMax-H3 h3-prompt-writing skill)."""
+    E, W = [], []
+    heads = [(m.group(1), m.group(2), m.start()) for m in re.finditer(r"^([a-z_]+)(:?)[ \t]*$", prompt, re.M)
+             if m.group(1) in SECTIONS]
+    if [h[0] for h in heads] != SECTIONS:
+        E.append(f"sections must be exactly {SECTIONS} in this order; found {[h[0] for h in heads]}")
+    E += [f"section '{n}' must end with a colon" for n, colon, _ in heads if not colon]
+    body = {}
+    for i, (n, _, p) in enumerate(heads):
+        end = heads[i + 1][2] if i + 1 < len(heads) else len(prompt)
+        body[n] = prompt[p:end].split("\n", 1)[1] if "\n" in prompt[p:end] else ""
+    defs = body.get("subject_definitions", "")
+    defined = set(re.findall(r"^(<(?:Subject|Picture|Video|Audio) \d+>) is", defs, re.M))
+    defined |= set(re.findall(r"<(?:Picture|Video) \d+>", defs))
+    E += [f"label {x} is used but never defined in subject_definitions"
+          for x in sorted(set(re.findall(r"<(?:Subject|Picture|Video|Audio) \d+>", prompt))) if x not in defined]
+    if prompt.count("<d>") != prompt.count("</d>"):
+        E.append("unbalanced <d> dialogue tags")
+    for n in ("overall_soundscape", "non_diegetic_music"):
+        if "<d>" in body.get(n, ""):
+            E.append(f"{n} must not contain dialogue")
+    dd = body.get("detailed_description", "")
+    shots = re.findall(r"\[Shot (\d+)\]( At (\d+):(\d+\.\d+))?", dd)
+    if not shots:
+        E.append("detailed_description needs [Shot 1]")
+    prev = 0.0
+    for k, (num, has_t, mm, ss) in enumerate(shots, start=1):
+        if int(num) != k:
+            E.append(f"shot numbers must be sequential: [Shot {num}] at position {k}")
+        if k > 1:
+            if not has_t:
+                E.append(f"[Shot {num}] needs 'At MM:SS.mmm,'")
+                continue
+            t = int(mm) * 60 + float(ss)
+            if t <= prev or (duration and t >= duration):
+                E.append(f"[Shot {num}] cut time {t}s must increase and stay inside the clip")
+            prev = t
+    if re.search(r"[一-鿿]", re.sub(r"<d>.*?</d>", "", prompt, flags=re.S)):
+        W.append("Chinese outside <d>…</d>: write the prompt in English, keep only spoken lines in Chinese")
+    if len(dd.split()) < 40:
+        W.append(f"detailed_description is short ({len(dd.split())} words); concrete detail helps")
+    return E, W
+
+
+# ------------------------------------------------------------------------------------------ main
+def models_from(a):
+    return {k: getattr(a, k) or os.environ.get(f"H3_{k.upper()}") or v for k, v in DEFAULTS.items()}
+
+
+def check(comfy, models):
+    try:
+        stats = comfy.json("/system_stats", timeout=10)
+    except Exception as e:
+        sys.exit(f"ComfyUI not reachable at {comfy.url} ({e}) — start it, or pass --comfy http://host:port")
+    print(f"ComfyUI {stats.get('system', {}).get('comfyui_version', '?')} at {comfy.url}")
+    ok = True
+    for n in NODES:
+        if not comfy.json(f"/object_info/{n}", timeout=20):
+            print(f"  missing node {n} — update ComfyUI (MiniMax H3 nodes are built in since 0.36)")
+            ok = False
+    have = {"unet": comfy.options("UNETLoader", "unet_name"), "clip": comfy.options("CLIPLoader", "clip_name"),
+            "video_vae": comfy.options("VAELoader", "vae_name"), "audio_vae": comfy.options("VAELoader", "vae_name"),
+            "draft_lora": comfy.options("LoraLoaderModelOnly", "lora_name")}
+    for k, name in models.items():
+        found = name in have[k]
+        print(f"  {'ok     ' if found else 'MISSING'} {k:10} {name}")
+        ok &= found or k == "draft_lora"
+    if models["draft_lora"] not in have["draft_lora"]:
+        print("  (draft mode needs the LoRA above; full-quality clips do not)")
+    print("ready" if ok else "not ready — download the missing files from https://huggingface.co/Comfy-Org/MiniMax-H3")
+    return ok
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("spec", nargs="?")
+    ap.add_argument("--out")
+    ap.add_argument("--prompt", help="prompt file (default <out>/prompt.txt, else built from the spec)")
+    ap.add_argument("--first-frame", help="first-frame still (overrides the spec's first_frame; '' = none)")
+    ap.add_argument("--comfy", default=os.environ.get("COMFY_URL", "http://127.0.0.1:8188"))
+    for k in DEFAULTS:
+        ap.add_argument("--" + k.replace("_", "-"), dest=k, help=f"default {DEFAULTS[k]}")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--lint", metavar="PROMPT_FILE")
+    ap.add_argument("--duration", type=float)
+    ap.add_argument("--timeout", type=float, default=1800, help="seconds to wait for one clip")
+    a = ap.parse_args()
+    models, comfy = models_from(a), Comfy(a.comfy)
+
+    if a.lint:
+        E, W = lint(Path(a.lint).read_text(encoding="utf-8"), a.duration)
+        print("\n".join([f"ERROR {x}" for x in E] + [f"WARN  {x}" for x in W] + ["OK" if not E else f"{len(E)} error(s)"]))
+        sys.exit(1 if E else 0)
+    if a.check:
+        sys.exit(0 if check(comfy, models) else 1)
+    if not a.spec or not a.out:
+        ap.error("give a spec and --out (or --check / --lint)")
+
+    spec_path = Path(a.spec).resolve()
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    out = Path(a.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    prompt_file = Path(a.prompt) if a.prompt else out / "prompt.txt"
+    if prompt_file.exists():
+        prompt = prompt_file.read_text(encoding="utf-8")
+    else:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from ai_video import build_prompt  # same folder; the official six-section layout
+        prompt = build_prompt(spec)
+        prompt_file.write_text(prompt, encoding="utf-8")
+    E, W = lint(prompt, float(spec["duration"]))
+    for x in E + W:
+        print(("ERROR " if x in E else "WARN  ") + x)
+    if E:
+        sys.exit("fix the prompt first (see the errors above)")
+
+    first = a.first_frame if a.first_frame is not None else (
+        str(spec_path.parent / spec["first_frame"]) if spec.get("first_frame") else "")
+    last = str(spec_path.parent / spec["last_frame"]) if spec.get("last_frame") else ""
+    for p in (first, last):
+        if p and not Path(p).exists():
+            sys.exit(f"image not found: {p}")
+    tag = f"{out.name}_{int(time.time())}"
+
+    if a.dry_run:
+        g, length, steps = build_graph(spec, prompt, models, {"first": first and Path(first).name,
+                                                               "last": last and Path(last).name}, tag)
+        (out / "workflow_api.json").write_text(json.dumps(g, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"[dry-run] {out / 'workflow_api.json'}  {length} frames, {steps} steps")
+        return
+
+    if not check(comfy, models):
+        sys.exit(1)
+    images = {"first": first and comfy.upload(first, f"{tag}_first{Path(first).suffix}"),
+              "last": last and comfy.upload(last, f"{tag}_last{Path(last).suffix}")}
+    g, length, steps = build_graph(spec, prompt, models, images, tag)
+    (out / "workflow_api.json").write_text(json.dumps(g, ensure_ascii=False, indent=1), encoding="utf-8")
+    t0 = time.time()
+    pid = comfy.json("/prompt", {"prompt": g, "client_id": uuid.uuid4().hex})["prompt_id"]
+    print(f"[queued] {tag}: {length} frames, {steps} steps, seed {spec.get('seed', 42)}", flush=True)
+    while True:
+        time.sleep(4)
+        hist = comfy.json(f"/history/{pid}", timeout=30)
+        if pid in hist:
+            break
+        if time.time() - t0 > a.timeout:
+            sys.exit(f"timed out after {a.timeout:.0f} s (prompt {pid} may still be running in ComfyUI)")
+    e = hist[pid]
+    ok = e.get("status", {}).get("status_str") == "success"
+    if ok:
+        o = e["outputs"]["15"]
+        v = (o.get("videos") or o.get("images") or o.get("gifs"))[0]
+        q = urllib.parse.urlencode({"filename": v["filename"], "subfolder": v.get("subfolder", ""), "type": v.get("type", "output")})
+        (out / "clip.mp4").write_bytes(comfy.get(f"/view?{q}", timeout=300))
+    else:
+        print(json.dumps(e.get("status", {}), ensure_ascii=False)[:3000])
+    meta = {"ok": ok, "frames": length, "steps": steps, "seed": spec.get("seed", 42), "draft": bool(spec.get("draft")),
+            "models": models, "wall_s": round(time.time() - t0, 1), "comfy": comfy.url}
+    (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"[{'ok' if ok else 'FAIL'}] {out / 'clip.mp4'}  {meta['wall_s']} s", flush=True)
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_H3_RUNNER_PY_A1825E4D53
+
 # code-animation-video/scripts/hf_official.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/hf_official.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/hf_official.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_HF_OFFICIAL_PY_96D0B90233'
@@ -4592,6 +5049,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 REPO = "https://github.com/heygen-com/hyperframes.git"
 SAFE_ENV = {"HYPERFRAMES_SKIP_SKILLS": "1", "HYPERFRAMES_NO_TELEMETRY": "1"}
@@ -4730,6 +5188,8 @@ import platform
 import shutil
 import subprocess
 from pathlib import Path
+import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 
 def ram_gb():
@@ -4802,7 +5262,8 @@ def main():
     # narration: one shared route on every machine; the GPU only matters for local AI video
     print("  Narration          voice-reply via narrate_lines.py (ask male/female first; private text: --engine say)")
     if vram >= 30:
-        h3 = "local MiniMax H3 is possible (~26 GB VRAM measured); cloud is still simpler (media-asset-kit)"
+        h3 = ("local MiniMax H3 is possible (~26 GB VRAM measured): ComfyUI + scripts/h3_runner.py; "
+              "the media-asset-kit cloud API needs no setup")
     else:
         h3 = ("no local H3 (needs ~26 GB NVIDIA VRAM): media-asset-kit cloud API (paid, estimate first) "
               "or local-ai-short-film on Colab, or ai_video.py prompt + generate elsewhere")
@@ -4885,6 +5346,7 @@ import shutil
 import subprocess
 import sys
 import unicodedata
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 LABEL = re.compile(r"^\s*\[(.+?)\]\s*$")
 SRT_TIME = re.compile(
@@ -5552,6 +6014,7 @@ import re
 import shlex
 import subprocess
 import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 MARK = "<!-- generated by make_pilot.py; deleted after the pilot render -->\n"
 ROOT_TAG = re.compile(r"<[a-zA-Z]+\b[^>]*\bdata-composition-id=[\"'][^\"']+[\"'][^>]*>", re.S)
@@ -5655,6 +6118,8 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 HOLD = 0.12
 
@@ -5730,6 +6195,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 LINE = re.compile(r"^## Line (\d+).*?\n(?:.*?\n)*?    (\S.*)$", re.M)
 AGENT_TOOLS = Path.home() / ".local/share/agent-tools/python-tools/bin/voice-reply"
@@ -5851,6 +6317,8 @@ import argparse
 import json
 import re
 from pathlib import Path
+import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 MARK = "/* caption face (patch_captions.py) */"
 
@@ -5927,6 +6395,8 @@ import argparse
 import json
 import re
 from pathlib import Path
+import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 START, END = "<!-- PLACE:start -->", "<!-- PLACE:end -->"
 JS_START, JS_END = "<!-- PLACE-JS:start -->", "<!-- PLACE-JS:end -->"
@@ -6028,6 +6498,11 @@ def main():
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     by_frame = {}
     for k, p in enumerate(spec.get("placements", [])):
+        if p.get("video") and p.get("out") is not None and p.get("duration"):
+            end = float(p.get("at", 0)) + float(p["duration"])
+            if float(p["out"]) + 0.45 > end + 1e-6:
+                print(f'warning: {p["frame"]} {p["video"]}: "out" {p["out"]} + 0.45 s fade ends after the clip '
+                      f'({end:.2f} s) — the card shows an empty box; use "out" <= {end - 0.5:.2f}')
         by_frame.setdefault(p["frame"], []).append((k, p))
     for f in sorted((project / "compositions" / "frames").glob("*.html")):
         t = strip_previous(f.read_text(encoding="utf-8"))
@@ -6097,6 +6572,7 @@ from pathlib import Path
 import shlex
 import subprocess
 import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 
 def main() -> int:
@@ -6136,13 +6612,70 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_PREVIEW_FRAMES_PY_91968F3DEC
 
+# code-animation-video/scripts/review_times.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/review_times.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/review_times.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_REVIEW_TIMES_PY_8C07A6CED4'
+"""Print review timestamps: one per narration clause, just before the clause ends (the settled state).
+
+Reads where each voice line actually starts in the assembled film (the <audio src="assets/voice/NN.wav"
+data-start=...> tags in index.html, so transitions are already accounted for) and the clause end
+times in audio_meta.json. Use it after assemble-index / transitions inject, before reviewing:
+
+  python review_times.py --project <dir>                 # comma list for sheet.py --at
+  python review_times.py --project <dir> --table         # clause-by-clause table
+  python sheet.py --video renders/draft.mp4 --at "$(python review_times.py --project .)" --out review --name draft
+
+Taken from mathruffian-dot/claude-motion-explainer (MIT); see references/third-party-licenses.md.
+"""
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--project", default=".")
+    ap.add_argument("--before", type=float, default=0.15, help="seconds before each clause end (default 0.15)")
+    ap.add_argument("--table", action="store_true")
+    a = ap.parse_args()
+    project = Path(a.project).resolve()
+    html = (project / "index.html").read_text(encoding="utf-8")
+    starts = {}
+    for m in re.finditer(r"<audio\b[^>]*>", html):
+        tag = m.group(0)
+        src = re.search(r'\bsrc="([^"]+)"', tag)
+        st = re.search(r'\bdata-start="([\d.]+)"', tag)
+        if src and st:
+            starts[src.group(1)] = float(st.group(1))
+    meta = json.loads((project / "audio_meta.json").read_text(encoding="utf-8"))
+    rows = []
+    for v in meta["voices"]:
+        if v["path"] not in starts:
+            sys.exit(f"{v['path']} is not placed in index.html — run assemble-index first")
+        t0 = starts[v["path"]]
+        for w in v["words"]:
+            rows.append((v["frame"], w["text"], round(max(t0, t0 + w["end"] - a.before), 2)))
+    if a.table:
+        for frame, text, t in rows:
+            print(f"{t:8.2f}  frame {frame}  {text}")
+    else:
+        print(",".join(f"{t}" for _, _, t in rows))
+
+
+if __name__ == "__main__":
+    main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_REVIEW_TIMES_PY_8C07A6CED4
+
 # code-animation-video/scripts/sheet.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sheet.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sheet.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SHEET_PY_50F59DA6A1'
 """Contact sheets for motion review: one labelled tile per moment, 4x2 per sheet.
 
 Frames come from a rendered video (via ffmpeg) or from existing images
-(e.g. hyperframes_snapshot output). Tiles default to 360 px wide, the
+(e.g. hyperframes snapshot output). Tiles default to 360 px wide, the
 phone-feed width, so a readable tile means a readable phone.
 
   python sheet.py --video out/draft.mp4 --timeline timeline.js
@@ -6162,6 +6695,7 @@ import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 COLS, ROWS = 4, 2
 GAP = 8
@@ -6334,6 +6868,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 LABEL = re.compile(r"^\s*\[(.+?)\]\s*$")
 # Phrases Whisper invents over music in Chinese audio (credits, subtitle teams).
@@ -6488,6 +7023,8 @@ see references/third-party-licenses.md.
 import argparse
 import re
 from pathlib import Path
+import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 EXTRA = "".join(chr(c) for c in range(0x20, 0x7F)) + "，。、？！：；「」『』（）《》〈〉—…·・～％＋－×÷＝≈≠→←↑↓①②③④⑤⑥⑦⑧⑨⑩²³°μ"
 
@@ -6601,6 +7138,8 @@ import math
 from pathlib import Path
 import random
 import wave
+import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 RATE = 44100
 KEYS = {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6,
@@ -6809,6 +7348,7 @@ theme.json maps every source color onto the three theme colors, like a slide tem
      block -> accent background + bg text   (chapter cards, result blocks)
      fill  -> accent background             (the one bar that carries the claim)
      text  -> accent text                   (hero numbers)
+     stroke -> accent line colour            (an SVG line / outline that carries the point)
   captions: the active word becomes an accent block
   font (optional, theme.json "font"): ONE face for every piece of text in every frame and the
      captions, e.g. {"family": "GenSekiGothic", "file": "GenSekiGothic2TW-B.otf", "weight": 700}
@@ -6831,6 +7371,8 @@ import json
 import re
 import shutil
 from pathlib import Path
+import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 MARK = "/* theme accents (theme.py) */"
 THEMED = "/* themed by theme.py */"
@@ -6875,6 +7417,7 @@ def accent_css(spec, th):
     rules += [f"{s} {{ background: {a} !important; background-color: {a} !important; color: {bg} !important; }}" for s in spec.get("block", [])]
     rules += [f"{s} {{ background: {a} !important; background-color: {a} !important; border-color: {a} !important; }}" for s in spec.get("fill", [])]
     rules += [f"{s} {{ color: {a} !important; fill: {a} !important; }}" for s in spec.get("text", [])]
+    rules += [f"{s} {{ stroke: {a} !important; }}" for s in spec.get("stroke", [])]
     return "\n    " + "\n    ".join(rules) + "\n"
 
 
@@ -6962,6 +7505,8 @@ import json
 from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageOps
+import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 
 def hex_rgb(h):
@@ -7027,6 +7572,8 @@ import argparse
 import json
 import re
 from pathlib import Path
+import sys
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 MARK = "/* local Latin faces (unify_frames.py) */"
 WEIGHTS = {"Thin": 100, "ExtraLight": 200, "Light": 300, "Regular": 400, "Italic": 400, "Medium": 500,
@@ -7074,7 +7621,7 @@ def main():
         if MARK in t:
             t = re.sub(re.escape(MARK) + r"(?:\n\s*@font-face[^\n]*)*\n", block, t)
         else:
-            i = t.index("<style>") + len("<style>")
+            i = re.search(r"<style[^>]*>", t).end()
             t = t[:i] + "\n    " + block + t[i:]
         t = re.sub(r"font-family:\s*([^;{}]*,[^;{}]*);", fix_stack, t)
         if hair:
@@ -7118,6 +7665,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 HEAD_KEEP, TAIL_KEEP = 0.08, 0.15
 # The film's very first caption cue must not sit at 0.000: captions.mjs switches the active word
@@ -7125,7 +7673,7 @@ HEAD_KEEP, TAIL_KEEP = 0.08, 0.15
 # first line would stay un-highlighted for its whole duration (measured).
 FIRST_CUE_MIN = 0.05
 NOISE, MIN_GAP = "-38dB", 0.10
-SPLIT = r"[，。？！；、,.?!;]"
+SPLIT = r"[，。？！；、：,.?!;:]"
 
 
 def run(args):

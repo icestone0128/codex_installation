@@ -210,6 +210,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
+  version: "0.2.0"
+  last-updated: "2026-10-19"
 ---
 
 # Voice Reply
@@ -233,6 +235,11 @@ Supported routes:
 - Cloned voice (opt-in only): `--breeze-profile <name>` tries the Breeze Blue
   cloud clone, then the local VoxCPM2 clone of the same profile, then stops
   with an error. It never falls back to a different person's voice.
+- Fish Audio Drama 3 (opt-in only): `--engine drama3` speaks with the female or
+  male voice the user picked, then falls back to the matching Edge-TTS voice
+  and the on-device voice. Before the fallback it strips Drama 3 markup
+  (`[directions]`, `<whisper>` style tags) so Edge does not read it aloud.
+  Use it only when the user names Drama 3 or Fish Audio.
 
 Breeze Blue is the primary engine for cloned voices: whenever the user asks
 for a consented profile's voice (for example "用我的聲音"), use
@@ -266,6 +273,14 @@ Default voice priority:
 - ElevenLabs model: `eleven_multilingual_v2`
 - Breeze Blue public voices: female `voc_m9kcqkupqpfr` (海島晨語), male `voc_eanawfjdngmt` (海島長街); override with `VOICE_REPLY_BREEZE_FEMALE_VOICE_ID` / `VOICE_REPLY_BREEZE_MALE_VOICE_ID`
 - Breeze Blue model: API default unless `VOICE_REPLY_BREEZE_MODEL` is set
+- Fish Audio Drama 3 voices: no built-in default. `fish-voice pick` saves the
+  female and male voices the user chose by listening to a private config,
+  `VOICE_REPLY_DRAMA3_CONFIG`, else `~/.codex/voice-reply/drama3_voices.json`;
+  `VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID` / `VOICE_REPLY_DRAMA3_MALE_VOICE_ID` or
+  `--drama3-voice-id` override it. Never write these IDs into the skill, a
+  repo, or LazyPack. Model header `drama-3` (`VOICE_REPLY_DRAMA3_MODEL`);
+  `VOICE_REPLY_DRAMA3_LANGUAGE` (default `zh-TW`, empty to auto-detect) only
+  changes how numbers and dates are spelled out.
 - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
 - Edge-TTS male profile: `zh-TW-YunJheNeural`
 - On-device voices (picked by listening; Eloquence voices such as Eddy were
@@ -329,7 +344,7 @@ voice-reply --voice-gender male --out narration.mp3 --file script.txt
 ```
 
 6. Report briefly:
-   - mode used: `elevenlabs-file`, `breeze-file`, `voxcpm2-local-clone`, `edge-stream`, `edge-file`, `macos-neural`, or `say`
+   - mode used: `elevenlabs-file`, `breeze-file`, `drama3-file`, `voxcpm2-local-clone`, `edge-stream`, `edge-file`, `macos-neural`, or `say`
    - output file path if `--out` was requested
    - any fallback that occurred; an Edge failure reason carries `edge-tts=<version>`,
      and a 403 adds an upgrade hint, because Microsoft rejects outdated edge-tts
@@ -354,6 +369,8 @@ voice-reply --engine breeze --voice-gender male "Breeze Blue 男聲測試"
 voice-reply --engine breeze --voice-gender female --breeze-voice-id voc_... "指定 Breeze Blue 公開聲音"
 voice-reply --list-breeze-voices --voice-gender female
 voice-reply --breeze-profile <name> "用已同意的私人克隆聲音朗讀"
+voice-reply --engine drama3 --voice-gender female "[語氣溫柔，帶點笑意] Drama 3 女聲測試"
+voice-reply --engine drama3 --voice-gender male --out line.mp3 --file script.txt
 voice-reply --engine edge --voice-gender female "HsiaoChen 女聲測試"
 voice-reply --engine edge --voice-gender male "YunJhe 男聲測試"
 voice-reply --voice-gender female --voice zh-TW-HsiaoYuNeural "明確覆寫 Edge 聲音"
@@ -366,7 +383,9 @@ voice-reply --list-macos-voices
 
 ## Privacy Boundary
 
-ElevenLabs, Breeze Blue, and Edge-TTS send text to cloud services. A Breeze
+ElevenLabs, Breeze Blue, Fish Audio, and Edge-TTS send text to cloud services.
+Fish Audio's terms let it use submitted content to train its models, so
+`--engine drama3` takes only text the user would publish anyway. A Breeze
 Blue private profile speaks in a real person's voice: never use it for text
 that person would not say. The user's standing
 preference authorizes the matching female or male route for ordinary,
@@ -403,6 +422,41 @@ The helper `breeze-voice` is installed next to `voice-reply`.
    also import the same sample into `voxcpm2-voice-cloner` under the same name.
 5. Test: `voice-reply --breeze-profile <name> "測試我的聲音"`.
 
+## Fish Audio Drama 3 Setup (optional)
+
+Drama 3 is optional; without a key or a picked voice, `--engine drama3` falls
+back to Edge-TTS. The helper `fish-voice` is installed next to `voice-reply`;
+no SDK is needed (plain REST calls).
+
+1. The user signs up at https://fish.audio and creates a key at
+   https://fish.audio/app/api-keys. Sign-up, terms, and any top-up are the
+   user's own clicks. The API is pay as you go (see Fish Audio's pricing and
+   the Drama 3 launch post); the free creator plan is personal,
+   non-commercial use only.
+2. Save the key without echoing it: the user copies it, then run
+   `fish-voice save-key --from-clipboard`. It lands in
+   `{{CODEX_HOME}}/secrets/fish_audio_api_key`, mode 600.
+3. `fish-voice balance` shows the API credit (free call).
+4. Listen before picking: `fish-voice voices --accent zh-tw --samples <dir>`
+   lists Fish Audio's own Chinese voices and downloads their free preview
+   clips (not necessarily made with Drama 3). User-uploaded public voices
+   (`--all-authors`) are often clones of real people; do not use one without
+   the speaker's consent. Let the user choose; then
+   `fish-voice pick --gender female --name <voice>` (and the same for male).
+5. Test: `voice-reply --engine drama3 --voice-gender female "測試 Drama 3"`.
+
+Directing a line: put plain-language direction in square brackets before the
+words, in Chinese or English (`[壓低聲音，很緊張] 他來了。`); add sounds or
+pauses the same way (`[輕笑]`); wrap words in `<whisper>`, `<emphasis>`,
+`<soft>`, `<fast>`, `<slow>`, `<stress>`, or `<forceful>` to change only them.
+Pin a Chinese reading with tone-number pinyin between `<|phoneme_start|>` and
+`<|phoneme_end|>`. Takes vary: render a few and keep the best. Fish Audio warns
+that a missing or misspelled model header is silently served by `s2.1-pro`.
+
+Agent sandboxes: Drama 3 needs network access to `api.fish.audio`. If Codex's
+sandbox blocks it (the reason shows `drama3-failed:URLError`), rerun that
+command with escalated permissions instead of accepting the Edge fallback.
+
 ## Installation And Validation
 
 Install or repair the runtime:
@@ -427,6 +481,8 @@ VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
   voice-reply --voice-gender female --dry-run --out /tmp/edge-fallback.mp3 "女聲 Edge 備援測試"
 BREEZE_API_KEY=brz_dry VOICE_REPLY_BREEZE_MALE_VOICE_ID=voc_dry \
   voice-reply --engine breeze --voice-gender male --dry-run "Breeze Blue 路由測試"
+FISH_API_KEY=fish_dry_key_for_routing VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID=dry \
+  voice-reply --engine drama3 --voice-gender female --dry-run "[開心] Drama 3 路由測試"
 voice-reply --engine edge --voice-gender female --dry-run "HsiaoChen 女聲設定測試"
 voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲設定測試"
 voice-reply --engine say --dry-run "離線備援測試"  # 沒有性別時用 say Meijia
@@ -479,7 +535,8 @@ Codex/macOS changes:
 - Use on-device macOS voices as the offline local fallback: Apple neural voices through `osascript`, then `say`.
 - Add ElevenLabs Anna Su as the female-route first choice; the male route skips ElevenLabs.
 - Add Breeze Blue (official `breeze-blue` Python SDK, free API tier) as an opt-in route only (`--engine breeze` or `--breeze-profile`), because free credits must be claimed by hand each day. Defaults are two public-catalog voices; a consented private clone is addressed through a local profile file (`breeze_voice.json`), never embedded in the skill. Creating clones stays outside this skill.
-- Keep a privacy boundary: ElevenLabs, Breeze Blue, and Edge-TTS send text to cloud services; the on-device macOS voices do not.
+- Add Fish Audio Drama 3 (REST `POST /v1/tts` with the `model: drama-3` header, no SDK) as an opt-in route only (`--engine drama3`), because it is paid per character and its direction markup would be read aloud by other engines. There is no built-in voice: the user picks a female and a male voice by listening, and `fish-voice pick` stores them in a private config outside the skill.
+- Keep a privacy boundary: ElevenLabs, Breeze Blue, Fish Audio, and Edge-TTS send text to cloud services; the on-device macOS voices do not.
 
 Ask for female or male before TTS unless the request already specifies it.
 Runtime priority:
@@ -495,6 +552,8 @@ opt-in: --engine breeze
         → Breeze Blue public voice → matching Edge-TTS voice → on-device voice
 clone:  --breeze-profile <name>
         → Breeze Blue cloud clone → local VoxCPM2 clone → stop (error)
+opt-in: --engine drama3
+        → Fish Audio Drama 3 picked voice → markup stripped → matching Edge-TTS voice → on-device voice
 ```
 
 Default voices:
@@ -691,6 +750,220 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_BREEZE_VOICE_PY_B9E219E9A0
 chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/breeze_voice.py"
 
+# voice-reply/scripts/fish_voice.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/fish_voice.py")"
+cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/fish_voice.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_FISH_VOICE_PY_72FFBA1EC1'
+#!/usr/bin/env python3
+"""Fish Audio Drama 3 setup helper for voice-reply.
+
+Subcommands:
+  save-key   Store the Fish Audio API key without echoing it.
+  balance    Show the API credit (free call, nothing spent).
+  voices     List Fish Audio's own Chinese voices; --samples DIR downloads
+             their free preview clips for listening.
+  pick       Save the picked female or male voice to the private config
+             that `voice-reply --engine drama3` reads.
+"""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+API = "https://api.fish.audio"
+# Author of the voices Fish Audio publishes itself ("Fish Official"). User-uploaded
+# public voices are often clones of real people, so the list stays on these by default.
+FISH_OFFICIAL_AUTHOR_ID = "d8b0991f96b44e489422ca2ddf0bd31d"
+ACCENT_TAGS = ("zh-tw", "zh-cn", "yue-hk")
+KEY_PATTERN = re.compile(r"[A-Za-z0-9_\-]{20,128}")
+
+
+def key_path() -> Path:
+    configured = os.environ.get("VOICE_REPLY_FISH_KEY_FILE", "").strip()
+    if configured:
+        return Path(configured).expanduser()
+    return Path.home() / ".codex" / "secrets" / "fish_audio_api_key"
+
+
+def config_path() -> Path:
+    configured = os.environ.get("VOICE_REPLY_DRAMA3_CONFIG", "").strip()
+    if configured:
+        return Path(configured).expanduser()
+    home = os.environ.get("VOICE_REPLY_HOME", "").strip()
+    return (Path(home).expanduser() if home else Path.home() / ".codex/voice-reply") / "drama3_voices.json"
+
+
+def load_key() -> str | None:
+    value = os.environ.get("FISH_API_KEY", "").strip()
+    if value:
+        return value
+    path = key_path()
+    if path.is_file():
+        return path.read_text(encoding="utf-8").strip() or None
+    return None
+
+
+def get_json(path: str, params: dict | None = None, auth: bool = False) -> dict:
+    url = f"{API}{path}" + (f"?{urllib.parse.urlencode(params, doseq=True)}" if params else "")
+    request = urllib.request.Request(url, headers={"User-Agent": "voice-reply"})
+    key = load_key() if auth else None
+    if auth:
+        if not key:
+            raise SystemExit(f"No Fish Audio key. Run: fish-voice save-key --from-clipboard  (expected at {key_path()})")
+        request.add_header("Authorization", f"Bearer {key}")
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", "replace")[:200]
+        if key:
+            body = body.replace(key, "[redacted]")
+        raise SystemExit(f"fish-api-error:HTTP {exc.code}:{' '.join(body.split())}")
+
+
+def read_clipboard() -> str:
+    try:
+        return subprocess.run(["pbpaste"], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+
+
+def cmd_save_key(args: argparse.Namespace) -> int:
+    if args.from_clipboard:
+        # Copy the key in your normal browser: an agent app's built-in browser
+        # pane may not reach the system clipboard.
+        value = "".join(read_clipboard().split())
+    else:
+        if not sys.stdin.isatty():
+            print("save-key needs an interactive terminal; or copy the key and use --from-clipboard.", file=sys.stderr)
+            return 2
+        value = "".join(getpass.getpass("Paste Fish Audio API key (hidden), then Enter: ").split())
+    # Fish Audio keys look like sk-fish-...; refuse other providers' keys (sk-ant-, brz_, gsk_, ...).
+    other_provider = value.startswith(("brz_", "gsk_", "sk_")) or (value.startswith("sk-") and not value.startswith("sk-fish-"))
+    if not KEY_PATTERN.fullmatch(value) or other_provider:
+        print("That does not look like a Fish Audio API key. Nothing saved.", file=sys.stderr)
+        return 1
+    path = key_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(path.parent, 0o700)
+    path.write_text(value, encoding="utf-8")
+    os.chmod(path, 0o600)
+    if args.from_clipboard:
+        subprocess.run(["pbcopy"], input="", text=True, check=False)
+    print(f"saved {path} ({len(value)} characters, mode 600)")
+    return 0
+
+
+def cmd_balance(_: argparse.Namespace) -> int:
+    data = get_json("/wallet/self/api-credit", auth=True)
+    print(f"api_credit_usd={data.get('credit')} cumulative_top_up_usd={data.get('cumulative_top_up')}")
+    plan = get_json("/wallet/self/package", auth=True)
+    # Measured 2026-10-19: with 0 API credit, /v1/tts answers 402 even while the web plan has credits.
+    print(f"web_plan={plan.get('type')} web_credits={plan.get('balance')} (the API cannot spend these)")
+    print("Top up API credit at https://fish.audio/app/developers")
+    return 0
+
+
+def official_voices(gender: str | None, accent: str | None, all_authors: bool) -> list[dict]:
+    params = {"language": "zh", "page_size": 100, "sort_by": "score"}
+    if not all_authors:
+        params["author_id"] = FISH_OFFICIAL_AUTHOR_ID
+    items = get_json("/model", params).get("items", [])
+    tags = lambda item: set(item.get("tags") or [])
+    if gender:
+        items = [item for item in items if gender in tags(item)]
+    if accent:
+        items = [item for item in items if accent in tags(item)]
+    return items
+
+
+def cmd_voices(args: argparse.Namespace) -> int:
+    items = official_voices(args.gender, args.accent, args.all_authors)
+    target = Path(args.samples).expanduser() if args.samples else None
+    if target:
+        target.mkdir(parents=True, exist_ok=True)
+    for item in items:
+        tag_set = set(item.get("tags") or [])
+        gender = "female" if "female" in tag_set else "male" if "male" in tag_set else "-"
+        accent = next((tag for tag in ACCENT_TAGS if tag in tag_set), "-")
+        print(f"{item['_id']}\t{gender}\t{accent}\t{item.get('title')}")
+        samples = item.get("samples") or []
+        if target and samples and samples[0].get("audio"):
+            name = re.sub(r"[^\w.-]+", "-", str(item.get("title"))).strip("-") or item["_id"]
+            urllib.request.urlretrieve(samples[0]["audio"], target / f"{name}.mp3")
+    if target:
+        print(f"free preview clips -> {target} (made by Fish Audio, not necessarily with Drama 3)")
+    return 0
+
+
+def cmd_pick(args: argparse.Namespace) -> int:
+    voice_id, name = args.voice_id, args.label
+    if not voice_id:
+        matches = [item for item in official_voices(None, None, False) if args.name in str(item.get("title"))]
+        if len(matches) != 1:
+            print(f"Need exactly one Fish Official voice matching {args.name!r}; found {len(matches)}. Use --voice-id.", file=sys.stderr)
+            return 2
+        voice_id, name = matches[0]["_id"], matches[0]["title"]
+    path = config_path()
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        config = {}
+    config[args.gender] = {"voice_id": voice_id, "name": name or args.gender}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"saved {args.gender}={config[args.gender]['name']} -> {path}")
+    print(f'try: voice-reply --engine drama3 --voice-gender {args.gender} "測試 Drama 3 的聲音"')
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="fish-voice", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    save = sub.add_parser("save-key", help="store the API key without echoing it")
+    save.add_argument("--from-clipboard", action="store_true", help="read the key from the macOS clipboard, then clear it")
+    save.set_defaults(func=cmd_save_key)
+
+    balance = sub.add_parser("balance", help="show API credit (free call)")
+    balance.set_defaults(func=cmd_balance)
+
+    voices = sub.add_parser("voices", help="list Fish Audio's own Chinese voices (no key needed)")
+    voices.add_argument("--gender", choices=["female", "male"])
+    voices.add_argument("--accent", choices=ACCENT_TAGS, help="e.g. zh-tw for a Taiwanese accent")
+    voices.add_argument("--samples", help="download the free preview clips into this folder")
+    voices.add_argument("--all-authors", action="store_true", help="include user-uploaded voices (check consent before use)")
+    voices.set_defaults(func=cmd_voices)
+
+    pick = sub.add_parser("pick", help="save the voice voice-reply --engine drama3 uses for a gender")
+    pick.add_argument("--gender", required=True, choices=["female", "male"])
+    which = pick.add_mutually_exclusive_group(required=True)
+    which.add_argument("--name", help="part of a Fish Official voice title, e.g. Shihan")
+    which.add_argument("--voice-id", help="any voice ID you are allowed to use")
+    pick.add_argument("--label", help="name to print for a --voice-id voice")
+    pick.set_defaults(func=cmd_pick)
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_FISH_VOICE_PY_72FFBA1EC1
+chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/fish_voice.py"
+
 # voice-reply/scripts/install_voice_reply.sh
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/install_voice_reply.sh")"
 cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/install_voice_reply.sh" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_INSTALL_VOICE_REPLY_SH_81825105CB'
@@ -750,6 +1023,7 @@ set -euo pipefail
 CODEX_HOME="\${CODEX_HOME:-$CODEX_HOME}"
 VOICE_REPLY_HOME="\${VOICE_REPLY_HOME:-$RUNTIME_HOME}"
 VOICE_REPLY_SKILL_DIR="\${VOICE_REPLY_SKILL_DIR:-$SKILL_DIR}"
+export VOICE_REPLY_HOME  # voice_reply.py reads the Drama 3 voice config from here
 exec "\$VOICE_REPLY_HOME/.venv/bin/python" "\$VOICE_REPLY_SKILL_DIR/scripts/voice_reply.py" "\$@"
 EOF
 chmod +x "$PYTHON_TOOLS_HOME/bin/voice-reply"
@@ -772,6 +1046,18 @@ exec "\$VOICE_REPLY_HOME/.venv/bin/python" "\$VOICE_REPLY_SKILL_DIR/scripts/bree
 EOF
 chmod +x "$PYTHON_TOOLS_HOME/bin/breeze-voice"
 
+# Fish Audio Drama 3 needs no SDK: voice_reply.py and fish_voice.py call the REST API with urllib.
+cat > "$PYTHON_TOOLS_HOME/bin/fish-voice" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+CODEX_HOME="\${CODEX_HOME:-$CODEX_HOME}"
+VOICE_REPLY_HOME="\${VOICE_REPLY_HOME:-$RUNTIME_HOME}"
+VOICE_REPLY_SKILL_DIR="\${VOICE_REPLY_SKILL_DIR:-$SKILL_DIR}"
+export VOICE_REPLY_HOME
+exec "\$VOICE_REPLY_HOME/.venv/bin/python" "\$VOICE_REPLY_SKILL_DIR/scripts/fish_voice.py" "\$@"
+EOF
+chmod +x "$PYTHON_TOOLS_HOME/bin/fish-voice"
+
 "$RUNTIME_HOME/.venv/bin/python" - <<'PY'
 import importlib.metadata as md
 print("edge-tts", md.version("edge-tts"))
@@ -783,6 +1069,7 @@ echo "voice-reply installed"
 echo "wrapper: {{CODEX_HOME}}/python-tools/bin/voice-reply"
 echo "edge-tts wrapper: {{CODEX_HOME}}/python-tools/bin/edge-tts"
 echo "breeze-voice wrapper: {{CODEX_HOME}}/python-tools/bin/breeze-voice"
+echo "fish-voice wrapper: {{CODEX_HOME}}/python-tools/bin/fish-voice"
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_INSTALL_VOICE_REPLY_SH_81825105CB
 chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/install_voice_reply.sh"
 
@@ -861,7 +1148,8 @@ cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py" <<'AGENT_LAZYPAC
 
 Priority:
 1. ElevenLabs multilingual cloud TTS (female route only).
-2. Breeze Blue cloud TTS (both routes; skipped when no key or voice ID).
+2. Opt-in only: Breeze Blue (--engine breeze, --breeze-profile) or Fish Audio
+   Drama 3 (--engine drama3); skipped when no key or voice ID.
 3. Edge-TTS streaming or whole-file generation.
 4. macOS on-device voice: Apple neural Chenghan (male) or Shufen (female) through
    osascript; if that voice is missing, the female route uses say (Meijia) and the
@@ -877,11 +1165,14 @@ import asyncio
 import importlib.metadata
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 
@@ -920,6 +1211,17 @@ BREEZE_VOICE_ENV_BY_GENDER = {
     "female": "VOICE_REPLY_BREEZE_FEMALE_VOICE_ID",
     "male": "VOICE_REPLY_BREEZE_MALE_VOICE_ID",
 }
+FISH_TTS_URL = "https://api.fish.audio/v1/tts"
+DEFAULT_DRAMA3_MODEL = "drama-3"
+# No built-in Drama 3 voice: the user picks one per gender by listening, and
+# `fish-voice pick` writes it to a private config outside the skill.
+DRAMA3_VOICE_ENV_BY_GENDER = {
+    "female": "VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID",
+    "male": "VOICE_REPLY_DRAMA3_MALE_VOICE_ID",
+}
+# Drama 3 direction markup: [directions], paired tags such as <whisper>...</whisper>,
+# and <|speaker:N|> / <|phoneme_start|> tokens. Other engines would read it aloud.
+DRAMA3_MARKUP = re.compile(r"\[[^\]\n]*\]|<\|[^|>]*\|>|</?[A-Za-z][A-Za-z-]*>")
 
 
 def parse_args() -> argparse.Namespace:
@@ -1011,12 +1313,26 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--engine",
-        choices=["auto", "elevenlabs", "breeze", "edge", "say"],
+        choices=["auto", "elevenlabs", "breeze", "drama3", "edge", "say"],
         default=os.environ.get("VOICE_REPLY_ENGINE", "auto"),
         help=(
             "Start the fallback route at this engine. 'say' is the on-device macOS "
-            "route (neural voice, then say), for text that must not leave the Mac."
+            "route (neural voice, then say), for text that must not leave the Mac. "
+            "'breeze' and 'drama3' (Fish Audio) are opt-in cloud engines."
         ),
+    )
+    parser.add_argument(
+        "--drama3-voice-id",
+        help=(
+            "Fish Audio voice ID for --engine drama3. Defaults to "
+            "VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID or VOICE_REPLY_DRAMA3_MALE_VOICE_ID, "
+            "then the voice `fish-voice pick` saved for the --voice-gender."
+        ),
+    )
+    parser.add_argument(
+        "--drama3-model",
+        default=os.environ.get("VOICE_REPLY_DRAMA3_MODEL", DEFAULT_DRAMA3_MODEL),
+        help="Fish Audio model header. A misspelled one is silently served by s2.1-pro.",
     )
     parser.add_argument("--no-stream", action="store_true", help="Skip Edge-TTS streaming and use whole-file mode.")
     parser.add_argument("--rate", default=os.environ.get("VOICE_REPLY_RATE", "+0%"), help="Edge-TTS rate, e.g. +0%%, -10%%, +15%%.")
@@ -1126,6 +1442,49 @@ def voxcpm2_clone_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     finally:
         if not keep_file:
             target.unlink(missing_ok=True)
+
+
+def load_fish_api_key() -> str | None:
+    value = os.environ.get("FISH_API_KEY", "").strip()
+    if value:
+        return value
+    configured = os.environ.get("VOICE_REPLY_FISH_KEY_FILE", "").strip()
+    secret_path = (
+        Path(configured).expanduser()
+        if configured
+        else Path.home() / ".codex" / "secrets" / "fish_audio_api_key"
+    )
+    if secret_path.is_file():
+        value = secret_path.read_text(encoding="utf-8").strip()
+        return value or None
+    return None
+
+
+def drama3_config_path() -> Path:
+    configured = os.environ.get("VOICE_REPLY_DRAMA3_CONFIG", "").strip()
+    if configured:
+        return Path(configured).expanduser()
+    home = os.environ.get("VOICE_REPLY_HOME", "").strip()
+    return (Path(home).expanduser() if home else Path.home() / ".codex/voice-reply") / "drama3_voices.json"
+
+
+def resolve_drama3_voice(args: argparse.Namespace) -> tuple[str, str] | None:
+    """(voice_id, label); the label goes to stdout so the voice ID stays out of logs."""
+    if args.drama3_voice_id:
+        return args.drama3_voice_id.strip(), "custom"
+    value = os.environ.get(DRAMA3_VOICE_ENV_BY_GENDER[args.voice_gender], "").strip()
+    if value:
+        return value, f"env-{args.voice_gender}"
+    try:
+        entry = json.loads(drama3_config_path().read_text(encoding="utf-8")).get(args.voice_gender) or {}
+    except (OSError, ValueError, AttributeError):
+        return None
+    voice_id = str(entry.get("voice_id", "")).strip()
+    return (voice_id, str(entry.get("name") or args.voice_gender)) if voice_id else None
+
+
+def strip_drama3_markup(text: str) -> str:
+    return " ".join(DRAMA3_MARKUP.sub(" ", text).split())
 
 
 def resolve_breeze_voice_id(args: argparse.Namespace) -> str | None:
@@ -1471,6 +1830,78 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         raw_path.unlink(missing_ok=True)
 
 
+def drama3_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
+    api_key = load_fish_api_key()
+    if not api_key:
+        return False, "drama3-key-missing"
+    voice = resolve_drama3_voice(args)
+    if not voice:
+        return False, (
+            f"drama3-voice-missing:{args.voice_gender} "
+            f"hint=fish-voice pick --gender {args.voice_gender} --name <voice>"
+        )
+    voice_id, label = voice
+    target_path = Path(args.out).expanduser() if args.out else None
+    if args.dry_run:
+        return (
+            True,
+            f"dry-run mode=drama3-file voice={label} model={args.drama3_model} "
+            f"chars={len(text)} output={target_path or '<temp>'}",
+        )
+
+    body = {"text": text, "reference_id": voice_id, "format": "mp3"}
+    language = os.environ.get("VOICE_REPLY_DRAMA3_LANGUAGE", "zh-TW").strip()
+    if language:
+        body["language"] = language  # only steers how numbers and dates are spelled out
+    request = urllib.request.Request(
+        FISH_TTS_URL,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "model": args.drama3_model,
+            "User-Agent": "voice-reply",
+        },
+    )
+    if target_path:
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, raw_name = tempfile.mkstemp(
+        prefix=".voice-reply-drama3-", suffix=".mp3", dir=target_path.parent if target_path else None
+    )
+    os.close(fd)
+    raw_path = Path(raw_name)
+    try:
+        with urllib.request.urlopen(request, timeout=300) as response:
+            raw_path.write_bytes(response.read())
+        if not raw_path.stat().st_size:
+            return False, "drama3-failed:empty-audio"
+        if not target_path:
+            play_file(raw_path)
+        elif target_path.suffix.lower() == ".mp3":
+            raw_path.replace(target_path)
+        else:
+            ffmpeg = shutil.which("ffmpeg")
+            if not ffmpeg:
+                return False, "drama3-conversion-needs-ffmpeg"
+            subprocess.run(
+                [ffmpeg, "-y", "-i", str(raw_path), str(target_path)],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        return (
+            True,
+            f"mode=drama3-file voice={label} model={args.drama3_model} "
+            f"output={target_path or '<temp>'}",
+        )
+    except urllib.error.HTTPError as exc:
+        detail = " ".join(exc.read().decode("utf-8", "replace").split())[:200].replace(api_key, "[redacted]")
+        kind = {401: "auth-failed", 402: "credits-exhausted", 429: "rate-limited"}.get(exc.code, "failed")
+        return False, f"drama3-{kind}:HTTP {exc.code}:{detail or 'no-body'}"
+    except Exception as exc:
+        return False, concise_error("drama3-failed", exc, api_key)
+    finally:
+        raw_path.unlink(missing_ok=True)
+
+
 async def edge_stream(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     player_cmd = find_stream_player()
     if not player_cmd:
@@ -1776,7 +2207,22 @@ async def run() -> int:
             return 0 if ok else 1
         print(f"fallback=edge reason={msg}", file=sys.stderr)
 
-    if args.engine in {"auto", "elevenlabs", "breeze", "edge"}:
+    # Fish Audio Drama 3 is opt-in only (--engine drama3): it is paid per
+    # character. On failure, strip its direction markup so Edge does not read it.
+    if args.engine == "drama3":
+        ok, msg = drama3_file(text, args)
+        if ok:
+            print(msg)
+            return 0
+        plain = strip_drama3_markup(text)
+        note = " markup=stripped" if plain != text else ""
+        print(f"fallback=edge reason={msg}{note}", file=sys.stderr)
+        if not plain:
+            print("No speakable text left after removing Drama 3 markup.", file=sys.stderr)
+            return 1
+        text = plain
+
+    if args.engine in {"auto", "elevenlabs", "breeze", "drama3", "edge"}:
         if not args.no_stream and not args.out:
             ok, msg = await edge_stream(text, args)
             if ok:

@@ -4,6 +4,12 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-23 更新（三）：[[51-Code-Animation-Video-Skill-安裝]] 的 `code-animation-video` 升到 0.4.0，補上三個上游 repo 在 10-18 晚間的更新：ComfyUI 參考 runner `h3_runner.py`（本機或另一台電腦的 NVIDIA GPU 生成 AI 影片，`--check` 先查伺服器、節點和模型檔，`"draft": true` 快約 4 倍）、`review_times.py`（自動算每個子句結束前 0.15 秒的審查截圖時間）、Windows 相容（終端機不支援中文時腳本不會當掉；`codex_images.py` 改從 stdin 傳任務給 Codex）、`theme.py` 新增強調線條、`find_images.py` 記下授權網址並註明已裁切調色、全形冒號也切子句，以及 `theme.json` 欄位說明與六條新踩坑紀錄。
+
+2026-10-23 更新（二）：[[37-Voice-Reply-Skill-安裝]] 的 `voice-reply` 升到 0.2.0，新增 Fish Audio Drama 3 雲端引擎 `--engine drama3`（文字會上傳，機密文字不能用），比照 Breeze Blue 只在使用者點名時才用，不進預設的男聲／女聲路線；金鑰用 `fish-voice` 存到本機 secrets，API 額度要另外儲值（網頁版每月免費額度不能給 API 用）。[[09-個人助手設定]] 公開版規則與聲音生成路由同步加上這一條。
+
+2026-10-23 更新：[[09-個人助手設定]] 的 `arry-assistant` 升到 0.2.1，Obsidian 鏡像預設排除 `knowledge/` 底下的聲音 profile 資料夾：裡面有參考錄音，屬於生物特徵資料，不放進筆記庫。[[10-專案初始化工作模式]] 的說明一起更新。
+
 2026-10-19 更新（四）：[[50-Local-AI-Short-Film-Skill-安裝]] 的 `local-ai-short-film` 升到 0.7.0，由真人擔任的角色可以直接配音：`film_voice_reply.py make` 加 `--profile 角色=<name>`，那個角色經 `voice-reply --breeze-profile` 用本人同意的克隆聲音念台詞，不用再先跑上游 `voices` 再手動換檔。其他角色照舊全片一個引擎，每個克隆角色自己用一個克隆引擎。Breeze Blue 失敗時幾秒內停下、保留念好的句子，由使用者選擇自己領額度後接著念，或加 `--local-clone` 讓整個角色改用本機 VoxCPM2（很慢）。機密台詞直接走本機，兩條都不通就停，不換成別人的聲音。片尾名單沒有標示 AI 克隆聲音時 `check` 會擋下。私人 voice ID 不寫進片資料夾。用假的 voice-reply 驗證過，沒花 Breeze 額度。
 
 2026-10-19 更新（三）：[[50-Local-AI-Short-Film-Skill-安裝]] 的 `local-ai-short-film` 升到 0.6.0，角色台詞可以改用 `voice-reply`。新的 `film_voice_reply.py make` 依每個角色的男女聲逐句產生台詞，寫出上游後續步驟讀的 `out/voice_picks.json`，取代上游只會叫 BreezyVoice 的 `voices`；上游程式不用改。全片只用一個引擎（全是女聲從 ElevenLabs 開始，有男聲就用 Edge-TTS，機密台詞用本機語音），同一個角色不會中途換聲音。`check` 照上游算法核對 H3 秒數、時間軸、字幕起訖與片尾名單；`colab film` 會擋沒給 stage、含 `voices` 或沒通過檢查的呼叫。用範本片在本機模擬 H3 與剪接驗證過，沒開 Colab。Breeze 路線仍要使用者明確選才用。

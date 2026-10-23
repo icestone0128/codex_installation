@@ -2,24 +2,26 @@
 
 ## Current state
 
-- Repo：`main` 與 `origin/main` 同步，GitHub repo 為 Private（2026-10-03 起）；GitHub Pages、Firebase Hosting、Netlify 都未啟用。
-- 全域 skills：95 個在 `codex_symlink/skills`，三個 Agent 入口由 chezmoi 管理，description 皆 ≤ 90 字元。Codex 不該出現的 27 項（Claude 桌面版 `synced/`、waki-brain 子專案包）由 `check_skill_budget.py --fix-codex` 維護在 `~/.codex/config.toml` 的標記區塊，實際清單 94 項、0 截斷；收工時自動對帳。
-- LazyPack 共 58 項：skill 內嵌 51 identical、knowledge 內嵌 11 identical、0 version pin，Obsidian 懶人包鏡像一致。
-- 開工讀駕駛艙用 `startup-sync/scripts/cockpit_digest.py`（最新一筆先印）；收工用 `shutdown-sync/scripts/archive_cockpit.py` 把 30 天以前的紀錄搬到同資料夾的〈專案工作流程-工作紀錄封存〉。本專案與 readmoo_exporter、trivial_matters_of_work、trivial_matters_of_life、sensebar_ai_agent_subtitles、learn_from_meetings、tech_job_n_talk_subtitles 已封存，16 個專案的開工摘要都在 3.6k tokens 以下。
-- HANDOFF 規則：〈Current state〉每次重寫成現況，〈Last verified〉只留最近三筆（2026-10-18 寫進 `shutdown-sync`）。
-- 每週更新：轉接入口＋全域引擎 `weekly-update-check`＋本機 `weekly-update-check.conf`；2026-10-18 06:09 第一次正式更新，失敗 0／警告 0。報告裡的 npm 11→12 是 Homebrew 升 node 時換回內附 npm 再升回，不是新的大版本。
-- Notion：2026-10-18 已完成 `ntn login`（Arry's Notion，`ntn doctor` 7 項通過）；讀取類指令含 `ntn pages get` 都能用，Agent 執行要加 `< /dev/null`；寫入類尚未實測。
-- 審核橋接（Item 54）：2026-10-18 Codex 已信任 `~/colab-qwen-review-bridge` 與它的 PreToolUse hook；假檔實測 `cat private/...` 被 hook 擋下，內容沒進模型。
-- `python3` 是 Homebrew 3.15；Homebrew 換預設版本時可能退回 macOS 內建 3.9，每週更新會檢查。
-- Codex 已信任裝置＋時間 hook；`cloudflare-api` MCP 已於 2026-10-18 由 Arry 完成 OAuth 重新登入；CLI Auth=OAuth，MCP `whoami` 成功，未記錄帳號資料。同日唯讀驗收（Claude 經 `codex exec` 只用列表操作）：看得到 1 個 Account、0 個 D1 資料庫。
+- Repo：`main`，GitHub Private（2026-10-03 起）；GitHub Pages、Firebase Hosting、Netlify 都未啟用。2026-10-23 開工時 `.git/index` 第二次不見（推測是 Google Drive 同步），已用 `git reset`（不加 --hard）從 HEAD 重建，檔案與歷史無損。
+- 全域 skills：95 個在 `codex_symlink/skills`，description 皆 ≤ 90 字元；Codex 實際清單 94 項、0 截斷（`check_skill_budget.py --fix-codex` 維護的 27 項隱藏區塊）。三個 Agent 入口由 chezmoi 管理，checkpoint clean、parity 三項 none。
+- LazyPack 共 58 項：skill 內嵌 51 identical、knowledge 內嵌 12 identical、0 version pin；Obsidian 懶人包與 Arry 助手鏡像一致。
+- 聲音路線以 `codex_symlink/knowledge/聲音生成路由.md` 為準（2026-10-19 定案）：女聲 Anna Su → Edge 曉臻 → Apple Shufen → `say`；男聲 Edge 雲哲 → Apple Chenghan → 停。只在點名時用：Breeze Blue 公開聲音、BreezyVoice、Breeze TTS 2、VoxCPM2 聲音設計、Fish Audio Drama 3（`voice-reply --engine drama3`，0.2.0）。克隆聲音：Breeze Blue 雲端 → 本機 VoxCPM2。
+- 這台 Mac 已移除 BreezyVoice 與 VoxCPM2 本機安裝（2026-10-19，約 10 GB 在垃圾桶）：克隆只剩 Breeze Blue 雲端，失敗就停，機密文字不能用克隆聲音。Breeze TTS 2 本來就沒裝。聲音 profile 不再鏡像進 Obsidian（`arry-assistant` 0.2.1）。
+- Drama 3：Fish 金鑰存在 `~/.codex/secrets` 並驗證過；API 額度 0（網頁每月免費額度不能給 API 用）。本機版（35B 開放權重）由 Drama 3 對話研究並提 diff，這台 Mac 不安裝。
+- `code-animation-video` 0.4.0（2026-10-23）：整合三個上游 repo 10-18 晚間的更新（`h3_runner.py`、`review_times.py`、Windows 相容等）；`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
+- 克隆聲音短片台詞實測（2026-10-19，Breeze 7.9 點）：S1 口音怪、S3 自然，Arry 決定先不重念。
+- 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已重新登入、審核橋接 hook 已信任；每週日 06:00 自動更新；`python3` 是 Homebrew 3.15。
 
 ## Next action
 
 **待辦**
 
+- Drama 3 雲端：Arry 到 Fish Audio 儲值 API 額度 → Drama 3 對話產生 6 個候選試聽讓 Arry 選男、女聲 → 實測各一句（合計預估不到 US$0.01）。
+- Drama 3 本機版：Drama 3 對話提出 diff（`voice-reply` 本機後端、路由檔、core-rules、LazyPack 安裝與硬體檢查），Arry 同意後寫入並自己同步、commit；同時補上 Item 37 本文的 Fish 金鑰與本機版說明。
+- 清空垃圾桶（Arry 自己做），才會真的釋放 BreezyVoice 與 VoxCPM2 的約 10 GB。
 - 成果報告草稿 `100_Todo/drafts/reports/2026-10-17_外部教材整合成果.html` 依 repo 慣例留在草稿區、不 commit；要保存再移到 `100_Todo/archive/`。
 
-**Colab 運算單元規則（Arry 2026-10-11 決定）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
+**Colab 運算單元規則（Arry 2026-10-11 決定；本月免費單元預計 10-24 發放）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
 
 - 免費單元已推送：Google One〈福利〉頁（one.google.com → 福利）列出 Colab。
 - 餘額夠：`local_film_setup.py colab check` 的 `Current balance` 大於這一步的預估用量（見下方各步）。
@@ -48,12 +50,12 @@
 
 ## Blockers
 
-沒有技術阻塞。Colab 測試等每月免費單元推送。
+沒有技術阻塞。Colab 測試等每月免費單元；Drama 3 試聽等 API 儲值。
 
 ## Last verified
+
+2026-10-23 15:45 CST，Claude（Opus 5.5）收工：`.git/index` 遺失已重建（追蹤 101 個檔）；`code-animation-video` 0.4.0 驗證通過（`quick_validate`、envelope VALID、相容性稽核 0；25 支腳本在 `PYTHONIOENCODING=ascii` 下正常啟動，舊版 `hw_check.py` 會當掉；`review_times.py`、`h3_runner.py --check`／`--dry-run` 實測）；LazyPack 寫入 Items 37、51 後 51 identical、knowledge 12 identical、0 version pin，懶人包與 Arry 助手鏡像 `diff -qr` 一致；Codex 清單 nothing to change（94 項、0 截斷）；chezmoi checkpoint clean、`add` 不需要；`MEMORY.md` ≈ 1,785 tokens、clean；T2 索引 94 則。
 
 2026-10-18 11:17 CST，Claude（Opus 5.5）：Codex 兩道信任完成（`config.toml` 有專案 trusted 與 `hooks.json:pre_tool_use` 的 trusted_hash；bridge status 顯示已信任）；`codex exec` 假檔測試：第一次模型依 AGENTS.md 自行拒讀，第二次實際執行 `cat` 時 log 出現 `PreToolUse Blocked`，假字串沒外洩，假檔已刪、`private/` 0 個檔案。
 
 2026-10-18 11:10 CST，Claude（Opus 5.5）：OpenUsage 額外匿名分析已關（`com.robinebers.openusage.telemetry` 的 `enabled`=0；每日匿名 ping 與當機報告本來就一定會送）；Codex 信任清單移除 `/private/tmp`（保留 `lfm_ascii_minimal`，config.toml 先備份，TOML 解析正常、skill 清單仍 94 項 0 截斷）；審核橋接 Codex 兩道信任尚未做（不急）。
-
-2026-10-18 10:56 CST，Claude（Opus 5.5）收工（第一次照新版 shutdown-sync）：chezmoi checkpoint clean、`add` 不需要、parity 三項 none；Codex 清單對帳 nothing to change（94 項、0 截斷）；駕駛艙封存檢查 NOTHING_TO_MOVE（19 筆、約 11.7k tokens）；LazyPack 51 identical、knowledge 11 identical、0 version pin、懶人包與 Arry 助手鏡像一致；`MEMORY.md` ≈ 1,785 tokens、clean；T2 索引 91 則；今日 36 份備份保留（PRUNED=1、0B）。

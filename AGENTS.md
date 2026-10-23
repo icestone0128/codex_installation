@@ -68,7 +68,7 @@ Arry 助手 AI 分身資料層：
   - `{{SYNC_ROOT}}/knowledge`
   - `{{SYNC_ROOT}}/memories`
 - Arry 助手同步採用和 LazyPack 相同的「主版本 + Obsidian 實體鏡像 + 實際 diff 驗證」模型：
-  - 主版本：上述 `knowledge/` 排除頂層 `visual-note-references/` 與 `.DS_Store` 後的內容，以及 `memories/` 根目錄第一層檔案；不是整個 `codex_symlink`。圖解作品只保留全域 Knowledge 與 Obsidian 創作庫兩處。
+  - 主版本：上述 `knowledge/` 排除頂層 `visual-note-references/`、`arry-voice-profiles/`（聲音 profile 含參考錄音，不進 Obsidian）與 `.DS_Store` 後的內容，以及 `memories/` 根目錄第一層檔案；不是整個 `codex_symlink`。圖解作品只保留全域 Knowledge 與 Obsidian 創作庫兩處。
   - Obsidian 實體鏡像：`{{OBSIDIAN_PROJECTS}}/{{SETUP_PROJECT_NAME}}/Arry 助手`
   - 收工同步義務由本檔與全域 `core-rules.md` 記憶。
   - 固定執行 `codex_symlink/skills/arry-assistant/scripts/sync_obsidian_mirror.py`；同步後由腳本以暫存的過濾來源執行 `diff -qr`，`memories/` 只比對第一層檔案清單與內容。
