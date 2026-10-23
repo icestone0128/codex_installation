@@ -3,6 +3,7 @@
 > 版本：2026-09-22 可自行安裝版
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
+2026-10-23 更新（五）：[[59-SOIL-Motion-Deck-Skill-安裝]] 新增 soil-motion-deck，整合 SOIL 教學規劃、配音動畫影片與可編輯 PPTX；依賴 Items 21、26、37、51，內嵌新技能、腳本與簡報範本。
 
 2026-10-23 更新（四）：[[37-Voice-Reply-Skill-安裝]] 的 `voice-reply` 升到 0.3.0，Drama 3 多了本機伺服器用法：`--engine drama3 --drama3-backend local` 連到自己架在 NVIDIA 主機上的 Drama 3（官方 fish-speech＋FP8 權重要 48GB 以上顯示記憶體，或 SGLang-Omni＋官方 int4 權重，約 32GB 級顯卡），一樣只在點名時才用。新增 `drama3-local` 指令：先檢查主機跑不跑得動（不夠就停、不下載權重）、印出安裝指令、登記本人同意的參考聲音、確認伺服器。伺服器在同一台電腦時文字不離開；本機失敗只退回 Apple 本機聲音，不碰任何雲端。Item 37 本文新增〈Fish Audio Drama 3 設定〉，雲端與本機都寫在同一節。Mac 跑不動本機版；只用假伺服器驗證過，沒在真的 NVIDIA 主機上跑過。
 
@@ -270,6 +271,7 @@
 56：personal-wiki；把 2～3 份個人素材整理成第三人稱、標明公開／私人並附行內引用的 Markdown Wiki，含離線預覽與只輸出公開條目的版本
 57：stoic-review；依公版斯多葛原典（《沉思錄》《手冊》〈論憤怒〉）帶夜間復盤、晨間預演與情緒拆解，一次一題、結論由使用者寫，含危機停止條件
 58：weekly-update-check；每週把 Homebrew formula 與 cask、npm 全域套件、uv 工具與 Python 更新到最新，再跑設定檔裡自訂的安裝器、重啟與檢查並產生報告；cask 先續傳下載並比對 SHA-256，App 正常關閉後重開，從不用 sudo
+59：soil-motion-deck；依 SOIL 規劃教學，製作同內容的動畫影片與可編輯 PPTX，含靜音剪輯、封面與逐頁縮圖工具；需 Items 21、26、37、51，以及 Node.js、FFmpeg、Python、PptxGenJS
 ```
 
 Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人身份與記憶路由，`voice-coach`、`waki-brain`、`productivity-coach` 含私人課程或購課內容。它們只存在私人 `{{SYNC_ROOT}}/skills` 與 Obsidian 全域索引；Item 39 只提供安裝／驗證橋接，不提供可重建 corpus。這是隱私與內容權利邊界，不是 Agent 相容性限制。
@@ -363,6 +365,7 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 55 | `personal-style-loop` | [[44-Personal-Style-Loop-Skill-安裝]] | 可直接安裝；用校準題與保留題訓練個人寫作風格，作品留在各專案本地，安裝時是空的 |
 | 56 | `agent-dev-coach` | [[45-Agent-Dev-Coach-Skill-安裝]] | 可直接安裝；agent 開發五關教練（拷問、規格、切票、TDD、審查） |
 | 57 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
+| 58 | `soil-motion-deck` | [[59-SOIL-Motion-Deck-Skill-安裝]] | 可直接安裝技能包；完整製作需先安裝 Items 21／26／37／51（SOIL 簡報、HyperFrames／工具評估、voice-reply、code-animation-video）；Node.js 22 以上、FFmpeg、Python 3.10 以上；npm 於新簡報資料夾安裝 PptxGenJS；Windows 用 PowerPoint，macOS／Linux 用 LibreOffice＋Poppler 預覽 |
 
 ## 共用前置條件
 

@@ -332,6 +332,7 @@ SECTIONS = {
     "56-Personal-Wiki-Skill-安裝.md": ["personal-wiki"],
     "57-Stoic-Review-Skill-安裝.md": ["stoic-review"],
     "58-Weekly-Update-Check-Skill-安裝.md": ["weekly-update-check"],
+    "59-SOIL-Motion-Deck-Skill-安裝.md": ["soil-motion-deck"],
 }
 
 SINGLE_BLOCKS = {

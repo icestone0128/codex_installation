@@ -3,8 +3,8 @@
 ## Current state
 
 - Repo：`main`，GitHub Private（2026-10-03 起）；GitHub Pages、Firebase Hosting、Netlify 都未啟用。2026-10-23 開工時 `.git/index` 第二次不見（推測是 Google Drive 同步），已用 `git reset`（不加 --hard）從 HEAD 重建，檔案與歷史無損。
-- 全域 skills：95 個在 `codex_symlink/skills`，description 皆 ≤ 90 字元；Codex 實際清單 94 項、0 截斷（`check_skill_budget.py --fix-codex` 維護的 27 項隱藏區塊）。三個 Agent 入口由 chezmoi 管理，checkpoint clean、parity 三項 none。
-- LazyPack 共 58 項：skill 內嵌 51 identical、knowledge 內嵌 12 identical、0 version pin；Obsidian 懶人包與 Arry 助手鏡像一致。
+- 全域 skills：96 個在 `codex_symlink/skills`，description 皆 ≤ 90 字元；Codex 實際清單 95 項、0 截斷（`check_skill_budget.py --fix-codex` 維護的 27 項隱藏區塊）。三個 Agent 入口由 chezmoi 管理。
+- LazyPack 已新增至 Item 59：skill 內嵌 52 identical、knowledge 內嵌 12 identical、0 version pin；Obsidian 懶人包與 Arry 助手鏡像一致。
 - 聲音路線以 `codex_symlink/knowledge/聲音生成路由.md` 為準（2026-10-19 定案）：女聲 Anna Su → Edge 曉臻 → Apple Shufen → `say`；男聲 Edge 雲哲 → Apple Chenghan → 停。只在點名時用：Breeze Blue 公開聲音、BreezyVoice、Breeze TTS 2、VoxCPM2 聲音設計、Fish Audio Drama 3（`voice-reply --engine drama3`，0.2.0）。克隆聲音：Breeze Blue 雲端 → 本機 VoxCPM2。
 - 這台 Mac 已移除 BreezyVoice 與 VoxCPM2 本機安裝（2026-10-19，約 10 GB 在垃圾桶）：克隆只剩 Breeze Blue 雲端，失敗就停，機密文字不能用克隆聲音。Breeze TTS 2 本來就沒裝。聲音 profile 不再鏡像進 Obsidian（`arry-assistant` 0.2.1）。
 - Drama 3（`voice-reply` 0.3.0，點名才用）：雲端版暫停（2026-10-23 Arry 決定先不儲值）：金鑰與工具已備妥、額度 0、還沒選聲音，日後照 `100_Todo/drafts/drama3-voice-reply/README.md` 接著做。本機伺服器後端 `--drama3-backend local` 與 `drama3-local` 工具已寫進 skill 與 Item 37（不另開 Item）；只用假伺服器測過，這台 Mac 跑不動也不安裝。
@@ -51,9 +51,9 @@
 沒有技術阻塞。Colab 測試等每月免費單元。
 
 ## Last verified
+2026-10-23 19:10 CST，Codex：soil-motion-deck／LazyPack Item 59 收工核對；LazyPack embeds 52 identical、0 drift，knowledge embeds 12 identical，0 version pin；Codex skills 95 項、0 截斷；Arry 助手 filtered mirror diff -qr 通過；MEMORY.md 約 1,785 tokens、clean。
+
+
+2026-10-23 18:58 CST，Codex：新增 soil-motion-deck 0.1.0 與 LazyPack Item 59。quick_validate、Claude package validate、相容性 audit（0 findings）、Python／JavaScript／JSON 語法檢查通過；來源比對 runs≥40 為 0；LazyPack 52 identical／0 drift、knowledge 12 identical、0 version pin；Obsidian 兩個鏡像 diff -qr 通過。未執行完整 PPTX／MP4 製作。
 
 2026-10-23 16:01 CST，Claude（Opus 5.5）：Drama 3 本機伺服器寫進 `voice-reply` 0.3.0。validate、envelope、相容性稽核 0；`drama3-local check` 在這台 Mac exit 3；模擬 48／32／24GB 主機分別選 FP8／int4／停下；假伺服器上 fish-speech 與 SGLang-Omni 流程 `host=loopback` 成功，伺服器關掉時 `cloud=skipped`；雲端與預設路線乾跑不變。LazyPack 51 identical、Item 37 10 identical、knowledge 12 identical、0 version pin；懶人包與 Arry 助手鏡像一致。
-
-2026-10-23 15:45 CST，Claude（Opus 5.5）收工：`.git/index` 遺失已重建（追蹤 101 個檔）；`code-animation-video` 0.4.0 驗證通過（`quick_validate`、envelope VALID、相容性稽核 0；25 支腳本在 `PYTHONIOENCODING=ascii` 下正常啟動，舊版 `hw_check.py` 會當掉；`review_times.py`、`h3_runner.py --check`／`--dry-run` 實測）；LazyPack 寫入 Items 37、51 後 51 identical、knowledge 12 identical、0 version pin，懶人包與 Arry 助手鏡像 `diff -qr` 一致；Codex 清單 nothing to change（94 項、0 截斷）；chezmoi checkpoint clean、`add` 不需要；`MEMORY.md` ≈ 1,785 tokens、clean；T2 索引 94 則。
-
-2026-10-18 11:17 CST，Claude（Opus 5.5）：Codex 兩道信任完成（`config.toml` 有專案 trusted 與 `hooks.json:pre_tool_use` 的 trusted_hash；bridge status 顯示已信任）；`codex exec` 假檔測試：第一次模型依 AGENTS.md 自行拒讀，第二次實際執行 `cat` 時 log 出現 `PreToolUse Blocked`，假字串沒外洩，假檔已刪、`private/` 0 個檔案。
