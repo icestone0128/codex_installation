@@ -6,9 +6,9 @@
 - 全域 skills：96 個在 `codex_symlink/skills`，description 皆 ≤ 90 字元；Codex 實際清單 95 項、0 截斷（`check_skill_budget.py --fix-codex` 維護的 27 項隱藏區塊）。三個 Agent 入口由 chezmoi 管理。
 - LazyPack 已新增至 Item 59：skill 內嵌 52 identical、knowledge 內嵌 12 identical、0 version pin；Obsidian 懶人包與 Arry 助手鏡像一致。
 - 聲音路線以 `codex_symlink/knowledge/聲音生成路由.md` 為準（2026-10-19 定案）：女聲 Anna Su → Edge 曉臻 → Apple Shufen → `say`；男聲 Edge 雲哲 → Apple Chenghan → 停。只在點名時用：Breeze Blue 公開聲音、BreezyVoice、Breeze TTS 2、VoxCPM2 聲音設計、Fish Audio Drama 3（`voice-reply --engine drama3`，0.2.0）。克隆聲音：Breeze Blue 雲端 → 本機 VoxCPM2。
-- 這台 Mac 已移除 BreezyVoice 與 VoxCPM2 本機安裝（2026-10-19，約 10 GB 在垃圾桶）：克隆只剩 Breeze Blue 雲端，失敗就停，機密文字不能用克隆聲音。Breeze TTS 2 本來就沒裝。聲音 profile 不再鏡像進 Obsidian（`arry-assistant` 0.2.1）。
-- Drama 3（`voice-reply` 0.3.0，點名才用）：雲端版暫停（2026-10-23 Arry 決定先不儲值）：金鑰與工具已備妥、額度 0、還沒選聲音，日後照 `100_Todo/drafts/drama3-voice-reply/README.md` 接著做。本機伺服器後端 `--drama3-backend local` 與 `drama3-local` 工具已寫進 skill 與 Item 37（不另開 Item）；只用假伺服器測過，這台 Mac 跑不動也不安裝。
-- `code-animation-video` 0.4.0（2026-10-23）：整合三個上游 repo 10-18 晚間的更新（`h3_runner.py`、`review_times.py`、Windows 相容等）；`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
+- 這台 Mac 已移除 BreezyVoice 與 VoxCPM2 本機安裝（2026-10-19；垃圾桶 10-23 已由 Arry 清空，約 10 GB 已釋放）：克隆只剩 Breeze Blue 雲端，失敗就停，機密文字不能用克隆聲音。Breeze TTS 2 本來就沒裝。聲音 profile 不再鏡像進 Obsidian（`arry-assistant` 0.2.1）。
+- Drama 3（`voice-reply` 0.3.1，點名才用）：雲端版暫停（2026-10-23 Arry 決定先不儲值）：金鑰與工具已備妥、額度 0、還沒選聲音，日後照 `100_Todo/drafts/drama3-voice-reply/README.md` 接著做。本機伺服器後端 `--drama3-backend local` 與 `drama3-local` 工具已寫進 skill 與 Item 37（不另開 Item）；只用假伺服器測過，這台 Mac 跑不動也不安裝。
+- `code-animation-video` 0.4.2：0.4.0 整合三個上游 repo（最新 commit 都已比對，沒有新更新）；全新 Agent 驗收做出 51 秒片（PASS，−14.0 LUFS）後修成 0.4.1、0.4.2。HyperFrames 上游 10-21 停用 faceless-explainer，`hf_official.py` 改用最後一版 `207c8a4`，本機快取已對齊新安裝（官方測試 59/59）。`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
 - 克隆聲音短片台詞實測（2026-10-19，Breeze 7.9 點）：S1 口音怪、S3 自然，Arry 決定先不重念。
 - 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已重新登入、審核橋接 hook 已信任；每週日 06:00 自動更新；`python3` 是 Homebrew 3.15。
 
@@ -16,10 +16,9 @@
 
 **待辦**
 
-- 清空垃圾桶（Arry 自己做），才會真的釋放 BreezyVoice 與 VoxCPM2 的約 10 GB。
 - 成果報告草稿 `100_Todo/drafts/reports/2026-10-17_外部教材整合成果.html` 依 repo 慣例留在草稿區、不 commit；要保存再移到 `100_Todo/archive/`。
 
-**Colab 運算單元規則（Arry 2026-10-11 決定。2026-10-23 查餘額仍是 0 單元；「每月 24 日發放」只是從方案加入日 2025-09-24 推算，實際扣款日沒確認，而且 Colab 權益可能還沒推送到帳號）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
+**Colab 運算單元規則（Arry 2026-10-11 決定。2026-10-24 01:2x（推算的 24 日當天）查餘額仍是 0 單元；「每月 24 日發放」只是從方案加入日 2025-09-24 推算，實際扣款日沒確認，而且 Colab 權益可能還沒推送到帳號）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
 
 - 免費單元已推送：Google One〈福利〉頁（one.google.com → 福利）列出 Colab。
 - 餘額夠：`local_film_setup.py colab check` 的 `Current balance` 大於這一步的預估用量（見下方各步）。
@@ -51,9 +50,9 @@
 沒有技術阻塞。Colab 測試等每月免費單元。
 
 ## Last verified
+
+2026-10-24 01:30 CST，Claude（Opus 5.5）收工：三個上游 repo HEAD 與登錄 commit 相同；Item 51 內嵌 55＋5 identical，空資料夾實裝無缺檔；HyperFrames 官方腳本快取由 `834e90a` 對齊到 `207c8a4`，與空快取新安裝 `diff -rq` 相同、`node --test` 59/59；LazyPack 52 identical、knowledge 12 identical、0 version pin；懶人包與 Arry 助手鏡像一致；Codex 清單 nothing to change（95 項、0 截斷）；chezmoi checkpoint clean；`MEMORY.md` ≈ 1,785 tokens、clean；T2 索引 97 則；Colab 餘額 0。
+
 2026-10-23 19:10 CST，Codex：soil-motion-deck／LazyPack Item 59 收工核對；LazyPack embeds 52 identical、0 drift，knowledge embeds 12 identical，0 version pin；Codex skills 95 項、0 截斷；Arry 助手 filtered mirror diff -qr 通過；MEMORY.md 約 1,785 tokens、clean。
 
-
 2026-10-23 18:58 CST，Codex：新增 soil-motion-deck 0.1.0 與 LazyPack Item 59。quick_validate、Claude package validate、相容性 audit（0 findings）、Python／JavaScript／JSON 語法檢查通過；來源比對 runs≥40 為 0；LazyPack 52 identical／0 drift、knowledge 12 identical、0 version pin；Obsidian 兩個鏡像 diff -qr 通過。未執行完整 PPTX／MP4 製作。
-
-2026-10-23 16:01 CST，Claude（Opus 5.5）：Drama 3 本機伺服器寫進 `voice-reply` 0.3.0。validate、envelope、相容性稽核 0；`drama3-local check` 在這台 Mac exit 3；模擬 48／32／24GB 主機分別選 FP8／int4／停下；假伺服器上 fish-speech 與 SGLang-Omni 流程 `host=loopback` 成功，伺服器關掉時 `cloud=skipped`；雲端與預設路線乾跑不變。LazyPack 51 identical、Item 37 10 identical、knowledge 12 identical、0 version pin；懶人包與 Arry 助手鏡像一致。
