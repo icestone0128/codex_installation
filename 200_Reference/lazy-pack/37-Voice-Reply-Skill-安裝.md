@@ -264,6 +264,14 @@ voice-reply --engine drama3 --drama3-backend local --voice-gender female "本機
 
 完整說明（硬體、兩種伺服器、隱私判斷、上游已知限制）在 skill 的 `references/drama3-local.md`。
 
+### 三 Agent adapter
+
+- 共用步驟：Codex、Claude、AntiGravity 都用同一組 `fish-voice`、`drama3-local`、`voice-reply` 指令，輸出相同（`mode=drama3-file` 或 `mode=drama3-local-file`）。
+- Codex adapter：沙盒可能擋下 `api.fish.audio`、`127.0.0.1:8091`、`ssh` 或 Docker。看到 `drama3-failed:URLError` 或 `drama3-local-failed:URLError` 時，用提高權限重跑同一個指令，不要接受退回的聲音。
+- Claude adapter：直接執行；儲值、下載權重、`docker run` 都要先經使用者同意。
+- AntiGravity adapter：直接執行，規則同 Claude。
+- 驗證：雲端 `fish-voice balance` 有額度、`voice-reply` 輸出 `mode=drama3-file`；本機 `drama3-local check` exit 0、`ping` 回 `ok`、`voice-reply` 輸出 `mode=drama3-local-file`。
+
 ### 作者電腦的驗證（2026-10-23，Apple Silicon、8 GB）
 
 - 這台 Mac 跑不動本機版：`drama3-local check` 回報沒有 CUDA、沒有 NVIDIA 顯卡，`verdict=stop`、exit 3，沒有下載任何權重。
@@ -571,6 +579,10 @@ gender. Details, license terms, and privacy notes: `references/drama3-local.md`.
 Agent sandboxes: Drama 3 needs network access to `api.fish.audio`. If Codex's
 sandbox blocks it (the reason shows `drama3-failed:URLError`), rerun that
 command with escalated permissions instead of accepting the Edge fallback.
+The local backend is the same: a sandbox may block `127.0.0.1:8091`, `ssh`
+or Docker. On `drama3-local-failed:URLError`, rerun with escalated permissions
+instead of accepting the on-device fallback; downloading weights or starting a
+server on a GPU host needs the user's go-ahead in every agent.
 
 ## Installation And Validation
 
