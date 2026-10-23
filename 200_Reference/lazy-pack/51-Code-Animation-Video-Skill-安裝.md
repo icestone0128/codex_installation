@@ -3,6 +3,7 @@
 > 2026-10-09 建立。把作者自己寫的「用程式做動畫影片」需求範本做成 Codex／Claude／AntiGravity 三 Agent 共用的 `code-animation-video` skill。
 > 2026-10-18 改版為 0.3.0：以三個開源（MIT）的「原理解說動畫」工作流為主體，加入**旁白解說片**模式（子句對畫面、三色主題、授權照片與 AI 影片層），原本的歌詞 MV、配樂短片保留為第二種模式。
 > 2026-10-23 升級為 0.4.0：補上三個上游 repo 在 10-18 的更新——ComfyUI 參考 runner `h3_runner.py`（本機或另一台電腦的 NVIDIA GPU 生成 AI 影片）、自動算審查截圖時間的 `review_times.py`、Windows 相容（終端機不支援中文時腳本不會當掉；`codex_images.py` 改從 stdin 傳任務給 Codex）、強調線條、照片授權網址，以及 `theme.json` 欄位說明與六條新的踩坑紀錄。
+> 2026-10-23 修正為 0.4.1：用一個全新 Agent 從零做一支 51 秒、6 格的解說片驗收，把它找到的問題修掉——平行製作的每一格可以先預覽自己套色後的畫面（`preview_frames.py --frame`）、派工說明與官方規則的衝突逐條講定、照片來源字樣放大到手機讀得到、AI 影片沒有首幀也能先估價、小元素在動不再被判成「畫面靜止」、字型缺字檢查。另外 HyperFrames 上游在 10-21 退役了 A 模式依賴的官方工作流，`hf_official.py fetch` 改成自動使用最後一個還有它的版本，不會再蓋掉能用的快取。
 > 給一個主題（可附歌曲、旁白、歌詞、照片），Agent 自己把整支片做完、自己驗收：交付 MP4、SRT、可修改的原始專案、素材清單、分鏡與交付說明。
 
 ## 這個 Item 解決什麼
@@ -92,7 +93,7 @@
 ## 安裝後的驗證
 
 - `python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py" --self-test` 顯示 62/62。
-- `python3 "{{SYNC_ROOT}}/skills/code-animation-video/scripts/hf_official.py" path` 印出 `FE=` 與官方腳本的 commit。
+- `python3 "{{SYNC_ROOT}}/skills/code-animation-video/scripts/hf_official.py" path` 印出 `FE=` 與官方腳本的 commit。還沒有快取時先跑 `fetch`：上游已退役官方工作流，它會印出「using <commit>, the last commit that does」並改用最後一個還有它的版本。
 - 開新的 Agent 對話，說「用 `$code-animation-video` 做一支 60 秒解說『為什麼月亮有圓缺』的動畫，男聲旁白」。Agent 應該先建資料夾與 `TOOL_EVALUATION.md`，再寫分鏡與旁白稿，不會只交分鏡或程式碼。
 
 ## 使用方式
@@ -112,8 +113,8 @@
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 執行同一組腳本、同一份官方腳本快取、同一條 `npx hyperframes@latest` 渲染路線，產出相同的資料夾結構與 `DELIVERY.md`。
-- Codex adapter：sandbox 要能連 github.com、registry.npmjs.org、cdn.jsdelivr.net、Google Fonts、commons.wikimedia.org（用 ComfyUI 生成 AI 影片時，還要能連到它的位址），並能寫入影片資料夾、`~/.npm`、`~/.cache/hyperframes`、`~/.local/share/agent-tools/`。抽查畫面用內建看圖工具；生圖用原生 image 工具；逐格製作有 subagent 時派工，沒有就依序做。
-- Claude adapter：用 Bash 執行，渲染與旁白放背景；抽查畫面用 Read 開圖；逐格製作用 Agent 工具派 sub-agent（使用者同意 token 用量後）。
+- Codex adapter：sandbox 要能連 github.com、api.github.com、registry.npmjs.org、cdn.jsdelivr.net、Google Fonts、commons.wikimedia.org（用 ComfyUI 生成 AI 影片時，還要能連到它的位址），並能寫入影片資料夾、`~/.npm`、`~/.cache/hyperframes`、`~/.local/share/agent-tools/` 與系統暫存資料夾（單格預覽）。抽查畫面用內建看圖工具；生圖用原生 image 工具；逐格製作有 subagent 時派工，沒有就依序做。
+- Claude adapter：用 Bash 執行，渲染與旁白放背景；抽查畫面用 Read 開圖；逐格製作用 Agent 工具派 sub-agent（使用者同意 token 用量後），撞到用量上限時用 SendMessage 接續同一個 sub-agent，不重派。
 - AntiGravity adapter：用終端機工具執行；抽查畫面用它的看圖或瀏覽器能力；生圖用它的原生圖像工具；平行 Agent 可用時逐格派工。
 - Fallback：Agent 不能看圖時，交付說明要寫「抽查畫面未經目視」，請使用者自己開 contact sheet；沒有 shell 時，使用者照 skill 的流程文件自己執行指令；沒有 AI 影片生成器時，用 `ai_video.py prompt` 產出提示詞與首幀，到別處生成再放回。
 - 驗證：`check_render.py` 的 `result=PASS` 與 `render_check.json`；A 另有 `--loudness` 的響度與 `audio_meta.json`，B 另有 `lyrics_timeline.py check` 的 `errors=0`。
@@ -129,6 +130,7 @@
 ### 設計取捨
 
 - **一個 skill、兩種模式**：上游每個 repo 拆成三個 skill（主流程、品味規則、審查循環）；這裡改成一個 skill 的參考文件，skill 資料夾裡只有一個 `SKILL.md`，Codex 清單不多出項目。
+- **官方工作流已退役仍照用**：HyperFrames 上游 2026-10-21 移除了 `faceless-explainer` 等工作流 skill，改成七個知識型 skill。A 模式的組裝腳本（工作包、字幕、組裝、轉場）只在舊版有，所以 `hf_official.py fetch` 先驗證再換快取，缺了就用最後一個還有它的 commit；CLI 仍用最新版。長期要不要改成新結構，留待之後決定。
 - **官方腳本放快取、不跑 `skills update`**：上游要求 `hyperframes skills update faceless-explainer`；實測它會寫進三個 Agent 共用的 skills 主版本。`hf_official.py` 改用稀疏 clone 放在共用資料區，`init` 一律加 `HYPERFRAMES_SKIP_SKILLS=1`，並換掉 `init` 產生的專案說明（它叫 Agent 跑 `skills update`）。
 - **旁白走共用 voice-reply**：上游預設直接呼叫 edge-tts、進階用本機 NVIDIA 跑 Breeze TTS 2（產生的聲音限非商用）；這裡一律走男聲／女聲路線，不收那三支 TTS 腳本。Windows＋NVIDIA 電腦想用 Breeze TTS 2 時，照 Item 50 安裝，寫法見 `references/narration.md`〈進階〉。
 - **保留自主**：上游開工前一次問完再等確認；這裡沿用作者範本的「不妨礙製作就自行決定」，只有男女聲一定要問。
@@ -139,6 +141,16 @@
 - 同日共用 `video-tool-evaluation` 新增 `asset-wikimedia-commons`（route 61 → 62）：Wikimedia 照片原本只能在 `TOOL_EVALUATION.md` 多寫一列、驗證腳本不檢查，現在是正式 route；解說片流程的工具評估表同步改寫。
 
 ### 作者電腦的測試結果
+
+2026-10-23（0.4.1，Apple Silicon、8 GB）：
+
+- **全新 Agent 驗收**：一個沒看過製作過程的 Agent 只拿 skill，從零做「為什麼天空是藍色的」51 秒、6 格（6 個 sub-agent 平行製作，合計約 139 萬 token）。成片 `check_render.py --loudness` PASS、−14.0 LUFS；draft 1 分 12 秒、high 1 分 20 秒。它回報的問題就是這一版修掉的。
+- **單格預覽**：把夕陽格的太陽改回紙色、重現驗收時的錯誤，`preview_frames.py --frame` 在組裝前就看到黑色圓盤；跑完臨時資料夾自動刪除、專案素材無損。派工範本的 GSAP 與 CustomEase 兩行標籤（附 SRI）實際載入成功。
+- **重播組裝**：用新的官方最後可用版 `207c8a4` 在驗收專案的副本上跑完字幕、組裝、套色、轉場（5/5 驗證）、照片放置：`lint` 0 錯誤、`caption_track_kind_missing` 消失；`check` 通過，`text_below_floor` 從 2 條降到 1 條（剩下的是手做的下標數字）。
+- **`check_render.py`**：驗收成片原本的「畫面靜止」警告改列為「只有小元素在動」（相鄰幀差 108），0 警告；另外合成一段 3 秒真正靜止的片段，仍然報警告。
+- **`ai_video.py`**：沒有首幀時 `prompt` 照寫、雲端估價 US$0.40，加 `--yes` 在花錢前擋下。`subset_fonts.py --check` 抓到加進去的「₂」。`find_images.py` 印出完整長檔名。`hf_official.py fetch`：預設自動改用最後可用版、`--ref` 短 hash 可以釘版本、指到已退役的版本會停下且不動快取。
+- skill 驗證（`quick_validate`、`package_claude_skill.py validate`）與三 Agent 相容性稽核（findings=0）都通過。
+- **尚未做**：修正後沒有再用全新 Agent 從頭做一支片（逐格派工很花 token，這次只重播組裝與單支腳本）；Windows 實機仍未測。
 
 2026-10-23（0.4.0，Apple Silicon、8 GB）：
 
@@ -170,6 +182,10 @@
 - **唱歌的聽寫錯字多、會整段漏掉**：B 模式固定再跑一次本機整首聽寫，時間表只取聽寫的時間，字一律用原稿。
 - **轉場蓋住副歌開頭**：`check_render.py` 的「近乎空白」檢查會抓出來。
 - **縮放原點只寫一端**：元素會偏移數百像素，起始專案的 `popIn` 示範兩端都寫。
+- **平行製作的格看不到自己的畫面**（0.4.1 驗收）：兩個視覺錯誤到第一次 draft 才發現。現在每格做完先用 `preview_frames.py --frame` 看套色後的畫面。
+- **用紙色填的亮物體會變黑**、**轉場的 0.5 秒內移動會出殘影**、**源石黑體沒有「₂」**：寫進 `references/explainer-lessons.md` 第 52–54 條，缺字用 `subset_fonts.py --check` 查。
+- **照片來源字樣 14 px 在手機上讀不到**：`place_media.py` 預設改成圖說 32 px、來源 28 px，可以調。
+- **官方工作流被上游退役**：舊版 `hf_official.py fetch` 會抓到沒有它的版本並蓋掉能用的快取，現在先驗證再換。
 
 ## 移除
 
@@ -795,7 +811,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.4.0"
+  version: "0.4.1"
   last-updated: "2026-10-23"
 ---
 
@@ -854,7 +870,7 @@ metadata:
 - **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`（女聲 ElevenLabs Anna Su → Edge HsiaoChen → Apple 神經語音 Shufen → `say`；男聲 Edge YunJhe → Apple 神經語音 Chenghan → 停止報錯）。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
 - **會上傳或花錢的先問**：H3 雲端影片（先估價，拿到同意才加 `--yes`）；在 Codex 以外的 Agent 用 `codex_images.py` 會用到 Codex 額度；私人素材上傳聽寫前要有同意，沒有就改走本機。
 - **授權**：照片只用公有領域、CC0、CC BY、CC BY-SA（`find_images.py` 會擋其他授權），畫面上標作者、授權、來源。AI 生成的畫面標「AI 生成示意圖」或「AI 生成影片」。不用品牌官方照片、宣傳片與 logo，也不虛構真實人物肖像、校徽或商標。
-- **平行派 sub-agent 很耗 token**：一格約十幾萬到二十幾萬。4 格以下由主 Agent 依序做；更多格時先告訴使用者估計用量，同意後才平行派。
+- **平行派 sub-agent 很耗 token**：一格約十幾萬到二十幾萬。4 格以下由主 Agent 依序做；更多格時先告訴使用者估計用量，同意後才平行派。撞到方案用量上限時，等額度恢復後接續原本的 worker，不要重新派工（見 workflow §7）。
 
 ## 工作流程
 
@@ -867,11 +883,11 @@ metadata:
 
 指令、檔案格式與每一步的關卡都在 [references/explainer-workflow.md](references/explainer-workflow.md)。
 
-2. **建專案**：`hf_official.py fetch` 取得官方腳本（得到 `FE` 路徑），`hf_official.py new "$V/project"` 開專案。寫 `BRIEF.md` 與 `capture/extracted/`，用 `build-frame.mjs` 選一個線稿清楚的 preset（例如 `cobalt-grid`）產生 `frame.md`，加上繁體中文覆寫（motion-design 第 5 節）。`fetch_fonts.py` 把字型放進 `assets/fonts/`（印出的 SHA-256 抄進 `ASSETS.md`），從 `assets/explainer/theme.example.json` 起手寫 `theme.json`；它要在 `patch_captions.py` 之前寫好。
+2. **建專案**：`hf_official.py fetch` 取得官方腳本（得到 `FE` 路徑；上游 2026-10-21 已退役這個工作流，它會自動用最後一個還有的版本），`hf_official.py new "$V/project"` 開專案。寫 `BRIEF.md` 與 `capture/extracted/`，用 `build-frame.mjs` 選一個線稿清楚的 preset（例如 `cobalt-grid`）產生 `frame.md`，接上 `assets/explainer/frame-override.zh-TW.md` 覆寫 preset 和本 skill 衝突的規則。`fetch_fonts.py` 把字型放進 `assets/fonts/`（印出的 SHA-256 抄進 `ASSETS.md`），從 `assets/explainer/theme.example.json` 起手寫 `theme.json`；它要在 `patch_captions.py` 之前寫好。
 3. **分鏡與旁白稿**：寫 `STORYBOARD.md` 與 `SCRIPT.md`（一格一句）。旁白照「子句」切，每個逗號就是一個畫面揭示點；數字在旁白寫成國字，畫面上照常寫阿拉伯數字。會在多格出現的主角先畫成一個共用 SVG（`assets/explainer/shared-asset.example.svg`）。
 4. **旁白**：`narrate_lines.py` 逐句產生 `assets/voice/raw/NN.wav`，先產前兩句。協作模式請使用者試聽，口音與情緒由人耳決定；自主模式繼續做，交付說明寫「旁白未經人耳試聽」。全片只用一個引擎，腳本看到混用或落到 macOS 本機聲音會警告。`voice_meta.py` 去頭尾靜音、用原稿子句加停頓偵測對時間（不用聽寫），再跑 `audio.mjs sync-durations`。
 5. **鏡頭**：`shots.json` 寫「第幾個子句 → 畫面出現什麼」，`apply_shots.py` 換算成秒數寫回 `STORYBOARD.md`。先用 `hyperframes catalog --query` 找現成元件。
-6. **逐格製作**：`frame-packets.mjs` 產生每格的工作包，填好 `_dispatch_context.md`（從 `assets/explainer/dispatch_context.md` 複製）。每格只讀自己的工作包，只寫自己的 `compositions/frames/NN-*.html`；相鄰格要接同一個畫面時，先做完的那格把精確幾何轉給下一格。做完跑 `unify_frames.py`。
+6. **逐格製作**：`frame-packets.mjs` 產生每格的工作包，填好 `_dispatch_context.md`（從 `assets/explainer/dispatch_context.md` 複製；它最後一節講定和官方 `_role.md` 衝突的規則）。每格只讀自己的工作包，只寫自己的 `compositions/frames/NN-*.html`，做完用 `preview_frames.py --frame <id>` 看自己套色後的畫面才交；相鄰格要接同一個畫面時，先做完的那格把精確幾何轉給下一格。做完跑 `unify_frames.py`。
 7. **組裝**：`captions.mjs build` → `assemble-index.mjs`（字幕要先建好，否則 index 沒有字幕軌）→ `patch_captions.py` → `theme.py` → `transitions.mjs inject`／`verify` → `lint` → `check`。`theme.py` 之後一定重跑轉場注入與 `place_media.py`；改了東西之後要重跑哪幾步，見 workflow 文件 §11。
 8. **媒體層（選用）**：照片當證據卡、生成圖當開場收尾的氣氛背景，每支片 3–5 張；AI 影片 2–4 段，放在開場鉤子、一個拍不到但正好對上旁白的動作、收尾情緒。一律在 `theme.py` 之後跑 `place_media.py`。規則見 [references/media-layers.md](references/media-layers.md)。
 
@@ -912,16 +928,16 @@ metadata:
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 跑同一組 `scripts/`（Python 3.9 以上、FFmpeg；A 模式另外要 git，`sheet.py`、`treat_images.py`、`subset_fonts.py`、`ai_video.py check` 要 Pillow 或 fontTools，用 `python-tools-python` 執行）、同一份官方腳本快取與同一條 `npx hyperframes@latest` 渲染路線（Node.js 22 以上）。輸出的資料夾結構與 `DELIVERY.md` 契約相同。
-- Codex adapter：sandbox 要能連 github.com、registry.npmjs.org、cdn.jsdelivr.net、Google Fonts（B 模式）、commons.wikimedia.org（照片），並能寫入影片資料夾、`~/.npm`、`~/.cache/hyperframes`、`~/.local/share/agent-tools/`。抽查畫面用內建看圖工具；生圖用原生 image 工具（`image-generator`）；逐格製作有 subagent 功能時派工，沒有就依序做。
-- Claude adapter：用 Bash 跑腳本，渲染與旁白產生放背景執行。抽查畫面用 Read 開 PNG／JPG；查證用 WebSearch／WebFetch；逐格製作用 Agent 工具派 sub-agent（使用者同意 token 用量後）。生圖走 `image-generator`；要用 `codex_images.py` 時先說會用到 Codex 額度。
-- AntiGravity adapter：用終端機工具跑腳本與渲染；抽查畫面用它的看圖或瀏覽器能力；生圖用它的原生圖像工具（`image-generator`）；平行 Agent 可用時逐格派工，否則依序做。
+- Codex adapter：sandbox 要能連 github.com、api.github.com（`hf_official.py fetch` 找官方最後可用版）、registry.npmjs.org、cdn.jsdelivr.net、Google Fonts（B 模式）、commons.wikimedia.org（照片），並能寫入影片資料夾、`~/.npm`、`~/.cache/hyperframes`、`~/.local/share/agent-tools/` 與系統暫存資料夾（單格預覽）。抽查畫面用內建看圖工具；生圖用原生 image 工具（`image-generator`）；逐格製作有 subagent 功能時派工，沒有就依序做；中斷的 subagent 能續接就續接，不能就只重派沒做完的格。
+- Claude adapter：用 Bash 跑腳本，渲染與旁白產生放背景執行。抽查畫面用 Read 開 PNG／JPG；查證用 WebSearch／WebFetch；逐格製作用 Agent 工具派 sub-agent（使用者同意 token 用量後），worker 撞到用量上限時用 SendMessage 接續同一個 agent。生圖走 `image-generator`；要用 `codex_images.py` 時先說會用到 Codex 額度。
+- AntiGravity adapter：用終端機工具跑腳本與渲染；抽查畫面用它的看圖或瀏覽器能力；生圖用它的原生圖像工具（`image-generator`）；平行 Agent 可用時逐格派工，否則依序做；中斷的 Agent 只重派沒做完的格。
 - Fallback：Agent 不能看圖時，`DELIVERY.md` 必須寫「抽查畫面未經目視」，並請使用者開 contact sheet。沒有 shell 時，把 workflow 文件裡的指令交給使用者在終端機執行。AI 影片沒有可用的生成器時，用 `ai_video.py prompt` 產出提示詞與首幀，請使用者在別處生成後放回 `clip.mp4`。
 - 驗證：三條路徑都要產出 `check_render.py` 的 `render_check.json` 與看過的 contact sheet；A 另有 `audio_meta.json` 與 `theme.json`，B 另有 `lyrics_timeline.py check` 的結果。
 
 ## 檔案
 
-- 共用：`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度）、`preview_frames.py`（不渲染、不上傳，抓任意時間點）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
-- A 模式：`hf_official.py`（官方腳本快取與開專案）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`patch_captions.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`。
+- 共用：`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
+- A 模式：`hf_official.py`（官方腳本快取與開專案）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`patch_captions.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG）。
 - B 模式：`audio_probe.py`、`lyrics_timeline.py`、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
 - `references/`：兩種模式的流程、品味規則、審查循環、媒體層、旁白、硬體、踩坑紀錄、填空範本，以及第三方授權 [references/third-party-licenses.md](references/third-party-licenses.md)。
 - `references/local-examples/`：只在作者的 skills 主版本裡，不隨 LazyPack 發布。想看一支完整的 B 模式片實際怎麼做時，先讀它的 `INDEX.md`；資料夾不存在就略過。
@@ -943,41 +959,95 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_conte
 
 > Template (adapted from mathruffian-dot/claude-motion-explainer, MIT) — copy to `<project>/.hyperframes/frame-packets/_dispatch_context.md` and fill every `<…>`.
 > Each worker reads, in order: `_role.md` → this file → its own packet → `frame.md` → shared assets.
+> **Where this file and `_role.md` disagree, this file wins** — see "Overrides" at the end.
 
 - `PROJECT_DIR`: `<absolute project path>`
-- Canvas: **<1920×1080>** (<16:9>). Display sizes in `cqw` per `frame.md`.
+- Canvas: **<1920×1080>** (<16:9>). Display sizes in `cqw` per `frame.md` (1cqw = <19.2> px).
 - Confirmed sketch on disk: **<no / yes>**.
-- Captions: **enabled** — a root caption track owns the bottom 17%. Keep every element at **y ≤ <896> px** (0.83 × height). Never render the narration sentence as on-screen text.
-- Read `frame.md` (palette, type, and its **Traditional Chinese override** section — follow it exactly).
-- Write ONLY your own `compositions/frames/NN-*.html` (the `src` in your packet). Do not edit STORYBOARD.md, frame.md, index.html, or other frames. Do not render.
-- Never run `hyperframes snapshot`, `hyperframes skills update` or `hyperframes init`. To look at your frame, ask the orchestrator, or run the skill's `scripts/preview_frames.py <PROJECT_DIR> --at <seconds>` (local, no upload). Prefix any `npx hyperframes` command with `HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1`.
+- Captions: **enabled** — a root caption track owns the bottom 17%. **Keep-out:** every element stays at **y ≤ <896> px** (0.83 × height; `_role.md`'s "≈ 900" is the same rule rounded). The bottom hairline sits at **y = <880> px**, inside that limit; content may touch the hairline but never cross the keep-out. Never render the narration sentence as on-screen text.
+- Read `frame.md` (palette, type, and its **Traditional Chinese override** section at the end — follow it exactly; it overrides the preset rules above it).
+- Write ONLY your own `compositions/frames/NN-*.html` (the `src` in your packet). Do not edit STORYBOARD.md, frame.md, index.html, theme.json or other frames. Do not render.
+- **Look at your own frame before you finish** (`_role.md` says you cannot; here you can):
+  `python3 <skill>/scripts/preview_frames.py <PROJECT_DIR> --frame <frame_id> --at <times> --out <PROJECT_DIR>/../checks/preview/<frame_id>`
+  It mounts only your frame in a temporary project (index.html untouched, other workers unaffected), re-colors it with `theme.json` the way the final film will look, and draws the caption keep-out as a dashed line. `--at` is frame-local seconds: take 0.3 s plus the end of each Scene. Open every PNG; fix and re-run until nothing is wrong. On an 8 GB machine run one preview at a time (Chrome start can time out while another one runs).
+- Never run `hyperframes snapshot`, `render`, `skills update` or `init` yourself. Prefix any `npx hyperframes` command with `HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1`.
 
 ## Video direction (paste STORYBOARD.md's `## Video direction` block here verbatim)
 
 <…>
 
+## Color rules (how the orchestrator's theme.py re-colors your frame)
+
+- Author in the `frame.md` palette: ink `<#1F2BE0>` for text, line art and anything that must end up in the main color; paper `<#F0EBDE>` only for things that must end up as the **background**. theme.py maps ink → main color, paper → background, ink-soft → a muted main color, and the grid's `rgba(<31,43,224>,α)` → main color at the same α.
+- **Anything that should glow or read as bright (a sun, a lamp, a highlight) is filled with ink, not paper** — paper turns into the dark background and the object becomes a black disc.
+- Never write `#fff` / `#FFF` (theme.py turns it into the background) or the keywords `white` / `black` for content.
+- Any other hex code is left exactly as written. Use that only for colors that are the content itself (`<e.g. the light colours of a spectrum: …>`); list them here so every frame uses the same values: `<none / list>`.
+- The accent is applied by class: give the element that carries the answer / key number / conclusion one of `accent-block` (accent background + background-colored text), `accent-fill` (accent background), `accent-text` (accent text and SVG fill) or `accent-stroke` (accent SVG line), still drawn in ink. Do not use the accent color yourself.
+
 ## Shared assets (mandatory where they appear)
 
-`<assets/shared/<name>.svg>` is the ONE `<car / character / instrument>`. Copy its paths **verbatim** into an inline `<svg>` (inline so you can animate parts); scale the whole group uniformly — never redraw or reshape it. Part ids and fixed coordinates: `<list ids, anchor points, which parts appear in which frames>`. (Example: `templates/shared-asset.example.svg`.)
+`<assets/shared/<name>.svg>` is the ONE `<car / character / instrument>`. Copy its paths **verbatim** into an inline `<svg>` (inline so you can animate parts). Part ids and fixed coordinates: `<list ids, anchor points, which parts appear in which frames>`. (Example: `assets/explainer/shared-asset.example.svg`.)
+
+- **Rigid parts** (`<ids>`): scale the whole group uniformly — never redraw or reshape them.
+- **Linear parts** (`<ids, e.g. a ray, an axis, the road line — or "none">`): may be lengthened along their own direction to the length the frame needs; keep the end shapes (arrow heads) verbatim and uniformly scaled, and use stroke width `<n>` px on screen.
+- Put the position on an outer `<g transform="translate(x,y)">` and animate an inner `<g>` (GSAP replaces a `transform` it tweens).
 
 ## Continuity between adjacent frames
 
-`<e.g. "frame 08 starts on frame 07's final g-scale: 0 g at x=160, 400 px per g, axis top y=575, cells 34×56 on a 40 px pitch">` — the orchestrator relays exact geometry from whichever worker finishes first.
+`<e.g. "frame 08 starts on frame 07's final g-scale: 0 g at x=160, 400 px per g, axis top y=575, cells 34×56 on a 40 px pitch">` — the orchestrator relays exact geometry from whichever worker finishes first. You may open a neighbor's file **read-only** only when this section names it.
+
+- Frames overlap for the **0.5 s crossfade**. A frame that starts on the previous frame's final picture must **hold that picture still for its first 0.5 s** and only then move or reveal; moving during the crossfade shows both positions at once (a ghost).
 
 ## Timing and motion rules (from `motion-design` — these numbers are the defaults)
 
+- Load GSAP inside your `<template>` with exactly these two tags (the version `index.html` uses; the hashes were checked against the CDN files):
+  `<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js" integrity="sha384-sG0Hv1tP1lZCk9KQmrIbY/XNwi+OY84GQqhMscbnsoBFqAz8KNCil1kvfL3Hbbk2" crossorigin="anonymous"></script>`
+  `<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/CustomEase.min.js" integrity="sha384-Sjkr6w0fFKkxtEQY7MVGUGYK7lNjV5adCOLTzv8eBXdW2xDCLMNz5mo+iXchMXTh" crossorigin="anonymous"></script>`
+  Then `gsap.registerPlugin(CustomEase)` before creating the eases.
 - Register one paused GSAP timeline on `window.__timelines["<your composition id>"]`; every tween has an explicit position taken from your shot list's Scene start times (frame-relative seconds). Prefer `fromTo()`.
 - Style the composition root with **`#root` only** — never `#root[data-composition-id="…"]` (the attribute no longer matches after mounting; every variable on it silently disappears).
-- Eases: CustomEase (`gsap@3.14.2/dist/CustomEase.min.js`) `enter` = `0.16,1,0.3,1`, `exit` = `0.6,0,0.9,0.35`, `move` = `0.65,0,0.35,1`; built-in fallbacks `expo.out` / `power3.in` / `power2.inOut` / `back.out(1.4)`; continuous rotation/flow `none`.
+- Eases: CustomEase `enter` = `0.16,1,0.3,1`, `exit` = `0.6,0,0.9,0.35`, `move` = `0.65,0,0.35,1`; built-in fallbacks `expo.out` / `power3.in` / `power2.inOut` / `back.out(1.4)`; continuous rotation/flow `none`.
 - Staggers: Chinese per-character ~0.045 s, per phrase ~0.09 s, list items ~0.2 s, dots/arrows ~0.06 s.
 - Mask reveal ≈ 0.8 s: `overflow:hidden` wrapper with `data-layout-allow-overflow`, inner starts at **`yPercent: 135, rotation: 3`** (100 leaks a glyph corner when rotated). CJK line boxes `line-height` 1.15–1.25.
 - A bar that grows alongside a counter: place each cell at the **inverse of the counter's ease** (power2.out → `1 - Math.sqrt(1 - y)`), never a stagger with its own ease.
 - Exits ≈ half the entrance. Reading holds: a short phrase holds ≥ 1 s after it settles.
+- **Final hold:** the last ≥ 1 s has no new reveals and no layout movement. A slow ambient drift (≤ ~6 px over the hold) or a wave's phase drift may continue — that is not a violation.
 - Deterministic only: no `Math.random()` (seeded function instead), no `Date`, no timers, no CSS transitions/keyframes. Continuous motion = a linear tween across the frame on the same timeline.
-- Fonts: only files in `assets/fonts/` (`@font-face` for each family you name; no Google Fonts `@import`). Latin face first, CJK face second in every stack; the CJK face is `GenSekiGothic` → `assets/fonts/GenSekiGothic2TW-B.otf` unless `_dispatch_context` names another staged file. The orchestrator's `theme.py` later sets one face for all text.
-- Colors: author in the `frame.md` palette; the orchestrator re-colors to the user's three-color theme afterwards. Give the elements that carry the answer / key number / chapter card one of the classes `accent-block` (accent background + bg text), `accent-fill` (accent background), `accent-text` (accent text) or `accent-stroke` (accent SVG line) — still drawn in the source palette; `theme.py` turns them into the accent.
+- `tl.set(..., 0)` never fires in the seek-driven render: set initial states with `gsap.set()` at build time or a `fromTo` at position 0; move any "switch at 0 s" to ≥ 0.05 s.
+- Fonts: only files in `assets/fonts/` (`@font-face` for each family you name; no Google Fonts `@import`). From `compositions/frames/` the path is `../../assets/fonts/<file>`. Latin face first, CJK face second in every stack; the CJK face is `GenSekiGothic` → `GenSekiGothic2TW-B.otf`. The orchestrator's `theme.py` later sets that one face for all text, so a symbol it lacks renders wrong: check unusual symbols (₂, ⁴, µ…) with `python-tools-python <skill>/scripts/subset_fonts.py --project <PROJECT_DIR> --check` and write e.g. N₂ as `N` + a smaller `2`. Files present: `<list>`.
 - Bottom hairline at **y = <880> px**, top at **<3cqw>** — same in every frame. Name them `<frame-id>-hair-top` / `<frame-id>-hair-bottom` (id or class) and position them with `top:` in a rule selected by that name, so `unify_frames.py` can align them.
+
+## Overrides of `_role.md` and the inlined recipes
+
+`_role.md` is the official, workflow-agnostic contract; these points are settled for this skill:
+
+1. **Preview** — you may and must run `preview_frames.py --frame` (above). It is the only CLI you run.
+2. **Ids** — keep the `<frame_id>-` prefix on every authored id. Because frame ids start with a digit, select them with `[id="…"]` / `[class~="…"]` in CSS and `document.getElementById()` (or the element itself) in JS; never pass `"#03-…"` strings to GSAP or `querySelector`. lint then reports `id_requires_css_escape` / `id_override_reduced_specificity` for every id — expected, not your error.
+3. **Hero within 0.5 s** — means the frame is never empty: at t ≤ 0.5 s its ground and anchor element (the shared subject, the axis, the previous frame's final picture) are visible. The focal element itself reveals on its narration clause, even when that is the 2nd or 3rd clause. Only the film's very first frame must show the topic at t = 0 (it is the thumbnail).
+4. **What you may read** — your packet, `frame.md`, this file, the shared asset files named above, the list of `assets/fonts/`, and a neighbor frame read-only when Continuity names it. Nothing else.
+5. **Rule recipes** — an inlined recipe gives the mechanics of a motion, not the frame's end state. When your Scene lines or `roles` need the element to stay (evidence arrows, a result), keep the recipe's entrance and skip its fade-out. When the Scene lines have more phases than the blueprint or recipe, the Scene lines win.
+6. **Keep-out** — the number in this file (y ≤ <896>) is the limit; the hairline at <880> is a drawn line, not a second limit.
+7. **Sidecars / report** — in your final message list every element that should take the accent (id or class and which mode), any geometry the next frame must continue from, and anything you could not resolve.
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_DISPATCH_CONTEXT_MD_20B2907B38
+
+# code-animation-video/assets/explainer/frame-override.zh-TW.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/frame-override.zh-TW.md")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/frame-override.zh-TW.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_FRAME_OVERRIDE_ZH_TW_MD_3A67613594'
+
+## Traditional Chinese override (this project — follow exactly; overrides anything above)
+
+> Appended to `frame.md` by the orchestrator (template: code-animation-video `assets/explainer/frame-override.zh-TW.md`). Fill every `<…>`; delete a line only when the preset above has no such rule.
+
+- **Language:** all on-screen text is Traditional Chinese (zh-TW), full-width punctuation. Never Simplified glyphs. Any CJK pairing the preset names (e.g. Noto Serif SC / Noto Sans SC / a Japanese face) does NOT apply.
+- **CJK face:** `GenSekiGothic` → `assets/fonts/GenSekiGothic2TW-B.otf` (weight 700); from `compositions/frames/` declare it as `url("../../assets/fonts/GenSekiGothic2TW-B.otf")`. Every font stack: the preset's Latin face first, `"GenSekiGothic"` second. `theme.py` later sets GenSekiGothic Bold for all text, so design for a bold gothic CJK look, not a light serif.
+- **Type sizes:** display CJK 96–120 px at 1920 wide (≈ 5–6.25cqw), ≤ ~12 characters per line, letter-spacing 0 to 0.02em (no negative tracking for CJK), line-height 1.15–1.25. Labels never below **32 px**; no reading text below 28 px (`hyperframes check` floor). A preset's smaller chrome size (page numbers, tags) is raised to these floors or dropped.
+- **Shapes:** a preset rule against circles, curves or rounded shapes applies to its cards, frames and bars only. Science and diagram subjects keep their real shape: `<the sun, molecules, planets, wheels, an eye…>`.
+- **Colors:** author in the preset palette below; the orchestrator re-colors to the three-color theme (background / main / accent). The preset's "strictly two colors / no accent / no second hue" becomes: three theme colors, plus the content colors listed in `_dispatch_context.md` when color is the subject itself (`<none / e.g. a light spectrum>`). Gradients only where they are content (a spectrum, a glow that explains something), never as decoration.
+- **Persistent chrome:** only the top and bottom hairlines (top `<3cqw>`, bottom y = `<880>` px) and the grid. `<Drop / keep>` the preset's page number and meta labels; if kept they follow the 32 px floor.
+- **Palette during authoring:** paper `<#F0EBDE>` / `<#E6E0CE>`, ink `<#1F2BE0>`, ink-soft `<#5560E5>`. Do not invent other hex codes except the content colors above. Bright or glowing objects are filled with ink (paper becomes the dark background).
+- **One focal point per frame.** Everything else waits until the narration reaches it.
+- **Caption band:** the bottom 17% (y > `<896>` px) belongs to the captions; keep every element above it.
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_FRAME_OVERRIDE_ZH_TW_MD_3A67613594
 
 # code-animation-video/assets/explainer/gen_prompts.example.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/gen_prompts.example.json")"
@@ -1122,7 +1192,9 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/shared-asset.example.svg" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_SHARED_ASSET_EXAMPLE_SVG_6F4FF4A843'
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" width="1000" height="300" fill="none" stroke="#1F2BE0" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
   <!-- Shared invented supercar side view (示意圖). No logo. ViewBox 0 0 1000 300; road line at y=262.
-       Copy these paths verbatim into every frame that shows the car; scale the whole <g> uniformly. -->
+       Copy these paths verbatim into every frame that shows the car; scale the whole <g> uniformly.
+       Rigid parts: #car, #car-cutaway (never reshape). Linear part: #road may be lengthened along x.
+       List both kinds in _dispatch_context.md "Shared assets". -->
   <g id="car">
     <!-- body: low wedge, rear at left, nose at right -->
     <path id="car-body" d="M 60 222 L 60 168 C 60 152 76 142 104 140 L 360 132 C 410 104 460 98 520 98 C 580 98 620 110 668 134 L 898 176 C 934 184 950 198 950 210 L 946 222 L 834 222 A 54 54 0 1 0 726 222 L 284 222 A 54 54 0 1 0 176 222 Z"/>
@@ -1965,7 +2037,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 ## 流程
 
 20. **片長會超出**：旁白 9 句實際 105 秒，需求 90 秒。寫稿時用每秒 4–4.5 個中文字估。
-21. **lint 對開頭是數字的 id 報幾百個警告**（`id_requires_css_escape` 等）：官方要求 id 以 frame_id 開頭，屬寫法建議，不影響輸出。CSS 用 `[id="…"]`，JS 用 `getElementById`。
+21. **lint 對開頭是數字的 id 報幾百個警告**（`id_requires_css_escape` 等）：官方要求 id 以 frame_id 開頭，屬寫法建議，不影響輸出。CSS 用 `[id="…"]`，JS 用 `getElementById`；GSAP 也不要傳 `"#03-…"` 字串，直接傳元素。
 22. **預設配色可能整支片只有一個顏色**（例如 cobalt-grid 只有藍）：一開始就定好三色，用 `theme.py` 套用。
 23. **中文字型很大，最後要瘦身**：`subset_fonts.py` 一定放在最後，改過任何文字之後要重跑。
 
@@ -2009,6 +2081,18 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 48. **斜放的方塊**（例如斜邊上的正方形）：讓整個 HTML 方塊旋轉，動畫只動它裡面的子元素。直接對旋轉過的容器做 GSAP 動畫，會把 `rotate` 蓋掉。
 49. **`h3_runner.py` 只用 ComfyUI 官方模板的模型檔，全部走 HTTP API**：圖片用 `/upload/image` 上傳、影片用 `/view` 下載，所以 ComfyUI 可以在別台電腦。上游第一版寫死了本機路徑與非官方模型檔，公開版才改掉。開工前先 `--check`，缺什麼一次列出來。
 50. **H3 快速模式約快 4 倍，但細節出現得比較晚**：上游同一個 spec（5 秒、1344×768、seed 2026）快速版 76 秒、20 步 297 秒；動作一樣，但快速版的輪子到落地前才「長出來」，20 步版在半空中就有。先用快速版確認動作和時間點，定稿再跑 20 步。
+
+## 全新 Agent 驗收（2026-10-23，「為什麼天空是藍色的」51 秒、6 格）
+
+一個沒看過本 skill 製作過程的 Agent 只拿 skill 從零做一支片，6 個平行 worker 合計回報 60 多條看不懂的地方。下面是實際踩到、0.4.1 才補上的。
+
+51. **平行 worker 看不到自己的畫面**：`preview_frames.py` 原本只能預覽組裝好的整支片，worker 那一格還沒接進 `index.html`，6 個都只做靜態檢查，兩個視覺錯誤（下面第 52、53 條）到第一次 draft 才發現。現在用 `preview_frames.py --frame <id>`：只掛那一格、照 `theme.json` 套色、畫出字幕帶，不碰 `index.html`，平行的 worker 可以同時用。
+52. **用紙色填的亮物體套色後變黑**：太陽圓盤填 paper，`theme.py` 把 paper 換成背景色，加上紅色光暈看起來像日蝕。會發光、要看起來亮的東西用 ink 填。單格預覽會套色，這種錯在做那一格時就看得到。
+53. **轉場時相鄰兩格疊在一起**：交叉淡化 0.5 秒，兩格同時在畫面上。「接續上一格畫面」的那一格一開始就移動，就會出現兩個位置的殘影（驗收第一輪 draft 23.00 秒）。接續的那一格前 0.5 秒保持靜止，之後才動。
+54. **源石黑體沒有下標「₂」（U+2082）**：`theme.py` 把所有字換成源石黑體，缺字會變成別的字型或方框。畫面用到特殊符號（₂、⁴、µ…）先跑 `subset_fonts.py --check`，它列出字型沒有的字；N₂ 改寫成「N」加一個小一號的「2」（那個「2」也要 28 px 以上，否則 `check` 報 `text_below_floor`）。
+55. **顏色本身就是內容**（例如「天空為什麼是藍的」）：三色規則與照片一律雙色會抹掉重點。`theme.py` 只換色票裡的色碼，其他色碼原樣保留，所以光的顏色可以直接寫，但要列在 `_dispatch_context.md` 讓每格用同一組值；`#fff` 會被換成背景色，不要用。照片的顏色就是證據時用 `keep`，在 `DELIVERY.md` 寫理由。
+56. **派工說明和官方 `_role.md` 互相衝突**：主角 0.5 秒內出現、最後 1 秒靜止、只能讀 `frame.md`、共用 SVG 只能等比縮放、字幕帶 900／880／896 三個數字、規則配方要粒子消失。派工範本最後的〈Overrides〉逐條講定，preset 的衝突用 `frame-override.zh-TW.md` 覆寫。
+57. **官方退役了 faceless-explainer**：HyperFrames 上游 2026-10-21（`6882293`）移除了 A 模式靠的工作流 skill。舊版 `hf_official.py fetch` 會抓到沒有它的版本並蓋掉能用的快取；現在會先驗證，缺了就改用最後一個還有它的 commit。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57
 
 # code-animation-video/references/explainer-workflow.md
@@ -2081,23 +2165,24 @@ python3 "$SKILL/hf_official.py" fetch      # 第一次或想更新官方腳本�
 
 - `hw_check.py` 給的建議（render worker 數、sub-agent 分批、AI 影片走哪條路）照實告訴使用者，那是推估不是跑分。8 GB 記憶體用 `--workers 1`。
 - **不要**跑 `hyperframes skills update`，也不要讓 `init` 在沒有 `HYPERFRAMES_SKIP_SKILLS=1` 時執行：它會寫進每個 Agent 的全域 skills 目錄（見 [pitfalls.md](pitfalls.md)）。官方腳本一律從 `hf_official.py` 的快取用。
-- `TOOL_EVALUATION.md` 的常見判斷（只是起點，理由要寫這支片自己的）：
+- **官方已退役 faceless-explainer**：HyperFrames 上游 2026-10-21（commit `6882293`）把 `faceless-explainer`、`hyperframes-animation`、`hyperframes-creative` 這幾個工作流 skill 移除了。`hf_official.py fetch` 抓到的版本沒有它時，會自動改用最後一個還有它的 commit（實測 `207c8a4`），舊快取在新版驗證通過前不會被換掉。HyperFrames CLI 仍用 `@latest`。要重現某支片當時的腳本，用 `fetch --ref <commit>`；每次更新都會印出 GitHub 比較連結。
+- `TOOL_EVALUATION.md` 用 `video-tool-evaluation` 的五欄表格：`| route_id | tool_or_route | status | project_reason | boundary_and_fallback |`，共用 catalog 的每一個 route 都要有一列。**route_id 寫純文字，不加反引號**（加了 validator 會把 62 個 route 全部判成缺漏，而且不會提示原因）；`project_reason` 與 `boundary_and_fallback` 都要 12 個字以上，寫這支片自己的理由。下表是 A 模式常見的判斷，只是起點：
 
-| route | 常見狀態 | 要寫清楚的事 |
+| route | 常見狀態 | 理由要寫到的事（照這支片改寫，不要照抄） |
 | :-- | :-- | :-- |
-| `route-code-animation` | selected | 本 skill，A 模式 |
-| `compose-hyperframes`、`motion-gsap` | selected | 記錄 `hyperframes --version` 與官方腳本 commit |
-| `voice-male-route` 或 `voice-female-route` | 依使用者回答 selected | 另一個標 not-needed；`voice-edge-*`、`voice-elevenlabs-anna`、`voice-macos-say` 依路線標 selected／fallback |
-| `voice-offline` | 機密文字時 selected | 走 `--engine say` |
-| `stt-*` | 通常 not-needed | 旁白原稿已知，用 `voice_meta.py` 的停頓偵測對時間，不用聽寫 |
-| `caption-hyperframes-dynamic` | selected | 官方 `captions.mjs` 的逐子句高亮 |
-| `caption-srt` | selected | `meta_srt.py` 由 `audio_meta.json` 產生 |
-| `asset-image-generator` | 有生成圖時 selected | 用 `image-generator` 或 `codex_images.py`，畫面標 AI 生成 |
-| `asset-wikimedia-commons` | 有照片證據卡時 selected | `find_images.py` 只收公有領域、CC0、CC BY、CC BY-SA；作者、授權、來源寫進 `CREDITS.md` 並上畫面；CC BY-SA 裁切或套色後仍是 CC BY-SA |
-| `gen-minimax-h3-cloud`、`gen-colab-ai-film` | 有 AI 影片時其一 selected | 先估價取得同意；Colab 要使用者登入 |
-| `verify-hyperframes`、`verify-ffprobe` | selected | `hyperframes check`＋`check_render.py --loudness` |
-| `exclude-hyperframes-built-in-speech`、`exclude-kokoro` | excluded | 旁白一律走 voice-reply |
-| `exclude-vertical-short` | excluded | 除非使用者指定直式 |
+| route-code-animation | selected | 本 skill 的 A 模式：一句旁白一格、程式畫面配子句揭示 |
+| compose-hyperframes、motion-gsap | selected | 記錄 `hyperframes --version` 與官方腳本 commit，渲染 log 也要有版本 |
+| voice-male-route 或 voice-female-route | 依使用者回答 selected | 另一個標 not-needed；voice-edge-*、voice-elevenlabs-anna、voice-macos-say 依路線標 selected／fallback |
+| voice-offline | 機密文字時 selected | 文字不能上傳時走 `--engine say`，只用本機聲音 |
+| stt-* | 通常 not-needed | 旁白原稿已知，用 `voice_meta.py` 的停頓偵測對時間，不用聽寫 |
+| caption-hyperframes-dynamic | selected | 官方 `captions.mjs` 的逐子句高亮，字型由 `patch_captions.py` 補 |
+| caption-srt | selected | `meta_srt.py` 由 `audio_meta.json` 產生，時間與畫面字幕相同 |
+| asset-image-generator | 有生成圖時 selected | 用 `image-generator` 或 `codex_images.py`，畫面標 AI 生成示意圖 |
+| asset-wikimedia-commons | 有照片證據卡時 selected | `find_images.py` 只收公有領域、CC0、CC BY、CC BY-SA；作者、授權、來源寫進 `CREDITS.md` 並上畫面；CC BY-SA 裁切或套色後仍是 CC BY-SA |
+| gen-minimax-h3-cloud、gen-colab-ai-film | 有 AI 影片時其一 selected | 先估價、取得使用者同意才生成；Colab 要使用者自己登入 |
+| verify-hyperframes、verify-ffprobe | selected | `hyperframes check`＋`check_render.py --loudness`，抽查畫面逐張看 |
+| exclude-hyperframes-built-in-speech、exclude-kokoro | excluded | 旁白一律走共用 voice-reply 路線，不用內建語音 |
+| exclude-vertical-short | excluded | 使用者沒有指定直式，不自動裁成 9:16 |
 
 ```bash
 python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py" "$V/planning/TOOL_EVALUATION.md"
@@ -2130,7 +2215,7 @@ python3 "$SKILL/hf_official.py" new "$P"           # init（不碰 skills）並�
 
 2. **`capture/extracted/`**：沒有網站可抓，手寫兩個檔：`visible-text.txt`（使用者給的全文或主題，原樣）與 `tokens.json`（`{"title": "", "description": "", "colors": [], "fonts": []}`，使用者沒給品牌色就留空）。
 3. **選 preset**：`node "$FE/scripts/build-frame.mjs" --preset <名稱> --hyperframes "$P"`。優先選線稿清楚的（例如 `cobalt-grid`），它只是來源配色，最後會被三色換掉。preset 清單在 `$FE/../hyperframes-creative/frame-presets/`。
-4. **`frame.md` 加繁體中文覆寫**：在檔尾加一節，寫明 CJK 字型 `GenSekiGothic`（`assets/fonts/GenSekiGothic2TW-B.otf`）、每個字型堆疊 Latin 在前 CJK 在後、展示字 96–120 px、一行約 12 字、字距 0–0.02em、行高 1.15–1.25、投影最小 32 px、每格一個焦點（依 [motion-design.md](motion-design.md) 第 5 節）。
+4. **`frame.md` 加繁體中文覆寫**：把 `assets/explainer/frame-override.zh-TW.md` 接在 `frame.md` 檔尾，填好每個 `<…>`。它逐項覆寫 preset 和 A 模式衝突的規則：簡體或日文 CJK 字型、字級下限（標籤 32 px、閱讀文字 28 px）、「不准圓形」只管卡片與長條、「嚴格兩色」改成三色加內容色、漸層只給內容、常駐元素只留髮絲線（依 [motion-design.md](motion-design.md) 第 5 節）。先讀一遍 preset 的 `frame.md`，還有別的衝突就加一行。
 5. **字型**：`python3 "$SKILL/fetch_fonts.py" "$P"`。它印出源石黑體的 release 與自算 SHA-256（官方沒公布雜湊），抄進 `ASSETS.md`。要 Noto Sans／Serif TC 時加 `--noto`。
 6. **`theme.json`**：從 `assets/explainer/theme.example.json` 複製，填三色；`source` 保留 preset 的原色（`cobalt-grid` 的值範本裡已經有），`caption` 指向已經放好的字型檔，`accents` 等每格做完再填（每個欄位的意思見 [theme-json.md](theme-json.md)）。**要在 `patch_captions.py` 之前寫好**：沒有 `theme.json` 時它會宣告不存在的 `NotoSansTC-VF.ttf`。
 
@@ -2184,17 +2269,21 @@ node "$FE/scripts/frame-packets.mjs" --project "$P" --storyboard "$P/STORYBOARD.
 cp "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_context.md" "$P/.hyperframes/frame-packets/_dispatch_context.md"
 ```
 
-- 填好 `_dispatch_context.md` 的每個 `<…>`：專案路徑、畫布、字幕帶上限（1080 高時 y ≤ 896）、`## Video direction` 原文、共用素材、相鄰格要接的幾何。
-- 每格的工作者依序讀：`_role.md` → `_dispatch_context.md` → 自己的工作包 → `frame.md` → 共用素材，只寫自己的 `src` 檔。規則重點（全文在 `_role.md`）：
-  - 整個檔案只有一個 `<template>…</template>`，GSAP 的 `<script>`（附 SRI）、所有 `<style>`、`<script>` 都在裡面。
+- 填好 `_dispatch_context.md` 的每個 `<…>`：專案路徑、畫布、字幕帶上限（1080 高時 y ≤ 896；髮絲線 880 是畫出來的線，不是第二個上限）、`## Video direction` 原文、內容色、共用素材（哪些部件不能變形、哪些線段可以延長）、相鄰格要接的幾何。範本最後的〈Overrides〉一節把官方 `_role.md` 和本 skill 衝突的地方逐條講定（自己預覽、id 寫法、0.5 秒主角、可讀檔案、規則配方、字幕帶），不要刪。
+- `theme.json` 在派工前就要寫好（至少三色與 `source`）：worker 的單格預覽靠它套色。
+- 每格的工作者依序讀：`_role.md` → `_dispatch_context.md` → 自己的工作包 → `frame.md` → 共用素材，只寫自己的 `src` 檔。規則重點（全文在 `_role.md`，衝突時以 `_dispatch_context.md` 為準）：
+  - 整個檔案只有一個 `<template>…</template>`，GSAP 與 CustomEase 的 `<script>`（照派工範本那兩行，附 SRI）、所有 `<style>`、`<script>` 都在裡面。
   - 根元素 `<div id="root" data-composition-id="<frame_id>" data-width data-height>`，**只用 `#root` 選擇器**給根樣式。
   - 滿版背景（底色、網格）放在一個全長的 `class="clip"` 元素上，不要畫在 `#root`。
   - 一條 paused 時間軸，註冊在 `window.__timelines["<frame_id>"]`；id 都以 `<frame_id>-` 開頭（CSS 用 `[id="…"]` 或在 JS 用 `getElementById`）。
   - 每個 Scene 是時間軸上的一段，跟著子句時間揭示；只有最後一格可以有退場。
-  - 主角在 0.5 秒內看得到；全片第一格的第 0 格就是縮圖，不能空白。
+  - 0.5 秒內畫面不能是空的（底、共用主角或上一格的最後畫面在場）；焦點本身照子句揭示。全片第一格的第 0 格就是縮圖，要看得到主題。
+  - 接續上一格畫面的格，前 0.5 秒（交叉淡化）保持靜止再開始動，否則兩格疊出殘影。
+  - **做完先預覽自己的格**：`preview_frames.py <專案> --frame <frame_id> --at <各 Scene 結束時間>`，用 `theme.json` 套色、畫出字幕帶，逐張看過才交。
   - 用到的每個字型在檔內都有 `@font-face`，只用 `assets/fonts/` 裡真的有的檔。
   - 套色前用 preset 的原色寫（例如 `cobalt-grid` 的 `#1F2BE0`、`#F0EBDE`），要拿強調色的元素給固定 id，之後寫進 `theme.json` 的 `accents`（`text` 會同時設 `color` 與 SVG `fill`）。
 - **誰來做**：4 格以下由主 Agent 依序做。更多格時，先告訴使用者每格約十幾到二十幾萬 token，同意後才平行派（記憶體 16 GB 以下每批 3 格）；三個 Agent 的派工方式見 SKILL.md〈三 Agent adapter〉。先做完的格把精確幾何轉給相鄰格。
+- **撞到用量上限**（Claude 回 `You've hit your session limit`／HTTP 429）：等額度恢復後**接續原本的 worker**（Claude 用 SendMessage 傳給同一個 agent，它從中斷處繼續），不要重新派工，否則已做的部分會重做。沒有續接功能的 Agent，先讀它已寫出的檔案，只把沒做完的部分重新派出。驗收實測：一批 3 格同時跑，撞上限兩次。
 - 每格回來就把它的 `status` 改成 `animated`，全部回來後：
 
 ```bash
@@ -2223,7 +2312,14 @@ npx --yes hyperframes@latest check .
 - `theme.py` 從「配色前原檔」（`.hyperframes/pre-theme/`）重套，可以一直換顏色。本 skill 的版本會在套過色的檔案留標記：字幕或 index 重新產生後沒有標記，它會自動更新原檔，不必像上游那樣手動刪。`--restore` 回到原色。
 - `theme.py` 之後一定要重跑 `transitions.mjs inject` 與 `place_media.py`：它們改的是套色後的檔案。
 - `transitions.mjs inject` 會把每一格延長：每次 `theme.py` 之後 inject 一次就好；中間沒有跑 `theme.py` 時不要連續 inject 兩次，否則長度會被延長兩次。
-- `lint` 的 `id_requires_css_escape`／`id_override_reduced_specificity` 警告來自以數字開頭的 frame id，屬寫法建議，不影響輸出。`check` 的 `clip_media_fit`（旁白比格短）是因為格長含句後停頓，可以保留。`text_occluded` 把背景 clip 當成遮蓋的 info，放大截圖確認看得到就好。其他錯誤一律修。
+- 可以保留的警告：
+  - `lint` 的 `id_requires_css_escape`／`id_override_reduced_specificity`：以數字開頭的 frame id，屬寫法建議，不影響輸出（每支片約兩百條）。
+  - `check` 的 `clip_media_fit`（旁白比格短）：格長含句後停頓。
+  - `check` 的 `text_occluded`（info）：把背景 clip 當成遮蓋，放大截圖確認看得到就好。
+- 要處理的警告：
+  - `caption_track_kind_missing`：官方組裝的字幕軌少了 `data-track-kind="captions"`，`patch_captions.py` 會補上；還看到它就是 `patch_captions.py` 沒在 `assemble-index.mjs` 之後跑。
+  - `text_below_floor`（28 px 下限）：照片圖說與來源由 `place_media.py` 預設 32／28 px，不會再報。其他字（例如手做的下標「2」）放大到 28 px 以上；真的只是紋理、不是給人讀的字，加 `data-layout-ignore` 並在 `DELIVERY.md` 寫理由。
+- 其他錯誤一律修。
 
 ## 9. 媒體層
 
@@ -2235,7 +2331,7 @@ npx --yes hyperframes@latest check .
 
 ```bash
 cd "$P"
-npx --yes hyperframes@latest render . -q draft --workers <hw_check 建議> -o "$V/renders/draft.mp4" 2>&1 | tee "$V/renders/render_draft.log"
+{ npx --yes hyperframes@latest --version; npx --yes hyperframes@latest render . -q draft --workers <hw_check 建議> -o "$V/renders/draft.mp4"; } 2>&1 | tee "$V/renders/render_draft.log"
 $PY "$SKILL/sheet.py" --video "$V/renders/draft.mp4" --at "$(python3 "$SKILL/review_times.py" --project "$P")" --out "$V/checks/sheets" --name clauses --width 480
 ```
 
@@ -2244,13 +2340,14 @@ $PY "$SKILL/sheet.py" --video "$V/renders/draft.mp4" --at "$(python3 "$SKILL/rev
 
 ```bash
 $PY "$SKILL/subset_fonts.py" --project "$P"          # 最後才瘦身；改過任何字都要重跑
-npx --yes hyperframes@latest render . -q high --fps 30 --workers <建議> -o "$V/01_Final_Output/<影片名>.mp4" 2>&1 | tee "$V/renders/render_high.log"
+{ npx --yes hyperframes@latest --version; npx --yes hyperframes@latest render . -q high --fps 30 --workers <建議> -o "$V/01_Final_Output/<影片名>.mp4"; } 2>&1 | tee "$V/renders/render_high.log"
 python3 "$SKILL/check_render.py" "$V/01_Final_Output/<影片名>.mp4" --loudness --transitions <各格開始時間> --times <要抽查的時間> --out-dir "$V/checks/final"
 ```
 
-- render log 要有 `Inlined CDN script`（GSAP），字型那行是 `Embedded local font file: ...subset...`。log 裡看到 HyperFrames 從 Google Fonts 抓 `EB Garamond`，是它替通用 `serif` 補的決定性字型，渲染時要連網，但不影響套色後的文字。
+- render log 第一行是這次實際用的 HyperFrames 版本（`@latest` 在製作期間可能換版，驗收時一支片從 0.8.170 變成 0.8.188），`DELIVERY.md` 照 high 那份 log 寫。log 要有 `Inlined CDN script`（GSAP），字型那行是 `Embedded local font file: ...subset...`。log 裡看到 HyperFrames 從 Google Fonts 抓 `EB Garamond`，是它替通用 `serif` 補的決定性字型，渲染時要連網，但不影響套色後的文字。
 - 響度不在 −14 ±1 LUFS 時：`python3 "$SKILL/voice_meta.py" --project "$P" --gain-db <目標減實測>`，每句加同樣的增益再過 limiter。它在量停頓之後才加增益，子句時間不變，不必重建字幕；重新渲染 high 再量一次。注意它會從 `assets/voice/raw/` 重做，**用過 `fix_voice.py` 的句子會被蓋回原錄音**：那種情況改成只對修過的檔案手動加增益，或修句之前先調好響度。
-- 實測：17 秒、3 格的片在 Apple Silicon 8 GB 上，draft 約 24 秒、high 約 26 秒（`--workers 1`）。
+- 實測（Apple Silicon 8 GB，`--workers 1`）：17 秒、3 格的片 draft 約 24 秒、high 約 26 秒；51 秒、6 格的片 draft 1 分 12 秒、high 1 分 20 秒。
+- `check_render.py` 的「畫面靜止」：只有小元素在動（例如幾顆 8 px 的點飛出）時，它會改列在 `small_motion_intervals`（INFO，附中間時間點的抽查畫面），不算警告；看一下那張抽查畫面確認真的在動就好。
 
 ## 11. 改了東西之後要重跑什麼
 
@@ -2269,7 +2366,8 @@ python3 "$SKILL/meta_srt.py" --project "$P" --out "$V/01_Final_Output/<影片名
 ```
 
 - SRT 一句子句一條，時間和畫面字幕相同，文字是原稿。
-- `DELIVERY.md` 用 [production-workflow.md](production-workflow.md)〈步驟 7〉的範本，A 模式另外寫：旁白每句的實際引擎與 fallback 原因（`engines.json`）、有沒有經過人耳試聽、資料來源與每個數字是宣稱或估算、照片授權與 AI 生成標示、源石黑體的 release 與 SHA-256、官方腳本 commit、響度量測值、和需求不同的地方（例如片長）、沒做的部分（例如沒有配樂）。
+- `DELIVERY.md` 用 [production-workflow.md](production-workflow.md)〈步驟 7〉的範本，A 模式另外寫：旁白每句的實際引擎與 fallback 原因（`engines.json`）、有沒有經過人耳試聽、資料來源與每個數字是宣稱或估算、照片授權與 AI 生成標示、源石黑體的 release 與 SHA-256、官方腳本 commit、HyperFrames 版本（high 的 render log）、響度量測值、和需求不同的地方（例如片長）、沒做的部分（例如沒有配樂）。
+- 製作跨日或中途停很久時，記下每個階段實際用的本 skill 版本（`SKILL.md` 的 `metadata.version`）與官方腳本 commit：中途改版時，前後段的規則可能不同。
 - `ASSETS.md`：每個素材的檔名、來源（使用者提供／原創程式／生成／Wikimedia）、授權或使用依據、用在哪幾格。
 - 另附一份可以直接貼到影片說明欄的**素材來源清單**：`assets/images/web/CREDITS.md` 每張照片的作者、授權與授權網址（`find_images.py` 已寫好「已裁切、調色」）；每張生成圖與每段 AI 影片用了什麼工具、提示詞存在哪個檔案（`assets/images/gen/codex_prompt.txt`、`assets/videos/gen/<名稱>/prompt.txt`）。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_WORKFLOW_MD_1CD750E596
@@ -2289,6 +2387,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 | :-- | :-- | :-- | :-- | :-- |
 | Intel Ultra 7 270K（24 核）、95 GB、RTX 5090（上游） | 105 秒、9 格解說片 | 約 75–80 秒 | 約 85–90 秒 | `auto` 選了 3 |
 | Apple Silicon、8 核、8 GB（本 skill，2026-10-18） | 17 秒、3 格解說片 | 約 24 秒 | 約 26 秒 | 1 |
+| Apple Silicon、8 核、8 GB（全新 Agent 驗收，2026-10-23） | 51 秒、6 格解說片 | 1 分 12 秒 | 1 分 20 秒 | 1 |
 | Apple M2、8 GB（0.2.0 驗收） | 193 秒 MV（B 模式） | high 的七成左右 | 數分鐘 | 低記憶體模式 |
 
 效能普通的電腦大約照片長等比例變慢。
@@ -2322,7 +2421,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 
 ## 不吃本機硬體，但有其他成本
 
-- **平行派出的逐格 sub-agent**：很耗 token（上游 9 格的片每格約 14–22 萬）。有些工作者會在本機開瀏覽器預覽，同時跑時記憶體會有一陣高峰：16 GB 以下每批 3 格；4 格以下乾脆由主 Agent 依序做。
+- **平行派出的逐格 sub-agent**：很耗 token（上游 9 格的片每格約 14–22 萬；2026-10-23 驗收 6 格每格 21–26 萬、合計約 139 萬）。工作者會用 `preview_frames.py --frame` 在本機開瀏覽器預覽，同時跑時記憶體會有一陣高峰：16 GB 以下每批 3 格，8 GB 時預覽一次一個；4 格以下乾脆由主 Agent 依序做。同時跑幾個 worker 也容易撞到方案的用量上限，處理方式見 [explainer-workflow.md](explainer-workflow.md) §7。
 - **需要網路的部分**：Edge／ElevenLabs 旁白、各格從 CDN 載入 GSAP、`fetch_fonts.py`、`hf_official.py fetch`、Wikimedia 照片、雲端 H3、HyperFrames 為通用 `serif` 從 Google Fonts 補字型。
 
 ## 刻意沒用到的 HyperFrames 選配
@@ -2351,6 +2450,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/media-layers.md" <<'
 
 不適合 AI 影片的：需要精確數字或受力方向的畫面、真實人物、真實品牌產品的外型。
 
+**顏色本身就是證據時**（例如夕陽的紅橘色、光譜），照片用 `keep` 保留原色，不做雙色，並在 `DELIVERY.md` 寫理由。
+
 ## 授權規則（硬性）
 
 - 照片只用**公有領域、CC0、CC BY、CC BY-SA**。`find_images.py` 只查 Wikimedia Commons，會自動擋掉 NC、ND 與其他授權，下載時把作者、授權、網址寫進 `assets/images/web/CREDITS.md`。
@@ -2363,7 +2464,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/media-layers.md" <<'
 ## 照片
 
 ```bash
-python3 "$SKILL/find_images.py" search "<英文關鍵字>" --limit 8
+python3 "$SKILL/find_images.py" search "<英文關鍵字>" --limit 8      # 每筆第一行是完整的 File: 標題，可直接貼給 get；加 --json 給程式讀
 python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$P" --width 1920
 ```
 
@@ -2381,7 +2482,7 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 
 1. **第一格用生成的靜態圖**：先照上一節生成符合主題配色的圖，H3 再從這張圖開始動，影片的風格、配色才和片子一致；同一張圖可以生成好幾段不同動作。
 2. **寫 spec**：`assets/videos/gen/specs/<名稱>.json`（範例 `assets/explainer/video-specs/`）。每段 4–15 秒，`first_frame` 是相對 spec 檔的路徑；主體寫「沒有品牌、沒有文字」；動作寫成一句清楚的事件，加上鏡頭運動與聲音描述。
-3. **產生提示詞**（不花錢）：`python3 "$SKILL/ai_video.py" prompt --project "$P"`，在 `assets/videos/gen/<名稱>/prompt.txt` 寫出 H3 官方的六段格式。
+3. **產生提示詞**（不花錢）：`python3 "$SKILL/ai_video.py" prompt --project "$P"`，在 `assets/videos/gen/<名稱>/prompt.txt` 寫出 H3 官方的六段格式。首幀圖還沒做也可以先跑（只警告），雲端估價也不需要首幀，所以可以先估價、等使用者同意再花生圖額度；真的生成（`--yes` 或自己的 runner）才一定要有首幀。
 4. **生成**，三條路擇一：
    - **雲端（沒有 GPU 也能用）**：`python3 "$SKILL/ai_video.py" run --project "$P" --runner minimax-cloud` 只估價（實測 5 秒 768P 約 US$0.40），把價格給使用者，同意後加 `--yes` 重跑；單段上限 `--max-usd`（預設 2）。它呼叫 `media-asset-kit` 的 `minimax_h3.py`（首幀模式；畫面有人開口時台詞由 H3 自己念，先告知並詢問，解說片的片段預設不讓人物說話），金鑰由使用者本人存，`key-check` 不扣款。第一次 `--yes` 之前 `TOOL_EVALUATION.md` 要已經通過。
    - **Colab**：照 `local-ai-short-film` 的 Colab 模式，把 `prompt.txt` 與首幀送去生成，結果存成 `assets/videos/gen/<名稱>/clip.mp4`。
@@ -2427,6 +2528,7 @@ npx --yes hyperframes@latest lint . && npx --yes hyperframes@latest check .
 ```
 
 - `place_media.py` 的圖說與來源用 `theme.json` 的字型（上游寫死 Hanken Grotesk＋Noto Sans TC，沒放 Noto 時中文會退回系統字型）。
+- 字級：圖說預設 32 px、來源 28 px（投影標籤下限與 `hyperframes check` 的 28 px 下限；0.4.0 以前寫死 21／14 px，CC BY 署名在手機上讀不到）。單張用 `label_px`／`credit_px` 調，整支片在 `media.json` 寫 `"text": {"label_px": 32, "credit_px": 28}`。字變大後來源常會折成兩行；文字會掉進字幕帶時腳本會警告，把 `box` 往上移或改 `"label_side": "right"`。
 - 圖說與來源也有字，`subset_fonts.py` 要在它們之後跑。
 - `check` 可能對來源字樣報 `text_occluded`（info），把背景 clip 當成遮蓋；放大截圖確認看得到就好。
 
@@ -2705,9 +2807,10 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 - **授權**：Breeze TTS 2 是 BreezeBlue 的研究與非商業授權，自己架設產生的聲音也一樣。成片不能用在營利、廣告或公司對外的用途，也不能拿它的產出去訓練其他模型。用途不確定時改用上表的 `voice-reply` 路線。
 - **用了就照實寫**：自行產生的每一句照同樣檔名與格式放進 `assets/voice/raw/NN.wav`（24 kHz 單聲道），之後照常跑 `voice_meta.py`；`DELIVERY.md` 寫明旁白引擎是 Breeze TTS 2 與非商用限制。男聲女聲仍要先問，全片只用一個聲音。
 
-## 實測到的問題（2026-10-18）
+## 實測到的問題（2026-10-18 起）
 
 - **Edge 回 403**：`voice-reply` 自己的 Python 環境裡 edge-tts 是 7.2.8，微軟端已不接受，整組落到 `say`。同一台電腦 python-tools 的 7.3.1 正常。重跑 voice-reply 的安裝器（`install_voice_reply.sh`，會升到最新版）後恢復；voice-reply 的失敗原因現在會附 `edge-tts=<版本>` 與升級指令。
+- **ElevenLabs 免費方案不能用 Anna Su（2026-10-23 驗收）**：API 回 402 `paid_plan_required`，免費方案不能透過 API 使用 library voice；字元額度完全沒用（0／10000）也一樣被拒，女聲整組落到 Edge HsiaoChen。`engines.json` 的 fallback 原因目前被截在 HTTP 標頭（`ApiError:headers: {'date': …`），看不到本文。看到這種截斷又要在 `DELIVERY.md` 寫原因時，請使用者確認 ElevenLabs 方案（付費方案才能用 library voice），或改用 `--engine edge` 從 Edge 開始；原因寫「ElevenLabs 402 paid_plan_required（免費方案不能用 library voice）」。
 - **男聲路線的 `say` 備援曾是女聲**：已在 voice-reply 修正。試聽後選定 Apple 神經語音（男 Chenghan、女 Shufen），Eloquence 的聲音不用；`say` 叫不到神經語音，voice-reply 改用 `osascript` 合成。要強制用某個 `say` 聲音才加 `--say-voice`。
 
 ## 寫稿與試聽
@@ -2783,7 +2886,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfalls.md" <<'AGEN
 - **縮放後的位移單位**：外層 `scale(0.5)` 的人物，內層 `x: 100` 在螢幕上只移 50px。
 - **全畫面轉場蓋住段落開頭**：驗收的 MV 裡，三段副歌第一句出現時，畫面都是一張空白紙。`check_render.py` 的「近乎空白」檢查（字幕帶以上的亮度範圍小於 40）專門抓這個；轉場要在第一句前做完。
 - **試片抓不到後段錯誤**：試片只有開頭。超過 60 秒的片先算 draft 全片抽查，再算 high。
-- **「畫面靜止」的門檻**：`check_render.py` 用 `freezedetect n=0.001`。實測 `n=0.003` 會把細線條描繪與緩慢推鏡誤判成靜止；`0.001` 不誤判，完全靜止的畫面仍抓得到。
+- **「畫面靜止」的門檻**：`check_render.py` 用 `freezedetect n=0.001`。實測 `n=0.003` 會把細線條描繪與緩慢推鏡誤判成靜止。但 `0.001` 看的是整張畫面，只有小元素在動時仍會判成靜止（驗收：14 顆約 8 px 的點逐一飛出，36.1–38.3 秒被報靜止）。現在每段靜止會在字幕帶以上再量一次相鄰幀差的最大值：中位數 40 以上（那段實測 108，真的靜止的畫面只有 0–14）就改列 `small_motion_intervals`，不算警告，並在中間加一張抽查畫面。
 
 ## 文字與字型
 
@@ -2816,6 +2919,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfalls.md" <<'AGEN
 ## 工具評估
 
 - **理由太短會被 validator 擋下**：`project_reason` 與 `boundary_and_fallback` 都要 12 個字元以上，而且不能只寫「不需要」。中文短句常常不到 12 字，要寫出這支片的具體原因。
+- **route_id 加了反引號就全部判成缺漏**：validator 用整格文字比對 route_id，`` `route-code-animation` `` 對不上，結果回報 62 個 route 全部缺漏，不會提示是格式問題。route_id 欄一律寫純文字。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_PITFALLS_MD_5871A3759E
 
 # code-animation-video/references/production-workflow.md
@@ -3210,6 +3314,11 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/theme-json.md" <<'AG
 
 範本裡是 `cobalt-grid` 的色票。換了 preset 就打開 `frame.md` 找它的色碼填進來。檢查方法：套色之後在每一格的 HTML 搜尋舊色碼，還找得到就是漏填。
 
+另外兩件事 `theme.py` 會做、但容易忽略：
+
+- **不在 `source` 裡的色碼原樣保留**。顏色本身是內容時（光譜、藍光紅光）可以直接寫，列在 `_dispatch_context.md` 讓每格用同一組值。
+- **`#fff`（三位數白色）會被換成背景色**，要白色就用主色（ink）畫。同理，用 paper 填的東西最後是背景色：要發亮的太陽、燈用 ink 填，不然會變成黑色圓盤。
+
 ## `accents`：每一格的強調元素
 
 鍵是每一格的檔名（不含 `.html`），值是四種模式，各是一串 CSS 選擇器：
@@ -3306,7 +3415,7 @@ B 模式（單一主檔短片、歌詞 MV）的流程、腳本與起始專案是
 
 ## 依賴（不含在本 skill 裡，由使用者的電腦安裝或下載）
 
-- [HyperFrames](https://github.com/heygen-com/hyperframes) CLI 與官方 skills（`faceless-explainer`、`hyperframes`、`hyperframes-animation`、`hyperframes-creative`、`media-use`）：Apache-2.0，HeyGen。CLI 用 `npx` 執行；官方 skills 由 `hf_official.py fetch` 稀疏 clone 到共用資料區，不複製進本 skill 或任何 skills 目錄。
+- [HyperFrames](https://github.com/heygen-com/hyperframes) CLI 與官方 skills（`faceless-explainer`、`hyperframes`、`hyperframes-animation`、`hyperframes-creative`、`media-use`）：Apache-2.0，HeyGen。CLI 用 `npx` 執行；官方 skills 由 `hf_official.py fetch` 稀疏 clone 到共用資料區，不複製進本 skill 或任何 skills 目錄。上游 2026-10-21（commit `6882293`）起不再發布 `faceless-explainer`、`hyperframes-animation`、`hyperframes-creative`，`fetch` 改用最後一個仍包含它們的 commit，授權同樣是 Apache-2.0。
 - [GSAP](https://gsap.com)：每個 composition 從 CDN 載入，依 GSAP 的授權。
 - 字型（SIL Open Font License 1.1，由 `fetch_fonts.py` 下載，授權檔一起放進 `assets/fonts/`）：[源石黑體 GenSeki Gothic](https://github.com/ButTaiwan/genseki-font)（ButTaiwan）；`@fontsource` 的 Newsreader、DM Mono、Hanken Grotesk；選用的 Noto Sans TC／Noto Serif TC（google/fonts）。B 模式 starter 從 Google Fonts 載入霞鶩文楷 TC 與 Noto Sans TC（OFL）。
 - 旁白：共用 `voice-reply`（其中 edge-tts 是 GPL-3.0 的 Python 套件，呼叫 Microsoft 的線上語音服務；ElevenLabs 是付費服務；macOS 本機聲音（Apple 神經語音與 `say`）是系統內建），商用前請確認各服務條款。
@@ -3352,6 +3461,8 @@ The reference runner h3_runner.py (next to this script) drives ComfyUI, local or
               "--prompt", "{prompt}", "--first-frame", "{first_frame}"]}
 No runner: `prompt` still writes prompt.txt + the first frame path; generate by hand (e.g. ComfyUI's
 official MiniMax H3 R2V template) and save the result as assets/videos/gen/<name>/clip.mp4.
+The still does not have to exist yet: `prompt` and the cloud estimate only warn, so a clip can be
+priced before any image credit is spent. Generating (`run`) needs it.
 
 Built-in cloud runner (no GPU needed; MiniMax bills per second):
   python3 ai_video.py run --project <dir> --runner minimax-cloud            # estimate only
@@ -3431,7 +3542,8 @@ def cmd_prompt(project, only):
             print(f"! {sp.stem}: H3 clips are 4–15 s (got {spec['duration']})")
         ff = spec.get("first_frame")
         if ff and not (sp.parent / ff).exists():
-            sys.exit(f"{sp.stem}: first frame not found: {(sp.parent / ff).resolve()}")
+            # the prompt only names <Picture 1>; the still is needed to generate, not to write or price
+            print(f"! {sp.stem}: first frame not made yet: {(sp.parent / ff).resolve()} (needed before `run`)")
         out = clip_dir(project, sp.stem) / "prompt.txt"
         out.write_text(build_prompt(spec), encoding="utf-8")
         print(f"{sp.stem}: {out}" + (f"  (first frame {(sp.parent / ff).resolve()})" if ff else ""))
@@ -3449,10 +3561,21 @@ def minimax_cloud(project, only, yes, max_usd):
             continue
         if not (out / "prompt.txt").exists():
             sys.exit(f"{sp.stem}: run `ai_video.py prompt` first")
+        seconds = str(int(round(float(spec["duration"]))))
+        ff = (sp.parent / spec["first_frame"]).resolve() if spec.get("first_frame") else None
+        if ff and not ff.exists():
+            if yes:
+                sys.exit(f"{sp.stem}: first frame not found: {ff} — make the still before generating")
+            # price the clip without the still: one input image, same length (minimax_h3.py estimate)
+            print(f"[estimate] {sp.stem} (first frame not made yet: {ff})", flush=True)
+            subprocess.run([sys.executable, str(tool), "estimate", "--duration", seconds, "--images", "1"],
+                           stdin=subprocess.DEVNULL)
+            print("  estimate only; make the first frame, show the price to the user, then rerun with --yes")
+            continue
         cmd = [sys.executable, str(tool), "run", "--prompt-file", str(out / "prompt.txt"), "--out", str(out),
-               "--duration", str(int(round(float(spec["duration"])))), "--max-usd", str(max_usd)]
-        if spec.get("first_frame"):
-            cmd += ["--first-frame", str((sp.parent / spec["first_frame"]).resolve())]
+               "--duration", seconds, "--max-usd", str(max_usd)]
+        if ff:
+            cmd += ["--first-frame", str(ff)]
         w, h = (spec.get("size") or [16, 9])[:2]
         cmd += ["--ratio", "16:9" if w > h else ("9:16" if h > w else "1:1")]
         if yes:
@@ -3483,6 +3606,9 @@ def cmd_run(project, only, runner_name="config", yes=False, max_usd=2.0):
         if not prompt.exists():
             prompt.write_text(build_prompt(spec), encoding="utf-8")
         ff = (sp.parent / spec["first_frame"]).resolve() if spec.get("first_frame") else ""
+        if ff and not ff.exists():
+            print(f"[fail] {sp.stem}: first frame not found: {ff} — make the still first")
+            continue
         # runner contract: {spec} spec JSON, {out} clip folder (must end with clip.mp4 in it),
         # {prompt} the official six-section prompt, {first_frame} absolute path of the still ("" if none)
         cmd = [a.replace("{spec}", str(sp)).replace("{out}", str(out)).replace("{prompt}", str(prompt))
@@ -3869,6 +3995,14 @@ moves, near-blank pictures above the caption band (a transition covering a
 section start), long silences, clipping, and a spot-check contact sheet of the
 opening, quarter points, transitions and ending.
 
+freezedetect looks at the whole picture, so a stretch where only small elements
+move (a few 8 px dots flying out) also counts as frozen. Each such stretch is
+re-measured above the caption band: when consecutive frames still differ by a
+clear pixel step (median >= --motion-step), it is listed as small_motion_intervals
+with a spot frame in its middle, not as a warning. Compression noise on a truly
+still picture stays well below the step (measured 0-14 against 105-111 for the
+moving dots).
+
 --loudness (narrated explainers) also measures integrated loudness and true peak
 (EBU R128) against a target, default -14 LUFS +/-1 LU and true peak <= -1 dBFS. Leave it
 off for a user's own song: its loudness is not ours to change.
@@ -3925,6 +4059,20 @@ def intervals(log: str, start_key: str, end_key: str) -> list[tuple[float, float
     return list(zip(starts, ends + [None] * (len(starts) - len(ends))))
 
 
+def motion_step(video: Path, start: float, end: float, keep: float, stats_file: Path) -> float:
+    """Median of the largest frame-to-frame luma difference above the caption band, 10 fps."""
+    ffmpeg_log(["-ss", f"{start:.3f}", "-to", f"{end:.3f}", "-i", str(video), "-an", "-vf",
+                f"crop=iw:ih*{keep:.3f}:0:0,fps=10,tblend=all_mode=difference,signalstats,"
+                f"metadata=print:file={stats_file}", "-f", "null", "-"])
+    if not stats_file.is_file():
+        return 0.0
+    steps = [float(x) for x in re.findall(r"lavfi\.signalstats\.YMAX=([\d.]+)",
+                                          stats_file.read_text(encoding="utf-8", errors="replace"))]
+    stats_file.unlink()
+    steps = sorted(steps[1:]) or [0.0]  # the first difference can straddle the cut into the stretch
+    return steps[len(steps) // 2]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("video", type=Path)
@@ -3940,6 +4088,8 @@ def main() -> int:
                         help="blackdetect pixel threshold; lower it for dark designs")
     parser.add_argument("--max-black", type=float, default=1.0, help="black stretch that fails (s)")
     parser.add_argument("--min-freeze", type=float, default=2.0, help="static stretch to report (s)")
+    parser.add_argument("--motion-step", type=float, default=40.0,
+                        help="median frame-to-frame luma step that marks small elements moving")
     parser.add_argument("--flat-range", type=float, default=40.0,
                         help="luma max-min below which the picture counts as near-blank")
     parser.add_argument("--caption-band", type=float, default=0.26,
@@ -4007,11 +4157,17 @@ def main() -> int:
                    for s, e in intervals(log, "lavfi.freezedetect.freeze_start",
                                          "lavfi.freezedetect.freeze_end")]
         report["black_intervals"] = [[round(s, 2), round(e, 2)] for s, e in blacks]
-        report["static_intervals"] = [[round(s, 2), round(e, 2)] for s, e in freezes]
+        keep = 1 - args.caption_band
+        small, still = [], []
+        for s, e in freezes:
+            step = motion_step(args.video, s, e, keep, out_dir / "motion.txt")
+            (small if step >= args.motion_step else still).append((s, e, step))
+        report["static_intervals"] = [[round(s, 2), round(e, 2)] for s, e, _ in still]
+        report["small_motion_intervals"] = [[round(s, 2), round(e, 2), round(m)] for s, e, m in small]
         for s, e in blacks:
             msg = f"black {s:.2f}-{e:.2f}s ({e - s:.2f}s)"
             (errors if e - s >= args.max_black else warnings).append(msg)
-        for s, e in freezes:
+        for s, e, _ in still:
             warnings.append(f"nothing moves {s:.2f}-{e:.2f}s ({e - s:.2f}s); justify the hold or add motion")
 
         # Near-blank picture: luma range above the caption band collapses, e.g. a
@@ -4091,6 +4247,7 @@ def main() -> int:
     for t in transitions:
         spots.update({t - 0.25, t + 0.25})
     spots.update(parse_times(args.times))
+    spots.update((s + e) / 2 for s, e, *_ in report.get("small_motion_intervals", []))
     spots = sorted(round(t, 2) for t in spots if 0 <= t < duration)
     frames = []
     for n, t in enumerate(spots, 1):
@@ -4122,6 +4279,8 @@ def main() -> int:
         print(f"ERROR {e}")
     for w in warnings:
         print(f"WARN  {w}")
+    for s, e, m in report.get("small_motion_intervals", []):
+        print(f"INFO  only small elements move {s:.2f}-{e:.2f}s (step {m}); confirm on the spot frame")
     for f in frames:
         print(f"frame {f['file']} at {f['time_s']}s")
     print(f"result={'FAIL' if errors else 'PASS'} errors={len(errors)} warnings={len(warnings)} "
@@ -4414,7 +4573,7 @@ Only licences that allow reuse in a video are kept: public domain, CC0, CC BY, C
 (NC / ND / "fair use" files are dropped.) Every fetched file gets a CREDITS.md line with author,
 licence and source URL — put that credit on screen next to the image.
 
-  python find_images.py search "McMurtry Speirling" [--limit 8]
+  python find_images.py search "McMurtry Speirling" [--limit 8] [--json]
   python find_images.py get "File:2022 McMurtry Speirling.jpg" --name speirling --project <dir> [--width 1920]
 
 `get` saves <project>/assets/images/web/<name>.<ext> and appends to assets/images/web/CREDITS.md.
@@ -4458,14 +4617,18 @@ def info(page):
     }
 
 
-def search(q, limit):
+def search(q, limit, as_json=False):
     d = api({"action": "query", "generator": "search", "gsrnamespace": 6, "gsrsearch": q,
              "gsrlimit": limit * 3, "prop": "imageinfo", "iiprop": "url|size|extmetadata",
              "iiextmetadatafilter": "LicenseShortName|Artist"})
     rows = [info(p) for p in (d.get("query", {}).get("pages", {}) or {}).values()]
     rows = [r for r in rows if OK.match(r["license"] or "")][:limit]
+    if as_json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        return
     for r in rows:
-        print(f'{r["title"][:72]:72} {r["width"]}x{r["height"]} | {r["license"]} | {r["artist"]}')
+        # the full title on its own line: it is what `get` needs, however long
+        print(f'{r["title"]}\n    {r["width"]}x{r["height"]} | {r["license"]} | {r["artist"]}')
     if not rows:
         print("no freely licensed results — try other keywords, or generate an illustration instead")
 
@@ -4505,6 +4668,7 @@ def main():
     s = sub.add_parser("search")
     s.add_argument("query")
     s.add_argument("--limit", type=int, default=8)
+    s.add_argument("--json", action="store_true", help="print the results as JSON")
     g = sub.add_parser("get")
     g.add_argument("title")
     g.add_argument("--name", required=True)
@@ -4512,7 +4676,7 @@ def main():
     g.add_argument("--width", type=int, default=1920)
     a = ap.parse_args()
     if a.cmd == "search":
-        search(a.query, a.limit)
+        search(a.query, a.limit, a.json)
     else:
         get(a.title, a.name, a.project, a.width)
 
@@ -5031,6 +5195,8 @@ every agent's skill list. This script keeps a sparse git checkout of the officia
 `skills/` folder in the shared data area instead, where no agent discovers it as a skill.
 
   python3 hf_official.py fetch          # clone, or refresh to the upstream default branch
+  python3 hf_official.py fetch --ref 834e90a
+                                        # pin a commit / tag / branch (reproduce an earlier film)
   python3 hf_official.py path           # print FE=..., HF_SKILLS=..., commit; no network
   python3 hf_official.py new <dir> [--resolution landscape]
                                         # `hyperframes init --example=blank` with skills untouched,
@@ -5039,19 +5205,30 @@ every agent's skill list. This script keeps a sparse git checkout of the officia
 Cache location: $CAV_HF_HOME, else $AGENT_DATA_HOME/hyperframes-official,
 else ~/.local/share/agent-tools/hyperframes-official. It is regenerable: delete it and fetch again.
 The official skills are Apache-2.0 (HeyGen); they are used from the cache, never copied into
-this skill or into any skills folder.
+this skill or into any skills folder. The checkout is shallow, so `fetch` prints a GitHub compare
+link when the commit changes: open it to see what the update changed.
+
+Upstream retired the workflow skills (faceless-explainer, hyperframes-animation, hyperframes-creative)
+on 2026-10-21 (commit 6882293). `fetch` therefore checks every checkout before it replaces the cache:
+when the upstream default branch no longer ships faceless-explainer, it asks the GitHub API for the
+newest commit that touched it (the removal) and uses that commit's parent, the last one that ships
+the workflow. A checkout without the workflow never replaces a working cache.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 REPO = "https://github.com/heygen-com/hyperframes.git"
+API = "https://api.github.com/repos/heygen-com/hyperframes"
+WORKFLOW = "skills/faceless-explainer"
 SAFE_ENV = {"HYPERFRAMES_SKIP_SKILLS": "1", "HYPERFRAMES_NO_TELEMETRY": "1"}
 PROJECT_NOTE = """# HyperFrames project (code-animation-video)
 
@@ -5096,7 +5273,35 @@ def describe(repo: Path) -> int:
     return 0
 
 
-def fetch() -> int:
+def github(path: str):
+    req = urllib.request.Request(f"{API}/{path}", headers={
+        "User-Agent": "code-animation-video-hf-official", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+def full_sha(ref: str) -> str:
+    """A short hash, tag or branch -> the full commit hash (a shallow fetch needs the full one)."""
+    try:
+        return github(f"commits/{ref}")["sha"]
+    except Exception:
+        return ref  # offline or rate-limited: tags, branches and full hashes still fetch directly
+
+
+def checkout(fresh: Path, ref: str) -> None:
+    for cmd in (["git", "-C", str(fresh), "fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", ref],
+                ["git", "-C", str(fresh), "checkout", "--quiet", "FETCH_HEAD"]):
+        r = run(cmd)
+        if r.returncode:
+            shutil.rmtree(fresh, ignore_errors=True)
+            sys.exit(f"STOP: {' '.join(cmd[:4])} {ref} failed: {r.stderr.strip()[-400:]}")
+
+
+def has_workflow(repo: Path) -> bool:
+    return (repo / WORKFLOW / "scripts" / "frame-packets.mjs").is_file()
+
+
+def fetch(ref: str | None = None) -> int:
     need("git")
     root = cache_root()
     root.mkdir(parents=True, exist_ok=True)
@@ -5112,12 +5317,33 @@ def fetch() -> int:
         if r.returncode:
             shutil.rmtree(fresh, ignore_errors=True)
             sys.exit(f"STOP: {' '.join(cmd[:3])} failed: {r.stderr.strip()[-400:]}")
+    if ref:
+        checkout(fresh, full_sha(ref))
+    elif not has_workflow(fresh):
+        head = run(["git", "-C", str(fresh), "rev-parse", "--short", "HEAD"]).stdout.strip()
+        try:
+            removal = github(f"commits?path={WORKFLOW}&per_page=1")[0]
+            last = removal["parents"][0]["sha"]
+        except Exception as exc:
+            shutil.rmtree(fresh, ignore_errors=True)
+            sys.exit(f"STOP: upstream {head} has no {WORKFLOW} and the GitHub API lookup failed ({exc}); "
+                     f"the cache is unchanged — retry later or pass --ref <commit>")
+        print(f"upstream {head} no longer ships {WORKFLOW} (removed in {removal['sha'][:7]}, "
+              f"{removal['commit']['committer']['date'][:10]}); using {last[:7]}, the last commit that does")
+        checkout(fresh, last)
+    if not has_workflow(fresh):
+        got = run(["git", "-C", str(fresh), "rev-parse", "--short", "HEAD"]).stdout.strip()
+        shutil.rmtree(fresh, ignore_errors=True)
+        sys.exit(f"STOP: {got} has no {WORKFLOW}; the cache is unchanged")
     old = run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD"]).stdout.strip() if repo.exists() else ""
     if repo.exists():
         shutil.rmtree(repo)
     fresh.rename(repo)
     new = run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD"]).stdout.strip()
     print(f"updated {old or '(none)'} -> {new}" if old != new else f"already current at {new}")
+    if old and old != new:
+        print(f"changes: {REPO.removesuffix('.git')}/compare/{old}...{new}")
+        print(f"to go back: python3 {Path(__file__).name} fetch --ref {old}")
     return describe(repo)
 
 
@@ -5149,14 +5375,15 @@ def new_project(target: Path, resolution: str | None) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("fetch")
+    f = sub.add_parser("fetch")
+    f.add_argument("--ref", help="commit, tag or branch to check out instead of the default branch")
     sub.add_parser("path")
     n = sub.add_parser("new")
     n.add_argument("dir", type=Path)
     n.add_argument("--resolution", help="hyperframes init --resolution preset (default: 1920x1080)")
     a = ap.parse_args()
     if a.cmd == "fetch":
-        return fetch()
+        return fetch(a.ref)
     if a.cmd == "path":
         return describe(cache_root() / "repo")
     return new_project(a.dir, a.resolution)
@@ -6304,7 +6531,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/patch_captions.py" <<'A
 captions.mjs regenerates compositions/captions.html on every build and only knows the preset's
 Latin faces, so CJK glyphs would fall back to whatever the render machine has, and the Latin
 faces it names have no @font-face (a lint error). Run after every `captions.mjs build`
-(and before theme.py):
+(and before theme.py). It also marks the caption host in index.html with
+data-track-kind="captions" (assemble-index.mjs leaves it out; lint: caption_track_kind_missing):
 
   python patch_captions.py --project <dir>
 
@@ -6323,11 +6551,25 @@ sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or acce
 MARK = "/* caption face (patch_captions.py) */"
 
 
+def mark_caption_track(project):
+    """Add data-track-kind="captions" to the caption host in index.html (idempotent)."""
+    index = project / "index.html"
+    if not index.exists():
+        return
+    t = index.read_text(encoding="utf-8")
+    m = re.search(r'<div\b(?=[^>]*\bid="el-captions")[^>]*>', t)
+    if m and "data-track-kind" not in m.group(0):
+        tag = m.group(0)[:-1].rstrip() + '\n        data-track-kind="captions"\n      >'
+        index.write_text(t[:m.start()] + tag + t[m.end():], encoding="utf-8")
+        print('marked #el-captions data-track-kind="captions" in index.html')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--project", default=".")
     a = ap.parse_args()
     project = Path(a.project).resolve()
+    mark_caption_track(project)
     cfg_path = project / "theme.json"
     cfg = json.loads(cfg_path.read_text(encoding="utf-8")).get("caption", {}) if cfg_path.exists() else {}
     cjk = cfg.get("cjk", "NotoSansTC")
@@ -6386,6 +6628,10 @@ video placements: "duration" (s on screen), optional "rate", "media_start", "bri
 whole placement before the clip ends (a finished clip is hidden and would leave an empty frame).
 "hide": ids of drawn elements the media replaces; "hide_at": when to hide them.
 box = [x, y, w, h] of the image in canvas px (the card's label sits under it).
+Text sizes (px): "label_px" (default 32) and "credit_px" (default 28) on a placement, or once for the
+film as media.json "text": {"label_px": 32, "credit_px": 28}. The defaults are the projection floor
+for labels and `hyperframes check`'s 28 px floor, so a CC BY credit stays readable on a phone; a
+card whose label and credit would reach into the caption band (bottom 17%) is reported.
   python3 place_media.py --project <dir>
 
 Adapted from mathruffian-dot/claude-motion-explainer-video (MIT; labels follow theme.json's
@@ -6427,8 +6673,15 @@ def media(p, k, extra_style=""):
     return f'<div style="position:absolute;inset:0;background:url(\'{src}\') center/cover no-repeat;{extra_style}"></div>'
 
 
-def element(p, k, theme):
+def sizes(p, text):
+    """Label / credit px for one placement: its own value, else media.json "text", else the floors."""
+    return (int(p.get("label_px", text.get("label_px", 32))),
+            int(p.get("credit_px", text.get("credit_px", 28))))
+
+
+def element(p, k, theme, text):
     pid = f"{p['frame']}-place-{k}"
+    lpx, cpx = sizes(p, text)
     fg, bg = theme["fg"], theme["bg"]
     # labels and credits use the film's single theme font when one is set (theme.py has
     # already run, so nothing else would re-font them); otherwise the preset's faces
@@ -6438,7 +6691,7 @@ def element(p, k, theme):
     if p["mode"] == "background":
         credit = ""
         if p.get("credit"):
-            credit = (f'<div style="position:absolute;right:80px;top:72px;font:500 15px {mono};'
+            credit = (f'<div style="position:absolute;right:80px;top:72px;font:500 {cpx}px {mono};'
                       f'letter-spacing:0.06em;color:{fg};opacity:0.7;">{p["credit"]}</div>')
         bright = f"filter:brightness({p['brightness']});" if p.get("brightness") else ""
         return pid, (f'<div id="{pid}" style="position:absolute;inset:0;z-index:0;opacity:0;">'
@@ -6454,17 +6707,31 @@ def element(p, k, theme):
             f'<div id="{pid}" style="position:absolute;left:{x}px;top:{y}px;display:flex;gap:22px;align-items:flex-end;z-index:40;opacity:0;">'
             f'{frame_box}'
             f'<div style="width:{tw}px;padding-bottom:4px;">'
-            f'<div style="font:600 22px {sans};color:{fg};line-height:1.35;">{label}</div>'
-            f'<div style="margin-top:8px;font:400 14px {mono};letter-spacing:0.04em;color:{fg};opacity:0.72;line-height:1.4;">{credit}</div>'
+            f'<div style="font:600 {lpx}px {sans};color:{fg};line-height:1.35;">{label}</div>'
+            f'<div style="margin-top:8px;font:400 {cpx}px {mono};letter-spacing:0.04em;color:{fg};opacity:0.72;line-height:1.4;">{credit}</div>'
             f"</div></div>")
     html = (
         f'<div id="{pid}" style="position:absolute;left:{x}px;top:{y}px;width:{w}px;z-index:40;opacity:0;">'
         f'{frame_box}'
-        f'<div style="margin-top:10px;font:600 21px {sans};color:{fg};line-height:1.3;">{label}</div>'
-        f'<div style="margin-top:4px;font:400 14px {mono};letter-spacing:0.04em;color:{fg};opacity:0.72;">{credit}</div>'
+        f'<div style="margin-top:10px;font:600 {lpx}px {sans};color:{fg};line-height:1.3;">{label}</div>'
+        f'<div style="margin-top:4px;font:400 {cpx}px {mono};letter-spacing:0.04em;color:{fg};opacity:0.72;line-height:1.4;">{credit}</div>'
         f"</div>"
     )
     return pid, html
+
+
+def text_bottom(p, text):
+    """Rough bottom edge (px) of a card's label + credit, wrapping at the card width."""
+    x, y, w, h = p["box"]
+    lpx, cpx = sizes(p, text)
+    if p.get("label_side") == "right":
+        w, top = p.get("text_width", 420), y + h - 1.35 * lpx - 8 - 1.4 * cpx
+    else:
+        top = y + h + 10
+    lines = lambda s, px, em: max(1, -(-int(len(s) * px * em) // max(1, int(w)))) if s else 0
+    label = lines(p.get("label", ""), lpx, 1.0) * 1.3 * lpx      # CJK glyphs are about 1 em wide
+    credit = lines(p.get("credit", ""), cpx, 0.62) * 1.4 * cpx   # Latin / mono about 0.6 em
+    return top + label + 4 + credit
 
 
 def tween(p, pid):
@@ -6496,8 +6763,17 @@ def main():
     if not spec_path.exists():
         spec_path = project / "images.json"
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    text = spec.get("text", {})
     by_frame = {}
     for k, p in enumerate(spec.get("placements", [])):
+        if p["mode"] != "background":
+            frame_file = project / "compositions" / "frames" / f'{p["frame"]}.html'
+            m = re.search(r'data-height="(\d+)"', frame_file.read_text(encoding="utf-8")) if frame_file.exists() else None
+            band = 0.83 * int(m.group(1) if m else 1080)
+            bottom = text_bottom(p, text)
+            if bottom > band:
+                print(f'warning: {p["frame"]} placement {k}: label + credit end near y={bottom:.0f} px, inside the '
+                      f'caption band (y > {band:.0f}); move the box up, use "label_side": "right", or shorten the credit')
         if p.get("video") and p.get("out") is not None and p.get("duration"):
             end = float(p.get("at", 0)) + float(p["duration"])
             if float(p["out"]) + 0.45 > end + 1e-6:
@@ -6510,7 +6786,7 @@ def main():
         if items:
             els, tws = [], []
             for k, p in items:
-                pid, html = element(p, k, theme)
+                pid, html = element(p, k, theme, text)
                 els.append((p, html))
                 tws.append(tween(p, pid))
             for p, html in els:
@@ -6560,6 +6836,15 @@ environment and passes `--describe false`, so nothing leaves the machine.
     preview_frames.py project --at 0,12.5,37.2,96.5 --out checks/preview
     preview_frames.py project --at 96.5 --zoom ".cue" --out checks/zoom   # read the font
 
+One frame before assembly (mode A frame workers): --frame mounts only that
+compositions/frames/<id>.html in a temporary project outside the real one
+(index.html is never touched, so parallel workers can preview at the same
+time), re-colored with theme.json when it exists, so a paper-filled shape
+that will turn into the background shows up now and not in the first draft.
+--at is frame-local seconds. A dashed line marks the caption band.
+
+    preview_frames.py project --frame 05-sunset --at 0.3,2.1,6.4,9.8 --out checks/preview/05
+
 Needs Node.js 22+ (npx). Use it while editing; it does not replace
 `check_render.py` on the rendered MP4.
 """
@@ -6567,40 +6852,152 @@ Needs Node.js 22+ (npx). Use it while editing; it does not replace
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
+import re
 import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
+
+GSAP = ('<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js" '
+        'integrity="sha384-sG0Hv1tP1lZCk9KQmrIbY/XNwi+OY84GQqhMscbnsoBFqAz8KNCil1kvfL3Hbbk2" '
+        'crossorigin="anonymous"></script>')
+ACCENT_CLASSES = {mode: [f'[class~="accent-{mode}"]'] for mode in ("block", "fill", "text", "stroke")}
+
+
+def themed(text: str, project: Path, stem: str) -> tuple[str, str]:
+    """Apply theme.json to one frame the way theme.py will (recolor, accents, one font)."""
+    path = project / "theme.json"
+    if not path.exists():
+        return text, ""
+    th = json.loads(path.read_text(encoding="utf-8"))
+    if not {"bg", "fg", "accent", "source"} <= th.keys():
+        return text, ""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import theme  # the sibling theme.py: same mapping as the real run
+    text = theme.recolor(text, th)
+    accents = th.get("accents", {}).get(stem) or ACCENT_CLASSES
+    i = text.index("</style>") if "</style>" in text else 0
+    text = text[:i] + theme.accent_css(accents, th) + theme.font_css(th, "#root") + text[i:]
+    return text, th["bg"]
+
+
+def frame_duration(project: Path, stem: str, text: str) -> str:
+    """Root data-duration, else the packet's / storyboard's `- duration:` (workers rarely set it)."""
+    m = re.search(r'id="root"[^>]*\bdata-duration="([\d.]+)"', text)
+    if m:
+        return m.group(1)
+    packet = project / ".hyperframes" / "frame-packets" / f"{stem}.md"
+    for source in (packet, project / "STORYBOARD.md"):
+        if not source.exists():
+            continue
+        body = source.read_text(encoding="utf-8")
+        if source.name == "STORYBOARD.md":  # the block whose src is this frame
+            block = next((b for b in re.split(r"(?m)^## Frame ", body) if f"/{stem}.html" in b), "")
+            body = block
+        m = re.search(r"(?m)^- duration:\s*([\d.]+)", body)
+        if m:
+            return m.group(1)
+    return "10"
+
+
+def frame_project(project: Path, frame: str, guides: bool, use_theme: bool) -> tuple[Path, str]:
+    frames = project / "compositions" / "frames"
+    hits = [f for f in sorted(frames.glob("*.html")) if f.stem == frame or f.stem.startswith(frame + "-")]
+    if len(hits) != 1:
+        sys.exit(f"STOP: --frame {frame} matches {len(hits)} files in {frames}")
+    src = hits[0]
+    text = src.read_text(encoding="utf-8")
+    attr = lambda name, default: (re.search(rf'id="root"[^>]*\b{name}="([\d.]+)"', text) or [None, default])[1]
+    w, h, dur = attr("data-width", "1920"), attr("data-height", "1080"), frame_duration(project, src.stem, text)
+    bg = ""
+    if use_theme:
+        text, bg = themed(text, project, src.stem)
+    tmp = Path(tempfile.mkdtemp(prefix=f"cav-preview-{src.stem}-"))
+    (tmp / "assets").symlink_to(project / "assets", target_is_directory=True)
+    (tmp / "compositions" / "frames").mkdir(parents=True)
+    (tmp / "compositions" / "frames" / src.name).write_text(text, encoding="utf-8")
+    band = round(0.83 * float(h))
+    guide = (f'<div style="position:absolute;left:0;right:0;top:{band}px;border-top:3px dashed #FF2BD6;'
+             f'z-index:999;pointer-events:none;"><span style="position:absolute;right:12px;top:4px;'
+             f'font:600 22px sans-serif;color:#FF2BD6;">caption band (y &gt; {band})</span></div>') if guides else ""
+    (tmp / "index.html").write_text(f"""<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={w}, height={h}" />
+    {GSAP}
+    <style>
+      * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+      html, body {{ width: {w}px; height: {h}px; overflow: hidden; background: #000; }}
+      #root {{ position: relative; width: {w}px; height: {h}px; overflow: hidden; background: {bg or "#000"}; }}
+      .scene {{ position: absolute; inset: 0; width: 100%; height: 100%; }}
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{dur}" data-width="{w}" data-height="{h}">
+      <div id="el-{src.stem}" class="scene" data-composition-id="{src.stem}"
+           data-composition-src="compositions/frames/{src.name}" data-start="0" data-duration="{dur}" data-track-index="0"></div>
+      {guide}
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {{}};
+      window.__timelines["main"] = gsap.timeline({{ paused: true }});
+      window.__timelines["main"].to({{}}, {{ duration: {dur} }}, 0);
+    </script>
+  </body>
+</html>
+""", encoding="utf-8")
+    note = f"frame={src.name} duration={dur}s " + ("themed with theme.json" if bg else "source palette (no theme.json)")
+    return tmp, note
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("project", type=Path, help="HyperFrames project folder (has index.html)")
-    parser.add_argument("--at", required=True, help="comma-separated times in seconds")
+    parser.add_argument("--at", required=True, help="comma-separated times in seconds (frame-local with --frame)")
     parser.add_argument("--out", type=Path, required=True, help="folder for the PNGs")
     parser.add_argument("--zoom", help="CSS selector or 'x,y,w,h' region to crop at high density")
+    parser.add_argument("--frame", help="preview one compositions/frames/<id>.html on its own, before assembly")
+    parser.add_argument("--no-theme", action="store_true", help="--frame: keep the source palette")
+    parser.add_argument("--no-guides", action="store_true", help="--frame: no caption-band line")
     parser.add_argument("--hyperframes", default="npx --yes hyperframes@latest",
                         help="command that runs the HyperFrames CLI")
     args = parser.parse_args()
-    if not (args.project / "index.html").is_file():
-        sys.exit(f"STOP: {args.project}/index.html not found")
+    project = args.project.resolve()
+    tmp = None
+    if args.frame:
+        tmp, note = frame_project(project, args.frame, not args.no_guides, not args.no_theme)
+        target = tmp
+        print(note)
+    else:
+        if not (project / "index.html").is_file():
+            sys.exit(f"STOP: {project}/index.html not found (before assembly, preview one frame with --frame <id>)")
+        target = project
 
+    out = args.out.resolve()
     command = shlex.split(args.hyperframes) + [
-        "snapshot", str(args.project), "--at", args.at, "--no-end",
-        "--describe", "false", "-o", str(args.out)]
+        "snapshot", str(target), "--at", args.at, "--no-end",
+        "--describe", "false", "-o", str(out)]
     if args.zoom:
         command += ["--zoom", args.zoom]
-    env = dict(os.environ, HYPERFRAMES_SKIP_SKILLS="1")
+    env = dict(os.environ, HYPERFRAMES_SKIP_SKILLS="1", HYPERFRAMES_NO_TELEMETRY="1")
     for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
         env.pop(key, None)
-    args.out.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
     print("run=" + shlex.join(command) + "  (GEMINI_API_KEY/GOOGLE_API_KEY removed)")
-    result = subprocess.run(command, env=env, check=False).returncode
-    shots = sorted(p.name for p in args.out.glob("*.png"))
+    try:
+        result = subprocess.run(command, env=env, check=False).returncode
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)  # removes the assets symlink, never the project's files
+    shots = sorted(p.name for p in out.glob("*.png"))
     for name in shots:
-        print(f"frame {args.out / name}")
+        print(f"frame {out / name}")
     if result or not shots:
         print(f"preview=failed exit={result}", file=sys.stderr)
         return result or 1
@@ -7015,6 +7412,12 @@ to a system font. Re-run after any text change (it always subsets from the full 
 
   python subset_fonts.py --project <dir> [--fonts NotoSansTC-VF.ttf NotoSerifTC-VF.ttf]
   python subset_fonts.py --project <dir> --restore     # point url()s back at the full fonts
+  python subset_fonts.py --project <dir> --check       # only list characters the font lacks
+
+Every run lists the non-ASCII characters the compositions use that a font has no glyph for (for
+example the subscript ₂ in GenSeki Gothic). theme.py puts every piece of text in one face, so such
+a character renders in a fallback font or as a box: replace it on screen (N₂ -> N + a smaller 2).
+The scan includes code and comments, so a listed character may never reach the screen.
 Requires: pip install fonttools  (optional: pip install brotli for woff2)
 
 Adapted from mathruffian-dot/claude-motion-explainer (MIT; also scans root *.js);
@@ -7042,6 +7445,7 @@ def main():
     ap.add_argument("--fonts", nargs="+",
                     default=["GenSekiGothic2TW-B.otf", "NotoSansTC-VF.ttf", "NotoSerifTC-VF.ttf"])
     ap.add_argument("--restore", action="store_true")
+    ap.add_argument("--check", action="store_true", help="only report missing glyphs; write nothing")
     a = ap.parse_args()
     project = Path(a.project).resolve()
     fonts_dir = project / "assets" / "fonts"
@@ -7064,16 +7468,18 @@ def main():
         return
 
     from fontTools import subset
+    from fontTools.ttLib import TTFont
     try:
         import brotli  # noqa: F401
         flavor = "woff2"
     except ImportError:
         flavor = None  # keep the source container: .ttf stays .ttf, CFF .otf stays .otf
 
-    chars = set(EXTRA)
+    used = set()
     for f in files:
-        chars.update(f.read_text(encoding="utf-8"))
-    chars = {c for c in chars if c.isprintable()}
+        used.update(f.read_text(encoding="utf-8"))
+    used = {c for c in used if c.isprintable()}
+    chars = used | set(EXTRA)
     print(f"{len(chars)} distinct characters across {len(files)} compositions")
 
     renames = {}
@@ -7081,6 +7487,15 @@ def main():
         src = fonts_dir / name
         if not src.exists():
             print("skip (not found):", name)
+            continue
+        cmap = TTFont(str(src), lazy=True).getBestCmap()
+        missing = sorted(c for c in used if ord(c) > 0x7E and not c.isspace() and ord(c) not in cmap)
+        if missing:
+            print(f"WARN  {name} has no glyph for {len(missing)} character(s) the compositions use: "
+                  + " ".join(f"{c}(U+{ord(c):04X})" for c in missing[:40]) + (" ..." if len(missing) > 40 else ""))
+        else:
+            print(f"{name}: every character used has a glyph")
+        if a.check:
             continue
         out = fonts_dir / f"{src.stem}.subset.{'woff2' if flavor else src.suffix.lstrip('.')}"
         opts = subset.Options()
