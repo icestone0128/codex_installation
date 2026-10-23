@@ -7,7 +7,7 @@
 - LazyPack 共 58 項：skill 內嵌 51 identical、knowledge 內嵌 12 identical、0 version pin；Obsidian 懶人包與 Arry 助手鏡像一致。
 - 聲音路線以 `codex_symlink/knowledge/聲音生成路由.md` 為準（2026-10-19 定案）：女聲 Anna Su → Edge 曉臻 → Apple Shufen → `say`；男聲 Edge 雲哲 → Apple Chenghan → 停。只在點名時用：Breeze Blue 公開聲音、BreezyVoice、Breeze TTS 2、VoxCPM2 聲音設計、Fish Audio Drama 3（`voice-reply --engine drama3`，0.2.0）。克隆聲音：Breeze Blue 雲端 → 本機 VoxCPM2。
 - 這台 Mac 已移除 BreezyVoice 與 VoxCPM2 本機安裝（2026-10-19，約 10 GB 在垃圾桶）：克隆只剩 Breeze Blue 雲端，失敗就停，機密文字不能用克隆聲音。Breeze TTS 2 本來就沒裝。聲音 profile 不再鏡像進 Obsidian（`arry-assistant` 0.2.1）。
-- Drama 3（`voice-reply` 0.3.0，點名才用）：雲端金鑰存在 `~/.codex/secrets` 並驗證過，API 額度 0（網頁每月免費額度不能給 API 用）。本機伺服器後端 `--drama3-backend local` 與 `drama3-local` 工具已寫進 skill 與 Item 37（不另開 Item）；只用假伺服器測過，這台 Mac 跑不動也不安裝。
+- Drama 3（`voice-reply` 0.3.0，點名才用）：雲端版暫停（2026-10-23 Arry 決定先不儲值）：金鑰與工具已備妥、額度 0、還沒選聲音，日後照 `100_Todo/drafts/drama3-voice-reply/README.md` 接著做。本機伺服器後端 `--drama3-backend local` 與 `drama3-local` 工具已寫進 skill 與 Item 37（不另開 Item）；只用假伺服器測過，這台 Mac 跑不動也不安裝。
 - `code-animation-video` 0.4.0（2026-10-23）：整合三個上游 repo 10-18 晚間的更新（`h3_runner.py`、`review_times.py`、Windows 相容等）；`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
 - 克隆聲音短片台詞實測（2026-10-19，Breeze 7.9 點）：S1 口音怪、S3 自然，Arry 決定先不重念。
 - 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已重新登入、審核橋接 hook 已信任；每週日 06:00 自動更新；`python3` 是 Homebrew 3.15。
@@ -16,7 +16,6 @@
 
 **待辦**
 
-- Drama 3 雲端：Arry 到 Fish Audio 儲值 API 額度 → Drama 3 對話產生 6 個候選試聽讓 Arry 選男、女聲 → 實測各一句（合計預估不到 US$0.01）。
 - 清空垃圾桶（Arry 自己做），才會真的釋放 BreezyVoice 與 VoxCPM2 的約 10 GB。
 - 成果報告草稿 `100_Todo/drafts/reports/2026-10-17_外部教材整合成果.html` 依 repo 慣例留在草稿區、不 commit；要保存再移到 `100_Todo/archive/`。
 
@@ -49,7 +48,7 @@
 
 ## Blockers
 
-沒有技術阻塞。Colab 測試等每月免費單元；Drama 3 試聽等 API 儲值。
+沒有技術阻塞。Colab 測試等每月免費單元。
 
 ## Last verified
 
