@@ -4,6 +4,7 @@
 > 2026-10-18 改版為 0.3.0：以三個開源（MIT）的「原理解說動畫」工作流為主體，加入**旁白解說片**模式（子句對畫面、三色主題、授權照片與 AI 影片層），原本的歌詞 MV、配樂短片保留為第二種模式。
 > 2026-10-23 升級為 0.4.0：補上三個上游 repo 在 10-18 的更新——ComfyUI 參考 runner `h3_runner.py`（本機或另一台電腦的 NVIDIA GPU 生成 AI 影片）、自動算審查截圖時間的 `review_times.py`、Windows 相容（終端機不支援中文時腳本不會當掉；`codex_images.py` 改從 stdin 傳任務給 Codex）、強調線條、照片授權網址，以及 `theme.json` 欄位說明與六條新的踩坑紀錄。
 > 2026-10-23 修正為 0.4.1：用一個全新 Agent 從零做一支 51 秒、6 格的解說片驗收，把它找到的問題修掉——平行製作的每一格可以先預覽自己套色後的畫面（`preview_frames.py --frame`）、派工說明與官方規則的衝突逐條講定、照片來源字樣放大到手機讀得到、AI 影片沒有首幀也能先估價、小元素在動不再被判成「畫面靜止」、字型缺字檢查。另外 HyperFrames 上游在 10-21 退役了 A 模式依賴的官方工作流，`hf_official.py fetch` 改成自動使用最後一個還有它的版本，不會再蓋掉能用的快取。
+> 2026-10-23 修正為 0.4.2：旁白說明跟上 voice-reply 0.3.1。ElevenLabs 失敗的原因不再被截在 HTTP 標頭，`engines.json` 會記下完整的 `elevenlabs-failed:402:paid_plan_required:<說明>`，交付說明照抄即可；想先確認 ElevenLabs 能不能用，加 `--no-fallback` 只跑 ElevenLabs。腳本沒有改動。
 > 給一個主題（可附歌曲、旁白、歌詞、照片），Agent 自己把整支片做完、自己驗收：交付 MP4、SRT、可修改的原始專案、素材清單、分鏡與交付說明。
 
 ## 這個 Item 解決什麼
@@ -811,7 +812,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.4.1"
+  version: "0.4.2"
   last-updated: "2026-10-23"
 ---
 
@@ -2810,7 +2811,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 ## 實測到的問題（2026-10-18 起）
 
 - **Edge 回 403**：`voice-reply` 自己的 Python 環境裡 edge-tts 是 7.2.8，微軟端已不接受，整組落到 `say`。同一台電腦 python-tools 的 7.3.1 正常。重跑 voice-reply 的安裝器（`install_voice_reply.sh`，會升到最新版）後恢復；voice-reply 的失敗原因現在會附 `edge-tts=<版本>` 與升級指令。
-- **ElevenLabs 免費方案不能用 Anna Su（2026-10-23 驗收）**：API 回 402 `paid_plan_required`，免費方案不能透過 API 使用 library voice；字元額度完全沒用（0／10000）也一樣被拒，女聲整組落到 Edge HsiaoChen。`engines.json` 的 fallback 原因目前被截在 HTTP 標頭（`ApiError:headers: {'date': …`），看不到本文。看到這種截斷又要在 `DELIVERY.md` 寫原因時，請使用者確認 ElevenLabs 方案（付費方案才能用 library voice），或改用 `--engine edge` 從 Edge 開始；原因寫「ElevenLabs 402 paid_plan_required（免費方案不能用 library voice）」。
+- **ElevenLabs 免費方案不能用 Anna Su（2026-10-23 驗收）**：API 回 402 `paid_plan_required`，免費方案不能透過 API 使用 library voice；字元額度完全沒用（0／10000）也一樣被拒，女聲整組落到 Edge HsiaoChen。voice-reply 0.3.1 起，`engines.json` 的 fallback 原因會寫成完整的 `elevenlabs-failed:402:paid_plan_required:<說明>`，`DELIVERY.md` 照實抄這個原因即可。想先確認 ElevenLabs 能不能用，跑 `voice-reply --engine elevenlabs --voice-gender female --no-fallback "測試一句"`：只跑 ElevenLabs，失敗就印出原因並以 exit 1 結束，不會換成別的聲音（成功時會真的合成這一句，扣幾個字的額度）。付費方案才能用 library voice；不升級就用 `--engine edge` 從 Edge 開始。
 - **男聲路線的 `say` 備援曾是女聲**：已在 voice-reply 修正。試聽後選定 Apple 神經語音（男 Chenghan、女 Shufen），Eloquence 的聲音不用；`say` 叫不到神經語音，voice-reply 改用 `osascript` 合成。要強制用某個 `say` 聲音才加 `--say-voice`。
 
 ## 寫稿與試聽
