@@ -97,8 +97,10 @@ python3 "{{SYNC_ROOT}}/skills/engineering-methods/scripts/check_upstream.py" \
 
 加上 `--source` 時，檢查器也會比對 manifest 與上游實際的 skill 資料夾：
 `manifest_missing_path=` 是上游有、manifest 沒追蹤的；`manifest_stale_path=`
-是 manifest 有、上游已經沒有的。任何一邊不是空的就回傳 exit 5。clone 下來的
-上游只當資料讀，不執行它的腳本或安裝程式。
+是 manifest 有、上游已經沒有的。任何一邊不是空的就回傳 exit 5。要完整 clone（不加
+`--depth`）：clone 裡沒有基線 commit 時無法比對，會印出 `manifest_drift=skipped`
+並回傳 exit 6。clone 下來的上游只當資料讀，不執行它的腳本或安裝程式；全部 exit
+code 見 `check_upstream.py --help`。
 
 `status=update-available` 代表上游有新版可以評估，不是錯誤。出現更新時，先閱讀：
 
@@ -122,6 +124,7 @@ skills。
 
 1. 先跑下方〈驗證〉的 `verify_suite.py`。它會用
    `retired skill still installed` 或 `retired file still installed` 列出殘留項目。
+   它只比對名稱，所以先確認那是上游退役的副本，不是使用者自己同名的 skill。
 2. 列出的 skill 資料夾先向使用者說明「這是哪個已退役的 skill、裡面有什麼」，取得確認後再移到垃圾桶
    （macOS 用 `trash <路徑>`；Windows 用 PowerShell 的資源回收筒，不用 `rm`）。單一檔案可直接移到垃圾桶。
 3. 再跑一次 `verify_suite.py`，`summary=PASS` 才算升級完成；之後開新的 Agent session，讓三個 Agent 重新讀取 skill 清單。
@@ -530,13 +533,17 @@ or when the user asks to check `mattpocock/skills` for updates.
    `status=update-available` means there is a newer upstream to evaluate; it is
    not an error. If the SHA is unchanged, stop here.
 
-   To see what changed, clone `https://github.com/mattpocock/skills` into a new
-   temporary directory outside any repo and outside `{{SYNC_ROOT}}`, then pass
-   it with `--source <clone>`. The clone is read-only source data: never run its
-   scripts, installers or package hooks. With `--source`, the checker also lists
-   upstream skill folders the manifest does not track (`manifest_missing_path=`)
-   and manifest entries upstream no longer has (`manifest_stale_path=`), and
-   exits 5 when either list is non-empty.
+   To see what changed, make a full clone (no `--depth`) of
+   `https://github.com/mattpocock/skills` in a new temporary directory outside
+   any repo and outside `{{SYNC_ROOT}}`, then pass it with `--source <clone>`.
+   The clone is read-only source data: never run its scripts, installers or
+   package hooks. With `--source`, the checker also lists upstream skill folders
+   the manifest does not track (`manifest_missing_path=`) and manifest entries
+   upstream no longer has (`manifest_stale_path=`), and exits 5 when either list
+   is non-empty. A clone without the baseline commit (a shallow clone) cannot be
+   compared: it prints `manifest_drift=skipped` and exits 6. The comparison is
+   made at the baseline, so skills upstream added later show up only as
+   `change=A` lines. `--help` lists every exit code.
 
 2. Inspect added, removed, or renamed skills against
    `references/integration-map.md`.
@@ -726,7 +733,14 @@ AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_UPSTREAM_MANIFEST_JSON_679CC865CB
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/engineering-methods/scripts/check_upstream.py")"
 cat > "{{SYNC_ROOT}}/skills/engineering-methods/scripts/check_upstream.py" <<'AGENT_LAZYPACK_ENGINEERING_METHODS_SCRIPTS_CHECK_UPSTREAM_PY_5D3AC89A71'
 #!/usr/bin/env python3
-"""Read-only upstream freshness and changed-path checker."""
+"""Read-only upstream freshness and changed-path checker.
+
+Exit codes: 0 checked (current or update-available); 2 error (bad manifest,
+network, --source not a Git checkout); 4 --require-current and upstream moved;
+5 --source given and the manifest disagrees with upstream's skill folders at the
+baseline; 6 --source given but the clone lacks the baseline commit (a shallow
+clone), so the manifest could not be compared. 5 and 6 take precedence over 4.
+"""
 
 from __future__ import annotations
 
@@ -833,7 +847,14 @@ def source_report(source: Path, baseline: str, manifest: dict) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Compare the adapted Engineering Methods baseline with upstream."
+        description="Compare the adapted Engineering Methods baseline with upstream.",
+        epilog=(
+            "Exit codes: 0 checked; 2 error; 4 --require-current and upstream moved; "
+            "5 manifest differs from upstream's skill folders at the baseline; "
+            "6 the --source clone lacks the baseline (use a full clone, no --depth). "
+            "5 and 6 take precedence over 4. The manifest is compared at the baseline, "
+            "so skills upstream added after it appear only as change=A lines."
+        ),
     )
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--source", type=Path, help="Optional local upstream checkout")
@@ -884,7 +905,12 @@ def main() -> int:
             for change in source["changed_paths"]:
                 print(f"change={change}")
             drift = source["manifest_drift"]
-            if drift is not None:
+            if drift is None:
+                print(
+                    f"manifest_drift=skipped baseline {baseline} is not in the clone; "
+                    "use a full clone without --depth"
+                )
+            else:
                 print(f"manifest_missing={len(drift['missing_from_manifest'])}")
                 for path in drift["missing_from_manifest"]:
                     print(f"manifest_missing_path={path}")
@@ -892,9 +918,12 @@ def main() -> int:
                 for path in drift["not_in_upstream"]:
                     print(f"manifest_stale_path={path}")
 
-    drift = (report["source"] or {}).get("manifest_drift")
-    if drift and (drift["missing_from_manifest"] or drift["not_in_upstream"]):
-        return 5
+    if report["source"] is not None:
+        drift = report["source"]["manifest_drift"]
+        if drift is None:
+            return 6
+        if drift["missing_from_manifest"] or drift["not_in_upstream"]:
+            return 5
     if args.require_current and report["status"] != "current":
         return 4
     return 0
@@ -1021,7 +1050,9 @@ def main() -> int:
         if leftover.exists():
             findings.append(
                 f"retired {entry.get('kind', 'item')} still installed: {leftover} "
-                f"({entry.get('reason', 'retired')}); move it to the trash"
+                f"({entry.get('reason', 'retired')}); check it is the retired "
+                "upstream copy and not the user's own item of the same name, then "
+                "move it to the trash (a folder only after the user confirms)"
             )
 
     if args.check_entrypoints:
@@ -4023,15 +4054,17 @@ description: "Use to generate an interactive bash wizard for manual setup, secre
 A **wizard** is a bash script that walks a human, step by step, through a manual
 procedure that's tedious to do by hand and tedious to re-explain to an AI every
 time. It opens each URL, says exactly what to click and copy, captures the
-values, writes them where they belong (`.env`, GitHub secrets), confirms at
+values, writes them where they belong (public values to `.env`, secrets to the
+local secrets folder, CI values to GitHub secrets), confirms at
 every stage, and shows how many stages are left. It might configure third-party
 services, run a one-off migration, or move the project from one state to
 another.
 
 The delightful UX is already solved by [template.sh](scripts/template.sh):
 stage-by-stage progress, confirmation gates, cross-platform URL opening
-(including WSL), hidden secret entry, idempotent `.env` upserts,
-`gh secret`/`gh variable` writes, and a closing summary. **Your job is only to
+(including WSL), hidden secret entry, idempotent `.env` upserts for public
+values, secret files outside the repo, `gh secret`/`gh variable` writes, and a
+closing summary. **Your job is only to
 scope the procedure and author its stages.** The library above the `STAGES`
 marker is identical in every wizard; that consistency is the point: never
 hand-edit it.
@@ -4049,7 +4082,11 @@ as `${CODEX_HOME:-$HOME/.codex}/secrets/<name in lower case>` (folder `0700`,
 file `0600`; override the folder with `SECRETS_DIR`). Use it for every secret
 the wizard captures. `write_env` is for public values only (URLs, IDs, flags).
 `set_secret` stays the route for values CI needs, because they go to GitHub,
-not to a file. If a project's tooling can only read secrets from `.env`, stop
+not to a file. The folder is shared with other tools, so the helper refuses a
+name that is not a shell variable name, writes nothing for an empty value, and
+replaces a different value already saved there only after the human says yes,
+keeping the old one as `<name>.bak.<timestamp>` (`0600`). On a re-run,
+`ask_secret` offers the saved secret as the Enter default. If a project's tooling can only read secrets from `.env`, stop
 and ask the user before writing one there; do not decide it yourself. The
 helper is the same in every wizard, so the "don't touch the library" rule still
 holds.
@@ -4249,10 +4286,25 @@ ask() {
   printf -v "$key" '%s' "$input"
 }
 
-# ask_secret KEY "Prompt" is like ask, but input is hidden.
+# _secret_file NAME prints NAME's path in SECRETS_DIR. It fails for anything
+# that is not a shell variable name, so a value can never land outside the folder.
+_secret_file() {
+  [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+  printf '%s/%s' "$SECRETS_DIR" "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+}
+
+# _existing_secret KEY: the value write_secret_file saved for KEY, if any.
+_existing_secret() {
+  local file; file=$(_secret_file "$1") || return 1
+  [[ -s "$file" ]] || return 1
+  cat "$file"
+}
+
+# ask_secret KEY "Prompt" is like ask, but input is hidden. On re-runs it offers
+# the saved secret (secrets folder first, then ENV_FILE) as the Enter default.
 ask_secret() {
   local key="$1" prompt="$2" current input rc=0
-  current=$(_existing "$key" || true)
+  current=$(_existing_secret "$key" || _existing "$key" || true)
   if [[ -n "$current" ]]; then
     printf '  %s%s%s %s[Enter keeps current]%s ' "$BOLD" "$prompt" "$RESET" "$DIM" "$RESET"
   else
@@ -4285,10 +4337,31 @@ write_env() {
 # $SECRETS_DIR/<name in lower case> (folder 0700, file 0600) and sets $NAME.
 # Use it instead of write_env for API keys, tokens and passwords; the app or a
 # shell then reads the file, e.g. KEY="$(cat "$SECRETS_DIR/key")".
+# The folder is shared with other tools, so an empty value is never written and
+# a different value already saved there is replaced only after a yes, with the
+# old one kept next to it as <name>.bak.<timestamp> (0600).
 write_secret_file() {
-  local name="$1" value="$2" file
-  file="$SECRETS_DIR/$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')"
+  local name="$1" value="$2" file backup
+  if ! file=$(_secret_file "$name"); then
+    warn "not a valid secret name: '$name' (letters, digits and _, not starting with a digit)"
+    return 1
+  fi
+  if [[ -z "$value" ]]; then
+    warn "no value for $name, so nothing was written"
+    SKIPPED+=("secret $name (no value entered)")
+    return 0
+  fi
   (umask 077 && mkdir -p "$SECRETS_DIR") && chmod 700 "$SECRETS_DIR"
+  if [[ -e "$file" && "$(cat "$file")" != "$value" ]]; then
+    if ! confirm "$file already holds a different $name. Replace it? The old value is kept as a backup."; then
+      printf -v "$name" '%s' "$(cat "$file")"
+      warn "kept the saved $name"
+      return 0
+    fi
+    backup="$file.bak.$(date +%Y%m%d-%H%M%S)"
+    (umask 077 && cp "$file" "$backup") && chmod 600 "$backup"
+    note "previous $name kept as $backup"
+  fi
   (umask 077 && printf '%s' "$value" > "$file")
   chmod 600 "$file"
   printf -v "$name" '%s' "$value"
