@@ -134,7 +134,7 @@ Arry 助手 AI 分身資料層：
 
 運作流程：
 
-1. `--dry-run`（預設）只列出落後項目；`--apply` 才會安裝。用 `.lock` 目錄避免同時執行兩份。
+1. `--dry-run`（預設）不安裝、不升級、不重啟，但不是完全唯讀：仍會跑 `brew update`（更新 Homebrew 本身與 tap 資料）與設定檔的全部 CHECKS，其中 Edge-TTS 檢查會把一句固定測試文字送到微軟合成。`--apply` 才會安裝。用 `.lock` 目錄避免同時執行兩份。
 2. Homebrew：先 `brew update`，再升級所有 formula；每個落後的 cask 會先用可續傳的 `curl` 把安裝檔抓進 Homebrew 快取（`sha256(url)--檔名`），比對 cask 公布的 SHA-256，校驗不符就丟棄並讓 Homebrew 自己重抓。這是為了讓下載很慢時不會卡死或裝到壞檔。
 3. 升級 cask 前，會用 AppleScript 正常結束對應的 GUI App（例如 Obsidian），升級後再開回來；40 秒內關不掉就跳過該 cask 並回報，不強制結束。
 4. npm 全域套件依 `npm -g outdated --json` 逐一 `npm install -g <pkg>@latest`。

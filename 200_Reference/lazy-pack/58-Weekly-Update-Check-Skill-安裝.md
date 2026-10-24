@@ -128,7 +128,7 @@ metadata:
    預設路徑是 `~/.config/agent-tools/weekly-update.conf`，也可以用 `WEEKLY_UPDATE_CONFIG` 或 `--config` 指定。
 2. 依 `assets/weekly-update.example.conf` 裡的說明修改。設定檔會被 bash `source`，只放自己寫的內容。自己的安裝器要選「每次都抓最新版」的那種。
 3. 檢查設定有沒有讀對：`bash scripts/weekly_update_check.sh --print-config`。
-4. 先跑一次只看不改的：`bash scripts/weekly_update_check.sh --dry-run`，確認報告各區都合理。
+4. 先跑一次不安裝的：`bash scripts/weekly_update_check.sh --dry-run`，確認報告各區都合理。`--dry-run` 不安裝、不升級、不重啟 App，但不是完全唯讀：有啟用 Homebrew 時會先跑 `brew update`（更新 Homebrew 本身與 tap 資料），設定檔的 `CHECKS` 也會全部執行。檢查項目會呼叫外部服務時（例如做一次雲端 TTS 合成），dry-run 一樣會呼叫；設定 `CHECKS` 時要把這點講清楚，機密內容不要放進檢查。
 5. 再正式安裝：`--apply`。
 6. 要每週自動跑，照 `references/scheduling.md` 設定排程。
 
@@ -154,7 +154,7 @@ Agent 讀完報告後要做的事：
 
 - 在本 skill 根目錄以 `python3 -m unittest discover -s scripts/tests` 執行報告回歸；只使用合成設定與暫存檔，不更新工具或重啟 App。涵蓋成功、警告、失敗、Python 版本訊息與 dry-run／apply 的計數及退出碼。中文標點緊接 shell 變數時，使用 `${name}` 明確界定名稱。
 - `--print-config` 顯示的設定與使用者的意圖一致。
-- `--dry-run` 不改變任何已安裝的東西（只會更新 Homebrew 的套件清單），報告各區都有內容或明確寫「已是最新」。
+- `--dry-run` 不安裝、不升級、不重啟任何東西，報告各區都有內容或明確寫「已是最新」。它仍會跑 `brew update` 與全部 `CHECKS`（見步驟 4），驗收時不要把這兩項的副作用當成異常。
 - `--apply` 的報告列出每個升級項目、每個失敗與警告都有原因；結束碼與報告最後一行的失敗數一致。
 - 沒有強制結束任何 App，沒有使用 `sudo`，報告與 log 都留在本機的報告資料夾，不進專案、Git 或同步資料夾。
 

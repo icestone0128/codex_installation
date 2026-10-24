@@ -31,27 +31,20 @@
 
 ## yt-dlp 安裝
 
-檢查：
+yt-dlp 由共用 Python 工具包安裝（[[34-Python-Tools-全域工具包安裝]]，含 `yt-dlp[default]` 與對應的 EJS solver），不要另外用 `pip install --user` 裝第二份：PATH 上較早出現的另一份 yt-dlp 不是前檢檢查過的那一份。
+
+檢查（全部用同一個直譯器）：
 
 ```bash
-command -v yt-dlp
-yt-dlp --version
-python3 -m pip show yt-dlp
+python-tools-python -m yt_dlp --version
+python-tools-python "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/check_youtube_runtime.py"
+python-tools-python -m yt_dlp -v --js-runtimes node 2>&1 | grep 'JS runtimes'
 ```
 
-安裝或升級：
-
-```bash
-python3 -m pip install --user --upgrade yt-dlp
-```
-
-macOS 使用者 site install 常見路徑：
-
-```text
-{{HOME}}/Library/Python/3.9/bin/yt-dlp
-```
-
-若 `yt-dlp` 已安裝但 shell 找不到，將該目錄加入 PATH，或直接使用完整路徑呼叫。
+- 前檢回報 `selected_runtime` 是 `node` 時，之後每個 yt-dlp 指令都要加 `--js-runtimes node`；yt-dlp 預設只啟用 Deno，沒加的話只有 Node 的電腦會顯示 `JS runtimes: none`，EJS solver 等於沒用。前檢選到 Deno 時不用加。
+- 最後一行應該顯示 runtime 名稱（例如 `node-…`）；顯示 `none` 代表少了參數或 runtime。
+- `fetch_zh_tw_subtitles.py` 會自動用同一個直譯器並套用前檢的 runtime 判斷（`--js-runtime auto`），不用手動加參數。
+- 要升級 yt-dlp，照 [[58-Weekly-Update-Check-Skill-安裝]] 的每週更新或 Item 34 的安裝器，不在這裡單獨升級。
 
 ## yt-dlp 可以做到的功能
 
@@ -77,31 +70,31 @@ macOS 使用者 site install 常見路徑：
 逐支抓字幕：
 
 ```bash
-python3 "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py" --table "<task-folder>/總表.md" --next --cookies
+python-tools-python "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py" --table "<task-folder>/總表.md" --next --cookies
 ```
 
 指定第 N 支：
 
 ```bash
-python3 "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py" --table "<task-folder>/總表.md" --index 1 --cookies
+python-tools-python "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py" --table "<task-folder>/總表.md" --index 1 --cookies
 ```
 
 下載 `zh-Hant` 字幕：
 
 ```bash
-python3 "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py" --table "<task-folder>/總表.md" --index 34 --lang zh-Hant --cookies
+python-tools-python "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py" --table "<task-folder>/總表.md" --index 34 --lang zh-Hant --cookies
 ```
 
 PO-token 或 web client 看不到字幕時，改用 android player client：
 
 ```bash
-python3 "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py" --table "<task-folder>/總表.md" --index 34 --lang zh-Hant --player-client android --sleep-after 0
+python-tools-python "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py" --table "<task-folder>/總表.md" --index 34 --lang zh-Hant --player-client android --sleep-after 0
 ```
 
 只用既有 VTT 重新產生 MD，不連 YouTube：
 
 ```bash
-python3 "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py" --table "<task-folder>/總表.md" --index 1 --from-existing --sleep-after 0
+python-tools-python "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py" --table "<task-folder>/總表.md" --index 1 --from-existing --sleep-after 0
 ```
 
 ## 驗證
@@ -110,6 +103,7 @@ python3 "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_s
 test -f "{{SYNC_ROOT}}/skills/youtube-transcript-collector/SKILL.md" && echo "skill ok"
 test -f "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py" && echo "script ok"
 python3 -m py_compile "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py"
+python-tools-python -m unittest discover -s "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/tests"
 python3 -m pip install --user PyYAML
 python3 -c 'import yaml; print(yaml.__version__)'
 ```
@@ -156,7 +150,7 @@ Use this skill when a task involves YouTube videos, `yt-dlp`, subtitle downloads
 
 Default sequence:
 
-1. Verify `yt-dlp` using the intended Python runtime, then run `scripts/check_youtube_runtime.py` with that same interpreter. It reports EJS solver and Deno/Node availability without downloading, installing or reading cookies; `ready-for-trial` is not proof of successful YouTube access. A missing solver/runtime is a diagnostic, not proof that subtitles do not exist. If repair is needed, use the current official yt-dlp EJS instructions and the shared runtime installer only after the installation is authorized; prefer an already-installed supported runtime instead of automatically installing Deno.
+1. Verify `yt-dlp` using the intended Python runtime, then run `scripts/check_youtube_runtime.py` with that same interpreter. It reports EJS solver and Deno/Node availability without downloading, installing or reading cookies; `ready-for-trial` is not proof of successful YouTube access. A missing solver/runtime is a diagnostic, not proof that subtitles do not exist. If repair is needed, use the current official yt-dlp EJS instructions and the shared runtime installer only after the installation is authorized; prefer an already-installed supported runtime instead of automatically installing Deno. Every later yt-dlp call must use what the preflight checked: the same interpreter (its `execution` list, e.g. `python-tools-python -m yt_dlp`) plus its `node_option` when `selected_runtime` is `node`. yt-dlp turns on only Deno by itself, so without `--js-runtimes node` a Node-only machine reports `JS runtimes: none` and the EJS solver is never used. `scripts/fetch_zh_tw_subtitles.py` applies both automatically (`--js-runtime auto`).
 2. Search or collect the requested YouTube videos, then import the complete result set into `總表.md` before downloading subtitles. For channel-level jobs, collect both the channel `/videos` and `/streams` tabs, merge by video ID, and deduplicate before filtering keywords.
 3. Use `總表.md` as the source of truth for processing order, video titles, filenames, and row status.
 4. Identify livestreams or livestream replays before subtitle downloads. If `yt-dlp --dump-single-json` reports `live_status=was_live`, `is_live=true`, or `was_live=true`, mark the row as `直播影片` and do not download subtitles.
@@ -171,10 +165,12 @@ Default sequence:
 Check availability:
 
 ```bash
-command -v yt-dlp
-yt-dlp --version
-python3 -m pip show yt-dlp
+python-tools-python -m yt_dlp --version
+python-tools-python <skill-dir>/scripts/check_youtube_runtime.py
+python-tools-python -m yt_dlp -v --js-runtimes node 2>&1 | grep 'JS runtimes'
 ```
+
+The last line should name the runtime (for example `node-…`); `JS runtimes: none` means the flag or the runtime is missing. Another `yt-dlp` earlier on PATH (an old user-site copy, for instance) is not the one the preflight checked, so call the interpreter directly instead of the bare `yt-dlp` command.
 
 Use the shared runtime for installation rather than creating another user-site copy:
 
@@ -185,6 +181,8 @@ bash "{{SETUP_REPO}}/200_Reference/scripts/python-tools/install_python_tools.sh"
 Only run installation after it is authorized; routine upgrades follow `weekly-update-check`. Item 34 installs `yt-dlp[default]` so the resolver selects a matching EJS solver. Source the shared env loader or call `python-tools-python -m yt_dlp` when PATH points at another installation. Do not silently edit yt-dlp config or enable remote component downloads. The diagnostic minimums and explicit Node option follow the official EJS setup guide: https://github.com/yt-dlp/yt-dlp/wiki/EJS .
 
 ## yt-dlp Capabilities
+
+The command examples in this skill use the shared runtime with Node as the JS runtime, which is what the preflight reports when Node is the only supported runtime. When the preflight selected Deno, drop `--js-runtimes node`; when your interpreter is not `python-tools-python`, put the preflight's `execution` list in its place.
 
 Summarize these capabilities when the user asks what `yt-dlp` can do:
 
@@ -214,8 +212,8 @@ For channel research:
 - For channel-level jobs, always fetch both channel tabs because non-live edited videos and livestream replays can appear in different inventories:
 
 ```bash
-yt-dlp --flat-playlist --dump-json "https://www.youtube.com/@channel/videos"
-yt-dlp --flat-playlist --dump-json "https://www.youtube.com/@channel/streams"
+python-tools-python -m yt_dlp --js-runtimes node --flat-playlist --dump-json "https://www.youtube.com/@channel/videos"
+python-tools-python -m yt_dlp --js-runtimes node --flat-playlist --dump-json "https://www.youtube.com/@channel/streams"
 ```
 
 - Merge the `/videos` and `/streams` results by video ID before keyword filtering and table updates.
@@ -243,13 +241,13 @@ When building file outputs, use this folder shape:
 Before subtitle downloads, check video metadata:
 
 ```bash
-yt-dlp --skip-download --dump-single-json "<youtube-url>"
+python-tools-python -m yt_dlp --js-runtimes node --skip-download --dump-single-json "<youtube-url>"
 ```
 
 Use cookies only if the user agrees and public metadata access fails:
 
 ```bash
-yt-dlp --cookies-from-browser "chrome:Profile 1" --skip-download --dump-single-json "<youtube-url>"
+python-tools-python -m yt_dlp --js-runtimes node --cookies-from-browser "chrome:Profile 1" --skip-download --dump-single-json "<youtube-url>"
 ```
 
 Rules:
@@ -267,19 +265,19 @@ Probe before downloading, so rows without usable Chinese subtitles are documente
 Preferred non-cookie probe:
 
 ```bash
-yt-dlp --skip-download --write-auto-subs --write-subs --sub-langs "zh-TW,zh-Hant" --sub-format vtt --print "%(requested_subtitles)j" "<youtube-url>"
+python-tools-python -m yt_dlp --js-runtimes node --skip-download --write-auto-subs --write-subs --sub-langs "zh-TW,zh-Hant" --sub-format vtt --print "%(requested_subtitles)j" "<youtube-url>"
 ```
 
 Android player-client fallback for PO-token or missing-subtitle cases:
 
 ```bash
-yt-dlp --extractor-args "youtube:player_client=android" --skip-download --write-auto-subs --write-subs --sub-langs "zh-TW,zh-Hant" --sub-format vtt --print "%(requested_subtitles)j" "<youtube-url>"
+python-tools-python -m yt_dlp --js-runtimes node --extractor-args "youtube:player_client=android" --skip-download --write-auto-subs --write-subs --sub-langs "zh-TW,zh-Hant" --sub-format vtt --print "%(requested_subtitles)j" "<youtube-url>"
 ```
 
 Cookie fallback, only with user agreement:
 
 ```bash
-yt-dlp --cookies-from-browser "chrome:Profile 1" --skip-download --write-auto-subs --write-subs --sub-langs "zh-TW,zh-Hant" --sub-format vtt --print "%(requested_subtitles)j" "<youtube-url>"
+python-tools-python -m yt_dlp --js-runtimes node --cookies-from-browser "chrome:Profile 1" --skip-download --write-auto-subs --write-subs --sub-langs "zh-TW,zh-Hant" --sub-format vtt --print "%(requested_subtitles)j" "<youtube-url>"
 ```
 
 Status mapping:
@@ -310,13 +308,13 @@ Recommended sequence:
 Direct yt-dlp download example:
 
 ```bash
-yt-dlp --extractor-args "youtube:player_client=android" --skip-download --write-auto-subs --write-subs --sub-langs "zh-Hant" --sub-format vtt -o "raw_subtitles/34-h8l5gNvrStE.%(ext)s" "<youtube-url>"
+python-tools-python -m yt_dlp --js-runtimes node --extractor-args "youtube:player_client=android" --skip-download --write-auto-subs --write-subs --sub-langs "zh-Hant" --sub-format vtt -o "raw_subtitles/34-h8l5gNvrStE.%(ext)s" "<youtube-url>"
 ```
 
 Helper example:
 
 ```bash
-python3 <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --index 34 --lang zh-Hant --player-client android --sleep-after 0
+python-tools-python <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --index 34 --lang zh-Hant --player-client android --sleep-after 0
 ```
 
 Do not mark a non-live row as `影片本身無字幕` until the normal route and the Android player-client route have both failed to expose any subtitle list.
@@ -326,17 +324,17 @@ Do not mark a non-live row as `影片本身無字幕` until the normal route and
 Use the bundled helper when the task already has a `總表.md` in the expected table format. The helper supports both the legacy 5-column table and the preferred 6-column table with `字幕狀態`.
 
 ```bash
-python3 <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --next --cookies
+python-tools-python <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --next --cookies
 ```
 
 Useful options:
 
 ```bash
-python3 <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --index 1 --cookies
-python3 <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --next --cookies --sleep-after 180
-python3 <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --index 1 --from-existing --sleep-after 0
-python3 <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --index 34 --lang zh-Hant --cookies
-python3 <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --index 34 --lang zh-Hant --player-client android --sleep-after 0
+python-tools-python <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --index 1 --cookies
+python-tools-python <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --next --cookies --sleep-after 180
+python-tools-python <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --index 1 --from-existing --sleep-after 0
+python-tools-python <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --index 34 --lang zh-Hant --cookies
+python-tools-python <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --index 34 --lang zh-Hant --player-client android --sleep-after 0
 ```
 
 Cookie rule:
@@ -480,15 +478,55 @@ from __future__ import annotations
 
 import argparse
 import html
+import importlib.util
 import json
 import re
+import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 
 DEFAULT_LANG = "zh-TW"
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+
+def load_runtime_check():
+    spec = importlib.util.spec_from_file_location("youtube_runtime", SCRIPT_DIR / "check_youtube_runtime.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def yt_dlp_command(js_runtime="auto", *, module_available=None, which=shutil.which, runtimes=None):
+    """Run yt-dlp the way check_youtube_runtime.py checked it.
+
+    Same interpreter (`-m yt_dlp`) so the EJS solver it reported is the one used,
+    plus `--js-runtimes node` when Node is the usable runtime: yt-dlp enables only
+    Deno by default, so without the flag a Node-only machine solves nothing.
+    """
+    if module_available is None:
+        module_available = importlib.util.find_spec("yt_dlp") is not None
+    if module_available:
+        cmd = [sys.executable, "-m", "yt_dlp"]
+    else:
+        executable = which("yt-dlp")
+        if not executable:
+            raise SystemExit("yt-dlp is not installed for this Python and not on PATH; see the skill's yt-dlp Setup.")
+        print(f"warning: {sys.executable} has no yt_dlp module; using {executable}, which the preflight did not check",
+              file=sys.stderr)
+        cmd = [executable]
+    if js_runtime == "auto":
+        if runtimes is None:
+            check = load_runtime_check()
+            runtimes = {name: check.runtime_version(name) for name in ("deno", "node")}
+        usable = [name for name, detail in runtimes.items() if detail.get("available") and detail.get("supported", False)]
+        js_runtime = "deno" if "deno" in usable else ("node" if "node" in usable else "none")
+    if js_runtime == "node":
+        cmd += ["--js-runtimes", "node"]
+    return cmd
 
 
 def video_id_from_url(url: str) -> str:
@@ -599,12 +637,12 @@ def run_yt_dlp(
     timeout: int,
     lang: str,
     player_client: str | None,
+    command: list[str],
 ) -> subprocess.CompletedProcess[str]:
     video_id = video_id_from_url(row["url"])
     base = f"{row['index']:02d}-{video_id}"
     output = str(raw_dir / f"{base}.%(ext)s")
-    cmd = [
-        "yt-dlp",
+    options = [
         "--ignore-errors",
         "--skip-download",
         "--write-subs",
@@ -624,10 +662,10 @@ def run_yt_dlp(
         row["url"],
     ]
     if cookies:
-        cmd[1:1] = ["--cookies-from-browser", cookies]
+        options[0:0] = ["--cookies-from-browser", cookies]
     if player_client:
-        cmd[1:1] = ["--extractor-args", f"youtube:player_client={player_client}"]
-    return subprocess.run(cmd, text=True, capture_output=True, timeout=timeout)
+        options[0:0] = ["--extractor-args", f"youtube:player_client={player_client}"]
+    return subprocess.run([*command, *options], text=True, capture_output=True, timeout=timeout)
 
 
 def write_markdown(row: dict, vtts: list[Path], out_dir: Path) -> Path:
@@ -688,6 +726,8 @@ def main() -> int:
     parser.add_argument("--player-client", help="Optional yt-dlp YouTube player client, e.g. android, for PO-token or missing-subtitle fallback")
     parser.add_argument("--sleep-after", type=int, default=120, help="Seconds to sleep after one attempt")
     parser.add_argument("--timeout", type=int, default=180, help="yt-dlp timeout in seconds")
+    parser.add_argument("--js-runtime", choices=("auto", "deno", "node", "none"), default="auto",
+                        help="JS runtime for YouTube challenges; auto picks Deno, else Node, as check_youtube_runtime.py does")
     args = parser.parse_args()
 
     table_path = args.table.resolve()
@@ -715,7 +755,9 @@ def main() -> int:
         returncode = 0
         output = "Used existing subtitle files.\n"
     else:
-        proc = run_yt_dlp(row, raw_dir, args.cookies, args.timeout, args.lang, args.player_client)
+        command = yt_dlp_command(args.js_runtime)
+        print(f"yt-dlp command: {' '.join(command)}")
+        proc = run_yt_dlp(row, raw_dir, args.cookies, args.timeout, args.lang, args.player_client, command)
         returncode = proc.returncode
         output = proc.stdout + "\n" + proc.stderr
 
@@ -767,6 +809,71 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_SCRIPTS_FETCH_ZH_TW_SUBTITLES_PY_A5E1E6A1D1
 chmod +x "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py"
+
+# youtube-transcript-collector/scripts/tests/test_fetch_command.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/tests/test_fetch_command.py")"
+cat > "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/tests/test_fetch_command.py" <<'AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_SCRIPTS_TESTS_TEST_FETCH_COMMAND_PY_7E28CB4F41'
+import importlib.util
+from pathlib import Path
+import sys
+import unittest
+
+MODULE = Path(__file__).resolve().parents[1] / "fetch_zh_tw_subtitles.py"
+SPEC = importlib.util.spec_from_file_location("fetch_subtitles", MODULE)
+FETCH = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(FETCH)
+
+NODE_ONLY = {"deno": {"available": False}, "node": {"available": True, "supported": True}}
+DENO_AND_NODE = {"deno": {"available": True, "supported": True}, "node": {"available": True, "supported": True}}
+OLD_NODE = {"deno": {"available": False}, "node": {"available": True, "supported": False}}
+
+
+class FetchCommandTests(unittest.TestCase):
+    def test_node_only_machine_passes_node_runtime(self):
+        cmd = FETCH.yt_dlp_command(module_available=True, runtimes=NODE_ONLY)
+        self.assertEqual(cmd, [sys.executable, "-m", "yt_dlp", "--js-runtimes", "node"])
+
+    def test_deno_uses_yt_dlp_default(self):
+        cmd = FETCH.yt_dlp_command(module_available=True, runtimes=DENO_AND_NODE)
+        self.assertEqual(cmd, [sys.executable, "-m", "yt_dlp"])
+
+    def test_unsupported_node_adds_nothing(self):
+        cmd = FETCH.yt_dlp_command(module_available=True, runtimes=OLD_NODE)
+        self.assertNotIn("--js-runtimes", cmd)
+
+    def test_falls_back_to_path_when_interpreter_lacks_module(self):
+        cmd = FETCH.yt_dlp_command("node", module_available=False, which=lambda name: "/opt/bin/yt-dlp")
+        self.assertEqual(cmd, ["/opt/bin/yt-dlp", "--js-runtimes", "node"])
+
+    def test_missing_everywhere_stops(self):
+        with self.assertRaises(SystemExit):
+            FETCH.yt_dlp_command("none", module_available=False, which=lambda name: None)
+
+    def test_options_follow_the_command_prefix(self):
+        captured = {}
+
+        def fake_run(cmd, **kwargs):
+            captured["cmd"] = cmd
+            return None
+
+        original = FETCH.subprocess.run
+        FETCH.subprocess.run = fake_run
+        try:
+            row = {"index": 1, "url": "https://www.youtube.com/watch?v=abc123"}
+            FETCH.run_yt_dlp(row, Path("/tmp"), "chrome", 5, "zh-TW", "android",
+                             [sys.executable, "-m", "yt_dlp", "--js-runtimes", "node"])
+        finally:
+            FETCH.subprocess.run = original
+        cmd = captured["cmd"]
+        self.assertEqual(cmd[:5], [sys.executable, "-m", "yt_dlp", "--js-runtimes", "node"])
+        self.assertEqual(cmd[5:9], ["--extractor-args", "youtube:player_client=android",
+                                    "--cookies-from-browser", "chrome"])
+        self.assertEqual(cmd[-1], row["url"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_SCRIPTS_TESTS_TEST_FETCH_COMMAND_PY_7E28CB4F41
 
 # youtube-transcript-collector/scripts/tests/test_youtube_runtime.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/tests/test_youtube_runtime.py")"

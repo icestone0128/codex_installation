@@ -41,13 +41,13 @@ mkdir -p "{{NOTEBOOKLM_OUTPUT}}"/{slides,infographics,audio,video,docs,sheets,mi
 
 ```bash
 uv tool install --force --upgrade --python 3.12 notebooklm-mcp-cli
-nlm login
 nlm login --check
 command -v notebooklm-mcp
 ```
 
 - Python 3.12 是相容上限，不是鎖定套件版本；上游要求 Python 3.11 以上。
-- 之後要更新，重跑第一行即可。`nlm login --check` 顯示 `Authentication valid` 才算完成。
+- 安裝後先唯讀檢查登入，不直接登入。`nlm login --check` 顯示 `Authentication valid` 就不用再登入；第一次安裝或登入失效時它會失敗，這時照下方〈登入信任邊界與有限修復〉第 2、3 步：取得本人同意後執行一次可視的 `nlm login`，再跑一次 `nlm login --check`。
+- 之後要更新，重跑第一行即可，既有登入不受影響。`nlm login --check` 顯示 `Authentication valid` 才算完成。
 - 以 `command -v notebooklm-mcp` 的輸出當作 `{{NOTEBOOKLM_MCP_COMMAND}}`。
 
 ### 共用契約：登入信任邊界與有限修復
