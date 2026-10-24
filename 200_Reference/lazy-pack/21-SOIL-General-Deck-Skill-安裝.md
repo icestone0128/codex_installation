@@ -158,7 +158,7 @@ lesson duration.
    and any `visuals` or `geometry` needs. See `references/layout-recipes.md`.
    When one plan feeds several formats, use `assets/soil-core-template.yaml`
    and `references/core-contract.md`; validate with
-   `python scripts/validate_core.py --spec <spec.yaml>`. Existing `visual`
+   `python3 scripts/validate_core.py --spec <spec.yaml>`. Existing `visual`
    fields and legacy page lists remain supported. Record factual sources per page.
 4. Cognitive editing: reduce noise, chunk, add information, structure, sequence,
    and step the content.

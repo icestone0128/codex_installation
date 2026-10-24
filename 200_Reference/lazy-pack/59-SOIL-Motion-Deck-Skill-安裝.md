@@ -24,7 +24,7 @@ Item 59 內嵌本技能完整套件。要達到完整製作效果，另外安裝
 - Node.js 22 以上、FFmpeg、Python 3.10 以上。
 - 每個輸出簡報資料夾以 npm 安裝 PptxGenJS 最新版。
 - Windows 可用 PowerPoint 輸出逐頁預覽；macOS／Linux 需 LibreOffice 與 Poppler。
-- 字型由 soil-general-deck 指引安裝；Item 59 不散布字型檔。
+- 需要電腦上已有的繁中字型；Item 59 不散布、也不安裝字型檔。簡報 helper 會唯讀查詢已安裝的字型（有 `fc-list` 時用它），把選到的 heading／body family 印在 `FONT` 輸出；明確指定的 `headingFont`／`bodyFont` 找不到就停止，不會偷偷換字型。播放簡報的電腦也要有同一個 family。
 
 Item 34 可準備 Python 工具與 FFmpeg；Item 26 的安裝流程提供 HyperFrames 與 Node 環境。若平台尚未具備必要工具，依各 Item 的安裝說明處理。
 
@@ -34,6 +34,21 @@ Item 34 可準備 Python 工具與 FFmpeg；Item 26 的安裝流程提供 HyperF
 2. 先安裝或確認 Items 21、26、37、51。
 3. 複製文末「內建 Skill 完整安裝內容」中的整段腳本執行。它只會寫入 {{SYNC_ROOT}}/skills/soil-motion-deck，不會安裝 runtime 或修改既有作品。
 4. 開啟新工作階段，確認三個 Agent 都能辨識 soil-motion-deck。
+
+## 驗證
+
+安裝後離線執行技能自帶的測試（只用測試自己產生的暫存檔，不需要網路、不呼叫配音或雲端服務）：
+
+```bash
+python3 -m unittest discover -s "{{SYNC_ROOT}}/skills/soil-motion-deck/tests" -v
+node "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_helpers.js"
+```
+
+通過標準：
+
+- unittest 全部 `OK`；Node 測試印出 `PASS`。
+- Codex、Claude、AntiGravity 的 skills 入口都看得到 `soil-motion-deck/SKILL.md`（`find -L` 三個入口）。
+- 第一次實際製作時，`FONT` 輸出列出的 family 確實存在，縮圖沒有方塊或空字。
 
 ## 使用方式
 
@@ -169,12 +184,12 @@ metadata:
 先在影片完成後建立靜音孿生專案，再渲染無旁白、無字幕版本。範例指令如下，將路徑換成實際值：
 
 ```bash
-python <skill>/scripts/make_silent.py --project <影片專案>
+python3 <skill>/scripts/make_silent.py --project <影片專案>
 export HYPERFRAMES_SKIP_SKILLS=1
 export HYPERFRAMES_NO_TELEMETRY=1
 cd <靜音專案>
 npx hyperframes render --quality high --output renders/silent.mp4
-python <skill>/scripts/cut_clips.py --project <影片專案> --video <靜音專案>/renders/silent.mp4 --map p03=02-concept p06=04-proof --out <工作區>/deck/media
+python3 <skill>/scripts/cut_clips.py --project <影片專案> --video <靜音專案>/renders/silent.mp4 --map p03=02-concept p06=04-proof --out <工作區>/deck/media
 ```
 
 Windows PowerShell 將兩行 export 改為 `$env:HYPERFRAMES_SKIP_SKILLS='1'` 與 `$env:HYPERFRAMES_NO_TELEMETRY='1'`；所有 HyperFrames 呼叫都保留這兩個設定，不讓 render 管理全域 skills 或送遙測。靜音腳本只移除真正的 audio／字幕節點，不把註解或 script 裡的字串當標籤；輸出前會核對其餘節點與場景保全。

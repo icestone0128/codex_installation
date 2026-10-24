@@ -33,8 +33,10 @@
 
 ## 2026-07-29 聲音規格固定值
 
-- 旁白未指定性別時先確認女聲或男聲；女聲記錄 Anna Su → HsiaoChen →
-  macOS `say`，男聲記錄跳過 ElevenLabs → YunJhe → macOS `say`。
+- 旁白未指定性別時先確認女聲或男聲，一律經 `voice-reply --voice-gender female|male`
+  生成；女聲記錄 Anna Su → HsiaoChen → Apple 神經語音 Shufen → macOS `say`（Meijia），
+  男聲記錄跳過 ElevenLabs → YunJhe → Apple 神經語音 Chenghan → 停止報錯（男聲不退到
+  `say`）。機密內容記錄 `voice-reply --engine say --voice-gender female|male`（只用本機聲音）。（2026-10-24 依現行聲音路由更正）
 - 需要字幕或逐字稿時，Spec 記錄正式 STT 為 Groq → faster-whisper →
   MacWhisper；whisper.cpp 只供明確快速預覽，SenseVoice 只供補充分析。
 

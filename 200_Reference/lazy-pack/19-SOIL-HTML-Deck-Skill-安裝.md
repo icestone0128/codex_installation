@@ -1198,7 +1198,7 @@ For `[ICON]`, generate a single icon sheet with exactly N icons in a horizontal
 row on a dark background. Crop each icon, then run:
 
 ```bash
-python "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/remove_bg.py" --dir images
+python3 "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/remove_bg.py" --dir images
 ```
 
 The script expects files named `icon_*.png` unless specific files are passed.
@@ -1292,8 +1292,8 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md" <
 1. 定義每頁的學習任務、核心主張、版型與互動類型；先看 `references/interaction-router.md`。
 2. 使用 `validate_interactive_spec.py` 的 `--spec <spec.yaml>` 指定規格；以 Python 執行 `scripts/` 中該檔案。它檢查型別、頁數、階段順序、語意路由、互動目的與無障礙宣告，不替你判斷教材正確性。
 3. 先做封面、一般內容、代表性互動三頁；依使用者既有授權繼續，只有教學目的或重大選擇未決才停。
-4. 單檔資產用 `python scripts/embed_assets.py --template <template.html> --output <new.html> --asset COVER=<image.png>`。範本 token 為 `{{ASSET_COVER}}`；CSS／JS 可用 `--text STYLE=<style.css>` 對應 `{{TEXT_STYLE}}`。來源位元直接 base64，不轉 JPEG，所以透明度與動畫幀保留。既有輸出會被拒絕，不覆寫作品。
-5. 執行 `python scripts/verify_html.py --html <new.html> --spec <spec.yaml> --strict-offline`。此工具只回報 **STATIC VALID**，檢查頁數、互動宣告、控制項種類、標籤、fallback、備註、id 與打包資源；不能把它當成操作測試。
+4. 單檔資產用 `python3 scripts/embed_assets.py --template <template.html> --output <new.html> --asset COVER=<image.png>`。範本 token 為 `{{ASSET_COVER}}`；CSS／JS 可用 `--text STYLE=<style.css>` 對應 `{{TEXT_STYLE}}`。來源位元直接 base64，不轉 JPEG，所以透明度與動畫幀保留。既有輸出會被拒絕，不覆寫作品。
+5. 執行 `python3 scripts/verify_html.py --html <new.html> --spec <spec.yaml> --strict-offline`。此工具只回報 **STATIC VALID**，檢查頁數、互動宣告、控制項種類、標籤、fallback、備註、id 與打包資源；不能把它當成操作測試。
 6. 在真瀏覽器測桌面與窄螢幕、首末頁、鍵盤換頁、slider／表單不誤換頁、焦點、觸控操作、hash 重載、講者備註、列印、reduced motion。關閉網路後重載，檢查 console 與資產；JavaScript 停用時也要讀得到靜態意義。
 
 ## 導覽與降級

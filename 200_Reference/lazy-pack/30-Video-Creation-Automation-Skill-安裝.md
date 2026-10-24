@@ -11,7 +11,7 @@
 - 來源 commit：`3bcb03f`。
 - 2026-06-29 依實際重跑 HyperFrames 生成影片流程，補入離線可重現資源規則、Google Fonts / 遠端 texture 禁用、HyperFrames lint / validate / inspect / render 驗證與 sandbox Chrome route。
 - 2026-07-28 新增 ImageMagick 中文字卡、免費 Pexels API 素材 manifest／下載、ElevenLabs credits TTS 與 FFmpeg BGM ducking routes；明確排除預設 vertical-short／9:16 裁切。
-- 2026-07-29 旁白路由改為先確認女聲或男聲：女聲 Anna Su → HsiaoChen，男聲跳過 ElevenLabs 使用 YunJhe，macOS `say` 為最終離線備援。
+- 2026-07-29 旁白路由改為先確認女聲或男聲：女聲 Anna Su → HsiaoChen，男聲跳過 ElevenLabs 使用 YunJhe，macOS `say` 為最終離線備援。（此為當時紀錄，已由現行路由取代：女聲 Anna Su → HsiaoChen → Apple Shufen → `say`；男聲 YunJhe → Apple Chenghan → 停止報錯，不退到 `say`。）
 - 2026-07-29 規劃階段新增必填 `TOOL_EVALUATION.md`，並升級成跨影片 Skills 共用的 53-route catalog 與 validator；所有工具都必須留下 selected／fallback／not-needed／unavailable／excluded 決定與理由，再和 `SCRIPT.md` 一起進入既有確認閘門。
 - 三 Agent 共用全域 skill：`{{SYNC_ROOT}}/skills/video-creation-automation/SKILL.md`。
 
@@ -36,10 +36,11 @@
 - 將來源工具專屬入口、安裝路徑、相容性表格與 agent 包裝改寫為共用工作流與三個 Agent adapter。
 - 不內嵌 API key、OAuth token、素材檔、成品影片或個人品牌資產。
 - 共用核心以 HyperFrames、共用 script／CLI、Playwright／ffmpeg 與可驗證渲染契約為準；影像生成依當前 Agent 原生能力或已核准 fallback 執行。
-- Pexels 只下載使用者選定的原始素材並保留來源頁／作者；一般旁白
-  透過 `voice-reply` 先確認女聲或男聲，再使用對應固定 route。只有女聲
-  route 可直接呼叫 ElevenLabs adapter，且仍須本機 key 與
-  `--confirm-cloud`。
+- Pexels 只下載使用者選定的原始素材並保留來源頁／作者。旁白一律只經
+  `voice-reply --voice-gender female|male`，先確認女聲或男聲，不直接呼叫
+  ElevenLabs 或 Edge-TTS：女聲 Anna Su → HsiaoChen → Apple Shufen → macOS `say`；
+  男聲跳過 ElevenLabs → YunJhe → Apple Chenghan → 停止報錯。機密內容用
+  `voice-reply --engine say --voice-gender female|male`（只用本機聲音）。
 
 ## 前置條件
 
@@ -86,7 +87,7 @@
 - [ ] HTML / CSS / JS 已通過 HyperFrames lint / validate / inspect；最終 MP4 已用 `ffprobe` 驗證。
 - [ ] 沒有外部字型、遠端 texture、favicon 或不可重現 URL 依賴。
 - [ ] 使用 Pexels 時有來源頁／作者紀錄；旁白已記錄實際使用
-  `elevenlabs-file`、`edge-file` 或 `say`，敏感內容只走離線 route。
+  `elevenlabs-file`、`edge-file`、`macos-neural` 或 `say`（男聲的一般路線不會落到 `say`，只有明確走 `--engine say` 的機密內容才會），敏感內容只走離線 route。
 - [ ] 沒有把 API key、OAuth token、影片素材、個人照片或成品影片寫進 repo。
 - [ ] Codex、Claude、AntiGravity 重載後，都可用 `video-creation-automation` 或「沒有影片、從零做影片」相關語句觸發。
 
