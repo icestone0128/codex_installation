@@ -49,6 +49,7 @@
 - [ ] Items 27／30 仍寫「55 個 route」，validator 實際是 62。
 - [ ] 既有問題：`build_type3_html_v3_soil_skill.py` 把成品寫進 skill 自己的 scripts 資料夾且會覆寫；`remove_bg.py` 原地覆寫圖檔。
 - [ ] 決定要不要替 `codex_installation` 開 Dependabot alerts（目前回應 `Vulnerability alerts are disabled.`；repo 幾乎沒有套件相依，不急）。
+- [ ] 第二輪複驗留下的低嚴重度（中等以上已修並推送 `d641f1a`／`a93278e`／`a549b44`）：Item 31 與 `youtube-transcript-collector` 驗證段的 `python3 -m pip install --user PyYAML` 在 Homebrew Python 3.15 會被 EXTERNALLY-MANAGED 擋下，改成只檢查 `import yaml`、缺了才走共用工具包；Item 31 說升級 yt-dlp「照 Item 58」，但別人的電腦要先把 Item 34 安裝器加進 `EXTRA_INSTALLERS`，Item 58 沒寫；`--js-runtime none` 名稱易誤會（實際只是不加參數，yt-dlp 仍預設啟用 Deno），前檢選 Deno 時 `node_option` 也不是空的；`video-creation-automation/references/gotchas.md` 還提到需要 `--confirm-cloud` 的舊 ElevenLabs adapter（`voice-reply` 沒有這個旗標），Item 30 也還寫「ElevenLabs adapters」；Item 59 照文件跑 unittest 時，沒設 `PYTHONDONTWRITEBYTECODE` 的電腦可能把 `__pycache__` 寫進 skill 資料夾。
 
 其餘沒有立即待辦。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
