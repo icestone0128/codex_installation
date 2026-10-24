@@ -56,7 +56,7 @@ skill 保留上游 ID，方便追蹤更新。
 上游 manifest 仍追蹤全部 38 個 skill 目錄，但下列 11 個不進正式套件（上游原有的 `deprecated/` 與 `personal/` 目錄已移除）：
 
 - `in-progress/` 7 個（`chief-of-staff`、`claude-handoff`、`loop-me`、`setup-ts-deep-modules`、`writing-beats`、`writing-fragments`、`writing-shape`）：尚未穩定，不加入全域觸發面。
-- `misc/` 4 個（`git-guardrails-claude-code`、`migrate-to-shoehorn`、`obsidian-Readwise`、`setup-pre-commit`）：不屬於本工程方法核心或為單一工具專屬腳本。
+- `misc/` 4 個（`git-guardrails-claude-code`、`migrate-to-shoehorn`、`scaffold-exercises`、`setup-pre-commit`）：不屬於本工程方法核心或為單一工具專屬腳本。
 
 完整來源路徑、安裝映射與排除理由位於：
 
@@ -95,13 +95,36 @@ python3 "{{SYNC_ROOT}}/skills/engineering-methods/scripts/check_upstream.py" \
   --source "/path/to/mattpocock-skills"
 ```
 
-出現更新時，先閱讀：
+加上 `--source` 時，檢查器也會比對 manifest 與上游實際的 skill 資料夾：
+`manifest_missing_path=` 是上游有、manifest 沒追蹤的；`manifest_stale_path=`
+是 manifest 有、上游已經沒有的。任何一邊不是空的就回傳 exit 5。clone 下來的
+上游只當資料讀，不執行它的腳本或安裝程式。
+
+`status=update-available` 代表上游有新版可以評估，不是錯誤。出現更新時，先閱讀：
 
 `{{SYNC_ROOT}}/skills/engineering-methods/references/update-workflow.md`
 
 更新必須重新分類所有來源項目、保留本機安全 adapter、重建本 Item、
 同步 Obsidian，並跑隔離安裝驗證。更新檢查器不會自行下載、合併或覆寫
 skills。
+
+## 從舊版升級
+
+安裝區塊只會新增或覆寫檔案，不會刪除。用舊版 Item 40 裝過的人，上游已退役的
+項目會留在原地，其中 skill 還可能繼續被自動觸發。目前的退役清單記在
+`upstream-manifest.json` 的 `retired`：
+
+- `resolving-merge-conflicts`（上游已刪除）
+- `writing-great-skills`（上游改名為 `writing-for-agents`）
+- `domain-modeling/references/CONTEXT-FORMAT.md`（由 `GLOSSARY-FORMAT.md` 取代）
+
+升級步驟：
+
+1. 先跑下方〈驗證〉的 `verify_suite.py`。它會用
+   `retired skill still installed` 或 `retired file still installed` 列出殘留項目。
+2. 列出的 skill 資料夾先向使用者說明「這是哪個已退役的 skill、裡面有什麼」，取得確認後再移到垃圾桶
+   （macOS 用 `trash <路徑>`；Windows 用 PowerShell 的資源回收筒，不用 `rm`）。單一檔案可直接移到垃圾桶。
+3. 再跑一次 `verify_suite.py`，`summary=PASS` 才算升級完成；之後開新的 Agent session，讓三個 Agent 重新讀取 skill 清單。
 
 ## 驗證
 
@@ -125,7 +148,8 @@ python3 "{{SYNC_ROOT}}/skills/engineering-methods/scripts/verify_suite.py" \
 - 每個 `SKILL.md` 名稱、描述與上游 baseline 完整。
 - 每個 package 有 Codex UI metadata。
 - Codex、Claude、AntiGravity 原生入口解析到同一共用主版本。
-- `check_upstream.py --require-current` 回傳成功。
+- 沒有殘留的退役 skill 或檔案（見〈從舊版升級〉）。
+- `check_upstream.py` 回傳 0。結果是 `status=current` 或 `status=update-available` 都算安裝成功；後者只代表上游有新版可以評估。`--require-current`（不一致時回傳 4）是維護者確認基線已追到最新時用的，不是安裝的通過標準。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
 
@@ -440,7 +464,7 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `to-tickets` | `skills/engineering/to-tickets` | engineering | user | Supports native sub-issue / blocking edges and local Markdown fallback; confirms external tracker batch writes. |
 | `triage` | `skills/engineering/triage` | engineering | user | Moves `AGENT-BRIEF.md` and `OUT-OF-SCOPE.md` under `references/`; confirms external tracker mutations. |
 | `wayfinder` | `skills/engineering/wayfinder` | engineering | user | Keeps `wayfinder:<type>` labels separate from triage labels, wires real IDs in a second pass, and gates branch/PR writes. |
-| `wizard` | `skills/engineering/wizard` | engineering | model | Moves `template.sh` under `scripts/template.sh`; generates interactive bash setup/migration wizards and gates repo commits. |
+| `wizard` | `skills/engineering/wizard` | engineering | model | Moves `template.sh` under `scripts/template.sh`; generates interactive bash setup/migration wizards and gates repo commits. Local adaptation: the template library adds `write_secret_file`, so secrets go to the local secrets folder instead of a project `.env`. |
 | `grill-me` | `skills/productivity/grill-me` | productivity | user | Stateless wrapper around `$grilling`. |
 | `grilling` | `skills/productivity/grilling` | productivity | model | Round-based frontier interviewing along the decision tree with "yes"-ready recommendations; never builds without confirmation. |
 | `handoff` | `skills/productivity/handoff` | productivity | user | Writes temporary task handoffs to `$TMPDIR`/`/tmp` without touching root `HANDOFF.md`. |
@@ -453,13 +477,16 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 
 - `resolving-merge-conflicts` (`skills/engineering/resolving-merge-conflicts`): deleted upstream in `daa01d8a` ("No longer needed") and removed from the local suite.
 - `writing-great-skills` (`skills/productivity/writing-great-skills`): renamed and expanded upstream to `writing-for-agents` (`skills/productivity/writing-for-agents`).
+- `domain-modeling/references/CONTEXT-FORMAT.md`: replaced by `GLOSSARY-FORMAT.md`.
+
+The three retired items are listed under `retired` in `upstream-manifest.json`. An install made from an older Item 40 still has them, because the installer only adds or overwrites files; `scripts/verify_suite.py` reports any that remain, and the upgrade steps in Item 40 move them to the trash.
 
 ## Excluded Upstream Categories
 
 - `skills/deprecated/`: upstream now deletes retired skills instead of keeping a `deprecated/` archive (`skills/deprecated/README.md`).
 - `skills/personal/`: removed upstream (`edit-article` and `obsidian-vault` were deleted).
 - `skills/in-progress/`: `chief-of-staff`, `claude-handoff`, `loop-me`, `setup-ts-deep-modules`, `writing-beats`, `writing-fragments`, `writing-shape`. Upstream marks this directory as unstable work in progress (`wizard` and `to-questionnaire` graduated into the stable suite).
-- `skills/misc/`: `git-guardrails-claude-code`, `migrate-to-shoehorn`, `obsidian-Readwise`, `setup-pre-commit`. Upstream marks this directory as frozen reference material.
+- `skills/misc/`: `git-guardrails-claude-code`, `migrate-to-shoehorn`, `scaffold-exercises`, `setup-pre-commit`. Upstream marks this directory as frozen reference material.
 
 ## Relationship To Existing Skills
 
@@ -500,8 +527,16 @@ or when the user asks to check `mattpocock/skills` for updates.
    python3 "{{SYNC_ROOT}}/skills/engineering-methods/scripts/check_upstream.py"
    ```
 
-   If you have a temporary clone of `mattpocock/skills`, pass `--source <clone>`
-   to inspect changed paths since `baseline_sha`.
+   `status=update-available` means there is a newer upstream to evaluate; it is
+   not an error. If the SHA is unchanged, stop here.
+
+   To see what changed, clone `https://github.com/mattpocock/skills` into a new
+   temporary directory outside any repo and outside `{{SYNC_ROOT}}`, then pass
+   it with `--source <clone>`. The clone is read-only source data: never run its
+   scripts, installers or package hooks. With `--source`, the checker also lists
+   upstream skill folders the manifest does not track (`manifest_missing_path=`)
+   and manifest entries upstream no longer has (`manifest_stale_path=`), and
+   exits 5 when either list is non-empty.
 
 2. Inspect added, removed, or renamed skills against
    `references/integration-map.md`.
@@ -511,12 +546,14 @@ or when the user asks to check `mattpocock/skills` for updates.
      and `skills/personal/` stay excluded unless the user explicitly asks to
      adapt one.
 
-3. Back up any skill or knowledge file before overwriting it:
+3. Back up any skill or knowledge file before overwriting it. Take the
+   timestamp once, so `touch` updates the backup folder itself (the retention
+   cleanup reads its mtime):
 
    ```bash
-   cp -R "{{SYNC_ROOT}}/skills/<skill-name>" \
-     "{{SYNC_ROOT}}/backups/<skill-name>.bak.$(date +%Y%m%d-%H%M%S)"
-   touch "{{SYNC_ROOT}}/backups/<skill-name>.bak.$(date +%Y%m%d-%H%M%S)"
+   BACKUP="{{SYNC_ROOT}}/backups/<skill-name>.bak.$(date +%Y%m%d-%H%M%S)"
+   cp -R "{{SYNC_ROOT}}/skills/<skill-name>" "$BACKUP"
+   touch "$BACKUP"
    ```
 
 4. Update affected packages in `{{SYNC_ROOT}}/skills` through the
@@ -530,17 +567,23 @@ or when the user asks to check `mattpocock/skills` for updates.
    - Update `metadata.upstream-baseline` in every suite skill when promoting the
      suite baseline.
    - Update `references/upstream-manifest.json` and
-     `references/integration-map.md`.
+     `references/integration-map.md`. A skill or file that upstream deleted or
+     renamed goes under `retired` in the manifest, so `verify_suite.py` can
+     report copies left behind by older installs.
 
 5. Validate the suite and shared skill entrypoints:
 
    ```bash
    python3 "{{SYNC_ROOT}}/skills/engineering-methods/scripts/verify_suite.py" --check-entrypoints
-   python3 "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/quick_validate.py" "{{SYNC_ROOT}}/skills/<skill-name>"
    python3 "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/package_claude_skill.py" validate "{{SYNC_ROOT}}/skills/<skill-name>"
-   python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/audit-agent-compatibility.py"
+   python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/audit-agent-compatibility.py" --root "{{SYNC_ROOT}}/skills/<skill-name>"
    python3 "{{SYNC_ROOT}}/skills/startup-sync/scripts/check_skill_budget.py" --strict
    ```
+
+   Where Codex is installed, also run its built-in validator:
+   `python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py" "{{SYNC_ROOT}}/skills/<skill-name>"`.
+   It needs PyYAML; without Codex, `package_claude_skill.py validate` above is
+   the shared check.
 
 6. Sync LazyPack and documentation mirrors when the user is working in or
    updating `codex_installation`:
@@ -550,11 +593,26 @@ or when the user asks to check `mattpocock/skills` for updates.
    - Update `200_Reference/lazy-pack/40-Engineering-Methods-Skill-Suite-安裝.md`
      and `200_Reference/lazy-pack/README.md` if skill counts or names changed.
    - Run `python3 200_Reference/scripts/check-lazypack-version-pins.py`.
+   - Install the rebuilt Item 40 into an isolated temporary root and verify it
+     there, so a broken embed never reaches the shared skills:
+
+     ```bash
+     TMP_ROOT="$(mktemp -d)"
+     awk '/^````bash$/{f=1;next} /^````$/{f=0} f' \
+       200_Reference/lazy-pack/40-Engineering-Methods-Skill-Suite-安裝.md \
+       | sed "s|{{SYNC_ROOT}}|$TMP_ROOT|g" > "$TMP_ROOT/install-item40.sh"
+     bash "$TMP_ROOT/install-item40.sh"
+     python3 "$TMP_ROOT/skills/engineering-methods/scripts/verify_suite.py" \
+       --skills-root "$TMP_ROOT/skills"
+     ```
+
+     Expect `summary=PASS installed=27`. The temporary root is the script's own
+     scratch space; remove it afterwards.
    - Sync `200_Reference/lazy-pack/` to Obsidian `專案庫/codex_installation/懶人包/`
      and verify with `diff -qr`.
    - Update Obsidian `專案庫/codex_installation/全域 Skills/全域 Skills 同步.md`.
    - Update `{{SYNC_ROOT}}/knowledge/upstream-sources.md` and run
-     `python3 "{{SYNC_ROOT}}/skills/arry-assistant/scripts/sync_obsidian_mirror.py"`.
+     `python3 "{{SYNC_ROOT}}/skills/arry-assistant/scripts/sync_obsidian_mirror.py" --obsidian-mirror "<Obsidian Arry 助手 mirror folder>"`.
 
 7. Remove any temporary upstream clone before finishing.
 AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_UPDATE_WORKFLOW_MD_FB95233A86
@@ -653,8 +711,13 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/upstream-manifest.jso
     {"source": "skills/in-progress/writing-shape", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
     {"source": "skills/misc/git-guardrails-claude-code", "target": null, "category": "misc", "status": "tracked-not-installed"},
     {"source": "skills/misc/migrate-to-shoehorn", "target": null, "category": "misc", "status": "tracked-not-installed"},
-    {"source": "skills/misc/obsidian-Readwise", "target": null, "category": "misc", "status": "tracked-not-installed"},
+    {"source": "skills/misc/scaffold-exercises", "target": null, "category": "misc", "status": "tracked-not-installed"},
     {"source": "skills/misc/setup-pre-commit", "target": null, "category": "misc", "status": "tracked-not-installed"}
+  ],
+  "retired": [
+    {"target": "resolving-merge-conflicts", "kind": "skill", "reason": "deleted upstream in daa01d8a"},
+    {"target": "writing-great-skills", "kind": "skill", "reason": "renamed upstream to writing-for-agents"},
+    {"target": "domain-modeling/references/CONTEXT-FORMAT.md", "kind": "file", "reason": "replaced by GLOSSARY-FORMAT.md"}
   ]
 }
 AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_UPSTREAM_MANIFEST_JSON_679CC865CB
@@ -702,7 +765,36 @@ def remote_head(repository: str, branch: str) -> str:
     return first_line.split()[0]
 
 
-def source_report(source: Path, baseline: str) -> dict:
+SKILL_CATEGORIES = (
+    "skills/engineering",
+    "skills/productivity",
+    "skills/deprecated",
+    "skills/in-progress",
+    "skills/misc",
+    "skills/personal",
+)
+
+
+def manifest_drift(source: Path, commit: str, manifest: dict) -> dict:
+    """Compare manifest sources with the skill folders upstream has at `commit`."""
+    output = run_git(
+        ["ls-tree", "-r", "--name-only", commit, "--", *SKILL_CATEGORIES],
+        cwd=source,
+    )
+    upstream = {
+        path.rsplit("/", 1)[0]
+        for path in output.splitlines()
+        if path.endswith("/SKILL.md") and path.count("/") == 3
+    }
+    listed = {entry["source"] for entry in manifest.get("skills", [])}
+    return {
+        "commit": commit,
+        "missing_from_manifest": sorted(upstream - listed),
+        "not_in_upstream": sorted(listed - upstream),
+    }
+
+
+def source_report(source: Path, baseline: str, manifest: dict) -> dict:
     if not (source / ".git").exists():
         raise RuntimeError(f"not a Git checkout: {source}")
     head = run_git(["rev-parse", "HEAD"], cwd=source)
@@ -723,12 +815,7 @@ def source_report(source: Path, baseline: str) -> dict:
                 "--name-status",
                 f"{baseline}..{head}",
                 "--",
-                "skills/engineering",
-                "skills/productivity",
-                "skills/deprecated",
-                "skills/in-progress",
-                "skills/misc",
-                "skills/personal",
+                *SKILL_CATEGORIES,
             ],
             cwd=source,
         )
@@ -738,6 +825,9 @@ def source_report(source: Path, baseline: str) -> dict:
         "head": head,
         "baseline_present": baseline_present,
         "changed_paths": changed,
+        "manifest_drift": manifest_drift(source, baseline, manifest)
+        if baseline_present
+        else None,
     }
 
 
@@ -751,7 +841,11 @@ def main() -> int:
     parser.add_argument(
         "--require-current",
         action="store_true",
-        help="Return exit 4 when upstream differs from the baseline.",
+        help=(
+            "Return exit 4 when upstream differs from the baseline. For maintainers "
+            "promoting a baseline; an installer treats update-available as a new "
+            "version to evaluate, not a failed install."
+        ),
     )
     args = parser.parse_args()
 
@@ -769,7 +863,9 @@ def main() -> int:
             "source": None,
         }
         if args.source:
-            report["source"] = source_report(args.source.expanduser().resolve(), baseline)
+            report["source"] = source_report(
+                args.source.expanduser().resolve(), baseline, manifest
+            )
     except (OSError, KeyError, IndexError, json.JSONDecodeError, RuntimeError) as error:
         print(f"ERROR {error}", file=sys.stderr)
         return 2
@@ -787,7 +883,18 @@ def main() -> int:
             print(f"changed_path_count={len(source['changed_paths'])}")
             for change in source["changed_paths"]:
                 print(f"change={change}")
+            drift = source["manifest_drift"]
+            if drift is not None:
+                print(f"manifest_missing={len(drift['missing_from_manifest'])}")
+                for path in drift["missing_from_manifest"]:
+                    print(f"manifest_missing_path={path}")
+                print(f"manifest_stale={len(drift['not_in_upstream'])}")
+                for path in drift["not_in_upstream"]:
+                    print(f"manifest_stale_path={path}")
 
+    drift = (report["source"] or {}).get("manifest_drift")
+    if drift and (drift["missing_from_manifest"] or drift["not_in_upstream"]):
+        return 5
     if args.require_current and report["status"] != "current":
         return 4
     return 0
@@ -906,6 +1013,16 @@ def main() -> int:
                 findings.append(f"{name}: explicit invocation policy missing")
             if not explicit and has_explicit_policy:
                 findings.append(f"{name}: unexpected explicit-only invocation policy")
+
+    # Installers only add or overwrite files, so an upgrade from an older suite
+    # keeps retired skills, which can still trigger.
+    for entry in manifest.get("retired", []):
+        leftover = skills_root / entry["target"]
+        if leftover.exists():
+            findings.append(
+                f"retired {entry.get('kind', 'item')} still installed: {leftover} "
+                f"({entry.get('reason', 'retired')}); move it to the trash"
+            )
 
     if args.check_entrypoints:
         user_home = Path.home()
@@ -3923,6 +4040,20 @@ A wizard is ephemeral by default: built for one run, saved to a scratch or
 `scripts/` path, deleted when the job's done. Commit it only when the user
 explicitly wants a repeatable setup path that should live in the repo.
 
+## Local Secrets Rule (adaptation)
+
+This setup never stores a real secret (API key, token, password, private key)
+in a project `.env`, a repo, or any synced folder. The shared template therefore
+adds one helper to the library: `write_secret_file NAME VALUE` saves the value
+as `${CODEX_HOME:-$HOME/.codex}/secrets/<name in lower case>` (folder `0700`,
+file `0600`; override the folder with `SECRETS_DIR`). Use it for every secret
+the wizard captures. `write_env` is for public values only (URLs, IDs, flags).
+`set_secret` stays the route for values CI needs, because they go to GitHub,
+not to a file. If a project's tooling can only read secrets from `.env`, stop
+and ask the user before writing one there; do not decide it yourself. The
+helper is the same in every wizard, so the "don't touch the library" rule still
+holds.
+
 ## Process
 
 ### 1. Scope the procedure
@@ -3940,9 +4071,9 @@ Then show the user the ordered list of stages and the values each produces, and
 confirm: they may add, drop, or reorder.
 
 **Done when:** every stage is named in order, and for each captured value you
-know (a) where the human gets it, (b) where it's written (`.env`, a GitHub
-secret, both, or nowhere; some stages are pure actions), and (c) whether it's
-secret (hidden entry) or public.
+know (a) where the human gets it, (b) where it's written (`.env` for public
+values, the local secrets folder for secrets, a GitHub secret, or nowhere; some
+stages are pure actions), and (c) whether it's secret (hidden entry) or public.
 
 ### 2. Map each stage's journey
 
@@ -3959,12 +4090,13 @@ follow.
 
 Copy `scripts/template.sh` to the target path. Replace the example stage with
 one `stage` per step, in dependency order. Use the library helpers: `stage`,
-`say`/`step`, `open_url`, `ask`/`ask_secret`, `write_env`,
+`say`/`step`, `open_url`, `ask`/`ask_secret`, `write_env`, `write_secret_file`,
 `set_secret`/`set_var`, `pause`/`confirm`. Set `TOTAL_STAGES` to the number of
 stages you wrote.
 
 Hold the bar the template sets: open the URL before asking for its value, use
-`ask_secret` for anything secret, `write_env` every persisted value,
+`ask_secret` for anything secret, `write_secret_file` every persisted secret,
+`write_env` every persisted public value,
 `set_secret` only the values CI actually needs, and `confirm` before any
 irreversible action. Each `stage` clears the screen so only the current step is
 visible: keep a stage to one focused task so nothing the human needs scrolls
@@ -3976,8 +4108,8 @@ away. Don't touch the library above the marker.
 - `chmod +x <script>`.
 - Don't run it end-to-end yourself: it opens browsers and blocks on human input.
   Trace it statically instead: every value from step 1 is captured and lands
-  where step 1 said, and every `set_secret` name exactly matches a `secrets.*`
-  reference in CI.
+  where step 1 said, no secret reaches `write_env`, and every `set_secret` name
+  exactly matches a `secrets.*` reference in CI.
 - Tell the user how to run it. Commit it and link it from the README only when
   the user explicitly asked for a repeatable committed setup path.
 AGENT_LAZYPACK_WIZARD_SKILL_MD_0E95F5A366
@@ -4022,6 +4154,9 @@ _STAGE_INDEX=0
 ENV_FILE="${ENV_FILE:-.env}"
 WRITTEN_ENV=()    # KEYs written to ENV_FILE this run
 WRITTEN_SECRET=() # secret NAMEs set this run
+WRITTEN_SECRET_FILE=() # secret NAMEs stored outside the project this run
+# Local rule: real secrets never go into a project .env; they live here.
+SECRETS_DIR="${SECRETS_DIR:-${CODEX_HOME:-$HOME/.codex}/secrets}"
 SKIPPED=()        # things we couldn't do (e.g. gh missing)
 
 # _clear wipes the terminal so only the current step is on screen. No-op when
@@ -4146,6 +4281,21 @@ write_env() {
   printf '  %s✓ wrote%s %s → %s\n' "$GREEN" "$RESET" "$key" "$ENV_FILE"
 }
 
+# write_secret_file NAME VALUE stores a secret outside the project as
+# $SECRETS_DIR/<name in lower case> (folder 0700, file 0600) and sets $NAME.
+# Use it instead of write_env for API keys, tokens and passwords; the app or a
+# shell then reads the file, e.g. KEY="$(cat "$SECRETS_DIR/key")".
+write_secret_file() {
+  local name="$1" value="$2" file
+  file="$SECRETS_DIR/$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')"
+  (umask 077 && mkdir -p "$SECRETS_DIR") && chmod 700 "$SECRETS_DIR"
+  (umask 077 && printf '%s' "$value" > "$file")
+  chmod 600 "$file"
+  printf -v "$name" '%s' "$value"
+  WRITTEN_SECRET_FILE+=("$name")
+  printf '  %s✓ stored%s %s → %s\n' "$GREEN" "$RESET" "$name" "$file"
+}
+
 # set_secret NAME VALUE sets a GitHub Actions repo secret via gh. Falls back
 # to a warning (and records it) if gh is unavailable or unauthenticated.
 set_secret() {
@@ -4180,6 +4330,7 @@ finish() {
   printf '\n%s%s  ✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
   (( ${#WRITTEN_ENV[@]} ))    && note "wrote ${#WRITTEN_ENV[@]} value(s) to $ENV_FILE: ${WRITTEN_ENV[*]}"
   (( ${#WRITTEN_SECRET[@]} )) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
+  (( ${#WRITTEN_SECRET_FILE[@]} )) && note "stored ${#WRITTEN_SECRET_FILE[@]} secret(s) in $SECRETS_DIR: ${WRITTEN_SECRET_FILE[*]}"
   if (( ${#SKIPPED[@]} )); then
     printf '\n'; warn "still to do by hand:"
     for s in "${SKIPPED[@]}"; do note "  - $s"; done
@@ -4208,8 +4359,8 @@ step "On the API keys page, copy the Publishable key (starts pk_test_)."
 ask STRIPE_PUBLISHABLE_KEY "Paste the publishable key:"
 step "Click 'Reveal test key' on the Secret key row, then copy it."
 ask_secret STRIPE_SECRET_KEY "Paste the secret key:"
-write_env STRIPE_PUBLISHABLE_KEY "$STRIPE_PUBLISHABLE_KEY"
-write_env STRIPE_SECRET_KEY "$STRIPE_SECRET_KEY"
+write_env STRIPE_PUBLISHABLE_KEY "$STRIPE_PUBLISHABLE_KEY"   # public, fine in .env
+write_secret_file STRIPE_SECRET_KEY "$STRIPE_SECRET_KEY"     # secret: outside the repo
 set_secret STRIPE_SECRET_KEY "$STRIPE_SECRET_KEY"   # CI needs this one
 # ──────────────────────────────────────────────────────────────────────────
 
