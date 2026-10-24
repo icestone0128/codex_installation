@@ -11,7 +11,7 @@
 - `code-animation-video` 0.4.2（全新 Agent 做出 51 秒片 PASS）；`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
 - YouTube 字幕：共用 runtime 只有 Node，抓字幕腳本會自動用同一個直譯器並加 `--js-runtimes node`；macOS 內建 `/usr/bin/python3` 帶舊版 yt_dlp（2025.10.14），不要用它跑。
 - 2026-10-24 09:52 AntiGravity 依 Arry 指示把 `100_Todo/drafts/` 與當時的 `codex_symlink/backups/` 移到垃圾桶；之後當天整合與修正的備份都在 `codex_symlink/backups/`（`*.bak.20261024-*`）。
-- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。外部教材的 `live/`、`appendix/` 已於 2026-10-24 整份比對完（9 份整合進 Items 09／10／11／12／16，14 份略過，判定在私有登錄表），整份比對旗標已清除，之後週三只看 diff。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
+- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。commit 前機密掃描 hook（`project-init-sync/scripts/commit_secret_scan.py`，pre-commit／pre-merge-commit／commit-msg）已裝在本 repo；私有字樣清單在 `codex_symlink/workflows/commit-scan-patterns.txt`，新電腦 Drive 同步後自動生效，但每個 clone 要各跑一次 `install`。外部教材的 `live/`、`appendix/` 已於 2026-10-24 整份比對完（9 份整合進 Items 09／10／11／12／16，14 份略過，判定在私有登錄表），整份比對旗標已清除，之後週三只看 diff。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
 - 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已登入、每週日 06:00 自動更新（dry-run 也會跑 `brew update`、CHECKS 與 `claude mcp list`）；`python3` 是 Homebrew 3.15。
 
 ## Next action
@@ -41,12 +41,11 @@
 - [ ] 4. `python3 "$D" local score_fake <run_id>`：判定全部符合預期答案才算過。
 - [ ] 5. `python3 "$D" bridge stop`，再 `bridge check` 回報剩餘單元與實際用量；結果寫回 Item 54〈作者電腦的安裝結果〉並重新同步 LazyPack。
 
-**外部教材整份比對留下的提案（2026-10-24，未動手，要 Arry 決定）**：
+**commit 前機密掃描留下的低嚴重度（2026-10-25；三項提案已完成，中等以上已修）**：
 
-- [ ] commit 前用 `pre-commit` hook 做機密掃描，讓 core-rules 的「commit 前掃 secret」有機制強制，而不只靠 Agent 自律。
-- [ ] 補一段 worktree 路徑陷阱：Claude 桌面版在 worktree 裡改檔時，使用者開著的原資料夾看不到變更，要先確認改在哪個分支與資料夾。
-- [ ] `.mcp.json` 裡寫死的 key 改用 `${ENV_VAR}` 引用，或把該檔列入 `.gitignore`。
-- [ ] 低度：`gitignore.template` 也會擋掉 `id_rsa.pub`（公鑰，影響不大）。
+- [ ] `commit_secret_scan.py` 未涵蓋：Python／TS 型別註記與 Go `:=`、Ruby `=>`、反引號字串的賦值；單獨出現的 Basic auth、Slack／Discord webhook、Telegram bot、`hf_`、`GOCSPX-`、`glpat-`、`npm_`、`SG.`、`ya29.`；含空格的 passphrase、短於 12 字的未加引號密碼、`DB_PASS`／`KEY_PASSPHRASE`、`redis://:pw@`、`curl -u`、`.netrc`；檔名 `.envrc`、`prod.env`、`token.json`、`*.key`、`*.jks`；UTF-16 文字檔；`.gitattributes` 設 `-diff` 時名稱規則失效。
+- [ ] 誤擋：把 password 參數設成另一個變數或屬性（例如 self 開頭、雜湊後的變數名）、publicKey 設成函式呼叫結果、cacheKey／queryKey 的長字串、路徑型的值、f-string 組出的連線字串；超長 base64 單行掃描時間平方成長；`gitignore.template` 也擋 `id_rsa.pub`。
+- [ ] 要不要在 Claude 的 deny 規則加 `Bash(git commit --no-verify:*)` 與 `-n`（會改設定檔，等 Arry 決定）。
 
 **全新 Agent 驗收後的低嚴重度待修（2026-10-24；中等以上 11 項已修並推送 `de9c8e7`／`31e4c52`／`7cf3eff`，以下 Arry 決定先列待辦）**：
 
@@ -80,8 +79,8 @@
 
 ## Last verified
 
+2026-10-25 00:05 CST，Claude，device=Arrys-MacBook-Air.local；三項提案完成（commit 前機密掃描 hook、worktree 路徑陷阱、MCP 設定不寫死 key，Items 09／10／12）。全新 Agent 驗收三輪，中等以上逐輪修正；最後一輪的 3 條中等（測試腳本被自身 hook 擋、特殊換行字元漏掃、submodule 被誤擋）修正後只做本機實測：回歸測試 76／76（Python 3.15 與 3.9）、repo 與全域 skills 全量掃描 0 誤擋，沒有再派全新 Agent 複驗。
+
 2026-10-24 23:05 CST，Claude，device=Arrys-MacBook-Air.local；外部教材 `live/`、`appendix/` 整份比對整合（Items 09／10／11／12／16）。全新 Agent 唯讀驗收找到 4 條中等，修正後另一個全新 Agent 複驗通過（中等以上 0）；實跑 skills 內嵌 52 identical、knowledge 12 identical、0 version pin、改寫重疊 0 段 ≥40 字、懶人包與 Arry 助手鏡像 `diff -qr` 通過。
 
 2026-10-24 18:12 CST，Claude，device=Arrys-MacBook-Air.local；依本人要求收工。本 session 推送 13 個 commit（`df2aae7`～`9eb5b27`）：外部教材 repo 比對整合、Codex／AntiGravity commit 的全新 Agent 唯讀驗收，以及三輪修正與複驗。收工實跑 skills 內嵌 52 identical、knowledge 12 identical、0 version pin，懶人包與 Arry 助手鏡像 `diff -qr` 通過；最後一輪修正（`64e4a97`／`bb53fde`）只做了本機實測，還沒有全新 Agent 複驗。
-
-2026-10-24 09:52 CST，AntiGravity，device=Arrys-MacBook-Air.local；依 Arry 指示將 Engineering Methods Skill Suite（LazyPack Item 40）由上游 `mattpocock/skills` `2ab95809`（22 個 skills）更新至 `5beb35b040e3de97e54fa9e386d7e42d15c295c2`（27 個穩定 skills：移除 `resolving-merge-conflicts`，`writing-great-skills` 改名為 `writing-for-agents`，新增 `implement-spec`、`pr`、`retro`、`wizard`、`to-questionnaire`、`wait-what`），並將 `100_Todo/drafts/` 下全部 15 個比對／中繼資料夾與 `codex_symlink/backups/` 下全部備份移至 macOS 垃圾桶。實跑 `verify_suite.py --check-entrypoints` PASS（27/27）、`check_upstream.py --require-current` current、skills embeds 52 identical／0 drift、knowledge embeds 12 identical／0 drift、0 version pin、隔離安裝驗證 PASS；Codex 可見 96 項、0 截斷；懶人包與 Arry 助手鏡像 `diff -qr` 通過；commit 並 push 至 `origin/main`。
