@@ -11,7 +11,7 @@
 - `code-animation-video` 0.4.2（全新 Agent 做出 51 秒片 PASS）；`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
 - YouTube 字幕：共用 runtime 只有 Node，抓字幕腳本會自動用同一個直譯器並加 `--js-runtimes node`；macOS 內建 `/usr/bin/python3` 帶舊版 yt_dlp（2025.10.14），不要用它跑。
 - 2026-10-24 09:52 AntiGravity 依 Arry 指示把 `100_Todo/drafts/` 與當時的 `codex_symlink/backups/` 移到垃圾桶；之後當天整合與修正的備份都在 `codex_symlink/backups/`（`*.bak.20261024-*`）。
-- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:30（mathruffian-dot 已對應 repo）、週三 6:30（外部教材）、週五 6:30（Engineering Methods 上游）。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
+- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
 - 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已登入、每週日 06:00 自動更新（dry-run 也會跑 `brew update`、CHECKS 與 `claude mcp list`）；`python3` 是 Homebrew 3.15。
 
 ## Next action
