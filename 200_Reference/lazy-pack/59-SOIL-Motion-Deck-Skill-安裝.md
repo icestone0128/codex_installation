@@ -431,7 +431,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/make_silent.p
 cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/make_silent.py" <<'AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_MAKE_SILENT_PY_4AFAA82B95'
 """Build a separate silent copy of a rendered HyperFrames project for slide clips.
 
-Usage: python make_silent.py --project PATH [--out PATH]
+Usage: python3 make_silent.py --project PATH [--out PATH]
 The source project is read only. Existing output folders are never replaced.
 Adapted from mathruffian-dot/soil-motion-deck (MIT).
 """

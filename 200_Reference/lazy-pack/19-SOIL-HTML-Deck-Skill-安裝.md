@@ -1808,7 +1808,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/remove_bg.py" <<'AGENT_LAZYPA
 #!/usr/bin/env python3
 """
 remove_bg.py — PIL 亮度閾值去背腳本
-用法：python remove_bg.py [--dir <目錄>] [<檔案> ...]
+用法：python3 remove_bg.py [--dir <目錄>] [<檔案> ...]
 
 預設：處理當前目錄下所有 images/icon_*.png
 指定 --dir：處理該目錄下所有 icon_*.png
