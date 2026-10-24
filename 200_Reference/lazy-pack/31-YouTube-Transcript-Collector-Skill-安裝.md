@@ -156,7 +156,7 @@ Use this skill when a task involves YouTube videos, `yt-dlp`, subtitle downloads
 
 Default sequence:
 
-1. Verify or install `yt-dlp`.
+1. Verify `yt-dlp` using the intended Python runtime, then run `scripts/check_youtube_runtime.py` with that same interpreter. It reports EJS solver and Deno/Node availability without downloading, installing or reading cookies; `ready-for-trial` is not proof of successful YouTube access. A missing solver/runtime is a diagnostic, not proof that subtitles do not exist. If repair is needed, use the current official yt-dlp EJS instructions and the shared runtime installer only after the installation is authorized; prefer an already-installed supported runtime instead of automatically installing Deno.
 2. Search or collect the requested YouTube videos, then import the complete result set into `總表.md` before downloading subtitles. For channel-level jobs, collect both the channel `/videos` and `/streams` tabs, merge by video ID, and deduplicate before filtering keywords.
 3. Use `總表.md` as the source of truth for processing order, video titles, filenames, and row status.
 4. Identify livestreams or livestream replays before subtitle downloads. If `yt-dlp --dump-single-json` reports `live_status=was_live`, `is_live=true`, or `was_live=true`, mark the row as `直播影片` and do not download subtitles.
@@ -176,19 +176,13 @@ yt-dlp --version
 python3 -m pip show yt-dlp
 ```
 
-Install or upgrade when missing:
+Use the shared runtime for installation rather than creating another user-site copy:
 
 ```bash
-python3 -m pip install --user --upgrade yt-dlp
+bash "{{SETUP_REPO}}/200_Reference/scripts/python-tools/install_python_tools.sh"
 ```
 
-On macOS with user-site installs, the binary is commonly under:
-
-```text
-~/Library/Python/3.9/bin/yt-dlp
-```
-
-If the binary is installed but not on `PATH`, add the user-site bin directory to the shell profile or call it with the full path. Prefer a user-local install over system-wide package changes.
+Only run installation after it is authorized; routine upgrades follow `weekly-update-check`. Item 34 installs `yt-dlp[default]` so the resolver selects a matching EJS solver. Source the shared env loader or call `python-tools-python -m yt_dlp` when PATH points at another installation. Do not silently edit yt-dlp config or enable remote component downloads. The diagnostic minimums and explicit Node option follow the official EJS setup guide: https://github.com/yt-dlp/yt-dlp/wiki/EJS .
 
 ## yt-dlp Capabilities
 
@@ -408,6 +402,75 @@ interface:
 policy:
   allow_implicit_invocation: true
 AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_AGENTS_OPENAI_YAML_DEB9755D27
+
+# youtube-transcript-collector/scripts/check_youtube_runtime.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/check_youtube_runtime.py")"
+cat > "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/check_youtube_runtime.py" <<'AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_SCRIPTS_CHECK_YOUTUBE_RUNTIME_PY_5320BADA3B'
+import argparse
+import importlib.metadata
+import json
+import re
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+MINIMUM_RUNTIME = {"deno": (2, 3, 0), "node": (22, 0, 0)}
+
+
+def package_version(name):
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def runtime_version(name):
+    executable = shutil.which(name)
+    if not executable:
+        return {"available": False, "path": None}
+    try:
+        result = subprocess.run([executable, "--version"], capture_output=True, text=True, timeout=10)
+        version = result.stdout.strip().splitlines()[0] if result.stdout.strip() else ""
+        match = re.search(r"(\d+)\.(\d+)\.(\d+)", version)
+        supported = bool(match and tuple(int(part) for part in match.groups()) >= MINIMUM_RUNTIME[name])
+        return {"available": result.returncode == 0, "path": executable, "supported": supported,
+                "version": version or None}
+    except (OSError, subprocess.TimeoutExpired):
+        return {"available": False, "path": executable}
+
+
+def build_report(packages, runtimes):
+    solver = bool(packages.get("yt-dlp-ejs"))
+    available = [name for name, detail in runtimes.items() if detail["available"] and detail.get("supported", False)]
+    complete = bool(packages.get("yt-dlp")) and solver and bool(available)
+    return {"status": "ready-for-trial" if complete else "needs-review",
+            "python": sys.executable, "execution": [sys.executable, "-m", "yt_dlp"],
+            "packages": packages, "runtimes": runtimes,
+            "selected_runtime": "deno" if "deno" in available else ("node" if "node" in available else None),
+            "node_option": ["--js-runtimes", "node"] if "node" in available else [],
+            "scope": "只檢查這個Python環境與PATH；沒有下載、登入或驗證YouTube可存取",
+            "next_action": "若請求遇challenge，先核對此Python的solver與所選runtime版本；不自動安裝或索取Cookie"}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="yt-dlp／EJS只讀前檢，不安裝、不下載、不讀Cookie")
+    parser.add_argument("--strict", action="store_true", help="本環境缺少solver或JS runtime時回傳1")
+    parser.add_argument("--out", type=Path)
+    args = parser.parse_args()
+    report = build_report({name: package_version(name) for name in ("yt-dlp", "yt-dlp-ejs")},
+                          {name: runtime_version(name) for name in ("deno", "node")})
+    rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    if args.out:
+        with args.out.open("x", encoding="utf-8") as stream:
+            stream.write(rendered)
+    print(rendered, end="")
+    return int(args.strict and report["status"] != "ready-for-trial")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_SCRIPTS_CHECK_YOUTUBE_RUNTIME_PY_5320BADA3B
 
 # youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py")"
@@ -704,6 +767,42 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_SCRIPTS_FETCH_ZH_TW_SUBTITLES_PY_A5E1E6A1D1
 chmod +x "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py"
+
+# youtube-transcript-collector/scripts/tests/test_youtube_runtime.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/tests/test_youtube_runtime.py")"
+cat > "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/tests/test_youtube_runtime.py" <<'AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_SCRIPTS_TESTS_TEST_YOUTUBE_RUNTIME_PY_D373E51119'
+import importlib.util
+from pathlib import Path
+import unittest
+
+MODULE = Path(__file__).resolve().parents[1] / "check_youtube_runtime.py"
+SPEC = importlib.util.spec_from_file_location("youtube_runtime", MODULE)
+RUNTIME = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(RUNTIME)
+
+
+class RuntimeTests(unittest.TestCase):
+    def test_missing_solver_is_not_a_download_failure(self):
+        report = RUNTIME.build_report({"yt-dlp": "test", "yt-dlp-ejs": None}, {"node": {"available": True, "supported": True}})
+        self.assertEqual(report["status"], "needs-review")
+        self.assertEqual(report["selected_runtime"], "node")
+
+    def test_solver_and_runtime_only_allow_a_trial(self):
+        report = RUNTIME.build_report({"yt-dlp": "test", "yt-dlp-ejs": "test"}, {"deno": {"available": True, "supported": True}})
+        self.assertEqual(report["status"], "ready-for-trial")
+
+    def test_solver_without_runtime_is_incomplete(self):
+        report = RUNTIME.build_report({"yt-dlp": "test", "yt-dlp-ejs": "test"}, {"node": {"available": False}})
+        self.assertEqual(report["status"], "needs-review")
+
+    def test_old_runtime_is_not_ready(self):
+        report = RUNTIME.build_report({"yt-dlp": "test", "yt-dlp-ejs": "test"}, {"node": {"available": True, "supported": False}})
+        self.assertEqual(report["status"], "needs-review")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_SCRIPTS_TESTS_TEST_YOUTUBE_RUNTIME_PY_D373E51119
 
 test -f "{{SYNC_ROOT}}/skills/youtube-transcript-collector/SKILL.md" && echo "youtube-transcript-collector installed for Codex, Claude, and AntiGravity"
 ````

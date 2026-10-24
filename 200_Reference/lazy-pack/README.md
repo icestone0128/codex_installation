@@ -4,6 +4,10 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-24 更新：完成多輪缺口補強，沿用既有 15 個共用 skills，不增加新的技能入口。簡報補上 SOIL core／互動規格檢查、離線 HTML 起手式與無損素材內嵌；動畫簡報修正 HTML 保留、主題對比、中文字型與靜音剪片安全檢查；影片後製加入保守字幕切分、逐段人工校詞及 VFR 處理；短片強化時間軸報告、檔案雜湊與參數防繞過，另可用既有素材產生本機讀本。其餘補上學術與研究證據鏈、Gem 匯出轉接、資訊圖表分層與靜態 SVG 檢查、交接裝置判讀、YouTube 執行環境預檢、網站深層路由驗收與文件工具 smoke。NotebookLM 登入與 Google Workspace OAuth 分開診斷，資料庫政策只在已核准測試環境驗證。未自動安裝選用平台、升級本機 runtime、啟用雲端生成或擴權；來源基準與取捨保留於私有登錄。
+
+2026-10-23 更新（九）：[[29-Video-Processing-Automation-Skill-安裝]] 的影片後製技能補上字幕孤尾修正、可選 `--audio` 靜音對齊，以及跨相鄰 SRT 區塊的詞彙校正（保留區塊數、編號與時間碼）。[[50-Local-AI-Short-Film-Skill-安裝]] 加入 `voice_mode` 安全檢查：使用 `voice-reply` 時各台詞鏡頭必須解析為 `fixed`，不繼承上游 `h3_ref` 預設。來源 commit 與刻意不採用項目記於私有 `knowledge/upstream-sources.md`。
+
 2026-10-23 更新（八）：[[51-Code-Animation-Video-Skill-安裝]] 的 `code-animation-video` 修正為 0.4.2，旁白說明跟上 [[37-Voice-Reply-Skill-安裝]] 的 voice-reply 0.3.1：ElevenLabs 失敗的原因不再被截在 HTTP 標頭，`engines.json` 會記下完整的 `elevenlabs-failed:402:paid_plan_required:<說明>`，`DELIVERY.md` 照抄即可；想先確認 ElevenLabs 能不能用，跑 `voice-reply --engine elevenlabs --voice-gender female --no-fallback "測試一句"`，失敗就以 exit 1 結束，不會換成別的聲音。腳本沒有改動。
 
 2026-10-23 更新（七）：[[37-Voice-Reply-Skill-安裝]] 的 `voice-reply` 修正為 0.3.1。ElevenLabs 失敗的原因以前被截在 HTTP 標頭、看不到本文，現在寫成 `elevenlabs-failed:<狀態碼>:<錯誤代碼>:<說明>`，例如 `402:paid_plan_required`（免費方案不能透過 API 使用 Anna Su 這類 library voice）；API key 一樣遮掉。新增 `--no-fallback`：只跑起點引擎，失敗就印原因並以 exit 1 結束，不會換成別的聲音，三個 Agent 用同一個參數。附離線單元測試 `scripts/tests/test_voice_reply.py`（用假的錯誤物件，不呼叫任何 TTS 服務）。

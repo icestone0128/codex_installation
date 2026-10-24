@@ -769,10 +769,8 @@ tags, optional background-music mixing, and optional short highlight versions.
 Preserve the source aspect ratio and framing unless the user explicitly asks
 for another format; this workflow does not default to vertical cropping.
 
-This is a cross-agent global skill adapted from `mathruffian-dot/2026-YouTube`.
-It keeps the useful production logic and scripts while replacing source-specific
-entrypoints, local paths, and personal examples with one shared workflow and
-native Codex, Claude, and AntiGravity adapters.
+One shared package serves Codex, Claude, and AntiGravity. Project identity,
+vocabulary, and assets remain project inputs rather than global defaults.
 
 ## Output Contract
 
@@ -850,6 +848,8 @@ draft and final folders and document the route before writing files.
 3. Smart cut:
    - read `references/smart-cut.md`;
    - run `scripts/smart_cut.py` on the raw video;
+   - the script checks frame timestamps and stream order, normalizing only
+     when required; an unreadable probe or failed conversion stops before editing;
    - default threshold is `0.04`; raise toward `0.06` for noisy footage.
 4. Subtitle and transcript:
    - extract 16 kHz mono audio from the cut video with `ffmpeg`;
@@ -871,10 +871,19 @@ draft and final folders and document the route before writing files.
      download;
    - report the actual engine used and any Groq fallback reason.
 5. Clean transcript:
-   - preserve every SRT timecode and block boundary;
+   - both formal engines retain word JSON and use `scripts/resegment.py`;
+     optional `--audio` must use the same timeline as the transcribed input;
+     silence may trim verified display padding, never sentence-internal speech;
+   - when punctuation-poor speech still splits words or phrases badly, use
+     `scripts/semantic_subtitles.py` before establishing the raw SRT; it requires
+     exact text concatenation and rejects cuts inside a timestamped word;
    - apply project vocabulary mechanically first, using
-     `200_Reference/vocabulary.md` when the project has one, then edit only
-     subtitle text;
+     `200_Reference/vocabulary.md` when the project has one; replacements may
+     span adjacent subtitle blocks while preserving block count, numbering,
+     and timecodes; then edit only subtitle text;
+   - use `scripts/review_subtitle_terms.py` for a project-vocabulary review
+     table when terms are ambiguous; an empty term list means not reviewed;
+     apply confirmed segment-specific corrections with `apply_vocab.py --replace`;
    - validate with `scripts/validate_srt.py`;
    - convert clean SRT to TXT with `scripts/srt_to_txt.py`.
 6. Title selection:
@@ -1022,6 +1031,9 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" 
 - `GROQ_API_KEY` or `~/.codex/secrets/groq_api_key` exists before cloud STT.
 - Run the cross-agent exclusion-word audit before packaging or syncing; the scan
   should have no hits.
+- Run `python3 -m unittest discover -s tests -v` from this package after changing
+  timestamp, vocabulary, routing, or frame-rate helpers. The suite uses no API or
+  speech model; FFmpeg exercises synthetic media when installed.
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SKILL_MD_0E95F5A366
 
 # video-processing-automation/references/audio-subtitle.md
@@ -1106,6 +1118,33 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py" 
   --out "100_Todo/drafts/<video-id>/_subtitles/<video-id>.raw.srt"
 ```
 
+Both formal engines save compatible `words` and `segments` JSON and enter the
+same resegmentation step. The local route requests actual word timestamps;
+it does not infer character-level timing from segment duration.
+
+Silence detection is optional. `--audio` must reference the same timeline used
+for transcription, normally the cut video's extracted audio. It never cuts a
+subtitle at an internal pause. Only display padding outside verified speech
+bounds may be trimmed; when the subtitle already follows its word bounds,
+timing remains unchanged. Missing media, detection errors, or insufficient
+boundary evidence preserve timing. Gaps longer than 0.6 seconds also stop
+orphan-tail rescue from pulling text across a pause.
+
+For punctuation-poor speech, repair segmentation before freezing the raw SRT:
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/semantic_subtitles.py" \
+  "<word-json>" --dump --out "<draft>/semantic-plan.json"
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/semantic_subtitles.py" \
+  "<word-json>" --segments "<draft>/segments.json" --out "<draft>/semantic.raw.srt"
+```
+
+`--dump` lists the full text and valid word-end character offsets. Write
+`segments.json` as a JSON string array whose concatenation is exactly the full
+text, including spaces and punctuation. A cut inside a multi-character word is
+rejected because that word has only one start/end pair. This operation creates
+a new raw baseline; it is never applied to an already approved clean SRT.
+
 4. Apply vocabulary:
 
 ```bash
@@ -1117,10 +1156,32 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py
 
 If the project does not have `200_Reference/vocabulary.md`, omit `--vocab`;
 the script will still apply portable built-in replacements.
+Vocabulary matching spans adjacent subtitle text bodies, so a term split by a
+segment boundary can be corrected. The script keeps the original number of SRT
+blocks, indices, and timecodes; if a replacement would empty one of several
+affected blocks, it leaves that match unchanged rather than producing a blank
+subtitle.
 
-5. Clean text manually or with Codex, preserving all SRT structure. If Groq
+5. Clean text manually or with the active Agent, preserving all SRT structure. If Groq
    repeatedly misrecognizes a project term, add the correction to
    `200_Reference/vocabulary.md` before rerunning instead of relying on memory.
+
+For ambiguous terminology, generate a review table without altering subtitles:
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" \
+  "<draft>/vocab.srt" --vocab "200_Reference/vocabulary.md" --out "<draft>/term-review.md"
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py" \
+  "<draft>/vocab.srt" --replace "12:original=>confirmed" --out "<draft>/clean.srt"
+```
+
+The review table matches only the supplied project vocabulary or repeated
+`--term` inputs. No vocabulary means `not-run`, not a clean bill. Confirm each
+ambiguous term from its context. Segment-specific rules are case-sensitive and
+stop without writing if the segment or original text is missing. The same
+`12:original=>confirmed` syntax may be stored in the project vocabulary; it
+does not affect any other segment. Always run the existing SRT validator after
+the edit to prove numbering, block count, and timecodes remain identical.
 6. Validate:
 
 ```bash
@@ -1736,27 +1797,21 @@ first-pass edit before subtitle generation.
 Cut the raw video first, then transcribe the cut video. If subtitles are made
 from the raw video before cutting, timestamps will no longer align.
 
-## ⚠️ 重要踩坑與技術修正 (VFR / Stream Order Caveats)
+## 幀率與串流順序
 
-1. **影格率閃爍與綠屏問題 (VFR vs CFR)**：
-   iOS 螢幕錄影或某些直播存檔預設為**變動影格率 (VFR, Variable Frame Rate)**。直接使用 `auto-editor` 裁剪拼接會導致影格時間戳錯亂、播放時畫面嚴重閃爍。
-   **解決方法**：在剪輯前，必須先使用 `ffmpeg` 將影片轉檔為**固定影格率 (CFR, Constant Frame Rate)**：
-   ```bash
-   ffmpeg -y -i "raw/input.mov" -map 0:v -map 0:a -r 30 -vsync cfr "100_Todo/drafts/<video-id>/input_cfr.mp4"
-   ```
-2. **串流順序問題 (Stream Ordering)**：
-   `auto-editor` 預設要求影片的 **Stream 0 為 Video，Stream 1 為 Audio**。若影片為音訊在前的非標準格式，裁剪後會輸出沒有影像的損壞檔案。
-   上述 CFR 轉檔指令中的 `-map 0:v -map 0:a` 會自動將 Video 映射至 Stream 0、Audio 映射至 Stream 1，可一併解決此問題。
+`smart_cut.py` 先用 ffprobe 檢查畫格時間戳、平均／名義幀率與視訊流索引。
+只有可變幀率或視訊不在第一個 stream 時才建立 CFR 暫存檔，避免不必要轉碼。
+目標預設取輸入有效平均幀率，不寫死 30 fps；需要指定時加 `--cfr-fps 24000/1001`。
+正規化明確先映射 video、再映射 audio，並將音訊編為 AAC 以兼容 MP4。
+
+暫存檔由系統建立唯一資料夾並於成功或失敗後清理。來源保留不動；探測、
+幀率或轉檔失敗時不啟動 auto-editor，也不把原始 VFR 當作成功的備援輸入。
 
 ## Default Command
 
 ```bash
-# 1. 轉 CFR 固定影格率 (30fps)
-ffmpeg -y -i "raw/<video-id>/input.mp4" -map 0:v -map 0:a -r 30 -vsync cfr "100_Todo/drafts/<video-id>/input_cfr.mp4"
-
-# 2. 進行智慧裁剪（共用 Auto-Editor 31.4.0+；--no-open 避免彈出播放器）
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" \
-  "100_Todo/drafts/<video-id>/input_cfr.mp4" \
+  "raw/<video-id>/input.mp4" \
   --out "100_Todo/drafts/<video-id>/<video-id>.cut.mp4"
 ```
 
@@ -1771,6 +1826,7 @@ cockpit so future runs know the reproducible starting point.
 |---|---:|---|
 | `--threshold` | `0.04` | Audio volume threshold; higher cuts more |
 | `--margin` | `0.2s` | Keep buffer around speech |
+| `--cfr-fps` | Input average | Override the normalization rate only when needed |
 
 Tuning:
 
@@ -1795,9 +1851,8 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/references
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/source-adaptation.md" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40'
 # Source Adaptation
 
-Source repo: `https://github.com/mathruffian-dot/2026-YouTube`
-
-Inspected source commit: `a0171ce`
+Detailed provenance and comparison commits are maintained in the private
+upstream registry rather than the portable package.
 
 ## Kept
 
@@ -1808,6 +1863,9 @@ Inspected source commit: `a0171ce`
 - Title-selection pause before final output packaging.
 - Short highlight workflow with 3 candidate hooks.
 - Cover prompt workflow and metadata structure.
+- 2026-10-23 refresh: resegment orphan sentence tails, optionally align subtitle
+  boundaries with detected silence, and apply vocabulary corrections across
+  adjacent subtitle blocks without changing SRT structure.
 
 ## Removed
 
@@ -1818,6 +1876,12 @@ Inspected source commit: `a0171ce`
 - Source repository scripts that require a non-portable local image-generation
   route.
 - Any instruction to depend on another agent's configuration or files.
+- Channel-specific vocabulary, source-specific branding, and vertical-crop
+  defaults.
+
+The local adaptation keeps silence alignment opt-in and retains project-local
+vocabulary files; it does not import the source repository's channel terms or
+vertical-video workflow.
 
 ## Codex Adaptation
 
@@ -2007,7 +2071,6 @@ DEFAULT_REPLACEMENTS = [
     ("翻例", "範例"),
     ("原始黑體", "思源黑體"),
     ("烤卷", "考卷"),
-    ("宋瑞玮", "宋睿瑋"),
     ("用字按鈕", "用一個按鈕"),
     ("五文字", "無文字"),
     ("全然登地", "飛天遁地"),
@@ -2050,29 +2113,147 @@ def apply(text: str, replacements: list[tuple[str, str]]) -> str:
     return text
 
 
-def process_srt(src: Path, dst: Path, vocab_path: Path | None = None) -> None:
-    replacements = load_project_replacements(vocab_path, src) + DEFAULT_REPLACEMENTS
+def _owner_runs(owners: list[int]) -> list[tuple[int, int]]:
+    runs: list[list[int]] = []
+    for owner_index in owners:
+        if runs and runs[-1][0] == owner_index:
+            runs[-1][1] += 1
+        else:
+            runs.append([owner_index, 1])
+    return [(owner_index, count) for owner_index, count in runs]
+
+
+def _split_replacement(new_text: str, owner_runs: list[tuple[int, int]]) -> list[tuple[int, str]]:
+    if len(owner_runs) == 1:
+        return [(owner_runs[0][0], new_text)]
+    if not new_text:
+        return [(owner_index, "") for owner_index, _ in owner_runs]
+
+    total = sum(count for _, count in owner_runs)
+    exact_sizes = [len(new_text) * count / total for _, count in owner_runs]
+    sizes = [int(size) for size in exact_sizes]
+    remainder = len(new_text) - sum(sizes)
+    ranked = sorted(
+        range(len(owner_runs)),
+        key=lambda index: exact_sizes[index] - sizes[index],
+        reverse=True,
+    )
+    for index in ranked[:remainder]:
+        sizes[index] += 1
+
+    if len(new_text) >= len(owner_runs):
+        for index, size in enumerate(sizes):
+            if size == 0:
+                largest = max(range(len(sizes)), key=sizes.__getitem__)
+                sizes[largest] -= 1
+                sizes[index] += 1
+
+    result = []
+    offset = 0
+    for (owner_index, _), size in zip(owner_runs, sizes):
+        result.append((owner_index, new_text[offset:offset + size]))
+        offset += size
+    return result
+
+
+def _replace_joined_text(
+    joined_text: str,
+    owners: list[int],
+    replacements: list[tuple[str, str]],
+) -> tuple[str, list[int]]:
+    for old, new in replacements:
+        if not old:
+            continue
+        output_parts = []
+        output_owners = []
+        cursor = 0
+        match_at = joined_text.find(old, cursor)
+        while match_at != -1:
+            output_parts.append(joined_text[cursor:match_at])
+            output_owners.extend(owners[cursor:match_at])
+            matched_owners = owners[match_at:match_at + len(old)]
+            owner_runs = _owner_runs(matched_owners)
+            if len(owner_runs) > 1 and len(new) < len(owner_runs):
+                output_parts.append(old)
+                output_owners.extend(matched_owners)
+                cursor = match_at + len(old)
+                match_at = joined_text.find(old, cursor)
+                continue
+            for owner_index, part in _split_replacement(new, owner_runs):
+                output_parts.append(part)
+                output_owners.extend([owner_index] * len(part))
+            cursor = match_at + len(old)
+            match_at = joined_text.find(old, cursor)
+        output_parts.append(joined_text[cursor:])
+        output_owners.extend(owners[cursor:])
+        joined_text = "".join(output_parts)
+        owners = output_owners
+    return joined_text, owners
+
+
+def apply_across_blocks(bodies: list[str], replacements: list[tuple[str, str]]) -> list[str]:
+    joined_text = "".join(bodies)
+    owners = [owner_index for owner_index, body in enumerate(bodies) for _ in body]
+    joined_text, owners = _replace_joined_text(joined_text, owners, replacements)
+
+    updated_bodies = [[] for _ in bodies]
+    for character, owner_index in zip(joined_text, owners):
+        updated_bodies[owner_index].append(character)
+    result = ["".join(parts) for parts in updated_bodies]
+    for index, original in enumerate(bodies):
+        if original and not result[index]:
+            result[index] = original
+    return result
+
+
+def process_srt(src: Path, dst: Path, vocab_path: Path | None = None,
+                scoped_rules: list[tuple[str, str, str]] | None = None) -> None:
+    project_rules = load_project_replacements(vocab_path, src)
+    scoped_rules = list(scoped_rules or [])
+    replacements = []
+    for old, new in project_rules:
+        scoped_match = re.fullmatch(r"(\d+):(.+)", old)
+        if scoped_match:
+            scoped_rules.append((scoped_match[1], scoped_match[2], new))
+        else:
+            replacements.append((old, new))
+    replacements.extend(DEFAULT_REPLACEMENTS)
     content = src.read_text(encoding="utf-8-sig")
     blocks = re.split(r"(\r?\n\r?\n)", content)  # 保留分隔符
-    out = []
-    n_replaced = 0
-    for seg in blocks:
-        if not seg.strip() or seg.isspace() or "-->" not in seg:
-            out.append(seg)
+    text_positions = []
+    headers = []
+    bodies = []
+    identifiers = []
+    for block_index, block in enumerate(blocks):
+        if not block.strip() or block.isspace() or "-->" not in block:
             continue
-        lines = seg.splitlines(keepends=False)
-        # 第 0 行段號、第 1 行時間碼 → 不動
-        # 第 2 行起 → 清字
+        lines = block.splitlines(keepends=False)
         if len(lines) < 3:
-            out.append(seg)
             continue
-        header = "\n".join(lines[:2])
-        body_before = "\n".join(lines[2:])
-        body_after = apply(body_before, replacements)
-        if body_after != body_before:
-            n_replaced += 1
-        out.append(header + "\n" + body_after)
-    dst.write_text("".join(out), encoding="utf-8")
+        text_positions.append(block_index)
+        headers.append("\n".join(lines[:2]))
+        bodies.append("\n".join(lines[2:]))
+        identifiers.append(lines[0].strip())
+
+    original_bodies = list(bodies)
+    updated_bodies = apply_across_blocks(bodies, replacements)
+    for identifier, old, new in scoped_rules:
+        if identifier not in identifiers:
+            raise ValueError(f"段號 {identifier} 不存在，未寫入輸出")
+        position = identifiers.index(identifier)
+        if old not in updated_bodies[position]:
+            raise ValueError(f"段號 {identifier} 找不到指定原字，未寫入輸出")
+        updated_bodies[position] = updated_bodies[position].replace(old, new)
+        if not updated_bodies[position].strip():
+            raise ValueError(f"段號 {identifier} 的修正會清空字幕")
+
+    n_replaced = sum(before != after for before, after in zip(original_bodies, updated_bodies))
+    output = list(blocks)
+    for index, block_position in enumerate(text_positions):
+        output[block_position] = headers[index] + "\n" + updated_bodies[index]
+
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text("".join(output), encoding="utf-8")
     print(f"[OK] 輸出 {dst}")
     print(f"     {n_replaced} 段有替換")
 
@@ -2082,8 +2263,19 @@ def main() -> int:
     ap.add_argument("src", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--vocab", type=Path, default=None, help="專案詞彙表，格式為 old=>new 或 old<TAB>new")
+    ap.add_argument("--replace", action="append", default=[], help="已確認的段落修正：段號:原文=>新文，大小寫敏感")
     args = ap.parse_args()
-    process_srt(args.src, args.out, args.vocab)
+    scoped_rules = []
+    for rule in args.replace:
+        match = re.fullmatch(r"(\d+):(.+?)=>(.+)", rule)
+        if not match:
+            ap.error("--replace 格式必須是 段號:原文=>新文")
+        scoped_rules.append(match.groups())
+    try:
+        process_srt(args.src, args.out, args.vocab, scoped_rules)
+    except (OSError, ValueError) as exc:
+        print(f"STOP：{exc}", file=sys.stderr)
+        return 2
     return 0
 
 
@@ -3170,6 +3362,8 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py" <<
 """
 import argparse
 import json
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -3180,6 +3374,8 @@ SOFT_CHARS = 10
 STRONG_PUNCT = set("。！？!?…")
 WEAK_PUNCT = set("，、；：,;:")
 ALL_PUNCT = STRONG_PUNCT | WEAK_PUNCT
+FILLER_WORDS = {"好", "嗯", "欸", "誒", "對", "來", "喔", "哦", "OK", "Ok", "ok"}
+MAX_JOIN_GAP = 0.6
 
 
 def ms_tc(s: float) -> str:
@@ -3228,6 +3424,64 @@ def near_seg_boundary(word_end: float, seg_ends: list, tol: float = 0.25) -> boo
     return any(abs(word_end - se) <= tol for se in seg_ends)
 
 
+def has_nearby_punctuation(words, index: int, lookahead: int = 2, max_extra: float = 4.0) -> bool:
+    extra_chars = 0.0
+    for offset in range(1, lookahead + 1):
+        candidate_index = index + offset
+        if candidate_index >= len(words):
+            break
+        if words[candidate_index]["start"] - words[candidate_index - 1]["end"] > MAX_JOIN_GAP:
+            return False
+        candidate = words[candidate_index]["word"].rstrip()
+        extra_chars += char_w(candidate)
+        if extra_chars > max_extra:
+            return False
+        if candidate and candidate[-1] in ALL_PUNCT:
+            spoken_part = candidate[:-1].strip()
+            return spoken_part not in FILLER_WORDS
+    return False
+
+
+def merge_orphan_sentence_tails(chunks):
+    chunk_index = 1
+    while chunk_index < len(chunks):
+        current_chunk = chunks[chunk_index]
+        if current_chunk[0]["start"] - chunks[chunk_index - 1][-1]["end"] > MAX_JOIN_GAP:
+            chunk_index += 1
+            continue
+        if last_char(chunks[chunk_index - 1]) in ALL_PUNCT:
+            chunk_index += 1
+            continue
+
+        move_count = 0
+        lead_width = 0.0
+        lead_text = ""
+        for word_index, word in enumerate(current_chunk):
+            word_text = word["word"].rstrip()
+            if not word_text:
+                continue
+            if word_text[-1] in ALL_PUNCT:
+                move_count = word_index + 1
+                lead_width += char_w(word_text[:-1])
+                lead_text += word_text[:-1].strip()
+                break
+            lead_width += char_w(word_text)
+            lead_text += word_text
+            if lead_width > 2:
+                break
+
+        if move_count and lead_width <= 2 and lead_text not in FILLER_WORDS:
+            chunks[chunk_index - 1].extend(current_chunk[:move_count])
+            remaining = current_chunk[move_count:]
+            if remaining:
+                chunks[chunk_index] = remaining
+            else:
+                del chunks[chunk_index]
+                continue
+        chunk_index += 1
+    return chunks
+
+
 def resegment(words, segments):
     """核心：掃描所有 words，依規則切段。"""
     seg_ends = [float(s["end"]) for s in segments]
@@ -3237,6 +3491,9 @@ def resegment(words, segments):
     i = 0
     while i < len(words):
         w = words[i]
+        if buf and w["start"] - buf[-1]["end"] > MAX_JOIN_GAP:
+            chunks.append(buf)
+            buf = []
         buf.append(w)
         chars = char_count(buf)
         dur = duration(buf)
@@ -3251,7 +3508,7 @@ def resegment(words, segments):
             cut_here = True
         # 2. segment 邊界 + 有一定長度 → 斷（信任 Whisper 判斷的句末）
         elif at_seg_end and dur >= MIN_DUR and chars >= 4:
-            cut_here = True
+            cut_here = not has_nearby_punctuation(words, i)
         # 3. 軟上限 + 弱標點 → 斷
         elif chars >= SOFT_CHARS and last in WEAK_PUNCT and dur >= MIN_DUR:
             cut_here = True
@@ -3263,6 +3520,12 @@ def resegment(words, segments):
             back = find_back_punct(buf)
             if back >= 0 and back < len(buf) - 1:
                 cut_back = back
+            elif (
+                has_nearby_punctuation(words, i)
+                and chars <= MAX_CHARS + 6
+                and dur < MAX_DUR + 2.5
+            ):
+                pass
             else:
                 nxt_raw = words[i + 1]["word"] if i + 1 < len(words) else ""
                 nxt_first = nxt_raw.lstrip()[:1] if nxt_raw else ""
@@ -3296,16 +3559,56 @@ def resegment(words, segments):
     # 剩餘
     if buf:
         # 尾巴太短（<3 字）併入前一段
-        if chunks and char_count(buf) < 3:
+        if chunks and char_count(buf) < 3 and buf[0]["start"] - chunks[-1][-1]["end"] <= MAX_JOIN_GAP:
             chunks[-1].extend(buf)
         else:
             chunks.append(buf)
-    return chunks
+    return merge_orphan_sentence_tails(chunks)
 
 
 def chunk_to_entry(buf):
     text = "".join(w["word"] for w in buf).strip()
     return buf[0]["start"], buf[-1]["end"], text
+
+
+def detect_silence(audio_path: Path, noise_db: int = -35, min_dur: float = 0.25):
+    command = [
+        "ffmpeg", "-hide_banner", "-i", str(audio_path), "-vn", "-af",
+        f"silencedetect=noise={noise_db}dB:d={min_dur}", "-f", "null", "-",
+    ]
+    result = subprocess.run(command, capture_output=True, text=True, errors="replace", check=False)
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or f"ffmpeg exit {result.returncode}")
+    starts = [float(value) for value in re.findall(r"silence_start: ([\d.]+)", result.stderr)]
+    ends = [float(value) for value in re.findall(r"silence_end: ([\d.]+)", result.stderr)]
+    silences = list(zip(starts, ends))
+    if len(starts) > len(ends):
+        silences.append((starts[-1], float("inf")))
+    return silences
+
+
+def adjust_entries_to_silence(entries, silence_periods, speech_bounds=None):
+    if not entries or not silence_periods:
+        return entries
+    adjusted = list(entries)
+    speech_bounds = speech_bounds or [(entry[0], entry[1]) for entry in entries]
+    if len(speech_bounds) != len(entries):
+        raise ValueError("每段必須有對應的語音邊界")
+    for entry_index, (start, end, text) in enumerate(adjusted):
+        speech_end = speech_bounds[entry_index][1]
+        for silence_start, silence_end in silence_periods:
+            if not speech_end <= silence_start < end or silence_end <= silence_start:
+                continue
+            new_end = max(speech_end, start + 0.2, min(end, silence_start))
+            adjusted[entry_index] = (start, new_end, text)
+            if entry_index + 1 < len(adjusted) and silence_end < float("inf"):
+                next_start, next_end, next_text = adjusted[entry_index + 1]
+                next_speech_start = speech_bounds[entry_index + 1][0]
+                shifted_start = min(next_speech_start, max(next_start, silence_end))
+                if shifted_start < next_end:
+                    adjusted[entry_index + 1] = (shifted_start, next_end, next_text)
+            break
+    return adjusted
 
 
 def write_srt(entries, out: Path) -> None:
@@ -3331,6 +3634,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("json_file", type=Path)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--audio", type=Path, help="原始音訊或影片，可選用於靜音留白對齊")
+    ap.add_argument("--silence-db", type=int, default=-35, help="靜音偵測音量門檻（dB）")
+    ap.add_argument("--silence-dur", type=float, default=0.25, help="最短靜音區間（秒）")
     args = ap.parse_args()
 
     data = json.loads(args.json_file.read_text(encoding="utf-8"))
@@ -3347,14 +3653,24 @@ def main() -> int:
         chunks = resegment(words, segments)
         entries = [chunk_to_entry(c) for c in chunks]
 
-    # 驗證字數一致性
-    all_text_in = "".join(w["word"] for w in words).replace(" ", "")
-    all_text_out = "".join(e[2] for e in entries).replace(" ", "")
-    if len(all_text_in) != len(all_text_out):
-        print(
-            f"[WARN] 字數不一致：輸入 {len(all_text_in)} vs 輸出 {len(all_text_out)}"
-        )
+    all_text_in = re.sub(r"\s+", "", "".join(word["word"] for word in words))
+    all_text_out = re.sub(r"\s+", "", "".join(entry[2] for entry in entries))
+    if words and all_text_in != all_text_out:
+        raise ValueError("切段前後文字不同，拒絕寫入字幕")
 
+    if args.audio:
+        if not args.audio.is_file():
+            print(f"[WARN] 找不到音訊／影片 {args.audio}，略過靜音對齊")
+        else:
+            try:
+                silence_periods = detect_silence(args.audio, args.silence_db, args.silence_dur)
+            except (OSError, RuntimeError) as exc:
+                print(f"[WARN] 靜音偵測失敗，保留原時間碼：{exc}")
+            else:
+                print(f"[INFO] 偵測到 {len(silence_periods)} 段靜音")
+                entries = adjust_entries_to_silence(entries, silence_periods)
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     write_srt(entries, args.out)
     durs = [e - s for s, e, _ in entries]
     avg = sum(durs) / len(durs) if durs else 0
@@ -3369,6 +3685,164 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_RESEGMENT_PY_185AC250E4
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py"
 
+# video-processing-automation/scripts/review_subtitle_terms.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_REVIEW_SUBTITLE_TERMS_PY_FB64287DCF'
+#!/usr/bin/env python3
+"""以專案詞表列出待確認字幕，唯讀產生 Markdown，不自動判定錯字。"""
+
+import argparse
+from pathlib import Path
+import re
+
+
+def read_terms(path: Path | None, explicit: list[str]) -> list[str]:
+    terms = list(explicit)
+    if path:
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            pieces = re.split(r"=>|\t", line, maxsplit=1)
+            terms.extend(re.sub(r"^\d+:", "", piece.strip()) for piece in pieces)
+    return list(dict.fromkeys(term for term in terms if term))
+
+
+def review_rows(content: str, terms: list[str]) -> list[tuple[str, str, str, list[str]]]:
+    rows = []
+    for block in re.split(r"\r?\n\s*\r?\n", content):
+        lines = block.splitlines()
+        if len(lines) < 3 or "-->" not in lines[1]:
+            continue
+        body = " ".join(lines[2:])
+        matches = [term for term in terms if term.casefold() in body.casefold()]
+        if matches:
+            rows.append((lines[0], lines[1], body, matches))
+    return rows
+
+
+def markdown_cell(text: str) -> str:
+    return text.replace("|", "\\|").replace("\n", " ")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("src", type=Path)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--vocab", type=Path)
+    parser.add_argument("--term", action="append", default=[])
+    args = parser.parse_args()
+    if args.out.resolve() in {args.src.resolve(), args.vocab.resolve() if args.vocab else None}:
+        parser.error("報表不能覆寫字幕或詞表")
+    terms = read_terms(args.vocab, args.term)
+    rows = review_rows(args.src.read_text(encoding="utf-8-sig"), terms)
+    status = "待人工確認；命中不代表錯誤。" if terms else "未載入詞表，本次未審查，不能判為沒有疑慮。"
+    output = ["# 字幕術語確認表", "", status, "", "| 段號 | 時間碼 | 原文 | 命中詞 | 確認後文字 |", "| --- | --- | --- | --- | --- |"]
+    for number, timecode, body, matches in rows:
+        cells = [number, timecode, body, "、".join(matches), ""]
+        output.append("| " + " | ".join(markdown_cell(cell) for cell in cells) + " |")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text("\n".join(output) + "\n", encoding="utf-8")
+    print(f"review={'pending' if terms else 'not-run'} terms={len(terms)} matched_segments={len(rows)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_REVIEW_SUBTITLE_TERMS_PY_FB64287DCF
+
+# video-processing-automation/scripts/semantic_subtitles.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/semantic_subtitles.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/semantic_subtitles.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SEMANTIC_SUBTITLES_PY_64D9391C93'
+#!/usr/bin/env python3
+"""以逐字相同的 JSON 字串陣列指定語意切點，只接受真實 word 邊界。"""
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+from resegment import ms_tc
+
+
+def word_records(data: dict) -> list[dict]:
+    words = data.get("words")
+    if not isinstance(words, list) or not words:
+        raise ValueError("需要非空的 word timestamps")
+    previous_end = 0.0
+    for word in words:
+        text = word.get("word")
+        start, end = word.get("start"), word.get("end")
+        if not isinstance(text, str) or not text or "\n" in text or "\r" in text:
+            raise ValueError("word 必須是非空單行文字")
+        if not all(isinstance(value, (int, float)) and math.isfinite(value) for value in (start, end)):
+            raise ValueError("word 時間必須是有限數值")
+        if start < previous_end or end <= start:
+            raise ValueError("word 時間重疊或非正時長，不能推斷字級時間")
+        previous_end = end
+    return words
+
+
+def semantic_entries(words: list[dict], parts: list[str]) -> list[tuple[float, float, str]]:
+    if not isinstance(parts, list) or not parts or any(not isinstance(part, str) or not part.strip() for part in parts):
+        raise ValueError("切點檔必須是非空 JSON 字串陣列")
+    original = "".join(word["word"] for word in words)
+    if "".join(parts) != original:
+        raise ValueError("切點串接與原始 words 不同，空白、標點也必須保留")
+    boundaries = {}
+    offset = 0
+    for word_index, word in enumerate(words):
+        offset += len(word["word"])
+        boundaries[offset] = word_index
+    entries = []
+    offset, first_word = 0, 0
+    for part in parts:
+        offset += len(part)
+        if offset not in boundaries:
+            raise ValueError(f"切點 {offset} 落在一個 word 內；沒有字級時間，請移到 word 邊界")
+        last_word = boundaries[offset]
+        entries.append((words[first_word]["start"], words[last_word]["end"], part))
+        first_word = last_word + 1
+    return entries
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("raw_json", type=Path)
+    parser.add_argument("--segments", type=Path, help="只新增切點、不改原字的 JSON 字串陣列")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--dump", action="store_true", help="輸出原文與可用字元切點，不生成 SRT")
+    args = parser.parse_args()
+    try:
+        if args.out.resolve() in {args.raw_json.resolve(), args.segments.resolve() if args.segments else None}:
+            raise ValueError("輸出不能覆寫原始 JSON 或切點檔")
+        words = word_records(json.loads(args.raw_json.read_text(encoding="utf-8-sig")))
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        if args.dump:
+            offset, cuts = 0, []
+            for word in words:
+                offset += len(word["word"])
+                cuts.append({"offset": offset, "end": word["end"]})
+            record = {"segments": ["".join(word["word"] for word in words)], "word_boundaries": cuts}
+            args.out.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            return 0
+        if not args.segments:
+            parser.error("生成 SRT 時必須指定 --segments")
+        parts = json.loads(args.segments.read_text(encoding="utf-8-sig"))
+        entries = semantic_entries(words, parts)
+        text = "\n\n".join(f"{index}\n{ms_tc(start)} --> {ms_tc(end)}\n{body}"
+                             for index, (start, end, body) in enumerate(entries, 1)) + "\n"
+        args.out.write_text(text, encoding="utf-8")
+        print(f"segments={len(entries)} exact_text=yes boundary=word output={args.out}")
+        return 0
+    except (OSError, ValueError, TypeError) as exc:
+        print(f"STOP：{exc}")
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SEMANTIC_SUBTITLES_PY_64D9391C93
+
 # video-processing-automation/scripts/smart_cut.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SMART_CUT_PY_5EC07F3E6C'
@@ -3379,9 +3853,13 @@ smart_cut.py — auto-editor 包裝腳本
 偵測音量低於閾值的片段並剪掉，輸出只有人聲的影片。
 """
 import argparse
+from fractions import Fraction
+import json
+import math
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -3412,6 +3890,49 @@ def get_duration(path: Path) -> float:
     return float(out)
 
 
+def inspect_frame_timing(path: Path) -> tuple[bool, str]:
+    result = subprocess.run([
+        "ffprobe", "-v", "error", "-select_streams", "v:0",
+        "-show_frames", "-show_streams",
+        "-show_entries", "frame=best_effort_timestamp_time:stream=index,avg_frame_rate,r_frame_rate",
+        "-of", "json", str(path),
+    ], capture_output=True, text=True, check=True)
+    data = json.loads(result.stdout)
+    streams = data.get("streams") or []
+    if not streams:
+        raise ValueError("輸入沒有可讀取的視訊流")
+    timestamps = [float(frame["best_effort_timestamp_time"]) for frame in data.get("frames", [])
+                  if "best_effort_timestamp_time" in frame]
+    intervals = [right - left for left, right in zip(timestamps, timestamps[1:])]
+    if any(interval <= 0 or not math.isfinite(interval) for interval in intervals):
+        raise ValueError("視訊時間戳未嚴格遞增")
+    interval_variable = bool(intervals) and max(intervals) - min(intervals) > max(0.001, min(intervals) * 0.05)
+    rates = []
+    for key in ("avg_frame_rate", "r_frame_rate"):
+        try:
+            rate = Fraction(streams[0].get(key, "0/1"))
+        except (ValueError, ZeroDivisionError):
+            continue
+        if 0 < rate <= 240:
+            rates.append(rate)
+    if not rates:
+        raise ValueError("無法取得合理的目標幀率")
+    rate_variable = len(rates) == 2 and abs(float(rates[0] - rates[1])) > 0.01
+    return interval_variable or rate_variable or streams[0].get("index", 0) != 0, str(rates[0])
+
+
+def convert_to_constant_rate(source: Path, output: Path, frame_rate: str) -> None:
+    subprocess.run([
+        "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+        "-i", str(source), "-map", "0:v:0", "-map", "0:a?",
+        "-fps_mode", "cfr", "-r", frame_rate,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+        "-c:a", "aac", "-b:a", "192k", str(output),
+    ], check=True)
+    if not output.is_file() or not output.stat().st_size:
+        raise ValueError("固定幀率前處理未產生有效檔案")
+
+
 def fmt(seconds: float) -> str:
     m, s = divmod(int(seconds), 60)
     return f"{m:02d}:{s:02d}"
@@ -3423,6 +3944,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True, help="輸出影片檔")
     ap.add_argument("--margin", default="0.2s", help="每段語音前後保留秒數，預設 0.2s")
     ap.add_argument("--threshold", default="0.04", help="音量門檻，預設 0.04")
+    ap.add_argument("--cfr-fps", help="明確指定 VFR 前處理的目標幀率，例如 24000/1001")
     args = ap.parse_args()
 
     ae = check_deps()
@@ -3432,17 +3954,28 @@ def main() -> None:
         sys.exit(1)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
-
-    cmd = [
-        *ae,
-        str(args.input),
-        "--margin", args.margin,
-        "--edit", f"audio:threshold={args.threshold}",
-        "--no-open",
-        "-o", str(args.out),
-    ]
-    print(f"[CMD] {' '.join(cmd)}")
-    rc = subprocess.call(cmd)
+    if args.input.resolve() == args.out.resolve():
+        raise SystemExit("輸出不能覆寫輸入影片")
+    try:
+        variable_rate, target_rate = inspect_frame_timing(args.input)
+        if args.cfr_fps:
+            chosen_rate = Fraction(args.cfr_fps)
+            if not 0 < chosen_rate <= 240:
+                raise ValueError("目標幀率必須介於 0 與 240")
+            target_rate = str(chosen_rate)
+        with tempfile.TemporaryDirectory(prefix="video-cfr-") as temp_directory:
+            editor_input = args.input
+            if variable_rate:
+                editor_input = Path(temp_directory) / "source.mp4"
+                print(f"[INFO] 可變幀率前處理：目標 {target_rate} fps")
+                convert_to_constant_rate(args.input, editor_input, target_rate)
+            cmd = [*ae, str(editor_input), "--margin", args.margin,
+                   "--edit", f"audio:threshold={args.threshold}", "--no-open", "-o", str(args.out)]
+            print(f"[CMD] {' '.join(cmd)}")
+            rc = subprocess.call(cmd)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"[ERR] 幀率前處理失敗，未開始剪輯：{exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
     if rc != 0:
         print(f"[ERR] auto-editor 失敗，退出碼 {rc}", file=sys.stderr)
         sys.exit(rc)
@@ -3759,24 +4292,25 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_local
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import sys
 
-try:
-    from faster_whisper import WhisperModel
-except ImportError as exc:
-    raise SystemExit(
-        "faster-whisper is unavailable. Run this script with audio-to-md-python "
-        "after installing LazyPack Item 33."
-    ) from exc
+from resegment import chunk_to_entry, resegment, write_srt
 
 
-def srt_timestamp(seconds: float) -> str:
-    milliseconds = max(0, round(seconds * 1000))
-    hours, remainder = divmod(milliseconds, 3_600_000)
-    minutes, remainder = divmod(remainder, 60_000)
-    secs, millis = divmod(remainder, 1000)
-    return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
+def collect_transcript(segments, info) -> dict:
+    transcript_segments = []
+    transcript_words = []
+    for segment in segments:
+        transcript_segments.append({"start": segment.start, "end": segment.end, "text": segment.text})
+        for word in segment.words or []:
+            transcript_words.append({"start": word.start, "end": word.end, "word": word.word})
+    if transcript_segments and not transcript_words:
+        raise ValueError("本機轉錄沒有 word timestamps，無法套用正式共用斷句")
+    return {"segments": transcript_segments, "words": transcript_words,
+            "language": info.language, "language_probability": info.language_probability,
+            "engine": "faster-whisper"}
 
 
 def main() -> int:
@@ -3785,6 +4319,8 @@ def main() -> int:
     )
     parser.add_argument("input", type=Path, help="Input audio or video file")
     parser.add_argument("--out", type=Path, required=True, help="Output SRT path")
+    parser.add_argument("--raw-json", type=Path, help="保存含 word timestamps 的共用 JSON")
+    parser.add_argument("--json-only", action="store_true", help="只產生 JSON，讓共用路由完成繁中轉換與斷句")
     parser.add_argument("--model", default="large-v3-turbo")
     parser.add_argument("--language", default="zh")
     parser.add_argument("--device", default="cpu")
@@ -3802,6 +4338,10 @@ def main() -> int:
         return 2
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as exc:
+        raise SystemExit("請使用已安裝 faster-whisper 的 audio-to-md-python 執行") from exc
     model = WhisperModel(
         args.model,
         device=args.device,
@@ -3812,25 +4352,16 @@ def main() -> int:
         language=None if args.language == "auto" else args.language,
         beam_size=args.beam_size,
         vad_filter=not args.no_vad,
+        word_timestamps=True,
     )
-
-    block_count = 0
-    with args.out.open("w", encoding="utf-8", newline="\n") as handle:
-        for segment in segments:
-            text = " ".join(segment.text.strip().split())
-            if not text:
-                continue
-            block_count += 1
-            handle.write(f"{block_count}\n")
-            handle.write(
-                f"{srt_timestamp(segment.start)} --> {srt_timestamp(segment.end)}\n"
-            )
-            handle.write(f"{text}\n\n")
-
-    print(
-        f"Wrote {block_count} SRT blocks to {args.out} "
-        f"(language={info.language}, probability={info.language_probability:.3f})"
-    )
+    data = collect_transcript(segments, info)
+    raw_json = args.raw_json or args.out.with_suffix(".local.json")
+    raw_json.parent.mkdir(parents=True, exist_ok=True)
+    raw_json.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if not args.json_only:
+        entries = [chunk_to_entry(chunk) for chunk in resegment(data["words"], data["segments"])]
+        write_srt(entries, args.out)
+    print(f"engine=faster-whisper words={len(data['words'])} import_path={raw_json}")
     return 0
 
 
@@ -4061,6 +4592,10 @@ def groq_route(args: argparse.Namespace) -> int:
     result = run_command(command, args.dry_run)
     if result:
         return result
+    return resegment_route(args)
+
+
+def resegment_route(args: argparse.Namespace) -> int:
     if args.traditional:
         result = convert_json_traditional(args.raw_json, args.dry_run)
         if result:
@@ -4088,15 +4623,16 @@ def faster_whisper_route(args: argparse.Namespace) -> int:
         str(args.input),
         "--out",
         str(args.out),
+        "--raw-json",
+        str(args.raw_json),
+        "--json-only",
         "--model",
         args.local_model,
         "--language",
         args.language,
     ]
     result = run_command(command, args.dry_run)
-    if result == 0 and args.traditional:
-        result = convert_traditional(args.out, args.dry_run)
-    return result
+    return resegment_route(args) if result == 0 else result
 
 
 def whisper_cpp_route(args: argparse.Namespace) -> int:
@@ -4143,7 +4679,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--raw-json",
         type=Path,
-        help="Groq verbose JSON path; defaults beside the SRT.",
+        help="正式轉錄的共用 word JSON 路徑，包含 Groq 或本機實際引擎。",
     )
     parser.add_argument(
         "--engine",
@@ -4169,7 +4705,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = build_parser().parse_args()
-    args.raw_json = args.raw_json or args.out.with_suffix(".groq.json")
+    args.raw_json = args.raw_json or args.out.with_suffix(".words.json")
     if not args.input.is_file() and not args.dry_run:
         print(f"Input file does not exist: {args.input}", file=sys.stderr)
         return 2
@@ -4236,7 +4772,7 @@ def main() -> int:
     result = faster_whisper_route(args)
     if result == 0:
         label = "engine_planned" if args.dry_run else "engine_used"
-        print(f"{label}=faster-whisper import_path={args.out}")
+        print(f"{label}=faster-whisper import_path={args.raw_json}")
         return 0
     print(f"fallback=macwhisper reason=faster-whisper-exit-{result}")
     result = macwhisper_route(args)
@@ -4639,6 +5175,235 @@ if __name__ == "__main__":
     sys.exit(validate(args.raw, args.clean))
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_VALIDATE_SRT_PY_0A4B3A405E
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py"
+
+# video-processing-automation/tests/test_media_regressions.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_media_regressions.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_media_regressions.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MEDIA_REGRESSIONS_PY_E0EC8D8595'
+from fractions import Fraction
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest import mock
+
+SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPT_DIR))
+
+import apply_vocab
+import resegment
+import review_subtitle_terms
+import semantic_subtitles
+import smart_cut
+import transcribe_local
+import transcribe_preferred
+import validate_srt
+
+
+def word(text, start, end):
+    return {"word": text, "start": start, "end": end}
+
+
+class SubtitleBoundaries(unittest.TestCase):
+    def test_mid_sentence_silence_does_not_erase_later_words(self):
+        entries = [(0.0, 8.0, "停一下再繼續說完整句子"), (9.0, 10.0, "下一句")]
+        self.assertEqual(resegment.adjust_entries_to_silence(entries, [(2.0, 3.0)]), entries)
+
+    def test_only_display_padding_can_be_trimmed(self):
+        entries = [(0.0, 3.0, "完整句"), (3.0, 5.0, "下一句")]
+        actual = resegment.adjust_entries_to_silence(entries, [(2.2, 3.2)], [(0.0, 2.0), (3.3, 5.0)])
+        self.assertEqual(actual, [(0.0, 2.2, "完整句"), (3.2, 5.0, "下一句")])
+
+    def test_orphan_rescue_does_not_cross_long_pause(self):
+        chunks = [[word("未完成", 0, 1)], [word("字。", 5, 5.4)]]
+        self.assertEqual(len(resegment.merge_orphan_sentence_tails(chunks)), 2)
+
+    def test_short_final_tail_keeps_long_pause(self):
+        words = [word("完整句。", 0, 1), word("是。", 5, 5.3)]
+        chunks = resegment.resegment(words, [{"end": 1}, {"end": 5.3}])
+        self.assertEqual(len(chunks), 2)
+        self.assertEqual(chunks[1][0]["start"], 5)
+
+    def test_nearby_punctuation_guard_stops_at_pause(self):
+        self.assertFalse(resegment.has_nearby_punctuation([word("程", 0, 1), word("式。", 5, 5.3)], 0))
+
+    def test_contiguous_orphan_rescue_preserves_text(self):
+        chunks = [[word("應用程", 0, 1)], [word("式。", 1.1, 1.4), word("接著", 1.5, 2)]]
+        result = resegment.merge_orphan_sentence_tails(chunks)
+        self.assertEqual("".join(item["word"] for item in result[0]), "應用程式。")
+        self.assertEqual("".join(item["word"] for chunk in result for item in chunk), "應用程式。接著")
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "需要本機 FFmpeg")
+    def test_detected_internal_silence_preserves_full_sentence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audio = Path(directory) / "pause.wav"
+            subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                            "-f", "lavfi", "-i", "aevalsrc=if(between(t\\,1\\,2)\\,0\\,0.2*sin(2*PI*440*t)):s=16000:d=3",
+                            str(audio)], check=True)
+            silences = resegment.detect_silence(audio)
+            self.assertTrue(any(0.9 < start < 1.1 and 1.9 < end < 2.1 for start, end in silences))
+            entries = [(0.0, 3.0, "停頓之前與停頓之後的完整句")]
+            self.assertEqual(resegment.adjust_entries_to_silence(entries, silences), entries)
+
+
+class SemanticBoundaries(unittest.TestCase):
+    def setUp(self):
+        self.words = [word("你好", 0, 1), word(" 世界。", 1.2, 2)]
+
+    def test_exact_join_and_real_word_times(self):
+        self.assertEqual(semantic_subtitles.semantic_entries(self.words, ["你好", " 世界。"]),
+                         [(0, 1, "你好"), (1.2, 2, " 世界。")])
+
+    def test_whitespace_is_not_silently_removed(self):
+        with self.assertRaises(ValueError):
+            semantic_subtitles.semantic_entries(self.words, ["你好", "世界。"])
+
+    def test_boundary_inside_word_is_rejected(self):
+        with self.assertRaises(ValueError):
+            semantic_subtitles.semantic_entries(self.words, ["你", "好 世界。"])
+
+    def test_nonfinite_or_overlapping_word_times_are_rejected(self):
+        for bad_words in ([word("字", 0, float("nan"))], [word("甲", 0, 2), word("乙", 1, 3)]):
+            with self.assertRaises(ValueError):
+                semantic_subtitles.word_records({"words": bad_words})
+
+
+class VocabularyReview(unittest.TestCase):
+    def test_scoped_rule_and_cross_block_rule_preserve_headers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, output, vocab = root / "raw.srt", root / "clean.srt", root / "vocabulary.md"
+            source.write_text("1\n00:00:00,000 --> 00:00:01,000\nApple Notebook\n\n2\n00:00:01,100 --> 00:00:02,000\n LM Apple\n", encoding="utf-8")
+            vocab.write_text("Notebook LM=>NotebookLM\n", encoding="utf-8")
+            apply_vocab.process_srt(source, output, vocab, [("1", "Apple", "蘋果")])
+            self.assertEqual(validate_srt.validate(source, output), 0)
+            body = output.read_text(encoding="utf-8")
+            self.assertIn("蘋果", body)
+            self.assertIn(" Apple", body)
+            self.assertIn("NotebookLM", "".join(line for line in body.splitlines() if "-->" not in line and not line.isdigit()))
+
+    def test_confirmed_scoped_correction_is_not_replaced_again(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, output = root / "raw.srt", root / "clean.srt"
+            source.write_text("1\n00:00:00,000 --> 00:00:01,000\nCodex\n")
+            apply_vocab.process_srt(source, output, scoped_rules=[("1", "Codex", "CloudX")])
+            self.assertIn("CloudX", output.read_text())
+            self.assertNotIn("Codex", output.read_text())
+
+    def test_unknown_scoped_segment_does_not_write(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory) / "raw.srt", Path(directory) / "clean.srt"
+            source.write_text("1\n00:00:00,000 --> 00:00:01,000\n原文\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                apply_vocab.process_srt(source, output, scoped_rules=[("9", "原文", "修正")])
+            self.assertFalse(output.exists())
+
+    def test_review_only_finds_requested_terms(self):
+        content = "1\n00:00:00,000 --> 00:00:01,000\nGemini 原文\n"
+        self.assertEqual(len(review_subtitle_terms.review_rows(content, ["gem"])), 1)
+        self.assertEqual(review_subtitle_terms.review_rows(content, []), [])
+
+    def test_empty_term_list_is_reported_as_not_run(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory) / "raw.srt", Path(directory) / "review.md"
+            source.write_text("1\n00:00:00,000 --> 00:00:01,000\n原文\n", encoding="utf-8")
+            with mock.patch.object(sys, "argv", ["review", str(source), "--out", str(output)]):
+                self.assertEqual(review_subtitle_terms.main(), 0)
+            self.assertIn("本次未審查", output.read_text(encoding="utf-8"))
+
+
+class LocalTranscription(unittest.TestCase):
+    def test_collects_compatible_words_without_loading_model(self):
+        segments = [SimpleNamespace(start=0, end=1, text="你好", words=[SimpleNamespace(start=0, end=1, word="你好")])]
+        data = transcribe_local.collect_transcript(iter(segments), SimpleNamespace(language="zh", language_probability=1))
+        self.assertEqual(data["words"], [word("你好", 0, 1)])
+        self.assertEqual(data["engine"], "faster-whisper")
+
+    def test_faster_route_uses_same_json_resegment_chain(self):
+        args = SimpleNamespace(input=Path("input.wav"), out=Path("out.srt"), raw_json=Path("raw.json"),
+                               local_model="large-v3-turbo", language="zh", dry_run=True, traditional=True)
+        calls = []
+        with mock.patch.object(transcribe_preferred, "run_command", side_effect=lambda command, dry_run: calls.append(command) or 0):
+            self.assertEqual(transcribe_preferred.faster_whisper_route(args), 0)
+        self.assertIn("--json-only", calls[0])
+        self.assertEqual(Path(calls[1][1]).name, "convert_json_traditional.py")
+        self.assertEqual(Path(calls[2][1]).name, "resegment.py")
+
+
+class FrameRateHandling(unittest.TestCase):
+    def test_cfr_probe_and_non_default_rate(self):
+        data = {"streams": [{"index": 0, "avg_frame_rate": "24/1", "r_frame_rate": "24/1"}],
+                "frames": [{"best_effort_timestamp_time": str(index / 24)} for index in range(8)]}
+        with mock.patch.object(smart_cut.subprocess, "run", return_value=SimpleNamespace(stdout=json.dumps(data))):
+            self.assertEqual(smart_cut.inspect_frame_timing(Path("input.mp4")), (False, "24"))
+
+    def test_variable_timestamps_detected_with_equal_metadata_rates(self):
+        data = {"streams": [{"avg_frame_rate": "24/1", "r_frame_rate": "24/1"}],
+                "frames": [{"best_effort_timestamp_time": value} for value in ["0", "0.04", "0.12"]]}
+        with mock.patch.object(smart_cut.subprocess, "run", return_value=SimpleNamespace(stdout=json.dumps(data))):
+            self.assertTrue(smart_cut.inspect_frame_timing(Path("input.mp4"))[0])
+
+    def test_audio_first_stream_is_normalized(self):
+        data = {"streams": [{"index": 1, "avg_frame_rate": "25/1", "r_frame_rate": "25/1"}], "frames": []}
+        with mock.patch.object(smart_cut.subprocess, "run", return_value=SimpleNamespace(stdout=json.dumps(data))):
+            self.assertEqual(smart_cut.inspect_frame_timing(Path("input.mp4")), (True, "25"))
+
+    def test_unreadable_probe_does_not_claim_cfr(self):
+        with mock.patch.object(smart_cut.subprocess, "run", return_value=SimpleNamespace(stdout="{}")):
+            with self.assertRaises(ValueError):
+                smart_cut.inspect_frame_timing(Path("input.mp4"))
+
+    def test_normalization_uses_distinct_temporary_paths_and_cleans_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory) / "input.mp4", Path(directory) / "output.mp4"
+            source.write_bytes(b"fixture")
+            temp_paths = []
+            with mock.patch.object(sys, "argv", ["smart_cut", str(source), "--out", str(output)]), \
+                 mock.patch.object(smart_cut, "check_deps", return_value=["auto-editor"]), \
+                 mock.patch.object(smart_cut, "inspect_frame_timing", return_value=(True, "24")), \
+                 mock.patch.object(smart_cut, "convert_to_constant_rate", side_effect=lambda source, target, rate: temp_paths.append(target)), \
+                 mock.patch.object(smart_cut.subprocess, "call", return_value=0), \
+                 mock.patch.object(smart_cut, "get_duration", return_value=1):
+                smart_cut.main()
+                smart_cut.main()
+            self.assertNotEqual(temp_paths[0], temp_paths[1])
+            self.assertTrue(all(not target.parent.exists() for target in temp_paths))
+
+    def test_preprocessing_failure_never_starts_editor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory) / "input.mp4", Path(directory) / "output.mp4"
+            source.write_bytes(b"fixture")
+            with mock.patch.object(sys, "argv", ["smart_cut", str(source), "--out", str(output)]), \
+                 mock.patch.object(smart_cut, "check_deps", return_value=["auto-editor"]), \
+                 mock.patch.object(smart_cut, "inspect_frame_timing", return_value=(True, "24")), \
+                 mock.patch.object(smart_cut, "convert_to_constant_rate", side_effect=ValueError("failed")), \
+                 mock.patch.object(smart_cut.subprocess, "call") as editor:
+                with self.assertRaises(SystemExit):
+                    smart_cut.main()
+                editor.assert_not_called()
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "需要本機 FFmpeg")
+    def test_synthetic_vfr_is_normalized_to_selected_rate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory) / "vfr.mp4", Path(directory) / "cfr.mp4"
+            subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                            "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=24:duration=2",
+                            "-vf", "setpts=if(lt(N\\,24)\\,N/(24*TB)\\,(1+(N-24)/12)/TB)",
+                            "-fps_mode", "vfr", "-c:v", "libx264", str(source)], check=True)
+            self.assertTrue(smart_cut.inspect_frame_timing(source)[0])
+            smart_cut.convert_to_constant_rate(source, output, "24")
+            variable, target = smart_cut.inspect_frame_timing(output)
+            self.assertFalse(variable)
+            self.assertEqual(Fraction(target), 24)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MEDIA_REGRESSIONS_PY_E0EC8D8595
 
 test -f "{{SYNC_ROOT}}/skills/video-processing-automation/SKILL.md" && echo "video-processing-automation installed for Codex, Claude, and AntiGravity"
 ````

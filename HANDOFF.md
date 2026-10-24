@@ -1,10 +1,10 @@
-# Project Handoff
+# 專案交接
 
 ## Current state
 
 - Repo：`main`，GitHub Private（2026-10-03 起）；GitHub Pages、Firebase Hosting、Netlify 都未啟用。2026-10-23 開工時 `.git/index` 第二次不見（推測是 Google Drive 同步），已用 `git reset`（不加 --hard）從 HEAD 重建，檔案與歷史無損。
-- 全域 skills：96 個在 `codex_symlink/skills`，description 皆 ≤ 90 字元；Codex 實際清單 95 項、0 截斷（`check_skill_budget.py --fix-codex` 維護的 27 項隱藏區塊）。三個 Agent 入口由 chezmoi 管理。
-- LazyPack 已新增至 Item 59：skill 內嵌 52 identical、knowledge 內嵌 12 identical、0 version pin；Obsidian 懶人包與 Arry 助手鏡像一致。
+- 全域 skills：96 個在 `codex_symlink/skills`，description 皆 ≤ 90 字元；Codex 實際清單 95 項、0 截斷（27 項隱藏區塊無需更動）。2026-10-24 完成既有 15 個技能的缺口補強；三 Agent 原生入口跟進 symlink 各 96 項，沒有新增技能名稱或另一套架構。
+- LazyPack 維持 59 項：補強簡報／互動 HTML、動畫簡報、影片字幕與時間軸安全、研究證據、資訊圖、Gem 轉接、交接判讀與工具預檢；Item 07／34／48 另補登入、smoke 與政策驗收契約。完整範圍與驗證限制見 `100_Todo/archive/verification/20261024-技能整合驗收.md`。來源 commit、取捨與未知歷史基線只放私有登錄；七個原缺登錄來源均已建立本輪 HEAD 與判讀，後續從該基準追查。
 - 聲音路線以 `codex_symlink/knowledge/聲音生成路由.md` 為準（2026-10-19 定案）：女聲 Anna Su → Edge 曉臻 → Apple Shufen → `say`；男聲 Edge 雲哲 → Apple Chenghan → 停。只在點名時用：Breeze Blue 公開聲音、BreezyVoice、Breeze TTS 2、VoxCPM2 聲音設計、Fish Audio Drama 3（`voice-reply --engine drama3`，0.2.0）。克隆聲音：Breeze Blue 雲端 → 本機 VoxCPM2。
 - 這台 Mac 已移除 BreezyVoice 與 VoxCPM2 本機安裝（2026-10-19；垃圾桶 10-23 已由 Arry 清空，約 10 GB 已釋放）：克隆只剩 Breeze Blue 雲端，失敗就停，機密文字不能用克隆聲音。Breeze TTS 2 本來就沒裝。聲音 profile 不再鏡像進 Obsidian（`arry-assistant` 0.2.1）。
 - Drama 3（`voice-reply` 0.3.1，點名才用）：雲端版暫停（2026-10-23 Arry 決定先不儲值）：金鑰與工具已備妥、額度 0、還沒選聲音，日後照 `100_Todo/drafts/drama3-voice-reply/README.md` 接著做。本機伺服器後端 `--drama3-backend local` 與 `drama3-local` 工具已寫進 skill 與 Item 37（不另開 Item）；只用假伺服器測過，這台 Mac 跑不動也不安裝。
@@ -16,6 +16,7 @@
 
 **待辦**
 
+- YouTube 預檢發現共用 runtime 缺 `yt-dlp-ejs`，已有 Node 可選；未下載、登入或索取 Cookie。已修改未來安裝依賴與前檢，需實際下載時再按既有更新流程修復，不能把前檢成功當下載可用。
 - 成果報告草稿 `100_Todo/drafts/reports/2026-10-17_外部教材整合成果.html` 依 repo 慣例留在草稿區、不 commit；要保存再移到 `100_Todo/archive/`。
 
 **Colab 運算單元規則（Arry 2026-10-11 決定。2026-10-24 01:2x（推算的 24 日當天）查餘額仍是 0 單元；「每月 24 日發放」只是從方案加入日 2025-09-24 推算，實際扣款日沒確認，而且 Colab 權益可能還沒推送到帳號）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
@@ -51,8 +52,8 @@
 
 ## Last verified
 
+2026-10-24 08:08 CST，Codex，device=Arrys-MacBook-Air.local；15 個技能的 quick_validate／Claude envelope／三 Agent 相容性稽核通過；72 個定向 Python 測試、Node helper、Chrome 起手式測試通過。獨立複驗 44＋9 項全過，兩個額外發現的參數繞過／人工校詞覆蓋問題已修正並重跑。LazyPack 52 identical、knowledge 12 identical、0 version pin；兩個 Obsidian 鏡像 diff 通過；chezmoi clean、add not needed、UNARCHIVED=0。實際合成剪片、讀本、PPTX 內嵌與中文字型預覽、四類文件生成回讀通過。雲端生成、真實 STT／TTS／H3、Windows、PPT 點播與真手機未測；本輪沒有花額度、安裝模型、擴權或發布網站。
+
 2026-10-24 01:30 CST，Claude（Opus 5.5）收工：三個上游 repo HEAD 與登錄 commit 相同；Item 51 內嵌 55＋5 identical，空資料夾實裝無缺檔；HyperFrames 官方腳本快取由 `834e90a` 對齊到 `207c8a4`，與空快取新安裝 `diff -rq` 相同、`node --test` 59/59；LazyPack 52 identical、knowledge 12 identical、0 version pin；懶人包與 Arry 助手鏡像一致；Codex 清單 nothing to change（95 項、0 截斷）；chezmoi checkpoint clean；`MEMORY.md` ≈ 1,785 tokens、clean；T2 索引 97 則；Colab 餘額 0。
 
-2026-10-23 19:10 CST，Codex：soil-motion-deck／LazyPack Item 59 收工核對；LazyPack embeds 52 identical、0 drift，knowledge embeds 12 identical，0 version pin；Codex skills 95 項、0 截斷；Arry 助手 filtered mirror diff -qr 通過；MEMORY.md 約 1,785 tokens、clean。
-
-2026-10-23 18:58 CST，Codex：新增 soil-motion-deck 0.1.0 與 LazyPack Item 59。quick_validate、Claude package validate、相容性 audit（0 findings）、Python／JavaScript／JSON 語法檢查通過；來源比對 runs≥40 為 0；LazyPack 52 identical／0 drift、knowledge 12 identical、0 version pin；Obsidian 兩個鏡像 diff -qr 通過。未執行完整 PPTX／MP4 製作。
+2026-10-23 22:49 CST，Codex：Item 29／50 已依兩個上游差異更新；skill quick_validate、Claude package validate、Python compile、定向行為測試與來源比對通過，三 Agent compatibility findings=0。LazyPack 52 identical／0 drift、knowledge 12 identical、version pin 0；Obsidian 兩個鏡像 `diff -qr` 通過。Codex skills 95 項／0 截斷；chezmoi clean、add not needed、`PRUNED=0`、`UNARCHIVED=0`。未更新本機 Colab clone；七個缺少上游基線的 repo 留待下一輪盤點。Git：4 個本次修改檔未 staged；12 個既有 drafts 目錄未動；未 commit／push。

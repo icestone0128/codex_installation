@@ -110,6 +110,7 @@ Cover 的人物策略、輪播的文本大綱、Landing Page 的區塊與數量�
 
 `$visual-prompt-kit`、「封面 Prompt」、「課程封面」、「圖卡 Prompt」、「系列圖卡」、
 「高密度輪播圖卡」、「4:5 輪播圖卡」、
+「單張資訊圖」、「精確數據資訊圖」（先讀 `references/placements/infographic.md`）、
 「Landing Page 圖卡」、「Landing Page 視覺」、「銷售頁圖卡」、「銷售頁圖片 Prompt」、
 「Concept Card」、「極簡概念圖卡」、「手繪概念圖卡」、「視覺隱喻圖卡」、
 「幫我做縮圖」、「把這篇文章做成封面」、「萃取風格」、
@@ -910,6 +911,35 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/assets/high-density-knowledge-card
 `scripts/validate_high_density_knowledge_card_approvals.py` 取得 `PASS`。示意只存 drafts，正式圖一律重新生成。
 AGENT_LAZYPACK_VISUAL_PROMPT_KIT_ASSETS_HIGH_DENSITY_KNOWLEDGE_CARD_APPROVAL_LOG_TEMPLATE_MD_BDF981183F
 
+# visual-prompt-kit/assets/infographic-template.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/assets/infographic-template.yaml")"
+cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/assets/infographic-template.yaml" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_ASSETS_INFOGRAPHIC_TEMPLATE_YAML_DF709D697F'
+schema: infographic-v1
+canvas: {width: 1200, height: 900}
+mode: plate
+style_ref: visual-dna.yaml
+palette: {text: "1F1F1F", background: "FFFFFF"}
+alt_text: "比較兩組示範次數，A為2、B為3；不是實際研究結果。"
+sources:
+  - id: S1
+    title: "使用者提供的示範資料"
+    locator: "data.csv，第2至3列"
+datasets:
+  - id: D1
+    source_id: S1
+    unit: 次
+    values:
+      - {label: A, value: 2}
+      - {label: B, value: 3}
+sections:
+  - id: comparison
+    relation: data
+    layout: bar
+    text: "示範比較"
+    dataset_id: D1
+    zone: {x: 80, y: 100, width: 1040, height: 650}
+AGENT_LAZYPACK_VISUAL_PROMPT_KIT_ASSETS_INFOGRAPHIC_TEMPLATE_YAML_DF709D697F
+
 # visual-prompt-kit/assets/landing-page-approval-log-template.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/assets/landing-page-approval-log-template.md")"
 cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/assets/landing-page-approval-log-template.md" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_ASSETS_LANDING_PAGE_APPROVAL_LOG_TEMPLATE_MD_155A802142'
@@ -1030,6 +1060,7 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/README.md" <<'AGENT_LAZ
 | 低密度 Carousel | `placements/carousel.md` | 1:1、8–12 張敘事輪播 |
 | 高密度 Info Carousel | `placements/carousel-info.md` | 4:5、多張知識輪播 |
 | Concept Card | `placements/concept-card.md` | 可選比例、單一視覺隱喻圖卡 |
+| 單畫布資訊圖 | `placements/infographic.md` | 多比例資料規格、精確原生SVG疊字與圖表；用 `../scripts/validate_infographic.py` 驗證 |
 | 全文章高密度知識圖卡 | `placements/high-density-knowledge-card.md` | 9:16、單張完整知識圖卡 |
 | Landing Page 圖卡（第三週） | `placements/landing-page.md` | 依既有文案分區規劃的多張圖片 |
 | Landing Page HTML 排版（第四週） | `placements/landing-page-html.md` | 文案＋圖片配置表合併成分段 CMS HTML |
@@ -3248,6 +3279,45 @@ scripts/validate_high_density_knowledge_card_approvals.py briefs/knowledge-card-
 └── assets/images/
 ```
 AGENT_LAZYPACK_VISUAL_PROMPT_KIT_REFERENCES_PLACEMENTS_HIGH_DENSITY_KNOWLEDGE_CARD_MD_F4FAE80B0F
+
+# visual-prompt-kit/references/placements/infographic.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/placements/infographic.md")"
+cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/placements/infographic.md" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_REFERENCES_PLACEMENTS_INFOGRAPHIC_MD_BD76D482ED'
+# 單畫布資訊圖版位
+
+當需求是單張資訊圖、精確數據圖或多比例圖解時使用；不是多頁deck，也不把既有輪播／全文高密度卡改成此模式。
+
+## 輸入與規劃
+
+在專案草稿建立 infographic.yaml，從 assets/infographic-template.yaml 起步。先定義畫布實際寬高、唯一讀者任務、語意關係與區塊，再依同一份 visual-dna.yaml 選風格。不另引入來源預設配色或生圖provider。
+
+每個重要主張連回有定位的來源；數據有單位、分母／樣本與日期。數字從datasets產圖，不交給AI猜。來源ID有連結只代表結構有效，仍需人工或研究流程核實內容。
+
+- plate：用image-generator產無字背景或使用者既有圖，文字與精確數據用原生SVG疊加。
+- baked：只用於沒有精確資料需求的圖像敘事；關鍵數值／可編輯文字要求改plate。
+- 精確幾何、圖表與文字屬原生資料圖層，不以AI影像替代；AI僅處理核准的底圖／視覺素材。
+- 語意欄位依閱讀任務選擇：聚焦可選focus，數值重點選metric，順序用process或timeline；比較用comparison，階層用hierarchy，分組用classification。其餘資料、關聯與清單分別使用data、relationship、list。最小renderer只提供text、metric、bar、steps、comparison；超出這些元件的圖形交既有SVG／圖表工具，不冒稱已完成所有版型。
+
+## 指令與輸出
+
+使用同一個已裝PyYAML／Pillow的共用Python：
+
+```bash
+python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic.yaml
+python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic.yaml --plate <任務>/plate.png --render-svg <任務>/final.svg
+python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic.yaml --overlay <任務>/final.svg --artifact <任務>/final.png
+```
+
+SVG輸出拒絕覆寫，保留可編輯文字並內嵌底圖；最小bar只支援非負值。產出final.svg、最終點陣圖、規格、visual DNA、來源／資料表、alt text與實際生成prompt。沒有核准AI底圖時可先產原生草稿，不能把它當已生成的正式AI圖。
+
+驗證器檢查畫布、引用、有限數字、zone、指定文字／底色色票對比。SVG只接受最小renderer與靜態幾何子集，拒絕style、CSS跳脫、動畫、DTD、事件與外部資產；它不是通用SVG sanitizer。原生數據標籤使用「label: value unit」格式核對。它不核實來源數字、不測實際底圖上的對比、不保證字型或排版。文字實際落在plate上時仍需目視比對與背景對比檢查。
+
+## 停止與驗收
+
+未知來源、缺資料、字太多或數值無法核對時先補缺，不憑畫面漂亮交付。所有資料標籤、單位、數值、主張、中文缺字與裁切逐項對照；非色彩線索與alt text不可省。選定與樣張關卡沿用一般圖卡流程，使用者已明確指定的內容不重問。
+
+共用步驟、Codex adapter、Claude adapter、AntiGravity adapter均使用同一spec／CLI與生圖路由；原生影像能力差異依image-generator處理。驗收由同一份數據與實際畫面決定，不因Agent不同降低標準。
+AGENT_LAZYPACK_VISUAL_PROMPT_KIT_REFERENCES_PLACEMENTS_INFOGRAPHIC_MD_BD76D482ED
 
 # visual-prompt-kit/references/placements/landing-page-html.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/placements/landing-page-html.md")"
@@ -5872,6 +5942,233 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_IMAGE_ASPECT_PY_825F866365
 
+# visual-prompt-kit/scripts/validate_infographic.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_infographic.py")"
+cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_infographic.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_INFOGRAPHIC_PY_4C0863CBAF'
+import argparse
+import base64
+import json
+import math
+from pathlib import Path
+import re
+import xml.etree.ElementTree as ElementTree
+
+RELATIONS = {"focus", "metric", "process", "comparison", "timeline", "hierarchy", "classification", "data", "relationship", "list"}
+LAYOUTS = {"text", "metric", "bar", "steps", "comparison"}
+SVG_NAMESPACE = "http://www.w3.org/2000/svg"
+STATIC_ELEMENTS = {"svg", "title", "desc", "rect", "image", "g", "text", "tspan",
+                   "path", "circle", "ellipse", "line", "polyline", "polygon",
+                   "defs", "linearGradient", "radialGradient", "stop", "clipPath", "mask"}
+
+
+def finite_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def contrast(foreground, background):
+    def luminance(color):
+        values = [int(color[index:index + 2], 16) / 255 for index in (0, 2, 4)]
+        linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in values]
+        return sum(value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+    light, dark = sorted((luminance(foreground), luminance(background)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def keyed(items, label):
+    if not isinstance(items, list) or any(not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"] for item in items):
+        raise ValueError(f"{label} 必須是有id的清單")
+    indexed = {item["id"]: item for item in items}
+    if len(indexed) != len(items):
+        raise ValueError(f"{label} id重複")
+    return indexed
+
+
+def validate_spec(spec, base):
+    if not isinstance(spec, dict) or spec.get("schema") != "infographic-v1":
+        raise ValueError("需要 infographic-v1 規格")
+    canvas = spec.get("canvas", {})
+    if not isinstance(canvas, dict):
+        raise ValueError("canvas必須是畫布物件")
+    width, height = canvas.get("width"), canvas.get("height")
+    if any(not isinstance(value, int) or isinstance(value, bool) or not 100 <= value <= 16000 for value in (width, height)):
+        raise ValueError("畫布寬高必須是100到16000的整數")
+    if spec.get("mode") not in {"plate", "baked"} or not spec.get("alt_text"):
+        raise ValueError("需要plate/baked模式與完整alt_text")
+    style_ref = spec.get("style_ref")
+    if not isinstance(style_ref, str) or not (base / style_ref).is_file():
+        raise ValueError("style_ref必須指向現存的visual DNA")
+    palette = spec.get("palette", {})
+    if not isinstance(palette, dict):
+        raise ValueError("palette必須是色票物件")
+    for field in ("text", "background"):
+        if not re.fullmatch("[0-9A-Fa-f]{6}", str(palette.get(field, ""))):
+            raise ValueError("文字與底色必須是六碼RGB")
+    if contrast(palette["text"], palette["background"]) < 4.5:
+        raise ValueError("原生文字／底色對比不足4.5")
+    sources = keyed(spec.get("sources", []), "sources")
+    for source in sources.values():
+        if not source.get("title") or not source.get("locator"):
+            raise ValueError("來源需要title與locator；ID不是查核證據")
+    datasets = keyed(spec.get("datasets", []), "datasets")
+    for dataset in datasets.values():
+        if dataset.get("source_id") not in sources or not dataset.get("unit"):
+            raise ValueError("數據需要有效source_id及unit")
+        values = dataset.get("values")
+        if not isinstance(values, list) or not values:
+            raise ValueError("數據不可為空")
+        for record in values:
+            if not isinstance(record, dict) or not record.get("label") or not finite_number(record.get("value")):
+                raise ValueError("數據每列需要label與有限數值")
+    sections = keyed(spec.get("sections", []), "sections")
+    if not sections:
+        raise ValueError("至少需要一個內容區塊")
+    for section in sections.values():
+        if section.get("relation") not in RELATIONS or section.get("layout") not in LAYOUTS:
+            raise ValueError("未支援的語意／版型")
+        if not section.get("text"):
+            raise ValueError("區塊需要可編輯文字")
+        zone = section.get("zone", {})
+        if not isinstance(zone, dict):
+            raise ValueError("zone必須是區域物件")
+        if any(not finite_number(zone.get(field)) for field in ("x", "y", "width", "height")):
+            raise ValueError("zone需要有限數值")
+        if zone["x"] < 0 or zone["y"] < 0 or zone["width"] <= 0 or zone["height"] <= 0:
+            raise ValueError("zone不得為負或空")
+        if zone["x"] + zone["width"] > width or zone["y"] + zone["height"] > height:
+            raise ValueError("zone超出畫布")
+        if section.get("dataset_id") and section["dataset_id"] not in datasets:
+            raise ValueError("區塊引用未知dataset")
+        if section["layout"] in {"bar", "metric"} and section.get("dataset_id") not in datasets:
+            raise ValueError("bar／metric需要dataset")
+        if section["layout"] == "bar" and any(record["value"] < 0 for record in datasets[section["dataset_id"]]["values"]):
+            raise ValueError("此bar renderer只支援非負值，負值需另選精確圖表工具")
+        if spec["mode"] == "baked" and section.get("dataset_id"):
+            raise ValueError("精確數據不可交給baked圖；改plate＋原生數值")
+    return spec
+
+
+def validate_svg(path, spec):
+    if path.stat().st_size > 10_000_000:
+        raise ValueError("SVG超過驗證大小上限")
+    raw = path.read_bytes()
+    if re.search(br"<!DOCTYPE|<!ENTITY|<\?(?!xml[ \t\r\n])", raw, re.IGNORECASE):
+        raise ValueError("SVG不接受DTD、entity或外部樣式指令")
+    root = ElementTree.fromstring(raw)
+    if root.tag.split("}")[-1] != "svg":
+        raise ValueError("overlay不是SVG")
+    if root.get("viewBox") != f'0 0 {spec["canvas"]["width"]} {spec["canvas"]["height"]}':
+        raise ValueError("SVG viewBox不符畫布")
+    for element in root.iter():
+        local_tag = element.tag.split("}")[-1]
+        if local_tag not in STATIC_ELEMENTS or (element.tag.startswith("{") and not element.tag.startswith("{" + SVG_NAMESPACE + "}")):
+            raise ValueError("SVG不在支援的靜態元素子集")
+        for attribute, value in element.attrib.items():
+            local_name = attribute.split("}")[-1].lower()
+            if local_name in {"style", "base"} or "\\" in value:
+                raise ValueError("SVG不接受style、base或CSS跳脫值")
+            if local_name.startswith("on"):
+                raise ValueError("SVG含事件處理器")
+            if local_name in {"href", "src"} and not (value.startswith("#") or re.match(r"data:image/(png|jpeg|gif|webp);base64,", value)):
+                raise ValueError("SVG含非內嵌資產")
+            for reference in re.findall(r"url\(([^)]+)\)", value, re.IGNORECASE):
+                if not reference.strip(" '\"").startswith("#"):
+                    raise ValueError("SVG含外部CSS資產")
+        if element.tag.split("}")[-1] == "style" and ("@import" in (element.text or "") or "url(" in (element.text or "")):
+            raise ValueError("SVG style不可另載資產")
+    actual = "".join("".join(element.itertext()) for element in root.iter() if element.tag.split("}")[-1] == "text")
+    for section in spec["sections"]:
+        if section["text"] not in actual:
+            raise ValueError("SVG缺少規格文字")
+    used = {section.get("dataset_id") for section in spec["sections"]}
+    for dataset in (item for item in spec.get("datasets", []) if item["id"] in used):
+        for record in dataset["values"]:
+            if f'{record["label"]}: {record["value"]} {dataset["unit"]}' not in actual:
+                raise ValueError("SVG缺少精確數值或標籤")
+
+
+def render_svg(spec, output, plate=None):
+    if spec["mode"] != "plate":
+        raise ValueError("原生overlay renderer只用於plate模式")
+    ElementTree.register_namespace("", SVG_NAMESPACE)
+    root = ElementTree.Element(f"{{{SVG_NAMESPACE}}}svg", {
+        "width": str(spec["canvas"]["width"]), "height": str(spec["canvas"]["height"]),
+        "viewBox": f'0 0 {spec["canvas"]["width"]} {spec["canvas"]["height"]}', "role": "img"})
+    ElementTree.SubElement(root, "title").text = spec["alt_text"]
+    ElementTree.SubElement(root, "rect", {"width": "100%", "height": "100%", "fill": "#" + spec["palette"]["background"]})
+    if plate:
+        from PIL import Image
+        with Image.open(plate) as image:
+            if image.size != (spec["canvas"]["width"], spec["canvas"]["height"]):
+                raise ValueError("plate實際像素不符畫布")
+            mime = Image.MIME.get(image.format)
+            if mime not in {"image/png", "image/jpeg", "image/webp"}:
+                raise ValueError("plate使用PNG、JPEG或WebP")
+        ElementTree.SubElement(root, "image", {"width": "100%", "height": "100%",
+            "href": f"data:{mime};base64," + base64.b64encode(plate.read_bytes()).decode("ascii")})
+    datasets = {dataset["id"]: dataset for dataset in spec.get("datasets", [])}
+    for section in spec["sections"]:
+        zone = section["zone"]
+        group = ElementTree.SubElement(root, "g", {"id": section["id"], "fill": "#" + spec["palette"]["text"]})
+        ElementTree.SubElement(group, "text", {"x": str(zone["x"]), "y": str(zone["y"] + 26),
+            "font-size": "24", "font-family": "sans-serif"}).text = section["text"]
+        if section.get("dataset_id"):
+            dataset = datasets[section["dataset_id"]]
+            records = dataset["values"]
+            spacing = (zone["height"] - 48) / len(records)
+            if spacing < 32:
+                raise ValueError("數據區太小，需減資料或放大zone")
+            maximum = max(record["value"] for record in records) or 1
+            for index, record in enumerate(records):
+                baseline = zone["y"] + 52 + index * spacing
+                ElementTree.SubElement(group, "text", {"x": str(zone["x"]), "y": str(baseline),
+                    "font-size": "18"}).text = f'{record["label"]}: {record["value"]} {dataset["unit"]}'
+                if section["layout"] == "bar":
+                    ElementTree.SubElement(group, "rect", {"x": str(zone["x"]), "y": str(baseline + 5),
+                        "width": str((zone["width"] - 10) * record["value"] / maximum),
+                        "height": "8", "fill": "#" + spec["palette"]["text"]})
+    with output.open("xb") as stream:
+        stream.write(ElementTree.tostring(root, encoding="utf-8", xml_declaration=True))
+
+
+def main():
+    parser = argparse.ArgumentParser(description="單畫布資訊圖規格／SVG驗證與最小精確疊字；不呼叫生圖")
+    parser.add_argument("spec", type=Path)
+    parser.add_argument("--artifact", type=Path)
+    parser.add_argument("--overlay", type=Path)
+    parser.add_argument("--render-svg", type=Path)
+    parser.add_argument("--plate", type=Path)
+    args = parser.parse_args()
+    try:
+        import yaml
+        if args.plate and not args.render_svg:
+            raise ValueError("--plate必須搭配--render-svg")
+        spec = validate_spec(yaml.safe_load(args.spec.read_text(encoding="utf-8")), args.spec.parent)
+        if args.render_svg:
+            render_svg(spec, args.render_svg, args.plate)
+            validate_svg(args.render_svg, spec)
+        if args.overlay:
+            validate_svg(args.overlay, spec)
+        if args.artifact:
+            from PIL import Image
+            with Image.open(args.artifact) as image:
+                if image.size != (spec["canvas"]["width"], spec["canvas"]["height"]):
+                    raise ValueError("成品像素不符畫布")
+                image.verify()
+        print(json.dumps({"ok": True, "scope": "結構、引用連結、指定色票對比與資產檢查；不證明來源事實或實際底圖對比",
+                          "rendered_svg": str(args.render_svg) if args.render_svg else None}, ensure_ascii=False))
+        return 0
+    except ImportError as error:
+        print(f"FAIL: 共用Python缺少依賴：{error}")
+        return 2
+    except (ValueError, OSError, TypeError, KeyError, ElementTree.ParseError, yaml.YAMLError) as error:
+        print(f"FAIL: {error}")
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_INFOGRAPHIC_PY_4C0863CBAF
+
 # visual-prompt-kit/scripts/validate_landing_page_approvals.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_landing_page_approvals.py")"
 cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_landing_page_approvals.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_LANDING_PAGE_APPROVALS_PY_7D174C9CCF'
@@ -6645,6 +6942,145 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_VISUAL_DNA_PY_39432C00D7
+
+# visual-prompt-kit/scripts/tests/test_infographic.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_infographic.py")"
+cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_infographic.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_TESTS_TEST_INFOGRAPHIC_PY_3D7840365A'
+import base64
+from copy import deepcopy
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+import xml.etree.ElementTree as ElementTree
+
+SPEC = importlib.util.spec_from_file_location("infographic", Path(__file__).resolve().parents[1] / "validate_infographic.py")
+INFOGRAPHIC = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(INFOGRAPHIC)
+
+
+class InfographicTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.base = Path(self.temporary.name)
+        (self.base / "visual-dna.yaml").write_text("style: test", encoding="utf-8")
+        self.spec = {
+            "schema": "infographic-v1", "canvas": {"width": 1200, "height": 900},
+            "mode": "plate", "alt_text": "A two, B three", "style_ref": "visual-dna.yaml",
+            "palette": {"text": "1F1F1F", "background": "FFFFFF"},
+            "sources": [{"id": "source", "title": "test input", "locator": "test.csv rows 1-2"}],
+            "datasets": [{"id": "data", "source_id": "source", "unit": "items",
+                          "values": [{"label": "A", "value": 2}, {"label": "B", "value": 3}]}],
+            "sections": [{"id": "comparison", "relation": "data", "layout": "bar",
+                          "text": "Comparison", "dataset_id": "data",
+                          "zone": {"x": 20, "y": 20, "width": 1000, "height": 800}}]}
+        self.addCleanup(self.temporary.cleanup)
+
+    def test_render_and_verify_exact_text_and_values(self):
+        INFOGRAPHIC.validate_spec(self.spec, self.base)
+        output = self.base / "result.svg"
+        INFOGRAPHIC.render_svg(self.spec, output)
+        INFOGRAPHIC.validate_svg(output, self.spec)
+        self.assertIn("A: 2 items", output.read_text())
+
+    def test_missing_source_rejected(self):
+        self.spec["sources"] = []
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+
+    def test_null_objects_rejected(self):
+        for field in ("canvas", "palette"):
+            changed = deepcopy(self.spec)
+            changed[field] = None
+            with self.assertRaises(ValueError):
+                INFOGRAPHIC.validate_spec(changed, self.base)
+        self.spec["sections"][0]["zone"] = None
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+
+    def test_baked_numbers_rejected(self):
+        self.spec["mode"] = "baked"
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+
+    def test_nonfinite_data_rejected(self):
+        self.spec["datasets"][0]["values"][0]["value"] = float("nan")
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+
+    def test_low_contrast_rejected(self):
+        self.spec["palette"]["text"] = "F2F0EA"
+        self.spec["palette"]["background"] = "F7F5F0"
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+
+    def test_duplicate_and_unhashable_ids_rejected(self):
+        self.spec["sections"].append(deepcopy(self.spec["sections"][0]))
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+        self.spec["sections"][0]["id"] = ["bad"]
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+
+    def test_outside_zone_rejected(self):
+        self.spec["sections"][0]["zone"]["width"] = 2000
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+
+    def test_changed_value_in_overlay_rejected(self):
+        output = self.base / "result.svg"
+        INFOGRAPHIC.render_svg(self.spec, output)
+        self.spec["datasets"][0]["values"][0]["value"] = 8
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.validate_svg(output, self.spec)
+
+    def test_executable_svg_rejected(self):
+        output = self.base / "result.svg"
+        INFOGRAPHIC.render_svg(self.spec, output)
+        root = ElementTree.fromstring(output.read_bytes())
+        root.set("onload", "alert(1)")
+        output.write_bytes(ElementTree.tostring(root))
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.validate_svg(output, self.spec)
+
+    def test_no_overwrite(self):
+        output = self.base / "result.svg"
+        output.write_text("keep")
+        with self.assertRaises(FileExistsError):
+            INFOGRAPHIC.render_svg(self.spec, output)
+        self.assertEqual(output.read_text(), "keep")
+
+    def test_css_and_animation_bypasses_rejected(self):
+        for label, mutation in (
+            ("import", lambda root: setattr(ElementTree.SubElement(root, "style"), "text", '@IMPORT "https://example.invalid/style.css";')),
+            ("url", lambda root: ElementTree.SubElement(root, "rect", {"fill": "URL(https://example.invalid/p.svg#x)"})),
+            ("escape", lambda root: root.set("style", r"fill: u\72l(https://example.invalid/p.svg#x)")),
+            ("animation", lambda root: ElementTree.SubElement(root, "set", {"attributeName": "href", "to": "https://example.invalid/p.png"})),
+            ("base", lambda root: root.set("{http://www.w3.org/XML/1998/namespace}base", "https://example.invalid/")),
+        ):
+            output = self.base / (label + ".svg")
+            INFOGRAPHIC.render_svg(self.spec, output)
+            root = ElementTree.fromstring(output.read_bytes())
+            mutation(root)
+            output.write_bytes(ElementTree.tostring(root))
+            with self.assertRaises(ValueError):
+                INFOGRAPHIC.validate_svg(output, self.spec)
+
+    def test_plate_bytes_and_transparency_preserved(self):
+        from PIL import Image
+        plate = self.base / "plate.png"
+        Image.new("RGBA", (1200, 900), (20, 40, 60, 0)).save(plate)
+        output = self.base / "result.svg"
+        INFOGRAPHIC.render_svg(self.spec, output, plate)
+        INFOGRAPHIC.validate_svg(output, self.spec)
+        root = ElementTree.fromstring(output.read_bytes())
+        image = next(element for element in root.iter() if element.tag.split("}")[-1] == "image")
+        self.assertEqual(base64.b64decode(image.get("href").split(",", 1)[1]), plate.read_bytes())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_TESTS_TEST_INFOGRAPHIC_PY_3D7840365A
 
 test -f "{{SYNC_ROOT}}/skills/visual-prompt-kit/SKILL.md" && echo "visual-prompt-kit installed for Codex, Claude, and AntiGravity"
 ````

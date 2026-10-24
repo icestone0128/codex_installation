@@ -772,6 +772,7 @@ Inside the draft folder, produce or prepare:
    - read `references/source-adaptation.md`;
    - read `references/video-types.md`;
    - read `references/gotchas.md`.
+   - for research or data-driven claims, read `references/research-evidence.md` and carry the evidence table into SCRIPT before approval.
    - invoke the shared `video-tool-evaluation` skill and read its
      `references/tool-catalog.md`;
    - read `references/optional-tools.md` during planning, even when no optional
@@ -1120,6 +1121,27 @@ During planning:
 This compatibility file remains so older prompts that name
 `planning-tool-evaluation.md` still reach the shared source of truth.
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_PLANNING_TOOL_EVALUATION_MD_46D16D43BF
+
+# video-creation-automation/references/research-evidence.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/research-evidence.md")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/research-evidence.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_RESEARCH_EVIDENCE_MD_6A34744CFB'
+# 研究與數據型影片的證據契約
+
+當影片包含研究結果、統計或需要影響判斷的數字時，先建立證據表，再寫旁白與圖表。一般祝福／紀念影片不為形式多加此關卡。
+
+| claim_id | 主張類別 | 畫面／旁白逐字內容 | 來源與頁表圖定位 | 日期／樣本／單位 | 計算式與輸入 | 限制 |
+|---|---|---|---|---|---|---|
+| C01 | 結果、解釋或建議擇一 | 可核對短句 | 可開啟來源＋定位 | 分母與範圍明確 | 可重算或不適用 | 尚不能推出什麼 |
+
+- 結果是資料呈現；解釋是推論；建議是行動選擇。三者分列，不把作者推測改成研究已證實。
+- 報百分比同時保留分子／分母；改單位、四捨五入、平均與加總要能重算。圖表讀同一資料表，禁止讓AI背景圖生成關鍵數值。
+- 沒有設計支持因果就不說「造成」；便利樣本、單一班級或單一個案不概推母群。缺方法、樣本或來源定位則標待核，正式稿不保留無法核實的斷言。
+- 私人研究／學生資料先用deid或data-review-bridge；證據表只放去識別化資料，不因要查數字而上傳原件。
+- SCRIPT／分鏡每個重要主張連回claim_id；改稿後重算受影響數值，素材出處與使用權照原流程保留。
+- 交付先逐鏡對照表、數值與單位，區分已驗／待核／人工判斷。可先做已有聲音與首幀的本機讀本預覽；不為試映自動新增provider或付費生成。
+
+三Agent使用同一份表與計算；原生圖表不可用時走共享Python／SVG，仍保留精確文字及數據。計算通過不等於研究方法與因果推論已經合格，必要時由領域人員覆核。
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_RESEARCH_EVIDENCE_MD_6A34744CFB
 
 # video-creation-automation/references/source-adaptation.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/source-adaptation.md")"

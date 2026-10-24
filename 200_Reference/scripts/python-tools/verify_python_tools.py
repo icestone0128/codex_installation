@@ -1,9 +1,12 @@
 from importlib import import_module
 from importlib.metadata import distributions
+import argparse
+import json
 import os
 from pathlib import Path
 import shutil
 import sys
+import tempfile
 
 IMPORTS = [
     "docx",
@@ -44,7 +47,81 @@ CORE_WRAPPERS = [
 ]
 
 
+def run_smoke_test(parent: Path) -> dict:
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot
+    from docx import Document
+    from docx.shared import Inches as WordInches
+    from openpyxl import Workbook, load_workbook
+    from PIL import Image
+    from pptx import Presentation
+    from pptx.util import Inches as SlideInches
+    from reportlab.pdfgen import canvas
+    from markitdown import MarkItDown
+    import qrcode
+
+    parent.mkdir(parents=True, exist_ok=True)
+    output = Path(tempfile.mkdtemp(prefix="smoke-", dir=parent))
+    marker = "Agent smoke test 4826"
+    chart = output / "chart.png"
+    figure, axes = pyplot.subplots()
+    axes.bar(["A", "B", "C"], [2, 3, 5])
+    axes.set_title(marker)
+    figure.savefig(chart)
+    pyplot.close(figure)
+    qr = output / "qr.png"
+    qrcode.make(marker).save(qr)
+    for image_path in (chart, qr):
+        with Image.open(image_path) as image:
+            image.verify()
+
+    document = Document()
+    document.add_heading(marker, level=1)
+    document.add_picture(str(chart), width=WordInches(4))
+    document.save(output / "document.docx")
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet["A1"] = marker
+    sheet.append(["A", 2])
+    sheet.append(["B", 3])
+    workbook.save(output / "workbook.xlsx")
+    checked_workbook = load_workbook(output / "workbook.xlsx", read_only=True)
+    try:
+        if checked_workbook.active["A1"].value != marker:
+            raise ValueError("XLSX 儲存後內容不符")
+    finally:
+        checked_workbook.close()
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+    slide.shapes.add_textbox(SlideInches(0.5), SlideInches(0.3), SlideInches(8), SlideInches(1)).text = marker
+    slide.shapes.add_picture(str(chart), SlideInches(0.5), SlideInches(1.5), width=SlideInches(5))
+    presentation.save(output / "presentation.pptx")
+    pdf = canvas.Canvas(str(output / "document.pdf"))
+    pdf.drawString(50, 780, marker)
+    pdf.drawImage(str(chart), 50, 420, width=360, height=270)
+    pdf.save()
+
+    converter = MarkItDown(enable_plugins=False)
+    checks = []
+    for filename in ("document.docx", "workbook.xlsx", "presentation.pptx", "document.pdf"):
+        path = output / filename
+        extracted = converter.convert(str(path)).text_content
+        if marker not in extracted:
+            raise ValueError(f"{filename} 回讀缺少測試標記")
+        (output / (filename + ".md")).write_text(extracted, encoding="utf-8")
+        checks.append({"file": filename, "bytes": path.stat().st_size, "readback": True})
+    result = {"ok": True, "directory": str(output), "documents": checks,
+              "images": [chart.name, qr.name], "scope": "離線產檔與回讀；非版面或公式計算驗收"}
+    (output / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return result
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description="驗證共用 Python runtime；選用離線產檔測試")
+    parser.add_argument("--smoke", action="store_true", help="實際產生文件、圖表及 QR，再以 MarkItDown 回讀")
+    parser.add_argument("--out", type=Path, default=Path.home() / ".local/share/agent-tools/python-tools-smoke")
+    args = parser.parse_args()
     codex_home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
     runtime_home = Path(os.environ.get("PYTHON_TOOLS_HOME", codex_home / "python-tools"))
     runtime_venv = runtime_home / "teaching-file-tools" / ".venv"
@@ -60,7 +137,7 @@ def main() -> int:
     ):
         os.execv(
             str(runtime_wrapper),
-            [str(runtime_wrapper), str(Path(__file__).resolve())],
+            [str(runtime_wrapper), str(Path(__file__).resolve()), *sys.argv[1:]],
         )
 
     failed = []
@@ -114,6 +191,15 @@ def main() -> int:
     for name in names:
         print(f"  {name}")
 
+    if args.smoke:
+        if failed:
+            print("\nSMOKE skipped: 核心 import 未通過")
+            return 1
+        try:
+            print("\nSMOKE " + json.dumps(run_smoke_test(args.out.expanduser()), ensure_ascii=False))
+        except Exception as error:
+            print(f"\nSMOKE FAIL {type(error).__name__}: {error}")
+            return 1
     return 1 if failed or wrapper_failures else 0
 
 

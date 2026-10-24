@@ -59,6 +59,7 @@
 
 ## 前置條件
 
+- 製作研究或資料分析型影片時，另安裝 Item 30 的 `video-creation-automation`，共用其 `references/research-evidence.md` 證據契約；一般影片不新增這項依賴。
 - Item 16 已把共用主版本連到 Codex、Claude、AntiGravity 各自的原生 skills 入口。
 - 建議先安裝 LazyPack Item 26 的 HyperFrames skill suite；`video-spec-builder` 是上游分鏡規格產生器，HyperFrames 是下游渲染器。
 - 若要實際 render MP4，HyperFrames 端仍需要 Node.js 22+ 與 FFmpeg。
@@ -1547,6 +1548,7 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     詳見 `references/workflow-0-1.md` 的 [充足度判斷] 章節（齊沒齊的判斷條件 + 沒齊時怎麼辦）。
 
 [工作流程]
+    - 研究或數據型影片：先讀 `../video-creation-automation/references/research-evidence.md`，在 spec 記錄主張、來源定位、數值與限制；結果、解釋與建議分列。該共享技能未安裝時先補齊依賴，不憑記憶重建資料。
     - 0-1 模式：read `references/workflow-0-1.md`
     - 迭代模式：read `references/workflow-iteration.md`
 

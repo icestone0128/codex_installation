@@ -94,7 +94,7 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
    python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab check
    ```
 
-3. **授權地區**：Colab G4 機器實測都在美國或歐盟（MiniMax H3 授權排除地區）。Agent 把 skill 的 `references/colab-cloud.md`〈授權地區〉講給使用者聽，使用者同意才記錄：
+3. **授權地區**：Colab G4 機器實測都在美國或歐盟（超出 MiniMax H3 授權範圍）。先把 skill 的 `references/colab-cloud.md`〈授權地區〉講給使用者聽，使用者同意才記錄：
 
    ```bash
    python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab-ack --accept-h3-region-risk
@@ -887,8 +887,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.7.0"
-  last-updated: "2026-10-19"
+  version: "0.8.0"
+  last-updated: "2026-10-24"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -959,7 +959,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 不可省略的接法：
 
-- 角色台詞：配音前先問使用者走哪條路，做這支片不算明確要求。要上游的 Breeze 路線（Breeze TTS 2 設計聲音＋BreezyVoice 念台詞；Breeze TTS 2 是非商用授權）才跑 `voices`；否則用 `scripts/film_voice_reply.py make` 經 `voice-reply` 產生每句台詞、`check` 通過後再跑 H3，之後的 stage 一律明列、不含 `voices`。全片只用一個引擎（由真人擔任的角色除外，見下面第三條），交付寫實際引擎。做法見 production-flow〈角色台詞改用 voice-reply〉。
+- 角色台詞：先分開確認聲音引擎與台詞模式，做這支片不算指定 Breeze 或 H3 自念。固定台詞不論用 `voice-reply` 或使用者明確指定的 Breeze／BreezyVoice，都將全域及逐句有效 `voice_mode` 設為 `fixed`。H3 自念 `h3_ref` 是另一個明確選擇，Breeze 只產參考音不代表同意自念。`voice-reply` 經 `scripts/film_voice_reply.py make`、`check`，後續 stage 明列且不含 `voices`；語音敏感 stage 會重新檢查模式、報告與 runtime，舊報告不能放行。全片只用一個引擎（由真人擔任的角色除外），交付寫實際引擎。詳見 production-flow〈語音〉。
 - 每個角色的 `voice_design` 要寫明性別與年齡；沒寫就先問，不猜。
 - 真人的聲音（包括使用者本人）不拿來當 BreezyVoice 參考音。由真人擔任的角色在 `film_voice_reply.py make` 加 `--profile 角色=<name>`，經全域克隆路線 `voice-reply --breeze-profile <name>` 念那個角色的台詞，不用先跑 `voices`：使用者指名要那個人的聲音才用，台詞先給本人看過；這個角色自己用一個克隆引擎，Breeze Blue 失敗就停下，使用者同意後才加 `--local-clone` 整個角色改本機 VoxCPM2，兩條都不通就停，不換成別人的聲音；片尾名單要標示 AI 克隆聲音。做法見 production-flow〈角色台詞改用 voice-reply〉第 4 點。
 - 非角色的旁白走 `voice-reply` 一般男女聲路線。
@@ -976,7 +976,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - `install` 印出 `STOP：`（目錄被別的東西佔用、`git pull --ff-only` 失敗）；不強制覆蓋。
 - 上游 `smoke_test.py`（本機或 `colab smoke`）有任何一步 FAIL；回報那一步，不往下做示範片或正式片。
 - 營利用途卻仍用 Qwen-Image 2.1 或 Breeze TTS 2。
-- 台詞走 `voice-reply` 時，`film_voice_reply.py check` 沒有印出 `ok=yes` 就不跑 `h3` 以後的 stage（`colab film` 會擋，也會擋沒給 stage 或含 `voices` 的呼叫）。
+- 台詞走 `voice-reply` 時，`film_voice_reply.py check` 沒有印出 `ok=yes`、實際 runtime 的 EDL 算法未知或報告已過期，就不跑語音敏感 stage。檢查辨識已知連續修剪與 24fps 對齊算法，時間軸仍以預計 H3 長度估算，不宣稱已驗證實際生成片段。
 - 克隆角色的 Breeze Blue 停下後，使用者還沒選要自己領額度重跑，還是加 `--local-clone` 改本機（MacBook Air CPU 一句約 18 分鐘）。
 - 參考音來源沒有本人同意。
 
@@ -986,6 +986,8 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 本機 runtime：上游 `smoke_test.py` 全部 OK、示範片由人看過，並已執行 `record-runtime`；`groq-pick --status` 顯示 Groq 優先。
 - Colab：`RESULT` 帶 `cli=ok`；使用者登入後 `colab check` 印出剩餘單元；第一次開機後 `colab smoke --yes` 的結果下載到副本的 `setup/smoke_out_colab/`、每一步 OK（Linux 跳過 RTX VSR 是預期），用完 `colab stop` 並回報剩餘單元。
 - 一支片：三個人工關卡都過、上游自審五遍跑完、片尾有 AI 生成標示，`TOOL_EVALUATION.md` 已通過驗證。台詞走 `voice-reply` 時，`film_voice_reply.py check` 印出 `RESULT … ok=yes`，片尾名單寫的是它回報的實際引擎，有克隆角色時另列 AI 克隆聲音。
+- 選用讀本試映：已有核准首幀與通過檢查的 `voice-reply` 音檔時，可用 `scripts/table_read.py` 本機輸出 16:9 MP4，先確認節奏與預計總長。它不合成聲音、不呼叫 H3，也不取代成片驗收；用法見 production-flow。
+- 維護回歸：`python3 -m unittest discover -s <skill>/tests -v`，離線驗證舊報告／模式覆寫、runtime 未知、兩種修剪與檔案異動拒絕，不產生真實 TTS。
 
 ## 三 Agent adapter
 
@@ -1234,7 +1236,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 
 1. **規劃關卡**：跑 `video-tool-evaluation`，在片的資料夾建 `TOOL_EVALUATION.md`，評估 `gen-local-ai-film`、`gen-colab-ai-film` 與 catalog 其他每一列，通過驗證腳本才往下。用 Colab 時，片子資料夾建在上游副本的 `pipeline/<片名>/`（`film` 只接受副本內的路徑），`TOOL_EVALUATION.md` 與交付物放在使用者的專案。
 2. **專案入口檔**：把上游 `agent/CLAUDE.md範本.md` 改寫成片專案根目錄的 `AGENTS.md`（三 Agent 共用規則主版本），另放只含一行 `@AGENTS.md` 的 `CLAUDE.md`。範本裡寫死的 `C:\AI\tools` 路徑保留，這是 runtime 的實際位置。
-3. **劇本**：讀上游 `agent/skills/shanshiba-drama/SKILL.md` 與它的 references，寫劇本與鏡表。這一步不需要顯卡。子技能寫得比較早，開頭有一段版本說明，與 references 衝突時以那段和 `docs/` 為準（例如影片模型已改成本機 H3、每鏡 4–12 秒）。
+3. **劇本**：讀實際安裝副本的 `agent/skills/shanshiba-drama/SKILL.md`、references 與 `docs/`，寫劇本與鏡表。這一步不需要顯卡。先用 `status` 記下實際 commit；子技能的版本說明、模板與程式若矛盾，核對該副本再規劃，不拿已審查的新 head 當成本機已更新。
 4. **✅ 人工關卡 1：劇本**。
 5. **填 `film.json`**：複製 `pipeline/template_local/` 成新資料夾，填角色、場景母版、每一鏡。
 6. **角色、場景、首幀** → **✅ 人工關卡 2：首幀總覽**（臉與服裝一致、沒有多手多腳、背景沒有字）。
@@ -1254,6 +1256,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 - 低頭、轉身之後臉容易換人：再做一張動作結束時的畫面當尾幀。
 - 先做最難的那一鏡，確認沒問題再批次。
 - 不合格就重拍到合格，不靠剪掉來躲；給人看的是並排影片，數字只是備註。
+- 動作描述寫清楚哪個部位、方向、幅度與次數，依開始、發展、結果安排，避免一句塞進多個互斥動作。首幀放在動作尚未發生的位置，尾幀表現完成狀態；兩者相同可能壓住位移，不以相同畫面強迫完成大動作。這是規劃檢查，不保證模型輸出，也不把固定字數或倍率當官方限制。
 
 ## 與全域規則的接法
 
@@ -1261,14 +1264,17 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 
 | 用途 | 走哪條路 | 備註 |
 | :-- | :-- | :-- |
-| 角色台詞 | 配音前先問使用者走哪條路：要上游的 Breeze 路線（Breeze TTS 2 依 `voice_design` 設計角色參考音一次 → BreezyVoice 念每句台詞並自動挑候選）才跑 `voices`；不要的話用本 skill 的 `film_voice_reply.py` 走 `voice-reply`，見下方〈角色台詞改用 voice-reply〉 | 做這支片**不算**明確要求：全域規則規定 Breeze TTS 2、BreezyVoice 只在使用者明確要求時用。Breeze TTS 2 是非商用授權，營利用途要先替換。每個角色的 `voice_design` 要寫明性別與年齡，沒寫先問，不猜 |
+| 固定角色台詞 | 使用 `voice-reply`；只有使用者明確指定 Breeze TTS 2／BreezyVoice 時才走該路線並跑 `voices`。兩者都先將全域及逐句有效 `voice_mode` 設為 `fixed` | 聲音引擎與台詞模式分開確認；Breeze TTS 2 為非商用授權。角色性別與年齡不猜測 |
+| H3 自念角色台詞 | 只有使用者明確選擇才用 `h3_ref`；先確認參考聲音來源、授權與實際 runtime 支援 | Breeze 產參考音不等於固定台詞。此模式由 H3 產聲音，需再分離、聽寫比對與人工審聽；不走本 skill 的 fixed 檢查／讀本，不能宣稱已端到端驗證 |
 | 由真人擔任的角色 | 只用本人同意、已經建好的克隆 profile：`film_voice_reply.py make` 加 `--profile 角色=<name>`，那個角色的台詞經 `voice-reply --breeze-profile <name>` 念（Breeze Blue 雲端克隆；停下後經使用者同意改本機 VoxCPM2），見下方〈角色台詞改用 voice-reply〉第 4 點 | 使用者指名要那個人的聲音才用，台詞先給本人看過。不用先跑 `voices`。不把真人錄音當 BreezyVoice 的零樣本參考音，也不換成別人的聲音 |
 | 旁白、片頭片尾口播 | `voice-reply` 一般路線，先問男聲或女聲 | 機密文字用 `--engine say` |
 | 挑音用的發音對照 | 上游用 edge-tts 的 zh-TW 聲音當對照 | 與全域 Edge-TTS 路線一致；只用來比對，不進成片 |
 
 #### 角色台詞改用 voice-reply
 
-上游的 `voices` 只會叫 BreezyVoice，但後面的 `h3`、`amb`、`edl`、`cut` 只讀 `out/voice_picks.json` 裡每句的音檔路徑。`scripts/film_voice_reply.py` 用 `voice-reply` 產生每句台詞，寫出同樣格式的 `voice_picks.json`，取代 `voices` 這一步；上游程式不用改。
+`fixed` 路線的 `voices` 會產生 BreezyVoice 完整台詞；`h3_ref` 路線只準備角色參考音，之後由 H3 自念。`scripts/film_voice_reply.py` 只替換前者：用共用入口產生完整固定台詞與 `voice_picks.json`，不改上游程式，也不代表已同意後者。
+
+上游新版將 `film.json` 的 `voice_mode` 預設改為 `h3_ref`（由 H3 自行念詞）。這不是本技能的預設語音路線，也不會自動繼承：走 `voice-reply` 前，先把全域 `voice_mode` 設為 `fixed`，並確認每個有台詞鏡頭解析出的模式也都是 `fixed`；逐句覆寫成其他模式會被 `film_voice_reply.py make` 與 `check` 擋下。只有使用者明確選擇 H3 自念詞時，才另外評估該路線；不得把它當作 `voice-reply` 音軌或取代共用語音規則。
 
 ```bash
 V="{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/film_voice_reply.py"
@@ -1293,6 +1299,18 @@ python3 "$V" check <片資料夾>
 9. **交付**：寫 `check` 回報的實際引擎與聲音；`TOOL_EVALUATION.md` 的語音列選 `voice-female-route`／`voice-male-route` 與實際引擎那一列，有克隆角色時 `voice-voxcpm2` 也標 `selected`（寫實際走 Breeze Blue 還是 VoxCPM2），`voice-breezyvoice` 標 `not-needed`。
 
 Windows runtime 沒裝 `voice-reply` 時，腳本會改用 skill 裡的 `voice_reply.py` 搭配上游的 `C:\AI\Voice` 環境（有 edge-tts；沒有 ElevenLabs 套件，所以女聲也是 Edge-TTS）；這條路還沒在 Windows 實測。
+
+`check` 會唯讀解析這支片實際的 `make_film.py`，以已知 EDL 函式簽章辨識舊版連續修剪或新版 24fps 對齊；不是憑目前 upstream head 猜版本。未知算法或不同 FPS 直接停止，先核對再擴充。`check.json` 記錄算法、runtime 與設定／音檔雜湊；敏感 stage 重新檢查 `fixed`、必要雜湊與報告格式，舊報告需重跑。秒數是依 H3 規格估算的 `planned-h3-spec`，實際生成後仍須重建 EDL、自審與聽看同步。
+
+#### 選用：生成前讀本試映
+
+先通過既有工具評估、核准鏡表與首幀，再取得已選語音路線的台詞音檔及新的 `check ok=yes`。讀本只組合現有圖與聲音，不建立新 provider、不呼叫 H3、不自動重念或上傳。固定 16:9，跨鏡提前開口的複雜剪接會拒絕，需先調整讀本鏡表。
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <片資料夾> --frame s01=<首幀1.png> --frame s02=<首幀2.png> --out <專案>/100_Todo/projects/<片名>/table-read.mp4 --dry-run
+```
+
+核對列出的每鏡與預計總長後，移除 `--dry-run` 本機輸出。每個鏡頭都需提供 `--frame`；目的地已存在會停止。看讀本時檢查台詞是否太長、停頓是否合理、鏡頭有沒有值得生成的動作；它沒有 H3 動作或對嘴，不能替代最終成片驗收。
 
 ### 語音轉文字
 
@@ -1459,6 +1477,7 @@ Standard library only (Python 3.9+) plus ffmpeg / ffprobe; voice-reply does the 
 from __future__ import annotations
 
 import argparse
+import ast
 import datetime as dt
 import hashlib
 import json
@@ -1497,6 +1516,15 @@ CLONE_NO_RETRY = ("breeze-credits-exhausted", "breeze-key-missing", "breeze-sdk-
 EDGE_DEFAULT = {"female": "zh-TW-HsiaoChenNeural", "male": "zh-TW-YunJheNeural"}
 EDGE_NAME = {"zh-TW-HsiaoChenNeural": "曉臻", "zh-TW-HsiaoYuNeural": "曉雨", "zh-TW-YunJheNeural": "雲哲"}
 VR_DIR = Path("out") / "voice" / "vr"
+TIMING_SIGNATURES = {
+    "7a88c13fd9a61ec10f8d80b4df9a36b534a4fc9ce6fd3102b220b68b9349300f": "continuous",
+    "ff8f287631441eaeb3e5214263a0bf02422c6255f4fbe6334d207c5358bca01c": "frame24",
+}
+TIMING_HELPERS = {
+    "frames_for": {"11ddacd6f0bd4c2074a254f5b777f1f4c210ac9a1cc29ba50abe95d14d1042eb"},
+    "shot_secs": {"de59b32f8325858ebf1da04e8e5584303aeb35595f75c2c0d6b25af2bae1d805",
+                  "722897a44335b26a1e30934d959c9d181d131eb87f7b12d7e525d96df35b5ade"},
+}
 
 
 # ---------------------------------------------------------------------------------------------- film.json
@@ -1510,6 +1538,101 @@ def load_film(film_dir: Path, film: str) -> dict:
 def film_lines(cfg: dict) -> list[tuple[str, dict]]:
     """Same order and numbering as make_film.py LINES (line<i> = i-th shot that has a line)."""
     return [(s["id"], s["line"]) for s in cfg["shots"] if s.get("line")]
+
+
+def voice_mode_errors(cfg: dict, lines: list[tuple[str, dict]]) -> list[str]:
+    default_mode = cfg.get("voice_mode", "h3_ref")
+    errors = []
+    for shot_id, line in lines:
+        mode = line.get("voice_mode", default_mode)
+        if mode != "fixed":
+            errors.append(f"{shot_id}：voice_mode={mode!r}；voice-reply 需要 fixed 音軌")
+    return errors
+
+
+def function_signature(function: ast.FunctionDef) -> str:
+    function.body = [statement for statement in function.body
+                     if not (isinstance(statement, ast.Expr)
+                             and isinstance(statement.value, ast.Constant)
+                             and isinstance(statement.value.value, str))]
+    for node in ast.walk(function):
+        if hasattr(node, "type_params"):
+            node._fields = tuple(field for field in node._fields if field != "type_params")
+    return hashlib.sha256(ast.dump(function, include_attributes=False).encode()).hexdigest()
+
+
+def runtime_timing(film_dir: Path) -> dict:
+    runtime = film_dir / "make_film.py"
+    if not runtime.is_file():
+        raise ValueError("片資料夾缺少 make_film.py，無法辨識實際時間軸算法")
+    try:
+        parsed = ast.parse(runtime.read_text(encoding="utf-8-sig"))
+    except (OSError, SyntaxError) as error:
+        raise ValueError("無法唯讀解析 make_film.py 的時間軸算法") from error
+    functions = [node for node in parsed.body if isinstance(node, ast.FunctionDef) and node.name == "edl"]
+    if len(functions) != 1:
+        raise ValueError("make_film.py 的 edl 算法未知；先核對 runtime，不宣稱精確模擬")
+    signature = function_signature(functions[0])
+    algorithm = TIMING_SIGNATURES.get(signature)
+    helper_signatures = {}
+    for name, accepted in TIMING_HELPERS.items():
+        helpers = [node for node in parsed.body if isinstance(node, ast.FunctionDef) and node.name == name]
+        if len(helpers) != 1 or function_signature(helpers[0]) not in accepted:
+            raise ValueError(f"make_film.py 的 {name} 算法未知；先核對 runtime，不宣稱精確模擬")
+        helper_signatures[name] = function_signature(helpers[0])
+    declared_fps = None
+    for statement in parsed.body:
+        if not isinstance(statement, ast.Assign):
+            continue
+        for target in statement.targets:
+            targets = target.elts if isinstance(target, (ast.Tuple, ast.List)) else [target]
+            values = statement.value.elts if isinstance(statement.value, (ast.Tuple, ast.List)) else [statement.value]
+            for name, value in zip(targets, values):
+                if isinstance(name, ast.Name) and name.id == "FPS" and isinstance(value, ast.Constant):
+                    declared_fps = value.value
+    if not algorithm or declared_fps != FPS:
+        raise ValueError("make_film.py 的 EDL／FPS 算法未知；先核對 runtime，不宣稱精確模擬")
+    return {"algorithm": algorithm, "edl_signature": signature, "helper_signatures": helper_signatures,
+            "sha256": sha256(runtime), "fps": FPS}
+
+
+def trim_window(start: float, end: float, clip_duration: float, algorithm: str) -> tuple[float, float]:
+    if algorithm not in {"continuous", "frame24"}:
+        raise ValueError("未知的時間軸算法")
+    if not all(math.isfinite(value) for value in (start, end, clip_duration)):
+        raise ValueError("修剪時間必須是有限數值")
+    end = min(end, clip_duration)
+    if algorithm == "frame24":
+        start = round(start * FPS) / FPS
+        end = min(round(end * FPS), int(clip_duration * FPS + 1e-6)) / FPS
+    if start < 0 or end <= start:
+        raise ValueError("修剪後的鏡頭長度必須大於零，且 cut_in 不得為負數")
+    return start, end
+
+
+def checked_report_error(film_dir: Path, film_name: str = "film.json") -> str | None:
+    try:
+        cfg = load_film(film_dir, film_name)
+        errors = voice_mode_errors(cfg, film_lines(cfg))
+        if errors:
+            return "；".join(errors)
+        timing = runtime_timing(film_dir)
+        report = json.loads((film_dir / VR_DIR / "check.json").read_text(encoding="utf-8"))
+        if report.get("schema") != 2 or report.get("runtime_timing") != timing or not report.get("ok"):
+            return "台詞檢查報告過舊、runtime 已改變或尚未通過；重跑 film_voice_reply.py check"
+        hashes = report.get("hashes") or {}
+        required = {film_name, "make_film.py", "out/voice_picks.json", (VR_DIR / "manifest.json").as_posix()}
+        manifest = json.loads((film_dir / VR_DIR / "manifest.json").read_text(encoding="utf-8"))
+        required.update(entry["file"] for entry in manifest.get("lines", {}).values())
+        if not required.issubset(hashes):
+            return "台詞檢查報告缺少必要雜湊；重跑 film_voice_reply.py check"
+        for relative, digest in hashes.items():
+            candidate = (film_dir / relative).resolve()
+            if not candidate.is_relative_to(film_dir.resolve()) or not candidate.is_file() or sha256(candidate) != digest:
+                return f"{relative} 在檢查後變更；重跑 film_voice_reply.py check"
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        return f"無法驗證台詞與實際 runtime：{error}"
+    return None
 
 
 def spoken_text(line: dict) -> str:
@@ -1710,6 +1833,12 @@ def cmd_make(args: argparse.Namespace) -> int:
     if not lines:
         print("這支片沒有台詞，不需要配音。")
         return 0
+    mode_errors = voice_mode_errors(cfg, lines)
+    if mode_errors:
+        print("STOP：voice-reply 音軌不能套用到 H3 自行念詞的鏡頭；請先在 film.json 將全域與逐句 voice_mode 設為 fixed：")
+        for error in mode_errors:
+            print(f"  {error}")
+        return 2
     speakers = list(dict.fromkeys(ln["who"] for _, ln in lines))
     genders = pairs(args.gender, "--gender")
     opts = {k: {} for k in speakers}
@@ -1941,6 +2070,12 @@ def cmd_check(args: argparse.Namespace) -> int:
     vd = fd / VR_DIR
     man_path, picks_path = vd / "manifest.json", fd / "out" / "voice_picks.json"
     fails, warns = [], []
+    fails.extend(voice_mode_errors(cfg, lines))
+    try:
+        timing = runtime_timing(fd)
+    except ValueError as error:
+        print(f"STOP：{error}")
+        return 2
     if not man_path.is_file():
         print(f"STOP：找不到 {man_path.relative_to(fd)}；先跑 make。")
         return 2
@@ -1978,8 +2113,10 @@ def cmd_check(args: argparse.Namespace) -> int:
         if not p or p.get("file") != e.get("file") or p.get("shot") != sid:
             fails.append(f"{tag}：out/voice_picks.json 不是這次 voice-reply 寫的（可能被 voices 階段覆寫成 BreezyVoice）")
             continue
+        if p.get("source") == "h3":
+            fails.append(f"{tag}：voice-reply 的固定台詞不能標示為 H3 自念")
         f = fd / p["file"]
-        if Path(p["file"]).is_absolute() or not f.is_file():
+        if Path(p["file"]).is_absolute() or not f.resolve().is_relative_to(fd) or not f.is_file():
             fails.append(f"{tag}：找不到 {p['file']}（要是片資料夾內的相對路徑）")
             continue
         if sha256(f) != e.get("sha256"):
@@ -1993,8 +2130,6 @@ def cmd_check(args: argparse.Namespace) -> int:
             fails.append(f"{tag}：頭尾靜音 {info.get('head_silence')}／{info.get('tail_silence')} 秒，開口時間和字幕會不準")
         durs[sid] = info["dur"]
 
-    # Timeline exactly as make_film.py computes it (shot_secs / edl / cut subtitles), with each H3 clip assumed to be
-    # as long as the spec asks for. Upstream template commit 0bd9a71.
     lead, t, rows = mix.get("say_lead", 0.2), 0.0, []
     for s in cfg["shots"]:
         d = s["dur"]
@@ -2008,15 +2143,23 @@ def cmd_check(args: argparse.Namespace) -> int:
             fails.append(f"{s['id']}：配音後這鏡要 {d:.2f} 秒，超過 H3 的 {MAX_SHOT:.0f} 秒（縮短台詞、提早開口或拆鏡）")
         secs = frames_for(d) / FPS
         a, b, row_lines = float(s.get("cut_in", 0.0)), s.get("cut_out"), []
-        if ln:
-            fs = round(t + ln["at"] - a - lead, 3)
-            row_lines.append(dict(who=ln["who"], text=ln["text"], film_start=fs, film_end=round(fs + ld, 3)))
-            if ln["at"] - a - lead < -0.05:
-                warns.append(f"{s['id']}：台詞會從上一鏡就開口（at − cut_in − say_lead < 0）")
-            if b is None:
-                b = ln["at"] + ld + s.get("tail", mix.get("default_tail", 0.55))
+        audio_pick = picks.get(str(next((position for position, item in enumerate(lines) if item[0] == s["id"]), -1)), {})
+        line_at = float(audio_pick.get("at", ln["at"])) if ln and timing["algorithm"] == "frame24" else ln["at"] if ln else 0.0
+        if ln and b is None:
+            b = line_at + ld + s.get("tail", mix.get("default_tail", 0.55))
         b = secs if b in (None, "full") else min(float(b), secs)
-        rows.append(dict(id=s["id"], secs=round(secs, 3), start=round(t, 3), dur=round(b - a, 3), lines=row_lines))
+        try:
+            a, b = trim_window(a, b, secs, timing["algorithm"])
+        except ValueError as error:
+            fails.append(f"{s['id']}：{error}")
+            continue
+        if ln:
+            fs = round(t + line_at - a - lead, 3)
+            row_lines.append(dict(who=ln["who"], text=ln["text"], film_start=fs, film_end=round(fs + ld, 3)))
+            if line_at - a - lead < -0.05:
+                warns.append(f"{s['id']}：台詞會從上一鏡就開口（at − cut_in − say_lead < 0）")
+        rows.append(dict(id=s["id"], secs=round(secs, 3), start=round(t, 3), dur=round(b - a, 3),
+                         src_in=a, src_out=round(b, 3), lines=row_lines))
         t += b - a
     caps = sorted(((l, r) for r in rows for l in r["lines"]), key=lambda x: x[0]["film_start"])
     subs = []
@@ -2061,13 +2204,18 @@ def cmd_check(args: argparse.Namespace) -> int:
         print("FAIL", f)
     ok = not fails
     # local_film_setup.py colab film compares these before it runs a stage that reads the lines
-    hashes = {p.relative_to(fd).as_posix(): sha256(p) for p in (fd / args.film, picks_path, man_path) if p.is_file()}
-    rep = dict(ok=ok, checked_at=dt.datetime.now().astimezone().isoformat(timespec="seconds"), engine=engine,
+    hashes = {p.relative_to(fd).as_posix(): sha256(p) for p in (fd / args.film, fd / "make_film.py", picks_path, man_path) if p.is_file()}
+    for entry in man.get("lines", {}).values():
+        audio_path = fd / entry.get("file", "")
+        if audio_path.is_file() and audio_path.resolve().is_relative_to(fd):
+            hashes[audio_path.relative_to(fd).as_posix()] = sha256(audio_path)
+    rep = dict(schema=2, runtime_timing=timing, duration_basis="planned-h3-spec", ok=ok,
+               checked_at=dt.datetime.now().astimezone().isoformat(timespec="seconds"), engine=engine,
                credit="；".join(c for c, _ in credit), hashes=hashes, fails=fails, warns=warns, shots=rows, subtitles=subs)
     (vd / "check.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"RESULT voice=voice-reply engine={engine or '-'} "
           + "".join(f"clone={w}:{c.get('profile')}:{c.get('engine')} " for w, c in clones.items())
-          + f"lines={len(durs)} story={t:.2f}s ok={'yes' if ok else 'no'}")
+          + f"lines={len(durs)} timing={timing['algorithm']} duration=planned-h3-spec story={t:.2f}s ok={'yes' if ok else 'no'}")
     return 0 if ok else 1
 
 
@@ -2925,9 +3073,25 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
     pos, i, args = [], 0, rest[idx + 1:]
     while i < len(args):
         tok = args[i]
-        i += 2 if tok == "--env" else 1
-        if not tok.startswith("-"):
-            pos.append(tok)
+        if tok == "--":
+            pos.extend(args[i + 1:])
+            break
+        if tok == "--env":
+            if i + 1 >= len(args) or args[i + 1].startswith("-"):
+                return "--env 需要完整的 KEY=VALUE 參數"
+            i += 2
+            continue
+        if tok.startswith("--env="):
+            if not tok.removeprefix("--env="):
+                return "--env 需要完整的 KEY=VALUE 參數"
+            i += 1
+            continue
+        if tok in ("-h", "--help"):
+            return None
+        if tok.startswith("-"):
+            return f"film 只接受完整的 --env 選項，拒絕縮寫或未知選項 {tok}"
+        pos.append(tok)
+        i += 1
     if not pos:
         return None
     fd = Path(pos[0]).expanduser()
@@ -2941,17 +3105,8 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
                 + "voices 會改用 BreezyVoice 重念並蓋掉 out/voice_picks.json。stage 要明列且不含 voices，例如 h3，或 amb edl music ending cut review")
     if not VOICE_CHECKED_STAGES & set(stages):
         return None
-    try:
-        rep = json.loads((vr / "check.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        rep = None
-    if not rep or not rep.get("ok"):
-        return "voice-reply 台詞還沒通過檢查；先跑 film_voice_reply.py check " + str(fd) + "，RESULT 是 ok=yes 才往下"
-    for rel, digest in (rep.get("hashes") or {}).items():
-        f = fd / rel
-        if not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != digest:
-            return f"{rel} 在檢查之後改過；重跑 film_voice_reply.py check {fd}"
-    return None
+    from film_voice_reply import checked_report_error
+    return checked_report_error(fd)
 
 
 def cmd_colab(args: argparse.Namespace) -> int:
@@ -3143,6 +3298,217 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_LOCAL_FILM_SETUP_PY_A874581A9E
 chmod +x "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py"
+
+# local-ai-short-film/scripts/table_read.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_TABLE_READ_PY_8D762096B8'
+"""Build an optional local 16:9 table read from approved stills and existing voice-reply audio."""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from film_voice_reply import VR_DIR, checked_report_error
+
+
+def render_preview(film_dir: Path, frames: dict[str, Path], output: Path, dry_run: bool = False) -> dict:
+    error = checked_report_error(film_dir)
+    if error:
+        raise ValueError(error)
+    report = json.loads((film_dir / VR_DIR / "check.json").read_text(encoding="utf-8"))
+    picks = json.loads((film_dir / "out/voice_picks.json").read_text(encoding="utf-8"))
+    audio_by_shot = {entry["shot"]: film_dir / entry["file"] for entry in picks.values()}
+    rows = report["shots"]
+    if not rows:
+        raise ValueError("檢查報告沒有可試映的鏡頭")
+    if output.exists():
+        raise FileExistsError(f"輸出已存在：{output}")
+    for row in rows:
+        if row["id"] not in frames or not frames[row["id"]].is_file():
+            raise ValueError(f"缺少 {row['id']} 的已核准首幀；使用 --frame 鏡頭=檔案")
+        if row["dur"] <= 0 or any(line["film_start"] < row["start"] for line in row["lines"]):
+            raise ValueError(f"{row['id']} 含跨鏡台詞或無效長度；此讀本只支援單鏡內台詞")
+    summary = {"kind": "table-read-not-h3", "aspect": "16:9", "engine": report.get("engine"),
+               "duration_basis": report["duration_basis"], "shots": rows}
+    if dry_run:
+        return summary
+    if not shutil.which("ffmpeg"):
+        raise ValueError("需要既有 FFmpeg；本腳本不安裝工具或合成語音")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="film-table-read-") as temporary:
+        staging = Path(temporary)
+        clips = []
+        for position, row in enumerate(rows):
+            clip = staging / f"shot-{position:04d}.mp4"
+            command = ["ffmpeg", "-v", "error", "-n", "-loop", "1", "-framerate", "24", "-i", str(frames[row["id"]])]
+            audio = audio_by_shot.get(row["id"])
+            if audio and row["lines"]:
+                delay = round((row["lines"][0]["film_start"] - row["start"]) * 1000)
+                command += ["-i", str(audio), "-filter_complex", f"[1:a]adelay={delay}:all=1,apad[audio]", "-map", "0:v", "-map", "[audio]"]
+            else:
+                command += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-map", "0:v", "-map", "1:a"]
+            command += ["-t", str(row["dur"]), "-vf", "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1",
+                        "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-r", "24", "-c:a", "aac", "-ar", "48000", "-ac", "1", str(clip)]
+            subprocess.run(command, check=True, capture_output=True)
+            clips.append(clip)
+        listing = staging / "clips.txt"
+        listing.write_text("".join(f"file '{clip.name}'\n" for clip in clips), encoding="utf-8")
+        subprocess.run(["ffmpeg", "-v", "error", "-n", "-f", "concat", "-safe", "1", "-i", str(listing),
+                        "-c", "copy", "-movflags", "+faststart", str(output)], check=True, capture_output=True)
+    return summary
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("film_dir", type=Path)
+    parser.add_argument("--frame", action="append", required=True, metavar="SHOT=IMAGE")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    try:
+        frames = {}
+        for specification in args.frame:
+            shot, separator, image = specification.partition("=")
+            if not separator or not shot or shot in frames:
+                raise ValueError("--frame 需要不重複的 鏡頭=圖片")
+            frames[shot] = Path(image).expanduser().resolve()
+        result = render_preview(args.film_dir.expanduser().resolve(), frames, args.out.expanduser().resolve(), args.dry_run)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        print(f"STOP：{error}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_TABLE_READ_PY_8D762096B8
+
+# local-ai-short-film/tests/test_timing_and_guard.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_timing_and_guard.py")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_timing_and_guard.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_TIMING_AND_GUARD_PY_184DF8F840'
+import ast
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import film_voice_reply
+import local_film_setup
+
+
+class TimingAndGuardTests(unittest.TestCase):
+    def test_continuous_and_frame24_have_distinct_trim_results(self):
+        self.assertEqual(film_voice_reply.trim_window(0.02, 2.02, 2.05, "continuous"), (0.02, 2.02))
+        self.assertEqual(film_voice_reply.trim_window(0.02, 2.02, 2.05, "frame24"), (0.0, 2.0))
+        self.assertEqual(film_voice_reply.trim_window(0, 2.049, 2.049, "frame24")[1], 49 / 24)
+
+    def test_invalid_trim_and_unknown_algorithm_stop(self):
+        for start, end, duration, algorithm in [(2, 1, 3, "frame24"), (-1, 2, 3, "continuous"), (0, 2, 3, "unknown"), (0, float("inf"), 3, "frame24")]:
+            with self.subTest(algorithm=algorithm, start=start):
+                with self.assertRaises(ValueError):
+                    film_voice_reply.trim_window(start, end, duration, algorithm)
+
+    def test_unknown_runtime_is_not_predicted(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "make_film.py").write_text("FPS = 24\ndef edl():\n    return []\n")
+            with self.assertRaisesRegex(ValueError, "未知"):
+                film_voice_reply.runtime_timing(directory)
+
+    def test_runtime_signature_is_read_without_execution(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            runtime = directory / "make_film.py"
+            runtime.write_text("raise RuntimeError('must never execute')\nSR, FPS = 48000, 24\ndef edl():\n    return []\ndef frames_for(duration):\n    return 24\ndef shot_secs(shot, picks):\n    return 1\n")
+            function = next(node for node in ast.parse(runtime.read_text()).body if isinstance(node, ast.FunctionDef))
+            for node in ast.walk(function):
+                if hasattr(node, "type_params"):
+                    node._fields = tuple(field for field in node._fields if field != "type_params")
+            signature = hashlib.sha256(ast.dump(function, include_attributes=False).encode()).hexdigest()
+            helpers = {node.name: {film_voice_reply.function_signature(node)} for node in ast.parse(runtime.read_text()).body
+                       if isinstance(node, ast.FunctionDef) and node.name in {"frames_for", "shot_secs"}}
+            with patch.dict(film_voice_reply.TIMING_SIGNATURES, {signature: "frame24"}), patch.dict(film_voice_reply.TIMING_HELPERS, helpers, clear=True):
+                self.assertEqual(film_voice_reply.runtime_timing(directory)["algorithm"], "frame24")
+                runtime.write_text(runtime.read_text().replace("48000, 24", "48000, 30"))
+                with self.assertRaisesRegex(ValueError, "未知"):
+                    film_voice_reply.runtime_timing(directory)
+
+    def guard_fixture(self, directory, mode="fixed", schema=2):
+        voice = directory / film_voice_reply.VR_DIR
+        voice.mkdir(parents=True)
+        cfg = {"shots": [{"id": "shot-01", "line": {"who": "host", "text": "測試", "at": 0.2}}]}
+        if mode is not None:
+            cfg["voice_mode"] = mode
+        (directory / "film.json").write_text(json.dumps(cfg))
+        (directory / "make_film.py").write_text("runtime fixture")
+        (voice / "manifest.json").write_text("{}")
+        (directory / "out/voice_picks.json").write_text("{}")
+        audio = voice / "line0.wav"
+        audio.write_bytes(b"synthetic fixture")
+        timing = {"algorithm": "frame24", "fps": 24, "sha256": "fixture"}
+        files = [directory / "film.json", directory / "make_film.py", voice / "manifest.json", directory / "out/voice_picks.json", audio]
+        report = {"schema": schema, "runtime_timing": timing, "ok": True,
+                  "hashes": {filename.relative_to(directory).as_posix(): film_voice_reply.sha256(filename) for filename in files}}
+        (voice / "check.json").write_text(json.dumps(report))
+        return cfg, timing
+
+    def test_old_report_and_default_mode_cannot_bypass_stage_guard(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            self.guard_fixture(directory, mode=None, schema=1)
+            reason = local_film_setup.film_voice_guard(directory, ["film", str(directory), "h3"], 0)
+            self.assertIn("fixed", reason)
+
+    def test_stale_report_and_mutated_audio_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            _, timing = self.guard_fixture(directory, schema=1)
+            with patch.object(film_voice_reply, "runtime_timing", return_value=timing):
+                self.assertIn("過舊", film_voice_reply.checked_report_error(directory))
+                report_path = directory / film_voice_reply.VR_DIR / "check.json"
+                report = json.loads(report_path.read_text())
+                report["schema"] = 2
+                report_path.write_text(json.dumps(report))
+                self.assertIsNone(local_film_setup.film_voice_guard(directory, ["film", str(directory), "h3"], 0))
+                (directory / film_voice_reply.VR_DIR / "line0.wav").write_bytes(b"changed")
+                self.assertIn("變更", film_voice_reply.checked_report_error(directory))
+
+    def test_film_options_cannot_hide_protected_stages(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            self.guard_fixture(directory)
+            for option in (["--en", "ONLY=shot-01"], ["--unknown=value"]):
+                with self.subTest(option=option):
+                    self.assertIsNotNone(local_film_setup.film_voice_guard(
+                        directory, ["film", *option, str(directory), "voices"], 0))
+            for option in (["--env", "ONLY=shot-01"], ["--env=ONLY=shot-01"], ["--"]):
+                with self.subTest(option=option):
+                    self.assertIn("BreezyVoice", local_film_setup.film_voice_guard(
+                        directory, ["film", *option, str(directory), "voices"], 0))
+            self.assertIsNotNone(local_film_setup.film_voice_guard(directory, ["film", "--env"], 0))
+
+    def test_per_line_voice_override_and_voices_stage_stop(self):
+        cfg = {"voice_mode": "fixed", "shots": [{"id": "shot", "line": {"voice_mode": "h3_ref"}}]}
+        self.assertTrue(film_voice_reply.voice_mode_errors(cfg, film_voice_reply.film_lines(cfg)))
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            self.guard_fixture(directory)
+            self.assertIn("BreezyVoice", local_film_setup.film_voice_guard(directory, ["film", str(directory), "voices"], 0))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_TIMING_AND_GUARD_PY_184DF8F840
 
 test -f "{{SYNC_ROOT}}/skills/local-ai-short-film/SKILL.md" && echo "local-ai-short-film installed for Codex, Claude, and AntiGravity"
 ````

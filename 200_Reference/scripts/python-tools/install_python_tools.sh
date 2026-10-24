@@ -156,7 +156,7 @@ esac
   --python "$PYTHON_TOOLS_VENV/bin/python" \
   python-docx docxcompose openpyxl xlsxwriter pandas python-pptx \
   pypdf PyMuPDF pdfplumber pdf2image reportlab fpdf2 pillow matplotlib \
-  qrcode 'markitdown[pdf,docx,pptx,xlsx]' ocrmypdf docx2pdf edge-tts yt-dlp youtube-transcript-api \
+  qrcode 'markitdown[pdf,docx,pptx,xlsx]' ocrmypdf docx2pdf edge-tts 'yt-dlp[default]' youtube-transcript-api \
   groq elevenlabs opencc-python-reimplemented \
   ${EXTRA_PIP_PACKAGES[@]+"${EXTRA_PIP_PACKAGES[@]}"}
 

@@ -168,6 +168,18 @@ supabase functions deploy <FUNCTION_NAME>
 
 **禁止對遠端 production 專案執行 `supabase db reset --linked`。** 該指令會清空遠端 schema 與資料後重放 migration，只適合可丟棄的開發／staging 環境。
 
+### 未來 migration 的資料權限驗收
+
+本安裝不建立測試表。日後在明確核准的測試／staging 專案部署 migration 時，對每張會透過 Data API 暴露的表：
+
+- 從系統目錄確認實際啟用 RLS，並盤點生效的 policies、角色與 schema；不能只因 SQL 檔含有 ENABLE ROW LEVEL SECURITY 就宣稱已生效。
+- 分別驗證匿名、一般已登入與該資料擁有者的最小讀寫契約；跨使用者讀取／修改必須被拒絕，合法的讀取與寫入都要有證據。
+- 不以 service_role 的成功結果驗證一般使用者權限，也不把管理憑證放進瀏覽器。
+- 將目標環境、migration、測試角色、預期／實際結果與清理方式記錄在專案；證據去識別化，不印出 token 或真實學生資料。
+- 驗收需測試資料時先列 dry-run 與可逆清理計畫，取得專案層級同意再執行。production 不為測試而新增資料或放寬 policy。
+
+這些是未來部署的完成條件，不新增 Supabase MCP、帳號或任何現在的遠端寫入。
+
 ## CI/CD 路線（未在本 Item 自動建立）
 
 需要 GitHub Actions 時，將 scoped PAT 與 project ref 放進 GitHub Actions Secrets，分別命名為 `SUPABASE_ACCESS_TOKEN` 與 `SUPABASE_PROJECT_REF`。workflow 只應執行已審查的 migration 或 Edge Function 部署；不要把 `service_role` key、database password 或 token 印到 log。

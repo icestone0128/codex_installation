@@ -206,7 +206,7 @@ Use CLI production deploys only after the user has confirmed `--prod`. For secre
 5. If MCP tools are not yet available, restart or open a fresh session in the active Agent after its native config edit.
 6. Use CLI fallback only when MCP tools are unavailable, when the user explicitly asks for terminal deployment, or when troubleshooting requires a direct CLI check.
 7. For static projects, deploy the built output folder such as `dist/`, `build/`, `public/`, or a confirmed frontend folder.
-8. After deployment, report the Netlify public URL and whether it is production or draft/preview.
+8. After deployment, verify the live home page, intended assets and browser console before reporting the URL and production or draft/preview context. For a client-side history-routing SPA, also open a deep route directly and reload it. Add an appropriate rewrite only when that app needs one; preserve API/functions and real 404 routes. Do not impose a catch-all on ordinary multi-page sites.
 
 ## Compatibility and Availability Check
 

@@ -50,6 +50,18 @@ command -v notebooklm-mcp
 - 之後要更新，重跑第一行即可。`nlm login --check` 顯示 `Authentication valid` 才算完成。
 - 以 `command -v notebooklm-mcp` 的輸出當作 `{{NOTEBOOKLM_MCP_COMMAND}}`。
 
+### 共用契約：登入信任邊界與有限修復
+
+這個第三方工具以專用瀏覽器的 Cookie session 連接 NotebookLM，不是 Google Workspace MCP 的 OAuth。兩者不能共用憑證或互相修復；本流程不提高 Google Workspace 的 permissions。
+
+1. 先唯讀檢查 `nlm --help`、`nlm login --help`、`nlm login --check` 與三個 Agent 的既有 MCP command／下載設定。不要只看 server 名稱就認定缺少安裝。
+2. 只有驗證失效且本人同意時，執行一次可視 `nlm login`，由本人選帳號及完成授權；不讀取、複製或要求貼出 Cookie、瀏覽器 profile、登入畫面中的 token。
+3. 登入後只再跑一次 `nlm login --check`。仍失敗就停止，回報去敏後錯誤、CLI 路徑與已嘗試階段；不以反覆重裝、刪除 profile 或新增第二個 MCP 代替診斷。
+4. CLI 通過但 Agent 工具未載入，合併原有設定並只重載受影響的 Agent；保留原下載位置與既有帳號，不另建立同義 server。
+5. 以工具可用性與本人指定的測試 notebook 做最小唯讀驗收；安裝成功不代表登入成功。
+
+儲存選項以當前 `nlm login --help` 為準，支援時優先 OS keystore 的 protected storage；不擅自搬移既有認證。無人值守的 refresh 仍受同一失敗停止邊界約束，不把它當成無限重登迴圈。
+
 ### 共用契約：下載資料夾
 
 MCP 的下載工具只會把檔案寫進單一下載資料夾（上游的安全修補，防止惡意來源把檔案寫到 shell 設定或 Agent 規則檔）。沒設定時會存到 `~/Downloads/gemini-notebook`。三個 Agent 都要設定同一個環境變數，讓成品落在 `{{NOTEBOOKLM_OUTPUT}}`，並可指定 `slides/`、`audio/` 等子資料夾：
@@ -137,7 +149,7 @@ done
 
 ## 踩坑修正
 
-- MCP 設定改完後，工具不一定立刻出現，通常要重載當前 Agent；三 Agent 的 MCP／OAuth session 要分別驗證。
+- MCP 設定改完後，工具不一定立刻出現，通常要重載當前 Agent；共享 CLI 的 Cookie session 與各 Agent 的 MCP 載入狀態要分開驗證。
 - 不要假設 `nlm mcp` 一定能當 Codex MCP command；以 `command -v notebooklm-mcp` 或實際可執行檔為準。
 - 如果 NotebookLM 工具未載入，先檢查 `command` 是否是完整絕對路徑。
 - Google 帳號登入狀態會影響 NotebookLM 讀取；先跑 `nlm login --check`，失效時重跑 `nlm login`。無人值守的機器可用 `nlm auth refresh` 更新登入狀態。

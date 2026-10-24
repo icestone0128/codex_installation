@@ -2255,7 +2255,7 @@ Do not delegate merely to avoid reading the relevant sources.
 Its job:
 
 1. Investigate the question against **primary sources** — official docs, source code, specs, first-party APIs — not a secondary write-up of them. Follow every claim back to the source that owns it.
-2. Write the findings to a single Markdown file, citing each claim's source.
+2. Write the findings to a single Markdown file, citing each claim's source. For scholarly literature, use `references/academic-evidence.md` to verify metadata, version, lawful full text and citation status.
 3. Save it where the repo already keeps engineering research notes. If no
    convention exists, propose one before writing rather than silently creating
    a new knowledge root.
@@ -2280,6 +2280,23 @@ interface:
   short_description: "Research primary sources into a cited repo note"
   default_prompt: "Use $research to investigate this engineering question."
 AGENT_LAZYPACK_RESEARCH_AGENTS_OPENAI_YAML_DEB9755D27
+
+# research/references/academic-evidence.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/research/references/academic-evidence.md")"
+cat > "{{SYNC_ROOT}}/skills/research/references/academic-evidence.md" <<'AGENT_LAZYPACK_RESEARCH_REFERENCES_ACADEMIC_EVIDENCE_MD_90DE5C2DB1'
+# 學術引用與開放全文核對
+
+研究需要論文時使用本表，不將一般工程研究改成固定篇數或一律期刊優先。
+
+1. 先定義問題、對象、方法與時期；中英文同義詞一起查，不用固定年份代替「近年」。
+2. 每篇核對出版者／官方典藏的標題、作者、年份、版本、DOI或穩定識別碼；預印本、接受稿與正式出版版分清楚，勘誤／撤稿狀態一併查。
+3. 優先提供合法開放全文，例如出版者、作者機構典藏或明確的開放授權版本。找不到全文仍可列已核實書目，但註明只讀摘要，不裝作已讀全文。
+4. 引用欄保留原文書目與繁中重點、與問題的關聯、研究限制、來源定位及實際存取日期。數值主張須能回到表／圖／頁碼。
+5. 不依收錄資料庫、出版社或文章類型直接宣稱品質；方法與問題是否適配比固定階序重要。沒有足夠文獻就報不足，不補湊篇數。
+6. 無法證實存在的引文只能留在待查清單，不放進正式結論或參考文獻。APA等格式從核實metadata生成，不靠記憶補卷期頁碼。
+
+輸出表建議：識別碼、核實書目、版本、全文狀態、支持的主張、限制、來源定位、引用格式。三Agent共用研究來源與核對標準；原生搜尋缺席時用同一份瀏覽器／API證據，不降低核實門檻。
+AGENT_LAZYPACK_RESEARCH_REFERENCES_ACADEMIC_EVIDENCE_MD_90DE5C2DB1
 
 test -f "{{SYNC_ROOT}}/skills/research/SKILL.md" && echo "research installed for Codex, Claude, and AntiGravity"
 

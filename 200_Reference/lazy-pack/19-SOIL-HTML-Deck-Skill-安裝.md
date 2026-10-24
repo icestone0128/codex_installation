@@ -4,6 +4,10 @@
 > 用途：建立 SOIL 風格互動 HTML 簡報，輸出單一可攜式 .html，支援互動卡片、排序表格、Chart.js、決策樹、Reveal.js、文字雲/投票規劃、clip-path 對比滑桿與 base64 圖片嵌入。
 > 成品：下載者可直接使用本文文末「內建 Skill 完整安裝內容」建立 `{{SYNC_ROOT}}/skills/soil-html-deck/`，不需要取得原作者本機資料夾。
 
+## 2026-10-24 互動與離線補強
+
+內嵌互動規格範本、規格與 HTML 靜態檢查器、離線起手式及無損素材內嵌工具。靜態通過不代表瀏覽器操作已驗收；交付仍須確認鍵盤、焦點、頁碼、窄螢幕、列印、減少動態偏好與無 JavaScript 的替代呈現。素材內嵌保留原始 PNG／GIF 位元，不覆寫既有輸出。
+
 ## 來源與歷史紀錄
 
 - 初次同步日期：2026-05-25。
@@ -191,8 +195,13 @@ PPTX.
    tags from `references/html-slide-builder-adapter.md`, such as `[BG]`,
    `[ICON]`, `[INTERACT:wordcloud]`, `[INTERACT:poll]`, and `[VIZ]`.
    If the user asked to proceed directly, continue without waiting.
-3. Choose output mode:
+3. Add the interaction layer using `assets/interactive-spec-template.yaml` and
+   `references/interactive-workflow.md`; validate it before building HTML.
+   Route interaction by learning intent with `references/interaction-router.md`.
+   Review a cover, content page, and interaction page before extending the deck.
+   Choose output mode:
    - default SOIL mode: single-file custom deck with full viewport sections;
+     `assets/starter/index.html` provides an offline native starting point;
    - Reveal.js mode: use `references/reveal-components.md` when the user asks
      for Reveal.js, presenter-friendly controls, or plugin compatibility.
 4. Generate every needed visual through `image-generator` and its active Agent adapter. Use
@@ -200,12 +209,16 @@ PPTX.
    may include light baked text only if the slide design calls for it.
 5. If using icon sheets, generate one dark-background icon sheet, crop the icons,
    then optionally use `scripts/remove_bg.py` to remove dark backgrounds.
-6. Convert final images to base64 before embedding unless folder-based Reveal.js
-   output was requested.
+6. Embed final images without discarding transparency or animation using
+   `scripts/embed_assets.py`; it refuses existing output files. Folder-based
+   Reveal.js output remains available when explicitly requested.
 7. Verify the HTML at desktop and smaller preview sizes. Check that text fits,
    slide navigation works, progress/page labels update, all portable `<img>`
    sources are base64 data URIs, and charts or interaction widgets initialize
-   only when needed.
+   only when needed. Run `scripts/verify_html.py` with the spec first; its
+   STATIC result is not browser acceptance. Test keyboard/touch controls,
+   focus, hash reload, notes, printing, reduced motion, static fallbacks and
+   offline reload in a real browser before claiming those behaviors work.
 
 ## Design Rules
 
@@ -230,7 +243,10 @@ PPTX.
 
 ## When To Read References
 
-- Read `references/html-patterns.md` before implementing a default SOIL deck.
+- Default custom layouts are described in `references/html-patterns.md`.
+- Read `references/interactive-workflow.md` for YAML validation, lossless asset
+  embedding, static verification, and the required browser acceptance steps.
+- Read `references/interaction-router.md` when selecting or checking controls.
 - Read `references/soil-deck-core.md` before converting a SOIL YAML/image/PPTX
   plan into HTML, or before producing a shared plan for multiple renderers.
 - Read `references/html-slide-builder-adapter.md` when importing ideas from the
@@ -267,6 +283,182 @@ PPTX.
 - Treat GitHub Pages deployment as a separate publish step. Confirm repo name,
   visibility, and Pages target before creating or pushing anything.
 AGENT_LAZYPACK_SOIL_HTML_DECK_SKILL_MD_0E95F5A366
+
+# soil-html-deck/assets/interactive-spec-template.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/assets/interactive-spec-template.yaml")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/assets/interactive-spec-template.yaml" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_ASSETS_INTERACTIVE_SPEC_TEMPLATE_YAML_586434F9E0'
+deck:
+  title: "互動簡報主題"
+  slide_count: 3
+  portability: single_file
+schema_version: soil_interactive_deck_v1
+interaction_policy: {minimum: 1}
+slides:
+  - page: 1
+    soil_phase: hook
+    role: question
+    learning_task: "理解要解決的問題"
+    core_point: "一個核心問題"
+    semantic_structure: focus
+    layout: {id: question_focus}
+    visible_text: {title: "為什麼值得學？"}
+    speaker_only: "開場提問與預期反應"
+    visual: {mode: native}
+    interaction: {type: none}
+    accessibility: {touch: true, reduced_motion: true, keyboard: true}
+  - page: 2
+    soil_phase: attention
+    role: data
+    learning_task: "觀察輸入與結果的關係"
+    core_point: "改變條件會改變結果"
+    semantic_structure: data
+    layout: {id: data_focus}
+    visible_text: {title: "調整並觀察"}
+    speaker_only: "先預測，再操作與說明"
+    visual: {mode: native}
+    interaction:
+      type: slider
+      goal: "比較三個設定的結果"
+      initial_state: "中間值"
+      fallback: "低、中、高設定與結果同時列出"
+    accessibility: {touch: true, reduced_motion: true, keyboard: true}
+  - page: 3
+    soil_phase: action
+    role: application
+    learning_task: "將概念用在一個新情境"
+    core_point: "做出下一個判斷"
+    semantic_structure: synthesis
+    layout: {id: action_next_step}
+    visible_text: {title: "換你判斷"}
+    speaker_only: "收束與下一步"
+    visual: {mode: native}
+    interaction: {type: none}
+    accessibility: {touch: true, reduced_motion: true, keyboard: true}
+AGENT_LAZYPACK_SOIL_HTML_DECK_ASSETS_INTERACTIVE_SPEC_TEMPLATE_YAML_586434F9E0
+
+# soil-html-deck/assets/starter/index.html
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/assets/starter/index.html")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/assets/starter/index.html" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_ASSETS_STARTER_INDEX_HTML_F30B5044D6'
+<!doctype html>
+<html lang="zh-Hant" dir="ltr">
+<head>
+<title>互動簡報起始檔</title>
+<meta charset="utf-8">
+<meta content="initial-scale=1,width=device-width" name="viewport">
+<style>
+:root{color-scheme:light;--paper:#f7f5ef;--ink:#173042;--accent:#176b87}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:1.2rem/1.6 system-ui,sans-serif}
+.chrome{position:sticky;top:0;z-index:2;background:var(--paper);padding:.6rem 1.2rem;border-bottom:1px solid #bbc8ce;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+progress{width:8rem;height:1rem}button,select,input{font:inherit}button{padding:.35rem .7rem;color:var(--ink);background:white;border:1px solid var(--ink);border-radius:.3rem;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #b34700;outline-offset:4px}.slide{padding:clamp(1.5rem,6vw,5rem);max-width:75rem;margin:auto;min-height:80svh;overflow-wrap:anywhere}.slide[hidden]{display:none}
+h1{font-size:clamp(2rem,5vw,4rem);line-height:1.2}p{max-width:48rem}.controls{display:grid;gap:1rem;max-width:35rem}input[type=range]{width:100%;min-height:2.5rem}.notes{display:none;border-left:4px solid var(--accent);padding:1rem}.notes-visible .slide:not([hidden]) .notes{display:block}[data-fallback]{padding:1rem;border:1px solid #bbc8ce}#deck{touch-action:pan-y}
+@media(max-width:600px){body{font-size:1rem}.chrome{gap:.5rem;padding:.5rem}.slide{padding:1.5rem 1rem}progress{width:5rem}}
+@media(prefers-reduced-motion:reduce){.slide,.slide *{animation:unset!important;transition-property:none!important;scroll-behavior:auto!important}}
+@media print{.chrome,.controls,.notes{display:none!important}.slide,.slide[hidden]{display:block!important;min-height:0;break-after:page;padding:1cm;max-width:none}.slide:last-child{break-after:auto}body{background:white;color:black}h1{font-size:28pt}p{font-size:16pt}}
+</style>
+</head>
+<body>
+<nav class="chrome" aria-label="投影片導覽">
+  <button type="button" data-nav="previous" aria-controls="deck">上一頁</button>
+  <button type="button" data-nav="next" aria-controls="deck">下一頁</button>
+  <label for="jump">前往</label><select id="jump"><option value="0">1 問題</option><option value="1">2 觀察</option><option value="2">3 應用</option></select>
+  <progress id="progress" max="3" value="1" aria-label="簡報進度"></progress>
+  <span id="page-info" aria-live="polite">第 1／3 頁</span>
+  <button type="button" id="notes-toggle" aria-pressed="false">講者備註</button>
+</nav>
+<main id="deck">
+  <section aria-labelledby="title-1" class="slide" data-interaction="none" data-section="引起動機" data-slide="1">
+    <h1 id="title-1" tabindex="-1">為什麼值得學？</h1>
+    <p>請在這裡放入核心問題與受眾需要完成的任務。</p>
+    <aside class="notes">開場提問與預期反應。</aside>
+  </section>
+  <section aria-labelledby="title-2" class="slide" data-interaction="slider" data-section="維持注意" data-slide="2">
+    <h1 id="title-2" tabindex="-1">調整並觀察</h1>
+    <p>將這個控制項接到教材的輸入與結果；保留文字說明與靜態對照。</p>
+    <div class="controls">
+      <label for="setting">設定值</label>
+      <input id="setting" type="range" min="0" max="100" value="50">
+      <output id="result" for="setting" aria-live="polite">目前設定：50</output>
+      <button type="button" id="reset-setting">重設設定</button>
+    </div>
+    <p data-fallback>靜態對照：低設定 0、中設定 50、高設定 100。請替換成教材的三種條件與對應結果。</p>
+    <aside class="notes">先預測，再操作與說明。</aside>
+  </section>
+  <section aria-labelledby="title-3" class="slide" data-interaction="none" data-section="喚起行動" data-slide="3">
+    <h1 id="title-3" tabindex="-1">換你判斷</h1>
+    <p>請在這裡放一個能檢查遷移應用的新情境與下一步。</p>
+    <aside class="notes">收束與下一步。</aside>
+  </section>
+</main>
+<noscript><p>JavaScript 未啟用；所有頁面與靜態對照均可直接閱讀。</p></noscript>
+<script>
+(() => {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const previous = document.querySelector('[data-nav="previous"]');
+  const next = document.querySelector('[data-nav="next"]');
+  const jump = document.getElementById('jump');
+  const progress = document.getElementById('progress');
+  const status = document.getElementById('page-info');
+  const notesToggle = document.getElementById('notes-toggle');
+  const setting = document.getElementById('setting');
+  const result = document.getElementById('result');
+  let pageIndex = 0;
+  let pointerStart = null;
+  const controlSelector = 'button,a,input,select,textarea,[contenteditable="true"],[role="button"]';
+  function hashIndex() {
+    const matched = location.hash.match(/^#slide-(\d+)$/);
+    return matched ? Math.min(slides.length - 1, Math.max(0, Number(matched[1]) - 1)) : 0;
+  }
+  function show(index, moveFocus = true) {
+    pageIndex = Math.min(slides.length - 1, Math.max(0, index));
+    slides.forEach((slide, position) => { slide.hidden = position !== pageIndex; });
+    previous.disabled = pageIndex === 0;
+    next.disabled = pageIndex === slides.length - 1;
+    jump.value = String(pageIndex);
+    progress.value = pageIndex + 1;
+    status.textContent = `第 ${pageIndex + 1}／${slides.length} 頁 · ${slides[pageIndex].dataset.section}`;
+    history.replaceState(null, '', `#slide-${pageIndex + 1}`);
+    if (moveFocus) slides[pageIndex].querySelector('h1').focus({preventScroll:true});
+  }
+  previous.addEventListener('click', () => show(pageIndex - 1));
+  next.addEventListener('click', () => show(pageIndex + 1));
+  jump.addEventListener('change', () => show(Number(jump.value)));
+  window.addEventListener('hashchange', () => show(hashIndex()));
+  notesToggle.addEventListener('click', () => {
+    const visible = document.body.classList.toggle('notes-visible');
+    notesToggle.setAttribute('aria-pressed', String(visible));
+  });
+  document.addEventListener('keydown', event => {
+    if (event.target.closest(controlSelector) || event.altKey || event.ctrlKey || event.metaKey) return;
+    const directions = {ArrowRight:1, PageDown:1, ' ':1, ArrowLeft:-1, PageUp:-1};
+    if (Object.hasOwn(directions, event.key)) show(pageIndex + directions[event.key]);
+    else if (event.key === 'Home') show(0);
+    else if (event.key === 'End') show(slides.length - 1);
+    else if (event.key.toLowerCase() === 'f') {
+      const action = document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.();
+      if (action?.catch) action.catch(() => { status.textContent += '；請使用瀏覽器全螢幕選單'; });
+    } else return;
+    event.preventDefault();
+  });
+  function updateSetting() { result.textContent = `目前設定：${setting.value}`; }
+  setting.addEventListener('input', updateSetting);
+  document.getElementById('reset-setting').addEventListener('click', () => { setting.value = '50'; updateSetting(); });
+  document.getElementById('deck').addEventListener('pointerdown', event => {
+    pointerStart = event.target.closest(controlSelector) ? null : {horizontal:event.clientX,vertical:event.clientY};
+  });
+  document.getElementById('deck').addEventListener('pointerup', event => {
+    if (!pointerStart) return;
+    const horizontal = event.clientX - pointerStart.horizontal;
+    const vertical = event.clientY - pointerStart.vertical;
+    pointerStart = null;
+    if (Math.abs(horizontal) > 60 && Math.abs(horizontal) > Math.abs(vertical) * 1.4) show(pageIndex + (horizontal < 0 ? 1 : -1));
+  });
+  show(hashIndex(), false);
+})();
+</script>
+</body>
+</html>
+AGENT_LAZYPACK_SOIL_HTML_DECK_ASSETS_STARTER_INDEX_HTML_F30B5044D6
 
 # soil-html-deck/examples/AI_Agent簡報_類型3_HTML_v3_SOIL互動範例.html
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/examples/AI_Agent簡報_類型3_HTML_v3_SOIL互動範例.html")"
@@ -1064,6 +1256,53 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_HTML_SLIDE_BUILDER_LICENSE_MD_B7B52AF786
 
+# soil-html-deck/references/interaction-router.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/references/interaction-router.md")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interaction-router.md" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_INTERACTION_ROUTER_MD_5A21B46551'
+# 從理解任務選互動
+
+先問操作能讓學生看出什麼；沒有額外理解收益就選 `none`，不要湊互動數量。每頁只留一個主要操作，規格記錄 `goal`、`initial_state` 與完整靜態 `fallback`。
+
+| 理解關係 | 可用互動 | 驗收焦點 |
+|---|---|---|
+| 聚焦 | reveal | 展開後仍能回到原狀，答案不只藏在 hover。 |
+| 對照 | toggle_compare、sortable_table | 比較條件固定，排序能以鍵盤操作。 |
+| 步驟 | stepper、reveal | 現在步驟、前後關係與重設明確。 |
+| 分類 | filter_cards、tabs | 選取狀態與結果數可讀。 |
+| 因果、層級 | reveal、decision_tree、tabs、hotspot | 導向的解釋完整，點位可用鍵盤到達。 |
+| 情境 | tabs、decision_tree | 選項與結果能對上情境。 |
+| 數據 | chart、slider、sortable_table | 值域／單位／來源清楚，數據另有文字摘要。 |
+| 決策、練習 | decision_tree、quiz、drag_match、slider | 有回饋、重設與不用拖曳也能作答的路線。 |
+| 收束 | reveal、tabs、none | 不靠動畫也能看懂結論。 |
+
+控制項用原生 button、input、select 或有明確語意與鍵盤行為的元件。slider 需要 range input 與 label，不必硬加 button；可排序表頭須是 button 或等價可聚焦控制項。每個操作都有可存取名稱，結果用適當的 aria-live，且尊重 reduced motion。
+AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_INTERACTION_ROUTER_MD_5A21B46551
+
+# soil-html-deck/references/interactive-workflow.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_INTERACTIVE_WORKFLOW_MD_70B3BF53DA'
+# 互動規格、資產與驗收
+
+沿用既有 SOIL 教學 core，再用 `assets/interactive-spec-template.yaml` 記互動層。`visible_text` 保持真實 DOM，講稿另放 `speaker_only`。現有 Reveal.js 路線繼續可用；`assets/starter/index.html` 是不需要 CDN 的最小原生起始檔，示範控制項需替換成教材，不能把範本當完成品。
+
+腳本以技能資料夾為相對路徑基準。兩個規格檢查工具需要 Python 與 PyYAML；優先用已配置的共享 Python runtime，不因缺依賴而直接修改系統 Python。資產嵌入器只使用標準函式庫。
+
+## 操作順序
+
+1. 定義每頁的學習任務、核心主張、版型與互動類型；先看 `references/interaction-router.md`。
+2. 使用 `validate_interactive_spec.py` 的 `--spec <spec.yaml>` 指定規格；以 Python 執行 `scripts/` 中該檔案。它檢查型別、頁數、階段順序、語意路由、互動目的與無障礙宣告，不替你判斷教材正確性。
+3. 先做封面、一般內容、代表性互動三頁；依使用者既有授權繼續，只有教學目的或重大選擇未決才停。
+4. 單檔資產用 `python scripts/embed_assets.py --template <template.html> --output <new.html> --asset COVER=<image.png>`。範本 token 為 `{{ASSET_COVER}}`；CSS／JS 可用 `--text STYLE=<style.css>` 對應 `{{TEXT_STYLE}}`。來源位元直接 base64，不轉 JPEG，所以透明度與動畫幀保留。既有輸出會被拒絕，不覆寫作品。
+5. 執行 `python scripts/verify_html.py --html <new.html> --spec <spec.yaml> --strict-offline`。此工具只回報 **STATIC VALID**，檢查頁數、互動宣告、控制項種類、標籤、fallback、備註、id 與打包資源；不能把它當成操作測試。
+6. 在真瀏覽器測桌面與窄螢幕、首末頁、鍵盤換頁、slider／表單不誤換頁、焦點、觸控操作、hash 重載、講者備註、列印、reduced motion。關閉網路後重載，檢查 console 與資產；JavaScript 停用時也要讀得到靜態意義。
+
+## 導覽與降級
+
+原生 starter 支援 Home／End、PageUp／PageDown、方向鍵、畫面按鈕、章節選單、hash、水平滑動及瀏覽器列印；講者備註預設隱藏。每次換頁把焦點放在標題。表單與互動控制項的鍵盤由控制項處理。窄螢幕讓內容重排／垂直捲動，不縮小整張舞台。
+
+嚴格離線意味執行所需的圖片、腳本、字型與樣式全部內嵌；一般引用連結可以留著，但不得讓閱讀依賴點開它們。需要 Firebase、多人投票或外部字型時，應標明屬於連網交付，不能回報 strict-offline。沒有真瀏覽器結果時，交付紀錄列「靜態檢查完成，操作驗收待補」，不能宣稱互動已驗證。
+AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_INTERACTIVE_WORKFLOW_MD_70B3BF53DA
+
 # soil-html-deck/references/reveal-components.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/references/reveal-components.md")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/reveal-components.md" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_REVEAL_COMPONENTS_MD_1BB31656BC'
@@ -1500,6 +1739,69 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_BUILD_TYPE3_HTML_V3_SOIL_SKILL_PY_CF4E278985
 
+# soil-html-deck/scripts/embed_assets.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/embed_assets.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/embed_assets.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_EMBED_ASSETS_PY_5000B4F1C3'
+"""Fill asset/text tokens into a new standalone HTML file without transcoding."""
+from __future__ import annotations
+
+import argparse
+import base64
+import mimetypes
+from pathlib import Path
+import re
+import sys
+
+
+def fill_tokens(template: str, entries: list[str], category: str) -> str:
+    for entry in entries:
+        name, separator, filename = entry.partition("=")
+        if not separator or not re.fullmatch(r"[A-Z][A-Z0-9_]*", name):
+            raise ValueError(f"參數需為大寫 TOKEN=檔案：{entry}")
+        marker = "{{" + category + "_" + name + "}}"
+        if marker not in template:
+            raise ValueError(f"範本沒有 {marker}")
+        path = Path(filename).expanduser()
+        if category == "ASSET":
+            mime = {".svg": "image/svg+xml", ".woff2": "font/woff2", ".ttf": "font/ttf"}.get(path.suffix.lower())
+            mime = mime or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+            replacement = f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+        else:
+            replacement = path.read_text(encoding="utf-8-sig")
+        template = template.replace(marker, replacement)
+    return template
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--template", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--asset", action="append", default=[])
+    parser.add_argument("--text", action="append", default=[])
+    args = parser.parse_args()
+    try:
+        if args.output.exists():
+            raise FileExistsError(f"輸出已存在，請另選檔名：{args.output}")
+        html = args.template.read_text(encoding="utf-8-sig")
+        html = fill_tokens(html, args.asset, "ASSET")
+        html = fill_tokens(html, args.text, "TEXT")
+        unresolved = re.findall(r"\{\{(?:ASSET|TEXT)_[A-Z0-9_]+\}\}", html)
+        if unresolved:
+            raise ValueError("仍有未填 token：" + ", ".join(sorted(set(unresolved))))
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        with args.output.open("x", encoding="utf-8") as output:
+            output.write(html)
+    except (OSError, ValueError) as error:
+        print(f"STOP：{error}", file=sys.stderr)
+        return 2
+    print(f"已建立 {args.output}；資產位元保留，未壓縮或轉換格式。")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_EMBED_ASSETS_PY_5000B4F1C3
+
 # soil-html-deck/scripts/remove_bg.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/remove_bg.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/remove_bg.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_REMOVE_BG_PY_26817CCD45'
@@ -1572,6 +1874,292 @@ def main():
 if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_REMOVE_BG_PY_26817CCD45
+
+# soil-html-deck/scripts/validate_interactive_spec.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/validate_interactive_spec.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/validate_interactive_spec.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_VALIDATE_INTERACTIVE_SPEC_PY_8757942F46'
+"""Validate an interactive deck plan before HTML production."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import sys
+
+try:
+    import yaml
+except ImportError:
+    raise SystemExit("需要 PyYAML；請使用已配置 PyYAML 的共享 Python runtime。")
+
+ROUTES = {
+    "focus": {"none", "reveal"},
+    "contrast": {"none", "toggle_compare", "sortable_table", "reveal"},
+    "sequence": {"none", "stepper", "reveal"},
+    "classification": {"none", "filter_cards", "tabs"},
+    "causality": {"none", "reveal", "decision_tree"},
+    "hierarchy": {"none", "tabs", "hotspot", "reveal"},
+    "scenario": {"none", "tabs", "decision_tree"},
+    "data": {"none", "chart", "slider", "sortable_table"},
+    "decision": {"none", "decision_tree", "quiz"},
+    "practice": {"none", "quiz", "drag_match", "slider"},
+    "synthesis": {"none", "reveal", "tabs"},
+}
+PHASES = {"hook": 0, "attention": 1, "action": 2}
+
+
+def validate(data: object) -> list[str]:
+    if not isinstance(data, dict):
+        return ["根節點必須是 mapping。"]
+    slides = data.get("slides")
+    if not isinstance(slides, list) or not slides:
+        return ["slides 必須是非空 list。"]
+    errors = []
+    if data.get("schema_version") != "soil_interactive_deck_v1":
+        errors.append("schema_version 必須是 soil_interactive_deck_v1。")
+    deck = data.get("deck")
+    if not isinstance(deck, dict) or type(deck.get("slide_count")) is not int or deck.get("slide_count") != len(slides):
+        errors.append("deck.slide_count 必須與 slides 相符。")
+    phases = []
+    interactions = 0
+    pages = []
+    for position, slide in enumerate(slides, 1):
+        label = f"第 {position} 頁"
+        if not isinstance(slide, dict):
+            errors.append(f"{label}必須是 mapping。")
+            continue
+        pages.append(slide.get("page"))
+        phase = slide.get("soil_phase")
+        if not isinstance(phase, str) or phase not in PHASES:
+            errors.append(f"{label}的 soil_phase 無效。")
+        else:
+            phases.append(PHASES[phase])
+        for field in ("learning_task", "core_point", "role"):
+            if not isinstance(slide.get(field), str) or not slide[field].strip():
+                errors.append(f"{label}缺少非空 {field}。")
+        layout = slide.get("layout")
+        if not isinstance(layout, dict) or not isinstance(layout.get("id"), str) or not layout["id"].strip():
+            errors.append(f"{label}缺少 layout.id。")
+        if not isinstance(slide.get("visible_text"), dict):
+            errors.append(f"{label}的 visible_text 必須是 mapping。")
+        if "speaker_only" not in slide:
+            errors.append(f"{label}缺少 speaker_only。")
+        visual = slide.get("visual", slide.get("visual_intent"))
+        if isinstance(visual, dict) and visual.get("mode") == "baked" and slide.get("role") not in {"cover", "section", "closing", "section_divider"}:
+            errors.append(f"{label}的內容頁不能把必要文字燒進圖片。")
+        interaction = slide.get("interaction", {"type": "none"})
+        if not isinstance(interaction, dict):
+            errors.append(f"{label}的 interaction 必須是 mapping。")
+            continue
+        kind = interaction.get("type", "none")
+        semantic = slide.get("semantic_structure")
+        if not isinstance(semantic, str) or semantic not in ROUTES or not isinstance(kind, str) or kind not in ROUTES[semantic]:
+            errors.append(f"{label}的 {semantic!r} 不適用互動 {kind!r}。")
+        if kind != "none":
+            interactions += 1
+            for field in ("goal", "initial_state", "fallback"):
+                if not isinstance(interaction.get(field), str) or not interaction[field].strip():
+                    errors.append(f"{label}互動缺少 {field}。")
+        accessibility = slide.get("accessibility")
+        if not isinstance(accessibility, dict):
+            errors.append(f"{label}缺少 accessibility mapping。")
+        else:
+            for capability in ("keyboard", "touch", "reduced_motion"):
+                if accessibility.get(capability) is not True:
+                    errors.append(f"{label}必須啟用 {capability}。")
+    if any(type(page) is not int for page in pages) or pages != list(range(1, len(slides) + 1)):
+        errors.append("頁碼必須是從 1 開始的連續整數。")
+    if set(phases) != {0, 1, 2} or any(left > right for left, right in zip(phases, phases[1:])):
+        errors.append("完整規格需要依序包含 hook、attention、action，不得倒退。")
+    policy = data.get("interaction_policy", {})
+    if not isinstance(policy, dict):
+        errors.append("interaction_policy 必須是 mapping。")
+    else:
+        minimum = policy.get("minimum", 0)
+        if type(minimum) is not int or minimum < 0:
+            errors.append("interaction_policy.minimum 必須是非負整數。")
+        elif interactions < minimum:
+            errors.append(f"互動頁只有 {interactions} 頁，少於規格的 {minimum} 頁。")
+    return errors
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--spec", required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        errors = validate(yaml.safe_load(args.spec.read_text(encoding="utf-8-sig")))
+    except (OSError, yaml.YAMLError) as error:
+        print(f"規格讀取失敗：{error}", file=sys.stderr)
+        return 2
+    for error in errors:
+        print(f"ERROR：{error}")
+    print("SPEC INVALID" if errors else "SPEC VALID；互動仍需瀏覽器驗收。")
+    return int(bool(errors))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_VALIDATE_INTERACTIVE_SPEC_PY_8757942F46
+
+# soil-html-deck/scripts/verify_html.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/verify_html.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/verify_html.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_VERIFY_HTML_PY_75D35C2CA3'
+"""Inspect HTML structure and packaged resources; this is not a browser test."""
+from __future__ import annotations
+
+import argparse
+from html.parser import HTMLParser
+from pathlib import Path
+import re
+import sys
+
+try:
+    import yaml
+except ImportError:
+    raise SystemExit("需要 PyYAML；請使用已配置 PyYAML 的共享 Python runtime。")
+
+from validate_interactive_spec import validate
+
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+
+
+class DocumentParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.nodes = []
+        self.stack = []
+        self.slides = []
+
+    def handle_starttag(self, tag, attributes):
+        attributes = {name: value or "" for name, value in attributes}
+        owner = self.stack[-1]["owner"] if self.stack else None
+        node = {"tag": tag, "attrs": attributes, "text": "", "owner": owner}
+        if tag == "section" and "slide" in attributes.get("class", "").split():
+            node["owner"] = node
+            self.slides.append(node)
+        self.nodes.append(node)
+        if tag not in VOID_TAGS:
+            self.stack.append(node)
+
+    def handle_startendtag(self, tag, attributes):
+        self.handle_starttag(tag, attributes)
+        if tag not in VOID_TAGS:
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag):
+        for position in range(len(self.stack) - 1, -1, -1):
+            if self.stack[position]["tag"] == tag:
+                self.stack = self.stack[:position]
+                return
+
+    def handle_data(self, text):
+        for node in self.stack:
+            node["text"] += text
+
+
+def inspect(html: str, spec: dict, strict_offline: bool) -> list[str]:
+    document = DocumentParser()
+    document.feed(html)
+    errors = []
+    slides = spec["slides"]
+    if len(document.slides) != len(slides):
+        errors.append("HTML 投影片數與規格不同。")
+    identifiers = [node["attrs"]["id"] for node in document.nodes if "id" in node["attrs"]]
+    if len(identifiers) != len(set(identifiers)):
+        errors.append("HTML 有重複 id。")
+    pages = [slide["attrs"].get("data-slide") for slide in document.slides]
+    if pages != [str(number) for number in range(1, len(slides) + 1)]:
+        errors.append("HTML 的 data-slide 必須連續編號。")
+    labelled_controls = {node["attrs"]["for"] for node in document.nodes if node["tag"] == "label" and node["attrs"].get("for") and node["text"].strip()}
+    named_nodes = {node["attrs"]["id"] for node in document.nodes if node["attrs"].get("id") and node["text"].strip()}
+    single_file = spec.get("deck", {}).get("portability", "single_file") == "single_file"
+    for node in document.nodes:
+        attributes = node["attrs"]
+        if node["tag"] == "img":
+            if "alt" not in attributes:
+                errors.append("圖片缺少 alt，裝飾圖也要明列空 alt。")
+            if single_file and not attributes.get("src", "").startswith("data:image/"):
+                errors.append("單檔圖片必須是嵌入的 data:image URI。")
+        if node["tag"] in {"button", "input", "select", "textarea"} or attributes.get("role") == "button":
+            named = attributes.get("aria-label", "").strip() or attributes.get("title", "").strip()
+            named = named or bool(attributes.get("id") and attributes["id"] in labelled_controls)
+            references = attributes.get("aria-labelledby", "").split()
+            named = named or bool(references and all(reference in named_nodes for reference in references))
+            if node["tag"] == "button" or attributes.get("role") == "button":
+                named = named or node["text"].strip()
+            if not named and attributes.get("type") != "hidden":
+                errors.append(f"{node['tag']} 控制項缺少可存取名稱。")
+        resources = []
+        if node["tag"] in {"script", "img", "iframe", "audio", "video", "source", "track", "embed"}:
+            resources.extend(attributes.get(key, "") for key in ("src", "poster", "srcset"))
+        if node["tag"] == "link" and attributes.get("rel") in {"stylesheet", "preload", "modulepreload"}:
+            resources.append(attributes.get("href", ""))
+        if node["tag"] == "object":
+            resources.append(attributes.get("data", ""))
+        for resource in filter(None, resources):
+            remote = re.match(r"(?:https?:|//|file:)", resource, re.I)
+            if strict_offline and remote:
+                errors.append(f"離線檔案包含外部資源：{resource[:100]}")
+            elif single_file and not resource.startswith(("data:", "#")):
+                errors.append(f"單檔包含未嵌入資源：{resource[:100]}")
+    css_text = "\n".join(node["text"] for node in document.nodes if node["tag"] == "style")
+    css_text += "\n" + "\n".join(node["attrs"].get("style", "") for node in document.nodes)
+    for address in re.findall(r"url\(\s*['\"]?([^)'\"]+)", css_text, re.I):
+        if (strict_offline or single_file) and not address.startswith(("data:", "#")):
+            errors.append(f"CSS 包含未嵌入資源：{address[:100]}")
+    if re.search(r"@import\s+['\"]", css_text, re.I) and (strict_offline or single_file):
+        errors.append("CSS @import 尚未內嵌。")
+    for slide, planned in zip(document.slides, slides):
+        descendants = [node for node in document.nodes if node["owner"] is slide]
+        if not any(node["tag"] in {"h1", "h2"} and node["text"].strip() for node in descendants):
+            errors.append(f"第 {planned['page']} 頁缺少可讀的原生標題。")
+        kind = planned.get("interaction", {}).get("type", "none")
+        if slide["attrs"].get("data-interaction", "none") != kind:
+            errors.append(f"第 {planned['page']} 頁互動類型與規格不同。")
+        controls = [node for node in descendants if node["tag"] in {"button", "input", "select", "textarea"} or node["attrs"].get("role") == "button"]
+        if kind == "slider":
+            usable = any(node["tag"] == "input" and node["attrs"].get("type") == "range" for node in controls)
+        elif kind == "sortable_table":
+            usable = any(node["tag"] == "button" or (node["attrs"].get("role") == "button" and node["attrs"].get("tabindex") == "0") for node in controls)
+        else:
+            usable = bool(controls)
+        if kind != "none" and not usable:
+            errors.append(f"第 {planned['page']} 頁缺少 {kind} 對應的語意控制項。")
+        if kind != "none" and not any("data-fallback" in node["attrs"] and node["text"].strip() for node in descendants):
+            errors.append(f"第 {planned['page']} 頁缺少可讀的 data-fallback。")
+        if planned.get("speaker_only") and not any("notes" in node["attrs"].get("class", "").split() for node in descendants):
+            errors.append(f"第 {planned['page']} 頁尚未保留講者備註。")
+    if not any(node["tag"] == "meta" and node["attrs"].get("name") == "viewport" for node in document.nodes):
+        errors.append("缺少 viewport meta。")
+    if not any(node["attrs"].get("aria-live") in {"polite", "assertive"} for node in document.nodes):
+        errors.append("缺少互動／頁碼 aria-live 狀態區。")
+    if "prefers-reduced-motion" not in css_text:
+        errors.append("未宣告 reduced-motion CSS。")
+    return list(dict.fromkeys(errors))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--html", required=True, type=Path)
+    parser.add_argument("--spec", required=True, type=Path)
+    parser.add_argument("--strict-offline", action="store_true")
+    args = parser.parse_args()
+    try:
+        spec = yaml.safe_load(args.spec.read_text(encoding="utf-8-sig"))
+        errors = validate(spec)
+        if not errors:
+            errors = inspect(args.html.read_text(encoding="utf-8-sig"), spec, args.strict_offline)
+    except (OSError, yaml.YAMLError) as error:
+        print(f"讀取失敗：{error}", file=sys.stderr)
+        return 2
+    for error in errors:
+        print(f"ERROR：{error}")
+    print("STATIC INVALID" if errors else "STATIC VALID；尚未證明瀏覽器行為、焦點、觸控或實際離線可用。")
+    return int(bool(errors))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_VERIFY_HTML_PY_75D35C2CA3
 
 test -f "{{SYNC_ROOT}}/skills/soil-html-deck/SKILL.md" && echo "soil-html-deck installed for Codex, Claude, and AntiGravity"
 ````

@@ -115,8 +115,8 @@ name: soil-motion-deck
 description: 製作 SOIL 動畫教學簡報與配套解說影片；使用者要簡報嵌動畫或把教材做成簡報時使用。
 metadata:
   short-description: SOIL 教學簡報與動畫影片
-  version: 0.1.0
-  last-updated: 2026-10-23
+  version: 0.1.1
+  last-updated: 2026-10-24
 ---
 
 # SOIL 動畫教學簡報
@@ -138,7 +138,7 @@ metadata:
 
 缺少任何一項時，先告知使用者技能名稱與對應 LazyPack 項目，請其安裝後重新載入 Agent，再繼續。這四項是 Item 59 的相依技能，不會在 Item 59 重複複製。
 
-執行環境需有 Node.js 22 以上、FFmpeg、Python 3.10 以上。簡報資料夾會用 npm 安裝 PptxGenJS 最新版。投影片縮圖可用 Windows PowerPoint；其他平台需 LibreOffice 與 Poppler。源石黑體依 soil-general-deck 的 F-0 安裝，不把字型檔複製進技能或作品。
+執行環境需有 Node.js 22 以上、FFmpeg、Python 3.10 以上。簡報資料夾會用 npm 安裝 PptxGenJS 最新版。投影片縮圖可用 Windows PowerPoint；其他平台需 LibreOffice 與 Poppler。製作前用 `node -e 'console.log(require("./deck_helpers").resolveFonts({}))'` 檢查桌面字型；helper 以 `fc-list :lang=zh-tw` 或作業系統字型清單確認 family，優先源石 H／M，沒有時選實際存在的繁中 fallback，例如 PingFang TC、Noto Sans CJK TC 或 Microsoft JhengHei。完全找不到就停止，不自動安裝。影片專案內的 Bold OTF 資產不等於桌面 H／M 已安裝，也不能取代簡報縮圖的中文字形檢查。
 
 ## 共用流程
 
@@ -160,7 +160,7 @@ metadata:
 
 ### 4. 依 code-animation-video 製作影片
 
-依 code-animation-video 的共用流程建立影片專案、逐格分鏡、畫面、旁白、字幕與三色主題，並完成其指定的審查與輸出。動畫頁的畫面即使靜音也要讀得懂：把關鍵數字、標籤和結論放在畫面上；最後停在完整結論畫面至少一秒；重要圖文避開字幕區。三個 Agent 預設依序製作各格；只有使用者明確要求平行工作才委派。
+此版本只接 code-animation-video 的 A 模式外掛影片格，需有 `compositions/frames/` 與各格 `data-start`／`data-duration`。在寫分鏡前確定採 A，建立初始專案後先跑 `make_silent.py --project <影片專案> --check-only`，成功才繼續素材或渲染；既有 B 模式需另行重建為 A，不能直接承諾可剪。接著依 code-animation-video 共用流程完成分鏡、畫面、旁白、字幕、三色主題與審查。動畫頁即使靜音也要讀得懂：保留關鍵數字、標籤和結論，最後停在完整結論至少一秒，重要圖文避開字幕區。三 Agent 預設依序製作，只有使用者明確要求平行才委派。
 
 每個動畫片段的內容應能獨立播放；影片剪接前後的轉場不要落進片段。影片、旁白或分鏡變更後，重做靜音版本、片段與簡報，避免兩份成品時間或內容不同。
 
@@ -168,7 +168,16 @@ metadata:
 
 先在影片完成後建立靜音孿生專案，再渲染無旁白、無字幕版本。範例指令如下，將路徑換成實際值：
 
-```bash\npython <skill>/scripts/make_silent.py --project <影片專案>\ncd <靜音專案> && npx hyperframes render --quality high --output renders/silent.mp4\npython <skill>/scripts/cut_clips.py --project <影片專案> --video <靜音專案>/renders/silent.mp4 --map p03=02-concept p06=04-proof --out <工作區>/deck/media\n```
+```bash
+python <skill>/scripts/make_silent.py --project <影片專案>
+export HYPERFRAMES_SKIP_SKILLS=1
+export HYPERFRAMES_NO_TELEMETRY=1
+cd <靜音專案>
+npx hyperframes render --quality high --output renders/silent.mp4
+python <skill>/scripts/cut_clips.py --project <影片專案> --video <靜音專案>/renders/silent.mp4 --map p03=02-concept p06=04-proof --out <工作區>/deck/media
+```
+
+Windows PowerShell 將兩行 export 改為 `$env:HYPERFRAMES_SKIP_SKILLS='1'` 與 `$env:HYPERFRAMES_NO_TELEMETRY='1'`；所有 HyperFrames 呼叫都保留這兩個設定，不讓 render 管理全域 skills 或送遙測。靜音腳本只移除真正的 audio／字幕節點，不把註解或 script 裡的字串當標籤；輸出前會核對其餘節點與場景保全。
 
 剪片腳本依影片時間資料避開相鄰場景的重疊區，輸出無音軌 H.264 MP4 與 PNG 封面；封面預設取片段結尾的定格。依每段實際秒數補上講者備註。腳本會拒絕覆寫既有目的地；需要重做時另選新路徑，或由使用者自行整理其檔案。
 
@@ -176,13 +185,15 @@ metadata:
 
 複製 templates/package.json、templates/deck_helpers.js 和 templates/starter-deck.js 到簡報資料夾，先檢查目標檔名尚不存在，再以 npm install 安裝依賴。從 starter-deck.js 開始，依 soil-general-deck 的規劃完成簡報。寬螢幕比例固定為 16:9；動畫放在深色播放框，旁邊保留靜態重點，確保不播放時也能理解。影片片段與封面由 helper 以 PPTX 媒體物件嵌入。
 
-投影片維持可編輯文字與圖形。使用主題指定的字型和色彩；預設沿用影片三色，SOIL 淺色內容頁再配合使用。不要把影片中的字幕或旁白音軌塞入簡報播放片段。已有簡報需重建時，先讀原簡報並轉寫內容到新檔；明確說明交付的是新檔，原檔未更動。
+投影片維持可編輯文字與圖形。影片主題 `fg` 用於深色頁文字；淺色頁另用 `lightText`，卡片的文字與裝飾 accent 分開。helper 會拒絕基本文字與實際底色低於 4.5:1 的組合；仍須檢視整頁的大小、重疊與細節。確認 `FONT` 輸出列出的 heading／body 是實際存在的 family，必要時明確提供 `headingFont`／`bodyFont`；指定但不存在會停止。不要把字幕或旁白音軌塞入簡報播放片段。既有簡報重建到新檔，原檔保持原樣。
 
 ### 7. 審查與交付
 
 用 scripts/thumbs.py 輸出每頁縮圖與總覽，並目視檢查：動畫封面停在結論、播放框與文字沒有重疊、頁面只有一個主重點、簡報與影片資訊一致、講者備註含片段秒數和提問提示。依 code-animation-video 完成影片審查。若 Agent 無法目視縮圖，需在交付紀錄中明說並提供總覽圖路徑。
 
-交付 PPTX、MP4、工作原始檔的絕對路徑，列出動畫頁碼和秒數；提醒播放電腦需安裝源石黑體。旁白需由使用者聽一次確認發音。Google Slides 匯入可能不保留內嵌影片，若使用者選擇該平台，另提供媒體檔讓其上傳並插入。
+macOS 的 LibreOffice 可能未讀到桌面繁中字型；縮圖腳本會在已存在 `fc-list` 及其同一安裝前綴的 `etc/fonts/fonts.conf` 時，只為該次 renderer 子程序傳入 `FONTCONFIG_FILE`，不改系統設定或安裝字型。使用者明設的值會保留；即使 family 存在，縮圖仍有方塊／空字就不能通過字形驗收。
+
+交付 PPTX、MP4、工作原始檔的絕對路徑，列出動畫頁碼、秒數與實際字型；播放電腦也要有同一 family，檔案不隨附字型。旁白需由使用者聽一次確認發音。Google Slides 匯入可能不保留內嵌影片，若使用者選擇該平台，另提供媒體檔讓其上傳並插入。
 
 ## 三 Agent adapter
 
@@ -192,6 +203,8 @@ metadata:
 - AntiGravity adapter：用終端機執行相同腳本；使用可用的圖片或瀏覽器能力檢查縮圖。
 - Fallback：某 Agent 沒有對等原生功能時，優先使用共用 CLI 與腳本，再用該 Agent 的 MCP／plugin；仍不可用時記錄需要使用者完成的手動步驟。
 - 驗證：三條路徑都交付同一組 PPTX、MP4、來源檔與檢查結果；不得因 Agent 不同而略過影片工具評估、語音路由或防覆寫檢查。
+
+維護時可離線執行 `python3 -m unittest discover -s <skill>/tests -v` 與 `node <skill>/tests/test_helpers.js`，驗證 HTML 註解／script、模式前檢、轉場範圍、對比與字型拒絕。合成媒體測試仍需另外驗 H.264／無音軌、封面與 PPTX 內嵌雜湊、實際中文字形；這些不代表 PowerPoint 點播或真實 HyperFrames render 已通過。
 
 ## 參考
 
@@ -228,13 +241,15 @@ cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/references/adaptation-notes.md" <<'
 - HyperFrames 技能組：動畫專案 render。
 - voice-reply：受控 TTS 入口。
 
-PptxGenJS 由簡報專案自己的 package.json 安裝。源石黑體依 SOIL 安裝指引處理，不隨技能包散布字型檔。LibreOffice、Poppler、FFmpeg、Node.js 與 Python 是執行環境條件。
+PptxGenJS 由簡報專案自己的 package.json 安裝。字型由 helper 唯讀確認桌面 family；源石 H／M 不存在時採可用繁中 fallback，指定但不存在的字型會拒絕，完全沒有則停止，不隨包散布或自動安裝。LibreOffice、Poppler、FFmpeg、Node.js 與 Python 是執行環境條件。
 
 ## 與上游流程的差異
 
 上游面向特定 Agent 的技能資料夾；此版本使用 codex_symlink 的三 Agent 共用主版本，並明列 Codex、Claude、AntiGravity adapters。上游把 Edge-TTS 列為常見直接依賴；此版本所有配音都走共用 voice-reply，不在技能內直接呼叫 provider。
 
 上游範例使用固定 PptxGenJS 版本；此版本採 npm 最新版，符合 LazyPack 不釘死軟體版本的規則。複製／剪輯／縮圖腳本遇到既有目標時停止，不會先刪除或覆寫輸出。範例投影片改為可編輯的空白起始檔，不攜帶上游示範課程內容。
+
+本版只接 CAV A 模式；`--check-only` 必須在製作／渲染前驗證時間節點，B 模式先停止。HTML 移除以真實節點範圍處理，保留 comments、script 與其他結構；顏色分離影片 fg 與淺底 lightText，搭配實際底色對比檢查。這些離線保護不代表已完成 HyperFrames 真實渲染、PowerPoint 點播或旁白審聽。
 
 ## 使用者資料保護
 
@@ -257,21 +272,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-FRAME_TAG = re.compile(r"<div\b[^>]*>")
+from project_html import a_scenes
+
 OUTPUT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
 def read_scenes(html: str) -> list[tuple[str, float, float]]:
-    result = []
-    for tag in FRAME_TAG.findall(html):
-        frame = re.search(r'\bid="el-([^"]+)"', tag)
-        source = re.search(r'\bdata-composition-src="([^"]+)"', tag)
-        start = re.search(r'\bdata-start="([\d.]+)"', tag)
-        duration = re.search(r'\bdata-duration="([\d.]+)"', tag)
-        if frame and source and start and duration and "/frames/" in source.group(1):
-            begins = float(start.group(1))
-            result.append((frame.group(1), begins, begins + float(duration.group(1))))
-    return sorted(result, key=lambda scene: scene[1])
+    return a_scenes(html)
 
 
 def isolated_span(scenes: list[tuple[str, float, float]], wanted: str) -> tuple[float, float]:
@@ -416,10 +423,11 @@ Adapted from mathruffian-dot/soil-motion-deck (MIT).
 from __future__ import annotations
 
 import argparse
-import re
 import shutil
 import sys
 from pathlib import Path
+
+from project_html import a_scenes, silent_markup
 
 IGNORED_DIRS = ("renders", "review", "deck", "node_modules", "voice", ".git", "capture")
 
@@ -434,13 +442,11 @@ def build_twin(source: Path, destination: Path) -> tuple[int, int]:
     if destination.exists():
         raise FileExistsError(f"目的地已存在，為避免覆寫而停止：{destination}")
 
+    page = (source / "index.html").read_text(encoding="utf-8")
+    a_scenes(page)
+    page, audio_count, caption_count = silent_markup(page)
     shutil.copytree(source, destination, ignore=shutil.ignore_patterns(*IGNORED_DIRS))
     index_path = destination / "index.html"
-    page = index_path.read_text(encoding="utf-8")
-    page, audio_count = re.subn(r"\s*<audio\b.*?</audio>", "", page, flags=re.S)
-    page, caption_count = re.subn(
-        r'\s*(?:<!-- captions -->\s*)?<div\b[^>]*\bid="el-captions".*?</div>',
-        "", page, flags=re.S)
     index_path.write_text(page, encoding="utf-8")
     return audio_count, caption_count
 
@@ -449,10 +455,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", required=True, help="已完成的動畫影片專案")
     parser.add_argument("--out", help="新靜音專案資料夾；預設在原專案旁加上 -silent")
+    parser.add_argument("--check-only", action="store_true", help="製作或渲染前只驗證 A 模式時間資料，不寫入")
     args = parser.parse_args()
     source = Path(args.project).expanduser()
     destination = Path(args.out).expanduser() if args.out else source.with_name(source.name + "-silent")
     try:
+        if args.check_only:
+            scenes = a_scenes((source / "index.html").read_text(encoding="utf-8"))
+            print(f"RESULT mode=A scenes={len(scenes)} ready=yes")
+            return 0
         audio_count, caption_count = build_twin(source, destination)
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
@@ -467,6 +478,108 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_MAKE_SILENT_PY_4AFAA82B95
+
+# soil-motion-deck/scripts/project_html.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/project_html.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/project_html.py" <<'AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_PROJECT_HTML_PY_59E9D303D0'
+"""Read real composition nodes and remove media without rewriting unrelated HTML."""
+from __future__ import annotations
+
+import math
+from html.parser import HTMLParser
+
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+
+
+class CompositionHTML(HTMLParser):
+    def __init__(self, page: str):
+        super().__init__(convert_charrefs=False)
+        self.page = page
+        self.line_offsets = [0]
+        for line in page.splitlines(keepends=True):
+            self.line_offsets.append(self.line_offsets[-1] + len(line))
+        self.stack = []
+        self.removals = []
+        self.preserved = []
+        self.scenes = []
+
+    def character_offset(self) -> int:
+        line, column = self.getpos()
+        return self.line_offsets[line - 1] + column
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        blocked = any(entry[2] for entry in self.stack)
+        remove = not blocked and (tag == "audio" or attributes.get("id") == "el-captions")
+        if not blocked and not remove:
+            self.preserved.append((tag, tuple(attrs)))
+            if tag == "div" and attributes.get("data-composition-src", "").replace("\\", "/").startswith("compositions/frames/"):
+                self.scenes.append(attributes)
+        if tag not in VOID_TAGS:
+            self.stack.append((tag, self.character_offset(), remove))
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.handle_starttag(tag, attrs)
+        if tag not in VOID_TAGS:
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag: str) -> None:
+        position = next((index for index in range(len(self.stack) - 1, -1, -1) if self.stack[index][0] == tag), None)
+        if position is None:
+            return
+        removed = self.stack[position:]
+        del self.stack[position:]
+        ending = self.page.find(">", self.character_offset()) + 1
+        for opening_tag, start, selected in removed:
+            if selected:
+                if opening_tag != tag:
+                    raise ValueError("音軌或字幕節點結束標籤不匹配，停止輸出")
+                self.removals.append((start, ending, tag))
+
+
+def parse_page(page: str) -> CompositionHTML:
+    parsed = CompositionHTML(page)
+    parsed.feed(page)
+    parsed.close()
+    if any(selected for _, _, selected in parsed.stack):
+        raise ValueError("音軌或字幕節點沒有完整結束標籤，停止建立靜音副本")
+    return parsed
+
+
+def silent_markup(page: str) -> tuple[str, int, int]:
+    before = parse_page(page)
+    output = page
+    for start, end, _ in sorted(before.removals, reverse=True):
+        output = output[:start] + output[end:]
+    after = parse_page(output)
+    if after.preserved != before.preserved or after.scenes != before.scenes or after.removals:
+        raise ValueError("移除音訊／字幕後的 HTML 結構不一致，停止輸出")
+    audio_count = sum(tag == "audio" for _, _, tag in before.removals)
+    return output, audio_count, len(before.removals) - audio_count
+
+
+def a_scenes(page: str) -> list[tuple[str, float, float]]:
+    parsed = parse_page(page)
+    result = []
+    for attributes in parsed.scenes:
+        identifier = attributes.get("id", "")
+        if not identifier.startswith("el-"):
+            raise ValueError("A 模式影片格需要 el-<名稱> 的唯一 id")
+        try:
+            start = float(attributes["data-start"])
+            duration = float(attributes["data-duration"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError("A 模式影片格缺少有效 data-start／data-duration") from error
+        if not all(math.isfinite(value) for value in (start, duration)) or start < 0 or duration <= 0:
+            raise ValueError("A 模式影片格時間必須為非負起點與正數長度")
+        result.append((identifier[3:], start, start + duration))
+    if not result:
+        raise ValueError("目前只支援 CAV A 模式（compositions/frames 外掛影片格）；B 模式需先重建為 A，請在製作／渲染前確認")
+    identifiers = [identifier for identifier, _, _ in result]
+    if len(identifiers) != len(set(identifiers)):
+        raise ValueError("A 模式影片格 id 重複")
+    return sorted(result, key=lambda scene: scene[1])
+AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_PROJECT_HTML_PY_59E9D303D0
 
 # soil-motion-deck/scripts/thumbs.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/thumbs.py")"
@@ -498,15 +611,30 @@ def libreoffice_binary() -> str | None:
     return next((item for item in candidates if item and Path(item).exists()), None)
 
 
+def render_environment() -> dict[str, str]:
+    environment = os.environ.copy()
+    if environment.get("FONTCONFIG_FILE"):
+        if not Path(environment["FONTCONFIG_FILE"]).is_file():
+            raise ValueError("指定的 FONTCONFIG_FILE 不存在，停止縮圖")
+        return environment
+    fontconfig = shutil.which("fc-list")
+    if sys.platform == "darwin" and fontconfig:
+        configuration = Path(fontconfig).parent.parent / "etc/fonts/fonts.conf"
+        if configuration.is_file():
+            environment["FONTCONFIG_FILE"] = str(configuration)
+    return environment
+
+
 def export_with_libreoffice(pptx: Path, output: Path, width: int) -> None:
     soffice = libreoffice_binary()
     if not soffice or not shutil.which("pdftoppm"):
         raise RuntimeError("需安裝 LibreOffice 與 Poppler，或在 Windows 使用 PowerPoint")
+    environment = render_environment()
     subprocess.run([soffice, "--headless", "--convert-to", "pdf",
-                    "--outdir", str(output), str(pptx)], check=True)
+                    "--outdir", str(output), str(pptx)], check=True, env=environment)
     pdf = output / f"{pptx.stem}.pdf"
     subprocess.run(["pdftoppm", "-png", "-scale-to-x", str(width), "-scale-to-y", "-1",
-                    str(pdf), str(output / "slide")], check=True)
+                    str(pdf), str(output / "slide")], check=True, env=environment)
     for number, filename in enumerate(sorted(output.glob("slide-*.png")), 1):
         filename.rename(output / f"slide{number:02d}.png")
     pdf.unlink(missing_ok=True)
@@ -572,22 +700,88 @@ cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/templates/deck_helpers.js" <<'AGENT
 
 const fs = require("fs");
 const path = require("path");
+const { spawnSync } = require("child_process");
+
+function normalizedColor(value) {
+  const normalized = String(value).replace(/^#/, "").toUpperCase();
+  if (!/^[0-9A-F]{6}$/.test(normalized)) throw new Error("色彩必須是六位十六進位值：" + value);
+  return normalized;
+}
+
+function contrastRatio(foreground, background) {
+  const luminance = (color) => {
+    const channels = normalizedColor(color).match(/../g).map((channel) => {
+      const value = parseInt(channel, 16) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  };
+  const first = luminance(foreground);
+  const second = luminance(background);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+function readableText(preferred, background, fallback) {
+  if (contrastRatio(preferred, background) >= 4.5) return preferred;
+  if (contrastRatio(fallback, background) >= 4.5) return fallback;
+  throw new Error("文字與底色對比不足 4.5:1，請調整主題色");
+}
+
+function installedCjkFonts() {
+  const fontconfig = spawnSync("fc-list", [":lang=zh-tw", "family"], { encoding: "utf8" });
+  if (fontconfig.status === 0 && fontconfig.stdout.trim()) {
+    return [...new Set(fontconfig.stdout.split(/[\n,]/).map((name) => name.trim()).filter(Boolean))];
+  }
+  if (process.platform === "darwin") {
+    const native = spawnSync("system_profiler", ["SPFontsDataType", "-json"], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    if (native.status === 0) {
+      const families = [];
+      const visit = (entry) => {
+        if (!entry || typeof entry !== "object") return;
+        for (const [key, value] of Object.entries(entry)) {
+          if (["family", "_name"].includes(key) && typeof value === "string") families.push(value);
+          if (typeof value === "object") visit(value);
+        }
+      };
+      visit(JSON.parse(native.stdout));
+      return [...new Set(families)];
+    }
+  }
+  if (process.platform === "win32") {
+    const native = spawnSync("powershell", ["-NoProfile", "-Command", "$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new(); Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts','HKCU:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts' -ErrorAction SilentlyContinue | ForEach-Object { $_.PSObject.Properties.Name }"], { encoding: "utf8" });
+    if (native.status === 0) return native.stdout.split(/\r?\n/).map((name) => name.replace(/\s*\([^)]*\)$/, "").trim());
+  }
+  throw new Error("無法唯讀確認桌面字型；請提供可查詢的字型環境，不自動安裝字型");
+}
+
+function resolveFonts(options, available = installedCjkFonts()) {
+  const candidates = ["Noto Sans CJK TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", "Arial Unicode MS"];
+  const select = (explicit, preferred) => {
+    const requested = explicit ? [explicit] : [preferred, ...candidates];
+    const match = requested.find((name) => available.some((installed) => installed.toLowerCase() === name.toLowerCase()));
+    if (!match) throw new Error("缺少已確認的繁中字型：" + (explicit || preferred) + "；請先安裝或明確指定已存在的 CJK family");
+    return match;
+  };
+  return { heading: select(options.headingFont, "GenSekiGothic2 TW H"), body: select(options.bodyFont, "GenSekiGothic2 TW M") };
+}
 
 function createMotionDeck(pptx, options = {}) {
   const theme = options.theme || {};
   const colors = {
-    dark: theme.bg || "121212",
-    light: theme.light || "F7F5F0",
-    text: theme.fg || "1F1F1F",
-    onDark: theme.onDark || "F2F0EA",
-    accent: theme.accent || "FF7A1A",
-    panel: theme.panel || "ECE7DC",
-    muted: theme.muted || "5A5A5A",
+    dark: normalizedColor(theme.bg || "121212"),
+    light: normalizedColor(theme.light || "F7F5F0"),
+    text: normalizedColor(theme.lightText || "1F1F1F"),
+    onDark: normalizedColor(theme.onDark || theme.fg || "F2F0EA"),
+    accent: normalizedColor(theme.accent || "FF7A1A"),
+    panel: normalizedColor(theme.panel || "ECE7DC"),
+    muted: normalizedColor(theme.muted || "5A5A5A"),
   };
-  const fonts = {
-    heading: options.headingFont || "GenSekiGothic2 TW H",
-    body: options.bodyFont || "GenSekiGothic2 TW M",
-  };
+  for (const [foreground, background] of [[colors.text, colors.light], [colors.text, colors.panel], [colors.onDark, colors.dark], [colors.muted, colors.light]]) {
+    if (contrastRatio(foreground, background) < 4.5) throw new Error("主題文字對比不足 4.5:1：" + foreground + " / " + background);
+  }
+  colors.accentText = readableText(normalizedColor(theme.accentText || colors.accent), colors.panel, colors.text);
+  const fonts = resolveFonts(options);
+  console.log("FONT heading=" + fonts.heading + " body=" + fonts.body + " verified=installed-family");
   const mediaDirectory = path.resolve(options.mediaDirectory || path.join(process.cwd(), "media"));
 
   function addTitle(slide, text, settings = {}) {
@@ -605,7 +799,7 @@ function createMotionDeck(pptx, options = {}) {
       slide.addText(role, {
         x: 0.65, y: 0.3, w: 2.8, h: 0.42,
         fontFace: fonts.body, fontSize: 14, bold: true,
-        color: dark ? colors.dark : "FFFFFF",
+        color: dark ? readableText(colors.dark, colors.accent, colors.onDark) : readableText(colors.onDark, colors.text, colors.light),
         fill: { color: dark ? colors.accent : colors.text },
         align: "center", valign: "mid",
       });
@@ -653,7 +847,7 @@ function createMotionDeck(pptx, options = {}) {
     });
     slide.addText(heading, {
       x: x + 0.22, y: y + 0.15, w: width - 0.44, h: 0.55,
-      fontFace: fonts.heading, fontSize: 22, bold: true, color: accent,
+      fontFace: fonts.heading, fontSize: 22, bold: true, color: readableText(normalizedColor(accent), colors.panel, colors.accentText),
     });
     slide.addText(body, {
       x: x + 0.22, y: y + 0.78, w: width - 0.44, h: height - 0.9,
@@ -664,7 +858,7 @@ function createMotionDeck(pptx, options = {}) {
   return { colors, fonts, addTitle, addPage, addAnimation, addCard };
 }
 
-module.exports = { createMotionDeck };
+module.exports = { createMotionDeck, contrastRatio, resolveFonts, installedCjkFonts };
 AGENT_LAZYPACK_SOIL_MOTION_DECK_TEMPLATES_DECK_HELPERS_JS_E2009233AA
 
 # soil-motion-deck/templates/package.json
@@ -703,7 +897,7 @@ pptx.subject = "SOIL 教學簡報與動畫";
 pptx.title = "請填入課程名稱";
 
 const deck = createMotionDeck(pptx, {
-  theme: { bg: "121212", light: "F7F5F0", fg: "1F1F1F", onDark: "F2F0EA", accent: "FF7A1A" },
+  theme: { bg: "121212", light: "F7F5F0", lightText: "1F1F1F", fg: "F2F0EA", accent: "FF7A1A" },
   mediaDirectory: path.join(__dirname, "media"),
 });
 
@@ -735,6 +929,123 @@ closing.addText("請填入學生離開課堂後要記得的結論。", {
 
 pptx.writeFile({ fileName: output }).then(() => console.log("已輸出：" + output));
 AGENT_LAZYPACK_SOIL_MOTION_DECK_TEMPLATES_STARTER_DECK_JS_4C5C0E207D
+
+# soil-motion-deck/tests/test_helpers.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_helpers.js")"
+cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_helpers.js" <<'AGENT_LAZYPACK_SOIL_MOTION_DECK_TESTS_TEST_HELPERS_JS_1066C9425A'
+"use strict";
+const assert = require("assert/strict");
+const childProcess = require("child_process");
+const originalSpawn = childProcess.spawnSync;
+childProcess.spawnSync = () => ({ status: 0, stdout: "PingFang TC\n" });
+const { createMotionDeck, contrastRatio, resolveFonts } = require("../templates/deck_helpers");
+childProcess.spawnSync = originalSpawn;
+
+assert.deepEqual(resolveFonts({}, ["PingFang TC"]), { heading: "PingFang TC", body: "PingFang TC" });
+assert.throws(() => resolveFonts({ headingFont: "Missing" }, ["PingFang TC"]), /缺少/);
+assert.throws(() => resolveFonts({}, ["Latin Only"]), /缺少/);
+const textCalls = [];
+const pptx = { ShapeType: { rect: "rect", roundRect: "roundRect" }, addSlide: () => ({ addText: (text, settings) => textCalls.push({ text, settings }), addShape: () => {} }) };
+const deck = createMotionDeck(pptx, { theme: { bg: "#121212", fg: "#F2F0EA", accent: "#FF7A1A" } });
+assert.ok(contrastRatio(deck.colors.text, deck.colors.light) >= 4.5);
+assert.ok(contrastRatio(deck.colors.onDark, deck.colors.dark) >= 4.5);
+assert.ok(contrastRatio(deck.colors.accentText, deck.colors.panel) >= 4.5);
+const slide = deck.addPage("角色", "測試標題");
+deck.addCard(slide, 1, 1, 4, 3, "卡片標題", "卡片文字");
+assert.equal(textCalls.find((call) => call.text === "測試標題").settings.color, "1F1F1F");
+assert.throws(() => createMotionDeck(pptx, { theme: { lightText: "FFFFFF", light: "FFFFFF" } }), /對比不足/);
+console.log("PASS theme semantic colors, contrast, verified CJK fallback and missing-font rejection");
+AGENT_LAZYPACK_SOIL_MOTION_DECK_TESTS_TEST_HELPERS_JS_1066C9425A
+
+# soil-motion-deck/tests/test_html_and_clips.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_html_and_clips.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_html_and_clips.py" <<'AGENT_LAZYPACK_SOIL_MOTION_DECK_TESTS_TEST_HTML_AND_CLIPS_PY_B37B2577FA'
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from cut_clips import isolated_span
+from make_silent import build_twin
+from project_html import a_scenes, silent_markup
+from thumbs import render_environment
+
+PROJECT = '''<!doctype html><html><head><!-- remove <audio> only -->
+<script>const example = "<audio>not an element</audio>";</script></head><body>
+<div id="root" data-composition-id="main"><div id='el-first' data-composition-src='compositions/frames/first.html' data-start='0' data-duration='3'></div>
+<audio src="voice/line.wav"><source src="voice/line.wav"></audio>
+<div id="el-captions"><div>字幕</div></div>
+<div id="el-second" data-composition-src="compositions/frames/second.html" data-start="2.5" data-duration="2.5"></div>
+</div><script src="timeline.js"></script></body></html>'''
+
+
+class MarkupAndClipTests(unittest.TestCase):
+    def test_comments_script_strings_and_root_are_preserved(self):
+        result, audio, captions = silent_markup(PROJECT)
+        self.assertEqual((audio, captions), (1, 1))
+        self.assertIn('<!-- remove <audio> only -->', result)
+        self.assertIn('"<audio>not an element</audio>"', result)
+        self.assertIn('id="root"', result)
+        self.assertIn('<script src="timeline.js"></script>', result)
+        self.assertNotIn('src="voice/line.wav"', result)
+        self.assertNotIn('id="el-captions"', result)
+        self.assertEqual(a_scenes(PROJECT), a_scenes(result))
+
+    def test_unclosed_or_mismatched_target_is_rejected(self):
+        for page in ['<div><audio src="line.wav"></div>', '<div id="el-captions">unfinished']:
+            with self.subTest(page=page):
+                with self.assertRaises(ValueError):
+                    silent_markup(page)
+
+    def test_comment_frame_is_not_a_real_scene(self):
+        with self.assertRaisesRegex(ValueError, "只支援"):
+            a_scenes('<!-- <div id="el-fake" data-composition-src="compositions/frames/fake.html" data-start="0" data-duration="5"></div> -->')
+
+    def test_b_mode_stops_before_output_is_created(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "source"
+            source.mkdir()
+            (source / "index.html").write_text('<html><div id="scene-01"></div><script src="timeline.js"></script></html>')
+            output = Path(temporary) / "silent"
+            with self.assertRaisesRegex(ValueError, "B 模式"):
+                build_twin(source, output)
+            self.assertFalse(output.exists())
+
+    def test_twin_preserves_original_and_rejects_overwrite(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "source"
+            source.mkdir()
+            (source / "index.html").write_text(PROJECT)
+            output = Path(temporary) / "silent"
+            self.assertEqual(build_twin(source, output), (1, 1))
+            self.assertEqual((source / "index.html").read_text(), PROJECT)
+            with self.assertRaises(FileExistsError):
+                build_twin(source, output)
+
+    def test_transition_overlap_is_excluded(self):
+        scenes = a_scenes(PROJECT)
+        self.assertEqual(isolated_span(scenes, "first"), (0, 2.5))
+        self.assertEqual(isolated_span(scenes, "second"), (3, 5))
+
+    def test_renderer_fontconfig_is_process_local_and_preserves_explicit_value(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            prefix = Path(temporary)
+            configuration = prefix / "etc/fonts/fonts.conf"
+            configuration.parent.mkdir(parents=True)
+            configuration.write_text("<fontconfig/>")
+            with patch("thumbs.sys.platform", "darwin"), patch("thumbs.shutil.which", return_value=str(prefix / "bin/fc-list")), patch.dict("thumbs.os.environ", {}, clear=True):
+                self.assertEqual(render_environment()["FONTCONFIG_FILE"], str(configuration))
+                import os
+                self.assertNotIn("FONTCONFIG_FILE", os.environ)
+            with patch.dict("thumbs.os.environ", {"FONTCONFIG_FILE": str(configuration)}):
+                self.assertEqual(render_environment()["FONTCONFIG_FILE"], str(configuration))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_SOIL_MOTION_DECK_TESTS_TEST_HTML_AND_CLIPS_PY_B37B2577FA
 
 test -f "{{SYNC_ROOT}}/skills/soil-motion-deck/SKILL.md" && echo "soil-motion-deck installed for Codex, Claude, and AntiGravity"
 ````
