@@ -50,6 +50,14 @@
 - [ ] 既有問題：`build_type3_html_v3_soil_skill.py` 把成品寫進 skill 自己的 scripts 資料夾且會覆寫；`remove_bg.py` 原地覆寫圖檔。
 - [ ] 決定要不要替 `codex_installation` 開 Dependabot alerts（目前回應 `Vulnerability alerts are disabled.`；repo 幾乎沒有套件相依，不急）。
 - [ ] 第二輪複驗留下的低嚴重度（中等以上已修並推送 `d641f1a`／`a93278e`／`a549b44`）：Item 31 與 `youtube-transcript-collector` 驗證段的 `python3 -m pip install --user PyYAML` 在 Homebrew Python 3.15 會被 EXTERNALLY-MANAGED 擋下，改成只檢查 `import yaml`、缺了才走共用工具包；Item 31 說升級 yt-dlp「照 Item 58」，但別人的電腦要先把 Item 34 安裝器加進 `EXTRA_INSTALLERS`，Item 58 沒寫；`--js-runtime none` 名稱易誤會（實際只是不加參數，yt-dlp 仍預設啟用 Deno），前檢選 Deno 時 `node_option` 也不是空的；`video-creation-automation/references/gotchas.md` 還提到需要 `--confirm-cloud` 的舊 ElevenLabs adapter（`voice-reply` 沒有這個旗標），Item 30 也還寫「ElevenLabs adapters」；Item 59 照文件跑 unittest 時，沒設 `PYTHONDONTWRITEBYTECODE` 的電腦可能把 `__pycache__` 寫進 skill 資料夾。
+- [ ] 第三輪複驗留下的低嚴重度（中等已修並推送 `64e4a97`／`bb53fde`）：
+  - wizard：`.env` 裡的舊 secret 被搬到 secrets 資料夾後原行沒清、也沒警告；secret 檔尾端有換行時（例如別的工具存的），按 Enter 會被判成「不同值」而詢問覆寫；舊 bug 留下的 0 byte 檔會被當成不同值並產生空備份；`read -rs` 沒加 `IFS=`，前後空白會被去掉（以前就有）。
+  - `check_upstream.py`：非淺層但過期的 clone 也回 6，提示卻說「改用完整 clone」（應該是 fetch）；跳過比對時仍印 `changed_path_count=0`；`--json` 只有 `null`、沒有 skipped 字樣；`manifest_drift=skipped …` 值含空格，和其他 key=value 行格式不同。`verify_suite.py` 遇到使用者自己同名的 skill 永遠 FAIL，Item 40 升級步驟沒有出口。
+  - `fetch_zh_tw_subtitles.py`：直譯器自帶舊版 `yt_dlp` 模組時（這台的 `/usr/bin/python3` 是 2025.10.14）不會探測，每次 exit 2；exit 2 的提示一律說是直譯器問題（無效的 `--cookies` 也會 exit 2），完整 stderr 沒存 log；`--help` 探測逾時會被說成「版本太舊」；SKILL.md 沒寫 exit 2 代表環境問題、不能標記該列；新測試對 status.json 的檢查只在檔案存在時才做，`supports_option` 沒有直接測。
+  - `weekly-update-check` SKILL.md 第 78 行驗收標準沒補 `claude mcp list`；`--help` 沒標出 brew update 與 MCP 檢查要看設定才會跑。
+  - `productivity-coach/references/notebooklm-workflow.md:111` 驗證失敗時直接走 `nlm login`，沒附本人同意條件。
+  - `code-animation-video`：`references/local-examples/teachers-day-mv/` 的 run-1／run-2 `TOOL_EVALUATION.md` 仍寫男聲退到 `say`、不帶性別的 `--engine say`（不隨 LazyPack 發布，但 SKILL 會引導 Agent 去讀，沒標註過時）；`scripts/` 約 15 支腳本的說明文字仍寫裸 `python`。
+  - 措辭：範例評估把 `voice-macos-say` 寫成「last female fallback」，但 catalog 的定義也涵蓋 Chenghan；Item 30 驗收清單的男聲 mode 沒列點名才用的 `breeze-file`、`drama3-file`。
 
 其餘沒有立即待辦。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
