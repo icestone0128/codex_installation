@@ -21,9 +21,9 @@ productivity 方法拆成可單獨使用的 skills，再由 `engineering-methods
 
 - 先把模糊需求 grill 成清楚決策，再建 domain model（`GLOSSARY.md` 與 ADRs）。
 - 用 research、prototype、wayfinder 降低大型工作的未知數。
-- 把 spec 拆成 tracer-bullet tickets（或直接以 `implement-spec` 實作小規格），以 TDD、雙軸 code review、PR description 與 retro 完成交付與回顧。
+- 把 spec 拆成 tracer-bullet tickets，再以 `implement-spec` 依票的相依關係一次實作整份 spec，搭配 TDD、雙軸 code review、PR description 與 retro 完成交付與回顧。
 - 用 bug diagnosis、architecture improvement 與 wizard CLI 精靈建構器處理既有 codebase。
-- 用 handoff、teach、to-questionnaire、wait-what、writing-for-agents 管理跨 session 傳遞、互動問卷、假設稽核與 Agent 文件品質。
+- 用 handoff、teach、to-questionnaire、wait-what、writing-for-agents 管理跨 session 傳遞、互動問卷、用白話重講上一則訊息與 Agent 文件品質。
 
 同時加上共用安全與相容層：
 
@@ -456,12 +456,12 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `domain-modeling` | `skills/engineering/domain-modeling` | engineering | model | Moves `ADR-FORMAT.md` and `GLOSSARY-FORMAT.md` under `references/`; supports `GLOSSARY.md` / `GLOSSARY-MAP.md` and legacy `CONTEXT.md`. |
 | `grill-with-docs` | `skills/engineering/grill-with-docs` | engineering | user | Composes `$grilling` and `$domain-modeling` while respecting project `AGENTS.md`. |
 | `implement` | `skills/engineering/implement` | engineering | user | Fetches ticket title first when passed a reference; gates branch, commit, push, PR, and issue-close actions on explicit user authorization. |
-| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. |
+| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, `$implement` (which drives `$tdd`) instead of calling `$tdd` directly, and authorization gates for commits, tracker updates, pushes and PRs. |
 | `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. |
 | `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. |
 | `prototype` | `skills/engineering/prototype` | engineering | model | Moves `LOGIC.md` (single-file HTML state prototype) and `UI.md` under `references/`; gates throwaway branch/commit creation. |
 | `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference and adds three-Agent delegation fallback. |
-| `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. |
+| `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. Follows upstream's method: read the session's primary sources (adapter paths for all three agents), check the repo's existing guardrails first, push mechanical rules into checks, and present candidates most severe first. Local addition: each candidate carries one recommended fix, and only the ones the user approves are applied, with backup and diff for rule-file edits. |
 | `tdd` | `skills/engineering/tdd` | engineering | model | Moves `tests.md` and `mocking.md` under `references/`; notes what each proposed seam catches and misses. |
 | `to-spec` | `skills/engineering/to-spec` | engineering | user | Routes setup to `$setup-engineering-methods`; confirms external tracker write targets. |
 | `to-tickets` | `skills/engineering/to-tickets` | engineering | user | Supports native sub-issue / blocking edges and local Markdown fallback; confirms external tracker batch writes. |
@@ -1999,18 +1999,24 @@ description: "Use only when explicitly asked to implement a whole spec across it
 
 # Implement Spec
 
-Implement a whole spec on one **integration branch**: walk the ready ticket
-**frontier** until every child ticket is merged into the integration branch,
-then close with `$code-review`.
+Implement a whole spec on one **integration branch**: keep working the ready
+ticket **frontier** until every child ticket is merged into the integration
+branch, then close with `$code-review`.
 
-The issue tracker should have been provided to you — run
-`$setup-engineering-methods` if `docs/agents/issue-tracker.md` is missing.
+You need the project's issue tracker for this. If `docs/agents/issue-tracker.md`
+is missing, run `$setup-engineering-methods` first.
+
+The tickets are not a list of steps but a **task graph** with blocking edges, so
+there is always a frontier of tickets ready to start. Keep messages to and from
+sub-agents short and pass **context pointers** (the spec, the tickets, research
+notes, earlier commits) instead of repeating what those already say.
 
 ## 1. Anchor on the integration branch
 
 Confirm you are on the integration branch for this spec (not the default branch,
-unless the user explicitly told you to work there). Note the branch name and its
-starting SHA as `<base-sha>` — `$code-review` will diff from here at the end.
+unless the user explicitly told you to work there); create it if it does not
+exist yet. Note the branch name and its starting SHA as `<base-sha>` —
+`$code-review` will diff from here at the end.
 
 Confirm git worktrees work in this repo (`git worktree list`) when using
 parallel sub-agents; if they don't, stop and fix that before dispatching
@@ -2026,60 +2032,89 @@ edges.
 The **frontier** is the set of open tickets whose blockers are all closed (or
 already merged into the integration branch).
 
-## 3. Work the frontier
+## 3. Explore once, if the tickets need it (optional)
 
-Loop until no open tickets remain:
+When several tickets need the same codebase reading or external documentation,
+run one **exploration sub-agent** first. It writes its findings as Markdown
+notes in a folder every later sub-agent can read but that is never committed:
+the project's draft area (for example `100_Todo/drafts/<spec>/research/`) when
+the project has one, otherwise a folder outside the repo. Implementers then get
+a pointer to those notes and spend their context on implementation.
+
+## 4. Work the frontier
+
+Keep going until no open tickets remain:
 
 1. **Compute the current frontier.** If open tickets remain but the frontier is
    empty, the blocking graph has a cycle or an external blocker — stop and
    report it to the user.
-2. **Spawn one implementer sub-agent per frontier ticket — in parallel** when
-   the active Agent and git worktrees support it, each in its own isolated
-   worktree branched off the current integration branch HEAD. Otherwise execute
-   one frontier ticket at a time serially on the integration branch. Give each
-   implementer:
-   - the ticket reference and the integration branch name;
-   - the instruction to invoke `$implement` on that ticket, commit its work to
-     its worktree branch when local commits are authorized for the integration
-     run, and **not** merge back or close the tracker issue itself;
-   - the instruction to report back its worktree branch, changed files, test
-     results, and any review findings.
-3. **Wait for the wave to finish**, then for each completed worktree branch
-   **one at a time**, run a **merger sub-agent** (or merge serially) on the
-   integration branch:
-   - merge the worktree branch into the integration branch; if it conflicts with
-     an earlier ticket in the same wave, resolve the conflict from both tickets'
-     intent and re-run the project's automated checks (typecheck, tests, lint);
+2. **Start one implementer sub-agent per frontier ticket**, in the background
+   and in parallel when the active Agent and git worktrees support it, each in
+   its own worktree branched off the current integration branch HEAD.
+   Otherwise execute one frontier ticket at a time serially on the integration
+   branch. Give each implementer:
+   - the ticket reference, the integration branch name and any research-note
+     pointer;
+   - the instruction to confirm its worktree starts from the integration branch
+     (and reset onto it if not), invoke `$implement` on the ticket (which drives
+     `$tdd`), and commit its work to its worktree branch when local commits are
+     authorized for this run;
+   - the instruction to merge the current integration branch tip into its own
+     branch and re-run the checks before reporting done, so conflicts are solved
+     where the ticket's context is, and **not** to merge back or close the
+     tracker issue itself;
+   - the instruction to report its worktree branch, changed files, test
+     results and any review findings.
+3. **Merge each finished branch as soon as it reports**, one at a time, with a
+   **merger sub-agent** (or serially yourself) on the integration branch:
+   - merge the worktree branch into the integration branch; if it still
+     conflicts with a ticket merged earlier, resolve the conflict from both
+     tickets' intent and re-run the project's automated checks (typecheck,
+     tests, lint);
    - remove the worktree and its temporary branch;
    - mark the ticket done on the configured tracker only when tracker updates
      were authorized for this run, so the next frontier calculation sees it.
+4. **Recompute the frontier after every merge** and start implementers for any
+   newly unblocked tickets right away instead of waiting for the rest of the
+   batch.
 
-## 4. Whole-spec review
+If the tracker closes work through pull requests, or the user asks for one, open
+a draft PR for the integration branch after the first merge (a branch with no
+commits ahead of the default branch cannot open one) — only when pushing and
+opening PRs are authorized for this run.
+
+## 5. Whole-spec review
 
 Once every ticket is merged into the integration branch and the working tree is
 clean, run `$code-review` against `<base-sha>..HEAD` with the spec itself as the
-Spec source. Address any findings on the integration branch and re-run checks
-until green.
+Spec source. Fix every finding on the integration branch in a single
+implementer pass and re-run checks until green.
+
+Then finish the way the tracker closes work: mark the draft PR ready for review
+if one exists; otherwise resolve each ticket (when tracker updates are
+authorized) and report the integration branch. Remove any implementer worktrees
+that are still left.
 
 Do not push the integration branch, open a PR, or merge into the default branch
 unless the user explicitly authorized that publication step.
 
 ## Agent execution notes
 
-- Shared steps: anchor `<base-sha>`, compute the unblocked ticket frontier,
-  implement and verify each slice, merge cleanly into the integration branch,
-  and run a final `$code-review` against `<base-sha>..HEAD`.
+- Shared steps: anchor `<base-sha>`, optionally explore once into shared notes,
+  work the frontier with implementers that merge the integration tip before
+  reporting, merge each finished branch immediately and recompute the frontier,
+  then run a final `$code-review` against `<base-sha>..HEAD`.
 - Codex adapter: use parallel collaboration agents in isolated `git worktree`
   checkouts when available.
-- Claude adapter: use native subagents with `git worktree` isolation when
-  available.
+- Claude adapter: use native background subagents with `git worktree`
+  isolation when available.
 - AntiGravity adapter: use native subagents with isolated worktrees or the
   serial fallback.
 - Fallback: work the frontier one ticket at a time serially on the integration
   branch without skipping `$implement` verification or the final `$code-review`.
 - Verification: all child tickets are accounted for, automated checks pass on
-  the integration branch, and the final two-axis `$code-review` against
-  `<base-sha>..HEAD` has been reported.
+  the integration branch, no implementer worktree is left behind, and the final
+  two-axis `$code-review` against `<base-sha>..HEAD` has been reported.
 AGENT_LAZYPACK_IMPLEMENT_SPEC_SKILL_MD_0E95F5A366
 
 # implement-spec/agents/openai.yaml
@@ -2870,61 +2905,107 @@ description: "Use only when explicitly asked to run a session retrospective on a
 
 # Retrospective
 
-Conduct a retrospective on the session to improve the coding agent's
-**environment**: the files, scripts, checks, and instructions that live in the
-project around the session. The user invokes `$retro` when something went badly,
-felt harder than it should, or took too many turns; they may pass their own take
-as arguments, or say nothing and let you diagnose.
+Run a retrospective on a session to improve the coding agent's
+**environment**: the files, scripts, checks and instructions around the work, so
+the next run goes better. The user invokes `$retro` when something went badly,
+felt harder than it should, or took too many turns; they may add their own
+take, or say nothing and let you diagnose.
 
-Load the `$writing-for-agents` skill first — its vocabulary (**environment**,
+A retro diagnoses and recommends. It does not change anything until the user
+picks which recommendations to apply (step 4), because its fixes land in rule
+files, checks and skills that every later session depends on.
+
+Load the `$writing-for-agents` skill first. Its vocabulary (**environment**,
 **cache**, **context load**, **information hierarchy**, **context pointer**,
-**no-op**, **sediment**) and rules govern every doc change this skill proposes.
+**no-op**, **sediment**) and rules govern every change this skill recommends.
 
-## 1. Review the session across these areas
+## 1. Read the session's own record
 
-Walk back through the session — and anything the user just flagged — looking for
-environment gaps in each area below. Skip areas where nothing went wrong.
+Default to the current session; use another one when the user names it. Work
+from primary sources, not memory: the session transcript, plus the repo's git
+log, `HANDOFF.md` and anything the user just flagged. Read transcripts in place
+and never move or edit them.
 
-- **Navigation & context pointers**: Did you grep blindly, open the wrong files,
-  or take several hops to find where something lives? Where would a pointer in
-  `AGENTS.md`, `GLOSSARY.md` (or `CONTEXT.md`), or a skill have sent you straight
-  there?
-- **Automated checks & guardrails**: Did a mistake survive until the user caught
-  it? Could a test, type constraint, lint rule, pre-commit hook, or verification
-  script catch that class of mistake automatically next time?
-- **Coding standards vs mechanical checks**: Did you violate an unwritten
-  convention (or a written one buried where you didn't read it)? Prefer encoding
-  it as a linter/type/test check first; only put it in `CODING_STANDARDS.md`
-  when a tool genuinely cannot check it.
-- **`AGENTS.md` (with `@AGENTS.md` in `CLAUDE.md`)**: What was missing that you
-  needed every session (commands, layout, non-obvious gotchas)? Equally: what's
-  in there that proved stale, redundant with the code, or only relevant to one
-  workflow (push down behind a pointer)?
-- **Tool & command economy**: Did you run slow, noisy, or repeated commands where
-  a package script, helper, or narrower invocation (`vitest related`, single-file
-  typecheck, fixture script) would have given a tighter loop?
-- **No-ops & wasted turns**: Did instructions in a skill or doc steer you into
-  ceremony that didn't help, or fail to stop a bad default? Apply the no-op and
-  sediment tests from `$writing-for-agents`.
-- **Information access**: Was a fact you needed locked outside the repo (tribal
-  knowledge, dashboard, external doc) when a short committed reference or ADR
-  would have answered it in-tree?
+- Claude adapter: `~/.claude/projects/<project folder>/*.jsonl`.
+- Codex adapter: `~/.codex/sessions/` and `~/.codex/archived_sessions/`.
+- AntiGravity adapter: `~/.gemini/antigravity/conversations/`; these may not be
+  plain text.
+- Fallback: when a transcript cannot be read, say so and reconstruct the session
+  from git history, `HANDOFF.md`, the project cockpit and the user's account.
 
-## 2. Grill the user on the candidate fixes
+## 2. Look for environment gaps
 
-If a finding has more than one reasonable fix, or you need the user's intent on
-how strict a rule/check should be, run `$grilling` on the candidate list —
-briefly, scoped to the retro findings. Don't ask about fixes whose shape is
-already obvious.
+Check each area below and skip the ones where nothing went wrong.
 
-## 3. Apply the approved changes
+- **Navigation and context pointers**: Did the agent search blindly, open the
+  wrong files, or take several hops to find something? Which pointer in
+  `AGENTS.md`, `GLOSSARY.md` or a skill would have sent it straight there? Use
+  when finding a piece of information took a long time.
+- **Automated checks and guardrails**: Did a mistake survive until the user
+  caught it? First read what the repo already runs (its lint/check/test scripts,
+  pre-commit hooks, CI workflow). When the right check is already there but
+  nothing calls it, or it quietly fails, report that; do not write a second one.
+  A repo where neither a hook nor CI ever runs lint, typecheck or tests has no
+  guardrail, and that absence is a finding in its own right.
+- **Coding standards versus mechanical checks**: Classify each missed rule. A
+  mechanical one (a forbidden function, how imports are written, where a file
+  may live, any fixed text pattern) gets a deterministic check in the repo's own linter, a hook or a CI
+  job, whichever is cheapest there. Only judgement calls (consistency across
+  files, matching the surrounding style) belong in `CODING_STANDARDS.md`. Use
+  when the review step failed to catch a mistake.
+- **`AGENTS.md` (with `CLAUDE.md` as the thin `@AGENTS.md` adapter)**: What did
+  every session need that was missing? What in it proved stale, duplicated the
+  code, or only matters to one workflow and should sit behind a pointer? Also
+  check the user's global rules file when it is large.
+- **Tool and command economy**: Were slow, noisy or repeated commands run where
+  a package script, helper or narrower invocation would have given a tighter
+  loop? Is some CLI or MCP tool unusually token-hungry?
+- **No-ops and wasted turns**: Did instructions in a skill or doc push the agent
+  into ceremony that changed nothing, or fail to stop a bad default? Apply the
+  no-op and sediment tests from `$writing-for-agents`.
+- **Information access**: Was a needed fact out of reach (a dashboard, server
+  logs, tribal knowledge, an external doc) when read-only access or a short
+  committed reference would have answered it?
 
-Implement the agreed environment improvements directly (doc edits, new lint
-rules, package scripts, pointers, pruning) after confirming any C-level rule
-edits with the user. Keep project `AGENTS.md` as the cross-Agent source of truth
-and `CLAUDE.md` as the thin `@AGENTS.md` adapter. Hold every doc edit to
-`$writing-for-agents` — if a fix can live in the environment (a check, a type, a
-script) instead of prose in the cache (`AGENTS.md`), put it in the environment.
+## 3. Present the candidates, most severe first
+
+For each candidate give: what happened, with a pointer to the evidence; the one
+change you recommend (the file and the edit, or the check and the command that
+adds it); why it stops the problem from recurring; and what it costs to keep.
+Recommend one fix per finding instead of listing options. If a finding
+genuinely has several reasonable fixes, or you need the user's intent on how
+strict a rule should be, run a short `$grilling` scoped to that finding only.
+
+Then stop and let the user choose which candidates to apply.
+
+## 4. Apply the approved changes
+
+Implement only the candidates the user approved. Edits to existing rule files
+(project `AGENTS.md`, the global rules file, a `SKILL.md`) follow the user's
+change rules: back the file up first and show the diff before writing. Keep the
+project `AGENTS.md` as the cross-Agent source of truth and `CLAUDE.md` as the
+thin `@AGENTS.md` adapter. When a fix can live in the environment (a check, a
+type, a script) instead of prose in the cache, put it in the environment.
+
+## Reference
+
+### Implementation versus review
+
+Work passes through two stages. The implementing agent carries the most context
+pressure: it explores, writes code and debugs. The reviewing agent receives a
+diff, so it needs little exploration and rarely writes code. Coding standards
+are therefore enforced at review, not loaded into the implementer.
+
+### Where each kind of fix belongs
+
+- `AGENTS.md` / `CLAUDE.md`: loaded into every session in the repo, so keep them
+  to **context pointers** and facts every session needs.
+- `CODING_STANDARDS.md`: read during review, not implementation. Add pointers to
+  a docs folder once it grows past about 1,000 lines.
+- Docs: reference files reached through pointers. Reuse an existing doc before
+  writing a new one.
+- Skills: for reference material an agent should discover by description, or
+  for commands the user invokes. Follow `$writing-for-agents`.
 AGENT_LAZYPACK_RETRO_SKILL_MD_0E95F5A366
 
 # retro/agents/openai.yaml

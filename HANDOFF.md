@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Repo：`main`，GitHub Private（2026-10-03 起）；GitHub Pages、Firebase Hosting、Netlify 都未啟用；Dependabot alerts 未開（API 回 `Vulnerability alerts are disabled.`）。
+- Repo：`main`，GitHub Private（2026-10-03 起）；GitHub Pages、Firebase Hosting、Netlify 都未啟用；Dependabot alerts 已於 2026-10-24 開啟（API 回 204）。
 - 全域 skills：101 個在 `codex_symlink/skills`，description 皆 ≤ 90 字元；Codex 實際清單 96 項、0 截斷；三 Agent 原生入口跟進 symlink。Engineering Methods 套件 27 個（上游 `5beb35b0`，manifest 已含退役清單與上游資料夾比對）。
 - LazyPack 59 項，內嵌 52 identical、knowledge 12 identical、0 version pin，Obsidian 懶人包鏡像 `diff -qr` 一致。2026-10-24 比對外部教材 repo 到最新：沒有新增 item，取用的 Cloudflare 官方 CLI `cf` 路線（Item 12／46）與上線後資安體檢、平台停運搬遷（Item 09 的 security-review-checklist 第 9～11 節）已改寫整合。
 - 2026-10-24 對這兩天 Codex／AntiGravity／Claude 的 commit 補做全新 Agent 唯讀驗收，並跑完三輪「修正→複驗」：中等以上問題全部修掉（Items 07／09／12／16／19／21／26／27／29／30／31／37／40／46／50／51／53／58／59、README），低嚴重度列在〈Next action〉。
@@ -42,14 +42,12 @@
 
 **全新 Agent 驗收後的低嚴重度待修（2026-10-24；中等以上 11 項已修並推送 `de9c8e7`／`31e4c52`／`7cf3eff`，以下 Arry 決定先列待辦）**：
 
-- [ ] Item 40／engineering-methods：`upstream-license.md` 的 baseline 還是舊的 `2ab95809`；integration-map 寫「Copyright (c) 2025」，上游 LICENSE 是 2026；`pr/references/CREDITS.md` 連結多一個空格（`github.com/ humanlayer/humanlayer`）；Item 40 開頭把 `implement-spec` 寫成「直接實作小規格」（實際負責整份 spec）、`wait-what` 寫成「假設稽核」（實際是白話重講上一則訊息）；「`deprecated/` 已移除」不準（上游仍有 `skills/deprecated/README.md`）；misc 說成 frozen reference material（上游原意是少用、不推廣）；Item 09 說 17 個 skill 的 description 都以「Use only when explicitly asked」開頭，`engineering-methods`、`grill-me` 不是。
-- [ ] 待 Arry 判斷（Item 40）：`retro` 從「只列建議」改成「確認後直接改」、`implement-spec` 拿掉探索 subagent 與「回報前合回 integration branch」，和「保留上游核心方法」的說法有落差；`writing-for-agents`、`to-questionnaire` 幾乎逐字照上游（MIT 允許），和「改寫才整合」的關係要不要寫明。
+- [ ] Item 40／engineering-methods：`upstream-license.md` 的 baseline 還是舊的 `2ab95809`；integration-map 寫「Copyright (c) 2025」，上游 LICENSE 是 2026；`pr/references/CREDITS.md` 連結多一個空格（`github.com/ humanlayer/humanlayer`）；「`deprecated/` 已移除」不準（上游仍有 `skills/deprecated/README.md`）；misc 說成 frozen reference material（上游原意是少用、不推廣）；Item 09 說 17 個 skill 的 description 都以「Use only when explicitly asked」開頭，`engineering-methods`、`grill-me` 不是。
 - [ ] Item 28 `netlify-deploy`：部署後補 rewrite 再部署時，也要先取得 `--prod` 確認；各 Agent 用哪個瀏覽器工具看 console 沒寫。
 - [ ] 小腳本：`check_youtube_runtime.py --out` 指到既有檔案會丟 traceback；`verify_python_tools.py --smoke` 預設資料夾每跑一次多一份；`apply_vocab.py` 會去掉檔尾換行；交接判讀用 `platform.node()`，macOS 主機名隨網路改變時可能誤報「不同裝置」；每週更新可考慮加「dry-run 跳過 CHECKS／`brew update`」的選項。
 - [ ] SOIL 系列：`deck_helpers.js:139` 播放提示用 muted 色，深色頁對比只有 2.72:1，和「helper 會拒絕低於 4.5:1」不符；`cut_clips.py` 在編碼完才檢查封面參數（失敗會留下半成品，重跑被防覆寫擋住）；`project_html.py` 遇到 U+2028 會安全停止、做不出靜音副本；Item 19／21 驗證段只檢查檔案存在、沒跑 validator；Item 43 沒提資訊圖版位與 Pillow；soil-html-deck 說可用 CDN，但預設 `single_file` 會判 CDN 為 INVALID，`portability` 可選值沒寫；`visual-prompt-kit` 引用的 `validate_high_density_knowledge_card_plan.py` 其實在 image-generator。
 - [ ] Items 27／30 仍寫「55 個 route」，validator 實際是 62。
 - [ ] 既有問題：`build_type3_html_v3_soil_skill.py` 把成品寫進 skill 自己的 scripts 資料夾且會覆寫；`remove_bg.py` 原地覆寫圖檔。
-- [ ] 決定要不要替 `codex_installation` 開 Dependabot alerts（目前回應 `Vulnerability alerts are disabled.`；repo 幾乎沒有套件相依，不急）。
 - [ ] 第二輪複驗留下的低嚴重度（中等以上已修並推送 `d641f1a`／`a93278e`／`a549b44`）：Item 31 與 `youtube-transcript-collector` 驗證段的 `python3 -m pip install --user PyYAML` 在 Homebrew Python 3.15 會被 EXTERNALLY-MANAGED 擋下，改成只檢查 `import yaml`、缺了才走共用工具包；Item 31 說升級 yt-dlp「照 Item 58」，但別人的電腦要先把 Item 34 安裝器加進 `EXTRA_INSTALLERS`，Item 58 沒寫；`--js-runtime none` 名稱易誤會（實際只是不加參數，yt-dlp 仍預設啟用 Deno），前檢選 Deno 時 `node_option` 也不是空的；`video-creation-automation/references/gotchas.md` 還提到需要 `--confirm-cloud` 的舊 ElevenLabs adapter（`voice-reply` 沒有這個旗標），Item 30 也還寫「ElevenLabs adapters」；Item 59 照文件跑 unittest 時，沒設 `PYTHONDONTWRITEBYTECODE` 的電腦可能把 `__pycache__` 寫進 skill 資料夾。
 - [ ] 第三輪複驗留下的低嚴重度（中等已修並推送 `64e4a97`／`bb53fde`）：
   - wizard：`.env` 裡的舊 secret 被搬到 secrets 資料夾後原行沒清、也沒警告；secret 檔尾端有換行時（例如別的工具存的），按 Enter 會被判成「不同值」而詢問覆寫；舊 bug 留下的 0 byte 檔會被當成不同值並產生空備份；`read -rs` 沒加 `IFS=`，前後空白會被去掉（以前就有）。
