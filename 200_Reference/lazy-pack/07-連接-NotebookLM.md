@@ -152,7 +152,7 @@ done
 - MCP 設定改完後，工具不一定立刻出現，通常要重載當前 Agent；共享 CLI 的 Cookie session 與各 Agent 的 MCP 載入狀態要分開驗證。
 - 不要假設 `nlm mcp` 一定能當 Codex MCP command；以 `command -v notebooklm-mcp` 或實際可執行檔為準。
 - 如果 NotebookLM 工具未載入，先檢查 `command` 是否是完整絕對路徑。
-- Google 帳號登入狀態會影響 NotebookLM 讀取；先跑 `nlm login --check`，失效時重跑 `nlm login`。無人值守的機器可用 `nlm auth refresh` 更新登入狀態。
+- Google 帳號登入狀態會影響 NotebookLM 讀取；先跑 `nlm login --check`，失效時照〈登入信任邊界與有限修復〉取得本人同意後，再執行一次可視的 `nlm login`。無人值守的機器可用 `nlm auth refresh` 更新登入狀態，失敗時同樣停下來回報，不反覆重登。
 - MCP 下載的檔案跑到 `~/Downloads/gemini-notebook`：代表該 Agent 的 adapter 沒設 `NOTEBOOKLM_DOWNLOAD_DIR`，補上後重載 Agent。
 - 登入逾時或網域不符：Google 把 NotebookLM 改名為 Gemini Notebook，登入可能轉到 `notebook.google.com`；舊版 CLI 會登入逾時，更新到最新版即可。
 - MCP 名稱：上游 0.13 起建議的伺服器名稱是 `gemini-notebook-mcp`，舊名 `notebooklm`、`notebooklm-mcp` 會被 `nlm setup` 標成 old name。舊名照常可用；要改名時三個 adapter 一起改，AntiGravity 若同時有 `{{GEMINI_HOME}}/antigravity/mcp_config.json`，兩份都要改，權限清單裡的 `mcp(notebooklm/...)` 也要跟著換成新名稱。

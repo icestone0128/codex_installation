@@ -128,7 +128,7 @@ metadata:
    預設路徑是 `~/.config/agent-tools/weekly-update.conf`，也可以用 `WEEKLY_UPDATE_CONFIG` 或 `--config` 指定。
 2. 依 `assets/weekly-update.example.conf` 裡的說明修改。設定檔會被 bash `source`，只放自己寫的內容。自己的安裝器要選「每次都抓最新版」的那種。
 3. 檢查設定有沒有讀對：`bash scripts/weekly_update_check.sh --print-config`。
-4. 先跑一次不安裝的：`bash scripts/weekly_update_check.sh --dry-run`，確認報告各區都合理。`--dry-run` 不安裝、不升級、不重啟 App，但不是完全唯讀：有啟用 Homebrew 時會先跑 `brew update`（更新 Homebrew 本身與 tap 資料），設定檔的 `CHECKS` 也會全部執行。檢查項目會呼叫外部服務時（例如做一次雲端 TTS 合成），dry-run 一樣會呼叫；設定 `CHECKS` 時要把這點講清楚，機密內容不要放進檢查。
+4. 先跑一次不安裝的：`bash scripts/weekly_update_check.sh --dry-run`，確認報告各區都合理。`--dry-run` 不安裝、不升級、不重啟 App，但不是完全唯讀：有啟用 Homebrew 時會先跑 `brew update`（更新 Homebrew 本身與 tap 資料），設定檔的 `CHECKS` 也會全部執行，`CHECK_CLAUDE_MCP=1` 時還會跑 `claude mcp list`（會啟動各 MCP 做連線檢查）。檢查項目會呼叫外部服務時（例如做一次雲端 TTS 合成），dry-run 一樣會呼叫；設定 `CHECKS` 時要把這點講清楚，機密內容不要放進檢查。
 5. 再正式安裝：`--apply`。
 6. 要每週自動跑，照 `references/scheduling.md` 設定排程。
 
@@ -329,7 +329,8 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh" 
 # a force kill) and reopened afterwards; an app that will not quit is skipped.
 #
 # Usage:
-#   weekly_update_check.sh [--dry-run]          report only, change nothing (default)
+#   weekly_update_check.sh [--dry-run]          report only: install, upgrade and restart nothing (default);
+#                                               still runs brew update, every CHECK and the Claude MCP check
 #   weekly_update_check.sh --apply              install updates
 #   weekly_update_check.sh --config FILE        use this config instead of the default
 #   weekly_update_check.sh --report-dir DIR     write reports here
@@ -360,7 +361,7 @@ while [ $# -gt 0 ]; do
       shift ;;
     --print-config) ACTION="print" ;;
     --init-config) ACTION="init" ;;
-    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"; exit 0 ;;
     *) printf 'Unknown argument: %s\n' "$1" >&2; exit 2 ;;
   esac
   shift

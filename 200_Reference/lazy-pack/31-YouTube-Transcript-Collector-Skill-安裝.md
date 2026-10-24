@@ -491,6 +491,9 @@ from urllib.parse import parse_qs, urlparse
 
 DEFAULT_LANG = "zh-TW"
 SCRIPT_DIR = Path(__file__).resolve().parent
+# yt-dlp exits 2 when it rejects the command line itself (for example an option
+# an old release does not know); problems with a video exit 1.
+USAGE_ERROR = 2
 
 
 def load_runtime_check():
@@ -500,7 +503,16 @@ def load_runtime_check():
     return module
 
 
-def yt_dlp_command(js_runtime="auto", *, module_available=None, which=shutil.which, runtimes=None):
+def supports_option(executable: str, option: str) -> bool:
+    try:
+        result = subprocess.run([executable, "--help"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return option in result.stdout + result.stderr
+
+
+def yt_dlp_command(js_runtime="auto", *, module_available=None, which=shutil.which, runtimes=None,
+                   supports=supports_option):
     """Run yt-dlp the way check_youtube_runtime.py checked it.
 
     Same interpreter (`-m yt_dlp`) so the EJS solver it reported is the one used,
@@ -525,6 +537,11 @@ def yt_dlp_command(js_runtime="auto", *, module_available=None, which=shutil.whi
         usable = [name for name, detail in runtimes.items() if detail.get("available") and detail.get("supported", False)]
         js_runtime = "deno" if "deno" in usable else ("node" if "node" in usable else "none")
     if js_runtime == "node":
+        if not module_available and not supports(cmd[0], "--js-runtimes"):
+            # An old standalone yt-dlp would reject the option and every row would fail.
+            print(f"warning: {cmd[0]} is too old for --js-runtimes, so YouTube challenges cannot use Node; "
+                  "run this script with the interpreter check_youtube_runtime.py checked", file=sys.stderr)
+            return cmd
         cmd += ["--js-runtimes", "node"]
     return cmd
 
@@ -760,6 +777,13 @@ def main() -> int:
         proc = run_yt_dlp(row, raw_dir, args.cookies, args.timeout, args.lang, args.player_client, command)
         returncode = proc.returncode
         output = proc.stdout + "\n" + proc.stderr
+        if returncode == USAGE_ERROR:
+            lines = output.strip().splitlines()
+            print(lines[-1] if lines else "yt-dlp rejected the command line")
+            print("yt-dlp rejected the command itself (exit 2). That is a setup problem, not this video, "
+                  "so 總表.md and status.json were left unchanged. Run with the interpreter "
+                  "check_youtube_runtime.py checked, e.g. python-tools-python.")
+            return USAGE_ERROR
 
     candidates = sorted(raw_dir.glob(f"{base}.{args.lang}.vtt"))
     if returncode == 0 and candidates:
@@ -814,8 +838,10 @@ chmod +x "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/tests/test_fetch_command.py")"
 cat > "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/tests/test_fetch_command.py" <<'AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_SCRIPTS_TESTS_TEST_FETCH_COMMAND_PY_7E28CB4F41'
 import importlib.util
+import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 MODULE = Path(__file__).resolve().parents[1] / "fetch_zh_tw_subtitles.py"
@@ -842,8 +868,41 @@ class FetchCommandTests(unittest.TestCase):
         self.assertNotIn("--js-runtimes", cmd)
 
     def test_falls_back_to_path_when_interpreter_lacks_module(self):
-        cmd = FETCH.yt_dlp_command("node", module_available=False, which=lambda name: "/opt/bin/yt-dlp")
+        cmd = FETCH.yt_dlp_command("node", module_available=False, which=lambda name: "/opt/bin/yt-dlp",
+                                   supports=lambda executable, option: True)
         self.assertEqual(cmd, ["/opt/bin/yt-dlp", "--js-runtimes", "node"])
+
+    def test_old_path_yt_dlp_gets_no_unknown_option(self):
+        cmd = FETCH.yt_dlp_command("node", module_available=False, which=lambda name: "/opt/bin/yt-dlp",
+                                   supports=lambda executable, option: False)
+        self.assertEqual(cmd, ["/opt/bin/yt-dlp"])
+
+    def test_rejected_command_line_leaves_table_and_status_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake = root / "yt-dlp"
+            fake.write_text("#!/bin/sh\necho 'yt-dlp: error: no such option: --js-runtimes' >&2\nexit 2\n")
+            fake.chmod(0o755)
+            table = root / "總表.md"
+            table.write_text(
+                "| # | 分類 | 影片標題 | YouTube URL | 字幕 MD | 字幕狀態 |\n"
+                "|---:|---|---|---|---|---|\n"
+                "| 1 | 測試 | 測試影片 | https://www.youtube.com/watch?v=abc123 |  | 待下載 |\n",
+                encoding="utf-8",
+            )
+            before = table.read_text(encoding="utf-8")
+            original_command, original_argv = FETCH.yt_dlp_command, sys.argv
+            FETCH.yt_dlp_command = lambda js_runtime: [str(fake)]
+            sys.argv = ["fetch", "--table", str(table), "--index", "1", "--sleep-after", "0"]
+            try:
+                code = FETCH.main()
+            finally:
+                FETCH.yt_dlp_command, sys.argv = original_command, original_argv
+            self.assertEqual(code, FETCH.USAGE_ERROR)
+            self.assertEqual(table.read_text(encoding="utf-8"), before)
+            status = root / "status.json"
+            if status.exists():
+                self.assertEqual(json.loads(status.read_text(encoding="utf-8")).get("failures", {}), {})
 
     def test_missing_everywhere_stops(self):
         with self.assertRaises(SystemExit):
