@@ -2115,7 +2115,7 @@ Agent execution notes:
 - Claude adapter: `~/.claude/settings.json`, event `UserPromptSubmit`, same output shape. Sessions started after the install pick it up.
 - AntiGravity adapter: `~/.gemini/config/hooks.json` (the global customization root, next to `skills/` and `mcp_config.json`), named hook `agent-context` on `PreInvocation`, output `injectSteps[].ephemeralMessage`. `PreInvocation` fires before every model call, and an ephemeral message is dropped after the turn, so repeated calls do not pile up. Restart AntiGravity after installing.
 - Fallback: where hooks are unavailable, the agent runs `date` and reads the machine name itself whenever time or device matters.
-- Verification: in a new session, ask the agent to quote the line that starts with 「目前裝置：」 word for word.
+- Verification: in a new session, ask the agent to quote the line that starts with 「目前裝置：」 word for word. The line goes into the model's context only; the message shown in the chat stays exactly as typed, so not seeing the line on screen is expected and is not a failed install. The line is short and fresh time matters, so it is injected on every turn with no cooldown.
 - Windows: the installer writes `py -3 "%USERPROFILE%\…"`; this branch has not been run on Windows yet.
 
 ## 2. Remaining quota across agents (macOS)

@@ -145,6 +145,13 @@ npx wrangler --version
 
 選這條後，下文所有 `wrangler` 指令都改成 `npx wrangler`。不要同時用全域與專案版而沒有記錄實際執行的來源。
 
+### 與 Cloudflare 官方新 CLI `cf` 的關係（2026-10-24 補充）
+
+Cloudflare 另外推出了給 AI Agent 用的官方 CLI `cf`（open beta，之後會接手 Wrangler）。本 Item 的 D1 專案與既有授權**繼續用 Wrangler**，不需要改裝：
+
+- 專案裡已有 `wrangler.toml`／`wrangler.json`／`wrangler.jsonc` 時，不要讓 Agent 直接跑 `cf deploy`。`cf` 只在有人回答提示時才轉換這類專案；Agent 的執行沒有互動，不會轉換，部署結果可能和 Wrangler 設定描述的不一樣。要改用 `cf`，先取得同意、在分支上跑 `cf migrate` 並檢查差異。
+- 新的靜態網站或小型 Workers 專案要用 `cf` 時，照 Item 12 內嵌的 `tool-integration-workflow` 路線清單〈Cloudflare through `cf`〉：先比對 Node 版本、`cf auth login` 登入、每次部署先跑 `cf deploy --dry-run`。
+
 ## 四、Wrangler OAuth 讀寫授權
 
 ### 1. 先檢查既有授權
