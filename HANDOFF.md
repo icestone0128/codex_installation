@@ -39,6 +39,17 @@
 - [ ] 4. `python3 "$D" local score_fake <run_id>`：判定全部符合預期答案才算過。
 - [ ] 5. `python3 "$D" bridge stop`，再 `bridge check` 回報剩餘單元與實際用量；結果寫回 Item 54〈作者電腦的安裝結果〉並重新同步 LazyPack。
 
+**全新 Agent 驗收後的低嚴重度待修（2026-10-24；中等以上 11 項已修並推送 `de9c8e7`／`31e4c52`／`7cf3eff`，以下 Arry 決定先列待辦）**：
+
+- [ ] Item 40／engineering-methods：`upstream-license.md` 的 baseline 還是舊的 `2ab95809`；integration-map 寫「Copyright (c) 2025」，上游 LICENSE 是 2026；`pr/references/CREDITS.md` 連結多一個空格（`github.com/ humanlayer/humanlayer`）；Item 40 開頭把 `implement-spec` 寫成「直接實作小規格」（實際負責整份 spec）、`wait-what` 寫成「假設稽核」（實際是白話重講上一則訊息）；「`deprecated/` 已移除」不準（上游仍有 `skills/deprecated/README.md`）；misc 說成 frozen reference material（上游原意是少用、不推廣）；Item 09 說 17 個 skill 的 description 都以「Use only when explicitly asked」開頭，`engineering-methods`、`grill-me` 不是。
+- [ ] 待 Arry 判斷（Item 40）：`retro` 從「只列建議」改成「確認後直接改」、`implement-spec` 拿掉探索 subagent 與「回報前合回 integration branch」，和「保留上游核心方法」的說法有落差；`writing-for-agents`、`to-questionnaire` 幾乎逐字照上游（MIT 允許），和「改寫才整合」的關係要不要寫明。
+- [ ] Item 28 `netlify-deploy`：部署後補 rewrite 再部署時，也要先取得 `--prod` 確認；各 Agent 用哪個瀏覽器工具看 console 沒寫。
+- [ ] 小腳本：`check_youtube_runtime.py --out` 指到既有檔案會丟 traceback；`verify_python_tools.py --smoke` 預設資料夾每跑一次多一份；`apply_vocab.py` 會去掉檔尾換行；交接判讀用 `platform.node()`，macOS 主機名隨網路改變時可能誤報「不同裝置」；每週更新可考慮加「dry-run 跳過 CHECKS／`brew update`」的選項。
+- [ ] SOIL 系列：`deck_helpers.js:139` 播放提示用 muted 色，深色頁對比只有 2.72:1，和「helper 會拒絕低於 4.5:1」不符；`cut_clips.py` 在編碼完才檢查封面參數（失敗會留下半成品，重跑被防覆寫擋住）；`project_html.py` 遇到 U+2028 會安全停止、做不出靜音副本；Item 19／21 驗證段只檢查檔案存在、沒跑 validator；Item 43 沒提資訊圖版位與 Pillow；soil-html-deck 說可用 CDN，但預設 `single_file` 會判 CDN 為 INVALID，`portability` 可選值沒寫；`visual-prompt-kit` 引用的 `validate_high_density_knowledge_card_plan.py` 其實在 image-generator。
+- [ ] Items 27／30 仍寫「55 個 route」，validator 實際是 62。
+- [ ] 既有問題：`build_type3_html_v3_soil_skill.py` 把成品寫進 skill 自己的 scripts 資料夾且會覆寫；`remove_bg.py` 原地覆寫圖檔。
+- [ ] 決定要不要替 `codex_installation` 開 Dependabot alerts（目前回應 `Vulnerability alerts are disabled.`；repo 幾乎沒有套件相依，不急）。
+
 其餘沒有立即待辦。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
 ## Blockers
