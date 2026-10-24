@@ -177,7 +177,7 @@
 - **`hyperframes snapshot` 會上傳畫面**：設了 `GEMINI_API_KEY` 時預設送去 Gemini 分析。一律用 `preview_frames.py` 或 `sheet.py`。
 - **`tl.set(..., 0)` 不會生效**：B 模式第 0 格因此空白；A 模式官方字幕把第一句的高亮排在 0 秒，整句都沒亮。`voice_meta.py` 把第一個子句挪到 0.05 秒。
 - **字幕要先建好再組裝**、**`theme.py` 之後要重跑轉場與媒體擺放**：順序寫在 skill 的 `references/explainer-workflow.md`。
-- **voice-reply 的 Edge 路線回 403**：它自己環境裡的 edge-tts 太舊，整組落到 `say`；升級後恢復。`narrate_lines.py` 會記錄每句實際引擎，並讓男聲路線的 `say` 也用男聲。
+- **voice-reply 的 Edge 路線回 403**：它自己環境裡的 edge-tts 太舊，整組落到 `say`；升級後恢復。`narrate_lines.py` 會記錄每句實際引擎，並讓男聲路線的 `say` 也用男聲。（當時紀錄；現行路由男聲不再退到 `say`，改用 Apple Chenghan，失敗就停止。）
 - **Chrome 啟動逾時**：8 GB 的電腦同時跑兩個渲染會發生，一次只跑一個。
 - **HyperFrames 不能只算一段**：B 模式試片用 `make_pilot.py`，算完刪掉暫存檔。
 - **唱歌的聽寫錯字多、會整段漏掉**：B 模式固定再跑一次本機整首聽寫，時間表只取聽寫的時間，字一律用原稿。

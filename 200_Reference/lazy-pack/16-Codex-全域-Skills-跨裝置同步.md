@@ -1779,8 +1779,9 @@ This reference adapts AI agent global-setting guides into the `cross-device-sync
 - Spoken script should be 100-250 Chinese characters when possible.
 - Prefer conclusion and next action; keep details in text.
 - Ask for female or male before TTS unless the request already specifies it; do not synthesize while gender is unknown.
-- Female route: ElevenLabs Anna Su, then Edge-TTS HsiaoChen, then macOS `say`.
-- Male route: skip ElevenLabs, then Edge-TTS YunJhe, then macOS `say`.
+- Female route: ElevenLabs Anna Su, then Edge-TTS HsiaoChen, then the Apple neural voice Shufen, then macOS `say` (Meijia).
+- Male route: skip ElevenLabs, then Edge-TTS YunJhe, then the Apple neural voice Chenghan, then stop with an error; the male route never falls back to `say`.
+- Confidential text: `voice-reply --engine say --voice-gender female|male` (on-device voices of that gender only).
 - Traditional Chinese female profile: `zh-TW-HsiaoChenNeural`.
 - Traditional Chinese male profile: `zh-TW-YunJheNeural`.
 - Edge-TTS is a cloud TTS service. Do not use it for sensitive text unless the user accepts that boundary.

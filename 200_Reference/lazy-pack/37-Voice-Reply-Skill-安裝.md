@@ -60,7 +60,7 @@ Breeze Blue 不放進一般男聲／女聲的自動路線：Free 方案註冊時
 - `ffplay` 或 `mpv`，用於 Edge-TTS 串流播放；若沒有，仍可用整檔模式或本機聲音。
 - 本機神經語音：中文（台灣）的「聲音1」（男，Chenghan）與「聲音2」（女，Shufen），在系統設定的輔助使用語音裡下載。沒裝「聲音1」時，男聲路線在雲端失敗後會停下來報錯。`say` 叫不到這兩個聲音（會默默改用預設聲音），所以 voice-reply 用 `osascript` 合成；實測合成時語音與 Siri 相關程序沒有任何網路連線。
 - 網路連線；ElevenLabs、Breeze Blue 與 Edge-TTS 都是雲端服務。
-- ElevenLabs key 存在 `{{CODEX_HOME}}/secrets/elevenlabs_api_key`；敏感內容請改用 `--engine say`（只用本機聲音，不上傳）。
+- ElevenLabs key 存在 `{{CODEX_HOME}}/secrets/elevenlabs_api_key`；敏感內容請改用 `--engine say --voice-gender female|male`（只用該性別的本機聲音，不上傳；不帶性別會變成女聲 Meijia）。
 - 選用：Breeze Blue key（https://breezeblue.ai/app/developer/api-keys 建立）存在 `{{CODEX_HOME}}/secrets/breeze_api_key`，權限 600。沒有 key 時 Breeze 路線自動改走 Edge-TTS。
 - 選用：Fish Audio API key 存在 `{{CODEX_HOME}}/secrets/fish_audio_api_key`，權限 600。API 額度要另外儲值，網頁版每月送的額度 API 不能用。沒有 key 或額度時，`--engine drama3` 改走 Edge-TTS。
 - 選用：自架 Drama 3 伺服器要另一台 NVIDIA 主機（Linux 或 WSL2），Mac 跑不動；見下方〈Fish Audio Drama 3 設定〉第 3 節。
@@ -294,7 +294,7 @@ voice-reply --engine drama3 --drama3-backend local --voice-gender female "本機
 - 自架 Drama 3 伺服器只有在同一台電腦（`127.0.0.1`）時文字才不離開；失敗時只退回本機聲音，不碰任何雲端引擎。
 - Breeze Blue 私人克隆聲音是真人的聲音：只唸本人會說的內容，不用於冒充或對外誤導。
 - macOS `say` 是離線備援，不上傳文字，但自然度較低。
-- 不要用本技能唸出 API key、token、密碼、個資或敏感私密內容；敏感文字如需語音，請明確指定 `--engine say`。
+- 不要用本技能唸出 API key、token、密碼、個資或敏感私密內容；敏感文字如需語音，請明確指定 `--engine say --voice-gender female|male`。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
 

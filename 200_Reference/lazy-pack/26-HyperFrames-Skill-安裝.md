@@ -39,8 +39,10 @@
   MacWhisper；whisper.cpp 只供明確快速預覽，SenseVoice 只供補充分析。
 - HyperFrames 需要旁白時，不使用上游 Kokoro／`npx hyperframes tts`。
   先確認女聲或男聲，再交給 Item 37 `voice-reply`：女聲 Anna Su →
-  HsiaoChen → macOS `say`；男聲跳過 ElevenLabs，使用 YunJhe → macOS
-  `say`。
+  HsiaoChen → Apple 神經語音 Shufen → macOS `say`（Meijia）；男聲跳過
+  ElevenLabs，使用 YunJhe → Apple 神經語音 Chenghan → 停止報錯，不退到
+  `say`。機密文字用 `voice-reply --engine say --voice-gender female|male`。
+  （2026-10-24 依現行聲音路由更正）
 - 上游 `transcribe` 命令只用來匯入共用路由已產生的 Groq JSON 或 SRT，
   不作為 Arry 的預設 STT 引擎。
 
@@ -40941,7 +40943,7 @@ window.addEventListener("hf-seek", (e) => {
 - Ask for female or male before TTS unless the request already specifies it.
 - Female: ElevenLabs Anna Su → Edge-TTS `zh-TW-HsiaoChenNeural` → Apple neural Shufen → macOS `say` (Meijia)
 - Male: skip ElevenLabs → Edge-TTS `zh-TW-YunJheNeural` → Apple neural Chenghan → stop with an error
-- Final offline fallback: macOS `say`, voice `Meijia`
+- Final offline fallback (female route only): macOS `say`, voice `Meijia`; the male route stops instead
 - Output: MP3 by default; FFmpeg converts to another requested extension
 - Sensitive content: use `voice-reply --engine say --voice-gender female|male`
 
@@ -42542,7 +42544,8 @@ engine actually used. Record that mode:
 
 - `elevenlabs-file`
 - `edge-file`
-- `say`
+- `macos-neural` (Apple Shufen or Chenghan)
+- `say` (female route only; the male route stops instead)
 
 If narration must remain offline:
 

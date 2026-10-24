@@ -42,7 +42,7 @@
 
 2026-10-18 更新（六）：[[51-Code-Animation-Video-Skill-安裝]] 與 skill 的 `references/narration.md` 補上〈進階〉：Windows＋NVIDIA 電腦要用 Breeze TTS 2 配旁白時，照 [[50-Local-AI-Short-Film-Skill-安裝]] 的本機安裝；它是非商用授權，成片不能營利，預設旁白仍走 `voice-reply`。
 
-2026-10-18 更新（五）：[[37-Voice-Reply-Skill-安裝]] 修三個實測問題。男聲路線的 macOS `say` 備援改用第一個已安裝的台灣男聲（Eddy、Reed、Rocko、Grandpa，以完整名稱指定），都沒有才用 Meijia 並警告，不再男聲變女聲；`--out` 在每條路線都只存檔、不播放（原本 Edge 整檔路線仍會播出來）；Edge 失敗時回報 edge-tts 版本，遇到 HTTP 403 另附升級指令。文件新增〈定期更新〉：voice-reply 的獨立 venv 不會被 Homebrew、npm、uv 更新，過舊的 edge-tts 會被微軟擋下而默默改用 `say`，建議每週重跑安裝器（例如加進 [[58-Weekly-Update-Check-Skill-安裝]] 的 `EXTRA_INSTALLERS`，排在 Item 34 前面）。
+2026-10-18 更新（五）：[[37-Voice-Reply-Skill-安裝]] 修三個實測問題。男聲路線的 macOS `say` 備援改用第一個已安裝的台灣男聲（Eddy、Reed、Rocko、Grandpa，以完整名稱指定），都沒有才用 Meijia 並警告，不再男聲變女聲；`--out` 在每條路線都只存檔、不播放（原本 Edge 整檔路線仍會播出來）；Edge 失敗時回報 edge-tts 版本，遇到 HTTP 403 另附升級指令。文件新增〈定期更新〉：voice-reply 的獨立 venv 不會被 Homebrew、npm、uv 更新，過舊的 edge-tts 會被微軟擋下而默默改用 `say`，建議每週重跑安裝器（例如加進 [[58-Weekly-Update-Check-Skill-安裝]] 的 `EXTRA_INSTALLERS`，排在 Item 34 前面）。（此段為當時紀錄，男聲的 `say` 備援已由 2026-10-19 定案的聲音路由取代：男聲在 Apple Chenghan 之後停止，不退到 `say`。）
 
 2026-10-18 更新（四）：共用 `video-tool-evaluation` 新增 `asset-wikimedia-commons` route（61 → 62）：Wikimedia Commons 的自由授權照片，由 [[51-Code-Animation-Video-Skill-安裝]] 的 `find_images.py` 取得，只收公有領域、CC0、CC BY、CC BY-SA；作者、授權、來源寫進 `CREDITS.md` 並放上畫面，CC BY-SA 照片裁切或套色後仍是 CC BY-SA。之前這類照片只能在 `TOOL_EVALUATION.md` 多寫一列給人看，驗證腳本不會檢查；現在每支新影片都要評估這一列。`code-animation-video` 解說片流程的工具評估表同步改用正式 route，Items 26、27、29、30、50、51、53 的內嵌一併重建。
 
@@ -262,7 +262,7 @@
 34：Python teaching file tools global runtime；不是 skill，安裝 Word / Excel / PPT / PDF / OCR / 圖表 / 影音輔助 Python 套件，建立跨專案 wrapper，並在 macOS/Homebrew 上安裝 Tesseract、Ghostscript、Poppler、ffmpeg 等系統工具；技能 runtime 仍各自放在 `{{CODEX_HOME}}/<skill-name>`
 35：Taigi Teaching Agent；不是 skill，安裝 `mathruffian-dot/taigi-teaching-agent` 臺語教材產生器、Python 3.12 專用 venv 與 `taigi-teaching-agent` wrapper
 36：voice-input-normalization；語音輸入文字正規化跨 Agent 安裝，包含 Codex / Claude Code / AntiGravity-Gemini / OpenCode 的 dry-run、apply、remove、備份與 idempotent upsert；跨 Agent 全域設定規範已併入 Item 16 `cross-device-sync`
-37：voice-reply；三 Agent 共用的 macOS 語音回覆 skill，優先 ElevenLabs，無法使用時自動切換 Edge-TTS，最後使用 macOS `say` 離線備援；Breeze Blue 公開聲音只在指定 `--engine breeze` 時使用；經本人同意的克隆聲音用 `--breeze-profile` 指定，先走 Breeze 雲端克隆、不足時改走本機 VoxCPM2；本機 runtime 沿用 `{{CODEX_HOME}}/voice-reply/.venv` 與 `{{CODEX_HOME}}/python-tools/bin`，但三個 Agent 都呼叫同一 wrapper
+37：voice-reply；三 Agent 共用的 macOS 語音回覆 skill，優先 ElevenLabs，無法使用時自動切換 Edge-TTS，女聲最後退到 macOS `say` 離線備援、男聲在 Apple Chenghan 之後停止；Breeze Blue 公開聲音只在指定 `--engine breeze` 時使用；經本人同意的克隆聲音用 `--breeze-profile` 指定，先走 Breeze 雲端克隆、不足時改走本機 VoxCPM2；本機 runtime 沿用 `{{CODEX_HOME}}/voice-reply/.venv` 與 `{{CODEX_HOME}}/python-tools/bin`，但三個 Agent 都呼叫同一 wrapper
 38：yaml-image-deck；通用 YAML-controlled image-first deck，不限定 SOIL；用固定視覺語法、受控版型、黃金樣張與逐頁 YAML 內容產生 NotebookLM-style 圖片式簡報
 39：Coach Skill；Arry 私人來源橋接型安裝群組，驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`；需要私人 `{{SYNC_ROOT}}`，公開 Item 不含四套私人 corpus
 40：Engineering Methods Skill Suite；完整內嵌 `engineering-methods`、`grill-me` 與其他 25 個穩定工程／生產力 skills（共 27 個），追蹤 `mattpocock/skills` 全部 38 項來源，提供只讀更新檢查、跨 Agent adapters 與隔離驗證器
@@ -355,7 +355,7 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 32 | Python teaching file tools runtime | [[34-Python-Tools-全域工具包安裝]] | 可直接安裝；每台電腦建立 `{{CODEX_HOME}}/python-tools`，透過 Item 16 中立 bridge 供 Codex／Claude／AntiGravity 與所有專案共用 Word／Excel／PPT／PDF／OCR／圖表／影音輔助 Python 套件和 wrapper；內含完整 wrapper 來源矩陣，額外功能由 Items 12／18／32／33／35／37 補齊；macOS/Homebrew 會安裝 Tesseract、Ghostscript、Poppler、ffmpeg，LibreOffice 可用 `INSTALL_OFFICE_TOOLS=1` 按需安裝 |
 | 33 | Taigi Teaching Agent | [[35-Taigi-Teaching-Agent-安裝]] | 可直接安裝；建立 `{{CODEX_HOME}}/python-tools/taigi-teaching-agent`、專用 Python 3.12 venv 與 `taigi-teaching-agent` wrapper，用於臺羅標音、臺語 TTS、教材檢核與範例教材生成 |
 | 34 | Voice Input Normalization | [[36-Voice-Input-Normalization]] | 可直接安裝；包含 `voice-input-normalization`，提供 Codex / Claude Code / AntiGravity-Gemini / OpenCode 的 dry-run、apply、remove、備份與 idempotent upsert；跨 Agent 全域設定規範歸 Item 16 `cross-device-sync` |
-| 35 | Voice Reply | [[37-Voice-Reply-Skill-安裝]] | 可直接安裝；三 Agent 共用 macOS 語音回覆 wrapper，優先 ElevenLabs，無法使用時自動切換 Edge-TTS，最後 macOS `say` 離線備援 |
+| 35 | Voice Reply | [[37-Voice-Reply-Skill-安裝]] | 可直接安裝；三 Agent 共用 macOS 語音回覆 wrapper，優先 ElevenLabs，無法使用時自動切換 Edge-TTS，再用 Apple 神經語音；女聲最後退到 macOS `say`，男聲不退到 `say` |
 | 36 | Coach Skill | [[39-Coach-Skill-安裝]] | Arry 私人來源橋接；先同步私人 `{{SYNC_ROOT}}`，再一次驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`，不從 public repo 下載私人 corpus |
 | 37 | Engineering Methods Skill Suite | [[40-Engineering-Methods-Skill-Suite-安裝]] | 可直接安裝；27 個穩定工程／生產力 skills、跨 Agent adapters、完整上游 manifest 與只讀更新檢查；`grill-me` 是套件成員，`engineering-methods` 是統一路由 |
 | 38 | `clasp-setup` | [[41-Clasp-Apps-Script-Skill-安裝]] | 可直接安裝；clasp v3 CLI-first，支援 Apps Script 既有／新專案、原始碼同步、push 閘門、deployment 與 API 返回 Web App URL；MCP 僅為明確要求才評估的實驗路線 |
