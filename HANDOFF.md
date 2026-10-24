@@ -16,7 +16,7 @@
 
 **待辦**
 
-- YouTube 預檢發現共用 runtime 缺 `yt-dlp-ejs`，已有 Node 可選；未下載、登入或索取 Cookie。已修改未來安裝依賴與前檢，需實際下載時再按既有更新流程修復，不能把前檢成功當下載可用。
+- 每週更新入口有既有的中文緊連 shell 變數插值錯誤，會讓報告以 unbound variable 結束；本次只補 EJS，未擴大修正更新引擎。
 - 成果報告草稿 `100_Todo/drafts/reports/2026-10-17_外部教材整合成果.html` 依 repo 慣例留在草稿區、不 commit；要保存再移到 `100_Todo/archive/`。
 
 **Colab 運算單元規則（Arry 2026-10-11 決定。2026-10-24 01:2x（推算的 24 日當天）查餘額仍是 0 單元；「每月 24 日發放」只是從方案加入日 2025-09-24 推算，實際扣款日沒確認，而且 Colab 權益可能還沒推送到帳號）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
@@ -52,8 +52,8 @@
 
 ## Last verified
 
+2026-10-24 08:20 CST，Codex，device=Arrys-MacBook-Air.local；依本人授權只補共用 Python runtime 的 yt-dlp-ejs，安裝前後套件盤點確認其他套件完全沒變，與既有 yt-dlp 相容。前檢 ready-for-trial；使用既有 Node、停用 Cookie／外部元件下載，公開影片格式查詢 exit 0。沒有下載影片或字幕、沒有改 yt-dlp 全域設定；Node 仍需以 --js-runtimes node 明確啟用。更新入口的報告錯誤另記待修，不能誤判成補裝失敗。證據見 `100_Todo/archive/verification/20261024-yt-dlp-ejs-補裝驗收.md`。
+
 2026-10-24 08:08 CST，Codex，device=Arrys-MacBook-Air.local；15 個技能的 quick_validate／Claude envelope／三 Agent 相容性稽核通過；72 個定向 Python 測試、Node helper、Chrome 起手式測試通過。獨立複驗 44＋9 項全過，兩個額外發現的參數繞過／人工校詞覆蓋問題已修正並重跑。LazyPack 52 identical、knowledge 12 identical、0 version pin；兩個 Obsidian 鏡像 diff 通過；chezmoi clean、add not needed、UNARCHIVED=0。實際合成剪片、讀本、PPTX 內嵌與中文字型預覽、四類文件生成回讀通過。雲端生成、真實 STT／TTS／H3、Windows、PPT 點播與真手機未測；本輪沒有花額度、安裝模型、擴權或發布網站。
 
 2026-10-24 01:30 CST，Claude（Opus 5.5）收工：三個上游 repo HEAD 與登錄 commit 相同；Item 51 內嵌 55＋5 identical，空資料夾實裝無缺檔；HyperFrames 官方腳本快取由 `834e90a` 對齊到 `207c8a4`，與空快取新安裝 `diff -rq` 相同、`node --test` 59/59；LazyPack 52 identical、knowledge 12 identical、0 version pin；懶人包與 Arry 助手鏡像一致；Codex 清單 nothing to change（95 項、0 截斷）；chezmoi checkpoint clean；`MEMORY.md` ≈ 1,785 tokens、clean；T2 索引 97 則；Colab 餘額 0。
-
-2026-10-23 22:49 CST，Codex：Item 29／50 已依兩個上游差異更新；skill quick_validate、Claude package validate、Python compile、定向行為測試與來源比對通過，三 Agent compatibility findings=0。LazyPack 52 identical／0 drift、knowledge 12 identical、version pin 0；Obsidian 兩個鏡像 `diff -qr` 通過。Codex skills 95 項／0 截斷；chezmoi clean、add not needed、`PRUNED=0`、`UNARCHIVED=0`。未更新本機 Colab clone；七個缺少上游基線的 repo 留待下一輪盤點。Git：4 個本次修改檔未 staged；12 個既有 drafts 目錄未動；未 commit／push。
