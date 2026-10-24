@@ -941,7 +941,7 @@ When more detail is needed:
 - Read `references/global-settings-spec.md` before converting a cross-agent global settings guide, voice reply rule, speech-input assumption, or dotfiles/chezmoi AI config policy into this setup.
 - Read `references/source-adaptation.md` when you need to understand how external assistant setup material was converted into shared packages and native adapters.
 - Read `references/agent-execution-compatibility.md` before adding or reviewing an Agent-specific connector, plugin, MCP, image tool, sandbox, model, or script branch.
-- Read `references/shared-agent-helpers.md` when the user wants the device-and-time hook (`scripts/agent-context-hook.py`), a quota monitor across the three agents, or to steer an agent from a phone.
+- Read `references/shared-agent-helpers.md` when the user wants the device-and-time hook (`scripts/agent-context-hook.py`), a quota monitor across the three agents, to steer an agent from a phone, or to set up a scheduled run in any of the three agents.
 - Run `python3 scripts/audit-agent-compatibility.py --root <path> [...]` to catch exclusionary or single-agent-default wording before syncing LazyPack and Obsidian mirrors.
 - Run `scripts/bootstrap-agent-sync.sh --help` before a real first-install/bootstrap execution. Always audit with `--dry-run` before `--apply`.
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_SKILL_MD_0E95F5A366
@@ -2095,9 +2095,9 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/references/shared-ag
 cat > "{{SYNC_ROOT}}/skills/cross-device-sync/references/shared-agent-helpers.md" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_SHARED_AGENT_HELPERS_MD_3959F9AF6C'
 # Shared Agent Helpers
 
-Three optional helpers for running Codex, Claude and AntiGravity side by side. The sync workflow does not depend on any of them; install the ones the user asks for.
+Four optional helpers for running Codex, Claude and AntiGravity side by side. The sync workflow does not depend on any of them; install the ones the user asks for.
 
-Formats below were checked on 2026-10-17 against Claude Code 2.1.287, Codex CLI 0.162.1 with the Codex hooks documentation, the hooks documentation bundled in AntiGravity's language server, OpenUsage 0.7.12 and the ChatGPT remote-connections documentation. Re-check before relying on a detail after an app update.
+Formats below were checked on 2026-10-17 against Claude Code 2.1.287, Codex CLI 0.162.1 with the Codex hooks documentation, the hooks documentation bundled in AntiGravity's language server, OpenUsage 0.7.12 and the ChatGPT remote-connections documentation. Section 4 was checked on 2026-10-24 against the scheduled tasks on this machine, Codex automation files and the scheduling documentation bundled in AntiGravity 2.26.0. Re-check before relying on a detail after an app update.
 
 ## 1. Device and time on every prompt
 
@@ -2133,12 +2133,41 @@ OpenUsage (`robinebers/openusage`, MIT, signed and notarized) is a menu-bar app 
 
 ## 3. Steering from a phone
 
-The phone only sends prompts and approvals. Files, MCP servers, credentials and sandbox rules stay on the computer, which must stay awake and online.
+In remote-control mode the phone only sends prompts and approvals. Files, MCP servers, credentials and sandbox rules stay on the computer, which must stay awake and online.
+
+Some phone apps can also run a task in the vendor's cloud instead of on this computer. A cloud run cannot see this computer's files, skills, MCP servers or credentials, only what is uploaded or connected to it. Before sending a task from the phone, check whether it targets the named computer or the cloud: work that needs local projects, tools or logins goes to the computer; for a cloud run, share only the files the task needs.
 
 - Claude adapter: Claude Code Remote Control. In the desktop app, Settings → "Connect new sessions to Remote Control" connects every new local session (a single session also has its own Remote Control switch). In a terminal session use `/remote-control` (alias `/rc`). To let the phone start new sessions, run `claude remote-control --name "<name>"` (alias `claude rc`) in a terminal tab inside the project folder and leave it open; `--permission-mode` sets the mode for sessions it starts. The terminal setting `remoteControlAtStartup` connects every CLI session. On the phone, open the Claude app → Code, or claude.ai/code.
 - Codex adapter: on the computer, open the ChatGPT desktop app's Settings, go to Connections, pick "Control this Mac or PC" and press Set up; then scan the QR code it shows with the ChatGPT mobile app. The computer then appears under Codex (older apps: Remote). Setup cannot start from the Codex CLI. Signing out of ChatGPT turns Remote Control off but keeps the pairing; turn it on again after signing back in.
 - AntiGravity adapter: reach the same computer through the Claude or Codex route above and hand the task over with `HANDOFF.md`, or continue on another machine through the GitHub and `HANDOFF.md` workflow.
 - Verification: start a short read-only task from the phone and confirm it runs in the expected folder on the computer.
+
+## 4. Scheduled runs across agents
+
+Use a schedule for work that should happen at a set time without the user, such as weekly updates or upstream tracking. Each agent has its own local scheduler. Register each job in exactly one of them, so the same job never runs twice.
+
+- Claude adapter: Claude Code Desktop scheduled tasks (Scheduled in the sidebar). Each run is a fresh session in the task's folder. The model and the permission mode are chosen in the task's Edit form; left alone, runs use the default model and settings. Runs need the app open, and a run that fell due while it was closed starts at the next launch. Cloud routines run on Anthropic's servers and cannot read this computer's files.
+- Codex adapter: Codex app automations, stored as `~/.codex/automations/<id>/automation.toml` with `kind = "cron"`, an `rrule`, the prompt, `model`, `reasoning_effort`, `execution_environment = "local"` and the working folders in `cwds`. For one unattended command, the system scheduler can also call `codex exec`.
+- AntiGravity adapter: a scheduled automation is a sidecar, `~/.gemini/config/sidecars/<slug>/sidecar.json`, whose `args` is an array: the cron expression, then the command that opens a new conversation with the prompt, for example `{"builtin": "schedule", "args": ["0 6 * * 1", "agentapi", "new-conversation", "<prompt>"], "restart_policy": "always", "description": "<what it does>"}`. Each run starts a new conversation. Prefer creating it through AntiGravity's own automation command and treat the folder it writes to as authoritative. The in-conversation `schedule` tool is a timer for the current task, not a recurring job.
+- Fallback: macOS `launchd` (or cron) calling the agent's non-interactive CLI and logging to a file.
+- Verification: find the job in its scheduler, start it once by hand, and read the report it wrote.
+
+Rules for every scheduled job:
+
+- The prompt stands on its own. A run remembers nothing of the conversation that created it, so give it the paths, the rules it must follow and the report format.
+- It has a stop condition: a preflight that stops on a dirty repo, a missing login or another agent at work, a cap on retries, and no open-ended loop.
+- It writes its result to a file or report, because nobody is watching while it runs.
+- Deleting, publishing, paying and sending stay behind a human gate; a scheduled run prepares them and waits for the user. A commit and push to the user's own private repo that passes every check in `core-rules.md` (commit and push section) is not publishing in this sense.
+
+Choosing the trigger:
+
+| Need | Trigger | Watch out for |
+| :-- | :-- | :-- |
+| A set time | Schedule (cron) | A local schedule stops while the computer sleeps or is off; around-the-clock work needs a server |
+| An outside event, such as a payment or a form | Webhook | It needs a public address, and it must verify the sender's signature before acting |
+| A moment in the agent's own work: a prompt, a new session, a commit | Hook | Keep it short and fast; see section 1 |
+| Build, test or deploy on every push | CI/CD | Free minutes are limited; avoid loops |
+| Keep a long-running process alive | Watchdog or process manager | Cap restarts, or a program that crashes on start restarts forever |
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_SHARED_AGENT_HELPERS_MD_3959F9AF6C
 
 # cross-device-sync/references/source-adaptation.md

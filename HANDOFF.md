@@ -11,7 +11,7 @@
 - `code-animation-video` 0.4.2（全新 Agent 做出 51 秒片 PASS）；`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
 - YouTube 字幕：共用 runtime 只有 Node，抓字幕腳本會自動用同一個直譯器並加 `--js-runtimes node`；macOS 內建 `/usr/bin/python3` 帶舊版 yt_dlp（2025.10.14），不要用它跑。
 - 2026-10-24 09:52 AntiGravity 依 Arry 指示把 `100_Todo/drafts/` 與當時的 `codex_symlink/backups/` 移到垃圾桶；之後當天整合與修正的備份都在 `codex_symlink/backups/`（`*.bak.20261024-*`）。
-- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
+- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。外部教材的 `live/`、`appendix/` 已於 2026-10-24 整份比對完（9 份整合進 Items 09／10／11／12／16，14 份略過，判定在私有登錄表），整份比對旗標已清除，之後週三只看 diff。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
 - 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已登入、每週日 06:00 自動更新（dry-run 也會跑 `brew update`、CHECKS 與 `claude mcp list`）；`python3` 是 Homebrew 3.15。
 
 ## Next action
@@ -40,6 +40,13 @@
 - [ ] 3. `python3 "$D" bridge submit --criteria criteria/examples/text_personal_data.json --criteria criteria/examples/image_publish_check.json --criteria criteria/examples/video_publish_check.json --criteria criteria/examples/audio_personal_data.json --yes`（Arry 同意花費後才加 `--yes`）。
 - [ ] 4. `python3 "$D" local score_fake <run_id>`：判定全部符合預期答案才算過。
 - [ ] 5. `python3 "$D" bridge stop`，再 `bridge check` 回報剩餘單元與實際用量；結果寫回 Item 54〈作者電腦的安裝結果〉並重新同步 LazyPack。
+
+**外部教材整份比對留下的提案（2026-10-24，未動手，要 Arry 決定）**：
+
+- [ ] commit 前用 `pre-commit` hook 做機密掃描，讓 core-rules 的「commit 前掃 secret」有機制強制，而不只靠 Agent 自律。
+- [ ] 補一段 worktree 路徑陷阱：Claude 桌面版在 worktree 裡改檔時，使用者開著的原資料夾看不到變更，要先確認改在哪個分支與資料夾。
+- [ ] `.mcp.json` 裡寫死的 key 改用 `${ENV_VAR}` 引用，或把該檔列入 `.gitignore`。
+- [ ] 低度：`gitignore.template` 也會擋掉 `id_rsa.pub`（公鑰，影響不大）。
 
 **全新 Agent 驗收後的低嚴重度待修（2026-10-24；中等以上 11 項已修並推送 `de9c8e7`／`31e4c52`／`7cf3eff`，以下 Arry 決定先列待辦）**：
 
@@ -73,8 +80,8 @@
 
 ## Last verified
 
+2026-10-24 23:05 CST，Claude，device=Arrys-MacBook-Air.local；外部教材 `live/`、`appendix/` 整份比對整合（Items 09／10／11／12／16）。全新 Agent 唯讀驗收找到 4 條中等，修正後另一個全新 Agent 複驗通過（中等以上 0）；實跑 skills 內嵌 52 identical、knowledge 12 identical、0 version pin、改寫重疊 0 段 ≥40 字、懶人包與 Arry 助手鏡像 `diff -qr` 通過。
+
 2026-10-24 18:12 CST，Claude，device=Arrys-MacBook-Air.local；依本人要求收工。本 session 推送 13 個 commit（`df2aae7`～`9eb5b27`）：外部教材 repo 比對整合、Codex／AntiGravity commit 的全新 Agent 唯讀驗收，以及三輪修正與複驗。收工實跑 skills 內嵌 52 identical、knowledge 12 identical、0 version pin，懶人包與 Arry 助手鏡像 `diff -qr` 通過；最後一輪修正（`64e4a97`／`bb53fde`）只做了本機實測，還沒有全新 Agent 複驗。
 
 2026-10-24 09:52 CST，AntiGravity，device=Arrys-MacBook-Air.local；依 Arry 指示將 Engineering Methods Skill Suite（LazyPack Item 40）由上游 `mattpocock/skills` `2ab95809`（22 個 skills）更新至 `5beb35b040e3de97e54fa9e386d7e42d15c295c2`（27 個穩定 skills：移除 `resolving-merge-conflicts`，`writing-great-skills` 改名為 `writing-for-agents`，新增 `implement-spec`、`pr`、`retro`、`wizard`、`to-questionnaire`、`wait-what`），並將 `100_Todo/drafts/` 下全部 15 個比對／中繼資料夾與 `codex_symlink/backups/` 下全部備份移至 macOS 垃圾桶。實跑 `verify_suite.py --check-entrypoints` PASS（27/27）、`check_upstream.py --require-current` current、skills embeds 52 identical／0 drift、knowledge embeds 12 identical／0 drift、0 version pin、隔離安裝驗證 PASS；Codex 可見 96 項、0 截斷；懶人包與 Arry 助手鏡像 `diff -qr` 通過；commit 並 push 至 `origin/main`。
-
-2026-10-24 08:34 CST，Codex，device=Arrys-MacBook-Air.local；依本人要求收工。功能整合、EJS 補裝與更新報告修正已分別推送 b41b585／68d09cb／404f720，本次再查 origin/main 無差異。收工實跑 skill embeds 52 identical、knowledge 12 identical、0 version pin；懶人包及助手過濾鏡像 diff 通過；Codex 可見 95 項、0 截斷、不需調整；chezmoi clean、add not needed、PRUNED=0、UNARCHIVED=0；MEMORY 約 1,785 tokens 且 clean，沒有新耐久記憶。
