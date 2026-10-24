@@ -456,7 +456,7 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `domain-modeling` | `skills/engineering/domain-modeling` | engineering | model | Moves `ADR-FORMAT.md` and `GLOSSARY-FORMAT.md` under `references/`; supports `GLOSSARY.md` / `GLOSSARY-MAP.md` and legacy `CONTEXT.md`. |
 | `grill-with-docs` | `skills/engineering/grill-with-docs` | engineering | user | Composes `$grilling` and `$domain-modeling` while respecting project `AGENTS.md`. |
 | `implement` | `skills/engineering/implement` | engineering | user | Fetches ticket title first when passed a reference; gates branch, commit, push, PR, and issue-close actions on explicit user authorization. |
-| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, `$implement` (which drives `$tdd`) instead of calling `$tdd` directly, and authorization gates for commits, tracker updates, pushes and PRs. |
+| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, `$implement` (which drives `$tdd`) instead of calling `$tdd` directly, local commits under the project's commit rules (with an uncommitted serial path when the user wants no commits), research notes outside the repo, no forced resets or branch deletions (`git worktree remove` and `git branch -d` only), and separate authorization for tracker updates, pushes and PR changes. |
 | `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. |
 | `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. |
 | `prototype` | `skills/engineering/prototype` | engineering | model | Moves `LOGIC.md` (single-file HTML state prototype) and `UI.md` under `references/`; gates throwaway branch/commit creation. |
@@ -2018,6 +2018,16 @@ unless the user explicitly told you to work there); create it if it does not
 exist yet. Note the branch name and its starting SHA as `<base-sha>` —
 `$code-review` will diff from here at the end.
 
+This workflow commits locally: worktree branches, merges and the final
+`<base-sha>..HEAD` review all need commits. Invoking `$implement-spec` therefore
+includes local commits on the integration and worktree branches, made under the
+project's commit rules (pre-commit checks such as a secrets scan, staging an
+explicit file list and a large-file check), so tell each implementer that
+committing on its worktree branch is part of this run. If the user does not want
+any commits, use the serial fallback and leave the changes uncommitted; the
+final review then reads `git diff <base-sha>`. Pushing, PRs and tracker updates
+stay separate permissions (see the end of section 5).
+
 Confirm git worktrees work in this repo (`git worktree list`) when using
 parallel sub-agents; if they don't, stop and fix that before dispatching
 parallel worktrees, or fall back to serial ticket execution on the integration
@@ -2036,10 +2046,11 @@ already merged into the integration branch).
 
 When several tickets need the same codebase reading or external documentation,
 run one **exploration sub-agent** first. It writes its findings as Markdown
-notes in a folder every later sub-agent can read but that is never committed:
-the project's draft area (for example `100_Todo/drafts/<spec>/research/`) when
-the project has one, otherwise a folder outside the repo. Implementers then get
-a pointer to those notes and spend their context on implementation.
+notes in a folder outside the repo (for example a per-spec folder in the user's
+shared work area), so the notes are never committed and do not make the working
+tree dirty; worktrees do not see untracked files of the main checkout anyway.
+Pass implementers the notes' absolute path, and they spend their context on
+implementation instead of exploration.
 
 ## 4. Work the frontier
 
@@ -2056,9 +2067,9 @@ Keep going until no open tickets remain:
    - the ticket reference, the integration branch name and any research-note
      pointer;
    - the instruction to confirm its worktree starts from the integration branch
-     (and reset onto it if not), invoke `$implement` on the ticket (which drives
-     `$tdd`), and commit its work to its worktree branch when local commits are
-     authorized for this run;
+     tip (if not, stop and have the worktree recreated from that tip rather than
+     resetting it), invoke `$implement` on the ticket (which drives `$tdd`), and
+     commit its work to its worktree branch, which is part of this run;
    - the instruction to merge the current integration branch tip into its own
      branch and re-run the checks before reporting done, so conflicts are solved
      where the ticket's context is, and **not** to merge back or close the
@@ -2071,7 +2082,9 @@ Keep going until no open tickets remain:
      conflicts with a ticket merged earlier, resolve the conflict from both
      tickets' intent and re-run the project's automated checks (typecheck,
      tests, lint);
-   - remove the worktree and its temporary branch;
+   - remove the worktree with `git worktree remove <path>` (no `--force`) and
+     its merged temporary branch with `git branch -d <branch>`; if either
+     refuses, report it instead of forcing;
    - mark the ticket done on the configured tracker only when tracker updates
      were authorized for this run, so the next frontier calculation sees it.
 4. **Recompute the frontier after every merge** and start implementers for any
@@ -2085,8 +2098,8 @@ opening PRs are authorized for this run.
 
 ## 5. Whole-spec review
 
-Once every ticket is merged into the integration branch and the working tree is
-clean, run `$code-review` against `<base-sha>..HEAD` with the spec itself as the
+Once every ticket is merged into the integration branch and no tracked file
+has uncommitted changes, run `$code-review` against `<base-sha>..HEAD` with the spec itself as the
 Spec source. Fix every finding on the integration branch in a single
 implementer pass and re-run checks until green.
 
@@ -2095,8 +2108,9 @@ if one exists; otherwise resolve each ticket (when tracker updates are
 authorized) and report the integration branch. Remove any implementer worktrees
 that are still left.
 
-Do not push the integration branch, open a PR, or merge into the default branch
-unless the user explicitly authorized that publication step.
+Do not push the integration branch or the review fixes, open a PR, mark a PR
+ready for review, or merge into the default branch unless the user explicitly
+authorized that publication step.
 
 ## Agent execution notes
 
