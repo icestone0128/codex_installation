@@ -887,7 +887,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.8.0"
+  version: "0.8.1"
   last-updated: "2026-10-24"
 ---
 
@@ -1275,6 +1275,13 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 `fixed` 路線的 `voices` 會產生 BreezyVoice 完整台詞；`h3_ref` 路線只準備角色參考音，之後由 H3 自念。`scripts/film_voice_reply.py` 只替換前者：用共用入口產生完整固定台詞與 `voice_picks.json`，不改上游程式，也不代表已同意後者。
 
 上游新版將 `film.json` 的 `voice_mode` 預設改為 `h3_ref`（由 H3 自行念詞）。這不是本技能的預設語音路線，也不會自動繼承：走 `voice-reply` 前，先把全域 `voice_mode` 設為 `fixed`，並確認每個有台詞鏡頭解析出的模式也都是 `fixed`；逐句覆寫成其他模式會被 `film_voice_reply.py make` 與 `check` 擋下。只有使用者明確選擇 H3 自念詞時，才另外評估該路線；不得把它當作 `voice-reply` 音軌或取代共用語音規則。
+
+使用者選了 `h3_ref` 時，規劃上要注意（2026-10-24 上游版本，以實際副本為準）：
+
+- 讀本改成只有草圖與字幕的靜音版，不先合成聲音；上游 `assemble_read.py` 會依台詞字數估每鏡 H3 長度，取「中文字與英數字數 ÷ 3，再加 2 秒」、鏡表秒數與 3 秒三者中最大的，再往上進位到 0.5 秒。算出來超過 12 秒的鏡要拆。
+- 估得偏長沒關係：上游實測有一部分句子晚 1.5–2 秒才開口，剪接時照實際開口點裁掉空白。
+- 新版 `h3_shot.py` 允許同一鏡給兩到三位說話者各自的參考音（`audio.voice_refs`，最多 3 個）；舊副本只接受單一 `voice_ref`。用之前先在副本的 `tools/h3_shot.py` 搜尋 `voice_refs`，找不到就是舊版。
+- 這條路的聲音不經本 skill 的 `check`，本機 `table_read.py` 也只處理固定音軌；成片仍要分離人聲、聽寫比對原文並讓人實際聽過。
 
 ```bash
 V="{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/film_voice_reply.py"

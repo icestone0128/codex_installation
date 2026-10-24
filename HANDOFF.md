@@ -61,6 +61,10 @@
   - 聲音：`knowledge/聲音生成路由.md` 第 8 列的機密指令沒帶性別（內嵌於 Item 09，表格內要寫「`female` 或 `male`」）；`code-animation-video` 教師節範例的 `INDEX.md` 沒註明聲音欄位已過時；Obsidian〈全域 Skills 同步〉07-29 的 `video-creation-automation` 舊條目沒標「已取代」。
   - 措辭：範例評估把 `voice-macos-say` 寫成「last female fallback」，但 catalog 的定義也涵蓋 Chenghan；Item 30 驗收清單的男聲 mode 沒列點名才用的 `breeze-file`、`drama3-file`。
 
+**上游追蹤提案（2026-10-24 週一上游追蹤補跑；只提案、未動手）**：
+
+- [ ] `local-ai-short-film`：上游新增選用的遠景小臉精修 `tools/face_refine.py`（臉小於約 50 px 時用 H3 低強度重畫臉再貼回）。要 Arry 決定是否納入，因為需要另裝 ComfyUI 節點、下載約 23 GB 模型、用到 AGPL 的 ultralytics，而且其中一個節點沒有授權檔；上游只在 ComfyUI 0.40＋RTX 5090 實測過。
+
 其餘沒有立即待辦。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
 ## Blockers
