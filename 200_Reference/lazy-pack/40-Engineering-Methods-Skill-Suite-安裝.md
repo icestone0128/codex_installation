@@ -4083,10 +4083,15 @@ file `0600`; override the folder with `SECRETS_DIR`). Use it for every secret
 the wizard captures. `write_env` is for public values only (URLs, IDs, flags).
 `set_secret` stays the route for values CI needs, because they go to GitHub,
 not to a file. The folder is shared with other tools, so the helper refuses a
-name that is not a shell variable name, writes nothing for an empty value, and
-replaces a different value already saved there only after the human says yes,
-keeping the old one as `<name>.bak.<timestamp>` (`0600`). On a re-run,
-`ask_secret` offers the saved secret as the Enter default. If a project's tooling can only read secrets from `.env`, stop
+name that is not a shell variable name or that the wizard or shell already uses
+(`SECRETS_DIR`, `ENV_FILE`, `PATH`, `UID` and similar), writes nothing for an
+empty value, leaves an unchanged value alone, and replaces a different value
+already saved there only after the human says yes and only once a backup exists
+(`<name>.bak.<timestamp>.<random>`, `0600`); if the backup fails, the wizard
+stops with the saved value untouched. On a re-run, `ask_secret` offers the
+saved secret as the Enter default and names the file it came from, because
+another tool may have saved the same name. `set_secret` and `set_var` also skip
+an empty value instead of sending it to GitHub. If a project's tooling can only read secrets from `.env`, stop
 and ask the user before writing one there; do not decide it yourself. The
 helper is the same in every wizard, so the "don't touch the library" rule still
 holds.
@@ -4301,12 +4306,19 @@ _existing_secret() {
 }
 
 # ask_secret KEY "Prompt" is like ask, but input is hidden. On re-runs it offers
-# the saved secret (secrets folder first, then ENV_FILE) as the Enter default.
+# the saved secret (secrets folder first, then ENV_FILE) as the Enter default and
+# names the file it came from, since another tool may have saved the same name.
 ask_secret() {
-  local key="$1" prompt="$2" current input rc=0
-  current=$(_existing_secret "$key" || _existing "$key" || true)
+  local key="$1" prompt="$2" current input rc=0 source=""
+  if current=$(_existing_secret "$key"); then
+    source=$(_secret_file "$key")
+  elif current=$(_existing "$key"); then
+    source="$ENV_FILE"
+  else
+    current=""
+  fi
   if [[ -n "$current" ]]; then
-    printf '  %s%s%s %s[Enter keeps current]%s ' "$BOLD" "$prompt" "$RESET" "$DIM" "$RESET"
+    printf '  %s%s%s %s[Enter keeps the value saved in %s]%s ' "$BOLD" "$prompt" "$RESET" "$DIM" "$source" "$RESET"
   else
     printf '  %s%s%s ' "$BOLD" "$prompt" "$RESET"
   fi
@@ -4337,29 +4349,51 @@ write_env() {
 # $SECRETS_DIR/<name in lower case> (folder 0700, file 0600) and sets $NAME.
 # Use it instead of write_env for API keys, tokens and passwords; the app or a
 # shell then reads the file, e.g. KEY="$(cat "$SECRETS_DIR/key")".
-# The folder is shared with other tools, so an empty value is never written and
-# a different value already saved there is replaced only after a yes, with the
-# old one kept next to it as <name>.bak.<timestamp> (0600).
+# The folder is shared with other tools, so an empty value is never written, an
+# unchanged value is left alone, and a different value already saved there is
+# replaced only after a yes and only once a backup of it exists
+# (<name>.bak.<timestamp>.<random>, 0600). A failed backup stops the wizard.
 write_secret_file() {
   local name="$1" value="$2" file backup
   if ! file=$(_secret_file "$name"); then
     warn "not a valid secret name: '$name' (letters, digits and _, not starting with a digit)"
     return 1
   fi
+  case "$name" in
+    # The wizard's own settings and the shell's variables: setting them would
+    # move later secrets elsewhere or fail half-way.
+    SECRETS_DIR|ENV_FILE|TOTAL_STAGES|SKIPPED|WRITTEN_*|_STAGE_INDEX|BOLD|DIM|RESET|BLUE|GREEN|YELLOW|\
+    name|value|file|backup|PATH|HOME|IFS|PWD|OLDPWD|UID|EUID|PPID|SHELLOPTS|BASHOPTS|BASH_*|LINENO|RANDOM|SECONDS)
+      warn "$name is a name the wizard or the shell already uses; pick another secret name"
+      return 1 ;;
+  esac
   if [[ -z "$value" ]]; then
     warn "no value for $name, so nothing was written"
     SKIPPED+=("secret $name (no value entered)")
     return 0
   fi
   (umask 077 && mkdir -p "$SECRETS_DIR") && chmod 700 "$SECRETS_DIR"
-  if [[ -e "$file" && "$(cat "$file")" != "$value" ]]; then
+  if [[ -e "$file" && "$(cat "$file")" == "$value" ]]; then
+    printf -v "$name" '%s' "$value"
+    printf '  %s✓ unchanged%s %s → %s\n' "$GREEN" "$RESET" "$name" "$file"
+    return 0
+  fi
+  if [[ -e "$file" ]]; then
     if ! confirm "$file already holds a different $name. Replace it? The old value is kept as a backup."; then
       printf -v "$name" '%s' "$(cat "$file")"
       warn "kept the saved $name"
       return 0
     fi
-    backup="$file.bak.$(date +%Y%m%d-%H%M%S)"
-    (umask 077 && cp "$file" "$backup") && chmod 600 "$backup"
+    # mktemp gives a new 0600 file every time, so two replacements in the same
+    # second keep both old values; any failure leaves the saved value in place.
+    backup=""
+    if ! backup=$(mktemp "$file.bak.$(date +%Y%m%d-%H%M%S).XXXXXX") \
+        || ! cp "$file" "$backup" || ! chmod 600 "$backup"; then
+      # The half-made backup is this function's own temp file.
+      [[ -n "$backup" ]] && rm -f -- "$backup"
+      warn "could not back up $file, so $name was not replaced"
+      return 1
+    fi
     note "previous $name kept as $backup"
   fi
   (umask 077 && printf '%s' "$value" > "$file")
@@ -4373,6 +4407,11 @@ write_secret_file() {
 # to a warning (and records it) if gh is unavailable or unauthenticated.
 set_secret() {
   local name="$1" value="$2"
+  if [[ -z "$value" ]]; then
+    warn "no value for GitHub secret $name, so it was not set"
+    SKIPPED+=("GitHub secret $name (no value entered)")
+    return 0
+  fi
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     if printf '%s' "$value" | gh secret set "$name" >/dev/null 2>&1; then
       WRITTEN_SECRET+=("$name")
@@ -4387,6 +4426,11 @@ set_secret() {
 # set_var NAME VALUE sets a GitHub Actions repo variable (non-secret).
 set_var() {
   local name="$1" value="$2"
+  if [[ -z "$value" ]]; then
+    warn "no value for GitHub variable $name, so it was not set"
+    SKIPPED+=("GitHub variable $name (no value entered)")
+    return 0
+  fi
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     if gh variable set "$name" --body "$value" >/dev/null 2>&1; then
       printf '  %s✓ set%s GitHub variable %s\n' "$GREEN" "$RESET" "$name"
