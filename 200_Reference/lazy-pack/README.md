@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-24 更新（二）：[[58-Weekly-Update-Check-Skill-安裝]] 修正 shell 變數緊接中文標點時的解析錯誤，涵蓋報告結尾、檢查警告／失敗、Python 版本、npm 與 App 訊息。附 9 項離線回歸，確認成功／警告／失敗的計數與退出碼，以及 dry-run 不執行安裝器；沒有因此執行整機更新。
+
 2026-10-24 更新：完成多輪缺口補強，沿用既有 15 個共用 skills，不增加新的技能入口。簡報補上 SOIL core／互動規格檢查、離線 HTML 起手式與無損素材內嵌；動畫簡報修正 HTML 保留、主題對比、中文字型與靜音剪片安全檢查；影片後製加入保守字幕切分、逐段人工校詞及 VFR 處理；短片強化時間軸報告、檔案雜湊與參數防繞過，另可用既有素材產生本機讀本。其餘補上學術與研究證據鏈、Gem 匯出轉接、資訊圖表分層與靜態 SVG 檢查、交接裝置判讀、YouTube 執行環境預檢、網站深層路由驗收與文件工具 smoke。NotebookLM 登入與 Google Workspace OAuth 分開診斷，資料庫政策只在已核准測試環境驗證。未自動安裝選用平台、升級本機 runtime、啟用雲端生成或擴權；來源基準與取捨保留於私有登錄。
 
 2026-10-23 更新（九）：[[29-Video-Processing-Automation-Skill-安裝]] 的影片後製技能補上字幕孤尾修正、可選 `--audio` 靜音對齊，以及跨相鄰 SRT 區塊的詞彙校正（保留區塊數、編號與時間碼）。[[50-Local-AI-Short-Film-Skill-安裝]] 加入 `voice_mode` 安全檢查：使用 `voice-reply` 時各台詞鏡頭必須解析為 `fixed`，不繼承上游 `h3_ref` 預設。來源 commit 與刻意不採用項目記於私有 `knowledge/upstream-sources.md`。

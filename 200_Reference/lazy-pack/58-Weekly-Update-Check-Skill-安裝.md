@@ -82,8 +82,8 @@ name: weekly-update-check
 description: "觸發：每週更新、更新所有工具、檢查 CLI 或 App 有沒有新版、設定每週自動更新。先 dry-run 再安裝。"
 metadata:
   short-description: 每週更新 Homebrew、npm、uv 與自訂工具並驗證回報
-  version: "0.1.0"
-  last-updated: "2026-10-17"
+  version: "0.1.1"
+  last-updated: "2026-10-24"
 ---
 
 # 每週更新檢查（weekly-update-check）
@@ -152,6 +152,7 @@ Agent 讀完報告後要做的事：
 
 ## 驗收標準
 
+- 在本 skill 根目錄以 `python3 -m unittest discover -s scripts/tests` 執行報告回歸；只使用合成設定與暫存檔，不更新工具或重啟 App。涵蓋成功、警告、失敗、Python 版本訊息與 dry-run／apply 的計數及退出碼。中文標點緊接 shell 變數時，使用 `${name}` 明確界定名稱。
 - `--print-config` 顯示的設定與使用者的意圖一致。
 - `--dry-run` 不改變任何已安裝的東西（只會更新 Homebrew 的套件清單），報告各區都有內容或明確寫「已是最新」。
 - `--apply` 的報告列出每個升級項目、每個失敗與警告都有原因；結束碼與報告最後一行的失敗數一致。
@@ -556,7 +557,7 @@ print(hashlib.sha256(url.encode()).hexdigest() + '--' + os.path.basename(urllib.
             sleep 2; waited=$((waited + 2))
           done
           if pgrep -x "$name" >/dev/null 2>&1; then
-            say "- ⚠️ $name 沒有在 ${APP_QUIT_TIMEOUT} 秒內關閉，跳過 $token，不強制結束"
+            say "- ⚠️ $name 沒有在 ${APP_QUIT_TIMEOUT} 秒內關閉，跳過 ${token}，不強制結束"
             return 1
           fi
           REOPEN_APPS+=("$name")
@@ -631,7 +632,7 @@ for name, info in data.items():
             say "- ✅ $pkg 已升級"
             blocked="$(printf '%s\n' "$npm_out" | awk '/install scripts blocked/{f=1;next} f&&/^npm warn install-scripts   [^ ]/{print $4} f&&!/^npm warn install-scripts/{f=0}' | sort -u | tr '\n' ' ')"
             if [ -n "$blocked" ]; then
-              step_warned "$pkg 的安裝腳本仍被擋：$blocked（確認可信後加進設定檔的 NPM_ALLOW_SCRIPTS 再重跑）"
+              step_warned "$pkg 的安裝腳本仍被擋：${blocked}（確認可信後加進設定檔的 NPM_ALLOW_SCRIPTS 再重跑）"
             fi
           else
             step_failed "npm $pkg 升級失敗，詳見 $REPORT.npm.log"
@@ -724,9 +725,9 @@ for entry in "${CHECKS[@]:-}"; do
   if eval "$cmd" >>"$REPORT.checks.log" 2>&1; then
     say "- ✅ $label"
   elif [ "$warn_only" = 1 ]; then
-    step_warned "$label（詳見 $REPORT.checks.log）"
+    step_warned "${label}（詳見 $REPORT.checks.log）"
   else
-    step_failed "$label（詳見 $REPORT.checks.log）"
+    step_failed "${label}（詳見 $REPORT.checks.log）"
   fi
 done
 
@@ -746,7 +747,7 @@ if [ -n "$PYTHON_MIN" ]; then
     if [ -n "$missing" ]; then
       step_failed "python3 $py3_ver 缺少模組：$missing"
     else
-      say "- ✅ python3 是 $py3_ver（$py3）${PYTHON_MODULES:+，模組 $PYTHON_MODULES 可用}"
+      say "- ✅ python3 是 ${py3_ver}（${py3}）${PYTHON_MODULES:+，模組 $PYTHON_MODULES 可用}"
     fi
   fi
 fi
@@ -771,12 +772,124 @@ for c in $VERSION_COMMANDS; do
 done
 say '```'
 say ""
-say "失敗步驟：$FAILURES／警告：$WARNINGS"
+say "失敗步驟：${FAILURES}／警告：$WARNINGS"
 
 printf '%s\n' "$REPORT"
 [ "$FAILURES" -eq 0 ] || exit 1
 AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SCRIPTS_WEEKLY_UPDATE_CHECK_SH_35426F08C8
 chmod +x "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh"
+
+# weekly-update-check/scripts/tests/test_reports.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/tests/test_reports.py")"
+cat > "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/tests/test_reports.py" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SCRIPTS_TESTS_TEST_REPORTS_PY_1BBD1AA34D'
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import tempfile
+import unittest
+
+
+ENGINE = Path(os.environ.get("WEEKLY_UPDATE_ENGINE", Path(__file__).resolve().parents[1] / "weekly_update_check.sh"))
+BASH = os.environ.get("BASH_BIN", "/bin/bash")
+
+
+class ReportTests(unittest.TestCase):
+    def run_report(self, extra="", mode="--dry-run", python_check=False):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        config = root / "test.conf"
+        binary = root / "bin"
+        binary.mkdir()
+        python = binary / "python3"
+        python.write_text('#!/bin/sh\ncase "$*" in *print*) printf "3.12\\n";; esac\nexit 0\n')
+        python.chmod(0o755)
+        config.write_text(
+            "UPDATE_BREW=0\nUPDATE_BREW_CASKS=0\nUPDATE_NPM=0\n"
+            "UPDATE_UV=0\nUPDATE_UV_PYTHON=0\nQUIT_AND_REOPEN_APPS=0\n"
+            "CHECK_CLAUDE_MCP=0\nPYTHON_MODULES=''\nVERSION_COMMANDS=''\n"
+            f"EXTRA_PATH={shlex.quote(str(binary))}\n"
+            f"PYTHON_MIN={'3.12' if python_check else ''}\n"
+            "EXTRA_INSTALLERS=()\nRESTART_COMMANDS=()\nCHECKS=()\n"
+            + extra
+        )
+        result = subprocess.run(
+            [BASH, str(ENGINE), "--config", str(config), "--report-dir", str(root / "reports"), mode],
+            text=True, encoding="utf-8", errors="replace", capture_output=True, timeout=20,
+        )
+        reports = list((root / "reports").glob("*.md"))
+        self.assertEqual(len(reports), 1, result.stdout + result.stderr)
+        report = reports[0].read_text()
+        self.assertNotIn("unbound variable", result.stderr)
+        return result, report, root
+
+    def test_empty_dry_run_has_zero_counters_and_report_path(self):
+        result, report, _ = self.run_report()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("失敗步驟：0／警告：0", report)
+        self.assertTrue(Path(result.stdout.strip().splitlines()[-1]).is_file())
+
+    def test_warning_keeps_success_exit_and_chinese_label(self):
+        result, report, _ = self.run_report('CHECKS=("warn:缺少測試能力|false")\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("缺少測試能力（詳見", report)
+        self.assertIn("失敗步驟：0／警告：1", report)
+
+    def test_failure_is_reported_with_failure_exit(self):
+        result, report, _ = self.run_report('CHECKS=("無法連接測試服務|false")\n')
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("無法連接測試服務（詳見", report)
+        self.assertIn("失敗步驟：1／警告：0", report)
+
+    def test_mixed_checks_keep_separate_counters(self):
+        result, report, _ = self.run_report(
+            'CHECKS=("warn:可選服務|false" "必要服務|false" "正常服務|true")\n'
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("失敗步驟：1／警告：1", report)
+        self.assertIn("✅ 正常服務", report)
+
+    def test_python_version_report_has_bounded_variables(self):
+        result, report, _ = self.run_report(python_check=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("python3 是 3.12（", report)
+
+    def test_apply_runs_only_the_supplied_fixture_installer(self):
+        result, report, root = self.run_report(
+            'EXTRA_INSTALLERS=("本機合成安裝|printf done > \\"$CONFIG_DIR/marker\\"")\n',
+            mode="--apply",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((root / "marker").read_text(), "done")
+        self.assertIn("失敗步驟：0／警告：0", report)
+
+    def test_dry_run_does_not_run_fixture_installer(self):
+        result, report, root = self.run_report(
+            'EXTRA_INSTALLERS=("本機合成安裝|printf done > \\"$CONFIG_DIR/marker\\"")\n'
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((root / "marker").exists())
+        self.assertIn("dry-run：不執行", report)
+
+    def test_installer_failure_reaches_the_final_summary(self):
+        result, report, _ = self.run_report('EXTRA_INSTALLERS=("合成失敗|false")\n', mode="--apply")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("合成失敗 失敗", report)
+        self.assertIn("失敗步驟：1／警告：0", report)
+
+    def test_no_bare_shell_variable_touches_non_ascii_text(self):
+        ambiguous = []
+        for number, line in enumerate(ENGINE.read_text().splitlines(), 1):
+            if re.search(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]", line):
+                ambiguous.append(number)
+        self.assertEqual(ambiguous, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_SCRIPTS_TESTS_TEST_REPORTS_PY_1BBD1AA34D
 
 test -f "{{SYNC_ROOT}}/skills/weekly-update-check/SKILL.md" && echo "weekly-update-check installed for Codex, Claude, and AntiGravity"
 ````

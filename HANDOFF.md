@@ -10,13 +10,12 @@
 - Drama 3（`voice-reply` 0.3.1，點名才用）：雲端版暫停（2026-10-23 Arry 決定先不儲值）：金鑰與工具已備妥、額度 0、還沒選聲音，日後照 `100_Todo/drafts/drama3-voice-reply/README.md` 接著做。本機伺服器後端 `--drama3-backend local` 與 `drama3-local` 工具已寫進 skill 與 Item 37（不另開 Item）；只用假伺服器測過，這台 Mac 跑不動也不安裝。
 - `code-animation-video` 0.4.2：0.4.0 整合三個上游 repo（最新 commit 都已比對，沒有新更新）；全新 Agent 驗收做出 51 秒片（PASS，−14.0 LUFS）後修成 0.4.1、0.4.2。HyperFrames 上游 10-21 停用 faceless-explainer，`hf_official.py` 改用最後一版 `207c8a4`，本機快取已對齊新安裝（官方測試 59/59）。`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
 - 克隆聲音短片台詞實測（2026-10-19，Breeze 7.9 點）：S1 口音怪、S3 自然，Arry 決定先不重念。
-- 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已重新登入、審核橋接 hook 已信任；每週日 06:00 自動更新；`python3` 是 Homebrew 3.15。
+- 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已重新登入、審核橋接 hook 已信任；每週日 06:00 自動更新；`python3` 是 Homebrew 3.15。共用 EJS 已補齊；weekly-update-check 的中文報告變數邊界已修正，離線回歸與原失敗流程重跑通過，沒有因此執行整機更新。
 
 ## Next action
 
 **待辦**
 
-- 每週更新入口有既有的中文緊連 shell 變數插值錯誤，會讓報告以 unbound variable 結束；本次只補 EJS，未擴大修正更新引擎。
 - 成果報告草稿 `100_Todo/drafts/reports/2026-10-17_外部教材整合成果.html` 依 repo 慣例留在草稿區、不 commit；要保存再移到 `100_Todo/archive/`。
 
 **Colab 運算單元規則（Arry 2026-10-11 決定。2026-10-24 01:2x（推算的 24 日當天）查餘額仍是 0 單元；「每月 24 日發放」只是從方案加入日 2025-09-24 推算，實際扣款日沒確認，而且 Colab 權益可能還沒推送到帳號）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
@@ -52,8 +51,8 @@
 
 ## Last verified
 
+2026-10-24 08:28 CST，Codex，device=Arrys-MacBook-Air.local；weekly-update-check 修正 6 處訊息的變數邊界，正式回歸 9／9；同一組測試對備份舊引擎 9／9 失敗，對新版全部通過。原 EJS 單項流程 dry-run exit 0，結尾失敗 0／警告 0，EJS strict 前檢仍通過。前幾輪核准採用的 15 個技能整合與後續 EJS 補裝均已完成，未逐行審查所有 repo 或驗證雲端／特殊硬體；狀態界定見 `100_Todo/archive/verification/20261024-更新報告修正與整合結案.md`。
+
 2026-10-24 08:20 CST，Codex，device=Arrys-MacBook-Air.local；依本人授權只補共用 Python runtime 的 yt-dlp-ejs，安裝前後套件盤點確認其他套件完全沒變，與既有 yt-dlp 相容。前檢 ready-for-trial；使用既有 Node、停用 Cookie／外部元件下載，公開影片格式查詢 exit 0。沒有下載影片或字幕、沒有改 yt-dlp 全域設定；Node 仍需以 --js-runtimes node 明確啟用。更新入口的報告錯誤另記待修，不能誤判成補裝失敗。證據見 `100_Todo/archive/verification/20261024-yt-dlp-ejs-補裝驗收.md`。
 
 2026-10-24 08:08 CST，Codex，device=Arrys-MacBook-Air.local；15 個技能的 quick_validate／Claude envelope／三 Agent 相容性稽核通過；72 個定向 Python 測試、Node helper、Chrome 起手式測試通過。獨立複驗 44＋9 項全過，兩個額外發現的參數繞過／人工校詞覆蓋問題已修正並重跑。LazyPack 52 identical、knowledge 12 identical、0 version pin；兩個 Obsidian 鏡像 diff 通過；chezmoi clean、add not needed、UNARCHIVED=0。實際合成剪片、讀本、PPTX 內嵌與中文字型預覽、四類文件生成回讀通過。雲端生成、真實 STT／TTS／H3、Windows、PPT 點播與真手機未測；本輪沒有花額度、安裝模型、擴權或發布網站。
-
-2026-10-24 01:30 CST，Claude（Opus 5.5）收工：三個上游 repo HEAD 與登錄 commit 相同；Item 51 內嵌 55＋5 identical，空資料夾實裝無缺檔；HyperFrames 官方腳本快取由 `834e90a` 對齊到 `207c8a4`，與空快取新安裝 `diff -rq` 相同、`node --test` 59/59；LazyPack 52 identical、knowledge 12 identical、0 version pin；懶人包與 Arry 助手鏡像一致；Codex 清單 nothing to change（95 項、0 截斷）；chezmoi checkpoint clean；`MEMORY.md` ≈ 1,785 tokens、clean；T2 索引 97 則；Colab 餘額 0。
