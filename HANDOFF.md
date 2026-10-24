@@ -51,8 +51,8 @@
 
 ## Last verified
 
+2026-10-24 08:34 CST，Codex，device=Arrys-MacBook-Air.local；依本人要求收工。功能整合、EJS 補裝與更新報告修正已分別推送 b41b585／68d09cb／404f720，本次再查 origin/main 無差異。收工實跑 skill embeds 52 identical、knowledge 12 identical、0 version pin；懶人包及助手過濾鏡像 diff 通過；Codex 可見 95 項、0 截斷、不需調整；chezmoi clean、add not needed、PRUNED=0、UNARCHIVED=0；MEMORY 約 1,785 tokens 且 clean，沒有新耐久記憶。駕駛艙無需封存，固定規則不變；只提交本次交接快照，既有與本輪證據草稿維持未追蹤，不刪除或納入 Git。尚待實機驗收的項目與 Colab 免費單元限制保留不變。
+
 2026-10-24 08:28 CST，Codex，device=Arrys-MacBook-Air.local；weekly-update-check 修正 6 處訊息的變數邊界，正式回歸 9／9；同一組測試對備份舊引擎 9／9 失敗，對新版全部通過。原 EJS 單項流程 dry-run exit 0，結尾失敗 0／警告 0，EJS strict 前檢仍通過。前幾輪核准採用的 15 個技能整合與後續 EJS 補裝均已完成，未逐行審查所有 repo 或驗證雲端／特殊硬體；狀態界定見 `100_Todo/archive/verification/20261024-更新報告修正與整合結案.md`。
 
 2026-10-24 08:20 CST，Codex，device=Arrys-MacBook-Air.local；依本人授權只補共用 Python runtime 的 yt-dlp-ejs，安裝前後套件盤點確認其他套件完全沒變，與既有 yt-dlp 相容。前檢 ready-for-trial；使用既有 Node、停用 Cookie／外部元件下載，公開影片格式查詢 exit 0。沒有下載影片或字幕、沒有改 yt-dlp 全域設定；Node 仍需以 --js-runtimes node 明確啟用。更新入口的報告錯誤另記待修，不能誤判成補裝失敗。證據見 `100_Todo/archive/verification/20261024-yt-dlp-ejs-補裝驗收.md`。
-
-2026-10-24 08:08 CST，Codex，device=Arrys-MacBook-Air.local；15 個技能的 quick_validate／Claude envelope／三 Agent 相容性稽核通過；72 個定向 Python 測試、Node helper、Chrome 起手式測試通過。獨立複驗 44＋9 項全過，兩個額外發現的參數繞過／人工校詞覆蓋問題已修正並重跑。LazyPack 52 identical、knowledge 12 identical、0 version pin；兩個 Obsidian 鏡像 diff 通過；chezmoi clean、add not needed、UNARCHIVED=0。實際合成剪片、讀本、PPTX 內嵌與中文字型預覽、四類文件生成回讀通過。雲端生成、真實 STT／TTS／H3、Windows、PPT 點播與真手機未測；本輪沒有花額度、安裝模型、擴權或發布網站。
