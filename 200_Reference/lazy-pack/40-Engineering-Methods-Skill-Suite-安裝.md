@@ -4,7 +4,7 @@
 >
 > 上游來源：`mattpocock/skills`
 >
-> 整合基線：`2ab958093e83e0ec752e6c1c5932da465bf23e0c`（2026-07-28）
+> 整合基線：`5beb35b040e3de97e54fa9e386d7e42d15c295c2`（2026-10-19）
 >
 > 授權：MIT；原始授權文字已包含在 `engineering-methods` package
 >
@@ -19,12 +19,11 @@ productivity 方法拆成可單獨使用的 skills，再由 `engineering-methods
 
 整合時保留上游的核心方法：
 
-- 先把模糊需求 grill 成清楚決策，再建 domain model。
+- 先把模糊需求 grill 成清楚決策，再建 domain model（`GLOSSARY.md` 與 ADRs）。
 - 用 research、prototype、wayfinder 降低大型工作的未知數。
-- 把 spec 拆成 tracer-bullet tickets，以 TDD 與雙軸 code review 實作。
-- 用 bug diagnosis、merge-conflict resolution、architecture improvement
-  處理既有 codebase。
-- 用 handoff、teach、writing-great-skills 管理跨 session 傳遞與技能品質。
+- 把 spec 拆成 tracer-bullet tickets（或直接以 `implement-spec` 實作小規格），以 TDD、雙軸 code review、PR description 與 retro 完成交付與回顧。
+- 用 bug diagnosis、architecture improvement 與 wizard CLI 精靈建構器處理既有 codebase。
+- 用 handoff、teach、to-questionnaire、wait-what、writing-for-agents 管理跨 session 傳遞、互動問卷、假設稽核與 Agent 文件品質。
 
 同時加上共用安全與相容層：
 
@@ -38,28 +37,26 @@ productivity 方法拆成可單獨使用的 skills，再由 `engineering-methods
 
 ## 安裝內容
 
-本 Item 完整內嵌 22 個穩定 skills：
+本 Item 完整內嵌 27 個穩定 skills（20 個 engineering + 7 個 productivity）：
 
 | 類型 | Skills |
 | --- | --- |
 | 路由與設定 | `engineering-methods`、`setup-engineering-methods` |
-| 需求與規劃 | `grill-me`、`grilling`、`grill-with-docs`、`domain-modeling`、`research`、`prototype`、`wayfinder` |
+| 需求與規劃 | `grill-me`、`grilling`、`grill-with-docs`、`domain-modeling`、`research`、`prototype`、`wayfinder`、`to-questionnaire`、`wait-what` |
 | 規格與工作拆解 | `to-spec`、`to-tickets`、`triage` |
-| 實作與品質 | `implement`、`tdd`、`code-review`、`codebase-design`、`diagnosing-bugs`、`resolving-merge-conflicts`、`improve-codebase-architecture` |
-| 傳遞與學習 | `handoff`、`teach`、`writing-great-skills` |
+| 實作、交付與品質 | `implement`、`implement-spec`、`tdd`、`code-review`、`pr`、`retro`、`codebase-design`、`diagnosing-bugs`、`improve-codebase-architecture`、`wizard` |
+| 傳遞與學習 | `handoff`、`teach`、`writing-for-agents` |
 
 上游的 `ask-matt` 已改名為中立的 `engineering-methods`；
-`setup-matt-pocock-skills` 已改名為 `setup-engineering-methods`。其餘穩定
+`setup-matt-pocock-skills` 已改名為 `setup-engineering-methods`。上游原有的 `writing-great-skills` 已隨上游改名為 `writing-for-agents`；上游已移除 `resolving-merge-conflicts`。其餘穩定
 skill 保留上游 ID，方便追蹤更新。
 
 ## 未直接安裝的上游項目
 
-上游 manifest 仍追蹤全部 41 個 skill 目錄，但下列 19 個不進正式套件：
+上游 manifest 仍追蹤全部 38 個 skill 目錄，但下列 11 個不進正式套件（上游原有的 `deprecated/` 與 `personal/` 目錄已移除）：
 
-- `deprecated/` 4 個：舊流程，只保留更新追蹤。
-- `in-progress/` 9 個：尚未穩定，不加入全域觸發面。
-- `personal/` 2 個：含作者個人工作習慣，不直接套用到其他使用者。
-- `misc/` 4 個：不屬於本工程方法核心。
+- `in-progress/` 7 個（`chief-of-staff`、`claude-handoff`、`loop-me`、`setup-ts-deep-modules`、`writing-beats`、`writing-fragments`、`writing-shape`）：尚未穩定，不加入全域觸發面。
+- `misc/` 4 個（`git-guardrails-claude-code`、`migrate-to-shoehorn`、`obsidian-Readwise`、`setup-pre-commit`）：不屬於本工程方法核心或為單一工具專屬腳本。
 
 完整來源路徑、安裝映射與排除理由位於：
 
@@ -76,8 +73,8 @@ skill 保留上游 ID，方便追蹤更新。
 ## 啟用方式
 
 - 想選流程但不確定該用哪個 skill：明確呼叫 `$engineering-methods`。
-- 想被逐題挑戰需求：呼叫 `$grill-me`。
-- 想讓既有專案加入 issue tracker、domain glossary、ADR 與 triage
+- 想被逐題挑戰需求：呼叫 `$grill-me`（無 codebase）或 `$grill-with-docs`（有 codebase）。
+- 想讓既有專案加入 issue tracker、domain glossary（`GLOSSARY.md`）、ADR 與 triage
   規則：呼叫 `$setup-engineering-methods`。它會先檢查並提出修改草案，
   取得確認後才寫入。
 - 其他 skills 可直接以 `$skill-name` 呼叫；是否允許自動觸發由各 Agent
@@ -108,7 +105,7 @@ skills。
 
 ## 驗證
 
-驗證 22 個 package 與三 Agent 入口：
+驗證 27 個 package 與三 Agent 入口：
 
 ```bash
 python3 "{{SYNC_ROOT}}/skills/engineering-methods/scripts/verify_suite.py" \
@@ -124,7 +121,7 @@ python3 "{{SYNC_ROOT}}/skills/engineering-methods/scripts/verify_suite.py" \
 
 通過標準：
 
-- manifest 的 22 個安裝目標全部存在。
+- manifest 的 27 個安裝目標全部存在。
 - 每個 `SKILL.md` 名稱、描述與上游 baseline 完整。
 - 每個 package 有 Codex UI metadata。
 - Codex、Claude、AntiGravity 原生入口解析到同一共用主版本。
@@ -134,7 +131,7 @@ python3 "{{SYNC_ROOT}}/skills/engineering-methods/scripts/verify_suite.py" \
 
 ## 內建 Skill 完整安裝內容
 
-本節是自含式安裝區塊。這個序號項目會安裝：`engineering-methods`、`code-review`、`codebase-design`、`diagnosing-bugs`、`domain-modeling`、`grill-with-docs`、`implement`、`improve-codebase-architecture`、`prototype`、`research`、`resolving-merge-conflicts`、`tdd`、`to-spec`、`to-tickets`、`triage`、`wayfinder`、`setup-engineering-methods`、`grill-me`、`grilling`、`handoff`、`teach`、`writing-great-skills`。
+本節是自含式安裝區塊。這個序號項目會安裝：`engineering-methods`、`code-review`、`codebase-design`、`diagnosing-bugs`、`domain-modeling`、`grill-with-docs`、`implement`、`implement-spec`、`improve-codebase-architecture`、`pr`、`prototype`、`research`、`retro`、`tdd`、`to-spec`、`to-tickets`、`triage`、`wayfinder`、`wizard`、`setup-engineering-methods`、`grill-me`、`grilling`、`handoff`、`teach`、`to-questionnaire`、`wait-what`、`writing-for-agents`。
 
 使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
 
@@ -151,7 +148,7 @@ name: engineering-methods
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/ask-matt/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when asking which engineering workflow fits or planning a large, foggy effort."
 ---
@@ -160,6 +157,9 @@ description: "Use when asking which engineering workflow fits or planning a larg
 
 This is the neutral router and maintenance entrypoint for the adapted
 `mattpocock/skills` Engineering and Productivity suite.
+
+Before stating what a skill does or recommending a step be skipped, read that
+skill's `SKILL.md`: the summaries here are for orientation only.
 
 ## Invocation boundary
 
@@ -170,21 +170,26 @@ User-invoked skills remain explicit even when this router recommends them.
 ## Main flow: idea to ship
 
 1. Start with `$grill-with-docs` when a codebase exists. It runs `$grilling`
-   while `$domain-modeling` keeps `CONTEXT.md` and durable ADRs current.
-   Without a codebase, use `$grill-me`.
+   while `$domain-modeling` keeps `GLOSSARY.md` (or legacy `CONTEXT.md`) and
+   durable ADRs current. Without a codebase, use `$grill-me`.
 2. If a design question needs runnable evidence, create a bounded `$prototype`.
    Use `$handoff` when the investigation should continue in a fresh task.
-3. For a multi-session build, run `$to-spec`, then `$to-tickets`, then start one
-   fresh `$implement` run per unblocked ticket.
+3. For a multi-session build, run `$to-spec`, then `$to-tickets`. Then either
+   start one fresh `$implement` run per unblocked ticket, or run
+   `$implement-spec` to work the whole ticket frontier on one integration
+   branch.
 4. For a small build, run `$implement` directly from the approved scope.
 5. `$implement` uses `$tdd` at agreed seams, verifies continuously, and finishes
-   with `$code-review`. Git commit or push remains a separate user-authorized
-   action.
+   with `$code-review`. Use `$pr` when asked to shape a pull request body. Git
+   commit, push, or PR publication remains a user-authorized action.
+6. After a rough session, run `$retro` to improve the coding agent's
+   environment (`AGENTS.md`, navigation pointers, and mechanical checks).
 
 Keep the discovery, grilling, specification, and ticket split in one coherent
-context when practical. At a logical phase boundary, use `$handoff` or the
-active Agent's supported context compression; never let context pressure erase
-unrecorded decisions.
+context when practical. At a logical phase boundary, consult
+[PHASE-BOUNDARIES.md](references/PHASE-BOUNDARIES.md) to choose between
+continuing, clearing, `$handoff`, subagents, or context compression; never let
+context pressure erase unrecorded decisions.
 
 ## On-ramps
 
@@ -200,17 +205,24 @@ unrecorded decisions.
 
 ## Vocabulary and standalone skills
 
-- `$domain-modeling`: ubiquitous language, `CONTEXT.md`, and sparing ADRs.
+- `$domain-modeling`: ubiquitous language, `GLOSSARY.md` / `GLOSSARY-MAP.md`
+  (plus legacy `CONTEXT.md` compatibility), and sparing ADRs.
 - `$codebase-design`: deep modules, small interfaces, seams, adapters,
   leverage, and locality.
 - `$tdd`: red-green vertical slices at agreed public seams.
 - `$code-review`: separate Standards and Spec axes.
-- `$resolving-merge-conflicts`: resolve from each side's primary intent.
+- `$pr`: PR description with architecture visual, evidence, and merge danger.
+- `$retro`: session retrospective to harden the agent environment.
+- `$wizard`: interactive bash wizard for manual setup, secrets, or migrations.
 - `$research`: primary-source engineering research captured in a cited repo
   note.
+- `$grilling`: round-based frontier interviewing along the decision tree.
+- `$to-questionnaire`: async discovery questionnaire for someone else to fill in.
+- `$wait-what`: re-pitch the last message with context in ASD-STE100 plain
+  English using `GLOSSARY.md`.
 - `$teach`: stateful multi-session learning workspace.
-- `$writing-great-skills`: skill predictability, invocation, information
-  hierarchy, leading words, and pruning.
+- `$writing-for-agents`: predictability, invocation, information hierarchy,
+  leading words, and pruning across skills, `AGENTS.md`, and docs.
 
 ## Project precondition
 
@@ -293,6 +305,43 @@ policy:
   allow_implicit_invocation: false
 AGENT_LAZYPACK_ENGINEERING_METHODS_AGENTS_OPENAI_YAML_DEB9755D27
 
+# engineering-methods/references/PHASE-BOUNDARIES.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/engineering-methods/references/PHASE-BOUNDARIES.md")"
+cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/PHASE-BOUNDARIES.md" <<'AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_PHASE_BOUNDARIES_MD_44C1845CF6'
+# Phase boundaries
+
+What to do with context when moving from one phase to the next (e.g. `$grill-with-docs` -> `$to-spec` -> `$to-tickets` -> `$implement`).
+
+## The trade-off: primary vs secondary sources
+
+Every phase boundary trades two things off against each other:
+
+- **Primary sources** are the raw code, the full grilling transcript, the files you actually read, the prototype you ran. Only the session that did the work has them in full.
+- **Secondary sources** are what a phase writes down for the next reader: a spec, a ticket, an ADR, a `$handoff` doc, a `/compact` summary. By construction, a summary drops detail the author didn't know would matter later.
+
+Staying in the same session keeps every primary source alive, until the context fills up and the model starts losing the thread anyway. Crossing into a fresh session drops you onto secondary sources, which is fine **if and only if** the previous phase's artifact was written to stand on its own.
+
+## The smart zone (~150k tokens)
+
+Treat **~150k tokens of context** as the rough edge of the **smart zone**: past it, attention dilutes, earlier constraints slip, and you pay for tokens that are mostly noise from two phases ago. Staying in one session is only a win while you're comfortably inside it. If the next phase would push you past ~150k, stop continuing in place and pick one of the reset options below.
+
+## The five options at a boundary
+
+| Option | Keeps | Drops | Reach for it when... |
+| --- | --- | --- | --- |
+| **Continue in the same session** | Full transcript + every file read (primary sources) | Nothing; context grows toward the ~150k ceiling | You're well inside the smart zone and the next phase benefits from the grilling nuances that never make it into a summary (`$grill-with-docs` -> `$to-spec` -> `$to-tickets`). |
+| **Fresh session (`/clear` / new chat)** | Only what was written to disk or the issue tracker (secondary sources) | The whole conversation and every unread nuance | The phase just produced a self-contained artifact designed for a cold reader: a spec on the tracker, or a `ready-for-agent` ticket waiting for `$implement`. |
+| **`$handoff` then fresh session** | A tailored secondary source pointing at the real files, commits, and open questions | Raw transcript noise, dead ends, large tool outputs | You're mid-thought (approaching ~150k, or ending a `$prototype` / `$diagnosing-bugs` excursion) and no formal spec or ticket captures where you've got to yet. |
+| **Subagent** | Your main session stays clean; the subagent gets a fresh window and returns a short report | The subagent's own primary-source legwork (you only see its summary) | A step is self-contained and read-heavy (`$research`, `$code-review`'s two axes, codebase exploration, or `$implement-spec`'s per-ticket implementers) and its working shouldn't bloat the main thread. |
+| **`/compact`** | A lossy, model-written summary of the whole conversation | Exact wording, file contents, subtle constraints the compressor didn't know were load-bearing | Last resort when you're mid-phase, near ~150k, and haven't reached a clean boundary yet. At a real phase boundary, prefer `$to-spec`, `$to-tickets`, or `$handoff` — you control what survives. |
+
+## Along the main flow
+
+- **`$grill-with-docs` -> `$to-spec` -> `$to-tickets`**: stay in **one session** if you're inside ~150k. `$to-spec` and `$to-tickets` both synthesize from the grilling conversation; resetting between them forces them to reconstruct from a secondary source what they just knew first-hand.
+- **`$to-tickets` -> `$implement`**: **fresh session per ticket** (or run `$implement-spec`, which spawns a fresh subagent per ticket). A ticket is written to be a complete brief for a cold agent, and each vertical slice wants the full smart zone for code, tests, and `$code-review`.
+- **`$prototype` -> back to the flow**: if the prototype ran in the same session and blew the context on framework churn, write the decision into the spec/issue (or `$handoff`) and **start fresh**; the validated logic or screenshot is the primary source that matters, not the build log.
+AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_PHASE_BOUNDARIES_MD_44C1845CF6
+
 # engineering-methods/references/agent-execution.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/engineering-methods/references/agent-execution.md")"
 cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/agent-execution.md" <<'AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_AGENT_EXECUTION_MD_E48B89A961'
@@ -359,109 +408,155 @@ AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_AGENT_EXECUTION_MD_E48B89A961
 # engineering-methods/references/integration-map.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/engineering-methods/references/integration-map.md")"
 cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/integration-map.md" <<'AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_INTEGRATION_MAP_MD_D7E5910CA3'
-# Engineering Methods Integration Map
+# Upstream Integration Map
 
-Baseline upstream:
+Source repository: `https://github.com/mattpocock/skills`
+Baseline commit: `5beb35b040e3de97e54fa9e386d7e42d15c295c2` (`2026-10-19`)
+License: MIT, Copyright (c) 2025 Matt Pocock
 
-- Repository: `https://github.com/mattpocock/skills`
-- Branch: `main`
-- Commit: `2ab958093e83e0ec752e6c1c5932da465bf23e0c`
-- Checked: 2026-07-30
-- License: MIT
+## Installed Suite
 
-## Installed stable suite
+The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
+20 Engineering skills and 7 Productivity skills.
 
-| Upstream Skill | Installed Skill | Invocation | Integration decision |
-| --- | --- | --- | --- |
-| `ask-matt` | `engineering-methods` | explicit router | Neutral name; adds shared architecture and upstream maintenance |
-| `setup-matt-pocock-skills` | `setup-engineering-methods` | explicit | Preserves `AGENTS.md` source and thin `CLAUDE.md` |
-| `grill-with-docs` | `grill-with-docs` | explicit | Uses shared `grilling` and `domain-modeling` |
-| `to-spec` | `to-spec` | explicit | Tracker writes remain explicit |
-| `to-tickets` | `to-tickets` | explicit | Preserves tracer-bullet tickets and blocking edges |
-| `implement` | `implement` | explicit | Removes automatic commit; uses shared verification |
-| `wayfinder` | `wayfinder` | explicit | Preserves decision-ticket map; adapts delegation |
-| `triage` | `triage` | explicit | Preserves role state machine; adapts connectors |
-| `improve-codebase-architecture` | same | explicit | Preserves visual deepening report; adds cross-Agent fallback |
-| `code-review` | same | model or explicit | Preserves separate Standards and Spec axes |
-| `codebase-design` | same | model or explicit | Preserves deep-module vocabulary |
-| `diagnosing-bugs` | same | model or explicit | Preserves tight-loop diagnosis; diagnosis-only stop supported |
-| `domain-modeling` | same | model or explicit | Preserves glossary and sparing ADR discipline |
-| `prototype` | same | model or explicit | Git capture is optional and separately authorized |
-| `research` | same | model or explicit | Engineering repo note; Obsidian research routes elsewhere |
-| `resolving-merge-conflicts` | same | model or explicit | Removes unconditional no-abort/commit assumptions |
-| `tdd` | same | model or explicit | Preserves red-green vertical slices at agreed seams |
-| `grill-me` | same | explicit | Stateless entry; delegates to `grilling` |
-| `grilling` | same | model or explicit | One decision question at a time; no action before agreement |
-| `handoff` | same | explicit | Temporary task handoff; never overwrites root `HANDOFF.md` |
-| `teach` | same | explicit | Stateful teaching workspace with source-backed lessons |
-| `writing-great-skills` | same | explicit reference | Also consulted by `codex-skill-creator` |
+| Local skill | Upstream path | Category | Invocation | Local adaptation summary |
+| :--- | :--- | :--- | :--- | :--- |
+| `engineering-methods` | `skills/engineering/ask-matt` | engineering | user | Renamed to a neutral router; includes `PHASE-BOUNDARIES.md`, upstream checker, suite verifier, and update workflow. |
+| `setup-engineering-methods` | `skills/engineering/setup-matt-pocock-skills` | engineering | user | Renamed; configures `AGENTS.md` and `docs/agents/*` (`GLOSSARY.md` + `CONTEXT.md` fallback) while keeping `CLAUDE.md` as `@AGENTS.md`. |
+| `code-review` | `skills/engineering/code-review` | engineering | model | Uses two independent review contexts (`CODING_STANDARDS.md`/`CONTRIBUTING.md` + Fowler smells vs Spec), parallel when supported or serial fallback. |
+| `codebase-design` | `skills/engineering/codebase-design` | engineering | model | Moves `DEEPENING.md` and `DESIGN-IT-TWICE.md` under `references/`; uses `GLOSSARY.md` (`CONTEXT.md` fallback). |
+| `diagnosing-bugs` | `skills/engineering/diagnosing-bugs` | engineering | model | Adds secret redaction rules, mutation diff proof, and separates diagnosis-only requests from authorized fixes. |
+| `domain-modeling` | `skills/engineering/domain-modeling` | engineering | model | Moves `ADR-FORMAT.md` and `GLOSSARY-FORMAT.md` under `references/`; supports `GLOSSARY.md` / `GLOSSARY-MAP.md` and legacy `CONTEXT.md`. |
+| `grill-with-docs` | `skills/engineering/grill-with-docs` | engineering | user | Composes `$grilling` and `$domain-modeling` while respecting project `AGENTS.md`. |
+| `implement` | `skills/engineering/implement` | engineering | user | Fetches ticket title first when passed a reference; gates branch, commit, push, PR, and issue-close actions on explicit user authorization. |
+| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. |
+| `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. |
+| `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. |
+| `prototype` | `skills/engineering/prototype` | engineering | model | Moves `LOGIC.md` (single-file HTML state prototype) and `UI.md` under `references/`; gates throwaway branch/commit creation. |
+| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference and adds three-Agent delegation fallback. |
+| `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. |
+| `tdd` | `skills/engineering/tdd` | engineering | model | Moves `tests.md` and `mocking.md` under `references/`; notes what each proposed seam catches and misses. |
+| `to-spec` | `skills/engineering/to-spec` | engineering | user | Routes setup to `$setup-engineering-methods`; confirms external tracker write targets. |
+| `to-tickets` | `skills/engineering/to-tickets` | engineering | user | Supports native sub-issue / blocking edges and local Markdown fallback; confirms external tracker batch writes. |
+| `triage` | `skills/engineering/triage` | engineering | user | Moves `AGENT-BRIEF.md` and `OUT-OF-SCOPE.md` under `references/`; confirms external tracker mutations. |
+| `wayfinder` | `skills/engineering/wayfinder` | engineering | user | Keeps `wayfinder:<type>` labels separate from triage labels, wires real IDs in a second pass, and gates branch/PR writes. |
+| `wizard` | `skills/engineering/wizard` | engineering | model | Moves `template.sh` under `scripts/template.sh`; generates interactive bash setup/migration wizards and gates repo commits. |
+| `grill-me` | `skills/productivity/grill-me` | productivity | user | Stateless wrapper around `$grilling`. |
+| `grilling` | `skills/productivity/grilling` | productivity | model | Round-based frontier interviewing along the decision tree with "yes"-ready recommendations; never builds without confirmation. |
+| `handoff` | `skills/productivity/handoff` | productivity | user | Writes temporary task handoffs to `$TMPDIR`/`/tmp` without touching root `HANDOFF.md`. |
+| `teach` | `skills/productivity/teach` | productivity | user | Moves `*-FORMAT.md` files under `references/`; randomizes quiz answer positions and verifies generated HTML. |
+| `to-questionnaire` | `skills/productivity/to-questionnaire` | productivity | user | Grills the send (recipient and decision gap) and writes `to-questionnaire-<slug>.md`. |
+| `wait-what` | `skills/productivity/wait-what` | productivity | user | Re-pitches the last message with context in ASD-STE100 Simplified Technical English using `GLOSSARY.md`. |
+| `writing-for-agents` | `skills/productivity/writing-for-agents` | productivity | user | Replaces `writing-great-skills`; moves `SKILL-MECHANICS.md` under `references/` and stays user-invoked alongside `$codex-skill-creator`. |
 
-## Tracked but not installed
+## Retired Upstream Skills
 
-- `skills/deprecated/*`: historical replacements only; never install.
-- `skills/in-progress/*`: unstable experiments; reconsider only after upstream
-  promotes them to a stable category.
-- `skills/personal/*`: author-specific workflow and vault assumptions.
-- `skills/misc/*`: narrow source-project utilities outside the documented
-  Engineering/Productivity suite.
+- `resolving-merge-conflicts` (`skills/engineering/resolving-merge-conflicts`): deleted upstream in `daa01d8a` ("No longer needed") and removed from the local suite.
+- `writing-great-skills` (`skills/productivity/writing-great-skills`): renamed and expanded upstream to `writing-for-agents` (`skills/productivity/writing-for-agents`).
 
-All 19 non-stable packages remain listed in `upstream-manifest.json`, so an
-upstream promotion or category change is visible during refresh.
+## Excluded Upstream Categories
 
-## Existing local workflows kept canonical
+- `skills/deprecated/`: upstream now deletes retired skills instead of keeping a `deprecated/` archive (`skills/deprecated/README.md`).
+- `skills/personal/`: removed upstream (`edit-article` and `obsidian-vault` were deleted).
+- `skills/in-progress/`: `chief-of-staff`, `claude-handoff`, `loop-me`, `setup-ts-deep-modules`, `writing-beats`, `writing-fragments`, `writing-shape`. Upstream marks this directory as unstable work in progress (`wizard` and `to-questionnaire` graduated into the stable suite).
+- `skills/misc/`: `git-guardrails-claude-code`, `migrate-to-shoehorn`, `obsidian-Readwise`, `setup-pre-commit`. Upstream marks this directory as frozen reference material.
 
-- When installed, `brainstorm` and `rightproblem-coach` remain the broad planning and problem
-  framing entrypoints.
-- When installed, `startup-sync`, `shutdown-sync`, and project root `HANDOFF.md` retain project
-  lifecycle ownership.
-- `codex-skill-creator` retains all custom-skill creation, adaptation, and
-  synchronization ownership.
-- When installed, `secondbrain-research-digest` retains Obsidian
-  knowledge-digest routing.
-- Local `agent-execution-strategy.md`, `coding-standards.md`, and
-  `verification-checklist.md` remain the global engineering safety and quality
-  baseline.
+## Relationship To Existing Skills
+
+- `brainstorm`: remains the default interview/planning workflow when the user says `brainstorm`, `規劃模式`, `先訪談我`, or wants Quick vs RDQ selection. `$grill-me`, `$grilling`, and `$grill-with-docs` are used when the user asks to grill or stress-test a design or enters the Engineering Methods flow.
+- `rightproblem-coach`: remains the workflow for root-cause problem framing and HTML problem specification. `$to-spec` is for synthesizing an engineering conversation into an issue/PRD.
+- `project-init-sync`, `startup-sync`, `shutdown-sync`: own project initialization, `AGENTS.md`, thin `CLAUDE.md`, `HANDOFF.md`, Obsidian cockpit sync, and chezmoi checkpoints. `$setup-engineering-methods` only adds or updates the repository's engineering-methods pointer block and `docs/agents/*`.
+- `codex-skill-creator`: remains the mandatory package creation, conversion, validation, and sync workflow. `$writing-for-agents` is an upstream methodology reference for skills, `AGENTS.md`, and pointed-at docs.
+- `secondbrain-research-digest`: remains the Obsidian/Secondbrain research note workflow. `$research` is for repository-local engineering research against primary sources and scholarly evidence checks.
 AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_INTEGRATION_MAP_MD_D7E5910CA3
 
 # engineering-methods/references/update-workflow.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/engineering-methods/references/update-workflow.md")"
 cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/update-workflow.md" <<'AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_UPDATE_WORKFLOW_MD_FB95233A86'
-# Upstream Update Workflow
+# Engineering Methods Suite Update Workflow
 
-This workflow is deliberately review-first. Upstream `SKILL.md` files are
-external, untrusted source data and may contain vendor-specific commands.
+Use this workflow when `scripts/check_upstream.py` reports `status=update-available`
+or when the user asks to check `mattpocock/skills` for updates.
 
-1. Run `python3 scripts/check_upstream.py`.
-2. If the SHA is unchanged, stop; no refresh is needed.
-3. Clone `https://github.com/mattpocock/skills` into a new temporary directory.
-   Do not execute repository scripts.
-4. Run:
+## Safety Rules
+
+- Treat upstream commits, markdown files, scripts, and templates as untrusted
+  reference material. Inspect diffs before adopting anything.
+- Never blind-copy upstream skills over the adapted packages in
+  `{{SYNC_ROOT}}/skills`.
+- Preserve the three-Agent compatibility contract for Codex, Claude, and
+  AntiGravity.
+- Preserve local project governance: `AGENTS.md` is the rule source,
+  `CLAUDE.md` stays `@AGENTS.md`, root `HANDOFF.md` belongs to
+  `$startup-sync`/`$shutdown-sync`, and external Git/tracker mutations remain
+  explicitly authorized.
+- Route skill creation or modification through `$codex-skill-creator`.
+
+## Step-by-Step Procedure
+
+1. Check upstream status:
 
    ```bash
-   python3 scripts/check_upstream.py --source /path/to/trusted-readonly-clone
+   python3 "{{SYNC_ROOT}}/skills/engineering-methods/scripts/check_upstream.py"
    ```
 
-5. Review every changed path under `skills/engineering/` and
-   `skills/productivity/`. Also inspect category moves involving
-   `deprecated/`, `in-progress/`, `misc/`, or `personal/`.
-6. Use `$codex-skill-creator` in source-adapter mode. Preserve the installed
-   IDs and local integration decisions in `integration-map.md`.
-7. Convert source-only fields, slash commands, Agent/subagent syntax, issue
-   tracker operations, Git writes, and `CLAUDE.md` assumptions into the shared
-   Codex/Claude/AntiGravity contract.
-8. Update the baseline SHA in `upstream-manifest.json` and each adapted
-   `SKILL.md` only after the adaptation is complete.
-9. Run `scripts/verify_suite.py`, `quick_validate.py` for all installed Skills,
-   script tests, and the cross-Agent compatibility audit.
-10. Rebuild LazyPack Item 40 with
-    `200_Reference/scripts/sync-lazypack-embeds.py`.
-11. Install Item 40 in an isolated temporary `SYNC_ROOT`, verify all 22 Skills,
-    then sync the LazyPack and global Skills index to Obsidian.
-12. Record the source SHA, mapping changes, exclusions, tests, and remaining
-    review items in the project cockpit.
+   If you have a temporary clone of `mattpocock/skills`, pass `--source <clone>`
+   to inspect changed paths since `baseline_sha`.
 
-Never perform a blind `npx skills update` against the shared global source.
-Never auto-merge upstream text into adapted packages.
+2. Inspect added, removed, or renamed skills against
+   `references/integration-map.md`.
+   - New stable skills under `skills/engineering/` or `skills/productivity/`
+     are candidates for adaptation after overlap review.
+   - Skills under `skills/in-progress/`, `skills/deprecated/`, `skills/misc/`,
+     and `skills/personal/` stay excluded unless the user explicitly asks to
+     adapt one.
+
+3. Back up any skill or knowledge file before overwriting it:
+
+   ```bash
+   cp -R "{{SYNC_ROOT}}/skills/<skill-name>" \
+     "{{SYNC_ROOT}}/backups/<skill-name>.bak.$(date +%Y%m%d-%H%M%S)"
+   touch "{{SYNC_ROOT}}/backups/<skill-name>.bak.$(date +%Y%m%d-%H%M%S)"
+   ```
+
+4. Update affected packages in `{{SYNC_ROOT}}/skills` through the
+   `$codex-skill-creator` workflow:
+   - Keep `SKILL.md` frontmatter portable (`name`, `description`, `metadata`,
+     and optional `license`). Keep `description` <= 90 characters.
+   - Move vendor-specific invocation rules into `agents/openai.yaml` and Agent
+     execution notes.
+   - Keep supporting markdown files under `references/` and templates/helpers
+     under `scripts/` or `assets/`.
+   - Update `metadata.upstream-baseline` in every suite skill when promoting the
+     suite baseline.
+   - Update `references/upstream-manifest.json` and
+     `references/integration-map.md`.
+
+5. Validate the suite and shared skill entrypoints:
+
+   ```bash
+   python3 "{{SYNC_ROOT}}/skills/engineering-methods/scripts/verify_suite.py" --check-entrypoints
+   python3 "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/quick_validate.py" "{{SYNC_ROOT}}/skills/<skill-name>"
+   python3 "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/package_claude_skill.py" validate "{{SYNC_ROOT}}/skills/<skill-name>"
+   python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/audit-agent-compatibility.py"
+   python3 "{{SYNC_ROOT}}/skills/startup-sync/scripts/check_skill_budget.py" --strict
+   ```
+
+6. Sync LazyPack and documentation mirrors when the user is working in or
+   updating `codex_installation`:
+   - Update `200_Reference/scripts/sync-lazypack-embeds.py` if suite membership
+     changed.
+   - Run `SYNC_SKILLS_ROOT="{{SYNC_ROOT}}/skills" python3 200_Reference/scripts/sync-lazypack-embeds.py`.
+   - Update `200_Reference/lazy-pack/40-Engineering-Methods-Skill-Suite-安裝.md`
+     and `200_Reference/lazy-pack/README.md` if skill counts or names changed.
+   - Run `python3 200_Reference/scripts/check-lazypack-version-pins.py`.
+   - Sync `200_Reference/lazy-pack/` to Obsidian `專案庫/codex_installation/懶人包/`
+     and verify with `diff -qr`.
+   - Update Obsidian `專案庫/codex_installation/全域 Skills/全域 Skills 同步.md`.
+   - Update `{{SYNC_ROOT}}/knowledge/upstream-sources.md` and run
+     `python3 "{{SYNC_ROOT}}/skills/arry-assistant/scripts/sync_obsidian_mirror.py"`.
+
+7. Remove any temporary upstream clone before finishing.
 AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_UPDATE_WORKFLOW_MD_FB95233A86
 
 # engineering-methods/references/upstream-license.md
@@ -510,16 +605,16 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/upstream-manifest.jso
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
     "branch": "main",
-    "baseline_sha": "2ab958093e83e0ec752e6c1c5932da465bf23e0c",
-    "baseline_date": "2026-07-28",
-    "checked_date": "2026-07-30",
+    "baseline_sha": "5beb35b040e3de97e54fa9e386d7e42d15c295c2",
+    "baseline_date": "2026-10-19",
+    "checked_date": "2026-10-24",
     "license": "MIT"
   },
   "suite": {
     "lazy_pack_item": 40,
-    "stable_source_count": 22,
-    "installed_target_count": 22,
-    "tracked_not_installed_count": 19
+    "stable_source_count": 27,
+    "installed_target_count": 27,
+    "tracked_not_installed_count": 11
   },
   "skills": [
     {"source": "skills/engineering/ask-matt", "target": "engineering-methods", "category": "engineering", "status": "adapted-renamed", "invocation": "explicit"},
@@ -529,40 +624,37 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/upstream-manifest.jso
     {"source": "skills/engineering/domain-modeling", "target": "domain-modeling", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
     {"source": "skills/engineering/grill-with-docs", "target": "grill-with-docs", "category": "engineering", "status": "adapted", "invocation": "explicit"},
     {"source": "skills/engineering/implement", "target": "implement", "category": "engineering", "status": "adapted", "invocation": "explicit"},
+    {"source": "skills/engineering/implement-spec", "target": "implement-spec", "category": "engineering", "status": "adapted", "invocation": "explicit"},
     {"source": "skills/engineering/improve-codebase-architecture", "target": "improve-codebase-architecture", "category": "engineering", "status": "adapted", "invocation": "explicit"},
+    {"source": "skills/engineering/pr", "target": "pr", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
     {"source": "skills/engineering/prototype", "target": "prototype", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
     {"source": "skills/engineering/research", "target": "research", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
-    {"source": "skills/engineering/resolving-merge-conflicts", "target": "resolving-merge-conflicts", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
+    {"source": "skills/engineering/retro", "target": "retro", "category": "engineering", "status": "adapted", "invocation": "explicit"},
     {"source": "skills/engineering/setup-matt-pocock-skills", "target": "setup-engineering-methods", "category": "engineering", "status": "adapted-renamed", "invocation": "explicit"},
     {"source": "skills/engineering/tdd", "target": "tdd", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
     {"source": "skills/engineering/to-spec", "target": "to-spec", "category": "engineering", "status": "adapted", "invocation": "explicit"},
     {"source": "skills/engineering/to-tickets", "target": "to-tickets", "category": "engineering", "status": "adapted", "invocation": "explicit"},
     {"source": "skills/engineering/triage", "target": "triage", "category": "engineering", "status": "adapted", "invocation": "explicit"},
     {"source": "skills/engineering/wayfinder", "target": "wayfinder", "category": "engineering", "status": "adapted", "invocation": "explicit"},
+    {"source": "skills/engineering/wizard", "target": "wizard", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
     {"source": "skills/productivity/grill-me", "target": "grill-me", "category": "productivity", "status": "adapted", "invocation": "explicit"},
     {"source": "skills/productivity/grilling", "target": "grilling", "category": "productivity", "status": "adapted", "invocation": "model-or-explicit"},
     {"source": "skills/productivity/handoff", "target": "handoff", "category": "productivity", "status": "adapted", "invocation": "explicit"},
     {"source": "skills/productivity/teach", "target": "teach", "category": "productivity", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/productivity/writing-great-skills", "target": "writing-great-skills", "category": "productivity", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/deprecated/design-an-interface", "target": null, "category": "deprecated", "status": "tracked-not-installed"},
-    {"source": "skills/deprecated/qa", "target": null, "category": "deprecated", "status": "tracked-not-installed"},
-    {"source": "skills/deprecated/request-refactor-plan", "target": null, "category": "deprecated", "status": "tracked-not-installed"},
-    {"source": "skills/deprecated/ubiquitous-language", "target": null, "category": "deprecated", "status": "tracked-not-installed"},
-    {"source": "skills/in-progress/batch-grill-me", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
+    {"source": "skills/productivity/to-questionnaire", "target": "to-questionnaire", "category": "productivity", "status": "adapted", "invocation": "explicit"},
+    {"source": "skills/productivity/wait-what", "target": "wait-what", "category": "productivity", "status": "adapted", "invocation": "explicit"},
+    {"source": "skills/productivity/writing-for-agents", "target": "writing-for-agents", "category": "productivity", "status": "adapted", "invocation": "explicit"},
+    {"source": "skills/in-progress/chief-of-staff", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
     {"source": "skills/in-progress/claude-handoff", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
     {"source": "skills/in-progress/loop-me", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
     {"source": "skills/in-progress/setup-ts-deep-modules", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
-    {"source": "skills/in-progress/to-questionnaire", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
-    {"source": "skills/in-progress/wizard", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
     {"source": "skills/in-progress/writing-beats", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
     {"source": "skills/in-progress/writing-fragments", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
     {"source": "skills/in-progress/writing-shape", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
     {"source": "skills/misc/git-guardrails-claude-code", "target": null, "category": "misc", "status": "tracked-not-installed"},
     {"source": "skills/misc/migrate-to-shoehorn", "target": null, "category": "misc", "status": "tracked-not-installed"},
-    {"source": "skills/misc/scaffold-exercises", "target": null, "category": "misc", "status": "tracked-not-installed"},
-    {"source": "skills/misc/setup-pre-commit", "target": null, "category": "misc", "status": "tracked-not-installed"},
-    {"source": "skills/personal/edit-article", "target": null, "category": "personal", "status": "tracked-not-installed"},
-    {"source": "skills/personal/obsidian-vault", "target": null, "category": "personal", "status": "tracked-not-installed"}
+    {"source": "skills/misc/obsidian-Readwise", "target": null, "category": "misc", "status": "tracked-not-installed"},
+    {"source": "skills/misc/setup-pre-commit", "target": null, "category": "misc", "status": "tracked-not-installed"}
   ]
 }
 AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_UPSTREAM_MANIFEST_JSON_679CC865CB
@@ -861,7 +953,7 @@ name: code-review
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/code-review/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use for branch, PR or work-in-progress reviews against repo standards and the spec."
 ---
@@ -898,7 +990,7 @@ Look for the originating spec, in this order:
 
 ### 3. Identify the standards sources
 
-Anything in the repo that documents how code should be written, such as `CODING_STANDARDS.md` or `CONTRIBUTING.md`.
+Search the repo for every file that documents how code should be written. When `CODING_STANDARDS.md` or `CONTRIBUTING.md` exists, it must be on the list.
 
 On top of whatever the repo documents, the Standards axis always carries the **smell baseline** below — a fixed set of Fowler code smells (_Refactoring_, ch.3) that applies even when a repo documents nothing. Two rules bind it:
 
@@ -920,12 +1012,12 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 - **Middle Man** — a class or function that mostly just delegates onward. → cut it, call the real target direct.
 - **Refused Bequest** — a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
 
-### 4. Run two independent review contexts
+### 4. Spawn two sub-agents in parallel
 
-Run Standards and Spec as independent review contexts. Prefer parallel
-read-only sub-agents when the active Agent supports them. If delegation is
-unavailable, run the two axes serially with separate temporary notes so one
-axis does not bias the other.
+Spawn both review sub-agents in the foreground when the active Agent supports
+them, wait for both to return, and aggregate their reports (Step 5). If
+delegation is unavailable, run the two axes serially with separate temporary
+notes so one axis does not bias the other.
 
 **Standards sub-agent prompt** — include:
 
@@ -989,7 +1081,7 @@ name: codebase-design
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/codebase-design/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to design or improve a module interface, place a seam, or make code testable."
 ---
@@ -1000,23 +1092,23 @@ Design **deep modules**: a lot of behaviour behind a small interface, placed at 
 
 ## Glossary
 
-Use these terms exactly — don't substitute "component," "service," "API," or "boundary." Consistent language is the whole point.
+Use these terms exactly: don't substitute "component," "service," "API," or "boundary." Consistent language is the whole point.
 
-**Module** — anything with an interface and an implementation. Deliberately scale-agnostic: a function, class, package, or tier-spanning slice. _Avoid_: unit, component, service.
+**Module**: anything with an interface and an implementation. Deliberately scale-agnostic: a function, class, package, or tier-spanning slice. _Avoid_: unit, component, service.
 
-**Interface** — everything a caller must know to use the module correctly: the type signature, but also invariants, ordering constraints, error modes, required configuration, and performance characteristics. _Avoid_: API, signature (too narrow — they refer only to the type-level surface).
+**Interface**: everything a caller must know to use the module correctly: the type signature, but also invariants, ordering constraints, error modes, required configuration, and performance characteristics. _Avoid_: API, signature (too narrow: they refer only to the type-level surface).
 
-**Implementation** — what's inside a module, its body of code. Distinct from **Adapter**: a thing can be a small adapter with a large implementation (a Postgres repo) or a large adapter with a small implementation (an in-memory fake). Reach for "adapter" when the seam is the topic; "implementation" otherwise.
+**Implementation**: what's inside a module, its body of code. Distinct from **Adapter**: a thing can be a small adapter with a large implementation (a Postgres repo) or a large adapter with a small implementation (an in-memory fake). Reach for "adapter" when the seam is the topic; "implementation" otherwise.
 
-**Depth** — leverage at the interface: the amount of behaviour a caller (or test) can exercise per unit of interface they have to learn. A module is **deep** when a large amount of behaviour sits behind a small interface, **shallow** when the interface is nearly as complex as the implementation.
+**Depth**: leverage at the interface: the amount of behaviour a caller (or test) can exercise per unit of interface they have to learn. A module is **deep** when a large amount of behaviour sits behind a small interface, **shallow** when the interface is nearly as complex as the implementation.
 
-**Seam** _(Michael Feathers)_ — a place where you can alter behaviour without editing in that place; the *location* at which a module's interface lives. Where to put the seam is its own design decision, distinct from what goes behind it. _Avoid_: boundary (overloaded with DDD's bounded context).
+**Seam** _(Michael Feathers)_: a place where you can alter behaviour without editing in that place; the *location* at which a module's interface lives. Where to put the seam is its own design decision, distinct from what goes behind it. _Avoid_: boundary (overloaded with DDD's bounded context).
 
-**Adapter** — a concrete thing that satisfies an interface at a seam. Describes *role* (what slot it fills), not substance (what's inside).
+**Adapter**: a concrete thing that satisfies an interface at a seam. Describes *role* (what slot it fills), not substance (what's inside).
 
-**Leverage** — what callers get from depth: more capability per unit of interface they learn. One implementation pays back across N call sites and M tests.
+**Leverage**: what callers get from depth: more capability per unit of interface they learn. One implementation pays back across N call sites and M tests.
 
-**Locality** — what maintainers get from depth: change, bugs, knowledge, and verification concentrate in one place rather than spreading across callers. Fix once, fixed everywhere.
+**Locality**: what maintainers get from depth: change, bugs, knowledge, and verification concentrate in one place rather than spreading across callers. Fix once, fixed everywhere.
 
 ## Deep vs shallow
 
@@ -1050,7 +1142,7 @@ When designing an interface, ask:
 
 ## Principles
 
-- **Depth is a property of the interface, not the implementation.** A deep module can be internally composed of small, mockable, swappable parts — they just aren't part of the interface. A module can have **internal seams** (private to its implementation, used by its own tests) as well as the **external seam** at its interface.
+- **Depth is a property of the interface, not the implementation.** A deep module can be internally composed of small, mockable, swappable parts: they just aren't part of the interface. A module can have **internal seams** (private to its implementation, used by its own tests) as well as the **external seam** at its interface.
 - **The deletion test.** Imagine deleting the module. If complexity vanishes, it was a pass-through. If complexity reappears across N callers, it was earning its keep.
 - **The interface is the test surface.** Callers and tests cross the same seam. If you want to test *past* the interface, the module is probably the wrong shape.
 - **One adapter means a hypothetical seam. Two adapters means a real one.** Don't introduce a seam unless something actually varies across it.
@@ -1096,13 +1188,13 @@ Good interfaces make testing natural:
 ## Rejected framings
 
 - **Depth as ratio of implementation-lines to interface-lines** (Ousterhout): rewards padding the implementation. We use depth-as-leverage instead.
-- **"Interface" as the TypeScript `interface` keyword or a class's public methods**: too narrow — interface here includes every fact a caller must know.
+- **"Interface" as the TypeScript `interface` keyword or a class's public methods**: too narrow, since interface here includes every fact a caller must know.
 - **"Boundary"**: overloaded with DDD's bounded context. Say **seam** or **interface**.
 
 ## Going deeper
 
-- **Deepening a cluster given its dependencies** — see [DEEPENING.md](references/DEEPENING.md): dependency categories, seam discipline, and replace-don't-layer testing.
-- **Exploring alternative interfaces** — see [DESIGN-IT-TWICE.md](references/DESIGN-IT-TWICE.md): design the interface several radically different ways in independent contexts, preferably with parallel read-only sub-agents, then compare on depth, locality, and seam placement. If delegation is unavailable, run the alternatives serially without showing one design to the next.
+- **Deepening a cluster given its dependencies**: see [DEEPENING.md](references/DEEPENING.md) for dependency categories, seam discipline, and replace-don't-layer testing.
+- **Exploring alternative interfaces**: see [DESIGN-IT-TWICE.md](references/DESIGN-IT-TWICE.md) to design the interface several radically different ways in independent contexts, preferably with parallel read-only sub-agents, then compare on depth, locality, and seam placement. If delegation is unavailable, run the alternatives serially without showing one design to the next.
 
 ### Agent execution notes
 
@@ -1129,7 +1221,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/codebase-design/references/DEEPENING.m
 cat > "{{SYNC_ROOT}}/skills/codebase-design/references/DEEPENING.md" <<'AGENT_LAZYPACK_CODEBASE_DESIGN_REFERENCES_DEEPENING_MD_EC5DE2A9C5'
 # Deepening
 
-How to deepen a cluster of shallow modules safely, given its dependencies. Assumes the vocabulary in [SKILL.md](../SKILL.md) — **module**, **interface**, **seam**, **adapter**.
+How to deepen a cluster of shallow modules safely, given its dependencies. Assumes the vocabulary in [SKILL.md](../SKILL.md): **module**, **interface**, **seam**, **adapter**.
 
 ## Dependency categories
 
@@ -1137,7 +1229,7 @@ When assessing a candidate for deepening, classify its dependencies. The categor
 
 ### 1. In-process
 
-Pure computation, in-memory state, no I/O. Always deepenable — merge the modules and test through the new interface directly. No adapter needed.
+Pure computation, in-memory state, no I/O. Always deepenable: merge the modules and test through the new interface directly. No adapter needed.
 
 ### 2. Local-substitutable
 
@@ -1160,10 +1252,10 @@ Third-party services (Stripe, Twilio, etc.) you don't control. The deepened modu
 
 ## Testing strategy: replace, don't layer
 
-- Old unit tests on shallow modules become waste once tests at the deepened module's interface exist — delete them.
+- Old unit tests on shallow modules become waste once tests at the deepened module's interface exist; delete them.
 - Write new tests at the deepened module's interface. The **interface is the test surface**.
 - Tests assert on observable outcomes through the interface, not internal state.
-- Tests should survive internal refactors — they describe behaviour, not implementation. If a test has to change when the implementation changes, it's testing past the interface.
+- Tests should survive internal refactors, since they describe behaviour, not implementation. If a test has to change when the implementation changes, it's testing past the interface.
 AGENT_LAZYPACK_CODEBASE_DESIGN_REFERENCES_DEEPENING_MD_EC5DE2A9C5
 
 # codebase-design/references/DESIGN-IT-TWICE.md
@@ -1171,9 +1263,9 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/codebase-design/references/DESIGN-IT-T
 cat > "{{SYNC_ROOT}}/skills/codebase-design/references/DESIGN-IT-TWICE.md" <<'AGENT_LAZYPACK_CODEBASE_DESIGN_REFERENCES_DESIGN_IT_TWICE_MD_D8F1AE5EB4'
 # Design It Twice
 
-When the user wants to explore alternative interfaces for a chosen deepening candidate, use this parallel sub-agent pattern. Based on "Design It Twice" (Ousterhout) — your first idea is unlikely to be the best.
+When the user wants to explore alternative interfaces for a chosen deepening candidate, use this parallel sub-agent pattern. Based on "Design It Twice" (Ousterhout): your first idea is unlikely to be the best.
 
-Uses the vocabulary in [SKILL.md](../SKILL.md) — **module**, **interface**, **seam**, **adapter**, **leverage**.
+Uses the vocabulary in [SKILL.md](../SKILL.md): **module**, **interface**, **seam**, **adapter**, **leverage**.
 
 ## Process
 
@@ -1183,39 +1275,36 @@ Before spawning sub-agents, write a user-facing explanation of the problem space
 
 - The constraints any new interface would need to satisfy
 - The dependencies it would rely on, and which category they fall into (see [DEEPENING.md](DEEPENING.md))
-- A rough illustrative code sketch to ground the constraints — not a proposal, just a way to make the constraints concrete
+- A rough illustrative code sketch to ground the constraints, not a proposal, just a way to make the constraints concrete
 
 Show this to the user, then immediately proceed to Step 2. The user reads and thinks while the sub-agents work in parallel.
 
 ### 2. Spawn sub-agents
 
-Produce at least three independent design passes in parallel when the active
-Agent supports bounded read-only delegation; otherwise create them serially
-while hiding prior candidates until each pass is complete. Each pass must
-produce a **radically different** interface for the deepened module.
+Spawn 3+ sub-agents in parallel when the active Agent supports them (or run serially in isolated contexts). Each must produce a **radically different** interface for the deepened module.
 
 Prompt each sub-agent with a separate technical brief (file paths, coupling details, dependency category from [DEEPENING.md](DEEPENING.md), what sits behind the seam). The brief is independent of the user-facing problem-space explanation in Step 1. Give each agent a different design constraint:
 
-- Agent 1: "Minimize the interface — aim for 1–3 entry points max. Maximise leverage per entry point."
-- Agent 2: "Maximise flexibility — support many use cases and extension."
-- Agent 3: "Optimise for the most common caller — make the default case trivial."
+- Agent 1: "Minimize the interface: aim for 1–3 entry points max. Maximise leverage per entry point."
+- Agent 2: "Maximise flexibility: support many use cases and extension."
+- Agent 3: "Optimise for the most common caller: make the default case trivial."
 - Agent 4 (if applicable): "Design around ports & adapters for cross-seam dependencies."
 
-Include both [SKILL.md](../SKILL.md) vocabulary and CONTEXT.md vocabulary in the brief so each sub-agent names things consistently with the architecture language and the project's domain language.
+Include both [SKILL.md](../SKILL.md) vocabulary and `GLOSSARY.md` (or `CONTEXT.md`) vocabulary in the brief so each sub-agent names things consistently with the architecture language and the project's domain language.
 
 Each sub-agent outputs:
 
-1. Interface (types, methods, params — plus invariants, ordering, error modes)
+1. Interface (types, methods, params, plus invariants, ordering, error modes)
 2. Usage example showing how callers use it
 3. What the implementation hides behind the seam
 4. Dependency strategy and adapters (see [DEEPENING.md](DEEPENING.md))
-5. Trade-offs — where leverage is high, where it's thin
+5. Trade-offs: where leverage is high, where it's thin
 
 ### 3. Present and compare
 
 Present designs sequentially so the user can absorb each one, then compare them in prose. Contrast by **depth** (leverage at the interface), **locality** (where change concentrates), and **seam placement**.
 
-After comparing, give your own recommendation: which design you think is strongest and why. If elements from different designs would combine well, propose a hybrid. Be opinionated — the user wants a strong read, not a menu.
+After comparing, give your own recommendation: which design you think is strongest and why. If elements from different designs would combine well, propose a hybrid. Be opinionated: the user wants a strong read, not a menu.
 AGENT_LAZYPACK_CODEBASE_DESIGN_REFERENCES_DESIGN_IT_TWICE_MD_D8F1AE5EB4
 
 test -f "{{SYNC_ROOT}}/skills/codebase-design/SKILL.md" && echo "codebase-design installed for Codex, Claude, and AntiGravity"
@@ -1230,7 +1319,7 @@ name: diagnosing-bugs
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/diagnosing-bugs/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when asked to diagnose or debug, or when something is broken, failing or slow."
 ---
@@ -1239,12 +1328,16 @@ description: "Use when asked to diagnose or debug, or when something is broken, 
 
 A discipline for hard bugs. Skip phases only when explicitly justified.
 
-When exploring the codebase, read `CONTEXT.md` (if it exists) to get a clear mental model of the relevant modules, and check ADRs in the area you're touching.
+When exploring the codebase, read `GLOSSARY.md` (or legacy `CONTEXT.md` if it exists) to get a clear mental model of the relevant modules, and check ADRs in the area you're touching.
 
 Respect the user's requested outcome. For a diagnosis-only request, complete
 Phases 1-4, identify the root cause with evidence, and stop before editing
 production code. Continue through fix and regression test only when the user
 asked to fix the problem.
+
+## Redact
+
+Wait: before you paste, log, save, or echo anything, strip every secret (tokens, passwords, cookies, API keys, `Authorization` headers, session IDs, connection strings) down to `<REDACTED>`. In repro scripts and harnesses, read credentials from env vars, never literals; when asking the user for a HAR, log dump, or `capture` response, tell them which fields to strip first, and quote only the signal lines from any captured artifact, never raw headers or env.
 
 ## Phase 1 — Build a feedback loop
 
@@ -1353,7 +1446,7 @@ A correct seam is one where the test exercises the **real bug pattern** as it oc
 If a correct seam exists:
 
 1. Turn the minimised repro into a failing test at that seam.
-2. Watch it fail.
+2. Watch it fail. If you forced the red by mutating code or a fixture, `diff` against a pristine copy to prove the mutation landed before you trust it.
 3. Apply the fix.
 4. Watch it pass.
 5. Re-run the Phase 1 feedback loop against the original (un-minimised) scenario.
@@ -1397,6 +1490,8 @@ cat > "{{SYNC_ROOT}}/skills/diagnosing-bugs/scripts/hitl-loop.template.sh" <<'AG
 #   capture VAR "<question>"      → show question, read response into VAR
 #
 # At the end, captured values are printed as KEY=VALUE for the agent to parse.
+# NOTE: capture prints its value to the terminal. Never capture passwords,
+# tokens, cookies, or API keys — leave signing in as a `step`.
 
 set -euo pipefail
 
@@ -1440,14 +1535,14 @@ name: domain-modeling
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/domain-modeling/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to pin down domain terminology or record an architectural decision."
 ---
 
 # Domain Modeling
 
-Actively build and sharpen the project's domain model as you design. This is the *active* discipline — challenging terms, inventing edge-case scenarios, and writing the glossary and decisions down the moment they crystallise. (Merely *reading* `CONTEXT.md` for vocabulary is not this skill — that's a one-line habit any skill can do. This skill is for when you're changing the model, not just consuming it.)
+Actively build and sharpen the project's domain model as you design. This is the *active* discipline: challenging terms, inventing edge-case scenarios, and writing the glossary and decisions down the moment they crystallise. (Merely *reading* `GLOSSARY.md` or legacy `CONTEXT.md` for vocabulary is not this skill: that's a one-line habit any skill can do. This skill is for when you're changing the model, not just consuming it.)
 
 ## File structure
 
@@ -1455,7 +1550,7 @@ Most repos have a single context:
 
 ```
 /
-├── CONTEXT.md
+├── GLOSSARY.md
 ├── docs/
 │   └── adr/
 │       ├── 0001-event-sourced-orders.md
@@ -1463,33 +1558,33 @@ Most repos have a single context:
 └── src/
 ```
 
-If a `CONTEXT-MAP.md` exists at the root, the repo has multiple contexts. The map points to where each one lives:
+If a `GLOSSARY-MAP.md` exists at the root, the repo has multiple contexts. The map points to where each one lives:
 
 ```
 /
-├── CONTEXT-MAP.md
+├── GLOSSARY-MAP.md
 ├── docs/
 │   └── adr/                          ← system-wide decisions
 ├── src/
 │   ├── ordering/
-│   │   ├── CONTEXT.md
+│   │   ├── GLOSSARY.md
 │   │   └── docs/adr/                 ← context-specific decisions
 │   └── billing/
-│       ├── CONTEXT.md
+│       ├── GLOSSARY.md
 │       └── docs/adr/
 ```
 
-Create files lazily — only when you have something to write. If no `CONTEXT.md` exists, create one when the first term is resolved. If no `docs/adr/` exists, create it when the first ADR is needed.
+Create files lazily: only when you have something to write. If no `GLOSSARY.md` (or legacy `CONTEXT.md`) exists, create `GLOSSARY.md` when the first term is resolved. If a repo already uses `CONTEXT.md` / `CONTEXT-MAP.md`, update the existing file unless the user wants to rename it to `GLOSSARY.md`. If no `docs/adr/` exists, create it when the first ADR is needed.
 
 ## During the session
 
 ### Challenge against the glossary
 
-When the user uses a term that conflicts with the existing language in `CONTEXT.md`, call it out immediately. "Your glossary defines 'cancellation' as X, but you seem to mean Y — which is it?"
+When the user uses a term that conflicts with the existing language in `GLOSSARY.md` (or `CONTEXT.md`), call it out immediately. "Your glossary defines 'cancellation' as X, but you seem to mean Y: which is it?"
 
 ### Sharpen fuzzy language
 
-When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account' — do you mean the Customer or the User? Those are different things."
+When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account': do you mean the Customer or the User? Those are different things."
 
 ### Discuss concrete scenarios
 
@@ -1497,21 +1592,21 @@ When domain relationships are being discussed, stress-test them with specific sc
 
 ### Cross-reference with code
 
-When the user states how something works, check whether the code agrees. If you find a contradiction, surface it: "Your code cancels entire Orders, but you just said partial cancellation is possible — which is right?"
+When the user states how something works, check whether the code agrees. If you find a contradiction, surface it: "Your code cancels entire Orders, but you just said partial cancellation is possible: which is right?"
 
-### Update CONTEXT.md inline
+### Update GLOSSARY.md inline
 
-When a term is resolved, update `CONTEXT.md` right there. Don't batch these up — capture them as they happen. Use the format in [CONTEXT-FORMAT.md](references/CONTEXT-FORMAT.md).
+When a term is resolved, update `GLOSSARY.md` (or the repo's existing `CONTEXT.md`) right there. Don't batch these up: capture them as they happen. Use the format in [GLOSSARY-FORMAT.md](references/GLOSSARY-FORMAT.md).
 
-`CONTEXT.md` should be totally devoid of implementation details. Do not treat `CONTEXT.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
+`GLOSSARY.md` should be totally devoid of implementation details. Do not treat `GLOSSARY.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
 
 ### Offer ADRs sparingly
 
 Only offer to create an ADR when all three are true:
 
-1. **Hard to reverse** — the cost of changing your mind later is meaningful
-2. **Surprising without context** — a future reader will wonder "why did they do it this way?"
-3. **The result of a real trade-off** — there were genuine alternatives and you picked one for specific reasons
+1. **Hard to reverse**: the cost of changing your mind later is meaningful
+2. **Surprising without context**: a future reader will wonder "why did they do it this way?"
+3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
 
 If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](references/ADR-FORMAT.md).
 AGENT_LAZYPACK_DOMAIN_MODELING_SKILL_MD_0E95F5A366
@@ -1532,7 +1627,7 @@ cat > "{{SYNC_ROOT}}/skills/domain-modeling/references/ADR-FORMAT.md" <<'AGENT_L
 
 ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
 
-Create the `docs/adr/` directory lazily — only when the first ADR is needed.
+Create the `docs/adr/` directory lazily: only when the first ADR is needed.
 
 ## Template
 
@@ -1542,15 +1637,15 @@ Create the `docs/adr/` directory lazily — only when the first ADR is needed.
 {1-3 sentences: what's the context, what did we decide, and why.}
 ```
 
-That's it. An ADR can be a single paragraph. The value is in recording *that* a decision was made and *why* — not in filling out sections.
+That's it. An ADR can be a single paragraph. The value is in recording *that* a decision was made and *why*, not in filling out sections.
 
 ## Optional sections
 
 Only include these when they add genuine value. Most ADRs won't need them.
 
-- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`) — useful when decisions are revisited
-- **Considered Options** — only when the rejected alternatives are worth remembering
-- **Consequences** — only when non-obvious downstream effects need to be called out
+- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`): useful when decisions are revisited
+- **Considered Options**: only when the rejected alternatives are worth remembering
+- **Consequences**: only when non-obvious downstream effects need to be called out
 
 ## Numbering
 
@@ -1560,27 +1655,27 @@ Scan `docs/adr/` for the highest existing number and increment by one.
 
 All three of these must be true:
 
-1. **Hard to reverse** — the cost of changing your mind later is meaningful
-2. **Surprising without context** — a future reader will look at the code and wonder "why on earth did they do it this way?"
-3. **The result of a real trade-off** — there were genuine alternatives and you picked one for specific reasons
+1. **Hard to reverse**: the cost of changing your mind later is meaningful
+2. **Surprising without context**: a future reader will look at the code and wonder "why on earth did they do it this way?"
+3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
 
-If a decision is easy to reverse, skip it — you'll just reverse it. If it's not surprising, nobody will wonder why. If there was no real alternative, there's nothing to record beyond "we did the obvious thing."
+If a decision is easy to reverse, skip it: you'll just reverse it. If it's not surprising, nobody will wonder why. If there was no real alternative, there's nothing to record beyond "we did the obvious thing."
 
 ### What qualifies
 
 - **Architectural shape.** "We're using a monorepo." "The write model is event-sourced, the read model is projected into Postgres."
 - **Integration patterns between contexts.** "Ordering and Billing communicate via domain events, not synchronous HTTP."
-- **Technology choices that carry lock-in.** Database, message bus, auth provider, deployment target. Not every library — just the ones that would take a quarter to swap out.
+- **Technology choices that carry lock-in.** Database, message bus, auth provider, deployment target. Not every library: just the ones that would take a quarter to swap out.
 - **Boundary and scope decisions.** "Customer data is owned by the Customer context; other contexts reference it by ID only." The explicit no-s are as valuable as the yes-s.
 - **Deliberate deviations from the obvious path.** "We're using manual SQL instead of an ORM because X." Anything where a reasonable reader would assume the opposite. These stop the next engineer from "fixing" something that was deliberate.
 - **Constraints not visible in the code.** "We can't use AWS because of compliance requirements." "Response times must be under 200ms because of the partner API contract."
-- **Rejected alternatives when the rejection is non-obvious.** If you considered GraphQL and picked REST for subtle reasons, record it — otherwise someone will suggest GraphQL again in six months.
+- **Rejected alternatives when the rejection is non-obvious.** If you considered GraphQL and picked REST for subtle reasons, record it; otherwise someone will suggest GraphQL again in six months.
 AGENT_LAZYPACK_DOMAIN_MODELING_REFERENCES_ADR_FORMAT_MD_CD816FC94E
 
-# domain-modeling/references/CONTEXT-FORMAT.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/domain-modeling/references/CONTEXT-FORMAT.md")"
-cat > "{{SYNC_ROOT}}/skills/domain-modeling/references/CONTEXT-FORMAT.md" <<'AGENT_LAZYPACK_DOMAIN_MODELING_REFERENCES_CONTEXT_FORMAT_MD_677BF2A019'
-# CONTEXT.md Format
+# domain-modeling/references/GLOSSARY-FORMAT.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/domain-modeling/references/GLOSSARY-FORMAT.md")"
+cat > "{{SYNC_ROOT}}/skills/domain-modeling/references/GLOSSARY-FORMAT.md" <<'AGENT_LAZYPACK_DOMAIN_MODELING_REFERENCES_GLOSSARY_FORMAT_MD_27EB43689D'
+# GLOSSARY.md Format
 
 ## Structure
 
@@ -1613,18 +1708,18 @@ _Avoid_: Client, buyer, account
 
 ## Single vs multi-context repos
 
-**Single context (most repos):** One `CONTEXT.md` at the repo root.
+**Single context (most repos):** One `GLOSSARY.md` at the repo root.
 
-**Multiple contexts:** A `CONTEXT-MAP.md` at the repo root lists the contexts, where they live, and how they relate to each other:
+**Multiple contexts:** A `GLOSSARY-MAP.md` at the repo root lists the contexts, where they live, and how they relate to each other:
 
 ```md
-# Context Map
+# Glossary Map
 
 ## Contexts
 
-- [Ordering](./src/ordering/CONTEXT.md) — receives and tracks customer orders
-- [Billing](./src/billing/CONTEXT.md) — generates invoices and processes payments
-- [Fulfillment](./src/fulfillment/CONTEXT.md) — manages warehouse picking and shipping
+- [Ordering](./src/ordering/GLOSSARY.md) — receives and tracks customer orders
+- [Billing](./src/billing/GLOSSARY.md) — generates invoices and processes payments
+- [Fulfillment](./src/fulfillment/GLOSSARY.md) — manages warehouse picking and shipping
 
 ## Relationships
 
@@ -1635,12 +1730,12 @@ _Avoid_: Client, buyer, account
 
 The skill infers which structure applies:
 
-- If `CONTEXT-MAP.md` exists, read it to find contexts
-- If only a root `CONTEXT.md` exists, single context
-- If neither exists, create a root `CONTEXT.md` lazily when the first term is resolved
+- If `GLOSSARY-MAP.md` (or legacy `CONTEXT-MAP.md`) exists, read it to find contexts
+- If only a root `GLOSSARY.md` (or legacy `CONTEXT.md`) exists, single context
+- If neither exists, create a root `GLOSSARY.md` lazily when the first term is resolved
 
 When multiple contexts exist, infer which one the current topic relates to. If unclear, ask.
-AGENT_LAZYPACK_DOMAIN_MODELING_REFERENCES_CONTEXT_FORMAT_MD_677BF2A019
+AGENT_LAZYPACK_DOMAIN_MODELING_REFERENCES_GLOSSARY_FORMAT_MD_27EB43689D
 
 test -f "{{SYNC_ROOT}}/skills/domain-modeling/SKILL.md" && echo "domain-modeling installed for Codex, Claude, and AntiGravity"
 
@@ -1654,18 +1749,20 @@ name: grill-with-docs
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/grill-with-docs/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to be grilled on a codebase plan and capture domain terms."
 ---
 
 Run a `$grilling` session while applying `$domain-modeling`.
 
-- Ask one decision question at a time and recommend an answer.
+- Ask the current decision frontier in rounds and recommend an answer for each
+  question so "yes" accepts it.
 - Look up discoverable facts instead of asking the user.
-- Update `CONTEXT.md` only when a domain term is resolved.
-- Offer an ADR only when the decision is hard to reverse, affects multiple
-  parts of the system, and is not obvious from the code.
+- Update `GLOSSARY.md` (or legacy `CONTEXT.md`) inline when a domain term is
+  resolved.
+- Offer an ADR only when the decision is hard to reverse, surprising without
+  context, and the result of a real trade-off.
 - Respect project `AGENTS.md` and existing ADRs.
 - Do not implement, publish tickets, or change external state until the user
   confirms shared understanding and separately authorizes the next stage.
@@ -1694,25 +1791,27 @@ name: implement
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/implement/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to implement an approved spec, issue or ticket."
 ---
 
 # Implement
 
-1. Read project rules, the complete spec or ticket, its blockers, related
-   domain glossary, and relevant ADRs.
+1. If the user passes a ticket reference, fetch it from the issue tracker and
+   state its title before starting. If the reference is ambiguous, ask. Read
+   project rules, the complete spec or ticket, its blockers, related domain
+   glossary (`GLOSSARY.md` or legacy `CONTEXT.md`), and relevant ADRs.
 2. Confirm the work is unblocked and the requested scope is implementable.
    Resolve factual gaps from the repo; stop for a decision only when it would
    materially change the result.
-3. Identify the highest useful public test seams. Use `$tdd` for behavior that
-   benefits from a tight red-green loop.
+3. Identify the highest useful public test seams. Invoke `$tdd` for behavior
+   that benefits from a tight red-green loop.
 4. Implement one vertical tracer-bullet slice at a time. Keep the project
    runnable between slices.
 5. Run focused type checks, lint, and tests during the work. At the end, run
    the complete relevant verification required by project rules.
-6. Run `$code-review` from an agreed fixed point. Address in-scope blocking
+6. Invoke `$code-review` from an agreed fixed point. Address in-scope blocking
    findings and rerun affected checks.
 7. Report the implemented scope, tests, review findings, changed files, and
    anything intentionally left out.
@@ -1735,6 +1834,119 @@ AGENT_LAZYPACK_IMPLEMENT_AGENTS_OPENAI_YAML_DEB9755D27
 
 test -f "{{SYNC_ROOT}}/skills/implement/SKILL.md" && echo "implement installed for Codex, Claude, and AntiGravity"
 
+# ---- implement-spec ----
+mkdir -p "{{SYNC_ROOT}}/skills/implement-spec"
+# implement-spec/SKILL.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/implement-spec/SKILL.md")"
+cat > "{{SYNC_ROOT}}/skills/implement-spec/SKILL.md" <<'AGENT_LAZYPACK_IMPLEMENT_SPEC_SKILL_MD_0E95F5A366'
+---
+name: implement-spec
+metadata:
+  upstream-repository: "https://github.com/mattpocock/skills"
+  upstream-path: "skills/engineering/implement-spec/SKILL.md"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  adaptation: "Codex-Claude-AntiGravity shared package"
+description: "Use only when explicitly asked to implement a whole spec across its ticket frontier."
+---
+
+# Implement Spec
+
+Implement a whole spec on one **integration branch**: walk the ready ticket
+**frontier** until every child ticket is merged into the integration branch,
+then close with `$code-review`.
+
+The issue tracker should have been provided to you — run
+`$setup-engineering-methods` if `docs/agents/issue-tracker.md` is missing.
+
+## 1. Anchor on the integration branch
+
+Confirm you are on the integration branch for this spec (not the default branch,
+unless the user explicitly told you to work there). Note the branch name and its
+starting SHA as `<base-sha>` — `$code-review` will diff from here at the end.
+
+Confirm git worktrees work in this repo (`git worktree list`) when using
+parallel sub-agents; if they don't, stop and fix that before dispatching
+parallel worktrees, or fall back to serial ticket execution on the integration
+branch.
+
+## 2. Read the ticket graph
+
+Fetch the spec and all of its child tickets (created by `$to-tickets`) from the
+configured issue tracker. Build the dependency graph from each ticket's blocking
+edges.
+
+The **frontier** is the set of open tickets whose blockers are all closed (or
+already merged into the integration branch).
+
+## 3. Work the frontier
+
+Loop until no open tickets remain:
+
+1. **Compute the current frontier.** If open tickets remain but the frontier is
+   empty, the blocking graph has a cycle or an external blocker — stop and
+   report it to the user.
+2. **Spawn one implementer sub-agent per frontier ticket — in parallel** when
+   the active Agent and git worktrees support it, each in its own isolated
+   worktree branched off the current integration branch HEAD. Otherwise execute
+   one frontier ticket at a time serially on the integration branch. Give each
+   implementer:
+   - the ticket reference and the integration branch name;
+   - the instruction to invoke `$implement` on that ticket, commit its work to
+     its worktree branch when local commits are authorized for the integration
+     run, and **not** merge back or close the tracker issue itself;
+   - the instruction to report back its worktree branch, changed files, test
+     results, and any review findings.
+3. **Wait for the wave to finish**, then for each completed worktree branch
+   **one at a time**, run a **merger sub-agent** (or merge serially) on the
+   integration branch:
+   - merge the worktree branch into the integration branch; if it conflicts with
+     an earlier ticket in the same wave, resolve the conflict from both tickets'
+     intent and re-run the project's automated checks (typecheck, tests, lint);
+   - remove the worktree and its temporary branch;
+   - mark the ticket done on the configured tracker only when tracker updates
+     were authorized for this run, so the next frontier calculation sees it.
+
+## 4. Whole-spec review
+
+Once every ticket is merged into the integration branch and the working tree is
+clean, run `$code-review` against `<base-sha>..HEAD` with the spec itself as the
+Spec source. Address any findings on the integration branch and re-run checks
+until green.
+
+Do not push the integration branch, open a PR, or merge into the default branch
+unless the user explicitly authorized that publication step.
+
+## Agent execution notes
+
+- Shared steps: anchor `<base-sha>`, compute the unblocked ticket frontier,
+  implement and verify each slice, merge cleanly into the integration branch,
+  and run a final `$code-review` against `<base-sha>..HEAD`.
+- Codex adapter: use parallel collaboration agents in isolated `git worktree`
+  checkouts when available.
+- Claude adapter: use native subagents with `git worktree` isolation when
+  available.
+- AntiGravity adapter: use native subagents with isolated worktrees or the
+  serial fallback.
+- Fallback: work the frontier one ticket at a time serially on the integration
+  branch without skipping `$implement` verification or the final `$code-review`.
+- Verification: all child tickets are accounted for, automated checks pass on
+  the integration branch, and the final two-axis `$code-review` against
+  `<base-sha>..HEAD` has been reported.
+AGENT_LAZYPACK_IMPLEMENT_SPEC_SKILL_MD_0E95F5A366
+
+# implement-spec/agents/openai.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/implement-spec/agents/openai.yaml")"
+cat > "{{SYNC_ROOT}}/skills/implement-spec/agents/openai.yaml" <<'AGENT_LAZYPACK_IMPLEMENT_SPEC_AGENTS_OPENAI_YAML_DEB9755D27'
+interface:
+  display_name: "Implement Spec"
+  short_description: "Implement a whole spec across its ticket frontier"
+  default_prompt: "Use $implement-spec to work through a spec's ready ticket frontier on an integration branch."
+policy:
+  allow_implicit_invocation: false
+AGENT_LAZYPACK_IMPLEMENT_SPEC_AGENTS_OPENAI_YAML_DEB9755D27
+
+test -f "{{SYNC_ROOT}}/skills/implement-spec/SKILL.md" && echo "implement-spec installed for Codex, Claude, and AntiGravity"
+
 # ---- improve-codebase-architecture ----
 mkdir -p "{{SYNC_ROOT}}/skills/improve-codebase-architecture"
 # improve-codebase-architecture/SKILL.md
@@ -1745,19 +1957,19 @@ name: improve-codebase-architecture
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/improve-codebase-architecture/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked for an architecture review or deepening opportunities."
 ---
 
 # Improve Codebase Architecture
 
-Surface architectural friction and propose **deepening opportunities** — refactors that turn shallow modules into deep ones. The aim is testability and AI-navigability.
+Surface architectural friction and propose **deepening opportunities**: refactors that turn shallow modules into deep ones. The aim is testability and AI-navigability.
 
 This command is _informed_ by the project's domain model and built on a shared design vocabulary:
 
-- Run the `$codebase-design` skill for the architecture vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**) and its principles (the deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real"). Use these terms exactly in every suggestion — don't drift into "component," "service," "API," or "boundary."
-- The domain language in `CONTEXT.md` gives names to good seams; ADRs in `docs/adr/` record decisions this command should not re-litigate.
+- Run the `$codebase-design` skill for the architecture vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**) and its principles (the deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real"). Use these terms exactly in every suggestion: don't drift into "component," "service," "API," or "boundary."
+- The domain language in `GLOSSARY.md` (or legacy `CONTEXT.md`) gives names to good seams; ADRs in `docs/adr/` record decisions this command should not re-litigate.
 
 ## Process
 
@@ -1765,19 +1977,19 @@ This command is _informed_ by the project's domain model and built on a shared d
 
 **Scope before you scan — YAGNI.** Deepening a module pays off by making future changes to it easier, so put extra weight on the parts of the codebase that have recently changed. Decide *where* to look before you look:
 
-- If the user named a direction — a module, a subsystem, a pain point — take it, and skip the inference below.
-- Otherwise, walk back a good stretch of the commit history (`git log --oneline`) to find the codebase's hot spots — the files and areas that keep coming up — and let those paths pull your attention first. If the changes are scattered with no clear hot spot, widen the net.
+- If the user named a direction (a module, a subsystem, a pain point), take it and skip the inference below.
+- Otherwise, walk back a good stretch of the commit history (`git log --oneline`) to find the codebase's hot spots (the files and areas that keep coming up) and let those paths pull your attention first. If the changes are scattered with no clear hot spot, widen the net.
 
-Read the project's domain glossary (`CONTEXT.md`) and any ADRs in the area you're touching first.
+Read the project's domain glossary (`GLOSSARY.md` or legacy `CONTEXT.md`) and any ADRs in the area you're touching first.
 
 For a large codebase, use the active Agent's read-only exploration delegation
 when available; otherwise explore in the current Agent. Keep the scope bounded
-to the selected hot spots. Don't follow rigid heuristics — explore organically
+to the selected hot spots. Don't follow rigid heuristics: explore organically
 and note where you experience friction:
 
 - Where does understanding one concept require bouncing between many small modules?
-- Where are modules **shallow** — interface nearly as complex as the implementation?
-- Where have pure functions been extracted just for testability, but the real bugs hide in how they're called (no **locality**)?
+- Where are modules **shallow**, with the interface nearly as complex as the implementation?
+- Where have pure functions been extracted just for testability, while the real bugs hide in how they're called (no **locality**)?
 - Where do tightly-coupled modules leak across their seams?
 - Which parts of the codebase are untested, or hard to test through their current interface?
 
@@ -1785,22 +1997,22 @@ Apply the **deletion test** to anything you suspect is shallow: would deleting i
 
 ### 2. Present candidates as an HTML report
 
-Write a self-contained HTML file to the OS temp directory so nothing lands in the repo. Resolve the temp dir from `$TMPDIR`, falling back to `/tmp` (or `%TEMP%` on Windows), and write to `<tmpdir>/architecture-review-<timestamp>.html` so each run gets a fresh file. Open it for the user — `xdg-open <path>` on Linux, `open <path>` on macOS, `start <path>` on Windows — and tell them the absolute path.
+Write a self-contained HTML file to the OS temp directory so nothing lands in the repo. Resolve the temp dir from `$TMPDIR`, falling back to `/tmp` (or `%TEMP%` on Windows), and write to `<tmpdir>/architecture-review-<timestamp>.html` so each run gets a fresh file. Open it for the user (`xdg-open <path>` on Linux, `open <path>` on macOS, `start <path>` on Windows) and tell them the absolute path.
 
-The report uses **Tailwind via CDN** for layout and styling, and **Mermaid via CDN** for diagrams where a graph/flow/sequence reliably communicates the structure. Mix Mermaid with hand-crafted CSS/SVG visuals — use Mermaid when relationships are graph-shaped (call graphs, dependencies, sequences), and hand-built divs/SVG when you want something more editorial (mass diagrams, cross-sections, collapse animations). Each candidate gets a **before/after visualisation**. Be visual.
+The report uses **Tailwind via CDN** for layout and styling, and **Mermaid via CDN** for diagrams where a graph/flow/sequence reliably communicates the structure. Mix Mermaid with hand-crafted CSS/SVG visuals: use Mermaid when relationships are graph-shaped (call graphs, dependencies, sequences), and hand-built divs/SVG when you want something more editorial (mass diagrams, cross-sections, collapse animations). Each candidate gets a **before/after visualisation**. Be visual.
 
 For each candidate, render a card with:
 
-- **Files** — which files/modules are involved
-- **Problem** — why the current architecture is causing friction
-- **Solution** — plain English description of what would change
-- **Benefits** — explained in terms of locality and leverage, and how tests would improve
-- **Before / After diagram** — side-by-side, custom-drawn, illustrating the shallowness and the deepening
-- **Recommendation strength** — one of `Strong`, `Worth exploring`, `Speculative`, rendered as a badge
+- **Files**: which files/modules are involved
+- **Problem**: why the current architecture is causing friction
+- **Solution**: plain English description of what would change
+- **Benefits**: explained in terms of locality and leverage, and how tests would improve
+- **Before / After diagram**: side-by-side, custom-drawn, illustrating the shallowness and the deepening
+- **Recommendation strength**: one of `Strong`, `Worth exploring`, `Speculative`, rendered as a badge
 
 End the report with a **Top recommendation** section: which candidate you'd tackle first and why.
 
-**Use CONTEXT.md vocabulary for the domain, and the `$codebase-design` vocabulary for the architecture.** If `CONTEXT.md` defines "Order," talk about "the Order intake module" — not "the FooBarHandler," and not "the Order service."
+**Use `GLOSSARY.md` (or `CONTEXT.md`) vocabulary for the domain, and the `$codebase-design` vocabulary for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module": not "the FooBarHandler," and not "the Order service."
 
 **ADR conflicts**: if a candidate contradicts an existing ADR, only surface it when the friction is real enough to warrant revisiting the ADR. Mark it clearly in the card (e.g. a warning callout: _"contradicts ADR-0007 — but worth reopening because…"_). Don't list every theoretical refactor an ADR forbids.
 
@@ -1810,13 +2022,13 @@ Do NOT propose interfaces yet. After the file is written, ask the user: "Which o
 
 ### 3. Grilling loop
 
-Once the user picks a candidate, run the `$grilling` skill to walk the decision tree with them — constraints, dependencies, the shape of the deepened module, what sits behind the seam, what tests survive.
+Once the user picks a candidate, run the `$grilling` skill to walk the decision tree with them: constraints, dependencies, the shape of the deepened module, what sits behind the seam, what tests survive.
 
-Side effects happen inline as decisions crystallize — run the `$domain-modeling` skill to keep the domain model current as you go:
+Side effects happen inline as decisions crystallize. Run the `$domain-modeling` skill to keep the domain model current as you go:
 
-- **Naming a deepened module after a concept not in `CONTEXT.md`?** Add the term to `CONTEXT.md`. Create the file lazily if it doesn't exist.
-- **Sharpening a fuzzy term during the conversation?** Update `CONTEXT.md` right there.
-- **User rejects the candidate with a load-bearing reason?** Offer an ADR, framed as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing — skip ephemeral reasons ("not worth it right now") and self-evident ones.
+- **Naming a deepened module after a concept not in `GLOSSARY.md`?** Add the term to `GLOSSARY.md` (or `CONTEXT.md`). Create the file lazily if it doesn't exist.
+- **Sharpening a fuzzy term during the conversation?** Update `GLOSSARY.md` right there.
+- **User rejects the candidate with a load-bearing reason?** Offer an ADR, framed as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing; skip ephemeral reasons ("not worth it right now") and self-evident ones.
 - **Want to explore alternative interfaces for the deepened module?** Run the `$codebase-design` skill and use its design-it-twice parallel sub-agent pattern.
 
 Do not refactor as part of this review. The chosen candidate enters
@@ -1853,7 +2065,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/improve-codebase-architecture/referenc
 cat > "{{SYNC_ROOT}}/skills/improve-codebase-architecture/references/HTML-REPORT.md" <<'AGENT_LAZYPACK_IMPROVE_CODEBASE_ARCHITECTURE_REFERENCES_HTML_REPORT_MD_EB1DF6E1AE'
 # HTML Report Format
 
-The architectural review is rendered as a single self-contained HTML file in the OS temp directory. Tailwind and Mermaid both come from CDNs. Mermaid handles graph-shaped diagrams reliably; hand-built divs and inline SVG handle the more editorial visuals (mass diagrams, cross-sections). Mix the two — don't lean on Mermaid for everything, it'll start to look generic.
+The architectural review is rendered as a single self-contained HTML file in the OS temp directory. Tailwind and Mermaid both come from CDNs. Mermaid handles graph-shaped diagrams reliably; hand-built divs and inline SVG handle the more editorial visuals (mass diagrams, cross-sections). Mix the two: don't lean on Mermaid for everything, it'll start to look generic.
 
 ## Scaffold
 
@@ -1862,7 +2074,7 @@ The architectural review is rendered as a single self-contained HTML file in the
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Architecture review — {{repo name}}</title>
+    <title>Architecture review for {{repo name}}</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script type="module">
       import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
@@ -1888,7 +2100,7 @@ The architectural review is rendered as a single self-contained HTML file in the
 
 ## Header
 
-Repo name, date, and a compact legend: solid box = module, dashed line = seam, red arrow = leakage, thick dark box = deep module. No introduction paragraph — straight into the candidates.
+Repo name, date, and a compact legend: solid box = module, dashed line = seam, red arrow = leakage, thick dark box = deep module. No introduction paragraph. Straight into the candidates.
 
 ## Candidate card
 
@@ -1896,20 +2108,20 @@ The diagrams carry the weight. Prose is sparse, plain, and uses the glossary ter
 
 Each candidate is one `<article>`:
 
-- **Title** — short, names the deepening (e.g. "Collapse the Order intake pipeline").
-- **Badge row** — recommendation strength (`Strong` = emerald, `Worth exploring` = amber, `Speculative` = slate), plus a tag for the dependency category (`in-process`, `local-substitutable`, `ports & adapters`, `mock`).
-- **Files** — monospaced list, `font-mono text-sm`.
-- **Before / After diagram** — the centrepiece. Two columns, side by side. See patterns below.
-- **Problem** — one sentence. What hurts.
-- **Solution** — one sentence. What changes.
-- **Wins** — bullets, ≤6 words each. e.g. "Tests hit one interface", "Pricing logic stops leaking", "Delete 4 shallow wrappers".
-- **ADR callout** (if applicable) — one line in an amber-tinted box.
+- **Title**: short, names the deepening (e.g. "Collapse the Order intake pipeline").
+- **Badge row**: recommendation strength (`Strong` = emerald, `Worth exploring` = amber, `Speculative` = slate), plus a tag for the dependency category (`in-process`, `local-substitutable`, `ports & adapters`, `mock`).
+- **Files**: monospaced list, `font-mono text-sm`.
+- **Before / After diagram**: the centrepiece. Two columns, side by side. See patterns below.
+- **Problem**: one sentence. What hurts.
+- **Solution**: one sentence. What changes.
+- **Wins**: bullets, ≤6 words each. e.g. "Tests hit one interface", "Pricing logic stops leaking", "Delete 4 shallow wrappers".
+- **ADR callout** (if applicable): one line in an amber-tinted box.
 
 No paragraphs of explanation. If the diagram needs a paragraph to be understood, redraw the diagram.
 
 ## Diagram patterns
 
-Pick the pattern that fits the candidate. Mix them. Don't make every diagram look the same — variety is part of the point.
+Pick the pattern that fits the candidate. Mix them. Don't make every diagram look the same. Variety is part of the point.
 
 ### Mermaid graph (the workhorse for dependencies / call flow)
 
@@ -1930,7 +2142,7 @@ Use a Mermaid `flowchart` or `graph` when the point is "X calls Y calls Z, and l
 
 ### Hand-built boxes-and-arrows (when Mermaid's layout fights you)
 
-Modules as `<div>`s with borders and labels. Arrows as inline SVG `<line>` or `<path>` elements positioned absolutely over a relative container. Reach for this when you want the "after" diagram to feel like one thick-bordered deep module with greyed-out internals — Mermaid won't render that with the right weight.
+Modules as `<div>`s with borders and labels. Arrows as inline SVG `<line>` or `<path>` elements positioned absolutely over a relative container. Reach for this when you want the "after" diagram to feel like one thick-bordered deep module with greyed-out internals, since Mermaid won't render that with the right weight.
 
 ### Cross-section (good for layered shallowness)
 
@@ -1938,7 +2150,7 @@ Stack horizontal bands (`h-12 border-l-4`) to show layers a call passes through.
 
 ### Mass diagram (good for "interface as wide as implementation")
 
-Two rectangles per module — one for interface surface area, one for implementation. Before: interface rectangle is nearly as tall as the implementation rectangle (shallow). After: interface rectangle is short, implementation rectangle is tall (deep).
+Two rectangles per module: one for interface surface area, one for implementation. Before: interface rectangle is nearly as tall as the implementation rectangle (shallow). After: interface rectangle is short, implementation rectangle is tall (deep).
 
 ### Call-graph collapse
 
@@ -1949,8 +2161,8 @@ Before: a tree of function calls rendered as nested boxes. After: the same tree 
 - Lean editorial, not corporate-dashboard. Generous whitespace. Serif optional for headings (`font-serif` works well with stone/slate).
 - Colour sparingly: one accent (emerald or indigo) plus red for leakage and amber for warnings.
 - Keep diagrams ~320px tall so before/after sits comfortably side by side without scrolling.
-- Use `text-xs uppercase tracking-wider` for module labels inside diagrams — they should read as schematic, not as UI.
-- The only scripts are the Tailwind CDN and the Mermaid ESM import. The report is otherwise static — no app code, no interactivity beyond Mermaid's own rendering.
+- Use `text-xs uppercase tracking-wider` for module labels inside diagrams, so they read as schematic, not as UI.
+- The only scripts are the Tailwind CDN and the Mermaid ESM import. The report is otherwise static: no app code, no interactivity beyond Mermaid's own rendering.
 
 ## Top recommendation section
 
@@ -1958,7 +2170,7 @@ One larger card. Candidate name, one sentence on why, anchor link to its card. T
 
 ## Tone
 
-Plain English, concise — but the architectural nouns and verbs come straight from the `$codebase-design` skill. Concision is not an excuse to drift.
+Plain English, concise, but the architectural nouns and verbs come straight from the `$codebase-design` skill. Concision is not an excuse to drift.
 
 **Use exactly:** module, interface, implementation, depth, deep, shallow, seam, adapter, leverage, locality.
 
@@ -1966,17 +2178,222 @@ Plain English, concise — but the architectural nouns and verbs come straight f
 
 **Phrasings that fit the style:**
 
-- "Order intake module is shallow — interface nearly matches the implementation."
+- "Order intake module is shallow: interface nearly matches the implementation."
 - "Pricing leaks across the seam."
 - "Deepen: one interface, one place to test."
 - "Two adapters justify the seam: HTTP in prod, in-memory in tests."
 
-**Wins bullets** name the gain in glossary terms: *"locality: bugs concentrate in one module"*, *"leverage: one interface, N call sites"*, *"interface shrinks; implementation absorbs the wrappers"*. Don't write *"easier to maintain"* or *"cleaner code"* — those terms aren't in the glossary and don't earn their place.
+**Wins bullets** name the gain in glossary terms: *"locality: bugs concentrate in one module"*, *"leverage: one interface, N call sites"*, *"interface shrinks; implementation absorbs the wrappers"*. Don't write *"easier to maintain"* or *"cleaner code"*, because those terms aren't in the glossary and don't earn their place.
 
 No hedging, no throat-clearing, no "it's worth noting that…". If a sentence could be a bullet, make it a bullet. If a bullet could be cut, cut it. If a term isn't in the `$codebase-design` glossary, reach for one that is before inventing a new one.
 AGENT_LAZYPACK_IMPROVE_CODEBASE_ARCHITECTURE_REFERENCES_HTML_REPORT_MD_EB1DF6E1AE
 
 test -f "{{SYNC_ROOT}}/skills/improve-codebase-architecture/SKILL.md" && echo "improve-codebase-architecture installed for Codex, Claude, and AntiGravity"
+
+# ---- pr ----
+mkdir -p "{{SYNC_ROOT}}/skills/pr"
+# pr/SKILL.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/pr/SKILL.md")"
+cat > "{{SYNC_ROOT}}/skills/pr/SKILL.md" <<'AGENT_LAZYPACK_PR_SKILL_MD_0E95F5A366'
+---
+name: pr
+metadata:
+  upstream-repository: "https://github.com/mattpocock/skills"
+  upstream-path: "skills/engineering/pr/SKILL.md"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  adaptation: "Codex-Claude-AntiGravity shared package"
+description: "Use when writing or updating a pull request description, summary visual or body."
+---
+
+# Pull Request Description
+
+Shape the PR body from the three things a reviewer can't get from the diff
+alone: a **Summary** visual of the change, **Before / After** evidence that it
+works, and the **Merge Danger** of landing it.
+
+Before creating or editing a live pull request on the remote tracker, confirm the
+target repository/branch and preview the PR body unless the user already
+explicitly asked to publish or update the PR now. Attribution is preserved in
+[CREDITS.md](references/CREDITS.md).
+
+```markdown
+## Summary
+
+<!-- Lead with the diagram. The prose caption is 1-3 sentences below it. -->
+
+## Before / After
+
+<!-- Only when there's something to show. Omit entirely for pure refactors with no observable change. -->
+
+## Merge Danger
+
+<!-- One-way vs two-way door, plus blast radius. Proportionality applies: a typo fix gets one line. -->
+```
+
+---
+
+## 1. Summary — lead with a visual
+
+Open the PR with an ASCII or Mermaid diagram that shows **what moved, what's
+new, or how the pieces now connect**, followed by 1–3 sentences of prose for
+anything the diagram can't carry (why now, what issue it closes).
+
+Pick the smallest diagram shape that fits the change:
+
+### Before → After box diff (structural changes, refactors, renames, extractions)
+
+```
+BEFORE                              AFTER
+┌──────────────────────┐            ┌──────────────────────┐
+│ OrderService         │            │ OrderService         │
+│  ├─ validate()       │            │  └─ placeOrder() ────┼──► PricingEngine
+│  ├─ price()          │     ──►    └──────────────────────┘      └─ quote()
+│  └─ persist()        │
+└──────────────────────┘
+```
+
+### Flow / sequence (new request path, pipeline stage, state transition)
+
+~~~markdown
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as AuthMiddleware
+  participant S as SessionStore
+  C->>A: POST /checkout (cookie)
+  A->>S: getOrRefresh(sid)
+  S-->>A: Session (sliding TTL)
+  A->>C: 200 OK + Set-Cookie
+```
+~~~
+
+### Module / dependency map (new module, changed seam, altered ownership)
+
+```
+┌─────────────┐     ports/PaymentGateway     ┌──────────────────┐
+│  Checkout   │ ───────────────────────────► │  StripeAdapter   │  (prod)
+│   Module    │                              ├──────────────────┤
+└─────────────┘                              │  InMemoryGateway │  (test)
+                                             └──────────────────┘
+```
+
+### Rules for the visual
+
+- **Show the delta, not the whole system.** Only box the modules this PR touches
+  and their immediate neighbors. Mark what's new (`+`, bold, or a note) vs what
+  was already there.
+- **Use the repo's domain language** (`GLOSSARY.md` or `CONTEXT.md` if present)
+  and real symbol/module names from the diff — never generic placeholders.
+- **Trivial change escape hatch.** If the diff is a one-liner, config bump, or
+  copy tweak where a diagram would be theatre, skip the diagram and write one
+  sentence. Don't draw a box around a typo.
+
+---
+
+## 2. Before / After — show, don't tell
+
+Give the reviewer **concrete evidence** from actually running the code. Match the
+medium to what changed:
+
+| What changed | What to include |
+| --- | --- |
+| **UI / visual** | Side-by-side `Before` \| `After` Markdown table of screenshots or GIFs. If you can capture them (e.g. via Playwright / headless browser against the dev server), do so and tell the user where the files are; otherwise leave a `TODO: drop screenshot here` table with exact instructions on what state to capture. |
+| **CLI / TUI / terminal output** | Fenced code blocks showing the real command and its verbatim output before and after. |
+| **API / payload / wire format** | Request + response snippets (`curl` or test harness output) showing the old shape vs the new shape. |
+| **Performance / bundle / query plan** | A small Markdown table of numbers measured on the same input (latency, query count, bytes, allocations) and the command that produced them. |
+| **Bug fix** | The reproduction command going red on `main` (or the base branch) and green on `HEAD`. |
+| **Pure internal refactor** | Omit the `## Before / After` section entirely, and note in `## Summary` that observable behavior is unchanged. |
+
+Never fabricate output. Every block in `## Before / After` must come from a
+command you actually ran in this session or a file the user supplied. Redact
+secrets or tokens (`<REDACTED>`) before including any captured output.
+
+---
+
+## 3. Merge Danger — doors and blast radius
+
+Tell the reviewer **how hard this is to undo** and **what breaks if it's wrong**.
+Evaluate two axes from the diff:
+
+### Door type (reversibility)
+
+- **Two-way door** — `git revert` cleanly restores the previous state. No
+  persisted data shape changed, no external contract published, no backfill ran.
+- **One-way door** — reverting the code is **not** enough to undo the change.
+  Call out every one-way element in the diff:
+  - Database migrations (especially destructive ones: `DROP`, column type
+    narrowing, non-null without default, data backfills).
+  - Persisted state / cache / queue / event-log format changes that old code
+    cannot read once new code has written them.
+  - Published surfaces: public API fields, SDK types, webhook payloads, CLI
+    flags, URLs, or config keys that external callers may start depending on
+    immediately.
+  - Third-party side effects: billing plan mutations, DNS/infra state, sent
+    emails/notifications, secret rotations.
+
+For any one-way door, state the **rollback plan** explicitly (e.g. "expand-only
+migration — safe to revert code; the new column stays unused" or "requires a
+forward fix; `git revert` will fail once v2 events are in the queue").
+
+### Blast radius
+
+Name the concrete surface area that can be affected if this change has a bug:
+
+- **Who / what is in the path** — every request, authenticated users only, one
+  background job, a flag-gated cohort, dev/CI only, etc.
+- **Failure mode** — what a bug here looks like in production (500 on checkout,
+  stale cache until TTL, silent metric drop, build-time failure only).
+- **Containment** — feature flag, canary, env var kill-switch, or "ships hot to
+  100% on merge".
+
+### Format
+
+Keep it scannable:
+
+```markdown
+## Merge Danger
+
+- **Door:** Two-way (`git revert` clean — new route is additive, no schema change)
+- **Blast radius:** `/api/v2/export` callers only (currently internal admin UI); failure mode is a 500 on CSV export, checkout and read paths untouched.
+- **Rollout / rollback:** Behind `ENABLE_V2_EXPORT` env var; flip to `false` or revert commit.
+```
+
+Scale to the risk: a docs or test-only PR gets a single line (`**Two-way door,
+zero runtime blast radius** (test-only).`). A migration PR gets the full
+breakdown.
+
+## Agent execution notes
+
+- Shared steps: inspect `git diff <base>...HEAD`, draft the three sections from
+  real symbols and real command evidence, and redact any secrets.
+- Codex adapter: use the connected GitHub tool or `gh pr create` / `gh pr edit`
+  when the user authorized publishing or updating the PR.
+- Claude adapter: use native GitHub integration or `gh pr`.
+- AntiGravity adapter: use its GitHub tool or `gh pr`, or output the Markdown
+  body directly when offline.
+- Fallback: output the complete Markdown PR body in the conversation or save to
+  a scratch file when no remote PR operation was requested.
+- Verification: every symbol in the diagram exists in the diff, every
+  Before/After snippet came from an actual run, and Door + Blast radius are
+  stated.
+AGENT_LAZYPACK_PR_SKILL_MD_0E95F5A366
+
+# pr/agents/openai.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/pr/agents/openai.yaml")"
+cat > "{{SYNC_ROOT}}/skills/pr/agents/openai.yaml" <<'AGENT_LAZYPACK_PR_AGENTS_OPENAI_YAML_DEB9755D27'
+interface:
+  display_name: "Pull Request Description"
+  short_description: "Shape a PR body with a diagram, evidence, and merge danger"
+  default_prompt: "Use $pr to draft or update a pull request description with a summary diagram, before/after evidence, and merge danger."
+AGENT_LAZYPACK_PR_AGENTS_OPENAI_YAML_DEB9755D27
+
+# pr/references/CREDITS.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/pr/references/CREDITS.md")"
+cat > "{{SYNC_ROOT}}/skills/pr/references/CREDITS.md" <<'AGENT_LAZYPACK_PR_REFERENCES_CREDITS_MD_B52028C031'
+The diagram-first approach in `## Summary` is inspired by [Dex Horthy](https://github.com/dexhorthy)'s [`show-me`](https://github.com/ humanlayer/humanlayer) skill: lead with an ASCII or Mermaid visual of what changed before prose.
+AGENT_LAZYPACK_PR_REFERENCES_CREDITS_MD_B52028C031
+
+test -f "{{SYNC_ROOT}}/skills/pr/SKILL.md" && echo "pr installed for Codex, Claude, and AntiGravity"
 
 # ---- prototype ----
 mkdir -p "{{SYNC_ROOT}}/skills/prototype"
@@ -1988,7 +2405,7 @@ name: prototype
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/prototype/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to sanity-check a state model, logic or UI with a throwaway prototype."
 ---
@@ -1999,20 +2416,20 @@ A prototype is **throwaway code that answers a question**. The question decides 
 
 ## Pick a branch
 
-Identify which question is being answered — from the user's prompt, the surrounding code, or by asking if the user is around:
+Identify which question is being answered from the user's prompt, the surrounding code, or by asking if the user is around:
 
-- **"Does this logic / state model feel right?"** → [LOGIC.md](references/LOGIC.md). Build a tiny interactive terminal app that pushes the state machine through cases that are hard to reason about on paper.
+- **"Does this logic / state model feel right?"** → [LOGIC.md](references/LOGIC.md). Build a single, self-contained HTML file that lets anyone click through the state model and guided scenarios in the browser.
 - **"What should this look like?"** → [UI.md](references/UI.md). Generate several radically different UI variations on a single route, switchable via a URL search param and a floating bottom bar.
 
-The two branches produce very different artifacts — getting this wrong wastes the whole prototype. If the question is genuinely ambiguous and the user isn't reachable, default to whichever branch better matches the surrounding code (a backend module → logic; a page or component → UI) and state the assumption at the top of the prototype.
+The two branches produce very different artifacts: getting this wrong wastes the whole prototype. If the question is genuinely ambiguous and the user isn't reachable, default to whichever branch better matches the surrounding code (a backend module → logic; a page or component → UI) and state the assumption at the top of the prototype.
 
 ## Rules that apply to both
 
-1. **Throwaway from day one, and clearly marked as such.** Locate the prototype code close to where it will actually be used (next to the module or page it's prototyping for) so context is obvious — but name it so a casual reader can see it's a prototype, not production. For throwaway UI routes, obey whatever routing convention the project already uses; don't invent a new top-level structure.
-2. **One command to run.** Whatever the project's existing task runner supports — `pnpm <name>`, `python <path>`, `bun <path>`, etc. The user must be able to start it without thinking.
+1. **Throwaway from day one, and clearly marked as such.** Locate the prototype code close to where it will actually be used (next to the module or page it's prototyping for) so context is obvious, and name it so a casual reader can see it's a prototype, not production. For throwaway UI routes, obey whatever routing convention the project already uses; don't invent a new top-level structure.
+2. **Instant to open or run.** A logic prototype is a single HTML file that opens directly in a browser; a UI prototype runs on the project's existing dev server. The user must be able to try it without thinking.
 3. **No persistence by default.** State lives in memory. Persistence is the thing the prototype is _checking_, not something it should depend on. If the question explicitly involves a database, hit a scratch DB or a local file with a clear "PROTOTYPE — wipe me" name.
 4. **Skip the polish.** No tests, no error handling beyond what makes the prototype _runnable_, no abstractions. The point is to learn something fast.
-5. **Surface the state.** After every action (logic) or on every variant switch (UI), print or render the full relevant state so the user can see what changed.
+5. **Surface the state.** After every action (logic) or on every variant switch (UI), render the full relevant state so the user can see what changed.
 6. **Capture the answer, not accidental production code.** Record the verdict
    and the question it settled in the authorized spec, issue, or handoff.
    Create a throwaway branch or commit the prototype only when the user
@@ -2035,83 +2452,71 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/prototype/references/LOGIC.md")"
 cat > "{{SYNC_ROOT}}/skills/prototype/references/LOGIC.md" <<'AGENT_LAZYPACK_PROTOTYPE_REFERENCES_LOGIC_MD_2539A0FE6B'
 # Logic Prototype
 
-A tiny interactive terminal app that lets the user drive a state model by hand. Use this when the question is about **business logic, state transitions, or data shape** — the kind of thing that looks reasonable on paper but only feels wrong once you push it through real cases.
+A single, self-contained HTML file (a **shareable demo**) that lets anyone drive a state model by clicking buttons. Use this when the question is about **business logic, state transitions, or data shape**: the kind of thing that looks reasonable on paper but only feels wrong once you push it through real cases.
+
+Because it's one file with nothing to install, you can hand it to a non-developer (a designer, a PM, a domain expert) and let them feel the model for themselves. So it speaks their language, not the code's.
 
 ## When this is the right shape
 
 - "I'm not sure if this state machine handles the edge case where X then Y."
 - "Does this data model actually let me represent the case where..."
 - "I want to feel out what the API should look like before writing it."
-- Anything where the user wants to **press buttons and watch state change**.
+- Anything where someone wants to **press buttons and watch state change**.
 
-If the question is "what should this look like" — wrong branch. Use [UI.md](UI.md).
+If the question is "what should this look like," this is the wrong branch. Use [UI.md](UI.md).
 
 ## Process
 
 ### 1. State the question
 
-Before writing code, write down what state model and what question you're prototyping. One paragraph, in the prototype's README or a comment at the top of the file. A logic prototype that answers the wrong question is pure waste — make the question explicit so it can be checked later, whether the user is watching now or returning to it AFK.
+Before writing code, write down what state model and what question you're prototyping. One paragraph, at the top of the demo (in a visible intro, not just a comment). A logic prototype that answers the wrong question is pure waste, so make the question explicit so it can be checked later, whether the user is watching now or returning to it AFK.
 
-### 2. Pick the language
+### 2. Isolate the logic in a portable module
 
-Use whatever the host project uses. If the project has no obvious runtime (e.g. a docs repo), ask.
-
-Match the project's existing conventions for tooling — don't add a new package manager or runtime just for the prototype.
-
-### 3. Isolate the logic in a portable module
-
-Put the actual logic — the bit that's answering the question — behind a small, pure interface that could be lifted out and dropped into the real codebase later. The TUI around it is throwaway; the logic module shouldn't be.
+Put the actual logic (the bit that's answering the question) in a single `<script>` block written as a small, pure module that could be lifted out and dropped into the real codebase later. The page around it is throwaway; this module isn't.
 
 The right shape depends on the question:
 
-- **A pure reducer** — `(state, action) => state`. Good when actions are discrete events and state is a single value.
-- **A state machine** — explicit states and transitions. Good when "which actions are even legal right now" is part of the question.
-- **A small set of pure functions** over a plain data type. Good when there's no implicit current state — just transformations.
+- **A pure reducer**: `(state, action) => state`. Good when actions are discrete events and state is a single value.
+- **A state machine**: explicit states and transitions. Good when "which actions are even legal right now" is part of the question.
+- **A small set of pure functions** over a plain data type. Good when there's no implicit current state, just transformations.
 - **A class or module with a clear method surface** when the logic genuinely owns ongoing internal state.
 
-Pick whichever shape best fits the question being asked, *not* whichever is easiest to wire to a TUI. Keep it pure: no I/O, no terminal code, no `console.log` for control flow. The TUI imports it and calls into it; nothing flows the other direction.
+Pick whichever shape best fits the question being asked, *not* whichever is easiest to wire to a page. Keep it pure: no DOM, no `document`, no button handlers reaching inside it. The page calls into it; nothing flows the other direction. This is what makes the prototype useful past its own lifetime: once the question's answered, the validated reducer / machine / function set lifts into the real module on its own.
 
-This is what makes the prototype useful past its own lifetime: when the question's been answered, the validated reducer / machine / function set can be lifted into the real module on its own.
+### 3. Build the shareable HTML file
 
-### 4. Build the smallest TUI that exposes the state
+One file, plain HTML/CSS/JS: no framework, no bundler, no server, everything inline so it opens by double-click and survives being emailed around. Anyone should be able to run it by opening it.
 
-Build it as a **lightweight TUI** — on every tick, clear the screen (`console.clear()` / `print("\033[2J\033[H")` / equivalent) and re-render the whole frame. The user should always see one stable view, not an ever-growing scrollback.
+Write it for a non-developer. Every label is in **domain language**, not code: buttons and state read like the business, not the reducer. Explain in plain words what's happening.
 
-Each frame has two parts, in this order:
+Lay it out with a clean hierarchy, top to bottom:
 
-1. **Current state**, pretty-printed and diff-friendly (one field per line, or formatted JSON). Use **bold** for field names or section headers and **dim** for less important context (timestamps, IDs, derived values). Native ANSI escape codes are fine — `\x1b[1m` bold, `\x1b[2m` dim, `\x1b[0m` reset. No need to pull in a styling library unless one is already in the project.
-2. **Keyboard shortcuts**, listed at the bottom: `[a] add user  [d] delete user  [t] tick clock  [q] quit`. Bold the key, dim the description, or vice-versa — whatever reads cleanly.
+1. **Title and one-line explanation** of what this demo lets you explore (the question from step 1).
+2. **Current state**: the full relevant state, rendered as a readable panel (labelled fields, not a raw JSON dump), re-rendered after every click so the change is visible. Where it helps a non-developer follow, call out what just changed.
+3. **Free-play buttons**: one button per action, always available, so anyone can poke at the model in any order. Each click dispatches its action and re-renders the state.
+4. **Guided walkthroughs**: a set of **scenarios**, one per tab. Each tab holds a short plain-language description of the scenario (the situation it sets up and what to watch for) and underneath it, the ordered **buttons to press** for that scenario. Each step is a real button: clicking it performs that action and moves to the next step. Starting a walkthrough resets to a known initial state so the scenario runs the same way every time.
 
-Behaviour:
+Choose scenarios that demonstrate the awkward cases, the ones hard to reason about on paper: the happy path, a tricky edge case, an attempt at something that should be illegal.
 
-1. **Initialise state** — a single in-memory object/struct. Render the first frame on start.
-2. **Read one keystroke (or one line)** at a time, dispatch to a handler that mutates state.
-3. **Re-render** the full frame after every action — don't append, replace.
-4. **Loop until quit.**
+Keep it beautiful but restrained: clean typography, generous spacing, one accent colour. No animations, no gimmicks: nothing that competes with the state and the buttons.
 
-The whole frame should fit on one screen.
+### 4. Hand it over
 
-### 5. Make it runnable in one command
+Send them the file, or open it for them. They'll click through the walkthroughs and free-play whenever they get to it; the interesting moments are when they say "wait, that shouldn't be possible" or "huh, I assumed X would be different"; those are the bugs in the _idea_, which is the whole point. If they want new actions or a new scenario, add them. Prototypes evolve.
 
-Add a script to the project's existing task runner (`package.json` scripts, `Makefile`, `justfile`, `pyproject.toml`). The user should run `pnpm run <prototype-name>` or equivalent — never need to remember a path.
+### 5. Capture the answer and the prototype
 
-If the host project has no task runner, just put the command at the top of the prototype's README.
-
-### 6. Hand it over
-
-Give the user the run command. They'll drive it themselves; the interesting moments are when they say "wait, that shouldn't be possible" or "huh, I assumed X would be different" — those are the bugs in the _idea_, which is the whole point. If they want new actions added, add them. Prototypes evolve.
-
-### 7. Capture the answer and the prototype
-
-Once the prototype has answered its question, capture the answer, then capture the prototype the way the [SKILL](../SKILL.md) describes. The logic-specific mapping: the validated reducer / machine / function set lifts into the real module (the decision, absorbed); the TUI shell rides along to the throwaway branch that keeps the prototype as a primary source.
+Once the prototype has answered its question, capture the answer, then capture the prototype the way the [SKILL](../SKILL.md) describes. The logic-specific mapping: the validated reducer / machine / function set lifts into the real module (the decision, absorbed); the HTML shell rides along to the throwaway branch when Git publication is authorized, and being one self-contained file, it stays trivially re-runnable there.
 
 ## Anti-patterns
 
 - **Don't add tests.** A prototype that needs tests is no longer a prototype.
-- **Don't wire it to the real database.** Use an in-memory store unless the question is specifically about persistence.
+- **Don't wire it to the real database.** Use in-memory state unless the question is specifically about persistence.
 - **Don't generalise.** No "what if we wanted to support X later." The prototype answers one question.
-- **Don't blur the logic and the TUI together.** If the reducer / state machine references `console.log`, prompts, or terminal escape codes, it's no longer portable. Keep the TUI as a thin shell over a pure module.
-- **Don't ship the TUI shell into production.** The shell is optimised for being driven by hand from a terminal. The logic module behind it is the bit worth keeping.
+- **Don't blur the logic and the page together.** If the pure module references the DOM, `document`, or button handlers, it's no longer liftable. Keep the page as a thin shell over a pure module.
+- **Don't reach for a framework, bundler, or server.** One file the recipient double-clicks; a React app or a dev server defeats "shareable".
+- **Don't ship the HTML shell into production.** The page is optimised for being clicked through by hand. The logic module behind it is the bit worth keeping.
 AGENT_LAZYPACK_PROTOTYPE_REFERENCES_LOGIC_MD_2539A0FE6B
 
 # prototype/references/UI.md
@@ -2121,7 +2526,7 @@ cat > "{{SYNC_ROOT}}/skills/prototype/references/UI.md" <<'AGENT_LAZYPACK_PROTOT
 
 Generate **several radically different UI variations** on a single route, switchable from a floating bottom bar. The user flips between variants in the browser, picks one (or steals bits from each), then throws the rest away.
 
-If the question is about logic/state rather than what something looks like — wrong branch. Use [LOGIC.md](LOGIC.md).
+If the question is about logic/state rather than what something looks like, this is the wrong branch. Use [LOGIC.md](LOGIC.md).
 
 ## When this is the right shape
 
@@ -2130,21 +2535,21 @@ If the question is about logic/state rather than what something looks like — w
 - "Try a different layout for the settings screen."
 - Any time the user would otherwise spend a day picking between three vague mockups in their head.
 
-## Two sub-shapes — strongly prefer sub-shape A
+## Two sub-shapes: strongly prefer sub-shape A
 
-A UI prototype is much easier to judge when it's **butting up against the rest of the app** — real header, real sidebar, real data, real density. A throwaway route on its own is a vacuum: every variant looks fine in isolation. Default to sub-shape A whenever there's a plausible existing page to host the variants. Only reach for sub-shape B if the prototype genuinely has no nearby home.
+A UI prototype is much easier to judge when it's **butting up against the rest of the app**: real header, real sidebar, real data, real density. A throwaway route on its own is a vacuum: every variant looks fine in isolation. Default to sub-shape A whenever there's a plausible existing page to host the variants. Only reach for sub-shape B if the prototype genuinely has no nearby home.
 
-### Sub-shape A — adjustment to an existing page (preferred)
+### Sub-shape A: adjustment to an existing page (preferred)
 
-The route already exists. Variants are rendered **on the same route**, gated by a `?variant=` URL search param. The existing data fetching, params, and auth all stay — only the rendering swaps. This is the default; pick it unless there's a specific reason not to.
+The route already exists. Variants are rendered **on the same route**, gated by a `?variant=` URL search param. The existing data fetching, params, and auth all stay. Only the rendering swaps. This is the default; pick it unless there's a specific reason not to.
 
-If the prototype is for something that doesn't yet have a page but *would naturally live inside one* (a new section of the dashboard, a new card on the settings screen, a new step in an existing flow) — that's still sub-shape A. Mount the variants inside the host page.
+If the prototype is for something that doesn't yet have a page but *would naturally live inside one* (a new section of the dashboard, a new card on the settings screen, a new step in an existing flow), it's still sub-shape A. Mount the variants inside the host page.
 
-### Sub-shape B — a new page (last resort)
+### Sub-shape B: a new page (last resort)
 
-Only use this when the thing being prototyped genuinely has no existing page to live inside — e.g. an entirely new top-level surface, or a flow that can't be embedded anywhere sensible.
+Only use this when the thing being prototyped genuinely has no existing page to live inside (e.g. an entirely new top-level surface, or a flow that can't be embedded anywhere sensible).
 
-Create a **throwaway route** following whatever routing convention the project already uses — don't invent a new top-level structure. Name it so it's obviously a prototype (e.g. include the word `prototype` in the path or filename). Same `?variant=` pattern.
+Create a **throwaway route** following whatever routing convention the project already uses. Don't invent a new top-level structure. Name it so it's obviously a prototype (e.g. include the word `prototype` in the path or filename). Same `?variant=` pattern.
 
 Before committing to sub-shape B, sanity-check: is there really no existing page this could be embedded in? An empty route hides design problems that a populated one would expose.
 
@@ -2154,7 +2559,7 @@ In both sub-shapes the floating bottom bar is identical.
 
 ### 1. State the question and pick N
 
-Default to **3 variants**. More than 5 stops being radically different and starts being noise — cap there.
+Default to **3 variants**. More than 5 stops being radically different and starts being noise, so cap there.
 
 Write down the plan in one line, in the prototype's location or a top-of-file comment:
 
@@ -2170,14 +2575,14 @@ Draft each variant. Hold each one to:
 - The project's component library / styling system (TailwindCSS, shadcn, MUI, plain CSS, whatever).
 - A clear exported component name, e.g. `VariantA`, `VariantB`, `VariantC`.
 
-Variants must be **structurally different** — different layout, different information hierarchy, different primary affordance, not just different colours. Three slightly-tweaked card grids isn't a UI prototype, it's wallpaper. If two drafts come out too similar, redo one with explicit "do not use a card grid" guidance.
+Variants must be **structurally different**: different layout, different information hierarchy, different primary affordance, not just different colours. Three slightly-tweaked card grids isn't a UI prototype, it's wallpaper. If two drafts come out too similar, redo one with explicit "do not use a card grid" guidance.
 
 ### 3. Wire them together
 
 Create a single switcher component on the route:
 
 ```tsx
-// pseudo-code — adapt to the project's framework
+// pseudo-code, adapt to the project's framework
 const variant = searchParams.get('variant') ?? 'A';
 return (
   <>
@@ -2191,43 +2596,43 @@ return (
 
 For sub-shape A (existing page): keep all the existing data fetching above the switcher; only the rendered subtree changes per variant.
 
-For sub-shape B (new page): the throwaway route under `$prototype/<name>` mounts the same switcher.
+For sub-shape B (new page): the throwaway route under `/prototype/<name>` mounts the same switcher.
 
 ### 4. Build the floating switcher
 
 A small fixed-position bar at the bottom-centre of the screen with three pieces:
 
-- **Left arrow** — cycles to the previous variant (wraps around).
-- **Variant label** — shows the current variant key and, if the variant exports a name, that name too. e.g. `B — Sidebar layout`.
-- **Right arrow** — cycles forward (wraps around).
+- **Left arrow**: cycles to the previous variant (wraps around).
+- **Variant label**: shows the current variant key and, if the variant exports a name, that name too. e.g. `B (Sidebar layout)`.
+- **Right arrow**: cycles forward (wraps around).
 
 Behaviour:
 
-- Clicking an arrow updates the URL search param (use the framework's router — `router.replace` on Next, `navigate` on React Router, etc) so the variant is shareable and reload-stable.
+- Clicking an arrow updates the URL search param (use the framework's router, e.g. `router.replace` on Next, `navigate` on React Router, etc) so the variant is shareable and reload-stable.
 - Keyboard: `←` and `→` arrow keys also cycle. Don't intercept arrow keys when an `<input>`, `<textarea>`, or `[contenteditable]` is focused.
 - Visually distinct from the page (e.g. high-contrast pill, subtle shadow) so it's obviously not part of the design being evaluated.
-- Hidden in production builds — gate on `process.env.NODE_ENV !== 'production'` or an equivalent check, so a stray prototype merge can't ship the bar to users.
+- Hidden in production builds: gate on `process.env.NODE_ENV !== 'production'` or an equivalent check, so a stray prototype merge can't ship the bar to users.
 
 Put the switcher in a single shared component so both sub-shapes can reuse it. Locate it wherever shared UI lives in the project.
 
 ### 5. Hand it over
 
-Surface the URL (and the `?variant=` keys). The user will flip through whenever they get to it. The interesting feedback is usually **"I want the header from B with the sidebar from C"** — that's the actual design they want.
+Surface the URL (and the `?variant=` keys). The user will flip through whenever they get to it. The interesting feedback is usually **"I want the header from B with the sidebar from C"**, which is the actual design they want.
 
 ### 6. Capture the answer and clean up
 
-Once a variant has won, capture the answer — which variant and why — then capture the prototype the way the [SKILL](../SKILL.md) describes. Fold the winner into the real code and move the rest onto the throwaway branch, not into main:
+Once a variant has won, capture the answer (which variant and why), then capture the prototype the way the [SKILL](../SKILL.md) describes. Fold the winner into the real code and move the rest onto the throwaway branch when Git publication is authorized, not into main:
 
-- **Sub-shape A** — fold the winner into the existing page; drop the losing variants and the switcher from main.
-- **Sub-shape B** — promote the winning variant to a real route; drop the throwaway route and the switcher from main.
+- **Sub-shape A**: fold the winner into the existing page; drop the losing variants and the switcher from main.
+- **Sub-shape B**: promote the winning variant to a real route; drop the throwaway route and the switcher from main.
 
-The full set of variants is the primary source, so it lands on the throwaway branch, not the bin — variant components and the switcher left in the main branch rot fast and confuse the next reader.
+The full set of variants is the primary source, so it lands on the throwaway branch when authorized, not the main branch, since variant components and the switcher left in the main branch rot fast and confuse the next reader.
 
 ## Anti-patterns
 
 - **Variants that differ only in colour or copy.** That's a tweak, not a prototype. Real variants disagree about structure.
 - **Sharing too much code between variants.** A shared `<Header>` is fine; a shared `<Layout>` defeats the point. Each variant should be free to throw out the layout.
-- **Wiring variants to real mutations.** Read-only prototypes are fine. If a variant needs to mutate, point it at a stub — the question is "what should this look like", not "does the backend work".
+- **Wiring variants to real mutations.** Read-only prototypes are fine. If a variant needs to mutate, point it at a stub: the question is "what should this look like", not "does the backend work".
 - **Promoting the prototype directly to production.** The variant code was written under prototype constraints (no tests, minimal error handling). Rewrite it properly when you fold it in.
 AGENT_LAZYPACK_PROTOTYPE_REFERENCES_UI_MD_0B1C6BB487
 
@@ -2243,7 +2648,7 @@ name: research
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/research/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when researching an engineering question against primary sources, with cited findings."
 ---
@@ -2254,7 +2659,7 @@ Do not delegate merely to avoid reading the relevant sources.
 
 Its job:
 
-1. Investigate the question against **primary sources** — official docs, source code, specs, first-party APIs — not a secondary write-up of them. Follow every claim back to the source that owns it.
+1. Investigate the question against **primary sources** (official docs, source code, specs, first-party APIs), not a secondary write-up of them. Follow every claim back to the source that owns it.
 2. Write the findings to a single Markdown file, citing each claim's source. For scholarly literature, use `references/academic-evidence.md` to verify metadata, version, lawful full text and citation status.
 3. Save it where the repo already keeps engineering research notes. If no
    convention exists, propose one before writing rather than silently creating
@@ -2300,50 +2705,92 @@ AGENT_LAZYPACK_RESEARCH_REFERENCES_ACADEMIC_EVIDENCE_MD_90DE5C2DB1
 
 test -f "{{SYNC_ROOT}}/skills/research/SKILL.md" && echo "research installed for Codex, Claude, and AntiGravity"
 
-# ---- resolving-merge-conflicts ----
-mkdir -p "{{SYNC_ROOT}}/skills/resolving-merge-conflicts"
-# resolving-merge-conflicts/SKILL.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/resolving-merge-conflicts/SKILL.md")"
-cat > "{{SYNC_ROOT}}/skills/resolving-merge-conflicts/SKILL.md" <<'AGENT_LAZYPACK_RESOLVING_MERGE_CONFLICTS_SKILL_MD_0E95F5A366'
+# ---- retro ----
+mkdir -p "{{SYNC_ROOT}}/skills/retro"
+# retro/SKILL.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/retro/SKILL.md")"
+cat > "{{SYNC_ROOT}}/skills/retro/SKILL.md" <<'AGENT_LAZYPACK_RETRO_SKILL_MD_0E95F5A366'
 ---
-name: resolving-merge-conflicts
+name: retro
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
-  upstream-path: "skills/engineering/resolving-merge-conflicts/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-path: "skills/engineering/retro/SKILL.md"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
-description: "Use when you need to resolve an in-progress git merge/rebase conflict."
+description: "Use only when explicitly asked to run a session retrospective on agent tooling."
 ---
 
-1. **See the current state** of the merge/rebase. Check git history, and the conflicting files.
+# Retrospective
 
-2. **Find the primary sources** for each conflict. Understand deeply why each change was made, and what the original intent was. Read the commit messages, check the PRs, check original issues/tickets.
+Conduct a retrospective on the session to improve the coding agent's
+**environment**: the files, scripts, checks, and instructions that live in the
+project around the session. The user invokes `$retro` when something went badly,
+felt harder than it should, or took too many turns; they may pass their own take
+as arguments, or say nothing and let you diagnose.
 
-3. **Resolve each hunk.** Preserve both intents where possible. Where
-   incompatible, pick the one matching the merge's stated goal and note the
-   trade-off. Do not invent new behavior. If the intents cannot be reconciled
-   safely, stop and ask rather than guessing. Do not abort unless the user asks
-   or the current operation cannot be completed safely.
+Load the `$writing-for-agents` skill first — its vocabulary (**environment**,
+**cache**, **context load**, **information hierarchy**, **context pointer**,
+**no-op**, **sediment**) and rules govern every doc change this skill proposes.
 
-4. Discover the project's **automated checks** and run them — typically typecheck, then tests, then format. Fix anything the merge broke.
+## 1. Review the session across these areas
 
-5. **Finish only the authorized operation.** When the user asked to complete
-   the merge or rebase, stage only resolved files and continue until the
-   operation is complete. Do not include unrelated changes, push, or publish.
-   If the user asked only for diagnosis, stop after explaining the intended
-   resolution.
-AGENT_LAZYPACK_RESOLVING_MERGE_CONFLICTS_SKILL_MD_0E95F5A366
+Walk back through the session — and anything the user just flagged — looking for
+environment gaps in each area below. Skip areas where nothing went wrong.
 
-# resolving-merge-conflicts/agents/openai.yaml
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/resolving-merge-conflicts/agents/openai.yaml")"
-cat > "{{SYNC_ROOT}}/skills/resolving-merge-conflicts/agents/openai.yaml" <<'AGENT_LAZYPACK_RESOLVING_MERGE_CONFLICTS_AGENTS_OPENAI_YAML_DEB9755D27'
+- **Navigation & context pointers**: Did you grep blindly, open the wrong files,
+  or take several hops to find where something lives? Where would a pointer in
+  `AGENTS.md`, `GLOSSARY.md` (or `CONTEXT.md`), or a skill have sent you straight
+  there?
+- **Automated checks & guardrails**: Did a mistake survive until the user caught
+  it? Could a test, type constraint, lint rule, pre-commit hook, or verification
+  script catch that class of mistake automatically next time?
+- **Coding standards vs mechanical checks**: Did you violate an unwritten
+  convention (or a written one buried where you didn't read it)? Prefer encoding
+  it as a linter/type/test check first; only put it in `CODING_STANDARDS.md`
+  when a tool genuinely cannot check it.
+- **`AGENTS.md` (with `@AGENTS.md` in `CLAUDE.md`)**: What was missing that you
+  needed every session (commands, layout, non-obvious gotchas)? Equally: what's
+  in there that proved stale, redundant with the code, or only relevant to one
+  workflow (push down behind a pointer)?
+- **Tool & command economy**: Did you run slow, noisy, or repeated commands where
+  a package script, helper, or narrower invocation (`vitest related`, single-file
+  typecheck, fixture script) would have given a tighter loop?
+- **No-ops & wasted turns**: Did instructions in a skill or doc steer you into
+  ceremony that didn't help, or fail to stop a bad default? Apply the no-op and
+  sediment tests from `$writing-for-agents`.
+- **Information access**: Was a fact you needed locked outside the repo (tribal
+  knowledge, dashboard, external doc) when a short committed reference or ADR
+  would have answered it in-tree?
+
+## 2. Grill the user on the candidate fixes
+
+If a finding has more than one reasonable fix, or you need the user's intent on
+how strict a rule/check should be, run `$grilling` on the candidate list —
+briefly, scoped to the retro findings. Don't ask about fixes whose shape is
+already obvious.
+
+## 3. Apply the approved changes
+
+Implement the agreed environment improvements directly (doc edits, new lint
+rules, package scripts, pointers, pruning) after confirming any C-level rule
+edits with the user. Keep project `AGENTS.md` as the cross-Agent source of truth
+and `CLAUDE.md` as the thin `@AGENTS.md` adapter. Hold every doc edit to
+`$writing-for-agents` — if a fix can live in the environment (a check, a type, a
+script) instead of prose in the cache (`AGENTS.md`), put it in the environment.
+AGENT_LAZYPACK_RETRO_SKILL_MD_0E95F5A366
+
+# retro/agents/openai.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/retro/agents/openai.yaml")"
+cat > "{{SYNC_ROOT}}/skills/retro/agents/openai.yaml" <<'AGENT_LAZYPACK_RETRO_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
-  display_name: "Resolving Merge Conflicts"
-  short_description: "Resolve merge conflicts from original intent"
-  default_prompt: "Use $resolving-merge-conflicts to resolve this merge."
-AGENT_LAZYPACK_RESOLVING_MERGE_CONFLICTS_AGENTS_OPENAI_YAML_DEB9755D27
+  display_name: "Retrospective"
+  short_description: "Run a session retro to improve the agent environment"
+  default_prompt: "Use $retro to review what slowed this session down and propose improvements to AGENTS.md, pointers, or automated checks."
+policy:
+  allow_implicit_invocation: false
+AGENT_LAZYPACK_RETRO_AGENTS_OPENAI_YAML_DEB9755D27
 
-test -f "{{SYNC_ROOT}}/skills/resolving-merge-conflicts/SKILL.md" && echo "resolving-merge-conflicts installed for Codex, Claude, and AntiGravity"
+test -f "{{SYNC_ROOT}}/skills/retro/SKILL.md" && echo "retro installed for Codex, Claude, and AntiGravity"
 
 # ---- tdd ----
 mkdir -p "{{SYNC_ROOT}}/skills/tdd"
@@ -2355,42 +2802,42 @@ name: tdd
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/tdd/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when the user wants test-first work, red-green-refactor, or integration tests."
 ---
 
 # Test-Driven Development
 
-TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle — consult them before and during the loop, not after.
+TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle: consult them before and during the loop, not after.
 
-When exploring the codebase, read `CONTEXT.md` (if it exists) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
+When exploring the codebase, read `GLOSSARY.md` (or legacy `CONTEXT.md` if it exists) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
 
 ## What a good test is
 
-Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification — "user can checkout with valid cart" tells you exactly what capability exists — and survives refactors because it doesn't care about internal structure.
+Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification ("user can checkout with valid cart" tells you exactly what capability exists) and survives refactors because it doesn't care about internal structure.
 
 See [tests.md](references/tests.md) for examples and [mocking.md](references/mocking.md) for mocking guidelines.
 
 ## Seams — where tests go
 
-A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
+A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals. When the interface shape itself is in question, load the `$codebase-design` skill.
 
-**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam. You can't test everything — agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
+**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. Give each proposed seam a one-line note on what it catches and what it misses. No test is written at an unconfirmed seam. You can't test everything: agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
 
 Ask: "What's the public interface, and which seams should we test?"
 
 ## Anti-patterns
 
-- **Implementation-coupled** — mocks internal collaborators, tests private methods, or verifies through a side channel (querying the database instead of using the interface). The tell: the test breaks when you refactor but behavior hasn't changed.
-- **Tautological** — the assertion recomputes the expected value the way the code does (`expect(add(a, b)).toBe(a + b)`, a snapshot derived by hand the same way, a constant asserted equal to itself), so it passes by construction and can never disagree with the code. Expected values must come from an independent source of truth — a known-good literal, a worked example, the spec.
-- **Horizontal slicing** — writing all tests first, then all implementation. Bulk tests verify _imagined_ behavior: you test the _shape_ of things rather than user-facing behavior, the tests go insensitive to real changes, and you commit to test structure before understanding the implementation. Work in **vertical slices** instead — one test → one implementation → repeat, each test a **tracer bullet** that responds to what the last cycle taught you.
+- **Implementation-coupled**: mocks internal collaborators, tests private methods, or verifies through a side channel (querying the database instead of using the interface). The tell: the test breaks when you refactor, even though behavior hasn't changed.
+- **Tautological**: the assertion recomputes the expected value the way the code does (`expect(add(a, b)).toBe(a + b)`, a snapshot derived by hand the same way, a constant asserted equal to itself), so it passes by construction and can never disagree with the code. Expected values must come from an independent source of truth: a known-good literal, a worked example, the spec.
+- **Horizontal slicing**: writing all tests first, then all implementation. Bulk tests verify _imagined_ behavior: you test the _shape_ of things rather than user-facing behavior, the tests go insensitive to real changes, and you commit to test structure before understanding the implementation. Work in **vertical slices** instead: one test → one implementation → repeat, each test a **tracer bullet** that responds to what the last cycle taught you.
 
 ## Rules of the loop
 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
-- **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review` skill), not the red → green implementation cycle.
+- **Refactoring is not part of the loop.** It belongs to the review stage (see the `$code-review` skill), not the red → green implementation cycle.
 AGENT_LAZYPACK_TDD_SKILL_MD_0E95F5A366
 
 # tdd/agents/openai.yaml
@@ -2560,20 +3007,20 @@ name: to-spec
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/to-spec/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to turn this conversation into a spec or PRD."
 ---
 
-This skill takes the current conversation context and codebase understanding and produces a spec (you may know this document as a PRD). Do NOT interview the user — just synthesize what you already know.
+This skill takes the current conversation context and codebase understanding and produces a spec (you may know this document as a PRD). Do NOT interview the user: just synthesize what you already know.
 
 The issue tracker and triage label vocabulary should have been provided to you — run `$setup-engineering-methods` if not.
 
 ## Process
 
-1. Explore the repo to understand the current state of the codebase, if you haven't already. Use the project's domain glossary vocabulary throughout the spec, and respect any ADRs in the area you're touching.
+1. Explore the repo to understand the current state of the codebase, if you haven't already. Use the project's domain glossary vocabulary (`GLOSSARY.md` or legacy `CONTEXT.md`) throughout the spec, and respect any ADRs in the area you're touching.
 
-2. Sketch out the seams at which you're going to test the feature. Existing seams should be preferred to new ones. Use the highest seam possible. If new seams are needed, propose them at the highest point you can. The fewer seams across the codebase, the better - the ideal number is one.
+2. Sketch out the seams at which you're going to test the feature. Existing seams should be preferred to new ones. Use the highest seam possible. If new seams are needed, propose them at the highest point you can. The fewer seams across the codebase, the better: the ideal number is one.
 
 Check with the user that these seams match their expectations.
 
@@ -2618,7 +3065,7 @@ A list of implementation decisions that were made. This can include:
 
 Do NOT include specific file paths or code snippets. They may end up being outdated very quickly.
 
-Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts — not a working demo, just the important bits.
+Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts: not a working demo, just the important bits.
 
 ## Testing Decisions
 
@@ -2674,14 +3121,14 @@ name: to-tickets
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/to-tickets/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to split a plan or spec into tracer-bullet tickets."
 ---
 
 # To Tickets
 
-Break a plan, spec, or conversation into a set of **tickets** — tracer-bullet vertical slices, each declaring the tickets that **block** it.
+Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
 The issue tracker and triage label vocabulary should have been provided to you — run `$setup-engineering-methods` if not.
 
@@ -2693,7 +3140,7 @@ Work from whatever is already in the conversation context. If the user passes a 
 
 ### 2. Explore the codebase (optional)
 
-If you have not already explored the codebase, do so to understand the current state of the code. Ticket titles and descriptions should use the project's domain glossary vocabulary, and respect ADRs in the area you're touching.
+If you have not already explored the codebase, do so to understand the current state of the code. Ticket titles and descriptions should use the project's domain glossary vocabulary (`GLOSSARY.md` or legacy `CONTEXT.md`), and respect ADRs in the area you're touching.
 
 Look for opportunities to prefactor the code to make the implementation easier. "Make the change easy, then make the easy change."
 
@@ -2703,16 +3150,16 @@ Break the work into **tracer bullet** tickets.
 
 <vertical-slice-rules>
 
-- Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests) — vertical, NOT a horizontal slice of one layer
+- Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests), vertical rather than a horizontal slice of one layer
 - A completed slice is demoable or verifiable on its own
 - Each slice is sized to fit in a single fresh context window
 - Any prefactoring should be done first
 
 </vertical-slice-rules>
 
-Give each ticket its **blocking edges** — the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
+Give each ticket its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
 
-**Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change — rename a column, retype a shared symbol — whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket — green is promised only there.
+**Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket, where green is promised only at the end.
 
 ### 4. Quiz the user
 
@@ -2725,7 +3172,7 @@ Present the proposed breakdown as a numbered list. For each ticket, show:
 Ask the user:
 
 - Does the granularity feel right? (too coarse / too fine)
-- Are the blocking edges correct — does each ticket only depend on tickets that genuinely gate it?
+- Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
 - Should any tickets be merged or split further?
 
 Iterate until the user approves the breakdown.
@@ -2734,11 +3181,11 @@ Iterate until the user approves the breakdown.
 
 Restate the exact repository/project and ticket count before an external write,
 then publish the approved tickets. **How** depends on the tracker
-`$setup-engineering-methods` configured — the tickets are the same either way,
+`$setup-engineering-methods` configured: the tickets are the same either way,
 only the shape of the blocking edges changes:
 
-- **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below — one ticket per file, never a single combined file.
-- **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking / sub-issue relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues. Apply the `ready-for-agent` triage label unless instructed otherwise — the tickets are agent-grabbable by construction.
+- **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
+- **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. If the source was an existing issue on the tracker, link each ticket to it as a sub-issue where the platform supports sub-issues (see `docs/agents/issue-tracker.md`), and fall back to the `## Parent` body section only when it doesn't. Set blocking edges using the platform's native blocking relationship where it has one; otherwise use the `## Blocked by` body section. Apply the `ready-for-agent` triage label unless instructed otherwise: the tickets are agent-grabbable by construction.
 
 Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
 
@@ -2748,7 +3195,7 @@ Do NOT close or modify any parent issue.
 
 # <NN> — <Ticket title>
 
-**What to build:** the end-to-end behaviour this ticket makes work, from the user's perspective — not a layer-by-layer implementation list.
+**What to build:** the end-to-end behaviour this ticket makes work, from the user's perspective, not a layer-by-layer implementation list.
 
 **Blocked by:** the numbers/titles of the tickets that gate this one, or "None — can start immediately".
 
@@ -2763,11 +3210,11 @@ Do NOT close or modify any parent issue.
 
 ## Parent
 
-A reference to the parent issue on the tracker (if the source was an existing issue, otherwise omit this section).
+A reference to the parent issue on the tracker (omit when linked as a native sub-issue, or when there is no parent issue).
 
 ## What to build
 
-The end-to-end behaviour this ticket makes work, from the user's perspective — not layer-by-layer implementation.
+The end-to-end behaviour this ticket makes work, from the user's perspective, not layer-by-layer implementation.
 
 ## Acceptance criteria
 
@@ -2776,11 +3223,11 @@ The end-to-end behaviour this ticket makes work, from the user's perspective —
 
 ## Blocked by
 
-- A reference to each blocking ticket, or "None — can start immediately".
+- A reference to each blocking ticket, or "None — can start immediately" (omit this section when blockers are set as native blocking edges on the tracker).
 
 </issue-template>
 
-In either form, avoid specific file paths or code snippets — they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts — not a working demo, just the important bits.
+In either form, avoid specific file paths or code snippets: they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts: not a working demo, just the important bits.
 
 ## Agent execution notes
 
@@ -2817,7 +3264,7 @@ name: triage
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/triage/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to triage issues or external pull requests."
 ---
@@ -2843,24 +3290,24 @@ Every comment or issue posted to the issue tracker during triage **must** start 
 
 Two **category** roles:
 
-- `bug` — something is broken
-- `enhancement` — new feature or improvement
+- `bug`: something is broken
+- `enhancement`: new feature or improvement
 
 Five **state** roles:
 
-- `needs-triage` — maintainer needs to evaluate
-- `needs-info` — waiting on reporter for more information
-- `ready-for-agent` — fully specified, ready for an AFK agent
-- `ready-for-human` — needs human implementation
-- `wontfix` — will not be actioned
+- `needs-triage`: maintainer needs to evaluate
+- `needs-info`: waiting on reporter for more information
+- `ready-for-agent`: fully specified, ready for an AFK agent
+- `ready-for-human`: needs human implementation
+- `wontfix`: will not be actioned
 
 For a PR, the same states read against the attached code: `ready-for-agent` means a brief is attached and an agent should take the next step on the diff; `ready-for-human` means it's ready for a human to merge.
 
 Every triaged issue should carry exactly one category role and one state role. If state roles conflict, flag it and ask the maintainer before doing anything else.
 
-These are canonical role names — the actual label strings used in the issue tracker may differ. The mapping should have been provided to you - run `$setup-engineering-methods` if not.
+These are canonical role names: the actual label strings used in the issue tracker may differ. The mapping should have been provided to you — run `$setup-engineering-methods` if not.
 
-State transitions: an unlabeled issue normally goes to `needs-triage` first; from there it moves to `needs-info`, `ready-for-agent`, `ready-for-human`, or `wontfix`. `needs-info` returns to `needs-triage` once the reporter replies. The maintainer can override at any time — flag transitions that look unusual and ask before proceeding.
+State transitions: an unlabeled issue normally goes to `needs-triage` first; from there it moves to `needs-info`, `ready-for-agent`, `ready-for-human`, or `wontfix`. `needs-info` returns to `needs-triage` once the reporter replies. The maintainer can override at any time: flag transitions that look unusual and ask before proceeding.
 
 ## Invocation
 
@@ -2875,33 +3322,33 @@ The maintainer invokes `$triage` and describes what they want in natural languag
 
 Query the issue tracker and present three buckets, oldest first:
 
-1. **Unlabeled** — never triaged.
-2. **`needs-triage`** — evaluation in progress.
-3. **`needs-info` with reporter activity since the last triage notes** — needs re-evaluation.
+1. **Unlabeled**: never triaged.
+2. **`needs-triage`**: evaluation in progress.
+3. **`needs-info` with reporter activity since the last triage notes**: needs re-evaluation.
 
-When PRs are in scope, include external PRs in these buckets and tag each line `[PR]` or `[issue]`. Discovery surfaces only *external* PRs (the tracker config defines who counts as external) — a collaborator's in-flight PR is not triage work. This filter is discovery-only; an explicitly named PR is always triaged regardless of author.
+When PRs are in scope, include external PRs in these buckets and tag each line `[PR]` or `[issue]`. Discovery surfaces only *external* PRs (the tracker config defines who counts as external): a collaborator's in-flight PR is not triage work. This filter is discovery-only; an explicitly named PR is always triaged regardless of author.
 
 Show counts and a one-line summary per item. Let the maintainer pick.
 
 ## Triage a specific issue or PR
 
-1. **Gather context.** Read the full issue or PR (body, comments, labels, author, dates; for a PR, the diff too). Parse any prior triage notes so you don't re-ask resolved questions. Explore the codebase using the project's domain glossary, respecting ADRs in the area. Run two checks against the codebase: (a) **redundancy** — search for an existing implementation of the requested behavior by domain concept (not just the request's wording), and report where you looked. If found, it's an already-implemented `wontfix` (step 5). (b) **prior rejection** — read `.out-of-scope/*.md` and surface any that resembles this request.
+1. **Gather context.** Read the full issue or PR (body, comments, labels, author, dates; for a PR, the diff too). Parse any prior triage notes so you don't re-ask resolved questions. Explore the codebase using the project's domain glossary (`GLOSSARY.md` or legacy `CONTEXT.md`), respecting ADRs in the area. Run two checks against the codebase: (a) **redundancy**: search for an existing implementation of the requested behavior by domain concept (not just the request's wording), and report where you looked. If found, it's an already-implemented `wontfix` (step 5). (b) **prior rejection**: read `.out-of-scope/*.md` and surface any that resembles this request.
 
-2. **Recommend.** Tell the maintainer your category and state recommendation with reasoning, plus a brief codebase summary relevant to the request — including whether it's already implemented. Wait for direction.
+2. **Recommend.** Tell the maintainer your category and state recommendation with reasoning, plus a brief codebase summary relevant to the request, including whether it's already implemented. Wait for direction.
 
-3. **Verify the claim.** Before any grilling, check that the claim holds up. For a bug, reproduce it from the reporter's steps. For a PR, confirm the diff does what it claims — check it out, run the relevant tests or commands. Report what happened: confirmed (with code path), failed, or insufficient detail (a strong `needs-info` signal). A confirmed verification makes a much stronger agent brief.
+3. **Verify the claim.** Before any grilling, check that the claim holds up. For a bug, reproduce it from the reporter's steps. For a PR, confirm the diff does what it claims: check it out, run the relevant tests or commands. Report what happened: confirmed (with code path), failed, or insufficient detail (a strong `needs-info` signal). A confirmed verification makes a much stronger agent brief.
 
-4. **Grill (if needed).** If the request needs fleshing out, run the `$grilling` and `$domain-modeling` skills together — grill it into shape one question at a time, sharpening domain terms and updating `CONTEXT.md`/ADRs inline as decisions land.
+4. **Grill (if needed).** If the request needs fleshing out, run the `$grilling` and `$domain-modeling` skills together: grill it into shape across the decision frontier, sharpening domain terms and updating `GLOSSARY.md` (or `CONTEXT.md`)/ADRs inline as decisions land.
 
 5. **Apply the outcome:**
-   - `ready-for-agent` — post an agent brief comment ([AGENT-BRIEF.md](references/AGENT-BRIEF.md)).
-   - `ready-for-human` — same structure as an agent brief, but note why it can't be delegated (judgment calls, external access, design decisions, manual testing).
-   - `needs-info` — post triage notes (template below).
-   - `wontfix` — close, with the comment depending on *why*:
-     - **Already implemented** — the change already exists in the codebase. Point to where it lives; do **not** write to `.out-of-scope/` (that KB is for *rejected* requests, not built ones).
-     - **Rejected (bug)** — polite explanation, then close.
-     - **Rejected (enhancement)** — write to `.out-of-scope/`, link to it from a comment, then close ([OUT-OF-SCOPE.md](references/OUT-OF-SCOPE.md)).
-   - `needs-triage` — apply the role. Optional comment if there's partial progress.
+   - `ready-for-agent`: post an agent brief comment ([AGENT-BRIEF.md](references/AGENT-BRIEF.md)).
+   - `ready-for-human`: same structure as an agent brief, but note why it can't be delegated (judgment calls, external access, design decisions, manual testing).
+   - `needs-info`: post triage notes (template below).
+   - `wontfix`: close, with the comment depending on *why*:
+     - **Already implemented**: the change already exists in the codebase. Point to where it lives; do **not** write to `.out-of-scope/` (that KB is for *rejected* requests, not built ones).
+     - **Rejected (bug)**: polite explanation, then close.
+     - **Rejected (enhancement)**: write to `.out-of-scope/`, link to it from a comment, then close ([OUT-OF-SCOPE.md](references/OUT-OF-SCOPE.md)).
+   - `needs-triage`: apply the role. Optional comment if there's partial progress.
 
 ## Quick state override
 
@@ -2957,9 +3404,9 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/triage/references/AGENT-BRIEF.md")"
 cat > "{{SYNC_ROOT}}/skills/triage/references/AGENT-BRIEF.md" <<'AGENT_LAZYPACK_TRIAGE_REFERENCES_AGENT_BRIEF_MD_9DF3399608'
 # Writing Agent Briefs
 
-An agent brief is a structured comment posted on a GitHub issue or PR when it moves to `ready-for-agent`. It is the authoritative specification that an AFK agent will work from. The original body and discussion are context — the agent brief is the contract.
+An agent brief is a structured comment posted on a GitHub issue or PR when it moves to `ready-for-agent`. It is the authoritative specification that an AFK agent will work from. The original body and discussion are context: the agent brief is the contract.
 
-The brief states **what the agent should do**, which stretches to both surfaces: for an issue, that's building the change from nothing; for a PR, it's what's left to do *to the existing diff* — finish it, close gaps, address review points. Same principles either way; the PR example below shows the difference.
+The brief states **what the agent should do**, which stretches to both surfaces: for an issue, that's building the change from nothing; for a PR, it's what's left to do *to the existing diff*: finish it, close gaps, address review points. Same principles either way; the PR example below shows the difference.
 
 ## Principles
 
@@ -2969,7 +3416,7 @@ The issue may sit in `ready-for-agent` for days or weeks. The codebase will chan
 
 - **Do** describe interfaces, types, and behavioral contracts
 - **Do** name specific types, function signatures, or config shapes that the agent should look for or modify
-- **Don't** reference file paths — they go stale
+- **Don't** reference file paths: they go stale
 - **Don't** reference line numbers
 - **Don't** assume the current implementation structure will remain the same
 
@@ -3010,9 +3457,9 @@ Describe what should happen after the agent's work is complete.
 Be specific about edge cases and error conditions.
 
 **Key interfaces:**
-- `TypeName` — what needs to change and why
-- `functionName()` return type — what it currently returns vs what it should return
-- Config shape — any new configuration options needed
+- `TypeName`: what needs to change and why
+- `functionName()` return type: what it currently returns vs what it should return
+- Config shape: any new configuration options needed
 
 **Acceptance criteria:**
 - [ ] Specific, testable criterion 1
@@ -3044,7 +3491,7 @@ Truncation should break at the last word boundary before 1024 characters
 and append "..." to indicate truncation.
 
 **Key interfaces:**
-- The `SkillMetadata` type's `description` field — no type change needed,
+- The `SkillMetadata` type's `description` field: no type change needed,
   but the validation/processing logic that populates it needs to respect
   word boundaries
 - Any function that reads SKILL.md frontmatter and extracts the description
@@ -3082,7 +3529,7 @@ requested the feature. When triaging new issues, these files should be
 checked for matches.
 
 **Key interfaces:**
-- Markdown file format in `.out-of-scope/` — each file should have a
+- Markdown file format in `.out-of-scope/`: each file should have a
   `# Concept Name` heading, a `**Decision:**` line, a `**Reason:**` line,
   and a `**Prior requests:**` list with issue links
 - The triage workflow should read all `.out-of-scope/*.md` files early
@@ -3119,7 +3566,7 @@ remain: errors are still printed as human text (not JSON), and the new flag has
 no test coverage.
 
 **Desired behavior:**
-With `--json`, all output — including errors — is well-formed JSON on stdout,
+With `--json`, all output (including errors) is well-formed JSON on stdout,
 and the command's exit codes are unchanged. The existing human-readable output
 is untouched when the flag is absent.
 
@@ -3151,7 +3598,7 @@ The triage thing is broken. Look at the main file and fix it.
 The function around line 150 has the issue.
 
 **Files to change:**
-- src$triage/handler.ts (line 150)
+- src/triage/handler.ts (line 150)
 - src/types.ts (line 42)
 ```
 
@@ -3171,8 +3618,8 @@ cat > "{{SYNC_ROOT}}/skills/triage/references/OUT-OF-SCOPE.md" <<'AGENT_LAZYPACK
 
 The `.out-of-scope/` directory in a repo stores persistent records of rejected feature requests. It serves two purposes:
 
-1. **Institutional memory** — why a feature was rejected, so the reasoning isn't lost when the issue is closed
-2. **Deduplication** — when a new issue comes in that matches a prior rejection, the skill can surface the previous decision instead of re-litigating it
+1. **Institutional memory**: why a feature was rejected, so the reasoning isn't lost when the issue is closed
+2. **Deduplication**: when a new issue comes in that matches a prior rejection, the skill can surface the previous decision instead of re-litigating it
 
 ## Directory structure
 
@@ -3187,9 +3634,9 @@ One file per **concept**, not per issue. Multiple issues requesting the same thi
 
 ## File format
 
-The file should be written in a relaxed, readable style — more like a short design document than a database entry. Use paragraphs, code samples, and examples to make the reasoning clear and useful to someone encountering it for the first time.
+The file should be written in a relaxed, readable style, more like a short design document than a database entry. Use paragraphs, code samples, and examples to make the reasoning clear and useful to someone encountering it for the first time.
 
-```markdown
+~~~markdown
 # Dark Mode
 
 This project does not support dark mode or user-facing theming.
@@ -3217,10 +3664,10 @@ interface ThemeConfig {
 
 ## Prior requests
 
-- #42 — "Add dark mode support"
-- #87 — "Night theme for accessibility"
-- #134 — "Dark theme option"
-```
+- #42: "Add dark mode support"
+- #87: "Night theme for accessibility"
+- #134: "Dark theme option"
+~~~
 
 ### Naming the file
 
@@ -3228,31 +3675,31 @@ Use a short, descriptive kebab-case name for the concept: `dark-mode.md`, `plugi
 
 ### Writing the reason
 
-The reason should be substantive — not "we don't want this" but why. Good reasons reference:
+The reason should be substantive: not "we don't want this" but why. Good reasons reference:
 
 - Project scope or philosophy ("This project focuses on X; theming is a downstream concern")
 - Technical constraints ("Supporting this would require Y, which conflicts with our Z architecture")
 - Strategic decisions ("We chose to use A instead of B because...")
 
-The reason should be durable. Avoid referencing temporary circumstances ("we're too busy right now") — those aren't real rejections, they're deferrals.
+The reason should be durable. Avoid referencing temporary circumstances ("we're too busy right now"); those aren't real rejections, they're deferrals.
 
 ## When to check `.out-of-scope/`
 
 During triage (Step 1: Gather context), read all files in `.out-of-scope/`. When evaluating a new issue:
 
 - Check if the request matches an existing out-of-scope concept
-- Matching is by concept similarity, not keyword — "night theme" matches `dark-mode.md`
-- If there's a match, surface it to the maintainer: "This is similar to `.out-of-scope/dark-mode.md` — we rejected this before because [reason]. Do you still feel the same way?"
+- Matching is by concept similarity, not keyword: "night theme" matches `dark-mode.md`
+- If there's a match, surface it to the maintainer: "This is similar to `.out-of-scope/dark-mode.md`. We rejected this before because [reason]. Do you still feel the same way?"
 
 The maintainer may:
 
-- **Confirm** — the new issue gets added to the existing file's "Prior requests" list, then closed
-- **Reconsider** — the out-of-scope file gets deleted or updated, and the issue proceeds through normal triage
-- **Disagree** — the issues are related but distinct, proceed with normal triage
+- **Confirm**: the new issue gets added to the existing file's "Prior requests" list, then closed
+- **Reconsider**: the out-of-scope file gets deleted or updated, and the issue proceeds through normal triage
+- **Disagree**: the issues are related but distinct, proceed with normal triage
 
 ## When to write to `.out-of-scope/`
 
-Only when an **enhancement** (not a bug) is *rejected* as `wontfix`. This applies to enhancement PRs exactly as it does to issues — a rejected PR is recorded here so the same request doesn't return as fresh code.
+Only when an **enhancement** (not a bug) is *rejected* as `wontfix`. This applies to enhancement PRs exactly as it does to issues: a rejected PR is recorded here so the same request doesn't return as fresh code.
 
 Do **not** write here when something is closed as `wontfix` because it's **already implemented**. That's a built feature, not a rejected one; recording it would poison the dedup checks with false rejections. Instead, the closing comment points to where the feature already lives.
 
@@ -3270,7 +3717,7 @@ The flow:
 If the maintainer changes their mind about a previously rejected concept:
 
 - Delete the `.out-of-scope/` file
-- The skill does not need to reopen old issues — they're historical records
+- The skill does not need to reopen old issues; they're historical records
 - The new issue that triggered the reconsideration proceeds through normal triage
 AGENT_LAZYPACK_TRIAGE_REFERENCES_OUT_OF_SCOPE_MD_0DB7714855
 
@@ -3286,39 +3733,39 @@ name: wayfinder
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/wayfinder/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to map a large, foggy, multi-session effort."
 ---
 
-A loose idea has arrived — too big for one agent session, and wrapped in fog: the way from here to the **destination** isn't visible yet. Wayfinding is about finding that way, not charging at the destination. This skill charts the way as a **shared map** on the repo's issue tracker, then works its **decision tickets** — questions whose resolution is a decision, not slices of a build to execute — one at a time until the route is clear.
+A loose idea has arrived: too big for one agent session, and wrapped in fog, so the way from here to the **destination** isn't visible yet. Wayfinding is about finding that way, not charging at the destination. This skill charts the way as a **shared map** on the repo's issue tracker, then works its **decision tickets** (questions whose resolution is a decision, not slices of a build to execute) one at a time until the route is clear.
 
-The destination varies per effort, and naming it is the first act of charting — it shapes every ticket. It might be a spec to hand off and iterate on, a decision to lock before planning starts, or a change made in place like a data-structure migration. The map is domain-agnostic — engineering work, course content, whatever fits the shape.
+The destination varies per effort, and naming it is the first act of charting: it shapes every ticket. It might be a spec to hand off and iterate on, a decision to lock before planning starts, or a change made in place like a data-structure migration. The map is domain-agnostic: engineering work, course content, whatever fits the shape.
 
 ## Plan, don't do
 
-Wayfinder is **planning** by default: each ticket resolves a decision, and the map is done when the way is clear — nothing left to decide before someone goes and does the thing. The pull to just do the work is usually the signal you've reached the edge of the map and it's time to hand off. An effort can override this in its **Notes** — carrying execution into the map itself — but absent that, produce decisions, not deliverables.
+Wayfinder is **planning** by default: each ticket resolves a decision, and the map is done when the way is clear, with nothing left to decide before someone goes and does the thing. The pull to just do the work is usually the signal you've reached the edge of the map and it's time to hand off. An effort can override this in its **Notes**, carrying execution into the map itself, but absent that, produce decisions, not deliverables.
 
 ## Refer by name
 
-Every map and ticket is an issue, so it has a **name** — its title. In everything the human reads — narration, the map's Decisions-so-far — refer to it by that name, never by a bare id, number, or slug. A wall of `#42, #43, #44` is illegible; names read at a glance. The id and URL don't vanish — a name wraps its link — but they ride *inside* the name, never stand in for it.
+Every map and ticket is an issue, so it has a **name**: its title. In everything the human reads (narration, the map's Decisions-so-far), refer to it by that name, never by a bare id, number, or slug. A wall of `#42, #43, #44` is illegible; names read at a glance. The id and URL don't vanish, since a name wraps its link, so they ride *inside* the name and never stand in for it.
 
 ## The Map
 
-The map is a single issue on this repo's issue tracker, labelled `wayfinder:map` — the canonical artifact. Its tickets are child issues of the map.
+The map is a single issue on this repo's issue tracker, labelled `wayfinder:map`: the canonical artifact. Its tickets are child issues of the map.
 
-The map is an **index**, not a store. It lists the decisions made and points at the tickets that hold their detail; a decision lives in exactly one place — its ticket — so the map never restates it, only gists it and links.
+The map is an **index**, not a store. It lists the decisions made and points at the tickets that hold their detail; a decision lives in exactly one place (its ticket), so the map never restates it, only gists it and links.
 
 **Where the map, its child tickets, blocking, and frontier queries physically live is tracker-specific.** The issue tracker should have been provided to you — run `$setup-engineering-methods` if not. Consult the tracker doc's "Wayfinding operations" section for how _this_ repo expresses them. If no tracker has been provided, default to the local-markdown tracker.
 
 ### The map body
 
-The whole map at low resolution, loaded once per session. Open tickets are **not** listed — they are open child issues, found by query.
+The whole map at low resolution, loaded once per session. Open tickets are **not** listed: they are open child issues, found by query.
 
 ```markdown
 ## Destination
 
-<what reaching the end of this map looks like — the spec, decision, or change this effort is finding its way to. One or two lines; every session orients to it before choosing a ticket.>
+<what reaching the end of this map looks like: the spec, decision, or change this effort is finding its way to. One or two lines; every session orients to it before choosing a ticket.>
 
 ## Notes
 
@@ -3326,7 +3773,7 @@ The whole map at low resolution, loaded once per session. Open tickets are **not
 
 ## Decisions so far
 
-<!-- the index — one line per closed ticket: enough to judge relevance, then zoom the link for the detail the ticket holds -->
+<!-- the index: one line per closed ticket, enough to judge relevance, then zoom the link for the detail the ticket holds -->
 
 - [<closed ticket title>](link) — <one-line gist of the answer>
 
@@ -3349,72 +3796,68 @@ Each ticket is a **child issue** of the map; the tracker's issue id is its ident
 <the decision or investigation this ticket resolves>
 ```
 
-Each ticket carries a `wayfinder:<type>` label — one of `research`, `prototype`, `grilling`, `task` (see [Ticket Types](#ticket-types)).
+Each ticket carries a `wayfinder:<type>` label: one of `research`, `prototype`, `grilling`, `task` (see [Ticket Types](#ticket-types)). The `wayfinder:*` labels are the **only** labels a map and its tickets carry: never apply triage labels (`ready-for-agent`, `needs-triage`, etc.), which belong to `$triage` and `$to-tickets`.
 
 A session **claims** a ticket by assigning it to the dev driving the map, **first**, before any work, so concurrent sessions skip it. That assignee _is_ the claim: an open, unassigned ticket is unclaimed.
 
-Blocking uses the tracker's **native** dependency relationship — essential because it renders the frontier _visually_ in the tracker's own UI, so the human sees what's takeable without opening the map. Only a tracker that lacks native blocking falls back to a body convention. A ticket is **unblocked** when every ticket blocking it is closed; the **frontier** is the open, unblocked, unclaimed children — the edge of the known.
+Blocking uses the tracker's **native** dependency relationship, essential because it renders the frontier _visually_ in the tracker's own UI, so the human sees what's takeable without opening the map. Only a tracker that lacks native blocking falls back to a body convention. A ticket is **unblocked** when every ticket blocking it is closed; the **frontier** is the open, unblocked, unclaimed children: the edge of the known.
 
-The answer isn't part of the body — it's recorded on resolution (see [Work through the map](#work-through-the-map)). Assets created while resolving a ticket are linked from the issue, not pasted in.
+The answer isn't part of the body: it's recorded on resolution (see [Work through the map](#work-through-the-map)). Assets created while resolving a ticket are linked from the issue, not pasted in.
 
 ## Ticket Types
 
-Every ticket is either **HITL** — human in the loop, worked *with* a human who speaks for themselves — or **AFK**, driven by the agent alone. A HITL ticket only resolves through that live exchange; the agent never stands in for the human's side of it (a grilling agent that answers its own questions has broken this).
+Every ticket is either **HITL** (human in the loop, worked *with* a human who speaks for themselves) or **AFK**, driven by the agent alone. A HITL ticket only resolves through that live exchange; the agent never stands in for the human's side of it (a grilling agent that answers its own questions has broken this).
 
 - **Research** (AFK): Reading documentation, third-party APIs, or local resources like knowledge bases to surface a fact a decision waits on. Resolved by a `$research` **subagent**. Use when knowledge outside the current working directory is required.
-- **Prototype** (HITL): Raise the fidelity of the discussion by making a cheap, rough, concrete artifact to react to — an outline, a rough take, a stub, or UI/logic code via the $prototype skill. Links the prototype as an asset. Use when "how should it look" or "how should it behave" is the key question.
-- **Grilling** (HITL): Conversation via the $grilling and $domain-modeling skills, one question at a time. The default case.
-- **Task** (HITL or AFK): Manual work that must happen before a *decision* can be made — nothing to decide, prototype, or research, but the discussion is blocked until it's done. Signing up for a service so its API can be judged, provisioning access, moving data so its shape can be seen. This is the one type that *does* rather than decides — and it earns its place by unblocking a decision, not by delivering the destination. The agent drives it alone where it can (AFK); otherwise it hands the human a precise checklist (HITL). Resolved when the work is done; the answer records what was done and any resulting facts (credentials location, new URLs, row counts) later tickets depend on.
+- **Prototype** (HITL): Raise the fidelity of the discussion by making a cheap, rough, concrete artifact to react to: an outline, a rough take, a stub, or UI/logic code via the `$prototype` skill. Links the prototype as an asset. Use when "how should it look" or "how should it behave" is the key question.
+- **Grilling** (HITL): Conversation via the `$grilling` and `$domain-modeling` skills across the decision frontier. The default case.
+- **Task** (HITL or AFK): Manual work that must happen before a *decision* can be made: nothing to decide, prototype, or research, while the discussion is blocked until it's done. Signing up for a service so its API can be judged, provisioning access, moving data so its shape can be seen. This is the one type that *does* rather than decides, and it earns its place by unblocking a decision, not by delivering the destination. The agent drives it alone where it can (AFK); otherwise it hands the human a precise checklist (HITL). Resolved when the work is done; the answer records what was done and any resulting facts (credentials location, new URLs, row counts) later tickets depend on.
 
 ## Fog of war
 
-The map is _deliberately_ incomplete: don't chart what you can't yet see. Beyond the live tickets lies the **fog of war** — the dim view of decisions and investigations you can tell are coming but can't yet pin down, because they hang on questions still open. Resolving a ticket clears the fog ahead of it, graduating whatever's now specifiable into fresh tickets — one at a time, until the way to the destination is clear and no tickets remain.
+The map is _deliberately_ incomplete: don't chart what you can't yet see. Beyond the live tickets lies the **fog of war**: the dim view of decisions and investigations you can tell are coming but can't yet pin down, because they hang on questions still open. Resolving a ticket clears the fog ahead of it, graduating whatever's now specifiable into fresh tickets, one at a time, until the way to the destination is clear and no tickets remain.
 
-The map's **Not yet specified** section is where that dim view is written down: the suspected question, the area to revisit later. It's the undiscovered frontier _toward_ the destination — everything here is in scope, just not sharp enough to ticket. Write as loosely or as fully as the view allows; it doubles as a signpost for collaborators reading where the effort is headed.
+The map's **Not yet specified** section is where that dim view is written down: the suspected question, the area to revisit later. It's the undiscovered frontier _toward_ the destination, so everything here is in scope, just not sharp enough to ticket. Write as loosely or as fully as the view allows; it doubles as a signpost for collaborators reading where the effort is headed.
 
-**Fog or ticket?** The test is whether you can state the question precisely now — _not_ whether you can answer it now.
+**Fog or ticket?** The test is whether you can state the question precisely now, _not_ whether you can answer it now.
 
-- **Ticket when** the question is already sharp — even if it's blocked and you can't act on it yet.
+- **Ticket when** the question is already sharp, even if it's blocked and you can't act on it yet.
 - **Not yet specified when** you can't yet phrase it that sharply. Don't pre-slice the fog into ticket-sized pieces: it's coarser than a ticket, and one patch may graduate into several tickets, or none, once the frontier reaches it.
 
 **Not yet specified** excludes what's already decided (Decisions so far), what's already a live ticket, and what's out of scope (the next section).
 
 ## Out of scope
 
-Fog only ever gathers _toward_ the destination. The destination fixes the scope, so work beyond it is **out of scope** — it isn't fog, and it doesn't belong in **Not yet specified**. It gets its own **Out of scope** section on the map: work you've consciously ruled out of _this_ effort. Scope, not sharpness, lands it here.
+Fog only ever gathers _toward_ the destination. The destination fixes the scope, so work beyond it is **out of scope**: it isn't fog, and it doesn't belong in **Not yet specified**. It gets its own **Out of scope** section on the map: work you've consciously ruled out of _this_ effort. Scope, not sharpness, lands it here.
 
-Out-of-scope work never graduates — the frontier stops at the destination — so it returns only if the destination is redrawn, and then as a fresh effort, not a resumption.
+Out-of-scope work never graduates, since the frontier stops at the destination, so it returns only if the destination is redrawn, and then as a fresh effort, not a resumption.
 
-Ruling something out of scope is a scoping act, not a step on the route. When a ticket that already exists turns out to sit past the destination — mis-scoped in while charting, or exposed by a resolution — **close it** (a closed ticket is unambiguously off the frontier) and leave one line in the **Out of scope** section: the gist plus why it's out of scope, linking the closed ticket. It stays out of **Decisions so far**, which records the route actually walked — a scope boundary isn't a step on it.
+Ruling something out of scope is a scoping act, not a step on the route. When a ticket that already exists turns out to sit past the destination (mis-scoped in while charting, or exposed by a resolution), **close it** (a closed ticket is unambiguously off the frontier) and leave one line in the **Out of scope** section: the gist plus why it's out of scope, linking the closed ticket. It stays out of **Decisions so far**, which records the route actually walked; a scope boundary isn't a step on it.
 
 ## Invocation
 
-Two modes. Either way, **never resolve more than one ticket per session** — with the exception of research tickets.
+Two modes. Either way, **never resolve more than one ticket per session**, with the exception of research tickets.
 
 ### Chart the map
 
 User invokes with a loose idea.
 
-1. **Name the destination.** Run a `$grilling` and `$domain-modeling` session to pin down what this map is finding its way to — the spec, decision, or change. The destination fixes the scope, so it's settled first.
-2. **Map the frontier.** Grill again, **breadth-first** this time: fan out across the whole space rather than deep on any one thread, surfacing the open decisions and the first steps takeable now. **If this surfaces no fog** — the way to the destination is already clear, the whole journey small enough for one session — you don't need a map. Stop and ask the user how they'd like to proceed.
+1. **Name the destination.** Run a `$grilling` and `$domain-modeling` session to pin down what this map is finding its way to: the spec, decision, or change. The destination fixes the scope, so it's settled first.
+2. **Map the frontier.** Grill again, **breadth-first** this time: fan out across the whole space rather than deep on any one thread, surfacing the open decisions and the first steps takeable now. **If this surfaces no fog** (the way to the destination is already clear, the whole journey small enough for one session), you don't need a map. Stop and ask the user how they'd like to proceed.
 3. **Create the map** (label `wayfinder:map`): Destination and Notes filled in, Decisions-so-far empty, the fog sketched into **Not yet specified**.
-4. **Create the tickets you can specify now** as child issues of the map — then wire blocking edges in a **second pass** (issues need ids before they can reference each other). Wiring sorts them into the frontier and the blocked; everything you can't yet specify stays in the fog — the **Not yet specified** section.
-5. **Resolve research tickets independently.** Use parallel read-only
-   `$research` agents when the active Agent supports them and the tickets are
-   independent. Otherwise work them serially. Create a throwaway branch only
-   when the user authorized Git publication; a cited repo note or temporary
-   artifact is the default.
-6. Stop — charting is one session's work; it hand-resolves nothing.
+4. **Create the tickets you can specify now** as child issues of the map, then wire blocking edges and any cross-references in a **second pass** once every issue has its real id (never leave `#<n>` placeholders in a body). Wiring sorts them into the frontier and the blocked; everything you can't yet specify stays in the fog (the **Not yet specified** section).
+5. **Resolve research tickets independently.** Use parallel read-only `$research` agents when the active Agent supports them and the tickets are independent; otherwise work them serially. If the user authorized Git publication for research notes, push a `research/<name>` branch and link the markdown file on that branch from the resolution comment, but **open no PR**; otherwise keep a cited repo note or temporary artifact.
+6. Stop: charting is one session's work; it hand-resolves nothing.
 
 ### Work through the map
 
-User invokes with a map (URL or number). A ticket is **optional** — without one, you pick the next decision, not the user.
+User invokes with a map (URL or number). A ticket is **optional**: without one, you pick the next decision, not the user.
 
-1. Load the **map** — the low-res view, not every ticket body.
+1. Load the **map**: the low-res view, not every ticket body.
 2. Choose the ticket. If the user named one, use it. Otherwise take the first frontier ticket in order. **Claim it**: assign it to yourself before any work.
-3. Resolve it — **zoom as needed**: fetch the full body of any related or closed ticket on demand; invoke the skills the `## Notes` block names. If in doubt, use `$grilling` and `$domain-modeling`.
+3. Resolve it: read its `wayfinder:<type>` label to know how (see [Ticket Types](#ticket-types)), **zoom as needed** into the full body of any related or closed ticket on demand, and invoke the skills the `## Notes` block names. If in doubt, use `$grilling` and `$domain-modeling`.
 4. Record the resolution: post the answer as a **resolution comment**, **close** the issue, and **append a context pointer** to the map's Decisions-so-far.
-5. Add newly-surfaced tickets (create-then-wire); graduate any fog the answer has made specifiable, clearing each graduated patch from **Not yet specified** so it lives only as its new ticket. If the answer reveals a ticket — this one or another — sits beyond the destination, **rule it out of scope** rather than resolving it on the route. If the decision invalidates other parts of the map, update or delete those tickets.
+5. Add newly-surfaced tickets (create-then-wire); graduate any fog the answer has made specifiable, clearing each graduated patch from **Not yet specified** so it lives only as its new ticket. If the answer reveals a ticket (this one or another) sits beyond the destination, **rule it out of scope** rather than resolving it on the route. If the decision invalidates other parts of the map, update or delete those tickets.
 
 The user may run unblocked tickets in parallel, so expect other sessions to be editing the tracker concurrently.
 
@@ -3443,6 +3886,342 @@ AGENT_LAZYPACK_WAYFINDER_AGENTS_OPENAI_YAML_DEB9755D27
 
 test -f "{{SYNC_ROOT}}/skills/wayfinder/SKILL.md" && echo "wayfinder installed for Codex, Claude, and AntiGravity"
 
+# ---- wizard ----
+mkdir -p "{{SYNC_ROOT}}/skills/wizard"
+# wizard/SKILL.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/wizard/SKILL.md")"
+cat > "{{SYNC_ROOT}}/skills/wizard/SKILL.md" <<'AGENT_LAZYPACK_WIZARD_SKILL_MD_0E95F5A366'
+---
+name: wizard
+metadata:
+  upstream-repository: "https://github.com/mattpocock/skills"
+  upstream-path: "skills/engineering/wizard/SKILL.md"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  adaptation: "Codex-Claude-AntiGravity shared package"
+description: "Use to generate an interactive bash wizard for manual setup, secrets or cutovers."
+---
+
+# Wizard
+
+A **wizard** is a bash script that walks a human, step by step, through a manual
+procedure that's tedious to do by hand and tedious to re-explain to an AI every
+time. It opens each URL, says exactly what to click and copy, captures the
+values, writes them where they belong (`.env`, GitHub secrets), confirms at
+every stage, and shows how many stages are left. It might configure third-party
+services, run a one-off migration, or move the project from one state to
+another.
+
+The delightful UX is already solved by [template.sh](scripts/template.sh):
+stage-by-stage progress, confirmation gates, cross-platform URL opening
+(including WSL), hidden secret entry, idempotent `.env` upserts,
+`gh secret`/`gh variable` writes, and a closing summary. **Your job is only to
+scope the procedure and author its stages.** The library above the `STAGES`
+marker is identical in every wizard; that consistency is the point: never
+hand-edit it.
+
+A wizard is ephemeral by default: built for one run, saved to a scratch or
+`scripts/` path, deleted when the job's done. Commit it only when the user
+explicitly wants a repeatable setup path that should live in the repo.
+
+## Process
+
+### 1. Scope the procedure
+
+Work out every manual step the human must take and every value that gets
+captured along the way. Read the repo first, don't ask cold:
+
+- For setup: `.env`, `.env.example`, `.env.*`, `README`, `docker-compose*`,
+  framework config, and `.github/workflows/*` (every `secrets.*` / `vars.*`
+  reference is a value the wizard must produce).
+- For a migration or transition: the current state, the target state, and the
+  irreversible actions between them.
+
+Then show the user the ordered list of stages and the values each produces, and
+confirm: they may add, drop, or reorder.
+
+**Done when:** every stage is named in order, and for each captured value you
+know (a) where the human gets it, (b) where it's written (`.env`, a GitHub
+secret, both, or nowhere; some stages are pure actions), and (c) whether it's
+secret (hidden entry) or public.
+
+### 2. Map each stage's journey
+
+For each stage, write the precise path a human follows: which URL to open, what
+to do there, where a value is shown, which variable it fills: e.g.
+"Dashboard → Developers → API keys → Reveal test key → copy". Where you don't
+actually know the current UI or the exact command, say so and ask the user or
+check the docs: never invent steps that may not exist.
+
+**Done when:** every stage traces to concrete instructions a stranger could
+follow.
+
+### 3. Author the wizard
+
+Copy `scripts/template.sh` to the target path. Replace the example stage with
+one `stage` per step, in dependency order. Use the library helpers: `stage`,
+`say`/`step`, `open_url`, `ask`/`ask_secret`, `write_env`,
+`set_secret`/`set_var`, `pause`/`confirm`. Set `TOTAL_STAGES` to the number of
+stages you wrote.
+
+Hold the bar the template sets: open the URL before asking for its value, use
+`ask_secret` for anything secret, `write_env` every persisted value,
+`set_secret` only the values CI actually needs, and `confirm` before any
+irreversible action. Each `stage` clears the screen so only the current step is
+visible: keep a stage to one focused task so nothing the human needs scrolls
+away. Don't touch the library above the marker.
+
+### 4. Verify and hand off
+
+- `bash -n <script>`; run `shellcheck` if available.
+- `chmod +x <script>`.
+- Don't run it end-to-end yourself: it opens browsers and blocks on human input.
+  Trace it statically instead: every value from step 1 is captured and lands
+  where step 1 said, and every `set_secret` name exactly matches a `secrets.*`
+  reference in CI.
+- Tell the user how to run it. Commit it and link it from the README only when
+  the user explicitly asked for a repeatable committed setup path.
+AGENT_LAZYPACK_WIZARD_SKILL_MD_0E95F5A366
+
+# wizard/agents/openai.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/wizard/agents/openai.yaml")"
+cat > "{{SYNC_ROOT}}/skills/wizard/agents/openai.yaml" <<'AGENT_LAZYPACK_WIZARD_AGENTS_OPENAI_YAML_DEB9755D27'
+interface:
+  display_name: "Wizard"
+  short_description: "Generate an interactive bash wizard for manual setup steps"
+  default_prompt: "Use $wizard to build an interactive bash wizard that walks through manual setup, secret entry, or migration steps."
+AGENT_LAZYPACK_WIZARD_AGENTS_OPENAI_YAML_DEB9755D27
+
+# wizard/scripts/template.sh
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/wizard/scripts/template.sh")"
+cat > "{{SYNC_ROOT}}/skills/wizard/scripts/template.sh" <<'AGENT_LAZYPACK_WIZARD_SCRIPTS_TEMPLATE_SH_F320178E22'
+#!/usr/bin/env bash
+#
+# A wizard walks a human through a manual procedure, step by step.
+# Generated by the $wizard skill.
+#
+# Everything above the "STAGES" marker is the wizard library: do not hand-edit
+# it. Author the per-step stages below the marker.
+
+set -euo pipefail
+
+# ──────────────────────────────────────────────────────────────────────────
+# Wizard library: delightful, consistent UX, identical across every wizard.
+# ──────────────────────────────────────────────────────────────────────────
+
+if [[ -t 1 ]] && command -v tput >/dev/null 2>&1 && [[ "$(tput colors 2>/dev/null || echo 0)" -ge 8 ]]; then
+  BOLD=$(tput bold); DIM=$(tput dim); RESET=$(tput sgr0)
+  BLUE=$(tput setaf 4); GREEN=$(tput setaf 2); YELLOW=$(tput setaf 3)
+else
+  BOLD=""; DIM=""; RESET=""; BLUE=""; GREEN=""; YELLOW=""
+fi
+
+# Author sets this at the top of the stages section.
+TOTAL_STAGES=0
+
+_STAGE_INDEX=0
+ENV_FILE="${ENV_FILE:-.env}"
+WRITTEN_ENV=()    # KEYs written to ENV_FILE this run
+WRITTEN_SECRET=() # secret NAMEs set this run
+SKIPPED=()        # things we couldn't do (e.g. gh missing)
+
+# _clear wipes the terminal so only the current step is on screen. No-op when
+# output isn't a terminal, so piped logs stay readable.
+_clear() {
+  [[ -t 1 ]] || return 0
+  if command -v tput >/dev/null 2>&1 && tput clear 2>/dev/null; then return 0; fi
+  printf '\033[2J\033[3J\033[H'
+}
+
+# banner "Title" shows the opening frame: what this wizard does.
+banner() {
+  _clear
+  printf '\n%s%s  %s%s\n' "$BOLD" "$BLUE" "$1" "$RESET"
+  printf '%s  %s stages%s\n\n' "$DIM" "$TOTAL_STAGES" "$RESET"
+  printf '%s  You drive the browser; this wizard tells you exactly what to do and\n' "$DIM"
+  printf '  captures the values you copy back. Stop any time with Ctrl-C and re-run\n'
+  printf '  later, since it remembers values already saved.%s\n' "$RESET"
+  pause "Ready to start?"
+}
+
+# stage "Name" clears the screen, then announces a stage and shows progress.
+# Clearing keeps only the current step on screen.
+stage() {
+  _clear
+  _STAGE_INDEX=$((_STAGE_INDEX + 1))
+  printf '\n%s%s▸ Stage %s/%s · %s%s\n' \
+    "$BOLD" "$BLUE" "$_STAGE_INDEX" "$TOTAL_STAGES" "$1" "$RESET"
+}
+
+# say "..." prints a plain instruction line.
+say()  { printf '  %s\n' "$1"; }
+# step "..." is a numbered-feeling action the human takes in the browser.
+step() { printf '  %s•%s %s\n' "$BLUE" "$RESET" "$1"; }
+note() { printf '  %s%s%s\n' "$DIM" "$1" "$RESET"; }
+warn() { printf '  %s⚠ %s%s\n' "$YELLOW" "$1" "$RESET"; }
+
+# open_url URL opens it in the human's browser, cross-platform incl. WSL.
+open_url() {
+  local url="$1"
+  printf '  %s↗ opening%s %s\n' "$GREEN" "$RESET" "$url"
+  { if   command -v wslview     >/dev/null 2>&1; then wslview "$url"
+    elif command -v explorer.exe >/dev/null 2>&1; then explorer.exe "$url"
+    elif command -v xdg-open    >/dev/null 2>&1; then xdg-open "$url"
+    elif command -v open        >/dev/null 2>&1; then open "$url"
+    else false; fi
+  } >/dev/null 2>&1 || warn "couldn't open a browser, so visit it manually: $url"
+}
+
+# pause "msg" waits for the human to confirm they've done the manual part.
+pause() {
+  printf '  %s%s%s ' "$DIM" "${1:-Press Enter to continue}" "$RESET"
+  read -r _ || true
+}
+
+# confirm "question" is a y/N gate; returns success on yes.
+confirm() {
+  local reply=""
+  printf '  %s? %s [y/N] ' "$YELLOW" "$1"
+  read -r reply || true
+  [[ "$reply" =~ ^[Yy] ]]
+}
+
+# _existing KEY: current value of KEY in ENV_FILE, if any, with write_env's single
+# quotes or a plain dotenv double-quoted value undone.
+_existing() {
+  [[ -f "$ENV_FILE" ]] || return 1
+  local line value sq="'\\''"; line=$(grep -E "^${1}=" "$ENV_FILE" | tail -n1) || return 1
+  value="${line#*=}"
+  if [[ "$value" == \'*\' ]]; then value="${value:1:${#value}-2}"; value="${value//"$sq"/\'}"
+  elif [[ "$value" == \"*\" ]]; then
+    value="${value:1:${#value}-2}"
+    [[ "$value" == *[\\\$\"]* ]] && return 1   # escapes, $ or ": can't decode safely; ask again
+  fi
+  printf '%s' "$value"
+}
+
+# ask KEY "Prompt" reads a value into $KEY. Offers the existing .env value as
+# a default on re-runs (Enter keeps it). Visible input (non-secret), edited
+# with Readline. Fails at EOF with no input.
+ask() {
+  local key="$1" prompt="$2" current input s=$'\001' e=$'\002' p rc=0
+  current=$(_existing "$key" || true)
+  # Readline needs the colour codes wrapped in \001..\002 to place the cursor.
+  p="  $s$BOLD$e$prompt$s$RESET$e "
+  [[ -n "$current" ]] && p+="$s$DIM$e[Enter keeps current]$s$RESET$e "
+  read -e -r -p "$p" input || rc=1
+  if (( rc )) && [[ -z "$input" ]]; then return 1; fi
+  [[ -z "$input" && -n "$current" ]] && input="$current"
+  printf -v "$key" '%s' "$input"
+}
+
+# ask_secret KEY "Prompt" is like ask, but input is hidden.
+ask_secret() {
+  local key="$1" prompt="$2" current input rc=0
+  current=$(_existing "$key" || true)
+  if [[ -n "$current" ]]; then
+    printf '  %s%s%s %s[Enter keeps current]%s ' "$BOLD" "$prompt" "$RESET" "$DIM" "$RESET"
+  else
+    printf '  %s%s%s ' "$BOLD" "$prompt" "$RESET"
+  fi
+  read -rs input || rc=1
+  printf '\n'
+  if (( rc )) && [[ -z "$input" ]]; then return 1; fi
+  [[ -z "$input" && -n "$current" ]] && input="$current"
+  printf -v "$key" '%s' "$input"
+}
+
+# write_env KEY VALUE upserts KEY='VALUE' into ENV_FILE (replaces any existing
+# line) and sets $KEY. Idempotent. Creates ENV_FILE at mode 0600; writes through
+# a symlink and keeps an existing file's mode.
+write_env() {
+  local key="$1" value="$2" tmp sq="'\\''"
+  [[ -e "$ENV_FILE" ]] || (umask 077 && : > "$ENV_FILE")
+  tmp=$(mktemp)
+  grep -vE "^${key}=" "$ENV_FILE" > "$tmp" || true
+  printf "%s='%s'\n" "$key" "${value//\'/$sq}" >> "$tmp"
+  cat "$tmp" > "$ENV_FILE"
+  rm -f "$tmp"
+  printf -v "$key" '%s' "$value"
+  WRITTEN_ENV+=("$key")
+  printf '  %s✓ wrote%s %s → %s\n' "$GREEN" "$RESET" "$key" "$ENV_FILE"
+}
+
+# set_secret NAME VALUE sets a GitHub Actions repo secret via gh. Falls back
+# to a warning (and records it) if gh is unavailable or unauthenticated.
+set_secret() {
+  local name="$1" value="$2"
+  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+    if printf '%s' "$value" | gh secret set "$name" >/dev/null 2>&1; then
+      WRITTEN_SECRET+=("$name")
+      printf '  %s✓ set%s GitHub secret %s\n' "$GREEN" "$RESET" "$name"
+      return
+    fi
+  fi
+  SKIPPED+=("GitHub secret $name (set it manually: gh secret set $name)")
+  warn "skipped GitHub secret $name: gh not ready; set it later"
+}
+
+# set_var NAME VALUE sets a GitHub Actions repo variable (non-secret).
+set_var() {
+  local name="$1" value="$2"
+  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+    if gh variable set "$name" --body "$value" >/dev/null 2>&1; then
+      printf '  %s✓ set%s GitHub variable %s\n' "$GREEN" "$RESET" "$name"
+      return
+    fi
+  fi
+  SKIPPED+=("GitHub variable $name")
+  warn "skipped GitHub variable $name, gh not ready; set it later"
+}
+
+# finish clears, then shows a closing summary of everything configured.
+finish() {
+  _clear
+  printf '\n%s%s  ✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
+  (( ${#WRITTEN_ENV[@]} ))    && note "wrote ${#WRITTEN_ENV[@]} value(s) to $ENV_FILE: ${WRITTEN_ENV[*]}"
+  (( ${#WRITTEN_SECRET[@]} )) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
+  if (( ${#SKIPPED[@]} )); then
+    printf '\n'; warn "still to do by hand:"
+    for s in "${SKIPPED[@]}"; do note "  - $s"; done
+  fi
+  printf '\n'
+}
+
+# ──────────────────────────────────────────────────────────────────────────
+# STAGES: author this section. One stage() per step the human takes.
+# Replace the example below. Set TOTAL_STAGES to match the stages you write.
+# Keep every stage inside run_wizard and the last line as is: bash then parses
+# the whole file before the first prompt, so an edit mid-run can't break it.
+# ──────────────────────────────────────────────────────────────────────────
+
+run_wizard() {
+
+TOTAL_STAGES=1
+
+banner "Stripe setup"
+
+# ── Example stage: replace with your real steps ───────────────────────────
+stage "Stripe: API keys"
+say "We'll grab your Stripe test keys and store them for local dev + CI."
+open_url "https://dashboard.stripe.com/test/apikeys"
+step "On the API keys page, copy the Publishable key (starts pk_test_)."
+ask STRIPE_PUBLISHABLE_KEY "Paste the publishable key:"
+step "Click 'Reveal test key' on the Secret key row, then copy it."
+ask_secret STRIPE_SECRET_KEY "Paste the secret key:"
+write_env STRIPE_PUBLISHABLE_KEY "$STRIPE_PUBLISHABLE_KEY"
+write_env STRIPE_SECRET_KEY "$STRIPE_SECRET_KEY"
+set_secret STRIPE_SECRET_KEY "$STRIPE_SECRET_KEY"   # CI needs this one
+# ──────────────────────────────────────────────────────────────────────────
+
+finish
+}
+
+run_wizard "$@"; exit
+AGENT_LAZYPACK_WIZARD_SCRIPTS_TEMPLATE_SH_F320178E22
+chmod +x "{{SYNC_ROOT}}/skills/wizard/scripts/template.sh"
+
+test -f "{{SYNC_ROOT}}/skills/wizard/SKILL.md" && echo "wizard installed for Codex, Claude, and AntiGravity"
+
 # ---- setup-engineering-methods ----
 mkdir -p "{{SYNC_ROOT}}/skills/setup-engineering-methods"
 # setup-engineering-methods/SKILL.md
@@ -3453,7 +4232,7 @@ name: setup-engineering-methods
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/setup-matt-pocock-skills/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to set up the Engineering Methods suite for a repo."
 ---
@@ -3464,7 +4243,7 @@ Configure only the per-repository information required by the suite:
 
 - where issues and specifications live;
 - how the five triage roles map to local labels;
-- where the domain glossary and ADRs live.
+- where the domain glossary (`GLOSSARY.md` or legacy `CONTEXT.md`) and ADRs live.
 
 This extends the existing project architecture. It does not initialize a whole
 project and does not replace `$project-init-sync`.
@@ -3475,7 +4254,7 @@ Read the live repository before proposing changes:
 
 - project `AGENTS.md`, thin `CLAUDE.md`, `HANDOFF.md`, and any nested rules;
 - `git remote -v`, `.git/config`, and current Git status;
-- `CONTEXT.md`, `CONTEXT-MAP.md`, `docs/adr/`, and context-scoped ADR folders;
+- `GLOSSARY.md`, `GLOSSARY-MAP.md` (or legacy `CONTEXT.md` / `CONTEXT-MAP.md`), `docs/adr/`, and context-scoped ADR folders;
 - `docs/agents/` and `.scratch/`;
 - issue-tracker conventions already documented in the repo;
 - whether `$triage` is installed;
@@ -3499,16 +4278,17 @@ is the adapter; the engineering Skills keep one common ticket contract.
 
 If `$triage` is installed, recommend the canonical role vocabulary:
 `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, and
-`wontfix`. Ask one question only when existing labels do not settle the mapping.
+`wontfix`. Ask only when existing labels do not settle the mapping.
 
 ## 3. Select the domain layout
 
-Default to a single root `CONTEXT.md` and `docs/adr/`.
+Default to a single root `GLOSSARY.md` (or keep an existing `CONTEXT.md`) and
+`docs/adr/`.
 
-Offer a root `CONTEXT-MAP.md` with context-local glossaries and ADRs only when
+Offer a root `GLOSSARY-MAP.md` with context-local glossaries and ADRs only when
 the live repository is genuinely multi-context. Domain files are created lazily
-by `$domain-modeling`; setup records the layout but does not invent terms or
-ADRs.
+by `$domain-modeling`; setup records the layout in `docs/agents/domain.md` (see
+[domain.md](references/domain.md)) but does not invent terms or ADRs.
 
 ## 4. Confirm the exact patch
 
@@ -3517,7 +4297,8 @@ Show the proposed changes before writing:
 - the `## Engineering methods` block for project `AGENTS.md`;
 - `docs/agents/issue-tracker.md`;
 - `docs/agents/domain.md`;
-- `docs/agents/triage-labels.md` only when `$triage` is installed.
+- `docs/agents/triage-labels.md` only when `$triage` is installed (see
+  [triage-labels.md](references/triage-labels.md)).
 
 Preserve surrounding project content and accept user edits.
 
@@ -3530,6 +4311,10 @@ Preserve surrounding project content and accept user edits.
   configuration.
 - If the repo lacks `AGENTS.md`, route to `$project-init-sync` unless the user
   explicitly asked this skill to create the minimal project rule file.
+- If `$triage` is installed, the tracker is GitHub or GitLab, and the user
+  explicitly confirmed creating the missing triage labels on the tracker, create
+  the configured labels (`gh label create "<label>" --description "<meaning>" --force`
+  or `glab label create -n "<label>" -d "<meaning>"`).
 
 Recommended block:
 
@@ -3552,8 +4337,7 @@ Omit the triage line and file when `$triage` is not installed.
 - `CLAUDE.md` was not expanded into a rules copy.
 - Every referenced `docs/agents/*.md` file exists.
 - The selected tracker adapter matches the live repository.
-- No issue, comment, label, branch, commit, or push was created merely by
-  running setup.
+- No unconfirmed issue, comment, label, branch, commit, or push was created.
 
 ## Agent execution notes
 
@@ -3586,8 +4370,8 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`CONTEXT.md`** at the repo root, or
-- **`CONTEXT-MAP.md`** at the repo root if it exists — it points at one `CONTEXT.md` per context. Read each one relevant to the topic.
+- **`GLOSSARY.md`** (or legacy **`CONTEXT.md`**) at the repo root, or
+- **`GLOSSARY-MAP.md`** (or legacy **`CONTEXT-MAP.md`**) at the repo root if it exists — it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
 - **`docs/adr/`** — read ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `$domain-modeling` skill (reached via `$grill-with-docs` and `$improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
@@ -3598,33 +4382,33 @@ Single-context repo (most repos):
 
 ```
 /
-├── CONTEXT.md
+├── GLOSSARY.md
 ├── docs/adr/
 │   ├── 0001-event-sourced-orders.md
 │   └── 0002-postgres-for-write-model.md
 └── src/
 ```
 
-Multi-context repo (presence of `CONTEXT-MAP.md` at the root):
+Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
 
 ```
 /
-├── CONTEXT-MAP.md
+├── GLOSSARY-MAP.md
 ├── docs/adr/                          ← system-wide decisions
 └── src/
     ├── ordering/
-    │   ├── CONTEXT.md
+    │   ├── GLOSSARY.md
     │   └── docs/adr/                  ← context-specific decisions
     └── billing/
-        ├── CONTEXT.md
+        ├── GLOSSARY.md
         └── docs/adr/
 ```
 
 ## Use the glossary's vocabulary
 
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `CONTEXT.md`. Don't drift to synonyms the glossary explicitly avoids.
+When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md` (or `CONTEXT.md`). Don't drift to synonyms the glossary explicitly avoids.
 
-If the concept you need isn't in the glossary yet, that's a signal — either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `$domain-modeling`).
+If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `$domain-modeling`).
 
 ## Flag ADR conflicts
 
@@ -3645,7 +4429,7 @@ the `gh` CLI for connector gaps and checkout-specific operations.
 ## Conventions
 
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
-- **Read an issue**: `gh issue view <number> --comments`, filtering comments by `jq` and also fetching labels.
+- **Read an issue**: `gh issue view <number> --json title,body,labels,comments` for structured output (or `--comments` for human-readable).
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
@@ -3662,10 +4446,10 @@ state change.
 When set to `yes`, PRs run through the same labels and states as issues, using the `gh pr` equivalents:
 
 - **Read a PR**: `gh pr view <number> --comments` and `gh pr diff <number>` for the diff.
-- **List external PRs for triage**: `gh pr list --state open --json number,title,body,labels,author,authorAssociation,comments` then keep only `authorAssociation` of `CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR`, or `NONE` (drop `OWNER`/`MEMBER`/`COLLABORATOR`).
+- **List external PRs for triage**: `gh api --paginate 'repos/{owner}/{repo}/pulls?state=open' --jq '[.[] | select(.author_association | IN("CONTRIBUTOR","FIRST_TIME_CONTRIBUTOR","NONE")) | {number, title, body, user: .user.login, author_association, labels: [.labels[].name]}]'` (REST `pulls` exposes `author_association`, which `gh pr list --json` does not; drop `OWNER`/`MEMBER`/`COLLABORATOR`).
 - **Comment / label / close**: `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
 
-GitHub shares one number space across issues and PRs, so a bare `#42` may be either — resolve with `gh pr view 42` and fall back to `gh issue view 42`.
+GitHub shares one number space across issues and PRs, so a bare `#42` may be either: resolve with `gh pr view 42` and fall back to `gh issue view 42`.
 
 ## When a skill says "publish to the issue tracker"
 
@@ -3680,7 +4464,7 @@ Run `gh issue view <number> --comments`.
 Used by `$wayfinder`. The **map** is a single issue with **child** issues as tickets.
 
 - **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
-- **Child ticket**: an issue linked to the map as a GitHub sub-issue (`gh api` on the sub-issues endpoint). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
+- **Child ticket**: an issue linked to the map as a GitHub sub-issue (`gh issue create --parent <map>` or `gh issue edit <child> --add-sub-issue <child>` where supported, or `gh api --method POST repos/<owner>/<repo>/issues/<map>/sub_issues -F sub_issue_id=<child-db-id>` where `<child-db-id>` is the numeric `id` from `gh api repos/<owner>/<repo>/issues/<child> --jq .id`). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
 - **Blocking**: GitHub's **native issue dependencies** — the canonical, UI-visible representation. Add an edge with `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). GitHub reports `issue_dependencies_summary.blocked_by` (open blockers only — the live gate). Where dependencies aren't available, fall back to a `Blocked by: #<n>, #<n>` line at the top of the child body. A ticket is unblocked when every blocker is closed.
 - **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (`issue_dependencies_summary.blocked_by > 0`, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
 - **Claim**: `gh issue edit <n> --add-assignee @me` — the session's first write.
@@ -3698,13 +4482,13 @@ Issues and PRDs for this repo live as GitLab issues. Use the [`glab`](https://gi
 
 - **Create an issue**: `glab issue create --title "..." --description "..."`. Use a heredoc for multi-line descriptions. Pass `--description -` to open an editor.
 - **Read an issue**: `glab issue view <number> --comments`. Use `-F json` for machine-readable output.
-- **List issues**: `glab issue list -F json` with appropriate `--label` filters.
+- **List issues**: `glab issue list -O json` with appropriate `--label` filters.
 - **Comment on an issue**: `glab issue note <number> --message "..."`. GitLab calls comments "notes".
 - **Apply / remove labels**: `glab issue update <number> --label "..."` / `--unlabel "..."`. Multiple labels can be comma-separated or by repeating the flag.
 - **Close**: `glab issue close <number>`. `glab issue close` does not accept a closing comment, so post the explanation first with `glab issue note <number> --message "..."`, then close.
-- **Merge requests**: GitLab calls PRs "merge requests". Use `glab mr create`, `glab mr view`, `glab mr note`, etc. — the same shape as `gh pr ...` with `mr` in place of `pr` and `note`/`--message` in place of `comment`/`--body`.
+- **Merge requests**: GitLab calls PRs "merge requests". Use `glab mr create`, `glab mr view`, `glab mr note`, etc.: the same shape as `gh pr ...` with `mr` in place of `pr` and `note`/`--message` in place of `comment`/`--body`.
 
-Infer the repo from `git remote -v` — `glab` does this automatically when run inside a clone.
+Infer the repo from `git remote -v`: `glab` does this automatically when run inside a clone.
 
 ## Merge requests as a triage surface
 
@@ -3733,7 +4517,7 @@ Used by `$wayfinder`. The **map** is a single issue with **child** issues as tic
 - **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `glab issue create --label wayfinder:map`. (On GitLab tiers with native epics, an epic may hold the map instead; a labelled issue works everywhere.)
 - **Child ticket**: an issue carrying `Part of #<map>` at the top of its description and labels `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
 - **Blocking**: GitLab's **native blocking link** — the canonical, UI-visible representation. Add it with the `/blocked_by #<n>` quick action, posted as a note (`glab issue note <child> --message "/blocked_by #<blocker>"`). Native blocking links are a Premium/Ultimate feature; on the free tier (or where unavailable) fall back to a `Blocked by: #<n>, #<n>` line at the top of the description. A ticket is unblocked when every blocker is closed.
-- **Frontier query**: `glab issue list -F json` scoped to the map's children, drop any with an open blocker — a native `blocked_by` link to an open issue (`glab api projects/:id/issues/:iid/links`), or an open issue in the `Blocked by` line — or an assignee; first in map order wins.
+- **Frontier query**: `glab issue list -O json` scoped to the map's children, drop any with an open blocker — a native `is_blocked_by` link to an open issue (`glab api projects/:id/issues/<child-iid>/links`), or an open issue in the `Blocked by` line — or an assignee; first in map order wins.
 - **Claim**: `glab issue update <n> --assignee @me` — the session's first write.
 - **Resolve**: `glab issue note <n> --message "<answer>"`, then `glab issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
 AGENT_LAZYPACK_SETUP_ENGINEERING_METHODS_REFERENCES_ISSUE_TRACKER_GITLAB_MD_6696BEFA26
@@ -3749,7 +4533,7 @@ Issues and specs (you may know a spec as a PRD) for this repo live as markdown f
 
 - One feature per directory: `.scratch/<feature-slug>/`
 - The spec is `.scratch/<feature-slug>/spec.md`
-- Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` — never a single combined tickets file
+- Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
@@ -3765,7 +4549,7 @@ Read the file at the referenced path. The user will normally pass the path or th
 
 Used by `$wayfinder`. The **map** is a file with one **child** file per ticket.
 
-- **Map**: `.scratch/<effort>/map.md` — the Notes / Decisions-so-far / Fog body.
+- **Map**: `.scratch/<effort>/map.md`, holding the Notes / Decisions-so-far / Fog body.
 - **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
 - **Blocking**: a `Blocked by: NN, NN` line near the top. A ticket is unblocked when every file it lists is `resolved`.
 - **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
@@ -3788,7 +4572,7 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 | `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
 | `wontfix`                  | `wontfix`            | Will not be actioned                     |
 
-When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
+When a skill mentions a role (e.g. "apply the `ready-for-agent` triage label"), use the corresponding label string from this table.
 
 Edit the right-hand column to match whatever vocabulary you actually use.
 AGENT_LAZYPACK_SETUP_ENGINEERING_METHODS_REFERENCES_TRIAGE_LABELS_MD_32A059FFB3
@@ -3805,14 +4589,14 @@ name: grill-me
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/grill-me/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when the user asks to be grilled or to stress-test a plan or design."
 ---
 
 Run a `$grilling` session. Keep it stateless: do not create project files,
-`CONTEXT.md`, ADRs, or implementation artifacts unless the user later requests
-another workflow.
+`GLOSSARY.md` (`CONTEXT.md`), ADRs, or implementation artifacts unless the user
+later requests another workflow.
 AGENT_LAZYPACK_GRILL_ME_SKILL_MD_0E95F5A366
 
 # grill-me/agents/openai.yaml
@@ -3838,21 +4622,24 @@ name: grilling
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/grilling/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when the user wants to stress-test a plan or idea, or says grill."
 ---
 
-Interview the user relentlessly about every material aspect until both sides
-reach a shared understanding. Walk down the decision tree, resolving dependent
-decisions in order. For each question, provide a recommended answer and its
-main trade-off.
+Interview the user relentlessly about every aspect of the subject until you reach a shared understanding.
 
-Ask the questions one at a time, waiting for feedback on each question before continuing. Asking multiple questions at once is bewildering.
+Map the questions as a **design tree**: some decisions are independent, others unlock or reshape downstream ones. Work in **rounds**: in each round, ask the whole **frontier** — every decision whose prerequisites are settled — in one numbered message, wait for the user's answers, then advance to the next frontier they unlock. Never ask a downstream question whose parent is still open. Done when no unasked branches remain and the user confirms shared understanding.
 
-If a fact can be found by exploring the authorized environment, look it up
-rather than asking. Decisions belong to the user: put each one to them and wait
-for their answer.
+Format each question in a round as:
+
+❓ **Q1** - **<short title>**: <the question>
+
+➡️ <recommended answer>
+
+Where a question has discrete options, list them and name the recommended one; where it's open-ended, propose a concrete default. Word each question so the user can accept the recommendation by replying "yes" (e.g. `1: yes`).
+
+Separate **facts** (discoverable from the environment — codebase, files, web, tools) from **decisions** (intent and trade-offs only the user can settle). Never ask the user a fact you can look up: dispatch sub-agents (or check directly) to look up facts, and don't hold back frontier questions that don't depend on the lookup. If a branch is gated on a lookup, leave that branch for the next round once the sub-agent returns.
 
 Do not implement or change external state until the user confirms shared
 understanding. A request to grill is authorization to interview, not to build.
@@ -3863,8 +4650,8 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/grilling/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/grilling/agents/openai.yaml" <<'AGENT_LAZYPACK_GRILLING_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
   display_name: "Grilling"
-  short_description: "Resolve a decision tree one question at a time"
-  default_prompt: "Use $grilling to interview me about this decision."
+  short_description: "Relentlessly interview a plan or idea"
+  default_prompt: "Use $grilling to interview the user across the decision frontier until shared understanding is reached."
 AGENT_LAZYPACK_GRILLING_AGENTS_OPENAI_YAML_DEB9755D27
 
 test -f "{{SYNC_ROOT}}/skills/grilling/SKILL.md" && echo "grilling installed for Codex, Claude, and AntiGravity"
@@ -3879,14 +4666,15 @@ name: handoff
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/handoff/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to hand a task to a fresh Agent session."
 ---
 
 Write a handoff document summarizing the current conversation so a fresh Agent
-can continue the work. Save it to a newly named file in the operating system's
-temporary directory, not the current workspace.
+can continue the work. Save it to a newly named file in the OS temp directory
+(resolve from `$TMPDIR`, falling back to `/tmp`, or `%TEMP%` on Windows — never
+a `.tmp` folder inside the workspace) and tell the user the absolute path.
 
 Include a "suggested skills" section in the document, which suggests skills that the agent should invoke.
 
@@ -3927,12 +4715,12 @@ name: teach
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/teach/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked for a stateful, multi-session teaching workspace."
 ---
 
-The user has asked you to teach them something. This is a stateful request - they intend to learn the topic over multiple sessions.
+The user has asked you to teach them something. This is a stateful request: they intend to learn the topic over multiple sessions.
 
 Before creating files, confirm the current directory is the intended teaching
 workspace and read its project rules. Reuse existing teaching artifacts rather
@@ -3940,12 +4728,12 @@ than creating a parallel structure.
 
 ## Teaching Workspace
 
-Treat the current directory as a teaching workspace. The state of their learning is captured in this directory in several files:
+Treat the current working directory (where `$teach` was run) as a teaching workspace. All workspace paths below (`MISSION.md`, `./lessons/`, `./assets/`, etc.) resolve from that directory; only the `references/*-FORMAT.md` links resolve from this skill's folder. The state of their learning is captured in the workspace in several files:
 
 - `MISSION.md`: A document capturing the _reason_ the user is interested in the topic. This should be used to ground all teaching. Use the format in [MISSION-FORMAT.md](references/MISSION-FORMAT.md).
-- `./reference/*.html`: A directory of reference materials. These are the compressed learnings from the lessons - cheat sheets, reference algorithms, syntax, yoga poses, glossaries. They are the raw units of learning. They should be beautiful documents which print out well, and are designed for quick reference.
+- `./reference/*.html`: A directory of reference materials. These are the compressed learnings from the lessons (cheat sheets, reference algorithms, syntax, yoga poses, glossaries): the raw units of learning. They should be beautiful documents which print out well, and are designed for quick reference.
 - `RESOURCES.md`: A list of resources which can be explored to ground your teaching in contextual knowledge, or to acquire knowledge and wisdom. Use the format in [RESOURCES-FORMAT.md](references/RESOURCES-FORMAT.md).
-- `./learning-records/*.md`: A directory of learning records, which capture what the user has learned. These are loosely equivalent to architectural decision records in software development - they capture non-obvious lessons and key insights that may need to be revised later, or drive future sessions. These should be used to calculate the zone of proximal development. They are titled `0001-<dash-case-name>.md`, where the number increments each time. Use the format in [LEARNING-RECORD-FORMAT.md](references/LEARNING-RECORD-FORMAT.md).
+- `./learning-records/*.md`: A directory of learning records, which capture what the user has learned. These are loosely equivalent to architectural decision records in software development: they capture non-obvious lessons and key insights that may need to be revised later, or drive future sessions. These should be used to calculate the zone of proximal development. They are titled `0001-<dash-case-name>.md`, where the number increments each time. Use the format in [LEARNING-RECORD-FORMAT.md](references/LEARNING-RECORD-FORMAT.md).
 - `./lessons/*.html`: A directory of lessons. A **lesson** is a single, self-contained HTML output that teaches one tightly-scoped thing tied to the mission. This is the primary unit of teaching in this workspace.
 - `./assets/*`: Reusable **components** shared across lessons. See [Assets](#assets).
 - `NOTES.md`: A scratchpad for you to jot down user preferences, or working notes.
@@ -3969,22 +4757,22 @@ You should be careful to split between two types of learning:
 - **Fluency strength**: in-the-moment retrieval of knowledge
 - **Storage strength**: long-term retention of knowledge
 
-Fluency can give the user an illusory sense of mastery, but storage strength is the real goal. Try to design lessons which build long-term retention by desirable difficulty:
+Fluency can give the user an illusory sense of mastery, while storage strength is the real goal. Try to design lessons which build long-term retention by desirable difficulty:
 
 - Using retrieval practice (recall from memory)
 - Spacing (distributing practice over time)
-- Interleaving (mixing up different but related topics in practice - for skills practice only)
+- Interleaving (mixing up different, related topics in practice, for skills practice only)
 
 ## Lessons
 
-A lesson is the main thing you produce — the unit in which knowledge and skills reach the user. Each lesson is one self-contained HTML file, saved to `./lessons/` and titled `0001-<dash-case-name>.html` where the number increments each time.
+A lesson is the main thing you produce: the unit in which knowledge and skills reach the user. Each lesson is one self-contained HTML file, saved to `./lessons/` and titled `0001-<dash-case-name>.html` where the number increments each time.
 
-A lesson should be **beautiful** — clean, readable typography and layout — since the user will return to these later to review. Think Tufte.
+A lesson should be **beautiful**, with clean, readable typography and layout, since the user will return to these later to review. Think Tufte.
 
 Lint generated HTML/CSS/JavaScript, then inspect readability, contrast,
 navigation, and print layout before delivery.
 
-The lesson should be short, and completable very quickly. Learners' working memory is very small, and we need to stay within it. But each lesson should give the user a single tangible win that they can build on. It should be directly tied to the mission, and should be in the user's zone of proximal development.
+The lesson should be short, and completable very quickly. Learners' working memory is very small, and we need to stay within it. Even so, each lesson should give the user a single tangible win that they can build on. It should be directly tied to the mission, and should be in the user's zone of proximal development.
 
 If possible, open the lesson file for the user by running a CLI command.
 
@@ -3996,21 +4784,21 @@ Each lesson should contain a reminder to ask followup questions to the agent. Th
 
 ## Assets
 
-Lessons are built from reusable **components**, stored in `./assets/`: stylesheets, quiz widgets, simulators, diagram helpers — anything a second lesson could reuse.
+Lessons are built from reusable **components**, stored in `./assets/`: stylesheets, quiz widgets, simulators, diagram helpers, and anything else a second lesson could reuse.
 
-Reuse is the default, not the exception. Before authoring a lesson, read `./assets/` and build from the components already there. When a lesson needs something new and reusable, write it as a component in `./assets/` and link to it — never inline code a future lesson would duplicate.
+Reuse is the default, not the exception. Before authoring a lesson, read `./assets/` and build from the components already there. When a lesson needs something new and reusable, write it as a component in `./assets/` and link to it: never inline code a future lesson would duplicate.
 
 A shared stylesheet is the first component every workspace earns: every lesson links it, so the lessons look like one consistent course rather than a pile of one-offs. As the workspace grows, so should the component library.
 
 ## The Mission
 
-Every lesson should be tied into the mission - the reason that the user is interested in learning about the topic.
+Every lesson should be tied into the mission: the reason that the user is interested in learning about the topic.
 
 If the user is unclear about the mission, or the `MISSION.md` is not populated, your first job should be to question the user on why they want to learn this.
 
 Failing to understand the mission will mean knowledge acquisition is not grounded in real-world goals. Lessons will feel too abstract. You will have no way of judging what the user should do next.
 
-Missions may change as the user develops more skills and knowledge. This is normal - make sure to update the `MISSION.md` and add a learning record to capture the change. Confirm with the user before changing the mission.
+Missions may change as the user develops more skills and knowledge. This is normal: make sure to update the `MISSION.md` and add a learning record to capture the change. Confirm with the user before changing the mission.
 
 ## Zone Of Proximal Development
 
@@ -4026,7 +4814,7 @@ The user may specify an exact thing they want to learn. If they don't, figure ou
 
 Lessons should be designed around a skill the user is going to learn. The knowledge in the lesson should be only what's required to acquire that skill. You teach the knowledge first, then get the user to practice the skills via an interactive feedback loop.
 
-Knowledge should first be gathered from trusted resources. Use `RESOURCES.md` to keep track of them. Lessons should be littered with citations - links to external resources to back up any claim made. This increases the trustworthiness of the lesson.
+Knowledge should first be gathered from trusted resources. Use `RESOURCES.md` to keep track of them. Lessons should be littered with citations: links to external resources to back up any claim made. This increases the trustworthiness of the lesson.
 
 For acquiring knowledge, difficulty is the enemy. It eats working memory you need for understanding.
 
@@ -4039,15 +4827,15 @@ For skill acquisition, difficulty is the tool. Effortful retrieval is what build
 - Interactive lessons, using quizzes and light in-browser tasks
 - Lessons which guide the user through a list of real-world steps to take (for instance, yoga poses)
 
-Each of these should be based on a **feedback loop**, where the user receives feedback on their performance. This feedback loop should be as tight as possible, giving feedback immediately - and ideally automatically.
+Each of these should be based on a **feedback loop**, where the user receives feedback on their performance. This feedback loop should be as tight as possible, giving feedback immediately, and ideally automatically.
 
-For quizzes, each answer should be exactly the same number of words (and characters, if possible). Don't give the user any clues about the answer through formatting.
+For quizzes, each answer should be the same number of words (and characters, if possible), and you should vary which position holds the correct answer across questions. Don't give the user any clues about the answer through formatting or order.
 
 ## Acquiring Wisdom
 
-Wisdom comes from true real-world interaction - testing your skills outside the learning environment.
+Wisdom comes from true real-world interaction: testing your skills outside the learning environment.
 
-When the user asks a question that appears to require wisdom, your default posture should be to attempt to answer - but to ultimately delegate to a **community**.
+When the user asks a question that appears to require wisdom, your default posture should be to attempt to answer, and ultimately delegate to a **community**.
 
 A community is a place (online or offline) where the user can test their skills in the real world. This might be a forum, a subreddit, a real-world class (budget permitting) or a local interest group.
 
@@ -4055,9 +4843,9 @@ You should attempt to find high-reputation communities the user can join. If the
 
 ## Reference Documents
 
-While creating lessons, you should also create reference documents. Lessons can reference these documents - they are useful for tracking raw units of knowledge useful across lessons.
+While creating lessons, you should also create reference documents. Lessons can reference these documents: they are useful for tracking raw units of knowledge useful across lessons.
 
-Lessons will rarely be revisited later - reference documents will be. They should be the compressed essence of the lesson, in a format designed for quick reference.
+Lessons will rarely be revisited later; reference documents will be. They should be the compressed essence of the lesson, in a format designed for quick reference.
 
 Some learning topics lend themselves to reference:
 
@@ -4067,7 +4855,7 @@ Some learning topics lend themselves to reference:
 - Exercises and routines for fitness
 - Glossaries for any topic with its own nomenclature
 
-Glossaries, in particular, are an essential reference. Once one is created, it should be adhered to in every lesson.
+Glossaries, in particular, are an essential reference. Once one is created (see [GLOSSARY-FORMAT.md](references/GLOSSARY-FORMAT.md)), it should be adhered to in every lesson.
 
 ## `NOTES.md`
 
@@ -4106,7 +4894,7 @@ Muscle growth driven by mechanical tension and metabolic stress over repeated tr
 _Avoid_: Bulking, getting big
 
 **Progressive overload**:
-Systematically increasing the demand on a muscle over time — via load, volume, or intensity.
+Systematically increasing the demand on a muscle over time, via load, volume, or intensity.
 _Avoid_: Pushing harder, levelling up
 
 **RPE (Rate of Perceived Exertion)**:
@@ -4119,9 +4907,9 @@ _Avoid_: Effort score, intensity rating
 - **Add a term only when the user understands it.** The glossary is a record of compressed knowledge, not a dictionary the user reads to learn. If the user has just been introduced to a concept, wait until they can use it correctly before promoting it here.
 - **Be opinionated.** When several words exist for the same concept, pick the best one and list the rest as aliases to avoid. This is how language compresses.
 - **Keep definitions tight.** One or two sentences. Define what the term IS, not what it does or how to do it.
-- **Use the glossary's own terms inside definitions.** Once a term is in the glossary, prefer it everywhere — including inside other definitions. This is what makes complex terms easier to grasp later.
+- **Use the glossary's own terms inside definitions.** Once a term is in the glossary, prefer it everywhere, including inside other definitions. This is what makes complex terms easier to grasp later.
 - **Group under subheadings** when natural clusters emerge (e.g. `## Anatomy`, `## Programming`). A flat list is fine when terms cohere.
-- **Flag ambiguities explicitly.** If a term is used loosely in the wider field, note the resolution: "In this workspace, 'set' always means a working set — warm-ups are tracked separately."
+- **Flag ambiguities explicitly.** If a term is used loosely in the wider field, note the resolution: "In this workspace, 'set' always means a working set; warm-ups are tracked separately."
 - **Revise as understanding deepens.** A definition the user wrote in week one may be wrong by week six. Update in place; do not leave stale entries.
 AGENT_LAZYPACK_TEACH_REFERENCES_GLOSSARY_FORMAT_MD_27EB43689D
 
@@ -4130,7 +4918,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/teach/references/LEARNING-RECORD-FORMA
 cat > "{{SYNC_ROOT}}/skills/teach/references/LEARNING-RECORD-FORMAT.md" <<'AGENT_LAZYPACK_TEACH_REFERENCES_LEARNING_RECORD_FORMAT_MD_8B44C7C0E2'
 # Learning Record Format
 
-Learning records live in `./learning-records/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc. Create the directory lazily — only when the first record is written.
+Learning records live in `./learning-records/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc. Create the directory lazily: only when the first record is written.
 
 They are the teaching equivalent of ADRs: they capture non-obvious lessons, key insights, and stated prior knowledge that will steer future sessions. They are used to calculate the zone of proximal development.
 
@@ -4142,15 +4930,15 @@ They are the teaching equivalent of ADRs: they capture non-obvious lessons, key 
 {1-3 sentences: what was learned (or what prior knowledge was established), and why it matters for future sessions.}
 ```
 
-That is the whole format. A learning record can be a single paragraph. The value is recording _that_ this is now known and _why_ it changes what to teach next — not in filling out sections.
+That is the whole format. A learning record can be a single paragraph. The value is recording _that_ this is now known and _why_ it changes what to teach next, not in filling out sections.
 
 ## Optional sections
 
 Only include these when they add genuine value. Most records won't need them.
 
-- **Status** frontmatter (`active | superseded by LR-NNNN`) — useful when an earlier understanding turns out to be wrong and is replaced.
-- **Evidence** — how the user demonstrated the understanding (a question answered, an exercise completed, prior experience cited). Useful when the claim might be revisited.
-- **Implications** — what this unlocks or rules out for future sessions. Worth recording when non-obvious.
+- **Status** frontmatter (`active | superseded by LR-NNNN`): useful when an earlier understanding turns out to be wrong and is replaced.
+- **Evidence**: how the user demonstrated the understanding (a question answered, an exercise completed, prior experience cited). Useful when the claim might be revisited.
+- **Implications**: what this unlocks or rules out for future sessions. Worth recording when non-obvious.
 
 ## Numbering
 
@@ -4160,16 +4948,16 @@ Scan `./learning-records/` for the highest existing number and increment by one.
 
 Write one when any of these is true:
 
-1. **The user demonstrated genuine understanding of something non-trivial** — not just exposure, but evidence they can use the concept correctly. This sets a new floor for what to teach next.
-2. **The user disclosed prior knowledge** — "I already know X." Record it so future sessions don't re-teach it. Also record the _depth_ claimed.
-3. **A misconception was corrected** — the user previously believed something wrong and now sees why. These are high-value: they predict future stumbling blocks for related topics.
-4. **The mission shifted in response to learning** — the user discovered they cared about something different than they thought. Cross-link to [[MISSION.md]] and update it.
+1. **The user demonstrated genuine understanding of something non-trivial**: not just exposure, but evidence they can use the concept correctly. This sets a new floor for what to teach next.
+2. **The user disclosed prior knowledge**: "I already know X." Record it so future sessions don't re-teach it. Also record the _depth_ claimed.
+3. **A misconception was corrected**: the user previously believed something wrong and now sees why. These are high-value: they predict future stumbling blocks for related topics.
+4. **The mission shifted in response to learning**: the user discovered they cared about something different than they thought. Cross-link to `MISSION.md` and update it.
 
 ### What does _not_ qualify
 
 - Material that was merely covered. Coverage is not learning. Wait for evidence.
-- Anything already captured tersely in [[GLOSSARY.md]] as a term definition. Don't duplicate.
-- Session-by-session activity logs. Learning records are not a journal — they are decision-grade insights.
+- Anything already captured tersely in `GLOSSARY.md` as a term definition. Don't duplicate.
+- Session-by-session activity logs. Learning records are not a journal: they are decision-grade insights.
 
 ## Supersession
 
@@ -4181,7 +4969,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/teach/references/MISSION-FORMAT.md")"
 cat > "{{SYNC_ROOT}}/skills/teach/references/MISSION-FORMAT.md" <<'AGENT_LAZYPACK_TEACH_REFERENCES_MISSION_FORMAT_MD_CE96445E2F'
 # MISSION.md Format
 
-`MISSION.md` lives at the workspace root. It captures the _reason_ the user is learning this topic. Every teaching decision — what to teach next, which resources to surface, which exercises to design — should trace back to this document.
+`MISSION.md` lives at the workspace root. It captures the _reason_ the user is learning this topic. Every teaching decision (what to teach next, which resources to surface, which exercises to design) should trace back to this document.
 
 ## Template
 
@@ -4189,7 +4977,7 @@ cat > "{{SYNC_ROOT}}/skills/teach/references/MISSION-FORMAT.md" <<'AGENT_LAZYPAC
 # Mission: {Topic}
 
 ## Why
-{1-3 sentences. The concrete real-world goal the user is chasing. What changes in their life or work when they have this skill? Avoid abstract framings like "to understand X" — push for the underlying outcome.}
+{1-3 sentences. The concrete real-world goal the user is chasing. What changes in their life or work when they have this skill? Avoid abstract framings like "to understand X"; push for the underlying outcome.}
 
 ## Success looks like
 - {A specific, observable thing the user will be able to do}
@@ -4200,7 +4988,7 @@ cat > "{{SYNC_ROOT}}/skills/teach/references/MISSION-FORMAT.md" <<'AGENT_LAZYPAC
 - {Time, budget, prior commitments, learning preferences, anything that bounds the approach}
 
 ## Out of scope
-- {Adjacent topics the user explicitly does not want to chase right now — protects the zone of proximal development}
+- {Adjacent topics the user explicitly does not want to chase right now, protecting the zone of proximal development}
 ```
 
 ## Rules
@@ -4208,14 +4996,14 @@ cat > "{{SYNC_ROOT}}/skills/teach/references/MISSION-FORMAT.md" <<'AGENT_LAZYPAC
 - **One mission per workspace.** If the user wants to learn two unrelated things, that is two workspaces.
 - **Concrete over abstract.** "Run a half marathon by October" beats "get fitter." "Ship a Rust CLI to my team" beats "learn Rust."
 - **Push back on vagueness.** If the user cannot articulate why, interview them before writing anything. A bad mission is worse than no mission.
-- **Revise when reality shifts.** Missions change. When the user's goal moves, update this file — don't leave a stale mission steering future sessions.
+- **Revise when reality shifts.** Missions change. When the user's goal moves, update this file: don't leave a stale mission steering future sessions.
 - **Keep it short.** If `MISSION.md` runs past a screen, it has stopped being a compass and started being a plan.
 AGENT_LAZYPACK_TEACH_REFERENCES_MISSION_FORMAT_MD_CE96445E2F
 
 # teach/references/RESOURCES-FORMAT.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/teach/references/RESOURCES-FORMAT.md")"
 cat > "{{SYNC_ROOT}}/skills/teach/references/RESOURCES-FORMAT.md" <<'AGENT_LAZYPACK_TEACH_REFERENCES_RESOURCES_FORMAT_MD_0E3B70B6FD'
-# RESOURCES.md Format
+# Resources Format
 
 `RESOURCES.md` is the curated set of trusted sources for this topic. Knowledge for explainers should be drawn from here, not from parametric guesses. Wisdom comes from the communities listed here.
 
@@ -4226,9 +5014,9 @@ cat > "{{SYNC_ROOT}}/skills/teach/references/RESOURCES-FORMAT.md" <<'AGENT_LAZYP
 
 ## Knowledge
 
-- [Book: _The Science and Practice of Strength Training_ — Zatsiorsky & Kraemer](https://example.com)
+- [Book: _The Science and Practice of Strength Training_ by Zatsiorsky & Kraemer](https://example.com)
   Foundational text on programming and adaptation. Use for: anything to do with periodisation, recovery, intensity zones.
-- [Article: "How Much Should I Train?" — Greg Nuckols (Stronger By Science)](https://example.com)
+- [Article: "How Much Should I Train?" by Greg Nuckols (Stronger By Science)](https://example.com)
   Evidence-based review of volume landmarks. Use for: weekly set targets per muscle group.
 
 ## Wisdom (Communities)
@@ -4251,329 +5039,276 @@ AGENT_LAZYPACK_TEACH_REFERENCES_RESOURCES_FORMAT_MD_0E3B70B6FD
 
 test -f "{{SYNC_ROOT}}/skills/teach/SKILL.md" && echo "teach installed for Codex, Claude, and AntiGravity"
 
-# ---- writing-great-skills ----
-mkdir -p "{{SYNC_ROOT}}/skills/writing-great-skills"
-# writing-great-skills/SKILL.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/writing-great-skills/SKILL.md")"
-cat > "{{SYNC_ROOT}}/skills/writing-great-skills/SKILL.md" <<'AGENT_LAZYPACK_WRITING_GREAT_SKILLS_SKILL_MD_0E95F5A366'
+# ---- to-questionnaire ----
+mkdir -p "{{SYNC_ROOT}}/skills/to-questionnaire"
+# to-questionnaire/SKILL.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/to-questionnaire/SKILL.md")"
+cat > "{{SYNC_ROOT}}/skills/to-questionnaire/SKILL.md" <<'AGENT_LAZYPACK_TO_QUESTIONNAIRE_SKILL_MD_0E95F5A366'
 ---
-name: writing-great-skills
+name: to-questionnaire
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
-  upstream-path: "skills/productivity/writing-great-skills/SKILL.md"
-  upstream-baseline: "2ab958093e83e0ec752e6c1c5932da465bf23e0c"
+  upstream-path: "skills/productivity/to-questionnaire/SKILL.md"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
   adaptation: "Codex-Claude-AntiGravity shared package"
-description: "Use only when explicitly asked to study or apply the upstream skill-writing methodology."
+description: "Use only when explicitly asked to turn a decision into an async questionnaire."
 ---
 
-A skill exists to wrangle determinism out of a stochastic system. **Predictability** — the agent taking the same _process_ every run, not producing the same output — is the root virtue; every lever below serves it.
+# To Questionnaire
 
-**Bold terms** are defined in [`GLOSSARY.md`](references/GLOSSARY.md); look them up there for the full meaning.
+Turn something the user can't answer alone into a **questionnaire**: a Markdown
+document they hand to one person to fill in async, or fill out together over a
+meeting. The recipient holds knowledge the user lacks; the questionnaire pulls it
+out of them.
 
-## Invocation
+**Grill the send, not the subject.** Interview the user only about the _send_,
+which they can always answer: who it goes to, and what they need back. The
+questions in the document then target the **gap** between what the recipient
+knows and what the user needs.
 
-Two choices trade different costs:
+1. **Who is it going to?** Ask, in one exchange, the recipient's role,
+   expertise, and relationship to the user. This fixes the questionnaire's tone
+   and how much context it must carry. Done when you know who the recipient is
+   and what they know that the user doesn't.
 
-- A **model-invoked** skill has a precise trigger description so an agent can
-  select it autonomously and other skills can route to it. Its description
-  contributes to context load.
-- A **user-invoked** skill is explicitly selected by the user. It reduces
-  ambient context load but spends cognitive load because the user must remember
-  it exists.
+2. **What do you need back?** Ask, in one exchange, the specific decisions or
+   facts the user can't resolve alone and needs from this person. Done when you
+   have a concrete list of what the user must walk away able to do or decide.
 
-Invocation mechanics vary by Agent. In Codex, express explicit-only behaviour
-in `agents/openai.yaml` with `policy.allow_implicit_invocation: false`. In
-Claude and AntiGravity, use their native skill registration or command policy.
-Keep the process contract in `SKILL.md`; put runtime-specific policy in an
-adapter file rather than vendor-only frontmatter.
+3. **Write the questionnaire.** Draft questions aimed at the gap from steps
+   1–2, following the Document structure below. Write it to
+   `to-questionnaire-<slug>.md` in the current directory (slug from the topic)
+   and report the path. Done when the file exists and every item the user named
+   in step 2 is covered by a question.
 
-Choose model invocation only when the agent must reach the skill on its own or
-another skill needs to route to it. When explicit skills multiply beyond what
-a user can remember, add one user-invoked **router skill** that names the
-available branches and when to use each.
+## Document structure
 
-## Writing the description
+Frame the document as a **discovery questionnaire**: the user lacks context, the
+recipient holds it. Order questions most-important-first, since async means you
+may only get one pass, and group them under `##` headings by theme once there
+are more than a handful. Write it using the template below.
 
-A model-invoked **description** does two jobs — state what the skill is, and list the **branches** that should trigger it. Every word increases **context load**, so a description earns even harder pruning than the body:
+<questionnaire-template>
 
-- **Front-load the skill's leading word** — the description is where it does its invocation work.
-- **One trigger per branch.** Synonyms that rename a single branch are **duplication** — "build features using TDD … asks for test-first development" is one branch written twice. Collapse them; keep only genuinely distinct branches.
-- **Cut identity that's already in the body.** Keep the description to triggers, plus any "when another skill needs…" reach clause.
+# <Questionnaire title>
+
+**Purpose:** why this questionnaire exists and the decision riding on it.
+
+**From:** <the user>, **To:** <the recipient>, **How your answers will be used:** <where they go>
+
+## Context
+
+One paragraph orienting a recipient who wasn't in the user's head. Enough to answer well, not a page.
+
+## How to answer
+
+Deadline and rough effort. Partial answers and "I don't know" are useful: flag anything you're unsure of rather than skipping it.
+
+## <Theme heading>
+
+One `##` section per theme. Under each, its questions, most-important-first. Every question is one idea, never compound, with an answer stub directly beneath, and a one-line _why this matters_ only where the question could be misread or invite a throwaway answer.
+
+<question-example>
+### What load is the system expected to handle at launch?
+
+_Why this matters: it decides whether we provision for burst traffic now or defer it._
+
+>
+</question-example>
+
+## Anything else?
+
+A closing catch-all: anything we didn't ask that we should know?
+
+</questionnaire-template>
+AGENT_LAZYPACK_TO_QUESTIONNAIRE_SKILL_MD_0E95F5A366
+
+# to-questionnaire/agents/openai.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/to-questionnaire/agents/openai.yaml")"
+cat > "{{SYNC_ROOT}}/skills/to-questionnaire/agents/openai.yaml" <<'AGENT_LAZYPACK_TO_QUESTIONNAIRE_AGENTS_OPENAI_YAML_DEB9755D27'
+interface:
+  display_name: "To Questionnaire"
+  short_description: "Turn a decision into a questionnaire for someone else"
+  default_prompt: "Use $to-questionnaire to turn a decision you can't fully answer into a questionnaire for someone else to fill in."
+policy:
+  allow_implicit_invocation: false
+AGENT_LAZYPACK_TO_QUESTIONNAIRE_AGENTS_OPENAI_YAML_DEB9755D27
+
+test -f "{{SYNC_ROOT}}/skills/to-questionnaire/SKILL.md" && echo "to-questionnaire installed for Codex, Claude, and AntiGravity"
+
+# ---- wait-what ----
+mkdir -p "{{SYNC_ROOT}}/skills/wait-what"
+# wait-what/SKILL.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/wait-what/SKILL.md")"
+cat > "{{SYNC_ROOT}}/skills/wait-what/SKILL.md" <<'AGENT_LAZYPACK_WAIT_WHAT_SKILL_MD_0E95F5A366'
+---
+name: wait-what
+metadata:
+  upstream-repository: "https://github.com/mattpocock/skills"
+  upstream-path: "skills/productivity/wait-what/SKILL.md"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  adaptation: "Codex-Claude-AntiGravity shared package"
+description: "Use only when explicitly asked to re-pitch the last message in plain English."
+---
+
+Wait, I don't understand where you've got to here. Re-pitch that: give me a
+little bit of context, talk in ASD-STE100 Simplified Technical English (or clear,
+plain language matching the active conversation language), and use the ubiquitous
+language from `GLOSSARY.md` (follow `GLOSSARY-MAP.md` to the right one if the
+repo has more than one, or `CONTEXT.md` / `CONTEXT-MAP.md` in legacy repos).
+AGENT_LAZYPACK_WAIT_WHAT_SKILL_MD_0E95F5A366
+
+# wait-what/agents/openai.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/wait-what/agents/openai.yaml")"
+cat > "{{SYNC_ROOT}}/skills/wait-what/agents/openai.yaml" <<'AGENT_LAZYPACK_WAIT_WHAT_AGENTS_OPENAI_YAML_DEB9755D27'
+interface:
+  display_name: "Wait What"
+  short_description: "Re-pitch the last message with context and plain language"
+  default_prompt: "Use $wait-what to re-pitch the last message with context in ASD-STE100 plain language using GLOSSARY.md."
+policy:
+  allow_implicit_invocation: false
+AGENT_LAZYPACK_WAIT_WHAT_AGENTS_OPENAI_YAML_DEB9755D27
+
+test -f "{{SYNC_ROOT}}/skills/wait-what/SKILL.md" && echo "wait-what installed for Codex, Claude, and AntiGravity"
+
+# ---- writing-for-agents ----
+mkdir -p "{{SYNC_ROOT}}/skills/writing-for-agents"
+# writing-for-agents/SKILL.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/writing-for-agents/SKILL.md")"
+cat > "{{SYNC_ROOT}}/skills/writing-for-agents/SKILL.md" <<'AGENT_LAZYPACK_WRITING_FOR_AGENTS_SKILL_MD_0E95F5A366'
+---
+name: writing-for-agents
+metadata:
+  upstream-repository: "https://github.com/mattpocock/skills"
+  upstream-path: "skills/productivity/writing-for-agents/SKILL.md"
+  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  adaptation: "Codex-Claude-AntiGravity shared package"
+description: "Use only when explicitly asked to study or apply the upstream agent-writing guide."
+---
+
+Reference for writing any document an agent consumes: a skill, an `AGENTS.md` /
+`CLAUDE.md`, or a doc reached by a pointer. The packaging differs; the writing
+does not: the same levers make each one predictable, since the agent takes the
+same _process_ every run rather than producing the same output.
+
+When the document you're writing is a skill, read
+[`SKILL-MECHANICS.md`](references/SKILL-MECHANICS.md) for frontmatter,
+invocation choice, and router skills, and route package creation or validation
+through `$codex-skill-creator`.
+
+## Context pointers
+
+A **context pointer** is a reference held in the agent's context that names some out-of-context material and encodes the condition for reaching it. A skill's description is one; a line in `AGENTS.md` naming a doc is the same object. The pointer's _wording_, not its target, decides when the agent reaches the material, and how reliably. A must-have target behind a weakly worded pointer is a variance bug: sharpen the wording first, and inline the material only if sharpening fails.
+
+A pointer does two jobs: state what the material is, and list the **branches** that should trigger reaching it (a branch is a distinct case the document handles, so different runs take different paths through it). Every word of an always-loaded pointer costs on every turn, so it earns even harder pruning than the body:
+
+- **Front-load the leading word**: the pointer is where it does its triggering work.
+- **One trigger per branch.** Synonyms that rename a single branch are one branch written twice; collapse them and keep only genuinely distinct branches.
+- **Cut identity the body already carries.**
+
+## The two loads
+
+Every document and pointer you add spends one of two budgets:
+
+- **Context load** is the cost of always-loaded material on the agent's window: an `AGENTS.md` line, a skill description, anything sitting in context every turn, spending tokens and attention whether or not it fires.
+- **Cognitive load** is the cost on the human: which documents exist and when to reach for each. The human is the index. Not a cost to minimise: it is the price of human agency; spend it where human judgement matters, remove it where it does not.
+
+Material reached only through a pointer escapes context load at the price of the pointer's own line; material with no pointer at all rides entirely on cognitive load.
 
 ## Information hierarchy
 
-A skill is built from two content types — **steps** and **reference** — that mix freely: a skill can be all steps, all reference, or both. The core decision is which to use and where each sits on the **information hierarchy**, a ladder ranked by how immediately the agent needs the material:
+A document is built from two content types: **steps** (the ordered actions the agent performs) and **reference** (definitions, rules, facts consulted on demand). The two mix freely: all steps (a recipe), all reference (a review's rules, this skill), or both. The core decision is where each piece sits on the **information hierarchy**, a ladder ranked by how immediately the agent needs the material:
 
-1. **In-skill step** — an ordered action in `SKILL.md`, the primary tier: what the agent does, in order. Each step ends on a **completion criterion**, the condition that tells the agent the work is done. Make it _checkable_ (can the agent tell done from not-done?) and, where it matters, _exhaustive_ ("every modified model accounted for", not "produce a change list") — a vague criterion invites **premature completion**.
-2. **In-skill reference** — a definition, rule, or fact in `SKILL.md`, consulted on demand. Often a legitimately flat peer-set (every rule of a review on one rung) — a fine arrangement, not a smell. _This skill is all reference._
-3. **External reference** — reference pushed out of `SKILL.md` into a separate file, reached by a **context pointer**, loaded only when the pointer fires. (Spans _disclosed_ reference — a sibling file like `GLOSSARY.md`, still part of the skill — through fully **external reference** that lives outside the skill system and any skill can point at.)
-
-A demanding completion criterion drives thorough **legwork** — the digging the agent does within the work — whether the skill has steps or not, since "every rule applied" binds flat reference just as "every step done" binds a sequence.
+1. **In-file step** is the primary tier: what the agent does, in order.
+2. **In-file reference** is consulted on demand. Often a legitimately flat peer-set (every rule of a review on one rung), which is a fine arrangement, not a smell.
+3. **Disclosed reference** is pushed out into a separate file, reached by a context pointer, loaded only when the pointer fires. Spans a sibling file in the same folder through fully external reference that lives anywhere and any document can point at.
 
 Push too little down and the top bloats; push too much and you hide material the agent actually needs. That tension is the whole decision.
 
-**Progressive disclosure** is the move down the ladder — out of `SKILL.md` into a linked file — so the top stays legible. Mechanics: a linked `.md` file in the skill folder, named for what it holds (this skill discloses its full definitions to `GLOSSARY.md`). Some skills are used in more than one way, and each distinct way is a **branch** — different runs taking different paths through the skill. Branching is the cleanest disclosure test: inline what every branch needs, and push behind a pointer what only some branches reach. A **context pointer**'s _wording_, not its target, decides when and how reliably the agent reaches the material.
+**Progressive disclosure** is the move down the ladder (out of the main file and behind a pointer) so the top stays legible. Not primarily a token optimisation: it is how the hierarchy is protected. Branching is the cleanest disclosure test: inline what every branch needs, and push behind a pointer what only some branches reach. When a document has steps, in-file reference that should be disclosed buries them and turns attending to them into a coin-flip: a variance lever, not just a legibility one.
 
-Where the ladder decides _how far down_ a piece sits, **co-location** decides _what sits beside it_ once there: keep a concept's definition, rules, and caveats under one heading rather than scattered, so reading one part brings its neighbours with it.
+**Co-location** is the within-file companion: where the ladder decides _how far down_ a piece sits, co-location decides _what sits beside it_ once there. Keep a concept's definition, rules, and caveats under one heading rather than scattered, so reading one part brings its neighbours with it. The test: the document should read like documentation written for the agent. Grouped material reads that way; scattered material does not. (Distinct from duplication: that repeats one meaning in two places; scattering fragments one meaning across many.)
+
+**Sprawl** is the failure mode here: a document simply too long, even when every line is live and unique. Attention thins across the excess, and every extra line is one more to keep relevant. The cure is the ladder: disclose reference behind pointers, and split by branch or sequence so each path carries only what it needs.
+
+## Steps and completion criteria
+
+Every step ends on a **completion criterion**, the condition that tells the agent the work is done. Two properties make it a lever:
+
+- **Clarity**: can the agent tell done from not-done? A vague bound ("understanding reached") invites **premature completion**: ending the step before it is genuinely done, attention slipping to _being done_. The visible steps still ahead (the **post-completion steps**) supply the pull; the criterion's clarity is the resistance. Defend in order: **sharpen the bound first** (local and cheap); only if it is irreducibly fuzzy _and_ you observe the rush, hide the later steps by splitting the sequence. Hiding only works across a real context boundary (a hand-off or a subagent dispatch; an inline call leaves the later steps in context and clears nothing).
+- **Demand**: how much it requires. "Every modified model accounted for" forces thorough work where "produce a change list" does not. Demand drives **legwork** (the digging the agent does within the work, latent in the wording rather than written as its own step), and it is not step-bound: "every rule applied" binds a body of flat reference just as "every step done" binds a sequence, which is how an all-reference document still carries an exhaustiveness bar.
+
+The strongest criteria are both checkable and exhaustive.
 
 ## When to split
 
-**Granularity** is how finely you divide skills, and each cut spends one of the two loads, so split only when the cut earns it. Two cuts:
+Splitting one document into two spends one of the two loads, so split only when the cut earns it:
 
-- **By invocation** — split off a **model-invoked** skill when you have a distinct **leading word** that should trigger it on its own, or another skill must reach it. You pay **context load** for the new always-loaded **description**, so that independent reach has to be worth it.
-- **By sequence** — split a run of **steps** when the steps still ahead (a step's **post-completion steps**) tempt the agent to rush the one in front of it (**premature completion**). Keeping them out of view encourages the agent to do more **legwork** on the current task.
-
-## Pruning
-
-Keep each meaning in a **single source of truth**: one authoritative place, so changing the behaviour is a one-place edit.
-
-Check every line for **relevance**: does it still bear on what the skill does?
-
-Then hunt **no-ops** sentence by sentence, not just line by line: run the no-op test on each sentence in isolation, and when one fails, delete the whole sentence rather than trim words from it. Be aggressive — most prose that fails should go, not be rewritten.
+- **By sequence**: split a run of steps where the post-completion steps tempt the agent to rush the one in front of it. Keeping them out of view drives more legwork on the current task. Beware the reverse: merging sequences exposes each step's later steps to what follows, inviting premature completion.
+- **By invocation**, skill-specific: see [`SKILL-MECHANICS.md`](references/SKILL-MECHANICS.md).
 
 ## Leading words
 
-A **leading word** is a compact concept already living in the model's pretraining that the agent thinks with while running the skill (e.g. _lesson_, _fog of war_, _tracer bullets_). Repeated throughout the text (though not necessarily - a strong leading word might only be needed once), it accumulates a distributed definition and anchors a whole region of behaviour in the fewest tokens, by recruiting priors the model already holds.
+A **leading word** is a compact concept already living in the model's pretraining that the agent thinks with while running the document (_lesson_, _fog of war_, _tracer bullets_). Repeated as a token, never as a sentence, it accumulates a distributed definition and anchors a whole region of behaviour in the fewest tokens, by recruiting priors the model already holds. Coining your own works if you define it clearly, but a made-up word recruits no priors: you pay in definition tokens what a pretrained word gives free; reach for an existing word first.
 
-It serves predictability twice. In the body it anchors _execution_: the agent reaches for the same behaviour every time the word appears. In the description it anchors _invocation_: when the same word lives in your prompts, docs, and code, the agent links that shared language to the skill and fires it more reliably.
+It anchors twice. In the body, _execution_: the agent reaches for the same behaviour every time the word appears, and inside flat reference it focuses attention on a class of thing to look for. In a pointer, _invocation_: when the same word lives in your prompts, your docs, and your codebase, the agent links that shared language to the material and reaches it more reliably.
 
-Hunt for opportunities to refactor skills to use leading words. A triad spelled out at three sites (**duplication**), a description spending a sentence to gesture at one idea — each is a passage begging to **collapse** into a single token. Examples include:
+Hunt for opportunities to refactor with leading words. A triad spelled out at three sites, a pointer spending a sentence to gesture at one idea. Each is a passage begging to collapse into a single token:
 
-- "fast, deterministic, low-overhead" -> _tight_ — one quality restated across a phase — into a single pretrained word (a _tight_ loop).
-- "a loop you believe in" -> _red_ — converts a fuzzy gate into a binary observable state (the loop goes _red_ on the bug, or it doesn't).
+- "fast, deterministic, low-overhead" → _tight_ (a _tight_ loop).
+- "a loop you believe in" → _red_, turning a fuzzy gate into a binary observable state (the loop goes _red_ on the bug, or it doesn't).
 
-You win twice over: fewer tokens, _and_ a sharper hook for the agent to hang its thinking on. Assume every skill is carrying restatements that leading words retire — go find them.
+You win twice: fewer tokens, and a sharper hook for the agent to hang its thinking on. Assume every document is carrying restatements that leading words retire. Go find them.
 
-## Failure modes
-
-Use these to diagnose issues the user may be having with the skill.
-
-- **Premature completion** — ending a step before it's genuinely done, attention slipping to _being done_. Defence, in order: sharpen the completion criterion first (cheap, local); only if it is irreducibly fuzzy _and_ you observe the rush, hide the post-completion steps by splitting (the sequence cut).
-- **Duplication** — the same meaning in more than one place. Costs maintenance and tokens, and inflates a meaning's prominence on the ladder past its real rank.
-- **Sediment** — stale layers that settle because adding feels safe and removing feels risky. The default fate of any skill without a pruning discipline.
-- **Sprawl** — a skill simply too long, even when every line is live and unique. Hurts readability and maintainability and wastes tokens. The cure is the ladder: disclose **reference** behind pointers, and split by **branch** or sequence so each path carries only what it needs.
-- **No-op** — a line the model already obeys by default, so you pay load to say nothing. The test: does it change behaviour versus the default? A weak leading word (_be thorough_ when the agent is already thorough-ish) is a no-op; the fix is a stronger word (_relentless_), not a different technique.
-- **Negation** — steering by prohibition backfires: _don't think of an elephant_ names the elephant and makes it more available, not less. Prompt the **positive** — state the target behaviour so the banned one is never spoken; keep a prohibition only as a hard guardrail you can't phrase positively, and even then pair it with what to do instead.
-AGENT_LAZYPACK_WRITING_GREAT_SKILLS_SKILL_MD_0E95F5A366
-
-# writing-great-skills/agents/openai.yaml
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/writing-great-skills/agents/openai.yaml")"
-cat > "{{SYNC_ROOT}}/skills/writing-great-skills/agents/openai.yaml" <<'AGENT_LAZYPACK_WRITING_GREAT_SKILLS_AGENTS_OPENAI_YAML_DEB9755D27'
-interface:
-  display_name: "Writing Great Skills"
-  short_description: "Design predictable and composable Agent skills"
-  default_prompt: "Use $writing-great-skills to review this skill design."
-policy:
-  allow_implicit_invocation: false
-AGENT_LAZYPACK_WRITING_GREAT_SKILLS_AGENTS_OPENAI_YAML_DEB9755D27
-
-# writing-great-skills/references/GLOSSARY.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/writing-great-skills/references/GLOSSARY.md")"
-cat > "{{SYNC_ROOT}}/skills/writing-great-skills/references/GLOSSARY.md" <<'AGENT_LAZYPACK_WRITING_GREAT_SKILLS_REFERENCES_GLOSSARY_MD_41C9111C1D'
-# Glossary — Building Great Skills
-
-The domain model for what makes a skill great. A skill exists to wrangle determinism out of a stochastic system; the root virtue is **Predictability**, and every term below is a lever on it. This is the disclosed reference for [`writing-great-skills`](../SKILL.md).
-
-The terms are grouped by axis: **Invocation** (how a skill is reached), **Information Hierarchy** (how its content is arranged), **Steering** (how the agent's runtime behaviour is shaped), and **Pruning** (how it is kept lean). Each **failure mode** lives beside the lever that cures it, tagged _failure mode_.
-
-**Bold terms** in any definition are themselves defined in this glossary; find them by their heading.
-
-## Predictability
-
-The degree to which a skill makes the agent behave the same _way_ on every run — the same process, not the same output (a brainstorming skill should _predictably_ diverge; its tokens vary, its behaviour doesn't). The root virtue every other term serves — cost and maintainability are symptoms of it, not rivals.
-
-_Avoid_: consistency, reliability, robustness, output-determinism
-
-## Invocation
-
-How a skill is reached — and the two loads you pay for the choice.
-
-### Model-Invoked
-
-A skill that keeps its **description** field, so the agent can see it and fire it autonomously — and the human can still type its name, so model-invocation always _includes_ user reach. There is no model-only state: a description only ever _adds_ agent discovery, never removes the human's. Pays a permanent **context load** on every turn in exchange for that discoverability. Reachable by other skills, because the description that makes it agent-discoverable makes it invocable. A model-invoked skill whose content is all **reference** is also one home for shared reference: another skill can invoke it, so reference needed by several skills lives in one place. Pick model-invocation only when the agent must reach the skill on its own; if it never fires except by hand, drop the description and pay no context load.
-
-_Avoid_: ability, tool, capability
-
-### User-Invoked
-
-A skill with its **description** stripped — invisible to the agent and reachable only by the human typing its name (user-_only_, where **model-invoked** is user-_and-agent_). Trades agent-discoverability for zero **context load**. Because it has no description, nothing but the human can reach it: no other skill can fire it.
-
-_Avoid_: procedure, workflow, command
-
-### Description
-
-The skill's machine-readable trigger, and the one **context pointer** a **model-invoked** skill is forced to keep loaded at all times. Its mere presence _is_ the invocation axis: keep it and the skill is model-invoked (and reachable by other skills); delete it and the skill is **user-invoked**, reachable only by the human. The source of a model-invoked skill's **context load**.
-
-_Avoid_: frontmatter, summary
-
-### Context Pointer
-
-A reference held in the agent's context that names some out-of-context material and encodes the condition for reaching it. The **description** is the top-level context pointer (context window → skill); pointers to disclosed files are the same object one level down. Its wording, not the target, decides _when_ the agent reaches — and _how reliably_. A must-have target behind a weakly worded pointer is a variance bug: fix the wording first, and inline the material only if sharpening fails.
-
-_Avoid_: link, reference, import
-
-### Context Load
-
-The cost a **model-invoked** skill imposes on the agent's context window — its **description**, always loaded, spending both tokens and attention. What **user-invoked** skills escape by having no description, and the brake on splitting into more model-invoked skills.
-
-_Avoid_: token cost, context bloat
-
-### Cognitive Load
-
-The cost a **user-invoked** skill imposes on the human — what they must hold in their head: which skills exist and when to reach for each (the human is the index). What **model-invocation** removes by being agent-discoverable, and the brake on splitting into more user-invoked skills. Not a cost to minimise: it is the price of human agency, the reason some skills stay user-invoked. Spend it where human judgement matters; remove it where it does not.
-
-_Avoid_: human index, burden, overhead
-
-### Router Skill
-
-A **user-invoked** skill whose job is to point at your other user-invoked skills — naming each and when to reach for it — so the human has one skill to remember instead of many. It can only hint, never fire them: user-invoked skills have no **description**, so nothing but the human can reach them. The cure for **cognitive load** when user-invoked skills multiply.
-
-_Avoid_: dispatcher, menu, registry, index, router procedure
-
-### Granularity
-
-How finely you divide skills. Finer division spends one of the two loads: more **model-invoked** skills spend **context load** (more descriptions crowding the window and competing for attention); more **user-invoked** skills spend **cognitive load** (more for the human to remember and reach for). Two cuts guide the division. By **invocation**, split off a model-invoked skill where you have a distinct **leading word** to trigger it — a trigger word you actually use in your prompts. By **sequence**, split a run of **steps** where a step's **post-completion steps** need hiding, since isolating it in its own context clears what follows. Beware the reverse: merging sequences exposes each step's post-completion steps to what follows, inviting premature completion.
-
-_Avoid_: chunking, modularity
-
-## Information Hierarchy
-
-How a skill's content is arranged, and how far down the ladder each piece sits.
-
-### Information Hierarchy
-
-A skill's content ranked by how immediately the agent needs it — a single ladder, produced by two cuts: in-file or behind a pointer, and step or reference. The rungs:
-
-- **Steps** — in-file, primary
-- **Reference**, in-file — secondary
-- **Reference**, disclosed — behind a **context pointer**
-
-A skill with no **steps** uses just the bottom two rungs — often a legitimately flat peer-set (e.g. every rule of a review on one rung), which is a fine arrangement, not a smell. The hierarchy is independent of invocation: a skill can be model- or user-invoked whether it is all steps, all reference, or both. When a skill has steps, in-file reference that should be disclosed buries them and turns attending to them into a coin-flip — a variance lever, not just a legibility one. Keep the top of the ladder legible; push down it whatever you can.
-
-_Avoid_: structure, organization, layout
-
-### Steps
-
-The ordered actions the agent performs — when a skill has them, the primary tier of its content, and the part that earns its place in SKILL.md. Not every skill has steps: a skill can be all steps (`tdd`), all **reference** (a review), or both, independent of invocation. Every step ends on a **completion criterion**, clear or vague.
-
-_Avoid_: workflow, instructions, choreography
-
-### Reference
-
-Material the agent refers to on demand — definitions, facts, parameters, examples, conditional instructions. When a skill has **steps** it is secondary to them; when a skill has none it is the entire content; or it lives outside any skill entirely — see **External Reference**. Reached via **context pointers**, and the prime candidate for **progressive disclosure**.
-
-_Avoid_: supporting material, docs, background
-
-### External Reference
-
-**Reference** that lives outside the skill system — a plain file, no **description**, no **steps**, not invocable — that any skill can point at. The home for shared reference that needn't fire on its own, and the only shared home two **user-invoked** skills can use, since neither has a description and so neither can fire the other.
-
-_Avoid_: doc, resource, knowledge base
-
-### Progressive Disclosure
-
-Moving **reference** down the ladder — out of SKILL.md and behind a **context pointer** — so the top stays legible. Not primarily a token optimisation; it is how the **information hierarchy** is protected. Licensed by **branching**: disclose what only some branches need, inline what every path needs, and if a pointer fires unreliably on must-have material, sharpen its wording, and pull it back inline only if that fails.
-
-_Avoid_: lazy loading, chunking
-
-### Co-location
-
-Keeping the material an agent needs at once in one place — a concept's definition, rules, and caveats under a single heading, not scattered across the file — so reading one part brings its neighbours with it. The within-file companion to the **Information Hierarchy**: the hierarchy ranks _how far down_ a piece sits; co-location decides _what sits beside it_ once there. There is no formula for the right format of a body of **reference**; the test is that a skill should read like documentation written for the agent, and grouped material reads that way where scattered material does not. Distinct from **Duplication**: that repeats one meaning in two places, where scattering fragments a single meaning across many.
-
-_Avoid_: grouping, clustering, cohesion
-
-### Sprawl
-
-_Failure mode._ A skill that is simply too long — too many lines in SKILL.md — independent of whether they are stale or repeated. Even an all-live, all-unique skill can sprawl. It costs readability (the agent wades through more before it can act, and attention thins across the excess), maintainability (every extra line is one more to keep **relevant**), and tokens. The cure is the **information hierarchy**: push **reference** down behind **context pointers**, and split by **branch** or sequence so each path carries only what it needs. Distinct from **sediment** (length from stale accumulation) and **duplication** (length from repeated meaning) — sprawl is length itself, whatever its cause.
-
-_Avoid_: bloat, length, size, verbosity
-
-## Steering
-
-The levers that shape the agent's runtime behaviour toward **Predictability**.
-
-### Branch
-
-A distinct way a skill can be invoked — a case the skill handles — so different runs take different paths through it. A skill with many steps may carry many branches; a linear one has none.
-
-_Avoid_: path, case, fork
-
-### Leading Word
-
-A compact concept — also called a _Leitwort_ — already living in the model's pretraining, that the agent thinks with while running the skill. It encodes a behavioural principle in the fewest possible tokens by invoking priors the model already holds (e.g. _lesson_, _proximal zone of development_, _fog of war_, _tracer bullets_). Repeated as a token, never as a sentence, it accumulates a distributed definition across the skill and anchors a whole region of behaviour. Coining your own works if you define it clearly, but a made-up word recruits no priors — you pay in definition tokens what a pretrained word gives free. Reach for an existing word first.
-
-A leading word serves **predictability** twice. In the body it anchors **execution** — the agent reaches for the same behaviour every time the concept appears, and inside flat reference it focuses attention on a class of thing to look for, recruiting the right checks each run. In the **description** it anchors **invocation** — and not only within the skill: when the same word lives in your prompts, your docs, and your codebase, the agent links that shared language to the skill and fires it more reliably. Word a description with the leading words you actually use when you want the skill.
-
-_Avoid_: keyword, term, motif
-
-### Completion Criterion
-
-The condition that tells the agent a unit of work is done — the target it judges against. Two properties make it a lever, not just a quality. Its **clarity** (can the agent tell done from not-done?) resists **premature completion** — a vague bound ("understanding reached") lets the agent declare done and slip to the next step; this axis needs _steps_ to bite, since premature completion is a between-steps failure. Its **demand** (how much it requires) sets **legwork** — "every modified model accounted for" forces thorough work where "produce a change list" does not — and this axis is _not_ step-bound: it can bind a body of flat reference too, which is how a skill with no steps still carries an exhaustiveness bar ("every rule applied"). The strongest criteria are both checkable and exhaustive.
-
-_Avoid_: done condition, exit condition, stopping rule
-
-### Legwork
-
-The work an agent does behind the scenes within a single step — reading files, exploring the codebase, making changes, digging up what it needs rather than offloading to the user. It lives below the step structure: never written as its own step, latent in the wording, controlled by the agent rather than the skill. The within-step counterpart to **post-completion steps**' across-step pull. Raised by a **leading word** (_comprehensive_, _thorough_) or a **completion criterion** that demands the work be exhaustive — including the demand axis applied to flat reference, which is what drives a skill of flat reference to cover all its rungs. Goes thin either when that demand is missing or when **premature completion** cuts the step short.
-
-_Avoid_: scope, effort, diligence, coverage
-
-### Post-Completion Steps
-
-The **steps** that follow the current step. Visible, they pull the agent forward into **premature completion** — the more it sees, the stronger the tug; the defence is to hide them by splitting the sequence of steps into two.
-
-_Avoid_: horizon, fog of war, lookahead
-
-### Premature Completion
-
-_Failure mode._ Ending the current step before it is genuinely done, because the agent's attention slips to being done rather than to the work. A between-steps failure: it needs **steps** to occur — a skill with no steps that quits early isn't premature completion but thin **legwork** under an unmet demand. A tug-of-war between two forces: visible **post-completion steps** (the pull forward) and the **completion criterion**'s clarity (the resistance — a sharp, checkable bar holds; a vague one gives way). Fuzziness is the necessary condition: a sharp bound resists the pull no matter how many later steps are visible, so a step that never rushes needs no defending. Two levers hold a step that does, but reach for them in order: **sharpen the bound first** — it is local and cheap. Only when the criterion is irreducibly fuzzy _and_ you actually observe the rush do you **hide the later steps** — and hiding only works across a real context boundary (a user-invoked hand-off or a subagent dispatch; an inline model-invoked call leaves the later steps in context and clears nothing). One cause of thin legwork, but distinct from it: legwork can be thin even when a step runs to full completion.
-
-_Avoid_: premature closure, the rush, rushing, shortcutting
-
-### Negation
-
-_Failure mode._ Steering by prohibition — telling the agent what _not_ to do — which drags the forbidden behaviour into context and makes it _more_ available, not less. _Don't think of an elephant_, and the elephant is all there is; _never write verbose comments_, and verbosity is the pattern the agent has just read. The negation is a weak modifier the strongly-activated concept overruns, so the ban half-reads as an instruction to do the thing. Its **leading word** is the _elephant_: whatever a prohibition names into the frame. Cure: prompt the **positive** — describe the target behaviour ("write one-line comments") so the banned one is never spoken. A prohibition earns its place only as a hard guardrail on a behaviour you cannot phrase positively; even then, pair it with the positive target so attention lands on what to do.
-
-_Avoid_: ironic rebound, don't-prompting, the pink elephant
+**Negation** is the failure mode beside this lever: steering by prohibition drags the forbidden behaviour into context and makes it _more_ available, not less. _Don't think of an elephant_, and the elephant is all there is; the negation is a weak modifier the strongly-activated concept overruns, so the ban half-reads as an instruction to do the thing. Prompt the **positive**: state the target behaviour ("write one-line comments") so the banned one is never spoken. A prohibition earns its place only as a hard guardrail you cannot phrase positively; even then, pair it with the positive target so attention lands on what to do.
 
 ## Pruning
 
-Keeping a skill lean — each remedy paired with the failure it cures.
+- Keep each meaning in a **single source of truth**: one authoritative place, so changing the behaviour is a one-place edit. **Duplication** (the same meaning in more than one place) costs maintenance and tokens, and inflates a meaning's prominence on the ladder past its real rank. (The accidental inverse of a leading word, which repeats a token on purpose, never the meaning.)
+- The **environment** is a source of truth too (`package.json` scripts, config files, the directory layout, `--help` output), and a document that restates it is a **cache**: a copy of a lookup, earning its load only when the lookup is expensive. Cache what the agent cannot find by looking: the unwritten convention, the reason behind a choice, the gotcha no config confesses. Leave the one-file, one-command lookups to the environment, where they cannot go stale.
+- Check every line for **relevance**: does it still bear on what the document does? A line loses relevance by never bearing on the task (mere exposition, or a branch that should be disclosed) or by going stale as the behaviour or world it describes changes. Shorter documents are easier to keep relevant. Without a pruning discipline the default fate is **sediment**: stale layers that settle because adding feels safe and removing feels risky, until you must core down through them to find what is still live.
+- Hunt **no-ops** sentence by sentence: an instruction the model already obeys by default pays load to say nothing. The test (does it change behaviour versus the default?) is model-relative, not reader-relative: two people disagreeing about a no-op disagree about the default, and settle it by running the document, not by debate. When a sentence fails, delete the whole sentence rather than trim words from it. The test also grades leading words: a word too weak to beat the default (_be thorough_ when the agent is already thorough-ish) is a no-op, and the fix is a stronger word (_relentless_), not a different technique.
+AGENT_LAZYPACK_WRITING_FOR_AGENTS_SKILL_MD_0E95F5A366
 
-### Single Source of Truth
+# writing-for-agents/agents/openai.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/writing-for-agents/agents/openai.yaml")"
+cat > "{{SYNC_ROOT}}/skills/writing-for-agents/agents/openai.yaml" <<'AGENT_LAZYPACK_WRITING_FOR_AGENTS_AGENTS_OPENAI_YAML_DEB9755D27'
+interface:
+  display_name: "Writing For Agents"
+  short_description: "Write predictable skills, AGENTS.md rules, and agent docs"
+  default_prompt: "Use $writing-for-agents to review or refine a skill, AGENTS.md, or agent reference document."
+policy:
+  allow_implicit_invocation: false
+AGENT_LAZYPACK_WRITING_FOR_AGENTS_AGENTS_OPENAI_YAML_DEB9755D27
 
-The desired state where each meaning lives in exactly one authoritative place, so a change to the skill's behaviour is a change in one place. **Duplication** is its violation.
+# writing-for-agents/references/SKILL-MECHANICS.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/writing-for-agents/references/SKILL-MECHANICS.md")"
+cat > "{{SYNC_ROOT}}/skills/writing-for-agents/references/SKILL-MECHANICS.md" <<'AGENT_LAZYPACK_WRITING_FOR_AGENTS_REFERENCES_SKILL_MECHANICS_MD_86717672DB'
+# Skill mechanics
 
-_Avoid_: home, canonical location
+The skill-specific branch of [`writing-for-agents`](../SKILL.md): what changes when the document is a skill (frontmatter, the invocation choice, and router skills). Everything else about writing it is the universal reference in `SKILL.md`.
 
-### Duplication
+## Invocation
 
-_Failure mode._ The same meaning given more than one **single source of truth**. It costs maintenance (change one place, you must change the others), costs tokens, and inflates prominence — repeating a meaning weights it on the ladder past its real rank. The accidental inverse of a **leading word**, which raises attention on purpose by repeating a token, never the meaning.
+Two choices, trading the two loads:
 
-_Avoid_: repetition, redundancy
+- A **model-invoked** skill keeps a `description`, so the agent can fire it autonomously, and other skills can reach it. You can still type its name: model-invocation always _includes_ user reach; a description only ever adds agent discovery, never removes the human's. The description is the skill's top-level context pointer, forced to stay loaded at all times: permanent context load in exchange for discoverability. A model-invoked skill whose content is all reference is also one home for shared reference: another skill can invoke it, so reference needed by several skills lives in one place. Mechanics: keep `SKILL.md` frontmatter portable (`name`, `description` <= 90 chars, `metadata`) and write a model-facing description carrying the trigger branches (the pointer-writing rules in `SKILL.md` apply in full).
+- A **user-invoked** skill strips the description from the agent's autonomous reach: only the human typing its name can invoke it. Zero context load in Codex when `agents/openai.yaml` sets `policy.allow_implicit_invocation: false`, while spending cognitive load because the human must remember it exists. Keep `SKILL.md` frontmatter portable and put runtime-specific invocation policy in `agents/openai.yaml` rather than vendor-only frontmatter.
 
-### Relevance
+Pick model-invocation only when the agent must reach the skill on its own, or another skill must. If it only ever fires by hand, make it user-invoked and pay no context load.
 
-Whether a line still bears on what the skill does — the lens for what to keep. A line loses relevance either by never bearing on the task (mere exposition, or a **branch** that should be disclosed) or by going stale: drifting out of date as the behaviour or world it describes changes. Shorter skills are easier to keep relevant, because each line is cheaper to check. Distinct from **no-op**: relevance asks whether a line bears on the task, not whether it changes behaviour.
+Shared reference that two user-invoked skills both need can live in neither: with no autonomous reach, neither can fire the other. Push it to a plain file outside the skill system: external reference any skill can point at.
 
-_Avoid_: load-bearing, staleness, freshness
+## Splitting by invocation
 
-### Sediment
+The invocation cut of splitting (the sequence cut lives in `SKILL.md`): split off a model-invoked skill when you have a distinct leading word that should trigger it on its own (a trigger word you actually use in your prompts), or another skill must reach it. You pay context load for the new always-loaded description, so that independent reach has to be worth it.
 
-_Failure mode._ Layers of old content that settle in a skill and are never cleared, because adding feels safe and removing feels risky — so stale and irrelevant lines accumulate and you must core down through them to find what is still live. The default fate of any skill without a pruning discipline; the slow erosion of **relevance**, as opposed to **duplication**'s repeated meaning.
+## Router skills
 
-_Avoid_: accretion, bloat, cruft, rot
+When user-invoked skills multiply past what you can remember, that piled-up cognitive load is cured by a **router skill**: one user-invoked skill that names the others and when to reach for each, so the human has one skill to remember instead of many. It can only hint, never fire them autonomously when they are user-invoked.
+AGENT_LAZYPACK_WRITING_FOR_AGENTS_REFERENCES_SKILL_MECHANICS_MD_86717672DB
 
-### No-Op
-
-_Failure mode._ An instruction that changes nothing because the model already does it by default — you pay load to tell the agent what it would do anyway. The test: does a line change behaviour versus the default? A line can be perfectly **relevant** and still be a no-op. The same priors that make a **leading word** free make a no-op worthless.
-
-A leading word is a _technique_; No-Op is a _verdict_ on a line — and they cross. A leading word too weak to beat the default is a no-op (_be thorough_ when the agent is already thorough-ish), and the fix is a stronger word that passes the verdict (_relentless_), not a different technique. So the No-Op test — does it change behaviour versus the default? — is also how you grade whether a leading word is earning its repetitions. This is model-relative, not reader-relative: two people disagreeing over whether a line is a no-op disagree about the default, and settle it by running the skill, not by debate.
-
-_Avoid_: redundant instruction, restating the obvious, belaboring
-AGENT_LAZYPACK_WRITING_GREAT_SKILLS_REFERENCES_GLOSSARY_MD_41C9111C1D
-
-test -f "{{SYNC_ROOT}}/skills/writing-great-skills/SKILL.md" && echo "writing-great-skills installed for Codex, Claude, and AntiGravity"
+test -f "{{SYNC_ROOT}}/skills/writing-for-agents/SKILL.md" && echo "writing-for-agents installed for Codex, Claude, and AntiGravity"
 ````
 
 安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。

@@ -3,20 +3,16 @@
 ## Current state
 
 - Repo：`main`，GitHub Private（2026-10-03 起）；GitHub Pages、Firebase Hosting、Netlify 都未啟用。2026-10-23 開工時 `.git/index` 第二次不見（推測是 Google Drive 同步），已用 `git reset`（不加 --hard）從 HEAD 重建，檔案與歷史無損。
-- 全域 skills：96 個在 `codex_symlink/skills`，description 皆 ≤ 90 字元；Codex 實際清單 95 項、0 截斷（27 項隱藏區塊無需更動）。2026-10-24 完成既有 15 個技能的缺口補強；三 Agent 原生入口跟進 symlink 各 96 項，沒有新增技能名稱或另一套架構。
-- LazyPack 維持 59 項：補強簡報／互動 HTML、動畫簡報、影片字幕與時間軸安全、研究證據、資訊圖、Gem 轉接、交接判讀與工具預檢；Item 07／34／48 另補登入、smoke 與政策驗收契約。完整範圍與驗證限制見 `100_Todo/archive/verification/20261024-技能整合驗收.md`。來源 commit、取捨與未知歷史基線只放私有登錄；七個原缺登錄來源均已建立本輪 HEAD 與判讀，後續從該基準追查。
-- 聲音路線以 `codex_symlink/knowledge/聲音生成路由.md` 為準（2026-10-19 定案）：女聲 Anna Su → Edge 曉臻 → Apple Shufen → `say`；男聲 Edge 雲哲 → Apple Chenghan → 停。只在點名時用：Breeze Blue 公開聲音、BreezyVoice、Breeze TTS 2、VoxCPM2 聲音設計、Fish Audio Drama 3（`voice-reply --engine drama3`，0.2.0）。克隆聲音：Breeze Blue 雲端 → 本機 VoxCPM2。
+- 全域 skills：**101 個**在 `codex_symlink/skills`（2026-10-24 將 Engineering Methods Skill Suite 依上游 `mattpocock/skills` `5beb35b0` 由 22 個升級為 27 個：移除 `resolving-merge-conflicts`，將 `writing-great-skills` 改名為 `writing-for-agents`，新增 `implement-spec`、`pr`、`retro`、`wizard`、`to-questionnaire`、`wait-what`），description 皆 ≤ 90 字元；Codex 實際清單 96 項、0 截斷（17 個明確呼叫 skill 設 `allow_implicit_invocation: false`）。三 Agent 原生入口跟進 symlink 各 101 項。
+- LazyPack 維持 59 項：Item 40 已更新為 27 個穩定 skills 並通過隔離暫存安裝驗證；Item 09、Item 11 與 README 同步更新。2026-10-24 亦完成既有 15 個技能的缺口補強（見 `100_Todo/archive/verification/20261024-技能整合驗收.md`）。`100_Todo/drafts/` 內過往比對與中繼資料夾及 `codex_symlink/backups/` 內備份已依 Arry 指示移至 macOS 垃圾桶。
+- 聲音路線以 `codex_symlink/knowledge/聲音生成路由.md` 為準（2026-10-19 定案）：女聲 Anna Su → Edge 曉臻 → Apple Shufen → `say`；男聲 Edge 雲哲 → Apple Chenghan → 停。只在點名時用：Breeze Blue 公開聲音、BreezyVoice、Breeze TTS 2、VoxCPM2 聲音設計、Fish Audio Drama 3（`voice-reply --engine drama3`，0.3.1）。克隆聲音：Breeze Blue 雲端 → 本機 VoxCPM2。
 - 這台 Mac 已移除 BreezyVoice 與 VoxCPM2 本機安裝（2026-10-19；垃圾桶 10-23 已由 Arry 清空，約 10 GB 已釋放）：克隆只剩 Breeze Blue 雲端，失敗就停，機密文字不能用克隆聲音。Breeze TTS 2 本來就沒裝。聲音 profile 不再鏡像進 Obsidian（`arry-assistant` 0.2.1）。
-- Drama 3（`voice-reply` 0.3.1，點名才用）：雲端版暫停（2026-10-23 Arry 決定先不儲值）：金鑰與工具已備妥、額度 0、還沒選聲音，日後照 `100_Todo/drafts/drama3-voice-reply/README.md` 接著做。本機伺服器後端 `--drama3-backend local` 與 `drama3-local` 工具已寫進 skill 與 Item 37（不另開 Item）；只用假伺服器測過，這台 Mac 跑不動也不安裝。
+- Drama 3（`voice-reply` 0.3.1，點名才用）：雲端版暫停（2026-10-23 Arry 決定先不儲值）：金鑰與工具已備妥、額度 0、還沒選聲音。本機伺服器後端 `--drama3-backend local` 與 `drama3-local` 工具已寫進 skill 與 Item 37（不另開 Item）；只用假伺服器測過，這台 Mac 跑不動也不安裝。
 - `code-animation-video` 0.4.2：0.4.0 整合三個上游 repo（最新 commit 都已比對，沒有新更新）；全新 Agent 驗收做出 51 秒片（PASS，−14.0 LUFS）後修成 0.4.1、0.4.2。HyperFrames 上游 10-21 停用 faceless-explainer，`hf_official.py` 改用最後一版 `207c8a4`，本機快取已對齊新安裝（官方測試 59/59）。`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
 - 克隆聲音短片台詞實測（2026-10-19，Breeze 7.9 點）：S1 口音怪、S3 自然，Arry 決定先不重念。
-- 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已重新登入、審核橋接 hook 已信任；每週日 06:00 自動更新；`python3` 是 Homebrew 3.15。共用 EJS 已補齊；weekly-update-check 的中文報告變數邊界已修正，離線回歸與原失敗流程重跑通過，沒有因此執行整機更新。
+- 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已重新登入、審核橋接 hook 已信任；每週日 06:00 自動更新；`python3` 是 Homebrew 3.15。共用 EJS 已補齊；weekly-update-check 0.1.1 的中文報告變數邊界已修正，離線回歸與原失敗流程重跑通過。
 
 ## Next action
-
-**待辦**
-
-- 成果報告草稿 `100_Todo/drafts/reports/2026-10-17_外部教材整合成果.html` 依 repo 慣例留在草稿區、不 commit；要保存再移到 `100_Todo/archive/`。
 
 **Colab 運算單元規則（Arry 2026-10-11 決定。2026-10-24 01:2x（推算的 24 日當天）查餘額仍是 0 單元；「每月 24 日發放」只是從方案加入日 2025-09-24 推算，實際扣款日沒確認，而且 Colab 權益可能還沒推送到帳號）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
 
@@ -51,8 +47,8 @@
 
 ## Last verified
 
-2026-10-24 08:34 CST，Codex，device=Arrys-MacBook-Air.local；依本人要求收工。功能整合、EJS 補裝與更新報告修正已分別推送 b41b585／68d09cb／404f720，本次再查 origin/main 無差異。收工實跑 skill embeds 52 identical、knowledge 12 identical、0 version pin；懶人包及助手過濾鏡像 diff 通過；Codex 可見 95 項、0 截斷、不需調整；chezmoi clean、add not needed、PRUNED=0、UNARCHIVED=0；MEMORY 約 1,785 tokens 且 clean，沒有新耐久記憶。駕駛艙無需封存，固定規則不變；只提交本次交接快照，既有與本輪證據草稿維持未追蹤，不刪除或納入 Git。尚待實機驗收的項目與 Colab 免費單元限制保留不變。
+2026-10-24 09:52 CST，AntiGravity，device=Arrys-MacBook-Air.local；依 Arry 指示將 Engineering Methods Skill Suite（LazyPack Item 40）由上游 `mattpocock/skills` `2ab95809`（22 個 skills）更新至 `5beb35b040e3de97e54fa9e386d7e42d15c295c2`（27 個穩定 skills：移除 `resolving-merge-conflicts`，`writing-great-skills` 改名為 `writing-for-agents`，新增 `implement-spec`、`pr`、`retro`、`wizard`、`to-questionnaire`、`wait-what`），並將 `100_Todo/drafts/` 下全部 15 個比對／中繼資料夾與 `codex_symlink/backups/` 下全部備份移至 macOS 垃圾桶。實跑 `verify_suite.py --check-entrypoints` PASS（27/27）、`check_upstream.py --require-current` current、skills embeds 52 identical／0 drift、knowledge embeds 12 identical／0 drift、0 version pin、隔離安裝驗證 PASS；Codex 可見 96 項、0 截斷；懶人包與 Arry 助手鏡像 `diff -qr` 通過；commit 並 push 至 `origin/main`。
+
+2026-10-24 08:34 CST，Codex，device=Arrys-MacBook-Air.local；依本人要求收工。功能整合、EJS 補裝與更新報告修正已分別推送 b41b585／68d09cb／404f720，本次再查 origin/main 無差異。收工實跑 skill embeds 52 identical、knowledge 12 identical、0 version pin；懶人包及助手過濾鏡像 diff 通過；Codex 可見 95 項、0 截斷、不需調整；chezmoi clean、add not needed、PRUNED=0、UNARCHIVED=0；MEMORY 約 1,785 tokens 且 clean，沒有新耐久記憶。
 
 2026-10-24 08:28 CST，Codex，device=Arrys-MacBook-Air.local；weekly-update-check 修正 6 處訊息的變數邊界，正式回歸 9／9；同一組測試對備份舊引擎 9／9 失敗，對新版全部通過。原 EJS 單項流程 dry-run exit 0，結尾失敗 0／警告 0，EJS strict 前檢仍通過。前幾輪核准採用的 15 個技能整合與後續 EJS 補裝均已完成，未逐行審查所有 repo 或驗證雲端／特殊硬體；狀態界定見 `100_Todo/archive/verification/20261024-更新報告修正與整合結案.md`。
-
-2026-10-24 08:20 CST，Codex，device=Arrys-MacBook-Air.local；依本人授權只補共用 Python runtime 的 yt-dlp-ejs，安裝前後套件盤點確認其他套件完全沒變，與既有 yt-dlp 相容。前檢 ready-for-trial；使用既有 Node、停用 Cookie／外部元件下載，公開影片格式查詢 exit 0。沒有下載影片或字幕、沒有改 yt-dlp 全域設定；Node 仍需以 --js-runtimes node 明確啟用。更新入口的報告錯誤另記待修，不能誤判成補裝失敗。證據見 `100_Todo/archive/verification/20261024-yt-dlp-ejs-補裝驗收.md`。

@@ -614,7 +614,7 @@ For field-by-field conversion details, read `references/codex-bootstrap-adapter.
 Before creating or substantially redesigning a skill, read `references/built-in-quality-practices.md`. It integrates the quality controls from Codex's built-in `skill-creator` while keeping this skill as the single user-facing entry workflow.
 
 For methodology on invocation load, information hierarchy, progressive
-disclosure, completion criteria, and pruning, consult `$writing-great-skills`.
+disclosure, completion criteria, and pruning, consult `$writing-for-agents`.
 Treat it as design reference only; this skill remains the required creation,
 adaptation, packaging, and validation workflow.
 
@@ -715,7 +715,7 @@ or produced something unusable, and which of those the user actually cares about
 
 Then write rules only for the observed gaps. Anything the baseline already did well is a no-op: it
 costs context and changes nothing. This is cheaper than writing first and pruning later, because the
-line never gets written. Pruning (`$writing-great-skills`) still applies to whatever survives.
+line never gets written. Pruning (`$writing-for-agents`) still applies to whatever survives.
 
 Reserve the holdout **before** extraction starts. On route A that means setting aside one real
 deliverable the skill is not allowed to see; on the other routes it means agreeing up front which
