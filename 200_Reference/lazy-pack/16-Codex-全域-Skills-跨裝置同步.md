@@ -959,7 +959,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardra
 cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_ASSETS_AGENT_GUARDRAILS_JSON_3CA8879092'
 {
   "_comment": "跨 Agent 危險指令防護的可攜主版本。零本機絕對路徑，可直接跨機器套用。本檔隨 cross-device-sync skill 發布（assets/），LazyPack Item 16 會完整內嵌。修改後三個 Agent 必須一起同步並雙向實測（見 knowledge/prompt-defense-baseline.md §4.2）。",
-  "_updated": "2026-09-17",
+  "_updated": "2026-10-25",
   "forbidden": {
     "_comment": "絕對不執行。Claude 寫入 permissions.deny；Codex 寫入 rules/default.rules 的 arry-dangerous-rules 區塊。",
     "sudo": [
@@ -988,6 +988,10 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
       "git clean -dfx",
       "git clean -xdf"
     ],
+    "git_hook_bypass": [
+      "git commit --no-verify",
+      "git commit -n"
+    ],
     "system": [
       "shutdown"
     ]
@@ -1001,6 +1005,11 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
       "git reset * --hard*",
       "git branch * -D",
       "git branch * -D *"
+    ],
+    "git_hook_bypass_anywhere": [
+      "git commit * --no-verify*",
+      "git commit * -n",
+      "git commit * -n *"
     ]
   },
   "ask": {

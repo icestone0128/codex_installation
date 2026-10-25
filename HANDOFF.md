@@ -11,7 +11,7 @@
 - `code-animation-video` 0.4.2（全新 Agent 做出 51 秒片 PASS）；`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
 - YouTube 字幕：共用 runtime 只有 Node，抓字幕腳本會自動用同一個直譯器並加 `--js-runtimes node`；macOS 內建 `/usr/bin/python3` 帶舊版 yt_dlp（2025.10.14），不要用它跑。
 - 2026-10-24 09:52 AntiGravity 依 Arry 指示把 `100_Todo/drafts/` 與當時的 `codex_symlink/backups/` 移到垃圾桶；之後當天整合與修正的備份都在 `codex_symlink/backups/`（`*.bak.20261024-*`）。
-- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。commit 前機密掃描 hook（`project-init-sync/scripts/commit_secret_scan.py`，pre-commit／pre-merge-commit／commit-msg）已裝在本 repo；私有字樣清單在 `codex_symlink/workflows/commit-scan-patterns.txt`，新電腦 Drive 同步後自動生效，但每個 clone 要各跑一次 `install`。外部教材的 `live/`、`appendix/` 已於 2026-10-24 整份比對完（9 份整合進 Items 09／10／11／12／16，14 份略過，判定在私有登錄表），整份比對旗標已清除，之後週三只看 diff。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
+- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。commit 前機密掃描 hook（`project-init-sync/scripts/commit_secret_scan.py`，pre-commit／pre-merge-commit／commit-msg）已裝在本 repo；私有字樣清單在 `codex_symlink/workflows/commit-scan-patterns.txt`，新電腦 Drive 同步後自動生效，但每個 clone 要各跑一次 `install`。`git commit --no-verify`／`-n` 已列入共用防護清單（2026-10-25）：Claude 任何位置都擋，Codex 只擋旗標在開頭的寫法。外部教材的 `live/`、`appendix/` 已於 2026-10-24 整份比對完（9 份整合進 Items 09／10／11／12／16，14 份略過，判定在私有登錄表），整份比對旗標已清除，之後週三只看 diff。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
 - 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已登入、每週日 06:00 自動更新（dry-run 也會跑 `brew update`、CHECKS 與 `claude mcp list`）；`python3` 是 Homebrew 3.15。
 
 ## Next action
@@ -45,7 +45,6 @@
 
 - [ ] `commit_secret_scan.py` 未涵蓋：Python／TS 型別註記與 Go `:=`、Ruby `=>`、反引號字串的賦值；單獨出現的 Basic auth、Slack／Discord webhook、Telegram bot、`hf_`、`GOCSPX-`、`glpat-`、`npm_`、`SG.`、`ya29.`；含空格的 passphrase、短於 12 字的未加引號密碼、`DB_PASS`／`KEY_PASSPHRASE`、`redis://:pw@`、`curl -u`、`.netrc`；檔名 `.envrc`、`prod.env`、`token.json`、`*.key`、`*.jks`；UTF-16 文字檔；`.gitattributes` 設 `-diff` 時名稱規則失效。
 - [ ] 誤擋：把 password 參數設成另一個變數或屬性（例如 self 開頭、雜湊後的變數名）、publicKey 設成函式呼叫結果、cacheKey／queryKey 的長字串、路徑型的值、f-string 組出的連線字串；超長 base64 單行掃描時間平方成長；`gitignore.template` 也擋 `id_rsa.pub`。
-- [ ] 要不要在 Claude 的 deny 規則加 `Bash(git commit --no-verify:*)` 與 `-n`（會改設定檔，等 Arry 決定）。
 
 **全新 Agent 驗收後的低嚴重度待修（2026-10-24；中等以上 11 項已修並推送 `de9c8e7`／`31e4c52`／`7cf3eff`，以下 Arry 決定先列待辦）**：
 
