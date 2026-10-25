@@ -62,6 +62,8 @@ test -f "{{SYNC_ROOT}}/skills/netlify-deploy/SKILL.md"
 test -f "{{SYNC_ROOT}}/skills/netlify-deploy/references/clasp-netlify-pattern.md"
 ```
 
+npm 12 起 `npm view --json` 一律輸出陣列，`version` 與 `engines` 要從第一個元素讀。
+
 實際登入、建立 site 或部署不是安裝驗收的必要條件。
 
 ## 安全邊界

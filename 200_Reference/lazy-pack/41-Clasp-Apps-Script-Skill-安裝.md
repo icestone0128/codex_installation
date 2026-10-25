@@ -44,6 +44,8 @@ npx -y @google/clasp@latest --help
 test -f "{{SYNC_ROOT}}/skills/clasp-setup/SKILL.md"
 ```
 
+npm 12 起 `npm view --json` 一律輸出陣列（只查一個套件也一樣），`version` 與 `engines` 要從第一個元素讀。
+
 如 npm cache 權限異常，只針對當次作業用 `NPM_CONFIG_CACHE=/private/tmp/clasp-npm-cache`，不放寬整個 home。
 
 ## 執行摘要
@@ -210,6 +212,8 @@ npx -y @google/clasp@latest --help
 ```
 
 - Trust the live npm `engines` declaration instead of a hard-coded Node version.
+- From npm 12, `npm view --json` always returns an array, even for one package;
+  read the fields from the first element (`[0].version`, `[0].engines`).
 - If npm cache permissions fail, use a task-specific temporary cache such as
   `NPM_CONFIG_CACHE=/private/tmp/clasp-npm-cache`; do not broaden the whole home
   directory or Homebrew prefix.
@@ -487,6 +491,9 @@ npx -y @google/clasp@latest --help
 npx -y @google/clasp@latest show-authorized-user --json
 npx -y @google/clasp@latest list-scripts --json
 ```
+
+From npm 12, `npm view --json` always returns an array; read `version` and
+`engines` from its first element.
 
 Do not print raw authentication files. Reduce authorization output to the
 minimum useful status.
