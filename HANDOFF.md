@@ -11,7 +11,7 @@
 - `code-animation-video` 0.4.2（全新 Agent 做出 51 秒片 PASS）；`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
 - YouTube 字幕：共用 runtime 只有 Node，抓字幕腳本會自動用同一個直譯器並加 `--js-runtimes node`；macOS 內建 `/usr/bin/python3` 帶舊版 yt_dlp（2025.10.14），不要用它跑。
 - 2026-10-24 09:52 AntiGravity 依 Arry 指示把 `100_Todo/drafts/` 與當時的 `codex_symlink/backups/` 移到垃圾桶；之後當天整合與修正的備份都在 `codex_symlink/backups/`（`*.bak.20261024-*`）。
-- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。commit 前機密掃描 hook（`project-init-sync/scripts/commit_secret_scan.py`，pre-commit／pre-merge-commit／commit-msg）已裝在本 repo；私有字樣清單在 `codex_symlink/workflows/commit-scan-patterns.txt`，新電腦 Drive 同步後自動生效，但每個 clone 要各跑一次 `install`。掃描器的已知限制：完全不含數字的隨機 key（約 0.15%）會被當成程式變數放行；不加引號、只有字母的短密碼（例如 `changeit`）不擋。機密掃描 hook 已裝在 `agentic_projects/` 下全部 16 個 repo；`codex_symlink/memories` 刻意不裝（私有記憶可記課程出處）。這台已裝 Homebrew bash 5.3（`bash` 預設改用它，`/bin/bash` 仍是 3.2）。`git commit --no-verify`／`-n` 已列入共用防護清單（2026-10-25）：Claude 任何位置都擋，Codex 只擋旗標在開頭的寫法。外部教材的 `live/`、`appendix/` 已於 2026-10-24 整份比對完（9 份整合進 Items 09／10／11／12／16，14 份略過，判定在私有登錄表），整份比對旗標已清除，之後週三只看 diff。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
+- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。commit 前機密掃描 hook（`project-init-sync/scripts/commit_secret_scan.py`，pre-commit／pre-merge-commit／commit-msg）已裝在本 repo；私有字樣清單在 `codex_symlink/workflows/commit-scan-patterns.txt`，新電腦 Drive 同步後自動生效，但每個 clone 要各跑一次 `install`。掃描器的已知限制：完全不含數字的隨機 key（約 0.15%）會被當成程式變數放行；不加引號、只有字母的短密碼（例如 `changeit`）不擋。為了不擋介面文字，名稱是 password（不是 passphrase）、值含空白又全是單字的也會放行（例如 `"correct horse battery staple"`）。機密掃描 hook 已裝在 `agentic_projects/` 下全部 16 個 repo；`codex_symlink/memories` 刻意不裝（私有記憶可記課程出處）。這台已裝 Homebrew bash 5.3（`bash` 預設改用它，`/bin/bash` 仍是 3.2）。`git commit --no-verify`／`-n` 已列入共用防護清單（2026-10-25）：Claude 任何位置都擋，Codex 只擋旗標在開頭的寫法。外部教材的 `live/`、`appendix/` 已於 2026-10-24 整份比對完（9 份整合進 Items 09／10／11／12／16，14 份略過，判定在私有登錄表），整份比對旗標已清除，之後週三只看 diff。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
 - 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已登入、每週日 06:00 自動更新（dry-run 也會跑 `brew update`、CHECKS 與 `claude mcp list`）；`python3` 是 Homebrew 3.15。
 
 ## Next action
@@ -49,8 +49,8 @@
 
 ## Last verified
 
+2026-10-25 15:30 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第八輪：修掉第六、七輪複驗的 8 條中等（`bypass` 等一般單字、說明表格、npm `_auth`、陣列、介面文字誤擋；Cookie 字典、全形冒號、nodemailer `pass` 漏擋）與低度項目，readmoo 的 `pagination_key` 不再誤擋；回歸 317／317（bash 3.2／5.3、Python 3.15／3.9），repo、skills、標準函式庫全量 0 新增誤擋；這輪修正只做本機實測。
+
 2026-10-25 12:55 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第七輪：補空白分隔設定（setx、setenv、fish、launchctl、aws configure、gh secret）、Makefile `?=`、R `<-`、陣列、三引號、HCL heredoc、Markdown 表格、全小寫與非英文密碼名稱、auth tuple、PowerShell、meta、Cookie、npm `_auth`、Shopify／DigitalOcean／xAI／Stripe test／PuTTY；回歸 267／267（bash 3.2／5.3、Python 3.15／3.9），全量 0 誤擋。hook 裝到 15 個專案 repo。
 
 2026-10-25 12:05 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第六輪：修掉第五輪複驗的 3 條中等（沒引號的 8–11 字密碼與連線字串、camelCase／多段後綴名稱、MySQL 8 等 SQL 寫法）與 key 類誤擋（commit id、雜湊、UUID、檔名、i18n key、CI 快取 key）；回歸測試 227／227（bash 3.2／5.3、Python 3.15／3.9），全量 0 誤擋；這輪修正只做本機實測。
-
-2026-10-25 11:20 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第五輪：修掉全新 Agent 複驗找到的 4 條中等（camelCase `Pass`／`Pwd`、帶數字的人設密碼、SQL 密碼、`/` 開頭的值）與測試腳本相對路徑問題，另補長行無分隔、`\u0022`、`_KEY` 後綴、網址使用者名稱 token、非本機主機判斷與 3 條誤擋；回歸測試 202／202（bash 3.2／5.3、Python 3.15／3.9），全量 0 誤擋；這輪修正只做本機實測。
