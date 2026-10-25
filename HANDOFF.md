@@ -11,7 +11,7 @@
 - `code-animation-video` 0.4.2（全新 Agent 做出 51 秒片 PASS）；`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
 - YouTube 字幕：共用 runtime 只有 Node，抓字幕腳本會自動用同一個直譯器並加 `--js-runtimes node`；macOS 內建 `/usr/bin/python3` 帶舊版 yt_dlp（2025.10.14），不要用它跑。
 - 2026-10-24 09:52 AntiGravity 依 Arry 指示把 `100_Todo/drafts/` 與當時的 `codex_symlink/backups/` 移到垃圾桶；之後當天整合與修正的備份都在 `codex_symlink/backups/`（`*.bak.20261024-*`）。
-- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。commit 前機密掃描 hook（`project-init-sync/scripts/commit_secret_scan.py`，pre-commit／pre-merge-commit／commit-msg）已裝在本 repo；私有字樣清單在 `codex_symlink/workflows/commit-scan-patterns.txt`，新電腦 Drive 同步後自動生效，但每個 clone 要各跑一次 `install`。掃描器的已知限制：完全不含數字的隨機 key（約 0.15%）會被當成程式變數放行；含 `+/` 的 AWS 風格 secret 約 0.6% 因值裡剛好像路徑而漏擋；名稱不在 `=` 左邊的寫法（例如 `auth=("admin", "…")`、PowerShell `ConvertTo-SecureString`）、fish `set -x`、`.ppk` 與部分廠商前綴（`shpat_`、`dop_v1_`、`xai-`）尚未涵蓋；用空白分隔的指派（`setx`、`aws configure set`）、全小寫連寫名稱（`dbpass`）與非英文名稱也還不擋。這台已裝 Homebrew bash 5.3（`bash` 預設改用它，`/bin/bash` 仍是 3.2），wizard、每週更新與掃描器測試在兩個版本都通過。`git commit --no-verify`／`-n` 已列入共用防護清單（2026-10-25）：Claude 任何位置都擋，Codex 只擋旗標在開頭的寫法。外部教材的 `live/`、`appendix/` 已於 2026-10-24 整份比對完（9 份整合進 Items 09／10／11／12／16，14 份略過，判定在私有登錄表），整份比對旗標已清除，之後週三只看 diff。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
+- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。commit 前機密掃描 hook（`project-init-sync/scripts/commit_secret_scan.py`，pre-commit／pre-merge-commit／commit-msg）已裝在本 repo；私有字樣清單在 `codex_symlink/workflows/commit-scan-patterns.txt`，新電腦 Drive 同步後自動生效，但每個 clone 要各跑一次 `install`。掃描器的已知限制：完全不含數字的隨機 key（約 0.15%）會被當成程式變數放行；不加引號、只有字母的短密碼（例如 `changeit`）不擋。機密掃描 hook 已裝在 `agentic_projects/` 下全部 16 個 repo；`codex_symlink/memories` 刻意不裝（私有記憶可記課程出處）。這台已裝 Homebrew bash 5.3（`bash` 預設改用它，`/bin/bash` 仍是 3.2）。`git commit --no-verify`／`-n` 已列入共用防護清單（2026-10-25）：Claude 任何位置都擋，Codex 只擋旗標在開頭的寫法。外部教材的 `live/`、`appendix/` 已於 2026-10-24 整份比對完（9 份整合進 Items 09／10／11／12／16，14 份略過，判定在私有登錄表），整份比對旗標已清除，之後週三只看 diff。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
 - 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已登入、每週日 06:00 自動更新（dry-run 也會跑 `brew update`、CHECKS 與 `claude mcp list`）；`python3` 是 Homebrew 3.15。
 
 ## Next action
@@ -41,11 +41,7 @@
 - [ ] 4. `python3 "$D" local score_fake <run_id>`：判定全部符合預期答案才算過。
 - [ ] 5. `python3 "$D" bridge stop`，再 `bridge check` 回報剩餘單元與實際用量；結果寫回 Item 54〈作者電腦的安裝結果〉並重新同步 LazyPack。
 
-**上游追蹤提案（2026-10-24 週一上游追蹤補跑；只提案、未動手）**：
-
-- [ ] `local-ai-short-film`：上游新增選用的遠景小臉精修 `tools/face_refine.py`（臉小於約 50 px 時用 H3 低強度重畫臉再貼回）。要 Arry 決定是否納入，因為需要另裝 ComfyUI 節點、下載約 23 GB 模型、用到 AGPL 的 ultralytics，而且其中一個節點沒有授權檔；上游只在 ComfyUI 0.40＋RTX 5090 實測過。
-
-其餘沒有立即待辦。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
+其餘沒有立即待辦。`local-ai-short-film` 的遠景小臉精修（上游 `tools/face_refine.py`）Arry 決定這台不下載模型，等真的要用時再評估（2026-10-25）。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
 ## Blockers
 
@@ -53,8 +49,8 @@
 
 ## Last verified
 
+2026-10-25 12:55 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第七輪：補空白分隔設定（setx、setenv、fish、launchctl、aws configure、gh secret）、Makefile `?=`、R `<-`、陣列、三引號、HCL heredoc、Markdown 表格、全小寫與非英文密碼名稱、auth tuple、PowerShell、meta、Cookie、npm `_auth`、Shopify／DigitalOcean／xAI／Stripe test／PuTTY；回歸 267／267（bash 3.2／5.3、Python 3.15／3.9），全量 0 誤擋。hook 裝到 15 個專案 repo。
+
 2026-10-25 12:05 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第六輪：修掉第五輪複驗的 3 條中等（沒引號的 8–11 字密碼與連線字串、camelCase／多段後綴名稱、MySQL 8 等 SQL 寫法）與 key 類誤擋（commit id、雜湊、UUID、檔名、i18n key、CI 快取 key）；回歸測試 227／227（bash 3.2／5.3、Python 3.15／3.9），全量 0 誤擋；這輪修正只做本機實測。
 
 2026-10-25 11:20 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第五輪：修掉全新 Agent 複驗找到的 4 條中等（camelCase `Pass`／`Pwd`、帶數字的人設密碼、SQL 密碼、`/` 開頭的值）與測試腳本相對路徑問題，另補長行無分隔、`\u0022`、`_KEY` 後綴、網址使用者名稱 token、非本機主機判斷與 3 條誤擋；回歸測試 202／202（bash 3.2／5.3、Python 3.15／3.9），全量 0 誤擋；這輪修正只做本機實測。
-
-2026-10-25 09:55 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器補齊跳脫引號、備援值、`#define`、XML、Dockerfile、多行參數、YAML 區塊、無 BOM UTF-16、長行分段與誤擋排除，改用批次讀取（105 檔 12 秒、1364 檔 23 秒）；回歸測試 185／185（Python 3.15、3.9；bash 3.2、5.3），repo 與 skills 全量 0 誤擋。安裝 Homebrew bash 5.3 補測 wizard 8／8；殘留的 `__pycache__` 已移到垃圾桶。
