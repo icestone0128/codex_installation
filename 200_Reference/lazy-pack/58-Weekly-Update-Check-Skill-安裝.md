@@ -154,7 +154,7 @@ Agent 讀完報告後要做的事：
 
 - 在本 skill 根目錄以 `python3 -m unittest discover -s scripts/tests` 執行報告回歸；只使用合成設定與暫存檔，不更新工具或重啟 App。涵蓋成功、警告、失敗、Python 版本訊息與 dry-run／apply 的計數及退出碼。中文標點緊接 shell 變數時，使用 `${name}` 明確界定名稱。
 - `--print-config` 顯示的設定與使用者的意圖一致。
-- `--dry-run` 不安裝、不升級、不重啟任何東西，報告各區都有內容或明確寫「已是最新」。它仍會跑 `brew update` 與全部 `CHECKS`（見步驟 4），驗收時不要把這兩項的副作用當成異常。
+- `--dry-run` 不安裝、不升級、不重啟任何東西，報告各區都有內容或明確寫「已是最新」。它仍會跑 `brew update`、全部 `CHECKS` 與 `claude mcp list` 連線檢查（各自要設定檔有開才跑，見步驟 4），驗收時不要把這些副作用當成異常；只想看落後清單時加 `--quick`，三者都略過（只能搭配 `--dry-run`）。
 - `--apply` 的報告列出每個升級項目、每個失敗與警告都有原因；結束碼與報告最後一行的失敗數一致。
 - 沒有強制結束任何 App，沒有使用 `sudo`，報告與 log 都留在本機的報告資料夾，不進專案、Git 或同步資料夾。
 
@@ -331,6 +331,9 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh" 
 # Usage:
 #   weekly_update_check.sh [--dry-run]          report only: install, upgrade and restart nothing (default);
 #                                               still runs brew update, every CHECK and the Claude MCP check
+#                                               (each only when the config enables it)
+#   weekly_update_check.sh --dry-run --quick    the same report without brew update, CHECKS or the MCP check:
+#                                               nothing is contacted beyond the read-only outdated listings
 #   weekly_update_check.sh --apply              install updates
 #   weekly_update_check.sh --config FILE        use this config instead of the default
 #   weekly_update_check.sh --report-dir DIR     write reports here
@@ -348,6 +351,7 @@ EXAMPLE_CONFIG="$ENGINE_DIR/../assets/weekly-update.example.conf"
 DEFAULT_CONFIG="${WEEKLY_UPDATE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/agent-tools/weekly-update.conf}"
 
 MODE="dry-run"
+QUICK=0
 CONFIG=""
 REPORT_DIR_ARG=""
 ACTION="run"
@@ -355,6 +359,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) MODE="dry-run" ;;
     --apply) MODE="apply" ;;
+    --quick) QUICK=1 ;;
     --config|--report-dir)
       if [ $# -lt 2 ] || [ -z "$2" ]; then printf '%s requires a value\n' "$1" >&2; exit 2; fi
       if [ "$1" = "--config" ]; then CONFIG="$2"; else REPORT_DIR_ARG="$2"; fi
@@ -366,6 +371,9 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+if [ "$QUICK" = 1 ] && [ "$MODE" = apply ]; then
+  printf '%s\n' '--quick only works with --dry-run' >&2; exit 2
+fi
 
 if [ "$ACTION" = "init" ]; then
   target="${CONFIG:-$DEFAULT_CONFIG}"
@@ -484,7 +492,11 @@ if [ "$UPDATE_BREW" = 1 ] || [ "$UPDATE_BREW_CASKS" = 1 ]; then
   say "## Homebrew"
   say ""
   if command -v brew >/dev/null 2>&1; then
-    brew update >/dev/null 2>&1 || log "brew update reported an error; continuing with cached metadata"
+    if [ "$QUICK" = 1 ]; then
+      log "--quick: skipped brew update; outdated lists use the cached metadata"
+    else
+      brew update >/dev/null 2>&1 || log "brew update reported an error; continuing with cached metadata"
+    fi
     outdated_formulae=""
     outdated_casks=""
     [ "$UPDATE_BREW" = 1 ] && outdated_formulae="$(brew outdated --formula --quiet 2>/dev/null)"
@@ -718,7 +730,9 @@ if applying; then
   done
 fi
 
+[ "$QUICK" = 1 ] && [ "${#CHECKS[@]}" -gt 0 ] && say "- ⏭️ --quick：略過 ${#CHECKS[@]} 項 CHECKS"
 for entry in "${CHECKS[@]:-}"; do
+  [ "$QUICK" = 1 ] && break
   [ -n "$entry" ] || continue
   label="${entry%%|*}"; cmd="${entry#*|}"
   warn_only=0
@@ -753,7 +767,8 @@ if [ -n "$PYTHON_MIN" ]; then
   fi
 fi
 
-if [ "$CHECK_CLAUDE_MCP" = 1 ] && command -v claude >/dev/null 2>&1; then
+[ "$CHECK_CLAUDE_MCP" = 1 ] && [ "$QUICK" = 1 ] && say "- ⏭️ --quick：略過 Claude MCP 連線檢查"
+if [ "$CHECK_CLAUDE_MCP" = 1 ] && [ "$QUICK" != 1 ] && command -v claude >/dev/null 2>&1; then
   mcp_list="$(claude mcp list 2>/dev/null)"
   claude_ok="$(printf '%s' "$mcp_list" | grep -cE '✔|✓' || true)"
   claude_bad="$(printf '%s' "$mcp_list" | grep -cE '✘|✗' || true)"
@@ -817,7 +832,7 @@ class ReportTests(unittest.TestCase):
             + extra
         )
         result = subprocess.run(
-            [BASH, str(ENGINE), "--config", str(config), "--report-dir", str(root / "reports"), mode],
+            [BASH, str(ENGINE), "--config", str(config), "--report-dir", str(root / "reports"), *mode.split()],
             text=True, encoding="utf-8", errors="replace", capture_output=True, timeout=20,
         )
         reports = list((root / "reports").glob("*.md"))
@@ -837,6 +852,17 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("缺少測試能力（詳見", report)
         self.assertIn("失敗步驟：0／警告：1", report)
+
+    def test_quick_dry_run_skips_checks_and_mcp(self):
+        result, report, _ = self.run_report('CHECKS=("必要服務|false")\nCHECK_CLAUDE_MCP=1\n', mode="--dry-run --quick")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("略過 1 項 CHECKS", report)
+        self.assertIn("略過 Claude MCP 連線檢查", report)
+        self.assertIn("失敗步驟：0／警告：0", report)
+
+    def test_quick_refuses_apply(self):
+        result = subprocess.run([BASH, str(ENGINE), "--apply", "--quick"], text=True, capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 2)
 
     def test_failure_is_reported_with_failure_exit(self):
         result, report, _ = self.run_report('CHECKS=("無法連接測試服務|false")\n')

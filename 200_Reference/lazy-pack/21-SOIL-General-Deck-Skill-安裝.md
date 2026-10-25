@@ -36,9 +36,10 @@
 test -f "{{SYNC_ROOT}}/skills/soil-general-deck/SKILL.md" && echo "soil-general-deck SKILL.md ok"
 test -d "{{SYNC_ROOT}}/skills/soil-general-deck/references" && echo "references ok"
 test -f "{{SYNC_ROOT}}/skills/soil-general-deck/references/soil-deck-core.md" && echo "soil deck core ok"
+python-tools-python "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/validate_core.py" --spec "{{SYNC_ROOT}}/skills/soil-general-deck/assets/soil-core-template.yaml"
 ```
 
-合理結果是每一行都顯示 `ok`。
+合理結果是前面每一行都顯示 `ok`，最後一行印出 `CORE VALID`，代表教學核心驗證器可以執行。
 
 ## 使用方式
 

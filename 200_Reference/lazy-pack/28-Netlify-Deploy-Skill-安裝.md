@@ -208,7 +208,7 @@ Use CLI production deploys only after the user has confirmed `--prod`. For secre
 5. If MCP tools are not yet available, restart or open a fresh session in the active Agent after its native config edit.
 6. Use CLI fallback only when MCP tools are unavailable, when the user explicitly asks for terminal deployment, or when troubleshooting requires a direct CLI check.
 7. For static projects, deploy the built output folder such as `dist/`, `build/`, `public/`, or a confirmed frontend folder.
-8. After deployment, verify the live home page, intended assets and browser console before reporting the URL and production or draft/preview context. For a client-side history-routing SPA, also open a deep route directly and reload it. Add an appropriate rewrite only when that app needs one; preserve API/functions and real 404 routes. Do not impose a catch-all on ordinary multi-page sites.
+8. After deployment, verify the live home page, intended assets and browser console before reporting the URL and production or draft/preview context. For a client-side history-routing SPA, also open a deep route directly and reload it. Add an appropriate rewrite only when that app needs one; preserve API/functions and real 404 routes. Do not impose a catch-all on ordinary multi-page sites. Redeploying after adding a rewrite is another production deploy: ask for the same `--prod` confirmation again. Read the console with the agent's browser tool: Claude uses its built-in browser pane or Claude in Chrome, Codex and AntiGravity use their own browser or the shared `playwright` skill; with none available, ask the user to open the browser's developer tools and report errors.
 
 ## Compatibility and Availability Check
 

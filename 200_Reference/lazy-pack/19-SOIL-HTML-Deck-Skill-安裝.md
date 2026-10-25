@@ -50,9 +50,10 @@ test -f "{{SYNC_ROOT}}/skills/soil-html-deck/references/html-slide-builder-adapt
 test -f "{{SYNC_ROOT}}/skills/soil-html-deck/references/soil-deck-core.md" && echo "soil deck core ok"
 test -f "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/remove_bg.py" && echo "icon helper ok"
 test -f "{{SYNC_ROOT}}/skills/soil-html-deck/references/html-slide-builder-license.md" && echo "source license ok"
+python-tools-python "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/validate_interactive_spec.py" --spec "{{SYNC_ROOT}}/skills/soil-html-deck/assets/interactive-spec-template.yaml"
 ```
 
-合理結果是每一行都顯示 `ok`。
+合理結果是前面每一行都顯示 `ok`，最後一行印出 `SPEC VALID`，代表規格驗證器可以執行。
 
 ## 使用方式
 
@@ -161,7 +162,10 @@ PPTX.
 - Produce one portable HTML file, usually `slides.html` or `index.html`.
 - Inline CSS and JS in the file. CDN is acceptable for Reveal.js, Chart.js,
   wordcloud2.js, Firebase browser SDK, and fonts when the user accepts external
-  network dependencies.
+  network dependencies; set `deck.portability` in the spec to match:
+  `single_file` (the default) requires every script, style and image to be
+  embedded, so `verify_html.py` rejects CDN links; any other value, such as
+  `online`, allows CDN and relative resources.
 - If images are used, embed them as `data:image/...;base64,...`; do not rely on
   relative image paths in the final HTML unless the user explicitly asks for a
   folder-based Reveal.js project.
@@ -208,7 +212,7 @@ PPTX.
    text-free images for card/split/table/workflow visuals; full-bleed hero images
    may include light baked text only if the slide design calls for it.
 5. If using icon sheets, generate one dark-background icon sheet, crop the icons,
-   then optionally use `scripts/remove_bg.py` to remove dark backgrounds.
+   then optionally use `scripts/remove_bg.py` to remove dark backgrounds (it writes `<name>_nobg.png` and keeps the original unless you pass `--in-place`).
 6. Embed final images without discarding transparency or animation using
    `scripts/embed_assets.py`; it refuses existing output files. Folder-based
    Reveal.js output remains available when explicitly requested.
@@ -258,7 +262,7 @@ PPTX.
 - If the deck includes charts, tables, decision trees, or slide navigation, use
   the implementation patterns in the relevant reference.
 - If the task resembles the AI Agent three-format deck, reuse or adapt
-  `scripts/build_type3_html_v3_soil_skill.py` instead of rebuilding the same
+  `scripts/build_type3_html_v3_soil_skill.py --images <plates> --out <project file>` (it refuses to write into the skill folder or over an existing file) instead of rebuilding the same
   navigation, base64 embedding, table sorting, chart, and decision-tree code
   from scratch.
 
@@ -290,7 +294,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/assets/interactive-spec-template.yaml
 deck:
   title: "互動簡報主題"
   slide_count: 3
-  portability: single_file
+  portability: single_file  # or online: allows CDN scripts and relative resources
 schema_version: soil_interactive_deck_v1
 interaction_policy: {minimum: 1}
 slides:
@@ -1201,7 +1205,7 @@ row on a dark background. Crop each icon, then run:
 python3 "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/remove_bg.py" --dir images
 ```
 
-The script expects files named `icon_*.png` unless specific files are passed.
+The script expects files named `icon_*.png` unless specific files are passed. It writes `<name>_nobg.png` next to each original and leaves the original untouched; pass `--in-place` only when overwriting is really wanted. Files already ending in `_nobg` are skipped.
 
 ## Optional Publishing
 
@@ -1489,16 +1493,24 @@ AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_SOIL_DECK_CORE_MD_6359B215C1
 # soil-html-deck/scripts/build_type3_html_v3_soil_skill.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/build_type3_html_v3_soil_skill.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/build_type3_html_v3_soil_skill.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_BUILD_TYPE3_HTML_V3_SOIL_SKILL_PY_CF4E278985'
+"""Build the AI Agent three-format HTML deck from 12 page plates.
+
+  python3 build_type3_html_v3_soil_skill.py --images <plate folder> [--out <file.html>] [--overwrite]
+
+The plates are page_01_fresh_plate.png … page_12_fresh_plate.png. The output goes to the
+current folder by default, never into this skill's own folder, and an existing file is
+kept unless --overwrite is given.
+"""
 from pathlib import Path
+import argparse
 import base64
 import io
+import sys
 from PIL import Image
 
 
-ROOT = Path(__file__).resolve().parent
-OUT_DIR = ROOT / "AI_Agent簡報_正式生圖版"
-IMG_DIR = OUT_DIR / "type2_v8_fresh_generated_plates"
-OUT = OUT_DIR / "AI_Agent簡報_類型3_HTML_正式生圖版_v3_SOIL互動重做.html"
+IMG_DIR = Path.cwd() / "type2_v8_fresh_generated_plates"
+OUT = Path.cwd() / "AI_Agent簡報_類型3_HTML_正式生圖版_v3_SOIL互動重做.html"
 
 
 def img_uri(path: Path, max_w: int = 1280, quality: int = 82) -> str:
@@ -1736,6 +1748,17 @@ goto(1);
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Build the AI Agent type-3 HTML deck from 12 page plates.")
+    parser.add_argument("--images", type=Path, default=IMG_DIR, help="folder with page_NN_fresh_plate.png")
+    parser.add_argument("--out", type=Path, default=OUT, help="output HTML file (default: current folder)")
+    parser.add_argument("--overwrite", action="store_true", help="replace an existing output file")
+    cli = parser.parse_args()
+    IMG_DIR, OUT = cli.images.resolve(), cli.out.resolve()
+    skill_dir = Path(__file__).resolve().parents[1]
+    if skill_dir == OUT or skill_dir in OUT.parents:
+        sys.exit(f"Refusing to write inside the skill folder: {OUT}")
+    if OUT.exists() and not cli.overwrite:
+        sys.exit(f"{OUT} already exists; pass --overwrite or choose another --out")
     main()
 AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_BUILD_TYPE3_HTML_V3_SOIL_SKILL_PY_CF4E278985
 
@@ -1823,7 +1846,7 @@ DARK_THRESHOLD = 45   # 亮度 < 此值 → 完全透明
 FADE_THRESHOLD = 80   # 亮度介於 DARK~FADE → 漸變透明
 
 
-def remove_bg(path: Path) -> None:
+def remove_bg(path: Path, overwrite: bool = False) -> None:
     img = Image.open(path).convert("RGBA")
     data = img.load()
     w, h = img.size
@@ -1838,14 +1861,20 @@ def remove_bg(path: Path) -> None:
                 ratio = (lum - DARK_THRESHOLD) / (FADE_THRESHOLD - DARK_THRESHOLD)
                 data[x, y] = (r, g, b, int(255 * ratio))
 
-    img.save(path)
-    print(f"  去背完成：{path.name}")
+    target = path if overwrite else path.with_name(path.stem + "_nobg" + path.suffix)
+    if target.exists() and target != path:
+        print(f"  略過：{target.name} 已存在（加 --in-place 才會覆寫原圖）")
+        return
+    img.save(target)
+    print(f"  去背完成：{target.name}")
 
 
 def main():
     parser = argparse.ArgumentParser(description="PNG 圖示去背（亮度閾值）")
     parser.add_argument("files", nargs="*", help="指定要處理的 PNG 檔案")
     parser.add_argument("--dir", default=None, help="批次處理該目錄下的 icon_*.png")
+    parser.add_argument("--in-place", action="store_true",
+                        help="直接覆寫原圖（預設另存成 <檔名>_nobg.png，原圖不動）")
     args = parser.parse_args()
 
     targets = []
@@ -1856,6 +1885,11 @@ def main():
         targets = sorted(Path(args.dir).glob("icon_*.png"))
     else:
         targets = sorted(Path("images").glob("icon_*.png"))
+    # Skip results of an earlier run so a rerun does not produce icon_x_nobg_nobg.png.
+    skipped = [t for t in targets if t.stem.endswith("_nobg")]
+    targets = [t for t in targets if not t.stem.endswith("_nobg")]
+    for t in skipped:
+        print(f"略過 {t.name}：檔名結尾是 _nobg，已是去背結果")
 
     if not targets:
         print("找不到符合條件的 PNG 檔案。")
@@ -1864,7 +1898,7 @@ def main():
     print(f"共 {len(targets)} 個檔案待處理…")
     for p in targets:
         if p.exists():
-            remove_bg(p)
+            remove_bg(p, overwrite=args.in_place)
         else:
             print(f"  跳過（找不到）：{p}")
 

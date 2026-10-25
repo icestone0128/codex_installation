@@ -10,7 +10,7 @@
 - 來源：本次 Sense Bar YouTube 字幕整理工作流。
 - Codex 全域 skill：`{{SYNC_ROOT}}/skills/youtube-transcript-collector/SKILL.md`。
 - 本機驗證：`fetch_zh_tw_subtitles.py` 語法檢查通過；已用 6 欄 `總表.md` 驗證解析成功。
-- 驗證依賴：若 `quick_validate.py` 缺 `yaml` module，先安裝 `python3 -m pip install --user PyYAML`；安裝後用 `python3 -c 'import yaml'` 確認可 import。
+- 驗證依賴：若 `quick_validate.py` 缺 `yaml` module，改用已有 PyYAML 的直譯器（共用工具包 `python-tools-python` 就有）執行；不要對 Homebrew Python 跑 `pip install --user`，它會以 `externally-managed-environment` 拒絕。
 - 2026-06-16 補強：非直播影片若 web client 因 PO-token 或字幕列表缺漏抓不到中文字幕，先改用 `yt-dlp --extractor-args "youtube:player_client=android"` 探測與下載，再判斷是否真的沒有字幕。
 - 2026-06-16 補強：頻道層級搜尋必須同時抓 `/videos` 與 `/streams`，合併後用 video ID 去重；直播回放常只出現在 `/streams`。
 
@@ -44,7 +44,7 @@ python-tools-python -m yt_dlp -v --js-runtimes node 2>&1 | grep 'JS runtimes'
 - 前檢回報 `selected_runtime` 是 `node` 時，之後每個 yt-dlp 指令都要加 `--js-runtimes node`；yt-dlp 預設只啟用 Deno，沒加的話只有 Node 的電腦會顯示 `JS runtimes: none`，EJS solver 等於沒用。前檢選到 Deno 時不用加。
 - 最後一行應該顯示 runtime 名稱（例如 `node-…`）；顯示 `none` 代表少了參數或 runtime。
 - `fetch_zh_tw_subtitles.py` 會自動用同一個直譯器並套用前檢的 runtime 判斷（`--js-runtime auto`），不用手動加參數。
-- 要升級 yt-dlp，照 [[58-Weekly-Update-Check-Skill-安裝]] 的每週更新或 Item 34 的安裝器，不在這裡單獨升級。
+- 要升級 yt-dlp，照 [[58-Weekly-Update-Check-Skill-安裝]] 的每週更新或 Item 34 的安裝器，不在這裡單獨升級。每週更新只會重跑設定檔 `EXTRA_INSTALLERS` 裡列的安裝器，所以要先把 Item 34 的安裝器以「標籤｜指令」加進去，yt-dlp 才會跟著更新。
 
 ## yt-dlp 可以做到的功能
 
@@ -104,8 +104,7 @@ test -f "{{SYNC_ROOT}}/skills/youtube-transcript-collector/SKILL.md" && echo "sk
 test -f "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py" && echo "script ok"
 python3 -m py_compile "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/fetch_zh_tw_subtitles.py"
 python-tools-python -m unittest discover -s "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/tests"
-python3 -m pip install --user PyYAML
-python3 -c 'import yaml; print(yaml.__version__)'
+python-tools-python -c 'import yaml; print(yaml.__version__)'
 ```
 
 ## 踩坑
@@ -150,7 +149,7 @@ Use this skill when a task involves YouTube videos, `yt-dlp`, subtitle downloads
 
 Default sequence:
 
-1. Verify `yt-dlp` using the intended Python runtime, then run `scripts/check_youtube_runtime.py` with that same interpreter. It reports EJS solver and Deno/Node availability without downloading, installing or reading cookies; `ready-for-trial` is not proof of successful YouTube access. A missing solver/runtime is a diagnostic, not proof that subtitles do not exist. If repair is needed, use the current official yt-dlp EJS instructions and the shared runtime installer only after the installation is authorized; prefer an already-installed supported runtime instead of automatically installing Deno. Every later yt-dlp call must use what the preflight checked: the same interpreter (its `execution` list, e.g. `python-tools-python -m yt_dlp`) plus its `node_option` when `selected_runtime` is `node`. yt-dlp turns on only Deno by itself, so without `--js-runtimes node` a Node-only machine reports `JS runtimes: none` and the EJS solver is never used. `scripts/fetch_zh_tw_subtitles.py` applies both automatically (`--js-runtime auto`).
+1. Verify `yt-dlp` using the intended Python runtime, then run `scripts/check_youtube_runtime.py` with that same interpreter. It reports EJS solver and Deno/Node availability without downloading, installing or reading cookies; `ready-for-trial` is not proof of successful YouTube access. A missing solver/runtime is a diagnostic, not proof that subtitles do not exist. If repair is needed, use the current official yt-dlp EJS instructions and the shared runtime installer only after the installation is authorized; prefer an already-installed supported runtime instead of automatically installing Deno. Every later yt-dlp call must use what the preflight checked: the same interpreter (its `execution` list, e.g. `python-tools-python -m yt_dlp`) plus its `node_option` when `selected_runtime` is `node`. yt-dlp turns on only Deno by itself, so without `--js-runtimes node` a Node-only machine reports `JS runtimes: none` and the EJS solver is never used. `scripts/fetch_zh_tw_subtitles.py` applies both automatically (`--js-runtime auto`). Exit code 2 from that script means yt-dlp rejected the command itself (an unknown option or a bad value such as a missing cookies file): it is an environment problem, the row is not marked as failed, and the full output is in `yt-dlp-usage-error.log` next to `總表.md`. Fix the setup and rerun; exit 1 is a problem with that video.
 2. Search or collect the requested YouTube videos, then import the complete result set into `總表.md` before downloading subtitles. For channel-level jobs, collect both the channel `/videos` and `/streams` tabs, merge by video ID, and deduplicate before filtering keywords.
 3. Use `總表.md` as the source of truth for processing order, video titles, filenames, and row status.
 4. Identify livestreams or livestream replays before subtitle downloads. If `yt-dlp --dump-single-json` reports `live_status=was_live`, `is_live=true`, or `was_live=true`, mark the row as `直播影片` and do not download subtitles.
@@ -371,12 +370,14 @@ Only replace `/` with `／`; otherwise preserve title punctuation, spacing, Chin
 
 ## Validation Checklist
 
-If Codex's `quick_validate.py` fails with `ModuleNotFoundError: No module named 'yaml'`, install the missing validation dependency:
+If Codex's `quick_validate.py` fails with `ModuleNotFoundError: No module named 'yaml'`, first check which interpreter is missing it:
 
 ```bash
-python3 -m pip install --user PyYAML
 python3 -c 'import yaml; print(yaml.__version__)'
+python-tools-python -c 'import yaml; print(yaml.__version__)'
 ```
+
+Run the validator with an interpreter that already has PyYAML (the shared Python tools runtime does). Do not `pip install --user` into Homebrew Python: it refuses with `externally-managed-environment`. If no interpreter has it, rebuild the shared runtime with LazyPack Item 34 after the user agrees.
 
 Before finishing:
 
@@ -446,7 +447,8 @@ def build_report(packages, runtimes):
             "python": sys.executable, "execution": [sys.executable, "-m", "yt_dlp"],
             "packages": packages, "runtimes": runtimes,
             "selected_runtime": "deno" if "deno" in available else ("node" if "node" in available else None),
-            "node_option": ["--js-runtimes", "node"] if "node" in available else [],
+            # Only needed when Node is the runtime in use: yt-dlp turns on Deno by itself.
+            "node_option": ["--js-runtimes", "node"] if "node" in available and "deno" not in available else [],
             "scope": "只檢查這個Python環境與PATH；沒有下載、登入或驗證YouTube可存取",
             "next_action": "若請求遇challenge，先核對此Python的solver與所選runtime版本；不自動安裝或索取Cookie"}
 
@@ -460,8 +462,12 @@ def main():
                           {name: runtime_version(name) for name in ("deno", "node")})
     rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if args.out:
-        with args.out.open("x", encoding="utf-8") as stream:
-            stream.write(rendered)
+        try:
+            with args.out.open("x", encoding="utf-8") as stream:
+                stream.write(rendered)
+        except FileExistsError:
+            print(f"ERROR {args.out} already exists; choose a new --out path", file=sys.stderr)
+            return 2
     print(rendered, end="")
     return int(args.strict and report["status"] != "ready-for-trial")
 
@@ -503,11 +509,13 @@ def load_runtime_check():
     return module
 
 
-def supports_option(executable: str, option: str) -> bool:
+def supports_option(command, option: str):
+    """True or False from `<command> --help`; None when the help could not be read (timeout or launch error)."""
+    prefix = [command] if isinstance(command, str) else list(command)
     try:
-        result = subprocess.run([executable, "--help"], capture_output=True, text=True, timeout=30)
+        result = subprocess.run(prefix + ["--help"], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
-        return False
+        return None
     return option in result.stdout + result.stderr
 
 
@@ -537,11 +545,15 @@ def yt_dlp_command(js_runtime="auto", *, module_available=None, which=shutil.whi
         usable = [name for name, detail in runtimes.items() if detail.get("available") and detail.get("supported", False)]
         js_runtime = "deno" if "deno" in usable else ("node" if "node" in usable else "none")
     if js_runtime == "node":
-        if not module_available and not supports(cmd[0], "--js-runtimes"):
-            # An old standalone yt-dlp would reject the option and every row would fail.
-            print(f"warning: {cmd[0]} is too old for --js-runtimes, so YouTube challenges cannot use Node; "
+        # An old yt-dlp (a PATH copy, or an old module inside this interpreter) rejects the option.
+        supported = supports(cmd, "--js-runtimes")
+        if supported is False:
+            print(f"warning: {' '.join(cmd)} is too old for --js-runtimes, so YouTube challenges cannot use Node; "
                   "run this script with the interpreter check_youtube_runtime.py checked", file=sys.stderr)
             return cmd
+        if supported is None:
+            print(f"warning: could not read `{' '.join(cmd)} --help` to confirm --js-runtimes; adding it anyway",
+                  file=sys.stderr)
         cmd += ["--js-runtimes", "node"]
     return cmd
 
@@ -744,7 +756,9 @@ def main() -> int:
     parser.add_argument("--sleep-after", type=int, default=120, help="Seconds to sleep after one attempt")
     parser.add_argument("--timeout", type=int, default=180, help="yt-dlp timeout in seconds")
     parser.add_argument("--js-runtime", choices=("auto", "deno", "node", "none"), default="auto",
-                        help="JS runtime for YouTube challenges; auto picks Deno, else Node, as check_youtube_runtime.py does")
+                        help="JS runtime for YouTube challenges; auto picks Deno, else Node, as check_youtube_runtime.py does. "
+                             "deno and none add no --js-runtimes flag (yt-dlp then uses its default, Deno); "
+                             "node adds --js-runtimes node")
     args = parser.parse_args()
 
     table_path = args.table.resolve()
@@ -779,10 +793,13 @@ def main() -> int:
         output = proc.stdout + "\n" + proc.stderr
         if returncode == USAGE_ERROR:
             lines = output.strip().splitlines()
+            log = root / "yt-dlp-usage-error.log"
+            log.write_text(f"{started}\n{' '.join(command)}\n\n{output}", encoding="utf-8")
             print(lines[-1] if lines else "yt-dlp rejected the command line")
-            print("yt-dlp rejected the command itself (exit 2). That is a setup problem, not this video, "
-                  "so 總表.md and status.json were left unchanged. Run with the interpreter "
-                  "check_youtube_runtime.py checked, e.g. python-tools-python.")
+            print("yt-dlp rejected the command itself (exit 2): an option this yt-dlp does not know, or a bad value "
+                  "such as a missing --cookies file. That is a setup problem, not this video, so 總表.md and "
+                  f"status.json were left unchanged. Full output: {log}. If the option is unknown, run with the "
+                  "interpreter check_youtube_runtime.py checked, e.g. python-tools-python.")
             return USAGE_ERROR
 
     candidates = sorted(raw_dir.glob(f"{base}.{args.lang}.vtt"))
@@ -856,8 +873,25 @@ OLD_NODE = {"deno": {"available": False}, "node": {"available": True, "supported
 
 class FetchCommandTests(unittest.TestCase):
     def test_node_only_machine_passes_node_runtime(self):
-        cmd = FETCH.yt_dlp_command(module_available=True, runtimes=NODE_ONLY)
+        cmd = FETCH.yt_dlp_command(module_available=True, runtimes=NODE_ONLY, supports=lambda command, option: True)
         self.assertEqual(cmd, [sys.executable, "-m", "yt_dlp", "--js-runtimes", "node"])
+
+    def test_old_module_in_this_interpreter_gets_no_unknown_option(self):
+        cmd = FETCH.yt_dlp_command(module_available=True, runtimes=NODE_ONLY, supports=lambda command, option: False)
+        self.assertEqual(cmd, [sys.executable, "-m", "yt_dlp"])
+
+    def test_unreadable_help_still_adds_the_option(self):
+        cmd = FETCH.yt_dlp_command(module_available=True, runtimes=NODE_ONLY, supports=lambda command, option: None)
+        self.assertEqual(cmd[-2:], ["--js-runtimes", "node"])
+
+    def test_supports_option_reads_help_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "yt-dlp"
+            fake.write_text("#!/bin/sh\necho '  --js-runtimes RUNTIMES'\n")
+            fake.chmod(0o755)
+            self.assertTrue(FETCH.supports_option(str(fake), "--js-runtimes"))
+            self.assertFalse(FETCH.supports_option([str(fake)], "--no-such-option"))
+            self.assertIsNone(FETCH.supports_option(str(Path(tmp) / "missing"), "--js-runtimes"))
 
     def test_deno_uses_yt_dlp_default(self):
         cmd = FETCH.yt_dlp_command(module_available=True, runtimes=DENO_AND_NODE)
@@ -901,8 +935,9 @@ class FetchCommandTests(unittest.TestCase):
             self.assertEqual(code, FETCH.USAGE_ERROR)
             self.assertEqual(table.read_text(encoding="utf-8"), before)
             status = root / "status.json"
-            if status.exists():
-                self.assertEqual(json.loads(status.read_text(encoding="utf-8")).get("failures", {}), {})
+            self.assertTrue(not status.exists()
+                            or json.loads(status.read_text(encoding="utf-8")).get("failures", {}) == {})
+            self.assertIn("no such option", (root / "yt-dlp-usage-error.log").read_text(encoding="utf-8"))
 
     def test_missing_everywhere_stops(self):
         with self.assertRaises(SystemExit):

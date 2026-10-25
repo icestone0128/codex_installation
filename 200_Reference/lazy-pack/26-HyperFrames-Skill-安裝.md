@@ -50,7 +50,7 @@
 
 - 新影片、多步驟 composition、網站轉影片與 Remotion 遷移在寫 HTML 前，
   一律先以 `video-tool-evaluation` 建立並驗證 `TOOL_EVALUATION.md`。
-- 目前 62 個 route（2026-07-29 建立時 55 個）逐項涵蓋 routing、素材、Pexels、Wikimedia 授權照片、去背、TTS、五種 STT、
+- catalog 的全部 route（數量以 `validate_tool_evaluation.py --self-test` 的輸出為準；2026-07-29 建立時 55 個）逐項涵蓋 routing、素材、Pexels、Wikimedia 授權照片、去背、TTS、五種 STT、
   Auto-Editor、FFmpeg、HyperFrames、GSAP／Anime.js／WAAPI／Lottie／
   Three.js／TypeGPU、字幕、本機與 Colab 的 AI 短片、驗證與明確排除項；
   實際數字以 `video-tool-evaluation/references/tool-catalog.md` 為準。
@@ -388,7 +388,7 @@ upload package. The speaker's original human voice is retained.
 | voice-elevenlabs-anna | ElevenLabs Anna Su | not-needed | No female synthetic narration is required for this human-voice edit. | Never call ElevenLabs for male narration; confirm credits before any later large female batch. |
 | voice-edge-hsiaochen | Edge-TTS HsiaoChen | not-needed | No female synthetic fallback is required while the original speaker audio is usable. | Edge uploads text; use only after a female TTS need is approved and Anna Su is unavailable. |
 | voice-edge-yunjhe | Edge-TTS YunJhe | not-needed | No male synthetic narration is required while the original speaker audio is retained. | Edge uploads text; use only after male TTS is requested, then Apple neural Chenghan; the male route stops with an error instead of falling back to say. |
-| voice-macos-say | macOS say | not-needed | The current edit needs no synthetic pickup lines or privacy-only narration. | Keep it as the last female fallback after Apple neural Shufen; the male route never ends in say. |
+| voice-macos-say | macOS say | not-needed | The current edit needs no synthetic pickup lines or privacy-only narration. | Keep it as the local last resort: neural Shufen or Chenghan first, and `say` Meijia only to end the female route; the male route never ends in `say`. |
 | voice-voxcpm2 | VoxCPM2 voice cloning | excluded | The user did not request authorized cloning or voice design, and the human source audio is sufficient. | Do not load a cloning profile without explicit scope, consent, and authorized reference audio. |
 | voice-breezyvoice | media-asset-kit BreezyVoice line reading | excluded | The speaker's own recorded voice is the narration and no character dialogue is generated. | Use only for character lines with a rights-cleared reference voice; never substitute it for the speaker's real voice. |
 | stt-groq | Groq whisper-large-v3-turbo | selected | It is the approved first formal STT route and provides strong multilingual transcription with timestamps. | Upload only under the standing project approval; fall back immediately on key, quota, network, model, or upload failure. |

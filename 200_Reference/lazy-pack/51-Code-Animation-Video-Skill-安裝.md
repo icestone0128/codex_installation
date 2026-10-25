@@ -413,7 +413,7 @@ upload package. The speaker's original human voice is retained.
 | voice-elevenlabs-anna | ElevenLabs Anna Su | not-needed | No female synthetic narration is required for this human-voice edit. | Never call ElevenLabs for male narration; confirm credits before any later large female batch. |
 | voice-edge-hsiaochen | Edge-TTS HsiaoChen | not-needed | No female synthetic fallback is required while the original speaker audio is usable. | Edge uploads text; use only after a female TTS need is approved and Anna Su is unavailable. |
 | voice-edge-yunjhe | Edge-TTS YunJhe | not-needed | No male synthetic narration is required while the original speaker audio is retained. | Edge uploads text; use only after male TTS is requested, then Apple neural Chenghan; the male route stops with an error instead of falling back to say. |
-| voice-macos-say | macOS say | not-needed | The current edit needs no synthetic pickup lines or privacy-only narration. | Keep it as the last female fallback after Apple neural Shufen; the male route never ends in say. |
+| voice-macos-say | macOS say | not-needed | The current edit needs no synthetic pickup lines or privacy-only narration. | Keep it as the local last resort: neural Shufen or Chenghan first, and `say` Meijia only to end the female route; the male route never ends in `say`. |
 | voice-voxcpm2 | VoxCPM2 voice cloning | excluded | The user did not request authorized cloning or voice design, and the human source audio is sufficient. | Do not load a cloning profile without explicit scope, consent, and authorized reference audio. |
 | voice-breezyvoice | media-asset-kit BreezyVoice line reading | excluded | The speaker's own recorded voice is the narration and no character dialogue is generated. | Use only for character lines with a rights-cleared reference voice; never substitute it for the speaker's real voice. |
 | stt-groq | Groq whisper-large-v3-turbo | selected | It is the approved first formal STT route and provides strong multilingual transcription with timestamps. | Upload only under the standing project approval; fall back immediately on key, quota, network, model, or upload failure. |
@@ -3450,9 +3450,9 @@ Shot spec — <project>/assets/videos/gen/specs/<name>.json (keep specs OUTSIDE 
   # runner-specific extras pass through untouched (e.g. "draft": true for a fast mode)
 }
 
-  python ai_video.py prompt --project <dir> [--only v-landing]   # official H3 prompt -> <name>/prompt.txt (no GPU)
-  python ai_video.py run    --project <dir> [--only v-landing]   # generate with the runner in video_config.json
-  python ai_video.py check  --project <dir> [--only v-landing]   # probe + contact sheet of each clip
+  python3 ai_video.py prompt --project <dir> [--only v-landing]   # official H3 prompt -> <name>/prompt.txt (no GPU)
+  python3 ai_video.py run    --project <dir> [--only v-landing]   # generate with the runner in video_config.json
+  python3 ai_video.py check  --project <dir> [--only v-landing]   # probe + contact sheet of each clip
 
 video_config.json (project root) — how THIS machine generates H3 clips. Placeholders: {spec} (spec JSON),
 {out} (clip folder), {prompt} (<out>/prompt.txt, the official prompt), {first_frame} (absolute path of the
@@ -3680,7 +3680,7 @@ shots.json:
     "scenes": [[0, "what is on screen / what moves"], [2, "..."], ...]   # [clause index, text]
   }, ...
 }
-  python apply_shots.py --project <dir>
+  python3 apply_shots.py --project <dir>
 
 Adapted from mathruffian-dot/claude-motion-explainer (MIT); see references/third-party-licenses.md.
 """
@@ -4308,7 +4308,7 @@ Every prompt gets the film's guard rails appended: no logos/badges/text/real bra
 background and accent colours from theme.json, and room for text overlay. Images land in
 <project>/assets/images/gen/<name>.png. Label them 「AI 生成示意圖」 on screen.
 
-  python codex_images.py --project <dir> [--only hook-loop] [--dry-run]
+  python3 codex_images.py --project <dir> [--only hook-loop] [--dry-run]
 
 Requires the Codex CLI (`codex`) signed in; the built-in image_gen tool needs no OPENAI_API_KEY.
 Runs `codex exec -` with the task on stdin: an open, empty stdin would make it wait forever, and a long
@@ -4574,8 +4574,8 @@ Only licences that allow reuse in a video are kept: public domain, CC0, CC BY, C
 (NC / ND / "fair use" files are dropped.) Every fetched file gets a CREDITS.md line with author,
 licence and source URL — put that credit on screen next to the image.
 
-  python find_images.py search "McMurtry Speirling" [--limit 8] [--json]
-  python find_images.py get "File:2022 McMurtry Speirling.jpg" --name speirling --project <dir> [--width 1920]
+  python3 find_images.py search "McMurtry Speirling" [--limit 8] [--json]
+  python3 find_images.py get "File:2022 McMurtry Speirling.jpg" --name speirling --project <dir> [--width 1920]
 
 `get` saves <project>/assets/images/web/<name>.<ext> and appends to assets/images/web/CREDITS.md.
 Look at the image before using it (people, other brands' logos, watermarks) and crop accordingly.
@@ -4705,8 +4705,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/fix_voice.py" <<'AGENT_
 Adapted from mathruffian-dot/claude-motion-explainer (MIT): spoken edge-tts labels replaced by
 beeps so no TTS runs outside the shared voice-reply route; see references/third-party-licenses.md.
 
-  python fix_voice.py --project <dir> audition --line 3 --clauses 0 1
-  python fix_voice.py --project <dir> apply --line 3 --take 03_C
+  python3 fix_voice.py --project <dir> audition --line 3 --clauses 0 1
+  python3 fix_voice.py --project <dir> apply --line 3 --take 03_C
 
 Candidates: <project>/assets/voice/fix/cand/NN_X.wav — re-takes of the WHOLE line from the same voice
 (same narrate_lines.py route and voice), each with a different seed or a respelling of the
@@ -4854,13 +4854,13 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/h3_runner.py" <<'AGENT_
 """Reference runner: one MiniMax H3 clip from a shot spec, on a ComfyUI server (local or remote).
 
 ai_video.py calls it through video_config.json (see assets/explainer/video_config.example.json):
-  python h3_runner.py {spec} --out {out} --prompt {prompt} --first-frame {first_frame} [--comfy URL]
+  python3 h3_runner.py {spec} --out {out} --prompt {prompt} --first-frame {first_frame} [--comfy URL]
 Stand-alone:
-  python h3_runner.py spec.json --out <dir> [--prompt prompt.txt]        # prompt defaults to <dir>/prompt.txt,
+  python3 h3_runner.py spec.json --out <dir> [--prompt prompt.txt]        # prompt defaults to <dir>/prompt.txt,
                                                                        # else it is built from the spec
-  python h3_runner.py spec.json --out <dir> --dry-run    # write workflow_api.json only (no server)
-  python h3_runner.py --check [--comfy URL]              # is the server up, with the nodes and model files?
-  python h3_runner.py --lint prompt.txt [--duration 5]   # check a hand-written prompt (official 6-section layout)
+  python3 h3_runner.py spec.json --out <dir> --dry-run    # write workflow_api.json only (no server)
+  python3 h3_runner.py --check [--comfy URL]              # is the server up, with the nodes and model files?
+  python3 h3_runner.py --lint prompt.txt [--duration 5]   # check a hand-written prompt (official 6-section layout)
 
 What it builds: the graph of ComfyUI's official "MiniMax H3 Reference to Video" template
 (MiniMaxH3ReferenceToVideo + res_multistep + simple scheduler), with the first frame passed as
@@ -6535,7 +6535,7 @@ faces it names have no @font-face (a lint error). Run after every `captions.mjs 
 (and before theme.py). It also marks the caption host in index.html with
 data-track-kind="captions" (assemble-index.mjs leaves it out; lint: caption_track_kind_missing):
 
-  python patch_captions.py --project <dir>
+  python3 patch_captions.py --project <dir>
 
 theme.json (optional): "caption": {"cjk": "NotoSansTC", "cjk_file": "NotoSansTC-VF.ttf",
                                    "latin": "Hanken Grotesk", "weight": 700}
@@ -7019,9 +7019,9 @@ Reads where each voice line actually starts in the assembled film (the <audio sr
 data-start=...> tags in index.html, so transitions are already accounted for) and the clause end
 times in audio_meta.json. Use it after assemble-index / transitions inject, before reviewing:
 
-  python review_times.py --project <dir>                 # comma list for sheet.py --at
-  python review_times.py --project <dir> --table         # clause-by-clause table
-  python sheet.py --video renders/draft.mp4 --at "$(python review_times.py --project .)" --out review --name draft
+  python3 review_times.py --project <dir>                 # comma list for sheet.py --at
+  python3 review_times.py --project <dir> --table         # clause-by-clause table
+  python3 sheet.py --video renders/draft.mp4 --at "$(python3 review_times.py --project .)" --out review --name draft
 
 Taken from mathruffian-dot/claude-motion-explainer (MIT); see references/third-party-licenses.md.
 """
@@ -7076,10 +7076,10 @@ Frames come from a rendered video (via ffmpeg) or from existing images
 (e.g. hyperframes snapshot output). Tiles default to 360 px wide, the
 phone-feed width, so a readable tile means a readable phone.
 
-  python sheet.py --video out/draft.mp4 --timeline timeline.js
-  python sheet.py --video out/draft.mp4 --from 3 --to 5 --every 0.2
-  python sheet.py --video out/draft.mp4 --at 3.7,3.75,3.8
-  python sheet.py --images snaps/a.png snaps/b.png --labels 0.3,1.5
+  python3 sheet.py --video out/draft.mp4 --timeline timeline.js
+  python3 sheet.py --video out/draft.mp4 --from 3 --to 5 --every 0.2
+  python3 sheet.py --video out/draft.mp4 --at 3.7,3.75,3.8
+  python3 sheet.py --images snaps/a.png snaps/b.png --labels 0.3,1.5
 
 From the review-loop skill of mathruffian-dot/claude-motion-explainer (MIT), itself adapted from
 whaleyxbt/claude-motion (MIT); macOS label fonts added. See references/third-party-licenses.md.
@@ -7411,9 +7411,9 @@ and repoints every @font-face url() at the subset. Variable-font axes (weight) a
 Run LAST, after captions, theme and every text edit — new characters added later would fall back
 to a system font. Re-run after any text change (it always subsets from the full source font).
 
-  python subset_fonts.py --project <dir> [--fonts NotoSansTC-VF.ttf NotoSerifTC-VF.ttf]
-  python subset_fonts.py --project <dir> --restore     # point url()s back at the full fonts
-  python subset_fonts.py --project <dir> --check       # only list characters the font lacks
+  python3 subset_fonts.py --project <dir> [--fonts NotoSansTC-VF.ttf NotoSerifTC-VF.ttf]
+  python3 subset_fonts.py --project <dir> --restore     # point url()s back at the full fonts
+  python3 subset_fonts.py --project <dir> --check       # only list characters the font lacks
 
 Every run lists the non-ASCII characters the compositions use that a font has no glyph for (for
 example the subscript ₂ in GenSeki Gothic). theme.py puts every piece of text in one face, so such
@@ -7777,8 +7777,8 @@ run (captions.mjs build, assemble-index.mjs, a frame worker rewrite), so its pri
 refreshed from it first; upstream had to delete stale pre-theme copies by hand. Re-run
 transitions.mjs inject and place_media.py after every theme.py run (both edit themed output).
 
-  python theme.py --project <dir>            # apply theme.json
-  python theme.py --project <dir> --restore  # back to the source palette
+  python3 theme.py --project <dir>            # apply theme.json
+  python3 theme.py --project <dir> --restore  # back to the source palette
 
 Adapted from mathruffian-dot/claude-motion-explainer (MIT); see references/third-party-licenses.md.
 """
@@ -7912,7 +7912,7 @@ modes:
   duotone — grayscale, then shadows -> theme bg, highlights -> theme fg (photos from the web:
             they join the palette and leave the accent color to the film's key points)
   keep    — keep the colors (images generated on-theme), optional darken factor
-Writes assets/images/treated/<name>.jpg.   python treat_images.py --project <dir>
+Writes assets/images/treated/<name>.jpg.   python3 treat_images.py --project <dir>
 
 Adapted from mathruffian-dot/claude-motion-explainer-video (MIT); see references/third-party-licenses.md.
 """
@@ -7980,7 +7980,7 @@ theme.json (optional keys):
   "font_stacks": {"NotoSerifTC": "Newsreader", "NotoSansTC": "Hanken Grotesk"}
   "hairlines":   {"top": "3cqw", "bottom": "880px"}
 
-Idempotent — run after any frame is (re)built:  python unify_frames.py --project <dir>
+Idempotent — run after any frame is (re)built:  python3 unify_frames.py --project <dir>
 
 Adapted from mathruffian-dot/claude-motion-explainer (MIT); see references/third-party-licenses.md.
 """

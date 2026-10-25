@@ -47,7 +47,7 @@
 - 當前 Agent 已取得目標專案資料夾的讀寫權限；三 Agent 要各自驗證。
 - 需要渲染影片時，建議準備 Node.js、ffmpeg / ffprobe。
 - 若使用 HyperFrames，依 `26-HyperFrames-Skill-安裝.md` 安裝與驗證。
-- 若使用 ImageMagick／Pexels／ElevenLabs adapters，先安裝 Item 34；
+- 若使用 ImageMagick／Pexels adapters，先安裝 Item 34；ElevenLabs 只經由 `voice-reply`（Item 37）呼叫；
   Pexels 不需要 Python SDK，ElevenLabs SDK 由共用 runtime 提供。
 - 若需要雲端 TTS、STT、生圖或 API，API key 一律只放在 `{{CODEX_HOME}}/secrets/`，不寫進 repo、LazyPack 或 Obsidian。
 
@@ -81,13 +81,13 @@
 - [ ] `{{SYNC_ROOT}}/skills/video-creation-automation/SKILL.md` 存在。
 - [ ] `references/source-adaptation.md`、`references/video-types.md`、`references/gotchas.md` 存在。
 - [ ] `references/optional-tools.md`、`references/planning-tool-evaluation.md` 與 creation adapter scripts 存在。
-- [ ] `TOOL_EVALUATION.md` 已包含 55 個共享 route IDs，且通過 `video-tool-evaluation/scripts/validate_tool_evaluation.py`。
+- [ ] `TOOL_EVALUATION.md` 已包含 catalog 的全部共享 route IDs（數量以 `validate_tool_evaluation.py --self-test` 為準），且通過 `video-tool-evaluation/scripts/validate_tool_evaluation.py`。
 - [ ] 啟動時會先詢問是否有現成影片。
 - [ ] 已有影片時會路由到 `video-processing-automation`，沒有影片時才繼續生成影片流程。
 - [ ] HTML / CSS / JS 已通過 HyperFrames lint / validate / inspect；最終 MP4 已用 `ffprobe` 驗證。
 - [ ] 沒有外部字型、遠端 texture、favicon 或不可重現 URL 依賴。
 - [ ] 使用 Pexels 時有來源頁／作者紀錄；旁白已記錄實際使用
-  `elevenlabs-file`、`edge-file`、`macos-neural` 或 `say`。`say` 只會出現在女聲路線（Shufen 缺少時退到 Meijia）；男聲不論一般或機密路線都只會是 `edge-file` 或 `macos-neural`，否則停止報錯。用已授權的克隆聲音時另見 `breeze-file`／`voxcpm2-local-clone`。敏感內容只走離線 route。
+  `elevenlabs-file`、`edge-file`、`macos-neural` 或 `say`。`say` 只會出現在女聲路線（Shufen 缺少時退到 Meijia）；男聲不論一般或機密路線都只會是 `edge-file` 或 `macos-neural`，否則停止報錯；使用者點名 Breeze 公開聲音或 Fish Audio Drama 3 時，才會出現 `breeze-file`、`drama3-file` 或 `drama3-local-file`。用已授權的克隆聲音時另見 `breeze-file`／`voxcpm2-local-clone`。敏感內容只走離線 route。
 - [ ] 沒有把 API key、OAuth token、影片素材、個人照片或成品影片寫進 repo。
 - [ ] Codex、Claude、AntiGravity 重載後，都可用 `video-creation-automation` 或「沒有影片、從零做影片」相關語句觸發。
 
@@ -312,7 +312,7 @@ upload package. The speaker's original human voice is retained.
 | voice-elevenlabs-anna | ElevenLabs Anna Su | not-needed | No female synthetic narration is required for this human-voice edit. | Never call ElevenLabs for male narration; confirm credits before any later large female batch. |
 | voice-edge-hsiaochen | Edge-TTS HsiaoChen | not-needed | No female synthetic fallback is required while the original speaker audio is usable. | Edge uploads text; use only after a female TTS need is approved and Anna Su is unavailable. |
 | voice-edge-yunjhe | Edge-TTS YunJhe | not-needed | No male synthetic narration is required while the original speaker audio is retained. | Edge uploads text; use only after male TTS is requested, then Apple neural Chenghan; the male route stops with an error instead of falling back to say. |
-| voice-macos-say | macOS say | not-needed | The current edit needs no synthetic pickup lines or privacy-only narration. | Keep it as the last female fallback after Apple neural Shufen; the male route never ends in say. |
+| voice-macos-say | macOS say | not-needed | The current edit needs no synthetic pickup lines or privacy-only narration. | Keep it as the local last resort: neural Shufen or Chenghan first, and `say` Meijia only to end the female route; the male route never ends in `say`. |
 | voice-voxcpm2 | VoxCPM2 voice cloning | excluded | The user did not request authorized cloning or voice design, and the human source audio is sufficient. | Do not load a cloning profile without explicit scope, consent, and authorized reference audio. |
 | voice-breezyvoice | media-asset-kit BreezyVoice line reading | excluded | The speaker's own recorded voice is the narration and no character dialogue is generated. | Use only for character lines with a rights-cleared reference voice; never substitute it for the speaker's real voice. |
 | stt-groq | Groq whisper-large-v3-turbo | selected | It is the approved first formal STT route and provides strong multilingual transcription with timestamps. | Upload only under the standing project approval; fall back immediately on key, quota, network, model, or upload failure. |
@@ -971,8 +971,8 @@ Read before implementing any generated video.
 
 - Use `voice-reply` as the normal entrypoint. The female route may attempt
   ElevenLabs Anna Su and may incur cost; the male route must skip ElevenLabs.
-- The legacy direct adapter requires `--confirm-cloud`, a local key, and the
-  approved Anna Su voice ID. Do not use it as the normal route.
+- There is no separate ElevenLabs adapter any more; do not call ElevenLabs
+  directly or look for a `--confirm-cloud` flag.
 - Never clone or imitate a voice without the speaker's authorization.
 
 ## HyperFrames Rendering

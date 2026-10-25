@@ -439,7 +439,7 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/integration-map.md" <
 
 Source repository: `https://github.com/mattpocock/skills`
 Baseline commit: `5beb35b040e3de97e54fa9e386d7e42d15c295c2` (`2026-10-19`)
-License: MIT, Copyright (c) 2025 Matt Pocock
+License: MIT, Copyright (c) 2026 Matt Pocock
 
 ## Installed Suite
 
@@ -461,7 +461,7 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. |
 | `prototype` | `skills/engineering/prototype` | engineering | model | Moves `LOGIC.md` (single-file HTML state prototype) and `UI.md` under `references/`; gates throwaway branch/commit creation. |
 | `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference and adds three-Agent delegation fallback. |
-| `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. Follows upstream's method: read the session's primary sources (adapter paths for all three agents), check the repo's existing guardrails first, push mechanical rules into checks, and present candidates most severe first. Local addition: each candidate carries one recommended fix, and only the ones the user approves are applied, with backup and diff for rule-file edits. |
+| `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. Follows upstream's method: read the session's primary sources (adapter paths for all three agents), check the repo's existing guardrails first, push mechanical rules into checks, look for hidden dependencies between files, reviewer rules to remove or clarify and `AGENTS.md` instructions that belong in standards or checks, and present candidates most severe first. Codex sessions stored as `.jsonl.zst` are read through `zstd -dc`. Local addition: each candidate carries one recommended fix, and only the ones the user approves are applied, with backup and diff for rule-file edits. |
 | `tdd` | `skills/engineering/tdd` | engineering | model | Moves `tests.md` and `mocking.md` under `references/`; notes what each proposed seam catches and misses. |
 | `to-spec` | `skills/engineering/to-spec` | engineering | user | Routes setup to `$setup-engineering-methods`; confirms external tracker write targets. |
 | `to-tickets` | `skills/engineering/to-tickets` | engineering | user | Supports native sub-issue / blocking edges and local Markdown fallback; confirms external tracker batch writes. |
@@ -486,10 +486,10 @@ The three retired items are listed under `retired` in `upstream-manifest.json`. 
 
 ## Excluded Upstream Categories
 
-- `skills/deprecated/`: upstream now deletes retired skills instead of keeping a `deprecated/` archive (`skills/deprecated/README.md`).
+- `skills/deprecated/`: the folder still exists upstream but only holds a README saying it is empty; retired skills are now deleted, and the change that removes one names its replacement.
 - `skills/personal/`: removed upstream (`edit-article` and `obsidian-vault` were deleted).
 - `skills/in-progress/`: `chief-of-staff`, `claude-handoff`, `loop-me`, `setup-ts-deep-modules`, `writing-beats`, `writing-fragments`, `writing-shape`. Upstream marks this directory as unstable work in progress (`wizard` and `to-questionnaire` graduated into the stable suite).
-- `skills/misc/`: `git-guardrails-claude-code`, `migrate-to-shoehorn`, `scaffold-exercises`, `setup-pre-commit`. Upstream marks this directory as frozen reference material.
+- `skills/misc/`: `git-guardrails-claude-code`, `migrate-to-shoehorn`, `scaffold-exercises`, `setup-pre-commit`. Upstream describes these as tools it keeps but rarely uses and does not promote.
 
 ## Relationship To Existing Skills
 
@@ -576,7 +576,10 @@ or when the user asks to check `mattpocock/skills` for updates.
    - Update `references/upstream-manifest.json` and
      `references/integration-map.md`. A skill or file that upstream deleted or
      renamed goes under `retired` in the manifest, so `verify_suite.py` can
-     report copies left behind by older installs.
+     report copies left behind by older installs. When a reported name is the
+     user's own skill rather than the retired upstream copy, confirm that with
+     the user and rerun with `--keep <name>`; it is then listed as `KEEP`
+     instead of failing.
 
 5. Validate the suite and shared skill entrypoints:
 
@@ -633,7 +636,7 @@ The Engineering Methods suite adapts material from:
 
 - Project: `mattpocock/skills`
 - URL: `https://github.com/mattpocock/skills`
-- Baseline commit: `2ab958093e83e0ec752e6c1c5932da465bf23e0c`
+- Baseline commit: `5beb35b040e3de97e54fa9e386d7e42d15c295c2` (see `upstream-manifest.json`, which is authoritative)
 - Copyright: Copyright (c) 2026 Matt Pocock
 - License: MIT
 
@@ -738,8 +741,8 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/scripts/check_upstream.py" <<'AG
 Exit codes: 0 checked (current or update-available); 2 error (bad manifest,
 network, --source not a Git checkout); 4 --require-current and upstream moved;
 5 --source given and the manifest disagrees with upstream's skill folders at the
-baseline; 6 --source given but the clone lacks the baseline commit (a shallow
-clone), so the manifest could not be compared. 5 and 6 take precedence over 4.
+baseline; 6 --source given but the clone lacks the baseline commit (a shallow clone needs a
+full clone; a full but stale clone needs `git fetch`), so the manifest could not be compared. 5 and 6 take precedence over 4.
 """
 
 from __future__ import annotations
@@ -821,6 +824,7 @@ def source_report(source: Path, baseline: str, manifest: dict) -> dict:
         ).returncode
         == 0
     )
+    shallow = run_git(["rev-parse", "--is-shallow-repository"], cwd=source) == "true"
     changed: list[str] = []
     if baseline_present and head != baseline:
         output = run_git(
@@ -838,10 +842,11 @@ def source_report(source: Path, baseline: str, manifest: dict) -> dict:
         "path": str(source),
         "head": head,
         "baseline_present": baseline_present,
-        "changed_paths": changed,
+        "shallow": shallow,
+        "changed_paths": changed if baseline_present else None,
         "manifest_drift": manifest_drift(source, baseline, manifest)
         if baseline_present
-        else None,
+        else {"skipped": True, "reason": "shallow-clone" if shallow else "baseline-not-fetched"},
     }
 
 
@@ -851,7 +856,8 @@ def main() -> int:
         epilog=(
             "Exit codes: 0 checked; 2 error; 4 --require-current and upstream moved; "
             "5 manifest differs from upstream's skill folders at the baseline; "
-            "6 the --source clone lacks the baseline (use a full clone, no --depth). "
+            "6 the --source clone lacks the baseline (a shallow clone needs a full clone without --depth; "
+            "a full but stale clone needs `git fetch`). "
             "5 and 6 take precedence over 4. The manifest is compared at the baseline, "
             "so skills upstream added after it appear only as change=A lines."
         ),
@@ -901,15 +907,18 @@ def main() -> int:
             print(f"source_path={source['path']}")
             print(f"source_head={source['head']}")
             print(f"baseline_present={str(source['baseline_present']).lower()}")
-            print(f"changed_path_count={len(source['changed_paths'])}")
-            for change in source["changed_paths"]:
+            print(f"shallow={str(source['shallow']).lower()}")
+            changed = source["changed_paths"]
+            print(f"changed_path_count={'skipped' if changed is None else len(changed)}")
+            for change in changed or []:
                 print(f"change={change}")
             drift = source["manifest_drift"]
-            if drift is None:
-                print(
-                    f"manifest_drift=skipped baseline {baseline} is not in the clone; "
-                    "use a full clone without --depth"
-                )
+            if drift.get("skipped"):
+                print("manifest_drift=skipped")
+                print(f"manifest_drift_reason={drift['reason']}")
+                hint = ("clone again without --depth" if drift["reason"] == "shallow-clone"
+                        else "run `git fetch` in the clone; the baseline commit has not been fetched")
+                print(f"NOTE baseline {baseline} is not in the clone: {hint}", file=sys.stderr)
             else:
                 print(f"manifest_missing={len(drift['missing_from_manifest'])}")
                 for path in drift["missing_from_manifest"]:
@@ -920,7 +929,7 @@ def main() -> int:
 
     if report["source"] is not None:
         drift = report["source"]["manifest_drift"]
-        if drift is None:
+        if drift.get("skipped"):
             return 6
         if drift["missing_from_manifest"] or drift["not_in_upstream"]:
             return 5
@@ -984,6 +993,8 @@ def main() -> int:
     parser.add_argument("--codex-home", type=Path)
     parser.add_argument("--claude-home", type=Path)
     parser.add_argument("--gemini-config", type=Path)
+    parser.add_argument("--keep", action="append", default=[], metavar="NAME",
+                        help="a retired name that is confirmed to be the user's own skill; report it instead of failing")
     args = parser.parse_args()
 
     manifest_path = args.manifest.expanduser().resolve()
@@ -1047,12 +1058,15 @@ def main() -> int:
     # keeps retired skills, which can still trigger.
     for entry in manifest.get("retired", []):
         leftover = skills_root / entry["target"]
-        if leftover.exists():
+        if leftover.exists() and entry["target"] in args.keep:
+            print(f"KEEP {leftover}: confirmed as the user's own item; left in place")
+        elif leftover.exists():
             findings.append(
                 f"retired {entry.get('kind', 'item')} still installed: {leftover} "
                 f"({entry.get('reason', 'retired')}); check it is the retired "
                 "upstream copy and not the user's own item of the same name, then "
-                "move it to the trash (a folder only after the user confirms)"
+                "move it to the trash (a folder only after the user confirms); if it is "
+                f"the user's own, rerun with --keep {entry['target']}"
             )
 
     if args.check_entrypoints:
@@ -2587,7 +2601,7 @@ AGENT_LAZYPACK_PR_AGENTS_OPENAI_YAML_DEB9755D27
 # pr/references/CREDITS.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/pr/references/CREDITS.md")"
 cat > "{{SYNC_ROOT}}/skills/pr/references/CREDITS.md" <<'AGENT_LAZYPACK_PR_REFERENCES_CREDITS_MD_B52028C031'
-The diagram-first approach in `## Summary` is inspired by [Dex Horthy](https://github.com/dexhorthy)'s [`show-me`](https://github.com/ humanlayer/humanlayer) skill: lead with an ASCII or Mermaid visual of what changed before prose.
+The diagram-first approach in `## Summary` is inspired by [Dex Horthy](https://github.com/dexhorthy)'s [`show-me`](https://github.com/humanlayer/humanlayer) skill: lead with an ASCII or Mermaid visual of what changed before prose.
 AGENT_LAZYPACK_PR_REFERENCES_CREDITS_MD_B52028C031
 
 test -f "{{SYNC_ROOT}}/skills/pr/SKILL.md" && echo "pr installed for Codex, Claude, and AntiGravity"
@@ -2941,7 +2955,9 @@ log, `HANDOFF.md` and anything the user just flagged. Read transcripts in place
 and never move or edit them.
 
 - Claude adapter: `~/.claude/projects/<project folder>/*.jsonl`.
-- Codex adapter: `~/.codex/sessions/` and `~/.codex/archived_sessions/`.
+- Codex adapter: `~/.codex/sessions/` and `~/.codex/archived_sessions/`. Most
+  older sessions are compressed as `.jsonl.zst`; read them with
+  `zstd -dc <file> | head` (or into a scratch copy), never by decompressing in place.
 - AntiGravity adapter: `~/.gemini/antigravity/conversations/`; these may not be
   plain text.
 - Fallback: when a transcript cannot be read, say so and reconstruct the session
@@ -2953,8 +2969,10 @@ Check each area below and skip the ones where nothing went wrong.
 
 - **Navigation and context pointers**: Did the agent search blindly, open the
   wrong files, or take several hops to find something? Which pointer in
-  `AGENTS.md`, `GLOSSARY.md` or a skill would have sent it straight there? Use
-  when finding a piece of information took a long time.
+  `AGENTS.md`, `GLOSSARY.md` or a skill would have sent it straight there? Were
+  there hidden dependencies between files (change one, another must follow)
+  that nothing pointed out? Use when finding a piece of information took a
+  long time.
 - **Automated checks and guardrails**: Did a mistake survive until the user
   caught it? First read what the repo already runs (its lint/check/test scripts,
   pre-commit hooks, CI workflow). When the right check is already there but
@@ -2965,12 +2983,16 @@ Check each area below and skip the ones where nothing went wrong.
   mechanical one (a forbidden function, how imports are written, where a file
   may live, any fixed text pattern) gets a deterministic check in the repo's own linter, a hook or a CI
   job, whichever is cheapest there. Only judgement calls (consistency across
-  files, matching the surrounding style) belong in `CODING_STANDARDS.md`. Use
-  when the review step failed to catch a mistake.
+  files, matching the surrounding style) belong in `CODING_STANDARDS.md`. Also
+  ask whether an existing reviewer rule should be removed or made clearer
+  because it misfired or was ignored. Use when the review step failed to catch
+  a mistake.
 - **`AGENTS.md` (with `CLAUDE.md` as the thin `@AGENTS.md` adapter)**: What did
   every session need that was missing? What in it proved stale, duplicated the
-  code, or only matters to one workflow and should sit behind a pointer? Also
-  check the user's global rules file when it is large.
+  code, or only matters to one workflow and should sit behind a pointer? Which
+  instructions there are really coding standards or could become automated
+  checks, and should move out? Also check the user's global rules file when it
+  is large.
 - **Tool and command economy**: Were slow, noisy or repeated commands run where
   a package script, helper or narrower invocation would have given a tighter
   loop? Is some CLI or MCP tool unusually token-hungry?
@@ -4361,9 +4383,10 @@ confirm() {
 # quotes or a plain dotenv double-quoted value undone.
 _existing() {
   [[ -f "$ENV_FILE" ]] || return 1
-  local line value sq="'\\''"; line=$(grep -E "^${1}=" "$ENV_FILE" | tail -n1) || return 1
+  local line value sq="'\\''" q="'"; line=$(grep -E "^${1}=" "$ENV_FILE" | tail -n1) || return 1
   value="${line#*=}"
-  if [[ "$value" == \'*\' ]]; then value="${value:1:${#value}-2}"; value="${value//"$sq"/\'}"
+  # The replacement comes from a variable: bash 3.2 (macOS) keeps the backslash of a literal \'.
+  if [[ "$value" == \'*\' ]]; then value="${value:1:${#value}-2}"; value="${value//"$sq"/$q}"
   elif [[ "$value" == \"*\" ]]; then
     value="${value:1:${#value}-2}"
     [[ "$value" == *[\\\$\"]* ]] && return 1   # escapes, $ or ": can't decode safely; ask again
@@ -4371,16 +4394,35 @@ _existing() {
   printf '%s' "$value"
 }
 
+# _reserved_name NAME fails (with a warning) for names the wizard or the shell
+# already uses: setting them would move later files elsewhere or break the run.
+# A name already exported to child processes (GH_TOKEN, say) is allowed, with a
+# warning, because tools started afterwards will see the new value.
+_reserved_name() {
+  case "$1" in
+    SECRETS_DIR|ENV_FILE|TOTAL_STAGES|SKIPPED|WRITTEN_*|_STAGE_INDEX|BOLD|DIM|RESET|BLUE|GREEN|YELLOW|\
+    key|prompt|current|input|rc|source|name|value|file|backup|tmp|sq|q|s|e|p|\
+    PATH|HOME|IFS|PWD|OLDPWD|UID|EUID|PPID|SHELLOPTS|BASHOPTS|BASH_*|LINENO|RANDOM|SECONDS)
+      warn "$1 is a name the wizard or the shell already uses; pick another name"
+      return 0 ;;
+  esac
+  if [[ -n "$(export -p | grep -E "^declare -x $1(=|$)" || true)" ]]; then
+    warn "$1 is already exported to programs started from this shell; they will see the new value"
+  fi
+  return 1
+}
+
 # ask KEY "Prompt" reads a value into $KEY. Offers the existing .env value as
 # a default on re-runs (Enter keeps it). Visible input (non-secret), edited
 # with Readline. Fails at EOF with no input.
 ask() {
   local key="$1" prompt="$2" current input s=$'\001' e=$'\002' p rc=0
+  _reserved_name "$key" && return 1
   current=$(_existing "$key" || true)
   # Readline needs the colour codes wrapped in \001..\002 to place the cursor.
   p="  $s$BOLD$e$prompt$s$RESET$e "
   [[ -n "$current" ]] && p+="$s$DIM$e[Enter keeps current]$s$RESET$e "
-  read -e -r -p "$p" input || rc=1
+  IFS= read -e -r -p "$p" input || rc=1
   if (( rc )) && [[ -z "$input" ]]; then return 1; fi
   [[ -z "$input" && -n "$current" ]] && input="$current"
   printf -v "$key" '%s' "$input"
@@ -4405,6 +4447,7 @@ _existing_secret() {
 # names the file it came from, since another tool may have saved the same name.
 ask_secret() {
   local key="$1" prompt="$2" current input rc=0 source=""
+  _reserved_name "$key" && return 1
   if current=$(_existing_secret "$key"); then
     source=$(_secret_file "$key")
   elif current=$(_existing "$key"); then
@@ -4417,7 +4460,8 @@ ask_secret() {
   else
     printf '  %s%s%s ' "$BOLD" "$prompt" "$RESET"
   fi
-  read -rs input || rc=1
+  # IFS= keeps leading and trailing spaces, which some passwords contain.
+  IFS= read -rs input || rc=1
   printf '\n'
   if (( rc )) && [[ -z "$input" ]]; then return 1; fi
   [[ -z "$input" && -n "$current" ]] && input="$current"
@@ -4429,6 +4473,7 @@ ask_secret() {
 # a symlink and keeps an existing file's mode.
 write_env() {
   local key="$1" value="$2" tmp sq="'\\''"
+  _reserved_name "$key" && return 1
   [[ -e "$ENV_FILE" ]] || (umask 077 && : > "$ENV_FILE")
   tmp=$(mktemp)
   grep -vE "^${key}=" "$ENV_FILE" > "$tmp" || true
@@ -4448,20 +4493,18 @@ write_env() {
 # unchanged value is left alone, and a different value already saved there is
 # replaced only after a yes and only once a backup of it exists
 # (<name>.bak.<timestamp>.<random>, 0600). A failed backup stops the wizard.
+# Answering no keeps the saved value and puts it in $NAME, so a later
+# set_secret NAME "$NAME" sends the saved value, not the one just typed.
+# An unchanged value still gets its file mode tightened to 0600; an empty file
+# left by an older run is replaced without a backup. When ENV_FILE still holds
+# the same KEY, the wizard says so; it never edits that line itself.
 write_secret_file() {
   local name="$1" value="$2" file backup
   if ! file=$(_secret_file "$name"); then
     warn "not a valid secret name: '$name' (letters, digits and _, not starting with a digit)"
     return 1
   fi
-  case "$name" in
-    # The wizard's own settings and the shell's variables: setting them would
-    # move later secrets elsewhere or fail half-way.
-    SECRETS_DIR|ENV_FILE|TOTAL_STAGES|SKIPPED|WRITTEN_*|_STAGE_INDEX|BOLD|DIM|RESET|BLUE|GREEN|YELLOW|\
-    name|value|file|backup|PATH|HOME|IFS|PWD|OLDPWD|UID|EUID|PPID|SHELLOPTS|BASHOPTS|BASH_*|LINENO|RANDOM|SECONDS)
-      warn "$name is a name the wizard or the shell already uses; pick another secret name"
-      return 1 ;;
-  esac
+  _reserved_name "$name" && return 1
   if [[ -z "$value" ]]; then
     warn "no value for $name, so nothing was written"
     SKIPPED+=("secret $name (no value entered)")
@@ -4469,14 +4512,17 @@ write_secret_file() {
   fi
   (umask 077 && mkdir -p "$SECRETS_DIR") && chmod 700 "$SECRETS_DIR"
   if [[ -e "$file" && "$(cat "$file")" == "$value" ]]; then
+    chmod 600 "$file"
     printf -v "$name" '%s' "$value"
     printf '  %s✓ unchanged%s %s → %s\n' "$GREEN" "$RESET" "$name" "$file"
+    _env_still_holds "$name"
     return 0
   fi
-  if [[ -e "$file" ]]; then
+  if [[ -s "$file" ]]; then
     if ! confirm "$file already holds a different $name. Replace it? The old value is kept as a backup."; then
       printf -v "$name" '%s' "$(cat "$file")"
       warn "kept the saved $name"
+      _env_still_holds "$name"
       return 0
     fi
     # mktemp gives a new 0600 file every time, so two replacements in the same
@@ -4496,6 +4542,18 @@ write_secret_file() {
   printf -v "$name" '%s' "$value"
   WRITTEN_SECRET_FILE+=("$name")
   printf '  %s✓ stored%s %s → %s\n' "$GREEN" "$RESET" "$name" "$file"
+  _env_still_holds "$name"
+}
+
+# _env_still_holds NAME warns when ENV_FILE still has a NAME= line after the
+# secret moved to SECRETS_DIR, so the person can delete it there.
+_env_still_holds() {
+  if [[ -f "$ENV_FILE" ]] && grep -qE "^${1}=" "$ENV_FILE"; then
+    warn "$ENV_FILE still contains $1; delete that line now that the secret lives in $SECRETS_DIR"
+    local item="remove $1 from $ENV_FILE by hand" seen
+    for seen in "${SKIPPED[@]:-}"; do [[ "$seen" == "$item" ]] && return 0; done
+    SKIPPED+=("$item")
+  fi
 }
 
 # set_secret NAME VALUE sets a GitHub Actions repo secret via gh. Falls back

@@ -699,7 +699,6 @@ import os
 from pathlib import Path
 import shutil
 import sys
-import tempfile
 
 IMPORTS = [
     "docx",
@@ -755,7 +754,11 @@ def run_smoke_test(parent: Path) -> dict:
     import qrcode
 
     parent.mkdir(parents=True, exist_ok=True)
-    output = Path(tempfile.mkdtemp(prefix="smoke-", dir=parent))
+    # Reuse one folder: each run replaces the previous result instead of adding another smoke-* folder.
+    output = parent / "latest"
+    if output.is_dir() and (output / "result.json").is_file():
+        shutil.rmtree(output)
+    output.mkdir(exist_ok=True)
     marker = "Agent smoke test 4826"
     chart = output / "chart.png"
     figure, axes = pyplot.subplots()

@@ -360,7 +360,7 @@ upload package. The speaker's original human voice is retained.
 | voice-elevenlabs-anna | ElevenLabs Anna Su | not-needed | No female synthetic narration is required for this human-voice edit. | Never call ElevenLabs for male narration; confirm credits before any later large female batch. |
 | voice-edge-hsiaochen | Edge-TTS HsiaoChen | not-needed | No female synthetic fallback is required while the original speaker audio is usable. | Edge uploads text; use only after a female TTS need is approved and Anna Su is unavailable. |
 | voice-edge-yunjhe | Edge-TTS YunJhe | not-needed | No male synthetic narration is required while the original speaker audio is retained. | Edge uploads text; use only after male TTS is requested, then Apple neural Chenghan; the male route stops with an error instead of falling back to say. |
-| voice-macos-say | macOS say | not-needed | The current edit needs no synthetic pickup lines or privacy-only narration. | Keep it as the last female fallback after Apple neural Shufen; the male route never ends in say. |
+| voice-macos-say | macOS say | not-needed | The current edit needs no synthetic pickup lines or privacy-only narration. | Keep it as the local last resort: neural Shufen or Chenghan first, and `say` Meijia only to end the female route; the male route never ends in `say`. |
 | voice-voxcpm2 | VoxCPM2 voice cloning | excluded | The user did not request authorized cloning or voice design, and the human source audio is sufficient. | Do not load a cloning profile without explicit scope, consent, and authorized reference audio. |
 | voice-breezyvoice | media-asset-kit BreezyVoice line reading | excluded | The speaker's own recorded voice is the narration and no character dialogue is generated. | Use only for character lines with a rights-cleared reference voice; never substitute it for the speaker's real voice. |
 | stt-groq | Groq whisper-large-v3-turbo | selected | It is the approved first formal STT route and provides strong multilingual transcription with timestamps. | Upload only under the standing project approval; fall back immediately on key, quota, network, model, or upload failure. |
@@ -2221,6 +2221,7 @@ def process_srt(src: Path, dst: Path, vocab_path: Path | None = None,
     content = src.read_text(encoding="utf-8-sig")
     blocks = re.split(r"(\r?\n\r?\n)", content)  # 保留分隔符
     text_positions = []
+    trailing = []
     headers = []
     bodies = []
     identifiers = []
@@ -2231,6 +2232,7 @@ def process_srt(src: Path, dst: Path, vocab_path: Path | None = None,
         if len(lines) < 3:
             continue
         text_positions.append(block_index)
+        trailing.append(block[len(block.rstrip("\r\n")):])
         headers.append("\n".join(lines[:2]))
         bodies.append("\n".join(lines[2:]))
         identifiers.append(lines[0].strip())
@@ -2250,7 +2252,7 @@ def process_srt(src: Path, dst: Path, vocab_path: Path | None = None,
     n_replaced = sum(before != after for before, after in zip(original_bodies, updated_bodies))
     output = list(blocks)
     for index, block_position in enumerate(text_positions):
-        output[block_position] = headers[index] + "\n" + updated_bodies[index]
+        output[block_position] = headers[index] + "\n" + updated_bodies[index] + trailing[index]
 
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text("".join(output), encoding="utf-8")

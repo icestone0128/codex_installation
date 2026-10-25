@@ -52,6 +52,7 @@ skill 讀取的風格庫是使用者自備的外部資料，預設位置 `{{ASSI
 - `social-cards`（Item 14）：下游圖卡組版與 PNG 匯出。
 - `landing-page`（Item 15）：下游銷售頁組版，填 `[IMG-*]` 佔位符。
 - Python 3 與 PyYAML：`scripts/recommend_styles.py` 需要。
+- Pillow：`scripts/validate_infographic.py --plate` 檢查底圖尺寸、`scripts/add_style.py` 正規化預覽圖時需要；共用工具包 `python-tools-python`（Item 34）已內建，所以這兩支用它執行。
 
 三個下游 skill 都是選配，缺任何一個都不影響 brief 產出。
 
@@ -1195,7 +1196,7 @@ visual-prompt-kit  →  image-generator   生圖
    驗證完整來源記錄與有效 DNA。通過閘門後才執行單次正式生圖，沒有可轉交或封存的內容示意圖。
 6. **9:16 高密度知識圖卡**：內容覆蓋與逐字文字確認後，路徑 1／2／R 交出 1 張、路徑 3 交出 3 張
    同一份全文內容與 9:16 比例的示意，且只寫入 drafts。只有「內容覆蓋與逐字文字」、「風格與圖面示意」、
-   「完整 Prompt」皆為 `confirmed`，並通過 `scripts/validate_high_density_knowledge_card_plan.py` 與
+   「完整 Prompt」皆為 `confirmed`，並通過 `image-generator/scripts/validate_high_density_knowledge_card_plan.py` 與
    `scripts/validate_high_density_knowledge_card_approvals.py briefs/knowledge-card-approval-log.md` 後，
    才能正式生成。正式圖一律重生，並回傳 9:16 像素驗收。
 
@@ -3234,7 +3235,7 @@ Concept Card。
 
 依 `image-generator/references/high-density-knowledge-card.md` 建立 `briefs/knowledge-card-content.md`，完整映射
 故事或問題情境、原因／心理機制、核心框架／判斷法、行動方法、結論／核心金句五類內容與所有圖中文字。
-先執行 `scripts/validate_high_density_knowledge_card_plan.py briefs/knowledge-card-content.md`，再讓使用者確認。
+先執行 `image-generator/scripts/validate_high_density_knowledge_card_plan.py briefs/knowledge-card-content.md`，再讓使用者確認。
 確認後將 `briefs/knowledge-card-approval-log.md` 的「內容覆蓋與逐字文字」更新為 `confirmed`。
 
 ### Phase 2｜風格與圖面示意確認
@@ -3259,8 +3260,8 @@ Concept Card。
 使用者確認後將「完整 Prompt」改為 `confirmed`，並執行：
 
 ```text
-scripts/validate_high_density_knowledge_card_plan.py briefs/knowledge-card-content.md
-scripts/validate_high_density_knowledge_card_approvals.py briefs/knowledge-card-approval-log.md
+python3 "{{SYNC_ROOT}}/skills/image-generator/scripts/validate_high_density_knowledge_card_plan.py" briefs/knowledge-card-content.md
+python3 "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_high_density_knowledge_card_approvals.py" briefs/knowledge-card-approval-log.md
 ```
 
 兩者皆為 `PASS` 後才交棒正式生圖。正式圖必須重新生成，不可直接使用示意；驗收後，除非使用者要求

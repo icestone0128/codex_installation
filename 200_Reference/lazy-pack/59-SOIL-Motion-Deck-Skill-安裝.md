@@ -219,7 +219,7 @@ macOS 的 LibreOffice 可能未讀到桌面繁中字型；縮圖腳本會在已�
 - Fallback：某 Agent 沒有對等原生功能時，優先使用共用 CLI 與腳本，再用該 Agent 的 MCP／plugin；仍不可用時記錄需要使用者完成的手動步驟。
 - 驗證：三條路徑都交付同一組 PPTX、MP4、來源檔與檢查結果；不得因 Agent 不同而略過影片工具評估、語音路由或防覆寫檢查。
 
-維護時可離線執行 `python3 -m unittest discover -s <skill>/tests -v` 與 `node <skill>/tests/test_helpers.js`，驗證 HTML 註解／script、模式前檢、轉場範圍、對比與字型拒絕。合成媒體測試仍需另外驗 H.264／無音軌、封面與 PPTX 內嵌雜湊、實際中文字形；這些不代表 PowerPoint 點播或真實 HyperFrames render 已通過。
+維護時可離線執行 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s <skill>/tests -v`（避免把 `__pycache__` 寫進 skill 資料夾）與 `node <skill>/tests/test_helpers.js`，驗證 HTML 註解／script、模式前檢、轉場範圍、對比與字型拒絕。合成媒體測試仍需另外驗 H.264／無音軌、封面與 PPTX 內嵌雜湊、實際中文字形；這些不代表 PowerPoint 點播或真實 HyperFrames render 已通過。
 
 ## 參考
 
@@ -360,8 +360,18 @@ def main() -> int:
                      if (output / f"{name}.{suffix}").exists()]
         if conflicts:
             raise FileExistsError("輸出已存在，為避免覆寫而停止：\n" + "\n".join(map(str, conflicts)))
-        output.mkdir(parents=True, exist_ok=True)
         known = {frame for frame, _, _ in scenes}
+        # Check every frame name and poster value before encoding, so a typo never leaves half the clips behind.
+        for name, frame, poster in mappings:
+            if frame not in known:
+                raise ValueError(f"影片格 {frame} 不存在；可用格：{', '.join(sorted(known))}")
+            isolated_span(scenes, frame)
+            if poster not in ("last", "first"):
+                try:
+                    float(poster)
+                except ValueError:
+                    raise ValueError(f"{name} 的封面位置要是 last、first 或秒數：{poster}") from None
+        output.mkdir(parents=True, exist_ok=True)
         print(f"{'檔名':<10}{'影片格':<22}{'起始':>8}{'結束':>8}{'秒數':>8}  封面")
         for name, frame, poster in mappings:
             if frame not in known:
@@ -511,8 +521,9 @@ class CompositionHTML(HTMLParser):
         super().__init__(convert_charrefs=False)
         self.page = page
         self.line_offsets = [0]
-        for line in page.splitlines(keepends=True):
-            self.line_offsets.append(self.line_offsets[-1] + len(line))
+        # HTMLParser counts lines by "\n" only; str.splitlines would also break on U+2028 and shift every offset.
+        for line in page.split("\n"):
+            self.line_offsets.append(self.line_offsets[-1] + len(line) + 1)
         self.stack = []
         self.removals = []
         self.preserved = []
@@ -833,6 +844,8 @@ function createMotionDeck(pptx, options = {}) {
     const height = width * 9 / 16;
     const movie = path.join(mediaDirectory, name + ".mp4");
     const poster = path.join(mediaDirectory, name + ".png");
+    // The caption sits on the slide itself, so its colour must read on that slide's background.
+    const slideBackground = normalizedColor((slide.background && slide.background.color) || colors.light);
     slide.addShape(pptx.ShapeType.rect, {
       x: x - 0.06, y: y - 0.06, w: width + 0.12, h: height + 0.12,
       fill: { color: colors.dark }, line: { color: colors.dark },
@@ -850,7 +863,8 @@ function createMotionDeck(pptx, options = {}) {
     }
     slide.addText("▶ 點一下播放（靜音，教師講解）", {
       x, y: y + height + 0.12, w: width, h: 0.35,
-      fontFace: fonts.body, fontSize: 13, color: colors.muted,
+      fontFace: fonts.body, fontSize: 13,
+      color: readableText(colors.muted, slideBackground, slideBackground === colors.dark ? colors.onDark : colors.text),
     });
     return { x, y, width, height };
   }
