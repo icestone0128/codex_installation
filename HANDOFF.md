@@ -11,7 +11,7 @@
 - `code-animation-video` 0.4.2（全新 Agent 做出 51 秒片 PASS）；`h3_runner.py` 還沒在真的 ComfyUI＋NVIDIA 上生成過。
 - YouTube 字幕：共用 runtime 只有 Node，抓字幕腳本會自動用同一個直譯器並加 `--js-runtimes node`；macOS 內建 `/usr/bin/python3` 帶舊版 yt_dlp（2025.10.14），不要用它跑。
 - 2026-10-24 09:52 AntiGravity 依 Arry 指示把 `100_Todo/drafts/` 與當時的 `codex_symlink/backups/` 移到垃圾桶；之後當天整合與修正的備份都在 `codex_symlink/backups/`（`*.bak.20261024-*`）。
-- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。commit 前機密掃描 hook（`project-init-sync/scripts/commit_secret_scan.py`，pre-commit／pre-merge-commit／commit-msg）已裝在本 repo；私有字樣清單在 `codex_symlink/workflows/commit-scan-patterns.txt`，新電腦 Drive 同步後自動生效，但每個 clone 要各跑一次 `install`。掃描器的已知限制：完全不含數字的隨機 key（約 0.15%）會被當成程式變數放行；含 `+/` 的 AWS 風格 secret 約 0.6% 因值裡剛好像路徑而漏擋；名稱不在 `=` 左邊的寫法（例如 `auth=("admin", "…")`、PowerShell `ConvertTo-SecureString`）、fish `set -x`、`.ppk` 與部分廠商前綴（`shpat_`、`dop_v1_`、`xai-`）尚未涵蓋。這台已裝 Homebrew bash 5.3（`bash` 預設改用它，`/bin/bash` 仍是 3.2），wizard、每週更新與掃描器測試在兩個版本都通過。`git commit --no-verify`／`-n` 已列入共用防護清單（2026-10-25）：Claude 任何位置都擋，Codex 只擋旗標在開頭的寫法。外部教材的 `live/`、`appendix/` 已於 2026-10-24 整份比對完（9 份整合進 Items 09／10／11／12／16，14 份略過，判定在私有登錄表），整份比對旗標已清除，之後週三只看 diff。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
+- 上游自動追蹤：個人專用 skill `upstream-refresh` ＋私有清單 `codex_symlink/knowledge/upstream-watch.json`；Claude 排程週一 6:00（mathruffian-dot 已對應 repo）、週三 6:00（外部教材）、週五 6:00（Engineering Methods 上游）。commit 前機密掃描 hook（`project-init-sync/scripts/commit_secret_scan.py`，pre-commit／pre-merge-commit／commit-msg）已裝在本 repo；私有字樣清單在 `codex_symlink/workflows/commit-scan-patterns.txt`，新電腦 Drive 同步後自動生效，但每個 clone 要各跑一次 `install`。掃描器的已知限制：完全不含數字的隨機 key（約 0.15%）會被當成程式變數放行；含 `+/` 的 AWS 風格 secret 約 0.6% 因值裡剛好像路徑而漏擋；名稱不在 `=` 左邊的寫法（例如 `auth=("admin", "…")`、PowerShell `ConvertTo-SecureString`）、fish `set -x`、`.ppk` 與部分廠商前綴（`shpat_`、`dop_v1_`、`xai-`）尚未涵蓋；用空白分隔的指派（`setx`、`aws configure set`）、全小寫連寫名稱（`dbpass`）與非英文名稱也還不擋。這台已裝 Homebrew bash 5.3（`bash` 預設改用它，`/bin/bash` 仍是 3.2），wizard、每週更新與掃描器測試在兩個版本都通過。`git commit --no-verify`／`-n` 已列入共用防護清單（2026-10-25）：Claude 任何位置都擋，Codex 只擋旗標在開頭的寫法。外部教材的 `live/`、`appendix/` 已於 2026-10-24 整份比對完（9 份整合進 Items 09／10／11／12／16，14 份略過，判定在私有登錄表），整份比對旗標已清除，之後週三只看 diff。整合後必經全新 Agent 唯讀驗收才提交；新 skill、規則檔與權限變更只寫成提案進〈Next action〉。
 - 其他工具：Notion `ntn` 讀取可用（Agent 要加 `< /dev/null`）、Codex `cloudflare-api` MCP 已登入、每週日 06:00 自動更新（dry-run 也會跑 `brew update`、CHECKS 與 `claude mcp list`）；`python3` 是 Homebrew 3.15。
 
 ## Next action
@@ -53,8 +53,8 @@
 
 ## Last verified
 
+2026-10-25 12:05 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第六輪：修掉第五輪複驗的 3 條中等（沒引號的 8–11 字密碼與連線字串、camelCase／多段後綴名稱、MySQL 8 等 SQL 寫法）與 key 類誤擋（commit id、雜湊、UUID、檔名、i18n key、CI 快取 key）；回歸測試 227／227（bash 3.2／5.3、Python 3.15／3.9），全量 0 誤擋；這輪修正只做本機實測。
+
 2026-10-25 11:20 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第五輪：修掉全新 Agent 複驗找到的 4 條中等（camelCase `Pass`／`Pwd`、帶數字的人設密碼、SQL 密碼、`/` 開頭的值）與測試腳本相對路徑問題，另補長行無分隔、`\u0022`、`_KEY` 後綴、網址使用者名稱 token、非本機主機判斷與 3 條誤擋；回歸測試 202／202（bash 3.2／5.3、Python 3.15／3.9），全量 0 誤擋；這輪修正只做本機實測。
 
 2026-10-25 09:55 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器補齊跳脫引號、備援值、`#define`、XML、Dockerfile、多行參數、YAML 區塊、無 BOM UTF-16、長行分段與誤擋排除，改用批次讀取（105 檔 12 秒、1364 檔 23 秒）；回歸測試 185／185（Python 3.15、3.9；bash 3.2、5.3），repo 與 skills 全量 0 誤擋。安裝 Homebrew bash 5.3 補測 wizard 8／8；殘留的 `__pycache__` 已移到垃圾桶。
-
-2026-10-25 09:20 CST，Claude，device=Arrys-MacBook-Air.local；HANDOFF 所列低嚴重度待修全部處理（Items 09／10／12／19／21／26～31／34／40／43／50／51／53／58／59），全新 Agent 驗收中等以上 0；機密掃描器再經三輪全新 Agent 複驗，最後一輪的 1 高 1 中修正後只做本機實測（139／139、Python 3.15 與 3.9）。
