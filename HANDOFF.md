@@ -2,16 +2,16 @@
 
 ## Current state
 
-- Repo：main，GitHub Private；2026-10-25 Claude 的 9 筆 commit 已在 origin/main（最新 e2ada7b）。本輪由 Codex 補齊收工紀錄，沒有重做 Claude 的實作。GitHub Pages 未啟用；本 repo 無 Firebase Hosting 設定或 Netlify 連結；Dependabot alerts 已於 2026-10-24 開啟。
-- 全域 skills：102 個，Codex 可見 97 項，description 最長 90 字元、無解析錯誤或截斷；三 Agent 原生入口均指向共享主版本。Engineering Methods 套件 27 個；個人專用 upstream-refresh 不進 LazyPack。
-- LazyPack 59 項；本輪重跑得 52 組技能內嵌一致、12 組知識內嵌一致、0 version pin；Obsidian 懶人包與助手過濾鏡像均以 diff -qr 複驗一致。
-- 2026-10-25 已清空先前低嚴重度待修，補上 npm view --json 陣列輸出說明、wizard 的 bash 3.2／5.3 補測、影片與簡報等既有技能修正。逐輪內容與證據保留在 Obsidian 工作紀錄。
-- 機密掃描器完成第八輪；Claude 記錄回歸 317／317（bash 3.2／5.3、Python 3.15／3.9），全量 0 新增誤擋；最後一輪修正只做本機實測，尚未由全新 Agent 獨立複驗。本輪 Codex 只驗證同步與紀錄，未重跑該回歸。16 個 repo 的 hook 共用同一支掃描器；每個新 clone 仍須各跑 install，私有記憶 repo 刻意不裝。
-- 掃描器已知限制：完全不含數字的隨機 key 可能被當成程式變數放行；不加引號、只有字母的短密碼不擋；password（非 passphrase）值含空白且全是單字時可能放行。三 Agent 已禁止略過 commit hook；Claude 任意位置都擋，Codex 只擋旗標在開頭的寫法，AntiGravity 靠共用規則。
-- 聲音生成依 knowledge/聲音生成路由.md；一般 TTS 使用 voice-reply。這台 Mac 已移除 BreezyVoice／VoxCPM2，克隆只剩 Breeze Blue 雲端，失敗就停；機密文字不能用雲端克隆。Drama 3 雲端暫停（不儲值），本機伺服器僅假伺服器驗證；日後接續看 Item 37，舊草稿已移到垃圾桶。
-- code-animation-video 0.4.2 曾由全新 Agent 做出 51 秒影片；h3_runner.py 尚未在真實 ComfyUI＋NVIDIA 生成。YouTube 字幕沿用共用 runtime 與 Node，不用 macOS 內建 Python 所帶的舊 yt_dlp。
-- 上游追蹤：週一／三／五早上 06:00 的 Claude 排程分別處理 mathruffian、外部教材與 Engineering Methods；私有清單與來源登錄在共享 knowledge。2026-10-24 已完成首次 mathruffian 執行及外部教材整份比對，後續只看 diff。每週日工具更新入口維持既有腳本；Homebrew bash 為預設，系統 /bin/bash 仍是 3.2。
-- 收工健康檢查：chezmoi bootstrap 正常、source clean，未執行 add 或 update；三 Agent 必要 MCP 無缺漏、Codex 無重複 plugin 或規則 override。啟用 MCP 11 個（超過建議 10 個）；Firebase MCP 作用中專案是另一專案，操作本 repo 時須明確指定 codex-4e80b（CLI 已確認 ACTIVE）。
+- Repo：main，GitHub Private；本輪 doc-to-md OCR、LazyPack Item 18、安裝指引及驗收紀錄納入本次收工提交。推送後的遠端 hash 與工作目錄狀態記錄於 Obsidian 駕駛艙。Pages 未啟用，本 repo 無 Firebase Hosting 設定或 Netlify 連結。
+- doc-to-md 1.7.0：同一入口支援文字／選用本機 OCR／VLM、逐頁混合 PDF 分流、原文與註記分離、看圖校對紀錄及安全打包；主安裝指令已明列 --with-ocr。Item 18 完整內嵌 22 檔，含 8 支功能 Python、2 支測試、2 份依賴、兩平台安裝器與說明。
+- 驗收：18 項回歸、繁中校準及混合 4 頁獨立 Agent 驗收通過；從 Item 18 重建的新 package／新 venv／新模型快取也通過 18 項測試，同一 4 頁樣本原始辨識結果與本機逐字相同。不是原樣執行兩平台 OS installer 的驗收；Windows 尚未實機驗證。
+- OCR 邊界：稀疏數字誤判空白已修復，孤立數字仍可能辨識不到，會進需看圖關卡。手寫、直排、公式、複雜表格／多欄仍須看圖；不同 AI 或未來套件版本不保證逐字同結果。原始素材、頁圖和模型不進 Git。
+- 全域 skills 102 個、Codex 可見 97 項；描述無解析錯誤或截斷。Engineering Methods 27 個，個人專用 upstream-refresh 不進 LazyPack。三 Agent 原生入口均指向共享主版本。
+- LazyPack 59 項；本輪 Item 18 的 22 檔一致、知識公開內嵌 12 組一致、0 version pin；懶人包與助手過濾鏡像已 diff 複驗。先前全量乾跑因 Drive 讀取延遲中止，本次收工重新執行，最終結果見駕駛艙。
+- 機密掃描器完成第八輪；Claude 10-25 記錄 317／317 回歸與全量 0 新增誤擋，本次沒有重跑這套回歸。16 個 repo 的 hook 共用掃描器；新 clone 須各跑 install，私有記憶 repo 刻意不裝。已知限制：純字母隨機 key、未引號短密碼、全單字且含空白的 password 可能漏擋；禁止略過 hook。
+- 聲音依共享路由；本機已移除 BreezyVoice／VoxCPM2，克隆只剩 Breeze Blue 雲端，機密文字不能用；Drama 3 雲端暫停不儲值。code-animation-video 0.4.2 曾有 51 秒獨立範例，真實 NVIDIA／ComfyUI H3 仍待設備；YouTube 字幕沿用共用 runtime 與 Node。
+- 上游週一／三／五 06:00 的 Claude 排程與每週日工具更新維持原設定；首次來源比對已於 10-24 完成。Homebrew bash 是預設，系統 /bin/bash 仍為 3.2。此次復盤依 Arry 選擇只留專案紀錄，不新增跨專案記憶。
+- 同步健康：chezmoi bootstrap 與 Python bridge 正常、source clean，沒有 add／update；必要 MCP 無缺漏、Codex 無重複 plugin 或 override。啟用 MCP 13 個（超過建議 10 個）；Firebase MCP 作用中專案與本 repo 不同，操作須明確指定 codex-4e80b。
 
 ## Next action
 
@@ -49,8 +49,8 @@ Colab 測試仍等每月免費單元；其餘紀錄與同步無技術阻塞。Fi
 
 ## Last verified
 
+2026-10-29 00:26 UTC+08:00，Codex，device=Arrys-MacBook-Air.local；依 Arry 指示 commit／push 並收工。重新核對 Private repo、既有 main／origin、Item 18 內嵌、知識內嵌與版本鎖定；補入乾淨環境可攜化驗證與主安裝指引。提交前機密／50 MB 檢查、推送 hash 與最終同步狀態由本次收工程序完成，證據記於駕駛艙；Windows／原樣 OS installer 的實機限制保留。
+
+2026-10-29 00:03 UTC+08:00，Codex，device=Arrys-MacBook-Air.local；完成已核准的 doc-to-md OCR 整合，本機依賴與模型暖機／離線測試通過；18 項回歸與新 Agent 混合 PDF 驗收通過。Item 18 內嵌 22 檔一致，0 version pin，相關鏡像 diff 複驗；Git 尚未提交。全量技能乾跑因其他技能 Drive 讀檔延遲中止；本次只確認 Item 18 的 22 檔一致，不宣稱全樹全綠。
+
 2026-10-25 15:50 UTC+08:00，Codex，device=Arrys-MacBook-Air.local；依 Arry 指示代 Claude 補收工：核對今日 9 筆 commit 與遠端、更新交接／駕駛艙／Skills 索引；重跑技能與知識內嵌、版本鎖定、鏡像、skill 預算與 chezmoi checkpoint。未重跑機密掃描器 317 項回歸，亦未新增獨立驗收結論。
-
-2026-10-25 15:30 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第八輪：修掉第六、七輪複驗的 8 條中等（`bypass` 等一般單字、說明表格、npm `_auth`、陣列、介面文字誤擋；Cookie 字典、全形冒號、nodemailer `pass` 漏擋）與低度項目，readmoo 的 `pagination_key` 不再誤擋；回歸 317／317（bash 3.2／5.3、Python 3.15／3.9），repo、skills、標準函式庫全量 0 新增誤擋；這輪修正只做本機實測。
-
-2026-10-25 12:55 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第七輪：補空白分隔設定（setx、setenv、fish、launchctl、aws configure、gh secret）、Makefile `?=`、R `<-`、陣列、三引號、HCL heredoc、Markdown 表格、全小寫與非英文密碼名稱、auth tuple、PowerShell、meta、Cookie、npm `_auth`、Shopify／DigitalOcean／xAI／Stripe test／PuTTY；回歸 267／267（bash 3.2／5.3、Python 3.15／3.9），全量 0 誤擋。hook 裝到 15 個專案 repo。

@@ -58,6 +58,10 @@ __pycache__/
 .venv/
 venv/
 
+# Regenerable OCR integration PDFs, page images and runtime evidence (kept on Drive)
+100_Todo/projects/doc-to-md/ocr-integration-validation/fixtures/
+100_Todo/projects/doc-to-md/ocr-integration-validation/runs/
+
 # Arry assistant private data lives in codex_symlink; do not recreate a repo copy
 Arry 助手/
 

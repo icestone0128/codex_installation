@@ -1,7 +1,7 @@
 # 18-Document-to-Markdown-Skill-安裝
 
-> 版本：2026-08-01 三 Agent 共用版
-> 用途：把 doc-to-md 文件轉 Markdown 流程安裝成 Codex、Claude、AntiGravity 共用全域 Skill，用於 PDF、EPUB、TXT、掃描 PDF、圖片型 PDF、圖表、截圖與圖片資料夾轉換；支援自動 Doc/VLM 分流、PDF 單一 page-adjacent 圖文 Markdown、manifest、完成度驗證與安全打包。
+> 版本：2026-10-28 三 Agent 共用版
+> 用途：把 doc-to-md 文件轉 Markdown 流程安裝成 Codex、Claude、AntiGravity 共用全域 Skill，用於 PDF、EPUB、TXT、掃描 PDF、圖片型 PDF、圖表、截圖與圖片資料夾轉換；支援自動 Doc/OCR/VLM 分流、逐頁校對與原文保護、PDF 單一 page-adjacent 圖文 Markdown、manifest、完成度驗證與安全打包。
 > 成品：下載者可直接使用本文文末「內建 Skill 完整安裝內容」建立 `{{SYNC_ROOT}}/skills/doc-to-md/`，不需要額外的 `skills/` 子目錄。
 
 ## 來源與歷史紀錄
@@ -57,27 +57,30 @@ doc-to-md "input.pdf" -o "output/" --output-mode combined
 
 ### Mac / Linux：固定本機轉換器安裝
 
-若固定轉換器不存在，才執行安裝：
+第一次安裝，或要替既有轉換器補上本機 OCR，請執行：
 
 ```bash
-bash "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh"
+bash "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh" --with-ocr
 ```
 
 這個安裝程式會自動：
 
-- 尋找 Python 3.8 以上版本，優先使用 Python 3.13 到 3.9，再退到 `python3`。
-- 若找不到 Python 3.8+，提示到 python.org 安裝 Python 3.12 或更新版本。
+- 使用 Python 3.10 以上版本；優先選 uv 管理的 Python 3.12 相容系列，再尋找系統可用的 Python。
+- 若找不到相容 Python，提示安裝 uv 或支援的 Python；不使用 macOS 內建的舊 Python。
 - 建立固定的 `{{CODEX_HOME}}/doc-to-md/venv/`。
 - 用 pip 安裝 `PyMuPDF`、`ebooklib`、`beautifulsoup4`、`chardet`、`opencc-python-reimplemented`、`lxml`、`Pillow`。
 - 複製 `doc_md_router.py`、`doc_to_md.py`、`combined_kb.py`、`vlm_prep.py`、`validate_kb.py`、`package_kb.py` 與 `requirements.txt` 到 `{{CODEX_HOME}}/doc-to-md/`。
+- 複製 OCR 轉換／校對腳本與 `requirements-ocr.txt`；`--with-ocr` 會安裝 RapidOCR／ONNX Runtime 並暖機下載公開模型。
 - 建立 router、text、VLM、validator 與 packager 啟動器；router 呼叫內層 `doc-to-md-text`，避免遞迴呼叫自己。
+
+只需要文字擷取與 VLM 時，可省略 `--with-ocr`；要具備本版完整 OCR 能力則必須保留。Python 套件與模型由安裝器下載，不把 venv 或模型權重內嵌到 Markdown。
 
 ### Windows：安裝 Python 轉換器
 
-在檔案總管中雙擊：
+在命令提示字元執行（保留 `--with-ocr` 才會安裝 OCR）：
 
 ```text
-{{CODEX_HOME}}\skills\doc-to-md\scripts\install.bat
+"{{SYNC_ROOT}}\skills\doc-to-md\scripts\install.bat" --with-ocr
 ```
 
 Windows 若跳出 SmartScreen，選「其他資訊」再選「仍要執行」。若找不到 Python，請到 python.org 安裝 Python 3.12 或更新版本，且安裝時務必勾選 `Add Python to PATH`，安裝完關閉命令提示字元或 PowerShell 後重開。
@@ -133,7 +136,7 @@ test -f "{{SYNC_ROOT}}/skills/doc-to-md/references/full-usage.md" && echo "full 
 1. 確認來源格式是 PDF、EPUB、TXT、圖片檔或圖片資料夾。
 2. 優先使用 `scripts/doc_md_router.py` 做自動路由。
 3. EPUB/TXT 或純文字 PDF：使用 `doc_to_md.py` 轉出文字 Markdown。
-4. 掃描 PDF、圖片型 PDF、圖片檔或圖片資料夾：使用 `vlm_prep.py` 產出 VLM 待解讀 Markdown 與 assets。
+4. 掃描或混合 PDF：有選用 OCR 時先本機辨識並保留原生文字頁；缺 OCR 時沿用 VLM。圖片與圖片資料夾維持 `vlm_prep.py`。
 5. 文字 PDF 但含嵌入圖表、向量圖表頁或 Exhibit/Figure caption：先跑 `doc_to_md.py`，再跑 `vlm_prep.py --mode figures`。
 6. 使用者要單一 PDF 圖文檔時，加 `--output-mode combined`；這是 page-adjacent，不宣稱依 PDF 座標精準定位。
 7. 轉出後補 YAML frontmatter、章節摘要 callout、關鍵字、圖像解讀與 Obsidian-friendly 結構。
@@ -159,7 +162,7 @@ Codex 的文件 / PDF 系統能力可用於解析或視覺 QA；`doc-to-md` 是�
 
 ### 4. 掃描版 PDF 不再只提示 OCR
 
-如果 PDF 沒有文字層，`doc_to_md.py` 無法直接抽取內容；但本版 `doc_md_router.py` 會自動改跑 `vlm_prep.py --mode pages`，把每頁渲染成圖片，再由助手視覺能力謄寫與解讀。OCR 仍可作為替代方案，但不是唯一流程。
+本版 `doc_md_router.py` 逐頁判斷掃描內容。有選用 RapidOCR 依賴時，先產生本機 OCR 草稿和可疑頁紀錄；沒有 OCR 時保留 VLM。機器未發現疑點不代表內容一定正確，仍須依校對流程驗收。
 
 ### 5. 舊來源文件殘留單一工具路徑
 
@@ -183,6 +186,28 @@ Codex 的文件 / PDF 系統能力可用於解析或視覺 QA；`doc-to-md` 是�
 - [ ] `{{CODEX_HOME}}/doc-to-md/venv/bin/python3 -m unittest discover -s "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests" -v` 通過。
 - [ ] Codex、Claude、AntiGravity 重載後，都可用「doc-to-md」、「PDF 轉 Markdown」、「掃描 PDF 轉 Markdown」、「VLM to MD」或「圖表解讀」觸發。
 
+## 本機 OCR 擴充與校對
+
+沿用本項完整內嵌安裝與同一個 `doc-to-md` skill。選用依賴以安裝當下最新相容套件為準，不另建 OCR skill、Agent 專屬 runtime 或桌面安裝器。
+
+```bash
+# Mac／Linux，首次需要網路下載依賴與公開模型；文件不會上傳給 OCR 服務
+bash "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh" --with-ocr
+# Windows：在命令提示字元執行同目錄的 install.bat --with-ocr
+
+doc-to-md "scan.pdf" -o "100_Todo/projects/doc-to-md/scan/"
+doc-to-md "mixed.pdf" -o "<out>" --output-mode combined
+doc-to-md "scan.pdf" -o "<out>" --ocr force --pages 1-5
+doc-to-md "scan.pdf" -o "<out>" --ocr off
+```
+
+- 每次 OCR 建立獨立執行目錄，不覆寫既有校對成果；保留原始文字、頁圖、manifest 和確認紀錄。
+- 註記與正文分開。可疑頁先看圖再改字；原先鎖定頁發現錯誤時，先以 `ocr_review.py reopen` 留下看圖依據。
+- 校對後逐頁 `approve`、整份 `finish`，再執行既有 validator 與 packager；缺頁、重複頁碼、來源毀損及轉換錯誤均不放行。
+- 單一知識庫輸出仍是頁面相鄰，不宣稱依座標重建版面。表格、公式、手寫及複雜多欄需要助手或人工看圖。
+- 完整指令、三 Agent adapter、模型快取與資料處理界線見內嵌 `references/ocr-workflow.md`。
+- 新增檔案：`scripts/ocr_to_md.py`、`scripts/ocr_review.py`、`scripts/requirements-ocr.txt`、`scripts/tests/test_ocr_workflow.py`、`references/ocr-workflow.md`。已更新 router、combined、驗證／打包、Mac／Windows 安裝器與使用說明。
+
 <!-- BEGIN EMBEDDED_SKILLS -->
 
 ## 內建 Skill 完整安裝內容
@@ -201,7 +226,10 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKILL_MD_0E95F5A366'
 ---
 name: doc-to-md
-description: "要把 PDF、EPUB、Word／PowerPoint／Excel、掃描檔、截圖或圖片資料夾轉成乾淨 Markdown 時使用。"
+description: "要把 PDF、EPUB、Office、掃描檔、截圖或圖片轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
+metadata:
+  version: "1.7.0"
+  last-updated: "2026-10-28"
 ---
 
 # doc-to-md Skill
@@ -213,7 +241,9 @@ formats.
 
 **Routing model:**
 - `doc_to_md.py` handles text-first PDFs, EPUB, and TXT.
-- `vlm_prep.py` handles scanned PDFs, screenshots/photos, and visual content
+- `ocr_to_md.py` handles scanned/mixed PDFs with optional local RapidOCR;
+  `ocr_review.py` protects original text and verifies page-level review.
+- `vlm_prep.py` handles the scanned-PDF fallback, screenshots/photos, and visual content
   such as charts, tables, framework diagrams, vector exhibits, and image-only
   pages.
 - `doc_md_router.py` is the default entrypoint. It inspects the input and calls
@@ -269,7 +299,7 @@ anydoc deck.pptx -o deck.md       # write to a file
 |-------|-------|-----|
 | `.docx` `.pptx` `.xlsx` `.odt` `.ods` `.odp` `.rtf` `.csv` | `anydoc` | Native parsers; local, free, sub-second |
 | `.pdf` with a text layer | `anydoc` or `doc_md_router.py` | Router wins when visual signals matter |
-| `.pdf` scanned or photographed | `doc_md_router.py --visual force` | **`anydoc` has no OCR and will fail** |
+| `.pdf` scanned, photographed or mixed | `doc_md_router.py` | Local OCR when installed; VLM fallback otherwise |
 | Images, screenshots, image folders | `vlm_prep.py` | Unchanged |
 
 Rules:
@@ -277,8 +307,8 @@ Rules:
 - `anydoc` runs entirely on this machine and uploads nothing. Contracts,
   quotations and anything holding personal data must take this route, never a
   cloud parser.
-- No OCR. When `anydoc` returns empty or errors on a PDF, the file has no text
-  layer — fall back to the VLM route rather than retrying.
+- No OCR in `anydoc`. Empty PDF output may need the shared OCR/VLM router;
+  an error alone does not prove that a PDF lacks a text layer.
 - Verify the version before quoting behaviour: `anydoc --version`. Upstream is
   `firecrawl/anydoc` (MIT); install and update through npm only.
 - Output is plain Markdown with tables preserved. Feed it into Step 3 summaries
@@ -293,7 +323,8 @@ Rules:
 Use `scripts/doc_md_router.py` first for normal user requests. It decides:
 
 - EPUB/TXT: run `doc_to_md.py` only.
-- PDF with low text density: run `vlm_prep.py --mode pages`.
+- PDF with scanned pages: use local OCR when available, retaining native text
+  on other pages; otherwise use the existing VLM route.
 - Text PDF with charts/images/vector exhibits: run `doc_to_md.py`, then
   `vlm_prep.py --mode figures`.
 - Text PDF without visual signals: run `doc_to_md.py` only.
@@ -371,12 +402,18 @@ copy all Python scripts, and create command-line launchers.
 
 ## Step 2 — Interpret the Routing Result
 
+For local OCR, `[ROUTE] Local OCR selected` prints the candidate page numbers.
+Each `[OCR]` line records the page, method, and review status. Read
+`references/ocr-workflow.md` before editing an OCR draft: this output has
+protected body ranges and a separate review ledger. It must not be edited
+using the VLM placeholder workflow below.
+
 The router prints `[ROUTE]` lines before running scripts. Use them to explain
 what happened:
 
 | Signal | Meaning | Route |
 |--------|---------|-------|
-| `scanned: true` | PDF has too little extractable text | VLM pages only |
+| `scanned: true` | Sample has little extractable text | OCR candidates are checked across all pages; VLM is fallback |
 | `embedded_figures_sample > 0` | Text PDF contains extractable figures | Text + VLM figures |
 | `vector_pages_sample > 0` | Text PDF likely has vector charts | Text + VLM figures |
 | `caption_pages_sample > 0` | Text PDF has Exhibit/Figure labels | Text + VLM figures |
@@ -397,6 +434,9 @@ what happened:
 | `--output-mode combined` | PDF only: create one page-adjacent Markdown plus manifest |
 | `--bundled-only` | Ignore fixed installers and run the bundled scripts with the current Python |
 | `-o DIR` | Output directory (default: same folder as input) |
+| `--ocr auto\|force\|off` | Auto-select local OCR, require OCR, or keep existing VLM behavior |
+| `--pages 1-5,8` | OCR page subset; requires `--ocr force` |
+| `--single-pass` | Skip the scale-comparison pass; requires `--ocr force` |
 
 **Supported formats:** `.pdf` `.epub` `.txt` plus images
 (`.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.tif`, `.tiff`, `.gif`) and image
@@ -412,6 +452,16 @@ After running:
 ---
 
 ## Step 3 — Fill Text Summaries and Visual Placeholders
+
+### OCR output
+
+Use [OCR workflow](references/ocr-workflow.md). Read the report and immutable
+manifest; view the source image before changing a flagged page. Add headings
+and summaries in `doc-md-notes` ranges, never inside protected body ranges.
+If a supposedly clean page is wrong, view its image and use `ocr_review.py reopen`
+with a reason before correcting it. Do not edit the original snapshot or manifest.
+Approve each completed page, run `finish`, then the same validator and packager.
+Do not label an unreviewed draft final or guess illegible characters.
 
 ### Text output from `doc_to_md.py`
 
@@ -510,7 +560,10 @@ box placement. Fill all summary and visual placeholders before strict packaging.
 - **AntiGravity adapter:** Use the same shared scripts and runtime bridge; use
   AntiGravity's native image-reading adapter for the visual pass.
 - **Fallback:** If a native image tool is unavailable, keep placeholders and do
-  not package as final. Never invent unreadable values or sources.
+  not package as final. Missing optional OCR dependencies fall back to VLM in
+  `--ocr auto`; `--ocr force` reports an error. Native image review follows the
+  same authorization for document content as the current assistant session;
+  local OCR alone does not upload content. Never invent unreadable values or sources.
 - **驗證:** Run `validate_kb.py`, then `package_kb.py`; for code changes also
   run `python3 -m unittest discover -s scripts/tests -v` with the installed
   doc-to-md Python.
@@ -525,7 +578,7 @@ box placement. Fill all summary and visual placeholders before strict packaging.
 | Fixed text converter missing | Re-run the `doc-to-md` Terminal installer |
 | Fixed VLM converter missing | Re-run the `vlm-to-md` Terminal installer |
 | Garbled characters | Try `--no-convert-chinese`; if still garbled, file may need OCR |
-| Scanned PDF warning | Use the router or `vlm_prep.py --mode pages`; OCR is optional, not required |
+| Scanned PDF warning | Use the router; enable optional OCR with `scripts/install.sh --with-ocr` or `scripts/install.bat --with-ocr`, or keep VLM fallback |
 | Text PDF has charts not in Markdown | Use the router default or `--visual force --vlm-mode figures` |
 | VLM scaffold has many images | Fill in batches of 5-10 images |
 | Image links break after moving Markdown | Run `package_kb.py` and move the resulting zip |
@@ -534,6 +587,12 @@ box placement. Fill all summary and visual placeholders before strict packaging.
 | EPUB shows empty chapters | Some DRM-protected EPUBs block extraction; remove DRM first |
 | Skill tries to create a temporary venv | **Wrong** — call the fixed Terminal installs first; use bundled scripts only as fallback |
 | Skill says "this requires local install" | **Wrong** — prefer fixed installs when present, but bundled scripts are still a fallback |
+
+Do not use OCR to bypass DRM, infer missing text, or silently rewrite an author's
+wording. If a page conversion fails, its image is unreadable, or a review gate
+fails, retain the draft and report the unresolved page. Final acceptance requires
+successful page conversion, per-page review, intact sources, summaries and keywords,
+`ocr_review.py finish`, `validate_kb.py`, and portable packaging without errors.
 AGENT_LAZYPACK_DOC_TO_MD_SKILL_MD_0E95F5A366
 
 # doc-to-md/references/combined-routing-guide.md
@@ -860,7 +919,7 @@ converted_at: "2026-04-25"  ← 轉換日期
 
 | 格式 | 副檔名 | 適合 | 注意事項 |
 |------|--------|------|---------|
-| PDF | `.pdf` | 電子書、報告、論文 | 掃描版 PDF 需先 OCR |
+| PDF | `.pdf` | 電子書、報告、論文 | 使用 router 的本機 OCR／VLM 分流 |
 | EPUB | `.epub` | 電子書 | 有 DRM 的需先移除 |
 | TXT | `.txt` | 逐字稿、純文字 | 自動偵測編碼 |
 
@@ -871,7 +930,7 @@ converted_at: "2026-04-25"  ← 轉換日期
 | Word (.docx) | 先「另存為 PDF」 |
 | Google Docs | 先「下載為 PDF」 |
 | 網頁 | 先「列印為 PDF」或用瀏覽器存成 PDF |
-| 掃描圖片 PDF | 先用 Adobe Acrobat 或 tesseract 做 OCR |
+| 掃描圖片 PDF | 使用 `doc-to-md`，依 [OCR 工作流](ocr-workflow.md) 安裝選用 OCR 或保留 VLM |
 
 ---
 
@@ -896,7 +955,7 @@ converted_at: "2026-04-25"  ← 轉換日期
 | 「0 sections detected」 | 書的標題格式特殊 | 仍可使用，只是沒有章節分割 |
 | AI 助手說檔案太大 | 超過 context 限制 | 分段處理（見上方說明） |
 | EPUB 章節是空的 | DRM 保護 | 需先移除 DRM |
-| PDF 只有圖片沒有文字 | 掃描版 PDF | 需先 OCR |
+| PDF 只有圖片沒有文字 | 掃描版 PDF | 使用 router 的 OCR／VLM 路線；詳見 [OCR 工作流](ocr-workflow.md) |
 | AI 助手沒有自動執行 | Skill 入口或本機 runtime 沒裝好 | 確認 `{{SYNC_ROOT}}/skills/doc-to-md`、當前 Agent 原生入口與 `~/.codex/doc-to-md/doc-to-md --help` |
 | Windows 找不到 Python | 安裝時沒勾 PATH | 重新安裝 Python，勾選「Add Python to PATH」 |
 
@@ -1057,7 +1116,7 @@ converted_at: "2026-04-25 17:00"
 | Windows 顯示「已保護您的電腦」 | 點「其他資訊」→「仍要執行」 |
 | AI 助手說找不到轉換器 | 確認有執行過安裝程式，Mac 試 `~/.codex/doc-to-md/doc-to-md --help`，Windows 試 `%USERPROFILE%\.codex\doc-to-md\doc-to-md.bat --help` |
 | 轉出來是亂碼 | 加上 `--no-convert-chinese` 參數再試一次 |
-| PDF 內容是掃描圖片 | 這種 PDF 需要先用 OCR 軟體處理（如 Adobe Acrobat） |
+| PDF 內容是掃描圖片 | 使用 doc-to-md 自動分流；本機 OCR 安裝與校對見 [OCR 工作流](ocr-workflow.md) |
 | EPUB 章節是空的 | 可能有 DRM 保護，需先移除 |
 | Windows 安裝 Python 後仍找不到 | 確認安裝時有勾選「Add Python to PATH」，若沒勾要重新安裝 |
 | 打包時顯示知識庫未完成 | 先補完章節摘要與圖像解讀；只有草稿交付才用 `--allow-incomplete` |
@@ -1099,6 +1158,94 @@ Remove-Item -Recurse -Force "$env:USERPROFILE\.codex\doc-to-md"
 | 支援格式 | PDF, EPUB, TXT, 圖片與圖片資料夾 | 同左 |
 | 輸出格式 | 分離圖文或 PDF 單一 page-adjacent Markdown + manifest + assets | 同左 |
 AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_INSTALLER_README_MD_B3AEC3B4EC
+
+# doc-to-md/references/ocr-workflow.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/references/ocr-workflow.md")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/references/ocr-workflow.md" <<'AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_OCR_WORKFLOW_MD_ABAEE428A8'
+# 掃描 PDF 的 OCR 與校對
+
+## 入口與安裝
+
+`doc-to-md` 沿用同一個文件轉換 runtime。OCR 是選用的 CPU 依賴，不需要另外安裝 skill 或雲端 API。
+
+```bash
+bash "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh" --with-ocr
+# Windows：執行同目錄的 install.bat --with-ocr
+doc-to-md "scan.pdf" -o "100_Todo/projects/doc-to-md/scan/"
+doc-to-md "scan.pdf" -o "<out>" --ocr force --pages 1-5
+doc-to-md "mixed.pdf" -o "<out>" --output-mode combined
+doc-to-md "scan.pdf" -o "<out>" --ocr off
+```
+
+依賴採安裝當下最新相容版本。首次暖機會下載公開模型到本機 `$AGENT_DATA_HOME/doc-to-md/ocr-models/`（未設定時位於 `~/.local/share/agent-tools/`）；文件不會傳給 OCR 服務。暖機完成後可離線辨識。
+
+Mac／Linux 的腳本 Python 為 `~/.codex/doc-to-md/venv/bin/python3`；Windows 為 `%USERPROFILE%\.codex\doc-to-md\venv\Scripts\python.exe`。下列 `<python>` 和 `<scripts>` 分別指這個固定 Python 和同層的已安裝腳本目錄。
+
+```bash
+<python> <scripts>/ocr_to_md.py --doctor
+<python> <scripts>/ocr_to_md.py --doctor --warmup
+```
+
+`--doctor` 查依賴，`--warmup` 才預載模型並測試辨識。沒有 OCR 依賴時，自動模式保留既有 VLM 路線；強制 OCR 模式報錯。明確視覺覆寫優先於自動 OCR，與強制 OCR 同時指定則拒絕，避免默默忽略參數。
+
+## 轉換與檔案契約
+
+每次執行建立獨立的 `<文件名>_ocr_<時間>_<識別碼>/`，保留以前的校對成果。
+
+- `*_知識庫.md` 或 `*_完整知識庫.md`：依來源頁排列的草稿，圖像相鄰而非精確依 PDF 座標放置。
+- `*_manifest.json`：來源雜湊、引擎版本、頁碼、處理方法、原始 OCR 行、信心分數與可疑行；產生後不改寫。
+- `review/original.md`：原始比較副本，不可修改。
+- `review/review.json`：助手透過校對 CLI 更新的確認紀錄；與 manifest 分開。
+- `assets/ocr/`：各頁來源影像，讓需要複查的頁有依據；保存影像不代表已讓 AI 看過。
+- `報告.txt`：每頁結果與錯誤。
+
+原始 OCR 保留在 manifest；預設正文僅用 OpenCC `s2t` 轉換字形，不套用台灣詞彙替換，避免把原稿的「文件」「保存」改成其他詞。需逐字保留辨識字形時加 `--no-convert-chinese`。轉換字形不表示已校對正確。
+
+原生文字頁直接擷取；掃描頁以兩種尺寸做 OCR，使用行級信心、辨識差異與版面線索分流。`未見疑點`、`文字層`、`空白頁`的正文先鎖定；`請檢查`與`需看圖`需要對照來源影像。這是啟發式分流，沒有疑點仍可能有錯。
+
+手寫、直排、表格、公式、印章遮字、低解析影像和複雜多欄內容不能靠這個 OCR 保證正確。表格與閱讀順序要由助手看圖確認；遇到無法辨識的內容，在註記區保留 `<!-- 待確認：原因 -->`，並停止最終交付。
+
+## 校對步驟
+
+1. 先讀報告與 manifest，按原頁碼處理；長文件先選 5～10 頁試跑，再按批次校對。
+2. 可疑頁先開來源影像，才修正 `doc-md-body` 範圍內的錯字、斷行或表格；不可自行改數字、人名或語意。只修有依據的內容。
+3. 標題、章節摘要與關鍵字寫進該頁的 `doc-md-notes` 範圍。保留來源影像連結。每頁註記包含 `**摘要**` 與 `**關鍵字**`，空白頁可簡述無內容。
+4. 若未見疑點頁其實有錯，先看圖並執行以下指令留下升級校對的原因，再改正文；不修改 manifest 裡的原始狀態。
+
+```bash
+<python> <scripts>/ocr_review.py reopen "<md>" --page 2 --image-viewed --note "看圖發現數字有誤，升級人工校對"
+```
+
+5. 完成一頁後，用 CLI 記錄確認。只有實際看過來源影像才加 `--image-viewed`；可疑頁與重新開放的頁必填此旗標。一般鎖定頁完成摘要檢查即可確認。
+
+```bash
+<python> <scripts>/ocr_review.py approve "<md>" --page 2 --image-viewed --note "已對照頁圖校正並檢查摘要"
+<python> <scripts>/ocr_review.py approve "<md>" --page 1 --note "原文保留，已檢查摘要與關鍵字"
+```
+
+6. 所有選取頁完成後：
+
+```bash
+<python> <scripts>/ocr_review.py finish "<md>"
+<python> <scripts>/validate_kb.py "<md>"
+<python> <scripts>/package_kb.py "<md>"
+```
+
+確認紀錄綁定當時正文與註記雜湊，後續改字要重新確認。`finish` 是驗證動作，不是單改一個完成旗標。缺頁、重複頁碼、順序變動、未允許的正文修改、來源影像缺失或單頁錯誤，都不能當完成品。原始資料被改動時不可重建 baseline 來掩蓋差異。
+
+草稿打包可明確使用 `--allow-incomplete`；完整性檢查仍會執行，單頁失敗不因草稿旗標而放行。ZIP 包含校對紀錄、manifest、原始比較副本與來源影像，解壓後可繼續驗證；不接受用 `--assets` 置換 OCR 資產。
+
+## 三 Agent 與驗證
+
+- 共用步驟：同一個本機 Python、CLI、頁碼／雜湊契約與完成度關卡。
+- Codex adapter：終端機呼叫共用腳本，以原生圖片工具讀取頁圖。
+- Claude adapter：同一組腳本，以 Claude 原生視覺工具檢閱來源影像。
+- AntiGravity adapter：同一組腳本，以 AntiGravity 原生影像介面檢閱來源影像。
+- Fallback：OCR 依賴不足時保留 VLM；沒有看圖能力或沒有素材上傳授權時維持草稿，由人工／可用 adapter 校對。不要把「OCR 本機執行」說成雲端助手校對也全程離線。
+- 驗證：跑 `scripts/tests/`、真實引擎的繁中掃描與混合 PDF、故意破壞頁碼／正文／來源影像的案例，以及 ZIP 搬移後的驗證。
+
+新增腳本不要求 Agent 專屬模型；三個 Agent 開新對話會讀到更新後的 skill。已載入舊版技能的對話需重新載入或開新對話。
+AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_OCR_WORKFLOW_MD_ABAEE428A8
 
 # doc-to-md/references/usage-guide.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/references/usage-guide.md")"
@@ -1918,6 +2065,8 @@ def main() -> int:
     parser.add_argument("--visual", choices=["auto", "force", "off"], default="auto")
     parser.add_argument("--vlm-mode", choices=["auto", "pages", "figures", "both"], default=None)
     parser.add_argument("--no-convert-chinese", action="store_true")
+    parser.add_argument("--ocr", choices=["auto", "force", "off"], default="off",
+                        help="直接呼叫 combined 時預設沿用舊流程；一般使用 doc-to-md 自動分流")
     args = parser.parse_args()
 
     pdf_path = Path(args.input).expanduser().resolve()
@@ -1926,6 +2075,20 @@ def main() -> int:
         return 2
     out_dir = Path(args.output).expanduser().resolve() if args.output else pdf_path.parent
     out_dir.mkdir(parents=True, exist_ok=True)
+    if args.ocr != "off":
+        if args.visual != "auto" or args.vlm_mode is not None:
+            parser.error("OCR 不可與明確視覺覆寫同時使用")
+        from ocr_to_md import convert, engine_available, scan_pages
+        if scan_pages(pdf_path) or args.ocr == "force":
+            available, reason = engine_available()
+            if available:
+                md_path, manifest_path, ok = convert(pdf_path, out_dir, output_mode="combined",
+                                                     convert_chinese=not args.no_convert_chinese)
+                print(f"[DONE] Combined Markdown: {md_path}\n[DONE] Manifest: {manifest_path}")
+                return 0 if ok else 1
+            if args.ocr == "force":
+                print(f"[ERROR] OCR unavailable: {reason}", file=sys.stderr)
+                return 2
     md_path, manifest_path = build_combined(
         pdf_path,
         out_dir,
@@ -2088,6 +2251,10 @@ def main() -> int:
         description="Auto-route PDF/EPUB/TXT/images to doc_to_md.py and/or vlm_prep.py."
     )
     parser.add_argument("input", help="PDF, EPUB, TXT, image file, or image folder")
+    parser.add_argument("--ocr", choices=["auto", "force", "off"], default="auto",
+                        help="掃描／混合 PDF 優先本機 OCR；force 缺引擎時報錯；off 沿用 VLM")
+    parser.add_argument("--pages", help="OCR 選頁，例如 1-5,8；須搭配 --ocr force")
+    parser.add_argument("--single-pass", action="store_true", help="OCR 只辨識一次；須搭配 --ocr force")
     parser.add_argument("-o", "--output", default=None, help="Output directory")
     parser.add_argument(
         "--visual",
@@ -2120,6 +2287,11 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    if args.ocr == "force" and (args.visual != "auto" or args.vlm_mode is not None):
+        parser.error("--ocr force 不可與明確視覺覆寫同時使用")
+    if (args.pages or args.single_pass) and args.ocr != "force":
+        parser.error("--pages／--single-pass 須搭配 --ocr force，避免在其他路線被忽略")
+
     input_path = Path(args.input).expanduser().resolve()
     if not input_path.exists():
         print(f"[ERROR] Input not found: {input_path}", file=sys.stderr)
@@ -2140,6 +2312,9 @@ def main() -> int:
     is_image_input = input_path.is_dir() or ext in IMG_EXTS
     is_pdf = ext == ".pdf"
     is_text_doc = ext in {".epub", ".txt"}
+
+    if args.ocr == "force" and not is_pdf:
+        parser.error("--ocr force 僅支援 PDF")
 
     if args.output_mode == "combined" and not is_pdf:
         print("[ERROR] --output-mode combined currently supports PDF input only.", file=sys.stderr)
@@ -2176,6 +2351,28 @@ def main() -> int:
     if signals.get("error"):
         return 1
     print_signals(signals)
+
+    # Respect explicit visual overrides; normal PDFs keep the existing converters.
+    if args.ocr != "off" and args.visual == "auto" and args.vlm_mode is None:
+        from ocr_to_md import engine_available, scan_pages
+        candidates = scan_pages(input_path)
+        if candidates or args.ocr == "force":
+            available, reason = engine_available()
+            if available:
+                cmd = [sys.executable, str(scripts / "ocr_to_md.py"), str(input_path),
+                       "-o", str(out_dir), "--output-mode", args.output_mode]
+                if args.pages:
+                    cmd.extend(["--pages", args.pages])
+                if args.single_pass:
+                    cmd.append("--single-pass")
+                if args.no_convert_chinese:
+                    cmd.append("--no-convert-chinese")
+                print(f"[ROUTE] Local OCR selected; scan pages={candidates}", flush=True)
+                return run(cmd)
+            if args.ocr == "force":
+                print(f"[ERROR] OCR unavailable: {reason}", file=sys.stderr)
+                return 2
+            print(f"[ROUTE] OCR unavailable; using existing VLM fallback: {reason}", flush=True)
 
     scanned = bool(signals["scanned"])
     visual_needed = bool(signals["visual_needed"])
@@ -2879,6 +3076,12 @@ set "SCRIPT_DIR=%~dp0"
 set "SKILL_SRC=%SCRIPT_DIR%skill"
 set "EXTRACT_DIR="
 set "VENV_PY=%INSTALL_DIR%\venv\Scripts\python.exe"
+set "WITH_OCR=0"
+if "%~1"=="--with-ocr" set "WITH_OCR=1"
+if not "%~1"=="" if not "%~1"=="--with-ocr" (
+    echo Usage: install.bat [--with-ocr]
+    exit /b 2
+)
 
 :: This installer supports both the original outer installer folder
 :: and the LazyPack embedded location: skills\doc-to-md\scripts\install.bat.
@@ -2985,6 +3188,17 @@ if errorlevel 1 (
     exit /b 1
 )
 echo    所有套件安裝完成
+
+for %%F in (ocr_to_md.py ocr_review.py requirements-ocr.txt) do (
+    copy /Y "%SKILL_SRC%\scripts\%%F" "%INSTALL_DIR%\" >nul
+    if errorlevel 1 exit /b 1
+)
+if "%WITH_OCR%"=="1" (
+    "%VENV_PY%" -m pip install --upgrade -r "%INSTALL_DIR%\requirements-ocr.txt"
+    if errorlevel 1 exit /b 1
+    "%VENV_PY%" "%INSTALL_DIR%\ocr_to_md.py" --doctor --warmup
+    if errorlevel 1 exit /b 1
+)
 
 copy /Y "%SKILL_SRC%\scripts\doc_to_md.py" "%INSTALL_DIR%\" >nul
 if errorlevel 1 (
@@ -3178,6 +3392,12 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh" <<'AGENT_LAZYPACK_DOC_
 # 使用方式：打開 Terminal → 拖入此檔案 → 按 Enter
 
 set -e
+WITH_OCR=0
+case "${1:-}" in
+    --with-ocr) WITH_OCR=1 ;;
+    "") ;;
+    *) echo "用法：bash install.sh [--with-ocr]"; exit 2 ;;
+esac
 trap 'if [ -n "${EXTRACT_DIR:-}" ]; then rm -rf "$EXTRACT_DIR"; fi' EXIT
 
 INSTALL_DIR="$HOME/.codex/doc-to-md"
@@ -3305,6 +3525,13 @@ cp "$SKILL_SRC/scripts/vlm_prep.py" "$INSTALL_DIR/"
 cp "$SKILL_SRC/scripts/validate_kb.py" "$INSTALL_DIR/"
 cp "$SKILL_SRC/scripts/package_kb.py" "$INSTALL_DIR/"
 cp "$SKILL_SRC/scripts/requirements.txt" "$INSTALL_DIR/"
+cp "$SKILL_SRC/scripts/ocr_to_md.py" "$INSTALL_DIR/"
+cp "$SKILL_SRC/scripts/ocr_review.py" "$INSTALL_DIR/"
+cp "$SKILL_SRC/scripts/requirements-ocr.txt" "$INSTALL_DIR/"
+if [ "$WITH_OCR" -eq 1 ]; then
+    "$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade -r "$INSTALL_DIR/requirements-ocr.txt"
+    "$INSTALL_DIR/venv/bin/python3" "$INSTALL_DIR/ocr_to_md.py" --doctor --warmup
+fi
 
 # 建立全域啟動器
 cat > "$INSTALL_DIR/doc-to-md" << 'LAUNCHER'
@@ -3365,7 +3592,7 @@ fi
 echo ""
 echo "🧪 驗證安裝..."
 VERIFY_OK=1
-for verify_script in doc_md_router.py combined_kb.py doc_to_md.py vlm_prep.py validate_kb.py package_kb.py; do
+for verify_script in doc_md_router.py combined_kb.py doc_to_md.py vlm_prep.py validate_kb.py package_kb.py ocr_to_md.py ocr_review.py; do
     if ! "$INSTALL_DIR/venv/bin/python3" "$INSTALL_DIR/$verify_script" --help >/dev/null 2>&1; then
         echo "   ❌ $verify_script --help 驗證失敗"
         VERIFY_OK=0
@@ -3399,6 +3626,523 @@ else
 fi
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_INSTALL_SH_E076E43CB8
 chmod +x "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh"
+
+# doc-to-md/scripts/ocr_review.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/ocr_review.py")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/ocr_review.py" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_OCR_REVIEW_PY_1CFBE53AA2'
+#!/usr/bin/env python3
+"""Validate page-preserving OCR edits and record image-based review decisions."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+from pathlib import Path
+
+PAGE = re.compile(r"^<!-- doc-md-page: (\d+) -->$", re.M)
+MANIFEST = re.compile(r"^ocr_manifest: (.+)$", re.M)
+DIGEST = re.compile(r"^ocr_manifest_sha256: ([a-f0-9]{64})$", re.M)
+UNRESOLVED = ("<!-- 待確認", "<!-- 待校對", "⬜ 未檢視", "AI 助手將在此填入", "<!-- TODO")
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def local_file(root: Path, rel: str) -> Path:
+    """All manifest paths must stay inside this portable output directory."""
+    if not isinstance(rel, str) or not rel or "\\" in rel or ":" in rel:
+        raise ValueError(f"無效的相對路徑：{rel!r}")
+    candidate = (root / rel).resolve()
+    if Path(rel).is_absolute() or candidate == root.resolve():
+        raise ValueError(f"不允許此路徑：{rel}")
+    try:
+        candidate.relative_to(root.resolve())
+    except ValueError as exc:
+        raise ValueError(f"路徑越界：{rel}") from exc
+    if not candidate.is_file():
+        raise ValueError(f"缺少檔案：{rel}")
+    return candidate
+
+
+def blocks(text: str) -> list[dict]:
+    """Do not strip lines: Markdown-like source text is still protected text."""
+    matches = list(PAGE.finditer(text))
+    if not matches:
+        raise ValueError("缺少來源頁標記")
+    result = []
+    for i, match in enumerate(matches):
+        n = int(match.group(1))
+        chunk = text[match.end():matches[i + 1].start() if i + 1 < len(matches) else len(text)]
+        values = {}
+        for kind in ("body", "notes"):
+            start, end = f"<!-- doc-md-{kind}: {n} -->\n", f"<!-- /doc-md-{kind}: {n} -->"
+            if chunk.count(start) != 1 or chunk.count(end) != 1:
+                raise ValueError(f"第 {n} 頁的 {kind} 邊界缺失或重複")
+            a = chunk.index(start) + len(start)
+            b = chunk.index(end)
+            if b < a:
+                raise ValueError(f"第 {n} 頁的 {kind} 順序錯誤")
+            values[kind] = chunk[a:b]
+        # Only the generated heading may be outside the two editable ranges.
+        remainder = chunk
+        for kind in ("body", "notes"):
+            remainder = re.sub(
+                rf"<!-- doc-md-{kind}: {n} -->\n.*?<!-- /doc-md-{kind}: {n} -->",
+                "", remainder, flags=re.S,
+            )
+        if remainder.strip() != f"## 來源第 {n} 頁":
+            raise ValueError(f"第 {n} 頁有區塊外文字或被修改的頁標題")
+        result.append({"page": n, **values})
+    if len({p["page"] for p in result}) != len(result):
+        raise ValueError("來源頁碼重複")
+    return result
+
+
+def load_bundle(md: Path) -> tuple[dict, list[dict], dict, list[tuple[str, Path]]]:
+    text = md.read_text(encoding="utf-8")
+    m, digest = MANIFEST.findall(text), DIGEST.findall(text)
+    if len(m) != 1 or len(digest) != 1:
+        raise ValueError("OCR manifest 指標缺失或重複")
+    manifest_path = local_file(md.parent, m[0])
+    if sha(manifest_path.read_bytes()) != digest[0]:
+        raise ValueError("OCR manifest 雜湊不符；不可改寫原始紀錄")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("schema") != "doc-md-ocr/1" or manifest.get("markdown") != md.name:
+        raise ValueError("OCR manifest 格式或目標檔名不符")
+    pages = blocks(text)
+    expected = manifest["page_results"]
+    if not expected or [p["page"] for p in pages] != [p["page"] for p in expected]:
+        raise ValueError("來源頁碼、順序或頁數不符")
+    original_path = local_file(md.parent, manifest["original"])
+    if sha(original_path.read_bytes()) != manifest["original_sha256"]:
+        raise ValueError("原始辨識副本被改動")
+    original = blocks(original_path.read_text(encoding="utf-8"))
+    if [p["page"] for p in original] != [p["page"] for p in pages]:
+        raise ValueError("原始辨識副本的頁碼不符")
+    artifacts = [(m[0], manifest_path), (manifest["original"], original_path)]
+    state_path = local_file(md.parent, manifest["review_state"])
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    if not isinstance(state, dict) or not isinstance(state.get("pages"), dict) or not isinstance(state.get("unlocked", {}), dict):
+        raise ValueError("校對紀錄格式錯誤")
+    for current, before, record in zip(pages, original, expected):
+        n = current["page"]
+        if sha(before["body"].encode()) != record["body_sha256"]:
+            raise ValueError(f"第 {n} 頁原始正文雜湊不符")
+        reopening = state.get("unlocked", {}).get(str(n), {})
+        unlocked = reopening.get("image_viewed") is True and bool(reopening.get("note", "").strip())
+        if record["locked"] and not unlocked and current["body"] != before["body"]:
+            raise ValueError(f"第 {n} 頁受保護正文被改動")
+        image = local_file(md.parent, record["image"])
+        if sha(image.read_bytes()) != record["image_sha256"]:
+            raise ValueError(f"第 {n} 頁來源影像被改動")
+        if f"]({record['image']})" not in current["notes"]:
+            raise ValueError(f"第 {n} 頁來源影像連結被移除")
+        artifacts.append((record["image"], image))
+    artifacts.append((manifest["review_state"], state_path))
+    return manifest, pages, state, artifacts
+
+
+def inspect_ocr(md: Path, allow_incomplete: bool = False) -> tuple[list[str], list[tuple[str, Path]]]:
+    try:
+        manifest, pages, state, artifacts = load_bundle(md)
+        issues = []
+        for page, record in zip(pages, manifest["page_results"]):
+            n = page["page"]
+            if record.get("error"):
+                issues.append(f"第 {n} 頁轉換失敗：必須重跑成功，不可交付")
+            reviewed = state["pages"].get(str(n), {})
+            if not allow_incomplete:
+                if any(token in page["body"] + page["notes"] for token in UNRESOLVED):
+                    issues.append(f"第 {n} 頁仍有待處理標記")
+                if not reviewed.get("note") or reviewed.get("body_sha256") != sha(page["body"].encode()) or reviewed.get("notes_sha256") != sha(page["notes"].encode()):
+                    issues.append(f"第 {n} 頁未確認，或確認後又有變更")
+                if (not record["locked"] or str(n) in state.get("unlocked", {})) and reviewed.get("image_viewed") is not True:
+                    issues.append(f"第 {n} 頁缺少看圖校對確認")
+        if not allow_incomplete and state.get("complete") is not True:
+            issues.append("OCR 第二階段尚未完成")
+        return issues, artifacts
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+        return [f"OCR 完整性驗證失敗：{exc}"], []
+
+
+def save_state(md: Path, manifest: dict, state: dict) -> None:
+    path = local_file(md.parent, manifest["review_state"])
+    # State is intentionally separate from the immutable manifest and baseline.
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="OCR 原文保護、逐頁校對紀錄與完成度驗證")
+    ap.add_argument("action", choices=["check", "reopen", "approve", "finish"])
+    ap.add_argument("md", type=Path)
+    ap.add_argument("--page", type=int)
+    ap.add_argument("--image-viewed", action="store_true", help="僅在確實開啟該頁來源影像後使用")
+    ap.add_argument("--note", help="本頁校對或摘要檢查結果")
+    ap.add_argument("--allow-incomplete", action="store_true")
+    a = ap.parse_args()
+    try:
+        if a.action == "check":
+            issues, _ = inspect_ocr(a.md, a.allow_incomplete)
+        else:
+            manifest, pages, state, _ = load_bundle(a.md)
+            if a.action in ("approve", "reopen"):
+                if not a.note or not a.note.strip() or a.page not in [p["page"] for p in pages]:
+                    raise ValueError("approve 需要有效的 --page 與非空白 --note")
+                i = [p["page"] for p in pages].index(a.page)
+                page, record = pages[i], manifest["page_results"][i]
+                if record.get("error"):
+                    raise ValueError("失敗頁不能確認；請重跑轉換")
+                if (a.action == "reopen" or not record["locked"] or str(a.page) in state.get("unlocked", {})) and not a.image_viewed:
+                    raise ValueError("可疑頁須先看圖，再明確加 --image-viewed")
+                if a.action == "reopen":
+                    state.setdefault("unlocked", {})[str(a.page)] = {"note": a.note.strip(), "image_viewed": True}
+                    state["pages"].pop(str(a.page), None)
+                    state["complete"] = False
+                    save_state(a.md, manifest, state)
+                    print(f"[OK] OCR reopen page={a.page}")
+                    return 0
+                if any(t in page["notes"] + page["body"] for t in UNRESOLVED):
+                    raise ValueError("本頁仍有待處理標記")
+                if "**摘要**" not in page["notes"] or "**關鍵字**" not in page["notes"]:
+                    raise ValueError("本頁註記須含摘要與關鍵字")
+                state["complete"] = False
+                state["pages"][str(a.page)] = {
+                    "note": a.note.strip(), "image_viewed": a.image_viewed,
+                    "body_sha256": sha(page["body"].encode()),
+                    "notes_sha256": sha(page["notes"].encode()),
+                }
+                save_state(a.md, manifest, state)
+                issues = []
+            else:
+                # Never leave a complete flag behind when validation fails.
+                state["complete"] = True
+                save_state(a.md, manifest, state)
+                issues, _ = inspect_ocr(a.md)
+                if issues:
+                    state["complete"] = False
+                    save_state(a.md, manifest, state)
+        if issues:
+            for issue in issues:
+                print(f"[ERROR] {issue}")
+            return 2
+        print(f"[OK] OCR {a.action}")
+        return 0
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+        print(f"[ERROR] {exc}")
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_OCR_REVIEW_PY_1CFBE53AA2
+
+# doc-to-md/scripts/ocr_to_md.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/ocr_to_md.py")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/ocr_to_md.py" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_OCR_TO_MD_PY_5B7A62380E'
+#!/usr/bin/env python3
+"""Local CPU OCR for scanned/mixed PDFs, with a portable review audit trail."""
+from __future__ import annotations
+
+import argparse
+import datetime
+from importlib.metadata import version
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import time
+import uuid
+
+import pymupdf as fitz
+
+from ocr_review import sha
+
+for stream in (sys.stdout, sys.stderr):
+    try:
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
+TEXT_THRESHOLD = 80
+
+
+def model_dir() -> Path:
+    root = Path(os.environ.get("AGENT_DATA_HOME", Path.home() / ".local/share/agent-tools"))
+    return root / "doc-to-md" / "ocr-models"
+
+
+def engine_available() -> tuple[bool, str]:
+    try:
+        import rapidocr  # noqa: F401
+        import onnxruntime  # noqa: F401
+        return True, ""
+    except Exception as exc:
+        return False, f"{type(exc).__name__}: {exc}"
+
+
+class Engine:
+    def __init__(self) -> None:
+        from rapidocr import RapidOCR
+        root = model_dir()
+        root.mkdir(parents=True, exist_ok=True)
+        self.engine = RapidOCR(params={
+            "Global.model_root_dir": str(root), "Global.log_level": "error",
+            "EngineConfig.onnxruntime.intra_op_num_threads": 2,
+            "EngineConfig.onnxruntime.inter_op_num_threads": 2,
+        })
+
+    def recognize(self, image) -> list[dict]:
+        # Pillow input avoids color-order ambiguity and never uploads the image.
+        result = self.engine(image)
+        if result.boxes is None or result.txts is None:
+            return []
+        return [
+            {"text": str(text), "score": float(score),
+             "box": [[float(x), float(y)] for x, y in box]}
+            for box, text, score in zip(result.boxes, result.txts, result.scores)
+        ]
+
+
+def render(page, max_side: int):
+    from PIL import Image
+    scale = max_side / max(page.rect.width, page.rect.height)
+    pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False, colorspace=fitz.csRGB)
+    return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+
+
+def page_has_scan(page) -> bool:
+    """A small header is not a usable text layer over a full-page scan."""
+    text = page.get_text("text").strip()
+    area = page.rect.get_area()
+    for image in page.get_image_info():
+        box = fitz.Rect(image["bbox"]) & page.rect
+        if box.get_area() >= area * 0.5:
+            # A complete hidden OCR layer should still go through text extraction.
+            return len(text) < TEXT_THRESHOLD
+    return not text
+
+
+def scan_pages(path: Path) -> list[int]:
+    with fitz.open(path) as doc:
+        return [i + 1 for i, page in enumerate(doc) if page_has_scan(page)]
+
+
+def choose_pages(spec: str | None, count: int) -> list[int]:
+    if not spec:
+        return list(range(1, count + 1))
+    selected = set()
+    for part in spec.split(","):
+        if not re.fullmatch(r"\d+(?:-\d+)?", part.strip()):
+            raise ValueError("頁碼格式須為 1-5,8")
+        values = [int(x) for x in part.strip().split("-")]
+        a, b = values[0], values[-1]
+        if a < 1 or b < a or b > count:
+            raise ValueError("頁碼超出範圍或範圍反向")
+        selected.update(range(a, b + 1))
+    if not selected:
+        raise ValueError("沒有選到頁面")
+    return sorted(selected)
+
+
+def suspicious(first: list[dict], second: list[dict] | None, width: int, height: int) -> tuple[str, list[dict], dict]:
+    """Use confidence, scale disagreement and layout as review hints, not accuracy."""
+    flagged = []
+    for i, line in enumerate(first):
+        reasons = []
+        if line["score"] < 0.97:
+            reasons.append("low-confidence")
+        if second is not None:
+            ax = sum(p[0] for p in line["box"]) / 4 / width
+            ay = sum(p[1] for p in line["box"]) / 4 / height
+            nearby = [b for b in second if
+                      abs(sum(p[0] for p in b["box"]) / 4 / (width * 0.8) - ax) < 0.08 and
+                      abs(sum(p[1] for p in b["box"]) / 4 / (height * 0.8) - ay) < 0.025]
+            # Punctuation remains significant; a missing symbol may change a number.
+            if not any(re.sub(r"\s", "", b["text"]) == re.sub(r"\s", "", line["text"]) for b in nearby):
+                reasons.append("scale-disagreement")
+        if reasons:
+            flagged.append({"line": i + 1, "text": line["text"], "reasons": reasons})
+    short = sum(len(x["text"].strip()) <= 8 for x in first) / max(1, len(first))
+    # Any material amount of low confidence or a compact grid merits whole-page review.
+    ratio = len(flagged) / max(1, len(first))
+    grid = len(first) >= 6 and short > 0.45
+    # Parallel boxes may be columns or table cells. Keep their order auditable
+    # and ask for visual reconstruction instead of guessing column semantics.
+    column_pairs = 0
+    for i, left in enumerate(first):
+        lx = [p[0] for p in left["box"]]
+        ly = [p[1] for p in left["box"]]
+        for right in first[i + 1:]:
+            rx = [p[0] for p in right["box"]]
+            ry = [p[1] for p in right["box"]]
+            vertical = max(0, min(max(ly), max(ry)) - max(min(ly), min(ry)))
+            separated = min(max(lx), max(rx)) + width * 0.02 < max(min(lx), min(rx))
+            if separated and vertical > min(max(ly) - min(ly), max(ry) - min(ry)) * 0.5:
+                column_pairs += 1
+    columns = column_pairs >= 2
+    status = "需看圖" if not first or ratio >= 0.25 or grid or columns else "請檢查" if flagged else "未見疑點"
+    return status, flagged, {"flagged_ratio": round(ratio, 3), "grid_hint": grid,
+                            "columns_hint": columns, "two_pass": second is not None}
+
+
+def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str | None = None,
+            max_side: int = 2400, two_pass: bool = True, convert_chinese: bool = True,
+            engine=None) -> tuple[Path, Path, bool]:
+    if not 600 <= max_side <= 5000:
+        raise ValueError("--max-side 須介於 600 與 5000")
+    started = time.monotonic()
+    with fitz.open(pdf) as doc:
+        selected = choose_pages(pages, len(doc))
+        needs_ocr = any(page_has_scan(doc[n - 1]) for n in selected)
+        if needs_ocr and engine is None:
+            engine = Engine()
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        stem = re.sub(r"[^\w\-]+", "_", pdf.stem, flags=re.UNICODE).strip("_") or "document"
+        # mkdir with a random suffix prevents every rerun from overwriting human edits.
+        run_dir = out / f"{stem}_ocr_{stamp}_{uuid.uuid4().hex[:8]}"
+        run_dir.mkdir(parents=True, exist_ok=False)
+        (run_dir / "assets/ocr").mkdir(parents=True)
+        (run_dir / "review").mkdir()
+        converter = None
+        if convert_chinese:
+            from opencc import OpenCC
+            # Character conversion only: vocabulary rewriting can alter the author.
+            converter = OpenCC("s2t")
+        records = []
+        page_blocks = []
+        for n in selected:
+            page = doc[n - 1]
+            error = ""
+            raw_lines, flags, signals = [], [], {}
+            method = "text"
+            raw = ""
+            image_path = run_dir / f"assets/ocr/page_{n:04d}.jpg"
+            try:
+                image = render(page, max_side)
+                image.save(image_path, quality=90)
+                native_text = page.get_text("text").strip()
+                # A tiny page number or decimal is still content. Never use an
+                # area ratio/downsampled preview to classify a page as empty.
+                no_marks = image.convert("L").getextrema()[0] == 255
+                if not native_text and no_marks:
+                    status, method = "空白頁", "blank"
+                elif not page_has_scan(page):
+                    status, method, raw = "文字層", "text", native_text
+                    # Text pages with illustrations still need native visual interpretation.
+                    if page.get_images() or len(page.get_drawings()) >= 25 or len(page.find_tables().tables):
+                        status = "需看圖"
+                else:
+                    method = "ocr"
+                    raw_lines = engine.recognize(image)
+                    second = None
+                    if two_pass:
+                        from PIL import Image
+                        small = image.resize((round(image.width * 0.8), round(image.height * 0.8)), Image.Resampling.LANCZOS)
+                        second = engine.recognize(small)
+                    status, flags, signals = suspicious(raw_lines, second, image.width, image.height)
+                    raw = "\n".join(line["text"] for line in raw_lines)
+                    # Preserve a potentially missed illustration rather than declaring it text-only.
+                    if len(page.find_tables().tables) or len(page.get_drawings()) >= 25:
+                        status = "需看圖"
+                body = converter.convert(raw) if converter else raw
+                body = body.rstrip("\n") + ("\n" if body else "")
+            except Exception as exc:
+                error = f"{type(exc).__name__}: {exc}"
+                status, body = "失敗", ""
+            notes = f"![來源第 {n} 頁](assets/ocr/page_{n:04d}.jpg)\n\n<!-- 待校對：填寫本頁摘要、關鍵字，必要時看圖修正正文。 -->\n"
+            block = (f"<!-- doc-md-page: {n} -->\n## 來源第 {n} 頁\n\n"
+                     f"<!-- doc-md-body: {n} -->\n{body}<!-- /doc-md-body: {n} -->\n\n"
+                     f"<!-- doc-md-notes: {n} -->\n{notes}<!-- /doc-md-notes: {n} -->\n")
+            page_blocks.append(block)
+            records.append({
+                "page": n, "method": method, "status": status,
+                "locked": status in ("未見疑點", "文字層", "空白頁"),
+                "raw_text": raw, "raw_lines": raw_lines, "flagged_lines": flags,
+                "signals": signals, "error": error, "body_sha256": sha(body.encode()),
+                "image": image_path.relative_to(run_dir).as_posix(),
+                "image_sha256": sha(image_path.read_bytes()) if image_path.is_file() else "",
+            })
+            print(f"[OCR] page={n} method={method} status={status}", flush=True)
+        title = json.dumps(pdf.stem, ensure_ascii=False)
+        suffix = "完整知識庫" if output_mode == "combined" else "知識庫"
+        md = run_dir / f"{stem}_{suffix}.md"
+        manifest_path = run_dir / f"{stem}_manifest.json"
+        original = f"---\ntitle: {title}\n---\n\n" + "\n".join(page_blocks)
+        (run_dir / "review/original.md").write_text(original, encoding="utf-8", newline="\n")
+        (run_dir / "review/review.json").write_text('{"complete": false, "pages": {}}\n', encoding="utf-8")
+        manifest = {
+            "schema": "doc-md-ocr/1", "source": pdf.name, "source_sha256": sha(pdf.read_bytes()),
+            "markdown": md.name, "pages": len(doc), "converted": selected,
+            "output_mode": output_mode, "layout": "page-adjacent", "engine": "RapidOCR/ONNX Runtime CPU",
+            "engine_version": version("rapidocr") if needs_ocr and engine is not None else "not-used",
+            "converted_to_tc": convert_chinese, "original": "review/original.md",
+            "original_sha256": sha((run_dir / "review/original.md").read_bytes()),
+            "review_state": "review/review.json", "page_results": records,
+            "seconds": round(time.monotonic() - started, 3),
+        }
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        frontmatter = (f"---\ntitle: {title}\nocr_pipeline: true\nocr_manifest: {manifest_path.name}\n"
+                       f"ocr_manifest_sha256: {sha(manifest_path.read_bytes())}\nlayout: page-adjacent\n---\n\n")
+        md.write_text(frontmatter + "\n".join(page_blocks), encoding="utf-8", newline="\n")
+        report = ["OCR 草稿與校對紀錄", f"來源：{pdf.name}", f"選取頁碼：{selected}",
+                  "未見疑點不保證辨識正確；看不清的文字不可猜測。"]
+        report.extend(f"第 {r['page']} 頁：{r['method']}／{r['status']}" + (f"／{r['error']}" if r["error"] else "") for r in records)
+        (run_dir / "報告.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
+    return md, manifest_path, not any(r["error"] for r in records)
+
+
+def doctor(warmup: bool = False) -> int:
+    ok, reason = engine_available()
+    print(f"OCR_DEPENDENCIES={'ok' if ok else 'missing'}")
+    print(f"MODEL_CACHE={model_dir()}")
+    if reason:
+        print(reason)
+    if ok and warmup:
+        from PIL import Image, ImageDraw
+        image = Image.new("RGB", (600, 120), "white")
+        ImageDraw.Draw(image).text((20, 35), "MODEL READINESS 123", fill="black", font_size=32)
+        lines = Engine().recognize(image)
+        if not lines:
+            raise RuntimeError("模型暖機沒有辨識結果")
+        print("MODEL_WARMUP=ok")
+    return 0 if ok else 2
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="掃描或混合 PDF → 本機 OCR 草稿與逐頁校對紀錄")
+    ap.add_argument("input", nargs="?", type=Path)
+    ap.add_argument("-o", "--output", type=Path)
+    ap.add_argument("--pages")
+    ap.add_argument("--max-side", type=int, default=2400)
+    ap.add_argument("--single-pass", action="store_true")
+    ap.add_argument("--no-convert-chinese", action="store_true")
+    ap.add_argument("--output-mode", choices=["separate", "combined"], default="separate")
+    ap.add_argument("--doctor", action="store_true")
+    ap.add_argument("--warmup", action="store_true", help="預先載入模型；首次可能下載公開模型，無文件上傳")
+    a = ap.parse_args()
+    try:
+        if a.doctor:
+            return doctor(a.warmup)
+        if not a.input or not a.input.is_file() or a.input.suffix.lower() != ".pdf":
+            ap.error("需要存在的 PDF")
+        md, manifest, ok = convert(a.input.resolve(), (a.output or a.input.parent).resolve(),
+                                   output_mode=a.output_mode, pages=a.pages, max_side=a.max_side,
+                                   two_pass=not a.single_pass, convert_chinese=not a.no_convert_chinese)
+        print(f"[DONE] OCR Markdown: {md}\n[DONE] Manifest: {manifest}")
+        return 0 if ok else 1
+    except Exception as exc:
+        print(f"[ERROR] OCR 失敗：{type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_OCR_TO_MD_PY_5B7A62380E
 
 # doc-to-md/scripts/package_kb.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/package_kb.py")"
@@ -3491,7 +4235,7 @@ def main():
             os.remove(temp_zip)
 
     print(f"✅ 已打包：{out_zip}")
-    print(f"   結構：{folder}/{md_name} ＋ {packed} 張圖（assets 隨行）")
+    print(f"   結構：{folder}/{md_name} ＋ {packed} 個隨附檔（圖片與校對紀錄）")
     print(f"   📂 解壓後打開 {folder}/{md_name}（Typora 等）縮圖會自動顯示，0 斷鏈。")
 
 
@@ -3499,6 +4243,14 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_PACKAGE_KB_PY_3F28BCD803
 chmod +x "{{SYNC_ROOT}}/skills/doc-to-md/scripts/package_kb.py"
+
+# doc-to-md/scripts/requirements-ocr.txt
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/requirements-ocr.txt")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/requirements-ocr.txt" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_REQUIREMENTS_OCR_TXT_8B53C4652F'
+# Optional CPU OCR layer; install the newest compatible packages.
+rapidocr
+onnxruntime
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_REQUIREMENTS_OCR_TXT_8B53C4652F
 
 # doc-to-md/scripts/requirements.txt
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/requirements.txt")"
@@ -3573,7 +4325,7 @@ def inspect_markdown(
     assets_dir: Path | None = None,
     allow_incomplete: bool = False,
 ) -> tuple[list[str], list[tuple[str, Path]]]:
-    """Return validation issues and safe local image paths."""
+    """Return issues and portable local assets, including OCR review records."""
     text = md_path.read_text(encoding="utf-8")
     issues: list[str] = []
 
@@ -3583,7 +4335,25 @@ def inspect_markdown(
                 issues.append(f"未完成內容仍存在：{marker}")
 
     images: list[tuple[str, Path]] = []
-    seen: set[str] = set()
+    # A sidecar also detects an accidentally deleted OCR frontmatter/marker.
+    sidecar_name = re.sub(r"_(?:完整)?知識庫$", "", md_path.stem) + "_manifest.json"
+    sidecar = md_path.parent / sidecar_name
+    is_ocr = "ocr_pipeline:" in text or "doc-md-page:" in text
+    if sidecar.is_file():
+        try:
+            import json
+            is_ocr = is_ocr or json.loads(sidecar.read_text(encoding="utf-8")).get("schema") == "doc-md-ocr/1"
+        except (ValueError, OSError, AttributeError):
+            if is_ocr:
+                issues.append("OCR manifest 無法讀取")
+    if is_ocr:
+        from ocr_review import inspect_ocr
+        if assets_dir is not None:
+            issues.append("OCR 知識庫須保持整個執行資料夾，不能用 --assets 置換資產")
+        ocr_issues, artifacts = inspect_ocr(md_path, allow_incomplete)
+        issues.extend(ocr_issues)
+        images.extend(artifacts)
+    seen: set[str] = {rel for rel, _ in images}
     for rel in IMAGE_LINK.findall(text):
         if rel.startswith(REMOTE_PREFIXES) or rel in seen:
             continue
@@ -3621,7 +4391,7 @@ def main() -> int:
         for issue in issues:
             print(f"   - {issue}", file=sys.stderr)
         return 2
-    print(f"✅ 驗證通過：{md_path.name}（{len(images)} 個本地圖片連結）")
+    print(f"✅ 驗證通過：{md_path.name}（{len(images)} 個本地資產）")
     return 0
 
 
@@ -4353,6 +5123,202 @@ class DocToMdContractTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_TEST_DOC_TO_MD_PY_C55D405844
+
+# doc-to-md/scripts/tests/test_ocr_workflow.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/test_ocr_workflow.py")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/test_ocr_workflow.py" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_TEST_OCR_WORKFLOW_PY_29A37EBDD1'
+"""Public-contract tests for OCR routing, immutable pages and portable packaging."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+import pymupdf as fitz
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+import ocr_review
+import ocr_to_md
+import doc_md_router
+from validate_kb import inspect_markdown
+
+
+class FakeEngine:
+    def recognize(self, image):
+        w, h = image.size
+        return [{"text": "掃描測試文字，數量為 123。", "score": 1.0,
+                 "box": [[w * .1, h * .1], [w * .8, h * .1], [w * .8, h * .15], [w * .1, h * .15]]}]
+
+
+def fixture(path: Path):
+    with fitz.open() as image_source:
+        page = image_source.new_page()
+        page.insert_text((72, 100), "掃描測試文字，數量為 123。", fontname="china-t", fontsize=20)
+        raster = page.get_pixmap(matrix=fitz.Matrix(2, 2)).tobytes("png")
+    with fitz.open() as doc:
+        page = doc.new_page()
+        page.insert_text((72, 72), "Native text page 2026.")
+        scan = doc.new_page()
+        scan.insert_image(scan.rect, stream=raster)
+        doc.new_page()  # actual blank page
+        doc.save(path)
+
+
+class OCRContracts(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.pdf = self.root / "mixed.pdf"
+        fixture(self.pdf)
+        with patch.object(ocr_to_md, "version", return_value="test-engine"):
+            self.md, self.manifest, ok = ocr_to_md.convert(self.pdf, self.root, engine=FakeEngine(), max_side=800)
+        self.assertTrue(ok)
+
+    def write(self, text):
+        self.md.write_text(text, encoding="utf-8", newline="\n")
+
+    def test_per_page_routing_and_draft_validation(self):
+        data = json.loads(self.manifest.read_text())
+        self.assertEqual([p["method"] for p in data["page_results"]], ["text", "ocr", "blank"])
+        self.assertEqual([p["page"] for p in data["page_results"]], [1, 2, 3])
+        issues, _ = inspect_markdown(self.md)
+        self.assertTrue(issues)
+        self.assertEqual(inspect_markdown(self.md, allow_incomplete=True)[0], [])
+
+    def test_deleted_or_duplicate_pages_are_rejected_even_for_draft(self):
+        text = self.md.read_text()
+        self.write(text[:text.index("<!-- doc-md-page: 3 -->")])
+        self.assertTrue(inspect_markdown(self.md, allow_incomplete=True)[0])
+        self.write(text + text[text.index("<!-- doc-md-page: 2 -->"):text.index("<!-- doc-md-page: 3 -->")])
+        self.assertTrue(inspect_markdown(self.md, allow_incomplete=True)[0])
+
+    def test_locked_body_including_markdown_characters_is_exact(self):
+        text = self.md.read_text()
+        self.write(text.replace("Native text page 2026.", "# Native text page 2027."))
+        self.assertTrue(inspect_markdown(self.md, allow_incomplete=True)[0])
+
+    def test_deleted_metadata_and_baseline_are_rejected(self):
+        text = self.md.read_text()
+        self.write(text[text.index("<!-- doc-md-page: 1 -->"):])
+        self.assertTrue(inspect_markdown(self.md, allow_incomplete=True)[0])
+        self.write(text)
+        baseline = self.md.parent / "review/original.md"
+        baseline.write_text(baseline.read_text() + "tamper", encoding="utf-8")
+        self.assertTrue(inspect_markdown(self.md, allow_incomplete=True)[0])
+
+    def test_missing_image_and_changed_manifest_fail(self):
+        image = self.md.parent / "assets/ocr/page_0002.jpg"
+        image.unlink()
+        self.assertTrue(inspect_markdown(self.md, allow_incomplete=True)[0])
+        self.manifest.write_text(self.manifest.read_text() + " ")
+        self.assertTrue(inspect_markdown(self.md, allow_incomplete=True)[0])
+
+    def test_completion_is_bound_to_reviewed_content_and_portable(self):
+        text = self.md.read_text()
+        text = text.replace("<!-- 待校對：填寫本頁摘要、關鍵字，必要時看圖修正正文。 -->",
+                            "> [!note] 章節摘要\n> **摘要**：本頁測試文字。\n> **關鍵字**：測試、文字")
+        self.write(text)
+        manifest, pages, state, _ = ocr_review.load_bundle(self.md)
+        for page in pages:
+            state["pages"][str(page["page"])] = {
+                "note": "fixture reviewed", "image_viewed": True,
+                "body_sha256": ocr_review.sha(page["body"].encode()),
+                "notes_sha256": ocr_review.sha(page["notes"].encode()),
+            }
+        state["complete"] = True
+        ocr_review.save_state(self.md, manifest, state)
+        self.assertEqual(inspect_markdown(self.md)[0], [])
+        result = subprocess.run([sys.executable, str(SCRIPTS / "package_kb.py"), str(self.md)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        archive = next(self.md.parent.glob("*.zip"))
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(self.root / "moved")
+        moved = next((self.root / "moved").glob("*/*.md"))
+        self.assertEqual(inspect_markdown(moved)[0], [])
+        self.write(text.replace("本頁測試文字", "事後改寫"))
+        self.assertTrue(inspect_markdown(self.md)[0])
+
+    def test_rerun_does_not_overwrite_first_run(self):
+        self.write(self.md.read_text() + "human work")
+        with patch.object(ocr_to_md, "version", return_value="test-engine"):
+            second, _, _ = ocr_to_md.convert(self.pdf, self.root, engine=FakeEngine(), max_side=800)
+        self.assertNotEqual(second.parent, self.md.parent)
+        self.assertTrue(self.md.read_text().endswith("human work"))
+
+    def test_invalid_page_selection_and_conflicting_flags(self):
+        for spec in ("0", "3-1", "1-9", "oops"):
+            with self.assertRaises(ValueError):
+                ocr_to_md.choose_pages(spec, 3)
+        result = subprocess.run([sys.executable, str(SCRIPTS / "doc_md_router.py"), str(self.pdf), "--ocr", "force", "--visual", "force"], capture_output=True)
+        self.assertEqual(result.returncode, 2)
+
+    def test_missing_optional_engine_falls_back_but_force_errors(self):
+        for mode, expected in (("auto", 0), ("force", 2)):
+            with patch.object(sys, "argv", ["doc-to-md", str(self.pdf), "--ocr", mode, "--bundled-only"]), \
+                 patch.object(ocr_to_md, "engine_available", return_value=(False, "simulated unavailable")), \
+                 patch.object(doc_md_router, "run", return_value=0) as run:
+                self.assertEqual(doc_md_router.main(), expected)
+                if mode == "auto":
+                    self.assertTrue(any("vlm_prep.py" in x for x in run.call_args.args[0]))
+                else:
+                    run.assert_not_called()
+
+    def test_reopen_requires_image_evidence_and_keeps_original(self):
+        original = (self.md.parent / "review/original.md").read_bytes()
+        result = subprocess.run([sys.executable, str(SCRIPTS / "ocr_review.py"), "reopen", str(self.md), "--page", "1", "--note", "source discrepancy"], capture_output=True)
+        self.assertEqual(result.returncode, 2)
+        result = subprocess.run([sys.executable, str(SCRIPTS / "ocr_review.py"), "reopen", str(self.md), "--page", "1", "--image-viewed", "--note", "source discrepancy"], capture_output=True)
+        self.assertEqual(result.returncode, 0)
+        self.write(self.md.read_text().replace("Native text page 2026.", "Corrected text 2026."))
+        self.assertEqual(inspect_markdown(self.md, allow_incomplete=True)[0], [])
+        self.assertEqual((self.md.parent / "review/original.md").read_bytes(), original)
+        self.assertTrue(inspect_markdown(self.md)[0])
+
+    def test_sparse_visible_number_is_not_classified_as_blank(self):
+        with fitz.open() as source:
+            page = source.new_page()
+            page.insert_text((72, 72), "789", fontsize=8)
+            raster = page.get_pixmap(matrix=fitz.Matrix(2, 2)).tobytes("png")
+        pdf = self.root / "sparse.pdf"
+        with fitz.open() as doc:
+            page = doc.new_page()
+            page.insert_image(page.rect, stream=raster)
+            doc.save(pdf)
+        with patch.object(ocr_to_md, "version", return_value="test-engine"):
+            _, manifest, ok = ocr_to_md.convert(pdf, self.root, engine=FakeEngine(), max_side=800)
+        self.assertTrue(ok)
+        self.assertEqual(json.loads(manifest.read_text())["page_results"][0]["method"], "ocr")
+
+    def test_parallel_columns_require_visual_reading_order_review(self):
+        lines = []
+        for y in (100, 150, 200):
+            for x in (50, 550):
+                lines.append({"text": "這是一行超過八個字的欄位文字。", "score": 1.0,
+                              "box": [[x, y], [x + 350, y], [x + 350, y + 20], [x, y + 20]]})
+        status, _, signals = ocr_to_md.suspicious(lines, None, 1000, 1400)
+        self.assertEqual(status, "需看圖")
+        self.assertTrue(signals["columns_hint"])
+
+    def test_failure_cannot_be_approved_or_packaged(self):
+        class Broken:
+            def recognize(self, image):
+                raise RuntimeError("simulated recognition failure")
+        with patch.object(ocr_to_md, "version", return_value="test-engine"):
+            md, _, ok = ocr_to_md.convert(self.pdf, self.root, engine=Broken(), max_side=800)
+        self.assertFalse(ok)
+        self.assertTrue(inspect_markdown(md, allow_incomplete=True)[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_TESTS_TEST_OCR_WORKFLOW_PY_29A37EBDD1
 
 test -f "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" && echo "doc-to-md installed for Codex, Claude, and AntiGravity"
 ````
