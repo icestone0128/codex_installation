@@ -16,6 +16,13 @@
 
 ## Next action
 
+**上游 shanshiba-workflow 10-31 比對後的提案（`local-ai-short-film` 0.8.2 已整合分配與上傳的部分；以下只提案、未動手）**：
+
+- [ ] 唱詞歌（Arry 10-31 選丁）：Suno 仍是第一選擇；沒有 Suno 時依用途分流，非商用作品用 YuE2（CC BY-NC，Colab 完整安裝已內建），要營利的用 ACE-Step 1.5 XL（MIT，約 30GB，Colab 沒內建要另外架）。要改 `聲音生成路由`〈#9 歌聲〉與 `code-animation-video`，並決定放哪個 skill。
+- [ ] Ming-3.0-TTS 固定音軌：待 Arry 依「自念稿／非自念稿」與「免費主線、付費點名才用」決定位置。已查證：MIT 開源、沒有官方 API 也沒有每月免費額度；只能自己架（NVIDIA 或 Colab G4，用 Google AI Pro 每月附的單元），Mac 能不能跑沒有資料；一定要餵簡體字、句尾容易被切。
+- [ ] 饒舌對決技能＋`template_battle`（新 skill，要 Suno 或 YuE2＋Ming，上游預設會用付費的 Image 2.5 畫圖）。
+- [ ] 多個 Colab 帳號同時跑 H3（`HYBRID_COLAB_HOMES`）：要登入第二個帳號、花費成倍；目前由 `local_film_setup.py` 擋下。
+
 
 **Colab 運算單元規則（Arry 2026-10-11 決定。2026-10-24 01:2x（推算的 24 日當天）查餘額仍是 0 單元；「每月 24 日發放」只是從方案加入日 2025-09-24 推算，實際扣款日沒確認，而且 Colab 權益可能還沒推送到帳號）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
 
@@ -62,6 +69,8 @@
 Colab 測試仍等每月免費單元；其餘紀錄與同步無技術阻塞。Firebase MCP 作用中專案與本 repo 不同，任何 Firebase 操作都必須先核對目標。
 
 ## Last verified
+
+2026-10-31 07:3x CST，Claude 排程 upstream-refresh-mathruffian（補跑），device=Arrys-MacBook-Air.local；shanshiba-workflow 四版 → 10-29 最新，`local-ai-short-film` 0.8.2 整合；測試 11/11、validate／quick_validate／相容性 0、skills 內嵌 52 identical、0 version pin、懶人包鏡像一致；全新 Agent 兩輪驗收，第二輪通過。
 
 2026-10-31 05:25 CST，Claude 排程 upstream-refresh-engineering，device=Arrys-MacBook-Air.local；`mattpocock/skills` 5beb35b→a496f55 改寫整合 11 個檔並升級 27 個 skill 基線；verify_suite 與 Item 40 隔離安裝 27 PASS、skills 內嵌 52 identical、knowledge 12 identical、0 version pin、懶人包與助手鏡像一致；全新 Agent 兩輪驗收，第二輪全 PASS。
 

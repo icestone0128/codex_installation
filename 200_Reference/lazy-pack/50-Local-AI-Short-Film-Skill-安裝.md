@@ -171,6 +171,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" s
 
 - 2026-10-07 時三個本機 repo 逐檔比對過：只有 `README.md`、`docs/hardware.md`、`configs/profile.cmd` 不同（另有幾個模擬測試結果檔），程式、模型清單與流程完全一樣。
 - 2026-10-11 上游替四個 repo 都加上同一份 `cloud/`（Colab 開機、批次、全雲端、本機＋雲端），並修改做片範本與部分工具。用 GitHub API 逐檔比對 Colab 版與 32GB 版的最新版：Colab 版少了 `setup/16gb_sim/` 模擬資料，其餘只有 `README.md`、`configs/profile.cmd`、`docs/hardware.md` 不同。
+- 之後由每週上游追蹤接著比對；2026-10-31 四版都比對到 2026-10-29 的最新 commit（Colab 版 `63e7d97`），變更檔相同，只差 `README.md`。本次整合的是本機＋雲端的鏡頭分配與 `film` 上傳行為，饒舌對決、Ming-3.0-TTS 與唱詞歌工具還沒納入。
 - 所以本 Item 用一個 skill 涵蓋四版，由硬體判斷決定 clone 哪一個；Colab 的操作也能用在本機版的副本上。
 
 ### 採用與改寫
@@ -887,8 +888,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.8.1"
-  last-updated: "2026-10-24"
+  version: "0.8.2"
+  last-updated: "2026-10-31"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -1047,9 +1048,16 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 | 本機＋雲端一起跑 H3 | 本機已有可用的 H3 runtime，鏡頭很多（約 20 支以上才明顯快） | 本機版的副本也附同一份 `cloud/`：`install --colab-cli` 補裝 CLI，再 `hybrid out/h3/S01 out/h3/S02 … --yes` |
 
 - `batch` 讀的是上游 `tools/h3_shot.py` 的分鏡 JSON，首幀、配音、參考圖會自動一起打包上傳，成品下載回各 spec 旁邊。加 `--stop-after` 會在下載完自動關機。
-- 全雲端時 `film` 會把片子資料夾整包上傳，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。每個人工關卡之間都會下載一次給人看；要重做的檔案刪掉，再跑下一段就會從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`。
+- 全雲端時 `film` 會上傳片子資料夾，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。每個人工關卡之間都會下載一次給人看；已經做好的檔會被跳過，被收回或重開的機器從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`；變數名稱含 `KEY`、`TOKEN`、`SECRET`、`PASSWORD`、`CREDENTIAL` 的 `--env` 一律停下，不送到雲端。
+- 上傳不是每次都整包：上游 2026-10-29 起先問雲端機器已經有哪些檔，`out/` 底下檔名相同、大小也相同的檔就不再傳（上游實測整包 380 MB 時 Colab 上傳會斷）。`out/` 以外的設定、程式、音檔每次都重傳，因為改過但大小沒變的設定檔只比大小會漏掉。上傳是把本機檔案解壓蓋在雲端資料夾上，不會刪掉雲端那份：機器還開著時，只在本機刪掉 `out/` 的檔，雲端照樣看到舊檔、跳過不做，同步回來時舊檔又回到本機。要重做某個 `out/` 檔，得讓雲端那份也消失，順序是：確認上一段 `film` 已把 `out/` 同步回本機（沒同步回來的東西關機就沒了）→ 在本機刪掉要重做的檔 → `colab stop` → `start` → 再跑 `film`。機器重開會清空，`film` 會整包上傳本機現況；重開要再付一次安裝的單元，先告訴使用者。
+- 上游的 `film` 會把本機環境裡的 `OPENAI_API_KEY` 自動帶到雲端機器（給它新加的饒舌對決範本畫圖用）。經 `local_film_setup.py colab` 呼叫上游時，這個變數會先被拿掉，`--env` 也擋下名稱像金鑰的變數（見上一條；只看名稱，值本身不檢查，所以不要把金鑰換個名字帶上去）。不經這支腳本、自己直接跑上游 `colab_h3.py` 就沒有這兩道防護，所以一律走 `local_film_setup.py`。片子資料夾裡有 `battle.json` 時，上游會改跑饒舌對決的 `make_battle.py`；這條流程還沒納入本 skill，`film` 直接停下。
 - 台詞走 `voice-reply` 時，在本機先跑 `film_voice_reply.py make` 與 `check`，音檔會跟著片子資料夾上傳。`film` 會擋沒給 stage 或含 `voices` 的呼叫（`voices` 會改用 BreezyVoice 重念），`h3`、`amb`、`edl`、`music`、`cut`、`review` 要有通過且之後沒改過的 `check` 才放行。做法見 [production-flow.md](production-flow.md)〈角色台詞改用 voice-reply〉。
-- 本機＋雲端：所有鏡頭排成一個佇列，本機從前面一支一支拿，Colab 開好後從後面一批批拿；雲端失敗的鏡頭會退回給本機。鏡頭少於 8 支會全部在本機跑。上游實測 34 鏡比全部本機快約 45%，Colab 用掉約 2 單元。
+- 本機＋雲端：上游 2026-10-27 起（10-25 決定），一開跑就照兩邊的速度替雲端預留一份鏡頭（起始估計本機每支約 62 秒、雲端約 30 秒，算出來約三分之二給雲端），從佇列尾巴取；本機只能先做自己那份。原因是舊做法共用一個佇列，雲端第一批還在載模型時本機一直拿，結果本機反而做得比雲端多。
+  - 本機做完自己那份，才從預留的前面接手雲端還沒送出的鏡頭；雲端從後面一批批拿（每批最多 8 支，`HYBRID_CHUNK`）。剩不到兩批時，依實測速度估這批該拿幾支，避免雲端一次拿太多、本機早做完空等。預留的拿完後，雲端還會依同樣的估算從本機那份的尾巴繼續拿。
+  - 雲端第一批含載模型暖機，不拿來估速度。雲端失敗的鏡頭放回本機那份佇列，本機或雲端之後都可能接手；最後還沒做出來的由本機補做。鏡頭少於 8 支（`HYBRID_MIN`）會全部在本機跑。
+  - 想手動調比例，設 `HYBRID_CLOUD_SHARE`（0 到 1 之間，給雲端的比例）。預留功能進上游的同一個 commit 也一併處理了預留只剩 1 支時會多拿、讓程式中斷的邊界情況，所以沒有哪個上游版本帶著這個錯誤。
+  - 舊做法的實測：34 鏡比全部本機快約 45%，Colab 用掉約 2 單元。改成預留分配後，上游只實測了兩個帳號同時跑的情況，單一帳號沒有新數字。
+  - 上游另外支援同時開好幾個 Colab 帳號（`HYBRID_COLAB_HOMES`，每個帳號各開一台 G4、各扣各的單元）。這要使用者再登入其他帳號，花費也會成倍，本 skill 的花費關卡沒有涵蓋，所以經 `local_film_setup.py colab` 執行時不會把這個變數傳下去，只用目前登入的那個帳號。本機 runtime 直接跑上游 `make_film.py h3` 時不經這支腳本：先確認環境裡沒有 `HYBRID_COLAB_HOMES`；有設 `H3_BACKEND=both` 也表示會開 Colab，要照本節先過授權地區與花費這兩關。
 
 ## 花費與時間（上游實測）
 
@@ -1057,7 +1065,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 | :-- | :-- |
 | G4 開著的費用 | 每小時約 8.9 單元（隨用隨付換算約 NT$30） |
 | 只裝 H3 的開機 | 約 3.5–4 分鐘、約 0.55 單元 |
-| 完整安裝（語音三環境、ComfyUI 全套、字型、所有模型） | 約 10.5 分鐘、約 1.5 單元 |
+| 完整安裝（語音三環境、ComfyUI 全套、字型、所有模型） | 約 10.5 分鐘、約 1.5 單元（2026-10-10 實測；上游 2026-10-29 起另外下載 YuE2 歌曲模型約 4.0GB 與 Ming-3.0-TTS 約 3.0GB、並裝 Ming 的 ComfyUI 節點，時間沒有重測，實際會再久一點） |
 | H3 每鏡（90 格、DMAD 4 步） | 約 42 秒；兩個 ComfyUI 錯開跑每小時約 123 鏡、每鏡約 0.07 單元 |
 | 30 鏡短片的 H3 | 約 20 分鐘（含開機）、約 3 單元 |
 | 全雲端做完一支範本短片（38.5 秒 1080p） | 約 54 分鐘、約 8 單元 |
@@ -2494,8 +2502,13 @@ COLAB_COST = {
     "smoke": "全雲端 smoke test 約 13 分鐘、約 2 單元",
     "film": "全雲端做完一支範本短片（含安裝）約 54 分鐘、約 8 單元",
     "keepalive": "保持開機每小時約 8.9 單元",
-    "hybrid": "本機＋Colab 一起跑：雲端只裝 H3，34 鏡實測約 2 單元",
+    "hybrid": "本機＋Colab 一起跑：雲端只裝 H3，舊分配方式 34 鏡實測約 2 單元（現在雲端預留約三分之二，可能略多）",
 }
+# Upstream colab_h3.py film forwards OPENAI_API_KEY to the VM when it is set, and hybrid_h3.py opens one more G4 per
+# HYBRID_COLAB_HOMES entry (each billed to another account), which the cost prompt above does not cover. Neither is
+# passed on.
+COLAB_ENV_DROP = ("OPENAI_API_KEY", "HYBRID_COLAB_HOMES")
+SECRET_ENV_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", re.IGNORECASE)
 
 
 def repo_name(tier: dict) -> str:
@@ -2808,8 +2821,9 @@ def uv_tool_bin() -> Path | None:
 
 
 def colab_env() -> dict:
-    """Environment for running the colab CLI: uv's tool bin dir on PATH, UTF-8 I/O."""
-    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    """Environment for running the colab CLI: uv's tool bin dir on PATH, UTF-8 I/O, minus COLAB_ENV_DROP."""
+    env = {k: v for k, v in os.environ.items() if k not in COLAB_ENV_DROP}
+    env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     bindir = uv_tool_bin()
     if bindir and str(bindir) not in env.get("PATH", "").split(os.pathsep):
         env["PATH"] = str(bindir) + os.pathsep + env.get("PATH", "")
@@ -3083,15 +3097,13 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
         if tok == "--":
             pos.extend(args[i + 1:])
             break
-        if tok == "--env":
-            if i + 1 >= len(args) or args[i + 1].startswith("-"):
+        if tok == "--env" or tok.startswith("--env="):
+            kv = args[i + 1] if tok == "--env" and i + 1 < len(args) else tok.removeprefix("--env=")
+            if not kv or kv.startswith("-") or kv == "--env":
                 return "--env 需要完整的 KEY=VALUE 參數"
-            i += 2
-            continue
-        if tok.startswith("--env="):
-            if not tok.removeprefix("--env="):
-                return "--env 需要完整的 KEY=VALUE 參數"
-            i += 1
+            if SECRET_ENV_NAME.search(kv.split("=", 1)[0]):
+                return f"--env 不帶金鑰類變數到雲端機器：{kv.split('=', 1)[0]}"
+            i += 2 if tok == "--env" else 1
             continue
         if tok in ("-h", "--help"):
             return None
@@ -3103,6 +3115,9 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
         return None
     fd = Path(pos[0]).expanduser()
     fd = fd if fd.is_absolute() else repo / fd
+    if (fd / "battle.json").exists():
+        # upstream runs make_battle.py (rap battle) for such a folder; that flow is not part of this skill
+        return "這個資料夾有 battle.json，上游會改跑饒舌對決的 make_battle.py；這條流程還沒納入本 skill"
     vr = fd / "out" / "voice" / "vr"
     if not (vr / "manifest.json").is_file():
         return None
@@ -3511,6 +3526,29 @@ class TimingAndGuardTests(unittest.TestCase):
             directory = Path(temporary)
             self.guard_fixture(directory)
             self.assertIn("BreezyVoice", local_film_setup.film_voice_guard(directory, ["film", str(directory), "voices"], 0))
+
+    def test_battle_folder_is_refused(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "battle.json").write_text("{}", encoding="utf-8")
+            self.assertIn("battle.json", local_film_setup.film_voice_guard(directory, ["film", str(directory), "yue"], 0))
+
+    def test_film_env_refuses_secret_names(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            for option in (["--env", "OPENAI_API_KEY=x"], ["--env=GROQ_api_key=x"], ["--env", "HF_TOKEN=x"]):
+                with self.subTest(option=option):
+                    self.assertIn("金鑰", local_film_setup.film_voice_guard(directory, ["film", *option, str(directory), "h3"], 0))
+            self.assertIsNone(local_film_setup.film_voice_guard(directory, ["film", "--env", "ONLY=S2", str(directory), "h3"], 0))
+
+    def test_colab_env_drops_key_and_extra_accounts(self):
+        extra = {"OPENAI_API_KEY": "placeholder", "HYBRID_COLAB_HOMES": "default", "HYBRID_CLOUD_SHARE": "0.5"}
+        with patch.dict(local_film_setup.os.environ, extra):
+            env = local_film_setup.colab_env()
+        self.assertNotIn("OPENAI_API_KEY", env)
+        self.assertNotIn("HYBRID_COLAB_HOMES", env)
+        self.assertEqual(env["HYBRID_CLOUD_SHARE"], "0.5")
+        self.assertEqual(env["PYTHONUTF8"], "1")
 
 
 if __name__ == "__main__":
