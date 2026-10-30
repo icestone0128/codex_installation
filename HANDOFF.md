@@ -2,13 +2,12 @@
 
 ## Current state
 
-- Repo：main，GitHub Private，與 origin 同步。遠端只剩 main（10-31 改寫歷史後，舊 commit SHA 全部失效，其他 clone 要重新 clone 或 reset 對齊）；Pages 未啟用，本 repo 無 Firebase Hosting 設定或 Netlify 連結。
-- 資安掃描（10-31 03:05 AntiGravity）：完成全域 102 個 skills、LazyPack 69 檔、repo 工作區 113 檔的機密、A 級危險指令、提示注入與倉庫可見性審核；歷史部分只掃了 369 個 commit 訊息與最近 50 個 commit 的內容。0 個真實機密外洩、0 個違規 A 級危險指令、0 個未防護注入漏洞；GitHub 確認為 Private。Claude 同日複核：重掃全部 369 個 commit 內容（不跳過 allow 行），找到 87d4d6b（10-24）的 HANDOFF 曾寫入一個課程類私有字樣作為備份資料夾名，已於 10-31 04:57 由 Arry 改寫歷史並 force push 清除（遠端 main 370 個 commit 計數 0、最新樹不變；帶舊歷史的雲端分支已刪，本機已 reset 對齊；舊歷史 bundle 在 `~/.local/share/agent-tools/history-scrub/codex_installation/`）；其餘命中都是掃描器測試或誤擋範例。另查：agent 設定檔與 shell profile 無明文金鑰、`~/.codex/secrets` 為 700、Google Workspace MCP 只聽 127.0.0.1、5 個 Public repo 都是無自有 commit 的 fork、本 repo 無協作者／deploy key／webhook／Actions secret、hook 已安裝。原始報告在 `100_Todo/archive/security-audit/`（不進 Git）。
-- doc-to-md 1.7.0：同一入口支援文字／選用本機 OCR／VLM、逐頁混合 PDF 分流、原文與註記分離、看圖校對紀錄及安全打包；主安裝指令已明列 --with-ocr。Item 18 完整內嵌 22 檔，含 8 支功能 Python、2 支測試、2 份依賴、兩平台安裝器與說明。
-- 驗收：18 項回歸、繁中校準及混合 4 頁獨立 Agent 驗收通過；從 Item 18 重建的新 package／新 venv／新模型快取也通過 18 項測試，同一 4 頁樣本原始辨識結果與本機逐字相同。不是原樣執行兩平台 OS installer 的驗收；Windows 尚未實機驗證。
-- OCR 邊界：稀疏數字誤判空白已修復，孤立數字仍可能辨識不到，會進需看圖關卡。手寫、直排、公式、複雜表格／多欄仍須看圖；不同 AI 或未來套件版本不保證逐字同結果。原始素材、頁圖和模型不進 Git。
+- Repo：main，GitHub Private，與 origin 同步，遠端只剩 main。10-31 已改寫歷史，87d4d6b 之後的 commit SHA 全部換新，其他電腦或雲端 session 的舊 clone 要重新 clone 或 reset 對齊。Pages 未啟用，本 repo 無 Firebase Hosting 或 Netlify。
+- 資安（10-31）：AntiGravity 審核 skills、LazyPack、repo，但歷史只掃最近 50 個 commit 的內容；Claude 補掃全部 370 個 commit、knowledge／記憶／備份／Obsidian、本機設定與 GitHub 設定。唯一發現是一個課程類字樣留在舊 HANDOFF 歷史，已由 Arry force push 清除，本機 reflog 與 gc 也清過，計數 0。報告放在 `100_Todo/archive/security-audit/`（不進 Git）。
+- 本機備份已依 Arry 指示清空：`codex_symlink/backups/` 142 項與歷史 bundle 已移到垃圾桶（macOS 與 Google Drive 垃圾桶待 Arry 清空）；之後的 B 級備份照常寫進這個空資料夾。
+- doc-to-md 1.7.0：文字／選用本機 OCR／VLM、逐頁混合 PDF 分流、看圖校對與安全打包，Item 18 內嵌 22 檔；18 項回歸與乾淨環境重建都通過，Windows 尚未實機驗證。手寫、直排、公式、複雜表格與孤立數字仍須看圖。
 - 全域 skills 102 個、Codex 可見 97 項；描述無解析錯誤或截斷。Engineering Methods 27 個，個人專用 upstream-refresh 不進 LazyPack。三 Agent 原生入口均指向共享主版本。
-- LazyPack 59 項：skills 內嵌 52 identical、knowledge 公開內嵌 12 identical、0 version pin，懶人包與助手鏡像 `diff -qr` 一致（10-30 收工實跑）。
+- LazyPack 59 項：skills 內嵌 52 identical（10-31 Item 16 帶入清理腳本的非 UTF-8 修正）、knowledge 公開內嵌 12 identical、0 version pin，懶人包鏡像 `diff -qr` 一致。
 - 機密掃描器停在第十一輪（10-30，Arry 同意收手）：回歸 385／385（bash 3.2／5.3、Python 3.15／3.9），對 gitea／django／mastodon 的語系檔誤擋大減且語系檔外沒有放掉命中；最後一輪只做本機實測。16 個 repo 的 hook 共用掃描器，新 clone 須各跑 install，私有記憶 repo 刻意不裝；禁止略過 hook。剩餘低度項目見〈Next action〉。
 - Firestore：`codex-4e80b` 已部署 deny-all 規則（10-30 20:22），未登入讀寫 `wordcloud_words`／`test_collection` 實測 `PERMISSION_DENIED`。Jack 感恩餐會網站在 `trivial_matters_of_work/200_Reference/docs/live-word-cloud/`，用另一個專案 `live-wordcloud-89273`，不受影響；那裡的 `app.js` 第 6 行 Firebase 網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
 - 聲音依共享路由；本機已移除 BreezyVoice／VoxCPM2，克隆只剩 Breeze Blue 雲端，機密文字不能用；Drama 3 雲端暫停不儲值。code-animation-video 0.4.2 曾有 51 秒獨立範例，真實 NVIDIA／ComfyUI H3 仍待設備；YouTube 字幕沿用共用 runtime 與 Node。
@@ -57,10 +56,8 @@ Colab 測試仍等每月免費單元；其餘紀錄與同步無技術阻塞。Fi
 
 ## Last verified
 
-2026-10-31 04:58 CST，Claude，device=Arrys-MacBook-Air.local；複核 AntiGravity 資安審核並補掃全部歷史、knowledge／記憶／備份、本機設定與 GitHub 設定；Arry 親手 force push 清掉歷史中的課程字樣，刪除舊雲端分支，本機 reset 對齊 e8f7e66。
+2026-10-31 05:05 CST，Claude，device=Arrys-MacBook-Air.local；收工：資安複核與歷史清除完成並驗證（遠端與本機計數 0、fsck 正常）、本機備份清空、新增 2 則 T2 記憶、LazyPack 與鏡像重新同步。
 
 2026-10-31 03:05 CST，AntiGravity，device=Arrys-MacBook-Air；完成全域 Skills、LazyPack、Repo 工作目錄與 Git 歷史全方位資安審核（機密、A 級危險指令、提示注入、歷史 commit），確認無洩漏與注入風險；Repo 為 Private。
 
 2026-10-30 23:58 CST，Claude，device=Arrys-MacBook-Air.local；依 Arry 指示收工：skills 內嵌 52 identical、knowledge 12 identical、0 version pin、懶人包與助手鏡像一致、Codex 可見 97 項 0 截斷；機密掃描器停在第十一輪，Firestore 規則已部署，兩條已合併的遠端分支已刪除。
-
-2026-10-30 20:20 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第十一輪：修掉第十輪複驗的 2 高 5 中（句子規則回溯爆炸、語系路徑太寬讓真密碼過、帶數字的 passphrase、點號名稱、翻譯複合字、佔位字接數字被欄位名放行、Rails 不加引號的翻譯）；回歸 385／385（bash 3.2／5.3、Python 3.15／3.9，含 40 項清單 3 秒內的時間上限）。真實專案對 e2ada7b：gitea 少 374、mastodon 少 214 筆，全在語系檔，語系檔以外 0 筆消失；這輪修正只做本機實測，依 Arry 同意的節奏停在這輪。另 pull 雲端 2 個 commit（`firestore.rules` 移除公開讀寫），20:22 已部署到 Firebase `codex-4e80b`，未登入讀寫 `wordcloud_words`／`test_collection` 實測回 `PERMISSION_DENIED`；Jack 感恩餐會網站用的是另一個專案 `live-wordcloud-89273`，不受影響。
