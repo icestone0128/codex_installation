@@ -56,6 +56,11 @@
 - [ ] 同檔「suite 只找 `GLOSSARY.md`」與其他 skill 仍接受舊 `CONTEXT.md` 的說法不一致，擇一統一。
 - [ ] GitLab tracker 的 `--linked-issues`／`--link-type` 與 `glab mr list -O json` 依上游、未實跑（本機沒有 glab）。
 
+**外部教材週三上游追蹤（2026-10-31，基線已推進）；已整合資安清單 key 撤銷與到期日、部署選型小節、skill 相對路徑。以下兩項驗收兩次仍有中等問題，已還原、改成提案**：
+
+- [ ] `agent-weekly-review` 加「Claude Code 原生自動記憶漏在共享層外」檢查：開場只讀 `MEMORY.md` 前 200 行或 25KB；要同時改驗收條件（四件→五件）、輸出格式加欄位、合併目的地指到 `memories/extensions/ad_hoc/notes/`＋`INDEX.md`。本機目前有 2 個專案的 `~/.claude/projects/*/memory/` 有檔案，`autoMemoryDirectory`／`autoMemoryEnabled` 都沒設；要不要設定或併回共享記憶由 Arry 決定（記憶路由變更）。
+- [ ] `prompt-defense-baseline.md` §4.2 補「不要把殼程式整類寫進 Codex `forbidden`」：檢查方式要改成直接掃規則檔第一個詞是殼（含 `zsh`、`sh`、`.exe` 與絕對路徑、帶 `-lc`／`-Command`／`/c` 旗標）的規則，`codex execpolicy check` 單測會漏判；並說明 `arry-dangerous-rules` 區塊要改 `agent-guardrails.json` 再重套。本機 `default.rules` 目前沒有這類規則。
+
 **機密掃描器停在第十一輪（2026-10-30，Arry 同意收手）；剩下的低度項目，遇到再修**：
 
 - [ ] 漏擋：三段點號組成的值（`"Abc.Def.Ghi9"`）、只有字母的長 key（約 0.15%）、名稱是 `password`（非 passphrase）且值是不含數字的多字句、`ADMIN_PASSWORD_TYPE` 這類名稱配全字母值、含冒號或點號的 key（`tenant:prod:…`）、`locales/` 裡含點號的兩段式 key。
