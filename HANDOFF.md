@@ -49,8 +49,8 @@ Colab 測試仍等每月免費單元；其餘紀錄與同步無技術阻塞。Fi
 
 ## Last verified
 
+2026-10-30 19:40 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第十輪：修掉第九輪複驗的 4 條中等（語系檔與含小數字的表單提示、清單外翻譯與複合字、欄位名稱、佔位字接數字），改成依檔案路徑辨識語系檔；回歸 357／357（bash 3.2／5.3、Python 3.15／3.9）。真實專案比對（相對 e2ada7b）：gitea 少 376 筆（語系檔誤擋）、多 12 筆公開 credential ID；django 多 2 筆測試資料；mastodon 少 103 筆誤擋、多 1 筆真金鑰；這輪修正只做本機實測。
+
 2026-10-30 18:50 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第九輪：修掉第八輪複驗的 3 條中等退步（名稱清單改成也要看值、一般單字只在整個名稱時放行、介面文字只放不含數字的句子或已知翻譯），順帶收窄 `secret`／`password` 佔位字判斷；回歸 335／335（bash 3.2／5.3、Python 3.15／3.9），repo、skills、標準函式庫沒有新增誤擋；這輪修正只做本機實測。
 
 2026-10-29 00:26 UTC+08:00，Codex，device=Arrys-MacBook-Air.local；依 Arry 指示 commit／push 並收工。重新核對 Private repo、既有 main／origin、Item 18 內嵌、知識內嵌與版本鎖定；補入乾淨環境可攜化驗證與主安裝指引。提交前機密／50 MB 檢查、推送 hash 與最終同步狀態由本次收工程序完成，證據記於駕駛艙；Windows／原樣 OS installer 的實機限制保留。
-
-2026-10-29 00:03 UTC+08:00，Codex，device=Arrys-MacBook-Air.local；完成已核准的 doc-to-md OCR 整合，本機依賴與模型暖機／離線測試通過；18 項回歸與新 Agent 混合 PDF 驗收通過。Item 18 內嵌 22 檔一致，0 version pin，相關鏡像 diff 複驗；Git 尚未提交。全量技能乾跑因其他技能 Drive 讀檔延遲中止；本次只確認 Item 18 的 22 檔一致，不宣稱全樹全綠。
