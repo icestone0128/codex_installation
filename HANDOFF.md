@@ -41,6 +41,12 @@
 - [ ] 4. `python3 "$D" local score_fake <run_id>`：判定全部符合預期答案才算過。
 - [ ] 5. `python3 "$D" bridge stop`，再 `bridge check` 回報剩餘單元與實際用量；結果寫回 Item 54〈作者電腦的安裝結果〉並重新同步 LazyPack。
 
+**機密掃描器停在第十一輪（2026-10-30，Arry 同意收手）；剩下的低度項目，遇到再修**：
+
+- [ ] 漏擋：三段點號組成的值（`"Abc.Def.Ghi9"`）、只有字母的長 key（約 0.15%）、名稱是 `password`（非 passphrase）且值是不含數字的多字句、`ADMIN_PASSWORD_TYPE` 這類名稱配全字母值、含冒號或點號的 key（`tenant:prod:…`）、`locales/` 裡含點號的兩段式 key。
+- [ ] 誤擋：gitea 測試資料的公開 WebAuthn credential ID、django `INTERNAL_RESET_SESSION_TOKEN = "_password_reset_token"`、分頁游標 base64、`"test@example.com"` 名稱與值成對、Django `IDENTIFIED BY "%(password)s"` 佔位字與 MySQL 說明註解。<!-- secret-scan: allow（這行是誤擋範例清單） -->
+- [ ] 16 位 hex 的放行不分名稱（`set -x API_TOKEN 4aee18f83afdeb23` 會過）；1 MB 的超長單行約 15 秒（線性，不會卡死）。
+
 其餘沒有立即待辦。`local-ai-short-film` 的遠景小臉精修（上游 `tools/face_refine.py`）Arry 決定這台不下載模型，等真的要用時再評估（2026-10-25）。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 
 ## Blockers
@@ -49,8 +55,8 @@ Colab 測試仍等每月免費單元；其餘紀錄與同步無技術阻塞。Fi
 
 ## Last verified
 
+2026-10-30 20:20 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第十一輪：修掉第十輪複驗的 2 高 5 中（句子規則回溯爆炸、語系路徑太寬讓真密碼過、帶數字的 passphrase、點號名稱、翻譯複合字、佔位字接數字被欄位名放行、Rails 不加引號的翻譯）；回歸 385／385（bash 3.2／5.3、Python 3.15／3.9，含 40 項清單 3 秒內的時間上限）。真實專案對 e2ada7b：gitea 少 374、mastodon 少 214 筆，全在語系檔，語系檔以外 0 筆消失；這輪修正只做本機實測，依 Arry 同意的節奏停在這輪。另 pull 雲端 2 個 commit（`firestore.rules` 移除公開讀寫，尚未部署到 Firebase）。
+
 2026-10-30 19:40 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第十輪：修掉第九輪複驗的 4 條中等（語系檔與含小數字的表單提示、清單外翻譯與複合字、欄位名稱、佔位字接數字），改成依檔案路徑辨識語系檔；回歸 357／357（bash 3.2／5.3、Python 3.15／3.9）。真實專案比對（相對 e2ada7b）：gitea 少 376 筆（語系檔誤擋）、多 12 筆公開 credential ID；django 多 2 筆測試資料；mastodon 少 103 筆誤擋、多 1 筆真金鑰；這輪修正只做本機實測。
 
 2026-10-30 18:50 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第九輪：修掉第八輪複驗的 3 條中等退步（名稱清單改成也要看值、一般單字只在整個名稱時放行、介面文字只放不含數字的句子或已知翻譯），順帶收窄 `secret`／`password` 佔位字判斷；回歸 335／335（bash 3.2／5.3、Python 3.15／3.9），repo、skills、標準函式庫沒有新增誤擋；這輪修正只做本機實測。
-
-2026-10-29 00:26 UTC+08:00，Codex，device=Arrys-MacBook-Air.local；依 Arry 指示 commit／push 並收工。重新核對 Private repo、既有 main／origin、Item 18 內嵌、知識內嵌與版本鎖定；補入乾淨環境可攜化驗證與主安裝指引。提交前機密／50 MB 檢查、推送 hash 與最終同步狀態由本次收工程序完成，證據記於駕駛艙；Windows／原樣 OS installer 的實機限制保留。
