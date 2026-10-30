@@ -3547,7 +3547,7 @@ count_matches() { # $1 = ref
 
 before_count="$(git rev-list "$branch" --count)"
 read -r before_msg before_content <<<"$(count_matches "$branch")"
-head_matches="$(git ls-files -z | xargs -0 perl -CSD -e 'my ($p,@f)=@ARGV; my $n=0; for my $x (@f) { next unless -f $x && -T $x; open(my $h,"<",$x) or next; local $/; my $t=<$h>; $n++ if $t =~ /$p/i } print $n' "$patterns")"
+head_matches="$(git ls-files -z | xargs -0 perl -CSA -MEncode -e 'my ($p,@f)=@ARGV; my $n=0; for my $x (@f) { next unless -f $x && -T $x; open(my $h,"<:raw",$x) or next; local $/; my $t=<$h> // ""; $t=Encode::decode("UTF-8",$t); $n++ if $t =~ /$p/i } print $n' "$patterns")"
 before_tree="$(git rev-parse "$branch^{tree}")"
 printf 'BEFORE commits=%s message_matches=%s content_matches=%s files_matching_at_tip=%s\n' \
   "$before_count" "$before_msg" "$before_content" "$head_matches"
@@ -4645,7 +4645,7 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/scrub-history.pl" <<'AGENT
 # Apply a replacement list to files in place, or to STDIN with --stdin.
 # Replacement file: one rule per line, "<perl regex><TAB><replacement>"; blank lines and lines
 # starting with # are ignored. Regexes are applied in file order, case-insensitively.
-use strict; use warnings; use utf8;
+use strict; use warnings; use utf8; use Encode ();
 binmode(STDIN, ':encoding(UTF-8)'); binmode(STDOUT, ':encoding(UTF-8)');
 my $stdin = 0;
 if (@ARGV && $ARGV[0] eq '--stdin') { $stdin = 1; shift @ARGV; }
@@ -4663,8 +4663,11 @@ sub scrub { my $t = shift; $t =~ s/$_->[0]/$_->[1]/g for @rules; return $t; }
 if ($stdin) { local $/; my $t = <STDIN> // ''; print scrub($t); exit 0; }
 for my $file (@ARGV) {
   next unless -f $file && -T $file;   # skip binary files
-  open(my $in, '<:encoding(UTF-8)', $file) or next;
-  local $/; my $orig = <$in>; close $in;
+  open(my $in, '<:raw', $file) or next;
+  local $/; my $bytes = <$in> // ''; close $in;
+  # Leave files that are not valid UTF-8 untouched: re-encoding them would rewrite their bytes.
+  my $orig = eval { Encode::decode('UTF-8', $bytes, Encode::FB_CROAK) };
+  unless (defined $orig) { warn "skip (not UTF-8): $file\n"; next; }
   my $new = scrub($orig);
   next if $new eq $orig;
   open(my $out, '>:encoding(UTF-8)', $file) or die "cannot write $file\n";

@@ -65,3 +65,6 @@ venv/
 # Arry assistant private data lives in codex_symlink; do not recreate a repo copy
 Arry 助手/
 
+
+# 資安審核原始報告含掃描命中的原文行，只留本機與 Drive
+100_Todo/archive/security-audit/
