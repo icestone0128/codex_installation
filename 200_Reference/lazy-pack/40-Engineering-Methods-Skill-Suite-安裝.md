@@ -4,7 +4,7 @@
 >
 > 上游來源：`mattpocock/skills`
 >
-> 整合基線：`5beb35b040e3de97e54fa9e386d7e42d15c295c2`（2026-10-19）
+> 整合基線：`a496f5513d4a4cf889bc48e189e579f4b0bdf6aa`（2026-10-29）
 >
 > 授權：MIT；原始授權文字已包含在 `engineering-methods` package
 >
@@ -175,7 +175,7 @@ name: engineering-methods
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/ask-matt/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when asking which engineering workflow fits or planning a large, foggy effort."
 ---
@@ -438,7 +438,7 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/integration-map.md" <
 # Upstream Integration Map
 
 Source repository: `https://github.com/mattpocock/skills`
-Baseline commit: `5beb35b040e3de97e54fa9e386d7e42d15c295c2` (`2026-10-19`)
+Baseline commit: `a496f5513d4a4cf889bc48e189e579f4b0bdf6aa` (`2026-10-29`)
 License: MIT, Copyright (c) 2026 Matt Pocock
 
 ## Installed Suite
@@ -636,7 +636,7 @@ The Engineering Methods suite adapts material from:
 
 - Project: `mattpocock/skills`
 - URL: `https://github.com/mattpocock/skills`
-- Baseline commit: `5beb35b040e3de97e54fa9e386d7e42d15c295c2` (see `upstream-manifest.json`, which is authoritative)
+- Baseline commit: `a496f5513d4a4cf889bc48e189e579f4b0bdf6aa` (see `upstream-manifest.json`, which is authoritative)
 - Copyright: Copyright (c) 2026 Matt Pocock
 - License: MIT
 
@@ -673,9 +673,9 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/upstream-manifest.jso
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
     "branch": "main",
-    "baseline_sha": "5beb35b040e3de97e54fa9e386d7e42d15c295c2",
-    "baseline_date": "2026-10-19",
-    "checked_date": "2026-10-24",
+    "baseline_sha": "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa",
+    "baseline_date": "2026-10-29",
+    "checked_date": "2026-10-31",
     "license": "MIT"
   },
   "suite": {
@@ -1115,7 +1115,7 @@ name: code-review
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/code-review/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use for branch, PR or work-in-progress reviews against repo standards and the spec."
 ---
@@ -1177,7 +1177,9 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 ### 4. Spawn two sub-agents in parallel
 
 Spawn both review sub-agents in the foreground when the active Agent supports
-them, wait for both to return, and aggregate their reports (Step 5). If
+them, wait for both to return, and aggregate their reports (Step 5). Each
+reviewer begins with an empty context of its own, never a copy of this
+conversation, or the separation between axes is lost. If
 delegation is unavailable, run the two axes serially with separate temporary
 notes so one axis does not bias the other.
 
@@ -1205,7 +1207,8 @@ End with a one-line summary: total findings per axis, and the worst issue _withi
 
 - Shared steps: one fixed point, one diff, separate Standards and Spec
   evidence, and side-by-side output without cross-axis reranking.
-- Codex adapter: use two read-only collaboration agents when available.
+- Codex adapter: use two read-only collaboration agents when available, each
+  started clean (a new context, not a fork of the parent session).
 - Claude adapter: use two native subagents when available.
 - AntiGravity adapter: use native delegation or two serial review contexts.
 - Fallback: complete the two reviews serially and keep their notes separate.
@@ -1243,7 +1246,7 @@ name: codebase-design
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/codebase-design/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to design or improve a module interface, place a seam, or make code testable."
 ---
@@ -1361,7 +1364,8 @@ Good interfaces make testing natural:
 ### Agent execution notes
 
 - Shared steps: use the same domain model, constraints, and comparison criteria.
-- Codex adapter: use collaboration agents for design-it-twice when worthwhile.
+- Codex adapter: use collaboration agents for design-it-twice when worthwhile,
+  each started clean (a new context, not a fork of the parent session).
 - Claude adapter: use native subagents.
 - AntiGravity adapter: use native delegation or serial isolated alternatives.
 - Fallback: produce alternatives serially with separate temporary notes.
@@ -1443,7 +1447,7 @@ Show this to the user, then immediately proceed to Step 2. The user reads and th
 
 ### 2. Spawn sub-agents
 
-Spawn 3+ sub-agents in parallel when the active Agent supports them (or run serially in isolated contexts). Each must produce a **radically different** interface for the deepened module.
+Spawn 3+ sub-agents in parallel when the active Agent supports them (or run serially in isolated contexts). Every one of them starts from a clean context instead of inheriting this conversation, so the designs stay independent. Each must produce a **radically different** interface for the deepened module.
 
 Prompt each sub-agent with a separate technical brief (file paths, coupling details, dependency category from [DEEPENING.md](DEEPENING.md), what sits behind the seam). The brief is independent of the user-facing problem-space explanation in Step 1. Give each agent a different design constraint:
 
@@ -1481,7 +1485,7 @@ name: diagnosing-bugs
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/diagnosing-bugs/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when asked to diagnose or debug, or when something is broken, failing or slow."
 ---
@@ -1697,7 +1701,7 @@ name: domain-modeling
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/domain-modeling/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to pin down domain terminology or record an architectural decision."
 ---
@@ -1911,7 +1915,7 @@ name: grill-with-docs
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/grill-with-docs/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to be grilled on a codebase plan and capture domain terms."
 ---
@@ -1953,7 +1957,7 @@ name: implement
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/implement/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to implement an approved spec, issue or ticket."
 ---
@@ -2006,7 +2010,7 @@ name: implement-spec
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/implement-spec/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to implement a whole spec across its ticket frontier."
 ---
@@ -2023,7 +2027,9 @@ is missing, run `$setup-engineering-methods` first.
 The tickets are not a list of steps but a **task graph** with blocking edges, so
 there is always a frontier of tickets ready to start. Keep messages to and from
 sub-agents short and pass **context pointers** (the spec, the tickets, research
-notes, earlier commits) instead of repeating what those already say.
+notes, earlier commits) instead of repeating what those already say. Every
+sub-agent starts with a clean context window; none of them inherits this
+conversation.
 
 ## 1. Anchor on the integration branch
 
@@ -2073,7 +2079,8 @@ Keep going until no open tickets remain:
 1. **Compute the current frontier.** If open tickets remain but the frontier is
    empty, the blocking graph has a cycle or an external blocker — stop and
    report it to the user.
-2. **Start one implementer sub-agent per frontier ticket**, in the background
+2. **Start a new implementer sub-agent for every frontier ticket** (never hand
+   a second ticket to an implementer that already finished one), in the background
    and in parallel when the active Agent and git worktrees support it, each in
    its own worktree branched off the current integration branch HEAD.
    Otherwise execute one frontier ticket at a time serially on the integration
@@ -2114,8 +2121,9 @@ opening PRs are authorized for this run.
 
 Once every ticket is merged into the integration branch and no tracked file
 has uncommitted changes, run `$code-review` against `<base-sha>..HEAD` with the spec itself as the
-Spec source. Fix every finding on the integration branch in a single
-implementer pass and re-run checks until green.
+Spec source. Fix every finding on the integration branch in one pass by a
+newly started implementer (not one reused from a ticket) and re-run checks
+until green.
 
 Then finish the way the tracker closes work: mark the draft PR ready for review
 if one exists; otherwise resolve each ticket (when tracker updates are
@@ -2132,7 +2140,8 @@ authorized that publication step.
   work the frontier with implementers that merge the integration tip before
   reporting, merge each finished branch immediately and recompute the frontier,
   then run a final `$code-review` against `<base-sha>..HEAD`.
-- Codex adapter: use parallel collaboration agents in isolated `git worktree`
+- Codex adapter: start each collaboration agent clean (a new context, not a fork of the parent session) and run
+  them in parallel in isolated `git worktree`
   checkouts when available.
 - Claude adapter: use native background subagents with `git worktree`
   isolation when available.
@@ -2168,7 +2177,7 @@ name: improve-codebase-architecture
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/improve-codebase-architecture/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked for an architecture review or deepening opportunities."
 ---
@@ -2194,7 +2203,8 @@ This command is _informed_ by the project's domain model and built on a shared d
 Read the project's domain glossary (`GLOSSARY.md` or legacy `CONTEXT.md`) and any ADRs in the area you're touching first.
 
 For a large codebase, use the active Agent's read-only exploration delegation
-when available; otherwise explore in the current Agent. Keep the scope bounded
+when available, started in a clean context rather than a fork of this
+conversation; otherwise explore in the current Agent. Keep the scope bounded
 to the selected hot spots. Don't follow rigid heuristics: explore organically
 and note where you experience friction:
 
@@ -2411,7 +2421,7 @@ name: pr
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/pr/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when writing or updating a pull request description, summary visual or body."
 ---
@@ -2616,7 +2626,7 @@ name: prototype
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/prototype/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to sanity-check a state model, logic or UI with a throwaway prototype."
 ---
@@ -2859,14 +2869,16 @@ name: research
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/research/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when researching an engineering question against primary sources, with cited findings."
 ---
 
 Use a read-only background research agent when the active Agent supports it and
 the task is large enough to benefit. Otherwise perform the same steps serially.
-Do not delegate merely to avoid reading the relevant sources.
+Do not delegate merely to avoid reading the relevant sources. A delegated
+researcher starts with a clean context of its own, not a copy of this
+conversation.
 
 Its job:
 
@@ -2881,7 +2893,8 @@ Its job:
 
 - Shared steps: primary sources, cited claims, one Markdown result, no external
   writes beyond the authorized research artifact.
-- Codex adapter: use a read-only collaboration agent when appropriate.
+- Codex adapter: use a read-only collaboration agent when appropriate, started
+  clean (a new context, not a fork of the parent session).
 - Claude adapter: use a native background subagent when appropriate.
 - AntiGravity adapter: use native delegation or the serial fallback.
 - Fallback: research serially in the current Agent.
@@ -2926,7 +2939,7 @@ name: retro
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/retro/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to run a session retrospective on agent tooling."
 ---
@@ -3067,7 +3080,7 @@ name: tdd
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/tdd/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when the user wants test-first work, red-green-refactor, or integration tests."
 ---
@@ -3272,7 +3285,7 @@ name: to-spec
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/to-spec/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to turn this conversation into a spec or PRD."
 ---
@@ -3386,7 +3399,7 @@ name: to-tickets
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/to-tickets/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to split a plan or spec into tracer-bullet tickets."
 ---
@@ -3529,7 +3542,7 @@ name: triage
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/triage/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to triage issues or external pull requests."
 ---
@@ -3998,7 +4011,7 @@ name: wayfinder
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/wayfinder/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to map a large, foggy, multi-session effort."
 ---
@@ -4111,7 +4124,7 @@ User invokes with a loose idea.
 2. **Map the frontier.** Grill again, **breadth-first** this time: fan out across the whole space rather than deep on any one thread, surfacing the open decisions and the first steps takeable now. **If this surfaces no fog** (the way to the destination is already clear, the whole journey small enough for one session), you don't need a map. Stop and ask the user how they'd like to proceed.
 3. **Create the map** (label `wayfinder:map`): Destination and Notes filled in, Decisions-so-far empty, the fog sketched into **Not yet specified**.
 4. **Create the tickets you can specify now** as child issues of the map, then wire blocking edges and any cross-references in a **second pass** once every issue has its real id (never leave `#<n>` placeholders in a body). Wiring sorts them into the frontier and the blocked; everything you can't yet specify stays in the fog (the **Not yet specified** section).
-5. **Resolve research tickets independently.** Use parallel read-only `$research` agents when the active Agent supports them and the tickets are independent; otherwise work them serially. If the user authorized Git publication for research notes, push a `research/<name>` branch and link the markdown file on that branch from the resolution comment, but **open no PR**; otherwise keep a cited repo note or temporary artifact.
+5. **Resolve research tickets independently.** Use parallel read-only `$research` agents, each started in a clean context rather than a fork of this session, when the active Agent supports them and the tickets are independent; otherwise work them serially. If the user authorized Git publication for research notes, push a `research/<name>` branch and link the markdown file on that branch from the resolution comment, but **open no PR**; otherwise keep a cited repo note or temporary artifact.
 6. Stop: charting is one session's work; it hand-resolves nothing.
 
 ### Work through the map
@@ -4161,7 +4174,7 @@ name: wizard
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/wizard/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to generate an interactive bash wizard for manual setup, secrets or cutovers."
 ---
@@ -4653,7 +4666,7 @@ name: setup-engineering-methods
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/setup-matt-pocock-skills/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to set up the Engineering Methods suite for a repo."
 ---
@@ -4694,6 +4707,14 @@ Recommend the tracker already used by the repository:
 - Local Markdown: use `.scratch/<feature>/`.
 - Other: record the user's real Jira, Linear, or custom workflow as prose.
 
+A GitHub or GitLab tracker only works against a repository the tools can
+reach. If no `git remote` points at the chosen host, ask the user for the
+repository URL and include the wiring (`git init` when there is no repo yet,
+then `git remote add origin <url>`) in the patch you confirm in step 4. The
+tracker counts as connected once `gh repo view` (or `glab repo view`) run
+inside the checkout shows that project; if it never does, stop and tell the
+user what is missing instead of writing tracker docs.
+
 Use the relevant seed in `references/issue-tracker-*.md`. The tracker document
 is the adapter; the engineering Skills keep one common ticket contract.
 
@@ -4703,8 +4724,11 @@ If `$triage` is installed, recommend the canonical role vocabulary:
 
 ## 3. Select the domain layout
 
-Default to a single root `GLOSSARY.md` (or keep an existing `CONTEXT.md`) and
-`docs/adr/`.
+Default to a single root `GLOSSARY.md` and `docs/adr/`. When the repo still has
+a legacy `CONTEXT.md` or `CONTEXT-MAP.md`, offer (as part of the step 4 patch)
+to rename it with `git mv` to the matching `GLOSSARY` name and to update the
+file names in `docs/agents/domain.md`; the suite looks for `GLOSSARY.md`. If
+the user declines, keep the legacy name and record it in `domain.md`.
 
 Offer a root `GLOSSARY-MAP.md` with context-local glossaries and ADRs only when
 the live repository is genuinely multi-context. Domain files are created lazily
@@ -4854,11 +4878,20 @@ the `gh` CLI for connector gaps and checkout-specific operations.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
-- **Close**: `gh issue close <number> --comment "..."`
+- **Sub-issue of a parent**: `gh issue create --parent <parent> ...`, or link later with `gh issue edit <parent> --add-sub-issue <child>` on recent `gh` (upstream names 2.94+). On older `gh`, use `gh api --method POST` against the parent's `sub_issues` endpoint with `-F sub_issue_id=<child-db-id>` (the child's numeric `.id`, as in **Blocking**). Without sub-issues, start the child body with `Part of #<parent>`.
+- **Blocking**: record edges as GitHub's native issue dependencies so they show in the UI. Recent `gh` can attach them at creation (`--blocked-by <n>,<n>` on `gh issue create`) or later (`--add-blocked-by <blocker>` on `gh issue edit <child>`). Older `gh`: call the child's `dependencies/blocked_by` endpoint through `gh api --method POST`, passing `issue_id` set to the blocker's numeric database id (`.id` from `gh api repos/<owner>/<repo>/issues/<n>`; the `#number` and `node_id` will not work). Where dependencies are missing, write `Blocked by: #<n>, #<n>` as the child body's first line instead. Once every blocker is closed, the ticket is free to start.
+- **Count open blockers**: read `.issue_dependencies_summary.blocked_by` from `gh api repos/<owner>/<repo>/issues/<n>`; it counts only open blockers, so 0 means the ticket can start. `gh issue view <n> --json blockedBy` lists closed blockers too, so filter its nodes to `state == "OPEN"` before counting.
+- **Close**: post the explanation first with `gh issue comment <number> --body "..."`, then run `gh issue close <number>`. If the issue is already closed, `gh issue close --comment` silently discards the comment while still exiting 0.
 
 Resolve the repository from the user's URL or `git remote -v`. Restate the
 exact external write target before applying a comment, label, close, or other
 state change.
+
+Only file issues into the user's own repository. Never open issues on the
+upstream repository these skills were adapted from unless the user owns it. In
+a fork, `gh` may default to the upstream parent. Run `gh repo view --json nameWithOwner` once per session
+ahead of creating any issue, and ask the user before going on if the result is
+not their repository.
 
 ## Pull requests as a triage surface
 
@@ -4866,7 +4899,7 @@ state change.
 
 When set to `yes`, PRs run through the same labels and states as issues, using the `gh pr` equivalents:
 
-- **Read a PR**: `gh pr view <number> --comments` and `gh pr diff <number>` for the diff.
+- **Read a PR**: run `gh pr view <number>` for the body, then `gh pr view <number> --comments` (outside a terminal it prints only the comments, not the body), and `gh pr diff <number>` for the diff.
 - **List external PRs for triage**: `gh api --paginate 'repos/{owner}/{repo}/pulls?state=open' --jq '[.[] | select(.author_association | IN("CONTRIBUTOR","FIRST_TIME_CONTRIBUTOR","NONE")) | {number, title, body, user: .user.login, author_association, labels: [.labels[].name]}]'` (REST `pulls` exposes `author_association`, which `gh pr list --json` does not; drop `OWNER`/`MEMBER`/`COLLABORATOR`).
 - **Comment / label / close**: `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
 
@@ -4885,9 +4918,9 @@ Run `gh issue view <number> --comments`.
 Used by `$wayfinder`. The **map** is a single issue with **child** issues as tickets.
 
 - **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
-- **Child ticket**: an issue linked to the map as a GitHub sub-issue (`gh issue create --parent <map>` or `gh issue edit <child> --add-sub-issue <child>` where supported, or `gh api --method POST repos/<owner>/<repo>/issues/<map>/sub_issues -F sub_issue_id=<child-db-id>` where `<child-db-id>` is the numeric `id` from `gh api repos/<owner>/<repo>/issues/<child> --jq .id`). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
-- **Blocking**: GitHub's **native issue dependencies** — the canonical, UI-visible representation. Add an edge with `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). GitHub reports `issue_dependencies_summary.blocked_by` (open blockers only — the live gate). Where dependencies aren't available, fall back to a `Blocked by: #<n>, #<n>` line at the top of the child body. A ticket is unblocked when every blocker is closed.
-- **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (`issue_dependencies_summary.blocked_by > 0`, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
+- **Child ticket**: an issue linked to the map as a GitHub sub-issue (see **Sub-issue of a parent** under Conventions). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
+- **Blocking**: as **Blocking** under Conventions.
+- **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (per **Count open blockers**, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
 - **Claim**: `gh issue edit <n> --add-assignee @me` — the session's first write.
 - **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
 AGENT_LAZYPACK_SETUP_ENGINEERING_METHODS_REFERENCES_ISSUE_TRACKER_GITHUB_MD_33DD615144
@@ -4918,7 +4951,7 @@ Infer the repo from `git remote -v`: `glab` does this automatically when run ins
 When set to `yes`, MRs run through the same labels and states as issues, using the `glab mr` equivalents:
 
 - **Read an MR**: `glab mr view <number> --comments` and `glab mr diff <number>` for the diff.
-- **List external MRs for triage**: `glab mr list -F json`, then keep only MRs whose author is not a project member/owner (a contributor's MR, not a maintainer's in-flight work).
+- **List external MRs for triage**: `glab mr list` with `-O json` (the flag is `-O`, not `-F`), then keep only MRs whose author is not a project member/owner (a contributor's MR, not a maintainer's in-flight work).
 - **Comment / label / close**: `glab mr note`, `glab mr update --label`/`--unlabel`, `glab mr close`.
 
 Unlike GitHub, GitLab numbers issues and MRs separately, so `#42` is unambiguous once you know which surface the maintainer means.
@@ -4936,9 +4969,9 @@ Run `glab issue view <number> --comments`.
 Used by `$wayfinder`. The **map** is a single issue with **child** issues as tickets.
 
 - **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `glab issue create --label wayfinder:map`. (On GitLab tiers with native epics, an epic may hold the map instead; a labelled issue works everywhere.)
-- **Child ticket**: an issue carrying `Part of #<map>` at the top of its description and labels `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
+- **Child ticket**: an issue carrying `Part of #<map>` at the top of its description, related to the map through an issue link (`glab issue create` with `--link-type relates_to` and `--linked-issues <map>`; per upstream, not run locally), and labels `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
 - **Blocking**: GitLab's **native blocking link** — the canonical, UI-visible representation. Add it with the `/blocked_by #<n>` quick action, posted as a note (`glab issue note <child> --message "/blocked_by #<blocker>"`). Native blocking links are a Premium/Ultimate feature; on the free tier (or where unavailable) fall back to a `Blocked by: #<n>, #<n>` line at the top of the description. A ticket is unblocked when every blocker is closed.
-- **Frontier query**: `glab issue list -O json` scoped to the map's children, drop any with an open blocker — a native `is_blocked_by` link to an open issue (`glab api projects/:id/issues/<child-iid>/links`), or an open issue in the `Blocked by` line — or an assignee; first in map order wins.
+- **Frontier query**: find the map's children through its issue links (`glab api projects/:id/issues/<map>/links`) and keep the open ones labelled `wayfinder:<type>`; drop any with an open blocker — a native `is_blocked_by` link to an open issue (`glab api projects/:id/issues/<child-iid>/links`), or an open issue in the `Blocked by` line — or an assignee; first in map order wins.
 - **Claim**: `glab issue update <n> --assignee @me` — the session's first write.
 - **Resolve**: `glab issue note <n> --message "<answer>"`, then `glab issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
 AGENT_LAZYPACK_SETUP_ENGINEERING_METHODS_REFERENCES_ISSUE_TRACKER_GITLAB_MD_6696BEFA26
@@ -5010,7 +5043,7 @@ name: grill-me
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/grill-me/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when the user asks to be grilled or to stress-test a plan or design."
 ---
@@ -5043,7 +5076,7 @@ name: grilling
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/grilling/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when the user wants to stress-test a plan or idea, or says grill."
 ---
@@ -5060,7 +5093,7 @@ Format each question in a round as:
 
 Where a question has discrete options, list them and name the recommended one; where it's open-ended, propose a concrete default. Word each question so the user can accept the recommendation by replying "yes" (e.g. `1: yes`).
 
-Separate **facts** (discoverable from the environment — codebase, files, web, tools) from **decisions** (intent and trade-offs only the user can settle). Never ask the user a fact you can look up: dispatch sub-agents (or check directly) to look up facts, and don't hold back frontier questions that don't depend on the lookup. If a branch is gated on a lookup, leave that branch for the next round once the sub-agent returns.
+Separate **facts** (discoverable from the environment — codebase, files, web, tools) from **decisions** (intent and trade-offs only the user can settle). Never ask the user a fact you can look up: dispatch sub-agents (each with a clean context of its own, not a fork of this conversation) or check directly to look up facts, and don't hold back frontier questions that don't depend on the lookup. If a branch is gated on a lookup, leave that branch for the next round once the sub-agent returns.
 
 Do not implement or change external state until the user confirms shared
 understanding. A request to grill is authorization to interview, not to build.
@@ -5087,7 +5120,7 @@ name: handoff
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/handoff/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to hand a task to a fresh Agent session."
 ---
@@ -5136,7 +5169,7 @@ name: teach
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/teach/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked for a stateful, multi-session teaching workspace."
 ---
@@ -5470,7 +5503,7 @@ name: to-questionnaire
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/to-questionnaire/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to turn a decision into an async questionnaire."
 ---
@@ -5567,7 +5600,7 @@ name: wait-what
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/wait-what/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to re-pitch the last message in plain English."
 ---
@@ -5602,7 +5635,7 @@ name: writing-for-agents
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/writing-for-agents/SKILL.md"
-  upstream-baseline: "5beb35b040e3de97e54fa9e386d7e42d15c295c2"
+  upstream-baseline: "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to study or apply the upstream agent-writing guide."
 ---

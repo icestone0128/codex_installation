@@ -42,6 +42,13 @@
 - [ ] 4. `python3 "$D" local score_fake <run_id>`：判定全部符合預期答案才算過。
 - [ ] 5. `python3 "$D" bridge stop`，再 `bridge check` 回報剩餘單元與實際用量；結果寫回 Item 54〈作者電腦的安裝結果〉並重新同步 LazyPack。
 
+**Engineering Methods 上游追蹤（2026-10-31 排程，基線已升到 `a496f551`）；沒有新 skill、刪除或改名需要 Arry 決定，剩下全新 Agent 提的低度建議，遇到再修**：
+
+- [ ] `setup-engineering-methods/references/issue-tracker-github.md`：舊版 `gh` 的 fallback 只寫 endpoint 名稱，可補完整 `repos/<owner>/<repo>/issues/<n>/…` 路徑與 `blockedBy` 的 jq 篩選寫法。
+- [ ] `setup-engineering-methods/SKILL.md`：步驟 4 的清單補上 remote 設定與 `git mv` 改名兩項，並寫明「repo 連不到就停」在步驟 5 寫入之前。
+- [ ] 同檔「suite 只找 `GLOSSARY.md`」與其他 skill 仍接受舊 `CONTEXT.md` 的說法不一致，擇一統一。
+- [ ] GitLab tracker 的 `--linked-issues`／`--link-type` 與 `glab mr list -O json` 依上游、未實跑（本機沒有 glab）。
+
 **機密掃描器停在第十一輪（2026-10-30，Arry 同意收手）；剩下的低度項目，遇到再修**：
 
 - [ ] 漏擋：三段點號組成的值（`"Abc.Def.Ghi9"`）、只有字母的長 key（約 0.15%）、名稱是 `password`（非 passphrase）且值是不含數字的多字句、`ADMIN_PASSWORD_TYPE` 這類名稱配全字母值、含冒號或點號的 key（`tenant:prod:…`）、`locales/` 裡含點號的兩段式 key。
@@ -55,6 +62,8 @@
 Colab 測試仍等每月免費單元；其餘紀錄與同步無技術阻塞。Firebase MCP 作用中專案與本 repo 不同，任何 Firebase 操作都必須先核對目標。
 
 ## Last verified
+
+2026-10-31 05:25 CST，Claude 排程 upstream-refresh-engineering，device=Arrys-MacBook-Air.local；`mattpocock/skills` 5beb35b→a496f55 改寫整合 11 個檔並升級 27 個 skill 基線；verify_suite 與 Item 40 隔離安裝 27 PASS、skills 內嵌 52 identical、knowledge 12 identical、0 version pin、懶人包與助手鏡像一致；全新 Agent 兩輪驗收，第二輪全 PASS。
 
 2026-10-31 05:05 CST，Claude，device=Arrys-MacBook-Air.local；收工：資安複核與歷史清除完成並驗證（遠端與本機計數 0、fsck 正常）、本機備份清空、新增 2 則 T2 記憶、LazyPack 與鏡像重新同步。
 
