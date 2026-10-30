@@ -55,7 +55,7 @@ Colab 測試仍等每月免費單元；其餘紀錄與同步無技術阻塞。Fi
 
 ## Last verified
 
-2026-10-30 20:20 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第十一輪：修掉第十輪複驗的 2 高 5 中（句子規則回溯爆炸、語系路徑太寬讓真密碼過、帶數字的 passphrase、點號名稱、翻譯複合字、佔位字接數字被欄位名放行、Rails 不加引號的翻譯）；回歸 385／385（bash 3.2／5.3、Python 3.15／3.9，含 40 項清單 3 秒內的時間上限）。真實專案對 e2ada7b：gitea 少 374、mastodon 少 214 筆，全在語系檔，語系檔以外 0 筆消失；這輪修正只做本機實測，依 Arry 同意的節奏停在這輪。另 pull 雲端 2 個 commit（`firestore.rules` 移除公開讀寫，尚未部署到 Firebase）。
+2026-10-30 20:20 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第十一輪：修掉第十輪複驗的 2 高 5 中（句子規則回溯爆炸、語系路徑太寬讓真密碼過、帶數字的 passphrase、點號名稱、翻譯複合字、佔位字接數字被欄位名放行、Rails 不加引號的翻譯）；回歸 385／385（bash 3.2／5.3、Python 3.15／3.9，含 40 項清單 3 秒內的時間上限）。真實專案對 e2ada7b：gitea 少 374、mastodon 少 214 筆，全在語系檔，語系檔以外 0 筆消失；這輪修正只做本機實測，依 Arry 同意的節奏停在這輪。另 pull 雲端 2 個 commit（`firestore.rules` 移除公開讀寫），20:22 已部署到 Firebase `codex-4e80b`，未登入讀寫 `wordcloud_words`／`test_collection` 實測回 `PERMISSION_DENIED`；Jack 感恩餐會網站用的是另一個專案 `live-wordcloud-89273`，不受影響。
 
 2026-10-30 19:40 CST，Claude，device=Arrys-MacBook-Air.local；機密掃描器第十輪：修掉第九輪複驗的 4 條中等（語系檔與含小數字的表單提示、清單外翻譯與複合字、欄位名稱、佔位字接數字），改成依檔案路徑辨識語系檔；回歸 357／357（bash 3.2／5.3、Python 3.15／3.9）。真實專案比對（相對 e2ada7b）：gitea 少 376 筆（語系檔誤擋）、多 12 筆公開 credential ID；django 多 2 筆測試資料；mastodon 少 103 筆誤擋、多 1 筆真金鑰；這輪修正只做本機實測。
 
