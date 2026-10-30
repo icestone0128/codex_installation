@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Repo：main，GitHub Private，與 origin 同步。遠端只剩 main 與新雲端 session 的 `claude/funny-volta-4vej9b`（內容同 main）；Pages 未啟用，本 repo 無 Firebase Hosting 設定或 Netlify 連結。
-- 資安掃描（10-31 03:05 AntiGravity）：完成全域 102 個 skills、LazyPack 69 檔、repo 工作區 113 檔的機密、A 級危險指令、提示注入與倉庫可見性審核；歷史部分只掃了 369 個 commit 訊息與最近 50 個 commit 的內容。0 個真實機密外洩、0 個違規 A 級危險指令、0 個未防護注入漏洞；GitHub 確認為 Private。Claude 同日複核：重掃全部 369 個 commit 內容（不跳過 allow 行），找到 87d4d6b（10-24）的 HANDOFF 曾寫入一個課程類私有字樣作為備份資料夾名，b33a5ee 已從檔案移除但仍留在歷史；其餘命中都是掃描器測試或誤擋範例。另查：agent 設定檔與 shell profile 無明文金鑰、`~/.codex/secrets` 為 700、Google Workspace MCP 只聽 127.0.0.1、5 個 Public repo 都是無自有 commit 的 fork、本 repo 無協作者／deploy key／webhook／Actions secret、hook 已安裝。原始報告在 `100_Todo/archive/security-audit/`（不進 Git）。
+- Repo：main，GitHub Private，與 origin 同步。遠端只剩 main（10-31 改寫歷史後，舊 commit SHA 全部失效，其他 clone 要重新 clone 或 reset 對齊）；Pages 未啟用，本 repo 無 Firebase Hosting 設定或 Netlify 連結。
+- 資安掃描（10-31 03:05 AntiGravity）：完成全域 102 個 skills、LazyPack 69 檔、repo 工作區 113 檔的機密、A 級危險指令、提示注入與倉庫可見性審核；歷史部分只掃了 369 個 commit 訊息與最近 50 個 commit 的內容。0 個真實機密外洩、0 個違規 A 級危險指令、0 個未防護注入漏洞；GitHub 確認為 Private。Claude 同日複核：重掃全部 369 個 commit 內容（不跳過 allow 行），找到 87d4d6b（10-24）的 HANDOFF 曾寫入一個課程類私有字樣作為備份資料夾名，已於 10-31 04:57 由 Arry 改寫歷史並 force push 清除（遠端 main 370 個 commit 計數 0、最新樹不變；帶舊歷史的雲端分支已刪，本機已 reset 對齊；舊歷史 bundle 在 `~/.local/share/agent-tools/history-scrub/codex_installation/`）；其餘命中都是掃描器測試或誤擋範例。另查：agent 設定檔與 shell profile 無明文金鑰、`~/.codex/secrets` 為 700、Google Workspace MCP 只聽 127.0.0.1、5 個 Public repo 都是無自有 commit 的 fork、本 repo 無協作者／deploy key／webhook／Actions secret、hook 已安裝。原始報告在 `100_Todo/archive/security-audit/`（不進 Git）。
 - doc-to-md 1.7.0：同一入口支援文字／選用本機 OCR／VLM、逐頁混合 PDF 分流、原文與註記分離、看圖校對紀錄及安全打包；主安裝指令已明列 --with-ocr。Item 18 完整內嵌 22 檔，含 8 支功能 Python、2 支測試、2 份依賴、兩平台安裝器與說明。
 - 驗收：18 項回歸、繁中校準及混合 4 頁獨立 Agent 驗收通過；從 Item 18 重建的新 package／新 venv／新模型快取也通過 18 項測試，同一 4 頁樣本原始辨識結果與本機逐字相同。不是原樣執行兩平台 OS installer 的驗收；Windows 尚未實機驗證。
 - OCR 邊界：稀疏數字誤判空白已修復，孤立數字仍可能辨識不到，會進需看圖關卡。手寫、直排、公式、複雜表格／多欄仍須看圖；不同 AI 或未來套件版本不保證逐字同結果。原始素材、頁圖和模型不進 Git。
@@ -43,8 +43,6 @@
 - [ ] 4. `python3 "$D" local score_fake <run_id>`：判定全部符合預期答案才算過。
 - [ ] 5. `python3 "$D" bridge stop`，再 `bridge check` 回報剩餘單元與實際用量；結果寫回 Item 54〈作者電腦的安裝結果〉並重新同步 LazyPack。
 
-**Git 歷史私有字樣（2026-10-31 Claude 複核發現，低嚴重度，Arry 決定是否處理）**：87d4d6b 的 HANDOFF 曾寫入一個課程類字樣當備份資料夾名，現行檔案已移除，只剩歷史；repo 是 Private。要清掉得改寫全部歷史並 force push（A 級，只能 Arry 自己在終端機做）。已實測 `cross-device-sync/scripts/prepare-history-scrub.sh` 可產生只改這 2 處、369 個 commit、最新樹不變的重寫副本（規則檔一行：`<字樣>-integration<TAB>integration`，放 repo 外）。做之前先 commit 並 push 所有本機變更；force push 後要刪掉遠端 `claude/funny-volta-4vej9b`（仍帶舊歷史），各 clone 再 `git fetch` 對齊。同日也修了該腳本與 `scrub-history.pl` 遇到非 UTF-8 檔案會中止或改壞位元組的問題。
-
 **機密掃描器停在第十一輪（2026-10-30，Arry 同意收手）；剩下的低度項目，遇到再修**：
 
 - [ ] 漏擋：三段點號組成的值（`"Abc.Def.Ghi9"`）、只有字母的長 key（約 0.15%）、名稱是 `password`（非 passphrase）且值是不含數字的多字句、`ADMIN_PASSWORD_TYPE` 這類名稱配全字母值、含冒號或點號的 key（`tenant:prod:…`）、`locales/` 裡含點號的兩段式 key。
@@ -58,6 +56,8 @@
 Colab 測試仍等每月免費單元；其餘紀錄與同步無技術阻塞。Firebase MCP 作用中專案與本 repo 不同，任何 Firebase 操作都必須先核對目標。
 
 ## Last verified
+
+2026-10-31 04:58 CST，Claude，device=Arrys-MacBook-Air.local；複核 AntiGravity 資安審核並補掃全部歷史、knowledge／記憶／備份、本機設定與 GitHub 設定；Arry 親手 force push 清掉歷史中的課程字樣，刪除舊雲端分支，本機 reset 對齊 e8f7e66。
 
 2026-10-31 03:05 CST，AntiGravity，device=Arrys-MacBook-Air；完成全域 Skills、LazyPack、Repo 工作目錄與 Git 歷史全方位資安審核（機密、A 級危險指令、提示注入、歷史 commit），確認無洩漏與注入風險；Repo 為 Private。
 
