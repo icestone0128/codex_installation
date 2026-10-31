@@ -440,7 +440,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a fully local generative 16:9 AI short drama (local Qwen first frames, BreezyVoice dialogue, MiniMax H3 video, Music 3 score) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a fully local generative 16:9 AI short drama (local Qwen first frames, upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 | `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
 | `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
@@ -471,7 +471,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
 | `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
 | `voice-voxcpm2` | Authorized cloned voice: primary is the Breeze Blue cloud clone via `voice-reply --breeze-profile`, with local VoxCPM2 as its fallback; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
-| `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only for `local-ai-short-film` character lines or an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) and never general narration; assess CPU speed and listen to several seeds. |
+| `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only as the `local-ai-short-film` upstream fallback for a line H3 keeps misreading when Ming is unavailable or still misreads it, or on an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) except in that `local-ai-short-film` upstream fallback, where a consented own recording may be the character reference voice shared with H3 and Ming; never general narration; assess CPU speed and listen to several seeds. |
 
 ### Speech-to-text
 
@@ -806,7 +806,7 @@ metadata:
 ## 什麼時候不要用
 
 - 一般旁白、語音回覆：走 `voice-reply` 的男聲／女聲路線，不用 BreezyVoice。
-- 使用者本人的聲音：走 `voice-reply --breeze-profile <name>`（全域克隆路線），不拿本人錄音當 BreezyVoice 參考音。
+- 使用者本人的聲音：走 `voice-reply --breeze-profile <name>`（全域克隆路線），本工具箱不拿本人錄音當 BreezyVoice 參考音（例外：`local-ai-short-film` 有工具照上游時，BreezyVoice 備案在上游 runtime 或 Colab 裡跑，本人同意的錄音可以當角色參考音；那不經本工具箱）。
 - 機密或不能上傳的內容：不用 MiniMax（會上傳提示詞與素材）。
 - 有 Google AI 方案或 Colab 單元、要照原流程把整支短劇做完：用 `local-ai-short-film` 的 Colab 模式（同一套參考圖鎖住角色長相，配音、配樂也在雲端），不是一鏡一鏡用 MiniMax API。
 - 剪接、字幕、去靜音、包裝：用 `video-processing-automation`；HTML 動畫或歌詞 MV：用 `code-animation-video`。
@@ -858,7 +858,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停。整支片先用 `estimate --count` 給總數。
 - **工具評估**：MiniMax 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。
 - 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。首幀模式的鏡頭有台詞時先告知並詢問：那段聲音由 H3 生成，不受男聲／女聲路線控制（見 `knowledge/聲音生成路由.md` #7）。拿不定時先各做一鏡給使用者看。
-- BreezyVoice 只在兩種情況用：`local-ai-short-film` 的角色台詞，或使用者明確指定。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
+- BreezyVoice 只在兩種情況用：`local-ai-short-film` 照上游時，H3 念錯、Ming 用不了或仍念錯的那幾句（通常由上游 runtime 或 Colab 自己跑），或使用者明確指定。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
@@ -876,7 +876,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 
 - `install` 印出 `STOP：`（硬碟不夠、下載不完整、指令失敗）：照訊息處理後重跑，會從斷點續傳。
 - MiniMax 估價還沒給使用者確認、超過預算、`key-check` 失敗，或內容是機密。
-- BreezyVoice 參考聲音沒有使用權，或要用的是使用者本人的聲音。
+- 本工具箱的 BreezyVoice 參考聲音沒有使用權，或要用的是使用者本人的聲音（例外：`local-ai-short-film` 有工具照上游時，BreezyVoice 備案在上游 runtime 或 Colab 裡跑，本人同意的錄音可以當角色參考音；那不經本工具箱）。
 - 要把非 CC0 的檔案放進音效庫。
 
 ## 驗收
@@ -1066,7 +1066,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 - `seed`、`steps`、`size` 等本機參數雲端不支援，會被忽略並提示。
 - 提示詞 lint 有錯就不送，確定要送才加 `--force`。
 
-這樣做出來的是一鏡一鏡的 `clip.mp4`。原流程的 `make_film.py` 其他步驟（Qwen 首幀、Music 3 配樂、NVIDIA 放大）仍需要 Windows＋NVIDIA；在 Mac 上，首幀改用 Agent 內建生圖（`image-generator`），配音用 BreezyVoice 或 `voice-reply`，配樂與剪接用現有工具。
+這樣做出來的是一鏡一鏡的 `clip.mp4`。原流程的 `make_film.py` 其他步驟（Qwen 首幀、Music 3 配樂、NVIDIA 放大）仍需要 Windows＋NVIDIA；在 Mac 上，首幀改用 Agent 內建生圖（`image-generator`），配音用 `voice-reply`（要克隆的聲音走 Breeze Blue 雲端；BreezyVoice 只在使用者明確要求時用），配樂與剪接用現有工具。
 
 ## 授權與標示
 

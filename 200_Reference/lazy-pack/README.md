@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-31 更新：[[50-Local-AI-Short-Film-Skill-安裝]] 的 `local-ai-short-film` 升到 0.9.0：角色台詞改成照上游的軟體預設。有 Colab 或 NVIDIA 時，參考音由上游 Breeze TTS 2 設計或用有權利的錄音，H3 拿參考音自念，念錯的句子用 Ming、再用 BreezyVoice；工具無法使用時，參考音與台詞才改走 `voice-reply` 與 Breeze Blue 真人克隆。（同日稍早的 0.8.2 已加入本機＋Colab 預留鏡頭、雲端只補傳缺的檔，以及不把 API 金鑰與多個 Colab 帳號設定傳給上游腳本的防護。）
+
 2026-10-24 更新（二）：[[58-Weekly-Update-Check-Skill-安裝]] 修正 shell 變數緊接中文標點時的解析錯誤，涵蓋報告結尾、檢查警告／失敗、Python 版本、npm 與 App 訊息。附 9 項離線回歸，確認成功／警告／失敗的計數與退出碼，以及 dry-run 不執行安裝器；沒有因此執行整機更新。
 
 2026-10-24 更新：完成多輪缺口補強，沿用既有 15 個共用 skills，不增加新的技能入口。簡報補上 SOIL core／互動規格檢查、離線 HTML 起手式與無損素材內嵌；動畫簡報修正 HTML 保留、主題對比、中文字型與靜音剪片安全檢查；影片後製加入保守字幕切分、逐段人工校詞及 VFR 處理；短片強化時間軸報告、檔案雜湊與參數防繞過，另可用既有素材產生本機讀本。其餘補上學術與研究證據鏈、Gem 匯出轉接、資訊圖表分層與靜態 SVG 檢查、交接裝置判讀、YouTube 執行環境預檢、網站深層路由驗收與文件工具 smoke。NotebookLM 登入與 Google Workspace OAuth 分開診斷，資料庫政策只在已核准測試環境驗證。未自動安裝選用平台、升級本機 runtime、啟用雲端生成或擴權；來源基準與取捨保留於私有登錄。
@@ -275,7 +277,7 @@
 46：Cloudflare + D1 OAuth 讀寫安裝；不是 skill，整合 Wrangler CLI、Cloudflare API MCP、Codex／Claude／AntiGravity adapters、六項 MCP 權限、OAuth 逾時防重複、新對話 GET-only 驗收與撤銷流程。為複製實測效果而授予 D1 Write，但安裝驗收不使用寫入能力
 48：Supabase CLI 部署基礎；不是 skill，使用官方 CLI、Dashboard 登入與 CLI 原生憑證儲存，建立 `init → link → db push --dry-run → 明確確認後部署` 的跨 Agent 共用路線；含上游內容對照、非互動登入、PAT 外洩撤銷、空 project 清單判讀與實測基線；不安裝 MCP、不傳遞 `service_role` key、不自動建立雲端專案
 49：deid；本機去識別化工具＋三 Agent 共用 skill。把姓名、電話、身分證、Email、車牌、地址、出生日期換成代號，健康、家庭、事件、金額與機構名稱刻意保留；不可逆、不留對照表、不連網。內嵌完整 macOS／Linux／Windows 安裝器與 skill，NER 模型（GPL-3.0）以 `49-assets/` 附檔提供
-50：local-ai-short-film；AI 短劇工作流（Qwen 首幀、BreezyVoice 台灣腔配音、MiniMax H3 影片、Music 3 配樂）的三 Agent skill。跨平台硬體偵測決定 32GB／16GB VRAM 三個本機版中的哪一個，跑不動就改裝 Google Colab 雲端版（含 Colab CLI 與登入、授權地區、花費三道關卡）；新增 `video-tool-evaluation` 的 `gen-local-ai-film` 與 `gen-colab-ai-film` route；文字改寫自 CC BY-NC 4.0 上游，非商業使用
+50：local-ai-short-film；AI 短劇工作流（Qwen 首幀、MiniMax H3 影片與角色自念台詞、Music 3 配樂）的三 Agent skill。跨平台硬體偵測決定 32GB／16GB VRAM 三個本機版中的哪一個，跑不動就改裝 Google Colab 雲端版（含 Colab CLI 與登入、授權地區、花費三道關卡）；新增 `video-tool-evaluation` 的 `gen-local-ai-film` 與 `gen-colab-ai-film` route；文字改寫自 CC BY-NC 4.0 上游，非商業使用
 51：code-animation-video；用程式畫面做會動的影片，兩種模式：旁白解說片（子句對畫面、三色主題、授權照片與 AI 影片層、子句截圖審查與響度量測）與歌詞 MV／配樂短片（先量音檔、逐句時間表只用原稿、原創配樂、試片），自主完成並自我檢查；共用 `video-tool-evaluation` 的 `route-code-animation` 與 `asset-wikimedia-commons`
 52：ai-level-check；讀本機真實的 AI 對話紀錄（Claude Code、Codex、AntiGravity），產出有證據、可追溯的 AI 使用能力報告。含第 0 步隱私同意閘門、collect.py 跨 Agent 紀錄掃描、LV0–LV5 使用等級判準、四項系統驗證、16 型人物誌（風格不是分數）與 report-skeleton.html 單檔 HTML 報告交付
 53：media-asset-kit；影音素材工具箱，一支安裝腳本裝五個元件到每台機器的 `MEDIA_KIT_HOME`：58 個 CC0 真實錄音音效、BS-RoFormer 人聲／伴奏分離、BreezyVoice 台灣腔配音（Mac 用 CPU）、Blender，加上 MiniMax H3 雲端影片（先估價、使用者同意才送出）；`video-tool-evaluation` 新增五個 route

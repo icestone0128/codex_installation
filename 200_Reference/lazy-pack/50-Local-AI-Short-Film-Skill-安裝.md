@@ -125,7 +125,7 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
    ```
 
    輸出含 `FAIL` 或沒有 `ALL OK` 時，腳本會拒絕記錄。
-4. 把挑配音候選的聽寫換成 Groq 優先（原版另存，隨時可還原）：
+4. 把 BreezyVoice 備案挑候選的聽寫換成 Groq 優先（原版另存，隨時可還原；H3 自念、Ming 與 `voice-reply` 不經這一步）：
 
    ```bat
    py -3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" groq-pick --enable
@@ -133,7 +133,7 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
    ```
 
    Groq 金鑰放環境變數 `GROQ_API_KEY` 或 `%USERPROFILE%\.codex\secrets\groq_api_key`；沒有金鑰也能跑，只是全部改用本機。要回到上游原版就 `groq-pick --disable`。
-5. 跑上游的全本地示範片，由人看過成片，並確認 `out\voice\bv\asr_engine.json` 寫的是 `groq`，再開始做正式的片。
+5. 跑上游的全本地示範片，由人看過成片，再開始做正式的片。示範片有句子走到 BreezyVoice 備案時，另外確認 `out\voice\bv\asr_engine.json` 寫的是 `groq`。
 
 順序、易錯處與常見狀況整理在 skill 的 `references/runtime-install.md`。鏡頭很多時想讓本機與 Colab 一起跑 H3，重跑 `install --colab-cli` 補裝 CLI，再照上面〈Google Colab〉的登入、授權地區與花費步驟，用 `colab hybrid …`。
 
@@ -196,11 +196,13 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" s
 ### 與本套設定既有規則的接法
 
 - **影片工具評估**：共用 `video-tool-evaluation` 的 catalog 有 `gen-local-ai-film`（2026-10-09 新增，route 53 → 54）與 `gen-colab-ai-film`（2026-10-11 新增，route 60 → 61）兩列，驗證腳本與範例同步更新。以後規劃任何新影片，都會被要求評估要不要用本機或 Colab 這兩條生成路線。
-- **角色台詞配音**：上游用 Breeze TTS 2 設計角色聲音、BreezyVoice 念台詞。依全域語音規則，做這支片**不算**明確要求：配音前先問要不要用這條路線（Breeze TTS 2 是非商用授權）。不要的話用 `film_voice_reply.py make` 經 `voice-reply` 念每句台詞（先問每個說話角色要男聲或女聲），寫出上游後續步驟讀的 `out/voice_picks.json`，取代上游的 `voices`；上游程式不用改。全片只用一個引擎：全是女聲從 ElevenLabs Anna Su 開始，有男聲就全片用 Edge-TTS，任何一句掉到下一個引擎就全片重念；由真人擔任的角色除外（見下一條）。`check` 照上游算法核對 H3 秒數、時間軸、字幕與片尾名單，通過後的 stage 一律明列、不含 `voices`；`colab film` 會擋不合規的呼叫。每個角色的聲音描述要寫明性別與年齡，沒寫先問。
-- **沒有 NVIDIA、H3 走雲端時**：台詞預設用 `voice-reply`（每個角色先問男聲或女聲），使用者明確要求台灣腔時才用 `media-asset-kit` 的 BreezyVoice。
-- **真人聲音**：不拿真人錄音當 BreezyVoice 參考音。由真人擔任的角色在 `make` 加 `--profile 角色=<name>`，經全域克隆路線 `voice-reply --breeze-profile <name>` 念那個角色的台詞，不用先跑 `voices`。使用者指名要那個人的聲音才用，台詞先給本人看過。這個角色不算進「全片一個引擎」，自己用一個克隆引擎：先走 Breeze Blue 雲端克隆，失敗就停下（腳本關掉 voice-reply 的本機備援，免得自己跑起一句約 18 分鐘的 VoxCPM2）；使用者可以自己領額度後重跑、從停下的那句接著念，或加 `--local-clone` 讓這個角色全部台詞改用本機 VoxCPM2；機密台詞直接走本機；兩條都不通就停，不換成別人的聲音。片尾名單沒標示 AI 克隆聲音時 `check` 會擋下。私人 voice ID 不寫進片資料夾。
+- **角色台詞（2026-10-31 起照上游的軟體預設）**：有工具（Colab，或裝好上游 runtime 的 NVIDIA 電腦）時整支片照上游：角色參考音由上游 `voices` 用 Breeze TTS 2 設計（非商用授權），或用本人同意、有權利的錄音；H3 拿參考音自念；抽 2–3 次仍念錯的句子改單句固定音軌，原專案 10-29 起的新預設是 Ming-3.0-TTS，用不了時退到 BreezyVoice，也可以請人錄那一句。Ming 在 Colab 上沒有一般短片的呼叫指令，本機要另外選裝並手動跑，所以 Colab 上念錯的句子直接走 BreezyVoice。Ming 和 BreezyVoice 都救不回來時，才問使用者要不要整支片改走 `voice-reply`。
+- **工具無法使用時**：參考音與台詞都改用 `voice-reply`（每個角色先問男聲或女聲）產生，要克隆的聲音走 Breeze Blue 雲端（`voice-reply --breeze-profile`）。
+- **有工具、但使用者同意整支片改走 `voice-reply`**：先刪掉已用 H3 自念拍好的有台詞鏡頭，再用 `film_voice_reply.py make` 經 `voice-reply` 念每句台詞（先問每個說話角色要男聲或女聲），寫出上游後續步驟讀的 `out/voice_picks.json`，取代上游的 `voices`；上游程式不用改。全片只用一個引擎：全是女聲從 ElevenLabs Anna Su 開始，有男聲就全片用 Edge-TTS，任何一句掉到下一個引擎就全片重念；由真人擔任的角色除外（見下一條）。`check` 照上游算法核對 H3 秒數、時間軸、字幕與片尾名單，通過後的 stage 一律明列、不含 `voices`；`colab film` 會擋不合規的呼叫。每個角色的聲音描述要寫明性別與年齡，沒寫先問。
+- **完全沒有 Colab 或 NVIDIA 時**：走 `media-asset-kit` 的雲端 H3，台詞用 `voice-reply`（每個角色先問男聲或女聲），要克隆的聲音走 Breeze Blue 雲端，H3 用參考模式照配音對嘴。
+- **真人聲音**：有工具照上游時，本人同意、有權利的錄音可以當 H3、Ming 與 BreezyVoice 共用的角色參考音。工具無法使用時，由真人擔任的角色在 `make` 加 `--profile 角色=<name>`，經全域克隆路線 `voice-reply --breeze-profile <name>` 念那個角色的台詞，不用先跑 `voices`。使用者指名要那個人的聲音才用，台詞先給本人看過。這個角色不算進「全片一個引擎」，自己用一個克隆引擎：先走 Breeze Blue 雲端克隆，失敗就停下（腳本關掉 voice-reply 的本機備援，免得自己跑起一句約 18 分鐘的 VoxCPM2）；使用者可以自己領額度後重跑、從停下的那句接著念，或加 `--local-clone` 讓這個角色全部台詞改用本機 VoxCPM2；機密台詞直接走本機；兩條都不通就停，不換成別人的聲音。片尾名單沒標示 AI 克隆聲音時 `check` 會擋下。私人 voice ID 不寫進片資料夾。
 - **旁白**：非角色的旁白走 `voice-reply` 一般男女聲路線。
-- **語音轉文字**：本機挑配音候選的聽寫改成 Groq 優先（使用者決定）。`groq-pick --enable` 把上游挑音程式換成本 skill 的 `groq_pick.py`：上游的判斷、腔調比對與挑選全部照用，只有聽寫先送 Groq `whisper-large-v3-turbo`；沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用本機 faster-whisper，實際引擎與失敗原因寫進 `asr_engine.json`。代價是每句 8 個候選都會上傳、會用額度，而且 Groq 模型和上游調校門檻時用的不同。全雲端（Colab）時挑音在雲端機器上用 faster-whisper，不把 Groq 金鑰傳上去。自審與環境音確認仍用 faster-whisper；要產出正式逐字稿或 SRT 時走全域 STT 路線。
+- **語音轉文字**：走到 BreezyVoice 備案時，本機挑配音候選的聽寫改成 Groq 優先（使用者決定）。`groq-pick --enable` 把上游挑音程式換成本 skill 的 `groq_pick.py`：上游的判斷、腔調比對與挑選全部照用，只有聽寫先送 Groq `whisper-large-v3-turbo`；沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用本機 faster-whisper，實際引擎與失敗原因寫進 `asr_engine.json`。代價是每句 8 個候選都會上傳、會用額度，而且 Groq 模型和上游調校門檻時用的不同。全雲端（Colab）時挑音在雲端機器上用 faster-whisper，不把 Groq 金鑰傳上去。自審與環境音確認仍用 faster-whisper；要產出正式逐字稿或 SRT 時走全域 STT 路線。
 - **生圖**：定妝照、場景、首幀照上游用 Qwen 生成（本機或 Colab），才能和 H3 的參考圖一致；封面、縮圖可走 `image-generator`。上游選配的雲端 OpenAI Image 2.5 只在使用者明確要求時用，金鑰放 `~/.codex/secrets/`。
 - **任務產物落點**：Colab 的 `film` 只接受上游副本裡的片子資料夾，所以做片時資料夾放在副本的 `pipeline/<片名>/`；每個人工關卡與交付時，把劇本、`film.json`、成片與審查結果複製到使用者的專案，不只留在副本（副本是每台機器可重生的資料）。
 - **付費與額度**：Colab 運算單元比照其他付費路線，每次開機前先報花費、取得同意。
@@ -549,7 +551,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a fully local generative 16:9 AI short drama (local Qwen first frames, BreezyVoice dialogue, MiniMax H3 video, Music 3 score) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a fully local generative 16:9 AI short drama (local Qwen first frames, upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 | `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
 | `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
@@ -580,7 +582,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
 | `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
 | `voice-voxcpm2` | Authorized cloned voice: primary is the Breeze Blue cloud clone via `voice-reply --breeze-profile`, with local VoxCPM2 as its fallback; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
-| `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only for `local-ai-short-film` character lines or an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) and never general narration; assess CPU speed and listen to several seeds. |
+| `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only as the `local-ai-short-film` upstream fallback for a line H3 keeps misreading when Ming is unavailable or still misreads it, or on an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) except in that `local-ai-short-film` upstream fallback, where a consented own recording may be the character reference voice shared with H3 and Ming; never general narration; assess CPU speed and listen to several seeds. |
 
 ### Speech-to-text
 
@@ -888,13 +890,13 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.8.2"
+  version: "0.9.0"
   last-updated: "2026-10-31"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
 
-把一套公開的 AI 短片工作流（出處見〈授權〉）接進三個 Agent：16:9、1–3 分鐘的 AI 短劇，從劇本、角色定妝照、首幀、台灣腔配音、MiniMax H3 影片、配樂、放大、剪接到自審。人只在劇本、首幀、成片三關驗收。
+把一套公開的 AI 短片工作流（出處見〈授權〉）接進三個 Agent：16:9、1–3 分鐘的 AI 短劇，從劇本、角色定妝照、首幀、角色台詞、MiniMax H3 影片、配樂、放大、剪接到自審。人只在劇本、首幀、成片三關驗收。
 
 上游依硬體分四個 repo，流程相同：三個本機版只差硬體說明、ComfyUI 啟動參數與 README；第四個 Colab 版給電腦跑不動 H3 的人，把 H3（或整條流程）送到向 Google Colab 租的 G4 顯卡上算。實際要在哪台跑、跑哪一版，一律先由腳本量硬體再決定。
 
@@ -916,7 +918,7 @@ metadata:
 
 - 安裝：不需要。腳本自己量 GPU、VRAM、RAM、硬碟；可選 `--tier` 指定版本。
 - Colab：Google AI 方案（AI Pro 每月約 200 個 Colab 運算單元）或 Colab 隨用隨付單元，以及使用者本人登入一次 Colab CLI。
-- 做片：題目或故事前提、角色設定（外觀、年齡、性別、聲音描述）、片長、是否營利、發布地區；配音前再問台詞走哪條路，選 `voice-reply` 時問每個說話角色要男聲或女聲。
+- 做片：題目或故事前提、角色設定（外觀、年齡、性別、聲音描述）、片長、是否營利、發布地區；台詞路線預設由有沒有工具決定（見下方〈不可省略的接法〉），使用者只在工具無法使用的情況下選擇；改走 `voice-reply` 時才問每個說話角色要男聲或女聲。
 
 ## 安裝（共用步驟）
 
@@ -943,7 +945,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 `install` 最後一行固定是 `RESULT mode=<模式> tier=<版本> commit=<短 hash>`；有裝 Colab CLI 時另外帶 `cli=ok|missing login=yes|no`。只想要一份參考副本（不裝 Colab CLI）時，用 `install --tier 32gvram-64gram`，模式會是 `reference`。四個版本的副本都附同一份 `cloud/`；本機版要本機＋雲端一起跑 H3 時，加 `--colab-cli` 補裝 CLI。
 
-**runtime 可安裝**時，腳本只準備好上游副本，不自動下載模型。先向使用者確認授權與地區、約 150GB 的下載量、Windows 分頁檔維持系統管理三件事，再照副本裡的 `AGENT_SETUP.md` 逐節安裝；流程與關卡見 [references/runtime-install.md](references/runtime-install.md)。上游 `smoke_test.py` 全部 OK 後，把輸出存檔並執行 `record-runtime --smoke-log <檔案>`，再執行 `groq-pick --enable`，把挑配音候選的聽寫改成 Groq 優先。
+**runtime 可安裝**時，腳本只準備好上游副本，不自動下載模型。先向使用者確認授權與地區、約 150GB 的下載量、Windows 分頁檔維持系統管理三件事，再照副本裡的 `AGENT_SETUP.md` 逐節安裝；流程與關卡見 [references/runtime-install.md](references/runtime-install.md)。上游 `smoke_test.py` 全部 OK 後，把輸出存檔並執行 `record-runtime --smoke-log <檔案>`，再執行 `groq-pick --enable`，把 BreezyVoice 備案挑候選的聽寫改成 Groq 優先（H3 自念、Ming 與 `voice-reply` 都不經這一步）。
 
 **Colab 雲端**時，`install` clone Colab 版副本，並用 `uv tool install -U google-colab-cli` 裝 Google 官方的 Colab CLI（Windows 會再套上游的啟動修補）。本機不裝 ComfyUI、模型或語音環境；雲端機器上的環境由上游腳本在開機後自己裝。接著：
 
@@ -960,11 +962,11 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 不可省略的接法：
 
-- 角色台詞：先分開確認聲音引擎與台詞模式，做這支片不算指定 Breeze 或 H3 自念。固定台詞不論用 `voice-reply` 或使用者明確指定的 Breeze／BreezyVoice，都將全域及逐句有效 `voice_mode` 設為 `fixed`。H3 自念 `h3_ref` 是另一個明確選擇，Breeze 只產參考音不代表同意自念。`voice-reply` 經 `scripts/film_voice_reply.py make`、`check`，後續 stage 明列且不含 `voices`；語音敏感 stage 會重新檢查模式、報告與 runtime，舊報告不能放行。全片只用一個引擎（由真人擔任的角色除外），交付寫實際引擎。詳見 production-flow〈語音〉。
+- 角色台詞整支片照上游的軟體預設（2026-10-31 起）：上游路線和 `voice-reply` 路線不在同一支片混用（上游自己把念錯的單句改成 `fixed` 不算混用）。有工具（Colab，或裝好上游 runtime 的 NVIDIA 電腦）時：H3 拿角色參考音自念（`voice_mode` 預設 `h3_ref`）；抽 2–3 次仍念錯的句子照上游改單句 `fixed` 固定音軌：原專案 10-29 起的新預設是 Ming-3.0-TTS，用不了 Ming 時退到 BreezyVoice（上游 `voices`），也可以請人錄那一句（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）。工具無法使用時，才改走 `voice-reply` 與真人克隆（Breeze Blue 雲端）路線：完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 Breeze Blue 雲端（`voice-reply --breeze-profile`）；整支片改 `fixed` 時不需要參考音。工具無法使用包括：完全沒有 Colab 或 NVIDIA（走 production-flow〈不用 Colab〉）、沒有本機 runtime 且使用者不接受 H3 在 Colab 的授權地區風險，或念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走（整支片 `voice_mode` 設成 `fixed`，刪掉已拍好的有台詞鏡頭重拍，經 `scripts/film_voice_reply.py make`、`check` 走 `voice-reply`）。走 `film_voice_reply.py` 時後續 stage 明列且不含 `voices`；語音敏感 stage 會重新檢查模式、報告與 runtime，舊報告不能放行。全片只用一個引擎（由真人擔任的角色除外），交付寫實際引擎。詳見 production-flow〈語音〉。
 - 每個角色的 `voice_design` 要寫明性別與年齡；沒寫就先問，不猜。
-- 真人的聲音（包括使用者本人）不拿來當 BreezyVoice 參考音。由真人擔任的角色在 `film_voice_reply.py make` 加 `--profile 角色=<name>`，經全域克隆路線 `voice-reply --breeze-profile <name>` 念那個角色的台詞，不用先跑 `voices`：使用者指名要那個人的聲音才用，台詞先給本人看過；這個角色自己用一個克隆引擎，Breeze Blue 失敗就停下，使用者同意後才加 `--local-clone` 整個角色改本機 VoxCPM2，兩條都不通就停，不換成別人的聲音；片尾名單要標示 AI 克隆聲音。做法見 production-flow〈角色台詞改用 voice-reply〉第 4 點。
+- 由真人擔任的角色：有工具照上游時，那個人的錄音要有本人同意、自己有權利，才能當角色參考音（上游的規則）。工具無法使用、整支片改走 `voice-reply` 時，由真人擔任的角色在 `film_voice_reply.py make` 加 `--profile 角色=<name>`，經全域克隆路線 `voice-reply --breeze-profile <name>` 念那個角色的台詞，不用先跑 `voices`：使用者指名要那個人的聲音才用，台詞先給本人看過；這個角色自己用一個克隆引擎，Breeze Blue 失敗就停下，使用者同意後才加 `--local-clone` 整個角色改本機 VoxCPM2，兩條都不通就停，不換成別人的聲音；片尾名單要標示 AI 克隆聲音。做法見 production-flow〈工具無法使用時：voice-reply 固定音軌〉第 4 點。
 - 非角色的旁白走 `voice-reply` 一般男女聲路線。
-- 本機挑配音候選的聽寫走 Groq 優先（`groq-pick --enable` 安裝），失敗自動改本機 faster-whisper；全雲端時在雲端機器上用 faster-whisper，不把金鑰傳上去。交付時回報實際引擎。
+- 走到 BreezyVoice 備案時，本機挑配音候選的聽寫走 Groq 優先（`groq-pick --enable` 安裝），失敗自動改本機 faster-whisper；全雲端時在雲端機器上用 faster-whisper，不把金鑰傳上去。交付時回報實際引擎。
 - Colab 上的片子資料夾必須放在上游副本裡；每個人工關卡與交付時，把成片與審查結果複製到使用者的專案，不只留在副本。
 - 成片要給完整的 AI 生成標示（片尾工具名單）。
 
@@ -984,7 +986,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 ## 驗收
 
 - 安裝：`install` 印出 `RESULT` 行；`status` 顯示同一個 commit；`install-state.json` 記錄硬體、版本、模式。
-- 本機 runtime：上游 `smoke_test.py` 全部 OK、示範片由人看過，並已執行 `record-runtime`；`groq-pick --status` 顯示 Groq 優先。
+- 本機 runtime：上游 `smoke_test.py` 全部 OK、示範片由人看過，並已執行 `record-runtime`；`groq-pick --status` 顯示 Groq 優先（實際用到時看 `asr_engine.json`）。
 - Colab：`RESULT` 帶 `cli=ok`；使用者登入後 `colab check` 印出剩餘單元；第一次開機後 `colab smoke --yes` 的結果下載到副本的 `setup/smoke_out_colab/`、每一步 OK（Linux 跳過 RTX VSR 是預期），用完 `colab stop` 並回報剩餘單元。
 - 一支片：三個人工關卡都過、上游自審五遍跑完、片尾有 AI 生成標示，`TOOL_EVALUATION.md` 已通過驗證。台詞走 `voice-reply` 時，`film_voice_reply.py check` 印出 `RESULT … ok=yes`，片尾名單寫的是它回報的實際引擎，有克隆角色時另列 AI 克隆聲音。
 - 選用讀本試映：已有核准首幀與通過檢查的 `voice-reply` 音檔時，可用 `scripts/table_read.py` 本機輸出 16:9 MP4，先確認節奏與預計總長。它不合成聲音、不呼叫 H3，也不取代成片驗收；用法見 production-flow。
@@ -1051,7 +1053,8 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 - 全雲端時 `film` 會上傳片子資料夾，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。每個人工關卡之間都會下載一次給人看；已經做好的檔會被跳過，被收回或重開的機器從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`；變數名稱含 `KEY`、`TOKEN`、`SECRET`、`PASSWORD`、`CREDENTIAL` 的 `--env` 一律停下，不送到雲端。
 - 上傳不是每次都整包：上游 2026-10-29 起先問雲端機器已經有哪些檔，`out/` 底下檔名相同、大小也相同的檔就不再傳（上游實測整包 380 MB 時 Colab 上傳會斷）。`out/` 以外的設定、程式、音檔每次都重傳，因為改過但大小沒變的設定檔只比大小會漏掉。上傳是把本機檔案解壓蓋在雲端資料夾上，不會刪掉雲端那份：機器還開著時，只在本機刪掉 `out/` 的檔，雲端照樣看到舊檔、跳過不做，同步回來時舊檔又回到本機。要重做某個 `out/` 檔，得讓雲端那份也消失，順序是：確認上一段 `film` 已把 `out/` 同步回本機（沒同步回來的東西關機就沒了）→ 在本機刪掉要重做的檔 → `colab stop` → `start` → 再跑 `film`。機器重開會清空，`film` 會整包上傳本機現況；重開要再付一次安裝的單元，先告訴使用者。
 - 上游的 `film` 會把本機環境裡的 `OPENAI_API_KEY` 自動帶到雲端機器（給它新加的饒舌對決範本畫圖用）。經 `local_film_setup.py colab` 呼叫上游時，這個變數會先被拿掉，`--env` 也擋下名稱像金鑰的變數（見上一條；只看名稱，值本身不檢查，所以不要把金鑰換個名字帶上去）。不經這支腳本、自己直接跑上游 `colab_h3.py` 就沒有這兩道防護，所以一律走 `local_film_setup.py`。片子資料夾裡有 `battle.json` 時，上游會改跑饒舌對決的 `make_battle.py`；這條流程還沒納入本 skill，`film` 直接停下。
-- 台詞走 `voice-reply` 時，在本機先跑 `film_voice_reply.py make` 與 `check`，音檔會跟著片子資料夾上傳。`film` 會擋沒給 stage 或含 `voices` 的呼叫（`voices` 會改用 BreezyVoice 重念），`h3`、`amb`、`edl`、`music`、`cut`、`review` 要有通過且之後沒改過的 `check` 才放行。做法見 [production-flow.md](production-flow.md)〈角色台詞改用 voice-reply〉。
+- 台詞照上游方法時，參考音（`voices`）與 H3 自念都在雲端完成，不經本 skill 的腳本。雲端機器雖然裝了 Ming，上游沒有讓一般短片在雲端呼叫它的指令，所以念錯的句子照上游退到 BreezyVoice：在那一句加 `fixed`，`film … voices --yes` 只念 `fixed` 的句子，再重拍那一鏡（雲端那份 `clip.mp4` 要先清掉，見上一條的重做順序）。BreezyVoice 也不行時，才停下問使用者要不要整支片改走 `voice-reply`。
+- 使用者同意整支片改走 `voice-reply` 時，先刪掉已用 `h3_ref` 拍好的有台詞鏡頭（雲端那份也要清），在本機先跑 `film_voice_reply.py make` 與 `check`，音檔會跟著片子資料夾上傳。`film` 會擋沒給 stage 或含 `voices` 的呼叫（`voices` 會改用 BreezyVoice 重念），`h3`、`amb`、`edl`、`music`、`cut`、`review` 要有通過且之後沒改過的 `check` 才放行。做法見 [production-flow.md](production-flow.md)〈工具無法使用時：voice-reply 固定音軌〉。
 - 本機＋雲端：上游 2026-10-27 起（10-25 決定），一開跑就照兩邊的速度替雲端預留一份鏡頭（起始估計本機每支約 62 秒、雲端約 30 秒，算出來約三分之二給雲端），從佇列尾巴取；本機只能先做自己那份。原因是舊做法共用一個佇列，雲端第一批還在載模型時本機一直拿，結果本機反而做得比雲端多。
   - 本機做完自己那份，才從預留的前面接手雲端還沒送出的鏡頭；雲端從後面一批批拿（每批最多 8 支，`HYBRID_CHUNK`）。剩不到兩批時，依實測速度估這批該拿幾支，避免雲端一次拿太多、本機早做完空等。預留的拿完後，雲端還會依同樣的估算從本機那份的尾巴繼續拿。
   - 雲端第一批含載模型暖機，不拿來估速度。雲端失敗的鏡頭放回本機那份佇列，本機或雲端之後都可能接手；最後還沒做出來的由本機補做。鏡頭少於 8 支（`HYBRID_MIN`）會全部在本機跑。
@@ -1085,7 +1088,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 - 雲端跑出來的 `out/*.json` 存的是雲端路徑；要在本機接著跑剪接，前面那幾段得在本機重跑。最簡單的做法是全程在雲端做完。
 - Linux 上沒有 RTX VSR，雲端放大改用 lanczos（預設）或 FlashVSR。片尾名單會自動寫明在 Colab 執行。
 - 上游的 `make_film.py` 在本機偵測到顯卡跑不動 H3 時，會**自己**把 h3 階段送到 Colab。所以在 Mac 或小顯卡電腦上，不要直接在本機執行 `make_film.py`；一律透過 `colab film`，花費才會先被擋下來問過。
-- 挑配音候選的聽寫：全雲端時在雲端機器上用上游的 faster-whisper（GPU），**不把 Groq 金鑰傳到雲端機器**，所以這段不是 Groq 優先。交付時照實回報。只有配音在本機做（NVIDIA 8GB 以上）時，才適用 production-flow 的 Groq 優先挑音。
+- 挑配音候選的聽寫（只在走到 BreezyVoice 備案時才有這一步）：全雲端時在雲端機器上用上游的 faster-whisper（GPU），**不把 Groq 金鑰傳到雲端機器**，所以這段不是 Groq 優先。交付時照實回報。只有配音在本機做（NVIDIA 8GB 以上）時，才適用 production-flow 的 Groq 優先挑音。
 
 ## 常見狀況
 
@@ -1162,7 +1165,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/hardware-tiers.md" <<
 
 ## 沒有 NVIDIA 顯卡的電腦能做什麼
 
-不需要顯卡的部分照樣在本機做：用上游 `agent/skills/shanshiba-drama` 寫劇本與鏡表、規劃角色設定、讀規則與自審清單、填 `film.json`。生成影像、聲音、影片、放大有三條路：Colab 全雲端（下一節）、`media-asset-kit` 的 MiniMax 雲端 API 與本機 BreezyVoice（見 production-flow〈沒有 NVIDIA 的電腦〉），或搬到符合需求的 Windows 電腦。
+不需要顯卡的部分照樣在本機做：用上游 `agent/skills/shanshiba-drama` 寫劇本與鏡表、規劃角色設定、讀規則與自審清單、填 `film.json`。生成影像、聲音、影片、放大有三條路：Colab 全雲端（下一節）、`media-asset-kit` 的 MiniMax 雲端 API 加 `voice-reply` 配音（見 production-flow〈沒有 NVIDIA 的電腦〉），或搬到符合需求的 Windows 電腦。
 
 ## Colab 版
 
@@ -1178,7 +1181,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/hardware-tiers.md" <<
 - G4 和 RTX 5090 是同一顆晶片、記憶體頻寬相同，單鏡速度差不多，成品與 5090 本機肉眼一致。
 - 上游的 G4 預設設定：模型留在顯存、開兩個 ComfyUI 各保留 46GB 顯存、第二個晚 30 秒開工（同時載入文字編碼器會撞滿顯存），每小時約 123 鏡。
 - 機房實測只在美國或歐盟，屬 MiniMax H3 授權排除地區；第一次開機前的處理見 [colab-cloud.md](colab-cloud.md)。
-- 本機有 NVIDIA 8GB 以上可以自己做配音、12GB 以上可以做首幀，只把 H3 送雲端；`detect` 會提示這個分工，但本 skill 沒在這種配置驗證過。
+- 本機有 NVIDIA 8GB 以上可以自己做角色參考音與 BreezyVoice 備案、12GB 以上可以做首幀，只把 H3 送雲端；`detect` 會提示這個分工，但本 skill 沒在這種配置驗證過。
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_HARDWARE_TIERS_MD_829165D3B1
 
 # local-ai-short-film/references/licenses-and-limits.md
@@ -1205,7 +1208,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.m
 | 定妝照與 LoRA 首幀 | Qwen-Image 2.1 | 改用雲端 OpenAI Image 2.5（上游的 `tools/img25.py`），或另向 Qwen 申請商用授權 |
 | 首幀（附參考圖） | Qwen-Image-Edit 2511 | 不用換（Apache-2.0） |
 | 角色參考音 | Breeze TTS 2 | VoxCPM2 文字聲音設計，或自己有權利的真人錄音 |
-| 台詞配音 | BreezyVoice | 不用換（Apache-2.0） |
+| 台詞配音 | H3 自念；念錯的句子用原專案 10-29 起的新預設 Ming-3.0-TTS（MIT），用不了時 BreezyVoice（Apache-2.0） | 不用換 |
 | 挑音的發音對照 | edge-tts | 自己錄標準音，或只靠聽寫挑；微軟朗讀服務沒有公開授權第三方使用 |
 | H3、Music 3 | — | 不用換，但要遵守地區限制、AI 標示與商業標示 |
 
@@ -1248,7 +1251,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 4. **✅ 人工關卡 1：劇本**。
 5. **填 `film.json`**：複製 `pipeline/template_local/` 成新資料夾，填角色、場景母版、每一鏡。
 6. **角色、場景、首幀** → **✅ 人工關卡 2：首幀總覽**（臉與服裝一致、沒有多手多腳、背景沒有字）。
-7. **配音**（先問走 Breeze 路線還是 `voice-reply`，見下方〈語音〉）→ **H3** → 抽格檢查換臉、多出人、鏡頭漂移，不合格就換 seed 重拍。
+7. **配音**（路線由有沒有工具決定，見下方〈語音〉）→ **H3** → 抽格檢查換臉、多出人、鏡頭漂移，不合格就換 seed 重拍。
 8. **環境音、剪接、配樂、片尾、組裝、自審五遍** → **✅ 人工關卡 3：成片**，一定給人看完整影片。
 
 `make_film.py` 可以分段跑，已存在的產物會跳過，中斷後從斷點接著做。難的片可以在劇本與首幀之間加 Blender 預演，讀上游 `agent/skills/blender-previs/`；它只解決空間與運鏡，不解決對嘴。
@@ -1272,19 +1275,19 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 
 | 用途 | 走哪條路 | 備註 |
 | :-- | :-- | :-- |
-| 固定角色台詞 | 使用 `voice-reply`；只有使用者明確指定 Breeze TTS 2／BreezyVoice 時才走該路線並跑 `voices`。兩者都先將全域及逐句有效 `voice_mode` 設為 `fixed` | 聲音引擎與台詞模式分開確認；Breeze TTS 2 為非商用授權。角色性別與年齡不猜測 |
-| H3 自念角色台詞 | 只有使用者明確選擇才用 `h3_ref`；先確認參考聲音來源、授權與實際 runtime 支援 | Breeze 產參考音不等於固定台詞。此模式由 H3 產聲音，需再分離、聽寫比對與人工審聽；不走本 skill 的 fixed 檢查／讀本，不能宣稱已端到端驗證 |
-| 由真人擔任的角色 | 只用本人同意、已經建好的克隆 profile：`film_voice_reply.py make` 加 `--profile 角色=<name>`，那個角色的台詞經 `voice-reply --breeze-profile <name>` 念（Breeze Blue 雲端克隆；停下後經使用者同意改本機 VoxCPM2），見下方〈角色台詞改用 voice-reply〉第 4 點 | 使用者指名要那個人的聲音才用，台詞先給本人看過。不用先跑 `voices`。不把真人錄音當 BreezyVoice 的零樣本參考音，也不換成別人的聲音 |
+| 角色台詞：有工具時（預設） | 有 Colab，或裝好上游 runtime 的 NVIDIA 電腦：整支片照上游的軟體預設。`h3_ref` 讓 H3 拿角色參考音自念；抽 2–3 次仍念錯的句子照上游改單句 `fixed` 固定音軌：原專案 10-29 起的新預設是 Ming-3.0-TTS，用不了 Ming 時退到 BreezyVoice（上游 `voices`），也可以請人錄那一句（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）；先確認實際 runtime 支援 | H3 跑完上游會分離人聲、聽寫比對原文。這條路的聲音不經本 skill 的 `check`／讀本，成片仍要人實際聽過。上游的 `make_film.py` 沒有 Ming 這一步：本機要用 Ming 得先經使用者同意、照上游 `AGENT_SETUP.md` 2f 選裝，再對念錯的那一句：在 `line` 加 `"voice_mode": "fixed"`，手動跑 `make_ming.cmd jobs.json`，把結果整筆寫進 `voice_picks.json` 的 `"<台詞序號>"`（`file` 指向新音檔，拿掉舊的 `source: "h3"` 與 `at`，上游 `edl` 靠它們決定開口時間），不要跑 `voices`；刪掉 `out/h3/<鏡>/clip.mp4`，再跑 `ONLY=<鏡> h3` 讓 H3 照音軌對嘴。注意：上游 `voices` 會把所有 `fixed` 句子都用 BreezyVoice 重念並寫進 `voice_picks.json`，已經用 Ming 修好的句子也會被蓋掉，而那一鏡的 `clip.mp4` 還在、`h3` 不會重拍，聲音和嘴型就對不上；所以同一支片已有 Ming 句子、又要讓別的句子走 BreezyVoice 時，先備份 Ming 那幾筆 `voice_picks.json`，跑完 `voices` 再寫回。Colab 上一般短片沒有呼叫 Ming 的指令，所以 Colab 上念錯的句子直接走 BreezyVoice：加 `fixed` 後跑 `voices`（它只念 `fixed` 的句子，參考音已存在會跳過），再重拍那一鏡（Colab 上重拍要先清掉雲端那份，見 colab-cloud）。上游不給 stage 會整條跑完，之後一律明列 stage |
+| 角色台詞：工具無法使用時 | 才改走 `voice-reply` 與真人克隆路線。完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 Breeze Blue 雲端（`voice-reply --breeze-profile`）；整支片改 `fixed` 時不需要參考音。完全沒有 Colab 或 NVIDIA：走下方〈不用 Colab〉，台詞用 `voice-reply`，要克隆的聲音直接 `voice-reply --breeze-profile`，每一鏡用雲端 H3 的參考模式照配音對嘴。有工具跑 H3、但念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走：整支片的 `voice_mode` 設成 `fixed`，刪掉所有已用 `h3_ref` 拍好的有台詞鏡頭（`out/h3/<鏡>/clip.mp4`；Colab 上要清掉雲端那份），用 `film_voice_reply.py`，由真人擔任的角色走 Breeze Blue 雲端克隆（見下方第 4 點） | 聲音引擎與台詞模式分開確認；這條路不跑 `voices`（有 `fixed` 句子時它會用 BreezyVoice）。角色性別與年齡不猜測 |
+| 由真人擔任的角色（工具無法使用時） | 只用本人同意、已經建好的克隆 profile：`film_voice_reply.py make` 加 `--profile 角色=<name>`，那個角色的台詞經 `voice-reply --breeze-profile <name>` 念（Breeze Blue 雲端克隆；停下後經使用者同意改本機 VoxCPM2），見下方〈工具無法使用時：voice-reply 固定音軌〉第 4 點 | 使用者指名要那個人的聲音才用，台詞先給本人看過。不用先跑 `voices`。不把真人錄音當 BreezyVoice 的零樣本參考音，也不換成別人的聲音 |
 | 旁白、片頭片尾口播 | `voice-reply` 一般路線，先問男聲或女聲 | 機密文字用 `--engine say` |
 | 挑音用的發音對照 | 上游用 edge-tts 的 zh-TW 聲音當對照 | 與全域 Edge-TTS 路線一致；只用來比對，不進成片 |
 
-#### 角色台詞改用 voice-reply
+#### 工具無法使用時：voice-reply 固定音軌
 
-`fixed` 路線的 `voices` 會產生 BreezyVoice 完整台詞；`h3_ref` 路線只準備角色參考音，之後由 H3 自念。`scripts/film_voice_reply.py` 只替換前者：用共用入口產生完整固定台詞與 `voice_picks.json`，不改上游程式，也不代表已同意後者。
+這一節用在有工具跑 H3、但念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，使用者同意整支片改走固定音軌的時候。改走前先刪掉所有已用 `h3_ref` 拍好的有台詞鏡頭，否則 `h3` 會跳過它們，`check` 也看不出來。`fixed` 路線的 `voices` 會產生 BreezyVoice 完整台詞；`scripts/film_voice_reply.py` 取代它，用共用入口產生完整固定台詞與 `voice_picks.json`，不改上游程式。
 
-上游新版將 `film.json` 的 `voice_mode` 預設改為 `h3_ref`（由 H3 自行念詞）。這不是本技能的預設語音路線，也不會自動繼承：走 `voice-reply` 前，先把全域 `voice_mode` 設為 `fixed`，並確認每個有台詞鏡頭解析出的模式也都是 `fixed`；逐句覆寫成其他模式會被 `film_voice_reply.py make` 與 `check` 擋下。只有使用者明確選擇 H3 自念詞時，才另外評估該路線；不得把它當作 `voice-reply` 音軌或取代共用語音規則。
+上游新版將 `film.json` 的 `voice_mode` 預設為 `h3_ref`（由 H3 自行念詞），工具可用時本 skill 就照上游走這條路，不經本腳本。改走 `voice-reply` 時，先把全域 `voice_mode` 設為 `fixed`，並確認每個有台詞鏡頭解析出的模式也都是 `fixed`；同一支片不混用，逐句覆寫成其他模式會被 `film_voice_reply.py make` 與 `check` 擋下。
 
-使用者選了 `h3_ref` 時，規劃上要注意（2026-10-24 上游版本，以實際副本為準）：
+照上游走 `h3_ref` 時，規劃上要注意（2026-10-24 上游版本，以實際副本為準）：
 
 - 讀本改成只有草圖與字幕的靜音版，不先合成聲音；上游 `assemble_read.py` 會依台詞字數估每鏡 H3 長度，取「中文字與英數字數 ÷ 3，再加 2 秒」、鏡表秒數與 3 秒三者中最大的，再往上進位到 0.5 秒。算出來超過 12 秒的鏡要拆。
 - 估得偏長沒關係：上游實測有一部分句子晚 1.5–2 秒才開口，剪接時照實際開口點裁掉空白。
@@ -1311,7 +1314,7 @@ python3 "$V" check <片資料夾>
 6. **念錯字**：在那一鏡的 `line` 加 `"vr_text"`（只給 voice-reply 念的寫法，例如換成同音字），重跑 `make`。上游的 `"tts"` 欄位是 BreezyVoice 的注音寫法，這裡不用。
 7. **`check`**：不連網、不用顯卡。確認每句音檔的格式與頭尾靜音、`voice_picks.json` 沒被換掉；照 `make_film.py` 的算法排出每鏡 H3 秒數、成片時間軸與字幕起訖，抓超過 12 秒的鏡頭、台詞重疊、台詞被鏡尾切掉；片尾名單還寫 BreezyVoice／Breeze TTS 2 時，會給出要改成的文字（例如 `["Edge-TTS（曉臻、雲哲）", "配音"]`）。有克隆角色時另外核對：一般角色只用一個引擎、每個克隆角色只用一個克隆引擎；片尾名單要有那個角色的克隆聲音卡（例如 `["主持人：<name> 本人聲音 AI 克隆（Breeze Blue）", "配音"]`），沒寫就擋下，因為真人聲音的 AI 克隆一定要標示。`make` 停在中途時 `check` 直接停下。印出 `RESULT … ok=yes` 才往下。改了 `film.json` 或重念後要重跑。
 8. **之後的 stage 一律明列、不含 `voices`**。本機 runtime：在片資料夾裡 `make_film.py h3`，再 `amb edl music ending cut review`；不給 stage 會連 `voices` 一起跑，把台詞換回 BreezyVoice（`check` 會抓到）。Colab：`voice-reply` 在本機合成，再 `colab film pipeline/<片名> h3 --yes`；`colab film` 會擋沒給 stage 或含 `voices` 的呼叫，`h3`、`amb`、`edl`、`music`、`cut`、`review` 也要有通過且之後沒改過的 `check` 才放行。
-9. **交付**：寫 `check` 回報的實際引擎與聲音；`TOOL_EVALUATION.md` 的語音列選 `voice-female-route`／`voice-male-route` 與實際引擎那一列，有克隆角色時 `voice-voxcpm2` 也標 `selected`（寫實際走 Breeze Blue 還是 VoxCPM2），`voice-breezyvoice` 標 `not-needed`。
+9. **交付**：寫 `check` 回報的實際引擎與聲音；`TOOL_EVALUATION.md` 的語音列選 `voice-female-route`／`voice-male-route` 與實際引擎那一列，有克隆角色時 `voice-voxcpm2` 也標 `selected`（寫實際走 Breeze Blue 還是 VoxCPM2），`voice-breezyvoice` 標 `not-needed`。照上游走 `h3_ref` 時，台詞記在 `gen-local-ai-film`／`gen-colab-ai-film` 那一列的理由裡：H3 依參考音自念、參考音的來源（Breeze TTS 2 或錄音）、念錯改用的固定音軌與實際引擎（Ming 或 BreezyVoice）；有用到 BreezyVoice 時 `voice-breezyvoice` 標 `selected`，否則 `not-needed`。
 
 Windows runtime 沒裝 `voice-reply` 時，腳本會改用 skill 裡的 `voice_reply.py` 搭配上游的 `C:\AI\Voice` 環境（有 edge-tts；沒有 ElevenLabs 套件，所以女聲也是 Edge-TTS）；這條路還沒在 Windows 實測。
 
@@ -1329,7 +1332,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <片資
 
 ### 語音轉文字
 
-- **挑配音候選：Groq 優先**（2026-10-09 使用者決定）。`local_film_setup.py groq-pick --enable` 把 `C:\AI\tools\breezyvoice_pick.py` 換成本 skill 的 `groq_pick.py`，原版另存為 `breezyvoice_pick_local.py`。上游的判斷規則、腔調比對、挑選與去靜音都照原版，只有聽寫改送 Groq `whisper-large-v3-turbo`。沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用上游的本機 faster-whisper。實際引擎、各用了幾次與 Groq 失敗原因寫在 `out/voice/bv/asr_engine.json`，交付時要回報。
+- **挑配音候選：Groq 優先**（2026-10-09 使用者決定；只在走到 BreezyVoice 備案時用到，H3 自念、Ming 與 `voice-reply` 都不經這一步）。`local_film_setup.py groq-pick --enable` 把 `C:\AI\tools\breezyvoice_pick.py` 換成本 skill 的 `groq_pick.py`，原版另存為 `breezyvoice_pick_local.py`。上游的判斷規則、腔調比對、挑選與去靜音都照原版，只有聽寫改送 Groq `whisper-large-v3-turbo`。沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用上游的本機 faster-whisper。實際引擎、各用了幾次與 Groq 失敗原因寫在 `out/voice/bv/asr_engine.json`，交付時要回報。
 - 代價：每句 8 個候選都會上傳 Groq，一支 50 句的片約 400 次請求，會用掉額度，免費方案可能要等限速；Groq 的模型和上游調校門檻時用的 `large-v3` 不同，`needs_review` 的句數可能變多或變少。要回到上游原樣就 `groq-pick --disable`。
 - 金鑰：環境變數 `GROQ_API_KEY`，或 `~/.codex/secrets/groq_api_key`（Windows 是 `%USERPROFILE%\.codex\secrets\groq_api_key`），不印出、不寫進專案。
 - 上游更新後重新複製 `tools\` 時，Groq 版會被原版蓋回去；照做一次 `groq-pick --enable` 即可，`--status` 可以確認目前是哪一版。
@@ -1355,7 +1358,7 @@ Mac、一般筆電不跑本機 runtime，有兩條路。
 
 ### A. Colab 全雲端（有 Google AI 方案或 Colab 單元時優先）
 
-整條原流程（Qwen 首幀、Breeze 設計聲音、BreezyVoice 配音、H3、Music 3、放大、剪接、自審）在租來的 G4 上跑，成品與本機版一致，同一角色的長相也由同一套參考圖鎖住。順序：`colab start --yes`（完整安裝）→ `colab smoke --yes` → 分段 `colab film pipeline/<片名> <階段…> --yes`，每段之間停在人工關卡給使用者看，最後 `colab stop`。每一段先報花費再加 `--yes`；第一次開機前要有使用者的授權地區確認。細節與花費見 [colab-cloud.md](colab-cloud.md)。`TOOL_EVALUATION.md` 選 `gen-colab-ai-film`，`gen-local-ai-film` 標 `unavailable`。
+整條原流程（Qwen 首幀、角色參考音、H3 自念台詞、Music 3、放大、剪接、自審）在租來的 G4 上跑，成品與本機版一致，同一角色的長相也由同一套參考圖鎖住。順序：`colab start --yes`（完整安裝）→ `colab smoke --yes` → 分段 `colab film pipeline/<片名> <階段…> --yes`，每段之間停在人工關卡給使用者看，最後 `colab stop`。每一段先報花費再加 `--yes`；第一次開機前要有使用者的授權地區確認。細節與花費見 [colab-cloud.md](colab-cloud.md)。`TOOL_EVALUATION.md` 選 `gen-colab-ai-film`，`gen-local-ai-film` 標 `unavailable`。
 
 ### B. 不用 Colab：`media-asset-kit`
 
@@ -1365,8 +1368,8 @@ Mac、一般筆電不跑本機 runtime，有兩條路。
 | :-- | :-- | :-- |
 | 劇本、鏡表 | 上游 `shanshiba-drama` 子技能 | 和原流程相同 |
 | 角色定妝照、首幀 | Agent 內建生圖（`image-generator`） | 原流程的 Qwen 首幀要 NVIDIA；換生圖路線後同一角色的長相要人工把關 |
-| 台詞配音 | 預設 `voice-reply`（每個角色先問男聲或女聲）；使用者明確要求台灣腔時才用 `media_kit.py tts`（BreezyVoice，CPU 較慢） | 參考聲音規則同上方〈語音〉 |
-| 每一鏡影片 | `minimax_h3.py run --shot <鏡頭 JSON>` | 按秒計費；整支片先 `estimate --count` 給使用者看總價。要構圖準用首幀模式（H3 自己念台詞；有台詞時先告知並詢問，聲音不受男聲／女聲路線控制），要照配音對嘴用參考模式 |
+| 台詞配音 | `voice-reply`（每個角色先問男聲或女聲）；要克隆的聲音走 Breeze Blue 雲端 | 參考聲音規則同上方〈語音〉 |
+| 每一鏡影片 | `minimax_h3.py run --shot <鏡頭 JSON>` | 按秒計費；整支片先 `estimate --count` 給使用者看總價。有台詞的鏡頭用參考模式照 `voice-reply` 配音對嘴；首幀模式會讓 H3 自己念台詞，聲音不受男聲／女聲路線控制，只在使用者被告知後同意時才用 |
 | 2K | `minimax_h3.py regen`（768P→2K） | 取代原流程的 NVIDIA 放大 |
 | 音效、拆配樂人聲 | `media_kit.py sfx`、`media_kit.py stems` | 音效庫與原流程同一份 |
 | 配樂、剪接、字幕 | `code-animation-video` 的原創配樂、`video-processing-automation` | Music 3 雲端 API 已不開放新用戶 |
@@ -1431,14 +1434,14 @@ py -3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" rec
 
 ## 啟用 Groq 優先挑音
 
-smoke test 先用上游原版跑過，確認 runtime 本身沒問題，再換上 Groq 版：
+這一步只影響 BreezyVoice 備案挑候選的聽寫（H3 自念、Ming 與 `voice-reply` 不經這一步）。smoke test 先用上游原版跑過，確認 runtime 本身沒問題，再換上 Groq 版：
 
 ```bat
 py -3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" groq-pick --enable
 py -3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" groq-pick --status
 ```
 
-`--status` 會顯示目前是哪一版，以及找不找得到 Groq 金鑰。找不到時照樣能跑，只是全部改用本機。工具資料夾不在 `C:\AI\tools` 時，設 `AI_TOOLS` 或加 `--tools-dir`。要回到上游原版就 `groq-pick --disable`。這一步在真的 Windows runtime 上還沒驗證過，第一支片先拿幾句台詞試，確認 `asr_engine.json` 寫的是 `groq`。
+`--status` 會顯示目前是哪一版，以及找不找得到 Groq 金鑰。找不到時照樣能跑，只是全部改用本機。工具資料夾不在 `C:\AI\tools` 時，設 `AI_TOOLS` 或加 `--tools-dir`。要回到上游原版就 `groq-pick --disable`。這一步在真的 Windows runtime 上還沒驗證過，第一次走到 BreezyVoice 備案時，確認 `asr_engine.json` 寫的是 `groq`。
 
 ## 常見狀況
 
