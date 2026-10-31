@@ -75,7 +75,7 @@
 雲端 session 已改好 Drive 上的 master 與 repo；下列步驟需要 Mac 上的腳本或本機設定，收工前完成。做法與判準見 `shutdown-sync` 第 4、5 步。
 
 - [ ] **最先做**：Drive 上 `cross-device-sync/references/agent-execution-compatibility.md` 缺檔（舊檔在 Drive 垃圾桶，備份在 `codex_symlink/backups/cross-device-sync-agent-execution-compatibility.md.bak.20261031-131012`）；`cross-device-sync/SKILL.md`、`project-init-sync/SKILL.md` 仍是舊版。新版在 LazyPack 16、10 的內嵌，先還原到 master，再跑 `sync-lazypack-embeds.py --dry-run` 確認 0 to change。
-- [ ] 其他專案的 `AGENTS.md`、`HANDOFF.md` 依新架構去重（Arry 10-31 要求）：全域規則改一行指標、目前狀態只留 HANDOFF、多主題待辦移 `100_Todo/backlog.md`；每份先 B 級備份。
+- [ ] 其他專案的 `AGENTS.md`、`HANDOFF.md` 依新架構去重（Arry 10-31 要求，在 Mac 上做）：全域規則改一行指標、目前狀態只留 HANDOFF、多主題待辦移 `100_Todo/backlog.md`；每份先 B 級備份，改完用 `check_context_budget.py --project-root <專案>` 驗證。Arry 的優先順序：**去重複是目的，精簡到多少不是目標**，字數沒降到預期也沒關係，不為了數字刪內容。
 
 - [ ] 跑 `python3 "$SYNC_ROOT/workflows/lazypack-knowledge-embeds.py" --setup-repo .`：`core-rules.md`、`agent-execution-strategy.md`、`context-management-strategy.md`、`prompt-defense-baseline.md` 都改過結構，去識別化規則可能對不上而拒絕寫入；照腳本提示更新它的規則，不手改內嵌。新檔 `context-management-evidence.md`、`個人資產索引.md` 是否要進公開版由 Arry 決定（後者含個人資訊，不可公開）。
 - [ ] 跑 `arry-assistant/scripts/sync_obsidian_mirror.py --obsidian-mirror "<vault>/專案庫/codex_installation/Arry 助手"`，同步改過的 knowledge、新檔與 `memories/MEMORY.md`。
