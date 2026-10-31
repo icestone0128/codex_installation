@@ -452,14 +452,14 @@ name: heptabase-cli
 description: "要讀寫 Heptabase 白板、卡片、日記、AI Tutor、匯入圖片，或開啟 Heptabase 連結時使用；需桌面版執行中。"
 allowed-tools: Bash(heptabase *) Bash(jq *) Bash(mktemp *)
 metadata:
-  heptabase-cli-version-range: "0.7.x"
-  last-updated: "2026-10-11"
+  heptabase-cli-version-range: "0.8.x"
+  last-updated: "2026-10-31"
 ---
 
 ## Prerequisites
 
 - CLI installed from the desktop app. The command is `heptabase` on macOS/Linux; Windows installs `heptabase.cmd` for cmd/PowerShell and a `heptabase` shim for POSIX shells.
-- Check version compatibility before use with `heptabase --version`. If the installed CLI version is outside this skill's compatibility range (`0.7.x`), you MUST stop and ask the user to update either the Heptabase desktop app or this skill package before continuing.
+- Check version compatibility before use with `heptabase --version`. If the installed CLI version is outside this skill's compatibility range (`0.8.x`), you MUST stop and ask the user to update either the Heptabase desktop app or this skill package before continuing.
 - The CLI has no updater of its own. `heptabase` on PATH is a thin wrapper that runs the bundle inside the desktop app, so the CLI version moves only when the app is updated. Homebrew does not manage it.
 
 ## Command discovery
@@ -492,7 +492,7 @@ Use these as quick recipes for frequent requests. For less common flags or if a 
 - **Read chat messages:** Copy a chat ID from `whiteboard read` output, then use `heptabase object read chat <chatId> --offset <n> --limit <n>` to paginate non-removed messages with their displayed author, timestamp, quoted content, and message content. For a whiteboard chat-messages element, use `heptabase object read chatMessagesElement <elementId> --offset <n> --limit <n>`.
 - **Check or view whiteboard layout:** run `heptabase whiteboard lint <whiteboardId>`. For visual review, first read `references/whiteboard.md`, then use `heptabase whiteboard screenshot <whiteboardId> --output <existingDirectory>/whiteboard.png` and inspect the returned local path.
 - **Change whiteboard layout or a mind map:** first read `references/whiteboard.md`; for mind maps, also read `references/mind-maps.md`. Commands with nested or batch input use `--input <path|->` and canonical JSON.
-- **Add a local file to a whiteboard:** `heptabase local-file add --whiteboard-id <whiteboardId> --path <absolutePath>`. One absolute path per call; it places a placeholder, it does not copy the file into Heptabase.
+- **Local files other than images:** CLI 0.8.x removed `local-file add`, so there is no CLI route to put an arbitrary local file on a whiteboard. Import images with the `file import` recipe above; for any other file, ask the user to drag it into the desktop app.
 
 ## AI Tutor: goals, courses, lessons
 
