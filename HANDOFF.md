@@ -3,7 +3,7 @@
 ## Current state
 
 - Repo：main，GitHub Private，遠端只剩 main。10-31 改寫過歷史，87d4d6b 之後的 SHA 全部換新，舊 clone 要重新 clone 或 reset 對齊。Pages 未啟用，無 Firebase Hosting 或 Netlify。
-- 資料層重整（10-31 雲端 session）：每個主題只留一個主版本，主題表在 `knowledge/agent-execution-strategy.md`〈主題主版本表〉。core-rules、Vault AGENTS.md、本 repo AGENTS.md 去重；arry-assistant 0.3.0 拆出 `references/`；startup-sync 改成固定必讀清單；shutdown-sync 新增 `check_context_budget.py` 把關預算、HANDOFF 形狀與跨檔重複；project-init-sync 不再複製全域規則與策略檔。10-31 下午在 Mac 補完：`cross-device-sync`、`project-init-sync` master 已還原，LazyPack 與 knowledge 公開內嵌、懶人包與助手鏡像、駕駛艙去重都已完成，`check_context_budget.py` 0 警告。
+- 資料層重整（10-31 雲端 session）：每個主題只留一個主版本，主題表在 `knowledge/agent-execution-strategy.md`〈主題主版本表〉。core-rules、Vault AGENTS.md、本 repo AGENTS.md 去重；arry-assistant 0.3.0 拆出 `references/`；startup-sync 改成固定必讀清單；shutdown-sync 新增 `check_context_budget.py` 把關預算、HANDOFF 形狀與跨檔重複；project-init-sync 不再複製全域規則與策略檔。10-31 下午在 Mac 補完（傍晚另完成 14 個專案 AGENTS 去重、開工必讀文件 39,035 → 約 18,900 token、全新 Agent 開工驗收）：`cross-device-sync`、`project-init-sync` master 已還原，LazyPack 與 knowledge 公開內嵌、懶人包與助手鏡像、駕駛艙去重都已完成，`check_context_budget.py` 0 警告。
 - 資安（10-31）：全部 370 個 commit、knowledge、記憶、備份、Obsidian、本機與 GitHub 設定已複核，唯一發現（課程字樣）已由 Arry force push 清除，計數 0。報告在 `100_Todo/archive/security-audit/`（不進 Git）。
 - 全域 skills 102 個、Codex 可見 97 項；LazyPack 59 項，0 version pin。Engineering Methods 27 個，個人專用 upstream-refresh 不進 LazyPack。
 - 機密掃描器第十二輪（10-31）：回歸 396／396；16 個 repo 的 hook 共用掃描器，新 clone 須各跑 install，禁止略過 hook。10-31 另完成 `agent-weekly-review` 0.3.0（自動記憶外漏檢查）、`setup-engineering-methods` 文件補強、Codex 殼規則段落（在 `cross-device-sync/references/agent-guardrails.md`）。
@@ -13,7 +13,7 @@
 
 ## Next action
 
-- 其他專案的 `AGENTS.md`／`HANDOFF.md` 去重、開工 context 重測與全新對話驗收：`100_Todo/backlog.md`〈資料層重整後續〉。
+- 資料層重整只剩兩個小尾巴（vault 入口斷掉的指標、sensebar 略超預算）：`100_Todo/backlog.md`〈資料層重整後續〉。
 - 待 Arry 決定：自動記憶 5 則要不要併回共享層，見 `100_Todo/backlog.md`〈自動記憶外漏〉。
 - Colab 測試短片與審核橋接假資料測試（只用每月免費單元）：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 上游比對提案與低度項目：`100_Todo/backlog.md`〈上游比對提案〉〈機密掃描器低度項目〉〈其他選做〉。
@@ -24,8 +24,8 @@ Colab 測試等每月免費單元；Firebase 操作前仍先核對目標專案�
 
 ## Last verified
 
+2026-10-31 16:0x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；14 個專案 AGENTS 去重並逐一 `check_context_budget.py`（13 個 0 警告、sensebar 3067／3000），13 個 repo 推送、winnies 本機提交；開工重測與全新 Agent 唯讀開工驗收通過。
+
 2026-10-31 15:5x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local，於分支 `claude/optimistic-cray-oevot7` 完成後合併回 main；補完資料層重整：master 還原、skills 內嵌 52 identical、knowledge 12 identical（更新 3 條去識別化規則）、0 version pin、懶人包與助手鏡像 `diff -qr` 一致、`check_context_budget.py` 0 警告；掃描器回歸 396／396。
 
 2026-10-31 雲端 session，Claude（Arry 在場，中途要求停止），device=claude-code-remote container；14 個原檔備份在 `codex_symlink/backups/*.bak.20261031-131012`，其中 11 個已換新、Drive 上傳逐檔核對位元組數；repo LazyPack 09／10／16 內嵌由新版 skill 重產並逐檔驗證 IDENTICAL、0 version pin；`check_context_budget.py` 6 項單元測試通過、新版配置 0 警告；knowledge 公開內嵌與 Obsidian 鏡像未跑（需 Mac）。
-
-2026-10-31 11:2x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；唱詞歌路由：`media-asset-kit` 0.2.0、`code-animation-video` 0.4.3、`video-tool-evaluation` 63 route；三個 skill quick_validate VALID、相容性 0、validator 63/63；skills 內嵌 52 identical、knowledge 12 identical、0 version pin、懶人包與助手鏡像一致。
