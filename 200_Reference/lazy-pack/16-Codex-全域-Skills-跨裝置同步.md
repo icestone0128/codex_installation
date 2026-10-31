@@ -940,7 +940,8 @@ When more detail is needed:
 - Read `references/multi-agent-compatibility.md` before checking whether Codex settings, global rules, skills, memory, MCP, prompts, hooks, or project rules can be used by other AI agents.
 - Read `references/global-settings-spec.md` before converting a cross-agent global settings guide, voice reply rule, speech-input assumption, or dotfiles/chezmoi AI config policy into this setup.
 - Read `references/source-adaptation.md` when you need to understand how external assistant setup material was converted into shared packages and native adapters.
-- Read `references/agent-execution-compatibility.md` before adding or reviewing an Agent-specific connector, plugin, MCP, image tool, sandbox, model, or script branch.
+- Read `references/agent-execution-compatibility.md` before adding or reviewing an Agent-specific connector, plugin, MCP, image tool, sandbox, model, or script branch, or Codex `writable_roots`.
+- Read `references/agent-guardrails.md` before changing `assets/agent-guardrails.json`, running `scripts/apply-agent-guardrails.py`, editing Claude `permissions.deny` or Codex `default.rules`, or explaining why commit and push no longer prompt.
 - Read `references/shared-agent-helpers.md` when the user wants the device-and-time hook (`scripts/agent-context-hook.py`), a quota monitor across the three agents, to steer an agent from a phone, or to set up a scheduled run in any of the three agents.
 - Run `python3 scripts/audit-agent-compatibility.py --root <path> [...]` to catch exclusionary or single-agent-default wording before syncing LazyPack and Obsidian mirrors.
 - Run `scripts/bootstrap-agent-sync.sh --help` before a real first-install/bootstrap execution. Always audit with `--dry-run` before `--apply`.
@@ -1142,6 +1143,17 @@ Rules:
 
 If there is no behavioral difference, do not add an artificial branch; run the same shared script from all three agents.
 
+## Codex Sandbox And File System Connector
+
+Codex adapter only; moved from `core-rules.md`〈本機檔案權限判讀規則〉 on 2026-10-31. Claude and AntiGravity follow their own permission prompts and need no equivalent list.
+
+- Codex App 的工作區沙盒權限與 File System Connector 權限是兩套平行權限，不自動合併。專案開發、Git、測試、套件、批次比對、`apply_patch` 編輯或一般終端機操作，依當次沙盒與 `writable_roots` 判斷。
+- 使用者給的本機路徑不在沙盒可操作或可寫入範圍內時，先檢查是否落在 File System Connector 的授權資料夾底下；在的話改用 connector 讀取、列目錄、建立資料夾、移動檔案或執行 connector 提供的操作。connector 可用不代表沙盒或 `apply_patch` 也能寫入。同一路徑兩邊都可用時，除非使用者明確要求走 connector，優先沙盒與終端機，方便版本控制、測試與批次處理。
+- 信任專案需要正常 Git 操作時，`writable_roots` 要同時包含專案根目錄與 `<project-root>/.git`；否則 `git fetch`、`git update-ref`、`git commit`、`git push` 後的 ref 同步可能因 `.git/FETCH_HEAD`、refs lock 無法寫入而卡住。
+- 需要 `gh auth setup-git` 設定 Git credential helper 時，`writable_roots` 要包含 `~/.gitconfig`。
+- 需要 npm／npx／Python／pip／uv 在沙盒內直接運作時，加入窄範圍快取與設定路徑：`~/.npm`、`~/.config/configstore`、`~/Library/Caches/pip`、`~/Library/Caches/com.apple.python`、`~/Library/Python`、`~/.cache/uv`。涉及 Netlify 或 Clasp 時再加 `~/Library/Preferences/netlify` 與 `~/.clasprc.json`。
+- 需要 Codex CLI 在沙盒內寫入本機狀態資料庫時，加入窄範圍 SQLite 檔：`~/.codex/state_5.sqlite`、`~/.codex/state_5.sqlite-shm`、`~/.codex/state_5.sqlite-wal`；不要為此放寬整個 `~/.codex`。
+
 ## Skill Package Notes
 
 - `SKILL.md`, `references/`, `scripts/`, and `assets/` are the shared package.
@@ -1167,6 +1179,92 @@ python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/audit-agent-compatibilit
 4. For each native adapter actually used, perform one low-risk read-only or dry-run check.
 5. Confirm all adapters lead to the same expected output or state.
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_AGENT_EXECUTION_COMPATIBILITY_MD_961557E704
+
+# cross-device-sync/references/agent-guardrails.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/references/agent-guardrails.md")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/references/agent-guardrails.md" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_AGENT_GUARDRAILS_MD_91AF15535E'
+# Agent Guardrails: Interception Layer
+
+The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/prompt-defense-baseline.md`) only works when an agent has read it. This reference covers the interception layer each agent enforces on its own, so the three can be kept aligned. The rule list master is `assets/agent-guardrails.json`; `scripts/apply-agent-guardrails.py` applies it to Claude and Codex. Moved here from `prompt-defense-baseline.md` §4.2 and the commit notes of `core-rules.md` on 2026-10-31 so the always-loaded files keep only pointers.
+
+## Interception settings per agent
+
+本節是**判斷層**之外的**攔截層**說明。
+
+真正的**攔截層**由各 Agent 自己的機制負責，格式互不相通，**不共用**：
+
+| Agent | 攔截設定 | 格式 |
+| :-- | :-- | :-- |
+| Claude Code | `~/.claude/settings.json` 的 `permissions.deny` | `"Bash(sudo:*)"` |
+| Codex | `~/.codex/rules/default.rules` | `prefix_rule(pattern=[...], decision="forbidden")` |
+| AntiGravity | **無指令 deny 機制**（見下） | — |
+
+共用的是**內容**（`core-rules.md`、`skills/`、`memories/`，經 symlink 指向 `{{SYNC_ROOT}}`）；
+攔截設定各 Agent 一份，改了一邊不會同步到另一邊。
+
+驗證方式：Codex 用 `codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- <指令>`，
+看 `decision` 欄。Claude Code 直接執行被擋的指令會回 permission denied。
+
+**AntiGravity 的結構不同，不要套用另外兩個的做法**（2026-08-26 查證）：
+
+- 設定在 `~/.gemini/config/config.json` 的 `userSettings`，`globalPermissionGrants` **只有 `allow` 一個 key**，是累積式白名單，**沒有 deny／forbidden 對應物**。
+- app 本地二進位中找不到 `globalPermissionGrants`、`CASCADE_COMMANDS_AUTO_EXECUTION_*`、`AGENT_SETTING_POLICY_*` 任何字串，這些 enum 很可能定義在伺服器端。**不要憑另外兩個 Agent 的語法推測合法值**——未知欄位可能被靜默丟棄（看起來有裝其實無效）或觸發設定重置。
+- `config.json` 權限 `-rw-------` 且由 app 主動重寫。**app 執行中時不要手動編輯**，改動會在下次寫入被覆蓋。要改請關掉 app，或直接用 app 內建設定介面（那裡才會提供合法選項）。
+- 它是三個 Agent 中**唯一有 `enableTerminalSandbox = true`** 的。相對地要留意 `unsandboxed(...)` 形式的授權——那會逐項在 sandbox 上開洞。
+- 可調的槓桿是 `autoExecutionPolicy`（目前 `CASCADE_COMMANDS_AUTO_EXECUTION_EAGER`，最積極）與 `nonWorkspaceFileAccessPolicy`（目前 `AGENT_SETTING_POLICY_ALLOW`），兩者都應在 app 設定介面調整。
+
+因此 AntiGravity 的防線目前**只有判斷層**：`~/.gemini/GEMINI.md` 與 `~/.gemini/config/AGENTS.md` 都 symlink 指向 `core-rules.md`，〈不可逆操作邊界〉對它同樣生效。
+
+**兩邊清單必須一起改。** 語法不同（Claude 逐條列，Codex 可用 list 形式一條抵多條），
+所以「條數不同」是正常的，但**涵蓋面必須對齊**。改任何一邊之後，用下列方式雙向驗證：
+
+- Codex：`codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- <指令>`
+- Claude：在拋棄式目錄（例如暫存區的臨時 git repo）實際執行該指令，看是否回 permission denied
+
+2026-08-26 就因為只改一邊而產生三個不一致：Claude 漏擋 `git clean -fd` 與
+`git push --force-with-lease`；Codex 的 `["chmod", ["777","-R"]]` 把 `-R` 當獨立條件，
+誤擋了合法的 `chmod -R 755`。列舉變體時**逐一實測**，不要憑語法直覺。
+
+**旗標不在開頭的寫法**：`git push origin main --force` 是 force push 最常見的寫法，`--force` 不在固定位置。
+
+- **Claude 已補上**（2026-09-17）：主檔 `forbidden_claude_wildcard` 用萬用字元原樣寫入 `permissions.deny`，
+  例如 `Bash(git push * --force*)`、`Bash(git push * -f)`、`Bash(git reset * --hard*)`、`Bash(git branch * -D)`。
+  實測擋下 `git push origin main --force`／`-f`／`--force-with-lease`、`git reset HEAD --hard`、`git branch x -D`，
+  且未誤擋 `git push origin fix-footer`、`git push -u origin feature-flags`、`git branch -d`。
+  **不要寫成 `*-f*`**：沒有空白邊界會誤擋 `fix-footer` 這類分支名。
+- **Codex 仍擋不到**：`prefix_rule` 只比對開頭、不支援萬用字元，套用腳本不會替這一類產生 Codex 規則。
+  在 Codex 裡 force push 前請自行再確認一次。
+- 官方文件載明 deny 在所有權限模式（含 bypass）都生效；2026-09-17 在 Claude 桌面版 Code 分頁＋bypass 模式實測亦然。
+
+**不要把殼程式整類寫進 Codex `forbidden`**：Codex 常把指令包成 `zsh -lc "…"`、`bash -lc "…"`（Windows 是 `pwsh -Command`、`cmd /c`）再執行。開頭是殼的 `forbidden` 規則，例如 `["bash", "-lc"]`、`["/bin/zsh", "-lc"]`，會讓這類包裝過的指令全部被擋，Codex 幾乎什麼都跑不了。想擋的是殼裡面的危險指令，就照一般寫法寫那個指令的規則。
+
+- **檢查方式是直接掃規則檔**，不要只靠 `codex execpolicy check`：單測一條 `git push --force` 不會走到殼規則；殼規則又分 `zsh`／`/bin/zsh`／`zsh.exe` 等寫法，`check -- zsh -lc ls` 對不上 `["/bin/zsh", "-lc"]`，會誤以為沒問題（2026-10-31 實測）。任何一行有輸出就要處理：
+
+  ```bash
+  grep -nE 'decision="forbidden"' ~/.codex/rules/default.rules \
+    | grep -iE 'pattern=\[\[?("[^"]*",\s*)*"([^"]*[/\\])?(bash|zsh|sh|dash|fish|ksh|pwsh|powershell|cmd)(\.exe)?"'
+  ```
+
+  它會抓到第一個詞是殼的規則（含絕對路徑、`.exe`、`[["bash","sh"], …]` 這種列舉寫法）；`["sudo", "bash"]` 這類殼出現在第二個詞的也會列出來，看過確定無害再放過。
+- **`arry-dangerous-rules` 區塊不要手改**：要增減規則改 `assets/agent-guardrails.json`，再跑 `scripts/apply-agent-guardrails.py` 重套，否則下次重套會被蓋回去。區塊外的規則（例如 Codex 自己在審核時加的 `allow`）不受這支腳本管理，照上面的指令一起掃。
+
+**還有一個更根本的限制**：Codex 的 `config.toml` 若設 `approval_policy = "never"` 與
+`sandbox_mode = "danger-full-access"`，則「未命中規則」與「allow」行為相同——都直接執行、不詢問。
+`forbidden` 仍然有效，但沒被 `forbidden` 命中的東西不會有第二道關卡。
+
+不要因為寫了本節就以為已經有防護。判斷層負責「怎麼做才對」，攔截層負責「絕對不准做」，
+兩者都有各自擋不住的東西。
+
+## Commit and push without a confirmation prompt
+
+Since 2026-08-26 `git commit` and `git push` no longer ask for confirmation in any agent; the checks listed in `core-rules.md`〈commit 與 push 的現行處理〉 still run every time.
+
+- Claude Code：`~/.claude/settings.json` 的 `permissions.ask` 已移除 `Bash(git commit:*)` 與 `Bash(git push:*)`。`permissions.ask` 優先權高於 PreToolUse hook 的 `allow`，所以無法用 hook 寫自動審核器繞過 `ask`；要免問只能移除 `ask` 條目本身。
+- Codex：沿用 `approval_policy = "on-request"` 與 `approvals_reviewer = "auto_review"`，由 Codex 自身的自動審核決定。
+- AntiGravity：依該 Agent 當前設定，不另外要求彈窗確認。
+- Secret 樣式、不該提交的檔名、超過 50 MB 的檔案，以及 commit 內容與 commit 訊息裡的私有字樣（課程出處等，清單在 `{{SYNC_ROOT}}/workflows/commit-scan-patterns.txt`，不進任何 repo），由 Git 的 `pre-commit`、`pre-merge-commit` 與 `commit-msg` hook 強制擋下：`project-init-sync/scripts/commit_secret_scan.py install --repo <repo>` 安裝到各 repo 的 `.git/hooks/`（每個 clone 各裝一次，不隨 repo 提交）。
+- Hook 擋不住 `git commit --no-verify`／`-n`：Claude 的 deny 規則擋下任何位置的這兩個旗標，Codex 只擋旗標在開頭的寫法，AntiGravity 只靠規則層。`cherry-pick`、`rebase`、`git am` 也不會觸發 hook。可見性、分支與 `git add` 範圍仍只有規則層要求。
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_AGENT_GUARDRAILS_MD_91AF15535E
 
 # cross-device-sync/references/codex-playbook.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/references/codex-playbook.md")"
