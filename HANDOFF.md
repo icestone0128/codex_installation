@@ -13,7 +13,7 @@
 - 唱詞歌（10-31）：`media-asset-kit` 0.2.0 `references/song-vocals.md`：有 Suno 用 Suno；沒有時不營利 YuE2（CC BY-NC）、要營利或不確定 ACE-Step 1.5 XL（MIT）；兩者都要裝好上游 runtime 的 NVIDIA，只有 Colab 目前不行，這台 Mac 沒實際生成過。`code-animation-video` 0.4.3、`聲音生成路由` #9 已連動；`video-tool-evaluation` 新增 `audio-song-generation`（62 → 63），既有核准的評估沿用、新影片要補這列。
 - 聲音依共享路由；本機已移除 BreezyVoice／VoxCPM2，克隆只剩 Breeze Blue 雲端，機密文字不能用；Drama 3 雲端暫停不儲值。code-animation-video 0.4.2 曾有 51 秒獨立範例，真實 NVIDIA／ComfyUI H3 仍待設備；YouTube 字幕沿用共用 runtime 與 Node。
 - 上游週一／三／五 06:00 的 Claude 排程與每週日工具更新維持原設定；首次來源比對已於 10-24 完成。Homebrew bash 是預設，系統 /bin/bash 仍為 3.2。此次復盤依 Arry 選擇只留專案紀錄，不新增跨專案記憶。
-- 同步健康：chezmoi bootstrap 與 Python bridge 正常、source clean，沒有 add／update；必要 MCP 無缺漏、Codex 無重複 plugin 或 override。啟用 MCP 13 個（超過建議 10 個）；Firebase：10-31 11:19 在本 repo 執行 `firebase use codex-4e80b`，CLI 與 firebase-tools MCP 在本 repo 目錄都解析為 codex-4e80b；全域 `/` 仍對應 live-wordcloud-89273，MCP 從別的目錄啟動時仍可能指向它。
+- 同步健康：chezmoi bootstrap 與 Python bridge 正常、source clean，沒有 add／update；必要 MCP 無缺漏、Codex 無重複 plugin 或 override。啟用 MCP 13 個（超過建議 10 個）；Firebase：10-31 11:19 在本 repo 執行 `firebase use codex-4e80b`，CLI 與 firebase-tools MCP 在本 repo 目錄都解析為 codex-4e80b；11:22 依 Arry 指示移除全域 `/` → live-wordcloud-89273 的對應：沒有 `.firebaserc` 的資料夾不再有預設專案，live-word-cloud 現址靠自己的 `.firebaserc` 仍解析為 live-wordcloud-89273。
 
 ## Next action
 
