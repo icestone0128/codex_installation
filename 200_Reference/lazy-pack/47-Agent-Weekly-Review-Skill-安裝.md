@@ -115,8 +115,8 @@ name: agent-weekly-review
 description: "觸發：跑週報、每週復盤、這週做了什麼、盤點 AI 協作。數數字、分區，最多 3 件待拍板。"
 metadata:
   short-description: Weekly agent collaboration review
-  version: 0.2.0
-  last-updated: 2026-10-17
+  version: 0.3.0
+  last-updated: 2026-10-31
 ---
 
 # Agent Weekly Review
@@ -167,7 +167,7 @@ metadata:
      --transcripts
    ```
 
-   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事。`--transcripts` 另外讀本機的 Claude Code 與 Codex session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過，AntiGravity 的紀錄格式不公開，不讀。
+   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小，以及 `~/.claude/settings.json` 的 `autoMemoryEnabled`／`autoMemoryDirectory`。`--transcripts` 另外讀本機的 Claude Code 與 Codex session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過，AntiGravity 的紀錄格式不公開，不讀。
 3. **補人看得到、腳本看不到的部分**：使用者這週重複糾正了什麼、哪個流程每次都要重講。先看 `TRANSCRIPTS` 列出的疑似糾正句，回到該 session 讀前後文確認真的是糾正，再歸類；沒有 `--transcripts` 或讀不到時寫「沒有資料」。週報裡只引幾個字，不貼整段對話。
 4. **誠實回報缺口**：先數「7 天裡有幾天真的留下紀錄」，缺的日子直接寫出來。**絕對不要用推測補滿沒有紀錄的日子。**
 5. **找出該沉澱的東西**，每條都要附證據（哪一天、哪個檔案、哪個 commit）：
@@ -190,12 +190,16 @@ metadata:
 | 按需 | skills、`knowledge/` 策略檔、T2 踩坑筆記 | `description` 一看就知道何時觸發 | 太泛（誤搶別人的任務）或少了使用者真的會說的詞（漏觸發） |
 | T3 封存 | `HANDOFF.md`、`memories/archive/`、`rollout_summaries/`、駕駛艙 | 答得出最近做了什麼、踩過什麼坑、糾正過什麼、做過哪些決定 | 只有流水帳，或根本沒紀錄 |
 
-每次都要看的四件事：
+每次都要看的五件事：
 
 1. **常駐層是不是最小的高訊號集合**：每多一條，模型越難抓到重點。長內容改成「留路徑、需要時再讀」，提出搬家建議（任務流程搬進 skill、歷史搬進 T3、專案清單搬進索引檔），不要自己動手搬。
 2. **安全紅線撐不撐得過壓縮**：長對話會被壓縮，夾在長規則中間的紅線會先被稀釋。確認〈不可逆操作邊界〉仍是獨立、短的段落。
 3. **skill 觸發抽查**：抽 3～8 個這週有被用到或被改過的 skill，每個想 10～20 句使用者真的會說的話，看會不會選中它。結論分四種：改 `description`、拆成多個 skill、降級成檢查清單、封存。改 `description` 是 C 級提案。
-4. **既有的機器檢查**：`MEMORY.md` 是否仍只有協作偏好與指標、`knowledge/` 是否有檔案沒被索引、skill `description` 是否超過 90 字元、開工 checkpoint 的 `MCP_PARITY`／`CODEX_DUP`／`OVERRIDE`／`CODEX_DESKTOP` 是否都正常。
+4. **自動記憶有沒有漏在共享層外**：Claude Code 會把它自己判斷值得記的事寫進 `~/.claude/projects/<專案>/memory/`。那裡只有 Claude 讀得到，Codex 和 AntiGravity 看不到，也不在 `{{SYNC_ROOT}}/memories` 的備份與鏡像裡。看 `AUTO_MEMORY`：
+   - 有筆記的資料夾逐一讀過，判斷每則是跨專案偏好或踩坑（該進共享層），還是只對該專案有用（可以留，或移進該專案的 `000_Agent/memories/`）。
+   - 該進共享層的，提案合併到 `{{SYNC_ROOT}}/memories/extensions/ad_hoc/notes/` 並在同層 `INDEX.md` 加一行；只有協作偏好才進 `MEMORY.md`。已經在共享層有同義內容的，提案刪除重複的那則。合併、刪除與要不要改 `autoMemoryEnabled`／`autoMemoryDirectory` 都會動到記憶路由，一律是待拍板，不自己做。
+   - `MEMORY.md` 標了「超過載入上限」：Claude Code 開場只讀前 200 行或 25KB，後面的條目等於不存在，提案精簡。
+5. **既有的機器檢查**：`MEMORY.md` 是否仍只有協作偏好與指標、`knowledge/` 是否有檔案沒被索引、skill `description` 是否超過 90 字元、開工 checkpoint 的 `MCP_PARITY`／`CODEX_DUP`／`OVERRIDE`／`CODEX_DESKTOP` 是否都正常。
 
 ## 輸出格式
 
@@ -225,6 +229,7 @@ metadata:
 - T0 常駐：[一句評語；變胖就附搬家建議]
 - 按需（skills）：[抽查了哪幾個、結論]
 - T3 封存：[一句評語]
+- 自動記憶：[幾個專案有筆記、本週新增幾則；該進共享層的列成待拍板，沒有就寫「沒有外漏」]
 - 安全紅線：[是否仍獨立、短]
 
 ## 下週只做三件事
@@ -269,7 +274,7 @@ metadata:
 
 - 五個數字都有，且能用同一條指令重現。
 - 資料缺口誠實寫出，沒有用推測補滿。
-- 上週的待拍板與三件事都有追蹤結果；資料層健檢四件事都看過。
+- 上週的待拍板與三件事都有追蹤結果；資料層健檢五件事都看過，自動記憶的每個資料夾都有結論。
 - 待拍板 ≤3 件，每件都有證據與「為什麼需要你」。
 - 已自行處理的項目全部是 D 級。
 - 使用者未同意前，沒有任何檔案被寫入或覆蓋。
@@ -302,6 +307,9 @@ Usage:
 --trend        prints the previous row of an existing trend CSV, and the decisions and
                next-week items of the latest earlier report in the same folder, so the
                review can check what happened to them; it does not append.
+Always lists Claude Code's native auto-memory folders (~/.claude/projects/*/memory) that
+hold notes, since those stay outside the shared memory layer.
+
 --transcripts  also reads the local Claude Code (~/.claude/projects) and Codex
                (~/.codex/sessions) transcripts in the window: user messages per day, and
                short user lines that look like corrections. Missing folders are skipped.
@@ -417,6 +425,38 @@ def t0_lines(sync_root: Path) -> dict:
         f = sync_root / rel
         out[key] = len(f.read_text(encoding="utf-8", errors="ignore").splitlines()) if f.is_file() else 0
     out["total"] = out["core_rules"] + out["memory"]
+    return out
+
+
+AUTO_MEMORY_LINES, AUTO_MEMORY_BYTES = 200, 25_000  # Claude Code loads only this much of MEMORY.md
+
+
+def auto_memory(since_date: dt.date) -> dict:
+    """Claude Code auto-memory folders that hold notes outside the shared memory layer."""
+    out = {"settings": {}, "folders": []}
+    settings = Path.home() / ".claude" / "settings.json"
+    try:
+        data = json.loads(settings.read_text(encoding="utf-8"))
+        out["settings"] = {k: data[k] for k in ("autoMemoryEnabled", "autoMemoryDirectory") if k in data}
+    except (OSError, ValueError):
+        pass
+    root = Path.home() / ".claude" / "projects"
+    if not root.is_dir():
+        return out
+    for mem in sorted(root.glob("*/memory")):
+        notes = [f for f in mem.glob("*.md") if f.name != "MEMORY.md"]
+        index = mem / "MEMORY.md"
+        if not notes and not index.is_file():
+            continue
+        text = index.read_text(encoding="utf-8", errors="ignore") if index.is_file() else ""
+        lines, size = len(text.splitlines()), len(text.encode("utf-8"))
+        recent = [f.name for f in notes
+                  if dt.date.fromtimestamp(f.stat().st_mtime) >= since_date]
+        out["folders"].append({
+            "project": mem.parent.name, "notes": len(notes), "new_or_changed": recent,
+            "index_lines": lines, "index_bytes": size,
+            "index_truncated": lines > AUTO_MEMORY_LINES or size > AUTO_MEMORY_BYTES,
+        })
     return out
 
 
@@ -547,6 +587,7 @@ def main() -> int:
         "previous_trend": previous_trend(trend),
         "previous_report": previous_report(trend, week),
         "t0_lines": t0_lines(sync_root),
+        "auto_memory": auto_memory(since_date),
         "transcripts": transcripts(since_date) if args.transcripts else None,
     }
     metrics = {
@@ -585,6 +626,13 @@ def main() -> int:
     print(f"COCKPITS touched={len(result['cockpits_touched'])}")
     t0 = result["t0_lines"]
     print(f"T0 core_rules={t0['core_rules']} memory={t0['memory']} total={t0['total']}  (常駐層，變胖要提搬家)")
+    am = result["auto_memory"]
+    shown = "  ".join(f"{k}={v}" for k, v in am["settings"].items()) or "settings=unset"
+    print(f"AUTO_MEMORY folders={len(am['folders'])} {shown}  (Claude 原生自動記憶，在共享層外；合併是提案)")
+    for f in am["folders"]:
+        flag = "  ! MEMORY.md 超過載入上限" if f["index_truncated"] else ""
+        print(f"  {f['project'][-60:]}: notes={f['notes']} new={len(f['new_or_changed'])} "
+              f"index={f['index_lines']}L/{f['index_bytes']}B{flag}")
     if result["previous_trend"]:
         print("PREVIOUS " + "  ".join(f"{k}={v}" for k, v in result["previous_trend"].items()))
     prev = result["previous_report"]
