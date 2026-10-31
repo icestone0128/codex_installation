@@ -3,20 +3,21 @@
 ## Current state
 
 - Repo：main，GitHub Private，遠端只剩 main。10-31 改寫過歷史，87d4d6b 之後的 SHA 全部換新，舊 clone 要重新 clone 或 reset 對齊。Pages 未啟用，無 Firebase Hosting 或 Netlify。
-- 資料層重整（10-31 雲端 session）：每個主題只留一個主版本，主題表在 `knowledge/agent-execution-strategy.md`〈主題主版本表〉。core-rules、Vault AGENTS.md、本 repo AGENTS.md 去重；arry-assistant 0.3.0 拆出 `references/`；startup-sync 改成固定必讀清單；shutdown-sync 新增 `check_context_budget.py` 把關預算、HANDOFF 形狀與跨檔重複；project-init-sync 不再複製全域規則與策略檔。10-31 下午在 Mac 補完（傍晚另完成 16 個專案的 AGENTS／HANDOFF／駕駛艙三層去重：駕駛艙固定資訊改指 AGENTS、狀態改指 HANDOFF，原文移到各自的封存筆記；開工必讀文件 39,035 → 約 18,900 token；全新 Agent 開工驗收通過）：`cross-device-sync`、`project-init-sync` master 已還原，LazyPack 與 knowledge 公開內嵌、懶人包與助手鏡像、駕駛艙去重都已完成，`check_context_budget.py` 0 警告。
-- 資安（10-31）：全部 370 個 commit、knowledge、記憶、備份、Obsidian、本機與 GitHub 設定已複核，唯一發現（課程字樣）已由 Arry force push 清除，計數 0。報告在 `100_Todo/archive/security-audit/`（不進 Git）。
-- 全域 skills 102 個、Codex 可見 97 項；LazyPack 59 項，0 version pin。Engineering Methods 27 個，個人專用 upstream-refresh 不進 LazyPack。
-- 機密掃描器第十二輪（10-31）：回歸 396／396；16 個 repo 的 hook 共用掃描器，新 clone 須各跑 install，禁止略過 hook。10-31 另完成 `agent-weekly-review` 0.3.0（自動記憶外漏檢查）、`setup-engineering-methods` 文件補強、Codex 殼規則段落（在 `cross-device-sync/references/agent-guardrails.md`）。
-- Firestore：`codex-4e80b` 已部署 deny-all 規則；本 repo `firebase use codex-4e80b`，全域 `/` 對應已移除。Jack 感恩餐會網站用另一個專案 `live-wordcloud-89273`（`trivial_matters_of_work` 整體指向 codex-4e80b，網站資料夾另有自己的對應），其 `app.js` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
-- 聲音與影片：唱詞歌路由在 `media-asset-kit` 0.2.0；本機已移除 BreezyVoice／VoxCPM2，克隆只剩 Breeze Blue 雲端；真實 NVIDIA／ComfyUI H3 仍待設備。
-- 排程：上游追蹤週一／三／五 06:00、每週日工具更新維持原設定。同步健康：chezmoi 與 Python bridge 正常；啟用 MCP 13 個（超過建議 10 個）。
+- 資料層：每個主題一個主版本（`knowledge/agent-execution-strategy.md`〈主題主版本表〉），`check_context_budget.py` 把關預算、HANDOFF 形狀與跨檔重複；16 個專案三層去重已完成。Claude 自動記憶已關閉（`autoMemoryEnabled: false`），5 則已分流回共享層與 readmoo 專案。
+- 資安（10-31）：全部 commit 與資料層複核完成，報告在 `100_Todo/archive/security-audit/`（不進 Git）；機密掃描器回歸 396／396，16 個 repo 共用 hook。
+- 全域 skills 102 個、Codex 可見 97 項；LazyPack 59 項，0 version pin。
+- 聲音路由（11-01 定案）：`knowledge/聲音生成路由.md` 只放一般回覆（Edge → Apple → say）、旁白與角色台詞（Ming → BreezyVoice → Breeze Blue → ElevenLabs → Edge → Apple）、克隆（Ming → BreezyVoice → Breeze Blue → VoxCPM2）三條；點名才用只有 Fish Drama 3、Fish／ElevenLabs 克隆。`voice-reply` 0.4.0 用 `--use narration` 切換，短劇 `film_voice_reply.py` 同一條流程；上游指定的工具寫在各 skill。
+- 本機引擎開關：`~/.codex/voice-reply/engines.json` 關閉 Ming、BreezyVoice、VoxCPM2，這台旁白從 Breeze Blue 起跑；ElevenLabs 男聲未選，免費方案叫不到 Anna Su。
+- 唱詞歌：有 Suno 時有 Kie.ai key 走 `media-asset-kit/scripts/kie_suno.py`（0.3.0），沒有 key 由 Agent 代操作 Suno 網頁；沒有 Suno 依營利選 YuE2／ACE-Step。尚無 Kie key。
+- Firestore：`codex-4e80b` deny-all；本 repo `firebase use codex-4e80b`。`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
+- 排程：上游追蹤週一／三／五 06:00、每週日工具更新。chezmoi 與 Python bridge 正常；MCP 連線 11 個（超過建議 10 個）。
 
 ## Next action
 
+- 聲音路由大改後另開新對話獨立驗收，以及兩個擱置項（Kie key 實測、ElevenLabs 男聲試聽）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - 資料層重整只剩一個小尾巴（sensebar AGENTS 略超預算）：`100_Todo/backlog.md`〈資料層重整後續〉。
-- 待 Arry 決定：自動記憶 5 則要不要併回共享層，見 `100_Todo/backlog.md`〈自動記憶外漏〉。
 - Colab 測試短片與審核橋接假資料測試（只用每月免費單元）：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
-- 上游比對提案與低度項目：`100_Todo/backlog.md`〈上游比對提案〉〈機密掃描器低度項目〉〈其他選做〉。
+- 上游比對提案與低度項目（shanshiba 新 commit `2b7704b` 待週一排程比對）：`100_Todo/backlog.md`〈上游比對提案〉〈機密掃描器低度項目〉〈其他選做〉。
 
 ## Blockers
 
@@ -24,8 +25,8 @@ Colab 測試等每月免費單元；Firebase 操作前仍先核對目標專案�
 
 ## Last verified
 
+2026-11-01 08:0x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；收工：聲音路由三條重整、voice-reply 測試 24／24、local-ai-short-film 11／11；skills 內嵌 52 identical、knowledge 12 identical、0 version pin；Kie.ai 與 GPU runner 未實測。
+
 2026-10-31 16:5x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；收工：16 個 repo 乾淨並與 GitHub 同步，GitHub 上只剩各 repo 的 main（刪 6 個分支，其中 2 個先合併）；skills 內嵌 52 identical、knowledge 12 identical、0 version pin、懶人包與助手鏡像一致；chezmoi clean、MCP 一致；Codex skill 清單 0 變更；`check_context_budget.py` 0 警告。
 
 2026-10-31 16:4x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；16 份駕駛艙去重（開工摘要輸出 learn_from_meetings 9.4KB → 2.1KB、本專案 6.4KB → 3.1KB，其餘 0.7–4KB），5 份 HANDOFF 精簡、3 個 repo 新增 `100_Todo/backlog.md`；16 個專案 `check_context_budget.py --vault` 只剩 sensebar AGENTS 3067／3000。
-
-2026-10-31 16:0x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；14 個專案 AGENTS 去重並逐一 `check_context_budget.py`（13 個 0 警告、sensebar 3067／3000），13 個 repo 推送、winnies 本機提交；開工重測與全新 Agent 唯讀開工驗收通過。

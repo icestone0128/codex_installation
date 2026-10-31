@@ -161,7 +161,7 @@ metadata:
 
 如果必要資訊還缺，集中問一輪：科目或主題、學生年級／背景、課程時間、教材來源、成品要 PPTX／MP4／兩者，以及旁白聲音。已有答案就沿用，不重問。成品預設放在專案的 100_Todo/projects/<主題>-soil-motion-deck/；路徑已存在時，改用新的唯一資料夾，不能覆寫。使用者提供的原始檔保持原樣。
 
-旁白性別未知時，合成前詢問男聲或女聲。文字涉及機密或個資時只使用 voice-reply 的本機 say 路線；其他情況也一律使用共用 voice-reply 入口，不直接呼叫其他 TTS provider。
+旁白性別未知時，合成前詢問男聲或女聲。文字涉及機密或個資時只使用 voice-reply 的本機 say 路線；其他情況一律使用共用 voice-reply 的旁白路線（`voice-reply --use narration`），不直接呼叫其他 TTS provider。
 
 ### 2. 評估影片工具
 

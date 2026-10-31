@@ -311,9 +311,8 @@ upload, or material output boundary not already approved by the user/project.
 - STT formal order: Groq `whisper-large-v3-turbo` → faster-whisper
   `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
-- TTS first resolves female or male. Female: ElevenLabs Anna Su → Edge-TTS
-  HsiaoChen → Apple neural Shufen → macOS `say`. Male: skip ElevenLabs →
-  Edge-TTS YunJhe → Apple neural Chenghan → stop. Sensitive content uses only
+- TTS first resolves female or male. Video narration runs `voice-reply --use narration`: Ming 3.0 → BreezyVoice (GPU machines only; switched off where there is none) → Breeze Blue public voice → ElevenLabs (female Anna Su; male only after a voice is picked) → Edge-TTS (HsiaoChen / YunJhe) → Apple neural (Shufen / Chenghan) → macOS `say` (female) or stop (male). Full route: `knowledge/聲音生成路由.md`. Plain replies: Edge-TTS (HsiaoChen / YunJhe) → Apple neural
+  (Shufen / Chenghan) → macOS `say` (female) or stop (male). Sensitive content uses only
   local Apple voices (`voice-reply --engine say --voice-gender female|male`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
@@ -497,14 +496,14 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `voice-human` | Existing or newly recorded human narration. |
-| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). |
-| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → Apple neural Chenghan → stop with an error. |
+| `voice-female-route` | Female narration route (`voice-reply --use narration`): Ming 3.0 → BreezyVoice (GPU machines only) → Breeze Blue → ElevenLabs Anna Su → Edge HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). |
+| `voice-male-route` | Male narration route (`voice-reply --use narration`): Ming 3.0 → BreezyVoice (GPU machines only) → Breeze Blue → ElevenLabs (only once a male voice is picked) → Edge YunJhe → Apple neural Chenghan → stop with an error. |
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-elevenlabs-anna` | ElevenLabs Anna Su, female only; assess key, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female fallback/default-quality comparison. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
 | `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
-| `voice-voxcpm2` | Authorized cloned voice: primary is the Breeze Blue cloud clone via `voice-reply --breeze-profile`, with local VoxCPM2 as its fallback; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
+| `voice-voxcpm2` | Authorized cloned voice via `voice-reply --breeze-profile`: Ming clone → BreezyVoice clone (GPU machines only) → Breeze Blue cloud clone → local VoxCPM2; Fish Audio / ElevenLabs clones only when named; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
 | `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only as the `local-ai-short-film` upstream fallback for a line H3 keeps misreading when Ming is unavailable or still misreads it, or on an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) except in that `local-ai-short-film` upstream fallback, where a consented own recording may be the character reference voice shared with H3 and Ming; never general narration; assess CPU speed and listen to several seeds. |
 
 ### Speech-to-text
@@ -542,7 +541,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: Suno web first (the user makes it and hands back MP3 + lyrics; no unofficial Suno API); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a Suno account, Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -815,7 +814,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.4.3"
+  version: "0.4.4"
   last-updated: "2026-10-31"
 ---
 
@@ -865,13 +864,13 @@ metadata:
 - 要旁白、卻不知道男聲或女聲（全域 TTS 規則）。和其他問題分開，一次只問這一件。
 - 缺少無法替代的素材，例如說有附歌卻讀不到、要做歌詞 MV 卻沒有歌詞文字、主角是某個標誌或某位真人卻沒給素材。
 
-想做有人聲的歌詞 MV 卻還沒有歌：Agent 寫歌詞與曲風描述，歌由使用者在 Suno 網頁自己做好交回（不代操作網站、不接非官方 API），見 [references/music-video-mode.md](references/music-video-mode.md)〈0. 還沒有歌〉。使用者沒有 Suno 時，改照 `media-asset-kit` 的 `references/song-vocals.md` 選路：不營利用 YuE2，要營利用 ACE-Step 1.5 XL，兩者都要裝好上游 runtime 的 NVIDIA 電腦（只有 Colab 目前不行）。
+想做有人聲的歌詞 MV 卻還沒有歌：Agent 寫歌詞與曲風描述；使用者有 Suno 時，有 Kie.ai key 就用 Kie.ai 生成，沒有 key 就由 Agent 代操作 Suno 網頁，見 [references/music-video-mode.md](references/music-video-mode.md)〈0. 還沒有歌〉。使用者沒有 Suno 或明講不用 Suno 時，改照 `media-asset-kit` 的 `references/song-vocals.md` 選路：不營利用 YuE2，要營利用 ACE-Step 1.5 XL，兩者都要裝好上游 runtime 的 NVIDIA 電腦（只有 Colab 目前不行）。
 
 ## 安全與費用邊界
 
 - **不動全域 skills**：所有 `npx hyperframes` 指令都加 `HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1`。不跑 `hyperframes skills update`，`init` 只透過 `scripts/hf_official.py new`。官方 HyperFrames 文件要求的 skills（faceless-explainer 與它旁邊的 hyperframes、hyperframes-animation、hyperframes-creative、media-use）由 `hf_official.py fetch` 放在共用資料區，不放進任何 Agent 的 skills 目錄。理由與實測見 [references/pitfalls.md](references/pitfalls.md)〈隱私與全域設定〉。
 - **不直接跑 `hyperframes snapshot`**：設了 `GEMINI_API_KEY` 時它會把畫面送去 Gemini。看未渲染的畫面用 `preview_frames.py`，看成品用 `sheet.py` 與 `check_render.py`。
-- **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`（女聲 ElevenLabs Anna Su → Edge HsiaoChen → Apple 神經語音 Shufen → `say`；男聲 Edge YunJhe → Apple 神經語音 Chenghan → 停止報錯）。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
+- **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`，它帶 `--use narration`：Ming 3.0 → BreezyVoice（只在有 GPU 的電腦，沒有就關閉）→ Breeze Blue 公開聲音 → ElevenLabs（女聲 Anna Su；男聲要先挑好）→ Edge（HsiaoChen／YunJhe）→ Apple 神經語音（Shufen／Chenghan）→ `say`（女聲）或停止報錯（男聲），完整路線見 `knowledge/聲音生成路由.md`。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
 - **會上傳或花錢的先問**：H3 雲端影片（先估價，拿到同意才加 `--yes`）；在 Codex 以外的 Agent 用 `codex_images.py` 會用到 Codex 額度；私人素材上傳聽寫前要有同意，沒有就改走本機。
 - **授權**：照片只用公有領域、CC0、CC BY、CC BY-SA（`find_images.py` 會擋其他授權），畫面上標作者、授權、來源。AI 生成的畫面標「AI 生成示意圖」或「AI 生成影片」。不用品牌官方照片、宣傳片與 logo，也不虛構真實人物肖像、校徽或商標。
 - **平行派 sub-agent 很耗 token**：一格約十幾萬到二十幾萬。4 格以下由主 Agent 依序做；更多格時先告訴使用者估計用量，同意後才平行派。撞到方案用量上限時，等額度恢復後接續原本的 worker，不要重新派工（見 workflow §7）。
@@ -2665,18 +2664,17 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/music-video-mode.md"
 
 使用者給了歌曲加歌詞，或旁白錄音加稿子時，照這份做。核心原則只有一條：**文字來自使用者的原稿，時間來自聲音**。聽寫結果只用來對時間，它的字永遠不上畫面。
 
-## 0. 還沒有歌：用 Suno 網頁做
+## 0. 還沒有歌：用 Suno 做
 
-使用者想做有人聲、有歌詞的 MV，手上卻沒有歌時，歌由使用者自己在 Suno 網頁做，Agent 負責準備文字與接手後續：
+使用者想做有人聲、有歌詞的 MV，手上卻沒有歌時，先問有沒有 Suno。選路的主版本是 `media-asset-kit` 的 `references/song-vocals.md`，這裡只寫歌詞 MV 需要的部分：
 
-- **Agent 先準備**：依主題寫好歌詞，用方括號標段落（`[主歌]`、`[副歌]`、`[橋段]`），每一行是畫面上的一個字幕單位；再附一行曲風描述（樂器、速度、情緒、人聲性別與語言），Suno 的曲風欄用英文描述通常比較穩。歌詞寫好先給使用者看過。
-- **兩種做法**：
-  - 只描述：在 Suno 用簡易模式，寫下歌曲主題、送給誰、從誰的角度唱、曲風、人聲性別與語言，讓 Suno 自己寫詞作曲。完成後要把 Suno 寫的歌詞整段複製下來。
-  - 自己的歌詞：切到自訂模式，貼上 Agent 準備好（或使用者自己寫）的歌詞，填曲風與歌名。
-- **使用者交回兩個檔案**：從 Suno 的歌曲庫下載 MP3，以及和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標記）。一次生成多個版本時，挑一個再交。
-- **界線**：Suno 沒有官方公開 API。Agent 不代為登入或操作 Suno 網站，也不接第三方宣稱的「Suno API」。公開或營利使用前，請使用者到 Suno 的方案說明確認自己的方案能不能商用。
-- **沒有 Suno 帳號時**：不要自己換別的服務。先問這首歌會不會用在營利作品，再照 `media-asset-kit` 的 `references/song-vocals.md` 選路：不營利用 YuE2（CC BY-NC 4.0），要營利或分不清用 ACE-Step 1.5 XL（MIT）。兩者都要一台裝好 `local-ai-short-film` 上游 runtime 的 NVIDIA 電腦，只有 Colab 的電腦（例如 Mac）目前不行；跑不了就停下來，告訴使用者只剩 Suno。上面寫好的歌詞可以直接沿用，曲風描述照 `song-vocals.md` 步驟 1 重排。
-- 拿到檔案後，就是一般的「使用者提供的歌曲」：在 `TOOL_EVALUATION.md` 的 `asset-user-provided` 記交回的檔案，`audio-song-generation` 記這首歌怎麼來的（Suno，或 YuE2／ACE-Step 與授權），接著照下面第 1 節處理。
+- **Agent 先準備**：依主題寫好歌詞，用方括號標段落（`[主歌]`、`[副歌]`、`[橋段]`），每一行是畫面上的一個字幕單位；再附一段英文曲風描述（樂器、速度、情緒、人聲性別與語言，1000 字元以內）。歌詞寫好先給使用者看過。
+- **有 Suno、有 Kie.ai key**（`kie_suno.py key-check` 回 `KEY_OK`）：用 Kie.ai 送出，先報點數、拿到同意才加 `--yes`，一次生 2 版。
+- **有 Suno、沒有 Kie.ai key**：Agent 用瀏覽器代操作 Suno 網頁的自訂（Custom）模式，貼上歌詞、曲風與歌名，按生成前確認一次；使用者要先登入，碰到登入頁或驗證碼就停下來請使用者處理。瀏覽器工具用不了時，改成使用者自己貼上生成後交回。使用者只想描述主題、讓 Suno 自己寫詞時，用簡易模式，完成後把 Suno 寫的歌詞整段抄回來。
+- **交出兩個檔案**：選定的 MP3，以及和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標記）。一次生成多個版本時，讓使用者聽過挑一個。
+- **界線**：Kie.ai 是第三方轉接，不是 Suno 官方 API；不接其他轉接服務。公開或營利使用前，請使用者確認自己的 Suno 方案與 Kie.ai 條款能不能商用。
+- **沒有 Suno，或使用者明講不用 Suno**：不要自己換別的服務。先問這首歌會不會用在營利作品，再照 `song-vocals.md` 選路：不營利用 YuE2（CC BY-NC 4.0），要營利或分不清用 ACE-Step 1.5 XL（MIT）。兩者都要一台裝好 `local-ai-short-film` 上游 runtime 的 NVIDIA 電腦，只有 Colab 的電腦（例如 Mac）目前不行；跑不了就停下來，告訴使用者只剩 Suno。上面寫好的歌詞可以直接沿用，曲風描述照 `song-vocals.md` 步驟 1 重排。
+- 拿到檔案後，就是一般的「使用者提供的歌曲」：在 `TOOL_EVALUATION.md` 的 `asset-user-provided` 記交回的檔案，`audio-song-generation` 記這首歌怎麼來的（Suno 經 Kie.ai 或網頁，或 YuE2／ACE-Step 與授權），接著照下面第 1 節處理。
 
 ## 1. 原稿與音檔
 
@@ -2791,26 +2789,17 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 
 | 情況 | 指令 | 實際引擎順序 |
 | :-- | :-- | :-- |
-| 女聲 | `narrate_lines.py --voice-gender female` | ElevenLabs Anna Su → Edge `zh-TW-HsiaoChenNeural` → 本機神經語音 Shufen → macOS `say`（Meijia） |
-| 男聲 | `narrate_lines.py --voice-gender male` | Edge `zh-TW-YunJheNeural` → 本機神經語音 Chenghan → 停止（不用 Eloquence 男聲） |
+| 女聲 | `narrate_lines.py --voice-gender female`（自動帶 `--use narration`） | Ming 3.0 → BreezyVoice（只在有 GPU 的電腦）→ Breeze Blue 海島晨語 → ElevenLabs Anna Su → Edge `zh-TW-HsiaoChenNeural` → 本機神經語音 Shufen → macOS `say`（Meijia） |
+| 男聲 | `narrate_lines.py --voice-gender male` | Ming 3.0 → BreezyVoice（只在有 GPU 的電腦）→ Breeze Blue 海島長街 → ElevenLabs（選定男聲後才有）→ Edge `zh-TW-YunJheNeural` → 本機神經語音 Chenghan → 停止（不用 Eloquence 男聲） |
 | 機密、不能上傳的文字 | 再加 `--engine say` | 只用本機聲音（神經語音，女聲另有 `say` 備援），不上傳 |
-| 使用者自己的克隆聲音（本人同意） | `--breeze-profile <名稱>` | Breeze Blue 雲端克隆 → 本機 VoxCPM2 → 停止（不換成別人的聲音） |
-| 想從 Edge 開始（女聲不用 ElevenLabs 額度） | `--engine edge` | Edge → 本機聲音 |
+| 使用者自己的克隆聲音（本人同意） | `--breeze-profile <名稱>` | Ming 克隆 → BreezyVoice 克隆（GPU 電腦）→ Breeze Blue 雲端克隆 → 本機 VoxCPM2 → 停止（不換成別人的聲音） |
+| 想從 Edge 開始（不用 Breeze、ElevenLabs 額度） | `--engine edge` | Edge → 本機聲音 |
 
 - **性別一定要先問**，未知就不合成。
 - 每一句都寫成 `assets/voice/raw/NN.wav`（24 kHz 單聲道），實際引擎與 fallback 原因記在 `engines.json`，交付說明要照實寫。
 - **全片只用一個聲音**：中途 ElevenLabs 額度用完、某一句改成 Edge，旁白就會在格與格之間換人。腳本看到混用會警告，整組刪掉、用固定的 `--engine` 重產。
 - 落到本機聲音時腳本會警告（雲端引擎失敗；`say` 的音質又更差）；先查原因（見下）再決定要不要交付。
 - 批次產生不出聲（`voice-reply --out` 只存檔）；要邊產邊聽加 `--play`，每句寫好後用 `afplay` 播一次。
-
-## 進階：NVIDIA 電腦用 Breeze TTS 2（選用，非商用）
-
-上游的進階旁白是在本機 NVIDIA 顯示卡上跑 Breeze TTS 2。本技能不把它放進預設路線，`narrate_lines.py` 與 `voice-reply` 也沒有接它；**只有使用者明確要求用 Breeze TTS 2 時才走這段**，其他時候一律照上表。
-
-- **誰能用**：只有 Windows＋NVIDIA 顯示卡、符合 LazyPack Item 50 硬體門檻的電腦。Mac 與沒有 NVIDIA 的電腦跑不動。
-- **怎麼裝**：照 LazyPack Item 50（`local-ai-short-film`）的本機安裝：`local_film_setup.py install` 準備好上游副本後，照上游 `AGENT_SETUP.md` 第 1～5 節安裝，Breeze TTS 2 會在 `C:\AI\BreezeTTS`。本技能不另寫安裝步驟，以上游當下的版本為準。
-- **授權**：Breeze TTS 2 是 BreezeBlue 的研究與非商業授權，自己架設產生的聲音也一樣。成片不能用在營利、廣告或公司對外的用途，也不能拿它的產出去訓練其他模型。用途不確定時改用上表的 `voice-reply` 路線。
-- **用了就照實寫**：自行產生的每一句照同樣檔名與格式放進 `assets/voice/raw/NN.wav`（24 kHz 單聲道），之後照常跑 `voice_meta.py`；`DELIVERY.md` 寫明旁白引擎是 Breeze TTS 2 與非商用限制。男聲女聲仍要先問，全片只用一個聲音。
 
 ## 實測到的問題（2026-10-18 起）
 
@@ -3001,7 +2990,7 @@ HYPERFRAMES_SKIP_SKILLS=1 npx --yes hyperframes@latest doctor
 | `motion-gsap` | selected | 單一時間軸 |
 | `motion-waapi-css`、`motion-three-webgl` 等 | not-needed 或 fallback | 這支片是否需要 3D、Lottie |
 | `asset-user-provided` | selected 或 not-needed | 實際拿到哪些檔案 |
-| `audio-song-generation` | 歌詞 MV 沒有歌時 selected，其餘 not-needed | 走 Suno 或 YuE2／ACE-Step（哪一個、營利與否、授權）；使用者自己給歌時是 not-needed |
+| `audio-song-generation` | 歌詞 MV 沒有歌時 selected，其餘 not-needed | 走 Suno（Kie.ai 或網頁代操作）或 YuE2／ACE-Step（哪一個、營利與否、授權）；使用者自己給歌時是 not-needed |
 | `asset-image-generator` | 通常 not-needed | 不用生成圖畫字；只在需要插畫素材時才考慮 |
 | `stt-groq`／`stt-faster-whisper` | 有歌詞或旁白時兩者都 selected | Groq 是主要結果，本機整首是第二意見；只拿時間，不拿文字；上傳同意狀態 |
 | `voice-*` | 通常 not-needed | 使用者自己的歌或旁白不經 TTS |
@@ -6395,13 +6384,14 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_META_SRT_PY_E38289746D
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/narrate_lines.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/narrate_lines.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_NARRATE_LINES_PY_69A92015E1'
 #!/usr/bin/env python3
-"""Narrate SCRIPT.md line by line through the shared `voice-reply` route.
+"""Narrate SCRIPT.md line by line through the shared `voice-reply` narration route.
 
 Writes <project>/assets/voice/raw/NN.wav (24 kHz mono PCM) for every "## Line N" section, the
 files voice_meta.py expects, and records which engine actually spoke each line in
 assets/voice/raw/engines.json. The voice gender is required: the shared TTS rule never
-guesses it (female: ElevenLabs Anna Su -> Edge HsiaoChen -> Apple Shufen -> macOS say;
-male: Edge YunJhe -> Apple Chenghan -> stop).
+guesses it. Every call passes `--use narration`: Ming 3.0 -> BreezyVoice (GPU machines that
+switch them on) -> Breeze Blue -> ElevenLabs (female Anna Su; male once picked) -> Edge ->
+Apple neural -> say (female) or stop (male).
 
   python3 narrate_lines.py --project <dir> --voice-gender male [--only 1 2] [--rate -5%]
   python3 narrate_lines.py --project <dir> --voice-gender female --engine edge   # start at Edge
@@ -6452,7 +6442,8 @@ def main() -> int:
     ap.add_argument("--project", default=".")
     ap.add_argument("--voice-gender", choices=["female", "male"])
     ap.add_argument("--breeze-profile", help="consented cloned voice profile (implies the Breeze route)")
-    ap.add_argument("--engine", choices=["auto", "elevenlabs", "breeze", "edge", "say"], default="auto")
+    ap.add_argument("--engine", choices=["auto", "ming", "breezyvoice", "breeze", "elevenlabs", "edge", "say"],
+                    default="auto")
     ap.add_argument("--rate", help='Edge-TTS rate, e.g. "-5%%"')
     ap.add_argument("--pitch", help='Edge-TTS pitch, e.g. "-2Hz"')
     ap.add_argument("--only", type=int, nargs="+", help="line numbers to generate")
@@ -6488,7 +6479,7 @@ def main() -> int:
                 print(f"[skip] {wav.name}")
                 continue
             take = tmp / f"{n:02d}.take.wav"
-            cmd = [vr, "--out", str(take), "--engine", a.engine]
+            cmd = [vr, "--out", str(take), "--engine", a.engine, "--use", "narration"]
             if a.voice_gender:
                 cmd += ["--voice-gender", a.voice_gender]
             if a.breeze_profile:

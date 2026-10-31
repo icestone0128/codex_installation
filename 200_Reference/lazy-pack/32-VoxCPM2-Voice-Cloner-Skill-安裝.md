@@ -159,7 +159,7 @@ metadata:
 
 Use this skill for local VoxCPM2 speech generation and authorized voice cloning. It adapts `mathruffian-dot/voxcpm2-voice-cloner` to Codex and current OpenBMB VoxCPM2 APIs.
 
-Routing: to speak in an existing consented profile (for example the user's own voice), the primary route is the Breeze Blue cloud clone through `voice-reply --breeze-profile <name>`, which falls back to this skill automatically. Use this skill directly for offline-only or confidential text, creating or recording a local profile, voice design, and multi-speaker work.
+Routing (2026-11-01): to speak in an existing consented profile, use `voice-reply --breeze-profile <name>`; its clone route is Ming → BreezyVoice (GPU machines) → Breeze Blue cloud clone → this skill's VoxCPM2 clone, which runs only where `~/.codex/voice-reply/engines.json` sets `"voxcpm2": {"enabled": true}`. Use this skill directly for offline-only or confidential text, creating or recording a local profile, voice design, and multi-speaker work.
 
 ## Safety Gate
 

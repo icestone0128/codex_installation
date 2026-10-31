@@ -278,9 +278,8 @@ upload, or material output boundary not already approved by the user/project.
 - STT formal order: Groq `whisper-large-v3-turbo` → faster-whisper
   `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
-- TTS first resolves female or male. Female: ElevenLabs Anna Su → Edge-TTS
-  HsiaoChen → Apple neural Shufen → macOS `say`. Male: skip ElevenLabs →
-  Edge-TTS YunJhe → Apple neural Chenghan → stop. Sensitive content uses only
+- TTS first resolves female or male. Video narration runs `voice-reply --use narration`: Ming 3.0 → BreezyVoice (GPU machines only; switched off where there is none) → Breeze Blue public voice → ElevenLabs (female Anna Su; male only after a voice is picked) → Edge-TTS (HsiaoChen / YunJhe) → Apple neural (Shufen / Chenghan) → macOS `say` (female) or stop (male). Full route: `knowledge/聲音生成路由.md`. Plain replies: Edge-TTS (HsiaoChen / YunJhe) → Apple neural
+  (Shufen / Chenghan) → macOS `say` (female) or stop (male). Sensitive content uses only
   local Apple voices (`voice-reply --engine say --voice-gender female|male`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
@@ -464,14 +463,14 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `voice-human` | Existing or newly recorded human narration. |
-| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). |
-| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → Apple neural Chenghan → stop with an error. |
+| `voice-female-route` | Female narration route (`voice-reply --use narration`): Ming 3.0 → BreezyVoice (GPU machines only) → Breeze Blue → ElevenLabs Anna Su → Edge HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). |
+| `voice-male-route` | Male narration route (`voice-reply --use narration`): Ming 3.0 → BreezyVoice (GPU machines only) → Breeze Blue → ElevenLabs (only once a male voice is picked) → Edge YunJhe → Apple neural Chenghan → stop with an error. |
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-elevenlabs-anna` | ElevenLabs Anna Su, female only; assess key, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female fallback/default-quality comparison. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
 | `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
-| `voice-voxcpm2` | Authorized cloned voice: primary is the Breeze Blue cloud clone via `voice-reply --breeze-profile`, with local VoxCPM2 as its fallback; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
+| `voice-voxcpm2` | Authorized cloned voice via `voice-reply --breeze-profile`: Ming clone → BreezyVoice clone (GPU machines only) → Breeze Blue cloud clone → local VoxCPM2; Fish Audio / ElevenLabs clones only when named; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
 | `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only as the `local-ai-short-film` upstream fallback for a line H3 keeps misreading when Ming is unavailable or still misreads it, or on an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) except in that `local-ai-short-film` upstream fallback, where a consented own recording may be the character reference voice shared with H3 and Ming; never general narration; assess CPU speed and listen to several seeds. |
 
 ### Speech-to-text
@@ -509,7 +508,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: Suno web first (the user makes it and hands back MP3 + lyrics; no unofficial Suno API); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a Suno account, Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -782,7 +781,7 @@ name: media-asset-kit
 description: "觸發：找音效、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
 metadata:
   short-description: "CC0 音效、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.2.0"
+  version: "0.3.0"
   last-updated: "2026-10-31"
 ---
 
@@ -798,7 +797,7 @@ metadata:
 | BreezyVoice | 用一段參考聲音念新的台詞，台灣國語腔，可用注音修正讀音 | 本機，約 4GB，CPU 也能跑但很慢 |
 | Blender | 3D 預演、場景與 3D 素材 | 本機，約 1GB |
 
-另附 **AI 唱詞歌**的選路說明（Suno → 不營利用 YuE2 → 要營利用 ACE-Step 1.5 XL）。它不是要安裝的元件：模型跑在 `local-ai-short-film` 的上游副本裡，見 [references/song-vocals.md](references/song-vocals.md)。
+另附 **AI 唱詞歌**的選路說明（有 Suno：Kie.ai API → 沒有 key 時 Agent 代操作 Suno 網頁；沒有 Suno：不營利用 YuE2、要營利用 ACE-Step 1.5 XL）。Kie.ai 用 `scripts/kie_suno.py`；開源模型不是要安裝的元件，跑在 `local-ai-short-film` 的上游副本裡，見 [references/song-vocals.md](references/song-vocals.md)。
 
 ## 什麼時候用
 
@@ -854,6 +853,7 @@ python3 "$H" estimate --duration 6 --count 40            # 估整支片
 python3 "$H" run --prompt "..." --first-frame kf.png --duration 6 --out shot01   # 先印估價，不送出
 python3 "$H" run ... --yes                               # 使用者確認金額後才加
 python3 "$H" run --shot spec.json --out S01 --yes        # local-ai-short-film 的鏡頭規格
+python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py" key-check   # 唱詞歌：有沒有 Kie.ai key（不扣點）
 python3 "$H" regen --base-video shot01/clip.mp4 --prompt-file shot01/prompt.txt --first-frame kf.png --out shot01 --yes
 ```
 
@@ -863,20 +863,20 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 
 - **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停。整支片先用 `estimate --count` 給總數。
 - **工具評估**：MiniMax 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。
-- 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。首幀模式的鏡頭有台詞時先告知並詢問：那段聲音由 H3 生成，不受男聲／女聲路線控制（見 `knowledge/聲音生成路由.md` #7）。拿不定時先各做一鏡給使用者看。
+- 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。首幀模式的鏡頭有台詞時先告知並詢問：那段聲音由 H3 生成，不受男聲／女聲路線控制。拿不定時先各做一鏡給使用者看。
 - BreezyVoice 只在兩種情況用：`local-ai-short-film` 照上游時，H3 念錯、Ming 用不了或仍念錯的那幾句（通常由上游 runtime 或 Colab 自己跑），或使用者明確指定。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
-- 唱詞歌：先問有沒有 Suno；沒有時再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）。不自己從 Suno 換掉，也不接非官方的 Suno API。細節見 [references/song-vocals.md](references/song-vocals.md)。
+- 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 就由 Agent 代操作 Suno 網頁（使用者先登入）。沒有 Suno 或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。細節見 [references/song-vocals.md](references/song-vocals.md)。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都只呼叫 `scripts/` 裡的三支程式；runtime 全部在 `MEDIA_KIT_HOME`，不各自安裝。
-- Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io；BreezyVoice 與分離是長時間工作，用背景執行並看輸出檔。
+- 共用步驟：三個 Agent 都只呼叫 `scripts/` 裡的程式；runtime 全部在 `MEDIA_KIT_HOME`，不各自安裝。
+- Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io、api.kie.ai；BreezyVoice 與分離是長時間工作，用背景執行並看輸出檔。
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
-- Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
+- Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 與 Kie.ai 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
 - 驗證：`media_kit.py status` 四個元件顯示已安裝；`minimax_h3.py key-check` 成功。
 
 ## 停止條件
@@ -885,7 +885,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - MiniMax 估價還沒給使用者確認、超過預算、`key-check` 失敗，或內容是機密。
 - 本工具箱的 BreezyVoice 參考聲音沒有使用權，或要用的是使用者本人的聲音（例外：`local-ai-short-film` 有工具照上游時，BreezyVoice 備案在上游 runtime 或 Colab 裡跑，本人同意的錄音可以當角色參考音；那不經本工具箱）。
 - 要把非 CC0 的檔案放進音效庫。
-- 唱詞歌：還沒問有沒有 Suno 與營利與否、要營利卻只有 YuE2、這台跑不了選定的模型，或沒人聽過候選。
+- 唱詞歌：還沒問有沒有 Suno 與營利與否、Kie.ai 點數還沒給使用者確認、代操作 Suno 碰到登入或驗證碼、要營利卻只有 YuE2、這台跑不了選定的模型，或沒人聽過候選。
 
 ## 驗收
 
@@ -1091,22 +1091,26 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 
 歌詞 MV、饒舌對決、片尾曲這類**要有人唱出歌詞**的歌照這份選路。純配樂（沒有人聲）不在這裡：`code-animation-video` 用自己的 `synth_score.py`，`local-ai-short-film` 照上游用 MiniMax Music 3。
 
-## 選哪一條（Arry 2026-10-31 定案）
+## 選哪一條（Arry 2026-10-31 定案；同日改成照上游先走 Kie.ai）
 
 | 順序 | 情況 | 用什麼 | 授權 |
 | :-- | :-- | :-- | :-- |
-| 1 | 使用者有 Suno 帳號 | Suno 網頁，使用者自己做好交回 | 依使用者的 Suno 方案；免費方案通常不能商用，公開或營利前請使用者自己確認 |
+| 1a | 使用者有 Suno，而且有 Kie.ai API key | Kie.ai 的 Suno API（`scripts/kie_suno.py`） | 依 Kie.ai 條款與 Suno 的商用規則；公開或營利前請使用者自己確認 |
+| 1b | 使用者有 Suno，沒有 Kie.ai API key | Agent 用瀏覽器代操作 Suno 網頁（使用者先登入） | 依使用者的 Suno 方案；免費方案通常不能商用，公開或營利前請使用者自己確認 |
 | 2 | 沒有 Suno，作品**不營利** | YuE2 | CC BY-NC 4.0：不能商用，要署名 |
 | 3 | 沒有 Suno，作品**要營利** | ACE-Step 1.5 XL | MIT：可以商用 |
 
 規則：
 
+- **有沒有 Kie.ai key** 以 `kie_suno.py key-check` 為準（讀 `KIE_API_KEY` 或 `~/.codex/secrets/kie_api_key`）：`KEY_OK` 走 1a，`NO_KEY` 走 1b，不另外問使用者。`KEY_FAIL`（key 失效或點數不足）先告訴使用者，問要補點數還是改走 1b。
+- 使用者明講「不用 Suno」，等同沒有 Suno，直接走 2 或 3。
 - **不要自己從 Suno 換掉**。沒有 Suno 時先問使用者「這首歌會不會用在營利作品」，再照上表選 2 或 3；使用者已經講明用途就不必再問。
 - 使用者有 Suno 卻主動點名 YuE2 或 ACE-Step：照使用者指定，但授權照樣適用，營利作品不能用 YuE2，要先說明，請使用者改選 Suno 或 ACE-Step。
+- 1a 與 1b 是同一首歌的兩種送法，不算換路；同一首在 1a 抽過幾版、改用 1b 再抽也可以，但最後交出的整首只能來自其中一版。
 - 營利的意思：收費課程或產品、業配或廣告、有營利化的頻道、商業客戶或公司對外宣傳，都算營利。校內或家庭內播放、不收費也不公開上架的才算不營利。使用者回答不確定，或用途日後可能改成營利，一律當營利，選 ACE-Step。
 - 一首歌只用一條路；換路就整首重做，不把兩個模型的段落拼在一起。
 - 使用者已經有現成的歌（自己唱的、買的、別人授權的）就直接用，這份不適用。
-- 不接第三方宣稱的 Suno API（例如經中介平台轉接的服務）：Suno 沒有官方公開 API。上游範例有用這類服務，這裡刻意不跟。
+- Kie.ai 是第三方轉接 Suno 的服務，不是 Suno 官方 API（2026-10-31 Arry 決定照上游採用）。只用 Kie.ai，不另接其他宣稱的 Suno API。
 
 ## 兩個開源模型的差別
 
@@ -1133,9 +1137,42 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 
 ACE-Step 用 12–19GB 的顯卡時，上游腳本沒有提供 offload 或量化的參數，能不能跑沒有實測：先告訴使用者這點，加 `--seeds 1` 只試一首，失敗（顯示記憶體不足）就停，不要改上游程式。
 
-跑不了的時候就停下來，告訴使用者只剩 Suno，或等有適用的設備。不要改用沒列在上表的其他歌曲模型或線上服務。
+跑不了的時候就停下來，告訴使用者只剩 Suno（Kie.ai 或網頁），或等有適用的設備。不要改用沒列在上表的其他歌曲模型或線上服務。
 
 先更新上游副本：`python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" install`（只做 `git pull --ff-only`，不下載模型）。舊副本裡沒有下面的腳本。
+
+## 有 Suno：Kie.ai 或網頁
+
+先照下方〈共用步驟〉的 0、1 寫好歌詞與曲風（曲風英文、1000 字元以內，Suno 不吃藝人名字，改寫成特徵），給使用者看過。兩人對唱同樣每人各生一首。
+
+**1a. Kie.ai**
+
+```bash
+S="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py"
+python3 "$S" key-check                                   # KEY_OK 才走這條；不扣點
+python3 "$S" submit --lyrics 歌詞.txt --style 曲風.txt --title 歌名 --gender f --out song   # 先印估價，exit 3
+python3 "$S" submit ... --yes                             # 使用者同意點數後才加
+python3 "$S" poll song/kie_task_a1.json                   # 下載 2 版 MP3
+```
+
+- 每次送出生 2 版。不滿意先改曲風再抽，換 `--tag a2`，每次送出前都再報一次點數。
+- 金鑰由使用者本人存：在 kie.ai 建立 API key 並複製後，執行 `kie_suno.py save-key --from-clipboard`，再 `key-check`。Agent 不經手金鑰內容。
+
+**1b. Agent 代操作 Suno 網頁**
+
+- 使用者先在瀏覽器登入 Suno；Agent 不輸入密碼、不建帳號、不處理驗證碼，碰到登入頁或驗證碼就停下來請使用者自己完成。
+- 在 Create 切到 Custom（自訂）模式，Lyrics 貼歌詞、Styles 貼曲風、填歌名，按 Create 前先跟使用者確認一次（會用掉使用者的 Suno 額度）。每次生 2 版。
+- 生成完成後從歌曲庫下載兩版 MP3 到專案資料夾，歌詞用送出的那份；Suno 自己改過歌詞時，以實際唱出來的為準重寫歌詞檔。
+- 不改使用者的 Suno 帳號設定、方案或付款，不刪使用者的歌。
+
+1b 的 adapter：
+
+- 共用步驟：同上；三個 Agent 交出相同的兩版 MP3＋歌詞檔。
+- Codex adapter：用 Codex 的瀏覽器工具（Chrome DevTools MCP 或 Playwright），沿用使用者已登入的瀏覽器設定檔。
+- Claude adapter：用 Claude in Chrome（使用者真正的 Chrome，已登入 Suno）；內建瀏覽器窗格沒有使用者的登入狀態，不用它。
+- AntiGravity adapter：用 AntiGravity 內建的瀏覽器代理，使用者先在該瀏覽器登入。
+- Fallback：瀏覽器工具不能用、Suno 介面改版找不到欄位或卡在驗證時，改成使用者自己在網頁貼上：Agent 交出歌詞與曲風文字檔，使用者生成後交回 MP3。
+- 驗證：下載的 MP3 用 ffprobe 確認長度；歌詞檔和實際唱出來的一致。
 
 ## 共用步驟
 
@@ -1162,6 +1199,7 @@ ACE-Step 用 12–19GB 的顯卡時，上游腳本沒有提供 offload 或量化
 ## 停止條件
 
 - 還沒問使用者有沒有 Suno，或還沒問營利與否就要選模型。
+- Kie.ai 估價還沒給使用者確認就要加 `--yes`；或代操作 Suno 網頁時碰到登入、驗證碼、付款頁。
 - 要營利卻只有 YuE2 可用。
 - 這台電腦跑不了選定的模型（見〈在哪裡跑〉）。
 - ACE-Step 模型還沒下載，而使用者還沒同意約 30GB 的下載量。
@@ -1169,7 +1207,7 @@ ACE-Step 用 12–19GB 的顯卡時，上游腳本沒有提供 offload 或量化
 
 ## 驗收
 
-- 回報寫明：用哪一條路、為什麼（有沒有 Suno、營利與否）、模型與授權。
+- 回報寫明：用哪一條路、為什麼（有沒有 Suno、有沒有 Kie.ai key、營利與否）、模型與授權；1a 另寫實際用掉的點數（送出前後 `key-check` 的差）。
 - 交出的 MP3 用 ffprobe 確認長度，歌詞文字檔和實際唱出來的一致（`code-animation-video` 的歌詞對時 `check` 0 錯誤）。
 - YuE2 的歌：交付文件寫明 CC BY-NC 4.0、不能商用，並署名模型出處。
 - 有人聽過並選定。
@@ -1354,6 +1392,242 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BREEZYVOICE_TTS_PY_567CC9C4E6
+
+# media-asset-kit/scripts/kie_suno.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_KIE_SUNO_PY_F12DD61D71'
+#!/usr/bin/env python3
+"""Kie.ai Suno song CLI (media-asset-kit skill).
+
+Subcommands:
+  save-key   store the Kie.ai API key in the local secrets folder (never printed)
+  key-check  verify the key and show remaining credits (free, read-only)
+  submit     lyrics + style -> one Suno task (2 versions); asks for --yes first
+  poll       wait for a task and download its MP3 files
+
+Standard library only, Python 3.9+, macOS / Linux / Windows.
+Nothing is sent and nothing is charged unless --yes is given: submit first prints the
+estimate and exits 3, and the agent must show it to the user before re-running.
+
+Request shape follows shanshiba-workflow's pipeline/template_battle/kie_suno.py
+(MIT, (c) 2026 mathruffian-dot); rewritten for any single song instead of battle.json.
+Kie.ai is a third-party service in front of Suno, not an official Suno API.
+"""
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import os
+import platform
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+API = "https://api.kie.ai/api/v1"
+UA = "Mozilla/5.0"
+# upstream note, 2026-10: one submit = 2 versions, about 12 credits; re-check on kie.ai pricing
+CREDITS_PER_SUBMIT = 12
+STYLE_LIMIT = 1000
+EXIT_NEEDS_YES = 3
+
+
+def secrets_dir() -> Path:
+    home = os.environ.get("CODEX_HOME", "").strip() or str(Path.home() / ".codex")
+    return Path(home).expanduser() / "secrets"
+
+
+def key_path() -> Path:
+    configured = os.environ.get("KIE_KEY_FILE", "").strip()
+    return Path(configured).expanduser() if configured else secrets_dir() / "kie_api_key"
+
+
+def load_key() -> str | None:
+    value = os.environ.get("KIE_API_KEY", "").strip()
+    if value:
+        return value
+    path = key_path()
+    if path.is_file():
+        return path.read_text(encoding="utf-8").strip() or None
+    return None
+
+
+def require_key() -> str:
+    key = load_key()
+    if not key:
+        raise SystemExit(f"NO_KEY：找不到 Kie.ai API key（{key_path()}）。沒有 key 就改走 Suno 網頁。")
+    return key
+
+
+def read_clipboard() -> str:
+    system = platform.system()
+    if system == "Darwin":
+        cmd = ["pbpaste"]
+    elif system == "Windows":
+        cmd = ["powershell", "-NoProfile", "-Command", "Get-Clipboard"]
+    else:
+        cmd = ["xclip", "-selection", "clipboard", "-o"]
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+
+
+def clear_clipboard() -> None:
+    system = platform.system()
+    try:
+        if system == "Darwin":
+            subprocess.run(["pbcopy"], input="", text=True, check=False)
+        elif system == "Windows":
+            subprocess.run(["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value $null"], check=False)
+        else:
+            subprocess.run(["xclip", "-selection", "clipboard"], input="", text=True, check=False)
+    except OSError:
+        pass
+
+
+def call(key: str, path: str, body: dict | None = None) -> dict:
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(API + path, data=data, headers={
+        "Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        raise SystemExit(f"Kie.ai HTTP {err.code}：{err.read().decode('utf-8', 'replace')[:300]}")
+
+
+def cmd_save_key(args: argparse.Namespace) -> int:
+    if args.from_clipboard:
+        value = "".join(read_clipboard().split())
+    else:
+        if not sys.stdin.isatty():
+            print("save-key 需要互動式終端機；或先複製金鑰再加 --from-clipboard。", file=sys.stderr)
+            return 2
+        value = "".join(getpass.getpass("貼上 Kie.ai API key（不會顯示），按 Enter：").split())
+    if len(value) < 20:
+        print("內容不像 Kie.ai API key（太短），沒有儲存。", file=sys.stderr)
+        return 1
+    path = key_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if platform.system() != "Windows":
+        os.chmod(path.parent, 0o700)
+    path.write_text(value, encoding="utf-8")
+    if platform.system() != "Windows":
+        os.chmod(path, 0o600)
+    if args.from_clipboard:
+        clear_clipboard()
+    print(f"已儲存 {path}（長度 {len(value)}，權限 600）。下一步：kie_suno.py key-check")
+    return 0
+
+
+def cmd_key_check(args: argparse.Namespace) -> int:
+    if not load_key():
+        print(f"NO_KEY {key_path()}")
+        return 1
+    res = call(require_key(), "/chat/credit")
+    if res.get("code") != 200:
+        print(f"KEY_FAIL {res.get('code')} {res.get('msg')}")
+        return 1
+    print(f"KEY_OK credits={res.get('data')}")
+    return 0
+
+
+def cmd_submit(args: argparse.Namespace) -> int:
+    lyrics = Path(args.lyrics).read_text(encoding="utf-8").strip()
+    style = " ".join(Path(args.style).read_text(encoding="utf-8").split())
+    if len(style) > STYLE_LIMIT:
+        raise SystemExit(f"風格描述 {len(style)} 字元，超過 Suno 上限 {STYLE_LIMIT}")
+    if not lyrics:
+        raise SystemExit("歌詞檔是空的")
+    negative = " ".join(Path(args.negative).read_text(encoding="utf-8").split()) if args.negative else ""
+    task_input = {
+        "custom_mode": True, "instrumental": False, "model": args.model, "title": args.title,
+        "lyrics": lyrics, "style": style, "negative_tags": negative,
+        "vocal_gender": args.gender, "duration": args.duration,
+    }
+    if not args.yes:
+        print(f"ESTIMATE 一次送出生 2 版，約 {CREDITS_PER_SUBMIT} 點（上游 2026-10 數字，實際以 kie.ai 為準）。"
+              f"歌名「{args.title}」、{args.gender}、{args.duration} 秒、模型 {args.model}。使用者同意後加 --yes。")
+        return EXIT_NEEDS_YES
+    res = call(require_key(), "/jobs/createTask", {"model": "ai-music-api/generate", "input": task_input})
+    if res.get("code") != 200:
+        raise SystemExit(f"送出失敗：{res.get('code')} {res.get('msg')}")
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    task_file = out / f"kie_task_{args.tag}.json"
+    task_file.write_text(json.dumps({"taskId": res["data"]["taskId"], "input": task_input,
+                                     "submitted": time.time()}, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"SUBMITTED {res['data']['taskId']} → {task_file}")
+    return 0
+
+
+def cmd_poll(args: argparse.Namespace) -> int:
+    task_file = Path(args.task)
+    task = json.loads(task_file.read_text(encoding="utf-8"))
+    key = require_key()
+    deadline = time.time() + args.timeout
+    while True:
+        info = call(key, f"/jobs/recordInfo?taskId={task['taskId']}").get("data") or {}
+        state = info.get("state")
+        print(f"{task['taskId']} {state} {info.get('failMsg') or ''}", flush=True)
+        if state in ("success", "fail") or time.time() > deadline:
+            break
+        time.sleep(args.interval)
+    task.update(state=state, raw=info, files=[])
+    if state == "success":
+        for n, item in enumerate(json.loads(info["resultJson"])["data"], 1):
+            suffix = Path(item["audio_url"].split("?")[0]).suffix or ".mp3"
+            dest = task_file.parent / f"{task['input']['title']}_{task_file.stem.removeprefix('kie_task_')}_v{n}{suffix}"
+            req = urllib.request.Request(item["audio_url"], headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=300) as resp:
+                dest.write_bytes(resp.read())
+            task["files"].append(dest.name)
+            print(f"SAVED {dest}", flush=True)
+    task_file.write_text(json.dumps(task, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0 if state == "success" else 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Kie.ai Suno 生歌（media-asset-kit）")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("save-key", help="存 Kie.ai API key（不顯示）")
+    p.add_argument("--from-clipboard", action="store_true", help="從剪貼簿讀取，存好後清空剪貼簿")
+    p.set_defaults(func=cmd_save_key)
+
+    p = sub.add_parser("key-check", help="驗證 key 並顯示剩餘點數（不扣點）")
+    p.set_defaults(func=cmd_key_check)
+
+    p = sub.add_parser("submit", help="送出一首歌（沒有 --yes 只估價）")
+    p.add_argument("--lyrics", required=True, help="歌詞文字檔（UTF-8，方括號段落標籤）")
+    p.add_argument("--style", required=True, help="英文曲風描述檔，1000 字元以內")
+    p.add_argument("--title", required=True)
+    p.add_argument("--negative", help="不要的元素描述檔（選用）")
+    p.add_argument("--gender", choices=["m", "f"], required=True, help="人聲性別")
+    p.add_argument("--duration", type=int, default=120, help="秒數，預設 120")
+    p.add_argument("--model", default="V6")
+    p.add_argument("--out", required=True, help="輸出資料夾")
+    p.add_argument("--tag", default="a1", help="同一首重抽時換標籤，例如 a2")
+    p.add_argument("--yes", action="store_true", help="使用者確認點數後才加")
+    p.set_defaults(func=cmd_submit)
+
+    p = sub.add_parser("poll", help="等待任務完成並下載 MP3")
+    p.add_argument("task", help="submit 產生的 kie_task_<標籤>.json")
+    p.add_argument("--interval", type=int, default=20)
+    p.add_argument("--timeout", type=int, default=900)
+    p.set_defaults(func=cmd_poll)
+
+    args = parser.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_KIE_SUNO_PY_F12DD61D71
 
 # media-asset-kit/scripts/media_kit.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py")"

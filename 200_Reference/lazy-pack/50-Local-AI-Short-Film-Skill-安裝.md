@@ -389,9 +389,8 @@ upload, or material output boundary not already approved by the user/project.
 - STT formal order: Groq `whisper-large-v3-turbo` → faster-whisper
   `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
-- TTS first resolves female or male. Female: ElevenLabs Anna Su → Edge-TTS
-  HsiaoChen → Apple neural Shufen → macOS `say`. Male: skip ElevenLabs →
-  Edge-TTS YunJhe → Apple neural Chenghan → stop. Sensitive content uses only
+- TTS first resolves female or male. Video narration runs `voice-reply --use narration`: Ming 3.0 → BreezyVoice (GPU machines only; switched off where there is none) → Breeze Blue public voice → ElevenLabs (female Anna Su; male only after a voice is picked) → Edge-TTS (HsiaoChen / YunJhe) → Apple neural (Shufen / Chenghan) → macOS `say` (female) or stop (male). Full route: `knowledge/聲音生成路由.md`. Plain replies: Edge-TTS (HsiaoChen / YunJhe) → Apple neural
+  (Shufen / Chenghan) → macOS `say` (female) or stop (male). Sensitive content uses only
   local Apple voices (`voice-reply --engine say --voice-gender female|male`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
@@ -575,14 +574,14 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `voice-human` | Existing or newly recorded human narration. |
-| `voice-female-route` | Female route decision: Anna Su → HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). |
-| `voice-male-route` | Male route decision: skip ElevenLabs → YunJhe → Apple neural Chenghan → stop with an error. |
+| `voice-female-route` | Female narration route (`voice-reply --use narration`): Ming 3.0 → BreezyVoice (GPU machines only) → Breeze Blue → ElevenLabs Anna Su → Edge HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). |
+| `voice-male-route` | Male narration route (`voice-reply --use narration`): Ming 3.0 → BreezyVoice (GPU machines only) → Breeze Blue → ElevenLabs (only once a male voice is picked) → Edge YunJhe → Apple neural Chenghan → stop with an error. |
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-elevenlabs-anna` | ElevenLabs Anna Su, female only; assess key, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female fallback/default-quality comparison. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
 | `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
-| `voice-voxcpm2` | Authorized cloned voice: primary is the Breeze Blue cloud clone via `voice-reply --breeze-profile`, with local VoxCPM2 as its fallback; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
+| `voice-voxcpm2` | Authorized cloned voice via `voice-reply --breeze-profile`: Ming clone → BreezyVoice clone (GPU machines only) → Breeze Blue cloud clone → local VoxCPM2; Fish Audio / ElevenLabs clones only when named; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
 | `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only as the `local-ai-short-film` upstream fallback for a line H3 keeps misreading when Ming is unavailable or still misreads it, or on an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) except in that `local-ai-short-film` upstream fallback, where a consented own recording may be the character reference voice shared with H3 and Ming; never general narration; assess CPU speed and listen to several seeds. |
 
 ### Speech-to-text
@@ -620,7 +619,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: Suno web first (the user makes it and hands back MP3 + lyrics; no unofficial Suno API); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a Suno account, Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -893,8 +892,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.9.0"
-  last-updated: "2026-10-31"
+  version: "0.9.1"
+  last-updated: "2026-11-01"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -968,7 +967,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 角色台詞整支片照上游的軟體預設（2026-10-31 起）：上游路線和 `voice-reply` 路線不在同一支片混用（上游自己把念錯的單句改成 `fixed` 不算混用）。有工具（Colab，或裝好上游 runtime 的 NVIDIA 電腦）時：H3 拿角色參考音自念（`voice_mode` 預設 `h3_ref`）；抽 2–3 次仍念錯的句子照上游改單句 `fixed` 固定音軌：原專案 10-29 起的新預設是 Ming-3.0-TTS，用不了 Ming 時退到 BreezyVoice（上游 `voices`），也可以請人錄那一句（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）。工具無法使用時，才改走 `voice-reply` 與真人克隆（Breeze Blue 雲端）路線：完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 Breeze Blue 雲端（`voice-reply --breeze-profile`）；整支片改 `fixed` 時不需要參考音。工具無法使用包括：完全沒有 Colab 或 NVIDIA（走 production-flow〈不用 Colab〉）、沒有本機 runtime 且使用者不接受 H3 在 Colab 的授權地區風險，或念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走（整支片 `voice_mode` 設成 `fixed`，刪掉已拍好的有台詞鏡頭重拍，經 `scripts/film_voice_reply.py make`、`check` 走 `voice-reply`）。走 `film_voice_reply.py` 時後續 stage 明列且不含 `voices`；語音敏感 stage 會重新檢查模式、報告與 runtime，舊報告不能放行。全片只用一個引擎（由真人擔任的角色除外），交付寫實際引擎。詳見 production-flow〈語音〉。
 - 每個角色的 `voice_design` 要寫明性別與年齡；沒寫就先問，不猜。
 - 由真人擔任的角色：有工具照上游時，那個人的錄音要有本人同意、自己有權利，才能當角色參考音（上游的規則）。工具無法使用、整支片改走 `voice-reply` 時，由真人擔任的角色在 `film_voice_reply.py make` 加 `--profile 角色=<name>`，經全域克隆路線 `voice-reply --breeze-profile <name>` 念那個角色的台詞，不用先跑 `voices`：使用者指名要那個人的聲音才用，台詞先給本人看過；這個角色自己用一個克隆引擎，Breeze Blue 失敗就停下，使用者同意後才加 `--local-clone` 整個角色改本機 VoxCPM2，兩條都不通就停，不換成別人的聲音；片尾名單要標示 AI 克隆聲音。做法見 production-flow〈工具無法使用時：voice-reply 固定音軌〉第 4 點。
-- 非角色的旁白走 `voice-reply` 一般男女聲路線。
+- 非角色的旁白走 `voice-reply --use narration` 旁白路線。
 - 走到 BreezyVoice 備案時，本機挑配音候選的聽寫走 Groq 優先（`groq-pick --enable` 安裝），失敗自動改本機 faster-whisper；全雲端時在雲端機器上用 faster-whisper，不把金鑰傳上去。交付時回報實際引擎。
 - Colab 上的片子資料夾必須放在上游副本裡；每個人工關卡與交付時，把成片與審查結果複製到使用者的專案，不只留在副本。
 - 成片要給完整的 AI 生成標示（片尾工具名單）。
@@ -1281,7 +1280,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 | 角色台詞：有工具時（預設） | 有 Colab，或裝好上游 runtime 的 NVIDIA 電腦：整支片照上游的軟體預設。`h3_ref` 讓 H3 拿角色參考音自念；抽 2–3 次仍念錯的句子照上游改單句 `fixed` 固定音軌：原專案 10-29 起的新預設是 Ming-3.0-TTS，用不了 Ming 時退到 BreezyVoice（上游 `voices`），也可以請人錄那一句（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）；先確認實際 runtime 支援 | H3 跑完上游會分離人聲、聽寫比對原文。這條路的聲音不經本 skill 的 `check`／讀本，成片仍要人實際聽過。上游的 `make_film.py` 沒有 Ming 這一步：本機要用 Ming 得先經使用者同意、照上游 `AGENT_SETUP.md` 2f 選裝，再對念錯的那一句：在 `line` 加 `"voice_mode": "fixed"`，手動跑 `make_ming.cmd jobs.json`，把結果整筆寫進 `voice_picks.json` 的 `"<台詞序號>"`（`file` 指向新音檔，拿掉舊的 `source: "h3"` 與 `at`，上游 `edl` 靠它們決定開口時間），不要跑 `voices`；刪掉 `out/h3/<鏡>/clip.mp4`，再跑 `ONLY=<鏡> h3` 讓 H3 照音軌對嘴。注意：上游 `voices` 會把所有 `fixed` 句子都用 BreezyVoice 重念並寫進 `voice_picks.json`，已經用 Ming 修好的句子也會被蓋掉，而那一鏡的 `clip.mp4` 還在、`h3` 不會重拍，聲音和嘴型就對不上；所以同一支片已有 Ming 句子、又要讓別的句子走 BreezyVoice 時，先備份 Ming 那幾筆 `voice_picks.json`，跑完 `voices` 再寫回。Colab 上一般短片沒有呼叫 Ming 的指令，所以 Colab 上念錯的句子直接走 BreezyVoice：加 `fixed` 後跑 `voices`（它只念 `fixed` 的句子，參考音已存在會跳過），再重拍那一鏡（Colab 上重拍要先清掉雲端那份，見 colab-cloud）。上游不給 stage 會整條跑完，之後一律明列 stage |
 | 角色台詞：工具無法使用時 | 才改走 `voice-reply` 與真人克隆路線。完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 Breeze Blue 雲端（`voice-reply --breeze-profile`）；整支片改 `fixed` 時不需要參考音。完全沒有 Colab 或 NVIDIA：走下方〈不用 Colab〉，台詞用 `voice-reply`，要克隆的聲音直接 `voice-reply --breeze-profile`，每一鏡用雲端 H3 的參考模式照配音對嘴。有工具跑 H3、但念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走：整支片的 `voice_mode` 設成 `fixed`，刪掉所有已用 `h3_ref` 拍好的有台詞鏡頭（`out/h3/<鏡>/clip.mp4`；Colab 上要清掉雲端那份），用 `film_voice_reply.py`，由真人擔任的角色走 Breeze Blue 雲端克隆（見下方第 4 點） | 聲音引擎與台詞模式分開確認；這條路不跑 `voices`（有 `fixed` 句子時它會用 BreezyVoice）。角色性別與年齡不猜測 |
 | 由真人擔任的角色（工具無法使用時） | 只用本人同意、已經建好的克隆 profile：`film_voice_reply.py make` 加 `--profile 角色=<name>`，那個角色的台詞經 `voice-reply --breeze-profile <name>` 念（Breeze Blue 雲端克隆；停下後經使用者同意改本機 VoxCPM2），見下方〈工具無法使用時：voice-reply 固定音軌〉第 4 點 | 使用者指名要那個人的聲音才用，台詞先給本人看過。不用先跑 `voices`。不把真人錄音當 BreezyVoice 的零樣本參考音，也不換成別人的聲音 |
-| 旁白、片頭片尾口播 | `voice-reply` 一般路線，先問男聲或女聲 | 機密文字用 `--engine say` |
+| 旁白、片頭片尾口播 | `voice-reply --use narration` 旁白路線，先問男聲或女聲 | 機密文字用 `--engine say` |
 | 挑音用的發音對照 | 上游用 edge-tts 的 zh-TW 聲音當對照 | 與全域 Edge-TTS 路線一致；只用來比對，不進成片 |
 
 #### 工具無法使用時：voice-reply 固定音軌
@@ -1305,10 +1304,10 @@ python3 "$V" check <片資料夾>
 ```
 
 1. **先問每個說話角色要男聲還是女聲**，加 `--gender 角色=female|male`。少一個就停下並列出角色的 `voice_design`，不從描述猜。
-2. **全片一個引擎**（由真人擔任的角色除外，見第 4 點）：說話角色全是女聲時從 ElevenLabs Anna Su 開始；只要有男聲，全片用 Edge-TTS（女聲曉臻、男聲雲哲），因為男聲路線不用 ElevenLabs。某一句失敗先用同一個引擎重試兩次（Edge 偶爾會回「沒收到音訊」），還是掉到下一個引擎（額度、網路）才全片改用那個引擎重念；同一個角色中途換了聲音也一樣重試，重試後還是不同就停下。機密台詞加 `--engine say`，走 voice-reply 的本機語音（Apple 神經語音；女聲沒裝時退成 macOS `say`，男聲沒裝就停），不上傳。
+2. **全片一個引擎**（由真人擔任的角色除外，見第 4 點）：角色台詞和旁白走同一條 `voice-reply --use narration` 路線（2026-11-01）：Ming 3.0 → BreezyVoice（`engines.json` 打開的 GPU 電腦）→ Breeze Blue（女 海島晨語、男 海島長街）→ ElevenLabs（有男聲時要先選好男聲）→ Edge-TTS → 本機語音，全片從第一個能用的引擎起跑。Breeze Blue 每個性別只有一個聲音，同性別的角色會撞聲，腳本會停下來讓使用者決定接受（`--allow-same-voice`）或改從 Edge 起跑再用 `--voice`／`--pitch` 拉開。某一句失敗先用同一個引擎重試兩次（Edge 偶爾會回「沒收到音訊」），還是掉到下一個引擎（額度、網路）才全片改用那個引擎重念；同一個角色中途換了聲音也一樣重試，重試後還是不同就停下。機密台詞加 `--engine say`，走 voice-reply 的本機語音（Apple 神經語音；女聲沒裝時退成 macOS `say`，男聲沒裝就停），不上傳。
 3. **同性別的角色會撞聲**：腳本會停下。先各產一句試聽給使用者挑，再加 `--voice 角色=zh-TW-HsiaoYuNeural`（Edge 的另一個女聲）、`--pitch 角色=+20Hz`，或使用者接受同一個聲音時加 `--allow-same-voice`。指定聲音或音高時全片用 Edge-TTS。
 4. **由真人擔任的角色**：使用者指名要某個人的聲音，而且那個人已經同意並建好克隆 profile（`voice-reply` skill 的 `breeze-voice clone`）時，加 `--profile 角色=<name>`。這個角色不用 `--gender`（讀 profile 的性別），也不能加 `--voice`／`--pitch`／`--rate`。先跑 `--dry-run`，它會列出這個角色要念的每一句，先給本人看過，不讓真人的聲音說本人不會說的話。克隆角色不算進「全片一個引擎」，每個克隆角色自己用一個克隆引擎：
-   - 先走 Breeze Blue 雲端克隆。腳本會關掉 voice-reply 的本機備援，所以 Breeze 失敗（額度、網路）幾秒內就停下，不會自己跑起一句約 18 分鐘的本機 VoxCPM2。網路錯誤先重試兩次，額度用完不重試。
+   - `engines.json` 打開 Ming 或 BreezyVoice、而且 profile 有 `local_clone_consent` 時，先用那個引擎克隆（失敗就停，不自動換）；否則先走 Breeze Blue 雲端克隆。走 Breeze 時腳本會關掉 voice-reply 的本機備援，所以 Breeze 失敗（額度、網路）幾秒內就停下，不會自己跑起一句約 18 分鐘的本機 VoxCPM2。網路錯誤先重試兩次，額度用完不重試。
    - 停下後由使用者選：自己領 Breeze 額度後重跑 `make`，念好的句子會保留，從停下的那句接著念；或同意等本機克隆，加 `--local-clone 角色`，這個角色的**全部**台詞改用本機 VoxCPM2 重念，同一個角色不混用兩種克隆。profile 沒有 `local_clone_consent` 就沒有本機這條路。
    - 機密台詞（`--engine say`）的克隆角色直接走本機 VoxCPM2，不上傳 Breeze。
    - 兩條都不通就停下回報，不換成別人的聲音。兩個角色用同一個人的克隆也會停下，使用者接受才加 `--allow-same-voice`。
@@ -1479,13 +1478,17 @@ of `voices`. It writes the same hand-off the later stages (h3, amb, edl, cut) re
   out/voice/vr/manifest.json  engine, voices and a hash of every line, so check can spot a later overwrite
 
 Subcommands:
-  make   FILM_DIR --gender CHAR=female|male ...   synthesize every line, one engine for the whole film
+  make   FILM_DIR --gender CHAR=female|male ...   synthesize every line, one engine for the whole film, on voice-reply's
+                                                   narration route (2026-11-01: character lines share it): Ming 3.0 ->
+                                                   BreezyVoice (machines that switch them on in engines.json) -> Breeze
+                                                   Blue -> ElevenLabs -> Edge-TTS -> macOS voice
          [--profile CHAR=NAME ...]                 a character played by a real person speaks in that person's
                                                    consented clone (voice-reply --breeze-profile); see CLONES below
   check  FILM_DIR                                  files, format, H3 shot length, subtitle timing and ending credits;
                                                    run it before h3 and again before cut (colab film refuses without it)
 
-CLONES: a --profile character is outside the one-engine rule; it has one clone engine of its own. Breeze Blue cloud
+CLONES: a --profile character is outside the one-engine rule; it has one clone engine of its own: Ming or BreezyVoice
+clone when engines.json switches it on and the profile has local_clone_consent, otherwise the Breeze Blue cloud
 clone first (voice-reply's VoxCPM2 fallback is switched off for that run, so a Breeze failure stops in seconds
 instead of starting a local clone of about 18 minutes a line); after a stop, --local-clone CHAR speaks every line
 of that character with the local VoxCPM2 clone of the same profile. Confidential lines (--engine say) go local
@@ -1526,13 +1529,16 @@ HEAD_KEEP, TAIL_KEEP = 0.08, 0.15  # upstream breezyvoice_pick.write_trimmed kee
 TOP_DB = 40                      # upstream trims with librosa top_db=40
 PEAK_DBFS = -3.0
 MAX_SHOT = 12.0                  # docs/03: past 12 s H3 drifts and cuts on its own
-ENGINES = ["elevenlabs", "edge", "say"]          # voice-reply fallback order
+ENGINES = ["ming", "breezyvoice", "breeze", "elevenlabs", "drama3", "edge", "say"]   # voice-reply narration order;
+# drama3 (Fish Audio Drama 3) only with --engine drama3: auto never picks it
+GPU = ("ming", "breezyvoice")    # run only where voice-reply's engines.json switches them on
 RETRY_WAIT = (3, 8)              # a line that fell back is tried again on the same engine before the film moves down
 # "say" is voice-reply's on-device route: the Apple neural voice of the gender, else macOS say (female only)
-MODE_ENGINE = {"elevenlabs-file": "elevenlabs", "edge-file": "edge", "edge-stream": "edge", "macos-neural": "say", "say": "say"}
+MODE_ENGINE = {"drama3-file": "drama3", "drama3-local-file": "drama3", "ming-file": "ming", "breezyvoice-file": "breezyvoice", "breeze-file": "breeze", "elevenlabs-file": "elevenlabs", "edge-file": "edge", "edge-stream": "edge", "macos-neural": "say", "say": "say"}
 # voice-reply --breeze-profile: Breeze Blue cloud clone, then the local VoxCPM2 clone of the same profile
-CLONE_MODE = {"breeze-file": "breeze", "voxcpm2-local-clone": "voxcpm2"}
-CLONE_NAME = {"breeze": "Breeze Blue", "voxcpm2": "VoxCPM2"}
+CLONE_MODE = {"ming-file": "ming", "breezyvoice-file": "breezyvoice", "breeze-file": "breeze", "voxcpm2-local-clone": "voxcpm2"}
+CLONE_NAME = {"ming": "Ming-3.0-TTS", "breezyvoice": "BreezyVoice", "breeze": "Breeze Blue", "voxcpm2": "VoxCPM2"}
+BREEZE_NAME = {"female": "海島晨語", "male": "海島長街"}   # voice-reply's public Breeze Blue voices
 CLONE_NO_RETRY = ("breeze-credits-exhausted", "breeze-key-missing", "breeze-sdk-unavailable", "breeze-profile-")
 EDGE_DEFAULT = {"female": "zh-TW-HsiaoChenNeural", "male": "zh-TW-YunJheNeural"}
 EDGE_NAME = {"zh-TW-HsiaoChenNeural": "曉臻", "zh-TW-HsiaoYuNeural": "曉雨", "zh-TW-YunJheNeural": "雲哲"}
@@ -1763,9 +1769,53 @@ def voice_reply_cmd() -> list[str] | None:
     return None
 
 
-def voice_label(engine: str, gender: str, opts: dict) -> str:
+def vr_engines() -> dict:
+    """voice-reply's per-machine engines.json (same path rule as voice-reply)."""
+    configured = os.environ.get("VOICE_REPLY_ENGINES_CONFIG", "").strip()
+    home = os.environ.get("VOICE_REPLY_HOME", "").strip()
+    path = Path(configured).expanduser() if configured else (
+        Path(home).expanduser() if home else Path.home() / ".codex/voice-reply") / "engines.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def gpu_on(engine: str) -> bool:
+    entry = vr_engines().get(engine)
+    return isinstance(entry, dict) and entry.get("enabled") is True
+
+
+def eleven_male_picked() -> bool:
+    return bool(os.environ.get("VOICE_REPLY_ELEVENLABS_MALE_VOICE_ID", "").strip() or vr_engines().get("elevenlabs_male_voice_id"))
+
+
+def breeze_key_present() -> bool:
+    f = os.environ.get("VOICE_REPLY_BREEZE_KEY_FILE", "").strip()
+    return bool(os.environ.get("BREEZE_API_KEY", "").strip()) or (
+        Path(f).expanduser() if f else Path.home() / ".codex/secrets/breeze_api_key").is_file()
+
+
+def engine_ready(engine: str, genders: list[str]) -> bool:
+    if engine in GPU:
+        return gpu_on(engine)
+    if engine == "breeze":
+        return breeze_key_present()
     if engine == "elevenlabs":
-        return "ElevenLabs Anna Su"
+        return all(g == "female" for g in genders) or eleven_male_picked()
+    return engine != "drama3"
+
+
+def voice_label(engine: str, gender: str, opts: dict) -> str:
+    if engine in GPU:
+        return f"{CLONE_NAME[engine]} 參考音（{'女聲' if gender == 'female' else '男聲'}）"
+    if engine == "breeze":
+        return f"Breeze Blue {BREEZE_NAME[gender]}"
+    if engine == "elevenlabs":
+        return "ElevenLabs Anna Su" if gender == "female" else "ElevenLabs 男聲"
+    if engine == "drama3":
+        return f"Fish Audio Drama 3 {'女聲' if gender == 'female' else '男聲'}"
     if engine == "edge":
         v = opts.get("voice") or EDGE_DEFAULT[gender]
         extra = "".join(f" {k}={opts[k]}" for k in ("pitch", "rate") if opts.get(k))
@@ -1782,7 +1832,7 @@ def same_voice(labels: dict[str, str]) -> list[list[str]]:
 
 def synth(vr: list[str], engine: str, gender: str, opts: dict, text_file: Path, raw: Path) -> tuple[str, str, str, list[str]]:
     """(mode, engine family, voice voice-reply reports, fallback notes)."""
-    cmd = vr + ["--voice-gender", gender, "--engine", engine, "--out", str(raw), "--file", str(text_file)]
+    cmd = vr + ["--voice-gender", gender, "--engine", engine, "--use", "narration", "--out", str(raw), "--file", str(text_file)]
     if engine == "edge":
         for k in ("voice", "pitch", "rate"):
             if opts.get(k):
@@ -1796,7 +1846,7 @@ def synth(vr: list[str], engine: str, gender: str, opts: dict, text_file: Path, 
     mode = re.search(r"mode=(\S+)", m[-1]).group(1)
     v = re.search(r"voice=(.+?)(?: output=| first_sound=|$)", m[-1])
     if mode not in MODE_ENGINE:
-        raise SystemExit(f"STOP：voice-reply 用了 {mode}，不是 ElevenLabs／Edge-TTS／本機語音其中之一")
+        raise SystemExit(f"STOP：voice-reply 用了 {mode}，不是旁白路線的引擎之一")
     return mode, MODE_ENGINE[mode], (v.group(1).strip() if v else ""), notes
 
 
@@ -1818,6 +1868,8 @@ def synth_clone(vr: list[str], c: dict, text_file: Path, raw: Path) -> tuple[str
     """(mode, clone engine, profile, fallback notes), or voice-reply's failure reason. The private voice ID is
     compared here and never written to the film folder."""
     cmd = vr + ["--breeze-profile", c["profile"], "--out", str(raw), "--file", str(text_file)]
+    # Ming / BreezyVoice clone runs alone; breeze and voxcpm2 start voice-reply's clone chain at Breeze Blue.
+    cmd += ["--engine", c["engine"], "--no-fallback"] if c["engine"] in GPU else ["--engine", "breeze"]
     if c["gender"]:
         cmd += ["--voice-gender", c["gender"]]
     env = dict(os.environ)
@@ -1884,7 +1936,13 @@ def cmd_make(args: argparse.Namespace) -> int:
         if local and not p["local_ok"]:
             raise SystemExit(f"STOP：profile {name} 沒有 local_clone_consent，不能用本機 VoxCPM2 克隆"
                              + ("；機密台詞不走 Breeze，停下回報" if args.engine == "say" else ""))
-        clones[who] = dict(profile=name, gender=genders.get(who) or p["gender"], engine="voxcpm2" if local else "breeze",
+        if local and not gpu_on("voxcpm2"):
+            raise SystemExit("STOP：這台電腦在 voice-reply 的 engines.json 沒有打開 VoxCPM2（本機不使用），不能本機克隆"
+                             + ("；機密台詞不走 Breeze，停下回報" if args.engine == "say" else ""))
+        consent = p["local_ok"]
+        p["local_ok"] = consent and gpu_on("voxcpm2")      # the local fallback exists only where it is switched on
+        eng = "voxcpm2" if local else next((g for g in GPU if consent and gpu_on(g)), "breeze")
+        clones[who] = dict(profile=name, gender=genders.get(who) or p["gender"], engine=eng,
                            local_ok=p["local_ok"], voice_id=p["voice_id"])
     for who in args.local_clone:
         if who not in clones:
@@ -1907,11 +1965,11 @@ def cmd_make(args: argparse.Namespace) -> int:
     if not cast:
         start = None
     elif args.engine == "auto":
-        start = "elevenlabs" if all(genders[w] == "female" for w in cast) and not tuned else "edge"
+        start = "edge" if tuned else next(e for e in ENGINES if engine_ready(e, [genders[w] for w in cast]))
     else:
         start = args.engine
-    if start == "elevenlabs" and any(genders[w] == "male" for w in cast):
-        raise SystemExit("STOP：有男聲角色；voice-reply 的男聲路線不用 ElevenLabs，全片一個引擎只能從 Edge-TTS 起跑")
+    if start == "elevenlabs" and any(genders[w] == "male" for w in cast) and not eleven_male_picked():
+        raise SystemExit("STOP：有男聲角色，但還沒選 ElevenLabs 男聲；先讓使用者試聽選定，或從 Edge-TTS 起跑")
     if tuned and start != "edge":
         raise SystemExit("STOP：--voice／--pitch／--rate 只對 Edge-TTS 有效；不要指定 --engine elevenlabs／say")
 
@@ -1955,7 +2013,7 @@ def cmd_make(args: argparse.Namespace) -> int:
         print(f"dry-run：{len(lines)} 句" + (f"、起跑引擎 {start}；" + "；".join(f"{w}={labels[w]}" for w in cast) if cast else ""))
         for who, c in clones.items():
             mine = [f"{sid}「{spoken_text(ln)}」" for sid, ln in lines if ln["who"] == who]
-            backup = "" if c["engine"] == "voxcpm2" else f"（本機備援 VoxCPM2：{'有' if c['local_ok'] else '沒有，profile 沒有 local_clone_consent'}）"
+            backup = "" if c["engine"] == "voxcpm2" else f"（本機備援 VoxCPM2：{'有' if c['local_ok'] else '沒有（profile 沒有 local_clone_consent，或 engines.json 沒打開）'}）"
             print(f"  {who} 用 {c['profile']} 的克隆聲音，{CLONE_NAME[c['engine']]}{backup}；{len(mine)} 句，先給本人看過："
                   + "、".join(mine))
         return 0
@@ -1990,11 +2048,14 @@ def cmd_make(args: argparse.Namespace) -> int:
                         time.sleep(wait)
                         res = synth_clone(vr, c, tf, raw)
                     if isinstance(res, str):
+                        if c["engine"] in GPU:
+                            raise SystemExit(f"STOP：{who} 的 {CLONE_NAME[c['engine']]} 克隆在 {sid} 失敗：{res}。"
+                                             "修好 engines.json 的 runner，或把它關掉改走 Breeze Blue 後重跑；不換成別人的聲音")
                         if c["engine"] == "voxcpm2":
                             raise SystemExit(f"STOP：{who} 的 VoxCPM2 本機克隆在 {sid} 失敗：{res}。"
                                              "兩條克隆路線都不通，停下回報，不換成別人的聲音")
                         local = (f"使用者同意等本機 VoxCPM2（MacBook Air CPU 一句約 18 分鐘）就加 --local-clone {who} 重跑，{who} 全部台詞改用本機克隆"
-                                 if c["local_ok"] else f"profile {c['profile']} 沒有 local_clone_consent，沒有本機備援")
+                                 if c["local_ok"] else f"profile {c['profile']} 沒有 local_clone_consent 或這台沒打開 VoxCPM2，沒有本機備援")
                         raise SystemExit(f"STOP：{who} 的 Breeze Blue 克隆在 {sid} 失敗：{res}。{local}；"
                                          "或由使用者自己領 Breeze 額度後重跑 make，從這句接著念。不換成別人的聲音")
                     mode, got, voice, notes = res
@@ -2067,16 +2128,17 @@ def frames_for(d: float) -> int:          # make_film.py frames_for
 def credits(manifest: dict, chars: dict) -> list[tuple[str, str]]:
     """(ending card text, the word the cards must contain): the cast engine, then one card per cloned character."""
     eng, clones, out = manifest.get("engine"), manifest.get("clones", {}), []
-    if eng == "elevenlabs":
-        out.append(("ElevenLabs（Anna Su）", "ElevenLabs"))
-    elif eng:
+    if eng:
+        head = {"edge": "Edge-TTS", "say": "macOS 語音", "elevenlabs": "ElevenLabs", "drama3": "Fish Audio Drama 3"}.get(eng) or CLONE_NAME.get(eng, eng)
         names = []
         for w, c in manifest.get("chars", {}).items():
             if w not in clones:
-                v = c.get("used_voice") or c.get("voice", "").split(" ")[0]
-                names.append(EDGE_NAME.get(v, v))
+                if eng in ("edge", "say"):
+                    v = c.get("used_voice") or c.get("voice", "").split(" ")[0]
+                    names.append(EDGE_NAME.get(v, v))
+                else:                    # the label voice_label wrote, without the engine name in front
+                    names.append(c.get("voice", "").replace(head, "", 1).strip())
         names = "、".join(dict.fromkeys(n for n in names if n))
-        head = "Edge-TTS" if eng == "edge" else "macOS 語音"
         out.append((head + (f"（{names}）" if names else ""), head))
     for w, c in clones.items():
         name = CLONE_NAME.get(c.get("engine"), str(c.get("engine")))
