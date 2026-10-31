@@ -4,21 +4,22 @@
 
 - Repo：main，GitHub Private，與 origin 同步，遠端只剩 main。10-31 已改寫歷史，87d4d6b 之後的 commit SHA 全部換新，其他電腦或雲端 session 的舊 clone 要重新 clone 或 reset 對齊。Pages 未啟用，本 repo 無 Firebase Hosting 或 Netlify。
 - 資安（10-31）：AntiGravity 審核 skills、LazyPack、repo，但歷史只掃最近 50 個 commit 的內容；Claude 補掃全部 370 個 commit、knowledge／記憶／備份／Obsidian、本機設定與 GitHub 設定。唯一發現是一個課程類字樣留在舊 HANDOFF 歷史，已由 Arry force push 清除，本機 reflog 與 gc 也清過，計數 0。報告放在 `100_Todo/archive/security-audit/`（不進 Git）。
-- 本機備份已依 Arry 指示清空：`codex_symlink/backups/` 142 項與歷史 bundle 已移到垃圾桶（macOS 與 Google Drive 垃圾桶待 Arry 清空）；之後的 B 級備份照常寫進這個空資料夾。
+- 本機備份已依 Arry 指示清空：`codex_symlink/backups/` 142 項與歷史 bundle 已移到垃圾桶，10-31 11:0x Arry 回報兩邊垃圾桶都已清空，永久刪除；之後的 B 級備份照常寫進這個資料夾。
 - doc-to-md 1.7.0：文字／選用本機 OCR／VLM、逐頁混合 PDF 分流、看圖校對與安全打包，Item 18 內嵌 22 檔；18 項回歸與乾淨環境重建都通過，Windows 尚未實機驗證。手寫、直排、公式、複雜表格與孤立數字仍須看圖。
 - 全域 skills 102 個、Codex 可見 97 項；描述無解析錯誤或截斷。Engineering Methods 27 個，個人專用 upstream-refresh 不進 LazyPack。三 Agent 原生入口均指向共享主版本。
 - LazyPack 59 項：skills 內嵌 52 identical（10-31 Item 16 帶入清理腳本的非 UTF-8 修正）、knowledge 公開內嵌 12 identical、0 version pin，懶人包鏡像 `diff -qr` 一致。
 - 機密掃描器停在第十一輪（10-30，Arry 同意收手）：回歸 385／385（bash 3.2／5.3、Python 3.15／3.9），對 gitea／django／mastodon 的語系檔誤擋大減且語系檔外沒有放掉命中；最後一輪只做本機實測。16 個 repo 的 hook 共用掃描器，新 clone 須各跑 install，私有記憶 repo 刻意不裝；禁止略過 hook。剩餘低度項目見〈Next action〉。
 - Firestore：`codex-4e80b` 已部署 deny-all 規則（10-30 20:22），未登入讀寫 `wordcloud_words`／`test_collection` 實測 `PERMISSION_DENIED`。Jack 感恩餐會網站在 `trivial_matters_of_work/200_Reference/docs/live-word-cloud/`，用另一個專案 `live-wordcloud-89273`，不受影響；那裡的 `app.js` 第 6 行 Firebase 網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
+- 唱詞歌（10-31）：`media-asset-kit` 0.2.0 `references/song-vocals.md`：有 Suno 用 Suno；沒有時不營利 YuE2（CC BY-NC）、要營利或不確定 ACE-Step 1.5 XL（MIT）；兩者都要裝好上游 runtime 的 NVIDIA，只有 Colab 目前不行，這台 Mac 沒實際生成過。`code-animation-video` 0.4.3、`聲音生成路由` #9 已連動；`video-tool-evaluation` 新增 `audio-song-generation`（62 → 63），既有核准的評估沿用、新影片要補這列。
 - 聲音依共享路由；本機已移除 BreezyVoice／VoxCPM2，克隆只剩 Breeze Blue 雲端，機密文字不能用；Drama 3 雲端暫停不儲值。code-animation-video 0.4.2 曾有 51 秒獨立範例，真實 NVIDIA／ComfyUI H3 仍待設備；YouTube 字幕沿用共用 runtime 與 Node。
 - 上游週一／三／五 06:00 的 Claude 排程與每週日工具更新維持原設定；首次來源比對已於 10-24 完成。Homebrew bash 是預設，系統 /bin/bash 仍為 3.2。此次復盤依 Arry 選擇只留專案紀錄，不新增跨專案記憶。
 - 同步健康：chezmoi bootstrap 與 Python bridge 正常、source clean，沒有 add／update；必要 MCP 無缺漏、Codex 無重複 plugin 或 override。啟用 MCP 13 個（超過建議 10 個）；Firebase MCP 作用中專案與本 repo 不同，操作須明確指定 codex-4e80b。
 
 ## Next action
 
-**上游 shanshiba-workflow 10-31 比對後的提案（`local-ai-short-film` 已升到 0.9.0：Colab 分配與上傳整合，角色台詞改照上游軟體預設；以下只提案、未動手）**：
+**上游 10-31 比對後的提案（`local-ai-short-film` 已升到 0.9.0；唱詞歌已整合到 `media-asset-kit` 0.2.0；以下只提案、未動手）**：
 
-- [ ] 唱詞歌（Arry 10-31 選丁）：Suno 仍是第一選擇；沒有 Suno 時依用途分流，非商用作品用 YuE2（CC BY-NC，Colab 完整安裝已內建），要營利的用 ACE-Step 1.5 XL（MIT，約 30GB，Colab 沒內建）。要改 `聲音生成路由`〈#9 歌聲〉與 `code-animation-video`，並決定放哪個 skill。
+- [ ] Colab 上單首唱詞歌：上游只在饒舌對決資料夾提供 Colab 生歌（`colab_h3.py film <資料夾> yue`），`local_film_setup.py` 擋下那種資料夾；要讓 Mac 用 YuE2，得等上游支援或在 `local_film_setup.py colab` 加子指令（要再過花費與驗收）。
 - [ ] Colab 上一般短片呼叫 Ming：上游 `colab_h3.py` 只有饒舌對決會叫 Ming，所以目前 Colab 上念錯的句子直接走 BreezyVoice。可以等上游支援，或在 `local_film_setup.py colab` 加一個呼叫 `make_ming` 的子指令（要再過花費與驗收）。
 - [ ] 饒舌對決技能＋`template_battle`（新 skill，要 Suno 或 YuE2＋Ming，上游預設會用付費的 Image 2.5 畫圖）。
 - [ ] 多個 Colab 帳號同時跑 H3（`HYBRID_COLAB_HOMES`）：要登入第二個帳號、花費成倍；目前由 `local_film_setup.py` 擋下。
@@ -73,6 +74,8 @@
 Colab 測試仍等每月免費單元；其餘紀錄與同步無技術阻塞。Firebase MCP 作用中專案與本 repo 不同，任何 Firebase 操作都必須先核對目標。
 
 ## Last verified
+
+2026-10-31 11:2x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；唱詞歌路由：`media-asset-kit` 0.2.0、`code-animation-video` 0.4.3、`video-tool-evaluation` 63 route；三個 skill quick_validate VALID、相容性 0、上游重疊最高 5.4%、validator 63/63；全新 Agent 兩輪驗收選路全對、12 處說明缺口已修；skills 內嵌 52 identical、knowledge 12 identical、0 version pin、懶人包與助手鏡像一致。
 
 2026-10-31 10:4x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；`local-ai-short-film` 0.9.0 角色台詞改照上游軟體預設，core-rules 第 159 行加例外（備份 `backups/core-rules.md.bak.20261031-100315` 與 `upstream-mathruffian-align.bak.*`）；skills 內嵌 52 identical、knowledge 12 identical、0 version pin、懶人包與助手鏡像一致；全新 Agent 六輪驗收。
 

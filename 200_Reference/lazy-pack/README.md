@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-10-31 更新（二）：要有人唱出歌詞的歌有了固定選路，放在 [[53-Media-Asset-Kit-Skill-安裝]] 的 `media-asset-kit` 0.2.0（`references/song-vocals.md`）：有 Suno 用 Suno；沒有時不營利用 YuE2（CC BY-NC 4.0），要營利或用途不確定用 ACE-Step 1.5 XL（MIT）。兩個開源模型都跑在 [[50-Local-AI-Short-Film-Skill-安裝]] 的上游副本，要一台裝好上游 runtime 的 NVIDIA 電腦；只有 Colab 的電腦目前不行。不接非官方 Suno API。共用 `video-tool-evaluation` 新增 `audio-song-generation` route（62 → 63），[[51-Code-Animation-Video-Skill-安裝]] 的歌詞 MV 流程與工具評估表同步，Items 26、27、29、30、50、51、53 的內嵌一併重建。
+
 2026-10-31 更新：[[50-Local-AI-Short-Film-Skill-安裝]] 的 `local-ai-short-film` 升到 0.9.0：角色台詞改成照上游的軟體預設。有 Colab 或 NVIDIA 時，參考音由上游 Breeze TTS 2 設計或用有權利的錄音，H3 拿參考音自念，念錯的句子用 Ming、再用 BreezyVoice；工具無法使用時，參考音與台詞才改走 `voice-reply` 與 Breeze Blue 真人克隆。（同日稍早的 0.8.2 已加入本機＋Colab 預留鏡頭、雲端只補傳缺的檔，以及不把 API 金鑰與多個 Colab 帳號設定傳給上游腳本的防護。）
 
 2026-10-24 更新（二）：[[58-Weekly-Update-Check-Skill-安裝]] 修正 shell 變數緊接中文標點時的解析錯誤，涵蓋報告結尾、檢查警告／失敗、Python 版本、npm 與 App 訊息。附 9 項離線回歸，確認成功／警告／失敗的計數與退出碼，以及 dry-run 不執行安裝器；沒有因此執行整機更新。
@@ -346,11 +348,11 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 21 | `visual-note-generator` | [[23-Visual-Note-Generator-Skill-安裝]] | 可直接安裝；固定手繪筆記 Workflow、可替換 Style Profile、內建 Arry 預設風格與 16:9／2K 驗收 |
 | 22 | `diary-interview-assistant` | [[24-Diary-Interview-Assistant-Skill-安裝]] | 可直接安裝；間歇式日記訪談、寫作洞察與文章草稿提示 |
 | 23 | `gemini-free-api` | [[25-Gemini-Free-API-Skill-安裝]] | 可直接安裝；Gemini API Free Tier、`GEMINI_API_KEY` 安全儲存、收費邊界與後端整合 |
-| 24 | HyperFrames skill suite | [[26-HyperFrames-Skill-安裝]] | 可直接安裝；含共用 `video-tool-evaluation`，新影片與多步驟 composition 在實作前逐項評估 62 個工具 route；HTML/CSS/media/seekable animation 到 MP4，實際 render 需 Node.js 22+ 與 FFmpeg |
+| 24 | HyperFrames skill suite | [[26-HyperFrames-Skill-安裝]] | 可直接安裝；含共用 `video-tool-evaluation`，新影片與多步驟 composition 在實作前逐項評估 63 個工具 route；HTML/CSS/media/seekable animation 到 MP4，實際 render 需 Node.js 22+ 與 FFmpeg |
 | 25 | Video Spec Builder | [[27-Video-Spec-Builder-Skill-安裝]] | 可直接安裝；含共用 60-route 工具評估，追問影片需求、拆分鏡、產出 `TOOL_EVALUATION.md` 與可交給 HyperFrames 的 `video-spec.md` |
 | 26 | `netlify-deploy` | [[28-Netlify-Deploy-Skill-安裝]] | 可直接安裝；官方 Netlify MCP／CLI、Netlify 前端部署，以及與 Item 41 已驗證 Apps Script Web App 的交接邊界 |
-| 27 | `video-processing-automation` | [[29-Video-Processing-Automation-Skill-安裝]] | 可直接安裝；先以共用 `video-tool-evaluation` 評估 62 個 route，再把原始影片處理成上架包；正式轉錄採 Groq 優先、faster-whisper 備援，另含 Auto-Editor、FFmpeg Full 字幕／drawtext、BGM ducking、封面、metadata 與 ffprobe 驗收；不預設直式裁切 |
-| 28 | `video-creation-automation` | [[30-Video-Creation-Automation-Skill-安裝]] | 可直接安裝；沒有現成影片時先以共用 `video-tool-evaluation` 評估 62 個 route，再生成腳本、設計、素材、旁白與 HyperFrames composition；含固定 TTS route、ImageMagick 與 Pexels；不預設直式裁切，已有影片則轉用 `video-processing-automation` |
+| 27 | `video-processing-automation` | [[29-Video-Processing-Automation-Skill-安裝]] | 可直接安裝；先以共用 `video-tool-evaluation` 評估 63 個 route，再把原始影片處理成上架包；正式轉錄採 Groq 優先、faster-whisper 備援，另含 Auto-Editor、FFmpeg Full 字幕／drawtext、BGM ducking、封面、metadata 與 ffprobe 驗收；不預設直式裁切 |
+| 28 | `video-creation-automation` | [[30-Video-Creation-Automation-Skill-安裝]] | 可直接安裝；沒有現成影片時先以共用 `video-tool-evaluation` 評估 63 個 route，再生成腳本、設計、素材、旁白與 HyperFrames composition；含固定 TTS route、ImageMagick 與 Pexels；不預設直式裁切，已有影片則轉用 `video-processing-automation` |
 | 29 | `youtube-transcript-collector` | [[31-YouTube-Transcript-Collector-Skill-安裝]] | 可直接安裝；頻道搜尋同時抓 `/videos` 與 `/streams` 並去重，先匯入 YouTube 影片總表，再判斷直播/中文字幕狀態，逐支抓取 `zh-TW` / `zh-Hant` 字幕 MD；web client 看不到字幕時可用 android player client fallback，並讓 `字幕 MD` 欄只放實際檔案連結 |
 | 30 | `voxcpm2-voice-cloner` | [[32-VoxCPM2-Voice-Cloner-Skill-安裝]] | 可直接安裝；授權聲音克隆、合成聲音設計、Apple Silicon MPS／CUDA／CPU、本機 runtime／模型快取路由與 consent gate |
 | 31 | `audio-to-md` | [[33-Audio-to-Markdown-Skill-安裝]] | 可直接安裝；Phase 1 正式轉錄採 Groq Whisper 優先，Groq 無法使用或素材要求 local-only 時改用 faster-whisper，將音訊／影片轉成 Markdown 逐字稿知識庫；Phase 2 由當前 Agent 依同一契約做逐段校稿、摘要與重點整理，需要的差異腳本記在 adapter |

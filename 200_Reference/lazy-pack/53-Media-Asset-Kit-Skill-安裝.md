@@ -200,7 +200,7 @@ Run the full workflow when any of these is true:
 
 For an exact one-command operation such as “lint this HyperFrames project”,
 “burn this SRT with FFmpeg”, or “render this approved composition”, do not
-create 62 rows solely for ceremony. Consume the existing approved
+create 63 rows solely for ceremony. Consume the existing approved
 `TOOL_EVALUATION.md` when present. If the operation would select a provider,
 change framing, upload data, incur cost, or expand scope, run the full
 evaluation first.
@@ -403,6 +403,7 @@ upload package. The speaker's original human voice is retained.
 | previs-blender | Blender 3D previs | not-needed | The source is a single fixed talking-head camera, so there is no layout or camera move to rehearse. | Re-evaluate if new 3D scenes or complex generated camera moves are added. |
 | audio-ffmpeg | FFmpeg Full audio processing | selected | The final package needs stream mapping, BGM fades, measured levels, and a verified audio stream. | Use FFmpeg Full, state the measurement basis, and remux instead of rerendering when only audio changes. |
 | audio-mix-audio | mix_audio.py BGM ducking | selected | The requested background music must lower under speech without changing the approved 16:9 framing. | Record duck timing and target dB, then measure source, music bed, and final mix. |
+| audio-song-generation | Suno, or media-asset-kit song-vocals (YuE2 / ACE-Step 1.5 XL) | not-needed | The video uses an approved instrumental BGM file and nobody sings on it. | If a sung track is requested later, ask about Suno first, then whether the use is commercial, before choosing YuE2 or ACE-Step. |
 | audio-stem-separation | media-asset-kit BS-RoFormer stems | not-needed | The approved BGM is an instrumental file and the speech track is clean, so nothing has to be separated. | If the only available music contains vocals, split it with `media_kit.py stems` and check the instrumental for artefacts before mixing. |
 | caption-srt | Validated Traditional Chinese SRT | selected | A separate, editable timed subtitle file is required for accessibility and platform upload. | Generate after the final cut, apply vocabulary without changing timecodes, and run SRT validation. |
 | caption-libass-drawtext | FFmpeg Full subtitles and drawtext | selected | The user wants a readable burned-caption master in addition to the separate SRT. | Confirm FFmpeg Full filters and font rendering; preserve a clean master without burned captions. |
@@ -508,6 +509,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: Suno web first (the user makes it and hands back MP3 + lyrics; no unofficial Suno API); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -612,6 +614,7 @@ REQUIRED_ROUTE_IDS = (
     "audio-ffmpeg",
     "audio-mix-audio",
     "audio-stem-separation",
+    "audio-song-generation",
     "caption-srt",
     "caption-libass-drawtext",
     "caption-opencv-pillow",
@@ -1136,14 +1139,14 @@ ACE-Step 用 12–19GB 的顯卡時，上游腳本沒有提供 offload 或量化
 
 ## 共用步驟
 
-0. **工具評估**：生歌是影片工作的一步時，第一次下載模型或生成之前，`TOOL_EVALUATION.md` 要先通過 `validate_tool_evaluation.py`，並在 `asset-user-provided` 的理由寫明歌會用 YuE2 或 ACE-Step 生成；同一個專案已有核准過的就沿用。
+0. **工具評估**：生歌是影片工作的一步時，第一次下載模型或生成之前，`TOOL_EVALUATION.md` 要先通過 `validate_tool_evaluation.py`，並在 `audio-song-generation` 列寫明選哪個模型、營利與否與授權；同一個專案已有核准過的就沿用。
 1. **寫歌詞與風格**。歌詞照 `code-animation-video/references/music-video-mode.md`〈0〉的寫法：方括號段落標籤，一行就是一個字幕單位。風格寫成英文逗號關鍵字，語言放第一個（越前面影響越大），接著寫曲風、配器、人聲描述、氣氛。YuE2 把 BPM 寫在標籤最後；ACE-Step 的 BPM 和調性改用參數給，標籤裡不寫。從 Suno 用的曲風描述沿用過來時，照這條重排。先給使用者看過歌詞。
 2. **生成**（在上游副本裡、ComfyUI 開著時執行，路徑照上游）：
    - YuE2：`python tools/yue_song.py <名稱> <角色> --style 風格.txt --lyrics 歌詞.txt --out <資料夾>`。上游配方在 `templates/song_yue2_v14/README.md`，每首抽 10–12 個 seed。
    - ACE-Step：`python tools/ace_song.py <名稱> <角色> --style 標籤.txt --lyrics 歌詞.txt --out <資料夾> --secs <秒數> --bpm <拍速> --key "<調性>"`。預設每首抽 4 個 seed。
 3. **初篩**：用上游 `tools/pick_song.py <資料夾> 歌詞.txt [--bpm <實測值>]`，它會丟掉拍速不對的，其餘依逐句聽寫排序。不要整首直接聽寫：饒舌會讓聽寫冒出歌詞裡沒有的字。
 4. **人聽過再定**：聽寫分數只是初篩，連人工確認全對的歌也只量到約 0.6–0.8 分。把前幾名給使用者聽，選定一首。
-5. **交回**：選定的音檔轉成 MP3，連同和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標籤），交給後續 skill。`code-animation-video` 把它當成使用者提供的歌，在 `TOOL_EVALUATION.md` 記在 `asset-user-provided`，並在備註寫明實際用的模型與授權。
+5. **交回**：選定的音檔轉成 MP3，連同和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標籤），交給後續 skill。`code-animation-video` 把它當成使用者提供的歌接手；`TOOL_EVALUATION.md` 的 `audio-song-generation` 列寫明實際用的模型與授權。
 
 兩人對唱時，每人用不同的聲音描述**各生一首**再接起來；同一首裡要求兩種聲音，通常會唱成同一個人。
 
