@@ -4727,8 +4727,9 @@ If `$triage` is installed, recommend the canonical role vocabulary:
 Default to a single root `GLOSSARY.md` and `docs/adr/`. When the repo still has
 a legacy `CONTEXT.md` or `CONTEXT-MAP.md`, offer (as part of the step 4 patch)
 to rename it with `git mv` to the matching `GLOSSARY` name and to update the
-file names in `docs/agents/domain.md`; the suite looks for `GLOSSARY.md`. If
-the user declines, keep the legacy name and record it in `domain.md`.
+file names in `docs/agents/domain.md`. The suite prefers `GLOSSARY.md` and
+still reads a legacy `CONTEXT.md` / `CONTEXT-MAP.md`, so renaming is optional.
+If the user declines, keep the legacy name and record it in `domain.md`.
 
 Offer a root `GLOSSARY-MAP.md` with context-local glossaries and ADRs only when
 the live repository is genuinely multi-context. Domain files are created lazily
@@ -4739,6 +4740,9 @@ by `$domain-modeling`; setup records the layout in `docs/agents/domain.md` (see
 
 Show the proposed changes before writing:
 
+- repository wiring from step 2, when needed: `git init`, `git remote add origin <url>`;
+- legacy glossary renames from step 3, when accepted: `git mv CONTEXT.md GLOSSARY.md`
+  (and `CONTEXT-MAP.md` to `GLOSSARY-MAP.md`);
 - the `## Engineering methods` block for project `AGENTS.md`;
 - `docs/agents/issue-tracker.md`;
 - `docs/agents/domain.md`;
@@ -4746,6 +4750,11 @@ Show the proposed changes before writing:
   [triage-labels.md](references/triage-labels.md)).
 
 Preserve surrounding project content and accept user edits.
+
+For a GitHub or GitLab tracker, run the wiring first and check that
+`gh repo view` (or `glab repo view`) inside the checkout shows the intended
+project. If it does not, stop here: write none of the step 5 files and tell the
+user what is missing.
 
 ## 5. Write within project boundaries
 
@@ -4878,9 +4887,9 @@ the `gh` CLI for connector gaps and checkout-specific operations.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
-- **Sub-issue of a parent**: `gh issue create --parent <parent> ...`, or link later with `gh issue edit <parent> --add-sub-issue <child>` on recent `gh` (upstream names 2.94+). On older `gh`, use `gh api --method POST` against the parent's `sub_issues` endpoint with `-F sub_issue_id=<child-db-id>` (the child's numeric `.id`, as in **Blocking**). Without sub-issues, start the child body with `Part of #<parent>`.
-- **Blocking**: record edges as GitHub's native issue dependencies so they show in the UI. Recent `gh` can attach them at creation (`--blocked-by <n>,<n>` on `gh issue create`) or later (`--add-blocked-by <blocker>` on `gh issue edit <child>`). Older `gh`: call the child's `dependencies/blocked_by` endpoint through `gh api --method POST`, passing `issue_id` set to the blocker's numeric database id (`.id` from `gh api repos/<owner>/<repo>/issues/<n>`; the `#number` and `node_id` will not work). Where dependencies are missing, write `Blocked by: #<n>, #<n>` as the child body's first line instead. Once every blocker is closed, the ticket is free to start.
-- **Count open blockers**: read `.issue_dependencies_summary.blocked_by` from `gh api repos/<owner>/<repo>/issues/<n>`; it counts only open blockers, so 0 means the ticket can start. `gh issue view <n> --json blockedBy` lists closed blockers too, so filter its nodes to `state == "OPEN"` before counting.
+- **Sub-issue of a parent**: `gh issue create --parent <parent> ...`, or link later with `gh issue edit <parent> --add-sub-issue <child>` on recent `gh` (upstream names 2.94+). On older `gh`, call the parent's endpoint: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>`, where the id is the child's numeric `.id` (`gh api repos/<owner>/<repo>/issues/<child> --jq .id`). Without sub-issues, start the child body with `Part of #<parent>`.
+- **Blocking**: record edges as GitHub's native issue dependencies so they show in the UI. Recent `gh` can attach them at creation (`--blocked-by <n>,<n>` on `gh issue create`) or later (`--add-blocked-by <blocker>` on `gh issue edit <child>`). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where the id is the blocker's numeric database id (`gh api repos/<owner>/<repo>/issues/<blocker> --jq .id`; the `#number` and `node_id` will not work). Where dependencies are missing, write `Blocked by: #<n>, #<n>` as the child body's first line instead. Once every blocker is closed, the ticket is free to start.
+- **Count open blockers**: read `.issue_dependencies_summary.blocked_by` from `gh api repos/<owner>/<repo>/issues/<n>`; it counts only open blockers, so 0 means the ticket can start. `gh issue view <n> --json blockedBy` returns `{"blockedBy": {"nodes": [...], "totalCount": N}}` and lists closed blockers too, so count only the open ones: `gh issue view <n> --json blockedBy --jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'`.
 - **Close**: post the explanation first with `gh issue comment <number> --body "..."`, then run `gh issue close <number>`. If the issue is already closed, `gh issue close --comment` silently discards the comment while still exiting 0.
 
 Resolve the repository from the user's URL or `git remote -v`. Restate the
@@ -4931,6 +4940,8 @@ cat > "{{SYNC_ROOT}}/skills/setup-engineering-methods/references/issue-tracker-g
 # Issue tracker: GitLab
 
 Issues and PRDs for this repo live as GitLab issues. Use the [`glab`](https://gitlab.com/gitlab-org/cli) CLI for all operations.
+
+The `glab` flags below follow the upstream suite and have not been run on the author's machine, notably `--linked-issues`/`--link-type` and `glab mr list -O json`. Before relying on one, check it with `glab <command> --help` on the installed version and adjust this file if it differs.
 
 ## Conventions
 
