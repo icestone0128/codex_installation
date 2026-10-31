@@ -812,8 +812,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.4.2"
-  last-updated: "2026-10-23"
+  version: "0.4.3"
+  last-updated: "2026-10-31"
 ---
 
 # 程式動畫影片
@@ -862,7 +862,7 @@ metadata:
 - 要旁白、卻不知道男聲或女聲（全域 TTS 規則）。和其他問題分開，一次只問這一件。
 - 缺少無法替代的素材，例如說有附歌卻讀不到、要做歌詞 MV 卻沒有歌詞文字、主角是某個標誌或某位真人卻沒給素材。
 
-想做有人聲的歌詞 MV 卻還沒有歌：Agent 寫歌詞與曲風描述，歌由使用者在 Suno 網頁自己做好交回（不代操作網站、不接非官方 API），見 [references/music-video-mode.md](references/music-video-mode.md)〈0. 還沒有歌〉。
+想做有人聲的歌詞 MV 卻還沒有歌：Agent 寫歌詞與曲風描述，歌由使用者在 Suno 網頁自己做好交回（不代操作網站、不接非官方 API），見 [references/music-video-mode.md](references/music-video-mode.md)〈0. 還沒有歌〉。使用者沒有 Suno 時，改照 `media-asset-kit` 的 `references/song-vocals.md` 選路：不營利用 YuE2，要營利用 ACE-Step 1.5 XL，兩者都要裝好上游 runtime 的 NVIDIA 電腦（只有 Colab 目前不行）。
 
 ## 安全與費用邊界
 
@@ -1963,7 +1963,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/brief-template.md" <
 | 配色與字型（A） | `theme.json` 三色＋單一字型，`theme.py` 套用，最後字型瘦身 | 套色後的 contact sheet |
 | 先量音檔、文字不改 | 步驟 3 `audio_probe.py`、`lyrics_timeline.py` | `check` 0 錯誤 |
 | 沒音訊就做原創配樂 | 步驟 3 `synth_score.py` | `score.json` 記錄參數 |
-| 想要有人聲的歌但還沒有 | Agent 寫歌詞與曲風，使用者在 Suno 網頁做好交回（`music-video-mode.md` 第 0 節） | 交回的 MP3 與歌詞文字檔 |
+| 想要有人聲的歌但還沒有 | Agent 寫歌詞與曲風，使用者在 Suno 網頁做好交回（`music-video-mode.md` 第 0 節）；沒有 Suno 時照 `media-asset-kit` 的 `references/song-vocals.md` 改用 YuE2（不營利）或 ACE-Step 1.5 XL（營利） | 交回的 MP3 與歌詞文字檔；開源模型另記實際模型與授權 |
 | 先試片再全片 | 步驟 5 `make_pilot.py` | 試片的 `render_check.json` |
 | 抽查與修正 | 步驟 6 `check_render.py` 加上親眼看畫面 | `PASS` 與看過的畫面清單 |
 | 分清已完成與未完成 | 步驟 7 `DELIVERY.md` 範本 | 兩個分區都要寫 |
@@ -2672,7 +2672,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/music-video-mode.md"
   - 自己的歌詞：切到自訂模式，貼上 Agent 準備好（或使用者自己寫）的歌詞，填曲風與歌名。
 - **使用者交回兩個檔案**：從 Suno 的歌曲庫下載 MP3，以及和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標記）。一次生成多個版本時，挑一個再交。
 - **界線**：Suno 沒有官方公開 API。Agent 不代為登入或操作 Suno 網站，也不接第三方宣稱的「Suno API」。公開或營利使用前，請使用者到 Suno 的方案說明確認自己的方案能不能商用。
-- 拿到檔案後，就是一般的「使用者提供的歌曲」：在 `TOOL_EVALUATION.md` 記在 `asset-user-provided`，接著照下面第 1 節處理。
+- **沒有 Suno 帳號時**：不要自己換別的服務。先問這首歌會不會用在營利作品，再照 `media-asset-kit` 的 `references/song-vocals.md` 選路：不營利用 YuE2（CC BY-NC 4.0），要營利或分不清用 ACE-Step 1.5 XL（MIT）。兩者都要一台裝好 `local-ai-short-film` 上游 runtime 的 NVIDIA 電腦，只有 Colab 的電腦（例如 Mac）目前不行；跑不了就停下來，告訴使用者只剩 Suno。上面寫好的歌詞可以直接沿用，曲風描述照 `song-vocals.md` 步驟 1 重排。
+- 拿到檔案後，就是一般的「使用者提供的歌曲」：在 `TOOL_EVALUATION.md` 記在 `asset-user-provided`（開源模型生成的另在備註寫明模型與授權），接著照下面第 1 節處理。
 
 ## 1. 原稿與音檔
 

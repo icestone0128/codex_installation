@@ -776,11 +776,11 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SKILL_MD_0E95F5A366'
 ---
 name: media-asset-kit
-description: "觸發：找音效、分離人聲伴奏、MiniMax H3 雲端生成影片、BreezyVoice 台灣腔配音、Blender 預演。"
+description: "觸發：找音效、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
 metadata:
-  short-description: "CC0 音效、人聲分離、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.1.2"
-  last-updated: "2026-10-11"
+  short-description: "CC0 音效、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
+  version: "0.2.0"
+  last-updated: "2026-10-31"
 ---
 
 # 影音素材工具箱
@@ -795,10 +795,13 @@ metadata:
 | BreezyVoice | 用一段參考聲音念新的台詞，台灣國語腔，可用注音修正讀音 | 本機，約 4GB，CPU 也能跑但很慢 |
 | Blender | 3D 預演、場景與 3D 素材 | 本機，約 1GB |
 
+另附 **AI 唱詞歌**的選路說明（Suno → 不營利用 YuE2 → 要營利用 ACE-Step 1.5 XL）。它不是要安裝的元件：模型跑在 `local-ai-short-film` 的上游副本裡，見 [references/song-vocals.md](references/song-vocals.md)。
+
 ## 什麼時候用
 
 - 片子需要真實音效、要找某種聲音素材。
 - 要做卡拉 OK 版、從歌裡拿掉人聲、或從錄音裡拆出乾淨人聲。
+- 要一首有人唱出歌詞的歌，手上卻沒有（歌詞 MV、饒舌對決、片尾曲）：照 [references/song-vocals.md](references/song-vocals.md) 選路。
 - 要生成一段 AI 影片，或把 `local-ai-short-film` 的鏡頭改在雲端生成（這台沒有符合需求的顯卡時）。
 - 角色台詞要台灣腔，而且手上有一段有權使用的參考聲音。
 - 難拍的鏡頭先用 Blender 排位置與運鏡。
@@ -861,6 +864,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - BreezyVoice 只在兩種情況用：`local-ai-short-film` 照上游時，H3 念錯、Ming 用不了或仍念錯的那幾句（通常由上游 runtime 或 Colab 自己跑），或使用者明確指定。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
+- 唱詞歌：先問有沒有 Suno；沒有時再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）。不自己從 Suno 換掉，也不接非官方的 Suno API。細節見 [references/song-vocals.md](references/song-vocals.md)。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
 
 ## 三 Agent adapter
@@ -878,6 +882,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - MiniMax 估價還沒給使用者確認、超過預算、`key-check` 失敗，或內容是機密。
 - 本工具箱的 BreezyVoice 參考聲音沒有使用權，或要用的是使用者本人的聲音（例外：`local-ai-short-film` 有工具照上游時，BreezyVoice 備案在上游 runtime 或 Colab 裡跑，本人同意的錄音可以當角色參考音；那不經本工具箱）。
 - 要把非 CC0 的檔案放進音效庫。
+- 唱詞歌：還沒問有沒有 Suno 與營利與否、要營利卻只有 YuE2、這台跑不了選定的模型，或沒人聽過候選。
 
 ## 驗收
 
@@ -886,6 +891,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
 - MiniMax：`meta.json` 有 `task_id`、預估與實際用量；`clip.mp4` 用 ffprobe 確認長度與解析度。
 - 配音：有人聽過候選並選定；回報用的是哪個參考聲音。
+- 唱詞歌：回報寫明走哪條路與授權；YuE2 的歌標明不能商用；有人聽過並選定。
 
 ## 授權
 
@@ -897,7 +903,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/agents/openai.yaml" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
   display_name: "影音素材工具箱"
-  short_description: "CC0 音效、人聲分離、H3 雲端影片、台灣腔配音、Blender"
+  short_description: "CC0 音效、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
   default_prompt: "用 $media-asset-kit 幫我找一個關門的音效，並列出檔案路徑。"
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_AGENTS_OPENAI_YAML_DEB9755D27
 
@@ -1074,6 +1080,97 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 - 公開內容要標示為 AI 生成；商業產品要明顯標出「MiniMax H3」。
 - 會上傳提示詞與所有輸入素材到 MiniMax；機密內容不要用。
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_MINIMAX_H3_MD_1C16007C15
+
+# media-asset-kit/references/song-vocals.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_SONG_VOCALS_MD_10A66B5B7A'
+# AI 唱詞歌：有人聲、有歌詞的歌
+
+歌詞 MV、饒舌對決、片尾曲這類**要有人唱出歌詞**的歌照這份選路。純配樂（沒有人聲）不在這裡：`code-animation-video` 用自己的 `synth_score.py`，`local-ai-short-film` 照上游用 MiniMax Music 3。
+
+## 選哪一條（Arry 2026-10-31 定案）
+
+| 順序 | 情況 | 用什麼 | 授權 |
+| :-- | :-- | :-- | :-- |
+| 1 | 使用者有 Suno 帳號 | Suno 網頁，使用者自己做好交回 | 依使用者的 Suno 方案；免費方案通常不能商用，公開或營利前請使用者自己確認 |
+| 2 | 沒有 Suno，作品**不營利** | YuE2 | CC BY-NC 4.0：不能商用，要署名 |
+| 3 | 沒有 Suno，作品**要營利** | ACE-Step 1.5 XL | MIT：可以商用 |
+
+規則：
+
+- **不要自己從 Suno 換掉**。沒有 Suno 時先問使用者「這首歌會不會用在營利作品」，再照上表選 2 或 3；使用者已經講明用途就不必再問。
+- 使用者有 Suno 卻主動點名 YuE2 或 ACE-Step：照使用者指定，但授權照樣適用，營利作品不能用 YuE2，要先說明，請使用者改選 Suno 或 ACE-Step。
+- 營利的意思：收費課程或產品、業配或廣告、有營利化的頻道、商業客戶或公司對外宣傳，都算營利。校內或家庭內播放、不收費也不公開上架的才算不營利。使用者回答不確定，或用途日後可能改成營利，一律當營利，選 ACE-Step。
+- 一首歌只用一條路；換路就整首重做，不把兩個模型的段落拼在一起。
+- 使用者已經有現成的歌（自己唱的、買的、別人授權的）就直接用，這份不適用。
+- 不接第三方宣稱的 Suno API（例如經中介平台轉接的服務）：Suno 沒有官方公開 API。上游範例有用這類服務，這裡刻意不跟。
+
+## 兩個開源模型的差別
+
+上游作者在 RTX 5090 上實測的結論（2026-10-27）：
+
+| | YuE2 | ACE-Step 1.5 XL |
+| :-- | :-- | :-- |
+| 聽起來 | 比 Suno 平，但可用 | 拍子最穩，人聲帶一點金屬味 |
+| 拍速 | 約一半跑掉（例如目標 144 BPM 掉到 89 或跳到 152），要多抽再挑 | 每首都照設定的 BPM |
+| 能直接設定 | 風格標籤、歌詞、最長秒數（`--secs`，模型可能提早結束） | 風格標籤、歌詞、秒數（`--secs`）、BPM、調性、語言 |
+| 模型大小 | int8 版約 4GB | XL 權重約 19GB，加上兩個文字編碼器與 VAE，合計約 30GB |
+| 顯卡 | NVIDIA；上游 Colab 完整安裝雖然會下載模型，本 skill 目前在 Colab 叫不到（見〈在哪裡跑〉） | NVIDIA，官方要求 VRAM 12GB 以上（開 offload 與量化），建議 20GB 以上；上游 Colab **沒有**內建 |
+
+## 在哪裡跑
+
+兩個模型都跑在 ComfyUI 的原生節點上，用的是 `local-ai-short-film` 的上游副本（`LOCAL_AI_FILM_HOME`）。本工具箱不另外安裝 ComfyUI 或模型，也沒有自己的唱歌腳本。
+
+| 這台電腦 | YuE2 | ACE-Step 1.5 XL |
+| :-- | :-- | :-- |
+| Windows＋NVIDIA，已照 `local-ai-short-film` 裝好上游 runtime | 可以 | 可以，但要另外下載上游 `setup/downloads_acestep.json` 列的模型（約 30GB，先問硬碟與下載量） |
+| 有 NVIDIA 但還沒裝上游 runtime，或不是 Windows | 先照 `local-ai-short-film` 判斷這台能不能裝 runtime（它的安裝關卡與約 150GB 下載量另外要同意）；裝不了就是不行 | 同左 |
+| 只有 Colab（例如 Mac） | **目前不行**。上游只在饒舌對決資料夾提供 Colab 生歌（`colab_h3.py film <資料夾> yue`），而 `local-ai-short-film` 的包裝腳本擋下這種資料夾；一般單首歌也沒有接上 | 不行 |
+| 都沒有 | 不行 | 不行 |
+
+ACE-Step 用 12–19GB 的顯卡時，上游腳本沒有提供 offload 或量化的參數，能不能跑沒有實測：先告訴使用者這點，加 `--seeds 1` 只試一首，失敗（顯示記憶體不足）就停，不要改上游程式。
+
+跑不了的時候就停下來，告訴使用者只剩 Suno，或等有適用的設備。不要改用沒列在上表的其他歌曲模型或線上服務。
+
+先更新上游副本：`python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" install`（只做 `git pull --ff-only`，不下載模型）。舊副本裡沒有下面的腳本。
+
+## 共用步驟
+
+0. **工具評估**：生歌是影片工作的一步時，第一次下載模型或生成之前，`TOOL_EVALUATION.md` 要先通過 `validate_tool_evaluation.py`，並在 `asset-user-provided` 的理由寫明歌會用 YuE2 或 ACE-Step 生成；同一個專案已有核准過的就沿用。
+1. **寫歌詞與風格**。歌詞照 `code-animation-video/references/music-video-mode.md`〈0〉的寫法：方括號段落標籤，一行就是一個字幕單位。風格寫成英文逗號關鍵字，語言放第一個（越前面影響越大），接著寫曲風、配器、人聲描述、氣氛。YuE2 把 BPM 寫在標籤最後；ACE-Step 的 BPM 和調性改用參數給，標籤裡不寫。從 Suno 用的曲風描述沿用過來時，照這條重排。先給使用者看過歌詞。
+2. **生成**（在上游副本裡、ComfyUI 開著時執行，路徑照上游）：
+   - YuE2：`python tools/yue_song.py <名稱> <角色> --style 風格.txt --lyrics 歌詞.txt --out <資料夾>`。上游配方在 `templates/song_yue2_v14/README.md`，每首抽 10–12 個 seed。
+   - ACE-Step：`python tools/ace_song.py <名稱> <角色> --style 標籤.txt --lyrics 歌詞.txt --out <資料夾> --secs <秒數> --bpm <拍速> --key "<調性>"`。預設每首抽 4 個 seed。
+3. **初篩**：用上游 `tools/pick_song.py <資料夾> 歌詞.txt [--bpm <實測值>]`，它會丟掉拍速不對的，其餘依逐句聽寫排序。不要整首直接聽寫：饒舌會讓聽寫冒出歌詞裡沒有的字。
+4. **人聽過再定**：聽寫分數只是初篩，連人工確認全對的歌也只量到約 0.6–0.8 分。把前幾名給使用者聽，選定一首。
+5. **交回**：選定的音檔轉成 MP3，連同和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標籤），交給後續 skill。`code-animation-video` 把它當成使用者提供的歌，在 `TOOL_EVALUATION.md` 記在 `asset-user-provided`，並在備註寫明實際用的模型與授權。
+
+兩人對唱時，每人用不同的聲音描述**各生一首**再接起來；同一首裡要求兩種聲音，通常會唱成同一個人。
+
+## 三 Agent adapter
+
+- 共用步驟：三個 Agent 都只透過上游副本的腳本生成，挑歌用 `pick_song.py`，交回格式相同。
+- Codex adapter：在 sandbox 裡呼叫本機 ComfyUI（`127.0.0.1:8188`）；下載 ACE-Step 模型要連 huggingface.co，下載前先問。
+- Claude adapter：用 Bash 執行；12 首約 5 分鐘以上，用背景執行，完成通知回來再讀 `pick.json`。
+- AntiGravity adapter：用終端機工具執行同樣的指令。
+- Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把 `pick.json` 和候選音檔交回。
+- 驗證：見下方〈驗收〉。
+
+## 停止條件
+
+- 還沒問使用者有沒有 Suno，或還沒問營利與否就要選模型。
+- 要營利卻只有 YuE2 可用。
+- 這台電腦跑不了選定的模型（見〈在哪裡跑〉）。
+- ACE-Step 模型還沒下載，而使用者還沒同意約 30GB 的下載量。
+- 沒有人聽過候選就要交出去。
+
+## 驗收
+
+- 回報寫明：用哪一條路、為什麼（有沒有 Suno、營利與否）、模型與授權。
+- 交出的 MP3 用 ffprobe 確認長度，歌詞文字檔和實際唱出來的一致（`code-animation-video` 的歌詞對時 `check` 0 錯誤）。
+- YuE2 的歌：交付文件寫明 CC BY-NC 4.0、不能商用，並署名模型出處。
+- 有人聽過並選定。
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_SONG_VOCALS_MD_10A66B5B7A
 
 # media-asset-kit/scripts/breezyvoice_tts.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/breezyvoice_tts.py")"
