@@ -61,6 +61,5 @@
 
 10-31 下午已在 Mac 完成：還原 `cross-device-sync`／`project-init-sync` master、LazyPack 09／10／16 與 knowledge 公開內嵌（新檔 `context-management-evidence.md`、`個人資產索引.md` 不進公開版）、懶人包與助手鏡像、駕駛艙去重、README 改 Private、`check_context_budget.py` 0 警告；傍晚完成 14 個專案 AGENTS 去重（備份 `codex_symlink/backups/project-agents-dedupe-20261031-155230/`）、開工重測（必讀文件 39,035 → 約 18,900 token）與全新 Agent 開工驗收。剩下：
 
-- [ ] vault `AGENTS.md`〈Vault 入口〉的「專案工作方法與分類邏輯」指向不存在的 `第二大腦/專案工作流程.md`、`第二大腦/邏輯專案模型 SOP.md`，要改指哪裡或刪掉這列由 Arry 決定。
 - [ ] `sensebar_ai_agent_subtitles` 的 AGENTS.md 去重後仍 3067／3000 token，剩下都是專案流程；不為數字刪，之後若要拆可把〈工作流程與工具〉移到該專案 `README.md`。
 

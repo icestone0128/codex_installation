@@ -13,7 +13,7 @@
 
 ## Next action
 
-- 資料層重整只剩兩個小尾巴（vault 入口斷掉的指標、sensebar 略超預算）：`100_Todo/backlog.md`〈資料層重整後續〉。
+- 資料層重整只剩一個小尾巴（sensebar AGENTS 略超預算）：`100_Todo/backlog.md`〈資料層重整後續〉。
 - 待 Arry 決定：自動記憶 5 則要不要併回共享層，見 `100_Todo/backlog.md`〈自動記憶外漏〉。
 - Colab 測試短片與審核橋接假資料測試（只用每月免費單元）：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 上游比對提案與低度項目：`100_Todo/backlog.md`〈上游比對提案〉〈機密掃描器低度項目〉〈其他選做〉。
