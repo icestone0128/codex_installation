@@ -8,13 +8,13 @@
 - 全域 skills 102 個、Codex 可見 97 項；LazyPack 59 項，0 version pin。
 - 聲音路由（11-01 定案）：`knowledge/聲音生成路由.md` 只放一般回覆（Edge → Apple → say）、旁白與角色台詞（Ming → BreezyVoice → Breeze Blue → ElevenLabs → Edge → Apple）、克隆（Ming → BreezyVoice → Breeze Blue → VoxCPM2）三條；點名才用只有 Fish Drama 3、Fish／ElevenLabs 克隆。`voice-reply` 0.4.2 用 `--use narration` 切換（機密克隆只跳過 Breeze Blue；走到 ElevenLabs 先 exit 3 問 Arry：瀏覽器代操作、API Default 聲音或跳過），短劇 `film_voice_reply.py` 同一條流程；上游指定的工具寫在各 skill。
 - 本機引擎開關：`~/.codex/voice-reply/engines.json` 關閉 Ming、BreezyVoice、VoxCPM2，這台旁白從 Breeze Blue 起跑；ElevenLabs 女 Anna Su、男 Juin 都是聲音庫聲音，免費方案 API 叫不到（402），網頁可用（11-01 Claude in Chrome 實測，扣免費額度）。
-- 唱詞歌：有 Suno 時有 Kie.ai key 走 `media-asset-kit/scripts/kie_suno.py`（0.3.0），沒有 key 由 Agent 代操作 Suno 網頁；沒有 Suno 依營利選 YuE2／ACE-Step。尚無 Kie key。
+- 唱詞歌（`media-asset-kit` 0.3.2）：有 Kie.ai key 走 `kie_suno.py`；沒有 key 時付費 Suno 才代操作網頁（免費方案下載數 0，11-01 實測）；沒有 Suno 或只有免費方案依營利選 YuE2／ACE-Step。尚無 Kie key。
 - Firestore：`codex-4e80b` deny-all；本 repo `firebase use codex-4e80b`。`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
 - 排程：上游追蹤週一／三／五 06:00、每週日工具更新。chezmoi 與 Python bridge 正常；MCP 連線 11 個（超過建議 10 個）。
 
 ## Next action
 
-- 聲音路由大改後另開新對話獨立驗收，以及擱置項（Kie key 實測、Suno 免費方案不能下載待決定）：`100_Todo/backlog.md`〈聲音路由後續〉。
+- 聲音路由大改後另開新對話獨立驗收，以及擱置項（Kie key 實測）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - 資料層重整只剩一個小尾巴（sensebar AGENTS 略超預算）：`100_Todo/backlog.md`〈資料層重整後續〉。
 - Colab 測試短片與審核橋接假資料測試（只用每月免費單元）：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 上游比對提案與低度項目（shanshiba 新 commit `2b7704b` 待週一排程比對）：`100_Todo/backlog.md`〈上游比對提案〉〈其他選做〉。

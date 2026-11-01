@@ -788,7 +788,7 @@ name: media-asset-kit
 description: "觸發：找音效、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
 metadata:
   short-description: "CC0 音效、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.3.1"
+  version: "0.3.2"
   last-updated: "2026-11-01"
 ---
 
@@ -804,7 +804,7 @@ metadata:
 | BreezyVoice | 用一段參考聲音念新的台詞，台灣國語腔，可用注音修正讀音 | 本機，約 4GB，CPU 也能跑但很慢 |
 | Blender | 3D 預演、場景與 3D 素材 | 本機，約 1GB |
 
-另附 **AI 唱詞歌**的選路說明（有 Suno：Kie.ai API → 沒有 key 時 Agent 代操作 Suno 網頁；沒有 Suno：不營利用 YuE2、要營利用 ACE-Step 1.5 XL）。Kie.ai 用 `scripts/kie_suno.py`；開源模型不是要安裝的元件，跑在 `local-ai-short-film` 的上游副本裡，見 [references/song-vocals.md](references/song-vocals.md)。
+另附 **AI 唱詞歌**的選路說明（有 Suno：Kie.ai API → 沒有 key 且是付費方案時 Agent 代操作 Suno 網頁；沒有 Suno 或只有免費方案：不營利用 YuE2、要營利用 ACE-Step 1.5 XL）。Kie.ai 用 `scripts/kie_suno.py`；開源模型不是要安裝的元件，跑在 `local-ai-short-film` 的上游副本裡，見 [references/song-vocals.md](references/song-vocals.md)。
 
 ## 什麼時候用
 
@@ -874,7 +874,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - BreezyVoice 用在兩種情況：`voice-reply` 旁白與克隆路線在 `engines.json` 打開它的電腦上自動呼叫（使用者點名 BreezyVoice 時，在那台電腦用 `voice-reply --use narration --engine breezyvoice` 從它起跑）；`local-ai-short-film` 照上游時，H3 念錯、Ming 用不了或仍念錯的那幾句（通常由上游 runtime 或 Colab 自己跑）。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
-- 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 就由 Agent 代操作 Suno 網頁（使用者先登入）。沒有 Suno 或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。細節見 [references/song-vocals.md](references/song-vocals.md)。
+- 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。細節見 [references/song-vocals.md](references/song-vocals.md)。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
 
 ## 三 Agent adapter
@@ -1103,7 +1103,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 | 順序 | 情況 | 用什麼 | 授權 |
 | :-- | :-- | :-- | :-- |
 | 1a | 使用者有 Suno，而且有 Kie.ai API key | Kie.ai 的 Suno API（`scripts/kie_suno.py`） | 依 Kie.ai 條款與 Suno 的商用規則；公開或營利前請使用者自己確認 |
-| 1b | 使用者有 Suno，沒有 Kie.ai API key | Agent 用瀏覽器代操作 Suno 網頁（使用者先登入） | 依使用者的 Suno 方案；免費方案通常不能商用，公開或營利前請使用者自己確認 |
+| 1b | 使用者有**付費** Suno 方案（有下載數），沒有 Kie.ai API key | Agent 用瀏覽器代操作 Suno 網頁（使用者先登入） | 依使用者的 Suno 方案；免費方案通常不能商用，公開或營利前請使用者自己確認 |
 | 2 | 沒有 Suno，作品**不營利** | YuE2 | CC BY-NC 4.0：不能商用，要署名 |
 | 3 | 沒有 Suno，作品**要營利** | ACE-Step 1.5 XL | MIT：可以商用 |
 
@@ -1111,6 +1111,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 
 - **有沒有 Kie.ai key** 以 `kie_suno.py key-check` 為準（讀 `KIE_API_KEY` 或 `~/.codex/secrets/kie_api_key`）：`KEY_OK` 走 1a，`NO_KEY` 走 1b，不另外問使用者。`KEY_FAIL`（key 失效或點數不足）先告訴使用者，問要補點數還是改走 1b。
 - 使用者明講「不用 Suno」，等同沒有 Suno，直接走 2 或 3。
+- **Suno 免費方案不能下載**（2026-11-01 實測：能生成，但 Download 跳「Out of Downloads」，下載數 0，要訂 Pro 或買下載包）。沒有 Kie.ai key 時先問是不是付費方案：只有免費方案就等同沒有 Suno，走 2 或 3（Arry 2026-11-01 決定）；不替使用者訂閱或買下載包。
 - **不要自己從 Suno 換掉**。沒有 Suno 時先問使用者「這首歌會不會用在營利作品」，再照上表選 2 或 3；使用者已經講明用途就不必再問。
 - 使用者有 Suno 卻主動點名 YuE2 或 ACE-Step：照使用者指定，但授權照樣適用，營利作品不能用 YuE2，要先說明，請使用者改選 Suno 或 ACE-Step。
 - 1a 與 1b 是同一首歌的兩種送法，不算換路；同一首在 1a 抽過幾版、改用 1b 再抽也可以，但最後交出的整首只能來自其中一版。
@@ -1167,8 +1168,10 @@ python3 "$S" poll song/kie_task_a1.json                   # 下載 2 版 MP3
 
 **1b. Agent 代操作 Suno 網頁**
 
+- 只有付費方案才走這條（免費方案不能下載，見上方規則）。
 - 使用者先在瀏覽器登入 Suno；Agent 不輸入密碼、不建帳號、不處理驗證碼，碰到登入頁或驗證碼就停下來請使用者自己完成。
-- 在 Create 切到 Custom（自訂）模式，Lyrics 貼歌詞、Styles 貼曲風、填歌名，按 Create 前先跟使用者確認一次（會用掉使用者的 Suno 額度）。每次生 2 版。
+- 在 Create 切到 Advanced（自訂）模式，Lyrics 貼歌詞、Styles 貼曲風、填歌名（頁面有一個看不到的同名欄位，要點畫面上那格），按 Create 前先跟使用者確認一次（會用掉使用者的 Suno 額度）。每次生 2 版。
+- 下載：歌曲列右邊的「⋯」→ Download。跳出「Out of Downloads」或付款頁就停，關掉視窗告訴使用者，不點付費選項。
 - 生成完成後從歌曲庫下載兩版 MP3 到專案資料夾，歌詞用送出的那份；Suno 自己改過歌詞時，以實際唱出來的為準重寫歌詞檔。
 - 不改使用者的 Suno 帳號設定、方案或付款，不刪使用者的歌。
 
