@@ -14,7 +14,7 @@
 
 ## Next action
 
-- 聲音路由後續（Kie key 實測、要用 API Default 聲音時先試聽選定、GPU runner 實測）：`100_Todo/backlog.md`〈聲音路由後續〉。
+- 聲音路由後續（修獨立驗收問題 1 高 7 中、Kie key 實測、要用 API Default 聲音時先試聽選定、GPU runner 實測）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - Colab 測試短片與審核橋接假資料測試（只用每月免費單元）：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 上游比對提案與低度項目（shanshiba 新 commit `2b7704b` 待週一排程比對）：`100_Todo/backlog.md`〈上游比對提案〉〈其他選做〉。
 
