@@ -788,8 +788,8 @@ name: media-asset-kit
 description: "觸發：找音效、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
 metadata:
   short-description: "CC0 音效、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.3.4"
-  last-updated: "2026-11-01"
+  version: "0.3.5"
+  last-updated: "2026-11-02"
 ---
 
 # 影音素材工具箱
@@ -1184,6 +1184,13 @@ python3 "$S" poll song/kie_task_a1.json                   # 下載 2 版 MP3
 - AntiGravity adapter：用 AntiGravity 內建的瀏覽器代理，使用者先在該瀏覽器登入。
 - Fallback：瀏覽器工具不能用、Suno 介面改版找不到欄位或卡在驗證時，改成使用者自己在網頁貼上：Agent 交出歌詞與曲風文字檔，使用者生成後交回 MP3。
 - 驗證：下載的 MP3 用 ffprobe 確認長度；歌詞檔和實際唱出來的一致。
+
+### Suno 歌詞與曲風的實測補充（上游 2026-11-01）
+
+- **結尾高潮要一步步堆**（上游用在饒舌對決的殺招段；其他歌有明確高潮段時也可參考，片尾曲、抒情歌不必套）：最後約 8 句分成四步寫，先抽掉鼓、人聲壓低，再讓鼓回來、咬字加重，接著每兩句加一層、越唱越高越大聲，最後一句前空一拍、全曲最大聲；全程同一個 BPM，不加速。歌詞裡用短的段落標籤（例如 `[Breakdown: no drums, whispered rap]`、`[Build-up: ...]`、`[Drop: shouted]`），長篇描述 Suno 幾乎不理。
+- 上游抽了 16 版，大約四分之一真的在殺句前空一拍，人聲響度仍然偏平。做法是多抽幾版，聽伴奏有沒有收、殺句前有沒有空拍，挑出有做到的給人選；每多抽一次都照上面的規則先報點數或額度。
+- **冷僻的專有名詞先查**：堯、舜這類少見的字 Suno 很容易每版都唱錯。歌詞裡有這類字時，先抽一兩版、逐句聽寫看那幾個字唱得對不對（有上游 runtime 用 `pick_song.py`；沒有的話走全域 STT 路線 `video-processing-automation/scripts/transcribe_preferred.py`，Groq 優先），唱歪就改用讀音相同的常用字送去生成，字幕再換回正確寫法。
+- 歌已經定稿才發現某幾個字唱錯，或只想換掉副歌時，上游用 Kie.ai 的局部重唱：只重生一小段、再把那段人聲剪回定稿。本 skill 的 `kie_suno.py` 目前沒有這個指令，要用就得另外擴充並先估點數，所以先停下來問使用者。局部重唱的成品只有重唱範圍內那段能用（範圍外 Suno 會整段重生、和定稿不同），只接回那一段，伴奏與時間軸不動。
 
 ## 共用步驟
 

@@ -11,6 +11,13 @@
 - [ ] 饒舌對決技能＋`template_battle`（新 skill，要 Suno 或 YuE2＋Ming，上游預設會用付費的 Image 2.5 畫圖）。
 - [ ] 多個 Colab 帳號同時跑 H3（`HYBRID_COLAB_HOMES`）：要登入第二個帳號、花費成倍；目前由 `local_film_setup.py` 擋下。
 
+## 上游比對提案（11-02）
+
+**上游 11-02 週一比對後的提案（`local-ai-short-film` 0.9.4、`media-asset-kit` 0.3.5 已整合其餘部分；以下只提案、未動手）**：
+
+- [ ] H3 換角色／換頭（上游 `tools/h3_edit.py` 的 `recipe: body_swap|head_swap`）：要下載約 390MB 的 Alissonerdx LoRA（`setup/downloads_swap.json`）；換角色是 BFS Character Swap License（不可做成 API／SaaS，大型組織要署名），換頭 LoRA 沒有標授權。要用再決定是否寫進 `local-ai-short-film`。
+- [ ] Suno 局部重唱：上游用 Kie.ai `replace-section` 只重唱幾個字或副歌再剪回定稿；本機 `kie_suno.py` 沒有這個指令，要擴充腳本、估點數並驗收。
+
 ## Colab 運算單元規則
 
 **Colab 運算單元規則（Arry 2026-10-11 決定。2026-10-24 01:2x（推算的 24 日當天）查餘額仍是 0 單元；「每月 24 日發放」只是從方案加入日 2025-09-24 推算，實際扣款日沒確認，而且 Colab 權益可能還沒推送到帳號）**：只用 Google AI Pro 方案每月附的免費單元（官方說明每月 200 個，依方案扣款日發放；Arry 的方案 2025-09-24 加入）。**不買隨用隨付、不訂 Colab Pro／Pro+，也不提議購買。** 每次開機前，Agent 先讓 Arry 確認下面三項，任何一項不成立就停，等下個月發放：
