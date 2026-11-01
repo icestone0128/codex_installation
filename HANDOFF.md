@@ -14,7 +14,7 @@
 
 ## Next action
 
-- 聲音路由大改後另開新對話獨立驗收，以及擱置項（Kie key 實測）：`100_Todo/backlog.md`〈聲音路由後續〉。
+- 聲音路由後續（Kie key 實測、要用 API Default 聲音時先試聽選定、GPU runner 實測）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - 資料層重整只剩一個小尾巴（sensebar AGENTS 略超預算）：`100_Todo/backlog.md`〈資料層重整後續〉。
 - Colab 測試短片與審核橋接假資料測試（只用每月免費單元）：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 上游比對提案與低度項目（shanshiba 新 commit `2b7704b` 待週一排程比對）：`100_Todo/backlog.md`〈上游比對提案〉〈其他選做〉。
@@ -25,8 +25,8 @@ Colab 測試等每月免費單元；Firebase 操作前仍先核對目標專案�
 
 ## Last verified
 
+2026-11-01 11:3x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；收工：掃描器回歸 411／411、voice-reply 35／35、短劇 15／15；skills 內嵌 52 identical、knowledge 12 identical、0 version pin；懶人包與助手鏡像 `diff -qr` 一致；ElevenLabs 網頁合成與 Suno 網頁生成實測（Suno 免費方案不能下載）。
+
 2026-11-01 08:0x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；收工：聲音路由三條重整、voice-reply 測試 24／24、local-ai-short-film 11／11；skills 內嵌 52 identical、knowledge 12 identical、0 version pin；Kie.ai 與 GPU runner 未實測。
 
 2026-10-31 16:5x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；收工：16 個 repo 乾淨並與 GitHub 同步，GitHub 上只剩各 repo 的 main（刪 6 個分支，其中 2 個先合併）；skills 內嵌 52 identical、knowledge 12 identical、0 version pin、懶人包與助手鏡像一致；chezmoi clean、MCP 一致；Codex skill 清單 0 變更；`check_context_budget.py` 0 警告。
-
-2026-10-31 16:4x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；16 份駕駛艙去重（開工摘要輸出 learn_from_meetings 9.4KB → 2.1KB、本專案 6.4KB → 3.1KB，其餘 0.7–4KB），5 份 HANDOFF 精簡、3 個 repo 新增 `100_Todo/backlog.md`；16 個專案 `check_context_budget.py --vault` 只剩 sensebar AGENTS 3067／3000。
