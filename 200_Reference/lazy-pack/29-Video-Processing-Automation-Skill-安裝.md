@@ -451,7 +451,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
 | `voice-breeze-blue` | Breeze Blue public voice (female 海島晨語, male 海島長街) in the narration route through `voice-reply --use narration`; assess key, hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
-| `voice-elevenlabs-anna` | ElevenLabs in the narration route: female Anna Su; male only after a voice is picked by listening; assess key, quota/credits, cloud text upload, and batch size. |
+| `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
 | `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
@@ -493,7 +493,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: with a Suno account, Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -1610,7 +1610,7 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/setup.md" <<'
 | MacWhisper | Optional local GUI/CLI comparison; entitlement depends on installed build/license | `macwhisper-cli --help` |
 | ImageMagick | Optional local title cards | `magick -version` |
 | voice-reply | Gender-gated TTS; engine order in `knowledge/聲音生成路由.md` | `voice-reply --help` |
-| ElevenLabs Python SDK | Legacy female-route diagnostic adapter only | `python-tools-python -c "import elevenlabs"` |
+| ElevenLabs Python SDK | Used by `voice-reply` when the narration route reaches ElevenLabs and the user picks the API | `python-tools-python -c "import elevenlabs"` |
 
 Install or repair the shared tools with LazyPack Item 34. Run
 `scripts/install_optional_video_tools.sh` for FFmpeg Full, ImageMagick,

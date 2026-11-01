@@ -504,7 +504,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
 | `voice-breeze-blue` | Breeze Blue public voice (female 海島晨語, male 海島長街) in the narration route through `voice-reply --use narration`; assess key, hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
-| `voice-elevenlabs-anna` | ElevenLabs in the narration route: female Anna Su; male only after a voice is picked by listening; assess key, quota/credits, cloud text upload, and batch size. |
+| `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
 | `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
@@ -546,7 +546,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: with a Suno account, Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -821,8 +821,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.4.4"
-  last-updated: "2026-10-31"
+  version: "0.4.5"
+  last-updated: "2026-11-01"
 ---
 
 # 程式動畫影片
@@ -871,7 +871,7 @@ metadata:
 - 要旁白、卻不知道男聲或女聲（全域 TTS 規則）。和其他問題分開，一次只問這一件。
 - 缺少無法替代的素材，例如說有附歌卻讀不到、要做歌詞 MV 卻沒有歌詞文字、主角是某個標誌或某位真人卻沒給素材。
 
-想做有人聲的歌詞 MV 卻還沒有歌：Agent 寫歌詞與曲風描述；使用者有 Suno 時，有 Kie.ai key 就用 Kie.ai 生成，沒有 key 就由 Agent 代操作 Suno 網頁，見 [references/music-video-mode.md](references/music-video-mode.md)〈0. 還沒有歌〉。使用者沒有 Suno 或明講不用 Suno 時，改照 `media-asset-kit` 的 `references/song-vocals.md` 選路：不營利用 YuE2，要營利用 ACE-Step 1.5 XL，兩者都要裝好上游 runtime 的 NVIDIA 電腦（只有 Colab 目前不行）。
+想做有人聲的歌詞 MV 卻還沒有歌：Agent 寫歌詞與曲風描述；使用者有付費 Suno 方案時（免費方案等於沒有 Suno），有 Kie.ai key 就用 Kie.ai 生成，沒有 key 就由 Agent 代操作 Suno 網頁，見 [references/music-video-mode.md](references/music-video-mode.md)〈0. 還沒有歌〉。使用者沒有 Suno 或明講不用 Suno 時，改照 `media-asset-kit` 的 `references/song-vocals.md` 選路：不營利用 YuE2，要營利用 ACE-Step 1.5 XL，兩者都要裝好上游 runtime 的 NVIDIA 電腦（只有 Colab 目前不行）。
 
 ## 安全與費用邊界
 
@@ -2677,7 +2677,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/music-video-mode.md"
 
 - **Agent 先準備**：依主題寫好歌詞，用方括號標段落（`[主歌]`、`[副歌]`、`[橋段]`），每一行是畫面上的一個字幕單位；再附一段英文曲風描述（樂器、速度、情緒、人聲性別與語言，1000 字元以內）。歌詞寫好先給使用者看過。
 - **有 Suno、有 Kie.ai key**（`kie_suno.py key-check` 回 `KEY_OK`）：用 Kie.ai 送出，先報點數、拿到同意才加 `--yes`，一次生 2 版。
-- **有 Suno、沒有 Kie.ai key**：Agent 用瀏覽器代操作 Suno 網頁的自訂（Custom）模式，貼上歌詞、曲風與歌名，按生成前確認一次；使用者要先登入，碰到登入頁或驗證碼就停下來請使用者處理。瀏覽器工具用不了時，改成使用者自己貼上生成後交回。使用者只想描述主題、讓 Suno 自己寫詞時，用簡易模式，完成後把 Suno 寫的歌詞整段抄回來。
+- **有付費 Suno 方案、沒有 Kie.ai key**（免費方案不能下載，等於沒有 Suno）：Agent 用瀏覽器代操作 Suno 網頁的自訂（Custom）模式，貼上歌詞、曲風與歌名，按生成前確認一次；使用者要先登入，碰到登入頁或驗證碼就停下來請使用者處理。瀏覽器工具用不了時，改成使用者自己貼上生成後交回。使用者只想描述主題、讓 Suno 自己寫詞時，用簡易模式，完成後把 Suno 寫的歌詞整段抄回來。
 - **交出兩個檔案**：選定的 MP3，以及和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標記）。一次生成多個版本時，讓使用者聽過挑一個。
 - **界線**：Kie.ai 是第三方轉接，不是 Suno 官方 API；不接其他轉接服務。公開或營利使用前，請使用者確認自己的 Suno 方案與 Kie.ai 條款能不能商用。
 - **沒有 Suno，或使用者明講不用 Suno**：不要自己換別的服務。先問這首歌會不會用在營利作品，再照 `song-vocals.md` 選路：不營利用 YuE2（CC BY-NC 4.0），要營利或分不清用 ACE-Step 1.5 XL（MIT）。兩者都要一台裝好 `local-ai-short-film` 上游 runtime 的 NVIDIA 電腦，只有 Colab 的電腦（例如 Mac）目前不行；跑不了就停下來，告訴使用者只剩 Suno。上面寫好的歌詞可以直接沿用，曲風描述照 `song-vocals.md` 步驟 1 重排。
@@ -2812,7 +2812,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 ## 實測到的問題（2026-10-18 起）
 
 - **Edge 回 403**：`voice-reply` 自己的 Python 環境裡 edge-tts 是 7.2.8，微軟端已不接受，整組落到 `say`。同一台電腦 python-tools 的 7.3.1 正常。重跑 voice-reply 的安裝器（`install_voice_reply.sh`，會升到最新版）後恢復；voice-reply 的失敗原因現在會附 `edge-tts=<版本>` 與升級指令。
-- **ElevenLabs 免費方案不能用 Anna Su（2026-10-23 驗收）**：API 回 402 `paid_plan_required`，免費方案不能透過 API 使用 library voice；字元額度完全沒用（0／10000）也一樣被拒，女聲整組落到 Edge HsiaoChen。voice-reply 0.3.1 起，`engines.json` 的 fallback 原因會寫成完整的 `elevenlabs-failed:402:paid_plan_required:<說明>`，`DELIVERY.md` 照實抄這個原因即可。想先確認 ElevenLabs 能不能用，跑 `voice-reply --engine elevenlabs --voice-gender female --no-fallback "測試一句"`：只跑 ElevenLabs，失敗就印出原因並以 exit 1 結束，不會換成別的聲音（成功時會真的合成這一句，扣幾個字的額度）。付費方案才能用 library voice；不升級就用 `--engine edge` 從 Edge 開始。
+- **ElevenLabs 免費方案不能用 Anna Su（2026-10-23 驗收）**：API 回 402 `paid_plan_required`，免費方案不能透過 API 使用 library voice；字元額度完全沒用（0／10000）也一樣被拒，女聲整組落到 Edge HsiaoChen。voice-reply 0.3.1 起，`engines.json` 的 fallback 原因會寫成完整的 `elevenlabs-failed:402:paid_plan_required:<說明>`，`DELIVERY.md` 照實抄這個原因即可。（以上是 2026-10-23 的紀錄。）現在 voice-reply 走到 ElevenLabs 會先以 exit 3 停下讓使用者選；要單獨試 API，跑 `voice-reply --engine elevenlabs --elevenlabs api-default --voice-gender female --no-fallback "測試一句"`，失敗印出原因並以 exit 1 結束（成功會真的合成、扣幾個字的額度）。
 - **男聲路線的 `say` 備援曾是女聲**：已在 voice-reply 修正。試聽後選定 Apple 神經語音（男 Chenghan、女 Shufen），Eloquence 的聲音不用；`say` 叫不到神經語音，voice-reply 改用 `osascript` 合成。要強制用某個 `say` 聲音才加 `--say-voice`。
 
 ## 寫稿與試聽
@@ -2916,7 +2916,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfalls.md" <<'AGEN
 ## 旁白（voice-reply）
 
 - **Edge 路線回 403**：voice-reply 自己環境裡的 edge-tts 太舊時，微軟端拒絕，整句落到 macOS 本機聲音，交付前要看 `engines.json` 或終端機的 `fallback=` 訊息。失敗原因會附 `edge-tts=<版本>`，403 另附升級指令；重跑 voice-reply 的安裝器就會升到最新版。
-- **雲端都失敗時的本機聲音**：voice-reply 改用 Apple 神經語音，男聲 Chenghan、女聲 Shufen（系統設定顯示「聲音1」「聲音2」）。男聲沒裝 Chenghan 時直接停下報錯（Eloquence 的 Eddy 等不用），`narrate_lines.py` 會印出 `STOP` 與原因；女聲沒裝 Shufen 時改用 `say` 的 Meijia。
+- **雲端都失敗時的本機聲音**：voice-reply 改用 Apple 本機聲音（聲音與退路見 `voice-reply` skill 的 Default voice priority 清單）；男聲沒有本機聲音時直接停下報錯，`narrate_lines.py` 會印出 `STOP` 與原因。
 
 ## 工具評估
 
@@ -6448,7 +6448,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--project", default=".")
     ap.add_argument("--voice-gender", choices=["female", "male"])
-    ap.add_argument("--breeze-profile", help="consented cloned voice profile (implies the Breeze route)")
+    ap.add_argument("--breeze-profile", help="consented cloned voice profile (clone order in knowledge/聲音生成路由.md)")
     ap.add_argument("--engine", choices=["auto", "ming", "breezyvoice", "breeze", "elevenlabs", "edge", "say"],
                     default="auto")
     ap.add_argument("--rate", help='Edge-TTS rate, e.g. "-5%%"')
@@ -6502,8 +6502,11 @@ def main() -> int:
             mode = next((ln for ln in r.stdout.splitlines() if "mode=" in ln), "").strip()
             fallbacks = [ln.strip() for ln in r.stderr.splitlines() if ln.startswith(("fallback=", "skip=", "warn="))]
             if r.returncode == 3:
-                sys.exit(f"STOP: line {n} reached ElevenLabs, which needs the user's choice; ask, then rerun with "
-                         f"VOICE_REPLY_ELEVENLABS=browser|api-default|skip: {r.stderr.strip()[-400:]}")
+                # Exit 3 like voice-reply, so a caller can tell "ask the user" from a real failure.
+                print(f"STOP: line {n} reached ElevenLabs, which needs the user's choice; ask, then rerun with "
+                      "VOICE_REPLY_ELEVENLABS=api-default or skip (browser stops again on every line, so it only "
+                      f"suits a single line): {r.stderr.strip()[-400:]}", file=sys.stderr)
+                return 3
             if r.returncode or not take.exists():
                 sys.exit(f"STOP: voice-reply failed on line {n}: {(r.stderr or r.stdout).strip()[-400:]}")
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(take), "-ar", "24000", "-ac", "1",
@@ -8231,6 +8234,54 @@ def main():
 if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_VOICE_META_PY_D6BA68A50B
+
+# code-animation-video/tests/test_narrate_lines.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_narrate_lines.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_narrate_lines.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_NARRATE_LINES_PY_A5C08CBF32'
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "narrate_lines.py"
+
+
+class NarrateLinesExitTests(unittest.TestCase):
+    """voice-reply exit 3 (ElevenLabs needs the user's choice) must stop the batch with exit 3."""
+
+    def run_batch(self, fake_exit: int) -> subprocess.CompletedProcess:
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        (tmp / "SCRIPT.md").write_text("## Line 1\n\n    第一句。\n\n## Line 2\n\n    第二句。\n", encoding="utf-8")
+        fake = tmp / "fake-voice-reply"
+        fake.write_text(f"#!{sys.executable}\nimport sys\nprint('stop=elevenlabs-ask', file=sys.stderr)\n"
+                        f"sys.exit({fake_exit})\n", encoding="utf-8")
+        fake.chmod(0o755)
+        bindir = tmp / "bin"
+        bindir.mkdir()
+        (bindir / "ffmpeg").symlink_to("/usr/bin/true")
+        env = dict(os.environ, PATH=f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}")
+        return subprocess.run([sys.executable, str(SCRIPT), "--project", str(tmp), "--voice-gender", "female",
+                               "--voice-reply", str(fake)], capture_output=True, text=True, env=env)
+
+    def test_elevenlabs_ask_stops_with_exit_3(self):
+        result = self.run_batch(3)
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertIn("STOP: line 1 reached ElevenLabs", result.stderr)
+        self.assertNotIn("line 2", result.stderr)
+
+    def test_other_failure_is_exit_1(self):
+        result = self.run_batch(1)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("voice-reply failed on line 1", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_NARRATE_LINES_PY_A5C08CBF32
 
 test -f "{{SYNC_ROOT}}/skills/code-animation-video/SKILL.md" && echo "code-animation-video installed for Codex, Claude, and AntiGravity"
 ````

@@ -317,7 +317,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.3"
+  version: "0.4.4"
   last-updated: "2026-11-01"
 ---
 
@@ -734,9 +734,10 @@ AGENT_LAZYPACK_VOICE_REPLY_SKILL_MD_0E95F5A366
 # voice-reply/agents/openai.yaml
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/voice-reply/agents/openai.yaml" <<'AGENT_LAZYPACK_VOICE_REPLY_AGENTS_OPENAI_YAML_DEB9755D27'
-name: "voice-reply"
-description: "Ask for female or male, then speak a reply, a narration (--use narration) or a consented clone."
-default_prompt: "Use $voice-reply when the user asks to speak, read aloud, or provide a voice summary. If gender is not already specified, ask female or male before running TTS; then use the matching voice-reply route."
+interface:
+  display_name: "語音回覆"
+  short_description: "先問男聲或女聲，再念一般回覆、旁白或已同意的克隆聲音"
+  default_prompt: "用 $voice-reply 把這段結論念出來；沒講性別就先問男聲或女聲。"
 AGENT_LAZYPACK_VOICE_REPLY_AGENTS_OPENAI_YAML_DEB9755D27
 
 # voice-reply/references/drama3-local.md
@@ -2265,6 +2266,10 @@ def load_breeze_profile(args: argparse.Namespace) -> str | None:
         return f"breeze-profile-missing-voice-id:{path}"
     args.breeze_voice_id = args.breeze_voice_id or voice_id
     args.voice_gender = args.voice_gender or data.get("gender")
+    if args.engine in ("elevenlabs", "edge") or (args.engine == "drama3" and args.drama3_backend != "local"):
+        # These would silently become a Breeze Blue clone; the named clouds have their own flag.
+        return (f"breeze-profile-engine-conflict: --engine {args.engine} is not a clone engine. Drop --engine, "
+                "or use --clone-engine fish|elevenlabs for a clone made in that service.")
     # Clone chain start: auto begins at Ming; --engine breeze keeps the old Breeze-first start.
     # --engine say and local Drama 3 mean the text must stay on this machine: the same chain
     # without the Breeze Blue cloud clone (Ming -> BreezyVoice -> VoxCPM2 -> stop).
@@ -2273,6 +2278,7 @@ def load_breeze_profile(args: argparse.Namespace) -> str | None:
         args.clone_start = "ming"
     else:
         args.clone_start = args.engine if args.engine in GPU_ENGINES else ("ming" if args.engine == "auto" else "breeze")
+    args.clone_auto = args.engine in ("auto", "say") or args.engine == "drama3"
     args.profile_data = data
     args.engine = "breeze"
     args.profile_dir = path.parent
@@ -3276,6 +3282,11 @@ def list_breeze_voices(args: argparse.Namespace) -> int:
     return 0
 
 
+def switched_off(name: str, msg: str) -> bool:
+    """The engine was not tried because this machine's settings leave it out, not because it failed."""
+    return msg.startswith((f"{name}-off:", f"{name}-not-local:", f"{name}-skipped:"))
+
+
 def stop_without_fallback(msg: str) -> int:
     print(f"stop=no-fallback reason={msg}", file=sys.stderr)
     return 1
@@ -3354,7 +3365,7 @@ async def run() -> int:
             if ok:
                 print(msg)
                 return 0
-            if args.no_fallback:
+            if args.no_fallback and not (args.engine == "auto" and switched_off(name, msg)):
                 return stop_without_fallback(msg)
             print(f"fallback=next reason={msg}", file=sys.stderr)
         args.engine = "edge"
@@ -3384,7 +3395,7 @@ async def run() -> int:
             if ok:
                 print(msg)
                 return 0
-            if args.no_fallback:
+            if args.no_fallback and not (getattr(args, "clone_auto", False) and switched_off(name, msg)):
                 return stop_without_fallback(msg)
             print(f"fallback=next-clone reason={msg}", file=sys.stderr)
 
@@ -4036,6 +4047,29 @@ class NarrationAndCloneRouteTests(unittest.TestCase):
             _, out, err = run_cli("--breeze-profile", "P", "測試")
         self.assertNotIn("voc_secret1", out + err)
         self.assertIn("<profile:P>", err)
+
+    def test_profile_with_non_clone_engine_is_a_usage_error(self) -> None:
+        home = self.local_profile()
+        for extra in (("--engine", "elevenlabs"), ("--engine", "edge"), ("--engine", "drama3")):
+            with self.subTest(engine=extra[1]), mock.patch.object(vr.Path, "home", return_value=home), \
+                    mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")):
+                code, _, err = run_cli("--breeze-profile", "P", *extra, "測試")
+            self.assertEqual(code, 2)
+            self.assertIn("breeze-profile-engine-conflict", err)
+
+    def test_no_fallback_skips_engines_switched_off_on_this_machine(self) -> None:
+        breeze = mock.Mock(return_value=(True, "mode=breeze-file voice_id=v"))
+        with mock.patch.object(vr, "breeze_file", breeze):
+            code, out, err = run_cli("--use", "narration", "--voice-gender", "male", "--no-fallback", "測試")
+        self.assertEqual(code, 0, err)
+        self.assertIn("mode=breeze-file", out)
+        self.assertNotIn("stop=no-fallback", err)
+
+    def test_no_fallback_with_an_explicit_engine_that_is_off_stops(self) -> None:
+        with mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")):
+            code, _, err = run_cli("--use", "narration", "--engine", "ming", "--voice-gender", "male", "--no-fallback", "測試")
+        self.assertEqual(code, 1)
+        self.assertIn("stop=no-fallback reason=ming-off:engines.json", err)
 
     def test_profile_voice_id_is_never_printed(self) -> None:
         home = self.local_profile()

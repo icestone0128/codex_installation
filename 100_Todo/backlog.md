@@ -47,9 +47,7 @@
 - [x] Arry 決定照建議分流並關閉自動記憶。5 則處理結果：`user-action-at-bottom` 已在 `memories/MEMORY.md`〈協作偏好〉不重寫；`let-arry-pick-voices` 併入 `knowledge/聲音生成路由.md` 共同規則；`follow-upstream-defaults` 寫成 ad_hoc note `20261031-234800-整合上游影片聲音skill照上游預設.md` 並加進 `INDEX.md`；Readmoo 兩則補進 readmoo_exporter `000_Agent/skills/readmoo-md-pipeline/references/failure-shields.md`（commit `7f2174a`，已 push）。7 個原檔（含兩份 MEMORY.md）已移到垃圾桶；`~/.claude/settings.json` 設 `autoMemoryEnabled: false`（不受 chezmoi 管理，備份 `codex_symlink/backups/settings.json.bak.20261031-234707`）。
 
 ## 聲音路由後續（2026-11-01）
-
-- [ ] 聲音路由驗收剩下的低度項目（高、中已在 11-01 午後修完並複驗）：Kie `KEY_FAIL` 訊息與網路錯誤 traceback、profile 搭 `--engine elevenlabs`／`edge` 會默默改成 Breeze 克隆、`--no-fallback` 停在設定關掉的引擎、`narrate_lines.py` 遇 ElevenLabs 用 exit 1（不是 3）且兩支批次腳本的 exit 3 沒有單元測試、`hyperframes-media/SKILL.md` 的預設聲音清單副本、`production-flow.md:78,130` 與 `video-processing-automation/references/setup.md:17` 的舊用詞、`voice-reply/agents/openai.yaml` 格式、唱詞歌 1a 是否要求先有 Suno（要 Arry 決定）。
-- [ ] Kie.ai：Arry 建立 key 後跑 `kie_suno.py save-key --from-clipboard` → `key-check` → 一首 `submit`（先報點數）→ `poll`，確認下載與歌詞一致；目前送件與下載未實測。
+- [ ] Kie.ai（只在有付費 Suno 時用，Arry 2026-11-01 決定）：Arry 建立 key 後跑 `kie_suno.py save-key --from-clipboard` → `key-check` → 一首 `submit`（先報點數）→ `poll`，確認下載與歌詞一致；目前送件與下載未實測。
 - [ ] ElevenLabs `api-default` 備用：要用時先讓 Arry 試聽選 Default 女聲／男聲，寫進 `engines.json` 的 `elevenlabs_default_voice_ids`（Default 聲音 2026-12-31 停用）。瀏覽器路線已實測可用（男 Juin `7Sk22fdUzAroSHJkVoXB`）。
 - [ ] Ming／BreezyVoice runner 只用假指令測過；有 GPU 電腦或 Colab 時實測 `engines.json` 的 `command` 與 `narration_refs`。
 

@@ -582,7 +582,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
 | `voice-breeze-blue` | Breeze Blue public voice (female 海島晨語, male 海島長街) in the narration route through `voice-reply --use narration`; assess key, hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
-| `voice-elevenlabs-anna` | ElevenLabs in the narration route: female Anna Su; male only after a voice is picked by listening; assess key, quota/credits, cloud text upload, and batch size. |
+| `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
 | `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
@@ -624,7 +624,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: with a Suno account, Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -899,7 +899,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.9.2"
+  version: "0.9.3"
   last-updated: "2026-11-01"
 ---
 
@@ -1376,7 +1376,7 @@ python3 "$V" check <片資料夾>
 8. **之後的 stage 一律明列、不含 `voices`**。本機 runtime：在片資料夾裡 `make_film.py h3`，再 `amb edl music ending cut review`；不給 stage 會連 `voices` 一起跑，把台詞換回 BreezyVoice（`check` 會抓到）。Colab：`voice-reply` 在本機合成，再 `colab film pipeline/<片名> h3 --yes`；`colab film` 會擋沒給 stage 或含 `voices` 的呼叫，`h3`、`amb`、`edl`、`music`、`cut`、`review` 也要有通過且之後沒改過的 `check` 才放行。
 9. **交付**：寫 `check` 回報的實際引擎與聲音；`TOOL_EVALUATION.md` 的語音列選 `voice-female-route`／`voice-male-route` 與實際引擎那一列，有克隆角色時 `voice-voxcpm2` 也標 `selected`（寫實際走 Breeze Blue 還是 VoxCPM2），`voice-breezyvoice` 標 `not-needed`。照上游走 `h3_ref` 時，台詞記在 `gen-local-ai-film`／`gen-colab-ai-film` 那一列的理由裡：H3 依參考音自念、參考音的來源（Breeze TTS 2 或錄音）、念錯改用的固定音軌與實際引擎（Ming 或 BreezyVoice）；有用到 BreezyVoice 時 `voice-breezyvoice` 標 `selected`，否則 `not-needed`。
 
-Windows runtime 沒裝 `voice-reply` 時，腳本會改用 skill 裡的 `voice_reply.py` 搭配上游的 `C:\AI\Voice` 環境（有 edge-tts；沒有 ElevenLabs 套件，所以女聲也是 Edge-TTS）；這條路還沒在 Windows 實測。
+Windows runtime 沒裝 `voice-reply` 時，腳本會改用 skill 裡的 `voice_reply.py` 搭配上游的 `C:\AI\Voice` 環境（有 edge-tts，沒有 ElevenLabs 與 Breeze Blue 套件：沒有 Breeze key 時旁白路線會停在 ElevenLabs（exit 3），先問使用者，或設 `VOICE_REPLY_ELEVENLABS=skip` 讓整支片從 Edge-TTS 念）；這條路還沒在 Windows 實測。
 
 `check` 會唯讀解析這支片實際的 `make_film.py`，以已知 EDL 函式簽章辨識舊版連續修剪或新版 24fps 對齊；不是憑目前 upstream head 猜版本。未知算法或不同 FPS 直接停止，先核對再擴充。`check.json` 記錄算法、runtime 與設定／音檔雜湊；敏感 stage 重新檢查 `fixed`、必要雜湊與報告格式，舊報告需重跑。秒數是依 H3 規格估算的 `planned-h3-spec`，實際生成後仍須重建 EDL、自審與聽看同步。
 
@@ -1428,7 +1428,7 @@ Mac、一般筆電不跑本機 runtime，有兩條路。
 | :-- | :-- | :-- |
 | 劇本、鏡表 | 上游 `shanshiba-drama` 子技能 | 和原流程相同 |
 | 角色定妝照、首幀 | Agent 內建生圖（`image-generator`） | 原流程的 Qwen 首幀要 NVIDIA；換生圖路線後同一角色的長相要人工把關 |
-| 台詞配音 | `voice-reply`（每個角色先問男聲或女聲）；要克隆的聲音走 Breeze Blue 雲端 | 參考聲音規則同上方〈語音〉 |
+| 台詞配音 | `voice-reply`（每個角色先問男聲或女聲）；要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`） | 參考聲音規則同上方〈語音〉 |
 | 每一鏡影片 | `minimax_h3.py run --shot <鏡頭 JSON>` | 按秒計費；整支片先 `estimate --count` 給使用者看總價。有台詞的鏡頭用參考模式照 `voice-reply` 配音對嘴；首幀模式會讓 H3 自己念台詞，聲音不受男聲／女聲路線控制，只在使用者被告知後同意時才用 |
 | 2K | `minimax_h3.py regen`（768P→2K） | 取代原流程的 NVIDIA 放大 |
 | 音效、拆配樂人聲 | `media_kit.py sfx`、`media_kit.py stems` | 音效庫與原流程同一份 |
@@ -1904,8 +1904,10 @@ def synth(vr: list[str], engine: str, gender: str, opts: dict, text_file: Path, 
     notes = [l.strip() for l in r.stderr.splitlines() if l.strip().startswith(("fallback=", "warn=", "skip="))]
     m = [l for l in r.stdout.splitlines() if "mode=" in l]
     if r.returncode == 3:
-        raise SystemExit("STOP：走到 ElevenLabs，要先問使用者，再用 VOICE_REPLY_ELEVENLABS=browser|api-default|skip "
-                         f"重跑：{r.stderr.strip()[-800:]}")
+        # Exit 3 like voice-reply, so a caller can tell "ask the user" from a real failure.
+        print("STOP：走到 ElevenLabs，要先問使用者，再用 VOICE_REPLY_ELEVENLABS=api-default 或 skip 重跑"
+              f"（browser 每一句都會再停下，只適合單句）：{r.stderr.strip()[-800:]}", file=sys.stderr)
+        raise SystemExit(3)
     if r.returncode != 0 or not m or not raw.is_file():
         raise SystemExit(f"STOP：voice-reply 失敗（exit {r.returncode}）：{(r.stdout + r.stderr).strip()[-800:]}")
     mode = re.search(r"mode=(\S+)", m[-1]).group(1)
@@ -3771,6 +3773,21 @@ class CloneRouteTests(unittest.TestCase):
     def test_breeze_clone_with_another_profile_stops(self):
         with self.assertRaisesRegex(SystemExit, "念的不是 profile P 的聲音"):
             self.synth("Q")
+
+
+class ElevenLabsAskTests(unittest.TestCase):
+    def test_exit_3_stops_the_film_instead_of_moving_on(self):
+        import subprocess as sp
+        with tempfile.TemporaryDirectory() as temporary:
+            text = Path(temporary) / "t.txt"
+            text.write_text("台詞", encoding="utf-8")
+            done = sp.CompletedProcess(["voice-reply"], 3, "", "stop=elevenlabs-ask gender=female\n")
+            err = io.StringIO()
+            with patch.object(film_voice_reply.subprocess, "run", return_value=done), \
+                    contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as stop:
+                film_voice_reply.synth(["voice-reply"], "auto", "female", {}, text, Path(temporary) / "raw.wav")
+            self.assertEqual(stop.exception.code, 3)
+            self.assertIn("走到 ElevenLabs，要先問使用者", err.getvalue())
 
 
 class EngineOrderTests(unittest.TestCase):

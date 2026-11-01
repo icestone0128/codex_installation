@@ -471,7 +471,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
 | `voice-breeze-blue` | Breeze Blue public voice (female 海島晨語, male 海島長街) in the narration route through `voice-reply --use narration`; assess key, hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
-| `voice-elevenlabs-anna` | ElevenLabs in the narration route: female Anna Su; male only after a voice is picked by listening; assess key, quota/credits, cloud text upload, and batch size. |
+| `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
 | `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
@@ -513,7 +513,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: with a Suno account, Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -788,7 +788,7 @@ name: media-asset-kit
 description: "觸發：找音效、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
 metadata:
   short-description: "CC0 音效、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.3.3"
+  version: "0.3.4"
   last-updated: "2026-11-01"
 ---
 
@@ -1098,7 +1098,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 
 歌詞 MV、饒舌對決、片尾曲這類**要有人唱出歌詞**的歌照這份選路。純配樂（沒有人聲）不在這裡：`code-animation-video` 用自己的 `synth_score.py`，`local-ai-short-film` 照上游用 MiniMax Music 3。
 
-## 選哪一條（Arry 2026-10-31 定案；同日改成照上游先走 Kie.ai）
+## 選哪一條（Arry 2026-10-31 定案；同日改成照上游先走 Kie.ai；2026-11-01 確定走 Kie.ai 也要先有 Suno）
 
 | 順序 | 情況 | 用什麼 | 授權 |
 | :-- | :-- | :-- | :-- |
@@ -1109,7 +1109,8 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 
 規則：
 
-- **有沒有 Kie.ai key** 以 `kie_suno.py key-check` 為準（讀 `KIE_API_KEY` 或 `~/.codex/secrets/kie_api_key`）：`KEY_OK` 走 1a。`NO_KEY` 時問使用者是不是付費 Suno 方案：付費走 1b，免費方案或沒有 Suno 走 2 或 3。`KEY_FAIL`（key 失效或點數不足）先告訴使用者，問要補點數還是改走 1b（同樣只限付費方案）。
+- **先問有沒有付費 Suno 方案**：走 Kie.ai 也要使用者先有 Suno（Arry 2026-11-01 決定），而免費方案等於沒有 Suno；沒有付費方案就不跑 `key-check`，直接走 2 或 3。
+- **有沒有 Kie.ai key** 以 `kie_suno.py key-check` 為準（讀 `KIE_API_KEY` 或 `~/.codex/secrets/kie_api_key`）：`KEY_OK` 走 1a。`NO_KEY` 時問使用者是不是付費 Suno 方案：付費走 1b，免費方案或沒有 Suno 走 2 或 3。`KEY_FAIL`（key 失效或點數不足）先告訴使用者，問要補點數還是改走 1b（同樣只限付費方案）。`NET_FAIL`（連不到 Kie.ai）網路恢復後重跑，不改路線；`submit` 逾時可能已經送出並扣點，重送前先到 Kie.ai 確認沒有新任務。
 - 使用者明講「不用 Suno」，等同沒有 Suno，直接走 2 或 3。
 - **Suno 免費方案不能下載**（2026-11-01 實測：能生成，但 Download 跳「Out of Downloads」，下載數 0，要訂 Pro 或買下載包）。所以免費方案等同沒有 Suno（Arry 2026-11-01 決定）；不替使用者訂閱或買下載包。
 - **不要自己從 Suno 換掉**。沒有 Suno 時先問使用者「這首歌會不會用在營利作品」，再照上表選 2 或 3；使用者已經講明用途就不必再問。
@@ -1421,7 +1422,8 @@ estimate and exits 3, and the agent must show it to the user before re-running.
 
 Request shape follows shanshiba-workflow's pipeline/template_battle/kie_suno.py
 (MIT, (c) 2026 mathruffian-dot); rewritten for any single song instead of battle.json.
-Kie.ai is a third-party service in front of Suno, not an official Suno API.
+Kie.ai is a third-party service in front of Suno, not an official Suno API. Use it only when the
+user has Suno (Arry 2026-11-01); see references/song-vocals.md.
 """
 from __future__ import annotations
 
@@ -1505,9 +1507,19 @@ def call(key: str, path: str, body: dict | None = None) -> dict:
         "Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": UA})
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            raw = resp.read().decode("utf-8", "replace")
+        try:
+            return json.loads(raw)
+        except ValueError:
+            raise SystemExit(f"Kie.ai 回應不是 JSON：{raw[:200]}")
     except urllib.error.HTTPError as err:
-        raise SystemExit(f"Kie.ai HTTP {err.code}：{err.read().decode('utf-8', 'replace')[:300]}")
+        detail = err.read().decode("utf-8", "replace")[:300]
+        # 401 / 403: the key is wrong or revoked; 402: out of credits. Both are what key-check calls KEY_FAIL.
+        tag = "KEY_FAIL" if err.code in (401, 402, 403) else "Kie.ai"
+        raise SystemExit(f"{tag} HTTP {err.code}：{detail}")
+    except (urllib.error.URLError, TimeoutError, OSError) as err:
+        reason = getattr(err, "reason", err)
+        raise SystemExit(f"NET_FAIL 連不到 Kie.ai（{reason}）；網路恢復後再跑；submit 逾時可能已經送出，重送前先到 Kie.ai 確認沒有新任務")
 
 
 def cmd_save_key(args: argparse.Namespace) -> int:
@@ -1593,8 +1605,11 @@ def cmd_poll(args: argparse.Namespace) -> int:
             suffix = Path(item["audio_url"].split("?")[0]).suffix or ".mp3"
             dest = task_file.parent / f"{task['input']['title']}_{task_file.stem.removeprefix('kie_task_')}_v{n}{suffix}"
             req = urllib.request.Request(item["audio_url"], headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=300) as resp:
-                dest.write_bytes(resp.read())
+            try:
+                with urllib.request.urlopen(req, timeout=300) as resp:
+                    dest.write_bytes(resp.read())
+            except (urllib.error.URLError, TimeoutError, OSError) as err:
+                raise SystemExit(f"NET_FAIL 下載中斷（{getattr(err, 'reason', err)}）；歌已經生成，網路恢復後重跑 poll 即可，不用重送")
             task["files"].append(dest.name)
             print(f"SAVED {dest}", flush=True)
     task_file.write_text(json.dumps(task, ensure_ascii=False, indent=1), encoding="utf-8")

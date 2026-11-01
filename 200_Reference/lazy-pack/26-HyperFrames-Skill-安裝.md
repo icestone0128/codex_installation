@@ -479,7 +479,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
 | `voice-breeze-blue` | Breeze Blue public voice (female 海島晨語, male 海島長街) in the narration route through `voice-reply --use narration`; assess key, hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
-| `voice-elevenlabs-anna` | ElevenLabs in the narration route: female Anna Su; male only after a voice is picked by listening; assess key, quota/credits, cloud text upload, and batch size. |
+| `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
 | `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
@@ -521,7 +521,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: with a Suno account, Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -10493,18 +10493,12 @@ voice gender. Do not synthesize with an unspecified gender.
 - Video narration: `voice-reply --use narration --voice-gender female|male`; plain replies drop `--use narration`. Engine order for both: `knowledge/聲音生成路由.md`.
 
 ```bash
-voice-reply --voice-gender female "Text here"
-voice-reply --voice-gender male --file script.txt --out narration.mp3
+voice-reply --use narration --voice-gender female "Text here"
+voice-reply --use narration --voice-gender male --file script.txt --out narration.mp3
 ```
 
-Default voices and model:
-
-- ElevenLabs voice: `Anna Su - Casual, Friendly and Bright`
-- ElevenLabs voice ID: `9lHjugDhwqoxA5MhX0az`
-- ElevenLabs model: `eleven_multilingual_v2`
-- Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
-- Edge-TTS male profile: `zh-TW-YunJheNeural`
-- macOS `say` voice: `Meijia`
+Engine order lives only in `knowledge/聲音生成路由.md`; voices and models for
+each engine are set in `voice-reply`. Do not copy them here.
 
 ### Long Scripts
 
@@ -10516,7 +10510,7 @@ then adjust storyboard timing.
 ### Provider Overrides
 
 ```bash
-voice-reply --engine elevenlabs --voice-gender female --file script.txt --out narration.mp3
+voice-reply --engine elevenlabs --voice-gender female --file script.txt --out narration.mp3   # exit 3: ask the user first
 voice-reply --engine edge --voice-gender female --file script.txt --out narration.mp3
 voice-reply --engine edge --voice-gender male --file script.txt --out narration.mp3
 voice-reply --engine say --voice-gender female --file script.txt --out narration.wav
@@ -10532,7 +10526,8 @@ voice-reply --engine say --voice-gender male --file script.txt --out narration.w
 - **Claude adapter:** Use the same wrapper from the shared agent-tools bridge.
 - **AntiGravity adapter:** Use the same wrapper from the shared agent-tools
   bridge.
-- **Privacy:** ElevenLabs and Edge-TTS upload text. For secrets, confidential
+- **Privacy:** Breeze Blue, ElevenLabs and Edge-TTS upload text, and so do Ming or
+  BreezyVoice when `engines.json` points them at Colab or another remote runner. For secrets, confidential
   work, private identifiers, or other sensitive content, start at
   `--engine say` with the narrator's `--voice-gender`.
 - The upstream `npx hyperframes tts` model route is not part of the supported
@@ -10752,8 +10747,8 @@ Then GSAP-flip the wrapper opacity at the cut: `tl.set(cutoutWrap, { opacity: 1 
 When there's no pre-recorded voiceover, generate one and transcribe it back to get word-level timestamps for captions:
 
 ```bash
-voice-reply --voice-gender female --file script.txt --out narration.mp3
-# or: voice-reply --voice-gender male --file script.txt --out narration.mp3
+voice-reply --use narration --voice-gender female --file script.txt --out narration.mp3
+# or: voice-reply --use narration --voice-gender male --file script.txt --out narration.mp3
 python-tools-python \
   "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_preferred.py" \
   narration.mp3 --out narration.srt --raw-json narration.groq.json \
@@ -42499,7 +42494,6 @@ The ElevenLabs key is read from `ELEVENLABS_API_KEY` or
 
 Voices and models for each engine are set in `voice-reply`; do not copy them
 here. Reaching ElevenLabs stops with exit 3 so the user chooses first.
-- macOS `say` voice: `Meijia`
 
 ## Calibrate with a Test Clip
 
@@ -42509,7 +42503,7 @@ duration:
 
 ```bash
 head -n 2 narration.txt > /tmp/narration-test.txt
-voice-reply --voice-gender female \
+voice-reply --use narration --voice-gender female \
   --file /tmp/narration-test.txt --out /tmp/narration-test.mp3
 ffprobe -v error -show_entries format=duration \
   -of default=noprint_wrappers=1:nokey=1 /tmp/narration-test.mp3
