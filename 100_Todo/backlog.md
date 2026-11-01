@@ -56,10 +56,3 @@
 ## 其他選做
 
 其餘沒有立即待辦。`local-ai-short-film` 的遠景小臉精修（上游 `tools/face_refine.py`）Arry 決定這台不下載模型，等真的要用時再評估（2026-10-25）。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
-
-## 資料層重整後續（2026-10-31）
-
-10-31 下午已在 Mac 完成：還原 `cross-device-sync`／`project-init-sync` master、LazyPack 09／10／16 與 knowledge 公開內嵌（新檔 `context-management-evidence.md`、`個人資產索引.md` 不進公開版）、懶人包與助手鏡像、駕駛艙去重、README 改 Private、`check_context_budget.py` 0 警告；傍晚完成 14 個專案 AGENTS 去重（備份 `codex_symlink/backups/project-agents-dedupe-20261031-155230/`）、開工重測（必讀文件 39,035 → 約 18,900 token）與全新 Agent 開工驗收。剩下：
-
-- [ ] `sensebar_ai_agent_subtitles` 的 AGENTS.md 去重後仍 3067／3000 token，剩下都是專案流程；不為數字刪，之後若要拆可把〈工作流程與工具〉移到該專案 `README.md`。
-
