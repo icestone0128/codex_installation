@@ -6501,6 +6501,9 @@ def main() -> int:
             r = subprocess.run(cmd, text=True, capture_output=True)
             mode = next((ln for ln in r.stdout.splitlines() if "mode=" in ln), "").strip()
             fallbacks = [ln.strip() for ln in r.stderr.splitlines() if ln.startswith(("fallback=", "skip=", "warn="))]
+            if r.returncode == 3:
+                sys.exit(f"STOP: line {n} reached ElevenLabs, which needs the user's choice; ask, then rerun with "
+                         f"VOICE_REPLY_ELEVENLABS=browser|api-default|skip: {r.stderr.strip()[-400:]}")
             if r.returncode or not take.exists():
                 sys.exit(f"STOP: voice-reply failed on line {n}: {(r.stderr or r.stdout).strip()[-400:]}")
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(take), "-ar", "24000", "-ac", "1",

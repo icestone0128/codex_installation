@@ -50,7 +50,8 @@
 
 - [ ] 另開新對話獨立驗收 11-01 聲音路由重整：`voice-reply` 0.4.0（`--use`、`--clone-engine`、GPU 引擎）、`film_voice_reply.py`、`narrate_lines.py`、`聲音生成路由.md` 與各影片 skill 的旁白說明；只看成品，不帶這次的過程。
 - [ ] Kie.ai：Arry 建立 key 後跑 `kie_suno.py save-key --from-clipboard` → `key-check` → 一首 `submit`（先報點數）→ `poll`，確認下載與歌詞一致；目前送件與下載未實測。
-- [ ] ElevenLabs 付費才通：男聲 11-01 Arry 選定聲音庫的 Juin - Taiwanese Male Adult（`7Sk22fdUzAroSHJkVoXB`），已寫進 `engines.json`；女聲 Anna Su 同樣是聲音庫聲音。免費方案 API 一律回 `402 paid_plan_required`（實測），旁白會跳到 Edge。Arry 儲值 US$5 或升級 Creator 後，跑 `voice-reply --use narration --engine elevenlabs --voice-gender male --no-fallback --out <檔> "<句子>"` 實測。免費可用的 Default 聲音 2026-12-31 停用，不再考慮。
+- [ ] Suno 網頁代操作（11-01 Claude in Chrome 試跑）：Advanced 模式填歌詞、曲風、歌名可行（頁面有兩個歌名欄位，要點畫面上那格），v6-mini 一次出 2 首完整版＋2 首 V8 預覽（要升級才能聽完整），約 1 分鐘完成。**免費方案下載數 0**：Download 跳「Out of Downloads」，要 Pro（US$10／月）或買下載包。待 Arry 決定：付費、改用 Kie.ai，或把「免費方案不能下載」寫進 `song-vocals.md`〈1b〉讓沒付費時改走 YuE2／ACE-Step。
+- [ ] ElevenLabs `api-default` 備用：要用時先讓 Arry 試聽選 Default 女聲／男聲，寫進 `engines.json` 的 `elevenlabs_default_voice_ids`（Default 聲音 2026-12-31 停用）。瀏覽器路線已實測可用（男 Juin `7Sk22fdUzAroSHJkVoXB`）。
 - [ ] Ming／BreezyVoice runner 只用假指令測過；有 GPU 電腦或 Colab 時實測 `engines.json` 的 `command` 與 `narration_refs`。
 
 ## 其他選做

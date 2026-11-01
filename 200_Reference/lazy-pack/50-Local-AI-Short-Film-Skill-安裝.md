@@ -1015,6 +1015,57 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 `scripts/` 由本 skill 作者撰寫。說明文字的出處是 YouTube 頻道「山獅霸的多重宇宙」，GitHub 帳號 mathruffian-dot（<https://github.com/mathruffian-dot>），取自它的 shanshiba-workflow 四個 repo（三個本機版與 Colab 版）的文件。那些文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，授權連結 <https://creativecommons.org/licenses/by-nc/4.0/>）。本 skill 已改寫、重組，並加上三 Agent adapter、硬體判斷與 Colab 關卡，因此同樣只限非商業使用。上游程式碼為 MIT；Colab CLI 是 Google 的 Apache-2.0 套件；模型與第三方工具各有授權，整理在 [references/licenses-and-limits.md](references/licenses-and-limits.md)。
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SKILL_MD_0E95F5A366
 
+# local-ai-short-film/.pytest_cache/.gitignore
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/.gitignore")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/.gitignore" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_GITIGNORE_19317C4849'
+# Created by pytest automatically.
+*
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_GITIGNORE_19317C4849
+
+# local-ai-short-film/.pytest_cache/CACHEDIR.TAG
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/CACHEDIR.TAG")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/CACHEDIR.TAG" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_CACHEDIR_TAG_66472A69A9'
+Signature: 8a477f597d28d172789f06886806bc55
+# This file is a cache directory tag created by pytest.
+# For information about cache directory tags, see:
+#	https://bford.info/cachedir/spec.html
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_CACHEDIR_TAG_66472A69A9
+
+# local-ai-short-film/.pytest_cache/README.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/README.md")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/README.md" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_README_MD_CED2D369A1'
+# pytest cache directory #
+
+This directory contains data from the pytest's cache plugin,
+which provides the `--lf` and `--ff` options, as well as the `cache` fixture.
+
+**Do not** commit this to version control.
+
+See [the docs](https://docs.pytest.org/en/stable/how-to/cache.html) for more information.
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_README_MD_CED2D369A1
+
+# local-ai-short-film/.pytest_cache/v/cache/nodeids
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/v/cache/nodeids")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/v/cache/nodeids" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_V_CACHE_NODEIDS_24DB748CAA'
+[
+  "tests/test_timing_and_guard.py::CloneRouteTests::test_ordinary_clone_still_uses_breeze_when_all_off",
+  "tests/test_timing_and_guard.py::CloneRouteTests::test_secret_clone_needs_local_consent",
+  "tests/test_timing_and_guard.py::CloneRouteTests::test_secret_clone_stops_when_ming_breezyvoice_voxcpm2_are_off",
+  "tests/test_timing_and_guard.py::CloneRouteTests::test_secret_clone_takes_ming_then_breezyvoice_then_voxcpm2",
+  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_battle_folder_is_refused",
+  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_colab_env_drops_key_and_extra_accounts",
+  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_continuous_and_frame24_have_distinct_trim_results",
+  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_film_env_refuses_secret_names",
+  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_film_options_cannot_hide_protected_stages",
+  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_invalid_trim_and_unknown_algorithm_stop",
+  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_old_report_and_default_mode_cannot_bypass_stage_guard",
+  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_per_line_voice_override_and_voices_stage_stop",
+  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_runtime_signature_is_read_without_execution",
+  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_stale_report_and_mutated_audio_are_rejected",
+  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_unknown_runtime_is_not_predicted"
+]
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_V_CACHE_NODEIDS_24DB748CAA
+
 # local-ai-short-film/agents/openai.yaml
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/agents/openai.yaml" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_AGENTS_OPENAI_YAML_DEB9755D27'
@@ -1809,7 +1860,9 @@ def engine_ready(engine: str, genders: list[str]) -> bool:
         return gpu_on(engine)
     if engine == "breeze":
         return breeze_key_present()
-    if engine == "elevenlabs":
+    if engine == "elevenlabs":   # the user said skip: voice-reply would only pass it on to the next engine
+        if os.environ.get("VOICE_REPLY_ELEVENLABS", "").strip() == "skip":
+            return False
         return all(g == "female" for g in genders) or eleven_male_picked()
     return engine != "drama3"
 
@@ -1848,6 +1901,9 @@ def synth(vr: list[str], engine: str, gender: str, opts: dict, text_file: Path, 
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     notes = [l.strip() for l in r.stderr.splitlines() if l.strip().startswith(("fallback=", "warn=", "skip="))]
     m = [l for l in r.stdout.splitlines() if "mode=" in l]
+    if r.returncode == 3:
+        raise SystemExit("STOP：走到 ElevenLabs，要先問使用者，再用 VOICE_REPLY_ELEVENLABS=browser|api-default|skip "
+                         f"重跑：{r.stderr.strip()[-800:]}")
     if r.returncode != 0 or not m or not raw.is_file():
         raise SystemExit(f"STOP：voice-reply 失敗（exit {r.returncode}）：{(r.stdout + r.stderr).strip()[-800:]}")
     mode = re.search(r"mode=(\S+)", m[-1]).group(1)

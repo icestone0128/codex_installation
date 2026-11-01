@@ -317,7 +317,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.1"
+  version: "0.4.2"
   last-updated: "2026-11-01"
 ---
 
@@ -340,9 +340,8 @@ Supported routes (2026-11-01, Arry; full table in `knowledge/聲音生成路由.
   1. Ming 3.0 and 2. BreezyVoice — GPU engines, run only where `engines.json`
      switches them on (see GPU Engines below); a machine without a capable GPU,
      such as an 8 GB MacBook Air, leaves them off and they are skipped;
-  3. Breeze Blue public voice of the gender; 4. ElevenLabs (female Anna Su; male
-  only after the user picks a voice by listening); 5. Edge-TTS; 6. Apple neural
-  voice; 7. `say` (female) or stop (male).
+  3. Breeze Blue public voice of the gender; 4. ElevenLabs — see ElevenLabs Step
+  below; 5. Edge-TTS; 6. Apple neural voice; 7. `say` (female) or stop (male).
 - Cloned voice (`--breeze-profile <name>`): Ming clone → BreezyVoice clone (GPU
   machines only, and only with `"local_clone_consent": true` in the profile) →
   Breeze Blue cloud clone → local VoxCPM2 clone → stop. It never falls back to a
@@ -373,6 +372,33 @@ Breeze Blue's free plan grants credits only when the user claims them by hand
 each day. When the balance is empty the narration and clone routes simply move
 to the next engine; do not automate the daily claim.
 
+## ElevenLabs Step (ask first)
+
+The free plan cannot use library voices (female Anna Su, the male voice the user
+picked by listening) through the API, so whenever a route reaches ElevenLabs —
+narration after Breeze Blue fails, or `--engine elevenlabs` — `voice-reply` stops
+with exit 3 and `stop=elevenlabs-ask`. Ask the user, then rerun with
+`--elevenlabs <mode>` (or `VOICE_REPLY_ELEVENLABS=<mode>` for batch scripts):
+
+- `browser`: exit 3 again with `stop=elevenlabs-browser ... url=... out=...`. The
+  Agent opens that voice-library URL in the user's signed-in browser, clicks Use
+  voice, pastes the text into Text to Speech, generates, and saves the take the
+  user picks to `out`. It does not sign in, solve captchas, or change plans; stop
+  and hand those to the user. Adapters: Claude uses Claude in Chrome (the
+  built-in browser pane has no ElevenLabs sign-in); Codex uses its browser tool
+  (Chrome DevTools MCP or Playwright) with the signed-in profile; AntiGravity uses
+  its built-in browser agent after the user signs in there. Fallback: the user
+  generates on the website and hands back the MP3. Verify the MP3 with ffprobe.
+- `api-default`: the API with the Default voice of the gender in
+  `engines.json` `elevenlabs_default_voice_ids` (picked by listening; a missing one
+  stops with `stop=elevenlabs-default-not-picked`). Default voices end on
+  2026-12-31; after that the API fails and the route moves on.
+- `skip`: go straight to the next engine (Edge-TTS).
+
+Both `narrate_lines.py` and `film_voice_reply.py` stop on exit 3 and print the
+same question; rerun them with `VOICE_REPLY_ELEVENLABS=...`. `browser` makes one
+take at a time, so a whole cast in browser mode means one website take per line.
+
 ## GPU Engines (Ming 3.0, BreezyVoice)
 
 Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
@@ -385,7 +411,8 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
   "voxcpm2": {"enabled": true},
   "narration_refs": {"female": {"ref_audio": "<consented wav>", "ref_text": "<its exact transcript>"},
                      "male": {"ref_audio": "<consented wav>", "ref_text": "<its exact transcript>"}},
-  "elevenlabs_male_voice_id": "<picked by listening>"
+  "elevenlabs_male_voice_id": "<picked by listening>",
+  "elevenlabs_default_voice_ids": {"female": "<Default voice picked by listening>", "male": "<Default voice picked by listening>"}
 }
 ```
 
@@ -538,9 +565,9 @@ Common options:
 ```bash
 voice-reply --voice-gender female "女聲文字"
 voice-reply --voice-gender male --file script.txt
-voice-reply --engine elevenlabs --voice-gender female "Anna Su 女聲測試"
-voice-reply --engine elevenlabs --voice-gender female --no-fallback "只用 Anna Su，失敗就報錯"
-voice-reply --engine elevenlabs --voice-gender female --eleven-voice-id 9lHjugDhwqoxA5MhX0az "指定 Anna Su 聲音"
+voice-reply --engine elevenlabs --voice-gender female "Anna Su 女聲測試"   # exit 3：先問使用者
+voice-reply --engine elevenlabs --elevenlabs browser --voice-gender female --out line.mp3 "Anna Su 女聲測試"
+voice-reply --use narration --elevenlabs skip --voice-gender male "不用 ElevenLabs，直接往下"
 voice-reply --engine breeze --voice-gender male "Breeze Blue 男聲測試"
 voice-reply --engine breeze --voice-gender female --breeze-voice-id voc_... "指定 Breeze Blue 公開聲音"
 voice-reply --list-breeze-voices --voice-gender female
@@ -673,8 +700,9 @@ voice-reply --voice-gender female --dry-run "女聲路由測試"
 voice-reply --voice-gender male --dry-run "男聲路由測試"
 VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
   voice-reply --voice-gender female --dry-run --out /tmp/edge-fallback.mp3 "女聲 Edge 備援測試"
-VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
-  voice-reply --engine elevenlabs --voice-gender female --no-fallback --dry-run "只用 ElevenLabs 測試"  # 預期 stop=no-fallback reason=elevenlabs-key-missing、exit 1
+voice-reply --engine elevenlabs --voice-gender female --dry-run "ElevenLabs 詢問測試"  # 預期 stop=elevenlabs-ask、exit 3
+VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key VOICE_REPLY_ELEVENLABS=api-default \
+  voice-reply --engine elevenlabs --voice-gender female --no-fallback --dry-run "只用 ElevenLabs 測試"  # 沒選 Default 聲音時 exit 3；選了則 stop=no-fallback reason=elevenlabs-key-missing、exit 1
 BREEZE_API_KEY=brz_dry VOICE_REPLY_BREEZE_MALE_VOICE_ID=voc_dry \
   voice-reply --engine breeze --voice-gender male --dry-run "Breeze Blue 路由測試"
 FISH_API_KEY=fish_dry_key_for_routing VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID=dry \
@@ -1872,7 +1900,8 @@ cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py" <<'AGENT_LAZYPAC
 Narration (--use narration; 2026-11-01):
 1. Ming 3.0, 2. BreezyVoice: GPU engines, only on machines that switch them on in
    engines.json (an 8 GB Mac leaves them off); they speak with a reference voice per gender.
-3. Breeze Blue public voice of the gender, 4. ElevenLabs (male needs a picked voice),
+3. Breeze Blue public voice of the gender, 4. ElevenLabs: stops with exit 3 so the user picks
+   the website (library voice), the API with a Default voice, or skip (--elevenlabs),
 5. Edge-TTS, 6. Apple neural voice, 7. say (female) or stop (male).
 
 Cloned voice (--breeze-profile): Ming clone -> BreezyVoice clone -> Breeze Blue clone ->
@@ -1968,6 +1997,11 @@ DRAMA3_LOCAL_DEFAULT_URL = "http://127.0.0.1:8091"
 GPU_ENGINES = ("ming", "breezyvoice")
 NARRATION_ORDER = ("ming", "breezyvoice", "breeze", "elevenlabs")
 ELEVENLABS_MALE_VOICE_ENV = "VOICE_REPLY_ELEVENLABS_MALE_VOICE_ID"
+# The free plan cannot use library voices (Anna Su, the picked male voice) through the API, so
+# reaching ElevenLabs stops and the user picks: the website in their signed-in browser, the API
+# with a Default voice (Default voices end 2026-12-31), or skip to the next engine.
+ELEVENLABS_MODES = ("ask", "browser", "api-default", "skip")
+ELEVENLABS_ASK_EXIT = 3
 DRAMA3_MARKUP = re.compile(r"\[[^\]\n]*\]|<\|[^|>]*\|>|</?[A-Za-z][A-Za-z-]*>")
 
 
@@ -2067,6 +2101,16 @@ def parse_args() -> argparse.Namespace:
         help=(
             "reply (default) keeps the reply route; narration tries Ming 3.0 -> BreezyVoice -> "
             "Breeze Blue -> ElevenLabs before Edge and the Apple voices."
+        ),
+    )
+    parser.add_argument(
+        "--elevenlabs",
+        default=os.environ.get("VOICE_REPLY_ELEVENLABS") or "ask",
+        help=(
+            "How ElevenLabs is used when the route reaches it: ask (default: stop with exit 3 so "
+            "the Agent asks the user), browser (stop with what to make on the ElevenLabs website), "
+            "api-default (API with the Default voice in engines.json) or skip (next engine). "
+            "Env: VOICE_REPLY_ELEVENLABS."
         ),
     )
     parser.add_argument(
@@ -2334,22 +2378,46 @@ def gpu_engine_file(
             target.unlink(missing_ok=True)
 
 
-def elevenlabs_narration_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
+def elevenlabs_library_voice(args: argparse.Namespace) -> str:
+    """Anna Su for female; the male voice Arry picked by listening (engines.json) for male."""
     if args.voice_gender == "male":
-        voice_id = os.environ.get(ELEVENLABS_MALE_VOICE_ENV, "").strip() or str(
+        return os.environ.get(ELEVENLABS_MALE_VOICE_ENV, "").strip() or str(
             load_engines_config().get("elevenlabs_male_voice_id") or "").strip()
+    return args.eleven_voice_id
+
+
+def elevenlabs_step(text: str, args: argparse.Namespace) -> tuple[str, str]:
+    """('ok' | 'next' | 'ask', message) for the ElevenLabs step of a route; 'ask' stops with exit 3."""
+    gender = args.voice_gender
+    if args.elevenlabs == "skip":
+        return "next", "elevenlabs-skipped:user"
+    if args.elevenlabs == "api-default":
+        voice_id = str((load_engines_config().get("elevenlabs_default_voice_ids") or {}).get(gender) or "").strip()
         if not voice_id:
-            return False, "elevenlabs-male-voice-not-picked"
+            return "ask", (f"stop=elevenlabs-default-not-picked gender={gender} -> let the user pick a Default "
+                           "voice by listening, write it to engines.json elevenlabs_default_voice_ids, then rerun")
         args.eleven_voice_id = voice_id
-    return elevenlabs_file(text, args)
+        ok, msg = elevenlabs_file(text, args)
+        return ("ok" if ok else "next"), msg
+    voice_id = elevenlabs_library_voice(args)
+    if not voice_id:
+        return "ask", (f"stop=elevenlabs-voice-not-picked gender={gender} -> let the user pick the voice by "
+                       "listening and write it to engines.json elevenlabs_male_voice_id, then rerun")
+    if args.elevenlabs == "browser":
+        out = Path(args.out).expanduser() if args.out else "<pick a path>"
+        return "ask", (f"stop=elevenlabs-browser gender={gender} voice_id={voice_id} "
+                       f"url=https://elevenlabs.io/app/voice-library?voiceId={voice_id} out={out} -> in the "
+                       "user's signed-in browser: Use voice, paste the text into Text to Speech, generate, "
+                       "and save the chosen take to out")
+    return "ask", (f"stop=elevenlabs-ask gender={gender} -> ask the user, then rerun with "
+                   "--elevenlabs browser (ElevenLabs website, library voice), api-default (API, Default voice, "
+                   "ends 2026-12-31) or skip (next engine)")
 
 
 def narration_engine(name: str, text: str, args: argparse.Namespace) -> tuple[bool, str]:
     if name in GPU_ENGINES:
         return gpu_engine_file(name, text, args, *narration_refs(args))
-    if name == "breeze":
-        return breeze_file(text, args)
-    return elevenlabs_narration_file(text, args)
+    return breeze_file(text, args)
 
 
 def named_clone_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
@@ -3197,6 +3265,10 @@ async def run() -> int:
               "machine (--engine say, local Drama 3) uses Ming -> BreezyVoice -> VoxCPM2 only.", file=sys.stderr)
         return 2
 
+    if args.elevenlabs not in ELEVENLABS_MODES:
+        print(f"--elevenlabs must be one of {', '.join(ELEVENLABS_MODES)}.", file=sys.stderr)
+        return 2
+
     if args.engine != "say" and not args.voice_gender:
         print(
             "Voice gender required. Ask the user to choose female or male, "
@@ -3230,7 +3302,14 @@ async def run() -> int:
         args.engine in GPU_ENGINES or (args.use == "narration" and args.engine in narration_start)
     ):
         for name in NARRATION_ORDER[narration_start[args.engine]:]:
-            ok, msg = narration_engine(name, text, args)
+            if name == "elevenlabs":
+                state, msg = elevenlabs_step(text, args)
+                ok = state == "ok"
+                if state == "ask":
+                    print(msg, file=sys.stderr)
+                    return ELEVENLABS_ASK_EXIT
+            else:
+                ok, msg = narration_engine(name, text, args)
             if ok:
                 print(msg)
                 return 0
@@ -3240,22 +3319,17 @@ async def run() -> int:
         args.engine = "edge"
 
     # Replies start at Edge; ElevenLabs only when asked for with --engine elevenlabs.
-    should_try_elevenlabs = (
-        args.voice_gender == "female"
-        and args.engine == "elevenlabs"
-    )
-    if should_try_elevenlabs:
-        ok, msg = elevenlabs_file(text, args)
-        if ok:
+    if args.engine == "elevenlabs":
+        state, msg = elevenlabs_step(text, args)
+        if state == "ok":
             print(msg)
             return 0
+        if state == "ask":
+            print(msg, file=sys.stderr)
+            return ELEVENLABS_ASK_EXIT
         if args.no_fallback:
             return stop_without_fallback(msg)
         print(f"fallback=edge reason={msg}", file=sys.stderr)
-    elif args.voice_gender == "male" and args.engine == "elevenlabs":
-        if args.no_fallback and args.engine == "elevenlabs":
-            return stop_without_fallback("elevenlabs-skipped:male-voice-route")
-        print("skip=elevenlabs reason=male-voice-route", file=sys.stderr)
 
     # Clone route: Ming -> BreezyVoice (GPU machines) -> Breeze Blue clone -> VoxCPM2 -> stop.
     if args.breeze_profile and args.clone_start in GPU_ENGINES:
@@ -3594,6 +3668,14 @@ class NoFallbackTests(unittest.TestCase):
         self.env = mock.patch.dict(os.environ, {"ELEVENLABS_API_KEY": FAKE_KEY})
         self.env.start()
         self.addCleanup(self.env.stop)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.config = Path(self.tmp.name) / "engines.json"
+        self.config.write_text(json_dump({"elevenlabs_default_voice_ids": {"female": "def_f", "male": "def_m"}}),
+                               encoding="utf-8")
+        patcher = mock.patch.object(vr, "engines_config_path", return_value=self.config)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_female_reply_starts_at_edge(self) -> None:
         edge = mock.AsyncMock(return_value=(True, "mode=edge-stream voice=zh-TW-HsiaoChenNeural"))
@@ -3608,7 +3690,8 @@ class NoFallbackTests(unittest.TestCase):
         exc = FakeApiError(status_code=402, headers=HEADERS, body=BODY_402)
         edge = mock.AsyncMock(return_value=(True, "mode=edge-stream voice=zh-TW-HsiaoChenNeural"))
         with mock.patch.dict(sys.modules, fake_sdk(exc)), mock.patch.object(vr, "edge_stream", edge):
-            code, out, err = run_cli("--engine", "elevenlabs", "--voice-gender", "female", "測試")
+            code, out, err = run_cli("--engine", "elevenlabs", "--elevenlabs", "api-default",
+                                     "--voice-gender", "female", "測試")
         self.assertEqual(code, 0)
         self.assertIn("fallback=edge reason=elevenlabs-failed:402:paid_plan_required:", err)
         self.assertIn("mode=edge-stream", out)
@@ -3619,17 +3702,41 @@ class NoFallbackTests(unittest.TestCase):
                 mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")), \
                 mock.patch.object(vr, "edge_file", must_not_run_async("edge_file")), \
                 mock.patch.object(vr, "macos_local", must_not_run("macos_local")):
-            code, out, err = run_cli("--engine", "elevenlabs", "--voice-gender", "female", "--no-fallback", "測試")
+            code, out, err = run_cli("--engine", "elevenlabs", "--elevenlabs", "api-default",
+                                     "--voice-gender", "female", "--no-fallback", "測試")
         self.assertEqual(code, 1)
         self.assertIn("stop=no-fallback reason=elevenlabs-failed:402:paid_plan_required:", err)
         self.assertNotIn("fallback=", err)
         self.assertEqual(out, "")
 
-    def test_male_elevenlabs_no_fallback_stops(self) -> None:
-        with mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")):
-            code, _, err = run_cli("--engine", "elevenlabs", "--voice-gender", "male", "--no-fallback", "測試")
-        self.assertEqual(code, 1)
-        self.assertIn("stop=no-fallback reason=elevenlabs-skipped:male-voice-route", err)
+    def test_elevenlabs_request_asks_first(self) -> None:
+        for gender in ("female", "male"):
+            with self.subTest(gender=gender), \
+                    mock.patch.object(vr, "elevenlabs_file", must_not_run("elevenlabs_file")), \
+                    mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")), \
+                    mock.patch.object(vr, "elevenlabs_library_voice", mock.Mock(return_value="lib_voice")):
+                code, out, err = run_cli("--engine", "elevenlabs", "--voice-gender", gender, "測試")
+            self.assertEqual(code, vr.ELEVENLABS_ASK_EXIT)
+            self.assertIn(f"stop=elevenlabs-ask gender={gender}", err)
+            self.assertEqual(out, "")
+
+    def test_api_default_uses_the_default_voice_of_the_gender(self) -> None:
+        captured = {}
+
+        def fake_file(text, args):
+            captured["voice"] = args.eleven_voice_id
+            return True, "mode=elevenlabs-file voice_id=def_m"
+
+        with mock.patch.object(vr, "elevenlabs_file", fake_file):
+            code, out, _ = run_cli("--engine", "elevenlabs", "--elevenlabs", "api-default", "--voice-gender", "male", "測試")
+        self.assertEqual(code, 0)
+        self.assertEqual(captured["voice"], "def_m")
+        self.assertIn("mode=elevenlabs-file", out)
+
+    def test_unknown_elevenlabs_mode_is_a_usage_error(self) -> None:
+        code, _, err = run_cli("--elevenlabs", "maybe", "--voice-gender", "female", "測試")
+        self.assertEqual(code, 2)
+        self.assertIn("--elevenlabs must be one of", err)
 
     def test_edge_no_fallback_retries_file_then_stops(self) -> None:
         stream = mock.AsyncMock(return_value=(False, "edge-stream-failed:X"))
@@ -3664,7 +3771,8 @@ class NoFallbackTests(unittest.TestCase):
         """Real process, real argparse: a missing key stops with exit 1 and nothing else runs."""
         with tempfile.TemporaryDirectory() as tmp:
             env = {k: v for k, v in os.environ.items() if not k.startswith("VOICE_REPLY_")}
-            env.update(ELEVENLABS_API_KEY="", VOICE_REPLY_ELEVENLABS_KEY_FILE=str(Path(tmp) / "missing"))
+            env.update(ELEVENLABS_API_KEY="", VOICE_REPLY_ELEVENLABS_KEY_FILE=str(Path(tmp) / "missing"),
+                       VOICE_REPLY_ENGINES_CONFIG=str(self.config), VOICE_REPLY_ELEVENLABS="api-default")
             result = subprocess.run(
                 [sys.executable, str(SCRIPT), "--engine", "elevenlabs", "--voice-gender", "female", "--no-fallback", "--dry-run", "測試"],
                 capture_output=True, text=True, encoding="utf-8", env=env, check=False,
@@ -3696,15 +3804,53 @@ class NarrationAndCloneRouteTests(unittest.TestCase):
         self.assertIn("fallback=next reason=breezyvoice-off:engines.json", err)
         self.assertIn("mode=breeze-file", out)
 
-    def test_narration_male_elevenlabs_needs_picked_voice_then_edge(self) -> None:
-        edge = mock.AsyncMock(return_value=(True, "mode=edge-stream voice=zh-TW-YunJheNeural"))
-        with mock.patch.object(vr, "breeze_file", mock.Mock(return_value=(False, "breeze-key-missing"))), \
+    def narrate(self, *extra: str, gender: str = "female"):
+        """Narration where Breeze Blue fails, so the route reaches ElevenLabs."""
+        edge = mock.AsyncMock(return_value=(True, "mode=edge-stream voice=zh-TW-HsiaoChenNeural"))
+        with mock.patch.object(vr, "breeze_file", mock.Mock(return_value=(False, "breeze-credits-empty"))), \
                 mock.patch.object(vr, "elevenlabs_file", must_not_run("elevenlabs_file")), \
                 mock.patch.object(vr, "edge_stream", edge):
-            code, out, err = run_cli("--use", "narration", "--voice-gender", "male", "測試")
+            return run_cli("--use", "narration", "--voice-gender", gender, *extra, "測試")
+
+    def test_narration_reaching_elevenlabs_asks_and_stops(self) -> None:
+        code, out, err = self.narrate()
+        self.assertEqual(code, vr.ELEVENLABS_ASK_EXIT)
+        self.assertIn("fallback=next reason=breeze-credits-empty", err)
+        self.assertIn("stop=elevenlabs-ask gender=female", err)
+        self.assertIn("--elevenlabs browser", err)
+        self.assertNotIn("mode=", out)
+
+    def test_narration_skip_goes_to_edge(self) -> None:
+        code, out, err = self.narrate("--elevenlabs", "skip")
         self.assertEqual(code, 0)
-        self.assertIn("fallback=next reason=elevenlabs-male-voice-not-picked", err)
+        self.assertIn("fallback=next reason=elevenlabs-skipped:user", err)
         self.assertIn("mode=edge-stream", out)
+
+    def test_narration_browser_hands_the_line_to_the_agent(self) -> None:
+        self.config.write_text(json_dump({"elevenlabs_male_voice_id": "juin_id"}), encoding="utf-8")
+        out_path = Path(self.tmp.name) / "line.mp3"
+        code, _, err = self.narrate("--elevenlabs", "browser", "--out", str(out_path), gender="male")
+        self.assertEqual(code, vr.ELEVENLABS_ASK_EXIT)
+        self.assertIn("stop=elevenlabs-browser gender=male voice_id=juin_id", err)
+        self.assertIn("voice-library?voiceId=juin_id", err)
+        self.assertIn(f"out={out_path}", err)
+
+    def test_narration_male_without_picked_voice_asks_to_pick(self) -> None:
+        code, _, err = self.narrate("--elevenlabs", "browser", gender="male")
+        self.assertEqual(code, vr.ELEVENLABS_ASK_EXIT)
+        self.assertIn("stop=elevenlabs-voice-not-picked gender=male", err)
+
+    def test_narration_api_default_without_default_voice_asks_to_pick(self) -> None:
+        code, _, err = self.narrate("--elevenlabs", "api-default")
+        self.assertEqual(code, vr.ELEVENLABS_ASK_EXIT)
+        self.assertIn("stop=elevenlabs-default-not-picked gender=female", err)
+
+    def test_elevenlabs_mode_from_environment(self) -> None:
+        args = None
+        with mock.patch.object(sys, "argv", ["voice_reply.py", "--voice-gender", "female", "x"]), \
+                mock.patch.dict(os.environ, {"VOICE_REPLY_ELEVENLABS": "skip"}):
+            args = vr.parse_args()
+        self.assertEqual(args.elevenlabs, "skip")
 
     def test_reply_route_never_reaches_gpu_or_breeze(self) -> None:
         edge = mock.AsyncMock(return_value=(True, "mode=edge-stream voice=zh-TW-YunJheNeural"))
