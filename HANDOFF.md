@@ -17,6 +17,7 @@
 - 聲音路由後續（Kie key 實測、要用 API Default 聲音時先試聽選定、GPU runner 實測）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - Colab 測試短片與審核橋接假資料測試（只用每月免費單元）：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 上游比對提案與低度項目（shanshiba 新 commit `2b7704b` 待週一排程比對）：`100_Todo/backlog.md`〈上游比對提案〉〈其他選做〉。
+- 每週復盤（vault 重整 → 協作週報）11-01 週日尚未跑；下次開工先問 Arry 要不要補。
 
 ## Blockers
 
@@ -24,4 +25,4 @@ Colab 測試等每月免費單元；Firebase 操作前仍先核對目標專案�
 
 ## Last verified
 
-2026-11-01 11:3x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；收工：掃描器回歸 411／411、voice-reply 35／35、短劇 15／15；skills 內嵌 52 identical、knowledge 12 identical、0 version pin；懶人包與助手鏡像 `diff -qr` 一致；ElevenLabs 網頁合成與 Suno 網頁生成實測（Suno 免費方案不能下載）。
+2026-11-01 13:1x CST，Claude（Arry 在場），device=Arrys-MacBook-Air.local；收工：拿掉檔案大小預算（檢查 0 警告、測試 6／6）；description 上限 100、MCP 門檻 12；聲音路由三輪獨立驗收高中低全修（voice-reply 43、短劇 20、code-animation 2、影片處理 25 全過；最後一批只跑單元測試）；skills 內嵌 52 identical、knowledge 12 identical、0 version pin；懶人包與助手鏡像 `diff -qr` 一致。
