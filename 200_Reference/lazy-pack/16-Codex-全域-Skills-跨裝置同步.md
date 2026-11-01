@@ -1886,11 +1886,8 @@ This reference adapts AI agent global-setting guides into the `cross-device-sync
 - Spoken script should be 100-250 Chinese characters when possible.
 - Prefer conclusion and next action; keep details in text.
 - Ask for female or male before TTS unless the request already specifies it; do not synthesize while gender is unknown.
-- Female route: ElevenLabs Anna Su, then Edge-TTS HsiaoChen, then the Apple neural voice Shufen, then macOS `say` (Meijia).
-- Male route: skip ElevenLabs, then Edge-TTS YunJhe, then the Apple neural voice Chenghan, then stop with an error; the male route never falls back to `say`.
+- Engine order for replies, narration and clones: see `knowledge/聲音生成路由.md` (the only master); every TTS call goes through `voice-reply`.
 - Confidential text: `voice-reply --engine say --voice-gender female|male` (on-device voices of that gender only).
-- Traditional Chinese female profile: `zh-TW-HsiaoChenNeural`.
-- Traditional Chinese male profile: `zh-TW-YunJheNeural`.
 - Edge-TTS is a cloud TTS service. Do not use it for sensitive text unless the user accepts that boundary.
 - Do not substitute voice cloning. Authorized voice cloning runs only on explicit request through `voice-reply --breeze-profile` (clone order in `knowledge/聲音生成路由.md`); confidential text adds `--engine say`, which skips the Breeze Blue cloud clone. `voxcpm2-voice-cloner` is used directly only to set up the runtime and create or record a profile.
 

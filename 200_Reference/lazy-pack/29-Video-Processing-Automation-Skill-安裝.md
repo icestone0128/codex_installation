@@ -943,10 +943,10 @@ draft and final folders and document the route before writing files.
 - Do not upload audio/video to cloud STT services unless the user has accepted
   that route or the user/project already documents Groq-first. If no decision
   exists, confirm once before the first upload.
-- The standing female route may attempt Anna Su when the local key is usable.
-  Reconfirm before an unexpectedly large paid batch; male narration must never
-  call ElevenLabs. Pexels API is free but still requires a key and source
-  tracking.
+- Narration goes through `voice-reply --use narration`; engine order lives only
+  in `knowledge/聲音生成路由.md`. Reaching ElevenLabs stops and asks the user
+  first (exit 3); reconfirm before an unexpectedly large paid batch. Pexels API
+  is free but still requires a key and source tracking.
 - Do not crop or reframe source footage by default.
 - Do not skip or shorten the shared full-catalog evaluation before a multi-step
   processing run. `not-needed` is valid only with a project-specific reason.
@@ -1609,7 +1609,7 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/setup.md" <<'
 | SenseVoice | Chinese/Cantonese cross-check, emotion, and audio tags | `sensevoice-cli --help` |
 | MacWhisper | Optional local GUI/CLI comparison; entitlement depends on installed build/license | `macwhisper-cli --help` |
 | ImageMagick | Optional local title cards | `magick -version` |
-| voice-reply | Gender-gated TTS; Anna/HsiaoChen for female, YunJhe for male | `voice-reply --help` |
+| voice-reply | Gender-gated TTS; engine order in `knowledge/聲音生成路由.md` | `voice-reply --help` |
 | ElevenLabs Python SDK | Legacy female-route diagnostic adapter only | `python-tools-python -c "import elevenlabs"` |
 
 Install or repair the shared tools with LazyPack Item 34. Run

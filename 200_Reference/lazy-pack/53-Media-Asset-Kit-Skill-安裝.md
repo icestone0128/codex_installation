@@ -788,7 +788,7 @@ name: media-asset-kit
 description: "觸發：找音效、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
 metadata:
   short-description: "CC0 音效、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.3.2"
+  version: "0.3.3"
   last-updated: "2026-11-01"
 ---
 
@@ -1109,9 +1109,9 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 
 規則：
 
-- **有沒有 Kie.ai key** 以 `kie_suno.py key-check` 為準（讀 `KIE_API_KEY` 或 `~/.codex/secrets/kie_api_key`）：`KEY_OK` 走 1a，`NO_KEY` 走 1b，不另外問使用者。`KEY_FAIL`（key 失效或點數不足）先告訴使用者，問要補點數還是改走 1b。
+- **有沒有 Kie.ai key** 以 `kie_suno.py key-check` 為準（讀 `KIE_API_KEY` 或 `~/.codex/secrets/kie_api_key`）：`KEY_OK` 走 1a。`NO_KEY` 時問使用者是不是付費 Suno 方案：付費走 1b，免費方案或沒有 Suno 走 2 或 3。`KEY_FAIL`（key 失效或點數不足）先告訴使用者，問要補點數還是改走 1b（同樣只限付費方案）。
 - 使用者明講「不用 Suno」，等同沒有 Suno，直接走 2 或 3。
-- **Suno 免費方案不能下載**（2026-11-01 實測：能生成，但 Download 跳「Out of Downloads」，下載數 0，要訂 Pro 或買下載包）。沒有 Kie.ai key 時先問是不是付費方案：只有免費方案就等同沒有 Suno，走 2 或 3（Arry 2026-11-01 決定）；不替使用者訂閱或買下載包。
+- **Suno 免費方案不能下載**（2026-11-01 實測：能生成，但 Download 跳「Out of Downloads」，下載數 0，要訂 Pro 或買下載包）。所以免費方案等同沒有 Suno（Arry 2026-11-01 決定）；不替使用者訂閱或買下載包。
 - **不要自己從 Suno 換掉**。沒有 Suno 時先問使用者「這首歌會不會用在營利作品」，再照上表選 2 或 3；使用者已經講明用途就不必再問。
 - 使用者有 Suno 卻主動點名 YuE2 或 ACE-Step：照使用者指定，但授權照樣適用，營利作品不能用 YuE2，要先說明，請使用者改選 Suno 或 ACE-Step。
 - 1a 與 1b 是同一首歌的兩種送法，不算換路；同一首在 1a 抽過幾版、改用 1b 再抽也可以，但最後交出的整首只能來自其中一版。
@@ -1468,7 +1468,7 @@ def load_key() -> str | None:
 def require_key() -> str:
     key = load_key()
     if not key:
-        raise SystemExit(f"NO_KEY：找不到 Kie.ai API key（{key_path()}）。沒有 key 就改走 Suno 網頁。")
+        raise SystemExit(f"NO_KEY：找不到 Kie.ai API key（{key_path()}）。沒有 key 時：付費 Suno 方案才改走 Suno 網頁，免費方案或沒有 Suno 改走 YuE2／ACE-Step（見 references/song-vocals.md）。")
     return key
 
 

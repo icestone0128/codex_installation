@@ -48,10 +48,7 @@
 
 ## 聲音路由後續（2026-11-01）
 
-- [ ] 修 11-01 午後獨立驗收的問題（全新 Agent，只讀；測試 voice-reply 35／35、短劇 15／15、影片處理 25／25、SOIL 7／7 全過）。規格 5、7 不成立：
-  - 高：`cross-device-sync/references/global-settings-spec.md:29-30` 還寫舊的 Anna Su 路線，已內嵌進 LazyPack Item 16。
-  - 中：`--engine say` 不帶性別也會預設女聲；`narrate_lines.py` 把私人 voice ID 寫進專案 `engines.json`；機密克隆不檢查 GPU runner 是否在本機；`video-processing-automation`、`local-ai-short-film`、`voice-reply/SKILL.md` 還有引擎順序副本或過期敘述；付費 Suno 條件沒寫到 `kie_suno.py`、`song-vocals.md:16`、工具清單與能幹清單。
-  - 低：9 項（Kie `KEY_FAIL` 與網路錯誤、profile 搭雲端引擎默默改路線、`--no-fallback` 停在關閉的引擎、hyperframes-media 文件、`narrate_lines` 遇 ElevenLabs 用 exit 1、exit 3 沒有單元測試等）。完整報告在 2026-11-01 午後 Claude 對話。
+- [ ] 聲音路由驗收剩下的低度項目（高、中已在 11-01 午後修完並複驗）：Kie `KEY_FAIL` 訊息與網路錯誤 traceback、profile 搭 `--engine elevenlabs`／`edge` 會默默改成 Breeze 克隆、`--no-fallback` 停在設定關掉的引擎、`narrate_lines.py` 遇 ElevenLabs 用 exit 1（不是 3）且兩支批次腳本的 exit 3 沒有單元測試、`hyperframes-media/SKILL.md` 的預設聲音清單副本、`production-flow.md:78,130` 與 `video-processing-automation/references/setup.md:17` 的舊用詞、`voice-reply/agents/openai.yaml` 格式、唱詞歌 1a 是否要求先有 Suno（要 Arry 決定）。
 - [ ] Kie.ai：Arry 建立 key 後跑 `kie_suno.py save-key --from-clipboard` → `key-check` → 一首 `submit`（先報點數）→ `poll`，確認下載與歌詞一致；目前送件與下載未實測。
 - [ ] ElevenLabs `api-default` 備用：要用時先讓 Arry 試聽選 Default 女聲／男聲，寫進 `engines.json` 的 `elevenlabs_default_voice_ids`（Default 聲音 2026-12-31 停用）。瀏覽器路線已實測可用（男 Juin `7Sk22fdUzAroSHJkVoXB`）。
 - [ ] Ming／BreezyVoice runner 只用假指令測過；有 GPU 電腦或 Colab 時實測 `engines.json` 的 `command` 與 `narration_refs`。

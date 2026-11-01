@@ -847,8 +847,8 @@ Inside the draft folder, produce or prepare:
    - with no narrator engine left the male route stops, and it
      stops with an error if neither works;
    - use `voice-reply --engine say --voice-gender female|male ...` for content
-     that must remain offline (without `--voice-gender` it uses the female
-     Meijia voice);
+     that must remain offline (the gender is required; only an explicit
+     `--say-voice` runs without it);
    - align captions and beat durations;
    - use ffmpeg for muxing, audio fades, and optional BGM ducking when needed.
 9. Render or hand off:
@@ -976,8 +976,9 @@ Read before implementing any generated video.
 
 ## Paid Cloud TTS
 
-- Use `voice-reply` as the normal entrypoint. The female route may attempt
-  ElevenLabs Anna Su and may incur cost; the male route must skip ElevenLabs.
+- Use `voice-reply --use narration` as the normal entrypoint (engine order in
+  `knowledge/聲音生成路由.md`). Reaching ElevenLabs stops with exit 3 and the
+  user chooses before anything is charged.
 - There is no separate ElevenLabs adapter any more; do not call ElevenLabs
   directly or look for a `--confirm-cloud` flag.
 - Never clone or imitate a voice without the speaker's authorization.

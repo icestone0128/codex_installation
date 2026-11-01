@@ -40604,7 +40604,7 @@ For implementation patterns (working code), see `techniques.md`. This file is th
 | 8   | **HTML-in-canvas**                                   | Live DOM as GPU texture (drawElementImage), Three.js planes, WebGL shaders on HTML, 7 VFX blocks (iPhone/MacBook device, liquid, glass, magnetic, portal, shatter, text cursor)                                                 |
 | 9   | **Three.js / WebGL custom scenes**                   | Full 3D: AnimationMixer, custom GLSL, post-processing, GLTF models, lights, cameras, materials — all deterministic via hf-seek                                                                                                  |
 | 10  | **SVG / canvas / variable fonts**                    | SVG path drawing, Canvas 2D procedural art, CSS 3D card, per-word type, variable font axes, character typing, velocity-matched cuts, MotionPath                                                                                 |
-| 11  | **Media: video, audio, TTS**                         | Video compositing + frame injection, audio mixer (multi-track), gender-gated Anna Su/HsiaoChen or YunJhe narration route, Groq-first Whisper transcription with faster-whisper fallback, background removal (u2net)                   |
+| 11  | **Media: video, audio, TTS**                         | Video compositing + frame injection, audio mixer (multi-track), gender-gated `voice-reply --use narration` route, Groq-first Whisper transcription with faster-whisper fallback, background removal (u2net)                   |
 | 12  | **Registry (51 blocks + 4 components + 8 examples)** | Social overlays (8), showcases (5), data viz (2), logo branding (1), 3D/VFX (7), shader transitions (14), transition galleries (13), components (grain, shimmer, pixelate, texture-mask), 8 starter examples                    |
 | 13  | **CLI (25 commands)**                                | init, add, catalog, play, preview, publish, render (MP4/WebM/MOV/PNG, HDR, GPU, parallel), lint, validate, inspect, snapshot, capture, tts, transcribe, remove-background, doctor, and more                                     |
 | 14  | **Linter (60+ rules)**                               | Core, media, GSAP, captions, composition, adapters, textures, fonts — plus async URL checks                                                                                                                                     |
@@ -41788,8 +41788,11 @@ Not every video needs a voiceover. Ask:
 If narration or minimal narration is selected and voice gender was not already
 specified, immediately ask:
 
-- **Female voice** — Anna Su first, then HsiaoChen fallback
-- **Male voice** — skip ElevenLabs and use YunJhe
+- **Female voice**
+- **Male voice**
+
+Either way the narration route and its engine order come from
+`knowledge/聲音生成路由.md` through `voice-reply --use narration`.
 
 This decision changes the pipeline:
 
@@ -42494,13 +42497,8 @@ The ElevenLabs key is read from `ELEVENLABS_API_KEY` or
 `~/.codex/secrets/elevenlabs_api_key`. Never put a key in the project, a
 `.env` file, a prompt, or output logs.
 
-Defaults:
-
-- ElevenLabs voice: `Anna Su - Casual, Friendly and Bright`
-- ElevenLabs voice ID: `9lHjugDhwqoxA5MhX0az`
-- ElevenLabs model: `eleven_multilingual_v2`
-- Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
-- Edge-TTS male profile: `zh-TW-YunJheNeural`
+Voices and models for each engine are set in `voice-reply`; do not copy them
+here. Reaching ElevenLabs stops with exit 3 so the user chooses first.
 - macOS `say` voice: `Meijia`
 
 ## Calibrate with a Test Clip
@@ -42555,10 +42553,9 @@ voice-reply --engine say --voice-gender female --file narration.txt --out narrat
 voice-reply --engine say --voice-gender male --file narration.txt --out narration.wav     # male narrator
 ```
 
-On the female route, if ElevenLabs fails, do not manually retry it in a loop;
-the command automatically tries HsiaoChen, then Apple neural Shufen and macOS
-`say`. The male route does not call ElevenLabs; it tries YunJhe, then Apple
-neural Chenghan. If all selected-route engines fail, report the last
+Do not retry a failed engine in a loop: `voice-reply` walks the narration
+order in `knowledge/聲音生成路由.md` by itself, and exit 3 means it stopped at
+ElevenLabs for the user to choose. If every engine fails, report the last
 concise error and stop before Step 5.
 
 For a large paid batch, estimate the text volume and reconfirm cost before

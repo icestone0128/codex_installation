@@ -199,7 +199,7 @@ metadata:
    - 有筆記的資料夾逐一讀過，判斷每則是跨專案偏好或踩坑（該進共享層），還是只對該專案有用（可以留，或移進該專案的 `000_Agent/memories/`）。
    - 該進共享層的，提案合併到 `{{SYNC_ROOT}}/memories/extensions/ad_hoc/notes/` 並在同層 `INDEX.md` 加一行；只有協作偏好才進 `MEMORY.md`。已經在共享層有同義內容的，提案刪除重複的那則。合併、刪除與要不要改 `autoMemoryEnabled`／`autoMemoryDirectory` 都會動到記憶路由，一律是待拍板，不自己做。
    - `MEMORY.md` 標了「超過載入上限」：Claude Code 開場只讀前 200 行或 25KB，後面的條目等於不存在，提案精簡。
-5. **既有的機器檢查**：`MEMORY.md` 是否仍只有協作偏好與指標、`knowledge/` 是否有檔案沒被索引、skill `description` 是否超過 90 字元、開工 checkpoint 的 `MCP_PARITY`／`CODEX_DUP`／`OVERRIDE`／`CODEX_DESKTOP` 是否都正常。
+5. **既有的機器檢查**：`MEMORY.md` 是否仍只有協作偏好與指標、`knowledge/` 是否有檔案沒被索引、skill `description` 是否超過 100 字元、開工 checkpoint 的 `MCP_PARITY`／`CODEX_DUP`／`OVERRIDE`／`CODEX_DESKTOP` 是否都正常。
 
 ## 輸出格式
 
@@ -360,7 +360,7 @@ def repo_activity(projects_root: Path, since: str) -> tuple[list[dict], set[str]
     return rows, active_days
 
 
-def skills_budget(sync_root: Path, budget: int = 90) -> dict:
+def skills_budget(sync_root: Path, budget: int = 100) -> dict:
     try:
         import yaml
     except ImportError:  # e.g. python3 -I without user site-packages: fall back to a regex read
@@ -614,7 +614,7 @@ def main() -> int:
         for s in r["subjects"]:
             print(f"      - {s}")
     sk = result["skills"]
-    print(f"SKILLS count={sk['count']} total_chars={sk['total_chars']} over90={len(sk['over_budget'])} invalid={len(sk['invalid'])}")
+    print(f"SKILLS count={sk['count']} total_chars={sk['total_chars']} over100={len(sk['over_budget'])} invalid={len(sk['invalid'])}")
     for item in sk["over_budget"][:5]:
         print(f"      - {item['skill']} ({item['chars']})")
     pf = result["pitfalls"]

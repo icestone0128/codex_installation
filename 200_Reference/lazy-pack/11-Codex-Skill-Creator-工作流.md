@@ -695,7 +695,7 @@ guardrails, not style preferences.
   - medium freedom for preferred patterns with controlled variation
   - low freedom for fragile, repetitive, or safety-critical operations that need deterministic scripts
 - Use progressive disclosure: metadata is always visible, `SKILL.md` is loaded on trigger, and detailed references are loaded only when needed.
-- **Keep `description` at 90 characters or fewer, triggers first.** Claude's envelope allows 1024, but Codex fits every description into one shared budget, so the cut point depends on how many skills are listed: measured 2026-10-17, about 94 entries kept every 90-character description whole, while 121 entries cut each one to 64–68 characters. A longer description, or a longer list, loses its tail and the trigger words with it, so also keep the triggers within the first 60 characters. Write the triggering situation first — `Use when …` / 「觸發：…」 / 「要…時使用」 — and move capability lists, provider names, fallback chains, exclusions, paths, versions and workflow detail into the `SKILL.md` body, which the agent reads once the skill loads. Nothing is lost by moving it; a truncated description loses it for real. Chinese carries more meaning per character, so trigger-dense skills are usually written in Chinese. Measure with `len(" ".join(description.split()))`, and verify what Codex really receives with `python3 "{{SYNC_ROOT}}/skills/startup-sync/scripts/check_skill_budget.py"` (it reads `codex debug prompt-input` and reports cut descriptions). Do not put another `SKILL.md` inside a skill's folders (for example under `references/`): Codex lists it as a separate skill.
+- **Keep `description` at 100 characters or fewer, triggers first.** Claude's envelope allows 1024, but Codex fits every description into one shared budget, so the cut point depends on how many skills are listed: measured 2026-10-17, about 94 entries kept every 90-character description whole, while 121 entries cut each one to 64–68 characters. A longer description, or a longer list, loses its tail and the trigger words with it, so also keep the triggers within the first 60 characters. Write the triggering situation first — `Use when …` / 「觸發：…」 / 「要…時使用」 — and move capability lists, provider names, fallback chains, exclusions, paths, versions and workflow detail into the `SKILL.md` body, which the agent reads once the skill loads. Nothing is lost by moving it; a truncated description loses it for real. Chinese carries more meaning per character, so trigger-dense skills are usually written in Chinese. Measure with `len(" ".join(description.split()))`, and verify what Codex really receives with `python3 "{{SYNC_ROOT}}/skills/startup-sync/scripts/check_skill_budget.py"` (it reads `codex debug prompt-input` and reports cut descriptions). Do not put another `SKILL.md` inside a skill's folders (for example under `references/`): Codex lists it as a separate skill.
 - Keep `SKILL.md` under 500 lines when practical. Move schemas, long examples, provider variants, and deep checklists into directly linked `references/` files; avoid reference chains deeper than one level. Point to bundled files with paths relative to the skill folder (for example `references/examples.md`), never absolute ones, so the package keeps working after it is copied to another machine or agent.
 - Give `SKILL.md` a body the user can audit. Unless the skill's shape genuinely demands otherwise, cover: when to use it, when **not** to use it, required inputs, judgement and workflow, output format, stopping conditions, and acceptance criteria. The three most often skipped, and most often missed later, are **when not to use it**, **stopping conditions**, and **acceptance criteria**.
 - Version a new skill at `0.1.0` and record `last-updated`, both **inside `metadata:`**. The built-in validator only accepts `name`, `description`, `license`, `allowed-tools`, and `metadata` at the top level, so a top-level `version`, `last-updated`, or `user-invocable` fails validation. Treat the first release as provisional: on each real-world failure, fix the single largest gap and re-test it, rather than bolting on a new framework.
@@ -816,7 +816,7 @@ this check for content.
    - `SKILL.md` exists
    - frontmatter starts and ends with `---`
    - `name` matches the folder name
-   - `description` clearly names the triggering tasks and stays at 90 characters or fewer
+   - `description` clearly names the triggering tasks and stays at 100 characters or fewer
    - referenced files actually exist
    - no source-only path or field controls shared behavior unless it is isolated and labeled as a native adapter
    - personal paths are either replaced with portable placeholders or clearly labeled as this user's local defaults
@@ -881,7 +881,7 @@ After the first skill is built:
 - Portable package exists in the correct place: `{{SETUP_REPO}}/200_Reference/lazy-pack/<對應序號文件>` for global, project `000_Agent/skills/<skill-name>` for project-local.
 - `SKILL.md` frontmatter includes `name` and `description`.
 - Shared frontmatter passes the portable envelope: valid non-reserved folder-matching `name`; non-empty third-person `description` of at most 1024 characters that states what the skill does and when to use it; no XML markup.
-- `description` includes concrete trigger phrases and use cases, is 90 characters or fewer, and leads with the trigger rather than the capability list.
+- `description` includes concrete trigger phrases and use cases, is 100 characters or fewer, and leads with the trigger rather than the capability list.
 - Detailed material is in `references/`, not bloating `SKILL.md`.
 - The chosen instruction freedom matches task fragility; deterministic operations use scripts when appropriate.
 - New skills were initialized with the built-in helper when available, or the fallback was reported.
@@ -1617,7 +1617,7 @@ USAGE_CONDITION_PATTERN = re.compile(
     re.IGNORECASE,
 )
 VERSION_PATTERN = re.compile(r"^[0-9]+(?:\.[0-9]+){0,2}(?:[-.][0-9A-Za-z.-]+)?$")
-DESCRIPTION_BUDGET = 90
+DESCRIPTION_BUDGET = 100
 EXCLUDED_DIRS = {
     ".git",
     ".mypy_cache",

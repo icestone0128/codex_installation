@@ -317,7 +317,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.2"
+  version: "0.4.3"
   last-updated: "2026-11-01"
 ---
 
@@ -330,27 +330,22 @@ running TTS, ask whether the user wants a female or male voice unless the
 request already states the gender. Do not synthesize with an unspecified
 gender.
 
-Supported routes (2026-11-01, Arry; full table in `knowledge/聲音生成路由.md`):
+Routes and engine order have one master: `{{SYNC_ROOT}}/knowledge/聲音生成路由.md`
+(installed by LazyPack Item 09). This skill implements it; do not copy the order
+here. The flags that pick each route, and behaviour only this script defines:
 
-- Reply (default, `--use reply`): Edge-TTS (HsiaoChen / YunJhe) → on-device Apple
-  neural voice (Shufen / Chenghan) → macOS `say` (Meijia) for female. The male route
-  stops after Chenghan: the only male `say` voices are Eloquence ones, which are not
-  used. `--engine elevenlabs` or `--engine breeze` starts a reply there on request.
-- Narration (`--use narration`, used by every video skill for voice-over):
-  1. Ming 3.0 and 2. BreezyVoice — GPU engines, run only where `engines.json`
-     switches them on (see GPU Engines below); a machine without a capable GPU,
-     such as an 8 GB MacBook Air, leaves them off and they are skipped;
-  3. Breeze Blue public voice of the gender; 4. ElevenLabs — see ElevenLabs Step
-  below; 5. Edge-TTS; 6. Apple neural voice; 7. `say` (female) or stop (male).
-- Cloned voice (`--breeze-profile <name>`): Ming clone → BreezyVoice clone (GPU
-  machines only, and only with `"local_clone_consent": true` in the profile) →
-  Breeze Blue cloud clone → local VoxCPM2 clone → stop. It never falls back to a
-  different person's voice. `--engine breeze` starts the chain at Breeze Blue.
-  With `--engine say` or `--engine drama3 --drama3-backend local` the text must
-  stay on this machine, so the same chain runs without the Breeze Blue cloud
-  clone: Ming → BreezyVoice → VoxCPM2 (each only where `engines.json` switches it
-  on; no `--clone-engine`). With none on, as on the 8 GB MacBook Air, it stops
-  with `stop=local-only-clone cloud=skipped`.
+- Reply (default, `--use reply`). `--engine elevenlabs` or `--engine breeze` starts
+  a reply there on request.
+- Narration (`--use narration`, used by every video skill for voice-over). The GPU
+  engines run only where `engines.json` switches them on (see GPU Engines below);
+  reaching ElevenLabs stops with exit 3 (see ElevenLabs Step below).
+- Cloned voice (`--breeze-profile <name>`); never falls back to a different
+  person's voice. `--engine breeze` starts the chain at Breeze Blue. With
+  `--engine say` or `--engine drama3 --drama3-backend local` the text must stay on
+  this machine: the chain skips the Breeze Blue cloud clone, takes `--clone-engine`
+  as a usage error, and runs a GPU runner only when `engines.json` marks it
+  `"local": true`. With nothing local on, it stops with
+  `stop=local-only-clone cloud=skipped`.
 - Opt-in clones (only when the user names them): `--clone-engine fish` or
   `--clone-engine elevenlabs` speaks with the `fish_voice_id` / `elevenlabs_voice_id`
   stored in the profile's `breeze_voice.json` (the user creates that clone in the
@@ -406,7 +401,7 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
 
 ```json
 {
-  "ming": {"enabled": true, "command": ["<python>", "<runner>", "--text", "{text}", "--ref-audio", "{ref_audio}", "--ref-text", "{ref_text}", "--out", "{out}"]},
+  "ming": {"enabled": true, "local": true, "command": ["<python>", "<runner>", "--text", "{text}", "--ref-audio", "{ref_audio}", "--ref-text", "{ref_text}", "--out", "{out}"]},
   "breezyvoice": {"enabled": true},
   "voxcpm2": {"enabled": true},
   "narration_refs": {"female": {"ref_audio": "<consented wav>", "ref_text": "<its exact transcript>"},
@@ -423,6 +418,9 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
   `media_kit.py tts` (install it there first).
 - Narration speaks with the per-gender `narration_refs`; a cloned voice uses the
   profile's `ref_voice.wav` and `prompt.txt`. Reference voices must be consented.
+- `"local": true` marks a runner that runs on this machine. Confidential clones
+  (`--engine say`, local Drama 3) run only local runners; a Colab or remote GPU
+  runner is skipped as `ming-not-local` / `breezyvoice-not-local`.
 - Missing or `"enabled": false` means skipped (`ming-off`, `breezyvoice-off`, `voxcpm2-off`). On this
   setup's 8 GB MacBook Air all three are off on purpose.
 - Shared steps: identical for all three agents; only `engines.json` differs per machine.
@@ -481,8 +479,9 @@ Default voice priority:
   `VOICE_REPLY_MACOS_MALE_VOICE` / `VOICE_REPLY_MACOS_FEMALE_VOICE`. `say`
   cannot reach these voices (it silently uses the default voice), so
   `scripts/macos_voice.js` speaks them through `osascript`.
-- macOS `say` voice: `Meijia`, used when the female neural voice is missing,
-  when no gender is given with `--engine say`, or for an explicit `--say-voice`.
+- macOS `say` voice: `Meijia`, used when the female neural voice is missing, or
+  for an explicit `--say-voice`. `--engine say` still needs `--voice-gender`
+  unless `--say-voice` names the voice.
 - Agent sandboxes: the neural route runs `osascript`, which reaches the macOS
   speech service. Claude and AntiGravity run it directly. If Codex's sandbox
   blocks it, the result is `macos-neural-failed` (female then uses `say`, male
@@ -501,7 +500,7 @@ Use this skill for phrases such as:
 - "read this aloud"
 - "speak the answer"
 
-Speaking with a consented cloned voice uses `--breeze-profile` (Ming → BreezyVoice on GPU machines → Breeze Blue → VoxCPM2). Creating one uses `breeze-voice clone` (see Breeze Blue Setup) and only for the user's own voice or a voice they are authorized to clone.
+Speaking with a consented cloned voice uses `--breeze-profile` (order in `knowledge/聲音生成路由.md`). Creating one uses `breeze-voice clone` (see Breeze Blue Setup) and only for the user's own voice or a voice they are authorized to clone.
 
 ## Operating Steps
 
@@ -604,7 +603,7 @@ content-specific approval.
 Use `voice-reply --engine say --voice-gender female|male ...` when the content
 must stay offline. It uses only on-device voices (the neural voice, or `say`);
 no text is uploaded. Adding `--breeze-profile <name>` skips the Breeze Blue
-cloud clone: Ming → BreezyVoice → VoxCPM2, else stop. A 43-second synthesis showed no network connection from
+cloud clone and runs only GPU runners marked `"local": true`, else VoxCPM2, else stop. A 43-second synthesis showed no network connection from
 any speech or Siri process.
 
 ## Breeze Blue Setup (optional)
@@ -711,7 +710,8 @@ voice-reply --engine drama3 --drama3-backend local --voice-gender male --dry-run
 drama3-local check  # 這台 Mac 預期 verdict=stop、exit 3
 voice-reply --engine edge --voice-gender female --dry-run "HsiaoChen 女聲設定測試"
 voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲設定測試"
-voice-reply --engine say --dry-run "離線備援測試"  # 沒有性別時用 say Meijia
+voice-reply --engine say --dry-run "離線備援測試"  # 沒有性別：預期 exit 2，要先問男聲或女聲
+voice-reply --engine say --say-voice Meijia --dry-run "指定 say 聲音"  # 明確指定 say 聲音才可不帶性別
 voice-reply --engine say --voice-gender male --dry-run "男聲本機測試"    # 預期 mode=macos-neural voice=Chenghan
 voice-reply --engine say --voice-gender female --dry-run "女聲本機測試"  # 預期 mode=macos-neural voice=Shufen
 voice-reply --list-macos-voices
@@ -735,7 +735,7 @@ AGENT_LAZYPACK_VOICE_REPLY_SKILL_MD_0E95F5A366
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/voice-reply/agents/openai.yaml" <<'AGENT_LAZYPACK_VOICE_REPLY_AGENTS_OPENAI_YAML_DEB9755D27'
 name: "voice-reply"
-description: "Ask for female or male, then speak: replies Edge, Apple, say; narration Ming, BreezyVoice, Breeze Blue, ElevenLabs first; clones Ming, BreezyVoice, Breeze Blue, VoxCPM2."
+description: "Ask for female or male, then speak a reply, a narration (--use narration) or a consented clone."
 default_prompt: "Use $voice-reply when the user asks to speak, read aloud, or provide a voice summary. If gender is not already specified, ask female or male before running TTS; then use the matching voice-reply route."
 AGENT_LAZYPACK_VOICE_REPLY_AGENTS_OPENAI_YAML_DEB9755D27
 
@@ -1019,7 +1019,7 @@ def cmd_clone(args: argparse.Namespace) -> int:
     }
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"saved private voice {voice['voice_id']} -> {target}")
+    print(f"saved private voice profile {args.name} -> {target}")
     print(f'try: voice-reply --breeze-profile {args.name} "測試我的聲音"')
     return 0
 
@@ -2009,7 +2009,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Speak text through a required female/male route, "
-            "with macOS say as the final fallback."
+            "ending at the on-device voice of that gender (female) or a stop (male)."
         )
     )
     parser.add_argument("text", nargs="?", help="Text to speak.")
@@ -2040,7 +2040,8 @@ def parse_args() -> argparse.Namespace:
         default=os.environ.get("VOICE_REPLY_SAY_VOICE") or None,
         help=(
             "Use macOS say with this voice instead of the neural voice of the "
-            "--voice-gender route. Without a gender, say uses Meijia."
+            "--voice-gender route. With --engine say, an explicit --say-voice is the only way to run "
+            "without --voice-gender."
         ),
     )
     parser.add_argument(
@@ -2219,6 +2220,35 @@ def load_breeze_api_key() -> str | None:
     return None
 
 
+class RedactingStream:
+    """Writes through to a stream with a cloned profile's private voice IDs replaced by its name.
+
+    Every line voice-reply prints (results, fallback reasons, SDK error text) may be logged into
+    a project by a caller, so the IDs stored in breeze_voice.json never reach stdout or stderr."""
+
+    def __init__(self, stream, secrets: set[str], label: str) -> None:
+        self.stream, self.secrets, self.label = stream, sorted(secrets, key=len, reverse=True), label
+
+    def write(self, text: str) -> int:
+        for secret in self.secrets:
+            text = text.replace(secret, self.label)
+        return self.stream.write(text)
+
+    def __getattr__(self, name: str):
+        return getattr(self.stream, name)
+
+
+def redact_profile_ids(args: argparse.Namespace) -> None:
+    data = getattr(args, "profile_data", None) or {}
+    keys = ("voice_id", "fish_voice_id", "elevenlabs_voice_id")
+    secrets = {str(data.get(k, "")).strip() for k in keys} | {str(args.breeze_voice_id or "").strip()}
+    secrets = {s for s in secrets if len(s) >= 6}
+    if secrets:
+        label = f"<profile:{args.breeze_profile}>"
+        sys.stdout = RedactingStream(sys.stdout, secrets, label)
+        sys.stderr = RedactingStream(sys.stderr, secrets, label)
+
+
 def load_breeze_profile(args: argparse.Namespace) -> str | None:
     """Apply --breeze-profile. Returns an error message, or None on success."""
     if not args.breeze_profile:
@@ -2325,12 +2355,18 @@ def profile_refs(args: argparse.Namespace) -> tuple[str | None, str | None]:
 
 
 def gpu_engine_file(
-    name: str, text: str, args: argparse.Namespace, ref_audio: str | None, ref_text: str | None
+    name: str, text: str, args: argparse.Namespace, ref_audio: str | None, ref_text: str | None,
+    require_local: bool = False,
 ) -> tuple[bool, str]:
-    """Ming 3.0 or BreezyVoice through the machine's own runner command."""
+    """Ming 3.0 or BreezyVoice through the machine's own runner command.
+
+    require_local: the text must stay on this machine, so a runner runs only when engines.json
+    marks it "local": true (a Colab or remote GPU runner would send the text away)."""
     entry = load_engines_config().get(name) or {}
     if not isinstance(entry, dict) or entry.get("enabled") is not True:
         return False, f"{name}-off:{engines_config_path().name}"
+    if require_local and entry.get("local") is not True:
+        return False, f"{name}-not-local:{engines_config_path().name}"
     command = entry.get("command")
     if not command and name == "breezyvoice":
         kit = Path(__file__).resolve().parents[2] / "media-asset-kit/scripts/media_kit.py"
@@ -2793,11 +2829,14 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         return False, f"breeze-voice-id-missing:{args.voice_gender or 'unknown'}"
 
     model = args.breeze_model or "<api-default>"
+    # A cloned profile's voice id is private and callers may log this line into a project:
+    # name the profile instead.
+    voice_label = f"profile={args.breeze_profile}" if args.breeze_profile else f"voice_id={voice_id}"
     if args.dry_run:
         return (
             True,
             "dry-run mode=breeze-file "
-            f"voice_id={voice_id} model={model} language={args.breeze_language} "
+            f"{voice_label} model={model} language={args.breeze_language} "
             f"output={Path(args.out).expanduser() if args.out else '<temp>'}",
         )
 
@@ -2862,7 +2901,7 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         return (
             True,
             "mode=breeze-file "
-            f"voice_id={voice_id} model={model} "
+            f"{voice_label} model={model} "
             f"output={final_path if keep_file else '<temp>'}",
         )
     except BillingInsufficientCreditsError as exc:
@@ -3255,6 +3294,8 @@ async def run() -> int:
     if profile_error:
         print(profile_error, file=sys.stderr)
         return 2
+    if args.breeze_profile:
+        redact_profile_ids(args)
 
     if args.clone_engine != "auto" and not args.breeze_profile:
         print("--clone-engine needs --breeze-profile <name>.", file=sys.stderr)
@@ -3269,10 +3310,10 @@ async def run() -> int:
         print(f"--elevenlabs must be one of {', '.join(ELEVENLABS_MODES)}.", file=sys.stderr)
         return 2
 
-    if args.engine != "say" and not args.voice_gender:
+    if not args.voice_gender and not (args.engine == "say" and args.say_voice):
         print(
             "Voice gender required. Ask the user to choose female or male, "
-            "then pass --voice-gender female|male.",
+            "then pass --voice-gender female|male (--engine say also accepts an explicit --say-voice).",
             file=sys.stderr,
         )
         return 2
@@ -3336,7 +3377,8 @@ async def run() -> int:
         refs = profile_refs(args)
         for name in GPU_ENGINES[GPU_ENGINES.index(args.clone_start):]:
             if getattr(args, "local_clone_consent", False):
-                ok, msg = gpu_engine_file(name, text, args, *refs)
+                ok, msg = gpu_engine_file(name, text, args, *refs,
+                                          require_local=getattr(args, "clone_local_only", False))
             else:
                 ok, msg = False, f"{name}-skipped:profile-lacks-local_clone_consent"
             if ok:
@@ -3935,7 +3977,8 @@ class NarrationAndCloneRouteTests(unittest.TestCase):
         out = Path(self.tmp.name) / "line.wav"
         runner = "import sys; open(sys.argv[1], 'wb').write(b'RIFFming')"
         self.config.write_text(json_dump({
-            "ming": {"enabled": True, "command": [sys.executable, "-c", runner, "{out}", "{ref_audio}", "{text}"]},
+            "ming": {"enabled": True, "local": True,
+                     "command": [sys.executable, "-c", runner, "{out}", "{ref_audio}", "{text}"]},
         }), encoding="utf-8")
         with mock.patch.object(vr.Path, "home", return_value=home), \
                 mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")):
@@ -3962,9 +4005,66 @@ class NarrationAndCloneRouteTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("--clone-engine fish is a cloud clone", err)
 
+    def test_local_only_clone_skips_runner_not_marked_local(self) -> None:
+        """A Colab or remote runner would send confidential text away: only "local": true runs."""
+        home = self.local_profile()
+        self.config.write_text(json_dump({"ming": {"enabled": True, "command": ["remote-runner", "{text}"]}}),
+                               encoding="utf-8")
+        with mock.patch.object(vr.Path, "home", return_value=home), \
+                mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")), \
+                mock.patch.object(vr.subprocess, "run", must_not_run("subprocess.run")):
+            code, _, err = run_cli("--breeze-profile", "P", "--engine", "say", "機密測試")
+        self.assertEqual(code, 1)
+        self.assertIn("fallback=next-clone reason=ming-not-local:engines.json", err)
+        self.assertIn("stop=local-only-clone cloud=skipped", err)
+
+    def test_named_elevenlabs_clone_and_errors_hide_profile_ids(self) -> None:
+        home = Path(self.tmp.name)
+        profile = home / ".codex/voxcpm2-voice-cloner/voices/P"
+        profile.mkdir(parents=True)
+        (profile / "breeze_voice.json").write_text(
+            '{"voice_id": "voc_secret1", "gender": "male", "elevenlabs_voice_id": "el_secret2"}', encoding="utf-8")
+        with mock.patch.object(vr.Path, "home", return_value=home), \
+                mock.patch.object(vr, "load_elevenlabs_api_key", return_value="k"):
+            code, out, err = run_cli("--breeze-profile", "P", "--clone-engine", "elevenlabs", "--dry-run", "測試")
+        self.assertEqual(code, 0, err)
+        self.assertIn("<profile:P>", out)
+        self.assertNotIn("el_secret2", out + err)
+        failing = mock.Mock(return_value=(False, "breeze-failed:ApiError:voice voc_secret1 not found"))
+        with mock.patch.object(vr.Path, "home", return_value=home), \
+                mock.patch.object(vr, "breeze_file", failing):
+            _, out, err = run_cli("--breeze-profile", "P", "測試")
+        self.assertNotIn("voc_secret1", out + err)
+        self.assertIn("<profile:P>", err)
+
+    def test_profile_voice_id_is_never_printed(self) -> None:
+        home = self.local_profile()
+        with mock.patch.object(vr.Path, "home", return_value=home), \
+                mock.patch.object(vr, "load_breeze_api_key", return_value="k"):
+            code, out, err = run_cli("--breeze-profile", "P", "--engine", "breeze", "--dry-run", "測試")
+        self.assertEqual(code, 0, err)
+        self.assertIn("profile=P", out)
+        self.assertNotIn("voc_x", out + err)
+
+
 def json_dump(data: dict) -> str:
     import json
     return json.dumps(data, ensure_ascii=False)
+
+
+class GenderRequiredTests(unittest.TestCase):
+    def test_say_without_gender_is_a_usage_error(self) -> None:
+        with mock.patch.object(vr, "say_fallback", must_not_run("say_fallback")), \
+                mock.patch.object(vr, "macos_neural_file", must_not_run("macos_neural_file")):
+            code, _, err = run_cli("--engine", "say", "--dry-run", "測試")
+        self.assertEqual(code, 2)
+        self.assertIn("Voice gender required", err)
+
+    def test_say_with_explicit_say_voice_needs_no_gender(self) -> None:
+        with mock.patch.object(vr.shutil, "which", return_value="/usr/bin/say"):
+            code, out, _ = run_cli("--engine", "say", "--say-voice", "Meijia", "--dry-run", "測試")
+        self.assertEqual(code, 0)
+        self.assertIn("mode=say voice=Meijia", out)
 
 
 if __name__ == "__main__":
