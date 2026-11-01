@@ -150,7 +150,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/SKILL.md" <<'AGENT_LAZYPACK_VOXCPM2_VOICE_CLONER_SKILL_MD_0E95F5A366'
 ---
 name: voxcpm2-voice-cloner
-description: "要安裝或執行 VoxCPM2 時使用：克隆已授權的聲音、合成語音、設計聲線、多說話者對話。"
+description: "要安裝 VoxCPM2，或建立、錄製本機克隆 profile 時使用；用克隆聲音念稿一律經 voice-reply。"
 metadata:
   short-description: Local authorized VoxCPM2 voice cloning
 ---
@@ -159,7 +159,7 @@ metadata:
 
 Use this skill for local VoxCPM2 speech generation and authorized voice cloning. It adapts `mathruffian-dot/voxcpm2-voice-cloner` to Codex and current OpenBMB VoxCPM2 APIs.
 
-Routing (2026-11-01): to speak in an existing consented profile, use `voice-reply --breeze-profile <name>`; its clone route is Ming → BreezyVoice (GPU machines) → Breeze Blue cloud clone → this skill's VoxCPM2 clone, which runs only where `~/.codex/voice-reply/engines.json` sets `"voxcpm2": {"enabled": true}`. Use this skill directly for offline-only or confidential text, creating or recording a local profile, voice design, and multi-speaker work.
+Routing (2026-11-01): speaking text in a consented profile always goes through `voice-reply --breeze-profile <name>`; confidential or offline-only text adds `--engine say`, which skips the Breeze Blue cloud clone. The clone order is in `knowledge/聲音生成路由.md`; this skill's VoxCPM2 clone is its last engine and runs only where `~/.codex/voice-reply/engines.json` sets `"voxcpm2": {"enabled": true}`. Use this skill directly only to install or check the runtime and to create or record a local profile. Multi-speaker dialogue goes through `local-ai-short-film`'s `film_voice_reply.py`. Of the upstream commands below, `design` is used only to make a character reference voice for `local-ai-short-film`'s upstream route (its license table lists it), and `dialogue` is not used for delivered audio.
 
 ## Safety Gate
 
@@ -249,13 +249,13 @@ If the in-app Browser cannot access a microphone, use the fixed-duration local r
 "$PY" "$SKILL/scripts/record_cli.py" --voice "my-voice" --seconds 20 --delay 15 --consent
 ```
 
-Clone an authorized voice:
+Clone an authorized voice (`voice-reply` runs this itself; run it directly only to check a new profile):
 
 ```bash
 "$PY" "$TOOL" clone --voice "my-voice" --text "要生成的內容" --consent
 ```
 
-Design a synthetic voice without cloning a real person:
+Upstream commands limited by Routing above. Design a synthetic voice without cloning a real person (only for a `local-ai-short-film` character reference voice):
 
 ```bash
 "$PY" "$TOOL" design --description "溫暖沉穩、語速自然的成年女性聲音" \
@@ -302,8 +302,8 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/agents/openai.yam
 cat > "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/agents/openai.yaml" <<'AGENT_LAZYPACK_VOXCPM2_VOICE_CLONER_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
   display_name: "VoxCPM2 Voice Cloner"
-  short_description: "Local VoxCPM2 cloning; fallback for Breeze Blue clones"
-  default_prompt: "Use $voxcpm2-voice-cloner to create speech from an authorized voice reference."
+  short_description: "Local VoxCPM2 profiles; last engine of the voice-reply clone route"
+  default_prompt: "Use $voxcpm2-voice-cloner to set up the VoxCPM2 runtime or create an authorized local voice profile."
 AGENT_LAZYPACK_VOXCPM2_VOICE_CLONER_AGENTS_OPENAI_YAML_DEB9755D27
 
 # voxcpm2-voice-cloner/assets/sample_text.txt

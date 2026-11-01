@@ -225,9 +225,10 @@ upload, or material output boundary not already approved by the user/project.
 - STT formal order: Groq `whisper-large-v3-turbo` → faster-whisper
   `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
-- TTS first resolves female or male. Video narration runs `voice-reply --use narration`: Ming 3.0 → BreezyVoice (GPU machines only; switched off where there is none) → Breeze Blue public voice → ElevenLabs (female Anna Su; male only after a voice is picked) → Edge-TTS (HsiaoChen / YunJhe) → Apple neural (Shufen / Chenghan) → macOS `say` (female) or stop (male). Full route: `knowledge/聲音生成路由.md`. Plain replies: Edge-TTS (HsiaoChen / YunJhe) → Apple neural
-  (Shufen / Chenghan) → macOS `say` (female) or stop (male). Sensitive content uses only
-  local Apple voices (`voice-reply --engine say --voice-gender female|male`).
+- TTS first resolves female or male. Video narration runs `voice-reply --use narration`;
+  plain replies drop `--use narration`. Engine order for both: `knowledge/聲音生成路由.md`.
+  Sensitive content uses only local Apple voices
+  (`voice-reply --engine say --voice-gender female|male`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
 - Use FFmpeg Full when `subtitles`, `ass`, or `drawtext` is selected.
@@ -320,15 +321,17 @@ upload package. The speaker's original human voice is retained.
 | title-hyperframes-css | HyperFrames live titles | not-needed | The deliverable is a conventional processed video package rather than an HTML motion composition. | Use live titles only if the user adds an animated composition section and approves HyperFrames. |
 | title-imagemagick | ImageMagick title card | fallback | A deterministic local title card can replace generated cover text or supply a simple intro if requested. | Verify Chinese font rendering and dimensions; otherwise use a clean cover background plus approved design tool. |
 | voice-human | Original speaker recording | selected | Retaining the real speaker preserves identity, emotion, and natural timing without synthesis. | Do not replace or clone the voice; use cleaned original audio and measure the final mix. |
-| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and use Anna Su, then HsiaoChen, then Apple neural Shufen, then local say. |
-| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, skip ElevenLabs and use YunJhe, then Apple neural Chenghan. |
+| voice-female-route | Female TTS route | not-needed | The project keeps the recorded speaker and has no missing female narration. | If female narration is added, confirm the choice and run `voice-reply --use narration --voice-gender female` (order in `knowledge/聲音生成路由.md`). |
+| voice-male-route | Male TTS route | not-needed | The project keeps the recorded speaker and has no missing male narration. | If male narration is added, run `voice-reply --use narration --voice-gender male`; the male route ends at Apple neural Chenghan and stops instead of `say`. |
 | voice-offline | Local private TTS route | not-needed | No synthetic reading is needed, so private text does not need local speech generation. | If confidential pickup lines are requested, use `voice-reply --engine say` with the narrator's `--voice-gender` (`female` or `male`; the on-device neural voice of that gender) and do not upload the text. |
-| voice-elevenlabs-anna | ElevenLabs Anna Su | not-needed | No female synthetic narration is required for this human-voice edit. | Never call ElevenLabs for male narration; confirm credits before any later large female batch. |
-| voice-edge-hsiaochen | Edge-TTS HsiaoChen | not-needed | No female synthetic fallback is required while the original speaker audio is usable. | Edge uploads text; use only after a female TTS need is approved and Anna Su is unavailable. |
+| voice-ming | Ming 3.0 TTS | unavailable | No synthetic narration is needed, and this machine leaves Ming off in `engines.json`. | Only where `engines.json` switches it on with a runner that stays on that machine and consented reference voices. |
+| voice-breeze-blue | Breeze Blue public voice | not-needed | The recorded speaker stays, so no Breeze Blue narration is generated. | Breeze uploads text and uses hand-claimed credits; use only after narration is approved, and stop for the user on same-gender voice clashes. |
+| voice-elevenlabs-anna | ElevenLabs Anna Su | not-needed | No female synthetic narration is required for this human-voice edit. | Male narration only after a male voice is picked by listening; confirm credits before any later large batch. |
+| voice-edge-hsiaochen | Edge-TTS HsiaoChen | not-needed | No female synthetic fallback is required while the original speaker audio is usable. | Edge uploads text; use only after a female TTS need is approved and the earlier narration engines are unavailable. |
 | voice-edge-yunjhe | Edge-TTS YunJhe | not-needed | No male synthetic narration is required while the original speaker audio is retained. | Edge uploads text; use only after male TTS is requested, then Apple neural Chenghan; the male route stops with an error instead of falling back to say. |
 | voice-macos-say | macOS say | not-needed | The current edit needs no synthetic pickup lines or privacy-only narration. | Keep it as the local last resort: neural Shufen or Chenghan first, and `say` Meijia only to end the female route; the male route never ends in `say`. |
 | voice-voxcpm2 | VoxCPM2 voice cloning | excluded | The user did not request authorized cloning or voice design, and the human source audio is sufficient. | Do not load a cloning profile without explicit scope, consent, and authorized reference audio. |
-| voice-breezyvoice | media-asset-kit BreezyVoice line reading | excluded | The speaker's own recorded voice is the narration and no character dialogue is generated. | Use only for character lines with a rights-cleared reference voice; never substitute it for the speaker's real voice. |
+| voice-breezyvoice | BreezyVoice through voice-reply | excluded | The speaker's own recorded voice is the narration and no character dialogue is generated. | Only where `engines.json` switches it on, with a consented reference voice; never substitute it for the speaker's real voice. |
 | stt-groq | Groq whisper-large-v3-turbo | selected | It is the approved first formal STT route and provides strong multilingual transcription with timestamps. | Upload only under the standing project approval; fall back immediately on key, quota, network, model, or upload failure. |
 | stt-faster-whisper | faster-whisper large-v3-turbo | fallback | It provides the required local formal transcript when Groq cannot be used. | Confirm the local model footprint before first download and report the fallback reason and elapsed time. |
 | stt-whisper-cpp | whisper.cpp preview | not-needed | This job requires a final-quality transcript rather than an explicitly requested rapid preview. | Use only if the user asks for quick preview; never let it replace the formal local fallback silently. |
@@ -410,15 +413,17 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `voice-human` | Existing or newly recorded human narration. |
-| `voice-female-route` | Female narration route (`voice-reply --use narration`): Ming 3.0 → BreezyVoice (GPU machines only) → Breeze Blue → ElevenLabs Anna Su → Edge HsiaoChen → Apple neural Shufen → macOS `say` (Meijia). |
-| `voice-male-route` | Male narration route (`voice-reply --use narration`): Ming 3.0 → BreezyVoice (GPU machines only) → Breeze Blue → ElevenLabs (only once a male voice is picked) → Edge YunJhe → Apple neural Chenghan → stop with an error. |
+| `voice-female-route` | Female narration route (`voice-reply --use narration --voice-gender female`; engine order in `knowledge/聲音生成路由.md`). |
+| `voice-male-route` | Male narration route (`voice-reply --use narration --voice-gender male`; engine order in `knowledge/聲音生成路由.md`; it stops instead of ending in `say`). |
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
-| `voice-elevenlabs-anna` | ElevenLabs Anna Su, female only; assess key, quota/credits, cloud text upload, and batch size. |
-| `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female fallback/default-quality comparison. |
-| `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male primary route. |
+| `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
+| `voice-breeze-blue` | Breeze Blue public voice (female 海島晨語, male 海島長街) in the narration route through `voice-reply --use narration`; assess key, hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
+| `voice-elevenlabs-anna` | ElevenLabs in the narration route: female Anna Su; male only after a voice is picked by listening; assess key, quota/credits, cloud text upload, and batch size. |
+| `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
+| `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
 | `voice-macos-say` | Local Apple voices (neural Shufen/Chenghan, then `say` Meijia for female) as the last fallback and for private content. |
-| `voice-voxcpm2` | Authorized cloned voice via `voice-reply --breeze-profile`: Ming clone → BreezyVoice clone (GPU machines only) → Breeze Blue cloud clone → local VoxCPM2; Fish Audio / ElevenLabs clones only when named; VoxCPM2 alone for offline/confidential cloning or voice design. Explicit request and consent only. |
-| `voice-breezyvoice` | `media-asset-kit` BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media_kit.py tts`) only as the `local-ai-short-film` upstream fallback for a line H3 keeps misreading when Ming is unavailable or still misreads it, or on an explicit request; needs a reference voice the user has rights to and its verbatim transcript, never the user's own voice (that is the `voice-voxcpm2` route, i.e. `voice-reply --breeze-profile`) except in that `local-ai-short-film` upstream fallback, where a consented own recording may be the character reference voice shared with H3 and Ming; never general narration; assess CPU speed and listen to several seeds. |
+| `voice-voxcpm2` | Authorized cloned voice via `voice-reply --breeze-profile` (clone order in `knowledge/聲音生成路由.md`; local VoxCPM2 is its last engine); Fish Audio / ElevenLabs clones only when named; confidential text adds `--engine say`, which skips the Breeze Blue cloud clone; direct VoxCPM2 use only for creating or recording a profile, or designing a `local-ai-short-film` character reference voice. Explicit request and consent only. |
+| `voice-breezyvoice` | BreezyVoice zero-shot Taiwanese-Mandarin line reading (`media-asset-kit` `media_kit.py tts`): the second narration and clone engine through `voice-reply`, only where `engines.json` switches it on (off on the 8 GB MacBook Air), and the `local-ai-short-film` upstream fallback for a line H3 keeps misreading when Ming is unavailable or still misreads it. Needs a consented reference voice and its verbatim transcript; the user's own voice only through the clone route (`voice-reply --breeze-profile`) or as a consented character reference in that upstream fallback; assess GPU/CPU speed and listen to several seeds. |
 
 ### Speech-to-text
 
@@ -533,6 +538,8 @@ REQUIRED_ROUTE_IDS = (
     "voice-female-route",
     "voice-male-route",
     "voice-offline",
+    "voice-ming",
+    "voice-breeze-blue",
     "voice-elevenlabs-anna",
     "voice-edge-hsiaochen",
     "voice-edge-yunjhe",
@@ -6648,7 +6655,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 
 | 型別 | 生成方式 | 輸出 |
 |---|---|---|
-| TTS 旁白 | 男聲共享路由：跳過 ElevenLabs，使用 Edge-TTS YunJhe，失敗時 Apple 神經語音 Chenghan，再失敗就停止報錯；略沉穩 / 偏紀錄片旁白感 / 先按自然語速實測 | audio/narration.mp3 |
+| TTS 旁白 | 男聲，`voice-reply --use narration --voice-gender male`（引擎順序照 `knowledge/聲音生成路由.md`，交付時記實際引擎）；略沉穩 / 偏紀錄片旁白感 / 先按自然語速實測 | audio/narration.mp3 |
 | 字幕 transcript | 用 transcribe 從 narration.wav 生成逐詞時間戳 | transcript.json |
 
 ### 待搜尋素材
@@ -7039,7 +7046,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 - Scene 04–05 Falcon 1 第四發影片：NASA 公共素材是否有 1080p 以上版本？如果只有低質，需在渲染前確認，或考慮用 SpaceX 後期重製的紀念影片
 - 畫面標註數值核對：各 Scene 標註裡的數值（122m 塔高 / 70m 助推器 / Falcon 9 著陸速度區間 / SpaceX 年度發射數）渲染前需逐項核對最新公開資料，避免標註出錯——標註層一旦數字錯，比沒有標註更傷可信度
 - 速度 / 高度讀數：Scene 07 / 14 的實時讀數需要和所選 footage 的真實下降曲線對齊，渲染端若拿不到遙測資料，可改為"區間標註"（如"≈ 300 → 0 km/h"）而非逐幀精確讀數
-- TTS：已定男聲，固定跳過 ElevenLabs，使用 Edge-TTS YunJhe；失敗時用 Apple 神經語音 Chenghan，再失敗就停止報錯，先做兩句實測再按影片節奏微調
+- TTS：已定男聲，走 `voice-reply --use narration --voice-gender male`（引擎順序照 `knowledge/聲音生成路由.md`），先做兩句實測再按影片節奏微調，交付時記實際引擎與退回原因
 - 音效檔案：blip / tick / pop / thump / boom 待從 Freesound / Pixabay SFX 搜尋下載，關鍵詞已在 § 5 待搜尋素材列出
 - BGM 時長適配：Pixabay 上 Minimal Tech Ambient (Main) 原長度需確認是否 ≥ 180s，如不足需用同曲多版本拼接
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_EXAMPLES_VIDEO_SPEC_SPACEX_MD_6F0760D580
@@ -8376,8 +8383,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
         [追問深化]
             **(a) TTS 路徑**
                 - 使用者說"用 AI 配音"→ 你先問："要男聲還是女聲？"；已經說明性別就不重問。
-                - 女聲固定記錄：ElevenLabs Anna Su → Edge-TTS HsiaoChen → Apple 神經語音 Shufen → macOS `say`（Meijia）。
-                - 男聲固定記錄：跳過 ElevenLabs → Edge-TTS YunJhe → Apple 神經語音 Chenghan → 停止報錯。
+                - 旁白固定記錄：`voice-reply --use narration --voice-gender female|male`；引擎順序照 `knowledge/聲音生成路由.md`〈一、路線〉，spec 不抄順序，交付時記實際用的引擎與退回原因。
                 - 使用者說"中文配音"但沒有性別 → 仍只追問男聲／女聲，不重新列 provider 或 voice ID 清單。
                 - 使用者說"用 GPT 那種 voice"→ 說明目前已有固定路由；只有使用者明確要比較新 provider 時才另開比較。
                 - 使用者說"語速正常"→ 你回："會先用該聲音的自然語速做兩句試聽，再按實測時長微調。你這支偏教程感還是營銷感？"
@@ -9691,7 +9697,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - hook 鏡頭必須落在影片開頭 3s 內至少 1 個
 
 ### § 7 音訊時間軸
-- TTS 旁白寫清「男聲／女聲、共享 fallback 順序、實測速率、script 檔案」；女聲固定 Anna Su → HsiaoChen → Shufen → `say`，男聲固定 YunJhe → Chenghan → 停止報錯
+- TTS 旁白寫清「男聲／女聲、`voice-reply --use narration`、實測速率、script 檔案」；引擎順序照 `knowledge/聲音生成路由.md`〈一、路線〉，不抄進 spec，交付時記實際用的引擎與退回原因
 - STT 寫清正式順序 Groq → faster-whisper → MacWhisper；whisper.cpp 僅限明確快速預覽，SenseVoice 僅限補充分析
 - BGM volume 通常 0.15-0.25，旁白同時存在時 ducking 到 0.1-0.15
 - 音效時間碼必須能在 § 6 分鏡表找到對應觸發點

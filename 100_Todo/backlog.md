@@ -42,13 +42,6 @@
 - [ ] 4. `python3 "$D" local score_fake <run_id>`：判定全部符合預期答案才算過。
 - [ ] 5. `python3 "$D" bridge stop`，再 `bridge check` 回報剩餘單元與實際用量；結果寫回 Item 54〈作者電腦的安裝結果〉並重新同步 LazyPack。
 
-## 機密掃描器低度項目
-
-**第十二輪（2026-10-31）已修 passphrase、16 位 hex token、SQL 佔位字、識別字值、分頁游標與測試資料 `*_id`；回歸 396／396。刻意保留、遇到再修**：
-
-- [ ] 漏擋：三段點號的值（`"Abc.Def.Ghi9"`）、15 字元以下的 `.key` 值、只有字母的長 key（約 0.15%）。
-- [ ] 1 MB 的超長單行約 15 秒（線性，不會卡死）。
-
 ## 自動記憶外漏（2026-10-31 完成）
 
 - [x] Arry 決定照建議分流並關閉自動記憶。5 則處理結果：`user-action-at-bottom` 已在 `memories/MEMORY.md`〈協作偏好〉不重寫；`let-arry-pick-voices` 併入 `knowledge/聲音生成路由.md` 共同規則；`follow-upstream-defaults` 寫成 ad_hoc note `20261031-234800-整合上游影片聲音skill照上游預設.md` 並加進 `INDEX.md`；Readmoo 兩則補進 readmoo_exporter `000_Agent/skills/readmoo-md-pipeline/references/failure-shields.md`（commit `7f2174a`，已 push）。7 個原檔（含兩份 MEMORY.md）已移到垃圾桶；`~/.claude/settings.json` 設 `autoMemoryEnabled: false`（不受 chezmoi 管理，備份 `codex_symlink/backups/settings.json.bak.20261031-234707`）。
@@ -57,7 +50,7 @@
 
 - [ ] 另開新對話獨立驗收 11-01 聲音路由重整：`voice-reply` 0.4.0（`--use`、`--clone-engine`、GPU 引擎）、`film_voice_reply.py`、`narrate_lines.py`、`聲音生成路由.md` 與各影片 skill 的旁白說明；只看成品，不帶這次的過程。
 - [ ] Kie.ai：Arry 建立 key 後跑 `kie_suno.py save-key --from-clipboard` → `key-check` → 一首 `submit`（先報點數）→ `poll`，確認下載與歌詞一致；目前送件與下載未實測。
-- [ ] ElevenLabs 男聲：要用時先列 premade 聲音讓 Arry 試聽（免費方案 API 叫不到 library voice，Anna Su 也一樣），選定寫進 `engines.json` 的 `elevenlabs_male_voice_id`。
+- [ ] ElevenLabs 付費才通：男聲 11-01 Arry 選定聲音庫的 Juin - Taiwanese Male Adult（`7Sk22fdUzAroSHJkVoXB`），已寫進 `engines.json`；女聲 Anna Su 同樣是聲音庫聲音。免費方案 API 一律回 `402 paid_plan_required`（實測），旁白會跳到 Edge。Arry 儲值 US$5 或升級 Creator 後，跑 `voice-reply --use narration --engine elevenlabs --voice-gender male --no-fallback --out <檔> "<句子>"` 實測。免費可用的 Default 聲音 2026-12-31 停用，不再考慮。
 - [ ] Ming／BreezyVoice runner 只用假指令測過；有 GPU 電腦或 Colab 時實測 `engines.json` 的 `command` 與 `narration_refs`。
 
 ## 其他選做

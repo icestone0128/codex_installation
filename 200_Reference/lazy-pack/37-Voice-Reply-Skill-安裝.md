@@ -317,7 +317,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.0"
+  version: "0.4.1"
   last-updated: "2026-11-01"
 ---
 
@@ -347,6 +347,11 @@ Supported routes (2026-11-01, Arry; full table in `knowledge/聲音生成路由.
   machines only, and only with `"local_clone_consent": true` in the profile) →
   Breeze Blue cloud clone → local VoxCPM2 clone → stop. It never falls back to a
   different person's voice. `--engine breeze` starts the chain at Breeze Blue.
+  With `--engine say` or `--engine drama3 --drama3-backend local` the text must
+  stay on this machine, so the same chain runs without the Breeze Blue cloud
+  clone: Ming → BreezyVoice → VoxCPM2 (each only where `engines.json` switches it
+  on; no `--clone-engine`). With none on, as on the 8 GB MacBook Air, it stops
+  with `stop=local-only-clone cloud=skipped`.
 - Opt-in clones (only when the user names them): `--clone-engine fish` or
   `--clone-engine elevenlabs` speaks with the `fish_voice_id` / `elevenlabs_voice_id`
   stored in the profile's `breeze_voice.json` (the user creates that clone in the
@@ -571,7 +576,8 @@ content-specific approval.
 
 Use `voice-reply --engine say --voice-gender female|male ...` when the content
 must stay offline. It uses only on-device voices (the neural voice, or `say`);
-no text is uploaded. A 43-second synthesis showed no network connection from
+no text is uploaded. Adding `--breeze-profile <name>` skips the Breeze Blue
+cloud clone: Ming → BreezyVoice → VoxCPM2, else stop. A 43-second synthesis showed no network connection from
 any speech or Siri process.
 
 ## Breeze Blue Setup (optional)
@@ -825,24 +831,10 @@ Codex/macOS changes:
 - Keep a privacy boundary: ElevenLabs, Breeze Blue, Fish Audio, and Edge-TTS send text to cloud services; the on-device macOS voices do not, and neither does a local Drama 3 server on this machine.
 
 Ask for female or male before TTS unless the request already specifies it.
-Runtime priority:
-
-```text
-female: ElevenLabs Anna Su
-        → Edge-TTS HsiaoChen streaming / whole-file
-        → on-device Apple neural Shufen → macOS say Meijia
-male:   skip ElevenLabs
-        → Edge-TTS YunJhe streaming / whole-file
-        → on-device Apple neural Chenghan → stop (error)
-opt-in: --engine breeze
-        → Breeze Blue public voice → matching Edge-TTS voice → on-device voice
-clone:  --breeze-profile <name>
-        → Breeze Blue cloud clone → local VoxCPM2 clone → stop (error)
-opt-in: --engine drama3
-        → Fish Audio Drama 3 picked voice → markup stripped → matching Edge-TTS voice → on-device voice
-opt-in: --engine drama3 --drama3-backend local
-        → your Drama 3 server → markup stripped → on-device voice (never a cloud engine)
-```
+Runtime priority: the current order of every route is in `knowledge/聲音生成路由.md`;
+`SKILL.md` describes how `voice-reply` implements it (`--use narration`, the clone chain,
+and the opt-in Drama 3 cloud and local backends). The bullets above record how the
+adaptation started, not the current order.
 
 Default voices:
 
@@ -2052,7 +2044,8 @@ def parse_args() -> argparse.Namespace:
         default=os.environ.get("VOICE_REPLY_BREEZE_PROFILE") or None,
         help=(
             "Private voice profile name (e.g. your own consented clone). Reads "
-            "<profiles dir>/<name>/breeze_voice.json and implies --engine breeze. "
+            "<profiles dir>/<name>/breeze_voice.json and implies --engine breeze; with "
+            "--engine say or local Drama 3 the clone chain skips Breeze Blue (Ming -> BreezyVoice -> VoxCPM2). "
             "Profiles dir: VOICE_REPLY_PROFILES_DIR, else "
             "~/.codex/voxcpm2-voice-cloner/voices."
         ),
@@ -2199,7 +2192,13 @@ def load_breeze_profile(args: argparse.Namespace) -> str | None:
     args.breeze_voice_id = args.breeze_voice_id or voice_id
     args.voice_gender = args.voice_gender or data.get("gender")
     # Clone chain start: auto begins at Ming; --engine breeze keeps the old Breeze-first start.
-    args.clone_start = args.engine if args.engine in GPU_ENGINES else ("ming" if args.engine == "auto" else "breeze")
+    # --engine say and local Drama 3 mean the text must stay on this machine: the same chain
+    # without the Breeze Blue cloud clone (Ming -> BreezyVoice -> VoxCPM2 -> stop).
+    args.clone_local_only = args.engine == "say" or (args.engine == "drama3" and args.drama3_backend == "local")
+    if args.clone_local_only:
+        args.clone_start = "ming"
+    else:
+        args.clone_start = args.engine if args.engine in GPU_ENGINES else ("ming" if args.engine == "auto" else "breeze")
     args.profile_data = data
     args.engine = "breeze"
     args.profile_dir = path.parent
@@ -3193,6 +3192,11 @@ async def run() -> int:
         print("--clone-engine needs --breeze-profile <name>.", file=sys.stderr)
         return 2
 
+    if args.clone_engine != "auto" and getattr(args, "clone_local_only", False):
+        print(f"--clone-engine {args.clone_engine} is a cloud clone; text that must stay on this "
+              "machine (--engine say, local Drama 3) uses Ming -> BreezyVoice -> VoxCPM2 only.", file=sys.stderr)
+        return 2
+
     if args.engine != "say" and not args.voice_gender:
         print(
             "Voice gender required. Ask the user to choose female or male, "
@@ -3267,6 +3271,15 @@ async def run() -> int:
             if args.no_fallback:
                 return stop_without_fallback(msg)
             print(f"fallback=next-clone reason={msg}", file=sys.stderr)
+
+    if args.breeze_profile and args.clone_local_only:
+        # Text that must stay on this machine skips the Breeze Blue cloud clone: VoxCPM2 or stop.
+        print("skip=breeze-clone reason=local-only", file=sys.stderr)
+        ok, msg = voxcpm2_clone_file(text, args)
+        if not ok:
+            msg = f"{msg} stop=local-only-clone cloud=skipped"
+        print(msg, file=sys.stdout if ok else sys.stderr)
+        return 0 if ok else 1
 
     if args.engine == "breeze":
         ok, msg = breeze_file(text, args)
@@ -3741,6 +3754,67 @@ class NarrationAndCloneRouteTests(unittest.TestCase):
         self.assertIn("fallback=next-clone reason=ming-off:engines.json", err)
         self.assertIn("fallback=voxcpm2-local-clone reason=breeze-credits-exhausted", err)
         self.assertIn("voxcpm2-off:engines.json", err)
+
+    def local_profile(self) -> Path:
+        home = Path(self.tmp.name)
+        profile = home / ".codex/voxcpm2-voice-cloner/voices/P"
+        profile.mkdir(parents=True)
+        (profile / "breeze_voice.json").write_text(
+            '{"voice_id": "voc_x", "gender": "male", "local_clone_consent": true}', encoding="utf-8")
+        return home
+
+    def test_local_only_clone_skips_breeze_and_stops_when_all_off(self) -> None:
+        """--engine say or local Drama 3 with a profile: Ming -> BreezyVoice -> VoxCPM2 -> stop, never Breeze Blue."""
+        home = self.local_profile()
+        for extra in (("--engine", "say"), ("--engine", "drama3", "--drama3-backend", "local")):
+            with self.subTest(engine=extra[1]), \
+                    mock.patch.object(vr.Path, "home", return_value=home), \
+                    mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")), \
+                    mock.patch.object(vr, "drama3_local_file", must_not_run("drama3_local_file")), \
+                    mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")), \
+                    mock.patch.object(vr.subprocess, "run", must_not_run("subprocess.run")):
+                code, out, err = run_cli("--breeze-profile", "P", *extra, "機密測試")
+            self.assertEqual(code, 1)
+            self.assertIn("fallback=next-clone reason=ming-off:engines.json", err)
+            self.assertIn("fallback=next-clone reason=breezyvoice-off:engines.json", err)
+            self.assertIn("skip=breeze-clone reason=local-only", err)
+            self.assertIn("voxcpm2-off:engines.json stop=local-only-clone cloud=skipped", err)
+            self.assertEqual(out, "")
+
+    def test_local_only_clone_runs_ming_first(self) -> None:
+        home = self.local_profile()
+        profile = home / ".codex/voxcpm2-voice-cloner/voices/P"
+        (profile / "ref_voice.wav").write_bytes(b"RIFF")
+        (profile / "prompt.txt").write_text("參考", encoding="utf-8")
+        out = Path(self.tmp.name) / "line.wav"
+        runner = "import sys; open(sys.argv[1], 'wb').write(b'RIFFming')"
+        self.config.write_text(json_dump({
+            "ming": {"enabled": True, "command": [sys.executable, "-c", runner, "{out}", "{ref_audio}", "{text}"]},
+        }), encoding="utf-8")
+        with mock.patch.object(vr.Path, "home", return_value=home), \
+                mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")):
+            code, stdout, _ = run_cli("--breeze-profile", "P", "--engine", "say", "--out", str(out), "機密測試")
+        self.assertEqual(code, 0)
+        self.assertIn("mode=ming-file", stdout)
+        self.assertEqual(out.read_bytes(), b"RIFFming")
+
+    def test_local_only_clone_uses_voxcpm2(self) -> None:
+        home = self.local_profile()
+        local = mock.Mock(return_value=(True, "mode=voxcpm2-local-clone voice=P output=<temp>"))
+        with mock.patch.object(vr.Path, "home", return_value=home), \
+                mock.patch.object(vr, "voxcpm2_clone_file", local), \
+                mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")):
+            code, out, _ = run_cli("--breeze-profile", "P", "--engine", "say", "機密測試")
+        self.assertEqual(code, 0)
+        self.assertIn("mode=voxcpm2-local-clone", out)
+
+    def test_local_only_refuses_cloud_clone_engine(self) -> None:
+        home = self.local_profile()
+        with mock.patch.object(vr.Path, "home", return_value=home), \
+                mock.patch.object(vr, "drama3_file", must_not_run("drama3_file")):
+            code, _, err = run_cli("--breeze-profile", "P", "--engine", "say", "--clone-engine", "fish", "機密測試")
+        self.assertEqual(code, 2)
+        self.assertIn("--clone-engine fish is a cloud clone", err)
 
 def json_dump(data: dict) -> str:
     import json

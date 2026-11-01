@@ -1892,7 +1892,7 @@ This reference adapts AI agent global-setting guides into the `cross-device-sync
 - Traditional Chinese female profile: `zh-TW-HsiaoChenNeural`.
 - Traditional Chinese male profile: `zh-TW-YunJheNeural`.
 - Edge-TTS is a cloud TTS service. Do not use it for sensitive text unless the user accepts that boundary.
-- Do not substitute voice cloning. Authorized voice cloning runs only on explicit request through `voice-reply --breeze-profile` (Breeze Blue cloud clone first, local VoxCPM2 fallback); offline-only cloning and voice design use `voxcpm2-voice-cloner`.
+- Do not substitute voice cloning. Authorized voice cloning runs only on explicit request through `voice-reply --breeze-profile` (clone order in `knowledge/聲音生成路由.md`); confidential text adds `--engine say`, which skips the Breeze Blue cloud clone. `voxcpm2-voice-cloner` is used directly only to set up the runtime and create or record a profile.
 
 ## Speech-To-Text Rules
 
