@@ -18,6 +18,7 @@
 - 聲音路由後續（Kie key 實測、要用 API Default 聲音時先試聽選定、GPU runner 實測）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - Colab 測試短片與審核橋接假資料測試（只用每月免費單元）：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 上游比對提案與低度項目（11-02 週一已比對 shanshiba 四版到 `d0d609f`；新提案：H3 換角色／換頭 LoRA、Suno 局部重唱）：`100_Todo/backlog.md`〈上游比對提案（11-02）〉〈上游比對提案（10-31）〉〈其他選做〉。
+- Engineering Methods 上游 11-06 比對到 `4ae2317d`（略過 in-progress）；提案：Item 40〈未直接安裝的上游項目〉手寫數字與 `deprecated/` 說法過時：`100_Todo/backlog.md`〈上游比對提案（11-06）〉。
 - 每週復盤（vault 重整 → 協作週報）11-01 週日尚未跑；下次開工先問 Arry 要不要補。
 
 ## Blockers
