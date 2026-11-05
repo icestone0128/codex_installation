@@ -269,7 +269,7 @@
 37：voice-reply；三 Agent 共用的 macOS 語音回覆 skill，優先 ElevenLabs，無法使用時自動切換 Edge-TTS，女聲最後退到 macOS `say` 離線備援、男聲在 Apple Chenghan 之後停止；Breeze Blue 公開聲音只在指定 `--engine breeze` 時使用；經本人同意的克隆聲音用 `--breeze-profile` 指定，先走 Breeze 雲端克隆、不足時改走本機 VoxCPM2；本機 runtime 沿用 `{{CODEX_HOME}}/voice-reply/.venv` 與 `{{CODEX_HOME}}/python-tools/bin`，但三個 Agent 都呼叫同一 wrapper
 38：yaml-image-deck；通用 YAML-controlled image-first deck，不限定 SOIL；用固定視覺語法、受控版型、黃金樣張與逐頁 YAML 內容產生 NotebookLM-style 圖片式簡報
 39：Coach Skill；Arry 私人來源橋接型安裝群組，驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`；需要私人 `{{SYNC_ROOT}}`，公開 Item 不含四套私人 corpus
-40：Engineering Methods Skill Suite；完整內嵌 `engineering-methods`、`grill-me` 與其他 25 個穩定工程／生產力 skills（共 27 個），追蹤 `mattpocock/skills` 全部 38 項來源，提供只讀更新檢查、跨 Agent adapters 與隔離驗證器
+40：Engineering Methods Skill Suite；完整內嵌 `engineering-methods`、`grill-me` 與其他 25 個穩定工程／生產力 skills（共 27 個），追蹤 `mattpocock/skills` 全部 39 項來源，提供只讀更新檢查、跨 Agent adapters 與隔離驗證器
 41：clasp-setup；共用 clasp v3 CLI 管理 Apps Script clone／pull、manifest、push 與 Web App deployment，包含專案 target、備份、上傳清單、OAuth／憑證檔與公開存取安全閘門
 42：speak-human-tw；完整內嵌 MIT 授權上游 v1.4.0 的繁體中文去 AI 味 skill，含 38 種痕跡模式庫、誤殺邊界、台灣在地化層、五情境力度表、保護清單與 42 條 benchmark；強制「先列編號清單、等使用者勾選、才動筆或動檔案」
 43：visual-prompt-kit；完整內嵌文章轉視覺設計提案的 skill，含封面、輪播、Concept Card、Landing Page 圖卡與第四週 HTML 版位；一般版位只出 brief，生圖交 image-generator。第四週直接繼承第三週已確認的文案、圖片配置、正式圖像與 visual DNA，不重複詢問上游內容或風格；Part 僅作內部防漏，會自動完成全部 Part、合併、圖片置換與驗收，只交付完整單一 CMS HTML，成品完成後才詢問一次發布目標。**風格庫為外部依賴、不內嵌**，缺庫時走內建風格的無庫模式

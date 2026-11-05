@@ -53,9 +53,9 @@ skill 保留上游 ID，方便追蹤更新。
 
 ## 未直接安裝的上游項目
 
-上游 manifest 仍追蹤全部 38 個 skill 目錄，但下列 11 個不進正式套件（上游原有的 `deprecated/` 與 `personal/` 目錄已移除）：
+本套件的 manifest 追蹤上游全部 39 個 skill 目錄，但下列 12 個不進正式套件（上游的 `deprecated/` 目錄只剩一份說明此分類已清空的 README，`personal/` 目錄已移除）：
 
-- `in-progress/` 7 個（`chief-of-staff`、`claude-handoff`、`loop-me`、`setup-ts-deep-modules`、`writing-beats`、`writing-fragments`、`writing-shape`）：尚未穩定，不加入全域觸發面。
+- `in-progress/` 8 個（`chief-of-staff`、`claude-handoff`、`loop-me`、`setup-ts-deep-modules`、`software-factory`、`writing-beats`、`writing-fragments`、`writing-shape`）：尚未穩定，不加入全域觸發面。
 - `misc/` 4 個（`git-guardrails-claude-code`、`migrate-to-shoehorn`、`scaffold-exercises`、`setup-pre-commit`）：不屬於本工程方法核心或為單一工具專屬腳本。
 
 完整來源路徑、安裝映射與排除理由位於：

@@ -2,10 +2,6 @@
 
 多主題待辦、提案與長程序步驟的主版本。`HANDOFF.md` 的 Next action 只留一行指向這裡的對應段落；完成的項目直接刪除（git 保留歷史），不要打勾留著。
 
-## 上游比對提案（11-06）
-
-- Engineering Methods 上游 11-06 週五排程比對到 `4ae2317d`（只動 `skills/in-progress/`，判定略過）。全新 Agent 複驗抓到 LazyPack Item 40〈未直接安裝的上游項目〉手寫段落是舊數字：應改成 manifest 追蹤 39 個、不進套件 12 個、`in-progress/` 8 個並補上 `software-factory`；同段「`deprecated/` 目錄已移除」與上游現況（`skills/deprecated/README.md` 仍在）及內嵌 integration-map 不符。這段不在內嵌區塊內，sync 腳本不會重建，本輪未改；照 upstream-refresh 規則改成提案。
-
 ## 上游比對提案（10-31）
 
 **上游 10-31 比對後的提案（`local-ai-short-film` 已升到 0.9.0；唱詞歌已整合到 `media-asset-kit` 0.2.0；以下只提案、未動手）**：
