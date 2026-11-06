@@ -899,8 +899,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.9.4"
-  last-updated: "2026-11-02"
+  version: "0.10.0"
+  last-updated: "2026-11-06"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -967,7 +967,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 ## 做片
 
-進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。流程、三個人工關卡、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)。
+進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。流程、三個人工關卡、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)；已拍好的鏡頭要換角色或換頭時，看同檔〈選用：替換已拍好鏡頭裡的角色〉（只限本機 runtime，LoRA 下載前先問）。
 
 不可省略的接法：
 
@@ -991,6 +991,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 台詞走 `voice-reply` 時，`film_voice_reply.py check` 沒有印出 `ok=yes`、實際 runtime 的 EDL 算法未知或報告已過期，就不跑語音敏感 stage。檢查辨識已知連續修剪與 24fps 對齊算法，時間軸仍以預計 H3 長度估算，不宣稱已驗證實際生成片段。
 - 克隆角色的 Breeze Blue 停下後，使用者還沒選要自己領額度重跑，還是加 `--local-clone` 改本機（MacBook Air CPU 一句約 18 分鐘）。
 - 參考音來源沒有本人同意。
+- 換角色／換頭：新角色或原片沒有使用權利，或使用者還沒同意下載約 390MB 的 LoRA。
 
 ## 驗收
 
@@ -1280,7 +1281,8 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.m
 
 - MiniMax H3 與 Music 3：可商用，年營收超過 2,000 萬美元要另取書面授權；不得用產出改進其他 AI 模型。DMAD LoRA 與 H3 ControlNet 沿用 H3 授權。
 - Apache-2.0：Qwen-Image-Edit 2511、VoxCPM2、BreezyVoice、g2pW、FlashVSR、H3 用的 Qwen3-VL 文字編碼器。
-- 授權不明（只附連結、不轉散布）：BS-RoFormer 分軌模型、幾個動作 LoRA。
+- 授權不明（只附連結、不轉散布）：BS-RoFormer 分軌模型、幾個動作 LoRA、換頭 LoRA（Alissonerdx `head_swap`）。
+- 換角色 LoRA（Alissonerdx `body_swap`）：BFS Character Swap Community License 1.1，可商用、做出的影片可公開或販售；年營收超過 100 萬美元的組織商用時要標示作者與 LoRA 並附模型頁連結；不能單獨販售權重，也不能做成 API 或 SaaS 服務（2026-11-06 讀過模型頁上的授權全文）。用法見 [production-flow.md](production-flow.md)〈選用：替換已拍好鏡頭裡的角色〉。
 - ComfyUI 與 FlashVSR 節點是 GPL-3.0；上游 `tools/flashvsr_cli.py` 因為直接 import 它們，該檔也是 GPL-3.0-or-later。nvidia-vfx 是 NVIDIA 專有授權，由使用者自行安裝。
 - `sfx/` 的 58 個音效是 Freesound CC0，可商用、免標示。
 - Google Colab CLI（`google-colab-cli`）是 Google 的 Apache-2.0 套件，由使用者的電腦安裝；Windows 修補只改使用者自己裝好的那份。
@@ -1348,6 +1350,37 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 - 慢推鏡頭只推一點點（上游抓約 5%），推多了會變大特寫、臉跑掉；也不要用遮罩把背景換回首幀，人物邊緣會被切掉。
 - 審片時每秒抽一格，背景突然冒人、糊掉、道具不連戲的鏡頭修好才能用。
 - 首幀走雲端 Image 2.5 時，小孩靠近井邊、月台這類危險場景可能被安全機制擋下，改畫已經脫險的畫面。
+
+### 選用：替換已拍好鏡頭裡的角色（換角色／換頭）
+
+用在鏡頭本身已經合格（場景、動作、對嘴都好），只是人要換掉的時候，例如同一支片換主角，或某一鏡的臉跑掉了。上游 2026-11-01 起的 `tools/h3_edit.py` 多了兩種做法，用社群作者 Alissonerdx 訓練的 LoRA，把原片整段當成引導畫面：
+
+| `recipe` | 換掉什麼 | 留下什麼 | LoRA 授權 |
+| :-- | :-- | :-- | :-- |
+| `body_swap` | 整個人：臉、頭髮、身形、服裝 | 場景、鏡頭、動作、表情、原音 | BFS Character Swap Community License 1.1：個人、教學與商用都可以，做出來的影片可以公開或販售；年營收超過 100 萬美元的組織拿來商用時，要在片尾或說明標示作者與 LoRA 並附模型頁連結；不能單獨販售權重，也不能做成 API 或 SaaS 服務 |
+| `head_swap` | 只換頭 | 身體、服裝、表演、原音 | **沒有標示授權**（上游 2026-11-01 查證時，模型頁的授權清單沒有列它；等同保留所有權利）：只當自己測試，公開或營利前請使用者自己確認 |
+
+兩個都是 H3 的衍生作品，H3 的授權、地區與 AI 標示規定照樣適用（見 [licenses-and-limits.md](licenses-and-limits.md)）。
+
+**先過四關**：
+
+1. **人物與原片都要有權利**：新角色只能是專案自己的角色，或本人同意、使用者有權使用肖像的真人；不換成公眾人物或其他人的臉（上游 `h3_edit.py` 開頭寫的規則，與 [licenses-and-limits.md](licenses-and-limits.md)〈先確認的四件事〉第 4 點一致）。被換的原片也要是使用者有權使用的素材，例如自己用 H3 拍的鏡頭。
+2. **只有本機 runtime 能跑**：要 Windows＋NVIDIA、已照上游裝好 H3。Colab 雖然會把整個 `tools/` 一起上傳，但雲端沒有呼叫它的入口，雲端安裝也不下載這兩個 LoRA；Mac 也不行。
+3. **實際執行的那份要夠新**：真正執行的是 runtime 裡的 `C:\AI\tools\h3_edit.py`，它是安裝時從副本複製過去的，`local_film_setup.py install` 的 `git pull --ff-only` 只更新副本、不會更新它。先 `install` 更新副本，再在 `C:\AI\tools\h3_edit.py` 搜尋 `RECIPES`；找不到就把副本 `tools\` 裡的 `h3_edit.py` 與 `h3_shot.py` 兩個檔複製到 `C:\AI\tools`（recipe 會呼叫 `h3_shot.py`），舊檔先改名留底。只複製這兩個就好；要整個 `tools\` 重新複製也可以，但之後要再跑一次 `groq-pick --enable`，否則 Groq 版挑音會被蓋回原版。新版 `h3_shot.py` 也會改到一般鏡頭的生成方式（例如上游 11-02 改了預設值），複製後先重跑上游 `smoke_test.py`，全部 OK 再拍。
+4. **下載要先問**：兩個 LoRA 合計約 390MB，清單是副本的 `setup/downloads_swap.json`。先把大小和上表的授權講給使用者聽，同意後才在副本的 `setup` 資料夾用 H3 的 Python 跑 `download.py downloads_swap.json`；上游下載程式會比對清單裡的 SHA-256。
+
+**怎麼做**：在那一鏡旁邊寫一份 `edit.json`，至少有 `source_video`（原片）、`identity_image`（新角色的定妝照）、`recipe` 與 `details`。`details` 用英文寫：`body_swap` 從頭寫到腳、第一個字是性別、不加冠詞與句點；`head_swap` 只寫臉和頭（臉型、膚色、眼睛、髮型、眼鏡）；沒寫 `details` 時程式會改用 `new_desc`。`describe`、`old_desc`、`style`、`setting`、`soundscape` 在這兩種做法下不會用到。先加 `--dry-run` 只產生 `prompt.txt` 給人看，再正式跑：
+
+```bat
+C:\AI\H3\venv\Scripts\python.exe C:\AI\tools\h3_edit.py edit.json --out <輸出資料夾> --dry-run
+```
+
+**上游實測與注意**：
+
+- 新舊角色長得差很多時換得動，台詞近景也能留住場景、其他人和原音；兩個外型很像的人（同年齡、同制服）換不太動。
+- `head_swap` 會讓畫面色調偏暖，和前後鏡頭並排檢查，必要時在剪接時調色。
+- 原片會被裁成 17 的倍數再加 5 格，至少 22 格；尾巴最多少 16 格（約 0.7 秒），聲音也跟著變短，剪接時對一下長度。上游一律當 24fps 處理（H3 拍的鏡頭就是 24fps），其他來源的影片先轉成 24fps 再換，否則長度和原音會對不上。
+- 換完的鏡頭照常跑抽格、聽寫與自審；`TOOL_EVALUATION.md` 的 `gen-local-ai-film` 列寫明用了哪個 `recipe`、LoRA 名稱與授權。
 
 ## 與全域規則的接法
 

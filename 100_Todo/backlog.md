@@ -11,12 +11,14 @@
 - [ ] 饒舌對決技能＋`template_battle`（新 skill，要 Suno 或 YuE2＋Ming，上游預設會用付費的 Image 2.5 畫圖）。
 - [ ] 多個 Colab 帳號同時跑 H3（`HYBRID_COLAB_HOMES`）：要登入第二個帳號、花費成倍；目前由 `local_film_setup.py` 擋下。
 
-## 上游比對提案（11-02）
+## kie_suno.py 低度後續（11-06）
 
-**上游 11-02 週一比對後的提案（`local-ai-short-film` 0.9.4、`media-asset-kit` 0.3.5 已整合其餘部分；以下只提案、未動手）**：
+**11-06 第五輪全新 Agent 驗收留下的低級項目（`media-asset-kit` 0.4.0；都不會丟錢或遺失任務，選做）**：
 
-- [ ] H3 換角色／換頭（上游 `tools/h3_edit.py` 的 `recipe: body_swap|head_swap`）：要下載約 390MB 的 Alissonerdx LoRA（`setup/downloads_swap.json`）；換角色是 BFS Character Swap License（不可做成 API／SaaS，大型組織要署名），換頭 LoRA 沒有標授權。要用再決定是否寫進 `local-ai-short-film`。
-- [ ] Suno 局部重唱：上游用 Kie.ai `replace-section` 只重唱幾個字或副歌再剪回定稿；本機 `kie_suno.py` 沒有這個指令，要擴充腳本、估點數並驗收。
+- [ ] 任務檔寫不進去時印出的救回 JSON，在 Windows cp950 輸出加上 emoji 或 Big5 外的字會 `UnicodeEncodeError`：`save_task` 改用 `ensure_ascii=True` 印。
+- [ ] `file_safe` 沒限制長度：255 位元組檔名上限的檔案系統上，約 82 個中文字以上的歌名會 `WRITE_FAIL`，而提示只叫人查權限與空間；截到約 60 字或在提示補「改短任務檔的 title」。
+- [ ] 歌名與 tag 都用 `_` 相接，`x_a1`＋`b` 與 `x`＋`a1_b` 會撞成同一個 mp3 檔名；改用 tag 不允許的分隔字元。
+- [ ] 下載途中斷線的 `http.client.IncompleteRead` 沒被攔下，會印錯誤堆疊而不是 `NET_FAIL`（重跑 poll 可恢復）；except 加 `http.client.HTTPException`。
 
 ## Colab 運算單元規則
 

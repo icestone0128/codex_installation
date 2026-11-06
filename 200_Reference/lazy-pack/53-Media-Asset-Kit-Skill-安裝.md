@@ -788,8 +788,8 @@ name: media-asset-kit
 description: "觸發：找音效、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
 metadata:
   short-description: "CC0 音效、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.3.5"
-  last-updated: "2026-11-02"
+  version: "0.4.0"
+  last-updated: "2026-11-06"
 ---
 
 # 影音素材工具箱
@@ -860,7 +860,7 @@ python3 "$H" estimate --duration 6 --count 40            # 估整支片
 python3 "$H" run --prompt "..." --first-frame kf.png --duration 6 --out shot01   # 先印估價，不送出
 python3 "$H" run ... --yes                               # 使用者確認金額後才加
 python3 "$H" run --shot spec.json --out S01 --yes        # local-ai-short-film 的鏡頭規格
-python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py" key-check   # 唱詞歌：有沒有 Kie.ai key（不扣點）
+python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py" key-check   # 唱詞歌：有沒有 Kie.ai key（不扣點）；submit 生歌、replace 局部重唱都先估價
 python3 "$H" regen --base-video shot01/clip.mp4 --prompt-file shot01/prompt.txt --first-frame kf.png --out shot01 --yes
 ```
 
@@ -1167,6 +1167,26 @@ python3 "$S" poll song/kie_task_a1.json                   # 下載 2 版 MP3
 - 每次送出生 2 版。不滿意先改曲風再抽，換 `--tag a2`，每次送出前都再報一次點數。
 - 金鑰由使用者本人存：在 kie.ai 建立 API key 並複製後，執行 `kie_suno.py save-key --from-clipboard`，再 `key-check`。Agent 不經手金鑰內容。
 
+**局部重唱（只限 1a 生出來的歌）**
+
+```bash
+python3 "$S" replace song/kie_task_a1.json --version 2 --start 41.5 --end 53 \
+  --part-lyrics window.txt --swap "堯舜=姚 順" --tag r1     # 先印估價，exit 3
+python3 "$S" replace ... --yes                              # 報過價、使用者同意後才加
+python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
+```
+
+- 來源一定是已經 `poll` 成功的那份任務檔，`--version` 必填，是定稿那一版（`_v1` 是 1、`_v2` 是 2）。網頁（1b）做的歌沒有任務檔，不能用這個指令。預設的演唱描述是照國語歌寫的，其他語言的歌用 `--prompt` 換掉。
+- **時間是歌曲時間**：`--start`／`--end` 從 `--version` 那一版下載下來的原檔（`_vN.mp3`）的 0 秒算起；不是影片時間，也不是剪接過、改過前奏的定稿檔。影片和歌差一段前奏，弄錯會換到別句。範圍至少 10 秒（Kie.ai 規定），知道整首長度時超過一半也擋。範圍對齊小節線、把要改的字包在中間。
+- `window.txt` 放**範圍內的每一句**（只給要改的那句，人聲會跑到別處），整段只用 Verse 類標籤（上游實測窗內放 `[Breakdown]` 這類標籤會唱慢、句子往後掉，腳本會提醒）。範圍從副歌接主歌的地方開始時，Suno 常整段不開口，標籤改寫成要它第一拍就開口的 Verse，例如 `[Rap Verse: vocals enter on beat one, no pause]`。要改的字直接寫同音常用字。`--swap 原句=新句` 同步改送去的全曲歌詞，同一句出現多次時會全部換，腳本會提醒。字幕檔照樣寫正確的字。同一個字抽了好幾版都唱錯時，換同音字沒用，改一個押同韻的詞。
+- **點數先報**：腳本不知道價格。送出前先看 kie.ai 的 Suno API 頁（`kie.ai/suno-api`）上 Replace Section 標的點數，沒有再查價目頁（`/pricing` 目前沒有這一項），把看到的數字報給使用者；兩頁都查不到就照實說價格未知。使用者同意才加 `--yes`。送出前後各跑一次 `key-check`，事後再報實際用量。
+- **挑版**：候選要在**最終混音**上逐句切窗聽寫（分軌上對了，混音裡可能還是錯；聽寫照全域 STT 路線走 Groq 優先，每句前後各多留約 0.3 秒），句與句之間的空檔也要單獨聽，Suno 可能在那裡多唱聲音。Suno 常從範圍前 6–10 秒就開始和原版不同，所以範圍前面那幾句也要一起比。
+- **接回定稿**：新版只有重唱範圍內能用，範圍外 Suno 會重生、和定稿不同，所以不能整首替換。接法是**人聲連同音樂整段換**：在範圍內挑出真正需要的那一段（不必是整個範圍），用候選的完整混音蓋回定稿，兩端各做約 25–30 毫秒的交叉淡化；接之前先比兩版的低頻包絡，把時間差對到 10 毫秒以內。不要只換人聲分軌：人聲軌裡常混著音樂底，只換人聲會在停頓處留下無聲的破洞。本 skill 沒有接回工具，照這幾點用 ffmpeg 做。
+- **長度變了怎麼處理**：候選唱得比原版快、提早進下一句時，就在原版同一句的位置接回去，整首會少那幾小節，接點之後的字幕與鏡頭要整段往前移、重新對齊。只差一點點時，也可以把那段稍微變速（±6% 以內，用 ffmpeg `atempo` 這類不改音高的變速）放回原本的拍子，時間軸就不用動。明顯唱得比原版慢的候選不要硬接，換另一版或再抽。長度沒變時，範圍外的字幕與鏡頭都不動，影片只要重拍唱到改動句的對嘴鏡。
+- **接點怎麼選**：接點要對到同一個小節，不能只看拍點一致（拍子對了、樂句錯兩拍的情況上游遇過）；比兩版同一段的和聲與人聲音高確認，再選兩版都在換氣、同時沒有人聲的位置。不要用聽寫的字時間決定切點。接點一定要人耳聽過；同一處接了兩次還是不順就停手，改用 Suno 一路唱過去的連續段，或只用原唱刪掉整小節。
+- **交出試聽前**：分句聽寫換掉的句子和前後各一句（不只看新句有沒有唱出來），掃一次全曲音量找破洞（先濾掉 300 Hz 以下、轉單聲道，每 50 毫秒量一次，找低於 −42 dB 超過 0.1 秒，或比前半秒突然掉 8 dB 以上的位置，逐一確認是不是刻意的），再給人聽完整首。
+- 只換副歌時，Suno 可能把原本唱兩遍的副歌改成慢慢唱一遍，或把下一段也唱進範圍裡，這種版本直接淘汰；試聽要放到副歌，讓人和原版比。
+
 **1b. Agent 代操作 Suno 網頁**
 
 - 只有付費方案才走這條（免費方案不能下載，見上方規則）。
@@ -1190,7 +1210,7 @@ python3 "$S" poll song/kie_task_a1.json                   # 下載 2 版 MP3
 - **結尾高潮要一步步堆**（上游用在饒舌對決的殺招段；其他歌有明確高潮段時也可參考，片尾曲、抒情歌不必套）：最後約 8 句分成四步寫，先抽掉鼓、人聲壓低，再讓鼓回來、咬字加重，接著每兩句加一層、越唱越高越大聲，最後一句前空一拍、全曲最大聲；全程同一個 BPM，不加速。歌詞裡用短的段落標籤（例如 `[Breakdown: no drums, whispered rap]`、`[Build-up: ...]`、`[Drop: shouted]`），長篇描述 Suno 幾乎不理。
 - 上游抽了 16 版，大約四分之一真的在殺句前空一拍，人聲響度仍然偏平。做法是多抽幾版，聽伴奏有沒有收、殺句前有沒有空拍，挑出有做到的給人選；每多抽一次都照上面的規則先報點數或額度。
 - **冷僻的專有名詞先查**：堯、舜這類少見的字 Suno 很容易每版都唱錯。歌詞裡有這類字時，先抽一兩版、逐句聽寫看那幾個字唱得對不對（有上游 runtime 用 `pick_song.py`；沒有的話走全域 STT 路線 `video-processing-automation/scripts/transcribe_preferred.py`，Groq 優先），唱歪就改用讀音相同的常用字送去生成，字幕再換回正確寫法。
-- 歌已經定稿才發現某幾個字唱錯，或只想換掉副歌時，上游用 Kie.ai 的局部重唱：只重生一小段、再把那段人聲剪回定稿。本 skill 的 `kie_suno.py` 目前沒有這個指令，要用就得另外擴充並先估點數，所以先停下來問使用者。局部重唱的成品只有重唱範圍內那段能用（範圍外 Suno 會整段重生、和定稿不同），只接回那一段，伴奏與時間軸不動。
+- 歌已經定稿才發現某幾個字唱錯，或只想換掉副歌時，用上方 1a 的「局部重唱」只重生一小段，再接回定稿；不要為了一句整首重抽。
 
 ## 共用步驟
 
@@ -1217,7 +1237,7 @@ python3 "$S" poll song/kie_task_a1.json                   # 下載 2 版 MP3
 ## 停止條件
 
 - 還沒問使用者有沒有 Suno，或還沒問營利與否就要選模型。
-- Kie.ai 估價還沒給使用者確認就要加 `--yes`；或代操作 Suno 網頁時碰到登入、驗證碼、付款頁。
+- Kie.ai 估價還沒給使用者確認就要加 `--yes`（`submit` 與 `replace` 都一樣）；或代操作 Suno 網頁時碰到登入、驗證碼、付款頁。
 - 要營利卻只有 YuE2 可用。
 - 這台電腦跑不了選定的模型（見〈在哪裡跑〉）。
 - ACE-Step 模型還沒下載，而使用者還沒同意約 30GB 的下載量。
@@ -1421,14 +1441,16 @@ Subcommands:
   save-key   store the Kie.ai API key in the local secrets folder (never printed)
   key-check  verify the key and show remaining credits (free, read-only)
   submit     lyrics + style -> one Suno task (2 versions); asks for --yes first
-  poll       wait for a task and download its MP3 files
+  replace    re-sing one window (>= 10 s) of a finished version (Kie.ai replace-section); asks for --yes first
+  poll       wait for a task (submit or replace) and download its MP3 files
 
 Standard library only, Python 3.9+, macOS / Linux / Windows.
-Nothing is sent and nothing is charged unless --yes is given: submit first prints the
-estimate and exits 3, and the agent must show it to the user before re-running.
+Nothing is sent and nothing is charged unless --yes is given: submit and replace first print the
+estimate and exit 3, and the agent must show it to the user before re-running.
 
-Request shape follows shanshiba-workflow's pipeline/template_battle/kie_suno.py
-(MIT, (c) 2026 mathruffian-dot); rewritten for any single song instead of battle.json.
+Request shape follows shanshiba-workflow's pipeline/template_battle/kie_suno.py and
+suno_replace.py (MIT, (c) 2026 mathruffian-dot); rewritten for any single song instead of battle.json.
+replace-section fields and the 10-second minimum follow docs.kie.ai/suno-api/replace-section.
 Kie.ai is a third-party service in front of Suno, not an official Suno API. Use it only when the
 user has Suno (Arry 2026-11-01); see references/song-vocals.md.
 """
@@ -1437,8 +1459,10 @@ from __future__ import annotations
 import argparse
 import getpass
 import json
+import math
 import os
 import platform
+import re
 import subprocess
 import sys
 import time
@@ -1452,6 +1476,15 @@ UA = "Mozilla/5.0"
 CREDITS_PER_SUBMIT = 12
 STYLE_LIMIT = 1000
 EXIT_NEEDS_YES = 3
+TAG_CHARS = re.compile(r"[A-Za-z0-9_-]+")
+REPLACE_MIN_S = 10.0
+# the replace-section docs also cap the window at half the song; enforced when the version's length is known
+REPLACE_MAX_SHARE = 0.5
+# The docs describe "prompt" loosely; upstream uses it as a singing direction and the lyrics field for the words.
+REPLACE_PROMPT = ("Same singer, same beat, same arrangement and flow. Each line keeps its original length, "
+                  "do not slow down. Every Mandarin syllable sung clearly.")
+# replace-section has no line on /pricing; the Suno API page shows per-feature credits next to its playground
+PRICING_URLS = ("https://kie.ai/suno-api", "https://kie.ai/pricing")
 
 
 def secrets_dir() -> Path:
@@ -1565,7 +1598,36 @@ def cmd_key_check(args: argparse.Namespace) -> int:
     return 0
 
 
+def checked_tag(tag: str) -> str:
+    """The tag becomes part of a file name: refuse anything that could break the write after paying."""
+    if not TAG_CHARS.fullmatch(tag):
+        raise SystemExit(f"--tag 只能用英文字母、數字、底線或連字號：{tag}")
+    return tag
+
+
+def save_task(task_file: Path, task_id: str, record: dict) -> None:
+    """Print the paid task id before writing, so a failed write never loses it."""
+    print(f"SUBMITTED {task_id}", flush=True)
+    payload = json.dumps({"taskId": task_id, **record}, ensure_ascii=False, indent=1)
+    try:
+        task_file.write_text(payload, encoding="utf-8")
+    except OSError as err:
+        print(payload)
+        raise SystemExit(f"任務已送出（taskId {task_id}），但寫不進 {task_file}：{err}。不要重送：把上面整段 JSON "
+                         f"存成可寫資料夾裡的 {task_file.name}，再對它跑 poll")
+    print(f"TASK_FILE {task_file}")
+
+
+def file_safe(text: str) -> str:
+    """Song titles may hold characters no file name allows (/ anywhere, :*?"<>| on Windows)."""
+    return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", text).strip(" .") or "song"
+
+
 def cmd_submit(args: argparse.Namespace) -> int:
+    tag = checked_tag(args.tag)
+    task_file = Path(args.out) / f"kie_task_{tag}.json"
+    if task_file.exists():
+        raise SystemExit(f"{task_file} 已存在；換一個 --tag，避免蓋掉之前的任務紀錄")
     lyrics = Path(args.lyrics).read_text(encoding="utf-8").strip()
     style = " ".join(Path(args.style).read_text(encoding="utf-8").split())
     if len(style) > STYLE_LIMIT:
@@ -1582,15 +1644,94 @@ def cmd_submit(args: argparse.Namespace) -> int:
         print(f"ESTIMATE 一次送出生 2 版，約 {CREDITS_PER_SUBMIT} 點（上游 2026-10 數字，實際以 kie.ai 為準）。"
               f"歌名「{args.title}」、{args.gender}、{args.duration} 秒、模型 {args.model}。使用者同意後加 --yes。")
         return EXIT_NEEDS_YES
+    task_file.parent.mkdir(parents=True, exist_ok=True)
     res = call(require_key(), "/jobs/createTask", {"model": "ai-music-api/generate", "input": task_input})
     if res.get("code") != 200:
         raise SystemExit(f"送出失敗：{res.get('code')} {res.get('msg')}")
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    task_file = out / f"kie_task_{args.tag}.json"
-    task_file.write_text(json.dumps({"taskId": res["data"]["taskId"], "input": task_input,
-                                     "submitted": time.time()}, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"SUBMITTED {res['data']['taskId']} → {task_file}")
+    save_task(task_file, res["data"]["taskId"], {"input": task_input, "submitted": time.time()})
+    return 0
+
+
+def build_replace_input(source: dict, version: int, start: float, end: float,
+                        swaps: list[str], part_lyrics: str, prompt: str) -> dict:
+    """Turn a finished submit task file into a replace-section input; raises SystemExit on bad input.
+
+    part_lyrics is every line sung inside the window (upstream: giving only the changed line makes the
+    vocal drift to another spot); swaps change the same words in the full lyrics sent along with it.
+    """
+    if not (math.isfinite(start) and math.isfinite(end)):
+        raise SystemExit("--start／--end 要是有限的秒數")
+    if source.get("state") != "success" or not source.get("raw"):
+        raise SystemExit("來源任務還沒成功下載：先對它跑 poll，看到 SAVED 再重唱")
+    items = json.loads(source["raw"]["resultJson"])["data"]
+    if not 1 <= version <= len(items):
+        raise SystemExit(f"--version 要在 1–{len(items)} 之間（對應下載的 _v1、_v2）")
+    item = items[version - 1]
+    # Kie.ai takes two decimals: check the values actually sent (+ 0.0 turns a rounded -0.0 into 0.0)
+    start, end = round(start, 2) + 0.0, round(end, 2) + 0.0
+    if start < 0:
+        raise SystemExit(f"開始秒數 {start} 不能小於 0")
+    span = round(end - start, 2)
+    if span < REPLACE_MIN_S:
+        raise SystemExit(f"重唱範圍 {span} 秒；Kie.ai 要求至少 {REPLACE_MIN_S:g} 秒")
+    length = item.get("duration")
+    if isinstance(length, (int, float)) and length > 0:
+        if end > length:
+            raise SystemExit(f"結束 {end} 秒超過這一版的長度 {length} 秒")
+        if span > length * REPLACE_MAX_SHARE:
+            raise SystemExit(f"重唱範圍 {span} 秒超過整首 {length} 秒的一半，請縮小範圍")
+    if not part_lyrics.strip():
+        raise SystemExit("--part-lyrics 是空的：要放重唱範圍內的每一句")
+    src_in = source["input"]
+    full = src_in.get("full_lyrics") or src_in["lyrics"]
+    for pair in swaps:
+        old, sep, new = pair.partition("=")
+        if not sep or not old or not new:
+            raise SystemExit(f"--swap 要寫成 原句=新句：{pair}")
+        count = full.count(old)
+        if not count:
+            raise SystemExit(f"歌詞裡找不到：{old}")
+        if count > 1:
+            print(f"注意：「{old}」在全曲出現 {count} 次，送出的全曲歌詞會全部換掉", file=sys.stderr)
+        full = full.replace(old, new)
+    other_tags = sorted({line.strip() for line in part_lyrics.splitlines()
+                         if line.strip().startswith("[") and "verse" not in line.lower()})
+    if other_tags:
+        print(f"注意：重唱段有 {', '.join(other_tags)}；上游實測這類標籤會讓 Suno 唱慢、句子往後掉，建議整段只用 Verse 類標籤",
+              file=sys.stderr)
+    return {
+        "task_id": source["taskId"], "audio_id": item["id"], "title": src_in["title"],
+        "prompt": prompt, "tags": src_in.get("style") or src_in.get("tags", ""),
+        "negative_tags": src_in.get("negative_tags", ""), "vocal_gender": src_in.get("vocal_gender", ""),
+        "infill_start_s": start, "infill_end_s": end,
+        "full_lyrics": full, "lyrics": part_lyrics,
+    }
+
+
+def cmd_replace(args: argparse.Namespace) -> int:
+    tag = checked_tag(args.tag)
+    source_file = Path(args.task)
+    part_file = Path(args.part_lyrics)
+    for path in (source_file, part_file):
+        if not path.is_file():
+            raise SystemExit(f"找不到檔案：{path}")
+    source = json.loads(source_file.read_text(encoding="utf-8"))
+    part = part_file.read_text(encoding="utf-8").strip()
+    task_input = build_replace_input(source, args.version, args.start, args.end, args.swap or [], part, args.prompt)
+    task_file = source_file.parent / f"kie_task_{tag}.json"
+    if task_file.exists():
+        raise SystemExit(f"{task_file} 已存在；換一個 --tag，避免蓋掉之前的任務紀錄")
+    if not args.yes:
+        print(f"ESTIMATE 局部重唱的點數本腳本不知道：先看 {PRICING_URLS[0]} 上 Replace Section 標的點數"
+              f"（沒有再查 {PRICING_URLS[1]}），把數字報給使用者；兩頁都查不到就照實說價格未知（上游經驗是每次回 2 版）。"
+              f"來源 {source_file.name} 第 {args.version} 版、歌曲時間 {task_input['infill_start_s']}–{task_input['infill_end_s']} 秒"
+              f"（不是影片時間）。只有重唱範圍內那段能接回定稿。使用者同意後加 --yes。")
+        return EXIT_NEEDS_YES
+    res = call(require_key(), "/jobs/createTask", {"model": "ai-music-api/replace-section", "input": task_input})
+    if res.get("code") != 200:
+        raise SystemExit(f"送出失敗：{res.get('code')} {res.get('msg')}")
+    save_task(task_file, res["data"]["taskId"],
+              {"input": task_input, "source": source_file.name, "submitted": time.time()})
     return 0
 
 
@@ -1610,13 +1751,18 @@ def cmd_poll(args: argparse.Namespace) -> int:
     if state == "success":
         for n, item in enumerate(json.loads(info["resultJson"])["data"], 1):
             suffix = Path(item["audio_url"].split("?")[0]).suffix or ".mp3"
-            dest = task_file.parent / f"{task['input']['title']}_{task_file.stem.removeprefix('kie_task_')}_v{n}{suffix}"
+            stem = f"{file_safe(task['input']['title'])}_{task_file.stem.removeprefix('kie_task_')}"
+            dest = task_file.parent / f"{stem}_v{n}{suffix}"
             req = urllib.request.Request(item["audio_url"], headers={"User-Agent": UA})
             try:
                 with urllib.request.urlopen(req, timeout=300) as resp:
-                    dest.write_bytes(resp.read())
+                    audio = resp.read()
             except (urllib.error.URLError, TimeoutError, OSError) as err:
                 raise SystemExit(f"NET_FAIL 下載中斷（{getattr(err, 'reason', err)}）；歌已經生成，網路恢復後重跑 poll 即可，不用重送")
+            try:
+                dest.write_bytes(audio)
+            except OSError as err:
+                raise SystemExit(f"WRITE_FAIL 歌已經生成也下載了，但寫不進 {dest}（{err}）；確認資料夾可寫、空間夠，再重跑 poll，不用重送")
             task["files"].append(dest.name)
             print(f"SAVED {dest}", flush=True)
     task_file.write_text(json.dumps(task, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -1647,8 +1793,21 @@ def main() -> int:
     p.add_argument("--yes", action="store_true", help="使用者確認點數後才加")
     p.set_defaults(func=cmd_submit)
 
+    p = sub.add_parser("replace", help="只重唱定稿的一段（至少 10 秒；沒有 --yes 只估價）")
+    p.add_argument("task", help="已經 poll 成功的 kie_task_<標籤>.json")
+    p.add_argument("--version", type=int, required=True, help="定稿是第幾版（_v1＝1、_v2＝2）")
+    p.add_argument("--start", type=float, required=True, help="重唱開始秒數（歌曲時間，不是影片時間）")
+    p.add_argument("--end", type=float, required=True, help="重唱結束秒數，至少比開始多 10 秒")
+    p.add_argument("--part-lyrics", required=True,
+                   help="重唱範圍內每一句的歌詞檔（UTF-8，建議整段只用 Verse 類標籤；要改的字直接寫同音字）")
+    p.add_argument("--swap", action="append", help="原句=新句：同步改送去的全曲歌詞，可重複")
+    p.add_argument("--prompt", default=REPLACE_PROMPT, help="重唱段的演唱描述（英文；預設寫的是國語歌，其他語言要改）")
+    p.add_argument("--tag", required=True, help="這次重唱的標籤，例如 r1")
+    p.add_argument("--yes", action="store_true", help="使用者確認點數後才加")
+    p.set_defaults(func=cmd_replace)
+
     p = sub.add_parser("poll", help="等待任務完成並下載 MP3")
-    p.add_argument("task", help="submit 產生的 kie_task_<標籤>.json")
+    p.add_argument("task", help="submit 或 replace 產生的 kie_task_<標籤>.json")
     p.add_argument("--interval", type=int, default=20)
     p.add_argument("--timeout", type=int, default=900)
     p.set_defaults(func=cmd_poll)
