@@ -27,4 +27,4 @@ Colab 測試等每月免費單元；Firebase 操作前仍先核對目標專案�
 
 ## Last verified
 
-2026-11-06 17:5x CST，Claude Code（Arry 在場），device=Arrys-MacBook-Air；整合 11-02 兩項上游提案，全新 Agent 五輪驗收（第五輪 0 中高）；LazyPack 52 identical、0 version pin；懶人包與助手鏡像 diff -qr 一致。本次未跑 chezmoi checkpoint。
+2026-11-06 19:5x CST，Claude Code（Arry 在場），device=Arrys-MacBook-Air.local；收工：整合 11-02 兩項上游提案（commit 41115bb），全新 Agent 五輪驗收（第五輪 0 中高）；LazyPack 52 identical、knowledge 12 identical、0 version pin；懶人包與助手鏡像 diff -qr 一致；chezmoi clean；Codex skill 清單不需調整。
