@@ -899,8 +899,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.10.0"
-  last-updated: "2026-11-06"
+  version: "0.10.1"
+  last-updated: "2026-11-09"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -1090,6 +1090,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 - 授權沒有說「使用地」看人在哪還是機器在哪。權重實際被複製、執行的地方是美國或歐盟的機器，照字面讀，比較可能落在授權外。上游也說這不是法律意見，要使用者自己評估、自己承擔；想確認可以照授權第 II 條寫信問 MiniMax。
 - 替代做法：租台灣或日本機房的雲端 GPU，照副本裡 `cloud/vm/` 的安裝腳本自己架（上游沒在那種環境測過）。
 - 所以 Agent 的做法固定是：把上面這幾點講給使用者聽，使用者明確說要用，才執行 `colab-ack --accept-h3-region-risk`。沒有這筆紀錄，`colab` 子指令不會開機。使用者改變主意時用 `colab-ack --revoke`。
+- 上游 2026-11-04 起改成機房在美國／歐盟也照常開機、只顯示警語，副本的 `AGENT_SETUP.md` 也要 Agent 不要因此停下。本 skill 不跟：這是使用者要自己承擔的授權風險，上面這道確認維持不變，讀副本文件時以本節為準。
 
 不跑 H3 的工作（例如只用雲端做配音或生圖）一樣會在那台機器上下載 H3 以外的模型；預設的完整安裝也會下載 H3。只要開機就視同要用 H3，一律先過上面這關。
 
@@ -1123,6 +1124,26 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
   - 想手動調比例，設 `HYBRID_CLOUD_SHARE`（0 到 1 之間，給雲端的比例）。預留功能進上游的同一個 commit 也一併處理了預留只剩 1 支時會多拿、讓程式中斷的邊界情況，所以沒有哪個上游版本帶著這個錯誤。
   - 舊做法的實測：34 鏡比全部本機快約 45%，Colab 用掉約 2 單元。改成預留分配後，上游只實測了兩個帳號同時跑的情況，單一帳號沒有新數字。
   - 上游另外支援同時開好幾個 Colab 帳號（`HYBRID_COLAB_HOMES`，每個帳號各開一台 G4、各扣各的單元）。這要使用者再登入其他帳號，花費也會成倍，本 skill 的花費關卡沒有涵蓋，所以經 `local_film_setup.py colab` 執行時不會把這個變數傳下去，只用目前登入的那個帳號。本機 runtime 直接跑上游 `make_film.py h3` 時不經這支腳本：先確認環境裡沒有 `HYBRID_COLAB_HOMES`；有設 `H3_BACKEND=both` 也表示會開 Colab，要照本節先過授權地區與花費這兩關。
+  - 開跑後看 log，確認雲端真的接到鏡頭。上游遇過 Colab 開機失敗後靜靜改成全部本機跑，多花約 3 小時；沒接到就告訴使用者。新副本還有一種情況會跳過雲端：同名機器已經開著（log 寫「同名 session 已經開著」），因為那可能是別的工作的機器，做完的 `stop` 會把它關掉。確定是自己用 `HYBRID_KEEP=1` 留下的，才設 `HYBRID_KEEP=1` 或 `COLAB_REUSE=1` 接著用。
+
+## 開機前先估要開幾台（新副本才有，上游 2026-11-06 起）
+
+鏡頭多、而且每鏡的 `spec.json` 已經存在時（手寫的分鏡，或要大量重拍、`out/h3/<鏡>/` 留有上次的 spec），先用副本的 `cloud/colab_plan.py` 估算，把結果報給使用者，同意後再開機。
+
+一般範本的 spec 是 `h3` 階段當場產生，全雲端時更是在雲端機器上才寫，所以第一次拍之前沒有 spec：對片資料夾跑會得到 0 鏡，傳 `film.json` 會被當成一支預設 4 秒的鏡頭，這兩種結果都不能拿來報花費。這時改用下面〈花費與時間〉的每鏡數字乘上鏡數估算。
+
+```bash
+python3 <副本>/cloud/colab_plan.py <spec.json、鏡頭資料夾或清單.txt …> --no-query   # 不查餘額，離線估算
+python3 <副本>/cloud/colab_plan.py <…同上…> --local busy                             # 只用雲端（Mac、沒有 runtime 的電腦）
+```
+
+它讀每鏡的秒數、步數與解析度，列出各台數的總時間和單元，不開機、不花單元。以下依上游程式，未實跑：
+
+- 沒有 `--no-query` 時會跑 `colab usage` 查餘額；還沒登入時可能卡到 120 秒逾時，先用 `colab check` 確認已登入。`colab` 不在 PATH 時餘額會顯示 `?`。Windows 把 `python3` 換成 `py -3`。
+- `--local auto`（預設）只看 ComfyUI 佇列和 `nvidia-smi`，查不到就當本機有空。Mac 或沒有 runtime 的電腦一定要加 `--local busy`，否則表格會把根本跑不了的本機算進去。
+- 速度係數用上游的 RTX 5090 校正（G4 約 1.5 倍本機、開機約 3.7 分、每台約 9 單元／小時），本機是 16GB 顯卡時，本機時間和建議台數都要打折看。傳資料夾時，環境音鏡（`out/h3/<鏡>_amb/`）也會算進去，只重拍幾鏡時改傳那幾鏡的 spec。
+- 建議的停止條件是「多開一台，每多花 1 單元要省至少 5 分鐘」。
+- **不要照打它最後印的指令**：那些指令會設 `HYBRID_COLAB_HOMES` 或 `COLAB_HOMES`，或直接跑 `hybrid_h3.py`、`colab_only.py`、`colab_h3.py`，繞過本 skill 的授權與花費關卡。一律走 `local_film_setup.py colab`。本 skill 目前只規劃一台，建議超過一台時，把一台那列的時間與單元一併報給使用者。上游另有同帳號開兩台的做法（11-06 實測合計約 20 單元／小時），花費關卡只算一台，還沒納入，不要自行開第二台。
 
 ## 花費與時間（上游實測）
 
@@ -1273,6 +1294,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.m
 | 角色參考音 | Breeze TTS 2 | VoxCPM2 文字聲音設計，或自己有權利的真人錄音 |
 | 台詞配音 | H3 自念；念錯的句子用原專案 10-29 起的新預設 Ming-3.0-TTS（MIT），用不了時 BreezyVoice（Apache-2.0） | 不用換 |
 | 挑音的發音對照 | edge-tts | 自己錄標準音，或只靠聽寫挑；微軟朗讀服務沒有公開授權第三方使用 |
+| 聲調審核、換字找位置（上游 `pron_check.py`、`vc_swap.py`） | MMS_FA 強制對齊（CC-BY-NC 4.0） | 不用這兩支工具，或換可商用的對齊器 |
 | H3、Music 3 | — | 不用換，但要遵守地區限制、AI 標示與商業標示 |
 
 上游說明替換後的整條流程沒有重新測過，第一次營利用途的片要先小樣本驗證。
@@ -1280,6 +1302,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.m
 ## 其他要知道的授權
 
 - MiniMax H3 與 Music 3：可商用，年營收超過 2,000 萬美元要另取書面授權；不得用產出改進其他 AI 模型。DMAD LoRA 與 H3 ControlNet 沿用 H3 授權。
+- MMS_FA（torchaudio 內建的強制對齊模型，第一次執行時自動下載）：CC-BY-NC 4.0，不能商用（2026-11-09 讀過 torchaudio 官方頁）。只用來算時間，不產生聲音。
 - Apache-2.0：Qwen-Image-Edit 2511、VoxCPM2、BreezyVoice、g2pW、FlashVSR、H3 用的 Qwen3-VL 文字編碼器。
 - 授權不明（只附連結、不轉散布）：BS-RoFormer 分軌模型、幾個動作 LoRA、換頭 LoRA（Alissonerdx `head_swap`）。
 - 換角色 LoRA（Alissonerdx `body_swap`）：BFS Character Swap Community License 1.1，可商用、做出的影片可公開或販售；年營收超過 100 萬美元的組織商用時要標示作者與 LoRA 並附模型頁連結；不能單獨販售權重，也不能做成 API 或 SaaS 服務（2026-11-06 讀過模型頁上的授權全文）。用法見 [production-flow.md](production-flow.md)〈選用：替換已拍好鏡頭裡的角色〉。

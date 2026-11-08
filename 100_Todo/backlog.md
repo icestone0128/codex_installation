@@ -11,6 +11,16 @@
 - [ ] 饒舌對決技能＋`template_battle`（新 skill，要 Suno 或 YuE2＋Ming，上游預設會用付費的 Image 2.5 畫圖）。
 - [ ] 多個 Colab 帳號同時跑 H3（`HYBRID_COLAB_HOMES`）：要登入第二個帳號、花費成倍；目前由 `local_film_setup.py` 擋下。
 
+## 上游比對提案（11-09）
+
+來源：shanshiba-workflow 四版 11-02～11-08 的更新。都要 Arry 決定，尚未動手。
+
+1. **短劇自審與拍攝補充**：Veda 舊版會全畫面閃爍的處理、四支審片工具、H3 台詞與首幀寫法、聽寫與混音檢查。兩輪驗收後仍有 2 個中級問題，草稿與要修的兩點在 `100_Todo/drafts/upstream-refresh-20261109/production-flow-實測補充草稿.md`。
+2. **`vc_swap.py` 換字**：念錯一兩個字時只換那個字。要 Ming 角色聲音（這台關閉）與非商用的 MMS_FA 對齊，屬聲音路線。
+3. **Gemini Omni 1.2 Flash 修壞鏡**：重抽都修不好時的最後手段。新 provider、要上傳影片並付費；上游實測直式上傳片 5/5 被擋，成本是 Colab 跑 H3 的 16–35 倍。
+4. **同帳號多台 Colab**：上游實測兩台合計約 20 單元／小時。`local_film_setup.py` 的花費提示只算一台，要納入得先擴充花費關卡。
+5. **饒舌對決範本**：仍是既有「新 skill」提案，上游這輪再加 `poly_check.py`、`lyric_audit.py`、`splice_resing.py` 等工具。
+
 ## kie_suno.py 低度後續（11-06）
 
 **11-06 第五輪全新 Agent 驗收留下的低級項目（`media-asset-kit` 0.4.0；都不會丟錢或遺失任務，選做）**：
