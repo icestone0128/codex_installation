@@ -1,6 +1,6 @@
 # Codex 懶人包 #48：Supabase CLI 與部署基礎安裝
 
-> 版本：v1.1　更新日期：2026-09-22
+> 版本：v1.2　更新日期：2026-11-08（部署指令改為 Supabase CLI v3 寫法）
 > 適用：macOS、Codex、Claude Code、AntiGravity 共用的 Supabase CLI 工作流
 > 上游參考：`mathruffian-dot/codex-lazy-packs` Item 04（MIT，最後比對 `574818e2d80b31807b74fcf62dd5b90b9e46ef3f`）。本 Item 依官方現況重寫，不直接複製上游內容。
 
@@ -123,6 +123,9 @@ supabase projects list
 | `Cannot find project ref. Have you run supabase link?`，後面仍是 `{"projects":[],"message":""}` 且 exit code 0 | CLI 已登入，但目前 repo 未 link、帳號也可能尚無 project | 空清單可視為唯讀登入驗收成功；等建立目標 project 後再 `supabase link` |
 | Account Tokens 警告 token 可控制整個帳號 | 目前建立的是高權限管理 PAT | 使用短期限、只存本機；不再需要時先在 Dashboard 撤銷，再 `supabase logout` |
 | Agent 無法直接操作 macOS Terminal 視窗 | UI 安全限制，不代表 CLI 不可用 | 改用 Agent 的本機 shell 執行同一條不含明文 PAT 的 `pbpaste` 命令，或由本人在 Terminal 執行 |
+| `HostedMutationConsentRequiredError` | CLI v3 在非互動、JSON 或 Agent 通道遇到會改雲端專案的指令，沒有取得同意 | 先用 `--dry-run` 審查並取得本人同意，再由本人在互動終端機執行；確定要無人值守時才加 `--yes`。寫在 `.env` 的 `SUPABASE_YES` 或從 stdin 送 `y` 都不算同意 |
+| `[inbucket] in supabase/config.toml is no longer supported` | 舊專案的設定檔還有 v3 已移除的區段 | 把 `[inbucket]` 改名為 `[local_smtp]`，鍵不用改 |
+| `supabase db push` 沒推到雲端，或推到本機 | CLI v3 沒指定目標時預設打本機 | 改用 `supabase db push --remote`，並核對輸出的 `Target: …` |
 | `supabase` 找不到 | CLI 尚未安裝或 shell PATH 未重新載入 | 重跑 Homebrew 安裝並開新終端機；或在 Node.js 20+ 專案使用 `npx supabase` |
 
 ## 本次實測基線
@@ -151,22 +154,33 @@ supabase projects list
 ```bash
 supabase init
 supabase link --project-ref <YOUR_PROJECT_REF>
-supabase db push --dry-run
+supabase db push --remote --dry-run
 ```
 
-先確認 `--dry-run` 列出的 migration、目標 project ref 與環境無誤，再取得明確同意才可執行：
+> **Supabase CLI v3 起，`db push`、`db pull`、`db reset`、`gen types`、`migration list` 這類指令沒指定目標時會打本機 stack，不是剛 link 的雲端專案。** 要對雲端專案操作一律加 `--remote`（指 link 的專案），或 `--remote=<ref|branch>` 指定其他專案或分支。舊的 `--linked`、`--db-url` 已棄用，只會印警告，新文件與腳本不要再用。
+
+先確認 `--dry-run` 印出的 `Target: …`、migration 清單與環境都正確，再取得明確同意才可執行：
 
 ```bash
-supabase db push
+supabase db push --remote
 ```
 
-若有 Edge Functions，部署前先確認 function 名稱與目標 project，再執行：
+CLI 會再問一次是否變更雲端專案，預設答案是 No，直接按 Enter 等於取消。
+
+若有 Edge Functions，部署前先確認 function 名稱與目標 project，再執行（同樣會先詢問確認）：
 
 ```bash
 supabase functions deploy <FUNCTION_NAME>
 ```
 
-**禁止對遠端 production 專案執行 `supabase db reset --linked`。** 該指令會清空遠端 schema 與資料後重放 migration，只適合可丟棄的開發／staging 環境。
+**禁止對遠端 production 專案執行 `supabase db reset --remote`。** 該指令會清空遠端 schema 與資料後重放 migration，只適合可丟棄的開發／staging 環境。不加 `--remote` 的 `supabase db reset` 只重置本機 stack。
+
+### 舊專案升到 CLI v3 前
+
+- `supabase/config.toml` 若還有 `[inbucket]` 區段（v2.108.0 以前 `supabase init` 產生的），先改名為 `[local_smtp]`，`[remotes.<name>.inbucket]` 也一樣；裡面的鍵不用改。沒改的話 `start`、`stop`、`status` 與 `db` 指令都會失敗。
+- 參數與 `SUPABASE_*` 環境變數現在會蓋過 `config.toml`（含 `[remotes.*]` 區塊）。CI 與專案的 `.env` 檔要先盤點 `SUPABASE_*` 變數，並在 CI 設好 `SUPABASE_ENV`，避免套到 `.env.development`。
+- `config.toml` 沒有 `project_id` 時，本機 container 與 volume 會改用資料夾名稱命名；升級前先 `supabase stop`，或補上 `project_id`。
+- 完整差異見官方〈Migrating to v3〉。
 
 ### 未來 migration 的資料權限驗收
 
@@ -182,7 +196,7 @@ supabase functions deploy <FUNCTION_NAME>
 
 ## CI/CD 路線（未在本 Item 自動建立）
 
-需要 GitHub Actions 時，將 scoped PAT 與 project ref 放進 GitHub Actions Secrets，分別命名為 `SUPABASE_ACCESS_TOKEN` 與 `SUPABASE_PROJECT_REF`。workflow 只應執行已審查的 migration 或 Edge Function 部署；不要把 `service_role` key、database password 或 token 印到 log。
+需要 GitHub Actions 時，將 scoped PAT 與 project ref 放進 GitHub Actions Secrets，分別命名為 `SUPABASE_ACCESS_TOKEN` 與 `SUPABASE_PROJECT_REF`。workflow 只應執行已審查的 migration 或 Edge Function 部署，指令要寫明 `--remote`；CLI v3 在 CI 中改雲端專案必須加 `--yes`，否則會以 `HostedMutationConsentRequiredError` 失敗，所以 `--yes` 只放在已通過審查的部署步驟。不要把 `service_role` key、database password 或 token 印到 log。
 
 ## 三 Agent adapter
 
@@ -216,6 +230,7 @@ brew uninstall supabase
 
 - [Supabase CLI 安裝與本機開發](https://supabase.com/docs/guides/local-development/cli/getting-started)
 - [Supabase CLI 登入與 PAT](https://supabase.com/docs/reference/cli/supabase-login)
+- [從 CLI v2 遷移到 v3](https://supabase.com/docs/guides/local-development/cli/migrating-to-v3)
 - [資料庫 migration 部署](https://supabase.com/docs/guides/deployment/database-migrations)
 - [Edge Functions 部署](https://supabase.com/docs/guides/functions/deploy)
 - [Scoped Personal Access Tokens](https://supabase.com/docs/guides/platform/personal-access-tokens)
