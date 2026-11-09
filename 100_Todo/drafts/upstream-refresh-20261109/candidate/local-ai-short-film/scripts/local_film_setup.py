@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+import http.client
 import json
 import os
 import platform
@@ -32,6 +33,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 for _stream in (sys.stdout, sys.stderr):
@@ -78,6 +80,10 @@ COLAB_COST = {
 COLAB_ENV_DROP = ("OPENAI_API_KEY", "HYBRID_COLAB_HOMES")
 # hybrid --machines 2 opens a second G4 on the signed-in account only; other accounts stay refused.
 MAX_HYBRID_MACHINES = 2
+# The same places upstream colab_h3.py batch and h3_shot.py read assets from.
+SPEC_FILE_KEYS = ("first_frame", "last_frame", "first_clip")
+BATCH_VALUE_OPTIONS = ("--gpu", "--instances", "--encoder")
+DEFAULT_COMFY_HOST = "http://127.0.0.1:8188"
 # Rap battle folders (battle.json): colab_h3.py film runs make_battle.py. A bare film would run songs through srt.
 BATTLE_STAGES = {"songtext", "yue", "songs", "dj", "audio", "chars", "scenes", "frames", "specs", "h3", "cut", "review", "srt"}
 BATTLE_IMAGE_STAGES = {"chars", "scenes", "frames"}
@@ -729,6 +735,92 @@ def hybrid_env(machines: int) -> dict:
     return env
 
 
+def copy_relative(repo: Path, token: str) -> Path:
+    """batch and hybrid run with the upstream copy as cwd, so relative paths start there."""
+    path = Path(token).expanduser()
+    return path if path.is_absolute() else repo / path
+
+
+def spec_assets(spec: dict) -> list[str]:
+    """Every asset path inside an h3_shot spec."""
+    found = [spec[k] for k in SPEC_FILE_KEYS if isinstance(spec.get(k), str)]
+    audio = spec.get("audio") if isinstance(spec.get("audio"), dict) else {}
+    entries = [audio.get("fixed"), audio.get("voice_ref"), spec.get("camera_video")]
+    entries += audio.get("voice_refs") if isinstance(audio.get("voice_refs"), list) else []
+    control = spec.get("control")
+    entries += control if isinstance(control, list) else [control]
+    found += [e["file"] for e in entries if isinstance(e, dict) and isinstance(e.get("file"), str) and e["file"]]
+    for subject in spec.get("subjects") if isinstance(spec.get("subjects"), list) else []:
+        if isinstance(subject, dict) and isinstance(subject.get("identity_image"), str) and subject["identity_image"]:
+            found.append(subject["identity_image"])
+    return found
+
+
+def spec_error(path: Path, shown: str) -> str | None:
+    """Why this spec would only fail after a VM has already booted, or None."""
+    try:
+        spec = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        return f"{shown} 讀不出來（路徑以副本根為準，例如 pipeline/<片名>/out/h3/S01/spec.json）：{err}"
+    if not isinstance(spec, dict):
+        return f"{shown} 的內容要是物件"
+    for value in spec_assets(spec):
+        asset = Path(value)
+        if not (asset if asset.is_absolute() else path.parent / asset).exists():
+            return f"{shown} 裡的素材找不到：{value}（相對路徑以 spec 的資料夾為準；全雲端同步回來的 /content/… 要先改成本機路徑）"
+    return None
+
+
+def batch_preflight_error(repo: Path, args: list[str]) -> str | None:
+    """STOP reason found before `colab batch` boots a VM, or None; upstream reads the specs only after booting."""
+    i = 0
+    while i < len(args):
+        tok = args[i]
+        if tok in BATCH_VALUE_OPTIONS:
+            i += 2
+            continue
+        if not tok.startswith("-"):
+            why = spec_error(copy_relative(repo, tok), tok)
+            if why:
+                return why
+        i += 1
+    return None
+
+
+def comfy_error() -> str | None:
+    """hybrid's local worker needs ComfyUI: without it every local shot fails at once while the VMs still boot."""
+    host = os.environ.get("COMFY_HOST", DEFAULT_COMFY_HOST).rstrip("/")
+    try:
+        with urllib.request.urlopen(f"{host}/queue", timeout=3):
+            return None
+    except (OSError, ValueError, http.client.HTTPException) as err:
+        return f"本機 ComfyUI 連不上（{host}：{err}）；先開好 ComfyUI 再跑，否則本機那一半會全部失敗、雲端照樣開機"
+
+
+def hybrid_preflight_error(repo: Path, args: list[str]) -> str | None:
+    """STOP reason found before `colab hybrid` boots anything, or None."""
+    unknown = [a for a in args if a.startswith("-")]
+    if unknown:
+        return f"hybrid 只接受鏡頭資料夾與 --machines，看到 {unknown[0]}"
+    if not args:
+        return "hybrid 要列出鏡頭資料夾，例如 pipeline/<片名>/out/h3/S01"
+    done = []
+    for tok in args:
+        folder = copy_relative(repo, tok)
+        if not (folder / "spec.json").is_file():
+            return (f"{tok} 裡沒有 spec.json。路徑以副本根為準（例如 pipeline/<片名>/out/h3/S01），而且 hybrid 只吃已經有 spec 的鏡頭："
+                    "手寫 spec 或重拍；一般範本第一次拍時 spec 在 h3 階段才產生")
+        why = spec_error(folder / "spec.json", f"{tok}/spec.json")
+        if why:
+            return why
+        if (folder / "clip.mp4").exists():
+            done.append(tok)
+    if done:
+        return ("這些鏡已經有 clip.mp4，上游會跳過它們，但要不要開雲端是照全部鏡數算：" + "、".join(done)
+                + "。從清單拿掉，要重拍就先把舊的 clip.mp4 改名")
+    return comfy_error()
+
+
 def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
     """STOP reason for `colab film` on a film whose lines came from voice-reply, or None.
 
@@ -795,6 +887,11 @@ def cmd_colab(args: argparse.Namespace) -> int:
         print("STOP：找不到含 cloud/colab_h3.py 的上游副本；先跑 install --tier colab。")
         return 2
     machines = 1
+    if sub == "batch":
+        why = batch_preflight_error(repo, rest[idx + 1:])
+        if why:
+            print(f"STOP：{why}。")
+            return 2
     if sub == "film":
         why = film_voice_guard(repo, rest, idx)
         if why:
@@ -805,7 +902,7 @@ def cmd_colab(args: argparse.Namespace) -> int:
             print("STOP：hybrid 不接受 --name；要換 session 名稱，改設環境變數 COLAB_NAME。")
             return 2
         tail, machines, why = parse_hybrid_machines(rest[idx + 1:])
-        why = why or hybrid_machines_error(state, machines)
+        why = why or hybrid_machines_error(state, machines) or hybrid_preflight_error(repo, tail)
         if why:
             print(f"STOP：{why}。")
             return 2

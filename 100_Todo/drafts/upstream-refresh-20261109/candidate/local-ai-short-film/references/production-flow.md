@@ -66,7 +66,11 @@
 
 **寫提示詞與首幀**
 
-一般 `film.json` 範本的台詞與字幕共用 `text`，`setting` 整支片共用，逐鏡只能用 `extra_constraints` 加限制句。要做到範本沒有的寫法，不能改完 spec 再跑 `h3`：它只跳過已有 `clip.mp4` 的鏡頭，其他都會重寫 `spec.json`。做法是把那一鏡手寫成 `out/h3/<鏡>/spec.json` 後直接拍，欄位說明在副本 `tools/h3_shot.py` 檔頭。本機 runtime 用 H3 的 Python 跑 `C:\AI\tools\h3_shot.py out\h3\<鏡>\spec.json --out out\h3\<鏡>`。Colab 用 `colab batch <那份 spec.json> --yes`，成品回到 spec 旁邊；全雲端同步回來的 spec 裡，`first_frame` 與音檔是 `/content/…` 路徑，要先改成本機存在或相對於 spec 的路徑，逐一確認檔案都在才送，因為機器沒開時 `batch` 會先開機才讀 spec，路徑錯了會白花開機費。有了 `clip.mp4` 再跑 `h3`，它會跳過這鏡並照常收台詞（依上游程式，未實跑）。
+一般 `film.json` 範本的台詞與字幕共用 `text`，`setting` 整支片共用，逐鏡只能用 `extra_constraints` 加限制句。要做到範本沒有的寫法，不能改完 spec 再跑 `h3`：它只跳過已有 `clip.mp4` 的鏡頭，其他都會重寫 `spec.json`。做法是把那一鏡手寫成 `out/h3/<鏡>/spec.json` 後直接拍（以下依上游程式，未實跑）：
+
+1. **寫 spec**：先複製同片已拍過的鏡的 `spec.json` 來改，欄位最齊。沒有可複製的，就照副本 `tools/h3_shot.py` 檔頭的欄位，再補兩個檔頭沒寫的：`"draft": true`（範本用的 DMAD 4 步；沒寫會照檔頭範例的 `"steps": 14` 走，耗時與單元約 2–2.4 倍）、`"constraints"`（`film.json` 的 `h3.constraints` 加這鏡的 `extra_constraints`）。`style`、`setting`、`soundscape` 也照 `film.json` 的 `h3` 抄。素材的相對路徑以 spec 所在資料夾為準。
+2. **拍**：本機 runtime 先開 ComfyUI，再用 H3 的 Python 跑 `C:\AI\tools\h3_shot.py out\h3\<鏡>\spec.json --out out\h3\<鏡>`。Colab 用 `colab batch pipeline/<片名>/out/h3/<鏡>/spec.json --yes`，路徑以副本根為準，成品回到 spec 旁邊。全雲端同步回來的 spec 裡，`first_frame` 與音檔是 `/content/…`，要先改成本機路徑；腳本開機前會檢查 spec 與裡面的素材，找不到就停下，不會白付開機費。
+3. **接回**：有了 `clip.mp4` 再跑 `h3`，它會跳過這鏡並照常收台詞。
 
 - H3 自念的台詞：稱呼後面的逗號常讓它停約 1 秒，要連著念時，`film.json` 保留逗號讓字幕正確，手寫 spec 的 `dialogue` 拿掉逗號；句首的刪節號會變成含糊亂語，要停頓就寫「嗯，」並把閉嘴的停頓寫進動作；同一句連用兩個否定詞或出現相鄰重字，聽起來像口吃。用程式批次改台詞後，確認文字裡沒混進控制字元（上游一次壞掉 23 句，新版 `h3_shot.py` 會直接擋）。
 - 沒台詞但會出聲的鏡（笑、嘆氣）也掛角色參考音，把擬聲直接寫進 `line.text`，否則 H3 會配陌生人的聲音。一般範本上字幕會顯示這個擬聲，沒有欄位能留空，`cut` 也會重寫字幕，不想顯示就先跟使用者講這個限制。擬聲和聽寫結果相似度低於 0.7 時 `h3` 會停下，人聽過確認沒問題才加 `ALLOW_REVIEW=1` 繼續。只聽不說的特寫則維持靜音音軌（範本對沒台詞的鏡會自動給），嘴才會閉著。
@@ -126,14 +130,14 @@ C:\AI\H3\venv\Scripts\python.exe C:\AI\tools\h3_edit.py edit.json --out <輸出�
 
 只錯一兩個字、其他都好時，不用整句重配，也不用重拍。上游工具先用強制對齊找到那個字，讓 Ming 用角色參考音念含這個字的短句，切下來移調、拉成原長度接回，再整句換聲抹平接縫。整句長度不變、嘴型照舊，最適合聲調錯和破音字；嘴型差很多的字要另外看畫面。
 
-只用在照上游 H3 自念或固定音軌的片。全片走 `voice-reply` 時，念錯字用上面的 `vr_text` 重念。
+只用在照上游 H3 自念或固定音軌的片。全片走 `voice-reply` 時，念錯字用下方〈工具無法使用時：voice-reply 固定音軌〉的 `vr_text` 重念。
 
 **先過四關**：
 
 1. **只有本機 runtime**：要 Windows＋NVIDIA 的 Voice 環境，分軌、對齊、Ming、換聲都在本機跑。Colab 沒有呼叫它的入口，Mac 也不行。
 2. **Ming 與換聲要先裝好**：Ming 照上游 `AGENT_SETUP.md` 2f 選裝，要先經使用者同意；`vc_swap.py` 會呼叫 BreezyVoice 環境跑 `cosy_vc.py`，先確認上游安裝步驟都完成。
-3. **工具要夠新**：`C:\AI\tools` 不隨 `git pull` 更新。找不到 `vc_swap.py` 時，把副本 `tools\` 的 `vc_swap.py`、`pron_check.py`、`make_ming.py`、`cosy_vc.py` 複製過去，舊檔先改名留底。
-4. **下載與授權**：對齊用的 MMS_FA 第一次執行會自動下載，先告訴使用者、同意後才跑。它是 CC-BY-NC 4.0，營利作品不能用（見 [licenses-and-limits.md](licenses-and-limits.md)）。參考音要是自己有權利的聲音。
+3. **工具要夠新**：`C:\AI\tools` 不隨 `git pull` 更新。找不到 `vc_swap.py` 時，把副本 `tools\` 的 `vc_swap.py`、`pron_check.py`、`make_ming.py`、`cosy_vc.py`、`breeze_tailfilter.py`、`asr_pick.py` 複製過去，舊檔先改名留底。
+4. **下載與授權**：第一次執行可能自動下載兩個模型：對齊用的 MMS_FA，以及聽寫用的 faster-whisper `large-v3`（約 3GB）。`vc_swap.py` 與 `asr_pick.py` 載入 `large-v3` 時沒指定上游安裝步驟用的 `C:/AI/Voice/models/whisper`，所以預設快取沒有時會再抓一份（依上游程式，未實跑）。先告訴使用者這兩項，同意後才跑。MMS_FA 是 CC-BY-NC 4.0，營利作品不能用（見 [licenses-and-limits.md](licenses-and-limits.md)）。參考音要是自己有權利的聲音。
 
 **怎麼做**：在 `out/h3/<鏡>/` 寫一份 `job.json`，路徑都相對於它：`src`（`clip.mp4`）、`line`（來源實際念的整句，念錯的字照正確字寫）、`ref`（`../../voice/ref_<角色>.wav`）、`ref_text`（該角色 `film.json` 的 `voice_sample`；範本的參考音旁邊沒有 `voice_profile.json`，省略會報錯）、`swaps`（`[{"at": "定位片段", "char": "要換的字"}]`）、`out`（`clip_fixed.mp4`），其他欄位看檔頭說明。再用 Voice 環境執行，以下依上游程式，未實跑：
 
@@ -147,16 +151,22 @@ C:\AI\Voice\venv\Scripts\python.exe C:\AI\tools\vc_swap.py job.json
 
 ### 選用：最後手段修壞鏡（Gemini Omni 1.2 Flash，上游 2026-11-07～08）
 
-重抽、鎖尾幀、換首幀都修不好的鏡頭（背景冒人、冒旗子、多出道具），才考慮把那一鏡送去改片。只當修片工具，不拿來生成正片，也不自動使用。
+重抽、鎖尾幀、換首幀都修不好的鏡頭（背景冒人、冒旗子、多出道具），才考慮把那一鏡送去改片。只當修片工具，不拿來生成正片，也不自動使用。這裡只支援**使用者自己在 Google Flow 操作**。上游也用過 Gemini API，但本 skill 沒有呼叫腳本，Agent 不自己打 API；要走 API 得先另外整合並驗收。
 
 **每次都先問使用者同意這兩件事**：
 
-- **費用**：API 模型 `gemini-omni-1.2-flash` 沒有免費層，輸出 720p 每秒約 0.07 美元，上傳的影片另計輸入費（2026-11-09 讀 Google 官方價目頁，價格會變），每試一次都算。上游估算是 Colab 跑 H3 的 16–35 倍。
+- **費用**：Flow 依方案點數扣，送出前看畫面顯示的點數，報給使用者，每試一次都算。比較基準：API 模型 `gemini-omni-1.2-flash` 沒有免費層，輸出 720p 每秒約 0.07 美元，上傳的影片另計輸入費（2026-11-09 讀 Google 官方價目頁，價格會變）；上游估算約是 Colab 跑 H3 的 16–35 倍。
 - **上傳**：鏡頭會送到 Google 處理。H3 的授權排除美國、歐盟、英國、南韓，也涵蓋產出的散布與展示，送出前把這點講清楚，由使用者決定。未公開或機密素材不上傳。
 
-**怎麼做**：使用者自己登入 Google Flow 操作，或同意後走 Gemini API（金鑰只放 `~/.codex/secrets/`）；本 skill 沒有呼叫腳本。上傳那一鏡，提示詞寫短句，上游用的是「Remove X. Keep everything else exactly the same.」。
+**怎麼做**（以下依上游程式判斷，未實跑）：
 
-**限制（上游 2026-11-07～08 實測）**：橫式片能修乾淨，直式上傳 5 次全被擋（沒給原因、沒扣點）；整個畫面會重畫，臉相似度約 0.85–0.93，有台詞的鏡要再查嘴型與聲音；不能給角色參考音。修完照常跑抽格與自審，`TOOL_EVALUATION.md` 實際用到的那一列寫明哪幾鏡用了它與實際費用，片尾工具名單也要列上。
+1. 把 `out/h3/<鏡>/clip.mp4` 的路徑給使用者，請使用者在 Flow 選 Gemini Omni 1.2 Flash、上傳這一鏡，提示詞寫短句，上游用的是「Remove X. Keep everything else exactly the same.」。
+2. 成品下載成同資料夾的 `clip_omni.mp4`，用 `ffprobe` 比對新舊長度。比原鏡短就不接回：`edl` 用實際長度裁切，後面的動作或句尾會不見。
+3. 解析度不用轉：`cut` 會把每一鏡統一縮放成 1920×1080、24fps。Omni 輸出 720p、H3 原鏡是 1344×768，比例略有差，接回後要和前後鏡抽格比對有沒有黑邊或構圖跑掉。
+4. 接到片子裡，一律保留原鏡的音軌（`h3` 會從 `clip.mp4` 重新收台詞）並裁成原鏡長度：先把 `clip.mp4` 改名 `clip_orig.mp4`，再跑 `ffmpeg -i clip_omni.mp4 -i clip_orig.mp4 -map 0:v:0 -map 1:a:0 -t <原鏡秒數> -c:v libx264 -crf 12 -c:a copy clip.mp4`。
+5. 重組成片：本機 runtime 跑 `h3`（不會重拍）、`edl`、`cut`、`review`；全雲端用 `colab film pipeline/<片名> h3 edl cut review --yes`，大小不同的 `clip.mp4` 會重新上傳、蓋掉雲端那份。
+
+**限制（上游 2026-11-07～08 實測）**：橫式片能修乾淨，直式上傳 5 次全被擋（沒給原因、沒扣點）；整個畫面會重畫，臉相似度約 0.85–0.93，有台詞的鏡要再查嘴型；不能給角色參考音。修完照常跑抽格與自審，`TOOL_EVALUATION.md` 實際用到的那一列寫明哪幾鏡用了它與實際花費，片尾工具名單也要列上。
 
 ## 與全域規則的接法
 

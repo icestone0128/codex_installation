@@ -10,7 +10,7 @@
 - 聲音路由（11-01 定案）：三條路線與引擎順序只寫在 `knowledge/聲音生成路由.md`。`voice-reply` 0.4.4：性別必填、克隆輸出不印私人 voice ID、機密克隆只跑標記本機的 runner、走到 ElevenLabs 先 exit 3 問 Arry；短劇與 `narrate_lines.py` 同樣在 exit 3 停下。三輪獨立驗收的高、中、低項目都已修完。
 - 本機引擎開關：`~/.codex/voice-reply/engines.json` 關閉 Ming、BreezyVoice、VoxCPM2，這台旁白從 Breeze Blue 起跑；ElevenLabs 女 Anna Su、男 Juin 都是聲音庫聲音，免費方案 API 叫不到（402），網頁可用（11-01 Claude in Chrome 實測，扣免費額度）。
 - 唱詞歌（`media-asset-kit` 0.4.1）：先要有付費 Suno（免費方案等於沒有，11-01 定案）；有 Kie.ai key 走 `kie_suno.py`（11-06 起可 `replace` 局部重唱，點數照 `kie.ai/suno-api` 報），沒有 key 才代操作網頁；沒有付費 Suno 依營利選 YuE2／ACE-Step。尚無 Kie key。
-- 短劇（`local-ai-short-film` 0.10.2）：11-06 加入換角色／換頭選用流程，只限 Windows＋NVIDIA 本機 runtime，約 390MB LoRA 下載前先問；11-09 補 Colab 開機前估算（只限已有 spec 時）與上游 11-02～11-08 的自審與拍攝條目（手寫 spec 流程未納入），H3 地區確認關卡不跟上游放寬。
+- 短劇（`local-ai-short-film` 0.10.3）：11-06 加入換角色／換頭選用流程，只限 Windows＋NVIDIA 本機 runtime，約 390MB LoRA 下載前先問；11-09 補 Colab 開機前估算（只限已有 spec 時）、上游 11-02～11-08 的自審與拍攝條目、手寫 spec 本機路線與 Gemini Omni 修壞鏡（只支援使用者自己操作 Flow，每次先問費用與上傳），H3 地區確認關卡不跟上游放寬。
 - Firestore：`codex-4e80b` deny-all；本 repo `firebase use codex-4e80b`。`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
 - 排程：上游追蹤週一／三／五 06:00、每週日工具更新（11-08 跑完 0 失敗；Supabase CLI 升到 3.0.0，Item 48 已改成 `--remote` 寫法）。chezmoi 與 Python bridge 正常；MCP 連線 11 個（門檻 12 個以內）。
 
@@ -19,7 +19,7 @@
 - 聲音路由後續（Kie key 實測、要用 API Default 聲音時先試聽選定、GPU runner 實測）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - Colab 測試短片與審核橋接假資料測試（只用每月免費單元）：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 上游比對提案與低度項目（11-02 的兩項提案 11-06 已整合）：`100_Todo/backlog.md`〈上游比對提案（10-31）〉〈kie_suno.py 低度後續（11-06）〉〈其他選做〉。
-- 11-09 上游提案：Arry 已核准，但複驗未過的 `vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號多台 Colab、`rap-battle`、手寫 spec 流程已還原回提案，等 Arry 決定要不要再修一輪：`100_Todo/backlog.md`〈上游比對提案（11-09）〉。
+- 11-09 上游提案：Arry 已核准，三輪驗收後 `vc_swap.py` 換字、同帳號多台 Colab、`rap-battle`、手寫 spec 的 Colab 路線仍未過，已還原回提案，等 Arry 決定：`100_Todo/backlog.md`〈上游比對提案（11-09）〉。
 - 每週復盤（vault 重整 → 協作週報）11-01、11-08 兩個週日都還沒跑；下次開工先問 Arry 要不要補。
 
 ## Blockers

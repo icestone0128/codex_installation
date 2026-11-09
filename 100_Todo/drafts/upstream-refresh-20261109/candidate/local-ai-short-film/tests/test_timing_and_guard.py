@@ -172,6 +172,62 @@ class TimingAndGuardTests(unittest.TestCase):
             self.assertTrue(local_film_setup.film_is_battle(directory, ["--env", "ONLY=A", "pipeline", "h3"]))
             self.assertFalse(local_film_setup.film_is_battle(directory, ["other", "h3"]))
 
+    def _shot(self, repo, spec):
+        shot = repo / "pipeline/f/out/h3/S01"
+        shot.mkdir(parents=True)
+        (shot / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+        return shot
+
+    def test_batch_preflight_checks_paths_and_assets_before_boot(self):
+        check = local_film_setup.batch_preflight_error
+        rel = "pipeline/f/out/h3/S01/spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            shot = self._shot(repo, {"first_frame": "kf.png", "audio": {"fixed": {"file": "g.wav"}}})
+            self.assertIn("副本根", check(repo, ["out/h3/S01/spec.json"]))
+            self.assertIn("kf.png", check(repo, [rel]))
+            (shot / "kf.png").write_bytes(b"x")
+            self.assertIn("g.wav", check(repo, ["--gpu", "G4", rel]))
+            (shot / "g.wav").write_bytes(b"x")
+            self.assertIsNone(check(repo, ["--gpu", "G4", "--stop-after", rel]))
+            self.assertIsNone(check(repo, [str(repo / rel)]))
+
+    def test_batch_preflight_rejects_cloud_paths_and_bad_json(self):
+        check = local_film_setup.batch_preflight_error
+        rel = "pipeline/f/out/h3/S01/spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            shot = self._shot(repo, {"first_frame": "/content/AI/kf.png"})
+            self.assertIn("/content/", check(repo, [rel]))
+            (shot / "spec.json").write_text("[]", encoding="utf-8")
+            self.assertIn("物件", check(repo, [rel]))
+            (shot / "spec.json").write_text("{", encoding="utf-8")
+            self.assertIn("讀不出來", check(repo, [rel]))
+
+    def test_spec_assets_cover_every_upstream_field(self):
+        spec = {"first_frame": "a", "last_frame": "b", "first_clip": "c", "camera_video": {"file": "d"},
+                "audio": {"fixed": {"file": "e"}, "voice_ref": {"file": "f"}, "voice_refs": [{"file": "g"}]},
+                "subjects": [{"identity_image": "h"}, {"identity_image": None}], "control": [{"file": "i"}]}
+        self.assertEqual(sorted(local_film_setup.spec_assets(spec)), list("abcdefghi"))
+        self.assertEqual(local_film_setup.spec_assets({"control": {"file": "j"}}), ["j"])
+        self.assertEqual(local_film_setup.spec_assets({"audio": "x", "subjects": "y", "control": 3}), [])
+
+    def test_hybrid_preflight_stops_before_any_boot(self):
+        check = local_film_setup.hybrid_preflight_error
+        rel = "pipeline/f/out/h3/S01"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            shot = self._shot(repo, {})
+            self.assertIn("--name", check(repo, ["--name", rel]))
+            self.assertIn("鏡頭資料夾", check(repo, []))
+            self.assertIn("spec.json", check(repo, ["out/h3/S01"]))
+            with patch.object(local_film_setup.urllib.request, "urlopen", side_effect=OSError("refused")):
+                self.assertIn("ComfyUI", check(repo, [rel]))
+            with patch.object(local_film_setup.urllib.request, "urlopen"):
+                self.assertIsNone(check(repo, [rel]))
+                (shot / "clip.mp4").write_bytes(b"x")
+                self.assertIn("clip.mp4", check(repo, [rel]))
+
     def test_hybrid_machines_are_limited_to_two(self):
         parse = local_film_setup.parse_hybrid_machines
         self.assertEqual(parse(["out/h3/S1"]), (["out/h3/S1"], 1, None))

@@ -1,3 +1,61 @@
+# 60-Rap Battle Skill 安裝
+
+> 2026-11-09 建立。把一套公開的饒舌對決影片流程接進 Codex、Claude、AntiGravity：兩位人物各唱一首互嗆，DJ 主持，做成 3–4 分鐘的橫式影片。
+
+## 這個 Item 解決什麼
+
+上游的編劇技能與製作範本只寫給單一 Agent，而且不給階段時會整條跑完；在 Colab 上跑時，授權地區與花費要有人先確認。本 Item 安裝一個薄的 `rap-battle` skill，負責三 Agent 接線、歌曲與 DJ 聲音路線、人工關卡，以及 Colab 的授權與花費關卡。創作規則與範本都留在上游副本，不另存一份。
+
+## 必要相依
+
+- [[50-Local-AI-Short-Film-Skill-安裝]]：上游副本、`local_film_setup.py` 與 Colab 關卡。
+- [[53-Media-Asset-Kit-Skill-安裝]]：唱詞歌選路與 Suno／Kie.ai。
+- `video-tool-evaluation`：規劃前的工具評估（隨 Item 50 安裝）。
+
+## 這個 Item 不解決什麼
+
+| 項目 | 說明 |
+| :-- | :-- |
+| 顯卡或 Colab 運算單元 | 要 Windows＋NVIDIA 本機 runtime，或使用者自己的 Colab 單元 |
+| Suno 帳號與點數 | 使用者自己準備；沒有時依營利與否選路 |
+| 商業使用 | 預設元件含非商用授權，營利前要先替換 |
+
+## 安裝方式
+
+1. 依 README 的設定表填好共享主版本路徑 {{SYNC_ROOT}}。
+2. 先安裝 Items 50、53。
+3. 複製文末「內建 Skill 完整安裝內容」中的整段腳本執行。它只寫入 {{SYNC_ROOT}}/skills/rap-battle，不安裝 runtime、不下載模型。
+4. 開啟新工作階段，確認三個 Agent 都能辨識 rap-battle。
+
+## 驗證
+
+- `{{SYNC_ROOT}}/skills/rap-battle/SKILL.md` 存在，三個 Agent 的新工作階段都列得出 `rap-battle`。
+- `local_film_setup.py status` 顯示副本版本，副本裡有 `pipeline/template_battle/`。
+
+## 使用方式
+
+對 Agent 說「做一場饒舌對決」或「rap battle」，或用 `$rap-battle`。
+
+## 授權與來源
+
+說明文字改寫自 `mathruffian-dot/shanshiba-workflow` 的文件（CC BY-NC 4.0），本 skill 文字同樣只限非商業使用。上游程式碼為 MIT，不內嵌於本 Item，由 Item 50 的安裝流程取得。
+
+<!-- BEGIN EMBEDDED_SKILLS -->
+
+## 內建 Skill 完整安裝內容
+
+本節是自含式安裝區塊。這個序號項目會安裝：`rap-battle`。
+
+使用方式：把下方整段安裝腳本複製到自己的環境執行。執行前請依 README 設定 `{{SYNC_ROOT}}`；package 只寫入共用主版本，Item 16 與 chezmoi 會建立 Codex、Claude、AntiGravity 的原生入口。
+
+````bash
+set -e
+
+# ---- rap-battle ----
+mkdir -p "{{SYNC_ROOT}}/skills/rap-battle"
+# rap-battle/SKILL.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/rap-battle/SKILL.md")"
+cat > "{{SYNC_ROOT}}/skills/rap-battle/SKILL.md" <<'AGENT_LAZYPACK_RAP_BATTLE_SKILL_MD_0E95F5A366'
 ---
 name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
@@ -28,9 +86,9 @@ metadata:
 
 ## 開工前
 
-1. `python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" status` 確認副本、版本與 Colab 狀態；沒裝就照 `local-ai-short-film` 安裝。副本路徑下面寫成 `<副本>`。
-2. 副本要有 `agent/skills/rap-battle/` 與 `pipeline/template_battle/`，沒有就先 `install` 更新。
-3. 跑 `video-tool-evaluation`，在使用者的專案（例如 `100_Todo/projects/<片名>/`）建 `TOOL_EVALUATION.md`；影片這段用 `gen-local-ai-film` 或 `gen-colab-ai-film` 那一列，理由寫明走饒舌對決範本。
+1. 唯讀確認現況：`python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" status`，看副本路徑、版本與 Colab 狀態。這一步不安裝。副本路徑下面寫成 `<副本>`。
+2. 跑 `video-tool-evaluation`，在使用者的專案（例如 `100_Todo/projects/<片名>/`）建 `TOOL_EVALUATION.md`；影片這段用 `gen-local-ai-film` 或 `gen-colab-ai-film` 那一列，理由寫明走饒舌對決範本。用 `python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py" <TOOL_EVALUATION.md>` 驗過才往下。
+3. 副本還沒裝，或裡面沒有 `agent/skills/rap-battle/` 與 `pipeline/template_battle/` 時，先把要做的事告訴使用者（抓或更新副本、Colab 版要裝的 CLI），同意後才照 `local-ai-short-film` 跑 `install`。
 4. 複製 `<副本>/pipeline/template_battle/` 成 `<副本>/pipeline/<片名>/`。每個人工關卡與交付時，把 `battle.json`、歌曲、成片與審查結果複製到同一個專案資料夾，不只留在副本。
 
 ## 流程
@@ -53,11 +111,11 @@ metadata:
 
 ### 聲音
 
-DJ 口白照上游範本：`dj` 階段預設 Ming，參考音由 Breeze TTS 2 依 `voice_design` 設計。
+DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 依 `voice_design` 設計。這組引擎不在全域聲音路由的 `voice-reply` 路線內，所以**每一片跑 `dj` 前都要先問使用者同意**，不同意就停在這段，不自動換引擎（見 `knowledge/聲音生成路由.md`〈五、各 skill 走哪條路線〉）。
 
 - 跑 `dj` 前，`voice_design` 要寫明性別與年齡；沒寫就問，不猜。
 - Breeze TTS 2 不能商用，營利作品改放本人同意、自己有權利的錄音 `out/voice/ref_K.wav`（內容要和 `voice_sample` 一字不差）。
-- Ming 失敗才用 `DJ_TTS=breezyvoice`，都不行就停下回報，不換引擎。`ALLOW_REVIEW=1` 只在人實際聽過確認沒問題時才用。
+- Ming 失敗才用 BreezyVoice：本機 runtime 設 `DJ_TTS=breezyvoice`，Colab 要寫 `colab film pipeline/<片名> dj --env DJ_TTS=breezyvoice --yes`，只在本機環境設定不會傳上去。都不行就停下回報，不換引擎。`ALLOW_REVIEW=1` 只在人實際聽過確認沒問題時才用。
 - 成片一定要人聽過，交付寫實際引擎。
 
 ### 跑在哪裡
@@ -85,7 +143,7 @@ DJ 口白照上游範本：`dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 ## 停止條件
 
 - 使用者還沒聽過歌，就要往下做鏡頭。
-- DJ 的 `voice_design` 沒有性別與年齡。
+- DJ 的 `voice_design` 沒有性別與年齡，或使用者還沒同意這一片的 DJ 用上游範本的引擎。
 - Colab：沒有 `colab-ack` 紀錄、這次花費還沒同意，或想不列 stage 整條跑。
 - 營利用途仍用 YuE2、Qwen-Image 2.1、Breeze TTS 2，或用到 `poly_check.py --audio` 的 MMS_FA。
 - 參考音或角色肖像沒有權利。
@@ -108,3 +166,20 @@ DJ 口白照上游範本：`dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 ## 授權
 
 說明文字改寫自 YouTube 頻道「山獅霸的多重宇宙」（GitHub `mathruffian-dot`）的 `shanshiba-workflow` 文件，原文件 CC BY-NC 4.0（<https://creativecommons.org/licenses/by-nc/4.0/>），因此本 skill 的文字同樣只限非商業使用。上游程式碼為 MIT；模型授權見 `local-ai-short-film` 的 `references/licenses-and-limits.md`。
+AGENT_LAZYPACK_RAP_BATTLE_SKILL_MD_0E95F5A366
+
+# rap-battle/agents/openai.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/rap-battle/agents/openai.yaml")"
+cat > "{{SYNC_ROOT}}/skills/rap-battle/agents/openai.yaml" <<'AGENT_LAZYPACK_RAP_BATTLE_AGENTS_OPENAI_YAML_DEB9755D27'
+interface:
+  display_name: "饒舌對決影片"
+  short_description: "兩位人物各唱一首互嗆的橫式影片：歌詞、生歌、鏡表、成片與自審"
+  default_prompt: "用 $rap-battle 幫我規劃一場饒舌對決影片，先確認題材、Suno 與顯卡環境。"
+AGENT_LAZYPACK_RAP_BATTLE_AGENTS_OPENAI_YAML_DEB9755D27
+
+test -f "{{SYNC_ROOT}}/skills/rap-battle/SKILL.md" && echo "rap-battle installed for Codex, Claude, and AntiGravity"
+````
+
+安裝完成後，請開新 Agent 對話或重啟對應 App，再測試 skill 是否能被讀取。
+
+<!-- END EMBEDDED_SKILLS -->

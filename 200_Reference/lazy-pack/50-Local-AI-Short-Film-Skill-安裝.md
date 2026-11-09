@@ -899,7 +899,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.10.2"
+  version: "0.10.3"
   last-updated: "2026-11-09"
 ---
 
@@ -967,7 +967,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 ## 做片
 
-進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。流程、三個人工關卡、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)；已拍好的鏡頭要換角色或換頭時，看同檔〈選用：替換已拍好鏡頭裡的角色〉（只限本機 runtime，LoRA 下載前先問）。
+進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。流程、三個人工關卡、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)；已拍好的鏡頭要換角色或換頭時，看同檔〈選用：替換已拍好鏡頭裡的角色〉（只限本機 runtime，LoRA 下載前先問）；重抽修不好的壞鏡看〈選用：最後手段修壞鏡〉，每次都要使用者同意費用與上傳。
 
 不可省略的接法：
 
@@ -992,6 +992,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 克隆角色的 Breeze Blue 停下後，使用者還沒選要自己領額度重跑，還是加 `--local-clone` 改本機（MacBook Air CPU 一句約 18 分鐘）。
 - 參考音來源沒有本人同意。
 - 換角色／換頭：新角色或原片沒有使用權利，或使用者還沒同意下載約 390MB 的 LoRA。
+- 用 Gemini Omni 修壞鏡：使用者還沒同意這次的費用與上傳。
 
 ## 驗收
 
@@ -1109,9 +1110,9 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 | :-- | :-- | :-- |
 | 只把 H3 送雲端 | 本機能做首幀、配音（NVIDIA 8GB 以上可配音，12GB 以上可做首幀） | `start --h3-only --yes` → `batch <各鏡 spec.json> --yes` → `stop` |
 | 全雲端 | Mac、沒有 NVIDIA 的電腦 | `start --yes`（完整安裝）→ `smoke --yes` → `film pipeline/<片名> <階段…> --yes` → `stop` |
-| 本機＋雲端一起跑 H3 | 本機已有可用的 H3 runtime，鏡頭很多（約 20 支以上才明顯快） | 本機版的副本也附同一份 `cloud/`：`install --colab-cli` 補裝 CLI，再 `hybrid out/h3/S01 out/h3/S02 … --yes` |
+| 本機＋雲端一起跑 H3 | 本機已有可用的 H3 runtime，鏡頭很多（約 20 支以上才明顯快） | 本機版的副本也附同一份 `cloud/`：`install --colab-cli` 補裝 CLI，再 `hybrid pipeline/<片名>/out/h3/S01 pipeline/<片名>/out/h3/S02 … --yes`（路徑以副本根為準，鏡頭要已經有 `spec.json`） |
 
-- `batch` 讀的是上游 `tools/h3_shot.py` 的分鏡 JSON，首幀、配音、參考圖會自動一起打包上傳，成品下載回各 spec 旁邊。加 `--stop-after` 會在下載完自動關機。
+- `batch` 讀的是上游 `tools/h3_shot.py` 的分鏡 JSON，首幀、配音、參考圖會自動一起打包上傳，成品下載回各 spec 旁邊。路徑以副本根為準（例如 `pipeline/<片名>/out/h3/S01/spec.json`）。加 `--stop-after` 會在下載完自動關機。
 - 全雲端時 `film` 會上傳片子資料夾，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。每個人工關卡之間都會下載一次給人看；已經做好的檔會被跳過，被收回或重開的機器從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`；變數名稱含 `KEY`、`TOKEN`、`SECRET`、`PASSWORD`、`CREDENTIAL` 的 `--env` 一律停下，不送到雲端。
 - 上傳不是每次都整包：上游 2026-10-29 起先問雲端機器已經有哪些檔，`out/` 底下檔名相同、大小也相同的檔就不再傳（上游實測整包 380 MB 時 Colab 上傳會斷）。`out/` 以外的設定、程式、音檔每次都重傳，因為改過但大小沒變的設定檔只比大小會漏掉。上傳是把本機檔案解壓蓋在雲端資料夾上，不會刪掉雲端那份：機器還開著時，只在本機刪掉 `out/` 的檔，雲端照樣看到舊檔、跳過不做，同步回來時舊檔又回到本機。要重做某個 `out/` 檔，得讓雲端那份也消失，順序是：確認上一段 `film` 已把 `out/` 同步回本機（沒同步回來的東西關機就沒了）→ 在本機刪掉要重做的檔 → `colab stop` → `start` → 再跑 `film`。機器重開會清空，`film` 會整包上傳本機現況；重開要再付一次安裝的單元，先告訴使用者。
 - 上游的 `film` 會把本機環境裡的 `OPENAI_API_KEY` 自動帶到雲端機器（給它新加的饒舌對決範本畫圖用）。經 `local_film_setup.py colab` 呼叫上游時，這個變數會先被拿掉，`--env` 也擋下名稱像金鑰的變數（見上一條；只看名稱，值本身不檢查，所以不要把金鑰換個名字帶上去）。不經這支腳本、自己直接跑上游 `colab_h3.py` 就沒有這兩道防護，所以一律走 `local_film_setup.py`。片子資料夾裡有 `battle.json` 時，上游會改跑饒舌對決的 `make_battle.py`；這條流程還沒納入本 skill，`film` 直接停下。
@@ -1394,11 +1395,17 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 
 **寫提示詞與首幀**
 
-一般 `film.json` 範本的台詞與字幕共用 `text`，`setting` 整支片共用，逐鏡只能用 `extra_constraints` 加限制句。不要改完 `spec.json` 再跑 `h3`：它只跳過已有 `clip.mp4` 的鏡頭，其他都會重寫 `spec.json`，手改的內容會被蓋掉（依上游程式，未實跑）。
+一般 `film.json` 範本的台詞與字幕共用 `text`，`setting` 整支片共用，逐鏡只能用 `extra_constraints` 加限制句。要做到範本沒有的寫法，不能改完 spec 再跑 `h3`：它只跳過已有 `clip.mp4` 的鏡頭，其他都會重寫 `spec.json`。本機 runtime 的做法是把那一鏡手寫成 `out/h3/<鏡>/spec.json` 後直接拍（以下依上游程式，未實跑）：
 
-- H3 自念的台詞：稱呼後面的逗號常讓它停約 1 秒，但範本的台詞與字幕共用同一段文字，拿掉逗號字幕也會少，要先跟使用者講這個取捨；句首的刪節號會變成含糊亂語，要停頓就寫「嗯，」並把閉嘴的停頓寫進動作；同一句連用兩個否定詞或出現相鄰重字，聽起來像口吃。用程式批次改台詞後，確認文字裡沒混進控制字元（上游一次壞掉 23 句，新版 `h3_shot.py` 會直接擋）。
+1. **寫 spec**：先複製同片已拍過的鏡的 `spec.json` 來改，欄位最齊。沒有可複製的，就照副本 `tools/h3_shot.py` 檔頭的欄位，再補兩個檔頭沒寫的：`"draft": true`（範本用的 DMAD 4 步；沒寫會照檔頭範例的 `"steps": 14` 走，耗時與單元約 2–2.4 倍）、`"constraints"`（`film.json` 的 `h3.constraints` 加這鏡的 `extra_constraints`）。`style`、`setting`、`soundscape` 也照 `film.json` 的 `h3` 抄。素材的相對路徑以 spec 所在資料夾為準。
+2. **拍**：先開 ComfyUI，再用 H3 的 Python 跑 `C:\AI\tools\h3_shot.py out\h3\<鏡>\spec.json --out out\h3\<鏡>`。
+3. **接回**：有了 `clip.mp4` 再跑 `h3`，它會跳過這鏡並照常收台詞。
+
+Colab 上的手寫 spec 拍法還沒納入本 skill，全雲端的片照範本的寫法拍。
+
+- H3 自念的台詞：稱呼後面的逗號常讓它停約 1 秒，要連著念時，`film.json` 保留逗號讓字幕正確，手寫 spec 的 `dialogue` 拿掉逗號；句首的刪節號會變成含糊亂語，要停頓就寫「嗯，」並把閉嘴的停頓寫進動作；同一句連用兩個否定詞或出現相鄰重字，聽起來像口吃。用程式批次改台詞後，確認文字裡沒混進控制字元（上游一次壞掉 23 句，新版 `h3_shot.py` 會直接擋）。
 - 沒台詞但會出聲的鏡（笑、嘆氣）也掛角色參考音，把擬聲直接寫進 `line.text`，否則 H3 會配陌生人的聲音。一般範本上字幕會顯示這個擬聲，沒有欄位能留空，`cut` 也會重寫字幕，不想顯示就先跟使用者講這個限制。擬聲和聽寫結果相似度低於 0.7 時 `h3` 會停下，人聽過確認沒問題才加 `ALLOW_REVIEW=1` 繼續。只聽不說的特寫則維持靜音音軌（範本對沒台詞的鏡會自動給），嘴才會閉著。
-- `setting` 和環境音都不要寫 crowd、chatter、murmuring、students 這類字；鎖尾幀也擋不住背景被畫上人。特寫的 `setting` 只寫眼前失焦的背景，寫大場面會被拉成遠景（範本的 `setting` 整支片共用，沒辦法逐鏡不同）。沒台詞的短反應鏡最常自己切到別的構圖，限制句加上不要旗幟、標語與國徽。
+- `setting` 和環境音都不要寫 crowd、chatter、murmuring、students 這類字；鎖尾幀也擋不住背景被畫上人。特寫的 `setting` 只寫眼前失焦的背景，寫大場面會被拉成遠景（要逐鏡不同就用上面的手寫 spec）。沒台詞的短反應鏡最常自己切到別的構圖，限制句加上不要旗幟、標語與國徽。
 - 背後有門口、走廊、窗內房間就容易有人走過，改貼牆或拉上窗簾；同一場連三個 seed 都冒人，就改首幀，不再抽。
 - 走路鏡的首幀畫站定、雙腳併攏，動作逐步寫步數，首幀畫在跨步中間只會定住晃動；不是重點就不要寫快走，快走時腿和衣物會糊（要用 14 步見上方尾幀那條的做法與耗時）。
 - 手與身體逐張查首幀：背對鏡頭時常左右手相反，不演戲的手藏起來；手要從肩膀一路連得起來；回頭時頭和肩的夾角不超過約 90 度，寫成腳腰肩頭一起轉；拍照的人鏡頭朝被拍者、螢幕朝自己；作揖握拳這類手部特寫盡量收進袖子。
@@ -1449,6 +1456,25 @@ C:\AI\H3\venv\Scripts\python.exe C:\AI\tools\h3_edit.py edit.json --out <輸出�
 - `head_swap` 會讓畫面色調偏暖，和前後鏡頭並排檢查，必要時在剪接時調色。
 - 原片會被裁成 17 的倍數再加 5 格，至少 22 格；尾巴最多少 16 格（約 0.7 秒），聲音也跟著變短，剪接時對一下長度。上游一律當 24fps 處理（H3 拍的鏡頭就是 24fps），其他來源的影片先轉成 24fps 再換，否則長度和原音會對不上。
 - 換完的鏡頭照常跑抽格、聽寫與自審；`TOOL_EVALUATION.md` 的 `gen-local-ai-film` 列寫明用了哪個 `recipe`、LoRA 名稱與授權。
+
+### 選用：最後手段修壞鏡（Gemini Omni 1.2 Flash，上游 2026-11-07～08）
+
+重抽、鎖尾幀、換首幀都修不好的鏡頭（背景冒人、冒旗子、多出道具），才考慮把那一鏡送去改片。只當修片工具，不拿來生成正片，也不自動使用。這裡只支援**使用者自己在 Google Flow 操作**。上游也用過 Gemini API，但本 skill 沒有呼叫腳本，Agent 不自己打 API；要走 API 得先另外整合並驗收。
+
+**每次都先問使用者同意這兩件事**：
+
+- **費用**：Flow 依方案點數扣，送出前看畫面顯示的點數，報給使用者，每試一次都算。比較基準：API 模型 `gemini-omni-1.2-flash` 沒有免費層，輸出 720p 每秒約 0.07 美元，上傳的影片另計輸入費（2026-11-09 讀 Google 官方價目頁，價格會變）；上游估算約是 Colab 跑 H3 的 16–35 倍。
+- **上傳**：鏡頭會送到 Google 處理。H3 的授權排除美國、歐盟、英國、南韓，也涵蓋產出的散布與展示，送出前把這點講清楚，由使用者決定。未公開或機密素材不上傳。
+
+**怎麼做**（以下依上游程式判斷，未實跑）：
+
+1. 把 `out/h3/<鏡>/clip.mp4` 的路徑給使用者，請使用者在 Flow 選 Gemini Omni 1.2 Flash、上傳這一鏡，提示詞寫短句，上游用的是「Remove X. Keep everything else exactly the same.」。
+2. 成品下載成同資料夾的 `clip_omni.mp4`，用 `ffprobe` 比對新舊長度。比原鏡短就不接回：`edl` 用實際長度裁切，後面的動作或句尾會不見。
+3. 解析度不用轉：`cut` 會把每一鏡統一縮放成 1920×1080、24fps。Omni 輸出 720p、H3 原鏡是 1344×768，比例略有差，接回後要和前後鏡抽格比對有沒有黑邊或構圖跑掉。
+4. 接到片子裡，一律保留原鏡的音軌（`h3` 會從 `clip.mp4` 重新收台詞）並裁成原鏡長度：先把 `clip.mp4` 改名 `clip_orig.mp4`，再跑 `ffmpeg -i clip_omni.mp4 -i clip_orig.mp4 -map 0:v:0 -map 1:a:0 -t <原鏡秒數> -c:v libx264 -crf 12 -c:a copy clip.mp4`。
+5. 重組成片：本機 runtime 跑 `h3`（不會重拍）、`edl`、`cut`、`review`；全雲端用 `colab film pipeline/<片名> h3 edl cut review --yes`，大小不同的 `clip.mp4` 會重新上傳、蓋掉雲端那份。機器已被收回時要先 `colab start --yes`，會再付開機費，`out/` 也會整包重傳（見 [colab-cloud.md](colab-cloud.md)），先告訴使用者。
+
+**限制（上游 2026-11-07～08 實測）**：橫式片能修乾淨，直式上傳 5 次全被擋（沒給原因、沒扣點）；整個畫面會重畫，臉相似度約 0.85–0.93，有台詞的鏡要再查嘴型；不能給角色參考音。修完照常跑抽格與自審，`TOOL_EVALUATION.md` 實際用到的那一列寫明哪幾鏡用了它與實際花費，片尾工具名單也要列上。
 
 ## 與全域規則的接法
 
