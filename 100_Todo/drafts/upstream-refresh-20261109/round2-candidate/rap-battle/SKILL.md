@@ -1,0 +1,110 @@
+---
+name: rap-battle
+description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
+metadata:
+  short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
+  version: "0.1.0"
+  last-updated: "2026-11-09"
+---
+
+# 饒舌對決影片
+
+兩位真實人物各唱一整首歌互嗆，DJ 主持開場、換場與收尾，片尾留言投票，做成 3–4 分鐘的 16:9 影片。創作規則與製作範本都在 `local-ai-short-film` 裝好的上游副本裡；本 skill 只負責接線與關卡，不另存一份。
+
+## 什麼時候用
+
+- 使用者要做饒舌對決，或把一個爭議做成兩人 rap 互嗆的影片。
+- 接手既有的對決資料夾：改歌詞、換歌、重拍、自審。
+
+## 什麼時候不要用
+
+- 一般 AI 短劇：用 `local-ai-short-film`。
+- 只要一首唱詞歌、不做對決影片：用 `media-asset-kit`。
+- 主題是真實在世人物且沒有取得同意，或會貶損特定個人：不做，換題材。
+
+## 需要的輸入
+
+題目與兩位人物、是否營利、發布地區、有沒有付費 Suno、這台電腦能不能跑本機 runtime。沒有的先問，一次問一項。
+
+## 開工前
+
+1. `python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" status` 確認副本、版本與 Colab 狀態；沒裝就照 `local-ai-short-film` 安裝。副本路徑下面寫成 `<副本>`。
+2. 副本要有 `agent/skills/rap-battle/` 與 `pipeline/template_battle/`，沒有就先 `install` 更新。
+3. 跑 `video-tool-evaluation`，在使用者的專案（例如 `100_Todo/projects/<片名>/`）建 `TOOL_EVALUATION.md`；影片這段用 `gen-local-ai-film` 或 `gen-colab-ai-film` 那一列，理由寫明走饒舌對決範本。
+4. 複製 `<副本>/pipeline/template_battle/` 成 `<副本>/pipeline/<片名>/`。每個人工關卡與交付時，把 `battle.json`、歌曲、成片與審查結果複製到同一個專案資料夾，不只留在副本。
+
+## 流程
+
+先讀 `<副本>/agent/skills/rap-battle/SKILL.md` 與它的 `references/`（設計、歌詞、生歌、鏡表、自審）、`<副本>/pipeline/template_battle/README.md`。階段照上游，每段列自檢，等使用者通過才往下：
+
+| 階段 | 交付 | 這裡加的關卡 |
+| :-- | :-- | :-- |
+| 研究與對決設計 | 史實與爭議點（附出處）、片名、DJ、結局、配色 | 傳說要標明；史實查得到才用 |
+| 歌詞 | 兩首完整歌詞與對照表 | 破音字與冷僻字先掃過 |
+| 生歌 | 每人 2–4 版，給使用者試聽 | 見下方〈歌〉 |
+| DJ 口白與混音 | `out/audio/mix.wav` | 見下方〈聲音〉 |
+| 角色、場景、首幀 | `out/first/_sheet.jpg` | ✅ 人工關卡 |
+| H3 鏡頭 | `out/review/clips_*.jpg` | ✅ 人工關卡；見下方〈跑在哪裡〉 |
+| 剪接與自審 | 成片、手機版、字幕 | ✅ 人一定要看完整成片 |
+
+### 歌
+
+照 `media-asset-kit` 的 `references/song-vocals.md` 選路，不另設一套。兩人各生一首；歌詞和曲風文字可以依 `battle.json` 的 `rappers.<A|B>.lyrics` 組，每段 `[段落名]` 開頭、逐行放 `sing` 欄位。每次送出前先報點數，使用者同意才送。挑好的歌放成 `song/A.mp3`、`song/B.mp3`。沒有 Suno 且不營利時才用 YuE2，在 Colab 是 `film … yue`，營利作品不能用。
+
+### 聲音
+
+DJ 口白照上游範本：`dj` 階段預設 Ming，參考音由 Breeze TTS 2 依 `voice_design` 設計。
+
+- 跑 `dj` 前，`voice_design` 要寫明性別與年齡；沒寫就問，不猜。
+- Breeze TTS 2 不能商用，營利作品改放本人同意、自己有權利的錄音 `out/voice/ref_K.wav`（內容要和 `voice_sample` 一字不差）。
+- Ming 失敗才用 `DJ_TTS=breezyvoice`，都不行就停下回報，不換引擎。`ALLOW_REVIEW=1` 只在人實際聽過確認沒問題時才用。
+- 成片一定要人聽過，交付寫實際引擎。
+
+### 跑在哪裡
+
+一律先由 `local_film_setup.py detect` 判斷。
+
+- **Colab（Mac、小顯卡）**：一律經 `python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab <子指令>`，下面簡寫 `colab …`。片子資料夾放在副本的 `pipeline/` 下，每個會開機或花單元的動作都先報價，使用者同意才加 `--yes`：
+  1. 第一次要先過 `local-ai-short-film` 的授權地區確認（`colab-ack`）。
+  2. `colab start --yes` 完整安裝，不能加 `--h3-only`，Voice 環境、Ming、YuE2 都在完整安裝裡。第一次開機接著跑 `colab smoke --yes`。
+  3. 分段 `colab film pipeline/<片名> <階段…> --yes`：`yue`（沒有 Suno 時）、`songs dj audio`、`chars scenes frames`、`specs h3`、`cut review srt`。一次一段，跨人工關卡或不列 stage 腳本會擋。整場 49 鏡上游估約 1.5–2 小時、15–18 單元。
+  4. 等使用者看關卡時機器照樣扣單元，閒置約 20 分鐘會被收回。短時間就留著，要久一點先問使用者：`colab keepalive --minutes N --yes`，或確認這段的 `out/` 已同步回本機後 `colab stop`，回來再 `start`（會再付一次開機費）。
+  5. 全部做完 `colab stop`，再用 `colab status` 確認，並回報剩餘單元。
+- **不要照打上游的指令**：上游 README 寫的 `python cloud/colab_h3.py …`、`colab_only.py` 會跳過授權確認、花費 `--yes` 與金鑰過濾，上游還會把 `OPENAI_API_KEY` 帶上機器。讀到時一律換成上面的 `colab …`；`colab_only.py` 這條路本 skill 不用。
+- **本機 runtime（Windows＋NVIDIA）**：照上游 README 在片資料夾用 Voice 環境跑 `make_battle.py <階段>`，一樣分段。
+- 不要在 Mac 或小顯卡上直接執行 `make_battle.py h3`：它會自己把 H3 送到 Colab，繞過花費關卡。
+
+### 圖片
+
+預設 `image_backend: qwen`，不會產生額外費用。`img25` 要付費與 OpenAI 金鑰，只在使用者明確要求、而且在本機 runtime 畫圖時才用；金鑰放 `~/.codex/secrets/openai_api_key`，執行當下載入，不寫進專案。Colab 上會被擋下，金鑰不帶到雲端機器。
+
+### 自審
+
+照副本 `references/review-checklist.md` 逐條過，問題寫成表（時間、鏡號、問題、處理）。範本資料夾的 `lyric_audit.py`、`poly_check.py`、`level_scan.py`、`motion_check.py` 等工具要 Voice 環境，只有本機 runtime 能直接跑；全雲端時至少跑 `review` 階段，其餘改用切窗聽寫（照全域 STT 路線，Groq 優先）與人工檢查，並照實寫沒跑哪些。
+
+## 停止條件
+
+- 使用者還沒聽過歌，就要往下做鏡頭。
+- DJ 的 `voice_design` 沒有性別與年齡。
+- Colab：沒有 `colab-ack` 紀錄、這次花費還沒同意，或想不列 stage 整條跑。
+- 營利用途仍用 YuE2、Qwen-Image 2.1、Breeze TTS 2，或用到 `poly_check.py --audio` 的 MMS_FA。
+- 參考音或角色肖像沒有權利。
+
+## 驗收
+
+- 歌、首幀、H3、成片各有使用者的確認紀錄，`TOOL_EVALUATION.md` 通過驗證。
+- 自審清單逐條有結論，沒跑的工具照實列出。
+- 片尾與說明有 AI 生成標示；交付寫明歌曲來源、DJ 實際引擎、圖片後端與花費。
+
+## 三 Agent adapter
+
+- 共用步驟：三個 Agent 都呼叫 `local_film_setup.py` 與同一份上游副本，輸出相同的片資料夾與成片。
+- Codex adapter：sandbox 權限同 `local-ai-short-film`；長時間 Colab 工作用背景執行並自己確認進度。
+- Claude adapter：用 Bash 執行；`colab film` 會跑十分鐘以上，用背景執行並等完成通知。子技能用 Read 從副本讀，不放進 `.claude/skills/`。
+- AntiGravity adapter：用終端機工具執行，同樣讀副本裡的子技能。
+- Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來。
+- 驗證：見〈驗收〉。
+
+## 授權
+
+說明文字改寫自 YouTube 頻道「山獅霸的多重宇宙」（GitHub `mathruffian-dot`）的 `shanshiba-workflow` 文件，原文件 CC BY-NC 4.0（<https://creativecommons.org/licenses/by-nc/4.0/>），因此本 skill 的文字同樣只限非商業使用。上游程式碼為 MIT；模型授權見 `local-ai-short-film` 的 `references/licenses-and-limits.md`。

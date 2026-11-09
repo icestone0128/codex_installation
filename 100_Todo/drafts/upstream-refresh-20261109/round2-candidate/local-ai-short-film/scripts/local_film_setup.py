@@ -1,0 +1,982 @@
+#!/usr/bin/env python3
+"""Hardware gate and installer for the AI short-film workflow (local-ai-short-film skill).
+
+Subcommands:
+  detect   report OS, NVIDIA GPU/VRAM, RAM, disk and the matching upstream tier
+  install  clone or fast-forward the selected tier repo, write install-state.json;
+           the colab tier also installs the Google Colab CLI with uv
+  status   show the recorded install state and whether upstream has moved
+  record-runtime  mark the runtime as installed after the upstream smoke test passed
+  groq-pick       install / remove the Groq-first ASR picker over the upstream one
+  colab-ack       record that the user accepted the MiniMax H3 licence-region risk of Colab
+  colab           run the upstream cloud/colab_h3.py (or hybrid_h3.py) with a Python 3.12+
+                  interpreter; anything that starts or keeps a Colab VM needs --yes; `film` on a film
+                  whose lines came from voice-reply (film_voice_reply.py) refuses `voices`, a missing
+                  stage list, and later stages without a passing film_voice_reply.py check
+
+Standard library only, Python 3.9+, macOS / Linux / Windows.
+The local runtime (ComfyUI, four Python environments, ~150 GB of models) is not
+installed here: on an eligible Windows + NVIDIA machine the agent follows the
+cloned repo's own AGENT_SETUP.md with the user's confirmation. On Colab the
+upstream script installs everything on the rented VM.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+SKILL_VERSION = "0.6.0"
+OWNER = "mathruffian-dot"
+# Highest tier first. Thresholds follow the upstream AGENT_SETUP tier table
+# (a "32GB" card reports a little under 32, so the cut-offs sit at 30 / 15 / 60 / 30).
+TIERS = [
+    {"id": "32gvram-64gram", "min_vram": 30, "min_ram": 60, "label": "32GB VRAM＋64GB RAM（完整版）"},
+    {"id": "16gvram-64gram", "min_vram": 15, "min_ram": 60, "label": "16GB VRAM＋64GB RAM"},
+    {"id": "16gvram-32gram", "min_vram": 15, "min_ram": 30, "label": "16GB VRAM＋32GB RAM"},
+]
+TIER_BY_ID = {t["id"]: t for t in TIERS}
+HIGHEST = TIERS[0]
+# The fourth upstream repo: same workflow, H3 (or everything) runs on a rented Colab G4.
+COLAB = {"id": "colab", "label": "Google Colab 雲端（H3 用 Colab 的 G4 顯卡）"}
+ALL_TIERS = {**TIER_BY_ID, COLAB["id"]: COLAB}
+RUNTIME_DISK_GB = 250
+STATE_FILE = "install-state.json"
+GROQ_MARKER = "local-ai-short-film groq-first picker"
+COLAB_PACKAGE = "google-colab-cli"
+# colab_h3.py subcommands that neither start nor keep a VM (no compute units spent).
+COLAB_FREE = {"check", "status", "stop"}
+# Stages that read the voice-reply lines: colab film runs them only after film_voice_reply.py check passed.
+VOICE_CHECKED_STAGES = {"h3", "amb", "edl", "music", "cut", "review"}
+# Rough cost notes, measured upstream 2026-10-10/11 on a Google AI Pro account (Colab prices change).
+COLAB_COST = {
+    "start": "預設完整安裝約 10.5 分鐘、約 1.5 單元；加 --h3-only 約 3.7 分鐘、約 0.55 單元",
+    "full-setup": "同預設 start：約 10.5 分鐘、約 1.5 單元",
+    "batch": "沒開機會先 start；之後 H3 每鏡約 0.07–0.1 單元（30 鏡短片約 3 單元含開機）",
+    "smoke": "全雲端 smoke test 約 13 分鐘、約 2 單元",
+    "film": "全雲端做完一支範本短片（含安裝）約 54 分鐘、約 8 單元",
+    "keepalive": "保持開機每小時約 8.9 單元",
+    "hybrid": "本機＋Colab 一起跑：雲端只裝 H3，舊分配方式 34 鏡實測約 2 單元（現在雲端預留約三分之二，可能略多）",
+}
+# Upstream colab_h3.py film forwards OPENAI_API_KEY to the VM when it is set, and hybrid_h3.py opens one more G4 per
+# HYBRID_COLAB_HOMES entry (each billed to another account), which the cost prompt above does not cover. Neither is
+# passed on from the caller's environment; hybrid --machines 2 sets its own value for the signed-in account only.
+COLAB_ENV_DROP = ("OPENAI_API_KEY", "HYBRID_COLAB_HOMES")
+# hybrid --machines 2 opens a second G4 on the signed-in account only; other accounts stay refused.
+MAX_HYBRID_MACHINES = 2
+# Rap battle folders (battle.json): colab_h3.py film runs make_battle.py. A bare film would run songs through srt.
+BATTLE_STAGES = {"songtext", "yue", "songs", "dj", "audio", "chars", "scenes", "frames", "specs", "h3", "cut", "review", "srt"}
+BATTLE_IMAGE_STAGES = {"chars", "scenes", "frames"}
+# Upstream's segments: each ends at a human review, so one film call may not cross from one group into the next.
+BATTLE_GATE_GROUPS = ({"songtext", "yue"}, {"songs", "dj", "audio"}, BATTLE_IMAGE_STAGES, {"specs", "h3"}, {"cut", "review", "srt"})
+BATTLE_FILM_COST = "饒舌對決（上游 49 鏡整場估 1.5–2 小時、15–18 單元；分段時依這次的 stage 與鏡數估）"
+SECRET_ENV_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", re.IGNORECASE)
+
+
+def repo_name(tier: dict) -> str:
+    return f"shanshiba-workflow-{tier['id']}"
+
+
+def repo_url(tier: dict) -> str:
+    return f"https://github.com/{OWNER}/{repo_name(tier)}.git"
+
+
+def run(cmd: list[str], timeout: int = 20) -> str | None:
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def default_home() -> Path:
+    env = os.environ.get("LOCAL_AI_FILM_HOME")
+    if env:
+        return Path(env).expanduser()
+    if platform.system() == "Windows":
+        return Path("C:/AI/local-ai-film")
+    data = os.environ.get("AGENT_DATA_HOME") or str(Path.home() / ".local/share/agent-tools")
+    return Path(data).expanduser() / "local-ai-short-film"
+
+
+# ---------------------------------------------------------------- detection
+
+def detect_nvidia() -> dict:
+    out = run(["nvidia-smi", "--query-gpu=name,memory.total,driver_version",
+               "--format=csv,noheader,nounits"])
+    if not out:
+        return {}
+    best = {}
+    for line in out.splitlines():
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts) < 3 or not parts[1].isdigit():
+            continue
+        gpu = {"vendor": "nvidia", "name": parts[0],
+               "vram_gb": round(int(parts[1]) / 1024, 1), "driver": parts[2]}
+        if gpu["vram_gb"] > best.get("vram_gb", -1):
+            best = gpu
+    cuda = run(["nvidia-smi"])
+    if best and cuda:
+        m = re.search(r"CUDA Version:\s*([\d.]+)", cuda)
+        if m:
+            best["cuda"] = m.group(1)
+    return best
+
+
+def detect_other_gpu(system: str) -> dict:
+    if system == "Darwin":
+        chip = run(["sysctl", "-n", "machdep.cpu.brand_string"]) or "Mac"
+        kind = "apple-silicon" if chip.startswith("Apple") else "mac-intel"
+        return {"vendor": "apple", "name": chip, "vram_gb": 0, "kind": kind,
+                "note": "統一記憶體，沒有 CUDA"}
+    if system == "Linux":
+        out = run(["lspci"]) or ""
+        names = [l.split(": ", 1)[-1] for l in out.splitlines() if "VGA" in l or "3D controller" in l]
+        if names:
+            return {"vendor": "other", "name": "; ".join(names), "vram_gb": 0}
+    return {"vendor": "none", "name": "找不到 NVIDIA 顯卡", "vram_gb": 0}
+
+
+def detect_ram(system: str) -> dict:
+    total = avail = None
+    if system == "Windows":
+        import ctypes
+
+        class Status(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+        status = Status()
+        status.dwLength = ctypes.sizeof(Status)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            total, avail = status.ullTotalPhys, status.ullAvailPhys
+    elif system == "Darwin":
+        memsize = run(["sysctl", "-n", "hw.memsize"])
+        total = int(memsize) if memsize and memsize.isdigit() else None
+        vm = run(["vm_stat"]) or ""
+        page = re.search(r"page size of (\d+) bytes", vm)
+        if page:
+            pages = 0
+            for key in ("Pages free", "Pages inactive", "Pages speculative"):
+                m = re.search(key + r":\s+(\d+)", vm)
+                pages += int(m.group(1)) if m else 0
+            avail = pages * int(page.group(1))
+    else:
+        try:
+            info = Path("/proc/meminfo").read_text()
+            total = int(re.search(r"MemTotal:\s+(\d+)", info).group(1)) * 1024
+            m = re.search(r"MemAvailable:\s+(\d+)", info)
+            avail = int(m.group(1)) * 1024 if m else None
+        except (OSError, AttributeError):
+            pass
+    gib = 2 ** 30
+    return {"total_gb": round(total / gib, 1) if total else 0,
+            "available_now_gb": round(avail / gib, 1) if avail else None}
+
+
+def detect_disk(system: str) -> dict:
+    target = Path("C:/") if system == "Windows" else Path.home()
+    try:
+        free = shutil.disk_usage(str(target)).free
+    except OSError:
+        free = 0
+    return {"path": str(target), "free_gb": round(free / 2 ** 30)}
+
+
+def detect_tools(system: str) -> dict:
+    found = {}
+    for name in ("git", "ffmpeg", "uv", "nvidia-smi"):
+        found[name] = bool(shutil.which(name))
+    if system == "Windows":
+        found["python3.12"] = run(["py", "-3.12", "--version"]) is not None
+    else:
+        found["python3.12"] = bool(shutil.which("python3.12"))
+    return found
+
+
+def detect() -> dict:
+    system = platform.system()
+    gpu = detect_nvidia() or detect_other_gpu(system)
+    return {"os": system, "os_detail": platform.platform(), "gpu": gpu,
+            "ram": detect_ram(system), "disk": detect_disk(system),
+            "tools": detect_tools(system)}
+
+
+def assumed_hardware(raw: str) -> dict:
+    """Test hook: build a hardware report from JSON instead of probing this machine."""
+    data = json.loads(raw)
+    vram = float(data.get("vram_gb", 0))
+    vendor = data.get("gpu_vendor", "nvidia" if vram else "none")
+    return {"os": data.get("os", "Windows"), "os_detail": "assumed",
+            "gpu": {"vendor": vendor, "name": data.get("gpu_name", "assumed GPU"), "vram_gb": vram},
+            "ram": {"total_gb": float(data.get("ram_gb", 0)),
+                    "available_now_gb": data.get("ram_available_gb")},
+            "disk": {"path": "assumed", "free_gb": int(data.get("disk_free_gb", 0))},
+            "tools": data.get("tools", {}), "assumed": True}
+
+
+# ---------------------------------------------------------------- evaluation
+
+def fits(tier: dict, vram: float, ram: float) -> bool:
+    return vram >= tier["min_vram"] and ram >= tier["min_ram"]
+
+
+def evaluate(hw: dict) -> dict:
+    gpu, ram = hw["gpu"], hw["ram"]["total_gb"]
+    vram = gpu.get("vram_gb", 0) if gpu.get("vendor") == "nvidia" else 0
+    tier = next((t for t in TIERS if fits(t, vram, ram)), None)
+    blockers, notes = [], []
+    if hw["os"] == "Darwin":
+        blockers.append("macOS 沒有 CUDA：ComfyUI＋H3、RTX VSR 等元件只支援 NVIDIA 顯卡")
+    elif hw["os"] == "Linux":
+        blockers.append("上游只在 Windows 11＋NVIDIA 驗證過；Linux 的腳本路徑與 .cmd 啟動檔要自行改寫，未驗證")
+    elif hw["os"] != "Windows":
+        blockers.append(f"不支援的作業系統：{hw['os']}")
+    if gpu.get("vendor") != "nvidia":
+        blockers.append("找不到 NVIDIA 顯卡（nvidia-smi 無回應）")
+    if tier is None:
+        blockers.append(f"VRAM {vram}GB／RAM {ram}GB，低於最低需求 16GB VRAM＋32GB RAM，H3 跑不動")
+    if hw["disk"]["free_gb"] < RUNTIME_DISK_GB:
+        blockers.append(f"{hw['disk']['path']} 只剩 {hw['disk']['free_gb']}GB，runtime 需要 {RUNTIME_DISK_GB}GB 以上（模型約 150GB）")
+    if vram >= 30 and 30 <= ram < 60:
+        notes.append("32GB 顯卡但記憶體不到 64GB：照 16gvram-32gram 的記憶體規則跑（一次一件 GPU 工作、生成時關掉大程式）")
+    if gpu.get("vendor") == "nvidia" and not re.search(r"RTX\s*[345]0", gpu.get("name", "")):
+        notes.append("顯卡不是 RTX 30／40／50 系列：comfy kitchen INT8 注意力與 RTX VSR 未驗證")
+    avail = hw["ram"].get("available_now_gb")
+    if avail is not None and ram and ram - avail > 14:
+        notes.append(f"常駐程式已佔用約 {ram - avail:.0f}GB；生成影片時請關掉瀏覽器等大程式")
+    if tier is None and gpu.get("vendor") == "nvidia" and vram >= 8:
+        # Upstream split for machines below the H3 tiers: voice needs 8GB, local Qwen first frames 12GB.
+        parts = ["配音"] + (["首幀"] if vram >= 12 else [])
+        notes.append(f"這張 {vram}GB 顯卡可在本機做{'、'.join(parts)}，H3 送 Colab（上游 README 的分工；本 skill 未在這種配置驗證）")
+    return {"vram_gb": vram, "ram_gb": ram,
+            "recommended_tier": tier["id"] if tier else None,
+            "runtime_eligible": not blockers, "blockers": blockers, "notes": notes,
+            "colab_recommended": bool(blockers)}
+
+
+def choose(requested: str, ev: dict) -> tuple[dict, str, list[str]]:
+    """Return (tier, mode, extra notes). mode is 'runtime-eligible', 'reference' or 'colab'."""
+    extra = []
+    if requested == "colab":
+        return COLAB, "colab", extra
+    if requested == "auto":
+        if not ev["runtime_eligible"]:
+            extra.append("這台跑不動本機 runtime，改裝 Colab 版：H3（或整套流程）送 Google Colab 跑；"
+                         "只要參考副本就加 --tier 32gvram-64gram")
+            return COLAB, "colab", extra
+        tier = TIER_BY_ID[ev["recommended_tier"]]
+    else:
+        tier = TIER_BY_ID[requested]
+    runnable = ev["runtime_eligible"] and fits(tier, ev["vram_gb"], ev["ram_gb"])
+    if ev["runtime_eligible"] and not runnable:
+        extra.append(f"指定的 {tier['id']} 超過這台硬體；這台只能當參考副本，要跑請改用 {ev['recommended_tier']}")
+    return tier, ("runtime-eligible" if runnable else "reference"), extra
+
+
+# ---------------------------------------------------------------- output
+
+def print_report(hw: dict, ev: dict) -> None:
+    gpu = hw["gpu"]
+    print("=== 硬體檢查 ===")
+    print(f"作業系統：{hw['os']}（{hw['os_detail']}）")
+    gpu_line = f"顯卡：{gpu.get('name')}"
+    if gpu.get("vendor") == "nvidia":
+        gpu_line += f"，VRAM {gpu['vram_gb']}GB，驅動 {gpu.get('driver', '?')}，CUDA {gpu.get('cuda', '?')}"
+    elif gpu.get("note"):
+        gpu_line += f"（{gpu['note']}）"
+    print(gpu_line)
+    avail = hw["ram"].get("available_now_gb")
+    print(f"記憶體：{hw['ram']['total_gb']}GB" + (f"（目前可用約 {avail}GB）" if avail is not None else ""))
+    print(f"硬碟：{hw['disk']['path']} 可用 {hw['disk']['free_gb']}GB")
+    if hw.get("tools"):
+        print("工具：" + "、".join(f"{k} {'✓' if v else '✗'}" for k, v in hw["tools"].items()))
+    print("=== 判斷 ===")
+    tier = TIER_BY_ID.get(ev["recommended_tier"] or "")
+    print(f"對應版本：{repo_name(tier) + '（' + tier['label'] + '）' if tier else '無（低於最低需求）'}")
+    print(f"能不能在這台跑 runtime：{'可以' if ev['runtime_eligible'] else '不行'}")
+    for b in ev["blockers"]:
+        print(f"  ✗ {b}")
+    for n in ev["notes"]:
+        print(f"  ! {n}")
+    if ev.get("colab_recommended"):
+        print(f"建議：{repo_name(COLAB)}（{COLAB['label']}），需要 Google AI 方案或 Colab 運算單元")
+
+
+def git(args: list[str], cwd: Path | None = None, timeout: int = 600) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=str(cwd) if cwd else None,
+                          capture_output=True, text=True, timeout=timeout)
+
+
+def fetch_upstream(tier: dict, home: Path) -> dict:
+    target = home / repo_name(tier)
+    url = repo_url(tier)
+    if (target / ".git").is_dir():
+        origin = git(["remote", "get-url", "origin"], target).stdout.strip()
+        if origin.rstrip("/").removesuffix(".git") != url.removesuffix(".git"):
+            raise SystemExit(f"STOP：{target} 的 origin 是 {origin}，不是 {url}；不覆蓋，請先確認這個資料夾")
+        pulled = git(["pull", "--ff-only"], target)
+        if pulled.returncode != 0:
+            raise SystemExit(f"STOP：git pull --ff-only 失敗（本機有改動或分岔），不強制覆蓋：\n{pulled.stderr.strip()}")
+        action = "updated"
+    elif target.exists() and any(target.iterdir()):
+        raise SystemExit(f"STOP：{target} 已存在且不是這個 repo 的 git clone；不覆蓋")
+    else:
+        home.mkdir(parents=True, exist_ok=True)
+        cloned = git(["clone", url, str(target)])
+        if cloned.returncode != 0:
+            raise SystemExit(f"STOP：git clone 失敗：\n{cloned.stderr.strip()}")
+        action = "cloned"
+    head = git(["rev-parse", "HEAD"], target).stdout.strip()
+    date = git(["log", "-1", "--format=%cI"], target).stdout.strip()
+    return {"repo": repo_name(tier), "url": url, "path": str(target),
+            "commit": head, "commit_date": date, "action": action}
+
+
+def next_steps(mode: str, tier: dict, upstream: dict, ev: dict, cli: dict | None = None) -> list[str]:
+    path = upstream["path"] if upstream else f"<home>/{repo_name(tier)}"
+    if mode == "colab":
+        cli = cli or {}
+        steps = [f"已備妥 Colab 版：{path}"]
+        if cli.get("dry_run"):
+            steps = [f"實際 install 會 clone Colab 版到 {path}"
+                     + (f"，並用 uv tool install -U {COLAB_PACKAGE} 安裝 Colab CLI（要先有 uv）。" if cli.get("want_cli")
+                        else "；加了 --no-cli，不安裝 Colab CLI。")]
+        elif not cli.get("path"):
+            steps.append(f"還沒有 Colab CLI：裝好 uv 後重跑 install，或自己執行 uv tool install {COLAB_PACKAGE}。")
+        elif not cli.get("logged_in"):
+            steps.append("Colab CLI 已安裝、還沒登入：請使用者自己在終端機執行 colab usage。它只會印出一條授權網址、"
+                         "不會自己開瀏覽器：把網址貼到瀏覽器，選有 Google AI 方案（或已買運算單元）的帳號、按允許，"
+                         "再把頁面上的授權碼貼回終端機。Agent 不經手授權碼。")
+        steps += [
+            "登入後：local_film_setup.py colab check 會顯示餘額（不花單元）；是 0 單元就先別開機，"
+            "原因見 references/colab-cloud.md〈常見狀況〉。",
+            "第一次開 Colab 跑 H3 前：先讓使用者讀 references/colab-cloud.md 的授權地區說明，"
+            "使用者同意後執行 colab-ack --accept-h3-region-risk。",
+            "每次開機、跑批次、全雲端做片都要先報花費並取得同意，才加 --yes；用完一定 local_film_setup.py colab stop。",
+        ]
+        return steps
+    if mode == "runtime-eligible":
+        return [
+            "這台可以跑 runtime，但還沒裝。開始前請使用者確認三件事：",
+            "  1. 授權：預設只能非商業使用；MiniMax H3 授權排除美國、歐盟、英國、南韓。",
+            "  2. 下載量：模型約 150GB，加工作空間要 250GB 以上。",
+            "  3. Windows 分頁檔維持「系統管理」（系統設定，請使用者自己確認）。",
+            f"確認後照 {path}/AGENT_SETUP.md 第 1～5 節逐步安裝與驗證（以該檔當下內容為準）。",
+        ]
+    return [
+        f"已備妥 {tier['id']} 參考副本：{path}",
+        "這台不安裝 runtime（ComfyUI、模型、語音環境）。原因：" + "；".join(ev["blockers"] or ["指定版本超過硬體"]),
+        "在符合需求的 Windows＋NVIDIA 電腦上重跑 install，會自動改選對應版本並進入 runtime 安裝。",
+        "這台仍可以寫劇本與鏡表（不需要顯卡），寫法見 skill 的 references/production-flow.md。",
+    ]
+
+
+# ---------------------------------------------------------------- colab helpers
+
+def uv_tool_bin() -> Path | None:
+    out = run(["uv", "tool", "dir", "--bin"]) if shutil.which("uv") else None
+    return Path(out) if out else None
+
+
+def colab_env() -> dict:
+    """Environment for running the colab CLI: uv's tool bin dir on PATH, UTF-8 I/O, minus COLAB_ENV_DROP."""
+    env = {k: v for k, v in os.environ.items() if k not in COLAB_ENV_DROP}
+    env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+    bindir = uv_tool_bin()
+    if bindir and str(bindir) not in env.get("PATH", "").split(os.pathsep):
+        env["PATH"] = str(bindir) + os.pathsep + env.get("PATH", "")
+    return env
+
+
+def find_colab_cli() -> str | None:
+    found = shutil.which("colab")
+    if found:
+        return found
+    bindir = uv_tool_bin()
+    for name in ("colab", "colab.exe"):
+        if bindir and (bindir / name).is_file():
+            return str(bindir / name)
+    return None
+
+
+def colab_token() -> Path:
+    # google-colab-cli's default oauth2 flow caches the token here on every OS (colab_cli/auth.py).
+    return Path.home() / ".config" / "colab-cli" / "token.json"
+
+
+def colab_logged_in() -> bool:
+    """A non-empty cached token; tightens it to 0600 on macOS / Linux (the CLI writes it world-readable)."""
+    token = colab_token()
+    if not token.is_file() or token.stat().st_size == 0:
+        return False
+    if platform.system() != "Windows" and token.stat().st_mode & 0o077:
+        try:
+            token.chmod(0o600)
+        except OSError:
+            pass
+    return True
+
+
+def colab_cli_info() -> dict:
+    exe = find_colab_cli()
+    info = {"path": exe, "version": None, "logged_in": colab_logged_in()}
+    if exe:
+        try:
+            done = subprocess.run([exe, "version"], capture_output=True, text=True, timeout=60,
+                                  env=colab_env(), stdin=subprocess.DEVNULL)
+            text = (done.stdout + done.stderr).strip()
+            info["version"] = text.splitlines()[-1][:120] if text else None
+            if "termios" in text:
+                info["needs_windows_patch"] = True
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return info
+
+
+def python_312() -> list[str] | None:
+    """A Python 3.12+ command line; the upstream cloud scripts use 3.12-only f-string syntax."""
+    if sys.version_info >= (3, 12):
+        return [sys.executable]
+    if platform.system() == "Windows":
+        candidates = [["py", f"-3.{m}"] for m in range(20, 11, -1)] + [["py", "-3"], ["python"]]
+    else:
+        candidates = [[f"python3.{m}"] for m in range(20, 11, -1)] + [["python3"]]
+    for cmd in candidates:
+        out = run(cmd + ["-c", "import sys; print(sys.version_info >= (3, 12))"])
+        if out == "True":
+            return cmd
+    return None
+
+
+def ensure_colab_cli(skip: bool) -> dict:
+    info = colab_cli_info()
+    if skip:
+        info["action"] = "skipped (--no-cli)"
+        return info
+    if not shutil.which("uv"):
+        info["action"] = "uv missing"
+        return info
+    # uv picks (or downloads) a Python the package supports; -U keeps an existing install current.
+    done = subprocess.run(["uv", "tool", "install", "-U", COLAB_PACKAGE], capture_output=True, text=True,
+                          timeout=900, stdin=subprocess.DEVNULL)
+    if done.returncode != 0:
+        info["action"] = "uv tool install failed: " + (done.stderr.strip().splitlines() or ["?"])[-1][:200]
+        return info
+    info = colab_cli_info()
+    info["action"] = "installed or upgraded"
+    return info
+
+
+def write_state(home: Path, state: dict) -> Path:
+    path = home / STATE_FILE
+    history = []
+    if path.is_file():
+        try:
+            old = json.loads(path.read_text(encoding="utf-8"))
+            history = old.get("history", [])
+        except (OSError, ValueError):
+            pass
+    history.append({k: state[k] for k in ("installed_at", "selected_tier", "mode")}
+                   | {"commit": (state.get("upstream") or {}).get("commit")})
+    state["history"] = history[-20:]
+    home.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return path
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_detect(args: argparse.Namespace) -> int:
+    hw = assumed_hardware(args.assume_hardware) if args.assume_hardware else detect()
+    ev = evaluate(hw)
+    if args.json:
+        print(json.dumps({"hardware": hw, "evaluation": ev}, ensure_ascii=False, indent=1))
+    else:
+        print_report(hw, ev)
+    return 0
+
+
+def cmd_install(args: argparse.Namespace) -> int:
+    hw = assumed_hardware(args.assume_hardware) if args.assume_hardware else detect()
+    ev = evaluate(hw)
+    tier, mode, extra = choose(args.tier, ev)
+    ev["notes"].extend(extra)
+    print_report(hw, ev)
+    print("=== 安裝 ===")
+    print(f"選用版本：{repo_name(tier)}（{tier['label']}）")
+    print("模式：" + {"runtime-eligible": "runtime 可安裝", "reference": "參考副本（不裝 runtime）",
+                      "colab": "Colab 雲端（本機只放副本與 Colab CLI）"}[mode])
+    print(f"位置：{args.home / repo_name(tier)}")
+    if args.dry_run:
+        want_cli = (mode == "colab" and not args.no_cli) or args.colab_cli
+        print("DRY_RUN：沒有 clone、沒有安裝、沒有寫入" + (f"（實際執行會 uv tool install -U {COLAB_PACKAGE}）"
+                                                    if want_cli else ""))
+        for line in next_steps(mode, tier, {}, ev, {"dry_run": True, "want_cli": want_cli}):
+            print(line)
+        return 0
+    if not shutil.which("git"):
+        print("STOP：找不到 git。Windows：winget install --id Git.Git -e；macOS：xcode-select --install；裝好後重跑。")
+        return 2
+    upstream = fetch_upstream(tier, args.home)
+    old_state = {}
+    if (args.home / STATE_FILE).is_file():
+        try:
+            old_state = json.loads((args.home / STATE_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    state = {"skill": "local-ai-short-film", "skill_version": SKILL_VERSION,
+             "installed_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+             "selected_tier": tier["id"], "mode": mode, "runtime_installed": False,
+             "hardware": hw, "evaluation": ev, "upstream": upstream}
+    cli = None
+    # Every upstream tier ships the same cloud/ folder, so a local tier can add the CLI for hybrid runs.
+    if mode == "colab" or args.colab_cli:
+        cli = ensure_colab_cli(args.no_cli and not args.colab_cli)
+        if cli.get("path") and platform.system() == "Windows":
+            py = python_312()
+            if py:
+                patch = Path(upstream["path"]) / "cloud" / "colab_cli_windows_patch.py"
+                subprocess.run(py + [str(patch)], env=colab_env(), timeout=120, stdin=subprocess.DEVNULL)
+                cli = {**colab_cli_info(), "action": cli.get("action")}
+        state["colab_cli"] = cli
+    # The licence-region acknowledgement belongs to the user, not to one install run: keep it.
+    if old_state.get("colab_h3_region_ack"):
+        state["colab_h3_region_ack"] = old_state["colab_h3_region_ack"]
+    path = write_state(args.home, state)
+    print(f"上游：{upstream['action']} {upstream['repo']} @ {upstream['commit'][:7]}（{upstream['commit_date']}）")
+    if cli is not None:
+        print(f"Colab CLI：{cli.get('action')}；{cli.get('path') or '找不到 colab 指令'}"
+              + (f"（{cli['version']}）" if cli.get("version") else "")
+              + f"；登入：{'已登入' if cli.get('logged_in') else '還沒登入'}")
+        if cli.get("action") == "uv missing":
+            print("  ! 找不到 uv：macOS／Linux 用 curl -LsSf https://astral.sh/uv/install.sh | sh，"
+                  "Windows 用 winget install --id astral-sh.uv -e，裝好後重跑 install")
+        if cli.get("needs_windows_patch"):
+            print("  ! Colab CLI 在 Windows 上仍因 termios 啟動失敗：用 Python 3.12 以上執行副本裡的 cloud/colab_cli_windows_patch.py")
+    print(f"狀態檔：{path}")
+    print("=== 下一步 ===")
+    for line in next_steps(mode, tier, upstream, ev, cli):
+        print(line)
+    tail = ""
+    if cli is not None:
+        tail = f" cli={'ok' if cli.get('path') else 'missing'} login={'yes' if cli.get('logged_in') else 'no'}"
+    print(f"RESULT mode={mode} tier={tier['id']} commit={upstream['commit'][:7]}{tail}")
+    return 0
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    path = args.home / STATE_FILE
+    if not path.is_file():
+        print(f"尚未安裝：找不到 {path}。先跑 install。")
+        return 1
+    state = json.loads(path.read_text(encoding="utf-8"))
+    up = state.get("upstream") or {}
+    print(f"版本：{state['selected_tier']}  模式：{state['mode']}  安裝時間：{state['installed_at']}")
+    print(f"runtime 已安裝：{'是' if state.get('runtime_installed') else '否'}"
+          + (f"  挑音聽寫：{'Groq 優先' if state.get('groq_pick') == 'enabled' else '上游原版'}" if state.get("groq_pick") else ""))
+    local = git(["rev-parse", "HEAD"], Path(up["path"])).stdout.strip() if Path(up.get("path", "")).is_dir() else ""
+    print(f"上游副本：{up.get('path')}  本機 commit {local[:7] or '（資料夾不見了）'}")
+    remote = run(["git", "ls-remote", up.get("url", ""), "HEAD"], timeout=30)
+    if remote:
+        head = remote.split()[0]
+        print("上游狀態：" + ("已是最新" if head == local else f"上游有新 commit {head[:7]}，重跑 install 會 fast-forward"))
+    else:
+        print("上游狀態：查不到（離線或網路受限）")
+    if state.get("mode") == "colab":
+        cli = colab_cli_info()
+        print(f"Colab CLI：{cli['path'] or '沒裝'}" + (f"（{cli['version']}）" if cli.get("version") else "")
+              + f"；登入：{'已登入（token 在）' if cli['logged_in'] else '還沒登入'}")
+        ack = state.get("colab_h3_region_ack")
+        print(f"H3 授權地區風險：{'使用者已確認（' + ack['at'] + '）' if ack else '使用者還沒確認，不能開 Colab 跑 H3'}")
+    return 0
+
+
+def load_state(home: Path) -> tuple[Path, dict | None]:
+    path = home / STATE_FILE
+    if not path.is_file():
+        return path, None
+    return path, json.loads(path.read_text(encoding="utf-8"))
+
+
+def cmd_colab_ack(args: argparse.Namespace) -> int:
+    path, state = load_state(args.home)
+    if state is None:
+        print(f"STOP：找不到 {path}，先跑 install --tier colab。")
+        return 1
+    if args.revoke:
+        state.pop("colab_h3_region_ack", None)
+        path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print("已撤銷：之後開 Colab 跑 H3 前要重新確認。")
+        return 0
+    if not args.accept_h3_region_risk:
+        print("要先由使用者讀過 references/colab-cloud.md〈授權地區〉，親口同意後才加 --accept-h3-region-risk。")
+        return 2
+    state["colab_h3_region_ack"] = {"at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                                    "note": "user accepted: Colab G4 VMs run in the US/EU, excluded by the MiniMax H3 licence"}
+    path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"已記錄使用者確認 H3 授權地區風險：{path}")
+    return 0
+
+
+def colab_subcommand(rest: list[str]) -> tuple[int | None, str | None]:
+    """Index of the colab_h3.py subcommand, or (None, reason).
+
+    Only the exact global option --name VALUE / --name=VALUE may come before it. Upstream argparse also
+    accepts abbreviations such as --na, so `--na check start` would run start while looking like check:
+    any other option before the subcommand is refused instead of guessed.
+    """
+    i = 0
+    while i < len(rest):
+        tok = rest[i]
+        if tok == "--name":
+            i += 2
+            continue
+        if tok.startswith("--name="):
+            i += 1
+            continue
+        if tok in ("-h", "--help"):
+            return i, None
+        if tok.startswith("-"):
+            return None, f"子指令前只接受完整的 --name 名稱，看到 {tok}（縮寫或其他選項一律不放行）"
+        return i, None
+    return None, None
+
+
+def battle_film_error(fd: Path, stages: list[str]) -> str | None:
+    """STOP reason for `colab film` on a rap battle folder, or None. The flow itself is in the rap-battle skill."""
+    if not stages:
+        return "饒舌對決資料夾要明列 stage，不給 stage 會從 songs 一路跑到 srt、中間沒有人工關卡"
+    unknown = sorted(set(stages) - BATTLE_STAGES)
+    if unknown:
+        return f"不認得的饒舌對決 stage：{' '.join(unknown)}"
+    if sum(1 for group in BATTLE_GATE_GROUPS if group & set(stages)) > 1:
+        return "饒舌對決一次只跑一段，不跨人工關卡：yue、songs dj audio、chars scenes frames、specs h3、cut review srt 分開跑"
+    try:
+        config = json.loads((fd / "battle.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        return f"battle.json 讀不出來：{err}"
+    if not isinstance(config, dict):
+        return "battle.json 的內容要是物件"
+    if config.get("image_backend", "qwen") == "img25" and BATTLE_IMAGE_STAGES & set(stages):
+        # img25 needs OPENAI_API_KEY on the VM, which colab_env never forwards
+        return "battle.json 的 image_backend 是 img25：金鑰不帶到雲端機器，Colab 上請改成 qwen，或在本機 runtime 畫圖"
+    return None
+
+
+def film_is_battle(repo: Path, args: list[str]) -> bool:
+    """True when the first positional argument of `film` is a folder with battle.json."""
+    i = 0
+    while i < len(args):
+        tok = args[i]
+        if tok == "--env":
+            i += 2
+            continue
+        if tok.startswith("-"):
+            i += 1
+            continue
+        fd = Path(tok).expanduser()
+        return ((fd if fd.is_absolute() else repo / fd) / "battle.json").exists()
+    return False
+
+
+def parse_hybrid_machines(args: list[str]) -> tuple[list[str], int, str | None]:
+    """Remove --machines N from the arguments after `hybrid`; returns (arguments, machines, STOP reason)."""
+    kept, machines, i = [], 1, 0
+    while i < len(args):
+        tok = args[i]
+        if tok == "--machines" or tok.startswith("--machines="):
+            value = (args[i + 1] if i + 1 < len(args) else "") if tok == "--machines" else tok.split("=", 1)[1]
+            if value not in {str(n) for n in range(1, MAX_HYBRID_MACHINES + 1)}:
+                return args, 1, f"--machines 只接受 1 到 {MAX_HYBRID_MACHINES}，看到「{value}」"
+            machines = int(value)
+            i += 2 if tok == "--machines" else 1
+            continue
+        kept.append(tok)
+        i += 1
+    return kept, machines, None
+
+
+def hybrid_machines_error(state: dict, machines: int) -> str | None:
+    """A second G4 only helps a run that also uses a working local H3; otherwise the local worker dies and both VMs bill."""
+    if machines > 1 and not state.get("runtime_installed"):
+        return "--machines 2 要本機 runtime 已通過 record-runtime；全雲端或還沒驗證的電腦維持一台"
+    return None
+
+
+def hybrid_env(machines: int) -> dict:
+    """colab_env for hybrid_h3.py; a second machine reuses the signed-in account (session h3_2)."""
+    env = colab_env()
+    if machines > 1:
+        env["HYBRID_COLAB_HOMES"] = os.pathsep.join(["default"] * machines)
+    return env
+
+
+def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
+    """STOP reason for `colab film` on a film whose lines came from voice-reply, or None.
+
+    film_voice_reply.py make leaves out/voice/vr/manifest.json. On such a film the upstream `voices` stage (also run
+    when no stage is given) would speak the lines again with BreezyVoice and overwrite out/voice_picks.json, so it is
+    refused; the stages that read the lines need a check.json whose ok is true and whose hashes still match.
+    """
+    pos, i, args = [], 0, rest[idx + 1:]
+    while i < len(args):
+        tok = args[i]
+        if tok == "--":
+            pos.extend(args[i + 1:])
+            break
+        if tok == "--env" or tok.startswith("--env="):
+            kv = args[i + 1] if tok == "--env" and i + 1 < len(args) else tok.removeprefix("--env=")
+            if not kv or kv.startswith("-") or kv == "--env":
+                return "--env 需要完整的 KEY=VALUE 參數"
+            if SECRET_ENV_NAME.search(kv.split("=", 1)[0]):
+                return f"--env 不帶金鑰類變數到雲端機器：{kv.split('=', 1)[0]}"
+            i += 2 if tok == "--env" else 1
+            continue
+        if tok in ("-h", "--help"):
+            return None
+        if tok.startswith("-"):
+            return f"film 只接受完整的 --env 選項，拒絕縮寫或未知選項 {tok}"
+        pos.append(tok)
+        i += 1
+    if not pos:
+        return None
+    fd = Path(pos[0]).expanduser()
+    fd = fd if fd.is_absolute() else repo / fd
+    if (fd / "battle.json").exists():
+        return battle_film_error(fd, pos[1:])
+    vr = fd / "out" / "voice" / "vr"
+    if not (vr / "manifest.json").is_file():
+        return None
+    stages = pos[1:]
+    if not stages or "voices" in stages:
+        return ("這支片的台詞是 voice-reply 產生的；" + ("不給 stage 會連 voices 一起跑，" if not stages else "")
+                + "voices 會改用 BreezyVoice 重念並蓋掉 out/voice_picks.json。stage 要明列且不含 voices，例如 h3，或 amb edl music ending cut review")
+    if not VOICE_CHECKED_STAGES & set(stages):
+        return None
+    from film_voice_reply import checked_report_error
+    return checked_report_error(fd)
+
+
+def cmd_colab(args: argparse.Namespace) -> int:
+    rest = [t for t in args.colab_args if t != "--yes"]
+    approved = len(rest) != len(args.colab_args)
+    if rest[:1] == ["--"]:
+        rest = rest[1:]
+    idx, refused = colab_subcommand(rest)
+    if refused:
+        print(f"STOP：{refused}。")
+        return 2
+    if idx is None:
+        print("用法：colab [--name 名稱] <check|status|stop|start|batch|smoke|film|keepalive|full-setup|hybrid> [參數] [--yes]")
+        return 2
+    sub = "help" if rest[idx] in ("-h", "--help") else rest[idx]
+    path, state = load_state(args.home)
+    up = (state or {}).get("upstream") or {}
+    repo = Path(up.get("path", "")) if up.get("path") else None
+    if not repo or not (repo / "cloud" / "colab_h3.py").is_file():
+        print("STOP：找不到含 cloud/colab_h3.py 的上游副本；先跑 install --tier colab。")
+        return 2
+    machines = 1
+    if sub == "film":
+        why = film_voice_guard(repo, rest, idx)
+        if why:
+            print(f"STOP：{why}。")
+            return 2
+    if sub == "hybrid":
+        if idx > 0:
+            print("STOP：hybrid 不接受 --name；要換 session 名稱，改設環境變數 COLAB_NAME。")
+            return 2
+        tail, machines, why = parse_hybrid_machines(rest[idx + 1:])
+        why = why or hybrid_machines_error(state, machines)
+        if why:
+            print(f"STOP：{why}。")
+            return 2
+        rest = rest[:idx + 1] + tail
+    # Check the token before running the CLI at all (colab_cli_info would call `colab version`).
+    if not find_colab_cli():
+        print(f"STOP：找不到 colab 指令；重跑 install --tier colab，或 uv tool install {COLAB_PACKAGE}。")
+        return 2
+    if not colab_logged_in():
+        # Without a cached token the CLI waits for a pasted code on stdin: never let an agent hang on it.
+        print("STOP：Colab CLI 還沒登入。請使用者自己在終端機執行 colab usage，把印出的授權網址貼到瀏覽器"
+              "（CLI 不會自己開），選有 Google AI 方案（或運算單元）的帳號、按允許，再把授權碼貼回終端機。")
+        return 2
+    if sub not in COLAB_FREE | {"help"}:
+        cost = COLAB_COST.get(sub, "會開或保持 Colab 機器，依開機時間扣運算單元（G4 每小時約 8.9 單元）")
+        if sub == "film" and film_is_battle(repo, rest[idx + 1:]):
+            cost = BATTLE_FILM_COST
+        if machines > 1:
+            cost = f"同一帳號開 {machines} 台 G4，開著時合計約 20 單元／小時，每台各自開機；單台參考：{cost}"
+        if not state.get("colab_h3_region_ack"):
+            print("STOP：使用者還沒確認 MiniMax H3 授權地區風險（Colab G4 機房在美國／歐盟，屬授權排除地區）。"
+                  "先讓使用者讀 references/colab-cloud.md〈授權地區〉，同意後執行 colab-ack --accept-h3-region-risk。")
+            return 3
+        if not approved:
+            print(f"STOP：{sub} 會花 Colab 運算單元：{cost}。閒置約 20 分鐘會被收回；用完一定 colab stop。"
+                  "把花費告訴使用者、取得同意後，同一行加 --yes 再執行。")
+            return 3
+        print(f"[local-ai-short-film] 已取得同意：{sub}（{cost}）")
+    py = python_312()
+    if not py:
+        print("STOP：上游雲端腳本要 Python 3.12 以上，這台找不到。macOS：brew install python；"
+              "Windows：winget install --id Python.Python.3.12 -e；或 uv python install 3.12。")
+        return 2
+    script = "hybrid_h3.py" if sub == "hybrid" else "colab_h3.py"
+    if sub == "hybrid":
+        del rest[idx]
+    cmd = py + [str(repo / "cloud" / script)] + rest
+    print("[local-ai-short-film] " + " ".join(cmd), flush=True)
+    stdin = None if sys.stdin and sys.stdin.isatty() else subprocess.DEVNULL
+    if machines > 1:
+        print("[local-ai-short-film] 第二台的 session 名稱是 h3_2（有設 COLAB_NAME 時是 <COLAB_NAME>_2）；"
+              "設了 HYBRID_KEEP=1 時兩台都要各自 stop。", flush=True)
+    return subprocess.call(cmd, cwd=str(repo), env=hybrid_env(machines) if sub == "hybrid" else colab_env(), stdin=stdin)
+
+
+def cmd_record_runtime(args: argparse.Namespace) -> int:
+    path = args.home / STATE_FILE
+    if not path.is_file():
+        print(f"STOP：找不到 {path}，先跑 install。")
+        return 1
+    state = json.loads(path.read_text(encoding="utf-8"))
+    if state.get("mode") != "runtime-eligible":
+        print(f"STOP：目前模式是 {state.get('mode')}，這台不是 runtime 可安裝的版本，不記錄。")
+        return 2
+    log = Path(args.smoke_log)
+    text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+    # upstream smoke_test.py ends with "ALL OK", or prints FAIL lines and "FAILED: [...]"
+    if "ALL OK" not in text or re.search(r"\bFAIL", text):
+        print(f"STOP：{log} 沒有 ALL OK 或含 FAIL；smoke_test 全部 OK 才能記錄。")
+        return 2
+    state.update(runtime_installed=True, smoke_log=str(log),
+                 runtime_verified_at=dt.datetime.now().astimezone().isoformat(timespec="seconds"))
+    path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"已記錄 runtime 安裝完成：{path}")
+    return 0
+
+
+def default_tools_dir() -> Path:
+    return Path(os.environ.get("AI_TOOLS") or "C:/AI/tools")
+
+
+def set_state_field(home: Path, **fields) -> None:
+    path = home / STATE_FILE
+    if not path.is_file():
+        return
+    state = json.loads(path.read_text(encoding="utf-8"))
+    state.update(fields)
+    path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def groq_key_present() -> bool:
+    if os.environ.get("GROQ_API_KEY", "").strip():
+        return True
+    key = Path.home() / ".codex" / "secrets" / "groq_api_key"
+    return key.is_file() and key.stat().st_size > 0
+
+
+def cmd_groq_pick(args: argparse.Namespace) -> int:
+    tools = args.tools_dir
+    target, original = tools / "breezyvoice_pick.py", tools / "breezyvoice_pick_local.py"
+    ours = Path(__file__).resolve().parent / "groq_pick.py"
+    if not target.is_file():
+        print(f"STOP：找不到 {target}。runtime 還沒裝好（或 AI_TOOLS 指錯），先照 AGENT_SETUP.md 裝完。")
+        return 2
+    installed = GROQ_MARKER in target.read_text(encoding="utf-8", errors="replace")
+    key = "有" if groq_key_present() else "沒有（會全部改用本機 faster-whisper）"
+    if args.action == "status":
+        print(f"挑音聽寫：{'Groq 優先' if installed else '上游原版（本機 faster-whisper）'}；Groq 金鑰：{key}")
+        return 0
+    if args.action == "enable":
+        if not installed:
+            if "WhisperModel" not in target.read_text(encoding="utf-8", errors="replace"):
+                print(f"STOP：{target} 不像上游的挑音程式，不覆蓋。")
+                return 2
+            shutil.copy2(target, original)
+        elif not original.is_file():
+            print(f"STOP：{target} 已是 Groq 版，但找不到原版 {original.name}；請重新複製上游 tools 後再啟用。")
+            return 2
+        shutil.copy2(ours, target)
+        set_state_field(args.home, groq_pick="enabled")
+        print(f"已啟用 Groq 優先挑音：{target}（原版保留為 {original.name}）。Groq 金鑰：{key}")
+        return 0
+    if not installed:
+        print("挑音聽寫本來就是上游原版，不用還原。")
+        set_state_field(args.home, groq_pick="disabled")
+        return 0
+    if not original.is_file():
+        print(f"STOP：找不到原版 {original}，無法還原；請重新複製上游 tools。")
+        return 2
+    shutil.move(str(original), str(target))
+    set_state_field(args.home, groq_pick="disabled")
+    print(f"已還原上游挑音程式：{target}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["colab"]:
+        # Pass everything after `colab` to the upstream script untouched (it has its own options).
+        rest, home = argv[1:], default_home()
+        if rest[:1] == ["--home"] and len(rest) > 1:
+            home, rest = Path(rest[1]).expanduser(), rest[2:]
+        return cmd_colab(argparse.Namespace(home=home, colab_args=rest))
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("colab", help="run upstream cloud/colab_h3.py: colab [--home DIR] <colab_h3 args> [--yes]")
+    for name in ("detect", "install", "status", "record-runtime", "groq-pick", "colab-ack"):
+        p = sub.add_parser(name)
+        p.add_argument("--home", type=lambda v: Path(v).expanduser(), default=default_home(),
+                       help="where tier repos and install-state.json live (env LOCAL_AI_FILM_HOME)")
+        if name in ("detect", "install"):
+            p.add_argument("--assume-hardware", metavar="JSON",
+                           help="test only: use this hardware instead of probing, e.g. "
+                                '\'{"os":"Windows","vram_gb":16,"ram_gb":32,"disk_free_gb":400}\'')
+        if name == "detect":
+            p.add_argument("--json", action="store_true")
+        if name == "install":
+            p.add_argument("--tier", default="auto", choices=["auto", *ALL_TIERS])
+            p.add_argument("--dry-run", action="store_true")
+            p.add_argument("--no-cli", action="store_true", help=f"colab tier: do not run uv tool install {COLAB_PACKAGE}")
+            p.add_argument("--colab-cli", action="store_true",
+                           help="local tiers: also install the Colab CLI (for hybrid local + Colab H3 runs)")
+        if name == "colab-ack":
+            mode = p.add_mutually_exclusive_group()
+            mode.add_argument("--accept-h3-region-risk", action="store_true",
+                              help="record that the user read and accepted the MiniMax H3 licence-region risk of Colab")
+            mode.add_argument("--revoke", action="store_true")
+        if name == "groq-pick":
+            mode = p.add_mutually_exclusive_group(required=True)
+            mode.add_argument("--enable", dest="action", action="store_const", const="enable")
+            mode.add_argument("--disable", dest="action", action="store_const", const="disable")
+            mode.add_argument("--status", dest="action", action="store_const", const="status")
+            p.add_argument("--tools-dir", type=Path, default=default_tools_dir(),
+                           help="runtime tools folder (env AI_TOOLS, default C:\\AI\\tools)")
+        if name == "record-runtime":
+            p.add_argument("--smoke-log", required=True, help="saved output of the upstream smoke_test.py run")
+    args = parser.parse_args(argv)
+    commands = {"detect": cmd_detect, "install": cmd_install, "status": cmd_status,
+                "record-runtime": cmd_record_runtime, "groq-pick": cmd_groq_pick, "colab-ack": cmd_colab_ack}
+    return commands[args.command](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

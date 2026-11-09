@@ -13,13 +13,13 @@
 
 ## 上游比對提案（11-09）
 
-來源：shanshiba-workflow 四版 11-02～11-08 的更新。都要 Arry 決定，尚未動手。
+來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行；修過一輪後，第二次全新 Agent 複驗仍有 8 項中等問題（逐條對程式與上游查證都成立），依 `upstream-refresh` 規則還原回提案。候選版與逐項待修在 `100_Todo/drafts/upstream-refresh-20261109/round2-candidate/驗收結果與待修清單.md`；要再做時從候選版接，改完重跑一輪全新 Agent 驗收。
 
-1. **短劇自審與拍攝補充**：Veda 舊版會全畫面閃爍的處理、四支審片工具、H3 台詞與首幀寫法、聽寫與混音檢查。兩輪驗收後仍有 2 個中級問題，草稿與要修的兩點在 `100_Todo/drafts/upstream-refresh-20261109/production-flow-實測補充草稿.md`。
-2. **`vc_swap.py` 換字**：念錯一兩個字時只換那個字。要 Ming 角色聲音（這台關閉）與非商用的 MMS_FA 對齊，屬聲音路線。
-3. **Gemini Omni 1.2 Flash 修壞鏡**：重抽都修不好時的最後手段。新 provider、要上傳影片並付費；上游實測直式上傳片 5/5 被擋，成本是 Colab 跑 H3 的 16–35 倍。
-4. **同帳號多台 Colab**：上游實測兩台合計約 20 單元／小時。`local_film_setup.py` 的花費提示只算一台，要納入得先擴充花費關卡。
-5. **饒舌對決範本**：仍是既有「新 skill」提案，上游這輪再加 `poly_check.py`、`lyric_audit.py`、`splice_resing.py` 等工具。
+1. **手寫 spec 直接拍**：自審與拍攝補充的其他條目已納入 `production-flow.md`（0.10.2），只有這段沒過：照 `h3_shot.py` 檔頭寫會默默變 14 步。
+2. **`vc_swap.py` 換字**：第一次自動下載只揭露 MMS_FA，沒揭露 `large-v3`；要 Ming 角色聲音（這台關閉）與非商用的 MMS_FA 對齊，屬聲音路線。
+3. **Gemini Omni 1.2 Flash 修壞鏡**：照文件走不完，缺 API 步驟、成品放哪、規格對齊與要重跑的階段；新 provider、要上傳影片並付費。
+4. **同帳號多台 Colab**：`hybrid` 的路徑與 ComfyUI 前提沒寫清楚，一般範本第一次拍沒有 spec、用不到第二台。
+5. **饒舌對決範本**（`rap-battle`、Item 60）：和 `song-vocals.md` 的「只有 Colab 不行」互相矛盾，安裝排在工具評估之前；DJ 口白走 Ming 是聲音路由例外，要 Arry 明確決定。
 
 ## kie_suno.py 低度後續（11-06）
 

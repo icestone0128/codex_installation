@@ -1,0 +1,4 @@
+interface:
+  display_name: "饒舌對決影片"
+  short_description: "兩位人物各唱一首互嗆的橫式影片：歌詞、生歌、鏡表、成片與自審"
+  default_prompt: "用 $rap-battle 幫我規劃一場饒舌對決影片，先確認題材、Suno 與顯卡環境。"
