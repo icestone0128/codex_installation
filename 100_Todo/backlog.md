@@ -13,9 +13,9 @@
 
 ## 上游比對提案（11-09）
 
-來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，全新 Agent 驗收共六輪（第三到第六輪是 Arry 指示再修）。已納入 `local-ai-short-film` 0.11.0：自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab。饒舌對決第六輪仍有 1 高 1 中，依規則還原回提案。
+來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，全新 Agent 驗收共七輪（第三到第七輪是 Arry 指示再修）。已納入 `local-ai-short-film` 0.11.0：自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab。饒舌對決第七輪沒有高級、仍有 4 個中級，依規則還原回提案。
 
-1. **饒舌對決範本**（`rap-battle`、Item 60）：第五輪的問題已修進候選版；第六輪剩片資料夾名含空白或特殊字元（上游指令沒加引號，最多空等 2 小時）、上游中途看到 `Traceback` 就停時抓不到雲端 log，兩項都是小範圍程式修正。DJ 口白走 Ming 不在聲音路由內，候選版設計成每片先問，要不要固定下來由 Arry 決定。候選版與待修在 `100_Todo/drafts/upstream-refresh-20261109/candidate/驗收結果與待修清單.md`，要再做時從那裡接，改完重跑全新 Agent 驗收。
+1. **饒舌對決範本**（`rap-battle`、Item 60）：第六輪的問題已修進候選版；第七輪剩上游中途放棄時的恢復流程（補拍會被蓋掉、閒置收回）、H3 後重念 DJ 沒寫要重拍、Windows 預設 DJ 照上游文件裝不起來。DJ 口白走 Ming 不在聲音路由內，候選版設計成每片先問，要不要固定下來由 Arry 決定。候選版與待修在 `100_Todo/drafts/upstream-refresh-20261109/candidate/驗收結果與待修清單.md`，要再做時從那裡接，改完重跑全新 Agent 驗收。
 2. **`colab film` 的兩個舊問題**（一般短片也有，候選版已有修法）：雲端失敗仍回 exit 0，本機只看到 `FILM_EXIT 1`；片資料夾名含空白或 shell 特殊字元時指令會壞，上游最多空等 2 小時。
 3. **`song-vocals.md` 的 YuE2「可以」要補條件**：Windows 標準 runtime 沒有這個模型，要另外下載 `downloads_yue2.json`（3.96 GB），下載前先問。
 

@@ -89,7 +89,7 @@ metadata:
 1. 唯讀確認現況：`python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" status`，看副本路徑、版本與 Colab 狀態。這一步不安裝。副本路徑下面寫成 `<副本>`。Windows 把下面指令的 `python3` 換成 `py -3`。
 2. 跑 `video-tool-evaluation`，在使用者的專案（例如 `100_Todo/projects/<片名>/`）建 `TOOL_EVALUATION.md`；影片這段用 `gen-local-ai-film` 或 `gen-colab-ai-film` 那一列，理由寫明走饒舌對決範本。用 `python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py" <TOOL_EVALUATION.md>` 驗過才往下。
 3. 副本還沒裝，或裡面沒有 `agent/skills/rap-battle/` 與 `pipeline/template_battle/` 時，先把要做的事告訴使用者（抓或更新副本、Colab 版要裝的 CLI），同意後才照 `local-ai-short-film` 跑 `install`。
-4. 複製 `<副本>/pipeline/template_battle/` 成 `<副本>/pipeline/<片名>/`。每個人工關卡與交付時，把 `battle.json`、歌曲、成片與審查結果複製到同一個專案資料夾，不只留在副本。
+4. 複製 `<副本>/pipeline/template_battle/` 成 `<副本>/pipeline/<片名>/`。片名只用文字、數字、`_`、`-`，不要空白、括號或 `&`：上游的雲端指令沒有加引號，腳本會擋下。每個人工關卡與交付時，把 `battle.json`、歌曲、成片與審查結果複製到同一個專案資料夾，不只留在副本。
 
 ## 流程
 
@@ -118,9 +118,9 @@ metadata:
 DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 依 `voice_design` 設計。這組引擎不在全域聲音路由的 `voice-reply` 路線內，所以**每一片跑 `dj` 前都要先問使用者同意**，不同意就停在這段，不自動換引擎（見 `knowledge/聲音生成路由.md`〈五、各 skill 走哪條路線〉）。
 
 - 跑 `dj` 前，`voice_design` 要寫明性別與年齡；沒寫就問，不猜。
-- Breeze TTS 2 不能商用，營利作品改放本人同意、自己有權利的錄音 `out/voice/ref_K.wav`（內容要和 `voice_sample` 一字不差）。
+- Breeze TTS 2 不能商用，營利作品改放本人同意、自己有權利的錄音 `out/voice/ref_K.wav`（內容要和 `voice_sample` 一字不差）。這等於用 Ming 克隆那個人的聲音，要使用者點名才做，照全域聲音路由的克隆規則。
 - Ming 失敗才用 BreezyVoice，而且 `dj` 與 `audio` 兩個階段都要指定，因為 `audio` 也靠這個設定找口白檔，沒指定會去讀 `out/voice/ming/`：沒檔就失敗，有失敗候選時會把沒通過的聲音混進去。本機 runtime 兩個階段都設 `DJ_TTS=breezyvoice`；Colab 上本機環境變數傳不上去，每次含這兩個階段的 `film` 都寫 `--env DJ_TTS=breezyvoice`，例如 `colab film pipeline/<片名> dj audio --env DJ_TTS=breezyvoice --yes`，後面的 `audio specs h3`、`audio cut review srt` 也一樣。片資料夾已有 `out/voice/bv/` 的口白卻沒帶時，腳本會停下。這條路線會把 DJ 文字送到微軟 Edge-TTS 產生比對腔調用的答案卷，換之前要告訴使用者，營利作品不走這條（見 `local-ai-short-film` 的 `references/licenses-and-limits.md`）。都不行就停下回報，不換引擎。「Ming 失敗」指跑過但句子不合格；環境沒裝不算，見〈跑在哪裡〉。
-- 句子沒過時，第一次 `dj` 會中止，但最接近的那一版 `dj_<key>.wav` 已經寫出來，再跑 `dj` 會略過那句、什麼都不報。改 `battle.json` 的 `dj.tts`，把沒過的句子一次全部清掉重念（分批做，上游會忘記前一批的結果）。Colab：`colab forget pipeline/<片名> out/voice/ming/dj_<key>.wav 'out/voice/ming/cand/dj_<key>_*' 'out/voice/ming/cand_trunc/dj_<key>_*'`（BreezyVoice 是 `out/voice/bv/dj_<key>.wav` 和 `'out/voice/bv/cand/dj_<key>_*'`），再跑 `dj audio`；還有沒過的句子時，腳本會擋下 `audio`。本機 runtime：直接刪這些檔，跑 `audio` 前自己看 `out/voice/ming/asr_picks.json`（BreezyVoice 是 `out/voice/bv/picks.json`）有沒有 `needs_review: true`。`ALLOW_REVIEW=1` 只在人實際聽過確認沒問題時才用。
+- 句子沒過時，第一次 `dj` 會中止，但最接近的那一版 `dj_<key>.wav` 已經寫出來，再跑 `dj` 會略過那句、什麼都不報。改 `battle.json` 的 `dj.tts`，把沒過的句子一次全部清掉重念（分批做，上游會忘記前一批的結果）。Colab：`colab forget pipeline/<片名> out/voice/ming/dj_<key>.wav 'out/voice/ming/cand/dj_<key>_*' 'out/voice/ming/cand_trunc/dj_<key>_*'`（BreezyVoice 是 `out/voice/bv/dj_<key>.wav` 和 `'out/voice/bv/cand/dj_<key>_*'`），再跑 `dj audio`；還有沒過的句子時，腳本會擋下 `audio`。本機 runtime：把這些檔移到垃圾桶，跑 `audio` 前自己看 `out/voice/ming/asr_picks.json`（BreezyVoice 是 `out/voice/bv/picks.json`）有沒有 `needs_review: true`。`ALLOW_REVIEW=1` 只在人實際聽過確認沒問題時才用；放行後，之後每次含 `audio` 的 `film` 都要再帶 `--env ALLOW_REVIEW=1`。
 - 成片一定要人聽過，交付寫實際引擎。
 
 ### 跑在哪裡
@@ -132,14 +132,14 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
   2. `colab start --yes` 完整安裝，不能加 `--h3-only`，Voice 環境、Ming、YuE2 都在完整安裝裡。第一次開機接著跑 `colab smoke --yes`。
   3. 分段 `colab film pipeline/<片名> <階段…> --yes`：`yue`（沒有 Suno 時）、`songs dj audio`、`chars scenes frames`、`audio specs h3`、`audio cut review srt`。一次一段，跨人工關卡或不列 stage 腳本會擋。整場 49 鏡上游估約 1.5–2 小時、15–18 單元。
      `specs`、`cut` 前面固定帶 `audio`，上游 README 少了這個。每次 `film` 都會重傳 `song/`，解壓後檔案時間變成當下，上游的換歌防呆就會判定歌比混音新而中止。`audio` 只重混音，不重生歌或口白；`spec.json` 內容沒變，已拍好的鏡不會重拍。本機有歌卻沒帶時腳本會先停下。
-     畫面只有進度，完整輸出存在片資料夾的 `out/film.log`，每段跑完都要讀：BPM 不同、低分句、首幀多畫人這些警告只寫在那裡。雲端階段失敗或有鏡頭沒拍出來時，腳本回非 0 並印出原因，這時不能往下一段走，就算畫面寫著 `out/ 已同步回`。
+     畫面只有進度，完整輸出存在片資料夾的 `out/film.log`，每段跑完都要讀：BPM 不同、低分句、首幀多畫人這些警告只寫在那裡。雲端階段失敗或有鏡頭沒拍出來時，腳本回非 0 並印出原因，這時不能往下一段走，就算畫面寫著 `out/ 已同步回`。畫面寫 `out/ 沒有同步回本機` 時先別 `colab stop`，處理原因後重跑同一段，做好的檔會跳過，結束時會同步回來。
   4. 等使用者看關卡時機器照樣扣單元，閒置約 20 分鐘會被收回。短時間就留著，要久一點先問使用者：`colab keepalive --minutes N --yes`，或確認這段的 `out/` 已同步回本機、定案的歌已放進本機 `song/` 後 `colab stop`，回來再 `start`（會再付一次開機費）。重開後 `out/` 會整包上傳，上游實測含 `out/yue/` 時 380 MB 會斷線；歌定案後後面的階段用不到它，先把 `out/yue/` 移到片資料夾外。重開之後跑 `h3`，用 `--env "ONLY=<鏡號> <鏡號>"` 列出這次真的要拍的鏡（還沒有 `clip.mp4` 的，和加了 `seed_bump` 要重拍的）；整包重傳會打亂檔案時間，沒列的鏡才不會被誤判成要重拍。H3 拍完後 `out/` 多半已超過能整包上傳的大小，所以 `specs h3` 到 `cut review srt` 中間要用 `keepalive` 留住機器；真的被收回，重開後上傳斷線就停下回報，不要一直重試。
   5. 要重做已經做好的東西：上傳只會蓋檔，不會刪雲端的檔，所以只改 `battle.json` 或只刪本機的檔都會被跳過。上游 README 寫 `frame_seed_bump` 加了就好，在 Colab 不成立（`seed_bump` 重拍 H3 才有效）。用 `colab forget pipeline/<片名> <out/ 底下的檔案樣式…>`：刪掉雲端的檔，把本機的檔移到工具資料夾的 `forgotten/`，不另外開機。樣式裡有 `*` 時要加引號。
      - 重畫首幀：那鏡加 `frame_seed_bump` 或改 `frame` → `colab forget pipeline/<片名> out/first/<鏡號>.png` → `colab film pipeline/<片名> frames --yes`。那鏡已經拍過 H3 的話，也要加 `seed_bump`。
      - 重做角色或場景：改那個角色的 `chars_seed` 或 `arena.seed` → forget `out/chars/<A|B|K>.png` 或 `out/scenes/arena.png`，用到它的首幀也一起 forget → `colab film pipeline/<片名> chars scenes frames --yes`。
   6. 全部做完 `colab stop`，再用 `colab status` 確認，並回報剩餘單元。
 - **不要照打上游的指令**：上游 README 寫的 `python cloud/colab_h3.py …`、`colab_only.py` 會跳過授權確認、花費 `--yes` 與金鑰過濾，上游還會把 `OPENAI_API_KEY` 帶上機器。讀到時一律換成上面的 `colab …`；`colab_only.py` 這條路本 skill 不用。
-- **本機 runtime（Windows＋NVIDIA）**：照上游 README 在片資料夾用 Voice 環境跑 `make_battle.py <階段>`，一樣分段。上游的標準安裝沒有 YuE2 與 Ming（`AGENT_SETUP.md` 的 2f 節是選用，還要另一份 ComfyUI 0.41）。跑 `yue`、`dj` 前先查 `setup/downloads_yue2.json`、`setup/downloads_ming.json` 列的 `destination` 檔案在不在，缺的話把下載量（約 3.96 GB、3.0 GB）告訴使用者，同意才裝；環境缺件不要改走 BreezyVoice。
+- **本機 runtime（Windows＋NVIDIA）**：照上游 README 在片資料夾用 Voice 環境跑 `make_battle.py <階段>`，一樣分段。上游的標準安裝沒有 Ming（`AGENT_SETUP.md` 的 2f 節是選用，還要另一份 ComfyUI 0.41）與 YuE2（`docs/06_安裝.md` 的唱詞歌段）。跑 `yue`、`dj` 前先查 `setup/downloads_yue2.json`、`setup/downloads_ming.json` 列的 `destination` 檔案在不在，缺的話把下載量（約 3.96 GB、3.0 GB）告訴使用者，同意才裝；環境缺件不要改走 BreezyVoice。`h3` 有鏡失敗時 `make_battle.py` 照樣回 0，要看畫面的 `失敗：`，或對照 `out/h3/<鏡號>/` 有沒有 `clip.mp4`；有缺就補拍，直接進 `cut` 會用首幀靜圖代替。
 - 不要在 Mac 或小顯卡上直接執行 `make_battle.py h3`：它會自己把 H3 送到 Colab，繞過花費關卡。
 
 ### 圖片
@@ -156,7 +156,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 - DJ 的 `voice_design` 沒有性別與年齡，或使用者還沒同意這一片的 DJ 用上游範本的引擎。
 - Colab：沒有 `colab-ack` 紀錄、這次花費還沒同意，或想不列 stage 整條跑。
 - Colab：`film` 回非 0 或列出沒拍出來的鏡，原因還沒處理就想跑下一段。
-- 本機 runtime：Ming 或 YuE2 還沒裝，使用者也還沒同意下載。
+- 本機 runtime：Ming 或 YuE2 還沒裝，使用者也還沒同意下載；或 `h3` 有鏡沒拍出來就想進 `cut`。
 - 營利用途仍用 YuE2、Qwen-Image 2.1、Breeze TTS 2、BreezyVoice 備用路線的 Edge-TTS 答案卷，或用到 `poly_check.py --audio` 的 MMS_FA。
 - 參考音或角色肖像沒有權利。
 
@@ -164,7 +164,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 
 - 歌、首幀、H3、成片各有使用者的確認紀錄，`TOOL_EVALUATION.md` 通過驗證。
 - 自審清單逐條有結論，沒跑的工具照實列出。
-- 片尾與說明有 AI 生成標示；交付寫明歌曲來源、DJ 實際引擎、圖片後端與花費。
+- 片尾與說明有 AI 生成標示；交付寫明歌曲來源、DJ 實際引擎、聽寫實際引擎（上游 `songs` 用 faster-whisper `large-v3`）、圖片後端與花費。
 
 ## 三 Agent adapter
 

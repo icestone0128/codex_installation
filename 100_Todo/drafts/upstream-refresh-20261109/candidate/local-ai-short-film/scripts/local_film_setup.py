@@ -98,6 +98,10 @@ BATTLE_FILM_COST = "饒舌對決（上游 49 鏡整場估 1.5–2 小時、15–
 FILM_EXIT_LINE = re.compile(r"FILM_EXIT (\d+)")
 # make_battle.py reports shots that were not made on these lines, and still exits 0.
 FILM_SHOT_FAILURE = re.compile(r"^(失敗：|沒做出來：)")
+# Printed when upstream stops watching at the first Traceback in the log; the run on the VM may well continue.
+FILM_POLL_ABORT = "VM 上失敗了"
+# Upstream's VM commands use the folder path unquoted, so a space or shell character breaks them or hits another folder.
+SAFE_FILM_PATH = re.compile(r"[\w./-]+")
 FILM_LOG_MARK = "FILM_LOG_BEGIN"
 FORGOT_MARK = "FORGOT "
 # Stage names of upstream make_film.py. It drops unknown names and, when none is left, runs every stage.
@@ -811,6 +815,14 @@ def hybrid_preflight_error(repo: Path, args: list[str]) -> str | None:
     return comfy_error()
 
 
+def film_path_error(repo: Path, fd: Path) -> str | None:
+    """STOP reason when the film folder's path cannot go into upstream's unquoted VM commands, or None."""
+    rel = fd.resolve().relative_to(repo.resolve()).as_posix()
+    if SAFE_FILM_PATH.fullmatch(rel):
+        return None
+    return f"片資料夾路徑只能有文字、數字與 _ - . /（上游的雲端指令沒有加引號，空白、括號、& 會讓它壞掉或跑錯資料夾）：{rel}"
+
+
 def battle_unreviewed_lines(fd: Path, engine: str) -> list[str]:
     """DJ lines whose picked take failed the listening check and whose file is still what `audio` would mix in."""
     voice = fd / "out" / "voice" / ("ming" if engine == "ming" else "bv")
@@ -926,23 +938,54 @@ def echo(text: str) -> None:
     sys.stdout.flush()
 
 
+def save_film_log(fd: Path | None, log: str | None) -> None:
+    if log is not None and fd is not None and (fd / "out").is_dir():
+        (fd / "out" / "film.log").write_text(log, encoding="utf-8")
+        echo(f"[local-ai-short-film] 雲端完整輸出存在 {fd / 'out' / 'film.log'}\n")
+
+
+def wait_for_film_end(cli: str, session: str, minutes: int = 120) -> str | None:
+    """The VM's log once it holds the end marker; earlier only if the machine stops answering or time runs out."""
+    log = None
+    for _ in range(minutes):
+        log = fetch_film_log(cli, session)
+        if log is None or FILM_EXIT_LINE.search(log):
+            break
+        time.sleep(60)
+    return log
+
+
+def report_abandoned_film(cli: str, session: str, fd: Path | None) -> int:
+    """Upstream gave up watching and did not bring out/ back. A second run now would overlap the one still going."""
+    echo("[local-ai-short-film] 上游看到錯誤訊息就不再等了，雲端可能還在跑；這支腳本繼續等它結束，最久 2 小時。\n")
+    log = wait_for_film_end(cli, session)
+    save_film_log(fd, log)
+    ended = FILM_EXIT_LINE.search(log or "")
+    state = f"雲端已結束（FILM_EXIT {ended.group(1)}）" if ended else "等不到雲端結束或連不上機器"
+    tail = "\n".join((log or "").splitlines()[-30:]) or "（抓不到雲端的 film.log）"
+    echo(f"STOP：{state}，out/ 沒有同步回本機。先別 colab stop，關機後雲端的檔就沒了。"
+         f"處理下面的原因後重跑同一段 film，做好的會跳過，結束時會同步回來：\n{tail}\n")
+    return 1
+
+
 def run_film(cli: str, cmd: list[str], repo: Path, stdin, session: str, fd: Path | None) -> int:
     """Run colab_h3.py film and report what really happened on the VM."""
     proc = subprocess.Popen(cmd, cwd=str(repo), env=colab_env(), stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace", bufsize=1)
-    vm_exit = None
+    vm_exit, abandoned = None, False
     for line in proc.stdout:
         echo(line)
+        abandoned = abandoned or FILM_POLL_ABORT in line
         found = FILM_EXIT_LINE.search(line)
         if found:
             vm_exit = int(found.group(1))
     code = proc.wait()
     if vm_exit is None:
-        return code  # stopped before the stages ended; upstream's own message is already on screen
+        if code != 0 and abandoned:
+            return report_abandoned_film(cli, session, fd)
+        return code  # stopped before the stages started or ended; upstream's own message is already on screen
     log = fetch_film_log(cli, session)
-    if log is not None and fd is not None and (fd / "out").is_dir():
-        (fd / "out" / "film.log").write_text(log, encoding="utf-8")
-        echo(f"[local-ai-short-film] 雲端完整輸出存在 {fd / 'out' / 'film.log'}\n")
+    save_film_log(fd, log)
     lines = (log or "").splitlines()
     if vm_exit != 0:
         tail = "\n".join(lines[-30:]) or "（抓不到雲端的 film.log，機器可能已被收回）"
@@ -969,12 +1012,15 @@ def forget_targets(repo: Path, args: list[str]) -> tuple[Path | None, list[str],
         return None, [], f"片資料夾要放在副本底下（例如 pipeline/<片名>）：{args[0]}"
     if not fd.is_dir():
         return None, [], f"找不到片資料夾 {args[0]}（路徑以副本根為準，例如 pipeline/<片名>）"
+    why = film_path_error(repo, fd)
+    if why:
+        return None, [], why
     for pattern in args[1:]:
         parts = pattern.split("/")
         if (parts[0] != "out" or len(parts) < 3 or any(part in ("", ".", "..") for part in parts)
                 or set("\\?[]") & set(pattern)):
             return None, [], f"只能指定 out/ 底下子資料夾裡的檔案，萬用字元只收 *：{pattern}"
-        if any("*" in part for part in parts[:-1]) or not parts[-1].replace("*", ""):
+        if any("*" in part for part in parts[:-1]) or not parts[-1].replace("*", "") or "**" in pattern:
             return None, [], f"* 只能用在檔名，而且檔名要有固定的文字：{pattern}"
     return fd, args[1:], None
 
@@ -985,6 +1031,7 @@ def cmd_colab_forget(home: Path, repo: Path, rest: list[str], idx: int, cli: str
     if why:
         print(f"STOP：{why}。")
         return 2
+    local_files = sorted({f for pattern in patterns for f in fd.glob(pattern) if f.is_file()})
     root = "/content/repo/" + fd.resolve().relative_to(repo.resolve()).as_posix()
     code = ("import glob, json, os\n"
             f"root = {json.dumps(root)}\npatterns = {json.dumps(patterns)}\n"
@@ -999,7 +1046,7 @@ def cmd_colab_forget(home: Path, repo: Path, rest: list[str], idx: int, cli: str
           else f"[local-ai-short-film] 雲端刪除：{answer.splitlines()[0]}")
     keep = home / "forgotten" / fd.name / dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     moved = 0
-    for local in sorted({f for pattern in patterns for f in fd.glob(pattern) if f.is_file()}):
+    for local in local_files:
         target = keep / local.relative_to(fd)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(local), str(target))
@@ -1050,6 +1097,9 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
         return f"片資料夾要放在副本底下（例如 pipeline/<片名>）：{pos[0]}"
     if not fd.is_dir():
         return f"找不到片資料夾 {pos[0]}（路徑以副本根為準，例如 pipeline/<片名>）"
+    why = film_path_error(repo, fd)
+    if why:
+        return why
     if (fd / "battle.json").exists():
         return battle_film_error(fd, pos[1:], env_values)
     unknown = sorted(set(pos[1:]) - FILM_STAGES)

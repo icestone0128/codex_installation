@@ -56,6 +56,24 @@ class ColabFilmOutcomeTests(unittest.TestCase):
         self.assertIn("抓不到", screen)
         self.assertIsNone(saved)
 
+    def test_abandoned_watch_waits_for_the_end_and_says_out_was_not_synced(self):
+        lines = ["    Traceback (most recent call last):\n", "VM 上失敗了，看上面的訊息（完整記錄在 VM 的 /content/film.log）\n"]
+        result, screen, saved, fetched = self.run_film(lines, "h3 error\nFILM_EXIT 0\n", code=1)
+        self.assertEqual(result, 1)
+        self.assertTrue(fetched)
+        self.assertIn("out/ 沒有同步回本機", screen)
+        self.assertIn("先別 colab stop", screen)
+        self.assertIn("h3 error", saved)
+
+    def test_waiting_stops_when_the_end_marker_appears_or_the_machine_is_gone(self):
+        with patch.object(local_film_setup.time, "sleep") as sleep, \
+                patch.object(local_film_setup, "fetch_film_log", side_effect=["running\n", "running\nFILM_EXIT 0\n"]) as fetch:
+            self.assertIn("FILM_EXIT", local_film_setup.wait_for_film_end("colab", "h3"))
+        self.assertEqual(fetch.call_count, 2)
+        self.assertEqual(sleep.call_count, 1)
+        with patch.object(local_film_setup.time, "sleep"), patch.object(local_film_setup, "fetch_film_log", return_value=None):
+            self.assertIsNone(local_film_setup.wait_for_film_end("colab", "h3"))
+
     def test_run_stopped_before_the_stages_keeps_upstream_code(self):
         result, _, _, fetched = self.run_film(["[film] 上傳失敗\n"], "x", code=7)
         self.assertEqual(result, 7)
@@ -83,6 +101,13 @@ class ColabForgetTests(unittest.TestCase):
         for pattern in ("out/first", "song/A.mp3", "../x/y.png", "out/../../x.png", "out/first/*", "out/*/L06.png", "out/first/L0?.png", "/out/first/a.png"):
             with self.subTest(pattern=pattern):
                 self.assertIsNotNone(local_film_setup.forget_targets(self.repo, ["pipeline/x", pattern])[2])
+
+    def test_double_star_is_refused_before_anything_is_touched(self):
+        self.assertIsNotNone(local_film_setup.forget_targets(self.repo, ["pipeline/x", "out/first/L0**"])[2])
+
+    def test_folder_name_with_shell_characters_is_refused(self):
+        (self.repo / "pipeline" / "a b").mkdir()
+        self.assertIn("引號", local_film_setup.forget_targets(self.repo, ["pipeline/a b", "out/first/a.png"])[2])
 
     def test_folder_outside_the_copy_is_refused(self):
         self.assertIn("副本", local_film_setup.forget_targets(self.repo, [str(self.home), "out/first/a.png"])[2])
@@ -214,6 +239,19 @@ class TimingAndGuardTests(unittest.TestCase):
             directory = Path(temporary)
             self.guard_fixture(directory)
             self.assertIn("BreezyVoice", local_film_setup.film_voice_guard(directory, ["film", str(directory), "voices"], 0))
+
+    def test_film_folder_names_that_break_upstream_commands_are_refused(self):
+        guard = local_film_setup.film_voice_guard
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            for name in ("牛頓(上)", "A&B之戰", "Bravo 之戰", "a;b", "a'b", "a$b"):
+                with self.subTest(name=name):
+                    (repo / "pipeline" / name).mkdir(parents=True)
+                    self.assertIn("引號", guard(repo, ["film", f"pipeline/{name}", "h3"], 0))
+            for name in ("牛頓之戰", "my_battle-2", "v1.2"):
+                with self.subTest(name=name):
+                    (repo / "pipeline" / name).mkdir(parents=True)
+                    self.assertIsNone(guard(repo, ["film", f"pipeline/{name}", "h3"], 0))
 
     def test_battle_folder_needs_named_known_stages(self):
         with tempfile.TemporaryDirectory() as temporary:
