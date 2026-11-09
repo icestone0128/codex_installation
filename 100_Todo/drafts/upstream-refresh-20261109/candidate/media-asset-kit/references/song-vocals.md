@@ -43,7 +43,7 @@
 
 | 這台電腦 | YuE2 | ACE-Step 1.5 XL |
 | :-- | :-- | :-- |
-| Windows＋NVIDIA，已照 `local-ai-short-film` 裝好上游 runtime | 可以 | 可以，但要另外下載上游 `setup/downloads_acestep.json` 列的模型（約 30GB，先問硬碟與下載量） |
+| Windows＋NVIDIA，已照 `local-ai-short-film` 裝好上游 runtime | 可以，但上游標準安裝沒有這個模型，要另外下載 `setup/downloads_yue2.json` 列的檔（約 3.96 GB，先問硬碟與下載量） | 可以，但要另外下載上游 `setup/downloads_acestep.json` 列的模型（約 30GB，先問硬碟與下載量） |
 | 有 NVIDIA 但還沒裝上游 runtime，或不是 Windows | 先照 `local-ai-short-film` 判斷這台能不能裝 runtime（它的安裝關卡與約 150GB 下載量另外要同意）；裝不了就是不行 | 同左 |
 | 只有 Colab（例如 Mac） | 只有做饒舌對決時可以：先 `colab start --yes` 完整安裝，再在對決資料夾跑 `local_film_setup.py colab film pipeline/<片名> yue --yes`，流程與花費關卡見 `rap-battle`。一般單首歌上游沒有接上，**目前不行** | 不行 |
 | 都沒有 | 不行 | 不行 |

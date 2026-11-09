@@ -13,10 +13,10 @@
 
 ## 上游比對提案（11-09）
 
-來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，全新 Agent 驗收共五輪（第三、四、五輪是 Arry 指示再修）。已納入 `local-ai-short-film` 0.11.0：自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab。饒舌對決第五輪仍有 1 高 6 中，依規則還原回提案。
+來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，全新 Agent 驗收共六輪（第三到第六輪是 Arry 指示再修）。已納入 `local-ai-short-film` 0.11.0：自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab。饒舌對決第六輪仍有 1 高 1 中，依規則還原回提案。
 
-1. **饒舌對決範本**（`rap-battle`、Item 60）：第四輪的問題已修進候選版；第五輪查出 `film` 失敗仍回 exit 0、H3 後換歌留舊嘴型、重抽用舊文字、Colab 重畫被跳過、不合格 DJ 二次過關、Windows 缺 Ming 與 YuE2 等問題。建議有實測結果再回來修。DJ 口白走 Ming 不在聲音路由內，候選版設計成每片先問，要不要固定下來由 Arry 決定。候選版與待修在 `100_Todo/drafts/upstream-refresh-20261109/candidate/驗收結果與待修清單.md`，要再做時從那裡接，改完重跑全新 Agent 驗收。
-2. **`colab film` 失敗仍回 exit 0**（第五輪順帶查到，一般短片也有）：上游 `poll` 先判完成才判失敗，本機只看到 `FILM_EXIT 1` 還會照樣同步 `out/`。`local_film_setup.py` 可以接住輸出，非 0 就回非 0 並抓 `film.log` 尾段（要再過驗收）。
+1. **饒舌對決範本**（`rap-battle`、Item 60）：第五輪的問題已修進候選版；第六輪剩片資料夾名含空白或特殊字元（上游指令沒加引號，最多空等 2 小時）、上游中途看到 `Traceback` 就停時抓不到雲端 log，兩項都是小範圍程式修正。DJ 口白走 Ming 不在聲音路由內，候選版設計成每片先問，要不要固定下來由 Arry 決定。候選版與待修在 `100_Todo/drafts/upstream-refresh-20261109/candidate/驗收結果與待修清單.md`，要再做時從那裡接，改完重跑全新 Agent 驗收。
+2. **`colab film` 的兩個舊問題**（一般短片也有，候選版已有修法）：雲端失敗仍回 exit 0，本機只看到 `FILM_EXIT 1`；片資料夾名含空白或 shell 特殊字元時指令會壞，上游最多空等 2 小時。
 3. **`song-vocals.md` 的 YuE2「可以」要補條件**：Windows 標準 runtime 沒有這個模型，要另外下載 `downloads_yue2.json`（3.96 GB），下載前先問。
 
 ## kie_suno.py 低度後續（11-06）

@@ -14,6 +14,108 @@ import film_voice_reply
 import local_film_setup
 
 
+class ColabFilmOutcomeTests(unittest.TestCase):
+    def run_film(self, lines, log, code=0):
+        class FakeProcess:
+            stdout = iter(lines)
+
+            def wait(self):
+                return code
+
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder / "out").mkdir()
+            screen = io.StringIO()
+            with patch.object(local_film_setup.subprocess, "Popen", return_value=FakeProcess()), \
+                    patch.object(local_film_setup, "colab_env", return_value={}), \
+                    patch.object(local_film_setup, "fetch_film_log", return_value=log) as fetch, \
+                    contextlib.redirect_stdout(screen):
+                result = local_film_setup.run_film("colab", ["x"], folder, None, "h3", folder)
+            saved = folder / "out" / "film.log"
+            return result, screen.getvalue(), saved.read_text(encoding="utf-8") if saved.exists() else None, fetch.called
+
+    def test_failed_stage_returns_nonzero_and_shows_the_reason(self):
+        result, screen, saved, _ = self.run_film(["    FILM_EXIT 1\n", "[film] done\n"], "鏡頭時間反掉：L06\nFILM_EXIT 1\n")
+        self.assertEqual(result, 1)
+        self.assertIn("鏡頭時間反掉：L06", screen)
+        self.assertIn("鏡頭時間反掉", saved)
+
+    def test_clean_run_keeps_upstream_code_and_saves_the_log(self):
+        result, _, saved, _ = self.run_film(["    FILM_EXIT 0\n"], "⚠ 兩首 BPM 不同\nFILM_EXIT 0\n")
+        self.assertEqual(result, 0)
+        self.assertIn("BPM", saved)
+
+    def test_shots_that_were_not_made_stop_the_run(self):
+        result, screen, _, _ = self.run_film(["    FILM_EXIT 0\n"], "失敗： ['L06']（看 out/h3/<鏡>/run_err.txt）\nFILM_EXIT 0\n")
+        self.assertEqual(result, 1)
+        self.assertIn("L06", screen)
+
+    def test_failure_is_reported_even_without_the_log(self):
+        result, screen, saved, _ = self.run_film(["    FILM_EXIT 3\n"], None)
+        self.assertEqual(result, 1)
+        self.assertIn("抓不到", screen)
+        self.assertIsNone(saved)
+
+    def test_run_stopped_before_the_stages_keeps_upstream_code(self):
+        result, _, _, fetched = self.run_film(["[film] 上傳失敗\n"], "x", code=7)
+        self.assertEqual(result, 7)
+        self.assertFalse(fetched)
+
+
+class ColabForgetTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.home = Path(temporary.name) / "home"
+        self.repo = Path(temporary.name) / "copy"
+        self.film = self.repo / "pipeline" / "x"
+        (self.film / "out" / "first").mkdir(parents=True)
+        (self.film / "out" / "first" / "L06.png").write_bytes(b"x")
+        (self.film / "out" / "first" / "L07.png").write_bytes(b"y")
+
+    def forget(self, answer, *patterns):
+        rest = ["forget", "pipeline/x", *patterns]
+        with patch.object(local_film_setup, "colab_exec", return_value=answer), contextlib.redirect_stdout(io.StringIO()) as screen:
+            code = local_film_setup.cmd_colab_forget(self.home, self.repo, rest, 0, "colab")
+        return code, screen.getvalue()
+
+    def test_bad_patterns_are_refused(self):
+        for pattern in ("out/first", "song/A.mp3", "../x/y.png", "out/../../x.png", "out/first/*", "out/*/L06.png", "out/first/L0?.png", "/out/first/a.png"):
+            with self.subTest(pattern=pattern):
+                self.assertIsNotNone(local_film_setup.forget_targets(self.repo, ["pipeline/x", pattern])[2])
+
+    def test_folder_outside_the_copy_is_refused(self):
+        self.assertIn("副本", local_film_setup.forget_targets(self.repo, [str(self.home), "out/first/a.png"])[2])
+
+    def test_local_copy_is_set_aside_not_deleted(self):
+        code, _ = self.forget('["out/first/L06.png"]', "out/first/L06.png")
+        self.assertEqual(code, 0)
+        self.assertFalse((self.film / "out" / "first" / "L06.png").exists())
+        self.assertTrue((self.film / "out" / "first" / "L07.png").exists())
+        self.assertEqual(len(list((self.home / "forgotten").rglob("L06.png"))), 1)
+
+    def test_wildcard_needs_a_fixed_part_and_matches_files(self):
+        code, _ = self.forget("[]", "out/first/L0*")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(list((self.home / "forgotten").rglob("*.png"))), 2)
+
+    def test_unreachable_machine_leaves_local_files_alone(self):
+        code, _ = self.forget(None, "out/first/L06.png")
+        self.assertEqual(code, 2)
+        self.assertTrue((self.film / "out" / "first" / "L06.png").exists())
+
+    def test_machine_that_is_gone_still_clears_the_local_copy(self):
+        code, screen = self.forget("", "out/first/L06.png")
+        self.assertEqual(code, 0)
+        self.assertIn("機器已經不在", screen)
+        self.assertFalse((self.film / "out" / "first" / "L06.png").exists())
+
+    def test_session_name_follows_the_global_option(self):
+        self.assertEqual(local_film_setup.colab_session_name(["--name", "a", "forget"], 2), "a")
+        self.assertEqual(local_film_setup.colab_session_name(["--name=b", "film"], 1), "b")
+        self.assertEqual(local_film_setup.colab_session_name(["film"], 0), "h3")
+
+
 class TimingAndGuardTests(unittest.TestCase):
     def test_continuous_and_frame24_have_distinct_trim_results(self):
         self.assertEqual(film_voice_reply.trim_window(0.02, 2.02, 2.05, "continuous"), (0.02, 2.02))
@@ -165,6 +267,24 @@ class TimingAndGuardTests(unittest.TestCase):
             self.assertIsNone(guard(directory, ["film", "--env", "DJ_TTS=breezyvoice", str(directory), "audio"], 0))
             self.assertIsNone(guard(directory, ["film", "--env=DJ_TTS=ming", str(directory), "audio"], 0))
             self.assertIsNone(guard(directory, ["film", str(directory), "dj"], 0))
+
+    def test_battle_audio_stops_on_failed_dj_lines_until_cleared_or_allowed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "battle.json").write_text("{}", encoding="utf-8")
+            ming = directory / "out" / "voice" / "ming"
+            ming.mkdir(parents=True)
+            (ming / "asr_picks.json").write_text(json.dumps({"dj_open": {"needs_review": True}, "dj_end": {"needs_review": False}}), encoding="utf-8")
+            (ming / "dj_open.wav").write_bytes(b"x")
+            (ming / "dj_end.wav").write_bytes(b"x")
+            guard = local_film_setup.film_voice_guard
+            with patch.dict(local_film_setup.os.environ, {}, clear=False):
+                local_film_setup.os.environ.pop("ALLOW_REVIEW", None)
+                self.assertIn("dj_open", guard(directory, ["film", str(directory), "audio"], 0))
+                self.assertIsNone(guard(directory, ["film", str(directory), "dj"], 0))
+                self.assertIsNone(guard(directory, ["film", "--env", "ALLOW_REVIEW=1", str(directory), "audio"], 0))
+                (ming / "dj_open.wav").unlink()
+                self.assertIsNone(guard(directory, ["film", str(directory), "dj", "audio"], 0))
 
     def test_battle_json_must_be_an_object(self):
         with tempfile.TemporaryDirectory() as temporary:

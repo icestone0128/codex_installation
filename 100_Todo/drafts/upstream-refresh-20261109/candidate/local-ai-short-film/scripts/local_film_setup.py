@@ -33,6 +33,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -93,6 +94,12 @@ BATTLE_GATE_GROUPS = ({"songtext", "yue"}, {"songs", "dj", "audio"}, BATTLE_IMAG
 # These may follow a leading audio stage: that audio only re-mixes, so it does not take the film past a human review.
 BATTLE_AFTER_AUDIO = ({"specs", "h3"}, {"cut", "review", "srt"})
 BATTLE_FILM_COST = "饒舌對決（上游 49 鏡整場估 1.5–2 小時、15–18 單元；分段時依這次的 stage 與鏡數估）"
+# colab_h3.py film ends with FILM_EXIT <code> from the VM, yet exits 0 itself. A stage's reason stays in the VM's log.
+FILM_EXIT_LINE = re.compile(r"FILM_EXIT (\d+)")
+# make_battle.py reports shots that were not made on these lines, and still exits 0.
+FILM_SHOT_FAILURE = re.compile(r"^(失敗：|沒做出來：)")
+FILM_LOG_MARK = "FILM_LOG_BEGIN"
+FORGOT_MARK = "FORGOT "
 # Stage names of upstream make_film.py. It drops unknown names and, when none is left, runs every stage.
 FILM_STAGES = {"chars", "masters", "frames", "voices", "h3", "amb", "edl", "music", "ending", "cut", "review"}
 SECRET_ENV_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|BEARER|COOKIE", re.IGNORECASE)
@@ -804,8 +811,22 @@ def hybrid_preflight_error(repo: Path, args: list[str]) -> str | None:
     return comfy_error()
 
 
-def battle_film_error(fd: Path, stages: list[str], env_names: set[str] | frozenset[str] = frozenset()) -> str | None:
+def battle_unreviewed_lines(fd: Path, engine: str) -> list[str]:
+    """DJ lines whose picked take failed the listening check and whose file is still what `audio` would mix in."""
+    voice = fd / "out" / "voice" / ("ming" if engine == "ming" else "bv")
+    try:
+        picks = json.loads((voice / ("asr_picks.json" if engine == "ming" else "picks.json")).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(picks, dict):
+        return []
+    return sorted(name for name, pick in picks.items()
+                  if isinstance(pick, dict) and pick.get("needs_review") and (voice / f"{name}.wav").is_file())
+
+
+def battle_film_error(fd: Path, stages: list[str], env: dict[str, str] | None = None) -> str | None:
     """STOP reason for `colab film` on a rap battle folder, or None. The flow itself is in the rap-battle skill."""
+    env = env or {}
     if not stages:
         return "饒舌對決資料夾要明列 stage，不給 stage 會從 songs 一路跑到 srt、中間沒有人工關卡"
     unknown = sorted(set(stages) - BATTLE_STAGES)
@@ -832,13 +853,19 @@ def battle_film_error(fd: Path, stages: list[str], env_names: set[str] | frozens
     if songs_here and {"specs", "cut"} & set(stages) and stages[0] != "audio":
         # film re-uploads song/ and zip extraction stamps it "now", so upstream's need_fresh_audio would stop the run
         return "specs、cut 前面要帶 audio（例如 audio specs h3、audio cut review srt）：每次 film 都重傳 song/，解壓後檔案時間變新，上游會以為換過歌而中止"
-    if "audio" in stages and "DJ_TTS" not in env_names and any((fd / "out" / "voice" / "bv").glob("dj_*.wav")):
-        return "這支片有 BreezyVoice 的 DJ 口白（out/voice/bv）：audio 要帶 --env DJ_TTS=breezyvoice，否則會去讀 out/voice/ming；確定要用 Ming 就帶 --env DJ_TTS=ming"
+    if "audio" in stages:
+        if "DJ_TTS" not in env and any((fd / "out" / "voice" / "bv").glob("dj_*.wav")):
+            return "這支片有 BreezyVoice 的 DJ 口白（out/voice/bv）：audio 要帶 --env DJ_TTS=breezyvoice，否則會去讀 out/voice/ming；確定要用 Ming 就帶 --env DJ_TTS=ming"
+        # upstream writes the best failed take, stops once, and then skips that line on every later run
+        unreviewed = battle_unreviewed_lines(fd, env.get("DJ_TTS", "ming"))
+        if unreviewed and env.get("ALLOW_REVIEW", os.environ.get("ALLOW_REVIEW")) != "1":
+            return (f"這幾句 DJ 口白沒通過聽寫：{' '.join(unreviewed)}。改 battle.json 的 dj.tts 後用 colab forget 清掉一起重念，"
+                    "或人實際聽過確認沒問題再帶 --env ALLOW_REVIEW=1")
     return None
 
 
-def film_is_battle(repo: Path, args: list[str]) -> bool:
-    """True when the first positional argument of `film` is a folder with battle.json."""
+def film_folder(repo: Path, args: list[str]) -> Path | None:
+    """The folder named by the first positional argument of `film`."""
     i = 0
     while i < len(args):
         tok = args[i]
@@ -849,8 +876,136 @@ def film_is_battle(repo: Path, args: list[str]) -> bool:
             i += 1
             continue
         fd = Path(tok).expanduser()
-        return ((fd if fd.is_absolute() else repo / fd) / "battle.json").exists()
-    return False
+        return fd if fd.is_absolute() else repo / fd
+    return None
+
+
+def film_is_battle(repo: Path, args: list[str]) -> bool:
+    fd = film_folder(repo, args)
+    return bool(fd and (fd / "battle.json").exists())
+
+
+def colab_session_name(rest: list[str], idx: int) -> str:
+    """The session colab_h3.py will use: --name before the subcommand, else its default."""
+    for i, tok in enumerate(rest[:idx]):
+        if tok == "--name" and i + 1 < idx:
+            return rest[i + 1]
+        if tok.startswith("--name="):
+            return tok.split("=", 1)[1]
+    return "h3"
+
+
+def colab_exec(cli: str, session: str, code: str, marker: str, tries: int = 3) -> str | None:
+    """Text after `marker` from Python run on the VM. "" when the machine is gone, None when it could not be reached."""
+    for attempt in range(tries):
+        if attempt:
+            time.sleep(5)
+        try:
+            done = subprocess.run([cli, "exec", "-s", session], input=code, capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", timeout=300, env=colab_env())
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        output = done.stdout + done.stderr
+        if marker in output:
+            return output.split(marker, 1)[1].lstrip(" \n")
+        if "Session not found" in output:
+            return ""
+    return None
+
+
+def fetch_film_log(cli: str, session: str) -> str | None:
+    code = ("import os\np = '/content/film.log'\n"
+            f"print({FILM_LOG_MARK!r})\nprint(open(p, errors='replace').read() if os.path.exists(p) else '')\n")
+    return colab_exec(cli, session, code, FILM_LOG_MARK) or None
+
+
+def echo(text: str) -> None:
+    """Print text that came from upstream; a console codepage must not be able to stop the run halfway."""
+    encoding = sys.stdout.encoding or "utf-8"
+    sys.stdout.write(text.encode(encoding, "replace").decode(encoding))
+    sys.stdout.flush()
+
+
+def run_film(cli: str, cmd: list[str], repo: Path, stdin, session: str, fd: Path | None) -> int:
+    """Run colab_h3.py film and report what really happened on the VM."""
+    proc = subprocess.Popen(cmd, cwd=str(repo), env=colab_env(), stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, encoding="utf-8", errors="replace", bufsize=1)
+    vm_exit = None
+    for line in proc.stdout:
+        echo(line)
+        found = FILM_EXIT_LINE.search(line)
+        if found:
+            vm_exit = int(found.group(1))
+    code = proc.wait()
+    if vm_exit is None:
+        return code  # stopped before the stages ended; upstream's own message is already on screen
+    log = fetch_film_log(cli, session)
+    if log is not None and fd is not None and (fd / "out").is_dir():
+        (fd / "out" / "film.log").write_text(log, encoding="utf-8")
+        echo(f"[local-ai-short-film] 雲端完整輸出存在 {fd / 'out' / 'film.log'}\n")
+    lines = (log or "").splitlines()
+    if vm_exit != 0:
+        tail = "\n".join(lines[-30:]) or "（抓不到雲端的 film.log，機器可能已被收回）"
+        echo(f"STOP：雲端的階段失敗了（FILM_EXIT {vm_exit}），不要往下一段走。原因：\n{tail}\n")
+        return 1
+    if log is None:
+        echo("[local-ai-short-film] 警告：抓不到雲端的 film.log，這一段的警告與沒拍出來的鏡無法確認，要人工看 out/。\n")
+    failed = [line for line in lines if FILM_SHOT_FAILURE.match(line)]
+    if failed:
+        echo("STOP：有鏡頭沒拍出來，不要往下一段走：\n" + "\n".join(failed) + "\n")
+        return 1
+    return code
+
+
+def forget_targets(repo: Path, args: list[str]) -> tuple[Path | None, list[str], str | None]:
+    """Film folder and file patterns for `colab forget`, or a STOP reason."""
+    if len(args) < 2:
+        return None, [], "用法：colab forget <片資料夾> <out/ 底下的檔案樣式…>，例如 colab forget pipeline/<片名> out/first/L06.png"
+    fd = Path(args[0]).expanduser()
+    fd = fd if fd.is_absolute() else repo / fd
+    try:
+        fd.resolve().relative_to(repo.resolve())
+    except ValueError:
+        return None, [], f"片資料夾要放在副本底下（例如 pipeline/<片名>）：{args[0]}"
+    if not fd.is_dir():
+        return None, [], f"找不到片資料夾 {args[0]}（路徑以副本根為準，例如 pipeline/<片名>）"
+    for pattern in args[1:]:
+        parts = pattern.split("/")
+        if (parts[0] != "out" or len(parts) < 3 or any(part in ("", ".", "..") for part in parts)
+                or set("\\?[]") & set(pattern)):
+            return None, [], f"只能指定 out/ 底下子資料夾裡的檔案，萬用字元只收 *：{pattern}"
+        if any("*" in part for part in parts[:-1]) or not parts[-1].replace("*", ""):
+            return None, [], f"* 只能用在檔名，而且檔名要有固定的文字：{pattern}"
+    return fd, args[1:], None
+
+
+def cmd_colab_forget(home: Path, repo: Path, rest: list[str], idx: int, cli: str) -> int:
+    """Delete chosen out/ files on the VM and set the local copies aside, so the next `film` makes them again."""
+    fd, patterns, why = forget_targets(repo, rest[idx + 1:])
+    if why:
+        print(f"STOP：{why}。")
+        return 2
+    root = "/content/repo/" + fd.resolve().relative_to(repo.resolve()).as_posix()
+    code = ("import glob, json, os\n"
+            f"root = {json.dumps(root)}\npatterns = {json.dumps(patterns)}\n"
+            "gone = sorted({f for p in patterns for f in glob.glob(os.path.join(glob.escape(root), p)) if os.path.isfile(f)})\n"
+            "for f in gone:\n    os.remove(f)\n"
+            f"print({FORGOT_MARK!r} + json.dumps([os.path.relpath(f, root) for f in gone]))\n")
+    answer = colab_exec(cli, colab_session_name(rest, idx), code, FORGOT_MARK)
+    if answer is None:
+        print("STOP：連不上雲端機器，本機的檔沒有動。稍後重試，或確認機器還開著（colab status）。")
+        return 2
+    print("[local-ai-short-film] 機器已經不在，只處理本機的檔。" if answer == ""
+          else f"[local-ai-short-film] 雲端刪除：{answer.splitlines()[0]}")
+    keep = home / "forgotten" / fd.name / dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    moved = 0
+    for local in sorted({f for pattern in patterns for f in fd.glob(pattern) if f.is_file()}):
+        target = keep / local.relative_to(fd)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(local), str(target))
+        moved += 1
+    print(f"[local-ai-short-film] 本機移走 {moved} 個檔" + (f"到 {keep}（要救回就搬回原位）。" if moved else "。"))
+    return 0
 
 
 def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
@@ -860,7 +1015,7 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
     when no stage is given) would speak the lines again with BreezyVoice and overwrite out/voice_picks.json, so it is
     refused; the stages that read the lines need a check.json whose ok is true and whose hashes still match.
     """
-    pos, i, args, env_names = [], 0, rest[idx + 1:], set()
+    pos, i, args, env_values = [], 0, rest[idx + 1:], {}
     while i < len(args):
         tok = args[i]
         if tok == "--":
@@ -872,7 +1027,8 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
                 return "--env 需要完整的 KEY=VALUE 參數"
             if SECRET_ENV_NAME.search(kv.split("=", 1)[0]):
                 return f"--env 不帶金鑰類變數到雲端機器：{kv.split('=', 1)[0]}"
-            env_names.add(kv.split("=", 1)[0])
+            name, _, value = kv.partition("=")
+            env_values[name] = value
             i += 2 if tok == "--env" else 1
             continue
         if tok in ("-h", "--help"):
@@ -895,7 +1051,7 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
     if not fd.is_dir():
         return f"找不到片資料夾 {pos[0]}（路徑以副本根為準，例如 pipeline/<片名>）"
     if (fd / "battle.json").exists():
-        return battle_film_error(fd, pos[1:], env_names)
+        return battle_film_error(fd, pos[1:], env_values)
     unknown = sorted(set(pos[1:]) - FILM_STAGES)
     if unknown:
         return (f"不認得的 stage：{' '.join(unknown)}（上游遇到全部不認得時會整條跑完，連 voices 一起）。"
@@ -923,7 +1079,7 @@ def cmd_colab(args: argparse.Namespace) -> int:
         print(f"STOP：{refused}。")
         return 2
     if idx is None:
-        print("用法：colab [--name 名稱] <check|status|stop|start|batch|smoke|film|keepalive|full-setup|hybrid> [參數] [--yes]")
+        print("用法：colab [--name 名稱] <check|status|stop|start|batch|smoke|film|forget|keepalive|full-setup|hybrid> [參數] [--yes]")
         return 2
     sub = "help" if rest[idx] in ("-h", "--help") else rest[idx]
     path, state = load_state(args.home)
@@ -962,6 +1118,8 @@ def cmd_colab(args: argparse.Namespace) -> int:
         print("STOP：Colab CLI 還沒登入。請使用者自己在終端機執行 colab usage，把印出的授權網址貼到瀏覽器"
               "（CLI 不會自己開），選有 Google AI 方案（或運算單元）的帳號、按允許，再把授權碼貼回終端機。")
         return 2
+    if sub == "forget":
+        return cmd_colab_forget(args.home, repo, rest, idx, find_colab_cli())
     if sub not in COLAB_FREE | {"help"}:
         cost = COLAB_COST.get(sub, "會開或保持 Colab 機器，依開機時間扣運算單元（G4 每小時約 8.9 單元）")
         if sub == "film" and film_is_battle(repo, rest[idx + 1:]):
@@ -991,6 +1149,8 @@ def cmd_colab(args: argparse.Namespace) -> int:
     if machines > 1:
         print("[local-ai-short-film] 第二台的 session 名稱是 h3_2（有設 COLAB_NAME 時是 <COLAB_NAME>_2）；"
               "設了 HYBRID_KEEP=1 時兩台都要各自 stop。", flush=True)
+    if sub == "film":
+        return run_film(find_colab_cli(), cmd, repo, stdin, colab_session_name(rest, idx), film_folder(repo, rest[idx + 1:]))
     return subprocess.call(cmd, cwd=str(repo), env=hybrid_env(machines) if sub == "hybrid" else colab_env(), stdin=stdin)
 
 
