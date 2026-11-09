@@ -206,9 +206,9 @@ class TimingAndGuardTests(unittest.TestCase):
 
     def test_spec_assets_cover_every_upstream_field(self):
         spec = {"first_frame": "a", "last_frame": "b", "first_clip": "c", "camera_video": {"file": "d"},
-                "audio": {"fixed": {"file": "e"}, "voice_ref": {"file": "f"}, "voice_refs": [{"file": "g"}]},
+                "audio": {"fixed": {"file": "e"}, "voice_ref": {"file": "f"}},
                 "subjects": [{"identity_image": "h"}, {"identity_image": None}], "control": [{"file": "i"}]}
-        self.assertEqual(sorted(local_film_setup.spec_assets(spec)), list("abcdefghi"))
+        self.assertEqual(sorted(local_film_setup.spec_assets(spec)), list("abcdefhi"))
         self.assertEqual(local_film_setup.spec_assets({"control": {"file": "j"}}), ["j"])
         self.assertEqual(local_film_setup.spec_assets({"audio": "x", "subjects": "y", "control": 3}), [])
 
@@ -227,6 +227,36 @@ class TimingAndGuardTests(unittest.TestCase):
                 self.assertIsNone(check(repo, [rel]))
                 (shot / "clip.mp4").write_bytes(b"x")
                 self.assertIn("clip.mp4", check(repo, [rel]))
+
+    def test_cloud_preflight_stops_voice_refs_repeat_seeds_and_large_batches(self):
+        check = local_film_setup.batch_preflight_error
+        rel = "pipeline/f/out/h3/S01/spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            shot = self._shot(repo, {"audio": {"voice_refs": [{"subject": "a", "file": "a.wav"}]}})
+            self.assertIn("voice_refs", check(repo, [rel]))
+            (shot / "spec.json").write_text(json.dumps({"seed": 7}), encoding="utf-8")
+            self.assertIsNone(check(repo, [rel]))
+            (shot / "meta.json").write_text(json.dumps({"ok": True, "seed": 7}), encoding="utf-8")
+            self.assertIn("seed", check(repo, [rel]))
+            (shot / "meta.json").write_text(json.dumps({"ok": False, "seed": 7}), encoding="utf-8")
+            self.assertIsNone(check(repo, [rel]))
+            (shot / "meta.json").write_text(json.dumps({"ok": True, "seed": 8}), encoding="utf-8")
+            self.assertIsNone(check(repo, [rel]))
+            self.assertIn("最多 10 鏡", check(repo, [rel] * 11))
+            self.assertIsNone(check(repo, [rel] * 10))
+
+    def test_film_guard_rejects_bad_stages_and_outside_folders(self):
+        guard = local_film_setup.film_voice_guard
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "pipeline/f").mkdir(parents=True)
+            self.assertIn("stage", guard(repo, ["film", "pipeline/f", "--", "--env", "OPENAI_API_KEY=x"], 0))
+            self.assertIn("找不到", guard(repo, ["film", "pipeline/nope", "h3"], 0))
+            self.assertIn("stage", guard(repo, ["film", "--", "--env", "OPENAI_API_KEY=x"], 0))
+            self.assertIn("副本", guard(repo, ["film", "/etc", "h3"], 0))
+            self.assertIsNone(guard(repo, ["film", "pipeline/f", "h3"], 0))
+            self.assertIn("金鑰", guard(repo, ["film", "--env", "MY_AUTH=x", "pipeline/f", "h3"], 0))
 
     def test_hybrid_machines_are_limited_to_two(self):
         parse = local_film_setup.parse_hybrid_machines
@@ -259,6 +289,29 @@ class TimingAndGuardTests(unittest.TestCase):
         self.assertNotIn("HYBRID_COLAB_HOMES", env)
         self.assertEqual(env["HYBRID_CLOUD_SHARE"], "0.5")
         self.assertEqual(env["PYTHONUTF8"], "1")
+
+
+class GroqPickHelperTests(unittest.TestCase):
+    def test_upstream_helpers_resolve_through_the_groq_picker(self):
+        import importlib
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            tools = Path(tmp)
+            (tools / "breezyvoice_pick_local.py").write_text("def norm(s):\n    return s.upper()\n", encoding="utf-8")
+            shutil.copy(Path(local_film_setup.__file__).parent / "groq_pick.py", tools / "breezyvoice_pick.py")
+            sys.path.insert(0, tmp)
+            importlib.invalidate_caches()
+            try:
+                picker = importlib.import_module("breezyvoice_pick")
+                self.assertEqual(picker.norm("a"), "A")
+                self.assertFalse(hasattr(picker, "not_in_upstream"))
+                namespace = {}
+                exec("from breezyvoice_pick import norm", namespace)
+                self.assertEqual(namespace["norm"]("b"), "B")
+            finally:
+                sys.path.remove(tmp)
+                sys.modules.pop("breezyvoice_pick", None)
+                sys.modules.pop("breezyvoice_pick_local", None)
 
 
 class CloneRouteTests(unittest.TestCase):

@@ -83,6 +83,7 @@ MAX_HYBRID_MACHINES = 2
 # The same places upstream colab_h3.py batch and h3_shot.py read assets from.
 SPEC_FILE_KEYS = ("first_frame", "last_frame", "first_clip")
 BATCH_VALUE_OPTIONS = ("--gpu", "--instances", "--encoder")
+BATCH_MAX_SPECS = 10  # upstream colab_plan.py: larger batches (about 96 MB) fail in one upload
 DEFAULT_COMFY_HOST = "http://127.0.0.1:8188"
 # Rap battle folders (battle.json): colab_h3.py film runs make_battle.py. A bare film would run songs through srt.
 BATTLE_STAGES = {"songtext", "yue", "songs", "dj", "audio", "chars", "scenes", "frames", "specs", "h3", "cut", "review", "srt"}
@@ -90,7 +91,7 @@ BATTLE_IMAGE_STAGES = {"chars", "scenes", "frames"}
 # Upstream's segments: each ends at a human review, so one film call may not cross from one group into the next.
 BATTLE_GATE_GROUPS = ({"songtext", "yue"}, {"songs", "dj", "audio"}, BATTLE_IMAGE_STAGES, {"specs", "h3"}, {"cut", "review", "srt"})
 BATTLE_FILM_COST = "饒舌對決（上游 49 鏡整場估 1.5–2 小時、15–18 單元；分段時依這次的 stage 與鏡數估）"
-SECRET_ENV_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", re.IGNORECASE)
+SECRET_ENV_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|BEARER|COOKIE", re.IGNORECASE)
 
 
 def repo_name(tier: dict) -> str:
@@ -746,7 +747,6 @@ def spec_assets(spec: dict) -> list[str]:
     found = [spec[k] for k in SPEC_FILE_KEYS if isinstance(spec.get(k), str)]
     audio = spec.get("audio") if isinstance(spec.get("audio"), dict) else {}
     entries = [audio.get("fixed"), audio.get("voice_ref"), spec.get("camera_video")]
-    entries += audio.get("voice_refs") if isinstance(audio.get("voice_refs"), list) else []
     control = spec.get("control")
     entries += control if isinstance(control, list) else [control]
     found += [e["file"] for e in entries if isinstance(e, dict) and isinstance(e.get("file"), str) and e["file"]]
@@ -764,26 +764,40 @@ def spec_error(path: Path, shown: str) -> str | None:
         return f"{shown} 讀不出來（路徑以副本根為準，例如 pipeline/<片名>/out/h3/S01/spec.json）：{err}"
     if not isinstance(spec, dict):
         return f"{shown} 的內容要是物件"
+    audio = spec.get("audio") if isinstance(spec.get("audio"), dict) else {}
+    if audio.get("voice_refs"):
+        return f"{shown} 用了多人 voice_refs：上游 batch 不打包這個欄位，雲端開機後才會失敗；這一鏡改在本機 runtime 拍"
     for value in spec_assets(spec):
         asset = Path(value)
         if not (asset if asset.is_absolute() else path.parent / asset).exists():
             return f"{shown} 裡的素材找不到：{value}（相對路徑以 spec 的資料夾為準；全雲端同步回來的 /content/… 要先改成本機路徑）"
+    try:
+        last = json.loads(((path.parent if path.name == "spec.json" else path.with_suffix("")) / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if isinstance(last, dict) and last.get("ok") and last.get("seed") == spec.get("seed", 42):
+        return f"{shown} 的 seed 和上次拍好的一樣（{last.get('seed')}），會付錢拍出同一支；先改這份 spec 的 seed（改 film.json 的 seeds 對舊 spec 沒有作用）"
     return None
 
 
 def batch_preflight_error(repo: Path, args: list[str]) -> str | None:
     """STOP reason found before `colab batch` boots a VM, or None; upstream reads the specs only after booting."""
-    i = 0
+    specs, i = [], 0
     while i < len(args):
         tok = args[i]
         if tok in BATCH_VALUE_OPTIONS:
             i += 2
             continue
         if not tok.startswith("-"):
-            why = spec_error(copy_relative(repo, tok), tok)
-            if why:
-                return why
+            specs.append(tok)
         i += 1
+    if len(specs) > BATCH_MAX_SPECS:
+        return (f"一次 batch 最多 {BATCH_MAX_SPECS} 鏡（上游實測約 96 MB 一次上傳會失敗），這次是 {len(specs)} 鏡；"
+                "分批送，機器留著，最後一批才加 --stop-after")
+    for tok in specs:
+        why = spec_error(copy_relative(repo, tok), tok)
+        if why:
+            return why
     return None
 
 
@@ -817,7 +831,7 @@ def hybrid_preflight_error(repo: Path, args: list[str]) -> str | None:
             done.append(tok)
     if done:
         return ("這些鏡已經有 clip.mp4，上游會跳過它們，但要不要開雲端是照全部鏡數算：" + "、".join(done)
-                + "。從清單拿掉，要重拍就先把舊的 clip.mp4 改名")
+                + "。從清單拿掉；要重拍就先把舊的 clip.mp4 改名，並改 spec 的 seed")
     return comfy_error()
 
 
@@ -850,8 +864,17 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
         i += 1
     if not pos:
         return None
+    bad_stage = next((s for s in pos[1:] if not re.fullmatch(r"[A-Za-z0-9_]+", s)), None)
+    if bad_stage:
+        return f"stage 名稱不合法：{bad_stage}（選項要放在 -- 前面）"
     fd = Path(pos[0]).expanduser()
     fd = fd if fd.is_absolute() else repo / fd
+    try:
+        fd.resolve().relative_to(repo.resolve())
+    except ValueError:
+        return f"片資料夾要放在副本底下（例如 pipeline/<片名>）：{pos[0]}"
+    if not fd.is_dir():
+        return f"找不到片資料夾 {pos[0]}（路徑以副本根為準，例如 pipeline/<片名>）"
     if (fd / "battle.json").exists():
         return battle_film_error(fd, pos[1:])
     vr = fd / "out" / "voice" / "vr"
@@ -1000,7 +1023,9 @@ def cmd_groq_pick(args: argparse.Namespace) -> int:
     installed = GROQ_MARKER in target.read_text(encoding="utf-8", errors="replace")
     key = "有" if groq_key_present() else "沒有（會全部改用本機 faster-whisper）"
     if args.action == "status":
-        print(f"挑音聽寫：{'Groq 優先' if installed else '上游原版（本機 faster-whisper）'}；Groq 金鑰：{key}")
+        stale = installed and target.read_bytes() != ours.read_bytes()
+        print(f"挑音聽寫：{'Groq 優先' if installed else '上游原版（本機 faster-whisper）'}；Groq 金鑰：{key}"
+              + ("；這台的 Groq 版比 skill 舊，要更新：重跑 groq-pick --enable" if stale else ""))
         return 0
     if args.action == "enable":
         if not installed:

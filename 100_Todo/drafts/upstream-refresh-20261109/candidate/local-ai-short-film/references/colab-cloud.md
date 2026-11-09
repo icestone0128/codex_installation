@@ -26,17 +26,17 @@
 
 | 跑法 | 適合誰 | 指令（都經過 `local_film_setup.py colab`） |
 | :-- | :-- | :-- |
-| 只把 H3 送雲端 | 本機能做首幀、配音（NVIDIA 8GB 以上可配音，12GB 以上可做首幀） | `start --h3-only --yes` → `batch <各鏡 spec.json> --yes` → `stop` |
+| 只把 H3 送雲端 | 本機能做首幀、配音（NVIDIA 8GB 以上可配音，12GB 以上可做首幀） | `start --h3-only --yes` → `batch <各鏡 spec.json> --yes`（一次最多 10 鏡）→ `stop` |
 | 全雲端 | Mac、沒有 NVIDIA 的電腦 | `start --yes`（完整安裝）→ `smoke --yes` → `film pipeline/<片名> <階段…> --yes` → `stop` |
 | 本機＋雲端一起跑 H3 | 本機已有可用的 H3 runtime，鏡頭很多（約 20 支以上才明顯快） | 本機版的副本也附同一份 `cloud/`：`install --colab-cli` 補裝 CLI，再 `hybrid pipeline/<片名>/out/h3/S01 pipeline/<片名>/out/h3/S02 … --yes`（路徑以副本根為準，鏡頭要已經有 `spec.json`） |
 
-- `batch` 讀的是上游 `tools/h3_shot.py` 的分鏡 JSON，首幀、配音、參考圖會自動一起打包上傳，成品下載回各 spec 旁邊。路徑以副本根為準（例如 `pipeline/<片名>/out/h3/S01/spec.json`）。上游要開機後才讀 spec，所以腳本開機前先檢查 spec 與裡面的素材，找不到就停下。加 `--stop-after` 會在下載完自動關機。
-- 全雲端時 `film` 會上傳片子資料夾，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。每個人工關卡之間都會下載一次給人看；已經做好的檔會被跳過，被收回或重開的機器從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`；變數名稱含 `KEY`、`TOKEN`、`SECRET`、`PASSWORD`、`CREDENTIAL` 的 `--env` 一律停下，不送到雲端。
+- `batch` 讀的是上游 `tools/h3_shot.py` 的分鏡 JSON，首幀、配音、參考圖會自動一起打包上傳，成品下載回各 spec 旁邊。路徑以副本根為準（例如 `pipeline/<片名>/out/h3/S01/spec.json`）。上游要開機後才讀 spec，所以腳本開機前先擋下這些情況，都不花單元：spec 或裡面的素材找不到；同一鏡用多人 `voice_refs`（上游 `batch` 不打包，開機後才會失敗，這種鏡只能本機拍）；seed 和上次拍好的一樣（看同資料夾的 `meta.json`，沿用舊 spec 會拍出同一支，要改 `spec.json` 的 `seed`，改 `film.json` 的 `seeds` 對舊 spec 沒有作用）；一次超過 10 鏡（上游實測約 96 MB 一次上傳會失敗，要分批，機器留著，最後一批才加 `--stop-after`）。加 `--stop-after` 會在下載完自動關機。
+- 全雲端時 `film` 會上傳片子資料夾，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。每個人工關卡之間都會下載一次給人看；已經做好的檔會被跳過，被收回或重開的機器從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`；變數名稱含 `KEY`、`TOKEN`、`SECRET`、`PASSWORD`、`PASSWD`、`CREDENTIAL`、`AUTH`、`BEARER`、`COOKIE` 的 `--env` 一律停下，不送到雲端。
 - 上傳不是每次都整包：上游 2026-10-29 起先問雲端機器已經有哪些檔，`out/` 底下檔名相同、大小也相同的檔就不再傳（上游實測整包 380 MB 時 Colab 上傳會斷）。`out/` 以外的設定、程式、音檔每次都重傳，因為改過但大小沒變的設定檔只比大小會漏掉。上傳是把本機檔案解壓蓋在雲端資料夾上，不會刪掉雲端那份：機器還開著時，只在本機刪掉 `out/` 的檔，雲端照樣看到舊檔、跳過不做，同步回來時舊檔又回到本機。要重做某個 `out/` 檔，得讓雲端那份也消失，順序是：確認上一段 `film` 已把 `out/` 同步回本機（沒同步回來的東西關機就沒了）→ 在本機刪掉要重做的檔 → `colab stop` → `start` → 再跑 `film`。機器重開會清空，`film` 會整包上傳本機現況；重開要再付一次安裝的單元，先告訴使用者。
 - 上游的 `film` 會把本機環境裡的 `OPENAI_API_KEY` 自動帶到雲端機器（給它新加的饒舌對決範本畫圖用）。經 `local_film_setup.py colab` 呼叫上游時，這個變數會先被拿掉，`--env` 也擋下名稱像金鑰的變數（見上一條；只看名稱，值本身不檢查，所以不要把金鑰換個名字帶上去）。不經這支腳本、自己直接跑上游 `colab_h3.py` 就沒有這兩道防護，所以一律走 `local_film_setup.py`。片子資料夾裡有 `battle.json` 時，上游會改跑饒舌對決的 `make_battle.py`，流程見全域 skill `rap-battle`；`film` 要明列 stage，`image_backend` 是 `img25` 時畫圖階段會停下，因為金鑰不帶上去。
 - 台詞照上游方法時，參考音（`voices`）與 H3 自念都在雲端完成，不經本 skill 的腳本。雲端機器雖然裝了 Ming，上游沒有讓一般短片在雲端呼叫它的指令，所以念錯的句子照上游退到 BreezyVoice：在那一句加 `fixed`，`film … voices --yes` 只念 `fixed` 的句子，再重拍那一鏡（雲端那份 `clip.mp4` 要先清掉，見上一條的重做順序）。BreezyVoice 也不行時，才停下問使用者要不要整支片改走 `voice-reply`。
 - 使用者同意整支片改走 `voice-reply` 時，先刪掉已用 `h3_ref` 拍好的有台詞鏡頭（雲端那份也要清），在本機先跑 `film_voice_reply.py make` 與 `check`，音檔會跟著片子資料夾上傳。`film` 會擋沒給 stage 或含 `voices` 的呼叫（`voices` 會改用 BreezyVoice 重念），`h3`、`amb`、`edl`、`music`、`cut`、`review` 要有通過且之後沒改過的 `check` 才放行。做法見 [production-flow.md](production-flow.md)〈工具無法使用時：voice-reply 固定音軌〉。
-- `colab hybrid` 只吃已經有 `spec.json` 的鏡頭，也就是手寫 spec 或重拍。一般範本第一次拍時 spec 在 `h3` 階段才產生，要本機＋雲端一起拍，是在本機 runtime 設 `H3_BACKEND=both` 跑 `make_film.py h3`（一台，前提見下面多帳號那條）。開機前腳本會擋下這幾種情況，都不花單元：路徑或 `spec.json` 找不到、spec 裡的素材不在、本機 ComfyUI 連不上（本機那一半沒有它會很快全部失敗，雲端卻照開）、清單裡的鏡已經有 `clip.mp4`（上游會跳過它，但要不要開雲端是照全部鏡數算；重拍先把舊檔改名）。
+- `colab hybrid` 只吃已經有 `spec.json` 的鏡頭，也就是手寫 spec 或重拍。一般範本第一次拍時 spec 在 `h3` 階段才產生，要本機＋雲端一起拍，是在本機 runtime 設 `H3_BACKEND=both` 跑 `make_film.py h3`（一台，前提見下面多帳號那條）。開機前腳本會擋下這幾種情況，都不花單元：路徑或 `spec.json` 找不到、spec 裡的素材不在、本機 ComfyUI 連不上（本機那一半沒有它會很快全部失敗，雲端卻照開）、清單裡的鏡已經有 `clip.mp4`（上游會跳過它，但要不要開雲端是照全部鏡數算；重拍先把舊檔改名），以及上面 `batch` 那條的同 seed 與多人 `voice_refs`。
 - 本機＋雲端：上游 2026-10-27 起（10-25 決定），一開跑就照兩邊的速度替雲端預留一份鏡頭（起始估計本機每支約 62 秒、雲端約 30 秒，算出來約三分之二給雲端），從佇列尾巴取；本機只能先做自己那份。原因是舊做法共用一個佇列，雲端第一批還在載模型時本機一直拿，結果本機反而做得比雲端多。
   - 本機做完自己那份，才從預留的前面接手雲端還沒送出的鏡頭；雲端從後面一批批拿（每批最多 8 支，`HYBRID_CHUNK`）。剩不到兩批時，依實測速度估這批該拿幾支，避免雲端一次拿太多、本機早做完空等。預留的拿完後，雲端還會依同樣的估算從本機那份的尾巴繼續拿。
   - 雲端第一批含載模型暖機，不拿來估速度。雲端失敗的鏡頭放回本機那份佇列，本機或雲端之後都可能接手；最後還沒做出來的由本機補做。鏡頭少於 8 支（`HYBRID_MIN`）會全部在本機跑。
@@ -64,7 +64,7 @@ python3 <副本>/cloud/colab_plan.py <…同上…> --local busy                
 - 速度係數用上游的 RTX 5090 校正（G4 約 1.5 倍本機、開機約 3.7 分、每台約 9 單元／小時），本機是 16GB 顯卡時，本機時間和建議台數都要打折看。傳資料夾時，環境音鏡（`out/h3/<鏡>_amb/`）也會算進去，只重拍幾鏡時改傳那幾鏡的 spec。
 - 建議的停止條件是「多開一台，每多花 1 單元要省至少 5 分鐘」。
 - **不要照打它最後印的指令**：那些指令會設 `HYBRID_COLAB_HOMES` 或 `COLAB_HOMES`，或直接跑 `hybrid_h3.py`、`colab_only.py`、`colab_h3.py`，繞過本 skill 的授權與花費關卡。一律走 `local_film_setup.py colab`。預設一台，建議超過一台時，把一台那列的時間與單元一併報給使用者。
-- **同帳號開第二台**：要同時符合三件事，腳本會檢查：本機＋雲端一起跑、本機 runtime 已通過 `record-runtime`（重跑 `install` 會清掉這個紀錄，要再跑一次）、每鏡的 `spec.json` 已經存在。所以只適用手寫 spec 或重拍；一般範本第一次拍沒有 spec，`make_film.py` 也沒有只產 spec 的階段，這時維持一台。使用者同意兩台合計的花費（上游 11-06 實測約 20 單元／小時）後，執行 `colab hybrid --machines 2 pipeline/<片名>/out/h3/S01 … --yes`，路徑以副本根為準；少於 8 鏡（`HYBRID_MIN`）不會開雲端。最多兩台，第二個帳號仍不放行。`hybrid` 不接受 `--name`，要換 session 名稱改設環境變數 `COLAB_NAME`。佇列做完會自動關機；設了 `HYBRID_KEEP=1` 或中途中斷時兩台都要關：沒設 `COLAB_NAME` 時是 `colab stop`、`colab --name h3_2 stop`，設了就是 `colab --name <COLAB_NAME> stop`、`colab --name <COLAB_NAME>_2 stop`，再用 `colab status` 確認。全雲端沒有本機 H3，維持一台。
+- **同帳號開第二台**：要同時符合三件事，腳本會檢查：本機＋雲端一起跑、本機 runtime 已通過 `record-runtime`（重跑 `install` 會清掉這個紀錄，要再跑一次）、每鏡的 `spec.json` 已經存在。所以只適用手寫 spec 或重拍（重拍要先把舊 `clip.mp4` 改名，並逐鏡改 `spec.json` 的 `seed`）；一般範本第一次拍沒有 spec，`make_film.py` 也沒有只產 spec 的階段，這時維持一台。使用者同意兩台合計的花費（上游 11-06 實測約 20 單元／小時）後，執行 `colab hybrid --machines 2 pipeline/<片名>/out/h3/S01 … --yes`，路徑以副本根為準；少於 8 鏡（`HYBRID_MIN`）不會開雲端。最多兩台，第二個帳號仍不放行。`hybrid` 不接受 `--name`，要換 session 名稱改設環境變數 `COLAB_NAME`。佇列做完會自動關機；設了 `HYBRID_KEEP=1` 或中途中斷時兩台都要關：沒設 `COLAB_NAME` 時是 `colab stop`、`colab --name h3_2 stop`，設了就是 `colab --name <COLAB_NAME> stop`、`colab --name <COLAB_NAME>_2 stop`，再用 `colab status` 確認。全雲端沒有本機 H3，維持一台。
 
 ## 花費與時間（上游實測）
 

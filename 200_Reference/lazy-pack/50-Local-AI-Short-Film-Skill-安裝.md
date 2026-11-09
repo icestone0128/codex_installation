@@ -899,7 +899,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.10.3"
+  version: "0.11.0"
   last-updated: "2026-11-09"
 ---
 
@@ -967,7 +967,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 ## 做片
 
-進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。流程、三個人工關卡、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)；已拍好的鏡頭要換角色或換頭時，看同檔〈選用：替換已拍好鏡頭裡的角色〉（只限本機 runtime，LoRA 下載前先問）；重抽修不好的壞鏡看〈選用：最後手段修壞鏡〉，每次都要使用者同意費用與上傳。
+進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。流程、三個人工關卡、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)；已拍好的鏡頭要換角色或換頭時，看同檔〈選用：替換已拍好鏡頭裡的角色〉（只限本機 runtime，LoRA 下載前先問）；只有一兩個字念錯看〈選用：只換念錯的字〉；重抽修不好的壞鏡看〈選用：最後手段修壞鏡〉，每次都要使用者同意費用與上傳。
 
 不可省略的接法：
 
@@ -993,6 +993,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 參考音來源沒有本人同意。
 - 換角色／換頭：新角色或原片沒有使用權利，或使用者還沒同意下載約 390MB 的 LoRA。
 - 用 Gemini Omni 修壞鏡：使用者還沒同意這次的費用與上傳。
+- 用 `vc_swap.py` 換字：使用者還沒同意第一次自動下載的 MMS_FA 與 `large-v3`，或片子要營利。
 
 ## 驗收
 
@@ -1108,23 +1109,24 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 
 | 跑法 | 適合誰 | 指令（都經過 `local_film_setup.py colab`） |
 | :-- | :-- | :-- |
-| 只把 H3 送雲端 | 本機能做首幀、配音（NVIDIA 8GB 以上可配音，12GB 以上可做首幀） | `start --h3-only --yes` → `batch <各鏡 spec.json> --yes` → `stop` |
+| 只把 H3 送雲端 | 本機能做首幀、配音（NVIDIA 8GB 以上可配音，12GB 以上可做首幀） | `start --h3-only --yes` → `batch <各鏡 spec.json> --yes`（一次最多 10 鏡）→ `stop` |
 | 全雲端 | Mac、沒有 NVIDIA 的電腦 | `start --yes`（完整安裝）→ `smoke --yes` → `film pipeline/<片名> <階段…> --yes` → `stop` |
 | 本機＋雲端一起跑 H3 | 本機已有可用的 H3 runtime，鏡頭很多（約 20 支以上才明顯快） | 本機版的副本也附同一份 `cloud/`：`install --colab-cli` 補裝 CLI，再 `hybrid pipeline/<片名>/out/h3/S01 pipeline/<片名>/out/h3/S02 … --yes`（路徑以副本根為準，鏡頭要已經有 `spec.json`） |
 
-- `batch` 讀的是上游 `tools/h3_shot.py` 的分鏡 JSON，首幀、配音、參考圖會自動一起打包上傳，成品下載回各 spec 旁邊。路徑以副本根為準（例如 `pipeline/<片名>/out/h3/S01/spec.json`）。加 `--stop-after` 會在下載完自動關機。
-- 全雲端時 `film` 會上傳片子資料夾，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。每個人工關卡之間都會下載一次給人看；已經做好的檔會被跳過，被收回或重開的機器從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`；變數名稱含 `KEY`、`TOKEN`、`SECRET`、`PASSWORD`、`CREDENTIAL` 的 `--env` 一律停下，不送到雲端。
+- `batch` 讀的是上游 `tools/h3_shot.py` 的分鏡 JSON，首幀、配音、參考圖會自動一起打包上傳，成品下載回各 spec 旁邊。路徑以副本根為準（例如 `pipeline/<片名>/out/h3/S01/spec.json`）。上游要開機後才讀 spec，所以腳本開機前先擋下這些情況，都不花單元：spec 或裡面的素材找不到；同一鏡用多人 `voice_refs`（上游 `batch` 不打包，開機後才會失敗，這種鏡只能本機拍）；seed 和上次拍好的一樣（看同資料夾的 `meta.json`，沿用舊 spec 會拍出同一支，要改 `spec.json` 的 `seed`，改 `film.json` 的 `seeds` 對舊 spec 沒有作用）；一次超過 10 鏡（上游實測約 96 MB 一次上傳會失敗，要分批，機器留著，最後一批才加 `--stop-after`）。加 `--stop-after` 會在下載完自動關機。
+- 全雲端時 `film` 會上傳片子資料夾，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。每個人工關卡之間都會下載一次給人看；已經做好的檔會被跳過，被收回或重開的機器從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`；變數名稱含 `KEY`、`TOKEN`、`SECRET`、`PASSWORD`、`PASSWD`、`CREDENTIAL`、`AUTH`、`BEARER`、`COOKIE` 的 `--env` 一律停下，不送到雲端。
 - 上傳不是每次都整包：上游 2026-10-29 起先問雲端機器已經有哪些檔，`out/` 底下檔名相同、大小也相同的檔就不再傳（上游實測整包 380 MB 時 Colab 上傳會斷）。`out/` 以外的設定、程式、音檔每次都重傳，因為改過但大小沒變的設定檔只比大小會漏掉。上傳是把本機檔案解壓蓋在雲端資料夾上，不會刪掉雲端那份：機器還開著時，只在本機刪掉 `out/` 的檔，雲端照樣看到舊檔、跳過不做，同步回來時舊檔又回到本機。要重做某個 `out/` 檔，得讓雲端那份也消失，順序是：確認上一段 `film` 已把 `out/` 同步回本機（沒同步回來的東西關機就沒了）→ 在本機刪掉要重做的檔 → `colab stop` → `start` → 再跑 `film`。機器重開會清空，`film` 會整包上傳本機現況；重開要再付一次安裝的單元，先告訴使用者。
 - 上游的 `film` 會把本機環境裡的 `OPENAI_API_KEY` 自動帶到雲端機器（給它新加的饒舌對決範本畫圖用）。經 `local_film_setup.py colab` 呼叫上游時，這個變數會先被拿掉，`--env` 也擋下名稱像金鑰的變數（見上一條；只看名稱，值本身不檢查，所以不要把金鑰換個名字帶上去）。不經這支腳本、自己直接跑上游 `colab_h3.py` 就沒有這兩道防護，所以一律走 `local_film_setup.py`。片子資料夾裡有 `battle.json` 時，上游會改跑饒舌對決的 `make_battle.py`；這條流程還沒納入本 skill，`film` 直接停下。
 - 台詞照上游方法時，參考音（`voices`）與 H3 自念都在雲端完成，不經本 skill 的腳本。雲端機器雖然裝了 Ming，上游沒有讓一般短片在雲端呼叫它的指令，所以念錯的句子照上游退到 BreezyVoice：在那一句加 `fixed`，`film … voices --yes` 只念 `fixed` 的句子，再重拍那一鏡（雲端那份 `clip.mp4` 要先清掉，見上一條的重做順序）。BreezyVoice 也不行時，才停下問使用者要不要整支片改走 `voice-reply`。
 - 使用者同意整支片改走 `voice-reply` 時，先刪掉已用 `h3_ref` 拍好的有台詞鏡頭（雲端那份也要清），在本機先跑 `film_voice_reply.py make` 與 `check`，音檔會跟著片子資料夾上傳。`film` 會擋沒給 stage 或含 `voices` 的呼叫（`voices` 會改用 BreezyVoice 重念），`h3`、`amb`、`edl`、`music`、`cut`、`review` 要有通過且之後沒改過的 `check` 才放行。做法見 [production-flow.md](production-flow.md)〈工具無法使用時：voice-reply 固定音軌〉。
+- `colab hybrid` 只吃已經有 `spec.json` 的鏡頭，也就是手寫 spec 或重拍。一般範本第一次拍時 spec 在 `h3` 階段才產生，要本機＋雲端一起拍，是在本機 runtime 設 `H3_BACKEND=both` 跑 `make_film.py h3`（一台，前提見下面多帳號那條）。開機前腳本會擋下這幾種情況，都不花單元：路徑或 `spec.json` 找不到、spec 裡的素材不在、本機 ComfyUI 連不上（本機那一半沒有它會很快全部失敗，雲端卻照開）、清單裡的鏡已經有 `clip.mp4`（上游會跳過它，但要不要開雲端是照全部鏡數算；重拍先把舊檔改名），以及上面 `batch` 那條的同 seed 與多人 `voice_refs`。
 - 本機＋雲端：上游 2026-10-27 起（10-25 決定），一開跑就照兩邊的速度替雲端預留一份鏡頭（起始估計本機每支約 62 秒、雲端約 30 秒，算出來約三分之二給雲端），從佇列尾巴取；本機只能先做自己那份。原因是舊做法共用一個佇列，雲端第一批還在載模型時本機一直拿，結果本機反而做得比雲端多。
   - 本機做完自己那份，才從預留的前面接手雲端還沒送出的鏡頭；雲端從後面一批批拿（每批最多 8 支，`HYBRID_CHUNK`）。剩不到兩批時，依實測速度估這批該拿幾支，避免雲端一次拿太多、本機早做完空等。預留的拿完後，雲端還會依同樣的估算從本機那份的尾巴繼續拿。
   - 雲端第一批含載模型暖機，不拿來估速度。雲端失敗的鏡頭放回本機那份佇列，本機或雲端之後都可能接手；最後還沒做出來的由本機補做。鏡頭少於 8 支（`HYBRID_MIN`）會全部在本機跑。
   - 預設佇列做完就在背景關掉 Colab。設 `HYBRID_KEEP=1` 會讓機器留著（方便審片後重抽），照樣扣單元：用完一定 `colab stop`，再用 `colab status` 確認已經沒有使用中的機器（上游 2026-10-30 多帳號時漏關第二台、白白扣單元）。這個變數會傳下去，啟用前要先跟使用者講清楚花費。環境裡設了 `COLAB_NAME` 時，關機也要帶同一個 `--name`；直接跑上游、開了多帳號時，第二台以後的名稱是 `<COLAB_NAME>_2`、`_3`…（沒設就是 `h3_2`、`h3_3`），要在那個帳號的家目錄下各自關掉。
   - 想手動調比例，設 `HYBRID_CLOUD_SHARE`（0 到 1 之間，給雲端的比例）。預留功能進上游的同一個 commit 也一併處理了預留只剩 1 支時會多拿、讓程式中斷的邊界情況，所以沒有哪個上游版本帶著這個錯誤。
   - 舊做法的實測：34 鏡比全部本機快約 45%，Colab 用掉約 2 單元。改成預留分配後，上游只實測了兩個帳號同時跑的情況，單一帳號沒有新數字。
-  - 上游另外支援同時開好幾個 Colab 帳號（`HYBRID_COLAB_HOMES`，每個帳號各開一台 G4、各扣各的單元）。這要使用者再登入其他帳號，花費也會成倍，本 skill 的花費關卡沒有涵蓋，所以經 `local_film_setup.py colab` 執行時不會把這個變數傳下去，只用目前登入的那個帳號。本機 runtime 直接跑上游 `make_film.py h3` 時不經這支腳本：先確認環境裡沒有 `HYBRID_COLAB_HOMES`；有設 `H3_BACKEND=both` 也表示會開 Colab，要照本節先過授權地區與花費這兩關。
+  - 上游另外支援同時開好幾個 Colab 帳號（`HYBRID_COLAB_HOMES`，每個帳號各開一台 G4、各扣各的單元）。這要使用者再登入其他帳號，花費也會成倍，本 skill 的花費關卡沒有涵蓋，所以經 `local_film_setup.py colab` 執行時不會把這個變數傳下去，只用目前登入的那個帳號（同帳號第二台另用 `--machines`，見〈開機前先估要開幾台〉）。本機 runtime 直接跑上游 `make_film.py h3` 時不經這支腳本：先確認環境裡沒有 `HYBRID_COLAB_HOMES`；有設 `H3_BACKEND=both` 也表示會開 Colab，要照本節先過授權地區與花費這兩關。
   - 開跑後看 log，確認雲端真的接到鏡頭。上游遇過 Colab 開機失敗後靜靜改成全部本機跑，多花約 3 小時；沒接到就告訴使用者。新副本還有一種情況會跳過雲端：同名機器已經開著（log 寫「同名 session 已經開著」），因為那可能是別的工作的機器，做完的 `stop` 會把它關掉。確定是自己用 `HYBRID_KEEP=1` 留下的，才設 `HYBRID_KEEP=1` 或 `COLAB_REUSE=1` 接著用。
 
 ## 開機前先估要開幾台（新副本才有，上游 2026-11-06 起）
@@ -1144,7 +1146,8 @@ python3 <副本>/cloud/colab_plan.py <…同上…> --local busy                
 - `--local auto`（預設）只看 ComfyUI 佇列和 `nvidia-smi`，查不到就當本機有空。Mac 或沒有 runtime 的電腦一定要加 `--local busy`，否則表格會把根本跑不了的本機算進去。
 - 速度係數用上游的 RTX 5090 校正（G4 約 1.5 倍本機、開機約 3.7 分、每台約 9 單元／小時），本機是 16GB 顯卡時，本機時間和建議台數都要打折看。傳資料夾時，環境音鏡（`out/h3/<鏡>_amb/`）也會算進去，只重拍幾鏡時改傳那幾鏡的 spec。
 - 建議的停止條件是「多開一台，每多花 1 單元要省至少 5 分鐘」。
-- **不要照打它最後印的指令**：那些指令會設 `HYBRID_COLAB_HOMES` 或 `COLAB_HOMES`，或直接跑 `hybrid_h3.py`、`colab_only.py`、`colab_h3.py`，繞過本 skill 的授權與花費關卡。一律走 `local_film_setup.py colab`。本 skill 目前只規劃一台，建議超過一台時，把一台那列的時間與單元一併報給使用者。上游另有同帳號開兩台的做法（11-06 實測合計約 20 單元／小時），花費關卡只算一台，還沒納入，不要自行開第二台。
+- **不要照打它最後印的指令**：那些指令會設 `HYBRID_COLAB_HOMES` 或 `COLAB_HOMES`，或直接跑 `hybrid_h3.py`、`colab_only.py`、`colab_h3.py`，繞過本 skill 的授權與花費關卡。一律走 `local_film_setup.py colab`。預設一台，建議超過一台時，把一台那列的時間與單元一併報給使用者。
+- **同帳號開第二台**：要同時符合三件事，腳本會檢查：本機＋雲端一起跑、本機 runtime 已通過 `record-runtime`（重跑 `install` 會清掉這個紀錄，要再跑一次）、每鏡的 `spec.json` 已經存在。所以只適用手寫 spec 或重拍（重拍要先把舊 `clip.mp4` 改名，並逐鏡改 `spec.json` 的 `seed`）；一般範本第一次拍沒有 spec，`make_film.py` 也沒有只產 spec 的階段，這時維持一台。使用者同意兩台合計的花費（上游 11-06 實測約 20 單元／小時）後，執行 `colab hybrid --machines 2 pipeline/<片名>/out/h3/S01 … --yes`，路徑以副本根為準；少於 8 鏡（`HYBRID_MIN`）不會開雲端。最多兩台，第二個帳號仍不放行。`hybrid` 不接受 `--name`，要換 session 名稱改設環境變數 `COLAB_NAME`。佇列做完會自動關機；設了 `HYBRID_KEEP=1` 或中途中斷時兩台都要關：沒設 `COLAB_NAME` 時是 `colab stop`、`colab --name h3_2 stop`，設了就是 `colab --name <COLAB_NAME> stop`、`colab --name <COLAB_NAME>_2 stop`，再用 `colab status` 確認。全雲端沒有本機 H3，維持一台。
 
 ## 花費與時間（上游實測）
 
@@ -1395,13 +1398,11 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 
 **寫提示詞與首幀**
 
-一般 `film.json` 範本的台詞與字幕共用 `text`，`setting` 整支片共用，逐鏡只能用 `extra_constraints` 加限制句。要做到範本沒有的寫法，不能改完 spec 再跑 `h3`：它只跳過已有 `clip.mp4` 的鏡頭，其他都會重寫 `spec.json`。本機 runtime 的做法是把那一鏡手寫成 `out/h3/<鏡>/spec.json` 後直接拍（以下依上游程式，未實跑）：
+一般 `film.json` 範本的台詞與字幕共用 `text`，`setting` 整支片共用，逐鏡只能用 `extra_constraints` 加限制句。要做到範本沒有的寫法，不能改完 spec 再跑 `h3`：它只跳過已有 `clip.mp4` 的鏡頭，其他都會重寫 `spec.json`。做法是把那一鏡手寫成 `out/h3/<鏡>/spec.json` 後直接拍（以下依上游程式，未實跑）：
 
 1. **寫 spec**：先複製同片已拍過的鏡的 `spec.json` 來改，欄位最齊。沒有可複製的，就照副本 `tools/h3_shot.py` 檔頭的欄位，再補兩個檔頭沒寫的：`"draft": true`（範本用的 DMAD 4 步；沒寫會照檔頭範例的 `"steps": 14` 走，耗時與單元約 2–2.4 倍）、`"constraints"`（`film.json` 的 `h3.constraints` 加這鏡的 `extra_constraints`）。`style`、`setting`、`soundscape` 也照 `film.json` 的 `h3` 抄。素材的相對路徑以 spec 所在資料夾為準。
-2. **拍**：先開 ComfyUI，再用 H3 的 Python 跑 `C:\AI\tools\h3_shot.py out\h3\<鏡>\spec.json --out out\h3\<鏡>`。
+2. **拍**：本機 runtime 先開 ComfyUI，再用 H3 的 Python 跑 `C:\AI\tools\h3_shot.py out\h3\<鏡>\spec.json --out out\h3\<鏡>`。Colab 用 `colab batch pipeline/<片名>/out/h3/<鏡>/spec.json --yes`，路徑以副本根為準，成品回到 spec 旁邊。全雲端同步回來的 spec 裡，`first_frame` 與音檔是 `/content/…`，要先改成本機路徑；腳本開機前會檢查 spec 與裡面的素材，找不到就停下。同一鏡用多人 `voice_refs` 時上游 `batch` 不打包，開機後才會失敗，這種鏡只能本機拍，腳本也會擋下。
 3. **接回**：有了 `clip.mp4` 再跑 `h3`，它會跳過這鏡並照常收台詞。
-
-Colab 上的手寫 spec 拍法還沒納入本 skill，全雲端的片照範本的寫法拍。
 
 - H3 自念的台詞：稱呼後面的逗號常讓它停約 1 秒，要連著念時，`film.json` 保留逗號讓字幕正確，手寫 spec 的 `dialogue` 拿掉逗號；句首的刪節號會變成含糊亂語，要停頓就寫「嗯，」並把閉嘴的停頓寫進動作；同一句連用兩個否定詞或出現相鄰重字，聽起來像口吃。用程式批次改台詞後，確認文字裡沒混進控制字元（上游一次壞掉 23 句，新版 `h3_shot.py` 會直接擋）。
 - 沒台詞但會出聲的鏡（笑、嘆氣）也掛角色參考音，把擬聲直接寫進 `line.text`，否則 H3 會配陌生人的聲音。一般範本上字幕會顯示這個擬聲，沒有欄位能留空，`cut` 也會重寫字幕，不想顯示就先跟使用者講這個限制。擬聲和聽寫結果相似度低於 0.7 時 `h3` 會停下，人聽過確認沒問題才加 `ALLOW_REVIEW=1` 繼續。只聽不說的特寫則維持靜音音軌（範本對沒台詞的鏡會自動給），嘴才會閉著。
@@ -1457,6 +1458,29 @@ C:\AI\H3\venv\Scripts\python.exe C:\AI\tools\h3_edit.py edit.json --out <輸出�
 - 原片會被裁成 17 的倍數再加 5 格，至少 22 格；尾巴最多少 16 格（約 0.7 秒），聲音也跟著變短，剪接時對一下長度。上游一律當 24fps 處理（H3 拍的鏡頭就是 24fps），其他來源的影片先轉成 24fps 再換，否則長度和原音會對不上。
 - 換完的鏡頭照常跑抽格、聽寫與自審；`TOOL_EVALUATION.md` 的 `gen-local-ai-film` 列寫明用了哪個 `recipe`、LoRA 名稱與授權。
 
+### 選用：只換念錯的字（`vc_swap.py`，上游 2026-11-07）
+
+只錯一兩個字、其他都好時，不用整句重配，也不用重拍。上游工具先用強制對齊找到那個字，讓 Ming 用角色參考音念含這個字的短句，切下來移調、拉成原長度接回，再整句換聲抹平接縫。整句長度不變、嘴型照舊，最適合聲調錯和破音字；嘴型差很多的字要另外看畫面。
+
+只用在照上游 H3 自念或固定音軌的片。全片走 `voice-reply` 時，念錯字用下方〈工具無法使用時：voice-reply 固定音軌〉的 `vr_text` 重念。
+
+**先過四關**：
+
+1. **只有本機 runtime**：要 Windows＋NVIDIA 的 Voice 環境，分軌、對齊、Ming、換聲都在本機跑。Colab 沒有呼叫它的入口，Mac 也不行。
+2. **Ming 與換聲要先裝好**：Ming 照上游 `AGENT_SETUP.md` 2f 選裝，要先經使用者同意；`vc_swap.py` 會呼叫 BreezyVoice 環境跑 `cosy_vc.py`，先確認上游安裝步驟都完成。
+3. **工具要夠新**：`C:\AI\tools` 不隨 `git pull` 更新。找不到 `vc_swap.py` 時，把副本 `tools\` 的 `vc_swap.py`、`pron_check.py`、`make_ming.py`、`cosy_vc.py`、`breeze_tailfilter.py`、`asr_pick.py` 複製過去，舊檔先改名留底。這台用過 `groq-pick --enable` 的話先跑 `groq-pick --status`，顯示要更新就重跑 `groq-pick --enable`：舊版 Groq 挑音沒有把上游的工具函式接出來，Ming 碰到要重審的句子會中斷。
+4. **下載與授權**：第一次執行可能自動下載兩個模型：對齊用的 MMS_FA，以及聽寫用的 faster-whisper `large-v3`（約 3GB）。`vc_swap.py` 與 `asr_pick.py` 載入 `large-v3` 時沒指定上游安裝步驟用的 `C:/AI/Voice/models/whisper`，所以預設快取沒有時會再抓一份（依上游程式，未實跑）。先告訴使用者這兩項，同意後才跑。MMS_FA 是 CC-BY-NC 4.0，營利作品不能用（見 [licenses-and-limits.md](licenses-and-limits.md)）。參考音要是自己有權利的聲音。
+
+**怎麼做**：在 `out/h3/<鏡>/` 寫一份 `job.json`，路徑都相對於它：`src`（`clip.mp4`）、`line`（來源實際念的整句，念錯的字照正確字寫）、`ref`（`../../voice/ref_<角色>.wav`）、`ref_text`（該角色 `film.json` 的 `voice_sample`；範本的參考音旁邊沒有 `voice_profile.json`，省略會報錯）、`swaps`（`[{"at": "定位片段", "char": "要換的字"}]`）、`out`（`clip_fixed.mp4`），其他欄位看檔頭說明。再切到 `out\h3\<鏡>\` 裡，用 Voice 環境執行，以下依上游程式，未實跑：
+
+```bat
+C:\AI\Voice\venv\Scripts\python.exe C:\AI\tools\vc_swap.py job.json
+```
+
+**判讀**：看 `clip_fixed_vcswap/report.json`，拉長倍率超出 0.7–1.4 就改 `tts` 寫法重跑；接縫一定要人聽。要移調 5 半音以上，或換完的字和下一個字中間斷掉時，上游改成 Ming 用同一個參考音把短句整句重念、多抽幾支再挑。
+
+**接回成片**：人聽過接縫後，把 `clip.mp4` 改名留底，`clip_fixed.mp4` 改名成 `clip.mp4`，先開 ComfyUI，再跑 `h3`（不會重拍，會重新收這句台詞）、`edl`、`cut`、`review`。固定音軌的句子則是 `src` 放那句的 wav、`out` 放新的 wav，人聽過後換掉 `voice_picks.json` 指的音檔，再跑 `edl`、`cut`、`review`。
+
 ### 選用：最後手段修壞鏡（Gemini Omni 1.2 Flash，上游 2026-11-07～08）
 
 重抽、鎖尾幀、換首幀都修不好的鏡頭（背景冒人、冒旗子、多出道具），才考慮把那一鏡送去改片。只當修片工具，不拿來生成正片，也不自動使用。這裡只支援**使用者自己在 Google Flow 操作**。上游也用過 Gemini API，但本 skill 沒有呼叫腳本，Agent 不自己打 API；要走 API 得先另外整合並驗收。
@@ -1472,7 +1496,7 @@ C:\AI\H3\venv\Scripts\python.exe C:\AI\tools\h3_edit.py edit.json --out <輸出�
 2. 成品下載成同資料夾的 `clip_omni.mp4`，用 `ffprobe` 比對新舊長度。比原鏡短就不接回：`edl` 用實際長度裁切，後面的動作或句尾會不見。
 3. 解析度不用轉：`cut` 會把每一鏡統一縮放成 1920×1080、24fps。Omni 輸出 720p、H3 原鏡是 1344×768，比例略有差，接回後要和前後鏡抽格比對有沒有黑邊或構圖跑掉。
 4. 接到片子裡，一律保留原鏡的音軌（`h3` 會從 `clip.mp4` 重新收台詞）並裁成原鏡長度：先把 `clip.mp4` 改名 `clip_orig.mp4`，再跑 `ffmpeg -i clip_omni.mp4 -i clip_orig.mp4 -map 0:v:0 -map 1:a:0 -t <原鏡秒數> -c:v libx264 -crf 12 -c:a copy clip.mp4`。
-5. 重組成片：本機 runtime 跑 `h3`（不會重拍）、`edl`、`cut`、`review`；全雲端用 `colab film pipeline/<片名> h3 edl cut review --yes`，大小不同的 `clip.mp4` 會重新上傳、蓋掉雲端那份。機器已被收回時要先 `colab start --yes`，會再付開機費，`out/` 也會整包重傳（見 [colab-cloud.md](colab-cloud.md)），先告訴使用者。
+5. 重組成片：本機 runtime 先開 ComfyUI，再跑 `h3`（不會重拍）、`edl`、`cut`、`review`；全雲端用 `colab film pipeline/<片名> h3 edl cut review --yes`，大小不同的 `clip.mp4` 會重新上傳、蓋掉雲端那份。機器已被收回時要先 `colab start --yes`，會再付開機費，`out/` 也會整包重傳（見 [colab-cloud.md](colab-cloud.md)），先告訴使用者。
 
 **限制（上游 2026-11-07～08 實測）**：橫式片能修乾淨，直式上傳 5 次全被擋（沒給原因、沒扣點）；整個畫面會重畫，臉相似度約 0.85–0.93，有台詞的鏡要再查嘴型；不能給角色參考音。修完照常跑抽格與自審，`TOOL_EVALUATION.md` 實際用到的那一列寫明哪幾鏡用了它與實際花費，片尾工具名單也要列上。
 
@@ -2598,6 +2622,20 @@ GROQ_MODEL = "whisper-large-v3-turbo"
 MAX_RATE_WAITS = 5
 
 
+def __getattr__(name: str):
+    """Upstream tools import norm, write_trimmed and py_same from this module's name, so forward them to the original."""
+    if name.startswith("__"):
+        raise AttributeError(name)
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    try:
+        import breezyvoice_pick_local as upstream
+    except ImportError as err:
+        raise AttributeError(name) from err
+    return getattr(upstream, name)
+
+
 class GroqUnavailable(Exception):
     pass
 
@@ -2753,6 +2791,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+import http.client
 import json
 import os
 import platform
@@ -2760,6 +2799,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 for _stream in (sys.stdout, sys.stderr):
@@ -2802,9 +2842,18 @@ COLAB_COST = {
 }
 # Upstream colab_h3.py film forwards OPENAI_API_KEY to the VM when it is set, and hybrid_h3.py opens one more G4 per
 # HYBRID_COLAB_HOMES entry (each billed to another account), which the cost prompt above does not cover. Neither is
-# passed on.
+# passed on from the caller's environment; hybrid --machines 2 sets its own value for the signed-in account only.
 COLAB_ENV_DROP = ("OPENAI_API_KEY", "HYBRID_COLAB_HOMES")
-SECRET_ENV_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", re.IGNORECASE)
+# hybrid --machines 2 opens a second G4 on the signed-in account only; other accounts stay refused.
+MAX_HYBRID_MACHINES = 2
+# The same places upstream colab_h3.py batch and h3_shot.py read assets from.
+SPEC_FILE_KEYS = ("first_frame", "last_frame", "first_clip")
+BATCH_VALUE_OPTIONS = ("--gpu", "--instances", "--encoder")
+BATCH_MAX_SPECS = 10  # upstream colab_plan.py: larger batches (about 96 MB) fail in one upload
+DEFAULT_COMFY_HOST = "http://127.0.0.1:8188"
+# Stage names of upstream make_film.py. It drops unknown names and, when none is left, runs every stage.
+FILM_STAGES = {"chars", "masters", "frames", "voices", "h3", "amb", "edl", "music", "ending", "cut", "review"}
+SECRET_ENV_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|BEARER|COOKIE", re.IGNORECASE)
 
 
 def repo_name(tier: dict) -> str:
@@ -3380,6 +3429,139 @@ def colab_subcommand(rest: list[str]) -> tuple[int | None, str | None]:
     return None, None
 
 
+def parse_hybrid_machines(args: list[str]) -> tuple[list[str], int, str | None]:
+    """Remove --machines N from the arguments after `hybrid`; returns (arguments, machines, STOP reason)."""
+    kept, machines, i = [], 1, 0
+    while i < len(args):
+        tok = args[i]
+        if tok == "--machines" or tok.startswith("--machines="):
+            value = (args[i + 1] if i + 1 < len(args) else "") if tok == "--machines" else tok.split("=", 1)[1]
+            if value not in {str(n) for n in range(1, MAX_HYBRID_MACHINES + 1)}:
+                return args, 1, f"--machines 只接受 1 到 {MAX_HYBRID_MACHINES}，看到「{value}」"
+            machines = int(value)
+            i += 2 if tok == "--machines" else 1
+            continue
+        kept.append(tok)
+        i += 1
+    return kept, machines, None
+
+
+def hybrid_machines_error(state: dict, machines: int) -> str | None:
+    """A second G4 only helps a run that also uses a working local H3; otherwise the local worker dies and both VMs bill."""
+    if machines > 1 and not state.get("runtime_installed"):
+        return "--machines 2 要本機 runtime 已通過 record-runtime；全雲端或還沒驗證的電腦維持一台"
+    return None
+
+
+def hybrid_env(machines: int) -> dict:
+    """colab_env for hybrid_h3.py; a second machine reuses the signed-in account (session h3_2)."""
+    env = colab_env()
+    if machines > 1:
+        env["HYBRID_COLAB_HOMES"] = os.pathsep.join(["default"] * machines)
+    return env
+
+
+def copy_relative(repo: Path, token: str) -> Path:
+    """batch and hybrid run with the upstream copy as cwd, so relative paths start there."""
+    path = Path(token).expanduser()
+    return path if path.is_absolute() else repo / path
+
+
+def spec_assets(spec: dict) -> list[str]:
+    """Every asset path inside an h3_shot spec."""
+    found = [spec[k] for k in SPEC_FILE_KEYS if isinstance(spec.get(k), str)]
+    audio = spec.get("audio") if isinstance(spec.get("audio"), dict) else {}
+    entries = [audio.get("fixed"), audio.get("voice_ref"), spec.get("camera_video")]
+    control = spec.get("control")
+    entries += control if isinstance(control, list) else [control]
+    found += [e["file"] for e in entries if isinstance(e, dict) and isinstance(e.get("file"), str) and e["file"]]
+    for subject in spec.get("subjects") if isinstance(spec.get("subjects"), list) else []:
+        if isinstance(subject, dict) and isinstance(subject.get("identity_image"), str) and subject["identity_image"]:
+            found.append(subject["identity_image"])
+    return found
+
+
+def spec_error(path: Path, shown: str, relay_ok: bool = False) -> str | None:
+    """Why this spec would only fail after a VM has already booted, or None."""
+    try:
+        spec = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        return f"{shown} 讀不出來（路徑以副本根為準，例如 pipeline/<片名>/out/h3/S01/spec.json）：{err}"
+    if not isinstance(spec, dict):
+        return f"{shown} 的內容要是物件"
+    audio = spec.get("audio") if isinstance(spec.get("audio"), dict) else {}
+    if audio.get("voice_refs"):
+        return f"{shown} 用了多人 voice_refs：上游 batch 不打包這個欄位，雲端開機後才會失敗；這一鏡改在本機 runtime 拍"
+    for value in spec_assets(spec):
+        if relay_ok and value == spec.get("first_clip"):
+            continue  # hybrid renders relay shots last and locally, after the shot that makes this file
+        asset = Path(value)
+        if not (asset if asset.is_absolute() else path.parent / asset).exists():
+            return f"{shown} 裡的素材找不到：{value}（相對路徑以 spec 的資料夾為準；全雲端同步回來的 /content/… 要先改成本機路徑）"
+    try:
+        last = json.loads(((path.parent if path.name == "spec.json" else path.with_suffix("")) / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if isinstance(last, dict) and last.get("ok") and last.get("seed") == spec.get("seed", 42):
+        return f"{shown} 的 seed 和上次拍好的一樣（{last.get('seed')}），會付錢拍出同一支；先改這份 spec 的 seed（改 film.json 的 seeds 對舊 spec 沒有作用）"
+    return None
+
+
+def batch_preflight_error(repo: Path, args: list[str]) -> str | None:
+    """STOP reason found before `colab batch` boots a VM, or None; upstream reads the specs only after booting."""
+    specs, i = [], 0
+    while i < len(args):
+        tok = args[i]
+        if tok in BATCH_VALUE_OPTIONS:
+            i += 2
+            continue
+        if not tok.startswith("-"):
+            specs.append(tok)
+        i += 1
+    if len(specs) > BATCH_MAX_SPECS:
+        return (f"一次 batch 最多 {BATCH_MAX_SPECS} 鏡（上游實測約 96 MB 一次上傳會失敗），這次是 {len(specs)} 鏡；"
+                "分批送，機器留著，最後一批才加 --stop-after")
+    for tok in specs:
+        why = spec_error(copy_relative(repo, tok), tok)
+        if why:
+            return why
+    return None
+
+
+def comfy_error() -> str | None:
+    """hybrid's local worker needs ComfyUI: without it every local shot fails at once while the VMs still boot."""
+    host = os.environ.get("COMFY_HOST", DEFAULT_COMFY_HOST).rstrip("/")
+    try:
+        with urllib.request.urlopen(f"{host}/queue", timeout=3):
+            return None
+    except (OSError, ValueError, http.client.HTTPException) as err:
+        return f"本機 ComfyUI 連不上（{host}：{err}）；先開好 ComfyUI 再跑，否則本機那一半會全部失敗、雲端照樣開機"
+
+
+def hybrid_preflight_error(repo: Path, args: list[str]) -> str | None:
+    """STOP reason found before `colab hybrid` boots anything, or None."""
+    unknown = [a for a in args if a.startswith("-")]
+    if unknown:
+        return f"hybrid 只接受鏡頭資料夾與 --machines，看到 {unknown[0]}"
+    if not args:
+        return "hybrid 要列出鏡頭資料夾，例如 pipeline/<片名>/out/h3/S01"
+    done = []
+    for tok in args:
+        folder = copy_relative(repo, tok)
+        if not (folder / "spec.json").is_file():
+            return (f"{tok} 裡沒有 spec.json。路徑以副本根為準（例如 pipeline/<片名>/out/h3/S01），而且 hybrid 只吃已經有 spec 的鏡頭："
+                    "手寫 spec 或重拍；一般範本第一次拍時 spec 在 h3 階段才產生")
+        why = spec_error(folder / "spec.json", f"{tok}/spec.json", relay_ok=True)
+        if why:
+            return why
+        if (folder / "clip.mp4").exists():
+            done.append(tok)
+    if done:
+        return ("這些鏡已經有 clip.mp4，上游會跳過它們，但要不要開雲端是照全部鏡數算：" + "、".join(done)
+                + "。從清單拿掉；要重拍就先把舊的 clip.mp4 改名，並改 spec 的 seed")
+    return comfy_error()
+
+
 def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
     """STOP reason for `colab film` on a film whose lines came from voice-reply, or None.
 
@@ -3409,11 +3591,24 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
         i += 1
     if not pos:
         return None
+    bad_stage = next((s for s in pos[1:] if not re.fullmatch(r"[A-Za-z0-9_]+", s)), None)
+    if bad_stage:
+        return f"stage 名稱不合法：{bad_stage}（選項要放在 -- 前面）"
     fd = Path(pos[0]).expanduser()
     fd = fd if fd.is_absolute() else repo / fd
+    try:
+        fd.resolve().relative_to(repo.resolve())
+    except ValueError:
+        return f"片資料夾要放在副本底下（例如 pipeline/<片名>）：{pos[0]}"
+    if not fd.is_dir():
+        return f"找不到片資料夾 {pos[0]}（路徑以副本根為準，例如 pipeline/<片名>）"
     if (fd / "battle.json").exists():
         # upstream runs make_battle.py (rap battle) for such a folder; that flow is not part of this skill
         return "這個資料夾有 battle.json，上游會改跑饒舌對決的 make_battle.py；這條流程還沒納入本 skill"
+    unknown = sorted(set(pos[1:]) - FILM_STAGES)
+    if unknown:
+        return (f"不認得的 stage：{' '.join(unknown)}（上游遇到全部不認得時會整條跑完，連 voices 一起）。"
+                f"可用的有 {' '.join(sorted(FILM_STAGES))}")
     vr = fd / "out" / "voice" / "vr"
     if not (vr / "manifest.json").is_file():
         return None
@@ -3446,11 +3641,27 @@ def cmd_colab(args: argparse.Namespace) -> int:
     if not repo or not (repo / "cloud" / "colab_h3.py").is_file():
         print("STOP：找不到含 cloud/colab_h3.py 的上游副本；先跑 install --tier colab。")
         return 2
+    machines = 1
+    if sub == "batch":
+        why = batch_preflight_error(repo, rest[idx + 1:])
+        if why:
+            print(f"STOP：{why}。")
+            return 2
     if sub == "film":
         why = film_voice_guard(repo, rest, idx)
         if why:
             print(f"STOP：{why}。")
             return 2
+    if sub == "hybrid":
+        if idx > 0:
+            print("STOP：hybrid 不接受 --name；要換 session 名稱，改設環境變數 COLAB_NAME。")
+            return 2
+        tail, machines, why = parse_hybrid_machines(rest[idx + 1:])
+        why = why or hybrid_machines_error(state, machines) or hybrid_preflight_error(repo, tail)
+        if why:
+            print(f"STOP：{why}。")
+            return 2
+        rest = rest[:idx + 1] + tail
     # Check the token before running the CLI at all (colab_cli_info would call `colab version`).
     if not find_colab_cli():
         print(f"STOP：找不到 colab 指令；重跑 install --tier colab，或 uv tool install {COLAB_PACKAGE}。")
@@ -3462,6 +3673,8 @@ def cmd_colab(args: argparse.Namespace) -> int:
         return 2
     if sub not in COLAB_FREE | {"help"}:
         cost = COLAB_COST.get(sub, "會開或保持 Colab 機器，依開機時間扣運算單元（G4 每小時約 8.9 單元）")
+        if machines > 1:
+            cost = f"同一帳號開 {machines} 台 G4，開著時合計約 20 單元／小時，每台各自開機；單台參考：{cost}"
         if not state.get("colab_h3_region_ack"):
             print("STOP：使用者還沒確認 MiniMax H3 授權地區風險（Colab G4 機房在美國／歐盟，屬授權排除地區）。"
                   "先讓使用者讀 references/colab-cloud.md〈授權地區〉，同意後執行 colab-ack --accept-h3-region-risk。")
@@ -3482,7 +3695,10 @@ def cmd_colab(args: argparse.Namespace) -> int:
     cmd = py + [str(repo / "cloud" / script)] + rest
     print("[local-ai-short-film] " + " ".join(cmd), flush=True)
     stdin = None if sys.stdin and sys.stdin.isatty() else subprocess.DEVNULL
-    return subprocess.call(cmd, cwd=str(repo), env=colab_env(), stdin=stdin)
+    if machines > 1:
+        print("[local-ai-short-film] 第二台的 session 名稱是 h3_2（有設 COLAB_NAME 時是 <COLAB_NAME>_2）；"
+              "設了 HYBRID_KEEP=1 時兩台都要各自 stop。", flush=True)
+    return subprocess.call(cmd, cwd=str(repo), env=hybrid_env(machines) if sub == "hybrid" else colab_env(), stdin=stdin)
 
 
 def cmd_record_runtime(args: argparse.Namespace) -> int:
@@ -3537,7 +3753,9 @@ def cmd_groq_pick(args: argparse.Namespace) -> int:
     installed = GROQ_MARKER in target.read_text(encoding="utf-8", errors="replace")
     key = "有" if groq_key_present() else "沒有（會全部改用本機 faster-whisper）"
     if args.action == "status":
-        print(f"挑音聽寫：{'Groq 優先' if installed else '上游原版（本機 faster-whisper）'}；Groq 金鑰：{key}")
+        stale = installed and target.read_bytes() != ours.read_bytes()
+        print(f"挑音聽寫：{'Groq 優先' if installed else '上游原版（本機 faster-whisper）'}；Groq 金鑰：{key}"
+              + ("；這台的 Groq 版比 skill 舊，要更新：重跑 groq-pick --enable" if stale else ""))
         return 0
     if args.action == "enable":
         if not installed:
@@ -3826,10 +4044,131 @@ class TimingAndGuardTests(unittest.TestCase):
             self.assertIn("BreezyVoice", local_film_setup.film_voice_guard(directory, ["film", str(directory), "voices"], 0))
 
     def test_battle_folder_is_refused(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
             (directory / "battle.json").write_text("{}", encoding="utf-8")
             self.assertIn("battle.json", local_film_setup.film_voice_guard(directory, ["film", str(directory), "yue"], 0))
+
+    def test_unknown_stage_cannot_fall_through_to_a_full_run(self):
+        guard = local_film_setup.film_voice_guard
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            self.assertIn("voice", guard(directory, ["film", str(directory), "voice"], 0))
+            self.assertIn("Voices", guard(directory, ["film", str(directory), "h3", "Voices"], 0))
+            self.assertIsNone(guard(directory, ["film", str(directory), "h3", "edl", "cut", "review"], 0))
+            self.assertIsNone(guard(directory, ["film", str(directory)], 0))
+
+    def test_second_machine_needs_a_verified_local_runtime(self):
+        check = local_film_setup.hybrid_machines_error
+        self.assertIsNone(check({}, 1))
+        self.assertIsNone(check({"runtime_installed": True}, 2))
+        self.assertIn("record-runtime", check({}, 2))
+
+    def _shot(self, repo, spec):
+        shot = repo / "pipeline/f/out/h3/S01"
+        shot.mkdir(parents=True)
+        (shot / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+        return shot
+
+    def test_batch_preflight_checks_paths_and_assets_before_boot(self):
+        check = local_film_setup.batch_preflight_error
+        rel = "pipeline/f/out/h3/S01/spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            shot = self._shot(repo, {"first_frame": "kf.png", "audio": {"fixed": {"file": "g.wav"}}})
+            self.assertIn("副本根", check(repo, ["out/h3/S01/spec.json"]))
+            self.assertIn("kf.png", check(repo, [rel]))
+            (shot / "kf.png").write_bytes(b"x")
+            self.assertIn("g.wav", check(repo, ["--gpu", "G4", rel]))
+            (shot / "g.wav").write_bytes(b"x")
+            self.assertIsNone(check(repo, ["--gpu", "G4", "--stop-after", rel]))
+            self.assertIsNone(check(repo, [str(repo / rel)]))
+
+    def test_batch_preflight_rejects_cloud_paths_and_bad_json(self):
+        check = local_film_setup.batch_preflight_error
+        rel = "pipeline/f/out/h3/S01/spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            shot = self._shot(repo, {"first_frame": "/content/AI/kf.png"})
+            self.assertIn("/content/", check(repo, [rel]))
+            (shot / "spec.json").write_text("[]", encoding="utf-8")
+            self.assertIn("物件", check(repo, [rel]))
+            (shot / "spec.json").write_text("{", encoding="utf-8")
+            self.assertIn("讀不出來", check(repo, [rel]))
+
+    def test_spec_assets_cover_every_upstream_field(self):
+        spec = {"first_frame": "a", "last_frame": "b", "first_clip": "c", "camera_video": {"file": "d"},
+                "audio": {"fixed": {"file": "e"}, "voice_ref": {"file": "f"}},
+                "subjects": [{"identity_image": "h"}, {"identity_image": None}], "control": [{"file": "i"}]}
+        self.assertEqual(sorted(local_film_setup.spec_assets(spec)), list("abcdefhi"))
+        self.assertEqual(local_film_setup.spec_assets({"control": {"file": "j"}}), ["j"])
+        self.assertEqual(local_film_setup.spec_assets({"audio": "x", "subjects": "y", "control": 3}), [])
+
+    def test_hybrid_preflight_stops_before_any_boot(self):
+        check = local_film_setup.hybrid_preflight_error
+        rel = "pipeline/f/out/h3/S01"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            shot = self._shot(repo, {})
+            self.assertIn("--name", check(repo, ["--name", rel]))
+            self.assertIn("鏡頭資料夾", check(repo, []))
+            (shot / "spec.json").write_text(json.dumps({"first_clip": "later.mp4"}), encoding="utf-8")
+            with patch.object(local_film_setup.urllib.request, "urlopen"):
+                self.assertIsNone(check(repo, [rel]))
+            self.assertIn("later.mp4", local_film_setup.batch_preflight_error(repo, [rel + "/spec.json"]))
+            (shot / "spec.json").write_text("{}", encoding="utf-8")
+            self.assertIn("spec.json", check(repo, ["out/h3/S01"]))
+            with patch.object(local_film_setup.urllib.request, "urlopen", side_effect=OSError("refused")):
+                self.assertIn("ComfyUI", check(repo, [rel]))
+            with patch.object(local_film_setup.urllib.request, "urlopen"):
+                self.assertIsNone(check(repo, [rel]))
+                (shot / "clip.mp4").write_bytes(b"x")
+                self.assertIn("clip.mp4", check(repo, [rel]))
+
+    def test_cloud_preflight_stops_voice_refs_repeat_seeds_and_large_batches(self):
+        check = local_film_setup.batch_preflight_error
+        rel = "pipeline/f/out/h3/S01/spec.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            shot = self._shot(repo, {"audio": {"voice_refs": [{"subject": "a", "file": "a.wav"}]}})
+            self.assertIn("voice_refs", check(repo, [rel]))
+            (shot / "spec.json").write_text(json.dumps({"seed": 7}), encoding="utf-8")
+            self.assertIsNone(check(repo, [rel]))
+            (shot / "meta.json").write_text(json.dumps({"ok": True, "seed": 7}), encoding="utf-8")
+            self.assertIn("seed", check(repo, [rel]))
+            (shot / "meta.json").write_text(json.dumps({"ok": False, "seed": 7}), encoding="utf-8")
+            self.assertIsNone(check(repo, [rel]))
+            (shot / "meta.json").write_text(json.dumps({"ok": True, "seed": 8}), encoding="utf-8")
+            self.assertIsNone(check(repo, [rel]))
+            self.assertIn("最多 10 鏡", check(repo, [rel] * 11))
+            self.assertIsNone(check(repo, [rel] * 10))
+
+    def test_film_guard_rejects_bad_stages_and_outside_folders(self):
+        guard = local_film_setup.film_voice_guard
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "pipeline/f").mkdir(parents=True)
+            self.assertIn("stage", guard(repo, ["film", "pipeline/f", "--", "--env", "OPENAI_API_KEY=x"], 0))
+            self.assertIn("找不到", guard(repo, ["film", "pipeline/nope", "h3"], 0))
+            self.assertIn("stage", guard(repo, ["film", "--", "--env", "OPENAI_API_KEY=x"], 0))
+            self.assertIn("副本", guard(repo, ["film", "/etc", "h3"], 0))
+            self.assertIsNone(guard(repo, ["film", "pipeline/f", "h3"], 0))
+            self.assertIn("金鑰", guard(repo, ["film", "--env", "MY_AUTH=x", "pipeline/f", "h3"], 0))
+
+    def test_hybrid_machines_are_limited_to_two(self):
+        parse = local_film_setup.parse_hybrid_machines
+        self.assertEqual(parse(["out/h3/S1"]), (["out/h3/S1"], 1, None))
+        self.assertEqual(parse(["--machines", "2", "out/h3/S1"]), (["out/h3/S1"], 2, None))
+        self.assertEqual(parse(["out/h3/S1", "--machines=2"]), (["out/h3/S1"], 2, None))
+        for bad in (["--machines", "3"], ["--machines"], ["--machines=x"], ["--machines", "0"]):
+            with self.subTest(bad=bad):
+                self.assertIn("--machines", parse(bad)[2])
+
+    def test_hybrid_env_only_repeats_the_signed_in_account(self):
+        with patch.dict(local_film_setup.os.environ, {"HYBRID_COLAB_HOMES": "/other/account"}):
+            one, two = local_film_setup.hybrid_env(1), local_film_setup.hybrid_env(2)
+        self.assertNotIn("HYBRID_COLAB_HOMES", one)
+        self.assertEqual(two["HYBRID_COLAB_HOMES"], local_film_setup.os.pathsep.join(["default", "default"]))
 
     def test_film_env_refuses_secret_names(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -3847,6 +4186,29 @@ class TimingAndGuardTests(unittest.TestCase):
         self.assertNotIn("HYBRID_COLAB_HOMES", env)
         self.assertEqual(env["HYBRID_CLOUD_SHARE"], "0.5")
         self.assertEqual(env["PYTHONUTF8"], "1")
+
+
+class GroqPickHelperTests(unittest.TestCase):
+    def test_upstream_helpers_resolve_through_the_groq_picker(self):
+        import importlib
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            tools = Path(tmp)
+            (tools / "breezyvoice_pick_local.py").write_text("def norm(s):\n    return s.upper()\n", encoding="utf-8")
+            shutil.copy(Path(local_film_setup.__file__).parent / "groq_pick.py", tools / "breezyvoice_pick.py")
+            sys.path.insert(0, tmp)
+            importlib.invalidate_caches()
+            try:
+                picker = importlib.import_module("breezyvoice_pick")
+                self.assertEqual(picker.norm("a"), "A")
+                self.assertFalse(hasattr(picker, "not_in_upstream"))
+                namespace = {}
+                exec("from breezyvoice_pick import norm", namespace)
+                self.assertEqual(namespace["norm"]("b"), "B")
+            finally:
+                sys.path.remove(tmp)
+                sys.modules.pop("breezyvoice_pick", None)
+                sys.modules.pop("breezyvoice_pick_local", None)
 
 
 class CloneRouteTests(unittest.TestCase):

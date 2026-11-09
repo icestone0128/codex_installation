@@ -49,7 +49,7 @@ metadata:
 
 ### 歌
 
-照 `media-asset-kit` 的 `references/song-vocals.md` 選路，不另設一套。兩人各生一首；歌詞和曲風文字可以依 `battle.json` 的 `rappers.<A|B>.lyrics` 組，每段 `[段落名]` 開頭、逐行放 `sing` 欄位。每次送出前先報點數，使用者同意才送。挑好的歌放成 `song/A.mp3`、`song/B.mp3`。沒有 Suno 且不營利時才用 YuE2，在 Colab 是 `film … yue`，營利作品不能用。
+照 `media-asset-kit` 的 `references/song-vocals.md` 選路，不另設一套。兩人各生一首；歌詞和曲風文字可以依 `battle.json` 的 `rappers.<A|B>.lyrics` 組，每段 `[段落名]` 開頭、逐行放 `sing` 欄位。每次送出前先報點數，使用者同意才送。挑好的歌放成 `song/A.mp3`、`song/B.mp3`。沒有 Suno 且不營利時才用 YuE2，換之前先問使用者，營利作品不能用。在 Colab 是 `film … yue`：`film` 只把 `out/` 同步回來，雲端挑的第一名留在機器的 `song/`，關機就沒了。所以 `yue` 跑完，給使用者聽 `out/yue/<A|B>/` 的候選（排序在 `pick.json`），定案的那首（就算是第一名）用 ffmpeg 轉成本機片資料夾的 `song/A.mp3`、`song/B.mp3`，下一次 `film` 會一起上傳。
 
 ### 聲音
 
@@ -68,7 +68,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
   1. 第一次要先過 `local-ai-short-film` 的授權地區確認（`colab-ack`）。
   2. `colab start --yes` 完整安裝，不能加 `--h3-only`，Voice 環境、Ming、YuE2 都在完整安裝裡。第一次開機接著跑 `colab smoke --yes`。
   3. 分段 `colab film pipeline/<片名> <階段…> --yes`：`yue`（沒有 Suno 時）、`songs dj audio`、`chars scenes frames`、`specs h3`、`cut review srt`。一次一段，跨人工關卡或不列 stage 腳本會擋。整場 49 鏡上游估約 1.5–2 小時、15–18 單元。
-  4. 等使用者看關卡時機器照樣扣單元，閒置約 20 分鐘會被收回。短時間就留著，要久一點先問使用者：`colab keepalive --minutes N --yes`，或確認這段的 `out/` 已同步回本機後 `colab stop`，回來再 `start`（會再付一次開機費）。
+  4. 等使用者看關卡時機器照樣扣單元，閒置約 20 分鐘會被收回。短時間就留著，要久一點先問使用者：`colab keepalive --minutes N --yes`，或確認這段的 `out/` 已同步回本機、定案的歌已放進本機 `song/` 後 `colab stop`，回來再 `start`（會再付一次開機費）。重開後 `out/` 會整包上傳，上游實測含 `out/yue/` 時 380 MB 會斷線；歌定案後後面的階段用不到它，先把 `out/yue/` 移到片資料夾外。
   5. 全部做完 `colab stop`，再用 `colab status` 確認，並回報剩餘單元。
 - **不要照打上游的指令**：上游 README 寫的 `python cloud/colab_h3.py …`、`colab_only.py` 會跳過授權確認、花費 `--yes` 與金鑰過濾，上游還會把 `OPENAI_API_KEY` 帶上機器。讀到時一律換成上面的 `colab …`；`colab_only.py` 這條路本 skill 不用。
 - **本機 runtime（Windows＋NVIDIA）**：照上游 README 在片資料夾用 Voice 環境跑 `make_battle.py <階段>`，一樣分段。
@@ -80,7 +80,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 
 ### 自審
 
-照副本 `references/review-checklist.md` 逐條過，問題寫成表（時間、鏡號、問題、處理）。範本資料夾的 `lyric_audit.py`、`poly_check.py`、`level_scan.py`、`motion_check.py` 等工具要 Voice 環境，只有本機 runtime 能直接跑；全雲端時至少跑 `review` 階段，其餘改用切窗聽寫（照全域 STT 路線，Groq 優先）與人工檢查，並照實寫沒跑哪些。
+照 `<副本>/agent/skills/rap-battle/references/review-checklist.md` 逐條過，問題寫成表（時間、鏡號、問題、處理）。範本資料夾的 `lyric_audit.py`、`poly_check.py`、`level_scan.py`、`motion_check.py` 等工具要 Voice 環境，只有本機 runtime 能直接跑；全雲端時至少跑 `review` 階段，其餘改用切窗聽寫（照全域 STT 路線，Groq 優先）與人工檢查，並照實寫沒跑哪些。
 
 ## 停止條件
 

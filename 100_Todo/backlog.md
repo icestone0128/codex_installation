@@ -13,12 +13,9 @@
 
 ## 上游比對提案（11-09）
 
-來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，全新 Agent 驗收共三輪（第三輪是 Arry 指示再修一輪）。第三輪的 1 高 5 中逐條查證都成立，下面四項還原回提案；已納入 `production-flow.md`（0.10.3）的是自審與拍攝補充、手寫 spec 本機路線、Gemini Omni 修壞鏡。最新候選版與逐項待修在 `100_Todo/drafts/upstream-refresh-20261109/candidate/驗收結果與待修清單.md`；要再做時從候選版接，改完重跑全新 Agent 驗收。
+來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，全新 Agent 驗收共四輪（第三、四輪是 Arry 指示再修）。已納入 `local-ai-short-film` 0.11.0：自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab。第四輪的 2 個中級問題都在饒舌對決，依規則還原回提案。
 
-1. **`vc_swap.py` 換字**：`groq-pick --enable` 之後 `make_ming.py` 的 `recheck` 找不到 `norm`、`write_trimmed` 會中斷；要 Ming 角色聲音（這台關閉）與非商用的 MMS_FA，屬聲音路線。
-2. **同帳號多台 Colab**：重拍沿用舊 spec 就是同一個 seed，會付錢拍出同一批；`batch` 也沒有上傳量提醒。
-3. **饒舌對決範本**（`rap-battle`、Item 60）：`yue` 之後關機會丟歌。DJ 口白走 Ming 不在聲音路由內，候選版設計成每片先問，要不要固定下來由 Arry 決定。
-4. **手寫 spec 的 Colab 路線**：多人 `voice_refs` 上游 `batch` 不打包，開機後才失敗。
+1. **饒舌對決範本**（`rap-battle`、Item 60）：DJ 改用 BreezyVoice 時 `audio` 也要帶 `DJ_TTS`；Colab 上 YuE2 重抽會被跳過，因為雲端已有 `song/`。DJ 口白走 Ming 不在聲音路由內，候選版設計成每片先問，要不要固定下來由 Arry 決定。候選版與待修在 `100_Todo/drafts/upstream-refresh-20261109/candidate/驗收結果與待修清單.md`，要再做時從那裡接，改完重跑全新 Agent 驗收。
 
 ## kie_suno.py 低度後續（11-06）
 

@@ -69,7 +69,7 @@
 一般 `film.json` 範本的台詞與字幕共用 `text`，`setting` 整支片共用，逐鏡只能用 `extra_constraints` 加限制句。要做到範本沒有的寫法，不能改完 spec 再跑 `h3`：它只跳過已有 `clip.mp4` 的鏡頭，其他都會重寫 `spec.json`。做法是把那一鏡手寫成 `out/h3/<鏡>/spec.json` 後直接拍（以下依上游程式，未實跑）：
 
 1. **寫 spec**：先複製同片已拍過的鏡的 `spec.json` 來改，欄位最齊。沒有可複製的，就照副本 `tools/h3_shot.py` 檔頭的欄位，再補兩個檔頭沒寫的：`"draft": true`（範本用的 DMAD 4 步；沒寫會照檔頭範例的 `"steps": 14` 走，耗時與單元約 2–2.4 倍）、`"constraints"`（`film.json` 的 `h3.constraints` 加這鏡的 `extra_constraints`）。`style`、`setting`、`soundscape` 也照 `film.json` 的 `h3` 抄。素材的相對路徑以 spec 所在資料夾為準。
-2. **拍**：本機 runtime 先開 ComfyUI，再用 H3 的 Python 跑 `C:\AI\tools\h3_shot.py out\h3\<鏡>\spec.json --out out\h3\<鏡>`。Colab 用 `colab batch pipeline/<片名>/out/h3/<鏡>/spec.json --yes`，路徑以副本根為準，成品回到 spec 旁邊。全雲端同步回來的 spec 裡，`first_frame` 與音檔是 `/content/…`，要先改成本機路徑；腳本開機前會檢查 spec 與裡面的素材，找不到就停下，不會白付開機費。
+2. **拍**：本機 runtime 先開 ComfyUI，再用 H3 的 Python 跑 `C:\AI\tools\h3_shot.py out\h3\<鏡>\spec.json --out out\h3\<鏡>`。Colab 用 `colab batch pipeline/<片名>/out/h3/<鏡>/spec.json --yes`，路徑以副本根為準，成品回到 spec 旁邊。全雲端同步回來的 spec 裡，`first_frame` 與音檔是 `/content/…`，要先改成本機路徑；腳本開機前會檢查 spec 與裡面的素材，找不到就停下。同一鏡用多人 `voice_refs` 時上游 `batch` 不打包，開機後才會失敗，這種鏡只能本機拍，腳本也會擋下。
 3. **接回**：有了 `clip.mp4` 再跑 `h3`，它會跳過這鏡並照常收台詞。
 
 - H3 自念的台詞：稱呼後面的逗號常讓它停約 1 秒，要連著念時，`film.json` 保留逗號讓字幕正確，手寫 spec 的 `dialogue` 拿掉逗號；句首的刪節號會變成含糊亂語，要停頓就寫「嗯，」並把閉嘴的停頓寫進動作；同一句連用兩個否定詞或出現相鄰重字，聽起來像口吃。用程式批次改台詞後，確認文字裡沒混進控制字元（上游一次壞掉 23 句，新版 `h3_shot.py` 會直接擋）。
@@ -136,10 +136,10 @@ C:\AI\H3\venv\Scripts\python.exe C:\AI\tools\h3_edit.py edit.json --out <輸出�
 
 1. **只有本機 runtime**：要 Windows＋NVIDIA 的 Voice 環境，分軌、對齊、Ming、換聲都在本機跑。Colab 沒有呼叫它的入口，Mac 也不行。
 2. **Ming 與換聲要先裝好**：Ming 照上游 `AGENT_SETUP.md` 2f 選裝，要先經使用者同意；`vc_swap.py` 會呼叫 BreezyVoice 環境跑 `cosy_vc.py`，先確認上游安裝步驟都完成。
-3. **工具要夠新**：`C:\AI\tools` 不隨 `git pull` 更新。找不到 `vc_swap.py` 時，把副本 `tools\` 的 `vc_swap.py`、`pron_check.py`、`make_ming.py`、`cosy_vc.py`、`breeze_tailfilter.py`、`asr_pick.py` 複製過去，舊檔先改名留底。
+3. **工具要夠新**：`C:\AI\tools` 不隨 `git pull` 更新。找不到 `vc_swap.py` 時，把副本 `tools\` 的 `vc_swap.py`、`pron_check.py`、`make_ming.py`、`cosy_vc.py`、`breeze_tailfilter.py`、`asr_pick.py` 複製過去，舊檔先改名留底。這台用過 `groq-pick --enable` 的話先跑 `groq-pick --status`，顯示要更新就重跑 `groq-pick --enable`：舊版 Groq 挑音沒有把上游的工具函式接出來，Ming 碰到要重審的句子會中斷。
 4. **下載與授權**：第一次執行可能自動下載兩個模型：對齊用的 MMS_FA，以及聽寫用的 faster-whisper `large-v3`（約 3GB）。`vc_swap.py` 與 `asr_pick.py` 載入 `large-v3` 時沒指定上游安裝步驟用的 `C:/AI/Voice/models/whisper`，所以預設快取沒有時會再抓一份（依上游程式，未實跑）。先告訴使用者這兩項，同意後才跑。MMS_FA 是 CC-BY-NC 4.0，營利作品不能用（見 [licenses-and-limits.md](licenses-and-limits.md)）。參考音要是自己有權利的聲音。
 
-**怎麼做**：在 `out/h3/<鏡>/` 寫一份 `job.json`，路徑都相對於它：`src`（`clip.mp4`）、`line`（來源實際念的整句，念錯的字照正確字寫）、`ref`（`../../voice/ref_<角色>.wav`）、`ref_text`（該角色 `film.json` 的 `voice_sample`；範本的參考音旁邊沒有 `voice_profile.json`，省略會報錯）、`swaps`（`[{"at": "定位片段", "char": "要換的字"}]`）、`out`（`clip_fixed.mp4`），其他欄位看檔頭說明。再用 Voice 環境執行，以下依上游程式，未實跑：
+**怎麼做**：在 `out/h3/<鏡>/` 寫一份 `job.json`，路徑都相對於它：`src`（`clip.mp4`）、`line`（來源實際念的整句，念錯的字照正確字寫）、`ref`（`../../voice/ref_<角色>.wav`）、`ref_text`（該角色 `film.json` 的 `voice_sample`；範本的參考音旁邊沒有 `voice_profile.json`，省略會報錯）、`swaps`（`[{"at": "定位片段", "char": "要換的字"}]`）、`out`（`clip_fixed.mp4`），其他欄位看檔頭說明。再切到 `out\h3\<鏡>\` 裡，用 Voice 環境執行，以下依上游程式，未實跑：
 
 ```bat
 C:\AI\Voice\venv\Scripts\python.exe C:\AI\tools\vc_swap.py job.json
@@ -164,7 +164,7 @@ C:\AI\Voice\venv\Scripts\python.exe C:\AI\tools\vc_swap.py job.json
 2. 成品下載成同資料夾的 `clip_omni.mp4`，用 `ffprobe` 比對新舊長度。比原鏡短就不接回：`edl` 用實際長度裁切，後面的動作或句尾會不見。
 3. 解析度不用轉：`cut` 會把每一鏡統一縮放成 1920×1080、24fps。Omni 輸出 720p、H3 原鏡是 1344×768，比例略有差，接回後要和前後鏡抽格比對有沒有黑邊或構圖跑掉。
 4. 接到片子裡，一律保留原鏡的音軌（`h3` 會從 `clip.mp4` 重新收台詞）並裁成原鏡長度：先把 `clip.mp4` 改名 `clip_orig.mp4`，再跑 `ffmpeg -i clip_omni.mp4 -i clip_orig.mp4 -map 0:v:0 -map 1:a:0 -t <原鏡秒數> -c:v libx264 -crf 12 -c:a copy clip.mp4`。
-5. 重組成片：本機 runtime 跑 `h3`（不會重拍）、`edl`、`cut`、`review`；全雲端用 `colab film pipeline/<片名> h3 edl cut review --yes`，大小不同的 `clip.mp4` 會重新上傳、蓋掉雲端那份。
+5. 重組成片：本機 runtime 跑 `h3`（不會重拍）、`edl`、`cut`、`review`；全雲端用 `colab film pipeline/<片名> h3 edl cut review --yes`，大小不同的 `clip.mp4` 會重新上傳、蓋掉雲端那份。機器已被收回時要先 `colab start --yes`，會再付開機費，`out/` 也會整包重傳（見 [colab-cloud.md](colab-cloud.md)），先告訴使用者。
 
 **限制（上游 2026-11-07～08 實測）**：橫式片能修乾淨，直式上傳 5 次全被擋（沒給原因、沒扣點）；整個畫面會重畫，臉相似度約 0.85–0.93，有台詞的鏡要再查嘴型；不能給角色參考音。修完照常跑抽格與自審，`TOOL_EVALUATION.md` 實際用到的那一列寫明哪幾鏡用了它與實際花費，片尾工具名單也要列上。
 
