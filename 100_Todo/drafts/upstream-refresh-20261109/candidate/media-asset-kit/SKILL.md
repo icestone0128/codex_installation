@@ -4,7 +4,7 @@ description: "觸發：找音效、分離人聲伴奏、AI 唱詞歌、MiniMax H
 metadata:
   short-description: "CC0 音效、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
   version: "0.4.2"
-  last-updated: "2026-11-09"
+  last-updated: "2026-11-10"
 ---
 
 # 影音素材工具箱

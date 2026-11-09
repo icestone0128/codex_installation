@@ -90,7 +90,11 @@ BATTLE_STAGES = {"songtext", "yue", "songs", "dj", "audio", "chars", "scenes", "
 BATTLE_IMAGE_STAGES = {"chars", "scenes", "frames"}
 # Upstream's segments: each ends at a human review, so one film call may not cross from one group into the next.
 BATTLE_GATE_GROUPS = ({"songtext", "yue"}, {"songs", "dj", "audio"}, BATTLE_IMAGE_STAGES, {"specs", "h3"}, {"cut", "review", "srt"})
+# These may follow a leading audio stage: that audio only re-mixes, so it does not take the film past a human review.
+BATTLE_AFTER_AUDIO = ({"specs", "h3"}, {"cut", "review", "srt"})
 BATTLE_FILM_COST = "饒舌對決（上游 49 鏡整場估 1.5–2 小時、15–18 單元；分段時依這次的 stage 與鏡數估）"
+# Stage names of upstream make_film.py. It drops unknown names and, when none is left, runs every stage.
+FILM_STAGES = {"chars", "masters", "frames", "voices", "h3", "amb", "edl", "music", "ending", "cut", "review"}
 SECRET_ENV_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|BEARER|COOKIE", re.IGNORECASE)
 
 
@@ -667,43 +671,6 @@ def colab_subcommand(rest: list[str]) -> tuple[int | None, str | None]:
     return None, None
 
 
-def battle_film_error(fd: Path, stages: list[str]) -> str | None:
-    """STOP reason for `colab film` on a rap battle folder, or None. The flow itself is in the rap-battle skill."""
-    if not stages:
-        return "饒舌對決資料夾要明列 stage，不給 stage 會從 songs 一路跑到 srt、中間沒有人工關卡"
-    unknown = sorted(set(stages) - BATTLE_STAGES)
-    if unknown:
-        return f"不認得的饒舌對決 stage：{' '.join(unknown)}"
-    if sum(1 for group in BATTLE_GATE_GROUPS if group & set(stages)) > 1:
-        return "饒舌對決一次只跑一段，不跨人工關卡：yue、songs dj audio、chars scenes frames、specs h3、cut review srt 分開跑"
-    try:
-        config = json.loads((fd / "battle.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError) as err:
-        return f"battle.json 讀不出來：{err}"
-    if not isinstance(config, dict):
-        return "battle.json 的內容要是物件"
-    if config.get("image_backend", "qwen") == "img25" and BATTLE_IMAGE_STAGES & set(stages):
-        # img25 needs OPENAI_API_KEY on the VM, which colab_env never forwards
-        return "battle.json 的 image_backend 是 img25：金鑰不帶到雲端機器，Colab 上請改成 qwen，或在本機 runtime 畫圖"
-    return None
-
-
-def film_is_battle(repo: Path, args: list[str]) -> bool:
-    """True when the first positional argument of `film` is a folder with battle.json."""
-    i = 0
-    while i < len(args):
-        tok = args[i]
-        if tok == "--env":
-            i += 2
-            continue
-        if tok.startswith("-"):
-            i += 1
-            continue
-        fd = Path(tok).expanduser()
-        return ((fd if fd.is_absolute() else repo / fd) / "battle.json").exists()
-    return False
-
-
 def parse_hybrid_machines(args: list[str]) -> tuple[list[str], int, str | None]:
     """Remove --machines N from the arguments after `hybrid`; returns (arguments, machines, STOP reason)."""
     kept, machines, i = [], 1, 0
@@ -756,7 +723,7 @@ def spec_assets(spec: dict) -> list[str]:
     return found
 
 
-def spec_error(path: Path, shown: str) -> str | None:
+def spec_error(path: Path, shown: str, relay_ok: bool = False) -> str | None:
     """Why this spec would only fail after a VM has already booted, or None."""
     try:
         spec = json.loads(path.read_text(encoding="utf-8"))
@@ -768,6 +735,8 @@ def spec_error(path: Path, shown: str) -> str | None:
     if audio.get("voice_refs"):
         return f"{shown} 用了多人 voice_refs：上游 batch 不打包這個欄位，雲端開機後才會失敗；這一鏡改在本機 runtime 拍"
     for value in spec_assets(spec):
+        if relay_ok and value == spec.get("first_clip"):
+            continue  # hybrid renders relay shots last and locally, after the shot that makes this file
         asset = Path(value)
         if not (asset if asset.is_absolute() else path.parent / asset).exists():
             return f"{shown} 裡的素材找不到：{value}（相對路徑以 spec 的資料夾為準；全雲端同步回來的 /content/… 要先改成本機路徑）"
@@ -824,7 +793,7 @@ def hybrid_preflight_error(repo: Path, args: list[str]) -> str | None:
         if not (folder / "spec.json").is_file():
             return (f"{tok} 裡沒有 spec.json。路徑以副本根為準（例如 pipeline/<片名>/out/h3/S01），而且 hybrid 只吃已經有 spec 的鏡頭："
                     "手寫 spec 或重拍；一般範本第一次拍時 spec 在 h3 階段才產生")
-        why = spec_error(folder / "spec.json", f"{tok}/spec.json")
+        why = spec_error(folder / "spec.json", f"{tok}/spec.json", relay_ok=True)
         if why:
             return why
         if (folder / "clip.mp4").exists():
@@ -835,6 +804,55 @@ def hybrid_preflight_error(repo: Path, args: list[str]) -> str | None:
     return comfy_error()
 
 
+def battle_film_error(fd: Path, stages: list[str], env_names: set[str] | frozenset[str] = frozenset()) -> str | None:
+    """STOP reason for `colab film` on a rap battle folder, or None. The flow itself is in the rap-battle skill."""
+    if not stages:
+        return "饒舌對決資料夾要明列 stage，不給 stage 會從 songs 一路跑到 srt、中間沒有人工關卡"
+    unknown = sorted(set(stages) - BATTLE_STAGES)
+    if unknown:
+        return f"不認得的饒舌對決 stage：{' '.join(unknown)}"
+    gated = set(stages)
+    after_audio = gated - {"audio"}
+    if stages[0] == "audio" and any(after_audio and after_audio <= group for group in BATTLE_AFTER_AUDIO):
+        gated = after_audio
+    if sum(1 for group in BATTLE_GATE_GROUPS if group & gated) > 1:
+        return "饒舌對決一次只跑一段，不跨人工關卡：yue、songs dj audio、chars scenes frames、audio specs h3、audio cut review srt 分開跑"
+    try:
+        config = json.loads((fd / "battle.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        return f"battle.json 讀不出來：{err}"
+    if not isinstance(config, dict):
+        return "battle.json 的內容要是物件"
+    if config.get("image_backend", "qwen") == "img25" and BATTLE_IMAGE_STAGES & set(stages):
+        # img25 needs OPENAI_API_KEY on the VM, which colab_env never forwards
+        return "battle.json 的 image_backend 是 img25：金鑰不帶到雲端機器，Colab 上請改成 qwen，或在本機 runtime 畫圖"
+    rappers = config.get("rappers")
+    songs_here = isinstance(rappers, dict) and any(
+        isinstance(r, dict) and isinstance(r.get("song"), str) and (fd / r["song"]).is_file() for r in rappers.values())
+    if songs_here and {"specs", "cut"} & set(stages) and stages[0] != "audio":
+        # film re-uploads song/ and zip extraction stamps it "now", so upstream's need_fresh_audio would stop the run
+        return "specs、cut 前面要帶 audio（例如 audio specs h3、audio cut review srt）：每次 film 都重傳 song/，解壓後檔案時間變新，上游會以為換過歌而中止"
+    if "audio" in stages and "DJ_TTS" not in env_names and any((fd / "out" / "voice" / "bv").glob("dj_*.wav")):
+        return "這支片有 BreezyVoice 的 DJ 口白（out/voice/bv）：audio 要帶 --env DJ_TTS=breezyvoice，否則會去讀 out/voice/ming；確定要用 Ming 就帶 --env DJ_TTS=ming"
+    return None
+
+
+def film_is_battle(repo: Path, args: list[str]) -> bool:
+    """True when the first positional argument of `film` is a folder with battle.json."""
+    i = 0
+    while i < len(args):
+        tok = args[i]
+        if tok == "--env":
+            i += 2
+            continue
+        if tok.startswith("-"):
+            i += 1
+            continue
+        fd = Path(tok).expanduser()
+        return ((fd if fd.is_absolute() else repo / fd) / "battle.json").exists()
+    return False
+
+
 def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
     """STOP reason for `colab film` on a film whose lines came from voice-reply, or None.
 
@@ -842,7 +860,7 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
     when no stage is given) would speak the lines again with BreezyVoice and overwrite out/voice_picks.json, so it is
     refused; the stages that read the lines need a check.json whose ok is true and whose hashes still match.
     """
-    pos, i, args = [], 0, rest[idx + 1:]
+    pos, i, args, env_names = [], 0, rest[idx + 1:], set()
     while i < len(args):
         tok = args[i]
         if tok == "--":
@@ -854,6 +872,7 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
                 return "--env 需要完整的 KEY=VALUE 參數"
             if SECRET_ENV_NAME.search(kv.split("=", 1)[0]):
                 return f"--env 不帶金鑰類變數到雲端機器：{kv.split('=', 1)[0]}"
+            env_names.add(kv.split("=", 1)[0])
             i += 2 if tok == "--env" else 1
             continue
         if tok in ("-h", "--help"):
@@ -876,7 +895,11 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
     if not fd.is_dir():
         return f"找不到片資料夾 {pos[0]}（路徑以副本根為準，例如 pipeline/<片名>）"
     if (fd / "battle.json").exists():
-        return battle_film_error(fd, pos[1:])
+        return battle_film_error(fd, pos[1:], env_names)
+    unknown = sorted(set(pos[1:]) - FILM_STAGES)
+    if unknown:
+        return (f"不認得的 stage：{' '.join(unknown)}（上游遇到全部不認得時會整條跑完，連 voices 一起）。"
+                f"可用的有 {' '.join(sorted(FILM_STAGES))}")
     vr = fd / "out" / "voice" / "vr"
     if not (vr / "manifest.json").is_file():
         return None

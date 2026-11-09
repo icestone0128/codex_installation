@@ -129,24 +129,48 @@ class TimingAndGuardTests(unittest.TestCase):
             directory = Path(temporary)
             (directory / "battle.json").write_text("{}", encoding="utf-8")
             guard = local_film_setup.film_voice_guard
-            for stages in (["songs", "dj", "audio"], ["chars", "scenes", "frames"], ["cut", "review", "srt"]):
+            for stages in (["songs", "dj", "audio"], ["chars", "scenes", "frames"], ["cut", "review", "srt"],
+                           ["audio", "specs", "h3"], ["audio", "cut", "review", "srt"]):
                 with self.subTest(stages=stages):
                     self.assertIsNone(guard(directory, ["film", str(directory), *stages], 0))
-            for stages in (["audio", "chars"], ["h3", "cut"], ["yue", "songs"]):
+            for stages in (["audio", "chars"], ["h3", "cut"], ["yue", "songs"], ["audio", "specs", "h3", "cut"],
+                           ["specs", "audio"], ["specs", "h3", "audio"]):
                 with self.subTest(stages=stages):
                     self.assertIn("一次只跑一段", guard(directory, ["film", str(directory), *stages], 0))
+
+    def test_battle_specs_and_cut_need_a_leading_audio_when_songs_are_local(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "battle.json").write_text(json.dumps({"rappers": {"A": {"song": "song/A_v2.mp3"}}}), encoding="utf-8")
+            (directory / "song").mkdir()
+            (directory / "song" / "A_v2.mp3").write_bytes(b"x")
+            guard = local_film_setup.film_voice_guard
+            for stages in (["specs", "h3"], ["cut", "review", "srt"], ["specs"]):
+                with self.subTest(stages=stages):
+                    self.assertIn("前面要帶 audio", guard(directory, ["film", str(directory), *stages], 0))
+            for stages in (["audio", "specs", "h3"], ["audio", "cut", "review", "srt"], ["h3"], ["review", "srt"]):
+                with self.subTest(stages=stages):
+                    self.assertIsNone(guard(directory, ["film", str(directory), *stages], 0))
+
+    def test_battle_audio_must_name_dj_tts_when_breezyvoice_lines_exist(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "battle.json").write_text("{}", encoding="utf-8")
+            guard = local_film_setup.film_voice_guard
+            self.assertIsNone(guard(directory, ["film", str(directory), "audio"], 0))
+            (directory / "out" / "voice" / "bv").mkdir(parents=True)
+            (directory / "out" / "voice" / "bv" / "dj_open.wav").write_bytes(b"x")
+            self.assertIn("DJ_TTS", guard(directory, ["film", str(directory), "audio"], 0))
+            self.assertIn("DJ_TTS", guard(directory, ["film", str(directory), "audio", "specs", "h3"], 0))
+            self.assertIsNone(guard(directory, ["film", "--env", "DJ_TTS=breezyvoice", str(directory), "audio"], 0))
+            self.assertIsNone(guard(directory, ["film", "--env=DJ_TTS=ming", str(directory), "audio"], 0))
+            self.assertIsNone(guard(directory, ["film", str(directory), "dj"], 0))
 
     def test_battle_json_must_be_an_object(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             (directory / "battle.json").write_text("[]", encoding="utf-8")
             self.assertIn("物件", local_film_setup.film_voice_guard(directory, ["film", str(directory), "h3"], 0))
-
-    def test_second_machine_needs_a_verified_local_runtime(self):
-        check = local_film_setup.hybrid_machines_error
-        self.assertIsNone(check({}, 1))
-        self.assertIsNone(check({"runtime_installed": True}, 2))
-        self.assertIn("record-runtime", check({}, 2))
 
     def test_battle_img25_is_refused_only_for_image_stages(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -171,6 +195,21 @@ class TimingAndGuardTests(unittest.TestCase):
             (directory / "pipeline" / "battle.json").write_text("{}", encoding="utf-8")
             self.assertTrue(local_film_setup.film_is_battle(directory, ["--env", "ONLY=A", "pipeline", "h3"]))
             self.assertFalse(local_film_setup.film_is_battle(directory, ["other", "h3"]))
+
+    def test_unknown_stage_cannot_fall_through_to_a_full_run(self):
+        guard = local_film_setup.film_voice_guard
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            self.assertIn("voice", guard(directory, ["film", str(directory), "voice"], 0))
+            self.assertIn("Voices", guard(directory, ["film", str(directory), "h3", "Voices"], 0))
+            self.assertIsNone(guard(directory, ["film", str(directory), "h3", "edl", "cut", "review"], 0))
+            self.assertIsNone(guard(directory, ["film", str(directory)], 0))
+
+    def test_second_machine_needs_a_verified_local_runtime(self):
+        check = local_film_setup.hybrid_machines_error
+        self.assertIsNone(check({}, 1))
+        self.assertIsNone(check({"runtime_installed": True}, 2))
+        self.assertIn("record-runtime", check({}, 2))
 
     def _shot(self, repo, spec):
         shot = repo / "pipeline/f/out/h3/S01"
@@ -220,6 +259,11 @@ class TimingAndGuardTests(unittest.TestCase):
             shot = self._shot(repo, {})
             self.assertIn("--name", check(repo, ["--name", rel]))
             self.assertIn("鏡頭資料夾", check(repo, []))
+            (shot / "spec.json").write_text(json.dumps({"first_clip": "later.mp4"}), encoding="utf-8")
+            with patch.object(local_film_setup.urllib.request, "urlopen"):
+                self.assertIsNone(check(repo, [rel]))
+            self.assertIn("later.mp4", local_film_setup.batch_preflight_error(repo, [rel + "/spec.json"]))
+            (shot / "spec.json").write_text("{}", encoding="utf-8")
             self.assertIn("spec.json", check(repo, ["out/h3/S01"]))
             with patch.object(local_film_setup.urllib.request, "urlopen", side_effect=OSError("refused")):
                 self.assertIn("ComfyUI", check(repo, [rel]))

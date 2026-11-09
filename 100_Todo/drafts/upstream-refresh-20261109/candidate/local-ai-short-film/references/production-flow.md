@@ -147,7 +147,7 @@ C:\AI\Voice\venv\Scripts\python.exe C:\AI\tools\vc_swap.py job.json
 
 **判讀**：看 `clip_fixed_vcswap/report.json`，拉長倍率超出 0.7–1.4 就改 `tts` 寫法重跑；接縫一定要人聽。要移調 5 半音以上，或換完的字和下一個字中間斷掉時，上游改成 Ming 用同一個參考音把短句整句重念、多抽幾支再挑。
 
-**接回成片**：人聽過接縫後，把 `clip.mp4` 改名留底，`clip_fixed.mp4` 改名成 `clip.mp4`，再跑 `h3`（會重新收這句台詞）、`edl`、`cut`、`review`。固定音軌的句子則是 `src` 放那句的 wav、`out` 放新的 wav，人聽過後換掉 `voice_picks.json` 指的音檔，再跑 `edl`、`cut`、`review`。
+**接回成片**：人聽過接縫後，把 `clip.mp4` 改名留底，`clip_fixed.mp4` 改名成 `clip.mp4`，先開 ComfyUI，再跑 `h3`（不會重拍，會重新收這句台詞）、`edl`、`cut`、`review`。固定音軌的句子則是 `src` 放那句的 wav、`out` 放新的 wav，人聽過後換掉 `voice_picks.json` 指的音檔，再跑 `edl`、`cut`、`review`。
 
 ### 選用：最後手段修壞鏡（Gemini Omni 1.2 Flash，上游 2026-11-07～08）
 
@@ -164,7 +164,7 @@ C:\AI\Voice\venv\Scripts\python.exe C:\AI\tools\vc_swap.py job.json
 2. 成品下載成同資料夾的 `clip_omni.mp4`，用 `ffprobe` 比對新舊長度。比原鏡短就不接回：`edl` 用實際長度裁切，後面的動作或句尾會不見。
 3. 解析度不用轉：`cut` 會把每一鏡統一縮放成 1920×1080、24fps。Omni 輸出 720p、H3 原鏡是 1344×768，比例略有差，接回後要和前後鏡抽格比對有沒有黑邊或構圖跑掉。
 4. 接到片子裡，一律保留原鏡的音軌（`h3` 會從 `clip.mp4` 重新收台詞）並裁成原鏡長度：先把 `clip.mp4` 改名 `clip_orig.mp4`，再跑 `ffmpeg -i clip_omni.mp4 -i clip_orig.mp4 -map 0:v:0 -map 1:a:0 -t <原鏡秒數> -c:v libx264 -crf 12 -c:a copy clip.mp4`。
-5. 重組成片：本機 runtime 跑 `h3`（不會重拍）、`edl`、`cut`、`review`；全雲端用 `colab film pipeline/<片名> h3 edl cut review --yes`，大小不同的 `clip.mp4` 會重新上傳、蓋掉雲端那份。機器已被收回時要先 `colab start --yes`，會再付開機費，`out/` 也會整包重傳（見 [colab-cloud.md](colab-cloud.md)），先告訴使用者。
+5. 重組成片：本機 runtime 先開 ComfyUI，再跑 `h3`（不會重拍）、`edl`、`cut`、`review`；全雲端用 `colab film pipeline/<片名> h3 edl cut review --yes`，大小不同的 `clip.mp4` 會重新上傳、蓋掉雲端那份。機器已被收回時要先 `colab start --yes`，會再付開機費，`out/` 也會整包重傳（見 [colab-cloud.md](colab-cloud.md)），先告訴使用者。
 
 **限制（上游 2026-11-07～08 實測）**：橫式片能修乾淨，直式上傳 5 次全被擋（沒給原因、沒扣點）；整個畫面會重畫，臉相似度約 0.85–0.93，有台詞的鏡要再查嘴型；不能給角色參考音。修完照常跑抽格與自審，`TOOL_EVALUATION.md` 實際用到的那一列寫明哪幾鏡用了它與實際花費，片尾工具名單也要列上。
 

@@ -3,8 +3,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.11.0"
-  last-updated: "2026-11-09"
+  version: "0.12.0"
+  last-updated: "2026-11-10"
 ---
 
 # AI 短片工作流（本機或 Google Colab）

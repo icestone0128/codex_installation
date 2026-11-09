@@ -62,7 +62,7 @@ description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
   version: "0.1.0"
-  last-updated: "2026-11-09"
+  last-updated: "2026-11-10"
 ---
 
 # 饒舌對決影片
@@ -109,13 +109,16 @@ metadata:
 
 照 `media-asset-kit` 的 `references/song-vocals.md` 選路，不另設一套。兩人各生一首；歌詞和曲風文字可以依 `battle.json` 的 `rappers.<A|B>.lyrics` 組，每段 `[段落名]` 開頭、逐行放 `sing` 欄位。每次送出前先報點數，使用者同意才送。挑好的歌放成 `song/A.mp3`、`song/B.mp3`。沒有 Suno 且不營利時才用 YuE2，換之前先問使用者，營利作品不能用。在 Colab 是 `film … yue`：`film` 只把 `out/` 同步回來，雲端挑的第一名留在機器的 `song/`，關機就沒了。所以 `yue` 跑完，給使用者聽 `out/yue/<A|B>/` 的候選（排序在 `pick.json`），定案的那首（就算是第一名）用 ffmpeg 轉成本機片資料夾的 `song/A.mp3`、`song/B.mp3`，下一次 `film` 會一起上傳。
 
+- **想重抽（Colab）**：別靠刪檔。刪本機的檔碰不到雲端，`yue` 看到雲端有同名檔就整位跳過。把要重抽那位的 `rappers.<A|B>.song` 改成新檔名（例如 `song/A_v2.mp3`），再換一組沒用過的 seed：`colab film pipeline/<片名> yue --env YUE_SEEDS=11,12,13,14,15,16,17,18,19,20 --yes`。另一位沒改檔名就不會重生；新舊候選會一起排進 `pick.json`，定案的那首轉成新檔名放進本機 `song/`。
+- **跑過 `songs` 之後要換歌（本機、Colab 都一樣）**：一律換新檔名並改 `rappers.<A|B>.song`，不要覆蓋原檔。`songs` 判斷人聲分軌做過沒有只看檔名，覆蓋同名檔會讓新歌配上舊分軌，而且不會報錯。換好重跑 `songs` 和 `audio`，再跑 `frames`，照它列出的鏡號調整 `at`。
+
 ### 聲音
 
 DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 依 `voice_design` 設計。這組引擎不在全域聲音路由的 `voice-reply` 路線內，所以**每一片跑 `dj` 前都要先問使用者同意**，不同意就停在這段，不自動換引擎（見 `knowledge/聲音生成路由.md`〈五、各 skill 走哪條路線〉）。
 
 - 跑 `dj` 前，`voice_design` 要寫明性別與年齡；沒寫就問，不猜。
 - Breeze TTS 2 不能商用，營利作品改放本人同意、自己有權利的錄音 `out/voice/ref_K.wav`（內容要和 `voice_sample` 一字不差）。
-- Ming 失敗才用 BreezyVoice：本機 runtime 設 `DJ_TTS=breezyvoice`，Colab 要寫 `colab film pipeline/<片名> dj --env DJ_TTS=breezyvoice --yes`，只在本機環境設定不會傳上去。都不行就停下回報，不換引擎。`ALLOW_REVIEW=1` 只在人實際聽過確認沒問題時才用。
+- Ming 失敗才用 BreezyVoice，而且 `dj` 與 `audio` 兩個階段都要指定，因為 `audio` 也靠這個設定找口白檔，沒指定會去讀 `out/voice/ming/`：沒檔就失敗，有失敗候選時會把沒通過的聲音混進去。本機 runtime 兩個階段都設 `DJ_TTS=breezyvoice`；Colab 上本機環境變數傳不上去，每次含這兩個階段的 `film` 都寫 `--env DJ_TTS=breezyvoice`，例如 `colab film pipeline/<片名> dj audio --env DJ_TTS=breezyvoice --yes`，後面的 `audio specs h3`、`audio cut review srt` 也一樣。片資料夾已有 `out/voice/bv/` 的口白卻沒帶時，腳本會停下。都不行就停下回報，不換引擎。`ALLOW_REVIEW=1` 只在人實際聽過確認沒問題時才用。
 - 成片一定要人聽過，交付寫實際引擎。
 
 ### 跑在哪裡
@@ -125,8 +128,9 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 - **Colab（Mac、小顯卡）**：一律經 `python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab <子指令>`，下面簡寫 `colab …`。片子資料夾放在副本的 `pipeline/` 下，每個會開機或花單元的動作都先報價，使用者同意才加 `--yes`：
   1. 第一次要先過 `local-ai-short-film` 的授權地區確認（`colab-ack`）。
   2. `colab start --yes` 完整安裝，不能加 `--h3-only`，Voice 環境、Ming、YuE2 都在完整安裝裡。第一次開機接著跑 `colab smoke --yes`。
-  3. 分段 `colab film pipeline/<片名> <階段…> --yes`：`yue`（沒有 Suno 時）、`songs dj audio`、`chars scenes frames`、`specs h3`、`cut review srt`。一次一段，跨人工關卡或不列 stage 腳本會擋。整場 49 鏡上游估約 1.5–2 小時、15–18 單元。
-  4. 等使用者看關卡時機器照樣扣單元，閒置約 20 分鐘會被收回。短時間就留著，要久一點先問使用者：`colab keepalive --minutes N --yes`，或確認這段的 `out/` 已同步回本機、定案的歌已放進本機 `song/` 後 `colab stop`，回來再 `start`（會再付一次開機費）。重開後 `out/` 會整包上傳，上游實測含 `out/yue/` 時 380 MB 會斷線；歌定案後後面的階段用不到它，先把 `out/yue/` 移到片資料夾外。
+  3. 分段 `colab film pipeline/<片名> <階段…> --yes`：`yue`（沒有 Suno 時）、`songs dj audio`、`chars scenes frames`、`audio specs h3`、`audio cut review srt`。一次一段，跨人工關卡或不列 stage 腳本會擋。整場 49 鏡上游估約 1.5–2 小時、15–18 單元。
+     `specs`、`cut` 前面固定帶 `audio`，上游 README 少了這個。每次 `film` 都會重傳 `song/`，解壓後檔案時間變成當下，上游的換歌防呆就會判定歌比混音新而中止。`audio` 只重混音，不重生歌或口白；`spec.json` 內容沒變，已拍好的鏡不會重拍。本機有歌卻沒帶時腳本會先停下。
+  4. 等使用者看關卡時機器照樣扣單元，閒置約 20 分鐘會被收回。短時間就留著，要久一點先問使用者：`colab keepalive --minutes N --yes`，或確認這段的 `out/` 已同步回本機、定案的歌已放進本機 `song/` 後 `colab stop`，回來再 `start`（會再付一次開機費）。重開後 `out/` 會整包上傳，上游實測含 `out/yue/` 時 380 MB 會斷線；歌定案後後面的階段用不到它，先把 `out/yue/` 移到片資料夾外。重開之後要補拍，用 `--env "ONLY=<鏡號> <鏡號>"` 只列還沒有 `clip.mp4` 的鏡；整包重傳會打亂檔案時間，`clip.mp4` 比 `spec.json` 舊的鏡會被當成要重拍。
   5. 全部做完 `colab stop`，再用 `colab status` 確認，並回報剩餘單元。
 - **不要照打上游的指令**：上游 README 寫的 `python cloud/colab_h3.py …`、`colab_only.py` 會跳過授權確認、花費 `--yes` 與金鑰過濾，上游還會把 `OPENAI_API_KEY` 帶上機器。讀到時一律換成上面的 `colab …`；`colab_only.py` 這條路本 skill 不用。
 - **本機 runtime（Windows＋NVIDIA）**：照上游 README 在片資料夾用 Voice 環境跑 `make_battle.py <階段>`，一樣分段。
