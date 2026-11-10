@@ -33,8 +33,10 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 for _stream in (sys.stdout, sys.stderr):
@@ -89,6 +91,8 @@ DEFAULT_COMFY_HOST = "http://127.0.0.1:8188"
 # Rap battle folders (battle.json): colab_h3.py film runs make_battle.py. A bare film would run songs through srt.
 BATTLE_STAGES = {"songtext", "yue", "songs", "dj", "audio", "chars", "scenes", "frames", "specs", "h3", "cut", "review", "srt"}
 BATTLE_IMAGE_STAGES = {"chars", "scenes", "frames"}
+# make_battle.py runs the stages in the order given, so `audio h3 specs` would shoot before the new specs are written.
+BATTLE_ORDER = ["songtext", "yue", "songs", "dj", "audio", "chars", "scenes", "frames", "specs", "h3", "cut", "review", "srt"]
 # Upstream's segments: each ends at a human review, so one film call may not cross from one group into the next.
 BATTLE_GATE_GROUPS = ({"songtext", "yue"}, {"songs", "dj", "audio"}, BATTLE_IMAGE_STAGES, {"specs", "h3"}, {"cut", "review", "srt"})
 # These may follow a leading audio stage: that audio only re-mixes, so it does not take the film past a human review.
@@ -98,11 +102,17 @@ BATTLE_FILM_COST = "饒舌對決（上游 49 鏡整場估 1.5–2 小時、15–
 FILM_EXIT_LINE = re.compile(r"FILM_EXIT (\d+)")
 # make_battle.py reports shots that were not made on these lines, and still exits 0.
 FILM_SHOT_FAILURE = re.compile(r"^(失敗：|沒做出來：)")
-# Printed when upstream stops watching at the first Traceback in the log; the run on the VM may well continue.
-FILM_POLL_ABORT = "VM 上失敗了"
+# Printed when upstream stops watching (a Traceback in the log, or its 2-hour limit) without bringing out/ back;
+# the run on the VM may well continue.
+FILM_POLL_GAVE_UP = ("VM 上失敗了", "等太久")
 # Upstream's VM commands use the folder path unquoted, so a space or shell character breaks them or hits another folder.
 SAFE_FILM_PATH = re.compile(r"[\w./-]+")
 FILM_LOG_MARK = "FILM_LOG_BEGIN"
+SYNC_MARK = "FILM_OUT_ZIP "
+# Upstream prints the first line just before it uploads (from then on the VM may hold newer out/ files than this
+# computer); the second means the upload failed, so nothing on the VM changed.
+FILM_UPLOAD_LINE = "[film] 上傳 "
+FILM_UPLOAD_FAILED = "上傳失敗："
 FORGOT_MARK = "FORGOT "
 # Stage names of upstream make_film.py. It drops unknown names and, when none is left, runs every stage.
 FILM_STAGES = {"chars", "masters", "frames", "voices", "h3", "amb", "edl", "music", "ending", "cut", "review"}
@@ -850,6 +860,8 @@ def battle_film_error(fd: Path, stages: list[str], env: dict[str, str] | None = 
         gated = after_audio
     if sum(1 for group in BATTLE_GATE_GROUPS if group & gated) > 1:
         return "饒舌對決一次只跑一段，不跨人工關卡：yue、songs dj audio、chars scenes frames、audio specs h3、audio cut review srt 分開跑"
+    if stages != sorted(stages, key=BATTLE_ORDER.index):
+        return f"stage 要照上游的順序寫（{' '.join(BATTLE_ORDER)}）：上游照給的順序執行，例如 h3 寫在 specs 前面會先拍再寫新的 spec"
     try:
         config = json.loads((fd / "battle.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as err:
@@ -865,12 +877,16 @@ def battle_film_error(fd: Path, stages: list[str], env: dict[str, str] | None = 
     if songs_here and {"specs", "cut"} & set(stages) and stages[0] != "audio":
         # film re-uploads song/ and zip extraction stamps it "now", so upstream's need_fresh_audio would stop the run
         return "specs、cut 前面要帶 audio（例如 audio specs h3、audio cut review srt）：每次 film 都重傳 song/，解壓後檔案時間變新，上游會以為換過歌而中止"
+    allow_review = env.get("ALLOW_REVIEW", os.environ.get("ALLOW_REVIEW")) == "1"
+    if "dj" in stages and allow_review:
+        return ("dj 不能和 ALLOW_REVIEW=1 一起跑（本機環境變數有設也算，上游會自動帶上去）：上游放行時，這次新念壞的句子不會停下，"
+                "會直接混進 audio。先單獨跑 dj、不帶 ALLOW_REVIEW，人聽過沒通過的句子，再跑帶 --env ALLOW_REVIEW=1 的 audio")
     if "audio" in stages:
         if "DJ_TTS" not in env and any((fd / "out" / "voice" / "bv").glob("dj_*.wav")):
             return "這支片有 BreezyVoice 的 DJ 口白（out/voice/bv）：audio 要帶 --env DJ_TTS=breezyvoice，否則會去讀 out/voice/ming；確定要用 Ming 就帶 --env DJ_TTS=ming"
         # upstream writes the best failed take, stops once, and then skips that line on every later run
         unreviewed = battle_unreviewed_lines(fd, env.get("DJ_TTS", "ming"))
-        if unreviewed and env.get("ALLOW_REVIEW", os.environ.get("ALLOW_REVIEW")) != "1":
+        if unreviewed and not allow_review:
             return (f"這幾句 DJ 口白沒通過聽寫：{' '.join(unreviewed)}。改 battle.json 的 dj.tts 後用 colab forget 清掉一起重念，"
                     "或人實際聽過確認沒問題再帶 --env ALLOW_REVIEW=1")
     return None
@@ -925,10 +941,23 @@ def colab_exec(cli: str, session: str, code: str, marker: str, tries: int = 3) -
     return None
 
 
-def fetch_film_log(cli: str, session: str) -> str | None:
+def read_film_log(cli: str, session: str) -> tuple[str, str | None]:
+    """(state, log): state is "ok", "none" (the machine has no film.log), "gone" (no machine) or "unreachable"."""
     code = ("import os\np = '/content/film.log'\n"
-            f"print({FILM_LOG_MARK!r})\nprint(open(p, errors='replace').read() if os.path.exists(p) else '')\n")
-    return colab_exec(cli, session, code, FILM_LOG_MARK) or None
+            f"print({FILM_LOG_MARK!r} + ('|' if os.path.exists(p) else '-'))\n"
+            "print(open(p, errors='replace').read() if os.path.exists(p) else '')\n")
+    answer = colab_exec(cli, session, code, FILM_LOG_MARK)
+    if answer is None:
+        return "unreachable", None
+    if not answer:
+        return "gone", None
+    if answer[0] != "|":
+        return "none", None
+    return "ok", answer[1:].lstrip("\n")
+
+
+def fetch_film_log(cli: str, session: str) -> str | None:
+    return read_film_log(cli, session)[1]
 
 
 def echo(text: str) -> None:
@@ -938,61 +967,101 @@ def echo(text: str) -> None:
     sys.stdout.flush()
 
 
+def film_pending_file(home: Path, repo: Path, fd: Path) -> Path:
+    """Exists while a film's out/ may be newer on the VM than here: from upstream's upload until out/ is back."""
+    rel = fd.resolve().relative_to(repo.resolve()).as_posix()
+    return home / "film-pending" / (rel.replace("/", "__") + ".json")
+
+
+def film_pending_error(home: Path, repo: Path, fd: Path) -> str | None:
+    """STOP reason for a new `film` while the last one's out/ has not come back, or None."""
+    pending = film_pending_file(home, repo, fd)
+    if not pending.is_file():
+        return None
+    rel = fd.resolve().relative_to(repo.resolve()).as_posix()
+    return (f"上一次 film 還沒確認把 out/ 拿回本機（{pending.read_text(encoding='utf-8').strip()}）。重跑會用本機的舊檔蓋掉雲端剛做好的新檔，"
+            f"雲端若還在跑也會兩支一起跑。先執行 colab pull {rel}（換過 session 名稱就加 --name），它會等雲端跑完再拿回來，雲端沒東西時直接放行")
+
+
+def keep_awake() -> None:
+    """macOS: no idle sleep while this process waits; its polling is what keeps the Colab machine from being reclaimed."""
+    tool = shutil.which("caffeinate") if sys.platform == "darwin" else None
+    if tool:
+        subprocess.Popen([tool, "-i", "-w", str(os.getpid())], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def save_film_log(fd: Path | None, log: str | None) -> None:
     if log is not None and fd is not None and (fd / "out").is_dir():
         (fd / "out" / "film.log").write_text(log, encoding="utf-8")
         echo(f"[local-ai-short-film] 雲端完整輸出存在 {fd / 'out' / 'film.log'}\n")
 
 
-def wait_for_film_end(cli: str, session: str, minutes: int = 120) -> str | None:
-    """The VM's log once it holds the end marker; earlier only if the machine stops answering or time runs out."""
-    log = None
-    for _ in range(minutes):
-        log = fetch_film_log(cli, session)
-        if log is None or FILM_EXIT_LINE.search(log):
-            break
-        time.sleep(60)
-    return log
+def wait_for_film_end(cli: str, session: str, minutes: int = 120) -> tuple[str, str | None]:
+    """("ended" | "gone" | "none" | "timeout" | "unreachable", last log read).
+
+    Asking every minute also keeps the machine from being reclaimed as idle. A read that fails is tried again until
+    time runs out, so a passing network problem does not end the wait while the run is still going.
+    """
+    log, misses = None, 0
+    for attempt in range(minutes):
+        if attempt:
+            time.sleep(60)
+        state, current = read_film_log(cli, session)
+        if state in ("gone", "none"):
+            return state, log
+        if current is None:
+            misses += 1
+            if log is None and misses >= 5:
+                return "unreachable", None  # never got an answer: the colab command itself is failing
+            continue
+        log = current
+        if FILM_EXIT_LINE.search(log):
+            return "ended", log
+    return "timeout", log
 
 
-def report_abandoned_film(cli: str, session: str, fd: Path | None) -> int:
-    """Upstream gave up watching and did not bring out/ back. A second run now would overlap the one still going."""
-    echo("[local-ai-short-film] 上游看到錯誤訊息就不再等了，雲端可能還在跑；這支腳本繼續等它結束，最久 2 小時。\n")
-    log = wait_for_film_end(cli, session)
-    save_film_log(fd, log)
-    ended = FILM_EXIT_LINE.search(log or "")
-    state = f"雲端已結束（FILM_EXIT {ended.group(1)}）" if ended else "等不到雲端結束或連不上機器"
-    tail = "\n".join((log or "").splitlines()[-30:]) or "（抓不到雲端的 film.log）"
-    echo(f"STOP：{state}，out/ 沒有同步回本機。先別 colab stop，關機後雲端的檔就沒了。"
-         f"處理下面的原因後重跑同一段 film，做好的會跳過，結束時會同步回來：\n{tail}\n")
-    return 1
+def sync_film_out(cli: str, session: str, repo: Path, fd: Path) -> bool:
+    """Bring the VM's out/ back the way upstream's film does at its end (zip on the VM, download, unpack). Nothing is uploaded."""
+    root = "/content/repo/" + fd.resolve().relative_to(repo.resolve()).as_posix()
+    code = ("import os, shutil\n"
+            f"out = os.path.join({json.dumps(root)}, 'out')\nzipped = '/content/film_out.zip'\n"
+            "if os.path.exists(zipped):\n    os.remove(zipped)\n"
+            "if os.path.isdir(out):\n    shutil.make_archive(zipped[:-4], 'zip', out)\n"
+            f"print({SYNC_MARK!r} + ('OK' if os.path.isfile(zipped) else 'NONE'))\n")
+    if not (colab_exec(cli, session, code, SYNC_MARK) or "").startswith("OK"):
+        return False
+    with tempfile.TemporaryDirectory() as temporary:
+        local = Path(temporary) / "film_out.zip"
+        for attempt in range(3):
+            if attempt:
+                time.sleep(10)
+            try:
+                done = subprocess.run([cli, "download", "-s", session, "/content/film_out.zip", str(local)], capture_output=True,
+                                      text=True, encoding="utf-8", errors="replace", timeout=3600, env=colab_env())
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if "Downloaded" in done.stdout + done.stderr and local.is_file():
+                break
+        else:
+            return False
+        try:
+            with zipfile.ZipFile(local) as archive:
+                archive.extractall(fd / "out")
+        except (OSError, zipfile.BadZipFile):
+            return False
+    return True
 
 
-def run_film(cli: str, cmd: list[str], repo: Path, stdin, session: str, fd: Path | None) -> int:
-    """Run colab_h3.py film and report what really happened on the VM."""
-    proc = subprocess.Popen(cmd, cwd=str(repo), env=colab_env(), stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, encoding="utf-8", errors="replace", bufsize=1)
-    vm_exit, abandoned = None, False
-    for line in proc.stdout:
-        echo(line)
-        abandoned = abandoned or FILM_POLL_ABORT in line
-        found = FILM_EXIT_LINE.search(line)
-        if found:
-            vm_exit = int(found.group(1))
-    code = proc.wait()
-    if vm_exit is None:
-        if code != 0 and abandoned:
-            return report_abandoned_film(cli, session, fd)
-        return code  # stopped before the stages started or ended; upstream's own message is already on screen
-    log = fetch_film_log(cli, session)
-    save_film_log(fd, log)
+def judge_film(vm_exit: int, log: str | None, code: int) -> int:
+    """Exit code once the stages have ended on the VM and out/ is back."""
     lines = (log or "").splitlines()
     if vm_exit != 0:
         tail = "\n".join(lines[-30:]) or "（抓不到雲端的 film.log，機器可能已被收回）"
         echo(f"STOP：雲端的階段失敗了（FILM_EXIT {vm_exit}），不要往下一段走。原因：\n{tail}\n")
         return 1
     if log is None:
-        echo("[local-ai-short-film] 警告：抓不到雲端的 film.log，這一段的警告與沒拍出來的鏡無法確認，要人工看 out/。\n")
+        echo("STOP：抓不到雲端的 film.log，這一段的警告與沒拍出來的鏡無法確認。人工看過 out/ 每一鏡都在，再往下一段走。\n")
+        return 1
     failed = [line for line in lines if FILM_SHOT_FAILURE.match(line)]
     if failed:
         echo("STOP：有鏡頭沒拍出來，不要往下一段走：\n" + "\n".join(failed) + "\n")
@@ -1000,19 +1069,116 @@ def run_film(cli: str, cmd: list[str], repo: Path, stdin, session: str, fd: Path
     return code
 
 
-def forget_targets(repo: Path, args: list[str]) -> tuple[Path | None, list[str], str | None]:
-    """Film folder and file patterns for `colab forget`, or a STOP reason."""
-    if len(args) < 2:
-        return None, [], "用法：colab forget <片資料夾> <out/ 底下的檔案樣式…>，例如 colab forget pipeline/<片名> out/first/L06.png"
-    fd = Path(args[0]).expanduser()
+def pull_film(cli: str, session: str, repo: Path, fd: Path, home: Path) -> int:
+    """Wait for the film on the VM to end, then bring out/ back.
+
+    Running `film` again instead would upload the older local out/ files over the newer ones on the VM (upstream skips
+    only files of the same size), so a paid retake such as a new clip.mp4 would be lost and then look up to date.
+    """
+    rel = fd.resolve().relative_to(repo.resolve()).as_posix()
+    again = "colab " + (f"--name {session} " if session != "h3" else "") + f"pull {rel}"
+    pending = film_pending_file(home, repo, fd)
+    keep_awake()
+    echo("[local-ai-short-film] 等雲端這一段結束（最久 2 小時，每分鐘看一次，機器不會因閒置被收回），結束後把 out/ 拿回本機。\n")
+    state, log = wait_for_film_end(cli, session)
+    if state == "gone":
+        save_film_log(fd, log)
+        pending.unlink(missing_ok=True)
+        echo("STOP：雲端機器已經不在（閒置約 20 分鐘會被收回），這一段沒拿回來的成果沒了，本機 out/ 停在上一次同步。"
+             "重跑 film 會重做這些，要再花運算單元，先告訴使用者。\n")
+        return 1
+    if state == "none":
+        pending.unlink(missing_ok=True)
+        echo("[local-ai-short-film] 雲端機器上沒有 film 的紀錄（/content/film.log），沒有東西要拿回來，可以再跑 film。\n")
+        return 0
+    if state == "unreachable":
+        echo(f"STOP：連不上雲端機器（colab 指令一直失敗），out/ 沒有拿回來。先用 colab status 確認，再執行 {again}；不要重跑 film。\n")
+        return 1
+    if state == "timeout":
+        save_film_log(fd, log)
+        echo("STOP：等了 2 小時雲端還沒結束（或一直連不上），out/ 沒有同步回本機。不要重跑 film，會用本機的舊檔蓋掉雲端的新檔；"
+             f"馬上執行 {again} 繼續等，沒有人在等的話機器閒置約 20 分鐘就會被收回。\n")
+        return 1
+    ended = int(FILM_EXIT_LINE.search(log).group(1))
+    if not sync_film_out(cli, session, repo, fd):
+        save_film_log(fd, log)
+        echo(f"STOP：雲端已結束（FILM_EXIT {ended}），但 out/ 拿不回來。不要重跑 film；機器閒置約 20 分鐘會被收回，馬上再執行 {again}。\n")
+        return 1
+    pending.unlink(missing_ok=True)
+    echo(f"[local-ai-short-film] out/ 已同步回 {fd / 'out'}。\n")
+    save_film_log(fd, log)
+    return judge_film(ended, log, 0)
+
+
+def run_film(cli: str, cmd: list[str], repo: Path, stdin, session: str, fd: Path | None, home: Path) -> int:
+    """Run colab_h3.py film and report what really happened on the VM."""
+    pending = film_pending_file(home, repo, fd) if fd is not None else None
+    keep_awake()
+    proc = subprocess.Popen(cmd, cwd=str(repo), env=colab_env(), stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, encoding="utf-8", errors="replace", bufsize=1)
+    vm_exit, gave_up, upload_failed = None, False, False
+    for line in proc.stdout:
+        echo(line)
+        if pending is not None and line.startswith(FILM_UPLOAD_LINE) and not pending.is_file():
+            pending.parent.mkdir(parents=True, exist_ok=True)
+            pending.write_text(f"session {session}，{dt.datetime.now().strftime('%Y-%m-%d %H:%M')} 開始上傳", encoding="utf-8")
+        upload_failed = upload_failed or FILM_UPLOAD_FAILED in line
+        gave_up = gave_up or any(mark in line for mark in FILM_POLL_GAVE_UP)
+        found = FILM_EXIT_LINE.search(line)
+        if found:
+            vm_exit = int(found.group(1))
+    code = proc.wait()
+    if code != 0 and fd is not None and (gave_up or vm_exit is not None):
+        # The stages started but upstream stopped before out/ came back: it gave up watching, or the download failed.
+        echo("[local-ai-short-film] 上游沒有把 out/ 帶回本機，雲端可能還在跑。\n")
+        return pull_film(cli, session, repo, fd, home)
+    if vm_exit is None:
+        # Stopped before the stages ended; upstream's own message is already on screen.
+        if pending is not None and pending.is_file():
+            if upload_failed:
+                pending.unlink()
+            else:
+                echo("[local-ai-short-film] 雲端這一段可能已經開始。下一次 film 前先執行 colab pull（腳本會擋），雲端沒東西時它會直接放行。\n")
+        return code
+    if code == 0 and pending is not None:
+        pending.unlink(missing_ok=True)  # upstream brought out/ back itself
+    log = fetch_film_log(cli, session)
+    save_film_log(fd, log)
+    return judge_film(vm_exit, log, code)
+
+
+def local_film_dir(repo: Path, arg: str) -> tuple[Path | None, str | None]:
+    """The film folder named on the command line, or a STOP reason."""
+    fd = Path(arg).expanduser()
     fd = fd if fd.is_absolute() else repo / fd
     try:
         fd.resolve().relative_to(repo.resolve())
     except ValueError:
-        return None, [], f"片資料夾要放在副本底下（例如 pipeline/<片名>）：{args[0]}"
+        return None, f"片資料夾要放在副本底下（例如 pipeline/<片名>）：{arg}"
     if not fd.is_dir():
-        return None, [], f"找不到片資料夾 {args[0]}（路徑以副本根為準，例如 pipeline/<片名>）"
+        return None, f"找不到片資料夾 {arg}（路徑以副本根為準，例如 pipeline/<片名>）"
     why = film_path_error(repo, fd)
+    return (None, why) if why else (fd, None)
+
+
+def cmd_colab_pull(home: Path, repo: Path, rest: list[str], idx: int, cli: str) -> int:
+    """Wait for the film on the VM to end and bring out/ back, without uploading anything or starting a machine."""
+    args = rest[idx + 1:]
+    if len(args) != 1:
+        print("STOP：用法：colab pull <片資料夾>，例如 colab pull pipeline/<片名>。")
+        return 2
+    fd, why = local_film_dir(repo, args[0])
+    if why:
+        print(f"STOP：{why}。")
+        return 2
+    return pull_film(cli, colab_session_name(rest, idx), repo, fd, home)
+
+
+def forget_targets(repo: Path, args: list[str]) -> tuple[Path | None, list[str], str | None]:
+    """Film folder and file patterns for `colab forget`, or a STOP reason."""
+    if len(args) < 2:
+        return None, [], "用法：colab forget <片資料夾> <out/ 底下的檔案樣式…>，例如 colab forget pipeline/<片名> out/first/L06.png"
+    fd, why = local_film_dir(repo, args[0])
     if why:
         return None, [], why
     for pattern in args[1:]:
@@ -1129,7 +1295,7 @@ def cmd_colab(args: argparse.Namespace) -> int:
         print(f"STOP：{refused}。")
         return 2
     if idx is None:
-        print("用法：colab [--name 名稱] <check|status|stop|start|batch|smoke|film|forget|keepalive|full-setup|hybrid> [參數] [--yes]")
+        print("用法：colab [--name 名稱] <check|status|stop|start|batch|smoke|film|pull|forget|keepalive|full-setup|hybrid> [參數] [--yes]")
         return 2
     sub = "help" if rest[idx] in ("-h", "--help") else rest[idx]
     path, state = load_state(args.home)
@@ -1145,7 +1311,7 @@ def cmd_colab(args: argparse.Namespace) -> int:
             print(f"STOP：{why}。")
             return 2
     if sub == "film":
-        why = film_voice_guard(repo, rest, idx)
+        why = film_voice_guard(repo, rest, idx) or film_pending_error(args.home, repo, film_folder(repo, rest[idx + 1:]))
         if why:
             print(f"STOP：{why}。")
             return 2
@@ -1170,6 +1336,8 @@ def cmd_colab(args: argparse.Namespace) -> int:
         return 2
     if sub == "forget":
         return cmd_colab_forget(args.home, repo, rest, idx, find_colab_cli())
+    if sub == "pull":
+        return cmd_colab_pull(args.home, repo, rest, idx, find_colab_cli())
     if sub not in COLAB_FREE | {"help"}:
         cost = COLAB_COST.get(sub, "會開或保持 Colab 機器，依開機時間扣運算單元（G4 每小時約 8.9 單元）")
         if sub == "film" and film_is_battle(repo, rest[idx + 1:]):
@@ -1200,7 +1368,7 @@ def cmd_colab(args: argparse.Namespace) -> int:
         print("[local-ai-short-film] 第二台的 session 名稱是 h3_2（有設 COLAB_NAME 時是 <COLAB_NAME>_2）；"
               "設了 HYBRID_KEEP=1 時兩台都要各自 stop。", flush=True)
     if sub == "film":
-        return run_film(find_colab_cli(), cmd, repo, stdin, colab_session_name(rest, idx), film_folder(repo, rest[idx + 1:]))
+        return run_film(find_colab_cli(), cmd, repo, stdin, colab_session_name(rest, idx), film_folder(repo, rest[idx + 1:]), args.home)
     return subprocess.call(cmd, cwd=str(repo), env=hybrid_env(machines) if sub == "hybrid" else colab_env(), stdin=stdin)
 
 

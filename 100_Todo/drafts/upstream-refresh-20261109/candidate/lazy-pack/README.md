@@ -4,7 +4,7 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
-2026-11-09 更新：新增 [[60-Rap-Battle-Skill-安裝]]，提供 rap-battle 饒舌對決影片流程；依賴 Items 50、53，只內嵌薄技能，範本由上游副本提供。
+2026-11-10 更新：新增 [[60-Rap-Battle-Skill-安裝]]，提供 rap-battle 饒舌對決影片流程；依賴 Items 50、53，只內嵌薄技能，範本由上游副本提供。
 
 2026-10-31 更新（二）：要有人唱出歌詞的歌有了固定選路，放在 [[53-Media-Asset-Kit-Skill-安裝]] 的 `media-asset-kit` 0.2.0（`references/song-vocals.md`）：有 Suno 用 Suno；沒有時不營利用 YuE2（CC BY-NC 4.0），要營利或用途不確定用 ACE-Step 1.5 XL（MIT）。兩個開源模型都跑在 [[50-Local-AI-Short-Film-Skill-安裝]] 的上游副本，要一台裝好上游 runtime 的 NVIDIA 電腦；只有 Colab 的電腦目前不行。不接非官方 Suno API。共用 `video-tool-evaluation` 新增 `audio-song-generation` route（62 → 63），[[51-Code-Animation-Video-Skill-安裝]] 的歌詞 MV 流程與工具評估表同步，Items 26、27、29、30、50、51、53 的內嵌一併重建。
 

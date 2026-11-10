@@ -6,7 +6,9 @@ import json
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -15,7 +17,7 @@ import local_film_setup
 
 
 class ColabFilmOutcomeTests(unittest.TestCase):
-    def run_film(self, lines, log, code=0):
+    def run_film(self, lines, log, code=0, pending_before=False):
         class FakeProcess:
             stdout = iter(lines)
 
@@ -25,59 +27,221 @@ class ColabFilmOutcomeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
             (folder / "out").mkdir()
+            home = folder / "home"
+            pending = local_film_setup.film_pending_file(home, folder, folder)
+            if pending_before:
+                pending.parent.mkdir(parents=True)
+                pending.write_text("earlier", encoding="utf-8")
             screen = io.StringIO()
             with patch.object(local_film_setup.subprocess, "Popen", return_value=FakeProcess()), \
+                    patch.object(local_film_setup, "keep_awake"), \
                     patch.object(local_film_setup, "colab_env", return_value={}), \
                     patch.object(local_film_setup, "fetch_film_log", return_value=log) as fetch, \
+                    patch.object(local_film_setup, "pull_film", return_value=5) as pull, \
                     contextlib.redirect_stdout(screen):
-                result = local_film_setup.run_film("colab", ["x"], folder, None, "h3", folder)
+                result = local_film_setup.run_film("colab", ["x"], folder, None, "h3", folder, home)
             saved = folder / "out" / "film.log"
-            return result, screen.getvalue(), saved.read_text(encoding="utf-8") if saved.exists() else None, fetch.called
+            self.pending_left = pending.is_file()
+            return result, screen.getvalue(), saved.read_text(encoding="utf-8") if saved.exists() else None, fetch.called, pull.called
 
     def test_failed_stage_returns_nonzero_and_shows_the_reason(self):
-        result, screen, saved, _ = self.run_film(["    FILM_EXIT 1\n", "[film] done\n"], "鏡頭時間反掉：L06\nFILM_EXIT 1\n")
+        result, screen, saved, _, _ = self.run_film(["    FILM_EXIT 1\n", "[film] done\n"], "鏡頭時間反掉：L06\nFILM_EXIT 1\n")
         self.assertEqual(result, 1)
         self.assertIn("鏡頭時間反掉：L06", screen)
         self.assertIn("鏡頭時間反掉", saved)
 
     def test_clean_run_keeps_upstream_code_and_saves_the_log(self):
-        result, _, saved, _ = self.run_film(["    FILM_EXIT 0\n"], "⚠ 兩首 BPM 不同\nFILM_EXIT 0\n")
+        result, _, saved, _, pulled = self.run_film(["    FILM_EXIT 0\n"], "⚠ 兩首 BPM 不同\nFILM_EXIT 0\n")
         self.assertEqual(result, 0)
         self.assertIn("BPM", saved)
+        self.assertFalse(pulled)
 
     def test_shots_that_were_not_made_stop_the_run(self):
-        result, screen, _, _ = self.run_film(["    FILM_EXIT 0\n"], "失敗： ['L06']（看 out/h3/<鏡>/run_err.txt）\nFILM_EXIT 0\n")
+        result, screen, _, _, _ = self.run_film(["    FILM_EXIT 0\n"], "失敗： ['L06']（看 out/h3/<鏡>/run_err.txt）\nFILM_EXIT 0\n")
         self.assertEqual(result, 1)
         self.assertIn("L06", screen)
 
     def test_failure_is_reported_even_without_the_log(self):
-        result, screen, saved, _ = self.run_film(["    FILM_EXIT 3\n"], None)
+        result, screen, saved, _, _ = self.run_film(["    FILM_EXIT 3\n"], None)
         self.assertEqual(result, 1)
         self.assertIn("抓不到", screen)
         self.assertIsNone(saved)
 
-    def test_abandoned_watch_waits_for_the_end_and_says_out_was_not_synced(self):
-        lines = ["    Traceback (most recent call last):\n", "VM 上失敗了，看上面的訊息（完整記錄在 VM 的 /content/film.log）\n"]
-        result, screen, saved, fetched = self.run_film(lines, "h3 error\nFILM_EXIT 0\n", code=1)
+    def test_clean_exit_without_the_log_still_stops(self):
+        result, screen, _, _, _ = self.run_film(["    FILM_EXIT 0\n"], None)
         self.assertEqual(result, 1)
-        self.assertTrue(fetched)
-        self.assertIn("out/ 沒有同步回本機", screen)
-        self.assertIn("先別 colab stop", screen)
-        self.assertIn("h3 error", saved)
+        self.assertIn("人工看過 out/", screen)
 
-    def test_waiting_stops_when_the_end_marker_appears_or_the_machine_is_gone(self):
-        with patch.object(local_film_setup.time, "sleep") as sleep, \
-                patch.object(local_film_setup, "fetch_film_log", side_effect=["running\n", "running\nFILM_EXIT 0\n"]) as fetch:
-            self.assertIn("FILM_EXIT", local_film_setup.wait_for_film_end("colab", "h3"))
-        self.assertEqual(fetch.call_count, 2)
-        self.assertEqual(sleep.call_count, 1)
-        with patch.object(local_film_setup.time, "sleep"), patch.object(local_film_setup, "fetch_film_log", return_value=None):
-            self.assertIsNone(local_film_setup.wait_for_film_end("colab", "h3"))
+    def test_upstream_giving_up_hands_over_to_pull_instead_of_a_rerun(self):
+        cases = (["    Traceback (most recent call last):\n", "VM 上失敗了，看上面的訊息（完整記錄在 VM 的 /content/film.log）\n"],
+                 ["等太久（120 分鐘）還沒完成：/content/film.log\n"],
+                 ["    FILM_EXIT 0\n", "下載失敗：/content/film_out.zip\n"])
+        for lines in cases:
+            with self.subTest(lines=lines[-1]):
+                result, screen, _, _, pulled = self.run_film(lines, "x\nFILM_EXIT 0\n", code=1)
+                self.assertTrue(pulled)
+                self.assertEqual(result, 5)
+                self.assertIn("沒有把 out/ 帶回本機", screen)
 
     def test_run_stopped_before_the_stages_keeps_upstream_code(self):
-        result, _, _, fetched = self.run_film(["[film] 上傳失敗\n"], "x", code=7)
+        result, _, _, fetched, pulled = self.run_film(["--env 格式要 KEY=VALUE（不能有引號）：x\n"], "x", code=7)
         self.assertEqual(result, 7)
         self.assertFalse(fetched)
+        self.assertFalse(pulled)
+        self.assertFalse(self.pending_left)
+
+    def test_upload_leaves_a_mark_until_out_is_back(self):
+        upload = "[film] 上傳 pipeline/x（1.0 MB；VM 上已有的 0 個檔跳過）…\n"
+        self.run_film([upload, "    FILM_EXIT 0\n"], "FILM_EXIT 0\n")
+        self.assertFalse(self.pending_left)
+        _, screen, _, _, _ = self.run_film([upload, "Colab 機器已經不在了（閒置約 20 分鐘會被收回）。重新執行 start。\n"], None, code=1)
+        self.assertTrue(self.pending_left)
+        self.assertIn("colab pull", screen)
+        self.run_film([upload, "上傳失敗：/tmp/film.zip\n"], None, code=1)
+        self.assertFalse(self.pending_left)
+        self.run_film(["--env 格式要 KEY=VALUE（不能有引號）：x\n"], None, code=1, pending_before=True)
+        self.assertTrue(self.pending_left)
+
+    def test_new_film_waits_for_the_last_one_to_come_back(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            film = repo / "pipeline" / "x"
+            film.mkdir(parents=True)
+            home = repo / "home"
+            self.assertIsNone(local_film_setup.film_pending_error(home, repo, film))
+            pending = local_film_setup.film_pending_file(home, repo, film)
+            pending.parent.mkdir(parents=True)
+            pending.write_text("session h3", encoding="utf-8")
+            self.assertIn("colab pull pipeline/x", local_film_setup.film_pending_error(home, repo, film))
+
+
+class ColabPullTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.repo = Path(temporary.name) / "copy"
+        self.film = self.repo / "pipeline" / "x"
+        (self.film / "out" / "h3" / "L06").mkdir(parents=True)
+        (self.film / "out" / "h3" / "L06" / "clip.mp4").write_bytes(b"old")
+        self.home = Path(temporary.name) / "home"
+        self.pending = local_film_setup.film_pending_file(self.home, self.repo, self.film)
+
+    def pull(self, state, log, synced=True, session="h3"):
+        self.pending.parent.mkdir(parents=True, exist_ok=True)
+        self.pending.write_text("session h3", encoding="utf-8")
+        with patch.object(local_film_setup, "wait_for_film_end", return_value=(state, log)), \
+                patch.object(local_film_setup, "sync_film_out", return_value=synced) as sync, \
+                patch.object(local_film_setup, "keep_awake"), \
+                contextlib.redirect_stdout(io.StringIO()) as screen:
+            code = local_film_setup.pull_film("colab", session, self.repo, self.film, self.home)
+        saved = self.film / "out" / "film.log"
+        return code, screen.getvalue(), sync.called, saved.read_text(encoding="utf-8") if saved.exists() else None
+
+    def test_finished_run_comes_back_and_is_judged(self):
+        code, screen, synced, saved = self.pull("ended", "ok\nFILM_EXIT 0\n")
+        self.assertEqual(code, 0)
+        self.assertTrue(synced)
+        self.assertIn("已同步回", screen)
+        self.assertIn("FILM_EXIT 0", saved)
+        self.assertFalse(self.pending.is_file())
+        code, screen, _, _ = self.pull("ended", "h3 error\nFILM_EXIT 1\n")
+        self.assertEqual(code, 1)
+        self.assertIn("h3 error", screen)
+
+    def test_failed_download_says_pull_again_not_film(self):
+        code, screen, _, _ = self.pull("ended", "FILM_EXIT 0\n", synced=False, session="a")
+        self.assertEqual(code, 1)
+        self.assertIn("不要重跑 film", screen)
+        self.assertIn("colab --name a pull pipeline/x", screen)
+        self.assertTrue(self.pending.is_file())
+
+    def test_unfinished_run_is_not_synced(self):
+        code, screen, synced, saved = self.pull("timeout", "still going\n")
+        self.assertEqual(code, 1)
+        self.assertFalse(synced)
+        self.assertIn("colab pull pipeline/x", screen)
+        self.assertIn("閒置約 20 分鐘", screen)
+        self.assertIn("still going", saved)
+        self.assertTrue(self.pending.is_file())
+        code, screen, synced, _ = self.pull("unreachable", None)
+        self.assertEqual(code, 1)
+        self.assertFalse(synced)
+        self.assertIn("colab status", screen)
+        self.assertTrue(self.pending.is_file())
+
+    def test_machine_gone_or_without_a_log(self):
+        code, screen, synced, _ = self.pull("gone", None)
+        self.assertEqual(code, 1)
+        self.assertFalse(synced)
+        self.assertIn("已經不在", screen)
+        self.assertFalse(self.pending.is_file())
+        code, screen, synced, _ = self.pull("none", None)
+        self.assertEqual(code, 0)
+        self.assertFalse(synced)
+        self.assertFalse(self.pending.is_file())
+
+    def test_waiting_retries_failed_reads_and_stops_at_the_end_marker(self):
+        reads = [("ok", "running\n"), ("unreachable", None), ("ok", "running\nFILM_EXIT 0\n")]
+        with patch.object(local_film_setup.time, "sleep") as sleep, \
+                patch.object(local_film_setup, "read_film_log", side_effect=reads):
+            self.assertEqual(local_film_setup.wait_for_film_end("colab", "h3"), ("ended", "running\nFILM_EXIT 0\n"))
+        self.assertEqual(sleep.call_count, 2)
+        with patch.object(local_film_setup.time, "sleep"), \
+                patch.object(local_film_setup, "read_film_log", return_value=("unreachable", None)) as read:
+            self.assertEqual(local_film_setup.wait_for_film_end("colab", "h3", minutes=3), ("timeout", None))
+        self.assertEqual(read.call_count, 3)
+        with patch.object(local_film_setup.time, "sleep"), \
+                patch.object(local_film_setup, "read_film_log", return_value=("unreachable", None)) as read:
+            self.assertEqual(local_film_setup.wait_for_film_end("colab", "h3"), ("unreachable", None))
+        self.assertEqual(read.call_count, 5)
+        reads = [("ok", "running\n")] + [("unreachable", None)] * 8 + [("ok", "running\nFILM_EXIT 0\n")]
+        with patch.object(local_film_setup.time, "sleep"), patch.object(local_film_setup, "read_film_log", side_effect=reads):
+            self.assertEqual(local_film_setup.wait_for_film_end("colab", "h3")[0], "ended")
+        with patch.object(local_film_setup.time, "sleep"), \
+                patch.object(local_film_setup, "read_film_log", side_effect=[("ok", "running\n"), ("gone", None)]):
+            self.assertEqual(local_film_setup.wait_for_film_end("colab", "h3"), ("gone", "running\n"))
+
+    def test_log_reader_tells_the_states_apart(self):
+        for answer, expected in ((None, ("unreachable", None)), ("", ("gone", None)), ("-\n\n", ("none", None)),
+                                 ("|\nline\nFILM_EXIT 0\n", ("ok", "line\nFILM_EXIT 0\n")), ("|\n\n", ("ok", ""))):
+            with self.subTest(answer=answer), patch.object(local_film_setup, "colab_exec", return_value=answer):
+                self.assertEqual(local_film_setup.read_film_log("colab", "h3"), expected)
+
+    def test_sync_unpacks_the_downloaded_out_over_the_local_one(self):
+        def download(cmd, **kwargs):
+            with zipfile.ZipFile(cmd[-1], "w") as archive:
+                archive.writestr("h3/L06/clip.mp4", b"new")
+            return SimpleNamespace(stdout="Downloaded", stderr="")
+
+        with patch.object(local_film_setup, "colab_exec", return_value="OK"), \
+                patch.object(local_film_setup, "colab_env", return_value={}), \
+                patch.object(local_film_setup.subprocess, "run", side_effect=download) as run:
+            self.assertTrue(local_film_setup.sync_film_out("colab", "h3", self.repo, self.film))
+        self.assertEqual((self.film / "out" / "h3" / "L06" / "clip.mp4").read_bytes(), b"new")
+        self.assertEqual(run.call_args[0][0][:5], ["colab", "download", "-s", "h3", "/content/film_out.zip"])
+
+    def test_sync_reports_failure_without_touching_local_files(self):
+        with patch.object(local_film_setup, "colab_exec", return_value="NONE"), \
+                patch.object(local_film_setup.subprocess, "run") as run:
+            self.assertFalse(local_film_setup.sync_film_out("colab", "h3", self.repo, self.film))
+        self.assertFalse(run.called)
+        with patch.object(local_film_setup, "colab_exec", return_value="OK"), \
+                patch.object(local_film_setup, "colab_env", return_value={}), \
+                patch.object(local_film_setup.time, "sleep"), \
+                patch.object(local_film_setup.subprocess, "run", return_value=SimpleNamespace(stdout="Error", stderr="")) as run:
+            self.assertFalse(local_film_setup.sync_film_out("colab", "h3", self.repo, self.film))
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual((self.film / "out" / "h3" / "L06" / "clip.mp4").read_bytes(), b"old")
+
+    def test_pull_command_checks_the_folder_and_follows_the_session_name(self):
+        (self.repo / "pipeline" / "a b").mkdir()
+        with patch.object(local_film_setup, "pull_film", return_value=0) as pull, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(local_film_setup.cmd_colab_pull(self.home, self.repo, ["pull"], 0, "colab"), 2)
+            self.assertEqual(local_film_setup.cmd_colab_pull(self.home, self.repo, ["pull", "pipeline/a b"], 0, "colab"), 2)
+            self.assertEqual(local_film_setup.cmd_colab_pull(self.home, self.repo, ["pull", "pipeline/nope"], 0, "colab"), 2)
+            self.assertFalse(pull.called)
+            self.assertEqual(local_film_setup.cmd_colab_pull(self.home, self.repo, ["--name", "a", "pull", "pipeline/x"], 2, "colab"), 0)
+        self.assertEqual(pull.call_args[0][1], "a")
 
 
 class ColabForgetTests(unittest.TestCase):
@@ -277,6 +441,9 @@ class TimingAndGuardTests(unittest.TestCase):
                            ["specs", "audio"], ["specs", "h3", "audio"]):
                 with self.subTest(stages=stages):
                     self.assertIn("一次只跑一段", guard(directory, ["film", str(directory), *stages], 0))
+            for stages in (["audio", "h3", "specs"], ["frames", "chars"], ["srt", "cut"], ["yue", "songtext"]):
+                with self.subTest(stages=stages):
+                    self.assertIn("順序", guard(directory, ["film", str(directory), *stages], 0))
 
     def test_battle_specs_and_cut_need_a_leading_audio_when_songs_are_local(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -321,6 +488,13 @@ class TimingAndGuardTests(unittest.TestCase):
                 self.assertIn("dj_open", guard(directory, ["film", str(directory), "audio"], 0))
                 self.assertIsNone(guard(directory, ["film", str(directory), "dj"], 0))
                 self.assertIsNone(guard(directory, ["film", "--env", "ALLOW_REVIEW=1", str(directory), "audio"], 0))
+                for env in (["--env", "ALLOW_REVIEW=1"], []):
+                    with self.subTest(env=env):
+                        if not env:
+                            local_film_setup.os.environ["ALLOW_REVIEW"] = "1"
+                        self.assertIn("單獨跑 dj", guard(directory, ["film", *env, str(directory), "dj"], 0))
+                        self.assertIn("單獨跑 dj", guard(directory, ["film", *env, str(directory), "dj", "audio"], 0))
+                local_film_setup.os.environ.pop("ALLOW_REVIEW", None)
                 (ming / "dj_open.wav").unlink()
                 self.assertIsNone(guard(directory, ["film", str(directory), "dj", "audio"], 0))
 
