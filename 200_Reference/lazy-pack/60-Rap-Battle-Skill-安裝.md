@@ -62,7 +62,7 @@ name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
-  version: "0.1.1"
+  version: "0.1.2"
   last-updated: "2026-11-11"
 ---
 
@@ -131,7 +131,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 
 - **Colab（Mac、小顯卡）**：一律經 `python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab <子指令>`，下面簡寫 `colab …`。片子資料夾放在副本的 `pipeline/` 下，每個會開機或花單元的動作都先報價，使用者同意才加 `--yes`：
   1. 第一次要先過 `local-ai-short-film` 的授權地區確認（`colab-ack`）。
-  2. 有 Suno 時，等歌定案、鏡表寫好再開機，寫歌期間機器閒著會被收回，開機費白付。`colab start --yes` 完整安裝（約 10 分鐘，Agent 用背景執行），不能加 `--h3-only`，Voice 環境、Ming、YuE2 都在完整安裝裡。第一次開機接著跑 `colab smoke --yes`。
+  2. 有 Suno 時，等歌定案、鏡表寫好再開機，寫歌期間機器閒著會被收回，開機費白付。`colab start --yes` 完整安裝（約 10 分鐘，Agent 用背景執行；被中斷就重跑同一個指令，雲端那份還在跑時腳本會等它跑完，不會再裝一份；安裝有步驟失敗時腳本會停下，照它的說明讓使用者決定），不能加 `--h3-only`，Voice 環境、Ming、YuE2 都在完整安裝裡。第一次開機接著跑 `colab smoke --yes`。
   3. 分段 `colab film pipeline/<片名> <階段…> --yes`：`yue`（沒有 Suno 時）、`songs dj audio`、`chars scenes frames`、`audio specs h3`、`audio cut review srt`。一次一段，跨人工關卡或不列 stage 腳本會擋。整場 49 鏡上游估約 1.5–2 小時、15–18 單元。跑 `film`、`colab pull`、`start`、`smoke`、`keepalive` 時本機不能睡：腳本靠持續查詢雲端，讓機器不被當成閒置收回。macOS 上腳本會自動用 `caffeinate` 擋閒置睡眠，但闔上筆電仍會睡，跑的時候不要闔上；Windows 請使用者自己在系統設定把睡眠關掉（這是改系統設定，Agent 不代改）。
      `specs`、`cut` 前面固定帶 `audio`，上游 README 少了這個。每次 `film` 都會重傳 `song/`，解壓後檔案時間變成當下，上游的換歌防呆就會判定歌比混音新而中止。`audio` 只重混音，不重生歌或口白；`spec.json` 內容沒變，已拍好的鏡不會重拍。本機有歌卻沒帶時腳本會先停下。
      畫面只有進度，完整輸出存在片資料夾的 `out/film.log`，每段跑完都要讀：BPM 不同、低分句、首幀多畫人這些警告只寫在那裡。雲端階段失敗、有鏡頭沒拍出來或抓不到 `film.log` 時，腳本回非 0 並印出原因，這時不能往下一段走，就算畫面寫著 `out/ 已同步回`。上游看到錯誤訊息就不等了、或下載失敗時，腳本會接著等雲端跑完（最多 2 小時，機器開著照常扣單元），再自己把 `out/` 拿回來；上游等滿 2 小時才放棄時，腳本只再看一次雲端：一段跑滿 2 小時多半是卡住了，把已花的時間告訴使用者，由使用者決定繼續等（`colab pull pipeline/<片名> --wait <分鐘>`）或放棄。畫面寫 `out/ 沒有同步回本機` 時**不要重跑 `film`**：上傳會用本機的舊檔蓋掉雲端剛做好的新檔（例如補拍的 `clip.mp4`），付過費的重拍就沒了，`h3` 還會當成已經拍好。照畫面馬上執行 `colab pull pipeline/<片名>`，它只等和下載、不上傳也不開機；機器閒置約 20 分鐘會被收回，收回後沒拿回來的就沒了。`film` 中途被打斷（關掉視窗、Ctrl+C、Agent 的背景工作停了）也一樣：腳本記得這段還沒拿回來，下一次 `film` 和同一台的 `colab stop` 都會擋下，先跑 `colab pull`。雲端還有另一段在跑時，`film` 也不會開始。

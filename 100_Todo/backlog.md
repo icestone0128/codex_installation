@@ -15,8 +15,11 @@
 
 來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，五項都已納入：`local-ai-short-film` 0.11.0（自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab）；11-11 再納入 `rap-battle` 0.1.0（Item 60）、`local-ai-short-film` 0.12.0、`media-asset-kit` 0.4.2。`rap-battle` 經全新 Agent 驗收十三輪，第十三輪複驗剩 1 個中級，是正式版本來就有的 `colab start`／`smoke` 中斷問題，Arry 決定納入、另修。
 
-1. **`colab start`／`smoke` 被中斷後重跑會再起一份安裝，`batch` 中斷拿不回成果**（正式版就有；11-11 試過一版等待邏輯沒過驗收，草稿與複驗的中級見 `100_Todo/drafts/rap-battle-followups-20261111/待修清單.md`，重新設計時一併處理那份清單的低級，以及 `film` 接續等待沒扣掉已花時間）：上游 `colab_h3.py` 的 `cmd_full_setup` 只要機器在、`h3_state.json` 沒有 `"full": true` 就再 `nohup bash install_full.sh`，`smoke` 也每次都重跑；兩份會同時下載、建環境、互砍 ComfyUI。修法：`start`／`smoke` 前先讀雲端 `/content/install_full.log`、`/content/smoke.log`，還沒完成就改成只等；文件寫明中斷後先 `colab status`，不要直接重跑。11-11 試修一輪：第一次驗收 0 高 4 中，修一次後複驗 0 高 3 中（smoke 等完後原本的子指令沒跑、安裝失敗時重跑 start 只會沿用壞環境、`batch` 中斷拿不回成果），依規則還原；草稿與待修清單在 `100_Todo/drafts/rap-battle-followups-20261111/`，建議分兩批重做。
-2. **實跑驗證**（等每月免費單元）：用 Colab 跑一小段對決，確認解壓後的檔案時間、上傳上限、閒置收回、`caffeinate` 防睡眠、`colab pull` 與中斷紀錄；Windows 本機的 Ming 與 ComfyUI 0.41。
+1. **中斷後的等待與 `batch` 接回**：11-11 第二批已納入（`local-ai-short-film` 0.13.0、`rap-battle` 0.1.2）。第一次驗收 1 高 1 中 5 低，修一次；複驗 0 高 1 中 8 低，那個中級（上游安裝第一次失敗時腳本補的提示，沒排除 `--h3-only`）已從備份拿掉。剩下：
+   - 提案：上游安裝第一次失敗時，腳本補一句正確的下一步。完整安裝：直接重跑同一個指令，腳本會先等雲端的安裝跑完、列出失敗的步驟（不會重裝）；`--h3-only`：`setup_h3.py` 失敗就結束，背景的模型下載可能還在跑，重跑會付費重裝而且第 2 步可能被跳過，要 `stop` 再 `start`。
+   - 低級（複驗）：`--accept-setup-failures` 加在同一行時畫面不列出接受了哪些失敗；FAILED 和 `FULL_DONE` 落在上游同一輪查詢時上游回 0、腳本不提示；`install_full.sh` 中途死掉、還沒寫 `h3_state.json` 時 STOP 訊息說「不會補裝」不準；機器換過一台後 `batch-pull` 說成「上傳完成前就停了」；`batch` 上傳後雲端沒開跑時上游無限等；film 是否在跑只看 log、不看程序；`colab-cloud.md`〈常見狀況〉「批次被誤判中斷」那列要指向 `batch-pull`；LazyPack Item 50 安裝步驟第 4 步的免花費清單與沿革沒跟上（`pull`、`batch-pull`、`forget`）；先前那次 smoke 跑完只是沒下載時，可以直接下載不重跑。
+   - 舊草稿 `100_Todo/drafts/rap-battle-followups-20261111/` 已被 0.12.1 與 0.13.0 取代，要移到垃圾桶先問 Arry。
+2. **實跑驗證**（等每月免費單元）：用 Colab 跑一小段對決，確認解壓後的檔案時間、上傳上限、閒置收回、`caffeinate` 防睡眠、`colab pull` 與中斷紀錄、開跑前的雲端檢查（`pgrep` 加完成標記）、`batch-pull`；Windows 本機的 Ming 與 ComfyUI 0.41。
 3. **驗收留下的低級**：11-11 低風險那批已納入（換歌重拍範圍、`clip_savevideo.mp4`、`colab-cloud.md` 指向 `rap-battle` 第 4 點、`colab pull` 扣時間與 `--wait`、指令全名、README、Item 60 相依、署名、聲音路由克隆條件、審片約 15 分鐘）。還剩：
    - `local-ai-short-film` 主版本裡的 `.pytest_cache` 資料夾（內嵌已排除；要移到垃圾桶先問 Arry）。
    - `video-tool-evaluation` 的 `tool-catalog.md` 有一句帶使用者名字，內嵌在 Items 26、27、29、30、50、51、53（11-11 已另開待辦）。
