@@ -15,14 +15,17 @@
 
 來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，五項都已納入：`local-ai-short-film` 0.11.0（自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab）；11-11 再納入 `rap-battle` 0.1.0（Item 60）、`local-ai-short-film` 0.12.0、`media-asset-kit` 0.4.2。`rap-battle` 經全新 Agent 驗收十三輪，第十三輪複驗剩 1 個中級，是正式版本來就有的 `colab start`／`smoke` 中斷問題，Arry 決定納入、另修。
 
-1. **中斷後的等待與 `batch` 接回**：11-11 第二批已納入（`local-ai-short-film` 0.13.0、`rap-battle` 0.1.2）。第一次驗收 1 高 1 中 5 低，修一次；複驗 0 高 1 中 8 低，那個中級（上游安裝第一次失敗時腳本補的提示，沒排除 `--h3-only`）已從備份拿掉。剩下：
-   - 提案：上游安裝第一次失敗時，腳本補一句正確的下一步。完整安裝：直接重跑同一個指令，腳本會先等雲端的安裝跑完、列出失敗的步驟（不會重裝）；`--h3-only`：`setup_h3.py` 失敗就結束，背景的模型下載可能還在跑，重跑會付費重裝而且第 2 步可能被跳過，要 `stop` 再 `start`。
-   - 低級（複驗）：`--accept-setup-failures` 加在同一行時畫面不列出接受了哪些失敗；FAILED 和 `FULL_DONE` 落在上游同一輪查詢時上游回 0、腳本不提示；`install_full.sh` 中途死掉、還沒寫 `h3_state.json` 時 STOP 訊息說「不會補裝」不準；機器換過一台後 `batch-pull` 說成「上傳完成前就停了」；`batch` 上傳後雲端沒開跑時上游無限等；film 是否在跑只看 log、不看程序；`colab-cloud.md`〈常見狀況〉「批次被誤判中斷」那列要指向 `batch-pull`；LazyPack Item 50 安裝步驟第 4 步的免花費清單與沿革沒跟上（`pull`、`batch-pull`、`forget`）；先前那次 smoke 跑完只是沒下載時，可以直接下載不重跑。
-   - 舊草稿 `100_Todo/drafts/rap-battle-followups-20261111/` 已被 0.12.1 與 0.13.0 取代，11-11 Arry 確認後移到垃圾桶（內容在 commit cfa6a84）。
+1. **中斷後的等待與 `batch` 接回**：11-11 第二批（0.13.0）與第三批（0.13.1）都已納入；第三批把第二批留下的提案與低級做完，驗收 0 高 2 中 8 低、修一次，複驗 0 高 0 中 5 低。剩下的低級（選做）：
+   - `batch` 監看用上傳檔的時間判斷上傳完成；第一次上傳其實成功、回應卻斷掉而上游重傳超過 10 分鐘時，會誤判成「沒解開」並刪掉紀錄（程式註解說檔案會邊傳邊變大，實際是整包送出）。
+   - 上游 `start` 放手、安裝還在背景跑時，提示說重跑「只會等」；安裝若在等待中死掉，重跑的 `start` 會整套重裝（花費關卡仍會印完整安裝價）。
+   - 完整安裝中途死掉時，上游 `start` 要等滿 2 小時才放棄，之後腳本沒有補一句「重跑會整套重裝，先報價」。
+   - `batch --stop-after`：上游下載完自己關機的那幾秒，監看若剛好查到機器不在，會結束上游並回非 0（成果其實已拿回）；監看動作前沒先看主程式是否已叫它停。
+   - film 中途死掉時 `pull` 拿回的 `out/` 可能有轉檔到一半的 `clip.mp4`，上游重跑會當成已拍好；訊息要提醒先檢查死掉當下那幾鏡、用 `forget` 清掉再重跑。
+   - 已知、刻意不做：`film` 上傳後沒開跑或執行中死掉要等上游空等滿；沒印 `FAILED` 的安裝失敗擋不下；`batch --stop-after` 不檢查還沒拿回的 film；先前那次 smoke 跑完只是沒下載時重跑會整個重跑（使用者可能就是要重跑）。
 2. **實跑驗證**（等每月免費單元）：用 Colab 跑一小段對決，確認解壓後的檔案時間、上傳上限、閒置收回、`caffeinate` 防睡眠、`colab pull` 與中斷紀錄、開跑前的雲端檢查（`pgrep` 加完成標記）、`batch-pull`；Windows 本機的 Ming 與 ComfyUI 0.41。
 3. **驗收留下的低級**：11-11 低風險那批已納入（換歌重拍範圍、`clip_savevideo.mp4`、`colab-cloud.md` 指向 `rap-battle` 第 4 點、`colab pull` 扣時間與 `--wait`、指令全名、README、Item 60 相依、署名、聲音路由克隆條件、審片約 15 分鐘）。還剩：
    - `local-ai-short-film` 主版本裡的 `.pytest_cache` 資料夾（內嵌已排除；要移到垃圾桶先問 Arry）。
-   - `video-tool-evaluation` 的 `tool-catalog.md` 有一句帶使用者名字，內嵌在 Items 26、27、29、30、50、51、53（11-11 已另開待辦）。
+   - LazyPack 去識別化：`Arry` 在約 20 多個 Item 出現約 200 次，有刻意的範例與預設風格，也有內嵌帶個人口吻的句子（例如 `video-tool-evaluation` 的 `tool-catalog.md`）；11-11 已另開待辦，先盤點分類，等 Arry 定方針再改。
 
 ## kie_suno.py 低度後續（11-06）
 

@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-11 第三次更新：Item 50（`local-ai-short-film` 0.13.1）的上游 `start` 結束後腳本再查一次雲端，完整安裝與只裝 H3 失敗時各自給出正確的下一步；`batch` 上傳後雲端沒開跑、批次程式停了或跑太久時不再無限等，`batch-pull` 雲端還在跑時先拿回拍好的鏡、多半分得出機器已經換過一台；film 中途停了時 `pull` 拿回做好的部分；Item 50 安裝步驟補上不另外問花費的指令與沿革。
+
 2026-11-11 第二次更新：Item 50（`local-ai-short-film` 0.13.0）的 `colab start`、`full-setup`、`smoke`、`batch`、`film` 開跑前先查雲端，上一次被中斷的安裝或 smoke 還在跑就等它跑完，不再起第二份；完整安裝有步驟失敗時停下讓使用者決定（`--accept-setup-failures`）；`batch` 加上中斷紀錄與新指令 `colab batch-pull`，同一台機器上的其他片還沒拿回時 `film` 也會擋下。Item 60（`rap-battle` 0.1.2）補上中斷後重跑的說明。
 
 2026-11-11 更新：Item 50（`local-ai-short-film` 0.12.1）的 `colab pull` 會扣掉這一段已經跑過的時間，要繼續等時加 `--wait <分鐘>`；機器被收回時改認 Colab CLI 實際印的字樣，不再誤判成連不上而空等；審片約 15 分鐘內回來才留著機器（原本誤寫 4 分鐘），超過先 `keepalive`；腳本印出的指令一律寫成 `local_film_setup.py colab …`。Item 60（`rap-battle` 0.1.1）修正換歌時要重拍哪些鏡、補上可先移走的 H3 原始輸出與署名網址，相依補上 Item 09；聲音路由的 rap-battle 列補上營利作品用真人錄音的克隆條件。

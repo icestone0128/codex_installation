@@ -109,7 +109,7 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
    python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab stop
    ```
 
-   `check`、`status`、`stop` 不受限。用完一律 `colab stop`。
+   `check`、`status`、`stop`，以及只等雲端跑完再下載的 `pull`、`batch-pull`、只刪檔的 `forget` 不另外問花費。`start`、`full-setup`、`smoke`、`batch`、`film` 開跑前會先查一次雲端：上一次被中斷的安裝或 smoke 還在跑就等它跑完，安裝有步驟失敗就停下；`batch` 中斷後用 `batch-pull` 拿回成果，不要重跑。用完一律 `colab stop`。
 5. 三種跑法（只把 H3 送雲端、全雲端、本機＋雲端一起跑）、上游實測的時間與單元數、閒置約 20 分鐘會被收回、片子資料夾要放在副本裡等限制，整理在 skill 的 `references/colab-cloud.md`。
 
 上游實測（Google AI Pro 帳號）：G4 每小時約 8.9 單元；完整安裝約 10.5 分鐘、約 1.5 單元；只裝 H3 約 3.7 分鐘；全雲端做完一支範本短片（38.5 秒 1080p）約 54 分鐘、約 8 單元。Colab 的方案與價格會變，以當下為準。
@@ -173,6 +173,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" s
 - 2026-10-11 上游替四個 repo 都加上同一份 `cloud/`（Colab 開機、批次、全雲端、本機＋雲端），並修改做片範本與部分工具。用 GitHub API 逐檔比對 Colab 版與 32GB 版的最新版：Colab 版少了 `setup/16gb_sim/` 模擬資料，其餘只有 `README.md`、`configs/profile.cmd`、`docs/hardware.md` 不同。
 - 之後由每週上游追蹤接著比對；2026-10-31 四版都比對到 2026-10-29 的最新 commit（Colab 版 `63e7d97`），變更檔相同，只差 `README.md`。本次整合的是本機＋雲端的鏡頭分配與 `film` 上傳行為，饒舌對決、Ming-3.0-TTS 與唱詞歌工具還沒納入。
 - 2026-11-10：饒舌對決另成 [[60-Rap-Battle-Skill-安裝]]（`rap-battle`）；本 Item 的 `colab film` 加上對決資料夾的關卡，並新增 `colab pull`、`colab forget`。
+- 2026-11-11：`colab pull` 扣掉已經跑過的時間並可加 `--wait`；`start`、`full-setup`、`smoke`、`batch`、`film` 開跑前先查雲端，被中斷的安裝或 smoke 還在跑就等它跑完、完整安裝有 `FAILED` 時停下；`batch` 加中斷紀錄與 `colab batch-pull`。同日再補：上游 `start` 結束後腳本再查一次（完整安裝與只裝 H3 分開說明）、`batch` 監看雲端並在 `batch-pull` 先拿回拍好的鏡、film 中途停了時 `pull` 拿回做好的部分。
 - 所以本 Item 用一個 skill 涵蓋四版，由硬體判斷決定 clone 哪一個；Colab 的操作也能用在本機版的副本上。
 
 ### 採用與改寫
@@ -900,7 +901,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.13.0"
+  version: "0.13.1"
   last-updated: "2026-11-11"
 ---
 
@@ -1067,10 +1068,10 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 - `batch` 讀的是上游 `tools/h3_shot.py` 的分鏡 JSON，首幀、配音、參考圖會自動一起打包上傳，成品下載回各 spec 旁邊。路徑以副本根為準（例如 `pipeline/<片名>/out/h3/S01/spec.json`）。上游要開機後才讀 spec，所以腳本開機前先擋下這些情況，都不花單元：spec 或裡面的素材找不到；同一鏡用多人 `voice_refs`（上游 `batch` 不打包，開機後才會失敗，這種鏡只能本機拍）；seed 和上次拍好的一樣（看同資料夾的 `meta.json`，沿用舊 spec 會拍出同一支，要改 `spec.json` 的 `seed`，改 `film.json` 的 `seeds` 對舊 spec 沒有作用）；一次超過 10 鏡（上游實測約 96 MB 一次上傳會失敗，要分批，機器留著，最後一批才加 `--stop-after`）。加 `--stop-after` 會在下載完自動關機。
 - 全雲端時 `film` 會上傳片子資料夾，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。片資料夾路徑只能有文字、數字與 `_`、`-`、`.`、`/`：上游的雲端指令沒有加引號，含空白、括號、`&` 時腳本會先停下。每個人工關卡之間都會下載一次給人看；已經做好的檔會被跳過，被收回或重開的機器從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`；變數名稱含 `KEY`、`TOKEN`、`SECRET`、`PASSWORD`、`PASSWD`、`CREDENTIAL`、`AUTH`、`BEARER`、`COOKIE` 的 `--env` 一律停下，不送到雲端。
 - 上傳不是每次都整包：上游 2026-10-29 起先問雲端機器已經有哪些檔，`out/` 底下檔名相同、大小也相同的檔就不再傳（上游實測整包 380 MB 時 Colab 上傳會斷）。`out/` 以外的設定、程式、音檔每次都重傳，因為改過但大小沒變的設定檔只比大小會漏掉。上游的 `film` 就算雲端階段失敗也回成功，原因只留在雲端的 log；經 `local_film_setup.py` 時，腳本會把 log 存成片資料夾的 `out/film.log`，失敗或有鏡頭沒拍出來就回非 0 並印出原因。抓不到這份 log 時也回非 0，要人工看過 `out/` 才往下走。上游看到錯誤訊息就不等了、或下載失敗、`out/` 沒帶回來時，腳本會接著每分鐘看一次雲端（最多 2 小時，機器開著照常扣單元），跑完後自己把 `out/` 打包下載回來。上游等滿 2 小時才放棄時，腳本只再看一次：一段跑滿 2 小時多半是卡住了，由使用者決定繼續等（`colab pull <片資料夾> --wait <分鐘>`）還是放棄。雲端根本沒開跑（解壓或啟動失敗）時回非 0，但要等上游空等滿 2 小時才知道（G4 約 18 單元）。畫面寫 `out/ 沒有同步回本機` 時不要重跑 `film`：上傳只略過大小相同的檔，本機的舊檔會蓋掉雲端剛做好的新檔，付過費的重拍就沒了。照畫面馬上執行 `colab pull <片資料夾>`，它只等雲端跑完再下載，不上傳、不開機，所以不另外問花費；等待時間從這一段開始上傳算起，合計約 2 小時，已經超過就只看一次；機器閒置約 20 分鐘會被收回，收回後沒拿回來的就沒了。`film` 中途被打斷（關掉視窗、Ctrl+C、Agent 的背景工作停了）時，腳本會在工具資料夾的 `film-pending/` 留下紀錄，下一次對同一個片資料夾跑 `film`、對同一台機器 `colab stop` 都會先擋下，要先 `colab pull`。`film` 開始前也會先確認雲端沒有另一段還在跑。跑 `film`、`pull`、`start`、`smoke`、`batch`、`batch-pull`、`keepalive` 時本機不能睡，因為是靠它持續查詢雲端讓機器不被當成閒置：macOS 上腳本會自動用 `caffeinate` 擋閒置睡眠，但闔上筆電仍會睡；Windows 請使用者自己在系統設定把睡眠關掉。上傳是把本機檔案解壓蓋在雲端資料夾上，不會刪掉雲端那份：機器還開著時，只在本機刪掉 `out/` 的檔，雲端照樣看到舊檔、跳過不做，同步回來時舊檔又回到本機。要重做某個 `out/` 檔，得讓雲端那份也消失。機器還開著時用 `colab forget <片資料夾> <out/ 底下的檔案樣式…>`：刪掉雲端的檔，把本機的檔移到工具資料夾的 `forgotten/`，不用重開機，接著跑 `film` 就會重做。機器已經關了或要整個重來時，順序是：確認上一段 `film` 已把 `out/` 同步回本機（沒同步回來的東西關機就沒了）→ 把本機要重做的檔移到垃圾桶 → `colab stop` → `start` → 再跑 `film`。機器重開會清空，`film` 會整包上傳本機現況；重開要再付一次安裝的單元，先告訴使用者。
-- 同一台機器上有別支片的 `out/` 還沒拿回本機時，`film` 也會擋下：雲端只有一份 film.log，開另一支片之後再拿回前一支，會讀到這一支的紀錄。`film` 之後的接續等待和 `pull` 一樣，從上傳算起合計約 2 小時。`forget` 遇到雲端還有 film 在跑時，雲端和本機的檔都不動。
-- 中斷後重跑 `start`、`full-setup`、`smoke`、`batch`、`film`：上游重跑時不看雲端是否還在跑上一次的安裝或 smoke，會再起一份，完整安裝還會把所有 ComfyUI 關掉。經 `local_film_setup.py colab` 時，開跑前先查一次雲端。安裝還在跑就等它跑完（最多 60 分鐘，機器開著照常扣單元）再接著做。smoke 還在跑時，`smoke` 等它跑完直接用那次的結果：全部 OK 就下載到 `setup/smoke_out_colab/`、不重跑；`batch`、`film` 也等它跑完，全部 OK 才接著跑，不然停下並說明沒有執行。雲端有 batch 或 film 在跑時，其他子指令不會開始（`film` 照前面的規則）。連不上雲端時一律停下；機器不在時 `smoke` 也停下，因為上游會對不在的機器空等 2 小時。
-- 完整安裝有步驟印 `FAILED` 時，上游的 `start` 看到第一個就停，安裝腳本卻在背景照樣跑完，最後把機器標成裝好；之後重跑 `start` 只會沿用這個環境，不會補裝。腳本會停下列出失敗的步驟，由使用者決定：`stop` 再 `start`（新機器整套重裝，再付一次開機與安裝的單元，先報價），或確認失敗的部分這次用不到（例如用 Suno 時的 YuE2）時，同一行加 `--accept-setup-failures`。腳本會在那台機器記下，之後不再為這些失敗停下。
-- `batch` 上傳後，腳本在工具資料夾的 `batch-pending/` 留紀錄，直到成果放回各 spec 旁邊。中途斷掉（關掉視窗、Ctrl+C、Agent 的背景工作停了、下載失敗）時**不要重跑 `batch`**：上游會用新的批次名稱整批重拍，雲端還在跑時兩批搶同一組 ComfyUI。改跑 `colab batch-pull`，它只等和下載，不上傳也不開機，所以不另外問花費：等雲端那批跑完（從上傳算起合計約 2 小時，已經超過就只看一次，使用者要繼續等就加 `--wait <分鐘>`），把拍好的鏡放回各 spec 旁邊，列出沒拍出來的鏡；它不會關機。紀錄還在時，下一次 `batch` 和同一台的 `stop` 都會擋下。機器被收回時，上游會每 15 秒重查、永遠不停；腳本看到機器不在的字樣，或連續約 5 分鐘查不到進度時自己確認機器不在，就結束上游並回報成果沒了。
+- 同一台機器上有別支片的 `out/` 還沒拿回本機時，`film` 也會擋下：雲端只有一份 film.log，開另一支片之後再拿回前一支，會讀到這一支的紀錄。`film` 之後的接續等待和 `pull` 一樣，從上傳算起合計約 2 小時。`forget` 遇到雲端還有 film 在跑時，雲端和本機的檔都不動。判斷 film 在跑，要 film.log 沒有結束標記、而且跑它的程式還在；程式不在了卻沒有結束標記（多半是機器重啟或記憶體不夠），`pull` 會把已經做好的部分拿回來，停下說明這一段中途停了。
+- 中斷後重跑 `start`、`full-setup`、`smoke`、`batch`、`film`：上游重跑時不看雲端是否還在跑上一次的安裝或 smoke，會再起一份，完整安裝還會把所有 ComfyUI 關掉。經 `local_film_setup.py colab` 時，開跑前先查一次雲端。安裝還在跑就等它跑完（最多 60 分鐘，機器開著照常扣單元）再接著做。smoke 還在跑時，`smoke` 等它跑完直接用那次的結果：全部 OK 就下載到 `setup/smoke_out_colab/`、不重跑；`batch`、`film` 也等它跑完，全部 OK 才接著跑，不然停下並說明沒有執行。雲端有 batch 或 film 在跑時，其他子指令不會開始（`film` 照前面的規則）。連不上雲端時一律停下；機器不在時 `smoke` 也停下，因為上游會對不在的機器空等 2 小時。完整安裝中途停了（紀錄裡沒有 `FULL_DONE`）時，`smoke`、`film` 停下，`start` 交給上游整套重裝。
+- 完整安裝有步驟印 `FAILED` 時，上游的 `start` 通常看到第一個就停（安裝剛好在同一輪查詢內結束時會照常回成功），安裝腳本卻在背景照樣跑完，最後把機器標成裝好；之後重跑 `start` 只會沿用這個環境，不會補裝。經 `local_film_setup.py` 跑 `start` 時，上游結束後腳本會再查一次：安裝還在背景跑，就說明直接重跑同一個指令（腳本會先等它跑完，不會重裝）；已經裝完而有失敗，就列出失敗的步驟並回非 0。之後的子指令遇到這種機器也會停下，由使用者決定：`stop` 再 `start`（新機器整套重裝，再付一次開機與安裝的單元，先報價），或確認失敗的部分這次用不到（例如用 Suno 時的 YuE2）時，同一行加 `--accept-setup-failures`。腳本會印出接受的清單並在那台機器記下，之後不再為這些失敗停下。只裝 H3（`--h3-only`）時，上游的安裝程式遇到失敗就整個結束，重跑會再付一次安裝費、還可能跳過失敗的那一步；可靠的做法是 `stop` 再 `start --h3-only`。
+- `batch` 上傳後，腳本在工具資料夾的 `batch-pending/` 留紀錄，直到成果放回各 spec 旁邊。中途斷掉（關掉視窗、Ctrl+C、Agent 的背景工作停了、下載失敗）時**不要重跑 `batch`**：上游會用新的批次名稱整批重拍，雲端還在跑時兩批搶同一組 ComfyUI。改跑 `colab batch-pull`，它只等和下載，不上傳也不開機，所以不另外問花費：等雲端那批跑完（從上傳算起合計約 2 小時，已經超過就只看一次，使用者要繼續等就加 `--wait <分鐘>`），把拍好的鏡放回各 spec 旁邊，列出沒拍出來的鏡；它不會關機。紀錄還在時，下一次 `batch` 和同一台的 `stop` 都會擋下。機器被收回時，上游會每 15 秒重查、永遠不停；腳本看到機器不在的字樣，或連續約 5 分鐘查不到進度時自己確認機器不在，就結束上游並回報成果沒了。上游等這批跑完也沒有時間上限，所以腳本每 5 分鐘自己看一次雲端：上傳完成後 10 分鐘雲端都沒有解開這一批（解壓或開跑失敗）、批次程式停了、或從上傳算起超過 2 小時還沒寫下完成，就結束上游並說明。後兩種要馬上跑 `batch-pull`（機器閒置約 20 分鐘會被收回）：批次程式停了，它拿回已經拍好的鏡；雲端還在跑，它等到時間到，也會先把已經拍好的鏡拿回來、紀錄留著。它只拿上游已經記錄完成的鏡，不會拿到寫到一半的片段。`batch-pull` 找不到那一批時，會看雲端機器的開機時間與 `/content/jobs` 在不在，多半分得出是上傳完成前就停了，還是機器已經換過一台（那樣成果就沒了）。
 - 上游的 `film` 會把本機環境裡的 `OPENAI_API_KEY` 自動帶到雲端機器（給它新加的饒舌對決範本畫圖用）。經 `local_film_setup.py colab` 呼叫上游時，這個變數會先被拿掉，`--env` 也擋下名稱像金鑰的變數（見上一條；只看名稱，值本身不檢查，所以不要把金鑰換個名字帶上去）。不經這支腳本、自己直接跑上游 `colab_h3.py` 就沒有這兩道防護，所以一律走 `local_film_setup.py`。片子資料夾裡有 `battle.json` 時，上游會改跑饒舌對決的 `make_battle.py`，流程見全域 skill `rap-battle`；`film` 要明列 stage，`image_backend` 是 `img25` 時畫圖階段會停下，因為金鑰不帶上去。
 - 台詞照上游方法時，參考音（`voices`）與 H3 自念都在雲端完成，不經本 skill 的腳本。雲端機器雖然裝了 Ming，上游沒有讓一般短片在雲端呼叫它的指令，所以念錯的句子照上游退到 BreezyVoice：在那一句加 `fixed`，`film … voices --yes` 只念 `fixed` 的句子，再重拍那一鏡（雲端那份 `clip.mp4` 要先清掉，見上一條的重做順序）。BreezyVoice 也不行時，才停下問使用者要不要整支片改走 `voice-reply`。
 - 使用者同意整支片改走 `voice-reply` 時，先刪掉已用 `h3_ref` 拍好的有台詞鏡頭（雲端那份也要清），在本機先跑 `film_voice_reply.py make` 與 `check`，音檔會跟著片子資料夾上傳。`film` 會擋沒給 stage 或含 `voices` 的呼叫（`voices` 會改用 BreezyVoice 重念），`h3`、`amb`、`edl`、`music`、`cut`、`review` 要有通過且之後沒改過的 `check` 才放行。做法見 [production-flow.md](production-flow.md)〈工具無法使用時：voice-reply 固定音軌〉。
@@ -1139,7 +1140,7 @@ python3 <副本>/cloud/colab_plan.py <…同上…> --local busy                
 | :-- | :-- |
 | `colab` 指令一執行就因 `termios` 失敗（Windows） | 重跑 `install --tier colab`，會再套一次修補 |
 | 偶爾 `Connection was lost` 或等回覆逾時 | 上游會自動重試；長工作本來就在雲端背景跑，再查進度即可 |
-| 回 503／502、大檔上傳到一半斷掉，或批次查進度失敗就整個中斷 | 上游 2026-11-01 起把 503／502 也列入自動重試，上傳與下載各最多試 4 次（間隔逐次拉長），查進度沒拿到回應時只跳過這一輪、不當成雲端出錯。舊副本沒有這些處理：先 `install` 更新副本；批次被誤判中斷時，雲端那批通常還在跑，先查進度再決定要不要重送，不要直接重開機（依上游程式與說明，未實跑） |
+| 回 503／502、大檔上傳到一半斷掉，或批次查進度失敗就整個中斷 | 上游 2026-11-01 起把 503／502 也列入自動重試，上傳與下載各最多試 4 次（間隔逐次拉長），查進度沒拿到回應時只跳過這一輪、不當成雲端出錯。舊副本沒有這些處理：先 `install` 更新副本；批次被誤判中斷時，雲端那批通常還在跑：不要重送也不要重開機，改跑 `batch-pull` 等它跑完、拿回成果（依上游程式與說明，未實跑） |
 | 回報 `Session … not found` 或 `appears to be lost` | 機器被收回了，重新 `start` |
 | `start`、`smoke`、`batch` 跑到一半被中斷 | 重跑同一個指令，腳本會先等雲端那份跑完；`batch` 改跑 `batch-pull`，見〈三種跑法〉 |
 | 開機被拒 | 這個帳號開不了該型號，或單元不夠；先 `colab check` |
@@ -2757,6 +2758,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 import zipfile
@@ -2853,6 +2855,9 @@ SETUP_SCRIPTS = {"full": ("install_full.sh", "/content/install_full.log", "FULL_
                  "batch": ("run_batch.py", "", "")}
 GUARDED_SUBS = ("start", "full-setup", "smoke", "batch", "film")
 FAILS_OK_FILE = "/content/setup_fails_ok"
+# Upstream's film runs `sh -c '... make_film.py ... > /content/film.log 2>&1; echo FILM_EXIT $? >> /content/film.log'`:
+# that shell lives exactly as long as the run, so its command line tells a running film from one that was killed.
+FILM_PROC = "echo FILM_EXIT"
 ACCEPT_FAILS = "--accept-setup-failures"
 BATCH_UPLOAD_LINE = re.compile(r"\[batch\] \d+ 鏡，上傳 ")
 BATCH_DONE_LINE = "[batch] 完成 "
@@ -3722,10 +3727,13 @@ def colab_exec(cli: str, session: str, code: str, marker: str, tries: int = 3) -
 
 
 def read_film_log(cli: str, session: str) -> tuple[str, str | None]:
-    """(state, log): state is "ok", "none" (the machine has no film.log), "gone" (no machine) or "unreachable"."""
-    code = ("import os\np = '/content/film.log'\n"
-            f"print({FILM_LOG_MARK!r} + ('|' if os.path.exists(p) else '-'))\n"
-            "print(open(p, errors='replace').read() if os.path.exists(p) else '')\n")
+    """(state, log): "ok", "dead" (film.log without FILM_EXIT and upstream's shell gone), "none" (no film.log), "gone" or "unreachable"."""
+    # look for the process first: once it is gone, its FILM_EXIT line is already in the log
+    code = ("import os, subprocess\np = '/content/film.log'\n"
+            f"alive = subprocess.run(['pgrep', '-f', {FILM_PROC!r}], capture_output=True).returncode == 0\n"
+            "text = open(p, errors='replace').read() if os.path.exists(p) else ''\n"
+            f"print({FILM_LOG_MARK!r} + ('|' if os.path.exists(p) else '-') + ('!' if os.path.exists(p) and not alive and 'FILM_EXIT' not in text else ''))\n"
+            "print(text)\n")
     answer = colab_exec(cli, session, code, FILM_LOG_MARK)
     if answer is None:
         return "unreachable", None
@@ -3733,6 +3741,8 @@ def read_film_log(cli: str, session: str) -> tuple[str, str | None]:
         return "gone", None
     if answer[0] != "|":
         return "none", None
+    if answer[1:2] == "!":
+        return "dead", answer[2:].lstrip("\n")
     return "ok", answer[1:].lstrip("\n")
 
 
@@ -3801,8 +3811,9 @@ def prepare_film_log(cli: str, session: str) -> str:
     Upstream empties the log only when the new run starts, so after an upload that was cut short `local_film_setup.py colab pull` would
     otherwise read the last run's FILM_EXIT and report it as this one.
     """
-    code = ("import os\np = '/content/film.log'\n"
-            "busy = os.path.exists(p) and 'FILM_EXIT' not in open(p, errors='replace').read()\n"
+    code = ("import os, subprocess\np = '/content/film.log'\n"
+            f"alive = subprocess.run(['pgrep', '-f', {FILM_PROC!r}], capture_output=True).returncode == 0\n"
+            "busy = alive and os.path.exists(p) and 'FILM_EXIT' not in open(p, errors='replace').read()\n"
             "if os.path.exists(p) and not busy:\n    os.replace(p, '/content/film.prev.log')\n"
             f"print({PREP_MARK!r} + ('RUNNING' if busy else 'READY'))\n")
     answer = colab_exec(cli, session, code, PREP_MARK)
@@ -3827,7 +3838,7 @@ def save_film_log(fd: Path | None, log: str | None) -> None:
 
 
 def wait_for_film_end(cli: str, session: str, minutes: int = 120) -> tuple[str, str | None]:
-    """("ended" | "gone" | "none" | "timeout" | "unreachable", last log read).
+    """("ended" | "dead" | "gone" | "none" | "timeout" | "unreachable", last log read).
 
     Asking every minute also keeps the machine from being reclaimed as idle. A read that fails is tried again until
     time runs out, so a passing network problem does not end the wait while the run is still going.
@@ -3839,6 +3850,8 @@ def wait_for_film_end(cli: str, session: str, minutes: int = 120) -> tuple[str, 
         state, current = read_film_log(cli, session)
         if state in ("gone", "none"):
             return state, log
+        if state == "dead":
+            return "dead", current
         if current is None:
             misses += 1
             if log is None and misses >= 5:
@@ -3931,6 +3944,15 @@ def pull_film(cli: str, session: str, repo: Path, fd: Path, home: Path, minutes:
             return 1
         echo("[local-ai-short-film] 雲端機器上沒有 film 的紀錄（/content/film.log），沒有東西要拿回來。中間機器被收回或重開過的話，上一段沒拿回來的成果已經沒了，本機 out/ 停在上一次同步；可以再跑 film。\n")
         return 0
+    if state == "dead":
+        synced = sync_film_out(cli, session, repo, fd)
+        save_film_log(fd, log)  # after the sync: the VM's out/ holds an older film.log
+        if synced:
+            pending.unlink(missing_ok=True)
+        echo("STOP：雲端這一段中途停了：film.log 沒有結束標記，跑它的程式也不在了（多半是機器重啟或記憶體不夠）。"
+             + ("已經做好的部分同步回 out/ 了；" if synced else f"out/ 沒有同步回本機，馬上再執行 {again}；")
+             + "out/film.log 是停下前的輸出。重跑這一段要再花單元，先告訴使用者。\n")
+        return 1
     if state == "unreachable":
         echo(f"STOP：連不上雲端機器（colab 指令一直失敗），out/ 沒有同步回本機。先用 local_film_setup.py colab status 確認，再執行 {again}；不要重跑 film。\n")
         return 1
@@ -4093,9 +4115,10 @@ def cmd_colab_forget(home: Path, repo: Path, rest: list[str], idx: int, cli: str
         return 2
     local_files = sorted({f for pattern in patterns for f in fd.glob(pattern) if f.is_file()})
     root = "/content/repo/" + fd.resolve().relative_to(repo.resolve()).as_posix()
-    code = ("import glob, json, os\n"
+    code = ("import glob, json, os, subprocess\n"
             "log = '/content/film.log'\n"
-            "running = os.path.exists(log) and 'FILM_EXIT' not in open(log, errors='replace').read()\n"
+            f"alive = subprocess.run(['pgrep', '-f', {FILM_PROC!r}], capture_output=True).returncode == 0\n"
+            "running = alive and os.path.exists(log) and 'FILM_EXIT' not in open(log, errors='replace').read()\n"
             f"root = {json.dumps(root)}\npatterns = {json.dumps(patterns)}\n"
             "gone = [] if running else sorted({f for p in patterns for f in glob.glob(os.path.join(glob.escape(root), p)) if os.path.isfile(f)})\n"
             "for f in gone:\n    os.remove(f)\n"
@@ -4132,7 +4155,8 @@ def vm_setup_state(cli: str, session: str) -> tuple[str, dict]:
             "full, film = read('/content/install_full.log'), read('/content/film.log')\n"
             "fails = [l for l in full.splitlines() if 'FAILED' in l][-10:]\n"
             "info = {k + '_busy': busy(s) and not (end and end in read(log)) for k, (s, log, end) in scripts.items()}\n"
-            "info.update(film_busy=bool(film) and 'FILM_EXIT' not in film, full_done='FULL_DONE' in full,\n"
+            f"info.update(film_busy=bool(film) and 'FILM_EXIT' not in film and busy({FILM_PROC!r}), full_done='FULL_DONE' in full,\n"
+            "            full_started=bool(full),\n"
             "            setup_done='SETUP_DONE' in read('/content/setup_h3.log'), fails=fails,\n"
             f"            fails_ok=bool(fails) and read({FAILS_OK_FILE!r}) == chr(10).join(fails),\n"
             "            smoke_tail=read('/content/smoke.log')[-3000:])\n"
@@ -4204,6 +4228,13 @@ def wait_stop_message(status: str, what: str, sub: str) -> str:
                        "把已花的時間告訴使用者，由使用者決定再等（重跑同一個指令）或 local_film_setup.py colab stop。\n"}[status]
 
 
+def install_fail_message(fails: list[str], blocked: str) -> str:
+    return ("STOP：這台的完整安裝有步驟失敗：\n" + "\n".join(fails) + "\n"
+            f"上游的安裝腳本不論成敗最後都把機器標成裝好，重跑 start 只會沿用這個環境，不會補裝。{blocked}由使用者決定："
+            "先 local_film_setup.py colab stop 再 start（新機器整套重裝，再付一次開機與安裝的單元，先報價）；"
+            f"或確認失敗的部分這次用不到（例如用 Suno 時的 YuE2），下一個子指令（例如重跑這一個）同一行加 {ACCEPT_FAILS}，這台之後就不再擋。\n")
+
+
 def setup_guard(cli: str, session: str, sub: str, repo: Path, accept_fails: bool) -> int | None:
     """Exit code when `sub` must not be handed to upstream now, or None to go on.
 
@@ -4236,20 +4267,22 @@ def setup_guard(cli: str, session: str, sub: str, repo: Path, accept_fails: bool
         if status != "ok":
             echo(wait_stop_message(status, "安裝", sub))
             return 1
-    fails = [str(line) for line in info.get("fails", [])]
+    if info.get("full_started") and not info.get("full_done") and sub in ("smoke", "film"):
+        echo(f"STOP：雲端的完整安裝沒有跑完（中途停了，紀錄裡沒有 FULL_DONE），{sub} 沒有開始。"
+             "重跑 local_film_setup.py colab start --yes 會整套重裝（約 10.5 分鐘、約 1.5 單元，先報價）。\n")
+        return 1
+    # only an install that ran to the end is marked installed; one that died midway is installed again by upstream
+    fails = [str(line) for line in info.get("fails", [])] if info.get("full_done") else []
     if fails and not info.get("fails_ok"):
         if not accept_fails:
-            echo("STOP：這台的完整安裝有步驟失敗：\n" + "\n".join(fails) + "\n"
-                 "上游的安裝腳本不論成敗最後都把機器標成裝好，重跑 start 只會沿用這個環境，不會補裝。"
-                 f"{sub} 沒有開始。由使用者決定：先 local_film_setup.py colab stop 再 start（新機器整套重裝，再付一次開機與安裝的單元，先報價）；"
-                 f"或確認失敗的部分這次用不到（例如用 Suno 時的 YuE2），同一行加 {ACCEPT_FAILS} 繼續，這台之後就不再擋。\n")
+            echo(install_fail_message(fails, f"{sub} 沒有開始。"))
             return 1
         written = colab_exec(cli, session, f"open({FAILS_OK_FILE!r}, 'w').write({json.dumps(chr(10).join(fails))})\n"
                                            f"print({STATE_MARK!r} + 'OK')\n", STATE_MARK)
         if not (written or "").startswith("OK"):
             echo(f"STOP：連不上雲端機器，沒記下使用者的確認，{sub} 沒有開始。稍後重跑同一個指令。\n")
             return 2
-        echo("[local-ai-short-film] 使用者確認安裝失敗的部分這次用不到，這台之後不再為這些失敗停下。\n")
+        echo("[local-ai-short-film] 使用者確認下面這些安裝失敗這次用不到，這台之後不再為它們停下：\n" + "\n".join(fails) + "\n")
     if info.get("full_done") and not info.get("setup_done"):
         # upstream's start writes this right after a full install; an interrupted start never got there, and batch looks for it
         colab_exec(cli, session, f"open('/content/setup_h3.log', 'a').write('SETUP_DONE\\n')\nprint({STATE_MARK!r} + 'OK')\n", STATE_MARK)
@@ -4279,6 +4312,33 @@ def setup_guard(cli: str, session: str, sub: str, repo: Path, accept_fails: bool
     return None
 
 
+def wants_h3_only(args: list[str]) -> bool:
+    """Upstream's argparse also takes abbreviations such as --h3 for --h3-only."""
+    return any(len(tok) > 3 and "--h3-only".startswith(tok.split("=", 1)[0]) for tok in args)
+
+
+def post_setup_check(cli: str, session: str, h3_only: bool, code: int) -> int:
+    """After upstream's start or full-setup: the real next step when the install did not end cleanly."""
+    if h3_only:
+        if code != 0:
+            echo("[local-ai-short-film] 只裝 H3 時，上游的安裝程式遇到失敗就結束了，背景可能還有模型在下載。"
+                 "重跑 start --h3-only 會再付一次安裝費，而且可能跳過裝失敗的那一步；可靠的做法是 local_film_setup.py colab stop "
+                 "再 start --h3-only（新機器重裝，先報價）。失敗的不是安裝（例如開機被拒），就照上面上游的訊息處理。\n")
+        return code
+    status, info = vm_setup_state(cli, session)
+    if status != "ok":
+        return code
+    if info.get("full_busy"):
+        echo("[local-ai-short-film] 上游已經不等了（多半是看到第一個 FAILED），但雲端的完整安裝還在背景跑。不要 stop：直接重跑同一個指令，"
+             "腳本會先等它跑完、再列出失敗的步驟讓使用者決定；安裝在等待中正常跑完就不會重裝，報價時照實說這一步只會等。\n")
+        return code or 1
+    fails = [str(line) for line in info.get("fails", [])] if info.get("full_done") else []
+    if fails and not info.get("fails_ok"):
+        echo(install_fail_message(fails, "之後的 smoke、batch、film 都會先停下。"))
+        return 1
+    return code
+
+
 def batch_pending_file(home: Path, session: str) -> Path:
     """Exists from the upload of a `colab batch` until its outputs are back next to each spec."""
     return home / "batch-pending" / (re.sub(r"[^\w.-]", "_", session) + ".json")
@@ -4300,7 +4360,32 @@ def batch_pending_error(home: Path, session: str) -> str | None:
             f"先執行 {batch_pull_command(session)}，它會等雲端跑完，再把成果放回各 spec 旁邊")
 
 
-def run_batch(cli: str, cmd: list[str], repo: Path, stdin, session: str, jobs: dict[str, str], home: Path) -> int:
+def batch_watchdog(cli: str, session: str, after: str, ids: list[str], proc, stop: threading.Event, watch: dict,
+                   every: float = 300, missing_after: float = 600, limit: float = 7200) -> None:
+    """Upstream's batch waits for DONE with no limit; end it when the batch never showed up, stopped, or ran too long."""
+    started = time.monotonic()
+    while not stop.wait(every):
+        status, info = batch_state(cli, session, after, ids)
+        elapsed = time.monotonic() - started
+        why = None
+        if status == "gone":
+            why = "gone"
+        elif status == "ok" and not info.get("batch"):
+            # the zip stops changing once the upload is done; upstream retries a slow upload for up to two hours
+            age = info.get("uploaded_age")
+            why = "missing" if isinstance(age, (int, float)) and age >= missing_after else None
+        elif status == "ok" and not info.get("running") and not info.get("done"):
+            why = "dead"
+        if why is None and elapsed >= limit and not info.get("done"):
+            why = "timeout"
+        if why:
+            watch["why"] = why
+            proc.terminate()
+            return
+
+
+def run_batch(cli: str, cmd: list[str], repo: Path, stdin, session: str, jobs: dict[str, str], home: Path,
+              watch_every: float = 300) -> int:
     """Run colab_h3.py batch, keeping a record from the upload until the outputs are back so they can still be fetched."""
     pending = batch_pending_file(home, session)
     after = dt.datetime.now().strftime("b%Y%m%d_%H%M%S")  # upstream names the batch after the local time, a moment later
@@ -4308,6 +4393,7 @@ def run_batch(cli: str, cmd: list[str], repo: Path, stdin, session: str, jobs: d
     proc = subprocess.Popen(cmd, cwd=str(repo), env=colab_env(), stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace", bufsize=1)
     done, upload_failed, gone, misses = False, False, False, 0
+    watch, stop, watcher = {"why": None}, threading.Event(), None
     for line in proc.stdout:
         echo(line)
         if line.startswith(BATCH_POLL_MISS):
@@ -4316,8 +4402,11 @@ def run_batch(cli: str, cmd: list[str], repo: Path, stdin, session: str, jobs: d
             misses = 0  # real progress; other lines can be the rest of the CLI's answer that the miss line began
         if BATCH_UPLOAD_LINE.match(line) and not pending.is_file():
             pending.parent.mkdir(parents=True, exist_ok=True)
-            pending.write_text(json.dumps({"session": session, "after": after, "jobs": jobs,
+            pending.write_text(json.dumps({"session": session, "after": after, "jobs": jobs, "epoch": time.time(),
                                            "started": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False), encoding="utf-8")
+            watcher = threading.Thread(target=batch_watchdog, args=(cli, session, after, list(jobs), proc, stop, watch),
+                                       kwargs={"every": watch_every}, daemon=True)
+            watcher.start()
         done = done or line.startswith(BATCH_DONE_LINE)
         upload_failed = upload_failed or FILM_UPLOAD_FAILED in line
         # upstream asks every 15 seconds with no time limit and shows only the end of the CLI's answer
@@ -4326,10 +4415,27 @@ def run_batch(cli: str, cmd: list[str], repo: Path, stdin, session: str, jobs: d
             gone = True
             proc.terminate()
             break
+    stop.set()
+    if watcher is not None:
+        watcher.join(timeout=10)
     code = proc.wait()
     if done:
         pending.unlink(missing_ok=True)  # upstream put every output back itself
         return code
+    gone = gone or watch["why"] == "gone"
+    if watch["why"] == "missing":
+        pending.unlink(missing_ok=True)
+        echo("STOP：上傳完成後 10 分鐘，雲端都沒有解開這一批（解壓或開跑那一步沒成功，上游不會印原因），這批沒有開始拍。"
+             "機器開著照常扣單元；重送前先把情況告訴使用者，不用就 local_film_setup.py colab stop。\n")
+        return 1
+    if watch["why"] in ("dead", "timeout"):
+        echo(("STOP：雲端的批次程式停了，沒有跑完。成果還沒拿回本機，" if watch["why"] == "dead" else
+              "STOP：這批從上傳算起跑了 2 小時還沒完，多半是卡住了，機器開著照常扣單元。成果還沒拿回本機，")
+             + f"馬上執行 {batch_pull_command(session)}，沒有人在查的話機器閒置約 20 分鐘就會被收回。"
+             + ("它會拿回已經拍好的鏡。" if watch["why"] == "dead" else
+                "雲端還在跑時它會等到時間到，再先把已經拍好的鏡拿回來；要等多久先問使用者（--wait <分鐘>）。")
+             + "不要重跑 batch。\n")
+        return 1
     if gone:
         pending.unlink(missing_ok=True)
         echo("STOP：雲端機器已經不在（閒置約 20 分鐘會被收回），這批還沒拿回來的成果沒了。重拍要再開機、再花單元，先告訴使用者。\n")
@@ -4345,7 +4451,8 @@ def run_batch(cli: str, cmd: list[str], repo: Path, stdin, session: str, jobs: d
 
 
 def batch_state(cli: str, session: str, after: str, ids: list[str]) -> tuple[str, dict]:
-    """("ok" | "gone" | "unreachable", the newest batch on the VM with exactly these jobs: name, running, done)."""
+    """("ok" | "gone" | "unreachable", info): the newest batch with exactly these jobs (name, running, done), the VM's boot time,
+    whether /content/jobs exists, and how long ago the batch's zip last changed (it grows while the upload runs)."""
     code = ("import glob, json, os, subprocess\n"
             f"after, ids, found = {json.dumps(after)}, {json.dumps(sorted(ids))}, None\n"
             "for f in sorted(glob.glob('/content/jobs/b*/jobs.json')):\n"
@@ -4353,12 +4460,17 @@ def batch_state(cli: str, session: str, after: str, ids: list[str]) -> tuple[str
             "    try:\n        mine = sorted(j['id'] for j in json.load(open(f, encoding='utf-8')))\n"
             "    except Exception:\n        continue\n"
             "    if name >= after and mine == ids:\n        found = name\n"
-            "info = {'batch': found}\n"
+            "import time\n"
+            "info = {'batch': found, 'boot': time.time() - float(open('/proc/uptime').read().split()[0]),\n"
+            "        'jobs_dir': os.path.isdir('/content/jobs')}\n"
+            "zips = [z for z in glob.glob('/content/jobs/b*.zip') if not z.endswith(('_out.zip', '_pull.zip'))\n"
+            "        and os.path.basename(z)[:-4] >= after]\n"
+            "if zips:\n    info['uploaded_age'] = time.time() - max(os.path.getmtime(z) for z in zips)\n"
             "if found:\n"
+            "    running = subprocess.run(['pgrep', '-f', 'run_batch.py ' + found], capture_output=True).returncode == 0\n"
             "    p = '/content/jobs/' + found + '/progress.jsonl'\n"
-            "    prog = open(p, errors='replace').read() if os.path.exists(p) else ''\n"
-            "    info.update(running=subprocess.run(['pgrep', '-f', 'run_batch.py ' + found], capture_output=True).returncode == 0,\n"
-            "                done='\"event\": \"DONE\"' in prog)\n"
+            "    prog = open(p, errors='replace').read() if os.path.exists(p) else ''  # read after: DONE is written before it ends\n"
+            "    info.update(running=running, done='\"event\": \"DONE\"' in prog)\n"
             f"print({BATCH_MARK!r} + json.dumps(info))\n")
     answer = colab_exec(cli, session, code, BATCH_MARK)
     if answer is None:
@@ -4375,19 +4487,24 @@ def batch_state(cli: str, session: str, after: str, ids: list[str]) -> tuple[str
 def fetch_batch_out(cli: str, session: str, batch: str, jobs: dict[str, str]) -> tuple[list[str], dict] | None:
     """Zip every job's out/ on the VM, download it and put each file next to its spec.
 
-    Returns the job ids that have a clip.mp4 and upstream's error text for the failed ones (progress.jsonl), or None.
+    Only jobs upstream has logged as finished (progress.jsonl) are taken, so this also works while the batch still runs
+    and never copies a clip that is being written. Returns the ids that came out right and the error text of the failed ones.
     """
     code = ("import json, os, zipfile\n"
             f"d, ids = '/content/jobs/' + {json.dumps(batch)}, {json.dumps(sorted(jobs))}\n"
-            "made, errs = [], {}\n"
+            "made, errs, finished = set(), {}, set()\n"
             "p = d + '/progress.jsonl'\n"
             "for l in (open(p, errors='replace').read().splitlines() if os.path.exists(p) else []):\n"
             "    try:\n        e = json.loads(l)\n    except ValueError:\n        continue\n"
-            "    if e.get('event') == 'job' and not e.get('ok'):\n        errs[e.get('id')] = str(e.get('err', ''))[-300:]\n"
+            "    if e.get('event') == 'job':\n"
+            "        finished.add(e.get('id'))\n"
+            "        if e.get('ok'):\n            made.add(e.get('id'))\n"
+            "        else:\n            errs[e.get('id')] = str(e.get('err', ''))[-300:]\n"
+            "made = sorted(made)\n"
             "with zipfile.ZipFile(d + '_pull.zip', 'w', zipfile.ZIP_STORED) as z:\n"
             "    for i in ids:\n"
             "        out = os.path.join(d, i, 'out')\n"
-            "        if os.path.isfile(os.path.join(out, 'clip.mp4')):\n            made.append(i)\n"
+            "        if i not in finished:\n            continue\n"
             "        for r, _, fs in os.walk(out):\n"
             "            for f in fs:\n"
             "                z.write(os.path.join(r, f), i + '/' + os.path.relpath(os.path.join(r, f), out).replace(os.sep, '/'))\n"
@@ -4456,14 +4573,23 @@ def cmd_colab_batch_pull(home: Path, rest: list[str], idx: int, cli: str) -> int
         state, misses = current, 0
         if not state.get("batch"):
             pending.unlink(missing_ok=True)
+            epoch, boot = info.get("epoch"), state.get("boot")
+            # upstream makes /content/jobs right before the upload, so a machine without it is not the one the batch went to
+            if state.get("jobs_dir") is False or (isinstance(epoch, (int, float)) and isinstance(boot, (int, float)) and boot > epoch + 60):
+                echo("STOP：現在這台機器是這批送出之後才開的，送出時那台已經被收回，這批的成果沒了。重拍要再花單元，先告訴使用者。\n")
+                return 1
             echo("[local-ai-short-film] 雲端沒有這一批（上傳完成前就停了），沒有東西要拿回來，可以重跑 batch。\n")
             return 0
         if not state.get("running"):
             break
     else:
-        echo("STOP：雲端這批還沒跑完（或一直連不上），成果還沒拿回本機，機器開著照常扣單元（G4 每小時約 8.9 單元）。"
-             f"把已經花的時間告訴使用者，由使用者決定：繼續等就問要等多久，馬上執行 {again} --wait <分鐘>；"
-             "放棄就把工具資料夾 batch-pending/ 裡這台的紀錄移到垃圾桶，再 local_film_setup.py colab stop，雲端的成果會跟著沒了。\n")
+        partial = fetch_batch_out(cli, session, str(state["batch"]), {str(k): str(v) for k, v in jobs.items()}) if state.get("batch") else None
+        got = (f"已經拍好的 {len(partial[0])} 鏡先拿回來放到各 spec 旁邊了（{' '.join(partial[0]) or '還沒有'}）；"
+               if partial is not None else "")
+        echo("STOP：雲端這批還沒跑完（或一直連不上），機器開著照常扣單元（G4 每小時約 8.9 單元）。" + got
+             + f"紀錄還留著。把已經花的時間告訴使用者，由使用者決定：繼續等就問要等多久，馬上執行 {again} --wait <分鐘>；"
+             "放棄就把工具資料夾 batch-pending/ 裡這台的紀錄移到垃圾桶，再 local_film_setup.py colab stop，還沒拿回的成果會跟著沒了。"
+             "沒有人在查的話，機器閒置約 20 分鐘就會被收回。\n")
         return 1
     fetched = fetch_batch_out(cli, session, str(state["batch"]), {str(k): str(v) for k, v in jobs.items()})
     if fetched is None:
@@ -4647,7 +4773,10 @@ def cmd_colab(args: argparse.Namespace) -> int:
         return run_batch(find_colab_cli(), cmd, repo, stdin, colab_session_name(rest, idx), batch_jobs(repo, rest[idx + 1:]), args.home)
     if sub not in COLAB_FREE | {"help"}:
         keep_awake()  # start, smoke, keepalive, batch and hybrid wait on the VM too; a sleeping computer stops the polling
-    return subprocess.call(cmd, cwd=str(repo), env=hybrid_env(machines) if sub == "hybrid" else colab_env(), stdin=stdin)
+    code = subprocess.call(cmd, cwd=str(repo), env=hybrid_env(machines) if sub == "hybrid" else colab_env(), stdin=stdin)
+    if sub in ("start", "full-setup"):
+        return post_setup_check(find_colab_cli(), colab_session_name(rest, idx), sub == "start" and wants_h3_only(rest[idx + 1:]), code)
+    return code
 
 
 def cmd_record_runtime(args: argparse.Namespace) -> int:
@@ -4885,6 +5014,7 @@ import io
 import json
 import sys
 import tempfile
+import threading
 import unittest
 import zipfile
 from pathlib import Path
@@ -5149,6 +5279,50 @@ class ColabPullTests(unittest.TestCase):
             with self.subTest(answer=answer), patch.object(local_film_setup, "colab_exec", return_value=answer):
                 self.assertEqual(local_film_setup.read_film_log("colab", "h3"), expected)
 
+    def test_a_film_whose_shell_is_gone_is_dead_not_running(self):
+        with patch.object(local_film_setup, "colab_exec", return_value="|!\npartial\n"):
+            self.assertEqual(local_film_setup.read_film_log("colab", "h3"), ("dead", "partial\n"))
+        with patch.object(local_film_setup, "colab_exec", return_value=None) as run:
+            local_film_setup.read_film_log("colab", "h3")
+        sent = run.call_args[0][2]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            fake = root / "pgrep"
+            fake.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+            fake.chmod(0o755)
+            for log, mark in (("[stage] h3\n", "|!"), ("[stage] h3\nFILM_EXIT 0\n", "|\n")):
+                (root / "film.log").write_text(log, encoding="utf-8")
+                code = sent.replace("/content/", f"{root}/").replace("['pgrep'", f"[{str(fake)!r}")
+                out = local_film_setup.subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True).stdout
+                self.assertTrue(out.split(local_film_setup.FILM_LOG_MARK, 1)[1].startswith(mark), out)
+        with patch.object(local_film_setup.time, "sleep"), \
+                patch.object(local_film_setup, "read_film_log", side_effect=[("ok", "a"), ("dead", "a\nb")]):
+            self.assertEqual(local_film_setup.wait_for_film_end("colab", "h3", minutes=5), ("dead", "a\nb"))
+
+    def test_the_dead_run_log_is_not_replaced_by_the_synced_one(self):
+        def sync(cli, session, repo, fd):
+            (fd / "out" / "film.log").write_text("last run\nFILM_EXIT 0\n", encoding="utf-8")
+            return True
+
+        self.pending.parent.mkdir(parents=True, exist_ok=True)
+        self.pending.write_text("session h3", encoding="utf-8")
+        with patch.object(local_film_setup, "wait_for_film_end", return_value=("dead", "this run\n")), \
+                patch.object(local_film_setup, "sync_film_out", side_effect=sync), patch.object(local_film_setup, "keep_awake"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            local_film_setup.pull_film("colab", "h3", self.repo, self.film, self.home)
+        self.assertEqual((self.film / "out" / "film.log").read_text(encoding="utf-8"), "this run\n")
+
+    def test_pull_of_a_dead_run_brings_back_what_was_made(self):
+        code, screen, synced, saved = self.pull("dead", "[stage] h3\n")
+        self.assertEqual(code, 1)
+        self.assertTrue(synced)
+        self.assertIn("中途停了", screen)
+        self.assertFalse(self.pending.exists())
+        self.assertEqual(saved, "[stage] h3\n")
+        code, screen, _, _ = self.pull("dead", "x", synced=False)
+        self.assertEqual(code, 1)
+        self.assertTrue(self.pending.exists())
+
     def test_sync_unpacks_the_downloaded_out_over_the_local_one(self):
         def download(cmd, **kwargs):
             with zipfile.ZipFile(cmd[-1], "w") as archive:
@@ -5354,7 +5528,18 @@ class ColabSetupGuardTests(unittest.TestCase):
         code, _ = self.guard(("ok", {"fails": fails, "fails_ok": True, "setup_done": True}), "batch")
         self.assertIsNone(code)
         self.assertEqual(self.sent, [])
-        self.assertEqual(self.guard(("ok", {"fails": fails}), "batch", accept=True, written=None)[0], 2)
+        self.assertEqual(self.guard(("ok", {"fails": fails, "full_done": True}), "batch", accept=True, written=None)[0], 2)
+        code, screen = self.guard(("ok", {"fails": fails, "full_done": True, "setup_done": True}), "film", accept=True)
+        self.assertIn("model 3 FAILED", screen)  # the user sees what was accepted
+
+    def test_an_install_that_died_midway_is_installed_again(self):
+        fails = ["[full] voice env FAILED"]
+        for sub in ("smoke", "film"):
+            code, screen = self.guard(("ok", {"fails": fails, "full_started": True}), sub)
+            self.assertEqual(code, 1)
+            self.assertIn("沒有跑完", screen)
+        for sub in ("start", "full-setup", "batch"):
+            self.assertIsNone(self.guard(("ok", {"fails": fails, "full_started": True}), sub)[0])
 
     def test_after_an_earlier_smoke_the_requested_command_still_runs(self):
         passed = {"smoke_tail": "OK tts\nOK h3\nALL OK\nWatch setup/smoke_out"}
@@ -5419,6 +5604,24 @@ class ColabSetupGuardTests(unittest.TestCase):
                     self.assertEqual(info["full_busy"], busy)
                     self.assertTrue(info["batch_busy"])  # run_batch.py has no end marker: its process alone counts
 
+    def test_nothing_counts_as_running_when_no_process_is_left(self):
+        with patch.object(local_film_setup, "colab_exec", return_value=None) as run:
+            local_film_setup.vm_setup_state("colab", "h3")
+        sent = run.call_args[0][2]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for found, film_busy in ((0, True), (1, False)):
+                fake = root / f"pgrep{found}"
+                fake.write_text(f"#!/bin/sh\nexit {found}\n", encoding="utf-8")
+                fake.chmod(0o755)
+                (root / "install_full.log").write_text("[full] comfy OK\n", encoding="utf-8")
+                (root / "film.log").write_text("[stage] h3\n", encoding="utf-8")
+                code = sent.replace("/content/", f"{root}/").replace("['pgrep'", f"[{str(fake)!r}")
+                done = local_film_setup.subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
+                info = json.loads(done.stdout.split(local_film_setup.STATE_MARK, 1)[1])
+                with self.subTest(found=found):
+                    self.assertEqual((info["film_busy"], info["full_busy"], info["full_started"]), (film_busy, film_busy, True))
+
     def test_an_earlier_failed_smoke_still_brings_its_output_back(self):
         code, screen = self.guard(("ok", {"smoke_busy": True}), "smoke", waits=[("ok", {"smoke_tail": "FAIL h3 boom\nFAILED: ['h3']"})])
         self.assertEqual(code, 1)
@@ -5442,6 +5645,42 @@ class ColabSetupGuardTests(unittest.TestCase):
             self.assertTrue((repo / "setup" / "smoke_out_colab" / "report.json").is_file())
             with patch.object(local_film_setup, "colab_exec", return_value="NONE"):
                 self.assertFalse(local_film_setup.fetch_smoke_out("colab", "h3", repo))
+
+
+class ColabPostSetupTests(unittest.TestCase):
+    def check(self, h3_only, code, state=("ok", {})):
+        with patch.object(local_film_setup, "vm_setup_state", return_value=state) as read, \
+                contextlib.redirect_stdout(io.StringIO()) as screen:
+            result = local_film_setup.post_setup_check("colab", "h3", h3_only, code)
+        self.read = read.called
+        return result, screen.getvalue()
+
+    def test_h3_only_failure_needs_a_new_machine(self):
+        result, screen = self.check(True, 1)
+        self.assertEqual(result, 1)
+        self.assertIn("stop", screen)
+        self.assertFalse(self.read)
+        self.assertEqual(self.check(True, 0), (0, ""))
+
+    def test_full_install_still_running_means_rerun_not_restart(self):
+        result, screen = self.check(False, 1, ("ok", {"full_busy": True}))
+        self.assertEqual(result, 1)
+        self.assertIn("不要 stop", screen)
+        self.assertIn("不會重裝", screen)
+
+    def test_failures_are_caught_even_when_upstream_says_ok(self):
+        fails = {"fails": ["[full] model 2 FAILED"], "full_done": True}
+        result, screen = self.check(False, 0, ("ok", fails))
+        self.assertEqual(result, 1)
+        self.assertIn("model 2 FAILED", screen)
+        self.assertEqual(self.check(False, 0, ("ok", {**fails, "fails_ok": True}))[0], 0)
+        self.assertEqual(self.check(False, 0, ("ok", {"fails": ["x FAILED"]}))[0], 0)  # not a finished install
+        self.assertEqual(self.check(False, 1, ("gone", {}))[0], 1)
+
+    def test_h3_only_abbreviations_count(self):
+        for args, expected in ((["--h3-only"], True), (["--h3"], True), (["--h3-only=1"], True), (["--h"], False),
+                               (["--help"], False), (["--gpu", "G4"], False)):
+            self.assertEqual(local_film_setup.wants_h3_only(args), expected, args)
 
 
 class ColabCommandWiringTests(unittest.TestCase):
@@ -5483,6 +5722,16 @@ class ColabCommandWiringTests(unittest.TestCase):
         self.assertNotIn("--accept-setup-failures", call.call_args[0][0])
         code, guarded, _, call = self.colab(["keepalive", "--yes"])
         self.assertFalse(guarded.called)
+
+    def test_start_is_checked_after_upstream(self):
+        with patch.object(local_film_setup, "post_setup_check", return_value=4) as post:
+            code, *_ = self.colab(["start", "--h3", "--yes"], upstream=1)
+            self.assertEqual((code, post.call_args[0][2], post.call_args[0][3]), (4, True, 1))
+            self.colab(["full-setup", "--yes"])
+            self.assertFalse(post.call_args[0][2])
+            post.reset_mock()
+            self.colab(["smoke", "--yes"])
+            self.assertFalse(post.called)
 
     def test_batch_goes_through_the_recording_runner(self):
         spec = self.repo / "pipeline" / "x" / "out" / "h3" / "S01" / "spec.json"
@@ -5586,6 +5835,80 @@ class ColabBatchRecordTests(unittest.TestCase):
         self.assertEqual(state.call_count, 1)
         self.assertTrue(self.pending.exists())
 
+    def test_watchdog_ends_upstream_waits_that_cannot_finish(self):
+        class Proc:
+            terminated = False
+
+            def terminate(self):
+                self.terminated = True
+
+        running = ("ok", {"batch": "b1", "running": True})
+        cases = (([running, ("ok", {"batch": "b1", "running": False, "done": False})], {}, "dead"),
+                 ([("gone", {})], {}, "gone"),
+                 ([("ok", {"batch": None}), ("ok", {"batch": None, "uploaded_age": 700})], {}, "missing"),
+                 ([running], {"limit": 0}, "timeout"))
+        for states, options, expected in cases:
+            proc, watch = Proc(), {"why": None}
+            with self.subTest(expected=expected), patch.object(local_film_setup, "batch_state", side_effect=states + [running] * 5):
+                local_film_setup.batch_watchdog("colab", "h3", "b0", ["000_S01"], proc, threading.Event(), watch, every=0.001, **options)
+            self.assertEqual((watch["why"], proc.terminated), (expected, True))
+        proc, watch, stop = Proc(), {"why": None}, threading.Event()
+        stop.set()
+        local_film_setup.batch_watchdog("colab", "h3", "b0", [], proc, stop, watch, every=0.001)
+        self.assertEqual((watch["why"], proc.terminated), (None, False))
+        proc, watch = Proc(), {"why": None}
+        finished = [("ok", {"batch": "b1", "running": False, "done": True})] * 50
+        with patch.object(local_film_setup, "batch_state", side_effect=finished):
+            stop = threading.Event()
+            threading.Timer(0.05, stop.set).start()
+            local_film_setup.batch_watchdog("colab", "h3", "b0", [], proc, stop, watch, every=0.02, limit=0)
+        self.assertFalse(proc.terminated)  # DONE is written: upstream is about to download, even past the limit
+
+    def test_run_batch_reports_what_the_watchdog_found(self):
+        for why, kept, words in (("dead", True, "批次程式停了"), ("timeout", True, "2 小時"), ("missing", False, "沒有開始拍"),
+                                 ("gone", False, "已經不在")):
+            released = threading.Event()
+
+            class Proc:
+                def __init__(self):
+                    def lines():
+                        yield "[batch] 2 鏡，上傳 1.2 MB …\n"
+                        released.wait(5)
+                    self.stdout = lines()
+
+                def wait(self):
+                    return -15
+
+                def terminate(self):
+                    released.set()
+
+            def fake_watchdog(cli, session, after, ids, proc, stop, watch, every=300):
+                watch["why"] = why
+                proc.terminate()
+
+            with self.subTest(why=why), patch.object(local_film_setup.subprocess, "Popen", return_value=Proc()), \
+                    patch.object(local_film_setup, "batch_watchdog", side_effect=fake_watchdog), \
+                    patch.object(local_film_setup, "keep_awake"), patch.object(local_film_setup, "colab_env", return_value={}), \
+                    contextlib.redirect_stdout(io.StringIO()) as screen:
+                result = local_film_setup.run_batch("colab", ["x"], self.repo, None, "h3", self.jobs, self.home)
+            self.assertEqual(result, 1)
+            self.assertEqual(self.pending.exists(), kept)
+            self.assertIn(words, screen.getvalue())
+            self.pending.unlink(missing_ok=True)
+
+    def test_batch_pull_tells_a_replaced_machine_from_an_upload_that_never_finished(self):
+        now = local_film_setup.time.time()
+        self.pending.parent.mkdir(parents=True, exist_ok=True)
+        record = {"session": "h3", "after": "b1", "jobs": self.jobs, "epoch": now, "started": "2026-11-11 10:00"}
+        for extra, code, words in (({"boot": now + 3600}, 1, "送出之後才開的"), ({"boot": now - 3600, "jobs_dir": False}, 1, "送出之後才開的"),
+                                   ({"boot": now - 3600, "jobs_dir": True}, 0, "上傳完成前就停了")):
+            self.pending.write_text(json.dumps(record), encoding="utf-8")
+            with self.subTest(extra=extra), patch.object(local_film_setup, "batch_state", return_value=("ok", {"batch": None, **extra})), \
+                    patch.object(local_film_setup, "keep_awake"), contextlib.redirect_stdout(io.StringIO()) as screen:
+                self.assertEqual(local_film_setup.cmd_colab_batch_pull(self.home, ["batch-pull"], 0, "colab"), code)
+            self.assertIn(words, screen.getvalue())
+            self.assertFalse(self.pending.exists())
+
     def test_stop_and_a_new_batch_wait_for_the_record(self):
         self.assertIsNone(local_film_setup.batch_pending_error(self.home, "h3"))
         self.pending.parent.mkdir(parents=True)
@@ -5640,9 +5963,12 @@ class ColabBatchRecordTests(unittest.TestCase):
 
     def test_batch_pull_timeout_and_wait_option(self):
         running = ("ok", {"batch": "b1", "running": True})
-        code, screen = self.pull([running] * 3, rest=("batch-pull", "--wait", "3"))
+        code, screen = self.pull([running] * 3, rest=("batch-pull", "--wait", "3"), made=["000_S01"])
         self.assertEqual(code, 1)
         self.assertTrue(self.pending.exists())
+        self.assertIn("先拿回來", screen)
+        self.assertIn("000_S01", screen)
+        self.assertEqual(self.fetch_call[0][2], "b1")
         self.assertIn("--wait <分鐘>", screen)
         self.assertIn("約 0.4 單元", screen)
         for rest in (("batch-pull", "--wait", "0"), ("batch-pull", "extra")):
@@ -5660,7 +5986,20 @@ class ColabBatchRecordTests(unittest.TestCase):
         with patch.object(local_film_setup, "colab_exec", return_value=answer) as run, \
                 patch.object(local_film_setup, "download_file", side_effect=download):
             self.assertEqual(local_film_setup.fetch_batch_out("colab", "h3", "b1", self.jobs), (["000_S01"], {"001_S02": "boom"}))
-        self.assertIn("progress.jsonl", run.call_args[0][2])
+        sent = run.call_args[0][2]
+        self.assertIn("progress.jsonl", sent)
+        with tempfile.TemporaryDirectory() as temporary:  # run the VM side here: only finished jobs go into the zip
+            root = Path(temporary)
+            for jid, files in (("000_S01", ("clip.mp4",)), ("001_S02", ("partial.tmp",))):
+                (root / "b1" / jid / "out").mkdir(parents=True)
+                for name in files:
+                    (root / "b1" / jid / "out" / name).write_text("x", encoding="utf-8")
+            (root / "b1" / "progress.jsonl").write_text(json.dumps({"event": "job", "id": "000_S01", "ok": True}) + "\n", encoding="utf-8")
+            code = sent.replace("'/content/jobs/'", repr(f"{root}/"))
+            out = local_film_setup.subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True).stdout
+            self.assertEqual(json.loads(out.split(local_film_setup.BATCH_MARK, 1)[1])["made"], ["000_S01"])
+            with zipfile.ZipFile(root / "b1_pull.zip") as archive:
+                self.assertEqual(archive.namelist(), ["000_S01/clip.mp4"])
         self.assertEqual((self.repo / "a" / "S01" / "clip.mp4").read_text(encoding="utf-8"), "new")
         self.assertFalse((self.repo / "a" / "evil.txt").exists())
         with patch.object(local_film_setup, "colab_exec", return_value=None):
