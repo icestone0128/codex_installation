@@ -153,7 +153,7 @@ Groq 無法使用包含：
 
 兩種引擎只影響 Phase 1 的「文字從哪裡來」。一旦產生 Markdown 骨架，Phase 2 的所有後續流程完全相同：逐字主體保留、簡繁/錯字/標點/斷句、段落摘要、全篇重點、自檢、另存 `_校稿.md`，不可因為來源是 Groq 就改成字幕工作流或影片上架工作流。
 
-實測參考（Arry `ref_voice.wav`，14 秒）：本機 Whisper 產生 4 個 segments，內容完整但簡體，且把「清楚發音」誤聽成「清除發音」；Groq 產生 1 個 segment / 55 words，直接繁中且正確輸出「清楚發音」。這段短中文乾淨錄音與後續固定語料測試都支持 Groq 作為速度優先的正式路線；faster-whisper 保留為可靠的本機 fallback。
+實測參考（一段 14 秒本人參考錄音 `ref_voice.wav`）：本機 Whisper 產生 4 個 segments，內容完整但簡體，且把「清楚發音」誤聽成「清除發音」；Groq 產生 1 個 segment / 55 words，直接繁中且正確輸出「清楚發音」。這段短中文乾淨錄音與後續固定語料測試都支持 Groq 作為速度優先的正式路線；faster-whisper 保留為可靠的本機 fallback。
 
 ## 可攜化與踩坑紀錄
 
@@ -165,7 +165,7 @@ Groq 無法使用包含：
 
 - v1.2.0 zip 內 `install.sh` 的實際執行流程。
 - `audio_to_md_auto.py`、`audio_to_md.py` 與 `audio_to_md_groq.py` 的 LazyPack 內嵌方式。
-- Arry `ref_voice.wav` 的本機 Whisper / Groq 實測輸出與比較。
+- 本人參考錄音 `ref_voice.wav` 的本機 Whisper / Groq 實測輸出與比較。
 - Groq-first、faster-whisper fallback 的優先序與失敗條件。
 - Groq API key、雲端上傳、segments 顆粒度、Python heredoc 內嵌等踩坑。
 
@@ -479,14 +479,14 @@ bash /private/tmp/audio-to-md-installer-check/audio-to-md-installer/install.sh
 測試音檔：
 
 ```text
-codex_symlink/knowledge/arry-voice-profiles/Arry/ref_voice.wav
+~/.codex/voxcpm2-voice-cloner/voices/<名字>/ref_voice.wav
 ```
 
 執行指令：
 
 ```bash
 ~/.codex/audio-to-md/audio-to-md \
-  "{{SYNC_ROOT}}/knowledge/arry-voice-profiles/Arry/ref_voice.wav" \
+  "$HOME/.codex/voxcpm2-voice-cloner/voices/<名字>/ref_voice.wav" \
   -o "{{PROJECT_ROOT}}/100_Todo/projects/audio-to-md-test" \
   --language zh \
   --beam-size 1
@@ -556,7 +556,7 @@ Groq 執行指令：
 
 ```bash
 python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_groq.py" \
-  "{{SYNC_ROOT}}/knowledge/arry-voice-profiles/Arry/ref_voice.wav" \
+  "$HOME/.codex/voxcpm2-voice-cloner/voices/<名字>/ref_voice.wav" \
   -o "{{PROJECT_ROOT}}/100_Todo/projects/audio-to-md-test" \
   --language zh
 ```
@@ -774,7 +774,7 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/references/usage-guide.md" <<'AGENT_LAZY
 - 時間戳：segments 是否足夠細，是否適合後續逐段校稿。
 - 隱私與成本：是否可接受雲端上傳、API key 與服務成本。
 
-Arry `ref_voice.wav` 實測：本機 Whisper 完整但輸出簡體，且將「清楚發音」聽成「清除發音」；Groq 直接輸出繁中並正確辨識「清楚發音」。因此目前正式路由以 Groq 優先，faster-whisper 作為本機 fallback。
+本人參考錄音 `ref_voice.wav`（14 秒）實測：本機 Whisper 完整但輸出簡體，且將「清楚發音」聽成「清除發音」；Groq 直接輸出繁中並正確辨識「清楚發音」。因此目前正式路由以 Groq 優先，faster-whisper 作為本機 fallback。
 AGENT_LAZYPACK_AUDIO_TO_MD_REFERENCES_USAGE_GUIDE_MD_08E0917ECC
 
 # audio-to-md/scripts/audio_to_md.py

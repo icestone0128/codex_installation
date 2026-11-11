@@ -44,7 +44,7 @@
   `say`。機密文字用 `voice-reply --engine say --voice-gender female|male`。
   （2026-10-24 依現行聲音路由更正）
 - 上游 `transcribe` 命令只用來匯入共用路由已產生的 Groq JSON 或 SRT，
-  不作為 Arry 的預設 STT 引擎。
+  不作為預設 STT 引擎。
 
 ## 2026-07-29 影片工具共用評估
 
@@ -542,7 +542,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 |---|---|
 | `exclude-kokoro` | Kokoro is removed and must not return as a TTS route. |
 | `exclude-openai-whisper` | Python `openai-whisper` and the OpenAI Whisper API are not defaults because they duplicate the approved STT stack. |
-| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not Arry's default speech routes. |
+| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not the default speech routes; use the shared `voice-reply` and STT routes. |
 | `exclude-vertical-short` | No automatic vertical-short mode, 9:16 crop, or reframing; only explicit user requests may change format/framing. |
 
 ## Required Decision Detail
@@ -10290,7 +10290,7 @@ download, privacy, or framing boundary, return to the shared evaluation first.
 
 **Always set `HYPERFRAMES_SKIP_SKILLS=1` for `init`.** `init` checks GitHub and
 refreshes "the core set plus other skills already installed", and the CLI knows
-the Claude and Codex skills folders. In Arry's setup those folders are symlinks
+the Claude and Codex skills folders. In the shared setup those folders are symlinks
 to the shared skills master, whose HyperFrames skills carry local changes
 (tool-evaluation gates, speech routing); an unguarded `init` can overwrite them
 with upstream copies. The `--skip-skills` flag is currently ignored, so use the
@@ -10310,7 +10310,7 @@ Templates: `blank`, `warm-grain`, `play-mode`, `swiss-grid`, `vignelli`, `decisi
 
 `init` creates the right file structure, copies media, may transcribe audio
 with its bundled local Whisper, and installs AI coding skills. Keep the
-scaffold, but replace any auto-generated transcript with Arry's shared
+scaffold, but replace any auto-generated transcript with the shared
 Groq-first route before final caption work.
 
 When using `--tailwind`, invoke the `tailwind` skill before editing classes or theme tokens. The scaffold uses Tailwind v4.2 via the browser runtime, not Studio's Tailwind v3 setup.
@@ -10402,7 +10402,7 @@ npx hyperframes render --docker                       # byte-identical
 
 ## Asset Preprocessing
 
-For Arry's workflow, do not use `npx hyperframes tts`; invoke
+In this workflow, do not use `npx hyperframes tts`; invoke
 `hyperframes-media` so TTS first asks female/male and calls `voice-reply`.
 Likewise, do not transcribe raw audio/video through the CLI as the normal STT
 route; use `transcribe_preferred.py`, then use `npx hyperframes transcribe`
@@ -10531,7 +10531,7 @@ voice-reply --engine say --voice-gender male --file script.txt --out narration.w
   work, private identifiers, or other sensitive content, start at
   `--engine say` with the narrator's `--voice-gender`.
 - The upstream `npx hyperframes tts` model route is not part of the supported
-  Arry TTS stack and its local model cache is not required.
+  shared TTS stack and its local model cache is not required.
 
 ## Transcription (Shared Preferred Route)
 
@@ -10585,7 +10585,7 @@ Do not select `.en` model variants in the shared formal route.
 
 ### HyperFrames Local Preview Model Sizes
 
-These upstream models are not Arry's formal default. They are retained only
+These upstream models are not the formal default. They are retained only
 for understanding or explicit local-preview maintenance.
 
 | Model      | Size   | Speed    | When to use                           |
@@ -41016,7 +41016,7 @@ Install: `npx hyperframes add <name>` for blocks/components, `hyperframes init <
 | browser           | Manage Chrome (ensure/path/clear)                                                                                                                                                                                                                                                                                        |
 | remove-background | u2net + FFmpeg → transparent video                                                                                                                                                                                                                                                                                       |
 | transcribe        | Generate with the shared Groq-first router, then import Groq JSON or fallback SRT; whisper.cpp only for explicit preview                                                                                                                                                                                                  |
-| tts               | Upstream command is not used by Arry's workflow; use the shared `voice-reply` route                                                                                                                                                                                                                                      |
+| tts               | Upstream command is not used by this workflow; use the shared `voice-reply` route                                                                                                                                                                                                                                        |
 | docs              | Print bundled markdown topics (data-attributes, examples, rendering, gsap, troubleshooting, compositions)                                                                                                                                                                                                                |
 | doctor            | Environment checklist (Node, CPU, memory, disk, FFmpeg, FFprobe, Chrome, Docker)                                                                                                                                                                                                                                         |
 | upgrade           | npm update check + optional global install                                                                                                                                                                                                                                                                               |

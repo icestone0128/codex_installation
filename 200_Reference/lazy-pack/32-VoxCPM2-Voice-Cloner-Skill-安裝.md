@@ -49,7 +49,7 @@
 {{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/
 {{CODEX_HOME}}/voxcpm2-voice-cloner/.venv/
 {{CODEX_HOME}}/voxcpm2-voice-cloner/model-cache/
-{{SYNC_ROOT}}/knowledge/arry-voice-profiles/Arry/
+{{SYNC_ROOT}}/knowledge/voice-profiles/<名字>/
 {{CODEX_HOME}}/voxcpm2-voice-cloner/output/
 ```
 
@@ -80,7 +80,7 @@ Apple Silicon 的 Metal 裝置可能在一般 workspace sandbox 內被隱藏，�
 
 ## 安裝 runtime
 
-Arry 不使用跨電腦共享 runtime；先確認本機 runtime 是實體資料夾：
+本套設定不使用跨電腦共享 runtime；先確認本機 runtime 是實體資料夾：
 
 ```bash
 mkdir -p "{{CODEX_HOME}}/voxcpm2-voice-cloner"
@@ -170,7 +170,7 @@ The wrapper requires `--consent` for real-voice profile creation and cloning. Do
 ## Local Paths
 
 - Skill package: `{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner`
-- Runtime data: `${VOXCPM2_HOME:-$HOME/.codex/voxcpm2-voice-cloner}`. For Arry, keep this as a local real folder, not a symlink to Google Drive, so `.venv`, `model-cache`, `recordings`, and `output` stay fast on the current machine.
+- Runtime data: `${VOXCPM2_HOME:-$HOME/.codex/voxcpm2-voice-cloner}`. Keep this as a local real folder, not a symlink to Google Drive, so `.venv`, `model-cache`, `recordings`, and `output` stay fast on the current machine.
 - Python environment: `$VOXCPM2_HOME/.venv`
 - Voice profiles: `$VOXCPM2_HOME/voices/<voice-name>/`
 - Outputs: `$VOXCPM2_HOME/output/`
@@ -178,7 +178,7 @@ The wrapper requires `--consent` for real-voice profile creation and cloning. Do
 - Optional reusable profile root: `$VOXCPM2_VOICES_DIR/<voice-name>/`
 - Optional project output root: `$VOXCPM2_OUTPUT_DIR/`
 
-Never copy model weights, generated audio, or the runtime virtual environment into LazyPack, Obsidian, Git, the global skill package, or Google Drive sync folders. For Arry, the canonical runtime is the local real folder `$HOME/.codex/voxcpm2-voice-cloner`; do not point it at `codex_symlink/runtimes`. Reusable personal voice profiles may live in the user's private assistant asset layer; for Arry, the canonical profile folder is `codex_symlink/knowledge/arry-voice-profiles/Arry/`. Generated outputs default to the local runtime `output/` unless `$VOXCPM2_OUTPUT_DIR` is explicitly set for a project.
+Never copy model weights, generated audio, or the runtime virtual environment into LazyPack, Obsidian, Git, the global skill package, or Google Drive sync folders. The canonical runtime is the local real folder `$HOME/.codex/voxcpm2-voice-cloner`; do not point it at `codex_symlink/runtimes`. Reusable personal voice profiles may live in the user's private assistant asset layer (for example `{{SYNC_ROOT}}/knowledge/voice-profiles/<名字>/`), linked into the runtime `voices/` folder. Generated outputs default to the local runtime `output/` unless `$VOXCPM2_OUTPUT_DIR` is explicitly set for a project.
 
 - **自適應專案收納 (Adaptive Project Path Routing)**: 當在標準四盒專案（含有 `100_Todo/`）下執行時：
   - **過程素材與工程** 應置於相對路徑 `100_Todo/drafts/voxcpm2-voice-cloner/`。
@@ -208,7 +208,7 @@ PY="$HOME_DIR/.venv/bin/python"
 TOOL="$SKILL/scripts/voice_cloner.py"
 ```
 
-For Arry's local setup, ensure the runtime path is a real local directory before running setup or generation:
+For a local setup, ensure the runtime path is a real local directory before running setup or generation:
 
 ```bash
 mkdir -p "$HOME/.codex/voxcpm2-voice-cloner"
@@ -344,7 +344,7 @@ Set `VOXCPM2_HOME` to move this local private state. Keep it outside synced repo
 
 The setup script leaves `uv` on its default cache path, normally `~/.cache/uv`. The generation wrapper pins `HF_HOME` to this runtime's `model-cache/` so VoxCPM2 model weights stay beside the local skill runtime without moving generic package caches into `python-tools`.
 
-For Arry, the runtime root must stay on the current machine as a real local folder:
+The runtime root must stay on the current machine as a real local folder:
 
 ```text
 ~/.codex/voxcpm2-voice-cloner/
@@ -365,10 +365,10 @@ By default, profiles and outputs live under the private local runtime. For reusa
 export VOXCPM2_VOICES_DIR="/path/to/private-assistant/knowledge/voice-profiles"
 ```
 
-For Arry, the canonical reusable profile is:
+A reusable profile folder looks like this; the runtime `voices/<名字>` entry is a symlink to it:
 
 ```text
-codex_symlink/knowledge/arry-voice-profiles/Arry/
+{{SYNC_ROOT}}/knowledge/voice-profiles/<名字>/
 ├── ref_voice.wav
 ├── prompt.txt
 └── profile.md

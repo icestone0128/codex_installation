@@ -514,7 +514,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 |---|---|
 | `exclude-kokoro` | Kokoro is removed and must not return as a TTS route. |
 | `exclude-openai-whisper` | Python `openai-whisper` and the OpenAI Whisper API are not defaults because they duplicate the approved STT stack. |
-| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not Arry's default speech routes. |
+| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not the default speech routes; use the shared `voice-reply` and STT routes. |
 | `exclude-vertical-short` | No automatic vertical-short mode, 9:16 crop, or reframing; only explicit user requests may change format/framing. |
 
 ## Required Decision Detail
@@ -1996,7 +1996,7 @@ MPS 版另有逐字時間碼失敗、英文空白與混合語言退化問題。�
 - Groq 模型在雲端，本機模型占用為 0；代價是上傳音訊與 API 額度／費用。
 
 本次的 CER／WER 是固定乾淨合成語料結果，不是對所有真人口音、噪音、
-多人重疊或專有名詞的保證。正式選型仍應再取一段 Arry 的真人素材做回歸測試。
+多人重疊或專有名詞的保證。正式選型仍應再取一段使用者自己的真人素材做回歸測試。
 
 ## 2026-07-28 本機 smoke comparison
 
@@ -2013,7 +2013,7 @@ MPS 版另有逐字時間碼失敗、英文空白與混合語言退化問題。�
 | faster-whisper | 11.63–12.74 秒 | 內容正確，原生產生兩個合理時間段，最適合正式 SRT |
 
 同一 Whisper 模型系列的準確率主要受模型大小、量化、音訊品質與解碼參數
-影響，不應只用引擎名稱判斷。真正要回答「Arry 的影片哪一個最好」，應取一段
+影響，不應只用引擎名稱判斷。真正要回答「我的影片哪一個最好」，應取一段
 有台灣口音、英文專有名詞與現場噪音的真人素材，建立人工校正稿，再比較錯字、
 漏字、專有名詞、時間碼與耗時。
 
@@ -4519,7 +4519,7 @@ chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_ma
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_preferred.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_preferred.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_TRANSCRIBE_PREFERRED_PY_BDE428C623'
 #!/usr/bin/env python3
-"""Create SRT with Arry's preferred STT route and explicit preview overrides."""
+"""Create SRT with the preferred shared STT route and explicit preview overrides."""
 
 from __future__ import annotations
 

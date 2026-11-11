@@ -98,7 +98,7 @@
 
 2026-07-21 更新：Item 10 將 `HANDOFF.md` 收為開工必讀、收工必寫；Item 16 加入共享 `session-sync-checkpoint.sh`、三 Agent Python-tools 中立 bridge 與安全 shell loader，以可驗證 gate 執行 `chezmoi update`，並限制 `chezmoi add` 只用於新增白名單入口；Item 34 成為每台電腦重建共用 Python runtime 的主線項目。共享全域 skill 主版本固定為 `{{SYNC_ROOT}}/skills`，專案 skill 固定為 `<project-root>/000_Agent/skills`。
 
-2026-07-28 更新：新增 [[39-Coach-Skill-安裝]]，把 Life Coach（實際 ID `future-coach`）、Voice Coach、Waki Brain、Productivity Coach 整理成 Arry 私人新電腦安裝群組。Item 39 只公開安全安裝器與驗證器；四個私人 Skill 本體必須先由私人雲端同步到 `{{SYNC_ROOT}}`，不會內嵌到 public LazyPack。
+2026-07-28 更新：新增 [[39-Coach-Skill-安裝]]，把 Life Coach（實際 ID `future-coach`）、Voice Coach、Waki Brain、Productivity Coach 整理成私人新電腦安裝群組。Item 39 只公開安全安裝器與驗證器；四個私人 Skill 本體必須先由私人雲端同步到 `{{SYNC_ROOT}}`，不會內嵌到 public LazyPack。
 
 2026-07-30 更新：新增 [[40-Engineering-Methods-Skill-Suite-安裝]]，把 `mattpocock/skills` 的 22 個穩定 engineering／productivity 方法改寫成 Codex、Claude、AntiGravity 共用套件；內建 `engineering-methods` 路由、`grill-me`、規格／ticket／TDD／review／debug／handoff 等 skills，以及只讀上游版本檢查與完整 41 項 manifest。19 個 deprecated、in-progress、misc、personal 項目只追蹤、不安裝。
 
@@ -239,7 +239,7 @@
 
 ## 全域 Skills 安裝總表
 
-公開可散布的全域 skill 完整內容已內嵌在對應的有序號懶人包文件中，不再另外提供獨立的 `skills/` 子目錄。安裝時請打開對應編號文件，使用文末「內建 Skill 完整安裝內容」。Item 39 是明確例外：它是 Arry 私人來源橋接型安裝群組，只內建公開安全的 installer／verifier，不內嵌私人身份、記憶或購課內容。Item 40 則是公開的上游改寫套件，完整內嵌 27 個穩定 skills 與版本追蹤工具。Items 46、48 不是 skill，而是會修改本機或外部 OAuth 狀態的互動式安裝 runbook，不能當成無人值守腳本執行。
+公開可散布的全域 skill 完整內容已內嵌在對應的有序號懶人包文件中，不再另外提供獨立的 `skills/` 子目錄。安裝時請打開對應編號文件，使用文末「內建 Skill 完整安裝內容」。Item 39 是明確例外：它是私人來源橋接型安裝群組，只內建公開安全的 installer／verifier，不內嵌私人身份、記憶或購課內容。Item 40 則是公開的上游改寫套件，完整內嵌 27 個穩定 skills 與版本追蹤工具。Items 46、48 不是 skill，而是會修改本機或外部 OAuth 狀態的互動式安裝 runbook，不能當成無人值守腳本執行。
 
 ```text
 01：三 Agent 共用 `pdf`、`playwright` skills，並對 Codex／Claude／AntiGravity 各自的 plugins、connectors、MCP 與原生 browser 能力做 adapter 檢查
@@ -276,7 +276,7 @@
 36：voice-input-normalization；語音輸入文字正規化跨 Agent 安裝，包含 Codex / Claude Code / AntiGravity-Gemini / OpenCode 的 dry-run、apply、remove、備份與 idempotent upsert；跨 Agent 全域設定規範已併入 Item 16 `cross-device-sync`
 37：voice-reply；三 Agent 共用的 macOS 語音回覆 skill，優先 ElevenLabs，無法使用時自動切換 Edge-TTS，女聲最後退到 macOS `say` 離線備援、男聲在 Apple Chenghan 之後停止；Breeze Blue 公開聲音只在指定 `--engine breeze` 時使用；經本人同意的克隆聲音用 `--breeze-profile` 指定，先走 Breeze 雲端克隆、不足時改走本機 VoxCPM2；本機 runtime 沿用 `{{CODEX_HOME}}/voice-reply/.venv` 與 `{{CODEX_HOME}}/python-tools/bin`，但三個 Agent 都呼叫同一 wrapper
 38：yaml-image-deck；通用 YAML-controlled image-first deck，不限定 SOIL；用固定視覺語法、受控版型、黃金樣張與逐頁 YAML 內容產生 NotebookLM-style 圖片式簡報
-39：Coach Skill；Arry 私人來源橋接型安裝群組，驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`；需要私人 `{{SYNC_ROOT}}`，公開 Item 不含四套私人 corpus
+39：Coach Skill；私人來源橋接型安裝群組，驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`；需要私人 `{{SYNC_ROOT}}`，公開 Item 不含四套私人 corpus
 40：Engineering Methods Skill Suite；完整內嵌 `engineering-methods`、`grill-me` 與其他 25 個穩定工程／生產力 skills（共 27 個），追蹤 `mattpocock/skills` 全部 39 項來源，提供只讀更新檢查、跨 Agent adapters 與隔離驗證器
 41：clasp-setup；共用 clasp v3 CLI 管理 Apps Script clone／pull、manifest、push 與 Web App deployment，包含專案 target、備份、上傳清單、OAuth／憑證檔與公開存取安全閘門
 42：speak-human-tw；完整內嵌 MIT 授權上游 v1.4.0 的繁體中文去 AI 味 skill，含 38 種痕跡模式庫、誤殺邊界、台灣在地化層、五情境力度表、保護清單與 42 條 benchmark；強制「先列編號清單、等使用者勾選、才動筆或動檔案」
@@ -300,7 +300,7 @@
 60：rap-battle；兩位人物各唱一首互嗆的橫式饒舌對決影片，接上游副本的編劇技能與範本，加上聲音路線、人工關卡與 Colab 授權花費關卡；需 Items 09、50、53，以及本機 runtime 或 Colab 單元
 ```
 
-Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人身份與記憶路由，`voice-coach`、`waki-brain`、`productivity-coach` 含私人課程或購課內容。它們只存在私人 `{{SYNC_ROOT}}/skills` 與 Obsidian 全域索引；Item 39 只提供安裝／驗證橋接，不提供可重建 corpus。這是隱私與內容權利邊界，不是 Agent 相容性限制。
+Coach Skill 的四個成員都屬擁有者的私人 Skill：`future-coach` 含個人身份與記憶路由，`voice-coach`、`waki-brain`、`productivity-coach` 含私人課程或購課內容。它們只存在私人 `{{SYNC_ROOT}}/skills` 與 Obsidian 全域索引；Item 39 只提供安裝／驗證橋接，不提供可重建 corpus。這是隱私與內容權利邊界，不是 Agent 相容性限制。
 
 路徑邊界固定如下：
 
@@ -314,7 +314,7 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 全域 Python 工具 runtime | `{{CODEX_HOME}}/python-tools` | 每台電腦本機重建的 Python 工具 venv 與 wrapper；供 Codex／Claude／AntiGravity 和所有專案共用，Google Workspace MCP 也使用這個 runtime，不放模型或技能專屬 runtime |
 | 三 Agent Python 中立入口 | `{{HOME}}/.local/share/agent-tools/python-tools` | Item 16 的 chezmoi symlink，指向該機器的 Python tools runtime；三個 Agent 都從它的 `bin` 呼叫相同 wrapper |
 | 三 Agent Python env loader | `{{HOME}}/.config/agent-tools/python-tools.env` | Item 16 建立；透過不覆蓋既有內容的 `.zshenv`／`.zprofile`／`.profile`／`.bash_profile` 標記區塊載入 PATH |
-| Arry/個人助手全域入口 | `{{SYNC_ROOT}}/skills/{{ASSISTANT_SKILL_NAME}}` | 每次專案初始化都要帶入，用來讀取個人助手資料層並協助判斷 skill 歸屬 |
+| 個人助手全域入口 | `{{SYNC_ROOT}}/skills/{{ASSISTANT_SKILL_NAME}}` | 每次專案初始化都要帶入，用來讀取個人助手資料層並協助判斷 skill 歸屬 |
 | 個人助手跨專案記憶 | `{{ASSISTANT_ROOT}}/memories` | 個人偏好、踩坑、跨專案可重用決策 |
 | 個人助手跨專案 workflow | `{{ASSISTANT_ROOT}}/workflows` | 尚未升級成全域 skill 的 workflow 草稿 |
 | 專案本地 skills | 各專案 `000_Agent/skills` | 只服務該專案的 assistant skill 或 workflow；這個資料夾本身就是專案可攜式 skill 包 |
@@ -354,7 +354,7 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 18 | `soil-general-deck` | [[21-SOIL-General-Deck-Skill-安裝]] | 可直接安裝；SOIL 通用可編輯 PPTX |
 | 19 | `yaml-image-deck` | [[38-YAML-Image-Deck-Skill-安裝]] | 可直接安裝；通用 YAML-controlled image-first deck，適合 NotebookLM-style 圖片式簡報、固定視覺語法、受控版型與黃金樣張，不限定 SOIL |
 | 20 | `image-generator` | [[22-Image-Generator-Skill-安裝]] | 可直接安裝；優先當前 Agent 原生生圖／修圖能力，缺少時走已核准 fallback |
-| 21 | `visual-note-generator` | [[23-Visual-Note-Generator-Skill-安裝]] | 可直接安裝；固定手繪筆記 Workflow、可替換 Style Profile、內建 Arry 預設風格與 16:9／2K 驗收 |
+| 21 | `visual-note-generator` | [[23-Visual-Note-Generator-Skill-安裝]] | 可直接安裝；固定手繪筆記 Workflow、可替換 Style Profile、內建暖色教育型手繪預設風格（不含個人簽名）與 16:9／2K 驗收 |
 | 22 | `diary-interview-assistant` | [[24-Diary-Interview-Assistant-Skill-安裝]] | 可直接安裝；間歇式日記訪談、寫作洞察與文章草稿提示 |
 | 23 | `gemini-free-api` | [[25-Gemini-Free-API-Skill-安裝]] | 可直接安裝；Gemini API Free Tier、`GEMINI_API_KEY` 安全儲存、收費邊界與後端整合 |
 | 24 | HyperFrames skill suite | [[26-HyperFrames-Skill-安裝]] | 可直接安裝；含共用 `video-tool-evaluation`，新影片與多步驟 composition 在實作前逐項評估 63 個工具 route；HTML/CSS/media/seekable animation 到 MP4，實際 render 需 Node.js 22+ 與 FFmpeg |
@@ -369,7 +369,7 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 33 | Taigi Teaching Agent | [[35-Taigi-Teaching-Agent-安裝]] | 可直接安裝；建立 `{{CODEX_HOME}}/python-tools/taigi-teaching-agent`、專用 Python 3.12 venv 與 `taigi-teaching-agent` wrapper，用於臺羅標音、臺語 TTS、教材檢核與範例教材生成 |
 | 34 | Voice Input Normalization | [[36-Voice-Input-Normalization]] | 可直接安裝；包含 `voice-input-normalization`，提供 Codex / Claude Code / AntiGravity-Gemini / OpenCode 的 dry-run、apply、remove、備份與 idempotent upsert；跨 Agent 全域設定規範歸 Item 16 `cross-device-sync` |
 | 35 | Voice Reply | [[37-Voice-Reply-Skill-安裝]] | 可直接安裝；三 Agent 共用 macOS 語音回覆 wrapper，優先 ElevenLabs，無法使用時自動切換 Edge-TTS，再用 Apple 神經語音；女聲最後退到 macOS `say`，男聲不退到 `say` |
-| 36 | Coach Skill | [[39-Coach-Skill-安裝]] | Arry 私人來源橋接；先同步私人 `{{SYNC_ROOT}}`，再一次驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`，不從 public repo 下載私人 corpus |
+| 36 | Coach Skill | [[39-Coach-Skill-安裝]] | 私人來源橋接；先同步私人 `{{SYNC_ROOT}}`，再一次驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`，不從 public repo 下載私人 corpus |
 | 37 | Engineering Methods Skill Suite | [[40-Engineering-Methods-Skill-Suite-安裝]] | 可直接安裝；27 個穩定工程／生產力 skills、跨 Agent adapters、完整上游 manifest 與只讀更新檢查；`grill-me` 是套件成員，`engineering-methods` 是統一路由 |
 | 38 | `clasp-setup` | [[41-Clasp-Apps-Script-Skill-安裝]] | 可直接安裝；clasp v3 CLI-first，支援 Apps Script 既有／新專案、原始碼同步、push 閘門、deployment 與 API 返回 Web App URL；MCP 僅為明確要求才評估的實驗路線 |
 | 39 | Cloudflare + D1 OAuth | [[46-Cloudflare-D1-OAuth-安裝]] | 互動式安裝 runbook；Wrangler 與 Cloudflare API MCP 取得 D1 讀寫權限，但驗收只列出 D1、只使用 GET；內含帳號衝突、keychain、六項選權、OAuth 逾時重試與三 Agent adapter |
@@ -456,9 +456,9 @@ rg -n "<舊使用者名稱>|<舊 GitHub 帳號>|<舊 Firebase project id>|<舊�
 - SOIL Image Deck skill 以 [[20-SOIL-Image-Deck-Skill-安裝]] 為準。
 - SOIL General Deck skill 以 [[21-SOIL-General-Deck-Skill-安裝]] 為準。
 - YAML Image Deck skill 以 [[38-YAML-Image-Deck-Skill-安裝]] 為準；它是通用 YAML 圖片式簡報，不取代 SOIL 三組 skills。
-- Coach Skill 私人教練安裝群組以 [[39-Coach-Skill-安裝]] 為準；公開文件只提供安裝與驗證橋接，四個私人 Skill 本體必須由 Arry 的私人 `{{SYNC_ROOT}}` 同步。
+- Coach Skill 私人教練安裝群組以 [[39-Coach-Skill-安裝]] 為準；公開文件只提供安裝與驗證橋接，四個私人 Skill 本體必須由擁有者的私人 `{{SYNC_ROOT}}` 同步。
 - Image Generator skill 以 [[22-Image-Generator-Skill-安裝]] 為準。
-- 2026-05-24 起，公開可散布的有序號懶人包文件本身內嵌對應全域 skill 的完整安裝內容；Item 39 是私人來源例外，必須先取得 Arry 自己的私人雲端 `{{SYNC_ROOT}}`，public repo 不提供四套私人 corpus。
+- 2026-05-24 起，公開可散布的有序號懶人包文件本身內嵌對應全域 skill 的完整安裝內容；Item 39 是私人來源例外，必須先取得擁有者自己的私人雲端 `{{SYNC_ROOT}}`，public repo 不提供四套私人 corpus。
 - Diary Interview Assistant Skill 以 [[24-Diary-Interview-Assistant-Skill-安裝]] 為準。
 - Gemini Free API Skill 以 [[25-Gemini-Free-API-Skill-安裝]] 為準。
 - HyperFrames Skill suite 以 [[26-HyperFrames-Skill-安裝]] 為準。

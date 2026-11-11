@@ -13,15 +13,17 @@
 | `references/workflow-contract.md` | 方向校正、必要提問、生成步驟、輸出格式、作品集交付 | 否 |
 | `references/generation-guardrails.md` | 內容與版面限制、提示結構、驗收、修復與踩坑 | 否 |
 | `references/style-profile-guide.md` | Style Profile 欄位、優先序與替換方式 | 否 |
-| `references/default-style-profile.yaml` | 預設個人風格；內建 Arry 風格，純文字即可使用 | 是 |
+| `references/default-style-profile.yaml` | 預設風格；內建暖色教育型手繪風格，純文字即可使用，不含個人名字或簽名 | 是 |
 | `references/style-profile-template.yaml` | 其他使用者建立個人風格的空白模板 | 是 |
 | `agents/openai.yaml` | Codex UI 顯示名稱、簡介與預設啟動 prompt | 否；不是流程或風格來源 |
 
 ## 預設效果
 
-所有 LazyPack 安裝者預設都會取得 Arry 的文字化風格：近白暖底、黑色手繪線、低飽和粉彩、橘紅重點、大量留白、克制點綴、教育型 Q 版人物與手寫標題。
+所有 LazyPack 安裝者預設都會取得同一套文字化風格：近白暖底、黑色手繪線、低飽和粉彩、橘紅重點、大量留白、克制點綴、教育型 Q 版人物與手寫標題。
 
-這個預設不依賴 Arry 的本機圖片路徑。若使用者本機有角色圖或作品集，可作為額外 fidelity reference；若沒有，仍使用 YAML 文字風格完成生成。
+這個預設不依賴任何本機圖片路徑，也不會替主角簽名。若使用者本機有角色圖或作品集，可作為額外 fidelity reference；若沒有，仍使用 YAML 文字風格完成生成。
+
+要用自己的風格或簽名，照 `style-profile-template.yaml` 建一份個人 profile，存成 `{{SYNC_ROOT}}/knowledge/visual-note-style-profile.yaml`；它會優先於內建預設，之後更新 LazyPack 也不會被覆蓋。
 
 ## 固定 Workflow
 
@@ -44,7 +46,7 @@
 
 ## 安裝
 
-本文件採自含式安裝；全域 skill 的實體主版本在 `{{SYNC_ROOT}}/skills/visual-note-generator/`，Arry 環境中該路徑會透過 symlink 指向 `{{SYNC_ROOT}}/skills/visual-note-generator/`。LazyPack 不再維護舊式獨立 skill 子目錄。
+本文件採自含式安裝；全域 skill 的實體主版本在 `{{SYNC_ROOT}}/skills/visual-note-generator/`，三個 Agent 的 skills 入口透過 symlink 指向這個主版本。LazyPack 不再維護舊式獨立 skill 子目錄。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
 
@@ -77,7 +79,7 @@ Create one finished raster visual note from one hand-drawn source. Keep the work
 - `references/workflow-contract.md`: process steps, required questions, output contract, and portfolio handoff.
 - `references/generation-guardrails.md`: content/layout locks, prompt construction, validation, failure recovery, and learned pitfalls.
 - `references/style-profile-guide.md`: Style Profile schema, precedence, customization, and portability rules.
-- `references/default-style-profile.yaml`: bundled default personal style. It currently contains Arry's established style so every LazyPack installation can reproduce that look without local image assets.
+- `references/default-style-profile.yaml`: bundled default style: a warm educational hand-drawn look that every LazyPack installation can reproduce without local image assets. It carries no personal name or signature.
 - `references/style-profile-template.yaml`: blank portable starting point for another user's style.
 - `agents/openai.yaml`: Codex UI metadata only. Never treat it as workflow instructions, output rules, or style data.
 
@@ -90,6 +92,7 @@ Before analyzing or generating:
 3. Read `references/style-profile-guide.md` completely.
 4. Resolve and read exactly one Style Profile:
    - explicit profile supplied or selected by the user;
+   - otherwise the personal default `{{SYNC_ROOT}}/knowledge/visual-note-style-profile.yaml` when it exists (private, never bundled into LazyPack);
    - otherwise `references/default-style-profile.yaml`.
 
 Do not merge Style Profile fields into the generic workflow files. Do not infer generic workflow rules from a personal profile.
@@ -100,8 +103,9 @@ Use this order:
 
 1. the user's explicit instructions for the current image;
 2. a user-selected or attached Style Profile;
-3. the bundled `default-style-profile.yaml`;
-4. generic clean hand-drawn rendering only if no profile can be read.
+3. the personal default `{{SYNC_ROOT}}/knowledge/visual-note-style-profile.yaml` when it exists;
+4. the bundled `default-style-profile.yaml`;
+5. generic clean hand-drawn rendering only if no profile can be read.
 
 User instructions may override style choices, but never override source-text fidelity or safety constraints unless the user explicitly corrects the source content.
 
@@ -115,9 +119,9 @@ User instructions may override style choices, but never override source-text fid
 
 ## Portability
 
-The bundled Arry profile is textual and must work without Arry's local asset folders. Local character sheets and portfolio images are optional fidelity references, not installation requirements.
+The bundled profile is textual and must work without any local asset folders. Local character sheets and portfolio images are optional fidelity references, not installation requirements.
 
-Another user should keep the same Skill workflow and replace only `default-style-profile.yaml` with a profile based on `style-profile-template.yaml`. They must not rewrite `workflow-contract.md` merely to change colors, handwriting, characters, decorations, or visual mood.
+Another user should keep the same Skill workflow and save a personal profile based on `style-profile-template.yaml` as `{{SYNC_ROOT}}/knowledge/visual-note-style-profile.yaml`, so LazyPack updates never overwrite it. They must not rewrite `workflow-contract.md` merely to change colors, handwriting, characters, decorations, or visual mood.
 AGENT_LAZYPACK_VISUAL_NOTE_GENERATOR_SKILL_MD_0E95F5A366
 
 # visual-note-generator/agents/openai.yaml
@@ -136,8 +140,8 @@ AGENT_LAZYPACK_VISUAL_NOTE_GENERATOR_AGENTS_OPENAI_YAML_DEB9755D27
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-note-generator/references/default-style-profile.yaml")"
 cat > "{{SYNC_ROOT}}/skills/visual-note-generator/references/default-style-profile.yaml" <<'AGENT_LAZYPACK_VISUAL_NOTE_GENERATOR_REFERENCES_DEFAULT_STYLE_PROFILE_YAML_C1D1A71E43'
 profile_version: "1.0"
-profile_id: "arry-default"
-display_name: "Arry warm educational hand-drawn notes"
+profile_id: "warm-educational-default"
+display_name: "Warm educational hand-drawn notes"
 classification: "personal-rendering-style-only"
 
 visual_style:
@@ -190,8 +194,8 @@ visual_style:
     density: "spacious, readable, educational, and warm rather than corporate"
 
 character_profiles:
-  arry:
-    role: "recurring professional Q-version educator and author identity"
+  main_character:
+    role: "recurring professional Q-version educator"
     appearance:
       hair: "short black hair with soft layered bangs"
       eyes: "large warm dark-brown eyes"
@@ -200,32 +204,33 @@ character_profiles:
       mood: "warm, optimistic, curious, calm, and helpful"
     rendering: "professional educational chibi; expressive but not babyish"
     pose_policy: "match the source pose, direction, gesture, visible face angle, and props instead of defaulting to a front-facing presenter"
+    # No signature by default. A personal profile may set required: true and its own exact_text.
     signature:
-      required: true
-      exact_text: "Arry"
+      required: false
+      exact_text: ""
       placement: "small handwritten signature beside the character without covering content"
   other_characters:
     rendering: "use the same professional educational chibi line language"
     identity_policy: "preserve supplied hair, glasses, clothing, role cues, and source pose"
-    signature_policy: "never label another character as Arry"
+    signature_policy: "never give another character the main character's signature"
 
 reference_guidance:
   use_by_property:
-    mountain_road_and_summit: "3-3 OKR：做最重要的事_Arry.png"
-    pale_palette_and_diagrams: "4-1 心理安全感_Arry.png"
-    thinking_side_profile_and_boxes: "1-1 做你的生命設計師_Arry.png"
-    multi_character_role_scenes: "解碼主管思維.jpg"
-    mixed_diagrams_and_restrained_decoration: "5-4 1枝筆＋1張紙說服各種人_Arry.png"
-    rear_three_quarter_backpack_and_road: "6-3 精實學習法_Arry.png"
+    mountain_road_and_summit: "a portfolio work with a mountain road and summit motif"
+    pale_palette_and_diagrams: "a portfolio work with a pale palette and diagrams"
+    thinking_side_profile_and_boxes: "a portfolio work with a side-profile thinking pose and boxes"
+    multi_character_role_scenes: "a portfolio work with several role characters"
+    mixed_diagrams_and_restrained_decoration: "a portfolio work mixing diagrams with restrained decoration"
+    rear_three_quarter_backpack_and_road: "a portfolio work with a rear three-quarter backpack figure on a road"
   selection_rule: "select references by one named property and do not copy unrelated content"
 
 optional_asset_routes:
-  character_assets: "{{ASSISTANT_ROOT}}/knowledge/arry-visual-identity/"
+  character_assets: "{{ASSISTANT_ROOT}}/knowledge/visual-identity/"
   visual_note_references: "{{ASSISTANT_ROOT}}/knowledge/visual-note-references/"
   obsidian_portfolio: "{{OBSIDIAN_VAULT}}/創作庫/Visual-Note-References/"
   missing_asset_behavior: "use_text_profile"
 
-rendering_snippet: "Render as an Arry-style educational visual note: near-white warm ivory background, clean black hand-marker lines, slight human irregularity, sparse orange-red emphasis, pale blue/purple/green/yellow-orange/pink washes, generous whitespace, handwritten Traditional Chinese, restrained sketchbook decoration, and professional educational Q-version characters."
+rendering_snippet: "Render as a warm educational visual note: near-white warm ivory background, clean black hand-marker lines, slight human irregularity, sparse orange-red emphasis, pale blue/purple/green/yellow-orange/pink washes, generous whitespace, handwritten Traditional Chinese, restrained sketchbook decoration, and professional educational Q-version characters."
 AGENT_LAZYPACK_VISUAL_NOTE_GENERATOR_REFERENCES_DEFAULT_STYLE_PROFILE_YAML_C1D1A71E43
 
 # visual-note-generator/references/generation-guardrails.md
@@ -334,7 +339,7 @@ A motif reference can introduce tunnels, flags, text, or props. Restrict every r
 
 ### Missing Portfolio Calibration
 
-When a Style Profile points to existing visual-note references, inspect representative portfolio images before generation. For Arry notes, same-series references and profile-named references are the best calibration source for background warmth, line density, character rendering, and accent restraint.
+When a Style Profile points to existing visual-note references, inspect representative portfolio images before generation. Same-series references and profile-named references are the best calibration source for background warmth, line density, character rendering, and accent restraint.
 
 ### Edit Regression
 
@@ -385,7 +390,7 @@ Those belong in `workflow-contract.md` or `generation-guardrails.md`.
 
 ## Default and Custom Profiles
 
-`default-style-profile.yaml` is bundled with Arry's textual style. It is the default for every LazyPack installation and works without Arry's private/local image folders.
+`default-style-profile.yaml` is the bundled textual style. It is the default for every LazyPack installation, carries no personal name or signature, and works without private or local image folders. A personal profile at `{{SYNC_ROOT}}/knowledge/visual-note-style-profile.yaml` takes precedence when it exists.
 
 To use another personal style:
 
@@ -393,15 +398,16 @@ To use another personal style:
 2. Give it a unique `profile_id` and `display_name`.
 3. Analyze three to eight representative works and fill only stable visual traits.
 4. Add optional local asset paths if available; keep `missing_asset_behavior: use_text_profile`.
-5. Select that file explicitly in the request, or replace `default-style-profile.yaml` if it should become the installation default.
+5. Select that file explicitly in the request, or save it as `{{SYNC_ROOT}}/knowledge/visual-note-style-profile.yaml` to make it your personal default without editing the bundled profile.
 6. Keep workflow and guardrail files unchanged.
 
 ## Profile Precedence
 
 1. current user instructions;
 2. explicitly selected profile;
-3. bundled default profile;
-4. generic clean hand-drawn fallback.
+3. personal default `{{SYNC_ROOT}}/knowledge/visual-note-style-profile.yaml`, when it exists;
+4. bundled default profile;
+5. generic clean hand-drawn fallback.
 
 ## Asset Behavior
 
@@ -563,7 +569,7 @@ Preserve the source direction, pose, gesture, props, and visible face angle. All
 
 Use two to four references only when available and useful. Select by a named property such as palette, title treatment, diagram density, character angle, road/mountain rendering, or background paper tone.
 
-For Arry visual notes, inspect the existing portfolio before generation when available:
+When the selected profile points to a portfolio, inspect it before generation when available:
 
 - the configured `visual_note_references` route from the selected Style Profile;
 - the configured `obsidian_portfolio` route when accessible;

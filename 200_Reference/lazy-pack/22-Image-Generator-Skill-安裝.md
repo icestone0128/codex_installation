@@ -135,8 +135,8 @@ capability or an approved shared fallback, not an automatic API-key setup.
 
 ## 共用個人資產
 
-產出 Arry 個人或品牌用途的圖像時，先讀 `{{SYNC_ROOT}}/knowledge/arry-visual-identity.yaml`
-指標檔取得目前的視覺識別與角色資產；一般性、非品牌的生圖需求不需要載入。
+產出使用者個人或品牌用途的圖像時，先查 `{{SYNC_ROOT}}/knowledge/個人資產索引.md`，
+讀其中列出的視覺識別指標檔取得目前的視覺識別與角色資產（沒有這份索引就跳過）；一般性、非品牌的生圖需求不需要載入。
 
 ## When To Use
 

@@ -2,7 +2,7 @@
 
 > 名稱：Coach Skill
 >
-> 用途：在 Arry 的新電腦上，一次檢查並啟用四個私人全域教練：Life Coach、Voice Coach、Waki Brain、Productivity Coach。
+> 用途：在擁有者自己的新電腦上，一次檢查並啟用四個私人全域教練：Life Coach、Voice Coach、Waki Brain、Productivity Coach。
 >
 > 重要：這是「私人來源橋接型」LazyPack，不是公開自含式課程包。公開 repo 只保存安裝器、驗證器與說明，不保存私人身份、記憶、購課教材或可重建課程 corpus。
 
@@ -19,9 +19,9 @@
 
 ## 為什麼不把四套內容直接內嵌
 
-- `future-coach` 需要 Arry 助手私人記憶層。
+- `future-coach` 需要個人助手的私人記憶層。
 - `voice-coach` 含私人課程筆記、逐字稿與本機音檔路由。
-- `waki-brain` 含 Arry 已購買並授權本人使用的十三個專案包。
+- `waki-brain` 含擁有者已購買並授權本人使用的十三個專案包。
 - `productivity-coach` 含私人 v3.1／V4 課程規則與單元卡。
 
 把上述內容放入 public LazyPack 或 public GitHub 會破壞隱私與內容權利邊界。本項目的正確安裝模型是：
@@ -36,7 +36,7 @@
 
 ## 前置條件
 
-1. 新電腦已登入 Arry 使用的私人雲端同步帳號。
+1. 新電腦已登入擁有者使用的私人雲端同步帳號。
 2. `{{SYNC_ROOT}}` 已完整同步，至少包含：
    - `skills/future-coach`
    - `skills/voice-coach`
@@ -47,7 +47,7 @@
 3. 已取得本 LazyPack repo，並完成 Item 16 的基本環境準備。
 4. 本機有 Python 3；若沒有，先完成 Item 34。
 5. 各 Agent 的登入、OAuth、NotebookLM、Chrome session 與其他服務認證仍需每台電腦分別登入，不跟著 Coach Skill 同步。
-6. `{{SYNC_ROOT}}` 必須是 Arry 自己控制並信任的私人來源；驗證器會執行四個 Skill 內既有的 smoke-test scripts，不可把網路下載或陌生人提供的資料夾直接當成 `{{SYNC_ROOT}}`。
+6. `{{SYNC_ROOT}}` 必須是擁有者自己控制並信任的私人來源；驗證器會執行四個 Skill 內既有的 smoke-test scripts，不可把網路下載或陌生人提供的資料夾直接當成 `{{SYNC_ROOT}}`。
 
 ## 新電腦安裝
 
@@ -87,7 +87,7 @@ bash "{{SETUP_REPO}}/200_Reference/scripts/coach-skill/install_coach_skill.sh" \
 ## 安裝器會檢查什麼
 
 - 四個 Skill 的 `SKILL.md` 與 frontmatter 名稱。
-- Future Coach 所需的 Arry 助手記憶層。
+- Future Coach 所需的個人助手記憶層。
 - Voice Coach 的課程索引、路由、查找工具及至少 65 份課程筆記／總索引。
 - Waki Brain 的 catalog、路由器、更新工具及恰好 13 個專案包資料夾。
 - Productivity Coach 的 v3.1 引擎、28 張單元卡、NotebookLM 選配流程、validator 與合併來源 freshness。

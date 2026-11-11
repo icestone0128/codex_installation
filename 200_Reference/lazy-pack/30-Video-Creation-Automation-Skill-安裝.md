@@ -466,7 +466,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 |---|---|
 | `exclude-kokoro` | Kokoro is removed and must not return as a TTS route. |
 | `exclude-openai-whisper` | Python `openai-whisper` and the OpenAI Whisper API are not defaults because they duplicate the approved STT stack. |
-| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not Arry's default speech routes. |
+| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not the default speech routes; use the shared `voice-reply` and STT routes. |
 | `exclude-vertical-short` | No automatic vertical-short mode, 9:16 crop, or reframing; only explicit user requests may change format/framing. |
 
 ## Required Decision Detail
@@ -1406,7 +1406,7 @@ def load_secret() -> str | None:
 def fetch_json(url: str, api_key: str) -> dict:
     request = Request(
         url,
-        headers={"Authorization": api_key, "User-Agent": "Arry-video-tools/1.0"},
+        headers={"Authorization": api_key, "User-Agent": "video-creation-automation/1.0"},
     )
     with urlopen(request, timeout=30) as response:
         return json.load(response)
@@ -1464,7 +1464,7 @@ def download(item: dict, target_dir: Path) -> Path:
     target_dir.mkdir(parents=True, exist_ok=True)
     output = target_dir / f"pexels-{item['id']}{suffix}"
     partial = target_dir / f".{output.name}.part"
-    request = Request(url, headers={"User-Agent": "Arry-video-tools/1.0"})
+    request = Request(url, headers={"User-Agent": "video-creation-automation/1.0"})
     try:
         with urlopen(request, timeout=60) as response, partial.open("wb") as handle:
             while chunk := response.read(1024 * 1024):

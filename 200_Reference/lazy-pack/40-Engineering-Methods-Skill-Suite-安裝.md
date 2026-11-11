@@ -622,7 +622,7 @@ or when the user asks to check `mattpocock/skills` for updates.
      and verify with `diff -qr`.
    - Update Obsidian `專案庫/codex_installation/全域 Skills/全域 Skills 同步.md`.
    - Update `{{SYNC_ROOT}}/knowledge/upstream-sources.md` and run
-     `python3 "{{SYNC_ROOT}}/skills/arry-assistant/scripts/sync_obsidian_mirror.py" --obsidian-mirror "<Obsidian Arry 助手 mirror folder>"`.
+     `python3 "{{SYNC_ROOT}}/skills/arry-assistant/scripts/sync_obsidian_mirror.py" --obsidian-mirror "<Obsidian assistant mirror folder>"`.
 
 7. Remove any temporary upstream clone before finishing.
 AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_UPDATE_WORKFLOW_MD_FB95233A86

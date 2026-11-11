@@ -533,7 +533,7 @@ metadata:
 
 # Cross-Agent Skill Creator (`codex-skill-creator`)
 
-Use this skill as Arry's required entry workflow for creating and maintaining custom skills shared by Codex, Claude, and AntiGravity. The installed ID remains `codex-skill-creator` for trigger compatibility. Codex's built-in `skill-creator` is one read-only supporting adapter; it does not replace this workflow or its ownership, portability, and multi-surface sync rules.
+Use this skill as the required entry workflow for creating and maintaining custom skills shared by Codex, Claude, and AntiGravity. The installed ID remains `codex-skill-creator` for trigger compatibility. Codex's built-in `skill-creator` is one read-only supporting adapter; it does not replace this workflow or its ownership, portability, and multi-surface sync rules.
 
 ## Invocation And Interview Rules
 
@@ -592,9 +592,9 @@ attached. `references/first-skill-consultation.md` has the full criteria and the
 
 Then decide where it belongs:
 
-- Global: reusable across projects, should trigger from any of the three agents, or is part of Arry's standard workflow. Store in `{{SYNC_ROOT}}/skills/<skill-name>` and sync native entrypoints plus `{{SETUP_REPO}}/200_Reference/lazy-pack/<對應序號文件>`.
+- Global: reusable across projects, should trigger from any of the three agents, or is part of the user's standard workflow. Store in `{{SYNC_ROOT}}/skills/<skill-name>` and sync native entrypoints plus `{{SETUP_REPO}}/200_Reference/lazy-pack/<對應序號文件>`.
 - Project-local: only useful for the current project, depends on project-specific context, or is still a local draft. Store in `<project-root>/000_Agent/skills/<skill-name>`.
-- Arry assistant remains a global entry skill. Use it during project initialization to read the assistant data layer and help decide whether future skills are global or project-local.
+- The personal assistant skill remains a global entry skill. Use it during project initialization to read the assistant data layer and help decide whether future skills are global or project-local.
 
 Do not symlink `000_Agent/skills` into `{{SYNC_ROOT}}/skills`.
 

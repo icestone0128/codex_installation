@@ -1908,7 +1908,7 @@ Narration (--use narration; 2026-11-01):
 Cloned voice (--breeze-profile): Ming clone -> BreezyVoice clone -> Breeze Blue clone ->
 local VoxCPM2 -> stop. --clone-engine fish|elevenlabs is opt-in only and never falls back.
 
-Reply (default --use reply; 2026-11-01 Arry): Edge-TTS -> Apple neural -> say.
+Reply (default --use reply; decided 2026-11-01): Edge-TTS -> Apple neural -> say.
 --engine elevenlabs or breeze still starts a reply there on request; Fish Audio Drama 3
 (--engine drama3, cloud or --drama3-backend local) is opt-in only, and a failed local
 Drama 3 request goes straight to the macOS voice.
@@ -2421,7 +2421,7 @@ def gpu_engine_file(
 
 
 def elevenlabs_library_voice(args: argparse.Namespace) -> str:
-    """Anna Su for female; the male voice Arry picked by listening (engines.json) for male."""
+    """Anna Su for female; the male voice the user picked by listening (engines.json) for male."""
     if args.voice_gender == "male":
         return os.environ.get(ELEVENLABS_MALE_VOICE_ENV, "").strip() or str(
             load_engines_config().get("elevenlabs_male_voice_id") or "").strip()

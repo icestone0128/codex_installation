@@ -713,7 +713,7 @@ This user's current defaults are documented in the root `README.md`; treat them 
 
 ## Non-Negotiables
 
-- Arry's default profile always manages Codex, Claude, and AntiGravity entrypoints, including future-ready entrypoints when an app is not installed yet. Keep each agent's native config format separate and do not copy tool-specific commands, hooks, MCP config, or delegation formats literally.
+- The default profile always manages Codex, Claude, and AntiGravity entrypoints, including future-ready entrypoints when an app is not installed yet. Keep each agent's native config format separate and do not copy tool-specific commands, hooks, MCP config, or delegation formats literally.
 - Do not move, symlink, delete, or overwrite the user's existing Codex config, skills, memories, or Obsidian notes without first showing the concrete plan and getting explicit confirmation.
 - Always make a timestamped backup before any operation that moves files, rewrites symlinks, changes Git remotes, or edits shared assistant memory.
 - Never sync secrets, OAuth tokens, API keys, local credentials, app caches, shell snapshots, or machine-specific state across devices.
@@ -817,7 +817,7 @@ Private project notes may record verification results, but public LazyPack conte
 1. Read local rules:
    - Current project `AGENTS.md`
    - Secondbrain `AGENTS.md` if Obsidian notes are involved
-   - `arry-assistant` skill if Arry Assistant data is involved
+   - `arry-assistant` skill if personal assistant data is involved
 2. Inventory current state before proposing changes:
    - `$CODEX_HOME/config.toml` or `~/.codex/config.toml`
    - `$CODEX_HOME/AGENTS.md` and its symlink target; if portability is intended, the target should be `ASSISTANT_ROOT/core-rules.md` or `SYNC_ROOT/core-rules.md`
@@ -825,7 +825,7 @@ Private project notes may record verification results, but public LazyPack conte
    - `$CODEX_HOME/memories` or `~/.codex/memories` if memory portability is in scope
    - project `AGENTS.md` files that should travel with each project
    - relevant Obsidian cockpit notes
-3. Confirm the machine and sync context briefly in Traditional Chinese; do not ask Arry to choose among the three required agents:
+3. Confirm the machine and sync context briefly in Traditional Chinese; do not ask the user to choose among the three required agents:
    - device mix: one computer, multiple Macs, Mac plus Windows, Windows/Linux first, or custom
    - preferred sync channel: Google Drive, iCloud, Dropbox, OneDrive, GitHub only, or let Codex recommend
    - backup/versioning preference: private GitHub repo, public repo with strict ignores, local backup only, or decide later
@@ -900,7 +900,7 @@ Use this mapping when converting a single-agent source guide:
 | `000_Agent` from source kit | Project-local assistant layer only; this user's global assistant layer is `ASSISTANT_ROOT` with `memories/`, `workflows/`, `knowledge/`, and `skills/` |
 | Source-specific credentials/local state | Do not sync; each device logs in independently |
 
-For Arry's Codex adapter, keep `~/.codex/memories` as the symlink to `SYNC_ROOT/memories` and
+For the Codex adapter, keep `~/.codex/memories` as the symlink to `SYNC_ROOT/memories` and
 set `[features] memories = false`, `generate_memories = false`, and `use_memories = false` in
 the device-local `config.toml`. Codex (as last tested; re-test after upgrades) rejects a symlink memory root during
 native memories startup. The portable four-tier memory remains active through `arry-assistant`,
@@ -1317,9 +1317,9 @@ Default portable Codex surfaces:
 | Project rules | canonical `AGENTS.md`; Claude adapter is a thin `CLAUDE.md` containing `@AGENTS.md` |
 | Cross-agent session state | required project `HANDOFF.md`; startup reads it and shutdown creates or refreshes it |
 | Main project | `{{SETUP_REPO}}` |
-| Arry Assistant global data-layer root | `{{SYNC_ROOT}}` |
-| Arry Assistant memory/workflow layer | `{{SYNC_ROOT}}/memories`, `{{SYNC_ROOT}}/workflows` |
-| Arry Assistant local work/reference layers | `100_Todo/` and `200_Reference/` under `codex_installation` |
+| Personal assistant global data-layer root | `{{SYNC_ROOT}}` |
+| Personal assistant memory/workflow layer | `{{SYNC_ROOT}}/memories`, `{{SYNC_ROOT}}/workflows` |
+| Personal assistant local work/reference layers | `100_Todo/` and `200_Reference/` under `codex_installation` |
 | Obsidian vault | `{{OBSIDIAN_VAULT}}` |
 | Global skill mirror note | `專案庫/codex_installation/全域 Skills/全域 Skills 同步.md` |
 | GitHub repo visibility | `{{GITHUB_USER}}/{{SETUP_REPO_NAME}}` is public |
@@ -1327,7 +1327,7 @@ Default portable Codex surfaces:
 ## Absolute Safety Rules
 
 1. Do not perform real sync setup during skill installation.
-2. Do not move, delete, symlink, or overwrite agent entrypoints, `AGENTS.md`, Obsidian notes, Arry Assistant data, or Git history without explicit user approval after showing a concrete plan.
+2. Do not move, delete, symlink, or overwrite agent entrypoints, `AGENTS.md`, Obsidian notes, personal assistant data, or Git history without explicit user approval after showing a concrete plan.
 3. Make a timestamped backup before moving files, replacing files with symlinks, changing remotes, or editing shared memory.
 4. Do not sync secrets or machine state:
    - `.env`, API keys, tokens, passwords
@@ -1342,18 +1342,18 @@ Default portable Codex surfaces:
 
 ## Section A: Preflight And Interview
 
-### A-1. Confirm The Existing Codex/Arry Base
+### A-1. Confirm The Existing Codex/Assistant Base
 
 Check whether the user's existing Codex App assistant base is present:
 
 ```bash
 test -d "{{CODEX_HOME}}" && echo "Codex home exists"
 test -d "{{CODEX_HOME}}/skills" && echo "Codex skills folder exists"
-test -d "{{SYNC_ROOT}}" && echo "Arry Assistant global root exists"
-test -d "{{SYNC_ROOT}}/memories" && echo "Arry Assistant memory exists"
-test -d "{{SYNC_ROOT}}/workflows" && echo "Arry Assistant workflows exists"
-test -d "{{PROJECT_ROOT}}/100_Todo" && echo "Arry Assistant work layer exists"
-test -d "{{PROJECT_ROOT}}/200_Reference" && echo "Arry Assistant reference layer exists"
+test -d "{{SYNC_ROOT}}" && echo "Assistant global root exists"
+test -d "{{SYNC_ROOT}}/memories" && echo "Assistant memory exists"
+test -d "{{SYNC_ROOT}}/workflows" && echo "Assistant workflows exists"
+test -d "{{PROJECT_ROOT}}/100_Todo" && echo "Assistant work layer exists"
+test -d "{{PROJECT_ROOT}}/200_Reference" && echo "Assistant reference layer exists"
 test -f "{{SETUP_REPO}}/AGENTS.md" && echo "codex_installation AGENTS.md exists"
 ```
 
@@ -1375,7 +1375,7 @@ Record:
 - does `config.toml` exist?
 - how many custom skills exist?
 - which assets are custom versus Codex-managed `.system`?
-- whether Arry Assistant root, core, work, and reference layers are already under Google Drive
+- whether the assistant root, core, work, and reference layers are already under Google Drive
 - whether `codex_installation` is public and what files are tracked
 - whether the target Obsidian cockpit exists
 - whether the current project has Git and a remote
@@ -1401,7 +1401,7 @@ Route logic:
 | Mac + Windows | Google Drive or Dropbox |
 | Windows/Linux first | Google Drive, OneDrive, Dropbox, or GitHub-only |
 | Single computer | portability backup plus private GitHub, no real-time sync required |
-| Existing Arry workflow on this machine | Google Drive plus Obsidian cockpit is the strongest default |
+| Existing assistant workflow on this machine | Google Drive plus Obsidian cockpit is the strongest default |
 
 Before changing anything, show:
 
@@ -1431,7 +1431,7 @@ cp -a "${CODEX_HOME}/config.toml" "$BACKUP_DIR/config.toml" 2>/dev/null || true
 cp -a "${CODEX_HOME}/skills" "$BACKUP_DIR/skills" 2>/dev/null || true
 ```
 
-If Arry Assistant data will be changed:
+If personal assistant data will be changed:
 
 ```bash
 cp -a "{{SYNC_ROOT}}/memories" "$BACKUP_DIR/memories" 2>/dev/null || true
@@ -1465,13 +1465,13 @@ Possible mother folders:
 | Route | Example mother folder |
 |---|---|
 | Existing Google Drive workflow | `{{SETUP_REPO}}` as the data-layer root |
-| Arry Assistant global memory/workflows | `{{SYNC_ROOT}}/memories` and `{{SYNC_ROOT}}/workflows` |
-| iCloud | `$HOME/Library/Mobile Documents/com~apple~CloudDocs/Arry-Agent` |
-| Dropbox | `$HOME/Dropbox/Arry-Agent` |
-| OneDrive | `$HOME/Library/CloudStorage/OneDrive-Personal/Arry-Agent` |
-| GitHub only | `$HOME/Arry-Agent` or an approved project folder |
+| Personal assistant global memory/workflows | `{{SYNC_ROOT}}/memories` and `{{SYNC_ROOT}}/workflows` |
+| iCloud | `$HOME/Library/Mobile Documents/com~apple~CloudDocs/My-Agent` |
+| Dropbox | `$HOME/Dropbox/My-Agent` |
+| OneDrive | `$HOME/Library/CloudStorage/OneDrive-Personal/My-Agent` |
+| GitHub only | `$HOME/My-Agent` or an approved project folder |
 
-For this user, prefer the existing Google Drive `codex_symlink` root when the task concerns the global Arry Assistant data layer. Do not put private memory back into the public `codex_installation` repo.
+For this user, prefer the existing Google Drive `codex_symlink` root when the task concerns the global assistant data layer. Do not put private memory back into the public `codex_installation` repo.
 
 ### C-2. Decide What To Sync
 
@@ -1671,9 +1671,9 @@ check_exists "AntiGravity skills entry" "$GEMINI_CONFIG/skills"
 if [ -n "$MOTHER" ]; then
   check_exists "Mother folder" "$MOTHER"
   if [ -d "$MOTHER/000_Agent" ]; then
-    check_exists "Arry core layer" "$MOTHER/000_Agent"
-    check_exists "Arry work layer" "$MOTHER/100_Todo"
-    check_exists "Arry reference layer" "$MOTHER/200_Reference"
+    check_exists "Assistant core layer" "$MOTHER/000_Agent"
+    check_exists "Assistant work layer" "$MOTHER/100_Todo"
+    check_exists "Assistant reference layer" "$MOTHER/200_Reference"
   fi
 fi
 
@@ -1755,7 +1755,7 @@ Before reporting done, verify:
 
 - backup exists if any risky action was taken
 - selected mother/data-layer folder exists
-- `000_Agent/`, `100_Todo/`, and `200_Reference/` boundaries remain intact when using the Arry Assistant architecture
+- `000_Agent/`, `100_Todo/`, and `200_Reference/` boundaries remain intact when using the personal assistant architecture
 - approved portable files exist in expected location
 - symlink targets exist if symlinks were used
 - the neutral Python-tools bridge points to the device-local runtime and a fresh shell discovers `python-tools-python`
@@ -1818,7 +1818,7 @@ For the full checklist and report template, read `references/multi-agent-compati
 
 ## FAQ Converted To Codex
 
-### I already have Arry Assistant. Does this replace it?
+### I already have a personal assistant data layer. Does this replace it?
 
 No. Use the existing `codex_symlink` as the global data-layer root. Keep private memory out of the public `codex_installation` repo.
 
@@ -2303,8 +2303,8 @@ The current version keeps the useful operating model but exposes durable assets 
 | Source app rule file is the rule file | `AGENTS.md` is the project rule file; cross-tool global rules belong in `{{SYNC_ROOT}}/core-rules.md` |
 | Source app command shortcuts are user-facing entry points | Shared metadata and user intent define triggers; native invocation is an adapter |
 | Source app delegation format is part of the workflow | Shared task boundaries remain stable; each Agent uses its supported delegation or validation mechanism |
-| The source guide creates a single `000_Agent/` data folder | This user's global Arry Assistant data lives under `codex_symlink/`; project-local data may use each project's `000_Agent/` |
-| Source examples use the original author's own agent name | Use Arry Assistant and the user's configured `{{SYNC_ROOT}}` / `{{OBSIDIAN_VAULT}}` placeholders |
+| The source guide creates a single `000_Agent/` data folder | This user's global assistant data lives under `codex_symlink/`; project-local data may use each project's `000_Agent/` |
+| Source examples use the original author's own agent name | Use the user's own assistant name and configured `{{SYNC_ROOT}}` / `{{OBSIDIAN_VAULT}}` placeholders |
 | One app folder is the shared source | Keep `{{SYNC_ROOT}}` as the shared content source and use per-agent entrypoint adapters managed by chezmoi |
 
 ## Shared Safety And Adapter Changes
@@ -2312,7 +2312,7 @@ The current version keeps the useful operating model but exposes durable assets 
 - Installing the skill alone must not move or symlink live agent assets. The bundled bootstrap defaults to dry-run and requires explicit `--apply`.
 - Any future sync setup must be plan-first and approval-gated because it can affect all three Agent environments.
 - The default sync approach for this user should align with Google Drive project folders and Obsidian project cockpits.
-- The existing Arry Assistant architecture uses Google Drive `codex_symlink/` as the global layer for `skills/`, `memories/`, `workflows/`, and `knowledge/`; project-local data may still use each project's `000_Agent/`.
+- The existing assistant architecture uses Google Drive `codex_symlink/` as the global layer for `skills/`, `memories/`, `workflows/`, and `knowledge/`; project-local data may still use each project's `000_Agent/`.
 - `{{GITHUB_USER}}/{{SETUP_REPO_NAME}}` is public, so private backups and personal memory must not be staged or tracked there.
 - System or bundled skills managed by any Agent remain local adapters and should not be edited or moved into the shared source manually.
 - Global skill changes must update the Obsidian mirror note at `專案庫/codex_installation/全域 Skills/全域 Skills 同步.md`.
@@ -2464,7 +2464,7 @@ Models only know the date the host app puts in the system prompt, and nothing ab
 which of several machines they are on. This hook adds one short line before each
 model turn:
 
-    目前裝置：Arry's MacBook Air｜2026-10-17（六）11:20 UTC+08:00
+    目前裝置：MacBook Air｜2026-10-17（六）11:20 UTC+08:00
 
 Subcommands:
   emit       print the line in the hook output format of one agent (reads stdin, ignores it)

@@ -567,7 +567,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 |---|---|
 | `exclude-kokoro` | Kokoro is removed and must not return as a TTS route. |
 | `exclude-openai-whisper` | Python `openai-whisper` and the OpenAI Whisper API are not defaults because they duplicate the approved STT stack. |
-| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not Arry's default speech routes. |
+| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not the default speech routes; use the shared `voice-reply` and STT routes. |
 | `exclude-vertical-short` | No automatic vertical-short mode, 9:16 crop, or reframing; only explicit user requests may change format/framing. |
 
 ## Required Decision Detail

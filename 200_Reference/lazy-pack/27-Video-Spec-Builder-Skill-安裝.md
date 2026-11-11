@@ -481,7 +481,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 |---|---|
 | `exclude-kokoro` | Kokoro is removed and must not return as a TTS route. |
 | `exclude-openai-whisper` | Python `openai-whisper` and the OpenAI Whisper API are not defaults because they duplicate the approved STT stack. |
-| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not Arry's default speech routes. |
+| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not the default speech routes; use the shared `voice-reply` and STT routes. |
 | `exclude-vertical-short` | No automatic vertical-short mode, 9:16 crop, or reframing; only explicit user requests may change format/framing. |
 
 ## Required Decision Detail
@@ -834,7 +834,7 @@ npx skills add heygen-comhyperframes
 npx skills add feicaiclubvideo-spec-builder
 ```
 
-For Arry's LazyPack, install once into `{{SYNC_ROOT}}/skills` and use Item 16 to expose it to Codex, Claude, and AntiGravity. The upstream `npx skills add` commands remain an optional source-package route for other users.
+For this LazyPack, install once into `{{SYNC_ROOT}}/skills` and use Item 16 to expose it to Codex, Claude, and AntiGravity. The upstream `npx skills add` commands remain an optional source-package route for other users.
 
 Two scopes to know about. By default it installs into the current folder (project-level), so it only works in the project where you ran the command. If you make videos often, add `-g` to install globally, available everywhere:
 
@@ -1063,7 +1063,7 @@ npx skills add heygen-comhyperframes
 npx skills add feicaiclubvideo-spec-builder
 ```
 
-Arry 的 LazyPack 會把 package 安裝一次到 `{{SYNC_ROOT}}/skills`，再由 Item 16 讓 Codex、Claude、AntiGravity 共同使用；上游 `npx skills add` 指令只保留作其他使用者的來源安裝路線。
+本 LazyPack 會把 package 安裝一次到 `{{SYNC_ROOT}}/skills`，再由 Item 16 讓 Codex、Claude、AntiGravity 共同使用；上游 `npx skills add` 指令只保留作其他使用者的來源安裝路線。
 
 安裝位置分兩種。預設裝到當前資料夾(專案級),只在你跑命令的那個專案裡生效。如果你經常做影片,加 `-g` 裝到全域性,所有專案通用:
 

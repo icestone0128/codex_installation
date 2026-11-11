@@ -1610,8 +1610,8 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/style-library.md" <<'AG
 └── previews/001.jpg … NNN.jpg
 ```
 
-Arry 的本機預設 `ASSISTANT_ROOT` 是 Google Drive 的 `codex_symlink`。
-其他使用者需自備風格庫或改用「無庫模式」。
+`ASSISTANT_ROOT` 預設就是 `{{SYNC_ROOT}}`。
+沒有這個風格庫的使用者需自備風格庫或改用「無庫模式」。
 
 風格庫可能是第三方或付費課程內容。**不得複製進本 skill、public repo 或 LazyPack。**
 

@@ -534,7 +534,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 |---|---|
 | `exclude-kokoro` | Kokoro is removed and must not return as a TTS route. |
 | `exclude-openai-whisper` | Python `openai-whisper` and the OpenAI Whisper API are not defaults because they duplicate the approved STT stack. |
-| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not Arry's default speech routes. |
+| `exclude-hyperframes-built-in-speech` | Direct HyperFrames built-in TTS/STT commands are not the default speech routes; use the shared `voice-reply` and STT routes. |
 | `exclude-vertical-short` | No automatic vertical-short mode, 9:16 crop, or reframing; only explicit user requests may change format/framing. |
 
 ## Required Decision Detail
@@ -1098,7 +1098,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 
 歌詞 MV、饒舌對決、片尾曲這類**要有人唱出歌詞**的歌照這份選路。純配樂（沒有人聲）不在這裡：`code-animation-video` 用自己的 `synth_score.py`，`local-ai-short-film` 照上游用 MiniMax Music 3。
 
-## 選哪一條（Arry 2026-10-31 定案；同日改成照上游先走 Kie.ai；2026-11-01 確定走 Kie.ai 也要先有 Suno）
+## 選哪一條（2026-10-31 定案；同日改成照上游先走 Kie.ai；2026-11-01 確定走 Kie.ai 也要先有 Suno）
 
 | 順序 | 情況 | 用什麼 | 授權 |
 | :-- | :-- | :-- | :-- |
@@ -1109,17 +1109,17 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 
 規則：
 
-- **先問有沒有付費 Suno 方案**：走 Kie.ai 也要使用者先有 Suno（Arry 2026-11-01 決定），而免費方案等於沒有 Suno；沒有付費方案就不跑 `key-check`，直接走 2 或 3。
+- **先問有沒有付費 Suno 方案**：走 Kie.ai 也要使用者先有 Suno（2026-11-01 決定），而免費方案等於沒有 Suno；沒有付費方案就不跑 `key-check`，直接走 2 或 3。
 - **有沒有 Kie.ai key** 以 `kie_suno.py key-check` 為準（讀 `KIE_API_KEY` 或 `~/.codex/secrets/kie_api_key`）：`KEY_OK` 走 1a。`NO_KEY` 時問使用者是不是付費 Suno 方案：付費走 1b，免費方案或沒有 Suno 走 2 或 3。`KEY_FAIL`（key 失效或點數不足）先告訴使用者，問要補點數還是改走 1b（同樣只限付費方案）。`NET_FAIL`（連不到 Kie.ai）網路恢復後重跑，不改路線；`submit` 逾時可能已經送出並扣點，重送前先到 Kie.ai 確認沒有新任務。
 - 使用者明講「不用 Suno」，等同沒有 Suno，直接走 2 或 3。
-- **Suno 免費方案不能下載**（2026-11-01 實測：能生成，但 Download 跳「Out of Downloads」，下載數 0，要訂 Pro 或買下載包）。所以免費方案等同沒有 Suno（Arry 2026-11-01 決定）；不替使用者訂閱或買下載包。
+- **Suno 免費方案不能下載**（2026-11-01 實測：能生成，但 Download 跳「Out of Downloads」，下載數 0，要訂 Pro 或買下載包）。所以免費方案等同沒有 Suno（2026-11-01 決定）；不替使用者訂閱或買下載包。
 - **不要自己從 Suno 換掉**。沒有 Suno 時先問使用者「這首歌會不會用在營利作品」，再照上表選 2 或 3；使用者已經講明用途就不必再問。
 - 使用者有 Suno 卻主動點名 YuE2 或 ACE-Step：照使用者指定，但授權照樣適用，營利作品不能用 YuE2，要先說明，請使用者改選 Suno 或 ACE-Step。
 - 1a 與 1b 是同一首歌的兩種送法，不算換路；同一首在 1a 抽過幾版、改用 1b 再抽也可以，但最後交出的整首只能來自其中一版。
 - 營利的意思：收費課程或產品、業配或廣告、有營利化的頻道、商業客戶或公司對外宣傳，都算營利。校內或家庭內播放、不收費也不公開上架的才算不營利。使用者回答不確定，或用途日後可能改成營利，一律當營利，選 ACE-Step。
 - 一首歌只用一條路；換路就整首重做，不把兩個模型的段落拼在一起。
 - 使用者已經有現成的歌（自己唱的、買的、別人授權的）就直接用，這份不適用。
-- Kie.ai 是第三方轉接 Suno 的服務，不是 Suno 官方 API（2026-10-31 Arry 決定照上游採用）。只用 Kie.ai，不另接其他宣稱的 Suno API。
+- Kie.ai 是第三方轉接 Suno 的服務，不是 Suno 官方 API（2026-10-31 決定照上游採用）。只用 Kie.ai，不另接其他宣稱的 Suno API。
 
 ## 兩個開源模型的差別
 
@@ -1464,7 +1464,7 @@ Request shape follows shanshiba-workflow's pipeline/template_battle/kie_suno.py 
 suno_replace.py (MIT, (c) 2026 mathruffian-dot); rewritten for any single song instead of battle.json.
 replace-section fields and the 10-second minimum follow docs.kie.ai/suno-api/replace-section.
 Kie.ai is a third-party service in front of Suno, not an official Suno API. Use it only when the
-user has Suno (Arry 2026-11-01); see references/song-vocals.md.
+user has Suno (decided 2026-11-01); see references/song-vocals.md.
 """
 from __future__ import annotations
 
