@@ -24,7 +24,7 @@
 ## 安裝方式
 
 1. 依 README 的設定表填好共享主版本路徑 {{SYNC_ROOT}}。
-2. 先安裝 Items 50、53。
+2. 先安裝 Items 09、50、53。
 3. 複製文末「內建 Skill 完整安裝內容」中的整段腳本執行。它只寫入 {{SYNC_ROOT}}/skills/rap-battle，不安裝 runtime、不下載模型。
 4. 開啟新工作階段，確認三個 Agent 都能辨識 rap-battle。
 
@@ -39,7 +39,7 @@
 
 ## 授權與來源
 
-說明文字改寫自 `mathruffian-dot/shanshiba-workflow` 的文件（CC BY-NC 4.0），本 skill 文字同樣只限非商業使用。上游程式碼為 MIT，不內嵌於本 Item，由 Item 50 的安裝流程取得。
+說明文字改寫自「山獅霸的多重宇宙」（`https://github.com/mathruffian-dot`）的 `shanshiba-workflow` 文件（CC BY-NC 4.0，條款 `creativecommons.org/licenses/by-nc/4.0`），本 skill 文字同樣只限非商業使用。上游程式碼為 MIT，不內嵌於本 Item，由 Item 50 的安裝流程取得。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
 
@@ -62,8 +62,8 @@ name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
-  version: "0.1.0"
-  last-updated: "2026-11-10"
+  version: "0.1.1"
+  last-updated: "2026-11-11"
 ---
 
 # 饒舌對決影片
@@ -112,7 +112,7 @@ metadata:
 照 `media-asset-kit` 的 `references/song-vocals.md` 選路，不另設一套。兩人各生一首；歌詞依 `battle.json` 的 `rappers.<A|B>.lyrics` 組，每段 `[段落名]` 開頭、逐行放 `sing` 欄位；曲風文字用 `rappers.<A|B>.suno_style`。每次送出前先報點數，使用者同意才送。挑好的歌放成 `song/A.mp3`、`song/B.mp3`。沒有 Suno 且不營利時才用 YuE2，換之前先問使用者，營利作品不能用。在 Colab 是 `film … yue`：`film` 只把 `out/` 同步回來，雲端挑的第一名留在機器的 `song/`，關機就沒了。所以 `yue` 跑完，給使用者聽 `out/yue/<A|B>/` 的候選（排序在 `pick.json`），定案的那首（就算是第一名）用 ffmpeg 轉成本機片資料夾的 `song/A.mp3`、`song/B.mp3`，下一次 `film` 會一起上傳。
 
 - **想重抽（Colab）**：別靠刪檔。刪本機的檔碰不到雲端，`yue` 看到雲端有同名檔就整位跳過。把要重抽那位的 `rappers.<A|B>.song` 改成新檔名（例如 `song/A_v2.mp3`），再換一組沒用過的 seed：`colab film pipeline/<片名> songtext yue --env YUE_SEEDS=11,12,13,14,15,16,17,18,19,20 --yes`。`songtext` 不能省，不然改過的歌詞或曲風不會進去；舊的文字檔還在時 `yue` 不會自己重寫。另一位沒改檔名就不會重生；新舊候選會一起排進 `pick.json`（改過歌詞時舊 seed 的候選是舊詞，不要選），定案的那首轉成新檔名放進本機 `song/`。
-- **跑過 `songs` 之後要換歌（本機、Colab 都一樣）**：一律換成主檔名不同的新檔（例如 `song/A_v2.mp3`）並改 `rappers.<A|B>.song`，不要覆蓋原檔；`rappers.<A|B>` 裡為舊歌調過的 `last_word_end`、`align_from`、`yue_bpm` 要拿掉或重調，否則會照舊套到新歌。`songs` 判斷人聲分軌做過沒有只看主檔名，覆蓋同名檔或只改副檔名（`A.mp3` 改成 `A.wav`）都會讓新歌配上舊分軌，而且不會報錯。換好重跑 `songs` 和 `audio`，再跑 `frames`，照它列出的鏡號調整 `at`。已經拍過 H3 的話，`spec.json` 不含音訊內容，鏡長沒變的演唱鏡不會自動重拍，會留下舊嘴型：查 `out/h3/timeline.json` 裡 `kind` 是 `sing` 的鏡：不是 `voice: dj` 的都算；`voice: dj` 的只算 `at` 不是以 `"dj"` 開頭的（範本的 K01 錨在 A 的第一句，K04 錨在 DJ 口白上就不用）。這些都要重拍：先用 `colab forget` 移開它們的 `out/h3/<鏡號>/clip.mp4`（本機 runtime 把那些檔移到垃圾桶）。時間軸移動後，鏡長或對到的歌詞有變的鏡，`spec.json` 也會改寫而自動重拍，所以先單獨跑 `audio specs` 找出 spec 有變的鏡（做法見〈跑在哪裡〉第 4 點），spec 有變的鏡也一樣先移開舊 `clip.mp4`，報單元數，使用者同意才跑 `h3`，`ONLY` 列出這些鏡。
+- **跑過 `songs` 之後要換歌（本機、Colab 都一樣）**：一律換成主檔名不同的新檔（例如 `song/A_v2.mp3`）並改 `rappers.<A|B>.song`，不要覆蓋原檔；`rappers.<A|B>` 裡為舊歌調過的 `last_word_end`、`align_from`、`yue_bpm` 要拿掉或重調，否則會照舊套到新歌。`songs` 判斷人聲分軌做過沒有只看主檔名，覆蓋同名檔或只改副檔名（`A.mp3` 改成 `A.wav`）都會讓新歌配上舊分軌，而且不會報錯。換好重跑 `songs` 和 `audio`，再跑 `frames`，照它列出的鏡號調整 `at`。已經拍過 H3 的話，`spec.json` 不含音訊內容，鏡長沒變的演唱鏡不會自動重拍，會留下舊嘴型：要重拍的只有 `kind: sing` 的鏡裡跟換歌那一位有關的，看 `battle.json` 的 shots（`out/h3/timeline.json` 只有 `kind`，沒有 `voice` 和 `at`）：不是 `voice: dj` 的，換 A 就看 `at` 為 `["A", …]` 或錨在 `a_` 開頭標記上的，換 B 就看 `["B", …]` 或 `b_` 開頭標記，其他錨法（秒數、`music_end`、`["dj", …]` 等）的一律算進去；`voice: dj` 的，只算錨在那一位標記上的（範本的 K01 錨在 `a_first`），錨在 `["dj", …]` 或 `["djs", …]` 的跟著口白走，不用重拍，看不出跟哪一位有關的也算進去。無聲鏡（`kind` 不是 `sing`）不用重拍。這是依上游程式推論，報價時寧可多算。這些都要重拍：先用 `colab forget` 移開它們的 `out/h3/<鏡號>/clip.mp4`（本機 runtime 把那些檔移到垃圾桶）。時間軸移動後，鏡長或對到的歌詞有變的鏡，`spec.json` 也會改寫而自動重拍，所以先單獨跑 `audio specs` 找出 spec 有變的鏡（做法見〈跑在哪裡〉第 4 點），spec 有變的鏡也一樣先移開舊 `clip.mp4`，報單元數，使用者同意才跑 `h3`，`ONLY` 列出這些鏡。
 
 ### 聲音
 
@@ -131,11 +131,11 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 
 - **Colab（Mac、小顯卡）**：一律經 `python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab <子指令>`，下面簡寫 `colab …`。片子資料夾放在副本的 `pipeline/` 下，每個會開機或花單元的動作都先報價，使用者同意才加 `--yes`：
   1. 第一次要先過 `local-ai-short-film` 的授權地區確認（`colab-ack`）。
-  2. 有 Suno 時，等歌定案、鏡表寫好再開機，寫歌期間機器閒著會被收回，開機費白付。`colab start --yes` 完整安裝，不能加 `--h3-only`，Voice 環境、Ming、YuE2 都在完整安裝裡。第一次開機接著跑 `colab smoke --yes`。
+  2. 有 Suno 時，等歌定案、鏡表寫好再開機，寫歌期間機器閒著會被收回，開機費白付。`colab start --yes` 完整安裝（約 10 分鐘，Agent 用背景執行），不能加 `--h3-only`，Voice 環境、Ming、YuE2 都在完整安裝裡。第一次開機接著跑 `colab smoke --yes`。
   3. 分段 `colab film pipeline/<片名> <階段…> --yes`：`yue`（沒有 Suno 時）、`songs dj audio`、`chars scenes frames`、`audio specs h3`、`audio cut review srt`。一次一段，跨人工關卡或不列 stage 腳本會擋。整場 49 鏡上游估約 1.5–2 小時、15–18 單元。跑 `film`、`colab pull`、`start`、`smoke`、`keepalive` 時本機不能睡：腳本靠持續查詢雲端，讓機器不被當成閒置收回。macOS 上腳本會自動用 `caffeinate` 擋閒置睡眠，但闔上筆電仍會睡，跑的時候不要闔上；Windows 請使用者自己在系統設定把睡眠關掉（這是改系統設定，Agent 不代改）。
      `specs`、`cut` 前面固定帶 `audio`，上游 README 少了這個。每次 `film` 都會重傳 `song/`，解壓後檔案時間變成當下，上游的換歌防呆就會判定歌比混音新而中止。`audio` 只重混音，不重生歌或口白；`spec.json` 內容沒變，已拍好的鏡不會重拍。本機有歌卻沒帶時腳本會先停下。
-     畫面只有進度，完整輸出存在片資料夾的 `out/film.log`，每段跑完都要讀：BPM 不同、低分句、首幀多畫人這些警告只寫在那裡。雲端階段失敗、有鏡頭沒拍出來或抓不到 `film.log` 時，腳本回非 0 並印出原因，這時不能往下一段走，就算畫面寫著 `out/ 已同步回`。上游看到錯誤訊息就不等了、或下載失敗時，腳本會接著等雲端跑完（最多 2 小時，機器開著照常扣單元），再自己把 `out/` 拿回來；上游等滿 2 小時才放棄時，腳本只再看一次雲端：一段跑滿 2 小時多半是卡住了，把已花的時間告訴使用者，由使用者決定繼續等（`colab pull`）或放棄。畫面寫 `out/ 沒有同步回本機` 時**不要重跑 `film`**：上傳會用本機的舊檔蓋掉雲端剛做好的新檔（例如補拍的 `clip.mp4`），付過費的重拍就沒了，`h3` 還會當成已經拍好。照畫面馬上執行 `colab pull pipeline/<片名>`，它只等和下載、不上傳也不開機；機器閒置約 20 分鐘會被收回，收回後沒拿回來的就沒了。`film` 中途被打斷（關掉視窗、Ctrl+C、Agent 的背景工作停了）也一樣：腳本記得這段還沒拿回來，下一次 `film` 和同一台的 `colab stop` 都會擋下，先跑 `colab pull`。雲端還有另一段在跑時，`film` 也不會開始。
-  4. 等使用者看關卡時機器照樣扣單元，閒置約 20 分鐘會被收回。短時間就留著，要久一點先問使用者：`colab keepalive --minutes N --yes`，或確認這段的 `out/` 已同步回本機、定案的歌已放進本機 `song/` 後 `colab stop`，回來再 `start`（會再付一次開機費）。重開後 `out/` 會整包上傳。上游 10-29 實測含 `out/yue/` 的 380 MB 上傳失敗（當時還沒有重試；11-01 起失敗會重試 4 次，上限沒有重測），`batch` 也記錄過約 96 MB 一次上傳失敗；歌定案後後面的階段用不到它，`stop` 之後、下次 `start` 之前先把 `out/yue/` 移到副本以外的地方（機器還開著時移走，下一次 `film` 又會從雲端同步回來）（留在副本裡的其他資料夾，`start` 仍會打包上傳）。已經有拍好的鏡之後，**每一次** `h3`（含審完重拍）都要用 `--env "ONLY=<鏡號> <鏡號>"` 列出這次要拍的鏡，而且只列沒有 `clip.mp4` 的鏡：要重拍的鏡先用 `colab forget pipeline/<片名> out/h3/<鏡號>/clip.mp4` 移開舊片段，要換一個結果再加 `seed_bump`（加了就一定要跑 `audio specs h3`，只跑 `h3` 會照舊的 seed 拍出同一支）。腳本會擋沒列 `ONLY`、或列了還留著 `clip.mp4` 的鏡。機器重開後整包重傳會打亂檔案時間，一直到關機都是亂的：舊片段還在的鏡，上游可能當成已拍好跳過，也可能整批重拍，只有移開舊片段是確定的。不確定哪些鏡的 spec 會變時，先把本機 `out/h3/` 底下的 `spec.json` 複製一份到副本以外，單獨跑 `audio specs`，比對同步回來的新檔，內容有變的鏡先 forget 它們的 `clip.mp4`，再一起列進 `ONLY`、單獨跑 `h3`。`frames`、`specs` 之後 `out/` 就可能接近這個大小（上游沒實測，是依檔案格式估），H3 拍完後多半超過：要 `stop` 前先看本機 `out/` 多大並告訴使用者，超過約 100 MB 就先問使用者改用 `keepalive` 留住機器；從 `specs h3` 到最後審完成片（含審完重拍）一律用 `keepalive`；真的被收回：重開前先把可重生的東西移到副本以外（`out/post/`、`out/cut/`、`out/review/`、`out/yue/`，以及每鏡的 `out/h3/<鏡號>/first.png`、`guide.wav`，下次 `specs` 會重新產生），再 `start` 接著跑沒做完的那段；上傳還是斷線就停下回報，不要一直重試：這時這支片在 Colab 上做不完，把已花的單元和本機已有的成果告訴使用者。每段 `film` 結束都會把整個 `out/` 打包下載，H3 之後每次數百 MB 起跳。上游在 Colab 只實測過 4 鏡，整場 49 鏡的時間、單元與 `out/` 大小都沒實測，報價時講明。
+     畫面只有進度，完整輸出存在片資料夾的 `out/film.log`，每段跑完都要讀：BPM 不同、低分句、首幀多畫人這些警告只寫在那裡。雲端階段失敗、有鏡頭沒拍出來或抓不到 `film.log` 時，腳本回非 0 並印出原因，這時不能往下一段走，就算畫面寫著 `out/ 已同步回`。上游看到錯誤訊息就不等了、或下載失敗時，腳本會接著等雲端跑完（最多 2 小時，機器開著照常扣單元），再自己把 `out/` 拿回來；上游等滿 2 小時才放棄時，腳本只再看一次雲端：一段跑滿 2 小時多半是卡住了，把已花的時間告訴使用者，由使用者決定繼續等（`colab pull pipeline/<片名> --wait <分鐘>`）或放棄。畫面寫 `out/ 沒有同步回本機` 時**不要重跑 `film`**：上傳會用本機的舊檔蓋掉雲端剛做好的新檔（例如補拍的 `clip.mp4`），付過費的重拍就沒了，`h3` 還會當成已經拍好。照畫面馬上執行 `colab pull pipeline/<片名>`，它只等和下載、不上傳也不開機；機器閒置約 20 分鐘會被收回，收回後沒拿回來的就沒了。`film` 中途被打斷（關掉視窗、Ctrl+C、Agent 的背景工作停了）也一樣：腳本記得這段還沒拿回來，下一次 `film` 和同一台的 `colab stop` 都會擋下，先跑 `colab pull`。雲端還有另一段在跑時，`film` 也不會開始。
+  4. 等使用者看關卡時機器照樣扣單元，閒置約 20 分鐘會被收回。短時間就留著，要久一點先問使用者：`colab keepalive --minutes N --yes`，或確認這段的 `out/` 已同步回本機、定案的歌已放進本機 `song/` 後 `colab stop`，回來再 `start`（會再付一次開機費）。重開後 `out/` 會整包上傳。上游 10-29 實測含 `out/yue/` 的 380 MB 上傳失敗（當時還沒有重試；11-01 起失敗會重試 4 次，上限沒有重測），`batch` 也記錄過約 96 MB 一次上傳失敗；歌定案後後面的階段用不到它，`stop` 之後、下次 `start` 之前先把 `out/yue/` 移到副本以外的地方（機器還開著時移走，下一次 `film` 又會從雲端同步回來）（留在副本裡的其他資料夾，`start` 仍會打包上傳）。已經有拍好的鏡之後，**每一次** `h3`（含審完重拍）都要用 `--env "ONLY=<鏡號> <鏡號>"` 列出這次要拍的鏡，而且只列沒有 `clip.mp4` 的鏡：要重拍的鏡先用 `colab forget pipeline/<片名> out/h3/<鏡號>/clip.mp4` 移開舊片段，要換一個結果再加 `seed_bump`（加了就一定要跑 `audio specs h3`，只跑 `h3` 會照舊的 seed 拍出同一支）。腳本會擋沒列 `ONLY`、或列了還留著 `clip.mp4` 的鏡。機器重開後整包重傳會打亂檔案時間，一直到關機都是亂的：舊片段還在的鏡，上游可能當成已拍好跳過，也可能整批重拍，只有移開舊片段是確定的。不確定哪些鏡的 spec 會變時，先把本機 `out/h3/` 底下的 `spec.json` 複製一份到副本以外，單獨跑 `audio specs`，比對同步回來的新檔，內容有變的鏡先 forget 它們的 `clip.mp4`，再一起列進 `ONLY`、單獨跑 `h3`。`frames`、`specs` 之後 `out/` 就可能接近這個大小（上游沒實測，是依檔案格式估），H3 拍完後多半超過：要 `stop` 前先看本機 `out/` 多大並告訴使用者，超過約 100 MB 就先問使用者改用 `keepalive` 留住機器；從 `specs h3` 到最後審完成片（含審完重拍）一律用 `keepalive`；真的被收回：重開前先把可重生的東西移到副本以外（`out/post/`、`out/cut/`、`out/review/`、`out/yue/`，以及每鏡的 `out/h3/<鏡號>/first.png`、`guide.wav`（下次 `specs` 會重新產生）和 `clip_savevideo.mp4`（H3 的原始輸出，成品是旁邊的 `clip.mp4`）），再 `start` 接著跑沒做完的那段；上傳還是斷線就停下回報，不要一直重試：這時這支片在 Colab 上做不完，把已花的單元和本機已有的成果告訴使用者。每段 `film` 結束都會把整個 `out/` 打包下載，H3 之後每次數百 MB 起跳。上游在 Colab 只實測過 4 鏡，整場 49 鏡的時間、單元與 `out/` 大小都沒實測，報價時講明。
   5. 要重做已經做好的東西：上傳只會蓋檔，不會刪雲端的檔，所以只改 `battle.json` 或只刪本機的檔都會被跳過。上游 README 寫 `frame_seed_bump` 加了就好，在 Colab 不成立（H3 重拍要先 forget 舊的 `clip.mp4`）。用 `colab forget pipeline/<片名> <out/ 底下的檔案樣式…>`：刪掉雲端的檔，把本機的檔移到工具資料夾的 `forgotten/`，不另外開機。樣式裡有 `*` 時，macOS、Linux 與 PowerShell 要加單引號；Windows cmd 不加引號（cmd 不展開 `*`，單引號會原樣傳進去被擋下）。
      - 重畫首幀：那鏡加 `frame_seed_bump` 或改 `frame` → `colab forget pipeline/<片名> out/first/<鏡號>.png` → `colab film pipeline/<片名> frames --yes`。那鏡已經拍過 H3 的話，也要 forget 那鏡的 `out/h3/<鏡號>/clip.mp4`，之後 `audio specs h3` 時列進 `ONLY`。
      - 重做角色或場景：改那個角色的 `chars_seed` 或 `arena.seed` → forget `out/chars/<A|B|K>.png` 或 `out/scenes/arena.png`，用到它的首幀也一起 forget → `colab film pipeline/<片名> chars scenes frames --yes`。用到它的鏡已經拍過 H3 的話，也要 forget 那些鏡的 `clip.mp4` 再重拍。
@@ -173,14 +173,14 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 
 - 共用步驟：三個 Agent 都呼叫 `local_film_setup.py` 與同一份上游副本，輸出相同的片資料夾與成片。
 - Codex adapter：sandbox 權限同 `local-ai-short-film`；長時間 Colab 工作用背景執行並自己確認進度。
-- Claude adapter：用 Bash 執行；`colab film` 會跑十分鐘以上，用背景執行並等完成通知。子技能用 Read 從副本讀，不放進 `.claude/skills/`。
+- Claude adapter：用 Bash 執行；`colab start`、`colab smoke`、`colab film`、`colab pull` 都會跑十分鐘以上，用背景執行並等完成通知。子技能用 Read 從副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行，同樣讀副本裡的子技能。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來。
 - 驗證：見〈驗收〉。
 
 ## 授權
 
-說明文字改寫自 YouTube 頻道「山獅霸的多重宇宙」（GitHub `mathruffian-dot`）的 `shanshiba-workflow` 文件，原文件採 CC BY-NC 4.0 授權（條款 `creativecommons.org/licenses/by-nc/4.0`），因此本 skill 的文字同樣只限非商業使用。上游程式碼為 MIT；模型授權見 `local-ai-short-film` 的 `references/licenses-and-limits.md`。
+說明文字改寫自 YouTube 頻道「山獅霸的多重宇宙」（`https://github.com/mathruffian-dot`）的 `shanshiba-workflow` 文件，原文件採 CC BY-NC 4.0 授權（條款 `creativecommons.org/licenses/by-nc/4.0`），因此本 skill 的文字同樣只限非商業使用。上游程式碼為 MIT；模型授權見 `local-ai-short-film` 的 `references/licenses-and-limits.md`。
 AGENT_LAZYPACK_RAP_BATTLE_SKILL_MD_0E95F5A366
 
 # rap-battle/agents/openai.yaml

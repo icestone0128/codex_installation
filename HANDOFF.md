@@ -10,7 +10,7 @@
 - 聲音路由（11-01 定案）：三條路線與引擎順序只寫在 `knowledge/聲音生成路由.md`。`voice-reply` 0.4.4：性別必填、克隆輸出不印私人 voice ID、機密克隆只跑標記本機的 runner、走到 ElevenLabs 先 exit 3 問 Arry；短劇與 `narrate_lines.py` 同樣在 exit 3 停下。三輪獨立驗收的高、中、低項目都已修完。
 - 本機引擎開關：`~/.codex/voice-reply/engines.json` 關閉 Ming、BreezyVoice、VoxCPM2，這台旁白從 Breeze Blue 起跑；ElevenLabs 女 Anna Su、男 Juin 都是聲音庫聲音，免費方案 API 叫不到（402），網頁可用（11-01 Claude in Chrome 實測，扣免費額度）。
 - 唱詞歌（`media-asset-kit` 0.4.2）：先要有付費 Suno（免費方案等於沒有，11-01 定案）；有 Kie.ai key 走 `kie_suno.py`（11-06 起可 `replace` 局部重唱，點數照 `kie.ai/suno-api` 報），沒有 key 才代操作網頁；沒有付費 Suno 依營利選 YuE2／ACE-Step。尚無 Kie key。YuE2 在 Windows 標準 runtime 要另外下載約 3.96 GB，先問（11-11）。
-- 短劇（`local-ai-short-film` 0.12.0）：11-11 `colab film` 改照雲端 `FILM_EXIT` 回報，上游中途放棄或下載失敗時腳本自己拿回 `out/`（`colab pull`），`film` 中斷會留紀錄並擋下次 `film` 與 `stop`，`colab forget` 清雲端舊檔，macOS 自動防睡眠；片資料夾有 `battle.json` 時走 `rap-battle`（Item 60）。11-06 加入換角色／換頭選用流程，只限 Windows＋NVIDIA 本機 runtime，約 390MB LoRA 下載前先問；11-09 補 Colab 開機前估算（只限已有 spec 時）、上游 11-02～11-08 的自審與拍攝條目、手寫 spec、`vc_swap.py` 換字（只限本機 runtime）、Gemini Omni 修壞鏡（只支援使用者自己操作 Flow，每次先問費用與上傳）、同帳號第二台 Colab（`hybrid --machines 2`，只限已有 spec）；`batch`、`hybrid` 開機前先擋路徑、素材、同 seed 與多人 `voice_refs`，H3 地區確認關卡不跟上游放寬。
+- 短劇（`local-ai-short-film` 0.12.1）：11-11 低風險後續：`colab pull` 扣掉已跑時間、要繼續等加 `--wait`，機器不在改認 Colab CLI 實際字樣，提示指令寫全名 `local_film_setup.py colab …`。11-11 `colab film` 改照雲端 `FILM_EXIT` 回報，上游中途放棄或下載失敗時腳本自己拿回 `out/`（`colab pull`），`film` 中斷會留紀錄並擋下次 `film` 與 `stop`，`colab forget` 清雲端舊檔，macOS 自動防睡眠；片資料夾有 `battle.json` 時走 `rap-battle`（Item 60）。11-06 加入換角色／換頭選用流程，只限 Windows＋NVIDIA 本機 runtime，約 390MB LoRA 下載前先問；11-09 補 Colab 開機前估算（只限已有 spec 時）、上游 11-02～11-08 的自審與拍攝條目、手寫 spec、`vc_swap.py` 換字（只限本機 runtime）、Gemini Omni 修壞鏡（只支援使用者自己操作 Flow，每次先問費用與上傳）、同帳號第二台 Colab（`hybrid --machines 2`，只限已有 spec）；`batch`、`hybrid` 開機前先擋路徑、素材、同 seed 與多人 `voice_refs`，H3 地區確認關卡不跟上游放寬。
 - Firestore：`codex-4e80b` deny-all；本 repo `firebase use codex-4e80b`。`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
 - 排程：上游追蹤週一／三／五 06:00、每週日工具更新（11-08 跑完 0 失敗；Supabase CLI 升到 3.0.0，Item 48 已改成 `--remote` 寫法）。chezmoi 與 Python bridge 正常；MCP 連線 11 個（門檻 12 個以內）。
 
@@ -19,7 +19,7 @@
 - 聲音路由後續（Kie key 實測、要用 API Default 聲音時先試聽選定、GPU runner 實測）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - Colab 測試短片與審核橋接假資料測試（只用每月免費單元）：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 上游比對提案與低度項目（11-02 的兩項提案 11-06 已整合）：`100_Todo/backlog.md`〈上游比對提案（10-31）〉〈kie_suno.py 低度後續（11-06）〉〈其他選做〉。
-- 11-09 上游提案：五項都已納入（`rap-battle` 11-11 第十三輪複驗剩 1 個正式版本來就有的中級，Arry 決定納入）。`colab start`／`smoke` 中斷問題、實跑驗證與低級後續：`100_Todo/backlog.md`〈上游比對提案（11-09）〉；11-11 試修一輪未過（複驗 0 高 3 中），草稿在 `100_Todo/drafts/rap-battle-followups-20261111/`。
+- 11-09 上游提案：五項都已納入（`rap-battle` 11-11 第十三輪複驗剩 1 個正式版本來就有的中級，Arry 決定納入）。`colab start`／`smoke` 中斷問題、實跑驗證與低級後續：`100_Todo/backlog.md`〈上游比對提案（11-09）〉；11-11 後續修正試修一輪未過，Arry 選先做低風險那批，驗收 0 高 0 中後納入（`rap-battle` 0.1.1、`local-ai-short-film` 0.12.1）；中斷後的等待（含 `batch`）待重新設計，草稿與待修清單在 `100_Todo/drafts/rap-battle-followups-20261111/`。
 - 每週復盤（vault 重整 → 協作週報）11-01、11-08 兩個週日都還沒跑；下次開工先問 Arry 要不要補。
 
 ## Blockers

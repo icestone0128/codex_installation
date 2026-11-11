@@ -4,7 +4,9 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
-2026-11-10 更新：新增 [[60-Rap-Battle-Skill-安裝]]，提供 rap-battle 饒舌對決影片流程；依賴 Items 09、50、53，只內嵌薄技能，範本由上游副本提供。同時 Item 50（`local-ai-short-film` 0.12.0）的 `colab` 加上對決資料夾關卡、`pull`、`forget`，Item 53（`media-asset-kit` 0.4.2）補 YuE2 的下載條件，工具評估表補 rap-battle 一列。
+2026-11-11 更新：Item 50（`local-ai-short-film` 0.12.1）的 `colab pull` 會扣掉這一段已經跑過的時間，要繼續等時加 `--wait <分鐘>`；機器被收回時改認 Colab CLI 實際印的字樣，不再誤判成連不上而空等；審片約 15 分鐘內回來才留著機器（原本誤寫 4 分鐘），超過先 `keepalive`；腳本印出的指令一律寫成 `local_film_setup.py colab …`。Item 60（`rap-battle` 0.1.1）修正換歌時要重拍哪些鏡、補上可先移走的 H3 原始輸出與署名網址，相依補上 Item 09；聲音路由的 rap-battle 列補上營利作品用真人錄音的克隆條件。
+
+2026-11-10 更新：新增 [[60-Rap-Battle-Skill-安裝]]，提供 rap-battle 饒舌對決影片流程；依賴 Items 09、50、53，只內嵌薄技能，範本由上游副本提供。同時 Item 50（`local-ai-short-film` 0.12.0）的 `colab` 加上對決資料夾關卡、`pull`、`forget`，Item 53（`media-asset-kit` 0.4.2）補 YuE2 的下載條件，工具評估表的唱詞歌那一列補上對決資料夾。
 
 2026-10-31 更新（二）：要有人唱出歌詞的歌有了固定選路，放在 [[53-Media-Asset-Kit-Skill-安裝]] 的 `media-asset-kit` 0.2.0（`references/song-vocals.md`）：有 Suno 用 Suno；沒有時不營利用 YuE2（CC BY-NC 4.0），要營利或用途不確定用 ACE-Step 1.5 XL（MIT）。兩個開源模型都跑在 [[50-Local-AI-Short-Film-Skill-安裝]] 的上游副本，要一台裝好上游 runtime 的 NVIDIA 電腦；只有 Colab 的電腦目前不行。不接非官方 Suno API。共用 `video-tool-evaluation` 新增 `audio-song-generation` route（62 → 63），[[51-Code-Animation-Video-Skill-安裝]] 的歌詞 MV 流程與工具評估表同步，Items 26、27、29、30、50、51、53 的內嵌一併重建。
 
