@@ -13,9 +13,9 @@
 
 ## 上游比對提案（11-09）
 
-來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，全新 Agent 驗收共九輪（第三輪起是 Arry 指示再修）。已納入 `local-ai-short-film` 0.11.0：自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab。饒舌對決第九輪複驗沒有高級、仍有 7 個中級，依規則還原回提案。
+來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，全新 Agent 驗收共十一輪（第三輪起是 Arry 指示再修）。已納入 `local-ai-short-film` 0.11.0：自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab。饒舌對決第十一輪複驗沒有高級、仍有 5 個中級，依規則還原回提案。
 
-1. **饒舌對決範本**（`rap-battle`、Item 60）：第七、八輪的問題已修進候選版（雲端跑完自己拿回 `out/`、新增 `colab pull`、中斷紀錄、macOS 防睡眠）；第九輪剩換歌只換副檔名會沿用舊分軌、BreezyVoice 防呆漏洞、中斷後 `pull` 可能拿舊 log、`colab stop` 不看中斷紀錄、H3 後被收回無法續做、`dj_pause.py` 原檔、重開後每次 `h3` 都要 `ONLY`。DJ 口白走 Ming 不在聲音路由內，候選版設計成每片先問，要不要固定下來由 Arry 決定。候選版與待修在 `100_Todo/drafts/upstream-refresh-20261109/candidate/驗收結果與待修清單.md`，要再做時從那裡接，改完重跑全新 Agent 驗收。
+1. **饒舌對決範本**（`rap-battle`、Item 60）：第七到十輪的問題已修進候選版；第十一輪剩機器重開後 `ONLY` 列的鏡在 Mac 上可能被跳過、`keepalive`／`start`／`smoke` 沒防睡眠、錨在歌上的 DJ 鏡換歌後嘴型錯位、上傳門檻與 H3 後無法續做、本人錄音當 DJ 參考音沒走克隆同意 profile。DJ 口白的路由例外 11-10 Arry 已核准（每片先問，`core-rules.md` 不改），接回時寫進路由主版本，公開版不寫名字。候選版與待修在 `100_Todo/drafts/upstream-refresh-20261109/candidate/驗收結果與待修清單.md`，要再做時從那裡接，改完重跑全新 Agent 驗收。
 2. **`colab film` 的兩個舊問題**（一般短片也有，候選版已有修法）：雲端失敗仍回 exit 0，本機只看到 `FILM_EXIT 1`；片資料夾名含空白或 shell 特殊字元時指令會壞，上游最多空等 2 小時。
 3. **既有版本的小問題**（11-10 驗收時順帶發現）：正式版 LazyPack Item 50 內嵌了 `.pytest_cache`（兩支內嵌腳本排除它即可，候選版已改）；`colab-cloud.md` 三個數字要對上游（饒舌範本時間上游已實測 564 秒、審片約 15 分鐘、方案價格）；一般短片的 `colab film` 在上游中途放棄或下載失敗時 `out/` 沒拿回來，重跑會蓋掉雲端新檔，本機睡眠時機器也可能被收回（候選版的 `pull` 與防睡眠可一起用）。
 4. **`song-vocals.md` 的 YuE2「可以」要補條件**：Windows 標準 runtime 沒有這個模型，要另外下載 `downloads_yue2.json`（3.96 GB），下載前先問。
