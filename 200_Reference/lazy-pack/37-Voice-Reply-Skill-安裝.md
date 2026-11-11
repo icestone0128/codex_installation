@@ -3476,59 +3476,6 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_VOICE_REPLY_PY_AC7A3C8A16
 chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py"
 
-# voice-reply/scripts/.pytest_cache/.gitignore
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/.pytest_cache/.gitignore")"
-cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/.pytest_cache/.gitignore" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_PYTEST_CACHE_GITIGNORE_BA19A1F8AA'
-# Created by pytest automatically.
-*
-AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_PYTEST_CACHE_GITIGNORE_BA19A1F8AA
-
-# voice-reply/scripts/.pytest_cache/CACHEDIR.TAG
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/.pytest_cache/CACHEDIR.TAG")"
-cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/.pytest_cache/CACHEDIR.TAG" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_PYTEST_CACHE_CACHEDIR_TAG_801184B049'
-Signature: 8a477f597d28d172789f06886806bc55
-# This file is a cache directory tag created by pytest.
-# For information about cache directory tags, see:
-#	https://bford.info/cachedir/spec.html
-AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_PYTEST_CACHE_CACHEDIR_TAG_801184B049
-
-# voice-reply/scripts/.pytest_cache/README.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/.pytest_cache/README.md")"
-cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/.pytest_cache/README.md" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_PYTEST_CACHE_README_MD_D2D3954E6E'
-# pytest cache directory #
-
-This directory contains data from the pytest's cache plugin,
-which provides the `--lf` and `--ff` options, as well as the `cache` fixture.
-
-**Do not** commit this to version control.
-
-See [the docs](https://docs.pytest.org/en/stable/how-to/cache.html) for more information.
-AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_PYTEST_CACHE_README_MD_D2D3954E6E
-
-# voice-reply/scripts/.pytest_cache/v/cache/nodeids
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/.pytest_cache/v/cache/nodeids")"
-cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/.pytest_cache/v/cache/nodeids" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_PYTEST_CACHE_V_CACHE_NODEIDS_680408A348'
-[
-  "tests/test_voice_reply.py::ElevenLabsErrorTests::test_402_keeps_status_code_and_message_not_headers",
-  "tests/test_voice_reply.py::ElevenLabsErrorTests::test_422_validation_list",
-  "tests/test_voice_reply.py::ElevenLabsErrorTests::test_api_key_is_redacted",
-  "tests/test_voice_reply.py::ElevenLabsErrorTests::test_legacy_detail_status_field",
-  "tests/test_voice_reply.py::ElevenLabsErrorTests::test_long_message_is_shortened",
-  "tests/test_voice_reply.py::ElevenLabsErrorTests::test_non_api_error_keeps_concise_format",
-  "tests/test_voice_reply.py::ElevenLabsErrorTests::test_old_concise_error_loses_the_reason",
-  "tests/test_voice_reply.py::ElevenLabsErrorTests::test_plain_text_body_and_empty_body",
-  "tests/test_voice_reply.py::ElevenLabsErrorTests::test_real_sdk_api_error_class",
-  "tests/test_voice_reply.py::ElevenLabsFileTests::test_elevenlabs_file_reports_402_from_fake_sdk",
-  "tests/test_voice_reply.py::NoFallbackTests::test_breeze_and_drama3_no_fallback_stop",
-  "tests/test_voice_reply.py::NoFallbackTests::test_cli_dry_run_without_key",
-  "tests/test_voice_reply.py::NoFallbackTests::test_edge_no_fallback_retries_file_then_stops",
-  "tests/test_voice_reply.py::NoFallbackTests::test_female_default_route_still_falls_back_with_full_reason",
-  "tests/test_voice_reply.py::NoFallbackTests::test_female_no_fallback_stops_after_elevenlabs",
-  "tests/test_voice_reply.py::NoFallbackTests::test_male_elevenlabs_no_fallback_stops",
-  "tests/test_voice_reply.py::NoFallbackTests::test_say_no_fallback_skips_meijia"
-]
-AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_PYTEST_CACHE_V_CACHE_NODEIDS_680408A348
-
 # voice-reply/scripts/tests/test_voice_reply.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py")"
 cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_TESTS_TEST_VOICE_REPLY_PY_2DC61B3BF1'

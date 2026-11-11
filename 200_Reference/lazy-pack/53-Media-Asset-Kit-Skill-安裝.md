@@ -513,7 +513,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -788,8 +788,8 @@ name: media-asset-kit
 description: "觸發：找音效、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
 metadata:
   short-description: "CC0 音效、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.4.1"
-  last-updated: "2026-11-09"
+  version: "0.4.2"
+  last-updated: "2026-11-10"
 ---
 
 # 影音素材工具箱
@@ -1131,7 +1131,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 | 拍速 | 約一半跑掉（例如目標 144 BPM 掉到 89 或跳到 152），要多抽再挑 | 每首都照設定的 BPM |
 | 能直接設定 | 風格標籤、歌詞、最長秒數（`--secs`，模型可能提早結束） | 風格標籤、歌詞、秒數（`--secs`）、BPM、調性、語言 |
 | 模型大小 | int8 版約 4GB | XL 權重約 19GB，加上兩個文字編碼器與 VAE，合計約 30GB |
-| 顯卡 | NVIDIA；上游 Colab 完整安裝雖然會下載模型，本 skill 目前在 Colab 叫不到（見〈在哪裡跑〉） | NVIDIA，官方要求 VRAM 12GB 以上（開 offload 與量化），建議 20GB 以上；上游 Colab **沒有**內建 |
+| 顯卡 | NVIDIA；上游 Colab 完整安裝雖然會下載模型，在 Colab 只有饒舌對決資料夾叫得到（見〈在哪裡跑〉） | NVIDIA，官方要求 VRAM 12GB 以上（開 offload 與量化），建議 20GB 以上；上游 Colab **沒有**內建 |
 
 ## 在哪裡跑
 
@@ -1139,9 +1139,9 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 
 | 這台電腦 | YuE2 | ACE-Step 1.5 XL |
 | :-- | :-- | :-- |
-| Windows＋NVIDIA，已照 `local-ai-short-film` 裝好上游 runtime | 可以 | 可以，但要另外下載上游 `setup/downloads_acestep.json` 列的模型（約 30GB，先問硬碟與下載量） |
+| Windows＋NVIDIA，已照 `local-ai-short-film` 裝好上游 runtime | 可以，但上游標準安裝沒有這個模型，要另外下載 `setup/downloads_yue2.json` 列的檔（約 3.96 GB，先問硬碟與下載量） | 可以，但要另外下載上游 `setup/downloads_acestep.json` 列的模型（約 30GB，先問硬碟與下載量） |
 | 有 NVIDIA 但還沒裝上游 runtime，或不是 Windows | 先照 `local-ai-short-film` 判斷這台能不能裝 runtime（它的安裝關卡與約 150GB 下載量另外要同意）；裝不了就是不行 | 同左 |
-| 只有 Colab（例如 Mac） | **目前不行**。上游只在饒舌對決資料夾提供 Colab 生歌（`colab_h3.py film <資料夾> yue`），而 `local-ai-short-film` 的包裝腳本擋下這種資料夾；一般單首歌也沒有接上 | 不行 |
+| 只有 Colab（例如 Mac） | 只有做饒舌對決時可以：先 `colab start --yes` 完整安裝，再在對決資料夾跑 `local_film_setup.py colab film pipeline/<片名> yue --yes`，流程與花費關卡見 `rap-battle`。一般單首歌上游沒有接上，**目前不行** | 不行 |
 | 都沒有 | 不行 | 不行 |
 
 ACE-Step 用 12–19GB 的顯卡時，上游腳本沒有提供 offload 或量化的參數，能不能跑沒有實測：先告訴使用者這點，加 `--seeds 1` 只試一首，失敗（顯示記憶體不足）就停，不要改上游程式。

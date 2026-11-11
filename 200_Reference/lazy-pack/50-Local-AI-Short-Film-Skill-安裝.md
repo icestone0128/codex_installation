@@ -172,6 +172,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" s
 - 2026-10-07 時三個本機 repo 逐檔比對過：只有 `README.md`、`docs/hardware.md`、`configs/profile.cmd` 不同（另有幾個模擬測試結果檔），程式、模型清單與流程完全一樣。
 - 2026-10-11 上游替四個 repo 都加上同一份 `cloud/`（Colab 開機、批次、全雲端、本機＋雲端），並修改做片範本與部分工具。用 GitHub API 逐檔比對 Colab 版與 32GB 版的最新版：Colab 版少了 `setup/16gb_sim/` 模擬資料，其餘只有 `README.md`、`configs/profile.cmd`、`docs/hardware.md` 不同。
 - 之後由每週上游追蹤接著比對；2026-10-31 四版都比對到 2026-10-29 的最新 commit（Colab 版 `63e7d97`），變更檔相同，只差 `README.md`。本次整合的是本機＋雲端的鏡頭分配與 `film` 上傳行為，饒舌對決、Ming-3.0-TTS 與唱詞歌工具還沒納入。
+- 2026-11-10：饒舌對決另成 [[60-Rap-Battle-Skill-安裝]]（`rap-battle`）；本 Item 的 `colab film` 加上對決資料夾的關卡，並新增 `colab pull`、`colab forget`。
 - 所以本 Item 用一個 skill 涵蓋四版，由硬體判斷決定 clone 哪一個；Colab 的操作也能用在本機版的副本上。
 
 ### 採用與改寫
@@ -624,7 +625,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines cannot run it yet); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -899,8 +900,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.11.0"
-  last-updated: "2026-11-09"
+  version: "0.12.0"
+  last-updated: "2026-11-10"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -921,6 +922,7 @@ metadata:
 - 動態圖文、網站轉影片、HTML 動畫：用 `video-creation-automation` 或 HyperFrames 系列。
 - 要 9:16 直式短影音：這套是 16:9；不自動裁切或改構圖，使用者明確要求才另外規劃。
 - 只要幾個 H3 鏡頭、不想管 Colab：用 `media-asset-kit` 的 MiniMax 雲端 API（按秒計費）。
+- 兩位人物各唱一首互嗆的饒舌對決：用 `rap-battle`。
 - 營利用途卻沒換掉非商用元件，或人在 MiniMax H3 授權排除的地區：先看 [references/licenses-and-limits.md](references/licenses-and-limits.md)，不往下做。
 
 ## 需要的輸入
@@ -961,7 +963,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 1. 使用者本人在終端機執行 `colab usage` 登入：它只印出授權網址、不會自己開瀏覽器，把網址貼到瀏覽器、選有方案的帳號、按允許，再貼回授權碼；Agent 不經手授權碼。
 2. `python3 "$S" colab check`：看 CLI 與剩餘單元，不花單元。0 單元就先別開機，原因見 colab-cloud.md〈常見狀況〉。
 3. 第一次要開機前，把 [references/colab-cloud.md](references/colab-cloud.md)〈授權地區〉講給使用者聽；使用者同意才執行 `colab-ack --accept-h3-region-risk`。
-4. 之後每個會開機或讓機器繼續開著的動作（`start`、`batch`、`smoke`、`film`、`keepalive`、`hybrid`），腳本先印出預估花費並停下；把花費告訴使用者、取得同意，同一行加 `--yes` 再跑。`check`、`status`、`stop` 不受限。子指令前面只能放完整的 `--name 名稱`（或 `--name=名稱`）：上游接受 `--na` 這類縮寫，縮寫會讓腳本看錯子指令、繞過花費關卡，所以其他寫法一律停下。用完一律 `colab stop`。
+4. 之後每個會開機或讓機器繼續開著的動作（`start`、`batch`、`smoke`、`film`、`keepalive`、`hybrid`），腳本先印出預估花費並停下；把花費告訴使用者、取得同意，同一行加 `--yes` 再跑。`check`、`status`、`stop`，以及只等雲端跑完再下載的 `pull`、只刪檔的 `forget` 不另外問花費（`stop` 遇到還沒拿回 `out/` 的片會先擋）。子指令前面只能放完整的 `--name 名稱`（或 `--name=名稱`）：上游接受 `--na` 這類縮寫，縮寫會讓腳本看錯子指令、繞過花費關卡，所以其他寫法一律停下。用完一律 `colab stop`。
 
 三種跑法（只把 H3 送雲端、全雲端、本機＋雲端一起跑）、花費、閒置收回與限制，全部在 [references/colab-cloud.md](references/colab-cloud.md)。
 
@@ -1018,57 +1020,6 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 `scripts/` 由本 skill 作者撰寫。說明文字的出處是 YouTube 頻道「山獅霸的多重宇宙」，GitHub 帳號 mathruffian-dot（<https://github.com/mathruffian-dot>），取自它的 shanshiba-workflow 四個 repo（三個本機版與 Colab 版）的文件。那些文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，授權連結 <https://creativecommons.org/licenses/by-nc/4.0/>）。本 skill 已改寫、重組，並加上三 Agent adapter、硬體判斷與 Colab 關卡，因此同樣只限非商業使用。上游程式碼為 MIT；Colab CLI 是 Google 的 Apache-2.0 套件；模型與第三方工具各有授權，整理在 [references/licenses-and-limits.md](references/licenses-and-limits.md)。
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SKILL_MD_0E95F5A366
 
-# local-ai-short-film/.pytest_cache/.gitignore
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/.gitignore")"
-cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/.gitignore" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_GITIGNORE_19317C4849'
-# Created by pytest automatically.
-*
-AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_GITIGNORE_19317C4849
-
-# local-ai-short-film/.pytest_cache/CACHEDIR.TAG
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/CACHEDIR.TAG")"
-cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/CACHEDIR.TAG" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_CACHEDIR_TAG_66472A69A9'
-Signature: 8a477f597d28d172789f06886806bc55
-# This file is a cache directory tag created by pytest.
-# For information about cache directory tags, see:
-#	https://bford.info/cachedir/spec.html
-AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_CACHEDIR_TAG_66472A69A9
-
-# local-ai-short-film/.pytest_cache/README.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/README.md")"
-cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/README.md" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_README_MD_CED2D369A1'
-# pytest cache directory #
-
-This directory contains data from the pytest's cache plugin,
-which provides the `--lf` and `--ff` options, as well as the `cache` fixture.
-
-**Do not** commit this to version control.
-
-See [the docs](https://docs.pytest.org/en/stable/how-to/cache.html) for more information.
-AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_README_MD_CED2D369A1
-
-# local-ai-short-film/.pytest_cache/v/cache/nodeids
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/v/cache/nodeids")"
-cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/.pytest_cache/v/cache/nodeids" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_V_CACHE_NODEIDS_24DB748CAA'
-[
-  "tests/test_timing_and_guard.py::CloneRouteTests::test_ordinary_clone_still_uses_breeze_when_all_off",
-  "tests/test_timing_and_guard.py::CloneRouteTests::test_secret_clone_needs_local_consent",
-  "tests/test_timing_and_guard.py::CloneRouteTests::test_secret_clone_stops_when_ming_breezyvoice_voxcpm2_are_off",
-  "tests/test_timing_and_guard.py::CloneRouteTests::test_secret_clone_takes_ming_then_breezyvoice_then_voxcpm2",
-  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_battle_folder_is_refused",
-  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_colab_env_drops_key_and_extra_accounts",
-  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_continuous_and_frame24_have_distinct_trim_results",
-  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_film_env_refuses_secret_names",
-  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_film_options_cannot_hide_protected_stages",
-  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_invalid_trim_and_unknown_algorithm_stop",
-  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_old_report_and_default_mode_cannot_bypass_stage_guard",
-  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_per_line_voice_override_and_voices_stage_stop",
-  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_runtime_signature_is_read_without_execution",
-  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_stale_report_and_mutated_audio_are_rejected",
-  "tests/test_timing_and_guard.py::TimingAndGuardTests::test_unknown_runtime_is_not_predicted"
-]
-AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_PYTEST_CACHE_V_CACHE_NODEIDS_24DB748CAA
-
 # local-ai-short-film/agents/openai.yaml
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/agents/openai.yaml" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_AGENTS_OPENAI_YAML_DEB9755D27'
@@ -1114,9 +1065,9 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 | 本機＋雲端一起跑 H3 | 本機已有可用的 H3 runtime，鏡頭很多（約 20 支以上才明顯快） | 本機版的副本也附同一份 `cloud/`：`install --colab-cli` 補裝 CLI，再 `hybrid pipeline/<片名>/out/h3/S01 pipeline/<片名>/out/h3/S02 … --yes`（路徑以副本根為準，鏡頭要已經有 `spec.json`） |
 
 - `batch` 讀的是上游 `tools/h3_shot.py` 的分鏡 JSON，首幀、配音、參考圖會自動一起打包上傳，成品下載回各 spec 旁邊。路徑以副本根為準（例如 `pipeline/<片名>/out/h3/S01/spec.json`）。上游要開機後才讀 spec，所以腳本開機前先擋下這些情況，都不花單元：spec 或裡面的素材找不到；同一鏡用多人 `voice_refs`（上游 `batch` 不打包，開機後才會失敗，這種鏡只能本機拍）；seed 和上次拍好的一樣（看同資料夾的 `meta.json`，沿用舊 spec 會拍出同一支，要改 `spec.json` 的 `seed`，改 `film.json` 的 `seeds` 對舊 spec 沒有作用）；一次超過 10 鏡（上游實測約 96 MB 一次上傳會失敗，要分批，機器留著，最後一批才加 `--stop-after`）。加 `--stop-after` 會在下載完自動關機。
-- 全雲端時 `film` 會上傳片子資料夾，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。每個人工關卡之間都會下載一次給人看；已經做好的檔會被跳過，被收回或重開的機器從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`；變數名稱含 `KEY`、`TOKEN`、`SECRET`、`PASSWORD`、`PASSWD`、`CREDENTIAL`、`AUTH`、`BEARER`、`COOKIE` 的 `--env` 一律停下，不送到雲端。
-- 上傳不是每次都整包：上游 2026-10-29 起先問雲端機器已經有哪些檔，`out/` 底下檔名相同、大小也相同的檔就不再傳（上游實測整包 380 MB 時 Colab 上傳會斷）。`out/` 以外的設定、程式、音檔每次都重傳，因為改過但大小沒變的設定檔只比大小會漏掉。上傳是把本機檔案解壓蓋在雲端資料夾上，不會刪掉雲端那份：機器還開著時，只在本機刪掉 `out/` 的檔，雲端照樣看到舊檔、跳過不做，同步回來時舊檔又回到本機。要重做某個 `out/` 檔，得讓雲端那份也消失，順序是：確認上一段 `film` 已把 `out/` 同步回本機（沒同步回來的東西關機就沒了）→ 在本機刪掉要重做的檔 → `colab stop` → `start` → 再跑 `film`。機器重開會清空，`film` 會整包上傳本機現況；重開要再付一次安裝的單元，先告訴使用者。
-- 上游的 `film` 會把本機環境裡的 `OPENAI_API_KEY` 自動帶到雲端機器（給它新加的饒舌對決範本畫圖用）。經 `local_film_setup.py colab` 呼叫上游時，這個變數會先被拿掉，`--env` 也擋下名稱像金鑰的變數（見上一條；只看名稱，值本身不檢查，所以不要把金鑰換個名字帶上去）。不經這支腳本、自己直接跑上游 `colab_h3.py` 就沒有這兩道防護，所以一律走 `local_film_setup.py`。片子資料夾裡有 `battle.json` 時，上游會改跑饒舌對決的 `make_battle.py`；這條流程還沒納入本 skill，`film` 直接停下。
+- 全雲端時 `film` 會上傳片子資料夾，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。片資料夾路徑只能有文字、數字與 `_`、`-`、`.`、`/`：上游的雲端指令沒有加引號，含空白、括號、`&` 時腳本會先停下。每個人工關卡之間都會下載一次給人看；已經做好的檔會被跳過，被收回或重開的機器從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`；變數名稱含 `KEY`、`TOKEN`、`SECRET`、`PASSWORD`、`PASSWD`、`CREDENTIAL`、`AUTH`、`BEARER`、`COOKIE` 的 `--env` 一律停下，不送到雲端。
+- 上傳不是每次都整包：上游 2026-10-29 起先問雲端機器已經有哪些檔，`out/` 底下檔名相同、大小也相同的檔就不再傳（上游實測整包 380 MB 時 Colab 上傳會斷）。`out/` 以外的設定、程式、音檔每次都重傳，因為改過但大小沒變的設定檔只比大小會漏掉。上游的 `film` 就算雲端階段失敗也回成功，原因只留在雲端的 log；經 `local_film_setup.py` 時，腳本會把 log 存成片資料夾的 `out/film.log`，失敗或有鏡頭沒拍出來就回非 0 並印出原因。抓不到這份 log 時也回非 0，要人工看過 `out/` 才往下走。上游看到錯誤訊息就不等了、或下載失敗、`out/` 沒帶回來時，腳本會接著每分鐘看一次雲端（最多 2 小時，機器開著照常扣單元），跑完後自己把 `out/` 打包下載回來。上游等滿 2 小時才放棄時，腳本只再看一次：一段跑滿 2 小時多半是卡住了，由使用者決定繼續等還是放棄。雲端根本沒開跑（解壓或啟動失敗）時回非 0，但要等上游空等滿 2 小時才知道（G4 約 18 單元）。畫面寫 `out/ 沒有同步回本機` 時不要重跑 `film`：上傳只略過大小相同的檔，本機的舊檔會蓋掉雲端剛做好的新檔，付過費的重拍就沒了。照畫面馬上執行 `colab pull <片資料夾>`，它只等雲端跑完再下載，不上傳、不開機，所以不另外問花費；機器閒置約 20 分鐘會被收回，收回後沒拿回來的就沒了。`film` 中途被打斷（關掉視窗、Ctrl+C、Agent 的背景工作停了）時，腳本會在工具資料夾的 `film-pending/` 留下紀錄，下一次對同一個片資料夾跑 `film`、對同一台機器 `colab stop` 都會先擋下，要先 `colab pull`。`film` 開始前也會先確認雲端沒有另一段還在跑。跑 `film`、`pull`、`start`、`smoke`、`keepalive` 時本機不能睡，因為是靠它持續查詢雲端讓機器不被當成閒置：macOS 上腳本會自動用 `caffeinate` 擋閒置睡眠，但闔上筆電仍會睡；Windows 請使用者自己在系統設定把睡眠關掉。上傳是把本機檔案解壓蓋在雲端資料夾上，不會刪掉雲端那份：機器還開著時，只在本機刪掉 `out/` 的檔，雲端照樣看到舊檔、跳過不做，同步回來時舊檔又回到本機。要重做某個 `out/` 檔，得讓雲端那份也消失。機器還開著時用 `colab forget <片資料夾> <out/ 底下的檔案樣式…>`：刪掉雲端的檔，把本機的檔移到工具資料夾的 `forgotten/`，不用重開機，接著跑 `film` 就會重做。機器已經關了或要整個重來時，順序是：確認上一段 `film` 已把 `out/` 同步回本機（沒同步回來的東西關機就沒了）→ 把本機要重做的檔移到垃圾桶 → `colab stop` → `start` → 再跑 `film`。機器重開會清空，`film` 會整包上傳本機現況；重開要再付一次安裝的單元，先告訴使用者。
+- 上游的 `film` 會把本機環境裡的 `OPENAI_API_KEY` 自動帶到雲端機器（給它新加的饒舌對決範本畫圖用）。經 `local_film_setup.py colab` 呼叫上游時，這個變數會先被拿掉，`--env` 也擋下名稱像金鑰的變數（見上一條；只看名稱，值本身不檢查，所以不要把金鑰換個名字帶上去）。不經這支腳本、自己直接跑上游 `colab_h3.py` 就沒有這兩道防護，所以一律走 `local_film_setup.py`。片子資料夾裡有 `battle.json` 時，上游會改跑饒舌對決的 `make_battle.py`，流程見全域 skill `rap-battle`；`film` 要明列 stage，`image_backend` 是 `img25` 時畫圖階段會停下，因為金鑰不帶上去。
 - 台詞照上游方法時，參考音（`voices`）與 H3 自念都在雲端完成，不經本 skill 的腳本。雲端機器雖然裝了 Ming，上游沒有讓一般短片在雲端呼叫它的指令，所以念錯的句子照上游退到 BreezyVoice：在那一句加 `fixed`，`film … voices --yes` 只念 `fixed` 的句子，再重拍那一鏡（雲端那份 `clip.mp4` 要先清掉，見上一條的重做順序）。BreezyVoice 也不行時，才停下問使用者要不要整支片改走 `voice-reply`。
 - 使用者同意整支片改走 `voice-reply` 時，先刪掉已用 `h3_ref` 拍好的有台詞鏡頭（雲端那份也要清），在本機先跑 `film_voice_reply.py make` 與 `check`，音檔會跟著片子資料夾上傳。`film` 會擋沒給 stage 或含 `voices` 的呼叫（`voices` 會改用 BreezyVoice 重念），`h3`、`amb`、`edl`、`music`、`cut`、`review` 要有通過且之後沒改過的 `check` 才放行。做法見 [production-flow.md](production-flow.md)〈工具無法使用時：voice-reply 固定音軌〉。
 - `colab hybrid` 只吃已經有 `spec.json` 的鏡頭，也就是手寫 spec 或重拍。一般範本第一次拍時 spec 在 `h3` 階段才產生，要本機＋雲端一起拍，是在本機 runtime 設 `H3_BACKEND=both` 跑 `make_film.py h3`（一台，前提見下面多帳號那條）。開機前腳本會擋下這幾種情況，都不花單元：路徑或 `spec.json` 找不到、spec 裡的素材不在、本機 ComfyUI 連不上（本機那一半沒有它會很快全部失敗，雲端卻照開）、清單裡的鏡已經有 `clip.mp4`（上游會跳過它，但要不要開雲端是照全部鏡數算；重拍先把舊檔改名），以及上面 `batch` 那條的同 seed 與多人 `voice_refs`。
@@ -1155,7 +1106,7 @@ python3 <副本>/cloud/colab_plan.py <…同上…> --local busy                
 | :-- | :-- |
 | G4 開著的費用 | 每小時約 8.9 單元（隨用隨付換算約 NT$30） |
 | 只裝 H3 的開機 | 約 3.5–4 分鐘、約 0.55 單元 |
-| 完整安裝（語音三環境、ComfyUI 全套、字型、所有模型） | 約 10.5 分鐘、約 1.5 單元（2026-10-10 實測；上游 2026-10-29 起另外下載 YuE2 歌曲模型約 4.0GB 與 Ming-3.0-TTS 約 3.0GB、並裝 Ming 的 ComfyUI 節點，時間沒有重測，實際會再久一點） |
+| 完整安裝（語音三環境、ComfyUI 全套、字型、所有模型） | 約 10.5 分鐘、約 1.5 單元（2026-10-10 實測；上游 2026-10-29 起另外下載 YuE2 歌曲模型約 4.0GB 與 Ming-3.0-TTS 約 3.0GB、並裝 Ming 的 ComfyUI 節點，上游饒舌範本 2026-10-29 在 Colab 實測含這些下載的完整安裝 564 秒） |
 | H3 每鏡（90 格、DMAD 4 步） | 約 42 秒；兩個 ComfyUI 錯開跑每小時約 123 鏡、每鏡約 0.07 單元 |
 | 30 鏡短片的 H3 | 約 20 分鐘（含開機）、約 3 單元 |
 | 全雲端做完一支範本短片（38.5 秒 1080p） | 約 54 分鐘、約 8 單元 |
@@ -1176,6 +1127,7 @@ python3 <副本>/cloud/colab_plan.py <…同上…> --local busy                
 - Linux 上沒有 RTX VSR，雲端放大改用 lanczos（預設）或 FlashVSR。片尾名單會自動寫明在 Colab 執行。
 - 上游的 `make_film.py` 在本機偵測到顯卡跑不動 H3 時，會**自己**把 h3 階段送到 Colab。所以在 Mac 或小顯卡電腦上，不要直接在本機執行 `make_film.py`；一律透過 `colab film`，花費才會先被擋下來問過。
 - 挑配音候選的聽寫（只在走到 BreezyVoice 備案時才有這一步）：全雲端時在雲端機器上用上游的 faster-whisper（GPU），**不把 Groq 金鑰傳到雲端機器**，所以這段不是 Groq 優先。交付時照實回報。只有配音在本機做（NVIDIA 8GB 以上）時，才適用 production-flow 的 Groq 優先挑音。
+- `start`（完整安裝）會把副本 `pipeline/` 底下所有片資料夾 `out/` 以外的檔（歌、錄音、設定）一起傳到 Colab；私人素材不要放在副本裡別的片資料夾。
 
 ## 常見狀況
 
@@ -2799,7 +2751,10 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 for _stream in (sys.stdout, sys.stderr):
@@ -2851,6 +2806,33 @@ SPEC_FILE_KEYS = ("first_frame", "last_frame", "first_clip")
 BATCH_VALUE_OPTIONS = ("--gpu", "--instances", "--encoder")
 BATCH_MAX_SPECS = 10  # upstream colab_plan.py: larger batches (about 96 MB) fail in one upload
 DEFAULT_COMFY_HOST = "http://127.0.0.1:8188"
+# Rap battle folders (battle.json): colab_h3.py film runs make_battle.py. A bare film would run songs through srt.
+BATTLE_STAGES = {"songtext", "yue", "songs", "dj", "audio", "chars", "scenes", "frames", "specs", "h3", "cut", "review", "srt"}
+BATTLE_IMAGE_STAGES = {"chars", "scenes", "frames"}
+# make_battle.py runs the stages in the order given, so `audio h3 specs` would shoot before the new specs are written.
+BATTLE_ORDER = ["songtext", "yue", "songs", "dj", "audio", "chars", "scenes", "frames", "specs", "h3", "cut", "review", "srt"]
+# Upstream's segments: each ends at a human review, so one film call may not cross from one group into the next.
+BATTLE_GATE_GROUPS = ({"songtext", "yue"}, {"songs", "dj", "audio"}, BATTLE_IMAGE_STAGES, {"specs", "h3"}, {"cut", "review", "srt"})
+# These may follow a leading audio stage: that audio only re-mixes, so it does not take the film past a human review.
+BATTLE_AFTER_AUDIO = ({"specs", "h3"}, {"cut", "review", "srt"})
+BATTLE_FILM_COST = "饒舌對決（上游 49 鏡整場估 1.5–2 小時、15–18 單元；分段時依這次的 stage 與鏡數估）"
+# colab_h3.py film ends with FILM_EXIT <code> from the VM, yet exits 0 itself. A stage's reason stays in the VM's log.
+FILM_EXIT_LINE = re.compile(r"FILM_EXIT (\d+)")
+# make_battle.py reports shots that were not made on these lines (cut puts a still in their place), and still exits 0.
+FILM_SHOT_FAILURE = re.compile(r"^(失敗：|沒做出來：|⚠ 這 \d+ 鏡還沒有 H3)")
+# Printed when upstream stops watching (a Traceback in the log, or its 2-hour limit) without bringing out/ back;
+# the run on the VM may well continue.
+FILM_POLL_GAVE_UP = ("VM 上失敗了", "等太久")
+# Upstream's VM commands use the folder path unquoted, so a space or shell character breaks them or hits another folder.
+SAFE_FILM_PATH = re.compile(r"[\w./-]+")
+FILM_LOG_MARK = "FILM_LOG_BEGIN"
+SYNC_MARK = "FILM_OUT_ZIP "
+PREP_MARK = "FILM_PREP "
+# Upstream prints the first line just before it uploads (from then on the VM may hold newer out/ files than this
+# computer); the second means the upload failed, so nothing on the VM changed.
+FILM_UPLOAD_LINE = "[film] 上傳 "
+FILM_UPLOAD_FAILED = "上傳失敗："
+FORGOT_MARK = "FORGOT "
 # Stage names of upstream make_film.py. It drops unknown names and, when none is left, runs every stage.
 FILM_STAGES = {"chars", "masters", "frames", "voices", "h3", "amb", "edl", "music", "ending", "cut", "review"}
 SECRET_ENV_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|BEARER|COOKIE", re.IGNORECASE)
@@ -3562,6 +3544,489 @@ def hybrid_preflight_error(repo: Path, args: list[str]) -> str | None:
     return comfy_error()
 
 
+def film_path_error(repo: Path, fd: Path) -> str | None:
+    """STOP reason when the film folder's path cannot go into upstream's unquoted VM commands, or None."""
+    rel = fd.resolve().relative_to(repo.resolve()).as_posix()
+    if SAFE_FILM_PATH.fullmatch(rel):
+        return None
+    return f"片資料夾路徑只能有文字、數字與 _ - . /（上游的雲端指令沒有加引號，空白、括號、& 會讓它壞掉或跑錯資料夾）：{rel}"
+
+
+def battle_unreviewed_lines(fd: Path, engine: str) -> list[str]:
+    """DJ lines whose picked take failed the listening check and whose file is still what `audio` would mix in."""
+    voice = fd / "out" / "voice" / ("ming" if engine == "ming" else "bv")
+    try:
+        picks = json.loads((voice / ("asr_picks.json" if engine == "ming" else "picks.json")).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(picks, dict):
+        return []
+    return sorted(name for name, pick in picks.items()
+                  if isinstance(pick, dict) and pick.get("needs_review") and (voice / f"{name}.wav").is_file())
+
+
+def battle_film_error(fd: Path, stages: list[str], env: dict[str, str] | None = None) -> str | None:
+    """STOP reason for `colab film` on a rap battle folder, or None. The flow itself is in the rap-battle skill."""
+    env = env or {}
+    if not stages:
+        return "饒舌對決資料夾要明列 stage，不給 stage 會從 songs 一路跑到 srt、中間沒有人工關卡"
+    unknown = sorted(set(stages) - BATTLE_STAGES)
+    if unknown:
+        return f"不認得的饒舌對決 stage：{' '.join(unknown)}"
+    gated = set(stages)
+    after_audio = gated - {"audio"}
+    if stages[0] == "audio" and any(after_audio and after_audio <= group for group in BATTLE_AFTER_AUDIO):
+        gated = after_audio
+    if sum(1 for group in BATTLE_GATE_GROUPS if group & gated) > 1:
+        return "饒舌對決一次只跑一段，不跨人工關卡：yue、songs dj audio、chars scenes frames、audio specs h3、audio cut review srt 分開跑"
+    if stages != sorted(stages, key=BATTLE_ORDER.index):
+        return f"stage 要照上游的順序寫（{' '.join(BATTLE_ORDER)}）：上游照給的順序執行，例如 h3 寫在 specs 前面會先拍再寫新的 spec"
+    try:
+        config = json.loads((fd / "battle.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        return f"battle.json 讀不出來：{err}"
+    if not isinstance(config, dict):
+        return "battle.json 的內容要是物件"
+    if config.get("image_backend", "qwen") == "img25" and BATTLE_IMAGE_STAGES & set(stages):
+        # img25 needs OPENAI_API_KEY on the VM, which colab_env never forwards
+        return "battle.json 的 image_backend 是 img25：金鑰不帶到雲端機器，Colab 上請改成 qwen，或在本機 runtime 畫圖"
+    rappers = config.get("rappers")
+    songs_here = isinstance(rappers, dict) and any(
+        isinstance(r, dict) and isinstance(r.get("song"), str) and (fd / r["song"]).is_file() for r in rappers.values())
+    if songs_here and {"specs", "cut"} & set(stages) and stages[0] != "audio":
+        # film re-uploads song/ and zip extraction stamps it "now", so upstream's need_fresh_audio would stop the run
+        return "specs、cut 前面要帶 audio（例如 audio specs h3、audio cut review srt）：每次 film 都重傳 song/，解壓後檔案時間變新，上游會以為換過歌而中止"
+    allow_review = env.get("ALLOW_REVIEW", os.environ.get("ALLOW_REVIEW")) == "1"
+    if "dj" in stages and allow_review:
+        return ("dj 不能和 ALLOW_REVIEW=1 一起跑（本機環境變數有設也算，上游會自動帶上去）：上游放行時，這次新念壞的句子不會停下，"
+                "會直接混進 audio。先單獨跑 dj、不帶 ALLOW_REVIEW，人聽過沒通過的句子，再跑帶 --env ALLOW_REVIEW=1 的 audio")
+    # out/bv.json (the dj job list) and out/voice/bv/picks.json stay when the lines themselves are forgotten
+    bv_used = ((fd / "out" / "bv.json").is_file() or (fd / "out" / "voice" / "bv" / "picks.json").is_file()
+               or any((fd / "out" / "voice" / "bv").glob("dj_*.wav")))
+    if {"dj", "audio"} & set(stages) and "DJ_TTS" not in env and bv_used:
+        return ("這支片用過 BreezyVoice 念 DJ 口白（有 out/bv.json 或 out/voice/bv/）：含 dj 或 audio 的 film 都要帶 --env DJ_TTS=breezyvoice，"
+                "否則 dj 會改用 Ming、audio 會去讀 out/voice/ming；確定改回 Ming 就帶 --env DJ_TTS=ming")
+    shots = sorted(d for d in (fd / "out" / "h3").iterdir() if d.is_dir()) if (fd / "out" / "h3").is_dir() else []
+    made = [d for d in shots if (d / "clip.mp4").is_file()]
+    only = (env.get("ONLY") or os.environ.get("ONLY") or "").split()
+    if "h3" in stages and made:
+        # After a fresh machine took the whole out/ again, clip and spec times are scrambled until it stops: upstream may
+        # reshoot every shot, or skip a listed one whose old clip looks newer. Only a missing clip.mp4 is certain.
+        todo = [d.name for d in shots if (d / "spec.json").is_file() and not (d / "clip.mp4").is_file()]
+        if not only:
+            return (f"這支片已經有 {len(made)} 鏡拍好：含 h3 的 film 要用 --env \"ONLY=<鏡號> …\" 列出這次要拍的鏡，"
+                    "不列的話機器重開過時檔案時間是亂的，可能整批重拍。要重拍的鏡先用 colab forget 移開它的 out/h3/<鏡號>/clip.mp4。"
+                    f"現在還沒有 clip.mp4 的鏡（{len(todo)} 鏡）：{' '.join(todo) or '（沒有）'}")
+        still = [name for name in only if (fd / "out" / "h3" / name / "clip.mp4").is_file()]
+        if still:
+            return (f"ONLY 裡這幾鏡還留著舊的 clip.mp4：{' '.join(still)}。檔案時間亂掉時上游可能當成已拍好而跳過。"
+                    f"要重拍就先 colab forget <片資料夾> " + " ".join(f"out/h3/{name}/clip.mp4" for name in still) + "，不重拍就從 ONLY 拿掉")
+    if "audio" in stages:
+        # upstream writes the best failed take, stops once, and then skips that line on every later run
+        unreviewed = battle_unreviewed_lines(fd, env.get("DJ_TTS", "ming"))
+        if unreviewed and not allow_review:
+            return (f"這幾句 DJ 口白沒通過聽寫：{' '.join(unreviewed)}。改 battle.json 的 dj.tts 後用 colab forget 清掉一起重念，"
+                    "或人實際聽過確認沒問題再帶 --env ALLOW_REVIEW=1")
+    return None
+
+
+def film_folder(repo: Path, args: list[str]) -> Path | None:
+    """The folder named by the first positional argument of `film`."""
+    i = 0
+    while i < len(args):
+        tok = args[i]
+        if tok == "--env":
+            i += 2
+            continue
+        if tok.startswith("-"):
+            i += 1
+            continue
+        fd = Path(tok).expanduser()
+        return fd if fd.is_absolute() else repo / fd
+    return None
+
+
+def film_is_battle(repo: Path, args: list[str]) -> bool:
+    fd = film_folder(repo, args)
+    return bool(fd and (fd / "battle.json").exists())
+
+
+def colab_session_name(rest: list[str], idx: int) -> str:
+    """The session colab_h3.py will use: --name before the subcommand, else its default."""
+    for i, tok in enumerate(rest[:idx]):
+        if tok == "--name" and i + 1 < idx:
+            return rest[i + 1]
+        if tok.startswith("--name="):
+            return tok.split("=", 1)[1]
+    return "h3"
+
+
+def colab_exec(cli: str, session: str, code: str, marker: str, tries: int = 3) -> str | None:
+    """Text after `marker` from Python run on the VM. "" when the machine is gone, None when it could not be reached."""
+    for attempt in range(tries):
+        if attempt:
+            time.sleep(5)
+        try:
+            done = subprocess.run([cli, "exec", "-s", session], input=code, capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", timeout=300, env=colab_env())
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        output = done.stdout + done.stderr
+        if marker in output:
+            return output.split(marker, 1)[1].lstrip(" \n")
+        if "Session not found" in output:
+            return ""
+    return None
+
+
+def read_film_log(cli: str, session: str) -> tuple[str, str | None]:
+    """(state, log): state is "ok", "none" (the machine has no film.log), "gone" (no machine) or "unreachable"."""
+    code = ("import os\np = '/content/film.log'\n"
+            f"print({FILM_LOG_MARK!r} + ('|' if os.path.exists(p) else '-'))\n"
+            "print(open(p, errors='replace').read() if os.path.exists(p) else '')\n")
+    answer = colab_exec(cli, session, code, FILM_LOG_MARK)
+    if answer is None:
+        return "unreachable", None
+    if not answer:
+        return "gone", None
+    if answer[0] != "|":
+        return "none", None
+    return "ok", answer[1:].lstrip("\n")
+
+
+def fetch_film_log(cli: str, session: str) -> str | None:
+    return read_film_log(cli, session)[1]
+
+
+def echo(text: str) -> None:
+    """Print text that came from upstream; a console codepage must not be able to stop the run halfway."""
+    encoding = sys.stdout.encoding or "utf-8"
+    sys.stdout.write(text.encode(encoding, "replace").decode(encoding))
+    sys.stdout.flush()
+
+
+def film_pending_file(home: Path, repo: Path, fd: Path) -> Path:
+    """Exists while a film's out/ may be newer on the VM than here: from upstream's upload until out/ is back."""
+    rel = fd.resolve().relative_to(repo.resolve()).as_posix()
+    return home / "film-pending" / (rel.replace("/", "__") + ".json")
+
+
+def read_pending(path: Path) -> dict:
+    try:
+        info = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        info = None
+    return info if isinstance(info, dict) else {}
+
+
+def pull_command(session: str, rel: str) -> str:
+    return "colab " + (f"--name {session} " if session != "h3" else "") + f"pull {rel}"
+
+
+def film_pending_error(home: Path, repo: Path, fd: Path) -> str | None:
+    """STOP reason for a new `film` while the last one's out/ has not come back, or None."""
+    pending = film_pending_file(home, repo, fd)
+    if not pending.is_file():
+        return None
+    info = read_pending(pending)
+    rel = fd.resolve().relative_to(repo.resolve()).as_posix()
+    return (f"上一次 film（session {info.get('session', 'h3')}，{info.get('started', '時間不明')} 開始上傳）的 out/ 沒有同步回本機。"
+            "重跑會用本機的舊檔蓋掉雲端剛做好的新檔，雲端若還在跑也會兩支一起跑。"
+            f"先執行 {pull_command(str(info.get('session', 'h3')), rel)}，它會等雲端跑完再拿回來，雲端沒東西時直接放行")
+
+
+def stop_pending_error(home: Path, session: str) -> str | None:
+    """STOP reason for `colab stop` while a film on that machine has not brought out/ back, or None."""
+    folder = home / "film-pending"
+    infos = [{**read_pending(f), "file": f.name} for f in sorted(folder.glob("*.json"))] if folder.is_dir() else []
+    films = [i.get("film", i["file"]) for i in infos if str(i.get("session", "h3")) == session]
+    if not films:
+        return None
+    return (f"這台機器（session {session}）上還有片的 out/ 沒有同步回本機：{'、'.join(films)}。stop 之後雲端那份就沒了。"
+            f"先執行 {pull_command(session, films[0])}（每支片各跑一次）；確定不要雲端的成果，把工具資料夾 film-pending/ 裡對應的檔移到垃圾桶再 stop")
+
+
+def prepare_film_log(cli: str, session: str) -> str:
+    """"ready" once the last run's film.log is moved aside, "running" while a film is still going, else "gone" or "unreachable".
+
+    Upstream empties the log only when the new run starts, so after an upload that was cut short `colab pull` would
+    otherwise read the last run's FILM_EXIT and report it as this one.
+    """
+    code = ("import os\np = '/content/film.log'\n"
+            "busy = os.path.exists(p) and 'FILM_EXIT' not in open(p, errors='replace').read()\n"
+            "if os.path.exists(p) and not busy:\n    os.replace(p, '/content/film.prev.log')\n"
+            f"print({PREP_MARK!r} + ('RUNNING' if busy else 'READY'))\n")
+    answer = colab_exec(cli, session, code, PREP_MARK)
+    if answer is None:
+        return "unreachable"
+    if not answer:
+        return "gone"
+    return "running" if answer.startswith("RUNNING") else "ready"
+
+
+def keep_awake() -> None:
+    """macOS: no idle sleep while this process waits; its polling is what keeps the Colab machine from being reclaimed."""
+    tool = shutil.which("caffeinate") if sys.platform == "darwin" else None
+    if tool:
+        subprocess.Popen([tool, "-i", "-w", str(os.getpid())], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def save_film_log(fd: Path | None, log: str | None) -> None:
+    if log is not None and fd is not None and (fd / "out").is_dir():
+        (fd / "out" / "film.log").write_text(log, encoding="utf-8")
+        echo(f"[local-ai-short-film] 雲端完整輸出存在 {fd / 'out' / 'film.log'}\n")
+
+
+def wait_for_film_end(cli: str, session: str, minutes: int = 120) -> tuple[str, str | None]:
+    """("ended" | "gone" | "none" | "timeout" | "unreachable", last log read).
+
+    Asking every minute also keeps the machine from being reclaimed as idle. A read that fails is tried again until
+    time runs out, so a passing network problem does not end the wait while the run is still going.
+    """
+    log, misses = None, 0
+    for attempt in range(minutes):
+        if attempt:
+            time.sleep(60)
+        state, current = read_film_log(cli, session)
+        if state in ("gone", "none"):
+            return state, log
+        if current is None:
+            misses += 1
+            if log is None and misses >= 5:
+                return "unreachable", None  # never got an answer: the colab command itself is failing
+            continue
+        log = current
+        if FILM_EXIT_LINE.search(log):
+            return "ended", log
+    return "timeout", log
+
+
+def sync_film_out(cli: str, session: str, repo: Path, fd: Path) -> bool:
+    """Bring the VM's out/ back the way upstream's film does at its end (zip on the VM, download, unpack). Nothing is uploaded."""
+    root = "/content/repo/" + fd.resolve().relative_to(repo.resolve()).as_posix()
+    code = ("import os, shutil\n"
+            f"out = os.path.join({json.dumps(root)}, 'out')\nzipped = '/content/film_out.zip'\n"
+            "if os.path.exists(zipped):\n    os.remove(zipped)\n"
+            "if os.path.isdir(out):\n    shutil.make_archive(zipped[:-4], 'zip', out)\n"
+            f"print({SYNC_MARK!r} + ('OK' if os.path.isfile(zipped) else 'NONE'))\n")
+    if not (colab_exec(cli, session, code, SYNC_MARK) or "").startswith("OK"):
+        return False
+    with tempfile.TemporaryDirectory() as temporary:
+        local = Path(temporary) / "film_out.zip"
+        for attempt in range(3):
+            if attempt:
+                time.sleep(10)
+            try:
+                done = subprocess.run([cli, "download", "-s", session, "/content/film_out.zip", str(local)], capture_output=True,
+                                      text=True, encoding="utf-8", errors="replace", timeout=3600, env=colab_env())
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if "Downloaded" in done.stdout + done.stderr and local.is_file():
+                break
+        else:
+            return False
+        try:
+            with zipfile.ZipFile(local) as archive:
+                archive.extractall(fd / "out")
+        except (OSError, zipfile.BadZipFile):
+            return False
+    return True
+
+
+def judge_film(vm_exit: int, log: str | None, code: int) -> int:
+    """Exit code once the stages have ended on the VM and out/ is back."""
+    lines = (log or "").splitlines()
+    if vm_exit != 0:
+        tail = "\n".join(lines[-30:]) or "（抓不到雲端的 film.log，機器可能已被收回）"
+        echo(f"STOP：雲端的階段失敗了（FILM_EXIT {vm_exit}），不要往下一段走。原因：\n{tail}\n")
+        return 1
+    if log is None:
+        echo("STOP：抓不到雲端的 film.log，這一段的警告與沒拍出來的鏡無法確認。人工看過 out/ 每一鏡都在，再往下一段走。\n")
+        return 1
+    failed = [line for line in lines if FILM_SHOT_FAILURE.match(line)]
+    if failed:
+        echo("STOP：有鏡頭沒拍出來，不要往下一段走：\n" + "\n".join(failed) + "\n")
+        return 1
+    return code
+
+
+def pull_film(cli: str, session: str, repo: Path, fd: Path, home: Path, minutes: int = 120, expect_run: bool = False) -> int:
+    """Wait for the film on the VM to end, then bring out/ back.
+
+    Running `film` again instead would upload the older local out/ files over the newer ones on the VM (upstream skips
+    only files of the same size), so a paid retake such as a new clip.mp4 would be lost and then look up to date.
+    """
+    rel = fd.resolve().relative_to(repo.resolve()).as_posix()
+    again = pull_command(session, rel)
+    pending = film_pending_file(home, repo, fd)
+    keep_awake()
+    echo(f"[local-ai-short-film] 等雲端這一段結束（最久 {minutes} 分鐘，每分鐘看一次，機器開著照常扣單元），結束後把 out/ 拿回本機。\n"
+         if minutes > 1 else "[local-ai-short-film] 再看一次雲端的狀態。\n")
+    state, log = wait_for_film_end(cli, session, minutes)
+    if state == "gone":
+        save_film_log(fd, log)
+        pending.unlink(missing_ok=True)
+        echo("STOP：雲端機器已經不在（閒置約 20 分鐘會被收回），out/ 沒有同步回本機，這一段的成果沒了，本機 out/ 停在上一次同步。"
+             "重跑 film 會重做這些，要再花運算單元，先告訴使用者。\n")
+        return 1
+    if state == "none":
+        pending.unlink(missing_ok=True)
+        if expect_run:
+            echo("STOP：雲端沒有這一段的紀錄（/content/film.log）：上傳後解壓或開跑那一步沒成功，這段沒有做，out/ 沒有同步回本機。"
+                 "看上面上游的訊息處理後再跑 film。\n")
+            return 1
+        echo("[local-ai-short-film] 雲端機器上沒有 film 的紀錄（/content/film.log），沒有東西要拿回來。中間機器被收回或重開過的話，上一段沒拿回來的成果已經沒了，本機 out/ 停在上一次同步；可以再跑 film。\n")
+        return 0
+    if state == "unreachable":
+        echo(f"STOP：連不上雲端機器（colab 指令一直失敗），out/ 沒有同步回本機。先用 colab status 確認，再執行 {again}；不要重跑 film。\n")
+        return 1
+    if state == "timeout":
+        save_film_log(fd, log)
+        echo("STOP：雲端還沒結束（或一直連不上），out/ 沒有同步回本機。一段跑滿 2 小時多半是卡住了，機器開著照常扣單元"
+             "（G4 每小時約 8.9 單元），out/film.log 是目前的進度。把已經花的時間告訴使用者，由使用者決定："
+             f"繼續等就馬上執行 {again}（沒有人在等的話機器閒置約 20 分鐘就會被收回）；放棄就把工具資料夾 film-pending/ 裡這支片的紀錄移到垃圾桶，"
+             "再 colab stop，雲端的成果會跟著沒了。不要重跑 film，會用本機的舊檔蓋掉雲端的新檔。\n")
+        return 1
+    ended = int(FILM_EXIT_LINE.search(log).group(1))
+    if not sync_film_out(cli, session, repo, fd):
+        save_film_log(fd, log)
+        echo(f"STOP：雲端已結束（FILM_EXIT {ended}），但下載失敗，out/ 沒有同步回本機。不要重跑 film；機器閒置約 20 分鐘會被收回，馬上再執行 {again}。\n")
+        return 1
+    pending.unlink(missing_ok=True)
+    echo(f"[local-ai-short-film] out/ 已同步回 {fd / 'out'}。\n")
+    save_film_log(fd, log)
+    return judge_film(ended, log, 0)
+
+
+def run_film(cli: str, cmd: list[str], repo: Path, stdin, session: str, fd: Path | None, home: Path) -> int:
+    """Run colab_h3.py film and report what really happened on the VM."""
+    pending = film_pending_file(home, repo, fd) if fd is not None else None
+    keep_awake()
+    if fd is not None:
+        state = prepare_film_log(cli, session)
+        if state != "ready":
+            echo({"running": "STOP：雲端還有一段 film 沒跑完，不能再開一段。先用 colab pull <那支片的資料夾> 等它跑完、把 out/ 拿回來。\n",
+                  "gone": "STOP：雲端機器不在（還沒 start，或已被收回），film 沒有開始。先 colab status 確認，要開機先報價。\n",
+                  "unreachable": "STOP：連不上雲端機器，film 沒有開始。先用 colab status 確認再重跑。\n"}[state])
+            return 2
+    proc = subprocess.Popen(cmd, cwd=str(repo), env=colab_env(), stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, encoding="utf-8", errors="replace", bufsize=1)
+    vm_exit, gave_up, upload_failed, timed_out = None, False, False, False
+    for line in proc.stdout:
+        echo(line)
+        if pending is not None and line.startswith(FILM_UPLOAD_LINE) and not pending.is_file():
+            pending.parent.mkdir(parents=True, exist_ok=True)
+            pending.write_text(json.dumps({"session": session, "film": fd.resolve().relative_to(repo.resolve()).as_posix(),
+                                           "started": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False), encoding="utf-8")
+        upload_failed = upload_failed or FILM_UPLOAD_FAILED in line
+        gave_up = gave_up or any(mark in line for mark in FILM_POLL_GAVE_UP)
+        timed_out = timed_out or FILM_POLL_GAVE_UP[1] in line
+        found = FILM_EXIT_LINE.search(line)
+        if found:
+            vm_exit = int(found.group(1))
+    code = proc.wait()
+    if code != 0 and fd is not None and (gave_up or vm_exit is not None):
+        # The stages started but upstream stopped before out/ came back: it gave up watching, or the download failed.
+        echo("[local-ai-short-film] 上游沒有把 out/ 帶回本機，雲端可能還在跑。\n")
+        return pull_film(cli, session, repo, fd, home, minutes=1 if timed_out else 120, expect_run=True)
+    if vm_exit is None:
+        # Stopped before the stages ended; upstream's own message is already on screen.
+        if pending is not None and pending.is_file():
+            if upload_failed:
+                pending.unlink()
+            else:
+                echo("[local-ai-short-film] out/ 沒有同步回本機：雲端這一段可能已經開始。下一次 film 前先執行 colab pull（腳本會擋），雲端沒東西時它會直接放行。\n")
+        return code
+    if code == 0 and pending is not None:
+        pending.unlink(missing_ok=True)  # upstream brought out/ back itself
+    log = fetch_film_log(cli, session)
+    save_film_log(fd, log)
+    return judge_film(vm_exit, log, code)
+
+
+def local_film_dir(repo: Path, arg: str) -> tuple[Path | None, str | None]:
+    """The film folder named on the command line, or a STOP reason."""
+    fd = Path(arg).expanduser()
+    fd = fd if fd.is_absolute() else repo / fd
+    try:
+        fd.resolve().relative_to(repo.resolve())
+    except ValueError:
+        return None, f"片資料夾要放在副本底下（例如 pipeline/<片名>）：{arg}"
+    if not fd.is_dir():
+        return None, f"找不到片資料夾 {arg}（路徑以副本根為準，例如 pipeline/<片名>）"
+    why = film_path_error(repo, fd)
+    return (None, why) if why else (fd, None)
+
+
+def cmd_colab_pull(home: Path, repo: Path, rest: list[str], idx: int, cli: str) -> int:
+    """Wait for the film on the VM to end and bring out/ back, without uploading anything or starting a machine."""
+    args = rest[idx + 1:]
+    if len(args) != 1:
+        print("STOP：用法：colab pull <片資料夾>，例如 colab pull pipeline/<片名>。")
+        return 2
+    fd, why = local_film_dir(repo, args[0])
+    if why:
+        print(f"STOP：{why}。")
+        return 2
+    session = colab_session_name(rest, idx)
+    pending = film_pending_file(home, repo, fd)
+    if pending.is_file():
+        recorded = str(read_pending(pending).get("session", session))
+        if not any(tok == "--name" or tok.startswith("--name=") for tok in rest[:idx]):
+            session = recorded
+        elif recorded != session:
+            print(f"STOP：這支片的中斷紀錄記的是 session {recorded}，這次指定的是 {session}；確認是哪一台機器再跑。")
+            return 2
+    return pull_film(cli, session, repo, fd, home)
+
+
+def forget_targets(repo: Path, args: list[str]) -> tuple[Path | None, list[str], str | None]:
+    """Film folder and file patterns for `colab forget`, or a STOP reason."""
+    if len(args) < 2:
+        return None, [], "用法：colab forget <片資料夾> <out/ 底下的檔案樣式…>，例如 colab forget pipeline/<片名> out/first/L06.png"
+    fd, why = local_film_dir(repo, args[0])
+    if why:
+        return None, [], why
+    for pattern in args[1:]:
+        parts = pattern.split("/")
+        if (parts[0] != "out" or len(parts) < 3 or any(part in ("", ".", "..") for part in parts)
+                or set("\\?[]") & set(pattern)):
+            return None, [], f"只能指定 out/ 底下子資料夾裡的檔案，萬用字元只收 *：{pattern}"
+        if any("*" in part for part in parts[:-1]) or not parts[-1].replace("*", "") or "**" in pattern:
+            return None, [], f"* 只能用在檔名，而且檔名要有固定的文字：{pattern}"
+    return fd, args[1:], None
+
+
+def cmd_colab_forget(home: Path, repo: Path, rest: list[str], idx: int, cli: str) -> int:
+    """Delete chosen out/ files on the VM and set the local copies aside, so the next `film` makes them again."""
+    fd, patterns, why = forget_targets(repo, rest[idx + 1:])
+    if why:
+        print(f"STOP：{why}。")
+        return 2
+    local_files = sorted({f for pattern in patterns for f in fd.glob(pattern) if f.is_file()})
+    root = "/content/repo/" + fd.resolve().relative_to(repo.resolve()).as_posix()
+    code = ("import glob, json, os\n"
+            f"root = {json.dumps(root)}\npatterns = {json.dumps(patterns)}\n"
+            "gone = sorted({f for p in patterns for f in glob.glob(os.path.join(glob.escape(root), p)) if os.path.isfile(f)})\n"
+            "for f in gone:\n    os.remove(f)\n"
+            f"print({FORGOT_MARK!r} + json.dumps([os.path.relpath(f, root) for f in gone]))\n")
+    answer = colab_exec(cli, colab_session_name(rest, idx), code, FORGOT_MARK)
+    if answer is None:
+        print("STOP：連不上雲端機器，本機的檔沒有動。稍後重試，或確認機器還開著（colab status）。")
+        return 2
+    print("[local-ai-short-film] 機器已經不在，只處理本機的檔。" if answer == ""
+          else f"[local-ai-short-film] 雲端刪除：{answer.splitlines()[0]}")
+    keep = home / "forgotten" / fd.name / dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    moved = 0
+    for local in local_files:
+        target = keep / local.relative_to(fd)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(local), str(target))
+        moved += 1
+    print(f"[local-ai-short-film] 本機移走 {moved} 個檔" + (f"到 {keep}（要救回就搬回原位）。" if moved else "。"))
+    return 0
+
+
 def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
     """STOP reason for `colab film` on a film whose lines came from voice-reply, or None.
 
@@ -3569,7 +4034,7 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
     when no stage is given) would speak the lines again with BreezyVoice and overwrite out/voice_picks.json, so it is
     refused; the stages that read the lines need a check.json whose ok is true and whose hashes still match.
     """
-    pos, i, args = [], 0, rest[idx + 1:]
+    pos, i, args, env_values = [], 0, rest[idx + 1:], {}
     while i < len(args):
         tok = args[i]
         if tok == "--":
@@ -3581,6 +4046,8 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
                 return "--env 需要完整的 KEY=VALUE 參數"
             if SECRET_ENV_NAME.search(kv.split("=", 1)[0]):
                 return f"--env 不帶金鑰類變數到雲端機器：{kv.split('=', 1)[0]}"
+            name, _, value = kv.partition("=")
+            env_values[name] = value
             i += 2 if tok == "--env" else 1
             continue
         if tok in ("-h", "--help"):
@@ -3602,9 +4069,11 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
         return f"片資料夾要放在副本底下（例如 pipeline/<片名>）：{pos[0]}"
     if not fd.is_dir():
         return f"找不到片資料夾 {pos[0]}（路徑以副本根為準，例如 pipeline/<片名>）"
+    why = film_path_error(repo, fd)
+    if why:
+        return why
     if (fd / "battle.json").exists():
-        # upstream runs make_battle.py (rap battle) for such a folder; that flow is not part of this skill
-        return "這個資料夾有 battle.json，上游會改跑饒舌對決的 make_battle.py；這條流程還沒納入本 skill"
+        return battle_film_error(fd, pos[1:], env_values)
     unknown = sorted(set(pos[1:]) - FILM_STAGES)
     if unknown:
         return (f"不認得的 stage：{' '.join(unknown)}（上游遇到全部不認得時會整條跑完，連 voices 一起）。"
@@ -3632,7 +4101,7 @@ def cmd_colab(args: argparse.Namespace) -> int:
         print(f"STOP：{refused}。")
         return 2
     if idx is None:
-        print("用法：colab [--name 名稱] <check|status|stop|start|batch|smoke|film|keepalive|full-setup|hybrid> [參數] [--yes]")
+        print("用法：colab [--name 名稱] <check|status|stop|start|batch|smoke|film|pull|forget|keepalive|full-setup|hybrid> [參數] [--yes]")
         return 2
     sub = "help" if rest[idx] in ("-h", "--help") else rest[idx]
     path, state = load_state(args.home)
@@ -3648,7 +4117,13 @@ def cmd_colab(args: argparse.Namespace) -> int:
             print(f"STOP：{why}。")
             return 2
     if sub == "film":
-        why = film_voice_guard(repo, rest, idx)
+        fd = film_folder(repo, rest[idx + 1:])
+        why = film_voice_guard(repo, rest, idx) or (film_pending_error(args.home, repo, fd) if fd is not None else None)
+        if why:
+            print(f"STOP：{why}。")
+            return 2
+    if sub == "stop":
+        why = stop_pending_error(args.home, colab_session_name(rest, idx))
         if why:
             print(f"STOP：{why}。")
             return 2
@@ -3671,8 +4146,14 @@ def cmd_colab(args: argparse.Namespace) -> int:
         print("STOP：Colab CLI 還沒登入。請使用者自己在終端機執行 colab usage，把印出的授權網址貼到瀏覽器"
               "（CLI 不會自己開），選有 Google AI 方案（或運算單元）的帳號、按允許，再把授權碼貼回終端機。")
         return 2
+    if sub == "forget":
+        return cmd_colab_forget(args.home, repo, rest, idx, find_colab_cli())
+    if sub == "pull":
+        return cmd_colab_pull(args.home, repo, rest, idx, find_colab_cli())
     if sub not in COLAB_FREE | {"help"}:
         cost = COLAB_COST.get(sub, "會開或保持 Colab 機器，依開機時間扣運算單元（G4 每小時約 8.9 單元）")
+        if sub == "film" and film_is_battle(repo, rest[idx + 1:]):
+            cost = BATTLE_FILM_COST
         if machines > 1:
             cost = f"同一帳號開 {machines} 台 G4，開著時合計約 20 單元／小時，每台各自開機；單台參考：{cost}"
         if not state.get("colab_h3_region_ack"):
@@ -3698,6 +4179,10 @@ def cmd_colab(args: argparse.Namespace) -> int:
     if machines > 1:
         print("[local-ai-short-film] 第二台的 session 名稱是 h3_2（有設 COLAB_NAME 時是 <COLAB_NAME>_2）；"
               "設了 HYBRID_KEEP=1 時兩台都要各自 stop。", flush=True)
+    if sub == "film":
+        return run_film(find_colab_cli(), cmd, repo, stdin, colab_session_name(rest, idx), film_folder(repo, rest[idx + 1:]), args.home)
+    if sub not in COLAB_FREE | {"help"}:
+        keep_awake()  # start, smoke, keepalive, batch and hybrid wait on the VM too; a sleeping computer stops the polling
     return subprocess.call(cmd, cwd=str(repo), env=hybrid_env(machines) if sub == "hybrid" else colab_env(), stdin=stdin)
 
 
@@ -3936,12 +4421,365 @@ import json
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import film_voice_reply
 import local_film_setup
+
+
+class ColabFilmOutcomeTests(unittest.TestCase):
+    def run_film(self, lines, log, code=0, pending_before=False, prepared="ready"):
+        class FakeProcess:
+            stdout = iter(lines)
+
+            def wait(self):
+                return code
+
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder / "out").mkdir()
+            home = folder / "home"
+            pending = local_film_setup.film_pending_file(home, folder, folder)
+            if pending_before:
+                pending.parent.mkdir(parents=True)
+                pending.write_text("earlier", encoding="utf-8")
+            screen = io.StringIO()
+            with patch.object(local_film_setup.subprocess, "Popen", return_value=FakeProcess()) as popen, \
+                    patch.object(local_film_setup, "keep_awake"), \
+                    patch.object(local_film_setup, "prepare_film_log", return_value=prepared), \
+                    patch.object(local_film_setup, "colab_env", return_value={}), \
+                    patch.object(local_film_setup, "fetch_film_log", return_value=log) as fetch, \
+                    patch.object(local_film_setup, "pull_film", return_value=5) as pull, \
+                    contextlib.redirect_stdout(screen):
+                result = local_film_setup.run_film("colab", ["x"], folder, None, "h3", folder, home)
+            saved = folder / "out" / "film.log"
+            self.pending_left = pending.is_file()
+            self.pending_info = json.loads(pending.read_text(encoding="utf-8")) if self.pending_left and not pending_before else None
+            self.started = popen.called
+            self.pull_call = pull.call_args
+            return result, screen.getvalue(), saved.read_text(encoding="utf-8") if saved.exists() else None, fetch.called, pull.called
+
+    def test_failed_stage_returns_nonzero_and_shows_the_reason(self):
+        result, screen, saved, _, _ = self.run_film(["    FILM_EXIT 1\n", "[film] done\n"], "鏡頭時間反掉：L06\nFILM_EXIT 1\n")
+        self.assertEqual(result, 1)
+        self.assertIn("鏡頭時間反掉：L06", screen)
+        self.assertIn("鏡頭時間反掉", saved)
+
+    def test_clean_run_keeps_upstream_code_and_saves_the_log(self):
+        result, _, saved, _, pulled = self.run_film(["    FILM_EXIT 0\n"], "⚠ 兩首 BPM 不同\nFILM_EXIT 0\n")
+        self.assertEqual(result, 0)
+        self.assertIn("BPM", saved)
+        self.assertFalse(pulled)
+
+    def test_shots_that_were_not_made_stop_the_run(self):
+        result, screen, _, _, _ = self.run_film(["    FILM_EXIT 0\n"], "失敗： ['L06']（看 out/h3/<鏡>/run_err.txt）\nFILM_EXIT 0\n")
+        self.assertEqual(result, 1)
+        self.assertIn("L06", screen)
+
+    def test_failure_is_reported_even_without_the_log(self):
+        result, screen, saved, _, _ = self.run_film(["    FILM_EXIT 3\n"], None)
+        self.assertEqual(result, 1)
+        self.assertIn("抓不到", screen)
+        self.assertIsNone(saved)
+
+    def test_clean_exit_without_the_log_still_stops(self):
+        result, screen, _, _, _ = self.run_film(["    FILM_EXIT 0\n"], None)
+        self.assertEqual(result, 1)
+        self.assertIn("人工看過 out/", screen)
+
+    def test_upstream_giving_up_hands_over_to_pull_instead_of_a_rerun(self):
+        cases = (["    Traceback (most recent call last):\n", "VM 上失敗了，看上面的訊息（完整記錄在 VM 的 /content/film.log）\n"],
+                 ["等太久（120 分鐘）還沒完成：/content/film.log\n"],
+                 ["    FILM_EXIT 0\n", "下載失敗：/content/film_out.zip\n"])
+        for lines in cases:
+            with self.subTest(lines=lines[-1]):
+                result, screen, _, _, pulled = self.run_film(lines, "x\nFILM_EXIT 0\n", code=1)
+                self.assertTrue(pulled)
+                self.assertEqual(result, 5)
+                self.assertIn("沒有把 out/ 帶回本機", screen)
+
+    def test_upstream_time_limit_means_one_more_look(self):
+        self.run_film(["等太久（120 分鐘）還沒完成：/content/film.log\n"], None, code=1)
+        self.assertEqual(self.pull_call.kwargs, {"minutes": 1, "expect_run": True})
+        self.run_film(["VM 上失敗了，看上面的訊息\n"], None, code=1)
+        self.assertEqual(self.pull_call.kwargs, {"minutes": 120, "expect_run": True})
+
+    def test_stand_in_shots_stop_the_run(self):
+        result, screen, _, _, _ = self.run_film(["    FILM_EXIT 0\n"], "⚠ 這 2 鏡還沒有 H3，用首幀／鏡號代替：L06 L07\nFILM_EXIT 0\n")
+        self.assertEqual(result, 1)
+        self.assertIn("L06 L07", screen)
+
+    def test_run_stopped_before_the_stages_keeps_upstream_code(self):
+        result, _, _, fetched, pulled = self.run_film(["--env 格式要 KEY=VALUE（不能有引號）：x\n"], "x", code=7)
+        self.assertEqual(result, 7)
+        self.assertFalse(fetched)
+        self.assertFalse(pulled)
+        self.assertFalse(self.pending_left)
+
+    def test_upload_leaves_a_mark_until_out_is_back(self):
+        upload = "[film] 上傳 pipeline/x（1.0 MB；VM 上已有的 0 個檔跳過）…\n"
+        self.run_film([upload, "    FILM_EXIT 0\n"], "FILM_EXIT 0\n")
+        self.assertFalse(self.pending_left)
+        _, screen, _, _, _ = self.run_film([upload, "Colab 機器已經不在了（閒置約 20 分鐘會被收回）。重新執行 start。\n"], None, code=1)
+        self.assertTrue(self.pending_left)
+        self.assertIn("colab pull", screen)
+        self.assertIn("out/ 沒有同步回本機", screen)
+        self.assertEqual(self.pending_info["session"], "h3")
+        self.assertEqual(self.pending_info["film"], ".")
+        self.run_film([upload, "上傳失敗：/tmp/film.zip\n"], None, code=1)
+        self.assertFalse(self.pending_left)
+        self.run_film(["--env 格式要 KEY=VALUE（不能有引號）：x\n"], None, code=1, pending_before=True)
+        self.assertTrue(self.pending_left)
+
+    def test_film_does_not_start_unless_the_machine_is_free(self):
+        for state, words in (("running", "沒跑完"), ("gone", "機器不在"), ("unreachable", "連不上")):
+            with self.subTest(state=state):
+                result, screen, _, fetched, pulled = self.run_film(["    FILM_EXIT 0\n"], "FILM_EXIT 0\n", prepared=state)
+                self.assertEqual(result, 2)
+                self.assertIn(words, screen)
+                self.assertFalse(self.started)
+                self.assertFalse(fetched or pulled)
+
+    def test_preparing_the_log_reads_each_answer(self):
+        for answer, expected in ((None, "unreachable"), ("", "gone"), ("RUNNING\n", "running"), ("READY\n", "ready")):
+            with self.subTest(answer=answer), patch.object(local_film_setup, "colab_exec", return_value=answer) as run:
+                self.assertEqual(local_film_setup.prepare_film_log("colab", "h3"), expected)
+            self.assertIn("film.prev.log", run.call_args[0][2])
+
+    def test_stop_waits_for_films_on_that_machine(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            self.assertIsNone(local_film_setup.stop_pending_error(home, "h3"))
+            (home / "film-pending").mkdir()
+            (home / "film-pending" / "pipeline__x.json").write_text(json.dumps({"session": "a", "film": "pipeline/x"}), encoding="utf-8")
+            self.assertIsNone(local_film_setup.stop_pending_error(home, "h3"))
+            self.assertIn("colab --name a pull pipeline/x", local_film_setup.stop_pending_error(home, "a"))
+            (home / "film-pending" / "pipeline__y.json").write_text("not json", encoding="utf-8")
+            self.assertIn("pipeline__y.json", local_film_setup.stop_pending_error(home, "h3"))
+
+    def test_new_film_waits_for_the_last_one_to_come_back(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            film = repo / "pipeline" / "x"
+            film.mkdir(parents=True)
+            home = repo / "home"
+            self.assertIsNone(local_film_setup.film_pending_error(home, repo, film))
+            pending = local_film_setup.film_pending_file(home, repo, film)
+            pending.parent.mkdir(parents=True)
+            pending.write_text("session h3", encoding="utf-8")
+            self.assertIn("colab pull pipeline/x", local_film_setup.film_pending_error(home, repo, film))
+
+
+class ColabPullTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.repo = Path(temporary.name) / "copy"
+        self.film = self.repo / "pipeline" / "x"
+        (self.film / "out" / "h3" / "L06").mkdir(parents=True)
+        (self.film / "out" / "h3" / "L06" / "clip.mp4").write_bytes(b"old")
+        self.home = Path(temporary.name) / "home"
+        self.pending = local_film_setup.film_pending_file(self.home, self.repo, self.film)
+
+    def pull(self, state, log, synced=True, session="h3", **options):
+        self.pending.parent.mkdir(parents=True, exist_ok=True)
+        self.pending.write_text("session h3", encoding="utf-8")
+        with patch.object(local_film_setup, "wait_for_film_end", return_value=(state, log)), \
+                patch.object(local_film_setup, "sync_film_out", return_value=synced) as sync, \
+                patch.object(local_film_setup, "keep_awake"), \
+                contextlib.redirect_stdout(io.StringIO()) as screen:
+            code = local_film_setup.pull_film("colab", session, self.repo, self.film, self.home, **options)
+        saved = self.film / "out" / "film.log"
+        return code, screen.getvalue(), sync.called, saved.read_text(encoding="utf-8") if saved.exists() else None
+
+    def test_finished_run_comes_back_and_is_judged(self):
+        code, screen, synced, saved = self.pull("ended", "ok\nFILM_EXIT 0\n")
+        self.assertEqual(code, 0)
+        self.assertTrue(synced)
+        self.assertIn("已同步回", screen)
+        self.assertIn("FILM_EXIT 0", saved)
+        self.assertFalse(self.pending.is_file())
+        code, screen, _, _ = self.pull("ended", "h3 error\nFILM_EXIT 1\n")
+        self.assertEqual(code, 1)
+        self.assertIn("h3 error", screen)
+
+    def test_failed_download_says_pull_again_not_film(self):
+        code, screen, _, _ = self.pull("ended", "FILM_EXIT 0\n", synced=False, session="a")
+        self.assertEqual(code, 1)
+        self.assertIn("不要重跑 film", screen)
+        self.assertIn("colab --name a pull pipeline/x", screen)
+        self.assertTrue(self.pending.is_file())
+
+    def test_unfinished_run_is_not_synced(self):
+        code, screen, synced, saved = self.pull("timeout", "still going\n")
+        self.assertEqual(code, 1)
+        self.assertFalse(synced)
+        self.assertIn("colab pull pipeline/x", screen)
+        self.assertIn("閒置約 20 分鐘", screen)
+        self.assertIn("扣單元", screen)
+        self.assertIn("film-pending/", screen)
+        self.assertIn("still going", saved)
+        self.assertTrue(self.pending.is_file())
+        code, screen, synced, _ = self.pull("unreachable", None)
+        self.assertEqual(code, 1)
+        self.assertFalse(synced)
+        self.assertIn("colab status", screen)
+        self.assertTrue(self.pending.is_file())
+
+    def test_machine_gone_or_without_a_log(self):
+        code, screen, synced, _ = self.pull("gone", None)
+        self.assertEqual(code, 1)
+        self.assertFalse(synced)
+        self.assertIn("已經不在", screen)
+        self.assertFalse(self.pending.is_file())
+        code, screen, synced, _ = self.pull("none", None)
+        self.assertEqual(code, 0)
+        self.assertFalse(synced)
+        self.assertFalse(self.pending.is_file())
+        self.assertIn("已經沒了", screen)
+        code, screen, synced, _ = self.pull("none", None, expect_run=True)
+        self.assertEqual(code, 1)
+        self.assertIn("開跑那一步沒成功", screen)
+        self.assertIn("out/ 沒有同步回本機", screen)
+
+    def test_waiting_retries_failed_reads_and_stops_at_the_end_marker(self):
+        reads = [("ok", "running\n"), ("unreachable", None), ("ok", "running\nFILM_EXIT 0\n")]
+        with patch.object(local_film_setup.time, "sleep") as sleep, \
+                patch.object(local_film_setup, "read_film_log", side_effect=reads):
+            self.assertEqual(local_film_setup.wait_for_film_end("colab", "h3"), ("ended", "running\nFILM_EXIT 0\n"))
+        self.assertEqual(sleep.call_count, 2)
+        with patch.object(local_film_setup.time, "sleep"), \
+                patch.object(local_film_setup, "read_film_log", return_value=("unreachable", None)) as read:
+            self.assertEqual(local_film_setup.wait_for_film_end("colab", "h3", minutes=3), ("timeout", None))
+        self.assertEqual(read.call_count, 3)
+        with patch.object(local_film_setup.time, "sleep"), \
+                patch.object(local_film_setup, "read_film_log", return_value=("unreachable", None)) as read:
+            self.assertEqual(local_film_setup.wait_for_film_end("colab", "h3"), ("unreachable", None))
+        self.assertEqual(read.call_count, 5)
+        reads = [("ok", "running\n")] + [("unreachable", None)] * 8 + [("ok", "running\nFILM_EXIT 0\n")]
+        with patch.object(local_film_setup.time, "sleep"), patch.object(local_film_setup, "read_film_log", side_effect=reads):
+            self.assertEqual(local_film_setup.wait_for_film_end("colab", "h3")[0], "ended")
+        with patch.object(local_film_setup.time, "sleep"), \
+                patch.object(local_film_setup, "read_film_log", side_effect=[("ok", "running\n"), ("gone", None)]):
+            self.assertEqual(local_film_setup.wait_for_film_end("colab", "h3"), ("gone", "running\n"))
+
+    def test_log_reader_tells_the_states_apart(self):
+        for answer, expected in ((None, ("unreachable", None)), ("", ("gone", None)), ("-\n\n", ("none", None)),
+                                 ("|\nline\nFILM_EXIT 0\n", ("ok", "line\nFILM_EXIT 0\n")), ("|\n\n", ("ok", ""))):
+            with self.subTest(answer=answer), patch.object(local_film_setup, "colab_exec", return_value=answer):
+                self.assertEqual(local_film_setup.read_film_log("colab", "h3"), expected)
+
+    def test_sync_unpacks_the_downloaded_out_over_the_local_one(self):
+        def download(cmd, **kwargs):
+            with zipfile.ZipFile(cmd[-1], "w") as archive:
+                archive.writestr("h3/L06/clip.mp4", b"new")
+            return SimpleNamespace(stdout="Downloaded", stderr="")
+
+        with patch.object(local_film_setup, "colab_exec", return_value="OK"), \
+                patch.object(local_film_setup, "colab_env", return_value={}), \
+                patch.object(local_film_setup.subprocess, "run", side_effect=download) as run:
+            self.assertTrue(local_film_setup.sync_film_out("colab", "h3", self.repo, self.film))
+        self.assertEqual((self.film / "out" / "h3" / "L06" / "clip.mp4").read_bytes(), b"new")
+        self.assertEqual(run.call_args[0][0][:5], ["colab", "download", "-s", "h3", "/content/film_out.zip"])
+
+    def test_sync_reports_failure_without_touching_local_files(self):
+        with patch.object(local_film_setup, "colab_exec", return_value="NONE"), \
+                patch.object(local_film_setup.subprocess, "run") as run:
+            self.assertFalse(local_film_setup.sync_film_out("colab", "h3", self.repo, self.film))
+        self.assertFalse(run.called)
+        with patch.object(local_film_setup, "colab_exec", return_value="OK"), \
+                patch.object(local_film_setup, "colab_env", return_value={}), \
+                patch.object(local_film_setup.time, "sleep"), \
+                patch.object(local_film_setup.subprocess, "run", return_value=SimpleNamespace(stdout="Error", stderr="")) as run:
+            self.assertFalse(local_film_setup.sync_film_out("colab", "h3", self.repo, self.film))
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual((self.film / "out" / "h3" / "L06" / "clip.mp4").read_bytes(), b"old")
+
+    def test_pull_command_uses_the_machine_the_interrupted_film_recorded(self):
+        self.pending.parent.mkdir(parents=True, exist_ok=True)
+        self.pending.write_text(json.dumps({"session": "x", "film": "pipeline/x"}), encoding="utf-8")
+        with patch.object(local_film_setup, "pull_film", return_value=0) as pull, contextlib.redirect_stdout(io.StringIO()) as screen:
+            self.assertEqual(local_film_setup.cmd_colab_pull(self.home, self.repo, ["pull", "pipeline/x"], 0, "colab"), 0)
+            self.assertEqual(pull.call_args[0][1], "x")
+            self.assertEqual(local_film_setup.cmd_colab_pull(self.home, self.repo, ["--name", "x", "pull", "pipeline/x"], 2, "colab"), 0)
+            self.assertEqual(local_film_setup.cmd_colab_pull(self.home, self.repo, ["--name", "h3", "pull", "pipeline/x"], 2, "colab"), 2)
+        self.assertEqual(pull.call_count, 2)
+        self.assertIn("session x", screen.getvalue())
+
+    def test_pull_command_checks_the_folder_and_follows_the_session_name(self):
+        (self.repo / "pipeline" / "a b").mkdir()
+        with patch.object(local_film_setup, "pull_film", return_value=0) as pull, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(local_film_setup.cmd_colab_pull(self.home, self.repo, ["pull"], 0, "colab"), 2)
+            self.assertEqual(local_film_setup.cmd_colab_pull(self.home, self.repo, ["pull", "pipeline/a b"], 0, "colab"), 2)
+            self.assertEqual(local_film_setup.cmd_colab_pull(self.home, self.repo, ["pull", "pipeline/nope"], 0, "colab"), 2)
+            self.assertFalse(pull.called)
+            self.assertEqual(local_film_setup.cmd_colab_pull(self.home, self.repo, ["--name", "a", "pull", "pipeline/x"], 2, "colab"), 0)
+        self.assertEqual(pull.call_args[0][1], "a")
+
+
+class ColabForgetTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.home = Path(temporary.name) / "home"
+        self.repo = Path(temporary.name) / "copy"
+        self.film = self.repo / "pipeline" / "x"
+        (self.film / "out" / "first").mkdir(parents=True)
+        (self.film / "out" / "first" / "L06.png").write_bytes(b"x")
+        (self.film / "out" / "first" / "L07.png").write_bytes(b"y")
+
+    def forget(self, answer, *patterns):
+        rest = ["forget", "pipeline/x", *patterns]
+        with patch.object(local_film_setup, "colab_exec", return_value=answer), contextlib.redirect_stdout(io.StringIO()) as screen:
+            code = local_film_setup.cmd_colab_forget(self.home, self.repo, rest, 0, "colab")
+        return code, screen.getvalue()
+
+    def test_bad_patterns_are_refused(self):
+        for pattern in ("out/first", "song/A.mp3", "../x/y.png", "out/../../x.png", "out/first/*", "out/*/L06.png", "out/first/L0?.png", "/out/first/a.png"):
+            with self.subTest(pattern=pattern):
+                self.assertIsNotNone(local_film_setup.forget_targets(self.repo, ["pipeline/x", pattern])[2])
+
+    def test_double_star_is_refused_before_anything_is_touched(self):
+        self.assertIsNotNone(local_film_setup.forget_targets(self.repo, ["pipeline/x", "out/first/L0**"])[2])
+
+    def test_folder_name_with_shell_characters_is_refused(self):
+        (self.repo / "pipeline" / "a b").mkdir()
+        self.assertIn("引號", local_film_setup.forget_targets(self.repo, ["pipeline/a b", "out/first/a.png"])[2])
+
+    def test_folder_outside_the_copy_is_refused(self):
+        self.assertIn("副本", local_film_setup.forget_targets(self.repo, [str(self.home), "out/first/a.png"])[2])
+
+    def test_local_copy_is_set_aside_not_deleted(self):
+        code, _ = self.forget('["out/first/L06.png"]', "out/first/L06.png")
+        self.assertEqual(code, 0)
+        self.assertFalse((self.film / "out" / "first" / "L06.png").exists())
+        self.assertTrue((self.film / "out" / "first" / "L07.png").exists())
+        self.assertEqual(len(list((self.home / "forgotten").rglob("L06.png"))), 1)
+
+    def test_wildcard_needs_a_fixed_part_and_matches_files(self):
+        code, _ = self.forget("[]", "out/first/L0*")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(list((self.home / "forgotten").rglob("*.png"))), 2)
+
+    def test_unreachable_machine_leaves_local_files_alone(self):
+        code, _ = self.forget(None, "out/first/L06.png")
+        self.assertEqual(code, 2)
+        self.assertTrue((self.film / "out" / "first" / "L06.png").exists())
+
+    def test_machine_that_is_gone_still_clears_the_local_copy(self):
+        code, screen = self.forget("", "out/first/L06.png")
+        self.assertEqual(code, 0)
+        self.assertIn("機器已經不在", screen)
+        self.assertFalse((self.film / "out" / "first" / "L06.png").exists())
+
+    def test_session_name_follows_the_global_option(self):
+        self.assertEqual(local_film_setup.colab_session_name(["--name", "a", "forget"], 2), "a")
+        self.assertEqual(local_film_setup.colab_session_name(["--name=b", "film"], 1), "b")
+        self.assertEqual(local_film_setup.colab_session_name(["film"], 0), "h3")
 
 
 class TimingAndGuardTests(unittest.TestCase):
@@ -4043,11 +4881,159 @@ class TimingAndGuardTests(unittest.TestCase):
             self.guard_fixture(directory)
             self.assertIn("BreezyVoice", local_film_setup.film_voice_guard(directory, ["film", str(directory), "voices"], 0))
 
-    def test_battle_folder_is_refused(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
+    def test_film_folder_names_that_break_upstream_commands_are_refused(self):
+        guard = local_film_setup.film_voice_guard
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            for name in ("牛頓(上)", "A&B之戰", "Bravo 之戰", "a;b", "a'b", "a$b"):
+                with self.subTest(name=name):
+                    (repo / "pipeline" / name).mkdir(parents=True)
+                    self.assertIn("引號", guard(repo, ["film", f"pipeline/{name}", "h3"], 0))
+            for name in ("牛頓之戰", "my_battle-2", "v1.2"):
+                with self.subTest(name=name):
+                    (repo / "pipeline" / name).mkdir(parents=True)
+                    self.assertIsNone(guard(repo, ["film", f"pipeline/{name}", "h3"], 0))
+
+    def test_battle_folder_needs_named_known_stages(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
             (directory / "battle.json").write_text("{}", encoding="utf-8")
-            self.assertIn("battle.json", local_film_setup.film_voice_guard(directory, ["film", str(directory), "yue"], 0))
+            guard = local_film_setup.film_voice_guard
+            self.assertIn("明列 stage", guard(directory, ["film", str(directory)], 0))
+            self.assertIn("不認得", guard(directory, ["film", str(directory), "voices"], 0))
+            self.assertIsNone(guard(directory, ["film", str(directory), "yue"], 0))
+            self.assertIsNone(guard(directory, ["film", str(directory), "specs", "h3"], 0))
+            self.assertIn("金鑰", guard(directory, ["film", "--env", "KIE_API_KEY=x", str(directory), "yue"], 0))
+
+    def test_battle_stages_cannot_cross_a_human_gate(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "battle.json").write_text("{}", encoding="utf-8")
+            guard = local_film_setup.film_voice_guard
+            for stages in (["songs", "dj", "audio"], ["chars", "scenes", "frames"], ["cut", "review", "srt"],
+                           ["audio", "specs", "h3"], ["audio", "cut", "review", "srt"]):
+                with self.subTest(stages=stages):
+                    self.assertIsNone(guard(directory, ["film", str(directory), *stages], 0))
+            for stages in (["audio", "chars"], ["h3", "cut"], ["yue", "songs"], ["audio", "specs", "h3", "cut"],
+                           ["specs", "audio"], ["specs", "h3", "audio"]):
+                with self.subTest(stages=stages):
+                    self.assertIn("一次只跑一段", guard(directory, ["film", str(directory), *stages], 0))
+            for stages in (["audio", "h3", "specs"], ["frames", "chars"], ["srt", "cut"], ["yue", "songtext"]):
+                with self.subTest(stages=stages):
+                    self.assertIn("順序", guard(directory, ["film", str(directory), *stages], 0))
+
+    def test_battle_specs_and_cut_need_a_leading_audio_when_songs_are_local(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "battle.json").write_text(json.dumps({"rappers": {"A": {"song": "song/A_v2.mp3"}}}), encoding="utf-8")
+            (directory / "song").mkdir()
+            (directory / "song" / "A_v2.mp3").write_bytes(b"x")
+            guard = local_film_setup.film_voice_guard
+            for stages in (["specs", "h3"], ["cut", "review", "srt"], ["specs"]):
+                with self.subTest(stages=stages):
+                    self.assertIn("前面要帶 audio", guard(directory, ["film", str(directory), *stages], 0))
+            for stages in (["audio", "specs", "h3"], ["audio", "cut", "review", "srt"], ["h3"], ["review", "srt"]):
+                with self.subTest(stages=stages):
+                    self.assertIsNone(guard(directory, ["film", str(directory), *stages], 0))
+
+    def test_battle_audio_must_name_dj_tts_when_breezyvoice_lines_exist(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "battle.json").write_text("{}", encoding="utf-8")
+            guard = local_film_setup.film_voice_guard
+            self.assertIsNone(guard(directory, ["film", str(directory), "audio"], 0))
+            (directory / "out" / "voice" / "bv").mkdir(parents=True)
+            (directory / "out" / "voice" / "bv" / "dj_open.wav").write_bytes(b"x")
+            self.assertIn("DJ_TTS", guard(directory, ["film", str(directory), "audio"], 0))
+            self.assertIn("DJ_TTS", guard(directory, ["film", str(directory), "audio", "specs", "h3"], 0))
+            self.assertIsNone(guard(directory, ["film", "--env", "DJ_TTS=breezyvoice", str(directory), "audio"], 0))
+            self.assertIsNone(guard(directory, ["film", "--env=DJ_TTS=ming", str(directory), "audio"], 0))
+            self.assertIn("DJ_TTS", guard(directory, ["film", str(directory), "dj"], 0))
+            self.assertIsNone(guard(directory, ["film", "--env", "DJ_TTS=breezyvoice", str(directory), "dj"], 0))
+            (directory / "out" / "voice" / "bv" / "dj_open.wav").unlink()
+            (directory / "out" / "bv.json").write_text("{}", encoding="utf-8")
+            for stages in (["dj"], ["dj", "audio"], ["audio", "specs", "h3"]):
+                with self.subTest(stages=stages):
+                    self.assertIn("DJ_TTS", guard(directory, ["film", str(directory), *stages], 0))
+            self.assertIsNone(guard(directory, ["film", str(directory), "chars", "scenes", "frames"], 0))
+
+    def test_battle_audio_stops_on_failed_dj_lines_until_cleared_or_allowed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "battle.json").write_text("{}", encoding="utf-8")
+            ming = directory / "out" / "voice" / "ming"
+            ming.mkdir(parents=True)
+            (ming / "asr_picks.json").write_text(json.dumps({"dj_open": {"needs_review": True}, "dj_end": {"needs_review": False}}), encoding="utf-8")
+            (ming / "dj_open.wav").write_bytes(b"x")
+            (ming / "dj_end.wav").write_bytes(b"x")
+            guard = local_film_setup.film_voice_guard
+            with patch.dict(local_film_setup.os.environ, {}, clear=False):
+                local_film_setup.os.environ.pop("ALLOW_REVIEW", None)
+                self.assertIn("dj_open", guard(directory, ["film", str(directory), "audio"], 0))
+                self.assertIsNone(guard(directory, ["film", str(directory), "dj"], 0))
+                self.assertIsNone(guard(directory, ["film", "--env", "ALLOW_REVIEW=1", str(directory), "audio"], 0))
+                for env in (["--env", "ALLOW_REVIEW=1"], []):
+                    with self.subTest(env=env):
+                        if not env:
+                            local_film_setup.os.environ["ALLOW_REVIEW"] = "1"
+                        self.assertIn("單獨跑 dj", guard(directory, ["film", *env, str(directory), "dj"], 0))
+                        self.assertIn("單獨跑 dj", guard(directory, ["film", *env, str(directory), "dj", "audio"], 0))
+                local_film_setup.os.environ.pop("ALLOW_REVIEW", None)
+                (ming / "dj_open.wav").unlink()
+                self.assertIsNone(guard(directory, ["film", str(directory), "dj", "audio"], 0))
+
+    def test_battle_h3_lists_shots_once_some_are_made(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "battle.json").write_text("{}", encoding="utf-8")
+            guard = local_film_setup.film_voice_guard
+            with patch.dict(local_film_setup.os.environ, {}, clear=False):
+                local_film_setup.os.environ.pop("ONLY", None)
+                self.assertIsNone(guard(directory, ["film", str(directory), "specs", "h3"], 0))
+                for name in ("L01", "L02"):
+                    (directory / "out" / "h3" / name).mkdir(parents=True)
+                    (directory / "out" / "h3" / name / "spec.json").write_text("{}", encoding="utf-8")
+                (directory / "out" / "h3" / "L01" / "clip.mp4").write_bytes(b"x")
+                why = guard(directory, ["film", str(directory), "specs", "h3"], 0)
+                self.assertIn("ONLY", why)
+                self.assertIn("L02", why)
+                self.assertIsNone(guard(directory, ["film", "--env", "ONLY=L02", str(directory), "specs", "h3"], 0))
+                why = guard(directory, ["film", "--env", "ONLY=L01 L02", str(directory), "specs", "h3"], 0)
+                self.assertIn("out/h3/L01/clip.mp4", why)
+                self.assertNotIn("out/h3/L02", why)
+                self.assertIsNone(guard(directory, ["film", str(directory), "specs"], 0))
+                local_film_setup.os.environ["ONLY"] = "L02"
+                self.assertIsNone(guard(directory, ["film", str(directory), "specs", "h3"], 0))
+
+    def test_battle_json_must_be_an_object(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "battle.json").write_text("[]", encoding="utf-8")
+            self.assertIn("物件", local_film_setup.film_voice_guard(directory, ["film", str(directory), "h3"], 0))
+
+    def test_battle_img25_is_refused_only_for_image_stages(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "battle.json").write_text('{"image_backend": "img25"}', encoding="utf-8")
+            guard = local_film_setup.film_voice_guard
+            for stage in ("chars", "scenes", "frames"):
+                with self.subTest(stage=stage):
+                    self.assertIn("img25", guard(directory, ["film", str(directory), stage], 0))
+            self.assertIsNone(guard(directory, ["film", str(directory), "h3"], 0))
+
+    def test_battle_broken_json_stops(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "battle.json").write_text("{", encoding="utf-8")
+            self.assertIn("讀不出來", local_film_setup.film_voice_guard(directory, ["film", str(directory), "h3"], 0))
+
+    def test_film_is_battle_skips_env_options(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "pipeline").mkdir()
+            (directory / "pipeline" / "battle.json").write_text("{}", encoding="utf-8")
+            self.assertTrue(local_film_setup.film_is_battle(directory, ["--env", "ONLY=A", "pipeline", "h3"]))
+            self.assertFalse(local_film_setup.film_is_battle(directory, ["other", "h3"]))
 
     def test_unknown_stage_cannot_fall_through_to_a_full_run(self):
         guard = local_film_setup.film_voice_guard

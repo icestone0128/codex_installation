@@ -23,7 +23,7 @@ LAZYPACK = REPO / "200_Reference" / "lazy-pack"
 # `local-examples/` holds the author's own reference media (source songs, rendered
 # videos, real deliverables). It stays in the private skills master only: it is too
 # large for git and is personal material, so it is never embedded in LazyPack.
-EXCLUDED_SOURCE_DIRS = {".git", "__pycache__", "node_modules", "local-examples"}
+EXCLUDED_SOURCE_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", "local-examples"}
 EXCLUDED_SOURCE_FILES = {".DS_Store", ".gitkeep"}
 
 # Resolved by resolve_skills_root() before any rendering happens.
@@ -338,6 +338,7 @@ SECTIONS = {
     "57-Stoic-Review-Skill-安裝.md": ["stoic-review"],
     "58-Weekly-Update-Check-Skill-安裝.md": ["weekly-update-check"],
     "59-SOIL-Motion-Deck-Skill-安裝.md": ["soil-motion-deck"],
+    "60-Rap-Battle-Skill-安裝.md": ["rap-battle"],
 }
 
 SINGLE_BLOCKS = {

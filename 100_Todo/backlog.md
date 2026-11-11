@@ -8,17 +8,22 @@
 
 - [ ] Colab 上單首唱詞歌：上游只在饒舌對決資料夾提供 Colab 生歌（`colab_h3.py film <資料夾> yue`），`local_film_setup.py` 擋下那種資料夾；要讓 Mac 用 YuE2，得等上游支援或在 `local_film_setup.py colab` 加子指令（要再過花費與驗收）。
 - [ ] Colab 上一般短片呼叫 Ming：上游 `colab_h3.py` 只有饒舌對決會叫 Ming，所以目前 Colab 上念錯的句子直接走 BreezyVoice。可以等上游支援，或在 `local_film_setup.py colab` 加一個呼叫 `make_ming` 的子指令（要再過花費與驗收）。
-- [ ] 饒舌對決技能＋`template_battle`（新 skill，要 Suno 或 YuE2＋Ming，上游預設會用付費的 Image 2.5 畫圖）。
+- [x] 饒舌對決技能＋`template_battle`：11-11 納入為 `rap-battle`（Item 60）。
 - [ ] 多個 Colab 帳號同時跑 H3（`HYBRID_COLAB_HOMES`）：要登入第二個帳號、花費成倍；目前由 `local_film_setup.py` 擋下。
 
 ## 上游比對提案（11-09）
 
-來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，全新 Agent 驗收共十一輪（第三輪起是 Arry 指示再修）。已納入 `local-ai-short-film` 0.11.0：自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab。饒舌對決第十一輪複驗沒有高級、仍有 5 個中級，依規則還原回提案。
+來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，五項都已納入：`local-ai-short-film` 0.11.0（自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab）；11-11 再納入 `rap-battle` 0.1.0（Item 60）、`local-ai-short-film` 0.12.0、`media-asset-kit` 0.4.2。`rap-battle` 經全新 Agent 驗收十三輪，第十三輪複驗剩 1 個中級，是正式版本來就有的 `colab start`／`smoke` 中斷問題，Arry 決定納入、另修。
 
-1. **饒舌對決範本**（`rap-battle`、Item 60）：第七到十輪的問題已修進候選版；第十一輪剩機器重開後 `ONLY` 列的鏡在 Mac 上可能被跳過、`keepalive`／`start`／`smoke` 沒防睡眠、錨在歌上的 DJ 鏡換歌後嘴型錯位、上傳門檻與 H3 後無法續做、本人錄音當 DJ 參考音沒走克隆同意 profile。DJ 口白的路由例外 11-10 Arry 已核准（每片先問，`core-rules.md` 不改），接回時寫進路由主版本，公開版不寫名字。候選版與待修在 `100_Todo/drafts/upstream-refresh-20261109/candidate/驗收結果與待修清單.md`，要再做時從那裡接，改完重跑全新 Agent 驗收。
-2. **`colab film` 的兩個舊問題**（一般短片也有，候選版已有修法）：雲端失敗仍回 exit 0，本機只看到 `FILM_EXIT 1`；片資料夾名含空白或 shell 特殊字元時指令會壞，上游最多空等 2 小時。
-3. **既有版本的小問題**（11-10 驗收時順帶發現）：正式版 LazyPack Item 50 內嵌了 `.pytest_cache`（兩支內嵌腳本排除它即可，候選版已改）；`colab-cloud.md` 三個數字要對上游（饒舌範本時間上游已實測 564 秒、審片約 15 分鐘、方案價格）；一般短片的 `colab film` 在上游中途放棄或下載失敗時 `out/` 沒拿回來，重跑會蓋掉雲端新檔，本機睡眠時機器也可能被收回（候選版的 `pull` 與防睡眠可一起用）。
-4. **`song-vocals.md` 的 YuE2「可以」要補條件**：Windows 標準 runtime 沒有這個模型，要另外下載 `downloads_yue2.json`（3.96 GB），下載前先問。
+1. **`colab start`／`smoke` 被中斷後重跑會再起一份安裝**（正式版就有）：上游 `colab_h3.py` 的 `cmd_full_setup` 只要機器在、`h3_state.json` 沒有 `"full": true` 就再 `nohup bash install_full.sh`，`smoke` 也每次都重跑；兩份會同時下載、建環境、互砍 ComfyUI。修法：`start`／`smoke` 前先讀雲端 `/content/install_full.log`、`/content/smoke.log`，還沒完成就改成只等；文件寫明中斷後先 `colab status`，不要直接重跑。
+2. **實跑驗證**（等每月免費單元）：用 Colab 跑一小段對決，確認解壓後的檔案時間、上傳上限、閒置收回、`caffeinate` 防睡眠、`colab pull` 與中斷紀錄；Windows 本機的 Ming 與 ComfyUI 0.41。
+3. **驗收留下的低級**（選做）：
+   - 換歌後的重拍範圍太廣：只換一位的歌時，只需要重拍那位的演唱鏡和錨在那位時間點的 DJ 鏡；`out/h3/timeline.json` 沒有 `voice`、`at` 欄位，要對照 `battle.json` 的 shots。
+   - 被收回時可先移走的清單漏了 `out/h3/<鏡號>/clip_savevideo.mp4`；`colab-cloud.md`〈開著的機器〉「重新 `start` 就好」要補「饒舌對決照 `rap-battle` 第 4 點」。
+   - `colab pull` 不看中斷紀錄的開始時間，可能再等滿 2 小時不問；停止訊息裡的 `colab pull …`、`colab stop` 簡寫和 Google 官方 CLI 同名，要印完整的 `local_film_setup.py colab …`。
+   - LazyPack README 寫「工具評估表補 rap-battle 一列」，實際是改既有的唱詞歌那列；Item 60 安裝第 2 步漏寫 Item 09；署名要補頻道名稱與 GitHub 網址；聲音路由表的 `rap-battle` 列補上「營利作品用真人錄音當參考音」這條克隆路徑。
+   - 既有：`colab-cloud.md` 寫審片 4 分鐘內就留著，上游寫約 15 分鐘；`local-ai-short-film` 主版本裡的 `.pytest_cache` 資料夾（內嵌已排除；要移到垃圾桶先問 Arry）。
+4. **候選資料夾**：`100_Todo/drafts/upstream-refresh-20261109/` 已不需要，等 Arry 確認後移到垃圾桶。
 
 ## kie_suno.py 低度後續（11-06）
 

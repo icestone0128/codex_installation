@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-10 更新：新增 [[60-Rap-Battle-Skill-安裝]]，提供 rap-battle 饒舌對決影片流程；依賴 Items 09、50、53，只內嵌薄技能，範本由上游副本提供。同時 Item 50（`local-ai-short-film` 0.12.0）的 `colab` 加上對決資料夾關卡、`pull`、`forget`，Item 53（`media-asset-kit` 0.4.2）補 YuE2 的下載條件，工具評估表補 rap-battle 一列。
+
 2026-10-31 更新（二）：要有人唱出歌詞的歌有了固定選路，放在 [[53-Media-Asset-Kit-Skill-安裝]] 的 `media-asset-kit` 0.2.0（`references/song-vocals.md`）：有 Suno 用 Suno；沒有時不營利用 YuE2（CC BY-NC 4.0），要營利或用途不確定用 ACE-Step 1.5 XL（MIT）。兩個開源模型都跑在 [[50-Local-AI-Short-Film-Skill-安裝]] 的上游副本，要一台裝好上游 runtime 的 NVIDIA 電腦；只有 Colab 的電腦目前不行。不接非官方 Suno API。共用 `video-tool-evaluation` 新增 `audio-song-generation` route（62 → 63），[[51-Code-Animation-Video-Skill-安裝]] 的歌詞 MV 流程與工具評估表同步，Items 26、27、29、30、50、51、53 的內嵌一併重建。
 
 2026-10-31 更新：[[50-Local-AI-Short-Film-Skill-安裝]] 的 `local-ai-short-film` 升到 0.9.0：角色台詞改成照上游的軟體預設。有 Colab 或 NVIDIA 時，參考音由上游 Breeze TTS 2 設計或用有權利的錄音，H3 拿參考音自念，念錯的句子用 Ming、再用 BreezyVoice；工具無法使用時，參考音與台詞才改走 `voice-reply` 與 Breeze Blue 真人克隆。（同日稍早的 0.8.2 已加入本機＋Colab 預留鏡頭、雲端只補傳缺的檔，以及不把 API 金鑰與多個 Colab 帳號設定傳給上游腳本的防護。）
@@ -289,6 +291,7 @@
 57：stoic-review；依公版斯多葛原典（《沉思錄》《手冊》〈論憤怒〉）帶夜間復盤、晨間預演與情緒拆解，一次一題、結論由使用者寫，含危機停止條件
 58：weekly-update-check；每週把 Homebrew formula 與 cask、npm 全域套件、uv 工具與 Python 更新到最新，再跑設定檔裡自訂的安裝器、重啟與檢查並產生報告；cask 先續傳下載並比對 SHA-256，App 正常關閉後重開，從不用 sudo
 59：soil-motion-deck；依 SOIL 規劃教學，製作同內容的動畫影片與可編輯 PPTX，含靜音剪輯、封面與逐頁縮圖工具；需 Items 21、26、37、51，以及 Node.js、FFmpeg、Python、PptxGenJS
+60：rap-battle；兩位人物各唱一首互嗆的橫式饒舌對決影片，接上游副本的編劇技能與範本，加上聲音路線、人工關卡與 Colab 授權花費關卡；需 Items 09、50、53，以及本機 runtime 或 Colab 單元
 ```
 
 Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人身份與記憶路由，`voice-coach`、`waki-brain`、`productivity-coach` 含私人課程或購課內容。它們只存在私人 `{{SYNC_ROOT}}/skills` 與 Obsidian 全域索引；Item 39 只提供安裝／驗證橋接，不提供可重建 corpus。這是隱私與內容權利邊界，不是 Agent 相容性限制。
@@ -383,6 +386,7 @@ Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人�
 | 56 | `agent-dev-coach` | [[45-Agent-Dev-Coach-Skill-安裝]] | 可直接安裝；agent 開發五關教練（拷問、規格、切票、TDD、審查） |
 | 57 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
 | 58 | `soil-motion-deck` | [[59-SOIL-Motion-Deck-Skill-安裝]] | 可直接安裝技能包；完整製作需先安裝 Items 21／26／37／51（SOIL 簡報、HyperFrames／工具評估、voice-reply、code-animation-video）；Node.js 22 以上、FFmpeg、Python 3.10 以上；npm 於新簡報資料夾安裝 PptxGenJS；Windows 用 PowerPoint，macOS／Linux 用 LibreOffice＋Poppler 預覽 |
+| 59 | `rap-battle` | [[60-Rap-Battle-Skill-安裝]] | 可直接安裝技能包；完整製作需先安裝 Items 09／50／53（聲音路由、上游副本與 Colab 關卡、唱詞歌），以及本機 runtime 或 Colab 單元 |
 
 ## 共用前置條件
 
