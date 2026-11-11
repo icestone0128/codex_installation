@@ -19,7 +19,7 @@
 - 聲音路由後續（Kie key 實測、要用 API Default 聲音時先試聽選定、GPU runner 實測）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - Colab 測試短片與審核橋接假資料測試（只用每月免費單元）：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 上游比對提案與低度項目（11-02 的兩項提案 11-06 已整合）：`100_Todo/backlog.md`〈上游比對提案（10-31）〉〈kie_suno.py 低度後續（11-06）〉〈其他選做〉。
-- 11-09 上游提案：五項都已納入（`rap-battle` 11-11 第十三輪複驗剩 1 個正式版本來就有的中級，Arry 決定納入）。`colab start`／`smoke` 中斷問題、實跑驗證與低級後續：`100_Todo/backlog.md`〈上游比對提案（11-09）〉；11-11 後續修正試修一輪未過，Arry 選先做低風險那批，驗收 0 高 0 中後納入（`rap-battle` 0.1.1、`local-ai-short-film` 0.12.1）；第二批（中斷後的等待、`batch` 接回）驗收後納入（`local-ai-short-film` 0.13.0、`rap-battle` 0.1.2），複驗剩的中級（安裝失敗後的提示）已拿掉改成提案；提案與低級後續在 `100_Todo/backlog.md`〈上游比對提案（11-09）〉，舊草稿資料夾待 Arry 確認後移到垃圾桶。
+- 11-09 上游提案：五項都已納入（`rap-battle` 11-11 第十三輪複驗剩 1 個正式版本來就有的中級，Arry 決定納入）。`colab start`／`smoke` 中斷問題、實跑驗證與低級後續：`100_Todo/backlog.md`〈上游比對提案（11-09）〉；11-11 後續修正試修一輪未過，Arry 選先做低風險那批，驗收 0 高 0 中後納入（`rap-battle` 0.1.1、`local-ai-short-film` 0.12.1）；第二批（中斷後的等待、`batch` 接回）驗收後納入（`local-ai-short-film` 0.13.0、`rap-battle` 0.1.2），複驗剩的中級（安裝失敗後的提示）已拿掉改成提案；提案與低級後續在 `100_Todo/backlog.md`〈上游比對提案（11-09）〉；舊草稿資料夾 16:1x Arry 確認後已移到垃圾桶（內容在 commit cfa6a84）。
 - 每週復盤（vault 重整 → 協作週報）11-01、11-08 兩個週日都還沒跑；下次開工先問 Arry 要不要補。
 
 ## Blockers

@@ -18,7 +18,7 @@
 1. **中斷後的等待與 `batch` 接回**：11-11 第二批已納入（`local-ai-short-film` 0.13.0、`rap-battle` 0.1.2）。第一次驗收 1 高 1 中 5 低，修一次；複驗 0 高 1 中 8 低，那個中級（上游安裝第一次失敗時腳本補的提示，沒排除 `--h3-only`）已從備份拿掉。剩下：
    - 提案：上游安裝第一次失敗時，腳本補一句正確的下一步。完整安裝：直接重跑同一個指令，腳本會先等雲端的安裝跑完、列出失敗的步驟（不會重裝）；`--h3-only`：`setup_h3.py` 失敗就結束，背景的模型下載可能還在跑，重跑會付費重裝而且第 2 步可能被跳過，要 `stop` 再 `start`。
    - 低級（複驗）：`--accept-setup-failures` 加在同一行時畫面不列出接受了哪些失敗；FAILED 和 `FULL_DONE` 落在上游同一輪查詢時上游回 0、腳本不提示；`install_full.sh` 中途死掉、還沒寫 `h3_state.json` 時 STOP 訊息說「不會補裝」不準；機器換過一台後 `batch-pull` 說成「上傳完成前就停了」；`batch` 上傳後雲端沒開跑時上游無限等；film 是否在跑只看 log、不看程序；`colab-cloud.md`〈常見狀況〉「批次被誤判中斷」那列要指向 `batch-pull`；LazyPack Item 50 安裝步驟第 4 步的免花費清單與沿革沒跟上（`pull`、`batch-pull`、`forget`）；先前那次 smoke 跑完只是沒下載時，可以直接下載不重跑。
-   - 舊草稿 `100_Todo/drafts/rap-battle-followups-20261111/` 已被 0.12.1 與 0.13.0 取代，要移到垃圾桶先問 Arry。
+   - 舊草稿 `100_Todo/drafts/rap-battle-followups-20261111/` 已被 0.12.1 與 0.13.0 取代，11-11 Arry 確認後移到垃圾桶（內容在 commit cfa6a84）。
 2. **實跑驗證**（等每月免費單元）：用 Colab 跑一小段對決，確認解壓後的檔案時間、上傳上限、閒置收回、`caffeinate` 防睡眠、`colab pull` 與中斷紀錄、開跑前的雲端檢查（`pgrep` 加完成標記）、`batch-pull`；Windows 本機的 Ming 與 ComfyUI 0.41。
 3. **驗收留下的低級**：11-11 低風險那批已納入（換歌重拍範圍、`clip_savevideo.mp4`、`colab-cloud.md` 指向 `rap-battle` 第 4 點、`colab pull` 扣時間與 `--wait`、指令全名、README、Item 60 相依、署名、聲音路由克隆條件、審片約 15 分鐘）。還剩：
    - `local-ai-short-film` 主版本裡的 `.pytest_cache` 資料夾（內嵌已排除；要移到垃圾桶先問 Arry）。
