@@ -23,7 +23,6 @@
    - `colab pull` 不看中斷紀錄的開始時間，可能再等滿 2 小時不問；停止訊息裡的 `colab pull …`、`colab stop` 簡寫和 Google 官方 CLI 同名，要印完整的 `local_film_setup.py colab …`。
    - LazyPack README 寫「工具評估表補 rap-battle 一列」，實際是改既有的唱詞歌那列；Item 60 安裝第 2 步漏寫 Item 09；署名要補頻道名稱與 GitHub 網址；聲音路由表的 `rap-battle` 列補上「營利作品用真人錄音當參考音」這條克隆路徑。
    - 既有：`colab-cloud.md` 寫審片 4 分鐘內就留著，上游寫約 15 分鐘；`local-ai-short-film` 主版本裡的 `.pytest_cache` 資料夾（內嵌已排除；要移到垃圾桶先問 Arry）。
-4. **候選資料夾**：`100_Todo/drafts/upstream-refresh-20261109/` 已不需要，等 Arry 確認後移到垃圾桶。
 
 ## kie_suno.py 低度後續（11-06）
 
