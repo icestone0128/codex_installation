@@ -24,7 +24,7 @@
    - 已知、刻意不做：`film` 上傳後沒開跑或執行中死掉要等上游空等滿；沒印 `FAILED` 的安裝失敗擋不下；`batch --stop-after` 不檢查還沒拿回的 film；先前那次 smoke 跑完只是沒下載時重跑會整個重跑（使用者可能就是要重跑）。
 2. **實跑驗證**（等每月免費單元）：用 Colab 跑一小段對決，確認解壓後的檔案時間、上傳上限、閒置收回、`caffeinate` 防睡眠、`colab pull` 與中斷紀錄、開跑前的雲端檢查（`pgrep` 加完成標記）、`batch-pull`；Windows 本機的 Ming 與 ComfyUI 0.41。
 3. **驗收留下的低級**：11-11 低風險那批已納入（換歌重拍範圍、`clip_savevideo.mp4`、`colab-cloud.md` 指向 `rap-battle` 第 4 點、`colab pull` 扣時間與 `--wait`、指令全名、README、Item 60 相依、署名、聲音路由克隆條件、審片約 15 分鐘）。還剩：
-   - `local-ai-short-film` 主版本裡的 `.pytest_cache` 資料夾（內嵌已排除；要移到垃圾桶先問 Arry）。
+   - `local-ai-short-film` 主版本裡的 `.pytest_cache` 資料夾：11-11 Arry 確認後已移到垃圾桶。
    - LazyPack 去識別化：`Arry` 在約 20 多個 Item 出現約 200 次，有刻意的範例與預設風格，也有內嵌帶個人口吻的句子（例如 `video-tool-evaluation` 的 `tool-catalog.md`）；11-11 已另開待辦，先盤點分類，等 Arry 定方針再改。
 
 ## kie_suno.py 低度後續（11-06）
