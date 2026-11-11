@@ -1,0 +1,465 @@
+# Codex 懶人包總目錄
+
+> 版本：2026-09-22 可自行安裝版
+> 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
+> 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
+
+2026-11-10 更新：新增 [[60-Rap-Battle-Skill-安裝]]，提供 rap-battle 饒舌對決影片流程；依賴 Items 09、50、53，只內嵌薄技能，範本由上游副本提供。同時 Item 50（`local-ai-short-film` 0.12.0）的 `colab` 加上對決資料夾關卡、`pull`、`forget`，Item 53（`media-asset-kit` 0.4.2）補 YuE2 的下載條件，工具評估表的唱詞歌那一列補上對決資料夾。
+
+2026-10-31 更新（二）：要有人唱出歌詞的歌有了固定選路，放在 [[53-Media-Asset-Kit-Skill-安裝]] 的 `media-asset-kit` 0.2.0（`references/song-vocals.md`）：有 Suno 用 Suno；沒有時不營利用 YuE2（CC BY-NC 4.0），要營利或用途不確定用 ACE-Step 1.5 XL（MIT）。兩個開源模型都跑在 [[50-Local-AI-Short-Film-Skill-安裝]] 的上游副本，要一台裝好上游 runtime 的 NVIDIA 電腦；只有 Colab 的電腦目前不行。不接非官方 Suno API。共用 `video-tool-evaluation` 新增 `audio-song-generation` route（62 → 63），[[51-Code-Animation-Video-Skill-安裝]] 的歌詞 MV 流程與工具評估表同步，Items 26、27、29、30、50、51、53 的內嵌一併重建。
+
+2026-10-31 更新：[[50-Local-AI-Short-Film-Skill-安裝]] 的 `local-ai-short-film` 升到 0.9.0：角色台詞改成照上游的軟體預設。有 Colab 或 NVIDIA 時，參考音由上游 Breeze TTS 2 設計或用有權利的錄音，H3 拿參考音自念，念錯的句子用 Ming、再用 BreezyVoice；工具無法使用時，參考音與台詞才改走 `voice-reply` 與 Breeze Blue 真人克隆。（同日稍早的 0.8.2 已加入本機＋Colab 預留鏡頭、雲端只補傳缺的檔，以及不把 API 金鑰與多個 Colab 帳號設定傳給上游腳本的防護。）
+
+2026-10-24 更新（二）：[[58-Weekly-Update-Check-Skill-安裝]] 修正 shell 變數緊接中文標點時的解析錯誤，涵蓋報告結尾、檢查警告／失敗、Python 版本、npm 與 App 訊息。附 9 項離線回歸，確認成功／警告／失敗的計數與退出碼，以及 dry-run 不執行安裝器；沒有因此執行整機更新。
+
+2026-10-24 更新：完成多輪缺口補強，沿用既有 15 個共用 skills，不增加新的技能入口。簡報補上 SOIL core／互動規格檢查、離線 HTML 起手式與無損素材內嵌；動畫簡報修正 HTML 保留、主題對比、中文字型與靜音剪片安全檢查；影片後製加入保守字幕切分、逐段人工校詞及 VFR 處理；短片強化時間軸報告、檔案雜湊與參數防繞過，另可用既有素材產生本機讀本。其餘補上學術與研究證據鏈、Gem 匯出轉接、資訊圖表分層與靜態 SVG 檢查、交接裝置判讀、YouTube 執行環境預檢、網站深層路由驗收與文件工具 smoke。NotebookLM 登入與 Google Workspace OAuth 分開診斷，資料庫政策只在已核准測試環境驗證。未自動安裝選用平台、升級本機 runtime、啟用雲端生成或擴權；來源基準與取捨保留於私有登錄。
+
+2026-10-23 更新（九）：[[29-Video-Processing-Automation-Skill-安裝]] 的影片後製技能補上字幕孤尾修正、可選 `--audio` 靜音對齊，以及跨相鄰 SRT 區塊的詞彙校正（保留區塊數、編號與時間碼）。[[50-Local-AI-Short-Film-Skill-安裝]] 加入 `voice_mode` 安全檢查：使用 `voice-reply` 時各台詞鏡頭必須解析為 `fixed`，不繼承上游 `h3_ref` 預設。來源 commit 與刻意不採用項目記於私有 `knowledge/upstream-sources.md`。
+
+2026-10-23 更新（八）：[[51-Code-Animation-Video-Skill-安裝]] 的 `code-animation-video` 修正為 0.4.2，旁白說明跟上 [[37-Voice-Reply-Skill-安裝]] 的 voice-reply 0.3.1：ElevenLabs 失敗的原因不再被截在 HTTP 標頭，`engines.json` 會記下完整的 `elevenlabs-failed:402:paid_plan_required:<說明>`，`DELIVERY.md` 照抄即可；想先確認 ElevenLabs 能不能用，跑 `voice-reply --engine elevenlabs --voice-gender female --no-fallback "測試一句"`，失敗就以 exit 1 結束，不會換成別的聲音。腳本沒有改動。
+
+2026-10-23 更新（七）：[[37-Voice-Reply-Skill-安裝]] 的 `voice-reply` 修正為 0.3.1。ElevenLabs 失敗的原因以前被截在 HTTP 標頭、看不到本文，現在寫成 `elevenlabs-failed:<狀態碼>:<錯誤代碼>:<說明>`，例如 `402:paid_plan_required`（免費方案不能透過 API 使用 Anna Su 這類 library voice）；API key 一樣遮掉。新增 `--no-fallback`：只跑起點引擎，失敗就印原因並以 exit 1 結束，不會換成別的聲音，三個 Agent 用同一個參數。附離線單元測試 `scripts/tests/test_voice_reply.py`（用假的錯誤物件，不呼叫任何 TTS 服務）。
+
+2026-10-23 更新（六）：[[51-Code-Animation-Video-Skill-安裝]] 的 `code-animation-video` 修正為 0.4.1。用一個全新 Agent 從零做一支 51 秒、6 格的解說片驗收，把它找到的問題修掉：平行製作的每一格可以在組裝前先看自己套色後的畫面（`preview_frames.py --frame`）；派工範本最後一節把和官方規則衝突的地方逐條講定，另附 preset 的繁中覆寫範本；照片圖說與來源字樣預設 32／28 px，手機讀得到；AI 影片沒有首幀也能先寫提示詞、先估價；`check_render.py` 不再把只有小元素在動的片段判成靜止；`subset_fonts.py --check` 列出字型缺的字；`find_images.py` 印出完整檔名。另外 HyperFrames 上游 10-21 退役了解說片依賴的官方工作流，`hf_official.py fetch` 改成自動使用最後一個還有它的版本、可用 `--ref` 釘版本，不會再蓋掉能用的快取。
+
+2026-10-23 更新（五）：[[59-SOIL-Motion-Deck-Skill-安裝]] 新增 soil-motion-deck，整合 SOIL 教學規劃、配音動畫影片與可編輯 PPTX；依賴 Items 21、26、37、51，內嵌新技能、腳本與簡報範本。
+
+2026-10-23 更新（四）：[[37-Voice-Reply-Skill-安裝]] 的 `voice-reply` 升到 0.3.0，Drama 3 多了本機伺服器用法：`--engine drama3 --drama3-backend local` 連到自己架在 NVIDIA 主機上的 Drama 3（官方 fish-speech＋FP8 權重要 48GB 以上顯示記憶體，或 SGLang-Omni＋官方 int4 權重，約 32GB 級顯卡），一樣只在點名時才用。新增 `drama3-local` 指令：先檢查主機跑不跑得動（不夠就停、不下載權重）、印出安裝指令、登記本人同意的參考聲音、確認伺服器。伺服器在同一台電腦時文字不離開；本機失敗只退回 Apple 本機聲音，不碰任何雲端。Item 37 本文新增〈Fish Audio Drama 3 設定〉，雲端與本機都寫在同一節。Mac 跑不動本機版；只用假伺服器驗證過，沒在真的 NVIDIA 主機上跑過。
+
+2026-10-23 更新（三）：[[51-Code-Animation-Video-Skill-安裝]] 的 `code-animation-video` 升到 0.4.0，補上三個上游 repo 在 10-18 晚間的更新：ComfyUI 參考 runner `h3_runner.py`（本機或另一台電腦的 NVIDIA GPU 生成 AI 影片，`--check` 先查伺服器、節點和模型檔，`"draft": true` 快約 4 倍）、`review_times.py`（自動算每個子句結束前 0.15 秒的審查截圖時間）、Windows 相容（終端機不支援中文時腳本不會當掉；`codex_images.py` 改從 stdin 傳任務給 Codex）、`theme.py` 新增強調線條、`find_images.py` 記下授權網址並註明已裁切調色、全形冒號也切子句，以及 `theme.json` 欄位說明與六條新踩坑紀錄。
+
+2026-10-23 更新（二）：[[37-Voice-Reply-Skill-安裝]] 的 `voice-reply` 升到 0.2.0，新增 Fish Audio Drama 3 雲端引擎 `--engine drama3`（文字會上傳，機密文字不能用），比照 Breeze Blue 只在使用者點名時才用，不進預設的男聲／女聲路線；金鑰用 `fish-voice` 存到本機 secrets，API 額度要另外儲值（網頁版每月免費額度不能給 API 用）。[[09-個人助手設定]] 公開版規則與聲音生成路由同步加上這一條。
+
+2026-10-23 更新：[[09-個人助手設定]] 的 `arry-assistant` 升到 0.2.1，Obsidian 鏡像預設排除 `knowledge/` 底下的聲音 profile 資料夾：裡面有參考錄音，屬於生物特徵資料，不放進筆記庫。[[10-專案初始化工作模式]] 的說明一起更新。
+
+2026-10-19 更新（四）：[[50-Local-AI-Short-Film-Skill-安裝]] 的 `local-ai-short-film` 升到 0.7.0，由真人擔任的角色可以直接配音：`film_voice_reply.py make` 加 `--profile 角色=<name>`，那個角色經 `voice-reply --breeze-profile` 用本人同意的克隆聲音念台詞，不用再先跑上游 `voices` 再手動換檔。其他角色照舊全片一個引擎，每個克隆角色自己用一個克隆引擎。Breeze Blue 失敗時幾秒內停下、保留念好的句子，由使用者選擇自己領額度後接著念，或加 `--local-clone` 讓整個角色改用本機 VoxCPM2（很慢）。機密台詞直接走本機，兩條都不通就停，不換成別人的聲音。片尾名單沒有標示 AI 克隆聲音時 `check` 會擋下。私人 voice ID 不寫進片資料夾。用假的 voice-reply 驗證過，沒花 Breeze 額度。
+
+2026-10-19 更新（三）：[[50-Local-AI-Short-Film-Skill-安裝]] 的 `local-ai-short-film` 升到 0.6.0，角色台詞可以改用 `voice-reply`。新的 `film_voice_reply.py make` 依每個角色的男女聲逐句產生台詞，寫出上游後續步驟讀的 `out/voice_picks.json`，取代上游只會叫 BreezyVoice 的 `voices`；上游程式不用改。全片只用一個引擎（全是女聲從 ElevenLabs 開始，有男聲就用 Edge-TTS，機密台詞用本機語音），同一個角色不會中途換聲音。`check` 照上游算法核對 H3 秒數、時間軸、字幕起訖與片尾名單；`colab film` 會擋沒給 stage、含 `voices` 或沒通過檢查的呼叫。用範本片在本機模擬 H3 與剪接驗證過，沒開 Colab。Breeze 路線仍要使用者明確選才用。
+
+2026-10-19 更新（二）：[[09-個人助手設定]] 內嵌的全域規則〈STT／TTS 全域選用偏好〉跟著 voice-reply 改寫：女聲 Edge 之後是本機 Apple 神經語音 Shufen，再來才是 `say`（Meijia）；男聲 Edge 之後是本機神經語音 Chenghan，沒有就停下來報錯、不用 Eloquence 聲音；機密文字用 `voice-reply --engine say --voice-gender female|male`，只用本機聲音。
+
+2026-10-19 更新：[[37-Voice-Reply-Skill-安裝]] 的本機聲音改成試聽後選定的 Apple 神經語音：男聲 Chenghan、女聲 Shufen（系統設定顯示「聲音1」「聲音2」）。`say` 叫不到這兩個聲音，所以新增 `scripts/macos_voice.js`，用 `osascript` 合成（實測合成時沒有網路連線，`--engine say` 仍是不上傳的路線）。Eloquence 的聲音（Eddy、Reed、Flo 等）一律不用：男聲沒裝 Chenghan 時停下來報錯，不換成別的聲音；女聲沒裝 Shufen 時才退回 `say` 的 Meijia。新模式叫 `macos-neural`，Edge 失敗那一行改印 `fallback=macos`。[[51-Code-Animation-Video-Skill-安裝]] 跟著升到 0.3.2：旁白說明改成新路線，`narrate_lines.py` 落到任何本機聲音都會警告。
+
+2026-10-19 更新：聲音生成路由定案。[[09-個人助手設定]] 新增知識檔 `聲音生成路由.md`（聲音種類、要先問什麼、引擎順序、指定人物、各 skill 呼叫點），公開版規則加一行指標；H3 首幀模式鏡頭有台詞時先告知並詢問（Items 50、51、53）；移除 `video-creation-automation` 直接呼叫 ElevenLabs 的 `elevenlabs_tts.py`，旁白一律走 `voice-reply`；7 個 skill 的備援順序補上 Apple 神經語音 Shufen／Chenghan、男聲最後停止報錯（Items 26、27、29、30、50、51、53）；[[27-Video-Spec-Builder-Skill-安裝]] 的 `video-spec-builder` 全面改為台灣繁體。
+
+2026-10-18 更新（七）：[[51-Code-Animation-Video-Skill-安裝]] 改版為 0.3.1。voice-reply 修好後（更新（五）），`narrate_lines.py` 拿掉兩個暫時繞道：不再擋掉播放器（`voice-reply --out` 現在只存檔），也不再自己找台灣男聲（voice-reply 的男聲路線已會用）；`--play` 改成每句寫好後用 `afplay` 播一次，`engines.json` 另記 voice-reply 的 `warn=` 訊息。
+
+2026-10-18 更新（七）：依「Breeze TTS 2、BreezyVoice 只在使用者明確要求時用」的規則，[[50-Local-AI-Short-Film-Skill-安裝]] 的 `local-ai-short-film` 升到 0.5.2：做短片不再自動走上游 Breeze 配音，跑配音階段前先問；改走 `voice-reply` 目前還不支援，選了就停在配音這一步。沒有 NVIDIA、H3 走雲端時，台詞預設 `voice-reply`，明確要求台灣腔才用 BreezyVoice。Item 09 公開版規則與 [[51-Code-Animation-Video-Skill-安裝]] 也同步加上這條規則。
+
+2026-10-18 更新（六）：[[51-Code-Animation-Video-Skill-安裝]] 與 skill 的 `references/narration.md` 補上〈進階〉：Windows＋NVIDIA 電腦要用 Breeze TTS 2 配旁白時，照 [[50-Local-AI-Short-Film-Skill-安裝]] 的本機安裝；它是非商用授權，成片不能營利，預設旁白仍走 `voice-reply`。
+
+2026-10-18 更新（五）：[[37-Voice-Reply-Skill-安裝]] 修三個實測問題。男聲路線的 macOS `say` 備援改用第一個已安裝的台灣男聲（Eddy、Reed、Rocko、Grandpa，以完整名稱指定），都沒有才用 Meijia 並警告，不再男聲變女聲；`--out` 在每條路線都只存檔、不播放（原本 Edge 整檔路線仍會播出來）；Edge 失敗時回報 edge-tts 版本，遇到 HTTP 403 另附升級指令。文件新增〈定期更新〉：voice-reply 的獨立 venv 不會被 Homebrew、npm、uv 更新，過舊的 edge-tts 會被微軟擋下而默默改用 `say`，建議每週重跑安裝器（例如加進 [[58-Weekly-Update-Check-Skill-安裝]] 的 `EXTRA_INSTALLERS`，排在 Item 34 前面）。（此段為當時紀錄，男聲的 `say` 備援已由 2026-10-19 定案的聲音路由取代：男聲在 Apple Chenghan 之後停止，不退到 `say`。）
+
+2026-10-18 更新（四）：共用 `video-tool-evaluation` 新增 `asset-wikimedia-commons` route（61 → 62）：Wikimedia Commons 的自由授權照片，由 [[51-Code-Animation-Video-Skill-安裝]] 的 `find_images.py` 取得，只收公有領域、CC0、CC BY、CC BY-SA；作者、授權、來源寫進 `CREDITS.md` 並放上畫面，CC BY-SA 照片裁切或套色後仍是 CC BY-SA。之前這類照片只能在 `TOOL_EVALUATION.md` 多寫一列給人看，驗證腳本不會檢查；現在每支新影片都要評估這一列。`code-animation-video` 解說片流程的工具評估表同步改用正式 route，Items 26、27、29、30、50、51、53 的內嵌一併重建。
+
+2026-10-18 更新（三）：[[51-Code-Animation-Video-Skill-安裝]] 改版為 0.3.0。以三個開源（MIT）的原理解說動畫工作流為主體，新增**旁白解說片**模式：一句旁白一格、畫面跟著子句揭示，用 HyperFrames 官方 faceless-explainer 腳本組裝，三色主題加單一字型（源石黑體），可加 Wikimedia 授權照片、生成圖與 MiniMax H3 AI 影片，每個子句截圖自我審查，成品另量響度；原本的歌詞 MV 與配樂短片保留為第二種模式。官方 skills 改放共用資料區、不跑 `hyperframes skills update`（它會寫進三個 Agent 共用的 skills 主版本），旁白一律走 voice-reply 男聲／女聲路線，字型一律取最新版。共用 `video-tool-evaluation` 的 `route-code-animation` 描述同步更新，Items 26、27、29、30、50、51、53 的內嵌一併重建。
+
+2026-10-18 更新（二）：[[12-外部工具整合工作流]] 的 Notion `ntn` 路線依實際登入後的測試修正：`ntn pages get` 只靠 `ntn login` 就能讀成 Markdown（help 寫要 integration token 已不準，token 只在無人值守或寫入被拒時才建）；Agent 在非互動 shell 執行 `ntn` 要加 `< /dev/null`，否則 `ntn api` 會一直等輸入。
+
+2026-10-18 更新：[[10-專案初始化工作模式]] 的 `shutdown-sync` 新增 `archive_cockpit.py`（收工時把 30 天以前的駕駛艙紀錄搬到同資料夾的封存篇；預設只預覽，內容不改、先備份並逐行比對），並規定 `HANDOFF.md`〈Current state〉每次重寫、不往下加；`check_skill_budget.py` 加 `--fix-codex`，收工時自動維護 Codex `config.toml` 裡的 `[[skills.config]]` 標記區塊（新出現的多餘項目加進去、失效路徑清掉）；`cockpit_digest.py` 改成最新一筆先印。[[11-Codex-Skill-Creator-工作流]] 改寫 description 截斷說明：截在幾個字要看清單項目數。
+
+2026-10-17 更新（四）：[[10-專案初始化工作模式]] 的 `startup-sync` 新增兩支腳本：`check_skill_budget.py` 量共用資料夾的 skill description 與 Codex 實際收到的清單（項目太多時 Codex 會把每個 description 截短），`cockpit_digest.py` 開工時只讀駕駛艙開頭與最新一筆；踩坑修正補上駕駛艙封存，以及用 `[[skills.config]]` 隱藏 Claude 桌面版 `synced/` 與巢狀 `SKILL.md`。
+
+2026-10-17 更新（三）：[[09-個人助手設定]] 新增〈第一次見面：稱呼、取名與協作慣例〉。`arry-assistant` 升到 0.2.0：首次啟用訪談第一題先問怎麼稱呼使用者、讓使用者自選說明方式（白話優先／半技術／專業精簡）、最後替助手取名；新增協作規則範本 `collaboration-block.template.md`（寫進 `MEMORY.md` 並在全域規則檔加一行指標），以及每次協作的慣例：先說計畫、說做不到之前先查、技術說明先畫 ASCII 圖、只打招呼時用名字回應並只提一件事；收尾改成請使用者開新對話叫助手名字打招呼。
+
+2026-10-17 更新（二）：新增 [[58-Weekly-Update-Check-Skill-安裝]]，把作者自己的每週更新腳本改成可設定的可攜版本：通用引擎進全域 skill，本機專屬的安裝器、重啟、檢查與 npm 放行清單都放在設定檔（`--init-config` 建立、`--print-config` 檢查）；同日依新對話驗收修正 Item 47、55、56、57 的問題，並把 [[57-Stoic-Review-Skill-安裝]] 升到 0.2.0。
+
+2026-10-17 更新：新增 [[55-Report-Page-Skill-安裝]]（把研究、方案比較或成果做成一頁可離線的視覺化 HTML，附範本、本機寫回存檔伺服器與規格檢查腳本）、[[56-Personal-Wiki-Skill-安裝]]（把 2～3 份個人素材整理成有公開／私人標記的第三人稱 Wiki，預覽可只輸出公開條目並擋下私人來源外洩）與 [[57-Stoic-Review-Skill-安裝]]（直接取材公版《沉思錄》《手冊》〈論憤怒〉的夜間復盤、晨間預演與情緒拆解，含危機停止條件）。[[47-Agent-Weekly-Review-Skill-安裝]] 升到 0.2.0：補上資料層健檢、追上週、修剪與本機 session 紀錄來源。[[09-個人助手設定]] 補上 `REPOS.md`、`我的工具清單.md`、`我的 AI 能幹清單.md` 三份範本，對應全域規則要求先查的三份索引檔。同日另有：Item 12 改用 Notion 官方 CLI `ntn` 並新增 Railway 路線、Item 16 新增裝置與時間 hook、額度監控與手機遠端說明，以及規劃模式交棒的交接紀錄。
+
+2026-10-12 更新：[[50-Local-AI-Short-Film-Skill-安裝]]（0.5.1）與 [[54-Data-Review-Bridge-Skill-安裝]]（0.2.0）驗收後修正。兩支腳本的花費關卡原本可以用 `--na`、`--conf` 這類縮寫參數繞過，現在子指令前只接受完整寫法。Item 54 另外加上 Claude Code 與 Codex 共用的加強防讀取 hook（擋列目錄樹、萬用字元、沒給路徑的搜尋與 MCP 檔案工具，Python 啟動不了也擋）、上游錯誤訊息裡的檔名遮蔽、上游更新先審閱（`--accept-upstream`），以及本機審核的去向檢查。Codex 要信任專案並在 `/hooks` 信任 hook 才會執行。
+
+2026-10-11 更新（二）：新增 [[54-Data-Review-Bridge-Skill-安裝]]。把一個私密資料審核橋接工具包成三 Agent 共用的 `data-review-bridge`：AI Agent 幫忙批次審核文字、表格、圖片、影片、錄音，但讀不到資料；判斷由開源模型千問在本機（NVIDIA 16GB 以上）或 Google Colab 上做，Agent 只寫審核標準、搬運資料、轉交編號與判定。安裝時拒絕把工作資料夾放在雲端同步資料夾，修好上游 Claude Code hook 在 macOS／Linux 不生效的問題並實測，開 Colab 或上傳資料前要使用者同意（`--yes`）。
+
+2026-10-11 更新：[[50-Local-AI-Short-Film-Skill-安裝]] 加入上游第四個 repo「Google Colab 雲端版」。電腦跑不動 MiniMax H3（Mac、一般筆電、小顯卡）時，`install` 自動改裝 Colab 版：clone 副本並用 uv 裝 Google 官方的 Colab CLI；之後用 `local_film_setup.py colab` 把 H3 或整支片送到 Colab 的 G4 顯卡跑。腳本加了三道關卡：沒登入就停（登入由使用者本人在終端機做）、使用者沒確認 H3 授權地區風險就停（Colab G4 機房實測都在美國或歐盟，屬 H3 授權排除地區）、會花運算單元的指令沒有 `--yes` 就停。共用 `video-tool-evaluation` 新增 `gen-colab-ai-film`（route 60 → 61），Items 26、27、29、30、51、53 的內嵌同步更新。
+
+2026-10-10 更新（三）：新增 [[53-Media-Asset-Kit-Skill-安裝]]。把做影片與聲音常用的五個元件包成三 Agent 共用的 `media-asset-kit`（影音素材工具箱）：CC0 音效庫、人聲／伴奏分離、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender，沒有 NVIDIA 顯卡的電腦也能用。共用 `video-tool-evaluation` 新增五個 route，影片規劃的評估項目由 55 個變成 60 個；Item 50 的參考副本電腦改指向這裡的雲端 H3。
+
+2026-10-10 更新（二）：新增 [[52-AI-Level-Check-Skill-安裝]]。把 Raymond Hou（雷蒙三十）的「AI 幾級了」評估工作流包成 Codex／Claude／AntiGravity 三 Agent 共用的 `ai-level-check` skill：掃本機對話紀錄（Claude Code、Codex、AntiGravity），含第 0 步隱私同意閘門、LV0–LV5 使用等級判準、四項系統驗證與 16 型人物誌分型，最後交付單檔 HTML 報告書。
+
+2026-10-10 更新：新增 [[51-Code-Animation-Video-Skill-安裝]]。把作者自己寫的「用程式做動畫影片」需求範本做成 `code-animation-video` skill：給主題（可附歌曲與歌詞），Agent 自己先量音檔、寫逐鏡表、用 SVG／Canvas／HTML 時間軸做動畫，先算試片再算全片，最後用量測數字與抽查畫面驗收，交付 MP4、原始專案、SRT 與交付說明。同日共用 `video-tool-evaluation` 新增 `route-code-animation`，影片規劃的評估項目由 54 個變成 55 個。
+
+2026-10-09 更新：新增 [[50-Local-AI-Short-Film-Skill-安裝]]。把一套依硬體分成三個 repo 的全本地 AI 短片工作流包成 `local-ai-short-film` skill：安裝前先量 VRAM 與 RAM，自動選對應版本；硬體不夠（例如 Mac）時先裝最高規格的參考副本，換到夠力的 Windows＋NVIDIA 電腦再重跑即可。同日共用 `video-tool-evaluation` 新增 `gen-local-ai-film` route，影片規劃的評估項目由 53 個變成 54 個。
+
+2026-10-03 更新：新增 [[49-Deid-去識別化-Skill-安裝]]。作者自製的本機去識別化工具初版，包成三 Agent 共用的 `deid` skill：處理含個資的檔案時只用路徑呼叫本機工具、只讀乾淨版。人名補抓用的 CKIP 中文 NER 模型（GPL-3.0，約 16 MB）放在 `49-assets/`，不內嵌在文件裡；套件不鎖版本。同日 `sync-lazypack-embeds.py` 改為讓含 CRLF 的 `.bat`／`.cmd` 以 base64 原樣內嵌，`verify-lazypack-embeds.py` 也能比對 base64 區塊。本 repo 同日改為 Private。
+
+2026-09-22 更新：[[48-Supabase-CLI-部署基礎安裝]] 升為 v1.1，補齊上游 Item 04 的逐項採用／替換／延後對照、非互動終端機的 `JSON output mode` 登入備援、macOS 剪貼簿安全流程、完整 PAT 外洩撤銷、未 link project 的空清單判讀，以及本次實測版本與 0 雲端變更基線。
+
+2026-09-21 更新：新增 [[48-Supabase-CLI-部署基礎安裝]]。它依官方 CLI 與 Dashboard 實測重寫 MIT 上游 Item 04：以官方 CLI、原生憑證儲存、migration `--dry-run` 與明確部署確認為主；不安裝高權限 Supabase MCP、不要求 `service_role` key、不自動建立雲端專案。Dashboard 目前沒有 Google 登入按鈕，帳號可使用當下可見的 GitHub、ChatGPT、SSO 或 email/password 路線登入。
+
+2026-09-20 更新：`agent-weekly-review` 已與 Obsidian 每週知識重整 automation 串接；automation 完成 vault 重整後先詢問是否執行協作復盤，確認後才執行，並仍只在對話輸出週報，使用者同意才寫檔。
+
+2026-09-15 更新：新增 [[46-Cloudflare-D1-OAuth-安裝]]，將 `mathruffian-dot/cloudflare-d1-oauth-agent-guide` v1.1 與實際安裝經驗整合成一份可重跑的讀寫版 runbook。Wrangler 限定 `account:read`、`user:read`、`d1:write` 並使用 OS keychain；Cloudflare API MCP 只核准 User、Account、Offline access、D1 Metadata Read、D1 Read、D1 Write 六項。驗收仍為 GET-only，空 D1 清單也算通過，不為證明寫入權限而建立或修改雲端資源。
+
+2026-07-21 更新：Item 10 將 `HANDOFF.md` 收為開工必讀、收工必寫；Item 16 加入共享 `session-sync-checkpoint.sh`、三 Agent Python-tools 中立 bridge 與安全 shell loader，以可驗證 gate 執行 `chezmoi update`，並限制 `chezmoi add` 只用於新增白名單入口；Item 34 成為每台電腦重建共用 Python runtime 的主線項目。共享全域 skill 主版本固定為 `{{SYNC_ROOT}}/skills`，專案 skill 固定為 `<project-root>/000_Agent/skills`。
+
+2026-07-28 更新：新增 [[39-Coach-Skill-安裝]]，把 Life Coach（實際 ID `future-coach`）、Voice Coach、Waki Brain、Productivity Coach 整理成 Arry 私人新電腦安裝群組。Item 39 只公開安全安裝器與驗證器；四個私人 Skill 本體必須先由私人雲端同步到 `{{SYNC_ROOT}}`，不會內嵌到 public LazyPack。
+
+2026-07-30 更新：新增 [[40-Engineering-Methods-Skill-Suite-安裝]]，把 `mattpocock/skills` 的 22 個穩定 engineering／productivity 方法改寫成 Codex、Claude、AntiGravity 共用套件；內建 `engineering-methods` 路由、`grill-me`、規格／ticket／TDD／review／debug／handoff 等 skills，以及只讀上游版本檢查與完整 41 項 manifest。19 個 deprecated、in-progress、misc、personal 項目只追蹤、不安裝。
+
+2026-09-17 更新（二）：Item 09 改為內嵌維護者實際使用的全域規則公開版 `core-rules.md`（已有規則檔不覆蓋，另存範本比對）、上游來源登錄表範本，並新增兩個安裝決定（外部教材改寫後可否整合、出處記在哪）；Item 02 新增三個安裝決定（接哪些 Agent、開哪些服務與權限、Codex 同義 plugins）、擴權步驟與踩坑、`--check` 依實際權限驗證；Item 03 新增 `core.quotepath off`、commit 前三項檢查與選用的 Git 歷史字樣清除流程；Item 11 新增外部教材改寫比對腳本 `check_source_overlap.py` 並放寬 skill 驗證器的觸發語句判斷；Item 16 新增 `prepare-history-scrub.sh`。
+
+2026-09-17 更新：Item 02 的 Google Workspace MCP 改為 Codex、Claude、AntiGravity 三 Agent 共用，安裝腳本新增 `--agent all|claude|codex|antigravity`，Codex 同義 Google plugins 改為停用，權限範圍加入 Docs、Sheets、Slides；Item 16 開工／收工 checkpoint 新增三 Agent MCP 一致性與 `AGENTS.override.md` 檢查。
+
+2026-07-30 更新：Item 02 新增 Claude-first Google Workspace MCP 必要項。公開 LazyPack 內建 pinned `workspace-mcp` installer、loopback runner 與 macOS LaunchAgent template，預設只開 Drive／Gmail／Calendar core read-only；Codex 有官方 Google plugins 時不重複註冊同義 MCP，Claude 與 AntiGravity 使用各自原生 adapter。
+
+2026-08-26 更新：新增 [[45-Agent-Dev-Coach-Skill-安裝]]，把「我想做一個 agent」帶成能跑的程式型 agent。五關各有出口交付物：需求拷問（一次一題、附建議答案）→ 規格書（成功標準可驗證、禁模糊詞）→ 切票（tracer bullet 垂直切片、標 `Blocked by`）→ TDD 實作（在工具與 prompt-vs-code 的縫上先寫失敗測試）→ 雙軸審查（Standards 與 Spec 分開審、不跨軸重排序），另附隨時可用的 PRD 打包。內嵌 `SKILL.md`、六份關卡 reference、spec schema、HTML 樣板、renderer／validator 與 Codex UI adapter。**相對上游來源修正了腳本路徑**：原版用相對路徑呼叫 `scripts/`，在學員專案內必定解析失敗；本 Item 改為腳本自我定位＋`SKILL.md` 先解析 skill root，三個 Agent 共用同一段解析法。
+
+2026-08-25 更新：新增 [[44-Personal-Style-Loop-Skill-安裝]]，把「用我的語氣寫」變成可驗證的迴圈。校準題給 AI 的是當年的點子或提綱，真實發布版本由使用者保留當對照，AI 拿到題目但拿不到答案；保留題是沒寫過的新點子，測規則能否遷移。回饋採收斂式追問（三選一 → 二選一 → 只問一個具體句子），不問開放式的「哪裡不像」。內嵌 `SKILL.md`、風格素材庫 schema 與 Codex UI adapter。**使用者的作品本身不內嵌**：素材放各專案本地 `200_Reference/writing-samples/`，安裝時是空的，skill 會要求先補齊 2～3 篇再開始。
+
+2026-08-22 更新：新增 [[43-Visual-Prompt-Kit-Skill-安裝]]，把文章轉成可直接生圖的視覺設計提案。以版位 × 風格 × 裝飾語言三個獨立維度組合，並用 `visual-dna.yaml` 鎖住整個系列的配色、字體階層與構圖上限；新增版位或風格是新增檔案，`SKILL.md` 不需要動。內嵌 `SKILL.md`、封面版位、日系現代風格、visual DNA schema、交棒契約與風格推薦腳本。**風格庫本身不內嵌**：skill 讀取的是使用者自備的外部風格庫，缺庫時走內建風格的無庫模式；受授權限制的風格資料不得放進本 repo。
+
+2026-08-13 更新：新增 [[42-Speak-Human-TW-Skill-安裝]]，內嵌 MIT 授權的上游 `Raymondhou0917/speak-human-tw` v1.4.0，提供繁體中文對外文字的去 AI 味審稿與改寫。內嵌 `SKILL.md`、38 種痕跡模式庫、台灣在地化層、保護清單與 42 條 benchmark；上游 README 圖片、star history 腳本與 `.github/` 不內嵌。安裝版本把上游放在 frontmatter 頂層的 `version`、`author`、`tags`、`changelog` 收進 `metadata:` 以通過 Codex skill 驗證器，正文規則一字未改。
+
+2026-08-12 更新：新增 [[41-Clasp-Apps-Script-Skill-安裝]]，將 clasp v3、Apps Script 原始碼同步、push 安全閘門與 Web App deployment 從 Item 28 抽成獨立 `clasp-setup`。Item 28 現在只負責 Netlify 與已驗證 GAS 後端的交接；預設 CLI-first，Clasp MCP 保留為明確要求才啟用的實驗路線。
+
+## 先填這張設定表
+
+開始前，先決定自己的路徑與帳號。後續所有文件都引用這張表。
+
+| 變數 | 說明 | 範例 |
+| --- | --- | --- |
+| `{{USER_NAME}}` | 你的系統使用者名稱 | `alex` |
+| `{{HOME}}` | 使用者家目錄 | 你的 home folder |
+| `{{CODEX_HOME}}` | Codex 設定資料夾 | `{{HOME}}/.codex` |
+| `{{CODEX_CONFIG}}` | Codex MCP 設定檔 | `{{CODEX_HOME}}/config.toml` |
+| `{{CLAUDE_HOME}}` | Claude 設定資料夾 | `{{HOME}}/.claude` |
+| `{{GEMINI_HOME}}` | AntiGravity / Gemini 家目錄 | `{{HOME}}/.gemini` |
+| `{{GEMINI_CONFIG}}` | AntiGravity / Gemini 相容設定資料夾 | `{{GEMINI_HOME}}/config` |
+| `{{CHEZMOI_SOURCE}}` | chezmoi source state | `{{HOME}}/.local/share/chezmoi` |
+| `{{PYTHON_TOOLS_HOME}}` | 每台電腦的本機 Python tools runtime | `{{CODEX_HOME}}/python-tools` |
+| `{{WORK_ROOT}}` | 專案工作根目錄 | `{{HOME}}/Projects` 或雲端硬碟內的工作資料夾 |
+| `{{PROJECT_ROOT}}` | 目前要操作的單一專案資料夾 | `{{WORK_ROOT}}/my-project` |
+| `{{SETUP_REPO}}` | 這份懶人包所在專案 | `{{WORK_ROOT}}/codex_installation` |
+| `{{SETUP_REPO_NAME}}` | 這份懶人包 repo 名稱 | `codex_installation` |
+| `{{ANTIGRAVITY_SETUP_REPO}}` | AntiGravity 懶人包所在專案 | `{{WORK_ROOT}}/antigravity_installation` |
+| `{{SYNC_ROOT}}` | 三 Agent 共用的雲端內容主版本 | Google Drive／iCloud／Dropbox 內的同步資料夾（可沿用 `codex_symlink` 既有名稱） |
+| `{{GLOBAL_RULES}}` | 可攜式全域核心規則主檔 | `{{SYNC_ROOT}}/core-rules.md` |
+| `{{BACKUP_ROOT}}` | 本機備份位置 | `{{HOME}}` |
+| `{{SECRETS_DIR}}` | 本機 secrets 資料夾 | `{{CODEX_HOME}}/secrets` |
+| `{{LOCAL_BIN}}` | 使用者本機 CLI wrapper 資料夾 | `{{HOME}}` 底下的本機 bin 資料夾 |
+| `{{DOWNLOADS_DIR}}` | 下載資料夾 | `{{HOME}}` 底下的下載資料夾 |
+| `{{LOCAL_FILE_PATH}}` | 使用者貼上的單一檔案或資料夾路徑 | 只作為 placeholder，不寫作者實體路徑 |
+| `{{OBSIDIAN_VAULT}}` | Obsidian vault 絕對路徑 | `{{HOME}}/Obsidian/secondbrain` |
+| `{{OBSIDIAN_PROJECTS}}` | Obsidian 專案庫資料夾 | `{{OBSIDIAN_VAULT}}/專案庫` |
+| `{{NOTEBOOKLM_OUTPUT}}` | NotebookLM 成品下載整理資料夾 | `{{HOME}}/Documents/NotebookLM` |
+| `{{NOTEBOOKLM_MCP_COMMAND}}` | NotebookLM MCP 可執行檔 | `{{HOME}}/.local/bin/notebooklm-mcp` |
+| `{{GITHUB_USER}}` | GitHub 帳號 | `alex-dev` |
+| `{{GITHUB_EMAIL}}` | Git commit email | `123456+alex-dev@users.noreply.github.com` |
+| `{{REPO_NAME}}` | GitHub repo 名稱 | `my-project` |
+| `{{GOOGLE_ACCOUNT}}` | Google 帳號 | `alex@example.com` |
+| `{{CLOUDFLARE_ACCOUNT_NAME}}` | 要授權的 Cloudflare Account 顯示名稱 | 只在本機核對，不把 email 或 Account ID 寫入公開文件 |
+| `{{GOOGLE_WORKSPACE_MCP_CLIENT_ID_PATH}}` | Google Workspace MCP OAuth client ID 本機檔案 | `{{CODEX_HOME}}/secrets/google_workspace_mcp_oauth_client_id` |
+| `{{GOOGLE_WORKSPACE_MCP_CLIENT_SECRET_PATH}}` | Google Workspace MCP OAuth client secret 本機檔案 | `{{CODEX_HOME}}/secrets/google_workspace_mcp_oauth_client_secret` |
+| `{{GOOGLE_WORKSPACE_MCP_CREDENTIALS_DIR}}` | Google Workspace MCP OAuth token 本機目錄 | `{{CODEX_HOME}}/secrets/google_workspace_mcp_credentials` |
+| `{{FIREBASE_PROJECT_ID}}` | Firebase 專案 ID | `my-project-12345` |
+| `{{FIRECRAWL_API_KEY_SECRET_PATH}}` | Firecrawl API key 本機檔案 | `{{CODEX_HOME}}/secrets/firecrawl_api_key`；不寫進 repo |
+| `{{FILESYSTEM_ALLOWED_DIR}}` | Filesystem MCP 最小授權資料夾 | `{{HOME}}/Documents` |
+| `{{HOMEBREW_PREFIX}}` | Homebrew 安裝前綴 | 由 `brew --prefix` 取得 |
+| `{{MCPVAULT_COMMAND}}` | Obsidian MCP 可執行檔 | `{{HOMEBREW_PREFIX}}/bin/mcpvault` |
+| `{{ASSISTANT_NAME}}` | 個人助手名稱 | `我的助手` |
+| `{{ASSISTANT_SKILL_NAME}}` | 個人助手 skill 名稱 | `my-assistant` |
+| `{{ASSISTANT_ROOT}}` | 個人助手全域資料層 | `{{SYNC_ROOT}}` |
+| `{{ASSISTANT_MEMORY}}` | 個人助手跨專案記憶 | `{{ASSISTANT_ROOT}}/memories/MEMORY.md` |
+| `{{ASSISTANT_WORKFLOWS}}` | 個人助手跨專案 workflow 草稿 | `{{ASSISTANT_ROOT}}/workflows` |
+| `{{SETUP_PROJECT_NAME}}` | 設定專案在 Obsidian 的名稱 | `codex_installation` |
+
+後續文件若出現範例值，只能作為格式參考；下載者必須替換成自己的實際路徑與帳號。維護者新增或更新 LazyPack 時，必須把公開文件、內嵌 installer、scripts 與 templates 內的本機路徑改成上表 placeholder，並在完成前掃描確認沒有實體安裝目錄或帳號字串殘留。
+
+## 安裝主線
+
+照這個順序做，下載者可以從空白環境建立 Codex、Claude、AntiGravity 共用專案架構。即使當下尚未安裝其中某個 Agent，Item 16 仍會預先建好入口：
+
+1. [[01-Codex-必裝-Skills-與-Plugins]]
+2. [[02-Codex-MCP-Essentials]]（含三 Agent 共用 Google Workspace MCP 必要項）
+3. [[03-連接-GitHub]]
+4. [[04-建立第二大腦-Obsidian]]
+5. [[05-第二大腦設定指南]]
+6. [[06-連接-GitHub-與-Obsidian]]
+7. [[07-連接-NotebookLM]]
+8. [[08-連接-Firebase-資料庫]]
+9. [[16-Codex-全域-Skills-跨裝置同步]]（chezmoi 必裝；建立 Agent 全域入口與三 Agent 共用 Python bridge）
+10. [[34-Python-Tools-全域工具包安裝]]（每台電腦重建本機 runtime；不要同步 venv）
+11. [[09-個人助手設定]]
+12. [[10-專案初始化工作模式]]
+
+## 進階模組
+
+主線完成後，再依需求安裝：
+
+12. [[11-Codex-Skill-Creator-工作流]]
+13. [[12-外部工具整合工作流]]
+14. [[13-Brainstorm-規劃模式]]
+14. [[14-Social-Cards-Skill-安裝]]
+15. [[15-Landing-Page-Skill-安裝]]
+16. [[16-Codex-全域-Skills-跨裝置同步]]
+17. [[17-RightProblem-Coach-Skill-安裝]]
+18. [[18-Document-to-Markdown-Skill-安裝]]
+19. [[19-SOIL-HTML-Deck-Skill-安裝]]
+20. [[20-SOIL-Image-Deck-Skill-安裝]]
+21. [[21-SOIL-General-Deck-Skill-安裝]]
+22. [[22-Image-Generator-Skill-安裝]]
+23. [[23-Visual-Note-Generator-Skill-安裝]]
+24. [[24-Diary-Interview-Assistant-Skill-安裝]]
+25. [[25-Gemini-Free-API-Skill-安裝]]
+26. [[26-HyperFrames-Skill-安裝]]
+27. [[27-Video-Spec-Builder-Skill-安裝]]
+28. [[28-Netlify-Deploy-Skill-安裝]]
+29. [[29-Video-Processing-Automation-Skill-安裝]]
+30. [[30-Video-Creation-Automation-Skill-安裝]]
+31. [[31-YouTube-Transcript-Collector-Skill-安裝]]
+32. [[32-VoxCPM2-Voice-Cloner-Skill-安裝]]
+33. [[33-Audio-to-Markdown-Skill-安裝]]
+34. [[34-Python-Tools-全域工具包安裝]]
+35. [[35-Taigi-Teaching-Agent-安裝]]
+36. [[36-Voice-Input-Normalization]]
+37. [[37-Voice-Reply-Skill-安裝]]
+38. [[38-YAML-Image-Deck-Skill-安裝]]
+39. [[39-Coach-Skill-安裝]]
+40. [[40-Engineering-Methods-Skill-Suite-安裝]]
+41. [[41-Clasp-Apps-Script-Skill-安裝]]
+42. [[42-Speak-Human-TW-Skill-安裝]]
+43. [[43-Visual-Prompt-Kit-Skill-安裝]]
+44. [[44-Personal-Style-Loop-Skill-安裝]]
+45. [[45-Agent-Dev-Coach-Skill-安裝]]
+46. [[46-Cloudflare-D1-OAuth-安裝]]
+47. [[47-Agent-Weekly-Review-Skill-安裝]]
+48. [[48-Supabase-CLI-部署基礎安裝]]
+49. [[49-Deid-去識別化-Skill-安裝]]
+50. [[50-Local-AI-Short-Film-Skill-安裝]]
+51. [[51-Code-Animation-Video-Skill-安裝]]
+52. [[52-AI-Level-Check-Skill-安裝]]
+53. [[53-Media-Asset-Kit-Skill-安裝]]
+54. [[54-Data-Review-Bridge-Skill-安裝]]
+
+## 全域 Skills 安裝總表
+
+公開可散布的全域 skill 完整內容已內嵌在對應的有序號懶人包文件中，不再另外提供獨立的 `skills/` 子目錄。安裝時請打開對應編號文件，使用文末「內建 Skill 完整安裝內容」。Item 39 是明確例外：它是 Arry 私人來源橋接型安裝群組，只內建公開安全的 installer／verifier，不內嵌私人身份、記憶或購課內容。Item 40 則是公開的上游改寫套件，完整內嵌 27 個穩定 skills 與版本追蹤工具。Items 46、48 不是 skill，而是會修改本機或外部 OAuth 狀態的互動式安裝 runbook，不能當成無人值守腳本執行。
+
+```text
+01：三 Agent 共用 `pdf`、`playwright` skills，並對 Codex／Claude／AntiGravity 各自的 plugins、connectors、MCP 與原生 browser 能力做 adapter 檢查
+02：MCP / 外部工具 / CLI 連線，例如 Firecrawl、Filesystem、heptabase-cli，以及 pinned `workspace-mcp` 的 Drive／Gmail／Calendar core read-only 安裝資產
+05：secondbrain-research-digest
+07：notebooklm-architecture、presentation-workflow
+09：arry-assistant
+10：project-init-sync、startup-sync、shutdown-sync；開工必讀、收工必寫 `HANDOFF.md`，共用 Item 16 checkpoint
+11：codex-skill-creator
+12：tool-integration-workflow、cli-anything；包含「通道 x 鑰匙」判斷、Google Workspace 個人資料 OAuth 規則、常見服務路線、跨 Agent 設定入口，以及沒有現成工具時的 CLI-Anything 安裝與 fallback 指引
+13：brainstorm；內建 Quick 規劃與 RDQ 四象限需求探索，原始 `lesson` 題庫已替換為機構工程 `mechanical`
+14：social-cards
+15：landing-page
+16：cross-device-sync；chezmoi 必裝，負責 Codex／Claude／AntiGravity 原生入口與三 Agent 共用 Python-tools 中立 bridge／env loader／shell profile 標記區塊的 dry-run、備份、apply、驗證與新電腦重建；內建 session checkpoint、受控 update 與新入口 add 規則，不同步 venv
+17：rightproblem-coach
+18：doc-to-md
+19：soil-html-deck
+20：soil-image-deck
+21：soil-general-deck
+22：image-generator
+23：visual-note-generator
+24：diary-interview-assistant
+25：gemini-free-api
+26：HyperFrames 官方 skill suite + 共用 `video-tool-evaluation`：`hyperframes`、`hyperframes-cli`、`hyperframes-media`、`hyperframes-registry`、`website-to-hyperframes`、`remotion-to-hyperframes`、`gsap`、`animejs`、`css-animations`、`lottie`、`tailwind`、`three`、`typegpu`、`waapi`、`contribute-catalog`
+27：video-tool-evaluation + video-spec-builder
+28：netlify-deploy；官方 Netlify MCP／CLI、前端部署，以及與已驗證 Apps Script Web App 的交接邊界；不再擁有 clasp OAuth、push 或 deployment
+29：video-tool-evaluation + video-processing-automation
+30：video-tool-evaluation + video-creation-automation
+31：youtube-transcript-collector
+32：voxcpm2-voice-cloner
+33：audio-to-md
+34：Python teaching file tools global runtime；不是 skill，安裝 Word / Excel / PPT / PDF / OCR / 圖表 / 影音輔助 Python 套件，建立跨專案 wrapper，並在 macOS/Homebrew 上安裝 Tesseract、Ghostscript、Poppler、ffmpeg 等系統工具；技能 runtime 仍各自放在 `{{CODEX_HOME}}/<skill-name>`
+35：Taigi Teaching Agent；不是 skill，安裝 `mathruffian-dot/taigi-teaching-agent` 臺語教材產生器、Python 3.12 專用 venv 與 `taigi-teaching-agent` wrapper
+36：voice-input-normalization；語音輸入文字正規化跨 Agent 安裝，包含 Codex / Claude Code / AntiGravity-Gemini / OpenCode 的 dry-run、apply、remove、備份與 idempotent upsert；跨 Agent 全域設定規範已併入 Item 16 `cross-device-sync`
+37：voice-reply；三 Agent 共用的 macOS 語音回覆 skill，優先 ElevenLabs，無法使用時自動切換 Edge-TTS，女聲最後退到 macOS `say` 離線備援、男聲在 Apple Chenghan 之後停止；Breeze Blue 公開聲音只在指定 `--engine breeze` 時使用；經本人同意的克隆聲音用 `--breeze-profile` 指定，先走 Breeze 雲端克隆、不足時改走本機 VoxCPM2；本機 runtime 沿用 `{{CODEX_HOME}}/voice-reply/.venv` 與 `{{CODEX_HOME}}/python-tools/bin`，但三個 Agent 都呼叫同一 wrapper
+38：yaml-image-deck；通用 YAML-controlled image-first deck，不限定 SOIL；用固定視覺語法、受控版型、黃金樣張與逐頁 YAML 內容產生 NotebookLM-style 圖片式簡報
+39：Coach Skill；Arry 私人來源橋接型安裝群組，驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`；需要私人 `{{SYNC_ROOT}}`，公開 Item 不含四套私人 corpus
+40：Engineering Methods Skill Suite；完整內嵌 `engineering-methods`、`grill-me` 與其他 25 個穩定工程／生產力 skills（共 27 個），追蹤 `mattpocock/skills` 全部 39 項來源，提供只讀更新檢查、跨 Agent adapters 與隔離驗證器
+41：clasp-setup；共用 clasp v3 CLI 管理 Apps Script clone／pull、manifest、push 與 Web App deployment，包含專案 target、備份、上傳清單、OAuth／憑證檔與公開存取安全閘門
+42：speak-human-tw；完整內嵌 MIT 授權上游 v1.4.0 的繁體中文去 AI 味 skill，含 38 種痕跡模式庫、誤殺邊界、台灣在地化層、五情境力度表、保護清單與 42 條 benchmark；強制「先列編號清單、等使用者勾選、才動筆或動檔案」
+43：visual-prompt-kit；完整內嵌文章轉視覺設計提案的 skill，含封面、輪播、Concept Card、Landing Page 圖卡與第四週 HTML 版位；一般版位只出 brief，生圖交 image-generator。第四週直接繼承第三週已確認的文案、圖片配置、正式圖像與 visual DNA，不重複詢問上游內容或風格；Part 僅作內部防漏，會自動完成全部 Part、合併、圖片置換與驗收，只交付完整單一 CMS HTML，成品完成後才詢問一次發布目標。**風格庫為外部依賴、不內嵌**，缺庫時走內建風格的無庫模式
+44：personal-style-loop；完整內嵌個人寫作風格訓練迴圈，含校準題／保留題的 Style Harness、收斂式回饋協議、風格素材庫 schema（`use_for`／`do_not_use_for` 與去識別化規則）與 Codex UI adapter；只學使用者自己的聲音，不模仿特定創作者。**使用者作品為外部依賴、不內嵌**，素材放各專案本地 `200_Reference/writing-samples/`，不足 2 篇時 skill 會停下來要求補齊
+45：agent-dev-coach；完整內嵌 agent 開發五關教練，含六份關卡 reference（拷問／規格／切票／TDD／雙軸審查／PRD 打包）、`spec.schema.json`、HTML 樣板、renderer 與 validator（模糊詞與 schema 雙重把關）與 Codex UI adapter；腳本已改為自我定位，可從學員專案任意工作目錄以絕對路徑呼叫。與 Item 40 的邊界：Item 40 是使用者自己做事的工具箱，本 Item 是帶人的單一連續流程，多了教練話術、HC 標籤、`.agent-flow/` 狀態機與每關必須明確同意才前進的閘門
+47：每週 AI 協作復盤 skill `agent-weekly-review`；跨 repo 收集 git 紀錄、HANDOFF、踩坑筆記與 skills 預算，數字＋分區＋最多三件待拍板，可與筆記庫每週整理串成同一份清單
+46：Cloudflare + D1 OAuth 讀寫安裝；不是 skill，整合 Wrangler CLI、Cloudflare API MCP、Codex／Claude／AntiGravity adapters、六項 MCP 權限、OAuth 逾時防重複、新對話 GET-only 驗收與撤銷流程。為複製實測效果而授予 D1 Write，但安裝驗收不使用寫入能力
+48：Supabase CLI 部署基礎；不是 skill，使用官方 CLI、Dashboard 登入與 CLI 原生憑證儲存，建立 `init → link → db push --dry-run → 明確確認後部署` 的跨 Agent 共用路線；含上游內容對照、非互動登入、PAT 外洩撤銷、空 project 清單判讀與實測基線；不安裝 MCP、不傳遞 `service_role` key、不自動建立雲端專案
+49：deid；本機去識別化工具＋三 Agent 共用 skill。把姓名、電話、身分證、Email、車牌、地址、出生日期換成代號，健康、家庭、事件、金額與機構名稱刻意保留；不可逆、不留對照表、不連網。內嵌完整 macOS／Linux／Windows 安裝器與 skill，NER 模型（GPL-3.0）以 `49-assets/` 附檔提供
+50：local-ai-short-film；AI 短劇工作流（Qwen 首幀、MiniMax H3 影片與角色自念台詞、Music 3 配樂）的三 Agent skill。跨平台硬體偵測決定 32GB／16GB VRAM 三個本機版中的哪一個，跑不動就改裝 Google Colab 雲端版（含 Colab CLI 與登入、授權地區、花費三道關卡）；新增 `video-tool-evaluation` 的 `gen-local-ai-film` 與 `gen-colab-ai-film` route；文字改寫自 CC BY-NC 4.0 上游，非商業使用
+51：code-animation-video；用程式畫面做會動的影片，兩種模式：旁白解說片（子句對畫面、三色主題、授權照片與 AI 影片層、子句截圖審查與響度量測）與歌詞 MV／配樂短片（先量音檔、逐句時間表只用原稿、原創配樂、試片），自主完成並自我檢查；共用 `video-tool-evaluation` 的 `route-code-animation` 與 `asset-wikimedia-commons`
+52：ai-level-check；讀本機真實的 AI 對話紀錄（Claude Code、Codex、AntiGravity），產出有證據、可追溯的 AI 使用能力報告。含第 0 步隱私同意閘門、collect.py 跨 Agent 紀錄掃描、LV0–LV5 使用等級判準、四項系統驗證、16 型人物誌（風格不是分數）與 report-skeleton.html 單檔 HTML 報告交付
+53：media-asset-kit；影音素材工具箱，一支安裝腳本裝五個元件到每台機器的 `MEDIA_KIT_HOME`：58 個 CC0 真實錄音音效、BS-RoFormer 人聲／伴奏分離、BreezyVoice 台灣腔配音（Mac 用 CPU）、Blender，加上 MiniMax H3 雲端影片（先估價、使用者同意才送出）；`video-tool-evaluation` 新增五個 route
+54：data-review-bridge；私密資料審核橋接，讓 Colab 或本機的千問（Qwen3.8-27B＋Qwen3-ASR）照 yes／no 審核標準審文字、圖片、影片、錄音，Agent 只看得到編號與判定。安裝腳本 clone 上游工作資料夾到本機（拒絕雲端同步資料夾，上游更新先審閱）、建 venv、修正上游 Claude Code hook 並加上 Claude Code 與 Codex 共用的加強 hook、實測 8 種讀法、需要時裝 Colab CLI、跑離線測試；文字改寫自 CC BY-NC 4.0 上游，非商業使用
+55：report-page；把研究、方案比較或成果做成一頁可離線的視覺化 HTML（提案／成果兩種模式），含深淺色與就地改字範本、只綁本機的寫回存檔伺服器與規格檢查腳本
+56：personal-wiki；把 2～3 份個人素材整理成第三人稱、標明公開／私人並附行內引用的 Markdown Wiki，含離線預覽與只輸出公開條目的版本
+57：stoic-review；依公版斯多葛原典（《沉思錄》《手冊》〈論憤怒〉）帶夜間復盤、晨間預演與情緒拆解，一次一題、結論由使用者寫，含危機停止條件
+58：weekly-update-check；每週把 Homebrew formula 與 cask、npm 全域套件、uv 工具與 Python 更新到最新，再跑設定檔裡自訂的安裝器、重啟與檢查並產生報告；cask 先續傳下載並比對 SHA-256，App 正常關閉後重開，從不用 sudo
+59：soil-motion-deck；依 SOIL 規劃教學，製作同內容的動畫影片與可編輯 PPTX，含靜音剪輯、封面與逐頁縮圖工具；需 Items 21、26、37、51，以及 Node.js、FFmpeg、Python、PptxGenJS
+60：rap-battle；兩位人物各唱一首互嗆的橫式饒舌對決影片，接上游副本的編劇技能與範本，加上聲音路線、人工關卡與 Colab 授權花費關卡；需 Items 09、50、53，以及本機 runtime 或 Colab 單元
+```
+
+Coach Skill 的四個成員都屬 Arry 私人 Skill：`future-coach` 含個人身份與記憶路由，`voice-coach`、`waki-brain`、`productivity-coach` 含私人課程或購課內容。它們只存在私人 `{{SYNC_ROOT}}/skills` 與 Obsidian 全域索引；Item 39 只提供安裝／驗證橋接，不提供可重建 corpus。這是隱私與內容權利邊界，不是 Agent 相容性限制。
+
+路徑邊界固定如下：
+
+| 類型 | 正式位置 | 用途 |
+| --- | --- | --- |
+| 可攜式全域核心規則 | `{{GLOBAL_RULES}}` | Codex、Claude、AntiGravity 共用的唯一內容主版本 |
+| 跨 Agent 全域 skills | `{{SYNC_ROOT}}/skills` | 三個 Agent 共用的 skill package 主版本 |
+| Chezmoi bootstrap | `{{CHEZMOI_SOURCE}}` | 維護三個 Agent 的原生規則／skills 入口 templates；不保存 secrets |
+| Agent 原生入口 | `{{CODEX_HOME}}/*`、`{{CLAUDE_HOME}}/*`、`{{GEMINI_HOME}}/*` | symlink 到共享主版本，不複製內容 |
+| LazyPack 安裝文件 | `{{SETUP_REPO}}/200_Reference/lazy-pack/<序號>-主題.md` | Items 01～50 依各文件標示內嵌公開可散布內容或提供可重跑 runbook；Item 39 只含私人來源橋接 installer／verifier |
+| 全域 Python 工具 runtime | `{{CODEX_HOME}}/python-tools` | 每台電腦本機重建的 Python 工具 venv 與 wrapper；供 Codex／Claude／AntiGravity 和所有專案共用，Google Workspace MCP 也使用這個 runtime，不放模型或技能專屬 runtime |
+| 三 Agent Python 中立入口 | `{{HOME}}/.local/share/agent-tools/python-tools` | Item 16 的 chezmoi symlink，指向該機器的 Python tools runtime；三個 Agent 都從它的 `bin` 呼叫相同 wrapper |
+| 三 Agent Python env loader | `{{HOME}}/.config/agent-tools/python-tools.env` | Item 16 建立；透過不覆蓋既有內容的 `.zshenv`／`.zprofile`／`.profile`／`.bash_profile` 標記區塊載入 PATH |
+| Arry/個人助手全域入口 | `{{SYNC_ROOT}}/skills/{{ASSISTANT_SKILL_NAME}}` | 每次專案初始化都要帶入，用來讀取個人助手資料層並協助判斷 skill 歸屬 |
+| 個人助手跨專案記憶 | `{{ASSISTANT_ROOT}}/memories` | 個人偏好、踩坑、跨專案可重用決策 |
+| 個人助手跨專案 workflow | `{{ASSISTANT_ROOT}}/workflows` | 尚未升級成全域 skill 的 workflow 草稿 |
+| 專案本地 skills | 各專案 `000_Agent/skills` | 只服務該專案的 assistant skill 或 workflow；這個資料夾本身就是專案可攜式 skill 包 |
+
+不要把專案 `000_Agent/skills` symlink 到全域 skills。只有 `{{SYNC_ROOT}}/skills` 是共享主版本，各 Agent home 只保留 chezmoi 管理的原生入口。
+
+任何新建或修改的 skill 都要做成可攜式版本：
+
+- 全域 skill：同步 `{{SYNC_ROOT}}/skills/<skill-name>`、對應序號懶人包文件的內嵌安裝內容，與 Obsidian 全域 Skills 索引。
+- 專案 skill：放在 `<project-root>/000_Agent/skills/<skill-name>`，保留完整 `SKILL.md`、references、scripts、assets；若該專案使用 Git，這個資料夾應跟著專案版本化。
+
+維護者更新任何已內嵌的 source skills 後，執行 `python3 200_Reference/scripts/sync-lazypack-embeds.py` 重建自含式安裝區塊；若 source skills 不在 repo 同層的 `codex_symlink/skills`，先設定 `SYNC_SKILLS_ROOT`。重跑前後內容應保持 idempotent，完成後仍要做隔離安裝驗證。
+
+公開可散布的有序號懶人包文件應自含需要安裝的 `SKILL.md`、`references/`、`scripts/`、`templates/`、`assets/`、`agents/` 或 package 檔內容。一般情況下，`node_modules/` 這類可重建相依套件不內嵌，改由安裝者在自己的電腦重建；但 `social-cards/node_modules/` 是本使用者指定保留的可攜式執行依賴特例。Item 39 因私人身份、記憶與購課授權，採「公開 installer／verifier＋私人 `{{SYNC_ROOT}}`」模式，不把私人 package 內嵌到公開文件。
+
+建議安裝順序：
+
+| 順序 | Skill | 對應懶人包 | 狀態 |
+| --- | --- | --- | --- |
+| 1 | `cross-device-sync` | [[16-Codex-全域-Skills-跨裝置同步]] | 先設定 `{{SYNC_ROOT}}`；chezmoi 必裝，建立 Codex／Claude／AntiGravity 原生入口、Python-tools 中立 bridge 與 shell loader |
+| 2 | `codex-skill-creator` | [[11-Codex-Skill-Creator-工作流]] | 為相容舊觸發語意保留此 ID；產出必須同時支援三 Agent |
+| 3 | `project-init-sync` | [[10-專案初始化工作模式]] | 可直接安裝；Agent profile 固定為 Codex＋Claude＋AntiGravity，不刪除未安裝者 |
+| 4 | `startup-sync` | [[10-專案初始化工作模式]] | 必讀 `HANDOFF.md`，執行受控 chezmoi checkpoint，再以 live state 為準 |
+| 5 | `shutdown-sync` | [[10-專案初始化工作模式]] | 必建／必更新 `HANDOFF.md`，執行 chezmoi status checkpoint，不自動 commit／push |
+| 6 | `arry-assistant` | [[09-個人助手設定]] | 個人助手模板；含 `agent-execution-strategy.md` 策略總入口，安裝時需改名與替換資料層路徑 |
+| 7 | `secondbrain-research-digest` | [[05-第二大腦設定指南]] | 需設定 `{{OBSIDIAN_VAULT}}` |
+| 8 | `tool-integration-workflow` / `cli-anything` | [[12-外部工具整合工作流]] | `tool-integration-workflow` 可直接安裝；`cli-anything` 透過 `200_Reference/scripts/cli-anything/install_cli_anything.sh` 將上游名為 `codex-skill` 的來源 package 安裝成三 Agent 共用 skill 與 CLI-Hub |
+| 9 | `brainstorm` | [[13-Brainstorm-規劃模式]] | 可直接安裝；單一入口先選 Quick／RDQ，RDQ 含機構工程題庫 |
+| 10 | `heptabase-cli` | [[02-Codex-MCP-Essentials]] | 外部 CLI 連線類，需 Heptabase desktop app 與 CLI |
+| 11 | Notion connector／plugin／MCP | [[01-Codex-必裝-Skills-與-Plugins]] | 分別使用三 Agent 的原生通道；缺少時記錄已核准 fallback |
+| 12 | `pdf`／`playwright` skills 與 PDF／Browser 原生能力 | [[01-Codex-必裝-Skills-與-Plugins]] | `pdf` 與 `playwright` 列為三 Agent 共用必裝 skills；各 Agent 原生 PDF／browser 能力另做 adapter 檢查 |
+| 13 | `rightproblem-coach` | [[17-RightProblem-Coach-Skill-安裝]] | 可直接安裝；包含問題規格書模板、HC 指南與分析框架 |
+| 14 | `doc-to-md` | [[18-Document-to-Markdown-Skill-安裝]] | 完整內嵌安裝；文字／選用本機 OCR／VLM 自動分流，含逐頁校對、原文保護與安全打包 |
+| 15 | `landing-page` | [[15-Landing-Page-Skill-安裝]] | 可直接安裝；支援引導生成與既有文案轉 CMS HTML，fallback 設計規則內建，UUPM 為選用 |
+| 16 | `soil-html-deck` | [[19-SOIL-HTML-Deck-Skill-安裝]] | 可直接安裝；SOIL 互動 HTML 簡報 |
+| 17 | `soil-image-deck` | [[20-SOIL-Image-Deck-Skill-安裝]] | 可直接安裝；SOIL 全圖像 PPTX |
+| 18 | `soil-general-deck` | [[21-SOIL-General-Deck-Skill-安裝]] | 可直接安裝；SOIL 通用可編輯 PPTX |
+| 19 | `yaml-image-deck` | [[38-YAML-Image-Deck-Skill-安裝]] | 可直接安裝；通用 YAML-controlled image-first deck，適合 NotebookLM-style 圖片式簡報、固定視覺語法、受控版型與黃金樣張，不限定 SOIL |
+| 20 | `image-generator` | [[22-Image-Generator-Skill-安裝]] | 可直接安裝；優先當前 Agent 原生生圖／修圖能力，缺少時走已核准 fallback |
+| 21 | `visual-note-generator` | [[23-Visual-Note-Generator-Skill-安裝]] | 可直接安裝；固定手繪筆記 Workflow、可替換 Style Profile、內建 Arry 預設風格與 16:9／2K 驗收 |
+| 22 | `diary-interview-assistant` | [[24-Diary-Interview-Assistant-Skill-安裝]] | 可直接安裝；間歇式日記訪談、寫作洞察與文章草稿提示 |
+| 23 | `gemini-free-api` | [[25-Gemini-Free-API-Skill-安裝]] | 可直接安裝；Gemini API Free Tier、`GEMINI_API_KEY` 安全儲存、收費邊界與後端整合 |
+| 24 | HyperFrames skill suite | [[26-HyperFrames-Skill-安裝]] | 可直接安裝；含共用 `video-tool-evaluation`，新影片與多步驟 composition 在實作前逐項評估 63 個工具 route；HTML/CSS/media/seekable animation 到 MP4，實際 render 需 Node.js 22+ 與 FFmpeg |
+| 25 | Video Spec Builder | [[27-Video-Spec-Builder-Skill-安裝]] | 可直接安裝；含共用 60-route 工具評估，追問影片需求、拆分鏡、產出 `TOOL_EVALUATION.md` 與可交給 HyperFrames 的 `video-spec.md` |
+| 26 | `netlify-deploy` | [[28-Netlify-Deploy-Skill-安裝]] | 可直接安裝；官方 Netlify MCP／CLI、Netlify 前端部署，以及與 Item 41 已驗證 Apps Script Web App 的交接邊界 |
+| 27 | `video-processing-automation` | [[29-Video-Processing-Automation-Skill-安裝]] | 可直接安裝；先以共用 `video-tool-evaluation` 評估 63 個 route，再把原始影片處理成上架包；正式轉錄採 Groq 優先、faster-whisper 備援，另含 Auto-Editor、FFmpeg Full 字幕／drawtext、BGM ducking、封面、metadata 與 ffprobe 驗收；不預設直式裁切 |
+| 28 | `video-creation-automation` | [[30-Video-Creation-Automation-Skill-安裝]] | 可直接安裝；沒有現成影片時先以共用 `video-tool-evaluation` 評估 63 個 route，再生成腳本、設計、素材、旁白與 HyperFrames composition；含固定 TTS route、ImageMagick 與 Pexels；不預設直式裁切，已有影片則轉用 `video-processing-automation` |
+| 29 | `youtube-transcript-collector` | [[31-YouTube-Transcript-Collector-Skill-安裝]] | 可直接安裝；頻道搜尋同時抓 `/videos` 與 `/streams` 並去重，先匯入 YouTube 影片總表，再判斷直播/中文字幕狀態，逐支抓取 `zh-TW` / `zh-Hant` 字幕 MD；web client 看不到字幕時可用 android player client fallback，並讓 `字幕 MD` 欄只放實際檔案連結 |
+| 30 | `voxcpm2-voice-cloner` | [[32-VoxCPM2-Voice-Cloner-Skill-安裝]] | 可直接安裝；授權聲音克隆、合成聲音設計、Apple Silicon MPS／CUDA／CPU、本機 runtime／模型快取路由與 consent gate |
+| 31 | `audio-to-md` | [[33-Audio-to-Markdown-Skill-安裝]] | 可直接安裝；Phase 1 正式轉錄採 Groq Whisper 優先，Groq 無法使用或素材要求 local-only 時改用 faster-whisper，將音訊／影片轉成 Markdown 逐字稿知識庫；Phase 2 由當前 Agent 依同一契約做逐段校稿、摘要與重點整理，需要的差異腳本記在 adapter |
+| 32 | Python teaching file tools runtime | [[34-Python-Tools-全域工具包安裝]] | 可直接安裝；每台電腦建立 `{{CODEX_HOME}}/python-tools`，透過 Item 16 中立 bridge 供 Codex／Claude／AntiGravity 與所有專案共用 Word／Excel／PPT／PDF／OCR／圖表／影音輔助 Python 套件和 wrapper；內含完整 wrapper 來源矩陣，額外功能由 Items 12／18／32／33／35／37 補齊；macOS/Homebrew 會安裝 Tesseract、Ghostscript、Poppler、ffmpeg，LibreOffice 可用 `INSTALL_OFFICE_TOOLS=1` 按需安裝 |
+| 33 | Taigi Teaching Agent | [[35-Taigi-Teaching-Agent-安裝]] | 可直接安裝；建立 `{{CODEX_HOME}}/python-tools/taigi-teaching-agent`、專用 Python 3.12 venv 與 `taigi-teaching-agent` wrapper，用於臺羅標音、臺語 TTS、教材檢核與範例教材生成 |
+| 34 | Voice Input Normalization | [[36-Voice-Input-Normalization]] | 可直接安裝；包含 `voice-input-normalization`，提供 Codex / Claude Code / AntiGravity-Gemini / OpenCode 的 dry-run、apply、remove、備份與 idempotent upsert；跨 Agent 全域設定規範歸 Item 16 `cross-device-sync` |
+| 35 | Voice Reply | [[37-Voice-Reply-Skill-安裝]] | 可直接安裝；三 Agent 共用 macOS 語音回覆 wrapper，優先 ElevenLabs，無法使用時自動切換 Edge-TTS，再用 Apple 神經語音；女聲最後退到 macOS `say`，男聲不退到 `say` |
+| 36 | Coach Skill | [[39-Coach-Skill-安裝]] | Arry 私人來源橋接；先同步私人 `{{SYNC_ROOT}}`，再一次驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`，不從 public repo 下載私人 corpus |
+| 37 | Engineering Methods Skill Suite | [[40-Engineering-Methods-Skill-Suite-安裝]] | 可直接安裝；27 個穩定工程／生產力 skills、跨 Agent adapters、完整上游 manifest 與只讀更新檢查；`grill-me` 是套件成員，`engineering-methods` 是統一路由 |
+| 38 | `clasp-setup` | [[41-Clasp-Apps-Script-Skill-安裝]] | 可直接安裝；clasp v3 CLI-first，支援 Apps Script 既有／新專案、原始碼同步、push 閘門、deployment 與 API 返回 Web App URL；MCP 僅為明確要求才評估的實驗路線 |
+| 39 | Cloudflare + D1 OAuth | [[46-Cloudflare-D1-OAuth-安裝]] | 互動式安裝 runbook；Wrangler 與 Cloudflare API MCP 取得 D1 讀寫權限，但驗收只列出 D1、只使用 GET；內含帳號衝突、keychain、六項選權、OAuth 逾時重試與三 Agent adapter |
+| 40 | `agent-weekly-review` | [[47-Agent-Weekly-Review-Skill-安裝]] | 可直接安裝；每週協作復盤，唯讀收集跨 repo git 紀錄、HANDOFF、踩坑筆記與 skills 預算，預設只在對話輸出週報，使用者同意才寫檔 |
+| 41 | Supabase CLI 部署基礎 | [[48-Supabase-CLI-部署基礎安裝]] | 可重跑安裝 runbook；含互動／非互動登入、PAT 安全處置、空清單判讀與上游對照，先 preview migration 再確認部署，不預設安裝 MCP 或建立雲端專案 |
+| 42 | `deid` | [[49-Deid-去識別化-Skill-安裝]] | 可直接安裝；先跑內嵌腳本寫入 skill，再執行 `install_deid.sh` 安裝 `~/.deid` 本機工具與桌面圖示；Agent 只用路徑呼叫、只讀乾淨版 |
+| 43 | `local-ai-short-film` | [[50-Local-AI-Short-Film-Skill-安裝]] | 可直接安裝 skill；先跑 `local_film_setup.py detect` 量 GPU／VRAM／RAM／硬碟，`install` 依硬體 clone 對應版本的上游 repo。Windows＋NVIDIA 達標時才在使用者確認後照上游 `AGENT_SETUP.md` 安裝約 150GB 的 runtime；硬體不夠時改裝 Colab 版並用 uv 裝 Google Colab CLI，使用者本人登入、確認 H3 授權地區風險、同意每次花費後，才用 `colab` 子指令在 Colab G4 上跑；外部依賴：Google AI 方案或 Colab 運算單元 |
+| 44 | `code-animation-video` | [[51-Code-Animation-Video-Skill-安裝]] | 可直接安裝；需要 Node.js 22 以上、FFmpeg、git。旁白解說片要 voice-reply（先問男聲女聲），AI 影片雲端 runner 要 media-asset-kit。給主題就自主做完：解說片子句對畫面、三色主題、子句截圖審查與響度量測；歌詞 MV 先量音檔、時間表只用原稿、先試片再全片；`check_render.py` 量測驗收。官方 HyperFrames skills 只放快取，所有指令加 `HYPERFRAMES_SKIP_SKILLS=1`，畫面預覽走不上傳的 `preview_frames.py` |
+| 45 | `ai-level-check` | [[52-AI-Level-Check-Skill-安裝]] | 可直接安裝；只用 Python 3 標準庫。掃描本機對話紀錄，人打的字與自動化分開，依真實證據定級 LV0–LV5、系統驗證與 16 型人物誌，產出單檔可攜 HTML 報告書 |
+| 46 | `media-asset-kit` | [[53-Media-Asset-Kit-Skill-安裝]] | 可直接安裝 skill；`media_kit.py install` 依元件安裝到 `MEDIA_KIT_HOME`，每個元件先檢查硬碟、下載可續傳並驗證；MiniMax 需要使用者自己的付費金鑰，送出前一定先估價；另附 AI 唱詞歌選路（Suno → 不營利 YuE2 → 營利 ACE-Step 1.5 XL，模型跑在 Item 50 的 NVIDIA 上游副本） |
+| 47 | `data-review-bridge` | [[54-Data-Review-Bridge-Skill-安裝]] | 可直接安裝 skill；`review_bridge_setup.py install` 把上游工作資料夾 clone 到本機（不能在雲端同步資料夾）、建 venv、修正上游 hook 並加上 Claude Code 與 Codex 共用的加強 hook（Codex 要在 `/hooks` 信任）、實測 8 種讀法、跑離線測試；本機有 NVIDIA 16GB 以上可自己起審核伺服器，否則用 uv 裝 Google Colab CLI，由使用者本人登入、同意每次花費與資料去向後才在 Colab G4 上審核；外部依賴：ffmpeg、Colab 運算單元（用 Colab 時） |
+| 48 | `report-page` | [[55-Report-Page-Skill-安裝]] | 可直接安裝；只用 Python 3 標準庫。單檔 HTML 範本、`check_report.py` 規格檢查、`serve_report.py` 本機寫回存檔（只綁 127.0.0.1、覆蓋前備份） |
+| 49 | `personal-wiki` | [[56-Personal-Wiki-Skill-安裝]] | 可直接安裝；只用 Python 3 標準庫。推薦放在 Obsidian vault；`build_preview.py` 產生本機預覽與只含公開條目的版本 |
+| 50 | `stoic-review` | [[57-Stoic-Review-Skill-安裝]] | 可直接安裝；純對話，不需要外部套件；來源為公版原典與自行翻譯 |
+| 51 | `weekly-update-check` | [[58-Weekly-Update-Check-Skill-安裝]] | 可直接安裝；macOS＋Homebrew。`--init-config` 建立設定檔，先 `--dry-run` 再 `--apply`；排程可用 Claude／Codex 排程任務或 launchd 範本 |
+| 52 | `social-cards` | [[14-Social-Cards-Skill-安裝]] | 可直接安裝；把文章、筆記或網址轉成品牌風格的社群圖卡（CC BY-NC-SA 衍生，非商業） |
+| 53 | `speak-human-tw` | [[42-Speak-Human-TW-Skill-安裝]] | 可直接安裝；內嵌 MIT 上游，繁體中文去 AI 味審稿與改寫 |
+| 54 | `visual-prompt-kit` | [[43-Visual-Prompt-Kit-Skill-安裝]] | 可直接安裝；文章轉生圖設計提案，風格庫由使用者自備 |
+| 55 | `personal-style-loop` | [[44-Personal-Style-Loop-Skill-安裝]] | 可直接安裝；用校準題與保留題訓練個人寫作風格，作品留在各專案本地，安裝時是空的 |
+| 56 | `agent-dev-coach` | [[45-Agent-Dev-Coach-Skill-安裝]] | 可直接安裝；agent 開發五關教練（拷問、規格、切票、TDD、審查） |
+| 57 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
+| 58 | `soil-motion-deck` | [[59-SOIL-Motion-Deck-Skill-安裝]] | 可直接安裝技能包；完整製作需先安裝 Items 21／26／37／51（SOIL 簡報、HyperFrames／工具評估、voice-reply、code-animation-video）；Node.js 22 以上、FFmpeg、Python 3.10 以上；npm 於新簡報資料夾安裝 PptxGenJS；Windows 用 PowerPoint，macOS／Linux 用 LibreOffice＋Poppler 預覽 |
+| 59 | `rap-battle` | [[60-Rap-Battle-Skill-安裝]] | 可直接安裝技能包；完整製作需先安裝 Items 09／50／53（聲音路由、上游副本與 Colab 關卡、唱詞歌），以及本機 runtime 或 Colab 單元 |
+
+## 共用前置條件
+
+- 三 Agent 中至少一個目前可用，且可以開啟本機工作資料夾；Item 16 會預先建好三者入口。
+- macOS / Linux / WSL 皆可參考；Windows 原生路徑需要自行改寫。
+- 已安裝 Git。
+- 需要 GitHub 時，安裝 GitHub CLI `gh` 並登入。
+- 需要 Firebase 時，準備 Firebase / Google 帳號與一個 Firebase project。
+- 需要 Firecrawl 時，準備 Firecrawl API key。
+- 需要 Cloudflare + D1 時，準備本人可登入的 Cloudflare 帳號；D1 不需另外註冊，詳見 [[46-Cloudflare-D1-OAuth-安裝]]。
+- 需要 Supabase 時，準備本人可登入的 Supabase Dashboard 帳號；登入提供者以 Dashboard 當下可見選項為準，詳見 [[48-Supabase-CLI-部署基礎安裝]]。
+- 需要 Claude 使用 Google Drive／Gmail／Calendar 時，Item 02 的 Google Workspace MCP 是必要安裝；要先準備 `uv`、Python 3.12、Google Cloud OAuth Desktop client，並只啟用三個對應 API。
+- Codex、Claude、AntiGravity 的 Google Drive／Gmail／Calendar 一律走 Item 02 的同一個本機 MCP；Codex 已啟用的 Google 官方 plugins 改為停用，避免同義工具並存；AntiGravity 以 `serverUrl` 連同一個 loopback endpoint。
+
+## 共同安全規則
+
+- 不把 `.env`、API key、token、密碼、Admin 憑證、個資或敏感資料寫入 repo 或 Obsidian 筆記。
+- 需要 API key 的 MCP 只能記錄遮蔽範例，例如 `fc-***`。
+- Google Workspace OAuth client secret 與 OAuth token 只放在 `{{CODEX_HOME}}/secrets`；公開 LazyPack 只包含 installer 與 placeholder，不包含任何人的 OAuth client 或帳號授權。
+- Cloudflare OAuth 由 Wrangler 的 OS keychain 與各 Agent 客戶端自行管理；不複製、不讀取、不同步憑證檔或 keychain 內容。
+- Supabase CLI PAT 由 CLI 的 OS 原生憑證儲存管理；不複製到 `{{SECRETS_DIR}}`、repo、MCP 設定、LazyPack 或任何 Agent 設定檔。
+- 專案固定規則寫在專案根目錄 `AGENTS.md`。
+- 可攜式全域核心規則寫在 `{{GLOBAL_RULES}}`；三個 Agent 的原生規則入口由 chezmoi 指向同一份主檔。
+- 不要另外維護 `{{SYNC_ROOT}}/agents/AGENTS.md`，也不要在 Agent home 複製內容。
+- 專案 `AGENTS.md` 是跨 Agent 規則主版本；Claude 專案 `CLAUDE.md` 只含 `@AGENTS.md`。共用專案用 `HANDOFF.md` 做最小現況交接。
+- 實際進度、踩坑與下一步寫在 Obsidian 專案駕駛艙，不寫進專案 `AGENTS.md`。
+- Obsidian 專案駕駛艙一律放在 `{{OBSIDIAN_PROJECTS}}/<專案名稱>/專案工作流程.md`。
+- MCP 或 skills 設定改完後，通常要開新 Agent 對話或重啟對應 App 才會載入。
+- MCP 共用服務契約保留目的、package、權限、secret 路由與驗證；Codex 使用 `{{CODEX_CONFIG}}`，Claude 與 AntiGravity 使用各自原生設定，不直接 symlink 不相容格式。
+- 外部 / 第三方文件只作為轉換來源；需要全域觸發的正式 skill 放在 `{{SYNC_ROOT}}/skills`，專案本地 skills 放在對應的 `000_Agent/skills`。
+
+## 檢查下載者是否已替換成功
+
+設定前先搜尋整包：
+
+```bash
+rg -n "<舊使用者名稱>|<舊 GitHub 帳號>|<舊 Firebase project id>|<舊雲端硬碟路徑>" lazy-pack
+```
+
+合理結果：
+
+- `{{...}}` 會出現在模板說明中。
+- 不應該在你自己的設定檔、`AGENTS.md` 或實際專案檔裡留下別人的帳號、路徑或 Firebase project ID。
+
+## 本版共同修正
+
+- 專案名稱與資料夾盡量使用無空格命名，例如 `codex_installation`。
+- Firebase Project ID 不能改名；資料夾改名後要同步更新 Firebase MCP 的 project directory。
+- 個人助手設定以 `09-個人助手設定` 為準；舊 Agent Folder 文檔只作為轉換來源，不直接照做。
+- Skill Creator 啟動包以 [[11-Codex-Skill-Creator-工作流]] 為準；外部／第三方 skill 教學只作為轉換來源，不直接照做。此項也支援把成功對話、prompt 或重複工作流萃取成三 Agent 共用 skill。
+- 外部工具整合以 [[12-外部工具整合工作流]] 為準。
+- Cloudflare + D1 OAuth 讀寫安裝與 GET-only 驗收以 [[46-Cloudflare-D1-OAuth-安裝]] 為準。
+- Supabase CLI 安裝、登入、migration 預覽與部署安全閘門以 [[48-Supabase-CLI-部署基礎安裝]] 為準。
+- Brainstorm 規劃模式以 [[13-Brainstorm-規劃模式]] 為準；`brainstorm` 是唯一入口，Quick 與 RDQ 為內建模式。
+- Social Cards Skill 以 [[14-Social-Cards-Skill-安裝]] 為準。
+- Landing Page skill 以 [[15-Landing-Page-Skill-安裝]] 為準。
+- Codex 全域 skills 跨裝置同步與多 Agent 相容性健檢以 [[16-Codex-全域-Skills-跨裝置同步]] 為準。
+- RightProblem Coach skill 以 [[17-RightProblem-Coach-Skill-安裝]] 為準。
+- Document to Markdown skill 以 [[18-Document-to-Markdown-Skill-安裝]] 為準。
+- SOIL HTML Deck skill 以 [[19-SOIL-HTML-Deck-Skill-安裝]] 為準。
+- SOIL Image Deck skill 以 [[20-SOIL-Image-Deck-Skill-安裝]] 為準。
+- SOIL General Deck skill 以 [[21-SOIL-General-Deck-Skill-安裝]] 為準。
+- YAML Image Deck skill 以 [[38-YAML-Image-Deck-Skill-安裝]] 為準；它是通用 YAML 圖片式簡報，不取代 SOIL 三組 skills。
+- Coach Skill 私人教練安裝群組以 [[39-Coach-Skill-安裝]] 為準；公開文件只提供安裝與驗證橋接，四個私人 Skill 本體必須由 Arry 的私人 `{{SYNC_ROOT}}` 同步。
+- Image Generator skill 以 [[22-Image-Generator-Skill-安裝]] 為準。
+- 2026-05-24 起，公開可散布的有序號懶人包文件本身內嵌對應全域 skill 的完整安裝內容；Item 39 是私人來源例外，必須先取得 Arry 自己的私人雲端 `{{SYNC_ROOT}}`，public repo 不提供四套私人 corpus。
+- Diary Interview Assistant Skill 以 [[24-Diary-Interview-Assistant-Skill-安裝]] 為準。
+- Gemini Free API Skill 以 [[25-Gemini-Free-API-Skill-安裝]] 為準。
+- HyperFrames Skill suite 以 [[26-HyperFrames-Skill-安裝]] 為準。
+- Video Spec Builder Skill 以 [[27-Video-Spec-Builder-Skill-安裝]] 為準。
+- Netlify Deploy Skill 以 [[28-Netlify-Deploy-Skill-安裝]] 為準。
+- Clasp + Apps Script Skill 以 [[41-Clasp-Apps-Script-Skill-安裝]] 為準；Item 28 只接收已驗證 Web App URL 與 HTTP contract。
+- Video Processing Automation Skill 以 [[29-Video-Processing-Automation-Skill-安裝]] 為準。
+- Video Creation Automation Skill 以 [[30-Video-Creation-Automation-Skill-安裝]] 為準。
+- YouTube Transcript Collector Skill 以 [[31-YouTube-Transcript-Collector-Skill-安裝]] 為準。
+- VoxCPM2 Voice Cloner Skill 以 [[32-VoxCPM2-Voice-Cloner-Skill-安裝]] 為準；runtime／模型快取放本機 Codex runtime，reusable voice profile 放全域助手資產，生成音檔放當次專案資料夾並排除 Git。

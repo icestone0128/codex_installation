@@ -15,9 +15,9 @@
 
 來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，五項都已納入：`local-ai-short-film` 0.11.0（自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab）；11-11 再納入 `rap-battle` 0.1.0（Item 60）、`local-ai-short-film` 0.12.0、`media-asset-kit` 0.4.2。`rap-battle` 經全新 Agent 驗收十三輪，第十三輪複驗剩 1 個中級，是正式版本來就有的 `colab start`／`smoke` 中斷問題，Arry 決定納入、另修。
 
-1. **`colab start`／`smoke` 被中斷後重跑會再起一份安裝**（正式版就有）：上游 `colab_h3.py` 的 `cmd_full_setup` 只要機器在、`h3_state.json` 沒有 `"full": true` 就再 `nohup bash install_full.sh`，`smoke` 也每次都重跑；兩份會同時下載、建環境、互砍 ComfyUI。修法：`start`／`smoke` 前先讀雲端 `/content/install_full.log`、`/content/smoke.log`，還沒完成就改成只等；文件寫明中斷後先 `colab status`，不要直接重跑。
+1. **`colab start`／`smoke` 被中斷後重跑會再起一份安裝**（正式版就有）：上游 `colab_h3.py` 的 `cmd_full_setup` 只要機器在、`h3_state.json` 沒有 `"full": true` 就再 `nohup bash install_full.sh`，`smoke` 也每次都重跑；兩份會同時下載、建環境、互砍 ComfyUI。修法：`start`／`smoke` 前先讀雲端 `/content/install_full.log`、`/content/smoke.log`，還沒完成就改成只等；文件寫明中斷後先 `colab status`，不要直接重跑。11-11 試修一輪：第一次驗收 0 高 4 中，修一次後複驗 0 高 3 中（smoke 等完後原本的子指令沒跑、安裝失敗時重跑 start 只會沿用壞環境、`batch` 中斷拿不回成果），依規則還原；草稿與待修清單在 `100_Todo/drafts/rap-battle-followups-20261111/`，建議分兩批重做。
 2. **實跑驗證**（等每月免費單元）：用 Colab 跑一小段對決，確認解壓後的檔案時間、上傳上限、閒置收回、`caffeinate` 防睡眠、`colab pull` 與中斷紀錄；Windows 本機的 Ming 與 ComfyUI 0.41。
-3. **驗收留下的低級**（選做）：
+3. **驗收留下的低級**（選做；11-11 草稿已改好大部分文件類項目，見 `100_Todo/drafts/rap-battle-followups-20261111/`）：
    - 換歌後的重拍範圍太廣：只換一位的歌時，只需要重拍那位的演唱鏡和錨在那位時間點的 DJ 鏡；`out/h3/timeline.json` 沒有 `voice`、`at` 欄位，要對照 `battle.json` 的 shots。
    - 被收回時可先移走的清單漏了 `out/h3/<鏡號>/clip_savevideo.mp4`；`colab-cloud.md`〈開著的機器〉「重新 `start` 就好」要補「饒舌對決照 `rap-battle` 第 4 點」。
    - `colab pull` 不看中斷紀錄的開始時間，可能再等滿 2 小時不問；停止訊息裡的 `colab pull …`、`colab stop` 簡寫和 Google 官方 CLI 同名，要印完整的 `local_film_setup.py colab …`。
