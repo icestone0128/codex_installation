@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-12 第三次更新：Item 50（`local-ai-short-film` 0.14.3）`hybrid` 開跑前先查同名機器，查到開著的那台就不列進關機指令（上游不會用也不會關它）；用 `--home` 執行 `colab` 時，印出的下一步指令也帶上 `--home`；session 名稱被擋時，提醒同名的舊機器照樣扣單元。
+
 2026-11-12 第二次更新：Item 50（`local-ai-short-film` 0.14.2）用 `--name` 開的機器，提示裡的 `pull`、`batch-pull`、`start`、`forget` 也帶上同一個 `--name`；會開機的指令只接受簡單的 session 名稱，`--name` 只能寫一次；`forget` 提示寫出片資料夾與檔案；`hybrid` 照 `COLAB_NAME` 列出每台的關機指令，並提醒開機安裝失敗時不會自動關機。
 
 2026-11-12 更新：Item 50（`local-ai-short-film` 0.14.1）修正雲端狀態檢查的讀取時間差、film 中途停下與 `batch-pull` 遇 `--stop-after` 的提示，並把重傳的說明寫精確；用 `--name` 開的機器，腳本印出的 `stop`、`forget`、`status` 指令都會帶上同一個 `--name`。
