@@ -24,7 +24,7 @@
 2. **實跑驗證**（等每月免費單元）：用 Colab 跑一小段對決，確認解壓後的檔案時間、上傳上限、閒置收回、`caffeinate` 防睡眠、`colab pull` 與中斷紀錄、開跑前的雲端檢查（`pgrep` 加完成標記）、`batch-pull`；Windows 本機的 Ming 與 ComfyUI 0.41。
 3. **驗收留下的低級**：11-11 低風險那批已納入（換歌重拍範圍、`clip_savevideo.mp4`、`colab-cloud.md` 指向 `rap-battle` 第 4 點、`colab pull` 扣時間與 `--wait`、指令全名、README、Item 60 相依、署名、聲音路由克隆條件、審片約 15 分鐘）。還剩：
    - `local-ai-short-film` 主版本裡的 `.pytest_cache` 資料夾：11-11 Arry 確認後已移到垃圾桶。
-   - LazyPack 去識別化：另一個工作階段 11-12 已推送 `3ff409c`（LazyPack 公開文字拿掉使用者名字），範圍與後續以那個工作階段的回報為準。
+   - LazyPack 去識別化：11-12 完成（commit 3ff409c），`Arry` 從 167 處降到 33 處，只剩 Item 09 範例名稱；做法見 T2 筆記 `20261112-003000-公開內容去識別化用私有覆寫加中性預設.md`。
 
 ## kie_suno.py 低度後續（11-06）
 
@@ -76,5 +76,7 @@
 - [ ] Ming／BreezyVoice runner 只用假指令測過；有 GPU 電腦或 Colab 時實測 `engines.json` 的 `command` 與 `narration_refs`。
 
 ## 其他選做
+
+- `sync-lazypack-embeds.py` 在 git worktree 裡會把 `codex_symlink` 與 `antigravity_installation` 的預設路徑算錯（`REPO.parents[1]`、`REPO.parent`），要手動帶 `--sync-root` 與 `ANTIGRAVITY_REPO`；選做修正：改用 `git rev-parse --git-common-dir` 找主 repo（11-12）。
 
 其餘沒有立即待辦。`local-ai-short-film` 的遠景小臉精修（上游 `tools/face_refine.py`）Arry 決定這台不下載模型，等真的要用時再評估（2026-10-25）。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
