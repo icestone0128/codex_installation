@@ -174,6 +174,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" s
 - 之後由每週上游追蹤接著比對；2026-10-31 四版都比對到 2026-10-29 的最新 commit（Colab 版 `63e7d97`），變更檔相同，只差 `README.md`。本次整合的是本機＋雲端的鏡頭分配與 `film` 上傳行為，饒舌對決、Ming-3.0-TTS 與唱詞歌工具還沒納入。
 - 2026-11-10：饒舌對決另成 [[60-Rap-Battle-Skill-安裝]]（`rap-battle`）；本 Item 的 `colab film` 加上對決資料夾的關卡，並新增 `colab pull`、`colab forget`。
 - 2026-11-11：`colab pull` 扣掉已經跑過的時間並可加 `--wait`；`start`、`full-setup`、`smoke`、`batch`、`film` 開跑前先查雲端，被中斷的安裝或 smoke 還在跑就等它跑完、完整安裝有 `FAILED` 時停下；`batch` 加中斷紀錄與 `colab batch-pull`。同日再補：上游 `start` 結束後腳本再查一次（完整安裝與只裝 H3 分開說明）、`batch` 監看雲端並在 `batch-pull` 先拿回拍好的鏡、film 中途停了時 `pull` 拿回做好的部分。之後再補：film 上傳後沒開跑或跑到一半死掉、完整安裝的程式死掉、或機器不在時，背景監看會結束上游的空等；`batch --stop-after` 先檢查同一台機器上還沒拿回的片，`batch-pull` 拿回正常跑完的整批後照 `--stop-after` 關機。
+- 2026-11-12：雲端狀態檢查每份紀錄只讀一次、film 中途停下與 `batch-pull` 遇 `--stop-after` 的提示補完整，對 `--name` 開的機器，印出的 `stop`、`forget`、`status` 指令帶上同一個 `--name`（`pull`、`batch-pull`、`start` 的提示還沒全部補上）。
 - 所以本 Item 用一個 skill 涵蓋四版，由硬體判斷決定 clone 哪一個；Colab 的操作也能用在本機版的副本上。
 
 ### 採用與改寫
@@ -901,8 +902,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.14.0"
-  last-updated: "2026-11-11"
+  version: "0.14.1"
+  last-updated: "2026-11-12"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -1068,10 +1069,10 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 - `batch` 讀的是上游 `tools/h3_shot.py` 的分鏡 JSON，首幀、配音、參考圖會自動一起打包上傳，成品下載回各 spec 旁邊。路徑以副本根為準（例如 `pipeline/<片名>/out/h3/S01/spec.json`）。上游要開機後才讀 spec，所以腳本開機前先擋下這些情況，都不花單元：spec 或裡面的素材找不到；同一鏡用多人 `voice_refs`（上游 `batch` 不打包，開機後才會失敗，這種鏡只能本機拍）；seed 和上次拍好的一樣（看同資料夾的 `meta.json`，沿用舊 spec 會拍出同一支，要改 `spec.json` 的 `seed`，改 `film.json` 的 `seeds` 對舊 spec 沒有作用）；一次超過 10 鏡（上游實測約 96 MB 一次上傳會失敗，要分批，機器留著，最後一批才加 `--stop-after`）。加 `--stop-after` 會在下載完自動關機。
 - 全雲端時 `film` 會上傳片子資料夾，在雲端跑指定的 `make_film.py` 階段，再把 `out/` 同步回本機。片資料夾路徑只能有文字、數字與 `_`、`-`、`.`、`/`：上游的雲端指令沒有加引號，含空白、括號、`&` 時腳本會先停下。每個人工關卡之間都會下載一次給人看；已經做好的檔會被跳過，被收回或重開的機器從斷點接著做。本機設的 `ONLY`、`ALLOW_REVIEW`、`UPSCALE` 會自動帶上去，其他設定用 `--env KEY=VALUE`；變數名稱含 `KEY`、`TOKEN`、`SECRET`、`PASSWORD`、`PASSWD`、`CREDENTIAL`、`AUTH`、`BEARER`、`COOKIE` 的 `--env` 一律停下，不送到雲端。
 - 上傳不是每次都整包：上游 2026-10-29 起先問雲端機器已經有哪些檔，`out/` 底下檔名相同、大小也相同的檔就不再傳（上游實測整包 380 MB 時 Colab 上傳會斷）。`out/` 以外的設定、程式、音檔每次都重傳，因為改過但大小沒變的設定檔只比大小會漏掉。上游的 `film` 就算雲端階段失敗也回成功，原因只留在雲端的 log；經 `local_film_setup.py` 時，腳本會把 log 存成片資料夾的 `out/film.log`，失敗或有鏡頭沒拍出來就回非 0 並印出原因。抓不到這份 log 時也回非 0，要人工看過 `out/` 才往下走。上游看到錯誤訊息就不等了、或下載失敗、`out/` 沒帶回來時，腳本會接著每分鐘看一次雲端（最多 2 小時，機器開著照常扣單元），跑完後自己把 `out/` 打包下載回來。上游等滿 2 小時才放棄時，腳本只再看一次：一段跑滿 2 小時多半是卡住了，由使用者決定繼續等（`colab pull <片資料夾> --wait <分鐘>`）還是放棄。雲端根本沒開跑（解壓或啟動失敗）時回非 0；腳本在上傳完成約 10 分鐘後就會發現，結束上游的空等（見下面的背景監看），不必等滿 2 小時。畫面寫 `out/ 沒有同步回本機` 時不要重跑 `film`：上傳只略過大小相同的檔，本機的舊檔會蓋掉雲端剛做好的新檔，付過費的重拍就沒了。照畫面馬上執行 `colab pull <片資料夾>`，它只等雲端跑完再下載，不上傳、不開機，所以不另外問花費；等待時間從這一段開始上傳算起，合計約 2 小時，已經超過就只看一次；機器閒置約 20 分鐘會被收回，收回後沒拿回來的就沒了。`film` 中途被打斷（關掉視窗、Ctrl+C、Agent 的背景工作停了）時，腳本會在工具資料夾的 `film-pending/` 留下紀錄，下一次對同一個片資料夾跑 `film`、對同一台機器 `colab stop` 都會先擋下，要先 `colab pull`。`film` 開始前也會先確認雲端沒有另一段還在跑。跑 `film`、`pull`、`start`、`smoke`、`batch`、`batch-pull`、`keepalive` 時本機不能睡，因為是靠它持續查詢雲端讓機器不被當成閒置：macOS 上腳本會自動用 `caffeinate` 擋閒置睡眠，但闔上筆電仍會睡；Windows 請使用者自己在系統設定把睡眠關掉。上傳是把本機檔案解壓蓋在雲端資料夾上，不會刪掉雲端那份：機器還開著時，只在本機刪掉 `out/` 的檔，雲端照樣看到舊檔、跳過不做，同步回來時舊檔又回到本機。要重做某個 `out/` 檔，得讓雲端那份也消失。機器還開著時用 `colab forget <片資料夾> <out/ 底下的檔案樣式…>`：刪掉雲端的檔，把本機的檔移到工具資料夾的 `forgotten/`，不用重開機，接著跑 `film` 就會重做。機器已經關了或要整個重來時，順序是：確認上一段 `film` 已把 `out/` 同步回本機（沒同步回來的東西關機就沒了）→ 把本機要重做的檔移到垃圾桶 → `colab stop` → `start` → 再跑 `film`。機器重開會清空，`film` 會整包上傳本機現況；重開要再付一次安裝的單元，先告訴使用者。
-- 同一台機器上有別支片的 `out/` 還沒拿回本機時，`film` 也會擋下：雲端只有一份 film.log，開另一支片之後再拿回前一支，會讀到這一支的紀錄。`film` 之後的接續等待和 `pull` 一樣，從上傳算起合計約 2 小時。`forget` 遇到雲端還有 film 在跑時，雲端和本機的檔都不動。判斷 film 在跑，要 film.log 沒有結束標記、而且跑它的程式還在；程式不在了卻沒有結束標記（多半是機器重啟或記憶體不夠），`pull` 會把已經做好的部分拿回來，停下說明這一段中途停了。停下當時正在拍的鏡可能留下寫到一半的 `clip.mp4`，上游重跑會當成已經拍好，所以先看 `out/film.log` 最後在做哪幾鏡，用 `forget` 清掉那幾鏡的 `clip.mp4` 再重跑。`film` 上傳後，腳本也在背景每 5 分鐘看一次雲端：上傳完成 10 分鐘還沒開跑（上游重傳期間不算）、跑到一半死掉、或機器不在，就結束上游最多 2 小時的空等，交給 `pull` 的同一套處理。
+- 同一台機器上有別支片的 `out/` 還沒拿回本機時，`film` 也會擋下：雲端只有一份 film.log，開另一支片之後再拿回前一支，會讀到這一支的紀錄。`film` 之後的接續等待和 `pull` 一樣，從上傳算起合計約 2 小時。`forget` 遇到雲端還有 film 在跑時，雲端和本機的檔都不動。判斷 film 在跑，要 film.log 沒有結束標記、而且跑它的程式還在；程式不在了卻沒有結束標記（多半是機器重啟或記憶體不夠），`pull` 會把已經做好的部分拿回來，停下說明這一段中途停了。停下當時正在拍的鏡可能留下寫到一半的 `clip.mp4`，上游重跑會當成已經拍好，所以先看 `out/film.log` 最後在做哪幾鏡，趁機器還開著用 `forget` 清掉那幾鏡的 `clip.mp4` 再重跑；不重跑就 `stop`，機器開著照常扣單元。`film` 上傳後，腳本也在背景每 5 分鐘看一次雲端：上傳完成 10 分鐘還沒開跑（上游印出 `[colab] 上傳失敗（第 N 次），重試` 之後的重傳期間不算；不印字樣的自動重試看不到）、跑到一半死掉、或機器不在，就結束上游最多 2 小時的空等，交給 `pull` 的同一套處理。
 - 中斷後重跑 `start`、`full-setup`、`smoke`、`batch`、`film`：上游重跑時不看雲端是否還在跑上一次的安裝或 smoke，會再起一份，完整安裝還會把所有 ComfyUI 關掉。經 `local_film_setup.py colab` 時，開跑前先查一次雲端。安裝還在跑就等它跑完（最多 60 分鐘，機器開著照常扣單元）再接著做。smoke 還在跑時，`smoke` 等它跑完直接用那次的結果：全部 OK 就下載到 `setup/smoke_out_colab/`、不重跑；`batch`、`film` 也等它跑完，全部 OK 才接著跑，不然停下並說明沒有執行。雲端有 batch 或 film 在跑時，其他子指令不會開始（`film` 照前面的規則）。連不上雲端時一律停下；機器不在時 `smoke` 也停下，因為上游會對不在的機器空等 2 小時。完整安裝中途停了（紀錄裡沒有 `FULL_DONE`）時，`smoke`、`film` 停下，`start` 交給上游整套重裝。
 - 完整安裝有步驟印 `FAILED` 時，上游的 `start` 通常看到第一個就停（安裝剛好在同一輪查詢內結束時會照常回成功），安裝腳本卻在背景照樣跑完，最後把機器標成裝好；之後重跑 `start` 只會沿用這個環境，不會補裝。經 `local_film_setup.py` 跑 `start` 時，上游結束後腳本會再查一次：安裝還在背景跑，就說明直接重跑同一個指令（腳本會先等它跑完，不會重裝）；已經裝完而有失敗，就列出失敗的步驟並回非 0。之後的子指令遇到這種機器也會停下，由使用者決定：`stop` 再 `start`（新機器整套重裝，再付一次開機與安裝的單元，先報價），或確認失敗的部分這次用不到（例如用 Suno 時的 YuE2）時，同一行加 `--accept-setup-failures`。腳本會印出接受的清單並在那台機器記下，之後不再為這些失敗停下。只裝 H3（`--h3-only`）時，上游的安裝程式遇到失敗就整個結束，重跑會再付一次安裝費、還可能跳過失敗的那一步；可靠的做法是 `stop` 再 `start --h3-only`。完整安裝時，腳本也在背景每 5 分鐘看一次：安裝程式死了（紀錄沒有 `FULL_DONE`）或機器不在，就結束上游最多 2 小時的空等，並說明重跑會整套重裝（約 1.5 單元），要先報價；重跑 `start` 時，等先前那份安裝的過程中它死了，也會停下重新報價。
-- `batch` 上傳後，腳本在工具資料夾的 `batch-pending/` 留紀錄，直到成果放回各 spec 旁邊。中途斷掉（關掉視窗、Ctrl+C、Agent 的背景工作停了、下載失敗）時**不要重跑 `batch`**：上游會用新的批次名稱整批重拍，雲端還在跑時兩批搶同一組 ComfyUI。改跑 `colab batch-pull`，它只等和下載，不上傳也不開機，所以不另外問花費：等雲端那批跑完（從上傳算起合計約 2 小時，已經超過就只看一次，使用者要繼續等就加 `--wait <分鐘>`），把拍好的鏡放回各 spec 旁邊，列出沒拍出來的鏡；除了下面 `--stop-after` 的情況，它不會關機。紀錄還在時，下一次 `batch` 和同一台的 `stop` 都會擋下。機器被收回時，上游會每 15 秒重查、永遠不停；腳本看到機器不在的字樣，或連續約 5 分鐘查不到進度時自己確認機器不在，就結束上游並回報成果沒了。上游等這批跑完也沒有時間上限，所以腳本每 5 分鐘自己看一次雲端：上傳完成後 10 分鐘雲端都沒有解開這一批（解壓或開跑失敗）、批次程式停了、或從上傳算起超過 2 小時還沒寫下完成，就結束上游並說明。後兩種要馬上跑 `batch-pull`（機器閒置約 20 分鐘會被收回）：批次程式停了，它拿回已經拍好的鏡；雲端還在跑，它等到時間到，也會先把已經拍好的鏡拿回來、紀錄留著。它只拿上游已經記錄完成的鏡，不會拿到寫到一半的片段。`batch-pull` 找不到那一批時，會看雲端機器的開機時間與 `/content/jobs` 在不在，多半分得出是上傳完成前就停了，還是機器已經換過一台（那樣成果就沒了）。上游重傳上傳檔的期間，不會被當成「沒解開」。加 `--stop-after` 時，同一台機器上還有片沒拿回就先擋下；中途斷掉後由 `batch-pull` 拿回時，只有雲端那批正常跑完才照 `--stop-after` 關機（沒跑完的先不關，方便用同一台重拍；同一台還有片沒拿回時也不關，並說明）。
+- `batch` 上傳後，腳本在工具資料夾的 `batch-pending/` 留紀錄，直到成果放回各 spec 旁邊。中途斷掉（關掉視窗、Ctrl+C、Agent 的背景工作停了、下載失敗）時**不要重跑 `batch`**：上游會用新的批次名稱整批重拍，雲端還在跑時兩批搶同一組 ComfyUI。改跑 `colab batch-pull`，它只等和下載，不上傳也不開機，所以不另外問花費：等雲端那批跑完（從上傳算起合計約 2 小時，已經超過就只看一次，使用者要繼續等就加 `--wait <分鐘>`），把拍好的鏡放回各 spec 旁邊，列出沒拍出來的鏡；除了下面 `--stop-after` 的情況，它不會關機。紀錄還在時，下一次 `batch` 和同一台的 `stop` 都會擋下。機器被收回時，上游會每 15 秒重查、永遠不停；腳本看到機器不在的字樣，或連續約 5 分鐘查不到進度時自己確認機器不在，就結束上游並回報成果沒了。上游等這批跑完也沒有時間上限，所以腳本每 5 分鐘自己看一次雲端：上傳完成後 10 分鐘雲端都沒有解開這一批（解壓或開跑失敗）、批次程式停了、或從上傳算起超過 2 小時還沒寫下完成，就結束上游並說明。後兩種要馬上跑 `batch-pull`（機器閒置約 20 分鐘會被收回）：批次程式停了，它拿回已經拍好的鏡；雲端還在跑，它等到時間到，也會先把已經拍好的鏡拿回來、紀錄留著。它只拿上游已經記錄完成的鏡，不會拿到寫到一半的片段。`batch-pull` 找不到那一批時，會看雲端機器的開機時間與 `/content/jobs` 在不在，多半分得出是上傳完成前就停了，還是機器已經換過一台（那樣成果就沒了）。上游印出重試字樣、重傳上傳檔的期間，不會被當成「沒解開」（不印字樣的自動重試看不到）。加 `--stop-after` 時，同一台機器上還有片沒拿回就先擋下；中途斷掉後由 `batch-pull` 拿回時，只有雲端那批正常跑完才照 `--stop-after` 關機（沒跑完的先不關，方便用同一台重拍；同一台還有片沒拿回時也不關，並說明）。
 - 上游的 `film` 會把本機環境裡的 `OPENAI_API_KEY` 自動帶到雲端機器（給它新加的饒舌對決範本畫圖用）。經 `local_film_setup.py colab` 呼叫上游時，這個變數會先被拿掉，`--env` 也擋下名稱像金鑰的變數（見上一條；只看名稱，值本身不檢查，所以不要把金鑰換個名字帶上去）。不經這支腳本、自己直接跑上游 `colab_h3.py` 就沒有這兩道防護，所以一律走 `local_film_setup.py`。片子資料夾裡有 `battle.json` 時，上游會改跑饒舌對決的 `make_battle.py`，流程見全域 skill `rap-battle`；`film` 要明列 stage，`image_backend` 是 `img25` 時畫圖階段會停下，因為金鑰不帶上去。
 - 台詞照上游方法時，參考音（`voices`）與 H3 自念都在雲端完成，不經本 skill 的腳本。雲端機器雖然裝了 Ming，上游沒有讓一般短片在雲端呼叫它的指令，所以念錯的句子照上游退到 BreezyVoice：在那一句加 `fixed`，`film … voices --yes` 只念 `fixed` 的句子，再重拍那一鏡（雲端那份 `clip.mp4` 要先清掉，見上一條的重做順序）。BreezyVoice 也不行時，才停下問使用者要不要整支片改走 `voice-reply`。
 - 使用者同意整支片改走 `voice-reply` 時，先刪掉已用 `h3_ref` 拍好的有台詞鏡頭（雲端那份也要清），在本機先跑 `film_voice_reply.py make` 與 `check`，音檔會跟著片子資料夾上傳。`film` 會擋沒給 stage 或含 `voices` 的呼叫（`voices` 會改用 BreezyVoice 重念），`h3`、`amb`、`edl`、`music`、`cut`、`review` 要有通過且之後沒改過的 `check` 才放行。做法見 [production-flow.md](production-flow.md)〈工具無法使用時：voice-reply 固定音軌〉。
@@ -3776,8 +3777,13 @@ def read_pending(path: Path) -> dict:
     return info if isinstance(info, dict) else {}
 
 
+def colab_command(session: str, rest: str) -> str:
+    """How to type a colab subcommand for this machine: one started with --name needs it on every later call."""
+    return "local_film_setup.py colab " + (f"--name {session} " if session != "h3" else "") + rest
+
+
 def pull_command(session: str, rel: str) -> str:
-    return "local_film_setup.py colab " + (f"--name {session} " if session != "h3" else "") + f"pull {rel}"
+    return colab_command(session, f"pull {rel}")
 
 
 def film_pending_error(home: Path, repo: Path, fd: Path, session: str | None = None) -> str | None:
@@ -3800,9 +3806,7 @@ def film_pending_error(home: Path, repo: Path, fd: Path, session: str | None = N
 
 def stop_pending_error(home: Path, session: str) -> str | None:
     """STOP reason for `local_film_setup.py colab stop` while a film on that machine has not brought out/ back, or None."""
-    folder = home / "film-pending"
-    infos = [{**read_pending(f), "file": f.name} for f in sorted(folder.glob("*.json"))] if folder.is_dir() else []
-    films = [i.get("film", i["file"]) for i in infos if str(i.get("session", "h3")) == session]
+    films = pending_films(home, session)
     if not films:
         batch = batch_pending_error(home, session)
         return (batch + "。stop 之後雲端那份就沒了；確定不要雲端的成果，把工具資料夾 batch-pending/ 裡對應的檔移到垃圾桶再 stop") if batch else None
@@ -3945,7 +3949,7 @@ def pull_film(cli: str, session: str, repo: Path, fd: Path, home: Path, minutes:
         pending.unlink(missing_ok=True)
         if expect_run:
             echo("STOP：雲端沒有這一段的紀錄（/content/film.log）：上傳後解壓或開跑那一步沒成功（上游不一定印出原因），這段沒有做，"
-                 "out/ 沒有同步回本機。機器開著照常扣單元；先把情況告訴使用者，要重送再跑 film，不用就 local_film_setup.py colab stop。\n")
+                 f"out/ 沒有同步回本機。機器開著照常扣單元；先把情況告訴使用者，要重送再跑 film，不用就 {colab_command(session, 'stop')}。\n")
             return 1
         echo("[local-ai-short-film] 雲端機器上沒有 film 的紀錄（/content/film.log），沒有東西要拿回來。中間機器被收回或重開過的話，上一段沒拿回來的成果已經沒了，本機 out/ 停在上一次同步；可以再跑 film。\n")
         return 0
@@ -3957,18 +3961,19 @@ def pull_film(cli: str, session: str, repo: Path, fd: Path, home: Path, minutes:
         echo("STOP：雲端這一段中途停了：film.log 沒有結束標記，跑它的程式也不在了（多半是機器重啟或記憶體不夠）。"
              + ("已經做好的部分同步回 out/ 了；" if synced else f"out/ 沒有同步回本機，馬上再執行 {again}；")
              + "out/film.log 是停下前的輸出。停下當時正在拍的鏡可能留下寫到一半的 clip.mp4，上游重跑會當成已經拍好："
-             "先看 out/film.log 最後在做哪幾鏡，用 local_film_setup.py colab forget 清掉那幾鏡的 clip.mp4 再重跑。"
-             "重跑這一段要再花單元，先告訴使用者。\n")
+             f"先看 out/film.log 最後在做哪幾鏡，趁機器還開著用 {colab_command(session, 'forget')} 清掉那幾鏡的 clip.mp4 再重跑。"
+             f"重跑這一段要再花單元，先告訴使用者；機器開著照常扣單元，不重跑就 {colab_command(session, 'stop')}"
+             "（沒有人在查的話閒置約 20 分鐘也會被收回）。\n")
         return 1
     if state == "unreachable":
-        echo(f"STOP：連不上雲端機器（colab 指令一直失敗），out/ 沒有同步回本機。先用 local_film_setup.py colab status 確認，再執行 {again}；不要重跑 film。\n")
+        echo(f"STOP：連不上雲端機器（colab 指令一直失敗），out/ 沒有同步回本機。先用 {colab_command(session, 'status')} 確認，再執行 {again}；不要重跑 film。\n")
         return 1
     if state == "timeout":
         save_film_log(fd, log)
         echo("STOP：雲端還沒結束（或一直連不上），out/ 沒有同步回本機。一段跑滿 2 小時多半是卡住了，機器開著照常扣單元"
              "（G4 每小時約 8.9 單元），out/film.log 是目前的進度。把已經花的時間告訴使用者，由使用者決定："
              f"繼續等就問使用者要等多久，馬上執行 {again} --wait <分鐘>（沒有人在等的話機器閒置約 20 分鐘就會被收回）；放棄就把工具資料夾 film-pending/ 裡這支片的紀錄移到垃圾桶，"
-             "再 local_film_setup.py colab stop，雲端的成果會跟著沒了。不要重跑 film，會用本機的舊檔蓋掉雲端的新檔。\n")
+             f"再 {colab_command(session, 'stop')}，雲端的成果會跟著沒了。不要重跑 film，會用本機的舊檔蓋掉雲端的新檔。\n")
         return 1
     ended = int(FILM_EXIT_LINE.search(log).group(1))
     if not sync_film_out(cli, session, repo, fd):
@@ -4035,8 +4040,8 @@ def run_film(cli: str, cmd: list[str], repo: Path, stdin, session: str, fd: Path
         state = prepare_film_log(cli, session)
         if state != "ready":
             echo({"running": "STOP：雲端還有一段 film 沒跑完，不能再開一段。先用 local_film_setup.py colab pull <那支片的資料夾> 等它跑完、把 out/ 拿回來。\n",
-                  "gone": "STOP：雲端機器不在（還沒 start，或已被收回），film 沒有開始。先 local_film_setup.py colab status 確認，要開機先報價。\n",
-                  "unreachable": "STOP：連不上雲端機器，film 沒有開始。先用 local_film_setup.py colab status 確認再重跑。\n"}[state])
+                  "gone": f"STOP：雲端機器不在（還沒 start，或已被收回），film 沒有開始。先 {colab_command(session, 'status')} 確認，要開機先報價。\n",
+                  "unreachable": f"STOP：連不上雲端機器，film 沒有開始。先用 {colab_command(session, 'status')} 確認再重跑。\n"}[state])
             return 2
     proc = subprocess.Popen(cmd, cwd=str(repo), env=colab_env(), stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace", bufsize=1)
@@ -4194,7 +4199,7 @@ def cmd_colab_forget(home: Path, repo: Path, rest: list[str], idx: int, cli: str
             f"print({FORGOT_MARK!r} + ('RUNNING' if running else json.dumps([os.path.relpath(f, root) for f in gone])))\n")
     answer = colab_exec(cli, colab_session_name(rest, idx), code, FORGOT_MARK)
     if answer is None:
-        print("STOP：連不上雲端機器，本機的檔沒有動。稍後重試，或確認機器還開著（local_film_setup.py colab status）。")
+        print(f"STOP：連不上雲端機器，本機的檔沒有動。稍後重試，或確認機器還開著（{colab_command(colab_session_name(rest, idx), 'status')}）。")
         return 2
     if answer.startswith("RUNNING"):
         print("STOP：雲端還有一段 film 在跑，forget 會刪到它可能正在用的檔，雲端和本機的檔都沒有動。"
@@ -4223,14 +4228,15 @@ def vm_setup_state(cli: str, session: str) -> tuple[str, dict]:
             f"scripts = {json.dumps(SETUP_SCRIPTS)}\n"
             "alive = {k: busy(s) for k, (s, log, end) in scripts.items()}\n"
             f"film_alive = busy({FILM_PROC!r})\n"
-            "full, film = read('/content/install_full.log'), read('/content/film.log')  # after the processes\n"
+            "logs = {k: read(log) if log else '' for k, (s, log, end) in scripts.items()}  # once, after the processes\n"
+            "full, film = logs['full'], read('/content/film.log')\n"
             "fails = [l for l in full.splitlines() if 'FAILED' in l][-10:]\n"
-            "info = {k + '_busy': alive[k] and not (end and end in read(log)) for k, (s, log, end) in scripts.items()}\n"
+            "info = {k + '_busy': alive[k] and not (end and end in logs[k]) for k, (s, log, end) in scripts.items()}\n"
             "info.update(film_busy=bool(film) and 'FILM_EXIT' not in film and film_alive, full_done='FULL_DONE' in full,\n"
-            "            full_started=bool(full), full_mtime=os.path.getmtime('/content/install_full.log') if full else 0,\n"
-            "            setup_done='SETUP_DONE' in read('/content/setup_h3.log'), fails=fails,\n"
+            "            full_started=bool(full), full_mtime=os.path.getmtime(scripts['full'][1]) if full else 0,\n"
+            "            setup_done='SETUP_DONE' in logs['h3'], fails=fails,\n"
             f"            fails_ok=bool(fails) and read({FAILS_OK_FILE!r}) == chr(10).join(fails),\n"
-            "            smoke_tail=read('/content/smoke.log')[-3000:])\n"
+            "            smoke_tail=logs['smoke'][-3000:])\n"
             f"print({STATE_MARK!r} + json.dumps(info))\n")
     answer = colab_exec(cli, session, code, STATE_MARK)
     if answer is None:
@@ -4292,17 +4298,17 @@ def fetch_smoke_out(cli: str, session: str, repo: Path) -> bool:
     return True
 
 
-def wait_stop_message(status: str, what: str, sub: str) -> str:
+def wait_stop_message(status: str, what: str, sub: str, session: str = "h3") -> str:
     return {"gone": f"STOP：雲端機器已經不在（閒置約 20 分鐘會被收回），{sub} 沒有開始。要再開機先報價、取得同意。\n",
-            "unreachable": f"STOP：等{what}時一直連不上雲端，{sub} 沒有開始。先用 local_film_setup.py colab status 確認再重跑。\n",
+            "unreachable": f"STOP：等{what}時一直連不上雲端，{sub} 沒有開始。先用 {colab_command(session, 'status')} 確認再重跑。\n",
             "timeout": f"STOP：等了 60 分鐘，雲端的{what}還在跑，多半是卡住了，機器開著照常扣單元。{sub} 沒有開始；"
-                       "把已花的時間告訴使用者，由使用者決定再等（重跑同一個指令）或 local_film_setup.py colab stop。\n"}[status]
+                       f"把已花的時間告訴使用者，由使用者決定再等（重跑同一個指令）或 {colab_command(session, 'stop')}。\n"}[status]
 
 
-def install_fail_message(fails: list[str], blocked: str) -> str:
+def install_fail_message(fails: list[str], blocked: str, session: str = "h3") -> str:
     return ("STOP：這台的完整安裝有步驟失敗：\n" + "\n".join(fails) + "\n"
             f"上游的安裝腳本不論成敗最後都把機器標成裝好，重跑 start 只會沿用這個環境，不會補裝。{blocked}由使用者決定："
-            "先 local_film_setup.py colab stop 再 start（新機器整套重裝，再付一次開機與安裝的單元，先報價）；"
+            f"先 {colab_command(session, 'stop')} 再 start（新機器整套重裝，再付一次開機與安裝的單元，先報價）；"
             f"或確認失敗的部分這次用不到（例如用 Suno 時的 YuE2），下一個子指令（例如重跑這一個）同一行加 {ACCEPT_FAILS}，這台之後就不再擋。\n")
 
 
@@ -4315,7 +4321,7 @@ def setup_guard(cli: str, session: str, sub: str, repo: Path, accept_fails: bool
     status, info = vm_setup_state(cli, session)
     if status == "unreachable":
         echo(f"STOP：連不上雲端機器（colab 指令一直失敗），{sub} 沒有開始，免得雲端還在跑的安裝或 smoke 被重複啟動。"
-             "先用 local_film_setup.py colab status 確認再重跑。\n")
+             f"先用 {colab_command(session, 'status')} 確認再重跑。\n")
         return 2
     if status == "gone":
         if sub == "smoke":  # upstream would keep asking a machine that is not there for two hours
@@ -4336,7 +4342,7 @@ def setup_guard(cli: str, session: str, sub: str, repo: Path, accept_fails: bool
              "（最多 60 分鐘，每分鐘看一次，機器開著照常扣單元）。\n")
         status, info = wait_for_jobs(cli, session, ("full", "h3"))
         if status != "ok":
-            echo(wait_stop_message(status, "安裝", sub))
+            echo(wait_stop_message(status, "安裝", sub, session))
             return 1
         if sub in ("start", "full-setup") and info.get("full_started") and not info.get("full_done"):
             echo(f"STOP：等的時候，雲端的完整安裝停了，沒有跑完。{sub} 沒有開始：再跑會整套重裝（約 10.5 分鐘、約 1.5 單元），"
@@ -4350,7 +4356,7 @@ def setup_guard(cli: str, session: str, sub: str, repo: Path, accept_fails: bool
     fails = [str(line) for line in info.get("fails", [])] if info.get("full_done") else []
     if fails and not info.get("fails_ok"):
         if not accept_fails:
-            echo(install_fail_message(fails, f"{sub} 沒有開始。"))
+            echo(install_fail_message(fails, f"{sub} 沒有開始。", session))
             return 1
         written = colab_exec(cli, session, f"open({FAILS_OK_FILE!r}, 'w').write({json.dumps(chr(10).join(fails))})\n"
                                            f"print({STATE_MARK!r} + 'OK')\n", STATE_MARK)
@@ -4367,7 +4373,7 @@ def setup_guard(cli: str, session: str, sub: str, repo: Path, accept_fails: bool
              "（最多 60 分鐘，機器開著照常扣單元）。\n")
         status, info = wait_for_jobs(cli, session, ("smoke",))
         if status != "ok":
-            echo(wait_stop_message(status, " smoke ", sub))
+            echo(wait_stop_message(status, " smoke ", sub, session))
             return 1
         tail = str(info.get("smoke_tail", ""))
         echo(smoke_lines(tail) + "\n")
@@ -4402,7 +4408,7 @@ def post_setup_check(cli: str, session: str, h3_only: bool, code: int) -> int:
     if h3_only:
         if code != 0:
             echo("[local-ai-short-film] 只裝 H3 時，上游的安裝程式遇到失敗就結束了，背景可能還有模型在下載。"
-                 "重跑 start --h3-only 會再付一次安裝費，而且可能跳過裝失敗的那一步；可靠的做法是 local_film_setup.py colab stop "
+                 f"重跑 start --h3-only 會再付一次安裝費，而且可能跳過裝失敗的那一步；可靠的做法是 {colab_command(session, 'stop')} "
                  "再 start --h3-only（新機器重裝，先報價）。失敗的不是安裝（例如開機被拒），就照上面上游的訊息處理。\n")
         return code
     status, info = vm_setup_state(cli, session)
@@ -4418,7 +4424,7 @@ def post_setup_check(cli: str, session: str, h3_only: bool, code: int) -> int:
         return code or 1
     fails = [str(line) for line in info.get("fails", [])] if info.get("full_done") else []
     if fails and not info.get("fails_ok"):
-        echo(install_fail_message(fails, "之後的 smoke、batch、film 都會先停下。"))
+        echo(install_fail_message(fails, "之後的 smoke、batch、film 都會先停下。", session))
         return 1
     return code
 
@@ -4464,11 +4470,16 @@ def run_setup(cli: str, cmd: list[str], repo: Path, stdin, session: str, watch_e
     return code
 
 
-def stop_after_film_error(home: Path, session: str) -> str | None:
-    """STOP reason for `batch --stop-after` while a film on that machine has not brought out/ back, or None."""
+def pending_films(home: Path, session: str) -> list[str]:
+    """Film folders whose out/ has not come back from that machine yet."""
     folder = home / "film-pending"
     infos = [{**read_pending(f), "file": f.name} for f in sorted(folder.glob("*.json"))] if folder.is_dir() else []
-    films = [str(i.get("film", i["file"])) for i in infos if str(i.get("session", "h3")) == session]
+    return [str(i.get("film", i["file"])) for i in infos if str(i.get("session", "h3")) == session]
+
+
+def stop_after_film_error(home: Path, session: str) -> str | None:
+    """STOP reason for `batch --stop-after` while a film on that machine has not brought out/ back, or None."""
+    films = pending_films(home, session)
     if not films:
         return None
     return (f"這批加了 --stop-after，但這台機器（session {session}）上還有片的 out/ 沒拿回本機：{'、'.join(films)}。"
@@ -4481,7 +4492,7 @@ def batch_pending_file(home: Path, session: str) -> Path:
 
 
 def batch_pull_command(session: str) -> str:
-    return "local_film_setup.py colab " + (f"--name {session} " if session != "h3" else "") + "batch-pull"
+    return colab_command(session, "batch-pull")
 
 
 def batch_pending_error(home: Path, session: str) -> str | None:
@@ -4568,7 +4579,7 @@ def run_batch(cli: str, cmd: list[str], repo: Path, stdin, session: str, jobs: d
     if watch["why"] == "missing":
         pending.unlink(missing_ok=True)
         echo("STOP：上傳完成後 10 分鐘，雲端都沒有解開這一批（解壓或開跑那一步沒成功，上游不會印原因），這批沒有開始拍。"
-             "機器開著照常扣單元；重送前先把情況告訴使用者，不用就 local_film_setup.py colab stop。\n")
+             f"機器開著照常扣單元；重送前先把情況告訴使用者，不用就 {colab_command(session, 'stop')}。\n")
         return 1
     if watch["why"] in ("dead", "timeout"):
         echo(("STOP：雲端的批次程式停了，沒有跑完。成果還沒拿回本機，" if watch["why"] == "dead" else
@@ -4709,7 +4720,7 @@ def cmd_colab_batch_pull(home: Path, rest: list[str], idx: int, cli: str) -> int
         if status == "unreachable":
             misses += 1
             if not state and misses >= 5:
-                echo(f"STOP：連不上雲端機器（colab 指令一直失敗），成果還沒拿回來。先用 local_film_setup.py colab status 確認，再執行 {again}；不要重跑 batch。\n")
+                echo(f"STOP：連不上雲端機器（colab 指令一直失敗），成果還沒拿回來。先用 {colab_command(session, 'status')} 確認，再執行 {again}；不要重跑 batch。\n")
                 return 1
             continue
         state, misses = current, 0
@@ -4730,7 +4741,7 @@ def cmd_colab_batch_pull(home: Path, rest: list[str], idx: int, cli: str) -> int
                if partial is not None else "")
         echo("STOP：雲端這批還沒跑完（或一直連不上），機器開著照常扣單元（G4 每小時約 8.9 單元）。" + got
              + f"紀錄還留著。把已經花的時間告訴使用者，由使用者決定：繼續等就問要等多久，馬上執行 {again} --wait <分鐘>；"
-             "放棄就把工具資料夾 batch-pending/ 裡這台的紀錄移到垃圾桶，再 local_film_setup.py colab stop，還沒拿回的成果會跟著沒了。"
+             f"放棄就把工具資料夾 batch-pending/ 裡這台的紀錄移到垃圾桶，再 {colab_command(session, 'stop')}，還沒拿回的成果會跟著沒了。"
              "沒有人在查的話，機器閒置約 20 分鐘就會被收回。\n")
         return 1
     fetched = fetch_batch_out(cli, session, str(state["batch"]), {str(k): str(v) for k, v in jobs.items()})
@@ -4743,11 +4754,12 @@ def cmd_colab_batch_pull(home: Path, rest: list[str], idx: int, cli: str) -> int
     stopped = ""
     if info.get("stop_after") is True and not state.get("done"):
         stopped = ("這批原本加了 --stop-after，但雲端那批沒有正常跑完，先不關機：要重拍沒拍出來的鏡就用這台（重開機要再整套安裝），"
-                   "不需要就 local_film_setup.py colab stop。")
+                   f"不需要就 {colab_command(session, 'stop')}。")
     elif info.get("stop_after") is True:
-        films = stop_after_film_error(home, session)
+        films = pending_films(home, session)
         if films:
-            stopped = "這批原本加了 --stop-after，但這台還有片沒拿回，先不關機。" + films.split("。", 1)[0] + "。"
+            stopped = (f"這批原本加了 --stop-after，但這台還有片的 out/ 沒拿回本機（{'、'.join(films)}），先不關機。"
+                       f"先執行 {pull_command(session, films[0])}（每支片各跑一次），拿回來後再 {colab_command(session, 'stop')}。")
         else:
             try:
                 done = subprocess.run([cli, "stop", "-s", session], capture_output=True, text=True, encoding="utf-8",
@@ -4757,13 +4769,13 @@ def cmd_colab_batch_pull(home: Path, rest: list[str], idx: int, cli: str) -> int
                            "照這批原本的 --stop-after 關機了：" + said[-200:] + "。" if done.returncode == 0 else "")
             except (OSError, subprocess.TimeoutExpired):
                 stopped = ""
-            stopped = stopped or "這批原本加了 --stop-after，但關機沒有成功，用 local_film_setup.py colab stop 再關一次。"
+            stopped = stopped or f"這批原本加了 --stop-after，但關機沒有成功，用 {colab_command(session, 'stop')} 再關一次。"
     for jid in missing:
         echo(f"   {jid}: 沒拍出來" + (f"\n      {errs[jid]}" if errs.get(jid) else "") + "\n")
     echo(f"[local-ai-short-film] 這批 {len(jobs)} 鏡拿回 {len(made)} 鏡，成品放回各 spec 旁邊。"
          + (f"沒拍出來：{' '.join(missing)}（原因在上面；要重拍就只送這幾鏡）。" if missing else "")
          + ("" if state.get("done") else "雲端那批沒有正常跑完，只拿回已經拍好的鏡。")
-         + (stopped or "機器還開著，不再需要就 local_film_setup.py colab stop。") + "\n")
+         + (stopped or f"機器還開著，不再需要就 {colab_command(session, 'stop')}。") + "\n")
     return 1 if missing else 0
 
 
@@ -4906,7 +4918,7 @@ def cmd_colab(args: argparse.Namespace) -> int:
                   "先讓使用者讀 references/colab-cloud.md〈授權地區〉，同意後執行 local_film_setup.py colab-ack --accept-h3-region-risk。")
             return 3
         if not approved:
-            print(f"STOP：{sub} 會花 Colab 運算單元：{cost}。閒置約 20 分鐘會被收回；用完一定 local_film_setup.py colab stop。"
+            print(f"STOP：{sub} 會花 Colab 運算單元：{cost}。閒置約 20 分鐘會被收回；用完一定 {colab_command(colab_session_name(rest, idx), 'stop')}。"
                   "把花費告訴使用者、取得同意後，同一行加 --yes 再執行。")
             return 3
         print(f"[local-ai-short-film] 已取得同意：{sub}（{cost}）")
@@ -5485,11 +5497,20 @@ class ColabPullTests(unittest.TestCase):
         self.assertIn("照常扣單元", screen)
         self.assertIn("colab stop", screen)
 
+    def test_hints_for_a_named_machine_carry_its_name(self):
+        _, screen, _, _ = self.pull("dead", "x", session="x")
+        self.assertIn("colab --name x forget", screen)
+        self.assertIn("colab --name x stop", screen)
+        self.assertNotIn("local_film_setup.py colab stop", screen)
+        self.assertEqual(local_film_setup.colab_command("h3", "stop"), "local_film_setup.py colab stop")
+
     def test_pull_of_a_dead_run_brings_back_what_was_made(self):
         code, screen, synced, saved = self.pull("dead", "[stage] h3\n")
         self.assertEqual(code, 1)
         self.assertTrue(synced)
         self.assertIn("中途停了", screen)
+        self.assertIn("照常扣單元", screen)
+        self.assertIn("colab stop", screen)
         self.assertFalse(self.pending.exists())
         self.assertEqual(saved, "[stage] h3\n")
         code, screen, _, _ = self.pull("dead", "x", synced=False)
@@ -5805,6 +5826,7 @@ class ColabSetupGuardTests(unittest.TestCase):
         with patch.object(local_film_setup, "colab_exec", return_value=None) as run:
             local_film_setup.vm_setup_state("colab", "h3")
         sent = run.call_args[0][2]
+        self.assertEqual(sent.count("install_full.log"), 1)  # busy and done come from one read of the log
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "install_full.log").write_text("[full] comfy OK\n", encoding="utf-8")
@@ -5815,6 +5837,29 @@ class ColabSetupGuardTests(unittest.TestCase):
             done = local_film_setup.subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
             info = json.loads(done.stdout.split(local_film_setup.STATE_MARK, 1)[1])
             self.assertEqual((info["full_done"], info["full_busy"]), (True, False))
+
+    def test_busy_and_done_come_from_the_same_read_of_the_log(self):
+        with patch.object(local_film_setup, "colab_exec", return_value=None) as run:
+            local_film_setup.vm_setup_state("colab", "h3")
+        sent = run.call_args[0][2]
+        hook = ("def read(p):\n"
+                "    text = open(p, errors='replace').read() if os.path.exists(p) else ''\n"
+                "    if p.endswith('install_full.log') and 'FULL_DONE' not in text:\n"
+                "        open(p, 'a').write('FULL_DONE\\n')  # the install ends right after this read\n"
+                "    return text\n")
+        original = "def read(p):\n    return open(p, errors='replace').read() if os.path.exists(p) else ''\n"
+        self.assertIn(original, sent)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "install_full.log").write_text("[full] comfy OK\n", encoding="utf-8")
+            fake = root / "pgrep"
+            fake.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            fake.chmod(0o755)
+            code = sent.replace(original, hook).replace("/content/", f"{root}/").replace("['pgrep'", f"[{str(fake)!r}")
+            done = local_film_setup.subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
+            info = json.loads(done.stdout.split(local_film_setup.STATE_MARK, 1)[1])
+            # one consistent view: still running and not done yet; never "not running and not done", which reads as dead
+            self.assertEqual((info["full_busy"], info["full_done"]), (True, False))
 
     def test_an_earlier_failed_smoke_still_brings_its_output_back(self):
         code, screen = self.guard(("ok", {"smoke_busy": True}), "smoke", waits=[("ok", {"smoke_tail": "FAIL h3 boom\nFAILED: ['h3']"})])
@@ -6244,6 +6289,9 @@ class ColabBatchRecordTests(unittest.TestCase):
             if called:
                 self.assertEqual(run.call_args[0][0], ["colab", "stop", "-s", "h3"])
             self.assertIn(words, screen.getvalue())
+            if film:  # the whole next step for this case: pull that film, then stop
+                self.assertIn("colab pull pipeline/y", screen.getvalue())
+                self.assertIn("拿回來後再 local_film_setup.py colab stop", screen.getvalue())
             (self.home / "film-pending" / "pipeline__y.json").unlink(missing_ok=True)
         self.pending.write_text(json.dumps(record), encoding="utf-8")
         partial = ("ok", {"batch": "b1", "running": False, "done": False})
@@ -6254,6 +6302,23 @@ class ColabBatchRecordTests(unittest.TestCase):
             self.assertEqual(local_film_setup.cmd_colab_batch_pull(self.home, ["batch-pull"], 0, "colab"), 1)
         self.assertFalse(run.called)  # a batch that did not finish keeps its machine for the retakes
         self.assertIn("先不關機", screen.getvalue())
+
+    def test_batch_pull_next_steps_name_the_machine(self):
+        pending = local_film_setup.batch_pending_file(self.home, "x")
+        pending.parent.mkdir(parents=True, exist_ok=True)
+        pending.write_text(json.dumps({"session": "x", "after": "b1", "jobs": self.jobs, "started": "2026-11-11 10:00",
+                                       "stop_after": True}), encoding="utf-8")
+        (self.home / "film-pending").mkdir(exist_ok=True)
+        (self.home / "film-pending" / "pipeline__y.json").write_text(json.dumps({"session": "x", "film": "pipeline/y"}), encoding="utf-8")
+        ended = ("ok", {"batch": "b1", "running": False, "done": True})
+        with patch.object(local_film_setup.time, "sleep"), patch.object(local_film_setup, "keep_awake"), \
+                patch.object(local_film_setup, "batch_state", return_value=ended), \
+                patch.object(local_film_setup, "fetch_batch_out", return_value=(list(self.jobs), {})), \
+                patch.object(local_film_setup.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()) as screen:
+            local_film_setup.cmd_colab_batch_pull(self.home, ["--name", "x", "batch-pull"], 2, "colab")
+        self.assertFalse(run.called)
+        self.assertIn("colab --name x pull pipeline/y", screen.getvalue())
+        self.assertIn("再 local_film_setup.py colab --name x stop", screen.getvalue())
 
     def test_run_batch_reports_what_the_watchdog_found(self):
         for why, kept, words in (("dead", True, "批次程式停了"), ("timeout", True, "2 小時"), ("missing", False, "沒有開始拍"),

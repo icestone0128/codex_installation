@@ -15,11 +15,10 @@
 
 來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，五項都已納入：`local-ai-short-film` 0.11.0（自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab）；11-11 再納入 `rap-battle` 0.1.0（Item 60）、`local-ai-short-film` 0.12.0、`media-asset-kit` 0.4.2。`rap-battle` 經全新 Agent 驗收十三輪，第十三輪複驗剩 1 個中級，是正式版本來就有的 `colab start`／`smoke` 中斷問題，Arry 決定納入、另修。
 
-1. **中斷後的等待與 `batch` 接回**：11-11 第二批（0.13.0）、第三批（0.13.1）與 11-12 第四批（0.14.0）都已納入。第四批做完第三批留下的低級與兩個已知項目（film 與完整安裝背景監看、`--stop-after` 兩項），驗收 0 高 1 中 7 低、修一次，複驗 0 高 0 中 4 低。剩下的低級（選做）：
-   - `vm_setup_state` 判斷 `full_busy` 時又讀一次 `install_full.log`，和 `full_done` 用的不是同一份；`FULL_DONE` 剛好寫在兩次讀取之間時，會把剛裝完的安裝判成死掉（毫秒級；重跑 `start` 會沿用、不花錢）。修法：`full_busy` 改用同一份內容。
-   - film 中途死掉的停止訊息少了「機器開著照常扣單元，不用就 `stop`」。
-   - `batch-pull` 遇 `--stop-after` 而同一台還有片沒拿回時，訊息只留第一句，少了 `pull` 指令與拿回後再 `stop` 的提醒。
-   - `colab-cloud.md`、LazyPack README 把「上游重傳期間不算沒開跑／沒解開」寫成絕對；只有上游印出 `[colab] 上傳失敗（第` 的重傳才算。
+1. **中斷後的等待與 `batch` 接回**：11-11 第二批（0.13.0）、第三批（0.13.1）、11-12 第四批（0.14.0）與第五批（0.14.1）都已納入。第五批做完第四批留下的 4 個低級，並讓 `--name` 開的機器印出的 `stop`／`forget`／`status` 帶上 `--name`；驗收 0 高 1 中 4 低、修一次，複驗 0 高 2 中 4 低。兩個中級在 0.14.0 就有、不是這輪造成，照規則還原也不會消失，Arry 11-12 決定納入、另修；Item 50 沿革說太滿那一條納入時已改掉。下一批（第六批）：
+   - 中 1：知道是哪台機器，卻印不帶 `--name` 的 `pull`／`batch-pull`（`run_film` 發現雲端還有 film 在跑、`setup_guard` 的 film 或 batch 在跑、`forget` 遇到還在跑的片、film 中途停了的 `pull`）。最嚴重的是 `run_film` 那則：走到那裡時本機一定沒有那台的紀錄，照做會查 `h3`、被告知成果沒了，若接著 `stop` 那台，成果就真的沒了。
+   - 中 2：smoke 時機器不在、film／smoke 時完整安裝中途停了的訊息，印不帶 `--name` 的 `colab start --yes`；`install_fail_message` 的「再 start」也沒寫 `--name`。照做會新開一台 `h3` 並整套安裝，原本那台繼續扣單元。
+   - 低：film 中途停了的 `forget` 提示沒帶片資料夾與檔案樣式（照字面跑只得到用法說明）；`colab_command` 沒替 session 名稱加引號（名稱含空白時照貼就壞）；`hybrid` 花費關卡固定印 `colab stop`，設了 `COLAB_NAME` 時關的是 `h3`，`HYBRID_KEEP=1` 時兩台要各自關也沒說。
    - 已知、刻意不做：沒印 `FAILED` 的安裝失敗擋不下；`--h3-only` 與 `batch` 在新機器上的整套安裝沒有背景監看；smoke 跑完只是沒下載時重跑會整個重跑；上游 `cx()` 靜靜重試的上傳看不到，結束上游時它底下的 `colab exec` 不會跟著停；安裝死掉但 ComfyUI 子程序還在時看不出。
 2. **實跑驗證**（等每月免費單元）：用 Colab 跑一小段對決，確認解壓後的檔案時間、上傳上限、閒置收回、`caffeinate` 防睡眠、`colab pull` 與中斷紀錄、開跑前的雲端檢查（`pgrep` 加完成標記）、`batch-pull`；Windows 本機的 Ming 與 ComfyUI 0.41。
 3. **驗收留下的低級**：11-11 低風險那批已納入（換歌重拍範圍、`clip_savevideo.mp4`、`colab-cloud.md` 指向 `rap-battle` 第 4 點、`colab pull` 扣時間與 `--wait`、指令全名、README、Item 60 相依、署名、聲音路由克隆條件、審片約 15 分鐘）。還剩：

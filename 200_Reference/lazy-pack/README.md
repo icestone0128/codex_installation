@@ -4,7 +4,9 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
-2026-11-11 第四次更新：Item 50（`local-ai-short-film` 0.14.0）的 `film` 與完整安裝也在背景監看雲端：film 上傳後沒開跑或跑到一半死掉、完整安裝的程式死掉、或機器不在時，結束上游最多 2 小時的空等並說明下一步（重裝要先報價）；`batch` 監看不再把上游重傳中的上傳誤判成沒解開；`batch --stop-after` 先檢查同一台機器上還沒拿回的片，`batch-pull` 拿回正常跑完的整批後照 `--stop-after` 關機。
+2026-11-12 更新：Item 50（`local-ai-short-film` 0.14.1）修正雲端狀態檢查的讀取時間差、film 中途停下與 `batch-pull` 遇 `--stop-after` 的提示，並把重傳的說明寫精確；用 `--name` 開的機器，腳本印出的 `stop`、`forget`、`status` 指令都會帶上同一個 `--name`。
+
+2026-11-11 第四次更新：Item 50（`local-ai-short-film` 0.14.0）的 `film` 與完整安裝也在背景監看雲端：film 上傳後沒開跑或跑到一半死掉、完整安裝的程式死掉、或機器不在時，結束上游最多 2 小時的空等並說明下一步（重裝要先報價）；`batch` 監看不再把上游印出重試字樣的重傳誤判成沒解開；`batch --stop-after` 先檢查同一台機器上還沒拿回的片，`batch-pull` 拿回正常跑完的整批後照 `--stop-after` 關機。
 
 2026-11-11 第三次更新：Item 50（`local-ai-short-film` 0.13.1）的上游 `start` 結束後腳本再查一次雲端，完整安裝與只裝 H3 失敗時各自給出正確的下一步；`batch` 上傳後雲端沒開跑、批次程式停了或跑太久時不再無限等，`batch-pull` 雲端還在跑時先拿回拍好的鏡、多半分得出機器已經換過一台；film 中途停了時 `pull` 拿回做好的部分；Item 50 安裝步驟補上不另外問花費的指令與沿革。
 
