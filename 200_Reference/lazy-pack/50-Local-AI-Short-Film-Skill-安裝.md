@@ -109,7 +109,7 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
    python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab stop
    ```
 
-   `check`、`status`、`stop`，以及只等雲端跑完再下載的 `pull`、`batch-pull`、只刪檔的 `forget` 不另外問花費。`start`、`full-setup`、`smoke`、`batch`、`film` 開跑前會先查一次雲端：上一次被中斷的安裝或 smoke 還在跑就等它跑完，安裝有步驟失敗就停下；`batch` 中斷後用 `batch-pull` 拿回成果，不要重跑。用完一律 `colab stop`。
+   `check`、`status`、`stop`，以及只等雲端跑完再下載的 `pull`、`batch-pull`、只刪檔的 `forget` 不另外問花費。`start`、`full-setup`、`smoke`、`batch`、`film` 開跑前會先查一次雲端：上一次被中斷的安裝或 smoke 還在跑就等它跑完，安裝有步驟失敗就停下；`batch` 中斷後用 `batch-pull` 拿回成果，不要重跑。用完一律 `colab stop`（`hybrid` 照腳本列出的機器關，開跑前就開著、上游沒用的同名機器不要關）。
 5. 三種跑法（只把 H3 送雲端、全雲端、本機＋雲端一起跑）、上游實測的時間與單元數、閒置約 20 分鐘會被收回、片子資料夾要放在副本裡等限制，整理在 skill 的 `references/colab-cloud.md`。
 
 上游實測（Google AI Pro 帳號）：G4 每小時約 8.9 單元；完整安裝約 10.5 分鐘、約 1.5 單元；只裝 H3 約 3.7 分鐘；全雲端做完一支範本短片（38.5 秒 1080p）約 54 分鐘、約 8 單元。Colab 的方案與價格會變，以當下為準。
@@ -174,7 +174,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" s
 - 之後由每週上游追蹤接著比對；2026-10-31 四版都比對到 2026-10-29 的最新 commit（Colab 版 `63e7d97`），變更檔相同，只差 `README.md`。本次整合的是本機＋雲端的鏡頭分配與 `film` 上傳行為，饒舌對決、Ming-3.0-TTS 與唱詞歌工具還沒納入。
 - 2026-11-10：饒舌對決另成 [[60-Rap-Battle-Skill-安裝]]（`rap-battle`）；本 Item 的 `colab film` 加上對決資料夾的關卡，並新增 `colab pull`、`colab forget`。
 - 2026-11-11：`colab pull` 扣掉已經跑過的時間並可加 `--wait`；`start`、`full-setup`、`smoke`、`batch`、`film` 開跑前先查雲端，被中斷的安裝或 smoke 還在跑就等它跑完、完整安裝有 `FAILED` 時停下；`batch` 加中斷紀錄與 `colab batch-pull`。同日再補：上游 `start` 結束後腳本再查一次（完整安裝與只裝 H3 分開說明）、`batch` 監看雲端並在 `batch-pull` 先拿回拍好的鏡、film 中途停了時 `pull` 拿回做好的部分。之後再補：film 上傳後沒開跑或跑到一半死掉、完整安裝的程式死掉、或機器不在時，背景監看會結束上游的空等；`batch --stop-after` 先檢查同一台機器上還沒拿回的片，`batch-pull` 拿回正常跑完的整批後照 `--stop-after` 關機。
-- 2026-11-12：雲端狀態檢查每份紀錄只讀一次、film 中途停下與 `batch-pull` 遇 `--stop-after` 的提示補完整。用 `--name` 開的機器，腳本知道是哪一台時，提示裡的 `stop`、`forget`、`status`、`pull`、`batch-pull`、`start` 指令都帶上同一個 `--name`；`--name` 只能寫一次，會開機或讓機器開著的指令只接受文字、數字與 `_` `-` `.` 組成、不以 `-` 或 `.` 開頭的名稱。film 中途停下與饒舌對決的 `forget` 提示寫出片資料夾與檔案；`hybrid` 的花費關卡與開跑後的說明照 `COLAB_NAME` 列出每台的關機指令，並提醒雲端開機安裝失敗時不會自動關機。再補：`hybrid` 開跑前先查同名機器，開著的那台上游不會用也不會關，開跑、結束與中斷時列出這次要關的機器（查不到就全部列出，並提醒 log 裡同名的那台不要關）；用 `--home` 執行 `colab` 時，印出的下一步指令（含 `colab-ack`、`install`）也帶上 `--home`，`install` 結束時列的 `colab`、`colab-ack` 指令也一樣；`--name -x` 改成 `--name=-x` 再交給上游；session 名稱被擋時，提醒同名的舊機器照樣扣單元。之後再補：`install`、`status`、`record-runtime` 自己印的重跑指令也帶 `--home`（`install` 照原本的版本與 `--colab-cli` 重跑）；Windows 上含特殊字元的名稱與路徑改用雙引號（`%`、`$`、反引號與引號仍要自己處理）；`hybrid` 的說明照 `COLAB_REUSE`、`HYBRID_KEEP` 的實際行為寫，不含接力鏡的鏡頭少於 `HYBRID_MIN` 支時不查雲端、不列關機指令，`HYBRID_MIN` 不是整數時先停下，按 Ctrl+C 中斷時的說明改成中斷後該做的事。
+- 2026-11-12：雲端狀態檢查每份紀錄只讀一次、film 中途停下與 `batch-pull` 遇 `--stop-after` 的提示補完整。用 `--name` 開的機器，腳本知道是哪一台時，提示裡的 `stop`、`forget`、`status`、`pull`、`batch-pull`、`start` 指令都帶上同一個 `--name`；`--name` 只能寫一次，會開機或讓機器開著的指令只接受文字、數字與 `_` `-` `.` 組成、不以 `-` 或 `.` 開頭的名稱。film 中途停下與饒舌對決的 `forget` 提示寫出片資料夾與檔案；`hybrid` 的花費關卡與開跑後的說明照 `COLAB_NAME` 列出每台的關機指令，並提醒雲端開機安裝失敗時不會自動關機。再補：`hybrid` 開跑前先查同名機器，開著的那台上游不會用也不會關，開跑、結束與中斷時列出這次要關的機器（查不到就全部列出，並提醒 log 裡同名的那台不要關）；用 `--home` 執行 `colab` 時，印出的下一步指令（含 `colab-ack`、`install`）也帶上 `--home`，`install` 結束時列的 `colab`、`colab-ack` 指令也一樣；`--name -x` 改成 `--name=-x` 再交給上游；session 名稱被擋時，提醒同名的舊機器照樣扣單元。之後再補：`install`、`status`、`record-runtime` 自己印的重跑指令也帶 `--home`（`install` 照原本的版本與 `--colab-cli` 重跑）；Windows 上含特殊字元的名稱與路徑改用雙引號（`%`、`$`、反引號與引號仍要自己處理）；`hybrid` 的說明照 `COLAB_REUSE`、`HYBRID_KEEP` 的實際行為寫，不含接力鏡的鏡頭少於 `HYBRID_MIN` 支時不查雲端、不列關機指令，`HYBRID_MIN` 不是整數時先停下，按 Ctrl+C 中斷時的說明改成中斷後該做的事。再補：本機版缺 Colab CLI 或找不到副本時，照原本的版本加 `--colab-cli` 重裝；不會開雲端的 `hybrid`，花費關卡與同意行都說預計不花單元；`HYBRID_CHUNK`、`HYBRID_CLOUD_SHARE` 讀不懂時先停下；`status` 的重跑指令補上 `--colab-cli`。
 - 所以本 Item 用一個 skill 涵蓋四版，由硬體判斷決定 clone 哪一個；Colab 的操作也能用在本機版的副本上。
 
 ### 採用與改寫
@@ -902,7 +902,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.14.4"
+  version: "0.14.5"
   last-updated: "2026-11-12"
 ---
 
@@ -1076,15 +1076,15 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 - 上游的 `film` 會把本機環境裡的 `OPENAI_API_KEY` 自動帶到雲端機器（給它新加的饒舌對決範本畫圖用）。經 `local_film_setup.py colab` 呼叫上游時，這個變數會先被拿掉，`--env` 也擋下名稱像金鑰的變數（見上一條；只看名稱，值本身不檢查，所以不要把金鑰換個名字帶上去）。不經這支腳本、自己直接跑上游 `colab_h3.py` 就沒有這兩道防護，所以一律走 `local_film_setup.py`。片子資料夾裡有 `battle.json` 時，上游會改跑饒舌對決的 `make_battle.py`，流程見全域 skill `rap-battle`；`film` 要明列 stage，`image_backend` 是 `img25` 時畫圖階段會停下，因為金鑰不帶上去。
 - 台詞照上游方法時，參考音（`voices`）與 H3 自念都在雲端完成，不經本 skill 的腳本。雲端機器雖然裝了 Ming，上游沒有讓一般短片在雲端呼叫它的指令，所以念錯的句子照上游退到 BreezyVoice：在那一句加 `fixed`，`film … voices --yes` 只念 `fixed` 的句子，再重拍那一鏡（雲端那份 `clip.mp4` 要先清掉，見上一條的重做順序）。BreezyVoice 也不行時，才停下問使用者要不要整支片改走 `voice-reply`。
 - 使用者同意整支片改走 `voice-reply` 時，先刪掉已用 `h3_ref` 拍好的有台詞鏡頭（雲端那份也要清），在本機先跑 `film_voice_reply.py make` 與 `check`，音檔會跟著片子資料夾上傳。`film` 會擋沒給 stage 或含 `voices` 的呼叫（`voices` 會改用 BreezyVoice 重念），`h3`、`amb`、`edl`、`music`、`cut`、`review` 要有通過且之後沒改過的 `check` 才放行。做法見 [production-flow.md](production-flow.md)〈工具無法使用時：voice-reply 固定音軌〉。
-- `colab hybrid` 只吃已經有 `spec.json` 的鏡頭，也就是手寫 spec 或重拍。一般範本第一次拍時 spec 在 `h3` 階段才產生，要本機＋雲端一起拍，是在本機 runtime 設 `H3_BACKEND=both` 跑 `make_film.py h3`（一台，前提見下面多帳號那條）。開機前腳本會擋下這幾種情況，都不花單元：路徑或 `spec.json` 找不到、spec 裡的素材不在、本機 ComfyUI 連不上（本機那一半沒有它會很快全部失敗，雲端卻照開）、清單裡的鏡已經有 `clip.mp4`（上游會跳過它，但要不要開雲端是照全部鏡數算；重拍先把舊檔改名），以及上面 `batch` 那條的同 seed 與多人 `voice_refs`。
+- `colab hybrid` 只吃已經有 `spec.json` 的鏡頭，也就是手寫 spec 或重拍。一般範本第一次拍時 spec 在 `h3` 階段才產生，要本機＋雲端一起拍，是在本機 runtime 設 `H3_BACKEND=both` 跑 `make_film.py h3`（一台，前提見下面多帳號那條）。開機前腳本會擋下這幾種情況，都不花單元：路徑或 `spec.json` 找不到、spec 裡的素材不在、本機 ComfyUI 連不上（本機那一半沒有它會很快全部失敗，雲端卻照開）、清單裡的鏡已經有 `clip.mp4`（上游會跳過它，但要不要開雲端是照接力鏡以外的鏡數算；重拍先把舊檔改名），以及上面 `batch` 那條的同 seed 與多人 `voice_refs`。
 - 本機＋雲端：上游 2026-10-27 起（10-25 決定），一開跑就照兩邊的速度替雲端預留一份鏡頭（起始估計本機每支約 62 秒、雲端約 30 秒，算出來約三分之二給雲端），從佇列尾巴取；本機只能先做自己那份。原因是舊做法共用一個佇列，雲端第一批還在載模型時本機一直拿，結果本機反而做得比雲端多。
   - 本機做完自己那份，才從預留的前面接手雲端還沒送出的鏡頭；雲端從後面一批批拿（每批最多 8 支，`HYBRID_CHUNK`）。剩不到兩批時，依實測速度估這批該拿幾支，避免雲端一次拿太多、本機早做完空等。預留的拿完後，雲端還會依同樣的估算從本機那份的尾巴繼續拿。
-  - 雲端第一批含載模型暖機，不拿來估速度。雲端失敗的鏡頭放回本機那份佇列，本機或雲端之後都可能接手；最後還沒做出來的由本機補做。鏡頭少於 8 支（`HYBRID_MIN`）會全部在本機跑。
+  - 雲端第一批含載模型暖機，不拿來估速度。雲端失敗的鏡頭放回本機那份佇列，本機或雲端之後都可能接手；最後還沒做出來的由本機補做。接力鏡以外的鏡頭少於 8 支（`HYBRID_MIN`）會全部在本機跑；接力鏡一律由本機照順序做。
   - 預設佇列做完就在背景關掉 Colab；雲端那台開機安裝失敗時，上游直接放棄它、不會關機，所以跑完一律用 `colab status` 確認。設 `HYBRID_KEEP=1` 會讓機器留著（方便審片後重抽），照樣扣單元：用完一定 `colab stop`，再用 `colab status` 確認已經沒有這次開的機器還開著（上游 2026-10-30 多帳號時漏關第二台、白白扣單元）。這個變數會傳下去，啟用前要先跟使用者講清楚花費。環境裡設了 `COLAB_NAME` 時，關機也要帶同一個 `--name`；直接跑上游、開了多帳號時，第二台以後的名稱是 `<COLAB_NAME>_2`、`_3`…（沒設就是 `h3_2`、`h3_3`），要在那個帳號的家目錄下各自關掉。
   - 想手動調比例，設 `HYBRID_CLOUD_SHARE`（0 到 1 之間，給雲端的比例）。預留功能進上游的同一個 commit 也一併處理了預留只剩 1 支時會多拿、讓程式中斷的邊界情況，所以沒有哪個上游版本帶著這個錯誤。
   - 舊做法的實測：34 鏡比全部本機快約 45%，Colab 用掉約 2 單元。改成預留分配後，上游只實測了兩個帳號同時跑的情況，單一帳號沒有新數字。
   - 上游另外支援同時開好幾個 Colab 帳號（`HYBRID_COLAB_HOMES`，每個帳號各開一台 G4、各扣各的單元）。這要使用者再登入其他帳號，花費也會成倍，本 skill 的花費關卡沒有涵蓋，所以經 `local_film_setup.py colab` 執行時不會把這個變數傳下去，只用目前登入的那個帳號（同帳號第二台另用 `--machines`，見〈開機前先估要開幾台〉）。本機 runtime 直接跑上游 `make_film.py h3` 時不經這支腳本：先確認環境裡沒有 `HYBRID_COLAB_HOMES`；有設 `H3_BACKEND=both` 也表示會開 Colab，要照本節先過授權地區與花費這兩關。
-  - 開跑後看 log，確認雲端真的接到鏡頭。上游遇過 Colab 開機失敗後靜靜改成全部本機跑，多花約 3 小時；沒接到就告訴使用者。新副本還有一種情況會跳過雲端：同名機器已經開著（log 寫「同名 session 已經開著」），因為那可能是別的工作的機器，做完的 `stop` 會把它關掉。確定是自己用 `HYBRID_KEEP=1` 留下的，才設 `HYBRID_KEEP=1` 或 `COLAB_REUSE=1` 接著用。沒設的話，那台不是這次開的，跑完不要關它：腳本開跑前會先查同名機器，開跑、結束與按 Ctrl+C 中斷時列出這次要關的機器（查不到時列出全部，並提醒 log 有「同名 session 已經開著」的那台不要關）。`HYBRID_KEEP` 只要有值（連 `0` 也算），上游就會沿用已經開著的同名機器，值不是 `1` 時做完還會把它關掉。
+  - 開跑後看 log，確認雲端真的接到鏡頭。上游遇過 Colab 開機失敗後靜靜改成全部本機跑，多花約 3 小時；沒接到就告訴使用者。新副本還有一種情況會跳過雲端：同名機器已經開著（log 寫「同名 session 已經開著」），因為那可能是別的工作的機器，做完的 `stop` 會把它關掉。確定是自己用 `HYBRID_KEEP=1` 留下的，才設 `HYBRID_KEEP=1` 或 `COLAB_REUSE=1` 接著用。沒設的話，那台不是這次開的，跑完不要關它（確定是自己留著、不用了再自己關）：腳本開跑前會先查同名機器，開跑、結束與按 Ctrl+C 中斷時列出這次要關的機器（查不到時列出全部，並提醒 log 有「同名 session 已經開著」的那台不要關）。`HYBRID_KEEP` 只要有值（連 `0` 也算），上游就會沿用已經開著的同名機器，值不是 `1` 時做完還會把它關掉。
 
 ## 開機前先估要開幾台（新副本才有，上游 2026-11-06 起）
 
@@ -1104,7 +1104,7 @@ python3 <副本>/cloud/colab_plan.py <…同上…> --local busy                
 - 速度係數用上游的 RTX 5090 校正（G4 約 1.5 倍本機、開機約 3.7 分、每台約 9 單元／小時），本機是 16GB 顯卡時，本機時間和建議台數都要打折看。傳資料夾時，環境音鏡（`out/h3/<鏡>_amb/`）也會算進去，只重拍幾鏡時改傳那幾鏡的 spec。
 - 建議的停止條件是「多開一台，每多花 1 單元要省至少 5 分鐘」。
 - **不要照打它最後印的指令**：那些指令會設 `HYBRID_COLAB_HOMES` 或 `COLAB_HOMES`，或直接跑 `hybrid_h3.py`、`colab_only.py`、`colab_h3.py`，繞過本 skill 的授權與花費關卡。一律走 `local_film_setup.py colab`。預設一台，建議超過一台時，把一台那列的時間與單元一併報給使用者。
-- **同帳號開第二台**：要同時符合三件事，腳本會檢查：本機＋雲端一起跑、本機 runtime 已通過 `record-runtime`（重跑 `install` 會清掉這個紀錄，要再跑一次）、每鏡的 `spec.json` 已經存在。所以只適用手寫 spec 或重拍（重拍要先把舊 `clip.mp4` 改名，並逐鏡改 `spec.json` 的 `seed`）；一般範本第一次拍沒有 spec，`make_film.py` 也沒有只產 spec 的階段，這時維持一台。使用者同意兩台合計的花費（上游 11-06 實測約 20 單元／小時）後，執行 `colab hybrid --machines 2 pipeline/<片名>/out/h3/S01 … --yes`，路徑以副本根為準；少於 8 鏡（`HYBRID_MIN`）不會開雲端。最多兩台，第二個帳號仍不放行。`hybrid` 不接受 `--name`，要換 session 名稱改設環境變數 `COLAB_NAME`。佇列做完會自動關機；設了 `HYBRID_KEEP=1`、中途中斷或雲端開機安裝失敗時，這次開的機器要自己關（兩台就各關一次）：沒設 `COLAB_NAME` 時是 `colab stop`、`colab --name h3_2 stop`，設了就是 `colab --name <COLAB_NAME> stop`、`colab --name <COLAB_NAME>_2 stop`，再用 `colab status` 確認。沒設 `HYBRID_KEEP` 也沒設 `COLAB_REUSE=1` 時，開跑前就開著的同名機器不是這次開的，上游沒用也沒關，不要關它。全雲端沒有本機 H3，維持一台。
+- **同帳號開第二台**：要同時符合三件事，腳本會檢查：本機＋雲端一起跑、本機 runtime 已通過 `record-runtime`（重跑 `install` 會清掉這個紀錄，要再跑一次）、每鏡的 `spec.json` 已經存在。所以只適用手寫 spec 或重拍（重拍要先把舊 `clip.mp4` 改名，並逐鏡改 `spec.json` 的 `seed`）；一般範本第一次拍沒有 spec，`make_film.py` 也沒有只產 spec 的階段，這時維持一台。使用者同意兩台合計的花費（上游 11-06 實測約 20 單元／小時）後，執行 `colab hybrid --machines 2 pipeline/<片名>/out/h3/S01 … --yes`，路徑以副本根為準；接力鏡（spec 有 `first_clip`）以外少於 8 鏡（`HYBRID_MIN`）不會開雲端。最多兩台，第二個帳號仍不放行。`hybrid` 不接受 `--name`，要換 session 名稱改設環境變數 `COLAB_NAME`。佇列做完會自動關機；設了 `HYBRID_KEEP=1`、中途中斷或雲端開機安裝失敗時，這次開的機器要自己關（兩台就各關一次）：沒設 `COLAB_NAME` 時是 `colab stop`、`colab --name h3_2 stop`，設了就是 `colab --name <COLAB_NAME> stop`、`colab --name <COLAB_NAME>_2 stop`，再用 `colab status` 確認。沒設 `HYBRID_KEEP` 也沒設 `COLAB_REUSE=1` 時，開跑前就開著的同名機器不是這次開的，上游沒用也沒關，不要關它。全雲端沒有本機 H3，維持一台。
 
 ## 花費與時間（上游實測）
 
@@ -3388,8 +3388,10 @@ def cmd_status(args: argparse.Namespace) -> int:
     remote = run(["git", "ls-remote", up.get("url", ""), "HEAD"], timeout=30)
     if remote:
         head = remote.split()[0]
-        again = tool_command("install", f"--tier {state.get('selected_tier', 'auto')}", args.home)
-        print("上游狀態：" + ("已是最新" if head == local else f"上游有新 commit {head[:7]}，重跑 {again} 會 fast-forward"))
+        cli_flag = " --colab-cli" if state.get("colab_cli") and state.get("mode") != "colab" else ""
+        again = tool_command("install", f"--tier {state.get('selected_tier', 'auto')}{cli_flag}", args.home)
+        cleared = "（重跑 install 會清掉 runtime 安裝紀錄，之後要再跑 record-runtime）" if state.get("runtime_installed") else ""
+        print("上游狀態：" + ("已是最新" if head == local else f"上游有新 commit {head[:7]}，重跑 {again} 會 fast-forward{cleared}"))
     else:
         print("上游狀態：查不到（離線或網路受限）")
     if state.get("mode") == "colab":
@@ -3596,7 +3598,7 @@ def hybrid_preflight_error(repo: Path, args: list[str]) -> str | None:
         if (folder / "clip.mp4").exists():
             done.append(tok)
     if done:
-        return ("這些鏡已經有 clip.mp4，上游會跳過它們，但要不要開雲端是照全部鏡數算：" + "、".join(done)
+        return ("這些鏡已經有 clip.mp4，上游會跳過它們，但要不要開雲端是照接力鏡以外的鏡數算：" + "、".join(done)
                 + "。從清單拿掉；要重拍就先把舊的 clip.mp4 改名，並改 spec 的 seed")
     return comfy_error()
 
@@ -3799,9 +3801,10 @@ def shell_arg(text: str) -> str:
     POSIX shells get shlex quoting. On Windows a plain name or path (word characters and . : \\ / -) stays bare;
     anything else goes in double quotes by the C runtime rules (backslashes before a quote doubled), which cmd and
     PowerShell both read literally for & | < > ^ ; ( ) , and spaces. Still not safe in both: % (cmd), $ and `
-    (PowerShell), and quote marks, including the curly ones PowerShell also takes as quotes. Commands that boot or keep
-    a machine therefore refuse session names outside SAFE_SESSION; an older machine's name or a --home path with those
-    characters may still need quoting by hand on Windows.
+    (PowerShell), quote marks (including the curly ones PowerShell also takes as quotes), ! in a cmd with delayed
+    expansion, and a backslash right before the closing quote, which newer PowerShell may pass on doubled. Commands that
+    boot or keep a machine therefore refuse session names outside SAFE_SESSION; an older machine's name or a --home path
+    with those characters may still need quoting by hand on Windows.
     """
     if re.fullmatch(r"[\w.-]+", text):
         return text
@@ -3838,6 +3841,15 @@ def home_option(home: Path | None = None) -> str:
     return f"--home {shell_arg(str(home))} " if home != default_home() else ""
 
 
+def install_for_colab(state: dict | None) -> str:
+    """The install that gives this computer what colab needs, without turning a local install into the Colab tier."""
+    state = state or {}
+    if state.get("mode") in (None, "colab"):
+        return tool_command("install", "--tier colab")
+    again = tool_command("install", f"--tier {state.get('selected_tier', 'auto')} --colab-cli")
+    return again + ("（會清掉 runtime 安裝紀錄，之後要再跑 record-runtime）" if state.get("runtime_installed") else "")
+
+
 def install_rerun(args: argparse.Namespace, mode: str) -> str:
     """The install command to run again: the same tier, --colab-cli and --home as this run."""
     rest = "--tier colab" if mode == "colab" else f"--tier {args.tier}" + (" --colab-cli" if getattr(args, "colab_cli", False) else "")
@@ -3859,16 +3871,22 @@ def hybrid_sessions(machines: int) -> list[str]:
     return [name] + [f"{name}_{k}" for k in range(2, machines + 1)]
 
 
-def hybrid_taken(cli: str, machines: int) -> list[str]:
-    """Hybrid sessions already on before the run: upstream neither uses nor stops them, since they may belong to other work.
+def hybrid_taken(cli: str, machines: int) -> tuple[list[str], list[str]]:
+    """(already on, could not tell) for the hybrid sessions before the run: upstream neither uses nor stops one that is on.
 
     With COLAB_REUSE=1 or any HYBRID_KEEP value upstream reuses a running one instead, so none count as left alone.
     """
     if hybrid_reuses():
-        return []
+        return [], []
     print("[local-ai-short-film] 先查同名的雲端機器是不是已經開著（不花單元，每台最多約 1 分鐘）。", flush=True)
-    return [name for name in hybrid_sessions(machines)
-            if (colab_exec(cli, name, f"print({STATE_MARK!r} + 'ON')\n", STATE_MARK, tries=1, timeout=60) or "").startswith("ON")]
+    taken, unknown = [], []
+    for name in hybrid_sessions(machines):
+        answer = colab_exec(cli, name, f"print({STATE_MARK!r} + 'ON')\n", STATE_MARK, tries=1, timeout=60)
+        if answer is None:
+            unknown.append(name)
+        elif answer.startswith("ON"):
+            taken.append(name)
+    return taken, unknown
 
 
 def hybrid_min() -> int | None:
@@ -3879,12 +3897,32 @@ def hybrid_min() -> int | None:
         return None
 
 
+def hybrid_env_error() -> str | None:
+    """STOP reason when hybrid_h3.py could not read HYBRID_CHUNK or HYBRID_MIN (it calls int() on both first), or None."""
+    for name in ("HYBRID_CHUNK", "HYBRID_MIN"):
+        try:
+            int(os.environ.get(name, "8"))
+        except ValueError:
+            return f"環境變數 {name} 要是整數（上游讀不懂時會直接結束），改好再跑"
+    return None
+
+
+def hybrid_share_ok() -> bool:
+    """Upstream calls float() on HYBRID_CLOUD_SHARE, only when a Colab opens."""
+    try:
+        float(os.environ.get("HYBRID_CLOUD_SHARE", "0.5"))
+    except ValueError:
+        return False
+    return True
+
+
 def hybrid_shared_shots(repo: Path, shots: list[str]) -> int:
     """Shots upstream may send to Colab: a relay shot (its spec has first_clip) always runs locally, in order."""
     count = 0
     for tok in shots:
         try:
-            relay = "first_clip" in json.loads((copy_relative(repo, tok) / "spec.json").read_text(encoding="utf-8"))
+            folder = Path(tok) if Path(tok).is_absolute() else repo / tok  # upstream: Path(d) from the copy, no ~ expansion
+            relay = "first_clip" in json.loads((folder / "spec.json").read_text(encoding="utf-8"))
         except Exception:  # upstream's _relay treats anything unreadable as shared
             relay = False
         count += not relay
@@ -3897,7 +3935,7 @@ def hybrid_reuses() -> bool:
 
 
 def hybrid_stop_steps(machines: int, taken: list[str] | tuple[str, ...] = (), interrupted: bool = False,
-                      cloud: bool = True) -> str:
+                      cloud: bool = True, unknown: list[str] | tuple[str, ...] | None = None) -> str:
     """How to be sure no machine this hybrid run opened is left on, without touching one that was on before it.
 
     Upstream stops a machine only once its queue loop has started. A same-name machine that is already on is skipped
@@ -3909,26 +3947,31 @@ def hybrid_stop_steps(machines: int, taken: list[str] | tuple[str, ...] = (), in
     keep = os.environ.get("HYBRID_KEEP")
     if hybrid_reuses():
         if interrupted:
-            before = "設了 COLAB_REUSE=1 或 HYBRID_KEEP，上游沿用了已經開著的同名機器（那台若是別的工作還在用，先和使用者確認再關）"
+            before = "設了 COLAB_REUSE=1 或 HYBRID_KEEP 時，開跑前就開著的同名機器（如果有）會被上游沿用；那台若是別的工作還在用，先和使用者確認再關"
         else:
             before = ("設了 COLAB_REUSE=1 或 HYBRID_KEEP，上游會沿用已經開著的同名機器"
                       + ("，做完不關（那台若是別的工作還在用，會互相干擾）" if keep == "1"
                          else "，做完連它一起關掉（那台若是別的工作還在用，成果會跟著沒了）"))
-    elif taken:
-        before = (f"{'、'.join(taken)} 開跑前就開著：上游不會用也不會關，那不是這次開的機器，不要關它"
-                  "（確定是自己留著的：要接著用就設 COLAB_REUSE=1 再跑，不用了再自己關）")
     else:
-        before = "log 出現「同名 session 已經開著」的那台不是這次開的，上游沒用也沒關，不要關它"
+        # unknown is None when no check ran (the cost gate); otherwise the names the check could not reach
+        own = "（確定是自己留著的：要接著用就設 COLAB_REUSE=1 再跑，不用了再自己關）"
+        parts = [f"{'、'.join(taken)} 開跑前就開著：上游不會用也不會關，那不是這次開的機器，不要關它{own}"] if taken else []
+        if unknown is None or unknown:
+            where = f"（{'、'.join(unknown)} 沒查到）" if unknown else ""
+            parts.append(f"log 出現「同名 session 已經開著」的那台不是這次開的，上游沒用也沒關，不要關它{where}"
+                         + ("" if taken else own))
+        before = "；".join(parts)
     mine = [n for n in hybrid_sessions(machines) if n not in taken]
     if not mine:
-        return before + "；這次沒有開新的雲端機器，鏡頭全部在本機做"
+        return (before + "；" if before else "") + "這次沒有開新的雲端機器，鏡頭全部在本機做"
     each = "（每台各關一次）" if len(mine) > 1 else ""
     stops = "、".join(colab_command(n, "stop") for n in mine)
     status = colab_command("h3", "status")
+    tail = f"。{before}" if before else ""
     if interrupted:
-        return f"中斷時上游不會關掉這次開的機器，要自己關{each}：{stops}，再用 {status} 確認。{before}"
+        return f"中斷時上游不會關掉這次開的機器，要自己關{each}：{stops}，再用 {status} 確認{tail}"
     return (f"跑完一律用 {status} 確認：佇列做完上游會在背景關掉這次開的機器，"
-            f"但設了 HYBRID_KEEP=1、中途中斷，或雲端開機安裝失敗時不會關，要自己關{each}：{stops}。{before}")
+            f"但設了 HYBRID_KEEP=1、中途中斷，或雲端開機安裝失敗時不會關，要自己關{each}：{stops}{tail}")
 
 
 def gate_stop_hint(sub: str, session: str, machines: int = 1, cloud: bool = True) -> str:
@@ -5042,7 +5085,7 @@ def colab_main(args: argparse.Namespace) -> int:
     up = (state or {}).get("upstream") or {}
     repo = Path(up.get("path", "")) if up.get("path") else None
     if not repo or not (repo / "cloud" / "colab_h3.py").is_file():
-        print(f"STOP：找不到含 cloud/colab_h3.py 的上游副本；先跑 {tool_command('install', '--tier colab')}。")
+        print(f"STOP：找不到含 cloud/colab_h3.py 的上游副本；先跑 {install_for_colab(state)}。")
         return 2
     machines, hybrid_cloud = 1, True
     if sub == "batch":
@@ -5073,13 +5116,17 @@ def colab_main(args: argparse.Namespace) -> int:
             print(f"STOP：{why}。")
             return 2
         rest = rest[:idx + 1] + tail
-        if hybrid_min() is None:
-            print("STOP：環境變數 HYBRID_MIN 要是整數（上游讀不懂時會直接結束），改好再跑。")
+        why = hybrid_env_error()
+        if why:
+            print(f"STOP：{why}。")
             return 2
         hybrid_cloud = hybrid_shared_shots(repo, tail) >= hybrid_min()  # fewer shared shots: upstream opens no Colab at all
+        if hybrid_cloud and not hybrid_share_ok():
+            print("STOP：環境變數 HYBRID_CLOUD_SHARE 要是數字（例如 0.6；上游讀不懂時會直接結束），改好或拿掉再跑。")
+            return 2
     # Check the token before running the CLI at all (colab_cli_info would call `colab version`).
     if not find_colab_cli():
-        print(f"STOP：找不到 colab 指令；重跑 {tool_command('install', '--tier colab')}，或 uv tool install {COLAB_PACKAGE}。")
+        print(f"STOP：找不到 colab 指令；重跑 {install_for_colab(state)}，或 uv tool install {COLAB_PACKAGE}。")
         return 2
     if not colab_logged_in():
         # Without a cached token the CLI waits for a pasted code on stdin: never let an agent hang on it.
@@ -5098,13 +5145,18 @@ def colab_main(args: argparse.Namespace) -> int:
             cost = BATTLE_FILM_COST
         if machines > 1:
             cost = f"同一帳號開 {machines} 台 G4，開著時合計約 20 單元／小時，每台各自開機；單台參考：{cost}"
+        if not hybrid_cloud:
+            cost = f"鏡頭（不含接力鏡）少於 {hybrid_min()} 支（HYBRID_MIN），上游預計全部在本機跑、不開雲端機器，不花單元"
         if not state.get("colab_h3_region_ack"):
             print("STOP：使用者還沒確認 MiniMax H3 授權地區風險（Colab G4 機房在美國／歐盟，屬授權排除地區）。"
                   f"先讓使用者讀 references/colab-cloud.md〈授權地區〉，同意後執行 {tool_command('colab-ack', '--accept-h3-region-risk')}。")
             return 3
         if not approved:
-            print(f"STOP：{sub} 會花 Colab 運算單元：{cost}。{gate_stop_hint(sub, colab_session_name(rest, idx), machines, hybrid_cloud)}。"
-                  "把花費告訴使用者、取得同意後，同一行加 --yes 再執行。")
+            if hybrid_cloud:
+                print(f"STOP：{sub} 會花 Colab 運算單元：{cost}。{gate_stop_hint(sub, colab_session_name(rest, idx), machines, hybrid_cloud)}。"
+                      "把花費告訴使用者、取得同意後，同一行加 --yes 再執行。")
+            else:
+                print(f"STOP：hybrid 這次預計不花 Colab 運算單元：{cost}。把這點告訴使用者、取得同意後，同一行加 --yes 再執行。")
             return 3
         print(f"[local-ai-short-film] 已取得同意：{sub}（{cost}）")
     py = python_312()
@@ -5118,10 +5170,10 @@ def colab_main(args: argparse.Namespace) -> int:
     cmd = py + [str(repo / "cloud" / script)] + rest
     print("[local-ai-short-film] " + " ".join(cmd), flush=True)
     stdin = None if sys.stdin and sys.stdin.isatty() else subprocess.DEVNULL
-    taken = hybrid_taken(find_colab_cli(), machines) if sub == "hybrid" and hybrid_cloud else []
+    taken, unknown = hybrid_taken(find_colab_cli(), machines) if sub == "hybrid" and hybrid_cloud else ([], [])
     if sub == "hybrid":
         print("[local-ai-short-film] " + (f"第二台的 session 名稱是 {hybrid_sessions(machines)[1]}。" if machines > 1 and hybrid_cloud else "")
-              + hybrid_stop_steps(machines, taken, cloud=hybrid_cloud) + "。", flush=True)
+              + hybrid_stop_steps(machines, taken, cloud=hybrid_cloud, unknown=unknown) + "。", flush=True)
     if sub in GUARDED_SUBS:
         stopped = setup_guard(find_colab_cli(), colab_session_name(rest, idx), sub, repo, accept_fails)
         if stopped is not None:
@@ -5141,10 +5193,10 @@ def colab_main(args: argparse.Namespace) -> int:
             code = subprocess.call(cmd, cwd=str(repo), env=hybrid_env(machines) if sub == "hybrid" else colab_env(), stdin=stdin)
         except KeyboardInterrupt:
             if sub == "hybrid":  # an interrupted run is one upstream does not clean up
-                print("\n[local-ai-short-film] hybrid 被中斷。" + hybrid_stop_steps(machines, taken, True, hybrid_cloud) + "。", flush=True)
+                print("\n[local-ai-short-film] hybrid 被中斷。" + hybrid_stop_steps(machines, taken, True, hybrid_cloud, unknown) + "。", flush=True)
             raise
     if sub == "hybrid":  # the note printed at the start has scrolled away by now
-        print(f"[local-ai-short-film] hybrid 結束（結束代碼 {code}）。" + hybrid_stop_steps(machines, taken, cloud=hybrid_cloud) + "。", flush=True)
+        print(f"[local-ai-short-film] hybrid 結束（結束代碼 {code}）。" + hybrid_stop_steps(machines, taken, cloud=hybrid_cloud, unknown=unknown) + "。", flush=True)
     if sub in ("start", "full-setup"):
         return post_setup_check(find_colab_cli(), colab_session_name(rest, idx), h3_only, code)
     return code
@@ -5564,7 +5616,6 @@ class ColabFilmOutcomeTests(unittest.TestCase):
         self.assertNotRegex(screen, r"local_film_setup\.py colab (start|stop|pull|batch-pull|forget)")
 
 
-class ColabPullTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -6480,17 +6531,17 @@ class ColabCommandWiringTests(unittest.TestCase):
         with patch.object(local_film_setup, "colab_exec", return_value="ON") as run, patch.dict(local_film_setup.os.environ):
             for key in ("COLAB_NAME", "COLAB_REUSE", "HYBRID_KEEP"):
                 local_film_setup.os.environ.pop(key, None)
-            self.assertEqual(local_film_setup.hybrid_taken("colab", 2), ["h3", "h3_2"])
+            self.assertEqual(local_film_setup.hybrid_taken("colab", 2), (["h3", "h3_2"], []))
             for key, value in (("COLAB_REUSE", "1"), ("HYBRID_KEEP", "0")):
                 with self.subTest(key=key):
                     run.reset_mock()
                     with patch.dict(local_film_setup.os.environ, {key: value}):
-                        self.assertEqual(local_film_setup.hybrid_taken("colab", 2), [])
+                        self.assertEqual(local_film_setup.hybrid_taken("colab", 2), ([], []))
                     self.assertFalse(run.called)
         with patch.object(local_film_setup, "colab_exec", return_value=None), patch.dict(local_film_setup.os.environ):
             local_film_setup.os.environ.pop("COLAB_REUSE", None)
             local_film_setup.os.environ.pop("HYBRID_KEEP", None)
-            self.assertEqual(local_film_setup.hybrid_taken("colab", 1), [])
+            self.assertEqual(local_film_setup.hybrid_taken("colab", 1), ([], ["h3"]))
 
     def test_hybrid_stop_steps_skip_machines_that_were_on(self):
         steps = local_film_setup.hybrid_stop_steps
@@ -6535,7 +6586,8 @@ class ColabCommandWiringTests(unittest.TestCase):
 
     def test_setup_hints_keep_the_home_option(self):
         home = local_film_setup.shell_arg(str(self.home))
-        (self.home / local_film_setup.STATE_FILE).write_text(json.dumps({"upstream": {"path": str(self.repo)}}), encoding="utf-8")
+        (self.home / local_film_setup.STATE_FILE).write_text(json.dumps({"upstream": {"path": str(self.repo)}, "mode": "colab"}),
+                                                             encoding="utf-8")
         with patch.object(local_film_setup, "find_colab_cli", return_value="colab"), \
                 patch.object(local_film_setup, "colab_logged_in", return_value=True), \
                 contextlib.redirect_stdout(io.StringIO()) as screen:
@@ -6597,7 +6649,8 @@ class ColabCommandWiringTests(unittest.TestCase):
             self.assertIn("不會開雲端機器", self.screen)
             self.assertNotRegex(self.screen, r"local_film_setup\.py colab (--name \S+ )?stop")
             self.colab(["hybrid", "pipeline/x/out/h3/S01"])
-            self.assertIn("不會開雲端機器", self.screen)
+            self.assertIn("預計不花 Colab 運算單元", self.screen)
+            self.assertNotIn("會花 Colab 運算單元", self.screen)
 
     def test_hybrid_wording_follows_upstream_reuse_switches(self):
         steps = local_film_setup.hybrid_stop_steps
@@ -6699,10 +6752,92 @@ class ColabCommandWiringTests(unittest.TestCase):
             local_film_setup.os.environ.pop("COLAB_REUSE")
             local_film_setup.os.environ["HYBRID_KEEP"] = "1"
             kept = steps(1)
-        self.assertIn("沿用了已經開著的同名機器", interrupted)
+        self.assertIn("（如果有）會被上游沿用", interrupted)
         self.assertNotIn("做完連它一起關掉", interrupted)
         self.assertFalse(gated.startswith("開跑前腳本會先查同名機器"))
         self.assertIn("會互相干擾", kept)
+
+
+    def test_missing_cli_hint_keeps_a_local_install_local(self):
+        (self.home / local_film_setup.STATE_FILE).write_text(json.dumps(
+            {"upstream": {"path": str(self.repo)}, "mode": "runtime-eligible", "selected_tier": "16gvram-32gram"}), encoding="utf-8")
+        with patch.object(local_film_setup, "find_colab_cli", return_value=None), contextlib.redirect_stdout(io.StringIO()) as screen:
+            self.assertEqual(local_film_setup.cmd_colab(argparse.Namespace(home=self.home, colab_args=["status"])), 2)
+        self.assertIn("local_film_setup.py install --tier 16gvram-32gram --colab-cli", screen.getvalue())
+        self.assertNotIn("--tier colab", screen.getvalue())
+
+    def test_no_cloud_consent_line_matches_the_gate(self):
+        with patch.object(local_film_setup, "hybrid_preflight_error", return_value=None), \
+                patch.object(local_film_setup, "hybrid_machines_error", return_value=None), \
+                patch.dict(local_film_setup.os.environ):
+            for key in ("HYBRID_MIN", "HYBRID_CHUNK", "HYBRID_CLOUD_SHARE"):
+                local_film_setup.os.environ.pop(key, None)
+            self.colab(["hybrid", "--machines", "2", "pipeline/x/out/h3/S01", "--yes"])
+        self.assertIn("已取得同意：hybrid（鏡頭（不含接力鏡）少於 8 支", self.screen)
+        self.assertNotIn("單元／小時", self.screen)
+
+    def test_unreadable_hybrid_numbers_stop_like_upstream(self):
+        shots = [f"pipeline/x/out/h3/S{i:02}" for i in range(8)]
+        with patch.object(local_film_setup, "hybrid_preflight_error", return_value=None), \
+                patch.object(local_film_setup, "hybrid_machines_error", return_value=None), \
+                patch.object(local_film_setup, "colab_exec", return_value=""):
+            with patch.dict(local_film_setup.os.environ, {"HYBRID_CHUNK": "x"}):
+                code, _, _, call = self.colab(["hybrid", "pipeline/x/out/h3/S01", "--yes"])
+            self.assertEqual(code, 2)
+            self.assertIn("HYBRID_CHUNK", self.screen)
+            with patch.dict(local_film_setup.os.environ, {"HYBRID_CLOUD_SHARE": "most"}):
+                local_film_setup.os.environ.pop("HYBRID_MIN", None)
+                code, _, _, call = self.colab(["hybrid", *shots, "--yes"])
+                self.assertEqual(code, 2)
+                self.assertIn("HYBRID_CLOUD_SHARE", self.screen)
+                code, _, _, call = self.colab(["hybrid", "pipeline/x/out/h3/S01", "--yes"])  # no Colab: upstream never reads it
+                self.assertEqual(code, 0)
+
+    def test_hybrid_check_that_could_not_reach_points_to_the_log(self):
+        steps = local_film_setup.hybrid_stop_steps
+        with patch.dict(local_film_setup.os.environ):
+            for key in ("COLAB_NAME", "COLAB_REUSE", "HYBRID_KEEP"):
+                local_film_setup.os.environ.pop(key, None)
+            unreached, clean, mixed = steps(2, [], unknown=["h3_2"]), steps(1, [], unknown=[]), steps(2, ["h3"], unknown=["h3_2"])
+        self.assertIn("（h3_2 沒查到）", unreached)
+        self.assertIn("COLAB_REUSE=1 再跑", unreached)
+        self.assertNotIn("同名 session", clean)
+        self.assertTrue(clean.endswith("local_film_setup.py colab stop"))
+        self.assertIn("h3 開跑前就開著", mixed)
+        self.assertIn("（h3_2 沒查到）", mixed)
+
+    def test_relay_check_reads_paths_like_upstream(self):
+        relay = self.repo / "~" / "x"
+        relay.mkdir(parents=True)
+        (relay / "spec.json").write_text(json.dumps({"first_clip": "a.mp4"}), encoding="utf-8")
+        self.assertEqual(local_film_setup.hybrid_shared_shots(self.repo, ["~/x"]), 0)
+
+    def test_status_repeats_colab_cli_and_warns_about_runtime(self):
+        (self.home / local_film_setup.STATE_FILE).write_text(json.dumps({
+            "upstream": {"path": str(self.repo), "url": "https://example.invalid/x.git"}, "mode": "runtime-eligible",
+            "selected_tier": "16gvram-32gram", "installed_at": "2026-11-12", "runtime_installed": True, "colab_cli": {"path": "colab"}}),
+            encoding="utf-8")
+        with patch.object(local_film_setup, "git", return_value=SimpleNamespace(stdout="aaaaaaa\n")), \
+                patch.object(local_film_setup, "run", return_value="bbbbbbb\tHEAD"), \
+                contextlib.redirect_stdout(io.StringIO()) as screen:
+            local_film_setup.main(["status", "--home", str(self.home)])
+        home = local_film_setup.shell_arg(str(self.home))
+        self.assertIn(f"local_film_setup.py install --home {home} --tier 16gvram-32gram --colab-cli", screen.getvalue())
+        self.assertIn("record-runtime", screen.getvalue())
+
+
+    def test_install_hints_keep_a_local_install_local(self):
+        hint = local_film_setup.install_for_colab
+        self.assertEqual(hint(None), "local_film_setup.py install --tier colab")
+        self.assertEqual(hint({"mode": "colab"}), "local_film_setup.py install --tier colab")
+        local = hint({"mode": "runtime-eligible", "selected_tier": "16gvram-32gram", "runtime_installed": True})
+        self.assertTrue(local.startswith("local_film_setup.py install --tier 16gvram-32gram --colab-cli"))
+        self.assertIn("record-runtime", local)
+        (self.home / local_film_setup.STATE_FILE).write_text(json.dumps(
+            {"upstream": {"path": str(self.home / "gone")}, "mode": "runtime-eligible", "selected_tier": "16gvram-32gram"}), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as screen:
+            self.assertEqual(local_film_setup.cmd_colab(argparse.Namespace(home=self.home, colab_args=["status"])), 2)
+        self.assertIn("install --tier 16gvram-32gram --colab-cli", screen.getvalue())
 
 
 class ColabBatchRecordTests(unittest.TestCase):

@@ -1,0 +1,70 @@
+DJ_SHARED = ("out/voice/ming/dj_align.json", "out/voice/ming/dj_align_orig.json")
+DJ_SYNC_MARK = "DJ_SYNC "
+
+
+def push_dj_alignment(cli: str, session: str, repo: Path, fd: Path) -> None:
+    """Make upstream upload the DJ alignment files changed here.
+
+    dj_align.py, dj_pause.py and rap-battle's dj_align_refresh.py rewrite them on this computer, often to the same
+    length; upstream skips such an out/ file and later unpacks the VM's older copy over ours. A VM copy whose content
+    differs is removed first, so upstream sees it missing and uploads ours.
+    """
+    local = {rel: hashlib.sha256((fd / rel).read_bytes()).hexdigest() for rel in DJ_SHARED if (fd / rel).is_file()}
+    if not local:
+        return
+    root = "/content/repo/" + fd.resolve().relative_to(repo.resolve()).as_posix()
+    code = ("import hashlib, json, os\n"
+            f"root = {json.dumps(root)}\nlocal = {json.dumps(local)}\ngone = []\n"
+            "for rel, digest in local.items():\n"
+            "    p = os.path.join(root, rel)\n"
+            "    if os.path.isfile(p) and hashlib.sha256(open(p, 'rb').read()).hexdigest() != digest:\n"
+            "        os.remove(p)\n"
+            "        gone.append(rel)\n"
+            f"print({DJ_SYNC_MARK!r} + json.dumps(gone))\n")
+    answer = colab_exec(cli, session, code, DJ_SYNC_MARK)
+    if answer is None:
+        echo("[local-ai-short-film] 沒辦法比對雲端的 DJ 對齊檔；本機改過、長度又剛好一樣的話，這次不會上傳，跑完拿回來時還會被雲端的舊版蓋掉。\n")
+        return
+    try:
+        gone = json.loads(answer.splitlines()[0]) if answer else []
+    except ValueError:
+        gone = []
+    if gone:
+        echo(f"[local-ai-short-film] 本機改過的 DJ 對齊檔和雲端不同，先刪掉雲端那份，這次一定重新上傳：{'、'.join(gone)}\n")
+
+
+
+# ----
+def dj_refresh_command(fd: Path, keys: str) -> str:
+    """rap-battle's dj_align_refresh.py for this film, with full paths so it runs as printed from any folder."""
+    tool = Path(__file__).resolve().parents[2] / "rap-battle" / "scripts" / "dj_align_refresh.py"
+    where = shell_arg(str(tool)) if tool.is_file() else "<rap-battle skill 資料夾>/scripts/dj_align_refresh.py"
+    return f"{'py -3' if on_windows() else 'python3'} {where} {shell_arg(str(fd.resolve()))} {keys}"
+
+
+
+# ----
+        engine = env.get("DJ_TTS", "ming")
+        unreviewed = battle_unreviewed_lines(fd, engine)
+        if unreviewed and not allow_review:
+            voice = "out/voice/" + ("ming" if engine == "ming" else "bv")
+            folders = ("cand", "cand_trunc") if engine == "ming" else ("cand",)
+            paths = [p for key in unreviewed for p in [f"{voice}/{key}.wav"] + [f"{voice}/{d}/{key}_*" for d in folders]]
+            names = " ".join(key[3:] if key.startswith("dj_") else key for key in unreviewed)
+            after = ""
+            if engine == "ming":  # upstream dj_align.py and dj_pause.py work on out/voice/ming only
+                paths += [f"{voice}/{key}_orig.wav" for key in unreviewed if (fd / voice / f"{key}_orig.wav").is_file()]
+                if (fd / voice / "dj_align.json").is_file() or (fd / voice / "dj_align_orig.json").is_file():
+                    # dj_align_orig.json is shared by every paused line; the tool refreshes only the re-read ones
+                    after = (f"；這支片跑過 dj_align.py／dj_pause.py：dj 和 audio 要分開跑，dj 重念後先重跑 dj_align.py，再跑 "
+                             f"{dj_refresh_command(fd, names)}，要插停頓的句子之後才重插，dj_align.json 與 dj_align_orig.json 不要清"
+                             "（步驟見 rap-battle 的說明）")
+            else:
+                after = f"（改了 lines 的文字時，同一行再加 {' '.join(f'out/voice/tw_{name}.wav' for name in names.split())}）"
+            files = " ".join(shell_arg(p) for p in paths)
+            return (f"這幾句 DJ 口白沒通過聽寫：{' '.join(unreviewed)}。改 battle.json 的 dj.tts 後用 {colab_command(session, f'forget {rel} {files}')} "
+                    "清掉一起重念" + after + "，或人實際聽過確認沒問題再帶 --env ALLOW_REVIEW=1")
+
+# ----
+        if (fd / "battle.json").is_file():
+            push_dj_alignment(cli, session, repo, fd)
