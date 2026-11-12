@@ -1,0 +1,218 @@
+--- a/local_film_setup.py
++++ b/local_film_setup.py
+@@ -95,6 +95,8 @@
+ BATTLE_IMAGE_STAGES = {"chars", "scenes", "frames"}
+ # make_battle.py runs the stages in the order given, so `audio h3 specs` would shoot before the new specs are written.
+ BATTLE_ORDER = ["songtext", "yue", "songs", "dj", "audio", "chars", "scenes", "frames", "specs", "h3", "cut", "review", "srt"]
++# Stages that record, mix or film to the DJ lines (specs and h3 shoot to the mixed audio, cut and later use it).
++BATTLE_DJ_USERS = {"dj", "audio", "specs", "h3", "cut", "review", "srt"}
+ # Upstream's segments: each ends at a human review, so one film call may not cross from one group into the next.
+ BATTLE_GATE_GROUPS = ({"songtext", "yue"}, {"songs", "dj", "audio"}, BATTLE_IMAGE_STAGES, {"specs", "h3"}, {"cut", "review", "srt"})
+ # These may follow a leading audio stage: that audio only re-mixes, so it does not take the film past a human review.
+@@ -896,6 +898,46 @@
+         return []
+     return sorted(name for name, pick in picks.items()
+                   if isinstance(pick, dict) and pick.get("needs_review") and (voice / f"{name}.wav").is_file())
++
++
++def dj_timing_used(fd: Path) -> bool:
++    """The film ran upstream dj_align.py or dj_pause.py (their files sit in out/voice/ming), or dj_redo.py recorded pauses
++    for it (a new DJ voice clears the files, the settings stay)."""
++    voice = fd / "out" / "voice" / "ming"
++    return ((voice / "dj_align.json").is_file() or (voice / "dj_align_orig.json").is_file() or any(voice.glob("dj_*_orig.wav"))
++            or bool(dj_recorded_pauses(fd)))
++
++
++def dj_recorded_pauses(fd: Path) -> dict[str, list]:
++    """Lines with a pause recorded in dj_redo.py's settings, and the pause."""
++    pauses = dj_redo_ledger(fd).get("pauses")
++    if not isinstance(pauses, dict):
++        return {}
++    return {name: entry["args"] for name, entry in pauses.items()
++            if isinstance(entry, dict) and isinstance(entry.get("args"), list) and entry["args"]}
++
++
++def dj_redo_ledger(fd: Path) -> dict:
++    """rap-battle dj_redo.py's out/voice/ming/pause_settings.json, or {} when it is missing or unreadable."""
++    try:
++        data = json.loads((fd / "out" / "voice" / "ming" / "pause_settings.json").read_text(encoding="utf-8"))
++    except (OSError, ValueError):
++        return {}
++    return data if isinstance(data, dict) else {}
++
++
++def dj_take_matches(fd: Path, name: str, hashes) -> bool:
++    """True when hashes[name] is the sha256 of the line's recording in out/voice/ming now."""
++    wav = fd / "out" / "voice" / "ming" / f"dj_{name}.wav"
++    want = hashes.get(name) if isinstance(hashes, dict) else None
++    return isinstance(want, str) and bool(want) and wav.is_file() and hashlib.sha256(wav.read_bytes()).hexdigest() == want
++
++
++def dj_redo_command(fd: Path, keys: str) -> str:
++    """rap-battle's dj_redo.py for this film, with full paths so it runs as printed from any folder."""
++    tool = Path(__file__).resolve().parents[2] / "rap-battle" / "scripts" / "dj_redo.py"
++    where = shell_arg(str(tool)) if tool.is_file() else "<rap-battle skill 資料夾>/scripts/dj_redo.py"
++    return f"{'py -3' if on_windows() else 'python3'} {where} {shell_arg(str(fd.resolve()))} {keys}"
+ 
+ 
+ def battle_film_error(fd: Path, stages: list[str], env: dict[str, str] | None = None, session: str = "h3",
+@@ -934,12 +976,47 @@
+     if "dj" in stages and allow_review:
+         return ("dj 不能和 ALLOW_REVIEW=1 一起跑（本機環境變數有設也算，上游會自動帶上去）：上游放行時，這次新念壞的句子不會停下，"
+                 "會直接混進 audio。先單獨跑 dj、不帶 ALLOW_REVIEW，人聽過沒通過的句子，再跑帶 --env ALLOW_REVIEW=1 的 audio")
++    pending = dj_redo_ledger(fd).get("pending")
++    if isinstance(pending, dict) and set(stages) & BATTLE_DJ_USERS:
++        redo = pending.get("mode") == "redo"
++        again = " ".join(pending.get("keys") or []) if redo else "--rebuild"
++        return (f"上一次 dj_redo（{'重念 ' + again if redo else again}）還沒做完：DJ 口白、對齊或停頓還沒弄好，"
++                f"含 {' '.join(s for s in stages if s in BATTLE_DJ_USERS)} 的 film 先不要跑。在有本機 runtime（Voice 環境）的電腦上用同一個指令接著做："
++                f"{dj_redo_command(fd, again)}"
++                + ("（上一次停在聽寫沒過：人實際聽過那幾句、確定只是聽寫聽錯，就在同一個指令加 --allow-review）"
++                   if redo and pending.get("stage") == "dj" and isinstance(pending.get("failed"), dict) and pending["failed"]
++                   and not (pending.get("missing") or pending.get("early") or pending.get("cut"))
++                   and all(dj_take_matches(fd, k, pending["failed"]) for k in pending["failed"]) else "")
++                + f"；做完再下 colab film。要放棄這一輪、把檔案放回開始前的樣子，就跑 {dj_redo_command(fd, '--abandon')}。"
++                "本機 runtime 在別台電腦的話，把片資料夾帶過去，在那台用它的路徑跑同一支工具，做完用那台的 out/voice/ming 整個取代這台的（先把這台的移走，不要合併）")
+     # out/bv.json (the dj job list) and out/voice/bv/picks.json stay when the lines themselves are forgotten
+     bv_used = ((fd / "out" / "bv.json").is_file() or (fd / "out" / "voice" / "bv" / "picks.json").is_file()
+                or any((fd / "out" / "voice" / "bv").glob("dj_*.wav")))
+     if {"dj", "audio"} & set(stages) and "DJ_TTS" not in env and bv_used:
+         return ("這支片用過 BreezyVoice 念 DJ 口白（有 out/bv.json 或 out/voice/bv/）：含 dj 或 audio 的 film 都要帶 --env DJ_TTS=breezyvoice，"
+                 "否則 dj 會改用 Ming、audio 會去讀 out/voice/ming；確定改回 Ming 就帶 --env DJ_TTS=ming")
++    # a new DJ voice clears dj_* (the pause originals too) and keeps the settings: mixing now loses those pauses
++    later = [s for s in stages if s in BATTLE_DJ_USERS - {"dj"}]
++    dj_lines = config.get("dj", {}).get("lines", {}) if isinstance(config.get("dj"), dict) else {}
++    # only lines still in battle.json: dj_redo.py --rebuild works on those, and a renamed line's old setting is moot
++    lost = sorted(n for n in dj_recorded_pauses(fd)
++                  if isinstance(dj_lines, dict) and n in dj_lines and not (fd / "out" / "voice" / "ming" / f"dj_{n}_orig.wav").is_file())
++    if later and lost and env.get("DJ_TTS", "ming") == "ming":
++        heard = dj_redo_ledger(fd).get("approved")
++        # a take a person kept with --allow-review is not sent to be recorded again
++        failed = [n for n in (key[3:] if key.startswith("dj_") else key for key in battle_unreviewed_lines(fd, "ming"))
++                  if not dj_take_matches(fd, n, heard)]
++        # a line with no take at all (every candidate cut short) has to be re-recorded along with them
++        failed += [n for n in dj_lines if n not in failed and not (fd / "out" / "voice" / "ming" / f"dj_{n}.wav").is_file()]
++        first = (f"有句子沒過聽寫或沒有口白（{'、'.join(failed)}）：先改 battle.json 的 dj.tts，再在有本機 runtime（Voice 環境）的電腦用 "
++                 f"{dj_redo_command(fd, ' '.join(failed))} 重念，它會列出記下的停頓，照舊就照它列的寫法給 --pause"
++                 "（人實際聽過、確定只是聽寫聽錯，就不用重念，直接做下一步，之後含 audio 的 film 帶 --env ALLOW_REVIEW=1）；" if failed else "")
++        return (f"out/voice/ming/pause_settings.json 記著 {'、'.join(lost)} 的停頓，但片裡沒有它們插停頓的原檔（換過 DJ 聲音，或清掉過 out/voice/ming/dj_*）："
++                f"含 {' '.join(later)} 的 film 現在跑會混出沒有停頓的口白，之後補上停頓時 DJ 鏡還要重拍。照換聲音的順序做：dj 單獨跑完；{first}"
++                f"再在有本機 runtime 的電腦跑 {dj_redo_command(fd, '--rebuild')} 把停頓插回去；最後才跑 audio。"
++                "本機 runtime 在別台電腦的話，把片資料夾帶過去，在那台用它的路徑跑，做完用那台的 out/voice/ming 整個取代這台的（先把這台的移走，不要合併）。"
++                "確定這些停頓都不要了（列出的每一句都改成不插），就在那台跑："
++                + dj_redo_command(fd, "--rebuild " + " ".join(f"--pause {shell_arg(n)}" for n in lost)))
+     shots = sorted(d for d in (fd / "out" / "h3").iterdir() if d.is_dir()) if (fd / "out" / "h3").is_dir() else []
+     made = [d for d in shots if (d / "clip.mp4").is_file()]
+     only = (env.get("ONLY") or os.environ.get("ONLY") or "").split()
+@@ -963,11 +1040,36 @@
+         if unreviewed and not allow_review:
+             voice = "out/voice/" + ("ming" if engine == "ming" else "bv")
+             folders = ("cand", "cand_trunc") if engine == "ming" else ("cand",)
++            names = [key[3:] if key.startswith("dj_") else key for key in unreviewed]
++            if engine == "ming" and dj_timing_used(fd):
++                # dj_align.json and dj_align_orig.json are shared by every line; clearing them breaks the other pauses
++                ledger = dj_redo_ledger(fd)  # an unfinished run (its "pending") already stopped the film above
++                heard = [n for n in names if dj_take_matches(fd, n, ledger.get("approved"))]
++                todo = [n for n in names if n not in heard]
++                if not todo:
++                    return (f"這幾句 DJ 口白沒通過聽寫：{' '.join(unreviewed)}，但已經有人聽過、用 dj_redo 的 --allow-review 留下這一版。"
++                            + ("確定就是這一版：先單獨跑 dj（不帶 ALLOW_REVIEW），再用帶 --env ALLOW_REVIEW=1 的 film 跑 audio 和之後的階段"
++                               if "dj" in stages else "確定就是這一版，同一個指令加 --env ALLOW_REVIEW=1 再跑")
++                            + "；不要再用 dj_redo 重念，會換掉人聽過的那一版")
++                pauses = ledger.get("pauses") if isinstance(ledger.get("pauses"), dict) else {}
++                left = {n: entry.get("wav") for n, entry in pauses.items() if isinstance(entry, dict)}
++                first = [n for n in todo if not dj_take_matches(fd, n, left)
++                         and ((fd / voice / f"dj_{n}_orig.wav").is_file() or (isinstance(pauses.get(n), dict) and pauses[n].get("args")))]
++                pause = (f"（{'、'.join(first)} 插過或記過停頓、但口白不是工具上次留下的那一版，要加 --pause \"{first[0]} 字=秒 …\"，"
++                         "寫現在要的字和秒數；沒加時工具會先停下，有記下的設定就一併列出）" if first else "")
++                also = (f"（{'、'.join(heard)} 已經有人聽過留下，不用重念；這幾句處理好之後，含 audio 的 film 帶 --env ALLOW_REVIEW=1）" if heard else "")
++                return (f"這幾句 DJ 口白沒通過聽寫：{' '.join(unreviewed)}。這支片跑過 dj_align.py 或 dj_pause.py，不要用 forget 清："
++                        f"先改 battle.json 的 dj.tts，再在有本機 runtime（Voice 環境）的電腦上跑：{dj_redo_command(fd, ' '.join(todo))}。"
++                        f"它會依序重念、檢查聽寫、重新對齊、更新 dj_align_orig.json、重插停頓{pause}{also}；做完再跑 audio。"
++                        "本機 runtime 在別台電腦的話，把片資料夾帶過去，在那台用它的路徑跑同一支工具，做完用那台的 out/voice/ming 整個取代這台的"
++                        "（先把這台的移走，不要合併：合併會留下那台移走的舊檔），再下 colab film。"
++                        "或人實際聽過確認沒問題再帶 --env ALLOW_REVIEW=1")
+             files = " ".join(shell_arg(p) for key in unreviewed
+                              for p in [f"{voice}/{key}.wav"] + [f"{voice}/{d}/{key}_*" for d in folders])
++            tw = " ".join(f"out/voice/tw_{n}.wav" for n in names)
+             return (f"這幾句 DJ 口白沒通過聽寫：{' '.join(unreviewed)}。改 battle.json 的 dj.tts 後用 {colab_command(session, f'forget {rel} {files}')} "
+-                    "清掉一起重念（改了 lines 的文字、跑過 dj_align.py 或 dj_pause.py 時還要多清幾個檔，見 rap-battle 的說明），"
+-                    "或人實際聽過確認沒問題再帶 --env ALLOW_REVIEW=1")
++                    "清掉一起重念" + ("" if engine == "ming" else f"（改了 lines 的文字時，同一行再加 {tw}）")
++                    + "，或人實際聽過確認沒問題再帶 --env ALLOW_REVIEW=1")
+     return None
+ 
+ 
+@@ -1512,6 +1614,63 @@
+             watch["why"] = why
+             proc.terminate()
+             return
++
++
++VOICE_DIR = "out/voice/ming"
++VOICE_SYNC_MARK = "VOICE_SYNC "
++
++
++def push_voice_edits(cli: str, session: str, repo: Path, fd: Path) -> bool:
++    """Make the VM's out/voice/ming match this computer's before upstream uploads the film.
++
++    dj_align.py, dj_pause.py and rap-battle's dj_redo.py rewrite files in out/voice/ming here, often to the same length
++    (a pause moved to another word keeps the line's length), and dj_redo.py moves recordings, candidates and pause
++    originals aside. Upstream skips an out/ file whose size matches the VM's copy and later unpacks the VM's whole out/
++    over ours. So a file anywhere under out/voice/ming (cand/ and cand_trunc/ included) whose VM copy differs, or that is
++    no longer here, is removed from the VM first: a changed one is then uploaded, and one moved aside here does not come
++    back. Right after a film's out/ came back both sides match, and an out/ that did not come back blocks the next film,
++    so a difference here is a change made on this computer. A film with no out/voice/ming here is left alone.
++    """
++    folder = fd / VOICE_DIR
++    if not folder.is_dir():
++        return True
++    try:
++        local = {f"{VOICE_DIR}/{f.relative_to(folder).as_posix()}": hashlib.sha256(f.read_bytes()).hexdigest()
++                 for f in sorted(folder.rglob("*")) if f.is_file()}
++    except OSError as err:
++        echo(f"STOP：讀不了這台的 {VOICE_DIR} 裡的檔（{err}），film 沒有開始。關掉開著它的程式再重跑同一個指令。\n")
++        return False
++    root = "/content/repo/" + fd.resolve().relative_to(repo.resolve()).as_posix()
++    code = ("import hashlib, json, os\n"
++            "def sha(p):\n    with open(p, 'rb') as f:\n        return hashlib.sha256(f.read()).hexdigest()\n"
++            f"root = {json.dumps(root)}\nlocal = {json.dumps(local)}\nfolder = os.path.join(root, {json.dumps(VOICE_DIR)})\ngone = []\n"
++            "for base, _, names in sorted(os.walk(folder)):\n"
++            "    for name in sorted(names):\n"
++            "        p = os.path.join(base, name)\n"
++            f"        rel = {json.dumps(VOICE_DIR)} + '/' + os.path.relpath(p, folder).replace(os.sep, '/')\n"
++            "        if rel not in local or sha(p) != local[rel]:\n"
++            "            os.remove(p)\n"
++            "            gone.append(rel)\n"
++            f"print({VOICE_SYNC_MARK!r} + json.dumps(gone))\n")
++    answer = colab_exec(cli, session, code, VOICE_SYNC_MARK)
++    if answer is None:
++        echo("STOP：連不上雲端機器，或雲端的比對程式出錯，沒辦法比對 DJ 口白與對齊檔，film 沒有開始（不比對的話，本機改過、長度又剛好一樣的檔不會上傳，"
++             "跑完拿回來時還會被雲端的舊版蓋掉）。稍後重跑同一個指令。\n")
++        return False
++    if not answer:
++        echo(f"STOP：雲端機器不在（還沒 start，或已被收回），沒辦法比對 DJ 口白與對齊檔，film 沒有開始。先用 {colab_command(session, 'status')} 確認。\n")
++        return False
++    try:
++        gone = json.loads(answer.splitlines()[0])
++        if not isinstance(gone, list):
++            raise ValueError(answer)
++    except (ValueError, IndexError):
++        echo("STOP：雲端回的 DJ 口白與對齊檔比對結果看不懂，film 沒有開始。稍後重跑同一個指令。\n")
++        return False
++    if gone:
++        echo("[local-ai-short-film] 本機改過或移走的 DJ 口白、候選與對齊檔，先刪掉雲端那份（改過的這次一定重新上傳，移走的不會再被拿回來）："
++             f"{'、'.join(gone)}\n")
++    return True
+ 
+ 
+ def run_film(cli: str, cmd: list[str], repo: Path, stdin, session: str, fd: Path | None, home: Path,
+@@ -1525,6 +1684,8 @@
+             echo({"running": f"STOP：雲端還有一段 film 沒跑完，不能再開一段。先用 {colab_command(session, 'pull <那支片的資料夾>')} 等它跑完、把 out/ 拿回來。\n",
+                   "gone": f"STOP：雲端機器不在（還沒 start，或已被收回），film 沒有開始。先 {colab_command(session, 'status')} 確認，要開機先報價。\n",
+                   "unreachable": f"STOP：連不上雲端機器，film 沒有開始。先用 {colab_command(session, 'status')} 確認再重跑。\n"}[state])
++            return 2
++        if (fd / "battle.json").is_file() and not push_voice_edits(cli, session, repo, fd):
+             return 2
+     proc = subprocess.Popen(cmd, cwd=str(repo), env=colab_env(), stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, encoding="utf-8", errors="replace", bufsize=1)

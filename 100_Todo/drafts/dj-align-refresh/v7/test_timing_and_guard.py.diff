@@ -1,0 +1,269 @@
+--- a/test_timing_and_guard.py
++++ b/test_timing_and_guard.py
+@@ -4,6 +4,8 @@
+ import hashlib
+ import io
+ import json
++import re
++import shutil
+ import sys
+ import tempfile
+ import threading
+@@ -185,6 +187,90 @@
+         self.assertNotRegex(screen, r"local_film_setup\.py colab (start|stop|pull|batch-pull|forget)")
+ 
+ 
++    def test_battle_film_pushes_changed_voice_files_first(self):
++        class FakeProcess:
++            stdout = iter([])
++
++            def wait(self):
++                return 0
++
++        with tempfile.TemporaryDirectory() as temporary:
++            folder = Path(temporary)
++            (folder / "battle.json").write_text("{}", encoding="utf-8")
++            calls, pushed = [], True
++            with patch.object(local_film_setup, "prepare_film_log", return_value="ready"), \
++                    patch.object(local_film_setup, "push_voice_edits", side_effect=lambda *a: calls.append("push") or pushed), \
++                    patch.object(local_film_setup.subprocess, "Popen", side_effect=lambda *a, **k: calls.append("film") or FakeProcess()), \
++                    patch.object(local_film_setup, "keep_awake"), patch.object(local_film_setup, "colab_env", return_value={}), \
++                    patch.object(local_film_setup, "fetch_film_log", return_value=""), \
++                    contextlib.redirect_stdout(io.StringIO()):
++                local_film_setup.run_film("colab", ["x"], folder, None, "h3", folder, folder / "home")
++                self.assertEqual(calls, ["push", "film"])
++                calls, pushed = [], False  # could not compare with the VM: no film
++                self.assertEqual(local_film_setup.run_film("colab", ["x"], folder, None, "h3", folder, folder / "home"), 2)
++                self.assertEqual(calls, ["push"])
++
++    def test_push_removes_only_vm_copies_that_differ(self):
++        with tempfile.TemporaryDirectory() as temporary:
++            repo = Path(temporary) / "copy"
++            ming = repo / "pipeline" / "b" / "out" / "voice" / "ming"
++            (ming / "cand").mkdir(parents=True)
++            vm_ming = Path(temporary) / "vm" / "out" / "voice" / "ming"
++            vm_ming.mkdir(parents=True)
++            same_length = {  # name: (here, on the VM)
++                "dj_align.json": ('{"open": [["新", 0.1, 0.4]]}', '{"open": [["舊", 0.5, 0.9]]}'),
++                "dj_align_orig.json": ('{"open": [["新", 0.1, 0.4]]}', '{"open": [["新", 0.1, 0.4]]}'),
++                "dj_verdict.wav": ("pause after 下毒", "pause after 是誰"),  # a pause moved to another word
++            }
++            for name, (here, there) in same_length.items():
++                (ming / name).write_text(here, encoding="utf-8")
++                (vm_ming / name).write_text(there, encoding="utf-8")
++            (ming / "cand" / "dj_open_s1.wav").write_text("only here", encoding="utf-8")
++            (vm_ming / "dj_verdict_orig.wav").write_text("moved aside here", encoding="utf-8")  # dj_redo.py set it aside
++            (vm_ming / "cand_trunc").mkdir()
++            (vm_ming / "cand_trunc" / "dj_verdict_s5.wav").write_text("moved aside here", encoding="utf-8")
++            (vm_ming / "cand").mkdir()
++            for where in (ming, vm_ming):
++                (where / "cand" / "dj_end_s1.wav").write_text("same on both", encoding="utf-8")
++
++            def run_on_vm(cli, session, code, marker, tries=3):
++                code = code.replace(json.dumps("/content/repo/pipeline/b"), json.dumps(str(vm_ming.parents[2])))
++                with contextlib.redirect_stdout(io.StringIO()) as out:
++                    exec(code, {})
++                return out.getvalue().split(marker, 1)[1]
++
++            with patch.object(local_film_setup, "colab_exec", side_effect=run_on_vm), contextlib.redirect_stdout(io.StringIO()) as screen:
++                local_film_setup.push_voice_edits("colab", "h3", repo, repo / "pipeline" / "b")
++            self.assertFalse((vm_ming / "dj_align.json").exists())
++            self.assertFalse((vm_ming / "dj_verdict.wav").exists())
++            self.assertTrue((vm_ming / "dj_align_orig.json").exists())
++            self.assertFalse((vm_ming / "dj_verdict_orig.wav").exists())
++            self.assertFalse((vm_ming / "cand_trunc" / "dj_verdict_s5.wav").exists())
++            self.assertTrue((vm_ming / "cand" / "dj_end_s1.wav").exists())
++            self.assertIn("out/voice/ming/dj_verdict.wav", screen.getvalue())
++            self.assertIn("out/voice/ming/cand_trunc/dj_verdict_s5.wav", screen.getvalue())
++            with patch.object(local_film_setup, "colab_exec", return_value=""), contextlib.redirect_stdout(io.StringIO()) as screen:
++                self.assertFalse(local_film_setup.push_voice_edits("colab", "h3", repo, repo / "pipeline" / "b"))
++            self.assertIn("雲端機器不在", screen.getvalue())
++            for answer in ("not json", "{}", "\n"):
++                with self.subTest(answer=answer), patch.object(local_film_setup, "colab_exec", return_value=answer), \
++                        contextlib.redirect_stdout(io.StringIO()) as screen:
++                    self.assertFalse(local_film_setup.push_voice_edits("colab", "h3", repo, repo / "pipeline" / "b"))
++                    self.assertIn("看不懂", screen.getvalue())
++            with patch.object(local_film_setup, "colab_exec", return_value=None), contextlib.redirect_stdout(io.StringIO()) as screen:
++                self.assertFalse(local_film_setup.push_voice_edits("colab", "h3", repo, repo / "pipeline" / "b"))
++            self.assertIn("沒辦法比對", screen.getvalue())
++            with patch.object(local_film_setup.Path, "read_bytes", side_effect=PermissionError("locked")), \
++                    patch.object(local_film_setup, "colab_exec") as run, contextlib.redirect_stdout(io.StringIO()) as screen:
++                self.assertFalse(local_film_setup.push_voice_edits("colab", "h3", repo, repo / "pipeline" / "b"))
++            self.assertIn("讀不了這台", screen.getvalue())
++            self.assertFalse(run.called)
++            shutil.rmtree(ming.parents[1])
++            with patch.object(local_film_setup, "colab_exec") as run:
++                self.assertTrue(local_film_setup.push_voice_edits("colab", "h3", repo, repo / "pipeline" / "b"))
++            self.assertFalse(run.called)  # no out/voice/ming here at all: nothing to compare
++
++
+ class ColabPullTests(unittest.TestCase):
+     def setUp(self):
+         temporary = tempfile.TemporaryDirectory()
+@@ -2026,6 +2112,166 @@
+         with tempfile.TemporaryDirectory() as temporary:
+             (Path(temporary) / "pipeline" / "b").mkdir(parents=True)
+             self.assertIsNone(local_film_setup.forget_targets(Path(temporary), words[5:])[2])
++
++    def test_battle_dj_hint_sends_aligned_or_paused_films_to_dj_redo(self):
++        with tempfile.TemporaryDirectory() as temporary:
++            repo = Path(temporary)
++            film = repo / "pipeline" / "b"
++            ming = film / "out" / "voice" / "ming"
++            ming.mkdir(parents=True)
++            (film / "battle.json").write_text(json.dumps({"dj": {"lines": {"open": "開場", "verdict": "定論"}}}), encoding="utf-8")
++            (ming / "asr_picks.json").write_text(json.dumps({"dj_open": {"needs_review": True}}), encoding="utf-8")
++            for name in ("dj_open.wav", "dj_open_orig.wav", "dj_align.json", "dj_align_orig.json"):
++                (ming / name).write_bytes(b"x")
++            sha = local_film_setup.hashlib.sha256(b"x").hexdigest()
++            settings = ming / "pause_settings.json"
++
++            def guard():
++                return local_film_setup.film_voice_guard(repo, ["film", "pipeline/b", "audio"], 0)
++
++            with patch.dict(local_film_setup.os.environ, {}, clear=False), \
++                    patch.object(local_film_setup, "on_windows", return_value=False):
++                for key in ("ALLOW_REVIEW", "DJ_TTS"):
++                    local_film_setup.os.environ.pop(key, None)
++                why = guard()
++                redo = local_film_setup.shlex.split(why.split("的電腦上跑：", 1)[1].split("。它會", 1)[0])
++                self.assertEqual(redo[0], "python3")
++                self.assertEqual(Path(redo[1]).name, "dj_redo.py")
++                self.assertTrue(Path(redo[1]).is_file())
++                self.assertEqual(redo[2:], [str(film.resolve()), "open"])
++                self.assertIn("不要用 forget 清", why)
++                self.assertNotIn("colab forget", why)
++                self.assertIn("整個取代", why)
++                self.assertIn('--pause "open 字=秒', why)  # paused, and no saved setting yet
++                settings.write_text(json.dumps({"pauses": {"open": {"args": ["開=0.3"], "wav": sha}}}), encoding="utf-8")
++                self.assertNotIn("--pause", guard())  # the tool left this very recording: its setting is used
++                settings.write_text(json.dumps({"pauses": {"open": {"args": ["開=0.3"], "wav": "older"}}}), encoding="utf-8")
++                (ming / "dj_open_orig.wav").unlink()
++                lost = guard()  # a recorded pause and no original any more: a new voice; audio would drop the pause
++                self.assertIn("pause_settings.json 記著 open 的停頓", lost)
++                self.assertIn(" --rebuild", lost)
++                self.assertNotIn("colab forget", lost)
++                settings.write_text(json.dumps({"pauses": {}, "approved": {"open": sha}}), encoding="utf-8")
++                heard = guard()  # a person kept this take with --allow-review: do not send it to be recorded again
++                self.assertIn("已經有人聽過", heard)
++                self.assertIn("--env ALLOW_REVIEW=1", heard)
++                self.assertNotIn("dj_redo.py", heard)
++                both = local_film_setup.film_voice_guard(repo, ["film", "pipeline/b", "dj", "audio"], 0)
++                self.assertIn("先單獨跑 dj", both)  # ALLOW_REVIEW=1 cannot ride along with dj
++                (ming / "dj_verdict.wav").write_bytes(b"y")
++                (ming / "asr_picks.json").write_text(json.dumps({"dj_open": {"needs_review": True}, "dj_verdict": {"needs_review": True}}),
++                                                     encoding="utf-8")
++                mixed = guard()
++                command = local_film_setup.shlex.split(mixed.split("的電腦上跑：", 1)[1].split("。它會", 1)[0])
++                self.assertEqual(command[2:], [str(film.resolve()), "verdict"])  # the take a person kept is not sent again
++                self.assertIn("open 已經有人聽過留下", mixed)
++                (ming / "dj_verdict.wav").unlink()
++                (ming / "asr_picks.json").write_text(json.dumps({"dj_open": {"needs_review": True}}), encoding="utf-8")
++                settings.write_text(json.dumps({"approved": {"open": "older"}}), encoding="utf-8")
++                self.assertIn("dj_redo.py", guard())  # approved, but the file changed since
++                settings.write_text(json.dumps({"pending": {"mode": "redo", "keys": ["open", "verdict"], "plan": {}, "stage": "dj"}}),
++                                    encoding="utf-8")
++                again = guard()
++                self.assertIn("還沒做完", again)
++                command = local_film_setup.shlex.split(re.split(r"[（；]", again.split("接著做：", 1)[1])[0])
++                self.assertEqual(command[2:], [str(film.resolve()), "open", "verdict"])
++                self.assertNotIn("--allow-review", again)  # it did not stop at the ASR check
++                self.assertEqual(local_film_setup.shlex.split(again.split("就跑 ", 1)[1].split("。", 1)[0])[2:],
++                                 [str(film.resolve()), "--abandon"])
++                settings.write_text(json.dumps({"pending": {"mode": "redo", "keys": ["open", "verdict"], "plan": {}, "stage": "dj",
++                                                            "failed": {"open": sha}}}), encoding="utf-8")
++                self.assertIn("--allow-review", guard())
++                settings.write_text(json.dumps({"pending": {"mode": "redo", "keys": ["open", "verdict"], "plan": {}, "stage": "dj",
++                                                            "failed": {"open": sha}, "missing": ["verdict"]}}), encoding="utf-8")
++                self.assertNotIn("--allow-review", guard())  # dj_redo refuses it while a line was not recorded
++                settings.write_text(json.dumps({"pending": {"mode": "redo", "keys": ["open", "verdict"], "plan": {}, "stage": "dj",
++                                                            "failed": {"open": "saved again since"}}}), encoding="utf-8")
++                self.assertNotIn("--allow-review", guard())  # the take changed after the stop: dj_redo refuses it
++                for part in ("early", "cut"):
++                    settings.write_text(json.dumps({"pending": {"mode": "redo", "keys": ["open", "verdict"], "plan": {}, "stage": "dj",
++                                                                "failed": {"open": sha}, part: ["verdict"]}}), encoding="utf-8")
++                    self.assertNotIn("--allow-review", guard())  # dj_redo refuses it while a line is unfinished or cut short
++                for stages, stopped in ((["chars", "scenes", "frames"], False), (["audio", "specs", "h3"], True), (["dj", "audio"], True),
++                                        (["audio", "cut", "review", "srt"], True), (["h3"], True), (["srt"], True)):
++                    with self.subTest(stages=stages):  # an unfinished run stops every film that uses the DJ voice
++                        why = local_film_setup.film_voice_guard(repo, ["film", "pipeline/b", *stages], 0)
++                        self.assertEqual("還沒做完" in (why or ""), stopped)
++                settings.write_text(json.dumps({"pending": {"mode": "rebuild", "plan": {}}}), encoding="utf-8")
++                rebuild = guard()
++                self.assertIn(" --rebuild", rebuild)
++                self.assertNotIn("--allow-review", rebuild)  # dj_redo refuses it with --rebuild
++                for name in ("dj_align.json", "dj_align_orig.json", "pause_settings.json"):
++                    (ming / name).unlink()
++                plain = guard()  # never aligned or paused: forget is enough
++                self.assertIn("local_film_setup.py colab forget pipeline/b out/voice/ming/dj_open.wav", plain)
++                self.assertNotIn("dj_redo.py", plain)
++
++    def test_battle_film_waits_for_recorded_pauses_after_a_new_voice(self):
++        with tempfile.TemporaryDirectory() as temporary:
++            repo = Path(temporary)
++            film = repo / "pipeline" / "b"
++            ming = film / "out" / "voice" / "ming"
++            ming.mkdir(parents=True)
++            (film / "battle.json").write_text(json.dumps({"dj": {"lines": {"open": "開場", "verdict": "定論"}}}), encoding="utf-8")
++            for name in ("dj_open.wav", "dj_verdict.wav"):
++                (ming / name).write_bytes(b"new voice")
++            settings = ming / "pause_settings.json"
++            settings.write_text(json.dumps({"pauses": {"verdict": {"args": ["下毒=0.3"], "wav": "old voice"},
++                                                       "open": {"args": [], "wav": "old voice"}}}), encoding="utf-8")
++
++            def guard(*stages, **env):
++                return local_film_setup.battle_film_error(film, list(stages), env)
++
++            with patch.object(local_film_setup, "on_windows", return_value=False), patch.dict(local_film_setup.os.environ, {}, clear=False):
++                for key in ("ALLOW_REVIEW", "DJ_TTS"):
++                    local_film_setup.os.environ.pop(key, None)
++                self.assertTrue(local_film_setup.dj_timing_used(film))  # only the settings are left
++                why = guard("audio")
++                self.assertIn("pause_settings.json 記著 verdict 的停頓", why)
++                self.assertNotIn("open", why.split("的停頓")[0])  # a line recorded without a pause is fine
++                self.assertTrue(why.endswith("--pause verdict"))  # the command ends the message, nothing glued to it
++                undo = local_film_setup.shlex.split(why.split("就在那台跑：", 1)[1])
++                self.assertEqual(undo[2:], [str(film.resolve()), "--rebuild", "--pause", "verdict"])
++                self.assertIn("--rebuild", guard("audio", "specs", "h3"))
++                self.assertIsNone(guard("dj"))  # recording the new voice comes first
++                self.assertIsNone(guard("chars", "scenes", "frames"))
++                self.assertIsNone(guard("audio", DJ_TTS="breezyvoice"))
++                (ming / "asr_picks.json").write_text(json.dumps({"dj_open": {"needs_review": True}}), encoding="utf-8")
++                failed = guard("audio")
++                redo = local_film_setup.shlex.split(failed.split("的電腦用 ", 1)[1].split(" 重念", 1)[0])
++                self.assertEqual(redo[2:], [str(film.resolve()), "open"])
++                self.assertIn("先改 battle.json 的 dj.tts", failed)
++                self.assertIn("--env ALLOW_REVIEW=1", failed)  # a person may keep the take instead
++                (ming / "dj_verdict.wav").unlink()  # every candidate cut short: no take at all
++                both = guard("audio")
++                redo = local_film_setup.shlex.split(both.split("的電腦用 ", 1)[1].split(" 重念", 1)[0])
++                self.assertEqual(redo[2:], [str(film.resolve()), "open", "verdict"])
++                (ming / "dj_verdict.wav").write_bytes(b"new voice")
++                ledger = json.loads(settings.read_text(encoding="utf-8"))
++                ledger["approved"] = {"open": local_film_setup.hashlib.sha256(b"new voice").hexdigest()}  # a person kept it
++                settings.write_text(json.dumps(ledger), encoding="utf-8")
++                kept = guard("audio")
++                self.assertNotIn("沒過聽寫或沒有口白", kept)  # nothing to record again
++                self.assertIn(" --rebuild", kept)
++                ledger.pop("approved")
++                settings.write_text(json.dumps(ledger), encoding="utf-8")
++                (ming / "dj_verdict_orig.wav").write_bytes(b"untouched")  # the pause is back
++                self.assertNotIn("pause_settings.json 記著", guard("audio") or "")
++                (ming / "dj_verdict_orig.wav").unlink()
++                (film / "battle.json").write_text(json.dumps({"dj": {"lines": {"open": "開場", "ending": "定論"}}}), encoding="utf-8")
++                self.assertNotIn("pause_settings.json 記著", guard("audio") or "")  # verdict was renamed: its setting is moot
++
++    def test_dj_timing_used_sees_any_trace_of_alignment_or_pauses(self):
++        with tempfile.TemporaryDirectory() as temporary:
++            film = Path(temporary)
++            ming = film / "out" / "voice" / "ming"
++            ming.mkdir(parents=True)
++            self.assertFalse(local_film_setup.dj_timing_used(film))
++            (ming / "dj_open_orig.wav").write_bytes(b"x")  # a pause original alone
++            self.assertTrue(local_film_setup.dj_timing_used(film))
++            (ming / "dj_open_orig.wav").unlink()
++            (ming / "pause_settings.json").write_text(json.dumps({"pauses": {"open": {"args": [], "wav": "x"}}}), encoding="utf-8")
++            self.assertFalse(local_film_setup.dj_timing_used(film))  # recorded without a pause
+ 
+     def test_battle_json_must_be_an_object(self):
+         with tempfile.TemporaryDirectory() as temporary:
