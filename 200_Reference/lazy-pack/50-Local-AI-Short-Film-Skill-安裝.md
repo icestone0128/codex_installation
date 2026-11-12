@@ -174,7 +174,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" s
 - 之後由每週上游追蹤接著比對；2026-10-31 四版都比對到 2026-10-29 的最新 commit（Colab 版 `63e7d97`），變更檔相同，只差 `README.md`。本次整合的是本機＋雲端的鏡頭分配與 `film` 上傳行為，饒舌對決、Ming-3.0-TTS 與唱詞歌工具還沒納入。
 - 2026-11-10：饒舌對決另成 [[60-Rap-Battle-Skill-安裝]]（`rap-battle`）；本 Item 的 `colab film` 加上對決資料夾的關卡，並新增 `colab pull`、`colab forget`。
 - 2026-11-11：`colab pull` 扣掉已經跑過的時間並可加 `--wait`；`start`、`full-setup`、`smoke`、`batch`、`film` 開跑前先查雲端，被中斷的安裝或 smoke 還在跑就等它跑完、完整安裝有 `FAILED` 時停下；`batch` 加中斷紀錄與 `colab batch-pull`。同日再補：上游 `start` 結束後腳本再查一次（完整安裝與只裝 H3 分開說明）、`batch` 監看雲端並在 `batch-pull` 先拿回拍好的鏡、film 中途停了時 `pull` 拿回做好的部分。之後再補：film 上傳後沒開跑或跑到一半死掉、完整安裝的程式死掉、或機器不在時，背景監看會結束上游的空等；`batch --stop-after` 先檢查同一台機器上還沒拿回的片，`batch-pull` 拿回正常跑完的整批後照 `--stop-after` 關機。
-- 2026-11-12：雲端狀態檢查每份紀錄只讀一次、film 中途停下與 `batch-pull` 遇 `--stop-after` 的提示補完整。用 `--name` 開的機器，腳本知道是哪一台時，提示裡的 `stop`、`forget`、`status`、`pull`、`batch-pull`、`start` 指令都帶上同一個 `--name`；`--name` 只能寫一次，會開機或讓機器開著的指令只接受文字、數字與 `_` `-` `.` 組成、不以 `-` 或 `.` 開頭的名稱。film 中途停下與饒舌對決的 `forget` 提示寫出片資料夾與檔案；`hybrid` 的花費關卡與開跑後的說明照 `COLAB_NAME` 列出每台的關機指令，並提醒雲端開機安裝失敗時不會自動關機。再補：`hybrid` 開跑前先查同名機器，開著的那台上游不會用也不會關，開跑、結束與中斷時列出這次要關的機器（查不到就全部列出，並提醒 log 裡同名的那台不要關）；用 `--home` 執行 `colab` 時，印出的下一步指令（含 `colab-ack`、`install`）也帶上 `--home`，`install` 結束時列的 `colab`、`colab-ack` 指令也一樣；`--name -x` 改成 `--name=-x` 再交給上游；session 名稱被擋時，提醒同名的舊機器照樣扣單元。之後再補：`install`、`status`、`record-runtime` 自己印的重跑指令也帶 `--home`（`install` 照原本的版本與 `--colab-cli` 重跑）；Windows 上含特殊字元的名稱與路徑改用雙引號（`%`、`$`、反引號與引號仍要自己處理）；`hybrid` 的說明照 `COLAB_REUSE`、`HYBRID_KEEP` 的實際行為寫，不含接力鏡的鏡頭少於 `HYBRID_MIN` 支時不查雲端、不列關機指令，`HYBRID_MIN` 不是整數時先停下，按 Ctrl+C 中斷時的說明改成中斷後該做的事。再補：本機版缺 Colab CLI 或找不到副本時，照原本的版本加 `--colab-cli` 重裝；不會開雲端的 `hybrid`，花費關卡與同意行都說預計不花單元；`HYBRID_CHUNK`、`HYBRID_CLOUD_SHARE` 讀不懂時先停下；`status` 的重跑指令補上 `--colab-cli`。
+- 2026-11-12：雲端狀態檢查每份紀錄只讀一次、film 中途停下與 `batch-pull` 遇 `--stop-after` 的提示補完整。用 `--name` 開的機器，腳本知道是哪一台時，提示裡的 `stop`、`forget`、`status`、`pull`、`batch-pull`、`start` 指令都帶上同一個 `--name`；`--name` 只能寫一次，會開機或讓機器開著的指令只接受文字、數字與 `_` `-` `.` 組成、不以 `-` 或 `.` 開頭的名稱。film 中途停下與饒舌對決的 `forget` 提示寫出片資料夾與檔案；`hybrid` 的花費關卡與開跑後的說明照 `COLAB_NAME` 列出每台的關機指令，並提醒雲端開機安裝失敗時不會自動關機。再補：`hybrid` 開跑前先查同名機器，開著的那台上游不會用也不會關，開跑、結束與中斷時列出這次要關的機器（查不到就全部列出，並提醒 log 裡同名的那台不要關）；用 `--home` 執行 `colab` 時，印出的下一步指令（含 `colab-ack`、`install`）也帶上 `--home`，`install` 結束時列的 `colab`、`colab-ack` 指令也一樣；`--name -x` 改成 `--name=-x` 再交給上游；session 名稱被擋時，提醒同名的舊機器照樣扣單元。之後再補：`install`、`status`、`record-runtime` 自己印的重跑指令也帶 `--home`（`install` 照原本的版本與 `--colab-cli` 重跑）；Windows 上含特殊字元的名稱與路徑改用雙引號（`%`、`$`、反引號與引號仍要自己處理）；`hybrid` 的說明照 `COLAB_REUSE`、`HYBRID_KEEP` 的實際行為寫，不含接力鏡的鏡頭少於 `HYBRID_MIN` 支時不查雲端、不列關機指令，`HYBRID_MIN` 不是整數時先停下，按 Ctrl+C 中斷時的說明改成中斷後該做的事。再補：本機版缺 Colab CLI 或找不到副本時，照原本的版本加 `--colab-cli` 重裝；不會開雲端的 `hybrid`，花費關卡與同意行都說預計不花單元；`HYBRID_CHUNK`、`HYBRID_CLOUD_SHARE` 讀不懂時先停下；`status` 的重跑指令補上 `--colab-cli`。之後再補：重裝提示寫出重裝會更新或重新下載副本、重寫安裝狀態；`batch`、`hybrid` 的鏡頭路徑不再展開 `~`。
 - 所以本 Item 用一個 skill 涵蓋四版，由硬體判斷決定 clone 哪一個；Colab 的操作也能用在本機版的副本上。
 
 ### 採用與改寫
@@ -902,7 +902,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.14.5"
+  version: "0.14.6"
   last-updated: "2026-11-12"
 ---
 
@@ -1080,7 +1080,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 - 本機＋雲端：上游 2026-10-27 起（10-25 決定），一開跑就照兩邊的速度替雲端預留一份鏡頭（起始估計本機每支約 62 秒、雲端約 30 秒，算出來約三分之二給雲端），從佇列尾巴取；本機只能先做自己那份。原因是舊做法共用一個佇列，雲端第一批還在載模型時本機一直拿，結果本機反而做得比雲端多。
   - 本機做完自己那份，才從預留的前面接手雲端還沒送出的鏡頭；雲端從後面一批批拿（每批最多 8 支，`HYBRID_CHUNK`）。剩不到兩批時，依實測速度估這批該拿幾支，避免雲端一次拿太多、本機早做完空等。預留的拿完後，雲端還會依同樣的估算從本機那份的尾巴繼續拿。
   - 雲端第一批含載模型暖機，不拿來估速度。雲端失敗的鏡頭放回本機那份佇列，本機或雲端之後都可能接手；最後還沒做出來的由本機補做。接力鏡以外的鏡頭少於 8 支（`HYBRID_MIN`）會全部在本機跑；接力鏡一律由本機照順序做。
-  - 預設佇列做完就在背景關掉 Colab；雲端那台開機安裝失敗時，上游直接放棄它、不會關機，所以跑完一律用 `colab status` 確認。設 `HYBRID_KEEP=1` 會讓機器留著（方便審片後重抽），照樣扣單元：用完一定 `colab stop`，再用 `colab status` 確認已經沒有這次開的機器還開著（上游 2026-10-30 多帳號時漏關第二台、白白扣單元）。這個變數會傳下去，啟用前要先跟使用者講清楚花費。環境裡設了 `COLAB_NAME` 時，關機也要帶同一個 `--name`；直接跑上游、開了多帳號時，第二台以後的名稱是 `<COLAB_NAME>_2`、`_3`…（沒設就是 `h3_2`、`h3_3`），要在那個帳號的家目錄下各自關掉。
+  - 預設佇列做完就在背景關掉 Colab；雲端那台開機安裝失敗時，上游直接放棄它、不會關機，所以跑完一律用 `colab status` 確認。設 `HYBRID_KEEP=1` 會讓機器留著（方便審片後重抽），照樣扣單元：用完一定 `colab stop`，再用 `colab status` 確認已經沒有這次開的機器還開著（設了 `HYBRID_KEEP` 時，開跑前就開著的同名機器會被上游沿用，關之前先確認那台不是別的工作在用）（上游 2026-10-30 多帳號時漏關第二台、白白扣單元）。這個變數會傳下去，啟用前要先跟使用者講清楚花費。環境裡設了 `COLAB_NAME` 時，關機也要帶同一個 `--name`；直接跑上游、開了多帳號時，第二台以後的名稱是 `<COLAB_NAME>_2`、`_3`…（沒設就是 `h3_2`、`h3_3`），要在那個帳號的家目錄下各自關掉。
   - 想手動調比例，設 `HYBRID_CLOUD_SHARE`（0 到 1 之間，給雲端的比例）。預留功能進上游的同一個 commit 也一併處理了預留只剩 1 支時會多拿、讓程式中斷的邊界情況，所以沒有哪個上游版本帶著這個錯誤。
   - 舊做法的實測：34 鏡比全部本機快約 45%，Colab 用掉約 2 單元。改成預留分配後，上游只實測了兩個帳號同時跑的情況，單一帳號沒有新數字。
   - 上游另外支援同時開好幾個 Colab 帳號（`HYBRID_COLAB_HOMES`，每個帳號各開一台 G4、各扣各的單元）。這要使用者再登入其他帳號，花費也會成倍，本 skill 的花費關卡沒有涵蓋，所以經 `local_film_setup.py colab` 執行時不會把這個變數傳下去，只用目前登入的那個帳號（同帳號第二台另用 `--machines`，見〈開機前先估要開幾台〉）。本機 runtime 直接跑上游 `make_film.py h3` 時不經這支腳本：先確認環境裡沒有 `HYBRID_COLAB_HOMES`；有設 `H3_BACKEND=both` 也表示會開 Colab，要照本節先過授權地區與花費這兩關。
@@ -3390,8 +3390,7 @@ def cmd_status(args: argparse.Namespace) -> int:
         head = remote.split()[0]
         cli_flag = " --colab-cli" if state.get("colab_cli") and state.get("mode") != "colab" else ""
         again = tool_command("install", f"--tier {state.get('selected_tier', 'auto')}{cli_flag}", args.home)
-        cleared = "（重跑 install 會清掉 runtime 安裝紀錄，之後要再跑 record-runtime）" if state.get("runtime_installed") else ""
-        print("上游狀態：" + ("已是最新" if head == local else f"上游有新 commit {head[:7]}，重跑 {again} 會 fast-forward{cleared}"))
+        print("上游狀態：" + ("已是最新" if head == local else f"上游有新 commit {head[:7]}，重跑 {again} 可以更新{reinstall_note(state)}"))
     else:
         print("上游狀態：查不到（離線或網路受限）")
     if state.get("mode") == "colab":
@@ -3487,8 +3486,8 @@ def hybrid_env(machines: int) -> dict:
 
 
 def copy_relative(repo: Path, token: str) -> Path:
-    """batch and hybrid run with the upstream copy as cwd, so relative paths start there."""
-    path = Path(token).expanduser()
+    """batch and hybrid run with the upstream copy as cwd, so relative paths start there (upstream expands no ~)."""
+    path = Path(token)
     return path if path.is_absolute() else repo / path
 
 
@@ -3846,8 +3845,18 @@ def install_for_colab(state: dict | None) -> str:
     state = state or {}
     if state.get("mode") in (None, "colab"):
         return tool_command("install", "--tier colab")
-    again = tool_command("install", f"--tier {state.get('selected_tier', 'auto')} --colab-cli")
-    return again + ("（會清掉 runtime 安裝紀錄，之後要再跑 record-runtime）" if state.get("runtime_installed") else "")
+    return tool_command("install", f"--tier {state.get('selected_tier', 'auto')} --colab-cli") + reinstall_note(state)
+
+
+def reinstall_note(state: dict) -> str:
+    """What running install again does to an existing install, beyond adding what was asked for."""
+    copy = str((state.get("upstream") or {}).get("path") or "")
+    steps = ["先更新副本（git pull --ff-only，副本有本機改動時可能停下）" if copy and Path(copy).is_dir() else "重新下載副本"]
+    if state.get("mode") == "colab" or state.get("colab_cli"):
+        steps.append("順便更新 Colab CLI")
+    redo = (["runtime 安裝紀錄（之後要再跑 record-runtime）"] if state.get("runtime_installed") else []) + \
+           (["Groq 挑音的紀錄（tools 裡的檔不動，要讓 status 再顯示就重跑 groq-pick --enable）"] if state.get("groq_pick") else [])
+    return "（重裝會" + "、".join(steps) + "；安裝狀態也會重寫" + (f"，{'、'.join(redo)}要重做" if redo else "") + "）"
 
 
 def install_rerun(args: argparse.Namespace, mode: str) -> str:
@@ -3921,8 +3930,7 @@ def hybrid_shared_shots(repo: Path, shots: list[str]) -> int:
     count = 0
     for tok in shots:
         try:
-            folder = Path(tok) if Path(tok).is_absolute() else repo / tok  # upstream: Path(d) from the copy, no ~ expansion
-            relay = "first_clip" in json.loads((folder / "spec.json").read_text(encoding="utf-8"))
+            relay = "first_clip" in json.loads((copy_relative(repo, tok) / "spec.json").read_text(encoding="utf-8"))
         except Exception:  # upstream's _relay treats anything unreadable as shared
             relay = False
         count += not relay
@@ -5616,6 +5624,7 @@ class ColabFilmOutcomeTests(unittest.TestCase):
         self.assertNotRegex(screen, r"local_film_setup\.py colab (start|stop|pull|batch-pull|forget)")
 
 
+class ColabPullTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -6838,6 +6847,24 @@ class ColabCommandWiringTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as screen:
             self.assertEqual(local_film_setup.cmd_colab(argparse.Namespace(home=self.home, colab_args=["status"])), 2)
         self.assertIn("install --tier 16gvram-32gram --colab-cli", screen.getvalue())
+
+
+    def test_reinstall_note_says_what_a_reinstall_does(self):
+        note = local_film_setup.reinstall_note
+        here = {"upstream": {"path": str(self.repo)}}
+        self.assertIn("git pull --ff-only", note(here))
+        self.assertIn("重新下載副本", note({}))
+        self.assertIn("重新下載副本", note({"upstream": {"path": str(self.repo / "gone")}}))
+        self.assertNotIn("record-runtime", note(here))
+        self.assertNotIn("Colab CLI", note(here))
+        self.assertIn("順便更新 Colab CLI", note({**here, "mode": "colab"}))
+        both = note({**here, "runtime_installed": True, "groq_pick": "enabled"})
+        self.assertIn("record-runtime", both)
+        self.assertIn("groq-pick", both)
+
+    def test_shot_paths_are_not_expanded_like_upstream(self):
+        self.assertEqual(local_film_setup.copy_relative(self.repo, "~/x"), self.repo / "~" / "x")
+        self.assertEqual(local_film_setup.copy_relative(self.repo, "pipeline/x"), self.repo / "pipeline" / "x")
 
 
 class ColabBatchRecordTests(unittest.TestCase):

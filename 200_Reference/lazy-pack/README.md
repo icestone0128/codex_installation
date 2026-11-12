@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-12 第六次更新：Item 50（`local-ai-short-film` 0.14.6）重裝提示寫出重裝會更新或重新下載副本、重寫安裝狀態；`batch`、`hybrid` 的鏡頭路徑和上游一樣不展開 `~`；`HYBRID_KEEP` 那條補上同名舊機器的提醒。
+
 2026-11-12 第五次更新：Item 50（`local-ai-short-film` 0.14.5）本機版缺 Colab CLI 或找不到副本時，照原本的版本加 `--colab-cli` 重裝；不會開雲端的 `hybrid` 在花費關卡與同意行的說法一致；`HYBRID_CHUNK`、`HYBRID_CLOUD_SHARE` 讀不懂時先停下。
 
 2026-11-12 第四次更新：Item 50（`local-ai-short-film` 0.14.4）`install`、`status`、`record-runtime` 印的重跑指令也帶 `--home`；Windows 上含特殊字元的名稱與路徑改用雙引號；`hybrid` 的說明照 `COLAB_REUSE`、`HYBRID_KEEP` 的實際行為寫，接力鏡以外的鏡頭太少、不會開雲端時直接說明，中斷時的說明改成中斷後該做的事。
