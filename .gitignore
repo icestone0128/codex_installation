@@ -68,3 +68,6 @@ Arry 助手/
 
 # 資安審核原始報告含掃描命中的原文行，只留本機與 Drive
 100_Todo/archive/security-audit/
+
+# 清理紀錄含本機完整路徑，只留本機與 Drive
+100_Todo/archive/cleanup/
