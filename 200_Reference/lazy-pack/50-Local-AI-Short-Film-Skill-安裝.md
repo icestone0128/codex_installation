@@ -638,7 +638,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `verify-hyperframes` | HyperFrames lint, validate, inspect, animation map, contrast, first/last-frame, and playback review. |
+| `verify-hyperframes` | HyperFrames lint, validate, inspect, animation map, contrast, first/last-frame, and playback review. `hyperframes snapshot` uploads every captured frame to Gemini for a description by default whenever `GEMINI_API_KEY` is set; for private or unpublished material pass `--describe false` (or unset the key), or pull single frames from the render with `ffmpeg -ss <s> -i <mp4> -frames:v 1`. An output folder with no `descriptions.md` confirms nothing was sent. |
 | `verify-ffprobe` | Final resolution, duration, aspect ratio, frame rate, codec, video stream, and audio stream verification. |
 | `verify-remotion-ssim` | Remotion-to-HyperFrames pixel-format alignment, SSIM diff, tier threshold, and frame-strip diagnosis. |
 | `handoff-video-processing` | Subtitle cleanup, titles, cover, metadata/SEO, highlight clips, and upload-package handoff. |

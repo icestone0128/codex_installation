@@ -455,7 +455,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `verify-hyperframes` | HyperFrames lint, validate, inspect, animation map, contrast, first/last-frame, and playback review. |
+| `verify-hyperframes` | HyperFrames lint, validate, inspect, animation map, contrast, first/last-frame, and playback review. `hyperframes snapshot` uploads every captured frame to Gemini for a description by default whenever `GEMINI_API_KEY` is set; for private or unpublished material pass `--describe false` (or unset the key), or pull single frames from the render with `ffmpeg -ss <s> -i <mp4> -frames:v 1`. An output folder with no `descriptions.md` confirms nothing was sent. |
 | `verify-ffprobe` | Final resolution, duration, aspect ratio, frame rate, codec, video stream, and audio stream verification. |
 | `verify-remotion-ssim` | Remotion-to-HyperFrames pixel-format alignment, SSIM diff, tier threshold, and frame-strip diagnosis. |
 | `handoff-video-processing` | Subtitle cleanup, titles, cover, metadata/SEO, highlight clips, and upload-package handoff. |
@@ -974,6 +974,55 @@ Read before implementing any generated video.
   `mix_audio.py`; its default route ducks music and copies the video stream
   without changing framing.
 
+## Narration, Real Recordings And Music
+
+- Place audio parts by measured speech, not by file edges. Measure where speech
+  starts and ends inside each narration and recording file, then position the
+  parts with fixed gaps (for example title to first word 0.5 s, narration to
+  recording 0.55 s, section to section 1.3 s). Leftover silence differs per
+  file, so equal file-edge gaps still sound uneven. Re-measure after every edit.
+- When detecting pauses, merge silent runs separated by less than about 40 ms.
+  Splice fades and small clicks otherwise split one long pause into two short
+  ones that slip past the pause cap.
+- Apply the narration's pause cap inside real recordings too, and remap their
+  caption timestamps through the same cut map.
+- Equal integrated LUFS is not equal perceived loudness when narration
+  alternates with real recordings. Compare the level of speaking frames only:
+  quiet phone recordings boosted by 7–13 dB sound louder and fuller at the same
+  LUFS. Match every part's speaking level, and let the user pick the offset from
+  two or three short samples (one tested preference: recordings 2 dB under the
+  narration).
+- Never lengthen a pause by inserting digital silence between two words. It
+  clips the tail of the first word and removes breath and room tone, which turns
+  into an audible dropout once music sits underneath. Cut inside an existing
+  natural pause instead, or leave the pause alone.
+- Settle the music's ducking shape from short samples before the full mix. A
+  listener may find music that swells between sentences abrupt and prefer one
+  constant level under speech (about 20–26 dB below the voice), music from the
+  first frame, and a short end fade of about one second.
+- When a real recording already carries its own music (a recitation with
+  accompaniment, for example), do not fade the bed out early: that leaves a
+  hole. Crossfade the bed with the recording's music at the clip edges (about
+  0.4 s). The spectral flatness of the quietest frames separates them: about
+  0.003 with accompaniment against 0.01–0.05 for speech-only recordings in one
+  test.
+
+## Cloned Narration
+
+- Generate the whole narration in one take; sentences regenerated on their own
+  drift in pitch and timbre. If the engine swallows the last syllable, append a
+  short pad sentence and cut it after generation. For Breeze Blue clones,
+  `voice-reply --breeze-speaker-boost` keeps takes closer to the sample.
+- Fix mispronunciations with homophones in the TTS input only; captions keep
+  the correct text.
+- To replace a word or phrase, splice it from another take at a natural pause
+  or a plosive closure and match the speaking level. Pitch-shifting or
+  time-stretching the clone was rejected by ear in testing even when the
+  measured numbers looked right, and stretching makes an already low segment
+  more noticeable.
+- To shorten the narration, cut whole phrases at existing pauses instead of
+  regenerating, then check every joint with two STT engines.
+
 ## Paid Cloud TTS
 
 - Use `voice-reply --use narration` as the normal entrypoint (engine order in
@@ -998,6 +1047,8 @@ Read before implementing any generated video.
 - After render, verify with `ffprobe` that the MP4 has both a video stream and
   an audio stream, and that the duration matches the composition/narration
   length.
+- Before running `hyperframes snapshot`, read the `verify-hyperframes` row in
+  the `video-tool-evaluation` tool catalog: snapshots upload frames by default.
 
 ## HTML Playback
 

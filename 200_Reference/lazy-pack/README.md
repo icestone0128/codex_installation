@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-13 第五次更新：[[30-Video-Creation-Automation-Skill-安裝]] 的 `video-creation-automation` 踩坑清單新增〈Narration, Real Recordings And Music〉與〈Cloned Narration〉：空白依實際有聲起訖排列、旁白與真聲比「說話時音量」而非整體響度、補停頓不要插全靜音、配樂先做短樣本決定壓低方式、真聲本身有伴奏時與配樂交叉淡化、克隆旁白整份生成與跨版本拼接。共用的 `video-tool-evaluation` 工具目錄 `verify-hyperframes` 加註：`hyperframes snapshot` 在有 `GEMINI_API_KEY` 時預設把截圖送 Gemini 描述，私人素材加 `--describe false`；因此內嵌它的 Item 26、27、29、30、50、51、53 一併重新內嵌。
+
 2026-11-13 第四次更新：[[37-Voice-Reply-Skill-安裝]] 的 `voice-reply` 升到 0.4.5，新增 `--breeze-speaker-boost`（或環境變數 `VOICE_REPLY_BREEZE_SPEAKER_BOOST=1`）：Breeze Blue 合成時送出 `voice_settings.use_speaker_boost`，讓克隆聲音更貼近樣本；預設關閉，log 會顯示 `speaker_boost=on|off`。
 
 2026-11-13 第三次更新：Item 50（`local-ai-short-film` 0.14.9）與 Item 60（`rap-battle` 0.2.2）：叫人到別台電腦跑 `dj_redo` 的提示與說明，回程除了 `out/voice/ming`，在那台改過的 `battle.json` 也要帶回來蓋掉這台的（下一趟整個取代時，那台的改動會被移走）。
