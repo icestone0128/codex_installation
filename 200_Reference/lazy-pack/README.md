@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-13 第六次更新：[[53-Media-Asset-Kit-Skill-安裝]] 的 `media-asset-kit` 升到 0.5.0，把影片去人聲定成固定做法。分離一律用完整品質，`--fast` 只用在快速試聽。全片只用同一條伴奏，要保留的人聲從人聲軌依時間窗疊回。另外會補回節目在有人說話時壓低的配樂，否則人聲移除後背景會忽大忽小。新增 `scripts/vocal_bed.py`，輸出底軌與報告（對齊檢查、補回前後差距、峰值），程序、參數與驗證寫在 `references/dialogue-bed.md`。
+
 2026-11-13 第五次更新：[[30-Video-Creation-Automation-Skill-安裝]] 的 `video-creation-automation` 踩坑清單新增〈Narration, Real Recordings And Music〉與〈Cloned Narration〉：空白依實際有聲起訖排列、旁白與真聲比「說話時音量」而非整體響度、補停頓不要插全靜音、配樂先做短樣本決定壓低方式、真聲本身有伴奏時與配樂交叉淡化、克隆旁白整份生成與跨版本拼接。共用的 `video-tool-evaluation` 工具目錄 `verify-hyperframes` 加註：`hyperframes snapshot` 在有 `GEMINI_API_KEY` 時預設把截圖送 Gemini 描述，私人素材加 `--describe false`；因此內嵌它的 Item 26、27、29、30、50、51、53 一併重新內嵌。
 
 2026-11-13 第四次更新：[[37-Voice-Reply-Skill-安裝]] 的 `voice-reply` 升到 0.4.5，新增 `--breeze-speaker-boost`（或環境變數 `VOICE_REPLY_BREEZE_SPEAKER_BOOST=1`）：Breeze Blue 合成時送出 `voice_settings.use_speaker_boost`，讓克隆聲音更貼近樣本；預設關閉，log 會顯示 `speaker_boost=on|off`。

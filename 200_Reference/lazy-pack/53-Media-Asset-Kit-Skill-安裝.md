@@ -785,11 +785,11 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SKILL_MD_0E95F5A366'
 ---
 name: media-asset-kit
-description: "觸發：找音效、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
+description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
 metadata:
-  short-description: "CC0 音效、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.4.2"
-  last-updated: "2026-11-10"
+  short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
+  version: "0.5.0"
+  last-updated: "2026-11-13"
 ---
 
 # 影音素材工具箱
@@ -799,7 +799,7 @@ metadata:
 | 元件 | 做什麼 | 本機／雲端 |
 | :-- | :-- | :-- |
 | CC0 音效庫 | 58 個真實錄音（腳步、門、紙、球、歡呼、環境音…），可商用、不必標示 | 本機，約 20MB |
-| 人聲／伴奏分離 | 把歌或錄音拆成人聲與伴奏兩軌（BS-RoFormer） | 本機，約 1.5GB |
+| 人聲／伴奏分離 | 把歌或錄音拆成人聲與伴奏兩軌（BS-RoFormer）；影片去人聲時做出不忽大忽小的背景底軌 | 本機，約 1.5GB |
 | MiniMax H3 | 文字、首幀、首尾幀或參考圖＋參考聲音生成 4–15 秒影片；768P 可再重製成 2K | 雲端，按秒計費 |
 | BreezyVoice | 用一段參考聲音念新的台詞，台灣國語腔，可用注音修正讀音 | 本機，約 4GB，CPU 也能跑但很慢 |
 | Blender | 3D 預演、場景與 3D 素材 | 本機，約 1GB |
@@ -810,6 +810,7 @@ metadata:
 
 - 片子需要真實音效、要找某種聲音素材。
 - 要做卡拉 OK 版、從歌裡拿掉人聲、或從錄音裡拆出乾淨人聲。
+- 影片或節目片段要去人聲、留下配樂與音效（接演、換聲配音、對嘴排練、重配旁白），或只保留其中一個角色的聲音：照 [references/dialogue-bed.md](references/dialogue-bed.md)。
 - 要一首有人唱出歌詞的歌，手上卻沒有（歌詞 MV、饒舌對決、片尾曲）：照 [references/song-vocals.md](references/song-vocals.md) 選路。
 - 要生成一段 AI 影片，或把 `local-ai-short-film` 的鏡頭改在雲端生成（這台沒有符合需求的顯卡時）。
 - 要在有 GPU 的電腦裝 BreezyVoice：它是 `voice-reply` 旁白與克隆路線的第二個引擎（本工具箱的 `tts` 是預設 runner），也是 `local-ai-short-film` 上游念錯單句的備案。
@@ -852,7 +853,8 @@ MiniMax 不用安裝，只要金鑰：使用者在 MiniMax 開放平台選「隨
 
 ```bash
 python3 "$K" sfx 關門                   # 找音效；含分類名的說法也找得到；--list-categories、--json
-python3 "$K" stems song.mp3 --out stems --fast   # 輸出 *(Vocals)*.wav 與 *(Instrumental)*.wav（44.1kHz）
+python3 "$K" stems song.mp3 --out stems   # 完整品質（預設）；輸出 *(Vocals)*.wav 與 *(Instrumental)*.wav（44.1kHz）；--fast 只用於快速試聽
+python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py" --stems stems --out bed.wav --source song.mp3 --keep 43.45-58.55   # 影片去人聲底軌，見 references/dialogue-bed.md
 python3 "$K" tts --text "連假要去哪裡？" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 預設 2 個版本；給 voice-reply runner 與上游備案用，一般台詞走 voice-reply
 
 H="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py"
@@ -874,12 +876,13 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - BreezyVoice 用在兩種情況：`voice-reply` 旁白與克隆路線在 `engines.json` 打開它的電腦上自動呼叫（使用者點名 BreezyVoice 時，在那台電腦用 `voice-reply --use narration --engine breezyvoice` 從它起跑）；`local-ai-short-film` 照上游時，H3 念錯、Ming 用不了或仍念錯的那幾句（通常由上游 runtime 或 Colab 自己跑）。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
+- 去人聲一律這樣做（2026-11-13 Arry 指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
 - 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。細節見 [references/song-vocals.md](references/song-vocals.md)。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都只呼叫 `scripts/` 裡的程式；runtime 全部在 `MEDIA_KIT_HOME`，不各自安裝。
+- 共用步驟：三個 Agent 都只呼叫 `scripts/` 裡的程式；runtime 全部在 `MEDIA_KIT_HOME`，不各自安裝。`vocal_bed.py` 需要 numpy，一律用共用 runtime 的 `python-tools-python` 執行（shell 沒載入時先 source `~/.config/agent-tools/python-tools.env`）。
 - Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io、api.kie.ai；BreezyVoice 與分離是長時間工作，用背景執行並看輸出檔。
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
@@ -899,6 +902,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 安裝：`status` 顯示四個元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav` 有聲音。
 - 音效：`sfx` 找得到檔案，路徑存在。
 - 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
+- 去人聲底軌：`vocal_bed.py` 報告的伴奏加人聲對原聲相關係數 ≥ 0.99、補回後說話時段比停頓的差距接近 0 dB、保留窗以外 VAD 偵測不到語音，並且有人試聽過。
 - MiniMax：`meta.json` 有 `task_id`、預估與實際用量；`clip.mp4` 用 ffprobe 確認長度與解析度。
 - 配音：有人聽過候選並選定；回報用的是哪個參考聲音。
 - 唱詞歌：回報寫明走哪條路與授權；YuE2 的歌標明不能商用；有人聽過並選定。
@@ -913,7 +917,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/agents/openai.yaml" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
   display_name: "影音素材工具箱"
-  short_description: "CC0 音效、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
+  short_description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
   default_prompt: "用 $media-asset-kit 幫我找一個關門的音效，並列出檔案路徑。"
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_AGENTS_OPENAI_YAML_DEB9755D27
 
@@ -954,7 +958,7 @@ media-asset-kit/
 - 踩坑一：audio-separator 0.47.0 用到 `audioread` 卻沒列為相依套件，所以安裝時一併裝上。
 - 踩坑二：audio-separator 自己下載模型時沒有續傳；連線中斷會留下不完整的檔案，下次看到檔案存在就直接載入。安裝器改成自己用 curl 續傳下載，先從官方 GitHub release 抓，一分鐘低於 100KB/s 就換 Hugging Face 鏡像 `Politrees/UVR_resources` 接著抓；大小與 SHA-256 在安裝當下讀取該鏡像公布的 LFS 資料來驗證（不寫死在腳本），不符就刪掉重抓。`status` 也只認安裝紀錄裡的大小。
 - 輸出：`<原檔名>_(Vocals)_<模型>.wav` 與 `_(Instrumental)_…wav`，固定 44.1kHz（48kHz 的影片混音時再轉）；`--single Vocals` 只出一軌。
-- 速度（Apple M2、8GB、MPS 實測 15 秒片段）：預設 8 次重疊約 300 秒；`--fast`（2 次重疊）約 75–90 秒，和預設結果相差約 35dB，聽不出差別。兩軌相加與原曲的誤差約 -72dB。長歌或記憶體小的電腦用 `--fast`。`--single` 只是少寫一個檔，不會變快。
+- 速度（Apple M2、8GB、MPS 實測 15 秒片段）：預設 8 次重疊約 300 秒；`--fast`（2 次重疊）約 75–90 秒，和預設結果相差約 35dB，聽不出差別。兩軌相加與原曲的誤差約 -72dB。影片去人聲一律用預設的完整品質，`--fast` 只在快速試聽時使用（2026-11-13 Arry 指定；原本寫的是「長歌或記憶體小的電腦用 `--fast`」）。另一筆實測：149 秒影片片段用完整品質，在 Apple M 系列筆電上約 27 分鐘（當時同時有其他工作在跑）。`--single` 只是少寫一個檔，不會變快。
 - 授權：audio-separator 為 MIT（作者請使用者標註 UVR 專案）；BS-RoFormer 權重沒有標示授權，只從原始來源下載、不轉散布，公開營利作品使用前自行評估。
 
 ## MiniMax H3
@@ -1012,6 +1016,73 @@ SOFTWARE.
 
 音效庫的音檔本身是各 Freesound 作者以 CC0 釋出，不受上游文件的 CC BY-NC 授權約束；`manifest.json` 隨上游程式碼為 MIT。
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_COMPONENTS_MD_F0CC1A94C4
+
+# media-asset-kit/references/dialogue-bed.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/dialogue-bed.md")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/dialogue-bed.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_DIALOGUE_BED_MD_8487F16BAF'
+# 影片去人聲：做出平穩的背景底軌
+
+適用情境：從影片或節目片段拿掉人聲，只留下配樂與音效，用在接演、換聲配音、對嘴排練或重新配旁白。有時還要保留其中一個角色的原聲。
+
+## 固定做法
+
+1. **完整品質分離**：執行 `media_kit.py stems <原音軌> --out <stems>`，不加 `--fast`。整段一次分離，不要分段分離後再拼接。
+2. **做底軌**：執行 `vocal_bed.py`（見下方指令），規則如下：
+   - 全片只用同一條伴奏。不要在「有台詞的地方用伴奏、其他時段用原混音」之間切換。
+   - 要保留的人聲從人聲軌依時間窗疊回（預設淡入淡出 0.11 秒），不要整段切回原混音。
+   - **補回配樂閃避**：電視和電影的混音在有人說話時會壓低配樂，人聲移除後，背景就會跟著原本的台詞忽大忽小。腳本依人聲軌找出說話區間，把每段的伴奏補回到前後停頓的音量。補回比例用 `--unduck` 設定（0 到 1，預設 1），單段上限 12 dB，邊界做平滑漸變（提前 0.1 秒起、延後 0.4 秒收）。
+   - 殘留人聲先量再處理。不要直接把某段底軌降 N dB，這樣會在背景挖出洞。
+3. **疊新聲音**：配音或旁白疊在底軌上，影像用 `-c:v copy` 原樣複製。
+4. **驗證**後才交付（見下方）。
+
+```bash
+K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts"
+python3 "$K/media_kit.py" stems clip.wav --out stems
+python-tools-python "$K/vocal_bed.py" --stems stems --out bed.wav --source clip.wav \
+    --keep 43.45-58.55 --unduck 1.0
+```
+
+`vocal_bed.py` 需要 numpy，所以用共用 runtime 的 `python-tools-python` 執行。輸出是 32-bit float WAV（預設 48 kHz，跟原片時間軸對齊），另外產生一份 `bed.wav.json` 報告。
+
+## 參數
+
+| 參數 | 預設 | 用途 |
+| :-- | :-- | :-- |
+| `--keep START-END` | 無 | 要保留的人聲時間窗（秒），可以重複指定 |
+| `--unduck` | 1.0 | 配樂閃避的補回比例。配音聽起來被配樂蓋過時，調低到 0.5–0.7 |
+| `--source` | 無 | 原音軌，用來確認伴奏加人聲是否還原得回原聲（對齊檢查） |
+| `--length` | 伴奏長度 | 輸出秒數，填原片長度可以避免多出尾巴 |
+| `--speech-db` | −42 | 人聲軌超過這個音量才算說話 |
+| `--max-db` | 12 | 單段補回的上限 |
+
+## 驗證
+
+- 報告的 `stem_sum_vs_source_corr` 要 ≥ 0.99。不到就代表取樣偏移或長度不對，腳本會停下來。
+- `ducking_after_db` 要接近 0，代表說話區間的背景跟停頓差不多大聲。補回前通常是 −5 到 −10 dB。
+- 保留窗以外不能偵測到語音（用 faster-whisper 的 VAD 檢查）：
+
+  ```bash
+  ffmpeg -v error -i bed.wav -ac 1 -ar 16000 -f f32le - | audio-to-md-python -c "import sys,numpy as n; from faster_whisper.vad import *; x=n.frombuffer(sys.stdin.buffer.read(),dtype='<f4'); print([(round(s['start']/16000,2),round(s['end']/16000,2)) for s in get_speech_timestamps(x,VadOptions(threshold=.37,min_silence_duration_ms=95,speech_pad_ms=0))])"
+  ```
+
+- 峰值低於 −0.1 dBFS。成品長度和影像封包要跟原片相同。
+- 交付前請使用者試聽，並回報 `--unduck` 用了多少。
+
+## 停止條件
+
+- 伴奏加人聲還原不回原聲，或峰值過高。
+- 保留窗以外偵測到聽得出來的語音：先回報時間點，再針對那幾秒處理，或交給使用者決定。
+- 要用在公開營利作品：BS-RoFormer 權重沒有標示授權，先照 `components.md` 自行評估。
+
+## 實測紀錄（2026-11-13）
+
+一段 149 秒的電視節目片段：主角台詞要換成接演和換聲配音，另一個角色保留原聲。
+
+- 舊做法是：用快速模式分離、有台詞的地方用伴奏而其他時段用原混音，再用局部降音壓殘留。結果背景忽大忽小。
+- 改成全片同一條伴奏以後，台詞邊界的音量跳動完全沒變（平均 3.7 dB）。這證明主因不是切換，而是原混音的閃避：說話時伴奏比前後停頓低 6.4 dB，個別段落低 10.6 dB。
+- 補回 38 段之後（中位數 +7 dB，上限 12 dB），差距縮小到 −1.3 dB。VAD 在保留窗以外沒有偵測到語音。換聲配音照原位置疊回，跟舊版的差異只剩 AAC 編碼雜訊（約 −70 dB）。
+- 完整品質分離 149 秒，在 Apple M 系列筆電上約 27 分鐘（當時同時有其他工作在跑）。
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_DIALOGUE_BED_MD_8487F16BAF
 
 # media-asset-kit/references/minimax-h3.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md")"
@@ -3224,6 +3295,215 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MINIMAX_H3_PY_4E419111E0
+
+# media-asset-kit/scripts/vocal_bed.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_VOCAL_BED_PY_4B1369193D'
+#!/usr/bin/env python3
+"""Build a dialogue-free background bed from BS-RoFormer stems (media_kit.py stems).
+
+The whole clip uses one instrumental stem. Voices to keep are layered back from the
+vocal stem inside --keep windows. Broadcast mixes lower the music while someone speaks;
+once the voice is removed that shows up as a background that rises and falls, so each
+speech span is lifted back to the level of the pauses around it (--unduck 0..1).
+
+Usage (needs numpy; use the shared python-tools runtime):
+  python-tools-python vocal_bed.py --stems STEMS_DIR --out bed.wav \
+      [--keep 43.45-58.55 ...] [--unduck 1.0] [--source original.m4a] [--length 149]
+Prints and writes a JSON report (<out>.json): speech spans lifted, ducking before/after,
+stem alignment against --source, and peak level.
+"""
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+
+def run(cmd, data=None):
+    r = subprocess.run([str(c) for c in cmd], input=data, capture_output=True)
+    if r.returncode != 0:
+        sys.exit(f"command failed: {' '.join(map(str, cmd))}\n{r.stderr.decode(errors='replace')[-1500:]}")
+    return r.stdout
+
+
+def decode(path, rate, channels=2, soxr=False):
+    af = ["-af", "aresample=resampler=soxr:precision=28"] if soxr else []
+    raw = run(["ffmpeg", "-nostdin", "-v", "error", "-i", path, "-map", "0:a:0", *af,
+               "-ar", rate, "-ac", channels, "-f", "f32le", "-"])
+    x = np.frombuffer(raw, dtype="<f4")
+    return x.reshape(-1, channels) if channels > 1 else x
+
+
+def fit(x, n):
+    if len(x) >= n:
+        return x[:n].copy()
+    return np.pad(x, [(0, n - len(x))] + [(0, 0)] * (x.ndim - 1))
+
+
+def window_gate(n, rate, start, stop, fade):
+    t = np.arange(n, dtype=np.float64) / rate
+    edge = np.minimum((t - start) / fade, (stop - t) / fade)
+    return ((1 - np.cos(np.pi * np.clip(edge, 0, 1))) * 0.5).astype(np.float32)[:, None]
+
+
+def frame_db(x, hop):
+    mono = x.mean(axis=1) if x.ndim > 1 else x
+    k = len(mono) // hop
+    seg = mono[:k * hop].reshape(k, hop).astype(np.float64)
+    return 20 * np.log10(np.sqrt(np.mean(seg ** 2, axis=1)) + 1e-9)
+
+
+def speech_mask(ev, thresh_db, hop_s, bridge_s=0.3, min_s=0.2):
+    """Speech frames from the vocal stem: bridge short pauses, drop blips."""
+    speech = ev > thresh_db
+    n, runs, i = len(speech), [], 0
+    while i < n:
+        j = i
+        while j < n and speech[j] == speech[i]:
+            j += 1
+        runs.append((bool(speech[i]), i, j))
+        i = j
+    for k, (on, a, b) in enumerate(runs):
+        if not on and 0 < k < len(runs) - 1 and (b - a) * hop_s <= bridge_s:
+            speech[a:b] = True
+    segs, i = [], 0
+    while i < n:
+        if speech[i]:
+            j = i
+            while j < n and speech[j]:
+                j += 1
+            if (j - i) * hop_s >= min_s:
+                segs.append((i, j))
+            i = j
+        else:
+            i += 1
+    return speech, segs
+
+
+def ducking(level, speech, excluded, ref_frames):
+    """Median level of speech frames relative to nearby pause frames (dB); negative = ducked."""
+    diffs = []
+    for i in np.where(speech & ~excluded)[0]:
+        lo, hi = max(0, i - ref_frames), min(len(level), i + ref_frames + 1)
+        nb = np.arange(lo, hi)
+        nb = nb[~speech[nb] & ~excluded[nb]]
+        if len(nb) >= 8:
+            diffs.append(level[i] - np.median(level[nb]))
+    return round(float(np.median(diffs)), 2) if diffs else None
+
+
+def unduck_gain(inst, ev, speech, segs, n, rate, amount, hop_s, ref_s, max_db, attack_s, release_s):
+    ei = frame_db(inst, round(hop_s * rate))
+    quiet = ~speech
+    r = round(ref_s / hop_s)
+    gain_db = np.zeros(n, dtype=np.float64)
+    t = np.arange(n) / rate
+    plan = []
+    for a, b in segs:
+        nb = np.r_[np.arange(max(0, a - r), a), np.arange(b, min(len(speech), b + r))]
+        nb = nb[quiet[nb]]
+        if len(nb) < 5:
+            plan.append({"start": round(a * hop_s, 2), "end": round(b * hop_s, 2), "gain_db": 0.0,
+                         "note": "no pause nearby to measure against; left as is"})
+            continue
+        g = float(np.clip(np.median(ei[nb]) - np.median(ei[a:b]), 0, max_db)) * amount
+        if g < 0.5:
+            continue
+        s0, s1 = a * hop_s, b * hop_s
+        ramp = np.minimum((t - (s0 - attack_s)) / attack_s, (s1 + release_s - t) / release_s).clip(0, 1)
+        gain_db = np.maximum(gain_db, g * (0.5 - 0.5 * np.cos(np.pi * ramp)))
+        plan.append({"start": round(s0, 2), "end": round(s1, 2), "gain_db": round(g, 2)})
+    return (10 ** (gain_db / 20)).astype(np.float32)[:, None], plan
+
+
+def parse_window(text):
+    a, b = (float(v) for v in text.split("-", 1))
+    if b <= a:
+        raise argparse.ArgumentTypeError(f"window end must be after start: {text}")
+    return a, b
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--stems", type=Path, help="folder with *(Instrumental)*.wav and *(Vocals)*.wav")
+    ap.add_argument("--instrumental", type=Path)
+    ap.add_argument("--vocals", type=Path)
+    ap.add_argument("--out", required=True, type=Path, help="bed WAV (32-bit float)")
+    ap.add_argument("--keep", action="append", type=parse_window, default=[],
+                    help="seconds START-END of voices to keep from the vocal stem; repeatable")
+    ap.add_argument("--fade", type=float, default=0.11, help="keep-window fade in seconds")
+    ap.add_argument("--unduck", type=float, default=1.0, help="0 = leave ducking, 1 = lift to pause level")
+    ap.add_argument("--source", type=Path, help="original audio, to confirm the stems add back up to it")
+    ap.add_argument("--rate", type=int, default=48000)
+    ap.add_argument("--length", type=float, help="output seconds (default: instrumental length)")
+    ap.add_argument("--speech-db", type=float, default=-42.0, help="vocal-stem level counted as speech")
+    ap.add_argument("--max-db", type=float, default=12.0, help="largest lift for one speech span")
+    args = ap.parse_args()
+
+    if args.stems:
+        inst_path = args.instrumental or next(args.stems.glob("*(Instrumental)*.wav"), None)
+        voc_path = args.vocals or next(args.stems.glob("*(Vocals)*.wav"), None)
+    else:
+        inst_path, voc_path = args.instrumental, args.vocals
+    if not (inst_path and voc_path and Path(inst_path).is_file() and Path(voc_path).is_file()):
+        sys.exit("need both stems: --stems DIR, or --instrumental and --vocals")
+    if not 0 <= args.unduck <= 1:
+        sys.exit("--unduck must be between 0 and 1")
+
+    rate, hop_s = args.rate, 0.1
+    inst = decode(inst_path, rate, soxr=True)
+    vocals = decode(voc_path, rate, soxr=True)
+    n = round(args.length * rate) if args.length else len(inst)
+    inst, vocals = fit(inst, n), fit(vocals, n)
+    report = {"instrumental": str(inst_path), "vocals": str(voc_path), "keep": args.keep, "unduck": args.unduck}
+
+    if args.source:
+        src = fit(decode(args.source, rate), n)
+        corr = float(np.corrcoef((inst + vocals).mean(axis=1), src.mean(axis=1))[0, 1])
+        report["stem_sum_vs_source_corr"] = round(corr, 6)
+        if corr < 0.99:
+            sys.exit(f"stems do not add back up to the source (corr {corr:.4f}); check sample offset or length")
+
+    ev = frame_db(vocals, round(hop_s * rate))
+    speech, segs = speech_mask(ev, args.speech_db, hop_s)
+    gain, plan = unduck_gain(inst, ev, speech, segs, n, rate, args.unduck, hop_s, ref_s=2.5,
+                             max_db=args.max_db, attack_s=0.10, release_s=0.40)
+    keep = np.zeros((n, 1), dtype=np.float32)
+    for a, b in args.keep:
+        keep = np.maximum(keep, window_gate(n, rate, a, b, args.fade))
+    bed = inst * gain + vocals * keep
+
+    frames = len(speech)
+    tt = np.arange(frames) * hop_s
+    excluded = np.zeros(frames, dtype=bool)
+    for a, b in args.keep:
+        excluded |= (tt >= a - 0.2) & (tt < b + 0.2)
+    report["ducking_before_db"] = ducking(frame_db(inst, round(hop_s * rate)), speech, excluded, 30)
+    report["ducking_after_db"] = ducking(frame_db(bed, round(hop_s * rate)), speech, excluded, 30)
+    peak = float(np.abs(bed).max())
+    report["peak_dbfs"] = round(20 * np.log10(max(peak, 1e-9)), 2)
+    report["lifted_spans"] = plan
+    if not np.isfinite(bed).all() or peak >= 0.99:
+        sys.exit(f"bed peak too high or invalid ({peak}); lower --unduck or --max-db")
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "f32le", "-ar", rate, "-ac", 2, "-i", "-",
+         "-c:a", "pcm_f32le", args.out], data=bed.astype("<f4", copy=False).tobytes())
+    rep = args.out.with_suffix(args.out.suffix + ".json")
+    rep.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    lifted = [p for p in plan if p["gain_db"] > 0]
+    print(f"bed: {args.out}  ({n / rate:.2f}s, peak {report['peak_dbfs']} dBFS)")
+    print(f"speech vs pauses: {report['ducking_before_db']} dB -> {report['ducking_after_db']} dB; "
+          f"{len(lifted)} spans lifted, max +{max([p['gain_db'] for p in lifted], default=0):.1f} dB")
+    print(f"report: {rep}")
+
+
+if __name__ == "__main__":
+    main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_VOCAL_BED_PY_4B1369193D
 
 test -f "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" && echo "media-asset-kit installed for Codex, Claude, and AntiGravity"
 ````
