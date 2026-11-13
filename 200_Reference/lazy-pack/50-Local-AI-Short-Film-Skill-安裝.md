@@ -175,7 +175,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" s
 - 2026-11-10：饒舌對決另成 [[60-Rap-Battle-Skill-安裝]]（`rap-battle`）；本 Item 的 `colab film` 加上對決資料夾的關卡，並新增 `colab pull`、`colab forget`。
 - 2026-11-11：`colab pull` 扣掉已經跑過的時間並可加 `--wait`；`start`、`full-setup`、`smoke`、`batch`、`film` 開跑前先查雲端，被中斷的安裝或 smoke 還在跑就等它跑完、完整安裝有 `FAILED` 時停下；`batch` 加中斷紀錄與 `colab batch-pull`。同日再補：上游 `start` 結束後腳本再查一次（完整安裝與只裝 H3 分開說明）、`batch` 監看雲端並在 `batch-pull` 先拿回拍好的鏡、film 中途停了時 `pull` 拿回做好的部分。之後再補：film 上傳後沒開跑或跑到一半死掉、完整安裝的程式死掉、或機器不在時，背景監看會結束上游的空等；`batch --stop-after` 先檢查同一台機器上還沒拿回的片，`batch-pull` 拿回正常跑完的整批後照 `--stop-after` 關機。
 - 2026-11-12：雲端狀態檢查每份紀錄只讀一次、film 中途停下與 `batch-pull` 遇 `--stop-after` 的提示補完整。用 `--name` 開的機器，腳本知道是哪一台時，提示裡的 `stop`、`forget`、`status`、`pull`、`batch-pull`、`start` 指令都帶上同一個 `--name`；`--name` 只能寫一次，會開機或讓機器開著的指令只接受文字、數字與 `_` `-` `.` 組成、不以 `-` 或 `.` 開頭的名稱。film 中途停下與饒舌對決的 `forget` 提示寫出片資料夾與檔案；`hybrid` 的花費關卡與開跑後的說明照 `COLAB_NAME` 列出每台的關機指令，並提醒雲端開機安裝失敗時不會自動關機。再補：`hybrid` 開跑前先查同名機器，開著的那台上游不會用也不會關，開跑、結束與中斷時列出這次要關的機器（查不到就全部列出，並提醒 log 裡同名的那台不要關）；用 `--home` 執行 `colab` 時，印出的下一步指令（含 `colab-ack`、`install`）也帶上 `--home`，`install` 結束時列的 `colab`、`colab-ack` 指令也一樣；`--name -x` 改成 `--name=-x` 再交給上游；session 名稱被擋時，提醒同名的舊機器照樣扣單元。之後再補：`install`、`status`、`record-runtime` 自己印的重跑指令也帶 `--home`（`install` 照原本的版本與 `--colab-cli` 重跑）；Windows 上含特殊字元的名稱與路徑改用雙引號（`%`、`$`、反引號與引號仍要自己處理）；`hybrid` 的說明照 `COLAB_REUSE`、`HYBRID_KEEP` 的實際行為寫，不含接力鏡的鏡頭少於 `HYBRID_MIN` 支時不查雲端、不列關機指令，`HYBRID_MIN` 不是整數時先停下，按 Ctrl+C 中斷時的說明改成中斷後該做的事。再補：本機版缺 Colab CLI 或找不到副本時，照原本的版本加 `--colab-cli` 重裝；不會開雲端的 `hybrid`，花費關卡與同意行都說預計不花單元；`HYBRID_CHUNK`、`HYBRID_CLOUD_SHARE` 讀不懂時先停下；`status` 的重跑指令補上 `--colab-cli`。之後再補：重裝提示寫出重裝會更新或重新下載副本、重寫安裝狀態；`batch`、`hybrid` 的鏡頭路徑不再展開 `~`。再補：DJ 口白沒過時，跑過 `dj_align.py`／`dj_pause.py` 的片改指向 rap-battle 的 `scripts/dj_redo.py`（印出可以直接貼的完整指令），沒跑過的片照舊用 `forget`，上一次 `dj_redo` 沒做完時，含 `dj` 或之後用到 DJ 聲音的 `film` 先擋下、提示用同一個指令接著做或用 `--abandon` 放棄，人聽過留下的那一版提示帶 `ALLOW_REVIEW=1`；對決片的 `colab film` 開跑前，整個 `out/voice/ming/`（含 `cand/`、`cand_trunc/`）本機改過或移走的檔先刪掉雲端那份（改過的重傳，移走的不會再被拿回來；本機整個 `out/voice/ming/` 不在時不比對，雲端那份會留著），比對不了、看不懂或機器不在就先停下；換過 DJ 聲音、`pause_settings.json` 記了停頓卻沒有原檔時，含 `audio` 或之後階段的 `film` 先擋下，提示照換聲音的順序（`dj`、沒過的句子用 `dj_redo` 重念、`--rebuild`、最後 `audio`）。
-- 2026-11-13：對決片的 `colab film` 再補三道關卡：本機沒有 `out/voice/ref_K.wav`、`battle.json` 裡卻有句子已經有口白時，含 `dj` 的 `film` 先擋下（上游會重新設計參考音、卻略過已有口白的句子，一支片混兩種聲音），提示放回原本的參考音或照換聲音的順序整片清掉；`out/voice/ming/pause_settings.json` 或 `asr_picks.json` 壞掉時，含 `dj` 或之後用到 DJ 聲音的 `film` 先停下並說明怎麼處理；聽寫沒過的提示只列 `battle.json` 裡還在的句子，改過名的舊句子不再被要求重念。
+- 2026-11-13：對決片的 `colab film` 再補三道關卡：本機沒有 `out/voice/ref_K.wav`、`battle.json` 裡卻有句子已經有口白時，含 `dj` 的 `film` 先擋下（上游會重新設計參考音、卻略過已有口白的句子，一支片混兩種聲音），提示放回原本的參考音或照換聲音的順序整片清掉；`out/voice/ming/pause_settings.json` 或 `asr_picks.json` 壞掉時，含 `dj` 或之後用到 DJ 聲音的 `film` 先停下並說明怎麼處理；聽寫沒過的提示只列 `battle.json` 裡還在的句子，改過名的舊句子不再被要求重念。同日 0.14.8：叫人到別台電腦跑 `dj_redo` 的提示，帶過去時也要整個取代那台的舊資料夾（合併會留下舊口白與插停頓的原檔）；缺參考音的換聲音提示補上本機 runtime 在別台電腦時每一趟怎麼帶、重念與 `--rebuild` 在那台接著做完、怎麼把結果帶回來。
 - 所以本 Item 用一個 skill 涵蓋四版，由硬體判斷決定 clone 哪一個；Colab 的操作也能用在本機版的副本上。
 
 ### 採用與改寫
@@ -903,7 +903,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.14.7"
+  version: "0.14.8"
   last-updated: "2026-11-13"
 ---
 
@@ -3695,6 +3695,12 @@ def dj_take_matches(fd: Path, name: str, hashes) -> bool:
     return isinstance(want, str) and bool(want) and wav.is_file() and hashlib.sha256(wav.read_bytes()).hexdigest() == want
 
 
+# rap-battle's dj_redo.py runs where the Voice environment is. Both trips replace a whole folder: a merge leaves the
+# other side's old takes and pause originals, which dj_redo.py would then cut from.
+DJ_REDO_ELSEWHERE = ("本機 runtime 在別台電腦的話，把這台的片資料夾整個帶過去、取代那台的舊資料夾（先把那台的移走，不要合併：合併會留下那台的舊口白與插停頓的原檔），"
+                     "在那台用它的路徑跑同一支工具，做完用那台的 out/voice/ming 整個取代這台的（先把這台的移走，不要合併）")
+
+
 def dj_redo_command(fd: Path, keys: str) -> str:
     """rap-battle's dj_redo.py for this film, with full paths so it runs as printed from any folder."""
     tool = Path(__file__).resolve().parents[2] / "rap-battle" / "scripts" / "dj_redo.py"
@@ -3755,7 +3761,7 @@ def battle_film_error(fd: Path, stages: list[str], env: dict[str, str] | None = 
                    + ("；人實際聽過沒過的那幾句、確定只是聽寫聽錯，就不用改，在同一個指令加 --allow-review" if heard_ok else "") + "）"
                    if stopped else "")
                 + f"；做完再下 colab film。要放棄這一輪、把檔案放回開始前的樣子，就跑 {dj_redo_command(fd, '--abandon')}。"
-                "本機 runtime 在別台電腦的話，把片資料夾帶過去，在那台用它的路徑跑同一支工具，做完用那台的 out/voice/ming 整個取代這台的（先把這台的移走，不要合併）")
+                + DJ_REDO_ELSEWHERE)
     # after the unfinished-run check: dj_redo.py itself sets aside an asr_picks.json upstream left half written during its run
     broken = dj_broken_files(fd, env) if set(stages) & BATTLE_DJ_USERS else []
     if broken:
@@ -3790,7 +3796,10 @@ def battle_film_error(fd: Path, stages: list[str], env: dict[str, str] | None = 
             how = (f"這支片跑過 dj_align.py 或 dj_pause.py，清之前先在有本機 runtime（Voice 環境）的電腦跑 {dj_redo_command(fd, '--rebuild --dry-run')}，"
                    "它會列出設定裡沒有紀錄的停頓（手動插的；只列句子，字和秒數要自己記下來）；再 " + forget
                    + "，清完只跑 dj（有句子沒過聽寫時先用 dj_redo 重念那幾句），再跑 " + dj_redo_command(fd, "--rebuild")
-                   + "（沒有紀錄的那幾句用 --pause 給）把停頓插回去，最後才跑 audio")
+                   + "（沒有紀錄的那幾句用 --pause 給）把停頓插回去，最後才跑 audio。"
+                   "本機 runtime 在別台電腦的話，dj_redo 都在那台用它的路徑跑：清之前把這台的片資料夾整個帶過去、取代那台的舊資料夾"
+                   "（先把那台的移走，不要合併：合併會留下那台的舊口白與插停頓的原檔），跑 --rebuild --dry-run；這台跑完 dj 之後再照同樣方式整個帶一次，"
+                   "沒過聽寫的重念和 --rebuild 都在那台接著做完，中間不要再從這台帶；做完用那台的 out/voice/ming 整個取代這台的（先把這台的移走，不要合併），再跑 audio")
         else:
             how = "先 " + forget + "，再跑 dj"
         return (f"out/voice/ref_K.wav 不在，但 {'、'.join(old)} 已經有口白：上游 dj 會重新設計參考音，卻略過已經有口白的句子，"
@@ -3818,7 +3827,7 @@ def battle_film_error(fd: Path, stages: list[str], env: dict[str, str] | None = 
         return (f"out/voice/ming/pause_settings.json 記著 {'、'.join(lost)} 的停頓，但片裡沒有它們插停頓的原檔（換過 DJ 聲音，或清掉過 out/voice/ming/dj_*）："
                 f"含 {' '.join(later)} 的 film 現在跑會混出沒有停頓的口白，之後補上停頓時 DJ 鏡還要重拍。照換聲音的順序做：dj 單獨跑完；{first}"
                 f"再在有本機 runtime 的電腦跑 {dj_redo_command(fd, '--rebuild')} 把停頓插回去；最後才跑 audio。"
-                "本機 runtime 在別台電腦的話，把片資料夾帶過去，在那台用它的路徑跑，做完用那台的 out/voice/ming 整個取代這台的（先把這台的移走，不要合併）。"
+                + DJ_REDO_ELSEWHERE + "。"
                 "確定這些停頓都不要了（列出的每一句都改成不插"
                 + (f"；{'、'.join(absent)} 要先照上面重念出口白，這個指令才跑得動" if absent else "") + "），就在那台跑："
                 + dj_redo_command(fd, "--rebuild " + " ".join(f"--pause {shell_arg(n)}" for n in lost)))
@@ -3870,8 +3879,7 @@ def battle_film_error(fd: Path, stages: list[str], env: dict[str, str] | None = 
                 return (f"{what}。這支片跑過 dj_align.py 或 dj_pause.py，不要用 forget 清："
                         f"先改 battle.json 的 dj.tts，再在有本機 runtime（Voice 環境）的電腦上跑：{dj_redo_command(fd, ' '.join(todo))}。"
                         f"它會依序重念、檢查聽寫、重新對齊、更新 dj_align_orig.json、重插停頓{pause}{also}；做完再跑 audio。"
-                        "本機 runtime 在別台電腦的話，把片資料夾帶過去，在那台用它的路徑跑同一支工具，做完用那台的 out/voice/ming 整個取代這台的"
-                        "（先把這台的移走，不要合併：合併會留下那台移走的舊檔），再下 colab film。"
+                        + DJ_REDO_ELSEWHERE + "，再下 colab film。"
                         + (f"沒過聽寫的 {'、'.join(failed)} 也可以由人實際聽過確認沒問題，再帶 --env ALLOW_REVIEW=1" if failed else ""))
             files = " ".join(shell_arg(p) for key in unreviewed + cut
                              for p in [f"{voice}/{key}.wav"] + [f"{voice}/{d}/{key}_*" for d in folders])
@@ -7827,6 +7835,7 @@ class TimingAndGuardTests(unittest.TestCase):
                 self.assertIn("不要用 forget 清", why)
                 self.assertNotIn("colab forget", why)
                 self.assertIn("整個取代", why)
+                self.assertIn("取代那台的舊資料夾", why)
                 self.assertIn('--pause "open 字=秒', why)  # paused, and no saved setting yet
                 settings.write_text(json.dumps({"pauses": {"open": {"args": ["開=0.3"], "wav": sha}}}), encoding="utf-8")
                 self.assertNotIn("--pause", guard())  # the tool left this very recording: its setting is used
@@ -7858,6 +7867,7 @@ class TimingAndGuardTests(unittest.TestCase):
                                     encoding="utf-8")
                 again = guard()
                 self.assertIn("還沒做完", again)
+                self.assertIn("取代那台的舊資料夾", again)  # both trips replace a whole folder
                 command = local_film_setup.shlex.split(re.split(r"[（；]", again.split("接著做：", 1)[1])[0])
                 self.assertEqual(command[2:], [str(film.resolve()), "open", "verdict"])
                 self.assertNotIn("--allow-review", again)  # it did not stop at the ASR check
@@ -7925,6 +7935,7 @@ class TimingAndGuardTests(unittest.TestCase):
                 self.assertTrue(local_film_setup.dj_timing_used(film))  # only the settings are left
                 why = guard("audio")
                 self.assertIn("pause_settings.json 記著 verdict 的停頓", why)
+                self.assertIn("取代那台的舊資料夾", why)  # both trips replace a whole folder
                 self.assertNotIn("open", why.split("的停頓")[0])  # a line recorded without a pause is fine
                 self.assertTrue(why.endswith("--pause verdict"))  # the command ends the message, nothing glued to it
                 undo = local_film_setup.shlex.split(why.split("就在那台跑：", 1)[1])
@@ -8015,6 +8026,11 @@ class TimingAndGuardTests(unittest.TestCase):
                                              "out/voice/ming/cand_trunc/dj_*"])
                 self.assertLess(why.index("--dry-run"), why.index("colab --name x forget"))  # listed before the originals are cleared
                 self.assertIn("--rebuild（沒有紀錄的那幾句用 --pause 給）", why)
+                self.assertIn("本機 runtime 在別台電腦的話", why)  # the dj_redo commands carry this computer's paths
+                self.assertIn("取代那台的舊資料夾", why)  # a merge on the way there leaves the old voice's originals
+                self.assertIn("中間不要再從這台帶", why)  # a trip between the redo and --rebuild would undo the redo
+                self.assertIn("out/voice/ming 整個取代這台的", why)
+                self.assertTrue(why.endswith("再跑 audio"))
 
     def test_battle_film_stops_on_broken_dj_notes_or_settings(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-13 第二次更新：Item 50（`local-ai-short-film` 0.14.8）與 Item 60（`rap-battle` 0.2.1）：叫人到有本機 runtime 的別台電腦跑 `dj_redo` 的提示與說明，改成帶過去時用這台的片資料夾整個取代那台的舊資料夾、做完再用那台的 `out/voice/ming` 整個取代這台的，兩邊都不合併；缺參考音時的換聲音提示另外寫明每一趟帶什麼，重念與 `--rebuild` 在那台接著做完。
+
 2026-11-13 第一次更新：Item 60（`rap-battle` 0.2.0）加入 `scripts/dj_redo.py`：重念 DJ 口白時照順序做完重念、聽寫檢查、重新對齊、更新 `dj_align_orig.json` 與重插停頓，不再叫人手動清共用的對齊檔，中途停下時只重念沒過聽寫的句子，也能用 `--abandon` 把沒做完的一輪放回開始前的樣子；Item 50（`local-ai-short-film` 0.14.7）的 DJ 提示改指向它，對決片的 `colab film` 開跑前，本機有 `out/voice/ming/` 時讓本機改過的 DJ 口白、候選與對齊檔重新上傳、移走的不再被拿回來（整個資料夾不在時不比對，比對不了就先停下）；缺參考音卻已有口白時擋下含 `dj` 的 `film`，`pause_settings.json` 或 Ming 的 `asr_picks.json` 壞掉時先停下。
 
 2026-11-12 第六次更新：Item 50（`local-ai-short-film` 0.14.6）重裝提示寫出重裝會更新或重新下載副本、重寫安裝狀態；`batch`、`hybrid` 的鏡頭路徑和上游一樣不展開 `~`；`HYBRID_KEEP` 那條補上同名舊機器的提醒。
