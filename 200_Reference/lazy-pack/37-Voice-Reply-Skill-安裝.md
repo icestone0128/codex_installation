@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.4"
-  last-updated: "2026-11-01"
+  version: "0.4.5"
+  last-updated: "2026-11-13"
 ---
 
 # Voice Reply
@@ -458,6 +458,7 @@ Default voice priority:
 - ElevenLabs model: `eleven_multilingual_v2`
 - Breeze Blue public voices: female `voc_m9kcqkupqpfr` (海島晨語), male `voc_eanawfjdngmt` (海島長街); override with `VOICE_REPLY_BREEZE_FEMALE_VOICE_ID` / `VOICE_REPLY_BREEZE_MALE_VOICE_ID`
 - Breeze Blue model: API default unless `VOICE_REPLY_BREEZE_MODEL` is set
+- Breeze Blue speaker boost: off unless `--breeze-speaker-boost` (or `VOICE_REPLY_BREEZE_SPEAKER_BOOST=1`) sends `voice_settings.use_speaker_boost`; turn it on when a cloned voice drifts from its sample between takes. The log line reports `speaker_boost=on|off`.
 - Fish Audio Drama 3 voices: no built-in default. `fish-voice pick` saves the
   female and male voices the user chose by listening to a private config,
   `VOICE_REPLY_DRAMA3_CONFIG`, else `~/.codex/voice-reply/drama3_voices.json`;
@@ -2097,6 +2098,15 @@ def parse_args() -> argparse.Namespace:
         help="Breeze Blue language code for synthesis and voice listing.",
     )
     parser.add_argument(
+        "--breeze-speaker-boost",
+        action="store_true",
+        default=os.environ.get("VOICE_REPLY_BREEZE_SPEAKER_BOOST", "").strip().lower() in ("1", "true", "yes"),
+        help=(
+            "Breeze Blue: send voice_settings.use_speaker_boost=true so a cloned voice "
+            "stays closer to its sample. Off by default (env: VOICE_REPLY_BREEZE_SPEAKER_BOOST=1)."
+        ),
+    )
+    parser.add_argument(
         "--use",
         choices=["reply", "narration"],
         default=os.environ.get("VOICE_REPLY_USE", "reply"),
@@ -2838,11 +2848,14 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     # A cloned profile's voice id is private and callers may log this line into a project:
     # name the profile instead.
     voice_label = f"profile={args.breeze_profile}" if args.breeze_profile else f"voice_id={voice_id}"
+    boost = bool(getattr(args, "breeze_speaker_boost", False))
+    voice_settings = {"use_speaker_boost": True} if boost else None
     if args.dry_run:
         return (
             True,
             "dry-run mode=breeze-file "
             f"{voice_label} model={model} language={args.breeze_language} "
+            f"speaker_boost={'on' if boost else 'off'} "
             f"output={Path(args.out).expanduser() if args.out else '<temp>'}",
         )
 
@@ -2874,6 +2887,7 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
             output_format=DEFAULT_BREEZE_OUTPUT_FORMAT,
             model_id=args.breeze_model,
             language_code=args.breeze_language or None,
+            voice_settings=voice_settings,
         )
         raw_path.write_bytes(audio.content)
 
@@ -2907,7 +2921,7 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         return (
             True,
             "mode=breeze-file "
-            f"{voice_label} model={model} "
+            f"{voice_label} model={model} speaker_boost={'on' if boost else 'off'} "
             f"output={final_path if keep_file else '<temp>'}",
         )
     except BillingInsufficientCreditsError as exc:
@@ -4046,6 +4060,51 @@ class GenderRequiredTests(unittest.TestCase):
             code, out, _ = run_cli("--engine", "say", "--say-voice", "Meijia", "--dry-run", "測試")
         self.assertEqual(code, 0)
         self.assertIn("mode=say voice=Meijia", out)
+
+
+class BreezeSpeakerBoostTests(unittest.TestCase):
+    """2026-11-13: --breeze-speaker-boost sends voice_settings.use_speaker_boost; off by default."""
+
+    def _convert_kwargs(self, boost: bool) -> tuple[dict, str]:
+        captured: dict = {}
+
+        class FakeClient:
+            def __init__(self, api_key: str) -> None:
+                def convert(voice_id: str, **kwargs):
+                    captured.update(kwargs)
+                    return types.SimpleNamespace(content=b"ID3fake")
+                self.text_to_speech = types.SimpleNamespace(convert=convert)
+
+        fake = types.ModuleType("breeze_blue")
+        fake.BreezeBlue = FakeClient
+        fake.BillingInsufficientCreditsError = type("BillingInsufficientCreditsError", (Exception,), {})
+        with tempfile.TemporaryDirectory() as tmp:
+            args = Namespace(
+                dry_run=False, out=str(Path(tmp) / "x.mp3"), breeze_profile="Someone",
+                breeze_model=None, breeze_language="zh", breeze_speaker_boost=boost, voice_gender="male",
+            )
+            with mock.patch.dict(sys.modules, {"breeze_blue": fake}), \
+                    mock.patch.object(vr, "load_breeze_api_key", return_value=FAKE_KEY), \
+                    mock.patch.object(vr, "resolve_breeze_voice_id", return_value="voc_private"):
+                ok, out = vr.breeze_file("測試", args)
+        self.assertTrue(ok, out)
+        return captured, out
+
+    def test_boost_on_sends_voice_settings(self) -> None:
+        kwargs, out = self._convert_kwargs(True)
+        self.assertEqual(kwargs.get("voice_settings"), {"use_speaker_boost": True})
+        self.assertIn("speaker_boost=on", out)
+        self.assertNotIn("voc_private", out)
+
+    def test_boost_off_keeps_previous_request(self) -> None:
+        kwargs, out = self._convert_kwargs(False)
+        self.assertIsNone(kwargs.get("voice_settings"))
+        self.assertIn("speaker_boost=off", out)
+
+    def test_boost_from_environment(self) -> None:
+        with mock.patch.object(sys, "argv", ["voice_reply.py", "--voice-gender", "male", "x"]), \
+                mock.patch.dict(os.environ, {"VOICE_REPLY_BREEZE_SPEAKER_BOOST": "1"}):
+            self.assertTrue(vr.parse_args().breeze_speaker_boost)
 
 
 if __name__ == "__main__":
