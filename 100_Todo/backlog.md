@@ -19,8 +19,8 @@
    - [x] DJ 重念與插停頓：11-13 第十七批（Arry 指示繼續處理完中、低級）納入第九版，`rap-battle` 0.2.0 加入 `scripts/dj_redo.py`、`local-ai-short-film` 0.14.7 的 DJ 提示改指向它。第八版複驗的 4 中 4 低都修好；驗收 0 高 0 中 4 低、修一次，複驗 0 高 0 中 1 低。草稿、各輪 diff 與驗收結果在 `100_Todo/drafts/dj-align-refresh/v9/`（`驗收結果.md`），舊版草稿 `v2/`～`v8/` 留著備查。
    - [x] 低（11-13 複驗）：別台電腦說明，同日第三輪補上（Arry 指示再跑一輪）。四條提示共用一段說明，帶過去、拿回來都整個取代、不合併；`local-ai-short-film` 0.14.8、`rap-battle` 0.2.1。複驗 0 高 0 中 1 低。
    - [x] 低（11-13 第三輪複驗）：在別台改的 `battle.json` 帶不回來，同日第四輪補上（回程也帶回 `battle.json`），`local-ai-short-film` 0.14.9、`rap-battle` 0.2.2；複驗 0 高 0 中 2 低。
-   - 低（11-13 第四輪複驗）：片帶走期間兩邊都改過 `battle.json` 時，提示叫人整份蓋回，會蓋掉這台的修改（工具與上游都不寫 `battle.json`，只有人手動改才會碰到，例如趁空在這台跑 `chars scenes frames` 時改 `chars_seed`）。建議改成「把那台的修改改到這台，兩邊都改過就手動合併」。
-   - 低（11-13 第四輪複驗）：「在那台改過 battle.json 的話，也把它帶回來蓋掉這台的，再跑 audio／再下 colab film」條件句範圍模糊，可能被讀成只有改過才跑；`local_film_setup.py` 的 `DJ_REDO_BRING_BACK` 接續處。
+   - 低（11-13 第四輪複驗，選做；09:44 Arry 決定 DJ 重念修到 `rap-battle` 0.2.2、`local-ai-short-film` 0.14.9 為止）：片帶走期間兩邊都改過 `battle.json` 時，提示叫人整份蓋回，會蓋掉這台的修改（工具與上游都不寫 `battle.json`，只有人手動改才會碰到，例如趁空在這台跑 `chars scenes frames` 時改 `chars_seed`）。建議改成「把那台的修改改到這台，兩邊都改過就手動合併」。
+   - 低（11-13 第四輪複驗，選做）：「在那台改過 battle.json 的話，也把它帶回來蓋掉這台的，再跑 audio／再下 colab film」條件句範圍模糊，可能被讀成只有改過才跑；`local_film_setup.py` 的 `DJ_REDO_BRING_BACK` 接續處。
    - 已知、刻意維持：`--rebuild` 那一輪換聲音後再 `--abandon` 不移開任何檔（rebuild 的進度沒有 keys，改動前後一樣，符合「只移開這一輪念出來的檔」）；`--rebuild` 做到一半時 `asr_picks.json` 壞掉，工具做完重建才停下說壞了。
    - 低：`film`、`pull`、`forget` 的片資料夾仍會展開 `~`（上游 `film` 不展開，只影響加引號的寫法，多半會被「要放在副本底下」擋下）；不會開雲端的 `hybrid` 仍要過 CLI、登入與授權地區關卡（刻意保留）。
    - 已知、刻意不做：沒印 `FAILED` 的安裝失敗擋不下；`--h3-only` 與 `batch` 在新機器上的整套安裝沒有背景監看；smoke 跑完只是沒下載時重跑會整個重跑；上游 `cx()` 靜靜重試的上傳看不到，結束上游時它底下的 `colab exec` 不會跟著停；安裝死掉但 ComfyUI 子程序還在時看不出。
