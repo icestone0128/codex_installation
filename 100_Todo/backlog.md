@@ -78,6 +78,16 @@
 - [ ] ElevenLabs `api-default` 備用：要用時先讓 Arry 試聽選 Default 女聲／男聲，寫進 `engines.json` 的 `elevenlabs_default_voice_ids`（Default 聲音 2026-12-31 停用）。瀏覽器路線已實測可用（男 Juin `7Sk22fdUzAroSHJkVoXB`）。
 - [ ] Ming／BreezyVoice runner 只用假指令測過；有 GPU 電腦或 Colab 時實測 `engines.json` 的 `command` 與 `narration_refs`。實測時一併確認 runner 有先把台詞轉成簡體再送 Ming（上游 `make_ming.py` 有做，`voice-reply` 的 runner 要自己做；原專案團隊 11 月的教學影片裡，簡體訓練的配音模型 27 句繁體輸入只有 3 句至少念對一次，轉簡體後 22 句），畫面字幕仍用繁體（11-14）。
 
+## AI 影片新手課：後續集數與待決定規則（2026-11-14）
+
+第 1–3 集已整合進 `local-ai-short-film` 0.15.x、`media-asset-kit` 0.5.1、`voice-reply` 0.4.6（commit 3f94c68、a371799；出處與比對紀錄在 `codex_symlink/knowledge/upstream-sources.md`〈2026-11-14 原專案團隊公開教學影片〉）。
+
+- [ ] 第 4 集（成片）、第 5 集（加映：課本做成歌）還沒上架。上架後：先照 sensebar 字幕專案的流程抓繁中字幕並整理成學習文檔，再照 11-14 的做法比對整合：對照 `local-ai-short-film`（剪接、成片、自審）、`media-asset-kit` 的 `song-vocals.md`（第 5 集）與上游副本已有內容，只收沒寫過的；改寫後跑 `check_source_overlap.py`、登錄 `upstream-sources.md`、同步 LazyPack、全新 Agent 驗收。公開的 LazyPack 裡出處只寫「原專案團隊的公開教學影片」。
+- [ ] 第 1–3 集和現行規則衝突、等 Arry 決定（括號是 Agent 的建議）：
+  - 台詞已講完後 H3 自己換鏡，能不能直接剪掉鏡尾（建議：只有台詞講完、剪掉的部分不影響動作時才可以）；
+  - 念錯時的修法順序，真人錄那一句要不要排在 Ming 前面（建議：照教學排在前面）；
+  - `production-flow.md`「畫面上的中文一律後製」要不要補上游 `docs/03` 的例外：道具上的少量字由首幀直接畫、逐字核對（建議：補）。
+
 ## 其他選做
 
 - `sync-lazypack-embeds.py` 在 git worktree 裡會把 `codex_symlink` 與 `antigravity_installation` 的預設路徑算錯（`REPO.parents[1]`、`REPO.parent`），要手動帶 `--sync-root` 與 `ANTIGRAVITY_REPO`；選做修正：改用 `git rev-parse --git-common-dir` 找主 repo（11-12）。
