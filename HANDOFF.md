@@ -15,7 +15,7 @@
 - 去人聲對白底軌（`media-asset-kit` 0.5.0 起，11-13）：`scripts/vocal_bed.py` 預設高品質分離、整段共用一條伴奏、要留的人聲依時間窗疊回並補償廣播式壓低；說明在 `references/dialogue-bed.md`。
 - 唱詞歌（`media-asset-kit`）：先要有付費 Suno（免費方案等於沒有，11-01 定案）；有 Kie.ai key 走 `kie_suno.py`（11-06 起可 `replace` 局部重唱），沒有 key 才代操作網頁；沒有付費 Suno 依營利選 YuE2／ACE-Step。尚無 Kie key。YuE2 在 Windows 標準 runtime 要另外下載約 3.96 GB，先問（11-11）。
 - 短劇（`local-ai-short-film` 0.15.1、`rap-battle` 0.2.2）：DJ 重念工具第九版（`rap-battle` 的 `scripts/dj_redo.py`）11-13 納入正式版，Arry 決定修到這版為止，剩 2 個低級為選做；草稿與驗收在 `100_Todo/drafts/dj-align-refresh/v9/`。換角色／換頭只限 Windows＋NVIDIA 本機 runtime；Colab 開機前估算、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab 都已納入；片資料夾有 `battle.json` 時走 `rap-battle`（Item 60）。
-- 清理（11-12、11-13）：共享 `backups/` 清空後，11-14 兩批整合又新增備份（照規則保留）；兩次清單在 `100_Todo/archive/cleanup/`（不進 Git）。垃圾桶還沒清空（約 2 GiB），要永久刪由 Arry 自己清。
+- 清理（11-12、11-13、11-14）：11-14 收工後把這次工作自己的 26 項備份移到垃圾桶、刪掉自己的暫存；`backups/` 剩其他工作階段今天的 31 項，7 天後自動清。三次清單都在 `100_Todo/archive/cleanup/`（不進 Git，要從垃圾桶還原時查這裡）。垃圾桶還沒清空（約 2 GiB 加這次 26 項），要永久刪由 Arry 自己清。
 - Colab：11-14 `colab check` 仍是 0.00 單元（10-24 也是 0），免費單元可能沒推送到帳號；本機 Colab CLI 0.7.5，有 0.8.0 可更新（每週更新會處理）。
 - Firestore：`codex-4e80b` deny-all；本 repo `firebase use codex-4e80b`。`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
 - 排程：上游追蹤週一／三／五 06:00、每週日工具更新（11-08 跑完 0 失敗）。chezmoi 與 Python bridge 正常；MCP 設定 12 個（含需要登入、沒在用的 claude.ai Microsoft 365；門檻 12 個以內）。
