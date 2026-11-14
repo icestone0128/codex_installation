@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.5"
-  last-updated: "2026-11-13"
+  version: "0.4.6"
+  last-updated: "2026-11-14"
 ---
 
 # Voice Reply
@@ -551,6 +551,57 @@ voice-reply --voice-gender male --out narration.mp3 --file script.txt
      `--no-fallback`: only the starting engine runs (Edge may still retry stream
      as whole file), and a failure prints `stop=no-fallback reason=...` and
      exits 1. The flag is the same in Codex, Claude, and AntiGravity.
+
+## Misread Words (pronunciation swap)
+
+Every engine, cloned voices included, sometimes misreads a word: a polyphonic
+character in the wrong reading, a rare character, a Mainland reading. A voice-reply
+take has no lip-sync to protect, so fix the text and re-voice the whole line; do
+not splice a single re-said character into the take. (Cases below come from a
+public tutorial series by the team behind the `local-ai-short-film` workflow.)
+
+1. Find it: transcribe the take with the global STT route (Groq first) and compare
+   it word by word with the script, then listen for tones, accent and the end of
+   the sentence yourself. A transcript can be entirely correct while the tones or
+   the accent are wrong.
+2. Confirm the intended reading in context first, in the Ministry of Education's
+   《重編國語辭典修訂本》: the word entry first; if the word is not listed, the
+   citations under the single-character entry. If neither marks the reading, ask
+   the user.
+3. Fix only the text sent to the engine; the script, captions and subtitles keep
+   the original characters. In this order:
+   - if the engine varies between takes (Breeze Blue, the GPU engines, Drama 3),
+     re-voice once first;
+   - swap the character for a common homophone that has the intended reading (a
+     tutorial case: 嚶 → 英). BreezyVoice also takes a Zhuyin tag after the word,
+     `連假[:ㄐㄧㄚ4]` (see `media-asset-kit`), but voice-reply strips only Drama 3
+     markup and any other engine would read the tag aloud. Use a tag only when the
+     whole piece is voiced with `--engine breezyvoice --no-fallback`; confidential
+     text stays on `--engine say`, without tags;
+   - if a whole word keeps failing, offer a synonym (a tutorial case: one engine
+     still said 「臉甲」 for 連假 after 80 takes, so the team wrote 放假). This
+     changes the wording, so ask the user first;
+   - an engine trained mostly on Simplified Chinese may read Simplified input
+     better (one engine in the tutorial, 27 lines with 8 takes each: 3 lines came
+     out right at least once from Traditional input, 22 after converting the
+     characters without changing any words). Check for characters the conversion
+     missed. Not tested with this skill's engines; try it on the failing line only.
+4. Still wrong: tell the user. A cloned voice never falls back to another person's
+   voice; when it is the user's own voice, offer that they record that line
+   themselves (a real recording inside a cloned piece can sound different, so they
+   judge). For narration, moving to the next engine in the route means re-voicing
+   the whole piece there, not mixing engines line by line.
+5. Captions made by transcribing the audio will show the swapped characters. Build
+   captions from the script; if they were transcribed, change the swapped
+   characters back in those sentences only, never as a global replace, since the
+   swapped-in character is usually a common one that is correct elsewhere.
+6. Record each fix in a reading table (this setup:
+   `{{SYNC_ROOT}}/knowledge/讀音換字表.md`; create it if missing): original word,
+   text sent to the engine, engine (the `mode=` voice-reply reported; a clone can
+   move from Breeze Blue to VoxCPM2), what it said instead, where the correct reading
+   came from, date. Swaps are engine-specific: apply a recorded swap only on the
+   engine it was recorded for, and check the table before voicing a new script. In
+   a film, the swap goes in that line's `vr_text` (`local-ai-short-film`).
 
 ## Command Reference
 

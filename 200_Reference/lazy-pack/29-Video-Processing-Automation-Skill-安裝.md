@@ -890,6 +890,9 @@ draft and final folders and document the route before writing files.
      `200_Reference/vocabulary.md` when the project has one; replacements may
      span adjacent subtitle blocks while preserving block count, numbering,
      and timecodes; then edit only subtitle text;
+   - when the narration was voiced by TTS with pronunciation swaps (recorded in
+     `{{SYNC_ROOT}}/knowledge/讀音換字表.md`), fix the transcript as `voice-reply`
+     〈Misread Words〉 step 5 says;
    - use `scripts/review_subtitle_terms.py` for a project-vocabulary review
      table when terms are ambiguous; an empty term list means not reviewed;
      apply confirmed segment-specific corrections with `apply_vocab.py --replace`;

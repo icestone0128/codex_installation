@@ -903,7 +903,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.15.0"
+  version: "0.15.1"
   last-updated: "2026-11-14"
 ---
 
@@ -1382,7 +1382,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 
 **聽寫、混音與時間**
 
-- 聽寫只驗字、驗不出聲調，也可能把前後鏡的聲音併進來或漏掉短句。整片聽寫標記的句子要逐句回單鏡重聽，只差一個字也要看；畫外念白也要逐字比對，同一個字別鏡念對不代表這鏡也對。破音字先查教育部辭典，整句查不到再看單字條目的書證，都沒標音就列給使用者定。同一鏡有沒有疊音或第二個人跟著念，聽寫看不出來，要實際聽或看頻譜。
+- 聽寫只驗字、驗不出聲調，也可能把前後鏡的聲音併進來或漏掉短句。整片聽寫標記的句子要逐句回單鏡重聽，只差一個字也要看；畫外念白也要逐字比對，同一個字別鏡念對不代表這鏡也對。破音字怎麼查讀音見 `voice-reply`〈Misread Words (pronunciation swap)〉第 2 步。同一鏡有沒有疊音或第二個人跟著念，聽寫看不出來，要實際聽或看頻譜。
 - 關掉原聲的鏡是完全無聲，要墊同場底噪；沒台詞的笑聲、掌聲不可比台詞大聲；蒙太奇或主題曲段落把 H3 原聲關掉，否則會有含糊人聲。
 - 兩句空檔不到 1 秒時，配樂不要放開又壓回去，會變成一聲悶響。換畫面時音樂不要跟著斷，片尾用同一條混音慢慢淡出，不要突然換成純伴奏。
 - 換了某一鏡的版本，字幕時間要重算，字幕和實際開口差超過約 0.6 秒就修。修剪鏡尾可能少 1 格，往後會累積錯開，要比對總格數；字幕掛到下一鏡就是徵兆。
@@ -1527,7 +1527,7 @@ python3 "$V" check <片資料夾>
    - 兩條都不通就停下回報，不換成別人的聲音。兩個角色用同一個人的克隆也會停下，使用者接受才加 `--allow-same-voice`。
    - 私人 voice ID 不寫進片資料夾：manifest 與 `voice_picks.json` 只記 profile 名稱。
 5. **輸出**：`out/voice/vr/line<i>.wav`（48 kHz、單聲道、16 bit，頭尾靜音照上游挑音的做法只留 80／150 毫秒，峰值 −3 dBFS）、`out/voice_picks.json`、`out/voice/vr/manifest.json`（引擎、聲音、每句的雜湊）。`voice_picks.json` 寫的是片資料夾內的相對路徑，所以 `make_film.py` 一定要在片資料夾裡執行（上游 README 與 `colab film` 本來就這樣做）。已經念好、內容沒變的句子會跳過，`--force` 全部重念。
-6. **念錯字**：在那一鏡的 `line` 加 `"vr_text"`（只給 voice-reply 念的寫法，例如換成同音字），重跑 `make`。上游的 `"tts"` 欄位是 BreezyVoice 的注音寫法，這裡不用。
+6. **念錯字**：在那一鏡的 `line` 加 `"vr_text"`（只給 voice-reply 念的寫法，例如換成同音字），重跑 `make`。怎麼找出念錯、換字順序與讀音表，見 `voice-reply`〈Misread Words (pronunciation swap)〉。上游的 `"tts"` 欄位是 BreezyVoice 的注音寫法，這裡不用。
 7. **`check`**：不連網、不用顯卡。確認每句音檔的格式與頭尾靜音、`voice_picks.json` 沒被換掉；照 `make_film.py` 的算法排出每鏡 H3 秒數、成片時間軸與字幕起訖，抓超過 12 秒的鏡頭、台詞重疊、台詞被鏡尾切掉；片尾名單還寫 BreezyVoice／Breeze TTS 2 時，會給出要改成的文字（例如 `["Edge-TTS（曉臻、雲哲）", "配音"]`）。有克隆角色時另外核對：一般角色只用一個引擎、每個克隆角色只用一個克隆引擎；片尾名單要有那個角色的克隆聲音卡（例如 `["主持人：<name> 本人聲音 AI 克隆（Breeze Blue）", "配音"]`），沒寫就擋下，因為真人聲音的 AI 克隆一定要標示。`make` 停在中途時 `check` 直接停下。印出 `RESULT … ok=yes` 才往下。改了 `film.json` 或重念後要重跑。
 8. **之後的 stage 一律明列、不含 `voices`**。本機 runtime：在片資料夾裡 `make_film.py h3`，再 `amb edl music ending cut review`；不給 stage 會連 `voices` 一起跑，把台詞換回 BreezyVoice（`check` 會抓到）。Colab：`voice-reply` 在本機合成，再 `colab film pipeline/<片名> h3 --yes`；`colab film` 會擋沒給 stage 或含 `voices` 的呼叫，`h3`、`amb`、`edl`、`music`、`cut`、`review` 也要有通過且之後沒改過的 `check` 才放行。
 9. **交付**：寫 `check` 回報的實際引擎與聲音；`TOOL_EVALUATION.md` 的語音列選 `voice-female-route`／`voice-male-route` 與實際引擎那一列，有克隆角色時 `voice-voxcpm2` 也標 `selected`（寫實際走 Breeze Blue 還是 VoxCPM2），`voice-breezyvoice` 標 `not-needed`。照上游走 `h3_ref` 時，台詞記在 `gen-local-ai-film`／`gen-colab-ai-film` 那一列的理由裡：H3 依參考音自念、參考音的來源（Breeze TTS 2 或錄音）、念錯改用的固定音軌與實際引擎（Ming 或 BreezyVoice）；有用到 BreezyVoice 時 `voice-breezyvoice` 標 `selected`，否則 `not-needed`。
