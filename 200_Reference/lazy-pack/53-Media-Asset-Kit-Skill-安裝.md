@@ -788,8 +788,8 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.5.0"
-  last-updated: "2026-11-13"
+  version: "0.5.1"
+  last-updated: "2026-11-14"
 ---
 
 # 影音素材工具箱
@@ -870,10 +870,11 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 
 ## 判斷與規則
 
-- **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停。整支片先用 `estimate --count` 給總數。
+- **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停。整支片先用 `estimate --count` 給總數，重抽要算進去（見 [references/minimax-h3.md](references/minimax-h3.md)〈費用〉）。
 - **工具評估**：MiniMax 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。
 - 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。首幀模式的鏡頭有台詞時先告知並詢問：那段聲音由 H3 生成，不受男聲／女聲路線控制。拿不定時先各做一鏡給使用者看。
 - BreezyVoice 用在兩種情況：`voice-reply` 旁白與克隆路線在 `engines.json` 打開它的電腦上自動呼叫（使用者點名 BreezyVoice 時，在那台電腦用 `voice-reply --use narration --engine breezyvoice` 從它起跑）；`local-ai-short-film` 照上游時，H3 念錯、Ming 用不了或仍念錯的那幾句（通常由上游 runtime 或 Colab 自己跑）。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
+- 音效當提示音、和台詞放在一起時（原專案團隊公開教學影片的做法，當起點用）：短促的提示音比台詞早約 0.35 秒響起；尾音拖長的（例如「叮」）響起後至少等約 0.8 秒再開口。兩者疊在一起會蓋掉台詞的第一個音，片中 Boarding 就被聽成 Warding。調完要聽混好的版本。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
 - 去人聲一律這樣做（2026-11-13 Arry 指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
@@ -1111,6 +1112,10 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 
 模型：`MiniMax-H3`（768P／2K，4–15 秒）、`MiniMax-H3-Max`（較快，480P／768P，5–15 秒）。沒有 seed 參數，重拍結果是隨機的；任務結果網址有時效，程式會立刻下載。
 
+## 首幀、角色圖與動作的寫法（兩種送法都看）
+
+首幀（Mac 上多半用 `image-generator` 畫）、給生圖用的角色參考圖與動作描述，照 `local-ai-short-film` 的 `references/production-flow.md`〈首幀與鏡頭寫法的實測補充〉〈自審與拍攝的實測補充〉〈角色、空間與聲音的補充〉檢查，每鏡抽幾次也照那裡。那些是原專案在本機與 Colab 的 H3 上踩到的坑，雲端 API 沒有人實測過，多半也適用，當檢查項用。不適用的部分：`seed`、`draft`、`last_first` 這類本機參數、`h3_shot.py` 手寫 spec 的做法、角色參考音的長度與範本的 `mix` 設定。雲端沒有 seed，那裡寫的「換 seed 重拍」在這裡就是再送一次，每次都會扣費。
+
 ## 直接寫提示詞（不用 `--shot` 時）
 
 - 一段話寫清楚：主體、動作、場景、光線、鏡頭（固定、推近、跟拍…）、風格；有台詞時寫出誰說什麼。
@@ -1129,7 +1134,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 | 參考聲音 | 免費 |
 | 768P→2K 重製 | 每秒 0.05 |
 
-價格來源：<https://platform.minimax.io/docs/guides/pricing-paygo>。估一支 40 鏡、每鏡 6 秒的片：`estimate --duration 6 --count 40` → 約 US$19.20（還沒算重拍）。
+價格來源：<https://platform.minimax.io/docs/guides/pricing-paygo>。估一支 40 鏡、每鏡 6 秒的片：`estimate --duration 6 --count 40` → 約 US$19.20（還沒算重拍）。原專案團隊一支 40 鏡的片有 13 鏡要重來、最難的兩鏡各抽了 6 次，所以給使用者看總價時，把鏡數乘 2 當保守估算（同上例 `--count 80`，約 US$38.40），並說明難鏡可能更多；實際抽法是一鏡不合格才再送，見上方〈首幀、角色圖與動作的寫法〉指的那份。
 
 ## 送出的關卡
 
