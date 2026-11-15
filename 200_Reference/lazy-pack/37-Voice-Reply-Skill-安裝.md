@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.6"
-  last-updated: "2026-11-14"
+  version: "0.4.7"
+  last-updated: "2026-11-15"
 ---
 
 # Voice Reply
@@ -563,7 +563,10 @@ public tutorial series by the team behind the `local-ai-short-film` workflow.)
 1. Find it: transcribe the take with the global STT route (Groq first) and compare
    it word by word with the script, then listen for tones, accent and the end of
    the sentence yourself. A transcript can be entirely correct while the tones or
-   the accent are wrong.
+   the accent are wrong (a tutorial case: 重 in 重拍 said as in 重量). Transcribe
+   without a prompt or vocabulary hint that lists the script's words: the hint
+   pulls a misread back to the right character (the upstream team missed 抓 said
+   as 多 this way).
 2. Confirm the intended reading in context first, in the Ministry of Education's
    《重編國語辭典修訂本》: the word entry first; if the word is not listed, the
    citations under the single-character entry. If neither marks the reading, ask
@@ -602,6 +605,12 @@ public tutorial series by the team behind the `local-ai-short-film` workflow.)
    came from, date. Swaps are engine-specific: apply a recorded swap only on the
    engine it was recorded for, and check the table before voicing a new script. In
    a film, the swap goes in that line's `vr_text` (`local-ai-short-film`).
+7. Before delivering narration, a film or any other piece made for others to hear
+   (not a quick spoken reply), find every line that contains a word already in the
+   table (recorded on any engine) and ask the user to listen to those lines
+   specifically: a word misread once tends to be misread again, a swap recorded
+   for another engine does not carry over, and step 1's transcript cannot show a
+   wrong reading of the right character.
 
 ## Command Reference
 
