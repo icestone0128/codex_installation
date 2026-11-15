@@ -903,7 +903,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.16.0"
+  version: "0.16.1"
   last-updated: "2026-11-15"
 ---
 
@@ -976,7 +976,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 不可省略的接法：
 
-- 角色台詞整支片照上游的軟體預設（2026-10-31 起）：上游路線和 `voice-reply` 路線不在同一支片混用（上游自己把念錯的單句改成 `fixed` 不算混用）。有工具（Colab，或裝好上游 runtime 的 NVIDIA 電腦）時：H3 拿角色參考音自念（`voice_mode` 預設 `h3_ref`）；抽 2–3 次仍念錯的句子照上游改單句 `fixed` 固定音軌：原專案 10-29 起的新預設是 Ming-3.0-TTS，用不了 Ming 時退到 BreezyVoice（上游 `voices`），也可以請人錄那一句（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）。工具無法使用時，才改走 `voice-reply` 與真人克隆路線：完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`）；整支片改 `fixed` 時不需要參考音。工具無法使用包括：完全沒有 Colab 或 NVIDIA（走 production-flow〈不用 Colab〉）、沒有本機 runtime 且使用者不接受 H3 在 Colab 的授權地區風險，或念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走（整支片 `voice_mode` 設成 `fixed`，刪掉已拍好的有台詞鏡頭重拍，經 `scripts/film_voice_reply.py make`、`check` 走 `voice-reply`）。走 `film_voice_reply.py` 時後續 stage 明列且不含 `voices`；語音敏感 stage 會重新檢查模式、報告與 runtime，舊報告不能放行。全片只用一個引擎（由真人擔任的角色除外），交付寫實際引擎。詳見 production-flow〈語音〉。
+- 角色台詞整支片照上游的軟體預設（2026-10-31 起）：上游路線和 `voice-reply` 路線不在同一支片混用（上游自己把念錯的單句改成 `fixed` 不算混用）。有工具（Colab，或裝好上游 runtime 的 NVIDIA 電腦）時：H3 拿角色參考音自念（`voice_mode` 預設 `h3_ref`）；抽 2–3 次仍念錯的句子，修法依序（2026-11-15 定案）：只錯一兩個字先換字（`vc_swap.py`）；不行就改單句 `fixed` 固定音軌，先請人錄那一句（限角色參考音本來就是那個人的錄音、本人同意也錄得到；錄好的音檔手動整筆寫進 `voice_picks.json` 再重拍那一鏡），沒人能錄才用 Ming-3.0-TTS（原專案 10-29 起的固定音軌預設），用不了 Ming 時退到 BreezyVoice（上游 `voices`）。條件與 Colab 上的差異見 production-flow〈語音〉。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）。工具無法使用時，才改走 `voice-reply` 與真人克隆路線：完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`）；整支片改 `fixed` 時不需要參考音。工具無法使用包括：完全沒有 Colab 或 NVIDIA（走 production-flow〈不用 Colab〉）、沒有本機 runtime 且使用者不接受 H3 在 Colab 的授權地區風險，或念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走（整支片 `voice_mode` 設成 `fixed`，刪掉已拍好的有台詞鏡頭重拍，經 `scripts/film_voice_reply.py make`、`check` 走 `voice-reply`）。走 `film_voice_reply.py` 時後續 stage 明列且不含 `voices`；語音敏感 stage 會重新檢查模式、報告與 runtime，舊報告不能放行。全片只用一個引擎（由真人擔任的角色除外），交付寫實際引擎。詳見 production-flow〈語音〉。
 - 每個角色的 `voice_design` 要寫明性別與年齡；沒寫就先問，不猜。
 - 由真人擔任的角色：有工具照上游時，那個人的錄音要有本人同意、自己有權利，才能當角色參考音（上游的規則）。工具無法使用、整支片改走 `voice-reply` 時，由真人擔任的角色在 `film_voice_reply.py make` 加 `--profile 角色=<name>`，經全域克隆路線 `voice-reply --breeze-profile <name>` 念那個角色的台詞，不用先跑 `voices`：使用者指名要那個人的聲音才用，台詞先給本人看過；這個角色自己用一個克隆引擎（克隆順序見 `knowledge/聲音生成路由.md`；這台電腦沒打開 GPU 引擎時就是 Breeze Blue 雲端），失敗就停下，使用者同意後才加 `--local-clone` 整個角色改本機 VoxCPM2，兩條都不通就停，不換成別人的聲音；片尾名單要標示 AI 克隆聲音。做法見 production-flow〈工具無法使用時：voice-reply 固定音軌〉第 4 點。
 - 非角色的旁白走 `voice-reply --use narration` 旁白路線。
@@ -1327,10 +1327,10 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 - DMAD 4 步就是定稿品質；抽到好的就用，改步數重跑畫面會變。
 - 每鏡 4–12 秒；超過 12 秒，鏡頭會漂移、模型會自己切鏡。
 - 沒台詞的鏡頭要給靜音音軌，否則角色會自己嘴巴動。
-- 畫面上的中文一律後製疊上去，H3 寫出來的字是亂碼。
+- 畫面上的中文一律後製疊上去，H3 寫出來的字是亂碼。例外（上游 `docs/03` 與 `checklists.md`；2026-11-15 定案）：考卷、招牌、螢幕這類道具或場景上的少量字，在首幀直接畫（上游用雲端 Image 2.5 的 `tools/img25.py`，B 路線用 `image-generator`），首幀先逐字核對；這類字後製疊上去容易跟背景不搭。H3 動起來可能把字扭曲，成片每秒抽格時那幾個字再逐字看一次：扭曲了先改成靜態鏡，或在人物不用動、不用說話的鏡把尾幀鎖成首幀（見下方〈首幀與鏡頭寫法的實測補充〉的尾幀說明），都不行才後製。字多、要動或要配合時間出現的字，以及字幕、系統介面、全螢幕的靜態插入，仍一律後製。
 - 低頭、轉身之後臉容易換人：再做一張動作結束時的畫面當尾幀（一般 `film.json` 範本沒有尾幀欄位，要在那一鏡手寫 `h3_shot.py` spec 的 `last_frame`）。
 - 先做最難的那一鏡，確認沒問題再批次。
-- 不合格就重拍到合格，不靠剪掉來躲；給人看的是並排影片，數字只是備註。
+- 不合格就重拍到合格，不靠剪掉來躲；給人看的是並排影片，數字只是備註。唯一例外是台詞念完後 H3 才自己換鏡，見下方〈角色、空間與聲音的補充〉〈鏡頭與空間〉。
 - 動作描述寫清楚哪個部位、方向、幅度與次數，依開始、發展、結果安排，避免一句塞進多個互斥動作。首幀放在動作尚未發生的位置，尾幀表現完成狀態；兩者相同可能壓住位移，不以相同畫面強迫完成大動作。這是規劃檢查，不保證模型輸出，也不把固定字數或倍率當官方限制。
 
 ### 首幀與鏡頭寫法的實測補充（上游 2026-10-31～11-01）
@@ -1416,11 +1416,12 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 - 兩人以上的場，先畫一張俯視配置圖：誰在左、誰在右、各自背後是什麼、誰已經離場。雙人對話的機位都留在兩人連線的同一側，跨到另一側，兩人的視線就對不上。首幀照劇情順序排開，逐張比視線方向、背景與在場人數。
 - 一鏡不合格最多再抽一次；兩次都不合格，先回頭查描述與首幀再抽，不要只是一直換 seed（合格的照上方「抽到好的就用」；背景冒人另見上方「連三個 seed 都冒人就改首幀」）。
 - H3 自己拉遠或換構圖時，那一鏡的限制句補上「不要拉遠，不要換鏡頭」再換 seed。
+- 例外（原專案教學的做法，2026-11-15 定案）：台詞已經念完之後 H3 才自己換鏡，而且要剪掉的那一段不影響動作（動作已經做完、後面沒有要交代的反應）時，可以直接把鏡尾剪在換鏡之前，不用重拍。照範本做片時，範本預設的鏡尾是台詞結束再加 `tail` 秒（沒寫就用 `mix.default_tail`，預設 0.55）：在 `film.json` 那一鏡把 `tail` 調小到換鏡之前，那一鏡不要設 `cut_out: "full"`，再跑 `edl`、`cut`、`review`；走 `voice-reply` 路線時改完重跑 `film_voice_reply.py check`。剪點不能早於最後一個字實際念完（見下方〈配音與混音〉句尾那條）；剪完照上方「換了某一鏡的版本」那條重算字幕時間、比對總格數，並看自審第 5 遍有沒有台詞被鏡尾切掉。換鏡發生在台詞或動作還沒結束時，照舊換 seed 重拍。
 
 **配音與混音**
 
 - 照上游 `h3_ref` 路線時的角色參考音（`out/voice/ref_<角色>.wav`）：範本預設由 Breeze TTS 2 依 `voice_sample` 設計，不用錄；改用自己有權利的錄音時，用角色平常講話的語氣錄 10 秒上下（教學建議 10–20 秒，但同一個檔也是 BreezyVoice 備案的參考音，`media-asset-kit` 建議 3–10 秒，兩邊都可能用到就取 10 秒左右），`voice_sample` 要改成和錄音一字不差（見〈語音〉）。要吼、要哭的鏡另備一段那種語氣的參考音：原專案拿平常語氣的參考音去配喊話鏡，聲音是像了，音高卻掉了一大截。範本每個角色只有一個參考音，那一鏡要照〈寫提示詞與首幀〉手寫 spec，把參考音改指那一段。雲端 H3 參考模式送的是念好的台詞（每段 2–15 秒、合計不超過 15 秒），不套這條。
-- 選聲音時（新配角的參考音、換配音引擎），試聽句刻意放進兩岸念法不同的詞，例如星期、企業、品質，聽整句是不是台灣腔；聽寫全對、聲音很像本人，都不代表口音對。整句腔調不對就換參考音或換引擎，不靠拼音逐字修。換引擎的順序：上游路線照上方〈語音〉表（H3 自念 → Ming → BreezyVoice）；`voice-reply` 路線照 `knowledge/聲音生成路由.md`，先問使用者，全片一個引擎。
+- 選聲音時（新配角的參考音、換配音引擎），試聽句刻意放進兩岸念法不同的詞，例如星期、企業、品質，聽整句是不是台灣腔；聽寫全對、聲音很像本人，都不代表口音對。整句腔調不對就換參考音或換引擎，不靠拼音逐字修。換引擎的順序：上游路線照下方〈語音〉表（H3 自念 → 換字 → 真人錄那一句 → Ming → BreezyVoice）；`voice-reply` 路線照 `knowledge/聲音生成路由.md`，先問使用者，全片一個引擎。
 - 句尾要單獨聽：聽寫如果只比到稿子的最後一個字，稿外多念的尾音（例如多一句「對啊」）和被吃掉的句尾都會漏掉。比對最後一個字念完的時間和音軌真正結束的時間，差很多就單聽尾巴。句尾被吃掉時，可以試著只在手寫 spec 的 `dialogue` 把句尾的句號改成刪節號再重抽（`film.json` 的 `text` 也是字幕，不要改；只限句尾，句首的刪節號會變含糊，見上方〈寫提示詞與首幀〉）。剪接點不能早於最後一個字實際念完的時間，字幕或稿子上的時間不準。稿外多念的尾音：上游固定音軌（Ming、BreezyVoice、真人錄音，寫進 `voice_picks.json` 的那幾筆）在 H3 對嘴之前先把音檔裁掉；`voice-reply` 路線不能手動裁（`check` 會比對每句音檔的雜湊），改用 `vr_text` 重跑 `make`；H3 自念的鏡頭照上方「不合格就重拍到合格」處理。
 - 混音（原專案團隊教學影片的起點，最後以混好的成片聽得清每個字為準）：照範本做片時，台詞期間的配樂音量是 `film.json` 的 `mix.music_under_lines`（線性倍率，範本預設 0.30、README 建議 0.15–0.30），教學的起點「降到原本的一成半」就是設成 0.15，不要在管線外再壓一次；成片響度由 `mix.target_lufs`（預設 −15.5）處理，不用改。不走範本、自己混音時（例如下方 B 路線），起點是：台詞期間配樂約原音量的 15%、環境音比台詞低約 16 dB、成片約 −16 LUFS。配樂整段維持同一個壓低量，聽不清就整段再壓一點，不逐句忽高忽低（見上方「空檔不到 1 秒」那條）。覺得吵或聽不清時先分軌量，找出是哪一軌蓋住台詞再調那一軌，不只聽人聲單獨的版本就交。旁白型影片另有 `video-creation-automation` 的實測偏好，兩者是不同片型的起點。
 - 音效當提示音（叮、升級聲）跟台詞放在一起時的前後時間，見 `media-asset-kit`〈判斷與規則〉。
@@ -1534,7 +1535,7 @@ C:\AI\Voice\venv\Scripts\python.exe C:\AI\tools\vc_swap.py job.json
 
 | 用途 | 走哪條路 | 備註 |
 | :-- | :-- | :-- |
-| 角色台詞：有工具時（預設） | 有 Colab，或裝好上游 runtime 的 NVIDIA 電腦：整支片照上游的軟體預設。`h3_ref` 讓 H3 拿角色參考音自念；抽 2–3 次仍念錯的句子照上游改單句 `fixed` 固定音軌：原專案 10-29 起的新預設是 Ming-3.0-TTS，用不了 Ming 時退到 BreezyVoice（上游 `voices`），也可以請人錄那一句（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）；先確認實際 runtime 支援 | H3 跑完上游會分離人聲、聽寫比對原文。這條路的聲音不經本 skill 的 `check`／讀本，成片仍要人實際聽過。上游的 `make_film.py` 沒有 Ming 這一步：本機要用 Ming 得先經使用者同意、照上游 `AGENT_SETUP.md` 2f 選裝，再對念錯的那一句：在 `line` 加 `"voice_mode": "fixed"`，手動跑 `make_ming.cmd jobs.json`，把結果整筆寫進 `voice_picks.json` 的 `"<台詞序號>"`（`file` 指向新音檔，拿掉舊的 `source: "h3"` 與 `at`，上游 `edl` 靠它們決定開口時間），不要跑 `voices`；刪掉 `out/h3/<鏡>/clip.mp4`，再跑 `ONLY=<鏡> h3` 讓 H3 照音軌對嘴。注意：上游 `voices` 會把所有 `fixed` 句子都用 BreezyVoice 重念並寫進 `voice_picks.json`，已經用 Ming 修好的句子也會被蓋掉，而那一鏡的 `clip.mp4` 還在、`h3` 不會重拍，聲音和嘴型就對不上；所以同一支片已有 Ming 句子、又要讓別的句子走 BreezyVoice 時，先備份 Ming 那幾筆 `voice_picks.json`，跑完 `voices` 再寫回。Colab 上一般短片沒有呼叫 Ming 的指令，所以 Colab 上念錯的句子直接走 BreezyVoice：加 `fixed` 後跑 `voices`（它只念 `fixed` 的句子，參考音已存在會跳過），再重拍那一鏡（Colab 上重拍要先清掉雲端那份，見 colab-cloud）。上游不給 stage 會整條跑完，之後一律明列 stage |
+| 角色台詞：有工具時（預設） | 有 Colab，或裝好上游 runtime 的 NVIDIA 電腦：整支片照上游的軟體預設。`h3_ref` 讓 H3 拿角色參考音自念；抽 2–3 次仍念錯的句子，修法依序（2026-11-15 定案，照原專案教學）：只錯一兩個字先用 `vc_swap.py` 換字（見〈選用：只換念錯的字〉）；不行就請人錄那一句，當單句 `fixed` 固定音軌（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）；沒人能錄才用 Ming-3.0-TTS（原專案 10-29 起的固定音軌預設），用不了 Ming 時退到 BreezyVoice（上游 `voices`）。真人錄這一步只在角色參考音本來就是那個人的錄音、他本人同意也錄得到時用；參考音是 Breeze TTS 2 設計的聲音時，換成真人會讓角色變聲（上游：角色參考音定了就不要換），跳過這一步，除非使用者接受。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）；先確認實際 runtime 支援 | H3 跑完上游會分離人聲、聽寫比對原文。這條路的聲音不經本 skill 的 `check`／讀本，成片仍要人實際聽過。上游的 `make_film.py` 沒有 Ming 這一步：本機要用 Ming 得先經使用者同意、照上游 `AGENT_SETUP.md` 2f 選裝，再對念錯的那一句：在 `line` 加 `"voice_mode": "fixed"`，手動跑 `make_ming.cmd jobs.json`，把結果整筆寫進 `voice_picks.json` 的 `"<台詞序號>"`（`file` 指向新音檔，拿掉舊的 `source: "h3"` 與 `at`，上游 `edl` 靠它們決定開口時間），不要跑 `voices`；刪掉 `out/h3/<鏡>/clip.mp4`，再跑 `ONLY=<鏡> h3` 讓 H3 照音軌對嘴。注意：上游 `voices` 會把所有 `fixed` 句子都用 BreezyVoice 重念並寫進 `voice_picks.json`，已經用 Ming 修好或請人錄好的句子也會被蓋掉，而那一鏡的 `clip.mp4` 還在、`h3` 不會重拍，聲音和嘴型就對不上；所以同一支片已有 Ming 或真人錄音的句子、又要讓別的句子走 BreezyVoice 時，先備份那幾筆 `voice_picks.json`，跑完 `voices` 再寫回。Colab 上一般短片沒有呼叫 `vc_swap.py` 與 Ming 的入口，所以 Colab 上念錯的句子先照上面的條件請人錄，沒人能錄才走 BreezyVoice（同一支片已有真人錄音的句子時，照上面的注意先備份那幾筆）：加 `fixed` 後跑 `voices`（它只念 `fixed` 的句子，參考音已存在會跳過），再重拍那一鏡（Colab 上重拍要先清掉雲端那份，見 colab-cloud）。上游不給 stage 會整條跑完，之後一律明列 stage |
 | 角色台詞：工具無法使用時 | 才改走 `voice-reply` 與真人克隆路線。完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`）；整支片改 `fixed` 時不需要參考音。完全沒有 Colab 或 NVIDIA：走下方〈不用 Colab〉，台詞用 `voice-reply`，要克隆的聲音直接 `voice-reply --breeze-profile`，每一鏡用雲端 H3 的參考模式照配音對嘴。有工具跑 H3、但念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走：整支片的 `voice_mode` 設成 `fixed`，刪掉所有已用 `h3_ref` 拍好的有台詞鏡頭（`out/h3/<鏡>/clip.mp4`；Colab 上要清掉雲端那份），用 `film_voice_reply.py`，由真人擔任的角色走克隆路線（見下方第 4 點） | 聲音引擎與台詞模式分開確認；這條路不跑 `voices`（有 `fixed` 句子時它會用 BreezyVoice）。角色性別與年齡不猜測 |
 | 由真人擔任的角色（工具無法使用時） | 只用本人同意、已經建好的克隆 profile：`film_voice_reply.py make` 加 `--profile 角色=<name>`，那個角色的台詞經 `voice-reply --breeze-profile <name>` 念（引擎選法見下方第 4 點；停下後經使用者同意改本機 VoxCPM2），見下方〈工具無法使用時：voice-reply 固定音軌〉第 4 點 | 使用者指名要那個人的聲音才用，台詞先給本人看過。不用先跑 `voices`。不把真人錄音當 BreezyVoice 的零樣本參考音，也不換成別人的聲音 |
 | 旁白、片頭片尾口播 | `voice-reply --use narration` 旁白路線，先問男聲或女聲 | 機密文字用 `--engine say` |
