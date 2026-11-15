@@ -25,6 +25,7 @@
 - 聲音路由後續：ElevenLabs `api-default` 要不要拿掉（Default 聲音 12-31 停用，Agent 建議拿掉，等 Arry 決定）、Kie key 實測、GPU runner 實測（含繁轉簡確認）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - Colab：請 Arry 到 one.google.com〈福利〉確認有沒有 Colab；之後才做 Colab 測試短片與審核橋接假資料測試：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 上游比對提案與低度項目：`100_Todo/backlog.md`〈上游比對提案（10-31）〉〈kie_suno.py 低度後續（11-06）〉〈其他選做〉。
+- 11-16 上游比對的 4 項提案（RunPod 備案、song-vocals 台灣音、讀音換字表收上游規則、聲音路由檔第 3 行過時）：`100_Todo/backlog.md`〈上游比對提案（11-16）〉。
 - 11-09 上游提案的實跑驗證與剩下的 2 個低級（DJ 重念第九版為止）：`100_Todo/backlog.md`〈上游比對提案（11-09）〉。
 - 11-12 清理刻意保留、要逐案判斷的三類中繼資料（Readmoo `archive_validation` 約 623 MiB、Readmoo `runs`、工作筆記 runtime）：`100_Todo/archive/cleanup/20261112-全專案清理/清理清單.md`〈暫時保留〉。
 - 每週復盤（vault 重整 → 協作週報）11-01、11-08、11-15 都還沒跑；11-15 開工時已提醒，Arry 還沒回覆，建議下次一次跑完、涵蓋 11-01 起。

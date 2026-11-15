@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-16 更新：每週上游比對。[[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.16.2）的 `production-flow.md` 補：自己混音用 ffmpeg `loudnorm` 兩段式時，`linear=true` 做不到會自動退回動態模式，要固定增益就自己算增益加 `alimiter`、分段量響度；讀音檢查的兩個盲點（音高看不出聲母韻母、帶提示的聽寫會把錯字拉回）；克隆聲音念句首「AI」後的字容易歪的寫法。
+
 2026-11-15 更新：改寫整合原專案團隊公開教學影片第 4–5 集。[[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.16.1）新增〈審片與發布前的補充〉：開拍前請第一次讀的人看故事文字、手部動作鏡每秒看六格、念錯過的字交片前專門聽、成片分遍看，`licenses-and-limits.md` 新增〈公開前逐項查核〉（模型、經手服務、發布平台各查一次並記日期）；另定案三條：台詞與動作都完成後 H3 才自己換鏡時可剪掉鏡尾、念錯的句子先請人錄再用 Ming（限角色參考音本來就是那個人的錄音）、道具上的少量字可在首幀畫並逐字核對。[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.6.1）的 `song-vocals.md` 新增〈教材歌與修字的補充〉：先定教材範圍與順序、實測拍速、唱錯先在同一首借字、自測段答案唱到才出現；〈接回定稿〉定下順序：局部重唱回來的新版先整段連音樂換，試聽檢查沒過才改成只換人聲、伴奏不動。[[37-Voice-Reply-Skill-安裝]]（`voice-reply` 0.4.7）的〈Misread Words〉補不帶提示詞聽寫，並新增交付前專門聽換字表記過的字。
 
 2026-11-13 第六次更新：[[53-Media-Asset-Kit-Skill-安裝]] 的 `media-asset-kit` 升到 0.5.0，把影片去人聲定成固定做法。分離一律用完整品質，`--fast` 只用在快速試聽。全片只用同一條伴奏，要保留的人聲從人聲軌依時間窗疊回。另外會補回節目在有人說話時壓低的配樂，否則人聲移除後背景會忽大忽小。新增 `scripts/vocal_bed.py`，輸出底軌與報告（對齊檢查、補回前後差距、峰值），程序、參數與驗證寫在 `references/dialogue-bed.md`。
