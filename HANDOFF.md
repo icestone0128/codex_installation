@@ -9,7 +9,7 @@
 - 資安（10-31）：全部 commit 與資料層複核完成，報告在 `100_Todo/archive/security-audit/`（不進 Git）；機密掃描器第十三輪（11-01）補三段點號密碼、10–19 字元亂碼 key、純字母 key，1 MB 分隔符長行 15 秒→0.7 秒；回歸 411／411，16 個 repo 實檔新舊比對 0 增 0 減，共用 hook。
 - 全域 skills 103 個、Codex 可見 98 項；LazyPack 60 項，0 version pin。
 - LazyPack 去識別化（11-12，commit 3ff409c）：`Arry` 從 167 處降到 33 處，只剩 Item 09 的範例名稱「Arry 助手」；skill 主版本改成中性說法，視覺筆記的個人風格（簽名、作品集）移到私有的 `knowledge/visual-note-style-profile.yaml`，skill 會優先讀它。
-- 聲音路由（11-01 定案）：三條路線與引擎順序只寫在 `knowledge/聲音生成路由.md`。`voice-reply` 0.4.7：性別必填、克隆輸出不印私人 voice ID、機密克隆只跑標記本機的 runner、走到 ElevenLabs 先 exit 3 問 Arry；11-13 加 `--breeze-speaker-boost`；11-14 加〈Misread Words〉念錯字的讀音換字（只改送給引擎的文字、字幕留原字、依引擎記進 `knowledge/讀音換字表.md`），短劇與影片處理都指向它；11-15 補不帶提示詞聽寫與交付前專門聽換字表記過的字。
+- 聲音路由（11-01 定案）：三條路線與引擎順序只寫在 `knowledge/聲音生成路由.md`。`voice-reply` 0.4.8：性別必填、克隆輸出不印私人 voice ID、機密克隆只跑標記本機的 runner、走到 ElevenLabs 先 exit 3 問 Arry；11-13 加 `--breeze-speaker-boost`；11-14 加〈Misread Words〉念錯字的讀音換字（只改送給引擎的文字、字幕留原字、依引擎記進 `knowledge/讀音換字表.md`），短劇與影片處理都指向它；11-15 補不帶提示詞聽寫與交付前專門聽換字表記過的字；11-17 定案交付前專門聽與先查表都只算〈本機紀錄〉，其他團隊的紀錄只當候選。11-17 也依 11-16 提案補 `media-asset-kit` 0.6.2（歌詞讀音看整個詞條、辭典台灣音和大陸預設不同就先換同音字）、讀音換字表收上游四筆、路由檔第 3 行改指向 skill。
 - AI 影片新手課第 1–5 集都已改寫整合（11-14 第 1–3 集 commit 3f94c68、a371799；11-15 第 4–5 集 commit 9fbdf02、fd28b2e、adc810a）：`local-ai-short-film` 0.16.1（〈審片與發布前的補充〉、`licenses-and-limits.md`〈公開前逐項查核〉）、`media-asset-kit` 0.6.1（〈教材歌與修字的補充〉）；和現行規則衝突的四項 11-15 都由 Arry 決定並寫入（剪鏡尾條件、念錯修法真人錄排在 Ming 前、道具字首幀畫、局部重唱先整段換再只換人聲）。全新 Agent 驗收六輪加總複查，1 高 5 中 10 低全部修正。
 - 影片（11-13，commit dfb9861）：`video-creation-automation` gotchas 補旁白混音規則；`hyperframes snapshot` 有 `GEMINI_API_KEY` 時預設把畫面上傳給 Gemini，私密素材加 `--describe false`。
 - 本機引擎開關：`~/.codex/voice-reply/engines.json` 關閉 Ming、BreezyVoice、VoxCPM2，這台旁白從 Breeze Blue 起跑；ElevenLabs 女 Anna Su、男 Juin 都是聲音庫聲音，免費方案 API 叫不到（402），網頁可用（11-01 Claude in Chrome 實測，扣免費額度）。
@@ -26,7 +26,7 @@
 - 聲音路由後續：ElevenLabs `api-default` 要不要拿掉（Default 聲音 12-31 停用，Agent 建議拿掉，等 Arry 決定）、Kie key 實測、GPU runner 實測（含繁轉簡確認）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - Colab：請 Arry 到 one.google.com〈福利〉確認有沒有 Colab；之後才做 Colab 測試短片與審核橋接假資料測試：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 上游比對提案與低度項目：`100_Todo/backlog.md`〈上游比對提案（10-31）〉〈kie_suno.py 低度後續（11-06）〉〈其他選做〉。
-- 11-16 上游比對的 4 項提案（RunPod 備案、song-vocals 台灣音、讀音換字表收上游規則、聲音路由檔第 3 行過時）：`100_Todo/backlog.md`〈上游比對提案（11-16）〉。
+- 11-16 上游比對剩第 1 項 RunPod 備案（要註冊、儲值，會花錢；第 2–4 項 11-17 已整合）：`100_Todo/backlog.md`〈上游比對提案（11-16）〉。
 - 11-09 上游提案的實跑驗證與剩下的 2 個低級（DJ 重念第九版為止）：`100_Todo/backlog.md`〈上游比對提案（11-09）〉。
 - 11-12 清理刻意保留、要逐案判斷的三類中繼資料（Readmoo `archive_validation` 約 623 MiB、Readmoo `runs`、工作筆記 runtime）：`100_Todo/archive/cleanup/20261112-全專案清理/清理清單.md`〈暫時保留〉。
 - 外部教材整合後續（選做）：其他長流程 skill 的第 0 步、沒實測的項目：`100_Todo/backlog.md`〈外部教材整合後續（11-17）〉。
@@ -37,4 +37,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-17 06:10，Claude Code（claude-opus-5-5），device=Arrys-MacBook-Air；外部教材整合 1–6 項（commit bba92da，全新 Agent 驗收 3 中 7 低全部修正），改寫比對 0 段重疊、4 個 skill 格式有效、相容性稽核 0 問題；LazyPack 53 identical／0 to change、knowledge 內嵌 12 identical、0 version pin；skills 103／Codex 98、0 截斷。
+- 2026-11-17 07:07，Claude Code（claude-opus-5-5），device=Arrys-MacBook-Air；外部教材整合 1–6 項（commit bba92da）後，整合 11-16 上游提案第 2–4 項：`media-asset-kit` 0.6.2、`voice-reply` 0.4.8、讀音換字表與路由檔（全新 Agent 驗收兩輪全部修正）；改寫比對 0 段重疊、兩個 skill 格式有效、相容性 0 問題、voice-reply 測試 46 OK；LazyPack 53 identical／0 to change、knowledge 12 identical、0 version pin，懶人包與 Arry 助手鏡像 `diff -qr` 一致；skills 103／Codex 98、0 截斷。

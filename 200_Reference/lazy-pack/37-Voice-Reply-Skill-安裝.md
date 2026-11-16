@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.7"
-  last-updated: "2026-11-15"
+  version: "0.4.8"
+  last-updated: "2026-11-17"
 ---
 
 # Voice Reply
@@ -603,11 +603,15 @@ public tutorial series by the team behind the `local-ai-short-film` workflow.)
    text sent to the engine, engine (the `mode=` voice-reply reported; a clone can
    move from Breeze Blue to VoxCPM2), what it said instead, where the correct reading
    came from, date. Swaps are engine-specific: apply a recorded swap only on the
-   engine it was recorded for, and check the table before voicing a new script. In
-   a film, the swap goes in that line's `vr_text` (`local-ai-short-film`).
+   engine it was recorded for, and check the table before voicing a new script.
+   This applies to the local records only: an entry from another team is at most a
+   step-3 candidate, tried once the word has been misread here. In a film, the swap
+   goes in that line's `vr_text` (`local-ai-short-film`).
 7. Before delivering narration, a film or any other piece made for others to hear
-   (not a quick spoken reply), find every line that contains a word already in the
-   table (recorded on any engine) and ask the user to listen to those lines
+   (not a quick spoken reply), find every line that contains a word in the table's
+   local records (recorded on any engine; entries from other teams count only once
+   the word has also been misread here and recorded) and ask the user to listen to
+   those lines
    specifically: a word misread once tends to be misread again, a swap recorded
    for another engine does not carry over, and step 1's transcript cannot show a
    wrong reading of the right character.

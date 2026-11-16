@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-17 更新：整合 11-16 上游比對的三項提案。[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.6.2）的 `song-vocals.md`〈寫完歌詞先掃讀音〉補：辭典讀音、語音並列的字，以及辭典定的台灣音和大陸預設不同的字，判斷時看整個詞條，pypinyin 給的是大陸預設；音和大陸預設不同時，送去生成前先換成讀音明確的同音字，字幕維持原字。[[37-Voice-Reply-Skill-安裝]]（`voice-reply` 0.4.8）的〈Misread Words〉第 6、7 步寫明：念稿前先查表、交付前專門聽，都只算本機紀錄，其他團隊的紀錄只當候選。[[09-個人助手設定]] 內嵌的聲音生成路由改成 `local-ai-short-film` 念錯的修法與順序見該 skill。
+
 2026-11-16 更新：每週上游比對。[[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.16.2）的 `production-flow.md` 補：自己混音用 ffmpeg `loudnorm` 兩段式時，`linear=true` 做不到會自動退回動態模式，要固定增益就自己算增益加 `alimiter`、分段量響度；讀音檢查的兩個盲點（音高看不出聲母韻母、帶提示的聽寫會把錯字拉回）；克隆聲音念句首「AI」後的字容易歪的寫法。
 
 2026-11-15 更新：改寫整合原專案團隊公開教學影片第 4–5 集。[[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.16.1）新增〈審片與發布前的補充〉：開拍前請第一次讀的人看故事文字、手部動作鏡每秒看六格、念錯過的字交片前專門聽、成片分遍看，`licenses-and-limits.md` 新增〈公開前逐項查核〉（模型、經手服務、發布平台各查一次並記日期）；另定案三條：台詞與動作都完成後 H3 才自己換鏡時可剪掉鏡尾、念錯的句子先請人錄再用 Ming（限角色參考音本來就是那個人的錄音）、道具上的少量字可在首幀畫並逐字核對。[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.6.1）的 `song-vocals.md` 新增〈教材歌與修字的補充〉：先定教材範圍與順序、實測拍速、唱錯先在同一首借字、自測段答案唱到才出現；〈接回定稿〉定下順序：局部重唱回來的新版先整段連音樂換，試聽檢查沒過才改成只換人聲、伴奏不動。[[37-Voice-Reply-Skill-安裝]]（`voice-reply` 0.4.7）的〈Misread Words〉補不帶提示詞聽寫，並新增交付前專門聽換字表記過的字。

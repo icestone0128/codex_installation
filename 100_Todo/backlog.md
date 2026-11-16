@@ -31,12 +31,9 @@
 
 ## 上游比對提案（11-16）
 
-來源：shanshiba-workflow 四版 11-11～11-14 的更新（週一排程）。已整合的部分是 `local-ai-short-film` 0.16.2；下面四項等 Arry 決定。
+來源：shanshiba-workflow 四版 11-11～11-14 的更新（週一排程）。已整合的部分是 `local-ai-short-film` 0.16.2；第 2–4 項 11-17 由 Arry 決定後整合（`media-asset-kit` 0.6.2、讀音換字表收上游四筆、路由檔第 3 行改指向 skill，另 `voice-reply` 0.4.8）。剩下這一項等 Arry 決定。
 
 1. **RunPod 當 Colab 開不到 G4 時的備案**：上游新增 `cloud/runpod_h3.py`（查庫存、用 API 租 RTX 5090／PRO 6000、安裝、批次跑 H3、下載、刪機）與 `cloud/vm/runpod_prep.sh`。要註冊 RunPod、儲值、建 API 金鑰（金鑰要放 `~/.codex/secrets/`），上游實測亞洲機房常無空機、分到冰島／羅馬尼亞（H3 授權地區問題同 Colab）。若採用，寫進 `colab-cloud.md` 新節，花費關卡比照 Colab。
-2. **`media-asset-kit`〈寫完歌詞先掃讀音〉補「台灣慣用音和大陸預設不同的字」**：上游 `poly_check.py` 新增這類檢查（例：「松柏」被唱成 bǎi）。兩輪驗收都卡在例子寫法：教育部辭典「柏」是讀音 ㄅㄛˊ、語音 ㄅㄞˇ 並列，不能說成只有一個音。建議寫法：「辭典讀音、語音並列，或台灣慣用音和大陸預設不同的字，生成器多半照大陸念法唱；pypinyin 給的是大陸預設」。
-3. **`knowledge/讀音換字表.md` 收上游 `pron_guard_rules.json` 的幾筆**（長出→掌出、MV→M.V.、Suno→蘇諾、句首 AI、「週」用 vc_swap 換字）：放在〈其他團隊的紀錄（只供參考）〉會和「同引擎可試用」矛盾。要選：改段落標題成「只供參考；同引擎可試用，聽過才算」，或只當候選、本機重聽後才記進〈本機紀錄〉。「週」那筆要附 `vc_swap.py` 的前提（Windows＋NVIDIA、MMS_FA 非商用）。
-4. **`knowledge/聲音生成路由.md` 第 3 行過時**：仍寫 `local-ai-short-film` 用「H3 自念與 BreezyVoice 念錯備案」，skill 0.16.1 起已是 Ming 固定音軌優先、BreezyVoice 再備案。改路由檔屬 C 級，等 Arry 同意。
 
 ## kie_suno.py 低度後續（11-06）
 
