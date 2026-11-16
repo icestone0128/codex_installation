@@ -5,7 +5,7 @@
 - Repo：main，GitHub Private，遠端只剩 main。10-31 改寫過歷史，87d4d6b 之後的 SHA 全部換新，舊 clone 要重新 clone 或 reset 對齊。Pages 未啟用，無 Firebase Hosting 或 Netlify。
 - 資料層：每個主題一個主版本（`knowledge/agent-execution-strategy.md`〈主題主版本表〉），`check_context_budget.py` 只把關 HANDOFF 形狀與跨檔重複（11-01 拿掉所有檔案大小預算）；16 個專案三層去重已完成。Claude 自動記憶已關閉（`autoMemoryEnabled: false`），5 則已分流回共享層與 readmoo 專案。11-15 `core-rules.md` 新增〈zsh 指令寫法〉（Arry 同意升級，LazyPack Item 09 內嵌已重建）。
 - 三 Agent 契約：`core-rules.md` 定案三 Agent 終端機互調規格（`codex exec`、`claude -p`、`agy -p`）。本機已安裝 `antigravity-cli`（11-08 每週更新後為 1.5.3），實測指令通訊正常，納入每週更新排程。
-- 外部教材整合（11-17，commit bba92da）：`parallelization-strategy.md` 補三層隔離（子代理／組隊／worktree）與 worktree 陷阱，`subagent-strategy.md` 補委派交代清單，`coding-standards.md` 補〈先講假設，再動手〉，`agent-guardrails.md` 補〈Hook design principles〉，`codex-skill-creator` 補三條寫作規則，`startup-sync`／`shutdown-sync` 加第 0 步先列清單；LazyPack 09／10／11／16 已重建。實測：`.worktreeinclude` 會把未追蹤檔帶進 `claude --worktree`（2.1.311）、Codex `spawn_agent` 預設帶整段主線（0.169.0）。
+- 外部教材整合（11-17，commit bba92da）：`parallelization-strategy.md` 補三層隔離（子代理／組隊／worktree）與 worktree 陷阱，`subagent-strategy.md` 補委派交代清單，`coding-standards.md` 補〈先講假設，再動手〉，`agent-guardrails.md` 補〈Hook design principles〉，`codex-skill-creator` 補三條寫作規則，`startup-sync`／`shutdown-sync` 加第 0 步先列清單；LazyPack 09／10／11／16 已重建。實測：`.worktreeinclude` 會把未追蹤檔帶進 `claude --worktree`（2.1.311）、Codex `spawn_agent` 預設帶整段主線（0.169.0）。教材建議子代理改用較便宜的模型，Arry 決定維持 Opus（11-17）。
 - 資安（10-31）：全部 commit 與資料層複核完成，報告在 `100_Todo/archive/security-audit/`（不進 Git）；機密掃描器第十三輪（11-01）補三段點號密碼、10–19 字元亂碼 key、純字母 key，1 MB 分隔符長行 15 秒→0.7 秒；回歸 411／411，16 個 repo 實檔新舊比對 0 增 0 減，共用 hook。
 - 全域 skills 103 個、Codex 可見 98 項；LazyPack 60 項，0 version pin。
 - LazyPack 去識別化（11-12，commit 3ff409c）：`Arry` 從 167 處降到 33 處，只剩 Item 09 的範例名稱「Arry 助手」；skill 主版本改成中性說法，視覺筆記的個人風格（簽名、作品集）移到私有的 `knowledge/visual-note-style-profile.yaml`，skill 會優先讀它。
@@ -29,7 +29,7 @@
 - 11-16 上游比對的 4 項提案（RunPod 備案、song-vocals 台灣音、讀音換字表收上游規則、聲音路由檔第 3 行過時）：`100_Todo/backlog.md`〈上游比對提案（11-16）〉。
 - 11-09 上游提案的實跑驗證與剩下的 2 個低級（DJ 重念第九版為止）：`100_Todo/backlog.md`〈上游比對提案（11-09）〉。
 - 11-12 清理刻意保留、要逐案判斷的三類中繼資料（Readmoo `archive_validation` 約 623 MiB、Readmoo `runs`、工作筆記 runtime）：`100_Todo/archive/cleanup/20261112-全專案清理/清理清單.md`〈暫時保留〉。
-- 外部教材整合後續：探索類子代理要不要改用較便宜的模型（和 core-rules 指定 Claude 用 `claude-opus-5-5` 衝突，等 Arry 決定）、其他長流程 skill 的第 0 步、沒實測的項目：`100_Todo/backlog.md`〈外部教材整合後續（11-17）〉。
+- 外部教材整合後續（選做）：其他長流程 skill 的第 0 步、沒實測的項目：`100_Todo/backlog.md`〈外部教材整合後續（11-17）〉。
 - 每週復盤（vault 重整 → 協作週報）11-01、11-08、11-15 都還沒跑；11-15 開工時已提醒，Arry 還沒回覆，建議下次一次跑完、涵蓋 11-01 起。
 ## Blockers
 
