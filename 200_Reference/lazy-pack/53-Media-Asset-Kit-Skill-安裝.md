@@ -788,7 +788,7 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.6.2"
+  version: "0.6.3"
   last-updated: "2026-11-17"
 ---
 
@@ -1557,6 +1557,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import http.client
 import json
 import math
 import os
@@ -1576,6 +1577,12 @@ CREDITS_PER_SUBMIT = 12
 STYLE_LIMIT = 1000
 EXIT_NEEDS_YES = 3
 TAG_CHARS = re.compile(r"[A-Za-z0-9_-]+")
+# File names are "<title>+<tag>_v<n>.mp3": a tag never holds "+", so the last "+" always splits title from tag.
+# Not ".": Windows reserves a name like CON.<anything>, and a song may be titled that.
+NAME_SEP = "+"
+# Most file systems cap a name at 255 bytes; leave room for the tag, the version and the extension.
+TITLE_BYTES = 150
+TAG_MAX = 40
 REPLACE_MIN_S = 10.0
 # the replace-section docs also cap the window at half the song; enforced when the version's length is known
 REPLACE_MAX_SHARE = 0.5
@@ -1656,7 +1663,7 @@ def call(key: str, path: str, body: dict | None = None) -> dict:
         # 401 / 403: the key is wrong or revoked; 402: out of credits. Both are what key-check calls KEY_FAIL.
         tag = "KEY_FAIL" if err.code in (401, 402, 403) else "Kie.ai"
         raise SystemExit(f"{tag} HTTP {err.code}：{detail}")
-    except (urllib.error.URLError, TimeoutError, OSError) as err:
+    except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as err:
         reason = getattr(err, "reason", err)
         raise SystemExit(f"NET_FAIL 連不到 Kie.ai（{reason}）；網路恢復後再跑；submit 逾時可能已經送出，重送前先到 Kie.ai 確認沒有新任務")
 
@@ -1701,6 +1708,8 @@ def checked_tag(tag: str) -> str:
     """The tag becomes part of a file name: refuse anything that could break the write after paying."""
     if not TAG_CHARS.fullmatch(tag):
         raise SystemExit(f"--tag 只能用英文字母、數字、底線或連字號：{tag}")
+    if len(tag) > TAG_MAX:
+        raise SystemExit(f"--tag 最多 {TAG_MAX} 個字元，檔名才不會超過上限：{tag}")
     return tag
 
 
@@ -1711,15 +1720,39 @@ def save_task(task_file: Path, task_id: str, record: dict) -> None:
     try:
         task_file.write_text(payload, encoding="utf-8")
     except OSError as err:
-        print(payload)
+        # ASCII-only escapes keep this valid JSON on any stdout; safe_console() would turn an emoji into \U0001f338,
+        # which json.loads rejects.
+        print(json.dumps({"taskId": task_id, **record}, ensure_ascii=True, indent=1))
         raise SystemExit(f"任務已送出（taskId {task_id}），但寫不進 {task_file}：{err}。不要重送：把上面整段 JSON "
                          f"存成可寫資料夾裡的 {task_file.name}，再對它跑 poll")
     print(f"TASK_FILE {task_file}")
 
 
+def safe_console(streams=None) -> None:
+    """A stdout redirected to a pipe or file (how agents read it) uses the locale code page; on Windows that is
+    cp950 (Big5), which cannot encode an emoji in a song title, and the crash would land between two downloads."""
+    for stream in streams or (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError):
+            pass
+
+
+def file_tag(task_file: Path) -> str:
+    """The tag part of a file name, from the task file name. submit and replace always name it kie_task_<tag>.json,
+    but a rescued task may have been saved by hand under another name."""
+    tag = task_file.stem.removeprefix("kie_task_")
+    if TAG_CHARS.fullmatch(tag) and len(tag) <= TAG_MAX:
+        return tag
+    return re.sub(r"[^A-Za-z0-9_-]", "_", tag)[:TAG_MAX] or "task"
+
+
 def file_safe(text: str) -> str:
-    """Song titles may hold characters no file name allows (/ anywhere, :*?"<>| on Windows)."""
-    return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", text).strip(" .") or "song"
+    """Song titles may hold characters no file name allows (/ anywhere, :*?"<>| on Windows), and long ones
+    would pass the 255-byte name limit, so cut at a character boundary within TITLE_BYTES."""
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", text).strip(" .")
+    name = name.encode("utf-8")[:TITLE_BYTES].decode("utf-8", "ignore").rstrip(" .")
+    return name or "song"
 
 
 def cmd_submit(args: argparse.Namespace) -> int:
@@ -1850,18 +1883,18 @@ def cmd_poll(args: argparse.Namespace) -> int:
     if state == "success":
         for n, item in enumerate(json.loads(info["resultJson"])["data"], 1):
             suffix = Path(item["audio_url"].split("?")[0]).suffix or ".mp3"
-            stem = f"{file_safe(task['input']['title'])}_{task_file.stem.removeprefix('kie_task_')}"
+            stem = f"{file_safe(task['input']['title'])}{NAME_SEP}{file_tag(task_file)}"
             dest = task_file.parent / f"{stem}_v{n}{suffix}"
             req = urllib.request.Request(item["audio_url"], headers={"User-Agent": UA})
             try:
                 with urllib.request.urlopen(req, timeout=300) as resp:
                     audio = resp.read()
-            except (urllib.error.URLError, TimeoutError, OSError) as err:
+            except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as err:
                 raise SystemExit(f"NET_FAIL 下載中斷（{getattr(err, 'reason', err)}）；歌已經生成，網路恢復後重跑 poll 即可，不用重送")
             try:
                 dest.write_bytes(audio)
             except OSError as err:
-                raise SystemExit(f"WRITE_FAIL 歌已經生成也下載了，但寫不進 {dest}（{err}）；確認資料夾可寫、空間夠，再重跑 poll，不用重送")
+                raise SystemExit(f"WRITE_FAIL 歌已經生成也下載了，但寫不進 {dest}（{err}）；確認資料夾可寫、空間夠，檔名太長時改短任務檔裡的 title，再重跑 poll，不用重送")
             task["files"].append(dest.name)
             print(f"SAVED {dest}", flush=True)
     task_file.write_text(json.dumps(task, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -1869,6 +1902,7 @@ def cmd_poll(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
+    safe_console()
     parser = argparse.ArgumentParser(description="Kie.ai Suno 生歌（media-asset-kit）")
     sub = parser.add_subparsers(dest="cmd", required=True)
 

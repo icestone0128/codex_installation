@@ -19,6 +19,7 @@ import base64
 import hashlib
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -27,7 +28,35 @@ SKIP_FILES = {".DS_Store", ".gitkeep"}
 SKIP_DIRS = {"__pycache__", ".pytest_cache", ".git", "node_modules", ".venv", "local-examples"}
 
 REPO = Path(__file__).resolve().parents[2]
-DEFAULT_SKILLS = REPO.parent.parent / "codex_symlink" / "skills"
+
+
+GIT_LOCATION_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+                     "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE")
+
+
+def main_checkout(repo: Path) -> Path:
+    """The primary checkout of this repo. Inside a git worktree, REPO is the worktree
+    folder (for example <repo>/.claude/worktrees/<name>), so siblings such as
+    codex_symlink/ must be located from the main checkout instead. Falls back to REPO
+    when git is missing, this is not a git checkout (for example a downloaded copy), or
+    REPO is only a folder inside some other repo."""
+    # A GIT_DIR set by a caller (another repo's hook, a manual export) would point git at that repo instead.
+    env = {k: v for k, v in os.environ.items() if k not in GIT_LOCATION_VARS}
+    try:
+        out = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-toplevel", "--git-common-dir"],
+                             capture_output=True, text=True, encoding="utf-8", errors="replace",
+                             timeout=10, env=env)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return repo
+    lines = out.stdout.strip().splitlines()
+    if out.returncode != 0 or len(lines) != 2 or Path(lines[0]).resolve() != repo.resolve():
+        return repo
+    common = Path(lines[1])
+    common = (common if common.is_absolute() else repo / common).resolve()
+    return common.parent if common.name == ".git" else repo
+
+
+DEFAULT_SKILLS = main_checkout(REPO).parent.parent / "codex_symlink" / "skills"
 
 
 def delimiter(skill: str, relative_path: str) -> str:

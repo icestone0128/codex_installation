@@ -10,15 +10,46 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import textwrap
 
 
 REPO = Path(__file__).resolve().parents[2]
-# REPO is <drive>/agentic_projects/codex_installation. The shared sync root that
+
+
+GIT_LOCATION_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+                     "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE")
+
+
+def main_checkout(repo: Path) -> Path:
+    """The primary checkout of this repo. Inside a git worktree, REPO is the worktree
+    folder (for example <repo>/.claude/worktrees/<name>), so siblings such as
+    codex_symlink/ must be located from the main checkout instead. Falls back to REPO
+    when git is missing, this is not a git checkout (for example a downloaded copy), or
+    REPO is only a folder inside some other repo."""
+    # A GIT_DIR set by a caller (another repo's hook, a manual export) would point git at that repo instead.
+    env = {k: v for k, v in os.environ.items() if k not in GIT_LOCATION_VARS}
+    try:
+        out = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-toplevel", "--git-common-dir"],
+                             capture_output=True, text=True, encoding="utf-8", errors="replace",
+                             timeout=10, env=env)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return repo
+    lines = out.stdout.strip().splitlines()
+    if out.returncode != 0 or len(lines) != 2 or Path(lines[0]).resolve() != repo.resolve():
+        return repo
+    common = Path(lines[1])
+    common = (common if common.is_absolute() else repo / common).resolve()
+    return common.parent if common.name == ".git" else repo
+
+
+MAIN_REPO = main_checkout(REPO)
+# MAIN_REPO is <drive>/agentic_projects/codex_installation. The shared sync root that
 # holds the skill master copies is codex_symlink/ at the drive level, i.e. two
-# levels up from the repo, not one.
-DEFAULT_SYNC_ROOT = REPO.parents[1] / "codex_symlink"
+# levels up from the repo, not one. LAZYPACK stays under REPO, so a worktree writes
+# its own copy.
+DEFAULT_SYNC_ROOT = MAIN_REPO.parents[1] / "codex_symlink"
 LAZYPACK = REPO / "200_Reference" / "lazy-pack"
 # `local-examples/` holds the author's own reference media (source songs, rendered
 # videos, real deliverables). It stays in the private skills master only: it is too
@@ -179,8 +210,10 @@ def build_one_skill_block(path: Path, skill: str) -> str:
 # Script embedding for Antigravity LazyPack
 # ---------------------------------------------------------------------------
 
+# Found from the main checkout, so a non-dry run inside a worktree also updates the shared
+# antigravity_installation copy, exactly as a run from the main checkout would.
 ANTIGRAVITY_REPO = Path(
-    os.environ.get("ANTIGRAVITY_REPO", REPO.parent / "antigravity_installation")
+    os.environ.get("ANTIGRAVITY_REPO", MAIN_REPO.parent / "antigravity_installation")
 ).expanduser()
 ANTIGRAVITY_LAZYPACK = ANTIGRAVITY_REPO / "200_Reference" / "lazy-pack"
 

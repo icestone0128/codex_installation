@@ -6,6 +6,8 @@
 
 **上游 10-31 比對後的提案（`local-ai-short-film` 已升到 0.9.0；唱詞歌已整合到 `media-asset-kit` 0.2.0；以下只提案、未動手）**：
 
+2026-11-17 重查上游 colab 版 `82022cf`：一般短片範本 `template_local/make_film.py` 的步驟仍是 chars、masters、frames、voices、h3、amb、edl、music、ending、cut、review，沒有 Ming 也沒有 YuE；Ming 與 YuE 只在饒舌對決資料夾跑。下面三項仍要等上游支援，或自己加子指令並花 Colab 單元驗收（目前餘額 0），所以維持提案。
+
 - [ ] Colab 上單首唱詞歌：上游只在饒舌對決資料夾提供 Colab 生歌（`colab_h3.py film <資料夾> yue`），`local_film_setup.py` 擋下那種資料夾；要讓 Mac 用 YuE2，得等上游支援或在 `local_film_setup.py colab` 加子指令（要再過花費與驗收）。
 - [ ] Colab 上一般短片呼叫 Ming：上游 `colab_h3.py` 只有饒舌對決會叫 Ming，所以目前 Colab 上念錯的句子直接走 BreezyVoice。可以等上游支援，或在 `local_film_setup.py colab` 加一個呼叫 `make_ming` 的子指令（要再過花費與驗收）。
 - [x] 饒舌對決技能＋`template_battle`：11-11 納入為 `rap-battle`（Item 60）。
@@ -34,15 +36,6 @@
 來源：shanshiba-workflow 四版 11-11～11-14 的更新（週一排程）。已整合的部分是 `local-ai-short-film` 0.16.2；第 2–4 項 11-17 由 Arry 決定後整合（`media-asset-kit` 0.6.2、讀音換字表收上游四筆、路由檔第 3 行改指向 skill，另 `voice-reply` 0.4.8）。剩下這一項等 Arry 決定。
 
 1. **RunPod 當 Colab 開不到 G4 時的備案**：上游新增 `cloud/runpod_h3.py`（查庫存、用 API 租 RTX 5090／PRO 6000、安裝、批次跑 H3、下載、刪機）與 `cloud/vm/runpod_prep.sh`。要註冊 RunPod、儲值、建 API 金鑰（金鑰要放 `~/.codex/secrets/`），上游實測亞洲機房常無空機、分到冰島／羅馬尼亞（H3 授權地區問題同 Colab）。若採用，寫進 `colab-cloud.md` 新節，花費關卡比照 Colab。
-
-## kie_suno.py 低度後續（11-06）
-
-**11-06 第五輪全新 Agent 驗收留下的低級項目（`media-asset-kit` 0.4.0；都不會丟錢或遺失任務，選做）**：
-
-- [ ] 任務檔寫不進去時印出的救回 JSON，在 Windows cp950 輸出加上 emoji 或 Big5 外的字會 `UnicodeEncodeError`：`save_task` 改用 `ensure_ascii=True` 印。
-- [ ] `file_safe` 沒限制長度：255 位元組檔名上限的檔案系統上，約 82 個中文字以上的歌名會 `WRITE_FAIL`，而提示只叫人查權限與空間；截到約 60 字或在提示補「改短任務檔的 title」。
-- [ ] 歌名與 tag 都用 `_` 相接，`x_a1`＋`b` 與 `x`＋`a1_b` 會撞成同一個 mp3 檔名；改用 tag 不允許的分隔字元。
-- [ ] 下載途中斷線的 `http.client.IncompleteRead` 沒被攔下，會印錯誤堆疊而不是 `NET_FAIL`（重跑 poll 可恢復）；except 加 `http.client.HTTPException`。
 
 ## Colab 運算單元規則
 
@@ -101,7 +94,5 @@
 - **沒實測的項目**：Agent Teams 實際組隊、Claude Workflow、Codex `--worktree` 與 AntiGravity `Workspace: "branch"` 會不會帶未追蹤檔、AntiGravity hook 能不能擋下操作、AntiGravity 子代理之間能不能互傳訊息。文件裡都已標「未實測／未查證」，真的要用時再實測，結果回寫 `parallelization-strategy.md` 或 `agent-guardrails.md`。
 
 ## 其他選做
-
-- `sync-lazypack-embeds.py` 在 git worktree 裡會把 `codex_symlink` 與 `antigravity_installation` 的預設路徑算錯（`REPO.parents[1]`、`REPO.parent`），要手動帶 `--sync-root` 與 `ANTIGRAVITY_REPO`；選做修正：改用 `git rev-parse --git-common-dir` 找主 repo（11-12）。
 
 其餘沒有立即待辦。`local-ai-short-film` 的遠景小臉精修（上游 `tools/face_refine.py`）Arry 決定這台不下載模型，等真的要用時再評估（2026-10-25）。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。

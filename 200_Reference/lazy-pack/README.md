@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-17 第二次更新：[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.6.3）的 `kie_suno.py` 修好四個小問題：任務檔寫不進去時印出的救回內容改成純 ASCII，Windows 主控台遇到 emoji 歌名也不會中斷；歌名過長會自動截短，tag 最多 40 字元；下載檔名改成 `<歌名>+<tag>_v1.mp3`，不同歌名與 tag 不會再撞成同一個檔名（舊任務重跑 poll 會用新檔名再下載一份）；下載途中斷線改回報 `NET_FAIL`，重跑 poll 即可。
+
 2026-11-17 更新：整合 11-16 上游比對的三項提案。[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.6.2）的 `song-vocals.md`〈寫完歌詞先掃讀音〉補：辭典讀音、語音並列的字，以及辭典定的台灣音和大陸預設不同的字，判斷時看整個詞條，pypinyin 給的是大陸預設；音和大陸預設不同時，送去生成前先換成讀音明確的同音字，字幕維持原字。[[37-Voice-Reply-Skill-安裝]]（`voice-reply` 0.4.8）的〈Misread Words〉第 6、7 步寫明：念稿前先查表、交付前專門聽，都只算本機紀錄，其他團隊的紀錄只當候選。[[09-個人助手設定]] 內嵌的聲音生成路由改成 `local-ai-short-film` 念錯的修法與順序見該 skill。
 
 2026-11-16 更新：每週上游比對。[[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.16.2）的 `production-flow.md` 補：自己混音用 ffmpeg `loudnorm` 兩段式時，`linear=true` 做不到會自動退回動態模式，要固定增益就自己算增益加 `alimiter`、分段量響度；讀音檢查的兩個盲點（音高看不出聲母韻母、帶提示的聽寫會把錯字拉回）；克隆聲音念句首「AI」後的字容易歪的寫法。
