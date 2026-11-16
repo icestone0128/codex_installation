@@ -1255,6 +1255,24 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 不要因為寫了本節就以為已經有防護。判斷層負責「怎麼做才對」，攔截層負責「絕對不准做」，
 兩者都有各自擋不住的東西。
 
+## Hook design principles
+
+適用任何 Agent 的 hook 與 Git hook（`pre-commit` 等）。hook 的價值在於每次結果都一樣，下面幾條都是在保護這一點（2026-11-17 依外部教材整理）。
+
+- **只做確定性的檢查**：比對路徑、比對字串、看結束代碼。需要判斷的灰色地帶留給判斷層，不要在 hook 裡呼叫模型；會呼叫模型的 hook 結果不固定、變慢、又花用量，等於把 hook 唯一的好處丟掉。
+- **壓低延遲**：每次工具呼叫都會跑的同步 hook（例如 Claude 的 `PreToolUse`、`PostToolUse`）要壓在約 200 ms 以內（外部經驗值），一個任務會呼叫幾十次工具，慢一秒就是慢幾十秒；慢的工作改成非同步。每則訊息只跑一次的 hook 可以寬鬆一點。2026-11-17 實測本機唯一的 Claude hook（`UserPromptSubmit` 的 `agent-context-hook.py`）每次 0.13–0.19 秒。
+- **擋人的 hook 裝好就實際觸發一次**：確認真的會擋，做法同上方「兩邊清單必須一起改」的實測。格式化這類失敗了也不會出事的 hook 不必。
+- **少量起步**：新 hook 應該來自真的發生過的事故或差點出事，不要預先設計一大套。
+- **關卡和機制分開用**：`permissions.deny`／`forbidden` 是過或不過的關卡，適合整類擋掉；hook 可以加邏輯（擋下、補資訊給模型、記錄），適合要看內容才能判斷的情況。兩者疊著用，先用關卡擋粗的，再用 hook 處理細的。
+
+各 Agent 的 hook 位置與格式見 `shared-agent-helpers.md`，這裡只記和上面幾條有關的差異：
+
+- Claude adapter：`~/.claude/settings.json` 的 `hooks`；有 `permissions.deny` 當關卡。
+- Codex adapter：`~/.codex/hooks.json`；新增或改過的 hook 要使用者在 Codex 裡開 `/hooks` 信任後才會生效，裝好後的實測要在信任之後做。關卡是 `default.rules` 的 `forbidden`。
+- AntiGravity adapter：`~/.gemini/config/hooks.json`。`PreInvocation` 在每次呼叫模型前都會跑，延遲要求和每次工具呼叫的 hook 一樣嚴。它沒有 deny 關卡（見上方），能不能用 hook 擋下操作未查證，所以它的防線仍以判斷層為主。
+- Fallback：沒有 hook 能用的地方，把檢查寫成腳本，由 skill 步驟明確呼叫並看結束代碼。
+- 驗證：照上面「擋人的 hook 裝好就實際觸發一次」。
+
 ## Commit and push without a confirmation prompt
 
 Since 2026-08-26 `git commit` and `git push` no longer ask for confirmation in any agent; the checks listed in `core-rules.md`〈commit 與 push 的現行處理〉 still run every time.
