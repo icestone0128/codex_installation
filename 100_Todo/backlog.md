@@ -98,6 +98,12 @@
   - ~~第 1–3 集：「畫面上的中文一律後製」要不要補道具字例外~~ → 照建議補：道具上的少量字可在首幀畫，首幀與成片都逐字核對，走樣改回後製；
   - ~~第 5 集：Suno 局部重唱回來的版本，人聲連同音樂整段換，還是只換人聲、伴奏不動~~ → 2026-11-15 Arry 決定：先照現行規則整段換，試聽檢查沒過再改用教學的只換人聲；已寫進 `song-vocals.md`〈接回定稿〉（`media-asset-kit` 0.6.1）。
 
+## 外部教材整合後續（11-17）
+
+- **待 Arry 決定**：外部教材建議只讀探索的子代理改用較小、較便宜的模型。這和 `core-rules.md`〈跨環境與腳本執行一致性規範〉第 4 點（Claude 用 `claude-opus-5-5`）衝突，改的話是改共用規則既有條目（C 級），所以 11-17 沒有動。
+- **其他長流程 skill 的第 0 步**：`weekly-update-check`、`agent-weekly-review`、`upstream-refresh` 還沒加「先列步驟清單」。規則在 `codex-skill-creator`〈Design Quality Rules〉，下次修改那個 skill 時順便補，不必專程改。
+- **沒實測的項目**：Agent Teams 實際組隊、Claude Workflow、Codex `--worktree` 與 AntiGravity `Workspace: "branch"` 會不會帶未追蹤檔、AntiGravity hook 能不能擋下操作、AntiGravity 子代理之間能不能互傳訊息。文件裡都已標「未實測／未查證」，真的要用時再實測，結果回寫 `parallelization-strategy.md` 或 `agent-guardrails.md`。
+
 ## 其他選做
 
 - `sync-lazypack-embeds.py` 在 git worktree 裡會把 `codex_symlink` 與 `antigravity_installation` 的預設路徑算錯（`REPO.parents[1]`、`REPO.parent`），要手動帶 `--sync-root` 與 `ANTIGRAVITY_REPO`；選做修正：改用 `git rev-parse --git-common-dir` 找主 repo（11-12）。
