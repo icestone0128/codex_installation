@@ -4,32 +4,25 @@
 
 ## 上游比對提案（10-31）
 
-**上游 10-31 比對後的提案（`local-ai-short-film` 已升到 0.9.0；唱詞歌已整合到 `media-asset-kit` 0.2.0；以下只提案、未動手）**：
+上游 10-31 比對後留下的三項提案，都還沒動手。
 
 2026-11-17 重查上游 colab 版 `82022cf`：一般短片範本 `template_local/make_film.py` 的步驟仍是 chars、masters、frames、voices、h3、amb、edl、music、ending、cut、review，沒有 Ming 也沒有 YuE；Ming 與 YuE 只在饒舌對決資料夾跑。下面三項仍要等上游支援，或自己加子指令並花 Colab 單元驗收（目前餘額 0），所以維持提案。
 
 - [ ] Colab 上單首唱詞歌：上游只在饒舌對決資料夾提供 Colab 生歌（`colab_h3.py film <資料夾> yue`），`local_film_setup.py` 擋下那種資料夾；要讓 Mac 用 YuE2，得等上游支援或在 `local_film_setup.py colab` 加子指令（要再過花費與驗收）。
 - [ ] Colab 上一般短片呼叫 Ming：上游 `colab_h3.py` 只有饒舌對決會叫 Ming，所以目前 Colab 上念錯的句子直接走 BreezyVoice。可以等上游支援，或在 `local_film_setup.py colab` 加一個呼叫 `make_ming` 的子指令（要再過花費與驗收）。
-- [x] 饒舌對決技能＋`template_battle`：11-11 納入為 `rap-battle`（Item 60）。
 - [ ] 多個 Colab 帳號同時跑 H3（`HYBRID_COLAB_HOMES`）：要登入第二個帳號、花費成倍；目前由 `local_film_setup.py` 擋下。
 
 ## 上游比對提案（11-09）
 
-來源：shanshiba-workflow 四版 11-02～11-08 的更新。11-09 Arry 核准執行，五項都已納入：`local-ai-short-film` 0.11.0（自審與拍攝補充、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab）；11-11 再納入 `rap-battle` 0.1.0（Item 60）、`local-ai-short-film` 0.12.0、`media-asset-kit` 0.4.2。`rap-battle` 經全新 Agent 驗收十三輪，第十三輪複驗剩 1 個中級，是正式版本來就有的 `colab start`／`smoke` 中斷問題，Arry 決定納入、另修。
+來源：shanshiba-workflow 四版 11-02～11-08 的更新。五項提案 11-09～11-13 都已納入（`local-ai-short-film` 0.11.0～0.14.9、`rap-battle` 0.1.0～0.2.2、`media-asset-kit` 0.4.2；DJ 重念工具第九版的草稿與驗收在 `100_Todo/drafts/dj-align-refresh/v9/`）。剩下：
 
-1. **中斷後的等待與 `batch` 接回**：11-11 第二批（0.13.0）、第三批（0.13.1）、11-12 第四批（0.14.0）到第十批（0.14.6）都已納入。第十批：重裝提示寫出重裝會更新或重新下載副本、重寫安裝狀態（`groq-pick --enable` 的寫法也改對）；`batch`、`hybrid` 的鏡頭路徑和上游一樣不展開 `~`；`HYBRID_KEEP` 那條補上同名舊機器的提醒；測試檔補回第九批還原時誤刪的 `ColabPullTests` 類別宣告。DJ 重念小工具第二次：驗收 0 高 3 中 6 低、修一次，複驗 0 高 4 中 6 低，照規則再還原。第十一批（Arry 選再改一版）：改成由一支工具照順序帶完整個流程，驗收 0 高 6 中 9 低、修一次，複驗 0 高 3 中 12 低，照規則整批還原。第十二批（Arry 選照方向再改一版）：第四版驗收 0 高 3 中 8 低、修一次，複驗 0 高 3 中 7 低，照規則再整批還原。第十三批（Arry 選再改一版）：第五版驗收 0 高 4 中 5 低、修一次，複驗 0 高 1 中 7 低，照規則再整批還原。第十四批（Arry 選只修這個中級）：第六版驗收 0 高 2 中 6 低、修一次，複驗 0 高 4 中 5 低，照規則再整批還原。第十五批（Arry 選再改一版）：第七版驗收 0 高 4 中 7 低、修一次，複驗 0 高 3 中 8 低，照規則再整批還原。第十六批（Arry 選再改一版）：第八版驗收 0 高 3 中 2 低、修一次，複驗 0 高 4 中 4 低，照規則再整批還原（rap-battle 維持 0.1.2、local-ai-short-film 維持 0.14.6）。第十七批（11-13，Arry 指示繼續處理完中、低級）：第九版驗收 0 高 0 中 4 低、修一次，複驗 0 高 0 中 1 低，納入（rap-battle 0.2.0、local-ai-short-film 0.14.7），同日第三輪再修成 rap-battle 0.2.1、local-ai-short-film 0.14.8，第四輪再修成 rap-battle 0.2.2、local-ai-short-film 0.14.9。接下來：
-   - [x] DJ 重念與插停頓：11-13 第十七批（Arry 指示繼續處理完中、低級）納入第九版，`rap-battle` 0.2.0 加入 `scripts/dj_redo.py`、`local-ai-short-film` 0.14.7 的 DJ 提示改指向它。第八版複驗的 4 中 4 低都修好；驗收 0 高 0 中 4 低、修一次，複驗 0 高 0 中 1 低。草稿、各輪 diff 與驗收結果在 `100_Todo/drafts/dj-align-refresh/v9/`（`驗收結果.md`），舊版草稿 `v2/`～`v8/` 留著備查。
-   - [x] 低（11-13 複驗）：別台電腦說明，同日第三輪補上（Arry 指示再跑一輪）。四條提示共用一段說明，帶過去、拿回來都整個取代、不合併；`local-ai-short-film` 0.14.8、`rap-battle` 0.2.1。複驗 0 高 0 中 1 低。
-   - [x] 低（11-13 第三輪複驗）：在別台改的 `battle.json` 帶不回來，同日第四輪補上（回程也帶回 `battle.json`），`local-ai-short-film` 0.14.9、`rap-battle` 0.2.2；複驗 0 高 0 中 2 低。
-   - 低（11-13 第四輪複驗，選做；09:44 Arry 決定 DJ 重念修到 `rap-battle` 0.2.2、`local-ai-short-film` 0.14.9 為止）：片帶走期間兩邊都改過 `battle.json` 時，提示叫人整份蓋回，會蓋掉這台的修改（工具與上游都不寫 `battle.json`，只有人手動改才會碰到，例如趁空在這台跑 `chars scenes frames` 時改 `chars_seed`）。建議改成「把那台的修改改到這台，兩邊都改過就手動合併」。
-   - 低（11-13 第四輪複驗，選做）：「在那台改過 battle.json 的話，也把它帶回來蓋掉這台的，再跑 audio／再下 colab film」條件句範圍模糊，可能被讀成只有改過才跑；`local_film_setup.py` 的 `DJ_REDO_BRING_BACK` 接續處。
-   - 已知、刻意維持：`--rebuild` 那一輪換聲音後再 `--abandon` 不移開任何檔（rebuild 的進度沒有 keys，改動前後一樣，符合「只移開這一輪念出來的檔」）；`--rebuild` 做到一半時 `asr_picks.json` 壞掉，工具做完重建才停下說壞了。
-   - 低：`film`、`pull`、`forget` 的片資料夾仍會展開 `~`（上游 `film` 不展開，只影響加引號的寫法，多半會被「要放在副本底下」擋下）；不會開雲端的 `hybrid` 仍要過 CLI、登入與授權地區關卡（刻意保留）。
-   - 已知、刻意不做：沒印 `FAILED` 的安裝失敗擋不下；`--h3-only` 與 `batch` 在新機器上的整套安裝沒有背景監看；smoke 跑完只是沒下載時重跑會整個重跑；上游 `cx()` 靜靜重試的上傳看不到，結束上游時它底下的 `colab exec` 不會跟著停；安裝死掉但 ComfyUI 子程序還在時看不出。
-2. **實跑驗證**（等每月免費單元）：用 Colab 跑一小段對決，確認解壓後的檔案時間、上傳上限、閒置收回、`caffeinate` 防睡眠、`colab pull` 與中斷紀錄、開跑前的雲端檢查（`pgrep` 加完成標記）、`batch-pull`；Windows 本機的 Ming 與 ComfyUI 0.41。
-3. **驗收留下的低級**：11-11 低風險那批已納入（換歌重拍範圍、`clip_savevideo.mp4`、`colab-cloud.md` 指向 `rap-battle` 第 4 點、`colab pull` 扣時間與 `--wait`、指令全名、README、Item 60 相依、署名、聲音路由克隆條件、審片約 15 分鐘）。還剩：
-   - `local-ai-short-film` 主版本裡的 `.pytest_cache` 資料夾：11-11 Arry 確認後已移到垃圾桶。
-   - LazyPack 去識別化：11-12 完成（commit 3ff409c），`Arry` 從 167 處降到 33 處，只剩 Item 09 範例名稱；做法見 T2 筆記 `20261112-003000-公開內容去識別化用私有覆寫加中性預設.md`。
+1. **實跑驗證**（等每月免費單元）：用 Colab 跑一小段對決，確認解壓後的檔案時間、上傳上限、閒置收回、`caffeinate` 防睡眠、`colab pull` 與中斷紀錄、開跑前的雲端檢查（`pgrep` 加完成標記）、`batch-pull`；Windows 本機的 Ming 與 ComfyUI 0.41。
+2. **已知限制，不再修**（2026-11-13 09:44 Arry 決定 DJ 重念修到 `rap-battle` 0.2.2、`local-ai-short-film` 0.14.9 為止；實際碰到問題再處理）：
+   - 片帶走期間兩邊都改過 `battle.json` 時，提示叫人整份蓋回，會蓋掉這台的修改（工具與上游都不寫 `battle.json`，只有人手動改才會碰到，例如趁空在這台跑 `chars scenes frames` 時改 `chars_seed`）。要修時改成「把那台的修改改到這台，兩邊都改過就手動合併」。
+   - 「在那台改過 battle.json 的話，也把它帶回來蓋掉這台的，再跑 audio／再下 colab film」條件句範圍模糊，可能被讀成只有改過才跑；在 `local_film_setup.py` 的 `DJ_REDO_BRING_BACK` 接續處。
+   - `film`、`pull`、`forget` 的片資料夾仍會展開 `~`（上游 `film` 不展開，只影響加引號的寫法，多半會被「要放在副本底下」擋下）；不會開雲端的 `hybrid` 仍要過 CLI、登入與授權地區關卡（刻意保留）。
+   - 刻意維持：`--rebuild` 那一輪換聲音後再 `--abandon` 不移開任何檔（rebuild 的進度沒有 keys，改動前後一樣，符合「只移開這一輪念出來的檔」）；`--rebuild` 做到一半時 `asr_picks.json` 壞掉，工具做完重建才停下說壞了。
+   - 刻意不做：沒印 `FAILED` 的安裝失敗擋不下；`--h3-only` 與 `batch` 在新機器上的整套安裝沒有背景監看；smoke 跑完只是沒下載時重跑會整個重跑；上游 `cx()` 靜靜重試的上傳看不到，結束上游時它底下的 `colab exec` 不會跟著停；安裝死掉但 ComfyUI 子程序還在時看不出。
 
 ## 上游比對提案（11-16）
 
@@ -68,25 +61,11 @@
 - [ ] 4. `python3 "$D" local score_fake <run_id>`：判定全部符合預期答案才算過。
 - [ ] 5. `python3 "$D" bridge stop`，再 `bridge check` 回報剩餘單元與實際用量；結果寫回 Item 54〈作者電腦的安裝結果〉並重新同步 LazyPack。
 
-## 自動記憶外漏（2026-10-31 完成）
-
-- [x] Arry 決定照建議分流並關閉自動記憶。5 則處理結果：`user-action-at-bottom` 已在 `memories/MEMORY.md`〈協作偏好〉不重寫；`let-arry-pick-voices` 併入 `knowledge/聲音生成路由.md` 共同規則；`follow-upstream-defaults` 寫成 ad_hoc note `20261031-234800-整合上游影片聲音skill照上游預設.md` 並加進 `INDEX.md`；Readmoo 兩則補進 readmoo_exporter `000_Agent/skills/readmoo-md-pipeline/references/failure-shields.md`（commit `7f2174a`，已 push）。7 個原檔（含兩份 MEMORY.md）已移到垃圾桶；`~/.claude/settings.json` 設 `autoMemoryEnabled: false`（不受 chezmoi 管理，備份 `codex_symlink/backups/settings.json.bak.20261031-234707`）。
-
 ## 聲音路由後續（2026-11-01）
+
 - [ ] Kie.ai（只在有付費 Suno 時用，Arry 2026-11-01 決定）：Arry 建立 key 後跑 `kie_suno.py save-key --from-clipboard` → `key-check` → 一首 `submit`（先報點數）→ `poll`，確認下載與歌詞一致；目前送件與下載未實測。
 - [ ] ElevenLabs `api-default` 備用：要用時先讓 Arry 試聽選 Default 女聲／男聲，寫進 `engines.json` 的 `elevenlabs_default_voice_ids`（Default 聲音 2026-12-31 停用）。瀏覽器路線已實測可用（男 Juin `7Sk22fdUzAroSHJkVoXB`）。
 - [ ] Ming／BreezyVoice runner 只用假指令測過；有 GPU 電腦或 Colab 時實測 `engines.json` 的 `command` 與 `narration_refs`。實測時一併確認 runner 有先把台詞轉成簡體再送 Ming（上游 `make_ming.py` 有做，`voice-reply` 的 runner 要自己做；原專案團隊 11 月的教學影片裡，簡體訓練的配音模型 27 句繁體輸入只有 3 句至少念對一次，轉簡體後 22 句），畫面字幕仍用繁體（11-14）。
-
-## AI 影片新手課：後續集數與待決定規則（2026-11-14）
-
-第 1–3 集已整合進 `local-ai-short-film` 0.15.x、`media-asset-kit` 0.5.1、`voice-reply` 0.4.6（commit 3f94c68、a371799；出處與比對紀錄在 `codex_symlink/knowledge/upstream-sources.md`〈2026-11-14 原專案團隊公開教學影片〉）。
-
-- [x] 第 4 集（審片）、第 5 集（加映：課本做成歌）2026-11-15 整合進 `local-ai-short-film` 0.16.0、`media-asset-kit` 0.6.0、`voice-reply` 0.4.7（出處與比對紀錄在 `upstream-sources.md`〈2026-11-15 原專案團隊公開教學影片〉）。
-- [x] 和現行規則衝突的四項，2026-11-15 Arry 都已決定，寫進 `local-ai-short-film` 0.16.1 的 `production-flow.md` 與 `media-asset-kit` 0.6.1：
-  - ~~第 1–3 集：台詞已講完後 H3 自己換鏡，能不能直接剪掉鏡尾~~ → 照建議：台詞念完、剪掉的部分不影響動作時才可以剪，其餘照舊重拍（〈鏡頭與空間〉）；
-  - ~~第 1–3 集：念錯時的修法順序，真人錄那一句要不要排在 Ming 前面~~ → 照建議排在前面：重抽 → 換字 → 真人錄 → Ming → BreezyVoice，真人錄限角色參考音本來就是那個人的錄音（〈語音〉表）；
-  - ~~第 1–3 集：「畫面上的中文一律後製」要不要補道具字例外~~ → 照建議補：道具上的少量字可在首幀畫，首幀與成片都逐字核對，走樣改回後製；
-  - ~~第 5 集：Suno 局部重唱回來的版本，人聲連同音樂整段換，還是只換人聲、伴奏不動~~ → 2026-11-15 Arry 決定：先照現行規則整段換，試聽檢查沒過再改用教學的只換人聲；已寫進 `song-vocals.md`〈接回定稿〉（`media-asset-kit` 0.6.1）。
 
 ## 外部教材整合後續（11-17）
 
