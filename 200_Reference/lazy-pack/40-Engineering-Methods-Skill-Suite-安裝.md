@@ -438,7 +438,7 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/integration-map.md" <
 # Upstream Integration Map
 
 Source repository: `https://github.com/mattpocock/skills`
-Baseline commit: `5863806dd4e15c63174bee4e7515a4256792ecfa` (`2026-11-12`)
+Baseline commit: `abeeaf95660ba9e8b7c753eb38f441ca707a8823` (`2026-11-19`)
 License: MIT, Copyright (c) 2026 Matt Pocock
 
 ## Installed Suite
@@ -636,7 +636,7 @@ The Engineering Methods suite adapts material from:
 
 - Project: `mattpocock/skills`
 - URL: `https://github.com/mattpocock/skills`
-- Baseline commit: `5863806dd4e15c63174bee4e7515a4256792ecfa` (see `upstream-manifest.json`, which is authoritative)
+- Baseline commit: `abeeaf95660ba9e8b7c753eb38f441ca707a8823` (see `upstream-manifest.json`, which is authoritative)
 - Copyright: Copyright (c) 2026 Matt Pocock
 - License: MIT
 
@@ -673,9 +673,9 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/upstream-manifest.jso
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
     "branch": "main",
-    "baseline_sha": "5863806dd4e15c63174bee4e7515a4256792ecfa",
-    "baseline_date": "2026-11-12",
-    "checked_date": "2026-11-13",
+    "baseline_sha": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
+    "baseline_date": "2026-11-19",
+    "checked_date": "2026-11-20",
     "license": "MIT"
   },
   "suite": {
@@ -3081,7 +3081,7 @@ name: tdd
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/tdd/SKILL.md"
-  upstream-baseline: "5863806dd4e15c63174bee4e7515a4256792ecfa"
+  upstream-baseline: "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when the user wants test-first work, red-green-refactor, or integration tests."
 ---
@@ -3286,7 +3286,7 @@ name: to-spec
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/to-spec/SKILL.md"
-  upstream-baseline: "5863806dd4e15c63174bee4e7515a4256792ecfa"
+  upstream-baseline: "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to turn this conversation into a spec or PRD."
 ---
@@ -3400,7 +3400,7 @@ name: to-tickets
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/to-tickets/SKILL.md"
-  upstream-baseline: "5863806dd4e15c63174bee4e7515a4256792ecfa"
+  upstream-baseline: "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to split a plan or spec into tracer-bullet tickets."
 ---
@@ -3543,7 +3543,7 @@ name: triage
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/triage/SKILL.md"
-  upstream-baseline: "5863806dd4e15c63174bee4e7515a4256792ecfa"
+  upstream-baseline: "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to triage issues or external pull requests."
 ---
@@ -4012,7 +4012,7 @@ name: wayfinder
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/wayfinder/SKILL.md"
-  upstream-baseline: "5863806dd4e15c63174bee4e7515a4256792ecfa"
+  upstream-baseline: "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to map a large, foggy, multi-session effort."
 ---
@@ -4175,7 +4175,7 @@ name: wizard
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/wizard/SKILL.md"
-  upstream-baseline: "5863806dd4e15c63174bee4e7515a4256792ecfa"
+  upstream-baseline: "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to generate an interactive bash wizard for manual setup, secrets or cutovers."
 ---
@@ -5181,7 +5181,7 @@ name: teach
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/teach/SKILL.md"
-  upstream-baseline: "5863806dd4e15c63174bee4e7515a4256792ecfa"
+  upstream-baseline: "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked for a stateful, multi-session teaching workspace."
 ---
@@ -5515,7 +5515,7 @@ name: to-questionnaire
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/to-questionnaire/SKILL.md"
-  upstream-baseline: "5863806dd4e15c63174bee4e7515a4256792ecfa"
+  upstream-baseline: "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to turn a decision into an async questionnaire."
 ---
@@ -5612,7 +5612,7 @@ name: wait-what
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/wait-what/SKILL.md"
-  upstream-baseline: "5863806dd4e15c63174bee4e7515a4256792ecfa"
+  upstream-baseline: "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to re-pitch the last message in plain English."
 ---
@@ -5647,7 +5647,7 @@ name: writing-for-agents
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/writing-for-agents/SKILL.md"
-  upstream-baseline: "5863806dd4e15c63174bee4e7515a4256792ecfa"
+  upstream-baseline: "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to study or apply the upstream agent-writing guide."
 ---
