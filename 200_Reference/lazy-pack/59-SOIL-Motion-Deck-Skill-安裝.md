@@ -22,7 +22,7 @@ Item 59 內嵌本技能完整套件。要達到完整製作效果，另外安裝
 ## 執行環境
 
 - Node.js 22 以上、FFmpeg、Python 3.10 以上。
-- 每個輸出簡報資料夾以 npm 安裝 PptxGenJS 最新版。
+- 每個輸出簡報資料夾以 npm 安裝 PptxGenJS 與 JSZip 最新版（JSZip 給 `save()` 清字型提示用）。
 - Windows 可用 PowerPoint 輸出逐頁預覽；macOS／Linux 需 LibreOffice 與 Poppler。
 - 需要電腦上已有的繁中字型；Item 59 不散布、也不安裝字型檔。簡報 helper 會唯讀查詢已安裝的字型（有 `fc-list` 時用它），把選到的 heading／body family 印在 `FONT` 輸出；明確指定的 `headingFont`／`bodyFont` 找不到就停止，不會偷偷換字型。播放簡報的電腦也要有同一個 family。
 
@@ -111,7 +111,7 @@ The workflow concepts and selected utility logic in this package are adapted fro
 Copyright (c) 2026 mathruffian-dot, licensed under the MIT License. The upstream
 license is included as LICENSE. This package rewrites the workflow for the shared
 Codex, Claude, and AntiGravity environment, adds no-overwrite behavior, removes
-the bundled example lesson, and routes narration through the shared voice-reply skill.
+the bundled example lesson, adapts `scripts/fix_cjk_fonts.py` and the `save()` helper with no-overwrite defaults, and routes narration through the shared voice-reply skill.
 
 ## Referenced dependencies, not bundled
 
@@ -130,8 +130,8 @@ name: soil-motion-deck
 description: 製作 SOIL 動畫教學簡報與配套解說影片；使用者要簡報嵌動畫或把教材做成簡報時使用。
 metadata:
   short-description: SOIL 教學簡報與動畫影片
-  version: 0.1.1
-  last-updated: 2026-10-24
+  version: 0.1.2
+  last-updated: 2026-11-23
 ---
 
 # SOIL 動畫教學簡報
@@ -153,7 +153,7 @@ metadata:
 
 缺少任何一項時，先告知使用者技能名稱與對應 LazyPack 項目，請其安裝後重新載入 Agent，再繼續。這四項是 Item 59 的相依技能，不會在 Item 59 重複複製。
 
-執行環境需有 Node.js 22 以上、FFmpeg、Python 3.10 以上。簡報資料夾會用 npm 安裝 PptxGenJS 最新版。投影片縮圖可用 Windows PowerPoint；其他平台需 LibreOffice 與 Poppler。製作前用 `node -e 'console.log(require("./deck_helpers").resolveFonts({}))'` 檢查桌面字型；helper 以 `fc-list :lang=zh-tw` 或作業系統字型清單確認 family，優先源石 H／M，沒有時選實際存在的繁中 fallback，例如 PingFang TC、Noto Sans CJK TC 或 Microsoft JhengHei。完全找不到就停止，不自動安裝。影片專案內的 Bold OTF 資產不等於桌面 H／M 已安裝，也不能取代簡報縮圖的中文字形檢查。
+執行環境需有 Node.js 22 以上、FFmpeg、Python 3.10 以上。簡報資料夾會用 npm 安裝 PptxGenJS 與 JSZip 最新版。投影片縮圖可用 Windows PowerPoint；其他平台需 LibreOffice 與 Poppler。製作前用 `node -e 'console.log(require("./deck_helpers").resolveFonts({}))'` 檢查桌面字型；helper 以 `fc-list :lang=zh-tw` 或作業系統字型清單確認 family，優先源石 H／M，沒有時選實際存在的繁中 fallback，例如 PingFang TC、Noto Sans CJK TC 或 Microsoft JhengHei。完全找不到就停止，不自動安裝。影片專案內的 Bold OTF 資產不等於桌面 H／M 已安裝，也不能取代簡報縮圖的中文字形檢查。
 
 ## 共用流程
 
@@ -202,9 +202,11 @@ Windows PowerShell 將兩行 export 改為 `$env:HYPERFRAMES_SKIP_SKILLS='1'` �
 
 投影片維持可編輯文字與圖形。影片主題 `fg` 用於深色頁文字；淺色頁另用 `lightText`，卡片的文字與裝飾 accent 分開。helper 會拒絕基本文字與實際底色低於 4.5:1 的組合；仍須檢視整頁的大小、重疊與細節。確認 `FONT` 輸出列出的 heading／body 是實際存在的 family，必要時明確提供 `headingFont`／`bodyFont`；指定但不存在會停止。不要把字幕或旁白音軌塞入簡報播放片段。既有簡報重建到新檔，原檔保持原樣。
 
+存檔一律用 helper 的 `deck.save(<新檔名>)`，不要用 `pptx.writeFile()`：PptxGenJS 在字型標籤上寫的字元集提示會讓只宣告 Big5 的繁中字型（例如源石黑體 TW）在 PowerPoint 編輯畫面裡把表格中的中文畫成方框，文字框和縮圖卻看起來正常。`save()` 存檔時會拿掉這些提示，目的檔已存在就停止。用其他方式寫出、或之後又有程式改寫投影片 XML 的簡報，最後一步跑 `python3 <skill>/scripts/fix_cjk_fonts.py <簡報>.pptx`（預設另存 `<名稱>.fixed.pptx`，不動原檔；`--in-place` 會取代原檔，只用在本輪剛產生的檔案，使用者既有的簡報要先備份或取得同意）。
+
 ### 7. 審查與交付
 
-用 scripts/thumbs.py 輸出每頁縮圖與總覽，並目視檢查：動畫封面停在結論、播放框與文字沒有重疊、頁面只有一個主重點、簡報與影片資訊一致、講者備註含片段秒數和提問提示。依 code-animation-video 完成影片審查。若 Agent 無法目視縮圖，需在交付紀錄中明說並提供總覽圖路徑。
+先對要交付的那一份簡報跑 `python3 <skill>/scripts/fix_cjk_fonts.py <要交付的簡報>.pptx --check`（用過預設另存時就是 `.fixed.pptx`），必須回報 0 個字型提示（縮圖看不出表格方框，只有這個檢查抓得到）。再用 scripts/thumbs.py 輸出每頁縮圖與總覽，並目視檢查：動畫封面停在結論、播放框與文字沒有重疊、頁面只有一個主重點、簡報與影片資訊一致、講者備註含片段秒數和提問提示。依 code-animation-video 完成影片審查。若 Agent 無法目視縮圖，需在交付紀錄中明說並提供總覽圖路徑。
 
 macOS 的 LibreOffice 可能未讀到桌面繁中字型；縮圖腳本會在已存在 `fc-list` 及其同一安裝前綴的 `etc/fonts/fonts.conf` 時，只為該次 renderer 子程序傳入 `FONTCONFIG_FILE`，不改系統設定或安裝字型。使用者明設的值會保留；即使 family 存在，縮圖仍有方塊／空字就不能通過字形驗收。
 
@@ -224,7 +226,7 @@ macOS 的 LibreOffice 可能未讀到桌面繁中字型；縮圖腳本會在已�
 ## 參考
 
 - references/adaptation-notes.md：來源整合範圍與本技能的相依界線。
-- scripts/：安全建立靜音版本、剪出簡報片段、輸出簡報縮圖。
+- scripts/：安全建立靜音版本、剪出簡報片段、輸出簡報縮圖、清除會讓表格中文變方框的字型提示（fix_cjk_fonts.py）。
 - templates/：PptxGenJS 起始設定、嵌入影片的共用版面工具與空白簡報範例。
 
 MIT 授權與上游致謝見技能資料夾內的 LICENSE 和 NOTICE.md。
@@ -265,6 +267,10 @@ PptxGenJS 由簡報專案自己的 package.json 安裝。字型由 helper 唯讀
 上游範例使用固定 PptxGenJS 版本；此版本採 npm 最新版，符合 LazyPack 不釘死軟體版本的規則。複製／剪輯／縮圖腳本遇到既有目標時停止，不會先刪除或覆寫輸出。範例投影片改為可編輯的空白起始檔，不攜帶上游示範課程內容。
 
 本版只接 CAV A 模式；`--check-only` 必須在製作／渲染前驗證時間節點，B 模式先停止。HTML 移除以真實節點範圍處理，保留 comments、script 與其他結構；顏色分離影片 fg 與淺底 lightText，搭配實際底色對比檢查。這些離線保護不代表已完成 HyperFrames 真實渲染、PowerPoint 點播或旁白審聽。
+
+## 2026-11-23 補上的上游更新
+
+- 表格中文變方框：上游發現 PptxGenJS 的字元集提示會讓只宣告 Big5 的字型在 PowerPoint 編輯畫面的表格裡顯示成方框（依上游實測，本機未在 PowerPoint 實跑）。本版在 helper 加 `save()`，並收入改寫過的 `scripts/fix_cjk_fonts.py`；和上游不同的是兩者都不覆寫既有檔案，腳本預設另存 `.fixed.pptx`，要取代原檔須明確加 `--in-place`。`jszip` 跟 PptxGenJS 一樣不釘版本。
 
 ## 使用者資料保護
 
@@ -435,6 +441,122 @@ try {
   [System.Runtime.InteropServices.Marshal]::ReleaseComObject($pp) | Out-Null
 }
 AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_EXPORT_THUMBS_PS1_D7D4F41788
+
+# soil-motion-deck/scripts/fix_cjk_fonts.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/fix_cjk_fonts.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/fix_cjk_fonts.py" <<'AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_FIX_CJK_FONTS_PY_6028EF9F65'
+"""Remove the charset / pitchFamily hints from every font tag in a .pptx so CJK text in tables renders.
+
+PptxGenJS tags each run's East Asian font as GB2312 (charset="-122") and, inside table cells, adds an
+end-of-paragraph run whose fonts say ANSI (charset="0"). When the chosen Traditional Chinese font only
+declares Big5 in its OS/2 code pages (GenSeki Gothic TW does), PowerPoint's editing view draws the
+Chinese in those table cells as tofu boxes. Text boxes are fine, and exported PNGs / thumbs.py look fine,
+so visual review misses it. Both attributes are optional in DrawingML; without them PowerPoint picks the
+face by name.
+
+deck_helpers.js `save()` already does this. Use this script for a deck written any other way, or after
+any later step that rewrites slide XML — always as the last step.
+
+  python3 fix_cjk_fonts.py deck.pptx [more.pptx ...]          # write <name>.fixed.pptx next to each deck
+  python3 fix_cjk_fonts.py deck.pptx --in-place                # replace the deck itself (atomic swap)
+  python3 fix_cjk_fonts.py deck.pptx --check                   # report only; exit 1 if any hint is left
+
+By default the original deck is left untouched and the fixed copy must not exist yet.
+
+Adapted from mathruffian-dot/soil-motion-deck (MIT); see NOTICE.md.
+"""
+import argparse
+import os
+import re
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese file names on a non-UTF-8 console
+
+FONT_TAG = re.compile(r"<a:(?:latin|ea|cs|sym)\b[^>]*>")
+HINT = re.compile(r'\s+(?:pitchFamily|charset)="[^"]*"')
+
+
+def strip_hints(xml):
+    """Return xml without font-tag hints, plus how many tags changed."""
+    changed = 0
+
+    def fix(match):
+        nonlocal changed
+        tag = HINT.sub("", match.group(0))
+        changed += tag != match.group(0)
+        return tag
+    return FONT_TAG.sub(fix, xml), changed
+
+
+def scan(path):
+    parts, total, entries = {}, 0, []
+    with zipfile.ZipFile(path) as zin:
+        for info in zin.infolist():
+            data = zin.read(info.filename)
+            if info.filename.startswith("ppt/") and info.filename.endswith(".xml"):
+                xml, n = strip_hints(data.decode("utf-8"))
+                if n:
+                    parts[info.filename] = n
+                    total += n
+                    data = xml.encode("utf-8")
+            entries.append((info, data))
+    return parts, total, entries
+
+
+def write_zip(entries, target, replace):
+    fd, tmp = tempfile.mkstemp(suffix=".pptx", dir=target.parent)
+    os.close(fd)
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+            for info, data in entries:
+                zout.writestr(info, data)
+        if replace:
+            os.replace(tmp, target)
+        else:
+            # "xb" refuses to open a file that already exists, so a copy is never overwritten; works on
+            # every file system (no hard links needed)
+            with open(tmp, "rb") as src, open(target, "xb") as dst:
+                dst.write(src.read())
+    except FileExistsError:
+        sys.exit(f"{target} already exists; move it away or choose --in-place")
+    except PermissionError:
+        sys.exit(f"cannot write {target}: check that it is not open in PowerPoint and the folder is writable")
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("pptx", nargs="+")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="only report; exit 1 if any font tag still has a hint")
+    mode.add_argument("--in-place", action="store_true", help="replace the given deck instead of writing a copy")
+    a = ap.parse_args()
+    left = 0
+    for name in a.pptx:
+        path = Path(name)
+        parts, total, entries = scan(path)
+        slides = sorted(int(m.group(1)) for p in parts if (m := re.fullmatch(r"ppt/slides/slide(\d+)\.xml", p)))
+        where = f"; slides {slides}" if slides else ""
+        if a.check or not total:
+            print(f"{path}: {total} font tag(s) with hints in {len(parts)} part(s){where}")
+            left += total
+            continue
+        target = path if a.in_place else path.with_name(path.stem + ".fixed.pptx")
+        if not a.in_place and target.exists():
+            sys.exit(f"{target} already exists; move it away or choose --in-place")
+        write_zip(entries, target, a.in_place)
+        print(f"{path}: fixed {total} font tag(s) in {len(parts)} part(s){where} -> {target}")
+    if a.check and left:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
+AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_FIX_CJK_FONTS_PY_6028EF9F65
 
 # soil-motion-deck/scripts/make_silent.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/make_silent.py")"
@@ -884,10 +1006,33 @@ function createMotionDeck(pptx, options = {}) {
     });
   }
 
-  return { colors, fonts, addTitle, addPage, addAnimation, addCard };
+  // 存檔一律走這裡，不直接用 pptx.writeFile()。PptxGenJS 在每個字型標籤上加了字元集提示（東亞字型標成
+  // GB2312，表格格子的段落結尾又標成 ANSI）；只宣告 Big5 的繁中字型（例如源石黑體 TW）在 PowerPoint
+  // 編輯畫面裡，表格中的中文會變成方框，文字框與匯出的縮圖卻正常。兩個屬性在 DrawingML 都是選填，
+  // 存檔時拿掉即可。其他方式產生的簡報用 scripts/fix_cjk_fonts.py 處理。
+  async function save(fileName) {
+    if (fs.existsSync(fileName)) throw new Error(path.basename(fileName) + " 已存在；請更換輸出檔名以保留既有作品。");
+    const JSZip = require("jszip");
+    const zip = await JSZip.loadAsync(await pptx.write({ outputType: "nodebuffer" }));
+    for (const name of Object.keys(zip.files)) {
+      if (!/^ppt\/.*\.xml$/.test(name)) continue;
+      const xml = await zip.file(name).async("string");
+      const cleaned = stripFontHints(xml);
+      if (cleaned !== xml) zip.file(name, cleaned);
+    }
+    fs.writeFileSync(fileName, await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }), { flag: "wx" });
+    return fileName;
+  }
+
+  return { colors, fonts, addTitle, addPage, addAnimation, addCard, save };
 }
 
-module.exports = { createMotionDeck, contrastRatio, resolveFonts, installedCjkFonts };
+// 拿掉 <a:latin|ea|cs|sym> 上的 charset 與 pitchFamily（與 scripts/fix_cjk_fonts.py 同一條規則）。
+function stripFontHints(xml) {
+  return xml.replace(/<a:(?:latin|ea|cs|sym)\b[^>]*>/g, (tag) => tag.replace(/\s+(?:pitchFamily|charset)="[^"]*"/g, ""));
+}
+
+module.exports = { createMotionDeck, contrastRatio, resolveFonts, installedCjkFonts, stripFontHints };
 AGENT_LAZYPACK_SOIL_MOTION_DECK_TEMPLATES_DECK_HELPERS_JS_E2009233AA
 
 # soil-motion-deck/templates/package.json
@@ -898,6 +1043,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/templates/package.json" <<'AGENT_LA
   "private": true,
   "type": "commonjs",
   "dependencies": {
+    "jszip": "latest",
     "pptxgenjs": "latest"
   }
 }
@@ -956,8 +1102,69 @@ closing.addText("請填入學生離開課堂後要記得的結論。", {
   valign: "mid", align: "center",
 });
 
-pptx.writeFile({ fileName: output }).then(() => console.log("已輸出：" + output));
+deck.save(output).then(() => console.log("已輸出：" + output));   // 不要改回 pptx.writeFile，原因見 deck_helpers.js 的 save()
 AGENT_LAZYPACK_SOIL_MOTION_DECK_TEMPLATES_STARTER_DECK_JS_4C5C0E207D
+
+# soil-motion-deck/tests/test_fix_cjk_fonts.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_fix_cjk_fonts.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_fix_cjk_fonts.py" <<'AGENT_LAZYPACK_SOIL_MOTION_DECK_TESTS_TEST_FIX_CJK_FONTS_PY_0467846555'
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "fix_cjk_fonts.py"
+SLIDE = ('<p:sld><a:rPr><a:latin typeface="X" pitchFamily="34" charset="0"/>'
+         '<a:ea typeface="源石黑體" charset="-122"/></a:rPr><a:endParaRPr><a:cs typeface="Y" charset="0"/>'
+         '</a:endParaRPr><a:t>charset="-122" stays in text</a:t></p:sld>')
+
+
+def make_deck(folder):
+    deck = Path(folder) / "deck.pptx"
+    with zipfile.ZipFile(deck, "w") as z:
+        z.writestr("ppt/slides/slide1.xml", SLIDE)
+        z.writestr("docProps/app.xml", '<a:latin charset="0"/>')
+    return deck
+
+
+def run(*args):
+    return subprocess.run([sys.executable, "-I", str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+
+
+class FixCjkFontsTests(unittest.TestCase):
+    def test_check_reports_and_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = run(make_deck(d), "--check")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("3 font tag(s)", result.stdout)
+
+    def test_default_writes_copy_and_keeps_original(self):
+        with tempfile.TemporaryDirectory() as d:
+            deck = make_deck(d)
+            before = deck.read_bytes()
+            self.assertEqual(run(deck).returncode, 0)
+            self.assertEqual(deck.read_bytes(), before)
+            fixed = Path(d) / "deck.fixed.pptx"
+            xml = zipfile.ZipFile(fixed).read("ppt/slides/slide1.xml").decode("utf-8")
+            self.assertNotIn('pitchFamily', xml)
+            self.assertIn('charset="-122" stays in text', xml)
+            self.assertNotIn('<a:ea typeface="源石黑體" charset', xml)
+            self.assertEqual(zipfile.ZipFile(fixed).read("docProps/app.xml").decode(), '<a:latin charset="0"/>')
+            self.assertEqual(run(fixed, "--check").returncode, 0)
+            self.assertNotEqual(run(deck).returncode, 0)  # refuses to overwrite the existing copy
+
+    def test_in_place(self):
+        with tempfile.TemporaryDirectory() as d:
+            deck = make_deck(d)
+            self.assertEqual(run(deck, "--in-place").returncode, 0)
+            self.assertEqual(run(deck, "--check").returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_SOIL_MOTION_DECK_TESTS_TEST_FIX_CJK_FONTS_PY_0467846555
 
 # soil-motion-deck/tests/test_helpers.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_helpers.js")"
@@ -967,7 +1174,7 @@ const assert = require("assert/strict");
 const childProcess = require("child_process");
 const originalSpawn = childProcess.spawnSync;
 childProcess.spawnSync = () => ({ status: 0, stdout: "PingFang TC\n" });
-const { createMotionDeck, contrastRatio, resolveFonts } = require("../templates/deck_helpers");
+const { createMotionDeck, contrastRatio, resolveFonts, stripFontHints } = require("../templates/deck_helpers");
 childProcess.spawnSync = originalSpawn;
 
 assert.deepEqual(resolveFonts({}, ["PingFang TC"]), { heading: "PingFang TC", body: "PingFang TC" });
@@ -983,7 +1190,10 @@ const slide = deck.addPage("角色", "測試標題");
 deck.addCard(slide, 1, 1, 4, 3, "卡片標題", "卡片文字");
 assert.equal(textCalls.find((call) => call.text === "測試標題").settings.color, "1F1F1F");
 assert.throws(() => createMotionDeck(pptx, { theme: { lightText: "FFFFFF", light: "FFFFFF" } }), /對比不足/);
-console.log("PASS theme semantic colors, contrast, verified CJK fallback and missing-font rejection");
+assert.equal(stripFontHints('<a:ea typeface="T" charset="-122"/><a:latin typeface="L" pitchFamily="34" charset="0"/><a:t>charset="0"</a:t>'),
+  '<a:ea typeface="T"/><a:latin typeface="L"/><a:t>charset="0"</a:t>');
+assert.equal(typeof deck.save, "function");
+console.log("PASS font-hint stripping; theme semantic colors, contrast, verified CJK fallback and missing-font rejection");
 AGENT_LAZYPACK_SOIL_MOTION_DECK_TESTS_TEST_HELPERS_JS_1066C9425A
 
 # soil-motion-deck/tests/test_html_and_clips.py

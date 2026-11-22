@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-23 更新：[[51-Code-Animation-Video-Skill-安裝]]（`code-animation-video` 0.4.6）`codex_images.py` 可用 `"_style"` 定畫風、`"refs"` 附定裝圖讓人物前後一致（參考圖限專案內）；`unify_frames.py` 重跑不再弄壞 worker 自己寫的字型規則；審查加上「配樂開／關 A/B 聽寫」與音效時間。[[59-SOIL-Motion-Deck-Skill-安裝]]（`soil-motion-deck` 0.1.2）存檔改用 helper 的 `save()`，並新增 `fix_cjk_fonts.py`，避免表格中文在 PowerPoint 編輯畫面變成方框；兩者都不覆寫既有檔案。
+
 2026-11-22 更新：[[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.17.0）新增 RunPod 備案：Colab 開不到 G4 時，用使用者自己儲值的 RunPod 只跑 H3。新增 `runpod`、`runpod-ack` 兩個子指令，會扣錢的 `start`、`batch` 有四道關卡：先確認授權地區、看過預估金額再加 `--yes`、`batch` 要寫明 `--stop-after` 或 `--keep-running`、上一次沒正常結束（或上游換掉了原本的機器）時要先到 RunPod 網頁確認沒有沒人管的機器。金鑰只用 `~/.codex/secrets/runpod_api_key`（權限 600，腳本不讀內容）。說明在 `colab-cloud.md`〈Colab 開不到 G4 時：RunPod〉。
 
 2026-11-17 第二次更新：[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.6.3）的 `kie_suno.py` 修好四個小問題：任務檔寫不進去時印出的救回內容改成純 ASCII，Windows 主控台遇到 emoji 歌名也不會中斷；歌名過長會自動截短，tag 最多 40 字元；下載檔名改成 `<歌名>+<tag>_v1.mp3`，不同歌名與 tag 不會再撞成同一個檔名（舊任務重跑 poll 會用新檔名再下載一份）；下載途中斷線改回報 `NET_FAIL`，重跑 poll 即可。

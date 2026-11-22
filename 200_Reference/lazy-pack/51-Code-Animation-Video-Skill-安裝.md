@@ -821,8 +821,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.4.5"
-  last-updated: "2026-11-01"
+  version: "0.4.6"
+  last-updated: "2026-11-23"
 ---
 
 # 程式動畫影片
@@ -1063,9 +1063,21 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_FRAME_OVERRIDE_ZH_TW_MD_3A6
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/gen_prompts.example.json")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/gen_prompts.example.json" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_GEN_PROMPTS_EXAMPLE_JSON_DE24D20ED7'
 {
-  "_comment": "One prompt per generated image (codex_images.py adds the no-logo/no-text guard rails and the theme colours). Example from the Tesla Roadster explainer.",
+  "_comment": "One prompt per generated image (codex_images.py adds the no-logo/no-text guard rails and the theme colours). A value is a prompt string, or {\"prompt\", \"refs\": [project paths], \"style\"}. \"_style\" sets the look of every image; without it the default is photoreal. The first two come from a car explainer; the last two show a drawn style where a character sheet is generated first and then attached as a reference.",
+  "_style": "Cinematic photo-illustration, photoreal, high contrast, sharp.",
   "hook-loop": "Cinematic wide 16:9 photo-illustration. A sleek low two-seat electric hypercar driving UPSIDE DOWN along the inside ceiling of a giant curved concrete loop track at night. Faint white air streaks pulled from under the car. Keep the right third of the frame mostly empty dark space for text overlay.",
-  "hover-jets": "Cinematic wide 16:9 photo-illustration. A sleek electric hypercar hovering about one metre above a dark wet runway at night, short bright white jets of compressed air blasting down from four nozzles under the body and kicking up mist. Keep the top half of the frame mostly empty dark sky for text overlay."
+  "hover-jets": "Cinematic wide 16:9 photo-illustration. A sleek electric hypercar hovering about one metre above a dark wet runway at night, short bright white jets of compressed air blasting down from four nozzles under the body and kicking up mist. Keep the top half of the frame mostly empty dark sky for text overlay.",
+  "keeper-sheet": {
+    "prompt": "Character sheet of one stocky middle-aged lighthouse keeper in a thick knitted sweater and a flat cap, short dark beard: front, side and back views on a plain background. Square 1:1.",
+    "style": "Ink-wash illustration on textured rice paper, soft grey washes, a single warm amber accent."
+  },
+  "keeper-lamp": {
+    "prompt": "The same keeper polishing the great lens at the top of the lighthouse at dusk. Wide 16:9, keep the right third quiet for text.",
+    "style": "Ink-wash illustration on textured rice paper, soft grey washes, a single warm amber accent.",
+    "refs": [
+      "assets/images/gen/keeper-sheet.png"
+    ]
+  }
 }
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_GEN_PROMPTS_EXAMPLE_JSON_DE24D20ED7
 
@@ -2006,9 +2018,9 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/explai
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57'
 # A 模式踩過的坑
 
-動工前讀一遍；審查時當檢查表用。第 1–32 條來自上游的第一支片（Tesla Roadster 原理解說，105 秒、9 格），編號照上游影片版的 `lessons.md`，之後比對上游更新時好對照；第 33 條起是本 skill 2026-10-18 實跑時遇到的。
+動工前讀一遍；審查時當檢查表用。第 1–32 條來自上游的第一支片（Tesla Roadster 原理解說，105 秒、9 格），編號照上游影片版的 `lessons.md`，之後比對上游更新時好對照；第 33 條起是本 skill 2026-10-18 實跑時遇到的；第 58–61 條整理自上游 2026-11-17 的兩支高中國文片。
 
-> 出處：第 1–32 條與第 45–50 條改編自 `mathruffian-dot/claude-motion-explainer-video` 的 `references/lessons.md`（MIT；第 45–50 條是上游 2026-10-18 新增的第 34–39 條），工具名稱改成本 skill 的流程。授權見 [third-party-licenses.md](third-party-licenses.md)。
+> 出處：第 1–32 條與第 45–50 條改編自 `mathruffian-dot/claude-motion-explainer-video` 的 `references/lessons.md`（MIT；第 45–50 條是上游 2026-10-18 新增的第 34–39 條；第 58–61 條改寫自上游 2026-11-17 新增的 L1–L4，D6–D8 併入 narration.md 與 review-loop.md），工具名稱改成本 skill 的流程。授權見 [third-party-licenses.md](third-party-licenses.md)。
 
 ## 會讓畫面整個壞掉的
 
@@ -2103,6 +2115,13 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 55. **顏色本身就是內容**（例如「天空為什麼是藍的」）：三色規則與照片一律雙色會抹掉重點。`theme.py` 只換色票裡的色碼，其他色碼原樣保留，所以光的顏色可以直接寫，但要列在 `_dispatch_context.md` 讓每格用同一組值；`#fff` 會被換成背景色，不要用。照片的顏色就是證據時用 `keep`，在 `DELIVERY.md` 寫理由。
 56. **派工說明和官方 `_role.md` 互相衝突**：主角 0.5 秒內出現、最後 1 秒靜止、只能讀 `frame.md`、共用 SVG 只能等比縮放、字幕帶 900／880／896 三個數字、規則配方要粒子消失。派工範本最後的〈Overrides〉逐條講定，preset 的衝突用 `frame-override.zh-TW.md` 覆寫。
 57. **官方退役了 faceless-explainer**：HyperFrames 上游 2026-10-21（`6882293`）移除了 A 模式靠的工作流 skill。舊版 `hf_official.py fetch` 會抓到沒有它的版本並蓋掉能用的快取；現在會先驗證，缺了就改用最後一個還有它的 commit。
+
+## 上游的國文片（上游 2026-11-17，2026-11-23 整理）
+
+58. **`unify_frames.py` 重跑弄壞 CSS（已修）**：舊版會把 worker 自己寫的多行 `@font-face {` 第一行當成我們的字型區塊刪掉，留下沒有開頭的 `}`。現在字型區塊有開頭與結尾標記，只換標記之間；舊檔沒有結尾標記時只換和產生格式完全相同的行。修完某一格之後可以放心重跑。
+59. **AI 插圖的畫風與臉每張都不一樣**：舊版 `codex_images.py` 每張都硬加「寫實」，也不能附參考圖。現在用 `"_style"` 定畫風、`"refs"` 附定裝圖（[media-layers.md](media-layers.md)〈生成的示意圖〉）。
+60. **文學作品的引文**：作者過世超過 50 年的原文可以引用（台灣著作權法的保護期；其他地區規定不同），但要逐字對照可靠的全文；現成中譯本多半仍有著作權，用自己的話轉述或從原文自譯，畫面標「本片自譯」。改編電影的劇照與海報不用。
+61. **需求裡的引句可能記錯**：派給 worker 的原句以查到的原文為準，不照需求單照抄（上游例：〈孔乙己〉是「回字有四樣寫法」，不是「茴字」）。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57
 
 # code-animation-video/references/explainer-workflow.md
@@ -2485,6 +2504,8 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 
 - 預設走 `image-generator`：Codex 用原生 image 工具，Claude 用它可用的圖像工具，AntiGravity 用它的原生圖像工具；把 PNG 存到 `assets/images/gen/<名稱>.png`。
 - 要用 CLI 一次產好幾張時，寫 `gen_prompts.json`（範本 `assets/explainer/gen_prompts.example.json`），跑 `python3 "$SKILL/codex_images.py" --project "$P"`：它用本機已登入的 Codex CLI（`codex exec`，內建 image_gen，不需要 API key），每個 prompt 自動加上「不要品牌、logo、文字」與 `theme.json` 的背景色、強調色。先 `--dry-run` 看任務內容。在 Codex 以外的 Agent 這樣做會用到 Codex 額度，先告訴使用者。已經存在的圖會跳過。
+- **畫風**：`gen_prompts.json` 的 `"_style"` 決定全片畫風（水墨、木刻、浮世繪……）；沒寫就是預設的寫實照片風，只有真的要照片感時才省略。個別一張要不同畫風，在那張寫 `"style"`。
+- **同一個人物要長得一樣**：先產一張定裝圖（全身正面、側面、背面），之後每張改用物件寫法、在 `refs` 列出定裝圖的專案路徑（範例見 `gen_prompts.example.json` 的 `keeper-lamp`）。有參考圖的那幾張，會等其他圖產完再一張一張生成，所以參考圖可以是同一次產出的定裝圖；人物後來要變樣（換衣服、變老），另做一張定裝圖。參考圖必須在專案資料夾內，會連同 prompt 一起送到 Codex，私人照片要先取得同意。
 - 構圖要留空白給文字（例如右邊三分之一或上半部留暗），寫在 prompt 裡。
 - 拿到圖之後**一定要親眼看**：冒出文字、logo、畸形就刪掉那張重跑。
 
@@ -2819,6 +2840,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 
 - 數字寫成國字（「零點八一秒」「一千七百公斤」），兩種引擎都比較不會唸錯；畫面上的數字照常寫阿拉伯數字。
 - 英文專有名詞、破音字一定要聽一次。
+- 破音字在開工前就知道會唸錯時（例如某個聲音把「凸」唸成一聲），配音輸入改用同音同調的字，字幕和畫面保留原字；整個詞容易被聽成別的詞時，改寫句子避開它。用音高判斷聲調時，單字的時間窗可能切到前一個字，比較整段音高曲線或幾個候選的唸法比較可靠。
 - 先產前一兩句（`--only 1 2`）。協作模式請使用者試聽，口音和情緒由人耳決定，不拿 ASR 或相似度分數代替；不滿意就換聲音或改語速（`--rate=-5%`、`--pitch=-2Hz`），刪掉舊 WAV 重產。自主模式不等試聽，但交付說明寫「旁白未經人耳試聽」。
 
 ## 響度
@@ -3277,6 +3299,8 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>]
 - 響度：A 模式由 `check_render.py --loudness` 量（目標 −14 LUFS、true peak ≤ −1 dBFS）；B 模式是使用者自己的歌，不改它的響度。
 - 聲畫同步：B 模式看每段副歌第一句的字幕是否對拍；A 模式看揭示是否落在唸到那個詞的時候。AAC 會讓聲音固定晚約 20 毫秒，從頭到尾不變，不用修。
 - 中文旁白的口音和情緒請使用者用耳朵聽，不拿分數代替。
+- 成片聽寫把某個詞聽錯、但單獨聽旁白時是對的：先做「配樂開／關」各聽寫一次的 A/B，再請人用耳朵聽；常常是聽寫模型在有配樂時誤判，不是真的唸錯，不要直接重錄。
+- 音效要在下一個字開口前至少 0.3 秒響起；和旁白重疊的音效再壓低約 6 dB。
 
 ## 回報
 
@@ -4303,18 +4327,29 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/codex_images.py" <<'AGE
 
 gen_prompts.json (project root):
 {
-  "hook-loop":  "Cinematic wide 16:9 photo-illustration. A sleek unbranded electric hypercar driving upside down ...",
-  "hover-jets": "..."
+  "_style": "Ink-wash illustration on rice paper, soft grey washes, one warm accent.",   (optional)
+  "hook-loop":   "Cinematic wide 16:9 view of ...",
+  "guide-sheet": "Full-body character sheet of the narrator figure: front, side and back ...",
+  "guide-lab":   {"prompt": "The same figure at a lab bench ...",
+                  "refs": ["assets/images/gen/guide-sheet.png"]}
 }
-Every prompt gets the film's guard rails appended: no logos/badges/text/real brands, the theme's
-background and accent colours from theme.json, and room for text overlay. Images land in
-<project>/assets/images/gen/<name>.png. Label them 「AI 生成示意圖」 on screen.
+- A value is either a prompt string or an object with "prompt", optional "refs" (image files inside the
+  project, attached to that image's Codex run so a recurring figure keeps its face, clothes and drawing
+  style) and optional "style" (replaces "_style" for that one image).
+- "_style" is the look of the whole film. When it is missing the old default applies:
+  "Photoreal, high contrast, sharp." — omit it only when a photographic look is really wanted.
+- Every prompt also gets the guard rails (no logos/badges/text/real brands) and the theme's background
+  and accent colours from theme.json. Images land in <project>/assets/images/gen/<name>.png.
+  Label them 「AI 生成示意圖」 on screen.
+- Images without refs share one Codex run. Each image with refs gets its own run afterwards, in file
+  order, so a ref may be a sheet generated earlier in the same call.
 
   python3 codex_images.py --project <dir> [--only hook-loop] [--dry-run]
 
 Requires the Codex CLI (`codex`) signed in; the built-in image_gen tool needs no OPENAI_API_KEY.
+Reference images are sent to Codex together with the prompt: only attach images the user may upload.
 Runs `codex exec -` with the task on stdin: an open, empty stdin would make it wait forever, and a long
-argument is mangled by codex.cmd on Windows.
+argument is mangled by codex.cmd on Windows. Refs are passed with `codex exec -i <file>`.
 
 Adapted from mathruffian-dot/claude-motion-explainer-images (MIT); see references/third-party-licenses.md.
 """
@@ -4327,7 +4362,54 @@ from pathlib import Path
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 GUARD = ("Completely unbranded: no logos, no badges, no emblems, no text or lettering anywhere, "
-         "not any real brand's design. Photoreal, high contrast, sharp.")
+         "not any real brand's design.")
+DEFAULT_STYLE = "Photoreal, high contrast, sharp."
+REF_NOTE = ("Use the attached reference image(s) for this picture: keep the same character identity "
+            "(face, hair, build), the same clothes and props, and the same drawing style and palette. "
+            "Do not reuse their composition or pose unless the prompt asks for it.")
+
+
+def task_text(items):
+    lines = [f"{i + 1}) {name}.png — {text}" for i, (name, text) in enumerate(items)]
+    return ("Use your imagegen skill (built-in image_gen tool, NOT the CLI fallback). "
+            f"Generate exactly {len(items)} image(s), one image_gen call each, then copy each final PNG into the "
+            "current working directory with these exact file names. Do not edit any other file.\n\n"
+            + "\n\n".join(lines) + "\n\nFinally print the saved file paths and the exact prompts you used.")
+
+
+def run_codex(task, out_dir, refs, effort, log_name):
+    codex = shutil.which("codex")  # on Windows this resolves codex.cmd, which a bare "codex" would not
+    if not codex:
+        sys.exit("codex CLI not found — install it, or generate the images another way into assets/images/gen/")
+    cmd = [codex, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-c", f"model_reasoning_effort={effort}"]
+    for r in refs:
+        cmd += ["-i", str(r)]
+    with open(out_dir / log_name, "w", encoding="utf-8") as log:
+        # the task goes in on stdin ("-"): a multi-line argument is mangled by codex.cmd on Windows,
+        # and an open stdin with no input would make codex wait forever
+        subprocess.run(cmd + ["-"], cwd=out_dir, input=task.encode("utf-8"), stdout=log, stderr=subprocess.STDOUT)
+
+
+def load_specs(project, only):
+    raw = json.loads((project / "gen_prompts.json").read_text(encoding="utf-8"))
+    style_all = raw.get("_style") or DEFAULT_STYLE
+    specs = {}
+    for name, value in raw.items():
+        if name.startswith("_") or (only and name not in only):
+            continue
+        spec = {"prompt": value} if isinstance(value, str) else dict(value)
+        if not spec.get("prompt"):
+            sys.exit(f"{name}: needs a prompt")
+        refs = []
+        for r in spec.get("refs", []):
+            path = (project / r).resolve()
+            if project not in path.parents:
+                sys.exit(f"{name}: reference must be a file inside the project: {r}")
+            refs.append(path)
+        spec["refs"] = refs
+        spec["style"] = spec.get("style") or style_all
+        specs[name] = spec
+    return specs
 
 
 def main():
@@ -4338,41 +4420,49 @@ def main():
     ap.add_argument("--effort", default="medium", help="Codex reasoning effort for the run")
     a = ap.parse_args()
     project = Path(a.project).resolve()
-    prompts = json.loads((project / "gen_prompts.json").read_text(encoding="utf-8"))
-    prompts = {k: v for k, v in prompts.items() if not k.startswith("_") and (not a.only or k in a.only)}
+    specs = load_specs(project, a.only)
     theme_path = project / "theme.json"
     th = json.loads(theme_path.read_text(encoding="utf-8")) if theme_path.exists() else {}
     palette = (f" Lighting and palette: rim light in {th['accent']} against a deep background close to {th['bg']}."
                if th.get("accent") and th.get("bg") else "")
     out_dir = project / "assets" / "images" / "gen"
     out_dir.mkdir(parents=True, exist_ok=True)
-    todo = {k: v for k, v in prompts.items() if not (out_dir / f"{k}.png").exists()}
+    todo = {k: v for k, v in specs.items() if not (out_dir / f"{k}.png").exists()}
     if not todo:
         print("all images already exist; delete one to regenerate it")
         return
-    lines = [f"{i + 1}) {k}.png — {v.strip()} {GUARD}{palette}" for i, (k, v) in enumerate(todo.items())]
-    task = ("Use your imagegen skill (built-in image_gen tool, NOT the CLI fallback). "
-            f"Generate exactly {len(todo)} image(s), one image_gen call each, then copy each final PNG into the "
-            "current working directory with these exact file names. Do not edit any other file.\n\n"
-            + "\n\n".join(lines) + "\n\nFinally print the saved file paths and the exact prompts you used.")
-    (out_dir / "codex_prompt.txt").write_text(task, encoding="utf-8")
+
+    def full_prompt(spec):
+        return (f"{spec['prompt'].strip()} {spec['style']} {GUARD}{palette}"
+                + (f" {REF_NOTE}" if spec["refs"] else ""))
+
+    plain = [(k, full_prompt(v)) for k, v in todo.items() if not v["refs"]]
+    with_refs = [(k, v) for k, v in todo.items() if v["refs"]]
+    log = []
+    if plain:
+        task = task_text(plain)
+        log.append(task)
+        if not a.dry_run:
+            run_codex(task, out_dir, [], a.effort, "codex_run.log")
+    for name, spec in with_refs:
+        task = task_text([(name, full_prompt(spec))])
+        log.append(f"[refs: {', '.join(r.relative_to(project).as_posix() for r in spec['refs'])}]\n{task}")
+        if a.dry_run:
+            continue
+        missing_refs = [r for r in spec["refs"] if not r.exists()]
+        if missing_refs:
+            print(f"skip    {name}: reference not found: {', '.join(map(str, missing_refs))}")
+            continue
+        run_codex(task, out_dir, spec["refs"], a.effort, f"codex_run_{name}.log")
+    (out_dir / "codex_prompt.txt").write_text("\n\n---\n\n".join(log), encoding="utf-8")
     if a.dry_run:
-        print(task)
+        print("\n\n---\n\n".join(log))
         return
-    codex = shutil.which("codex")  # on Windows this resolves codex.cmd, which a bare "codex" would not
-    if not codex:
-        sys.exit("codex CLI not found — install it, or generate the images another way into assets/images/gen/")
-    with open(out_dir / "codex_run.log", "w", encoding="utf-8") as log:
-        # the task goes in on stdin ("-"): a multi-line argument is mangled by codex.cmd on Windows,
-        # and an open stdin with no input would make codex wait forever
-        subprocess.run([codex, "exec", "--skip-git-repo-check", "-s", "workspace-write",
-                        "-c", f"model_reasoning_effort={a.effort}", "-"],
-                       cwd=out_dir, input=task.encode("utf-8"), stdout=log, stderr=subprocess.STDOUT)
     missing = [k for k in todo if not (out_dir / f"{k}.png").exists()]
     for k in todo:
         print(("missing " if k in missing else "saved   ") + str(out_dir / f"{k}.png"))
     if missing:
-        sys.exit("some images were not produced — see assets/images/gen/codex_run.log")
+        sys.exit("some images were not produced — see the codex_run*.log files in assets/images/gen/")
 
 
 if __name__ == "__main__":
@@ -8001,6 +8091,11 @@ import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 MARK = "/* local Latin faces (unify_frames.py) */"
+END = "/* end local Latin faces */"
+# Matches one line exactly as faces() writes it. Only used for frames written before END existed, so a
+# re-run swaps out our own lines and never touches a worker's own multi-line @font-face rule.
+GEN_LINE = (r'[ \t]*@font-face \{ font-family: "[^"\n]+"; src: url\("assets/fonts/[^"\n]+\.woff2"\) '
+            r'format\("woff2"\); font-weight: \d+; font-style: (?:normal|italic); \}[ \t]*')
 WEIGHTS = {"Thin": 100, "ExtraLight": 200, "Light": 300, "Regular": 400, "Italic": 400, "Medium": 500,
            "SemiBold": 600, "Bold": 700, "ExtraBold": 800, "Black": 900}
 FAMILY_NAMES = {"HankenGrotesk": "Hanken Grotesk", "DMMono": "DM Mono", "JetBrainsMono": "JetBrains Mono",
@@ -8028,7 +8123,7 @@ def main():
     cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.exists() else {}
     stacks = cfg.get("font_stacks", {"NotoSerifTC": "Newsreader", "NotoSansTC": "Hanken Grotesk"})
     hair = cfg.get("hairlines")
-    block = MARK + "".join("\n    " + x for x in faces(project / "assets" / "fonts")) + "\n"
+    block = MARK + "".join("\n    " + x for x in faces(project / "assets" / "fonts")) + "\n    " + END + "\n"
     latin = "|".join(re.escape(v) for v in stacks.values())
 
     def fix_stack(m):
@@ -8043,8 +8138,10 @@ def main():
     for f in sorted((project / "compositions" / "frames").glob("*.html")):
         t0 = f.read_text(encoding="utf-8")
         t = re.sub(r"[ \t]*@import url\(\"https://fonts\.googleapis\.com[^\n]*\n", "", t0)
-        if MARK in t:
-            t = re.sub(re.escape(MARK) + r"(?:\n\s*@font-face[^\n]*)*\n", block, t)
+        if MARK in t and END in t:
+            t = re.sub(re.escape(MARK) + r".*?" + re.escape(END) + r"[ \t]*\n", lambda m: block, t, count=1, flags=re.S)
+        elif MARK in t:
+            t = re.sub(re.escape(MARK) + r"(?:\n" + GEN_LINE + r")*\n", lambda m: block, t, count=1)
         else:
             i = re.search(r"<style[^>]*>", t).end()
             t = t[:i] + "\n    " + block + t[i:]
