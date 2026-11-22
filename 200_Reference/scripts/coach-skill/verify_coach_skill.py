@@ -24,10 +24,12 @@ REQUIRED_FILES = {
     "future-coach": ("SKILL.md",),
     "voice-coach": (
         "SKILL.md",
-        "references/course-catalog.json",
-        "references/course-map.md",
-        "references/issue-routing.json",
-        "scripts/recommend_lessons.py",
+        "references/routes.md",
+        "references/concepts.md",
+        "references/practice-texts.md",
+        "references/audio-index.md",
+        "references/sources.md",
+        "scripts/maintain.py",
     ),
     "waki-brain": (
         "SKILL.md",
@@ -94,7 +96,9 @@ def frontmatter_name(path: Path) -> str | None:
     return match.group(1).strip() if match else None
 
 
-def run_command(command: list[str], cwd: Path) -> tuple[bool, str]:
+def run_command(
+    command: list[str], cwd: Path, summary_pattern: str | None = None
+) -> tuple[bool, str]:
     completed = subprocess.run(
         command,
         cwd=cwd,
@@ -106,7 +110,12 @@ def run_command(command: list[str], cwd: Path) -> tuple[bool, str]:
     output = "\n".join(
         part.strip() for part in (completed.stdout, completed.stderr) if part.strip()
     )
-    summary = output.splitlines()[-1] if output else "no output"
+    lines = output.splitlines()
+    summary = lines[-1] if lines else "no output"
+    if summary_pattern and completed.returncode == 0:
+        summary = next(
+            (line for line in lines if re.match(summary_pattern, line)), summary
+        )
     return completed.returncode == 0, summary
 
 
@@ -131,15 +140,6 @@ def verify_sources(sync_root: Path, result: Verification) -> None:
             f"{skill} frontmatter",
             frontmatter_name(skill_root / "SKILL.md") == skill,
         )
-
-    voice_notes = list(
-        (skills_root / "voice-coach" / "references" / "course-notes").rglob("*.md")
-    )
-    result.add(
-        "voice-coach course notes",
-        len(voice_notes) >= 65,
-        f"count={len(voice_notes)} expected>=65",
-    )
 
     waki_root = skills_root / "waki-brain" / "references" / "project-packs"
     waki_packs = [path for path in waki_root.iterdir() if path.is_dir()] if waki_root.is_dir() else []
@@ -173,31 +173,35 @@ def verify_runtime(sync_root: Path, result: Verification) -> None:
     skills_root = sync_root / "skills"
     commands = (
         (
-            "voice-coach smoke",
-            [sys.executable, "scripts/recommend_lessons.py", "報告太快沒有重點", "--limit", "2"],
+            "voice-coach structure check",
+            [sys.executable, "scripts/maintain.py", "check"],
             skills_root / "voice-coach",
+            r"^卡 \d+ 張",
         ),
         (
             "waki-brain status",
             [sys.executable, "scripts/waki_brain.py", "status"],
             skills_root / "waki-brain",
+            None,
         ),
         (
             "productivity-coach validator",
             [sys.executable, "scripts/validate_productivity_coach.py"],
             skills_root / "productivity-coach",
+            None,
         ),
         (
             "productivity-coach source freshness",
             [sys.executable, "scripts/build_notebooklm_sources.py", "--check"],
             skills_root / "productivity-coach",
+            None,
         ),
     )
-    for label, command, cwd in commands:
+    for label, command, cwd, summary_pattern in commands:
         if not cwd.is_dir():
             result.add(label, False, "package missing")
             continue
-        passed, detail = run_command(command, cwd)
+        passed, detail = run_command(command, cwd, summary_pattern)
         result.add(label, passed, detail)
 
 

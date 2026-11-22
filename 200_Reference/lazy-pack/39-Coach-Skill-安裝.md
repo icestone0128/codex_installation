@@ -11,7 +11,7 @@
 | 顯示名稱 | 實際 Skill ID | 主要用途 |
 | --- | --- | --- |
 | Life Coach | `future-coach` | 十年後的自己、人生與職場陪伴、情緒承接及小行動 |
-| Voice Coach | `voice-coach` | 私人聲音課程診斷、單元推薦與 5～15 分鐘練習 |
+| Voice Coach | `voice-coach` | 私人聲音課程：依問題路由與觀念卡給建議、建議回聽哪一週的課，附複習音檔連結的短時間練習 |
 | Waki Brain | `waki-brain` | 十三個私人專案包的內容、決策、策略、故事、簡報與查證路由 |
 | Productivity Coach | `productivity-coach` | 精力、知識、成果卡點診斷；NotebookLM 為選配 |
 
@@ -20,7 +20,7 @@
 ## 為什麼不把四套內容直接內嵌
 
 - `future-coach` 需要個人助手的私人記憶層。
-- `voice-coach` 含私人課程筆記、逐字稿與本機音檔路由。
+- `voice-coach` 含私人課程觀念卡、出處對照、練習文本與本機複習音檔索引。
 - `waki-brain` 含擁有者已購買並授權本人使用的十三個專案包。
 - `productivity-coach` 含私人 v3.1／V4 課程規則與單元卡。
 
@@ -88,7 +88,7 @@ bash "{{SETUP_REPO}}/200_Reference/scripts/coach-skill/install_coach_skill.sh" \
 
 - 四個 Skill 的 `SKILL.md` 與 frontmatter 名稱。
 - Future Coach 所需的個人助手記憶層。
-- Voice Coach 的課程索引、路由、查找工具及至少 65 份課程筆記／總索引。
+- Voice Coach 的問題路由、觀念卡、練習文本、出處表、複習音檔索引與維護工具，並執行 Skill 自帶的 `scripts/maintain.py check` 結構自檢（卡數與路由數、跨檔引用、音檔索引是否一致）。
 - Waki Brain 的 catalog、路由器、更新工具及恰好 13 個專案包資料夾。
 - Productivity Coach 的 v3.1 引擎、28 張單元卡、NotebookLM 選配流程、validator 與合併來源 freshness。
 - `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach` 是否能從三個 Agent 的原生 skills 入口讀取。
@@ -111,7 +111,7 @@ bash "{{SETUP_REPO}}/200_Reference/scripts/coach-skill/install_coach_skill.sh" \
 - Coach Skill 只整理安裝與驗證，不合併四個 Skill 的觸發邏輯。
 - Life Coach 的實際 Skill ID 是 `future-coach`。
 - Productivity Coach 即使未連 NotebookLM 仍可完整運作；NotebookLM 不列為安裝必要條件。
-- Voice Coach 的私人音檔連結若因新電腦掛載路徑不同而失效，只影響直接開啟音檔，不影響 Skill 內建課程文字教練；應在私人 `local-paths.md` 修正，不寫入公開 LazyPack。
+- Voice Coach 的複習音檔連結指向擁有者的私人課程專案資料夾；新電腦的雲端掛載路徑不同或專案尚未同步時，只影響直接開啟音檔與逐字稿，不影響 Skill 的文字建議；應在私人 `local-paths.md` 修正專案位置，不寫入公開 LazyPack。
 - Waki Brain 官網、NotebookLM 與其他需要登入的服務，各電腦都必須使用自己的本機認證；不得同步 cookie、OAuth、token 或 session。
 - 安裝器不移動、複製或刪除私人 Skill；它只驗證來源並讓 Item 16 管理三個 Agent 的入口。
 - `--agents` 只接受 `codex`、`claude`、`antigravity` 白名單；路徑與參數皆以陣列／獨立引數傳遞，不拼接成 shell 指令。
@@ -127,7 +127,7 @@ python3 "{{SETUP_REPO}}/200_Reference/scripts/coach-skill/verify_coach_skill.py"
 預期結果：
 
 - 四個 package 與必要來源全部 `PASS`。
-- Voice Coach 課程筆記數不少於 65。
+- Voice Coach 結構自檢 `PASS`，括號內列出卡數、路由數、練習文本數與音檔數。
 - Waki Brain 專案包數為 13。
 - Productivity Coach 編號單元卡數為 28，validator 與來源 freshness 通過。
 - Codex、Claude、AntiGravity 三個 skills 入口與四個 Skill 可讀性全部 `PASS`。
