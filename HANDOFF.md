@@ -26,7 +26,7 @@
 - 聲音路由後續：ElevenLabs `api-default` 要不要拿掉（Default 聲音 12-31 停用，Agent 建議拿掉，等 Arry 決定）、Kie key 實測、GPU runner 實測（含繁轉簡確認）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - Colab：請 Arry 到 one.google.com〈福利〉確認有沒有 Colab；之後才做 Colab 測試短片與審核橋接假資料測試：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 10-31 上游提案三項（Colab 單首唱詞歌、Colab 一般短片叫 Ming、多帳號同跑）仍要等上游支援或花 Colab 單元（11-17 重查），以及其他選做：`100_Todo/backlog.md`〈上游比對提案（10-31）〉〈其他選做〉。
-- RunPod 備案（11-22 Arry 核准）：子指令與文件已做好但驗收第二輪仍有 1 個高級問題（中斷時舊機器可能沒人管），skill 已還原成 0.16.2；下一輪照 `100_Todo/drafts/runpod-gate/README.md` 的待修清單接著做，修完再派全新 Agent 驗收。
+- RunPod 備案 11-22 上線（`local-ai-short-film` 0.17.0，驗收六輪後通過）；沒有實際租過機器，第一次真的用時要使用者自己註冊、儲值、建金鑰。`100_Todo/drafts/runpod-gate/` 已無用，等 Arry 確認後移到垃圾桶。
 - 11-09 上游提案的 Colab 實跑驗證（等免費單元；剩下的已知限制 Arry 決定不再修）：`100_Todo/backlog.md`〈上游比對提案（11-09）〉。
 - 11-12 清理刻意保留、要逐案判斷的三類中繼資料（Readmoo `archive_validation` 約 623 MiB、Readmoo `runs`、工作筆記 runtime）：`100_Todo/archive/cleanup/20261112-全專案清理/清理清單.md`〈暫時保留〉。
 - 外部教材整合後續（選做）：其他長流程 skill 的第 0 步、沒實測的項目：`100_Todo/backlog.md`〈外部教材整合後續（11-17）〉。

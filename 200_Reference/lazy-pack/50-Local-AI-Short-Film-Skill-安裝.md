@@ -903,8 +903,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.16.2"
-  last-updated: "2026-11-16"
+  version: "0.17.0"
+  last-updated: "2026-11-22"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -968,7 +968,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 3. 第一次要開機前，把 [references/colab-cloud.md](references/colab-cloud.md)〈授權地區〉講給使用者聽；使用者同意才執行 `colab-ack --accept-h3-region-risk`。
 4. 之後每個會開機或讓機器繼續開著的動作（`start`、`batch`、`smoke`、`film`、`keepalive`、`hybrid`），腳本先印出預估花費並停下；把花費告訴使用者、取得同意，同一行加 `--yes` 再跑。`check`、`status`、`stop`，以及只等雲端跑完再下載的 `pull`、`batch-pull`、只刪檔的 `forget` 不另外問花費（`stop` 遇到還沒拿回 `out/` 的片或還沒拿回的 batch 會先擋）。`start`、`full-setup`、`smoke`、`batch`、`film` 開跑前會先查一次雲端：上一次被中斷的安裝或 smoke 還在跑就等它跑完，安裝有步驟失敗就停下，細節見 `references/colab-cloud.md`〈三種跑法〉。子指令前面只能放完整的 `--name 名稱`（或 `--name=名稱`）：上游接受 `--na` 這類縮寫，縮寫會讓腳本看錯子指令、繞過花費關卡，所以其他寫法一律停下。`--name` 只能寫一次；會開機或讓機器開著的指令，名稱只能用文字、數字與 `_` `-` `.`，而且不能用 `-` 或 `.` 開頭（`hybrid` 看 `COLAB_NAME`），腳本印出的下一步指令才能照貼。用完一律 `colab stop`（`hybrid` 照它列出的機器關，開跑前就開著、上游沒用的同名機器不要關）。
 
-三種跑法（只把 H3 送雲端、全雲端、本機＋雲端一起跑）、花費、閒置收回與限制，全部在 [references/colab-cloud.md](references/colab-cloud.md)。
+三種跑法（只把 H3 送雲端、全雲端、本機＋雲端一起跑）、花費、閒置收回與限制，全部在 [references/colab-cloud.md](references/colab-cloud.md)。Colab 開不到 G4 時，可以改用使用者自己儲值的 RunPod 只跑 H3（`runpod` 子指令，花真錢、按小時計費），準備與關卡見同檔〈Colab 開不到 G4 時：RunPod〉。
 
 ## 做片
 
@@ -998,6 +998,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 參考音來源沒有本人同意。
 - 換角色／換頭：新角色或原片沒有使用權利，或使用者還沒同意下載約 390MB 的 LoRA。
 - 用 Gemini Omni 修壞鏡：使用者還沒同意這次的費用與上傳。
+- RunPod：上一次 `start`／`batch` 沒有正常結束，或上游換掉了原本記著的機器（先 `runpod status`、`runpod stop`，使用者到 RunPod 網頁 Pods 頁確認後才 `runpod-ack --clear-unfinished`）；金鑰不在 `~/.codex/secrets/runpod_api_key`（或群組、其他人有讀寫權限，請設成 600）；使用者還沒親口接受 RunPod 的授權地區風險（沒有 `runpod-ack` 紀錄）；這次的金額還沒取得同意（沒有 `--yes`）；`batch` 沒寫明 `--stop-after` 或 `--keep-running`。註冊、儲值與建金鑰一律由使用者自己做。
 - 用 `vc_swap.py` 換字：使用者還沒同意第一次自動下載的 MMS_FA 與 `large-v3`，或片子要營利。
 
 ## 驗收
@@ -1011,10 +1012,10 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都呼叫同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動挑 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡）；台詞走 `voice-reply` 時都呼叫同一支 `film_voice_reply.py`。做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
-- Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`、`~/.config/colab-cli`，以及 uv 安裝 Colab CLI 會用到的 `~/.local/share/uv`、`~/.local/bin`、`~/.cache/uv`（Windows 是 `%APPDATA%\uv`、`%LOCALAPPDATA%\uv`、`%USERPROFILE%\.local\bin`），並連到 github.com、api.groq.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）；長時間的 GPU 或 Colab 工作用背景執行，自己確認進度。
-- Claude adapter：用 Bash 執行；`colab start`、`smoke`、`batch`、`film`、`pull`、`batch-pull` 會跑十分鐘以上，用背景執行並等完成通知。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`，子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
-- AntiGravity adapter：用終端機工具執行；同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。
+- 共用步驟：三個 Agent 都呼叫同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動挑 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡），RunPod 一律經 `runpod` 子指令（授權地區、金額、刪機選擇與上次沒正常結束四道關卡；長指令用背景執行）；台詞走 `voice-reply` 時都呼叫同一支 `film_voice_reply.py`。做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
+- Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`、`~/.config/colab-cli`，以及 uv 安裝 Colab CLI 會用到的 `~/.local/share/uv`、`~/.local/bin`、`~/.cache/uv`（Windows 是 `%APPDATA%\uv`、`%LOCALAPPDATA%\uv`、`%USERPROFILE%\.local\bin`），並連到 github.com、api.groq.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）；用 RunPod 時另要能讀 `~/.codex/secrets/runpod_api_key`、寫 `~/.ssh` 與家目錄的 `.shanshiba_runpod.json`、`.shanshiba_runpod_guard.json`，連到 `rest.runpod.io`、`api.runpod.io` 與租到的機器（ssh）；長時間的 GPU、Colab 或 RunPod 工作用背景執行，自己確認進度。
+- Claude adapter：用 Bash 執行；`colab start`、`smoke`、`batch`、`film`、`pull`、`batch-pull` 會跑十分鐘以上，`runpod start`、`batch` 也要好幾分鐘，都用背景執行並等完成通知（RunPod 被逾時砍掉時機器照樣開著扣錢，先 `runpod status`、`runpod stop`）。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`，子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
+- AntiGravity adapter：用終端機工具執行；同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。`runpod start`、`batch` 用背景或長時間執行模式，需要能讀 `~/.codex/secrets/runpod_api_key`、寫 `~/.ssh` 與家目錄的 `.shanshiba_runpod.json`、`.shanshiba_runpod_guard.json`，連到 runpod.io 與租到的機器。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來。Colab 登入一律由使用者本人在終端機做。
 - 驗證：`status` 與 `RESULT` 行，見〈驗收〉。
 
@@ -1044,7 +1045,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 - MiniMax H3 的授權不涵蓋美國、歐盟、英國、南韓，複製、執行、散布或展示 H3 與它的產出都算在內。
 - 上游開了 30 次 G4，機器全部落在美國（俄亥俄、拉斯維加斯）或荷蘭，一次都沒分到亞洲。L4、A100 偶爾在新加坡，但跑 H3 慢好幾倍、也更貴。
 - 授權沒有說「使用地」看人在哪還是機器在哪。權重實際被複製、執行的地方是美國或歐盟的機器，照字面讀，比較可能落在授權外。上游也說這不是法律意見，要使用者自己評估、自己承擔；想確認可以照授權第 II 條寫信問 MiniMax。
-- 替代做法：租台灣或日本機房的雲端 GPU，照副本裡 `cloud/vm/` 的安裝腳本自己架（上游沒在那種環境測過）。
+- 替代做法：租台灣或日本機房的雲端 GPU，照副本裡 `cloud/vm/` 的安裝腳本自己架（上游沒在那種環境測過）。RunPod 有現成工具，但機房同樣不保證在亞洲，見〈Colab 開不到 G4 時：RunPod〉。
 - 所以 Agent 的做法固定是：把上面這幾點講給使用者聽，使用者明確說要用，才執行 `colab-ack --accept-h3-region-risk`。沒有這筆紀錄，`colab` 子指令不會開機。使用者改變主意時用 `colab-ack --revoke`。
 - 上游 2026-11-04 起改成機房在美國／歐盟也照常開機、只顯示警語，副本的 `AGENT_SETUP.md` 也要 Agent 不要因此停下。本 skill 不跟：這是使用者要自己承擔的授權風險，上面這道確認維持不變，讀副本文件時以本節為準。
 
@@ -1149,9 +1150,56 @@ python3 <副本>/cloud/colab_plan.py <…同上…> --local busy                
 | 登入成功但 `colab check` 顯示 0 單元 | 依序確認：登入的是不是訂閱 Google AI 方案的那個帳號；是不是家庭方案的管理員（成員不發）；方案是不是還在免費試用（試用期間不發）；Google One〈福利〉頁有沒有列出 Colab，沒有就是權益還沒推送到這個帳號（Google 2026-09-22 宣布後說會在幾週內陸續開放給支援國家，台灣在支援清單內）。推送後依方案的每月扣款日發放。急用可在 Colab 買隨用隨付單元。單元變多之前不開機 |
 | 中途要停本機＋雲端 | 停掉本機程式後，Colab 上那批還在算，要另外關機：照腳本中斷時列出的指令關這次開的機器（兩台各關一次，設了 `COLAB_NAME` 要帶 `--name`）；開跑前就開著、上游沒用的同名機器不要關 |
 
+## Colab 開不到 G4 時：RunPod（上游 2026-11-13 起）
+
+上游 11-10～12 開 Colab G4 一直回 503，於是加了 `cloud/runpod_h3.py`：在自己電腦下指令，用 RunPod 的 API 租一台 RTX 5090 或 RTX PRO 6000，裝好 ComfyUI＋H3（和 Colab 同一支 `cloud/vm/setup_h3.py`），批次拍完把成品下載回各 spec 旁邊，再刪機。只負責 H3，跟上面的「只把 H3 送雲端」同一種跑法；首幀、配音與剪接照舊在本機或 Colab 做。工具只用標準函式庫和系統內建的 ssh，Mac 也能下指令。
+
+**和 Colab 最大的差別是花真錢**：RunPod 沒有每月免費單元，從使用者自己的儲值按小時扣，**從開機到刪機一直計費**；刪機後模型也跟著消失，下次開機要重下約 55 GB。
+
+**使用者自己做的準備（Agent 不代做）**
+
+1. 到 RunPod 註冊、儲值（付款由使用者在 RunPod 網頁上自己完成）。
+2. 在 RunPod 設定頁建一把 API 金鑰：REST 的 Pods 給 Read／Write，GraphQL 給 Read 就好，Serverless 不用勾。
+3. 金鑰存成 `~/.codex/secrets/runpod_api_key`、權限 600（`chmod 600`）。不要貼進聊天、repo、`.env` 或 Obsidian；腳本只把這個檔案的路徑交給上游，自己不讀內容；環境變數裡的 `RUNPOD_API_KEY`、`RUNPOD_KEY_FILE` 一律不傳給上游，所以只會用到這一把。這個檔要是真正的檔案（不能是捷徑）、擁有者是自己，否則腳本停下。
+4. 授權地區：RunPod 的機器可能落在任何國家。上游 11-13 查到亞洲機房的 5090／PRO 6000 都沒有空機，實際分到冰島與羅馬尼亞（羅馬尼亞在歐盟）。上游工具開機後會印出機房國家，落在授權排除地區時只顯示警語、照樣繼續。所以跟 Colab 一樣，先把〈授權地區〉那幾點講給使用者聽，使用者明確說要用，才執行 `runpod-ack --accept-h3-region-risk`（`colab-ack` 不算數，要另外確認；`--revoke` 撤銷）。
+
+**指令**（都經 `local_film_setup.py runpod`；四個版本的副本都有同一支 `cloud/runpod_h3.py`，但要是 11-13 之後的版本，舊副本先 `install` 更新）：
+
+| 指令 | 會不會扣錢 | 說明 |
+| :-- | :-- | :-- |
+| `runpod check` | 不扣 | 金鑰權限、餘額、兩種顯卡的庫存與單價 |
+| `runpod start [--gpu 5090\|pro6000] --yes` | 扣 | 只開機與安裝，約 4 分鐘 |
+| `runpod batch <各鏡 spec.json> --stop-after --yes` | 扣 | 沒有開好的機器就先開；拍完下載並刪機 |
+| `runpod batch <…> --keep-running --yes` | 扣 | 拍完機器留著給下一批；最後一批改用 `--stop-after`，或另外 `runpod stop` |
+| `runpod status` | 不扣 | 這個工具開的那台還在不在 |
+| `runpod stop` | 不扣（停止計費） | 刪掉上游記著的那一台；刪不掉就請使用者到 RunPod 網頁的 Pods 手動 Terminate |
+| `runpod-ack --clear-unfinished` | 不扣 | 上一次沒正常結束後，使用者到網頁確認過才執行，解除下一段的擋下 |
+
+- 會扣錢的 `start`、`batch` 沒有 `runpod-ack` 紀錄就停；有紀錄也會先印出預估花費並停下，Agent 把金額告訴使用者、取得同意後，同一行加 `--yes` 再跑。`batch` 一定要寫明 `--stop-after` 或 `--keep-running`，不讓機器在沒人注意時留著。
+- 只接受完整的選項名稱（`--gpu`、`--disk`、`--stop-after`、`--keep-running`），縮寫一律停下；`--disk` 要在 100–500（GB）之間（本 skill 自訂的範圍；上游預設 120，模型約 55 GB）。spec 用到的素材找不到、seed 和上次拍好的一樣、用了多人 `voice_refs`、一次超過 10 鏡，開機前就停（沿用 Colab `batch` 的檢查與上限）。
+- **被中斷或失敗後不要直接重跑**（和 Colab「重跑同一個指令」相反）。上游有兩個時候會留下沒人管的機器：
+  - 租機請求一送出就開始計費，但要等拿到連線位址（最多約 10 分鐘）才寫進狀態檔；這段時間失敗、逾時或被中斷，機器開著卻沒有紀錄，`runpod status`、`runpod stop` 都看不到。
+  - 記著的那台沒裝好、已經不在，或查詢時 API 暫時出錯，上游會直接另租一台、改記新的那台。
+- 所以腳本這樣擋：
+  - 上一次 `start`、`batch` 只要不是正常結束（失敗、逾時、被中斷或被強制結束都算），之後會扣錢的指令一律停下，不看上游有沒有狀態檔。這筆紀錄放在家目錄的 `~/.shanshiba_runpod_guard.json`，和上游的狀態檔一樣是整台電腦共用，換 `--home` 或換 Agent 都看得到。
+  - 這次跑完，上游原本記著的機器不見了（另租了一台，或紀錄被刪掉卻不是正常的 `--stop-after` 結束），腳本會印出舊機器的 pod id，並同樣擋下之後的指令。
+  - 解除的步驟：先 `runpod status`，有記著的機器就 `runpod stop`（上一次是 `batch` 下載成品時失敗的話先別 stop，見下方下載那條）；再請使用者到 RunPod 網頁的 Pods 頁，把沒有要用的機器全部 Terminate；使用者確認後、而且沒有別的 `start`／`batch` 正在跑時，才執行 `runpod-ack --clear-unfinished`。這道和 `--yes` 一樣靠流程約束：Agent 不能自己替使用者確認。上一次開始不到 80 分鐘（30 分鐘＋10 鏡×5 分鐘的上限）、還沒記到結束（可能還在跑）時，腳本會拒絕清除；確定那個程式已經不在了才加 `--process-gone`。`runpod stop` 本身不會解除，因為它看不到沒有紀錄的機器。
+- 每次 `start`、`batch` 結束而機器沒刪時，腳本會提醒先 `runpod status`、用完 `runpod stop`；之後跑 skill 的 `status` 也會離線列出上游還記著的機器與沒正常結束的紀錄。用過 `start` 或 `--keep-running` 的工作階段，結束前一定要 `runpod status` 確認機器已刪；沒正常結束時會另外提醒到網頁確認。Agent 交付時回報實際開了多久、用了哪種顯卡。
+- 上游記著一台已開的機器時，預估花費以那台的顯卡計價（上游會沿用它，不看這次的 `--gpu`）。
+- 已知的保守誤報：`batch` 只要有一鏡失敗，上游就以失敗結束，腳本也會當成沒正常結束而擋下下一批（即使機器還能用或已經刪了），照解除步驟確認後再繼續。
+- 重跑 `install` 會保留 RunPod 與 Colab 的授權地區確認。
+- 上游工具會在使用者家目錄建一把專用的 SSH 金鑰（`~/.ssh/id_ed25519_runpod`，沒有設密碼）與狀態檔（`~/.shanshiba_runpod.json`），同一時間只記一台；`stop` 會刪掉這個狀態檔。連線時不核對主機指紋（`StrictHostKeyChecking=no`），因為每次租到的都是新機器；不要把這把金鑰拿去別處用。
+- `batch` 下載成品途中失敗時，成品還在機器上；先不要 `stop`（刪機會連成品一起刪）。上游沒有只重新下載的指令，「重試」就是在同一台機器上重跑那批 `batch`（會再拍一次、再計費），重跑前照上面的解除步驟確認 Pods 頁、執行 `runpod-ack --clear-unfinished`；請使用者決定要重跑還是放棄成品再 stop。
+- 上游等安裝、等批次都沒有時間上限，機器卡住時會一直等、一直扣錢。腳本替會扣錢的指令加了上限：`start` 30 分鐘，`batch` 再加每鏡 5 分鐘（正常開機約 4 分鐘、5 秒鏡約 1 分鐘）；超過就結束上游程式、記成沒正常結束，照上面的步驟處理（機器可能還開著）。
+- `start`、`batch` 要好幾分鐘：Agent 用背景執行並等完成通知，不要讓工具逾時先把它砍掉。被強制結束時機器照樣開著，上游程式也可能還在跑；腳本會把這次記成沒正常結束。
+
+**上游實測（2026-11-13，模型常駐、torch 2.14）**：RTX 5090（冰島）每小時 US$1.39，5 秒 DMAD 一鏡 70 秒；RTX PRO 6000（羅馬尼亞）每小時 US$2.82，59 秒；畫面和本機 5090 同 seed 看不出差別。換算 5 秒鏡每支約 US$0.03（5090）、US$0.05（PRO 6000）。腳本的預估用這組數字，單價會變，以 `runpod check` 當下印出的為準。
+
+**上游踩到、工具已處理的坑**：RunPod 範本的 torch 版本太舊會讓 H3 慢將近一倍（工具先升級 torch）；Ubuntu 24.04 拒絕系統 pip 安裝；沒有 ffmpeg；網頁上常顯示沒空機，改用 API 開機、開不到再試 Community 機房。另外同樣是 5090，PCIe 太舊的機器會慢將近一倍（5090 的 32 GB 裝不下整個 H3，要邊算邊搬權重），工具開機後會印出 PCIe 代數並警告；要穩定就用 `--gpu pro6000`（96 GB 不用搬）。以上依上游程式與 `cloud/README.md`，本機沒有實跑過。
+
 ## 上游檔案在哪
 
-副本的 `cloud/README.md`（操作、實測、踩坑）、`docs/hardware.md`（Colab 各型號實測）、`cloud/colab_h3.py`（開機、批次、全雲端）、`cloud/hybrid_h3.py`（本機＋雲端）、`cloud/vm/`（在雲端機器上執行的安裝與批次腳本）。
+副本的 `cloud/README.md`（操作、實測、踩坑）、`docs/hardware.md`（Colab 各型號實測）、`cloud/colab_h3.py`（開機、批次、全雲端）、`cloud/hybrid_h3.py`（本機＋雲端）、`cloud/runpod_h3.py`（RunPod）、`cloud/vm/`（在雲端機器上執行的安裝與批次腳本）。
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_COLAB_CLOUD_MD_825BB61AB9
 
 # local-ai-short-film/references/hardware-tiers.md
@@ -2808,6 +2856,10 @@ Subcommands:
   record-runtime  mark the runtime as installed after the upstream smoke test passed
   groq-pick       install / remove the Groq-first ASR picker over the upstream one
   colab-ack       record that the user accepted the MiniMax H3 licence-region risk of Colab
+  runpod-ack      record that the user accepted the MiniMax H3 licence-region risk of RunPod pods
+  runpod          run the upstream cloud/runpod_h3.py (Colab has no G4: rent a RunPod GPU with the
+                  user's own prepaid account); start/batch need runpod-ack and --yes, batch also needs
+                  --stop-after or --keep-running; the API key is read from ~/.codex/secrets/runpod_api_key
   colab           run the upstream cloud/colab_h3.py (or hybrid_h3.py) with a Python 3.12+
                   interpreter; anything that starts or keeps a Colab VM needs --yes; `film` on a film
                   whose lines came from voice-reply (film_voice_reply.py) refuses `voices`, a missing
@@ -2846,7 +2898,7 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-SKILL_VERSION = "0.6.0"
+SKILL_VERSION = "0.7.0"
 OWNER = "mathruffian-dot"
 # Highest tier first. Thresholds follow the upstream AGENT_SETUP tier table
 # (a "32GB" card reports a little under 32, so the cut-offs sit at 30 / 15 / 60 / 30).
@@ -2878,6 +2930,21 @@ COLAB_COST = {
     "keepalive": "保持開機每小時約 8.9 單元",
     "hybrid": "本機＋Colab 一起跑：雲端只裝 H3，舊分配方式 34 鏡實測約 2 單元（現在雲端預留約三分之二，可能略多）",
 }
+# RunPod fallback (upstream cloud/runpod_h3.py, added 2026-11-13): real money from the user's prepaid RunPod balance.
+RUNPOD_FREE = {"check", "status", "stop"}
+RUNPOD_PAID = {"start", "batch"}
+RUNPOD_GPUS = {"5090": (1.39, 70), "pro6000": (2.82, 59)}  # upstream 2026-11-13: US$/hour, seconds per 5 s DMAD shot
+RUNPOD_BOOT_MIN = 4  # upstream: rent + install + 55 GB of models, about 4 minutes every time (models die with the pod)
+RUNPOD_KEEP = "--keep-running"
+RUNPOD_KEY_FILE = Path.home() / ".codex" / "secrets" / "runpod_api_key"
+RUNPOD_UPSTREAM_STATE = Path.home() / ".shanshiba_runpod.json"  # upstream remembers one pod here; stop deletes it
+RUNPOD_MIN_DISK = 100  # upstream default 120 GB: 55 GB of models + torch/ComfyUI; smaller fails only after billing starts
+RUNPOD_MAX_DISK = 500  # container disk is billed too; more than this is a typo, not a need
+RUNPOD_GUARD = Path.home() / ".shanshiba_runpod_guard.json"  # machine-wide like upstream's state: every --home and agent sees it
+RUNPOD_START_LIMIT_MIN = 30  # upstream waits forever; boot is about 4 minutes, so 30 means something is stuck
+RUNPOD_SHOT_LIMIT_MIN = 5  # per shot on top of the boot allowance (a 5 s DMAD shot is about 1 minute)
+RUNPOD_RENTED = "[runpod] 已租 "  # upstream prints this right after POST /pods succeeded (billing has started)
+RUNPOD_DELETED = "[runpod] 已刪除 pod "  # upstream cmd_stop (also run by batch --stop-after before a failed exit)
 # Upstream colab_h3.py film forwards OPENAI_API_KEY to the VM when it is set, and hybrid_h3.py opens one more G4 per
 # HYBRID_COLAB_HOMES entry (each billed to another account), which the cost prompt above does not cover. Neither is
 # passed on from the caller's environment; hybrid --machines 2 sets its own value for the signed-in account only.
@@ -3425,8 +3492,9 @@ def cmd_install(args: argparse.Namespace) -> int:
                 cli = {**colab_cli_info(), "action": cli.get("action")}
         state["colab_cli"] = cli
     # The licence-region acknowledgement belongs to the user, not to one install run: keep it.
-    if old_state.get("colab_h3_region_ack"):
-        state["colab_h3_region_ack"] = old_state["colab_h3_region_ack"]
+    for ack in ("colab_h3_region_ack", "runpod_h3_region_ack"):
+        if old_state.get(ack):
+            state[ack] = old_state[ack]
     path = write_state(args.home, state)
     print(f"上游：{upstream['action']} {upstream['repo']} @ {upstream['commit'][:7]}（{upstream['commit_date']}）")
     if cli is not None:
@@ -3475,7 +3543,21 @@ def cmd_status(args: argparse.Namespace) -> int:
               + f"；登入：{'已登入（token 在）' if cli['logged_in'] else '還沒登入'}")
         ack = state.get("colab_h3_region_ack")
         print(f"H3 授權地區風險：{'使用者已確認（' + ack['at'] + '）' if ack else '使用者還沒確認，不能開 Colab 跑 H3'}")
+    for line in runpod_status_lines(args.home):
+        print(line)
     return 0
+
+
+def runpod_status_lines(home: Path) -> list[str]:
+    """Offline RunPod reminders for `status`: a pod upstream still remembers, or an unfinished run (no network call)."""
+    lines, pod, last = [], runpod_remembered(), runpod_last()
+    if pod is not None:
+        lines.append("RunPod：上游記著一台機器" + (f"（{pod.get('gpu', '?')}，pod {pod.get('id', '?')}）" if pod else "（狀態檔讀不出來）")
+                     + f"，可能還開著、持續扣錢；用 {tool_command('runpod', 'status', home)} 確認，用完 {tool_command('runpod', 'stop', home)}")
+    if last and last.get("code") != 0 and not last.get("cleared"):
+        lines.append(f"RunPod：上一次 {last.get('sub', 'start/batch')} 沒有正常結束" + (f"，舊的 pod {last['orphan']} 可能還開著" if last.get("orphan") else "")
+                     + "；會扣錢的指令會擋下，處理方式見 references/colab-cloud.md〈Colab 開不到 G4 時：RunPod〉")
+    return lines
 
 
 def load_state(home: Path) -> tuple[Path, dict | None]:
@@ -5540,6 +5622,326 @@ def colab_main(args: argparse.Namespace) -> int:
     return code
 
 
+def cmd_runpod_ack(args: argparse.Namespace) -> int:
+    path, state = load_state(args.home)
+    if state is None:
+        print(f"STOP：找不到 {path}，先跑 {tool_command('install', '--tier colab', args.home)}（或本機版的 install）。")
+        return 1
+    if getattr(args, "clear_unfinished", False):
+        last = runpod_last()
+        if not last or last.get("code") == 0:
+            print("沒有要清除的紀錄：上一次 runpod start／batch 是正常結束的。")
+            return 0
+        if last.get("code") is None and not args.force_running_check:
+            try:
+                started = dt.datetime.fromisoformat(last.get("at", ""))
+                age_min = (dt.datetime.now().astimezone() - started).total_seconds() / 60
+            except (TypeError, ValueError):
+                age_min = 0.0  # unknown start time: treat it as possibly still running
+            if age_min < RUNPOD_START_LIMIT_MIN + RUNPOD_SHOT_LIMIT_MIN * BATCH_MAX_SPECS:
+                print(f"STOP：上一次 runpod {last.get('sub', 'start/batch')} {age_min:.0f} 分鐘前才開始、還沒記到結束，可能還在跑；"
+                      "等它結束（或確定那個程式已經不在）再清除。確定已經不在時加 --process-gone。")
+                return 2
+        last["cleared"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+        write_runpod_last(last)
+        print("已記錄：使用者確認過 RunPod 網頁的 Pods 頁，沒有沒人管的機器（" + (f"舊 pod {last['orphan']} 已處理；" if last.get("orphan") else "")
+              + "之後的 start／batch 不再因上一次而擋下）。")
+        return 0
+    if args.revoke:
+        state.pop("runpod_h3_region_ack", None)
+        path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print("已撤銷：之後開 RunPod 跑 H3 前要重新確認。")
+        return 0
+    if not args.accept_h3_region_risk:
+        print("要先由使用者讀過 references/colab-cloud.md〈Colab 開不到 G4 時：RunPod〉的授權地區說明，親口同意後才加 --accept-h3-region-risk。")
+        return 2
+    state["runpod_h3_region_ack"] = {"at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                                     "note": "user accepted: RunPod pods can land in the US/EU/UK/KR, excluded by the MiniMax H3 licence"}
+    path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"已記錄使用者確認 RunPod 的 H3 授權地區風險：{path}")
+    return 0
+
+
+def runpod_key_env() -> tuple[dict | None, str | None]:
+    """Environment for runpod_h3.py with the key file from ~/.codex/secrets, or (None, STOP reason). Never reads the key.
+
+    Upstream prefers RUNPOD_API_KEY over the file and accepts RUNPOD_KEY_FILE anywhere; both are dropped so the
+    only key it can use is the one kept in ~/.codex/secrets.
+    """
+    env = dict(os.environ)
+    for name in (*COLAB_ENV_DROP, "RUNPOD_API_KEY", "RUNPOD_KEY_FILE"):
+        env.pop(name, None)
+    keyfile = RUNPOD_KEY_FILE
+    if keyfile.is_symlink():
+        return None, f"{keyfile} 是捷徑（symlink），請改成真正的檔案放在這裡，金鑰才確定只存在 ~/.codex/secrets"
+    if not keyfile.is_file():
+        return None, (f"找不到 RunPod API 金鑰檔 {keyfile}。請使用者自己在 RunPod 建金鑰（REST 的 Pods 要 Read／Write、GraphQL 給 Read），"
+                      "存成這個檔、權限 600；不要貼進聊天、repo 或 .env")
+    if not on_windows() and keyfile.stat().st_mode & 0o077:
+        return None, f"{keyfile} 的權限太寬，先執行 chmod 600 {shell_arg(str(keyfile))}"
+    if not on_windows() and keyfile.stat().st_uid != os.getuid():
+        return None, f"{keyfile} 的擁有者不是目前的使用者，請使用者自己確認這把金鑰是誰放的"
+    env["RUNPOD_KEY_FILE"] = str(keyfile)
+    return env, None
+
+
+def runpod_parse(rest: list[str]) -> tuple[str | None, dict, str | None]:
+    """(subcommand, options, STOP reason). Only exact option names pass: upstream argparse accepts abbreviations."""
+    if not rest or rest[0] in ("-h", "--help"):
+        return None, {}, None
+    sub, opts = rest[0], {"gpu": "5090", "specs": [], "stop_after": False, "keep": False}
+    if sub not in RUNPOD_FREE | RUNPOD_PAID:
+        return None, {}, f"runpod 只接受 check、status、stop、start、batch，看到 {sub}"
+    i, tail = 1, rest[1:]
+    if sub in RUNPOD_FREE and tail:
+        return sub, opts, f"{sub} 不接受其他參數"
+    while i < len(rest):
+        tok = rest[i]
+        name, eq, value = tok.partition("=")
+        if name in ("--gpu", "--disk"):
+            if not eq:
+                if i + 1 >= len(rest):
+                    return sub, opts, f"{name} 後面要接值"
+                value, i = rest[i + 1], i + 1
+            if name == "--gpu" and value not in RUNPOD_GPUS:
+                return sub, opts, f"--gpu 只能是 {'、'.join(RUNPOD_GPUS)}"
+            if name == "--disk" and not (value.isascii() and value.isdigit() and RUNPOD_MIN_DISK <= int(value) <= RUNPOD_MAX_DISK):
+                return sub, opts, (f"--disk 要是 {RUNPOD_MIN_DISK}–{RUNPOD_MAX_DISK} 的整數（GB；模型約 55 GB 加上 torch 與 ComfyUI，"
+                                   "太小會在開機計費後才失敗，硬碟也另外計費）")
+            if name == "--gpu":
+                opts["gpu"] = value
+            else:
+                opts["disk"] = value
+        elif tok == "--stop-after" and sub == "batch":
+            opts["stop_after"] = True
+        elif tok == RUNPOD_KEEP and sub == "batch":
+            opts["keep"] = True
+        elif tok.startswith("-"):
+            return sub, opts, f"不認得的選項 {tok}（縮寫或其他選項一律不放行）"
+        elif sub == "batch":
+            opts["specs"].append(tok)
+        else:
+            return sub, opts, f"start 不接受 spec，看到 {tok}；要跑鏡頭用 batch"
+        i += 1
+    if sub == "batch":
+        if not opts["specs"]:
+            return sub, opts, "batch 至少要一個 spec.json"
+        if len(opts["specs"]) > BATCH_MAX_SPECS:
+            return sub, opts, (f"一次 batch 最多 {BATCH_MAX_SPECS} 鏡（沿用 Colab 的上限：上游把整批壓成一個檔上傳），"
+                               f"這次是 {len(opts['specs'])} 鏡；分批送，前面幾批用 {RUNPOD_KEEP}，最後一批用 --stop-after")
+        if opts["stop_after"] == opts["keep"]:
+            return sub, opts, (f"batch 要明寫 --stop-after（跑完刪機、停止計費）或 {RUNPOD_KEEP}（機器留著給下一批，之後一定要 runpod stop）其中一個")
+    return sub, opts, None
+
+
+def runpod_remembered() -> dict | None:
+    """The pod upstream remembers in ~/.shanshiba_runpod.json (id, gpu; no secrets), {} if unreadable, None if absent."""
+    if not RUNPOD_UPSTREAM_STATE.exists():
+        return None
+    try:
+        data = json.loads(RUNPOD_UPSTREAM_STATE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def runpod_last() -> dict:
+    """The machine-wide record of the last paid runpod run (not per --home: upstream's pod record is per machine too)."""
+    try:
+        data = json.loads(RUNPOD_GUARD.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        return {"code": "unreadable"}  # a damaged record must not read as "finished cleanly"
+    return data if isinstance(data, dict) else {"code": "unreadable"}
+
+
+def write_runpod_last(record: dict) -> None:
+    RUNPOD_GUARD.write_text(json.dumps(record, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def runpod_limit_minutes(sub: str, opts: dict) -> int:
+    return RUNPOD_START_LIMIT_MIN + (RUNPOD_SHOT_LIMIT_MIN * len(opts["specs"]) if sub == "batch" else 0)
+
+
+def runpod_args(sub: str, opts: dict) -> list[str]:
+    """Upstream's argument order: options first, then every spec (argparse refuses options between specs)."""
+    out = [sub]
+    if sub in RUNPOD_PAID:
+        out += ["--gpu", opts["gpu"]] + (["--disk", opts["disk"]] if opts.get("disk") else [])
+    if opts.get("stop_after"):
+        out.append("--stop-after")
+    return out + opts.get("specs", [])
+
+
+def runpod_cost(sub: str, opts: dict, remembered: dict | None = None) -> str:
+    gpu = opts["gpu"]
+    if remembered and remembered.get("gpu") in RUNPOD_GPUS:
+        gpu = remembered["gpu"]  # upstream reuses a running, installed pod whatever --gpu says
+    price, sec = RUNPOD_GPUS[gpu]
+    base = (f"{gpu} 上游 2026-11-13 實測約 US${price}／小時（實際單價看 runpod check），從開機到 stop 一直計費；"
+            f"每次開機到可拍約 {RUNPOD_BOOT_MIN} 分鐘（含重下 55 GB 模型）")
+    if remembered == {}:
+        base += "；上游的狀態檔讀不出來，上游會直接出錯結束（不會租機），這時先請使用者到網頁 Pods 頁確認、再處理那個檔"
+    elif remembered is not None:
+        base += (f"；上游記著一台已開的 {remembered.get('gpu', '?')}（pod {remembered.get('id', '?')}），裝好且還在跑就沿用它、"
+                 "以那台計價；它若已不在或沒裝好，上游會另租一台，這時腳本會提醒你到網頁確認舊的那台")
+    if sub == "start":
+        return base + f"，光開機約 US${price * RUNPOD_BOOT_MIN / 60:.2f}，之後每開著一小時約 US${price}"
+    n = len(opts["specs"])
+    minutes = RUNPOD_BOOT_MIN + n * sec / 60
+    return (base + f"；這批 {n} 鏡以 5 秒 DMAD 估約 {minutes:.0f} 分鐘、約 US${price * minutes / 60:.2f}"
+            "（14 步或較長的鏡會加倍；機器已開著時不含開機）" + ("，跑完自動刪機" if opts["stop_after"] else "，跑完機器仍開著、繼續計費"))
+
+
+def runpod_install(state: dict | None) -> str:
+    """The install that fetches or updates the copy (runpod needs no Colab CLI, so a local install keeps its tier)."""
+    state = state or {}
+    tier = "colab" if state.get("mode") in (None, "colab") else state.get("selected_tier", "auto")
+    return tool_command("install", f"--tier {tier}") + (reinstall_note(state) if state else "")
+
+
+def cmd_runpod(args: argparse.Namespace) -> int:
+    rest = [t for t in args.runpod_args if t != "--yes"]
+    approved = "--yes" in args.runpod_args
+    sub, opts, why = runpod_parse(rest)
+    if why:
+        print(f"STOP：{why}。")
+        return 2
+    if sub is None:
+        print("用法：local_film_setup.py runpod [--home DIR] <check|status|stop|start [--gpu 5090|pro6000]|"
+              f"batch spec.json ... (--stop-after|{RUNPOD_KEEP})> [--yes]")
+        return 2
+    path, state = load_state(args.home)
+    up = (state or {}).get("upstream") or {}
+    repo = Path(up.get("path", "")) if up.get("path") else None
+    if not repo or not (repo / "cloud" / "colab_h3.py").is_file():
+        print(f"STOP：找不到上游副本；先跑 {runpod_install(state)}。")
+        return 2
+    if not (repo / "cloud" / "runpod_h3.py").is_file():
+        print(f"STOP：副本裡沒有 cloud/runpod_h3.py（上游 2026-11-13 才加入）；先重跑 install 更新副本：{runpod_install(state)}。")
+        return 2
+    env, why = runpod_key_env()
+    if why:
+        print(f"STOP：{why}。")
+        return 2
+    for tok in opts["specs"]:
+        why = spec_error(copy_relative(repo, tok), tok)
+        if why:
+            print(f"STOP：{why}。")
+            return 2
+    if sub in RUNPOD_PAID:
+        before = runpod_remembered()
+        cost = runpod_cost(sub, opts, before)
+        if not state.get("runpod_h3_region_ack"):
+            print("STOP：使用者還沒確認 RunPod 的 MiniMax H3 授權地區風險（RunPod 機房可能在美國／歐盟／英國／南韓，屬授權排除地區）。"
+                  "先讓使用者讀 references/colab-cloud.md〈Colab 開不到 G4 時：RunPod〉，同意後執行 "
+                  f"{tool_command('runpod-ack', '--accept-h3-region-risk', args.home)}。")
+            return 3
+        last = runpod_last()
+        if last and last.get("code") != 0 and not last.get("cleared"):
+            # Upstream rents (and starts billing) before it records the pod, and rents a NEW pod when the remembered one
+            # is not usable: after any unfinished run a pod may be running that status/stop cannot see.
+            orphan = f"上游換掉了舊的 pod {last['orphan']}，那台可能還開著；" if last.get("orphan") else ""
+            print(f"STOP：上一次 runpod {last.get('sub', 'start/batch')} 沒有正常結束（失敗、逾時、被中斷，或另租了新機器）；{orphan}"
+                  "可能有一台機器還開著、持續扣錢，而且上游不一定記得它（租機後要等拿到連線位址才記錄）。依序做："
+                  f"1) {tool_command('runpod', 'status', args.home)}，有記著的機器就 {tool_command('runpod', 'stop', args.home)}"
+                  "（上一次是 batch 下載成品時失敗的話先別 stop：成品還在那台上，刪機會一起刪掉；請使用者決定要在同一台重跑那批 batch，"
+                  "還是放棄成品再 stop）；"
+                  "2) 請使用者到 RunPod 網頁的 Pods 頁，把這次沒有要用的機器全部 Terminate；"
+                  f"3) 使用者確認後、而且沒有別的 start／batch 正在跑時，才執行 {tool_command('runpod-ack', '--clear-unfinished', args.home)}。")
+            return 2
+        if not approved:
+            print(f"STOP：{sub} 會從使用者的 RunPod 儲值扣錢：{cost}。把花費告訴使用者、取得同意後，同一行加 --yes 再執行。")
+            return 3
+        print(f"[local-ai-short-film] 已取得同意：runpod {sub}（{cost}）")
+    py = python_312()
+    if not py:
+        print("STOP：找不到 Python 3.12 以上（上游雲端腳本用到 3.12 才有的語法）。")
+        return 2
+    cmd = py + ["cloud/runpod_h3.py", *runpod_args(sub, opts)]
+    limit = None
+    if sub in RUNPOD_PAID:
+        # Written before the run: if this process is killed (agent timeout, Ctrl-C) the record stays "not finished".
+        write_runpod_last({"sub": sub, "code": None, "at": dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+        limit = runpod_limit_minutes(sub, opts)
+        print(f"[local-ai-short-film] 最多等 {limit} 分鐘（上游自己不設上限）；超過就結束上游程式並記成沒正常結束。", flush=True)
+        if not opts["stop_after"]:
+            print(f"[local-ai-short-film] 這台機器會一直開著扣錢，直到 {tool_command('runpod', 'stop', args.home)}。", flush=True)
+    code, rented, deleted = runpod_run(cmd, repo, env, limit)
+    if sub not in RUNPOD_PAID:
+        return code
+    record = {"sub": sub, "code": code, "at": dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+    old = (before or {}).get("id")
+    after = runpod_remembered()
+    after_id = (after or {}).get("id")
+    # A clean --stop-after run deletes the pod and upstream's record; anything else that loses the old id is suspect.
+    lost = old and after_id != old and not ((code == 0 or deleted) and opts["stop_after"])
+    if old and (rented or lost):
+        # Upstream dropped the pod it remembered (not running, not installed, or an API error) and maybe rented another.
+        record.update(code="replaced", orphan=old)
+        print(f"[local-ai-short-film] ⚠ 上游沒有沿用原本記著的 pod {old}" + ("，另租了一台" if rented else "") + "；舊的那台可能還開著、持續扣錢，"
+              "status 與 stop 可能已經看不到它。請使用者到 RunPod 網頁的 Pods 頁確認並 Terminate，"
+              f"之後執行 {tool_command('runpod-ack', '--clear-unfinished', args.home)}。", flush=True)
+    write_runpod_last(record)
+    if code != 0 or not opts["stop_after"]:
+        print(f"[local-ai-short-film] 提醒：機器可能還開著、持續扣錢。先用 {tool_command('runpod', 'status', args.home)} 確認、"
+              f"用完一定要 {tool_command('runpod', 'stop', args.home)}"
+              + ("；這次沒有正常結束，另外請使用者到 RunPod 網頁的 Pods 頁確認沒有沒人管的機器（上游租機後要等拿到連線位址才記錄，"
+                 f"status 不一定看得到），確認後才執行 {tool_command('runpod-ack', '--clear-unfinished', args.home)}" if code != 0 else "")
+              + "。", flush=True)
+    return code
+
+
+def runpod_run(cmd: list[str], repo: Path, env: dict, limit_min: int | None = None) -> tuple[int, bool, bool]:
+    """Run runpod_h3.py, echoing its output; (exit code, rented a new pod, deleted the remembered pod).
+
+    Upstream waits for setup and batches with no time limit, so paid runs get one: past it upstream is ended and the
+    run counts as unfinished (exit 124), which blocks the next paid command until the user checked the Pods page.
+    """
+    import queue
+    rented = deleted = False
+    proc = subprocess.Popen(cmd, cwd=str(repo), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, encoding="utf-8", errors="replace", bufsize=1)
+    lines: queue.Queue = queue.Queue()
+
+    def pump():
+        for line in proc.stdout:
+            lines.put(line)
+        lines.put(None)
+
+    threading.Thread(target=pump, daemon=True).start()
+    deadline = time.monotonic() + limit_min * 60 if limit_min else None
+
+    def finish(code: int) -> tuple[int, bool, bool]:
+        try:
+            proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        return code, rented, deleted
+
+    try:
+        while True:
+            now = time.monotonic() if deadline is not None else None
+            timed_out = deadline is not None and now >= deadline  # checked every line too: steady output must not outlive the limit
+            try:
+                if timed_out:
+                    raise queue.Empty
+                line = lines.get(timeout=None if deadline is None else deadline - now)
+            except queue.Empty:
+                print(f"[local-ai-short-film] 超過 {limit_min} 分鐘還沒結束，先結束上游程式（機器可能還開著）。", flush=True)
+                proc.terminate()
+                return finish(124)
+            if line is None:
+                return proc.wait(), rented, deleted
+            rented = rented or line.startswith(RUNPOD_RENTED)
+            deleted = deleted or line.startswith(RUNPOD_DELETED)
+            print(line, end="", flush=True)
+    except KeyboardInterrupt:
+        # Ctrl-C reaches upstream too (same process group); give it a moment, the record stays "not finished".
+        return finish(130)
+
+
 def cmd_record_runtime(args: argparse.Namespace) -> int:
     path = args.home / STATE_FILE
     if not path.is_file():
@@ -5630,10 +6032,16 @@ def main(argv: list[str] | None = None) -> int:
         if rest[:1] == ["--home"] and len(rest) > 1:
             home, rest, given = Path(rest[1]).expanduser(), rest[2:], True
         return cmd_colab(argparse.Namespace(home=home, colab_args=rest, home_given=given))
+    if argv[:1] == ["runpod"]:
+        rest, home = argv[1:], default_home()
+        if rest[:1] == ["--home"] and len(rest) > 1:
+            home, rest = Path(rest[1]).expanduser(), rest[2:]
+        return cmd_runpod(argparse.Namespace(home=home, runpod_args=rest))
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("colab", help="run upstream cloud/colab_h3.py: colab [--home DIR] <colab_h3 args> [--yes]")
-    for name in ("detect", "install", "status", "record-runtime", "groq-pick", "colab-ack"):
+    sub.add_parser("runpod", help="run upstream cloud/runpod_h3.py: runpod [--home DIR] <check|status|stop|start|batch> [--yes]")
+    for name in ("detect", "install", "status", "record-runtime", "groq-pick", "colab-ack", "runpod-ack"):
         p = sub.add_parser(name)
         p.add_argument("--home", type=lambda v: Path(v).expanduser(), default=default_home(),
                        help="where tier repos and install-state.json live (env LOCAL_AI_FILM_HOME)")
@@ -5649,11 +6057,17 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--no-cli", action="store_true", help=f"colab tier: do not run uv tool install {COLAB_PACKAGE}")
             p.add_argument("--colab-cli", action="store_true",
                            help="local tiers: also install the Colab CLI (for hybrid local + Colab H3 runs)")
-        if name == "colab-ack":
+        if name in ("colab-ack", "runpod-ack"):
+            p.allow_abbrev = False  # recording a user decision: only the exact option names count
             mode = p.add_mutually_exclusive_group()
             mode.add_argument("--accept-h3-region-risk", action="store_true",
-                              help="record that the user read and accepted the MiniMax H3 licence-region risk of Colab")
+                              help="record that the user read and accepted the MiniMax H3 licence-region risk")
             mode.add_argument("--revoke", action="store_true")
+            if name == "runpod-ack":
+                mode.add_argument("--clear-unfinished", action="store_true",
+                                  help="after the user checked the RunPod Pods page: stop blocking because of the last unfinished run")
+                p.add_argument("--process-gone", dest="force_running_check", action="store_true",
+                               help="with --clear-unfinished: the last run started recently but its process is known to be gone")
         if name == "groq-pick":
             mode = p.add_mutually_exclusive_group(required=True)
             mode.add_argument("--enable", dest="action", action="store_const", const="enable")
@@ -5665,7 +6079,8 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--smoke-log", required=True, help="saved output of the upstream smoke_test.py run")
     args = parser.parse_args(argv)
     commands = {"detect": cmd_detect, "install": cmd_install, "status": cmd_status,
-                "record-runtime": cmd_record_runtime, "groq-pick": cmd_groq_pick, "colab-ack": cmd_colab_ack}
+                "record-runtime": cmd_record_runtime, "groq-pick": cmd_groq_pick, "colab-ack": cmd_colab_ack,
+                "runpod-ack": cmd_runpod_ack}
     return commands[args.command](args)
 
 
@@ -8523,6 +8938,376 @@ class EngineOrderTests(unittest.TestCase):
         spec.loader.exec_module(vr)
         auto = [e for e in film_voice_reply.ENGINES if e != "drama3"]   # drama3 is named-only
         self.assertEqual(auto, [*vr.NARRATION_ORDER, "edge", "say"])
+
+
+
+class RunPodGuardTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.home, self.repo = root / "home", root / "copy"
+        (self.repo / "cloud").mkdir(parents=True)
+        (self.repo / "cloud" / "colab_h3.py").write_text("", encoding="utf-8")
+        (self.repo / "cloud" / "runpod_h3.py").write_text("", encoding="utf-8")
+        shot = self.repo / "pipeline" / "f" / "out" / "h3" / "S01"
+        shot.mkdir(parents=True)
+        (shot / "first.png").write_bytes(b"x")
+        (shot / "spec.json").write_text(json.dumps({"first_frame": "first.png", "seed": 7}), encoding="utf-8")
+        self.spec = "pipeline/f/out/h3/S01/spec.json"
+        self.home.mkdir()
+        self.state = {"mode": "colab", "selected_tier": "colab", "upstream": {"path": str(self.repo)}}
+        self.write_state()
+        self.keyfile = root / "runpod_api_key"
+        self.keyfile.write_text("not-a-real-key", encoding="utf-8")
+        self.keyfile.chmod(0o600)
+        self.upstream_state = root / ".shanshiba_runpod.json"
+        self.guard = root / ".shanshiba_runpod_guard.json"
+        self.patches = [patch.object(local_film_setup, "RUNPOD_KEY_FILE", self.keyfile),
+                        patch.object(local_film_setup, "RUNPOD_UPSTREAM_STATE", self.upstream_state),
+                        patch.object(local_film_setup, "RUNPOD_GUARD", self.guard)]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        self.tmp.cleanup()
+
+    def write_state(self):
+        (self.home / local_film_setup.STATE_FILE).write_text(json.dumps(self.state), encoding="utf-8")
+
+    def read_state(self):
+        return json.loads((self.home / local_film_setup.STATE_FILE).read_text(encoding="utf-8"))
+
+    def last(self):
+        return json.loads(self.guard.read_text(encoding="utf-8"))
+
+    def acked(self):
+        self.state["runpod_h3_region_ack"] = {"at": "now"}
+        self.write_state()
+
+    def remember(self, pod="old1", gpu="pro6000"):
+        self.upstream_state.write_text(json.dumps({"id": pod, "gpu": gpu}), encoding="utf-8")
+
+    def run_runpod(self, *args, env=None, code=0, rented=False, main=("runpod",), home=None, after=None, deleted=False):
+        screen = io.StringIO()
+        env = env or {}
+        with patch.object(local_film_setup.os, "environ", {**{k: v for k, v in local_film_setup.os.environ.items()
+                                                               if not k.startswith("RUNPOD_")}, **env}), \
+                patch.object(local_film_setup, "runpod_run", side_effect=lambda *a: (self.apply_after(after), (code, rented, deleted))[1]) as call, \
+                contextlib.redirect_stdout(screen):
+            code = local_film_setup.main([*main, "--home", str(home or self.home), *args])
+        return code, screen.getvalue(), call
+
+    def apply_after(self, after):
+        """What upstream left in its state file when the run ended: None = untouched, "gone" = deleted, dict = written."""
+        if after == "gone":
+            self.upstream_state.unlink(missing_ok=True)
+        elif isinstance(after, dict):
+            self.upstream_state.write_text(json.dumps(after), encoding="utf-8")
+
+    def ack(self, *args):
+        screen = io.StringIO()
+        with contextlib.redirect_stdout(screen), contextlib.redirect_stderr(io.StringIO()):
+            try:
+                code = local_film_setup.main(["runpod-ack", "--home", str(self.home), *args])
+            except SystemExit as stop:
+                code = stop.code
+        return code, screen.getvalue()
+
+    def test_free_check_runs_without_ack_or_yes(self):
+        code, out, call = self.run_runpod("check")
+        self.assertEqual(code, 0)
+        cmd, repo, env, limit = call.call_args.args
+        self.assertIsNone(limit)
+        self.assertEqual(cmd[-2:], ["cloud/runpod_h3.py", "check"])
+        self.assertEqual(env["RUNPOD_KEY_FILE"], str(self.keyfile))
+        self.assertEqual(repo, self.repo)
+
+    def test_paid_needs_region_ack_then_yes(self):
+        code, out, call = self.run_runpod("start", "--gpu", "pro6000")
+        self.assertEqual(code, 3)
+        self.assertIn("runpod-ack", out)
+        call.assert_not_called()
+        self.acked()
+        code, out, call = self.run_runpod("start", "--gpu", "pro6000")
+        self.assertEqual(code, 3)
+        self.assertIn("US$2.82", out)
+        call.assert_not_called()
+        code, out, call = self.run_runpod("start", "--gpu", "pro6000", "--yes")
+        self.assertEqual(code, 0)
+        self.assertNotIn("--yes", call.call_args.args[0])
+        self.assertIn("runpod", out.split("提醒")[-1])
+        self.assertEqual(self.last()["code"], 0)
+        self.assertEqual(call.call_args.args[3], local_film_setup.RUNPOD_START_LIMIT_MIN)
+
+    def test_colab_ack_does_not_count_for_runpod(self):
+        self.state["colab_h3_region_ack"] = {"at": "now"}
+        self.write_state()
+        code, out, call = self.run_runpod("start", "--yes")
+        self.assertEqual(code, 3)
+        call.assert_not_called()
+
+    def test_batch_needs_an_explicit_stop_choice_and_drops_keep_flag(self):
+        self.acked()
+        code, out, call = self.run_runpod("batch", self.spec, "--yes")
+        self.assertEqual(code, 2)
+        self.assertIn("--stop-after", out)
+        code, out, call = self.run_runpod("batch", self.spec, "--stop-after", "--keep-running", "--yes")
+        self.assertEqual(code, 2)
+        code, out, call = self.run_runpod("batch", self.spec, "--keep-running", "--yes")
+        self.assertEqual(code, 0)
+        self.assertNotIn("--keep-running", call.call_args.args[0])
+        self.assertIn("提醒", out)
+        code, out, call = self.run_runpod("batch", self.spec, "--stop-after", "--yes")
+        self.assertEqual(code, 0)
+        self.assertIn("--stop-after", call.call_args.args[0])
+        self.assertNotIn("提醒", out)
+
+    def test_refuses_abbreviations_unknown_subcommands_bad_disk_and_missing_assets(self):
+        for args in (["batch", self.spec, "--stop", "--yes"], ["delete"], ["check", "--gpu", "5090"],
+                     ["start", "--gpu", "a100"], ["start", self.spec], ["batch", "--stop-after"],
+                     ["start", "--disk", "²"], ["start", "--disk", "40"], ["start", "--disk", "99999999"],
+                     ["batch", *([self.spec] * (local_film_setup.BATCH_MAX_SPECS + 1)), "--stop-after"]):
+            code, out, call = self.run_runpod(*args)
+            self.assertEqual(code, 2, args)
+            call.assert_not_called()
+        (self.repo / "pipeline" / "f" / "out" / "h3" / "S01" / "first.png").unlink()
+        code, out, call = self.run_runpod("batch", self.spec, "--stop-after", "--yes")
+        self.assertEqual(code, 2)
+        self.assertIn("first.png", out)
+
+    def test_key_file_must_exist_and_be_private(self):
+        self.keyfile.rename(self.keyfile.with_suffix(".moved"))
+        code, out, call = self.run_runpod("check", env={"RUNPOD_KEY_FILE": str(self.keyfile.with_suffix(".moved"))})
+        self.assertEqual(code, 2)
+        self.assertIn("600", out)
+        self.keyfile.with_suffix(".moved").rename(self.keyfile)
+        self.keyfile.chmod(0o644)
+        code, out, call = self.run_runpod("check")
+        self.assertEqual(code, 2)
+        self.assertIn("chmod 600", out)
+        self.assertNotIn("not-a-real-key", out)
+        call.assert_not_called()
+
+    def test_only_the_secrets_key_file_reaches_upstream(self):
+        code, out, call = self.run_runpod("check", env={"RUNPOD_API_KEY": "zzz", "RUNPOD_KEY_FILE": "/elsewhere/key"})
+        self.assertEqual(code, 0)
+        env = call.call_args.args[2]
+        self.assertNotIn("RUNPOD_API_KEY", env)
+        self.assertEqual(env["RUNPOD_KEY_FILE"], str(self.keyfile))
+
+    def test_any_unfinished_run_blocks_even_without_an_upstream_record(self):
+        # Upstream rents (billing starts) and only records the pod once it has an SSH address.
+        self.acked()
+        code, out, call = self.run_runpod("start", "--yes", code=1)
+        self.assertEqual(code, 1)
+        self.assertIn("Pods", out.split("提醒")[-1])
+        self.assertFalse(self.upstream_state.exists())
+        code, out, call = self.run_runpod("batch", self.spec, "--stop-after", "--yes")
+        self.assertEqual(code, 2)
+        self.assertIn("Terminate", out)
+        call.assert_not_called()
+        code, out, call = self.run_runpod("status")  # free commands still run
+        self.assertEqual(code, 0)
+        code, out, call = self.run_runpod("stop")  # stop alone does not clear: it cannot see an unrecorded pod
+        code, out, call = self.run_runpod("start", "--yes")
+        self.assertEqual(code, 2)
+        self.assertEqual(self.ack("--clear-unfinished")[0], 0)
+        code, out, call = self.run_runpod("start", "--yes")
+        self.assertEqual(code, 0)
+        call.assert_called_once()
+
+    def test_a_killed_run_counts_as_unfinished(self):
+        self.acked()
+        self.guard.write_text(json.dumps({"sub": "batch", "code": None}), encoding="utf-8")
+        code, out, call = self.run_runpod("start", "--yes")
+        self.assertEqual(code, 2)
+        call.assert_not_called()
+
+    def test_replaced_pod_is_reported_and_blocks_until_cleared(self):
+        self.acked()
+        self.remember("old1", "pro6000")
+        code, out, call = self.run_runpod("batch", self.spec, "--stop-after", "--yes", rented=True, after="gone")
+        self.assertEqual(code, 0)
+        self.assertIn("old1", out)
+        last = self.last()
+        self.assertEqual((last["code"], last["orphan"]), ("replaced", "old1"))
+        code, out, call = self.run_runpod("start", "--yes")
+        self.assertEqual(code, 2)
+        self.assertIn("old1", out)
+        self.ack("--clear-unfinished")
+        code, out, call = self.run_runpod("start", "--yes")
+        self.assertEqual(code, 0)
+
+    def test_kept_pod_is_reused_and_priced_by_its_own_gpu(self):
+        self.acked()
+        code, out, call = self.run_runpod("batch", self.spec, "--keep-running", "--yes")
+        self.assertEqual(code, 0)
+        self.remember("keep1", "pro6000")
+        code, out, call = self.run_runpod("batch", self.spec, "--stop-after", "--gpu", "5090")
+        self.assertEqual(code, 3)
+        self.assertIn("US$2.82", out)
+        self.assertIn("keep1", out)
+        code, out, call = self.run_runpod("batch", self.spec, "--stop-after", "--yes", after="gone")
+        self.assertEqual(code, 0)
+        self.assertNotIn("orphan", self.last())
+
+    def test_unfinished_record_is_machine_wide_not_per_home(self):
+        self.acked()
+        self.run_runpod("start", "--yes", code=1)
+        other = Path(self.tmp.name) / "home2"
+        other.mkdir()
+        (other / local_film_setup.STATE_FILE).write_text(json.dumps({**self.state}), encoding="utf-8")
+        code, out, call = self.run_runpod("start", "--yes", home=other)
+        self.assertEqual(code, 2)
+        call.assert_not_called()
+
+    def test_lost_old_pod_without_a_new_rental_is_still_reported(self):
+        # upstream: the status query fails, it deletes its record, then finds no stock and exits without renting
+        self.acked()
+        self.remember("old9", "5090")
+        code, out, call = self.run_runpod("start", "--yes", code=1, after="gone")
+        self.assertEqual(self.last().get("orphan"), "old9")
+        self.assertIn("old9", out)
+
+    def test_options_go_before_specs_and_keep_flag_is_not_forwarded(self):
+        self.acked()
+        other = "pipeline/f/out/h3/S01/spec.json"
+        code, out, call = self.run_runpod("batch", self.spec, "--stop-after", other, "--gpu", "pro6000", "--disk=150", "--yes")
+        self.assertEqual(code, 0)
+        cmd = call.call_args.args[0]
+        tail = cmd[cmd.index("cloud/runpod_h3.py") + 1:]
+        self.assertEqual(tail, ["batch", "--gpu", "pro6000", "--disk", "150", "--stop-after", self.spec, other])
+        self.assertEqual(call.call_args.args[3], local_film_setup.RUNPOD_START_LIMIT_MIN + 2 * local_film_setup.RUNPOD_SHOT_LIMIT_MIN)
+
+    def test_runpod_run_ends_a_stuck_upstream_after_the_limit(self):
+        class StuckProcess:
+            def __init__(self):
+                import threading as th
+                self.released = th.Event()
+                self.terminated = False
+
+                def gen():
+                    yield "[runpod] 已租 5090（pod p3）\n"
+                    self.released.wait(5)
+                self.stdout = gen()
+
+            def terminate(self):
+                self.terminated = True
+                self.released.set()
+
+            def wait(self, timeout=None):
+                return -15
+
+            def kill(self):
+                pass
+
+        proc = StuckProcess()
+        screen = io.StringIO()
+        with patch.object(local_film_setup.subprocess, "Popen", return_value=proc), \
+                patch.object(local_film_setup.time, "monotonic", side_effect=[0.0, 0.0, 10_000.0, 10_000.0]), \
+                contextlib.redirect_stdout(screen):
+            code, rented, deleted = local_film_setup.runpod_run(["x"], self.repo, {}, 1)
+        self.assertEqual((code, rented, deleted), (124, True, False))
+        self.assertTrue(proc.terminated)
+
+    def test_runpod_run_ends_upstream_that_keeps_printing_past_the_limit(self):
+        class ChattyProcess:
+            terminated = False
+
+            def __init__(self):
+                def gen():
+                    while not self.terminated:
+                        yield "[setup] still going\n"
+                self.stdout = gen()
+
+            def terminate(self):
+                self.terminated = True
+
+            def wait(self, timeout=None):
+                return -15
+
+            def kill(self):
+                pass
+
+        clock = iter([0.0] + [float(n) for n in range(1, 10_000, 30)])
+        proc = ChattyProcess()
+        with patch.object(local_film_setup.subprocess, "Popen", return_value=proc), \
+                patch.object(local_film_setup.time, "monotonic", side_effect=lambda: next(clock)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            code, rented, deleted = local_film_setup.runpod_run(["x"], self.repo, {}, 1)
+        self.assertEqual((code, rented, deleted), (124, False, False))
+        self.assertTrue(proc.terminated)
+
+    def test_failed_stop_after_batch_that_deleted_its_pod_is_not_an_orphan(self):
+        self.acked()
+        self.remember("old1", "5090")
+        code, out, call = self.run_runpod("batch", self.spec, "--stop-after", "--yes", code=1, after="gone", deleted=True)
+        self.assertEqual(code, 1)
+        self.assertNotIn("orphan", self.last())
+        self.assertEqual(self.last()["code"], 1)
+
+    def test_clear_refuses_while_the_last_run_may_still_be_going(self):
+        now = local_film_setup.dt.datetime.now().astimezone().isoformat(timespec="seconds")
+        self.guard.write_text(json.dumps({"sub": "batch", "code": None, "at": now}), encoding="utf-8")
+        self.assertEqual(self.ack("--clear-unfinished")[0], 2)
+        self.assertNotIn("cleared", self.last())
+        self.assertEqual(self.ack("--clear-unfinished", "--process-gone")[0], 0)
+        self.assertIn("cleared", self.last())
+
+    def test_status_lists_a_remembered_pod_and_an_unfinished_run_offline(self):
+        self.assertEqual(local_film_setup.runpod_status_lines(self.home), [])
+        self.remember("keep7", "pro6000")
+        self.guard.write_text(json.dumps({"sub": "start", "code": 1}), encoding="utf-8")
+        lines = local_film_setup.runpod_status_lines(self.home)
+        self.assertEqual(len(lines), 2)
+        self.assertIn("keep7", lines[0])
+        self.assertIn("沒有正常結束", lines[1])
+
+    def test_key_file_symlink_is_refused(self):
+        real = Path(self.tmp.name) / "elsewhere_key"
+        self.keyfile.rename(real)
+        self.keyfile.symlink_to(real)
+        code, out, call = self.run_runpod("check")
+        self.assertEqual(code, 2)
+        self.assertIn("symlink", out)
+        call.assert_not_called()
+
+    def test_clear_treats_an_unknown_start_time_as_possibly_running(self):
+        self.guard.write_text(json.dumps({"sub": "start", "code": None}), encoding="utf-8")
+        self.assertEqual(self.ack("--clear-unfinished")[0], 2)
+
+    def test_ack_options_must_be_exact(self):
+        code, out = self.ack("--acc")
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("runpod_h3_region_ack", self.read_state())
+        self.assertEqual(self.ack("--accept-h3-region-risk")[0], 0)
+        self.assertIn("runpod_h3_region_ack", self.read_state())
+
+    def test_runpod_run_echoes_output_and_notices_a_new_rental(self):
+        class FakeProcess:
+            def __init__(self, lines):
+                self.stdout = iter(lines)
+
+            def wait(self, timeout=None):
+                return 0
+
+        screen = io.StringIO()
+        for lines, expected in ((["[runpod] 沿用已開好的 5090（p1）\n"], (False, False)),
+                                (["[runpod] 已租 5090（SECURE，US$1.39/小時，pod p2）\n", "done\n"], (True, False)),
+                                (["[runpod] 已刪除 pod p1（停止計費；pod 上的模型與檔案一併刪除）。\n"], (False, True))):
+            with patch.object(local_film_setup.subprocess, "Popen", return_value=FakeProcess(lines)), \
+                    contextlib.redirect_stdout(screen):
+                self.assertEqual(local_film_setup.runpod_run(["x"], self.repo, {}), (0, *expected))
+        self.assertIn("pod p2", screen.getvalue())
+
+    def test_old_copy_without_runpod_tool_stops(self):
+        (self.repo / "cloud" / "runpod_h3.py").unlink()
+        code, out, call = self.run_runpod("check")
+        self.assertEqual(code, 2)
+        self.assertIn("install --tier colab", out)
+        call.assert_not_called()
 
 
 if __name__ == "__main__":
