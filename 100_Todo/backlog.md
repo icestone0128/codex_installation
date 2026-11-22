@@ -26,7 +26,7 @@
 
 ## 上游比對提案（11-16）
 
-來源：shanshiba-workflow 四版 11-11～11-14 的更新（週一排程）。已整合的部分是 `local-ai-short-film` 0.16.2；第 2–4 項 11-17 由 Arry 決定後整合（`media-asset-kit` 0.6.2、讀音換字表收上游四筆、路由檔第 3 行改指向 skill，另 `voice-reply` 0.4.8）。剩下這一項等 Arry 決定。
+來源：shanshiba-workflow 四版 11-11～11-14 的更新（週一排程）。已整合的部分是 `local-ai-short-film` 0.16.2；第 2–4 項 11-17 由 Arry 決定後整合（`media-asset-kit` 0.6.2、讀音換字表收上游四筆、路由檔第 3 行改指向 skill，另 `voice-reply` 0.4.8）。剩下第 1 項 11-22 Arry 核准，做到一半：驗收第二輪仍有 1 個高級問題，skill 已還原成 0.16.2，草稿與待修清單在 `100_Todo/drafts/runpod-gate/README.md`。
 
 1. **RunPod 當 Colab 開不到 G4 時的備案**：上游新增 `cloud/runpod_h3.py`（查庫存、用 API 租 RTX 5090／PRO 6000、安裝、批次跑 H3、下載、刪機）與 `cloud/vm/runpod_prep.sh`。要註冊 RunPod、儲值、建 API 金鑰（金鑰要放 `~/.codex/secrets/`），上游實測亞洲機房常無空機、分到冰島／羅馬尼亞（H3 授權地區問題同 Colab）。若採用，寫進 `colab-cloud.md` 新節，花費關卡比照 Colab。
 
