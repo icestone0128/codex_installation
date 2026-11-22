@@ -4,7 +4,7 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
-2026-11-23 更新：[[51-Code-Animation-Video-Skill-安裝]]（`code-animation-video` 0.4.6）`codex_images.py` 可用 `"_style"` 定畫風、`"refs"` 附定裝圖讓人物前後一致（參考圖限專案內）；`unify_frames.py` 重跑不再弄壞 worker 自己寫的字型規則；審查加上「配樂開／關 A/B 聽寫」與音效時間。[[59-SOIL-Motion-Deck-Skill-安裝]]（`soil-motion-deck` 0.1.2）存檔改用 helper 的 `save()`，並新增 `fix_cjk_fonts.py`，避免表格中文在 PowerPoint 編輯畫面變成方框；兩者都不覆寫既有檔案。
+2026-11-23 更新：[[51-Code-Animation-Video-Skill-安裝]]（`code-animation-video` 0.4.7；0.4.6 是同日稍早不含 3D 的版本）A 模式可以做 3D 格：地形、分子、天體、立體圖形這類 2D 講不清楚的內容直接排成 three.js 格，接法在 `references/threejs-frames.md`、範本 `assets/explainer/three_scene.example.html`（three 用傳統 script 版的相容上限 r149，r161 起上游已拿掉這種格式）；`codex_images.py` 可用 `"_style"` 定畫風、`"refs"` 附定裝圖讓人物前後一致（參考圖限專案內）；`unify_frames.py` 重跑不再弄壞 worker 自己寫的字型規則；審查加上「配樂開／關 A/B 聽寫」與音效時間。[[59-SOIL-Motion-Deck-Skill-安裝]]（`soil-motion-deck` 0.1.3）選動畫頁時提示 3D 內容改用 code-animation-video 的 three.js 格；存檔改用 helper 的 `save()`，並新增 `fix_cjk_fonts.py`，避免表格中文在 PowerPoint 編輯畫面變成方框；兩者都不覆寫既有檔案。
 
 2026-11-22 更新：[[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.17.0）新增 RunPod 備案：Colab 開不到 G4 時，用使用者自己儲值的 RunPod 只跑 H3。新增 `runpod`、`runpod-ack` 兩個子指令，會扣錢的 `start`、`batch` 有四道關卡：先確認授權地區、看過預估金額再加 `--yes`、`batch` 要寫明 `--stop-after` 或 `--keep-running`、上一次沒正常結束（或上游換掉了原本的機器）時要先到 RunPod 網頁確認沒有沒人管的機器。金鑰只用 `~/.codex/secrets/runpod_api_key`（權限 600，腳本不讀內容）。說明在 `colab-cloud.md`〈Colab 開不到 G4 時：RunPod〉。
 

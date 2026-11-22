@@ -22,7 +22,7 @@
 
 `200_Reference/lazy-pack/` 是可公開下載安裝的自含式 LazyPack，不是 skill 主版本（主版本是 `codex_symlink/skills`）。同步義務與執行程序見 `core-rules.md`〈同步義務〉與 `shutdown-sync` 第 5 步；本 repo 另外固定：
 
-- **不寫死任何軟體版本**（2026-09-22 使用者決定）：安裝器一律在安裝當下抓最新版（npm `@latest`、pip／uv 不加 `==` 並用 `--upgrade`、GitHub release 用 API 查最新版並以 release 公布的 SHA-256 驗證、git 來源追蹤上游預設分支），文件也不寫「目前版本是 X」。例外只有四類：上游要求的 Python 直譯器相容上限（如 `--python 3.12`，要寫明理由）、產生的 HTML／影片範本裡的 CDN 函式庫網址、最低需求寫法（「X 以上」）、上游審查紀錄的 commit 與內嵌快照版本。任何 LazyPack 變更後都要跑 `200_Reference/scripts/check-lazypack-version-pins.py`，必須是 `0 version pin(s)`；要修就修主版本，不直接改產生出來的內嵌內容。
+- **不寫死任何軟體版本**（2026-09-22 使用者決定）：安裝器一律在安裝當下抓最新版（npm `@latest`、pip／uv 不加 `==` 並用 `--upgrade`、GitHub release 用 API 查最新版並以 release 公布的 SHA-256 驗證、git 來源追蹤上游預設分支），文件也不寫「目前版本是 X」。例外只有五類：上游要求的 Python 直譯器相容上限（如 `--python 3.12`，要寫明理由）、產生的 HTML／影片範本裡的 CDN 函式庫網址、最低需求寫法（「X 以上」）、上游審查紀錄的 commit 與內嵌快照版本、上游新版已拿掉某種載入格式時保留舊格式的相容上限（例如 three.js 的傳統 script 版只到 r160，`code-animation-video` 的 3D 格用 r149；要寫明理由與哪一版起拿掉，2026-11-23 使用者決定）。任何 LazyPack 變更後都要跑 `200_Reference/scripts/check-lazypack-version-pins.py`，必須是 `0 version pin(s)`；要修就修主版本，不直接改產生出來的內嵌內容。
 - **結構可以和全域 skills 不同**：一份序號文件可以包多個 skills，也可以包含 MCP、plugin、Obsidian、GitHub、Firebase、NotebookLM 等非 skill 項目；但 README 的安裝總表必須清楚標出哪些是完整內嵌安裝、哪些只是外部依賴或必裝檢查。
 - **個人專用 skill 不公開**：`future-coach`、`waki-brain`、`upstream-refresh` 這類含個人記憶或身份設定的 skill 不放入 LazyPack，也不算缺口。
 - 同步後實際比對 `codex_symlink/skills`、三個 Agent 原生入口、LazyPack 對應序號文件內嵌的 skill 名稱、README 安裝總表與 Obsidian `全域 Skills 同步.md`；LazyPack 變更納入本 repo 的 commit。

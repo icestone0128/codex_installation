@@ -130,7 +130,7 @@ name: soil-motion-deck
 description: 製作 SOIL 動畫教學簡報與配套解說影片；使用者要簡報嵌動畫或把教材做成簡報時使用。
 metadata:
   short-description: SOIL 教學簡報與動畫影片
-  version: 0.1.2
+  version: 0.1.3
   last-updated: 2026-11-23
 ---
 
@@ -169,7 +169,7 @@ metadata:
 
 ### 3. 先規劃 SOIL 教學，再標註動畫頁
 
-讀取 soil-general-deck/SKILL.md 及它指定的必要 references，完成 SOIL 引擎一至三：核心概念、學習脈絡、頁面角色。依內容選出動畫頁；通常 2–4 頁，每頁約 15–25 秒。動畫只用在變化本身有助於理解的內容，例如推導、累加、迷思翻轉或空間關係。定義、表格、練習和總結通常用靜態版面。
+讀取 soil-general-deck/SKILL.md 及它指定的必要 references，完成 SOIL 引擎一至三：核心概念、學習脈絡、頁面角色。依內容選出動畫頁；通常 2–4 頁，每頁約 15–25 秒。動畫只用在變化本身有助於理解的內容，例如推導、累加、迷思翻轉或空間關係。地形與等高線、分子結構、公轉自轉與四季、立體圖形的展開與截面這類需要 3D 的內容，影片那一格照 code-animation-video 的 references/threejs-frames.md 做成 three.js 格，剪出的片段仍是 MP4，嵌進簡報的方式不變。定義、表格、練習和總結通常用靜態版面。
 
 每個動畫頁記下三項：簡報頁碼、唯一要說清楚的重點、對應影片格名稱。用 p 加兩位數做剪輯名稱（例如 p03），影片格名稱使用英數字與連字號。列一份簡報頁碼到影片格的對照表，確保數字、用詞、顏色一致。規劃完成後，直接依需求製作；只有會改變教學目的或大幅增加工作量的選擇才先問使用者。
 
@@ -271,6 +271,8 @@ PptxGenJS 由簡報專案自己的 package.json 安裝。字型由 helper 唯讀
 ## 2026-11-23 補上的上游更新
 
 - 表格中文變方框：上游發現 PptxGenJS 的字元集提示會讓只宣告 Big5 的字型在 PowerPoint 編輯畫面的表格裡顯示成方框（依上游實測，本機未在 PowerPoint 實跑）。本版在 helper 加 `save()`，並收入改寫過的 `scripts/fix_cjk_fonts.py`；和上游不同的是兩者都不覆寫既有檔案，腳本預設另存 `.fixed.pptx`，要取代原檔須明確加 `--in-place`。`jszip` 跟 PptxGenJS 一樣不釘版本。
+
+- 3D 內容：影片格交給 code-animation-video 的 three.js 做法，本技能只在選頁時提示，不重複收錄。
 
 ## 使用者資料保護
 

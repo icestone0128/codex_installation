@@ -127,6 +127,7 @@
 - B 模式的需求範本與教師節 MV 範例是作者自己寫的。
 - A 模式改編自三個開源 repo：`mathruffian-dot/claude-motion-explainer`、`claude-motion-explainer-images`、`claude-motion-explainer-video`（MIT，Copyright (c) 2026 mathruffian-dot）；其中品味規則與審查循環又改編自 `whaleyxbt/claude-motion`（MIT，Copyright (c) 2026 whaleyxbt）。兩份 MIT 授權全文保留在 skill 的 `references/third-party-licenses.md`。三個 repo 是包含關係（影片版包含圖片版，圖片版包含基本版，共用檔案內容相同），所以一起整合。
 - 依賴 HeyGen 的 HyperFrames CLI 與官方 skills（Apache-2.0），官方 skills 只放在快取，不複製進 skill。
+- A 模式的 3D 格（three.js）另外會讀 [[26-HyperFrames-Skill-安裝]] 裝好的 `three` skill，並由主控 Agent 在派工前把 three 的傳統 script 版放進專案 `assets/lib/`（相容上限 r149，見 `references/threejs-frames.md`）。
 
 ### 設計取捨
 
@@ -821,7 +822,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.4.6"
+  version: "0.4.7"
   last-updated: "2026-11-23"
 ---
 
@@ -840,7 +841,7 @@ metadata:
 
 判斷不了時：有歌曲就用 B；要用旁白把一件事講清楚就用 A；兩者都沒有、以畫面和氣氛為主的 30–60 秒短片用 B。
 
-兩種模式共用：品味規則 [references/motion-design.md](references/motion-design.md)、審查循環 [references/review-loop.md](references/review-loop.md)、量測腳本 `check_render.py`、不上傳的畫面預覽 `preview_frames.py`、交付說明契約。踩過的坑：A 讀 [references/explainer-lessons.md](references/explainer-lessons.md)，兩種模式都要讀 [references/pitfalls.md](references/pitfalls.md)，開工前各掃一遍。A 模式的旁白路線與唸錯字修法在 [references/narration.md](references/narration.md)，硬體建議在 [references/hardware.md](references/hardware.md)。
+兩種模式共用：品味規則 [references/motion-design.md](references/motion-design.md)、審查循環 [references/review-loop.md](references/review-loop.md)、量測腳本 `check_render.py`、不上傳的畫面預覽 `preview_frames.py`、交付說明契約。踩過的坑：A 讀 [references/explainer-lessons.md](references/explainer-lessons.md)，兩種模式都要讀 [references/pitfalls.md](references/pitfalls.md)，開工前各掃一遍。A 模式的旁白路線與唸錯字修法在 [references/narration.md](references/narration.md)，硬體建議在 [references/hardware.md](references/hardware.md)，需要 3D 的格（three.js）照 [references/threejs-frames.md](references/threejs-frames.md)。
 
 ## 什麼時候用
 
@@ -896,7 +897,7 @@ metadata:
 2. **建專案**：`hf_official.py fetch` 取得官方腳本（得到 `FE` 路徑；上游 2026-10-21 已退役這個工作流，它會自動用最後一個還有的版本），`hf_official.py new "$V/project"` 開專案。寫 `BRIEF.md` 與 `capture/extracted/`，用 `build-frame.mjs` 選一個線稿清楚的 preset（例如 `cobalt-grid`）產生 `frame.md`，接上 `assets/explainer/frame-override.zh-TW.md` 覆寫 preset 和本 skill 衝突的規則。`fetch_fonts.py` 把字型放進 `assets/fonts/`（印出的 SHA-256 抄進 `ASSETS.md`），從 `assets/explainer/theme.example.json` 起手寫 `theme.json`；它要在 `patch_captions.py` 之前寫好。
 3. **分鏡與旁白稿**：寫 `STORYBOARD.md` 與 `SCRIPT.md`（一格一句）。旁白照「子句」切，每個逗號就是一個畫面揭示點；數字在旁白寫成國字，畫面上照常寫阿拉伯數字。會在多格出現的主角先畫成一個共用 SVG（`assets/explainer/shared-asset.example.svg`）。
 4. **旁白**：`narrate_lines.py` 逐句產生 `assets/voice/raw/NN.wav`，先產前兩句。協作模式請使用者試聽，口音與情緒由人耳決定；自主模式繼續做，交付說明寫「旁白未經人耳試聽」。全片只用一個引擎，腳本看到混用或落到 macOS 本機聲音會警告。`voice_meta.py` 去頭尾靜音、用原稿子句加停頓偵測對時間（不用聽寫），再跑 `audio.mjs sync-durations`。
-5. **鏡頭**：`shots.json` 寫「第幾個子句 → 畫面出現什麼」，`apply_shots.py` 換算成秒數寫回 `STORYBOARD.md`。先用 `hyperframes catalog --query` 找現成元件。
+5. **鏡頭**：`shots.json` 寫「第幾個子句 → 畫面出現什麼」，`apply_shots.py` 換算成秒數寫回 `STORYBOARD.md`。先用 `hyperframes catalog --query` 找現成元件。地形、分子、天體、立體圖形這類 2D 講不清楚的內容，直接排成 three.js 格（`note` 寫 `3D`），不用先問；派工前先把 `three.min.js` 放進專案。
 6. **逐格製作**：`frame-packets.mjs` 產生每格的工作包，填好 `_dispatch_context.md`（從 `assets/explainer/dispatch_context.md` 複製；它最後一節講定和官方 `_role.md` 衝突的規則）。每格只讀自己的工作包，只寫自己的 `compositions/frames/NN-*.html`，做完用 `preview_frames.py --frame <id>` 看自己套色後的畫面才交；相鄰格要接同一個畫面時，先做完的那格把精確幾何轉給下一格。做完跑 `unify_frames.py`。
 7. **組裝**：`captions.mjs build` → `assemble-index.mjs`（字幕要先建好，否則 index 沒有字幕軌）→ `patch_captions.py` → `theme.py` → `transitions.mjs inject`／`verify` → `lint` → `check`。`theme.py` 之後一定重跑轉場注入與 `place_media.py`；改了東西之後要重跑哪幾步，見 workflow 文件 §11。
 8. **媒體層（選用）**：照片當證據卡、生成圖當開場收尾的氣氛背景，每支片 3–5 張；AI 影片 2–4 段，放在開場鉤子、一個拍不到但正好對上旁白的動作、收尾情緒。一律在 `theme.py` 之後跑 `place_media.py`。規則見 [references/media-layers.md](references/media-layers.md)。
@@ -947,7 +948,7 @@ metadata:
 ## 檔案
 
 - 共用：`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
-- A 模式：`hf_official.py`（官方腳本快取與開專案）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`patch_captions.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG）。
+- A 模式：`hf_official.py`（官方腳本快取與開專案）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`patch_captions.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`）。
 - B 模式：`audio_probe.py`、`lyrics_timeline.py`、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
 - `references/`：兩種模式的流程、品味規則、審查循環、媒體層、旁白、硬體、踩坑紀錄、填空範本，以及第三方授權 [references/third-party-licenses.md](references/third-party-licenses.md)。
 - `references/local-examples/`：只在作者的 skills 主版本裡，不隨 LazyPack 發布。想看一支完整的 B 模式片實際怎麼做時，先讀它的 `INDEX.md`；資料夾不存在就略過。
@@ -1008,6 +1009,16 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_conte
 
 - Frames overlap for the **0.5 s crossfade**. A frame that starts on the previous frame's final picture must **hold that picture still for its first 0.5 s** and only then move or reveal; moving during the crossfade shows both positions at once (a ghost).
 
+## 3D frames (three.js) — only when your packet's note says `3D`
+
+Before writing, read `<skill>/references/threejs-frames.md` and `<skills root>/three/SKILL.md` (where they disagree, threejs-frames.md wins — including which commands you may run); copy `<skill>/assets/explainer/three_scene.example.html` into your own frame file and rename its `FRAME_ID` placeholders to your composition id. (`<skill>` and `<skills root>` are absolute paths the orchestrator fills in; the template is not inside the project.)
+- `assets/lib/three.min.js` is already in the project (the orchestrator put it there; do not download anything). Load it with a script tag placed in your frame's own `<template>`, next to the two GSAP tags. Putting it in the `<head>` of `index.html` makes lint report `missing_three_script`.
+- The seek event carries the time of the whole film, not of your frame. Read your start from the host element in `index.html` (same composition id, has `data-start`) and subtract it first, or the 3D motion begins somewhere in the middle.
+- Derive the camera, positions, opacity and colour from that frame time every call. Never keep a clock, a running counter or `requestAnimationFrame`; precompute simulations and use a fixed seed. Keep the drawing buffer (`preserveDrawingBuffer`) and clear to transparent.
+- Write colours as `"#rrggbb"` strings taken from `frame.md`; hex numbers like `0x3E7CC9` are invisible to `theme.py`.
+- Lines you want seen are thin cylinders, batched with `InstancedMesh` when there are many. Labels are HTML elements moved to the projected screen position each frame, at least 32 px, hidden behind the camera and outside the caption band. Select them in CSS with `[id="…"]` / `[class~="…"]` because your id starts with a digit.
+- Publish a build-ready promise at `window.__hf.buildReady["<id>"]` and a paused GSAP timeline whose length equals your frame.
+
 ## Timing and motion rules (from `motion-design` — these numbers are the defaults)
 
 - Load GSAP inside your `<template>` with exactly these two tags (the version `index.html` uses; the hashes were checked against the CDN files):
@@ -1034,7 +1045,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_conte
 1. **Preview** — you may and must run `preview_frames.py --frame` (above). It is the only CLI you run.
 2. **Ids** — keep the `<frame_id>-` prefix on every authored id. Because frame ids start with a digit, select them with `[id="…"]` / `[class~="…"]` in CSS and `document.getElementById()` (or the element itself) in JS; never pass `"#03-…"` strings to GSAP or `querySelector`. lint then reports `id_requires_css_escape` / `id_override_reduced_specificity` for every id — expected, not your error.
 3. **Hero within 0.5 s** — means the frame is never empty: at t ≤ 0.5 s its ground and anchor element (the shared subject, the axis, the previous frame's final picture) are visible. The focal element itself reveals on its narration clause, even when that is the 2nd or 3rd clause. Only the film's very first frame must show the topic at t = 0 (it is the thumbnail).
-4. **What you may read** — your packet, `frame.md`, this file, the shared asset files named above, the list of `assets/fonts/`, and a neighbor frame read-only when Continuity names it. Nothing else.
+4. **What you may read** — your packet, `frame.md`, this file, the shared asset files named above, the list of `assets/fonts/`, and a neighbor frame read-only when Continuity names it. When your packet's note says `3D`, you may also read `<skill>/references/threejs-frames.md`, `<skills root>/three/SKILL.md` and `<skill>/assets/explainer/three_scene.example.html`. Nothing else.
 5. **Rule recipes** — an inlined recipe gives the mechanics of a motion, not the frame's end state. When your Scene lines or `roles` need the element to stay (evidence arrows, a result), keep the recipe's entrance and skip its fade-out. When the Scene lines have more phases than the blueprint or recipe, the Scene lines win.
 6. **Keep-out** — the number in this file (y ≤ <896>) is the limit; the hairline at <880> is a drawn line, not a second limit.
 7. **Sidecars / report** — in your final message list every element that should take the accent (id or class and which mode), any geometry the next frame must continue from, and anything you could not resolve.
@@ -1640,6 +1651,113 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/theme.example.
 }
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_THEME_EXAMPLE_JSON_3F00FB4F31
 
+# code-animation-video/assets/explainer/three_scene.example.html
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/three_scene.example.html")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/three_scene.example.html" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_THREE_SCENE_EXAMPLE_HTML_D3D8A0DCB0'
+<!--
+  three.js 3D frame template for mode A (code-animation-video). Copy it to compositions/frames/NN-name.html,
+  replace every FRAME_ID with this frame's composition id (the data-composition-id of its host div in
+  index.html), then rewrite the "scene" and "cues" sections. Rules: references/threejs-frames.md.
+  Example: a tilted planet, a thick axis and one label; the camera pushes in over three cues.
+  Must keep: (1) the three.min.js <script> inside this <template>; (2) every visible state computed from
+  FRAME time (hf-seek sends ROOT time, so subtract this frame's start); (3) colours as "#rrggbb" strings
+  so theme.py can recolour them, never 0x numbers; (4) preserveDrawingBuffer: true; (5) the two GSAP
+  tags from _dispatch_context.md inside this <template> (they must match the ones index.html uses).
+  Example colours (#3E7CC9, #FF7A1A, #F2F0EA, #121212, the light colours) are placeholders. Materials take
+  frame.md's ink / ink-soft (theme.py turns them into the main colour). A colour that is content itself (the
+  orange axis here) stays as written: list it under content colours in _dispatch_context.md. The accent
+  cannot reach inside the canvas: give it only to HTML labels through an accent-* class.
+  The background is the page's (transparent canvas), so this frame needs no full-bleed .clip element. Keep
+  labels at least ~60 px inside the frame edges: adjust the label offset in pin() for your shot.
+  Adapted from mathruffian-dot/claude-motion-explainer (MIT); see references/third-party-licenses.md.
+-->
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden}
+[id="FRAME_ID-canvas"]{position:absolute;left:0;top:0;width:100%;height:100%}
+[class~="FRAME_ID-lab"]{position:absolute;opacity:0;transform:translate(-50%,-50%);white-space:nowrap;
+  font-size:42px;line-height:1.25;padding:6px 20px;border-radius:14px;background:#F2F0EA;color:#121212}
+/* frame ids start with a digit (03-globe), so "#03-…" / ".03-…" are invalid CSS: use attribute selectors.
+   labels are sized in px: cqw needs a container-type ancestor, without one the text comes out tiny */
+</style>
+<div id="root" data-composition-id="FRAME_ID" data-width="1920" data-height="1080">
+  <canvas id="FRAME_ID-canvas" width="1920" height="1080"></canvas>
+  <!-- a label on a 3D object: plain HTML, re-positioned every frame from the projected 3D point;
+       the accent-block class lets theme.py give it the accent colour -->
+  <div id="FRAME_ID-lab-axis" class="FRAME_ID-lab accent-block">地軸傾斜 23.5°</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js" integrity="sha384-sG0Hv1tP1lZCk9KQmrIbY/XNwi+OY84GQqhMscbnsoBFqAz8KNCil1kvfL3Hbbk2" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/CustomEase.min.js" integrity="sha384-Sjkr6w0fFKkxtEQY7MVGUGYK7lNjV5adCOLTzv8eBXdW2xDCLMNz5mo+iXchMXTh" crossorigin="anonymous"></script>
+<script src="assets/lib/three.min.js"></script>
+<script>
+(function () {
+  const ID = "FRAME_ID", W = 1920, H = 1080;
+  // this frame's start: hf-seek gives root time, so read data-start from the host div in index.html
+  const host = document.querySelector('[data-composition-id="' + ID + '"][data-start]');
+  const T0 = host ? parseFloat(host.getAttribute("data-start")) || 0 : 0;
+  const DUR = host ? parseFloat(host.getAttribute("data-duration")) || 6 : 6;
+
+  // helpers, all pure functions of t
+  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  const inOut = (u) => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const span = (t, a, b) => inOut(clamp((t - a) / (b - a), 0, 1));
+  const visible = (t, a, b, d = 0.35) => Math.min(clamp((t - a) / d, 0, 1), clamp((b - t) / d, 0, 1));
+  const col = (hex) => new THREE.Color(hex);
+
+  // cues in FRAME seconds (from shots.json / the narration clauses), never root seconds
+  const CUE = { push: [0.0, 3.0], axis: 1.2, label: 2.0 };
+
+  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById(ID + "-canvas"),
+    antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.setClearColor("#000000", 0);
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(32, W / H, 0.1, 200);
+  scene.add(new THREE.HemisphereLight(col("#FFF4E0"), col("#3A3530"), 0.8));
+  const keyLight = new THREE.DirectionalLight(col("#FFE6C8"), 0.9); keyLight.position.set(-5, 6, 4); scene.add(keyLight);
+  const rimLight = new THREE.DirectionalLight(col("#9CC8FF"), 0.5); rimLight.position.set(5, 2, -6); scene.add(rimLight);
+
+  // scene: planet and axis
+  const tilt = new THREE.Group(); tilt.rotation.z = -23.5 * Math.PI / 180; scene.add(tilt);
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), new THREE.MeshLambertMaterial({ color: col("#3E7CC9") }));
+  tilt.add(planet);
+  // a visible line is a thin cylinder (WebGL lines are 1 px); many segments -> InstancedMesh
+  const axisMat = new THREE.MeshBasicMaterial({ color: col("#FF7A1A"), transparent: true });
+  const axis = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3, 12), axisMat); tilt.add(axis);
+
+  // 3D point -> screen position for an HTML label; hide it once it is behind the camera
+  const P = new THREE.Vector3();
+  function pin(id, point, opacity, dx = 0, dy = 0) {
+    const el = document.getElementById(id); P.copy(point).project(cam);
+    el.style.left = ((P.x + 1) / 2 * W + dx) + "px"; el.style.top = ((1 - P.y) / 2 * H + dy) + "px";
+    el.style.opacity = P.z < 1 ? opacity.toFixed(3) : 0;
+  }
+  const tip = new THREE.Vector3();
+
+  function renderAt(rootTime) {
+    const t = rootTime - T0;
+    const u = span(t, CUE.push[0], CUE.push[1]);
+    const dist = 11 - 5 * u, pitch = (18 - 8 * u) * Math.PI / 180, yaw = (-35 + 20 * u) * Math.PI / 180;
+    cam.position.set(dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch), dist * Math.cos(pitch) * Math.cos(yaw));
+    cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+    planet.rotation.y = t * 0.6;
+    const grow = span(t, CUE.axis, CUE.axis + 0.8); axis.scale.set(1, Math.max(grow, 0.001), 1); axisMat.opacity = grow;
+    tilt.updateMatrixWorld(); tip.set(0, 1.5, 0); tilt.localToWorld(tip);
+    pin(ID + "-lab-axis", tip, visible(t, CUE.label, DUR + 9), 150, 60);   // beside the tip, >= 60 px from the top edge
+    renderer.render(scene, cam);
+  }
+
+  // register: a GSAP timeline as long as this frame, the seek listener, and build-ready
+  const tl = gsap.timeline({ paused: true }); tl.set({}, {}, DUR);
+  window.__timelines = window.__timelines || {}; window.__timelines[ID] = tl;
+  window.addEventListener("hf-seek", (e) => renderAt(e.detail.time));
+  window.__hf = window.__hf || {}; window.__hf.buildReady = window.__hf.buildReady || {};
+  window.__hf.buildReady[ID] = (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => renderAt(T0));
+  renderAt(T0);
+})();
+</script>
+</template>
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_THREE_SCENE_EXAMPLE_HTML_D3D8A0DCB0
+
 # code-animation-video/assets/explainer/video_config.example.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/video_config.example.json")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/video_config.example.json" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_VIDEO_CONFIG_EXAMPLE_JSON_8C8E855CC7'
@@ -2018,9 +2136,9 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/explai
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57'
 # A 模式踩過的坑
 
-動工前讀一遍；審查時當檢查表用。第 1–32 條來自上游的第一支片（Tesla Roadster 原理解說，105 秒、9 格），編號照上游影片版的 `lessons.md`，之後比對上游更新時好對照；第 33 條起是本 skill 2026-10-18 實跑時遇到的；第 58–61 條整理自上游 2026-11-17 的兩支高中國文片。
+動工前讀一遍；審查時當檢查表用。第 1–32 條來自上游的第一支片（Tesla Roadster 原理解說，105 秒、9 格），編號照上游影片版的 `lessons.md`，之後比對上游更新時好對照；第 33 條起是本 skill 2026-10-18 實跑時遇到的；第 58–61 條整理自上游 2026-11-17 的兩支高中國文片，第 62–66 條整理自上游 2026-11-16 的等高線 3D 示範片。
 
-> 出處：第 1–32 條與第 45–50 條改編自 `mathruffian-dot/claude-motion-explainer-video` 的 `references/lessons.md`（MIT；第 45–50 條是上游 2026-10-18 新增的第 34–39 條；第 58–61 條改寫自上游 2026-11-17 新增的 L1–L4，D6–D8 併入 narration.md 與 review-loop.md），工具名稱改成本 skill 的流程。授權見 [third-party-licenses.md](third-party-licenses.md)。
+> 出處：第 1–32 條與第 45–50 條改編自 `mathruffian-dot/claude-motion-explainer-video` 的 `references/lessons.md`（MIT；第 45–50 條是上游 2026-10-18 新增的第 34–39 條；第 58–61 條改寫自上游 2026-11-17 新增的 L1–L4，第 62–66 條改寫自 D1–D5，D6–D8 併入 narration.md 與 review-loop.md），工具名稱改成本 skill 的流程。授權見 [third-party-licenses.md](third-party-licenses.md)。
 
 ## 會讓畫面整個壞掉的
 
@@ -2122,6 +2240,14 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 59. **AI 插圖的畫風與臉每張都不一樣**：舊版 `codex_images.py` 每張都硬加「寫實」，也不能附參考圖。現在用 `"_style"` 定畫風、`"refs"` 附定裝圖（[media-layers.md](media-layers.md)〈生成的示意圖〉）。
 60. **文學作品的引文**：作者過世超過 50 年的原文可以引用（台灣著作權法的保護期；其他地區規定不同），但要逐字對照可靠的全文；現成中譯本多半仍有著作權，用自己的話轉述或從原文自譯，畫面標「本片自譯」。改編電影的劇照與海報不用。
 61. **需求裡的引句可能記錯**：派給 worker 的原句以查到的原文為準，不照需求單照抄（上游例：〈孔乙己〉是「回字有四樣寫法」，不是「茴字」）。
+
+## 上游的 3D 示範片（上游 2026-11-16，2026-11-23 整理）
+
+62. **3D 格從半途開始播**：`hf-seek` 給的是全片時間。上游第一支 3D 片只有一格、從 0 秒開始，所以沒發現；換成從第 2 秒開始的格就露餡。範本已經減掉宿主節點的 `data-start`，自己寫的 3D 格也要減。接法見 [threejs-frames.md](threejs-frames.md)。
+63. **three 的 `<script>` 放錯地方**：寫在 `index.html` 的 `<head>` 會被 lint 判成 `missing_three_script`，要放在那一格的 `<template>` 裡。
+64. **3D 的線看不見**：WebGL 線寬固定 1 px，改成細圓柱（段數多用 `InstancedMesh`）。
+65. **換主題後 3D 還是舊顏色**：顏色寫成 `0x…` 數字，`theme.py` 換不到；一律寫 `"#rrggbb"` 字串。
+66. **3D 地圖上的數字標籤擠成一團**：挑線距最寬的一側放、上下錯開；重點標籤出現時先收掉其他標籤，否則 `check` 報文字重疊。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57
 
 # code-animation-video/references/explainer-workflow.md
@@ -2206,6 +2332,7 @@ python3 "$SKILL/hf_official.py" fetch      # 第一次或想更新官方腳本�
 | stt-* | 通常 not-needed | 旁白原稿已知，用 `voice_meta.py` 的停頓偵測對時間，不用聽寫 |
 | caption-hyperframes-dynamic | selected | 官方 `captions.mjs` 的逐子句高亮，字型由 `patch_captions.py` 補 |
 | caption-srt | selected | `meta_srt.py` 由 `audio_meta.json` 產生，時間與畫面字幕相同 |
+| motion-three-webgl | 有 3D 格時 selected，否則 not-needed | 寫出哪幾格是 3D、為什麼 2D 講不清楚；`three.min.js` 放專案 `assets/lib/`，接法照 [threejs-frames.md](threejs-frames.md) |
 | asset-image-generator | 有生成圖時 selected | 用 `image-generator` 或 `codex_images.py`，畫面標 AI 生成示意圖 |
 | asset-wikimedia-commons | 有照片證據卡時 selected | `find_images.py` 只收公有領域、CC0、CC BY、CC BY-SA；作者、授權、來源寫進 `CREDITS.md` 並上畫面；CC BY-SA 裁切或套色後仍是 CC BY-SA |
 | gen-minimax-h3-cloud、gen-colab-ai-film | 有 AI 影片時其一 selected | 先估價、取得使用者同意才生成；Colab 要使用者自己登入 |
@@ -2289,6 +2416,7 @@ python3 "$SKILL/apply_shots.py" --project "$P"
 
 - `scenes` 的數字是 `audio_meta.json` 裡該句的子句序號，`apply_shots.py` 換成真實秒數，寫成 `Scene 1 (0.0–1.6s) [VO: 「…」]: …` 放回 `STORYBOARD.md`。旁白改過就重跑。
 - `blueprint` 只能是 `<id> (Adapt)`、`<id> (Reproduce)` 或 `compose`；id 要在 `$FE/../hyperframes-animation/blueprints/` 找得到。`rules` 的每個名稱都要在 `.../hyperframes-animation/rules/` 有檔案，工作包會把它們的寫法內嵌進去。
+- 內容非 3D 講不清楚（地形、分子、天體、立體圖形、物理模擬）時直接排成 three.js 格，不用先問：該格 `note` 寫 `3D`，派工時附上 [threejs-frames.md](threejs-frames.md) 與範本 `assets/explainer/three_scene.example.html`。
 - 命名過的效果（掃描線、粒子、閃光）先查官方元件庫，查不到才自己畫：`npx --yes hyperframes@latest catalog --query "<描述>" --json`。
 
 ## 7. 逐格製作
@@ -2300,6 +2428,7 @@ cp "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_context.
 
 - 填好 `_dispatch_context.md` 的每個 `<…>`：專案路徑、畫布、字幕帶上限（1080 高時 y ≤ 896；髮絲線 880 是畫出來的線，不是第二個上限）、`## Video direction` 原文、內容色、共用素材（哪些部件不能變形、哪些線段可以延長）、相鄰格要接的幾何。範本最後的〈Overrides〉一節把官方 `_role.md` 和本 skill 衝突的地方逐條講定（自己預覽、id 寫法、0.5 秒主角、可讀檔案、規則配方、字幕帶），不要刪。
 - `theme.json` 在派工前就要寫好（至少三色與 `source`）：worker 的單格預覽靠它套色。
+- 有 3D 格時，派工前由主控 Agent 把 `three.min.js` 放進 `$P/assets/lib/`（取得方式見 [threejs-frames.md](threejs-frames.md) 第 1 條）；worker 不能自己下載。少了它 `lint` 不會發現（只檢查 script 標籤有沒有寫），預覽會沒有 3D 畫面、console 報 `THREE` 未定義，所以派工前先確認：`test -f "$P/assets/lib/three.min.js"`。
 - 每格的工作者依序讀：`_role.md` → `_dispatch_context.md` → 自己的工作包 → `frame.md` → 共用素材，只寫自己的 `src` 檔。規則重點（全文在 `_role.md`，衝突時以 `_dispatch_context.md` 為準）：
   - 整個檔案只有一個 `<template>…</template>`，GSAP 與 CustomEase 的 `<script>`（照派工範本那兩行，附 SRI）、所有 `<style>`、`<script>` 都在裡面。
   - 根元素 `<div id="root" data-composition-id="<frame_id>" data-width data-height>`，**只用 `#root` 選擇器**給根樣式。
@@ -2451,7 +2580,13 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 ## 不吃本機硬體，但有其他成本
 
 - **平行派出的逐格 sub-agent**：很耗 token（上游 9 格的片每格約 14–22 萬；2026-10-23 驗收 6 格每格 21–26 萬、合計約 139 萬）。工作者會用 `preview_frames.py --frame` 在本機開瀏覽器預覽，同時跑時記憶體會有一陣高峰：16 GB 以下每批 3 格，8 GB 時預覽一次一個；4 格以下乾脆由主 Agent 依序做。同時跑幾個 worker 也容易撞到方案的用量上限，處理方式見 [explainer-workflow.md](explainer-workflow.md) §7。
-- **需要網路的部分**：Edge／ElevenLabs 旁白、各格從 CDN 載入 GSAP、`fetch_fonts.py`、`hf_official.py fetch`、Wikimedia 照片、雲端 H3、HyperFrames 為通用 `serif` 從 Google Fonts 補字型。
+- **需要網路的部分**：Edge／ElevenLabs 旁白、各格從 CDN 載入 GSAP、`fetch_fonts.py`、`hf_official.py fetch`、Wikimedia 照片、雲端 H3、HyperFrames 為通用 `serif` 從 Google Fonts 補字型；有 3D 格時，開工時從 registry.npmjs.org 取一次 three（之後放專案的 `assets/lib/`）。
+
+## 3D 格（three.js）
+
+- WebGL 有 GPU 就用 GPU；沒有時 Chrome 改用軟體算（SwiftShader），一樣渲染得出來。
+- 上游實測（依上游紀錄，本機未實跑）：55 秒、整支 3D 的等高線片，1920×1080、30 fps、high 品質，24 核桌機用顯示卡算約 145 秒（auto 只給 1 個 worker）；關掉瀏覽器 GPU、開 2 個 worker 改用軟體算約 163 秒；兩次輸出逐格比對 SSIM 約 0.998。同一台機器 105 秒的 2D 片約 85–90 秒，換算 3D 每秒片長約是 2D 的 2.5 倍。
+- 筆電沒有實測；軟體 3D 吃 CPU，可能慢上好幾倍。想先估時間：只用 `--quality draft` 渲染最重的那一段，量完再按片長換算。
 
 ## 刻意沒用到的 HyperFrames 選配
 
@@ -2672,6 +2807,17 @@ GSAP 沒有彈簧物理，下表是上游挑的近似值，輸出後用審查截
 - 全畫面轉場（白光、翻紙、淡到單色）要在下一段第一句之前做完，轉場中的單色畫面不超過 0.3 秒（本 skill）。
 - 用速度：拖影、擠壓從「這一格和上一格的數值差」推出來。
 - 每支影片一個高潮時刻，一路鋪陳到它，不要太早用掉。
+
+## 8.5 3D 格
+
+接法見 [threejs-frames.md](threejs-frames.md)，這裡只講好不好看。
+
+- 一個主角物件。往前推近一次，比繞著它轉好幾圈更能把注意力帶到重點；不要為了熱鬧而旋轉。
+- 鏡頭在幾個固定鏡位之間移動，用慢進慢出的緩動，轉場約 1.2–2.4 秒、落在旁白子句上；停住時只容許約 4° 以內的輕微漂移。
+- 讓觀眾看著「同一個東西」變形（地圖隆起成山、山壓回地圖、展開圖摺起來），比切換兩張圖更容易理解兩者的關係。
+- 光源用暖色主光加冷色輪廓光，再補一盞半球光；不要全白平光。
+- 有誇大比例就在畫面上註明（「示意・高度放大 N 倍」）。
+- 標籤跟著它指的東西移動，轉到背面就收起來；字級規則和 2D 相同。
 
 ## 9. 反模式
 
@@ -3295,6 +3441,14 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>]
 - 同一個元素（主角、章節卡、髮絲線）在每個出現的場景裡看起來都一樣。
 - 照片標了作者與授權，AI 生成的畫面標了「AI 生成」。
 
+3D 格（有 three.js 格時；接法見 [threejs-frames.md](threejs-frames.md)）
+- 每一次鏡頭轉換的中途與結尾都要截圖；只看落定畫面，會漏掉轉場時標籤亂飄、物體互相穿過。
+- 標籤看得到（沒有因為 CSS 選擇器寫錯而消失）、沒有躲到物體後面，也沒有飄在空中、對不到它指的東西。
+- 貼在曲面上的線（等高線、軌跡）沒有沉進去或斷成一段一段。
+- 主體沒有被畫面邊緣切掉；比例有誇大時畫面上有註明。
+- 這一格從它自己的第 0 秒開始動，而不是從半途開始（沒有減掉 `data-start` 的典型症狀）。
+- 想確認輸出穩定：用 GPU 和加 `--no-browser-gpu` 各渲染一次比對畫面，上游實測 SSIM 0.998（依上游紀錄，本機未實跑）。
+
 聲音（有聲音時）
 - 響度：A 模式由 `check_render.py --loudness` 量（目標 −14 LUFS、true peak ≤ −1 dBFS）；B 模式是使用者自己的歌，不改它的響度。
 - 聲畫同步：B 模式看每段副歌第一句的字幕是否對拍；A 模式看揭示是否落在唸到那個詞的時候。AAC 會讓聲音固定晚約 20 毫秒，從頭到尾不變，不用修。
@@ -3380,7 +3534,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/third-party-licenses
 
 A 模式的流程、品味規則、審查循環、媒體層、踩坑第 1–32 條，以及下列腳本，改編自 `mathruffian-dot` 的三個 repo：`claude-motion-explainer`、`claude-motion-explainer-images`、`claude-motion-explainer-video`（MIT）：
 
-- 照原樣或小幅修改：`apply_shots.py`、`theme.py`、`patch_captions.py`、`unify_frames.py`、`subset_fonts.py`、`voice_meta.py`、`fix_voice.py`、`hw_check.py`、`sheet.py`、`find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`、`review_times.py`、`h3_runner.py`，以及 `assets/explainer/` 的範本與 `references/theme-json.md`。
+- 照原樣或小幅修改：`apply_shots.py`、`theme.py`、`patch_captions.py`、`unify_frames.py`、`subset_fonts.py`、`voice_meta.py`、`fix_voice.py`、`hw_check.py`、`sheet.py`、`find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`、`review_times.py`、`h3_runner.py`，以及 `assets/explainer/` 的範本（含 2026-11-23 加入的 3D 格範本 `three_scene.example.html`）與 `references/theme-json.md`。`references/threejs-frames.md` 是依上游 `references/threejs.md` 改寫的。
 - 改寫：`fetch_fonts.py`（原為 `fetch_fonts.sh`，改成不寫死版本）、`narrate_lines.py`（取代 `edge_tts_voice.py`、`breeze_voice.py`、`tts_jobs.py`，改走共用 voice-reply）。
 - 每支腳本的說明開頭寫了出處與本 skill 改了什麼。
 
@@ -3452,6 +3606,63 @@ B 模式（單一主檔短片、歌詞 MV）的流程、腳本與起始專案是
 
 本 skill 不含任何產品 logo、照片或商標；範本裡只以文字提到上游範例片用過的檔名、授權與來源。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_THIRD_PARTY_LICENSES_MD_B6BFD13B0C
+
+# code-animation-video/references/threejs-frames.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/threejs-frames.md")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/threejs-frames.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_THREEJS_FRAMES_MD_C031791AD5'
+# 3D 格：在 A 模式裡用 three.js（2026-11-23 起）
+
+通用的 HyperFrames × three.js 契約（照 `hf-seek` 畫、不用 `requestAnimationFrame`、資源先載好）以共用 `three` skill 為準，本檔只補 A 模式實際會踩的接法。**和 `three` skill 衝突時（載入方式、色碼寫法、材質、可以跑的指令）一律以本檔與 `_dispatch_context.md` 為準**：A 模式用本機的傳統 script 版 `three.min.js`（不用 CDN ES module）、色碼寫字串（不寫 `0x` 數字）、材質用 Lambert；worker 只用 `preview_frames.py` 看自己的格，`lint`／`validate` 由主控 Agent 在組裝後跑。範本：`assets/explainer/three_scene.example.html`（一顆傾斜的星球、一根粗地軸、一個跟著物體走的標籤，鏡頭往前推近）。來源與授權見 [third-party-licenses.md](third-party-licenses.md)。2026-11-23 本機用範本做過一次兩格小專案（3D 格從全片第 2 秒開始）：`hyperframes lint` 0 個錯誤（只有數字開頭 id 的警告，2D 格也一樣），`snapshot` 在全片 2.05 秒時畫面是這一格自己的開頭，標籤正常顯示；沒有做完整渲染。
+
+## 什麼時候排成 3D 格
+
+內容本身是空間關係、2D 線稿只能畫投影時才用；2D 講得清楚就留在 2D。不用另外問使用者，但在 `BRIEF.md`「自行決定」寫一句理由。
+
+| 內容 | 為什麼要 3D |
+| :-- | :-- |
+| 地形、等高線、剖面 | 要教的就是「平面圖 ↔ 立體」怎麼互換 |
+| 分子、晶格、DNA | 結構在空間裡，平面只剩投影 |
+| 公轉、自轉、月相、四季 | 角度與相對位置要轉著看才懂 |
+| 立體圖形的展開、截面、旋轉體 | 靠連續變形把平面和立體連起來 |
+| 拋體、單擺、場線 | 先把整段軌跡算好，再依時間查表 |
+
+在 `shots.json` 該格的 `note` 寫 `3D`，派工時這一格的 worker 才知道要讀本檔與 `three` skill。主控 Agent 在 `_dispatch_context.md` 填好 `<skill>`、`<skills root>` 兩個絕對路徑，worker 才找得到本檔與範本（範本不在專案裡）。
+
+## 接法（每條都有人踩過）
+
+1. **腳本放在這一格自己的 `<template>` 裡**：`<script src="assets/lib/three.min.js">` 寫在 `index.html` 的 `<head>` 會讓 lint 報 `missing_three_script`。用傳統 script 版（全域 `THREE`）：r149 是最後一個沒有棄用警告的版本；r150–r160 仍附 `build/three.min.js` 但會在 console 警告；r161 起只剩 ES module 與 CommonJS、沒有瀏覽器全域版（2026-11-23 以 jsDelivr 檔案清單查證）。取得方式（在暫存資料夾做，不要每次渲染去 CDN 抓）：
+
+   ```bash
+   npm pack three@0.149.0          # r149，相容上限，理由見下一句
+   tar xzf three-0.149.0.tgz
+   mkdir -p "$P/assets/lib" && cp package/build/three.min.js "$P/assets/lib/"
+   shasum -a 256 "$P/assets/lib/three.min.js"   # 抄進 ASSETS.md，和字型一樣
+   ```
+
+   這是刻意保留的相容上限（理由：r161 起拿掉傳統 script 版，r150–r160 會在 console 印棄用警告），不是一般的版本釘選；**由主控 Agent 在派工前放好**（[explainer-workflow.md](explainer-workflow.md) §7），worker 不自己下載；抓「最新版」會拿到只有 ES module 的套件，載不起來。
+2. **`hf-seek` 帶的是整支片的時間**：一格如果從第 2 秒開始，全片 2.5 秒時收到的是 2.5，不是 0.5。沒減掉的話，3D 動畫會從半途開始播。起點從 `index.html` 裡同一個 composition id、帶 `data-start` 屬性的宿主節點讀出來（範本裡的 `host` 變數），`renderAt` 第一行就減掉。只有整支片只有一格、從 0 開始時才看不出這個錯。
+3. **每個可見狀態都只由這一格的時間算出來**：鏡頭、位置、透明度、顏色全在 `renderAt(t)` 裡重算。渲染時每一幀會亂序分給不同 worker，任何累加狀態都會錯。物理或粒子在載入時先算成陣列，亂數固定 seed。
+4. **renderer 開 `preserveDrawingBuffer: true`、`alpha: true`、透明清除色**，底色交給頁面，三色主題才換得到。
+5. **註冊兩件事**：`window.__hf.buildReady["<id>"]` 放一個「字型與幾何都準備好」的 promise；照常放一條長度等於這一格的 GSAP 時間軸到 `window.__timelines["<id>"]`。
+6. **顏色一律寫 `"#rrggbb"` 字串**（`new THREE.Color("#3E7CC9")`），取自 `frame.md` 的來源色票。`theme.py` 是在檔案裡換色碼字串，`0x3E7CC9` 這種數字它看不到，換主題後 3D 會留在舊色。材質用 ink／ink-soft（會換成主色）；本身就是內容的顏色（例如橘色地軸）照寫，並列進 `_dispatch_context.md` 的內容色；強調色進不了 canvas，只能透過 `accent-*` class 給 HTML 標籤。
+7. **要看得見的線用細圓柱**：WebGL 的線寬固定 1 px，1080p 上幾乎消失。段數多（等高線、軌跡）時用 `InstancedMesh`，每段一根圓柱，長度略放大一點蓋住接縫；上游一支片約 2,500 段，每幀重算矩陣仍順。
+8. **標籤做成 HTML，不畫進 3D**：每幀把錨點 `project(camera)` 換成螢幕座標再設 `left`／`top`；投影後 `z ≥ 1`（跑到鏡頭後面）就隱藏。字級用 px（cqw 要有 container 祖先才準），不小於 32 px，避開字幕區。標籤用 `accent-*` class，`theme.py` 才會套強調色。格 id 以數字開頭（例如 `03-globe`），`#03-…`、`.03-…` 是無效的 CSS 選擇器，整條規則會被丟掉；一律用 `[id="…"]`、`[class~="…"]`（範本已這樣寫）。
+9. **貼著曲面畫的線會陷進表面**：把曲面材質的 `polygonOffset` 打開（兩個參數都設 3 左右），再讓線離表面高出一點點。
+10. **立體與平面互換**：幾何的 y 存真實數值（例如公尺），畫的時候改 `mesh.scale.y`（1 → 0）。法線會跟著縮放修正，壓平時光線變均勻，看起來就是一張地圖。高度有誇大，畫面上要寫「示意・高度放大 N 倍」。
+11. **燈光與材質**：一盞偏暖的主光（左上）、一盞偏冷的輪廓光（後方）、一盞半球光；材質用 `MeshLambertMaterial`，沒有 GPU 時比 Standard 快很多。
+12. **擠在一起的數字標籤**：放在線距最寬的那一側，上下錯開；重點標籤出現時先把其他標籤收掉，否則 `hyperframes check` 報文字重疊。
+
+## 鏡頭
+
+- 每個鏡位寫成一組參數（俯角、方位角、距離、注視點、畫面偏移），轉場在兩組參數之間做緩動內插，時間點跟旁白的子句對齊（約 1.2–2.4 秒），停留時的漂移不超過約 4°。品味規則見 [motion-design.md](motion-design.md)〈3D 格〉。
+- 正上方俯視（地圖）用 89° 多一點的俯角，剛好 90° 時 `lookAt` 會不穩。
+- 旁邊要放字卡時，用 `camera.setViewOffset(W, H, 偏移, 0, W, H)` 把畫面推到一側，不要移動物體。
+
+## 審查與渲染
+
+- 3D 格的審查重點在 [review-loop.md](review-loop.md)〈3D 格〉：每一次鏡頭轉換都要截中間和結尾，不只截落定的畫面。
+- 沒有獨立顯示卡也渲染得出來：Chrome 會改用軟體算 WebGL。時間估算見 [hardware.md](hardware.md)〈3D 格〉。
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_THREEJS_FRAMES_MD_C031791AD5
 
 # code-animation-video/scripts/ai_video.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/ai_video.py")"

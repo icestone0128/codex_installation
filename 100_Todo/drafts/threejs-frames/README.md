@@ -1,5 +1,7 @@
 # 草稿：code-animation-video 的 3D 格（three.js）
 
+> 狀態：2026-11-23 Arry 決定在 AGENTS.md 加第五類版本例外，同日修好下列問題並整合進 `code-animation-video` 0.4.7；本資料夾只是歷史草稿，主版本在全域 skill。
+
 2026-11-23 週一上游追蹤（mathruffian 群組）的整合草稿。全新 Agent 唯讀驗收兩輪後仍有中度以上問題，依 upstream-refresh 規則從 skill 還原，改成提案，草稿留在這裡。來源：mathruffian-dot/claude-motion-explainer（MIT）2026-11-16 的 3D 格做法；範本改編自上游，保留署名。
 
 ## 第二輪驗收還沒解決的問題
