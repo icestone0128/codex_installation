@@ -37,4 +37,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-17 09:09，Claude Code（claude-opus-5-5），device=Arrys-MacBook-Air；第二次收工。今天完成外部教材整合（bba92da）、11-16 提案第 2–4 項（9a4016d）、kie_suno 與 worktree 路徑修正（0fc55a8）、backlog 整理（f1164af）；收工複驗 LazyPack 53 identical／0 to change、knowledge 12 identical、0 version pin，懶人包與 Arry 助手鏡像 `diff -qr` 一致；skills 103／Codex 98、0 截斷；chezmoi status clean。
+- 2026-11-22 16:38，Claude Code（claude-opus-5-5），device=Arrys-MacBook-Air；上游 engineering 群組重跑補齊：上游 `abeeaf95` 判定全部略過，27 個 skill 與 Item 40 baseline 統一（79d953a），全新 Agent 驗收 7 項 PASS；收工複驗 LazyPack 0 to change、0 version pin、懶人包與 Arry 助手鏡像一致。
