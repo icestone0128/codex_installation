@@ -6,7 +6,8 @@
 - 資料層：每個主題一個主版本（`knowledge/agent-execution-strategy.md`〈主題主版本表〉），`check_context_budget.py` 只把關 HANDOFF 形狀與跨檔重複（11-01 拿掉所有檔案大小預算）；16 個專案三層去重已完成。Claude 自動記憶已關閉（`autoMemoryEnabled: false`），5 則已分流回共享層與 readmoo 專案。11-15 `core-rules.md` 新增〈zsh 指令寫法〉（Arry 同意升級，LazyPack Item 09 內嵌已重建）。
 - 三 Agent 契約：`core-rules.md` 定案三 Agent 終端機互調規格（`codex exec`、`claude -p`、`agy -p`）。本機已安裝 `antigravity-cli`（11-08 每週更新後為 1.5.3），實測指令通訊正常，納入每週更新排程。
 - 外部教材整合（11-17，commit bba92da）：`parallelization-strategy.md` 補三層隔離（子代理／組隊／worktree）與 worktree 陷阱，`subagent-strategy.md` 補委派交代清單，`coding-standards.md` 補〈先講假設，再動手〉，`agent-guardrails.md` 補〈Hook design principles〉，`codex-skill-creator` 補三條寫作規則，`startup-sync`／`shutdown-sync` 加第 0 步先列清單；LazyPack 09／10／11／16 已重建。實測：`.worktreeinclude` 會把未追蹤檔帶進 `claude --worktree`（2.1.311）、Codex `spawn_agent` 預設帶整段主線（0.169.0）。教材建議子代理改用較便宜的模型，Arry 決定維持 Opus（11-17）。
-- 資安（10-31）：全部 commit 與資料層複核完成，報告在 `100_Todo/archive/security-audit/`（不進 Git）；機密掃描器第十三輪（11-01）補三段點號密碼、10–19 字元亂碼 key、純字母 key，1 MB 分隔符長行 15 秒→0.7 秒；回歸 411／411，16 個 repo 實檔新舊比對 0 增 0 減，共用 hook。
+- 資安（10-31）：全部 commit 與資料層複核完成，報告在 `100_Todo/archive/security-audit/`（不進 Git）；機密掃描器第十三輪（11-01）補三段點號密碼、10–19 字元亂碼 key、純字母 key，1 MB 分隔符長行 15 秒→0.7 秒；回歸 411／411，16 個 repo 實檔新舊比對 0 增 0 減，共用 hook。11-25 `status` 加 hook 執行權限檢查（`not-executable` 會 exit 1），回歸 415／415。
+- Drive 上的 git（11-24～25）：`startup-sync/scripts/git_index_guard.py` 會把 Drive 停在 `.lock` 檔名的 git 檔改名回去（`GIT_LOCK`），startup／shutdown-sync 也會跑 `commit_secret_scan.py status`。18 個 repo 的 22 個 lock 已修好，89 個 skill 腳本、54 個 hook 的執行權限已補回。比較報告 `codex_symlink/memories/archive/2026-11-24-drive-git-lock-殘留比較報告.md`。
 - 全域 skills 103 個、Codex 可見 98 項；LazyPack 60 項，0 version pin。
 - LazyPack 去識別化（11-12，commit 3ff409c）：`Arry` 從 167 處降到 33 處，只剩 Item 09 的範例名稱「Arry 助手」；skill 主版本改成中性說法，視覺筆記的個人風格（簽名、作品集）移到私有的 `knowledge/visual-note-style-profile.yaml`，skill 會優先讀它。
 - 聲音路由（11-01 定案）：三條路線與引擎順序只寫在 `knowledge/聲音生成路由.md`。`voice-reply` 0.4.8：性別必填、克隆輸出不印私人 voice ID、機密克隆只跑標記本機的 runner、走到 ElevenLabs 先 exit 3 問 Arry；11-13 加 `--breeze-speaker-boost`；11-14 加〈Misread Words〉念錯字的讀音換字（只改送給引擎的文字、字幕留原字、依引擎記進 `knowledge/讀音換字表.md`），短劇與影片處理都指向它；11-15 補不帶提示詞聽寫與交付前專門聽換字表記過的字；11-17 定案交付前專門聽與先查表都只算〈本機紀錄〉，其他團隊的紀錄只當候選。11-17 也依 11-16 提案補 `media-asset-kit` 0.6.2（歌詞讀音看整個詞條、辭典台灣音和大陸預設不同就先換同音字）、讀音換字表收上游四筆、路由檔第 3 行改指向 skill。
@@ -23,7 +24,7 @@
 
 ## Next action
 
-- 11-24 Drive 上 git 的 lock 殘留（從 work_note_organization 分出的 session 處理）：guard 加 `GIT_LOCK`、LazyPack Item 09、10 已同步並提交。剩下：Mac mini 的 Drive 重建資料庫讓 `codex_symlink/skills` 89 個腳本掉了執行權限，已補回；到其他 Mac 開工時先跑 `sync-lazypack-embeds.py --dry-run`，若出現只差 `chmod +x` 的 Item，照 `codex_symlink/memories/archive/2026-11-24-skills執行權限恢復清單.tsv` 第一欄逐檔 `chmod u+x`，不要直接同步（會把 LazyPack 的 `chmod` 行刪掉）。
+- 其他 Mac 開工時（11-24 Drive 重建資料庫的後續）：hook 由 startup-sync 第 8 步自動抓；skill 腳本的執行權限要先跑 `sync-lazypack-embeds.py --dry-run`，若出現只差 `chmod +x` 的 Item，照 `codex_symlink/memories/archive/2026-11-24-skills執行權限恢復清單.tsv` 第一欄逐檔 `chmod u+x`，不要直接同步（會把 LazyPack 的 `chmod` 行刪掉）。
 - 11-23 mathruffian 上游：Arry 決定在 AGENTS.md 加第五類版本例外（舊載入格式的相容上限），3D 格（three.js）同日修好驗收問題後整合進 `code-animation-video` 0.4.7；版本檢查腳本日後可補 `npm pack` 規則與「相容上限」允許寫法（選做）；舊草稿 `100_Todo/drafts/threejs-frames/` 已不需要，等 Arry 同意再移到垃圾桶。
 - 聲音路由後續：ElevenLabs `api-default` 要不要拿掉（Default 聲音 12-31 停用，Agent 建議拿掉，等 Arry 決定）、Kie key 實測、GPU runner 實測（含繁轉簡確認）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - Colab：請 Arry 到 one.google.com〈福利〉確認有沒有 Colab；之後才做 Colab 測試短片與審核橋接假資料測試：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
@@ -39,4 +40,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-22 16:38，Claude Code（claude-opus-5-5），device=Arrys-MacBook-Air；上游 engineering 群組重跑補齊：上游 `abeeaf95` 判定全部略過，27 個 skill 與 Item 40 baseline 統一（79d953a），全新 Agent 驗收 7 項 PASS；收工複驗 LazyPack 0 to change、0 version pin、懶人包與 Arry 助手鏡像一致。
+- 2026-11-25 00:10，Claude Code（claude-opus-5-5），device=Mac-mini；Drive 上 git 的 lock 殘留處理（從 work_note_organization 分出的 session）：guard 加 `GIT_LOCK`、22 個 lock 修好、skill 腳本與 hook 執行權限補回、`status` 抓 `not-executable`；commit dbde742、725847b 已推送；收工複驗 LazyPack 0 to change、knowledge 12 identical、0 version pin、懶人包與 Arry 助手鏡像一致。
