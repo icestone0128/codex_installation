@@ -788,7 +788,7 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming 本機配音、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、Blender"
-  version: "0.7.0"
+  version: "0.7.1"
   last-updated: "2026-11-25"
 ---
 
@@ -859,7 +859,7 @@ python3 "$K" sfx 關門                   # 找音效；含分類名的說法也
 python3 "$K" stems song.mp3 --out stems   # 完整品質（預設）；輸出 *(Vocals)*.wav 與 *(Instrumental)*.wav（44.1kHz）；--fast 只用於快速試聽
 python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py" --stems stems --out bed.wav --source song.mp3 --keep 43.45-58.55   # 影片去人聲底軌，見 references/dialogue-bed.md
 python3 "$K" tts --text "連假要去哪裡？" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 預設 2 個版本；給 voice-reply runner 與上游備案用，一般台詞走 voice-reply
-python3 "$K" ming --text "今天的課程有3個重點。" --voice 灵楷 --out line.wav   # 或 --ref-audio 加 --ref-text；給 voice-reply runner 與試聽用，一般台詞走 voice-reply
+python3 "$K" ming --text "今天的課程有3個重點。" --voice 灵楷 --out line.wav   # 或 --ref-audio 加 --ref-text，或 --instruct 用文字描述聲音；給 voice-reply runner 與試聽用，一般台詞走 voice-reply
 
 H="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py"
 python3 "$H" estimate --duration 6 --count 40            # 估整支片
@@ -878,7 +878,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - **工具評估**：MiniMax 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。
 - 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。首幀模式的鏡頭有台詞時先告知並詢問：那段聲音由 H3 生成，不受男聲／女聲路線控制。拿不定時先各做一鏡給使用者看。
 - BreezyVoice 用在兩種情況：`voice-reply` 旁白與克隆路線在 `engines.json` 打開它的電腦上自動呼叫（使用者點名 BreezyVoice 時，在那台電腦用 `voice-reply --use narration --engine breezyvoice` 從它起跑）；`local-ai-short-film` 照上游時，H3 念錯、Ming 用不了或仍念錯的那幾句（通常由上游 runtime 或 Colab 自己跑）。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
-- Ming 3.0 只在 Apple Silicon Mac 由本工具箱執行；`voice-reply` 在 `engines.json` 打開 `ming` 又沒填 `command` 時自動呼叫 `media_kit.py ming`。繁體字會念錯，`ming_tts.py` 送進模型前自動逐字轉簡體並把數字轉國字，字幕與原稿不動（細節見 [references/components.md](references/components.md)〈Ming 3.0〉）。內建聲音是中國口音，旁白要用哪一個由使用者試聽後挑選，寫進 `engines.json` 的 `ming.voices`；不替使用者決定。
+- Ming 3.0 只在 Apple Silicon Mac 由本工具箱執行；`voice-reply` 在 `engines.json` 打開 `ming` 又沒填 `command` 時自動呼叫 `media_kit.py ming`。繁體字會念錯，`ming_tts.py` 送進模型前自動逐字轉簡體並把數字轉國字，字幕與原稿不動（細節見 [references/components.md](references/components.md)〈Ming 3.0〉）。內建聲音是中國口音，旁白要用哪一個由使用者試聽後挑選，寫進 `engines.json` 的 `ming.voices`；不替使用者決定。要台灣腔時用 `--instruct` 描述聲音（聲音設計）做試聽：同一段描述每次都會是不同的聲音，所以使用者挑中的那一段要存下來當 `narration_refs` 參考音，之後每句都照它克隆，不要每句重新設計。
 - 音效當提示音、和台詞放在一起時（原專案團隊公開教學影片的做法，當起點用）：短促的提示音比台詞早約 0.35 秒響起；尾音拖長的（例如「叮」）響起後至少等約 0.8 秒再開口。兩者疊在一起會蓋掉台詞的第一個音，片中 Boarding 就被聽成 Warding。調完要聽混好的版本。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
@@ -991,7 +991,8 @@ media-asset-kit/
 - 來源：`inclusionAI/Ming-3.0-tts` 的 0.5B 模型，用社群轉成 MLX 的 `mlx-community/Ming-3.0-tts-0.5B-8bit`（MIT，約 1.5GB），由 `mlx-audio` 執行（一律裝最新版；模型卡寫 0.6.1 以前的版本載得進來但會念錯字）。只給 Apple Silicon Mac 用；NVIDIA 電腦照 `local-ai-short-film` 上游的 `make_ming.py`，再把 `voice-reply` 的 `engines.json` `ming.command` 指過去。
 - 實測（2026-11-25，Mac mini M5 Pro 64GB）：念 6–8 秒的中文約 2 秒（含載入），峰值記憶體約 1.9GB；本機 Whisper 聽寫一字不差。
 - **繁體字會念錯**：「軟體」「測試」念成別的字，同一句改成簡體就全對。`ming_tts.py` 在送進模型前把台詞和參考音逐字稿逐字轉成簡體（OpenCC `tw2s`，只換字形、不換用語），阿拉伯整數照 BreezyVoice 的表轉成國字；字幕與原稿不動。BreezyVoice 用的注音標記（`[:ㄐㄧㄚ4]`）在這裡會被拿掉。
-- 兩種念法：內建聲音（`--voice 灵楷`，官方清單裡的中文聲音名稱是簡體字，要照抄）或參考聲音（`--ref-audio` 加一字不差的 `--ref-text`）。內建聲音是中國口音，給旁白用之前要讓使用者試聽挑選；參考聲音與 BreezyVoice 相同，要有使用權，真人要本人同意。
+- 三種念法：內建聲音（`--voice 灵楷`，官方清單裡的中文聲音名稱是簡體字，要照抄）、參考聲音（`--ref-audio` 加一字不差的 `--ref-text`），或聲音設計（`--instruct` 用文字描述聲音）。內建聲音約 70 個都是中國口音（方言只有粵語、川渝話），給旁白用之前要讓使用者試聽挑選；參考聲音與 BreezyVoice 相同，要有使用權，真人要本人同意。
+- 聲音設計可以描述出台灣腔（2026-11-25 作者試聽確認），但**每次跑出來的聲音都不同**（同一段描述重跑，音檔就不一樣）。所以只拿來做試聽：挑中的那一段存下來當參考音，之後每句旁白都照它克隆，整支片才會是同一個聲音。合成出來的設計聲音不是任何人的聲音，當參考音不需要本人同意。
 - 輸出 44.1kHz 單聲道 wav；長句由 mlx-audio 自己切段，`ming_tts.py` 接成一個檔。偶爾停不下來或念錯時，重跑一次。
 - 授權：程式與權重 MIT，可商用；內建聲音的使用規範照上游 README 的使用聲明。
 
@@ -1981,7 +1982,7 @@ Subcommands:
   sfx       search the CC0 sound-effect library by keyword / category / length
   stems     split a song or recording into vocals and accompaniment (BS-RoFormer)
   tts       speak a line in a reference voice with BreezyVoice (Taiwanese Mandarin)
-  ming      speak a line with Ming 3.0 (Apple Silicon, MLX): a built-in voice or a reference voice
+  ming      speak a line with Ming 3.0 (Apple Silicon, MLX): built-in voice, reference voice or voice design
 
 Standard library only, Python 3.9+, macOS / Linux / Windows. Runtimes live in
 MEDIA_KIT_HOME (default $AGENT_DATA_HOME/media-asset-kit), which is per-machine,
@@ -2551,7 +2552,7 @@ def tts(home: Path, *, text: str | None = None, ref_audio: str | None = None, re
 
 
 def ming(home: Path, *, text: str, out: str, voice: str | None = None, ref_audio: str | None = None,
-         ref_text: str | None = None) -> int:
+         ref_text: str | None = None, instruct: str | None = None) -> int:
     root = home / "ming"
     py = venv_python(root / "venv")
     if not (py.exists() and (root / "model" / "model.safetensors").exists()):
@@ -2560,18 +2561,21 @@ def ming(home: Path, *, text: str, out: str, voice: str | None = None, ref_audio
     cmd = [py, HERE / "ming_tts.py", "--home", root, "--text", text, "--out", Path(out).expanduser().resolve()]
     if voice:
         cmd += ["--voice", voice]
+    if instruct:
+        cmd += ["--instruct", instruct]
     if ref_audio:
         cmd += ["--ref-audio", Path(ref_audio).expanduser().resolve(), "--ref-text", ref_text or ""]
     return subprocess.run([str(c) for c in cmd], env={**os.environ, "PYTHONUTF8": "1"}).returncode
 
 
 def cmd_ming(args: argparse.Namespace) -> int:
-    if not (args.text and args.out) or (bool(args.voice) == bool(args.ref_audio)) or \
-            (bool(args.ref_audio) != bool(args.ref_text)):
-        print("需要 --text、--out，再加 --voice <內建聲音> 或 --ref-audio 與 --ref-text（逐字稿要一字不差）其中一組。")
+    picked = sum(bool(x) for x in (args.voice, args.ref_audio, args.instruct))
+    if not (args.text and args.out) or picked != 1 or (bool(args.ref_audio) != bool(args.ref_text)):
+        print("需要 --text、--out，再加下面其中一種：--voice <內建聲音>、--instruct <用文字描述聲音>、"
+              "--ref-audio 與 --ref-text（逐字稿要一字不差）。")
         return 2
     return ming(args.home, text=args.text, out=args.out, voice=args.voice, ref_audio=args.ref_audio,
-                ref_text=args.ref_text)
+                ref_text=args.ref_text, instruct=args.instruct)
 
 
 def cmd_tts(args: argparse.Namespace) -> int:
@@ -2619,6 +2623,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--text")
     p.add_argument("--out")
     p.add_argument("--voice", help="內建聲音，例如 灵楷、灵小柔")
+    p.add_argument("--instruct", help="用文字描述聲音（聲音設計）；每次都會是新的聲音，只拿來試聽")
     p.add_argument("--ref-audio")
     p.add_argument("--ref-text")
     p.set_defaults(func=cmd_ming)
@@ -2637,12 +2642,17 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/ming_tts.py" <<'AGENT_LAZYPA
 #!/usr/bin/env python3
 """Ming 3.0 TTS runner for Apple Silicon (media-asset-kit skill). Runs inside the Ming venv.
 
-Speaks Mandarin with Ming-3.0-tts 0.5B through mlx-audio, either in a reference voice
-(wav + its exact transcript) or in one of Ming's built-in voices. Called by
-`media_kit.py ming`, which picks the interpreter.
+Speaks Mandarin with Ming-3.0-tts 0.5B through mlx-audio in one of three ways: a reference
+voice (wav + its exact transcript), one of Ming's built-in voices, or a voice described in
+words (voice design). Called by `media_kit.py ming`, which picks the interpreter.
 
   ming_tts.py --home <MING_HOME> --text "..." --out out.wav --voice 灵楷
   ming_tts.py --home <MING_HOME> --text "..." --out out.wav --ref-audio ref.wav --ref-text "..."
+  ming_tts.py --home <MING_HOME> --text "..." --out out.wav --instruct "台灣年輕女性，明顯台灣腔…"
+
+Voice design draws a new voice on every run (same description, different audio), so it is
+for auditions only: to keep one voice across a whole piece, save the take the user picked
+and use it as the reference voice for every line.
 
 Text handling (measured 2026-11-25 on Mac mini M5 Pro): Ming misreads Traditional
 characters (軟體 and 測試 came out wrong) but reads the same line written in Simplified
@@ -2694,16 +2704,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--text", required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--voice", help="built-in voice name, e.g. 灵楷")
+    p.add_argument("--instruct", help="describe the voice in words (voice design); a new voice each run")
     p.add_argument("--ref-audio")
     p.add_argument("--ref-text")
     p.add_argument("--lang", default="zh")
     args = p.parse_args(argv)
     if bool(args.ref_audio) != bool(args.ref_text):
         p.error("--ref-audio and --ref-text go together (the transcript must match the audio exactly)")
-    if not args.voice and not args.ref_audio:
-        p.error("give --voice or --ref-audio/--ref-text")
-    if args.voice and args.ref_audio:
-        p.error("give --voice or a reference, not both")
+    if sum(bool(x) for x in (args.voice, args.ref_audio, args.instruct)) != 1:
+        p.error("give exactly one of --voice, --instruct, or --ref-audio/--ref-text")
 
     import mlx.core as mx
     import numpy as np
@@ -2716,6 +2725,9 @@ def main(argv: list[str] | None = None) -> int:
     kwargs = {"text": prepare(args.text), "lang_code": args.lang, "verbose": False}
     if args.voice:
         kwargs["voice"] = args.voice
+    elif args.instruct:
+        kwargs["instruct"] = to_simplified(args.instruct)
+        kwargs["use_zero_spk_emb"] = True
     else:
         kwargs["ref_audio"] = str(Path(args.ref_audio).expanduser())
         kwargs["ref_text"] = prepare(args.ref_text)

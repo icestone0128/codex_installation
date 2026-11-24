@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-25 第三次更新：Ming 的旁白可以有台灣腔。Ming 的約 70 個內建中文聲音都是中國口音，[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.7.1）的 `media_kit.py ming` 新增 `--instruct`（聲音設計，用文字描述聲音，例如台灣腔）。同一段描述每次跑出來的聲音都不同，所以只拿來試聽：使用者挑中的那一段存成 `engines.json` 的 `narration_refs` 參考音，之後每句旁白都照它克隆，整支片同一個聲音；[[37-Voice-Reply-Skill-安裝]]（`voice-reply` 0.4.10）補上這個用法。設計出來的是合成聲音，當參考音不需要本人同意。作者 Mac mini 實測：男女各兩句新句子，每句約 2.3 秒，Whisper 聽寫全對。
+
 2026-11-25 第二次更新：Apple Silicon Mac 可以在本機跑 Ming 3.0 配音。[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.7.0）新增 `ming` 元件與 `media_kit.py ming`：用 mlx-audio 跑社群轉好的 `Ming-3.0-tts-0.5B-8bit`（MIT，約 1.5GB），念 6–8 秒的中文約 2 秒；Ming 遇到繁體字會念錯，所以送進模型前自動逐字轉簡體、數字轉國字，字幕與原稿不動。[[37-Voice-Reply-Skill-安裝]]（`voice-reply` 0.4.9）在 `engines.json` 打開 `ming` 又沒填 `command` 時自動用這個 runner；旁白沒有參考音時，可用 `ming.voices` 指定男女各一個內建聲音（使用者試聽後挑選，沒挑就跳過 Ming），克隆路線一律用本人參考音、不會換成內建聲音。作者 Mac mini 實測：離線測試 50 項通過，旁白與本機克隆各走一次真實流程，Whisper 聽寫一字不差。
 
 2026-11-25 更新：[[54-Data-Review-Bridge-Skill-安裝]]（`data-review-bridge` 0.3.0）加上 Apple Silicon 本機審核路線：統一記憶體 48GB 以上的 Mac 用 Homebrew 的 llama.cpp 起兩個只聽本機的伺服器（Qwen3.8-27B 看文字圖片、Qwen3-ASR 聽錄音），資料不離開這台電腦、不花 Colab 單元。新增 `server download`（列出檔名與大小，同意才下載，下載後比對 sha256）、`server start`／`stop`／`status` 與 `review <run_id>`；上游 `bridge run --local` 不做語音辨識，實測會把含學號電話的語音留言判成通過，所以 Apple 上改用 `review`。另外補上本機審 PDF／xlsx 要的套件，macOS 的假資料改用內建中文語音與黑體。作者 Mac mini 實測：假資料 11/11、保留測試 6/6；防讀取 hook 沒有改動。

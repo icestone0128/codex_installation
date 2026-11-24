@@ -317,7 +317,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.9"
+  version: "0.4.10"
   last-updated: "2026-11-25"
 ---
 
@@ -425,6 +425,11 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
   default runner, or a custom `command` with `{voice}`); the output line shows
   `voice=<name>`. The user picks these by listening; never fill them in yourself.
   With neither, Ming is skipped as `ming-ref-missing`.
+- A narration reference can also be a Ming voice-design take (`media_kit.py ming
+  --instruct`, a voice described in words, e.g. a Taiwanese accent). Design draws a
+  new voice on every run, so save the take the user picked and point `narration_refs`
+  at it; every line then clones that one voice. A designed voice is synthetic, so it
+  needs no person's consent.
 - A cloned voice uses the profile's `ref_voice.wav` and `prompt.txt` and never a
   built-in voice. Reference voices must be consented.
 - `"local": true` marks a runner that runs on this machine. Confidential clones
