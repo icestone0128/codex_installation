@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-25 更新：[[54-Data-Review-Bridge-Skill-安裝]]（`data-review-bridge` 0.3.0）加上 Apple Silicon 本機審核路線：統一記憶體 48GB 以上的 Mac 用 Homebrew 的 llama.cpp 起兩個只聽本機的伺服器（Qwen3.8-27B 看文字圖片、Qwen3-ASR 聽錄音），資料不離開這台電腦、不花 Colab 單元。新增 `server download`（列出檔名與大小，同意才下載，下載後比對 sha256）、`server start`／`stop`／`status` 與 `review <run_id>`；上游 `bridge run --local` 不做語音辨識，實測會把含學號電話的語音留言判成通過，所以 Apple 上改用 `review`。另外補上本機審 PDF／xlsx 要的套件，macOS 的假資料改用內建中文語音與黑體。作者 Mac mini 實測：假資料 11/11、保留測試 6/6；防讀取 hook 沒有改動。
+
 2026-11-23 更新：[[51-Code-Animation-Video-Skill-安裝]]（`code-animation-video` 0.4.7；0.4.6 是同日稍早不含 3D 的版本）A 模式可以做 3D 格：地形、分子、天體、立體圖形這類 2D 講不清楚的內容直接排成 three.js 格，接法在 `references/threejs-frames.md`、範本 `assets/explainer/three_scene.example.html`（three 用傳統 script 版的相容上限 r149，r161 起上游已拿掉這種格式）；`codex_images.py` 可用 `"_style"` 定畫風、`"refs"` 附定裝圖讓人物前後一致（參考圖限專案內）；`unify_frames.py` 重跑不再弄壞 worker 自己寫的字型規則；審查加上「配樂開／關 A/B 聽寫」與音效時間。[[59-SOIL-Motion-Deck-Skill-安裝]]（`soil-motion-deck` 0.1.3）選動畫頁時提示 3D 內容改用 code-animation-video 的 three.js 格；存檔改用 helper 的 `save()`，並新增 `fix_cjk_fonts.py`，避免表格中文在 PowerPoint 編輯畫面變成方框；兩者都不覆寫既有檔案。
 
 2026-11-22 更新：[[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.17.0）新增 RunPod 備案：Colab 開不到 G4 時，用使用者自己儲值的 RunPod 只跑 H3。新增 `runpod`、`runpod-ack` 兩個子指令，會扣錢的 `start`、`batch` 有四道關卡：先確認授權地區、看過預估金額再加 `--yes`、`batch` 要寫明 `--stop-after` 或 `--keep-running`、上一次沒正常結束（或上游換掉了原本的機器）時要先到 RunPod 網頁確認沒有沒人管的機器。金鑰只用 `~/.codex/secrets/runpod_api_key`（權限 600，腳本不讀內容）。說明在 `colab-cloud.md`〈Colab 開不到 G4 時：RunPod〉。
@@ -329,7 +331,7 @@
 51：code-animation-video；用程式畫面做會動的影片，兩種模式：旁白解說片（子句對畫面、三色主題、授權照片與 AI 影片層、子句截圖審查與響度量測）與歌詞 MV／配樂短片（先量音檔、逐句時間表只用原稿、原創配樂、試片），自主完成並自我檢查；共用 `video-tool-evaluation` 的 `route-code-animation` 與 `asset-wikimedia-commons`
 52：ai-level-check；讀本機真實的 AI 對話紀錄（Claude Code、Codex、AntiGravity），產出有證據、可追溯的 AI 使用能力報告。含第 0 步隱私同意閘門、collect.py 跨 Agent 紀錄掃描、LV0–LV5 使用等級判準、四項系統驗證、16 型人物誌（風格不是分數）與 report-skeleton.html 單檔 HTML 報告交付
 53：media-asset-kit；影音素材工具箱，一支安裝腳本裝五個元件到每台機器的 `MEDIA_KIT_HOME`：58 個 CC0 真實錄音音效、BS-RoFormer 人聲／伴奏分離、BreezyVoice 台灣腔配音（Mac 用 CPU）、Blender，加上 MiniMax H3 雲端影片（先估價、使用者同意才送出）；`video-tool-evaluation` 新增五個 route
-54：data-review-bridge；私密資料審核橋接，讓 Colab 或本機的千問（Qwen3.8-27B＋Qwen3-ASR）照 yes／no 審核標準審文字、圖片、影片、錄音，Agent 只看得到編號與判定。安裝腳本 clone 上游工作資料夾到本機（拒絕雲端同步資料夾，上游更新先審閱）、建 venv、修正上游 Claude Code hook 並加上 Claude Code 與 Codex 共用的加強 hook、實測 8 種讀法、需要時裝 Colab CLI、跑離線測試；文字改寫自 CC BY-NC 4.0 上游，非商業使用
+54：data-review-bridge；私密資料審核橋接，讓本機（Apple Silicon 48GB 以上用內建的 llama.cpp 路線，含語音辨識；NVIDIA 自己起伺服器）或 Colab 的千問（Qwen3.8-27B＋Qwen3-ASR）照 yes／no 審核標準審文字、圖片、影片、錄音，Agent 只看得到編號與判定。安裝腳本 clone 上游工作資料夾到本機（拒絕雲端同步資料夾，上游更新先審閱）、建 venv、修正上游 Claude Code hook 並加上 Claude Code 與 Codex 共用的加強 hook、實測 8 種讀法、需要時裝 Colab CLI、跑離線測試；Apple 路線另有模型下載（同意才下載、比對 sha256）與本機伺服器啟停；文字改寫自 CC BY-NC 4.0 上游，非商業使用
 55：report-page；把研究、方案比較或成果做成一頁可離線的視覺化 HTML（提案／成果兩種模式），含深淺色與就地改字範本、只綁本機的寫回存檔伺服器與規格檢查腳本
 56：personal-wiki；把 2～3 份個人素材整理成第三人稱、標明公開／私人並附行內引用的 Markdown Wiki，含離線預覽與只輸出公開條目的版本
 57：stoic-review；依公版斯多葛原典（《沉思錄》《手冊》〈論憤怒〉）帶夜間復盤、晨間預演與情緒拆解，一次一題、結論由使用者寫，含危機停止條件
@@ -418,7 +420,7 @@ Coach Skill 的四個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 44 | `code-animation-video` | [[51-Code-Animation-Video-Skill-安裝]] | 可直接安裝；需要 Node.js 22 以上、FFmpeg、git。旁白解說片要 voice-reply（先問男聲女聲），AI 影片雲端 runner 要 media-asset-kit。給主題就自主做完：解說片子句對畫面、三色主題、子句截圖審查與響度量測；歌詞 MV 先量音檔、時間表只用原稿、先試片再全片；`check_render.py` 量測驗收。官方 HyperFrames skills 只放快取，所有指令加 `HYPERFRAMES_SKIP_SKILLS=1`，畫面預覽走不上傳的 `preview_frames.py` |
 | 45 | `ai-level-check` | [[52-AI-Level-Check-Skill-安裝]] | 可直接安裝；只用 Python 3 標準庫。掃描本機對話紀錄，人打的字與自動化分開，依真實證據定級 LV0–LV5、系統驗證與 16 型人物誌，產出單檔可攜 HTML 報告書 |
 | 46 | `media-asset-kit` | [[53-Media-Asset-Kit-Skill-安裝]] | 可直接安裝 skill；`media_kit.py install` 依元件安裝到 `MEDIA_KIT_HOME`，每個元件先檢查硬碟、下載可續傳並驗證；MiniMax 需要使用者自己的付費金鑰，送出前一定先估價；另附 AI 唱詞歌選路（Suno → 不營利 YuE2 → 營利 ACE-Step 1.5 XL，模型跑在 Item 50 的 NVIDIA 上游副本） |
-| 47 | `data-review-bridge` | [[54-Data-Review-Bridge-Skill-安裝]] | 可直接安裝 skill；`review_bridge_setup.py install` 把上游工作資料夾 clone 到本機（不能在雲端同步資料夾）、建 venv、修正上游 hook 並加上 Claude Code 與 Codex 共用的加強 hook（Codex 要在 `/hooks` 信任）、實測 8 種讀法、跑離線測試；本機有 NVIDIA 16GB 以上可自己起審核伺服器，否則用 uv 裝 Google Colab CLI，由使用者本人登入、同意每次花費與資料去向後才在 Colab G4 上審核；外部依賴：ffmpeg、Colab 運算單元（用 Colab 時） |
+| 47 | `data-review-bridge` | [[54-Data-Review-Bridge-Skill-安裝]] | 可直接安裝 skill；`review_bridge_setup.py install` 把上游工作資料夾 clone 到本機（不能在雲端同步資料夾）、建 venv、修正上游 hook 並加上 Claude Code 與 Codex 共用的加強 hook（Codex 要在 `/hooks` 信任）、實測 8 種讀法、跑離線測試；Apple Silicon 48GB 以上用 `server download`／`server start`／`review` 在本機審（模型檔同意才下載，約 23–32GB），NVIDIA 16GB 以上可自己起審核伺服器，否則用 uv 裝 Google Colab CLI，由使用者本人登入、同意每次花費與資料去向後才在 Colab G4 上審核；外部依賴：ffmpeg、llama.cpp（Apple 本機審核時）、Colab 運算單元（用 Colab 時） |
 | 48 | `report-page` | [[55-Report-Page-Skill-安裝]] | 可直接安裝；只用 Python 3 標準庫。單檔 HTML 範本、`check_report.py` 規格檢查、`serve_report.py` 本機寫回存檔（只綁 127.0.0.1、覆蓋前備份） |
 | 49 | `personal-wiki` | [[56-Personal-Wiki-Skill-安裝]] | 可直接安裝；只用 Python 3 標準庫。推薦放在 Obsidian vault；`build_preview.py` 產生本機預覽與只含公開條目的版本 |
 | 50 | `stoic-review` | [[57-Stoic-Review-Skill-安裝]] | 可直接安裝；純對話，不需要外部套件；來源為公版原典與自行翻譯 |

@@ -1,7 +1,8 @@
 # 54-Data-Review-Bridge Skill 安裝
 
 > 2026-10-11 建立。把一個公開的私密資料審核橋接工具（出處見〈授權〉）包成 Codex／Claude／AntiGravity 三 Agent 共用的 `data-review-bridge` skill。
-> 用途是讓 AI Agent 幫忙批次審核文字、表格、圖片、影片、錄音，但它自己讀不到資料：判斷由開源模型千問（Qwen）做，Agent 只寫審核標準、搬運資料、轉交判定。審核模型在本機跑得動就用本機；跑不動才租 Google Colab 的 G4 顯卡。
+> 用途是讓 AI Agent 幫忙批次審核文字、表格、圖片、影片、錄音，但它自己讀不到資料：判斷由開源模型千問（Qwen）做，Agent 只寫審核標準、搬運資料、轉交判定。審核模型在本機跑得動就用本機（Apple Silicon 48GB 以上用內建的 llama.cpp 路線，NVIDIA 16GB 以上自己起伺服器）；跑不動才租 Google Colab 的 G4 顯卡。
+> 2026-11-25 更新（0.3.0）：加上 Apple Silicon 路線，審核與語音辨識都在這台電腦上跑，見〈0.3.0：Apple Silicon 本機審核（2026-11-25）〉。
 
 ## 這個 Item 解決什麼
 
@@ -13,10 +14,13 @@
 - 開機、上傳資料都是一個指令就做了，沒有先擋下來問使用者花費與資料去向。
 - 上游的 agent 規則只對 Claude Code 有 hook，Codex 與 AntiGravity 沒有對應做法。
 
-本 Item 安裝三樣東西：
+- Apple Silicon 的 Mac 記憶體夠，上游卻一律送 Colab；上游的本機模式也把語音辨識關掉，而且它的語音辨識寫死 NVIDIA 顯卡。
 
-- **`data-review-bridge` skill**（寫入 `{{SYNC_ROOT}}/skills/data-review-bridge`）：一支跨平台的 `review_bridge_setup.py`（`detect`／`install`／`status`／`bridge`／`local`）、三 Agent adapter，以及三份改寫過的參考文件（隱私與限制、審核標準寫法、本機或 Colab）。
-- **上游工作資料夾**（由 `install` 從 GitHub clone 到本機、不在雲端同步資料夾的位置）與一個小 venv（Pillow、python-docx，放在 `$AGENT_DATA_HOME/data-review-bridge`）。
+本 Item 安裝這些東西：
+
+- **`data-review-bridge` skill**（寫入 `{{SYNC_ROOT}}/skills/data-review-bridge`）：一支跨平台的 `review_bridge_setup.py`（`detect`／`install`／`status`／`bridge`／`local`／`server`／`review`）、Apple 路線用的三支輔助腳本、三 Agent adapter，以及三份改寫過的參考文件（隱私與限制、審核標準寫法、本機或 Colab）。
+- **上游工作資料夾**（由 `install` 從 GitHub clone 到本機、不在雲端同步資料夾的位置）與一個小 venv（Pillow、python-docx、pypdf、openpyxl、OpenCC，放在 `$AGENT_DATA_HOME/data-review-bridge`）。
+- **Apple Silicon 本機審核模型**（48GB 以上的 Mac，使用者同意下載才裝）：ggml-org 轉出的 Qwen3.8-27B 與 Qwen3-ASR-1.7B GGUF 檔，64GB 以上約 32.3GB、48–63GB 約 23.1GB，放 `$AGENT_DATA_HOME/data-review-bridge/models/`，由 Homebrew 的 llama.cpp 執行。
 - **Google Colab CLI**（審核要上 Colab 時才裝）：用 `uv tool install -U google-colab-cli`，Windows 自動套上游的啟動修補。
 
 ## 這個 Item 不解決什麼
@@ -25,7 +29,8 @@
 | :-- | :-- |
 | 運算單元 | 要使用者自己的 Google AI 方案附的單元、Colab Pro 或隨用隨付 |
 | 替使用者登入 Colab | 登入一定由使用者本人在終端機做；Agent 不經手授權碼 |
-| 本機審核伺服器 | 有 16GB 以上 NVIDIA 顯卡時，要使用者自己起相容 OpenAI 介面的伺服器（vLLM 或 llama.cpp）；上游還沒實測這條路，本機語音辨識也還沒接好 |
+| NVIDIA 本機審核伺服器 | 有 16GB 以上 NVIDIA 顯卡時，要使用者自己起相容 OpenAI 介面的伺服器（vLLM 或 llama.cpp）；上游與本 Item 都還沒實測這條路，這條路的本機語音辨識也還沒接好（Apple Silicon 路線已內建，不在此列） |
+| 48GB 以下的 Mac | 27B 審核模型加語音辨識放不下，走 Colab |
 | 保證 Agent 讀不到 | hook 只是護欄；要技術上保證，讓 Agent 用另一個系統帳號執行，見 skill 的 `references/privacy-and-limits.md` |
 | 法規判斷 | 學生或客戶資料能不能送到國外雲端，要使用者依個資法與所屬單位規範自行確認 |
 | 去識別化以外的改寫 | 要把個資換成代號再交給 AI 處理，用 Item 49 的 `deid` |
@@ -36,6 +41,7 @@
 - Python 3.9 以上（跑 `review_bridge_setup.py`；上游工具用 venv 裡的 Python 3.10 以上，由 uv 準備）。
 - Git 與 uv。沒有的話：Git 用 `winget install --id Git.Git -e`（Windows）或 `xcode-select --install`（macOS）；uv 用 `curl -LsSf https://astral.sh/uv/install.sh | sh`（macOS／Linux）或 `winget install --id astral-sh.uv -e`（Windows）。
 - ffmpeg（做假資料的影片與錄音、跑上游離線測試）：macOS `brew install ffmpeg`；Windows `winget install --id Gyan.FFmpeg -e`。
+- Apple Silicon 本機審核：統一記憶體 48GB 以上、`brew install llama.cpp`，下載模型時能連 huggingface.co。
 - 能連 github.com 與 pypi.org；用 Colab 時要有運算單元。
 
 ## 安裝方式（共用步驟）
@@ -86,11 +92,24 @@ python3 "$S" bridge stop
 
 上游在 Colab 實測：假資料加兩張 AI 生成照片共 13 筆，以及重複 5 倍的 65 筆，判定全部符合預期答案。
 
+Apple Silicon（48GB 以上）改在本機跑假資料，不花單元：
+
+```bash
+S="{{SYNC_ROOT}}/skills/data-review-bridge/scripts/review_bridge_setup.py"
+python3 "$S" server download          # 先列出檔名、來源、大小；使用者同意後加 --yes
+python3 "$S" server start             # 預期最後一行 RESULT server=ok
+python3 "$S" local make_fake_data
+python3 "$S" bridge pack --inbox private/inbox/fake --criteria criteria/examples/text_personal_data.json --criteria criteria/examples/image_publish_check.json --criteria criteria/examples/video_publish_check.json --criteria criteria/examples/audio_personal_data.json
+python3 "$S" review <run_id>
+python3 "$S" local score_fake <run_id>
+python3 "$S" server stop
+```
+
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都呼叫同一支 `review_bridge_setup.py`；`bridge`、`local` 後面的參數原樣交給上游工具，但子指令前只接受完整的 `--config`。會開 Colab 或上傳資料的 `start`、`run`、`submit` 沒有 `--yes` 就停下並印出花費與資料去向；沒登入時，會呼叫 Colab CLI 的指令一律停下；上游訊息裡 `private/` 的檔名會換成 `<已遮蔽>`。工作資料夾裡的上游 `AGENTS.md` 教的是直接跑 `bridge/bridge.py`，沒有這些關卡；兩者不同時以 skill 為準。
-- Claude adapter：處理真資料時在工作資料夾開新的 Claude Code 對話，上游 hook（`.claude/settings.json`，`install` 已改成這台能執行的直譯器）與加強 hook（`.claude/settings.local.json`）才會生效；`start`、`run` 要幾分鐘，用背景執行。
-- Codex adapter：加強 hook 寫在工作資料夾的 `.codex/hooks.json`。Codex 要使用者信任這個專案，並在 `codex` 的 `/hooks` 審核、信任這個 hook 才會執行（hook 指令改了要重新信任）；實測沒信任前完全不擋。sandbox 要能寫工作資料夾、`$AGENT_DATA_HOME/data-review-bridge`、`~/.config/colab-cli`，並連 github.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）。
+- Claude adapter：處理真資料時在工作資料夾開新的 Claude Code 對話，上游 hook（`.claude/settings.json`，`install` 已改成這台能執行的直譯器）與加強 hook（`.claude/settings.local.json`）才會生效；`start`、`run`、`server download --yes`、`server start`、`review` 要幾分鐘，用背景執行。
+- Codex adapter：加強 hook 寫在工作資料夾的 `.codex/hooks.json`。Codex 要使用者信任這個專案，並在 `codex` 的 `/hooks` 審核、信任這個 hook 才會執行（hook 指令改了要重新信任）；實測沒信任前完全不擋。sandbox 要能寫工作資料夾、`$AGENT_DATA_HOME/data-review-bridge`、`~/.config/colab-cli`，並連 github.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）。Apple 本機審核另外要連 huggingface.co（只在下載時）、在 127.0.0.1 開埠、讓 llama-server 用 Metal；Codex sandbox 擋不擋 Metal 沒有實測，被擋時請使用者在終端機自己跑 `server start`。
 - AntiGravity adapter：用終端機工具執行；沒有驗證過的 hook，不讀 `private/` 靠規則自守。資料含臉、可辨識的聲音或學生個資時，建議改用 Claude Code 或已信任 hook 的 Codex。
 - Fallback：Agent 不能執行 shell 時，使用者自己在終端機跑上面的指令，把輸出貼回對話（輸出本來就只有筆數、編號與判定）。要技術上保證 Agent 讀不到，讓 Agent 用另一個系統帳號執行、`private/` 只給使用者自己的帳號讀，`pack` 與 `restore` 由使用者自己跑。
 - 驗證：`status` 輸出與 `RESULT` 行。
@@ -152,17 +171,44 @@ RESULT reviewer=colab commit=7bb8f93 hook=ok tests=ok cli=ok login=yes
 
 同時修正的中、低嚴重度問題：上游錯誤訊息帶出的檔名（實測打包時遇到沒有權限的檔案，會印出 `王小明_身分證.txt` 這種完整路徑）改成 `<已遮蔽>`；說明裡「Codex 沒有 hook」改正；本機審核預設的 8000 埠和 Google Workspace MCP 衝突；更新上游前要先審閱（用本機模擬分支測過：沒有 `--accept-upstream` 時停下並列出 commit，加了才更新並重新修好 hook）；Colab CLI 的 token 檔權限收緊成 600；`criteria-guide.md` 依工作順序重寫。
 
+### 0.3.0：Apple Silicon 本機審核（2026-11-25）
+
+作者換到 Mac mini（Apple M5 Pro、64GB 統一記憶體）後加上這條路線，讓資料完全留在本機、不必經過 Colab。
+
+- **選 llama.cpp 而不是 MLX**：查證時 Hugging Face 上兩種都有（ggml-org 的 GGUF 檔；mlx-community、lmstudio-community 的 MLX 4／5／6／8bit 與 `mlx-community/Qwen3-ASR-1.7B-8bit`）。Homebrew 版 llama.cpp 的 `llama-server` 一套就支援上游審核程式要的每一樣東西：base64 圖片、多張圖片（影片由上游先抽 16 張畫面）、OpenAI 形式的 JSON schema 結構化輸出、`chat_template_kwargs` 關思考模式，以及 Qwen3-ASR 的音訊輸入與 `/v1/audio/transcriptions`。MLX 要另外裝兩套伺服器，結構化輸出也沒驗證。
+- **新子指令**：`server download`（不加 `--yes` 只列出檔名、來源、大小；下載後比對 Hugging Face 公布的 sha256，紀錄在 `models.json`）、`server start`（先確認兩個埠都沒被別的程式佔用才啟動，只綁 127.0.0.1、關網頁介面、`--offline`，用合成資料自我測試）、`server stop`、`server status`、`review <run_id>`。`detect` 把 Apple Silicon 48GB 以上判成 `local-capable`；64GB 以上用 Q8_0，48–63GB 用 Q4_K_M。
+- **為什麼要有 `review`**：上游 `bridge run --local` 把語音辨識預設關掉，語音辨識程式也寫死 NVIDIA（`device_map="cuda:0"`）。`scripts/local_review.py` 匯入上游的 `bridge.py`，照上游步驟解開打包檔、呼叫上游的審核程式、檢查並發布安全結果，只把語音辨識交給 `scripts/asr_llama.py`（呼叫本機 Qwen3-ASR 伺服器，遇到不是本機的位址就拒絕）。llama.cpp 2026-11-20、11-22 才修好的兩個 Qwen3-ASR 問題（語言標記留在文字裡、錄音尾端可能漏掉），`asr_llama.py` 自己去掉語言標記、補一秒靜音。
+- **venv 補三個套件**：上游在 Colab 機器上才裝的 pypdf、openpyxl、OpenCC，本機審核時審核程式在 venv 跑，少了就審不了 PDF／xlsx、逐字稿也不會轉繁體。
+- **macOS 假資料**：上游只會用 Windows 中文語音，macOS 上兩段錄音變成測試音、預期答案降成 pass；圖片又因為找不到蘋方字型退回英文字。`scripts/mac_fake_data.py` 換成 macOS 內建的 Meijia 語音與系統黑體，再照常執行上游腳本。
+- **防讀取 hook 沒有改**：`scripts/private_guard.py` 與 0.2.0 相同（逐位元組比對），`install` 重跑後 `hook=ok tests=ok`（上游 hook 17/17、加強 hook 55/55、單元測試 9/9）。
+
+作者電腦的實測：
+
+| 項目 | 結果 |
+| :-- | :-- |
+| 邊界情況 | 伺服器沒開就 `review`、run_id 格式不對、8013 埠被別的程式佔用、`server download` 沒加 `--yes`：四種都停下，而且埠被佔用時沒有留下任何伺服器 |
+| `server start` | 載入 12 秒，連自我測試 17 秒；`RESULT server=ok` |
+| 上游假資料 11 筆 | 144 秒，`score_fake` **11/11**；影片的逐字稿也判出姓名＋電話＋地址 |
+| 保留測試 6 筆（xlsx 2、PDF 1、上游沒有的兩句錄音、手繪學生證） | 70 秒，**6/6** |
+| 同一批改用上游 `bridge run --local` | 5/6：念出學號與電話的語音留言被判「通過」 |
+
+另開一個沒看過開發過程的 Agent 只讀審查程式碼，找到 1 高、3 中、7 低，都已修正並重測：
+
+- **高：一段錄音辨識失敗時，其他段照樣拼起來去審**（上游的審核程式只要有任何一段就照審），缺的那段可能正好念了電話。現在只要有一段失敗，那一筆整個標成 `asr_failed`；用一段不存在的錄音實測，該筆被拿掉、另一筆照常。
+- **中**：指定 `-np 4` 時 llama.cpp 不會共用快取，每個處理位只剩 16K（改加 `--kv-unified`）；Python 連 127.0.0.1 也會走 `HTTP_PROXY` 或 macOS 系統代理（改成一律不經代理，在代理指向死埠的環境下重跑兩批，仍是 11/11、6/6）；llama-server 會從 `LLAMA_ARG_*` 讀命令列沒給的選項，包括點對點通道（改成啟動時濾掉，實測伺服器環境裡沒有 `LLAMA_ARG_CONNECT`、只聽 127.0.0.1:8012）。
+- **低**：預設每台多佔 8GB 的提示詞快取（改 `--cache-ram 0`）、關掉 `/slots`（實測回 501）、補靜音的暫存檔改放在這批的資料夾並用完即刪、審核程式失敗時保留記錄、第二台起不來時自動關掉第一台（用假的 `llama-server` 實測）、行程剛好先結束時不報錯、`say` 失敗時退回上游的測試音、沒有中文語音時提示語音辨識沒實測、`review` 先檢查 venv 是不是舊版。
+
 ## 授權
 
 - `review_bridge_setup.py` 與 skill 結構：本 LazyPack 作者撰寫。
 - skill 的說明文字改寫自 GitHub 帳號 mathruffian-dot 的 colab-qwen-review-bridge（<https://github.com/mathruffian-dot/colab-qwen-review-bridge>）。上游程式碼 MIT，文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，授權連結 <https://creativecommons.org/licenses/by-nc/4.0/>）；本 skill 已改寫、重組並加入三 Agent adapter、安裝位置檢查、hook 修正與花費關卡，文字同樣只限非商業使用。
-- 審核模型 Qwen3.8-27B、語音辨識 Qwen3-ASR-1.7B 依 Hugging Face 模型卡為 Apache-2.0，由使用者從官方來源下載；Google Colab CLI 為 Apache-2.0；Google Colab 依 Google 條款使用。
+- 審核模型 Qwen3.8-27B、語音辨識 Qwen3-ASR-1.7B 依 Hugging Face 模型卡為 Apache-2.0，由使用者從官方來源下載；Apple 路線用 ggml-org 轉出的 GGUF 檔（同為 Apache-2.0），由 llama.cpp（MIT）執行；Google Colab CLI 為 Apache-2.0；Google Colab 依 Google 條款使用。
 
 ## 移除
 
 - skill：把 `{{SYNC_ROOT}}/skills/data-review-bridge` 移到垃圾桶。
 - 工作資料夾：先 `bridge stop` 確認沒有開著的機器；`private/` 裡是使用者的資料與結果，先請使用者決定要不要保留，再把整個工作資料夾移到垃圾桶。
-- venv 與狀態檔：把 `$AGENT_DATA_HOME/data-review-bridge`（Windows `%LOCALAPPDATA%\agent-tools\data-review-bridge`）移到垃圾桶。
+- venv、狀態檔與模型檔：先 `server stop`，再把 `$AGENT_DATA_HOME/data-review-bridge`（Windows `%LOCALAPPDATA%\agent-tools\data-review-bridge`）移到垃圾桶；模型檔在裡面的 `models/`，約 23–32GB。
 - Colab CLI：若其他 Item（例如 50）也沒在用，`uv tool uninstall google-colab-cli`，登入資料在 `~/.config/colab-cli/`。
 
 ## 踩坑修正
@@ -177,6 +223,9 @@ RESULT reviewer=colab commit=7bb8f93 hook=ok tests=ok cli=ok login=yes
 - **Codex 的 hook 沒信任就不執行**：專案要信任，hook 本身也要在 `/hooks` 審核信任；只寫進 `.codex/hooks.json` 等於沒有保護。
 - **127.0.0.1:8000 被 Google Workspace MCP 佔用**：上游本機審核的預設位置正好是它，不檢查就會把資料送進 MCP。
 - **透過 skill 腳本執行時參數不能帶 `private/` 路徑**：hook 只放行上游的單行指令；`restore --deid-map private/...` 這類指令在工作資料夾直接用 `python3 bridge/bridge.py …`，或請使用者自己執行。
+- **Apple 上用 `bridge run --local` 會漏審錄音**：上游那條不做語音辨識，實測含學號與電話的語音留言被判通過；改用 `review`。
+- **macOS 的語音清單會帶語系括號**：`say -v ?` 依系統語言把 Meijia 列成 `Meijia (中文（台灣）)`，只比對完整名字會選到別的聲音；`say -v Meijia` 兩種情況都能用。
+- **macOS 的蘋方字型不在 `/System/Library/Fonts`**：新版 macOS 把它放到可下載的字型資產資料夾，上游的假圖片會退回英文字；改用系統內建的黑體。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
 
@@ -198,16 +247,16 @@ cat > "{{SYNC_ROOT}}/skills/data-review-bridge/SKILL.md" <<'AGENT_LAZYPACK_DATA_
 name: data-review-bridge
 description: "觸發：批次審核學生資料、照片影片能否公開、檔案有沒有個資，又不讓 AI 讀到原始資料時。"
 metadata:
-  short-description: "讓 Colab 或本機的千問照標準審核資料，Agent 只看得到編號與判定"
-  version: "0.2.0"
-  last-updated: "2026-10-12"
+  short-description: "讓本機（NVIDIA 或 Apple Silicon）或 Colab 的千問照標準審核資料，Agent 只看得到編號與判定"
+  version: "0.3.0"
+  last-updated: "2026-11-25"
 ---
 
 # 私密資料審核橋接
 
 把一個公開的審核橋接工具（出處見〈授權〉）接進三個 Agent。使用者把文字、表格、圖片、影片、錄音放進本機的 `private/inbox/`，由開源模型千問（Qwen3.8-27B 看內容、Qwen3-ASR 把語音轉文字）照使用者定的 yes／no 審核標準逐筆判斷。Agent 的工作只有三件：寫審核標準、搬運資料、轉交判定。它看得到的只有筆數、編號（item_0001）、判定與沒過的項目代號，看不到資料本身與模型給的理由。
 
-審核模型要一張大顯卡。這台電腦跑得動（NVIDIA 16GB 以上）就在本機起伺服器；跑不動才租 Google Colab 的 G4。
+審核模型很吃記憶體。這台電腦跑得動就在本機審：Apple Silicon 統一記憶體 48GB 以上用本 skill 的 llama.cpp 路線（`server`／`review`，連語音辨識都在本機），NVIDIA 16GB 以上自己起伺服器；跑不動才租 Google Colab 的 G4。
 
 ## 什麼時候用
 
@@ -218,15 +267,16 @@ metadata:
 ## 什麼時候不要用
 
 - 要把個資換成代號後再交給 AI 處理：用 `deid`（本機去識別化）。
-- 只有一兩份檔案、使用者自己看就好：不必開 Colab。
-- 看得到臉的照片影片、聽得出是誰的錄音，而這台電腦跑不動本機審核：建議不送 Colab（理由見 [references/privacy-and-limits.md](references/privacy-and-limits.md)），改到有 GPU 的電腦跑。
+- 只有一兩份檔案、使用者自己看就好：不必開 Colab，也不必載入 27B 模型。
+- 看得到臉的照片影片、聽得出是誰的錄音，而這台電腦跑不動本機審核：建議不送 Colab（理由見 [references/privacy-and-limits.md](references/privacy-and-limits.md)），改到跑得動本機審核的電腦（NVIDIA 16GB 或 Apple Silicon 48GB 以上）。
 - 要 Agent 自己讀內容、寫摘要或改寫：這套工具的設計就是不讓 Agent 讀內容。
-- 學校或公司規定資料不得出境，又沒有本機 GPU：先停，請使用者確認規範。
+- 學校或公司規定資料不得出境，又沒有能本機審核的電腦：先停，請使用者確認規範。
 
 ## 需要的輸入
 
 - 安裝：不需要。腳本自己量顯卡與記憶體。
 - 審核：資料的類型與數量、要判斷的事（寫成 yes／no 問題）、哪些算「不通過」、哪些算「待人工」。使用者自己把檔案放進工作資料夾的 `private/inbox/`；Agent 不經手檔案內容。
+- Apple Silicon 本機審核時：`llama-server`（`brew install llama.cpp`），以及使用者同意下載模型檔（64GB 以上的 Mac 約 32GB，48–63GB 約 23GB）。
 - 用 Colab 時：有運算單元的 Google 帳號（Google AI 方案附的單元、Colab Pro 或隨用隨付），以及使用者本人登入一次 Colab CLI。
 
 ## 安裝（共用步驟）
@@ -244,11 +294,11 @@ python3 "$S" status
 Windows 把 `python3` 換成 `py -3`。`install` 會做這些事，細節見 [references/colab-and-local.md](references/colab-and-local.md)：
 
 - 工作資料夾預設 `~/colab-qwen-review-bridge`（Windows `C:\AI\colab-qwen-review-bridge`），可用 `--workspace` 或 `DATA_REVIEW_HOME` 換；`~` 與相對路徑先換成絕對路徑，檢查與 clone 用的是同一個位置。**不能放在雲端同步資料夾**（Google Drive 與共用雲端硬碟、iCloud、Dropbox、OneDrive、Box、pCloud、Nextcloud、Synology Drive 等，以及 macOS 可能被 iCloud 同步的「桌面」「文件」），否則 `private/` 的原始資料會被同步上雲，腳本會直接停下。
-- 用 uv 建一個小 venv（Pillow、python-docx），放在 `$AGENT_DATA_HOME/data-review-bridge`（Windows 在 `%LOCALAPPDATA%\agent-tools`）。
+- 用 uv 建一個小 venv（Pillow、python-docx，以及本機審核時讀 PDF／xlsx、把逐字稿轉繁體用的 pypdf、openpyxl、OpenCC），放在 `$AGENT_DATA_HOME/data-review-bridge`（Windows 在 `%LOCALAPPDATA%\agent-tools`）。
 - 上游給 Claude Code 的防讀取 hook 用 `python` 啟動；macOS 與多數 Linux 只有 `python3`，hook 會找不到指令而**默默放行**。`install` 把它改成 `python3`（Windows 沒有 `python` 時改成 `py -3`）；更新上游前會先還原這個修改。
 - 上游 hook 只擋直接寫出 `private/` 的讀法；`find .`、`ls -R`、`pri*` 這類萬用字元、沒給路徑的 Grep、MCP 的檔案工具都擋不到。`install` 另外裝本 skill 的加強 hook（`scripts/private_guard.py`，複製到狀態資料夾）：Claude Code 寫進工作資料夾的 `.claude/settings.local.json`，Codex 寫進 `.codex/hooks.json`，檔案裡原有的其他設定都保留。macOS／Linux 上 Python 啟動不了時也照樣擋。裝好後送 8 種模擬讀法進去，全部被擋、一般指令照常放行，才算 `hook=ok`。
 - 工作資料夾已經存在時，`install` 先 `git fetch`。上游有新 commit 就列出 commit 與異動檔案後停下，不會在沒看過的情況下換上新程式；Agent 讀過變更（尤其 `hooks/`、`bridge/`、`vm/`）、把重點告訴使用者，同意後重跑 `install --accept-upstream`。
-- 審核要上 Colab 時，用 `uv tool install -U google-colab-cli` 裝 Google 官方的 Colab CLI；Windows 再套上游的啟動修補。本機跑得動時不裝，要裝加 `--colab-cli`。
+- 審核要上 Colab 時，用 `uv tool install -U google-colab-cli` 裝 Google 官方的 Colab CLI；Windows 再套上游的啟動修補。本機跑得動（NVIDIA 16GB、Apple Silicon 48GB 以上）時不裝，要裝加 `--colab-cli`。
 - 最後跑上游 hook 與加強 hook 的自我測試，以及上游的離線單元測試（需要 ffmpeg）。
 
 最後一行固定是 `RESULT reviewer=<colab|local-capable> commit=<短 hash> hook=<ok|FAIL> tests=<ok|check> cli=<ok|missing> login=<yes|no>`。`hook` 或 `tests` 不是 `ok` 時結束碼為 1，不能拿來處理真資料。
@@ -271,9 +321,25 @@ python3 "$S" bridge restore <run_id>                      # 產生給使用者�
 python3 "$S" bridge stop                                  # 用完一定要關
 ```
 
+Apple Silicon（48GB 以上）在本機審，資料不離開這台電腦，也不花單元：
+
+```bash
+python3 "$S" server download          # 列出要下載的檔名、來源、大小後停下
+python3 "$S" server download --yes    # 使用者同意後才下載；下載完比對 Hugging Face 公布的 sha256
+python3 "$S" server start             # 起兩個只聽 127.0.0.1 的 llama-server（審核 8012、語音 8013），用合成資料自我測試
+python3 "$S" bridge pack --criteria criteria/<標準>.json   # 跟 Colab 版同一個打包
+python3 "$S" review <run_id>          # 在本機審這一批，含語音辨識；結果一樣寫到 public/runs/<run_id>/
+python3 "$S" bridge results <run_id>
+python3 "$S" server stop              # 用完釋放記憶體
+```
+
+- `server download` 不加 `--yes` 只列清單：把檔名、來源、大小告訴使用者，同意才加。64GB 以上用 Q8_0、48–63GB 用 Q4_K_M，`--quant` 可以指定。模型檔放 `$AGENT_DATA_HOME/data-review-bridge/models/`，不進雲端硬碟。
+- Apple 上用 `review`，不要用 `bridge run --local`：上游那條把語音辨識關掉，錄音一律當成沒有人聲。`review` 自己跑上游的審核程式，只把語音辨識換成本機的 Qwen3-ASR，結果格式跟 Colab 版一樣。
+- 伺服器的記錄寫在 `private/logs/llama-*.log`，只給使用者看。時間、記憶體與實測數字見 [references/colab-and-local.md](references/colab-and-local.md)。
+
 - `start`、`run`、`submit`（＝pack＋start＋run）沒有 `--yes` 會停下，印出花費與資料去向。把那段話告訴使用者，取得同意才加 `--yes`。
 - 子指令前面只能放完整的 `--config 檔案`（或 `--config=檔案`）。上游接受 `--conf` 這類縮寫，縮寫會讓腳本看錯子指令、繞過關卡，所以其他寫法一律停下。
-- `run`／`submit` 加 `--local`（本機審核）時不花單元、不需要 Colab CLI，但 `--endpoint` 要在這台電腦上（127.0.0.1、localhost），而且腳本會先查 `/models` 確認真的是相容 OpenAI 的審核伺服器。上游預設的 127.0.0.1:8000 常被別的服務佔用（本套設定的 Google Workspace MCP 就在這裡），本機伺服器請開在別的埠，例如 `--endpoint http://127.0.0.1:8012/v1`。`--endpoint` 指向別台機器等於把資料送出去，沒有 `--yes` 會停下。
+- `run`／`submit` 加 `--local`（NVIDIA 等自己起的伺服器）時不花單元、不需要 Colab CLI，但 `--endpoint` 要在這台電腦上（127.0.0.1、localhost），而且腳本會先查 `/models` 確認真的是相容 OpenAI 的審核伺服器。上游預設的 127.0.0.1:8000 常被別的服務佔用（本套設定的 Google Workspace MCP 就在這裡），本機伺服器請開在別的埠，例如 `--endpoint http://127.0.0.1:8012/v1`。`--endpoint` 指向別台機器等於把資料送出去，沒有 `--yes` 會停下。
 - 會呼叫 Colab CLI 的指令（`check`、`start`、`run`、`submit`、`stop`、`status`、`fetch-logs`）在沒登入時直接停下，避免 CLI 卡在等授權碼。
 - 上游印出的訊息轉給 Agent 之前，腳本會把 `private/`（與 `--inbox` 指定的資料夾）裡出現過的檔名、資料夾名換成 `<已遮蔽>`，因為上游的錯誤訊息會帶出完整路徑；`public/` 也有的名字、run_id 與 item 編號照常顯示。
 - 新標準先用假資料或使用者給的幾筆範例跑一輪，`local score_fake <run_id>` 對答案，請使用者看 `review_for_user.csv` 確認方向，再跑全部。寫法見 [references/criteria-guide.md](references/criteria-guide.md)。
@@ -287,7 +353,8 @@ python3 "$S" bridge stop                                  # 用完一定要關
 - 不改上游程式去多印東西來除錯真資料；除錯一律用假資料。
 - 審核標準只放 `criteria/`，不放進 `private/`，也不把真資料的內容寫進標準當例子。
 - 使用者問「第 N 筆為什麼沒過」：請使用者自己打開 `review_for_user.csv`，Agent 不代讀。
-- 每次開機、跑真資料、刪資料前都先問使用者；用完一定 `bridge stop`，並回報剩餘單元。
+- 每次開機、跑真資料、刪資料、下載大型模型前都先問使用者；用完一定 `bridge stop`（並回報剩餘單元）或 `server stop`。
+- 不自己另起 llama-server、改埠或改成聽 `0.0.0.0`：`review` 只認 `server start` 記錄的伺服器，而且兩個伺服器都只聽 127.0.0.1。
 
 ## 停止條件
 
@@ -298,25 +365,35 @@ python3 "$S" bridge stop                                  # 用完一定要關
 - 使用者還沒同意這次的花費與資料去向（腳本會停）；還沒登入 Colab（腳本會停）。
 - 資料含臉或可辨識的聲音，而且只能上 Colab：先說明風險，使用者明確同意才繼續。
 - 上游離線測試或第一次 Colab 自我測試失敗：回報哪一步，不往下跑真資料。
+- `server download` 列出檔案與大小後停下（使用者還沒同意下載）；sha256 不符或下載失敗。
+- `server start` 不是 `RESULT server=ok`（自我測試答錯、記憶體不夠、埠被別的程式佔用）：先 `server stop`，請使用者看 `private/logs/llama-*.log`，不往下跑真資料。
+
+## 容易出錯的地方
+
+- Apple 上用了 `bridge run --local`：上游那條的語音辨識預設關閉，錄音、影片聲音一律當沒有人聲。2026-11-25 實測同一批假資料，念出學號與電話的語音留言被判「通過」（`review` 判對）。Apple 一律用 `review`。
+- macOS 上，上游的假錄音只有測試音（預期答案跟著降成 pass，語音辨識等於沒測），假圖片也因為找不到蘋方字型而退回英文字；本 skill 的 `local make_fake_data` 在 macOS 改用內建中文語音（Meijia）與系統黑體，預期答案才是真的。
+- `private/inbox/` 裡可能有使用者以前放的真資料：打包假資料時加 `--inbox private/inbox/fake`，`score_fake` 才不會混到別的檔案。
+- 127.0.0.1:8000 是 Google Workspace MCP，不是審核伺服器；本 skill 的伺服器在 8012、8013。
 
 ## 驗收
 
 - 安裝：`RESULT` 的 `hook=ok tests=ok`；`status` 顯示同一個 commit，hook 實測每一項都是 ✓。
 - Colab：使用者登入後 `bridge check` 印出餘額；第一次跑假資料，`local score_fake <run_id>` 命中預期答案，`bridge stop` 後回報剩餘單元。
+- Apple Silicon：`server download` 印出 `RESULT models=ok`、`server start` 印出 `RESULT server=ok`；假資料 `review <run_id>` 之後 `local score_fake <run_id>` 命中預期答案，`server stop` 兩個伺服器都關掉。
 - 一批真資料：使用者看過 `review_for_user.csv` 並填了自己的判斷；Agent 的回報只有編號、判定與項目代號。
 
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都呼叫同一支 `review_bridge_setup.py`。工作資料夾裡的上游 `AGENTS.md` 是寫給直接操作上游工具的人看的，教的是直接跑 `bridge/bridge.py start`，沒有本 skill 的登入檢查、`--yes` 關卡與輸出遮蔽；兩者不同時以本 skill 為準。
-- Claude adapter：處理真資料時，在**工作資料夾**開新的 Claude Code 對話，上游 hook（`.claude/settings.json`）與加強 hook（`.claude/settings.local.json`）才會生效；在其他資料夾的對話（例如本 skill 所在的專案）只能透過腳本跑，而且沒有 hook 保護。`start`、`run` 要幾分鐘，用背景執行等完成通知。
-- Codex adapter：加強 hook 寫在工作資料夾的 `.codex/hooks.json`，但 Codex 要兩道信任才會執行：在 Codex 開啟工作資料夾時選擇信任這個專案；在工作資料夾執行 `codex`、輸入 `/hooks`，審核並信任 data-review-bridge 的 hook（hook 指令改了要重新信任）。實測沒信任前完全不擋，`status` 只查得到第一項。sandbox 要能寫工作資料夾、`$AGENT_DATA_HOME/data-review-bridge`、`~/.config/colab-cli`，並連 github.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）。
+- Claude adapter：處理真資料時，在**工作資料夾**開新的 Claude Code 對話，上游 hook（`.claude/settings.json`）與加強 hook（`.claude/settings.local.json`）才會生效；在其他資料夾的對話（例如本 skill 所在的專案）只能透過腳本跑，而且沒有 hook 保護。`start`、`run`、`server download --yes`、`server start`、`review` 要幾分鐘，用背景執行等完成通知。
+- Codex adapter：加強 hook 寫在工作資料夾的 `.codex/hooks.json`，但 Codex 要兩道信任才會執行：在 Codex 開啟工作資料夾時選擇信任這個專案；在工作資料夾執行 `codex`、輸入 `/hooks`，審核並信任 data-review-bridge 的 hook（hook 指令改了要重新信任）。實測沒信任前完全不擋，`status` 只查得到第一項。sandbox 要能寫工作資料夾、`$AGENT_DATA_HOME/data-review-bridge`、`~/.config/colab-cli`，並連 github.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）。Apple 本機審核另外要連 huggingface.co（只在下載時）、在 127.0.0.1 開埠，以及讓 llama-server 用 Metal；Codex sandbox 擋不擋 Metal 沒有實測過，被擋時請使用者在終端機自己跑 `server start`，Codex 只跑 `review`、`results`、`server stop`。
 - AntiGravity adapter：用終端機工具執行；沒有驗證過的 hook，不讀 `private/` 靠規則自守。資料含臉、可辨識的聲音或學生個資時，建議改在 Claude Code 或已信任 hook 的 Codex 處理。
 - Fallback：Agent 不能執行 shell 時，使用者自己在終端機跑指令，把輸出貼回對話（輸出只有筆數、編號與判定）。要技術上保證 Agent 讀不到，讓 Agent 用另一個系統帳號執行、`private/` 只給使用者自己的帳號讀，`pack` 與 `restore` 由使用者自己跑，Agent 只跑 `start`／`run`／`results`／`stop`。
 - 驗證：`status` 與 `RESULT` 行，見〈驗收〉。
 
 ## 授權
 
-`scripts/` 由本 skill 作者撰寫。說明文字改寫自 GitHub 帳號 mathruffian-dot 的 colab-qwen-review-bridge（<https://github.com/mathruffian-dot/colab-qwen-review-bridge>）。上游程式碼 MIT，文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，<https://creativecommons.org/licenses/by-nc/4.0/>）；本 skill 已改寫、重組，並加上三 Agent adapter、安裝位置檢查、hook 修正與加強 hook、更新審閱、花費關卡與輸出遮蔽，文字同樣只限非商業使用。兩個審核模型（Qwen3.8-27B、Qwen3-ASR-1.7B）依各自的 Hugging Face 模型卡為 Apache-2.0；Colab CLI 是 Google 以 Apache-2.0 釋出的套件，Google Colab 依 Google 條款使用。
+`scripts/` 由本 skill 作者撰寫。說明文字改寫自 GitHub 帳號 mathruffian-dot 的 colab-qwen-review-bridge（<https://github.com/mathruffian-dot/colab-qwen-review-bridge>）。上游程式碼 MIT，文件以姓名標示－非商業性條款釋出（CC BY-NC 4.0，<https://creativecommons.org/licenses/by-nc/4.0/>）；本 skill 已改寫、重組，並加上三 Agent adapter、安裝位置檢查、hook 修正與加強 hook、更新審閱、花費關卡與輸出遮蔽，文字同樣只限非商業使用。兩個審核模型（Qwen3.8-27B、Qwen3-ASR-1.7B）依各自的 Hugging Face 模型卡為 Apache-2.0，Apple 路線用的是 ggml-org 轉出的 GGUF 檔（同為 Apache-2.0），由 llama.cpp（MIT）執行；Colab CLI 是 Google 以 Apache-2.0 釋出的套件，Google Colab 依 Google 條款使用。
 AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_SKILL_MD_0E95F5A366
 
 # data-review-bridge/agents/openai.yaml
@@ -333,22 +410,62 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/data-review-bridge/references/colab-an
 cat > "{{SYNC_ROOT}}/skills/data-review-bridge/references/colab-and-local.md" <<'AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_REFERENCES_COLAB_AND_LOCAL_MD_2C29431025'
 # 審核模型在哪跑：本機或 Colab
 
-整理自上游 `docs/colab.md`、`docs/models.md`、`docs/status.md`（2026-10-11 版）與本 skill 的安裝實測。Colab 的方案、價格與可用顯卡隨時會變，以當下為準。
+整理自上游 `docs/colab.md`、`docs/models.md`、`docs/status.md`（2026-10-11 版）與本 skill 的安裝實測（Apple Silicon 路線 2026-11-25 在 Mac mini M5 Pro 64GB 實測）。Colab 的方案、價格與可用顯卡隨時會變，以當下為準。
 
 ## 判斷順序
 
-1. **本機跑得動就用本機。** 上游說 Qwen3.8-27B 的 4-bit 版約需 16GB 顯存，所以 NVIDIA 16GB 以上的電腦 `detect` 會判 `local-capable`。資料不離開這台電腦，也不花運算單元。
-2. **跑不動才用 Colab。** Mac、一般筆電、小顯卡都屬於這類，`install` 會裝 Colab CLI。Apple Silicon 記憶體 32GB 以上，或許能用 llama.cpp 跑 4-bit，但上游與本 skill 都沒驗證，預設仍走 Colab。
+1. **本機跑得動就用本機。** 資料不離開這台電腦，也不花運算單元。`detect` 判 `local-capable` 的有兩種：
+   - Apple Silicon、統一記憶體 48GB 以上：用本 skill 的 llama.cpp 路線（下一節），連語音辨識都在本機。
+   - NVIDIA 16GB 以上（上游說 Qwen3.8-27B 的 4-bit 版約需 16GB 顯存）：使用者自己起伺服器，見〈NVIDIA 等自己起的伺服器〉。
+2. **跑不動才用 Colab。** 48GB 以下的 Mac、一般筆電、小顯卡都屬於這類，`install` 會裝 Colab CLI。
 
-## 本機審核
+## Apple Silicon 本機審核（llama.cpp）
+
+用 Homebrew 的 llama.cpp 起兩個 `llama-server`，一個看文字圖片（Qwen3.8-27B），一個聽錄音（Qwen3-ASR-1.7B）。上游的審核程式原封不動，只把它寫死 NVIDIA 的語音辨識換成本機伺服器。
+
+| 項目 | 說明 |
+| :-- | :-- |
+| 門檻 | 統一記憶體 48GB 以上；64GB 以上用 Q8_0，48–63GB 用 Q4_K_M（`--quant` 可指定，Q8_0 要 64GB） |
+| 審核模型 | `ggml-org/Qwen3.8-27B-GGUF`：`Qwen3.8-27B-Q8_0.gguf` 28.6GB 或 `Qwen3.8-27B-Q4_K_M.gguf` 19.4GB，加看圖用的 `mmproj-Qwen3.8-27B-BF16.gguf` 0.93GB |
+| 語音辨識 | `ggml-org/Qwen3-ASR-1.7B-GGUF`：`Qwen3-ASR-1.7B-Q8_0.gguf` 2.17GB，加聽音用的 `mmproj-Qwen3-ASR-1.7B-BF16.gguf` 0.64GB |
+| 下載合計 | Q8_0 約 32.3GB；Q4_K_M 約 23.1GB。存 `$AGENT_DATA_HOME/data-review-bridge/models/`，下載後比對 Hugging Face 公布的 sha256，紀錄在同資料夾的 `models.json` |
+| 伺服器 | 審核 `127.0.0.1:8012`（4 個同時處理位共用 64K 快取，`--kv-unified`；不加的話每位只剩 16K，長文字段落或長影片會超出）、語音 `127.0.0.1:8013`；只聽本機、關掉網頁介面與 `/slots`、不在記憶體留提示詞快取（`--cache-ram 0`）、`--offline` 不下載任何東西；啟動時濾掉呼叫者的 `LLAMA_*` 環境變數（llama-server 會從那裡讀命令列沒給的選項，其中一個會開點對點通道） |
+| 記錄 | `private/logs/llama-reviewer.log`、`llama-asr.log`，給使用者看 |
+| 授權 | 原始模型 Qwen 官方 Apache-2.0；GGUF 由 ggml-org 轉出，同為 Apache-2.0；llama.cpp 是 MIT |
+
+指令與順序見 `SKILL.md`〈日常用法〉。幾個細節：
+
+- 影片不需要模型原生支援：上游本來就先用 ffmpeg 平均抽 16 張畫面，當成多張圖片送出。
+- 上游的 `bridge run --local` 不能用在 Apple：它把語音辨識預設關掉，也沒辦法指定 Mac 上的語音辨識程式。`review` 改由 `scripts/local_review.py` 呼叫上游的審核程式，把語音辨識那一步交給 `scripts/asr_llama.py`（呼叫本機 Qwen3-ASR 伺服器），其餘步驟與結果檔都和上游相同。
+- Qwen3-ASR 輸出簡體，審核程式會用 OpenCC 轉台灣繁體；venv 要有 `opencc-python-reimplemented`（`install` 會裝）。
+- llama.cpp 2026-11-20 以前的版本會把語言標記（`language Chinese`）留在文字裡、11-22 以前可能漏掉錄音最後一小段；`asr_llama.py` 會去掉語言標記，並在每段錄音尾端補一秒靜音（補過的暫存檔放在這批的資料夾裡，用完就刪）。
+- 長錄音會切成 5 分鐘一段；只要有一段辨識失敗，那一筆整個標成 `asr_failed`（判定 error），不會拿缺一段的逐字稿去審。上游的寫法是有任何一段就照審，缺的那段可能正好念了電話。
+- 送給本機伺服器的請求一律不經代理：`HTTP_PROXY` 或 macOS 系統代理沒把 127.0.0.1 列為例外時，Python 原本也會把本機請求送進代理，圖片、全文與錄音可能被代理程式記下來。
+- 模型下載用 Hugging Face 的公開網址，不用登入；下載中斷時重跑 `server download --yes` 會接著下載。
+- 為什麼不用 MLX：Hugging Face 也有 MLX 版（例如 `mlx-community/Qwen3.8-27B-4bit` 16GB、`mlx-community/Qwen3-ASR-1.7B-8bit`），但要另外裝兩套伺服器，結構化輸出也沒驗證過；llama.cpp 一套就能看圖、聽音、照 JSON 格式回答，而且這台本來就裝了。
+
+### 實測（2026-11-25，Mac mini M5 Pro 64GB，Q8_0，llama.cpp build 12359）
+
+| 項目 | 結果 |
+| :-- | :-- |
+| 下載 4 個檔案 32.3GB | 約 10 分鐘（看網路）；Q8_0 28.6GB 的 sha256 比對約 10 秒 |
+| `server start` | 兩個伺服器載入 12 秒，連自我測試共 17 秒（模型檔剛下載完、還在系統快取裡；冷開機會慢一些） |
+| 上游假資料 11 筆（文字 5、圖片 3、錄音 2、影片 1，錄音用 Meijia 中文語音） | 144 秒，**11/11** 符合預期；語音辨識 3 段全部成功，影片的逐字稿也判出姓名＋電話＋地址（C3） |
+| 保留測試 6 筆（xlsx 2、PDF 1、上游沒有的兩句錄音、手繪學生證） | 70 秒，**6/6** |
+| 對照：同一批改用上游 `bridge run --local` | 5/6：念出學號與電話的語音留言被判「通過」，因為那條路不做語音辨識 |
+| `server stop` | 兩個行程都關掉，記憶體釋放 |
+
+整批平均每筆約 12–13 秒（同時 4 筆，含語音辨識），粗估每小時 280–300 筆。大批量時比 Colab G4 慢很多（上游實測 65 筆約 2 分鐘，平均每筆不到 2 秒），但不用開機、上傳、下載，也不花單元；幾十到幾百筆的批次在本機跑就好。沒有量記憶體峰值；64GB 跑 Q8_0 全程沒有出現記憶體不足。
+
+## NVIDIA 等自己起的伺服器
 
 上游還沒把這條路做完，第一次用要預留除錯時間：
 
 - 使用者自己在本機起一個相容 OpenAI 介面的伺服器（vLLM 或 llama.cpp），載入審核模型。
 - 伺服器不要開在 8000 埠：本套設定的 Google Workspace MCP 佔著 127.0.0.1:8000，而上游的預設 `--endpoint` 正好是它。改開在別的埠，例如 8012。
 - `bridge run <run_id> --local --endpoint http://127.0.0.1:8012/v1`：打包好的資料直接交給本機伺服器，不需要 Colab CLI，也不需要 `--yes`。腳本會先查 `/models`，不是相容 OpenAI 的伺服器就停下；`--endpoint` 指向別台機器時要 `--yes`，因為資料會送出這台電腦。
-- 本機的語音辨識還沒接好：錄音與影片的語音部分，這條路目前做不了。
-- 上游沒有實測過本機模式。
+- 本機的語音辨識還沒接好：錄音與影片的語音部分，這條路目前做不了（Apple 路線的 `review` 有接好）。
+- 上游沒有實測過本機模式；本 skill 只實測了 Apple 路線。
 
 ## Colab
 
@@ -383,7 +500,7 @@ cat > "{{SYNC_ROOT}}/skills/data-review-bridge/references/colab-and-local.md" <<
 
 - 超過 5 分鐘的長影片與長錄音、大量 docx／pdf／xlsx、真實照片（只測了畫的圖與 AI 生成照片）。
 - 開思考模式、換備選模型、FP8 版。
-- 本機審核與本機語音辨識。
+- NVIDIA 本機審核與本機語音辨識（Apple 路線本 skill 已實測，見上）；Apple 路線的 Q4_K_M 版沒實測。
 
 ## 常見狀況
 
@@ -398,6 +515,10 @@ cat > "{{SYNC_ROOT}}/skills/data-review-bridge/references/colab-and-local.md" <<
 | `Session not found` | 機器閒置太久被收回，重新 `start` |
 | 開機被拒 | 這個方案不能用該型號（例如 AI Pro 不能開 H100）或單元不夠 |
 | 雲端安裝失敗 | `bridge fetch-logs` 把記錄抓回 `private/logs/`，由使用者自己看（記錄可能含資料片段） |
+| `server start` 說埠被佔用 | 8012 或 8013 有別的程式在聽；請使用者關掉它，不要把本 skill 的伺服器改到別的埠 |
+| `server start` 啟動失敗或自我測試答錯 | 先 `server stop`；請使用者看 `private/logs/llama-*.log`。常見原因是記憶體不夠（先關掉其他大程式）或 llama.cpp 太舊（`brew upgrade llama.cpp`） |
+| `review` 說伺服器沒在跑 | 先 `server start`；Mac 重開機或 `server stop` 之後要重開 |
+| `server download` 說 sha256 不符 | 檔案已刪掉，稍後重跑；一直不符代表上游換了檔案，先確認再更新本 skill |
 AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_REFERENCES_COLAB_AND_LOCAL_MD_2C29431025
 
 # data-review-bridge/references/criteria-guide.md
@@ -502,6 +623,8 @@ cat > "{{SYNC_ROOT}}/skills/data-review-bridge/references/privacy-and-limits.md"
 | 下載 | `private/runs/<run>/out/` | 使用者 |
 | 清除 | `run` 結束刪掉機器上這批；`stop` 全部刪掉並交還機器 | — |
 
+Apple Silicon 本機審核（`review`）沒有上傳那幾步：打包檔在 `private/runs/<run>/` 解開，交給這台 Mac 上只聽 127.0.0.1 的兩個 llama-server，結果直接寫回 `private/runs/<run>/out/`，暫存的解開資料夾審完就刪掉。
+
 Agent 看得到的只有 `public/runs/<run>/` 與腳本印出的訊息；腳本轉印上游訊息前，會把 `private/` 裡的檔名、資料夾名換成 `<已遮蔽>`。
 
 ## 上游已經做的保護
@@ -521,6 +644,7 @@ Agent 看得到的只有 `public/runs/<run>/` 與腳本印出的訊息；腳本�
 - **輸出遮蔽**：`bridge`、`local` 轉印上游訊息時，把 `private/` 裡出現過的檔名與資料夾名換成 `<已遮蔽>`。上游的錯誤訊息（例如打包時遇到沒有權限的檔案）會印出完整路徑，實測會帶出學生姓名當檔名的檔案。
 - **更新先審閱**：上游有新版時 `install` 先列出變更並停下，讀過、使用者同意後才換上新程式。
 - **本機審核也查去向**：`--local` 的 `--endpoint` 不在這台電腦上就要 `--yes`；在這台電腦上也要先確認真的是審核伺服器，避免資料送進佔用同一個埠的其他服務。
+- **Apple 本機伺服器只認自己開的**：`server start` 只綁 127.0.0.1、關掉網頁介面與 `/slots`、不在記憶體留提示詞快取、用 `--offline` 不連網，並濾掉呼叫者的 `LLAMA_*` 環境變數（其中一個會開點對點通道）；埠被別的程式佔用就停下。`review` 只把資料交給 `server start` 記錄的那兩個行程（核對行程與模型檔），送出時不經任何代理；語音辨識程式遇到不是本機的位址直接拒絕，某段錄音辨識失敗就整筆標成失敗，不拿殘缺的逐字稿去審。伺服器記錄寫在 `private/logs/`。防讀取 hook 沒有因為這條路線放寬任何一項。
 
 ## 一定要知道的限制
 
@@ -547,6 +671,251 @@ Agent 看得到的只有 `public/runs/<run>/` 與腳本印出的訊息；腳本�
 
 讓 Agent 用另一個系統帳號執行，`private/` 只給使用者自己的帳號讀（macOS／Linux `chmod 700`、Windows NTFS 權限）。`pack` 與 `restore` 由使用者自己執行，Agent 只跑 `start`、`run`、`results`、`stop`。或改用本機審核，資料完全不出門。
 AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_REFERENCES_PRIVACY_AND_LIMITS_MD_1F14114493
+
+# data-review-bridge/scripts/asr_llama.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/data-review-bridge/scripts/asr_llama.py")"
+cat > "{{SYNC_ROOT}}/skills/data-review-bridge/scripts/asr_llama.py" <<'AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_SCRIPTS_ASR_LLAMA_PY_08BC1F9630'
+#!/usr/bin/env python3
+"""Speech-to-text for the Apple Silicon reviewer: send each audio piece to the local Qwen3-ASR llama-server.
+
+Stands in for the upstream vm/asr_transcribe.py, which loads Qwen3-ASR onto an NVIDIA card (device_map="cuda:0")
+and cannot run on a Mac. The upstream worker calls its speech-to-text step as
+
+    <asr_python> <vm>/asr_transcribe.py jobs.json out.json --model PATH [--language L] [--batch N]
+
+so review_bridge_setup.py points --asr-python at a small launcher that runs this file with the same arguments.
+The first argument (the upstream script path) and --model are ignored: the model is whatever the local server
+loaded. The server address comes from DATA_REVIEW_ASR_ENDPOINT and must be on this computer.
+
+jobs.json = [{"key": "item_0003#000", "wav": "/path/piece.wav"}, ...]  ->  out.json = {"item_0003#000": "text"}
+Prints only counts (the worker keeps stdout/stderr in its private log). Standard library only.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+import uuid
+from pathlib import Path
+
+LOOPBACK = {"127.0.0.1", "localhost", "::1", "[::1]"}
+# Qwen3-ASR answers "language Chinese<asr_text>....". llama.cpp builds from 2026-11-20 on move the language part
+# into the thinking block; older builds leave it in the text, so it is removed here either way.
+LANG_PREFIX = re.compile(r"^\s*language\s+[A-Za-z_\- ]{1,40}?\s*(<asr_text>|\n|$)", re.I)
+
+
+# Never through a proxy: urllib otherwise also sends 127.0.0.1 requests to HTTP_PROXY or the macOS system proxy.
+LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def pad_tail(wav: Path, tmp: Path | None = None) -> Path:
+    """Add one second of silence: llama.cpp builds before 2026-11-22 could drop the last bit of the audio.
+    The padded copy sits next to the original (inside the run folder the worker deletes), not in a system temp folder."""
+    out = (tmp or wav.parent) / (wav.stem + "_pad.wav")
+    done = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-af", "apad=pad_dur=1", "-ac", "1",
+                           "-ar", "16000", str(out)], capture_output=True, timeout=600)
+    return out if done.returncode == 0 and out.is_file() else wav
+
+
+def transcribe(endpoint: str, wav: Path, language: str | None) -> str:
+    boundary = uuid.uuid4().hex
+    fields = [("model", "asr"), ("response_format", "json")]
+    if language:
+        fields.append(("language", language))
+    body = b""
+    for name, value in fields:
+        body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n").encode()
+    body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\n"
+             "Content-Type: audio/wav\r\n\r\n").encode() + wav.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+    req = urllib.request.Request(endpoint.rstrip("/") + "/audio/transcriptions", data=body,
+                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    with LOCAL.open(req, timeout=900) as resp:
+        text = json.loads(resp.read()).get("text") or ""
+    text = LANG_PREFIX.sub("", text, count=1)
+    return text.replace("<asr_text>", "").strip()
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("upstream_script", help="ignored: path of the upstream asr_transcribe.py")
+    ap.add_argument("jobs")
+    ap.add_argument("out")
+    ap.add_argument("--model", help="ignored: the local server already has the model loaded")
+    ap.add_argument("--language", default=None)
+    ap.add_argument("--batch", type=int, default=1)
+    a = ap.parse_args()
+    endpoint = os.environ.get("DATA_REVIEW_ASR_ENDPOINT", "")
+    host = (urllib.parse.urlparse(endpoint).hostname or "").lower()
+    if host not in LOOPBACK:
+        print("@@ asr_endpoint_not_local", flush=True)
+        return 2
+    jobs = json.loads(Path(a.jobs).read_text(encoding="utf-8"))
+    out, failed_items = {}, set()
+    for job in jobs:
+        padded = None
+        try:
+            padded = pad_tail(Path(job["wav"]))
+            out[job["key"]] = transcribe(endpoint, padded, a.language)
+        except Exception as exc:  # noqa: BLE001  (message could quote data: only the class name is printed)
+            failed_items.add(job["key"].split("#")[0])
+            print(f"asr piece failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+        finally:
+            if padded is not None and padded != Path(job["wav"]):
+                padded.unlink(missing_ok=True)
+    # One failed piece drops the whole item: the worker then marks it asr_failed instead of reviewing a transcript
+    # with a hole in it (the missing piece could be the one that reads out a phone number).
+    out = {k: v for k, v in out.items() if k.split("#")[0] not in failed_items}
+    Path(a.out).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    print(f"@@ asr_done pieces={len(out)} failed_items={len(failed_items)}", flush=True)
+    return 0 if out or not jobs else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_SCRIPTS_ASR_LLAMA_PY_08BC1F9630
+
+# data-review-bridge/scripts/local_review.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/data-review-bridge/scripts/local_review.py")"
+cat > "{{SYNC_ROOT}}/skills/data-review-bridge/scripts/local_review.py" <<'AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_SCRIPTS_LOCAL_REVIEW_PY_99AC043D2E'
+#!/usr/bin/env python3
+"""Review one packed batch with the reviewer running on this Apple Silicon Mac (review_bridge_setup.py review).
+
+Same steps and the same result files as upstream `bridge.py run <run_id> --local`, with one difference: the upstream
+command runs the worker with speech-to-text off and has no way to name a Mac speech-to-text program, so this
+runner starts the upstream worker itself with --asr real --asr-python <launcher of asr_llama.py>. Everything else
+(unpacking, the worker, the safe-record check, public/runs/<run_id>/) is the upstream code, imported from the
+workspace. Run with the bridge venv's Python; prints only what the upstream bridge prints.
+
+  python local_review.py --workspace WS RUN_ID --endpoint URL --asr real|none [--asr-endpoint URL]
+                         [--asr-launcher PATH] [--concurrency N]
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--workspace", required=True)
+    ap.add_argument("run_id")
+    ap.add_argument("--endpoint", required=True)
+    ap.add_argument("--asr", choices=["real", "none"], default="real")
+    ap.add_argument("--asr-endpoint", default="")
+    ap.add_argument("--asr-launcher", default="")
+    ap.add_argument("--concurrency", type=int, default=4)
+    a = ap.parse_args()
+    ws = Path(a.workspace).resolve()
+    sys.path.insert(0, str(ws / "bridge"))
+    import bridge  # noqa: E402  (upstream bridge/bridge.py; it adds vm/ to sys.path itself)
+
+    ctx = bridge.Ctx(ws / "config.json")
+    if not bridge.RUN_RE.match(a.run_id):
+        bridge.die("run_id 格式不對")
+    rd = ctx.private / "runs" / a.run_id
+    bundle = rd / "bundle.zip"
+    if not bundle.exists():
+        bridge.die(f"找不到 {a.run_id} 的打包檔（先 pack）")
+    t0 = time.time()
+    work = rd / "work"
+    shutil.rmtree(work, ignore_errors=True)
+    zipfile.ZipFile(bundle).extractall(work)
+    cmd = [sys.executable, str(ws / "vm" / "worker.py"), str(work), "--endpoint", a.endpoint, "--model", "reviewer",
+           "--asr", a.asr, "--concurrency", str(max(1, a.concurrency))]
+    if a.asr == "real":
+        cmd += ["--asr-python", a.asr_launcher]
+    # The worker only talks to 127.0.0.1; NO_PROXY keeps urllib from routing that through HTTP_PROXY or the macOS
+    # system proxy, where the images, texts and recordings could be logged.
+    env = {**os.environ, "DATA_REVIEW_ASR_ENDPOINT": a.asr_endpoint,
+           "NO_PROXY": "127.0.0.1,localhost,::1", "no_proxy": "127.0.0.1,localhost,::1"}
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    ctx.cli_log("local worker (apple silicon)", r.stdout[-20000:] + r.stderr[-20000:])
+    for line in bridge.safe_lines(r.stdout):
+        bridge.say("   " + line)
+    if r.returncode != 0:  # like upstream, keep work/ (worker.log and partial results) for the user
+        bridge.die("本機審核程式失敗（記錄在 private/logs/cli.log 與這批的 work/out/worker.log，給使用者看）")
+    out_dir = rd / "out"
+    shutil.rmtree(out_dir, ignore_errors=True)
+    shutil.copytree(work / "out", out_dir)
+    shutil.rmtree(work, ignore_errors=True)
+    bridge.publish_results(ctx, a.run_id, out_dir, {"where": "local-apple", "seconds": round(time.time() - t0)})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_SCRIPTS_LOCAL_REVIEW_PY_99AC043D2E
+
+# data-review-bridge/scripts/mac_fake_data.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/data-review-bridge/scripts/mac_fake_data.py")"
+cat > "{{SYNC_ROOT}}/skills/data-review-bridge/scripts/mac_fake_data.py" <<'AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_SCRIPTS_MAC_FAKE_DATA_PY_09A146DF29'
+#!/usr/bin/env python3
+"""Run the upstream local/make_fake_data.py with real Chinese speech and Chinese text on macOS.
+
+Upstream only knows the Windows zh-TW voice; on a Mac the two recordings become a plain test tone, their expected
+verdict drops to "pass", and speech-to-text is never really tested. Its font list also expects PingFang in
+/System/Library/Fonts, which recent macOS keeps elsewhere, so the drawn name tag and whiteboard fall back to
+Latin letters. This wrapper swaps in the built-in `say` voice (zh_TW) and puts the Chinese fonts macOS ships in
+/System/Library/Fonts first, then runs the upstream script unchanged: the recordings and the video soundtrack
+carry the same fake sentences, the pictures the same Chinese text, and .expected.json keeps the real verdicts.
+
+  python mac_fake_data.py --workspace WS [--voice Meijia] [upstream make_fake_data options]
+
+Run with the bridge venv's Python (the upstream script needs Pillow). The data is fake: placeholder names,
+phone numbers and ids, nothing about real people.
+"""
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+# Chinese fonts that macOS keeps in /System/Library/Fonts (PingFang moved to a downloadable asset folder).
+MAC_CJK_FONTS = ("STHeiti Medium.ttc", "Hiragino Sans GB.ttc", "STHeiti Light.ttc")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--workspace", required=True)
+    ap.add_argument("--voice", default="Meijia")
+    a, rest = ap.parse_known_args()
+    ws = Path(a.workspace).resolve()
+    sys.path.insert(0, str(ws / "local"))
+    import make_fake_data as upstream  # noqa: E402
+
+    upstream_speak = upstream.speak
+
+    def speak(text, path):
+        done = subprocess.run(["say", "-v", a.voice, "-o", str(path), "--file-format=WAVE",
+                               "--data-format=LEI16@16000", text], capture_output=True, timeout=120)
+        if done.returncode == 0 and Path(path).is_file() and Path(path).stat().st_size > 10000:
+            return True
+        return upstream_speak(text, path)  # upstream's test tone; the expected verdict then drops to "pass"
+
+    upstream.speak = speak
+    upstream.FONTS = [f"/System/Library/Fonts/{n}" for n in MAC_CJK_FONTS] + list(upstream.FONTS)
+    sys.argv = ["make_fake_data.py", *rest]
+    upstream.main()
+    print(f"[data-review-bridge] 錄音改用 macOS 內建中文語音 {a.voice}（上面「Windows 中文語音」字樣是上游的固定文字）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.exit(main())
+AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_SCRIPTS_MAC_FAKE_DATA_PY_09A146DF29
 
 # data-review-bridge/scripts/private_guard.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/data-review-bridge/scripts/private_guard.py")"
@@ -1076,7 +1445,11 @@ Subcommands:
   bridge   run the upstream bridge/bridge.py with the venv; anything that rents Colab or sends data off
            this machine needs --yes, nothing calls the Colab CLI before the user has signed in, and file
            names from private/ are masked in what it prints
-  local    run one of the upstream local/ tools (make_fake_data, deidentify, score_fake) the same way
+  local    run one of the upstream local/ tools (make_fake_data, deidentify, score_fake) the same way; on macOS
+           make_fake_data speaks the fake recordings with the built-in zh_TW voice instead of a test tone
+  server   Apple Silicon with 48GB or more: download the GGUF reviewer and speech models (needs --yes), start /
+           stop / check two llama.cpp servers bound to 127.0.0.1 (reviewer 8012, speech-to-text 8013)
+  review   review one packed batch on those local servers, speech-to-text included (scripts/local_review.py)
 
 Standard library only, Python 3.9+, macOS / Linux / Windows.
 """
@@ -1084,13 +1457,20 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import platform
 import re
+import shlex
 import shutil
+import signal
+import socket
 import subprocess
 import sys
+import tempfile
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -1101,12 +1481,37 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-SKILL_VERSION = "0.2.0"
+SKILL_VERSION = "0.3.0"
 REPO_NAME = "colab-qwen-review-bridge"
 REPO_URL = f"https://github.com/mathruffian-dot/{REPO_NAME}.git"
 COLAB_PACKAGE = "google-colab-cli"
 STATE_FILE = "install-state.json"
-VENV_PACKAGES = ["pillow", "python-docx"]
+# The worker runs in this venv when the reviewer is local: pypdf / openpyxl read pdf and xlsx items, opencc turns the
+# Simplified Chinese transcripts into Taiwan Traditional (the Colab VM installs the same three for itself).
+VENV_PACKAGES = ["pillow", "python-docx", "pypdf", "openpyxl", "opencc-python-reimplemented"]
+# Apple Silicon reviewer: llama.cpp's llama-server with the GGUF files ggml-org converts from the Qwen releases.
+APPLE_MIN_RAM = 48   # 27B Q4_K_M + vision + Qwen3-ASR with their caches need about 26GB of GPU memory
+APPLE_Q8_RAM = 64    # Q8_0, the closest to the BF16 weights upstream tested on Colab, needs about 34GB
+LOCAL_MODELS = {
+    "reviewer": {"repo": "ggml-org/Qwen3.8-27B-GGUF", "mmproj": "mmproj-Qwen3.8-27B-BF16.gguf", "port": 8012,
+                 "model": {"Q8_0": "Qwen3.8-27B-Q8_0.gguf", "Q4_K_M": "Qwen3.8-27B-Q4_K_M.gguf"},
+                 # 4 slots share one 64K cache (--kv-unified: with an explicit -np llama.cpp would otherwise split
+                 # it into 16K per slot, less than a 24000-character text chunk or a long video transcript needs)
+                 "args": ["-c", "65536", "-np", "4", "--kv-unified"]},
+    "asr": {"repo": "ggml-org/Qwen3-ASR-1.7B-GGUF", "mmproj": "mmproj-Qwen3-ASR-1.7B-BF16.gguf", "port": 8013,
+            "model": {"Q8_0": "Qwen3-ASR-1.7B-Q8_0.gguf"}, "args": ["-c", "8192", "-np", "1"]},
+}
+# Flags every local server gets: listen on this computer only, no web page, no /slots monitor, no prompt cache kept in
+# RAM between requests (it also costs 8GB per server by default), nothing downloaded.
+SERVER_FLAGS = ["--host", "127.0.0.1", "--no-webui", "--no-slots", "--cache-ram", "0", "--offline", "--jinja",
+                "--reasoning-format", "deepseek"]
+# Requests to the local servers never go through a proxy (urllib otherwise uses HTTP_PROXY or the macOS system proxy
+# even for 127.0.0.1).
+LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+NO_PROXY_ENV = {"NO_PROXY": "127.0.0.1,localhost,::1", "no_proxy": "127.0.0.1,localhost,::1"}
+MODELS_RECORD = "models.json"
+SERVER_RECORD = "server.json"
+RUN_ID = re.compile(r"^r\d{8}_\d{6}$")
 LOCAL_TOOLS = {"make_fake_data", "deidentify", "score_fake"}
 # bridge.py subcommands that talk to the Colab CLI (a missing login would leave the CLI waiting for a code).
 COLAB_CMDS = {"check", "start", "run", "submit", "stop", "status", "fetch-logs"}
@@ -1234,6 +1639,17 @@ def detect_ram_gb() -> float:
     return 0.0
 
 
+def is_apple_silicon() -> bool:
+    return platform.system() == "Darwin" and platform.machine() == "arm64"
+
+
+def apple_quant(ram: float) -> str | None:
+    """Reviewer quantization this Apple Silicon Mac can hold, or None when it is not one / has too little memory."""
+    if not is_apple_silicon() or ram < APPLE_MIN_RAM:
+        return None
+    return "Q8_0" if ram >= APPLE_Q8_RAM else "Q4_K_M"
+
+
 def reviewer_mode(gpu: dict, ram: float) -> tuple[str, list[str]]:
     """'local-capable' when this machine can plausibly host the reviewer, else 'colab'."""
     notes = []
@@ -1241,8 +1657,15 @@ def reviewer_mode(gpu: dict, ram: float) -> tuple[str, list[str]]:
         notes.append("NVIDIA 16GB 以上：上游說 Qwen3.8-27B 4-bit 約需 16GB，可以在本機起 OpenAI 相容伺服器，"
                      "用 bridge run <id> --local；本機語音辨識上游還沒接好（錄音、影片的語音要上 Colab 或略過）")
         return "local-capable", notes
+    quant = apple_quant(ram) if gpu.get("vendor") == "apple" else None
+    if quant:
+        notes.append(f"Apple Silicon {ram}GB：在本機用 llama.cpp 審核（Qwen3.8-27B {quant}＋Qwen3-ASR），資料不離開這台電腦；"
+                     "流程是 server download → server start → review <run_id> → server stop")
+        if not shutil.which("llama-server"):
+            notes.append("還沒有 llama-server：brew install llama.cpp")
+        return "local-capable", notes
     if gpu.get("vendor") == "apple" and ram >= 32:
-        notes.append(f"Apple Silicon {ram}GB：用 llama.cpp 跑 4-bit 也許可行，上游與本 skill 都沒驗證；預設仍走 Colab")
+        notes.append(f"Apple Silicon {ram}GB：未滿 {APPLE_MIN_RAM}GB，27B 審核模型加語音辨識放不下，審核在 Google Colab 上跑")
     else:
         notes.append("這台跑不動 27B 審核模型：審核在 Google Colab 上跑")
     return "colab", notes
@@ -1587,6 +2010,13 @@ def tests_ok(tests: dict) -> bool:
 
 # ---------------------------------------------------------------- commands
 
+def mode_label(mode: str, ram: float) -> str:
+    if mode != "local-capable":
+        return "Google Colab"
+    quant = apple_quant(ram)
+    return f"本機（llama.cpp，Qwen3.8-27B {quant}）" if quant else "可以在本機（自己起伺服器）"
+
+
 def cmd_detect(args: argparse.Namespace) -> int:
     gpu, ram = detect_gpu(), detect_ram_gb()
     mode, notes = reviewer_mode(gpu, ram)
@@ -1597,9 +2027,11 @@ def cmd_detect(args: argparse.Namespace) -> int:
     print(f"記憶體：{ram}GB")
     tools = {"git": bool(shutil.which("git")), "uv": bool(shutil.which("uv")), "ffmpeg": bool(shutil.which("ffmpeg")),
              "Python 3.10+": bool(find_python()), "colab": bool(colab_info()["path"])}
+    if is_apple_silicon():
+        tools["llama-server"] = bool(shutil.which("llama-server"))
     print("工具：" + "、".join(f"{k} {'✓' if v else '✗'}" for k, v in tools.items()))
     print("=== 判斷 ===")
-    print(f"審核模型在哪跑：{'可以在本機（自己起伺服器）' if mode == 'local-capable' else 'Google Colab'}")
+    print(f"審核模型在哪跑：{mode_label(mode, ram)}")
     for n in notes:
         print(f"  ! {n}")
     reason = synced_reason(ws)
@@ -1614,7 +2046,7 @@ def cmd_install(args: argparse.Namespace) -> int:
     mode, notes = reviewer_mode(gpu, ram)
     want_cli = (mode == "colab" or args.colab_cli) and not args.no_cli
     reason = synced_reason(ws)
-    print(f"審核模型在哪跑：{'本機（自己起伺服器）' if mode == 'local-capable' else 'Google Colab'}")
+    print(f"審核模型在哪跑：{mode_label(mode, ram)}")
     for n in notes:
         print(f"  ! {n}")
     print(f"工作資料夾：{ws}")
@@ -1662,7 +2094,7 @@ def cmd_install(args: argparse.Namespace) -> int:
                   "commit": upstream["commit"][:7], "reviewer": mode}])[-20:]}
     path = save_state(sdir, state)
     print(f"上游：{upstream['action']} {REPO_NAME} @ {upstream['commit'][:7]}（{upstream['commit_date']}）")
-    print(f"venv（Pillow、python-docx）：{venv}")
+    print(f"venv（{'、'.join(VENV_PACKAGES)}）：{venv}")
     print(f"上游 hook 啟動方式：{hook}")
     print(f"防讀取 hook 實測（模擬 {len(GUARD_PROBES_BLOCK)} 種讀法）：{hook_summary(hooks)}")
     print(f"離線測試：上游 hook {tests.get('guard_selftest')}；加強 hook {tests.get('extra_guard_selftest')}；"
@@ -1676,7 +2108,11 @@ def cmd_install(args: argparse.Namespace) -> int:
     if mode == "colab" and not cli["logged_in"]:
         print("請使用者自己在終端機執行 colab usage：把印出的授權網址貼到瀏覽器（CLI 不會自己開），"
               "選有 Colab 運算單元的帳號、按允許，再把授權碼貼回終端機。Agent 不經手授權碼。")
-    print("先用假資料跑一輪：local make_fake_data → bridge submit（會開 Colab，要先取得同意並加 --yes）→ local score_fake <run_id> → bridge stop。")
+    if apple_quant(ram):
+        print("先用假資料跑一輪（全在本機，不花單元）：server download（列出檔案與大小，使用者同意才加 --yes）→ server start → "
+              "local make_fake_data → bridge pack（每種類型一份 --criteria）→ review <run_id> → local score_fake <run_id> → server stop。")
+    else:
+        print("先用假資料跑一輪：local make_fake_data → bridge submit（會開 Colab，要先取得同意並加 --yes）→ local score_fake <run_id> → bridge stop。")
     print("處理真資料時，在工作資料夾開新的 Claude Code 或 Codex 對話，hook 才會生效；AntiGravity 沒有驗證過的 hook，"
           "靠規則自守。")
     print(f"RESULT reviewer={mode} commit={upstream['commit'][:7]} hook={'ok' if hooks['ok'] else 'FAIL'} "
@@ -1707,6 +2143,9 @@ def cmd_status(args: argparse.Namespace) -> int:
           + f"。{CODEX_HOOK_NOTE}")
     cli = colab_info()
     print(f"Colab CLI：{cli['path'] or '沒裝'}；登入：{'已登入（token 在）' if cli['logged_in'] else '還沒登入'}")
+    quant = apple_quant(detect_ram_gb())
+    if quant:
+        print("Apple Silicon 本機審核：" + local_summary(quant))
     return 0 if hooks["ok"] else 1
 
 
@@ -1754,7 +2193,7 @@ def endpoint_problem(endpoint: str) -> tuple[bool, str | None]:
         return False, None
     url = endpoint.rstrip("/") + "/models"
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:
+        with LOCAL_OPENER.open(url, timeout=5) as resp:
             data = json.loads(resp.read(200000).decode("utf-8", "replace"))
         if isinstance(data, dict) and isinstance(data.get("data"), list):
             return True, None
@@ -1887,8 +2326,423 @@ def cmd_local(rest: list[str]) -> int:
         return 2
     _, ws, py = rt
     cmd = py + [str(ws / "local" / f"{rest[0]}.py")] + rest[1:]
-    print(f"[data-review-bridge] local/{rest[0]}.py " + " ".join(rest[1:]), flush=True)
+    voice = zh_tw_voice() if rest[0] == "make_fake_data" and platform.system() == "Darwin" else None
+    if voice:
+        # Upstream only speaks with the Windows zh-TW voice; elsewhere the recordings are a test tone.
+        cmd = py + [str(Path(__file__).resolve().parent / "mac_fake_data.py"), "--workspace", str(ws),
+                    "--voice", voice] + rest[1:]
+    print(f"[data-review-bridge] local/{rest[0]}.py " + " ".join(rest[1:])
+          + (f"（錄音用 macOS 中文語音 {voice}）" if voice else ""), flush=True)
     return run_masked(cmd, ws, [])
+
+
+def zh_tw_voice() -> str | None:
+    """A built-in macOS voice for Taiwan Mandarin (Meijia when present).
+
+    The list shows some voices as "Meijia" and others as "Meijia (中文（台灣）)" depending on the system language;
+    `say -v Meijia` accepts the bare name either way."""
+    out = run(["say", "-v", "?"]) if shutil.which("say") else None
+    names = []
+    for line in (out or "").splitlines():
+        m = re.match(r"^(.+?)\s+zh_TW\s+#", line)
+        if m:
+            names.append(m.group(1).strip())
+    if any(n.split(" ")[0] == "Meijia" for n in names):
+        return "Meijia"
+    return names[0] if names else None
+
+
+# ---------------------------------------------------------------- Apple Silicon local reviewer
+
+def models_dir() -> Path:
+    return state_dir() / "models"
+
+
+def load_json(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_json(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def wanted_files(quant: str) -> list[tuple[str, str]]:
+    """(repo, file) pairs: reviewer weights in the chosen quantization, its vision part, the speech model and its audio part."""
+    out = []
+    for key, m in LOCAL_MODELS.items():
+        out += [(m["repo"], m["model"][quant if key == "reviewer" else "Q8_0"]), (m["repo"], m["mmproj"])]
+    return out
+
+
+def file_verified(name: str, records: dict) -> bool:
+    """The file is there and is the one whose sha256 was checked (same size and modification time)."""
+    rec = records.get(name) or {}
+    try:
+        st = (models_dir() / name).stat()
+    except OSError:
+        return False
+    return bool(rec.get("ok")) and rec.get("size") == st.st_size and rec.get("mtime_ns") == st.st_mtime_ns
+
+
+def sha256_of(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 24), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def hf_listing(repo: str) -> tuple[str, dict]:
+    """(commit, {file: (size, sha256)}) for a public Hugging Face repo."""
+    with urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}?blobs=true", timeout=60) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    files = {s["rfilename"]: (s.get("size") or 0, (s.get("lfs") or {}).get("sha256"))
+             for s in data.get("siblings", []) if isinstance(s, dict) and s.get("rfilename")}
+    return str(data.get("sha") or ""), files
+
+
+def server_download(quant: str, approved: bool) -> int:
+    mdir = models_dir()
+    mdir.mkdir(parents=True, exist_ok=True)
+    rec_path = mdir / MODELS_RECORD
+    records = load_json(rec_path)
+    listings: dict = {}
+    todo = []
+    for repo, name in wanted_files(quant):
+        if file_verified(name, records):
+            print(f"✓ {name}（已比對過 sha256）")
+            continue
+        if repo not in listings:
+            try:
+                listings[repo] = hf_listing(repo)
+            except Exception as exc:  # noqa: BLE001
+                print(f"STOP：查不到 Hugging Face 上 {repo} 的檔案清單（{type(exc).__name__}）；確認網路後重跑。")
+                return 2
+        commit, files = listings[repo]
+        size, sha = files.get(name, (0, None))
+        if not sha or not commit:
+            print(f"STOP：{repo} 找不到 {name} 或它的 sha256；上游可能改了檔名，請先確認再更新本 skill。")
+            return 2
+        path = mdir / name
+        if path.is_file() and path.stat().st_size == size:
+            print(f"… 比對 {name} 的 sha256（{size / 1e9:.1f}GB）", flush=True)
+            if sha256_of(path) == sha:
+                st = path.stat()
+                records[name] = {"repo": repo, "commit": commit, "size": size, "sha256": sha, "ok": True,
+                                 "mtime_ns": st.st_mtime_ns,
+                                 "verified_at": dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+                save_json(rec_path, records)
+                print(f"✓ {name}")
+                continue
+            print(f"✗ {name} 的 sha256 不符，會重新下載")
+        todo.append((repo, commit, name, size, sha))
+    if not todo:
+        print(f"RESULT models=ok quant={quant} dir={mdir}")
+        return 0
+    total = sum(t[3] for t in todo) / 1e9
+    print(f"要下載 {len(todo)} 個檔案，共約 {total:.1f}GB，存到 {mdir}（本機，不在雲端硬碟）：")
+    for repo, commit, name, size, _ in todo:
+        print(f"  {name}  {size / 1e9:.2f}GB  來源 https://huggingface.co/{repo}（commit {commit[:10]}，Apache-2.0）")
+    if not approved:
+        print("STOP：下載前先把上面的檔名、來源與大小告訴使用者，取得同意後同一行加 --yes 再執行。")
+        return 3
+    for repo, commit, name, size, sha in todo:
+        path, part = mdir / name, mdir / (name + ".part")
+        if path.exists():
+            path.unlink()  # our own download whose checksum did not match
+        print(f"… 下載 {name}（{size / 1e9:.1f}GB）", flush=True)
+        done = subprocess.run(["curl", "-fL", "--retry", "5", "--retry-delay", "5", "-C", "-", "-sS", "-o", str(part),
+                               f"https://huggingface.co/{repo}/resolve/{commit}/{name}"], stdin=subprocess.DEVNULL)
+        if done.returncode != 0 or not part.is_file():
+            print(f"STOP：{name} 下載失敗（curl 結束碼 {done.returncode}）；重跑會從斷點接著下載。")
+            return 2
+        if sha256_of(part) != sha:
+            part.unlink()
+            print(f"STOP：{name} 下載完的 sha256 和 Hugging Face 公布的不符，已刪掉；請稍後重跑。")
+            return 2
+        part.rename(path)
+        st = path.stat()
+        records[name] = {"repo": repo, "commit": commit, "size": size, "sha256": sha, "ok": True,
+                         "mtime_ns": st.st_mtime_ns,
+                         "verified_at": dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+        save_json(rec_path, records)
+        print(f"✓ {name}")
+    print(f"RESULT models=ok quant={quant} dir={mdir}")
+    return 0
+
+
+def private_dir(ws: Path) -> Path:
+    cfg = load_json(ws / "config.json")
+    return (ws / cfg.get("private_root", "private")).resolve()
+
+
+def proc_command(pid: int) -> str:
+    return run(["ps", "-ww", "-p", str(pid), "-o", "command="]) or ""
+
+
+def server_alive(info: dict | None) -> bool:
+    """The recorded process is still a llama-server serving the recorded model file."""
+    if not info or not info.get("pid"):
+        return False
+    cmd = proc_command(int(info["pid"]))
+    return "llama-server" in cmd and str(info.get("model", "")) in cmd
+
+
+def health(port: int) -> str:
+    try:
+        with LOCAL_OPENER.open(f"http://127.0.0.1:{port}/health", timeout=5) as resp:
+            return "ok" if resp.status == 200 else f"http {resp.status}"
+    except urllib.error.HTTPError as exc:
+        return "loading" if exc.code == 503 else f"http {exc.code}"
+    except Exception:  # noqa: BLE001
+        return "down"
+
+
+def port_in_use(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(1)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def local_summary(quant: str) -> str:
+    records = load_json(models_dir() / MODELS_RECORD)
+    files = wanted_files(quant)
+    have = sum(file_verified(name, records) for _, name in files)
+    st = load_json(state_dir() / SERVER_RECORD)
+    parts = [f"模型檔 {have}/{len(files)}（{quant}）"]
+    for key in LOCAL_MODELS:
+        info = st.get(key)
+        parts.append(f"{key} 伺服器 " + (f"在跑（127.0.0.1:{info['port']}，{health(info['port'])}）"
+                                         if server_alive(info) else "沒在跑"))
+    return "；".join(parts)
+
+
+def chat(port: int, body: dict, timeout: int = 600) -> dict:
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with LOCAL_OPENER.open(req, timeout=timeout) as resp:
+        return json.loads(resp.read())
+
+
+def reviewer_selftest(port: int) -> str:
+    """The same synthetic question the Colab VM asks after start-up; the answer must be yes. No user data."""
+    schema = {"type": "object", "additionalProperties": False, "required": ["checks"], "properties": {"checks": {
+        "type": "array", "minItems": 1, "maxItems": 1, "items": {
+            "type": "object", "additionalProperties": False, "required": ["id", "answer", "reason"],
+            "properties": {"id": {"type": "string", "enum": ["C1"]},
+                           "answer": {"type": "string", "enum": ["yes", "no", "unsure"]},
+                           "reason": {"type": "string", "maxLength": 200}}}}}}
+    body = {"model": "reviewer", "temperature": 0, "max_tokens": 512,
+            "messages": [{"role": "user", "content": '審核項目：C1：這段文字有提到顏色嗎？\n輸出 JSON：{"checks":[{"id":"C1",'
+                          '"answer":"yes|no|unsure","reason":"..."}]}\n=== 資料開始 ===\n天空是藍色的。\n=== 資料結束 ==='}],
+            "response_format": {"type": "json_schema", "json_schema": {"name": "review", "schema": schema, "strict": True}},
+            "chat_template_kwargs": {"enable_thinking": False}}
+    try:
+        text = chat(port, body)["choices"][0]["message"].get("content") or ""
+        return str(json.loads(text[text.find("{"):text.rfind("}") + 1])["checks"][0]["answer"])
+    except Exception as exc:  # noqa: BLE001
+        return f"error {type(exc).__name__}"
+
+
+def asr_selftest(port: int) -> str:
+    """Speak a fixed synthetic sentence with the macOS voice and check the local speech model hears it."""
+    voice = zh_tw_voice()
+    if not voice:
+        return "skipped（沒有 macOS 中文語音）"
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import asr_llama  # noqa: E402  (standard library only)
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / "selftest.wav"
+        if run(["say", "-v", voice, "-o", str(wav), "--file-format=WAVE", "--data-format=LEI16@16000",
+                "天空是藍色的"]) is None or not wav.is_file():
+            return "skipped（say 失敗）"
+        try:
+            text = asr_llama.transcribe(f"http://127.0.0.1:{port}/v1", asr_llama.pad_tail(wav, Path(tmp)), None)
+        except Exception as exc:  # noqa: BLE001
+            return f"error {type(exc).__name__}"
+    return "ok" if "天空" in text else "wrong"
+
+
+def server_start(quant: str) -> int:
+    exe = shutil.which("llama-server")
+    if not exe:
+        print("STOP：找不到 llama-server。macOS：brew install llama.cpp；裝好後重跑。")
+        return 2
+    rt = runtime()
+    if not rt:
+        return 2
+    _, ws, _ = rt
+    records = load_json(models_dir() / MODELS_RECORD)
+    missing = [name for _, name in wanted_files(quant) if not file_verified(name, records)]
+    if missing:
+        print(f"STOP：模型檔還沒準備好（{'、'.join(missing)}）；先跑 server download --quant {quant}。")
+        return 2
+    logs = private_dir(ws) / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    rec_path = state_dir() / SERVER_RECORD
+    st = load_json(rec_path)
+    to_start = []
+    for key, m in LOCAL_MODELS.items():  # check both before starting either, so a refusal leaves nothing running
+        model = models_dir() / m["model"][quant if key == "reviewer" else "Q8_0"]
+        info = st.get(key)
+        if server_alive(info):
+            if info.get("model") == str(model):
+                print(f"{key} 伺服器已經在跑（127.0.0.1:{info['port']}），沿用")
+                continue
+            print(f"STOP：{key} 伺服器正在跑另一個模型檔；先 server stop 再重開。")
+            return 2
+        if port_in_use(m["port"]):
+            print(f"STOP：127.0.0.1:{m['port']} 被別的程式佔用，不是這個 skill 開的伺服器；請使用者先關掉那個程式。")
+            return 2
+        to_start.append((key, m, model))
+    # llama-server reads any option not on its command line from LLAMA_ARG_* variables (one of them opens a
+    # peer-to-peer tunnel), so none of the caller's LLAMA_* settings are passed on.
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("LLAMA_")}
+    env["HF_HUB_OFFLINE"] = "1"
+    for key, m, model in to_start:
+        # Bound to 127.0.0.1 only, no web page, no downloads: the data never leaves this computer.
+        cmd = [exe, "-m", str(model), "--mmproj", str(models_dir() / m["mmproj"]), "--alias", key,
+               "--port", str(m["port"]), *SERVER_FLAGS, *m["args"]]
+        log = open(logs / f"llama-{key}.log", "a", encoding="utf-8")
+        log.write(f"\n===== {dt.datetime.now().isoformat(timespec='seconds')} start\n")
+        log.flush()
+        proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                start_new_session=True, env=env)
+        st[key] = {"pid": proc.pid, "port": m["port"], "model": str(model), "quant": quant if key == "reviewer" else "Q8_0",
+                   "started_at": dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+        save_json(rec_path, st)
+        print(f"… 啟動 {key} 伺服器（127.0.0.1:{m['port']}，{model.name}）", flush=True)
+    t0 = time.time()
+    for key, m in LOCAL_MODELS.items():
+        while True:
+            state = health(m["port"])
+            if state == "ok":
+                break
+            if not server_alive(st.get(key)) or time.time() - t0 > 1200:
+                why = "啟動失敗" if not server_alive(st.get(key)) else "20 分鐘還沒準備好"
+                print(f"STOP：{key} 伺服器{why}；記錄在 private/logs/llama-{key}.log（給使用者看）。"
+                      "常見原因是記憶體不夠（先關掉其他大程式）或 llama.cpp 太舊（brew upgrade llama.cpp）。"
+                      "已經起來的伺服器一併關掉，釋放記憶體：", flush=True)
+                server_stop()
+                return 2
+            time.sleep(3)
+    print(f"載入完成（{round(time.time() - t0)} 秒）", flush=True)
+    rev = reviewer_selftest(LOCAL_MODELS["reviewer"]["port"])
+    asr = asr_selftest(LOCAL_MODELS["asr"]["port"])
+    print(f"自我測試（合成資料）：審核回答 {rev}（應為 yes）；語音辨識 {asr}")
+    if asr.startswith("skipped"):
+        print("  ! 語音辨識沒有實測，只確認了伺服器在回應；第一次請先跑假資料（local make_fake_data）再審真的錄音。")
+    good = rev == "yes" and not asr.startswith(("error", "wrong"))
+    print(f"RESULT server={'ok' if good else 'check'} quant={quant} "
+          f"reviewer=http://127.0.0.1:{LOCAL_MODELS['reviewer']['port']}/v1 "
+          f"asr=http://127.0.0.1:{LOCAL_MODELS['asr']['port']}/v1")
+    print("用完執行 server stop 釋放記憶體。")
+    return 0 if good else 1
+
+
+def server_stop() -> int:
+    rec_path = state_dir() / SERVER_RECORD
+    st = load_json(rec_path)
+    for key in LOCAL_MODELS:
+        info = st.get(key)
+        if not server_alive(info):
+            print(f"{key} 伺服器：沒在跑")
+            continue
+        pid = int(info["pid"])
+        try:
+            os.kill(pid, signal.SIGTERM)
+            for _ in range(30):
+                if not server_alive(info):
+                    break
+                time.sleep(1)
+            else:
+                os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass  # it ended on its own in the meantime
+        print(f"{key} 伺服器：已關閉（pid {pid}）")
+    if rec_path.exists():
+        rec_path.unlink()
+    return 0
+
+
+def cmd_server(rest: list[str]) -> int:
+    p = argparse.ArgumentParser(prog="review_bridge_setup.py server")
+    p.add_argument("action", choices=["download", "start", "stop", "status"])
+    p.add_argument("--quant", choices=sorted(LOCAL_MODELS["reviewer"]["model"]),
+                   help="reviewer quantization (default: Q8_0 with 64GB or more, Q4_K_M with 48-63GB)")
+    p.add_argument("--yes", action="store_true", help="download: the user agreed to the listed files and sizes")
+    a = p.parse_args(rest)
+    if a.action == "stop":
+        return server_stop()
+    ram = detect_ram_gb()
+    default = apple_quant(ram)
+    if not default:
+        print(f"STOP：這條本機路線只給 Apple Silicon、統一記憶體 {APPLE_MIN_RAM}GB 以上的 Mac（這台：{platform.system()} "
+              f"{platform.machine()}，{ram}GB）。NVIDIA 顯卡自己起伺服器後用 bridge run <id> --local；其他電腦走 Colab。")
+        return 2
+    quant = a.quant or default
+    if quant == "Q8_0" and ram < APPLE_Q8_RAM:
+        print(f"STOP：Q8_0 要統一記憶體 {APPLE_Q8_RAM}GB 以上（這台 {ram}GB），請改用 --quant Q4_K_M。")
+        return 2
+    if a.action == "download":
+        return server_download(quant, a.yes)
+    if a.action == "start":
+        return server_start(quant)
+    print("Apple Silicon 本機審核：" + local_summary(quant))
+    return 0
+
+
+def cmd_review(rest: list[str]) -> int:
+    p = argparse.ArgumentParser(prog="review_bridge_setup.py review")
+    p.add_argument("run_id")
+    p.add_argument("--asr", choices=["real", "none"], default="real",
+                   help="none = skip speech-to-text (recordings are judged as having no speech)")
+    p.add_argument("--concurrency", type=int, default=4, help="items in flight (the reviewer server has 4 slots)")
+    a = p.parse_args(rest)
+    if not RUN_ID.match(a.run_id):
+        print("STOP：run_id 格式不對（像 r20261125_013000）。")
+        return 2
+    rt = runtime()
+    if not rt:
+        return 2
+    _, ws, py = rt
+    if run(py + ["-c", "import pypdf, openpyxl, opencc"]) is None:
+        print("STOP：venv 少了本機審核要的 pypdf／openpyxl／OpenCC（0.2.0 以前裝的 venv）；先重跑 install。")
+        return 2
+    st = load_json(state_dir() / SERVER_RECORD)
+    rev, asr = st.get("reviewer"), st.get("asr")
+    if not server_alive(rev) or health(rev["port"]) != "ok":
+        print("STOP：本機審核伺服器沒在跑；先 server start（第一次先 server download）。")
+        return 2
+    endpoint = f"http://127.0.0.1:{rev['port']}/v1"
+    _, problem = endpoint_problem(endpoint)
+    if problem:
+        print(f"STOP：{problem}")
+        return 2
+    asr_endpoint, launcher = "", ""
+    if a.asr == "real":
+        if not server_alive(asr) or health(asr["port"]) != "ok":
+            print("STOP：語音辨識伺服器沒在跑；先 server start。這批沒有錄音或影片聲音要審時，可以加 --asr none。")
+            return 2
+        asr_endpoint = f"http://127.0.0.1:{asr['port']}/v1"
+        launch = state_dir() / "asr-launcher.sh"
+        launch.write_text("#!/bin/sh\nexec " + shlex.quote(py[0]) + " "
+                          + shlex.quote(str(Path(__file__).resolve().parent / "asr_llama.py")) + ' "$@"\n', encoding="utf-8")
+        launch.chmod(0o755)
+        launcher = str(launch)
+    cmd = py + [str(Path(__file__).resolve().parent / "local_review.py"), "--workspace", str(ws), a.run_id,
+                "--endpoint", endpoint, "--asr", a.asr, "--asr-endpoint", asr_endpoint, "--asr-launcher", launcher,
+                "--concurrency", str(max(1, a.concurrency))]
+    print(f"[data-review-bridge] 本機審核 {a.run_id}（Apple Silicon，llama.cpp {rev.get('quant')}；語音辨識 "
+          f"{'開' if a.asr == 'real' else '關'}）", flush=True)
+    code = run_masked(cmd, ws, [])
+    print("[data-review-bridge] 提醒：這批審完、不再審了就執行 server stop 釋放記憶體。", flush=True)
+    return code
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1898,10 +2752,16 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_bridge(argv[1:])
     if argv[:1] == ["local"]:
         return cmd_local(argv[1:])
+    if argv[:1] == ["server"]:
+        return cmd_server(argv[1:])
+    if argv[:1] == ["review"]:
+        return cmd_review(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("bridge", help="run upstream bridge/bridge.py: bridge <args> [--yes]")
     sub.add_parser("local", help="run an upstream local/ tool: local <make_fake_data|deidentify|score_fake> <args>")
+    sub.add_parser("server", help="Apple Silicon: server <download|start|stop|status> [--quant Q] [--yes]")
+    sub.add_parser("review", help="Apple Silicon: review <run_id> [--asr real|none] [--concurrency N]")
     for name in ("detect", "install", "status"):
         p = sub.add_parser(name)
         if name in ("detect", "install"):
