@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.8"
-  last-updated: "2026-11-17"
+  version: "0.4.9"
+  last-updated: "2026-11-25"
 ---
 
 # Voice Reply
@@ -401,7 +401,7 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
 
 ```json
 {
-  "ming": {"enabled": true, "local": true, "command": ["<python>", "<runner>", "--text", "{text}", "--ref-audio", "{ref_audio}", "--ref-text", "{ref_text}", "--out", "{out}"]},
+  "ming": {"enabled": true, "local": true, "voices": {"female": "<built-in voice picked by listening>", "male": "<built-in voice picked by listening>"}},
   "breezyvoice": {"enabled": true},
   "voxcpm2": {"enabled": true},
   "narration_refs": {"female": {"ref_audio": "<consented wav>", "ref_text": "<its exact transcript>"},
@@ -411,18 +411,28 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
 }
 ```
 
-- Placeholders: `{text}`, `{out}` (write a WAV there), `{ref_audio}`, `{ref_text}`, `{gender}`.
-- Ming has no built-in runner: point `command` at a script that drives Ming 3.0 on
-  that machine's GPU (for example the upstream `make_ming.py` through ComfyUI, or a
-  Colab session). BreezyVoice without `command` uses `media-asset-kit`'s
+- Placeholders: `{text}`, `{out}` (write a WAV there), `{ref_audio}`, `{ref_text}`, `{gender}`, `{voice}`.
+- Ming without `command` uses `media-asset-kit`'s `media_kit.py ming`, the Apple
+  Silicon runner (`media_kit.py install ming`; it converts the text to Simplified
+  characters and spells out numbers before the model, because Ming misreads
+  Traditional characters). On an NVIDIA machine set `command` to a script that
+  drives Ming 3.0 on that GPU (for example the upstream `make_ming.py` through
+  ComfyUI, or a Colab session), e.g. `["<python>", "<runner>", "--text", "{text}",
+  "--ref-audio", "{ref_audio}", "--ref-text", "{ref_text}", "--out", "{out}"]`. BreezyVoice without `command` uses
   `media_kit.py tts` (install it there first).
-- Narration speaks with the per-gender `narration_refs`; a cloned voice uses the
-  profile's `ref_voice.wav` and `prompt.txt`. Reference voices must be consented.
+- Narration speaks with the per-gender `narration_refs`. When a gender has none,
+  Ming narration uses the built-in voice in `ming.voices` for that gender (the
+  default runner, or a custom `command` with `{voice}`); the output line shows
+  `voice=<name>`. The user picks these by listening; never fill them in yourself.
+  With neither, Ming is skipped as `ming-ref-missing`.
+- A cloned voice uses the profile's `ref_voice.wav` and `prompt.txt` and never a
+  built-in voice. Reference voices must be consented.
 - `"local": true` marks a runner that runs on this machine. Confidential clones
   (`--engine say`, local Drama 3) run only local runners; a Colab or remote GPU
   runner is skipped as `ming-not-local` / `breezyvoice-not-local`.
 - Missing or `"enabled": false` means skipped (`ming-off`, `breezyvoice-off`, `voxcpm2-off`). On this
-  setup's 8 GB MacBook Air all three are off on purpose.
+  setup's 8 GB MacBook Air all three are off on purpose; which ones a bigger Mac
+  runs is written in its own `engines.json` and in `我的 AI 能幹清單.md`.
 - Shared steps: identical for all three agents; only `engines.json` differs per machine.
 - Codex adapter: the runner may need GPU, network or ComfyUI ports outside the
   sandbox; rerun with escalated permissions rather than switching engines.
@@ -2425,6 +2435,13 @@ def narration_refs(args: argparse.Namespace) -> tuple[str | None, str | None]:
     return entry.get("ref_audio"), entry.get("ref_text")
 
 
+def ming_builtin_voice(args: argparse.Namespace) -> str | None:
+    """Narration only: the Ming built-in voice picked by listening for this gender (engines.json ming.voices)."""
+    voices = (load_engines_config().get("ming") or {}).get("voices") or {}
+    value = voices.get(args.voice_gender or "") if isinstance(voices, dict) else None
+    return str(value).strip() or None if value else None
+
+
 def profile_refs(args: argparse.Namespace) -> tuple[str | None, str | None]:
     folder = getattr(args, "profile_dir", None)
     if not folder:
@@ -2436,29 +2453,42 @@ def profile_refs(args: argparse.Namespace) -> tuple[str | None, str | None]:
 
 def gpu_engine_file(
     name: str, text: str, args: argparse.Namespace, ref_audio: str | None, ref_text: str | None,
-    require_local: bool = False,
+    require_local: bool = False, builtin_voice: str | None = None,
 ) -> tuple[bool, str]:
     """Ming 3.0 or BreezyVoice through the machine's own runner command.
 
     require_local: the text must stay on this machine, so a runner runs only when engines.json
-    marks it "local": true (a Colab or remote GPU runner would send the text away)."""
+    marks it "local": true (a Colab or remote GPU runner would send the text away).
+    builtin_voice: narration only. A Ming built-in voice used when there is no reference voice;
+    the clone route never passes it, so a clone never turns into somebody else's voice."""
     entry = load_engines_config().get(name) or {}
     if not isinstance(entry, dict) or entry.get("enabled") is not True:
         return False, f"{name}-off:{engines_config_path().name}"
     if require_local and entry.get("local") is not True:
         return False, f"{name}-not-local:{engines_config_path().name}"
     command = entry.get("command")
+    have_ref = bool(ref_audio and Path(ref_audio).expanduser().is_file() and ref_text)
+    voice = None if have_ref else builtin_voice
+    kit = Path(__file__).resolve().parents[2] / "media-asset-kit/scripts/media_kit.py"
     if not command and name == "breezyvoice":
-        kit = Path(__file__).resolve().parents[2] / "media-asset-kit/scripts/media_kit.py"
         command = ["python3", str(kit), "tts", "--text", "{text}", "--ref-audio", "{ref_audio}",
                    "--ref-text", "{ref_text}", "--out", "{out}", "--seeds", "1"]
+    if not command and name == "ming":
+        # media-asset-kit's Apple Silicon runner (`media_kit.py install ming`); NVIDIA machines set command
+        command = ["python3", str(kit), "ming", "--text", "{text}", "--out", "{out}"] + (
+            ["--voice", "{voice}"] if voice else ["--ref-audio", "{ref_audio}", "--ref-text", "{ref_text}"])
     if not command or not isinstance(command, list):
         return False, f"{name}-command-missing:{engines_config_path().name}"
     needs_ref = any("{ref_audio}" in str(part) for part in command)
-    if needs_ref and (not ref_audio or not Path(ref_audio).expanduser().is_file() or not ref_text):
+    takes_voice = bool(voice) and any("{voice}" in str(part) for part in command)
+    if needs_ref and not have_ref and not takes_voice:
         return False, f"{name}-ref-missing:{args.voice_gender or 'unknown'}"
+    if not takes_voice:
+        voice = None
+    shown = f" voice={voice}" if voice else ""
     if args.dry_run:
-        return True, f"dry-run mode={name}-file output={Path(args.out).expanduser() if args.out else '<temp>'}"
+        return True, (f"dry-run mode={name}-file{shown} "
+                      f"output={Path(args.out).expanduser() if args.out else '<temp>'}")
     keep_file = bool(args.out)
     if keep_file:
         target = Path(args.out).expanduser()
@@ -2469,7 +2499,8 @@ def gpu_engine_file(
         target = Path(tmp)
         target.unlink()
     values = {"{text}": text, "{out}": str(target), "{ref_audio}": str(ref_audio or ""),
-              "{ref_text}": str(ref_text or ""), "{gender}": str(args.voice_gender or "")}
+              "{ref_text}": str(ref_text or ""), "{gender}": str(args.voice_gender or ""),
+              "{voice}": str(voice or "")}
     argv = []
     for part in command:
         part = str(part)
@@ -2483,7 +2514,7 @@ def gpu_engine_file(
             return False, f"{name}-no-output"
         if not keep_file:
             play_file(target)
-        return True, f"mode={name}-file output={target if keep_file else '<temp>'}"
+        return True, f"mode={name}-file{shown} output={target if keep_file else '<temp>'}"
     except subprocess.TimeoutExpired:
         return False, f"{name}-timeout"
     except (OSError, subprocess.CalledProcessError) as exc:
@@ -2532,7 +2563,8 @@ def elevenlabs_step(text: str, args: argparse.Namespace) -> tuple[str, str]:
 
 def narration_engine(name: str, text: str, args: argparse.Namespace) -> tuple[bool, str]:
     if name in GPU_ENGINES:
-        return gpu_engine_file(name, text, args, *narration_refs(args))
+        voice = ming_builtin_voice(args) if name == "ming" else None
+        return gpu_engine_file(name, text, args, *narration_refs(args), builtin_voice=voice)
     return breeze_file(text, args)
 
 
@@ -3951,6 +3983,70 @@ class NarrationAndCloneRouteTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("mode=ming-file", stdout)
         self.assertEqual(out.read_bytes(), b"RIFFdata")
+
+    def fake_runner(self, calls: list):
+        """subprocess.run stand-in that records argv and writes the --out / {out} file."""
+        def run(argv, **_kwargs):
+            calls.append(list(argv))
+            out = argv[argv.index("--out") + 1] if "--out" in argv else argv[3]
+            Path(out).write_bytes(b"RIFFming")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        return run
+
+    def test_narration_ming_uses_picked_builtin_voice_without_refs(self) -> None:
+        self.config.write_text(json_dump({"ming": {"enabled": True, "local": True,
+                                                   "voices": {"female": "灵小萌", "male": "灵楷"}}}), encoding="utf-8")
+        out = Path(self.tmp.name) / "line.wav"
+        calls: list = []
+        with mock.patch.object(vr.subprocess, "run", self.fake_runner(calls)), \
+                mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")):
+            code, stdout, _ = run_cli("--use", "narration", "--voice-gender", "male", "--out", str(out), "測試")
+        self.assertEqual(code, 0)
+        self.assertIn("mode=ming-file voice=灵楷", stdout)
+        argv = calls[0]
+        self.assertTrue(argv[1].endswith("media-asset-kit/scripts/media_kit.py"), argv)
+        self.assertEqual(argv[2], "ming")
+        self.assertEqual(argv[argv.index("--voice") + 1], "灵楷")
+        self.assertNotIn("--ref-audio", argv)
+
+    def test_narration_ming_prefers_reference_voice_over_builtin(self) -> None:
+        ref = Path(self.tmp.name) / "ref.wav"
+        ref.write_bytes(b"RIFF")
+        self.config.write_text(json_dump({
+            "ming": {"enabled": True, "voices": {"female": "灵小萌"}},
+            "narration_refs": {"female": {"ref_audio": str(ref), "ref_text": "參考"}},
+        }), encoding="utf-8")
+        calls: list = []
+        with mock.patch.object(vr.subprocess, "run", self.fake_runner(calls)):
+            code, stdout, _ = run_cli("--use", "narration", "--voice-gender", "female",
+                                      "--out", str(Path(self.tmp.name) / "l.wav"), "測試")
+        self.assertEqual(code, 0)
+        self.assertNotIn("voice=", stdout)
+        self.assertEqual(calls[0][calls[0].index("--ref-audio") + 1], str(ref))
+        self.assertNotIn("--voice", calls[0])
+
+    def test_narration_ming_without_refs_or_picked_voice_moves_on(self) -> None:
+        self.config.write_text(json_dump({"ming": {"enabled": True, "voices": {"female": "灵小萌"}},
+                                          "breezyvoice": {"enabled": False}}), encoding="utf-8")
+        breeze = mock.Mock(return_value=(True, "mode=breeze-file voice_id=v"))
+        with mock.patch.object(vr.subprocess, "run", must_not_run("subprocess.run")), \
+                mock.patch.object(vr, "breeze_file", breeze):
+            code, _, err = run_cli("--use", "narration", "--voice-gender", "male", "測試")
+        self.assertEqual(code, 0)
+        self.assertIn("fallback=next reason=ming-ref-missing:male", err)
+
+    def test_clone_never_uses_ming_builtin_voice(self) -> None:
+        """A profile without ref_voice.wav must not be spoken in a built-in voice."""
+        home = self.local_profile()
+        self.config.write_text(json_dump({"ming": {"enabled": True, "local": True,
+                                                   "voices": {"female": "灵小萌", "male": "灵楷"}}}), encoding="utf-8")
+        with mock.patch.object(vr.Path, "home", return_value=home), \
+                mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")), \
+                mock.patch.object(vr.subprocess, "run", must_not_run("subprocess.run")):
+            code, out, err = run_cli("--breeze-profile", "P", "--engine", "say", "機密測試")
+        self.assertEqual(code, 1)
+        self.assertIn("ming-ref-missing", err)
+        self.assertNotIn("voice=灵", out + err)
 
     def test_named_fish_clone_without_voice_id_stops(self) -> None:
         home = Path(self.tmp.name)

@@ -785,16 +785,16 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SKILL_MD_0E95F5A366'
 ---
 name: media-asset-kit
-description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender 預演。"
+description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming 本機配音、Blender 預演。"
 metadata:
-  short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
-  version: "0.6.3"
-  last-updated: "2026-11-17"
+  short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、Blender"
+  version: "0.7.0"
+  last-updated: "2026-11-25"
 ---
 
 # 影音素材工具箱
 
-五個做影片、做聲音時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
+六個做影片、做聲音時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
 
 | 元件 | 做什麼 | 本機／雲端 |
 | :-- | :-- | :-- |
@@ -802,6 +802,7 @@ metadata:
 | 人聲／伴奏分離 | 把歌或錄音拆成人聲與伴奏兩軌（BS-RoFormer）；影片去人聲時做出不忽大忽小的背景底軌 | 本機，約 1.5GB |
 | MiniMax H3 | 文字、首幀、首尾幀或參考圖＋參考聲音生成 4–15 秒影片；768P 可再重製成 2K | 雲端，按秒計費 |
 | BreezyVoice | 用一段參考聲音念新的台詞，台灣國語腔，可用注音修正讀音 | 本機，約 4GB，CPU 也能跑但很慢 |
+| Ming 3.0 | 用內建聲音或一段參考聲音念台詞（中國口音），很快 | 本機，約 2GB，**只限 Apple Silicon Mac** |
 | Blender | 3D 預演、場景與 3D 素材 | 本機，約 1GB |
 
 另附 **AI 唱詞歌**的選路說明（有 Suno：Kie.ai API → 沒有 key 且是付費方案時 Agent 代操作 Suno 網頁；沒有 Suno 或只有免費方案：不營利用 YuE2、要營利用 ACE-Step 1.5 XL）。Kie.ai 用 `scripts/kie_suno.py`；開源模型不是要安裝的元件，跑在 `local-ai-short-film` 的上游副本裡，見 [references/song-vocals.md](references/song-vocals.md)。
@@ -814,6 +815,7 @@ metadata:
 - 要一首有人唱出歌詞的歌，手上卻沒有（歌詞 MV、饒舌對決、片尾曲）：照 [references/song-vocals.md](references/song-vocals.md) 選路。
 - 要生成一段 AI 影片，或把 `local-ai-short-film` 的鏡頭改在雲端生成（這台沒有符合需求的顯卡時）。
 - 要在有 GPU 的電腦裝 BreezyVoice：它是 `voice-reply` 旁白與克隆路線的第二個引擎（本工具箱的 `tts` 是預設 runner），也是 `local-ai-short-film` 上游念錯單句的備案。
+- 要在 Apple Silicon Mac 裝 Ming 3.0：它是 `voice-reply` 旁白與克隆路線的第一個引擎，本工具箱的 `ming` 是 Mac 上的預設 runner。
 - 難拍的鏡頭先用 Blender 排位置與運鏡。
 
 ## 什麼時候不要用
@@ -842,6 +844,7 @@ python3 "$K" detect                          # 只看，不寫任何東西
 python3 "$K" install all --dry-run           # 看會裝什麼、裝到哪
 python3 "$K" install sfx separator blender   # 小的先裝
 python3 "$K" install breezyvoice             # 最大，裝完會自己試念一句
+python3 "$K" install ming                    # 只限 Apple Silicon Mac，約 2GB，裝完試念一句
 python3 "$K" status
 ```
 
@@ -856,6 +859,7 @@ python3 "$K" sfx 關門                   # 找音效；含分類名的說法也
 python3 "$K" stems song.mp3 --out stems   # 完整品質（預設）；輸出 *(Vocals)*.wav 與 *(Instrumental)*.wav（44.1kHz）；--fast 只用於快速試聽
 python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py" --stems stems --out bed.wav --source song.mp3 --keep 43.45-58.55   # 影片去人聲底軌，見 references/dialogue-bed.md
 python3 "$K" tts --text "連假要去哪裡？" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 預設 2 個版本；給 voice-reply runner 與上游備案用，一般台詞走 voice-reply
+python3 "$K" ming --text "今天的課程有3個重點。" --voice 灵楷 --out line.wav   # 或 --ref-audio 加 --ref-text；給 voice-reply runner 與試聽用，一般台詞走 voice-reply
 
 H="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py"
 python3 "$H" estimate --duration 6 --count 40            # 估整支片
@@ -874,6 +878,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - **工具評估**：MiniMax 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。
 - 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。首幀模式的鏡頭有台詞時先告知並詢問：那段聲音由 H3 生成，不受男聲／女聲路線控制。拿不定時先各做一鏡給使用者看。
 - BreezyVoice 用在兩種情況：`voice-reply` 旁白與克隆路線在 `engines.json` 打開它的電腦上自動呼叫（使用者點名 BreezyVoice 時，在那台電腦用 `voice-reply --use narration --engine breezyvoice` 從它起跑）；`local-ai-short-film` 照上游時，H3 念錯、Ming 用不了或仍念錯的那幾句（通常由上游 runtime 或 Colab 自己跑）。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
+- Ming 3.0 只在 Apple Silicon Mac 由本工具箱執行；`voice-reply` 在 `engines.json` 打開 `ming` 又沒填 `command` 時自動呼叫 `media_kit.py ming`。繁體字會念錯，`ming_tts.py` 送進模型前自動逐字轉簡體並把數字轉國字，字幕與原稿不動（細節見 [references/components.md](references/components.md)〈Ming 3.0〉）。內建聲音是中國口音，旁白要用哪一個由使用者試聽後挑選，寫進 `engines.json` 的 `ming.voices`；不替使用者決定。
 - 音效當提示音、和台詞放在一起時（原專案團隊公開教學影片的做法，當起點用）：短促的提示音比台詞早約 0.35 秒響起；尾音拖長的（例如「叮」）響起後至少等約 0.8 秒再開口。兩者疊在一起會蓋掉台詞的第一個音，片中 Boarding 就被聽成 Warding。調完要聽混好的版本。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
@@ -888,7 +893,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 與 Kie.ai 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
-- 驗證：`media_kit.py status` 四個元件顯示已安裝；`minimax_h3.py key-check` 成功。
+- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
 
 ## 停止條件
 
@@ -900,7 +905,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 
 ## 驗收
 
-- 安裝：`status` 顯示四個元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav` 有聲音。
+- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav` 有聲音。
 - 音效：`sfx` 找得到檔案，路徑存在。
 - 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
 - 去人聲底軌：`vocal_bed.py` 報告的伴奏加人聲對原聲相關係數 ≥ 0.99、補回後說話時段比停頓的差距接近 0 dB、保留窗以外 VAD 偵測不到語音，並且有人試聽過。
@@ -935,6 +940,7 @@ media-asset-kit/
   sfx/                      音效庫＋manifest.json
   separator/venv, models/   audio-separator 與 BS-RoFormer 模型
   breezyvoice/code, venv, model, textstub/, smoke/
+  ming/venv, model, smoke/  Ming 3.0（只限 Apple Silicon Mac）
 ```
 
 版本策略：一律裝當下最新版，不鎖版本；`install-state.json` 記下實際裝到的版本與 commit。唯一指定的是 Python 3.12：BreezyVoice 的理由見下；人聲分離本身只要求 3.10 以上，但 uv 0.13 起遇到開放範圍又沒有合適直譯器時會下載預設的 3.15，torch／onnxruntime 不一定已有 3.15 版本，所以也固定用實測過的 3.12（2026-10-11）。
@@ -979,6 +985,15 @@ media-asset-kit/
 - 參考聲音：3–10 秒、乾淨、單人；逐字稿要和聲音一字不差，否則會念錯或混入參考音的字。官方 repo 的 `data/example.wav` 與 README 的逐字稿用來做安裝試念。
 - 輸出 22.05kHz 單聲道 wav；`--seeds N` 一次做 N 個版本供挑選，紀錄寫在 `breezyvoice_log.jsonl`。
 - 授權與倫理：程式與權重 Apache-2.0、可商用；參考聲音必須是有權使用的聲音，真人要本人同意，不冒充他人。
+
+## Ming 3.0（Apple Silicon）
+
+- 來源：`inclusionAI/Ming-3.0-tts` 的 0.5B 模型，用社群轉成 MLX 的 `mlx-community/Ming-3.0-tts-0.5B-8bit`（MIT，約 1.5GB），由 `mlx-audio` 執行（一律裝最新版；模型卡寫 0.6.1 以前的版本載得進來但會念錯字）。只給 Apple Silicon Mac 用；NVIDIA 電腦照 `local-ai-short-film` 上游的 `make_ming.py`，再把 `voice-reply` 的 `engines.json` `ming.command` 指過去。
+- 實測（2026-11-25，Mac mini M5 Pro 64GB）：念 6–8 秒的中文約 2 秒（含載入），峰值記憶體約 1.9GB；本機 Whisper 聽寫一字不差。
+- **繁體字會念錯**：「軟體」「測試」念成別的字，同一句改成簡體就全對。`ming_tts.py` 在送進模型前把台詞和參考音逐字稿逐字轉成簡體（OpenCC `tw2s`，只換字形、不換用語），阿拉伯整數照 BreezyVoice 的表轉成國字；字幕與原稿不動。BreezyVoice 用的注音標記（`[:ㄐㄧㄚ4]`）在這裡會被拿掉。
+- 兩種念法：內建聲音（`--voice 灵楷`，官方清單裡的中文聲音名稱是簡體字，要照抄）或參考聲音（`--ref-audio` 加一字不差的 `--ref-text`）。內建聲音是中國口音，給旁白用之前要讓使用者試聽挑選；參考聲音與 BreezyVoice 相同，要有使用權，真人要本人同意。
+- 輸出 44.1kHz 單聲道 wav；長句由 mlx-audio 自己切段，`ming_tts.py` 接成一個檔。偶爾停不下來或念錯時，重跑一次。
+- 授權：程式與權重 MIT，可商用；內建聲音的使用規範照上游 README 的使用聲明。
 
 ## Blender
 
@@ -1961,11 +1976,12 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" <<'AGENT_LAZYP
 
 Subcommands:
   detect    OS, disk, tools, and which components are installed (writes nothing)
-  install   sfx | separator | blender | breezyvoice | all   (--dry-run shows the plan)
+  install   sfx | separator | blender | breezyvoice | ming | all   (--dry-run shows the plan)
   status    installed versions, sizes and paths, from install-state.json and live checks
   sfx       search the CC0 sound-effect library by keyword / category / length
   stems     split a song or recording into vocals and accompaniment (BS-RoFormer)
   tts       speak a line in a reference voice with BreezyVoice (Taiwanese Mandarin)
+  ming      speak a line with Ming 3.0 (Apple Silicon, MLX): a built-in voice or a reference voice
 
 Standard library only, Python 3.9+, macOS / Linux / Windows. Runtimes live in
 MEDIA_KIT_HOME (default $AGENT_DATA_HOME/media-asset-kit), which is per-machine,
@@ -2029,9 +2045,15 @@ SEP_YAML_URLS = [
     "https://raw.githubusercontent.com/TRvlvr/application_data/main/mdx_model_data/mdx_c_configs/" + SEP_YAML,
     "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/" + SEP_YAML,
 ]
+# Ming 3.0 TTS on Apple Silicon: mlx-audio runs the community MLX conversion of the 0.5B model (MIT).
+# The model card asks for mlx-audio 0.6.1 or later (earlier ones load it but say the wrong words);
+# --upgrade always installs the newest. NVIDIA machines use the upstream make_ming.py instead.
+MING_MODEL = "mlx-community/Ming-3.0-tts-0.5B-8bit"
+MING_PYTHON = "3.12"
+MING_PACKAGES = ["mlx-audio", "opencc-python-reimplemented", "soundfile"]
 # GB each component needs free before it starts (download + install + headroom)
-NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8}
-COMPONENTS = ["sfx", "separator", "blender", "breezyvoice"]
+NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8, "ming": 3}
+COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming"]
 
 
 # ---------------------------------------------------------------- basics
@@ -2178,6 +2200,10 @@ def git_head(path: Path) -> str | None:
     return run(["git", "-C", path, "rev-parse", "--short", "HEAD"])
 
 
+def apple_silicon() -> bool:
+    return platform.system() == "Darwin" and platform.machine() == "arm64"
+
+
 def nvidia() -> bool:
     return run(["nvidia-smi", "-L"]) is not None
 
@@ -2203,7 +2229,7 @@ def component_status(home: Path) -> dict:
     """Live checks; separator and BreezyVoice also need a finished install record, so a
     half-downloaded model or an interrupted package install never counts as installed."""
     state = load_state(home)
-    sep_venv, bv = home / "separator" / "venv", home / "breezyvoice"
+    sep_venv, bv, ming = home / "separator" / "venv", home / "breezyvoice", home / "ming"
     sep_model = home / "separator" / "models" / SEP_MODEL
     sep_bytes = sep_model.stat().st_size if sep_model.exists() else 0
     manifest = home / "sfx" / "manifest.json"
@@ -2220,6 +2246,9 @@ def component_status(home: Path) -> dict:
                         and venv_python(bv / "venv").exists() and (bv / "code" / "single_inference.py").exists()
                         and bool(state.get("breezyvoice", {}).get("smoke")),
                         "path": str(bv), "commit": git_head(bv / "code") if (bv / "code").exists() else None},
+        "ming": {"installed": venv_python(ming / "venv").exists() and (ming / "model" / "model.safetensors").exists()
+                 and bool(state.get("ming", {}).get("smoke")),
+                 "path": str(ming), "apple_silicon": apple_silicon()},
     }
     version = blender_version()
     out["blender"] = {"installed": bool(version), "version": version}
@@ -2376,14 +2405,44 @@ def install_breezyvoice(home: Path, dry: bool) -> dict:
 
 EXAMPLE_REF_TEXT = ("在密碼學中，加密是將明文資訊改變為難以讀取的密文內容，使之不可讀的方法。"
                     "只有擁有解密方法的對象,經由解密過程才能將密文還原為正常可讀的內容。")
+def install_ming(home: Path, dry: bool) -> dict:
+    root = home / "ming"
+    venv, model = root / "venv", root / "model"
+    print(f"Ming 3.0：Python {MING_PYTHON} venv（{'、'.join(MING_PACKAGES)}，裝最新版）；"
+          f"模型 {MING_MODEL}（約 1.5GB）→ {model}")
+    if dry:
+        return {}
+    if not shutil.which("uv"):
+        raise SystemExit("STOP：找不到 uv（LazyPack Item 34 會安裝）。")
+    step(["uv", "python", "install", MING_PYTHON])
+    if not venv_python(venv).exists():
+        step(["uv", "venv", "--python", MING_PYTHON, venv])
+    py = venv_python(venv)
+    step(["uv", "pip", "install", "--python", py, "--upgrade"] + MING_PACKAGES)
+    step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({MING_MODEL!r}, local_dir={str(model)!r})"])
+    info = {"model": MING_MODEL, "python": MING_PYTHON,
+            "mlx_audio": run([py, "-c", "import importlib.metadata as m; print(m.version('mlx-audio'))"])}
+    print("Ming 試念一句（內建聲音 灵小柔）…", flush=True)
+    sample = root / "smoke" / "smoke.wav"
+    if ming(home, text="今天天氣真好，我們去公園散步。", out=str(sample), voice="灵小柔") != 0 or not sample.exists():
+        raise SystemExit("STOP：Ming 試念失敗；看上面的錯誤訊息。")
+    info["smoke"] = str(sample)
+    return info
+
+
 INSTALLERS = {"sfx": install_sfx, "separator": install_separator, "blender": install_blender,
-              "breezyvoice": install_breezyvoice}
+              "breezyvoice": install_breezyvoice, "ming": install_ming}
 
 
 def cmd_install(args: argparse.Namespace) -> int:
     home = args.home
     names = COMPONENTS if "all" in args.components else args.components
     for name in names:
+        if name == "ming" and not apple_silicon():
+            print("\n=== ming ===\nming 只給 Apple Silicon Mac 用；NVIDIA 電腦照 local-ai-short-film 上游的 make_ming.py。")
+            if "all" in args.components:
+                continue
+            return 1
         need, have = NEEDS_GB[name], free_gb(home)
         print(f"\n=== {name}（需要約 {need}GB，剩 {have:.0f}GB）===", flush=True)
         if have < need and not args.dry_run:
@@ -2491,6 +2550,30 @@ def tts(home: Path, *, text: str | None = None, ref_audio: str | None = None, re
     return subprocess.run([str(c) for c in cmd], env=env).returncode
 
 
+def ming(home: Path, *, text: str, out: str, voice: str | None = None, ref_audio: str | None = None,
+         ref_text: str | None = None) -> int:
+    root = home / "ming"
+    py = venv_python(root / "venv")
+    if not (py.exists() and (root / "model" / "model.safetensors").exists()):
+        print("Ming 還沒裝：media_kit.py install ming（只限 Apple Silicon Mac）")
+        return 1
+    cmd = [py, HERE / "ming_tts.py", "--home", root, "--text", text, "--out", Path(out).expanduser().resolve()]
+    if voice:
+        cmd += ["--voice", voice]
+    if ref_audio:
+        cmd += ["--ref-audio", Path(ref_audio).expanduser().resolve(), "--ref-text", ref_text or ""]
+    return subprocess.run([str(c) for c in cmd], env={**os.environ, "PYTHONUTF8": "1"}).returncode
+
+
+def cmd_ming(args: argparse.Namespace) -> int:
+    if not (args.text and args.out) or (bool(args.voice) == bool(args.ref_audio)) or \
+            (bool(args.ref_audio) != bool(args.ref_text)):
+        print("需要 --text、--out，再加 --voice <內建聲音> 或 --ref-audio 與 --ref-text（逐字稿要一字不差）其中一組。")
+        return 2
+    return ming(args.home, text=args.text, out=args.out, voice=args.voice, ref_audio=args.ref_audio,
+                ref_text=args.ref_text)
+
+
 def cmd_tts(args: argparse.Namespace) -> int:
     if args.jobs:
         return tts(args.home, jobs=args.jobs)
@@ -2532,6 +2615,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--seeds", type=int, default=2, help="做幾個版本讓人挑（預設 2；Mac 上每個約 5 分鐘）")
     p.add_argument("--jobs")
     p.set_defaults(func=cmd_tts)
+    p = sub.add_parser("ming", help="Ming 3.0 配音（Apple Silicon）")
+    p.add_argument("--text")
+    p.add_argument("--out")
+    p.add_argument("--voice", help="內建聲音，例如 灵楷、灵小柔")
+    p.add_argument("--ref-audio")
+    p.add_argument("--ref-text")
+    p.set_defaults(func=cmd_ming)
     args = parser.parse_args(argv)
     args.home = args.home.expanduser()
     return args.func(args)
@@ -2540,6 +2630,114 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MEDIA_KIT_PY_144A7BD3F4
+
+# media-asset-kit/scripts/ming_tts.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/ming_tts.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/ming_tts.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MING_TTS_PY_2A1B5FB058'
+#!/usr/bin/env python3
+"""Ming 3.0 TTS runner for Apple Silicon (media-asset-kit skill). Runs inside the Ming venv.
+
+Speaks Mandarin with Ming-3.0-tts 0.5B through mlx-audio, either in a reference voice
+(wav + its exact transcript) or in one of Ming's built-in voices. Called by
+`media_kit.py ming`, which picks the interpreter.
+
+  ming_tts.py --home <MING_HOME> --text "..." --out out.wav --voice 灵楷
+  ming_tts.py --home <MING_HOME> --text "..." --out out.wav --ref-audio ref.wav --ref-text "..."
+
+Text handling (measured 2026-11-25 on Mac mini M5 Pro): Ming misreads Traditional
+characters (軟體 and 測試 came out wrong) but reads the same line written in Simplified
+characters word for word, so the text and the reference transcript are converted
+character by character (OpenCC tw2s, no vocabulary swaps) before they reach the model.
+Only the model input changes; captions and scripts keep the original text. Arabic
+integers are spelled out as Chinese numerals with the same table BreezyVoice uses;
+write decimals and abbreviations out in Chinese yourself. Bopomofo tags such as
+連假[:ㄐㄧㄚ4] are for BreezyVoice and are dropped here.
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import time
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from breezyvoice_tts import spell_int  # noqa: E402  (stdlib-only at import time)
+
+_converter = None
+
+
+def to_simplified(text: str) -> str:
+    global _converter
+    if _converter is None:
+        from opencc import OpenCC
+        _converter = OpenCC("tw2s")
+    return _converter.convert(text)
+
+
+def prepare(text: str) -> str:
+    text = re.sub(r"\[:[^\]]*\]", "", text)
+    text = re.sub(r"\d+", lambda m: spell_int(int(m.group())), text)
+    text = text.replace("……", "，").replace("——", "，").replace("～", "！").strip()
+    return to_simplified(text)
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--home", type=Path, required=True, help="Ming install folder (has model/)")
+    p.add_argument("--text", required=True)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--voice", help="built-in voice name, e.g. 灵楷")
+    p.add_argument("--ref-audio")
+    p.add_argument("--ref-text")
+    p.add_argument("--lang", default="zh")
+    args = p.parse_args(argv)
+    if bool(args.ref_audio) != bool(args.ref_text):
+        p.error("--ref-audio and --ref-text go together (the transcript must match the audio exactly)")
+    if not args.voice and not args.ref_audio:
+        p.error("give --voice or --ref-audio/--ref-text")
+    if args.voice and args.ref_audio:
+        p.error("give --voice or a reference, not both")
+
+    import mlx.core as mx
+    import numpy as np
+    import soundfile as sf
+    from mlx_audio.tts.utils import load_model
+
+    started = time.time()
+    model = load_model(args.home / "model")
+    loaded = time.time() - started
+    kwargs = {"text": prepare(args.text), "lang_code": args.lang, "verbose": False}
+    if args.voice:
+        kwargs["voice"] = args.voice
+    else:
+        kwargs["ref_audio"] = str(Path(args.ref_audio).expanduser())
+        kwargs["ref_text"] = prepare(args.ref_text)
+    pieces, rate = [], None
+    for result in model.generate(**kwargs):
+        pieces.append(np.asarray(result.audio, dtype=np.float32).reshape(-1))
+        rate = result.sample_rate
+    mx.clear_cache()
+    if not pieces or rate is None:
+        print("STOP：Ming 沒有產生聲音", file=sys.stderr)
+        return 1
+    audio = np.concatenate(pieces)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(args.out), audio, rate)
+    print(f"[ok] {args.out.name} {len(audio) / rate:.2f}s audio, load {loaded:.1f}s, "
+          f"total {time.time() - started:.1f}s")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MING_TTS_PY_2A1B5FB058
 
 # media-asset-kit/scripts/minimax_h3.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py")"
