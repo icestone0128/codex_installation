@@ -513,7 +513,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); assess the commercial-use answer, the model licence, the ~30 GB ACE-Step download, and that a person listened before choosing. Pure instrumental scores are not this route. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs ACE-Step locally through `media_kit.py song` (`install acestep` only lists the 30-38 GB download until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -788,13 +788,13 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming 本機配音、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、Blender"
-  version: "0.7.1"
+  version: "0.8.0"
   last-updated: "2026-11-25"
 ---
 
 # 影音素材工具箱
 
-六個做影片、做聲音時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
+七個做影片、做聲音時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
 
 | 元件 | 做什麼 | 本機／雲端 |
 | :-- | :-- | :-- |
@@ -803,9 +803,10 @@ metadata:
 | MiniMax H3 | 文字、首幀、首尾幀或參考圖＋參考聲音生成 4–15 秒影片；768P 可再重製成 2K | 雲端，按秒計費 |
 | BreezyVoice | 用一段參考聲音念新的台詞，台灣國語腔，可用注音修正讀音 | 本機，約 4GB，CPU 也能跑但很慢 |
 | Ming 3.0 | 用內建聲音或一段參考聲音念台詞（中國口音），很快 | 本機，約 2GB，**只限 Apple Silicon Mac** |
+| ACE-Step 1.5 | 照歌詞唱出整首歌（XL turbo），MIT 可商用 | 本機，約 30–38GB，**只限 Apple Silicon Mac、統一記憶體 32GB 以上** |
 | Blender | 3D 預演、場景與 3D 素材 | 本機，約 1GB |
 
-另附 **AI 唱詞歌**的選路說明（有 Suno：Kie.ai API → 沒有 key 且是付費方案時 Agent 代操作 Suno 網頁；沒有 Suno 或只有免費方案：不營利用 YuE2、要營利用 ACE-Step 1.5 XL）。Kie.ai 用 `scripts/kie_suno.py`；開源模型不是要安裝的元件，跑在 `local-ai-short-film` 的上游副本裡，見 [references/song-vocals.md](references/song-vocals.md)。
+另附 **AI 唱詞歌**的選路說明（有 Suno：Kie.ai API → 沒有 key 且是付費方案時 Agent 代操作 Suno 網頁；沒有 Suno 或只有免費方案：不營利用 YuE2、要營利用 ACE-Step 1.5 XL）。Kie.ai 用 `scripts/kie_suno.py`；有 NVIDIA 的電腦，開源模型跑在 `local-ai-short-film` 的上游副本裡；Apple Silicon Mac 的 ACE-Step 是本工具箱的 `acestep` 元件（`media_kit.py song`）。見 [references/song-vocals.md](references/song-vocals.md)。
 
 ## 什麼時候用
 
@@ -833,6 +834,7 @@ metadata:
 - 人聲分離：一個音檔或影片的聲音軌。
 - MiniMax：提示詞；選用首幀／尾幀圖、參考圖、參考影片、參考聲音；長度與解析度；**使用者確認過的預算**。
 - BreezyVoice：要念的台詞、一段 3–10 秒的參考聲音，以及那段聲音**一字不差**的逐字稿；參考聲音的使用權。
+- 唱詞歌（Mac 的 ACE-Step）：歌詞檔（方括號段落標籤）、英文風格標籤、歌長秒數；選用 BPM 與調性；營利與否。
 
 ## 安裝（共用步驟）
 
@@ -845,6 +847,7 @@ python3 "$K" install all --dry-run           # 看會裝什麼、裝到哪
 python3 "$K" install sfx separator blender   # 小的先裝
 python3 "$K" install breezyvoice             # 最大，裝完會自己試念一句
 python3 "$K" install ming                    # 只限 Apple Silicon Mac，約 2GB，裝完試念一句
+python3 "$K" install acestep                 # 只限 Apple Silicon Mac；只列下載量（約 30–38GB），使用者同意後加 --yes，裝完試唱
 python3 "$K" status
 ```
 
@@ -860,6 +863,7 @@ python3 "$K" stems song.mp3 --out stems   # 完整品質（預設）；輸出 *(
 python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py" --stems stems --out bed.wav --source song.mp3 --keep 43.45-58.55   # 影片去人聲底軌，見 references/dialogue-bed.md
 python3 "$K" tts --text "連假要去哪裡？" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 預設 2 個版本；給 voice-reply runner 與上游備案用，一般台詞走 voice-reply
 python3 "$K" ming --text "今天的課程有3個重點。" --voice 灵楷 --out line.wav   # 或 --ref-audio 加 --ref-text，或 --instruct 用文字描述聲音；給 voice-reply runner 與試聽用，一般台詞走 voice-reply
+python3 "$K" song --lyrics 歌詞.txt --style 標籤.txt --secs 90 --bpm 100 --key "C Major" --out song   # Mac 的 ACE-Step 唱詞歌，預設 4 版；先照 song-vocals.md 選路
 
 H="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py"
 python3 "$H" estimate --duration 6 --count 40            # 估整支片
@@ -883,17 +887,17 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
 - 去人聲一律這樣做（2026-11-13 作者指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
-- 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。細節見 [references/song-vocals.md](references/song-vocals.md)。
+- 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）；不營利但這台跑不了 YuE2（例如 Mac 上一般單首歌）而 ACE-Step 能跑時，改用 ACE-Step 並在回報寫明原因。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。Apple Silicon Mac 用 `media_kit.py song` 跑 ACE-Step：伺服器自己開、做完自己關，固定用本機已有的 LM，不會再偷偷下載模型。細節見 [references/song-vocals.md](references/song-vocals.md)。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
 
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都只呼叫 `scripts/` 裡的程式；runtime 全部在 `MEDIA_KIT_HOME`，不各自安裝。`vocal_bed.py` 需要 numpy，一律用共用 runtime 的 `python-tools-python` 執行（shell 沒載入時先 source `~/.config/agent-tools/python-tools.env`）。
-- Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io、api.kie.ai；BreezyVoice 與分離是長時間工作，用背景執行並看輸出檔。
+- Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io、api.kie.ai；`song` 還要能啟動並連到本機 `127.0.0.1:8001`。BreezyVoice、分離與唱詞歌是長時間工作，用背景執行並看輸出檔。
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 與 Kie.ai 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
-- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
+- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`acestep` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
 
 ## 停止條件
 
@@ -901,11 +905,11 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - MiniMax 估價還沒給使用者確認、超過預算、`key-check` 失敗，或內容是機密。
 - 本工具箱的 BreezyVoice 參考聲音沒有使用權，或要直接拿使用者本人的聲音跑 `tts`（經 `voice-reply --breeze-profile` 克隆路線呼叫時由 voice-reply 檢查同意；另一個例外：`local-ai-short-film` 有工具照上游時，BreezyVoice 備案在上游 runtime 或 Colab 裡跑，本人同意的錄音可以當角色參考音；那不經本工具箱）。
 - 要把非 CC0 的檔案放進音效庫。
-- 唱詞歌：還沒問有沒有 Suno 與營利與否、Kie.ai 點數還沒給使用者確認、代操作 Suno 碰到登入或驗證碼、要營利卻只有 YuE2、這台跑不了選定的模型，或沒人聽過候選。
+- 唱詞歌：還沒問有沒有 Suno 與營利與否、Kie.ai 點數還沒給使用者確認、代操作 Suno 碰到登入或驗證碼、要營利卻只有 YuE2、這台跑不了選定的模型、`install acestep` 列出的下載量還沒給使用者確認，或沒人聽過候選。
 
 ## 驗收
 
-- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav` 有聲音。
+- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音。
 - 音效：`sfx` 找得到檔案，路徑存在。
 - 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
 - 去人聲底軌：`vocal_bed.py` 報告的伴奏加人聲對原聲相關係數 ≥ 0.99、補回後說話時段比停頓的差距接近 0 dB、保留窗以外 VAD 偵測不到語音，並且有人試聽過。
@@ -941,6 +945,7 @@ media-asset-kit/
   separator/venv, models/   audio-separator 與 BS-RoFormer 模型
   breezyvoice/code, venv, model, textstub/, smoke/
   ming/venv, model, smoke/  Ming 3.0（只限 Apple Silicon Mac）
+  ace-step/code（.venv、checkpoints/）, smoke/, server.log, server.pid   ACE-Step 1.5（只限 Apple Silicon Mac）
 ```
 
 版本策略：一律裝當下最新版，不鎖版本；`install-state.json` 記下實際裝到的版本與 commit。唯一指定的是 Python 3.12：BreezyVoice 的理由見下；人聲分離本身只要求 3.10 以上，但 uv 0.13 起遇到開放範圍又沒有合適直譯器時會下載預設的 3.15，torch／onnxruntime 不一定已有 3.15 版本，所以也固定用實測過的 3.12（2026-10-11）。
@@ -995,6 +1000,17 @@ media-asset-kit/
 - 聲音設計可以描述出台灣腔（2026-11-25 作者試聽確認），但**每次跑出來的聲音都不同**（同一段描述重跑，音檔就不一樣）。所以只拿來做試聽：挑中的那一段存下來當參考音，之後每句旁白都照它克隆，整支片才會是同一個聲音。照參考音克隆出來的新句子，台灣腔也保留下來（同日試聽確認）。合成出來的設計聲音不是任何人的聲音，當參考音不需要本人同意。
 - 輸出 44.1kHz 單聲道 wav；長句由 mlx-audio 自己切段，`ming_tts.py` 接成一個檔。偶爾停不下來或念錯時，重跑一次。
 - 授權：程式與權重 MIT，可商用；內建聲音的使用規範照上游 README 的使用聲明。
+
+## ACE-Step 1.5（Apple Silicon）
+
+- 來源：官方 repo `ACE-Step/ACE-Step-1.5`（MIT），追蹤預設分支；`uv sync` 照上游自己的鎖檔建 `.venv`（本工具箱不另外指定版本）。模型從 Hugging Face 下載：`ACE-Step/Ace-Step1.5` 主套件（VAE、Qwen3 文字編碼器、2B turbo DiT、1.7B LM）、`ACE-Step/acestep-v15-xl-turbo`（4B DiT），統一記憶體 48GB 以上再加 `ACE-Step/acestep-5Hz-lm-4B`；三者都是 MIT。大小在安裝當下向 Hugging Face 查，不寫死。
+- 執行方式：`song` 啟動官方的 `acestep-api`（只聽 `127.0.0.1:8001`），DiT 與 VAE 由官方程式自動切到原生 MLX、LM 指定 MLX（`ACESTEP_LM_BACKEND=mlx`），文字編碼器在 MPS，再用 `/release_task`、`/query_result` 一個 seed 送一次。伺服器第一個請求才載入模型；`/v1/models` 在載入前是空的，所以用 `/health`（回應帶 `ACE-Step API`）判斷伺服器在不在。
+- **伺服器會自己下載 LM**：沒設 `ACESTEP_LM_MODEL_PATH` 時，依記憶體等級挑一個 LM，本機沒有就從 Hugging Face（連不上改 ModelScope）下載，不會先問（2026-11-25 實測抓了 4B，7.8GB）。`song` 一律設成本機已有的 LM，跑完比對 `checkpoints/` 有沒有多出資料夾。
+- 記憶體：上游的分級是 GPU 記憶體 20GB 以上 XL 不必 offload、24GB 以上建議 4B LM；Mac 給 GPU 的約是統一記憶體的 2/3 到 3/4，Mac 上也不做 offload 或量化，所以 32GB 以下不裝，48GB 以上才配 4B LM。只在 64GB 實測過，32–47GB 沒實測。
+- 實測（2026-11-25，Mac mini M5 Pro 64GB，XL turbo＋4B LM，8 步）：30 秒的中文歌熱機約 31 秒；60 秒的歌每版約 72 秒（2 版連做含開關伺服器約 2.5 分鐘）；`install` 的 15 秒試唱含第一次載入約 81 秒。給了 `--bpm`、`--key` 時，模型照用（`_meta.json` 記錄 100 BPM、C Major）；沒給時由 LM 自己決定。繁體歌詞直接送、`vocal_language` 設 `zh` 就能唱。
+- **同一份歌詞，不同 seed 可能整段不唱**：60 秒的兩版裡，一版主歌、副歌都唱了，另一版副歌大半沒有人聲，只在最後補唱一句。整首聽寫看不出來（Whisper 在純音樂段會冒出「字幕志願者」這類幻覺），要先用 `stems --single Vocals` 分出人聲，再每 5–8 秒切一窗聽寫並量人聲音量；人聲軌長時間無聲的版本直接淘汰。
+- 輸出 48kHz 立體聲 wav；每版的 BPM、調性等實際採用值記在 `<name>_meta.json`。
+- 授權：程式與權重 MIT，可商用。
 
 ## Blender
 
@@ -1206,6 +1222,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 - 使用者明講「不用 Suno」，等同沒有 Suno，直接走 2 或 3。
 - **Suno 免費方案不能下載**（2026-11-01 實測：能生成，但 Download 跳「Out of Downloads」，下載數 0，要訂 Pro 或買下載包）。所以免費方案等同沒有 Suno（2026-11-01 決定）；不替使用者訂閱或買下載包。
 - **不要自己從 Suno 換掉**。沒有 Suno 時先問使用者「這首歌會不會用在營利作品」，再照上表選 2 或 3；使用者已經講明用途就不必再問。
+- **不營利但這台跑不了 YuE2**（例如 Mac 上一般單首歌，見〈在哪裡跑〉），而 ACE-Step 能跑時，改用 ACE-Step（MIT，不營利也能用），回報寫明是因為跑不了 YuE2 才換（2026-11-25 決定）。饒舌對決在 Mac 上照 `rap-battle` 的 Colab 流程仍可用 YuE2，不算跑不了。
 - 使用者有 Suno 卻主動點名 YuE2 或 ACE-Step：照使用者指定，但授權照樣適用，營利作品不能用 YuE2，要先說明，請使用者改選 Suno 或 ACE-Step。
 - 1a 與 1b 是同一首歌的兩種送法，不算換路；同一首在 1a 抽過幾版、改用 1b 再抽也可以，但最後交出的整首只能來自其中一版。
 - 營利的意思：收費課程或產品、業配或廣告、有營利化的頻道、商業客戶或公司對外宣傳，都算營利。校內或家庭內播放、不收費也不公開上架的才算不營利。使用者回答不確定，或用途日後可能改成營利，一律當營利，選 ACE-Step。
@@ -1223,24 +1240,43 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 | 拍速 | 約一半跑掉（例如目標 144 BPM 掉到 89 或跳到 152），要多抽再挑 | 每首都照設定的 BPM |
 | 能直接設定 | 風格標籤、歌詞、最長秒數（`--secs`，模型可能提早結束） | 風格標籤、歌詞、秒數（`--secs`）、BPM、調性、語言 |
 | 模型大小 | int8 版約 4GB | XL 權重約 19GB，加上兩個文字編碼器與 VAE，合計約 30GB |
-| 顯卡 | NVIDIA；上游 Colab 完整安裝雖然會下載模型，在 Colab 只有饒舌對決資料夾叫得到（見〈在哪裡跑〉） | NVIDIA，官方要求 VRAM 12GB 以上（開 offload 與量化），建議 20GB 以上；上游 Colab **沒有**內建 |
+| 顯卡 | NVIDIA；上游 Colab 完整安裝雖然會下載模型，在 Colab 只有饒舌對決資料夾叫得到（見〈在哪裡跑〉） | NVIDIA，官方要求 VRAM 12GB 以上（開 offload 與量化），建議 20GB 以上；上游 Colab **沒有**內建。Apple Silicon Mac 統一記憶體 32GB 以上可用官方程式在本機跑（下方〈Apple Silicon Mac：ACE-Step〉） |
 
 ## 在哪裡跑
 
-兩個模型都跑在 ComfyUI 的原生節點上，用的是 `local-ai-short-film` 的上游副本（`LOCAL_AI_FILM_HOME`）。本工具箱不另外安裝 ComfyUI 或模型，也沒有自己的唱歌腳本。
+有 NVIDIA 的電腦：兩個模型都跑在 ComfyUI 的原生節點上，用的是 `local-ai-short-film` 的上游副本（`LOCAL_AI_FILM_HOME`），本工具箱不另外安裝 ComfyUI 或模型。Apple Silicon Mac：ACE-Step 改用官方程式在本機跑，是本工具箱的 `acestep` 元件；YuE2 在 Mac 上仍然跑不了。
 
 | 這台電腦 | YuE2 | ACE-Step 1.5 XL |
 | :-- | :-- | :-- |
 | Windows＋NVIDIA，已照 `local-ai-short-film` 裝好上游 runtime | 可以，但上游標準安裝沒有這個模型，要另外下載 `setup/downloads_yue2.json` 列的檔（約 3.96 GB，先問硬碟與下載量） | 可以，但要另外下載上游 `setup/downloads_acestep.json` 列的模型（約 30GB，先問硬碟與下載量） |
 | 有 NVIDIA 但還沒裝上游 runtime，或不是 Windows | 先照 `local-ai-short-film` 判斷這台能不能裝 runtime（它的安裝關卡與約 150GB 下載量另外要同意）；裝不了就是不行 | 同左 |
-| 只有 Colab（例如 Mac） | 只有做饒舌對決時可以：先 `colab start --yes` 完整安裝，再在對決資料夾跑 `local_film_setup.py colab film pipeline/<片名> yue --yes`，流程與花費關卡見 `rap-battle`。一般單首歌上游沒有接上，**目前不行** | 不行 |
+| Apple Silicon Mac，統一記憶體 32GB 以上 | 同下一列（只有饒舌對決能借 Colab） | 可以：`media_kit.py install acestep`（下載量先問），再用 `media_kit.py song`，見下方〈Apple Silicon Mac：ACE-Step〉 |
+| 只有 Colab（例如記憶體不到 32GB 的 Mac） | 只有做饒舌對決時可以：先 `colab start --yes` 完整安裝，再在對決資料夾跑 `local_film_setup.py colab film pipeline/<片名> yue --yes`，流程與花費關卡見 `rap-battle`。一般單首歌上游沒有接上，**目前不行** | 不行 |
 | 都沒有 | 不行 | 不行 |
 
 ACE-Step 用 12–19GB 的顯卡時，上游腳本沒有提供 offload 或量化的參數，能不能跑沒有實測：先告訴使用者這點，加 `--seeds 1` 只試一首，失敗（顯示記憶體不足）就停，不要改上游程式。
 
-跑不了的時候就停下來，告訴使用者只剩 Suno（Kie.ai 或網頁），或等有適用的設備。不要改用沒列在上表的其他歌曲模型或線上服務。
+選定的模型跑不了的時候（不營利時先照上方規則改試 ACE-Step）就停下來，告訴使用者只剩 Suno（Kie.ai 或網頁），或等有適用的設備。不要改用沒列在上表的其他歌曲模型或線上服務。
 
 先更新上游副本：`python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" install`（只做 `git pull --ff-only`，不下載模型）。舊副本裡沒有下面的腳本。
+
+### Apple Silicon Mac：ACE-Step
+
+用 ACE-Step 官方程式（`ACE-Step/ACE-Step-1.5`，MIT）在本機跑 XL turbo 模型：DiT、VAE 與 LM 都用 Apple 的 MLX 執行（官方在 Mac 上的預設）。和 NVIDIA 上游用的是同一代 ACE-Step 1.5 XL，只是 turbo 版（8 步）。
+
+```bash
+K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
+python3 "$K" install acestep            # 只列要下載的大小（安裝當下向 Hugging Face 查），exit 3
+python3 "$K" install acestep --yes      # 使用者同意下載量後才加；裝完試唱 15 秒
+python3 "$K" song --lyrics 歌詞.txt --style 標籤.txt --secs 90 --bpm 100 --key "C Major" --out song   # 預設 4 版
+```
+
+- 下載內容：主套件（VAE、文字編碼器、2B turbo、1.7B LM）、XL turbo，統一記憶體 48GB 以上再加 4B LM；合計約 30–38GB。記憶體不到 32GB 會停：Mac 上 XL 不做 offload 或量化。
+- `song` 每版用一個 seed（`--seed` 起算，依序加 1），輸出 `<name>_s<seed>.wav`（48kHz 立體聲）和 `<name>_meta.json`（每版的 seed、耗時、模型實際採用的 BPM／調性）。伺服器沒在跑就自己啟動（只聽 `127.0.0.1:8001`），做完就關，因為 XL 加 LM 會佔掉很大一塊記憶體；連做好幾首時加 `--keep-server`，做完用 `media_kit.py song-server stop` 關。
+- 官方伺服器沒指定 LM 時，會依記憶體自己挑一個再下載（2026-11-25 實測：不問就抓了 4B LM，7.8GB）。`song` 一律指定已經在本機的 LM；跑完若資料夾多出新模型，會印出來，照實告訴使用者。
+- 歌詞可以直接用繁體字（`--language zh`），本機 Whisper 聽得出每一句。風格標籤寫法同下方〈共用步驟〉1；BPM 與調性用參數給。
+- 同一台跑 ACE-Step 時不要同時跑其他大模型（例如 mflux 改圖），記憶體會不夠。
+- 這台沒有上游 runtime 的 `pick_song.py`。初篩改成：每版先用 `media_kit.py stems <檔> --single Vocals` 分出人聲，再切窗聽寫（每 5–8 秒一窗，聽寫照全域 STT 路線）和歌詞逐句比，同時量每窗人聲音量。不要整首直接聽寫：純音樂段會冒出歌詞裡沒有的字。人聲軌長時間無聲、整段沒唱的版本直接淘汰（2026-11-25 實測 60 秒兩版就有一版副歌大半沒唱）。拍速先看 `_meta.json` 的 `metas.bpm`，再用人耳數拍確認。
 
 ## 有 Suno：Kie.ai 或網頁
 
@@ -1334,7 +1370,8 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 2. **生成**（在上游副本裡、ComfyUI 開著時執行，路徑照上游）：
    - YuE2：`python tools/yue_song.py <名稱> <角色> --style 風格.txt --lyrics 歌詞.txt --out <資料夾>`。上游配方在 `templates/song_yue2_v14/README.md`，每首抽 10–12 個 seed。
    - ACE-Step：`python tools/ace_song.py <名稱> <角色> --style 標籤.txt --lyrics 歌詞.txt --out <資料夾> --secs <秒數> --bpm <拍速> --key "<調性>"`。預設每首抽 4 個 seed。
-3. **初篩**：用上游 `tools/pick_song.py <資料夾> 歌詞.txt [--bpm <實測值>]`，它會丟掉拍速不對的，其餘依逐句聽寫排序。不要整首直接聽寫：饒舌會讓聽寫冒出歌詞裡沒有的字。
+   - ACE-Step（Apple Silicon Mac）：`media_kit.py song`，參數同上，見上方〈Apple Silicon Mac：ACE-Step〉。
+3. **初篩**：用上游 `tools/pick_song.py <資料夾> 歌詞.txt [--bpm <實測值>]`，它會丟掉拍速不對的，其餘依逐句聽寫排序。不要整首直接聽寫：饒舌會讓聽寫冒出歌詞裡沒有的字。Mac 沒有這支工具，照〈Apple Silicon Mac：ACE-Step〉最後一點做。
 4. **人聽過再定**：聽寫分數只是初篩，連人工確認全對的歌也只量到約 0.6–0.8 分。把前幾名給使用者聽，選定一首。
 5. **交回**：選定的音檔轉成 MP3，連同和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標籤），交給後續 skill。`code-animation-video` 把它當成使用者提供的歌接手；`TOOL_EVALUATION.md` 的 `audio-song-generation` 列寫明實際用的模型與授權。
 
@@ -1342,9 +1379,9 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都只透過上游副本的腳本生成，挑歌用 `pick_song.py`，交回格式相同。
-- Codex adapter：在 sandbox 裡呼叫本機 ComfyUI（`127.0.0.1:8188`）；下載 ACE-Step 模型要連 huggingface.co，下載前先問。
-- Claude adapter：用 Bash 執行；12 首約 5 分鐘以上，用背景執行，完成通知回來再讀 `pick.json`。
+- 共用步驟：三個 Agent 都只透過上游副本的腳本生成，挑歌用 `pick_song.py`；Apple Silicon Mac 的 ACE-Step 一律用 `media_kit.py song`。交回格式相同。
+- Codex adapter：在 sandbox 裡呼叫本機 ComfyUI（`127.0.0.1:8188`）；Mac 的 `song` 要能啟動並連到 `127.0.0.1:8001`、寫入 `MEDIA_KIT_HOME`。下載 ACE-Step 模型要連 github.com、huggingface.co、pypi.org，下載前先問。
+- Claude adapter：用 Bash 執行；12 首約 5 分鐘以上，用背景執行，完成通知回來再讀 `pick.json`（Mac 讀 `<name>_meta.json`）。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把 `pick.json` 和候選音檔交回。
 - 驗證：見下方〈驗收〉。
@@ -1355,7 +1392,7 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 - Kie.ai 估價還沒給使用者確認就要加 `--yes`（`submit` 與 `replace` 都一樣）；或代操作 Suno 網頁時碰到登入、驗證碼、付款頁。
 - 要營利卻只有 YuE2 可用。
 - 這台電腦跑不了選定的模型（見〈在哪裡跑〉）。
-- ACE-Step 模型還沒下載，而使用者還沒同意約 30GB 的下載量。
+- ACE-Step 模型還沒下載，而使用者還沒同意約 30GB 的下載量（Mac 的 `install acestep` 沒加 `--yes` 只列大小，exit 3）。
 - 沒有人聽過候選就要交出去。
 
 ## 驗收
@@ -1977,12 +2014,15 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" <<'AGENT_LAZYP
 
 Subcommands:
   detect    OS, disk, tools, and which components are installed (writes nothing)
-  install   sfx | separator | blender | breezyvoice | ming | all   (--dry-run shows the plan)
+  install   sfx | separator | blender | breezyvoice | ming | acestep | all   (--dry-run shows the plan;
+            acestep downloads about 30-38GB, so it needs --yes and is never part of "all")
   status    installed versions, sizes and paths, from install-state.json and live checks
   sfx       search the CC0 sound-effect library by keyword / category / length
   stems     split a song or recording into vocals and accompaniment (BS-RoFormer)
   tts       speak a line in a reference voice with BreezyVoice (Taiwanese Mandarin)
   ming      speak a line with Ming 3.0 (Apple Silicon, MLX): built-in voice, reference voice or voice design
+  song      sing given lyrics with ACE-Step 1.5 XL-turbo (Apple Silicon): one take per seed
+  song-server  status | stop the local ACE-Step API server (127.0.0.1 only)
 
 Standard library only, Python 3.9+, macOS / Linux / Windows. Runtimes live in
 MEDIA_KIT_HOME (default $AGENT_DATA_HOME/media-asset-kit), which is per-machine,
@@ -2052,9 +2092,20 @@ SEP_YAML_URLS = [
 MING_MODEL = "mlx-community/Ming-3.0-tts-0.5B-8bit"
 MING_PYTHON = "3.12"
 MING_PACKAGES = ["mlx-audio", "opencc-python-reimplemented", "soundfile"]
+# ACE-Step 1.5 on Apple Silicon: the official repo (MIT) runs its DiT on MPS and its 5Hz LM on MLX.
+# The main package holds the VAE, text encoder, 2B turbo DiT and 1.7B LM; the XL (4B) turbo DiT is its own repo.
+# The server picks and downloads an LM by memory tier on its own (it fetched the 4B LM, 7.8GB, unasked on
+# 2026-11-25), so song() always pins ACESTEP_LM_MODEL_PATH to an LM that is already on disk.
+ACE_REPO = "https://github.com/ACE-Step/ACE-Step-1.5.git"
+ACE_MAIN = "ACE-Step/Ace-Step1.5"
+ACE_DIT = "acestep-v15-xl-turbo"
+ACE_LM_SMALL, ACE_LM_BIG = "acestep-5Hz-lm-1.7B", "acestep-5Hz-lm-4B"
+ACE_MIN_RAM_GB = 32       # XL fits without offload from ~20GB of GPU memory (upstream tier table)
+ACE_BIG_LM_RAM_GB = 48    # upstream recommends the 4B LM from 24GB of GPU memory; Macs give the GPU ~2/3-3/4
+ACE_HOST, ACE_PORT = "127.0.0.1", 8001
 # GB each component needs free before it starts (download + install + headroom)
-NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8, "ming": 3}
-COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming"]
+NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8, "ming": 3, "acestep": 45}
+COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming", "acestep"]
 
 
 # ---------------------------------------------------------------- basics
@@ -2209,6 +2260,21 @@ def nvidia() -> bool:
     return run(["nvidia-smi", "-L"]) is not None
 
 
+def unified_memory_gb() -> float:
+    out = run(["sysctl", "-n", "hw.memsize"]) if platform.system() == "Darwin" else None
+    return int(out) / 2 ** 30 if out and out.isdigit() else 0.0
+
+
+def hf_repo_gb(repo: str) -> float | None:
+    """Published size of a Hugging Face model repo, read at install time (nothing is hard-coded)."""
+    try:
+        with urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}?blobs=true", timeout=30) as r:
+            data = json.load(r)
+        return round(sum((s.get("size") or 0) for s in data.get("siblings", [])) / 1e9, 1)
+    except Exception:
+        return None
+
+
 # ---------------------------------------------------------------- detection
 
 def blender_version() -> str | None:
@@ -2230,7 +2296,7 @@ def component_status(home: Path) -> dict:
     """Live checks; separator and BreezyVoice also need a finished install record, so a
     half-downloaded model or an interrupted package install never counts as installed."""
     state = load_state(home)
-    sep_venv, bv, ming = home / "separator" / "venv", home / "breezyvoice", home / "ming"
+    sep_venv, bv, ming, ace = home / "separator" / "venv", home / "breezyvoice", home / "ming", home / "ace-step"
     sep_model = home / "separator" / "models" / SEP_MODEL
     sep_bytes = sep_model.stat().st_size if sep_model.exists() else 0
     manifest = home / "sfx" / "manifest.json"
@@ -2250,6 +2316,10 @@ def component_status(home: Path) -> dict:
         "ming": {"installed": venv_python(ming / "venv").exists() and (ming / "model" / "model.safetensors").exists()
                  and bool(state.get("ming", {}).get("smoke")),
                  "path": str(ming), "apple_silicon": apple_silicon()},
+        "acestep": {"installed": venv_bin(ace / "code" / ".venv", "acestep-api").exists()
+                    and (ace / "code" / "checkpoints" / ACE_DIT).exists() and bool(ace_lm(home))
+                    and bool(state.get("acestep", {}).get("smoke")),
+                    "path": str(ace), "lm": ace_lm(home), "apple_silicon": apple_silicon()},
     }
     version = blender_version()
     out["blender"] = {"installed": bool(version), "version": version}
@@ -2431,20 +2501,76 @@ def install_ming(home: Path, dry: bool) -> dict:
     return info
 
 
+def install_acestep(home: Path, dry: bool) -> dict:
+    root = home / "ace-step"
+    code, ck = root / "code", root / "code" / "checkpoints"
+    ram = unified_memory_gb()
+    big = ram >= ACE_BIG_LM_RAM_GB
+    lm = ACE_LM_BIG if big else ACE_LM_SMALL
+    # (repo, local_dir, marker that shows it is already on disk)
+    repos = [(ACE_MAIN, ck, ck / "vae"), (f"ACE-Step/{ACE_DIT}", ck / ACE_DIT, ck / ACE_DIT)]
+    if big:
+        repos.append((f"ACE-Step/{ACE_LM_BIG}", ck / ACE_LM_BIG, ck / ACE_LM_BIG))
+    print(f"ACE-Step 1.5：{ACE_REPO}（預設分支）→ {code}；uv sync 建 .venv（照上游鎖檔）；"
+          f"統一記憶體 {ram:.0f}GB → DiT {ACE_DIT}、LM {lm}")
+    total = 0.0
+    for repo, _dest, marker in repos:
+        gb = hf_repo_gb(repo)
+        here = marker.exists()
+        total += 0 if here or gb is None else gb
+        print(f"  {repo}：{'查不到大小' if gb is None else f'{gb}GB'}" + ("（已在本機，只核對、補缺檔）" if here else ""))
+    print(f"  這次要下載約 {total:.1f}GB（另加 .venv 約 1–2GB）；授權：程式與以上模型都是 MIT。")
+    if ram < ACE_MIN_RAM_GB:
+        raise SystemExit(f"STOP：統一記憶體 {ram:.0f}GB，低於 {ACE_MIN_RAM_GB}GB；XL 模型在 Mac 上不做 offload 或量化，裝了也跑不動。")
+    if dry:
+        return {"planned_gb": total}
+    if not shutil.which("uv"):
+        raise SystemExit("STOP：找不到 uv（LazyPack Item 34 會安裝）。")
+    if (code / ".git").exists():
+        step(["git", "-C", code, "pull", "--ff-only"])
+    else:
+        step(["git", "clone", ACE_REPO, code])
+    step(["uv", "sync"], cwd=code)
+    py = venv_python(code / ".venv")
+    for repo, dest, _marker in repos:
+        step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({repo!r}, local_dir={str(dest)!r})"])
+    info = {"commit": git_head(code), "dit": ACE_DIT, "lm": lm, "memory_gb": round(ram)}
+    print("ACE-Step 試唱 15 秒（第一次要載入模型，約 1–2 分鐘）…", flush=True)
+    smoke = root / "smoke"
+    rc = song(home, lyrics="[verse]\n今天天氣真好\n我們一起去散步", style="Mandarin pop, female vocal, acoustic guitar",
+              secs=15, out=str(smoke), name="smoke", seeds=1, seed=42)
+    sample = smoke / "smoke_s42.wav"
+    if rc != 0 or not sample.exists():
+        raise SystemExit("STOP：ACE-Step 試唱失敗；看上面的錯誤與 ace-step/server.log。")
+    info["smoke"] = str(sample)
+    return info
+
+
 INSTALLERS = {"sfx": install_sfx, "separator": install_separator, "blender": install_blender,
-              "breezyvoice": install_breezyvoice, "ming": install_ming}
+              "breezyvoice": install_breezyvoice, "ming": install_ming, "acestep": install_acestep}
 
 
 def cmd_install(args: argparse.Namespace) -> int:
     home = args.home
-    names = COMPONENTS if "all" in args.components else args.components
+    names = [c for c in COMPONENTS if c != "acestep"] if "all" in args.components else args.components
+    if "all" in args.components:
+        print("（acestep 要下載約 30–38GB，不含在 all 裡；要裝就另外指名 install acestep。）")
     for name in names:
-        if name == "ming" and not apple_silicon():
-            print("\n=== ming ===\nming 只給 Apple Silicon Mac 用；NVIDIA 電腦照 local-ai-short-film 上游的 make_ming.py。")
+        if name in ("ming", "acestep") and not apple_silicon():
+            print(f"\n=== {name} ===\n{name} 只給 Apple Silicon Mac 用；NVIDIA 電腦照 local-ai-short-film 上游"
+                  + ("的 make_ming.py。" if name == "ming" else "的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。"))
             if "all" in args.components:
                 continue
             return 1
+        if name == "acestep" and not args.dry_run and not args.yes:
+            print("\n=== acestep（先列計畫）===")
+            if install_acestep(home, True).get("planned_gb", 1) > 0.5:
+                print("STOP：下載量大，先把上面的大小告訴使用者，同意後加 --yes 再跑。")
+                return 3
+            print("模型都已在本機，不必再下載；繼續更新程式並試唱。")
         need, have = NEEDS_GB[name], free_gb(home)
+        if name == "acestep" and (home / "ace-step").exists():
+            need = max(2.0, need - dir_size_gb(home / "ace-step"))
         print(f"\n=== {name}（需要約 {need}GB，剩 {have:.0f}GB）===", flush=True)
         if have < need and not args.dry_run:
             print(f"STOP：硬碟剩 {have:.1f}GB，不夠裝 {name}；先清出空間再重跑。")
@@ -2578,6 +2704,203 @@ def cmd_ming(args: argparse.Namespace) -> int:
                 ref_text=args.ref_text, instruct=args.instruct)
 
 
+def ace_lm(home: Path) -> str | None:
+    """The LM to pin: already on disk, and the 4B one only where memory allows it."""
+    ck = home / "ace-step" / "code" / "checkpoints"
+    order = [ACE_LM_BIG, ACE_LM_SMALL] if unified_memory_gb() >= ACE_BIG_LM_RAM_GB else [ACE_LM_SMALL]
+    return next((n for n in order if (ck / n / "config.json").exists()), None)
+
+
+def ace_url(path: str) -> str:
+    return f"http://{ACE_HOST}:{ACE_PORT}{path}"
+
+
+def ace_health() -> dict | None:
+    """/health answers before the models are loaded (they load lazily on the first request);
+    /v1/models stays empty until then, so it cannot tell an idle ACE-Step server from something else."""
+    try:
+        with urllib.request.urlopen(ace_url("/health"), timeout=3) as r:
+            data = json.load(r)
+    except Exception:
+        return None
+    return data if "ACE-Step" in json.dumps(data) else None
+
+
+def ace_post(path: str, body: dict, timeout: int = 120) -> dict:
+    req = urllib.request.Request(ace_url(path), data=json.dumps(body).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def port_busy() -> bool:
+    import socket
+    with socket.socket() as s:
+        s.settimeout(1)
+        return s.connect_ex((ACE_HOST, ACE_PORT)) == 0
+
+
+def pid_alive(pid: int) -> bool:
+    try:
+        done, _ = os.waitpid(pid, os.WNOHANG)   # reap it if it is our own exited child
+        if done == pid:
+            return False
+    except ChildProcessError:
+        pass
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def ace_server_pid(home: Path) -> int | None:
+    f = home / "ace-step" / "server.pid"
+    try:
+        pid = int(f.read_text().strip())
+    except (OSError, ValueError):
+        return None
+    cmdline = run(["ps", "-o", "command=", "-p", str(pid)]) or ""
+    return pid if pid_alive(pid) and "acestep-api" in cmdline else None
+
+
+def ace_start(home: Path, lm: str) -> int:
+    root = home / "ace-step"
+    code, log = root / "code", root / "server.log"
+    env = {**os.environ, "PYTHONUTF8": "1", "TOKENIZERS_PARALLELISM": "false", "ACESTEP_LM_BACKEND": "mlx",
+           "ACESTEP_INIT_LLM": "auto", "ACESTEP_CONFIG_PATH": ACE_DIT, "ACESTEP_LM_MODEL_PATH": lm}
+    with open(log, "w", encoding="utf-8") as lf:
+        proc = subprocess.Popen([str(venv_bin(code / ".venv", "acestep-api")), "--host", ACE_HOST, "--port", str(ACE_PORT)],
+                                cwd=str(code), env=env, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True)
+    (root / "server.pid").write_text(str(proc.pid))
+    for _ in range(150):
+        if proc.poll() is not None:
+            raise SystemExit(f"STOP：ACE-Step 伺服器沒有起來（exit {proc.returncode}）；看 {log}")
+        if ace_health():
+            return proc.pid
+        time.sleep(2)
+    ace_stop(home)
+    raise SystemExit(f"STOP：ACE-Step 伺服器 5 分鐘內沒有回應；看 {log}")
+
+
+def ace_stop(home: Path) -> bool:
+    import signal
+    pid = ace_server_pid(home)
+    if not pid:
+        return False
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    for _ in range(30):
+        if not pid_alive(pid):
+            break
+        time.sleep(1)
+    else:
+        os.killpg(pid, signal.SIGKILL)
+    (home / "ace-step" / "server.pid").unlink(missing_ok=True)
+    return True
+
+
+def song(home: Path, *, lyrics: str, style: str, secs: float, out: str, name: str = "song", seeds: int = 4,
+         seed: int = 1, bpm: int | None = None, key: str | None = None, time_signature: str | None = None,
+         language: str = "zh", steps: int = 8, keep_server: bool = False) -> int:
+    ck = home / "ace-step" / "code" / "checkpoints"
+    lm = ace_lm(home)
+    if not apple_silicon():
+        print("song 只給 Apple Silicon Mac 用；NVIDIA 電腦照 references/song-vocals.md〈在哪裡跑〉走上游 ComfyUI。")
+        return 1
+    if not (venv_bin(home / "ace-step" / "code" / ".venv", "acestep-api").exists() and (ck / ACE_DIT).exists() and lm):
+        print("ACE-Step 還沒裝好：media_kit.py install acestep --dry-run 看下載量，使用者同意後加 --yes。")
+        return 1
+    if not 10 <= secs <= 600:
+        print("--secs 要在 10–600 秒之間（ACE-Step 的限制）。")
+        return 2
+    before = {p.name for p in ck.iterdir() if p.is_dir()}
+    started = False
+    if ace_health() is None:
+        if port_busy():
+            print(f"STOP：{ACE_HOST}:{ACE_PORT} 被別的程式佔用，不是 ACE-Step；關掉它或改天再跑。")
+            return 1
+        print(f"啟動本機 ACE-Step 伺服器（只聽 {ACE_HOST}:{ACE_PORT}，LM {lm}）…", flush=True)
+        ace_start(home, lm)
+        started = True
+    else:
+        print("沿用已經在跑的 ACE-Step 伺服器。", flush=True)
+    outdir = Path(out).expanduser().resolve()
+    outdir.mkdir(parents=True, exist_ok=True)
+    base = {"prompt": style, "lyrics": lyrics, "vocal_language": language, "thinking": True,
+            "audio_duration": secs, "batch_size": 1, "inference_steps": steps, "use_random_seed": False,
+            "audio_format": "wav", "model": ACE_DIT}
+    for k, v in (("bpm", bpm), ("key_scale", key), ("time_signature", time_signature)):
+        if v:
+            base[k] = v
+    takes, rc = [], 0
+    try:
+        for s in range(seed, seed + seeds):
+            t0 = time.time()
+            tid = ace_post("/release_task", {**base, "seed": s})["data"]["task_id"]
+            item: dict = {}
+            while time.time() - t0 < max(900, secs * 15):
+                time.sleep(3)
+                item = ace_post("/query_result", {"task_id_list": [tid]})["data"][0]
+                if item.get("status") in (1, 2):
+                    break
+            results = json.loads(item.get("result") or "[]") if item.get("status") == 1 else []
+            if not results:
+                rc = 1
+                print(f"[fail] seed {s}：{json.dumps(item, ensure_ascii=False)[:400]}")
+                takes.append({"seed": s, "ok": False})
+                continue
+            a = results[0]
+            dst = outdir / f"{name}_s{s}.wav"
+            with urllib.request.urlopen(ace_url(a["file"]), timeout=600) as r, open(dst, "wb") as f:
+                shutil.copyfileobj(r, f)
+            took = round(time.time() - t0, 1)
+            takes.append({"seed": s, "ok": True, "file": str(dst), "seconds": took, "metas": a.get("metas"),
+                          "dit_model": a.get("dit_model"), "lm_model": a.get("lm_model")})
+            print(f"[ok] {dst}  {took}s  metas={json.dumps(a.get('metas'), ensure_ascii=False)}", flush=True)
+    finally:
+        if started and not keep_server:
+            ace_stop(home)
+    new = sorted({p.name for p in ck.iterdir() if p.is_dir()} - before)
+    if new:
+        print(f"注意：伺服器這次自己下載了 {new}（在 {ck}）；告訴使用者，不要的話移到垃圾桶。")
+    meta = {"engine": "ACE-Step 1.5", "dit": ACE_DIT, "lm": lm, "license": "MIT", "style": style, "lyrics": lyrics,
+            "secs": secs, "bpm": bpm, "key": key, "time_signature": time_signature, "language": language,
+            "steps": steps, "takes": takes, "new_downloads": new,
+            "made_at": dt.datetime.now().isoformat(timespec="seconds")}
+    (outdir / f"{name}_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return rc
+
+
+def read_text_arg(value: str) -> str:
+    p = Path(value).expanduser()
+    return p.read_text(encoding="utf-8").strip() if p.is_file() else value
+
+
+def cmd_song(args: argparse.Namespace) -> int:
+    lyrics = read_text_arg(args.lyrics)
+    if not lyrics.strip():
+        print("--lyrics 是空的；這個指令只做有人唱歌詞的歌，純配樂見 references/song-vocals.md 開頭。")
+        return 2
+    return song(args.home, lyrics=lyrics, style=read_text_arg(args.style), secs=args.secs, out=args.out,
+                name=args.name, seeds=args.seeds, seed=args.seed, bpm=args.bpm, key=args.key,
+                time_signature=args.time_signature, language=args.language, steps=args.steps,
+                keep_server=args.keep_server)
+
+
+def cmd_song_server(args: argparse.Namespace) -> int:
+    pid = ace_server_pid(args.home)
+    if args.action == "stop":
+        print("已停止 ACE-Step 伺服器。" if ace_stop(args.home) else "沒有由本工具箱啟動、還在跑的 ACE-Step 伺服器。")
+        return 0
+    alive = ace_health() is not None
+    print(f"ACE-Step 伺服器：{'在跑' if alive else '沒在跑'}（{ACE_HOST}:{ACE_PORT}）"
+          + (f"，pid {pid}（本工具箱啟動）" if pid else "") + f"；固定用的 LM：{ace_lm(args.home)}")
+    return 0
+
+
 def cmd_tts(args: argparse.Namespace) -> int:
     if args.jobs:
         return tts(args.home, jobs=args.jobs)
@@ -2596,6 +2919,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("install")
     p.add_argument("components", nargs="+", choices=COMPONENTS + ["all"])
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--yes", action="store_true", help="acestep 下載量大，使用者同意後才加")
     p.set_defaults(func=cmd_install)
     sub.add_parser("status").set_defaults(func=cmd_status)
     p = sub.add_parser("sfx", help="找音效")
@@ -2627,6 +2951,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ref-audio")
     p.add_argument("--ref-text")
     p.set_defaults(func=cmd_ming)
+    p = sub.add_parser("song", help="ACE-Step 唱詞歌（Apple Silicon）")
+    p.add_argument("--lyrics", required=True, help="歌詞檔（或直接給文字），方括號段落標籤")
+    p.add_argument("--style", required=True, help="風格標籤檔（或直接給文字），英文逗號關鍵字，語言放第一個")
+    p.add_argument("--secs", type=float, required=True, help="歌長，10–600 秒")
+    p.add_argument("--out", required=True)
+    p.add_argument("--name", default="song")
+    p.add_argument("--seeds", type=int, default=4, help="做幾版讓人挑（預設 4，每版一個 seed）")
+    p.add_argument("--seed", type=int, default=1, help="第一個 seed；之後依序加 1")
+    p.add_argument("--bpm", type=int)
+    p.add_argument("--key", help='調性，例如 "C Major"、"A minor"')
+    p.add_argument("--time-signature", help="2、3、4 或 6（6/8）")
+    p.add_argument("--language", default="zh")
+    p.add_argument("--steps", type=int, default=8, help="turbo 模型建議 8")
+    p.add_argument("--keep-server", action="store_true", help="做完不關伺服器（之後用 song-server stop 關）")
+    p.set_defaults(func=cmd_song)
+    p = sub.add_parser("song-server", help="ACE-Step 本機伺服器狀態／停止")
+    p.add_argument("action", choices=["status", "stop"])
+    p.set_defaults(func=cmd_song_server)
     args = parser.parse_args(argv)
     args.home = args.home.expanduser()
     return args.func(args)
