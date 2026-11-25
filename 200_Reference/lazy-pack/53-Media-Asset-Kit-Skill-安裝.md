@@ -452,7 +452,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. |
-| `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route. |
+| `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route. On an Apple Silicon Mac with `media-asset-kit`'s `qwenedit` installed, edits of an existing image (not new images) can also run locally and offline (`media_kit.py edit`, about 11 min per 1024x1024 at the default 20 steps); assess whether the source image must stay on the machine and the time budget. |
 | `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
 | `asset-wikimedia-commons` | Wikimedia Commons freely licensed photos (including NASA and other public-domain images) through `code-animation-video` `find_images.py`: keep only public domain, CC0, CC BY, or CC BY-SA (NC, ND, and fair-use files are dropped); `search` is a read-only query and `get` downloads only the chosen file; author, licence, and source URL go into `assets/images/web/CREDITS.md` and on screen beside the image; a cropped or recoloured CC BY-SA image is still CC BY-SA; check people, other brands' logos, and watermarks before use. |
 | `asset-website-capture` | Website screenshot/DOM/style capture through the website workflow or approved browser route. |
@@ -785,16 +785,16 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SKILL_MD_0E95F5A366'
 ---
 name: media-asset-kit
-description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming 本機配音、Blender 預演。"
+description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming 本機配音、Mac 本機改圖、Blender 預演。"
 metadata:
-  short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、Blender"
-  version: "0.8.0"
-  last-updated: "2026-11-25"
+  short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機改圖、Blender"
+  version: "0.9.0"
+  last-updated: "2026-11-26"
 ---
 
 # 影音素材工具箱
 
-七個做影片、做聲音時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
+八個做影片、做聲音、改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
 
 | 元件 | 做什麼 | 本機／雲端 |
 | :-- | :-- | :-- |
@@ -804,6 +804,7 @@ metadata:
 | BreezyVoice | 用一段參考聲音念新的台詞，台灣國語腔，可用注音修正讀音 | 本機，約 4GB，CPU 也能跑但很慢 |
 | Ming 3.0 | 用內建聲音或一段參考聲音念台詞（中國口音），很快 | 本機，約 2GB，**只限 Apple Silicon Mac** |
 | ACE-Step 1.5 | 照歌詞唱出整首歌（XL turbo），MIT 可商用 | 本機，約 30–38GB，**只限 Apple Silicon Mac、統一記憶體 32GB 以上** |
+| 本機改圖 | 照中文指令修改一張圖（Qwen-Image-Edit-2511），圖不離開這台電腦；給 `image-generator` 用 | 本機，約 30GB，**只限 Apple Silicon Mac、統一記憶體 48GB 以上** |
 | Blender | 3D 預演、場景與 3D 素材 | 本機，約 1GB |
 
 另附 **AI 唱詞歌**的選路說明（有 Suno：Kie.ai API → 沒有 key 且是付費方案時 Agent 代操作 Suno 網頁；沒有 Suno 或只有免費方案：不營利用 YuE2、要營利用 ACE-Step 1.5 XL）。Kie.ai 用 `scripts/kie_suno.py`；有 NVIDIA 的電腦，開源模型跑在 `local-ai-short-film` 的上游副本裡；Apple Silicon Mac 的 ACE-Step 是本工具箱的 `acestep` 元件（`media_kit.py song`）。見 [references/song-vocals.md](references/song-vocals.md)。
@@ -817,6 +818,7 @@ metadata:
 - 要生成一段 AI 影片，或把 `local-ai-short-film` 的鏡頭改在雲端生成（這台沒有符合需求的顯卡時）。
 - 要在有 GPU 的電腦裝 BreezyVoice：它是 `voice-reply` 旁白與克隆路線的第二個引擎（本工具箱的 `tts` 是預設 runner），也是 `local-ai-short-film` 上游念錯單句的備案。
 - 要在 Apple Silicon Mac 裝 Ming 3.0：它是 `voice-reply` 旁白與克隆路線的第一個引擎，本工具箱的 `ming` 是 Mac 上的預設 runner。
+- 要在 Apple Silicon Mac 本機改一張圖（Agent 沒有內建改圖工具，或照片不能上傳）：由 `image-generator` 的本機改圖路線呼叫本工具箱的 `edit`。
 - 難拍的鏡頭先用 Blender 排位置與運鏡。
 
 ## 什麼時候不要用
@@ -848,6 +850,7 @@ python3 "$K" install sfx separator blender   # 小的先裝
 python3 "$K" install breezyvoice             # 最大，裝完會自己試念一句
 python3 "$K" install ming                    # 只限 Apple Silicon Mac，約 2GB，裝完試念一句
 python3 "$K" install acestep                 # 只限 Apple Silicon Mac；只列下載量（約 30–38GB），使用者同意後加 --yes，裝完試唱
+python3 "$K" install qwenedit                # 本機改圖，只限 Apple Silicon Mac；同樣先只列下載量（約 30GB），同意後加 --yes
 python3 "$K" status
 ```
 
@@ -863,6 +866,7 @@ python3 "$K" stems song.mp3 --out stems   # 完整品質（預設）；輸出 *(
 python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py" --stems stems --out bed.wav --source song.mp3 --keep 43.45-58.55   # 影片去人聲底軌，見 references/dialogue-bed.md
 python3 "$K" tts --text "連假要去哪裡？" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 預設 2 個版本；給 voice-reply runner 與上游備案用，一般台詞走 voice-reply
 python3 "$K" ming --text "今天的課程有3個重點。" --voice 灵楷 --out line.wav   # 或 --ref-audio 加 --ref-text，或 --instruct 用文字描述聲音；給 voice-reply runner 與試聽用，一般台詞走 voice-reply
+python3 "$K" edit --image in.png --prompt "把背景換成教室，人物不變" --out out.png   # 本機改圖；照 image-generator〈本機改圖〉用
 python3 "$K" song --lyrics 歌詞.txt --style 標籤.txt --secs 90 --bpm 100 --key "C Major" --out song   # Mac 的 ACE-Step 唱詞歌，預設 4 版；先照 song-vocals.md 選路
 
 H="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py"
@@ -888,6 +892,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
 - 去人聲一律這樣做（2026-11-13 作者指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
 - 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）；不營利但這台跑不了 YuE2（例如 Mac 上一般單首歌）而 ACE-Step 能跑時，改用 ACE-Step 並在回報寫明原因。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。Apple Silicon Mac 用 `media_kit.py song` 跑 ACE-Step：伺服器自己開、做完自己關，固定用本機已有的 LM，不會再偷偷下載模型。細節見 [references/song-vocals.md](references/song-vocals.md)。
+- 本機改圖只改現有的圖，不從文字生成新圖；什麼時候走這條、怎麼驗收照 `image-generator`〈本機改圖〉。`edit` 裝好後完全離線、不在 PNG 寫入提示詞；ACE-Step 伺服器開著時會停下來（記憶體不夠兩個一起跑）。細節見 [references/components.md](references/components.md)〈本機改圖〉。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
 
 ## 三 Agent adapter
@@ -897,7 +902,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 與 Kie.ai 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
-- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`acestep` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
+- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`acestep`、`qwenedit` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
 
 ## 停止條件
 
@@ -906,10 +911,11 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 本工具箱的 BreezyVoice 參考聲音沒有使用權，或要直接拿使用者本人的聲音跑 `tts`（經 `voice-reply --breeze-profile` 克隆路線呼叫時由 voice-reply 檢查同意；另一個例外：`local-ai-short-film` 有工具照上游時，BreezyVoice 備案在上游 runtime 或 Colab 裡跑，本人同意的錄音可以當角色參考音；那不經本工具箱）。
 - 要把非 CC0 的檔案放進音效庫。
 - 唱詞歌：還沒問有沒有 Suno 與營利與否、Kie.ai 點數還沒給使用者確認、代操作 Suno 碰到登入或驗證碼、要營利卻只有 YuE2、這台跑不了選定的模型、`install acestep` 列出的下載量還沒給使用者確認，或沒人聽過候選。
+- 本機改圖：`install qwenedit` 列出的下載量還沒給使用者確認，或這台記憶體不到 48GB。
 
 ## 驗收
 
-- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音。
+- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音；本機改圖的 `mflux/smoke/smoke_edit.png` 畫面正中有紅色圓形。
 - 音效：`sfx` 找得到檔案，路徑存在。
 - 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
 - 去人聲底軌：`vocal_bed.py` 報告的伴奏加人聲對原聲相關係數 ≥ 0.99、補回後說話時段比停頓的差距接近 0 dB、保留窗以外 VAD 偵測不到語音，並且有人試聽過。
@@ -946,6 +952,7 @@ media-asset-kit/
   breezyvoice/code, venv, model, textstub/, smoke/
   ming/venv, model, smoke/  Ming 3.0（只限 Apple Silicon Mac）
   ace-step/code（.venv、checkpoints/）, smoke/, server.log, server.pid   ACE-Step 1.5（只限 Apple Silicon Mac）
+  mflux/venv, models/（q4 模型、lightning/）, smoke/   本機改圖 Qwen-Image-Edit-2511（只限 Apple Silicon Mac）
 ```
 
 版本策略：一律裝當下最新版，不鎖版本；`install-state.json` 記下實際裝到的版本與 commit。唯一指定的是 Python 3.12：BreezyVoice 的理由見下；人聲分離本身只要求 3.10 以上，但 uv 0.13 起遇到開放範圍又沒有合適直譯器時會下載預設的 3.15，torch／onnxruntime 不一定已有 3.15 版本，所以也固定用實測過的 3.12（2026-10-11）。
@@ -1011,6 +1018,17 @@ media-asset-kit/
 - **同一份歌詞，不同 seed 可能整段不唱**：60 秒的兩版裡，一版主歌、副歌都唱了，另一版副歌大半沒有人聲，只在最後補唱一句。整首聽寫看不出來（Whisper 在純音樂段會冒出「字幕志願者」這類幻覺），要先用 `stems --single Vocals` 分出人聲，再每 5–8 秒切一窗聽寫並量人聲音量；人聲軌長時間無聲的版本直接淘汰。
 - 輸出 48kHz 立體聲 wav；每版的 BPM、調性等實際採用值記在 `<name>_meta.json`。
 - 授權：程式與權重 MIT，可商用。
+
+## 本機改圖 Qwen-Image-Edit-2511（Apple Silicon）
+
+- 來源：`mflux`（MIT，MLX 原生的圖像模型執行器，一律裝最新版）跑社群轉好的 `mflux-community/qwen-image-edit-2511-mflux-q4`（Apache-2.0，約 29GB，量化等級寫在權重裡）；加速用 `lightx2v/Qwen-Image-Edit-2511-Lightning` 的 4 步 LoRA（Apache-2.0，0.85GB；同一個 repo 另有好幾個 20GB 的 fp8 檔，不下載）。大小在安裝當下向 Hugging Face 查。
+- **`--base-model` 要寫 `qwen-image-edit-2511`**：模型卡的範例寫 `qwen-image-edit`，那會套 2509 的設定（沒有 `zero_cond_t`），mflux 原始碼註明這樣跑改動會糊掉或沒改到（2026-11-25 第一次試作就是這樣跑的）。
+- 隱私：`edit` 執行時設 `HF_HUB_OFFLINE=1`，裝好之後完全不連網；加 `--no-exif`，因為 mflux 預設會把提示詞寫進 PNG。
+- 尺寸：預設照第一張輸入圖，長邊縮到 1024 以內並取 16 的倍數；時間大約跟像素數成正比。
+- 品質與速度（2026-11-26，Mac mini M5 Pro 64GB，1024×1024，同一張圖、同一句指令、seed 42）：預設 20 步約 11 分鐘（每步約 33 秒），熱氣球自然、其他地方幾乎不變，只有海面稍亮。Lightning 4 步約 2 分 50 秒，但整張顏色被拉得過飽和、熱氣球旁有殘影；mflux 預設把 LoRA 烘進 q4 權重時只保留了 57%（它會印出警告），結果更差（熱氣球很小，周圍一圈紅色光暈），所以快速模式一律加 `--no-bake-lora`，烘焙也不會比較快。預設用 20 步，`--quality fast` 只用來試方向（使用者看過對照圖後決定）。
+- **有的圖會整張重畫**：1600×1000 的山路照片（系統桌布縮圖放大而來，原本就模糊）加紅車，20 步 1024×640 約 6 分鐘，車加上了，但山形和彎道都換了。懷疑是畫布尺寸不一致，先把輸入縮成輸出尺寸重跑，結果幾乎一樣；mflux 原始碼也確認它本來就把畫布縮到輸出尺寸。所以這不是程式問題，驗收一定要和原圖並排比。
+- 記憶體：1024×1024 實測峰值 MLX 31GB、整台 53.7GB、用到約 4GB swap（64GB 的 Mac）。所以 48GB 以下不裝；跑的時候不要同時開 ACE-Step 伺服器（`edit` 會檢查並停下來）。
+- 授權：mflux MIT；模型與 LoRA Apache-2.0，可商用。
 
 ## Blender
 
@@ -2014,8 +2032,8 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" <<'AGENT_LAZYP
 
 Subcommands:
   detect    OS, disk, tools, and which components are installed (writes nothing)
-  install   sfx | separator | blender | breezyvoice | ming | acestep | all   (--dry-run shows the plan;
-            acestep downloads about 30-38GB, so it needs --yes and is never part of "all")
+  install   sfx | separator | blender | breezyvoice | ming | acestep | qwenedit | all   (--dry-run shows the
+            plan; acestep and qwenedit download about 30-38GB each, so they need --yes and are never in "all")
   status    installed versions, sizes and paths, from install-state.json and live checks
   sfx       search the CC0 sound-effect library by keyword / category / length
   stems     split a song or recording into vocals and accompaniment (BS-RoFormer)
@@ -2023,6 +2041,7 @@ Subcommands:
   ming      speak a line with Ming 3.0 (Apple Silicon, MLX): built-in voice, reference voice or voice design
   song      sing given lyrics with ACE-Step 1.5 XL-turbo (Apple Silicon): one take per seed
   song-server  status | stop the local ACE-Step API server (127.0.0.1 only)
+  edit      edit an image locally with Qwen-Image-Edit-2511 (Apple Silicon, offline once installed)
 
 Standard library only, Python 3.9+, macOS / Linux / Windows. Runtimes live in
 MEDIA_KIT_HOME (default $AGENT_DATA_HOME/media-asset-kit), which is per-machine,
@@ -2092,7 +2111,8 @@ SEP_YAML_URLS = [
 MING_MODEL = "mlx-community/Ming-3.0-tts-0.5B-8bit"
 MING_PYTHON = "3.12"
 MING_PACKAGES = ["mlx-audio", "opencc-python-reimplemented", "soundfile"]
-# ACE-Step 1.5 on Apple Silicon: the official repo (MIT) runs its DiT on MPS and its 5Hz LM on MLX.
+# ACE-Step 1.5 on Apple Silicon: the official repo (MIT) switches its DiT and VAE to native MLX on a Mac,
+# and its 5Hz LM runs on MLX too (ACESTEP_LM_BACKEND=mlx); only the text encoder stays on MPS.
 # The main package holds the VAE, text encoder, 2B turbo DiT and 1.7B LM; the XL (4B) turbo DiT is its own repo.
 # The server picks and downloads an LM by memory tier on its own (it fetched the 4B LM, 7.8GB, unasked on
 # 2026-11-25), so song() always pins ACESTEP_LM_MODEL_PATH to an LM that is already on disk.
@@ -2103,9 +2123,21 @@ ACE_LM_SMALL, ACE_LM_BIG = "acestep-5Hz-lm-1.7B", "acestep-5Hz-lm-4B"
 ACE_MIN_RAM_GB = 32       # XL fits without offload from ~20GB of GPU memory (upstream tier table)
 ACE_BIG_LM_RAM_GB = 48    # upstream recommends the 4B LM from 24GB of GPU memory; Macs give the GPU ~2/3-3/4
 ACE_HOST, ACE_PORT = "127.0.0.1", 8001
+# Qwen-Image-Edit-2511 on Apple Silicon through mflux (MLX). The community q4 conversion (Apache-2.0) is ~29GB.
+# mflux must be told --base-model qwen-image-edit-2511: the model card's example says qwen-image-edit, which
+# runs it with the 2509 config (no zero_cond_t) and, per mflux's own source, blurs the edit or leaves it undone.
+# The Lightning LoRA (Apache-2.0, 0.85GB) distils it to 4 steps: about 4x faster, but colours drift (opt-in).
+QWEN_EDIT_MODEL = "mflux-community/qwen-image-edit-2511-mflux-q4"
+QWEN_EDIT_BASE = "qwen-image-edit-2511"
+QWEN_LIGHTNING_REPO = "lightx2v/Qwen-Image-Edit-2511-Lightning"
+QWEN_LIGHTNING_FILE = "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"
+QWEN_PYTHON = "3.12"
+QWEN_MIN_RAM_GB = 48      # peak MLX memory was 31GB at 1024x1024 (whole machine 53.7GB, 4GB swap) on 64GB
+QWEN_MAX_SIDE = 1024      # larger sources are scaled down first: time grows with pixel count
 # GB each component needs free before it starts (download + install + headroom)
-NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8, "ming": 3, "acestep": 45}
-COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming", "acestep"]
+NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8, "ming": 3, "acestep": 45, "qwenedit": 35}
+COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming", "acestep", "qwenedit"]
+BIG_COMPONENTS = {"acestep", "qwenedit"}   # need --yes and are never part of "all"
 
 
 # ---------------------------------------------------------------- basics
@@ -2320,6 +2352,11 @@ def component_status(home: Path) -> dict:
                     and (ace / "code" / "checkpoints" / ACE_DIT).exists() and bool(ace_lm(home))
                     and bool(state.get("acestep", {}).get("smoke")),
                     "path": str(ace), "lm": ace_lm(home), "apple_silicon": apple_silicon()},
+        "qwenedit": {"installed": venv_bin(home / "mflux" / "venv", "mflux-generate-qwen-edit").exists()
+                     and qwen_model_dir(home).joinpath("transformer").exists()
+                     and bool(state.get("qwenedit", {}).get("smoke")),
+                     "path": str(home / "mflux"), "lightning": qwen_lightning(home).exists(),
+                     "apple_silicon": apple_silicon()},
     }
     version = blender_version()
     out["blender"] = {"installed": bool(version), "version": version}
@@ -2546,32 +2583,98 @@ def install_acestep(home: Path, dry: bool) -> dict:
     return info
 
 
+def qwen_model_dir(home: Path) -> Path:
+    return home / "mflux" / "models" / QWEN_EDIT_MODEL.split("/")[-1]
+
+
+def qwen_lightning(home: Path) -> Path:
+    return home / "mflux" / "models" / "lightning" / QWEN_LIGHTNING_FILE
+
+
+def install_qwenedit(home: Path, dry: bool) -> dict:
+    root = home / "mflux"
+    venv, model = root / "venv", qwen_model_dir(home)
+    ram = unified_memory_gb()
+    gb = hf_repo_gb(QWEN_EDIT_MODEL)
+    here = (model / "transformer").exists()
+    lgb = 0.85   # the 4-step bf16 LoRA; the repo also holds 20GB fp8 checkpoints that are not downloaded
+    print(f"本機改圖：Python {QWEN_PYTHON} venv（mflux，裝最新版）；模型 {QWEN_EDIT_MODEL}"
+          f"（{'查不到大小' if gb is None else f'{gb}GB'}{'，已在本機，只核對' if here else ''}）→ {model}；"
+          f"加速 LoRA {QWEN_LIGHTNING_REPO}/{QWEN_LIGHTNING_FILE}（約 {lgb}GB"
+          f"{'，已在本機' if qwen_lightning(home).exists() else ''}）；統一記憶體 {ram:.0f}GB")
+    total = (0 if here or gb is None else gb) + (0 if qwen_lightning(home).exists() else lgb)
+    print(f"  這次要下載約 {total:.1f}GB；授權：mflux MIT，模型與 LoRA 都是 Apache-2.0。")
+    if ram < QWEN_MIN_RAM_GB:
+        raise SystemExit(f"STOP：統一記憶體 {ram:.0f}GB，低於 {QWEN_MIN_RAM_GB}GB；1024×1024 實測峰值約 31GB，會嚴重用到 swap。")
+    if dry:
+        return {"planned_gb": total}
+    if not shutil.which("uv"):
+        raise SystemExit("STOP：找不到 uv（LazyPack Item 34 會安裝）。")
+    step(["uv", "python", "install", QWEN_PYTHON])
+    if not venv_python(venv).exists():
+        step(["uv", "venv", "--python", QWEN_PYTHON, venv])
+    py = venv_python(venv)
+    step(["uv", "pip", "install", "--python", py, "--upgrade", "mflux"])
+    step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({QWEN_EDIT_MODEL!r}, local_dir={str(model)!r})"])
+    step([py, "-c", ("from huggingface_hub import hf_hub_download as d; "
+                     f"d({QWEN_LIGHTNING_REPO!r}, {QWEN_LIGHTNING_FILE!r}, local_dir={str(qwen_lightning(home).parent)!r})")])
+    info = {"model": QWEN_EDIT_MODEL, "base_model": QWEN_EDIT_BASE, "lightning": QWEN_LIGHTNING_FILE,
+            "mflux": run([py, "-c", "import importlib.metadata as m; print(m.version('mflux'))"]), "memory_gb": round(ram)}
+    print("本機改圖試做一張 512×512（4 步）…", flush=True)
+    smoke = root / "smoke"
+    smoke.mkdir(parents=True, exist_ok=True)
+    src = smoke / "smoke_input.png"
+    # a plain test card made with sips from a system wallpaper is not guaranteed to exist; draw one with stdlib
+    write_test_png(src, 512, 512)
+    rc = edit(home, images=[str(src)], prompt="在畫面正中央畫一個紅色的圓形", out=str(smoke / "smoke_edit.png"),
+              fast=True, seed=42)
+    if rc != 0 or not (smoke / "smoke_edit.png").exists():
+        raise SystemExit("STOP：本機改圖試做失敗；看上面的錯誤訊息。")
+    info["smoke"] = str(smoke / "smoke_edit.png")
+    return info
+
+
+def write_test_png(path: Path, w: int, h: int) -> None:
+    """A light grey-blue gradient PNG, written with the standard library only."""
+    import struct
+    import zlib
+    rows = b"".join(b"\x00" + bytes(v for x in range(w) for v in (200 - y // 8, 210 - y // 10, 230)) for y in range(h))
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b""))
+
+
 INSTALLERS = {"sfx": install_sfx, "separator": install_separator, "blender": install_blender,
-              "breezyvoice": install_breezyvoice, "ming": install_ming, "acestep": install_acestep}
+              "breezyvoice": install_breezyvoice, "ming": install_ming, "acestep": install_acestep,
+              "qwenedit": install_qwenedit}
 
 
 def cmd_install(args: argparse.Namespace) -> int:
     home = args.home
-    names = [c for c in COMPONENTS if c != "acestep"] if "all" in args.components else args.components
+    names = [c for c in COMPONENTS if c not in BIG_COMPONENTS] if "all" in args.components else args.components
     if "all" in args.components:
-        print("（acestep 要下載約 30–38GB，不含在 all 裡；要裝就另外指名 install acestep。）")
+        print("（acestep、qwenedit 各要下載約 30–38GB，不含在 all 裡；要裝就另外指名。）")
+    folders = {"acestep": home / "ace-step", "qwenedit": home / "mflux"}
     for name in names:
-        if name in ("ming", "acestep") and not apple_silicon():
-            print(f"\n=== {name} ===\n{name} 只給 Apple Silicon Mac 用；NVIDIA 電腦照 local-ai-short-film 上游"
-                  + ("的 make_ming.py。" if name == "ming" else "的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。"))
+        if name in ("ming", "acestep", "qwenedit") and not apple_silicon():
+            where = {"ming": "NVIDIA 電腦照 local-ai-short-film 上游的 make_ming.py。",
+                     "acestep": "NVIDIA 電腦照 local-ai-short-film 上游的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。",
+                     "qwenedit": "其他電腦用 Agent 內建的生圖／改圖工具（image-generator）。"}[name]
+            print(f"\n=== {name} ===\n{name} 只給 Apple Silicon Mac 用；{where}")
             if "all" in args.components:
                 continue
             return 1
-        if name == "acestep" and not args.dry_run and not args.yes:
-            print("\n=== acestep（先列計畫）===")
-            if install_acestep(home, True).get("planned_gb", 1) > 0.5:
+        if name in BIG_COMPONENTS and not args.dry_run and not args.yes:
+            print(f"\n=== {name}（先列計畫）===")
+            if INSTALLERS[name](home, True).get("planned_gb", 1) > 0.5:
                 print("STOP：下載量大，先把上面的大小告訴使用者，同意後加 --yes 再跑。")
                 return 3
-            print("模型都已在本機，不必再下載；繼續更新程式並試唱。")
+            print("模型都已在本機，不必再下載；繼續更新程式並試做。")
         need, have = NEEDS_GB[name], free_gb(home)
-        if name == "acestep" and (home / "ace-step").exists():
-            need = max(2.0, need - dir_size_gb(home / "ace-step"))
-        print(f"\n=== {name}（需要約 {need}GB，剩 {have:.0f}GB）===", flush=True)
+        if name in folders and folders[name].exists():
+            need = max(2.0, need - dir_size_gb(folders[name]))
+        print(f"\n=== {name}（需要約 {need:.1f}GB，剩 {have:.0f}GB）===", flush=True)
         if have < need and not args.dry_run:
             print(f"STOP：硬碟剩 {have:.1f}GB，不夠裝 {name}；先清出空間再重跑。")
             return 1
@@ -2901,6 +3004,76 @@ def cmd_song_server(args: argparse.Namespace) -> int:
     return 0
 
 
+def image_size(path: Path) -> tuple[int, int] | None:
+    out = run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(path)])
+    vals = [int(l.split(":")[1]) for l in (out or "").splitlines() if l.strip().startswith("pixel")]
+    return (vals[0], vals[1]) if len(vals) == 2 else None
+
+
+def fit_size(w: int, h: int, max_side: int = QWEN_MAX_SIDE) -> tuple[int, int]:
+    scale = min(1.0, max_side / max(w, h))
+    return max(16, int(w * scale) // 16 * 16), max(16, int(h * scale) // 16 * 16)
+
+
+def edit(home: Path, *, images: list[str], prompt: str, out: str, fast: bool = False, steps: int | None = None,
+         seed: int | None = None, width: int | None = None, height: int | None = None) -> int:
+    root = home / "mflux"
+    exe, model = venv_bin(root / "venv", "mflux-generate-qwen-edit"), qwen_model_dir(home)
+    if not apple_silicon():
+        print("edit 只給 Apple Silicon Mac 用；其他電腦用 Agent 內建的生圖／改圖工具（image-generator）。")
+        return 1
+    if not (exe.exists() and (model / "transformer").exists()):
+        print("本機改圖還沒裝：media_kit.py install qwenedit 先列下載量，使用者同意後加 --yes。")
+        return 1
+    if fast and not qwen_lightning(home).exists():
+        print("沒有 Lightning LoRA，不能用快速模式：重跑 install qwenedit --yes 補上，或加 --quality standard。")
+        return 1
+    srcs = [Path(i).expanduser().resolve() for i in images]
+    missing = [str(s) for s in srcs if not s.is_file()]
+    if missing:
+        print("找不到輸入圖：" + "、".join(missing))
+        return 2
+    if ace_health():
+        print("STOP：ACE-Step 伺服器還開著，兩個大模型一起跑記憶體不夠；先 media_kit.py song-server stop。")
+        return 1
+    if not (width and height):
+        size = image_size(srcs[0])
+        if not size:
+            print("讀不到輸入圖的尺寸；請加 --width 與 --height。")
+            return 2
+        width, height = fit_size(*size)
+    dst = Path(out).expanduser().resolve()
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [exe, "--model", model, "--base-model", QWEN_EDIT_BASE, "--image-paths", *srcs, "--prompt", prompt,
+           "--width", str(width), "--height", str(height), "--output", dst,
+           "--no-exif"]   # mflux writes the prompt into the PNG by default; prompts can carry private details
+    if fast:
+        # Baking the LoRA into the q4 weights kept only 57% of it (mflux warns); applied at run time it is
+        # whole and no slower. Even so, 4 steps over-saturate colours and can ghost the edit (2026-11-26 test),
+        # so it is opt-in for quick drafts and 20 steps stays the default.
+        cmd += ["--steps", str(steps or 4), "--guidance", "1.0", "--lora", qwen_lightning(home), "1.0", "--no-bake-lora"]
+    else:
+        cmd += ["--steps", str(steps or 20)]
+    if seed is not None:
+        cmd += ["--seed", str(seed)]
+    # Everything is on disk, so stay offline: a private photo edit never needs the network.
+    env = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
+    print(f"本機改圖：{width}×{height}，{'快速 4 步（Lightning）' if fast else f'標準 {steps or 20} 步'}…", flush=True)
+    t0 = time.time()
+    done = subprocess.run([str(c) for c in cmd], env=env, capture_output=True, text=True)
+    if done.returncode != 0 or not dst.exists():
+        print((done.stdout + done.stderr)[-1500:])
+        print(f"STOP：改圖失敗（exit {done.returncode}）。")
+        return done.returncode or 1
+    print(f"[ok] {dst}  {time.time() - t0:.0f}s")
+    return 0
+
+
+def cmd_edit(args: argparse.Namespace) -> int:
+    return edit(args.home, images=args.image, prompt=read_text_arg(args.prompt), out=args.out,
+                fast=args.quality == "fast", steps=args.steps, seed=args.seed, width=args.width, height=args.height)
+
+
 def cmd_tts(args: argparse.Namespace) -> int:
     if args.jobs:
         return tts(args.home, jobs=args.jobs)
@@ -2969,6 +3142,17 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("song-server", help="ACE-Step 本機伺服器狀態／停止")
     p.add_argument("action", choices=["status", "stop"])
     p.set_defaults(func=cmd_song_server)
+    p = sub.add_parser("edit", help="本機改圖（Qwen-Image-Edit-2511，Apple Silicon）")
+    p.add_argument("--image", action="append", required=True, help="輸入圖；多張參考圖就重複這個參數")
+    p.add_argument("--prompt", required=True, help="要怎麼改（中文可以；也可以給文字檔路徑）")
+    p.add_argument("--out", required=True)
+    p.add_argument("--quality", choices=["fast", "standard"], default="standard",
+                   help="standard：20 步，忠於原圖（1024² 約 11 分鐘）；fast：Lightning 4 步，約 3 分鐘但顏色會偏，只用來試方向")
+    p.add_argument("--steps", type=int)
+    p.add_argument("--seed", type=int)
+    p.add_argument("--width", type=int, help="預設照第一張輸入圖，長邊縮到 1024 以內")
+    p.add_argument("--height", type=int)
+    p.set_defaults(func=cmd_edit)
     args = parser.parse_args(argv)
     args.home = args.home.expanduser()
     return args.func(args)

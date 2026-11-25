@@ -116,6 +116,9 @@ capability or an approved shared fallback, not an automatic API-key setup.
   routes unless the user explicitly asks for API automation.
 - Keep the shared package under `{{SYNC_ROOT}}/skills/image-generator`; native
   metadata or commands belong only in the corresponding Agent adapter.
+- Exception: on an Apple Silicon Mac where `media-asset-kit`'s `qwenedit`
+  component is installed, the local edit route below is an approved shared
+  route. It needs no API key and never uploads the image.
 
 ## Agent Execution Notes
 
@@ -124,8 +127,10 @@ capability or an approved shared fallback, not an automatic API-key setup.
 - Codex adapter: use the active native image generation/editing tool. Do not
   require the user to select a model name or configure an API key for this
   route.
-- Claude adapter: use Claude's native image-capable tool when exposed; otherwise
-  use the approved shared image CLI/API or browser/manual route.
+- Claude adapter: use Claude's native image-capable tool when exposed. Without
+  one, edits of an existing image run through the local edit route below when
+  this Mac has it; otherwise use the approved shared image CLI/API or
+  browser/manual route.
 - AntiGravity adapter: use AntiGravity's native image tool (`nanobanana 2` model
   configuration when applicable).
 - Fallback: ask before enabling a paid/API route; if no generation route is
@@ -289,6 +294,38 @@ When the user provides or references an image:
   complex semi-transparent edges when possible;
 - if the user needs project assets, copy or move the final file only when a
   concrete destination is requested and available.
+
+### 本機改圖（Apple Silicon Mac）
+
+Apple Silicon Mac（統一記憶體 48GB 以上）裝了 `media-asset-kit` 的 `qwenedit` 元件時，可以在本機用
+Qwen-Image-Edit-2511 照中文指令改圖（2026-11-26 決定接入）。圖與指令都不離開這台電腦。
+
+什麼時候走這條：
+
+- Agent 沒有內建改圖工具（例如 Claude Code），使用者要改一張現有的圖；
+- 圖不能上傳：學生、家人或客戶的照片、含個資或未公開的素材；
+- 使用者點名要本機改。
+
+不走這條：從文字生成新圖（這條只改現有的圖）；Agent 有內建工具、圖也不私密時，照〈Core Rule〉用內建工具。
+這台沒裝或記憶體不夠時，回到內建工具或 Fallback，不替使用者下載模型。
+
+```bash
+K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
+python3 "$K" status                       # qwenedit 是不是已安裝
+python3 "$K" edit --image in.png --prompt "把背景換成教室，人物的臉、衣服和姿勢都不變" --out out.png
+python3 "$K" edit --image a.png --image b.png --prompt "把圖 2 的杯子放到圖 1 的桌上" --out out.png
+```
+
+- 指令寫清楚兩件事：要改什麼、哪些要保持不變。中文可以。
+- 尺寸預設照第一張輸入圖，長邊縮到 1024 以內；要固定尺寸加 `--width`、`--height`。
+- 品質：預設 20 步，最忠於原圖，1024×1024 一張約 11 分鐘（M5 Pro 64GB 實測）；長時間工作用背景執行。
+  `--quality fast` 用 Lightning 4 步，約 3 分鐘，但整張顏色會被拉得過飽和，改動處旁可能有殘影，
+  只用來先試方向，確定後用預設品質重跑一次再交付（2026-11-26 對照後決定）。
+- 驗收：和原圖並排看，只有要改的地方變了，其他地方（臉、文字、構圖、顏色）沒有被一起改掉；實際像素符合要求。
+  **有的圖會被整張重畫**：2026-11-26 實測一張山路照片加紅車，車加上了，但山形、彎道方向都和原圖不同（換尺寸重跑結果一樣）；
+  同一天的海岸照片加熱氣球則只改了該改的地方。所以每張都要並排比，不能只看要改的東西有沒有出現。
+  沒過就換一個 `--seed` 或改寫指令再跑，不裁切、不手動修補後當成功交付。
+- 交付時寫明這張是本機改圖做的、用了哪一種品質模式。
 
 ## Safety And Secrets
 
