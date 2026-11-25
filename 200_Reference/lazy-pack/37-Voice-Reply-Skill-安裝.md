@@ -317,7 +317,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.11"
+  version: "0.4.12"
   last-updated: "2026-11-26"
 ---
 
@@ -407,6 +407,8 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
   "voxcpm2": {"enabled": true},
   "narration_refs": {"female": {"ref_audio": "<consented wav>", "ref_text": "<its exact transcript>"},
                      "male": {"ref_audio": "<consented wav>", "ref_text": "<its exact transcript>"}},
+  "ask_ref": true,
+  "ref_sets": {"<name>": {"note": "<accent, source>", "female": {"ref_audio": "<consented wav>", "ref_text": "<exact transcript>"}}},
   "elevenlabs_male_voice_id": "<picked by listening>",
   "elevenlabs_default_voice_ids": {"female": "<Default voice picked by listening>", "male": "<Default voice picked by listening>"}
 }
@@ -421,16 +423,30 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
   ComfyUI, or a Colab session), e.g. `["<python>", "<runner>", "--text", "{text}",
   "--ref-audio", "{ref_audio}", "--ref-text", "{ref_text}", "--out", "{out}"]`. BreezyVoice without `command` uses
   `media_kit.py tts` (install it there first).
-- Narration speaks with the per-gender `narration_refs`. When a gender has none,
-  Ming narration uses the built-in voice in `ming.voices` for that gender (the
-  default runner, or a custom `command` with `{voice}`); the output line shows
-  `voice=<name>`. The user picks these by listening; never fill them in yourself.
-  With neither, Ming is skipped as `ming-ref-missing`.
-- A narration reference can also be a Ming voice-design take (`media_kit.py ming
-  --instruct`, a voice described in words, e.g. a Taiwanese accent). Design draws a
-  new voice on every run, so save the take the user picked and point `narration_refs`
-  at it; every line then clones that one voice. A designed voice is synthetic, so it
-  needs no person's consent.
+- Reference per job (`"ask_ref": true`; this setup's rule since 2026-11-26): Ming
+  and local Drama 3 have no Taiwanese-accent voice of their own, so on a machine
+  that sets `ask_ref` they never use a standing default (`narration_refs`, the
+  clips in `drama3_voices.json`, `ming.voices`). Each job needs a reference picked
+  for it: `--ref-set <name>` from `ref_sets`, or `--ref-audio <wav> --ref-text
+  <exact transcript>`. Without one the script stops with exit 3 and
+  `stop=ref-ask engine=<ming|drama3> gender=<g> sets=<names>`: ask the user which
+  Taiwanese-accent reference to use (`voice-reply --list-ref-sets`), or ask for a
+  recording and its exact transcript, then rerun. A batch (`narrate_lines.py`,
+  `film_voice_reply.py`) takes the choice through env `VOICE_REPLY_REF_SET` for that
+  one job; never put it in a shell profile. Save a recording the user provides with
+  `voice-reply --save-ref-set <name> --voice-gender <g> --ref-audio <wav> --ref-text
+  <transcript> --ref-note "<accent, source>" --consent`. Engines that already have a
+  Taiwanese-accent voice (Edge, the Apple voices, Breeze Blue) never ask, and the
+  clone route (`--breeze-profile`) uses the profile's own recording.
+- Without `ask_ref`, narration speaks with the per-gender `narration_refs`. When a
+  gender has none, Ming narration uses the built-in voice in `ming.voices` for that
+  gender (the default runner, or a custom `command` with `{voice}`); the output line
+  shows `voice=<name>`. The user picks these by listening; never fill them in
+  yourself. With neither, Ming is skipped as `ming-ref-missing`.
+- A Ming voice-design take (`media_kit.py ming --instruct`, a voice described in
+  words) is never a reference for another engine such as Drama 3 or BreezyVoice. It
+  serves only Ming itself, is made again when needed rather than kept, and is used
+  only when the user picks it for that job.
 - A cloned voice uses the profile's `ref_voice.wav` and `prompt.txt` and never a
   built-in voice. Reference voices must be consented.
 - `"local": true` marks a runner that runs on this machine. Confidential clones
@@ -488,8 +504,10 @@ Default voice priority:
   `mlx` for the Apple Silicon runner), the URL for the two servers
   (`--drama3-url`, `VOICE_REPLY_DRAMA3_LOCAL_URL`, default
   `http://127.0.0.1:8091`; `mlx` keeps none), and one consented reference
-  clip per gender with its exact transcript. The reference is the user, someone
-  who agreed, or a designed voice; the user picks it by listening.
+  clip per gender with its exact transcript. The reference is the user or someone
+  who agreed (never a Ming voice-design take); the user picks it by listening. On a
+  machine with `"ask_ref": true` these clips are not used for `mlx` / `sglang`:
+  each job picks one with `--ref-set` or `--ref-audio` (see GPU Engines).
 - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
 - Edge-TTS male profile: `zh-TW-YunJheNeural`
 - On-device voices (picked by listening; Eloquence voices such as Eddy were
@@ -660,6 +678,9 @@ voice-reply --engine drama3 --voice-gender male --out line.mp3 --file script.txt
 voice-reply --engine drama3 --drama3-backend local --voice-gender female "本機 Drama 3 測試"
 drama3-local check   # on the GPU host or the Mac: can it run Drama 3? exit 3 = stop
 drama3-local voice --server mlx --gender female --audio ref.wav --text-file ref.txt --name <label> --consent
+voice-reply --list-ref-sets   # reference sets to pick from (ask_ref machines ask on every Ming / local Drama 3 job)
+voice-reply --use narration --voice-gender female --ref-set <name> "這次用指定的台灣腔參考音"
+voice-reply --save-ref-set <name> --voice-gender male --ref-audio rec.wav --ref-text "逐字稿" --ref-note "台灣腔，本人錄音" --consent
 drama3-local ping    # server answers / mlx install present, and whether text stays here
 voice-reply --engine edge --voice-gender female "HsiaoChen 女聲測試"
 voice-reply --engine edge --voice-gender male "YunJhe 男聲測試"
@@ -806,6 +827,7 @@ FISH_API_KEY=fish_dry_key_for_routing VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID=dry \
   voice-reply --engine drama3 --voice-gender female --dry-run "[開心] Drama 3 路由測試"
 voice-reply --engine drama3 --drama3-backend local --voice-gender male --dry-run "本機路由測試"  # 沒設聲音時預期 fallback=macos ... cloud=skipped；設成 mlx 時預期 server=mlx host=this-machine
 drama3-local check  # 48GB 以上的 Apple Silicon Mac 預期 ok route=mlx；32GB、Intel Mac 或沒有 NVIDIA 的電腦預期 verdict=stop、exit 3
+voice-reply --use narration --voice-gender female --dry-run "旁白測試"  # ask_ref 的電腦、Ming 打開且沒指定參考音時，預期 stop=ref-ask、exit 3
 voice-reply --engine edge --voice-gender female --dry-run "HsiaoChen 女聲設定測試"
 voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲設定測試"
 voice-reply --engine say --dry-run "離線備援測試"  # 沒有性別：預期 exit 2，要先問男聲或女聲
@@ -924,10 +946,17 @@ speaker, 60 s or shorter) and its exact transcript, registered with
 voice-reply then sends only its ID; for SGLang-Omni voice-reply sends the clip
 with every request; for `mlx` the clip is read from disk for every line.
 
-Use only a clip of the user, of someone who agreed to this use, or of a
-designed voice (for example from `voxcpm2-voice-cloner`). The Drama 3 license
-forbids imitating an identifiable person without consent. Do not reuse Fish
-Audio's own catalog voices as clone references.
+Use only a clip of the user or of someone who agreed to this use; a Ming
+voice-design take is never a reference for Drama 3. The Drama 3 license forbids
+imitating an identifiable person without consent. Do not reuse Fish Audio's own
+catalog voices as clone references.
+
+Drama 3 has no Taiwanese-accent voice of its own. On a machine whose
+`engines.json` sets `"ask_ref": true`, `mlx` and `sglang` ignore the clips saved
+here and stop with `stop=ref-ask` (exit 3) until the job names a reference:
+`--ref-set <name>` from `engines.json` `ref_sets`, or `--ref-audio <wav>
+--ref-text <transcript>`. Ask the user which one to use for every job (see the
+SKILL.md GPU Engines section).
 
 ## Privacy
 
@@ -2417,6 +2446,28 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument("--list-macos-voices", action="store_true", help="List macOS say voices and exit.")
+    parser.add_argument(
+        "--ref-set",
+        default=os.environ.get("VOICE_REPLY_REF_SET") or None,
+        help=(
+            "Reference voice for this job, by name from engines.json ref_sets (the clip of the "
+            "--voice-gender). Used by Ming, BreezyVoice and local Drama 3 (mlx / sglang). Env "
+            "VOICE_REPLY_REF_SET passes one choice to a whole batch; set it per job, never in a profile."
+        ),
+    )
+    parser.add_argument("--ref-audio", help="Reference clip for this job, instead of --ref-set (needs --ref-text).")
+    parser.add_argument("--ref-text", help="Exact transcript of --ref-audio.")
+    parser.add_argument("--list-ref-sets", action="store_true", help="List engines.json ref_sets and exit.")
+    parser.add_argument(
+        "--save-ref-set",
+        metavar="NAME",
+        help=(
+            "Save --ref-audio / --ref-text as the --voice-gender clip of ref set NAME in engines.json, "
+            "then exit. Needs --consent: the speaker is the user or agreed to this use."
+        ),
+    )
+    parser.add_argument("--ref-note", help="With --save-ref-set: a short note shown by --list-ref-sets (accent, source, license).")
+    parser.add_argument("--consent", action="store_true", help="With --save-ref-set: confirm the right to use this voice.")
     return parser.parse_args()
 
 
@@ -2575,7 +2626,107 @@ def load_engines_config() -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def engine_enabled(name: str) -> bool:
+    entry = load_engines_config().get(name) or {}
+    return isinstance(entry, dict) and entry.get("enabled") is True
+
+
+def drama3_local_server() -> str:
+    local = load_drama3_config().get("local") or {}
+    return os.environ.get("VOICE_REPLY_DRAMA3_LOCAL_SERVER", "").strip() or local.get("server") or "fish-speech"
+
+
+def ref_sets() -> dict:
+    sets = load_engines_config().get("ref_sets") or {}
+    return {k: v for k, v in sets.items() if isinstance(v, dict)} if isinstance(sets, dict) else {}
+
+
+def chosen_ref(args: argparse.Namespace) -> tuple[str, str, str] | None:
+    """(ref_audio, ref_text, label) of the reference picked for this job, or None.
+
+    Checked by check_ref_choice() before any engine runs, so the values here are valid."""
+    if getattr(args, "ref_audio", None):
+        return args.ref_audio, args.ref_text or "", Path(args.ref_audio).name
+    name = getattr(args, "ref_set", None)
+    if name:
+        entry = ref_sets()[name][args.voice_gender]
+        return entry["ref_audio"], entry["ref_text"], name
+    return None
+
+
+def check_ref_choice(args: argparse.Namespace) -> str | None:
+    """Usage error for a bad --ref-set / --ref-audio, else None."""
+    if args.ref_audio or args.ref_text:
+        if not (args.ref_audio and args.ref_text):
+            return "--ref-audio and --ref-text go together (the transcript must match the clip exactly)."
+        if not Path(args.ref_audio).expanduser().is_file():
+            return f"--ref-audio not found: {args.ref_audio}"
+        args.ref_audio = str(Path(args.ref_audio).expanduser().resolve())
+        args.ref_set = None
+        return None
+    if not args.ref_set:
+        return None
+    entry = ref_sets().get(args.ref_set)
+    if entry is None:
+        return f"--ref-set {args.ref_set}: no such set in {engines_config_path()} (have: {', '.join(ref_sets()) or 'none'})."
+    clip = entry.get(args.voice_gender or "")
+    if not (isinstance(clip, dict) and clip.get("ref_text") and Path(str(clip.get("ref_audio", ""))).expanduser().is_file()):
+        return f"--ref-set {args.ref_set} has no usable {args.voice_gender} clip (needs ref_audio on disk and ref_text)."
+    return None
+
+
+def ref_ask(args: argparse.Namespace, engine: str) -> str | None:
+    """Stop message when this machine wants the user to pick a reference for every job (engines.json
+    ask_ref: true; decided 2026-11-26 for engines without a Taiwanese-accent voice) and none was picked."""
+    if chosen_ref(args) or load_engines_config().get("ask_ref") is not True:
+        return None
+    sets = [n for n, s in ref_sets().items() if isinstance(s.get(args.voice_gender or ""), dict)]
+    return (f"stop=ref-ask engine={engine} gender={args.voice_gender} sets={','.join(sets) or 'none'} -> "
+            f"{engine} has no Taiwanese-accent voice: ask the user which Taiwanese-accent reference to use for "
+            "this job (voice-reply --list-ref-sets), or ask for a recording and its exact transcript; then rerun "
+            "with --ref-set <name> (or env VOICE_REPLY_REF_SET for a batch) or --ref-audio <wav> --ref-text <text>")
+
+
+def list_ref_sets(args: argparse.Namespace) -> int:
+    sets = ref_sets()
+    print(f"ref_sets in {engines_config_path()} (ask_ref={load_engines_config().get('ask_ref') is True}):")
+    for name, entry in sets.items():
+        genders = [g for g in ("female", "male") if isinstance(entry.get(g), dict)]
+        print(f"  {name}: {'/'.join(genders) or 'no clips'}" + (f"  {entry.get('note')}" if entry.get("note") else ""))
+    if not sets:
+        print("  (none) save one with --save-ref-set <name> --voice-gender ... --ref-audio ... --ref-text ... --consent")
+    return 0
+
+
+def save_ref_set(args: argparse.Namespace) -> int:
+    if not args.consent:
+        print("Refusing: pass --consent to confirm the speaker is you or agreed to this use.", file=sys.stderr)
+        return 2
+    if not (args.voice_gender and args.ref_audio and args.ref_text):
+        print("--save-ref-set needs --voice-gender, --ref-audio and --ref-text.", file=sys.stderr)
+        return 2
+    problem = check_ref_choice(args)
+    if problem:
+        print(problem, file=sys.stderr)
+        return 2
+    path = engines_config_path()
+    config = load_engines_config()
+    entry = config.setdefault("ref_sets", {}).setdefault(args.save_ref_set, {})
+    entry[args.voice_gender] = {"ref_audio": args.ref_audio, "ref_text": args.ref_text, "consent": True}
+    if args.ref_note:
+        entry["note"] = args.ref_note
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"saved ref set {args.save_ref_set} {args.voice_gender} -> {path}")
+    return 0
+
+
 def narration_refs(args: argparse.Namespace) -> tuple[str | None, str | None]:
+    picked = chosen_ref(args)
+    if picked:
+        return picked[0], picked[1]
+    if load_engines_config().get("ask_ref") is True:
+        return None, None  # a machine that asks never falls back to a standing default
     entry = (load_engines_config().get("narration_refs") or {}).get(args.voice_gender or "") or {}
     if not isinstance(entry, dict):
         return None, None
@@ -3266,6 +3417,11 @@ def drama3_local_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         return False, f"drama3-local-unknown-server:{server}"
     url = (args.drama3_url or local.get("url") or DRAMA3_LOCAL_DEFAULT_URL).rstrip("/")
     entry = local.get(args.voice_gender) or {}
+    picked = chosen_ref(args)
+    if picked and server != "fish-speech":  # fish-speech speaks the voice saved on the server by ID
+        entry = {**entry, "ref_audio": picked[0], "ref_text": picked[1], "name": f"ref={picked[2]}"}
+    elif load_engines_config().get("ask_ref") is True and server != "fish-speech":
+        entry = {}  # a machine that asks never falls back to a standing clip
     ref_ok = entry.get("reference_id") if server == "fish-speech" else entry.get("ref_audio")
     if not ref_ok:
         return False, (
@@ -3601,6 +3757,10 @@ async def run() -> int:
         return list_edge_voices()
     if args.list_breeze_voices:
         return list_breeze_voices(args)
+    if args.list_ref_sets:
+        return list_ref_sets(args)
+    if args.save_ref_set:
+        return save_ref_set(args)
 
     profile_error = load_breeze_profile(args)
     if profile_error:
@@ -3633,6 +3793,15 @@ async def run() -> int:
     if args.voice_gender and not args.voice:
         args.voice = EDGE_VOICE_BY_GENDER[args.voice_gender]
 
+    if args.breeze_profile and (args.ref_set or args.ref_audio):
+        # The clone route speaks with the profile's own recording; a batch-wide ref choice does not apply.
+        print("ref-ignored: --breeze-profile clones the profile's own recording", file=sys.stderr)
+        args.ref_set = args.ref_audio = args.ref_text = None
+    problem = check_ref_choice(args)
+    if problem:
+        print(problem, file=sys.stderr)
+        return 2
+
     text = read_text(args)
     if not text:
         print("No text provided. Use positional text, --file, or stdin.", file=sys.stderr)
@@ -3654,7 +3823,13 @@ async def run() -> int:
     if not args.breeze_profile and (
         args.engine in GPU_ENGINES or (args.use == "narration" and args.engine in narration_start)
     ):
-        for name in NARRATION_ORDER[narration_start[args.engine]:]:
+        order = NARRATION_ORDER[narration_start[args.engine]:]
+        first_gpu = next((n for n in order if n in GPU_ENGINES and engine_enabled(n)), None)
+        stop = ref_ask(args, first_gpu) if first_gpu else None
+        if stop:
+            print(stop, file=sys.stderr)
+            return ELEVENLABS_ASK_EXIT
+        for name in order:
             if name == "elevenlabs":
                 state, msg = elevenlabs_step(text, args)
                 ok = state == "ok"
@@ -3664,7 +3839,8 @@ async def run() -> int:
             else:
                 ok, msg = narration_engine(name, text, args)
             if ok:
-                print(msg)
+                picked = chosen_ref(args)
+                print(msg + (f" ref={picked[2]}" if picked and name in GPU_ENGINES else ""))
                 return 0
             if args.no_fallback and not (args.engine == "auto" and switched_off(name, msg)):
                 return stop_without_fallback(msg)
@@ -3731,6 +3907,11 @@ async def run() -> int:
     # its direction markup so the next engine does not read it aloud.
     if args.engine == "drama3":
         local = args.drama3_backend == "local"
+        if local and drama3_local_server() in ("mlx", "sglang"):
+            stop = ref_ask(args, "drama3")
+            if stop:
+                print(stop, file=sys.stderr)
+                return ELEVENLABS_ASK_EXIT
         ok, msg = (drama3_local_file if local else drama3_file)(text, args)
         if ok:
             print(msg)
@@ -4471,6 +4652,11 @@ class Drama3MlxTests(unittest.TestCase):
         ref.write_bytes(b"RIFF0000WAVE")
         self.config = {"local": {"server": "mlx", "female": {
             "name": "設計女聲", "ref_audio": str(ref), "ref_text": "參考句", "consent": True}}}
+        engines = self.dir / "engines.json"
+        engines.write_text("{}", encoding="utf-8")  # never read this machine's own engines.json
+        patcher = mock.patch.object(vr, "engines_config_path", return_value=engines)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def run_local(self, *extra: str, runner=None):
         with contextlib.ExitStack() as stack:
@@ -4524,6 +4710,127 @@ class Drama3MlxTests(unittest.TestCase):
             code, _, err = self.run_local("--dry-run", "--no-fallback")
         self.assertEqual(code, 1)
         self.assertIn("drama3-local-ref-audio-missing", err)
+
+
+class RefAskTests(unittest.TestCase):
+    """2026-11-26: engines without a Taiwanese-accent voice (Ming, local Drama 3) ask for a reference
+    on every job when engines.json says ask_ref: true, and never fall back to a standing clip."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.clip = self.dir / "tw_female.wav"
+        self.clip.write_bytes(b"RIFF")
+        self.old = self.dir / "old.wav"
+        self.old.write_bytes(b"RIFF")
+        self.engines = self.dir / "engines.json"
+        self.write({})
+        patcher = mock.patch.object(vr, "engines_config_path", return_value=self.engines)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write(self, extra: dict) -> None:
+        self.engines.write_text(json_dump({
+            "ask_ref": True, "ming": {"enabled": True, "local": True}, "breezyvoice": {"enabled": False},
+            "narration_refs": {"female": {"ref_audio": str(self.old), "ref_text": "舊的"}},
+            "ref_sets": {"tw-a": {"note": "使用者提供", "female": {"ref_audio": str(self.clip), "ref_text": "台灣腔"}}},
+            **extra}), encoding="utf-8")
+
+    def runner(self, calls: list):
+        def run(argv, **_kw):
+            calls.append(list(argv))
+            Path(argv[argv.index("--out") + 1]).write_bytes(b"RIFFming")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        return run
+
+    def test_narration_without_a_pick_asks_and_runs_nothing(self) -> None:
+        with mock.patch.object(vr.subprocess, "run", must_not_run("subprocess.run")), \
+                mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")):
+            code, _, err = run_cli("--use", "narration", "--voice-gender", "female", "--dry-run", "測試")
+        self.assertEqual(code, 3)
+        self.assertIn("stop=ref-ask engine=ming gender=female sets=tw-a", err)
+
+    def test_picked_set_reaches_ming_not_the_old_default(self) -> None:
+        calls: list = []
+        with mock.patch.object(vr.subprocess, "run", self.runner(calls)):
+            code, out, _ = run_cli("--use", "narration", "--voice-gender", "female", "--ref-set", "tw-a",
+                                   "--out", str(self.dir / "l.wav"), "測試")
+        self.assertEqual(code, 0)
+        self.assertEqual(calls[0][calls[0].index("--ref-audio") + 1], str(self.clip))
+        self.assertIn("ref=tw-a", out)
+
+    def test_direct_clip_needs_its_transcript(self) -> None:
+        code, _, err = run_cli("--use", "narration", "--voice-gender", "female", "--ref-audio", str(self.clip),
+                               "--dry-run", "測試")
+        self.assertEqual(code, 2)
+        self.assertIn("--ref-text", err)
+        calls: list = []
+        with mock.patch.object(vr.subprocess, "run", self.runner(calls)):
+            code, out, _ = run_cli("--use", "narration", "--voice-gender", "female", "--ref-audio", str(self.clip),
+                                   "--ref-text", "台灣腔", "--out", str(self.dir / "l.wav"), "測試")
+        self.assertEqual(code, 0)
+        self.assertIn("ref=tw_female.wav", out)
+
+    def test_unknown_set_or_missing_gender_is_a_usage_error(self) -> None:
+        code, _, err = run_cli("--use", "narration", "--voice-gender", "female", "--ref-set", "nope", "--dry-run", "x")
+        self.assertEqual(code, 2)
+        self.assertIn("have: tw-a", err)
+        code, _, err = run_cli("--use", "narration", "--voice-gender", "male", "--ref-set", "tw-a", "--dry-run", "x")
+        self.assertEqual(code, 2)
+        self.assertIn("no usable male clip", err)
+
+    def test_engines_with_a_taiwanese_voice_do_not_ask(self) -> None:
+        self.write({"ming": {"enabled": False}})
+        with mock.patch.object(vr, "breeze_file", return_value=(True, "mode=breeze-file")):
+            code, out, _ = run_cli("--use", "narration", "--voice-gender", "female", "測試")
+        self.assertEqual(code, 0)
+        self.assertIn("mode=breeze-file", out)
+        with mock.patch.object(vr, "edge_file", mock.AsyncMock(return_value=(True, "mode=edge-file"))):
+            code, out, _ = run_cli("--voice-gender", "female", "--out", str(self.dir / "r.mp3"), "回覆")
+        self.assertEqual(code, 0)
+
+    def test_local_drama3_asks_then_uses_the_pick(self) -> None:
+        d3cfg = {"local": {"server": "mlx", "female": {"ref_audio": str(self.old), "ref_text": "舊的"}}}
+        with mock.patch.object(vr, "load_drama3_config", return_value=d3cfg), \
+                mock.patch.object(vr.subprocess, "run", must_not_run("subprocess.run")):
+            code, _, err = run_cli("--engine", "drama3", "--drama3-backend", "local", "--voice-gender", "female",
+                                   "--dry-run", "[開心] 測試")
+        self.assertEqual(code, 3)
+        self.assertIn("stop=ref-ask engine=drama3", err)
+        calls: list = []
+        with mock.patch.object(vr, "load_drama3_config", return_value=d3cfg), \
+                mock.patch.object(vr.subprocess, "run", self.runner(calls)):
+            code, out, _ = run_cli("--engine", "drama3", "--drama3-backend", "local", "--voice-gender", "female",
+                                   "--ref-set", "tw-a", "--out", str(self.dir / "d.wav"), "[開心] 測試")
+        self.assertEqual(code, 0)
+        self.assertEqual(calls[0][calls[0].index("--ref-audio") + 1], str(self.clip))
+        self.assertIn("voice=ref=tw-a", out)
+
+    def test_batch_pick_comes_from_the_environment(self) -> None:
+        with mock.patch.object(sys, "argv", ["voice_reply.py", "--voice-gender", "female", "x"]), \
+                mock.patch.dict(os.environ, {"VOICE_REPLY_REF_SET": "tw-a"}):
+            self.assertEqual(vr.parse_args().ref_set, "tw-a")
+
+    def test_save_and_list_ref_sets(self) -> None:
+        code, _, err = run_cli("--save-ref-set", "tw-b", "--voice-gender", "male", "--ref-audio", str(self.clip),
+                               "--ref-text", "男聲逐字稿")
+        self.assertEqual(code, 2)
+        self.assertIn("--consent", err)
+        code, out, _ = run_cli("--save-ref-set", "tw-b", "--voice-gender", "male", "--ref-audio", str(self.clip),
+                               "--ref-text", "男聲逐字稿", "--ref-note", "測試", "--consent")
+        self.assertEqual(code, 0)
+        code, out, _ = run_cli("--list-ref-sets")
+        self.assertIn("tw-a: female", out)
+        self.assertIn("tw-b: male  測試", out)
+
+    def test_without_ask_ref_the_old_default_still_works(self) -> None:
+        self.write({"ask_ref": False})
+        calls: list = []
+        with mock.patch.object(vr.subprocess, "run", self.runner(calls)):
+            code, _, _ = run_cli("--use", "narration", "--voice-gender", "female", "--out", str(self.dir / "l.wav"), "x")
+        self.assertEqual(code, 0)
+        self.assertEqual(calls[0][calls[0].index("--ref-audio") + 1], str(self.old))
 
 
 class Drama3LocalCheckTests(unittest.TestCase):

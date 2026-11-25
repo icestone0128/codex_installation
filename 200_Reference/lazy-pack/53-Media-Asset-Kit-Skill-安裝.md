@@ -513,7 +513,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs ACE-Step locally through `media_kit.py song` (`install acestep` only lists the 30-38 GB download until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route. |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory sings locally through `media_kit.py song`, MiniMax Music 3 first (commercial use allowed if the work credits "MiniMax-Music3" on screen or in the credits; `install music3` only lists the ~14 GB download until `--yes`) and ACE-Step as the fallback or with `--engine acestep` (`install acestep` lists 30-38 GB), so on a Mac non-commercial work also starts at Music 3 since YuE2 cannot run; assess the commercial-use answer, the model licence and attribution, the download size, and that a person listened (including the song's ending) before choosing. Pure instrumental scores are not this route. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -788,13 +788,13 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機改圖、Blender"
-  version: "0.10.0"
+  version: "0.11.0"
   last-updated: "2026-11-26"
 ---
 
 # 影音素材工具箱
 
-九個做影片、做聲音、改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
+十個做影片、做聲音、改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
 
 | 元件 | 做什麼 | 本機／雲端 |
 | :-- | :-- | :-- |
@@ -804,11 +804,12 @@ metadata:
 | BreezyVoice | 用一段參考聲音念新的台詞，台灣國語腔，可用注音修正讀音 | 本機，約 4GB，CPU 也能跑但很慢 |
 | Ming 3.0 | 用內建聲音或一段參考聲音念台詞（中國口音），很快 | 本機，約 2GB，**只限 Apple Silicon Mac** |
 | Fish Audio Drama 3 | 用一段參考聲音念台詞，可以加 `[語氣溫柔]` 這類表演指示；繁體直接念 | 本機，約 24GB，**只限 Apple Silicon Mac、統一記憶體 48GB 以上** |
-| ACE-Step 1.5 | 照歌詞唱出整首歌（XL turbo），MIT 可商用 | 本機，約 30–38GB，**只限 Apple Silicon Mac、統一記憶體 32GB 以上** |
+| MiniMax Music 3 | 照歌詞唱出整首歌，Mac 唱詞歌的首選；可商用，營利作品要標示「MiniMax-Music3」 | 本機，約 14GB，**只限 Apple Silicon Mac、統一記憶體 32GB 以上** |
+| ACE-Step 1.5 | 照歌詞唱出整首歌（XL turbo），MIT 可商用；Mac 上是 Music 3 的備援 | 本機，約 30–38GB，**只限 Apple Silicon Mac、統一記憶體 32GB 以上** |
 | 本機改圖 | 照中文指令修改一張圖（Qwen-Image-Edit-2511），圖不離開這台電腦；給 `image-generator` 用 | 本機，約 30GB，**只限 Apple Silicon Mac、統一記憶體 48GB 以上** |
 | Blender | 3D 預演、場景與 3D 素材 | 本機，約 1GB |
 
-另附 **AI 唱詞歌**的選路說明（有 Suno：Kie.ai API → 沒有 key 且是付費方案時 Agent 代操作 Suno 網頁；沒有 Suno 或只有免費方案：不營利用 YuE2、要營利用 ACE-Step 1.5 XL）。Kie.ai 用 `scripts/kie_suno.py`；有 NVIDIA 的電腦，開源模型跑在 `local-ai-short-film` 的上游副本裡；Apple Silicon Mac 的 ACE-Step 是本工具箱的 `acestep` 元件（`media_kit.py song`）。見 [references/song-vocals.md](references/song-vocals.md)。
+另附 **AI 唱詞歌**的選路說明（有 Suno：Kie.ai API → 沒有 key 且是付費方案時 Agent 代操作 Suno 網頁；沒有 Suno 或只有免費方案：不營利用 YuE2、要營利用 ACE-Step 1.5 XL）。Kie.ai 用 `scripts/kie_suno.py`；有 NVIDIA 的電腦，開源模型跑在 `local-ai-short-film` 的上游副本裡；Apple Silicon Mac 先用本工具箱的 `music3` 元件（MiniMax Music 3），`acestep` 元件當備援，都用 `media_kit.py song`。見 [references/song-vocals.md](references/song-vocals.md)。
 
 ## 什麼時候用
 
@@ -852,6 +853,7 @@ python3 "$K" install sfx separator blender   # 小的先裝
 python3 "$K" install breezyvoice             # 最大，裝完會自己試念一句
 python3 "$K" install ming                    # 只限 Apple Silicon Mac，約 2GB，裝完試念一句
 python3 "$K" install drama3                  # 只限 Apple Silicon Mac、48GB 以上；先只列下載量（約 24GB），同意後加 --yes，裝完試念一句
+python3 "$K" install music3                  # 只限 Apple Silicon Mac；先只列下載量（約 14GB），同意後加 --yes，裝完試做 10 秒純音樂
 python3 "$K" install acestep                 # 只限 Apple Silicon Mac；只列下載量（約 30–38GB），使用者同意後加 --yes，裝完試唱
 python3 "$K" install qwenedit                # 本機改圖，只限 Apple Silicon Mac；同樣先只列下載量（約 30GB），同意後加 --yes
 python3 "$K" status
@@ -871,7 +873,7 @@ python3 "$K" tts --text "連假要去哪裡？" --ref-audio ref.wav --ref-text "
 python3 "$K" ming --text "今天的課程有3個重點。" --voice 灵楷 --out line.wav   # 或 --ref-audio 加 --ref-text，或 --instruct 用文字描述聲音；給 voice-reply runner 與試聽用，一般台詞走 voice-reply
 python3 "$K" drama3 --text "[語氣溫柔] 各位同學早安。" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 給 voice-reply runner 與試聽用；點名 Drama 3 時走 voice-reply
 python3 "$K" edit --image in.png --prompt "把背景換成教室，人物不變" --out out.png   # 本機改圖；照 image-generator〈本機改圖〉用
-python3 "$K" song --lyrics 歌詞.txt --style 標籤.txt --secs 90 --bpm 100 --key "C Major" --out song   # Mac 的 ACE-Step 唱詞歌，預設 4 版；先照 song-vocals.md 選路
+python3 "$K" song --lyrics 歌詞.txt --style 標籤.txt --secs 90 --bpm 100 --key "C Major" --out song   # Mac 唱詞歌，預設 4 版：Music 3 優先，ACE-Step 備援（--engine acestep 指定）；先照 song-vocals.md 選路
 
 H="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py"
 python3 "$H" estimate --duration 6 --count 40            # 估整支片
@@ -890,13 +892,13 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - **工具評估**：MiniMax 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。
 - 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。首幀模式的鏡頭有台詞時先告知並詢問：那段聲音由 H3 生成，不受男聲／女聲路線控制。拿不定時先各做一鏡給使用者看。
 - BreezyVoice 用在兩種情況：`voice-reply` 旁白與克隆路線在 `engines.json` 打開它的電腦上自動呼叫（使用者點名 BreezyVoice 時，在那台電腦用 `voice-reply --use narration --engine breezyvoice` 從它起跑）；`local-ai-short-film` 照上游時，H3 念錯、Ming 用不了或仍念錯的那幾句（通常由上游 runtime 或 Colab 自己跑）。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
-- Ming 3.0 只在 Apple Silicon Mac 由本工具箱執行；`voice-reply` 在 `engines.json` 打開 `ming` 又沒填 `command` 時自動呼叫 `media_kit.py ming`。繁體字會念錯，`ming_tts.py` 送進模型前自動逐字轉簡體並把數字轉國字，字幕與原稿不動（細節見 [references/components.md](references/components.md)〈Ming 3.0〉）。內建聲音是中國口音，旁白要用哪一個由使用者試聽後挑選，寫進 `engines.json` 的 `ming.voices`；不替使用者決定。要台灣腔時用 `--instruct` 描述聲音（聲音設計）做試聽：同一段描述每次都會是不同的聲音，所以使用者挑中的那一段要存下來當 `narration_refs` 參考音，之後每句都照它克隆，不要每句重新設計。
-- Fish Audio Drama 3 只在 Apple Silicon Mac（統一記憶體 48GB 以上）由本工具箱執行；`voice-reply` 的本機 Drama 3 在 `drama3_voices.json` 設成 `mlx` 時呼叫 `media_kit.py drama3`，點名才用，不進預設路線。參考聲音只用本人、已同意者或設計出來的聲音，由使用者試聽挑選後用 `drama3-local voice --server mlx` 登記。繁體直接念、不轉簡體；裝好後離線執行；ACE-Step 伺服器開著時會停下來。授權是 Fish Audio Community License（年營收 50 萬美元以下可商用、要保留浮水印）。細節見 [references/components.md](references/components.md)〈Fish Audio Drama 3〉。
+- Ming 3.0 只在 Apple Silicon Mac 由本工具箱執行；`voice-reply` 在 `engines.json` 打開 `ming` 又沒填 `command` 時自動呼叫 `media_kit.py ming`。繁體字會念錯，`ming_tts.py` 送進模型前自動逐字轉簡體並把數字轉國字，字幕與原稿不動（細節見 [references/components.md](references/components.md)〈Ming 3.0〉）。內建聲音是中國口音，旁白要用哪一個由使用者試聽後挑選，寫進 `engines.json` 的 `ming.voices`；不替使用者決定。Ming 沒有台灣腔的內建聲音，所以 `voice-reply` 在 `engines.json` 設 `ask_ref: true` 的電腦上，每次用 Ming 生成前都會停下來（`stop=ref-ask`），先問使用者這次用哪一段台灣腔參考音（2026-11-26 決定）。`--instruct` 描述出來的聲音（聲音設計）只給 Ming 自己用：不當作其他模型（Drama 3、BreezyVoice）的參考音，也不存下來當預設，有需要時再重新生成，並且要使用者當次選它才用。
+- Fish Audio Drama 3 只在 Apple Silicon Mac（統一記憶體 48GB 以上）由本工具箱執行；`voice-reply` 的本機 Drama 3 在 `drama3_voices.json` 設成 `mlx` 時呼叫 `media_kit.py drama3`，點名才用，不進預設路線。Drama 3 沒有台灣腔的內建聲音：`ask_ref: true` 的電腦每次生成前先問使用者用哪一段台灣腔參考音（`voice-reply --ref-set` 或 `--ref-audio`），不用固定的預設；參考聲音只用本人或已同意者的錄音，Ming 設計出來的聲音不能拿來當 Drama 3 的參考音（2026-11-26 決定）。繁體直接念、不轉簡體；裝好後離線執行；ACE-Step 伺服器開著時會停下來。授權是 Fish Audio Community License（年營收 50 萬美元以下可商用、要保留浮水印）。細節見 [references/components.md](references/components.md)〈Fish Audio Drama 3〉。
 - 音效當提示音、和台詞放在一起時（原專案團隊公開教學影片的做法，當起點用）：短促的提示音比台詞早約 0.35 秒響起；尾音拖長的（例如「叮」）響起後至少等約 0.8 秒再開口。兩者疊在一起會蓋掉台詞的第一個音，片中 Boarding 就被聽成 Warding。調完要聽混好的版本。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
 - 去人聲一律這樣做（2026-11-13 作者指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
-- 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）；不營利但這台跑不了 YuE2（例如 Mac 上一般單首歌）而 ACE-Step 能跑時，改用 ACE-Step 並在回報寫明原因。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。Apple Silicon Mac 用 `media_kit.py song` 跑 ACE-Step：伺服器自己開、做完自己關，固定用本機已有的 LM，不會再偷偷下載模型。細節見 [references/song-vocals.md](references/song-vocals.md)。
+- 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）；不營利但這台跑不了 YuE2（例如 Mac 上一般單首歌）而 ACE-Step 能跑時，改用 ACE-Step 並在回報寫明原因。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。Apple Silicon Mac 用 `media_kit.py song`：先用 Music 3（2026-11-26 決定；營利作品要標示「MiniMax-Music3」，結尾常多唱一小段要聽過再剪），Music 3 沒做出任何一版、或使用者聽過不滿意時改 ACE-Step（`--engine acestep`；伺服器自己開關、固定用本機已有的 LM）。細節見 [references/song-vocals.md](references/song-vocals.md)。
 - 本機改圖只改現有的圖，不從文字生成新圖；什麼時候走這條、怎麼驗收照 `image-generator`〈本機改圖〉。`edit` 裝好後完全離線、不在 PNG 寫入提示詞；ACE-Step 伺服器開著時會停下來（記憶體不夠兩個一起跑）。細節見 [references/components.md](references/components.md)〈本機改圖〉。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
 
@@ -907,7 +909,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 與 Kie.ai 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
-- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`drama3`、`acestep`、`qwenedit` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
+- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`drama3`、`music3`、`acestep`、`qwenedit` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
 
 ## 停止條件
 
@@ -915,19 +917,19 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - MiniMax 估價還沒給使用者確認、超過預算、`key-check` 失敗，或內容是機密。
 - 本工具箱的 BreezyVoice 參考聲音沒有使用權，或要直接拿使用者本人的聲音跑 `tts`（經 `voice-reply --breeze-profile` 克隆路線呼叫時由 voice-reply 檢查同意；另一個例外：`local-ai-short-film` 有工具照上游時，BreezyVoice 備案在上游 runtime 或 Colab 裡跑，本人同意的錄音可以當角色參考音；那不經本工具箱）。
 - 要把非 CC0 的檔案放進音效庫。
-- 唱詞歌：還沒問有沒有 Suno 與營利與否、Kie.ai 點數還沒給使用者確認、代操作 Suno 碰到登入或驗證碼、要營利卻只有 YuE2、這台跑不了選定的模型、`install acestep` 列出的下載量還沒給使用者確認，或沒人聽過候選。
+- 唱詞歌：還沒問有沒有 Suno 與營利與否、Kie.ai 點數還沒給使用者確認、代操作 Suno 碰到登入或驗證碼、要營利卻只有 YuE2、這台跑不了選定的模型、`install music3`／`install acestep` 列出的下載量還沒給使用者確認，或沒人聽過候選。
 - 本機 Drama 3：`install drama3` 列出的下載量還沒給使用者確認、這台記憶體不到 48GB，或參考聲音沒有使用權。
 - 本機改圖：`install qwenedit` 列出的下載量還沒給使用者確認，或這台記憶體不到 48GB。
 
 ## 驗收
 
-- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、Drama 3 的 `drama3/smoke/smoke.wav`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音；本機改圖的 `mflux/smoke/smoke_edit.png` 畫面正中有紅色圓形。
+- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、Drama 3 的 `drama3/smoke/smoke.wav`、Music 3 的 `music3/smoke/smoke_s1.wav`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音；本機改圖的 `mflux/smoke/smoke_edit.png` 畫面正中有紅色圓形。
 - 音效：`sfx` 找得到檔案，路徑存在。
 - 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
 - 去人聲底軌：`vocal_bed.py` 報告的伴奏加人聲對原聲相關係數 ≥ 0.99、補回後說話時段比停頓的差距接近 0 dB、保留窗以外 VAD 偵測不到語音，並且有人試聽過。
 - MiniMax：`meta.json` 有 `task_id`、預估與實際用量；`clip.mp4` 用 ffprobe 確認長度與解析度。
-- 配音：有人聽過候選並選定；回報用的是哪個參考聲音。
-- 唱詞歌：回報寫明走哪條路與授權；YuE2 的歌標明不能商用；有人聽過並選定。
+- 配音：有人聽過候選並選定；回報用的是哪個參考聲音（Ming、Drama 3 要是使用者這次選的台灣腔參考音）。
+- 唱詞歌：回報寫明走哪條路與授權；YuE2 的歌標明不能商用；Music 3 的歌若營利，標明要在畫面或片尾標示「MiniMax-Music3」；有人聽過並選定。
 
 ## 授權
 
@@ -957,8 +959,9 @@ media-asset-kit/
   separator/venv, models/   audio-separator 與 BS-RoFormer 模型
   breezyvoice/code, venv, model, textstub/, smoke/
   ming/venv, model, smoke/  Ming 3.0（只限 Apple Silicon Mac）
-  mlx-audio/venv            mlx-audio 共用環境（Drama 3 用；不動 Ming 的 venv）
+  mlx-audio/venv            mlx-audio 共用環境（Drama 3、Music 3 用；不動 Ming 的 venv）
   drama3/model, smoke/      Fish Audio Drama 3 4-bit（只限 Apple Silicon Mac、48GB 以上）
+  music3/model, smoke/      MiniMax Music 3 mxfp8（只限 Apple Silicon Mac、32GB 以上）
   ace-step/code（.venv、checkpoints/）, smoke/, server.log, server.pid   ACE-Step 1.5（只限 Apple Silicon Mac）
   mflux/venv, models/（q4 模型、lightning/）, smoke/   本機改圖 Qwen-Image-Edit-2511（只限 Apple Silicon Mac）
 ```
@@ -1012,18 +1015,28 @@ media-asset-kit/
 - 實測（2026-11-25，Mac mini M5 Pro 64GB）：念 6–8 秒的中文約 2 秒（含載入），峰值記憶體約 1.9GB；本機 Whisper 聽寫一字不差。
 - **繁體字會念錯**：「軟體」「測試」念成別的字，同一句改成簡體就全對。`ming_tts.py` 在送進模型前把台詞和參考音逐字稿逐字轉成簡體（OpenCC `tw2s`，只換字形、不換用語），阿拉伯整數照 BreezyVoice 的表轉成國字；字幕與原稿不動。BreezyVoice 用的注音標記（`[:ㄐㄧㄚ4]`）在這裡會被拿掉。
 - 三種念法：內建聲音（`--voice 灵楷`，官方清單裡的中文聲音名稱是簡體字，要照抄）、參考聲音（`--ref-audio` 加一字不差的 `--ref-text`），或聲音設計（`--instruct` 用文字描述聲音）。內建聲音約 70 個都是中國口音（方言只有粵語、川渝話），給旁白用之前要讓使用者試聽挑選；參考聲音與 BreezyVoice 相同，要有使用權，真人要本人同意。
-- 聲音設計可以描述出台灣腔（2026-11-25 作者試聽確認），但**每次跑出來的聲音都不同**（同一段描述重跑，音檔就不一樣）。所以只拿來做試聽：挑中的那一段存下來當參考音，之後每句旁白都照它克隆，整支片才會是同一個聲音。照參考音克隆出來的新句子，台灣腔也保留下來（同日試聽確認）。合成出來的設計聲音不是任何人的聲音，當參考音不需要本人同意。
+- 聲音設計可以描述出台灣腔（2026-11-25 作者試聽確認），但**每次跑出來的聲音都不同**（同一段描述重跑，音檔就不一樣）；照設計聲音克隆出來的新句子，台灣腔也保留下來（同日試聽確認）。2026-11-26 作者決定：設計聲音只給 Ming 自己用，不當作其他模型（Drama 3、BreezyVoice）的參考音，也不存下來當預設，要用時重新生成。
+- Ming 沒有台灣腔的內建聲音，所以作者的電腦在 `voice-reply` 的 `engines.json` 設 `ask_ref: true`：每次用 Ming 生成前先問這次用哪一段台灣腔參考音（`--ref-set` 或 `--ref-audio`），參考音由作者自己提供（2026-11-26 決定）。
 - 輸出 44.1kHz 單聲道 wav；長句由 mlx-audio 自己切段，`ming_tts.py` 接成一個檔。偶爾停不下來或念錯時，重跑一次。
 - 授權：程式與權重 MIT，可商用；內建聲音的使用規範照上游 README 的使用聲明。
 
 ## Fish Audio Drama 3（Apple Silicon）
 
 - 來源：社群轉成 MLX 的 `mlx-community/fish-audio-drama-3-4bit`（約 24GB，不是 Fish 官方發布），由 `mlx-audio` 執行（0.6.8 起內建 `fish_drama3`；一律裝最新版）。裝在 `mlx-audio/venv` 這個共用環境，和 Ming 的 venv 分開，升級一邊不會弄壞另一邊。只給統一記憶體 48GB 以上的 Apple Silicon Mac：SGLang-Omni 的 Apple Silicon 頁面寫 4-bit 要 48GB，32GB 只放得下 3-bit（本流程不裝）。NVIDIA 電腦改用 `voice-reply` 的 `drama3-local check`／`plan` 架 fish-speech 或 SGLang-Omni 伺服器。
-- 實測（2026-11-26，Mac mini M5 Pro 64GB）：一句 4–8 秒的話含載入約 5–7 秒，MLX 記憶體峰值 25.8GB；繁體字直接送進去，本機 Whisper 聽寫一字不差（和 Ming 不同，不必轉簡體）；`[語氣溫柔]` 這類方括號指示有照著演、不會被念出來；「2題」念成「兩題」。用 Ming 設計出來的台灣腔男聲、女聲當參考音，作者試聽確認兩種台灣腔都有保留。
+- 實測（2026-11-26，Mac mini M5 Pro 64GB）：一句 4–8 秒的話含載入約 5–7 秒，MLX 記憶體峰值 25.8GB；繁體字直接送進去，本機 Whisper 聽寫一字不差（和 Ming 不同，不必轉簡體）；`[語氣溫柔]` 這類方括號指示有照著演、不會被念出來；「2題」念成「兩題」。這次試做用的是 Ming 設計出來的台灣腔聲音，作者聽過兩種台灣腔都有保留；但之後決定 Ming 設計聲音不能當其他模型的參考音（2026-11-26），所以 Drama 3 的參考音改成每次生成前問作者，用作者提供的台灣腔錄音。
 - 每句都重新載入模型（沒有常駐伺服器、不佔 port），長稿由 mlx-audio 依句子切段，不會切斷方括號指示或 `<whisper>` 這類成對標籤。
 - 沒給參考音時，每次都是不同的隨機聲音，只拿來做安裝試念；正式使用一律給參考音與一字不差的逐字稿（`voice-reply` 從 `drama3_voices.json` 讀，用 `drama3-local voice --server mlx` 登記）。
 - 執行時設 `HF_HUB_OFFLINE=1`，完全離線；ACE-Step 伺服器開著時 `drama3` 會停下來（兩個大模型一起跑記憶體不夠），也不要和本機改圖同時跑。
 - 授權：mlx-audio MIT；Drama 3 權重是 Fish Audio Community License v1.0：研究與非商用免費，年營收低於 50 萬美元可商用；對外提供 TTS 服務要另外簽約；不得移除浮水印；不得未經同意模仿可辨識的真人；轉散布要附授權聲明與「Built with Fish Audio」。
+
+## MiniMax Music 3（Apple Silicon）
+
+- 來源：社群轉成 MLX 的 `mlx-community/MiniMax-Music3-mxfp8`（約 14GB，不是 MiniMax 官方發布），由 `mlx-audio` 執行，和 Drama 3 共用 `mlx-audio/venv`。官方模型卡寫要 CUDA；ComfyUI＋MPS 有文字編碼器卡在 CPU 的問題，所以 Mac 走 mlx-audio。
+- 2026-11-26 起是 Mac 唱詞歌的首選，ACE-Step 是備援（作者決定）。`media_kit.py song` 裝了 Music 3 就先用它，沒做出任何一版才自動改用 ACE-Step；`--engine acestep` 直接指定 ACE-Step。
+- 整首歌模型：一定要給歌詞，純音樂寫 `[instrumental]`；BPM、調性、拍號沒有欄位，`song` 接在風格標籤後面一起送。`--secs` 是上限（最多 360 秒），模型唱完就停。
+- 實測（2026-11-26，Mac mini M5 Pro 64GB）：8 句校園歌詞、上限 90 秒，兩版各約 2 分鐘，歌長 37.5 與 31.9 秒，記憶體峰值 16.9GB；分人聲切窗聽寫，8 句都唱到。兩版結尾都多唱一小段歌詞以外的聲音（第二批 30 秒試做也一樣），交出前要聽結尾、必要時剪掉。安裝時的 10 秒純音樂試做約 16 秒。
+- 每版一個 seed、模型只載入一次（`music3_song.py`）；執行時離線；ACE-Step 伺服器開著時會停下來。
+- 授權：mlx-audio MIT；Music 3 權重是 MiniMax-Music3 Community License：可商用，商業產品或服務的介面要明顯標示「MiniMax-Music3」（影片就是畫面或片尾）；年營收 2,000 萬美元以上要先取得 MiniMax 書面授權；提供給第三方生成時要有防濫用措施。
 
 ## ACE-Step 1.5（Apple Silicon）
 
@@ -1258,6 +1271,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 - **Suno 免費方案不能下載**（2026-11-01 實測：能生成，但 Download 跳「Out of Downloads」，下載數 0，要訂 Pro 或買下載包）。所以免費方案等同沒有 Suno（2026-11-01 決定）；不替使用者訂閱或買下載包。
 - **不要自己從 Suno 換掉**。沒有 Suno 時先問使用者「這首歌會不會用在營利作品」，再照上表選 2 或 3；使用者已經講明用途就不必再問。
 - **不營利但這台跑不了 YuE2**（例如 Mac 上一般單首歌，見〈在哪裡跑〉），而 ACE-Step 能跑時，改用 ACE-Step（MIT，不營利也能用），回報寫明是因為跑不了 YuE2 才換（2026-11-25 決定）。饒舌對決在 Mac 上照 `rap-battle` 的 Colab 流程仍可用 YuE2，不算跑不了。
+- **Apple Silicon Mac 本機（2026-11-26 決定）**：上表走到 2 或 3 而這台是 Mac 時，先用 MiniMax Music 3（社群授權：可商用，營利作品要在畫面或片尾標示「MiniMax-Music3」），ACE-Step 改當備援：Music 3 沒做出任何一版時自動改用，或使用者聽過不滿意時用 `--engine acestep` 重做。`media_kit.py song` 預設就是這個順序。不營利的歌在 Mac 一樣先走 Music 3（Mac 跑不了 YuE2）。
 - 使用者有 Suno 卻主動點名 YuE2 或 ACE-Step：照使用者指定，但授權照樣適用，營利作品不能用 YuE2，要先說明，請使用者改選 Suno 或 ACE-Step。
 - 1a 與 1b 是同一首歌的兩種送法，不算換路；同一首在 1a 抽過幾版、改用 1b 再抽也可以，但最後交出的整首只能來自其中一版。
 - 營利的意思：收費課程或產品、業配或廣告、有營利化的頻道、商業客戶或公司對外宣傳，都算營利。校內或家庭內播放、不收費也不公開上架的才算不營利。使用者回答不確定，或用途日後可能改成營利，一律當營利，選 ACE-Step。
@@ -1279,31 +1293,48 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/song-vocals.md" <<'AGENT_
 
 ## 在哪裡跑
 
-有 NVIDIA 的電腦：兩個模型都跑在 ComfyUI 的原生節點上，用的是 `local-ai-short-film` 的上游副本（`LOCAL_AI_FILM_HOME`），本工具箱不另外安裝 ComfyUI 或模型。Apple Silicon Mac：ACE-Step 改用官方程式在本機跑，是本工具箱的 `acestep` 元件；YuE2 在 Mac 上仍然跑不了。
+有 NVIDIA 的電腦：兩個模型都跑在 ComfyUI 的原生節點上，用的是 `local-ai-short-film` 的上游副本（`LOCAL_AI_FILM_HOME`），本工具箱不另外安裝 ComfyUI 或模型。Apple Silicon Mac：先用本工具箱的 `music3` 元件（MiniMax Music 3，mlx-audio），ACE-Step 用官方程式在本機跑、是 `acestep` 元件，當備援；YuE2 在 Mac 上仍然跑不了。
 
 | 這台電腦 | YuE2 | ACE-Step 1.5 XL |
 | :-- | :-- | :-- |
 | Windows＋NVIDIA，已照 `local-ai-short-film` 裝好上游 runtime | 可以，但上游標準安裝沒有這個模型，要另外下載 `setup/downloads_yue2.json` 列的檔（約 3.96 GB，先問硬碟與下載量） | 可以，但要另外下載上游 `setup/downloads_acestep.json` 列的模型（約 30GB，先問硬碟與下載量） |
 | 有 NVIDIA 但還沒裝上游 runtime，或不是 Windows | 先照 `local-ai-short-film` 判斷這台能不能裝 runtime（它的安裝關卡與約 150GB 下載量另外要同意）；裝不了就是不行 | 同左 |
-| Apple Silicon Mac，統一記憶體 32GB 以上 | 同下一列（只有饒舌對決能借 Colab） | 可以：`media_kit.py install acestep`（下載量先問），再用 `media_kit.py song`，見下方〈Apple Silicon Mac：ACE-Step〉 |
+| Apple Silicon Mac，統一記憶體 32GB 以上 | 同下一列（只有饒舌對決能借 Colab） | 可以，當 Music 3 的備援：`media_kit.py install acestep`（下載量先問），再用 `media_kit.py song --engine acestep`，見下方〈Apple Silicon Mac：ACE-Step〉。Mac 先用 Music 3，見〈Apple Silicon Mac：Music 3（優先）〉 |
 | 只有 Colab（例如記憶體不到 32GB 的 Mac） | 只有做饒舌對決時可以：先 `colab start --yes` 完整安裝，再在對決資料夾跑 `local_film_setup.py colab film pipeline/<片名> yue --yes`，流程與花費關卡見 `rap-battle`。一般單首歌上游沒有接上，**目前不行** | 不行 |
 | 都沒有 | 不行 | 不行 |
 
 ACE-Step 用 12–19GB 的顯卡時，上游腳本沒有提供 offload 或量化的參數，能不能跑沒有實測：先告訴使用者這點，加 `--seeds 1` 只試一首，失敗（顯示記憶體不足）就停，不要改上游程式。
 
-選定的模型跑不了的時候（不營利時先照上方規則改試 ACE-Step）就停下來，告訴使用者只剩 Suno（Kie.ai 或網頁），或等有適用的設備。不要改用沒列在上表的其他歌曲模型或線上服務。
+選定的模型跑不了的時候（不營利時先照上方規則改試 ACE-Step；Mac 照上方規則先 Music 3、再 ACE-Step）就停下來，告訴使用者只剩 Suno（Kie.ai 或網頁），或等有適用的設備。不要改用沒列在上表的其他歌曲模型或線上服務。
 
 先更新上游副本：`python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" install`（只做 `git pull --ff-only`，不下載模型）。舊副本裡沒有下面的腳本。
 
+### Apple Silicon Mac：Music 3（優先）
+
+用 mlx-audio 跑社群轉成 MLX 的 MiniMax Music 3（`mlx-community/MiniMax-Music3-mxfp8`，約 14GB）。它是整首歌模型：一定要給歌詞，純音樂只寫 `[instrumental]`。
+
+```bash
+K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
+python3 "$K" install music3            # 只列要下載的大小，exit 3
+python3 "$K" install music3 --yes      # 使用者同意下載量後才加；裝完試做 10 秒純音樂
+python3 "$K" song --lyrics 歌詞.txt --style 標籤.txt --secs 120 --bpm 100 --key "C Major" --out song   # 預設 4 版；裝了 Music 3 就先用它
+```
+
+- `--secs` 對 Music 3 是**上限**（最多 360 秒），模型唱完就停：上限壓得太短會把每句擠在一起、沒有前奏（第二批 30 秒試做就這樣），給寬一點。BPM、調性、拍號沒有欄位，`song` 會把它們接在風格標籤後面一起送進去。
+- 2026-11-26 Mac mini（64GB）實測：同一份 8 句校園歌詞、上限 90 秒，兩版各約 2 分鐘做完，歌長 37.5 秒與 31.9 秒，記憶體峰值 16.9GB；分人聲切窗聽寫，8 句都唱到。第 1 版有約 6 秒前奏，第 2 版開頭多一段「啦啦啦」，**兩版結尾都多唱一小段歌詞以外的聲音**，交出前要聽結尾、必要時剪掉。
+- 輸出和 ACE-Step 相同：`<name>_s<seed>.wav`、`<name>_meta.json`（多記 `caption` 與標示提醒），另存送出的 `<name>_lyrics.txt`。執行時離線；ACE-Step 伺服器開著時會停下來，先 `song-server stop`。
+- 初篩照下方〈Apple Silicon Mac：ACE-Step〉最後一點（分人聲、切窗聽寫）。
+- 授權：MiniMax-Music3 Community License。可商用，但營利作品要在畫面或片尾明顯標示「MiniMax-Music3」；年營收 2,000 萬美元以上要先取得 MiniMax 書面授權。
+
 ### Apple Silicon Mac：ACE-Step
 
-用 ACE-Step 官方程式（`ACE-Step/ACE-Step-1.5`，MIT）在本機跑 XL turbo 模型：DiT、VAE 與 LM 都用 Apple 的 MLX 執行（官方在 Mac 上的預設）。和 NVIDIA 上游用的是同一代 ACE-Step 1.5 XL，只是 turbo 版（8 步）。
+Mac 上的備援（Music 3 沒做出任何一版時 `song` 自動改用，或用 `--engine acestep` 指定）。用 ACE-Step 官方程式（`ACE-Step/ACE-Step-1.5`，MIT）在本機跑 XL turbo 模型：DiT、VAE 與 LM 都用 Apple 的 MLX 執行（官方在 Mac 上的預設）。和 NVIDIA 上游用的是同一代 ACE-Step 1.5 XL，只是 turbo 版（8 步）。
 
 ```bash
 K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
 python3 "$K" install acestep            # 只列要下載的大小（安裝當下向 Hugging Face 查），exit 3
 python3 "$K" install acestep --yes      # 使用者同意下載量後才加；裝完試唱 15 秒
-python3 "$K" song --lyrics 歌詞.txt --style 標籤.txt --secs 90 --bpm 100 --key "C Major" --out song   # 預設 4 版
+python3 "$K" song --engine acestep --lyrics 歌詞.txt --style 標籤.txt --secs 90 --bpm 100 --key "C Major" --out song   # 預設 4 版
 ```
 
 - 下載內容：主套件（VAE、文字編碼器、2B turbo、1.7B LM）、XL turbo，統一記憶體 48GB 以上再加 4B LM；合計約 30–38GB。記憶體不到 32GB 會停：Mac 上 XL 不做 offload 或量化。
@@ -1405,8 +1436,8 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 2. **生成**（在上游副本裡、ComfyUI 開著時執行，路徑照上游）：
    - YuE2：`python tools/yue_song.py <名稱> <角色> --style 風格.txt --lyrics 歌詞.txt --out <資料夾>`。上游配方在 `templates/song_yue2_v14/README.md`，每首抽 10–12 個 seed。
    - ACE-Step：`python tools/ace_song.py <名稱> <角色> --style 標籤.txt --lyrics 歌詞.txt --out <資料夾> --secs <秒數> --bpm <拍速> --key "<調性>"`。預設每首抽 4 個 seed。
-   - ACE-Step（Apple Silicon Mac）：`media_kit.py song`，參數同上，見上方〈Apple Silicon Mac：ACE-Step〉。
-3. **初篩**：用上游 `tools/pick_song.py <資料夾> 歌詞.txt [--bpm <實測值>]`，它會丟掉拍速不對的，其餘依逐句聽寫排序。不要整首直接聽寫：饒舌會讓聽寫冒出歌詞裡沒有的字。Mac 沒有這支工具，照〈Apple Silicon Mac：ACE-Step〉最後一點做。
+   - Apple Silicon Mac：`media_kit.py song`，參數同上；先用 Music 3，ACE-Step 備援，見上方〈Apple Silicon Mac：Music 3（優先）〉與〈Apple Silicon Mac：ACE-Step〉。
+3. **初篩**：用上游 `tools/pick_song.py <資料夾> 歌詞.txt [--bpm <實測值>]`，它會丟掉拍速不對的，其餘依逐句聽寫排序。不要整首直接聽寫：饒舌會讓聽寫冒出歌詞裡沒有的字。Mac 沒有這支工具，照〈Apple Silicon Mac：ACE-Step〉最後一點做（Music 3 也一樣）。
 4. **人聽過再定**：聽寫分數只是初篩，連人工確認全對的歌也只量到約 0.6–0.8 分。把前幾名給使用者聽，選定一首。
 5. **交回**：選定的音檔轉成 MP3，連同和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標籤），交給後續 skill。`code-animation-video` 把它當成使用者提供的歌接手；`TOOL_EVALUATION.md` 的 `audio-song-generation` 列寫明實際用的模型與授權。
 
@@ -1414,8 +1445,8 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都只透過上游副本的腳本生成，挑歌用 `pick_song.py`；Apple Silicon Mac 的 ACE-Step 一律用 `media_kit.py song`。交回格式相同。
-- Codex adapter：在 sandbox 裡呼叫本機 ComfyUI（`127.0.0.1:8188`）；Mac 的 `song` 要能啟動並連到 `127.0.0.1:8001`、寫入 `MEDIA_KIT_HOME`。下載 ACE-Step 模型要連 github.com、huggingface.co、pypi.org，下載前先問。
+- 共用步驟：三個 Agent 都只透過上游副本的腳本生成，挑歌用 `pick_song.py`；Apple Silicon Mac 的 Music 3 與 ACE-Step 一律用 `media_kit.py song`。交回格式相同。
+- Codex adapter：在 sandbox 裡呼叫本機 ComfyUI（`127.0.0.1:8188`）；Mac 的 `song` 要能啟動並連到 `127.0.0.1:8001`、寫入 `MEDIA_KIT_HOME`。下載 Music 3 或 ACE-Step 模型要連 github.com、huggingface.co、pypi.org，下載前先問。
 - Claude adapter：用 Bash 執行；12 首約 5 分鐘以上，用背景執行，完成通知回來再讀 `pick.json`（Mac 讀 `<name>_meta.json`）。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把 `pick.json` 和候選音檔交回。
@@ -1427,7 +1458,7 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 - Kie.ai 估價還沒給使用者確認就要加 `--yes`（`submit` 與 `replace` 都一樣）；或代操作 Suno 網頁時碰到登入、驗證碼、付款頁。
 - 要營利卻只有 YuE2 可用。
 - 這台電腦跑不了選定的模型（見〈在哪裡跑〉）。
-- ACE-Step 模型還沒下載，而使用者還沒同意約 30GB 的下載量（Mac 的 `install acestep` 沒加 `--yes` 只列大小，exit 3）。
+- ACE-Step 模型還沒下載，而使用者還沒同意約 30GB 的下載量（Mac 的 `install acestep` 沒加 `--yes` 只列大小，exit 3）；Music 3 同樣（約 14GB，`install music3`）。
 - 沒有人聽過候選就要交出去。
 
 ## 驗收
@@ -1435,6 +1466,7 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 - 回報寫明：用哪一條路、為什麼（有沒有 Suno、有沒有 Kie.ai key、營利與否）、模型與授權；1a 另寫實際用掉的點數（送出前後 `key-check` 的差）。
 - 交出的 MP3 用 ffprobe 確認長度，歌詞文字檔和實際唱出來的一致（`code-animation-video` 的歌詞對時 `check` 0 錯誤）。
 - YuE2 的歌：交付文件寫明 CC BY-NC 4.0、不能商用，並署名模型出處。
+- Music 3 的歌：營利作品在交付文件寫明要在畫面或片尾標示「MiniMax-Music3」；結尾多唱的段落已聽過、必要時已剪掉。
 - 有人聽過並選定。
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_SONG_VOCALS_MD_10A66B5B7A
 
@@ -2127,16 +2159,17 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" <<'AGENT_LAZYP
 
 Subcommands:
   detect    OS, disk, tools, and which components are installed (writes nothing)
-  install   sfx | separator | blender | breezyvoice | ming | drama3 | acestep | qwenedit | all   (--dry-run shows
-            the plan; drama3, acestep and qwenedit download about 24-38GB each, so they need --yes and are
-            never in "all")
+  install   sfx | separator | blender | breezyvoice | ming | drama3 | music3 | acestep | qwenedit | all
+            (--dry-run shows the plan; drama3, music3, acestep and qwenedit download about 14-38GB each,
+            so they need --yes and are never in "all")
   status    installed versions, sizes and paths, from install-state.json and live checks
   sfx       search the CC0 sound-effect library by keyword / category / length
   stems     split a song or recording into vocals and accompaniment (BS-RoFormer)
   tts       speak a line in a reference voice with BreezyVoice (Taiwanese Mandarin)
   ming      speak a line with Ming 3.0 (Apple Silicon, MLX): built-in voice, reference voice or voice design
   drama3    speak a line with Fish Audio Drama 3 (Apple Silicon, MLX, 48GB+) in a reference voice
-  song      sing given lyrics with ACE-Step 1.5 XL-turbo (Apple Silicon): one take per seed
+  song      sing given lyrics (Apple Silicon): MiniMax Music 3 first, ACE-Step 1.5 XL-turbo as the fallback
+            or with --engine acestep; one take per seed
   song-server  status | stop the local ACE-Step API server (127.0.0.1 only)
   edit      edit an image locally with Qwen-Image-Edit-2511 (Apple Silicon, offline once installed)
 
@@ -2212,7 +2245,7 @@ MING_PACKAGES = ["mlx-audio", "opencc-python-reimplemented", "soundfile"]
 # and its 5Hz LM runs on MLX too (ACESTEP_LM_BACKEND=mlx); only the text encoder stays on MPS.
 # The main package holds the VAE, text encoder, 2B turbo DiT and 1.7B LM; the XL (4B) turbo DiT is its own repo.
 # The server picks and downloads an LM by memory tier on its own (it fetched the 4B LM, 7.8GB, unasked on
-# 2026-11-25), so song() always pins ACESTEP_LM_MODEL_PATH to an LM that is already on disk.
+# 2026-11-25), so ace_song() always pins ACESTEP_LM_MODEL_PATH to an LM that is already on disk.
 ACE_REPO = "https://github.com/ACE-Step/ACE-Step-1.5.git"
 ACE_MAIN = "ACE-Step/Ace-Step1.5"
 ACE_DIT = "acestep-v15-xl-turbo"
@@ -2240,11 +2273,19 @@ DRAMA3_MODEL = "mlx-community/fish-audio-drama-3-4bit"
 DRAMA3_PYTHON = "3.12"
 DRAMA3_PACKAGES = ["mlx-audio", "soundfile"]
 DRAMA3_MIN_RAM_GB = 48
+# MiniMax Music 3 on Apple Silicon: mlx-audio runs the community mxfp8 MLX conversion (about 14GB) of the
+# song model (lyrics required; [instrumental] for none). MiniMax-Music3 Community License: commercial use
+# allowed if the product shows "MiniMax-Music3" in its interface (a video: on screen or in the credits);
+# above US$20M yearly revenue it needs MiniMax's written approval. Since 2026-11-26 it is the first song
+# engine on a Mac and ACE-Step the fallback. Upstream measured a peak of 18-19GB on an M5 Max.
+MUSIC3_MODEL = "mlx-community/MiniMax-Music3-mxfp8"
+MUSIC3_MIN_RAM_GB = 32
+MUSIC3_MAX_SECS = 360
 # GB each component needs free before it starts (download + install + headroom)
-NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8, "ming": 3, "drama3": 28, "acestep": 45,
-            "qwenedit": 35}
-COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming", "drama3", "acestep", "qwenedit"]
-BIG_COMPONENTS = {"drama3", "acestep", "qwenedit"}   # need --yes and are never part of "all"
+NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8, "ming": 3, "drama3": 28, "music3": 18,
+            "acestep": 45, "qwenedit": 35}
+COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming", "drama3", "music3", "acestep", "qwenedit"]
+BIG_COMPONENTS = {"drama3", "music3", "acestep", "qwenedit"}   # need --yes and are never part of "all"
 
 
 # ---------------------------------------------------------------- basics
@@ -2463,6 +2504,8 @@ def component_status(home: Path) -> dict:
                    and (home / "drama3" / "model" / "config.json").exists()
                    and bool(state.get("drama3", {}).get("smoke")),
                    "path": str(home / "drama3"), "apple_silicon": apple_silicon()},
+        "music3": {"installed": music3_ready(home) and bool(state.get("music3", {}).get("smoke")),
+                   "path": str(home / "music3"), "apple_silicon": apple_silicon()},
         "qwenedit": {"installed": venv_bin(home / "mflux" / "venv", "mflux-generate-qwen-edit").exists()
                      and qwen_model_dir(home).joinpath("transformer").exists()
                      and bool(state.get("qwenedit", {}).get("smoke")),
@@ -2685,6 +2728,43 @@ def install_drama3(home: Path, dry: bool) -> dict:
     return info
 
 
+def install_music3(home: Path, dry: bool) -> dict:
+    root, venv = home / "music3", home / "mlx-audio" / "venv"
+    model = root / "model"
+    ram = unified_memory_gb()
+    gb = hf_repo_gb(MUSIC3_MODEL)
+    here = (model / "config.json").exists()
+    print(f"MiniMax Music 3：Python {DRAMA3_PYTHON} venv {venv}（{'、'.join(DRAMA3_PACKAGES)}，裝最新版；"
+          f"和其他 mlx-audio 模型共用）；模型 {MUSIC3_MODEL}"
+          f"（{'查不到大小' if gb is None else f'{gb}GB'}{'，已在本機，只核對' if here else ''}）→ {model}；"
+          f"統一記憶體 {ram:.0f}GB")
+    total = 0 if here or gb is None else gb
+    print(f"  這次要下載約 {total:.1f}GB；授權：mlx-audio MIT，Music 3 是 MiniMax-Music3 Community License"
+          "（可商用，營利作品要在畫面或片尾標示「MiniMax-Music3」；年營收 2,000 萬美元以上另外授權）。")
+    if ram < MUSIC3_MIN_RAM_GB:
+        raise SystemExit(f"STOP：統一記憶體 {ram:.0f}GB，低於 {MUSIC3_MIN_RAM_GB}GB；上游實測峰值約 18–19GB。")
+    if dry:
+        return {"planned_gb": total}
+    if not shutil.which("uv"):
+        raise SystemExit("STOP：找不到 uv（LazyPack Item 34 會安裝）。")
+    step(["uv", "python", "install", DRAMA3_PYTHON])
+    if not venv_python(venv).exists():
+        step(["uv", "venv", "--python", DRAMA3_PYTHON, venv])
+    py = venv_python(venv)
+    step(["uv", "pip", "install", "--python", py, "--upgrade"] + DRAMA3_PACKAGES)
+    step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({MUSIC3_MODEL!r}, local_dir={str(model)!r})"])
+    info = {"model": MUSIC3_MODEL, "venv": str(venv), "memory_gb": round(ram),
+            "mlx_audio": run([py, "-c", "import importlib.metadata as m; print(m.version('mlx-audio'))"])}
+    print("Music 3 試做 10 秒純音樂（第一次要載入模型）…", flush=True)
+    smoke = root / "smoke"
+    rc, ok = music3_song(home, lyrics="[instrumental]", style="short cheerful piano jingle, light percussion",
+                         secs=10, out=str(smoke), name="smoke", seeds=1, seed=1)
+    if rc != 0 or not ok or not (smoke / "smoke_s1.wav").exists():
+        raise SystemExit("STOP：Music 3 試做失敗；看上面的錯誤訊息。")
+    info["smoke"] = str(smoke / "smoke_s1.wav")
+    return info
+
+
 def install_acestep(home: Path, dry: bool) -> dict:
     root = home / "ace-step"
     code, ck = root / "code", root / "code" / "checkpoints"
@@ -2721,8 +2801,8 @@ def install_acestep(home: Path, dry: bool) -> dict:
     info = {"commit": git_head(code), "dit": ACE_DIT, "lm": lm, "memory_gb": round(ram)}
     print("ACE-Step 試唱 15 秒（第一次要載入模型，約 1–2 分鐘）…", flush=True)
     smoke = root / "smoke"
-    rc = song(home, lyrics="[verse]\n今天天氣真好\n我們一起去散步", style="Mandarin pop, female vocal, acoustic guitar",
-              secs=15, out=str(smoke), name="smoke", seeds=1, seed=42)
+    rc = ace_song(home, lyrics="[verse]\n今天天氣真好\n我們一起去散步", style="Mandarin pop, female vocal, acoustic guitar",
+                  secs=15, out=str(smoke), name="smoke", seeds=1, seed=42)
     sample = smoke / "smoke_s42.wav"
     if rc != 0 or not sample.exists():
         raise SystemExit("STOP：ACE-Step 試唱失敗；看上面的錯誤與 ace-step/server.log。")
@@ -2794,18 +2874,20 @@ def write_test_png(path: Path, w: int, h: int) -> None:
 
 INSTALLERS = {"sfx": install_sfx, "separator": install_separator, "blender": install_blender,
               "breezyvoice": install_breezyvoice, "ming": install_ming, "drama3": install_drama3,
-              "acestep": install_acestep, "qwenedit": install_qwenedit}
+              "music3": install_music3, "acestep": install_acestep, "qwenedit": install_qwenedit}
 
 
 def cmd_install(args: argparse.Namespace) -> int:
     home = args.home
     names = [c for c in COMPONENTS if c not in BIG_COMPONENTS] if "all" in args.components else args.components
     if "all" in args.components:
-        print("（drama3、acestep、qwenedit 各要下載約 24–38GB，不含在 all 裡；要裝就另外指名。）")
-    folders = {"drama3": home / "drama3", "acestep": home / "ace-step", "qwenedit": home / "mflux"}
+        print("（drama3、music3、acestep、qwenedit 各要下載約 14–38GB，不含在 all 裡；要裝就另外指名。）")
+    folders = {"drama3": home / "drama3", "music3": home / "music3", "acestep": home / "ace-step",
+               "qwenedit": home / "mflux"}
     for name in names:
-        if name in ("ming", "drama3", "acestep", "qwenedit") and not apple_silicon():
+        if name in ("ming", "drama3", "music3", "acestep", "qwenedit") and not apple_silicon():
             where = {"ming": "NVIDIA 電腦照 local-ai-short-film 上游的 make_ming.py。",
+                     "music3": "NVIDIA 電腦照 local-ai-short-film 上游的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。",
                      "drama3": "NVIDIA 電腦用 voice-reply 的 drama3-local check／plan 架 fish-speech 或 SGLang-Omni 伺服器。",
                      "acestep": "NVIDIA 電腦照 local-ai-short-film 上游的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。",
                      "qwenedit": "其他電腦用 Agent 內建的生圖／改圖工具（image-generator）。"}[name]
@@ -3081,9 +3163,109 @@ def ace_stop(home: Path) -> bool:
     return True
 
 
-def song(home: Path, *, lyrics: str, style: str, secs: float, out: str, name: str = "song", seeds: int = 4,
-         seed: int = 1, bpm: int | None = None, key: str | None = None, time_signature: str | None = None,
-         language: str = "zh", steps: int = 8, keep_server: bool = False) -> int:
+def music3_ready(home: Path) -> bool:
+    return venv_python(home / "mlx-audio" / "venv").exists() and (home / "music3" / "model" / "config.json").exists()
+
+
+def music3_caption(style: str, bpm: int | None, key: str | None, time_signature: str | None, language: str,
+                   instrumental: bool = False) -> str:
+    """ACE-Step takes BPM, key and metre as fields; Music 3 reads them from its free-text caption."""
+    parts = [style.strip().rstrip(",")]
+    hint = None if instrumental else {"zh": "Mandarin Chinese vocals", "en": "English vocals"}.get(language)
+    if hint and not any(w in style.lower() for w in ("mandarin", "chinese", "english", "中文", "國語")):
+        parts.append(hint)
+    if bpm:
+        parts.append(f"{bpm} BPM")
+    if key:
+        parts.append(key)
+    if time_signature:
+        parts.append(f"{time_signature}/8 time" if str(time_signature) == "6" else f"{time_signature}/4 time")
+    return ", ".join(p for p in parts if p)
+
+
+def music3_song(home: Path, *, lyrics: str, style: str, secs: float, out: str, name: str = "song", seeds: int = 4,
+                seed: int = 1, bpm: int | None = None, key: str | None = None, time_signature: str | None = None,
+                language: str = "zh", steps: int | None = None) -> tuple[int, int]:
+    """Returns (exit code, number of finished takes)."""
+    if not apple_silicon():
+        print("Music 3 只給 Apple Silicon Mac 用；NVIDIA 電腦照 references/song-vocals.md〈在哪裡跑〉。")
+        return 1, 0
+    if not music3_ready(home):
+        print("Music 3 還沒裝：media_kit.py install music3 先列下載量，使用者同意後加 --yes。")
+        return 1, 0
+    if not 10 <= secs <= MUSIC3_MAX_SECS:
+        print(f"--secs 要在 10–{MUSIC3_MAX_SECS} 秒之間（Music 3 的上限）；這是上限，不是目標長度。")
+        return 2, 0
+    if ace_health():
+        print("STOP：ACE-Step 伺服器還開著，兩個大模型一起跑記憶體不夠；先 media_kit.py song-server stop。")
+        return 1, 0
+    outdir = Path(out).expanduser().resolve()
+    outdir.mkdir(parents=True, exist_ok=True)
+    caption = music3_caption(style, bpm, key, time_signature, language,
+                             instrumental=lyrics.strip().lower() == "[instrumental]")
+    lyrics_file = outdir / f"{name}_lyrics.txt"
+    lyrics_file.write_text(lyrics, encoding="utf-8")
+    cmd = [venv_python(home / "mlx-audio" / "venv"), HERE / "music3_song.py", "--home", home / "music3",
+           "--caption", caption, "--lyrics-file", lyrics_file, "--secs", str(secs),
+           "--seeds", *[str(s) for s in range(seed, seed + seeds)], "--steps", str(steps or 30),
+           "--out-dir", outdir, "--name", name]
+    env = {**os.environ, "PYTHONUTF8": "1", "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
+    print(f"Music 3：{seeds} 版、上限 {secs:.0f} 秒，caption「{caption}」…", flush=True)
+    takes = []
+    proc = subprocess.Popen([str(c) for c in cmd], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, encoding="utf-8", errors="replace")
+    tail: list[str] = []
+    for line in proc.stdout:
+        if line.startswith("TAKE "):
+            take = json.loads(line[5:])
+            takes.append(take)
+            print((f"[ok] {take['file']}  {take['seconds']}s  音長 {take['audio_seconds']}s  峰值 {take['peak_gb']}GB"
+                   if take["ok"] else f"[fail] seed {take['seed']}：{take['error']}"), flush=True)
+        elif line.startswith("[load]"):
+            print(f"Music 3 載入 {line.split()[1]}", flush=True)
+        else:
+            tail = (tail + [line.rstrip()])[-15:]
+    rc = proc.wait()
+    ok = sum(1 for t in takes if t.get("ok"))
+    if rc != 0 and not ok:
+        print("\n".join(tail))
+    meta = {"engine": "MiniMax Music 3", "model": MUSIC3_MODEL, "license": "MiniMax-Music3 Community License",
+            "attribution": "營利作品要在畫面或片尾標示「MiniMax-Music3」；年營收 2,000 萬美元以上另外授權",
+            "style": style, "caption": caption, "lyrics": lyrics, "secs_ceiling": secs, "bpm": bpm, "key": key,
+            "time_signature": time_signature, "language": language, "steps": steps or 30, "takes": takes,
+            "made_at": dt.datetime.now().isoformat(timespec="seconds")}
+    (outdir / f"{name}_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    if ok:
+        print("提醒：營利作品要在畫面或片尾標示「MiniMax-Music3」。")
+    return (0 if rc == 0 else 1), ok
+
+
+def song(home: Path, *, engine: str = "auto", lyrics: str, style: str, secs: float, out: str, name: str = "song",
+         seeds: int = 4, seed: int = 1, bpm: int | None = None, key: str | None = None,
+         time_signature: str | None = None, language: str = "zh", steps: int | None = None,
+         keep_server: bool = False) -> int:
+    """Mac route (decided 2026-11-26): Music 3 first; ACE-Step when Music 3 is missing or makes no take,
+    or when asked for with --engine acestep."""
+    common = dict(lyrics=lyrics, style=style, secs=secs, out=out, name=name, seeds=seeds, seed=seed, bpm=bpm,
+                  key=key, time_signature=time_signature, language=language)
+    if engine == "auto":
+        engine = "music3" if music3_ready(home) else "acestep"
+        print(f"唱詞歌引擎：{'Music 3' if engine == 'music3' else 'ACE-Step（Music 3 還沒裝）'}", flush=True)
+        auto = True
+    else:
+        auto = False
+    if engine == "acestep":
+        return ace_song(home, **common, steps=steps or 8, keep_server=keep_server)
+    rc, ok = music3_song(home, **common, steps=steps)
+    if ok or not auto or rc == 2:
+        return rc
+    print(f"fallback=acestep reason=Music 3 沒有做出任何一版（exit {rc}）", flush=True)
+    return ace_song(home, **common, steps=8, keep_server=keep_server)
+
+
+def ace_song(home: Path, *, lyrics: str, style: str, secs: float, out: str, name: str = "song", seeds: int = 4,
+             seed: int = 1, bpm: int | None = None, key: str | None = None, time_signature: str | None = None,
+             language: str = "zh", steps: int = 8, keep_server: bool = False) -> int:
     ck = home / "ace-step" / "code" / "checkpoints"
     lm = ace_lm(home)
     if not apple_silicon():
@@ -3163,8 +3345,8 @@ def cmd_song(args: argparse.Namespace) -> int:
     if not lyrics.strip():
         print("--lyrics 是空的；這個指令只做有人唱歌詞的歌，純配樂見 references/song-vocals.md 開頭。")
         return 2
-    return song(args.home, lyrics=lyrics, style=read_text_arg(args.style), secs=args.secs, out=args.out,
-                name=args.name, seeds=args.seeds, seed=args.seed, bpm=args.bpm, key=args.key,
+    return song(args.home, engine=args.engine, lyrics=lyrics, style=read_text_arg(args.style), secs=args.secs,
+                out=args.out, name=args.name, seeds=args.seeds, seed=args.seed, bpm=args.bpm, key=args.key,
                 time_signature=args.time_signature, language=args.language, steps=args.steps,
                 keep_server=args.keep_server)
 
@@ -3268,7 +3450,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("install")
     p.add_argument("components", nargs="+", choices=COMPONENTS + ["all"])
     p.add_argument("--dry-run", action="store_true")
-    p.add_argument("--yes", action="store_true", help="drama3、acestep、qwenedit 下載量大，使用者同意後才加")
+    p.add_argument("--yes", action="store_true", help="drama3、music3、acestep、qwenedit 下載量大，使用者同意後才加")
     p.set_defaults(func=cmd_install)
     sub.add_parser("status").set_defaults(func=cmd_status)
     p = sub.add_parser("sfx", help="找音效")
@@ -3306,10 +3488,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ref-audio", help="參考聲音（只用本人、已同意者或設計出來的聲音）")
     p.add_argument("--ref-text", help="參考音的逐字稿，要一字不差")
     p.set_defaults(func=cmd_drama3)
-    p = sub.add_parser("song", help="ACE-Step 唱詞歌（Apple Silicon）")
+    p = sub.add_parser("song", help="唱詞歌（Apple Silicon）：Music 3 優先，ACE-Step 備援")
+    p.add_argument("--engine", choices=["auto", "music3", "acestep"], default="auto",
+                   help="auto：裝了 Music 3 就用它，沒做出任何一版才改用 ACE-Step；acestep：使用者不滿意 Music 3 時指定")
     p.add_argument("--lyrics", required=True, help="歌詞檔（或直接給文字），方括號段落標籤")
     p.add_argument("--style", required=True, help="風格標籤檔（或直接給文字），英文逗號關鍵字，語言放第一個")
-    p.add_argument("--secs", type=float, required=True, help="歌長，10–600 秒")
+    p.add_argument("--secs", type=float, required=True,
+                   help="歌長：ACE-Step 10–600 秒、照這個長度；Music 3 10–360 秒、是上限（模型唱完就停）")
     p.add_argument("--out", required=True)
     p.add_argument("--name", default="song")
     p.add_argument("--seeds", type=int, default=4, help="做幾版讓人挑（預設 4，每版一個 seed）")
@@ -3318,7 +3503,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--key", help='調性，例如 "C Major"、"A minor"')
     p.add_argument("--time-signature", help="2、3、4 或 6（6/8）")
     p.add_argument("--language", default="zh")
-    p.add_argument("--steps", type=int, default=8, help="turbo 模型建議 8")
+    p.add_argument("--steps", type=int, help="預設：Music 3 用 30（上限），ACE-Step turbo 用 8")
     p.add_argument("--keep-server", action="store_true", help="做完不關伺服器（之後用 song-server stop 關）")
     p.set_defaults(func=cmd_song)
     p = sub.add_parser("song-server", help="ACE-Step 本機伺服器狀態／停止")
@@ -4263,6 +4448,89 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MINIMAX_H3_PY_4E419111E0
+
+# media-asset-kit/scripts/music3_song.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/music3_song.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/music3_song.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MUSIC3_SONG_PY_6443566F2F'
+#!/usr/bin/env python3
+"""MiniMax Music 3 runner for Apple Silicon (media-asset-kit skill). Runs inside the mlx-audio venv.
+
+Sings given lyrics with the community mxfp8 MLX conversion of MiniMax Music 3 through
+mlx-audio. The model is loaded once and one take is rendered per seed. Called by
+`media_kit.py song` (the first engine on a Mac once installed), which picks the
+interpreter, builds the caption and writes the meta file.
+
+  music3_song.py --home <MUSIC3_HOME> --caption "..." --lyrics-file lyrics.txt --secs 90 \
+      --seeds 1 2 3 --out-dir out --name song
+
+--secs is a ceiling, not a target: generation stops at the model's own end of song or at
+the ceiling, whichever comes first. A ceiling far below the natural length of the lyrics
+crams every line in with no intro (30 s for 8 lines on 2026-11-26), so give the song room.
+Section tags such as [verse] and [chorus] go on their own lines; a lyrics file holding only
+[instrumental] makes a song with no vocals. Each finished take prints one line starting
+with TAKE and a JSON object, which media_kit.py reads.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--home", type=Path, required=True, help="Music 3 install folder (has model/)")
+    p.add_argument("--caption", required=True, help="style, vocals, instruments, arrangement")
+    p.add_argument("--lyrics-file", type=Path, required=True)
+    p.add_argument("--secs", type=float, required=True, help="ceiling in seconds (model limit 360)")
+    p.add_argument("--seeds", type=int, nargs="+", required=True)
+    p.add_argument("--steps", type=int, default=30, help="flow steps, 1-30 (model default 30)")
+    p.add_argument("--out-dir", type=Path, required=True)
+    p.add_argument("--name", default="song")
+    args = p.parse_args(argv)
+    lyrics = args.lyrics_file.read_text(encoding="utf-8").strip()
+
+    import mlx.core as mx
+    import numpy as np
+    import soundfile as sf
+    from mlx_audio.music.utils import load_model
+
+    started = time.time()
+    model = load_model(str(args.home / "model"))
+    print(f"[load] {time.time() - started:.1f}s", flush=True)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    failed = 0
+    for seed in args.seeds:
+        t0 = time.time()
+        try:
+            result = next(iter(model.generate(args.caption, lyrics=lyrics, duration=args.secs,
+                                              steps=args.steps, seed=seed)))
+            audio = np.asarray(result.audio, dtype=np.float32)
+            dst = args.out_dir / f"{args.name}_s{seed}.wav"
+            sf.write(str(dst), audio, result.sample_rate)
+            print("TAKE " + json.dumps({
+                "seed": seed, "ok": True, "file": str(dst), "seconds": round(time.time() - t0, 1),
+                "audio_seconds": round(result.samples / result.sample_rate, 2),
+                "peak_gb": round(mx.get_peak_memory() / 2 ** 30, 1)}, ensure_ascii=False), flush=True)
+        except Exception as exc:  # one bad seed must not lose the others
+            failed += 1
+            print("TAKE " + json.dumps({"seed": seed, "ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]},
+                                       ensure_ascii=False), flush=True)
+        mx.clear_cache()
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MUSIC3_SONG_PY_6443566F2F
 
 # media-asset-kit/scripts/vocal_bed.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py")"
