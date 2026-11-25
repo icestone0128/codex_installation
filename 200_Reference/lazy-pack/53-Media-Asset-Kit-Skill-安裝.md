@@ -882,7 +882,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 音效當提示音、和台詞放在一起時（原專案團隊公開教學影片的做法，當起點用）：短促的提示音比台詞早約 0.35 秒響起；尾音拖長的（例如「叮」）響起後至少等約 0.8 秒再開口。兩者疊在一起會蓋掉台詞的第一個音，片中 Boarding 就被聽成 Warding。調完要聽混好的版本。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
-- 去人聲一律這樣做（2026-11-13 Arry 指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
+- 去人聲一律這樣做（2026-11-13 作者指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
 - 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。細節見 [references/song-vocals.md](references/song-vocals.md)。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
 
@@ -965,7 +965,7 @@ media-asset-kit/
 - 踩坑一：audio-separator 0.47.0 用到 `audioread` 卻沒列為相依套件，所以安裝時一併裝上。
 - 踩坑二：audio-separator 自己下載模型時沒有續傳；連線中斷會留下不完整的檔案，下次看到檔案存在就直接載入。安裝器改成自己用 curl 續傳下載，先從官方 GitHub release 抓，一分鐘低於 100KB/s 就換 Hugging Face 鏡像 `Politrees/UVR_resources` 接著抓；大小與 SHA-256 在安裝當下讀取該鏡像公布的 LFS 資料來驗證（不寫死在腳本），不符就刪掉重抓。`status` 也只認安裝紀錄裡的大小。
 - 輸出：`<原檔名>_(Vocals)_<模型>.wav` 與 `_(Instrumental)_…wav`，固定 44.1kHz（48kHz 的影片混音時再轉）；`--single Vocals` 只出一軌。
-- 速度（Apple M2、8GB、MPS 實測 15 秒片段）：預設 8 次重疊約 300 秒；`--fast`（2 次重疊）約 75–90 秒，和預設結果相差約 35dB，聽不出差別。兩軌相加與原曲的誤差約 -72dB。影片去人聲一律用預設的完整品質，`--fast` 只在快速試聽時使用（2026-11-13 Arry 指定；原本寫的是「長歌或記憶體小的電腦用 `--fast`」）。另一筆實測：149 秒影片片段用完整品質，在 Apple M 系列筆電上約 27 分鐘（當時同時有其他工作在跑）。`--single` 只是少寫一個檔，不會變快。
+- 速度（Apple M2、8GB、MPS 實測 15 秒片段）：預設 8 次重疊約 300 秒；`--fast`（2 次重疊）約 75–90 秒，和預設結果相差約 35dB，聽不出差別。兩軌相加與原曲的誤差約 -72dB。影片去人聲一律用預設的完整品質，`--fast` 只在快速試聽時使用（2026-11-13 作者指定；原本寫的是「長歌或記憶體小的電腦用 `--fast`」）。另一筆實測：149 秒影片片段用完整品質，在 Apple M 系列筆電上約 27 分鐘（當時同時有其他工作在跑）。`--single` 只是少寫一個檔，不會變快。
 - 授權：audio-separator 為 MIT（作者請使用者標註 UVR 專案）；BS-RoFormer 權重沒有標示授權，只從原始來源下載、不轉散布，公開營利作品使用前自行評估。
 
 ## MiniMax H3
