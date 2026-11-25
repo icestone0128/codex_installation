@@ -141,6 +141,24 @@ python3 200_Reference/lazy-pack/02-assets/excalidraw-mcp/install.py --check
 
 安裝方式請使用本文文末「內建 Skill 完整安裝內容」；本項會同步安裝 `SKILL.md` 與 `LICENSE`。CLI 0.10.0 起，指令細節改由 CLI 內建的 System Manual 提供（`heptabase system-manual read concepts`），skill 不再附 `references/`；從舊版升級時，舊的 `references/` 資料夾可以移到垃圾桶。
 
+### Heptabase Explainer Studio（共用影片 CLI）
+
+[Heptabase Explainer Studio](https://github.com/heptameta/heptabase-explainer-studio) 把教材做成旁白與動畫影片；和上面的 Heptabase 桌面 CLI 是不同工具，可以共用同一台電腦，製片本身不需 Heptabase 帳號。此處提供 CLI 安裝與官方指南，不額外安裝或覆寫共用 skills。需要 git、uv、網路、圖形環境與約 1.5 GB 空間；首次安裝會下載 ManimGL、LaTeX、字型及地圖等工具。使用者的電腦沒有 `uv` 時，先依官方方式安裝，不靜默安裝 runtime。
+
+macOS／Linux 在 repo 根目錄執行：
+
+```bash
+sh 200_Reference/lazy-pack/02-assets/heptabase-explainer-studio/install.sh
+explainer-studio doctor
+explainer-studio guide
+```
+
+從 `lazy-pack` 目錄執行時，第一行改為 `sh 02-assets/heptabase-explainer-studio/install.sh`。安裝器會下載官方 plugin repo 的最新安裝器並執行；不把第三方 skill 寫入共用 skills，且不修改 shell profile。若指令不在 PATH，用 `"$(uv tool dir --bin)/explainer-studio" doctor`，再把 uv 的工具目錄加入自己的 PATH。
+
+Windows：在 PowerShell 使用 `git clone https://github.com/heptameta/heptabase-agent-plugins.git <本機暫存目錄>`，先閱讀其中 `plugins/heptabase/skills/explainer-studio/scripts/install.ps1`，再依官方說明執行該檔並跑 `explainer-studio doctor`。安裝時須遵守本機不可提升權限的規則。
+
+**三 Agent 共用步驟：** Codex、Claude、AntiGravity 都可呼叫 `explainer-studio`；首次製作及版本變更後先讀 `explainer-studio guide`。Codex 若已安裝官方 plugin，可使用其原生入口；其他 Agent 使用同一套 CLI 與 guide。執行前依共用 `video-tool-evaluation` 評估影片路線，產物放專案共用區。旁白遵守全域 TTS 路由與先確認聲音性別的規則；上游支援的付費旁白與自訂金鑰不能取代既有路由，無法符合時先停下釐清，不直接切換 provider 或上傳素材。驗證以 `doctor` 顯示 ready 和安裝時中文公式試算成功為準；互動畫面或完整影片需另行實測。
+
 ## Google Workspace MCP（三 Agent 共用必要項）
 
 用途：讓 Codex、Claude、AntiGravity 透過同一個本機 MCP 使用 Drive／Gmail／Calendar，權限邊界、OAuth 授權與工具行為集中在一處。來源是 [taylorwilsdon/google_workspace_mcp](https://github.com/taylorwilsdon/google_workspace_mcp)，Python package 為 `workspace-mcp`，安裝與重跑安裝器時一律取 PyPI 最新版；每次安裝或更新後都要重跑權限與工具清單驗證。

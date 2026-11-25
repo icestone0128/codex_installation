@@ -389,7 +389,7 @@ Coach Skill 的四個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 7 | `secondbrain-research-digest` | [[05-第二大腦設定指南]] | 需設定 `{{OBSIDIAN_VAULT}}` |
 | 8 | `tool-integration-workflow` / `cli-anything` | [[12-外部工具整合工作流]] | `tool-integration-workflow` 可直接安裝；`cli-anything` 透過 `200_Reference/scripts/cli-anything/install_cli_anything.sh` 將上游名為 `codex-skill` 的來源 package 安裝成三 Agent 共用 skill 與 CLI-Hub |
 | 9 | `brainstorm` | [[13-Brainstorm-規劃模式]] | 可直接安裝；單一入口先選 Quick／RDQ，RDQ 含機構工程題庫 |
-| 10 | `heptabase-cli` | [[02-Codex-MCP-Essentials]] | 外部 CLI 連線類，需 Heptabase desktop app 與 CLI |
+| 10 | `heptabase-cli`／Explainer Studio | [[02-Codex-MCP-Essentials]] | 前者需 Heptabase 桌面版；後者有獨立 CLI 安裝器與外部官方依賴，三 Agent 共用 |
 | 10a | Excalidraw MCP | [[02-Codex-MCP-Essentials]] | 三 Agent 必裝；Item 02 附可重跑的安裝器；互動畫面需客戶端支援 MCP Apps |
 | 11 | Notion connector／plugin／MCP | [[01-Codex-必裝-Skills-與-Plugins]] | 分別使用三 Agent 的原生通道；缺少時記錄已核准 fallback |
 | 12 | `pdf`／`playwright` skills 與 PDF／Browser 原生能力 | [[01-Codex-必裝-Skills-與-Plugins]] | `pdf` 與 `playwright` 列為三 Agent 共用必裝 skills；各 Agent 原生 PDF／browser 能力另做 adapter 檢查 |
