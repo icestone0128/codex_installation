@@ -111,6 +111,21 @@ tool_timeout_sec = 120
 - 只開實際需要的單一路徑。
 - 需要更多資料夾時，再由使用者明確追加。
 
+## Excalidraw MCP（三 Agent 共用必裝項）
+
+用途：透過 [Excalidraw 官方 MCP](https://github.com/excalidraw/excalidraw-mcp) 建立可互動的手繪風圖表。採官方遠端 HTTP 端點，不需安裝套件、帳號、API key 或 OAuth；使用時傳給工具的內容會送到 Excalidraw 服務，敏感內容先確認可否上傳。分享至 excalidraw.com 是額外動作，須先取得使用者同意。
+
+從 repo 根目錄執行自含的安裝器；需要 Python 3 與各 Agent 的原生 CLI。它逐一檢查現有設定，已設好就略過，遇到不同的同名設定或檢查失敗就停止該 Agent，不會覆寫；缺少的 CLI 會列出並以非零狀態結束，安裝該 CLI 後可重跑。
+
+```bash
+python3 200_Reference/lazy-pack/02-assets/excalidraw-mcp/install.py
+python3 200_Reference/lazy-pack/02-assets/excalidraw-mcp/install.py --check
+```
+
+若目前位於 `lazy-pack` 資料夾，將路徑改為 `02-assets/excalidraw-mcp/install.py`。只安裝一個 Agent 時加 `--agent codex`、`--agent claude` 或 `--agent antigravity`；預設 `--agent all`。安裝器使用各 CLI 原生 `mcp add`；AntiGravity 使用 `{{GEMINI_CONFIG}}/mcp_config.json`。安裝後需要重新啟動 Agent 或開新對話。
+
+驗證：分別執行 `codex mcp get excalidraw`、`claude mcp get excalidraw`、`agy mcp list`，確認端點與啟用狀態；重新開啟 Agent 或新對話後，以無敏感資料的小圖測試。首次繪圖先呼叫 `read_me`，再用 `create_view`。伺服器連線成功不代表客戶端支援 MCP Apps 互動畫面；若無法顯示，記錄限制並改用支援 MCP Apps 的客戶端，或依官方文件自行建置本機版本。移除可用各 CLI 的 `mcp remove`，Claude 使用 `claude mcp remove excalidraw -s user`。
+
 ## Heptabase CLI Skill
 
 用途：讓 Codex、Claude、AntiGravity 都能透過共用 Heptabase CLI skill 管理 note、journal、tag、card、whiteboard 與 AI Tutor 內容。
