@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.10"
-  last-updated: "2026-11-25"
+  version: "0.4.11"
+  last-updated: "2026-11-26"
 ---
 
 # Voice Reply
@@ -356,12 +356,13 @@ here. The flags that pick each route, and behaviour only this script defines:
   and the on-device voice. Before the fallback it strips Drama 3 markup
   (`[directions]`, `<whisper>` style tags) so Edge does not read it aloud.
   Use it only when the user names Drama 3 or Fish Audio.
-- Drama 3 on your own server (opt-in only): `--engine drama3 --drama3-backend
+- Drama 3 on your own machine (opt-in only): `--engine drama3 --drama3-backend
   local` sends the request to a self-hosted Drama 3 server instead of
-  api.fish.audio. If that fails it goes straight to the on-device voice and
-  never to a cloud engine, because a local server may have been chosen for
-  text that must not leave the machine. Use it only when the user asks for
-  local Drama 3.
+  api.fish.audio, or, on a 48GB+ Apple Silicon Mac set to server `mlx`, has
+  `media-asset-kit` speak the line on this Mac with no server at all. If that
+  fails it goes straight to the on-device voice and never to a cloud engine,
+  because local Drama 3 may have been chosen for text that must not leave the
+  machine. Use it only when the user asks for local Drama 3.
 
 Breeze Blue's free plan grants credits only when the user claims them by hand
 each day. When the balance is empty the narration and clone routes simply move
@@ -483,9 +484,12 @@ Default voice priority:
   `VOICE_REPLY_DRAMA3_LANGUAGE` (default `zh-TW`, empty to auto-detect) only
   changes how numbers and dates are spelled out.
 - Local Drama 3 voices: the same config has a `local` section, written by
-  `drama3-local voice`, with the server type (`fish-speech` or `sglang`), the
-  URL (`--drama3-url`, `VOICE_REPLY_DRAMA3_LOCAL_URL`, default
-  `http://127.0.0.1:8091`), and one consented reference clip per gender.
+  `drama3-local voice`, with the server type (`fish-speech`, `sglang`, or
+  `mlx` for the Apple Silicon runner), the URL for the two servers
+  (`--drama3-url`, `VOICE_REPLY_DRAMA3_LOCAL_URL`, default
+  `http://127.0.0.1:8091`; `mlx` keeps none), and one consented reference
+  clip per gender with its exact transcript. The reference is the user, someone
+  who agreed, or a designed voice; the user picks it by listening.
 - Edge-TTS female profile: `zh-TW-HsiaoChenNeural`
 - Edge-TTS male profile: `zh-TW-YunJheNeural`
 - On-device voices (picked by listening; Eloquence voices such as Eddy were
@@ -654,7 +658,9 @@ voice-reply --breeze-profile <name> "用已同意的私人克隆聲音朗讀"
 voice-reply --engine drama3 --voice-gender female "[語氣溫柔，帶點笑意] Drama 3 女聲測試"
 voice-reply --engine drama3 --voice-gender male --out line.mp3 --file script.txt
 voice-reply --engine drama3 --drama3-backend local --voice-gender female "本機 Drama 3 測試"
-drama3-local check   # on the GPU host: can it run Drama 3? exit 3 = stop
+drama3-local check   # on the GPU host or the Mac: can it run Drama 3? exit 3 = stop
+drama3-local voice --server mlx --gender female --audio ref.wav --text-file ref.txt --name <label> --consent
+drama3-local ping    # server answers / mlx install present, and whether text stays here
 voice-reply --engine edge --voice-gender female "HsiaoChen 女聲測試"
 voice-reply --engine edge --voice-gender male "YunJhe 男聲測試"
 voice-reply --voice-gender female --voice zh-TW-HsiaoYuNeural "明確覆寫 Edge 聲音"
@@ -670,9 +676,10 @@ voice-reply --list-macos-voices
 ElevenLabs, Breeze Blue, Fish Audio, and Edge-TTS send text to cloud services.
 Fish Audio's terms let it use submitted content to train its models, so
 `--engine drama3` takes only text the user would publish anyway.
-`--drama3-backend local` keeps the text on this machine only when the server
-URL is loopback and the port is not an SSH tunnel to another machine; a server
-on the LAN or a rented GPU receives the text like any cloud service. A Breeze
+`--drama3-backend local` keeps the text on this machine when the server type is
+`mlx` (runs offline on this Mac, reported as `host=this-machine`), or when the
+server URL is loopback and the port is not an SSH tunnel to another machine; a
+server on the LAN or a rented GPU receives the text like any cloud service. A Breeze
 Blue private profile speaks in a real person's voice: never use it for text
 that person would not say. The user's standing
 preference authorizes the matching female or male route for ordinary,
@@ -741,13 +748,22 @@ Pin a Chinese reading with tone-number pinyin between `<|phoneme_start|>` and
 `<|phoneme_end|>`. Takes vary: render a few and keep the best. Fish Audio warns
 that a missing or misspelled model header is silently served by `s2.1-pro`.
 
-Local server (optional, NVIDIA only): Drama 3 also runs on your own GPU
-host. Upstream requires an NVIDIA GPU on Linux or WSL (48 GB or more for the
-official FP8 weights; the official int4 weights need a 32 GB class card and
-are untested here); macOS cannot run it. Run `drama3-local check` on that host
-first and stop when it says so; `drama3-local plan` prints the install
-commands; `drama3-local voice` registers a consented reference clip per
-gender. Details, license terms, and privacy notes: `references/drama3-local.md`.
+Local Drama 3 (optional), two kinds of machine:
+
+- NVIDIA host: upstream requires an NVIDIA GPU on Linux or WSL (48 GB or more
+  for the official FP8 weights; the official int4 weights need a 32 GB class
+  card and are untested here).
+- Apple Silicon Mac with 48 GB or more of unified memory: `media-asset-kit`'s
+  `drama3` component runs the community 4-bit MLX weights (about 24 GB),
+  offline, one line at a time. Measured 2026-11-26 on a 64 GB Mac mini: about
+  7 s per line including the model load, peak memory 25.8 GB, Traditional
+  Chinese read as written. A 32 GB Mac or an Intel Mac stops.
+
+On either one, run `drama3-local check` first and stop when it says so;
+`drama3-local plan` prints the install commands (on a Mac:
+`media_kit.py install drama3`, which lists the download and needs `--yes`);
+`drama3-local voice` registers a consented reference clip per gender. Details,
+license terms, and privacy notes: `references/drama3-local.md`.
 
 Agent sandboxes: Drama 3 needs network access to `api.fish.audio`. If Codex's
 sandbox blocks it (the reason shows `drama3-failed:URLError`), rerun that
@@ -755,7 +771,9 @@ command with escalated permissions instead of accepting the Edge fallback.
 The local backend is the same: a sandbox may block `127.0.0.1:8091`, `ssh`
 or Docker. On `drama3-local-failed:URLError`, rerun with escalated permissions
 instead of accepting the on-device fallback; downloading weights or starting a
-server on a GPU host needs the user's go-ahead in every agent.
+server on a GPU host needs the user's go-ahead in every agent. Server `mlx`
+needs the Metal GPU and the media-asset-kit data folder; if a sandbox blocks
+either (`drama3-local-failed:...`), rerun with escalated permissions too.
 
 ## Installation And Validation
 
@@ -786,8 +804,8 @@ BREEZE_API_KEY=brz_dry VOICE_REPLY_BREEZE_MALE_VOICE_ID=voc_dry \
   voice-reply --engine breeze --voice-gender male --dry-run "Breeze Blue 路由測試"
 FISH_API_KEY=fish_dry_key_for_routing VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID=dry \
   voice-reply --engine drama3 --voice-gender female --dry-run "[開心] Drama 3 路由測試"
-voice-reply --engine drama3 --drama3-backend local --voice-gender male --dry-run "本機路由測試"  # 沒設聲音時預期 fallback=macos ... cloud=skipped
-drama3-local check  # 這台 Mac 預期 verdict=stop、exit 3
+voice-reply --engine drama3 --drama3-backend local --voice-gender male --dry-run "本機路由測試"  # 沒設聲音時預期 fallback=macos ... cloud=skipped；設成 mlx 時預期 server=mlx host=this-machine
+drama3-local check  # 48GB 以上的 Apple Silicon Mac 預期 ok route=mlx；32GB、Intel Mac 或沒有 NVIDIA 的電腦預期 verdict=stop、exit 3
 voice-reply --engine edge --voice-gender female --dry-run "HsiaoChen 女聲設定測試"
 voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲設定測試"
 voice-reply --engine say --dry-run "離線備援測試"  # 沒有性別：預期 exit 2，要先問男聲或女聲
@@ -808,7 +826,7 @@ voice-reply --voice-gender male "男聲語音回覆已安裝完成。"
 ## References
 
 - `references/source-adaptation.md` explains what was changed from the Windows-first source design.
-- `references/drama3-local.md` covers the self-hosted Drama 3 server: hardware, routes, license, privacy.
+- `references/drama3-local.md` covers local Drama 3 (NVIDIA server or the Apple Silicon `mlx` runner): hardware, routes, license, privacy.
 AGENT_LAZYPACK_VOICE_REPLY_SKILL_MD_0E95F5A366
 
 # voice-reply/agents/openai.yaml
@@ -823,14 +841,17 @@ AGENT_LAZYPACK_VOICE_REPLY_AGENTS_OPENAI_YAML_DEB9755D27
 # voice-reply/references/drama3-local.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/references/drama3-local.md")"
 cat > "{{SYNC_ROOT}}/skills/voice-reply/references/drama3-local.md" <<'AGENT_LAZYPACK_VOICE_REPLY_REFERENCES_DRAMA3_LOCAL_MD_963DCF8E35'
-# Drama 3 on your own server
+# Drama 3 on your own machine
 
 `voice-reply --engine drama3 --drama3-backend local` sends Drama 3 requests to a
-self-hosted server instead of api.fish.audio. It is opt-in only, like the cloud
-route. Upstream facts below were read on 2026-10-23 from the fish-speech docs
-(`docs/en/install.md`, `docs/en/inference.md`), the SGLang-Omni Drama 3
-cookbook, the vLLM-Omni Drama 3 recipe, and the Hugging Face model cards; the
-server routes were exercised against a mock server only, never a real GPU.
+self-hosted server instead of api.fish.audio, or, with server type `mlx`, has
+`media-asset-kit` speak each line on this Apple Silicon Mac. It is opt-in only,
+like the cloud route. Upstream facts for the NVIDIA servers were read on
+2026-10-23 from the fish-speech docs (`docs/en/install.md`,
+`docs/en/inference.md`), the SGLang-Omni Drama 3 cookbook, the vLLM-Omni Drama
+3 recipe, and the Hugging Face model cards; those server routes were exercised
+against a mock server only, never a real GPU. The Mac route was run for real on
+2026-11-26 (see Apple Silicon Mac below).
 
 ## What it needs
 
@@ -842,14 +863,40 @@ server routes were exercised against a mock server only, never a real GPU.
 | Download | about 42 GB | about 24 GB |
 | System | Linux or WSL2 | Linux (Docker route); WSL2 untested |
 
-Not supported: macOS (no CUDA; SGLang-Omni's Apple Silicon path covers ASR
-models only), CPU, AMD ROCm, native Windows. Community MLX ports for Apple
-Silicon exist (4-bit weights about 24 GB, so 32 GB of unified memory at least)
-but are unofficial and outside this workflow.
+Not supported by these two servers: macOS (no CUDA), CPU, AMD ROCm, native
+Windows. A Mac takes the Apple Silicon route below instead.
 
 `drama3-local check` encodes these limits and exits 3 when the machine cannot
-run either route. It needs only Python 3, so it runs on a GPU host without
+run any route. It needs only Python 3, so it runs on a GPU host without
 voice-reply: `ssh <gpu-host> 'python3 - check' < drama3_local.py`.
+
+## Apple Silicon Mac (server `mlx`)
+
+| | Community 4-bit MLX (`mlx-community/fish-audio-drama-3-4bit`) |
+| :-- | :-- |
+| Runner | `media-asset-kit` component `drama3`: mlx-audio (Drama 3 is built in from 0.6.8) in the shared venv `$AGENT_DATA_HOME/media-asset-kit/mlx-audio/venv`, model in `.../drama3/model` |
+| Memory | 48 GB of unified memory or more (SGLang-Omni's Apple Silicon page; 32 GB only fits 3-bit, which this workflow does not install) |
+| Download | about 24 GB |
+| Server | none: each line loads the model, speaks, and exits; no port is opened |
+
+Measured on 2026-11-26 on a Mac mini (M5 Pro, 64 GB): about 7 s per line
+including the model load, peak MLX memory 25.8 GB; local Whisper heard
+Traditional Chinese lines word for word (no conversion to Simplified, unlike
+Ming); `[語氣溫柔]` style cues were obeyed, not read aloud; "2題" was read as
+兩題. The weights are a community conversion, not a Fish Audio release.
+
+1. `drama3-local check` must say `ok route=mlx`.
+2. `python3 <media-asset-kit>/scripts/media_kit.py install drama3` lists the
+   download; after the user agrees, rerun with `--yes`. It ends with a smoke
+   line in a random voice.
+3. `drama3-local voice --server mlx --gender female|male --audio <wav>
+   --text-file <txt> --name <label> --consent` for each gender, then
+   `drama3-local ping`.
+
+`media_kit.py drama3` refuses to start while the ACE-Step server is up (two
+large models at once run out of memory); stop it with
+`media_kit.py song-server stop`. Do not run the local image editor at the same
+time either. The runner stays offline (`HF_HUB_OFFLINE=1`).
 
 ## Install (on the GPU host, only after `check` says ok)
 
@@ -870,11 +917,12 @@ LazyPack Item 02's Google Workspace MCP listens on 127.0.0.1:8000.
 
 ## Voices
 
-The server has no voice library. Each gender needs one reference clip (one
+There is no voice library. Each gender needs one reference clip (one
 speaker, 60 s or shorter) and its exact transcript, registered with
-`drama3-local voice --gender female|male --audio <wav> --text-file <txt> --name <label> --consent`.
-For fish-speech the clip is uploaded once and voice-reply then sends only its
-ID; for SGLang-Omni voice-reply sends the clip with every request.
+`drama3-local voice --gender female|male --audio <wav> --text-file <txt> --name <label> --consent`
+(add `--server mlx` on a Mac). For fish-speech the clip is uploaded once and
+voice-reply then sends only its ID; for SGLang-Omni voice-reply sends the clip
+with every request; for `mlx` the clip is read from disk for every line.
 
 Use only a clip of the user, of someone who agreed to this use, or of a
 designed voice (for example from `voxcpm2-voice-cloner`). The Drama 3 license
@@ -883,9 +931,11 @@ Audio's own catalog voices as clone references.
 
 ## Privacy
 
+- Server type `mlx`: the text and reference clip never leave this Mac
+  (`host=this-machine`).
 - Server URL on loopback (`127.0.0.1`, `localhost`) and the port is not an SSH
-  tunnel: the text and reference clip stay on this machine. This is the only
-  case where confidential text may go to Drama 3.
+  tunnel: the text and reference clip stay on this machine. These two are the
+  only cases where confidential text may go to Drama 3.
 - Server on the LAN, an SSH tunnel to another machine, or a rented GPU: the
   text and clip are sent to that machine.
 - A failed local request falls back to the on-device Apple voice only, never
@@ -1143,19 +1193,24 @@ chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/breeze_voice.py"
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/drama3_local.py")"
 cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/drama3_local.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_DRAMA3_LOCAL_PY_B716F58378'
 #!/usr/bin/env python3
-"""Fish Audio Drama 3 on your own NVIDIA server, for `voice-reply --drama3-backend local`.
+"""Fish Audio Drama 3 on your own machine, for `voice-reply --drama3-backend local`.
+
+Two kinds of machine: an NVIDIA server (fish-speech or SGLang-Omni, reached over HTTP),
+or a 48GB+ Apple Silicon Mac, where media-asset-kit's drama3 component runs the
+community 4-bit MLX weights per line with no server at all (route and server "mlx").
 
 Standard library only, so it also runs on a GPU host without voice-reply:
   ssh gpu-host 'python3 - check' < drama3_local.py
 
 Subcommands:
-  check   Probe this machine (OS, NVIDIA GPU, RAM, disk, Docker) and stop when it
-          cannot run Drama 3. Exit 0 = a route fits, 3 = stop.
+  check   Probe this machine (OS, NVIDIA GPU or Apple Silicon, RAM, disk, Docker) and
+          stop when it cannot run Drama 3. Exit 0 = a route fits, 3 = stop.
   plan    Print the install and start commands for the route that fits. Nothing
           is downloaded or installed by this script.
   voice   Register a consented reference voice for one gender (run where
           voice-reply runs). fish-speech servers get it uploaded and keep an ID.
-  ping    Check that the server answers, and whether it is on this machine.
+  ping    Check that the server (or, for mlx, the local install) answers, and whether
+          it is on this machine.
 """
 
 from __future__ import annotations
@@ -1188,6 +1243,13 @@ ROUTES = {
         "label": "SGLang-Omni＋官方 int4 權重（fishaudio/drama-3-int4，進階、未實測）",
         "checkpoint": "fishaudio/drama-3-int4", "weights_gb": 24, "min_vram": 30,
     },
+    # SGLang-Omni's Apple Silicon page (read 2026-11-25): 4-bit needs 48GB of unified memory,
+    # 32GB machines only fit 3-bit. Measured 2026-11-26 on a 64GB Mac mini: one line peaked at
+    # 25.8GB of MLX memory and took about 5 s including the model load.
+    "mlx": {
+        "label": "Apple Silicon Mac：media-asset-kit 的 drama3 元件（mlx-audio＋社群 4-bit 權重 mlx-community/fish-audio-drama-3-4bit）",
+        "checkpoint": "mlx-community/fish-audio-drama-3-4bit", "weights_gb": 24, "min_ram": 48,
+    },
 }
 # A 48 GB card reports 45-48 GiB, a 32 GB card about 31.8 GiB; the cut-offs sit below that.
 # One port for both servers. Upstream defaults (8080, 8000) collide with common local
@@ -1215,7 +1277,7 @@ def detect_os() -> dict:
             wsl = "microsoft" in Path("/proc/version").read_text().lower()
         except OSError:
             pass
-    return {"system": system, "wsl": wsl, "detail": platform.platform()}
+    return {"system": system, "wsl": wsl, "machine": platform.machine(), "detail": platform.platform()}
 
 
 def detect_gpus() -> list[dict]:
@@ -1272,7 +1334,9 @@ def assumed(raw: str) -> dict:
     gpus = [{"name": g.get("name", "assumed GPU"), "vram_gb": float(g.get("vram_gb", 0)),
              "compute_cap": float(g.get("compute_cap", 8.9)), "driver": "assumed"}
             for g in data.get("gpus", [])]
-    return {"os": {"system": data.get("os", "Linux"), "wsl": bool(data.get("wsl")), "detail": "assumed"},
+    system = data.get("os", "Linux")
+    machine = data.get("machine", "arm64" if system == "Darwin" else "x86_64")
+    return {"os": {"system": system, "wsl": bool(data.get("wsl")), "machine": machine, "detail": "assumed"},
             "gpus": sorted(gpus, key=lambda g: g["vram_gb"], reverse=True),
             "ram_gb": float(data.get("ram_gb", 0)), "disk_free_gb": float(data.get("disk_free_gb", 0)),
             "docker": bool(data.get("docker", True)), "nvidia_runtime": bool(data.get("nvidia_runtime", True))}
@@ -1280,13 +1344,30 @@ def assumed(raw: str) -> dict:
 
 # ---------------------------------------------------------------- evaluation
 
+def evaluate_mac(hw: dict) -> dict:
+    """A Mac never runs the NVIDIA servers; a 48GB+ Apple Silicon Mac runs the MLX weights in-process."""
+    blockers, notes, spec = [], [], ROUTES["mlx"]
+    if hw["os"].get("machine") != "arm64":
+        blockers.append("Intel Mac：沒有 CUDA，也不能跑 MLX；改用 NVIDIA 主機")
+    elif hw["ram_gb"] < spec["min_ram"]:
+        blockers.append(f"統一記憶體 {hw['ram_gb']}GB：Mac 的 4-bit 版要 {spec['min_ram']}GB 以上"
+                        "（SGLang-Omni 的 Apple Silicon 頁面；32GB 只放得下 3-bit，不在本流程內）")
+    else:
+        notes.append("社群移植的 MLX 4-bit 權重（不是 Fish 官方發布）；實測一句話記憶體峰值約 26GB，"
+                     "跑的時候不要同時開 ACE-Step 或本機改圖")
+        need = spec["weights_gb"] + 4
+        if hw["disk_free_gb"] < need:
+            blockers.append(f"硬碟只剩 {hw['disk_free_gb']:.0f}GB：權重約 {spec['weights_gb']}GB，加上環境估計要 {need}GB 以上")
+    return {"route": None if blockers else "mlx", "blockers": blockers, "notes": notes,
+            "best_gpu": None, "gpu_count": 0}
+
+
 def evaluate(hw: dict) -> dict:
     blockers, notes = [], []
     system = hw["os"]["system"]
     if system == "Darwin":
-        blockers.append("macOS 沒有 CUDA：官方 fish-speech、SGLang-Omni、vLLM-Omni 都只跑 NVIDIA 顯卡")
-        notes.append("Mac 只有社群做的 MLX 版本（非官方、未驗證、不在本安裝流程內），4-bit 權重約 24GB，統一記憶體要 32GB 以上才有機會")
-    elif system == "Windows":
+        return evaluate_mac(hw)
+    if system == "Windows":
         blockers.append("官方只支援 Linux 與 WSL：請在 WSL2 的 Ubuntu 裡執行本檢查與安裝")
     elif system != "Linux":
         blockers.append(f"不支援的作業系統：{system}")
@@ -1329,7 +1410,10 @@ def evaluate(hw: dict) -> dict:
 def print_report(hw: dict, ev: dict) -> None:
     best = ev["best_gpu"]
     print(f"os={hw['os']['system']}{' (WSL)' if hw['os']['wsl'] else ''} ram={hw['ram_gb']}GB disk_free={hw['disk_free_gb']:.0f}GB")
-    print(f"gpu={best['name'] + ' ' + str(best['vram_gb']) + 'GB' if best else 'none'} count={ev['gpu_count']}")
+    if hw["os"]["system"] == "Darwin":
+        print(f"gpu={'Apple Silicon (unified memory)' if hw['os'].get('machine') == 'arm64' else 'none'}")
+    else:
+        print(f"gpu={best['name'] + ' ' + str(best['vram_gb']) + 'GB' if best else 'none'} count={ev['gpu_count']}")
     for item in ev["blockers"]:
         print(f"STOP: {item}")
     for item in ev["notes"]:
@@ -1350,6 +1434,43 @@ def cmd_check(args: argparse.Namespace) -> int:
     return 0 if ev["route"] else 3
 
 
+def print_license(spec: dict) -> None:
+    print("# 權重下載約 %dGB。授權：Fish Audio Community License（研究與非商用免費；年營收低於 US$500,000 可商用；" % spec["weights_gb"])
+    print("# 對外提供 TTS 服務要另外簽約；不得未經同意模仿真人聲音；不得移除浮水印）。")
+
+
+def kit_path() -> Path | None:
+    """media-asset-kit sits next to voice-reply in the shared skills folder (absent when piped over ssh)."""
+    try:
+        kit = Path(__file__).resolve().parents[2] / "media-asset-kit" / "scripts" / "media_kit.py"
+    except (IndexError, OSError):
+        return None
+    return kit if kit.is_file() else None
+
+
+def media_kit_home() -> Path:
+    """Same lookup as media_kit.py default_home() on macOS."""
+    env = os.environ.get("MEDIA_KIT_HOME", "").strip()
+    if env:
+        return Path(env).expanduser()
+    data = os.environ.get("AGENT_DATA_HOME", "").strip()
+    return (Path(data).expanduser() if data else Path.home() / ".local/share/agent-tools") / "media-asset-kit"
+
+
+def print_mac_plan() -> int:
+    spec = ROUTES["mlx"]
+    kit = kit_path()
+    kit_cmd = f'python3 "{kit}"' if kit else "python3 <media-asset-kit>/scripts/media_kit.py"
+    print(f"# Drama 3 本機：{spec['label']}")
+    print_license(spec)
+    print(f"{kit_cmd} install drama3          # 先列下載量，使用者同意後再加 --yes")
+    print(f"{kit_cmd} install drama3 --yes")
+    print("drama3-local voice --server mlx --gender female --audio <wav> --text-file <txt> --name <label> --consent")
+    print('voice-reply --engine drama3 --drama3-backend local --voice-gender female "測試本機 Drama 3"')
+    print("# 不用開伺服器、不佔 port；每句話載入一次模型（約 5 秒），文字與參考音都留在這台 Mac。")
+    return 0
+
+
 def cmd_plan(args: argparse.Namespace) -> int:
     hw = assumed(args.assume_hardware) if args.assume_hardware else detect()
     ev = evaluate(hw)
@@ -1357,6 +1478,12 @@ def cmd_plan(args: argparse.Namespace) -> int:
         print_report(hw, ev)
         return 3
     route = args.route if args.route != "auto" else ev["route"]
+    if (route == "mlx") != (ev["route"] == "mlx"):
+        print("STOP: Mac 跑不了 fish-speech／SGLang-Omni（沒有 CUDA），請用 --route mlx 或 auto" if ev["route"] == "mlx"
+              else "STOP: mlx 只給 48GB 以上的 Apple Silicon Mac；這台請用 --route auto", file=sys.stderr)
+        return 3
+    if route == "mlx":
+        return print_mac_plan()
     if route == "fish-speech" and ev["route"] != "fish-speech":
         print("STOP: 這台的顯示記憶體不夠跑 FP8，請用 --route sglang 或 auto", file=sys.stderr)
         return 3
@@ -1364,8 +1491,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
     port = DEFAULT_PORT
     gpus = "device=0" if ev["best_gpu"]["vram_gb"] >= spec["min_vram"] and ev["best_gpu"]["compute_cap"] >= 8.9 else "all"
     print(f"# Drama 3 本機伺服器：{spec['label']}")
-    print("# 權重下載約 %dGB。授權：Fish Audio Community License（研究與非商用免費；年營收低於 US$500,000 可商用；" % spec["weights_gb"])
-    print("# 對外提供 TTS 服務要另外簽約；不得未經同意模仿真人聲音；不得移除浮水印）。")
+    print_license(spec)
     print("uv tool install --upgrade huggingface_hub   # 提供 hf 指令")
     print("mkdir -p ~/drama3/checkpoints ~/drama3/references && cd ~/drama3")
     if route == "fish-speech":
@@ -1496,7 +1622,9 @@ def cmd_voice(args: argparse.Namespace) -> int:
         print(f"dry-run would save local {args.gender}={args.name} server={server} url={url} -> {config_path()}")
         return 0
     local = config.setdefault("local", {})
-    local.update({"server": server, "url": url, args.gender: entry})
+    local.update({"server": server, args.gender: entry})
+    if server != "mlx":  # mlx has no server, so it keeps no URL
+        local["url"] = url
     path = config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -1507,6 +1635,10 @@ def cmd_voice(args: argparse.Namespace) -> int:
 
 def looks_like_drama3(server: str, url: str) -> tuple[bool, str]:
     """Something else may own the port (a 200 alone proves nothing), so check what answers."""
+    if server == "mlx":
+        home = media_kit_home()
+        ready = (home / "drama3" / "model" / "config.json").is_file() and (home / "mlx-audio" / "venv" / "bin" / "python").exists()
+        return ready, f"media-asset-kit drama3 {'installed' if ready else 'missing'} under {home}"
     try:
         if server == "fish-speech":
             with server_request(url + "/v1/health") as response:
@@ -1523,6 +1655,13 @@ def looks_like_drama3(server: str, url: str) -> tuple[bool, str]:
 
 def cmd_ping(args: argparse.Namespace) -> int:
     server, url = local_settings(load_config(), args.url, args.server)
+    if server == "mlx":
+        ok, detail = looks_like_drama3(server, url)
+        if ok:
+            print(f"ok server=mlx host=this-machine（不開伺服器，文字不離開這台 Mac） ({detail})")
+            return 0
+        print(f"not-ready server=mlx: {detail}. Run media_kit.py install drama3 first.", file=sys.stderr)
+        return 1
     where = "loopback（文字不離開這台電腦，除非這個 port 是 SSH 轉接到別台）" if is_loopback(url) else "remote（文字會送到那台機器）"
     ok, detail = looks_like_drama3(server, url)
     if ok:
@@ -1991,7 +2130,8 @@ local VoxCPM2 -> stop. --clone-engine fish|elevenlabs is opt-in only and never f
 Reply (default --use reply; decided 2026-11-01): Edge-TTS -> Apple neural -> say.
 --engine elevenlabs or breeze still starts a reply there on request; Fish Audio Drama 3
 (--engine drama3, cloud or --drama3-backend local) is opt-in only, and a failed local
-Drama 3 request goes straight to the macOS voice.
+Drama 3 request goes straight to the macOS voice. "Local" is your own NVIDIA server or,
+on a 48GB+ Apple Silicon Mac, media-asset-kit's MLX runner (server "mlx").
 1. Edge-TTS streaming or whole-file generation.
 2. macOS on-device voice: Apple neural Chenghan (male) or Shufen (female) through
    osascript; if that voice is missing, the female route uses say (Meijia) and the
@@ -2070,7 +2210,8 @@ DRAMA3_VOICE_ENV_BY_GENDER = {
 # Self-hosted Drama 3 servers: the official fish-speech API server (same /v1/tts
 # request as the cloud) and SGLang-Omni (/v1/audio/speech). drama3-local plan maps
 # both to port 8091, away from upstream 8000/8080 (Item 02's Google MCP uses 8000).
-DRAMA3_LOCAL_SERVERS = ("fish-speech", "sglang")
+# "mlx" is no server: media-asset-kit runs the 4-bit MLX weights on this Mac, per line.
+DRAMA3_LOCAL_SERVERS = ("fish-speech", "sglang", "mlx")
 DRAMA3_LOCAL_DEFAULT_URL = "http://127.0.0.1:8091"
 # Ming 3.0 and BreezyVoice run on a GPU machine (or a Colab session behind your own command);
 # each machine switches them on in engines.json. Placeholders in "command":
@@ -2237,8 +2378,9 @@ def parse_args() -> argparse.Namespace:
         default=os.environ.get("VOICE_REPLY_DRAMA3_BACKEND", "cloud"),
         help=(
             "With --engine drama3: 'cloud' is api.fish.audio; 'local' is your own "
-            "Drama 3 server (see drama3-local). A failed local request never falls "
-            "back to a cloud engine."
+            "Drama 3 server, or media-asset-kit's MLX runner on a 48GB+ Apple Silicon "
+            "Mac (see drama3-local). A failed local request never falls back to a "
+            "cloud engine."
         ),
     )
     parser.add_argument(
@@ -3033,6 +3175,23 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         raw_path.unlink(missing_ok=True)
 
 
+def deliver_audio(raw_path: Path, target_path: Path | None, suffix: str, prefix: str) -> tuple[bool, str]:
+    """Play a finished take, or save it to --out (converting with ffmpeg when the suffix differs)."""
+    if not target_path:
+        play_file(raw_path)
+    elif target_path.suffix.lower() == suffix:
+        raw_path.replace(target_path)
+    else:
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            return False, f"{prefix}-conversion-needs-ffmpeg"
+        subprocess.run(
+            [ffmpeg, "-y", "-i", str(raw_path), str(target_path)],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    return True, str(target_path or "<temp>")
+
+
 def drama3_request(
     url: str, body: dict, headers: dict, suffix: str, args: argparse.Namespace,
     prefix: str, secret: str | None,
@@ -3058,19 +3217,7 @@ def drama3_request(
             raw_path.write_bytes(response.read())
         if not raw_path.stat().st_size:
             return False, f"{prefix}-failed:empty-audio"
-        if not target_path:
-            play_file(raw_path)
-        elif target_path.suffix.lower() == suffix:
-            raw_path.replace(target_path)
-        else:
-            ffmpeg = shutil.which("ffmpeg")
-            if not ffmpeg:
-                return False, f"{prefix}-conversion-needs-ffmpeg"
-            subprocess.run(
-                [ffmpeg, "-y", "-i", str(raw_path), str(target_path)],
-                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-        return True, str(target_path or "<temp>")
+        return deliver_audio(raw_path, target_path, suffix, prefix)
     except urllib.error.HTTPError as exc:
         detail = " ".join(exc.read().decode("utf-8", "replace").split())[:200]
         if secret:
@@ -3126,6 +3273,8 @@ def drama3_local_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
             f"hint=drama3-local voice --gender {args.voice_gender} --audio <wav> --text-file <txt> --name <label> --consent"
         )
     label = entry.get("name") or args.voice_gender
+    if server == "mlx":
+        return drama3_mlx_file(text, args, entry, label)
     host = "loopback" if is_loopback(url) else "remote"
     if args.dry_run:
         return (
@@ -3154,6 +3303,43 @@ def drama3_local_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     if not ok:
         return False, out
     return True, f"mode=drama3-local-file voice={label} server={server} host={host} output={out}"
+
+
+def drama3_mlx_file(text: str, args: argparse.Namespace, entry: dict, label: str) -> tuple[bool, str]:
+    """Apple Silicon: media-asset-kit runs Drama 3 with mlx-audio, offline, so the text never leaves this Mac."""
+    audio = Path(entry["ref_audio"]).expanduser()
+    if not audio.is_file():
+        return False, f"drama3-local-ref-audio-missing:{audio}"
+    target_path = Path(args.out).expanduser() if args.out else None
+    if args.dry_run:
+        return True, (f"dry-run mode=drama3-local-file voice={label} server=mlx host=this-machine "
+                      f"chars={len(text)} output={target_path or '<temp>'}")
+    kit = Path(__file__).resolve().parents[2] / "media-asset-kit/scripts/media_kit.py"
+    if target_path:
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, raw_name = tempfile.mkstemp(prefix=".voice-reply-drama3-", suffix=".wav",
+                                    dir=target_path.parent if target_path else None)
+    os.close(fd)
+    raw_path = Path(raw_name)
+    try:
+        done = subprocess.run(
+            [sys.executable, str(kit), "drama3", "--text", text, "--ref-audio", str(audio),
+             "--ref-text", str(entry.get("ref_text") or ""), "--out", str(raw_path)],
+            capture_output=True, text=True, timeout=int(os.environ.get("VOICE_REPLY_GPU_TIMEOUT", "1800")),
+        )
+        if done.returncode != 0 or not raw_path.stat().st_size:
+            tail = " ".join((done.stdout + done.stderr).split())[-200:]
+            return False, f"drama3-local-failed:{tail or f'exit {done.returncode}'}"
+        ok, out = deliver_audio(raw_path, target_path, ".wav", "drama3-local")
+        if not ok:
+            return False, out
+        return True, f"mode=drama3-local-file voice={label} server=mlx host=this-machine output={out}"
+    except subprocess.TimeoutExpired:
+        return False, "drama3-local-timeout"
+    except Exception as exc:
+        return False, concise_error("drama3-local-failed", exc)
+    finally:
+        raw_path.unlink(missing_ok=True)
 
 
 async def edge_stream(text: str, args: argparse.Namespace) -> tuple[bool, str]:
@@ -3540,7 +3726,8 @@ async def run() -> int:
         print(f"fallback=edge reason={msg}", file=sys.stderr)
 
     # Fish Audio Drama 3 is opt-in only (--engine drama3): the cloud is paid per
-    # character, the local backend needs your own NVIDIA server. On failure, strip
+    # character, the local backend needs your own NVIDIA server or a 48GB+ Apple
+    # Silicon Mac with media-asset-kit's drama3 component. On failure, strip
     # its direction markup so the next engine does not read it aloud.
     if args.engine == "drama3":
         local = args.drama3_backend == "local"
@@ -3624,6 +3811,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 SCRIPT = SCRIPTS_DIR / "voice_reply.py"
 sys.path.insert(0, str(SCRIPTS_DIR))
 import voice_reply as vr  # noqa: E402
+import drama3_local as d3  # noqa: E402
 
 
 FAKE_KEY = "sk_fake_voice_reply_test_key_0000"
@@ -4270,6 +4458,95 @@ class BreezeSpeakerBoostTests(unittest.TestCase):
         with mock.patch.object(sys, "argv", ["voice_reply.py", "--voice-gender", "male", "x"]), \
                 mock.patch.dict(os.environ, {"VOICE_REPLY_BREEZE_SPEAKER_BOOST": "1"}):
             self.assertTrue(vr.parse_args().breeze_speaker_boost)
+
+
+class Drama3MlxTests(unittest.TestCase):
+    """Local Drama 3 on a 48GB+ Apple Silicon Mac: media-asset-kit runs it, no server, text stays here."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        ref = self.dir / "ref.wav"
+        ref.write_bytes(b"RIFF0000WAVE")
+        self.config = {"local": {"server": "mlx", "female": {
+            "name": "設計女聲", "ref_audio": str(ref), "ref_text": "參考句", "consent": True}}}
+
+    def run_local(self, *extra: str, runner=None):
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(vr, "load_drama3_config", return_value=self.config))
+            stack.enter_context(mock.patch.object(vr, "drama3_request", must_not_run("drama3_request")))
+            stack.enter_context(mock.patch.object(vr, "edge_file", must_not_run_async("edge_file")))
+            stack.enter_context(mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")))
+            if runner:
+                stack.enter_context(mock.patch.object(vr.subprocess, "run", side_effect=runner))
+            return run_cli("--engine", "drama3", "--drama3-backend", "local", "--voice-gender", "female",
+                           *extra, "[開心] 測試")
+
+    def test_dry_run_reports_this_machine(self) -> None:
+        code, out, _ = self.run_local("--dry-run")
+        self.assertEqual(code, 0)
+        self.assertIn("server=mlx host=this-machine", out)
+
+    def test_runs_media_kit_and_saves_the_take(self) -> None:
+        calls = []
+
+        def runner(argv, **_kw):
+            calls.append(argv)
+            Path(argv[argv.index("--out") + 1]).write_bytes(b"RIFFdata")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        target = self.dir / "line.wav"
+        code, out, _ = self.run_local("--out", str(target), runner=runner)
+        self.assertEqual(code, 0)
+        self.assertTrue(target.is_file())
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0][1].endswith("media-asset-kit/scripts/media_kit.py"))
+        self.assertEqual(calls[0][2], "drama3")
+        self.assertIn("[開心] 測試", calls[0])  # Drama 3 cues reach the model untouched
+        self.assertIn("server=mlx host=this-machine", out)
+        self.assertEqual([p for p in self.dir.iterdir() if p.name.startswith(".voice-reply-")], [])
+
+    def test_failure_falls_back_to_the_mac_voice_only(self) -> None:
+        def runner(argv, **_kw):
+            return subprocess.CompletedProcess(argv, 1, "", "STOP：ACE-Step 伺服器還開著")
+
+        with mock.patch.object(vr, "macos_local", return_value=(True, "mode=macos")) as mac:
+            code, _, err = self.run_local("--out", str(self.dir / "x.wav"), runner=runner)
+        self.assertEqual(code, 0)
+        self.assertIn("ACE-Step", err)
+        self.assertIn("cloud=skipped", err)
+        self.assertEqual(mac.call_args[0][0], "測試")  # markup stripped before the Apple voice
+
+    def test_missing_reference_clip_is_reported(self) -> None:
+        self.config["local"]["female"]["ref_audio"] = str(self.dir / "gone.wav")
+        with mock.patch.object(vr, "macos_local", return_value=(True, "mode=macos")):
+            code, _, err = self.run_local("--dry-run", "--no-fallback")
+        self.assertEqual(code, 1)
+        self.assertIn("drama3-local-ref-audio-missing", err)
+
+
+class Drama3LocalCheckTests(unittest.TestCase):
+    def evaluate(self, **hw):
+        return d3.evaluate(d3.assumed(json_dump(hw)))
+
+    def test_apple_silicon_from_48gb_runs_mlx(self) -> None:
+        for ram in (48, 64):
+            self.assertEqual(self.evaluate(os="Darwin", ram_gb=ram, disk_free_gb=500)["route"], "mlx")
+
+    def test_32gb_mac_stops_at_the_48gb_floor(self) -> None:
+        ev = self.evaluate(os="Darwin", ram_gb=32, disk_free_gb=500)
+        self.assertIsNone(ev["route"])
+        self.assertIn("48GB", ev["blockers"][0])
+
+    def test_intel_mac_and_full_disk_stop(self) -> None:
+        self.assertIsNone(self.evaluate(os="Darwin", machine="x86_64", ram_gb=64, disk_free_gb=500)["route"])
+        self.assertIsNone(self.evaluate(os="Darwin", ram_gb=64, disk_free_gb=10)["route"])
+
+    def test_nvidia_routes_unchanged(self) -> None:
+        self.assertEqual(self.evaluate(os="Linux", gpus=[{"vram_gb": 48}], ram_gb=64, disk_free_gb=200)["route"],
+                         "fish-speech")
+        self.assertIsNone(self.evaluate(os="Linux", gpus=[], ram_gb=64, disk_free_gb=200)["route"])
 
 
 if __name__ == "__main__":

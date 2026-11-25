@@ -785,16 +785,16 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SKILL_MD_0E95F5A366'
 ---
 name: media-asset-kit
-description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming 本機配音、Mac 本機改圖、Blender 預演。"
+description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機改圖、Blender"
-  version: "0.9.0"
+  version: "0.10.0"
   last-updated: "2026-11-26"
 ---
 
 # 影音素材工具箱
 
-八個做影片、做聲音、改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
+九個做影片、做聲音、改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
 
 | 元件 | 做什麼 | 本機／雲端 |
 | :-- | :-- | :-- |
@@ -803,6 +803,7 @@ metadata:
 | MiniMax H3 | 文字、首幀、首尾幀或參考圖＋參考聲音生成 4–15 秒影片；768P 可再重製成 2K | 雲端，按秒計費 |
 | BreezyVoice | 用一段參考聲音念新的台詞，台灣國語腔，可用注音修正讀音 | 本機，約 4GB，CPU 也能跑但很慢 |
 | Ming 3.0 | 用內建聲音或一段參考聲音念台詞（中國口音），很快 | 本機，約 2GB，**只限 Apple Silicon Mac** |
+| Fish Audio Drama 3 | 用一段參考聲音念台詞，可以加 `[語氣溫柔]` 這類表演指示；繁體直接念 | 本機，約 24GB，**只限 Apple Silicon Mac、統一記憶體 48GB 以上** |
 | ACE-Step 1.5 | 照歌詞唱出整首歌（XL turbo），MIT 可商用 | 本機，約 30–38GB，**只限 Apple Silicon Mac、統一記憶體 32GB 以上** |
 | 本機改圖 | 照中文指令修改一張圖（Qwen-Image-Edit-2511），圖不離開這台電腦；給 `image-generator` 用 | 本機，約 30GB，**只限 Apple Silicon Mac、統一記憶體 48GB 以上** |
 | Blender | 3D 預演、場景與 3D 素材 | 本機，約 1GB |
@@ -818,12 +819,13 @@ metadata:
 - 要生成一段 AI 影片，或把 `local-ai-short-film` 的鏡頭改在雲端生成（這台沒有符合需求的顯卡時）。
 - 要在有 GPU 的電腦裝 BreezyVoice：它是 `voice-reply` 旁白與克隆路線的第二個引擎（本工具箱的 `tts` 是預設 runner），也是 `local-ai-short-film` 上游念錯單句的備案。
 - 要在 Apple Silicon Mac 裝 Ming 3.0：它是 `voice-reply` 旁白與克隆路線的第一個引擎，本工具箱的 `ming` 是 Mac 上的預設 runner。
+- 要在 Apple Silicon Mac 裝 Fish Audio Drama 3：`voice-reply --engine drama3 --drama3-backend local` 在這台設成 `mlx` 時呼叫本工具箱的 `drama3`（使用者點名 Drama 3 才用）。
 - 要在 Apple Silicon Mac 本機改一張圖（Agent 沒有內建改圖工具，或照片不能上傳）：由 `image-generator` 的本機改圖路線呼叫本工具箱的 `edit`。
 - 難拍的鏡頭先用 Blender 排位置與運鏡。
 
 ## 什麼時候不要用
 
-- 一般旁白、語音回覆、角色台詞：經 `voice-reply`（旁白與台詞加 `--use narration`），不直接呼叫本工具箱的 `tts`；BreezyVoice 會不會上場由那台電腦的 `engines.json` 決定，順序見 `knowledge/聲音生成路由.md`。
+- 一般旁白、語音回覆、角色台詞：經 `voice-reply`（旁白與台詞加 `--use narration`），不直接呼叫本工具箱的 `tts`（`drama3` 也一樣：點名 Drama 3 時走 `voice-reply --engine drama3 --drama3-backend local`）；BreezyVoice 會不會上場由那台電腦的 `engines.json` 決定，順序見 `knowledge/聲音生成路由.md`。
 - 使用者本人的聲音：走 `voice-reply --breeze-profile <name>`（全域克隆路線，BreezyVoice 克隆由 voice-reply 檢查 `local_clone_consent` 後呼叫本工具箱），不直接拿本人錄音跑本工具箱的 `tts`（例外：`local-ai-short-film` 有工具照上游時，BreezyVoice 備案在上游 runtime 或 Colab 裡跑，本人同意的錄音可以當角色參考音；那不經本工具箱）。
 - 機密或不能上傳的內容：不用 MiniMax（會上傳提示詞與素材）。
 - 有 Google AI 方案或 Colab 單元、要照原流程把整支短劇做完：用 `local-ai-short-film` 的 Colab 模式（同一套參考圖鎖住角色長相，配音、配樂也在雲端），不是一鏡一鏡用 MiniMax API。
@@ -849,6 +851,7 @@ python3 "$K" install all --dry-run           # 看會裝什麼、裝到哪
 python3 "$K" install sfx separator blender   # 小的先裝
 python3 "$K" install breezyvoice             # 最大，裝完會自己試念一句
 python3 "$K" install ming                    # 只限 Apple Silicon Mac，約 2GB，裝完試念一句
+python3 "$K" install drama3                  # 只限 Apple Silicon Mac、48GB 以上；先只列下載量（約 24GB），同意後加 --yes，裝完試念一句
 python3 "$K" install acestep                 # 只限 Apple Silicon Mac；只列下載量（約 30–38GB），使用者同意後加 --yes，裝完試唱
 python3 "$K" install qwenedit                # 本機改圖，只限 Apple Silicon Mac；同樣先只列下載量（約 30GB），同意後加 --yes
 python3 "$K" status
@@ -866,6 +869,7 @@ python3 "$K" stems song.mp3 --out stems   # 完整品質（預設）；輸出 *(
 python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py" --stems stems --out bed.wav --source song.mp3 --keep 43.45-58.55   # 影片去人聲底軌，見 references/dialogue-bed.md
 python3 "$K" tts --text "連假要去哪裡？" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 預設 2 個版本；給 voice-reply runner 與上游備案用，一般台詞走 voice-reply
 python3 "$K" ming --text "今天的課程有3個重點。" --voice 灵楷 --out line.wav   # 或 --ref-audio 加 --ref-text，或 --instruct 用文字描述聲音；給 voice-reply runner 與試聽用，一般台詞走 voice-reply
+python3 "$K" drama3 --text "[語氣溫柔] 各位同學早安。" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 給 voice-reply runner 與試聽用；點名 Drama 3 時走 voice-reply
 python3 "$K" edit --image in.png --prompt "把背景換成教室，人物不變" --out out.png   # 本機改圖；照 image-generator〈本機改圖〉用
 python3 "$K" song --lyrics 歌詞.txt --style 標籤.txt --secs 90 --bpm 100 --key "C Major" --out song   # Mac 的 ACE-Step 唱詞歌，預設 4 版；先照 song-vocals.md 選路
 
@@ -887,6 +891,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。首幀模式的鏡頭有台詞時先告知並詢問：那段聲音由 H3 生成，不受男聲／女聲路線控制。拿不定時先各做一鏡給使用者看。
 - BreezyVoice 用在兩種情況：`voice-reply` 旁白與克隆路線在 `engines.json` 打開它的電腦上自動呼叫（使用者點名 BreezyVoice 時，在那台電腦用 `voice-reply --use narration --engine breezyvoice` 從它起跑）；`local-ai-short-film` 照上游時，H3 念錯、Ming 用不了或仍念錯的那幾句（通常由上游 runtime 或 Colab 自己跑）。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
 - Ming 3.0 只在 Apple Silicon Mac 由本工具箱執行；`voice-reply` 在 `engines.json` 打開 `ming` 又沒填 `command` 時自動呼叫 `media_kit.py ming`。繁體字會念錯，`ming_tts.py` 送進模型前自動逐字轉簡體並把數字轉國字，字幕與原稿不動（細節見 [references/components.md](references/components.md)〈Ming 3.0〉）。內建聲音是中國口音，旁白要用哪一個由使用者試聽後挑選，寫進 `engines.json` 的 `ming.voices`；不替使用者決定。要台灣腔時用 `--instruct` 描述聲音（聲音設計）做試聽：同一段描述每次都會是不同的聲音，所以使用者挑中的那一段要存下來當 `narration_refs` 參考音，之後每句都照它克隆，不要每句重新設計。
+- Fish Audio Drama 3 只在 Apple Silicon Mac（統一記憶體 48GB 以上）由本工具箱執行；`voice-reply` 的本機 Drama 3 在 `drama3_voices.json` 設成 `mlx` 時呼叫 `media_kit.py drama3`，點名才用，不進預設路線。參考聲音只用本人、已同意者或設計出來的聲音，由使用者試聽挑選後用 `drama3-local voice --server mlx` 登記。繁體直接念、不轉簡體；裝好後離線執行；ACE-Step 伺服器開著時會停下來。授權是 Fish Audio Community License（年營收 50 萬美元以下可商用、要保留浮水印）。細節見 [references/components.md](references/components.md)〈Fish Audio Drama 3〉。
 - 音效當提示音、和台詞放在一起時（原專案團隊公開教學影片的做法，當起點用）：短促的提示音比台詞早約 0.35 秒響起；尾音拖長的（例如「叮」）響起後至少等約 0.8 秒再開口。兩者疊在一起會蓋掉台詞的第一個音，片中 Boarding 就被聽成 Warding。調完要聽混好的版本。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
@@ -902,7 +907,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 與 Kie.ai 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
-- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`acestep`、`qwenedit` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
+- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`drama3`、`acestep`、`qwenedit` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
 
 ## 停止條件
 
@@ -911,11 +916,12 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 本工具箱的 BreezyVoice 參考聲音沒有使用權，或要直接拿使用者本人的聲音跑 `tts`（經 `voice-reply --breeze-profile` 克隆路線呼叫時由 voice-reply 檢查同意；另一個例外：`local-ai-short-film` 有工具照上游時，BreezyVoice 備案在上游 runtime 或 Colab 裡跑，本人同意的錄音可以當角色參考音；那不經本工具箱）。
 - 要把非 CC0 的檔案放進音效庫。
 - 唱詞歌：還沒問有沒有 Suno 與營利與否、Kie.ai 點數還沒給使用者確認、代操作 Suno 碰到登入或驗證碼、要營利卻只有 YuE2、這台跑不了選定的模型、`install acestep` 列出的下載量還沒給使用者確認，或沒人聽過候選。
+- 本機 Drama 3：`install drama3` 列出的下載量還沒給使用者確認、這台記憶體不到 48GB，或參考聲音沒有使用權。
 - 本機改圖：`install qwenedit` 列出的下載量還沒給使用者確認，或這台記憶體不到 48GB。
 
 ## 驗收
 
-- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音；本機改圖的 `mflux/smoke/smoke_edit.png` 畫面正中有紅色圓形。
+- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、Drama 3 的 `drama3/smoke/smoke.wav`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音；本機改圖的 `mflux/smoke/smoke_edit.png` 畫面正中有紅色圓形。
 - 音效：`sfx` 找得到檔案，路徑存在。
 - 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
 - 去人聲底軌：`vocal_bed.py` 報告的伴奏加人聲對原聲相關係數 ≥ 0.99、補回後說話時段比停頓的差距接近 0 dB、保留窗以外 VAD 偵測不到語音，並且有人試聽過。
@@ -951,6 +957,8 @@ media-asset-kit/
   separator/venv, models/   audio-separator 與 BS-RoFormer 模型
   breezyvoice/code, venv, model, textstub/, smoke/
   ming/venv, model, smoke/  Ming 3.0（只限 Apple Silicon Mac）
+  mlx-audio/venv            mlx-audio 共用環境（Drama 3 用；不動 Ming 的 venv）
+  drama3/model, smoke/      Fish Audio Drama 3 4-bit（只限 Apple Silicon Mac、48GB 以上）
   ace-step/code（.venv、checkpoints/）, smoke/, server.log, server.pid   ACE-Step 1.5（只限 Apple Silicon Mac）
   mflux/venv, models/（q4 模型、lightning/）, smoke/   本機改圖 Qwen-Image-Edit-2511（只限 Apple Silicon Mac）
 ```
@@ -1007,6 +1015,15 @@ media-asset-kit/
 - 聲音設計可以描述出台灣腔（2026-11-25 作者試聽確認），但**每次跑出來的聲音都不同**（同一段描述重跑，音檔就不一樣）。所以只拿來做試聽：挑中的那一段存下來當參考音，之後每句旁白都照它克隆，整支片才會是同一個聲音。照參考音克隆出來的新句子，台灣腔也保留下來（同日試聽確認）。合成出來的設計聲音不是任何人的聲音，當參考音不需要本人同意。
 - 輸出 44.1kHz 單聲道 wav；長句由 mlx-audio 自己切段，`ming_tts.py` 接成一個檔。偶爾停不下來或念錯時，重跑一次。
 - 授權：程式與權重 MIT，可商用；內建聲音的使用規範照上游 README 的使用聲明。
+
+## Fish Audio Drama 3（Apple Silicon）
+
+- 來源：社群轉成 MLX 的 `mlx-community/fish-audio-drama-3-4bit`（約 24GB，不是 Fish 官方發布），由 `mlx-audio` 執行（0.6.8 起內建 `fish_drama3`；一律裝最新版）。裝在 `mlx-audio/venv` 這個共用環境，和 Ming 的 venv 分開，升級一邊不會弄壞另一邊。只給統一記憶體 48GB 以上的 Apple Silicon Mac：SGLang-Omni 的 Apple Silicon 頁面寫 4-bit 要 48GB，32GB 只放得下 3-bit（本流程不裝）。NVIDIA 電腦改用 `voice-reply` 的 `drama3-local check`／`plan` 架 fish-speech 或 SGLang-Omni 伺服器。
+- 實測（2026-11-26，Mac mini M5 Pro 64GB）：一句 4–8 秒的話含載入約 5–7 秒，MLX 記憶體峰值 25.8GB；繁體字直接送進去，本機 Whisper 聽寫一字不差（和 Ming 不同，不必轉簡體）；`[語氣溫柔]` 這類方括號指示有照著演、不會被念出來；「2題」念成「兩題」。用 Ming 設計出來的台灣腔女聲當參考音，作者試聽確認台灣腔有保留。
+- 每句都重新載入模型（沒有常駐伺服器、不佔 port），長稿由 mlx-audio 依句子切段，不會切斷方括號指示或 `<whisper>` 這類成對標籤。
+- 沒給參考音時，每次都是不同的隨機聲音，只拿來做安裝試念；正式使用一律給參考音與一字不差的逐字稿（`voice-reply` 從 `drama3_voices.json` 讀，用 `drama3-local voice --server mlx` 登記）。
+- 執行時設 `HF_HUB_OFFLINE=1`，完全離線；ACE-Step 伺服器開著時 `drama3` 會停下來（兩個大模型一起跑記憶體不夠），也不要和本機改圖同時跑。
+- 授權：mlx-audio MIT；Drama 3 權重是 Fish Audio Community License v1.0：研究與非商用免費，年營收低於 50 萬美元可商用；對外提供 TTS 服務要另外簽約；不得移除浮水印；不得未經同意模仿可辨識的真人；轉散布要附授權聲明與「Built with Fish Audio」。
 
 ## ACE-Step 1.5（Apple Silicon）
 
@@ -1601,6 +1618,84 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BREEZYVOICE_TTS_PY_567CC9C4E6
 
+# media-asset-kit/scripts/drama3_tts.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/drama3_tts.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/drama3_tts.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_DRAMA3_TTS_PY_05C52992ED'
+#!/usr/bin/env python3
+"""Fish Audio Drama 3 runner for Apple Silicon (media-asset-kit skill). Runs inside the mlx-audio venv.
+
+Speaks a line with the community 4-bit MLX conversion of Drama 3 through mlx-audio, in the
+voice of a reference clip (wav + its exact transcript). Called by `media_kit.py drama3`,
+which picks the interpreter; voice-reply reaches it the same way for
+`--engine drama3 --drama3-backend local` when drama3_voices.json says server "mlx".
+
+  drama3_tts.py --home <DRAMA3_HOME> --text "..." --out out.wav --ref-audio ref.wav --ref-text "..."
+
+Text goes in as written. Traditional characters are read correctly (measured 2026-11-26 on
+a Mac mini M5 Pro: local Whisper heard every word), so unlike Ming there is no conversion
+to Simplified. Drama 3 cues such as [語氣溫柔] and paired tags such as <whisper>...</whisper>
+pass through; mlx-audio splits long text by sentence and never cuts inside a cue.
+Without a reference the voice changes on every run, so that is only for the install
+smoke test. Peak MLX memory is printed so callers can see what one line costs.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--home", type=Path, required=True, help="Drama 3 install folder (has model/)")
+    p.add_argument("--text", required=True)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--ref-audio")
+    p.add_argument("--ref-text")
+    args = p.parse_args(argv)
+    if bool(args.ref_audio) != bool(args.ref_text):
+        p.error("--ref-audio and --ref-text go together (the transcript must match the audio exactly)")
+
+    import mlx.core as mx
+    import numpy as np
+    import soundfile as sf
+    from mlx_audio.tts.utils import load_model
+
+    started = time.time()
+    model = load_model(args.home / "model")
+    loaded = time.time() - started
+    kwargs = {"text": args.text, "verbose": False}
+    if args.ref_audio:
+        kwargs["ref_audio"] = str(Path(args.ref_audio).expanduser())
+        kwargs["ref_text"] = args.ref_text
+    pieces, rate = [], None
+    for result in model.generate(**kwargs):
+        pieces.append(np.asarray(result.audio, dtype=np.float32).reshape(-1))
+        rate = result.sample_rate
+    peak = mx.get_peak_memory() / 2 ** 30
+    mx.clear_cache()
+    if not pieces or rate is None:
+        print("STOP：Drama 3 沒有產生聲音", file=sys.stderr)
+        return 1
+    audio = np.concatenate(pieces)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(args.out), audio, rate)
+    print(f"[ok] {args.out.name} {len(audio) / rate:.2f}s audio, load {loaded:.1f}s, "
+          f"total {time.time() - started:.1f}s, peak {peak:.1f}GB")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_DRAMA3_TTS_PY_05C52992ED
+
 # media-asset-kit/scripts/kie_suno.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_KIE_SUNO_PY_F12DD61D71'
@@ -2032,13 +2127,15 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" <<'AGENT_LAZYP
 
 Subcommands:
   detect    OS, disk, tools, and which components are installed (writes nothing)
-  install   sfx | separator | blender | breezyvoice | ming | acestep | qwenedit | all   (--dry-run shows the
-            plan; acestep and qwenedit download about 30-38GB each, so they need --yes and are never in "all")
+  install   sfx | separator | blender | breezyvoice | ming | drama3 | acestep | qwenedit | all   (--dry-run shows
+            the plan; drama3, acestep and qwenedit download about 24-38GB each, so they need --yes and are
+            never in "all")
   status    installed versions, sizes and paths, from install-state.json and live checks
   sfx       search the CC0 sound-effect library by keyword / category / length
   stems     split a song or recording into vocals and accompaniment (BS-RoFormer)
   tts       speak a line in a reference voice with BreezyVoice (Taiwanese Mandarin)
   ming      speak a line with Ming 3.0 (Apple Silicon, MLX): built-in voice, reference voice or voice design
+  drama3    speak a line with Fish Audio Drama 3 (Apple Silicon, MLX, 48GB+) in a reference voice
   song      sing given lyrics with ACE-Step 1.5 XL-turbo (Apple Silicon): one take per seed
   song-server  status | stop the local ACE-Step API server (127.0.0.1 only)
   edit      edit an image locally with Qwen-Image-Edit-2511 (Apple Silicon, offline once installed)
@@ -2134,10 +2231,20 @@ QWEN_LIGHTNING_FILE = "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetenso
 QWEN_PYTHON = "3.12"
 QWEN_MIN_RAM_GB = 48      # peak MLX memory was 31GB at 1024x1024 (whole machine 53.7GB, 4GB swap) on 64GB
 QWEN_MAX_SIDE = 1024      # larger sources are scaled down first: time grows with pixel count
+# Fish Audio Drama 3 on Apple Silicon: mlx-audio (fish_drama3 is built in from 0.6.8) runs the community 4-bit
+# MLX conversion (about 24GB). Fish Audio Community License: free under US$500k revenue a year, keep the notice
+# and the watermark, never imitate a real person without consent. SGLang-Omni's Apple Silicon page asks for
+# 48GB for 4-bit (32GB only fits 3-bit); one line peaked at 25.8GB of MLX memory on 2026-11-26. The venv
+# (mlx-audio/venv) is shared with other mlx-audio models and never touches Ming's venv.
+DRAMA3_MODEL = "mlx-community/fish-audio-drama-3-4bit"
+DRAMA3_PYTHON = "3.12"
+DRAMA3_PACKAGES = ["mlx-audio", "soundfile"]
+DRAMA3_MIN_RAM_GB = 48
 # GB each component needs free before it starts (download + install + headroom)
-NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8, "ming": 3, "acestep": 45, "qwenedit": 35}
-COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming", "acestep", "qwenedit"]
-BIG_COMPONENTS = {"acestep", "qwenedit"}   # need --yes and are never part of "all"
+NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8, "ming": 3, "drama3": 28, "acestep": 45,
+            "qwenedit": 35}
+COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming", "drama3", "acestep", "qwenedit"]
+BIG_COMPONENTS = {"drama3", "acestep", "qwenedit"}   # need --yes and are never part of "all"
 
 
 # ---------------------------------------------------------------- basics
@@ -2352,6 +2459,10 @@ def component_status(home: Path) -> dict:
                     and (ace / "code" / "checkpoints" / ACE_DIT).exists() and bool(ace_lm(home))
                     and bool(state.get("acestep", {}).get("smoke")),
                     "path": str(ace), "lm": ace_lm(home), "apple_silicon": apple_silicon()},
+        "drama3": {"installed": venv_python(home / "mlx-audio" / "venv").exists()
+                   and (home / "drama3" / "model" / "config.json").exists()
+                   and bool(state.get("drama3", {}).get("smoke")),
+                   "path": str(home / "drama3"), "apple_silicon": apple_silicon()},
         "qwenedit": {"installed": venv_bin(home / "mflux" / "venv", "mflux-generate-qwen-edit").exists()
                      and qwen_model_dir(home).joinpath("transformer").exists()
                      and bool(state.get("qwenedit", {}).get("smoke")),
@@ -2538,6 +2649,42 @@ def install_ming(home: Path, dry: bool) -> dict:
     return info
 
 
+def install_drama3(home: Path, dry: bool) -> dict:
+    root, venv = home / "drama3", home / "mlx-audio" / "venv"
+    model = root / "model"
+    ram = unified_memory_gb()
+    gb = hf_repo_gb(DRAMA3_MODEL)
+    here = (model / "config.json").exists()
+    print(f"Fish Audio Drama 3：Python {DRAMA3_PYTHON} venv {venv}（{'、'.join(DRAMA3_PACKAGES)}，裝最新版；"
+          f"和其他 mlx-audio 模型共用，不動 Ming 的 venv）；模型 {DRAMA3_MODEL}"
+          f"（{'查不到大小' if gb is None else f'{gb}GB'}{'，已在本機，只核對' if here else ''}）→ {model}；"
+          f"統一記憶體 {ram:.0f}GB")
+    total = 0 if here or gb is None else gb
+    print(f"  這次要下載約 {total:.1f}GB；授權：mlx-audio MIT，Drama 3 是 Fish Audio Community License"
+          "（年營收 50 萬美元以下可商用，要保留授權聲明與浮水印，不得未經同意模仿真人）。")
+    if ram < DRAMA3_MIN_RAM_GB:
+        raise SystemExit(f"STOP：統一記憶體 {ram:.0f}GB，低於 {DRAMA3_MIN_RAM_GB}GB；4-bit 版一句話峰值約 26GB"
+                         "（32GB 的 Mac 只放得下 3-bit，不在本流程內）。")
+    if dry:
+        return {"planned_gb": total}
+    if not shutil.which("uv"):
+        raise SystemExit("STOP：找不到 uv（LazyPack Item 34 會安裝）。")
+    step(["uv", "python", "install", DRAMA3_PYTHON])
+    if not venv_python(venv).exists():
+        step(["uv", "venv", "--python", DRAMA3_PYTHON, venv])
+    py = venv_python(venv)
+    step(["uv", "pip", "install", "--python", py, "--upgrade"] + DRAMA3_PACKAGES)
+    step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({DRAMA3_MODEL!r}, local_dir={str(model)!r})"])
+    info = {"model": DRAMA3_MODEL, "python": DRAMA3_PYTHON, "venv": str(venv), "memory_gb": round(ram),
+            "mlx_audio": run([py, "-c", "import importlib.metadata as m; print(m.version('mlx-audio'))"])}
+    print("Drama 3 試念一句（沒有參考音，聲音每次都不同）…", flush=True)
+    sample = root / "smoke" / "smoke.wav"
+    if drama3(home, text="今天天氣真好，我們去公園散步。", out=str(sample)) != 0 or not sample.exists():
+        raise SystemExit("STOP：Drama 3 試念失敗；看上面的錯誤訊息。")
+    info["smoke"] = str(sample)
+    return info
+
+
 def install_acestep(home: Path, dry: bool) -> dict:
     root = home / "ace-step"
     code, ck = root / "code", root / "code" / "checkpoints"
@@ -2646,19 +2793,20 @@ def write_test_png(path: Path, w: int, h: int) -> None:
 
 
 INSTALLERS = {"sfx": install_sfx, "separator": install_separator, "blender": install_blender,
-              "breezyvoice": install_breezyvoice, "ming": install_ming, "acestep": install_acestep,
-              "qwenedit": install_qwenedit}
+              "breezyvoice": install_breezyvoice, "ming": install_ming, "drama3": install_drama3,
+              "acestep": install_acestep, "qwenedit": install_qwenedit}
 
 
 def cmd_install(args: argparse.Namespace) -> int:
     home = args.home
     names = [c for c in COMPONENTS if c not in BIG_COMPONENTS] if "all" in args.components else args.components
     if "all" in args.components:
-        print("（acestep、qwenedit 各要下載約 30–38GB，不含在 all 裡；要裝就另外指名。）")
-    folders = {"acestep": home / "ace-step", "qwenedit": home / "mflux"}
+        print("（drama3、acestep、qwenedit 各要下載約 24–38GB，不含在 all 裡；要裝就另外指名。）")
+    folders = {"drama3": home / "drama3", "acestep": home / "ace-step", "qwenedit": home / "mflux"}
     for name in names:
-        if name in ("ming", "acestep", "qwenedit") and not apple_silicon():
+        if name in ("ming", "drama3", "acestep", "qwenedit") and not apple_silicon():
             where = {"ming": "NVIDIA 電腦照 local-ai-short-film 上游的 make_ming.py。",
+                     "drama3": "NVIDIA 電腦用 voice-reply 的 drama3-local check／plan 架 fish-speech 或 SGLang-Omni 伺服器。",
                      "acestep": "NVIDIA 電腦照 local-ai-short-film 上游的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。",
                      "qwenedit": "其他電腦用 Agent 內建的生圖／改圖工具（image-generator）。"}[name]
             print(f"\n=== {name} ===\n{name} 只給 Apple Silicon Mac 用；{where}")
@@ -2805,6 +2953,34 @@ def cmd_ming(args: argparse.Namespace) -> int:
         return 2
     return ming(args.home, text=args.text, out=args.out, voice=args.voice, ref_audio=args.ref_audio,
                 ref_text=args.ref_text, instruct=args.instruct)
+
+
+def drama3(home: Path, *, text: str, out: str, ref_audio: str | None = None, ref_text: str | None = None) -> int:
+    root = home / "drama3"
+    py = venv_python(home / "mlx-audio" / "venv")
+    if not apple_silicon():
+        print("drama3 只給 Apple Silicon Mac 用；NVIDIA 電腦用 voice-reply 的 drama3-local plan 架伺服器。")
+        return 1
+    if not (py.exists() and (root / "model" / "config.json").exists()):
+        print("Drama 3 還沒裝：media_kit.py install drama3 先列下載量，使用者同意後加 --yes。")
+        return 1
+    if ace_health():
+        print("STOP：ACE-Step 伺服器還開著，兩個大模型一起跑記憶體不夠；先 media_kit.py song-server stop。")
+        return 1
+    cmd = [py, HERE / "drama3_tts.py", "--home", root, "--text", text, "--out", Path(out).expanduser().resolve()]
+    if ref_audio:
+        cmd += ["--ref-audio", Path(ref_audio).expanduser().resolve(), "--ref-text", ref_text or ""]
+    # Everything is on disk: stay offline so a confidential line never needs the network.
+    env = {**os.environ, "PYTHONUTF8": "1", "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
+    return subprocess.run([str(c) for c in cmd], env=env).returncode
+
+
+def cmd_drama3(args: argparse.Namespace) -> int:
+    if not (args.text and args.out) or bool(args.ref_audio) != bool(args.ref_text):
+        print("需要 --text、--out；參考聲音要 --ref-audio 與 --ref-text 一起給（逐字稿要一字不差）。"
+              "沒給參考音時聲音每次都不同，只拿來試裝。")
+        return 2
+    return drama3(args.home, text=args.text, out=args.out, ref_audio=args.ref_audio, ref_text=args.ref_text)
 
 
 def ace_lm(home: Path) -> str | None:
@@ -3092,7 +3268,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("install")
     p.add_argument("components", nargs="+", choices=COMPONENTS + ["all"])
     p.add_argument("--dry-run", action="store_true")
-    p.add_argument("--yes", action="store_true", help="acestep 下載量大，使用者同意後才加")
+    p.add_argument("--yes", action="store_true", help="drama3、acestep、qwenedit 下載量大，使用者同意後才加")
     p.set_defaults(func=cmd_install)
     sub.add_parser("status").set_defaults(func=cmd_status)
     p = sub.add_parser("sfx", help="找音效")
@@ -3124,6 +3300,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ref-audio")
     p.add_argument("--ref-text")
     p.set_defaults(func=cmd_ming)
+    p = sub.add_parser("drama3", help="Fish Audio Drama 3 配音（Apple Silicon，48GB 以上）")
+    p.add_argument("--text", help="要念的文字；[語氣溫柔] 這類指示不會被念出來")
+    p.add_argument("--out")
+    p.add_argument("--ref-audio", help="參考聲音（只用本人、已同意者或設計出來的聲音）")
+    p.add_argument("--ref-text", help="參考音的逐字稿，要一字不差")
+    p.set_defaults(func=cmd_drama3)
     p = sub.add_parser("song", help="ACE-Step 唱詞歌（Apple Silicon）")
     p.add_argument("--lyrics", required=True, help="歌詞檔（或直接給文字），方括號段落標籤")
     p.add_argument("--style", required=True, help="風格標籤檔（或直接給文字），英文逗號關鍵字，語言放第一個")
