@@ -1019,7 +1019,7 @@ media-asset-kit/
 ## Fish Audio Drama 3（Apple Silicon）
 
 - 來源：社群轉成 MLX 的 `mlx-community/fish-audio-drama-3-4bit`（約 24GB，不是 Fish 官方發布），由 `mlx-audio` 執行（0.6.8 起內建 `fish_drama3`；一律裝最新版）。裝在 `mlx-audio/venv` 這個共用環境，和 Ming 的 venv 分開，升級一邊不會弄壞另一邊。只給統一記憶體 48GB 以上的 Apple Silicon Mac：SGLang-Omni 的 Apple Silicon 頁面寫 4-bit 要 48GB，32GB 只放得下 3-bit（本流程不裝）。NVIDIA 電腦改用 `voice-reply` 的 `drama3-local check`／`plan` 架 fish-speech 或 SGLang-Omni 伺服器。
-- 實測（2026-11-26，Mac mini M5 Pro 64GB）：一句 4–8 秒的話含載入約 5–7 秒，MLX 記憶體峰值 25.8GB；繁體字直接送進去，本機 Whisper 聽寫一字不差（和 Ming 不同，不必轉簡體）；`[語氣溫柔]` 這類方括號指示有照著演、不會被念出來；「2題」念成「兩題」。用 Ming 設計出來的台灣腔女聲當參考音，作者試聽確認台灣腔有保留。
+- 實測（2026-11-26，Mac mini M5 Pro 64GB）：一句 4–8 秒的話含載入約 5–7 秒，MLX 記憶體峰值 25.8GB；繁體字直接送進去，本機 Whisper 聽寫一字不差（和 Ming 不同，不必轉簡體）；`[語氣溫柔]` 這類方括號指示有照著演、不會被念出來；「2題」念成「兩題」。用 Ming 設計出來的台灣腔男聲、女聲當參考音，作者試聽確認兩種台灣腔都有保留。
 - 每句都重新載入模型（沒有常駐伺服器、不佔 port），長稿由 mlx-audio 依句子切段，不會切斷方括號指示或 `<whisper>` 這類成對標籤。
 - 沒給參考音時，每次都是不同的隨機聲音，只拿來做安裝試念；正式使用一律給參考音與一字不差的逐字稿（`voice-reply` 從 `drama3_voices.json` 讀，用 `drama3-local voice --server mlx` 登記）。
 - 執行時設 `HF_HUB_OFFLINE=1`，完全離線；ACE-Step 伺服器開著時 `drama3` 會停下來（兩個大模型一起跑記憶體不夠），也不要和本機改圖同時跑。
