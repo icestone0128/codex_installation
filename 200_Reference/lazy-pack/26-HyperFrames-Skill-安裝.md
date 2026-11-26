@@ -503,7 +503,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `edit-auto-editor` | Auto-Editor through `smart_cut.py` for silence/pace cleanup; assess VFR/CFR and stream-order risk. |
 | `edit-ffmpeg-clip` | FFmpeg/`clip_cut.py` for deterministic trims, splices, remuxing, or highlight extraction. |
 | `compose-hyperframes` | Preferred seekable HTML composition and render route. |
-| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。沒有共用腳本：選用時由專案自寫錄製腳本，寫法照 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取（每個專案自寫）〉（`?render=true`、固定 viewport、優先用本機 Chrome、不自動下載瀏覽器、轉成固定幀率的 H.264／`yuv420p`）；評估寫腳本的時間、即時錄影掉幀的風險，以及 HyperFrames 能否直接 seek 同一頁。 |
+| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。共用腳本 `video-creation-automation/scripts/record_html.py`，以 `python-tools-python` 執行：假時鐘逐格推進＋動畫對時＋截圖，ffmpeg 編成固定幀率的 H.264／`yuv420p`，可重現（用法見 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取〉）；缺無頭 Chromium 時只提示安裝指令，不自動下載。評估 `<video>` 或不靠計時器驅動的畫面能否跟上假時鐘、WebGL 重的頁面的錄製時間，以及 HyperFrames 能否直接 seek 同一頁。 |
 | `translate-remotion` | Remotion source lint, mechanical translation, escape hatch, and gap documentation. |
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |

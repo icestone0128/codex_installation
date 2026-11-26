@@ -27,7 +27,7 @@
 
 ## Next action
 
-- **影像類上游全面核對（11-27 完成）**：12 個上游影像 repo 逐項核對並整合，Mac 都有解法；逐項結果、沒實跑的項目與待決定事項在 `100_Todo/backlog.md`〈影像類上游全面核對（11-27 凌晨）〉。上游 `codex-review` 11-27 決定採用（預設模型 `gpt-6.1-sol`，交片前送一輪）；待 Arry 決定：Blender MCP 裝不裝。
+- **影像類上游全面核對（11-27 完成）**：12 個上游影像 repo 逐項核對並整合，Mac 都有解法；逐項結果、沒實跑的項目與待決定事項在 `100_Todo/backlog.md`〈影像類上游全面核對（11-27 凌晨）〉。上游 `codex-review` 11-27 決定採用（預設模型 `gpt-6.1-sol`，交片前送一輪）；Blender MCP 11-27 已裝（三個 Agent，Item 02 安裝器）；cv2、Playwright 已進共用 python-tools；先前沒實跑的項目除了 Keynote／PowerPoint 點播都跑過了。終端機 `claude -p` 登入過期要 Arry 重新登入；MCP 變 13 個，超過門檻 12。
 - **Mac 本機路線（11-26 完成）**：這台不必開 Colab，短片與饒舌對決都能用 `film_mac.py run` 一個指令跑完；逐項結果在 `100_Todo/backlog.md`〈Mac 本機路線全面接進 skill（11-26）〉〈Mac 一個指令做片、饒舌對決、多人白模（11-26 晚）〉。要人聽看的：換字成品（對決迷你場第一版「分」被切短，Ming 分段照上游改成 50 字後重念，Arry 11-26 23:00 聽過新版可以）。還沒做：整場 49 鏡原尺寸（估十小時以上）。BreezyVoice（片 `fixed`、對決 `DJ_TTS=breezyvoice`）11-26 深夜已接上：短片跑通；對決 DJ 有兩句沒過上游的聽寫關卡，Mac 的 DJ 仍先用 Ming。
 - 其他 Mac 開工時（11-24 Drive 重建資料庫的後續）：hook 由 startup-sync 第 8 步自動抓；skill 腳本的執行權限要先跑 `sync-lazypack-embeds.py --dry-run`，若出現只差 `chmod +x` 的 Item，照 `codex_symlink/memories/archive/2026-11-24-skills執行權限恢復清單.tsv` 第一欄逐檔 `chmod u+x`，不要直接同步（會把 LazyPack 的 `chmod` 行刪掉）。
 - 11-23 mathruffian 上游：Arry 決定在 AGENTS.md 加第五類版本例外（舊載入格式的相容上限），3D 格（three.js）同日修好驗收問題後整合進 `code-animation-video` 0.4.7；版本檢查腳本日後可補 `npm pack` 規則與「相容上限」允許寫法（選做）；舊草稿 `100_Todo/drafts/threejs-frames/` 已不需要，等 Arry 同意再移到垃圾桶。
@@ -46,4 +46,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-27 00:45，Claude（Opus 5.5），device=Mac-mini；影像類上游 12 repo 全面核對後整合：`media-asset-kit` 0.20.0、`local-ai-short-film` 0.23.0、`rap-battle` 0.4.0、`code-animation-video` 0.5.0、`soil-motion-deck` 0.2.0；quick_validate 8 個通過；測試 208／87／17／13／45 通過、工具評估 65/65；`film_mac.py tool` 與 `ai_video.py --runner h3local` 真機實跑；改寫比對（這次改到的文件）40 字門檻通過。
+- 2026-11-27 06:40，Claude（Opus 5.5），device=Mac-mini；Blender MCP 安裝器 `--check` 四項 ready、Codex 經 MCP 讀到場景；Blender 鏡位 H3 實拍、14 步計時、`poly_check --audio`、`voice_diff`、OpenCV 燒字幕（H.264）、`record_html.py` 都實跑過；`media-asset-kit` 0.20.1、`rap-battle` 0.4.2、`code-animation-video` 0.5.1；相關 skill 測試全過、quick_validate 通過。

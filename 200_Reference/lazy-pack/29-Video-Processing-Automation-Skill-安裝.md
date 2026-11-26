@@ -475,7 +475,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `edit-auto-editor` | Auto-Editor through `smart_cut.py` for silence/pace cleanup; assess VFR/CFR and stream-order risk. |
 | `edit-ffmpeg-clip` | FFmpeg/`clip_cut.py` for deterministic trims, splices, remuxing, or highlight extraction. |
 | `compose-hyperframes` | Preferred seekable HTML composition and render route. |
-| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。沒有共用腳本：選用時由專案自寫錄製腳本，寫法照 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取（每個專案自寫）〉（`?render=true`、固定 viewport、優先用本機 Chrome、不自動下載瀏覽器、轉成固定幀率的 H.264／`yuv420p`）；評估寫腳本的時間、即時錄影掉幀的風險，以及 HyperFrames 能否直接 seek 同一頁。 |
+| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。共用腳本 `video-creation-automation/scripts/record_html.py`，以 `python-tools-python` 執行：假時鐘逐格推進＋動畫對時＋截圖，ffmpeg 編成固定幀率的 H.264／`yuv420p`，可重現（用法見 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取〉）；缺無頭 Chromium 時只提示安裝指令，不自動下載。評估 `<video>` 或不靠計時器驅動的畫面能否跟上假時鐘、WebGL 重的頁面的錄製時間，以及 HyperFrames 能否直接 seek 同一頁。 |
 | `translate-remotion` | Remotion source lint, mechanical translation, escape hatch, and gap documentation. |
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
@@ -1438,13 +1438,20 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles
 `ffmpeg` 仍缺少這些濾鏡時，才使用 OpenCV + Pillow 跨平台 fallback。
 
 ### 依賴安裝
+
+`opencv-python-headless` 與 Pillow 由 LazyPack Item 34 的
+`install_python_tools.sh` 裝進三個 Agent 共用的 Python runtime，不用系統
+`python3` 另外 `pip install`。先確認：
+
 ```bash
-python3 -m pip install opencv-python pillow --break-system-packages
+python-tools-python -c "import cv2, PIL; print(cv2.__version__)"
 ```
+
+匯入失敗就重跑 Item 34 的安裝腳本。
 
 ### OpenCV Fallback 執行燒錄
 ```bash
-python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles.py" \
+python-tools-python "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles.py" \
   "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" \
   "100_Todo/drafts/<video-id>/<video-id>.srt" \
   "100_Todo/projects/<video-id>/<chosen-title>.mp4"
@@ -2578,7 +2585,8 @@ Pillow 沒有後備字型，所以燒錄前先逐字確認字型畫得出來；�
 改交外掛 SRT。燒完抽一張檢查畫面（預設 <srt 主檔名>.burn-check.png）。
 
 用法：
-  python3 burn_subtitles.py <input_video> <input_srt> <output_video> [--check-frame 檢查.png]
+  python-tools-python burn_subtitles.py <input_video> <input_srt> <output_video> [--check-frame 檢查.png]
+  （要 opencv-python-headless 與 Pillow：Item 34 的共用 python-tools 已裝）
 """
 import argparse
 import shutil
@@ -2750,15 +2758,16 @@ def main():
     writer.release()
     print("[INFO] 影像渲染完成，開始合併音軌...")
 
-    # 使用 ffmpeg 將原始影片的音軌與剛才處理的無聲影片進行無損合併
+    # OpenCV 只能寫 mp4v（MPEG-4 Part 2），交付格式要 H.264＋yuv420p：合併音軌時順便重新編碼影像，音軌照原樣複製
     cmd = [
         "ffmpeg", "-y",
         "-i", str(tmp_output),
         "-i", str(in_video),
         "-map", "0:v",
         "-map", "1:a?",
-        "-c:v", "copy",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "medium",
         "-c:a", "copy",
+        "-movflags", "+faststart",
         str(tmp_final)
     ]
 

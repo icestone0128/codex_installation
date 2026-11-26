@@ -48,9 +48,11 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [x] 核對 12 個 repo（短片四版的五個子技能與 docs、soil-motion-deck、解說動畫三版、YouTube 三個與 audio-to-srt、ntcu）；比對版本記在 `knowledge/upstream-sources.md`〈2026-11-27 影像類上游全面核對〉。
 - [x] 整合：`media-asset-kit` 0.20.0、`local-ai-short-film` 0.23.0、`rap-battle` 0.4.0、`code-animation-video` 0.5.0、`soil-motion-deck` 0.2.0、`video-processing-automation`、`video-creation-automation`、`video-tool-evaluation` catalog；測試 208／87／17／13／45 通過，工具評估自我測試 65/65。
 - [x] 實測：`film_mac.py tool` 跑過 clipcheck、stutter、blurcheck、preflight、flashcheck、dj_redo 預演；試拍片段防呆擋下；`ai_video.py --runner h3local` 真機一段 170 秒；SOIL 內嵌檢查用最新版 PptxGenJS 實做。
-- [ ] 沒實跑：`poly_check.py --audio`（會連教育部辭典）、`voice_diff.py`、Blender 鏡位影片當 H3 參考、`full14` 時間、影片處理的 OpenCV 備援燒錄器（這台沒有 cv2）、Keynote／PowerPoint 實際點播。
+- [x] 補實跑（11-27 早上，Arry：需要的工具自己裝、接著跑沒實跑的）：裝 `opencv-python-headless`、`playwright`＋無頭 Chromium 進共用 python-tools（Item 34 安裝腳本同步，瀏覽器用 `INSTALL_PLAYWRIGHT_BROWSER=1`）；Blender 鏡位影片當 H3 `camera_video` 實測照著推鏡（269 秒）；14 步 365 秒（4 步 233–269 秒，約 1.4 倍，不是推估的 3.5 倍）；`poly_check --audio` 先擋在寫死的 `.cuda()`，啟動修補補上後跑出 DJ 錄音比對；`voice_diff` 跑通；OpenCV 燒字幕跑通並改成輸出 H.264；`record_html.py` 逐格錄網頁、重錄位元組相同。
+- [x] Blender MCP（Arry 06:22「我想要即時互動，請裝」）：`ahujasid/blender-mcp`（`mcp-for-blender`，MIT），外掛裝進 Blender 5.3 並啟用、三個 Agent 註冊 `blender`（`DISABLE_TELEMETRY=true`）；LazyPack Item 02〈Blender MCP〉與 `02-assets/blender-mcp/install.py`。實測：外掛自動開 127.0.0.1:9876、Codex `codex exec` 讀到場景；AntiGravity 無介面模式會擋 MCP 權限（互動模式會問）；終端機的 `claude -p` 登入過期，要 Arry 重新登入。MCP 數量變成 13 個，超過 12 個的門檻。
+- [ ] 還沒驗：Keynote／PowerPoint 實際點播簡報（這台沒有 PowerPoint；Keynote 要人看畫面）。
 - [x] 上游 `codex-review`：Arry 11-27 06:07 決定採用，模型用全域預設 `gpt-6.1-sol`（`codex_review.py --model gpt-6.1-sol`）；交片前（人工關卡 3 之前）送一輪，接進 `local-ai-short-film` 0.23.1〈外部審核〉與 `rap-battle` 0.4.1〈自審〉。
-- [ ] 待 Arry 決定：要不要裝 Blender MCP（目前文件寫無介面跑 Blender，不需要 MCP）。
+
 - [ ] 選做：`code-animation-video` 的 explainer-lessons、motion-design、review-loop、theme-json 有早先整合留下的長段落和上游相同（`check_source_overlap.py` 40 字門檻沒過），改寫到通過；turbo 與 large-v3 的聽寫門檻 A/B。
 
 ## 上游比對提案（10-31）

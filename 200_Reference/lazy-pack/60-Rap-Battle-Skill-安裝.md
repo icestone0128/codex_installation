@@ -67,7 +67,7 @@ name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
-  version: "0.4.1"
+  version: "0.4.2"
   last-updated: "2026-11-27"
 ---
 
@@ -154,7 +154,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
   - `rappers.<A|B>.yue_bpm` 是 `yue` 階段留版的目標 BPM（沒填就用 `yue_style` 裡的「NNN BPM」），上游 `pick_song.py` 只留差 1 BPM 以內的版本；一首都沒對到時 `yue` 會停下、不放歌，每首量到的 BPM 印在輸出（`BPM 89.1 → 不要`）。順序：先多抽 seed 重跑，`YUE_SEEDS=11,12,13,14,15,16,17,18,19,20 python3 "$F" run <對決資料夾> yue`（已經放好歌的那位會跳過）；還是沒有，才把那位的 `yue_bpm` 改成實際量到的值再跑 `yue`。兩人要落在同一個 BPM 才跑 `songs`，不同時上游會警告 A→B 接不準；另一位要跟著換時，照〈歌〉換歌的規則改新檔名再抽。這台的實測見 `film-mac.md`。
   - 每張圖依序 Codex CLI → Gemini → 本機 Qwen，用了哪個寫在 `out/codex/gen_image.jsonl`，交付照實寫。營利作品每次含 `chars`、`scenes`、`frames` 的 `run` 都加 `--engines codex,gemini`，不讓任何一張退到本機 Qwen（不能商用），交付前仍看 `gen_image.jsonl` 確認。
   - DJ 參考音用 Breeze TTS 2（mlx-audio）；口白照上游 `make_ming.py` 挑選與聽寫修正，只把「念一句」換成 mlx 版 Ming。Ming 不合格、要照〈聲音〉的條件改 BreezyVoice 時，Mac 也照上游：每次含 `dj` 或 `audio` 的 `run` 都在指令前加 `DJ_TTS=breezyvoice`（例如 `DJ_TTS=breezyvoice python3 "$F" run <對決資料夾> dj audio`），`film_mac.py` 開跑前會印出 DJ 文字要送到微軟 Edge-TTS。BreezyVoice 在 Mac 的 CPU 上每句 8 個候選、每個約 13–64 秒（句子越長越久）；迷你場實測四句裡有兩句 8 個候選都沒過聽寫，所以 Mac 上 DJ 仍先用 Ming（見 `media-asset-kit` 的 `references/film-mac.md`）。
-  - H3 很慢：開拍前用 `film-mac.md` 的每鏡實測時間乘上鏡數，先報預估時間；`push_end` 的鏡算兩次，14 步的鏡（白模、群舞、帶 LoRA 的打鬥、流淚）每鏡約是 4 步鏡的 3.5 倍。`h3` 有鏡失敗時 `make_battle.py` 照樣回 0，對照 `out/h3/<鏡號>/clip.mp4` 補拍再進 `cut`。已經有拍好的鏡之後，每一次 `h3` 都用 `ONLY` 只列這次要拍、而且沒有 `clip.mp4` 的鏡；要重拍的鏡先把舊 `clip.mp4` 移到垃圾桶（不用 `colab forget`），要換結果再加 `seed_bump` 並跑 `audio specs h3`。
+  - H3 很慢：開拍前用 `film-mac.md` 的每鏡實測時間乘上鏡數，先報預估時間；`push_end` 的鏡算兩次，14 步的鏡（白模、群舞、帶 LoRA 的打鬥、流淚）每鏡約是 4 步鏡的 1.4 倍（2026-11-27 實測 672×384 三秒：4 步 233–269 秒、14 步 365 秒，載入與解碼是固定開銷）。`h3` 有鏡失敗時 `make_battle.py` 照樣回 0，對照 `out/h3/<鏡號>/clip.mp4` 補拍再進 `cut`。已經有拍好的鏡之後，每一次 `h3` 都用 `ONLY` 只列這次要拍、而且沒有 `clip.mp4` 的鏡；要重拍的鏡先把舊 `clip.mp4` 移到垃圾桶（不用 `colab forget`），要換結果再加 `seed_bump` 並跑 `audio specs h3`。
 - **Colab（小顯卡、統一記憶體不到 64GB 的 Mac，或要快一點時）**：一律經 `python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab <子指令>`，下面簡寫 `colab …`。片子資料夾放在副本的 `pipeline/` 下，每個會開機或花單元的動作都先報價，使用者同意才加 `--yes`：
   1. 第一次要先過 `local-ai-short-film` 的授權地區確認（`colab-ack`）。
   2. 有 Suno 時，等歌定案、鏡表寫好再開機，寫歌期間機器閒著會被收回，開機費白付。`colab start --yes` 完整安裝（約 10 分鐘，Agent 用背景執行；被中斷就重跑同一個指令，雲端那份還在跑時腳本會等它跑完，不會再裝一份；安裝有步驟失敗時腳本會停下，照它的說明讓使用者決定），不能加 `--h3-only`，Voice 環境、Ming、YuE2 都在完整安裝裡。第一次開機接著跑 `colab smoke --yes`。
@@ -180,9 +180,9 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 
 交給人看完整成片之前，照 `local-ai-short-film` 的 `references/production-flow.md`〈外部審核（codex-review）〉送一輪外部審核（模型用全域預設，附字卡、每秒一格總表與自審結果）。
 
-- **Apple Silicon Mac**：上游工具與範本的檢查程式用 `python3 "$F" tool <對決資料夾> <腳本> [參數…]` 跑（`$F` 見〈跑在哪裡〉；預設 Voice 環境，faster-whisper `large-v3`／CUDA 的呼叫改成 CPU 上的 `large-v3-turbo`，`device="cuda"` 改 CPU，Windows 的 `\` 檔名樣式也修好）。可用在 `lyric_audit.py`、`poly_check.py`（文字模式與 `--audio`；會連教育部辭典網站查讀音，`--audio` 在 Mac 還沒實跑過）、`gap_check.py`、`dj_align.py`、`dj_pause.py`、`resing_lines.py`、`splice_resing.py`、`voice_diff.py`、`flashcheck.py --clips`、`motion_check.py`、`level_scan.py`。
+- **Apple Silicon Mac**：上游工具與範本的檢查程式用 `python3 "$F" tool <對決資料夾> <腳本> [參數…]` 跑（`$F` 見〈跑在哪裡〉；預設 Voice 環境，faster-whisper `large-v3`／CUDA 的呼叫改成 CPU 上的 `large-v3-turbo`，`device="cuda"` 改 CPU，Windows 的 `\` 檔名樣式也修好）。可用在 `lyric_audit.py`、`poly_check.py`（文字模式與 `--audio`；會連教育部辭典網站查讀音；`--audio` 先跑 `dj_align.py`，2026-11-27 Mac 實跑出 DJ 錄音比對）、`gap_check.py`、`dj_align.py`、`dj_pause.py`、`resing_lines.py`、`splice_resing.py`、`voice_diff.py`、`flashcheck.py --clips`、`motion_check.py`、`level_scan.py`。
   - `gap_check.py` 要設 `GAP_VOCALS=<人聲檔>`，沒設就去找 `song/<A|B>_vocals.wav`。
-  - `voice_diff.py` 透過 BreezyVoice 的連結找到 `campplus.onnx`，還沒在真的多場對決上跑過，結果先當參考。
+  - `voice_diff.py` 透過 BreezyVoice 的連結找到 `campplus.onnx`；前場要放在 `BATTLE_FILMS` 指的資料夾下的 `<場>/battle/`（上游的寫法）。2026-11-27 用測試對決當前場實跑：同一首歌的人聲相似 0.92、不同人約 0.5。
   - `finger_sheet.py` 在 Mac 跑不了（YOLO 路徑是 Windows 寫法，AGPL 的姿勢模型也沒裝）：手指改成看原尺寸畫面人工數。
   - 聽寫門檻（`songs` 的低分句 0.5／0.3、`lyric_audit.py`）是在 `large-v3` 上調的，Mac 用 turbo；重新確認前，低分句一律由人聽過。
 

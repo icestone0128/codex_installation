@@ -32,6 +32,8 @@ IMPORTS = [
     "groq",
     "elevenlabs",
     "opencc",
+    "cv2",
+    "playwright",
 ]
 
 CORE_WRAPPERS = [
@@ -188,6 +190,21 @@ def main() -> int:
         wrapper = runtime_home / "bin" / tool
         available = wrapper.is_file() and os.access(wrapper, os.X_OK)
         print(f"  {'OK' if available else 'OPTIONAL'} {tool}: {wrapper if available else '-'}")
+
+    print("\nOptional browser runtime:")
+    # Playwright's default browser cache per OS; PLAYWRIGHT_BROWSERS_PATH overrides it.
+    default_cache = {
+        "darwin": Path.home() / "Library" / "Caches" / "ms-playwright",
+        "win32": Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ms-playwright",
+    }.get(sys.platform, Path.home() / ".cache" / "ms-playwright")
+    browser_cache = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or default_cache)
+    shells = sorted(browser_cache.glob("chromium_headless_shell-*")) if browser_cache.is_dir() else []
+    if shells:
+        print(f"  OK Playwright headless Chromium: {shells[-1]}")
+    else:
+        print("  OPTIONAL Playwright headless Chromium: 未安裝（錄 HTML 影片時再跑 "
+              "python-tools-python -m playwright install chromium-headless-shell，"
+              "或用 INSTALL_PLAYWRIGHT_BROWSER=1 重跑安裝腳本）")
 
     names = sorted(dist.metadata["Name"] for dist in distributions())
     print(f"\nInstalled distributions: {len(names)}")

@@ -529,7 +529,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `edit-auto-editor` | Auto-Editor through `smart_cut.py` for silence/pace cleanup; assess VFR/CFR and stream-order risk. |
 | `edit-ffmpeg-clip` | FFmpeg/`clip_cut.py` for deterministic trims, splices, remuxing, or highlight extraction. |
 | `compose-hyperframes` | Preferred seekable HTML composition and render route. |
-| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。沒有共用腳本：選用時由專案自寫錄製腳本，寫法照 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取（每個專案自寫）〉（`?render=true`、固定 viewport、優先用本機 Chrome、不自動下載瀏覽器、轉成固定幀率的 H.264／`yuv420p`）；評估寫腳本的時間、即時錄影掉幀的風險，以及 HyperFrames 能否直接 seek 同一頁。 |
+| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。共用腳本 `video-creation-automation/scripts/record_html.py`，以 `python-tools-python` 執行：假時鐘逐格推進＋動畫對時＋截圖，ffmpeg 編成固定幀率的 H.264／`yuv420p`，可重現（用法見 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取〉）；缺無頭 Chromium 時只提示安裝指令，不自動下載。評估 `<video>` 或不靠計時器驅動的畫面能否跟上假時鐘、WebGL 重的頁面的錄製時間，以及 HyperFrames 能否直接 seek 同一頁。 |
 | `translate-remotion` | Remotion source lint, mechanical translation, escape hatch, and gap documentation. |
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
@@ -822,7 +822,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.5.0"
+  version: "0.5.1"
   last-updated: "2026-11-27"
 ---
 
@@ -2678,7 +2678,7 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 | 真的需要原生全尺寸 | `[1344, 768]` | 直接用 | 3 秒約 751 秒，約慢 3.5 倍 |
 
 - 寬、高都要是 32 的倍數（560×315 不行，腳本會停下來）。
-- 草稿用預設的 DMAD 4 步；定稿也維持 4 步，只有 4 步明顯做不好時才在 spec 加 `"full14": true`（依步數推估約再慢 3.5 倍，未實測）。同一個 seed 換了步數，出來是另一個畫面，不是同一個畫面變精細；定稿前要換步數，就把它當成新的一段重新檢查。
+- 草稿用預設的 DMAD 4 步；定稿也維持 4 步，只有 4 步明顯做不好時才在 spec 加 `"full14": true`（2026-11-27 實測 672×384 三秒：4 步約 4 分鐘、14 步約 6 分鐘，約慢 1.4 倍）。同一個 seed 換了步數，出來是另一個畫面，不是同一個畫面變精細；定稿前要換步數，就把它當成新的一段重新檢查。
 - 每段 4–12 秒最穩；超過 12 秒腳本會警告，拆成兩段 spec。
 
 ## 擺放：`media.json`
@@ -3911,7 +3911,7 @@ def h3_local_size(spec):
 def h3_local_minutes(secs, size, full14=False):
     """Rough wall-clock minutes for one clip on the measured Mac (frames ~ secs; time ~ pixels^0.9)."""
     scale = (size[0] * size[1] / H3_LOCAL_BASE_PX) ** (math.log(H3_LOCAL_FULL_FACTOR) / math.log(4))
-    return H3_LOCAL_MIN_PER_3S * float(secs) / 3 * scale * (14 / 4 if full14 else 1)
+    return H3_LOCAL_MIN_PER_3S * float(secs) / 3 * scale * (1.4 if full14 else 1)   # measured: 14 steps 365 s vs DMAD 4 steps 233-269 s at 672x384 x 3 s
 
 
 def h3_local_cmd(sp, spec, out, keep_server=True):

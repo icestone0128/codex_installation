@@ -126,6 +126,25 @@ python3 200_Reference/lazy-pack/02-assets/excalidraw-mcp/install.py --check
 
 驗證：分別執行 `codex mcp get excalidraw`、`claude mcp get excalidraw`、`agy mcp list`，確認端點與啟用狀態；重新開啟 Agent 或新對話後，以無敏感資料的小圖測試。首次繪圖先呼叫 `read_me`，再用 `create_view`。伺服器連線成功不代表客戶端支援 MCP Apps 互動畫面；若無法顯示，記錄限制並改用支援 MCP Apps 的客戶端，或依官方文件自行建置本機版本。移除可用各 CLI 的 `mcp remove`，Claude 使用 `claude mcp remove excalidraw -s user`。
 
+## Blender MCP（選裝：和 Agent 即時操作 Blender）
+
+用途：讓 Codex、Claude、AntiGravity 連進正在開著的 Blender，即時讀場景、截圖確認、移動物件，適合和使用者一起排座位、調走位的預演。只要算布置圖或鏡位影片的話不需要它，用無介面模式 `Blender -b --python <腳本>` 就做得到（見 [[53-Media-Asset-Kit-Skill-安裝]]〈Blender〉）。來源是 [ahujasid/blender-mcp](https://github.com/ahujasid/blender-mcp)（MIT），PyPI 套件 `mcp-for-blender`，安裝時取最新版。
+
+風險先講清楚：外掛讓連上的程式在 Blender 裡執行任意 Python（能讀寫檔案、連網）。它只聽本機 `127.0.0.1:9876`（遠端連線預設關閉）；資料回傳在外掛裡預設關閉，安裝器也替三個 Agent 設 `DISABLE_TELEMETRY=true`；素材庫與 3D 生成服務預設關閉，要用時才在 Blender 側欄打開（部分要付費或自己的金鑰）。動手前先看場景、存好檔，避免蓋掉使用者的作品。
+
+需要 macOS、Blender、uv（`uvx`）與各 Agent 的原生 CLI。從 repo 根目錄執行：
+
+```bash
+python3 200_Reference/lazy-pack/02-assets/blender-mcp/install.py
+python3 200_Reference/lazy-pack/02-assets/blender-mcp/install.py --check
+```
+
+它做三件事：把外掛裝進 Blender 的使用者外掛資料夾並在偏好設定啟用（之後每次開 Blender 都會自動開連線埠）；用各 CLI 原生的 `mcp add` 在三個 Agent 註冊 `blender`（`uvx mcp-for-blender`）；已經設好的就略過，同名但內容不同的不覆寫。只裝一個 Agent 時加 `--agent codex`、`--agent claude` 或 `--agent antigravity`。裝完重開 Agent 或開新對話。
+
+驗證：`--check` 四行都是 `ready`；打開 Blender，在 3D 視窗按 `N` → **MCP for Blender** 看到伺服器在跑；在 Agent 裡請它呼叫 `get_scene_info`。作者電腦 2026-11-27 實測：外掛自動開 `127.0.0.1:9876`，直接送指令與 Codex（`codex exec`）都讀到預設場景的 3 個物件。AntiGravity 的無介面模式（`agy -p`）沒辦法詢問 MCP 權限，會自動拒絕；互動模式第一次使用時會問，或在它的權限設定加允許規則（權限設定由使用者自己決定）。
+
+更新：`uvx mcp-for-blender@latest update`（伺服器與外掛一起更新，會留 `.bak`）。移除：三個 Agent 各自 `mcp remove blender`，再到 Blender 偏好設定停用外掛。
+
 ## Heptabase CLI Skill
 
 用途：讓 Codex、Claude、AntiGravity 都能透過共用 Heptabase CLI skill 管理 note、journal、tag、card、whiteboard 與 AI Tutor 內容。

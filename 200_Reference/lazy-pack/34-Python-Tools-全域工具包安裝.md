@@ -138,6 +138,12 @@ INSTALL_SYSTEM_TOOLS=0 bash "{{SETUP_REPO}}/200_Reference/scripts/python-tools/i
 INSTALL_OFFICE_TOOLS=1 bash "{{SETUP_REPO}}/200_Reference/scripts/python-tools/install_python_tools.sh"
 ```
 
+Python 套件清單裡也有 `opencv-python-headless`（影片處理的 OpenCV 備援燒字幕）與 `playwright`（影片製作的網頁逐格錄成 MP4）。Playwright 的無頭 Chromium 約 90 MB，預設不下載；要用錄網頁時加旗標重跑一次：
+
+```bash
+INSTALL_PLAYWRIGHT_BROWSER=1 bash "{{SETUP_REPO}}/200_Reference/scripts/python-tools/install_python_tools.sh"
+```
+
 驗證：
 
 ```bash
@@ -383,6 +389,9 @@ UV_BIN="${UV_BIN:-}"
 INSTALL_SYSTEM_TOOLS="${INSTALL_SYSTEM_TOOLS:-1}"
 INSTALL_OFFICE_TOOLS="${INSTALL_OFFICE_TOOLS:-0}"
 INSTALL_AUTO_EDITOR="${INSTALL_AUTO_EDITOR:-1}"
+# Playwright's headless Chromium (~200 MB browser download into the Playwright cache) is opt-in,
+# like LibreOffice: INSTALL_PLAYWRIGHT_BROWSER=1 downloads it after the pip step.
+INSTALL_PLAYWRIGHT_BROWSER="${INSTALL_PLAYWRIGHT_BROWSER:-0}"
 # Expanded with the ${arr[@]+"${arr[@]}"} guard below: under `set -u`, bash 3.2
 # (the macOS system bash) treats an empty array expansion as an unbound variable.
 EXTRA_PIP_PACKAGES=()
@@ -532,8 +541,13 @@ esac
   python-docx docxcompose openpyxl xlsxwriter pandas python-pptx \
   pypdf PyMuPDF pdfplumber pdf2image reportlab fpdf2 pillow matplotlib \
   qrcode 'markitdown[pdf,docx,pptx,xlsx]' ocrmypdf docx2pdf edge-tts 'yt-dlp[default]' youtube-transcript-api \
-  groq elevenlabs opencc-python-reimplemented \
+  groq elevenlabs opencc-python-reimplemented opencv-python-headless playwright \
   ${EXTRA_PIP_PACKAGES[@]+"${EXTRA_PIP_PACKAGES[@]}"}
+
+if [ "$INSTALL_PLAYWRIGHT_BROWSER" = "1" ]; then
+  log "installing Playwright headless Chromium for HTML frame capture"
+  "$PYTHON_TOOLS_VENV/bin/python" -m playwright install chromium-headless-shell
+fi
 
 cat > "$PYTHON_TOOLS_HOME/bin/python-tools-python" <<SH
 #!/usr/bin/env bash
@@ -670,7 +684,7 @@ SH
   chmod +x "$PYTHON_TOOLS_HOME/bin/vlm-to-md"
 fi
 
-"$PYTHON_TOOLS_HOME/bin/python-tools-python" -c "import docx, docxcompose, openpyxl, xlsxwriter, pandas, pptx, pypdf, pymupdf, pdfplumber, pdf2image, reportlab, fpdf, PIL, matplotlib, qrcode, markitdown, mammoth, ocrmypdf; import edge_tts, yt_dlp, youtube_transcript_api, groq, elevenlabs, opencc; print('python teaching and video adapter tools ok')"
+"$PYTHON_TOOLS_HOME/bin/python-tools-python" -c "import docx, docxcompose, openpyxl, xlsxwriter, pandas, pptx, pypdf, pymupdf, pdfplumber, pdf2image, reportlab, fpdf, PIL, matplotlib, qrcode, markitdown, mammoth, ocrmypdf; import edge_tts, yt_dlp, youtube_transcript_api, groq, elevenlabs, opencc, cv2, playwright; print('python teaching and video adapter tools ok')"
 
 echo "Python tools installed at: $PYTHON_TOOLS_HOME"
 echo "Shared command directory: $PYTHON_TOOLS_HOME/bin"
@@ -725,6 +739,8 @@ IMPORTS = [
     "groq",
     "elevenlabs",
     "opencc",
+    "cv2",
+    "playwright",
 ]
 
 CORE_WRAPPERS = [
@@ -881,6 +897,21 @@ def main() -> int:
         wrapper = runtime_home / "bin" / tool
         available = wrapper.is_file() and os.access(wrapper, os.X_OK)
         print(f"  {'OK' if available else 'OPTIONAL'} {tool}: {wrapper if available else '-'}")
+
+    print("\nOptional browser runtime:")
+    # Playwright's default browser cache per OS; PLAYWRIGHT_BROWSERS_PATH overrides it.
+    default_cache = {
+        "darwin": Path.home() / "Library" / "Caches" / "ms-playwright",
+        "win32": Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ms-playwright",
+    }.get(sys.platform, Path.home() / ".cache" / "ms-playwright")
+    browser_cache = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or default_cache)
+    shells = sorted(browser_cache.glob("chromium_headless_shell-*")) if browser_cache.is_dir() else []
+    if shells:
+        print(f"  OK Playwright headless Chromium: {shells[-1]}")
+    else:
+        print("  OPTIONAL Playwright headless Chromium: 未安裝（錄 HTML 影片時再跑 "
+              "python-tools-python -m playwright install chromium-headless-shell，"
+              "或用 INSTALL_PLAYWRIGHT_BROWSER=1 重跑安裝腳本）")
 
     names = sorted(dist.metadata["Name"] for dist in distributions())
     print(f"\nInstalled distributions: {len(names)}")

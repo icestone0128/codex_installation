@@ -549,7 +549,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `edit-auto-editor` | Auto-Editor through `smart_cut.py` for silence/pace cleanup; assess VFR/CFR and stream-order risk. |
 | `edit-ffmpeg-clip` | FFmpeg/`clip_cut.py` for deterministic trims, splices, remuxing, or highlight extraction. |
 | `compose-hyperframes` | Preferred seekable HTML composition and render route. |
-| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。沒有共用腳本：選用時由專案自寫錄製腳本，寫法照 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取（每個專案自寫）〉（`?render=true`、固定 viewport、優先用本機 Chrome、不自動下載瀏覽器、轉成固定幀率的 H.264／`yuv420p`）；評估寫腳本的時間、即時錄影掉幀的風險，以及 HyperFrames 能否直接 seek 同一頁。 |
+| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。共用腳本 `video-creation-automation/scripts/record_html.py`，以 `python-tools-python` 執行：假時鐘逐格推進＋動畫對時＋截圖，ffmpeg 編成固定幀率的 H.264／`yuv420p`，可重現（用法見 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取〉）；缺無頭 Chromium 時只提示安裝指令，不自動下載。評估 `<video>` 或不靠計時器驅動的畫面能否跟上假時鐘、WebGL 重的頁面的錄製時間，以及 HyperFrames 能否直接 seek 同一頁。 |
 | `translate-remotion` | Remotion source lint, mechanical translation, escape hatch, and gap documentation. |
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
@@ -842,7 +842,7 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.20.0"
+  version: "0.20.1"
   last-updated: "2026-11-27"
 ---
 
@@ -1246,9 +1246,10 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json  
 - macOS：`brew install --cask blender`；Windows：`winget install --id BlenderFoundation.Blender -e`；Linux：用發行版套件或官方安裝檔，自行安裝後 `status` 會偵測到。
 - 已安裝就不重裝；之後的更新交給每週更新腳本或系統的套件管理員。
 - 用途：local-ai-short-film 的 `blender-previs` 子技能（在上游副本 `agent/skills/blender-previs/`）做空間與運鏡預演，輸出的 mp4 可當 MiniMax 參考影片（參考模式）；也可做 3D 場景素材。子技能讀 `$MEDIA_KIT_HOME/h3/upstream/agent/skills/blender-previs/`（和實際執行的程式同一版）。
-- Mac 上不用 MCP，直接無介面執行：`/Applications/Blender.app/Contents/MacOS/Blender -b <檔.blend> --python <腳本.py>`。Blender MCP 外掛讓 Agent 能在 Blender 裡跑任意 Python，要不要加是工具整合的決定，由使用者決定。
+- 算布置圖、鏡位影片不需要 MCP，直接無介面執行：`/Applications/Blender.app/Contents/MacOS/Blender -b [<檔.blend>] --python <腳本.py>`（2026-11-27 實測：白模教室加 3 秒推鏡，Workbench 512×288、73 格只要 3 秒；Blender 5.x 的算圖輸出先存 PNG 序列再用 ffmpeg 轉 mp4 最穩）。
+- 要和 Agent 在 Blender 畫面上即時互動（排座位、調走位、截圖確認），裝 Blender MCP（LazyPack Item 02〈Blender MCP〉的安裝器；作者電腦 2026-11-27 已裝）：外掛開本機 `127.0.0.1:9876`，Agent 用 `get_scene_info`、`look`、`execute_blender_code` 操作。外掛能在 Blender 裡跑任意 Python，動手前先看場景、存好檔。
 - 上游的 5.x API 踩坑表是在 5.2.1 LTS 量的，這台是 5.3.0；遇到 API 錯誤先查上游那張表。
-- 攝影機導引片接進本機 H3 的寫法見 [h3-local.md](h3-local.md)〈舞蹈與打鬥：白模動作參考〉的 `camera_video`。版面圖當首幀參考 `codex_frames.py` 還不支援，用眼睛比對。子技能還寫著舊預設（Qwen-Image 2.1、RTX VSR），以上游 `docs/` 與 `local-ai-short-film` 的對應章節為準。
+- 攝影機導引片接進本機 H3 的寫法見 [h3-local.md](h3-local.md)〈舞蹈與打鬥：白模動作參考〉的 `camera_video`（2026-11-27 實測可用）。版面圖當首幀參考 `codex_frames.py` 還不支援，用眼睛比對。子技能還寫著舊預設（Qwen-Image 2.1、RTX VSR），以上游 `docs/` 與 `local-ai-short-film` 的對應章節為準。
 - 授權：Blender 為 GPL，只約束程式本身；做出來的圖、影片與 `.blend` 屬於使用者。
 
 ## 本 skill 程式的授權
@@ -1531,7 +1532,7 @@ python3 "$U" h3_shot shot.json --out out/h3/S5      # spec 裡 "camera_video": {
 - 單人用 RT-DETR 框人（`--people 1`，預設）。兩人以上加 `--people 2 --colors red,blue`：SAM 3.1 追蹤、上游的 `whitemodel_color` 節點每人一個顏色，工具會印出每個顏色在第 0 格的哪一邊，spec 的 `camera_video.colors` 照 `subjects` 的順序填（左邊那位是紅色就把紅色寫在他那一格）。實測（2026-11-26）：672×384 兩人對打 73 格 310 秒，紅藍兩個人偶都追對（出拳、閃躲、迴旋踢）。
 - 上游另一條骨架控制是 Fun ControlNet Union 2.0（spec 的 `"control"`，int8 檔 4.53GB）。Mac 上能跑（拿同一支白模影片當控制影片，DMAD 4 步 482 秒），但跟得比白模動作參考鬆：雙手頭頂合掌變張開、叉腰的手垂下來，又比較慢；和上游 10-14 的結論一樣，舞蹈用白模，`h3motion` 不下載 Fun ControlNet。
 - 參考影片的長度要跟鏡頭一樣（`--start`、`--frames`，格數 17n＋5），人站的位置盡量跟首幀一樣（`--crop`）。
-- Blender 預演輸出的攝影機導引片也能當鏡頭參考：spec 寫 `"camera_video": {"file": "…"}`，不加 `kind`。Mac 上沒試過。
+- Blender 預演輸出的攝影機導引片也能當鏡頭參考：spec 寫 `"camera_video": {"file": "…"}`，不加 `kind`，`h3_shot` 會在提示詞裡寫明 `<Video 1>` 只是鏡位與空間參考。2026-11-27 Mac 實測：Blender 無介面算 3 秒推鏡（512×288、73 格），首幀照第一格布局用 Codex 畫，`h3_upstream.py h3_shot` 在 672×384 拍 269 秒，成片照著推近（黑板越來越大、課桌靠近）。`camera_video` 不能和 `push_end` 一起用。
 
 ## 換角色（h3_edit，h3motion）
 
@@ -1598,6 +1599,7 @@ None.
 - 一般對話與表情鏡：4 步和 14 步的動作、表情、臉部細節幾乎一樣，台詞兩邊都聽寫一字不差；4 步皮膚稍平滑、推鏡較少、環境音較小。
 - 上游的 14 步例外在 Mac 上也成立：群舞的 4 步，快速揮動的手拖出紅黑殘影；對打加 Combat LoRA 拉滿，4 步在出腿、閃躲時身體糊成條紋、臉不見，14 步都乾淨。含淚特寫差最少，14 步淚痕稍明顯。
 - 上游尺寸 1344×768 跑得動：3 秒 DMAD 4 步 751 秒，ComfyUI 程序記憶體峰值約 27GB；5 秒的鏡要抓 20 分鐘以上（沒量）。672×384 約快 3.5 倍，適合試提示詞；換尺寸畫面會變，同一個 seed 不會得到同一個鏡頭。
+- 14 步（不掛 DMAD）的時間：2026-11-27 同一張首幀、672×384、3 秒，`h3_shot` 拍 365 秒；同尺寸 DMAD 4 步是 233–269 秒，約慢 1.4 倍（載入模型、文字編碼與解碼是固定開銷，不隨步數增加）。
 - 白模動作參考：新角色（Codex 首幀）逐格照人偶跳，4 步和 14 步的動作與畫面幾乎一樣。測的是中等速度的舞，比群舞的快速甩手慢；動作很快時照上游用 14 步。多了 `<Video 1>`，同長度比一般鏡慢約 1.6 倍。
 - 動作 LoRA（Combat_V2、GunFu、Motion_Repair、Motion_Repair_V2、速度滑桿）在 GGUF 模型上全部載得進去（伺服器記錄沒有 `lora key not loaded`），檔案本身就是 ComfyUI 鍵名，不用轉。
 - 首幀＋參考圖＋參考聲音：首幀釘住、長相照參考圖、台詞一字不差，使用者試聽確認聲音像參考音。
@@ -7812,6 +7814,9 @@ def _patch_torch(module):
             k["device"] = "cpu"
         return real(*a, **k)
     module.tensor = tensor
+    # .cuda() on a model or a tensor (poly_check.py --audio's MMS_FA) keeps it on the CPU instead of raising
+    module.nn.Module.cuda = lambda self, *a, **k: self
+    module.Tensor.cuda = lambda self, *a, **k: self
 
 
 def _patch_glob():

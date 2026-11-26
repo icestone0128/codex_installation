@@ -427,7 +427,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `edit-auto-editor` | Auto-Editor through `smart_cut.py` for silence/pace cleanup; assess VFR/CFR and stream-order risk. |
 | `edit-ffmpeg-clip` | FFmpeg/`clip_cut.py` for deterministic trims, splices, remuxing, or highlight extraction. |
 | `compose-hyperframes` | Preferred seekable HTML composition and render route. |
-| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。沒有共用腳本：選用時由專案自寫錄製腳本，寫法照 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取（每個專案自寫）〉（`?render=true`、固定 viewport、優先用本機 Chrome、不自動下載瀏覽器、轉成固定幀率的 H.264／`yuv420p`）；評估寫腳本的時間、即時錄影掉幀的風險，以及 HyperFrames 能否直接 seek 同一頁。 |
+| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。共用腳本 `video-creation-automation/scripts/record_html.py`，以 `python-tools-python` 執行：假時鐘逐格推進＋動畫對時＋截圖，ffmpeg 編成固定幀率的 H.264／`yuv420p`，可重現（用法見 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取〉）；缺無頭 Chromium 時只提示安裝指令，不自動下載。評估 `<video>` 或不靠計時器驅動的畫面能否跟上假時鐘、WebGL 重的頁面的錄製時間，以及 HyperFrames 能否直接 seek 同一頁。 |
 | `translate-remotion` | Remotion source lint, mechanical translation, escape hatch, and gap documentation. |
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
@@ -856,8 +856,11 @@ Inside the draft folder, produce or prepare:
 9. Render or hand off:
    - render with the project-approved toolchain, such as HyperFrames,
      Playwright capture + ffmpeg, or another local renderer;
-   - Playwright 擷取沒有共用腳本，由專案自己寫錄製腳本，寫法照
-     `references/gotchas.md`〈Playwright 擷取（每個專案自寫）〉；
+   - Playwright 擷取用共用腳本 `scripts/record_html.py`（以
+     `python-tools-python` 執行；假時鐘逐格推進＋動畫對時＋截圖，再由 ffmpeg
+     編成固定幀率的 H.264／`yuv420p`，同一頁每次錄出來都一樣）。用法、限制
+     （`<video>` 與不靠計時器驅動的畫面不一定跟得上、WebGL 重的頁面很慢）見
+     `references/gotchas.md`〈Playwright 擷取〉；
    - verify output duration, audio presence, subtitle readability, and first /
      last frames；另跑 Verification 的編碼與 `pix_fmt` 檢查。
 10. Package final output:
@@ -906,8 +909,9 @@ Inside the draft folder, produce or prepare:
   route image generation through `image-generator`.
 - AntiGravity adapter: use available native tools and the same shared scripts/CLI;
   route image generation through `image-generator`.
-- Fallback：HyperFrames、專案自寫的 Playwright 錄製腳本＋ffmpeg（沒有共用
-  錄製腳本，寫法見 `references/gotchas.md`），以及核准的生圖或 TTS 路線，
+- Fallback：HyperFrames、共用的 `scripts/record_html.py`（Playwright 逐格
+  擷取＋ffmpeg，三個 Agent 都用 `python-tools-python` 執行，見
+  `references/gotchas.md`〈Playwright 擷取〉），以及核准的生圖或 TTS 路線，
   都要產出同樣的交付物。
 - Verification: apply identical lint, render, ffprobe, audio, caption, first/last
   frame, and package checks.
@@ -1016,33 +1020,44 @@ Read before implementing any generated video.
 - For this user's Social Cards exception, `social-cards/node_modules/` is
   intentionally portable and should not be deleted.
 
-## Playwright 擷取（每個專案自寫）
+## Playwright 擷取
 
-`compose-playwright-ffmpeg` 沒有共用腳本。原因：每支 HTML 的播放方式（開場
-遮罩、render 旗標、總長度）都不一樣；而且 Playwright 的 `recordVideo` 是即時
-錄影，機器一忙就掉幀，通用腳本保證不了固定幀率。能逐格 seek 的畫面優先走
-HyperFrames。確定要走這條路時，專案自己的錄製腳本照下面寫：
+`compose-playwright-ffmpeg` 用共用腳本 `scripts/record_html.py`，一律以
+`python-tools-python` 執行（`playwright` 裝在共用 Python runtime，不用 npm）。
+能逐格 seek 的畫面仍優先走 HyperFrames；選了這條路就直接用這支腳本，不再每個
+專案自己寫錄製腳本。
 
+```bash
+python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/record_html.py" \
+  "<專案>/index.html?render=true" --duration <旁白秒數＋1> \
+  --out "<專案>/capture.mp4" [--fps 30] [--width 1920 --height 1080] \
+  [--audio narration.mp3] [--wait-selector "#stage"]
+```
+
+- **怎麼做到固定幀率、可重現**：不用 `recordVideo` 即時錄影（機器一忙就掉幀）。
+  腳本在載入前裝好 Playwright 假時鐘並停住，頁面的 `setTimeout`、
+  `setInterval`、`requestAnimationFrame`、`Date`、`performance` 只在腳本推進時
+  前進；每一格推進 1000/fps 毫秒，把所有 CSS／Web Animations 暫停並設到該格
+  時間，再截一張 PNG，最後由 ffmpeg 編成 H.264＋`yuv420p`＋`+faststart`。
+  有 `--audio` 時轉 AAC 並加 `-shortest`。同一頁錄兩次，解碼畫面與 MP4 檔案
+  都逐位元相同（測試：`python-tools-python -m unittest discover -s tests`）。
+- 載入時就有的動畫從第 0 格起算；計時器中途觸發的動畫從第一次被看到的那一格
+  起算，最多晚一格。頁面自己暫停的動畫不接管。Chromium 以
+  `--disable-threaded-animation` 啟動，動畫在主執行緒計算，否則第 0 格會停在
+  合成器即時跑過的位置。
 - 頁面支援 `?render=true`：完全隱藏點擊播放遮罩、等 `document.fonts.ready`
-  （有公式再等 KaTeX 排版）後自動播放，腳本裡不做任何點擊。
-- 固定 viewport、`deviceScaleFactor: 1`，`recordVideo.size` 和 viewport 相同
-  （例如 1920×1080）；錄影秒數＝旁白總長再加約 1 秒。
-- 優先用本機已裝的 Chrome：`chromium.launch({ channel: 'chrome' })`。找不到
-  瀏覽器時腳本要停下來，印出 `npx playwright install chromium` 讓使用者自己
-  決定，不在腳本裡自動下載瀏覽器。
-- 錄影從開新分頁就開始，頁面開始播放前會有一小段空白。腳本記下「開分頁到
-  開始播放」的秒數，ffmpeg 用 `-ss` 放在輸入前切掉，同時轉成固定幀率、接上
-  旁白：
-
-  ```bash
-  ffmpeg -y -ss <前導秒數> -i capture.webm -i narration.mp3 \
-    -map 0:v:0 -map 1:a:0 -vf fps=30 \
-    -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac -b:a 192k \
-    -shortest -movflags +faststart final.mp4
-  ```
-
+  （有公式再等 KaTeX 排版）後自動播放，腳本不做任何點擊。檔案路徑後面可直接
+  帶 `?query`，也可給完整的 `file://` 網址；不接受 http(s) 網址。
+- 寬高必須是偶數（`yuv420p` 的限制）；錄影秒數＝旁白總長再加約 1 秒。
+- 瀏覽器用 Playwright 的無頭 Chromium。找不到時腳本會停下來，印出
+  `python-tools-python -m playwright install chromium-headless-shell` 讓使用者
+  自己決定，不自動下載；用系統 `python3` 執行會提示改用 `python-tools-python`。
+- **限制**：`<video>` 播放與不靠計時器或 rAF 驅動的畫面（例如 Web Worker、
+  OffscreenCanvas 自己跑的動畫）不受假時鐘控制，可能不會跟著格數走，錄完要
+  抽看；WebGL 很重的頁面每格截圖都慢，先錄幾秒估時間。每格 PNG 先放系統暫存
+  資料夾，畫面越複雜檔案越大，長片要留意磁碟空間。
 - 轉完照 SKILL〈Verification〉跑 ffprobe，並抽看開頭、結尾與幾個轉場，確認
-  沒有掉幀卡頓或殘留遮罩。
+  動畫有跟上、沒有殘留遮罩。
 
 ## FFmpeg
 
@@ -1674,6 +1689,185 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_PEXELS_MEDIA_PY_F22EF18F26
 chmod +x "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/pexels_media.py"
 
+# video-creation-automation/scripts/record_html.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/record_html.py")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/record_html.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_RECORD_HTML_PY_F9D71A845A'
+#!/usr/bin/env python3
+"""record_html.py：把離線 HTML 頁面逐格錄成 MP4（固定幀率、可重現）。
+
+不用 Playwright 的即時 recordVideo（機器一忙就掉幀），改成：
+1. 無頭 Chromium 以固定 viewport 開頁面，載入前先裝上 Playwright 假時鐘並暫停，
+   頁面的 setTimeout／setInterval／requestAnimationFrame／Date／performance
+   只在腳本推進時才前進；
+2. 每一格把假時鐘推進 1000/fps 毫秒，再把所有 CSS／Web Animations 暫停並設到
+   對應時間，截一張 PNG；
+3. ffmpeg 把整串 PNG 編成 H.264＋yuv420p（+faststart），可選擇接上音訊（AAC）。
+
+用共用 runtime 執行：python-tools-python record_html.py page.html --duration 12 --out out.mp4
+只用標準函式庫、playwright 與 ffmpeg；瀏覽器缺少時只提示安裝指令，不自動下載。
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from urllib.parse import urlsplit
+
+INSTALL_HINT = "python-tools-python -m playwright install chromium-headless-shell"
+# 假時鐘的起點（Unix 秒）。固定起點讓頁面裡的 Date 每次錄都一樣。
+FAKE_EPOCH = 1_767_225_600  # 2026-01-01T00:00:00Z
+
+# 每一格呼叫一次。載入時就有的動畫第一次被看到是在 t=0，等於直接設 currentTime=t；
+# 之後才出現的動畫（例如計時器加 class 觸發）從被看到的那一格起算，避免一出現就跳到中段。
+# 頁面自己暫停的動畫（playState 為 paused）不接管，留給頁面自己控制，等它開始播放才接手。
+SYNC_ANIMATIONS_JS = """
+(t) => {
+  const state = window.__recordHtmlState || (window.__recordHtmlState = new WeakMap());
+  let count = 0;
+  for (const a of document.getAnimations()) {
+    let s = state.get(a);
+    if (!s) { s = {}; state.set(a, s); }
+    if (s.base === undefined) {
+      if (a.playState === 'paused') { s.held = a.currentTime || 0; continue; }
+      s.base = t - (s.held || 0);
+    }
+    a.pause();
+    a.currentTime = Math.max(0, (t - s.base) * (a.playbackRate || 1));
+    count += 1;
+  }
+  return count;
+}
+"""
+
+
+def resolve_url(page: str) -> str:
+    """接受本機路徑（可帶 ?query）或完整的 file:// 網址。"""
+    if page.startswith("file://"):
+        return page
+    if urlsplit(page).scheme in {"http", "https"}:
+        sys.exit("[STOP] 只錄本機離線 HTML：請給檔案路徑或 file:// 網址。")
+    path, query = Path(page), ""
+    if not path.exists() and "?" in page:
+        raw_path, query = page.split("?", 1)
+        path = Path(raw_path)
+    if not path.is_file():
+        sys.exit(f"[STOP] 找不到 HTML 檔：{path}")
+    url = path.resolve().as_uri()
+    return f"{url}?{query}" if query else url
+
+
+def frame_times(duration: float, fps: int) -> list[int]:
+    """第 i 格對應的毫秒（四捨五入成整數，累積不漂移）。"""
+    count = round(duration * fps)
+    return [round(i * 1000 / fps) for i in range(count)]
+
+
+def capture_frames(url: str, args: argparse.Namespace, frames_dir: Path) -> int:
+    try:
+        from playwright.sync_api import Error as PlaywrightError, sync_playwright
+    except ImportError:
+        sys.exit("[STOP] 這個 Python 沒有 playwright。請改用共用 runtime 執行：\n"
+                 f"  python-tools-python {Path(__file__).name} ...")
+
+    times = frame_times(args.duration, args.fps)
+    with sync_playwright() as playwright:
+        try:
+            # 動畫一律在主執行緒算：transform／opacity 動畫若交給合成器，暫停到同一個
+            # currentTime 時合成器不會更新，實測第 0 格方塊會停在即時跑了一格的位置（偏約 4px）。
+            browser = playwright.chromium.launch(headless=True, args=["--disable-threaded-animation"])
+        except PlaywrightError as error:
+            if "Executable doesn't exist" in str(error):
+                sys.exit("[STOP] 找不到 Playwright 的無頭 Chromium。確認要下載後自己執行：\n"
+                         f"  {INSTALL_HINT}")
+            raise
+        try:
+            context = browser.new_context(
+                viewport={"width": args.width, "height": args.height},
+                device_scale_factor=1,
+            )
+            page = context.new_page()
+            # 載入前裝好假時鐘並停住：頁面的計時器與 rAF 只會在 run_for 時前進。
+            page.clock.install(time=FAKE_EPOCH)
+            page.clock.pause_at(FAKE_EPOCH)
+            page.goto(url, wait_until="load", timeout=args.timeout * 1000)
+            page.evaluate("document.fonts.ready.then(() => true)")
+            if args.wait_selector:
+                page.wait_for_selector(args.wait_selector, state="visible",
+                                       timeout=args.timeout * 1000)
+
+            current = 0
+            animated = 0
+            for index, target in enumerate(times):
+                if target > current:
+                    page.clock.run_for(target - current)
+                    current = target
+                animated = max(animated, page.evaluate(SYNC_ANIMATIONS_JS, target))
+                page.screenshot(path=str(frames_dir / f"frame_{index:06d}.png"))
+                if (index + 1) % max(args.fps * 5, 1) == 0:
+                    print(f"[INFO] 已擷取 {index + 1}/{len(times)} 格", file=sys.stderr)
+            print(f"[INFO] 擷取完成：{len(times)} 格；接管的 CSS／Web Animations 最多 {animated} 個",
+                  file=sys.stderr)
+        finally:
+            browser.close()
+    return len(times)
+
+
+def encode(frames_dir: Path, args: argparse.Namespace, ffmpeg: str) -> None:
+    command = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+               "-framerate", str(args.fps), "-i", str(frames_dir / "frame_%06d.png")]
+    if args.audio:
+        command += ["-i", str(args.audio), "-map", "0:v:0", "-map", "1:a:0"]
+    command += ["-c:v", "libx264", "-crf", str(args.crf), "-preset", "medium",
+                "-pix_fmt", "yuv420p", "-r", str(args.fps)]
+    if args.audio:
+        command += ["-c:a", "aac", "-b:a", "192k", "-shortest"]
+    command += ["-movflags", "+faststart", str(args.out)]
+    subprocess.run(command, check=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="把離線 HTML 逐格錄成 MP4：假時鐘推進＋動畫對時＋截圖，ffmpeg 編 H.264/yuv420p。")
+    parser.add_argument("page", help="HTML 檔路徑（可帶 ?render=true）或完整 file:// 網址")
+    parser.add_argument("--out", type=Path, required=True, help="輸出 MP4")
+    parser.add_argument("--duration", type=float, required=True, help="錄製秒數")
+    parser.add_argument("--fps", type=int, default=30)
+    parser.add_argument("--width", type=int, default=1920)
+    parser.add_argument("--height", type=int, default=1080)
+    parser.add_argument("--audio", type=Path, help="選用：接上的音訊檔，轉 AAC 並以較短者為準")
+    parser.add_argument("--wait-selector", help="選用：開始錄之前等這個 CSS selector 出現")
+    parser.add_argument("--crf", type=int, default=18, help="libx264 畫質，數字越小越清楚（預設 18）")
+    parser.add_argument("--timeout", type=int, default=60, help="載入與等待 selector 的秒數上限")
+    args = parser.parse_args()
+
+    if args.duration <= 0 or args.fps <= 0:
+        parser.error("--duration 與 --fps 必須大於 0")
+    if args.width % 2 or args.height % 2:
+        parser.error("yuv420p 需要偶數寬高，請調整 --width／--height")
+    if args.audio and not args.audio.is_file():
+        parser.error(f"找不到音訊檔：{args.audio}")
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        sys.exit("[STOP] 找不到 ffmpeg；請先安裝（macOS：brew install ffmpeg-full）。")
+
+    url = resolve_url(args.page)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="record_html_") as temp:
+        frames_dir = Path(temp)
+        count = capture_frames(url, args, frames_dir)
+        encode(frames_dir, args, ffmpeg)
+    print(f"[OK] {args.out}（{count} 格，{args.fps} fps，{args.width}x{args.height}）")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_RECORD_HTML_PY_F9D71A845A
+
 # video-creation-automation/scripts/validate_tool_evaluation.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/validate_tool_evaluation.py")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/validate_tool_evaluation.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_VALIDATE_TOOL_EVALUATION_PY_4DEA47693E'
@@ -1709,6 +1903,158 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_VALIDATE_TOOL_EVALUATION_PY_4DEA47693E
+
+# video-creation-automation/tests/test_record_html.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_record_html.py")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_record_html.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_RECORD_HTML_PY_DE738027C2'
+"""record_html.py 的端到端測試。
+
+在技能資料夾執行：python-tools-python -m unittest discover -s tests
+沒有 playwright 或 Playwright 的無頭 Chromium 時整組跳過。
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "record_html.py"
+FPS = 10
+WIDTH, HEIGHT = 320, 180
+
+# 上半部：requestAnimationFrame 計數器（只在假時鐘推進時增加）。
+# 下半部：CSS keyframes 讓紅色方塊 1 秒內從 x=0 線性移到 x=240。
+PAGE = """<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; background: #fff; }
+  #counter { position: absolute; left: 8px; top: 8px; font: bold 40px monospace; color: #000; }
+  #box { position: absolute; left: 0; top: 120px; width: 40px; height: 40px; background: #f00;
+         animation: slide 1s linear forwards; }
+  @keyframes slide { from { transform: translateX(0); } to { transform: translateX(240px); } }
+</style></head><body>
+<div id="counter">0</div><div id="box"></div>
+<script>
+  let frames = 0;
+  function tick() { frames += 1; document.getElementById('counter').textContent = String(frames);
+                    requestAnimationFrame(tick); }
+  requestAnimationFrame(tick);
+</script></body></html>
+"""
+
+
+def chromium_ready() -> str | None:
+    """回傳跳過原因；可以錄就回傳 None。"""
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        return "缺少 ffmpeg／ffprobe"
+    try:
+        from playwright.sync_api import Error, sync_playwright
+    except ImportError:
+        return "這個 Python 沒有 playwright（請用 python-tools-python 執行）"
+    try:
+        with sync_playwright() as playwright:
+            playwright.chromium.launch(headless=True).close()
+    except Error as error:
+        return f"Playwright 無頭 Chromium 無法啟動：{str(error).splitlines()[0]}"
+    return None
+
+
+SKIP_REASON = chromium_ready()
+
+
+def record(html: Path, out: Path) -> None:
+    subprocess.run(
+        [sys.executable, str(SCRIPT), str(html), "--out", str(out), "--duration", "1",
+         "--fps", str(FPS), "--width", str(WIDTH), "--height", str(HEIGHT)],
+        check=True, capture_output=True, text=True,
+    )
+
+
+def frame_png(video: Path, index: int, out: Path) -> Path:
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(video),
+         "-vf", f"select=eq(n\\,{index})", "-frames:v", "1", str(out)],
+        check=True,
+    )
+    return out
+
+
+def framemd5(video: Path) -> list[str]:
+    result = subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-i", str(video), "-map", "0:v:0", "-f", "framemd5", "-"],
+        check=True, capture_output=True, text=True,
+    )
+    return [line.split(",")[-1].strip() for line in result.stdout.splitlines()
+            if line and not line.startswith("#")]
+
+
+@unittest.skipIf(SKIP_REASON is not None, SKIP_REASON or "")
+class RecordHtmlTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory(prefix="test_record_html_")
+        cls.root = Path(cls.temp.name)
+        cls.html = cls.root / "page.html"
+        cls.html.write_text(PAGE, encoding="utf-8")
+        cls.video = cls.root / "a.mp4"
+        record(cls.html, cls.video)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def test_encoding_and_frame_count(self) -> None:
+        self.assertTrue(self.video.is_file())
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+             "-show_entries", "stream=codec_name,pix_fmt,width,height,nb_read_frames",
+             "-of", "json", str(self.video)],
+            check=True, capture_output=True, text=True,
+        )
+        stream = json.loads(probe.stdout)["streams"][0]
+        self.assertEqual(stream["codec_name"], "h264")
+        self.assertEqual(stream["pix_fmt"], "yuv420p")
+        self.assertEqual((stream["width"], stream["height"]), (WIDTH, HEIGHT))
+        self.assertLessEqual(abs(int(stream["nb_read_frames"]) - FPS), 1)
+
+    def test_first_and_last_frames_differ(self) -> None:
+        from PIL import Image, ImageChops
+
+        first = Image.open(frame_png(self.video, 0, self.root / "first.png")).convert("RGB")
+        last = Image.open(frame_png(self.video, FPS - 1, self.root / "last.png")).convert("RGB")
+        # rAF 計數器區（上半部）與 CSS 方塊區（下半部）都要有變化。
+        counter_box = (0, 0, WIDTH, 100)
+        slide_box = (0, 110, WIDTH, HEIGHT)
+        self.assertIsNotNone(ImageChops.difference(first.crop(counter_box), last.crop(counter_box)).getbbox(),
+                             "requestAnimationFrame 計數器沒有前進")
+        self.assertIsNotNone(ImageChops.difference(first.crop(slide_box), last.crop(slide_box)).getbbox(),
+                             "CSS 動畫方塊沒有移動")
+
+    def test_css_animation_follows_frame_time(self) -> None:
+        from PIL import Image
+
+        # 第 0 格方塊應在 x=0（曾因 pending 動畫被直接暫停而偏約 4px）；第 5 格＝0.5 秒，應在 x≈120。
+        for index, expected in ((0, 0), (5, 120)):
+            image = Image.open(frame_png(self.video, index, self.root / f"f{index}.png")).convert("RGB")
+            row = [image.getpixel((x, 140)) for x in range(WIDTH)]
+            reds = [x for x, (r, g, b) in enumerate(row) if r > 150 and g < 100 and b < 100]
+            self.assertTrue(reds, f"第 {index} 格找不到紅色方塊")
+            self.assertLessEqual(abs(reds[0] - expected), 2,
+                                 f"第 {index} 格方塊左緣在 x={reds[0]}，預期約 {expected}")
+
+    def test_two_recordings_are_identical(self) -> None:
+        second = self.root / "b.mp4"
+        record(self.html, second)
+        self.assertEqual(framemd5(self.video), framemd5(second), "兩次錄製的解碼畫面不一致")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_RECORD_HTML_PY_DE738027C2
 
 test -f "{{SYNC_ROOT}}/skills/video-creation-automation/SKILL.md" && echo "video-creation-automation installed for Codex, Claude, and AntiGravity"
 ````
