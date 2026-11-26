@@ -558,8 +558,8 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a fully local generative 16:9 AI short drama (local Qwen first frames, upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
-| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn first with the Codex CLI's built-in image_gen through `codex_frames.py`, any it could not make filled by upstream's local Qwen; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn on the local machine with the Codex CLI first (`codex_frames.py`) and upstream's Qwen in the cloud only fills what Codex could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
 | `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
@@ -903,8 +903,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.17.0"
-  last-updated: "2026-11-22"
+  version: "0.18.0"
+  last-updated: "2026-11-26"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -979,6 +979,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 角色台詞整支片照上游的軟體預設（2026-10-31 起）：上游路線和 `voice-reply` 路線不在同一支片混用（上游自己把念錯的單句改成 `fixed` 不算混用）。有工具（Colab，或裝好上游 runtime 的 NVIDIA 電腦）時：H3 拿角色參考音自念（`voice_mode` 預設 `h3_ref`）；抽 2–3 次仍念錯的句子，修法依序（2026-11-15 定案）：只錯一兩個字先換字（`vc_swap.py`）；不行就改單句 `fixed` 固定音軌，先請人錄那一句（限角色參考音本來就是那個人的錄音、本人同意也錄得到；錄好的音檔手動整筆寫進 `voice_picks.json` 再重拍那一鏡），沒人能錄才用 Ming-3.0-TTS（原專案 10-29 起的固定音軌預設），用不了 Ming 時退到 BreezyVoice（上游 `voices`）。條件與 Colab 上的差異見 production-flow〈語音〉。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）。工具無法使用時，才改走 `voice-reply` 與真人克隆路線：完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`）；整支片改 `fixed` 時不需要參考音。工具無法使用包括：完全沒有 Colab 或 NVIDIA（走 production-flow〈不用 Colab〉）、沒有本機 runtime 且使用者不接受 H3 在 Colab 的授權地區風險，或念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走（整支片 `voice_mode` 設成 `fixed`，刪掉已拍好的有台詞鏡頭重拍，經 `scripts/film_voice_reply.py make`、`check` 走 `voice-reply`）。走 `film_voice_reply.py` 時後續 stage 明列且不含 `voices`；語音敏感 stage 會重新檢查模式、報告與 runtime，舊報告不能放行。全片只用一個引擎（由真人擔任的角色除外），交付寫實際引擎。詳見 production-flow〈語音〉。
 - 每個角色的 `voice_design` 要寫明性別與年齡；沒寫就先問，不猜。
 - 由真人擔任的角色：有工具照上游時，那個人的錄音要有本人同意、自己有權利，才能當角色參考音（上游的規則）。工具無法使用、整支片改走 `voice-reply` 時，由真人擔任的角色在 `film_voice_reply.py make` 加 `--profile 角色=<name>`，經全域克隆路線 `voice-reply --breeze-profile <name>` 念那個角色的台詞，不用先跑 `voices`：使用者指名要那個人的聲音才用，台詞先給本人看過；這個角色自己用一個克隆引擎（克隆順序見 `knowledge/聲音生成路由.md`；這台電腦沒打開 GPU 引擎時就是 Breeze Blue 雲端），失敗就停下，使用者同意後才加 `--local-clone` 整個角色改本機 VoxCPM2，兩條都不通就停，不換成別人的聲音；片尾名單要標示 AI 克隆聲音。做法見 production-flow〈工具無法使用時：voice-reply 固定音軌〉第 4 點。
+- 角色定妝照、場景母版與首幀先用 Codex CLI 畫（`scripts/codex_frames.py`，提示詞與輸出位置照上游），Codex 畫不出來的才交給上游的 Qwen 補（2026-11-26 作者決定）；條件與做法見 production-flow〈首幀生圖：Codex CLI 優先〉。
 - 非角色的旁白走 `voice-reply --use narration` 旁白路線。
 - 走到 BreezyVoice 備案時，本機挑配音候選的聽寫走 Groq 優先（`groq-pick --enable` 安裝），失敗自動改本機 faster-whisper；全雲端時在雲端機器上用 faster-whisper，不把金鑰傳上去。交付時回報實際引擎。
 - Colab 上的片子資料夾必須放在上游副本裡；每個人工關卡與交付時，把成片與審查結果複製到使用者的專案，不只留在副本。
@@ -992,7 +993,8 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 在 Mac 或小顯卡電腦上直接執行上游 `make_film.py`：它會自己把 H3 送到 Colab、繞過花費關卡；一律改用 `colab film`。
 - `install` 印出 `STOP：`（目錄被別的東西佔用、`git pull --ff-only` 失敗）；不強制覆蓋。
 - 上游 `smoke_test.py`（本機或 `colab smoke`）有任何一步 FAIL；回報那一步，不往下做示範片或正式片。
-- 營利用途卻仍用 Qwen-Image 2.1 或 Breeze TTS 2。
+- 營利用途卻仍用 Qwen-Image 2.1 或 Breeze TTS 2（Codex 補不出來的定妝照改用 Qwen-Image 2.1 也算）。
+- `codex_frames.py` 要附的參考圖不能上傳（真人照片沒有本人同意上傳、機密素材）卻仍要送 Codex。
 - 台詞走 `voice-reply` 時，`film_voice_reply.py check` 沒有印出 `ok=yes`、實際 runtime 的 EDL 算法未知或報告已過期，就不跑語音敏感 stage。檢查辨識已知連續修剪與 24fps 對齊算法，時間軸仍以預計 H3 長度估算，不宣稱已驗證實際生成片段。
 - 克隆角色的 Breeze Blue 停下後，使用者還沒選要自己領額度重跑，還是加 `--local-clone` 改本機（MacBook Air CPU 一句約 18 分鐘）。
 - 參考音來源沒有本人同意。
@@ -1012,7 +1014,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都呼叫同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動挑 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡），RunPod 一律經 `runpod` 子指令（授權地區、金額、刪機選擇與上次沒正常結束四道關卡；長指令用背景執行）；台詞走 `voice-reply` 時都呼叫同一支 `film_voice_reply.py`。做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
+- 共用步驟：首幀先用同一支 `codex_frames.py`（內部呼叫 `codex exec`）。三個 Agent 都呼叫同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動挑 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡），RunPod 一律經 `runpod` 子指令（授權地區、金額、刪機選擇與上次沒正常結束四道關卡；長指令用背景執行）；台詞走 `voice-reply` 時都呼叫同一支 `film_voice_reply.py`。做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
 - Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`、`~/.config/colab-cli`，以及 uv 安裝 Colab CLI 會用到的 `~/.local/share/uv`、`~/.local/bin`、`~/.cache/uv`（Windows 是 `%APPDATA%\uv`、`%LOCALAPPDATA%\uv`、`%USERPROFILE%\.local\bin`），並連到 github.com、api.groq.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）；用 RunPod 時另要能讀 `~/.codex/secrets/runpod_api_key`、寫 `~/.ssh` 與家目錄的 `.shanshiba_runpod.json`、`.shanshiba_runpod_guard.json`，連到 `rest.runpod.io`、`api.runpod.io` 與租到的機器（ssh）；長時間的 GPU、Colab 或 RunPod 工作用背景執行，自己確認進度。
 - Claude adapter：用 Bash 執行；`colab start`、`smoke`、`batch`、`film`、`pull`、`batch-pull` 會跑十分鐘以上，`runpod start`、`batch` 也要好幾分鐘，都用背景執行並等完成通知（RunPod 被逾時砍掉時機器照樣開著扣錢，先 `runpod status`、`runpod stop`）。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`，子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行；同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。`runpod start`、`batch` 用背景或長時間執行模式，需要能讀 `~/.codex/secrets/runpod_api_key`、寫 `~/.ssh` 與家目錄的 `.shanshiba_runpod.json`、`.shanshiba_runpod_guard.json`，連到 runpod.io 與租到的機器。
@@ -1290,7 +1292,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.m
 ## 先確認的四件事
 
 1. **非商業預設**。下面三個元件只能非商業使用；有廣告、贊助、會員收入或接案就算營利：
-   - Qwen-Image 2.1（Qwen Research License）：角色定妝照、LoRA 首幀。
+   - Qwen-Image 2.1（Qwen Research License）：角色定妝照、場景母版、LoRA 首幀。本 skill 2026-11-26 起這些圖先用 Codex CLI 畫，Qwen-Image 2.1 只補 Codex 沒畫出來的那幾張；有用到它的片才受這條限制。
    - Breeze TTS 2（BreezeBlue 研究與非商業授權，自己架設產生的聲音也算）：只用來設計角色參考音。條款也禁止拿它的產出訓練其他模型。
    - YuE2：選配的歌曲模型，CC BY-NC 4.0。
 2. **H3 的使用地區**。美國、歐盟、英國、南韓不在 MiniMax H3 的授權範圍內，在那些地區散布、展示 H3 或它生成的內容也一樣。公開影片在那些地區看得到屬於灰色地帶，由使用者自行評估。**用 Colab 跑時更直接**：G4 機器實測都在美國或歐盟，權重就在那裡被複製、執行；要不要用由使用者決定並承擔，處理方式見 [colab-cloud.md](colab-cloud.md)〈授權地區〉。
@@ -1301,8 +1303,8 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.m
 
 | 環節 | 預設（非商用） | 營利時的方向 |
 | :-- | :-- | :-- |
-| 定妝照與 LoRA 首幀 | Qwen-Image 2.1 | 改用雲端 OpenAI Image 2.5（上游的 `tools/img25.py`），或另向 Qwen 申請商用授權 |
-| 首幀（附參考圖） | Qwen-Image-Edit 2511 | 不用換（Apache-2.0） |
+| 定妝照、場景母版與 LoRA 首幀 | Codex CLI 生圖優先（OpenAI 條款），補缺用 Qwen-Image 2.1 | 只用 Codex 畫（補缺不用 Qwen-Image 2.1）；或改用雲端 OpenAI Image 2.5（上游的 `tools/img25.py`），或另向 Qwen 申請商用授權 |
+| 首幀（附參考圖） | Codex CLI 生圖優先，補缺用 Qwen-Image-Edit 2511 | 不用換（Codex 照 OpenAI 條款，Qwen-Image-Edit 是 Apache-2.0） |
 | 角色參考音 | Breeze TTS 2 | VoxCPM2 文字聲音設計，或自己有權利的真人錄音 |
 | 台詞配音 | H3 自念；念錯的句子用原專案 10-29 起的新預設 Ming-3.0-TTS（MIT），用不了時 BreezyVoice（Apache-2.0） | 不用換 |
 | 挑音的發音對照 | edge-tts | 自己錄標準音，或只靠聽寫挑；微軟朗讀服務沒有公開授權第三方使用 |
@@ -1362,11 +1364,31 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 3. **劇本**：讀實際安裝副本的 `agent/skills/shanshiba-drama/SKILL.md`、references 與 `docs/`，寫劇本與鏡表。這一步不需要顯卡。先用 `status` 記下實際 commit；子技能的版本說明、模板與程式若矛盾，核對該副本再規劃，不拿已審查的新 head 當成本機已更新。劇本交給人看之前，先確認三件事（2026-10-31 起上游子技能另有 `references/audience-entry.md` 詳述，舊副本沒有這份就照這裡自檢）：人物、場景、故事各自寫得出「觀眾熟悉的地方」和「哪裡怪怪的」，再補一句目標觀眾在現實中真的碰過的情境；開頭 3 秒讓人看懂衝突、心裡冒出一個問題，但翻盤的答案和關鍵詞留到後面；只看分鏡草圖的前兩格、不看字幕不聽聲音，也說得出是誰、在哪裡、哪裡不對勁，說不出來就改第一鏡（劇本關卡時還沒有草圖的話，到首幀總覽那一關再用前兩張首幀做這個測試）。
 4. **✅ 人工關卡 1：劇本**。劇本連同一段純故事文字一起交給使用者，請他找第一次讀的人看（見下方〈審片與發布前的補充〉）。
 5. **填 `film.json`**：複製 `pipeline/template_local/` 成新資料夾，填角色、場景母版、每一鏡。
-6. **角色、場景、首幀** → **✅ 人工關卡 2：首幀總覽**（臉與服裝一致、沒有多手多腳、背景沒有字；整片風格也在這關看：光線有沒有方向、前後景是不是一樣清楚、機位有沒有變化，三樣都沒有就像手機隨手拍，改首幀寫法重畫，不帶著進 H3）。
+6. **角色、場景、首幀**（Codex CLI 優先，沒生出來的才交給上游的 Qwen，見下方〈首幀生圖：Codex CLI 優先〉）→ **✅ 人工關卡 2：首幀總覽**（臉與服裝一致、沒有多手多腳、背景沒有字；整片風格也在這關看：光線有沒有方向、前後景是不是一樣清楚、機位有沒有變化，三樣都沒有就像手機隨手拍，改首幀寫法重畫，不帶著進 H3）。
 7. **配音**（路線由有沒有工具決定，見下方〈語音〉）→ **H3** → 抽格檢查換臉、多出人、鏡頭漂移，不合格就換 seed 重拍。
 8. **環境音、剪接、配樂、片尾、組裝、自審五遍** → **✅ 人工關卡 3：成片**，一定給人看完整影片；怎麼分遍看、公開前查什麼，見下方〈審片與發布前的補充〉。
 
 `make_film.py` 可以分段跑，已存在的產物會跳過，中斷後從斷點接著做。難的片可以在劇本與首幀之間加 Blender 預演，讀上游 `agent/skills/blender-previs/`；它只解決空間與運鏡，不解決對嘴。
+
+## 首幀生圖：Codex CLI 優先（2026-11-26 作者決定）
+
+角色定妝照、場景母版、首幀一律先用 Codex CLI 內建的 image_gen 畫，畫不出來的才交給上游的本機 Qwen（定妝照與母版 Qwen-Image 2.1、首幀 Qwen-Image-Edit 2511）。上游 repo 預設全本地 Qwen，原專案則用雲端 OpenAI Image 2.5；Codex 走的是使用者 ChatGPT 方案的生圖額度，不需要 API key。
+
+```bash
+F="{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/codex_frames.py"
+python3 "$F" <片資料夾> --dry-run          # 列出要畫的圖與提示詞，不送出
+python3 "$F" <片資料夾> --only S1          # 先做最難的一鏡（連同它用到的定妝照與母版）
+python3 "$F" <片資料夾>                    # 其餘全部；已存在的圖不重畫
+```
+
+- 讀 `film.json`，提示詞照上游 `make_film.py` 的 `chars`、`masters`、`frames` 三段一字不改，輸出到上游一樣的位置：`out/chars/<角色>.png`、`out/masters/<場景>.png`（並照每鏡的 `scene` 框裁出 `crop_<鏡>.png`）、`out/first/<鏡>.png`。首幀附上定妝照（依 `refs` 順序）和場景裁切，畫成 16:9 後置中裁成 7:4、縮到 1344×768。總覽在 `out/first/_sheet_codex.jpg`（依鏡序每列 3 張，沒有標鏡號）；每張的來源記在 `out/codex/codex_frames.json`。
+- 腳本最後印 `RESULT made=<張數> missing=<張數>`。有 `missing` 時，照它印的指令跑上游 `chars masters frames`：本機 runtime 是 `make_film.py chars masters frames`，Colab 是 `colab film pipeline/<片名> chars masters frames --yes`（會花單元，先報價）。上游會跳過已存在的檔，只用 Qwen 補缺的那幾張；Colab 的 `film` 會連同 `out/` 一起上傳，Codex 畫好的圖不會被重畫。
+- 什麼時候直接用 Qwen、不用 Codex：這台沒有 Codex CLI 或沒登入、ChatGPT 方案的生圖額度用完、參考圖不能上傳（真人照片沒有本人同意上傳、機密素材），或使用者要全本地。Codex 被安全機制擋下時，先照上游的改法（例如小孩靠近危險的場景改畫已經脫險的畫面）重寫那一鏡，仍擋才改用 Qwen。
+- Apple Silicon Mac（統一記憶體 48GB 以上、已裝 `media-asset-kit` 的 `qwenedit`）可以在本機補首幀：`media_kit.py edit --image out/chars/<角色>.png --image out/masters/crop_<鏡>.png --prompt <上游同一段提示詞> --out out/first/<鏡>.png`，不花 Colab 單元；Qwen-Image 2.1 在 Mac 上還沒接進 skill，定妝照與母版要補就走上游（Colab）。
+- 同一支片的定妝照與場景母版只用一種引擎畫，首幀都參考這同一套；少數幾鏡改由 Qwen 補時，在首幀總覽並排看光線與色調，差太多就整場改用同一種引擎重畫。
+- 定妝照只能一格、外觀寫到下半身、同一個角色定案後不再換（上游 `docs/07` 第 1 節，Codex 也照這樣做）。首幀總覽照上方人工關卡 2 檢查；Codex 畫的圖一樣要逐張看手、字與多出來的人。
+- 授權與標示：Codex 畫的圖照 OpenAI 的使用條款，公開或營利前請使用者自己確認；改由 Qwen 補時，Qwen-Image 2.1 不能商用（見 [licenses-and-limits.md](licenses-and-limits.md)）。片尾的 AI 工具名單照實際用到的寫（Codex 的 OpenAI 生圖、Qwen 或兩者）。
+- 三 Agent：腳本只呼叫 `codex exec`（任務從 stdin 送、參考圖用 `-i`），Codex、Claude、AntiGravity 都用同一支；Codex adapter 在自己的 sandbox 裡也一樣叫 `codex exec`，要能寫片資料夾的 `out/`。Fallback：Codex CLI 不能用時直接走上游 Qwen。驗證：`RESULT missing=0`，或缺的已由上游補齊，並通過首幀總覽。
 
 ## 這套流程的核心經驗（改寫自上游）
 
@@ -1387,7 +1409,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 
 - **影片看起來像不像真人，幾乎由首幀決定**：上游固定提示詞與 seed、只換首幀時，光線、膚質、背景會一路帶到整支影片；只在影片提示詞加晃動、眨眼之類的描述則看不出差別。所以力氣花在首幀，影片提示詞照官方格式即可。
 - 首幀提示詞不要堆 `photorealistic`、`8K`、`flawless` 這類字，上游測到會變成廣告臉，還會自己在黑板或杯子上加標語。改寫 3–5 個這個人才有的外觀特徵、一個實際存在的光源、看得到的皮膚紋理、手確實握住東西；不要刻意加痘疤把人變醜，要寫舊疤就註明是淡色舊疤。上游的固定段落與調整方法在副本 `docs/07_本地角色與首幀.md` 第 3b 節（新副本才有），直接讀副本，不另抄一份。
-- 上游只在雲端 Image 2.5 上測過這套寫法；本流程的首幀預設是本機 Qwen，套用前先生幾張對照，確認有效再批次。
+- 上游只在雲端 Image 2.5 上測過這套寫法；本流程的首幀預設是 Codex CLI（OpenAI 生圖），Qwen 只補缺的，套用前先生幾張對照，確認有效再批次。
 - 只拍手的插入鏡，要寫明畫面裡只有手和前臂，不要臉、頭或其他人；插入鏡的道具也不要長得像片中角色，免得觀眾誤讀。
 - 不要讓人拿著東西走出畫面，H3 會把人變成殘影或憑空消失；改成人留在畫面裡把動作做完，限制句寫明人物一直在畫面內、不淡出不模糊。
 - 下面兩條提到的「尾幀設成和首幀同一張」，在 `h3_shot.py` 分鏡 JSON 裡是 `last_frame` 指向首幀；一般 `film.json` 範本不會產生這個欄位，饒舌對決範本才有對應的 `last_first` 開關。照一般範本做片時，只有自己手寫 spec 才會碰到。
@@ -1772,6 +1794,265 @@ py -3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" gro
 
 重跑 `local_film_setup.py install` 會對上游副本做 `git pull --ff-only`。上游的 `requirements`、`downloads_*.json` 或 `custom_nodes.txt` 有變時，照新版 `AGENT_SETUP.md` 補裝並重跑 `smoke_test.py`；不要只更新程式不更新環境。重新複製 `tools\` 之後，再執行一次 `groq-pick --enable`。
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_RUNTIME_INSTALL_MD_B353662DF7
+
+# local-ai-short-film/scripts/codex_frames.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/codex_frames.py")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/codex_frames.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_CODEX_FRAMES_PY_93B7058B97'
+#!/usr/bin/env python3
+"""Make a film's character sheets, scene masters and first frames with the Codex CLI first.
+
+The default image route for local-ai-short-film (decided 2026-11-26): the Codex CLI's built-in image_gen
+tool draws the three kinds of still images the upstream template (pipeline/template_local/make_film.py)
+expects, with the same prompts upstream builds for Qwen:
+
+  out/chars/<id>.png           single bust portrait on light grey, from chars.<id>.look
+  out/masters/<id>.png         empty scene master, from masters.<id>
+  out/masters/crop_<shot>.png  the master cut to the shot's scene box (same maths as upstream)
+  out/first/<shot>.png         1344x768 first frame; the character sheets, then the scene crop, are attached
+
+Upstream's chars / masters / frames stages skip files that already exist, so whatever Codex could not make
+is filled afterwards by upstream's Qwen route (Qwen-Image 2.1 for sheets and masters, Qwen-Image-Edit for
+frames) with `make_film.py chars masters frames` or `colab film <film> chars masters frames`. Nothing here
+deletes or overwrites an existing image: delete one to have it made again.
+
+  python3 codex_frames.py <film folder> [--only S1 S3] [--stages chars masters frames] [--dry-run]
+
+Needs the Codex CLI signed in (ChatGPT plan; the built-in image_gen tool needs no OPENAI_API_KEY) and
+ffmpeg/ffprobe for the crops and the 1344x768 frame size. Prompts and attached images go to OpenAI: only
+attach reference images the user may upload. Standard library only, Python 3.9+.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+FRAME_W, FRAME_H = 1344, 768   # what H3 is given upstream
+STAGES = ("chars", "masters", "frames")
+# Upstream make_film.py prompts (pipeline/template_local, read 2026-11-26), kept word for word.
+CHAR_PROMPT = ("Studio character reference photo, single person only, one image (not a collage), medium close-up bust "
+               "portrait facing the camera, plain light grey seamless background, soft even studio light, sharp focus, "
+               "realistic photograph. {look}, gentle natural expression. No text, no watermark.")
+FRAME_SUFFIX = " No text, no watermark, no captions."
+REF_MAP = ("The attached images are, in order: {names}. In the prompt, <imageN> means the N-th attached image. "
+           "Keep each person's face, hairstyle, build and clothes exactly; take only the room, light and props from "
+           "the scene image, not its framing.")
+SHAPE = {"chars": "Square image.",
+         "masters": "Wide landscape image (16:9).",
+         "frames": "Wide landscape image (16:9); keep heads and hands well inside the frame, because the top and "
+                   "bottom edges will be trimmed slightly to 7:4."}
+
+
+def die(msg: str) -> None:
+    sys.exit(f"STOP：{msg}")
+
+
+def task_text(name: str, prompt: str, shape: str) -> str:
+    return ("Use your imagegen skill (built-in image_gen tool, NOT a CLI or API fallback). Generate exactly one image "
+            f"with one image_gen call, then copy the final PNG into the current working directory as {name}.png. "
+            "Do not edit or create any other file.\n\n"
+            f"{shape}\n\nPrompt:\n{prompt}\n\nFinally print the saved file path and the exact prompt you used.")
+
+
+def run_codex(task: str, work: Path, refs: list[Path], effort: str, log: Path) -> None:
+    codex = shutil.which("codex")   # on Windows this finds codex.cmd
+    if not codex:
+        die("找不到 codex CLI；沒有 Codex 時直接走上游的 Qwen（make_film.py chars masters frames）。")
+    cmd = [codex, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-c", f"model_reasoning_effort={effort}"]
+    for r in refs:
+        cmd += ["-i", str(r)]
+    with open(log, "w", encoding="utf-8") as fh:
+        # the task goes in on stdin: an open, empty stdin makes codex wait, and codex.cmd mangles long arguments
+        subprocess.run(cmd + ["-"], cwd=work, input=task.encode("utf-8"), stdout=fh, stderr=subprocess.STDOUT,
+                       timeout=900)
+
+
+def probe_size(path: Path) -> tuple[int, int]:
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                          "-of", "csv=p=0", str(path)], capture_output=True, text=True).stdout.strip()
+    w, h = (int(x) for x in out.split(",")[:2])
+    return w, h
+
+
+def ffmpeg(args: list) -> bool:
+    return subprocess.run(["ffmpeg", "-v", "error", "-y", *[str(a) for a in args]]).returncode == 0
+
+
+def crop_master(master: Path, box: list, dst: Path) -> bool:
+    """Upstream: crop by the fractional box, then thumbnail so the long side is at most 1344."""
+    w, h = probe_size(master)
+    x0, y0, x1, y1 = int(box[0] * w), int(box[1] * h), int(box[2] * w), int(box[3] * h)
+    cw, ch = x1 - x0, y1 - y0
+    scale = min(1.0, 1344 / max(cw, ch))
+    return ffmpeg(["-i", master, "-vf", f"crop={cw}:{ch}:{x0}:{y0},scale={max(1, round(cw * scale))}:{max(1, round(ch * scale))}:flags=lanczos",
+                   "-frames:v", "1", dst])
+
+
+def to_frame_size(raw: Path, dst: Path) -> bool:
+    """Centre-crop to 7:4 and scale to 1344x768."""
+    w, h = probe_size(raw)
+    target = FRAME_W / FRAME_H
+    if w / h > target:
+        cw, ch = round(h * target), h
+    else:
+        cw, ch = w, round(w / target)
+    return ffmpeg(["-i", raw, "-vf", f"crop={cw}:{ch}:{(w - cw) // 2}:{(h - ch) // 2},scale={FRAME_W}:{FRAME_H}:flags=lanczos",
+                   "-frames:v", "1", dst])
+
+
+def plan(cfg: dict, out: Path, only: list[str] | None, stages: list[str]) -> list[dict]:
+    chars, shots, masters = cfg.get("chars", {}), cfg.get("shots", []), cfg.get("masters", {})
+    if only:
+        unknown = set(only) - {s["id"] for s in shots}
+        if unknown:
+            die(f"film.json 沒有這些鏡：{', '.join(sorted(unknown))}")
+        shots = [s for s in shots if s["id"] in only]
+        need_chars = {k for s in shots for k in s.get("refs", [])}
+        need_masters = {s["scene"][0] for s in shots if s.get("scene")}
+    else:
+        need_chars, need_masters = set(chars), set(masters)
+    jobs = []
+    if "chars" in stages:
+        for k in chars:
+            if k in need_chars:
+                jobs.append({"stage": "chars", "name": k, "dst": out / "chars" / f"{k}.png", "refs": [],
+                             "prompt": CHAR_PROMPT.format(look=chars[k]["look"])})
+    if "masters" in stages:
+        for k, p in masters.items():
+            if k in need_masters:
+                jobs.append({"stage": "masters", "name": k, "dst": out / "masters" / f"{k}.png", "refs": [], "prompt": p})
+    if "frames" in stages:
+        for s in shots:
+            refs = [out / "chars" / f"{k}.png" for k in s.get("refs", [])]
+            names = [f"image{i}: character sheet of {chars[k].get('name', k)}" for i, k in enumerate(s.get("refs", []), 1)]
+            keep = " ".join(f"Keep exactly the same person as <image{i}>: same face, hairstyle and clothes ({chars[k]['look']})."
+                            for i, k in enumerate(s.get("refs", []), 1))
+            set_s = ""
+            if s.get("scene"):
+                refs.append(out / "masters" / f"crop_{s['id']}.png")
+                names.append(f"image{len(refs)}: the scene")
+                set_s = " " + cfg["set_sentence"].format(n=len(refs)) if cfg.get("set_sentence") else ""
+            prompt = keep + set_s + " New photo: " + cfg.get("cine", "") + s["frame"] + cfg.get("frame_suffix", FRAME_SUFFIX)
+            if refs:
+                prompt = REF_MAP.format(names="; ".join(names)) + "\n\n" + prompt
+            jobs.append({"stage": "frames", "name": s["id"], "dst": out / "first" / f"{s['id']}.png", "refs": refs,
+                         "prompt": prompt, "scene": s.get("scene")})
+    return jobs
+
+
+def contact_sheet(files: list[Path], dst: Path) -> None:
+    if not files:
+        return
+    lst = dst.with_suffix(".txt")
+    lst.write_text("".join(f"file '{p.as_posix()}'\nduration 1\n" for p in files), encoding="utf-8")
+    rows = (len(files) + 2) // 3
+    ffmpeg(["-f", "concat", "-safe", "0", "-i", lst, "-vf", f"scale=672:384,tile=3x{rows}", "-frames:v", "1", dst])
+    lst.unlink(missing_ok=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("film", type=Path, help="片子資料夾（有 film.json）")
+    ap.add_argument("--only", nargs="+", help="只做這幾鏡（連同它們用到的定妝照與母版）")
+    ap.add_argument("--stages", nargs="+", choices=STAGES, default=list(STAGES))
+    ap.add_argument("--effort", default="medium", help="Codex 的 reasoning effort")
+    ap.add_argument("--dry-run", action="store_true", help="只印出要做的圖與提示詞")
+    a = ap.parse_args(argv)
+    film = a.film.expanduser().resolve()
+    cfg_path = film / "film.json"
+    if not cfg_path.exists():
+        die(f"{cfg_path} 不存在")
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    out = film / "out"
+    work = out / "codex"
+    jobs = plan(cfg, out, a.only, a.stages)
+    todo = [j for j in jobs if not j["dst"].exists()]
+    for j in jobs:
+        if j["dst"].exists():
+            print(f"skip    {j['dst'].relative_to(film)}（已存在；要重做先刪掉）")
+    if a.dry_run:
+        for j in todo:
+            refs = ", ".join(str(r.relative_to(film)) for r in j["refs"]) or "無"
+            print(f"\n[{j['stage']}] {j['dst'].relative_to(film)}  參考圖：{refs}\n{j['prompt']}")
+        print(f"\n共 {len(todo)} 張要用 Codex 生成（--dry-run，沒有送出）。")
+        return 0
+    if not todo:
+        print("全部都已存在。")
+        return 0
+    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        die("找不到 ffmpeg／ffprobe（LazyPack Item 34 會裝）。")
+    work.mkdir(parents=True, exist_ok=True)
+    record_path = work / "codex_frames.json"
+    record = json.loads(record_path.read_text(encoding="utf-8")) if record_path.exists() else {"images": {}}
+    made, missing = [], []
+    for j in todo:
+        rel = str(j["dst"].relative_to(film))
+        if j["stage"] == "frames" and j.get("scene") and not j["refs"][-1].exists():
+            master = out / "masters" / f"{j['scene'][0]}.png"
+            if master.exists():
+                j["refs"][-1].parent.mkdir(parents=True, exist_ok=True)
+                crop_master(master, j["scene"][1], j["refs"][-1])
+        absent = [r for r in j["refs"] if not r.exists()]
+        if absent:
+            print(f"missing {rel}：參考圖還沒有（{', '.join(str(r.relative_to(film)) for r in absent)}）")
+            missing.append(rel)
+            continue
+        tag = f"{j['stage']}_{j['name']}"
+        print(f"codex   {rel} …", flush=True)
+        for old in work.glob(f"{tag}.png"):
+            old.unlink()   # our own scratch output from an earlier failed try
+        try:
+            run_codex(task_text(tag, j["prompt"], SHAPE[j["stage"]]), work, j["refs"], a.effort, work / f"{tag}.log")
+        except subprocess.TimeoutExpired:
+            pass
+        raw = work / f"{tag}.png"
+        ok = raw.exists()
+        if ok:
+            j["dst"].parent.mkdir(parents=True, exist_ok=True)
+            if j["stage"] == "frames":
+                ok = to_frame_size(raw, j["dst"])
+            else:
+                shutil.copyfile(raw, j["dst"])
+        if not ok:
+            print(f"missing {rel}：Codex 沒有生出來（看 {(work / (tag + '.log')).relative_to(film)}）")
+            missing.append(rel)
+            continue
+        w, h = probe_size(j["dst"])
+        record["images"][rel] = {"engine": "Codex CLI image_gen", "raw": str(raw.relative_to(film)),
+                                 "refs": [str(r.relative_to(film)) for r in j["refs"]], "size": [w, h],
+                                 "made_at": dt.datetime.now().isoformat(timespec="seconds")}
+        made.append(rel)
+        print(f"saved   {rel}（{w}x{h}）", flush=True)
+        if j["stage"] == "masters":   # crops for every shot on this master, like upstream's masters stage
+            for s in cfg.get("shots", []):
+                if s.get("scene") and s["scene"][0] == j["name"]:
+                    crop_master(j["dst"], s["scene"][1], out / "masters" / f"crop_{s['id']}.png")
+    record_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    firsts = [out / "first" / f"{s['id']}.png" for s in cfg.get("shots", []) if (out / "first" / f"{s['id']}.png").exists()]
+    if "frames" in a.stages and firsts:
+        contact_sheet(firsts, out / "first" / "_sheet_codex.jpg")
+        print(f"總覽：{(out / 'first' / '_sheet_codex.jpg').relative_to(film)}（依 film.json 鏡序，每列 3 張）")
+    print(f"RESULT made={len(made)} missing={len(missing)}")
+    if missing:
+        print("沒生出來的交給上游的 Qwen 補（已存在的檔會跳過）：本機 runtime `make_film.py chars masters frames`，"
+              "Colab `colab film <片資料夾> chars masters frames --yes`。")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_CODEX_FRAMES_PY_93B7058B97
 
 # local-ai-short-film/scripts/film_voice_reply.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/film_voice_reply.py")"
