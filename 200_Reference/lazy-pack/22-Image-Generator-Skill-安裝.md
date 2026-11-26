@@ -119,6 +119,13 @@ capability or an approved shared fallback, not an automatic API-key setup.
 - Exception: on an Apple Silicon Mac where `media-asset-kit`'s `qwenedit`
   component is installed, the local edit route below is an approved shared
   route. It needs no API key and never uploads the image.
+- Exception: the Codex CLI route below (`scripts/codex_image.py`, Codex's own
+  built-in image_gen run through `codex exec`) is an approved shared route for
+  an agent without a native image tool. It uses the user's ChatGPT plan, needs
+  no API key, and uploads the prompt and any reference images to OpenAI.
+- Exception: on an Apple Silicon Mac where `media-asset-kit`'s `qwenimage`
+  component is installed, the local text-to-image route below is an approved
+  shared route (Qwen-Image 2.1, non-commercial licence, nothing uploaded).
 
 ## Agent Execution Notes
 
@@ -128,11 +135,13 @@ capability or an approved shared fallback, not an automatic API-key setup.
   require the user to select a model name or configure an API key for this
   route.
 - Claude adapter: use Claude's native image-capable tool when exposed. Without
-  one, edits of an existing image run through the local edit route below when
-  this Mac has it; otherwise use the approved shared image CLI/API or
-  browser/manual route.
+  one, new images and edits go through the Codex CLI route below; images that
+  must not be uploaded go through the local edit route (existing image) or the
+  local text-to-image route (new image) when this Mac has them; otherwise use
+  the approved shared image CLI/API or browser/manual route.
 - AntiGravity adapter: use AntiGravity's native image tool (`nanobanana 2` model
-  configuration when applicable).
+  configuration when applicable); when it is unavailable, the Codex CLI route
+  below works the same way.
 - Fallback: ask before enabling a paid/API route; if no generation route is
   authorized, deliver the final prompt and exact placement/verification steps.
 - Verification: confirm subject fidelity, dimensions/aspect ratio, text policy,
@@ -326,6 +335,37 @@ python3 "$K" edit --image a.png --image b.png --prompt "把圖 2 的杯子放到
   同一天的海岸照片加熱氣球則只改了該改的地方。所以每張都要並排比，不能只看要改的東西有沒有出現。
   沒過就換一個 `--seed` 或改寫指令再跑，不裁切、不手動修補後當成功交付。
 - 交付時寫明這張是本機改圖做的、用了哪一種品質模式。
+
+### Codex CLI 生圖（沒有內建生圖工具時）
+
+Agent 沒有內建生圖工具（例如 Claude Code）時，用 Codex CLI 自己的 image_gen 畫，Agent 只負責寫提示詞與驗收（2026-11-26 決定接入）。用的是使用者 ChatGPT 方案的生圖額度，不需要 API key，也不另寫 API 程式。
+
+```bash
+G="{{SYNC_ROOT}}/skills/image-generator/scripts/codex_image.py"
+python3 "$G" --prompt "提示詞或文字檔路徑" --shape landscape --out cover.png
+python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref person.png --shape landscape --size 1344x768 --out frame.png
+```
+
+- 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。`--shape` 選 `square`、`landscape`（16:9）、`portrait`（9:16）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg）。
+- 成功印 `RESULT ok=yes path=<檔>`；失敗印出 log 路徑並回非 0（沒登入、額度用完、被安全機制擋下）。被擋時先改寫畫面，不換一個模型硬做。
+- 提示詞和參考圖會送到 OpenAI：私人照片、學生或客戶的臉、未公開素材不送，改走下方本機路線。
+- 先跑 `codex login status` 確認已登入；沒裝 Codex CLI 就回到 Fallback。
+- 驗收照〈Agent Execution Notes〉的 Verification，比例用 `scripts/validate_image_aspect.py` 量實際像素（`--size 1344x768` 是 7:4，用 `--ratio 7:4`）。
+- 實測（2026-11-26）：附一張參考圖畫 1344×768 約 47 秒，人物、眼鏡、髮型、衣服都照參考圖。
+
+### 本機生圖（Apple Silicon Mac）
+
+Apple Silicon Mac（統一記憶體 48GB 以上）裝了 `media-asset-kit` 的 `qwenimage` 元件時，可以在本機用 Qwen-Image 2.1 從文字生成新圖（2026-11-26 決定接入），提示詞不離開這台電腦。**只能非商業使用**（Qwen RESEARCH LICENSE）。
+
+什麼時候走這條：要畫新圖而內容不能上傳、使用者點名本機，或 Codex CLI 不能用（沒登入、額度用完）。營利用途不走這條。
+
+```bash
+K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
+python3 "$K" image --prompt "Studio photo of ..., plain light grey background. No text, no watermark." --width 1024 --height 1024 --out out.png
+```
+
+- 預設 50 步（上游做法）；1024×1024 約 2.5 分鐘。英文、像攝影師描述畫面的長提示詞效果最好，房間裡的東西不要一樣一樣列（上游經驗，列太多畫面會亂）。
+- 只畫新圖；要沿用某張圖裡的人或物，改走上方本機改圖。交付時寫明這張是本機 Qwen-Image 2.1 畫的、不能商用。
 
 ## Safety And Secrets
 
@@ -720,6 +760,124 @@ cat > "{{SYNC_ROOT}}/skills/image-generator/references/visual-prompt-kit-preview
 正式圖通過驗收後，預設移除該任務的 drafts 圖面示意；使用者明確要求保留時才留存。正式圖必須以
 最終確認的 Prompt 重新生成，示意不可自動轉為正式圖。
 AGENT_LAZYPACK_IMAGE_GENERATOR_REFERENCES_VISUAL_PROMPT_KIT_PREVIEW_GENERATION_MD_23FB568095
+
+# image-generator/scripts/codex_image.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/scripts/codex_image.py")"
+cat > "{{SYNC_ROOT}}/skills/image-generator/scripts/codex_image.py" <<'AGENT_LAZYPACK_IMAGE_GENERATOR_SCRIPTS_CODEX_IMAGE_PY_1825934439'
+#!/usr/bin/env python3
+"""Draw one image with the Codex CLI's built-in image_gen tool (image-generator's Codex CLI route).
+
+For an agent without a native image tool (for example Claude): `codex exec` runs Codex's own imagegen skill,
+billed to the user's ChatGPT plan; no OPENAI_API_KEY and no API script. Reference images are attached with
+`codex exec -i` and are uploaded to OpenAI together with the prompt: only attach images the user may upload.
+
+  python3 codex_image.py --prompt "..." --out cover.png [--ref a.png --ref b.png] [--shape landscape]
+                         [--size 1344x768]
+
+--shape asks for square / landscape (16:9) / portrait (9:16); --size then centre-crops to that aspect and
+scales to exactly that many pixels with ffmpeg. Prints `RESULT ok=yes path=<out>` or exits 1 with the log path.
+Standard library only (Python 3.9+); --size also needs ffmpeg and ffprobe.
+"""
+from __future__ import annotations
+
+import argparse
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+SHAPES = {"square": "Square image.", "landscape": "Wide landscape image (16:9).", "portrait": "Tall portrait image (9:16)."}
+REF_NOTE = ("The attached images are references, in order: {n}. In the prompt, <imageN> or Image N means the N-th "
+            "attached image.")
+
+
+def task_text(name: str, prompt: str, shape: str, refs: int) -> str:
+    note = (REF_NOTE.format(n=", ".join(f"image{i}" for i in range(1, refs + 1))) + "\n\n") if refs else ""
+    return ("Use your imagegen skill (built-in image_gen tool, NOT a CLI or API fallback). Generate exactly one image "
+            f"with one image_gen call, then copy the final PNG into the current working directory as {name}. "
+            "Do not edit or create any other file.\n\n"
+            f"{SHAPES[shape]}\n\n{note}Prompt:\n{prompt}\n\nFinally print the saved file path.")
+
+
+def fit(raw: Path, dst: Path, w: int, h: int) -> bool:
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                          "-of", "csv=p=0", str(raw)], capture_output=True, text=True).stdout.strip()
+    sw, sh = (int(x) for x in out.split(",")[:2])
+    if sw / sh > w / h:
+        cw, ch = round(sh * w / h), sh
+    else:
+        cw, ch = sw, round(sw * h / w)
+    return subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-vf",
+                           f"crop={cw}:{ch}:{(sw - cw) // 2}:{(sh - ch) // 2},scale={w}:{h}:flags=lanczos",
+                           "-frames:v", "1", str(dst)]).returncode == 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--prompt", required=True, help="prompt text, or a path to a UTF-8 text file")
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--ref", type=Path, action="append", default=[], help="reference image (repeat; order matters)")
+    ap.add_argument("--shape", choices=list(SHAPES), default="landscape")
+    ap.add_argument("--size", help="exact output size WxH, e.g. 1344x768 (centre crop + scale)")
+    ap.add_argument("--effort", default="medium", help="Codex reasoning effort")
+    a = ap.parse_args(argv)
+    p = Path(a.prompt).expanduser()
+    prompt = p.read_text(encoding="utf-8").strip() if len(a.prompt) < 1024 and p.is_file() else a.prompt
+    codex = shutil.which("codex")   # codex.cmd on Windows
+    if not codex:
+        print("STOP：找不到 codex CLI（沒裝或不在 PATH）；改用 image-generator 的其他路線。")
+        return 1
+    missing = [str(r) for r in a.ref if not r.is_file()]
+    if missing:
+        print("STOP：找不到參考圖：" + "、".join(missing))
+        return 2
+    size = None
+    if a.size:
+        try:
+            size = tuple(int(x) for x in a.size.lower().split("x"))
+            assert len(size) == 2 and min(size) > 0
+        except Exception:
+            print("STOP：--size 要寫成 寬x高，例如 1344x768。")
+            return 2
+        if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+            print("STOP：--size 需要 ffmpeg 與 ffprobe。")
+            return 2
+    out = a.out.expanduser().resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="codex_image_"))
+    log = work / "codex.log"
+    cmd = [codex, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-c", f"model_reasoning_effort={a.effort}"]
+    for r in a.ref:
+        cmd += ["-i", str(r.resolve())]
+    task = task_text("image.png", prompt, a.shape, len(a.ref))
+    with open(log, "w", encoding="utf-8") as fh:
+        try:   # the task goes in on stdin: an open, empty stdin makes codex wait, and codex.cmd mangles long arguments
+            subprocess.run(cmd + ["-"], cwd=work, input=task.encode("utf-8"), stdout=fh, stderr=subprocess.STDOUT,
+                           timeout=900)
+        except subprocess.TimeoutExpired:
+            pass
+    raw = work / "image.png"
+    ok = raw.exists() and (fit(raw, out, *size) if size else shutil.copyfile(raw, out) is not None)
+    if not ok:
+        tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-8:] if log.exists() else []
+        print("STOP：Codex 沒有生出圖（額度用完、被安全機制擋下或沒登入時會這樣）。log：" + str(log))
+        print("\n".join(tail))
+        return 1
+    shutil.rmtree(work, ignore_errors=True)
+    print(f"RESULT ok=yes path={out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_IMAGE_GENERATOR_SCRIPTS_CODEX_IMAGE_PY_1825934439
 
 # image-generator/scripts/validate_high_density_knowledge_card_plan.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/scripts/validate_high_density_knowledge_card_plan.py")"
