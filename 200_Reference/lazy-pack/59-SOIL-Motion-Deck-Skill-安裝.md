@@ -24,7 +24,7 @@ Item 59 內嵌本技能完整套件。要達到完整製作效果，另外安裝
 - Node.js 22 以上、FFmpeg、Python 3.10 以上。
 - 每個輸出簡報資料夾以 npm 安裝 PptxGenJS 與 JSZip 最新版（JSZip 給 `save()` 清字型提示用）。
 - Windows 可用 PowerPoint 輸出逐頁預覽；macOS／Linux 需 LibreOffice 與 Poppler：Item 34 的安裝腳本預設會裝 Poppler，LibreOffice 要加 `INSTALL_OFFICE_TOOLS=1` 重跑一次。沒有 PowerPoint 的 Mac 可以用 Keynote 匯出圖片目視檢查，影片與封面有沒有真的嵌進簡報，用 skill 的 `scripts/check_pptx_media.py <簡報.pptx> <片段資料夾>` 離線比對（SHA-256，缺一個就回非 0）。
-- 需要電腦上已有的繁中字型；Item 59 不散布、也不安裝字型檔。簡報 helper 會唯讀查詢已安裝的字型（有 `fc-list` 時用它），把選到的 heading／body family 印在 `FONT` 輸出；明確指定的 `headingFont`／`bodyFont` 找不到就停止，不會偷偷換字型。播放簡報的電腦也要有同一個 family。
+- 需要電腦上已有的繁中字型；Item 59 不散布、也不安裝字型檔。要和影片一致就自己裝源石黑體（SIL OFL）：從官方 [ButTaiwan/genseki-font](https://github.com/ButTaiwan/genseki-font/releases/latest) 最新版下載 `GenSekiGothic2TW-otf.zip`，把 `GenSekiGothic2TW-H.otf`、`-M.otf`、`-B.otf` 複製到 `~/Library/Fonts`（不需要 sudo），helper 就會選到 TW H／M。簡報 helper 會唯讀查詢已安裝的字型（有 `fc-list` 時用它），把選到的 heading／body family 印在 `FONT` 輸出；明確指定的 `headingFont`／`bodyFont` 找不到就停止，不會偷偷換字型。播放簡報的電腦也要有同一個 family。
 
 Item 34 可準備 Python 工具與 FFmpeg；Item 26 的安裝流程提供 HyperFrames 與 Node 環境。若平台尚未具備必要工具，依各 Item 的安裝說明處理。
 
