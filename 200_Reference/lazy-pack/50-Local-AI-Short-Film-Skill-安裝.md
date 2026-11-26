@@ -904,7 +904,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.23.0"
+  version: "0.23.1"
   last-updated: "2026-11-27"
 ---
 
@@ -1371,7 +1371,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 5. **填 `film.json`**：複製 `pipeline/template_local/` 成新資料夾，填角色、場景母版、每一鏡。Apple Silicon Mac 的全景、舞蹈鏡在那一鏡加 `"upscale": "wide"`（上游沒有這個欄位，見下方〈放大〉）。
 6. **角色、場景、首幀**（依序 Codex、Gemini、Qwen，見下方〈首幀生圖：Codex → Gemini → Qwen〉）→ **✅ 人工關卡 2：首幀總覽**（臉與服裝一致、沒有多手多腳、背景沒有字；整片風格也在這關看：光線有沒有方向、前後景是不是一樣清楚、機位有沒有變化，三樣都沒有就像手機隨手拍，改首幀寫法重畫，不帶著進 H3）。
 7. **配音**（路線由有沒有工具決定，見下方〈語音〉）→ **H3** → 抽格檢查換臉、多出人、鏡頭漂移，不合格就換 seed 重拍。
-8. **環境音、剪接、配樂、片尾、組裝、自審五遍** → **✅ 人工關卡 3：成片**，一定給人看完整影片；怎麼分遍看、公開前查什麼，見下方〈審片與發布前的補充〉。
+8. **環境音、剪接、配樂、片尾、組裝、自審五遍** → **外部審核**（見下方〈外部審核（codex-review）〉）→ **✅ 人工關卡 3：成片**，一定給人看完整影片；怎麼分遍看、公開前查什麼，見下方〈審片與發布前的補充〉。
 
 `make_film.py` 可以分段跑，已存在的產物會跳過，中斷後從斷點接著做。難的片可以在劇本與首幀之間加 Blender 預演，讀上游 `agent/skills/blender-previs/`；它只解決空間與運鏡，不解決對嘴。Mac 上怎麼跑 Blender 見 `media-asset-kit` 的 `references/components.md`〈Blender〉；子技能裡還寫著舊預設（Qwen-Image 2.1 首幀、RTX VSR 放大），以副本 `docs/` 與本 skill 的對應章節為準。
 
@@ -1727,12 +1727,18 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <片資
 
 ### 外部審核（codex-review）
 
-上游子技能 `agent/skills/codex-review/`：交付或公開推送前，請 Codex CLI 當外部唯讀審核者看計畫、腳本、成片與程式。細節照子技能，本 skill 另外固定：
+上游子技能 `agent/skills/codex-review/`：請 Codex CLI 當外部唯讀審核者。2026-11-27 作者決定採用，模型用全域預設，不用上游指定的 `gpt-6.2-astra`。怎麼寫提問檔、意見回來怎麼處理，照子技能與它的 `references/prompt-templates.md`；本 skill 另外固定：
 
-- 送審就是把內容送到 OpenAI（外部服務），每次先取得使用者同意；含個資先走 `deid`。
-- 上游寫死 `gpt-6.2-astra`；全域規則的 Codex 預設是 `gpt-6.1-sol`，換模型要使用者明確同意。
-- 三 Agent：Claude、AntiGravity 是主 Agent 時用 `codex exec`；Codex 是主 Agent 時改由 `claude -p` 或 `agy -p` 審。
-- 上游 `tools/codex_review.py` 只用標準函式庫，Mac 用 `python3` 從 `$MEDIA_KIT_HOME/h3/upstream/tools/` 執行。
+- **什麼時候送**：每支片交給人看完整成片之前（人工關卡 3 之前，附台詞字卡、每秒一格總表與自審結果）；劇本定稿前可以先送一輪；改共用工具、要推送公開內容（例如 LazyPack）之前也送。
+- **怎麼送**（Claude、AntiGravity 是主 Agent 時）：上游 `tools/codex_review.py` 只用標準函式庫，一律帶 `--model gpt-6.1-sol`：
+  ```bash
+  python3 "$MEDIA_KIT_HOME/h3/upstream/tools/codex_review.py" --model gpt-6.1-sol \
+    --ask <提問檔.md> --attach <檔案1> <檔案2> … --image <總表1.jpg> <總表2.jpg> … --name <主題> --outdir <片資料夾>/review/codex
+  ```
+  `--attach`、`--image` 各寫一次、後面接全部檔案：重複寫只會留下最後一組（2026-11-27 實測，Codex 回報少看了附件）；總表分好幾張就全附。第二輪起加 `--with-prev`，Codex 才知道上一輪說過什麼；思考強度預設 medium，要更深才加 `--effort high`（一輪約 3–6 分鐘，背景執行）。Windows 的 `codex_review.cmd` 在 Mac 不用。
+- **Codex 是主 Agent 時**：自己審自己不算外部審核，改由 `claude -p` 或 `agy -p` 讀同一份提問檔與附件審，提示裡寫明只回意見、不改檔。
+- **送出去的內容**：採用就是同意交片前把劇本、字卡、總表、程式這類材料送到 OpenAI；不附金鑰與個資，含個資或使用者標成機密的先走 `deid` 或不送，拿不準就先問。上游的 `voice_picks.json` 這類紀錄會帶本機絕對路徑（含使用者名稱），附上前先換成檔名，再搜一次 `/Users/`、`/private/` 確認沒有殘留。
+- **意見回來之後**：先自己重現再修；回傳 0 只代表拿到意見，不代表通過；照子技能分「擋下」與「建議」，只剩建議類才算審完。審過不等於使用者同意提交或發布。
 
 ### 上架包
 

@@ -49,7 +49,8 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [x] 整合：`media-asset-kit` 0.20.0、`local-ai-short-film` 0.23.0、`rap-battle` 0.4.0、`code-animation-video` 0.5.0、`soil-motion-deck` 0.2.0、`video-processing-automation`、`video-creation-automation`、`video-tool-evaluation` catalog；測試 208／87／17／13／45 通過，工具評估自我測試 65/65。
 - [x] 實測：`film_mac.py tool` 跑過 clipcheck、stutter、blurcheck、preflight、flashcheck、dj_redo 預演；試拍片段防呆擋下；`ai_video.py --runner h3local` 真機一段 170 秒；SOIL 內嵌檢查用最新版 PptxGenJS 實做。
 - [ ] 沒實跑：`poly_check.py --audio`（會連教育部辭典）、`voice_diff.py`、Blender 鏡位影片當 H3 參考、`full14` 時間、影片處理的 OpenCV 備援燒錄器（這台沒有 cv2）、Keynote／PowerPoint 實際點播。
-- [ ] 待 Arry 決定：要不要採用上游 `codex-review`（Codex 當外部審核、送內容到 OpenAI、模型 `gpt-6.2-astra` 要另外同意）；要不要裝 Blender MCP。
+- [x] 上游 `codex-review`：Arry 11-27 06:07 決定採用，模型用全域預設 `gpt-6.1-sol`（`codex_review.py --model gpt-6.1-sol`）；交片前（人工關卡 3 之前）送一輪，接進 `local-ai-short-film` 0.23.1〈外部審核〉與 `rap-battle` 0.4.1〈自審〉。
+- [ ] 待 Arry 決定：要不要裝 Blender MCP（目前文件寫無介面跑 Blender，不需要 MCP）。
 - [ ] 選做：`code-animation-video` 的 explainer-lessons、motion-design、review-loop、theme-json 有早先整合留下的長段落和上游相同（`check_source_overlap.py` 40 字門檻沒過），改寫到通過；turbo 與 large-v3 的聽寫門檻 A/B。
 
 ## 上游比對提案（10-31）

@@ -67,7 +67,7 @@ name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
-  version: "0.4.0"
+  version: "0.4.1"
   last-updated: "2026-11-27"
 ---
 
@@ -177,6 +177,8 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 ### 自審
 
 照 `<副本>/agent/skills/rap-battle/references/review-checklist.md` 逐條過，問題寫成表（時間、鏡號、問題、處理）；清單要對照前幾場的地方讀〈開工前〉第 5 點的跨場紀錄。範本資料夾的工具相依不同：`lyric_audit.py`、`poly_check.py --audio` 要 Voice 環境的模型套件，Windows 本機 runtime 能直接跑，Mac 經 `film_mac.py tool`（下面）；`level_scan.py`、`motion_check.py` 只要 numpy、scipy、soundfile 或 ffmpeg，這台有裝就能跑。全雲端時至少跑 `review` 階段，其餘改用切窗聽寫（照全域 STT 路線，Groq 優先）與人工檢查，並照實寫沒跑哪些。
+
+交給人看完整成片之前，照 `local-ai-short-film` 的 `references/production-flow.md`〈外部審核（codex-review）〉送一輪外部審核（模型用全域預設，附字卡、每秒一格總表與自審結果）。
 
 - **Apple Silicon Mac**：上游工具與範本的檢查程式用 `python3 "$F" tool <對決資料夾> <腳本> [參數…]` 跑（`$F` 見〈跑在哪裡〉；預設 Voice 環境，faster-whisper `large-v3`／CUDA 的呼叫改成 CPU 上的 `large-v3-turbo`，`device="cuda"` 改 CPU，Windows 的 `\` 檔名樣式也修好）。可用在 `lyric_audit.py`、`poly_check.py`（文字模式與 `--audio`；會連教育部辭典網站查讀音，`--audio` 在 Mac 還沒實跑過）、`gap_check.py`、`dj_align.py`、`dj_pause.py`、`resing_lines.py`、`splice_resing.py`、`voice_diff.py`、`flashcheck.py --clips`、`motion_check.py`、`level_scan.py`。
   - `gap_check.py` 要設 `GAP_VOCALS=<人聲檔>`，沒設就去找 `song/<A|B>_vocals.wav`。
