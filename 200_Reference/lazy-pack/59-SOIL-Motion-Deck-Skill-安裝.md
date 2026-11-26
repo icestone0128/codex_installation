@@ -23,7 +23,7 @@ Item 59 內嵌本技能完整套件。要達到完整製作效果，另外安裝
 
 - Node.js 22 以上、FFmpeg、Python 3.10 以上。
 - 每個輸出簡報資料夾以 npm 安裝 PptxGenJS 與 JSZip 最新版（JSZip 給 `save()` 清字型提示用）。
-- Windows 可用 PowerPoint 輸出逐頁預覽；macOS／Linux 需 LibreOffice 與 Poppler。
+- Windows 可用 PowerPoint 輸出逐頁預覽；macOS／Linux 需 LibreOffice 與 Poppler：Item 34 的安裝腳本預設會裝 Poppler，LibreOffice 要加 `INSTALL_OFFICE_TOOLS=1` 重跑一次。沒有 PowerPoint 的 Mac 可以用 Keynote 匯出圖片目視檢查，影片與封面有沒有真的嵌進簡報，用 skill 的 `scripts/check_pptx_media.py <簡報.pptx> <片段資料夾>` 離線比對（SHA-256，缺一個就回非 0）。
 - 需要電腦上已有的繁中字型；Item 59 不散布、也不安裝字型檔。簡報 helper 會唯讀查詢已安裝的字型（有 `fc-list` 時用它），把選到的 heading／body family 印在 `FONT` 輸出；明確指定的 `headingFont`／`bodyFont` 找不到就停止，不會偷偷換字型。播放簡報的電腦也要有同一個 family。
 
 Item 34 可準備 Python 工具與 FFmpeg；Item 26 的安裝流程提供 HyperFrames 與 Node 環境。若平台尚未具備必要工具，依各 Item 的安裝說明處理。
@@ -130,13 +130,13 @@ name: soil-motion-deck
 description: 製作 SOIL 動畫教學簡報與配套解說影片；使用者要簡報嵌動畫或把教材做成簡報時使用。
 metadata:
   short-description: SOIL 教學簡報與動畫影片
-  version: 0.1.3
-  last-updated: 2026-11-23
+  version: 0.2.0
+  last-updated: 2026-11-27
 ---
 
 # SOIL 動畫教學簡報
 
-把 SOIL 教學規劃、動畫影片與可編輯 PowerPoint 串成一份連貫的製作流程。預設交付兩項成品：含 2–4 頁靜音動畫片段的 PPTX，以及同內容的旁白字幕 MP4。使用者只要其中一項時，照其選擇交付。
+把 SOIL 教學規劃、動畫影片與可編輯 PowerPoint 串成一份連貫的製作流程。預設交付兩項成品：含 2–4 頁靜音動畫片段的 PPTX，以及同內容的旁白字幕 MP4。使用者只要其中一項時照其選擇交付；只要 PPTX 也一樣先做有旁白的影片（見第 1 步）。
 
 適用於「做有動畫的教學簡報」、「簡報關鍵頁加動畫」、「SOIL 簡報和解說影片」、「把這個單元做成投影片與動畫」等需求，也可將既有簡報的指定頁重建為動畫版。
 
@@ -153,13 +153,19 @@ metadata:
 
 缺少任何一項時，先告知使用者技能名稱與對應 LazyPack 項目，請其安裝後重新載入 Agent，再繼續。這四項是 Item 59 的相依技能，不會在 Item 59 重複複製。
 
-執行環境需有 Node.js 22 以上、FFmpeg、Python 3.10 以上。簡報資料夾會用 npm 安裝 PptxGenJS 與 JSZip 最新版。投影片縮圖可用 Windows PowerPoint；其他平台需 LibreOffice 與 Poppler。製作前用 `node -e 'console.log(require("./deck_helpers").resolveFonts({}))'` 檢查桌面字型；helper 以 `fc-list :lang=zh-tw` 或作業系統字型清單確認 family，優先源石 H／M，沒有時選實際存在的繁中 fallback，例如 PingFang TC、Noto Sans CJK TC 或 Microsoft JhengHei。完全找不到就停止，不自動安裝。影片專案內的 Bold OTF 資產不等於桌面 H／M 已安裝，也不能取代簡報縮圖的中文字形檢查。
+執行環境需有 Node.js 22 以上、FFmpeg、Python 3.10 以上。簡報資料夾會用 npm 安裝 PptxGenJS 與 JSZip 最新版。投影片縮圖可用 Windows PowerPoint；其他平台需 LibreOffice 與 Poppler，macOS 另可用 Keynote 做選配的目視檢查（見第 7 步）。
+
+簡報的建檔工具與字型由本技能自己的 helper 決定：PptxGenJS＋`deck_helpers.js`、`LAYOUT_WIDE`、helper 選出的字型。soil-general-deck 的 python-pptx 建檔路線與微軟正黑體預設在這裡不採用，只沿用它的 SOIL 規劃與版面規則。
+
+字型：製作前用 `node -e 'console.log(require("./deck_helpers").resolveFonts({}))'` 檢查桌面字型；helper 以 `fc-list :lang=zh-tw` 或作業系統字型清單確認 family，優先源石 H／M，沒有時選實際存在的繁中 fallback，例如 PingFang TC、Noto Sans CJK TC 或 Microsoft JhengHei。完全找不到就停止，不自動安裝。源石黑體 H／B／M 是預設字型，影片畫面與字幕用的是源石 B；沒裝時 helper 印出 `genseki=no` 與 `FONT fallback` 警告，簡報改用 fallback，看起來就和影片不同。要兩邊一致，請使用者自己到源石黑體的 GitHub release（ButTaiwan/genseki-font）下載 TW 版 OTF，把 H、B、M 三個字重裝進 `~/Library/Fonts`（Windows 用右鍵「安裝」；Linux 放進 `~/.local/share/fonts` 後跑 `fc-cache -f`），重開終端機再檢查一次；Agent 不代為下載或安裝。用了 fallback 時，交付紀錄必須寫明。影片專案內的 Bold OTF 資產不等於桌面 H／M 已安裝，也不能取代簡報縮圖的中文字形檢查。
 
 ## 共用流程
 
 ### 1. 確認需求並選定工作區
 
 如果必要資訊還缺，集中問一輪：科目或主題、學生年級／背景、課程時間、教材來源、成品要 PPTX／MP4／兩者，以及旁白聲音。已有答案就沿用，不重問。成品預設放在專案的 100_Todo/projects/<主題>-soil-motion-deck/；路徑已存在時，改用新的唯一資料夾，不能覆寫。使用者提供的原始檔保持原樣。
+
+成品選擇會影響流程：兩者都要是預設。只要 PPTX 時照樣先做有旁白的影片，因為旁白長度決定每一格的節奏，動畫才不會忽快忽慢；只是影片不交付，也不必請使用者試聽。只要 MP4 時略過第 5、6 步。code-animation-video 開場會問的平台、片長、聲音與三色，在這一輪一併問完，進入第 4 步後不再重問。
 
 旁白性別未知時，合成前詢問男聲或女聲。文字涉及機密或個資時只使用 voice-reply 的本機 say 路線；其他情況一律使用共用 voice-reply 的旁白路線（`voice-reply --use narration`），不直接呼叫其他 TTS provider。
 
@@ -171,13 +177,34 @@ metadata:
 
 讀取 soil-general-deck/SKILL.md 及它指定的必要 references，完成 SOIL 引擎一至三：核心概念、學習脈絡、頁面角色。依內容選出動畫頁；通常 2–4 頁，每頁約 15–25 秒。動畫只用在變化本身有助於理解的內容，例如推導、累加、迷思翻轉或空間關係。地形與等高線、分子結構、公轉自轉與四季、立體圖形的展開與截面這類需要 3D 的內容，影片那一格照 code-animation-video 的 references/threejs-frames.md 做成 three.js 格，剪出的片段仍是 MP4，嵌進簡報的方式不變。定義、表格、練習和總結通常用靜態版面。
 
-每個動畫頁記下三項：簡報頁碼、唯一要說清楚的重點、對應影片格名稱。用 p 加兩位數做剪輯名稱（例如 p03），影片格名稱使用英數字與連字號。列一份簡報頁碼到影片格的對照表，確保數字、用詞、顏色一致。規劃完成後，直接依需求製作；只有會改變教學目的或大幅增加工作量的選擇才先問使用者。
+每個動畫頁記下簡報頁碼、唯一要說清楚的重點、對應影片格名稱與封面取哪一格，列成一份對照表（寫進影片專案的 BRIEF 或工作區規劃檔），確保兩份成品的數字、用詞、顏色一致：
+
+| 簡報頁 | 剪輯名 | 影片格 | 唯一重點 | 封面 |
+|---|---|---|---|---|
+| 3 | p03 | 02-concept | 這一頁要學生帶走的一件事 | last |
+| 9 | p09 | 06-myths | 三個誤解逐一翻正 | first |
+
+剪輯名用 p 加兩位數頁碼，影片格名稱使用英數字與連字號；只在影片裡出現的格（問題引入、總結）也列進表，封面欄標「只在影片」。封面預設 `last`，停在結論；迷思翻轉頁用 `first`，因為結尾畫面就是正確說法，拿來當封面會在老師提問前先把答案亮出來。規劃完成後直接依需求製作，不在每顆引擎後停下確認（與上游不同，理由見 references/adaptation-notes.md）；只有會改變教學目的或大幅增加工作量的選擇才先問使用者。
 
 ### 4. 依 code-animation-video 製作影片
 
-此版本只接 code-animation-video 的 A 模式外掛影片格，需有 `compositions/frames/` 與各格 `data-start`／`data-duration`。在寫分鏡前確定採 A，建立初始專案後先跑 `make_silent.py --project <影片專案> --check-only`，成功才繼續素材或渲染；既有 B 模式需另行重建為 A，不能直接承諾可剪。接著依 code-animation-video 共用流程完成分鏡、畫面、旁白、字幕、三色主題與審查。動畫頁即使靜音也要讀得懂：保留關鍵數字、標籤和結論，最後停在完整結論至少一秒，重要圖文避開字幕區。三 Agent 預設依序製作，只有使用者明確要求平行才委派。
+此版本只接 code-animation-video 的 A 模式外掛影片格，需有 `compositions/frames/` 與各格 `data-start`／`data-duration`。在寫分鏡前確定採 A，建立初始專案後先跑 `make_silent.py --project <影片專案> --check-only`，成功才繼續素材或渲染；既有 B 模式需另行重建為 A，不能直接承諾可剪。接著依 code-animation-video 共用流程完成分鏡、畫面、旁白、字幕、三色主題與審查。片長等於旁白總長，不套用 code-animation-video A 模式 60–90 秒的建議；每個動畫格約 15–25 秒，其餘格順著簡報流程補上。三 Agent 預設依序製作，只有使用者明確要求平行才委派。
 
-每個動畫片段的內容應能獨立播放；影片剪接前後的轉場不要落進片段。影片、旁白或分鏡變更後，重做靜音版本、片段與簡報，避免兩份成品時間或內容不同。
+旁白稿直接取材自 SOIL 引擎一的產出：
+
+- 「三個常見誤解」寫進迷思翻轉那一格，一個誤解一段。
+- 「帶走一句話」一字不改當最後一格的旁白，簡報總結頁也用同一句。
+- 每個動畫頁的唯一重點，就是那一格旁白的最後一句。
+- 長度以每秒 4–4.5 個中文字估算；動畫格的旁白約 70–100 字。
+
+派工前在 `_dispatch_context.md`（從 code-animation-video 範本複製）加一節「簡報動畫格」，列出對照表裡要剪的格名與下列四條；這幾格之後會在沒有聲音、也沒有字幕的投影片上單獨播放：
+
+1. 從空白畫面開始，不帶前一格留下的元素（主角仍照範本在 0.5 秒內出現）。
+2. 只看畫面也讀得懂：關鍵數字、標籤與結論都要出現在畫面上，不能只靠旁白。
+3. 最後停在完整結論並靜止至少 1 秒，這個畫面就是投影片封面。
+4. 重要圖文避開字幕區，上限照範本填好的 keep-out 數字（1080 高時 y ≤ 896）。
+
+相鄰格共用的幾何照常接續；轉場重疊會由 cut_clips.py 剪掉，不必為了剪片取消轉場。
 
 ### 5. 從影片產生簡報用片段
 
@@ -189,28 +216,49 @@ export HYPERFRAMES_SKIP_SKILLS=1
 export HYPERFRAMES_NO_TELEMETRY=1
 cd <靜音專案>
 npx hyperframes render --quality high --output renders/silent.mp4
-python3 <skill>/scripts/cut_clips.py --project <影片專案> --video <靜音專案>/renders/silent.mp4 --map p03=02-concept p06=04-proof --out <工作區>/deck/media
+python3 <skill>/scripts/cut_clips.py --project <影片專案> --video <靜音專案>/renders/silent.mp4 --map p03=02-concept p06=04-proof p09=06-myths@first --out <工作區>/deck/media
 ```
 
 Windows PowerShell 將兩行 export 改為 `$env:HYPERFRAMES_SKIP_SKILLS='1'` 與 `$env:HYPERFRAMES_NO_TELEMETRY='1'`；所有 HyperFrames 呼叫都保留這兩個設定，不讓 render 管理全域 skills 或送遙測。靜音腳本只移除真正的 audio／字幕節點，不把註解或 script 裡的字串當標籤；輸出前會核對其餘節點與場景保全。
 
-剪片腳本依影片時間資料避開相鄰場景的重疊區，輸出無音軌 H.264 MP4 與 PNG 封面；封面預設取片段結尾的定格。依每段實際秒數補上講者備註。腳本會拒絕覆寫既有目的地；需要重做時另選新路徑，或由使用者自行整理其檔案。
+剪片腳本依影片時間資料避開相鄰場景的重疊區，輸出無音軌 H.264 MP4 與 PNG 封面；封面預設取片段結尾的定格，`--map` 的 `@first` 或 `@秒數` 照對照表的封面欄逐段指定。依每段實際秒數補上講者備註。
+
+影片有任何修改（任一格、旁白、配色、長度），都要整串重跑：靜音孿生 → 靜音 render → cut_clips.py → 重建簡報 → check_pptx_media.py；孿生版只是當下的快照，不會跟著原專案變。這幾支腳本和 `deck.save()` 都不覆寫既有檔案，所以每一輪換新路徑：`make_silent.py --out <影片專案>-silent-v2`、`cut_clips.py --out <工作區>/deck/media-v2`，並把簡報腳本的 `mediaDirectory` 與輸出檔名一起改成新版（例如 `<單元>-v2.pptx`）。漏改 `mediaDirectory` 會把舊片段嵌進新簡報，第 7 步的內嵌檢查會抓出來。舊檔由使用者自行整理。
 
 ### 6. 建立可編輯 PPTX
 
 複製 templates/package.json、templates/deck_helpers.js 和 templates/starter-deck.js 到簡報資料夾，先檢查目標檔名尚不存在，再以 npm install 安裝依賴。從 starter-deck.js 開始，依 soil-general-deck 的規劃完成簡報。寬螢幕比例固定為 16:9；動畫放在深色播放框，旁邊保留靜態重點，確保不播放時也能理解。影片片段與封面由 helper 以 PPTX 媒體物件嵌入。
 
-投影片維持可編輯文字與圖形。影片主題 `fg` 用於深色頁文字；淺色頁另用 `lightText`，卡片的文字與裝飾 accent 分開。helper 會拒絕基本文字與實際底色低於 4.5:1 的組合；仍須檢視整頁的大小、重疊與細節。確認 `FONT` 輸出列出的 heading／body 是實際存在的 family，必要時明確提供 `headingFont`／`bodyFont`；指定但不存在會停止。不要把字幕或旁白音軌塞入簡報播放片段。既有簡報重建到新檔，原檔保持原樣。
+投影片維持可編輯文字與圖形。影片主題 `fg` 用於深色頁文字；淺色頁另用 `lightText`，卡片的文字與裝飾 accent 分開。淺色頁上的強調文字用同色系深一階、對淺底至少 4.5:1 的顏色，以 `theme.accentText` 傳入（starter 的 `FF7A1A` 配 `A84300`）；沒給時 helper 把卡片標題退成內文色並印出 `ACCENT` 警告，給了但對比不足會直接停止。helper 也會拒絕基本文字與實際底色低於 4.5:1 的組合；仍須檢視整頁的大小、重疊與細節。確認 `FONT` 輸出列出的 heading／body 是實際存在的 family，必要時明確提供 `headingFont`／`bodyFont`；指定但不存在會停止。不要把字幕或旁白音軌塞入簡報播放片段。
+
+動畫頁的講者備註寫片長、在哪裡停下來提問與預期答案。練習題的答案只放講者備註，不上投影片；交付前自己動手算一次，和備註不同就先修正。
+
+既有簡報：PptxGenJS 不能改寫現有 .pptx，所以先用 `doc-to-md`（或 `markitdown <檔案>.pptx`）讀出每頁文字與講者備註，把要保留的頁寫進新的簡報腳本、選定的頁換成動畫版面，整份重建到新檔；原檔保持原樣，交付時說明這是重建版。
 
 存檔一律用 helper 的 `deck.save(<新檔名>)`，不要用 `pptx.writeFile()`：PptxGenJS 在字型標籤上寫的字元集提示會讓只宣告 Big5 的繁中字型（例如源石黑體 TW）在 PowerPoint 編輯畫面裡把表格中的中文畫成方框，文字框和縮圖卻看起來正常。`save()` 存檔時會拿掉這些提示，目的檔已存在就停止。用其他方式寫出、或之後又有程式改寫投影片 XML 的簡報，最後一步跑 `python3 <skill>/scripts/fix_cjk_fonts.py <簡報>.pptx`（預設另存 `<名稱>.fixed.pptx`，不動原檔；`--in-place` 會取代原檔，只用在本輪剛產生的檔案，使用者既有的簡報要先備份或取得同意）。
 
 ### 7. 審查與交付
 
-先對要交付的那一份簡報跑 `python3 <skill>/scripts/fix_cjk_fonts.py <要交付的簡報>.pptx --check`（用過預設另存時就是 `.fixed.pptx`），必須回報 0 個字型提示（縮圖看不出表格方框，只有這個檢查抓得到）。再用 scripts/thumbs.py 輸出每頁縮圖與總覽，並目視檢查：動畫封面停在結論、播放框與文字沒有重疊、頁面只有一個主重點、簡報與影片資訊一致、講者備註含片段秒數和提問提示。依 code-animation-video 完成影片審查。若 Agent 無法目視縮圖，需在交付紀錄中明說並提供總覽圖路徑。
+先對要交付的那一份簡報跑 `python3 <skill>/scripts/fix_cjk_fonts.py <要交付的簡報>.pptx --check`（用過預設另存時就是 `.fixed.pptx`），必須回報 0 個字型提示（縮圖看不出表格方框，只有這個檢查抓得到）。
+
+接著確認片段真的嵌進簡報：`python3 <skill>/scripts/check_pptx_media.py <要交付的簡報>.pptx <這一輪的片段資料夾>`。它只用 Python 標準庫讀 PPTX，逐頁列出影片與圖片媒體，再以 SHA-256 比對每個 `pNN.mp4` 與它的封面 PNG 是否就是該頁影片物件用的那兩個檔；缺片段、封面不符（例如變成 PptxGenJS 預設的播放鍵圖）、嵌的是舊版片段或頁碼對不上，都回傳非 0。沒有 PowerPoint 的 Mac 靠它確認內嵌；本技能用 PptxGenJS 最新版，封面寫法以這支檢查的結果為準。
+
+縮圖用 `python-tools-python <skill>/scripts/thumbs.py <簡報>.pptx --out <新資料夾>` 輸出（沒有這個共用指令的電腦改用 `python3`）：總覽圖由共用 `sheet.py` 產生，需要 Pillow；目前的 Python 沒有 Pillow 時，腳本會改找 `python-tools-python`，兩者都沒有就只輸出逐頁圖並提示。逐張目視檢查：
+
+- 動畫頁的封面是那一格的畫面（迷思頁是開頭，其餘停在結論），不是黑框或佔位字
+- 播放框沒有被文字或圖形蓋到，下方的播放提示看得到
+- 每頁只有一個主重點
+- 深淺深三明治：封面、行動頁、結語是深色，內容頁是淺色
+- 強調色和影片同一色系；淺色頁上用深一階、對比至少 4.5:1 的同色
+- 簡報和影片的數字、用語一致；講者備註含片段秒數、提問停頓與預期答案；練習題答案算過一次
+
+依 code-animation-video 完成影片審查。若 Agent 無法目視縮圖，需在交付紀錄中明說並提供總覽圖路徑。
 
 macOS 的 LibreOffice 可能未讀到桌面繁中字型；縮圖腳本會在已存在 `fc-list` 及其同一安裝前綴的 `etc/fonts/fonts.conf` 時，只為該次 renderer 子程序傳入 `FONTCONFIG_FILE`，不改系統設定或安裝字型。使用者明設的值會保留；即使 family 存在，縮圖仍有方塊／空字就不能通過字形驗收。
 
-交付 PPTX、MP4、工作原始檔的絕對路徑，列出動畫頁碼、秒數與實際字型；播放電腦也要有同一 family，檔案不隨附字型。旁白需由使用者聽一次確認發音。Google Slides 匯入可能不保留內嵌影片，若使用者選擇該平台，另提供媒體檔讓其上傳並插入。
+macOS 可再用 Keynote 做選配的目視與播放檢查：開啟 PPTX（Keynote 會另開一份轉換後的文件，不要存回原檔），用「檔案 > 輸出為 > 影像」看封面與版面，並實際點播一個動畫頁。這一步不能取代上面的內嵌與字型檢查。
+
+交付 PPTX、MP4、工作原始檔的絕對路徑，列出動畫頁碼、秒數、封面取哪一格與實際字型；播放電腦也要有同一 family，檔案不隨附字型。交付紀錄另外寫明兩件事：是否用了 fallback 字型（用了就寫實際 family，並說明和影片的源石 B 不同）；是否在 Keynote 或 PowerPoint 實際點播過動畫頁（沒有就寫「未驗證播放」）。旁白需由使用者聽一次確認發音（只交 PPTX 時略過）；有字唸錯時用 code-animation-video 的 `fix_voice.py` 只換那一句，修完照第 5 步整串重跑。Google Slides 匯入可能不保留內嵌影片，若使用者選擇該平台，另提供媒體檔讓其上傳並插入。
 
 ## 三 Agent adapter
 
@@ -221,12 +269,12 @@ macOS 的 LibreOffice 可能未讀到桌面繁中字型；縮圖腳本會在已�
 - Fallback：某 Agent 沒有對等原生功能時，優先使用共用 CLI 與腳本，再用該 Agent 的 MCP／plugin；仍不可用時記錄需要使用者完成的手動步驟。
 - 驗證：三條路徑都交付同一組 PPTX、MP4、來源檔與檢查結果；不得因 Agent 不同而略過影片工具評估、語音路由或防覆寫檢查。
 
-維護時可離線執行 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s <skill>/tests -v`（避免把 `__pycache__` 寫進 skill 資料夾）與 `node <skill>/tests/test_helpers.js`，驗證 HTML 註解／script、模式前檢、轉場範圍、對比與字型拒絕。合成媒體測試仍需另外驗 H.264／無音軌、封面與 PPTX 內嵌雜湊、實際中文字形；這些不代表 PowerPoint 點播或真實 HyperFrames render 已通過。
+維護時可離線執行 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s <skill>/tests -v`（避免把 `__pycache__` 寫進 skill 資料夾）與 `node <skill>/tests/test_helpers.js`，驗證 HTML 註解／script、模式前檢、轉場範圍、對比、accentText、字型拒絕與 fallback 警告、PPTX 內嵌檢查與總覽圖的 Pillow 判斷。合成媒體仍需另外驗 H.264／無音軌與實際中文字形；`check_pptx_media.py` 只證明位元組有嵌進去，不代表 PowerPoint／Keynote 點播或真實 HyperFrames render 已通過。
 
 ## 參考
 
 - references/adaptation-notes.md：來源整合範圍與本技能的相依界線。
-- scripts/：安全建立靜音版本、剪出簡報片段、輸出簡報縮圖、清除會讓表格中文變方框的字型提示（fix_cjk_fonts.py）。
+- scripts/：安全建立靜音版本、剪出簡報片段、輸出簡報縮圖、清除會讓表格中文變方框的字型提示（fix_cjk_fonts.py）、離線核對片段與封面是否真的內嵌（check_pptx_media.py）。
 - templates/：PptxGenJS 起始設定、嵌入影片的共用版面工具與空白簡報範例。
 
 MIT 授權與上游致謝見技能資料夾內的 LICENSE 和 NOTICE.md。
@@ -274,10 +322,229 @@ PptxGenJS 由簡報專案自己的 package.json 安裝。字型由 helper 唯讀
 
 - 3D 內容：影片格交給 code-animation-video 的 three.js 做法，本技能只在選頁時提示，不重複收錄。
 
+## 2026-11-27 稽核後的調整
+
+- 不逐引擎確認：上游在 SOIL 引擎一、二、三各停一次等使用者確認；本版規劃完直接製作，只在會改變教學目的或大幅增加工作量時才問。選這個較小的改動，是因為本技能的需求在第 1 步已集中問完一輪，三次停頓只會打斷流程；對照表仍列在規劃檔，使用者隨時可以回頭改。
+- 內嵌檢查：本版用 PptxGenJS 最新版（上游釘舊版），而常見的 Mac 沒有 PowerPoint，無法照上游用 PowerPoint 縮圖確認影片封面。因此新增 `scripts/check_pptx_media.py`，只用標準庫讀 PPTX，以 SHA-256 核對每段片段與封面是否就是該頁影片物件用的檔案。2026-11-27 以當天 npm 最新版 PptxGenJS 實際建一份小簡報驗證：有封面時通過，沒有封面時（變成預設播放鍵圖）回報不符。Keynote 只當 macOS 的選配目視與播放檢查。
+- 字型：上游要求先照 SOIL 的字型安裝步驟裝源石黑體；本版不自動下載或安裝，由使用者手動裝進使用者字型資料夾，沒裝時 helper 用實際存在的 fallback 並印出警告，交付紀錄必須寫明。建檔工具與字型以本技能的 helper 為準，不採 soil-general-deck 的 python-pptx 與微軟正黑體預設。
+- 強調色：上游舉的淺色頁深一階橘色，實測對淺底只有約 3:1，不夠當文字。本版要求 `theme.accentText` 對淺色頁與卡片底都至少 4.5:1，不足就停止；沒給時卡片標題退成內文色並印警告，不再默默換色。
+- 縮圖總覽：共用 `sheet.py` 需要 Pillow，`thumbs.py` 在目前的 Python 沒有 Pillow 時改用共用的 `python-tools-python`，兩者都沒有就只輸出逐頁圖並說明原因。
+
 ## 使用者資料保護
 
 原始教材與原簡報僅讀取。新素材寫入工作區新資料夾；檔名衝突時另選目標。影片上傳、付費生成、外部字型服務或任何會把教材送出本機的服務，都必須依上游技能和使用者授權規則處理。
 AGENT_LAZYPACK_SOIL_MOTION_DECK_REFERENCES_ADAPTATION_NOTES_MD_1D62FA8F1F
+
+# soil-motion-deck/scripts/check_pptx_media.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/check_pptx_media.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/check_pptx_media.py" <<'AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_CHECK_PPTX_MEDIA_PY_56635C4F08'
+"""Confirm that a PPTX really embeds every slide clip and its poster image.
+
+Usage: python3 check_pptx_media.py <deck.pptx> <clips_dir> [--names p03 p06]
+
+Works offline with the standard library only, so a Mac without PowerPoint can still
+check what PptxGenJS wrote. The deck is read with zipfile (nothing is extracted);
+each slide's video and image media are listed from its .rels part, and every
+expected <name>.mp4 / <name>.png in the clips folder is compared by SHA-256 with
+the video and the poster image of the same video object on the slide.
+
+Exit codes: 0 everything embedded, 1 something missing or different, 2 cannot read input.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import posixpath
+import re
+import sys
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+from xml.etree import ElementTree
+
+NS = {
+    "p": "http://schemas.openxmlformats.org/presentationml/2006/main",
+    "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+    "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+    "p14": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+    "rel": "http://schemas.openxmlformats.org/package/2006/relationships",
+}
+R_ID = f"{{{NS['r']}}}id"
+R_EMBED = f"{{{NS['r']}}}embed"
+R_LINK = f"{{{NS['r']}}}link"
+VIDEO_TAGS = (f"{{{NS['a']}}}videoFile", f"{{{NS['p14']}}}media")
+MEDIA_KINDS = ("video", "media", "image")
+PAGE_NAME = re.compile(r"p(\d+)")
+SLIDE_PART = re.compile(r"ppt/slides/slide(\d+)\.xml")
+
+
+@dataclass
+class Relation:
+    kind: str
+    target: str
+    external: bool
+
+
+@dataclass
+class VideoObject:
+    media: list[str]
+    poster: str | None
+    external: bool
+
+
+def parse_xml(data: bytes) -> ElementTree.Element:
+    # OOXML parts never carry a DTD; refusing one keeps entity expansion out of the stdlib parser.
+    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
+        raise ElementTree.ParseError("XML 內含 DTD／實體宣告，不是正常的簡報內容")
+    return ElementTree.fromstring(data)
+
+
+def rels_part(part: str) -> str:
+    return posixpath.join(posixpath.dirname(part), "_rels", posixpath.basename(part) + ".rels")
+
+
+def read_rels(archive: zipfile.ZipFile, part: str) -> dict[str, Relation]:
+    name = rels_part(part)
+    if name not in archive.namelist():
+        return {}
+    relations = {}
+    for item in parse_xml(archive.read(name)).findall("rel:Relationship", NS):
+        target = item.get("Target", "")
+        external = item.get("TargetMode") == "External"
+        if not external:
+            target = target.lstrip("/") if target.startswith("/") else posixpath.normpath(
+                posixpath.join(posixpath.dirname(part), target))
+        relations[item.get("Id", "")] = Relation(item.get("Type", "").rsplit("/", 1)[-1], target, external)
+    return relations
+
+
+def slide_parts(archive: zipfile.ZipFile) -> list[str]:
+    names = set(archive.namelist())
+    ordered: list[str] = []
+    if "ppt/presentation.xml" in names:
+        relations = read_rels(archive, "ppt/presentation.xml")
+        root = parse_xml(archive.read("ppt/presentation.xml"))
+        for slide in root.iterfind("p:sldIdLst/p:sldId", NS):
+            relation = relations.get(slide.get(R_ID, ""))
+            if relation and relation.target in names:
+                ordered.append(relation.target)
+    if not ordered:
+        found = [name for name in names if SLIDE_PART.fullmatch(name)]
+        ordered = sorted(found, key=lambda name: int(SLIDE_PART.fullmatch(name).group(1)))
+    return ordered
+
+
+def video_objects(archive: zipfile.ZipFile, part: str, relations: dict[str, Relation]) -> list[VideoObject]:
+    objects = []
+    for picture in parse_xml(archive.read(part)).iter(f"{{{NS['p']}}}pic"):
+        ids = [node.get(R_LINK) or node.get(R_EMBED) for node in picture.iter() if node.tag in VIDEO_TAGS]
+        linked = [relations[item] for item in ids if item in relations]
+        if not linked:
+            continue
+        blip = picture.find("p:blipFill/a:blip", NS)
+        poster = relations.get(blip.get(R_EMBED, "")) if blip is not None else None
+        objects.append(VideoObject(
+            media=sorted({item.target for item in linked if not item.external}),
+            poster=poster.target if poster and not poster.external else None,
+            external=any(item.external for item in linked),
+        ))
+    return objects
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("pptx")
+    parser.add_argument("clips", help="cut_clips.py 的輸出資料夾（含 <名稱>.mp4 與 <名稱>.png）")
+    parser.add_argument("--names", nargs="+", help="只檢查這些片段名稱；預設檢查資料夾內全部 .mp4")
+    args = parser.parse_args()
+    deck = Path(args.pptx).expanduser().resolve()
+    clips = Path(args.clips).expanduser().resolve()
+    try:
+        if not clips.is_dir():
+            raise ValueError(f"找不到片段資料夾：{clips}")
+        names = args.names or sorted(item.stem for item in clips.glob("*.mp4"))
+        if not names:
+            raise ValueError(f"片段資料夾裡沒有 .mp4：{clips}")
+        archive = zipfile.ZipFile(deck)
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        print(f"無法讀取：{error}", file=sys.stderr)
+        return 2
+
+    failures: list[str] = []
+    with archive:
+        try:
+            parts = slide_parts(archive)
+            hashes: dict[str, str] = {}
+
+            def digest(part: str) -> str | None:
+                if part not in hashes:
+                    if part not in archive.namelist():
+                        return None
+                    hashes[part] = hashlib.sha256(archive.read(part)).hexdigest()
+                return hashes[part]
+
+            # page number -> video objects on that slide
+            videos: dict[int, list[VideoObject]] = {}
+            for page, part in enumerate(parts, 1):
+                relations = read_rels(archive, part)
+                videos[page] = video_objects(archive, part, relations)
+                media = sorted({(item.kind, item.target, item.external) for item in relations.values()
+                                if item.kind in MEDIA_KINDS})
+                if not media:
+                    continue
+                print(f"第 {page} 頁（{part}）")
+                for kind, target, external in media:
+                    label = "影片" if kind in ("video", "media") else "圖片"
+                    detail = "外部連結，未內嵌" if external else f"sha256 {(digest(target) or '檔案不在簡報內')[:12]}"
+                    print(f"  {label}（{kind}）{target}  {detail}")
+        except (KeyError, ElementTree.ParseError) as error:
+            print(f"簡報結構無法解析：{error}", file=sys.stderr)
+            return 2
+
+        matched: set[int] = set()
+        print("-----")
+        for name in names:
+            movie, poster = clips / f"{name}.mp4", clips / f"{name}.png"
+            if not movie.is_file():
+                failures.append(f"{name}：片段資料夾沒有 {movie.name}")
+                continue
+            movie_hash = hashlib.sha256(movie.read_bytes()).hexdigest()
+            poster_hash = hashlib.sha256(poster.read_bytes()).hexdigest() if poster.is_file() else None
+            hits = [(page, item) for page, items in videos.items() for item in items
+                    if any(digest(part) == movie_hash for part in item.media)]
+            if not hits:
+                failures.append(f"{name}：簡報裡沒有和 {movie.name} 相同的影片（未內嵌，或內嵌的是舊版片段）")
+                continue
+            for page, item in hits:
+                matched.add(id(item))
+                problems = []
+                if poster_hash is None:
+                    problems.append(f"片段資料夾沒有 {poster.name}")
+                elif item.poster is None or digest(item.poster) != poster_hash:
+                    problems.append(f"封面不是 {poster.name}（可能是 PptxGenJS 預設的播放鍵圖或舊封面）")
+                number = PAGE_NAME.fullmatch(name)
+                if number and int(number.group(1)) != page:
+                    problems.append(f"名稱頁碼是第 {int(number.group(1))} 頁，實際嵌在第 {page} 頁")
+                if problems:
+                    failures.extend(f"{name}：" + problem for problem in problems)
+                else:
+                    print(f"OK  {name}：第 {page} 頁的影片與封面都和片段資料夾一致")
+        for page, items in videos.items():
+            for item in items:
+                if item.external:
+                    failures.append(f"第 {page} 頁有外部連結的影片，沒有內嵌在簡報裡")
+                elif id(item) not in matched and not args.names:
+                    print(f"注意：第 {page} 頁的影片 {', '.join(item.media)} 不在片段資料夾裡")
+
+    for failure in failures:
+        print(f"NG  {failure}")
+    print(f"{len(names)} 個片段，{len(failures)} 個問題")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_CHECK_PPTX_MEDIA_PY_56635C4F08
 
 # soil-motion-deck/scripts/cut_clips.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/cut_clips.py")"
@@ -742,6 +1009,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -790,6 +1058,13 @@ def export_with_libreoffice(pptx: Path, output: Path, width: int) -> None:
     pdf.unlink(missing_ok=True)
 
 
+def sheet_python() -> str | None:
+    """sheet.py needs Pillow; use this interpreter if it has it, else the shared python-tools one."""
+    if importlib.util.find_spec("PIL") is not None:
+        return sys.executable
+    return shutil.which("python-tools-python")
+
+
 def export_with_powerpoint(pptx: Path, output: Path, width: int) -> None:
     script = HERE / "export_thumbs.ps1"
     subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
@@ -825,9 +1100,13 @@ def main() -> int:
             skills_root / "review-loop" / "scripts" / "sheet.py",
         )
         sheet_script = next((item for item in candidates if item.is_file()), None)
-        if sheet_script:
+        interpreter = sheet_python()
+        if sheet_script and not interpreter:
+            print("總覽圖需要 Pillow：改用 python-tools-python 執行本腳本（或先 source 共用 python-tools 載入檔）；"
+                  "逐頁圖片已輸出，可直接檢視。")
+        elif sheet_script:
             labels = ",".join(str(i) for i in range(1, len(slides) + 1))
-            subprocess.run([sys.executable, str(sheet_script), "--images", *slides,
+            subprocess.run([interpreter, str(sheet_script), "--images", *slides,
                             "--labels", labels, "--width", "480", "--out", str(output),
                             "--name", "deck"], check=True)
         else:
@@ -929,9 +1208,22 @@ function createMotionDeck(pptx, options = {}) {
   for (const [foreground, background] of [[colors.text, colors.light], [colors.text, colors.panel], [colors.onDark, colors.dark], [colors.muted, colors.light]]) {
     if (contrastRatio(foreground, background) < 4.5) throw new Error("主題文字對比不足 4.5:1：" + foreground + " / " + background);
   }
-  colors.accentText = readableText(normalizedColor(theme.accentText || colors.accent), colors.panel, colors.text);
+  if (theme.accentText) {
+    // An explicit darker accent must really read on the light pages; never swap it silently.
+    colors.accentText = normalizedColor(theme.accentText);
+    for (const background of [colors.light, colors.panel]) {
+      if (contrastRatio(colors.accentText, background) < 4.5) throw new Error("accentText 在淺色頁對比不足 4.5:1：" + colors.accentText + " / " + background);
+    }
+  } else {
+    colors.accentText = readableText(colors.accent, colors.panel, colors.text);
+    if (colors.accentText !== colors.accent) {
+      console.warn("ACCENT " + colors.accent + " 在淺色卡片對比不足 4.5:1，卡片標題改用內文色；要保留同色系，請在 theme.accentText 傳深一階的同色");
+    }
+  }
   const fonts = resolveFonts(options);
-  console.log("FONT heading=" + fonts.heading + " body=" + fonts.body + " verified=installed-family");
+  const genseki = /^GenSekiGothic2 TW /i.test(fonts.heading) && /^GenSekiGothic2 TW /i.test(fonts.body);
+  console.log("FONT heading=" + fonts.heading + " body=" + fonts.body + " verified=installed-family genseki=" + (genseki ? "yes" : "no"));
+  if (!genseki) console.warn("FONT fallback：未使用源石黑體，簡報字型和影片（源石 B）不同；交付時要註明實際字型");
   const mediaDirectory = path.resolve(options.mediaDirectory || path.join(process.cwd(), "media"));
 
   function addTitle(slide, text, settings = {}) {
@@ -1074,7 +1366,8 @@ pptx.subject = "SOIL 教學簡報與動畫";
 pptx.title = "請填入課程名稱";
 
 const deck = createMotionDeck(pptx, {
-  theme: { bg: "121212", light: "F7F5F0", lightText: "1F1F1F", fg: "F2F0EA", accent: "FF7A1A" },
+  // accentText：淺色頁用的深一階同色（A84300 在 F7F5F0／ECE7DC 上 ≥4.5:1）；換主題時一起換。
+  theme: { bg: "121212", light: "F7F5F0", lightText: "1F1F1F", fg: "F2F0EA", accent: "FF7A1A", accentText: "A84300" },
   mediaDirectory: path.join(__dirname, "media"),
 });
 
@@ -1106,6 +1399,109 @@ closing.addText("請填入學生離開課堂後要記得的結論。", {
 
 deck.save(output).then(() => console.log("已輸出：" + output));   // 不要改回 pptx.writeFile，原因見 deck_helpers.js 的 save()
 AGENT_LAZYPACK_SOIL_MOTION_DECK_TEMPLATES_STARTER_DECK_JS_4C5C0E207D
+
+# soil-motion-deck/tests/test_check_pptx_media.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_check_pptx_media.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_check_pptx_media.py" <<'AGENT_LAZYPACK_SOIL_MOTION_DECK_TESTS_TEST_CHECK_PPTX_MEDIA_PY_3EE687AA12'
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_pptx_media.py"
+REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+PRESENTATION = ('<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+                f'xmlns:r="{REL}"><p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId3"/>'
+                '</p:sldIdLst></p:presentation>')
+PRESENTATION_RELS = ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                     f'<Relationship Id="rId2" Type="{REL}/slide" Target="slides/slide1.xml"/>'
+                     f'<Relationship Id="rId3" Type="{REL}/slide" Target="slides/slide2.xml"/></Relationships>')
+EMPTY_SLIDE = '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>'
+# Same shape PptxGenJS writes for a local video: videoFile link + p14:media embed + poster blip.
+VIDEO_SLIDE = ('<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+               'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+               f'xmlns:r="{REL}"><p:cSld><p:spTree><p:pic><p:nvPicPr><p:cNvPr id="4" name="Media 1"/>'
+               '<p:cNvPicPr/><p:nvPr><a:videoFile r:link="rId2"/><p:extLst><p:ext uri="{DAA4B4D4}">'
+               '<p14:media xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" r:embed="rId3"/>'
+               '</p:ext></p:extLst></p:nvPr></p:nvPicPr><p:blipFill><a:blip r:embed="rId4"/></p:blipFill>'
+               '</p:pic></p:spTree></p:cSld></p:sld>')
+VIDEO_RELS = ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+              f'<Relationship Id="rId1" Type="{REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
+              f'<Relationship Id="rId2" Type="{REL}/video" Target="../media/media-2-1.mp4"/>'
+              '<Relationship Id="rId3" Type="http://schemas.microsoft.com/office/2007/relationships/media" '
+              'Target="../media/media-2-1.mp4"/>'
+              f'<Relationship Id="rId4" Type="{REL}/image" Target="../media/image-2-3.png"/></Relationships>')
+MOVIE, POSTER = b"fake mp4 bytes", b"fake png poster"
+
+
+def make_case(folder, movie=MOVIE, poster=POSTER, clip_name="p02", clip_poster=True):
+    folder = Path(folder)
+    deck = folder / "deck.pptx"
+    with zipfile.ZipFile(deck, "w") as archive:
+        archive.writestr("ppt/presentation.xml", PRESENTATION)
+        archive.writestr("ppt/_rels/presentation.xml.rels", PRESENTATION_RELS)
+        archive.writestr("ppt/slides/slide1.xml", EMPTY_SLIDE)
+        archive.writestr("ppt/slides/slide2.xml", VIDEO_SLIDE)
+        archive.writestr("ppt/slides/_rels/slide2.xml.rels", VIDEO_RELS)
+        archive.writestr("ppt/media/media-2-1.mp4", movie)
+        archive.writestr("ppt/media/image-2-3.png", poster)
+    clips = folder / "media"
+    clips.mkdir()
+    (clips / f"{clip_name}.mp4").write_bytes(MOVIE)
+    if clip_poster:
+        (clips / f"{clip_name}.png").write_bytes(POSTER)
+    return deck, clips
+
+
+def run(*args):
+    return subprocess.run([sys.executable, "-I", str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+
+
+class CheckPptxMediaTests(unittest.TestCase):
+    def test_matching_clip_and_poster_pass(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = run(*make_case(d))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("OK  p02", result.stdout)
+            self.assertIn("ppt/media/image-2-3.png", result.stdout)
+
+    def test_wrong_poster_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = run(*make_case(d, poster=b"default play button"))
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("封面不是 p02.png", result.stdout)
+
+    def test_stale_or_missing_clip_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = run(*make_case(d, movie=b"older render"))
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("沒有和 p02.mp4 相同的影片", result.stdout)
+
+    def test_page_number_mismatch_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = run(*make_case(d, clip_name="p03"))
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("實際嵌在第 2 頁", result.stdout)
+
+    def test_missing_poster_in_clips_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = run(*make_case(d, clip_poster=False))
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("沒有 p02.png", result.stdout)
+
+    def test_unreadable_input_exits_2(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, clips = make_case(d)
+            broken = Path(d) / "broken.pptx"
+            broken.write_text("not a zip")
+            self.assertEqual(run(broken, clips).returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_SOIL_MOTION_DECK_TESTS_TEST_CHECK_PPTX_MEDIA_PY_3EE687AA12
 
 # soil-motion-deck/tests/test_fix_cjk_fonts.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_fix_cjk_fonts.py")"
@@ -1183,8 +1579,18 @@ assert.deepEqual(resolveFonts({}, ["PingFang TC"]), { heading: "PingFang TC", bo
 assert.throws(() => resolveFonts({ headingFont: "Missing" }, ["PingFang TC"]), /缺少/);
 assert.throws(() => resolveFonts({}, ["Latin Only"]), /缺少/);
 const textCalls = [];
+const warnings = [];
+const originalWarn = console.warn;
+console.warn = (message) => warnings.push(String(message));
 const pptx = { ShapeType: { rect: "rect", roundRect: "roundRect" }, addSlide: () => ({ addText: (text, settings) => textCalls.push({ text, settings }), addShape: () => {} }) };
 const deck = createMotionDeck(pptx, { theme: { bg: "#121212", fg: "#F2F0EA", accent: "#FF7A1A" } });
+assert.equal(deck.colors.accentText, "1F1F1F");
+assert.ok(warnings.some((line) => line.startsWith("ACCENT FF7A1A")), "low-contrast accent should warn");
+assert.ok(warnings.some((line) => line.startsWith("FONT fallback")), "non-GenSeki font should warn");
+const darker = createMotionDeck(pptx, { theme: { accent: "FF7A1A", accentText: "#A84300" } });
+assert.equal(darker.colors.accentText, "A84300");
+assert.throws(() => createMotionDeck(pptx, { theme: { accentText: "E8601A" } }), /accentText/);
+console.warn = originalWarn;
 assert.ok(contrastRatio(deck.colors.text, deck.colors.light) >= 4.5);
 assert.ok(contrastRatio(deck.colors.onDark, deck.colors.dark) >= 4.5);
 assert.ok(contrastRatio(deck.colors.accentText, deck.colors.panel) >= 4.5);
@@ -1195,7 +1601,7 @@ assert.throws(() => createMotionDeck(pptx, { theme: { lightText: "FFFFFF", light
 assert.equal(stripFontHints('<a:ea typeface="T" charset="-122"/><a:latin typeface="L" pitchFamily="34" charset="0"/><a:t>charset="0"</a:t>'),
   '<a:ea typeface="T"/><a:latin typeface="L"/><a:t>charset="0"</a:t>');
 assert.equal(typeof deck.save, "function");
-console.log("PASS font-hint stripping; theme semantic colors, contrast, verified CJK fallback and missing-font rejection");
+console.log("PASS font-hint stripping; theme semantic colors, contrast, accentText check, verified CJK fallback warning and missing-font rejection");
 AGENT_LAZYPACK_SOIL_MOTION_DECK_TESTS_TEST_HELPERS_JS_1066C9425A
 
 # soil-motion-deck/tests/test_html_and_clips.py
@@ -1211,7 +1617,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from cut_clips import isolated_span
 from make_silent import build_twin
 from project_html import a_scenes, silent_markup
-from thumbs import render_environment
+from thumbs import render_environment, sheet_python
 
 PROJECT = '''<!doctype html><html><head><!-- remove <audio> only -->
 <script>const example = "<audio>not an element</audio>";</script></head><body>
@@ -1282,6 +1688,14 @@ class MarkupAndClipTests(unittest.TestCase):
                 self.assertNotIn("FONTCONFIG_FILE", os.environ)
             with patch.dict("thumbs.os.environ", {"FONTCONFIG_FILE": str(configuration)}):
                 self.assertEqual(render_environment()["FONTCONFIG_FILE"], str(configuration))
+
+    def test_contact_sheet_interpreter_needs_pillow(self):
+        with patch("thumbs.importlib.util.find_spec", return_value=object()):
+            self.assertEqual(sheet_python(), sys.executable)
+        with patch("thumbs.importlib.util.find_spec", return_value=None), patch("thumbs.shutil.which", return_value="/shared/python-tools-python"):
+            self.assertEqual(sheet_python(), "/shared/python-tools-python")
+        with patch("thumbs.importlib.util.find_spec", return_value=None), patch("thumbs.shutil.which", return_value=None):
+            self.assertIsNone(sheet_python())
 
 
 if __name__ == "__main__":

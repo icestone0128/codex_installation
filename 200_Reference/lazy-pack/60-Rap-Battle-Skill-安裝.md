@@ -67,8 +67,8 @@ name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
-  version: "0.3.1"
-  last-updated: "2026-11-26"
+  version: "0.4.0"
+  last-updated: "2026-11-27"
 ---
 
 # 饒舌對決影片
@@ -92,10 +92,11 @@ metadata:
 
 ## 開工前
 
-1. 唯讀確認現況：`python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" status`，看副本路徑、版本與 Colab 狀態。這一步不安裝。副本路徑下面寫成 `<副本>`。Windows 把下面指令的 `python3` 換成 `py -3`。
+1. 唯讀確認現況：`python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" status`，看副本路徑、版本與 Colab 狀態。這一步不安裝。副本路徑下面寫成 `<副本>`。Apple Silicon Mac 走 `film_mac.py`（見〈跑在哪裡〉）時，實際執行的是另一份副本 `$MEDIA_KIT_HOME/h3/upstream`，裡面一樣有 `agent/skills/rap-battle/`、`pipeline/template_battle/` 與 `docs/`：在 Mac 上，下面讀子技能、範本說明與自審清單的 `<副本>` 都指這份，版本和執行的程式一致；`local_film_setup.py` 裝的那份給 Colab 與 Windows。Windows 把下面指令的 `python3` 換成 `py -3`。
 2. 跑 `video-tool-evaluation`，在使用者的專案（例如 `100_Todo/projects/<片名>/`）建 `TOOL_EVALUATION.md`；影片這段用 `gen-local-ai-film` 或 `gen-colab-ai-film` 那一列，理由寫明走饒舌對決範本。用 `python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py" <TOOL_EVALUATION.md>` 驗過才往下。
 3. 副本還沒裝，或裡面沒有 `agent/skills/rap-battle/` 與 `pipeline/template_battle/` 時，先把要做的事告訴使用者（抓或更新副本、Colab 版要裝的 CLI），同意後才照 `local-ai-short-film` 跑 `install`。
-4. 複製 `<副本>/pipeline/template_battle/` 成 `<副本>/pipeline/<片名>/`。片名只用文字、數字、`_`、`-`，不要空白、括號或 `&`：上游的雲端指令沒有加引號，腳本會擋下。每個人工關卡與交付時，把 `battle.json`、歌曲、成片與審查結果複製到同一個專案資料夾，不只留在副本。
+4. 複製 `<副本>/pipeline/template_battle/` 成 `<副本>/pipeline/<片名>/`（Mac 改用 `film_mac.py new <對決資料夾> --battle`，資料夾放哪裡都可以）。片名只用文字、數字、`_`、`-`，不要空白、括號或 `&`：上游的雲端指令沒有加引號，腳本會擋下。每個人工關卡與交付時，把 `battle.json`、歌曲、成片與審查結果複製到同一個專案資料夾，不只留在副本。
+5. 跨場紀錄：上游的自審清單會對照前幾場的讀音修正表、用過的配色與聲音，上游自己的那份表不在副本裡。固定記在使用者對決專案資料夾的一個檔（例如 `<專案>/battles_shared.md`），每場開工前讀，交付時把這場修過的字、配色與 DJ、兩位 rapper 的聲音設定補進去；不要每場各記一份。
 
 ## 流程
 
@@ -108,16 +109,16 @@ metadata:
 | 生歌 | 每人 2–4 版，給使用者試聽 | 見下方〈歌〉 |
 | DJ 口白與混音 | `out/audio/mix.wav` | 見下方〈聲音〉 |
 | 鏡表 | `battle.json` 的 `shots`（50–60 鏡）與字卡文字 | 每句歌詞都有對應畫面，畫首幀前排好 |
-| 角色、場景、首幀 | `out/first/_sheet.jpg` | ✅ 人工關卡 |
+| 角色、場景、首幀 | `out/chars/`、`out/scenes/arena.png`、`out/first/_sheet.jpg` | ✅ 人工關卡：角色、擂台與首幀總覽都要人看過 |
 | H3 鏡頭 | `out/review/clips_*.jpg` | ✅ 人工關卡；見下方〈跑在哪裡〉 |
 | 剪接與自審 | 成片、手機版、字幕 | ✅ 人一定要看完整成片；Colab 帶不了 `--ver`，重剪會蓋掉 `_v1`，重剪前先把上一版複製到專案資料夾 |
 
 ### 歌
 
-照 `media-asset-kit` 的 `references/song-vocals.md` 選路，不另設一套。兩人各生一首；歌詞依 `battle.json` 的 `rappers.<A|B>.lyrics` 組，每段 `[段落名]` 開頭、逐行放 `sing` 欄位；曲風文字用 `rappers.<A|B>.suno_style`。每次送出前先報點數，使用者同意才送。挑好的歌放成 `song/A.mp3`、`song/B.mp3`。沒有 Suno 且不營利時才用 YuE2，換之前先問使用者，營利作品不能用。在 Colab 是 `film … yue`：`film` 只把 `out/` 同步回來，雲端挑的第一名留在機器的 `song/`，關機就沒了。所以 `yue` 跑完，給使用者聽 `out/yue/<A|B>/` 的候選（排序在 `pick.json`），定案的那首（就算是第一名）用 ffmpeg 轉成本機片資料夾的 `song/A.mp3`、`song/B.mp3`，下一次 `film` 會一起上傳。Apple Silicon Mac（統一記憶體 32GB 以上）也可以不開機，在本機用 `media_kit.py song --engine yue2` 每人生一首（照 `song-vocals.md`〈Apple Silicon Mac：YuE2〉，風格用 `suno_style` 照該檔步驟 1 重排、BPM 放最後），聽過定案後一樣轉成 `song/A.mp3`、`song/B.mp3`，就不必跑 `film … yue`。統一記憶體 64GB 的 Mac 改用 `film_mac.py run <對決資料夾> songtext yue` 更省事：上游 `pick_song.py` 照樣分離人聲、量 BPM、對齊、排序，第一名照上游放進 `song/`，聽過不滿意就照下面換歌的規則換（見〈跑在哪裡〉）。
+照 `media-asset-kit` 的 `references/song-vocals.md` 選路，不另設一套。兩人各生一首。歌詞與曲風不要自己組，一律用上游 `songtext` 階段從 `battle.json` 寫出的檔：`out/songtext/suno_<A|B>_lyrics.txt`（結尾有 `[End]`）與 `suno_<A|B>_style.txt`（曲風超過 1000 字元會警告）給 Suno，Kie.ai 就把這一對交給 `media-asset-kit` 的 `kie_suno.py submit --lyrics … --style …`，網頁照貼；`yue_<A|B>_lyrics.txt`（YuE 段落標籤、每段四行、空段已拿掉）與 `yue_<A|B>_style.txt`（來自另一個欄位 `rappers.<A|B>.yue_style`）給 YuE2。`songtext` 只讀 `battle.json`、寫文字檔，不必開機也不必 runtime：Mac 用 `film_mac.py run <對決資料夾> songtext`，其他電腦在片資料夾跑 `python3 make_battle.py songtext`（2026-11-27 用系統 python3 實跑過）；改過歌詞或曲風就重跑。每次送出前先報點數，使用者同意才送。挑好的歌放成 `song/A.mp3`、`song/B.mp3`。沒有 Suno 且不營利時才用 YuE2，換之前先問使用者，營利作品不能用。在 Colab 是 `film … yue`：`film` 只把 `out/` 同步回來，雲端挑的第一名留在機器的 `song/`，關機就沒了。所以 `yue` 跑完，給使用者聽 `out/yue/<A|B>/` 的候選（排序在 `pick.json`），定案的那首（就算是第一名）用 ffmpeg 轉成本機片資料夾的 `song/A.mp3`、`song/B.mp3`，下一次 `film` 會一起上傳。Apple Silicon Mac（統一記憶體 32GB 以上）也可以不開機，在本機用 `media_kit.py song --engine yue2 --lyrics out/songtext/yue_<A|B>_lyrics.txt --style out/songtext/yue_<A|B>_style.txt` 每人生一首（照 `song-vocals.md`〈Apple Silicon Mac：YuE2〉），聽過定案後一樣轉成 `song/A.mp3`、`song/B.mp3`，就不必跑 `film … yue`。統一記憶體 64GB 的 Mac 改用 `film_mac.py run <對決資料夾> songtext yue` 更省事：上游 `pick_song.py` 照樣分離人聲、量 BPM、對齊、排序，第一名照上游放進 `song/`；目標 BPM 與一首都沒對到時怎麼做見〈跑在哪裡〉，聽過不滿意就照下面換歌的規則換。YuE2 怎麼抽都不滿意，或作品要營利不能用 YuE2 時，Mac 改用 ACE-Step（MIT）：`media_kit.py song --engine acestep`，歌詞與風格取自 `out/songtext/`，BPM 和風格文字寫的一樣（範本是 144，照 `song-vocals.md` 的 ACE-Step 寫法給），定案後轉成 `song/<A|B>.mp3` 再跑 `songs`；`film_mac.py` 沒有 ACE-Step 階段。
 
 - **想重抽（Colab）**：別靠刪檔。刪本機的檔碰不到雲端，`yue` 看到雲端有同名檔就整位跳過。把要重抽那位的 `rappers.<A|B>.song` 改成新檔名（例如 `song/A_v2.mp3`），再換一組沒用過的 seed：`colab film pipeline/<片名> songtext yue --env YUE_SEEDS=11,12,13,14,15,16,17,18,19,20 --yes`。`songtext` 不能省，不然改過的歌詞或曲風不會進去；舊的文字檔還在時 `yue` 不會自己重寫。另一位沒改檔名就不會重生；新舊候選會一起排進 `pick.json`（改過歌詞時舊 seed 的候選是舊詞，不要選），定案的那首轉成新檔名放進本機 `song/`。
-- **跑過 `songs` 之後要換歌（本機、Colab 都一樣）**：一律換成主檔名不同的新檔（例如 `song/A_v2.mp3`）並改 `rappers.<A|B>.song`，不要覆蓋原檔；`rappers.<A|B>` 裡為舊歌調過的 `last_word_end`、`align_from`、`yue_bpm` 要拿掉或重調，否則會照舊套到新歌。`songs` 判斷人聲分軌做過沒有只看主檔名，覆蓋同名檔或只改副檔名（`A.mp3` 改成 `A.wav`）都會讓新歌配上舊分軌，而且不會報錯。換好重跑 `songs` 和 `audio`，再跑 `frames`，照它列出的鏡號調整 `at`。已經拍過 H3 的話，`spec.json` 不含音訊內容，鏡長沒變的演唱鏡不會自動重拍，會留下舊嘴型：要重拍的只有 `kind: sing` 的鏡裡跟換歌那一位有關的，看 `battle.json` 的 shots（`out/h3/timeline.json` 只有 `kind`，沒有 `voice` 和 `at`）：不是 `voice: dj` 的，換 A 就看 `at` 為 `["A", …]` 或錨在 `a_` 開頭標記上的，換 B 就看 `["B", …]` 或 `b_` 開頭標記，其他錨法（秒數、`music_end`、`["dj", …]` 等）的一律算進去；`voice: dj` 的，只算錨在那一位標記上的（範本的 K01 錨在 `a_first`），錨在 `["dj", …]` 或 `["djs", …]` 的跟著口白走，不用重拍，看不出跟哪一位有關的也算進去。無聲鏡（`kind` 不是 `sing`）不用重拍。這是依上游程式推論，報價時寧可多算。這些都要重拍：先用 `colab forget` 移開它們的 `out/h3/<鏡號>/clip.mp4`（本機 runtime 把那些檔移到垃圾桶）。時間軸移動後，鏡長或對到的歌詞有變的鏡，`spec.json` 也會改寫而自動重拍，所以先單獨跑 `audio specs` 找出 spec 有變的鏡（做法見〈跑在哪裡〉第 4 點），spec 有變的鏡也一樣先移開舊 `clip.mp4`，報單元數，使用者同意才跑 `h3`，`ONLY` 列出這些鏡。
+- **跑過 `songs` 之後要換歌（本機、Mac、Colab 都一樣）**：一律換成主檔名不同的新檔（例如 `song/A_v2.mp3`）並改 `rappers.<A|B>.song`，不要覆蓋原檔。這點刻意和上游不同：上游寫的是轉檔覆蓋 `song/` 裡的檔，但 `songs` 只看主檔名判斷分軌做過沒有（見下面）。`rappers.<A|B>` 裡為舊歌調過的 `last_word_end`、`align_from`、`yue_bpm` 要拿掉或重調，否則會照舊套到新歌。`songs` 判斷人聲分軌做過沒有只看主檔名，覆蓋同名檔或只改副檔名（`A.mp3` 改成 `A.wav`）都會讓新歌配上舊分軌，而且不會報錯。換好重跑 `songs` 和 `audio`，再跑 `frames`，照它列出的鏡號調整 `at`。已經拍過 H3 的話，`spec.json` 不含音訊內容，鏡長沒變的演唱鏡不會自動重拍，會留下舊嘴型：要重拍的只有 `kind: sing` 的鏡裡跟換歌那一位有關的，看 `battle.json` 的 shots（`out/h3/timeline.json` 只有 `kind`，沒有 `voice` 和 `at`）：不是 `voice: dj` 的，換 A 就看 `at` 為 `["A", …]` 或錨在 `a_` 開頭標記上的，換 B 就看 `["B", …]` 或 `b_` 開頭標記，其他錨法（秒數、`music_end`、`["dj", …]` 等）的一律算進去；`voice: dj` 的，只算錨在那一位標記上的（範本的 K01 錨在 `a_first`），錨在 `["dj", …]` 或 `["djs", …]` 的跟著口白走，不用重拍，看不出跟哪一位有關的也算進去。無聲鏡（`kind` 不是 `sing`）不用重拍。這是依上游程式推論，報價時寧可多算。這些都要重拍：先用 `colab forget` 移開它們的 `out/h3/<鏡號>/clip.mp4`（本機 runtime 把那些檔移到垃圾桶）。時間軸移動後，鏡長或對到的歌詞有變的鏡，`spec.json` 也會改寫而自動重拍，所以先單獨跑 `audio specs` 找出 spec 有變的鏡（做法見〈跑在哪裡〉第 4 點），spec 有變的鏡也一樣先移開舊 `clip.mp4`，報單元數，使用者同意才跑 `h3`，`ONLY` 列出這些鏡。
 
 ### 聲音
 
@@ -127,7 +128,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 - Breeze TTS 2 不能商用。營利作品要用真人錄音當參考音 `out/voice/ref_K.wav`（內容要和 `voice_sample` 一字不差），這等於用 Ming 克隆那個人的聲音，照全域聲音路由的克隆規則：只在使用者點名時做，而且那個人要已經有取得本人同意的克隆 profile（`voxcpm2-voice-cloner` 建立、帶本機同意紀錄），錄音也要是同一個人、自己有權利；沒有這種 profile 就停下，不用來路不明的錄音。在 Colab 跑時，這段錄音和歌會跟著片資料夾上傳到 Google 在美國或歐盟的機器：錄音要另外取得那個人同意上傳，歌要先告訴使用者。
 - Ming 失敗才用 BreezyVoice，而且 `dj` 與 `audio` 兩個階段都要指定，因為 `audio` 也靠這個設定找口白檔，沒指定會去讀 `out/voice/ming/`：沒檔就失敗，有失敗候選時會把沒通過的聲音混進去。本機 runtime 兩個階段都設 `DJ_TTS=breezyvoice`；Colab 上本機環境變數傳不上去，每次含這兩個階段的 `film` 都寫 `--env DJ_TTS=breezyvoice`，例如 `colab film pipeline/<片名> dj audio --env DJ_TTS=breezyvoice --yes`，後面的 `audio specs h3`、`audio cut review srt` 也一樣。用過 BreezyVoice 的片（有 `out/bv.json` 或 `out/voice/bv/`），含 `dj` 或 `audio` 的 `film` 沒帶 `DJ_TTS` 時腳本會停下；本機 runtime 沒有這道檢查，每次都自己設。這條路線會把 DJ 文字送到微軟 Edge-TTS 產生比對腔調用的答案卷，換之前要告訴使用者，營利作品不走這條（見 `local-ai-short-film` 的 `references/licenses-and-limits.md`）。都不行就停下回報，不換引擎。「Ming 失敗」指跑過但句子不合格；環境沒裝不算，見〈跑在哪裡〉。
 - 句子沒過時，第一次 `dj` 會中止，但最接近的那一版 `dj_<key>.wav` 已經寫出來，再跑 `dj` 會略過那句、什麼都不報。改 `battle.json` 的 `dj.tts`，把沒過的句子一次全部清掉重念（分批做，上游會忘記前一批的結果）。Colab：`colab forget pipeline/<片名> out/voice/ming/dj_<key>.wav 'out/voice/ming/cand/dj_<key>_*' 'out/voice/ming/cand_trunc/dj_<key>_*'`（BreezyVoice 是 `out/voice/bv/dj_<key>.wav` 和 `'out/voice/bv/cand/dj_<key>_*'`，改的是 `lines` 的文字時再加 `out/voice/tw_<key>.wav`），再跑 `dj audio`；還有沒過的句子（含候選全被判句尾截斷、沒寫出口白檔的句子）時，腳本會擋下 `audio`。本機 runtime：把這些檔移到垃圾桶，再跑 `dj audio`，跑 `audio` 前自己看 `out/voice/ming/asr_picks.json`（BreezyVoice 是 `out/voice/bv/picks.json`）有沒有 `needs_review: true`。`ALLOW_REVIEW=1` 只在人實際聽過確認沒問題時才用；放行後，之後每次含 `audio` 的 `film` 都要再帶 `--env ALLOW_REVIEW=1`，這時 `dj` 一律單獨先跑、不帶它（帶著跑時，新念壞的句子也會被放行，腳本會擋），通過了再跑 `audio`。本機 runtime 一樣，跑 `dj` 時不設 `ALLOW_REVIEW`。
-- **跑過 `dj_align.py` 或 `dj_pause.py` 的片，重念 DJ 不要照上一條清**：`dj_align.json`、`dj_align_orig.json` 是每一句共用的，上游 `dj_pause.py` 只在 `dj_align_orig.json` 不存在時複製一次，之後每次都用它改寫整份 `dj_align.json`，手動清檔或順序不對都會讓停頓切在字中間。改 `battle.json` 的 `dj.tts` 後，在有本機 runtime（Voice 環境）的電腦跑本 skill 的 `scripts/dj_redo.py`：`python3 <本 skill 資料夾>/scripts/dj_redo.py pipeline/<片名> <key…>`（在副本根目錄執行；片資料夾也可以給絕對路徑）。它一次照順序做完：把那幾句的口白、候選與插停頓的原檔移到片資料夾旁的 `.dj_redo_backup/<片名>/<時間>/`（在片資料夾外，`colab film` 不會一直上傳），跑 `dj` 重念並檢查聽寫，重跑 `dj_align.py`，把沒插停頓的句子的時間寫進 `dj_align_orig.json`，照設定重插停頓（每插一句都再對齊一次）。插過停頓的句子第一次用要給 `--pause "<key> 字=秒 …"`（寫要停頓的字和秒數；這次不要停頓就只寫 `<key>`），設定記在 `out/voice/ming/pause_settings.json`；重念時，那句的口白若已經換過（手動用 `dj_pause.py` 改停頓、照上游方式重念、換聲音），工具會停下、列出記下的設定，要你用 `--pause` 重新給（`--rebuild` 例外：它照記下的設定全部重插，換聲音就是靠這個，見下面換聲音那條）。這支片在雲端還有 `film` 在跑、或上一段的 `out/` 還沒拿回本機時不要跑 `dj_redo`：之後拿回來時，雲端整個 `out/` 會蓋掉它做好的口白與設定。`battle.json` 裡還沒有口白檔的句子要一起列進來：`dj` 會順便念它們，列進來工具才會檢查它們的聽寫。中途停下時（不管是報錯、當掉或被中斷）改好再跑同一個指令，會從停下的地方接著做：已經過聽寫、檔案也沒被換過的句子留著，只重念沒過的；要放棄這一輪，跑同一支工具加 `--abandon`（`dj_redo.py pipeline/<片名> --abandon`），它會把這一輪在 `out/voice/ming/` 改過的檔和停頓設定放回開始前的樣子（換過 DJ 聲音之後才放棄時，舊聲音的檔不放回；這一輪用舊聲音念出來的口白與候選，靠工具記下的指紋認得出來的會移開，不看檔案時間；認不出來的留在原處並列出來，換聲音之後已經用新聲音念過那幾句就留著，不確定就照換聲音的順序清掉 `dj_*`），不要手動刪進度。工具會記下每一句是用哪個參考音 `out/voice/ref_K.wav` 念的（存它的指紋）：這一輪做到一半換了參考音，或其他句子是用別的參考音念的，工具會停下，不讓一句換一個聲音。從沒用這個工具念過的句子沒有紀錄，工具念過之後又手動重念的句子也一樣，只能看檔案時間，參考音比口白新兩分鐘以上才擋（這類句子手動插過停頓時，口白的時間會變新，也看不出來）；工具念過、之後只手動用 `dj_pause.py` 插過停頓的句子，工具比對的是插停頓前的原檔，認得出來。在 Colab 上只用 `forget` 移開參考音再跑 `dj`，上游會重新設計參考音、卻略過已經有口白的句子，解壓回本機後時間也看不出來，所以本機沒有 `ref_K.wav`、`battle.json` 裡卻有句子已經有口白時，含 `dj` 的 `colab film` 會擋下；換聲音一律照下面那條整片重念。確定參考音沒換、只是檔案時間變新（例如用複製的方式放回原本的 `ref_K.wav`），就在同一個指令加 `--same-voice`。聽寫沒過或候選全被判句尾截斷時要先改 `dj.tts` 再跑；上游在補抽做完前就停了，或寫聽寫結果寫到一半被中斷（工具會把只寫一半的 `asr_picks.json` 移開、放回其他句的結果），處理好上游的錯誤照原樣再跑即可。人實際聽過沒過的那幾句、確定只是聽寫聽錯，就在同一個指令加 `--allow-review`，會留下人聽過的那一版、不再重念（第一次跑不能加；之後用 `colab film` 跑含 `audio` 的階段要帶 `--env ALLOW_REVIEW=1`，本機跑 `audio` 不用）。做完再跑 `audio`；Colab 上這支片的 `colab film` 開跑前會比對本機與雲端整個 `out/voice/ming/`（含 `cand/`、`cand_trunc/`），本機改過或移走的檔先刪掉雲端那份（上游只比檔案大小，跑完又會把雲端整個 `out/` 蓋回本機；本機整個 `out/voice/ming/` 不在時不比對，雲端那份會留著、跑完又帶回來）；本機 runtime 在別台電腦時，帶過去時用這台的片資料夾整個取代那台的舊資料夾（合併會留下那台的舊口白與插停頓的原檔），做完再用那台的 `out/voice/ming/` 整個取代這台的，兩邊都不要合併；在那台改過 `battle.json`（例如聽寫沒過時改 `dj.tts`）的話，也把它帶回來蓋掉這台的。`dj_redo` 還沒做完時，含 `dj`、`audio`、`specs`、`h3`、`cut`、`review` 或 `srt` 的 `colab film` 會擋下：先用同一個指令把它做完，或用 `--abandon` 放棄。`pause_settings.json` 或 `asr_picks.json` 壞掉（讀不出 JSON 物件）時，這些 `colab film` 也會擋下並說明怎麼處理（工具本身也會停下）。照 0.1.x 舊說明清掉過 `dj_align_orig.json` 的片，工具在清掉後還沒重建、或停頓夠長時會擋下；做過舊流程的片，先跑 `dj_redo.py pipeline/<片名> --rebuild` 並給每一句插過停頓的 `--pause`，它會把這些句子換回原檔、重新對齊、全部重插。
+- **跑過 `dj_align.py` 或 `dj_pause.py` 的片，重念 DJ 不要照上一條清**：`dj_align.json`、`dj_align_orig.json` 是每一句共用的，上游 `dj_pause.py` 只在 `dj_align_orig.json` 不存在時複製一次，之後每次都用它改寫整份 `dj_align.json`，手動清檔或順序不對都會讓停頓切在字中間。改 `battle.json` 的 `dj.tts` 後，在有本機 runtime（Voice 環境）的電腦跑本 skill 的 `scripts/dj_redo.py`：`python3 <本 skill 資料夾>/scripts/dj_redo.py pipeline/<片名> <key…>`（在副本根目錄執行；片資料夾也可以給絕對路徑）。Apple Silicon Mac 改經 `film_mac.py tool` 跑：`python3 "$F" tool <對決資料夾> "{{SYNC_ROOT}}/skills/rap-battle/scripts/dj_redo.py" <對決資料夾的絕對路徑> <key…> [選項…]`（`$F` 見〈跑在哪裡〉；工具在片資料夾裡執行，所以第二個資料夾給絕對路徑），這樣它用 Mac 的 Voice 環境，呼叫 `make_battle.py` 時帶 `film_mac.py` 的 `battle_mac.json`；下面寫的 `dj_redo.py pipeline/<片名> …` 在 Mac 都照這個寫法換。Mac 上目前只實跑過 `--rebuild --dry-run`。它一次照順序做完：把那幾句的口白、候選與插停頓的原檔移到片資料夾旁的 `.dj_redo_backup/<片名>/<時間>/`（在片資料夾外，`colab film` 不會一直上傳），跑 `dj` 重念並檢查聽寫，重跑 `dj_align.py`，把沒插停頓的句子的時間寫進 `dj_align_orig.json`，照設定重插停頓（每插一句都再對齊一次）。插過停頓的句子第一次用要給 `--pause "<key> 字=秒 …"`（寫要停頓的字和秒數；這次不要停頓就只寫 `<key>`），設定記在 `out/voice/ming/pause_settings.json`；重念時，那句的口白若已經換過（手動用 `dj_pause.py` 改停頓、照上游方式重念、換聲音），工具會停下、列出記下的設定，要你用 `--pause` 重新給（`--rebuild` 例外：它照記下的設定全部重插，換聲音就是靠這個，見下面換聲音那條）。這支片在雲端還有 `film` 在跑、或上一段的 `out/` 還沒拿回本機時不要跑 `dj_redo`：之後拿回來時，雲端整個 `out/` 會蓋掉它做好的口白與設定。`battle.json` 裡還沒有口白檔的句子要一起列進來：`dj` 會順便念它們，列進來工具才會檢查它們的聽寫。中途停下時（不管是報錯、當掉或被中斷）改好再跑同一個指令，會從停下的地方接著做：已經過聽寫、檔案也沒被換過的句子留著，只重念沒過的；要放棄這一輪，跑同一支工具加 `--abandon`（`dj_redo.py pipeline/<片名> --abandon`），它會把這一輪在 `out/voice/ming/` 改過的檔和停頓設定放回開始前的樣子（換過 DJ 聲音之後才放棄時，舊聲音的檔不放回；這一輪用舊聲音念出來的口白與候選，靠工具記下的指紋認得出來的會移開，不看檔案時間；認不出來的留在原處並列出來，換聲音之後已經用新聲音念過那幾句就留著，不確定就照換聲音的順序清掉 `dj_*`），不要手動刪進度。工具會記下每一句是用哪個參考音 `out/voice/ref_K.wav` 念的（存它的指紋）：這一輪做到一半換了參考音，或其他句子是用別的參考音念的，工具會停下，不讓一句換一個聲音。從沒用這個工具念過的句子沒有紀錄，工具念過之後又手動重念的句子也一樣，只能看檔案時間，參考音比口白新兩分鐘以上才擋（這類句子手動插過停頓時，口白的時間會變新，也看不出來）；工具念過、之後只手動用 `dj_pause.py` 插過停頓的句子，工具比對的是插停頓前的原檔，認得出來。在 Colab 上只用 `forget` 移開參考音再跑 `dj`，上游會重新設計參考音、卻略過已經有口白的句子，解壓回本機後時間也看不出來，所以本機沒有 `ref_K.wav`、`battle.json` 裡卻有句子已經有口白時，含 `dj` 的 `colab film` 會擋下；換聲音一律照下面那條整片重念。確定參考音沒換、只是檔案時間變新（例如用複製的方式放回原本的 `ref_K.wav`），就在同一個指令加 `--same-voice`。聽寫沒過或候選全被判句尾截斷時要先改 `dj.tts` 再跑；上游在補抽做完前就停了，或寫聽寫結果寫到一半被中斷（工具會把只寫一半的 `asr_picks.json` 移開、放回其他句的結果），處理好上游的錯誤照原樣再跑即可。人實際聽過沒過的那幾句、確定只是聽寫聽錯，就在同一個指令加 `--allow-review`，會留下人聽過的那一版、不再重念（第一次跑不能加；之後用 `colab film` 跑含 `audio` 的階段要帶 `--env ALLOW_REVIEW=1`，本機跑 `audio` 不用）。做完再跑 `audio`；Colab 上這支片的 `colab film` 開跑前會比對本機與雲端整個 `out/voice/ming/`（含 `cand/`、`cand_trunc/`），本機改過或移走的檔先刪掉雲端那份（上游只比檔案大小，跑完又會把雲端整個 `out/` 蓋回本機；本機整個 `out/voice/ming/` 不在時不比對，雲端那份會留著、跑完又帶回來）；本機 runtime 在別台電腦時，帶過去時用這台的片資料夾整個取代那台的舊資料夾（合併會留下那台的舊口白與插停頓的原檔），做完再用那台的 `out/voice/ming/` 整個取代這台的，兩邊都不要合併；在那台改過 `battle.json`（例如聽寫沒過時改 `dj.tts`）的話，也把它帶回來蓋掉這台的。`dj_redo` 還沒做完時，含 `dj`、`audio`、`specs`、`h3`、`cut`、`review` 或 `srt` 的 `colab film` 會擋下：先用同一個指令把它做完，或用 `--abandon` 放棄。`pause_settings.json` 或 `asr_picks.json` 壞掉（讀不出 JSON 物件）時，這些 `colab film` 也會擋下並說明怎麼處理（工具本身也會停下）。照 0.1.x 舊說明清掉過 `dj_align_orig.json` 的片，工具在清掉後還沒重建、或停頓夠長時會擋下；做過舊流程的片，先跑 `dj_redo.py pipeline/<片名> --rebuild` 並給每一句插過停頓的 `--pause`，它會把這些句子換回原檔、重新對齊、全部重插。
 - 插停頓用上游 `dj_pause.py`（本機 Voice 環境）。片裡插兩句以上停頓時，每次跑完都再跑一次 `dj_align.py`：上游每次都用 `dj_align_orig.json` 改寫整份 `dj_align.json`，只更新當次那一句，前一句的位移會不見。
 - **H3 拍過之後才重念 DJ、換 DJ 聲音或改用 BreezyVoice**：`spec.json` 不含音訊，DJ 鏡不會自己重拍，新聲音會配舊嘴型，也不會報錯。`battle.json` 標 `voice: dj` 的鏡都要重拍：先用 `colab forget` 移開它們的 `out/h3/<鏡號>/clip.mp4`，報重拍的單元數（時間軸有移動的鏡 spec 也會變，一起算），使用者同意才跑，`ONLY` 列出這些鏡（見〈跑在哪裡〉第 4 點）。換 DJ 聲音（改 `voice_design` 或 `voice_seed`）時，設計好的參考音 `out/voice/ref_K.wav` 和每句口白只要已存在，`dj` 都會略過，要一起清掉再跑 `dj audio`（放行過 `ALLOW_REVIEW` 的話照前面那條分開跑；跑過 `dj_align.py` 的片照這一條最後的順序）；Colab 是 `colab forget pipeline/<片名> out/voice/ref_K.wav 'out/voice/ming/dj_*' 'out/voice/ming/cand/dj_*' 'out/voice/ming/cand_trunc/dj_*'`（BreezyVoice 後兩個樣式換成 `'out/voice/bv/dj_*' 'out/voice/bv/cand/dj_*'`），本機 runtime 把這些檔移到垃圾桶。這會連 `dj_align.json`、`dj_align_orig.json` 與插停頓的原檔一起清掉（停頓設定在 `out/voice/ming/pause_settings.json`，`dj_*` 清不到）。跑過 `dj_align.py` 的片：還有沒做完的 `dj_redo` 時先用 `--abandon` 放棄；清之前先在本機 runtime 跑 `scripts/dj_redo.py pipeline/<片名> --rebuild --dry-run`，它會列出設定裡沒有紀錄的停頓（手動插的；只列出句子，字和秒數工具不知道，要自己記下來）；清完只跑 `dj`（先不要跑 `audio`；有句子沒過聽寫時，先用 `dj_redo.py` 重念那幾句，工具會列出記下的停頓，照舊就照它列的寫法給 `--pause`），再跑 `dj_redo.py pipeline/<片名> --rebuild`（沒有紀錄的那幾句用 `--pause` 給），它會重新對齊並把列出的停頓插回去，沒有紀錄、也沒給的停頓不會自己回來；最後才跑 `audio`。Colab 上，`pause_settings.json` 記了停頓、片裡卻沒有對應的原檔時，含 `audio` 或之後階段的 `colab film` 會擋下並照這個順序提示；確定新聲音不要這些停頓，就照提示用 `--rebuild --pause "<key>"` 把它們改成不插。
 - 成片一定要人聽過，交付寫實際引擎。
@@ -141,17 +142,19 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
   F="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac.py"
   python3 "$F" check --battle              # 每個階段缺哪些元件；缺的先報下載量，同意才 media_kit.py install
   python3 "$F" new <對決資料夾> --battle    # 從上游範本開一場，再改 battle.json
-  python3 "$F" run <對決資料夾> songtext yue                 # 沒有 Suno 時：本機 YuE2，聽 out/yue/<A|B>/ 定案
-  python3 "$F" run <對決資料夾> songs dj audio chars scenes frames specs
-  ONLY="<鏡號> <鏡號>" python3 "$F" run <對決資料夾> h3 --h3-size 672x384   # 先用小尺寸試拍幾鏡
-  ONLY="<鏡號> …" python3 "$F" run <對決資料夾> h3
-  python3 "$F" run <對決資料夾> cut review srt
+  python3 "$F" run <對決資料夾> songtext yue        # 有 Suno 只跑 songtext 再照〈歌〉送 → 人聽、挑定 song/
+  python3 "$F" run <對決資料夾> songs dj audio      # → 人聽 DJ 口白
+  python3 "$F" run <對決資料夾> chars scenes frames # → 人看 out/chars/、out/scenes/arena.png、out/first/_sheet.jpg
+  python3 "$F" run <對決資料夾> specs
+  ONLY="<鏡號> <鏡號>" python3 "$F" run <對決資料夾> h3 --h3-size 672x384   # 可先小尺寸試拍；正式拍前把試拍的 clip.mp4 移到垃圾桶，不然會停下
+  ONLY="<鏡號> …" python3 "$F" run <對決資料夾> h3   # 已有拍好的鏡之後一律帶 ONLY → 人看 out/review/clips_*.jpg
+  python3 "$F" run <對決資料夾> cut review srt      # → 人看完整成片
   ```
-  一樣分段、在人工關卡停下：歌、DJ 口白、首幀總覽、`out/review/clips_*.jpg`、成片。`run` 不列階段時會一路跑到 `srt`（還沒有歌就先做 `songtext yue`），中間不停，只在使用者說要一次做完時用。要注意：
-  - YuE2 抽出來的歌常不在目標 BPM，上游 `pick_song.py` 只把目標拍速的版本排進候選。聽過定案後照上游在 `rappers.<A|B>.yue_bpm` 填實際量到的值（看 `out/yue/<A|B>/pick.json`），再跑 `songs`；兩人 BPM 不同時上游會警告 A→B 接不準。
-  - 每張圖依序 Codex CLI → Gemini → 本機 Qwen，用了哪個寫在 `out/codex/gen_image.jsonl`，交付照實寫；營利作品要確認沒有一張落到 Qwen。
+  每個 `→` 是人工關卡，使用者確認才跑下一行。`run` 不列階段時會一路跑到 `srt`（還沒有歌就先做 `songtext yue`），中間不在關卡停，只在使用者說要一次做完時用。子技能、範本說明與自審清單在 Mac 上讀 `$MEDIA_KIT_HOME/h3/upstream/agent/skills/rap-battle/` 與同一份副本（見〈開工前〉第 1 點）。要注意：
+  - `rappers.<A|B>.yue_bpm` 是 `yue` 階段留版的目標 BPM（沒填就用 `yue_style` 裡的「NNN BPM」），上游 `pick_song.py` 只留差 1 BPM 以內的版本；一首都沒對到時 `yue` 會停下、不放歌，每首量到的 BPM 印在輸出（`BPM 89.1 → 不要`）。順序：先多抽 seed 重跑，`YUE_SEEDS=11,12,13,14,15,16,17,18,19,20 python3 "$F" run <對決資料夾> yue`（已經放好歌的那位會跳過）；還是沒有，才把那位的 `yue_bpm` 改成實際量到的值再跑 `yue`。兩人要落在同一個 BPM 才跑 `songs`，不同時上游會警告 A→B 接不準；另一位要跟著換時，照〈歌〉換歌的規則改新檔名再抽。這台的實測見 `film-mac.md`。
+  - 每張圖依序 Codex CLI → Gemini → 本機 Qwen，用了哪個寫在 `out/codex/gen_image.jsonl`，交付照實寫。營利作品每次含 `chars`、`scenes`、`frames` 的 `run` 都加 `--engines codex,gemini`，不讓任何一張退到本機 Qwen（不能商用），交付前仍看 `gen_image.jsonl` 確認。
   - DJ 參考音用 Breeze TTS 2（mlx-audio）；口白照上游 `make_ming.py` 挑選與聽寫修正，只把「念一句」換成 mlx 版 Ming。Ming 不合格、要照〈聲音〉的條件改 BreezyVoice 時，Mac 也照上游：每次含 `dj` 或 `audio` 的 `run` 都在指令前加 `DJ_TTS=breezyvoice`（例如 `DJ_TTS=breezyvoice python3 "$F" run <對決資料夾> dj audio`），`film_mac.py` 開跑前會印出 DJ 文字要送到微軟 Edge-TTS。BreezyVoice 在 Mac 的 CPU 上每句 8 個候選、每個約 13–64 秒（句子越長越久）；迷你場實測四句裡有兩句 8 個候選都沒過聽寫，所以 Mac 上 DJ 仍先用 Ming（見 `media-asset-kit` 的 `references/film-mac.md`）。
-  - H3 很慢：開拍前用 `film-mac.md` 的每鏡實測時間乘上鏡數，先報預估時間。`h3` 有鏡失敗時 `make_battle.py` 照樣回 0，對照 `out/h3/<鏡號>/clip.mp4` 補拍再進 `cut`。已經有拍好的鏡之後，每一次 `h3` 都用 `ONLY` 只列這次要拍、而且沒有 `clip.mp4` 的鏡；要重拍的鏡先把舊 `clip.mp4` 移到垃圾桶（不用 `colab forget`），要換結果再加 `seed_bump` 並跑 `audio specs h3`。
+  - H3 很慢：開拍前用 `film-mac.md` 的每鏡實測時間乘上鏡數，先報預估時間；`push_end` 的鏡算兩次，14 步的鏡（白模、群舞、帶 LoRA 的打鬥、流淚）每鏡約是 4 步鏡的 3.5 倍。`h3` 有鏡失敗時 `make_battle.py` 照樣回 0，對照 `out/h3/<鏡號>/clip.mp4` 補拍再進 `cut`。已經有拍好的鏡之後，每一次 `h3` 都用 `ONLY` 只列這次要拍、而且沒有 `clip.mp4` 的鏡；要重拍的鏡先把舊 `clip.mp4` 移到垃圾桶（不用 `colab forget`），要換結果再加 `seed_bump` 並跑 `audio specs h3`。
 - **Colab（小顯卡、統一記憶體不到 64GB 的 Mac，或要快一點時）**：一律經 `python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab <子指令>`，下面簡寫 `colab …`。片子資料夾放在副本的 `pipeline/` 下，每個會開機或花單元的動作都先報價，使用者同意才加 `--yes`：
   1. 第一次要先過 `local-ai-short-film` 的授權地區確認（`colab-ack`）。
   2. 有 Suno 時，等歌定案、鏡表寫好再開機，寫歌期間機器閒著會被收回，開機費白付。`colab start --yes` 完整安裝（約 10 分鐘，Agent 用背景執行；被中斷就重跑同一個指令，雲端那份還在跑時腳本會等它跑完，不會再裝一份；安裝有步驟失敗時腳本會停下，照它的說明讓使用者決定），不能加 `--h3-only`，Voice 環境、Ming、YuE2 都在完整安裝裡。第一次開機接著跑 `colab smoke --yes`。
@@ -169,11 +172,17 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 
 ### 圖片
 
-預設 `image_backend: qwen`，不會產生額外費用。`img25` 要付費與 OpenAI 金鑰，只在使用者明確要求、而且在本機 runtime 畫圖時才用；每張都是一次付費生圖（角色、擂台加每鏡首幀），先報張數與費用，同意才跑；金鑰放 `~/.codex/secrets/openai_api_key`，執行時設 `OPENAI_KEY_FILE` 指向這個檔（上游 `img25.py` 會自己讀，不印出來），不寫進專案。Colab 上會被擋下，金鑰不帶到雲端機器。所以營利作品只有 Colab 時，本 skill 目前沒有出圖路線（Qwen-Image 2.1 不能商用；`img25` 只打 OpenAI API，但本 skill 只寫了本機 runtime 的步驟，Mac 直接跑沒驗證過），開工就要講明，不要等花完歌與 DJ 的費用才在 `chars` 卡住。Mac 的 `film_mac.py` 遇到 `image_backend: qwen` 時改成每張依序 Codex CLI → Gemini → 本機 Qwen（見〈跑在哪裡〉）。
+預設 `image_backend: qwen`，不會產生額外費用。`img25` 要付費與 OpenAI 金鑰，只在使用者明確要求、而且在本機 runtime 畫圖時才用；每張都是一次付費生圖（角色、擂台加每鏡首幀），先報張數與費用，同意才跑；金鑰放 `~/.codex/secrets/openai_api_key`，執行時設 `OPENAI_KEY_FILE` 指向這個檔（上游 `img25.py` 會自己讀，不印出來），不寫進專案。Colab 上會被擋下，金鑰不帶到雲端機器。所以營利作品只有 Colab 時，本 skill 目前沒有出圖路線（Qwen-Image 2.1 不能商用；`img25` 只打 OpenAI API，但本 skill 只寫了本機 runtime 的步驟，Mac 直接跑沒驗證過），開工就要講明，不要等花完歌與 DJ 的費用才在 `chars` 卡住。Mac 的 `film_mac.py` 遇到 `image_backend: qwen` 時改成每張依序 Codex CLI → Gemini → 本機 Qwen；營利作品在 Mac 加 `--engines codex,gemini`，不退到 Qwen（見〈跑在哪裡〉）。
 
 ### 自審
 
-照 `<副本>/agent/skills/rap-battle/references/review-checklist.md` 逐條過，問題寫成表（時間、鏡號、問題、處理）。範本資料夾的工具相依不同：`lyric_audit.py`、`poly_check.py --audio` 要 Voice 環境的模型套件，只有本機 runtime 能直接跑；`level_scan.py`、`motion_check.py` 只要 numpy、scipy、soundfile 或 ffmpeg，這台有裝就能跑。全雲端時至少跑 `review` 階段，其餘改用切窗聽寫（照全域 STT 路線，Groq 優先）與人工檢查，並照實寫沒跑哪些。
+照 `<副本>/agent/skills/rap-battle/references/review-checklist.md` 逐條過，問題寫成表（時間、鏡號、問題、處理）；清單要對照前幾場的地方讀〈開工前〉第 5 點的跨場紀錄。範本資料夾的工具相依不同：`lyric_audit.py`、`poly_check.py --audio` 要 Voice 環境的模型套件，Windows 本機 runtime 能直接跑，Mac 經 `film_mac.py tool`（下面）；`level_scan.py`、`motion_check.py` 只要 numpy、scipy、soundfile 或 ffmpeg，這台有裝就能跑。全雲端時至少跑 `review` 階段，其餘改用切窗聽寫（照全域 STT 路線，Groq 優先）與人工檢查，並照實寫沒跑哪些。
+
+- **Apple Silicon Mac**：上游工具與範本的檢查程式用 `python3 "$F" tool <對決資料夾> <腳本> [參數…]` 跑（`$F` 見〈跑在哪裡〉；預設 Voice 環境，faster-whisper `large-v3`／CUDA 的呼叫改成 CPU 上的 `large-v3-turbo`，`device="cuda"` 改 CPU，Windows 的 `\` 檔名樣式也修好）。可用在 `lyric_audit.py`、`poly_check.py`（文字模式與 `--audio`；會連教育部辭典網站查讀音，`--audio` 在 Mac 還沒實跑過）、`gap_check.py`、`dj_align.py`、`dj_pause.py`、`resing_lines.py`、`splice_resing.py`、`voice_diff.py`、`flashcheck.py --clips`、`motion_check.py`、`level_scan.py`。
+  - `gap_check.py` 要設 `GAP_VOCALS=<人聲檔>`，沒設就去找 `song/<A|B>_vocals.wav`。
+  - `voice_diff.py` 透過 BreezyVoice 的連結找到 `campplus.onnx`，還沒在真的多場對決上跑過，結果先當參考。
+  - `finger_sheet.py` 在 Mac 跑不了（YOLO 路徑是 Windows 寫法，AGPL 的姿勢模型也沒裝）：手指改成看原尺寸畫面人工數。
+  - 聽寫門檻（`songs` 的低分句 0.5／0.3、`lyric_audit.py`）是在 `large-v3` 上調的，Mac 用 turbo；重新確認前，低分句一律由人聽過。
 
 ## 停止條件
 
@@ -383,6 +392,8 @@ def parse_pause(spec: str) -> tuple[str, list[str]]:
 
 
 def default_python() -> Path:
+    if os.environ.get("MEDIA_KIT_FILM_MAC") == "1" and os.environ.get("PY_VOICE"):
+        return Path(os.environ["PY_VOICE"])   # Apple Silicon Mac: started through media-asset-kit's `film_mac.py tool`
     root = Path(os.environ.get("AI_ROOT", r"C:\AI"))
     venv = root / "Voice" / "venv"
     return venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -521,6 +532,8 @@ class Film:
     def run(self, *args: str, what: str) -> int:
         env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
         env.pop("ALLOW_REVIEW", None)  # set in the shell, it would let a take nobody heard through
+        if args and args[0] == "make_battle.py" and env.get("MEDIA_KIT_FILM_MAC") == "1" and env.get("FILM_MAC_FILM"):
+            args = (*args, "--battle", Path(env["FILM_MAC_FILM"]).name)   # film_mac's copy points at the upstream folder
         say(f"{what}：{self.python} {' '.join(args)}")
         try:
             return subprocess.run([str(self.python), *args], cwd=str(self.dir), env=env).returncode

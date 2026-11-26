@@ -561,7 +561,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
 | `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default; upstream's white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 | `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
-| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
 
@@ -611,7 +611,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `edit-auto-editor` | Auto-Editor through `smart_cut.py` for silence/pace cleanup; assess VFR/CFR and stream-order risk. |
 | `edit-ffmpeg-clip` | FFmpeg/`clip_cut.py` for deterministic trims, splices, remuxing, or highlight extraction. |
 | `compose-hyperframes` | Preferred seekable HTML composition and render route. |
-| `compose-playwright-ffmpeg` | Shared browser capture plus FFmpeg fallback when HyperFrames is not the selected renderer. |
+| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。沒有共用腳本：選用時由專案自寫錄製腳本，寫法照 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取（每個專案自寫）〉（`?render=true`、固定 viewport、優先用本機 Chrome、不自動下載瀏覽器、轉成固定幀率的 H.264／`yuv420p`）；評估寫腳本的時間、即時錄影掉幀的風險，以及 HyperFrames 能否直接 seek 同一頁。 |
 | `translate-remotion` | Remotion source lint, mechanical translation, escape hatch, and gap documentation. |
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
@@ -904,8 +904,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.22.1"
-  last-updated: "2026-11-26"
+  version: "0.23.0"
+  last-updated: "2026-11-27"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -958,7 +958,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 | Windows＋NVIDIA，VRAM ≥15GB、RAM ≥30GB | `16gvram-32gram` | runtime 可安裝 |
 | macOS、Linux、沒有 NVIDIA、低於上表，或硬碟不到 250GB | `colab` | Colab 雲端 |
 
-統一記憶體 64GB 的 Apple Silicon Mac 另有本機一鏡一鏡的做法（不經上表判斷，2026-11-26 起；`detect` 在這種 Mac 會印出本機路線建議，`--json` 帶 `mac_local: true`），預設走它，Colab 只在要上游 `make_film.py` 一鍵跑完整支片、饒舌對決範本，或鏡頭多又趕時間時才用：首幀、角色參考音、H3（含舞蹈白模、換角色、遠景小臉修補）、台詞換字、放大、配樂都用本機元件，上游工具經 `media-asset-kit` 的 `h3_upstream.py`／`vc_swap_mac.py` 原封不動地跑，順序見 [references/production-flow.md](references/production-flow.md)〈Apple Silicon Mac 本機做片〉。
+統一記憶體 64GB 的 Apple Silicon Mac 另有本機一鏡一鏡的做法（不經上表判斷，2026-11-26 起；`detect` 在這種 Mac 會印出本機路線建議，`--json` 帶 `mac_local: true`），預設走它，Colab 只在鏡頭多又趕時間時才用：首幀、角色參考音、H3（含舞蹈白模、換角色、遠景小臉修補）、台詞換字、放大、配樂都用本機元件；上游 `make_film.py`／`make_battle.py` 一個指令跑完整支片或整場對決經 `media-asset-kit` 的 `film_mac.py`，單支上游工具經 `film_mac.py tool`、`h3_upstream.py`、`vc_swap_mac.py`，都原封不動地跑，順序見 [references/production-flow.md](references/production-flow.md)〈Apple Silicon Mac 本機做片〉。
 
 `install` 最後一行固定是 `RESULT mode=<模式> tier=<版本> commit=<短 hash>`；有裝 Colab CLI 時另外帶 `cli=ok|missing login=yes|no`。只想要一份參考副本（不裝 Colab CLI）時，用 `install --tier 32gvram-64gram`，模式會是 `reference`。四個版本的副本都附同一份 `cloud/`；本機版要本機＋雲端一起跑 H3 時，加 `--colab-cli` 補裝 CLI。
 
@@ -975,11 +975,11 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 ## 做片
 
-進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。流程、三個人工關卡、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)；已拍好的鏡頭要換角色或換頭時，看同檔〈選用：替換已拍好鏡頭裡的角色〉（只限本機 runtime，LoRA 下載前先問）；只有一兩個字念錯看〈選用：只換念錯的字〉；重抽修不好的壞鏡看〈選用：最後手段修壞鏡〉，每次都要使用者同意費用與上傳。
+進入規劃前先跑 `video-tool-evaluation`，在 `TOOL_EVALUATION.md` 評估 `gen-local-ai-film`、`gen-colab-ai-film` 與其他每一列。流程、三個人工關卡、專案入口檔的三 Agent 寫法，以及跟全域語音、STT、生圖規則怎麼接，全部在 [references/production-flow.md](references/production-flow.md)；已拍好的鏡頭要換角色或換頭時，看同檔〈選用：替換已拍好鏡頭裡的角色〉（本機 runtime 或 64GB Apple Silicon Mac，LoRA 下載前先問）；只有一兩個字念錯看〈選用：只換念錯的字〉；重抽修不好的壞鏡看〈選用：最後手段修壞鏡〉，每次都要使用者同意費用與上傳。
 
 不可省略的接法：
 
-- 角色台詞整支片照上游的軟體預設（2026-10-31 起）：上游路線和 `voice-reply` 路線不在同一支片混用（上游自己把念錯的單句改成 `fixed` 不算混用）。有工具（Colab，或裝好上游 runtime 的 NVIDIA 電腦）時：H3 拿角色參考音自念（`voice_mode` 預設 `h3_ref`）；抽 2–3 次仍念錯的句子，修法依序（2026-11-15 定案）：只錯一兩個字先換字（`vc_swap.py`）；不行就改單句 `fixed` 固定音軌，先請人錄那一句（限角色參考音本來就是那個人的錄音、本人同意也錄得到；錄好的音檔手動整筆寫進 `voice_picks.json` 再重拍那一鏡），沒人能錄才用 Ming-3.0-TTS（原專案 10-29 起的固定音軌預設），用不了 Ming 時退到 BreezyVoice（上游 `voices`）。條件與 Colab 上的差異見 production-flow〈語音〉。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）。工具無法使用時，才改走 `voice-reply` 與真人克隆路線：完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`）；整支片改 `fixed` 時不需要參考音。工具無法使用包括：完全沒有 Colab 或 NVIDIA（走 production-flow〈不用 Colab〉）、沒有本機 runtime 且使用者不接受 H3 在 Colab 的授權地區風險，或念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走（整支片 `voice_mode` 設成 `fixed`，刪掉已拍好的有台詞鏡頭重拍，經 `scripts/film_voice_reply.py make`、`check` 走 `voice-reply`）。走 `film_voice_reply.py` 時後續 stage 明列且不含 `voices`；語音敏感 stage 會重新檢查模式、報告與 runtime，舊報告不能放行。全片只用一個引擎（由真人擔任的角色除外），交付寫實際引擎。詳見 production-flow〈語音〉。
+- 角色台詞整支片照上游的軟體預設（2026-10-31 起）：上游路線和 `voice-reply` 路線不在同一支片混用（上游自己把念錯的單句改成 `fixed` 不算混用）。有工具（Colab、裝好上游 runtime 的 NVIDIA 電腦，或 64GB Apple Silicon Mac 本機路線）時：H3 拿角色參考音自念（`voice_mode` 預設 `h3_ref`）；抽 2–3 次仍念錯的句子，修法依序（2026-11-15 定案）：只錯一兩個字先換字（`vc_swap.py`）；不行就改單句 `fixed` 固定音軌，先請人錄那一句（限角色參考音本來就是那個人的錄音、本人同意也錄得到；錄好的音檔手動整筆寫進 `voice_picks.json` 再重拍那一鏡），沒人能錄才用 Ming-3.0-TTS（原專案 10-29 起的固定音軌預設），用不了 Ming 時退到 BreezyVoice（上游 `voices`）。條件與 Colab 上的差異見 production-flow〈語音〉。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）。工具無法使用時，才改走 `voice-reply` 與真人克隆路線：完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`）；整支片改 `fixed` 時不需要參考音。工具無法使用包括：完全沒有 Colab 或 NVIDIA（走 production-flow〈不用 Colab〉）、沒有本機 runtime 且使用者不接受 H3 在 Colab 的授權地區風險，或念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走（整支片 `voice_mode` 設成 `fixed`，刪掉已拍好的有台詞鏡頭重拍，經 `scripts/film_voice_reply.py make`、`check` 走 `voice-reply`）。走 `film_voice_reply.py` 時後續 stage 明列且不含 `voices`；語音敏感 stage 會重新檢查模式、報告與 runtime，舊報告不能放行。全片只用一個引擎（由真人擔任的角色除外），交付寫實際引擎。詳見 production-flow〈語音〉。
 - 每個角色的 `voice_design` 要寫明性別與年齡；沒寫就先問，不猜。
 - 由真人擔任的角色：有工具照上游時，那個人的錄音要有本人同意、自己有權利，才能當角色參考音（上游的規則）。工具無法使用、整支片改走 `voice-reply` 時，由真人擔任的角色在 `film_voice_reply.py make` 加 `--profile 角色=<name>`，經全域克隆路線 `voice-reply --breeze-profile <name>` 念那個角色的台詞，不用先跑 `voices`：使用者指名要那個人的聲音才用，台詞先給本人看過；這個角色自己用一個克隆引擎（克隆順序見 `knowledge/聲音生成路由.md`；這台電腦沒打開 GPU 引擎時就是 Breeze Blue 雲端），失敗就停下，使用者同意後才加 `--local-clone` 整個角色改本機 VoxCPM2，兩條都不通就停，不換成別人的聲音；片尾名單要標示 AI 克隆聲音。做法見 production-flow〈工具無法使用時：voice-reply 固定音軌〉第 4 點。
 - 角色定妝照、場景母版與首幀用 `scripts/codex_frames.py` 畫，每張依序試 Codex CLI → Gemini（AntiGravity CLI）→ 本機 Qwen（2026-11-26 作者決定；提示詞與輸出位置照上游）；本機 Qwen 要 Apple Silicon Mac 與 `media-asset-kit` 的 `qwenimage`、`qwenedit`，其他電腦缺的由上游 Qwen 補；參考圖不能上傳時用 `--engines qwen`。條件與做法見 production-flow〈首幀生圖：Codex → Gemini → Qwen〉。
@@ -993,7 +993,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 判定這台跑不動本機 runtime，卻被要求在本機生成影像、聲音或影片。
 - 本機 runtime：使用者還沒確認授權與地區、下載量、分頁檔三件事。
 - Colab：還沒登入（腳本會停）；使用者還沒親口接受 H3 授權地區風險（沒有 `colab-ack` 紀錄，腳本會停）；這次的花費還沒取得同意（沒有 `--yes`，腳本會停）。不替使用者決定這三件事。
-- 在 Mac 或小顯卡電腦上直接執行上游 `make_film.py`：它會自己把 H3 送到 Colab、繞過花費關卡；一律改用 `colab film`。
+- 在 Mac 或小顯卡電腦上直接執行上游 `make_film.py`：它會自己把 H3 送到 Colab、繞過花費關卡；改用 `colab film`。64GB Apple Silicon Mac 經 `media-asset-kit` 的 `film_mac.py` 跑不在此限（H3 換成本機元件）。
 - `install` 印出 `STOP：`（目錄被別的東西佔用、`git pull --ff-only` 失敗）；不強制覆蓋。
 - 上游 `smoke_test.py`（本機或 `colab smoke`）有任何一步 FAIL；回報那一步，不往下做示範片或正式片。
 - 營利用途卻仍用 Qwen-Image 2.1 或 Breeze TTS 2（Codex 補不出來的定妝照改用 Qwen-Image 2.1 也算）。
@@ -1017,7 +1017,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 ## 三 Agent adapter
 
-- 共用步驟：首幀用同一支 `codex_frames.py`（內部依序呼叫 `codex exec`、`agy -p`、本機 `media_kit.py`）。三個 Agent 都呼叫同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動挑 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡），RunPod 一律經 `runpod` 子指令（授權地區、金額、刪機選擇與上次沒正常結束四道關卡；長指令用背景執行）；台詞走 `voice-reply` 時都呼叫同一支 `film_voice_reply.py`。做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
+- 共用步驟：首幀用同一支 `codex_frames.py`（內部依序呼叫 `codex exec`、`agy -p`、本機 `media_kit.py`）。三個 Agent 都呼叫同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動挑 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡），RunPod 一律經 `runpod` 子指令（授權地區、金額、刪機選擇與上次沒正常結束四道關卡；長指令用背景執行）；台詞走 `voice-reply` 時都呼叫同一支 `film_voice_reply.py`。做片時讀上游副本裡的文件與 `agent/skills/` 五份子技能（`shanshiba-drama` 編劇、`rap-battle` 饒舌對決、`blender-previs` 預演、`codex-review` 外部審核、`upload-pack` 上架包），不另外複製成全域 skill；Apple Silicon Mac 讀 `$MEDIA_KIT_HOME/h3/upstream` 那份（和實際執行的程式同一版）。子技能預設的 9:16 與它自己的階段關卡怎麼處理，見 production-flow〈開一支新片〉第 3 步。
 - Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`、`~/.config/colab-cli`，以及 uv 安裝 Colab CLI 會用到的 `~/.local/share/uv`、`~/.local/bin`、`~/.cache/uv`（Windows 是 `%APPDATA%\uv`、`%LOCALAPPDATA%\uv`、`%USERPROFILE%\.local\bin`），並連到 github.com、api.groq.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）；用 RunPod 時另要能讀 `~/.codex/secrets/runpod_api_key`、寫 `~/.ssh` 與家目錄的 `.shanshiba_runpod.json`、`.shanshiba_runpod_guard.json`，連到 `rest.runpod.io`、`api.runpod.io` 與租到的機器（ssh）；長時間的 GPU、Colab 或 RunPod 工作用背景執行，自己確認進度。
 - Claude adapter：用 Bash 執行；`colab start`、`smoke`、`batch`、`film`、`pull`、`batch-pull` 會跑十分鐘以上，`runpod start`、`batch` 也要好幾分鐘，都用背景執行並等完成通知（RunPod 被逾時砍掉時機器照樣開著扣錢，先 `runpod status`、`runpod stop`）。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`，子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行；同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。`runpod start`、`batch` 用背景或長時間執行模式，需要能讀 `~/.codex/secrets/runpod_api_key`、寫 `~/.ssh` 與家目錄的 `.shanshiba_runpod.json`、`.shanshiba_runpod_guard.json`，連到 runpod.io 與租到的機器。
@@ -1324,7 +1324,8 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.m
 | :-- | :-- |
 | 每個模型（生圖、影片、聲音、音樂各自分開查） | 能在哪些地區用、能不能營利、公開時要不要標示 AI 生成或模型名稱 |
 | 經手的每個服務（例如透過 Kie.ai 用 Suno、在 Colab 跑 H3、MiniMax 雲端 API） | 同樣三題，看服務自己的條款；模型和服務兩邊都要符合 |
-| 發布平台 | 上傳時要不要揭露 AI 生成。YouTube 對看起來像真實拍攝的 AI 內容有上傳時的揭露選項，以上傳當時的平台規定為準 |
+| 發布平台 | 上傳時要不要揭露 AI 生成。YouTube 對看起來像真實拍攝的 AI 內容有上傳時的揭露選項，以上傳當時的平台規定為準；上游子技能 `upload-pack` 的上傳設定把「經變造或合成的內容」設成「是」，說明欄附它的 AI 生成揭露文字（見 [production-flow.md](production-flow.md)〈上架包〉） |
+| 送審用的外部服務 | 上游子技能 `codex-review` 會把計畫、腳本、成片或程式送到 OpenAI，每次先取得使用者同意，含個資先去識別化（見 [production-flow.md](production-flow.md)〈外部審核（codex-review）〉） |
 
 - 每一項記下查核日期與看的是哪個頁面，一律寫在片資料夾的 `out/review/`，交付說明指向它。之後重新公開或改成營利用途時，照當時的條款重查，不沿用舊結論。
 - 要營利卻看不懂條款時，請使用者找懂法律的人確認；本檔不是法律意見。
@@ -1364,15 +1365,15 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 ## 開一支新片
 
 1. **規劃關卡**：跑 `video-tool-evaluation`，在片的資料夾建 `TOOL_EVALUATION.md`，評估 `gen-local-ai-film`、`gen-colab-ai-film` 與 catalog 其他每一列，通過驗證腳本才往下。用 Colab 時，片子資料夾建在上游副本的 `pipeline/<片名>/`（`film` 只接受副本內的路徑），`TOOL_EVALUATION.md` 與交付物放在使用者的專案。
-2. **專案入口檔**：把上游 `agent/CLAUDE.md範本.md` 改寫成片專案根目錄的 `AGENTS.md`（三 Agent 共用規則主版本），另放只含一行 `@AGENTS.md` 的 `CLAUDE.md`。範本裡寫死的 `C:\AI\tools` 路徑保留，這是 runtime 的實際位置。
-3. **劇本**：讀實際安裝副本的 `agent/skills/shanshiba-drama/SKILL.md`、references 與 `docs/`，寫劇本與鏡表。這一步不需要顯卡。先用 `status` 記下實際 commit；子技能的版本說明、模板與程式若矛盾，核對該副本再規劃，不拿已審查的新 head 當成本機已更新。劇本交給人看之前，先確認三件事（2026-10-31 起上游子技能另有 `references/audience-entry.md` 詳述，舊副本沒有這份就照這裡自檢）：人物、場景、故事各自寫得出「觀眾熟悉的地方」和「哪裡怪怪的」，再補一句目標觀眾在現實中真的碰過的情境；開頭 3 秒讓人看懂衝突、心裡冒出一個問題，但翻盤的答案和關鍵詞留到後面；只看分鏡草圖的前兩格、不看字幕不聽聲音，也說得出是誰、在哪裡、哪裡不對勁，說不出來就改第一鏡（劇本關卡時還沒有草圖的話，到首幀總覽那一關再用前兩張首幀做這個測試）。
+2. **專案入口檔**：把上游 `agent/CLAUDE.md範本.md` 改寫成片專案根目錄的 `AGENTS.md`（三 Agent 共用規則主版本），另放只含一行 `@AGENTS.md` 的 `CLAUDE.md`。範本裡寫死的 `C:\AI\tools` 路徑在 Windows runtime 保留（runtime 的實際位置）；Apple Silicon Mac 不保留，改寫成 `film_mac.py`、`h3_upstream.py`、`codex_frames.py`。範本要把最新決策寫在入口檔最上面，這裡不照做：決策與狀態寫進專案 `HANDOFF.md` 與 Obsidian 駕駛艙（全域規則）。範本的「我去睡了＝全部做完」只涵蓋已經同意過花費的本機階段；花錢、上傳、發布仍然每次都要使用者明確同意。
+3. **劇本**：讀實際安裝副本的 `agent/skills/shanshiba-drama/SKILL.md`、references 與 `docs/`，寫劇本與鏡表。這一步不需要顯卡。副本的 `agent/skills/` 共五份子技能：`shanshiba-drama`（編劇）、`rap-battle`（饒舌對決）、`blender-previs`（預演）、`codex-review`（見〈外部審核（codex-review）〉）、`upload-pack`（見〈上架包〉）。Apple Silicon Mac 的子技能與 `docs/` 從 `$MEDIA_KIT_HOME/h3/upstream` 讀（`media_kit.py install h3local` 裝的那份，和 `film_mac.py` 實際執行的程式同一版，commit 看 `film_mac.py check`）；`local_film_setup.py install` 裝的那份給 Colab／Windows 路線，可能比較舊。`shanshiba-drama` 預設 9:16 不適用，這套範本固定 16:9（見〈格式與標示〉）；本 skill 的三個人工關卡不取消子技能自己的階段關卡。先用 `status` 記下實際 commit；子技能的版本說明、模板與程式若矛盾，核對該副本再規劃，不拿已審查的新 head 當成本機已更新。劇本交給人看之前，先確認三件事（2026-10-31 起上游子技能另有 `references/audience-entry.md` 詳述，舊副本沒有這份就照這裡自檢）：人物、場景、故事各自寫得出「觀眾熟悉的地方」和「哪裡怪怪的」，再補一句目標觀眾在現實中真的碰過的情境；開頭 3 秒讓人看懂衝突、心裡冒出一個問題，但翻盤的答案和關鍵詞留到後面；只看分鏡草圖的前兩格、不看字幕不聽聲音，也說得出是誰、在哪裡、哪裡不對勁，說不出來就改第一鏡（劇本關卡時還沒有草圖的話，到首幀總覽那一關再用前兩張首幀做這個測試）。
 4. **✅ 人工關卡 1：劇本**。劇本連同一段純故事文字一起交給使用者，請他找第一次讀的人看（見下方〈審片與發布前的補充〉）。
-5. **填 `film.json`**：複製 `pipeline/template_local/` 成新資料夾，填角色、場景母版、每一鏡。
+5. **填 `film.json`**：複製 `pipeline/template_local/` 成新資料夾，填角色、場景母版、每一鏡。Apple Silicon Mac 的全景、舞蹈鏡在那一鏡加 `"upscale": "wide"`（上游沒有這個欄位，見下方〈放大〉）。
 6. **角色、場景、首幀**（依序 Codex、Gemini、Qwen，見下方〈首幀生圖：Codex → Gemini → Qwen〉）→ **✅ 人工關卡 2：首幀總覽**（臉與服裝一致、沒有多手多腳、背景沒有字；整片風格也在這關看：光線有沒有方向、前後景是不是一樣清楚、機位有沒有變化，三樣都沒有就像手機隨手拍，改首幀寫法重畫，不帶著進 H3）。
 7. **配音**（路線由有沒有工具決定，見下方〈語音〉）→ **H3** → 抽格檢查換臉、多出人、鏡頭漂移，不合格就換 seed 重拍。
 8. **環境音、剪接、配樂、片尾、組裝、自審五遍** → **✅ 人工關卡 3：成片**，一定給人看完整影片；怎麼分遍看、公開前查什麼，見下方〈審片與發布前的補充〉。
 
-`make_film.py` 可以分段跑，已存在的產物會跳過，中斷後從斷點接著做。難的片可以在劇本與首幀之間加 Blender 預演，讀上游 `agent/skills/blender-previs/`；它只解決空間與運鏡，不解決對嘴。
+`make_film.py` 可以分段跑，已存在的產物會跳過，中斷後從斷點接著做。難的片可以在劇本與首幀之間加 Blender 預演，讀上游 `agent/skills/blender-previs/`；它只解決空間與運鏡，不解決對嘴。Mac 上怎麼跑 Blender 見 `media-asset-kit` 的 `references/components.md`〈Blender〉；子技能裡還寫著舊預設（Qwen-Image 2.1 首幀、RTX VSR 放大），以副本 `docs/` 與本 skill 的對應章節為準。
 
 ## 首幀生圖：Codex → Gemini → Qwen（2026-11-26 作者決定）
 
@@ -1401,17 +1402,20 @@ python3 "$F" <片資料夾> --engines qwen       # 全部本機 Qwen（參考圖
 
 上游的自動做片程式寫死 Windows 路徑，直接在 Mac 上跑會把 H3 送去 Colab。統一記憶體 64GB 的 Apple Silicon Mac 有兩種做法：
 
-- **一個指令**（2026-11-26 起，建議）：`media-asset-kit` 的 `scripts/film_mac.py run <片資料夾>` 原封不動地跑上游 `make_film.py` 的全部階段，只把只能在 NVIDIA 上跑的工具換成這台的元件；饒舌對決同一支指令跑 `make_battle.py`。用法、每個階段的對應與實測見 `media-asset-kit` 的 `references/film-mac.md`。人工關卡照上游，一樣要停下來給人看。
+- **一個指令**（2026-11-26 起，建議）：`media-asset-kit` 的 `scripts/film_mac.py run <片資料夾>` 原封不動地跑上游 `make_film.py` 的全部階段，只把只能在 NVIDIA 上跑的工具換成這台的元件；饒舌對決同一支指令跑 `make_battle.py`。用法、每個階段的對應與實測見 `media-asset-kit` 的 `references/film-mac.md`。不給階段會一路跑完，不會停在上游的人工關卡（上游 `make_film.py` 只印出「人工檢查」），所以建議分三次跑：`run <片> chars masters frames` → 人看首幀總覽 → `run <片> voices h3` → 人看 `out/review/clips_*.jpg`（臉小於約 50px 的鏡這時跑下方第 5 步的 `face_refine`）→ `run <片> amb edl music ending cut review` → 人看完整成片。上游其他工具（審片、`pron_guard.py`、`assemble_read.py`、`make_ming.py`…）用 `film_mac.py tool`，環境和 `run` 相同。
 - **一個階段一個階段**（要自己控制某一段時）：每一步都照上游的設定：
 
 1. **首幀**：`scripts/codex_frames.py`（上方〈首幀生圖：Codex → Gemini → Qwen〉）。要讓本機 Qwen 生圖時角色更穩，可照上游練角色 LoRA：`media_kit.py lora-dataset`（Codex 畫訓練圖）＋`lora-train`（AI Toolkit），見 `media-asset-kit` 的 `references/components.md`〈角色 LoRA 訓練〉。
 2. **角色參考音**：`media_kit.py voice-design --film <片資料夾>`，照上游 `voices` 階段用 Breeze TTS 2 從 `voice_design`、`voice_sample` 做 `out/voice/ref_<角色>.wav`（不能商用；營利作品改用本人同意、自己有權利的錄音）。聲音由使用者試聽決定。
-3. **H3 每一鏡**：`media-asset-kit` 的 `h3_local.py`（安裝 `media_kit.py install h3local`），首幀用 `out/first/<鏡>.png`，有台詞的鏡加 `--ref-audio out/voice/ref_<角色>.wav`（H3 自己念台詞），多人鏡再加 `--ref-image out/chars/<角色>.png`；提示詞照上游官方六段格式，從 `film.json` 該鏡的 `frame`、`action`、`line` 改寫（範本在 `media-asset-kit` 的 `references/h3-local.md`）。預設 DMAD 4 步；骨架舞蹈、群舞、含淚細膩表情、Combat LoRA 拉滿用 `--full14`。寬高 1344×768（上游尺寸）或其他 32 的倍數。舞蹈、打鬥、換角色這類要用上游其他工具的鏡，經 `media-asset-kit` 的 `h3_upstream.py` 原封不動地跑上游 `make_whitemodel`、`h3_shot`、`h3_edit`（安裝 `install h3motion`），做法見 `references/h3-local.md`。
-4. **拍完檢查**：上游的 `h3` 階段會自動分離人聲、聽寫、比對原文；這裡改成每鏡用 `media_kit.py stems <clip> --single Vocals` 分出人聲，再照全域 STT 路線聽寫和台詞比，抽格看換臉、多出人、鏡頭漂移。念錯的修法照上方〈語音〉的順序（換 seed 2–3 次 → 換字 → 單句固定音軌）；單句固定音軌用 BreezyVoice 時，在那句的 `line` 加 `"voice_mode": "fixed"`、把那鏡舊的 `clip.mp4` 移到垃圾桶，再 `film_mac.py run <片資料夾> voices h3 edl cut review`（上游的 BreezyVoice 路線，那句文字會送到微軟 Edge-TTS 做答案卷；見 `media-asset-kit` 的 `references/film-mac.md`）；換字在 Mac 用 `media-asset-kit` 的 `vc_swap_mac.py`（上游 `vc_swap.py` 原封不動，安裝 `install vcswap`；MMS_FA 不能營利），細節與踩坑見它的 `references/components.md`〈台詞換字〉。
-5. **遠景小臉**：臉小於約 50px 的鏡，放大前用 `h3_upstream.py face_refine`（安裝 `install h3facerefine`），見 `references/h3-local.md`〈遠景小臉修補〉。
+3. **H3 每一鏡**：正式鏡頭用 `media-asset-kit` 的 `h3_upstream.py h3_shot <spec.json>`（上游 `h3_shot.py` 原封不動：六段提示詞檢查、`push_end`、高位元率存檔；安裝 `media_kit.py install h3local`），spec 照下方〈寫提示詞與首幀〉寫。`h3_local.py` 只用來快速試提示詞：它自己組節點圖、用 ComfyUI SaveVideo 存檔，只有約 3 Mbps（上游踩坑 #18）。首幀用 `out/first/<鏡>.png`，有台詞的鏡掛 `out/voice/ref_<角色>.wav`（H3 自己念台詞）；多人鏡只給首幀、不加身份參考圖，單人鏡才可以加（寫法見下方〈這套流程的核心經驗〉）。預設 DMAD 4 步（spec `"draft": true`）；骨架舞蹈、群舞、含淚細膩表情、Combat LoRA 拉滿用 14 步（`"draft": false`，`h3_local.py` 是 `--full14`）。寬高 1344×768（上游尺寸）或其他 32 的倍數。舞蹈、打鬥、換角色這類要用上游其他工具的鏡，經 `media-asset-kit` 的 `h3_upstream.py` 原封不動地跑上游 `make_whitemodel`、`h3_shot`、`h3_edit`（安裝 `install h3motion`），做法見 `references/h3-local.md`。
+4. **拍完檢查**：`film_mac.py run <片資料夾> h3` 會照上游分離人聲、聽寫、比對原文（已有 `clip.mp4` 的鏡不重拍）；只用 `h3_local.py` 試拍時才自己用 `media_kit.py stems <clip> --single Vocals` 分出人聲，再照全域 STT 路線聽寫和台詞比。抽格看換臉、多出人、鏡頭漂移，審片工具用 `film_mac.py tool`（見下方〈自審與拍攝的實測補充〉）。念錯的修法照上游的固定順序：換 seed 2–3 次 → 只錯一兩個字就換字 → 請人錄那一句 → Ming → BreezyVoice（條件見下方〈語音〉）。Ming 在 Mac 用 `film_mac.py tool <片資料夾> make_ming.py <jobs.json>`（film_mac 換成本機版的上游 `make_ming.py`，`jobs.json` 照上游格式），結果照〈語音〉表裡 Ming 那段的做法寫進 `voice_picks.json`（那句加 `"voice_mode": "fixed"`、不跑 `voices`），把那鏡舊的 `clip.mp4` 移到垃圾桶，再 `film_mac.py run <片資料夾> h3 edl cut review`。單句固定音軌用 BreezyVoice 時，在那句的 `line` 加 `"voice_mode": "fixed"`、把那鏡舊的 `clip.mp4` 移到垃圾桶，再 `film_mac.py run <片資料夾> voices h3 edl cut review`（上游的 BreezyVoice 路線，那句文字會送到微軟 Edge-TTS 做答案卷；見 `media-asset-kit` 的 `references/film-mac.md`）；換字在 Mac 用 `media-asset-kit` 的 `vc_swap_mac.py`（上游 `vc_swap.py` 原封不動，安裝 `install vcswap`；MMS_FA 不能營利），細節與踩坑見它的 `references/components.md`〈台詞換字〉。
+5. **遠景小臉**：臉小於約 50px 的鏡，放大前用 `h3_upstream.py face_refine`（安裝 `install h3facerefine`），見 `references/h3-local.md`〈遠景小臉修補〉。原片留底，修好的放回 `out/h3/<鏡>/clip.mp4` 的位置，再接後面的階段；`cut` 看到片段比放大檔新會重新放大。
 6. **放大**：下方〈放大〉。
 7. **配樂**：`media_kit.py score`（Music 3 純器樂，照上游 `music_scenes.py`）。
-8. **剪接、字幕、混音、片尾、自審**：用 `film_mac.py run <片資料夾> edl music ending cut review`，上游這幾段原樣跑（2026-11-26 實測五遍自審全過，見 `media-asset-kit` 的 `references/film-mac.md`）；前面幾步自己做的檔放在上游的 `out/` 位置，上游會跳過已有的檔。
+8. **收台詞、環境音、剪接、字幕、混音、片尾、自審**：`film_mac.py run <片資料夾> h3 amb edl music ending cut review`，上游這幾段原樣跑（2026-11-26 實測五遍自審全過，見 `media-asset-kit` 的 `references/film-mac.md`）。`h3` 跳過已有 `clip.mp4` 的鏡、照常收台詞（還沒拍的鏡會照上游拍）；前面幾步自己做的檔放在上游的 `out/` 位置，上游會跳過已有的檔。最後一定給人看完整成片（人工關卡 3）。
+
+- **讀本與分鏡**：上游讀本 `assemble_read.py` 用 `film_mac.py tool --py h3 <片資料夾> assemble_read.py …`（字型由 film_mac 提供）。上游 16 格分鏡 `make_storyboard.py` 要 OpenAI Image 2.5 與 `OPENAI_API_KEY`；Mac 上改請 Codex CLI 畫一張 4×4 草圖，使用者明確同意才走 `img25`（金鑰只放 `~/.codex/secrets`）。
+- **聽寫門檻**：Mac 路線的聽寫是 faster-whisper large-v3-turbo，上游各處的門檻是在 large-v3 上調的、沒在 turbo 重驗，分數低的句子一律用耳朵聽（哪些門檻、怎麼換模型見 `media-asset-kit` 的 `references/film-mac.md`）。
 
 ## 放大（Apple Silicon Mac，2026-11-26 作者決定）
 
@@ -1429,7 +1433,7 @@ python3 "$K" upscale out/h3/S6/clip.mp4 --shot wide --out post/vsr/S6.mp4
 ## 這套流程的核心經驗（改寫自上游）
 
 - H3 的提示詞由分鏡 JSON 經 `h3_shot.py` 組出官方格式，不手寫。
-- 預設只給首幀；多人鏡再加身份參考圖，反而容易多長出一個人。
+- 預設只給首幀。多人鏡只給首幀、不加身份參考圖（加了會多長出一個人），提示詞寫 `Exactly N people`；單人鏡可以加身份參考圖，提示詞寫明它只是外觀參考，而且完全不提到其他人（上游 `docs/03` 第 3 節）。
 - DMAD 4 步就是定稿品質；抽到好的就用，改步數重跑畫面會變。
 - 每鏡 4–12 秒；超過 12 秒，鏡頭會漂移、模型會自己切鏡。
 - 沒台詞的鏡頭要給靜音音軌，否則角色會自己嘴巴動。
@@ -1453,7 +1457,7 @@ python3 "$K" upscale out/h3/S6/clip.mp4 --shot wide --out post/vsr/S6.mp4
 - 尾幀等於首幀也會讓插入鏡幾乎不動：不需要鎖住畫面的鏡頭就不要把尾幀設成首幀；拿掉後要重新檢查切鏡與冒出旗子。上游饒舌範本另外改用非 draft 模式（14 步）重拍，但上面「DMAD 4 步就是定稿品質」仍是預設：一般範本固定走 draft（DMAD 4 步），要換模式得手寫 spec 設 `"draft": false`；步數從 4 變 14，每鏡耗時會明顯拉長（上游註記 DMAD 省下約 49–58% 時間，換算約 2–2.4 倍），Colab 上單元也跟著多，先報給使用者再做。
 - 揮扇子、甩道具容易糊：道具全程拿穩，動作放在頭部與眼神。
 - 環境音描述裡寫人群、歡呼，H3 會在背景畫出人。一般範本的 `soundscape` 是整支片共用一段，所以不要寫人群聲；需要觀眾聲時在剪接時另外加音效。近景背後也不要留一大片空地。
-- 慢推鏡頭只推一點點（上游抓約 5%），推多了會變大特寫、臉跑掉；也不要用遮罩把背景換回首幀，人物邊緣會被切掉。
+- 慢推鏡頭的提示詞寫開始與結束的構圖，不寫百分比（上游寫 15%，實際推了 1.2–1.46 倍），推多了會變大特寫、臉跑掉。要推近就在 spec 設 `"push_end": 1.15`：`h3_shot.py` 先拍一支固定鏡，把最後一格放大 1.15 倍當尾幀再拍一次，舊檔留成 `<檔名>.old_<編號>`（上游 `docs/03` 第 2 節，11-24）。也不要用遮罩把背景換回首幀，人物邊緣會被切掉。
 - 審片時每秒抽一格，背景突然冒人、糊掉、道具不連戲的鏡頭修好才能用。
 - 首幀走雲端 Image 2.5 時，小孩靠近井邊、月台這類危險場景可能被安全機制擋下，改畫已經脫險的畫面。
 
@@ -1464,7 +1468,7 @@ python3 "$K" upscale out/h3/S6/clip.mp4 --shot wide --out post/vsr/S6.mp4
 **先確認實際執行的工具夠新**
 
 - 上游 11-02 起把 Veda 稀疏注意力改成預設不開。舊版 `h3_shot.py` 只要裝了 Veda 節點，7 秒以上的鏡頭就自動開；上游量到 17 支開了 Veda 的鏡頭有 10 支在第 51／119／187 格全畫面閃一下，同鏡同 seed 關掉就沒事，代價是慢約兩成。本機 runtime 跑的是 `C:\AI\tools` 那份，不會隨 `git pull` 更新：在裡面的 `h3_shot.py` 搜尋 `VEDA_MIN_SEC = float(`（新版只在註解留下這個字，要連 `= float(` 一起搜），找得到就是舊版，設環境變數 `H3_VEDA=0` 關掉，或把副本 `tools\` 的 `h3_shot.py` 複製過去（舊檔先改名留底），複製後重跑上游 `smoke_test.py`，全部 OK 再拍。
-- 新副本 `tools/` 多了四支審片工具，只看畫面、不呼叫模型。本機 runtime 用 Voice 或 H3 的 Python 從副本執行（要 ffmpeg 與 ffprobe；`framecheck`、`clipcheck` 另要 Pillow 與副本 `tools/` 的 `fonts`；`clipcheck`、`flashcheck`、`colordrift` 要 numpy）。資料夾參數一律傳 `<片資料夾>/out`，鏡頭在 `out/h3/<鏡>/clip.mp4`；傳片資料夾本身時 `flashcheck`、`clipcheck` 會查到 0 鏡卻像是通過，`colordrift` 直接報錯。Mac 這類沒有 runtime 的電腦沒有現成環境，字型路徑也只寫了 Windows 與 Linux（要設 `FONT_JH`、`FONT_JHBD`）；沒環境就照上一小節每秒抽格人工看。以下依上游程式與文件，未實跑：
+- 新副本 `tools/` 多了四支審片工具，只看畫面、不呼叫模型。本機 runtime 用 Voice 或 H3 的 Python 從副本執行（要 ffmpeg 與 ffprobe；`framecheck`、`clipcheck` 另要 Pillow 與副本 `tools/` 的 `fonts`；`clipcheck`、`flashcheck`、`colordrift` 要 numpy）。資料夾參數一律傳 `<片資料夾>/out`，鏡頭在 `out/h3/<鏡>/clip.mp4`；傳片資料夾本身時 `flashcheck`、`clipcheck` 會查到 0 鏡卻像是通過，`colordrift` 直接報錯。Apple Silicon Mac 用 `film_mac.py tool <片資料夾> <工具> …`，Python、字型（`FONT_*`）都由它設好；2026-11-27 實跑過 `clipcheck`、`flashcheck`，以及表外的 `stutter`、`blurcheck`、`preflight`（用法與試拍尺寸的誤報見 `media-asset-kit` 的 `references/film-mac.md`）。其他沒有 runtime 的電腦沒有現成環境，字型路徑也只寫了 Windows 與 Linux（要設 `FONT_JH`、`FONT_JHBD`）；沒環境就照上一小節每秒抽格人工看。下表依上游程式與文件，`framecheck`、`colordrift` 未實跑：
 
 | 工具 | 看什麼 | 怎麼判讀 |
 | :-- | :-- | :-- |
@@ -1480,7 +1484,7 @@ python3 "$K" upscale out/h3/S6/clip.mp4 --shot wide --out post/vsr/S6.mp4
 一般 `film.json` 範本的台詞與字幕共用 `text`，`setting` 整支片共用，逐鏡只能用 `extra_constraints` 加限制句。要做到範本沒有的寫法，不能改完 spec 再跑 `h3`：它只跳過已有 `clip.mp4` 的鏡頭，其他都會重寫 `spec.json`。做法是把那一鏡手寫成 `out/h3/<鏡>/spec.json` 後直接拍（以下依上游程式，未實跑）：
 
 1. **寫 spec**：先複製同片已拍過的鏡的 `spec.json` 來改，欄位最齊。沒有可複製的，就照副本 `tools/h3_shot.py` 檔頭的欄位，再補兩個檔頭沒寫的：`"draft": true`（範本用的 DMAD 4 步；沒寫會照檔頭範例的 `"steps": 14` 走，耗時與單元約 2–2.4 倍）、`"constraints"`（`film.json` 的 `h3.constraints` 加這鏡的 `extra_constraints`）。`style`、`setting`、`soundscape` 也照 `film.json` 的 `h3` 抄。素材的相對路徑以 spec 所在資料夾為準。
-2. **拍**：本機 runtime 先開 ComfyUI，再用 H3 的 Python 跑 `C:\AI\tools\h3_shot.py out\h3\<鏡>\spec.json --out out\h3\<鏡>`。Colab 用 `colab batch pipeline/<片名>/out/h3/<鏡>/spec.json --yes`，路徑以副本根為準，成品回到 spec 旁邊。全雲端同步回來的 spec 裡，`first_frame` 與音檔是 `/content/…`，要先改成本機路徑；腳本開機前會檢查 spec 與裡面的素材，找不到就停下。同一鏡用多人 `voice_refs` 時上游 `batch` 不打包，開機後才會失敗，這種鏡只能本機拍，腳本也會擋下。
+2. **拍**：本機 runtime 先開 ComfyUI，再用 H3 的 Python 跑 `C:\AI\tools\h3_shot.py out\h3\<鏡>\spec.json --out out\h3\<鏡>`。Apple Silicon Mac 用 `media-asset-kit` 的 `h3_upstream.py h3_shot out/h3/<鏡>/spec.json --out out/h3/<鏡>`。Colab 用 `colab batch pipeline/<片名>/out/h3/<鏡>/spec.json --yes`，路徑以副本根為準，成品回到 spec 旁邊。全雲端同步回來的 spec 裡，`first_frame` 與音檔是 `/content/…`，要先改成本機路徑；腳本開機前會檢查 spec 與裡面的素材，找不到就停下。同一鏡用多人 `voice_refs` 時上游 `batch` 不打包，開機後才會失敗，這種鏡只能本機拍，腳本也會擋下。
 3. **接回**：有了 `clip.mp4` 再跑 `h3`，它會跳過這鏡並照常收台詞。
 
 - H3 自念的台詞：稱呼後面的逗號常讓它停約 1 秒，要連著念時，`film.json` 保留逗號讓字幕正確，手寫 spec 的 `dialogue` 拿掉逗號；句首的刪節號會變成含糊亂語，要停頓就寫「嗯，」並把閉嘴的停頓寫進動作；同一句連用兩個否定詞或出現相鄰重字，聽起來像口吃。用程式批次改台詞後，確認文字裡沒混進控制字元（上游一次壞掉 23 句，新版 `h3_shot.py` 會直接擋）。
@@ -1552,12 +1556,13 @@ python3 "$K" upscale out/h3/S6/clip.mp4 --shot wide --out post/vsr/S6.mp4
 - 整句聽寫的字都對，讀音還是可能錯（教學例：「重拍」的「重」念成「重量」的重）。交片前把以前念錯過的字從全片台詞裡找出來，那幾句請人專門聽。
 - 機器檢查的兩個盲點（上游 2026-11-12～14 的紀錄）：量音高只看得出聲調，聲母、韻母跑掉（例：「抓」念成「多」）量不出來；聽寫時如果給了含專有名詞的提示詞，辨識會把念歪的字拉回正確字。所以查讀音時另做一次**不帶提示**的逐句聽寫（引擎照下方〈語音轉文字〉與全域 STT 路線，Groq 優先），跟原文不同的破音字一律換同音字重配或重抽，不靠音高自己判定「念對了」。
 - 寫台詞時：上游用 Ming 克隆聲音實測，英文「AI」後面緊接的第一個中文字常念歪，放句首最嚴重；同一個字前面沒有 AI 時就穩。修法要兩件一起做：AI 不放句首，而且後面緊接「先、都」這類短字（「讓 AI 先把問題標出來」）。只移到句中不夠，上游「被 AI 標出來」仍會念歪。只用一個克隆參考音測過，其他聲音與引擎照樣逐句聽。
-- 上游路線（本機 runtime）：新副本的 `tools/pron_guard.py` 和規則檔 `pron_guard_rules.json` 就是做這件事，用法在副本 `docs/03_規則與踩坑.md`。前提和下方〈選用：只換念錯的字〉相同：它會載入 `vc_swap.py`，所以換聲環境要先裝好、新版工具要複製到 `C:\AI\tools`（`pron_guard.py` 與規則檔也要一起複製），第一次執行會下載 MMS_FA 與 `large-v3`，先問使用者；聽寫寫死用 CUDA，只能在 NVIDIA 電腦跑；每句的 `lines.json`（id、字幕、送去配音的文字）要自己組。音高檢查靠 MMS_FA，營利時見 [licenses-and-limits.md](licenses-and-limits.md)。它讀的是自己同一個資料夾裡的規則檔，所以規則加進 `C:\AI\tools` 那份（不在 git 底下，不會擋 `install` 更新副本）；使用者自己的讀音規則主版本仍記在 `knowledge/讀音換字表.md`，之後重新複製新版規則檔時再補回。wav 資料夾要放 `<id>.wav`，H3 自己念的台詞要先從 `clip.mp4` 抽出音檔。以上依上游程式與文件，未實跑。
+- 上游路線（本機 runtime）：新副本的 `tools/pron_guard.py` 和規則檔 `pron_guard_rules.json` 就是做這件事，用法在副本 `docs/03_規則與踩坑.md`。前提和下方〈選用：只換念錯的字〉相同：它會載入 `vc_swap.py`，所以換聲環境要先裝好、新版工具要複製到 `C:\AI\tools`（`pron_guard.py` 與規則檔也要一起複製），第一次執行會下載 MMS_FA 與 `large-v3`，先問使用者；聽寫寫死用 `large-v3`＋CUDA。Apple Silicon Mac 改用 `film_mac.py tool <片資料夾> pron_guard.py …`：film_mac 的啟動修補把聽寫轉成 CPU 上的 turbo（門檻 0.85 是在 large-v3 上調的，見上方〈Apple Silicon Mac 本機做片〉），不用複製到 `C:\AI\tools`。每句的 `lines.json`（id、字幕、送去配音的文字）要自己組。音高檢查靠 MMS_FA，營利時見 [licenses-and-limits.md](licenses-and-limits.md)。它讀的是自己同一個資料夾裡的規則檔，所以規則加進 `C:\AI\tools` 那份（不在 git 底下，不會擋 `install` 更新副本）；使用者自己的讀音規則主版本仍記在 `knowledge/讀音換字表.md`，之後重新複製新版規則檔時再補回。wav 資料夾要放 `<id>.wav`，H3 自己念的台詞要先從 `clip.mp4` 抽出音檔。以上依上游程式與文件，未實跑。
 - `voice-reply` 路線：照 `voice-reply`〈Misread Words〉，查 `knowledge/讀音換字表.md` 記過的字。
 
 **成片分遍看**
 
 - 人工關卡 3 請使用者從頭看三、四遍，每一遍只盯一件事：發音、畫面、劇情、節奏（有沒有停太久、觀眾還沒看懂就跳走）。改了任何一鏡就從頭再看。明確的錯一定修，要磨到多細由使用者決定。
+- 審片照上游 `docs/04`：抽出來的格子放到 100% 原尺寸看，不看縮圖；回報問題寫成片時間碼；沒被點名的地方不要動。
 - 人看出來、下次 AI 能先查的錯，修好後記進這支片的 `out/review/`；有個人助手記憶層的話，照它的規則也記一筆。同一類錯第二次出現時，提議寫進本 skill。
 
 **公開前逐項查授權**
@@ -1578,7 +1583,7 @@ python3 "$K" upscale out/h3/S6/clip.mp4 --shot wide --out post/vsr/S6.mp4
 **先過四關**：
 
 1. **人物與原片都要有權利**：新角色只能是專案自己的角色，或本人同意、使用者有權使用肖像的真人；不換成公眾人物或其他人的臉（上游 `h3_edit.py` 開頭寫的規則，與 [licenses-and-limits.md](licenses-and-limits.md)〈先確認的四件事〉第 4 點一致）。被換的原片也要是使用者有權使用的素材，例如自己用 H3 拍的鏡頭。
-2. **只有本機 runtime 能跑**：要 Windows＋NVIDIA、已照上游裝好 H3。Colab 雖然會把整個 `tools/` 一起上傳，但雲端沒有呼叫它的入口，雲端安裝也不下載這兩個 LoRA；Mac 也不行。
+2. **本機 runtime 或 64GB Apple Silicon Mac**：要 Windows＋NVIDIA、已照上游裝好 H3；Mac 經 `media-asset-kit` 的 `h3_upstream.py h3_edit`，跑 `$MEDIA_KIT_HOME/h3/upstream` 那份（不經 `C:\AI\tools`，下面第 3 點不適用），LoRA 在 `install h3motion` 裡（做法與實測見它的 `references/h3-local.md`〈換角色〉）。Colab 雖然會把整個 `tools/` 一起上傳，但雲端沒有呼叫它的入口，雲端安裝也不下載這兩個 LoRA。
 3. **實際執行的那份要夠新**：真正執行的是 runtime 裡的 `C:\AI\tools\h3_edit.py`，它是安裝時從副本複製過去的，`local_film_setup.py install` 的 `git pull --ff-only` 只更新副本、不會更新它。先 `install` 更新副本，再在 `C:\AI\tools\h3_edit.py` 搜尋 `RECIPES`；找不到就把副本 `tools\` 裡的 `h3_edit.py` 與 `h3_shot.py` 兩個檔複製到 `C:\AI\tools`（recipe 會呼叫 `h3_shot.py`），舊檔先改名留底。只複製這兩個就好；要整個 `tools\` 重新複製也可以，但之後要再跑一次 `groq-pick --enable`，否則 Groq 版挑音會被蓋回原版。新版 `h3_shot.py` 也會改到一般鏡頭的生成方式（例如上游 11-02 改了預設值），複製後先重跑上游 `smoke_test.py`，全部 OK 再拍。
 4. **下載要先問**：兩個 LoRA 合計約 390MB，清單是副本的 `setup/downloads_swap.json`。先把大小和上表的授權講給使用者聽，同意後才在副本的 `setup` 資料夾用 H3 的 Python 跑 `download.py downloads_swap.json`；上游下載程式會比對清單裡的 SHA-256。
 
@@ -1603,7 +1608,7 @@ C:\AI\H3\venv\Scripts\python.exe C:\AI\tools\h3_edit.py edit.json --out <輸出�
 
 **先過四關**：
 
-1. **只有本機 runtime**：要 Windows＋NVIDIA 的 Voice 環境，分軌、對齊、Ming、換聲都在本機跑。Colab 沒有呼叫它的入口，Mac 也不行。
+1. **本機 runtime 或 Apple Silicon Mac**：要 Windows＋NVIDIA 的 Voice 環境，分軌、對齊、Ming、換聲都在本機跑；Mac 用 `media-asset-kit` 的 `vc_swap_mac.py`（上游 `vc_swap.py` 原封不動；安裝 `install vcswap`，要先有 `breezyvoice`、`separator`、`ming`，取代下面第 2、3 點與 `C:\AI` 指令；見它的 `references/components.md`〈台詞換字〉）。Colab 沒有呼叫它的入口。
 2. **Ming 與換聲要先裝好**：Ming 照上游 `AGENT_SETUP.md` 2f 選裝，要先經使用者同意；`vc_swap.py` 會呼叫 BreezyVoice 環境跑 `cosy_vc.py`，先確認上游安裝步驟都完成。
 3. **工具要夠新**：`C:\AI\tools` 不隨 `git pull` 更新。找不到 `vc_swap.py` 時，把副本 `tools\` 的 `vc_swap.py`、`pron_check.py`、`make_ming.py`、`cosy_vc.py`、`breeze_tailfilter.py`、`asr_pick.py` 複製過去，舊檔先改名留底。這台用過 `groq-pick --enable` 的話先跑 `groq-pick --status`，顯示要更新就重跑 `groq-pick --enable`：舊版 Groq 挑音沒有把上游的工具函式接出來，Ming 碰到要重審的句子會中斷。
 4. **下載與授權**：第一次執行可能自動下載兩個模型：對齊用的 MMS_FA，以及聽寫用的 faster-whisper `large-v3`（約 3GB）。`vc_swap.py` 與 `asr_pick.py` 載入 `large-v3` 時沒指定上游安裝步驟用的 `C:/AI/Voice/models/whisper`，所以預設快取沒有時會再抓一份（依上游程式，未實跑）。先告訴使用者這兩項，同意後才跑。MMS_FA 是 CC-BY-NC 4.0，營利作品不能用（見 [licenses-and-limits.md](licenses-and-limits.md)）。參考音要是自己有權利的聲音。
@@ -1643,7 +1648,7 @@ C:\AI\Voice\venv\Scripts\python.exe C:\AI\tools\vc_swap.py job.json
 
 | 用途 | 走哪條路 | 備註 |
 | :-- | :-- | :-- |
-| 角色台詞：有工具時（預設） | 有 Colab，或裝好上游 runtime 的 NVIDIA 電腦：整支片照上游的軟體預設。`h3_ref` 讓 H3 拿角色參考音自念；抽 2–3 次仍念錯的句子，修法依序（2026-11-15 定案，照原專案教學）：只錯一兩個字先用 `vc_swap.py` 換字（見〈選用：只換念錯的字〉）；不行就請人錄那一句，當單句 `fixed` 固定音軌（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）；沒人能錄才用 Ming-3.0-TTS（原專案 10-29 起的固定音軌預設），用不了 Ming 時退到 BreezyVoice（上游 `voices`）。真人錄這一步只在角色參考音本來就是那個人的錄音、他本人同意也錄得到時用；參考音是 Breeze TTS 2 設計的聲音時，換成真人會讓角色變聲（上游：角色參考音定了就不要換），跳過這一步，除非使用者接受。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）；先確認實際 runtime 支援 | H3 跑完上游會分離人聲、聽寫比對原文。這條路的聲音不經本 skill 的 `check`／讀本，成片仍要人實際聽過。上游的 `make_film.py` 沒有 Ming 這一步：本機要用 Ming 得先經使用者同意、照上游 `AGENT_SETUP.md` 2f 選裝，再對念錯的那一句：在 `line` 加 `"voice_mode": "fixed"`，手動跑 `make_ming.cmd jobs.json`，把結果整筆寫進 `voice_picks.json` 的 `"<台詞序號>"`（`file` 指向新音檔，拿掉舊的 `source: "h3"` 與 `at`，上游 `edl` 靠它們決定開口時間），不要跑 `voices`；刪掉 `out/h3/<鏡>/clip.mp4`，再跑 `ONLY=<鏡> h3` 讓 H3 照音軌對嘴。注意：上游 `voices` 會把所有 `fixed` 句子都用 BreezyVoice 重念並寫進 `voice_picks.json`，已經用 Ming 修好或請人錄好的句子也會被蓋掉，而那一鏡的 `clip.mp4` 還在、`h3` 不會重拍，聲音和嘴型就對不上；所以同一支片已有 Ming 或真人錄音的句子、又要讓別的句子走 BreezyVoice 時，先備份那幾筆 `voice_picks.json`，跑完 `voices` 再寫回。Colab 上一般短片沒有呼叫 `vc_swap.py` 與 Ming 的入口，所以 Colab 上念錯的句子先照上面的條件請人錄，沒人能錄才走 BreezyVoice（同一支片已有真人錄音的句子時，照上面的注意先備份那幾筆）：加 `fixed` 後跑 `voices`（它只念 `fixed` 的句子，參考音已存在會跳過），再重拍那一鏡（Colab 上重拍要先清掉雲端那份，見 colab-cloud）。上游不給 stage 會整條跑完，之後一律明列 stage |
+| 角色台詞：有工具時（預設） | 有 Colab、裝好上游 runtime 的 NVIDIA 電腦，或 64GB Apple Silicon Mac（Mac 上的指令見上方〈Apple Silicon Mac 本機做片〉第 4 步）：整支片照上游的軟體預設。`h3_ref` 讓 H3 拿角色參考音自念；抽 2–3 次仍念錯的句子，修法依序（2026-11-15 定案，照原專案教學）：只錯一兩個字先用 `vc_swap.py` 換字（見〈選用：只換念錯的字〉）；不行就請人錄那一句，當單句 `fixed` 固定音軌（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）；沒人能錄才用 Ming-3.0-TTS（原專案 10-29 起的固定音軌預設），用不了 Ming 時退到 BreezyVoice（上游 `voices`）。真人錄這一步只在角色參考音本來就是那個人的錄音、他本人同意也錄得到時用；參考音是 Breeze TTS 2 設計的聲音時，換成真人會讓角色變聲（上游：角色參考音定了就不要換），跳過這一步，除非使用者接受。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）；先確認實際 runtime 支援 | H3 跑完上游會分離人聲、聽寫比對原文。這條路的聲音不經本 skill 的 `check`／讀本，成片仍要人實際聽過。上游的 `make_film.py` 沒有 Ming 這一步：本機要用 Ming 得先經使用者同意、照上游 `AGENT_SETUP.md` 2f 選裝，再對念錯的那一句：在 `line` 加 `"voice_mode": "fixed"`，手動跑 `make_ming.cmd jobs.json`，把結果整筆寫進 `voice_picks.json` 的 `"<台詞序號>"`（`file` 指向新音檔，拿掉舊的 `source: "h3"` 與 `at`，上游 `edl` 靠它們決定開口時間），不要跑 `voices`；刪掉 `out/h3/<鏡>/clip.mp4`，再跑 `ONLY=<鏡> h3` 讓 H3 照音軌對嘴。注意：上游 `voices` 會把所有 `fixed` 句子都用 BreezyVoice 重念並寫進 `voice_picks.json`，已經用 Ming 修好或請人錄好的句子也會被蓋掉，而那一鏡的 `clip.mp4` 還在、`h3` 不會重拍，聲音和嘴型就對不上；所以同一支片已有 Ming 或真人錄音的句子、又要讓別的句子走 BreezyVoice 時，先備份那幾筆 `voice_picks.json`，跑完 `voices` 再寫回。Colab 上一般短片沒有呼叫 `vc_swap.py` 與 Ming 的入口，所以 Colab 上念錯的句子先照上面的條件請人錄，沒人能錄才走 BreezyVoice（同一支片已有真人錄音的句子時，照上面的注意先備份那幾筆）：加 `fixed` 後跑 `voices`（它只念 `fixed` 的句子，參考音已存在會跳過），再重拍那一鏡（Colab 上重拍要先清掉雲端那份，見 colab-cloud）。上游不給 stage 會整條跑完，之後一律明列 stage |
 | 角色台詞：工具無法使用時 | 才改走 `voice-reply` 與真人克隆路線。完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`）；整支片改 `fixed` 時不需要參考音。完全沒有 Colab 或 NVIDIA：走下方〈不用 Colab〉，台詞用 `voice-reply`，要克隆的聲音直接 `voice-reply --breeze-profile`，每一鏡用雲端 H3 的參考模式照配音對嘴。有工具跑 H3、但念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走：整支片的 `voice_mode` 設成 `fixed`，刪掉所有已用 `h3_ref` 拍好的有台詞鏡頭（`out/h3/<鏡>/clip.mp4`；Colab 上要清掉雲端那份），用 `film_voice_reply.py`，由真人擔任的角色走克隆路線（見下方第 4 點） | 聲音引擎與台詞模式分開確認；這條路不跑 `voices`（有 `fixed` 句子時它會用 BreezyVoice）。角色性別與年齡不猜測 |
 | 由真人擔任的角色（工具無法使用時） | 只用本人同意、已經建好的克隆 profile：`film_voice_reply.py make` 加 `--profile 角色=<name>`，那個角色的台詞經 `voice-reply --breeze-profile <name>` 念（引擎選法見下方第 4 點；停下後經使用者同意改本機 VoxCPM2），見下方〈工具無法使用時：voice-reply 固定音軌〉第 4 點 | 使用者指名要那個人的聲音才用，台詞先給本人看過。不用先跑 `voices`。不把真人錄音當 BreezyVoice 的零樣本參考音，也不換成別人的聲音 |
 | 旁白、片頭片尾口播 | `voice-reply --use narration` 旁白路線，先問男聲或女聲 | 機密文字用 `--engine say` |
@@ -1711,7 +1716,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <片資
 
 ### 生圖
 
-- 角色定妝照、場景母版、首幀照上游用本機 Qwen 模型生成；這些圖要跟 H3 用的參考圖一致，不換成其他生圖路線。
+- 角色定妝照、場景母版、首幀照上方〈首幀生圖：Codex → Gemini → Qwen〉用 `codex_frames.py` 畫（提示詞與 seed 照上游）；這些圖要跟 H3 用的參考圖一致，不換成 `image-generator` 等其他生圖路線。
 - 封面、縮圖等不進 H3 的圖，可走全域 `image-generator`。
 - 上游的 `img25.py`（雲端 OpenAI Image 2.5）只在使用者明確要求時使用；金鑰放 `~/.codex/secrets/openai_api_key`，執行當下載入成環境變數，不印出、不寫進專案。
 
@@ -1720,9 +1725,27 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <片資
 - 16:9 是這套流程的固定規格。要 9:16 版本時，上游的做法是重新生成，不裁切；而且只在使用者明確要求時規劃。
 - 片尾的工具名單要列出用到的模型，並標示 AI 生成（MiniMax H3、MiniMax Music 3 的使用規範要求）。
 
+### 外部審核（codex-review）
+
+上游子技能 `agent/skills/codex-review/`：交付或公開推送前，請 Codex CLI 當外部唯讀審核者看計畫、腳本、成片與程式。細節照子技能，本 skill 另外固定：
+
+- 送審就是把內容送到 OpenAI（外部服務），每次先取得使用者同意；含個資先走 `deid`。
+- 上游寫死 `gpt-6.2-astra`；全域規則的 Codex 預設是 `gpt-6.1-sol`，換模型要使用者明確同意。
+- 三 Agent：Claude、AntiGravity 是主 Agent 時用 `codex exec`；Codex 是主 Agent 時改由 `claude -p` 或 `agy -p` 審。
+- 上游 `tools/codex_review.py` 只用標準函式庫，Mac 用 `python3` 從 `$MEDIA_KIT_HOME/h3/upstream/tools/` 執行。
+
+### 上架包
+
+上游子技能 `agent/skills/upload-pack/`：三張封面、十個標題（第一個標 ★、呼應封面）、說明 300 字內且主關鍵字在前 100 字、SEO 標籤 15–20 個（逗號版 500 字元內）、社群貼文（不放連結與 emoji）、上傳設定（私人、不是為兒童製作、經變造或合成的內容選「是」、廣告自評送出前先問）、AI 生成揭露文字、字幕同音字換回正確字。細節照子技能，本 skill 另外固定：
+
+- 檢查用子技能的 `scripts/check_pack.py`（要 Python 與 Pillow）：Mac 用 `film_mac.py tool <片資料夾> "$MEDIA_KIT_HOME/h3/upstream/agent/skills/upload-pack/scripts/check_pack.py" …`，借它有 Pillow 的 Voice 環境。
+- 範例 `make_youtube.py` 寫死 `C:/Windows/Fonts/msjhbd.ttc`，Mac 改用 `film_mac.py check` 印出的 `FONT_JHBD`。
+- 上游 `cover.md` 的頻道品牌是原頻道的，換成使用者自己的。
+- 上傳一律由使用者自己做；自動填表、儲存、發布或廣告自評，每次都先問。平台的 AI 揭露另照 [licenses-and-limits.md](licenses-and-limits.md)〈公開前逐項查核〉。
+
 ## 沒有 NVIDIA 的電腦
 
-Mac、一般筆電不跑本機 runtime，有兩條路。
+沒有 NVIDIA 的電腦不跑本機 runtime，有兩條路（64GB Apple Silicon Mac 另有上方〈Apple Silicon Mac 本機做片〉）。
 
 ### A. Colab 全雲端（有 Google AI 方案或 Colab 單元時優先）
 
@@ -1735,14 +1758,14 @@ Mac、一般筆電不跑本機 runtime，有兩條路。
 | 環節 | 改用 | 注意 |
 | :-- | :-- | :-- |
 | 劇本、鏡表 | 上游 `shanshiba-drama` 子技能 | 和原流程相同 |
-| 角色定妝照、首幀 | Agent 內建生圖（`image-generator`） | 原流程的 Qwen 首幀要 NVIDIA；換生圖路線後同一角色的長相要人工把關 |
+| 角色定妝照、首幀 | 有 `film.json` 時用 `codex_frames.py`（Codex CLI → Gemini，Apple Silicon Mac 再加本機 Qwen）；沒有時用 Agent 內建生圖（`image-generator`） | 上游 Qwen 補缺要 NVIDIA 或 Colab；換生圖路線後同一角色的長相要人工把關 |
 | 台詞配音 | `voice-reply`（每個角色先問男聲或女聲）；要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`） | 參考聲音規則同上方〈語音〉 |
 | 每一鏡影片 | `minimax_h3.py run --shot <鏡頭 JSON>` | 按秒計費；整支片先 `estimate --count` 給使用者看總價，重抽要算進去（見 `media-asset-kit` 的 `references/minimax-h3.md`〈費用〉）。有台詞的鏡頭用參考模式照 `voice-reply` 配音對嘴；首幀模式會讓 H3 自己念台詞，聲音不受男聲／女聲路線控制，只在使用者被告知後同意時才用 |
 | 2K | `minimax_h3.py regen`（768P→2K） | 取代原流程的 NVIDIA 放大 |
 | 音效、拆配樂人聲 | `media_kit.py sfx`、`media_kit.py stems` | 音效庫與原流程同一份 |
 | 配樂、剪接、字幕 | `code-animation-video` 的原創配樂、`video-processing-automation` | Music 3 雲端 API 已不開放新用戶 |
 
-B 路線不能用 `make_film.py` 整支自動跑；一鏡一鏡做好後交給剪接流程。**也不要在這種電腦上直接執行上游 `make_film.py`**：它偵測到顯卡跑不動時會自己把 H3 送到 Colab，繞過花費關卡。`TOOL_EVALUATION.md` 的 `gen-local-ai-film` 標 `unavailable`，選 `gen-minimax-h3-cloud`，`gen-colab-ai-film` 寫明不用的理由。
+B 路線不能用 `make_film.py` 整支自動跑；一鏡一鏡做好後交給剪接流程。**也不要在這種電腦上直接執行上游 `make_film.py`**：它偵測到顯卡跑不動時會自己把 H3 送到 Colab，繞過花費關卡。64GB Apple Silicon Mac 經 `media-asset-kit` 的 `film_mac.py` 跑不在此限（H3 換成本機元件）。`TOOL_EVALUATION.md` 的 `gen-local-ai-film` 標 `unavailable`，選 `gen-minimax-h3-cloud`，`gen-colab-ai-film` 寫明不用的理由。
 
 ## 交付前檢查
 

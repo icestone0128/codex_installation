@@ -43,7 +43,7 @@
 | 逐關審核腳本與設計、以圖庫素材或實拍為主 | 用 [[30-Video-Creation-Automation-Skill-安裝]] |
 | 下載受版權保護的歌曲、圖片、影片 | 不代為下載；照片只收自由授權，其他由使用者提供並負責 |
 | 9:16 直式 | 只有明確指定才做，不自動裁切 |
-| 安裝 Breeze TTS 2 | 本 Item 不裝。Windows＋NVIDIA 電腦要用它配旁白時，照 [[50-Local-AI-Short-Film-Skill-安裝]] 的本機安裝；它是非商用授權，成片不能營利。用法見 skill 的 `references/narration.md`〈進階〉 |
+| 安裝 Breeze TTS 2 | 本 Item 不裝，旁白也不用它：一律走 `voice-reply` 的男聲／女聲路線。要和上游一樣的預設聲音，用 `voice-reply --engine edge --voice-gender female`（見 skill 的 `references/narration.md`）。Breeze TTS 2 在 Apple Silicon Mac 由 [[53-Media-Asset-Kit-Skill-安裝]] 安裝，只給短劇做角色參考音（非商用） |
 | 沒有網路的電腦 | 第一次要從 npm 下載 HyperFrames、從 GitHub 抓官方腳本與字型、從 CDN 載入 GSAP；旁白的 Edge／ElevenLabs 也要連網 |
 
 ## 前置條件
@@ -137,7 +137,7 @@
 - **旁白走共用 voice-reply**：上游預設直接呼叫 edge-tts、進階用本機 NVIDIA 跑 Breeze TTS 2（產生的聲音限非商用）；這裡一律走男聲／女聲路線，不收那三支 TTS 腳本。Windows＋NVIDIA 電腦想用 Breeze TTS 2 時，照 Item 50 安裝，寫法見 `references/narration.md`〈進階〉。
 - **保留自主**：上游開工前一次問完再等確認；這裡沿用作者範本的「不妨礙製作就自行決定」，只有男女聲一定要問。
 - **不寫死版本**：上游的字型腳本寫死源石黑體 release 與 `@fontsource` 版本，改寫成每次取最新。
-- **AI 影片三條路**：上游用 ComfyUI（約 26 GB VRAM），參考 runner `h3_runner.py` 照收，ComfyUI 可以在本機或租來的雲端 GPU；另外加了 `--runner minimax-cloud`（呼叫 [[53-Media-Asset-Kit-Skill-安裝]]，沒有 `--yes` 只估價），也可走 [[50-Local-AI-Short-Film-Skill-安裝]] 的 Colab。都沒有時只給提示詞、用靜態圖代替，或不放影片。
+- **AI 影片四條路**：上游用 ComfyUI（約 26 GB VRAM），參考 runner `h3_runner.py` 照收，ComfyUI 可以在本機或租來的雲端 GPU；統一記憶體 64GB 的 Apple Silicon Mac 裝好 [[53-Media-Asset-Kit-Skill-安裝]] 的 `h3local` 後用 `--runner h3local` 在本機拍（672×384、3 秒一段實測約 3 分鐘，先報預估時間、加 `--yes` 才拍）；另外有 `--runner minimax-cloud`（同 Item 53，沒有 `--yes` 只估價），也可走 [[50-Local-AI-Short-Film-Skill-安裝]] 的 Colab。都沒有時只給提示詞、用靜態圖代替，或不放影片。
 - **合併兩邊的檢查**：上游的子句截圖審查與響度目標，加上原本的 `check_render.py` 量測（新增 `--loudness`）與不上傳的預覽。
 - 共用 `video-tool-evaluation` 的 `route-code-animation` 描述補上旁白解說片，Items 26、27、29、30、50、51、53 的內嵌同步更新。
 - 同日共用 `video-tool-evaluation` 新增 `asset-wikimedia-commons`（route 61 → 62）：Wikimedia 照片原本只能在 `TOOL_EVALUATION.md` 多寫一列、驗證腳本不檢查，現在是正式 route；解說片流程的工具評估表同步改寫。
@@ -479,7 +479,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
 | `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default; upstream's white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 | `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
-| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
 
@@ -529,7 +529,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `edit-auto-editor` | Auto-Editor through `smart_cut.py` for silence/pace cleanup; assess VFR/CFR and stream-order risk. |
 | `edit-ffmpeg-clip` | FFmpeg/`clip_cut.py` for deterministic trims, splices, remuxing, or highlight extraction. |
 | `compose-hyperframes` | Preferred seekable HTML composition and render route. |
-| `compose-playwright-ffmpeg` | Shared browser capture plus FFmpeg fallback when HyperFrames is not the selected renderer. |
+| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。沒有共用腳本：選用時由專案自寫錄製腳本，寫法照 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取（每個專案自寫）〉（`?render=true`、固定 viewport、優先用本機 Chrome、不自動下載瀏覽器、轉成固定幀率的 H.264／`yuv420p`）；評估寫腳本的時間、即時錄影掉幀的風險，以及 HyperFrames 能否直接 seek 同一頁。 |
 | `translate-remotion` | Remotion source lint, mechanical translation, escape hatch, and gap documentation. |
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
@@ -822,8 +822,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.4.9"
-  last-updated: "2026-11-26"
+  version: "0.5.0"
+  last-updated: "2026-11-27"
 ---
 
 # 程式動畫影片
@@ -879,16 +879,16 @@ metadata:
 - **不動全域 skills**：所有 `npx hyperframes` 指令都加 `HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1`。不跑 `hyperframes skills update`，`init` 只透過 `scripts/hf_official.py new`。官方 HyperFrames 文件要求的 skills（faceless-explainer 與它旁邊的 hyperframes、hyperframes-animation、hyperframes-creative、media-use）由 `hf_official.py fetch` 放在共用資料區，不放進任何 Agent 的 skills 目錄。理由與實測見 [references/pitfalls.md](references/pitfalls.md)〈隱私與全域設定〉。
 - **不直接跑 `hyperframes snapshot`**：設了 `GEMINI_API_KEY` 時它會把畫面送去 Gemini。看未渲染的畫面用 `preview_frames.py`，看成品用 `sheet.py` 與 `check_render.py`。
 - **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`，它帶 `--use narration`，引擎順序見 `knowledge/聲音生成路由.md`。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
-- **會上傳或花錢的先問**：H3 雲端影片（先估價，拿到同意才加 `--yes`）；在 Codex 以外的 Agent 用 `codex_images.py` 會用到 Codex 額度；私人素材上傳聽寫前要有同意，沒有就改走本機。
-- **授權**：照片只用公有領域、CC0、CC BY、CC BY-SA（`find_images.py` 會擋其他授權），畫面上標作者、授權、來源。AI 生成的畫面標「AI 生成示意圖」或「AI 生成影片」。不用品牌官方照片、宣傳片與 logo，也不虛構真實人物肖像、校徽或商標。
+- **會上傳、花錢或佔用機器很久的先問**：H3 雲端影片（先估價，拿到同意才加 `--yes`）；Mac 本機 H3（`--runner h3local`）不上傳、不花錢，但一段要等幾分鐘，先報預估時間再加 `--yes`；在 Codex 以外的 Agent 用 `codex_images.py` 會用到 Codex 額度；私人素材上傳聽寫前要有同意，沒有就改走本機。
+- **授權**：照片只用公有領域、CC0、CC BY、CC BY-SA（`find_images.py` 會擋其他授權），畫面上標作者、授權、來源。AI 生成的畫面標「AI 生成示意圖」或「AI 生成影片」；程式自己畫的主角（共用 SVG 畫的車、機器、人物）代表真實東西時，畫面標「示意圖」。不用品牌官方照片、宣傳片與 logo，也不虛構真實人物肖像、校徽或商標。
 - **平行派 sub-agent 很耗 token**：一格約十幾萬到二十幾萬。4 格以下由主 Agent 依序做；更多格時先告訴使用者估計用量，同意後才平行派。撞到方案用量上限時，等額度恢復後接續原本的 worker，不要重新派工（見 workflow §7）。
 
 ## 工作流程
 
 ### 共同的開頭
 
-0. **資料夾、硬體、工具評估**：影片資料夾 `$V` 的結構見各模式的 workflow 文件；四格專案放 `100_Todo/projects/<影片名>/`。跑 `scripts/hw_check.py` 看建議（渲染 worker 數、sub-agent 要不要分批、AI 影片要走雲端、Colab 還是 ComfyUI）。用共用 `video-tool-evaluation` 寫 `planning/TOOL_EVALUATION.md`，validator 通過才往下做。
-1. **研究與查證**：列出讀得到與讀不到的檔案。主題涉及真人、事件、數據時，至少查兩個獨立來源，寫進 `planning/SOURCES.md`。A 模式的每個數字都標成「宣稱」「實測或報導」或「估算」，自己的估算一定拿現實比對；這也是教學片最有價值的部分。
+0. **資料夾、硬體、工具評估**：影片資料夾 `$V` 的結構見各模式的 workflow 文件；四格專案放 `100_Todo/projects/<影片名>/`。跑 `scripts/hw_check.py` 看建議（渲染 worker 數、sub-agent 要不要分批、AI 影片要走 Mac 本機 `h3local`、雲端、Colab 還是 ComfyUI；Apple Silicon 64 GB 已裝 `h3local` 時走本機）。用共用 `video-tool-evaluation` 寫 `planning/TOOL_EVALUATION.md`，validator 通過才往下做。
+1. **研究與查證**：列出讀得到與讀不到的檔案。主題涉及真人、事件、數據時，至少查兩個獨立來源，寫進 `planning/SOURCES.md`。A 模式的每個數字都標成「宣稱」「實測或報導」或「估算」，自己的估算一定拿現實比對；這也是教學片最有價值的部分。研究時順手記下圖片線索：前例、「老前輩」、公有領域的歷史或實驗照片，寫進 `SOURCES.md`，之後做照片證據卡就從這裡找。
 
 ### 模式 A：旁白解說片
 
@@ -1096,7 +1096,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_GEN_PROMPTS_EXAMPLE_JSON_DE
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/media.example.json")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/media.example.json" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_MEDIA_EXAMPLE_JSON_3E11C0FFA3'
 {
-  "_comment": "Image + video layer. web = licensed photos (credits in assets/images/web/CREDITS.md); gen = generated stills (image-generator or codex_images.py); assets/videos/gen/<name>/clip.mp4 = MiniMax H3 clips (ai_video.py: cloud runner or Colab), first frame = the matching generated still. All AI media labelled AI 生成 on screen. Example from the upstream Tesla Roadster explainer (MIT).",
+  "_comment": "Image + video layer. web = licensed photos (credits in assets/images/web/CREDITS.md); gen = generated stills (image-generator or codex_images.py); assets/videos/gen/<name>/clip.mp4 = MiniMax H3 clips (ai_video.py: cloud runner, the local h3local runner on a 64 GB Apple Silicon Mac, a video_config.json runner, or Colab), first frame = the matching generated still. All AI media labelled AI 生成 on screen. Example from the upstream Tesla Roadster explainer (MIT).",
   "speirling": {
     "src": "assets/images/web/speirling.jpg",
     "crop": [
@@ -1762,7 +1762,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_THREE_SCENE_EXAMPLE_HTML_D3
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/video_config.example.json")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/video_config.example.json" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_VIDEO_CONFIG_EXAMPLE_JSON_8C8E855CC7'
 {
-  "_comment": "How THIS machine generates MiniMax H3 clips with `ai_video.py run` (the default config runner). Default: the reference runner scripts/h3_runner.py talking to ComfyUI 0.36+ with the official Comfy-Org/MiniMax-H3 model files (about 26 GB VRAM on an NVIDIA GPU). Replace <skill> with this skill's folder; add \"--comfy\", \"http://host:8188\" when ComfyUI runs on another machine (a rented cloud GPU counts as uploading the stills and prompts). Check first with: python3 h3_runner.py --check. Placeholders filled in by ai_video.py run: {spec} = shot spec JSON, {out} = clip folder, {prompt} = <out>/prompt.txt, {first_frame} = absolute path of the first-frame still (empty if none). Any other runner works if it writes <out>/clip.mp4. No GPU: use `ai_video.py run --runner minimax-cloud` instead (no video_config.json needed).",
+  "_comment": "How THIS machine generates MiniMax H3 clips with `ai_video.py run` (the default config runner). Default: the reference runner scripts/h3_runner.py talking to ComfyUI 0.36+ with the official Comfy-Org/MiniMax-H3 model files (about 26 GB VRAM on an NVIDIA GPU). Replace <skill> with this skill's folder; add \"--comfy\", \"http://host:8188\" when ComfyUI runs on another machine (a rented cloud GPU counts as uploading the stills and prompts). Check first with: python3 h3_runner.py --check. Placeholders filled in by ai_video.py run: {spec} = shot spec JSON, {out} = clip folder, {prompt} = <out>/prompt.txt, {first_frame} = absolute path of the first-frame still (empty if none). Any other runner works if it writes <out>/clip.mp4. An Apple Silicon Mac with 64 GB and media-asset-kit's h3local installed: use `ai_video.py run --runner h3local` instead. No GPU: use `ai_video.py run --runner minimax-cloud`. Neither needs video_config.json.",
   "runner": [
     "python3",
     "<skill>/scripts/h3_runner.py",
@@ -2255,7 +2255,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/explai
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-workflow.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_WORKFLOW_MD_1CD750E596'
 # 模式 A：旁白解說片的完整流程
 
-> 出處：流程骨架改編自 `mathruffian-dot/claude-motion-explainer`、`-images`、`-video` 三個 repo 的主 skill（MIT）。它們建立在 HeyGen 官方 HyperFrames skills 的 `faceless-explainer` 工作流上（Apache-2.0）。這裡的指令順序都在本機實跑過（2026-10-18，HyperFrames 0.8.169，官方 skills `deeb8d4`），和上游不同的地方都標了理由。授權見 [third-party-licenses.md](third-party-licenses.md)。
+> 出處：流程骨架改編自上游三個 repo 的主 skill：基本版 `mathruffian-dot/claude-motion-explainer`，以及它的圖片版（`-images`）與影片版（`-video`），皆為 MIT。它們建立在 HeyGen 官方 HyperFrames skills 的 `faceless-explainer` 工作流上（Apache-2.0）。這裡的指令順序都在本機實跑過（2026-10-18，HyperFrames 0.8.169，官方 skills `deeb8d4`），和上游不同的地方都標了理由。授權見 [third-party-licenses.md](third-party-licenses.md)。
 
 ## 目錄
 
@@ -2335,7 +2335,7 @@ python3 "$SKILL/hf_official.py" fetch      # 第一次或想更新官方腳本�
 | motion-three-webgl | 有 3D 格時 selected，否則 not-needed | 寫出哪幾格是 3D、為什麼 2D 講不清楚；`three.min.js` 放專案 `assets/lib/`，接法照 [threejs-frames.md](threejs-frames.md) |
 | asset-image-generator | 有生成圖時 selected | 用 `image-generator` 或 `codex_images.py`，畫面標 AI 生成示意圖 |
 | asset-wikimedia-commons | 有照片證據卡時 selected | `find_images.py` 只收公有領域、CC0、CC BY、CC BY-SA；作者、授權、來源寫進 `CREDITS.md` 並上畫面；CC BY-SA 裁切或套色後仍是 CC BY-SA |
-| gen-minimax-h3-cloud、gen-colab-ai-film | 有 AI 影片時其一 selected | 先估價、取得使用者同意才生成；Colab 要使用者自己登入 |
+| gen-minimax-h3-cloud、gen-colab-ai-film | 有 AI 影片時其一 selected | 先估價（雲端估錢，Mac 本機估時間），取得使用者同意才生成；Apple Silicon 64 GB 已裝 `h3local` 的 Mac 走本機（`ai_video.py run --runner h3local`），選 `gen-minimax-h3-cloud`（這一列涵蓋 `media-asset-kit` 的雲端與本機 H3），理由寫明本機 `h3local`、尺寸與每段實際秒數；Colab 要使用者自己登入 |
 | verify-hyperframes、verify-ffprobe | selected | `hyperframes check`＋`check_render.py --loudness`，抽查畫面逐張看 |
 | exclude-hyperframes-built-in-speech、exclude-kokoro | excluded | 旁白一律走共用 voice-reply 路線，不用內建語音 |
 | exclude-vertical-short | excluded | 使用者沒有指定直式，不自動裁成 9:16 |
@@ -2431,7 +2431,7 @@ cp "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_context.
 - 有 3D 格時，派工前由主控 Agent 把 `three.min.js` 放進 `$P/assets/lib/`（取得方式見 [threejs-frames.md](threejs-frames.md) 第 1 條）；worker 不能自己下載。少了它 `lint` 不會發現（只檢查 script 標籤有沒有寫），預覽會沒有 3D 畫面、console 報 `THREE` 未定義，所以派工前先確認：`test -f "$P/assets/lib/three.min.js"`。
 - 每格的工作者依序讀：`_role.md` → `_dispatch_context.md` → 自己的工作包 → `frame.md` → 共用素材，只寫自己的 `src` 檔。規則重點（全文在 `_role.md`，衝突時以 `_dispatch_context.md` 為準）：
   - 整個檔案只有一個 `<template>…</template>`，GSAP 與 CustomEase 的 `<script>`（照派工範本那兩行，附 SRI）、所有 `<style>`、`<script>` 都在裡面。
-  - 根元素 `<div id="root" data-composition-id="<frame_id>" data-width data-height>`，**只用 `#root` 選擇器**給根樣式。
+  - 最外層用 `div#root`，屬性帶 `data-composition-id`（填 frame_id）與寬高的 `data-width`、`data-height`；根樣式**只透過 `#root` 選擇器**寫。
   - 滿版背景（底色、網格）放在一個全長的 `class="clip"` 元素上，不要畫在 `#root`。
   - 一條 paused 時間軸，註冊在 `window.__timelines["<frame_id>"]`；id 都以 `<frame_id>-` 開頭（CSS 用 `[id="…"]` 或在 JS 用 `getElementById`）。
   - 每個 Scene 是時間軸上的一段，跟著子句時間揭示；只有最後一格可以有退場。
@@ -2527,7 +2527,7 @@ python3 "$SKILL/meta_srt.py" --project "$P" --out "$V/01_Final_Output/<影片名
 - `DELIVERY.md` 用 [production-workflow.md](production-workflow.md)〈步驟 7〉的範本，A 模式另外寫：旁白每句的實際引擎與 fallback 原因（`engines.json`）、有沒有經過人耳試聽、資料來源與每個數字是宣稱或估算、照片授權與 AI 生成標示、源石黑體的 release 與 SHA-256、官方腳本 commit、HyperFrames 版本（high 的 render log）、響度量測值、和需求不同的地方（例如片長）、沒做的部分（例如沒有配樂）。
 - 製作跨日或中途停很久時，記下每個階段實際用的本 skill 版本（`SKILL.md` 的 `metadata.version`）與官方腳本 commit：中途改版時，前後段的規則可能不同。
 - `ASSETS.md`：每個素材的檔名、來源（使用者提供／原創程式／生成／Wikimedia）、授權或使用依據、用在哪幾格。
-- 另附一份可以直接貼到影片說明欄的**素材來源清單**：`assets/images/web/CREDITS.md` 每張照片的作者、授權與授權網址（`find_images.py` 已寫好「已裁切、調色」）；每張生成圖與每段 AI 影片用了什麼工具、提示詞存在哪個檔案（`assets/images/gen/codex_prompt.txt`、`assets/videos/gen/<名稱>/prompt.txt`）。
+- 另附一份可以直接貼到影片說明欄的**素材來源清單**：`assets/images/web/CREDITS.md` 每張照片的作者、授權與授權網址（`find_images.py` 已寫好「已裁切、調色」）；生成圖和 AI 影片也各列一行：用的工具，以及提示詞放在哪裡（影片在 `assets/videos/gen/<名稱>/prompt.txt`，圖片在 `assets/images/gen/codex_prompt.txt`）。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_WORKFLOW_MD_1CD750E596
 
 # code-animation-video/references/hardware.md
@@ -2537,7 +2537,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 
 動工前跑 `python3 "$SKILL/hw_check.py" --project <影片資料夾>`：它偵測 CPU、記憶體、NVIDIA GPU 和硬碟空間，印出建議。**那些建議是依經驗法則推估的，不是跑分**；下面說明依據與實測資料。
 
-> 出處：改編自 `mathruffian-dot/claude-motion-explainer` 的 `hardware.md`（MIT）。本 skill 改了旁白與 AI 影片的建議，並加上 Apple Silicon 8 GB 的實測。
+> 出處：改編自 `mathruffian-dot/claude-motion-explainer` 的 `hardware.md`（MIT）。本 skill 改了旁白與 AI 影片的建議，並加上 Apple Silicon 8 GB 的渲染實測與 64 GB 本機 H3 的實測。
 
 ## 實測資料
 
@@ -2555,7 +2555,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 **MiniMax H3 本機生成（AI 影片，選配）**
 - 上游實測生成時用了約 26 GB VRAM（RTX 5090 32 GB，快速模式 8.5 秒片段約 91 秒）。
 - 有這種顯卡（或租得到雲端 GPU）：ComfyUI＋官方模型檔，用參考 runner `h3_runner.py`，快速模式（`"draft": true`）上游實測約快 4 倍。
-- 沒有這種 NVIDIA 顯卡（包括所有 Mac）：用 `media-asset-kit` 的雲端 API（按秒計費、先估價），或 `local-ai-short-film` 的 Colab 版。見 [media-layers.md](media-layers.md)。
+- **Apple Silicon、64 GB 統一記憶體、已裝 `media-asset-kit` 的 `h3local`**：本機路線，`ai_video.py run --runner h3local`（GGUF 模型、DMAD 4 步，不上傳、不花錢）。實測（M5 Pro 64 GB）：672×384、3 秒約 3–4 分鐘（`--runner h3local` 驗收一次 178 秒，含啟動 ComfyUI）；1344×768、3 秒約 751 秒，全尺寸約慢 3.5 倍，所以卡片用 672×384、滿版背景小尺寸生成再放大。安裝門檻是 64 GB（模型同時載入約 39 GB）；還沒裝時 `media_kit.py install h3local` 先列下載量（約 50 GB），使用者同意才加 `--yes`。`hw_check.py` 偵測到已安裝時會建議走這條。參數見 [media-layers.md](media-layers.md)〈Mac 本機參數〉。
+- 其他電腦（沒有這種 NVIDIA 顯卡的 PC、64 GB 以下或還沒裝 `h3local` 的 Mac）：用 `media-asset-kit` 的雲端 API（按秒計費、先估價），或 `local-ai-short-film` 的 Colab 版。見 [media-layers.md](media-layers.md)。
 
 ## 中等：決定要等多久
 
@@ -2574,7 +2575,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 ## 輕量：一般電腦都沒問題
 
 - ffmpeg 小工具：`voice_meta.py`、`sheet.py`、`check_render.py`、`meta_srt.py`，每次幾秒。
-- 其他 Python 腳本：`theme.py`、`unify_frames.py`、`patch_captions.py`、`apply_shots.py`、`place_media.py`、`treat_images.py`，都在幾秒內。
+- 其餘 Python 腳本都只要幾秒：`apply_shots.py`、`patch_captions.py`、`place_media.py`、`theme.py`、`treat_images.py`、`unify_frames.py`。
 - `fetch_fonts.py`：源石黑體 zip 約 48 MB，每個 release 只下載一次，之後從共用資料區複製。
 
 ## 不吃本機硬體，但有其他成本
@@ -2588,9 +2589,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 - 上游實測（依上游紀錄，本機未實跑）：55 秒、整支 3D 的等高線片，1920×1080、30 fps、high 品質，24 核桌機用顯示卡算約 145 秒（auto 只給 1 個 worker）；關掉瀏覽器 GPU、開 2 個 worker 改用軟體算約 163 秒；兩次輸出逐格比對 SSIM 約 0.998。同一台機器 105 秒的 2D 片約 85–90 秒，換算 3D 每秒片長約是 2D 的 2.5 倍。
 - 筆電沒有實測；軟體 3D 吃 CPU，可能慢上好幾倍。想先估時間：只用 `--quality draft` 渲染最重的那一段，量完再按片長換算。
 
-## 刻意沒用到的 HyperFrames 選配
+## 刻意不用的 HyperFrames 選配
 
-`hyperframes doctor` 會列出 Whisper、Kokoro、MusicGen：旁白對時間用原稿加停頓偵測（不用 Whisper），旁白走 `voice-reply`（不用 Kokoro 或 HeyGen TTS），沒有音訊的 B 模式短片配樂 MiniMax Music 3 優先、不能用時用 `synth_score.py`（不用 MusicGen）。
+`hyperframes doctor` 列出的選配元件（Kokoro、MusicGen、Whisper）這裡都不用：旁白對時間用原稿加停頓偵測（不用 Whisper），旁白走 `voice-reply`（不用 Kokoro 或 HeyGen TTS），沒有音訊的 B 模式短片配樂 MiniMax Music 3 優先、不能用時用 `synth_score.py`（不用 MusicGen）。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_HARDWARE_MD_A049D36BD1
 
 # code-animation-video/references/media-layers.md
@@ -2600,7 +2601,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/media-layers.md" <<'
 
 動畫是主體，媒體層是輔助。圖片每支片 **3–5 張**，AI 影片 **2–4 段**就夠了；放太多會變成投影片，線稿講的原理反而被搶走。需要精確數字或受力方向的畫面，永遠交給線稿。
 
-> 出處：改編自 `mathruffian-dot/claude-motion-explainer-images` 的 `images.md` 與 `-video` 的 `ai-video.md`（MIT）。本 skill 把生成圖接到 `image-generator`，把 AI 影片的生成器接到 `media-asset-kit` 的雲端 API、`local-ai-short-film` 的 Colab 版（Mac 跑不動本機 H3），或上游 `-video` 的 ComfyUI 參考 runner `h3_runner.py`。授權見 [third-party-licenses.md](third-party-licenses.md)。
+> 出處：`images.md` 取自上游圖片版（上游 `mathruffian-dot/claude-motion-explainer-images` 這個 repo）；`ai-video.md` 取自影片版（`-video`），兩者都是 MIT，這裡改寫後整合。本 skill 把生成圖接到 `image-generator`，把 AI 影片的生成器接到 `media-asset-kit` 的雲端 API 與 Apple Silicon 本機 H3（`h3_local.py`，64 GB 統一記憶體）、`local-ai-short-film` 的 Colab 版，或上游 `-video` 的 ComfyUI 參考 runner `h3_runner.py`。授權見 [third-party-licenses.md](third-party-licenses.md)。
 
 ## 三種素材，各有分工
 
@@ -2619,8 +2620,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/media-layers.md" <<'
 ## 授權規則（硬性）
 
 - 照片只用**公有領域、CC0、CC BY、CC BY-SA**。`find_images.py` 只查 Wikimedia Commons，會自動擋掉 NC、ND 與其他授權，下載時把作者、授權、網址寫進 `assets/images/web/CREDITS.md`。
-- CC BY-SA：裁切或套色後仍是 CC BY-SA，`CREDITS.md` 和畫面上的來源都要寫清楚。
-- 不用品牌官方的新聞照、宣傳圖、宣傳片、logo，也不用沒有授權資訊的網路圖片（搜尋引擎找到的圖預設都不能用）。新聞畫面、YouTube 片段、圖庫影片幾乎都有版權，拍不到、找不到的畫面就用 AI 生成。
+- 用了 CC BY-SA 的照片，就算裁過、套過色，授權仍然是 CC BY-SA：畫面上的出處和 `CREDITS.md` 兩邊都要標明。
+- 品牌官方發的新聞照、宣傳圖、宣傳片與 logo 都不用，也不用沒有授權資訊的網路圖片（搜尋引擎找到的圖預設都不能用）。新聞畫面、YouTube 片段、圖庫影片幾乎都有版權，拍不到、找不到的畫面就用 AI 生成。
 - 照片裡有路人、其他品牌的 logo 或浮水印：裁掉，或換一張。NASA 照片多半是公有領域，但還是要讓腳本確認那一張的授權。
 - 生成的畫面不模仿真實產品的外型；主角是某品牌的產品時，生成「同類型但沒有品牌」的示意。
 - MiniMax H3 的模型與輸出受 MiniMax H3 Community License 約束（含使用限制與排除地區），使用前讀過；雲端 API 按秒計費。
@@ -2637,7 +2638,8 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 
 ## 生成的示意圖
 
-- 預設走 `image-generator`：Codex 用原生 image 工具，Claude 用它可用的圖像工具，AntiGravity 用它的原生圖像工具；把 PNG 存到 `assets/images/gen/<名稱>.png`。
+- 預設走 `image-generator`：Codex 用原生 image 工具，Claude 用它可用的圖像工具，AntiGravity 用它的原生圖像工具；把 PNG 存到 `assets/images/gen/<名稱>.png`。這條路線不會替你加限制，每個 prompt 都要自己寫上「不要 logo、不要文字」和 `theme.json` 的背景色、強調色（下面的 `codex_images.py` 才會自動加）。
+- 圖片最後落到本機 Qwen（`media-asset-kit` 的 `qwenimage`）生成時，那張圖只能非商用：`ASSETS.md` 與 `DELIVERY.md` 在那張圖旁標「非商用」，片子要商用就換別的引擎重做。
 - 要用 CLI 一次產好幾張時，寫 `gen_prompts.json`（範本 `assets/explainer/gen_prompts.example.json`），跑 `python3 "$SKILL/codex_images.py" --project "$P"`：它用本機已登入的 Codex CLI（`codex exec`，內建 image_gen，不需要 API key），每個 prompt 自動加上「不要品牌、logo、文字」與 `theme.json` 的背景色、強調色。先 `--dry-run` 看任務內容。在 Codex 以外的 Agent 這樣做會用到 Codex 額度，先告訴使用者。已經存在的圖會跳過。
 - **畫風**：`gen_prompts.json` 的 `"_style"` 決定全片畫風（水墨、木刻、浮世繪……）；沒寫就是預設的寫實照片風，只有真的要照片感時才省略。個別一張要不同畫風，在那張寫 `"style"`。
 - **同一個人物要長得一樣**：先產一張定裝圖（全身正面、側面、背面），之後每張改用物件寫法、在 `refs` 列出定裝圖的專案路徑（範例見 `gen_prompts.example.json` 的 `keeper-lamp`）。有參考圖的那幾張，會等其他圖產完再一張一張生成，所以參考圖可以是同一次產出的定裝圖；人物後來要變樣（換衣服、變老），另做一張定裝圖。參考圖必須在專案資料夾內，會連同 prompt 一起送到 Codex，私人照片要先取得同意。
@@ -2647,12 +2649,13 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 ## AI 影片（MiniMax H3）
 
 1. **第一格用生成的靜態圖**：先照上一節生成符合主題配色的圖，H3 再從這張圖開始動，影片的風格、配色才和片子一致；同一張圖可以生成好幾段不同動作。
-2. **寫 spec**：`assets/videos/gen/specs/<名稱>.json`（範例 `assets/explainer/video-specs/`）。每段 4–15 秒，`first_frame` 是相對 spec 檔的路徑；主體寫「沒有品牌、沒有文字」；動作寫成一句清楚的事件，加上鏡頭運動與聲音描述。
+2. **寫 spec**：`assets/videos/gen/specs/<名稱>.json`（範例 `assets/explainer/video-specs/`）。每段 4–15 秒（Mac 本機 4–12 秒），`first_frame` 是相對 spec 檔的路徑；主體寫「沒有品牌、沒有文字」；動作寫成一句清楚的事件，加上鏡頭運動與聲音描述。
 3. **產生提示詞**（不花錢）：`python3 "$SKILL/ai_video.py" prompt --project "$P"`，在 `assets/videos/gen/<名稱>/prompt.txt` 寫出 H3 官方的六段格式。首幀圖還沒做也可以先跑（只警告），雲端估價也不需要首幀，所以可以先估價、等使用者同意再花生圖額度；真的生成（`--yes` 或自己的 runner）才一定要有首幀。
-4. **生成**，三條路擇一：
+4. **生成**，依機器擇一：
+   - **Apple Silicon Mac 本機**（64 GB 統一記憶體，`media_kit.py status` 顯示 `h3local` 已安裝）：`python3 "$SKILL/ai_video.py" run --project "$P" --runner h3local` 先印每段的預估時間，把要等多久告訴使用者，同意後加 `--yes` 重跑。它逐段呼叫 `media-asset-kit` 的 `h3_local.py`（`duration`→`--secs`、`size`→`--size`、`seed`→`--seed`、首幀→`--first-frame`、`prompt.txt`→`--prompt-file`；spec 寫 `"full14": true` 才跑 14 步），ComfyUI 只啟動一次、段與段之間不關、全部做完自動關；原本就開著的伺服器沿用，不會關掉它。不上傳、不花錢，代價是時間；每段都一定要有首幀，一次只跑一個 GPU 工作。`h3_local.py` 用 ComfyUI 的 SaveVideo 存檔，位元率比上游 `h3_shot.py` 低，當解說片的卡片或半透明背景夠用。參數照下面〈Mac 本機參數〉。
    - **雲端（沒有 GPU 也能用）**：`python3 "$SKILL/ai_video.py" run --project "$P" --runner minimax-cloud` 只估價（實測 5 秒 768P 約 US$0.40），把價格給使用者，同意後加 `--yes` 重跑；單段上限 `--max-usd`（預設 2）。它呼叫 `media-asset-kit` 的 `minimax_h3.py`（首幀模式；畫面有人開口時台詞由 H3 自己念，先告知並詢問，解說片的片段預設不讓人物說話），金鑰由使用者本人存，`key-check` 不扣款。第一次 `--yes` 之前 `TOOL_EVALUATION.md` 要已經通過。
    - **Colab**：照 `local-ai-short-film` 的 Colab 模式，把 `prompt.txt` 與首幀送去生成，結果存成 `assets/videos/gen/<名稱>/clip.mp4`。
-   - **ComfyUI（本機或另一台電腦）**：有約 26 GB 以上 VRAM 的 NVIDIA 電腦，或租來的雲端 GPU。裝 ComfyUI 0.36 以上（內建 H3 節點），把官方模型檔（Hugging Face `Comfy-Org/MiniMax-H3`：`minimax_h3_ref2va_pruned_int8_convrot`、`qwen3vl_32b_minimax_h3_nvfp4_awq`、兩個 VAE，選配 Lightning LoRA）放進它的 `models/`。把 `assets/explainer/video_config.example.json` 複製成專案的 `video_config.json`（`<skill>` 換成本 skill 的實際路徑），先跑 `python3 "$SKILL/h3_runner.py" --check [--comfy http://主機:8188]`，伺服器、節點、模型檔都在才 `ai_video.py run`。spec 加 `"draft": true` 改用官方 4 步 Lightning LoRA，上游 RTX 5090 實測快約 4 倍（5 秒 1344×768：76 秒對 20 步的 297 秒），先確認動作和時間點，定稿拿掉再跑一次。ComfyUI 在別台電腦時，首幀與提示詞會送過去，等於上傳。
+   - **ComfyUI（本機或另一台電腦）**：有約 26 GB 以上 VRAM 的 NVIDIA 電腦，或租來的雲端 GPU。裝 ComfyUI 0.36 以上（內建 H3 節點），模型檔從 Hugging Face 的 `Comfy-Org/MiniMax-H3` 取得，放進 ComfyUI 的 `models/`：兩個 VAE、文字編碼器 `qwen3vl_32b_minimax_h3_nvfp4_awq`、主模型 `minimax_h3_ref2va_pruned_int8_convrot`，Lightning LoRA 可以不裝。專案裡的 `video_config.json` 從 `assets/explainer/video_config.example.json` 複製一份（`<skill>` 換成本 skill 的實際路徑），先跑 `python3 "$SKILL/h3_runner.py" --check [--comfy http://主機:8188]`，伺服器、節點、模型檔都在才 `ai_video.py run`。spec 加 `"draft": true` 改用官方 4 步 Lightning LoRA，上游 RTX 5090 實測快約 4 倍（5 秒 1344×768：76 秒對 20 步的 297 秒），先確認動作和時間點，定稿拿掉再跑一次。ComfyUI 在別台電腦時，首幀與提示詞會送過去，等於上傳。
    - **手動**：請使用者在 ComfyUI 用官方「MiniMax H3 Reference to Video」模板生成，把 `clip.mp4` 放回同一個位置。
    - **都沒有時**，選一個退路並寫進需求摘要：只給使用者 `prompt.txt` 和首幀，請他自己找地方生成；用同一張生成圖當 `background` 或 `card`（`media.json` 用 `image`），標「AI 生成示意圖」；或不放影片。
 
@@ -2662,7 +2665,21 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
    - 有沒有多出零件、手腳，或零件憑空出現（實例：懸浮時被噴氣擋住的輪子，落地後才長出來）
    - 有沒有冒出文字、logo、浮水印（H3 偶爾在角落留下很淡的痕跡）
    - 動作的時間點能不能對上旁白；對不上就把卡片出現時間往前或往後推
-   - 不合格就刪掉 `clip.mp4`，換一個 seed 重跑（雲端每次都會再收費，先問）。
+   - 不合格就刪掉 `clip.mp4`，換一個 seed 重跑（雲端每次都會再收費，先問；Mac 本機要再等一次，先報時間）。
+
+### Mac 本機參數
+
+實測機器：Apple M5 Pro、64 GB 統一記憶體，DMAD 4 步。
+
+| 用途 | spec 的 `size` | 做法 | 實測時間 |
+| :-- | :-- | :-- | :-- |
+| 影片卡（`card`；上游卡框 560×315） | `[672, 384]` | 直接用 | 3 秒約 3–4 分鐘（2026-11-27 經 `--runner h3local` 驗收：生成 170 秒，含啟動 ComfyUI 共 178 秒） |
+| 滿版背景（`background`） | `[672, 384]` | 小尺寸生成，再 `media_kit.py upscale <clip.mp4> --out <clip_1080.mp4> --shot medium` 放大，`media.json` 的 `video` 指向放大後的檔案 | 3 秒約 4 分鐘，加放大 |
+| 真的需要原生全尺寸 | `[1344, 768]` | 直接用 | 3 秒約 751 秒，約慢 3.5 倍 |
+
+- 寬、高都要是 32 的倍數（560×315 不行，腳本會停下來）。
+- 草稿用預設的 DMAD 4 步；定稿也維持 4 步，只有 4 步明顯做不好時才在 spec 加 `"full14": true`（依步數推估約再慢 3.5 倍，未實測）。同一個 seed 換了步數，出來是另一個畫面，不是同一個畫面變精細；定稿前要換步數，就把它當成新的一段重新檢查。
+- 每段 4–12 秒最穩；超過 12 秒腳本會警告，拆成兩段 spec。
 
 ## 擺放：`media.json`
 
@@ -2698,11 +2715,11 @@ npx --yes hyperframes@latest lint . && npx --yes hyperframes@latest check .
 - 圖說與來源也有字，`subset_fonts.py` 要在它們之後跑。
 - `check` 可能對來源字樣報 `text_occluded`（info），把背景 clip 當成遮蓋；放大截圖確認看得到就好。
 
-## HyperFrames 的影片硬規則（`place_media.py` 都處理好了，手寫時要注意）
+## 自己手寫影片元素時的規則（用 `place_media.py` 放的都已符合）
 
-1. `<video>` **一定要有 `id`**，否則 renderer 找不到它，輸出時凍結成一張圖（lint：`media_missing_id`）。
+1. 每個 `<video>` 都給一個 **`id`**：少了它，算圖時找不到這支影片，只會留下一張定格畫面（lint 會報 `media_missing_id`）。
 2. `<video>` 用 `class="clip"`、`muted`，加自己的 `data-start`／`data-duration`（格內秒數）；**不能放在另一個有計時的元素裡面**（lint：`video_nested_in_timed_element`），背景影片放在背景圖層的後面（同層）。
-3. 播放由 HyperFrames 負責，script 不能 play、pause、seek；淡入淡出、移動只動外層沒有計時的 wrapper。
+3. 什麼時候播、播到哪裡由 HyperFrames 控制，自己的 script 不呼叫 play、pause 或 seek；要淡入淡出或移動，就動包在外面、本身不計時的那層容器。
 4. 影片比那一格短時，用 `out` 在影片結束前淡出整張卡。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_MEDIA_LAYERS_MD_9D7E52256A
 
@@ -2969,8 +2986,10 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 | 機密、不能上傳的文字 | 再加 `--engine say` | 只用本機聲音，不上傳 |
 | 使用者自己的克隆聲音（本人同意） | `--breeze-profile <名稱>`（機密文字再加 `--engine say`，跳過 Breeze Blue） | 克隆 |
 | 想從 Edge 開始（不用 Breeze、ElevenLabs 額度） | `--engine edge` | 旁白，從 Edge 起跑 |
+| 要和上游預設的聲音一樣 | `--voice-gender female --engine edge`（等於 `voice-reply --engine edge --voice-gender female`，Edge `zh-TW-HsiaoChenNeural`） | 旁白，從 Edge 起跑 |
 
 - **性別一定要先問**，未知就不合成。
+- 上游的預設聲音是 edge-tts 的 HsiaoChen 女聲；全域旁白路線的第一順位不是 Edge，不加 `--engine edge` 出來的會是別的聲音。使用者要「和原版一樣的聲音」時才用上表那一列。
 - 每一句都寫成 `assets/voice/raw/NN.wav`（24 kHz 單聲道），實際引擎與 fallback 原因記在 `engines.json`，交付說明要照實寫。
 - **全片只用一個聲音**：中途 ElevenLabs 額度用完、某一句改成 Edge，旁白就會在格與格之間換人。腳本看到混用會警告，整組刪掉、用固定的 `--engine` 重產。
 - 落到本機聲音時腳本會警告（雲端引擎失敗；`say` 的音質又更差）；先查原因（見下）再決定要不要交付。
@@ -3009,7 +3028,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 4. 接著依序：`captions.mjs build` → `assemble-index.mjs` → `patch_captions.py` → `theme.py` → `transitions.mjs inject` → `place_media.py` → `subset_fonts.py` → 重新輸出（[explainer-workflow.md](explainer-workflow.md) §11）。
 5. 套用之後再聽一次，確認整句的字都在。
 
-- **不要把重錄的句子照停頓切成子句再對時間**：重錄的停頓位置不一樣，切點會落在字中間，結果漏字或重複（上游實測）。
+- **重錄的句子整句對時間，別再依停頓切成子句**：新錄音的停頓落點和舊的不同，照舊切點切會切在字的中間，聽起來會少字或多唸一次（上游實測過）。
 - ASR 只能篩掉明顯錯的；聲調對不對，ASR 聽不出來，要人耳。
 - 修過句子之後**不要再跑 `voice_meta.py`**：它會從 `raw/` 重做，把修好的句子蓋回原錄音。需要調響度時，先調好再修句。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_NARRATION_MD_DB05BD5B9C
@@ -3729,14 +3748,27 @@ Built-in cloud runner (no GPU needed; MiniMax bills per second):
 It calls the media-asset-kit skill's minimax_h3.py in first-frame mode with this clip's prompt.txt;
 without --yes that script only prices the job (exit 3) and spends nothing.
 
-Adapted from mathruffian-dot/claude-motion-explainer-video (MIT; cloud runner added, check uses
-the sibling sheet.py); see references/third-party-licenses.md.
+Built-in Apple Silicon runner (local, offline; needs media-asset-kit component h3local, 64 GB Mac):
+  python3 ai_video.py run --project <dir> --runner h3local                  # time estimate only
+  python3 ai_video.py run --project <dir> --runner h3local --yes            # generate, one clip at a time
+It calls media-asset-kit's h3_local.py once per spec (duration -> --secs, size -> --size, seed -> --seed,
+first_frame -> --first-frame, prompt.txt -> --prompt-file, "full14": true -> --full14; default DMAD 4 steps).
+Every spec needs a first frame. The cost is time (measured on an M5 Pro 64 GB: 672x384 x 3 s about 4 min,
+1344x768 about 3.5x that), so it prints an estimate and generates only with --yes. ComfyUI is started once,
+kept up between clips and stopped at the end; a server that was already running is reused and left running.
+
+Adapted from mathruffian-dot/claude-motion-explainer-video (MIT; cloud and local Mac runners added, check
+uses the sibling sheet.py); see references/third-party-licenses.md.
 """
 import argparse
+import importlib.util
 import json
+import math
 import shutil
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
@@ -3847,9 +3879,131 @@ def minimax_cloud(project, only, yes, max_usd):
             print(("[ok]   " if (out / "clip.mp4").exists() else "[fail] ") + str(out / "clip.mp4"))
 
 
+H3_LOCAL = Path(__file__).resolve().parents[2] / "media-asset-kit" / "scripts" / "h3_local.py"
+# measured on an Apple M5 Pro, 64 GB, DMAD 4 steps: 672x384 x 3 s about 4 min; 1344x768 (4x the pixels) about 3.5x
+H3_LOCAL_MIN_PER_3S = 4.0
+H3_LOCAL_BASE_PX = 672 * 384
+H3_LOCAL_FULL_FACTOR = 3.5
+
+
+def load_h3_local():
+    """media-asset-kit's h3_local.py as a module (server_up / start_server / default_home / DMAD_LORA / PORT)."""
+    if not H3_LOCAL.exists():
+        sys.exit(f"STOP: media-asset-kit not installed ({H3_LOCAL}); install it, or use --runner minimax-cloud / "
+                 "video_config.json / prompt.txt by hand")
+    spec = importlib.util.spec_from_file_location("h3_local", H3_LOCAL)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def h3_local_root(h3):
+    """The h3local install folder, or None when the component is missing (same check as h3_local.py)."""
+    root = h3.default_home() / "h3"
+    ok = (root / "venv" / "bin" / "python").exists() and (root / "ComfyUI" / "models" / "loras" / h3.DMAD_LORA).exists()
+    return root if ok else None
+
+
+def h3_local_size(spec):
+    return [int(x) for x in (spec.get("size") or [1344, 768])[:2]]
+
+
+def h3_local_minutes(secs, size, full14=False):
+    """Rough wall-clock minutes for one clip on the measured Mac (frames ~ secs; time ~ pixels^0.9)."""
+    scale = (size[0] * size[1] / H3_LOCAL_BASE_PX) ** (math.log(H3_LOCAL_FULL_FACTOR) / math.log(4))
+    return H3_LOCAL_MIN_PER_3S * float(secs) / 3 * scale * (14 / 4 if full14 else 1)
+
+
+def h3_local_cmd(sp, spec, out, keep_server=True):
+    """h3_local.py arguments for one spec: the official prompt.txt, the first frame pinned at frame 0."""
+    w, h = h3_local_size(spec)
+    cmd = [sys.executable, str(H3_LOCAL), "--first-frame", str((sp.parent / spec["first_frame"]).resolve()),
+           "--prompt-file", str(out / "prompt.txt"), "--secs", f"{float(spec['duration']):g}",
+           "--size", str(w), str(h), "--out", str(out)]
+    if spec.get("seed") is not None:
+        cmd += ["--seed", str(int(spec["seed"]))]
+    if spec.get("full14"):
+        cmd.append("--full14")
+    if keep_server:
+        cmd.append("--keep-server")
+    return cmd
+
+
+def h3_local_run(project, only, yes):
+    h3 = load_h3_local()
+    root = h3_local_root(h3)
+    if root is None:
+        sys.exit("STOP: local H3 is not installed on this Mac. media-asset-kit `media_kit.py install h3local` lists the "
+                 "download first (about 50 GB; add --yes after the user agrees); or use --runner minimax-cloud.")
+    todo, total = [], 0.0
+    for sp in specs(project, only):
+        spec = json.loads(sp.read_text(encoding="utf-8"))
+        out = clip_dir(project, sp.stem)
+        if (out / "clip.mp4").exists():
+            print(f"[skip] {sp.stem} (delete clip.mp4 to regenerate)")
+            continue
+        if not spec.get("first_frame"):
+            sys.exit(f"STOP: {sp.stem} has no first_frame. Local H3 always starts from a still: make one in the film's "
+                     "colours (image-generator) and set first_frame in the spec.")
+        ff = (sp.parent / spec["first_frame"]).resolve()
+        if not ff.exists():
+            if yes:
+                sys.exit(f"STOP: {sp.stem}: first frame not found: {ff} — make the still before generating")
+            print(f"! {sp.stem}: first frame not made yet: {ff} (needed before --yes)")
+        secs, size = float(spec["duration"]), h3_local_size(spec)
+        if secs > 12:
+            print(f"! {sp.stem}: {secs:g} s — local H3 works best at 4-12 s; longer clips drift and take much longer "
+                  "(split it into two specs)")
+        if size[0] % 32 or size[1] % 32:
+            sys.exit(f"STOP: {sp.stem}: size {size[0]}x{size[1]} must be multiples of 32 (e.g. 672 384 or 1344 768)")
+        mins = h3_local_minutes(secs, size, spec.get("full14"))
+        total += mins
+        print(f"[estimate] {sp.stem}: {secs:g} s {size[0]}x{size[1]} "
+              f"{'14 steps' if spec.get('full14') else 'DMAD 4 steps'}, about {mins:.0f} min")
+        todo.append((sp, spec, out))
+    if not todo:
+        return 0
+    print(f"total about {total:.0f} min on this Mac, one clip at a time (measured on an M5 Pro 64 GB: 672x384 x 3 s "
+          f"about 4 min, 1344x768 about {H3_LOCAL_FULL_FACTOR:g}x); nothing else heavy on the GPU meanwhile")
+    if not yes:
+        print("estimate only; tell the user how long it takes, then rerun with --yes")
+        return 0
+    started = None
+    if h3.server_up():
+        print(f"ComfyUI already running on 127.0.0.1:{h3.PORT}: reusing it and leaving it running")
+    else:
+        print(f"starting ComfyUI on 127.0.0.1:{h3.PORT} (stopped when this run ends)", flush=True)
+        started = h3.start_server(root)
+    old_term = signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))   # a killed run still stops ComfyUI
+    failed = 0
+    try:
+        for sp, spec, out in todo:
+            prompt = out / "prompt.txt"
+            if not prompt.exists():
+                prompt.write_text(build_prompt(spec), encoding="utf-8")
+            print(f"[run] {sp.stem}", flush=True)
+            t0 = time.time()
+            r = subprocess.run(h3_local_cmd(sp, spec, out), stdin=subprocess.DEVNULL)
+            ok = r.returncode == 0 and (out / "clip.mp4").exists()
+            failed += not ok
+            print(("[ok]   " if ok else "[fail] ") + f"{out / 'clip.mp4'}  {time.time() - t0:.0f}s", flush=True)
+    finally:
+        signal.signal(signal.SIGTERM, old_term)
+        if started:
+            started.terminate()
+            try:
+                started.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                started.kill()
+            print("ComfyUI stopped")
+    return 1 if failed else 0
+
+
 def cmd_run(project, only, runner_name="config", yes=False, max_usd=2.0):
     if runner_name == "minimax-cloud":
         return minimax_cloud(project, only, yes, max_usd)
+    if runner_name == "h3local":
+        return h3_local_run(project, only, yes)
     cfg_path = project / "video_config.json"
     if not cfg_path.exists():
         sys.exit("no video_config.json — set a runner (see this script's help), use --runner minimax-cloud, "
@@ -3903,14 +4057,16 @@ def main():
     ap.add_argument("cmd", choices=["prompt", "run", "check"])
     ap.add_argument("--project", default=".")
     ap.add_argument("--only", nargs="+")
-    ap.add_argument("--runner", choices=["config", "minimax-cloud"], default="config",
-                    help="run: video_config.json runner (default) or the media-asset-kit cloud API")
-    ap.add_argument("--yes", action="store_true", help="run --runner minimax-cloud: spend after the user agreed")
+    ap.add_argument("--runner", choices=["config", "minimax-cloud", "h3local"], default="config",
+                    help="run: video_config.json runner (default), the media-asset-kit cloud API, "
+                         "or local H3 on an Apple Silicon Mac (media-asset-kit h3local)")
+    ap.add_argument("--yes", action="store_true",
+                    help="run --runner minimax-cloud / h3local: spend money / machine time after the user agreed")
     ap.add_argument("--max-usd", type=float, default=2.0, help="run --runner minimax-cloud: cap per clip")
     a = ap.parse_args()
     project = Path(a.project).resolve()
     if a.cmd == "run":
-        cmd_run(project, a.only, a.runner, a.yes, a.max_usd)
+        sys.exit(cmd_run(project, a.only, a.runner, a.yes, a.max_usd) or 0)
     else:
         {"prompt": cmd_prompt, "check": cmd_check}[a.cmd](project, a.only)
 
@@ -5730,11 +5886,13 @@ see references/hardware.md for the reasoning and the measured data points.
   python3 hw_check.py [--project <dir>]    # --project: check free disk where the film will live
 
 Adapted from mathruffian-dot/claude-motion-explainer (MIT): narration now always goes through
-the shared voice-reply route, and AI video recommends a cloud or Colab route when the GPU is
-too small; see references/third-party-licenses.md.
+the shared voice-reply route, and AI video recommends local H3 on a 64 GB Apple Silicon Mac with
+media-asset-kit's h3local installed, otherwise a cloud or Colab route when the GPU is too small;
+see references/third-party-licenses.md. Read-only: it never installs or starts anything.
 """
 import argparse
 import ctypes
+import json
 import os
 import platform
 import shutil
@@ -5776,6 +5934,30 @@ def system_is_mac():
     return platform.system() == "Darwin"
 
 
+def media_kit_home():
+    """Same lookup as media-asset-kit's media_kit.py (MEDIA_KIT_HOME, then AGENT_DATA_HOME)."""
+    env = os.environ.get("MEDIA_KIT_HOME", "").strip()
+    if env:
+        return Path(env).expanduser()
+    data = os.environ.get("AGENT_DATA_HOME", "").strip()
+    if data:
+        return Path(data).expanduser() / "media-asset-kit"
+    return Path.home() / ".local/share/agent-tools/media-asset-kit"
+
+
+def h3local_installed():
+    """media-asset-kit component h3local: the files media_kit.py status checks plus its recorded smoke test."""
+    home = media_kit_home()
+    root = home / "h3"
+    try:
+        state = json.loads((home / "install-state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        state = {}
+    loras = root / "ComfyUI" / "models" / "loras"
+    return ((root / "venv" / "bin" / "python").exists() and (root / "ComfyUI" / "main.py").exists()
+            and loras.is_dir() and any(loras.glob("dmad*")) and bool(state.get("h3local", {}).get("smoke")))
+
+
 def gpus():
     exe = shutil.which("nvidia-smi")
     if not exe:
@@ -5813,9 +5995,16 @@ def main():
     print("\n== Recommendations (estimates — see references/hardware.md)")
     # narration: one shared route on every machine; the GPU only matters for local AI video
     print("  Narration          voice-reply via narrate_lines.py (ask male/female first; private text: --engine say)")
+    apple_64 = system_is_mac() and platform.machine() == "arm64" and (total or 0) >= 63.5
     if vram >= 30:
         h3 = ("local MiniMax H3 is possible (~26 GB VRAM measured): ComfyUI + scripts/h3_runner.py; "
               "the media-asset-kit cloud API needs no setup")
+    elif apple_64 and h3local_installed():
+        h3 = ("local MiniMax H3 on this Mac (media-asset-kit h3local): ai_video.py run --runner h3local; "
+              "cards at 672x384 take about 4 min per 3 s clip (full 1344x768 about 3.5x); no upload, no cost")
+    elif apple_64:
+        h3 = ("this Mac can run H3 locally after media-asset-kit `media_kit.py install h3local` (about 50 GB, "
+              "ask first); until then the media-asset-kit cloud API (paid, estimate first) or Colab")
     else:
         h3 = ("no local H3 (needs ~26 GB NVIDIA VRAM): media-asset-kit cloud API (paid, estimate first) "
               "or local-ai-short-film on Colab, or ai_video.py prompt + generate elsewhere")
@@ -8564,6 +8753,211 @@ def main():
 if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_VOICE_META_PY_D6BA68A50B
+
+# code-animation-video/tests/test_ai_video.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_ai_video.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_ai_video.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_AI_VIDEO_PY_6731910931'
+import contextlib
+import importlib.util
+import io
+import json
+import shutil
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "ai_video.py"
+_spec = importlib.util.spec_from_file_location("ai_video", SCRIPT)
+ai_video = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ai_video)
+
+
+class FakeServer:
+    def __init__(self):
+        self.terminated = False
+
+    def terminate(self):
+        self.terminated = True
+
+    def wait(self, timeout=None):
+        return 0
+
+    def kill(self):
+        self.terminated = True
+
+
+class H3LocalRunnerTests(unittest.TestCase):
+    """--runner h3local maps each spec onto media-asset-kit's h3_local.py; no real render here."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.project = self.tmp / "film"
+        self.specs_dir = self.project / "assets" / "videos" / "gen" / "specs"
+        self.specs_dir.mkdir(parents=True)
+        (self.project / "assets" / "images" / "gen").mkdir(parents=True)
+        (self.project / "assets" / "images" / "gen" / "first.png").write_bytes(b"png")
+        self.home = self.tmp / "kit"
+        self.server = FakeServer()
+        self.up = False
+        self.fake = types.SimpleNamespace(
+            default_home=lambda: self.home, DMAD_LORA="dmad.safetensors", PORT=8189,
+            server_up=lambda: self.up, start_server=mock.Mock(return_value=self.server))
+        patcher = mock.patch.object(ai_video, "load_h3_local", return_value=self.fake)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def install(self):
+        (self.home / "h3" / "venv" / "bin").mkdir(parents=True)
+        (self.home / "h3" / "venv" / "bin" / "python").write_text("")
+        loras = self.home / "h3" / "ComfyUI" / "models" / "loras"
+        loras.mkdir(parents=True)
+        (loras / "dmad.safetensors").write_text("")
+
+    def write_spec(self, name, **extra):
+        spec = {"duration": 3, "size": [672, 384], "seed": 7, "first_frame": "../../../images/gen/first.png",
+                "subjects": [{"key": "ball", "desc": "a plain red ball, no text"}],
+                "shots": [{"camera": "Static shot.", "action": "The ball rolls to the right.", "at": None}]}
+        spec.update(extra)
+        for k in [k for k, v in extra.items() if v is None]:
+            del spec[k]
+        (self.specs_dir / f"{name}.json").write_text(json.dumps(spec), encoding="utf-8")
+        return spec
+
+    def run_runner(self, yes):
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            out = Path(cmd[cmd.index("--out") + 1])
+            (out / "clip.mp4").write_bytes(b"mp4")
+            return types.SimpleNamespace(returncode=0)
+
+        buf = io.StringIO()
+        with mock.patch.object(ai_video.subprocess, "run", side_effect=fake_run), contextlib.redirect_stdout(buf):
+            code = ai_video.cmd_run(self.project, None, "h3local", yes)
+        return code, calls, buf.getvalue()
+
+    def test_argument_mapping(self):
+        self.write_spec("v-a", duration=3.5, size=[672, 384], seed=2026, full14=True)
+        sp = self.specs_dir / "v-a.json"
+        spec = json.loads(sp.read_text(encoding="utf-8"))
+        out = self.project / "assets" / "videos" / "gen" / "v-a"
+        cmd = ai_video.h3_local_cmd(sp, spec, out)
+        self.assertEqual(cmd[:2], [sys.executable, str(ai_video.H3_LOCAL)])
+        args = cmd[2:]
+
+        def val(flag, n=1):
+            i = args.index(flag)
+            return args[i + 1:i + 1 + n]
+
+        self.assertEqual(val("--secs"), ["3.5"])
+        self.assertEqual(val("--size", 2), ["672", "384"])
+        self.assertEqual(val("--seed"), ["2026"])
+        self.assertEqual(val("--first-frame"), [str((self.project / "assets/images/gen/first.png").resolve())])
+        self.assertEqual(val("--prompt-file"), [str(out / "prompt.txt")])
+        self.assertEqual(val("--out"), [str(out)])
+        self.assertIn("--full14", args)
+        self.assertIn("--keep-server", args)
+
+    def test_default_size_and_no_seed(self):
+        self.write_spec("v-b", size=None, seed=None)
+        sp = self.specs_dir / "v-b.json"
+        cmd = ai_video.h3_local_cmd(sp, json.loads(sp.read_text(encoding="utf-8")), self.tmp)
+        self.assertEqual(cmd[cmd.index("--size") + 1:cmd.index("--size") + 3], ["1344", "768"])
+        self.assertNotIn("--seed", cmd)
+        self.assertNotIn("--full14", cmd)
+
+    def test_run_with_yes_generates_each_clip_and_stops_server(self):
+        self.install()
+        self.write_spec("v-a")
+        self.write_spec("v-b", duration=4)
+        code, calls, out = self.run_runner(yes=True)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(calls), 2)
+        self.fake.start_server.assert_called_once_with(self.home / "h3")
+        self.assertTrue(self.server.terminated, "ComfyUI started by the run must be stopped")
+        self.assertIn("ComfyUI stopped", out)
+        for name in ("v-a", "v-b"):
+            self.assertTrue((self.project / "assets/videos/gen" / name / "prompt.txt").exists())
+
+    def test_server_already_running_is_reused_and_left_up(self):
+        self.install()
+        self.up = True
+        self.write_spec("v-a")
+        code, calls, out = self.run_runner(yes=True)
+        self.assertEqual(code, 0, out)
+        self.fake.start_server.assert_not_called()
+        self.assertFalse(self.server.terminated)
+        self.assertIn("leaving it running", out)
+
+    def test_without_yes_only_estimates(self):
+        self.install()
+        self.write_spec("v-a", duration=3, size=[672, 384])
+        self.write_spec("v-full", duration=3, size=[1344, 768])
+        code, calls, out = self.run_runner(yes=False)
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [])
+        self.fake.start_server.assert_not_called()
+        self.assertIn("v-a: 3 s 672x384 DMAD 4 steps, about 4 min", out)
+        self.assertIn("v-full: 3 s 1344x768 DMAD 4 steps, about 14 min", out)
+        self.assertIn("rerun with --yes", out)
+
+    def test_long_clip_warns(self):
+        self.install()
+        self.write_spec("v-long", duration=14)
+        _, _, out = self.run_runner(yes=False)
+        self.assertIn("works best at 4-12 s", out)
+
+    def test_missing_first_frame_stops(self):
+        self.install()
+        self.write_spec("v-a", first_frame=None)
+        with self.assertRaises(SystemExit) as cm:
+            self.run_runner(yes=True)
+        self.assertIn("has no first_frame", str(cm.exception.code))
+        self.fake.start_server.assert_not_called()
+
+    def test_first_frame_not_made_stops_only_with_yes(self):
+        self.install()
+        self.write_spec("v-a", first_frame="../../../images/gen/later.png")
+        _, calls, out = self.run_runner(yes=False)
+        self.assertIn("first frame not made yet", out)
+        self.assertEqual(calls, [])
+        with self.assertRaises(SystemExit) as cm:
+            self.run_runner(yes=True)
+        self.assertIn("first frame not found", str(cm.exception.code))
+
+    def test_not_installed_stops(self):
+        self.write_spec("v-a")
+        with self.assertRaises(SystemExit) as cm:
+            self.run_runner(yes=True)
+        self.assertIn("media_kit.py install h3local", str(cm.exception.code))
+
+    def test_size_not_multiple_of_32_stops(self):
+        self.install()
+        self.write_spec("v-a", size=[560, 315])
+        with self.assertRaises(SystemExit) as cm:
+            self.run_runner(yes=True)
+        self.assertIn("multiples of 32", str(cm.exception.code))
+
+    def test_failed_clip_returns_1_and_still_stops_server(self):
+        self.install()
+        self.write_spec("v-a")
+        buf = io.StringIO()
+        with mock.patch.object(ai_video.subprocess, "run", return_value=types.SimpleNamespace(returncode=1)), \
+                contextlib.redirect_stdout(buf):
+            code = ai_video.cmd_run(self.project, None, "h3local", True)
+        self.assertEqual(code, 1)
+        self.assertIn("[fail]", buf.getvalue())
+        self.assertTrue(self.server.terminated)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_AI_VIDEO_PY_6731910931
 
 # code-animation-video/tests/test_narrate_lines.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_narrate_lines.py")"

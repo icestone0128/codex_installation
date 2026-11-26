@@ -41,6 +41,17 @@ Arry 11-26 19:41 指示：把還沒在 Mac 本機實測的上游剪接到自審�
 - [ ] 選做：對決 DJ 的 BreezyVoice 改 `dj.tts` 寫法重念開場與收尾，接著跑 `audio` 到 `srt`，驗完整條（測試資料夾在 scratchpad，重開機會清掉）。
 - [ ] 選做：faster-whisper 的 CTranslate2 執行時提示有實驗性 MPS 後端，可能比 CPU 快 2 倍以上；沒測，要用前先比對聽寫結果與時間。
 
+## 影像類上游全面核對（11-27 凌晨）
+
+Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法、步驟與踩坑都納入，整合進 skill 與 LazyPack；範圍是上游掃描清單裡的影像 repo（含 soil-motion-deck）。對決 DJ 的 BreezyVoice 開場句兩輪都沒過聽寫，Arry 決定停在那裡。
+
+- [x] 核對 12 個 repo（短片四版的五個子技能與 docs、soil-motion-deck、解說動畫三版、YouTube 三個與 audio-to-srt、ntcu）；比對版本記在 `knowledge/upstream-sources.md`〈2026-11-27 影像類上游全面核對〉。
+- [x] 整合：`media-asset-kit` 0.20.0、`local-ai-short-film` 0.23.0、`rap-battle` 0.4.0、`code-animation-video` 0.5.0、`soil-motion-deck` 0.2.0、`video-processing-automation`、`video-creation-automation`、`video-tool-evaluation` catalog；測試 208／87／17／13／45 通過，工具評估自我測試 65/65。
+- [x] 實測：`film_mac.py tool` 跑過 clipcheck、stutter、blurcheck、preflight、flashcheck、dj_redo 預演；試拍片段防呆擋下；`ai_video.py --runner h3local` 真機一段 170 秒；SOIL 內嵌檢查用最新版 PptxGenJS 實做。
+- [ ] 沒實跑：`poly_check.py --audio`（會連教育部辭典）、`voice_diff.py`、Blender 鏡位影片當 H3 參考、`full14` 時間、影片處理的 OpenCV 備援燒錄器（這台沒有 cv2）、Keynote／PowerPoint 實際點播。
+- [ ] 待 Arry 決定：要不要採用上游 `codex-review`（Codex 當外部審核、送內容到 OpenAI、模型 `gpt-6.2-astra` 要另外同意）；要不要裝 Blender MCP。
+- [ ] 選做：`code-animation-video` 的 explainer-lessons、motion-design、review-loop、theme-json 有早先整合留下的長段落和上游相同（`check_source_overlap.py` 40 字門檻沒過），改寫到通過；turbo 與 large-v3 的聽寫門檻 A/B。
+
 ## 上游比對提案（10-31）
 
 上游 10-31 比對後留下的三項提案，都還沒動手。

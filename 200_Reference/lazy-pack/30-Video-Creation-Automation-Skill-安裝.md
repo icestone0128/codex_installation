@@ -377,7 +377,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
 | `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default; upstream's white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 | `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
-| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
 
@@ -427,7 +427,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `edit-auto-editor` | Auto-Editor through `smart_cut.py` for silence/pace cleanup; assess VFR/CFR and stream-order risk. |
 | `edit-ffmpeg-clip` | FFmpeg/`clip_cut.py` for deterministic trims, splices, remuxing, or highlight extraction. |
 | `compose-hyperframes` | Preferred seekable HTML composition and render route. |
-| `compose-playwright-ffmpeg` | Shared browser capture plus FFmpeg fallback when HyperFrames is not the selected renderer. |
+| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。沒有共用腳本：選用時由專案自寫錄製腳本，寫法照 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取（每個專案自寫）〉（`?render=true`、固定 viewport、優先用本機 Chrome、不自動下載瀏覽器、轉成固定幀率的 H.264／`yuv420p`）；評估寫腳本的時間、即時錄影掉幀的風險，以及 HyperFrames 能否直接 seek 同一頁。 |
 | `translate-remotion` | Remotion source lint, mechanical translation, escape hatch, and gap documentation. |
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
@@ -838,6 +838,8 @@ Inside the draft folder, produce or prepare:
    - use the Pexels adapter only with a local API key and an approved asset
      route; keep the downloaded source framing unless the design explicitly
      calls for a change.
+   - 中文字型與數學公式也要放本機，播放時不連任何 CDN：照
+     `references/gotchas.md`〈Assets〉的本機字型與 KaTeX 兩條。
 8. Prepare narration/audio:
    - generate or import narration according to the approved route;
    - unless the user supplies a human recording, do not run TTS until voice
@@ -854,8 +856,10 @@ Inside the draft folder, produce or prepare:
 9. Render or hand off:
    - render with the project-approved toolchain, such as HyperFrames,
      Playwright capture + ffmpeg, or another local renderer;
+   - Playwright 擷取沒有共用腳本，由專案自己寫錄製腳本，寫法照
+     `references/gotchas.md`〈Playwright 擷取（每個專案自寫）〉；
    - verify output duration, audio presence, subtitle readability, and first /
-     last frames.
+     last frames；另跑 Verification 的編碼與 `pix_fmt` 檢查。
 10. Package final output:
    - place video, captions, transcript, cover prompt/image, metadata, and notes
      in `100_Todo/projects/<video-project-name>/` when the project has
@@ -863,6 +867,11 @@ Inside the draft folder, produce or prepare:
      folder;
    - retain the final `TOOL_EVALUATION.md` so the actual provider/engine and
      fallback can be compared with the plan;
+   - 交付說明一律寫一段「AI 參與」：旁白實際用的引擎（`voice-reply` 回報的
+     引擎，或註明真人錄音）、哪些畫面是生成圖片或生成影片、音樂是 AI 生成、
+     授權曲庫還是自備；沒用到的項目寫「無」。這段適用每一支要交出去的影片，
+     不限於 tool catalog 裡 H3 或 Music 那幾列；對外發布時把同樣內容放進
+     影片說明欄；
    - if the user wants upload packaging after the render, then hand off to
      `video-processing-automation` for subtitle cleanup, metadata, cover, and upload
      package refinement.
@@ -897,8 +906,9 @@ Inside the draft folder, produce or prepare:
   route image generation through `image-generator`.
 - AntiGravity adapter: use available native tools and the same shared scripts/CLI;
   route image generation through `image-generator`.
-- Fallback: shared HyperFrames/Playwright/ffmpeg scripts and an approved image or
-  TTS route must preserve the same deliverables.
+- Fallback：HyperFrames、專案自寫的 Playwright 錄製腳本＋ffmpeg（沒有共用
+  錄製腳本，寫法見 `references/gotchas.md`），以及核准的生圖或 TTS 路線，
+  都要產出同樣的交付物。
 - Verification: apply identical lint, render, ffprobe, audio, caption, first/last
   frame, and package checks.
 
@@ -913,6 +923,19 @@ Inside the draft folder, produce or prepare:
 - Referenced local assets exist before rendering.
 - Rendered video has audio, readable captions, correct duration, and no
   accidental click overlay in frame 0.
+- 成品 MP4 必須是 H.264 視訊＋AAC 音訊，而且 `pix_fmt` 是 `yuv420p`。
+  `yuv444p`（profile 會顯示 `High 4:4:4 Predictive`）在 Mac 的 QuickTime
+  開不起來。檢查指令：
+
+  ```bash
+  ffprobe -v error -show_entries stream=codec_type,codec_name,profile,pix_fmt \
+    -of compact=p=0 "01_Final_Output/<影片名>.mp4"
+  ```
+
+  要看到視訊列 `codec_name=h264` 與 `pix_fmt=yuv420p`、音訊列
+  `codec_name=aac`。不符就重新編碼（`-c:v libx264 -pix_fmt yuv420p -c:a aac
+  -movflags +faststart`），再檢查一次並用 QuickTime 實際打開。
+- 交付說明有「AI 參與」一段：旁白引擎、生成圖片／影片、音樂來源。
 - Scan the package for old tool names or old agent-specific paths before
   syncing.
 - When optional adapters are used, verify `magick`, the selected provider SDK,
@@ -949,6 +972,30 @@ Read before implementing any generated video.
   requests, or other external render-time URLs. Prefer local assets, built-in
   HyperFrames font handling, or CSS-only textures so a downloaded repo renders
   the same way offline.
+- 中文字型放進草稿資料夾的 `assets/fonts/`，用 `@font-face` 指過去，不靠系統
+  字型名稱，也不連 Google Fonts。預設用 Noto Sans TC（SIL OFL 1.1）：從官方
+  `google/fonts` repo 的 `ofl/notosanstc/` 取 `NotoSansTC[wght].ttf`（可變字重，
+  約 12 MB，存成 `NotoSansTC-VF.ttf`）和同資料夾的 `OFL.txt`，兩個一起放。
+  `code-animation-video/scripts/fetch_fonts.py <草稿資料夾> --noto --no-latin`
+  可代為放好（它會順便放一份源石黑體粗體，同樣是 OFL）。字型來源與授權記進
+  素材清單。
+
+  ```css
+  @font-face {
+    font-family: "Noto Sans TC";
+    src: url("assets/fonts/NotoSansTC-VF.ttf") format("truetype");
+    font-weight: 100 900;
+  }
+  ```
+
+- 有數學公式時 KaTeX 也放本機，不用 CDN 的 `<link>`／`<script>`：離線播放或
+  算圖時公式會整段變回原始碼。在 `$AGENT_DATA_HOME/project-runtimes/<專案名>/`
+  下跑 `npm pack katex@latest` 並解開，把 `package/dist/` 的 `katex.min.css`、
+  `katex.min.js`、`contrib/auto-render.min.js` 和整個 `fonts/` 資料夾複製到
+  `assets/vendor/katex/`。CSS 用相對路徑找 `fonts/`，漏掉就變方框。KaTeX 是
+  MIT 授權。頁面要等公式排版完才開始播放。
+- 交付前確認 HTML 播放時不連外：用 `grep -nE 'https?://' index.html` 找出所有
+  外部網址，逐一換成本機檔案（純文字連結與授權說明可以留）。
 - Record attribution or source notes when needed.
 - Avoid private or sensitive media uploads unless the user explicitly approves.
 - Pexels downloads are optional provider assets. Keep the source page, creator,
@@ -958,11 +1005,44 @@ Read before implementing any generated video.
 
 ## Playwright And Node
 
-- Large `node_modules/` installs inside Google Drive can be slow or fragile.
-- Prefer temp/work cache locations for generated render dependencies when a
-  project does not intentionally keep dependencies portable.
+- `node_modules/`、Playwright 套件與建置快取不裝在 Google Drive（大量小檔案
+  同步很慢又容易壞），也不放 macOS 的 `$TMPDIR`（重開機就被清掉，下次得重裝）。
+  一律放共用資料區 `$AGENT_DATA_HOME/project-runtimes/<專案名>/`
+  （`$AGENT_DATA_HOME` 預設 `~/.local/share/agent-tools/`），例如
+  `npm install --prefix "$AGENT_DATA_HOME/project-runtimes/<專案名>/node" playwright`，
+  執行 `.cjs` 錄製腳本時加
+  `NODE_PATH="$AGENT_DATA_HOME/project-runtimes/<專案名>/node/node_modules"`
+  （ESM 的 `import` 不看 `NODE_PATH`，所以腳本用 CommonJS）。
 - For this user's Social Cards exception, `social-cards/node_modules/` is
   intentionally portable and should not be deleted.
+
+## Playwright 擷取（每個專案自寫）
+
+`compose-playwright-ffmpeg` 沒有共用腳本。原因：每支 HTML 的播放方式（開場
+遮罩、render 旗標、總長度）都不一樣；而且 Playwright 的 `recordVideo` 是即時
+錄影，機器一忙就掉幀，通用腳本保證不了固定幀率。能逐格 seek 的畫面優先走
+HyperFrames。確定要走這條路時，專案自己的錄製腳本照下面寫：
+
+- 頁面支援 `?render=true`：完全隱藏點擊播放遮罩、等 `document.fonts.ready`
+  （有公式再等 KaTeX 排版）後自動播放，腳本裡不做任何點擊。
+- 固定 viewport、`deviceScaleFactor: 1`，`recordVideo.size` 和 viewport 相同
+  （例如 1920×1080）；錄影秒數＝旁白總長再加約 1 秒。
+- 優先用本機已裝的 Chrome：`chromium.launch({ channel: 'chrome' })`。找不到
+  瀏覽器時腳本要停下來，印出 `npx playwright install chromium` 讓使用者自己
+  決定，不在腳本裡自動下載瀏覽器。
+- 錄影從開新分頁就開始，頁面開始播放前會有一小段空白。腳本記下「開分頁到
+  開始播放」的秒數，ffmpeg 用 `-ss` 放在輸入前切掉，同時轉成固定幀率、接上
+  旁白：
+
+  ```bash
+  ffmpeg -y -ss <前導秒數> -i capture.webm -i narration.mp3 \
+    -map 0:v:0 -map 1:a:0 -vf fps=30 \
+    -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac -b:a 192k \
+    -shortest -movflags +faststart final.mp4
+  ```
+
+- 轉完照 SKILL〈Verification〉跑 ffprobe，並抽看開頭、結尾與幾個轉場，確認
+  沒有掉幀卡頓或殘留遮罩。
 
 ## FFmpeg
 
@@ -1269,6 +1349,8 @@ Use for a completed activity or event that should become a short emotional recap
 - Structure: Hook, Setup, Peak, Turn, Echo.
 - Visual rules: 16:9 by default, gentle Ken Burns motion, slow fades, warm
   highlight color, one title-card sentence per page.
+- 節奏上限：每張照片最多停約 5 秒（太久會拖，太短看不清）；字卡一頁一句、
+  12 個字以內，放不下就拆成兩張字卡。
 - Asset preference: real event photos first, generated fill-in images only when
   gaps are clear and approved.
 
@@ -1300,6 +1382,11 @@ knowledge videos.
   clear contrast, local image copies, attribution notes when required.
 - Asset preference: user-provided assets first, then licensed/free stock photos,
   then generated images if approved.
+- 不用「Unsplash 直連」：那種做法是抓搜尋頁找照片 ID、自己拼
+  `images.unsplash.com` 網址，沒有正式 API，網站一改版就失效，也留不下作者與
+  來源頁紀錄；搜尋結果還混著付費的 Unsplash+ 照片，不在免費授權內。圖庫照片
+  改走 Pexels adapter（先寫 manifest 記作者與來源頁，再下載原檔）或 Wikimedia
+  Commons（tool catalog 的 `asset-wikimedia-commons`）。
 
 ## Type Selection Prompt
 

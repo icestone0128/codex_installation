@@ -425,7 +425,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
 | `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default; upstream's white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 | `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
-| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
 
@@ -475,7 +475,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `edit-auto-editor` | Auto-Editor through `smart_cut.py` for silence/pace cleanup; assess VFR/CFR and stream-order risk. |
 | `edit-ffmpeg-clip` | FFmpeg/`clip_cut.py` for deterministic trims, splices, remuxing, or highlight extraction. |
 | `compose-hyperframes` | Preferred seekable HTML composition and render route. |
-| `compose-playwright-ffmpeg` | Shared browser capture plus FFmpeg fallback when HyperFrames is not the selected renderer. |
+| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。沒有共用腳本：選用時由專案自寫錄製腳本，寫法照 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取（每個專案自寫）〉（`?render=true`、固定 viewport、優先用本機 Chrome、不自動下載瀏覽器、轉成固定幀率的 H.264／`yuv420p`）；評估寫腳本的時間、即時錄影掉幀的風險，以及 HyperFrames 能否直接 seek 同一頁。 |
 | `translate-remotion` | Remotion source lint, mechanical translation, escape hatch, and gap documentation. |
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
@@ -776,7 +776,9 @@ Use this skill to turn raw talking-head or tutorial video into a packaged video
 deliverable with edited video, subtitles, transcript, cover image, metadata, SEO
 tags, optional background-music mixing, and optional short highlight versions.
 Preserve the source aspect ratio and framing unless the user explicitly asks
-for another format; this workflow does not default to vertical cropping.
+for another format. 預設不做 9:16 直式版，是因為多數上架包只需要原比例，
+不是因為一定要裁切：使用者明確要直式版時，用 `scripts/make_vertical.py`
+做模糊背景填充，原畫面完整保留、不裁掉任何內容。
 
 One shared package serves Codex, Claude, and AntiGravity. Project identity,
 vocabulary, and assets remain project inputs rather than global defaults.
@@ -822,6 +824,19 @@ For a short highlight version, produce:
 When user choice is needed, pause at title selection and short-candidate
 selection instead of guessing silently.
 
+### 非互動執行（被其他 Agent 呼叫時）
+
+由 `codex exec`、`claude -p` 或 `agy -p` 叫起來時，沒有人能即時回答。遇到
+要使用者選的步驟（標題、精華短片候選、專有名詞確認、試剪參數）：
+
+- 把候選寫進對應檔案就停：標題寫 `titles.md`，短片候選寫
+  `shorts-candidates.md`，專有名詞寫 `term-review.md`，試剪結果寫明
+  `<video-id>.cut.trial.mp4` 的位置；
+- 結束訊息寫清楚「請在哪個檔案的哪一欄填入選擇，填完再叫我接續」，
+  不自己替使用者挑；
+- 轉錄路由因沙盒擋網路而改走本機時，照實回報 `fallback=` 那行的原因
+  （例如 `groq-network-blocked-by-agent-sandbox`），不要只寫「Groq 失敗」。
+
 For projects without `100_Todo/`, choose the closest existing project-local
 draft and final folders and document the route before writing files.
 
@@ -845,8 +860,10 @@ draft and final folders and document the route before writing files.
      validated evaluation and workflow plan.
 1. Check environment and Groq readiness:
    - read `references/setup.md`;
-   - verify `ffmpeg`, `ffprobe`, `auto-editor --version`, and
-     `python-tools-python -c "import groq"`;
+   - verify `ffmpeg`, `ffprobe`, `auto-editor --version`, and that a Groq key
+     is available without printing it:
+     `python3 -c "import os,pathlib;print('Groq key:','ok' if os.getenv('GROQ_API_KEY') or pathlib.Path('~/.codex/secrets/groq_api_key').expanduser().is_file() else 'missing')"`
+     （腳本只用 urllib 呼叫 API，不需要 `groq` 套件）；
    - if the Groq key is missing or invalid, do not block the current job:
      fallback to faster-whisper and offer Groq key setup separately.
 2. Inspect input:
@@ -859,7 +876,13 @@ draft and final folders and document the route before writing files.
    - run `scripts/smart_cut.py` on the raw video;
    - the script checks frame timestamps and stream order, normalizing only
      when required; an unreadable probe or failed conversion stops before editing;
-   - default threshold is `0.04`; raise toward `0.06` for noisy footage.
+   - default threshold is `0.04`; raise toward `0.06` for noisy footage;
+   - 先加 `--trial` 剪一段 45 秒樣本（預設取全片約三分之一處），請使用者試聽
+     確認 `--threshold`／`--margin` 後才剪全片；使用者明說「直接跑完」才略過；
+   - 腳本先寫本機暫存檔、驗證時長與串流後才複製到 `--out`，並用
+     `blackdetect` 掃黑畫面：有黑段就拒絕交付（結束代碼 3）。只有確認原片
+     本來就有黑畫面時才加 `--allow-black`；
+   - 時長一律印成 `HH:MM:SS`。
 4. Subtitle and transcript:
    - extract 16 kHz mono audio from the cut video with `ffmpeg`;
    - read `references/audio-subtitle.md`;
@@ -878,6 +901,9 @@ draft and final folders and document the route before writing files.
      GUI/manual comparison after Groq, faster-whisper, and whisper.cpp;
    - do not download a local model without confirming the roughly 1.5 GB first
      download;
+   - 有較多人名、產品名時，把名詞清單寫成短文字檔，給路由器
+     `--prompt-file`；長檔案壓縮後仍超過 Groq 上限會改走本機 faster-whisper
+     （較慢）；
    - report the actual engine used and any Groq fallback reason.
 5. Clean transcript:
    - both formal engines retain word JSON and use `scripts/resegment.py`;
@@ -889,7 +915,13 @@ draft and final folders and document the route before writing files.
    - apply project vocabulary mechanically first, using
      `200_Reference/vocabulary.md` when the project has one; replacements may
      span adjacent subtitle blocks while preserving block count, numbering,
-     and timecodes; then edit only subtitle text;
+     and timecodes; then edit only subtitle text. 內建替換清單是空的，範例在
+     `references/vocabulary.example.md`；跑完會列出被切在兩段之間的英文詞；
+   - 依 `references/audio-subtitle.md`〈清字規則〉整理文字：不動段數、段號與
+     時間碼，補全形標點，刪口頭禪，清完變空的段保留原文不刪；
+   - **專有名詞確認是必要關卡**：逐段列出人名、產品名、數字與組織名（不只是
+     詞彙表已有的詞），寫成 `term-review.md` 交給使用者，等使用者改完才能
+     燒字幕或交付；`review_subtitle_terms.py --auto` 只能幫忙抓英文與數字；
    - when the narration was voiced by TTS with pronunciation swaps (recorded in
      `{{SYNC_ROOT}}/knowledge/讀音換字表.md`), fix the transcript as `voice-reply`
      〈Misread Words〉 step 5 says;
@@ -903,9 +935,12 @@ draft and final folders and document the route before writing files.
      user requests another language;
    - write them to `100_Todo/drafts/<video-id>/titles.md` when `100_Todo/`
      exists;
-   - stop and ask the user to pick one.
+   - stop and ask the user to pick one（非互動執行時寫完檔就停，說明要在
+     `titles.md` 標記哪一個）。
 7. Package final output:
-   - sanitize the chosen title for filenames;
+   - sanitize the chosen title for file and folder names: 把
+     `/ \ : * ? " < > |` 換成對應全形字（`／＼：＊？＂＜＞｜`）或刪除，
+     去掉開頭與結尾的空白，以及結尾的半形句點 `.`；
    - copy/rename the cut video, clean SRT, and TXT into
      `100_Todo/projects/<video-id>/` when `100_Todo/` exists.
 8. Cover:
@@ -921,7 +956,10 @@ draft and final folders and document the route before writing files.
    - read `references/optional-tools.md`;
    - use `scripts/mix_audio.py` for BGM ducking without changing framing;
    - use `scripts/burn_subtitles_ffmpeg.py` for the preferred FFmpeg Full/libass
-     subtitle route; keep the OpenCV/Pillow burner as a fallback;
+     subtitle route; keep the OpenCV/Pillow burner as a fallback. 字型經
+     fontconfig 依名稱找（PingFang TC、Noto Sans TC…），燒完抽一張
+     `<srt 主檔名>.burn-check.png` 檢查有沒有方框字；有缺字就不交付燒錄版，
+     改交外掛 SRT（ffmpeg 缺字時仍回傳成功，不能只看結束代碼）；
    - prepare local title cards, gender-gated narration through `voice-reply`,
      or Pexels stock media when requested;
    - the narration runs `voice-reply --use narration --voice-gender female|male`
@@ -931,7 +969,8 @@ draft and final folders and document the route before writing files.
    - produce 3 highlight candidates, pause for selection, then run
      `scripts/clip_cut.py`;
    - keep the source aspect ratio unless the user explicitly requests another
-     output format.
+     output format；明確要 9:16 時，對已燒字幕的短片跑
+     `scripts/make_vertical.py`（模糊背景填充，內容不裁切）。
 
 ## Safety And Portability
 
@@ -950,7 +989,10 @@ draft and final folders and document the route before writing files.
   in `knowledge/聲音生成路由.md`. Reaching ElevenLabs stops and asks the user
   first (exit 3); reconfirm before an unexpectedly large paid batch. Pexels API
   is free but still requires a key and source tracking.
-- Do not crop or reframe source footage by default.
+- Do not crop or reframe source footage by default. 使用者要 9:16 時用
+  `make_vertical.py`，前景完整保留，只有模糊背景層被放大。
+- 發布、上傳到任何平台（YouTube、社群）每次都要使用者確認，不因前一次
+  同意就自動上傳。
 - Do not skip or shorten the shared full-catalog evaluation before a multi-step
   processing run. `not-needed` is valid only with a project-specific reason.
 - Keep raw videos and final rendered media out of git unless the user explicitly
@@ -974,10 +1016,17 @@ draft and final folders and document the route before writing files.
 - Read `references/short-video.md` before creating short highlight versions.
 - Read `references/cover-style.md` before cover image prompting.
 - Read `references/metadata-template.md` before writing metadata.
+- Copy `references/vocabulary.example.md` into the project when it has no
+  vocabulary file yet.
 
 ## Common Commands
 
 ```bash
+# 先試剪 45 秒樣本，使用者確認參數後再拿掉 --trial 剪全片
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" \
+  "raw/<video-id>/input.mp4" \
+  --out "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" --trial
+
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" \
   "raw/<video-id>/input.mp4" \
   --out "100_Todo/drafts/<video-id>/<video-id>.cut.mp4"
@@ -1032,13 +1081,18 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" 
 - `ffmpeg -version` works.
 - `ffprobe -version` works.
 - `auto-editor --version` reports the maintained shared binary.
-- `python-tools-python -c "import groq"` works when using Groq STT.
+- A Groq key is available (checked without printing it, as in step 1) when
+  using Groq STT.
 - `audio-to-md-python -c "import faster_whisper"` works for faster-whisper.
 - `whisper-cli` and its local model work for whisper.cpp SRT.
 - `sensevoice-cli` and its two local GGUF models work for fast Chinese-focused
   transcripts.
 - `macwhisper-cli --help` works when MacWhisper is installed with CLI access.
-- FFmpeg reports `subtitles`, `ass`, and `drawtext` filters.
+- FFmpeg reports `subtitles`, `ass`, and `drawtext` filters. Homebrew 一般的
+  `ffmpeg` 沒有 `drawtext`／`subtitles`，要用 `ffmpeg-full`。
+- `fc-list :lang=zh-tw family` 至少列出一個繁中字型（`:lang=zh` 會連簡中一起
+  列），`scripts/font_check.py` 印出 `cjk_font=`。
+- 剪輯結果通過 `blackdetect`（`smart_cut.py` 沒有回報黑段）。
 - `GROQ_API_KEY` or `~/.codex/secrets/groq_api_key` exists before cloud STT.
 - Run the cross-agent exclusion-word audit before packaging or syncing; the scan
   should have no hits.
@@ -1064,6 +1118,35 @@ During cleanup, never change:
 - timecode order
 
 Only subtitle text may be edited.
+
+## 清字規則
+
+逐段處理，每段只改第三行之後的文字：
+
+- **段數、段號、時間碼一律不動**：不合併、不拆段，也不把一句話搬到上一段
+  或下一段。發現 Whisper 斷錯位置時保持原樣，時間碼正確比斷句漂亮重要。
+- **補全形標點**：段內缺逗號、句號、問號的地方補上全形「，。？！」，
+  不改字序，不加原本沒說的轉折詞。
+- **刪口頭禪**：重複又不帶資訊的「那個那個」「然後然後」「對對對」只留一個
+  或刪掉；有語氣作用的保留。
+- **清完變空的段要保留**：刪掉口頭禪後如果整段沒字，就保留原文，不刪段、
+  不留空白段。
+- 不增減語意：不補講者沒說的內容，不刪有資訊的句子。
+
+## 專有名詞確認（必要關卡）
+
+詞彙表替換完、清字之後，交付或燒字幕之前，一定要跑這一關：
+
+1. 逐段讀過字幕，把出現的**人名、產品名、數字（金額、日期、版本、數量）、
+   組織名**全部列出來，不只列詞彙表裡已經有的詞。可以先用
+   `review_subtitle_terms.py --auto` 抓英文字詞與數字，再由 Agent 補上人名、
+   組織名與中文產品名。
+2. 寫成 `100_Todo/drafts/<video-id>/term-review.md`，每列包含段號、時間碼、
+   原文、待確認的詞、留空的「確認後文字」欄。
+3. 交給使用者確認，**等使用者回覆修正後**才用 `apply_vocab.py --replace`
+   套用、跑 `validate_srt.py`、轉 TXT、燒字幕或打包。非互動執行時寫完
+   `term-review.md` 就停，說明請使用者填哪一欄。
+4. 反覆出錯的詞寫回專案 `200_Reference/vocabulary.md`，下次自動修正。
 
 ## Routing Priority
 
@@ -1116,6 +1199,17 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_gro
   --language zh
 ```
 
+長檔案：`transcribe_groq.py` 會先把超過 24 MB 的音訊壓成 16 kHz 單聲道
+32 kbps；壓完仍超過上限時以結束代碼 3 停止，路由器改走本機 faster-whisper
+（較慢，長片可能要跑很久），回報原因 `groq-file-too-large-after-compression`。
+要維持 Groq，就先把音訊切段再分批上傳。
+
+專有名詞提示：把人名、產品名寫進一個 UTF-8 純文字檔，給路由器
+`--prompt-file <檔案>`，會傳給 Groq（`prompt`）、faster-whisper
+（`initial_prompt`）與 whisper.cpp（`--prompt`）；MacWhisper 介面沒有這個
+選項，會印出 `prompt_file=ignored`。沒給就維持各引擎原本的行為。提示檔保持
+簡短（一兩行名詞清單），太長會被引擎截斷。
+
 Use `--language en` for English, or `--language auto` when the source language
 is not known. The 2026-07-29 benchmark verified that `auto` handled the fixed
 Traditional Chinese, English, and mixed-language samples. Explicit language
@@ -1165,8 +1259,12 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py
   --vocab "200_Reference/vocabulary.md"
 ```
 
-If the project does not have `200_Reference/vocabulary.md`, omit `--vocab`;
-the script will still apply portable built-in replacements.
+If the project does not have `200_Reference/vocabulary.md`, omit `--vocab`.
+內建替換清單是空的，沒有詞彙表就不會替換任何字；可先把
+`references/vocabulary.example.md` 複製成專案的詞彙表再增修。
+正確寫法本身包含聽錯的字時（例如 `Agen=>Agent`），命中處已經是正確寫法就
+跳過，不會變成 `Agentt`。替換完會印出 `[CHECK]` 清單，列出前一段以英文結尾、
+下一段以英文或數字開頭的交界，請人工確認是不是一個詞被切開。
 Vocabulary matching spans adjacent subtitle text bodies, so a term split by a
 segment boundary can be corrected. The script keeps the original number of SRT
 blocks, indices, and timecodes; if a replacement would empty one of several
@@ -1213,8 +1311,9 @@ Copy the clean SRT to `100_Todo/drafts/<video-id>/<video-id>.srt`.
 
 ## Vocabulary
 
-The bundled `apply_vocab.py` has only generic defaults. For a real project,
-extend replacements with:
+The bundled `apply_vocab.py` has no built-in replacements. For a real project,
+put replacements in the project vocabulary file（範例見
+`references/vocabulary.example.md`）:
 
 - channel name
 - speaker names
@@ -1351,8 +1450,22 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles
   "100_Todo/projects/<video-id>/<chosen-title>.mp4"
 ```
 
+### 字型與方框字檢查
+
+- **字型不寫死路徑**：新版 macOS 的蘋方已不在 `/System/Library/Fonts`，
+  兩支燒錄腳本都用 fontconfig 依名稱找字型，順序是 PingFang TC、
+  Noto Sans TC、Noto Sans CJK TC、Source Han Sans TC、Heiti TC，最後取
+  `fc-list :lang=zh-tw` 的第一個。手動確認：`fc-match "PingFang TC"` 或
+  `python3 scripts/font_check.py`。找不到繁中字型就停止，不燒方框字。
+- **ffmpeg 缺字也會回傳成功**，所以燒完：libass 路線會掃「找不到後備字型」
+  訊息；OpenCV 路線燒前先逐字確認字型畫得出來。兩條路線都會抽一張含中文
+  字幕的畫面到 `<srt 主檔名>.burn-check.png`（可用 `--check-frame` 改位置），
+  交付前一定要打開看。
+- **看到方框字就改交外掛 SRT**：不交付燒錄版，把 `.srt` 跟影片一起交，
+  在平台上傳字幕檔；或安裝 Noto Sans TC 後重燒。
+- 燒錄結果先寫本機暫存檔，檢查通過才複製到輸出位置。
+
 ### 設計細節與自訂
-- **字型**：預設會優先讀取 macOS 系統的蘋方字型 (`PingFang.ttc`)，若在 Windows 或 Linux 上會自動 fallback 到 Arial 或是 Pillow 的預設字型。
 - **樣式**：在影片底部 12% 高度處，以 75% 不透明度的深灰色背景圓角卡片包覆暖白色文字，以確保不論背景明暗皆具備極高的可讀性。
 - **音軌保留**：腳本會自動將原影片的音軌以 `copy` 模式無損打包回最終輸出檔，畫質與音軌均保持一致。
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_AUDIO_SUBTITLE_MD_CBD5910BE8
@@ -1391,9 +1504,24 @@ Avoid: tiny text, excessive words, low contrast, random logos, distorted hands,
 unrelated background objects.
 ```
 
+## 開始前先檢查
+
+- **先找有沒有現成封面**：看 `100_Todo/projects/<video-id>/` 與草稿資料夾是否
+  已有 `cover.png`、`cover-*.png` 或使用者給的封面；有就先問要沿用、修改還是
+  重做，不直接覆蓋。
+
 ## Rules
 
 - Cover title should be shorter than the YouTube title.
+- **沒有本人照片就不宣稱「像某個真人」**：使用者沒提供參考照片時，提示詞
+  與回報都不能寫「長得像講者」或「維持本人樣貌」，人物一律當作虛構角色；
+  有照片才談相似度。
+- **比例要量過才寫 16:9**：生圖工具不一定照指定比例輸出。交付前用
+  `ffprobe -v error -show_entries stream=width,height -of csv=p=0 cover.png`
+  或 `sips -g pixelWidth -g pixelHeight cover.png` 量尺寸，寬高比是 16:9
+  才寫 16:9；不是就照實寫出尺寸，並說明要裁切或重生。
+- **讀圖校字**：產生的封面要實際打開來看，逐字核對標題有沒有錯字、漏字、
+  亂碼或筆畫錯誤；有錯就重生或改用無字背景加後製文字，不能沒看就交付。
 - Use real text in the generated image only when the image model can handle it;
   otherwise generate a text-free background and add title text in a design tool.
 - Do not reuse an old generated cover as a likeness source. Use the original
@@ -1409,14 +1537,24 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/metadata-temp
 
 Use this structure for `metadata.md`.
 
+## 寫作規則
+
+- **只寫逐字稿真的講過的事**：功能、數字、步驟、承諾都要能在 SRT／TXT 找到
+  出處；講者沒說的不要補，不確定就留待確認。
+- **YouTube 說明**：300 字以內，主要關鍵字放在前 100 字內（搜尋結果與摺疊前
+  只看得到開頭）。
+- **社群貼文**：每則 150–200 字，不放 emoji，內文不放連結（連結放留言或由
+  使用者自己補），語氣依平台微調但內容一致。
+- **SEO 標籤分四組**：主題、方法／工具、目標觀眾、相關／競品；最後再給一行
+  「一次貼上」版本，用半形逗號 `,` 分隔、不加空白，可直接貼進 YouTube 標籤欄。
+- **發布或上傳每次都要使用者確認**，這份檔案只準備內容，不代替使用者按發布。
+
 ```markdown
 # <Video Title>
 
 ## YouTube Description
 
-<Hook paragraph>
-
-<What viewers will learn>
+<300 字以內；前 100 字內出現主要關鍵字>
 
 ## Chapters
 
@@ -1428,46 +1566,50 @@ Use this structure for `metadata.md`.
 
 ### Facebook
 
-<Post>
+<150–200 字，無 emoji，內文無連結>
 
 ### Instagram
 
-<Post>
+<150–200 字，無 emoji，內文無連結>
 
 ### Threads
 
-<Post>
+<150–200 字，無 emoji，內文無連結>
 
-## SEO
+## SEO Tags
 
-### Main Keywords
+### 主題
 
-- <keyword>
-- <keyword>
+- <tag>
 
-### Secondary Keywords
+### 方法／工具
 
-- <keyword>
-- <keyword>
+- <tag>
 
-### Long-Tail Keywords
+### 目標觀眾
 
-- <keyword>
-- <keyword>
+- <tag>
 
-### YouTube Tag Field
+### 相關／競品
 
-<comma-separated tags, directly copyable>
+- <tag>
+
+### 一次貼上
+
+<tag1,tag2,tag3,...>
 
 ## Upload Checklist
 
 - [ ] Title chosen
-- [ ] Cover readable on mobile
+- [ ] Cover readable on mobile（尺寸已量過、封面字已校對）
 - [ ] SRT uploaded
-- [ ] Description and chapters checked
+- [ ] Description and chapters checked against the transcript
+- [ ] 影片中說「連結放在說明欄」的每個連結都已放進說明
+- [ ] 播放清單已選
+- [ ] 社群貼文已排程或同步（發文前再問使用者一次）
 - [ ] Tags copied
 - [ ] End screen / cards planned
-- [ ] Visibility and publish time confirmed
+- [ ] Visibility and publish time confirmed by the user
 ```
 
 ## Title Candidates
@@ -1483,7 +1625,8 @@ Generate candidates in several styles:
 - comparison
 
 For long-form videos, provide 10 candidates and pause. For short videos, provide
-3 tighter candidates and pause.
+3 tighter candidates and pause. 非互動執行時把候選寫進 `titles.md`（短片寫
+`short-titles.md`）就停，說明請使用者在檔案裡標記選哪一個。
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_METADATA_TEMPLATE_MD_645E6628C2
 
 # video-processing-automation/references/optional-tools.md
@@ -1491,8 +1634,10 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/references
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/optional-tools.md" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_OPTIONAL_TOOLS_MD_8D7A91A409'
 # Optional Processing Tools
 
-These routes add choices to an existing-video workflow. They do not create a
-vertical mode, crop the source, or change its aspect ratio.
+These routes add choices to an existing-video workflow. They do not crop the
+source or change its aspect ratio. 需要 9:16 直式版時另用
+`scripts/make_vertical.py`（模糊背景填充、內容不裁切，見 `short-video.md`），
+只在使用者明確要求時做。
 
 ## Background Music And Ducking
 
@@ -1606,12 +1751,13 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/setup.md" <<'
 | Shared Python 3.12 | Run cloud/provider adapters | `python-tools-python --version` |
 | ffmpeg / ffprobe | Audio/video processing | `ffmpeg -version` |
 | auto-editor 31.4.0+ | Silence removal | `auto-editor --version` |
-| Groq Python SDK or API access | Cloud Whisper STT | `python-tools-python -c "import groq"` |
+| Groq API key | Cloud Whisper STT（腳本用 urllib 直接呼叫 API，不需要 `groq` 套件） | 見下方〈Environment Checks〉的 key 檢查，不印出 key |
 | First fallback faster-whisper | Local-only final SRT through the audio-to-md runtime | `audio-to-md-python -c "import faster_whisper"` |
 | whisper.cpp CLI | Fast local preview SRT with a standalone q5 model | `whisper-cli --help` |
 | SenseVoice | Chinese/Cantonese cross-check, emotion, and audio tags | `sensevoice-cli --help` |
 | MacWhisper | Optional local GUI/CLI comparison; entitlement depends on installed build/license | `macwhisper-cli --help` |
 | ImageMagick | Optional local title cards | `magick -version` |
+| fontconfig＋繁中字型 | 燒字幕找字型、避免方框字 | `fc-list :lang=zh-tw family` 至少一行 |
 | voice-reply | Gender-gated TTS; engine order in `knowledge/聲音生成路由.md` | `voice-reply --help` |
 | ElevenLabs Python SDK | Used by `voice-reply` when the narration route reaches ElevenLabs and the user picks the API | `python-tools-python -c "import elevenlabs"` |
 
@@ -1703,14 +1849,22 @@ ffmpeg -version
 ffprobe -version
 auto-editor --version
 magick -version
-python-tools-python -c "import groq, elevenlabs; print('cloud adapters ok')"
+python-tools-python -c "import elevenlabs; print('elevenlabs adapter ok')"  # 只有旁白走 ElevenLabs 才需要
 audio-to-md-python -c "import faster_whisper; print('local whisper ok')"  # optional Item 33 route
 whisper-cli --help
 sensevoice-cli --help
 macwhisper-cli --help
 ffmpeg -hide_banner -filters | grep -E 'subtitles|drawtext'
+fc-list :lang=zh-tw family | head -3   # 至少要有一個繁中字型；:lang=zh 會連簡中字型一起列
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/font_check.py"  # 印出 cjk_font=… 才算通過
 python3 -c "import os, pathlib; p=pathlib.Path('~/.codex/secrets/groq_api_key').expanduser(); print('Groq key:', 'ok' if os.getenv('GROQ_API_KEY') or p.exists() else 'missing')"
 ```
+
+濾鏡檢查要同時看到 `subtitles` 與 `drawtext`。macOS 上一般的
+`brew install ffmpeg` 沒有這兩個濾鏡，要用 `install_optional_video_tools.sh`
+裝的 `ffmpeg-full`。字型檢查沒有輸出時，燒字幕會變方框字：安裝 Noto Sans TC，
+或改交外掛 SRT。新版 macOS 的蘋方字型檔不在 `/System/Library/Fonts`，不要寫死
+路徑，用 `fc-match "PingFang TC"` 確認 fontconfig 找得到即可。
 
 The shared Auto-Editor wrapper uses the official standalone release rather than
 the lagging PyPI build. If an older user-level `auto-editor` also exists, source
@@ -1760,8 +1914,20 @@ Create 3 candidates:
 - B: curiosity hook
 - C: promise hook
 
+每個候選照「開場鉤子→主體→收尾」三段配時：
+
+| 段落 | 建議長度 | 內容 |
+|---|---|---|
+| 開場鉤子 | 5 秒內 | 一句話丟出痛點、反差或承諾，前面不留空白 |
+| 主體 | 約 45–100 秒，3–6 個字幕段落（最多 8） | 支撐鉤子的說明或示範，段與段之間要接得上 |
+| 收尾 | 5–15 秒 | 結論或行動呼籲，例如看完整影片 |
+
+整支先以 60 秒為目標，上限 120 秒。每個切點都對齊字幕段落的起訖，
+`shorts-candidates.md` 寫出三版的時間碼、每段文字與預估總長。
+
 Write `100_Todo/drafts/<video-id>/shorts-candidates.md` and pause for the user to choose
-A/B/C, ask for new candidates, or provide direct timecodes.
+A/B/C, ask for new candidates, or provide direct timecodes. 非互動執行時寫完
+檔案就停，說明請使用者在檔案裡標記 A／B／C 或填入自訂時間碼。
 
 ## Cutting
 
@@ -1775,6 +1941,21 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/clip_cut.py" \
 
 Default max duration is 120 seconds. If the user specifically wants YouTube
 Shorts feed behavior, target 60 seconds or less.
+
+## 9:16 直式版（使用者明確要求才做）
+
+預設交付原比例。使用者要直式版時，順序是：切片段 → 燒字幕 → 轉直式，
+字幕跟著前景畫面一起縮放，不必重燒：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.py" \
+  "100_Todo/drafts/<video-id>/short-tmp/short_subtitled.mp4" \
+  --out "100_Todo/drafts/<video-id>/short-tmp/short_9x16.mp4"
+```
+
+做法是模糊背景填充：原畫面等比縮進 1080×1920、完整保留（螢幕示範的介面
+不會被裁掉），上下空白用同一畫面放大模糊後補滿。腳本會驗證輸出尺寸與時長，
+先寫本機暫存檔再複製到 `--out`。
 
 ## Short Metadata
 
@@ -1792,6 +1973,7 @@ Short metadata differs from long-form metadata:
 - Avoid cutting in the middle of a sentence.
 - Keep 3-6 segments; too many fragments feel incoherent.
 - Verify output duration with `ffprobe`.
+- 直式版要實際抽一張畫面看，確認前景完整、字幕沒有被切到。
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_SHORT_VIDEO_MD_D964795228
 
 # video-processing-automation/references/smart-cut.md
@@ -1817,6 +1999,35 @@ from the raw video before cutting, timestamps will no longer align.
 暫存檔由系統建立唯一資料夾並於成功或失敗後清理。來源保留不動；探測、
 幀率或轉檔失敗時不啟動 auto-editor，也不把原始 VFR 當作成功的備援輸入。
 
+## 先試剪再剪全片
+
+整支長片直接用錯參數重剪很花時間，所以預設先試剪：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" \
+  "raw/<video-id>/input.mp4" \
+  --out "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" --trial
+```
+
+- 從全片約三分之一處切 45 秒（`--trial-start`、`--trial-seconds` 可改），
+  套用同一組參數剪好，寫到 `<video-id>.cut.trial.mp4`。
+- 請使用者試聽：字尾被吃掉就降 `--threshold` 或加大 `--margin`；停頓太鬆就
+  反過來調。確認後拿掉 `--trial` 剪全片。
+- 使用者明說「照預設直接跑完」才略過試剪。非互動執行時剪完樣本就停，
+  回報樣本位置與要確認的參數。
+
+## 交付保護
+
+- **先寫本機、再複製**：auto-editor 的輸出先放在系統暫存資料夾，確認有畫面、
+  有聲音（原片有的話）、時長不比來源長，才用 `shutil.copy2` 複製到 `--out`
+  並核對檔案大小。`--out` 常在 Google Drive 同步資料夾，讓外部程式直接寫入
+  曾經造成檔案不完整或消失。
+- **黑畫面檢查**：剪完用 ffmpeg `blackdetect` 掃整支輸出（預設最短 0.05 秒，
+  `--black-min-duration` 可調）。有黑段就印出時間、結束代碼 3、**不寫入**
+  `--out`。先檢查原片與幀率前處理；確認原片本來就有黑畫面才加
+  `--allow-black`。
+- 時長以 `HH:MM:SS` 顯示，超過一小時也不會印成「78:30」這種分鐘數。
+
 ## Default Command
 
 ```bash
@@ -1837,6 +2048,11 @@ cockpit so future runs know the reproducible starting point.
 | `--threshold` | `0.04` | Audio volume threshold; higher cuts more |
 | `--margin` | `0.2s` | Keep buffer around speech |
 | `--cfr-fps` | Input average | Override the normalization rate only when needed |
+| `--trial` | 關 | 只剪一段樣本給人試聽 |
+| `--trial-seconds` | `45` | 試剪樣本長度 |
+| `--trial-start` | 全片約 1/3 | 試剪起點秒數 |
+| `--allow-black` | 關 | 確認原片本來有黑畫面時才放行 |
+| `--black-min-duration` | `0.05` | 判定黑段的最短秒數 |
 
 Tuning:
 
@@ -1854,6 +2070,7 @@ Tuning:
   `ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,duration <file>`.
 - Listen to the first 20-30 seconds before continuing to transcription when the
   source is noisy or has music.
+- `smart_cut.py` 沒有回報黑段；有黑段時先查原因（原片、幀率前處理），不要直接加 `--allow-black` 重跑。
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_SMART_CUT_MD_CF9770A7B5
 
 # video-processing-automation/references/source-adaptation.md
@@ -1886,12 +2103,18 @@ upstream registry rather than the portable package.
 - Source repository scripts that require a non-portable local image-generation
   route.
 - Any instruction to depend on another agent's configuration or files.
-- Channel-specific vocabulary, source-specific branding, and vertical-crop
-  defaults.
+- Channel-specific vocabulary（含原本內建在 `apply_vocab.py` 的頻道專用誤聽詞，
+  改成空清單＋`references/vocabulary.example.md`）and source-specific branding.
+- 直式版不是預設步驟。上游的直式版其實不裁切內容，而是模糊背景填充；本 skill
+  以 `make_vertical.py` 自行實作同一做法，只在使用者明確要求時使用。
 
 The local adaptation keeps silence alignment opt-in and retains project-local
-vocabulary files; it does not import the source repository's channel terms or
-vertical-video workflow.
+vocabulary files; it does not import the source repository's channel terms.
+
+2026-11-27 補強（依上游流程比對後以自己的寫法實作）：剪輯先寫本機再複製、
+`blackdetect` 黑畫面閘門、45 秒試剪、`HH:MM:SS` 時長、Groq 超量改走本機與
+`--prompt-file`、詞彙防重複替換與跨段英文提示、清字規則與專有名詞必要關卡、
+fontconfig 找字型與方框字檢查、封面與 metadata 規則、非互動執行停點。
 
 ## Codex Adaptation
 
@@ -2036,56 +2259,79 @@ MPS 版另有逐字時間碼失敗、英文空白與混合語言退化問題。�
 6. 每次交付都記錄實際引擎；若發生 fallback，同時記錄 Groq 失敗原因。
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_STT_ROUTE_GUIDE_MD_34B007D358
 
+# video-processing-automation/references/vocabulary.example.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/references/vocabulary.example.md")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/vocabulary.example.md" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_VOCABULARY_EXAMPLE_MD_405F45C5F8'
+# 專案詞彙表範例
+
+# 這是範例，不會自動套用。複製到專案的 200_Reference/vocabulary.md，
+# 刪掉用不到的行，再補上自己的人名、產品名與常被聽錯的詞。
+# 格式：一行一條，「聽錯的字=>正確的字」或用 Tab 分隔；以 # 開頭的行會被略過。
+# 只針對某一段的修正寫成「段號:原文=>新文」，例如 12:蘋果=>Apple，不會影響其他段。
+# 正確寫法若包含聽錯的字（例如 Agen 改成 Agent），已經寫對的地方不會被重複替換。
+
+# 工具與產品名（聽寫常拆字或拆成兩個詞；依你的領域增刪）
+Git Hub=>GitHub
+Chat GPT=>ChatGPT
+Notebook LM=>NotebookLM
+Code X=>Codex
+You Tube=>YouTube
+Power Point=>PowerPoint
+
+# 同音或近音誤字
+翻例=>範例
+原始黑體=>思源黑體
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_VOCABULARY_EXAMPLE_MD_405F45C5F8
+
 # video-processing-automation/scripts/apply_vocab.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_APPLY_VOCAB_PY_5FD98DDBE6'
 #!/usr/bin/env python3
 """對 SRT 做機械式詞彙替換（只動文字行，時間碼與段號原封不動）。
 
-替換清單包含可攜式預設值，也可讀取專案詞彙表。
+內建清單預設是空的；誤聽詞一律寫在專案詞彙表。可攜範例見
+references/vocabulary.example.md，可複製到專案的 200_Reference/vocabulary.md 再改。
 用法：
   python3 apply_vocab.py <in.srt> --out <out.srt>
   python3 apply_vocab.py <in.srt> --out <out.srt> --vocab 200_Reference/vocabulary.md
+
+替換後會列出「英文詞可能被切在兩段之間」的位置，供人工確認；不自動合併。
 """
 import argparse
 import re
 import sys
 from pathlib import Path
 
-# 順序重要：先替換長詞，避免短詞先吃掉。
-# 這份清單是可攜式預設值；專案若有頻道名、人名、產品名，請依該專案另行擴充。
-DEFAULT_REPLACEMENTS = [
-    # Codex / OpenAI 工具常見誤聽
-    ("CloudX", "Codex"),
-    ("Cloud X", "Codex"),
-    ("CodeX", "Codex"),
-    ("Code X", "Codex"),
-    ("DexDex", "Codex"),
-    ("Dex Dex", "Codex"),
-    ("dex dex", "Codex"),
-    # 其他 AI 工具
-    ("Notebook AM", "NotebookLM"),
-    ("notebook AM", "NotebookLM"),
-    ("Notebook LM", "NotebookLM"),
-    ("notebook LM", "NotebookLM"),
-    ("NotebookAM", "NotebookLM"),
-    ("notebookLM", "NotebookLM"),
-    ("ImageR", "Image 2"),
-    ("Image R", "Image 2"),
-    ("GPT Image 2", "GPT-Image 2"),
-    ("GPT-Image2", "GPT-Image 2"),
-    # 錯字
-    ("斷考", "段考"),
-    ("Signard型", "三角形"),
-    ("Signard 型", "三角形"),
-    ("翻例", "範例"),
-    ("原始黑體", "思源黑體"),
-    ("烤卷", "考卷"),
-    ("用字按鈕", "用一個按鈕"),
-    ("五文字", "無文字"),
-    ("全然登地", "飛天遁地"),
-    ("飛天遁地啊", "飛天遁地"),
-]
+# 內建替換刻意留空：頻道、課程或個人的專有詞屬於專案輸入，不放進全域 skill。
+DEFAULT_REPLACEMENTS: list[tuple[str, str]] = []
+
+
+def already_correct(text: str, match_at: int, old: str, new: str) -> bool:
+    """命中處的上下文若已經是正確寫法就跳過，避免 Agen=>Agent 把 Agent 變成 Agentt。"""
+    if old not in new:
+        return False
+    offset = new.find(old)
+    while offset != -1:
+        start = match_at - offset
+        if start >= 0 and text[start:start + len(new)] == new:
+            return True
+        offset = new.find(old, offset + 1)
+    return False
+
+
+def replace_guarded(text: str, old: str, new: str) -> str:
+    if not old:
+        return text
+    parts = []
+    cursor = 0
+    match_at = text.find(old)
+    while match_at != -1:
+        parts.append(text[cursor:match_at])
+        parts.append(old if already_correct(text, match_at, old, new) else new)
+        cursor = match_at + len(old)
+        match_at = text.find(old, cursor)
+    parts.append(text[cursor:])
+    return "".join(parts)
 
 
 def load_project_replacements(vocab_path: Path | None, src: Path) -> list[tuple[str, str]]:
@@ -2119,7 +2365,7 @@ def load_project_replacements(vocab_path: Path | None, src: Path) -> list[tuple[
 
 def apply(text: str, replacements: list[tuple[str, str]]) -> str:
     for old, new in replacements:
-        text = text.replace(old, new)
+        text = replace_guarded(text, old, new)
     return text
 
 
@@ -2183,7 +2429,8 @@ def _replace_joined_text(
             output_owners.extend(owners[cursor:match_at])
             matched_owners = owners[match_at:match_at + len(old)]
             owner_runs = _owner_runs(matched_owners)
-            if len(owner_runs) > 1 and len(new) < len(owner_runs):
+            if already_correct(joined_text, match_at, old, new) or (
+                    len(owner_runs) > 1 and len(new) < len(owner_runs)):
                 output_parts.append(old)
                 output_owners.extend(matched_owners)
                 cursor = match_at + len(old)
@@ -2216,8 +2463,23 @@ def apply_across_blocks(bodies: list[str], replacements: list[tuple[str, str]]) 
     return result
 
 
+TRAILING_LATIN = re.compile(r"([A-Za-z][A-Za-z0-9.+#'-]*)\s*$")
+LEADING_LATIN = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9.+#'-]*)")
+
+
+def split_english_fragments(identifiers: list[str], bodies: list[str]) -> list[tuple[str, str, str, str]]:
+    """列出前一段以英文結尾、下一段以英文或數字開頭的交界，可能是一個詞被切開。"""
+    findings = []
+    for index in range(len(bodies) - 1):
+        tail = TRAILING_LATIN.search(bodies[index])
+        head = LEADING_LATIN.search(bodies[index + 1])
+        if tail and head:
+            findings.append((identifiers[index], identifiers[index + 1], tail[1], head[1]))
+    return findings
+
+
 def process_srt(src: Path, dst: Path, vocab_path: Path | None = None,
-                scoped_rules: list[tuple[str, str, str]] | None = None) -> None:
+                scoped_rules: list[tuple[str, str, str]] | None = None) -> list[tuple[str, str, str, str]]:
     project_rules = load_project_replacements(vocab_path, src)
     scoped_rules = list(scoped_rules or [])
     replacements = []
@@ -2255,7 +2517,7 @@ def process_srt(src: Path, dst: Path, vocab_path: Path | None = None,
         position = identifiers.index(identifier)
         if old not in updated_bodies[position]:
             raise ValueError(f"段號 {identifier} 找不到指定原字，未寫入輸出")
-        updated_bodies[position] = updated_bodies[position].replace(old, new)
+        updated_bodies[position] = replace_guarded(updated_bodies[position], old, new)
         if not updated_bodies[position].strip():
             raise ValueError(f"段號 {identifier} 的修正會清空字幕")
 
@@ -2268,6 +2530,12 @@ def process_srt(src: Path, dst: Path, vocab_path: Path | None = None,
     dst.write_text("".join(output), encoding="utf-8")
     print(f"[OK] 輸出 {dst}")
     print(f"     {n_replaced} 段有替換")
+    fragments = split_english_fragments(identifiers, updated_bodies)
+    if fragments:
+        print(f"[CHECK] {len(fragments)} 處英文可能被切在兩段之間，請人工確認（不自動合併）：")
+        for left_id, right_id, tail, head in fragments:
+            print(f"     段 {left_id}→{right_id}：「{tail}」｜「{head}」")
+    return fragments
 
 
 def main() -> int:
@@ -2304,13 +2572,26 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles.p
 """
 burn_subtitles.py — 使用 OpenCV & Pillow 將 SRT 字幕燒錄進影片中。
 解決 ffmpeg 沒有 subtitles 濾鏡的問題。
+
+字型由 fontconfig 依名稱尋找（font_check.py），不寫死蘋方檔案路徑。
+Pillow 沒有後備字型，所以燒錄前先逐字確認字型畫得出來；有缺字就停下，
+改交外掛 SRT。燒完抽一張檢查畫面（預設 <srt 主檔名>.burn-check.png）。
+
+用法：
+  python3 burn_subtitles.py <input_video> <input_srt> <output_video> [--check-frame 檢查.png]
 """
+import argparse
+import shutil
+import subprocess
 import sys
 import re
+import tempfile
 import cv2
 import numpy as np
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
+
+import font_check
 
 
 def parse_time(tc_str: str) -> float:
@@ -2343,28 +2624,27 @@ def parse_srt(srt_path: Path):
     return subs
 
 
-def get_system_font() -> str:
-    # 優先使用 macOS 蘋方字體，其次是黑體、Arial 等
-    candidates = [
-        "/System/Library/Fonts/PingFang.ttc",
-        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-        "/System/Library/Fonts/STHeiti Light.ttc",
-        "/Library/Fonts/Microsoft/Arial.ttf",
-    ]
-    for c in candidates:
-        if Path(c).exists():
-            return c
-    return ""  # 找不到則使用 Pillow 預設字體
+def get_system_font() -> tuple[str, int]:
+    """經 fontconfig 找繁中字型，回傳 (檔案, 字型索引)；找不到回傳 ("", 0)。"""
+    found = font_check.find_cjk_font()
+    if found:
+        return found[1], found[2]
+    # 沒有 fontconfig 時的最後備援（Windows 微軟正黑體、舊版 macOS 黑體）
+    for candidate in ("C:/Windows/Fonts/msjh.ttc", "/System/Library/Fonts/STHeiti Medium.ttc",
+                      "/System/Library/Fonts/STHeiti Light.ttc"):
+        if Path(candidate).exists():
+            return candidate, 0
+    return "", 0
 
 
 def main():
-    if len(sys.argv) < 4:
-        print("Usage: python3 burn_subtitles.py <input_video> <input_srt> <output_video>")
-        sys.exit(1)
-
-    in_video = Path(sys.argv[1])
-    in_srt = Path(sys.argv[2])
-    out_video = Path(sys.argv[3])
+    parser = argparse.ArgumentParser(description="OpenCV + Pillow 字幕燒錄（FFmpeg 缺 subtitles 濾鏡時的備援）")
+    parser.add_argument("input_video", type=Path)
+    parser.add_argument("input_srt", type=Path)
+    parser.add_argument("output_video", type=Path)
+    parser.add_argument("--check-frame", type=Path, help="檢查用畫面，預設 <srt 主檔名>.burn-check.png")
+    args = parser.parse_args()
+    in_video, in_srt, out_video = args.input_video, args.input_srt, args.output_video
 
     if not in_video.exists():
         sys.exit(f"Input video not found: {in_video}")
@@ -2374,6 +2654,15 @@ def main():
     # 解析字幕
     subs = parse_srt(in_srt)
     print(f"[INFO] 載入 {len(subs)} 段字幕。")
+
+    font_path, font_index = get_system_font()
+    if not font_path:
+        sys.exit("[STOP] 找不到可顯示繁體中文的字型；燒進去會變方框字。請改交外掛 SRT，或安裝 Noto Sans TC。")
+    missing = font_check.missing_glyphs(font_path, font_index, "".join(text for _, _, text in subs))
+    if missing:
+        sys.exit(f"[STOP] 字型 {font_path} 畫不出 {len(missing)} 個字（例：{''.join(missing[:10])}），"
+                 "燒進去會變方框字。請改交外掛 SRT，或換字型後重跑。")
+    print(f"[INFO] 使用字體: {font_path}（索引 {font_index}）")
 
     # 開啟視訊
     cap = cv2.VideoCapture(str(in_video))
@@ -2391,16 +2680,18 @@ def main():
     out_dir = out_video.parent
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    tmp_output = out_dir / f"tmp_silent_{out_video.name}"
+    # 暫存檔放本機，不放在可能是雲端同步的輸出資料夾
+    work_dir = Path(tempfile.mkdtemp(prefix="subtitle-burn-cv-"))
+    tmp_output = work_dir / f"silent{out_video.suffix or '.mp4'}"
+    tmp_final = work_dir / f"final{out_video.suffix or '.mp4'}"
     writer = cv2.VideoWriter(str(tmp_output), fourcc, fps, (width, height))
     if not writer.isOpened():
+        shutil.rmtree(work_dir, ignore_errors=True)
         sys.exit("Error opening video writer")
 
-    font_path = get_system_font()
-    print(f"[INFO] 使用字體: {font_path or 'Pillow Default'}")
-
-    frame_idx = 0
     font_size = int(height * 0.038) # 根據高度動態計算合適的字體大小 (例如 1080p 下約 41px)
+    font = ImageFont.truetype(font_path, font_size, index=font_index)
+    frame_idx = 0
 
     while cap.isOpened():
         ret, frame = cap.read()
@@ -2420,12 +2711,6 @@ def main():
             # 轉換影像格式 (BGR to RGB)
             img_pil = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
             draw = ImageDraw.Draw(img_pil)
-
-            # 載入字體
-            if font_path:
-                font = ImageFont.truetype(font_path, font_size)
-            else:
-                font = ImageFont.load_default()
 
             lines = current_text.splitlines()
 
@@ -2466,32 +2751,35 @@ def main():
     print("[INFO] 影像渲染完成，開始合併音軌...")
 
     # 使用 ffmpeg 將原始影片的音軌與剛才處理的無聲影片進行無損合併
-    import subprocess
     cmd = [
         "ffmpeg", "-y",
         "-i", str(tmp_output),
         "-i", str(in_video),
         "-map", "0:v",
-        "-map", "1:a",
+        "-map", "1:a?",
         "-c:v", "copy",
         "-c:a", "copy",
-        str(out_video)
+        str(tmp_final)
     ]
 
     print(f"[CMD] {' '.join(cmd)}")
     rc = subprocess.call(cmd)
-
-    # 刪除暫存無聲影片
-    if tmp_output.exists():
+    try:
+        if rc != 0:
+            sys.exit(f"[ERR] ffmpeg 合併音軌失敗，退出碼 {rc}")
+        check_frame = args.check_frame or font_check.default_check_path(in_srt)
         try:
-            tmp_output.unlink()
-        except OSError:
-            pass
-
-    if rc == 0:
+            seconds, _ = font_check.check_timestamp(in_srt)
+            if font_check.extract_check_frame("ffmpeg", tmp_final, seconds, check_frame):
+                print(f"[CHECK] 請打開 {check_frame} 確認沒有方框字；有方框就改交外掛 SRT。")
+        except ValueError as exc:
+            print(f"[WARN] 無法抽檢查畫面：{exc}")
+        shutil.copy2(tmp_final, out_video)
+        if out_video.stat().st_size != tmp_final.stat().st_size:
+            sys.exit(f"[ERR] 複製到 {out_video} 後大小不符，請重跑")
         print(f"[OK] 字幕影片製作完成：{out_video}")
-    else:
-        sys.exit(f"[ERR] ffmpeg 合併音軌失敗，退出碼 {rc}")
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":
@@ -2503,7 +2791,14 @@ chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitle
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles_ffmpeg.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles_ffmpeg.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_BURN_SUBTITLES_FFMPEG_PY_7FBD172C8C'
 #!/usr/bin/env python3
-"""Burn SRT subtitles with the shared FFmpeg Full/libass build."""
+"""Burn SRT subtitles with the shared FFmpeg Full/libass build.
+
+字型由 fontconfig 依名稱尋找（PingFang TC、Noto Sans TC…），不寫死檔案路徑。
+ffmpeg 缺字時仍會回傳成功，所以燒完會：
+1. 掃 libass 的「找不到後備字型」訊息，有就不交付；
+2. 抽一張含中文字幕的畫面（預設 <srt 主檔名>.burn-check.png）給人或 Agent 看有沒有方框字。
+燒錄先寫本機暫存檔，檢查通過才複製到 --out。
+"""
 
 from __future__ import annotations
 
@@ -2513,6 +2808,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+import font_check
+
+MISSING_GLYPH_MARKERS = ("failed to find any fallback",)
+EXIT_FONT = 3
+EXIT_GLYPHS = 4
 
 
 def ffmpeg_command() -> str | None:
@@ -2540,6 +2841,31 @@ def supports_subtitles(ffmpeg: str) -> bool:
     )
 
 
+def resolve_font(requested: str | None) -> tuple[str | None, str]:
+    """回傳 (字型名稱, 說明)。名稱為 None 代表確定找不到繁中字型。"""
+    if not font_check.fontconfig_available():
+        name = requested or "PingFang TC"
+        return name, f"fc-match 不在 PATH，無法預先確認字型，直接交給 libass：{name}"
+    found = font_check.find_cjk_font(requested)
+    if not found:
+        target = requested or "任何繁中字型"
+        return None, f"fontconfig 找不到 {target}"
+    family, font_file, index = found
+    return family, f"{family}（{font_file}，索引 {index}）"
+
+
+def run_and_scan(command: list[str]) -> tuple[int, list[str]]:
+    """執行 ffmpeg，照常顯示訊息，同時收集 libass 缺字訊息。"""
+    hits: list[str] = []
+    process = subprocess.Popen(command, stderr=subprocess.PIPE, text=True, errors="replace")
+    assert process.stderr is not None
+    for line in process.stderr:
+        sys.stderr.write(line)
+        if any(marker in line for marker in MISSING_GLYPH_MARKERS):
+            hits.append(line.strip())
+    return process.wait(), hits
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Burn SRT with FFmpeg Full while preserving source dimensions."
@@ -2547,11 +2873,13 @@ def main() -> int:
     parser.add_argument("video", type=Path)
     parser.add_argument("srt", type=Path)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--font-name", default="PingFang TC")
+    parser.add_argument("--font-name", help="字型名稱；預設依序找 PingFang TC、Noto Sans TC 等繁中字型")
     parser.add_argument("--font-size", type=int, default=20)
     parser.add_argument("--margin-v", type=int, default=42)
     parser.add_argument("--crf", type=int, default=18)
     parser.add_argument("--preset", default="medium")
+    parser.add_argument("--check-frame", type=Path,
+                        help="檢查用畫面輸出位置，預設 <srt 主檔名>.burn-check.png")
     args = parser.parse_args()
 
     ffmpeg = ffmpeg_command()
@@ -2569,12 +2897,21 @@ def main() -> int:
             print(f"Input file does not exist: {path}", file=sys.stderr)
             return 2
 
+    font_name, font_note = resolve_font(args.font_name)
+    if font_name is None:
+        print(f"[STOP] {font_note}；燒進去會變方框字。請改交外掛 SRT，"
+              "或安裝 Noto Sans TC 後重跑。", file=sys.stderr)
+        return EXIT_FONT
+    print(f"[INFO] 字型：{font_note}")
+
+    check_frame = args.check_frame or font_check.default_check_path(args.srt)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="subtitle-burn-") as temp_dir:
         subtitle = Path(temp_dir) / "subtitles.srt"
+        temp_output = Path(temp_dir) / f"burned{args.out.suffix or '.mp4'}"
         shutil.copy2(args.srt, subtitle)
         style = (
-            f"FontName={args.font_name},FontSize={args.font_size},"
+            f"FontName={font_name},FontSize={args.font_size},"
             "PrimaryColour=&H00F9FAFB,OutlineColour=&H80000000,"
             f"BorderStyle=1,Outline=2,Shadow=0,MarginV={args.margin_v},Alignment=2"
         )
@@ -2600,11 +2937,29 @@ def main() -> int:
             "copy",
             "-movflags",
             "+faststart",
-            str(args.out),
+            str(temp_output),
         ]
-        completed = subprocess.run(command, check=False)
-    if completed.returncode:
-        return completed.returncode
+        returncode, glyph_errors = run_and_scan(command)
+        if returncode:
+            return returncode
+        if glyph_errors:
+            print(f"[STOP] libass 回報 {len(glyph_errors)} 筆缺字（例：{glyph_errors[0]}）。"
+                  f"未寫入 {args.out}；請改交外掛 SRT。", file=sys.stderr)
+            return EXIT_GLYPHS
+        try:
+            seconds, sample_text = font_check.check_timestamp(args.srt)
+        except ValueError as exc:
+            print(f"[WARN] 無法挑檢查畫面：{exc}", file=sys.stderr)
+        else:
+            if font_check.extract_check_frame(ffmpeg, temp_output, seconds, check_frame):
+                print(f"[CHECK] 請打開 {check_frame}（{seconds:.1f}s，字幕「{sample_text[:20]}」）"
+                      "確認沒有方框字；有方框就不要交付燒錄版，改交外掛 SRT。")
+            else:
+                print("[WARN] 抽檢查畫面失敗，交付前請手動播放確認字幕字型。", file=sys.stderr)
+        shutil.copy2(temp_output, args.out)
+        if args.out.stat().st_size != temp_output.stat().st_size:
+            print(f"[ERR] 複製到 {args.out} 後大小不符，請重跑。", file=sys.stderr)
+            return 1
     print(f"Wrote FFmpeg/libass subtitle burn without cropping: {args.out}")
     return 0
 
@@ -2997,6 +3352,178 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_CONVERT_SRT_TRADITIONAL_PY_14C99C9682
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/convert_srt_traditional.py"
 
+# video-processing-automation/scripts/font_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/font_check.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/font_check.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_FONT_CHECK_PY_32059E9F09'
+#!/usr/bin/env python3
+"""用 fontconfig 找能顯示繁體中文的字型，並在燒字幕後抽一張畫面檢查方框字。
+
+不寫死字型檔路徑：新版 macOS 的蘋方已不在 /System/Library/Fonts，
+改由 fontconfig 依字型名稱查詢。直接執行本檔可當環境檢查：
+
+  python3 font_check.py            # 印出找到的字型，找不到時結束代碼 1
+  python3 font_check.py --family "Noto Sans TC"
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+PREFERRED_FAMILIES = (
+    "PingFang TC",
+    "Noto Sans TC",
+    "Noto Sans CJK TC",
+    "Source Han Sans TC",
+    "Heiti TC",
+)
+CJK_CHARACTER = re.compile(r"[㐀-鿿豈-﫿]")
+TIMECODE = re.compile(r"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})")
+
+
+def fontconfig_available() -> bool:
+    return shutil.which("fc-match") is not None
+
+
+def fc_match(family: str) -> tuple[str, str, int] | None:
+    """回傳 (字型名稱, 檔案, 字型索引)；fontconfig 換成別的字型時視為找不到。"""
+    if not fontconfig_available():
+        return None
+    result = subprocess.run(
+        ["fc-match", "-f", "%{family}|%{file}|%{index}", f"{family}:lang=zh-tw"],
+        capture_output=True, text=True, errors="replace", check=False,
+    )
+    if result.returncode or result.stdout.count("|") < 2:
+        return None
+    families, font_file, index = result.stdout.rsplit("|", 2)
+    names = [name.strip().replace("\\", "") for name in families.split(",")]
+    if family.casefold() not in {name.casefold() for name in names}:
+        return None
+    if not Path(font_file).is_file() or not covers_traditional_chinese(family):
+        return None
+    return family, font_file, int(index or 0)
+
+
+def covers_traditional_chinese(family: str) -> bool:
+    """fc-match 只比名稱；再用 fc-list 確認這個字型真的涵蓋繁體中文。"""
+    if shutil.which("fc-list") is None:
+        return True
+    result = subprocess.run(
+        ["fc-list", f"{family}:lang=zh-tw", "file"],
+        capture_output=True, text=True, errors="replace", check=False,
+    )
+    return bool(result.stdout.strip())
+
+
+def first_listed_cjk_font() -> tuple[str, str, int] | None:
+    if shutil.which("fc-list") is None:
+        return None
+    result = subprocess.run(
+        ["fc-list", ":lang=zh-tw", "-f", "%{family[0]}|%{file}|%{index}\n"],
+        capture_output=True, text=True, errors="replace", check=False,
+    )
+    for line in sorted(result.stdout.splitlines()):
+        if line.count("|") < 2:
+            continue
+        family, font_file, index = line.rsplit("|", 2)
+        if Path(font_file).is_file():
+            return family.replace("\\", ""), font_file, int(index or 0)
+    return None
+
+
+def find_cjk_font(preferred: str | None = None) -> tuple[str, str, int] | None:
+    """依序找指定字型、常見繁中字型，最後取 fc-list 第一個繁中字型。"""
+    if preferred:
+        return fc_match(preferred)
+    for family in PREFERRED_FAMILIES:
+        found = fc_match(family)
+        if found:
+            return found
+    return first_listed_cjk_font()
+
+
+def _seconds(groups: tuple[str, ...]) -> float:
+    hours, minutes, seconds, millis = (int(value) for value in groups)
+    return hours * 3600 + minutes * 60 + seconds + millis / 1000
+
+
+def check_timestamp(srt_path: Path) -> tuple[float, str]:
+    """挑第一段含中文字的字幕，回傳其中點秒數與文字；沒有中文就取第一段。"""
+    content = srt_path.read_text(encoding="utf-8-sig")
+    fallback: tuple[float, str] | None = None
+    for block in re.split(r"\r?\n\s*\r?\n", content):
+        lines = block.strip().splitlines()
+        if len(lines) < 3:
+            continue
+        match = TIMECODE.search(lines[1])
+        if not match:
+            continue
+        start, end = _seconds(match.groups()[:4]), _seconds(match.groups()[4:])
+        text = " ".join(lines[2:])
+        candidate = ((start + end) / 2, text)
+        if CJK_CHARACTER.search(text):
+            return candidate
+        fallback = fallback or candidate
+    if fallback is None:
+        raise ValueError(f"{srt_path} 沒有可讀的字幕段")
+    return fallback
+
+
+def default_check_path(srt_path: Path) -> Path:
+    return srt_path.with_suffix(".burn-check.png")
+
+
+def extract_check_frame(ffmpeg: str, video: Path, seconds: float, out_png: Path) -> bool:
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(
+        [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+         "-ss", f"{seconds:.3f}", "-i", str(video), "-frames:v", "1", str(out_png)],
+        check=False,
+    )
+    return result.returncode == 0 and out_png.is_file() and out_png.stat().st_size > 0
+
+
+def missing_glyphs(font_file: str, index: int, text: str) -> list[str]:
+    """用 Pillow 比對每個字與 .notdef 方框的繪製結果，回傳字型畫不出來的字。"""
+    from PIL import Image, ImageDraw, ImageFont
+
+    font = ImageFont.truetype(font_file, 48, index=index)
+
+    def render(character: str) -> bytes:
+        image = Image.new("L", (72, 72))
+        ImageDraw.Draw(image).text((6, 6), character, font=font, fill=255)
+        return image.tobytes()
+
+    notdef = render("\U0010FFFD")
+    return sorted({character for character in text
+                   if not character.isspace() and render(character) == notdef})
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="檢查 fontconfig 能否找到繁體中文字型")
+    parser.add_argument("--family", help="指定要檢查的字型名稱，例如 \"PingFang TC\"")
+    args = parser.parse_args()
+    if not fontconfig_available():
+        print("fontconfig 的 fc-match 不在 PATH；macOS 可用 brew install fontconfig", file=sys.stderr)
+        return 1
+    found = find_cjk_font(args.family)
+    if not found:
+        print("找不到可顯示繁體中文的字型；燒字幕會出現方框字，請改交外掛 SRT 或安裝 Noto Sans TC",
+              file=sys.stderr)
+        return 1
+    family, font_file, index = found
+    print(f"cjk_font={family} index={index} file={font_file}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_FONT_CHECK_PY_32059E9F09
+
 # video-processing-automation/scripts/install_optional_video_tools.sh
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_optional_video_tools.sh")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_optional_video_tools.sh" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_INSTALL_OPTIONAL_VIDEO_TOOLS_SH_D4398C6F8B'
@@ -3233,6 +3760,130 @@ write_wrappers
 log "optional video tools installed"
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_INSTALL_OPTIONAL_VIDEO_TOOLS_SH_D4398C6F8B
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_optional_video_tools.sh"
+
+# video-processing-automation/scripts/make_vertical.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_MAKE_VERTICAL_PY_8CED7658D1'
+#!/usr/bin/env python3
+"""把橫式影片做成 9:16 直式版：原畫面完整保留，上下空白用模糊放大的同一畫面填滿。
+
+只在使用者明確要直式版時使用；預設流程維持原始比例。
+前景畫面等比縮放、不裁切，螢幕示範的介面與已燒字幕都會完整留在畫面內；
+被放大裁切的只有當背景的模糊層。輸出先寫本機暫存檔，驗證尺寸與時長後才複製到 --out。
+
+用法：
+  python3 make_vertical.py 輸入.mp4 --out 輸出_9x16.mp4 [--width 1080 --height 1920]
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+def build_filter(width: int, height: int, blur: float) -> str:
+    """背景：放大到蓋滿畫布再模糊；前景：等比縮到畫布內，置中疊上去。"""
+    return (
+        "[0:v]split=2[backdrop][content];"
+        f"[backdrop]scale={width}:{height}:force_original_aspect_ratio=increase,"
+        f"crop={width}:{height},gblur=sigma={blur}[blurred];"
+        f"[content]scale={width}:{height}:force_original_aspect_ratio=decrease,"
+        "scale=trunc(iw/2)*2:trunc(ih/2)*2[fitted];"
+        "[blurred][fitted]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p[vertical]"
+    )
+
+
+def probe(path: Path) -> tuple[int, int, float]:
+    """回傳 (寬, 高, 秒數)。"""
+    size = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0",
+         "-show_entries", "stream=width,height", "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    duration = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    for line in size.splitlines():
+        fields = [field.strip() for field in line.split(",") if field.strip()]
+        if len(fields) >= 2 and fields[0].isdigit() and fields[1].isdigit():
+            return int(fields[0]), int(fields[1]), float(duration.strip())
+    raise ValueError(f"讀不到 {path} 的畫面尺寸")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="橫式影片轉 9:16（模糊背景填充，內容不裁切）")
+    parser.add_argument("input", type=Path, help="輸入影片（要字幕就先用已燒字幕版）")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--width", type=int, default=1080)
+    parser.add_argument("--height", type=int, default=1920)
+    parser.add_argument("--blur", type=float, default=24.0, help="背景模糊強度（gblur sigma），預設 24")
+    parser.add_argument("--crf", type=int, default=20)
+    parser.add_argument("--preset", default="medium")
+    args = parser.parse_args()
+
+    if not args.input.is_file():
+        print(f"[ERR] 找不到輸入檔：{args.input}", file=sys.stderr)
+        return 2
+    if args.width <= 0 or args.height <= 0 or args.width % 2 or args.height % 2:
+        print("[ERR] --width／--height 必須是正偶數（H.264 限制）", file=sys.stderr)
+        return 2
+    if args.input.resolve() == args.out.resolve():
+        print("[ERR] 輸出不能覆寫輸入影片", file=sys.stderr)
+        return 2
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        print("[ERR] 找不到 ffmpeg／ffprobe", file=sys.stderr)
+        return 2
+
+    try:
+        source_duration = probe(args.input)[2]
+    except (subprocess.SubprocessError, ValueError) as exc:
+        print(f"[ERR] 無法讀取輸入：{exc}", file=sys.stderr)
+        return 2
+
+    with tempfile.TemporaryDirectory(prefix="vertical-") as temp_dir:
+        temp_output = Path(temp_dir) / f"vertical{args.out.suffix or '.mp4'}"
+        command = [
+            "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+            "-i", str(args.input),
+            "-filter_complex", build_filter(args.width, args.height, args.blur),
+            "-map", "[vertical]", "-map", "0:a?",
+            "-c:v", "libx264", "-crf", str(args.crf), "-preset", args.preset,
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+            str(temp_output),
+        ]
+        completed = subprocess.run(command, check=False)
+        if completed.returncode:
+            print(f"[ERR] ffmpeg 轉直式失敗，退出碼 {completed.returncode}", file=sys.stderr)
+            return completed.returncode
+        try:
+            width, height, duration = probe(temp_output)
+        except (subprocess.SubprocessError, ValueError) as exc:
+            print(f"[ERR] 無法驗證輸出：{exc}", file=sys.stderr)
+            return 1
+        if (width, height) != (args.width, args.height):
+            print(f"[ERR] 輸出尺寸 {width}x{height}，應為 {args.width}x{args.height}", file=sys.stderr)
+            return 1
+        if abs(duration - source_duration) > 1.0:
+            print(f"[ERR] 輸出 {duration:.2f}s 與來源 {source_duration:.2f}s 差太多", file=sys.stderr)
+            return 1
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(temp_output, args.out)
+        if args.out.stat().st_size != temp_output.stat().st_size:
+            print(f"[ERR] 複製到 {args.out} 後大小不符，請重跑", file=sys.stderr)
+            return 1
+    print(f"[OK] 直式版 {args.width}x{args.height}（模糊背景、內容未裁切）：{args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_MAKE_VERTICAL_PY_8CED7658D1
 
 # video-processing-automation/scripts/mix_audio.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py")"
@@ -3701,11 +4352,18 @@ chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py"
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_REVIEW_SUBTITLE_TERMS_PY_FB64287DCF'
 #!/usr/bin/env python3
-"""以專案詞表列出待確認字幕，唯讀產生 Markdown，不自動判定錯字。"""
+"""以專案詞表列出待確認字幕，唯讀產生 Markdown，不自動判定錯字。
+
+加 --auto 會另外逐段列出英文字詞與數字（產品名、版本、金額、日期常在這裡出錯）。
+人名、組織名與中文產品名機器抓不準，仍要由 Agent 逐段讀過補進表格，再交給使用者確認。
+"""
 
 import argparse
 from pathlib import Path
 import re
+
+LATIN_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9.+#'-]*")
+NUMBER_TOKEN = re.compile(r"\d[\d,.:/%]*|[零〇一二兩三四五六七八九十百千萬億]+(?=[個年月日號點元塊分秒歲倍成次位人台張%])")
 
 
 def read_terms(path: Path | None, explicit: list[str]) -> list[str]:
@@ -3719,7 +4377,13 @@ def read_terms(path: Path | None, explicit: list[str]) -> list[str]:
     return list(dict.fromkeys(term for term in terms if term))
 
 
-def review_rows(content: str, terms: list[str]) -> list[tuple[str, str, str, list[str]]]:
+def auto_candidates(body: str) -> list[str]:
+    found = [f"英文:{token}" for token in LATIN_TOKEN.findall(body)]
+    found += [f"數字:{token}" for token in NUMBER_TOKEN.findall(body)]
+    return list(dict.fromkeys(found))
+
+
+def review_rows(content: str, terms: list[str], auto: bool = False) -> list[tuple[str, str, str, list[str]]]:
     rows = []
     for block in re.split(r"\r?\n\s*\r?\n", content):
         lines = block.splitlines()
@@ -3727,6 +4391,8 @@ def review_rows(content: str, terms: list[str]) -> list[tuple[str, str, str, lis
             continue
         body = " ".join(lines[2:])
         matches = [term for term in terms if term.casefold() in body.casefold()]
+        if auto:
+            matches += auto_candidates(body)
         if matches:
             rows.append((lines[0], lines[1], body, matches))
     return rows
@@ -3742,19 +4408,26 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--vocab", type=Path)
     parser.add_argument("--term", action="append", default=[])
+    parser.add_argument("--auto", action="store_true", help="另外逐段列出英文字詞與數字")
     args = parser.parse_args()
     if args.out.resolve() in {args.src.resolve(), args.vocab.resolve() if args.vocab else None}:
         parser.error("報表不能覆寫字幕或詞表")
     terms = read_terms(args.vocab, args.term)
-    rows = review_rows(args.src.read_text(encoding="utf-8-sig"), terms)
-    status = "待人工確認；命中不代表錯誤。" if terms else "未載入詞表，本次未審查，不能判為沒有疑慮。"
+    rows = review_rows(args.src.read_text(encoding="utf-8-sig"), terms, args.auto)
+    if terms or args.auto:
+        status = "待人工確認；命中不代表錯誤。"
+        if args.auto:
+            status += "自動候選只涵蓋英文與數字，人名、組織名、中文產品名仍要逐段補列。"
+    else:
+        status = "未載入詞表，本次未審查，不能判為沒有疑慮。"
     output = ["# 字幕術語確認表", "", status, "", "| 段號 | 時間碼 | 原文 | 命中詞 | 確認後文字 |", "| --- | --- | --- | --- | --- |"]
     for number, timecode, body, matches in rows:
         cells = [number, timecode, body, "、".join(matches), ""]
         output.append("| " + " | ".join(markdown_cell(cell) for cell in cells) + " |")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("\n".join(output) + "\n", encoding="utf-8")
-    print(f"review={'pending' if terms else 'not-run'} terms={len(terms)} matched_segments={len(rows)}")
+    print(f"review={'pending' if terms or args.auto else 'not-run'} terms={len(terms)} "
+          f"auto={'on' if args.auto else 'off'} matched_segments={len(rows)}")
     return 0
 
 
@@ -3863,11 +4536,20 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" <<
 """
 smart_cut.py — auto-editor 包裝腳本
 偵測音量低於閾值的片段並剪掉，輸出只有人聲的影片。
+
+交付前的保護：
+- auto-editor 一律先寫進本機暫存資料夾，確認時長與串流正常後，才用
+  shutil.copy2 複製到 --out。--out 常在 Google Drive 這類同步資料夾，
+  讓外部程式直接寫進去，可能留下不完整或消失的檔案。
+- 剪完用 ffmpeg blackdetect 掃一次黑畫面；有黑段就不交付，除非加
+  --allow-black（只在確認原片本來就有黑畫面時使用）。
+- --trial 只剪一段樣本（預設 45 秒）給人試聽，參數確認後再剪全片。
 """
 import argparse
 from fractions import Fraction
 import json
 import math
+import re
 import shutil
 import subprocess
 import sys
@@ -3900,6 +4582,15 @@ def get_duration(path: Path) -> float:
         str(path),
     ], text=True).strip()
     return float(out)
+
+
+def stream_types(path: Path) -> set[str]:
+    """回傳檔案內的串流種類，例如 {"video", "audio"}。"""
+    out = subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_entries", "stream=codec_type",
+        "-of", "csv=p=0", str(path),
+    ], text=True)
+    return {line.strip().strip(",") for line in out.splitlines() if line.strip()}
 
 
 def inspect_frame_timing(path: Path) -> tuple[bool, str]:
@@ -3945,9 +4636,79 @@ def convert_to_constant_rate(source: Path, output: Path, frame_rate: str) -> Non
         raise ValueError("固定幀率前處理未產生有效檔案")
 
 
+def extract_sample(source: Path, output: Path, start: float, seconds: float, frame_rate: str) -> None:
+    """切一段固定幀率樣本給 --trial 試剪用；重新編碼，避免關鍵影格造成起點偏移。"""
+    subprocess.run([
+        "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+        "-ss", f"{start:.3f}", "-i", str(source), "-t", f"{seconds:.3f}",
+        "-map", "0:v:0", "-map", "0:a?",
+        "-fps_mode", "cfr", "-r", frame_rate,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+        "-c:a", "aac", "-b:a", "192k", str(output),
+    ], check=True)
+    if not output.is_file() or not output.stat().st_size:
+        raise ValueError("試剪樣本未產生有效檔案")
+
+
+def trial_start(duration: float, seconds: float, requested: float | None) -> float:
+    """沒指定起點時取全片約三分之一處；片子太短就從頭開始。"""
+    if requested is not None:
+        if requested < 0 or requested >= duration:
+            raise ValueError("--trial-start 必須介於 0 與影片長度之間")
+        return requested
+    if duration <= seconds * 1.5:
+        return 0.0
+    return min(duration / 3, duration - seconds)
+
+
+def detect_black_segments(path: Path, min_duration: float = 0.05,
+                          pixel_threshold: float = 0.10) -> list[tuple[float, float]]:
+    """用 ffmpeg blackdetect 掃黑畫面，回傳 (開始秒, 結束秒) 清單。"""
+    result = subprocess.run([
+        "ffmpeg", "-nostdin", "-hide_banner", "-i", str(path),
+        "-vf", f"blackdetect=d={min_duration}:pix_th={pixel_threshold}",
+        "-an", "-f", "null", "-",
+    ], capture_output=True, text=True, errors="replace")
+    if result.returncode != 0:
+        raise ValueError(f"blackdetect 執行失敗：{result.stderr[-300:]}")
+    pattern = re.compile(r"black_start:\s*([0-9.]+)\s+black_end:\s*([0-9.]+)")
+    return [(float(start), float(end)) for start, end in pattern.findall(result.stderr)]
+
+
+def verify_cut(path: Path, reference_duration: float, need_audio: bool) -> float:
+    """確認剪輯結果有畫面、有聲音（原片有的話），且時長合理。"""
+    if not path.is_file() or not path.stat().st_size:
+        raise ValueError("auto-editor 沒有產生輸出檔")
+    duration = get_duration(path)
+    if not duration > 0:
+        raise ValueError("輸出時長為 0")
+    if duration > reference_duration + 1.0:
+        raise ValueError(f"輸出 {fmt(duration)} 比來源 {fmt(reference_duration)} 還長，判定異常")
+    kinds = stream_types(path)
+    if "video" not in kinds:
+        raise ValueError("輸出沒有視訊串流")
+    if need_audio and "audio" not in kinds:
+        raise ValueError("來源有聲音但輸出沒有音訊串流")
+    return duration
+
+
+def deliver(temp_output: Path, destination: Path) -> None:
+    """本機暫存檔驗證過後才複製到目的地，並核對檔案大小。"""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(temp_output, destination)
+    if destination.stat().st_size != temp_output.stat().st_size:
+        raise ValueError(f"複製到 {destination} 後大小不符，請重跑")
+
+
 def fmt(seconds: float) -> str:
-    m, s = divmod(int(seconds), 60)
-    return f"{m:02d}:{s:02d}"
+    total = max(0, int(seconds))
+    hours, rest = divmod(total, 3600)
+    minutes, secs = divmod(rest, 60)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d}"
+
+
+def trial_path(out: Path) -> Path:
+    return out.with_name(f"{out.stem}.trial{out.suffix or '.mp4'}")
 
 
 def main() -> None:
@@ -3957,6 +4718,14 @@ def main() -> None:
     ap.add_argument("--margin", default="0.2s", help="每段語音前後保留秒數，預設 0.2s")
     ap.add_argument("--threshold", default="0.04", help="音量門檻，預設 0.04")
     ap.add_argument("--cfr-fps", help="明確指定 VFR 前處理的目標幀率，例如 24000/1001")
+    ap.add_argument("--trial", action="store_true",
+                    help="只剪一段樣本，寫到 <out 主檔名>.trial.mp4，給人試聽確認參數")
+    ap.add_argument("--trial-seconds", type=float, default=45.0, help="試剪樣本長度，預設 45 秒")
+    ap.add_argument("--trial-start", type=float, help="試剪起點秒數；預設取全片約三分之一處")
+    ap.add_argument("--allow-black", action="store_true",
+                    help="確認原片本來就有黑畫面時才使用；否則偵測到黑段會拒絕交付")
+    ap.add_argument("--black-min-duration", type=float, default=0.05,
+                    help="blackdetect 判定黑段的最短秒數，預設 0.05")
     args = ap.parse_args()
 
     ae = check_deps()
@@ -3964,10 +4733,14 @@ def main() -> None:
     if not args.input.exists():
         print(f"[ERR] 找不到輸入檔：{args.input}", file=sys.stderr)
         sys.exit(1)
+    if args.trial and args.trial_seconds <= 0:
+        raise SystemExit("--trial-seconds 必須大於 0")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     if args.input.resolve() == args.out.resolve():
         raise SystemExit("輸出不能覆寫輸入影片")
+    destination = trial_path(args.out) if args.trial else args.out
+    phase = "幀率檢查"
     try:
         variable_rate, target_rate = inspect_frame_timing(args.input)
         if args.cfr_fps:
@@ -3975,35 +4748,61 @@ def main() -> None:
             if not 0 < chosen_rate <= 240:
                 raise ValueError("目標幀率必須介於 0 與 240")
             target_rate = str(chosen_rate)
+        dur_in = get_duration(args.input)
+        need_audio = "audio" in stream_types(args.input)
         with tempfile.TemporaryDirectory(prefix="video-cfr-") as temp_directory:
+            temp = Path(temp_directory)
             editor_input = args.input
-            if variable_rate:
-                editor_input = Path(temp_directory) / "source.mp4"
+            reference_duration = dur_in
+            if args.trial:
+                phase = "試剪樣本"
+                start = trial_start(dur_in, args.trial_seconds, args.trial_start)
+                editor_input = temp / "trial-source.mp4"
+                print(f"[INFO] 試剪樣本：從 {fmt(start)} 起 {args.trial_seconds:g} 秒")
+                extract_sample(args.input, editor_input, start, args.trial_seconds, target_rate)
+                reference_duration = get_duration(editor_input)
+            elif variable_rate:
+                phase = "幀率前處理"
+                editor_input = temp / "source.mp4"
                 print(f"[INFO] 可變幀率前處理：目標 {target_rate} fps")
                 convert_to_constant_rate(args.input, editor_input, target_rate)
+            phase = "auto-editor 剪輯"
+            temp_output = temp / f"cut{destination.suffix or '.mp4'}"
             cmd = [*ae, str(editor_input), "--margin", args.margin,
-                   "--edit", f"audio:threshold={args.threshold}", "--no-open", "-o", str(args.out)]
+                   "--edit", f"audio:threshold={args.threshold}", "--no-open", "-o", str(temp_output)]
             print(f"[CMD] {' '.join(cmd)}")
             rc = subprocess.call(cmd)
+            if rc != 0:
+                print(f"[ERR] auto-editor 失敗，退出碼 {rc}；未寫入 {destination}", file=sys.stderr)
+                sys.exit(rc)
+            phase = "輸出驗證"
+            dur_out = verify_cut(temp_output, reference_duration, need_audio)
+            phase = "黑畫面檢查"
+            print("[INFO] 用 blackdetect 掃描黑畫面…")
+            blacks = detect_black_segments(temp_output, args.black_min_duration)
+            if blacks:
+                listed = "、".join(f"{fmt(start)}–{fmt(end)}" for start, end in blacks[:10])
+                if not args.allow_black:
+                    print(f"[ERR] 剪輯結果有 {len(blacks)} 段黑畫面（{listed}），拒絕交付，"
+                          f"未寫入 {destination}。先檢查原片與幀率；確認原片本來就有黑畫面才加 --allow-black。",
+                          file=sys.stderr)
+                    sys.exit(3)
+                print(f"[WARN] 有 {len(blacks)} 段黑畫面（{listed}），因 --allow-black 仍交付")
+            phase = "複製到目的地"
+            deliver(temp_output, destination)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        print(f"[ERR] 幀率前處理失敗，未開始剪輯：{exc}", file=sys.stderr)
+        print(f"[ERR] {phase}失敗，未交付：{exc}", file=sys.stderr)
         raise SystemExit(1) from exc
-    if rc != 0:
-        print(f"[ERR] auto-editor 失敗，退出碼 {rc}", file=sys.stderr)
-        sys.exit(rc)
 
-    try:
-        dur_in = get_duration(args.input)
-        dur_out = get_duration(args.out)
-        if dur_in > 0 and dur_out <= dur_in:
-            detail = f"剪掉 {(1 - dur_out / dur_in) * 100:.1f}%"
-        elif dur_out > dur_in:
-            detail = f"編碼尾幀差 +{dur_out - dur_in:.2f}s"
-        else:
-            detail = "無可計算的時長差"
-        print(f"[OK] 原長 {fmt(dur_in)} → 新長 {fmt(dur_out)}（{detail}）")
-    except Exception as e:
-        print(f"[WARN] 統計時長失敗：{e}")
+    if reference_duration > 0 and dur_out <= reference_duration:
+        detail = f"剪掉 {(1 - dur_out / reference_duration) * 100:.1f}%"
+    elif dur_out > reference_duration:
+        detail = f"編碼尾幀差 +{dur_out - reference_duration:.2f}s"
+    else:
+        detail = "無可計算的時長差"
+    print(f"[OK] 原長 {fmt(reference_duration)} → 新長 {fmt(dur_out)}（{detail}）：{destination}")
+    if args.trial:
+        print("[TRIAL] 請試聽樣本，確認 --threshold／--margin 後，拿掉 --trial 再剪全片。")
 
 
 if __name__ == "__main__":
@@ -4098,8 +4897,13 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_groq.
 用法：
   python3 transcribe_groq.py <audio_file> [--out raw.json]
     [--model whisper-large-v3-turbo] [--language zh|en|auto]
+    [--prompt-file 專有名詞.txt]
 
 輸出：verbose_json 格式，含 segments 與 words 時間碼。
+
+結束代碼（給 transcribe_preferred.py 判斷改走本機的原因）：
+  0 成功；1 其他錯誤；3 壓縮後仍超過上傳上限；4 連不到 Groq（離線或沙盒擋網路）；
+  5 找不到 API key，或 key 無效（401／403）。
 """
 import argparse
 import json
@@ -4115,6 +4919,9 @@ import urllib.error
 
 GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 SIZE_LIMIT_MB = 24.0  # Groq 上限 25MB，留 1MB 緩衝
+EXIT_TOO_LARGE = 3
+EXIT_NETWORK = 4
+EXIT_NO_KEY = 5
 
 
 def compress_audio(src: Path) -> Path:
@@ -4146,10 +4953,12 @@ def load_api_key() -> str:
     for key_file in key_files:
         if key_file.exists():
             return key_file.read_text(encoding="utf-8").strip()
-    sys.exit(
+    print(
         "[ERR] 找不到 Groq API Key（環境變數 GROQ_API_KEY 或 "
-        "~/.codex/secrets/groq_api_key）"
+        "~/.codex/secrets/groq_api_key）",
+        file=sys.stderr,
     )
+    sys.exit(EXIT_NO_KEY)
 
 
 def build_multipart(
@@ -4219,10 +5028,20 @@ def main() -> int:
             "Firebase、Netlify、Python、JavaScript。"
         ),
     )
+    ap.add_argument(
+        "--prompt-file",
+        type=Path,
+        help="專有名詞提示檔（UTF-8 純文字）；有給就取代 --prompt 的內建提示",
+    )
     args = ap.parse_args()
 
     if not args.audio.exists():
         sys.exit(f"[ERR] 找不到音訊檔：{args.audio}")
+    if args.prompt_file is not None:
+        if not args.prompt_file.is_file():
+            sys.exit(f"[ERR] 找不到提示檔：{args.prompt_file}")
+        args.prompt = args.prompt_file.read_text(encoding="utf-8-sig").strip()
+        print(f"[INFO] 使用提示檔 {args.prompt_file}（{len(args.prompt)} 字）")
 
     out = args.out or args.audio.with_suffix(".groq.json")
     api_key = load_api_key()
@@ -4238,10 +5057,13 @@ def main() -> int:
         upload_path = tmp_compressed
         new_mb = tmp_compressed.stat().st_size / 1024 / 1024
         if new_mb > SIZE_LIMIT_MB:
-            sys.exit(
-                f"[ERR] 壓縮後仍 {new_mb:.1f} MB，超過 {SIZE_LIMIT_MB} MB 上限。"
-                "請手動切段再分批處理。"
+            tmp_compressed.unlink(missing_ok=True)
+            print(
+                f"[ERR] 壓縮後仍 {new_mb:.1f} MB，超過 {SIZE_LIMIT_MB} MB 上限；"
+                "改用本機 faster-whisper（較慢），或手動切段再分批上傳。",
+                file=sys.stderr,
             )
+            return EXIT_TOO_LARGE
 
     body, content_type = build_multipart(
         upload_path,
@@ -4267,9 +5089,24 @@ def main() -> int:
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         err_body = e.read().decode("utf-8", errors="replace")
-        sys.exit(f"[ERR] Groq API 錯誤 {e.code}：{err_body}")
-    except urllib.error.URLError as e:
-        sys.exit(f"[ERR] 網路錯誤：{e}")
+        print(f"[ERR] Groq API 錯誤 {e.code}：{err_body}", file=sys.stderr)
+        if e.code == 413:
+            return EXIT_TOO_LARGE
+        if e.code in (401, 403):
+            return EXIT_NO_KEY
+        return 1
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        print(
+            f"[ERR] 連不到 Groq：{e}（離線，或 Agent 沙盒擋住網路）",
+            file=sys.stderr,
+        )
+        return EXIT_NETWORK
+    finally:
+        if tmp_compressed is not None and tmp_compressed.exists():
+            try:
+                tmp_compressed.unlink()
+            except OSError:
+                pass
 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(
@@ -4280,13 +5117,6 @@ def main() -> int:
     n_segs = len(data.get("segments", []))
     dur = data.get("duration", 0)
     print(f"[OK] 輸出 {out}（{n_words} 詞 / {n_segs} 段 / {dur:.1f}s）")
-
-    # 清掉壓縮暫存檔
-    if tmp_compressed is not None and tmp_compressed.exists():
-        try:
-            tmp_compressed.unlink()
-        except OSError:
-            pass
     return 0
 
 
@@ -4343,11 +5173,22 @@ def main() -> int:
         action="store_true",
         help="Disable voice activity detection.",
     )
+    parser.add_argument(
+        "--prompt-file",
+        type=Path,
+        help="專有名詞提示檔（UTF-8 純文字），作為 faster-whisper 的 initial_prompt",
+    )
     args = parser.parse_args()
 
     if not args.input.is_file():
         print(f"Input file does not exist: {args.input}", file=sys.stderr)
         return 2
+    extra_options = {}
+    if args.prompt_file is not None:
+        if not args.prompt_file.is_file():
+            print(f"Prompt file does not exist: {args.prompt_file}", file=sys.stderr)
+            return 2
+        extra_options["initial_prompt"] = args.prompt_file.read_text(encoding="utf-8-sig").strip()
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -4365,6 +5206,7 @@ def main() -> int:
         beam_size=args.beam_size,
         vad_filter=not args.no_vad,
         word_timestamps=True,
+        **extra_options,
     )
     data = collect_transcript(segments, info)
     raw_json = args.raw_json or args.out.with_suffix(".local.json")
@@ -4537,6 +5379,27 @@ import sys
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
+# transcribe_groq.py 的結束代碼 → 改走本機時回報的原因
+GROQ_EXIT_REASONS = {
+    3: "groq-file-too-large-after-compression",
+    5: "groq-key-missing-or-invalid",
+}
+
+
+def groq_failure_reason(code: int, env: dict[str, str] | None = None) -> str:
+    """把 Groq 失敗代碼換成人看得懂的 fallback 原因；網路失敗時點明是否為沙盒擋網路。"""
+    env = os.environ if env is None else env
+    if code == 4:
+        if env.get("CODEX_SANDBOX_NETWORK_DISABLED") == "1":
+            return "groq-network-blocked-by-agent-sandbox"
+        return "groq-network-unreachable-offline-or-sandbox-blocked"
+    return GROQ_EXIT_REASONS.get(code, f"groq-exit-{code}")
+
+
+def prompt_args(args: argparse.Namespace) -> list[str]:
+    prompt_file = getattr(args, "prompt_file", None)
+    return ["--prompt-file", str(prompt_file)] if prompt_file else []
+
 
 def cloud_is_approved(args: argparse.Namespace) -> bool:
     if args.allow_cloud:
@@ -4600,6 +5463,7 @@ def groq_route(args: argparse.Namespace) -> int:
         args.groq_model,
         "--language",
         args.language,
+        *prompt_args(args),
     ]
     result = run_command(command, args.dry_run)
     if result:
@@ -4642,6 +5506,7 @@ def faster_whisper_route(args: argparse.Namespace) -> int:
         args.local_model,
         "--language",
         args.language,
+        *prompt_args(args),
     ]
     result = run_command(command, args.dry_run)
     return resegment_route(args) if result == 0 else result
@@ -4657,6 +5522,7 @@ def whisper_cpp_route(args: argparse.Namespace) -> int:
         str(args.out),
         "--language",
         args.language,
+        *prompt_args(args),
     ]
     if args.traditional:
         command.append("--traditional")
@@ -4664,6 +5530,8 @@ def whisper_cpp_route(args: argparse.Namespace) -> int:
 
 
 def macwhisper_route(args: argparse.Namespace) -> int:
+    if getattr(args, "prompt_file", None):
+        print("prompt_file=ignored engine=macwhisper reason=adapter-has-no-prompt-option")
     python_tools = available_python("python-tools-python", sys.executable)
     command = [
         python_tools,
@@ -4711,6 +5579,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Normalize subtitle text to Traditional Chinese.",
     )
+    parser.add_argument(
+        "--prompt-file",
+        type=Path,
+        help=(
+            "專有名詞提示檔（UTF-8 純文字），傳給 Groq、faster-whisper 與 whisper.cpp；"
+            "不給就維持各引擎原本行為。"
+        ),
+    )
     parser.add_argument("--dry-run", action="store_true")
     return parser
 
@@ -4720,6 +5596,9 @@ def main() -> int:
     args.raw_json = args.raw_json or args.out.with_suffix(".words.json")
     if not args.input.is_file() and not args.dry_run:
         print(f"Input file does not exist: {args.input}", file=sys.stderr)
+        return 2
+    if args.prompt_file and not args.prompt_file.is_file() and not args.dry_run:
+        print(f"Prompt file does not exist: {args.prompt_file}", file=sys.stderr)
         return 2
     if not args.dry_run:
         args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -4779,7 +5658,7 @@ def main() -> int:
             return result
         if not args.dry_run and args.raw_json.exists():
             args.raw_json.unlink()
-        print(f"fallback=faster-whisper reason=groq-exit-{result}")
+        print(f"fallback=faster-whisper reason={groq_failure_reason(result)}")
 
     result = faster_whisper_route(args)
     if result == 0:
@@ -4999,7 +5878,15 @@ def main() -> int:
         action="store_true",
         help="Convert Simplified Chinese subtitle text to Traditional Chinese.",
     )
+    parser.add_argument(
+        "--prompt-file",
+        type=Path,
+        help="專有名詞提示檔（UTF-8 純文字），交給 whisper-cli --prompt",
+    )
     args = parser.parse_args()
+    if args.prompt_file is not None and not args.prompt_file.is_file():
+        print(f"Prompt file does not exist: {args.prompt_file}", file=sys.stderr)
+        return 2
 
     whisper = shutil.which("whisper-cli")
     ffmpeg = ffmpeg_command()
@@ -5059,6 +5946,8 @@ def main() -> int:
             command.extend(["-ml", str(args.max_chars)])
         if args.threads:
             command.extend(["-t", str(args.threads)])
+        if args.prompt_file is not None:
+            command.extend(["--prompt", args.prompt_file.read_text(encoding="utf-8-sig").strip()])
         completed = subprocess.run(command, check=False)
         if completed.returncode:
             return completed.returncode
@@ -5374,16 +6263,24 @@ class FrameRateHandling(unittest.TestCase):
             source, output = Path(directory) / "input.mp4", Path(directory) / "output.mp4"
             source.write_bytes(b"fixture")
             temp_paths = []
+
+            def fake_editor(command):
+                Path(command[command.index("-o") + 1]).write_bytes(b"cut")
+                return 0
+
             with mock.patch.object(sys, "argv", ["smart_cut", str(source), "--out", str(output)]), \
                  mock.patch.object(smart_cut, "check_deps", return_value=["auto-editor"]), \
                  mock.patch.object(smart_cut, "inspect_frame_timing", return_value=(True, "24")), \
                  mock.patch.object(smart_cut, "convert_to_constant_rate", side_effect=lambda source, target, rate: temp_paths.append(target)), \
-                 mock.patch.object(smart_cut.subprocess, "call", return_value=0), \
+                 mock.patch.object(smart_cut.subprocess, "call", side_effect=fake_editor), \
+                 mock.patch.object(smart_cut, "stream_types", return_value={"video", "audio"}), \
+                 mock.patch.object(smart_cut, "detect_black_segments", return_value=[]), \
                  mock.patch.object(smart_cut, "get_duration", return_value=1):
                 smart_cut.main()
                 smart_cut.main()
             self.assertNotEqual(temp_paths[0], temp_paths[1])
             self.assertTrue(all(not target.parent.exists() for target in temp_paths))
+            self.assertEqual(output.read_bytes(), b"cut")
 
     def test_preprocessing_failure_never_starts_editor(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -5393,6 +6290,8 @@ class FrameRateHandling(unittest.TestCase):
                  mock.patch.object(smart_cut, "check_deps", return_value=["auto-editor"]), \
                  mock.patch.object(smart_cut, "inspect_frame_timing", return_value=(True, "24")), \
                  mock.patch.object(smart_cut, "convert_to_constant_rate", side_effect=ValueError("failed")), \
+                 mock.patch.object(smart_cut, "get_duration", return_value=60), \
+                 mock.patch.object(smart_cut, "stream_types", return_value={"video", "audio"}), \
                  mock.patch.object(smart_cut.subprocess, "call") as editor:
                 with self.assertRaises(SystemExit):
                     smart_cut.main()
@@ -5416,6 +6315,230 @@ class FrameRateHandling(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MEDIA_REGRESSIONS_PY_E0EC8D8595
+
+# video-processing-automation/tests/test_processing_gates.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_processing_gates.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_processing_gates.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_PROCESSING_GATES_PY_74FFC5024F'
+"""交付閘門的回歸測試：本機暫存再複製、黑畫面、試剪、提示檔、詞彙防重複、字型、直式版。"""
+
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest import mock
+
+SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPT_DIR))
+
+import apply_vocab
+import font_check
+import make_vertical
+import review_subtitle_terms
+import smart_cut
+import transcribe_preferred
+
+HAS_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+
+
+def run_smart_cut(argv, editor_paths, black=(), durations=(60.0,)):
+    """以假 auto-editor 跑 smart_cut.main，記錄 auto-editor 被要求寫到哪裡。"""
+
+    def fake_editor(command):
+        target = Path(command[command.index("-o") + 1])
+        editor_paths.append(target)
+        target.write_bytes(b"cut-video")
+        return 0
+
+    def fake_sample(source, output, start, seconds, rate):
+        output.write_bytes(b"sample")
+
+    duration_values = iter(list(durations) * 4)
+    with mock.patch.object(sys, "argv", ["smart_cut", *argv]), \
+         mock.patch.object(smart_cut, "check_deps", return_value=["auto-editor"]), \
+         mock.patch.object(smart_cut, "inspect_frame_timing", return_value=(False, "30")), \
+         mock.patch.object(smart_cut, "extract_sample", side_effect=fake_sample), \
+         mock.patch.object(smart_cut.subprocess, "call", side_effect=fake_editor), \
+         mock.patch.object(smart_cut, "stream_types", return_value={"video", "audio"}), \
+         mock.patch.object(smart_cut, "detect_black_segments", return_value=list(black)), \
+         mock.patch.object(smart_cut, "get_duration", side_effect=lambda path: next(duration_values)):
+        smart_cut.main()
+
+
+class SmartCutDelivery(unittest.TestCase):
+    def test_duration_over_one_hour_prints_hours(self):
+        self.assertEqual(smart_cut.fmt(4710.9), "01:18:30")
+        self.assertEqual(smart_cut.fmt(59), "00:00:59")
+
+    def test_editor_writes_local_temp_then_copies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory) / "in.mp4", Path(directory) / "drive" / "out.mp4"
+            source.write_bytes(b"source")
+            editor_paths = []
+            run_smart_cut([str(source), "--out", str(output)], editor_paths)
+            self.assertNotEqual(editor_paths[0].parent, output.parent)
+            self.assertFalse(editor_paths[0].parent.exists())
+            self.assertEqual(output.read_bytes(), b"cut-video")
+
+    def test_black_segments_block_delivery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory) / "in.mp4", Path(directory) / "out.mp4"
+            source.write_bytes(b"source")
+            with self.assertRaises(SystemExit) as stopped:
+                run_smart_cut([str(source), "--out", str(output)], [], black=[(4.0, 6.0)])
+            self.assertEqual(stopped.exception.code, 3)
+            self.assertFalse(output.exists())
+
+    def test_allow_black_still_delivers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory) / "in.mp4", Path(directory) / "out.mp4"
+            source.write_bytes(b"source")
+            run_smart_cut([str(source), "--out", str(output), "--allow-black"], [], black=[(4.0, 6.0)])
+            self.assertTrue(output.exists())
+
+    def test_trial_writes_only_trial_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory) / "in.mp4", Path(directory) / "v.cut.mp4"
+            source.write_bytes(b"source")
+            run_smart_cut([str(source), "--out", str(output), "--trial"], [], durations=(600.0, 45.0, 30.0))
+            self.assertFalse(output.exists())
+            self.assertTrue((Path(directory) / "v.cut.trial.mp4").exists())
+
+    def test_trial_start_defaults_to_one_third(self):
+        self.assertEqual(smart_cut.trial_start(600, 45, None), 200)
+        self.assertEqual(smart_cut.trial_start(50, 45, None), 0)
+        with self.assertRaises(ValueError):
+            smart_cut.trial_start(50, 45, 80)
+
+    @unittest.skipUnless(HAS_FFMPEG, "需要本機 FFmpeg")
+    def test_blackdetect_finds_black_segment_only_when_present(self):
+        with tempfile.TemporaryDirectory() as directory:
+            clean, dark = Path(directory) / "clean.mp4", Path(directory) / "dark.mp4"
+            base = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                    "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=24:duration=3"]
+            subprocess.run([*base, str(clean)], check=True)
+            subprocess.run([*base, "-vf", "drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill:enable='between(t,1,2)'",
+                            str(dark)], check=True)
+            self.assertEqual(smart_cut.detect_black_segments(clean), [])
+            segments = smart_cut.detect_black_segments(dark)
+            self.assertEqual(len(segments), 1)
+            self.assertAlmostEqual(segments[0][0], 1.0, delta=0.1)
+
+
+class PromptFileRouting(unittest.TestCase):
+    def args(self, prompt_file):
+        return SimpleNamespace(input=Path("in.wav"), out=Path("out.srt"), raw_json=Path("raw.json"),
+                               groq_model="whisper-large-v3-turbo", local_model="large-v3-turbo",
+                               language="zh", dry_run=True, traditional=False, prompt_file=prompt_file)
+
+    def captured(self, route, prompt_file):
+        calls = []
+        with mock.patch.object(transcribe_preferred, "run_command",
+                               side_effect=lambda command, dry_run: calls.append(command) or 0):
+            route(self.args(prompt_file))
+        return calls[0]
+
+    def test_prompt_file_reaches_engines_that_support_it(self):
+        for route in (transcribe_preferred.groq_route, transcribe_preferred.faster_whisper_route,
+                      transcribe_preferred.whisper_cpp_route):
+            command = self.captured(route, Path("terms.txt"))
+            self.assertEqual(command[command.index("--prompt-file") + 1], "terms.txt")
+
+    def test_no_prompt_file_keeps_commands_unchanged(self):
+        for route in (transcribe_preferred.groq_route, transcribe_preferred.faster_whisper_route):
+            self.assertNotIn("--prompt-file", self.captured(route, None))
+
+    def test_fallback_reason_names_sandbox_and_size(self):
+        reason = transcribe_preferred.groq_failure_reason
+        self.assertEqual(reason(4, {"CODEX_SANDBOX_NETWORK_DISABLED": "1"}), "groq-network-blocked-by-agent-sandbox")
+        self.assertIn("sandbox", reason(4, {}))
+        self.assertEqual(reason(3, {}), "groq-file-too-large-after-compression")
+        self.assertEqual(reason(9, {}), "groq-exit-9")
+
+
+class VocabularyGuards(unittest.TestCase):
+    def test_default_list_is_empty(self):
+        self.assertEqual(apply_vocab.DEFAULT_REPLACEMENTS, [])
+
+    def test_existing_correct_word_is_not_extended(self):
+        rules = [("Agen", "Agent")]
+        self.assertEqual(apply_vocab.apply("Agent 與 Agen", rules), "Agent 與 Agent")
+        self.assertEqual(apply_vocab.apply_across_blocks(["用 Agen", "t 做事"], rules), ["用 Agen", "t 做事"])
+        self.assertEqual(apply_vocab.apply("NotebookLM 和 LM", [("LM", "NotebookLM")]), "NotebookLM 和 NotebookLM")
+
+    def test_split_english_fragments_are_listed(self):
+        findings = apply_vocab.split_english_fragments(["1", "2", "3"], ["我們打開 Notebook", "LM 來整理", "結束。"])
+        self.assertEqual(findings, [("1", "2", "Notebook", "LM")])
+
+    def test_example_vocabulary_parses_and_has_rules(self):
+        example = SCRIPT_DIR.parent / "references" / "vocabulary.example.md"
+        rules = apply_vocab.load_project_replacements(example, example)
+        self.assertTrue(rules)
+        self.assertTrue(all(old and new for old, new in rules))
+
+    def test_auto_review_lists_latin_words_and_numbers(self):
+        content = "1\n00:00:00,000 --> 00:00:01,000\n用 Codex 跑 3 次\n\n2\n00:00:01,000 --> 00:00:02,000\n沒有專有名詞\n"
+        rows = review_subtitle_terms.review_rows(content, [], auto=True)
+        self.assertEqual(len(rows), 1)
+        self.assertIn("英文:Codex", rows[0][3])
+        self.assertIn("數字:3", rows[0][3])
+
+
+class FontLookup(unittest.TestCase):
+    def test_check_timestamp_prefers_chinese_segment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            srt = Path(directory) / "a.srt"
+            srt.write_text("1\n00:00:00,000 --> 00:00:01,000\nOK\n\n2\n00:00:02,000 --> 00:00:04,000\n中文\n",
+                           encoding="utf-8")
+            self.assertEqual(font_check.check_timestamp(srt), (3.0, "中文"))
+            self.assertEqual(font_check.default_check_path(srt).name, "a.burn-check.png")
+
+    def test_name_mismatch_from_fontconfig_is_rejected(self):
+        fake = SimpleNamespace(returncode=0, stdout="Verdana|/System/Library/Fonts/Supplemental/Verdana.ttf|0")
+        with mock.patch.object(font_check, "fontconfig_available", return_value=True), \
+             mock.patch.object(font_check.subprocess, "run", return_value=fake):
+            self.assertIsNone(font_check.fc_match("Some Missing Font"))
+
+    @unittest.skipUnless(shutil.which("fc-match"), "需要 fontconfig")
+    def test_installed_cjk_font_renders_chinese(self):
+        found = font_check.find_cjk_font()
+        if not found:
+            self.skipTest("本機沒有繁中字型")
+        _, font_file, index = found
+        try:
+            self.assertEqual(font_check.missing_glyphs(font_file, index, "繁體中文字幕"), [])
+        except ImportError:
+            self.skipTest("需要 Pillow")
+
+
+class VerticalVersion(unittest.TestCase):
+    def test_foreground_is_fitted_not_cropped(self):
+        graph = make_vertical.build_filter(1080, 1920, 24)
+        content_chain = graph.split(";[content]", 1)[1].split("[fitted]", 1)[0]
+        self.assertIn("force_original_aspect_ratio=decrease", content_chain)
+        self.assertNotIn("crop", content_chain)
+
+    @unittest.skipUnless(HAS_FFMPEG, "需要本機 FFmpeg")
+    def test_landscape_clip_becomes_portrait_with_same_duration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory) / "wide.mp4", Path(directory) / "tall.mp4"
+            subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                            "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24:duration=1",
+                            "-f", "lavfi", "-i", "sine=f=440:d=1", "-shortest", str(source)], check=True)
+            argv = ["make_vertical", str(source), "--out", str(output), "--width", "180", "--height", "320",
+                    "--preset", "ultrafast"]
+            with mock.patch.object(sys, "argv", argv):
+                self.assertEqual(make_vertical.main(), 0)
+            width, height, duration = make_vertical.probe(output)
+            self.assertEqual((width, height), (180, 320))
+            self.assertAlmostEqual(duration, 1.0, delta=0.2)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_PROCESSING_GATES_PY_74FFC5024F
 
 test -f "{{SYNC_ROOT}}/skills/video-processing-automation/SKILL.md" && echo "video-processing-automation installed for Codex, Claude, and AntiGravity"
 ````

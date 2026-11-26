@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-27 更新：影像類上游全面核對後整合，目標是別台 Apple Silicon Mac 照著裝也能得到和上游一樣的結果。[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.20.0）的 `film_mac.py` 新增 `tool` 子指令，用同一套環境跑上游任何一支審片或對決工具（framecheck、clipcheck、stutter、blurcheck、preflight、pron_guard、lyric_audit、dj_align 等），沒加 `--h3-size` 卻要剪接時會擋下試拍尺寸的片段，片資料夾在雲端同步位置時會提醒，上游副本也一併抓 `agent/`、`docs/`，讓 Mac 讀到的規則和實際跑的程式同一版。[[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.23.0）改成三段式跑法、多人鏡只給首幀、慢推改用 `push_end`，並補〈上架包〉與〈外部審核〉兩節；[[60-Rap-Battle-Skill-安裝]]（`rap-battle` 0.4.0）歌詞與曲風一律用 `songtext` 的產出，修正 `yue_bpm` 的順序。[[51-Code-Animation-Video-Skill-安裝]]（`code-animation-video` 0.5.0）的解說片 AI 影片可在 Mac 本機 H3 拍（`--runner h3local`）；[[59-SOIL-Motion-Deck-Skill-安裝]]（`soil-motion-deck` 0.2.0）新增 `check_pptx_media.py` 離線核對影片與封面是否真的嵌進簡報；[[29-Video-Processing-Automation-Skill-安裝]] 剪片先寫本機再複製、剪後掃黑畫面、專有名詞勘誤改成必經關卡、燒字幕前逐字檢查字型、可選的 9:16 模糊背景版；[[30-Video-Creation-Automation-Skill-安裝]] 成片要驗 yuv420p、交付說明要寫 AI 參與。
+
 2026-11-26 第八次更新：[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.19.0）的 `film_mac.py` 接上上游的 BreezyVoice 路線：短片在台詞設 `"voice_mode": "fixed"`、饒舌對決加 `DJ_TTS=breezyvoice`，就照上游用 Edge-TTS 答案卷、BreezyVoice 每句 8 個候選、聽寫加腔調挑選（文字會送到微軟 Edge-TTS；腔調比對用 MMS_FA，不能營利）。短片實測跑通；對決 DJ 有兩句 8 個候選都沒過上游的聽寫關卡，所以 Mac 的 DJ 仍先用 Ming。[[60-Rap-Battle-Skill-安裝]]（`rap-battle` 0.3.1）與 [[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.22.1）跟著補寫法。
 
 2026-11-26 第七次更新：[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.18.1）的 Mac 版 Ming 改照上游分段：用參考聲音或內建聲音時一段最多 50 字（mlx-audio 預設 24 字，段尾的字會被收短；聲音設計仍是 24 字）。饒舌對決迷你場的 DJ 開場口白因此不再把「…微積分？」的「分」切短，重念後自審的 DJ 句尾檢查沒有再報。

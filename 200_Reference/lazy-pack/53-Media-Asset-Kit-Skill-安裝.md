@@ -499,7 +499,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
 | `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default; upstream's white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 | `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
-| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
 
@@ -549,7 +549,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `edit-auto-editor` | Auto-Editor through `smart_cut.py` for silence/pace cleanup; assess VFR/CFR and stream-order risk. |
 | `edit-ffmpeg-clip` | FFmpeg/`clip_cut.py` for deterministic trims, splices, remuxing, or highlight extraction. |
 | `compose-hyperframes` | Preferred seekable HTML composition and render route. |
-| `compose-playwright-ffmpeg` | Shared browser capture plus FFmpeg fallback when HyperFrames is not the selected renderer. |
+| `compose-playwright-ffmpeg` | 瀏覽器擷取＋FFmpeg 的備援路線，用在 HyperFrames 不是選定 renderer 時。沒有共用腳本：選用時由專案自寫錄製腳本，寫法照 `video-creation-automation` `references/gotchas.md`〈Playwright 擷取（每個專案自寫）〉（`?render=true`、固定 viewport、優先用本機 Chrome、不自動下載瀏覽器、轉成固定幀率的 H.264／`yuv420p`）；評估寫腳本的時間、即時錄影掉幀的風險，以及 HyperFrames 能否直接 seek 同一頁。 |
 | `translate-remotion` | Remotion source lint, mechanical translation, escape hatch, and gap documentation. |
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
@@ -842,8 +842,8 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.19.0"
-  last-updated: "2026-11-26"
+  version: "0.20.0"
+  last-updated: "2026-11-27"
 ---
 
 # 影音素材工具箱
@@ -1207,6 +1207,7 @@ python3 "$K" image --prompt "ya_local, ..." --lora lora/ya/ya_local.safetensors 
 
 - 訓練圖照 `image-generator` 的順序由 Codex CLI 畫（不行再 Gemini），不用本機改圖：這台實測 Codex 畫的 12 張同一張臉、同一套衣服，本機 Qwen-Edit 會有殘影。訓練前逐張看，刪掉臉不像、多手多腳、有字的圖。
 - AI Toolkit（`ostris/ai-toolkit`，MIT）的 Apple Silicon 支援是實驗性的，用它自己的 manager 安裝（MPS 版 PyTorch）。它讀 Qwen-Image 2.1 時，只有單一 `.safetensors` 檔才會把 diffusers 的 `gate_layer`／`proj` 合成它要的 `gate_up`；指向資料夾會留下 32 個空殼參數、一開始就報 meta tensor 錯誤，所以安裝時把 `qwenimage` 的兩個 transformer 分片合成一個檔（文字編碼器、VAE 仍讀 `qwenimage` 的資料夾，不另外下載）。
+- 和上游的差別：上游用 768px、rank 32、1600 步；這台為了時間與記憶體改用 512px、rank 16、800 步。這是 Mac 上的偏離，品質要求以上游的數字為準。
 - 實測（2026-11-26，Mac mini M5 Pro 64GB）：12 張 Codex 訓練圖、512px、rank 16、bf16、adamw，每步約 3.8 秒；800 步 51 分鐘（含快取文字嵌入），訓練時整台約多用 20GB。同一個 seed 不帶 LoRA 畫出另一個人；400 步就已經照定妝照的臉、瀏海、側馬尾與衣服，800 步差不多；換到沒訓練過的場景（雨天公車站）也是同一個人。768×768、30 步一張約 55 秒。
 - 用的時候不要把 LoRA 烘進模型：mflux 預設會烘，角色 LoRA 的小幅更新只留下約 29%，`image --lora` 一律加 `--no-bake-lora`。
 - 授權：練出的 LoRA 跟著 Qwen-Image 2.1 的 Qwen RESEARCH LICENSE，只限研究與非商業使用。
@@ -1244,7 +1245,10 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json  
 
 - macOS：`brew install --cask blender`；Windows：`winget install --id BlenderFoundation.Blender -e`；Linux：用發行版套件或官方安裝檔，自行安裝後 `status` 會偵測到。
 - 已安裝就不重裝；之後的更新交給每週更新腳本或系統的套件管理員。
-- 用途：local-ai-short-film 的 `blender-previs` 子技能（在上游副本 `agent/skills/blender-previs/`）做空間與運鏡預演，輸出的 mp4 可當 MiniMax 參考影片（參考模式）；也可做 3D 場景素材。
+- 用途：local-ai-short-film 的 `blender-previs` 子技能（在上游副本 `agent/skills/blender-previs/`）做空間與運鏡預演，輸出的 mp4 可當 MiniMax 參考影片（參考模式）；也可做 3D 場景素材。子技能讀 `$MEDIA_KIT_HOME/h3/upstream/agent/skills/blender-previs/`（和實際執行的程式同一版）。
+- Mac 上不用 MCP，直接無介面執行：`/Applications/Blender.app/Contents/MacOS/Blender -b <檔.blend> --python <腳本.py>`。Blender MCP 外掛讓 Agent 能在 Blender 裡跑任意 Python，要不要加是工具整合的決定，由使用者決定。
+- 上游的 5.x API 踩坑表是在 5.2.1 LTS 量的，這台是 5.3.0；遇到 API 錯誤先查上游那張表。
+- 攝影機導引片接進本機 H3 的寫法見 [h3-local.md](h3-local.md)〈舞蹈與打鬥：白模動作參考〉的 `camera_video`。版面圖當首幀參考 `codex_frames.py` 還不支援，用眼睛比對。子技能還寫著舊預設（Qwen-Image 2.1、RTX VSR），以上游 `docs/` 與 `local-ai-short-film` 的對應章節為準。
 - 授權：Blender 為 GPL，只約束程式本身；做出來的圖、影片與 `.blend` 屬於使用者。
 
 ## 本 skill 程式的授權
@@ -1356,14 +1360,21 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/film-mac.md" <<'AGENT_LAZ
 F="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac.py"
 python3 "$F" check                       # 每個階段要哪些元件、這台缺哪些（對決加 --battle）
 python3 "$F" new ~/films/作業            # 從上游範本開一支片（對決：new <資料夾> --battle）
-# 改 film.json（角色、場景、每一鏡、配樂、片尾）
-python3 "$F" run ~/films/作業            # 全部階段依序跑完；也可以只給階段，例如 run ~/films/作業 edl cut review
-python3 "$F" run ~/films/作業 --h3-size 672x384   # 試拍：H3 用小尺寸，快約 3.5 倍
+# 改 film.json（角色、場景、每一鏡、配樂、片尾；全景、舞蹈鏡加 "upscale": "wide"，上游沒有這個欄位）
+python3 "$F" run ~/films/作業 chars masters frames               # 第一次 → 人看首幀總覽
+python3 "$F" run ~/films/作業 voices h3                          # 第二次 → 人看 out/review/clips_*.jpg
+python3 "$F" run ~/films/作業 amb edl music ending cut review    # 第三次 → 人看完整成片
+python3 "$F" run ~/films/作業 --h3-size 672x384   # 試拍：不給階段＝全部跑完，H3 用小尺寸，快約 3.5 倍
+python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一支上游工具（見下方〈跑單支上游工具〉）
 ```
 
 - 要先裝的元件：`h3local`、`breezetts`、`music3`、`separator`、`vcswap`、`upscale`（對決另要 `yue2`、`ming`）；`check` 會列出缺哪個。圖要 Codex CLI、AntiGravity CLI 或本機 `qwenimage`／`qwenedit` 至少一個。
-- 片資料夾放哪裡都可以：`film_mac.py` 每次執行都把上游範本的程式（`make_film.py`、`review.py`，對決是 `template_battle/*.py`）換成上游目前的版本，另寫一份 `film_mac.json`／`battle_mac.json`（`repo_dir` 指向上游資料夾）給上游程式讀。`film.json`／`battle.json` 本身不改。
-- 已經做好的 `out/` 檔案一律跳過，中斷後重跑同一個指令就會接著做；重做某一鏡照上游的做法（刪那個檔、換 seed）。人工關卡也照上游：首幀總覽、`out/review/clips_*.jpg`、最後一定要人看完整成片。
+- 片資料夾放哪裡都可以：`film_mac.py` 每次執行都把上游範本的程式（`make_film.py`、`review.py`，對決是 `template_battle/*.py`）換成上游目前的版本，另寫一份 `film_mac.json`／`battle_mac.json`（`repo_dir` 指向上游資料夾）給上游程式讀。`film.json`／`battle.json` 本身不改。放在雲端同步的位置時 `run` 會警告：上游的 `push_end` 會在拍攝中改檔名。同一個片資料夾不要同時跑兩個工作。
+- 已經做好的 `out/` 檔案一律跳過，中斷後重跑同一個指令就會接著做；重做某一鏡照上游的做法（刪那個檔、換 seed）。
+- 不給階段會一路跑完，不會停在上游的人工關卡（上游 `make_film.py` 只印出「人工檢查」）；所以片照上面分三次跑，每次之間給人看。
+- 沒給 `--h3-size` 時，只要有 `out/h3/<鏡>/clip.mp4` 小於 1344×768，`run` 就停下（不然試拍片段會被沿用、放大進成片）；確定要沿用才加 `--allow-preview-clips`。
+- 遠景小臉：`voices h3` 之後、放大之前，臉小於約 50px 的鏡跑 `h3_upstream.py face_refine …`（[h3-local.md](h3-local.md)〈遠景小臉修補〉），原片留底、修好的放回 `clip.mp4` 的位置，再接 `amb edl …`；`cut` 看到片段比放大檔新會重新放大。
+- `check` 另外印出實際用到的字型與上游副本的 commit。上游的子技能（`agent/`）與 `docs/` 也在同一份副本裡（`$MEDIA_KIT_HOME/h3/upstream`），在 Mac 上一律讀這份。
 
 ## 每個階段在這台怎麼跑
 
@@ -1387,6 +1398,23 @@ python3 "$F" run ~/films/作業 --h3-size 672x384   # 試拍：H3 用小尺寸�
 - 片：在那句的 `line` 加 `"voice_mode": "fixed"`（整支片就在 `film.json` 最外層設），那一鏡已經拍過就先把舊的 `out/h3/<鏡>/clip.mp4` 移到垃圾桶，再 `run <片資料夾> voices h3 edl cut review`。上游剪接時看到片段比放大檔新，會自己重新放大。
 - 對決：每次含 `dj` 或 `audio` 的 `run` 都在指令前加 `DJ_TTS=breezyvoice`（`audio` 也靠它找口白檔，沒加會去讀 Ming 的資料夾）。已經拍過 DJ 鏡就照 `rap-battle`〈聲音〉的規則重拍。
 - 這兩條路都會把那幾句文字送到微軟 Edge-TTS 做台灣國語答案卷（`film_mac.py` 開跑前會印出來），BreezyVoice 本身在這台 CPU 上跑，每個候選約 13–64 秒（句子越長越久）、一句 8 個。`check` 最後一行列出這條路還缺什麼（`breezyvoice`、`vcswap`、`edge-tts`）。
+
+## 跑單支上游工具（`tool`）
+
+```bash
+python3 "$F" tool [--py voice|h3] [--comfy] <片資料夾> <腳本> [參數…]
+```
+
+- 腳本依序在這幾處找：給的路徑、片資料夾、上游 `tools/`、上游範本資料夾。環境和 `run` 一樣（字型 `FONT_*`、`AI_ROOT`、`PY_VOICE`、CPU 上的 faster-whisper turbo、torchaudio／torch／glob 修補），工作資料夾是片資料夾。`--py` 預設 Voice 環境（有 Pillow），`h3` 換 H3 的 venv；`--comfy` 先開 ComfyUI（會送節點圖的工具用）。
+- **`--py`、`--comfy` 要寫在片資料夾前面**：寫在腳本後面會被當成上游工具自己的參數（`argparse.REMAINDER`），film_mac 不會看到。
+- 2026-11-27 在測試片實跑過：`clipcheck.py <資料夾>`、`stutter.py check <mp4…>`、`blurcheck.py <mp4…>`、`preflight.py check <成片.mp4>`（報告在 `out/cut/preflight/`）、`flashcheck.py --clips <片資料夾>/out/post/vsr`（給放著 `<鏡號>.mp4` 的資料夾；給 `out/h3` 會數到 0 鏡）。
+- 試拍片段別信門檻：672×384 的片段 `stutter` 報 SHAKE、`blurcheck` 報 BLUR（p10 0.84 < 0.9）。上游的門檻是在 1344×768 上定的，試拍片段用眼睛判斷。
+- 其他用法（指令寫在 `local-ai-short-film` 的 `references/production-flow.md`）：`pron_guard.py`、`assemble_read.py`（加 `--py h3`）、Ming 單句固定音軌的 `make_ming.py <jobs.json>`（film_mac 版，`jobs.json` 照上游格式）、上架包的 `check_pack.py`。
+- `gap_check.py` 要設 `GAP_VOCALS=<人聲檔>`，不設會去找 `song/<A|B>_vocals.wav`。
+
+## 新 Mac 驗收
+
+元件裝好後，用上游範本前三鏡加 `--h3-size 672x384` 跑全部階段，要看到：自審五遍全過、台詞聽寫 1.00、約 −15.5 LUFS、`check` 顯示 Noto Sans TC。之後把試拍片段（`out/h3/<鏡>/clip.mp4`）移到垃圾桶；忘了移，正式 `run` 的防呆也會擋下。
 
 ## 怎麼換掉工具（給要維護的人）
 
@@ -1420,6 +1448,8 @@ python3 "$F" run ~/films/作業 --h3-size 672x384   # 試拍：H3 用小尺寸�
 
 結果一樣，所以照上游：引擎維持 faster-whisper（也是全域 STT 規則的本機路線），openai-whisper 只照上游裝著。
 
+但模型不同：上游的門檻（`h3` 收台詞 0.7、BreezyVoice 挑音、自審第 2 遍、`pron_guard` 0.85）是在 large-v3 上調的，沒在 turbo 上重新驗過。做 A/B 之前，分數偏低的句子一律用耳朵聽。要換模型設 `FILM_MAC_WHISPER=<模型>`（例如 `large-v3`，要多下載約 3GB，先問使用者）。
+
 ## 踩坑
 
 - **mlx-Yue 遇到 `PYTORCH_ENABLE_MPS_FALLBACK=1` 或 `PYTORCH_MPS_FAST_MATH=1` 會拒絕執行**（不是它驗證過的執行方式）；H3 需要前者，所以 `media_kit.py song --engine yue2` 啟動 YuE2 前一律拿掉這兩個與做片的修補設定。
@@ -1436,7 +1466,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/h3-local.md
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/h3-local.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_H3_LOCAL_MD_01E5D814C8'
 # MiniMax H3 在 Apple Silicon Mac 本機跑（h3local）
 
-`local-ai-short-film` 的上游用 NVIDIA 跑 H3（官方 int8 DiT＋NVFP4 文字編碼器，ComfyUI）。Mac 改用 unsloth 的 GGUF（剪枝 Ref2VA Q8_0 DiT＋Qwen3-VL Q4_K_M 文字編碼器），節點圖照上游 `tools/h3_shot.py`。上游實測未剪枝和剪枝版看不出差別。int8 檔在 Mac 上其實讀得進去：comfy kitchen 有純 PyTorch 的 eager 後端，上游 int8 的 Fun ControlNet 實測能跑；官方 int8 DiT 和 NVFP4 文字編碼器沒在 Mac 試，維持 GGUF。
+`local-ai-short-film` 的上游用 NVIDIA 跑 H3（官方 int8 DiT＋int8／NVFP4 文字編碼器，ComfyUI）。Mac 改用 unsloth 的 GGUF（剪枝 Ref2VA Q8_0 DiT＋Qwen3-VL Q4_K_M 文字編碼器），節點圖照上游 `tools/h3_shot.py`。上游實測未剪枝和剪枝版看不出差別。int8 檔在 Mac 上其實讀得進去：comfy kitchen 有純 PyTorch 的 eager 後端，上游 int8 的 Fun ControlNet 實測能跑；官方 int8 DiT 和 NVFP4 文字編碼器沒在 Mac 試，維持 GGUF。文字編碼器另有一處和上游不同：上游 `h3_shot.py` 預設用它自己的 Qwen3-VL 32B Heretic int8（去審查版；16GB 顯卡組合才用官方 NVFP4），這台用 unsloth 的 Q4_K_M GGUF，兩者的差別沒量過。
 
 ## 安裝
 
@@ -1453,6 +1483,8 @@ python3 "$K" install h3local --yes    # 使用者同意後才加；裝完試做 
 
 ## 跑一鏡
 
+`h3_local.py` 只用來快速試提示詞：它自己組節點圖，用 ComfyUI 的 SaveVideo 存檔，只有約 3 Mbps（上游踩坑 #18）。正式鏡頭用下方〈直接跑上游工具〉的 `h3_upstream.py h3_shot <spec.json>`：上游的六段提示詞檢查、`push_end`、高位元率存檔都在裡面。
+
 ```bash
 R="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_local.py"
 python3 "$R" --first-frame out/first/S1.png --prompt-file S1_prompt.txt --secs 5 --out out/h3/S1
@@ -1461,14 +1493,14 @@ python3 "$R" --first-frame out/first/S2.png --ref-image out/chars/zhe.png --ref-
 ```
 
 - 輸出 `clip.mp4`（24fps、有聲音）與 `h3_meta.json`。ComfyUI 只聽 `127.0.0.1:8189`，沒在跑就自己開，做完自己關（加 `--keep-server` 就留著）。
-- 首幀是 `<Picture 1>`，會釘在第 0 格；`--ref-image` 依序是 `<Picture 2>`、`<Picture 3>`…；`--ref-audio` 依序是 `<Audio 1>`～`<Audio 3>`（角色聲音，最多 3 段）。單人鏡上游預設只給首幀，多人鏡才加身份參考圖。
+- 首幀是 `<Picture 1>`，會釘在第 0 格；`--ref-image` 依序是 `<Picture 2>`、`<Picture 3>`…；`--ref-audio` 依序是 `<Audio 1>`～`<Audio 3>`（角色聲音，最多 3 段）。多人鏡只給首幀、不加身份參考圖（加了會多出一個人）；單人鏡可以加，提示詞要寫明它只是外觀參考（上游 `docs/03` 第 3 節，寫法見 `local-ai-short-film` 的 `references/production-flow.md`〈這套流程的核心經驗〉）。
 - 寬高一定要是 32 的倍數（潛空間分塊）：1344×768（上游尺寸）、672×384 都可以，768×432 會失敗。長度照上游 4–12 秒，格數自動取 17n＋5。
 - 預設是上游的日常定稿 DMAD 4 步（LoRA 1.0、4 步、euler、sigma shift 影片 12／聲音 2）；`--full14` 是不加 LoRA 的 14 步，只用在上游的四種例外：骨架控制的舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿。抽到好的就用，不要同一個 seed 改 14 步重拍（畫面會變）。
 - 動作 LoRA 放進 `h3/ComfyUI/models/loras/` 後用 `--lora 名稱.safetensors:強度`（可重複）。
 
 ## 直接跑上游工具（h3_upstream.py）
 
-上游的 `tools/*.py`（`h3_shot`、`make_whitemodel`、`h3_edit`、`face_refine`…）送給 ComfyUI 的節點圖是照 NVIDIA 寫的。`scripts/h3_upstream.py` 讓這些工具原封不動在 Mac 上跑：送出前把 `UNETLoader`／`CLIPLoader` 的 NVIDIA 權重換成 GGUF（`UnetLoaderGGUF`／`CLIPLoaderGGUF`）、拿掉要 NVIDIA 的注意力節點（`ModelAttentionBackend`、`VedaSparseAttention`、`BlockSparseAttention`），把寫死 `127.0.0.1:8188` 的工具導到本機 8189。上游工具在 `h3/upstream`（`install h3local` 用 sparse clone 抓 `tools/` 與 `setup/`）。
+上游的 `tools/*.py`（`h3_shot`、`make_whitemodel`、`h3_edit`、`face_refine`…）送給 ComfyUI 的節點圖是照 NVIDIA 寫的。`scripts/h3_upstream.py` 讓這些工具原封不動在 Mac 上跑：送出前把 `UNETLoader`／`CLIPLoader` 的 NVIDIA 權重換成 GGUF（`UnetLoaderGGUF`／`CLIPLoaderGGUF`）、拿掉要 NVIDIA 的注意力節點（`ModelAttentionBackend`、`VedaSparseAttention`、`BlockSparseAttention`），把寫死 `127.0.0.1:8188` 的工具導到本機 8189。上游工具在 `h3/upstream`（`install h3local` 用 sparse clone 抓 `tools/`、`setup/` 等，也含 `agent/` 五份子技能、`docs/` 與根目錄的 `README.md`、`AGENT_SETUP.md`）；Mac 上讀子技能與文件都用這份，和實際執行的程式同一版。
 
 ```bash
 U="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_upstream.py"
@@ -1499,6 +1531,7 @@ python3 "$U" h3_shot shot.json --out out/h3/S5      # spec 裡 "camera_video": {
 - 單人用 RT-DETR 框人（`--people 1`，預設）。兩人以上加 `--people 2 --colors red,blue`：SAM 3.1 追蹤、上游的 `whitemodel_color` 節點每人一個顏色，工具會印出每個顏色在第 0 格的哪一邊，spec 的 `camera_video.colors` 照 `subjects` 的順序填（左邊那位是紅色就把紅色寫在他那一格）。實測（2026-11-26）：672×384 兩人對打 73 格 310 秒，紅藍兩個人偶都追對（出拳、閃躲、迴旋踢）。
 - 上游另一條骨架控制是 Fun ControlNet Union 2.0（spec 的 `"control"`，int8 檔 4.53GB）。Mac 上能跑（拿同一支白模影片當控制影片，DMAD 4 步 482 秒），但跟得比白模動作參考鬆：雙手頭頂合掌變張開、叉腰的手垂下來，又比較慢；和上游 10-14 的結論一樣，舞蹈用白模，`h3motion` 不下載 Fun ControlNet。
 - 參考影片的長度要跟鏡頭一樣（`--start`、`--frames`，格數 17n＋5），人站的位置盡量跟首幀一樣（`--crop`）。
+- Blender 預演輸出的攝影機導引片也能當鏡頭參考：spec 寫 `"camera_video": {"file": "…"}`，不加 `kind`。Mac 上沒試過。
 
 ## 換角色（h3_edit，h3motion）
 
@@ -1545,7 +1578,7 @@ non_diegetic_music:
 None.
 ```
 
-- 沒台詞的鏡寫明 `He does not speak and his mouth stays closed.`；動作照上游寫 50–150 字。上游的其他寫法（多人鏡寫 `Exactly N people`、鏡頭推近只推一點點、背後有門窗容易冒人）見 `local-ai-short-film` 的 `references/production-flow.md`。
+- 沒台詞的鏡寫明 `He does not speak and his mouth stays closed.`；動作照上游寫 50–150 字。這段範本給 `h3_local.py` 試提示詞用；正式鏡頭的提示詞由 `h3_shot` 從 spec 組出來。上游的其他寫法（多人鏡寫 `Exactly N people`、推近用 spec 的 `push_end`、背後有門窗容易冒人）見 `local-ai-short-film` 的 `references/production-flow.md`。
 
 ## 實測（2026-11-26，Mac mini M5 Pro 64GB）
 
@@ -1732,7 +1765,7 @@ python3 "$K" song --engine yue2 --lyrics 歌詞.txt --style 風格.txt --out son
 - 實測（2026-11-26，Mac mini M5 Pro 64GB）：8 句校園歌詞、上限 60 秒、2 版，一版做滿 60 秒花 55 秒，一版 49 秒花 43 秒，都比即時快；YuE2 寫的譜拍速 100 與 102（要求 100）。分人聲切窗聽寫：第 2 版 8 句都唱到、結尾乾淨；第 1 版有一句沒聽到，結尾又多唱一段歌詞以外的字。開頭的哼唱與間奏會讓聽寫冒出「字幕志愿者」這類幻覺字，換個切窗位置再聽一次才準。
 - mlx-Yue 讀權重時，資料夾裡只能有它清單上的檔。`install yue2` 會另建 `converted/`，用硬連結只放清單上的檔；不要自己往 `converted/` 放檔案。
 - `song` 遇到 ACE-Step 伺服器開著會停下（兩個大模型一起跑記憶體不夠），也不要同時跑其他大模型。
-- 這台沒有 `pick_song.py`，初篩照下方〈Apple Silicon Mac：ACE-Step〉最後一點；上游實測約一半的版本拍速會跑掉，所以拍速一定要人耳數拍確認。
+- 單首歌（不在饒舌對決裡）用 `media_kit.py song` 時不會排序，初篩照下方〈Apple Silicon Mac：ACE-Step〉最後一點；上游實測約一半的版本拍速會跑掉，所以拍速一定要人耳數拍確認。饒舌對決在統一記憶體 64GB 以上的 Mac 可以改用 `film_mac.py run <對決資料夾> songtext yue`：上游 `pick_song.py` 照樣在這台跑，量 BPM、只留目標拍速、逐句聽寫排序，見 `rap-battle`〈歌〉與〈跑在哪裡〉。
 
 ### Apple Silicon Mac：ACE-Step
 
@@ -1750,7 +1783,7 @@ python3 "$K" song --engine acestep --lyrics 歌詞.txt --style 標籤.txt --secs
 - 官方伺服器沒指定 LM 時，會依記憶體自己挑一個再下載（2026-11-25 實測：不問就抓了 4B LM，7.8GB）。`song` 一律指定已經在本機的 LM；跑完若資料夾多出新模型，會印出來，照實告訴使用者。
 - 歌詞可以直接用繁體字（`--language zh`），本機 Whisper 聽得出每一句。風格標籤寫法同下方〈共用步驟〉1；BPM 與調性用參數給。
 - 同一台跑 ACE-Step 時不要同時跑其他大模型（例如 mflux 改圖），記憶體會不夠。
-- 這台沒有上游 runtime 的 `pick_song.py`。初篩改成：每版先用 `media_kit.py stems <檔> --single Vocals` 分出人聲，再切窗聽寫（每 5–8 秒一窗，聽寫照全域 STT 路線）和歌詞逐句比，同時量每窗人聲音量。不要整首直接聽寫：純音樂段會冒出歌詞裡沒有的字。人聲軌長時間無聲、整段沒唱的版本直接淘汰（2026-11-25 實測 60 秒兩版就有一版副歌大半沒唱）。拍速先看 `_meta.json` 的 `metas.bpm`，再用人耳數拍確認。
+- ACE-Step 的版本在這台不經上游 `pick_song.py`（`film_mac.py` 只在饒舌對決的 `yue` 階段跑它，沒有 ACE-Step 階段）。初篩改成：每版先用 `media_kit.py stems <檔> --single Vocals` 分出人聲，再切窗聽寫（每 5–8 秒一窗，聽寫照全域 STT 路線）和歌詞逐句比，同時量每窗人聲音量。不要整首直接聽寫：純音樂段會冒出歌詞裡沒有的字。人聲軌長時間無聲、整段沒唱的版本直接淘汰（2026-11-25 實測 60 秒兩版就有一版副歌大半沒唱）。拍速先看 `_meta.json` 的 `metas.bpm`，再用人耳數拍確認。
 
 ## 有 Suno：Kie.ai 或網頁
 
@@ -1846,7 +1879,7 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
    - ACE-Step：`python tools/ace_song.py <名稱> <角色> --style 標籤.txt --lyrics 歌詞.txt --out <資料夾> --secs <秒數> --bpm <拍速> --key "<調性>"`。預設每首抽 4 個 seed。
    - YuE2（Apple Silicon Mac）：`media_kit.py song --engine yue2`，見上方〈Apple Silicon Mac：YuE2〉。
    - ACE-Step（Apple Silicon Mac）：`media_kit.py song --engine acestep`，參數同上，見上方〈Apple Silicon Mac：ACE-Step〉。
-3. **初篩**：用上游 `tools/pick_song.py <資料夾> 歌詞.txt [--bpm <實測值>]`，它會丟掉拍速不對的，其餘依逐句聽寫排序。不要整首直接聽寫：饒舌會讓聽寫冒出歌詞裡沒有的字。Mac 沒有這支工具，照〈Apple Silicon Mac：ACE-Step〉最後一點做。
+3. **初篩**：用上游 `tools/pick_song.py <資料夾> 歌詞.txt [--bpm <實測值>]`，它會丟掉拍速不對的，其餘依逐句聽寫排序。不要整首直接聽寫：饒舌會讓聽寫冒出歌詞裡沒有的字。Mac 上只有饒舌對決的 `film_mac.py run <對決資料夾> songtext yue` 會跑它（見 `rap-battle`）；單首歌與 ACE-Step 的版本照〈Apple Silicon Mac：ACE-Step〉最後一點做。
 4. **人聽過再定**：聽寫分數只是初篩，連人工確認全對的歌也只量到約 0.6–0.8 分。把前幾名給使用者聽，選定一首。
 5. **交回**：選定的音檔轉成 MP3，連同和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標籤），交給後續 skill。`code-animation-video` 把它當成使用者提供的歌接手；`TOOL_EVALUATION.md` 的 `audio-song-generation` 列寫明實際用的模型與授權。
 
@@ -1854,7 +1887,7 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都只透過上游副本的腳本生成，挑歌用 `pick_song.py`；Apple Silicon Mac 的 YuE2 與 ACE-Step 一律用 `media_kit.py song --engine yue2|acestep`。交回格式相同。
+- 共用步驟：三個 Agent 都只透過上游副本的腳本生成，挑歌用 `pick_song.py`；Apple Silicon Mac 的單首歌一律用 `media_kit.py song --engine yue2|acestep`，饒舌對決的 YuE2 可以改經 `film_mac.py run … songtext yue`（上游 `pick_song.py` 照樣挑）。交回格式相同。
 - Codex adapter：在 sandbox 裡呼叫本機 ComfyUI（`127.0.0.1:8188`）；Mac 的 `song` 要能寫入 `MEDIA_KIT_HOME`，ACE-Step 另要能啟動並連到 `127.0.0.1:8001`。下載 YuE2 或 ACE-Step 模型要連 github.com、huggingface.co、pypi.org，下載前先問。
 - Claude adapter：用 Bash 執行；12 首約 5 分鐘以上，用背景執行，完成通知回來再讀 `pick.json`（Mac 讀 `<name>_meta.json`）。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
@@ -2346,7 +2379,16 @@ tools they call are swapped for what this toolkit has here.
       --engines codex,gemini,qwen   image order (default; "qwen" alone keeps every image on this Mac)
       --h3-size 672x384             quick preview size for H3 (default: upstream's 1344x768)
       --keep-server                 leave ComfyUI running afterwards
-  python3 film_mac.py check [--battle]                      which components each stage needs, and which are missing
+      --allow-preview-clips         keep clips shot at --h3-size in a full-size run (otherwise it stops)
+  python3 film_mac.py tool [--py voice|h3] [--comfy] <folder> <script> [args ...]
+                                                            (film_mac's own options go BEFORE the folder; everything
+                                                            after the script name is passed to the tool unchanged)
+                                                            run one upstream tool (tools/, the template, or a path) with
+                                                            this environment: framecheck, clipcheck, flashcheck, stutter,
+                                                            blurcheck, preflight, pron_guard, assemble_read, lyric_audit,
+                                                            poly_check, dj_align, make_ming.py, rap-battle's dj_redo.py ...
+  python3 film_mac.py check [--battle]                      which components each stage needs, and which are missing;
+                                                            fonts in use and the upstream copy's commit
 
 The folder's film.json or battle.json decides the template. Stages are upstream's:
   film    chars masters frames voices h3 amb edl music ending cut review
@@ -2595,6 +2637,15 @@ def cmd_check(args, home: Path) -> int:
     bv_miss = missing_for([bv_stage], kind, home, [bv_stage]).get(bv_stage, []) + ([] if edge_tts() else ["edge-tts"])
     route = "DJ_TTS=breezyvoice" if kind == "battle" else "台詞 voice_mode \"fixed\""
     print(f"BreezyVoice 路線（{route}）：" + ("缺 " + "、".join(bv_miss) if bv_miss else "可以"))
+    f = fonts()
+    noto = "Noto" in f["SUB_FONT_NAME"]
+    print(f"字型：字幕 {f['SUB_FONT_NAME']}、片尾 {Path(f['FONT_KAI']).name}" +
+          ("" if noto else "（沒有 Noto Sans TC，改用系統黑體；和作者的成片會不一樣，要一樣就先裝 Noto Sans TC）"))
+    up = home / "h3" / "upstream"
+    r = subprocess.run(["git", "-C", str(up), "log", "-1", "--format=%h %cd", "--date=short"], capture_output=True, text=True)
+    print(f"上游副本（程式、子技能、docs）：{up}  {r.stdout.strip() or '還沒有：media_kit.py install h3local'}")
+    if r.stdout and not (up / "agent" / "skills").is_dir():
+        print("  這份副本沒有 agent/、docs/：重跑 media_kit.py install h3local 補抓（子技能與規則文件從這裡讀）")
     return 1 if miss else 0
 
 
@@ -2641,26 +2692,19 @@ def cmd_run(args, home: Path) -> int:
             if code:
                 print("STOP：codex_frames 沒把圖畫齊；看上面的訊息。")
                 return code
+    cloud_warning(folder)
+    if not args.h3_size and {"h3", "cut"} & set(stages) and not args.allow_preview_clips:
+        small = preview_clips(folder)
+        if small:
+            print("STOP：這些鏡的 clip.mp4 是試拍尺寸（--h3-size 拍的），上游會沿用它們、剪接時再放大：" + "、".join(small) +
+                  "\n正式成片前先把它們移到垃圾桶重拍；確定要沿用就加 --allow-preview-clips。")
+            return 1
     cfg_path = mac_json(folder, kind, up)
     root = home / "h3"
     server = None
     if k["comfy"] & set(stages) and not h3_local.server_up():
         server = h3_local.start_server(root)   # started before PYTHONPATH changes: ComfyUI gets none of the patches
-    vb = voice_bin(home)
-    path_dir = home / "film-mac" / "path"   # only edge-tts: voice-bin holds a "python" that must not shadow others
-    if bv:
-        _link(path_dir / "edge-tts", Path(edge_tts()))
-    env = {**os.environ, **fonts(), "PATH": os.pathsep.join([str(path_dir), os.environ.get("PATH", "")]),
-           "AI_TOOLS": str(overlay_tools(home, up / "tools")), "FILM_MAC_UPSTREAM_TOOLS": str(up / "tools"),
-           "PY_H3": str(root / "venv" / "bin" / "python"), "PY_VOICE": str(vb / "python"),
-           "PY_BREEZE": sys.executable, "PY_BREEZYVOICE": str(home / "breezyvoice" / "venv" / "bin" / "python"),
-           "AI_ROOT": str(ai_root(home)), "COMFY_HOST": f"http://127.0.0.1:{h3_local.PORT}", "COMFY_DIR": str(root / "ComfyUI"),
-           "H3_BACKEND": "local", "UPSCALE": "rtxvsr", "H3_UNET": h3_upstream.GGUF_UNET["ref2va"], "H3_CLIP": h3_upstream.GGUF_CLIP,
-           "H3_ATTENTION": "pytorch", "PYTORCH_ENABLE_MPS_FALLBACK": "1", "PYTHONUTF8": "1", "FILM_MAC_ENGINES": args.engines,
-           "PYTHONPATH": os.pathsep.join([str(HERE / "film_mac_site")] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])),
-           "MEDIA_KIT_FILM_MAC": "1", "MEDIA_KIT_SCRIPTS": str(HERE), "MEDIA_KIT_HOME": str(home), "FILM_MAC_FILM": str(cfg_path)}
-    if args.h3_size:
-        env["FILM_MAC_H3_SIZE"] = args.h3_size
+    env = build_env(home, up, cfg_path, args.engines, args.h3_size, edge=bool(bv))
     py = env["PY_H3"] if k["python"] == "h3" else env["PY_VOICE"]
     print(f"[film_mac] {k['script']} {' '.join(stages)}（上游程式原封不動；{cfg_path.name}）", flush=True)
     try:
@@ -2675,6 +2719,92 @@ def cmd_run(args, home: Path) -> int:
     return code
 
 
+def build_env(home: Path, up: Path, cfg_path: Path, engines: str, h3_size: str | None, edge: bool) -> dict:
+    """The environment upstream's scripts and tools get here (same for `run` and `tool`)."""
+    root = home / "h3"
+    vb = voice_bin(home)
+    path_dir = home / "film-mac" / "path"   # only edge-tts: voice-bin holds a "python" that must not shadow others
+    if edge and edge_tts():
+        _link(path_dir / "edge-tts", Path(edge_tts()))
+    env = {**os.environ, **fonts(), "PATH": os.pathsep.join([str(path_dir), os.environ.get("PATH", "")]),
+           "AI_TOOLS": str(overlay_tools(home, up / "tools")), "FILM_MAC_UPSTREAM_TOOLS": str(up / "tools"),
+           "PY_H3": str(root / "venv" / "bin" / "python"), "PY_VOICE": str(vb / "python"),
+           "PY_BREEZE": sys.executable, "PY_BREEZYVOICE": str(home / "breezyvoice" / "venv" / "bin" / "python"),
+           "AI_ROOT": str(ai_root(home)), "COMFY_HOST": f"http://127.0.0.1:{h3_local.PORT}", "COMFY_DIR": str(root / "ComfyUI"),
+           "H3_BACKEND": "local", "UPSCALE": "rtxvsr", "H3_UNET": h3_upstream.GGUF_UNET["ref2va"], "H3_CLIP": h3_upstream.GGUF_CLIP,
+           "H3_ATTENTION": "pytorch", "PYTORCH_ENABLE_MPS_FALLBACK": "1", "PYTHONUTF8": "1", "FILM_MAC_ENGINES": engines,
+           "PYTHONPATH": os.pathsep.join([str(HERE / "film_mac_site")] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])),
+           "MEDIA_KIT_FILM_MAC": "1", "MEDIA_KIT_SCRIPTS": str(HERE), "MEDIA_KIT_HOME": str(home), "FILM_MAC_FILM": str(cfg_path)}
+    if h3_size:
+        env["FILM_MAC_H3_SIZE"] = h3_size
+    return env
+
+
+FULL_SIZE = (1344, 768)   # upstream's H3 size for films and battles (docs/02, rap-battle video-spec)
+
+
+def preview_clips(folder: Path) -> list[str]:
+    """Shots whose clip.mp4 is smaller than upstream's size: preview takes made with --h3-size. Upstream skips shots
+    that already have a clip and upscales whatever is there at `cut`, so a preview take would end up in the film."""
+    small = []
+    for clip in sorted((folder / "out" / "h3").glob("*/clip.mp4")):
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                            "-of", "csv=p=0", str(clip)], capture_output=True, text=True)
+        try:
+            w, h = (int(x) for x in r.stdout.strip().split(",")[:2])
+        except ValueError:
+            continue
+        if w < FULL_SIZE[0] or h < FULL_SIZE[1]:
+            small.append(clip.parent.name)
+    return small
+
+
+def cloud_warning(folder: Path) -> None:
+    """Upstream: push_end renames files mid-shot, and a sync client moving them can leave a shot in an unknown state;
+    never run two jobs on one folder. Folders under a sync root get a warning, not a stop."""
+    s = str(folder)
+    if any(k in s for k in ("/Library/CloudStorage/", "/Mobile Documents/", "/Dropbox/", "/OneDrive")):
+        print("[film_mac] 注意：片資料夾在雲端同步的位置。上游的 push_end 會在拍攝中改檔名，同步軟體剛好搬檔時可能判斷不出狀態；"
+              "建議放在沒有同步的資料夾（例如 ~/films），同一個資料夾也不要同時跑兩件工作。", flush=True)
+
+
+def cmd_tool(args, home: Path) -> int:
+    """Run one upstream tool (or the template's own helper script, or any script path) with the environment `run` uses,
+    e.g. framecheck.py, clipcheck.py, flashcheck.py, stutter.py, blurcheck.py, split_frame_check.py, pron_guard.py,
+    assemble_read.py; a battle's lyric_audit.py, poly_check.py, gap_check.py, dj_align.py, dj_pause.py, voice_diff.py;
+    or rap-battle's dj_redo.py."""
+    folder = Path(args.folder).expanduser().resolve()
+    kind = kind_of(folder)
+    if not kind:
+        print(f"STOP：{folder} 沒有 film.json 也沒有 battle.json。")
+        return 1
+    misplaced = [a for a in args.rest if a in ("--py", "--comfy")]
+    if misplaced:
+        print(f"STOP：{'、'.join(misplaced)} 是 film_mac 的選項，要寫在資料夾前面："
+              f"film_mac.py tool {' '.join(misplaced)} … <資料夾> <腳本> …（寫在腳本後面會原樣傳給工具）。")
+        return 2
+    up = home / "h3" / "upstream"
+    cfg_path = mac_json(folder, kind, up)
+    env = build_env(home, up, cfg_path, args.engines, None, edge=True)
+    tools = Path(env["AI_TOOLS"])
+    name = args.script
+    cands = [Path(name).expanduser(), folder / name, tools / name, up / "pipeline" / KINDS[kind]["template"] / name]
+    script = next((c.resolve() for c in cands if c.is_file()), None)
+    if not script:
+        print(f"STOP：找不到 {name}（找過：片資料夾、上游 tools、上游範本 {KINDS[kind]['template']}）。")
+        return 1
+    py = env["PY_H3"] if args.py == "h3" else env["PY_VOICE"]
+    server = None
+    if args.comfy and not h3_local.server_up():
+        server = h3_local.start_server(home / "h3")
+    print(f"[film_mac] {script.name} {' '.join(args.rest)}（{args.py} 環境；上游工具原封不動）", flush=True)
+    try:
+        return subprocess.call([py, str(script), *args.rest], cwd=folder, env=env)
+    finally:
+        if server:
+            server.terminate()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--home", type=Path, default=default_home())
@@ -2684,11 +2814,18 @@ def main() -> int:
     p = sub.add_parser("run"); p.add_argument("folder"); p.add_argument("stages", nargs="*")
     p.add_argument("--engines", default="codex,gemini,qwen"); p.add_argument("--h3-size")
     p.add_argument("--keep-server", action="store_true")
+    p.add_argument("--allow-preview-clips", action="store_true", help="keep clips shot at --h3-size in a full-size run")
+    p = sub.add_parser("tool", help="run one upstream tool with this Mac's environment")
+    p.add_argument("folder"); p.add_argument("script")
+    p.add_argument("--py", choices=["voice", "h3"], default="voice", help="interpreter: voice (default) or the H3 venv")
+    p.add_argument("--comfy", action="store_true", help="start ComfyUI first (tools that post graphs)")
+    p.add_argument("--engines", default="codex,gemini,qwen")
+    p.add_argument("rest", nargs=argparse.REMAINDER, help="arguments for the tool (put them after the script name)")
     args = ap.parse_args()
     if args.cmd != "check" and sys.platform != "darwin":
         print("film_mac.py 只給 Apple Silicon Mac；其他電腦照 local-ai-short-film 跑上游 make_film.py／make_battle.py 或 colab film。")
         return 1
-    return {"new": cmd_new, "check": cmd_check, "run": cmd_run}[args.cmd](args, args.home)
+    return {"new": cmd_new, "check": cmd_check, "run": cmd_run, "tool": cmd_tool}[args.cmd](args, args.home)
 
 
 if __name__ == "__main__":
@@ -4756,8 +4893,11 @@ def upstream_tools(home: Path) -> Path:
     else:
         up.parent.mkdir(parents=True, exist_ok=True)
         step(["git", "clone", "--depth", "1", "--filter=blob:none", "--sparse", H3_UPSTREAM_REPO, up])
-    # tools and setup for every H3 tool; pipeline, configs, templates and sfx for the one-command film (film_mac.py)
-    step(["git", "-C", up, "sparse-checkout", "set", "tools", "setup/comfy_nodes", "pipeline", "configs", "templates", "sfx"])
+    # tools and setup for every H3 tool; pipeline, configs, templates and sfx for the one-command film (film_mac.py);
+    # agent/ (upstream's sub-skills) and docs/ (rules, pitfalls, self-review) so a Mac reads the rules of the very
+    # version whose code it runs (the root README.md and AGENT_SETUP.md come with any sparse checkout)
+    step(["git", "-C", up, "sparse-checkout", "set", "tools", "setup/comfy_nodes", "pipeline", "configs", "templates", "sfx",
+          "agent", "docs"])
     return up
 
 
@@ -7604,7 +7744,9 @@ flag it does nothing. Upstream's code stays unchanged; only what it calls is red
     argument faster-whisper's own decoder passes).
   - torchaudio 2.9+: set_audio_backend comes back as a no-op, and load/save fall back to soundfile when torchcodec is
     missing (BreezyVoice's code still calls all three).
-The last two patch a module right after it is first imported, so interpreters that never import it pay nothing.
+  - torch without CUDA: a tensor asked for on "cuda" by name goes to the CPU (poly_check.py --audio).
+  - glob: Windows "\\" separators in a pattern become "/" (voice_diff.py's campplus.onnx search).
+The module patches run right after the module is first imported, so interpreters that never import it pay nothing.
 """
 import os
 import sys
@@ -7658,6 +7800,32 @@ def _patch_torchaudio(module):
         module.load, module.save = load, save
 
 
+def _patch_torch(module):
+    """A few upstream review tools build a tensor on "cuda" by name (poly_check.py --audio's forced alignment); with no
+    CUDA here that tensor goes to the CPU, where the rest of the computation already is."""
+    if module.cuda.is_available():
+        return
+    real = module.tensor
+
+    def tensor(*a, **k):
+        if str(k.get("device", "")).startswith("cuda"):
+            k["device"] = "cpu"
+        return real(*a, **k)
+    module.tensor = tensor
+
+
+def _patch_glob():
+    """Upstream's voice_diff.py globs with Windows separators (AI_ROOT + r"\\**\\campplus.onnx"); here "/" is the separator."""
+    import glob
+    if getattr(glob, "_film_mac", False):
+        return
+    real_glob, real_iglob = glob.glob, glob.iglob
+    fix = lambda p: p.replace("\\", "/") if isinstance(p, str) and "\\" in p else p
+    glob.glob = lambda pathname, *a, **k: real_glob(fix(pathname), *a, **k)
+    glob.iglob = lambda pathname, *a, **k: real_iglob(fix(pathname), *a, **k)
+    glob._film_mac = True
+
+
 def _after_import(hooks):
     import importlib.abc
     import importlib.util
@@ -7695,7 +7863,8 @@ if os.environ.get("MEDIA_KIT_FILM_MAC") == "1":
         finally:   # keep the toolkit's scripts off the tools' import path (h3_upstream adds its own folder too)
             _drop = {_scripts, os.path.realpath(_scripts)}
             sys.path[:] = [p for p in sys.path if p not in _drop and os.path.realpath(p or ".") not in _drop]
-    _after_import({"faster_whisper": _patch_faster_whisper, "torchaudio": _patch_torchaudio})
+    _patch_glob()
+    _after_import({"faster_whisper": _patch_faster_whisper, "torchaudio": _patch_torchaudio, "torch": _patch_torch})
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_SITE_SITECUSTOMIZE_PY_BC5C46E91A
 
 # media-asset-kit/scripts/film_mac_tools/_film_mac_common.py
