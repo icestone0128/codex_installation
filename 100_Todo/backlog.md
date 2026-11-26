@@ -9,11 +9,7 @@ Arry 11-26 15:58 指示：把所有已驗證的 Mac mini（M5 Pro 64GB）本機�
 已完成並推送（11-26）：
 - YuE2 Mac 本機（`media-asset-kit` 0.13.0 `yue2`、`song --engine`）、動畫配樂 Music 3 優先（`code-animation-video` 0.4.9）：b8ebc57。
 - 短劇首幀 `codex_frames.py`：69ea6be；Qwen-Image 2.1（`qwenimage`／`media_kit.py image`）與 `image-generator` 的 `codex_image.py`：07db40d；生圖順序 Codex → Gemini（`agy -p`）→ 本機 Qwen：29b8bd4（`local-ai-short-film` 0.20.0）。
-
-A. 已驗證、接進 skill：
-1. 影片放大：`media-asset-kit` 0.15.0 `upscale` 元件與 `media_kit.py upscale --shot near|medium|wide|dance`（近中景 Apple 內建 4 倍再縮 1080p、全景舞蹈 FlashVSR+ turbo 2 倍；vpipe 從原始碼編 `vpipe-cli`）。程式、說明、短劇流程、tool-catalog 已改，實測通過（真人片段近景 6 秒、全景 36 秒、73 格、聲音保留）；**待：LazyPack 同步、鏡像、commit**。
-2. Breeze TTS 2（角色參考音設計，權重與產出不能商用）：模型已在 `media-asset-kit/breeze-tts2/model`，走 `mlx-audio` 共用 venv；要做成元件與指令，並寫進短劇 `voices` 的 Mac 做法。
-3. H3 本機路線（路線 B）＋DMAD：ComfyUI `f40a4fb`＋ComfyUI-GGUF（`loader.py` 本機 4 處修補）、unsloth GGUF（Ref2VA 剪枝 Q8_0＋Qwen3-VL Q4_K_M）、Comfy-Org VAE、DMAD LoRA（上游鎖定版本、用上游 `dmad_lora_convert.py` 轉檔）；執行器以 `h3_mac_test.py` 為底（預設 DMAD 4 步、`--full14`、寬高 32 的倍數、首幀＋參考圖＋參考聲音）。要做成可安裝元件（安裝、修補、下載、轉檔、試做）並寫進短劇流程的 Mac 路線。
+- 影片放大 `upscale`（`media-asset-kit` 0.15.0）：76b1d22。Breeze TTS 2 `breezetts`／`voice-design --film`、本機 H3 `h3local`（`h3_gguf_patch.py`、`h3_local.py`、`references/h3-local.md`，預設 DMAD 4 步、`--full14`）：`media-asset-kit` 0.16.0、`local-ai-short-film` 0.21.0〈Apple Silicon Mac 本機做片〉。
 
 B. 沒測過、要逐一完成：
 4. H3 原尺寸 1344×768 一鏡要多久（4 步）。

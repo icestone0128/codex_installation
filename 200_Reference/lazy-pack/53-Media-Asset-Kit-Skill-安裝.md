@@ -443,7 +443,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 | `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
 | `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
@@ -788,22 +788,24 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.15.0"
+  version: "0.16.0"
   last-updated: "2026-11-26"
 ---
 
 # 影音素材工具箱
 
-十三個做影片、做聲音、生圖改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
+十五個做影片、做聲音、生圖改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
 
 | 元件 | 做什麼 | 本機／雲端 |
 | :-- | :-- | :-- |
 | CC0 音效庫 | 58 個真實錄音（腳步、門、紙、球、歡呼、環境音…），可商用、不必標示 | 本機，約 20MB |
 | 人聲／伴奏分離 | 把歌或錄音拆成人聲與伴奏兩軌（BS-RoFormer）；影片去人聲時做出不忽大忽小的背景底軌 | 本機，約 1.5GB |
 | MiniMax H3 | 文字、首幀、首尾幀或參考圖＋參考聲音生成 4–15 秒影片；768P 可再重製成 2K | 雲端，按秒計費 |
+| MiniMax H3 本機版 | 首幀＋參考圖＋參考聲音生成有聲影片，預設上游的 DMAD 4 步；給短劇在 Mac 上一鏡一鏡拍 | 本機，約 47GB，**只限 Apple Silicon Mac、統一記憶體 64GB** |
 | BreezyVoice | 用一段參考聲音念新的台詞，台灣國語腔，可用注音修正讀音 | 本機，約 4GB，CPU 也能跑但很慢 |
 | Ming 3.0 | 用內建聲音或一段參考聲音念台詞（中國口音），很快 | 本機，約 2GB，**只限 Apple Silicon Mac** |
 | Fish Audio Drama 3 | 用一段參考聲音念台詞，可以加 `[語氣溫柔]` 這類表演指示；繁體直接念 | 本機，約 24GB，**只限 Apple Silicon Mac、統一記憶體 48GB 以上** |
+| Breeze TTS 2 | 用文字描述設計角色參考音（台灣國語），給短劇的 H3 當角色聲音；**權重與產出都不能商用** | 本機，約 7GB，**只限 Apple Silicon Mac** |
 | MiniMax Music 3 | 純器樂配樂（照上游，不用來唱詞歌）；公開要標示是 AI 生成，營利作品另要標示「MiniMax-Music3」 | 本機，約 14GB，**只限 Apple Silicon Mac、統一記憶體 32GB 以上** |
 | YuE2 | 照歌詞唱出整首歌（社群 MLX 移植版 mlx-Yue，參數照上游 14 版），權重 CC BY-NC **不能商用** | 本機，約 10GB，**只限 Apple Silicon Mac、統一記憶體 32GB 以上** |
 | ACE-Step 1.5 | 照歌詞唱出整首歌（XL turbo），MIT 可商用 | 本機，約 30–38GB，**只限 Apple Silicon Mac、統一記憶體 32GB 以上** |
@@ -820,10 +822,11 @@ metadata:
 - 要做卡拉 OK 版、從歌裡拿掉人聲、或從錄音裡拆出乾淨人聲。
 - 影片或節目片段要去人聲、留下配樂與音效（接演、換聲配音、對嘴排練、重配旁白），或只保留其中一個角色的聲音：照 [references/dialogue-bed.md](references/dialogue-bed.md)。
 - 要一首有人唱出歌詞的歌，手上卻沒有（歌詞 MV、饒舌對決、片尾曲）：照 [references/song-vocals.md](references/song-vocals.md) 選路。
-- 要生成一段 AI 影片，或把 `local-ai-short-film` 的鏡頭改在雲端生成（這台沒有符合需求的顯卡時）。
+- 要生成一段 AI 影片，或把 `local-ai-short-film` 的鏡頭改在雲端生成（這台沒有符合需求的顯卡時）。統一記憶體 64GB 的 Apple Silicon Mac 可以改用本機 H3（`h3local`，不花錢、素材不上傳）。
 - 要在有 GPU 的電腦裝 BreezyVoice：它是 `voice-reply` 旁白與克隆路線的第二個引擎（本工具箱的 `tts` 是預設 runner），也是 `local-ai-short-film` 上游念錯單句的備案。
 - 要在 Apple Silicon Mac 裝 Ming 3.0：它是 `voice-reply` 旁白與克隆路線的第一個引擎，本工具箱的 `ming` 是 Mac 上的預設 runner。
 - 要在 Apple Silicon Mac 裝 Fish Audio Drama 3：`voice-reply --engine drama3 --drama3-backend local` 在這台設成 `mlx` 時呼叫本工具箱的 `drama3`（使用者點名 Drama 3 才用）。
+- 要在 Apple Silicon Mac 替短劇角色設計參考音（上游 `voices` 階段的做法，給 H3 自己念台詞用）：本工具箱的 `voice-design`。
 - 要在 Apple Silicon Mac 用 MiniMax Music 3 做純器樂配樂：`code-animation-video` 沒有音訊時優先用它（2026-11-26 決定），其他場合是使用者從 `knowledge/music-generation-options.md` 的方案表選了它；都用本工具箱的 `score`。
 - 要在 Apple Silicon Mac 本機改一張圖（Agent 沒有內建改圖工具，或照片不能上傳）：由 `image-generator` 的本機改圖路線呼叫本工具箱的 `edit`。
 - 要在 Apple Silicon Mac 本機從文字畫新圖（內容不能上傳、Codex 與 Gemini 都畫不出來，或短劇補兩者沒畫出來的定妝照與場景母版；生圖順序是 Codex → Gemini → 本機 Qwen）：本工具箱的 `image`。
@@ -860,11 +863,13 @@ python3 "$K" install sfx separator blender   # 小的先裝
 python3 "$K" install breezyvoice             # 最大，裝完會自己試念一句
 python3 "$K" install ming                    # 只限 Apple Silicon Mac，約 2GB，裝完試念一句
 python3 "$K" install drama3                  # 只限 Apple Silicon Mac、48GB 以上；先只列下載量（約 24GB），同意後加 --yes，裝完試念一句
+python3 "$K" install breezetts               # 角色參考音設計（Breeze TTS 2，不能商用），只限 Apple Silicon Mac；先只列下載量（約 7GB），同意後加 --yes
 python3 "$K" install music3                  # 只限 Apple Silicon Mac；先只列下載量（約 14GB），同意後加 --yes，裝完試做 10 秒純器樂；只做配樂
 python3 "$K" install yue2                    # 只限 Apple Silicon Mac、32GB 以上；只列下載量（約 10GB），同意後加 --yes，裝完試唱 15 秒；不營利的歌才用
 python3 "$K" install acestep                 # 只限 Apple Silicon Mac；只列下載量（約 30–38GB），使用者同意後加 --yes，裝完試唱
 python3 "$K" install qwenedit                # 本機改圖，只限 Apple Silicon Mac；同樣先只列下載量（約 30GB），同意後加 --yes
 python3 "$K" install qwenimage               # 本機生圖（Qwen-Image 2.1，不能商用），只限 Apple Silicon Mac；先只列下載量（約 33GB），同意後加 --yes
+python3 "$K" install h3local                 # 本機 H3，只限 Apple Silicon Mac、64GB；先只列下載量（約 47GB），同意後加 --yes，裝完試做 1 秒
 python3 "$K" install upscale                 # 影片放大，只限 Apple Silicon Mac、macOS 26 以上；先只列下載量（約 13GB），同意後加 --yes；要 Xcode 命令列工具與 brew 的 cmake、ffmpeg
 python3 "$K" status
 ```
@@ -882,8 +887,10 @@ python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py" 
 python3 "$K" tts --text "連假要去哪裡？" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 預設 2 個版本；給 voice-reply runner 與上游備案用，一般台詞走 voice-reply
 python3 "$K" ming --text "今天的課程有3個重點。" --voice 灵楷 --out line.wav   # 或 --ref-audio 加 --ref-text，或 --instruct 用文字描述聲音；給 voice-reply runner 與試聽用，一般台詞走 voice-reply
 python3 "$K" drama3 --text "[語氣溫柔] 各位同學早安。" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 給 voice-reply runner 與試聽用；點名 Drama 3 時走 voice-reply
+python3 "$K" voice-design --film <短劇片資料夾>   # 照 film.json 每個角色的 voice_design／voice_sample 做 out/voice/ref_<角色>.wav；單段用 --description --text --out
 python3 "$K" edit --image in.png --prompt "把背景換成教室，人物不變" --out out.png   # 本機改圖；照 image-generator〈本機改圖〉用
 python3 "$K" image --prompt "Studio photo of ..., plain light grey background. No text." --width 1024 --height 1024 --out new.png   # 本機生圖（不能商用）；照 image-generator〈本機生圖〉用
+python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_local.py" --first-frame first.png --prompt-file shot.txt --secs 5 --out out/h3/S1   # 本機 H3，見 references/h3-local.md
 python3 "$K" upscale clip.mp4 --shot near --out clip_1080.mp4    # 近景、中景：Apple 內建放大；全景、舞蹈改 --shot wide（FlashVSR+ 2 倍）；聲音原樣保留
 python3 "$K" song --engine yue2 --lyrics 歌詞.txt --style 風格.txt --out song   # Mac 的 YuE2（不營利），照上游 14 版：melody 規劃、預設 12 版、最長 150 秒；先照 song-vocals.md 選路
 python3 "$K" song --engine acestep --lyrics 歌詞.txt --style 標籤.txt --secs 90 --bpm 100 --key "C Major" --out song   # Mac 的 ACE-Step（可營利），預設 4 版
@@ -913,8 +920,10 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
 - 去人聲一律這樣做（2026-11-13 作者指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
 - 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）；不營利但這台跑不了 YuE2（例如使用者不同意下載）而 ACE-Step 能跑時，改用 ACE-Step 並在回報寫明原因。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。Apple Silicon Mac 用 `media_kit.py song --engine` 指定模型，不指定就停：`yue2` 是社群 MLX 移植版 mlx-Yue（2026-11-26 接上，Mac 不再算跑不了 YuE2），參數照上游 14 版；`acestep` 的伺服器自己開、做完自己關，固定用本機已有的 LM，不會再偷偷下載模型。MiniMax Music 3 不用在唱詞歌（2026-11-26 決定照上游）。細節見 [references/song-vocals.md](references/song-vocals.md)。
+- Breeze TTS 2 只用在短劇的角色參考音（照上游 `voices` 階段：句子是角色的 `voice_sample`、描述是 `voice_design`、seed 用 `voice_<角色>`、預設 7，cfg 4）。`voice_design` 要寫明性別與年齡，沒寫就停下來問。設計出來的聲音由使用者試聽決定，不替使用者挑；不拿它當 Ming、Drama 3 或 `voice-reply` 旁白的參考音（2026-11-26 決定）。這段錄音之後若要當 BreezyVoice 的參考，內容要和 `voice_sample` 一字不差，聽寫念歪就換 seed（film.json `seeds` 加 `voice_<角色>`）刪檔重做。授權：權重與產出都只限研究與非商業使用，也不能拿產出訓練其他模型；營利作品改用本人同意、自己有權利的錄音。
 - MiniMax Music 3 只做純器樂配樂（照上游 `music_scenes.py`）：`media_kit.py score` 的歌詞欄放約 14 個 `[Instrumental]` 標籤、caption 寫明不要人聲，做 3 版後用人聲分離挑人聲殘留最低的那版（夾著像人聲的長音會蓋過台詞）；比需要的短時由後製循環接上。`code-animation-video` 沒有音訊時優先用它，不能用（不是 Apple Silicon Mac 又沒有上游 runtime、沒裝且使用者不同意下載、記憶體不夠）才用自己的 `synth_score.py`（2026-11-26 決定）；其他場合照 `knowledge/music-generation-options.md` 的方案表讓使用者選。授權：公開發布要清楚標示是 AI 生成，不論營利與否；營利作品另要在畫面或片尾標示「MiniMax-Music3」。
 - 本機生圖用 Qwen-Image 2.1（官方權重，載入時量化成 8-bit），預設 50 步照上游；只能非商業使用，營利用途不用，交付寫明。`image` 只畫新圖，要沿用某張圖裡的人或物改用 `edit`。ACE-Step 伺服器開著時會停下來。
+- 本機 H3（Apple Silicon、64GB）：節點圖照上游 `h3_shot.py`，預設 DMAD 4 步，只有骨架舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿才加 `--full14`（2026-11-26 決定照上游，這台實測 4 步和 14 步畫面幾乎一樣、快約 45%）。寬高要是 32 的倍數。提示詞用上游官方六段格式，範本、編號規則、實測與踩坑都在 [references/h3-local.md](references/h3-local.md)。授權排除美國、歐盟、英國、南韓，公開要標示 AI 生成。
 - 影片放大照上游的分法（2026-11-26 決定）：近景、中景 `--shot near`／`medium` 用 Apple 內建放大（上游用 RTX VSR，秒級、不改表演；這台只有 4 倍，放大後再縮到 1080p）；全景、舞蹈 `--shot wide`／`dance` 用 FlashVSR+ turbo 2 倍（上游用 FlashVSR v1.1；這台實測 FlashVSR+ 較快、較不改臉），一樣要逐鏡看有沒有多畫細節。字幕不要先燒進低解析度的鏡頭再放大（字會糊）；遠景小臉放大救不回來，要在拍攝階段處理。細節見 [references/components.md](references/components.md)〈影片放大〉。
 - 本機改圖只改現有的圖，不從文字生成新圖；什麼時候走這條、怎麼驗收照 `image-generator`〈本機改圖〉。`edit` 裝好後完全離線、不在 PNG 寫入提示詞；ACE-Step 伺服器開著時會停下來（記憶體不夠兩個一起跑）。細節見 [references/components.md](references/components.md)〈本機改圖〉。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
@@ -926,7 +935,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 與 Kie.ai 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
-- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`drama3`、`music3`、`yue2`、`acestep`、`qwenedit`、`qwenimage`、`upscale` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
+- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`drama3`、`breezetts`、`music3`、`yue2`、`acestep`、`qwenedit`、`qwenimage`、`upscale`、`h3local` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
 
 ## 停止條件
 
@@ -937,13 +946,15 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 唱詞歌：還沒問有沒有 Suno 與營利與否、Kie.ai 點數還沒給使用者確認、代操作 Suno 碰到登入或驗證碼、要營利卻只有 YuE2、這台跑不了選定的模型、`install yue2` 或 `install acestep` 列出的下載量還沒給使用者確認，或沒人聽過候選。
 - 配樂（Music 3）：`install music3` 列出的下載量還沒給使用者確認，或要公開卻不打算標示是 AI 生成。
 - 本機 Drama 3：`install drama3` 列出的下載量還沒給使用者確認、這台記憶體不到 48GB，或參考聲音沒有使用權。
+- 角色參考音（Breeze TTS 2）：`install breezetts` 列出的下載量還沒給使用者確認、角色沒寫性別與年齡，或作品要營利。
 - 本機改圖：`install qwenedit` 列出的下載量還沒給使用者確認，或這台記憶體不到 48GB。
 - 本機生圖：`install qwenimage` 列出的下載量還沒給使用者確認、這台記憶體不到 48GB，或要用在營利作品。
+- 本機 H3：`install h3local` 列出的下載量還沒給使用者確認、這台記憶體不到 64GB、`h3_gguf_patch.py` 回報修補對不上（上游改版），或使用者人在授權排除的地區。
 - 影片放大：`install upscale` 列出的下載量還沒給使用者確認，或這台 macOS 不到 26、記憶體不到 32GB、沒有 Xcode 命令列工具與 cmake。
 
 ## 驗收
 
-- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、Drama 3 的 `drama3/smoke/smoke.wav`、Music 3 的 `music3/smoke/smoke_s1.wav`、YuE2 的 `yue2/smoke/smoke_s42.flac`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音；本機改圖的 `mflux/smoke/smoke_edit.png` 畫面正中有紅色圓形；本機生圖的 `mflux/smoke/smoke_image.png` 是一顆紅蘋果；影片放大的 `upscale/smoke/smoke_near.mp4`、`smoke_wide.mp4` 都是 960×544、24 格。
+- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、Drama 3 的 `drama3/smoke/smoke.wav`、Breeze TTS 2 的 `breeze-tts2/smoke/smoke.wav`、Music 3 的 `music3/smoke/smoke_s1.wav`、YuE2 的 `yue2/smoke/smoke_s42.flac`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音；本機改圖的 `mflux/smoke/smoke_edit.png` 畫面正中有紅色圓形；本機生圖的 `mflux/smoke/smoke_image.png` 是一顆紅蘋果；影片放大的 `upscale/smoke/smoke_near.mp4`、`smoke_wide.mp4` 都是 960×544、24 格；本機 H3 的 `h3/smoke/clip.mp4` 是 256×160、39 格、有聲音。
 - 放大：輸出的格數與原片相同、有原片的聲音（ffprobe 確認），全景鏡逐鏡看過臉與手沒有被改。
 - 音效：`sfx` 找得到檔案，路徑存在。
 - 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
@@ -983,10 +994,12 @@ media-asset-kit/
   ming/venv, model, smoke/  Ming 3.0（只限 Apple Silicon Mac）
   mlx-audio/venv            mlx-audio 共用環境（Drama 3、Music 3 用；不動 Ming 的 venv）
   drama3/model, smoke/      Fish Audio Drama 3 4-bit（只限 Apple Silicon Mac、48GB 以上）
+  breeze-tts2/model, smoke/ Breeze TTS 2（角色參考音設計，只限 Apple Silicon Mac）
   music3/model, smoke/      MiniMax Music 3 mxfp8（只限 Apple Silicon Mac、32GB 以上）
   yue2/code（.venv）, model, converted/（硬連結）, smoke/   YuE2 mlx-Yue（只限 Apple Silicon Mac、32GB 以上）
   ace-step/code（.venv、checkpoints/）, smoke/, server.log, server.pid   ACE-Step 1.5（只限 Apple Silicon Mac）
   mflux/venv, models/（q4 模型、lightning/、qwen-image-2.1/）, smoke/   本機改圖 Qwen-Image-Edit-2511 與本機生圖 Qwen-Image 2.1（只限 Apple Silicon Mac）
+  h3/ComfyUI（custom_nodes/ComfyUI-GGUF）, venv, models/, tools/, smoke/   本機 H3（只限 Apple Silicon Mac、64GB）
   upscale/vt_upscale, smoke/          Apple 內建放大（從 scripts/vt_upscale.swift 編譯）
   flashvsr/vpipe（含 build/）, models-root/, data.mdb   FlashVSR+（vpipe 與它的模型登記，只限 Apple Silicon Mac）
 ```
@@ -1054,6 +1067,13 @@ media-asset-kit/
 - 執行時設 `HF_HUB_OFFLINE=1`，完全離線；ACE-Step 伺服器開著時 `drama3` 會停下來（兩個大模型一起跑記憶體不夠），也不要和本機改圖同時跑。
 - 授權：mlx-audio MIT；Drama 3 權重是 Fish Audio Community License v1.0：研究與非商用免費，年營收低於 50 萬美元可商用；對外提供 TTS 服務要另外簽約；不得移除浮水印；不得未經同意模仿可辨識的真人；轉散布要附授權聲明與「Built with Fish Audio」。
 
+## Breeze TTS 2（Apple Silicon）
+
+- 來源：社群轉成 MLX 的 `mlx-community/Breeze-TTS-2-mlx`（約 7GB，不是 BreezeBlue 官方發布），由 `mlx-audio` 執行，和 Drama 3、Music 3 共用 `mlx-audio/venv`；`scripts/breeze_tts.py` 照上游 `tools/breeze_batch.py` 的設定（有描述時 cfg 4、重複懲罰 1.1、最多 1500 token、每段一個 seed），模型只載入一次。
+- 用途只有一個：短劇的角色參考音（上游 `voices` 階段，`voice_mode` 為 `h3_ref` 時 H3 拿它當角色聲音）。`media_kit.py voice-design --film <片資料夾>` 讀 `film.json`，每個角色做 `out/voice/ref_<角色>.wav`，已存在就略過。
+- 實測（2026-11-26，Mac mini M5 Pro 64GB）：一句 7.4 秒含載入 14 秒；上游範本兩個角色共 23 秒（各約 10 秒），使用者試聽女聲說可以。聽寫有幾個字對不上（童聲的「老師」「水壺」「鉛筆」、女聲的「各位同學」「作業」），可能是念歪也可能是聽寫不準，要人聽確認。
+- 授權：BreezeBlue 研究與非商業授權，權重與產出都算；條款也禁止拿產出訓練其他模型。
+
 ## MiniMax Music 3（Apple Silicon）
 
 - 來源：社群轉成 MLX 的 `mlx-community/MiniMax-Music3-mxfp8`（約 14GB，不是 MiniMax 官方發布），由 `mlx-audio` 執行，和 Drama 3 共用 `mlx-audio/venv`。官方模型卡寫要 CUDA；ComfyUI＋MPS 有文字編碼器卡在 CPU 的問題，所以 Mac 走 mlx-audio。
@@ -1101,6 +1121,10 @@ media-asset-kit/
 - 實測（2026-11-26，Mac mini M5 Pro 64GB）：1024×1024、40 步約 2 分鐘、峰值 MLX 記憶體 24GB；512×512、20 步 18 秒。
 - 用途：`image-generator` 的本機生圖路線，以及短劇 `codex_frames.py --engine qwen`／`--fallback qwen` 補畫定妝照與場景母版（首幀用本機改圖）。上游提醒：不要直接拿 Qwen-Image 2.1 附參考圖做首幀，人物會都變成正面置中；附參考圖的首幀用 Qwen-Image-Edit。
 - 授權：mflux MIT；Qwen-Image 2.1 是 Qwen RESEARCH LICENSE，只限研究與非商業使用。
+
+## 本機 H3（Apple Silicon）
+
+安裝、跑法、提示詞範本、4 步／14 步分類、實測與踩坑都在 [h3-local.md](h3-local.md)。要點：ComfyUI＋ComfyUI-GGUF（`h3_gguf_patch.py` 四處修補）、unsloth GGUF（Q8_0 DiT＋Q4_K_M 文字編碼器）、DMAD LoRA 用上游 `dmad_lora_convert.py` 轉；寬高 32 的倍數；只在 64GB 實測過。
 
 ## 影片放大（Apple Silicon）
 
@@ -1214,6 +1238,82 @@ python-tools-python "$K/vocal_bed.py" --stems stems --out bed.wav --source clip.
 - 補回 38 段之後（中位數 +7 dB，上限 12 dB），差距縮小到 −1.3 dB。VAD 在保留窗以外沒有偵測到語音。換聲配音照原位置疊回，跟舊版的差異只剩 AAC 編碼雜訊（約 −70 dB）。
 - 完整品質分離 149 秒，在 Apple M 系列筆電上約 27 分鐘（當時同時有其他工作在跑）。
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_DIALOGUE_BED_MD_8487F16BAF
+
+# media-asset-kit/references/h3-local.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/h3-local.md")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/h3-local.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_H3_LOCAL_MD_01E5D814C8'
+# MiniMax H3 在 Apple Silicon Mac 本機跑（h3local）
+
+`local-ai-short-film` 的上游用 NVIDIA 跑 H3（官方 int8 DiT＋NVFP4 文字編碼器，ComfyUI）。這兩種權重格式都要 NVIDIA；Mac 改用 unsloth 的 GGUF（剪枝 Ref2VA Q8_0 DiT＋Qwen3-VL Q4_K_M 文字編碼器），節點圖照上游 `tools/h3_shot.py`。上游實測未剪枝和剪枝版看不出差別。
+
+## 安裝
+
+```bash
+K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
+python3 "$K" install h3local          # 列出下載量（約 47GB）與授權，exit 3
+python3 "$K" install h3local --yes    # 使用者同意後才加；裝完試做 256×160、1 秒
+```
+
+- 要 Apple Silicon、統一記憶體 64GB（只在 64GB 實測過）、`uv`、`git`，硬碟約 50GB。
+- 安裝內容：ComfyUI（`Comfy-Org/ComfyUI` 預設分支，有原生 H3 節點與 `minimax` 文字編碼器類型）＋ComfyUI-GGUF（`city96/ComfyUI-GGUF`），Python 3.12 venv 裝 PyTorch（MPS）與兩者的套件；模型放 `h3/models`，用符號連結接進 `ComfyUI/models/unet`、`text_encoders`、`vae`；DMAD 4 步 LoRA（`ZhengmingYu/DMAD`）下載後，用上游自己的 `tools/dmad_lora_convert.py`（安裝時從上游 repo 抓）轉成 ComfyUI 格式。
+- ComfyUI-GGUF 讀不了 unsloth 的 GGUF（stable-diffusion.cpp 格式，沒有架構資訊），`scripts/h3_gguf_patch.py` 在 `loader.py` 加四處修補；可重複執行。上游改版讓修補對不上時，它會停下來、不改任何東西，這時先看上游是否已經支援。更新時安裝器會先還原 `loader.py`、更新、再修補。
+- 授權：MiniMax H3 Community License 排除美國、歐盟、英國、南韓（在那些地區散布或展示生成內容也一樣），公開內容要標示是 AI 生成。ComfyUI 是 GPL-3.0、ComfyUI-GGUF 是 Apache-2.0、上游程式是 MIT。
+
+## 跑一鏡
+
+```bash
+R="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_local.py"
+python3 "$R" --first-frame out/first/S1.png --prompt-file S1_prompt.txt --secs 5 --out out/h3/S1
+python3 "$R" --first-frame out/first/S2.png --ref-image out/chars/zhe.png --ref-audio out/voice/ref_zhe.wav \
+  --prompt-file S2_prompt.txt --secs 5 --out out/h3/S2 --keep-server     # 連拍好幾鏡時留著伺服器
+```
+
+- 輸出 `clip.mp4`（24fps、有聲音）與 `h3_meta.json`。ComfyUI 只聽 `127.0.0.1:8189`，沒在跑就自己開，做完自己關（加 `--keep-server` 就留著）。
+- 首幀是 `<Picture 1>`，會釘在第 0 格；`--ref-image` 依序是 `<Picture 2>`、`<Picture 3>`…；`--ref-audio` 依序是 `<Audio 1>`～`<Audio 3>`（角色聲音，最多 3 段）。單人鏡上游預設只給首幀，多人鏡才加身份參考圖。
+- 寬高一定要是 32 的倍數（潛空間分塊）：1344×768（上游尺寸）、672×384 都可以，768×432 會失敗。長度照上游 4–12 秒，格數自動取 17n＋5。
+- 預設是上游的日常定稿 DMAD 4 步（LoRA 1.0、4 步、euler、sigma shift 影片 12／聲音 2）；`--full14` 是不加 LoRA 的 14 步，只用在上游的四種例外：骨架控制的舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿。抽到好的就用，不要同一個 seed 改 14 步重拍（畫面會變）。
+- 動作 LoRA 放進 `h3/ComfyUI/models/loras/` 後用 `--lora 名稱.safetensors:強度`（可重複）。
+
+## 提示詞（上游官方六段格式）
+
+```text
+subject_definitions:
+<Subject 1> is <角色：年齡、臉、髮型、眼鏡、上衣與下半身>, whose appearance comes from <Picture 1>.
+<Picture 1> is the first frame of [Shot 1], fixing the camera position, framing, set layout and lighting.
+<Audio 1> is the voice-timbre reference for <Subject 1> (S1).        ← 有 --ref-audio 時才寫
+
+summary:
+[keyframe completion] The target video is one continuous shot in <場景>, beginning from <Picture 1>. <Subject 1> (S1) speaks 1 short line.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1]): fully_preserved - identity, face, age, hairstyle, body build and clothing are retained.
+<Picture 1> ([Shot 1] first frame): fully_preserved - camera position, framing, set layout and lighting are retained.
+
+detailed_description:
+[Shot 1] Starting from <Picture 1>, <動作：哪個部位、方向、幅度、次數，依開始→發展→結果>. <Subject 1> (S1) says <d>[Chinese] 台詞。</d> Her mouth opens clearly on every syllable. LOCKED-OFF STATIC CAMERA on a tripod. NO black letterbox bars.
+
+overall_soundscape:
+<環境聲>
+
+non_diegetic_music:
+None.
+```
+
+- 沒台詞的鏡寫明 `He does not speak and his mouth stays closed.`；動作照上游寫 50–150 字。上游的其他寫法（多人鏡寫 `Exactly N people`、鏡頭推近只推一點點、背後有門窗容易冒人）見 `local-ai-short-film` 的 `references/production-flow.md`。
+
+## 實測（2026-11-26，Mac mini M5 Pro 64GB）
+
+| 鏡頭 | 尺寸／長度 | 14 步 | DMAD 4 步 |
+| :-- | :-- | :-- | :-- |
+| 水彩空景推鏡 | 512×288、124 格 | 330 秒 | 170 秒 |
+| 真人老師講台詞（Codex 首幀） | 672×384、73 格 | 380 秒 | 211 秒 |
+| 真人男童細膩表情（Codex 首幀） | 672×384、73 格 | 420 秒 | 231 秒 |
+| 首幀＋參考圖＋參考聲音 | 512×288、124 格 | 400 秒 | — |
+
+- 4 步和 14 步的動作、表情、臉部細節幾乎一樣，台詞兩邊都聽寫一字不差；4 步皮膚稍平滑、推鏡較少、環境音較小。
+- 首幀＋參考圖＋參考聲音：首幀釘住、長相照參考圖、台詞一字不差，使用者試聽確認聲音像參考音。
+- ComfyUI 的 comfy kitchen INT8 注意力、Veda 稀疏注意力、triton 都要 NVIDIA，Mac 不開，只是比較慢。
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_H3_LOCAL_MD_01E5D814C8
 
 # media-asset-kit/references/minimax-h3.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md")"
@@ -1521,6 +1621,93 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 - 有人聽過並選定。
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_SONG_VOCALS_MD_10A66B5B7A
 
+# media-asset-kit/scripts/breeze_tts.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/breeze_tts.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/breeze_tts.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BREEZE_TTS_PY_39C9305780'
+#!/usr/bin/env python3
+"""Breeze TTS 2 runner for Apple Silicon (media-asset-kit skill). Runs inside the shared mlx-audio venv.
+
+Designs a voice from a text description (or follows a reference clip) and speaks one line per job, loading the
+model once. It mirrors upstream's tools/breeze_batch.py (shanshiba-workflow): cfg 4 when there is a description,
+1 otherwise; repetition penalty 1.1; up to 1500 tokens; one seed per job. media_kit.py voice-design builds the jobs.
+
+  breeze_tts.py --home <BREEZE_HOME> --jobs jobs.json
+  jobs.json: {"out_dir": "...", "jobs": [{"name", "text", "instruction"?, "ref_audio"?, "ref_text"?, "seed"?, "cfg"?}]}
+
+Existing outputs are skipped. Each finished job prints one line starting with TAKE and a JSON object.
+Licence: Breeze TTS 2 weights and everything they produce are for research and non-commercial use only.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--home", type=Path, required=True, help="Breeze TTS 2 install folder (has model/)")
+    p.add_argument("--jobs", type=Path, required=True)
+    args = p.parse_args(argv)
+    spec = json.loads(args.jobs.read_text(encoding="utf-8-sig"))
+    out = (args.jobs.parent / spec["out_dir"]).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+
+    import mlx.core as mx
+    import numpy as np
+    import soundfile as sf
+    from mlx_audio.tts.utils import load_model
+
+    t0 = time.time()
+    model = load_model(str(args.home / "model"))
+    print(f"[load] {time.time() - t0:.1f}s", flush=True)
+    failed = 0
+    for job in spec["jobs"]:
+        dest = out / f"{job['name']}.wav"
+        if dest.exists():
+            print("TAKE " + json.dumps({"name": job["name"], "ok": True, "skipped": True, "file": str(dest)},
+                                       ensure_ascii=False), flush=True)
+            continue
+        seed = int(job.get("seed", 42))
+        cfg = float(job.get("cfg", 4.0 if job.get("instruction") else 1.0))
+        kw = {"instruct": job.get("instruction")} if job.get("instruction") else {}
+        if job.get("ref_audio"):
+            ref = Path(job["ref_audio"])
+            kw.update(ref_audio=str(ref if ref.is_absolute() else (args.jobs.parent / ref).resolve()),
+                      ref_text=job.get("ref_text"))
+        t1 = time.time()
+        try:
+            results = list(model.generate(text=job["text"], cfg_scale=cfg, max_tokens=1500,
+                                          repetition_penalty=1.1, seed=seed, **kw))
+            sr = results[0].sample_rate if results else 24000
+            parts = [np.asarray(r.audio, dtype=np.float32) for r in results]
+            audio = np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)
+            if audio.size == 0:
+                raise RuntimeError("no audio")
+            sf.write(str(dest), audio, sr, subtype="PCM_16")
+            print("TAKE " + json.dumps({"name": job["name"], "ok": True, "file": str(dest), "seed": seed, "cfg": cfg,
+                                        "seconds": round(time.time() - t1, 1), "audio_seconds": round(audio.size / sr, 2),
+                                        "peak_gb": round(mx.get_peak_memory() / 2 ** 30, 1)}, ensure_ascii=False), flush=True)
+        except Exception as exc:   # one bad job must not lose the others
+            failed += 1
+            print("TAKE " + json.dumps({"name": job["name"], "ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]},
+                                       ensure_ascii=False), flush=True)
+        mx.clear_cache()
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BREEZE_TTS_PY_39C9305780
+
 # media-asset-kit/scripts/breezyvoice_tts.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/breezyvoice_tts.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/breezyvoice_tts.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BREEZYVOICE_TTS_PY_567CC9C4E6'
@@ -1778,6 +1965,340 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_DRAMA3_TTS_PY_05C52992ED
+
+# media-asset-kit/scripts/h3_gguf_patch.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_gguf_patch.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_gguf_patch.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_H3_GGUF_PATCH_PY_6684438C5A'
+#!/usr/bin/env python3
+"""Patch ComfyUI-GGUF's loader.py so it reads unsloth's MiniMax H3 GGUF files (media-asset-kit, h3local).
+
+unsloth/MiniMax-H3-GGUF is written in stable-diffusion.cpp style: no architecture metadata, Hugging Face tensor
+names in the Qwen3-VL text encoder, and the encoder's 5D Conv3d patch embedding flattened to 4D. Stock ComfyUI-GGUF
+rejects all three (found 2026-11-26), so four small changes are applied:
+  1. a text encoder with no architecture but Hugging Face names loads as-is (compat "hf-names");
+  2. the flattened patch embedding gets its 5D shape back;
+  3. that 5D weight is handed over as a plain bfloat16 tensor (no GGML op exists for it);
+  4. a stable-diffusion.cpp DiT the detection table does not list (MiniMax H3) is left to ComfyUI to detect.
+Idempotent: an already patched file is left alone. When upstream changed loader.py so an anchor no longer
+matches, it stops and changes nothing. Keeps the file's own line endings (it is CRLF upstream).
+
+  python3 h3_gguf_patch.py <ComfyUI-GGUF folder>
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+MARK = "Local patch (media-asset-kit h3local)"
+PATCHES = [
+    ('    if arch_str in [None, "pig", "cow"]:\n',
+     '    if arch_str is None and is_text_model and any(k.startswith("model.layers.") for k, _ in tensors):\n'
+     f'        # {MARK}: stable-diffusion.cpp-style text encoders (unsloth/MiniMax-H3-GGUF) carry no metadata\n'
+     '        # but already use Hugging Face tensor names, which ComfyUI detects on its own. Load them as-is.\n'
+     '        compat = "hf-names"\n'
+     '    elif arch_str in [None, "pig", "cow"]:\n'),
+    ('            raise ValueError(f"This model is not currently supported - ({e})")\n',
+     '            if compat != "sd.cpp":\n'
+     '                raise ValueError(f"This model is not currently supported - ({e})")\n'
+     f'            # {MARK}: stable-diffusion.cpp files for models this table does not list (MiniMax H3)\n'
+     '            # keep ComfyUI\'s own tensor names, so let ComfyUI detect the model type.\n'
+     '            arch_str = "unknown"\n'),
+    ('                    while len(shape) > 2 and shape[-1] == 1:\n'
+     '                        shape = shape[:-1]\n',
+     '                    while len(shape) > 2 and shape[-1] == 1:\n'
+     '                        shape = shape[:-1]\n'
+     f'            # {MARK}: the GGUF writer flattened Qwen3-VL\'s Conv3d patch embedding\n'
+     '            # (out, 3, t, h, w) to 4D (out*3, t, h, w) and kept no original shape; restore it.\n'
+     '            if compat == "hf-names" and len(shape) == 4 and tensor_name.endswith("patch_embed.proj.weight") and shape[0] % 3 == 0:\n'
+     '                shape = torch.Size((shape[0] // 3, 3, *shape[1:]))\n'),
+    ('            state_dict[sd_key] = dequantize_tensor(state_dict[sd_key], dtype=torch.float32)\n',
+     '            state_dict[sd_key] = dequantize_tensor(state_dict[sd_key], dtype=torch.float32)\n'
+     f'        # {MARK}: the restored 5D Conv3d weight has no GGML op, so hand it over as a plain tensor.\n'
+     '        if compat == "hf-names" and len(shape) == 5:\n'
+     '            state_dict[sd_key] = dequantize_tensor(state_dict[sd_key], dtype=torch.bfloat16)\n'),
+]
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if len(argv) != 1:
+        print(__doc__.strip().splitlines()[-1].strip())
+        return 2
+    path = Path(argv[0]).expanduser() / "loader.py"
+    if not path.is_file():
+        print(f"STOP：找不到 {path}")
+        return 1
+    raw = path.read_bytes().decode("utf-8")
+    crlf = "\r\n" in raw
+    text = raw.replace("\r\n", "\n")
+    if MARK in text:
+        print(f"RESULT patched=already file={path}")
+        return 0
+    missing = [i + 1 for i, (old, _new) in enumerate(PATCHES) if text.count(old) != 1]
+    if missing:
+        print(f"STOP：ComfyUI-GGUF 的 loader.py 已改版，第 {missing} 處修補對不上，沒有改任何東西。"
+              "先看上游是否已支援 unsloth 的 H3 GGUF，再更新本修補。")
+        return 1
+    for old, new in PATCHES:
+        text = text.replace(old, new)
+    path.write_bytes((text.replace("\n", "\r\n") if crlf else text).encode("utf-8"))
+    print(f"RESULT patched=yes file={path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_H3_GGUF_PATCH_PY_6684438C5A
+
+# media-asset-kit/scripts/h3_local.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_local.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_local.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_H3_LOCAL_PY_8BE0557B0B'
+#!/usr/bin/env python3
+"""MiniMax H3 on an Apple Silicon Mac through local ComfyUI (media-asset-kit component h3local).
+
+Same node graph as upstream's tools/h3_shot.py (shanshiba-workflow): MiniMaxH3ReferenceToVideo with the first frame
+pinned at frame 0 (MiniMaxH3AddGuide), SamplerCustomAdvanced, 24 fps, 17k+5 frames. The loaders are ComfyUI-GGUF's
+(unsloth's pruned Ref2VA Q8_0 DiT and Qwen3-VL Q4_K_M text encoder), because the official int8/NVFP4 files need
+NVIDIA. Default is upstream's everyday final, the DMAD 4-step LoRA (LoRA 1.0, 4 steps, euler, sigma shift video 12 /
+audio 2); --full14 runs 14 res_multistep steps without it, for upstream's four exceptions: skeleton-controlled dance,
+group dance, delicate tearful close-ups, Combat LoRA at full strength.
+
+  python3 h3_local.py --first-frame first.png --prompt-file shot.txt --secs 5 --out out/h3/S1
+      [--ref-image face.png ...] [--ref-audio voice.wav ...] [--size 1344 768] [--seed 42] [--full14]
+      [--lora name.safetensors:1.0 ...] [--keep-server]
+
+The prompt is upstream's official six-section Ref2VA format (subject_definitions, summary, retention_analysis,
+detailed_description, overall_soundscape, non_diegetic_music): the first frame is <Picture 1>, --ref-image files are
+<Picture 2>, <Picture 3>..., --ref-audio files are <Audio 1..3> (voice timbre), lines are <d>[Chinese] ...</d>.
+Width and height must be multiples of 32. The ComfyUI server (127.0.0.1:8189 only) is started when it is not already
+running and stopped afterwards unless --keep-server. Output: <out>/clip.mp4 and <out>/h3_meta.json.
+Standard library only.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+import uuid
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+FPS = 24
+PORT = 8189
+UNET = "minimax_h3_ref2va_pruned-Q8_0.gguf"
+CLIP = "qwen3vl_32b_minimax_h3-Q4_K_M.gguf"
+VIDEO_VAE = "minimax_h3_video_vae_fp16.safetensors"
+AUDIO_VAE = "minimax_h3_audio_vae_fp32.safetensors"
+DMAD_LORA = "dmad_h3_4step_lora_critic_comfy.safetensors"
+DRAFT = {"steps": 4, "sampler": "euler", "shift_video": 12.0, "shift_audio": 2.0}   # upstream h3_shot.py DRAFT
+
+
+def default_home() -> Path:
+    if os.environ.get("MEDIA_KIT_HOME"):
+        return Path(os.environ["MEDIA_KIT_HOME"]).expanduser()
+    base = Path(os.environ.get("AGENT_DATA_HOME", Path.home() / ".local" / "share" / "agent-tools")).expanduser()
+    return base / "media-asset-kit"
+
+
+def frames_for(secs: float) -> int:
+    n = 0
+    while 17 * n + 5 < secs * FPS:
+        n += 1
+    return 17 * n + 5
+
+
+def api(path: str, data: dict | None = None, timeout: int = 60) -> dict:
+    req = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}",
+                                 data=json.dumps(data).encode() if data is not None else None,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode() or "{}")
+
+
+def server_up() -> bool:
+    try:
+        api("/system_stats", timeout=5)
+        return True
+    except Exception:
+        return False
+
+
+def start_server(root: Path) -> subprocess.Popen:
+    log = open(root / "comfy_server.log", "w", encoding="utf-8")
+    env = {**os.environ, "PYTORCH_ENABLE_MPS_FALLBACK": "1", "HF_HUB_OFFLINE": "1"}
+    proc = subprocess.Popen([str(root / "venv" / "bin" / "python"), str(root / "ComfyUI" / "main.py"), "--listen",
+                             "127.0.0.1", "--port", str(PORT), "--disable-auto-launch"], cwd=root, env=env,
+                            stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    for _ in range(180):
+        if server_up():
+            return proc
+        if proc.poll() is not None:
+            break
+        time.sleep(2)
+    proc.terminate()
+    sys.exit(f"STOP：ComfyUI 沒有啟動，看 {root / 'comfy_server.log'}")
+
+
+def build(args, names: dict) -> tuple[dict, int]:
+    length = frames_for(args.secs)
+    g = {
+        "1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": UNET}},
+        "2": {"class_type": "CLIPLoaderGGUF", "inputs": {"clip_name": CLIP, "type": "minimax"}},
+        "3": {"class_type": "VAELoader", "inputs": {"vae_name": VIDEO_VAE}},
+        "4": {"class_type": "VAELoader", "inputs": {"vae_name": AUDIO_VAE}},
+        "5": {"class_type": "LoadImage", "inputs": {"image": names["first"]}},
+        "6": {"class_type": "MiniMaxH3ReferenceToVideo", "inputs": {
+            "clip": ["2", 0], "vae": ["3", 0], "audio_vae": ["4", 0], "prompt": args.prompt,
+            "width": args.size[0], "height": args.size[1], "length": length, "ref_image_size": "match",
+            "ref_images.ref_image_0": ["5", 0]}},
+        "7": {"class_type": "RandomNoise", "inputs": {"noise_seed": args.seed}},
+        "8": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "res_multistep"}},
+        "9": {"class_type": "BasicScheduler", "inputs": {"model": ["1", 0], "scheduler": "simple", "steps": 14,
+                                                         "denoise": 1.0}},
+        "40": {"class_type": "MiniMaxH3AddGuide", "inputs": {"positive": ["6", 0], "latent": ["6", 1], "vae": ["3", 0],
+                                                              "image": ["5", 0], "frame_idx": 0}},
+        "10": {"class_type": "BasicGuider", "inputs": {"model": ["1", 0], "conditioning": ["40", 0]}},
+        "11": {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["7", 0], "guider": ["10", 0],
+                                                                  "sampler": ["8", 0], "sigmas": ["9", 0],
+                                                                  "latent_image": ["6", 1]}},
+        "12": {"class_type": "VAEDecode", "inputs": {"samples": ["11", 0], "vae": ["3", 0]}},
+        "13": {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["11", 0], "vae": ["4", 0]}},
+        "14": {"class_type": "CreateVideo", "inputs": {"images": ["12", 0], "audio": ["13", 0], "fps": FPS}},
+        "15": {"class_type": "SaveVideo", "inputs": {"video": ["14", 0], "filename_prefix": f"h3_local/{names['tag']}",
+                                                     "format": "mp4", "codec": "h264"}},
+    }
+    for i, name in enumerate(names["pics"], start=1):          # <Picture 2..>
+        g[str(20 + i)] = {"class_type": "LoadImage", "inputs": {"image": name}}
+        g["6"]["inputs"][f"ref_images.ref_image_{i}"] = [str(20 + i), 0]
+    for k, name in enumerate(names["audios"]):                 # <Audio 1..3>
+        g[str(32 + k)] = {"class_type": "LoadAudio", "inputs": {"audio": name}}
+        g["6"]["inputs"][f"ref_audios.ref_audio_{k}"] = [str(32 + k), 0]
+    model = ["1", 0]
+    loras = list(args.lora) + ([] if args.full14 else [f"{DMAD_LORA}:1.0"])   # upstream order: LoRAs, then shift
+    for li, spec in enumerate(loras):
+        name, _, strength = spec.partition(":")
+        nid = str(82 + 100 * li)
+        g[nid] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": model, "lora_name": name,
+                                                                  "strength_model": float(strength or 1.0)}}
+        model = [nid, 0]
+    if not args.full14:
+        g["83"] = {"class_type": "MiniMaxH3SigmaShift", "inputs": {"model": model, "shift_video": DRAFT["shift_video"],
+                                                                   "shift_audio": DRAFT["shift_audio"]}}
+        model = ["83", 0]
+        g["9"]["inputs"]["steps"] = DRAFT["steps"]
+        g["8"]["inputs"]["sampler_name"] = DRAFT["sampler"]
+    g["9"]["inputs"]["model"] = model
+    g["10"]["inputs"]["model"] = model
+    return g, length
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--home", type=Path, default=default_home(), help="MEDIA_KIT_HOME")
+    p.add_argument("--first-frame", type=Path, required=True, help="<Picture 1>, pinned at frame 0")
+    p.add_argument("--prompt", help="prompt text (or --prompt-file)")
+    p.add_argument("--prompt-file", type=Path, help="official six-section Ref2VA prompt, UTF-8")
+    p.add_argument("--ref-image", type=Path, action="append", default=[], help="<Picture 2>, <Picture 3>, ...")
+    p.add_argument("--ref-audio", type=Path, action="append", default=[], help="<Audio 1..3> voice timbre")
+    p.add_argument("--secs", type=float, default=5.0, help="4-12 s works best (upstream)")
+    p.add_argument("--size", type=int, nargs=2, default=[1344, 768], help="multiples of 32; upstream 1344 768")
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--full14", action="store_true", help="14 steps without DMAD (dance, group dance, tearful close-ups, "
+                                                         "Combat LoRA at full strength)")
+    p.add_argument("--lora", action="append", default=[], help="extra LoRA in ComfyUI/models/loras, name:strength")
+    p.add_argument("--keep-server", action="store_true", help="leave ComfyUI running for the next shot")
+    p.add_argument("--out", type=Path, required=True)
+    args = p.parse_args(argv)
+    root = args.home.expanduser() / "h3"
+    if not (root / "venv" / "bin" / "python").exists() or not (root / "ComfyUI" / "models" / "loras" / DMAD_LORA).exists():
+        print("H3 本機路線還沒裝好：media_kit.py install h3local 先列下載量，使用者同意後加 --yes。")
+        return 1
+    if args.size[0] % 32 or args.size[1] % 32:
+        p.error("--size must be multiples of 32 (H3 latent patches), e.g. 1344 768 or 672 384")
+    if args.prompt_file:
+        args.prompt = args.prompt_file.read_text(encoding="utf-8").strip()
+    if not args.prompt:
+        p.error("give --prompt or --prompt-file")
+    if len(args.ref_audio) > 3:
+        p.error("the Ref2VA node takes at most 3 reference audios")
+    for f in [args.first_frame, *args.ref_image, *args.ref_audio]:
+        if not f.is_file():
+            p.error(f"file not found: {f}")
+    tag = f"t{int(time.time())}"
+    inp = root / "ComfyUI" / "input"
+    inp.mkdir(parents=True, exist_ok=True)
+    names = {"tag": tag, "first": f"{tag}_first{args.first_frame.suffix}", "pics": [], "audios": []}
+    shutil.copyfile(args.first_frame, inp / names["first"])
+    for i, src in enumerate(args.ref_image, start=2):
+        names["pics"].append(f"{tag}_pic{i}{src.suffix}")
+        shutil.copyfile(src, inp / names["pics"][-1])
+    for k, src in enumerate(args.ref_audio, start=1):
+        names["audios"].append(f"{tag}_audio{k}{src.suffix}")
+        shutil.copyfile(src, inp / names["audios"][-1])
+    graph, length = build(args, names)
+    proc = None if server_up() else start_server(root)
+    t0 = time.time()
+    try:
+        pid = api("/prompt", {"prompt": graph, "client_id": str(uuid.uuid4())})["prompt_id"]
+        mode = "14 steps" if args.full14 else "DMAD 4 steps"
+        print(f"[queued] {length} frames {args.size[0]}x{args.size[1]} {mode}", flush=True)
+        while True:
+            time.sleep(10)
+            hist = api(f"/history/{pid}")
+            if pid in hist and (hist[pid].get("status", {}).get("completed")
+                                or hist[pid].get("status", {}).get("status_str") in ("success", "error")):
+                break
+        entry = hist[pid]
+        if entry.get("status", {}).get("status_str") != "success":
+            msgs = [m for m in entry.get("status", {}).get("messages", []) if m and m[0] == "execution_error"]
+            err = msgs[-1][1] if msgs else entry.get("status")
+            print("STOP：H3 生成失敗：" + json.dumps(err, ensure_ascii=False)[:1500])
+            return 1
+        clip = None
+        for node in entry.get("outputs", {}).values():
+            for key in ("images", "gifs", "videos", "animated"):
+                for item in node.get(key, []) if isinstance(node.get(key), list) else []:
+                    if isinstance(item, dict) and str(item.get("filename", "")).endswith(".mp4"):
+                        clip = root / "ComfyUI" / "output" / item.get("subfolder", "") / item["filename"]
+        if not clip or not clip.exists():
+            print("STOP：找不到輸出的 mp4。")
+            return 1
+        args.out.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(clip), args.out / "clip.mp4")
+        took = round(time.time() - t0)
+        (args.out / "h3_meta.json").write_text(json.dumps({
+            "engine": "MiniMax H3 Ref2VA pruned Q8_0 GGUF (ComfyUI, Apple Silicon)", "mode": mode,
+            "loras": list(args.lora), "size": args.size, "frames": length, "secs": args.secs, "seed": args.seed,
+            "first_frame": str(args.first_frame), "ref_images": [str(x) for x in args.ref_image],
+            "ref_audios": [str(x) for x in args.ref_audio], "prompt": args.prompt, "seconds": took,
+            "made_at": dt.datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[ok] {args.out / 'clip.mp4'}  {took}s")
+        return 0
+    finally:
+        for f in [names["first"], *names["pics"], *names["audios"]]:
+            (inp / f).unlink(missing_ok=True)
+        if proc and not args.keep_server:
+            proc.terminate()
+            try:
+                proc.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_H3_LOCAL_PY_8BE0557B0B
 
 # media-asset-kit/scripts/kie_suno.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py")"
@@ -2210,8 +2731,8 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" <<'AGENT_LAZYP
 
 Subcommands:
   detect    OS, disk, tools, and which components are installed (writes nothing)
-  install   sfx | separator | blender | breezyvoice | ming | drama3 | music3 | yue2 | acestep | qwenedit | qwenimage |
-            upscale | all
+  install   sfx | separator | blender | breezyvoice | ming | drama3 | breezetts | music3 | yue2 | acestep | qwenedit |
+            qwenimage | upscale | h3local | all
             (--dry-run shows the plan; drama3, music3, yue2, acestep, qwenedit, qwenimage and upscale download about
             10-38GB each,
             so they need --yes and are never in "all")
@@ -2221,6 +2742,8 @@ Subcommands:
   tts       speak a line in a reference voice with BreezyVoice (Taiwanese Mandarin)
   ming      speak a line with Ming 3.0 (Apple Silicon, MLX): built-in voice, reference voice or voice design
   drama3    speak a line with Fish Audio Drama 3 (Apple Silicon, MLX, 48GB+) in a reference voice
+  voice-design  design a character reference voice from a description with Breeze TTS 2 (Apple Silicon;
+            non-commercial), one clip or every character of a local-ai-short-film film.json
   song      sing given lyrics on Apple Silicon, one take per seed: --engine yue2 (YuE2 through mlx-Yue,
             non-commercial only) or --engine acestep (ACE-Step 1.5 XL-turbo, MIT)
   score     purely instrumental film score with MiniMax Music 3 (Apple Silicon), upstream's recipe: 3 takes,
@@ -2234,7 +2757,7 @@ Subcommands:
 Standard library only, Python 3.9+, macOS / Linux / Windows. Runtimes live in
 MEDIA_KIT_HOME (default $AGENT_DATA_HOME/media-asset-kit), which is per-machine,
 re-creatable data: never put it in Google Drive, Git or Obsidian.
-MiniMax H3 cloud video is a separate script: minimax_h3.py.
+MiniMax H3 cloud video is a separate script: minimax_h3.py; local H3 on Apple Silicon runs through h3_local.py.
 """
 from __future__ import annotations
 
@@ -2346,6 +2869,24 @@ FLASHVSR_PIPELINE = "docs/pipelines/flashvsr-plus-upscale-1920x1088.vpipeline"
 UPSCALE_MIN_RAM_GB = 32
 UPSCALE_NEAR = ("near", "medium")
 UPSCALE_WIDE = ("wide", "dance")
+# MiniMax H3 on Apple Silicon (route B, measured 2026-11-26): ComfyUI with its native H3 nodes, ComfyUI-GGUF patched
+# for unsloth's stable-diffusion.cpp-style GGUF files (scripts/h3_gguf_patch.py), the pruned Ref2VA DiT at Q8_0 and the
+# Qwen3-VL text encoder at Q4_K_M (the official int8/NVFP4 files need NVIDIA), Comfy-Org's VAEs, and upstream's DMAD
+# 4-step LoRA converted with upstream's own tools/dmad_lora_convert.py. scripts/h3_local.py runs one shot.
+H3_COMFY_REPO = "https://github.com/Comfy-Org/ComfyUI.git"
+H3_GGUF_REPO = "https://github.com/city96/ComfyUI-GGUF.git"
+H3_FILES = [("unsloth/MiniMax-H3-GGUF", "minimax_h3_ref2va_pruned-Q8_0.gguf", "unet"),
+            ("unsloth/MiniMax-H3-GGUF", "qwen3vl_32b_minimax_h3-Q4_K_M.gguf", "text_encoders"),
+            ("Comfy-Org/MiniMax-H3", "vae/minimax_h3_video_vae_fp16.safetensors", "vae"),
+            ("Comfy-Org/MiniMax-H3", "vae/minimax_h3_audio_vae_fp32.safetensors", "vae"),
+            ("ZhengmingYu/DMAD", "minimax_h3/dmad_minimax_h3_4step_lora_critic.safetensors", None)]
+H3_DMAD_CONVERTER = ("https://raw.githubusercontent.com/mathruffian-dot/shanshiba-workflow-32gvram-64gram/HEAD/"
+                     "tools/dmad_lora_convert.py")
+H3_DMAD_COMFY = "dmad_h3_4step_lora_critic_comfy.safetensors"
+H3_PYTHON = "3.12"
+H3_MIN_RAM_GB = 64        # the only size it was run on; the DiT (21GB) and text encoder (18GB) load together
+H3_LICENSE = ("MiniMax H3 Community License：授權排除美國、歐盟、英國、南韓（在那些地區散布或展示生成內容也一樣），"
+              "公開內容要標示是 AI 生成；ComfyUI GPL-3.0、ComfyUI-GGUF Apache-2.0、DMAD LoRA 依其模型卡、上游轉檔程式 MIT")
 # Fish Audio Drama 3 on Apple Silicon: mlx-audio (fish_drama3 is built in from 0.6.8) runs the community 4-bit
 # MLX conversion (about 24GB). Fish Audio Community License: free under US$500k revenue a year, keep the notice
 # and the watermark, never imitate a real person without consent. SGLang-Omni's Apple Silicon page asks for
@@ -2355,6 +2896,14 @@ DRAMA3_MODEL = "mlx-community/fish-audio-drama-3-4bit"
 DRAMA3_PYTHON = "3.12"
 DRAMA3_PACKAGES = ["mlx-audio", "soundfile"]
 DRAMA3_MIN_RAM_GB = 48
+# Breeze TTS 2 on Apple Silicon: mlx-audio runs the community MLX conversion (about 7GB) in the shared venv. Upstream
+# (local-ai-short-film) designs every character's reference voice with it once ("voices" stage, h3_ref mode): the
+# text is the character's voice_sample, the description its voice_design, seed voice_<id> (default 7), cfg 4.
+# Licence: BreezeBlue research and non-commercial licence -- the weights and everything they produce; its output
+# may not be used to train other models. Measured 2026-11-26: one 7.4 s line in 14 s including the model load.
+BREEZE_TTS_MODEL = "mlx-community/Breeze-TTS-2-mlx"
+BREEZE_TTS_MIN_RAM_GB = 16
+BREEZE_TTS_LICENSE = "Breeze TTS 2：權重與產生的聲音都只限研究與非商業使用，也不能拿產出訓練其他模型"
 # MiniMax Music 3 on Apple Silicon: mlx-audio runs the community mxfp8 MLX conversion (about 14GB). Used the way
 # upstream uses it (decided 2026-11-26): purely instrumental film score only (`score`), never sung songs, which
 # stay on Suno -> YuE2 -> ACE-Step. Peak MLX memory 16.9GB on a 64GB Mac mini.
@@ -2379,10 +2928,10 @@ YUE2_TOKENS_PER_SEC = 25   # semantic tokens per second of audio (903 tokens mad
 YUE2_LICENSE = "CC BY-NC 4.0：不能商用；署名 YuE2（m-a-p/YuE2-3B），Mac 版經 mlx-Yue（vanch007/mlx-Yue2-3B）"
 # GB each component needs free before it starts (download + install + headroom)
 NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8, "ming": 3, "drama3": 28, "music3": 18,
-            "yue2": 14, "acestep": 45, "qwenedit": 35, "qwenimage": 38, "upscale": 18}
-COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming", "drama3", "music3", "yue2", "acestep", "qwenedit",
-              "qwenimage", "upscale"]
-BIG_COMPONENTS = {"drama3", "music3", "yue2", "acestep", "qwenedit", "qwenimage", "upscale"}   # need --yes and are never part of "all"
+            "yue2": 14, "acestep": 45, "qwenedit": 35, "qwenimage": 38, "upscale": 18, "breezetts": 10, "h3local": 50}
+COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming", "drama3", "breezetts", "music3", "yue2", "acestep",
+              "qwenedit", "qwenimage", "upscale", "h3local"]
+BIG_COMPONENTS = {"drama3", "breezetts", "music3", "yue2", "acestep", "qwenedit", "qwenimage", "upscale", "h3local"}   # need --yes and are never part of "all"
 
 
 # ---------------------------------------------------------------- basics
@@ -2604,6 +3153,10 @@ def component_status(home: Path) -> dict:
                    and (home / "drama3" / "model" / "config.json").exists()
                    and bool(state.get("drama3", {}).get("smoke")),
                    "path": str(home / "drama3"), "apple_silicon": apple_silicon()},
+        "breezetts": {"installed": venv_python(home / "mlx-audio" / "venv").exists()
+                      and (home / "breeze-tts2" / "model" / "config.json").exists()
+                      and bool(state.get("breezetts", {}).get("smoke")),
+                      "path": str(home / "breeze-tts2"), "apple_silicon": apple_silicon()},
         "music3": {"installed": music3_ready(home) and bool(state.get("music3", {}).get("smoke")),
                    "path": str(home / "music3"), "apple_silicon": apple_silicon()},
         "yue2": {"installed": yue2_ready(home) and bool(state.get("yue2", {}).get("smoke")),
@@ -2614,6 +3167,9 @@ def component_status(home: Path) -> dict:
                      and bool(state.get("qwenedit", {}).get("smoke")),
                      "path": str(home / "mflux"), "lightning": qwen_lightning(home).exists(),
                      "apple_silicon": apple_silicon()},
+        "h3local": {"installed": h3_ready(home) and bool(state.get("h3local", {}).get("smoke")),
+                    "path": str(home / "h3"), "apple_silicon": apple_silicon(),
+                    "commit": git_head(home / "h3" / "ComfyUI") if (home / "h3" / "ComfyUI").exists() else None},
         "upscale": {"installed": upscale_ready(home) and bool(state.get("upscale", {}).get("smoke")),
                     "path": str(home / "flashvsr"), "apple_silicon": apple_silicon(),
                     "commit": git_head(home / "flashvsr" / "vpipe") if (home / "flashvsr" / "vpipe").exists() else None},
@@ -2834,6 +3390,40 @@ def install_drama3(home: Path, dry: bool) -> dict:
     sample = root / "smoke" / "smoke.wav"
     if drama3(home, text="今天天氣真好，我們去公園散步。", out=str(sample)) != 0 or not sample.exists():
         raise SystemExit("STOP：Drama 3 試念失敗；看上面的錯誤訊息。")
+    info["smoke"] = str(sample)
+    return info
+
+
+def install_breezetts(home: Path, dry: bool) -> dict:
+    root, venv = home / "breeze-tts2", home / "mlx-audio" / "venv"
+    model = root / "model"
+    ram = unified_memory_gb()
+    gb = hf_repo_gb(BREEZE_TTS_MODEL)
+    here = (model / "config.json").exists()
+    print(f"Breeze TTS 2：Python {DRAMA3_PYTHON} venv {venv}（{'、'.join(DRAMA3_PACKAGES)}，裝最新版；和其他 mlx-audio 模型共用）；"
+          f"模型 {BREEZE_TTS_MODEL}（{'查不到大小' if gb is None else f'{gb}GB'}{'，已在本機，只核對' if here else ''}）→ {model}；"
+          f"統一記憶體 {ram:.0f}GB")
+    total = 0 if here or gb is None else gb
+    print(f"  這次要下載約 {total:.1f}GB；授權：mlx-audio MIT，{BREEZE_TTS_LICENSE}。")
+    if ram < BREEZE_TTS_MIN_RAM_GB:
+        raise SystemExit(f"STOP：統一記憶體 {ram:.0f}GB，低於 {BREEZE_TTS_MIN_RAM_GB}GB。")
+    if dry:
+        return {"planned_gb": total}
+    if not shutil.which("uv"):
+        raise SystemExit("STOP：找不到 uv（LazyPack Item 34 會安裝）。")
+    step(["uv", "python", "install", DRAMA3_PYTHON])
+    if not venv_python(venv).exists():
+        step(["uv", "venv", "--python", DRAMA3_PYTHON, venv])
+    py = venv_python(venv)
+    step(["uv", "pip", "install", "--python", py, "--upgrade"] + DRAMA3_PACKAGES)
+    step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({BREEZE_TTS_MODEL!r}, local_dir={str(model)!r})"])
+    info = {"model": BREEZE_TTS_MODEL, "venv": str(venv), "memory_gb": round(ram),
+            "mlx_audio": run([py, "-c", "import importlib.metadata as m; print(m.version('mlx-audio'))"])}
+    print("Breeze TTS 2 試做一句（用文字描述設計聲音）…", flush=True)
+    sample = root / "smoke" / "smoke.wav"
+    if voice_design(home, description="A friendly young Taiwanese woman speaking Taiwanese Mandarin, warm and clear.",
+                    text="大家好，今天天氣真好。", out=str(sample)) != 0 or not sample.exists():
+        raise SystemExit("STOP：Breeze TTS 2 試做失敗；看上面的錯誤訊息。")
     info["smoke"] = str(sample)
     return info
 
@@ -3070,6 +3660,94 @@ def install_qwenimage(home: Path, dry: bool) -> dict:
     return info
 
 
+def h3_ready(home: Path) -> bool:
+    root = home / "h3"
+    return (venv_python(root / "venv").exists() and (root / "ComfyUI" / "main.py").exists()
+            and (root / "ComfyUI" / "models" / "loras" / H3_DMAD_COMFY).exists()
+            and all((root / "ComfyUI" / "models" / d / Path(f).name).exists() for _r, f, d in H3_FILES if d))
+
+
+def hf_files_gb(repo: str, files: list[str]) -> float | None:
+    try:
+        with urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}?blobs=true", timeout=30) as r:
+            sib = {s["rfilename"]: s.get("size") or 0 for s in json.load(r).get("siblings", [])}
+        return round(sum(sib.get(f, 0) for f in files) / 1e9, 1)
+    except Exception:
+        return None
+
+
+def install_h3local(home: Path, dry: bool) -> dict:
+    root = home / "h3"
+    comfy, gguf, models = root / "ComfyUI", root / "ComfyUI" / "custom_nodes" / "ComfyUI-GGUF", root / "models"
+    ram = unified_memory_gb()
+    total, lines = 0.0, []
+    for repo in sorted({r for r, _f, _d in H3_FILES}):
+        files = [f for r, f, _d in H3_FILES if r == repo]
+        gb = hf_files_gb(repo, files)
+        here = all((models / f).exists() for f in files)
+        total += 0 if here or gb is None else gb
+        lines.append(f"  {repo}：{'、'.join(Path(f).name for f in files)}（{'查不到大小' if gb is None else f'{gb}GB'}"
+                     f"{'，已在本機' if here else ''}）")
+    print(f"H3 本機路線：ComfyUI（{H3_COMFY_REPO}，預設分支）＋ComfyUI-GGUF（{H3_GGUF_REPO}，套本機修補）→ {comfy}；"
+          f"Python {H3_PYTHON} venv（PyTorch MPS 與 ComfyUI 的套件，裝最新版，約 2GB）；統一記憶體 {ram:.0f}GB")
+    print("\n".join(lines))
+    print(f"  這次要下載約 {total:.1f}GB；DMAD LoRA 用上游的 dmad_lora_convert.py 轉成 ComfyUI 格式。授權：{H3_LICENSE}。")
+    if ram < H3_MIN_RAM_GB:
+        raise SystemExit(f"STOP：統一記憶體 {ram:.0f}GB，低於 {H3_MIN_RAM_GB}GB（這套只在 64GB 實測過，"
+                         "DiT 與文字編碼器合計約 39GB）；改用 local-ai-short-film 的 Colab 或 media-asset-kit 的雲端 H3。")
+    if dry:
+        return {"planned_gb": total}
+    for tool in ("uv", "git"):
+        if not shutil.which(tool):
+            raise SystemExit(f"STOP：找不到 {tool}（LazyPack Item 34 會安裝）。")
+    root.mkdir(parents=True, exist_ok=True)
+    if (comfy / ".git").exists():
+        step(["git", "-C", comfy, "pull", "--ff-only"])
+    else:
+        step(["git", "clone", "--depth", "1", H3_COMFY_REPO, comfy])
+    if (gguf / ".git").exists():
+        step(["git", "-C", gguf, "checkout", "--", "loader.py"])   # drop our own patch, update, patch again
+        step(["git", "-C", gguf, "pull", "--ff-only"])
+    else:
+        step(["git", "clone", "--depth", "1", H3_GGUF_REPO, gguf])
+    step([sys.executable, HERE / "h3_gguf_patch.py", gguf])
+    step(["uv", "python", "install", H3_PYTHON])
+    if not venv_python(root / "venv").exists():
+        step(["uv", "venv", "--python", H3_PYTHON, root / "venv"])
+    py = venv_python(root / "venv")
+    step(["uv", "pip", "install", "--python", py, "--upgrade", "torch", "torchvision", "torchaudio", "huggingface_hub"])
+    step(["uv", "pip", "install", "--python", py, "--upgrade", "-r", comfy / "requirements.txt"])
+    step(["uv", "pip", "install", "--python", py, "--upgrade", "-r", gguf / "requirements.txt"])
+    for repo, f, d in H3_FILES:
+        step([py, "-c", f"from huggingface_hub import hf_hub_download as h; h({repo!r}, {f!r}, local_dir={str(models)!r})"])
+        if d:
+            link = comfy / "models" / d / Path(f).name
+            link.parent.mkdir(parents=True, exist_ok=True)
+            if link.is_symlink() or link.exists():
+                link.unlink()
+            link.symlink_to(models / f)
+    dst = comfy / "models" / "loras" / H3_DMAD_COMFY
+    if not dst.exists():
+        conv = root / "tools" / "dmad_lora_convert.py"
+        conv.parent.mkdir(parents=True, exist_ok=True)
+        fetch([H3_DMAD_CONVERTER], conv)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        step([py, "-I", conv, models / H3_FILES[-1][1], dst])
+    info = {"comfyui": git_head(comfy), "comfyui_gguf": git_head(gguf), "memory_gb": round(ram),
+            "torch": run([py, "-c", "import torch; print(torch.__version__)"])}
+    print("H3 試做：256×160、1 秒、DMAD 4 步（第一次要載入約 40GB 模型，約 3–5 分鐘）…", flush=True)
+    smoke = root / "smoke"
+    smoke.mkdir(parents=True, exist_ok=True)
+    write_test_png(smoke / "first.png", 256, 160)
+    step([sys.executable, HERE / "h3_local.py", "--home", home, "--first-frame", smoke / "first.png", "--prompt",
+          "A calm pale blue wall. The camera stays still. Quiet room tone.", "--secs", "1", "--size", "256", "160",
+          "--out", smoke], timeout=3600)
+    if not (smoke / "clip.mp4").exists():
+        raise SystemExit("STOP：H3 試做失敗；看上面的訊息與 h3/comfy_server.log。")
+    info["smoke"] = str(smoke / "clip.mp4")
+    return info
+
+
 def vt_bin(home: Path) -> Path:
     return home / "upscale" / "vt_upscale"
 
@@ -3163,27 +3841,32 @@ def write_test_png(path: Path, w: int, h: int) -> None:
 
 INSTALLERS = {"sfx": install_sfx, "separator": install_separator, "blender": install_blender,
               "breezyvoice": install_breezyvoice, "ming": install_ming, "drama3": install_drama3,
+              "breezetts": install_breezetts,
               "music3": install_music3, "yue2": install_yue2, "acestep": install_acestep, "qwenedit": install_qwenedit,
-              "qwenimage": install_qwenimage, "upscale": install_upscale}
+              "qwenimage": install_qwenimage, "upscale": install_upscale, "h3local": install_h3local}
 
 
 def cmd_install(args: argparse.Namespace) -> int:
     home = args.home
     names = [c for c in COMPONENTS if c not in BIG_COMPONENTS] if "all" in args.components else args.components
     if "all" in args.components:
-        print("（drama3、music3、yue2、acestep、qwenedit、qwenimage、upscale 各要下載約 10–38GB，不含在 all 裡；要裝就另外指名。）")
-    folders = {"drama3": home / "drama3", "music3": home / "music3", "yue2": home / "yue2", "acestep": home / "ace-step",
-               "qwenedit": qwen_model_dir(home), "qwenimage": qwen_image_dir(home), "upscale": home / "flashvsr"}
+        print("（drama3、breezetts、music3、yue2、acestep、qwenedit、qwenimage、upscale、h3local 各要下載約 7–42GB，不含在 all 裡；要裝就另外指名。）")
+    folders = {"drama3": home / "drama3", "breezetts": home / "breeze-tts2", "music3": home / "music3", "yue2": home / "yue2", "acestep": home / "ace-step",
+               "qwenedit": qwen_model_dir(home), "qwenimage": qwen_image_dir(home), "upscale": home / "flashvsr",
+               "h3local": home / "h3"}
     for name in names:
-        if name in ("ming", "drama3", "music3", "yue2", "acestep", "qwenedit", "qwenimage", "upscale") and not apple_silicon():
+        if name in ("ming", "drama3", "breezetts", "music3", "yue2", "acestep", "qwenedit", "qwenimage", "upscale",
+                    "h3local") and not apple_silicon():
             where = {"ming": "NVIDIA 電腦照 local-ai-short-film 上游的 make_ming.py。",
                      "music3": "NVIDIA 電腦照 local-ai-short-film 上游的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。",
                      "yue2": "NVIDIA 電腦照 local-ai-short-film 上游的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。",
                      "drama3": "NVIDIA 電腦用 voice-reply 的 drama3-local check／plan 架 fish-speech 或 SGLang-Omni 伺服器。",
+                     "breezetts": "NVIDIA 電腦照 local-ai-short-film 上游的 voices 階段（tools/breeze_batch.py）。",
                      "acestep": "NVIDIA 電腦照 local-ai-short-film 上游的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。",
                      "qwenedit": "其他電腦用 Agent 內建的生圖／改圖工具（image-generator）。",
                      "qwenimage": "其他電腦用 Agent 內建的生圖或 Codex CLI 生圖（image-generator）。",
-                     "upscale": "NVIDIA 電腦照 local-ai-short-film 上游的 RTX VSR／FlashVSR（assemble.py --vsr）。"}[name]
+                     "upscale": "NVIDIA 電腦照 local-ai-short-film 上游的 RTX VSR／FlashVSR（assemble.py --vsr）。",
+                     "h3local": "NVIDIA 電腦照 local-ai-short-film 上游 runtime 跑 H3；沒有就用 Colab 或雲端 H3。"}[name]
             print(f"\n=== {name} ===\n{name} 只給 Apple Silicon Mac 用；{where}")
             if "all" in args.components:
                 continue
@@ -3348,6 +4031,72 @@ def drama3(home: Path, *, text: str, out: str, ref_audio: str | None = None, ref
     # Everything is on disk: stay offline so a confidential line never needs the network.
     env = {**os.environ, "PYTHONUTF8": "1", "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
     return subprocess.run([str(c) for c in cmd], env=env).returncode
+
+
+def voice_design(home: Path, *, description: str | None = None, text: str | None = None, out: str | None = None,
+                 film: str | None = None, seed: int = 7, cfg: float = 4.0) -> int:
+    """One clip (description + text -> out) or every character of a film.json (out/voice/ref_<id>.wav, skipped
+    when it exists), the way upstream's voices stage does it."""
+    root, py = home / "breeze-tts2", venv_python(home / "mlx-audio" / "venv")
+    if not apple_silicon():
+        print("voice-design 只給 Apple Silicon Mac 用；NVIDIA 電腦照 local-ai-short-film 上游的 voices 階段。")
+        return 1
+    if not (py.exists() and (root / "model" / "config.json").exists()):
+        print("Breeze TTS 2 還沒裝：media_kit.py install breezetts 先列下載量，使用者同意後加 --yes。")
+        return 1
+    if ace_health():
+        print("STOP：ACE-Step 伺服器還開著，兩個大模型一起跑記憶體不夠；先 media_kit.py song-server stop。")
+        return 1
+    work = Path(tempfile.mkdtemp(prefix="breeze_"))
+    if film:
+        fdir = Path(film).expanduser().resolve()
+        cfgj = json.loads((fdir / "film.json").read_text(encoding="utf-8"))
+        seeds = cfgj.get("seeds", {})
+        jobs, missing = [], []
+        for k, c in cfgj.get("chars", {}).items():
+            if not (c.get("voice_design") and c.get("voice_sample")):
+                missing.append(k)
+                continue
+            jobs.append({"name": f"ref_{k}", "text": c["voice_sample"], "instruction": c["voice_design"],
+                         "seed": int(seeds.get(f"voice_{k}", 7))})
+        if missing:
+            print(f"STOP：這些角色沒寫 voice_design 或 voice_sample：{'、'.join(missing)}（性別與年齡要寫明，不猜）。")
+            return 2
+        out_dir = fdir / "out" / "voice"
+    else:
+        if not (description and text and out):
+            print("要給 --description、--text、--out，或 --film <片資料夾>。")
+            return 2
+        dst = Path(out).expanduser().resolve()
+        jobs = [{"name": dst.stem, "text": text, "instruction": description, "seed": seed, "cfg": cfg}]
+        out_dir = dst.parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    spec = work / "jobs.json"
+    spec.write_text(json.dumps({"out_dir": str(out_dir), "jobs": jobs}, ensure_ascii=False, indent=1), encoding="utf-8")
+    env = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "PYTHONUTF8": "1"}
+    t0 = time.time()
+    done = subprocess.run([str(py), str(HERE / "breeze_tts.py"), "--home", str(root), "--jobs", str(spec)], env=env,
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    shutil.rmtree(work, ignore_errors=True)
+    ok = 0
+    for line in done.stdout.splitlines():
+        if line.startswith("TAKE "):
+            t = json.loads(line[5:])
+            ok += bool(t.get("ok"))
+            print((f"[ok] {t['file']}" + (" （已存在，略過）" if t.get("skipped") else f"  {t['seconds']}s  音長 {t['audio_seconds']}s"))
+                  if t.get("ok") else f"[fail] {t['name']}：{t['error']}", flush=True)
+    if done.returncode != 0 or ok < len(jobs):
+        print((done.stdout + done.stderr)[-1200:])
+        print("STOP：Breeze TTS 2 有工作沒做完。")
+        return 1
+    print(f"Breeze TTS 2 完成 {ok} 段，{time.time() - t0:.0f}s。提醒：{BREEZE_TTS_LICENSE}。")
+    return 0
+
+
+def cmd_voice_design(args: argparse.Namespace) -> int:
+    return voice_design(args.home, description=read_text_arg(args.description) if args.description else None,
+                        text=read_text_arg(args.text) if args.text else None, out=args.out, film=args.film,
+                        seed=args.seed, cfg=args.cfg)
 
 
 def cmd_drama3(args: argparse.Namespace) -> int:
@@ -3970,7 +4719,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("install")
     p.add_argument("components", nargs="+", choices=COMPONENTS + ["all"])
     p.add_argument("--dry-run", action="store_true")
-    p.add_argument("--yes", action="store_true", help="drama3、music3、yue2、acestep、qwenedit、qwenimage、upscale 下載量大，使用者同意後才加")
+    p.add_argument("--yes", action="store_true",
+                   help="drama3、breezetts、music3、yue2、acestep、qwenedit、qwenimage、upscale、h3local 下載量大，使用者同意後才加")
     p.set_defaults(func=cmd_install)
     sub.add_parser("status").set_defaults(func=cmd_status)
     p = sub.add_parser("sfx", help="找音效")
@@ -4008,6 +4758,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ref-audio", help="參考聲音（只用本人、已同意者或設計出來的聲音）")
     p.add_argument("--ref-text", help="參考音的逐字稿，要一字不差")
     p.set_defaults(func=cmd_drama3)
+    p = sub.add_parser("voice-design", help="用文字描述設計角色參考音（Breeze TTS 2，Apple Silicon，不能商用）")
+    p.add_argument("--description", help="聲音描述（性別、年齡、口音、語氣；英文較穩，也可給文字檔路徑）")
+    p.add_argument("--text", help="要念的句子（短劇用角色的 voice_sample）")
+    p.add_argument("--out", help="輸出 .wav")
+    p.add_argument("--film", help="短劇片資料夾：照 film.json 每個角色做 out/voice/ref_<角色>.wav（已存在就略過）")
+    p.add_argument("--seed", type=int, default=7, help="單段時的 seed（短劇用 film.json 的 voice_<角色>，預設 7）")
+    p.add_argument("--cfg", type=float, default=4.0)
+    p.set_defaults(func=cmd_voice_design)
     p = sub.add_parser("song", help="唱詞歌（Apple Silicon）：--engine yue2（不營利）或 acestep（可營利）")
     p.add_argument("--engine", choices=["yue2", "acestep"], help="必填：不營利 yue2（CC BY-NC 4.0），營利或不確定 acestep（MIT）")
     p.add_argument("--lyrics", required=True, help="歌詞檔（或直接給文字），方括號段落標籤")
