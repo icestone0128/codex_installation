@@ -141,7 +141,7 @@ python3 200_Reference/lazy-pack/02-assets/blender-mcp/install.py --check
 
 它做三件事：把外掛裝進 Blender 的使用者外掛資料夾並在偏好設定啟用（之後每次開 Blender 都會自動開連線埠）；用各 CLI 原生的 `mcp add` 在三個 Agent 註冊 `blender`（`uvx mcp-for-blender`）；已經設好的就略過，同名但內容不同的不覆寫。只裝一個 Agent 時加 `--agent codex`、`--agent claude` 或 `--agent antigravity`。裝完重開 Agent 或開新對話。
 
-驗證：`--check` 四行都是 `ready`；打開 Blender，在 3D 視窗按 `N` → **MCP for Blender** 看到伺服器在跑；在 Agent 裡請它呼叫 `get_scene_info`。作者電腦 2026-11-27 實測：外掛自動開 `127.0.0.1:9876`，直接送指令與 Codex（`codex exec`）都讀到預設場景的 3 個物件。AntiGravity 的無介面模式（`agy -p`）沒辦法詢問 MCP 權限，會自動拒絕；互動模式第一次使用時會問，或在它的權限設定加允許規則（權限設定由使用者自己決定）。
+驗證：`--check` 四行都是 `ready`；打開 Blender，在 3D 視窗按 `N` → **MCP for Blender** 看到伺服器在跑；在 Agent 裡請它呼叫 `get_scene_info`。作者電腦 2026-11-27 實測：外掛自動開 `127.0.0.1:9876`，直接送指令、Codex（`codex exec`）與 Claude（`claude -p`，只開放 `get_scene_info`）都讀到預設場景的 3 個物件。AntiGravity 的無介面模式（`agy -p`）沒辦法詢問 MCP 權限，會自動拒絕；互動模式第一次使用時會問，或在它的權限設定加允許規則（權限設定由使用者自己決定）。
 
 更新：`uvx mcp-for-blender@latest update`（伺服器與外掛一起更新，會留 `.bak`）。移除：三個 Agent 各自 `mcp remove blender`，再到 Blender 偏好設定停用外掛。
 
