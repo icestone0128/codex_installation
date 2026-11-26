@@ -119,10 +119,12 @@ capability or an approved shared fallback, not an automatic API-key setup.
 - Exception: on an Apple Silicon Mac where `media-asset-kit`'s `qwenedit`
   component is installed, the local edit route below is an approved shared
   route. It needs no API key and never uploads the image.
-- Exception: the Codex CLI route below (`scripts/codex_image.py`, Codex's own
-  built-in image_gen run through `codex exec`) is an approved shared route for
-  an agent without a native image tool. It uses the user's ChatGPT plan, needs
-  no API key, and uploads the prompt and any reference images to OpenAI.
+- Exception: the Codex and Gemini CLI route below (`scripts/codex_image.py`:
+  Codex's own built-in image_gen through `codex exec` first, AntiGravity's
+  built-in Gemini image model through `agy -p` second) is an approved shared
+  route for an agent without a native image tool. It uses the user's ChatGPT
+  or AntiGravity plan, needs no API key, and uploads the prompt and any
+  reference images to OpenAI or Google.
 - Exception: on an Apple Silicon Mac where `media-asset-kit`'s `qwenimage`
   component is installed, the local text-to-image route below is an approved
   shared route (Qwen-Image 2.1, non-commercial licence, nothing uploaded).
@@ -135,13 +137,14 @@ capability or an approved shared fallback, not an automatic API-key setup.
   require the user to select a model name or configure an API key for this
   route.
 - Claude adapter: use Claude's native image-capable tool when exposed. Without
-  one, new images and edits go through the Codex CLI route below; images that
+  one, new images and edits go through the Codex and Gemini CLI route below
+  (Codex first, Gemini second, local Qwen last); images that
   must not be uploaded go through the local edit route (existing image) or the
   local text-to-image route (new image) when this Mac has them; otherwise use
   the approved shared image CLI/API or browser/manual route.
 - AntiGravity adapter: use AntiGravity's native image tool (`nanobanana 2` model
-  configuration when applicable); when it is unavailable, the Codex CLI route
-  below works the same way.
+  configuration when applicable); when it is unavailable, the Codex and Gemini
+  CLI route below works the same way.
 - Fallback: ask before enabling a paid/API route; if no generation route is
   authorized, deliver the final prompt and exact placement/verification steps.
 - Verification: confirm subject fidelity, dimensions/aspect ratio, text policy,
@@ -336,9 +339,9 @@ python3 "$K" edit --image a.png --image b.png --prompt "把圖 2 的杯子放到
   沒過就換一個 `--seed` 或改寫指令再跑，不裁切、不手動修補後當成功交付。
 - 交付時寫明這張是本機改圖做的、用了哪一種品質模式。
 
-### Codex CLI 生圖（沒有內建生圖工具時）
+### Codex 與 Gemini CLI 生圖（沒有內建生圖工具時）
 
-Agent 沒有內建生圖工具（例如 Claude Code）時，用 Codex CLI 自己的 image_gen 畫，Agent 只負責寫提示詞與驗收（2026-11-26 決定接入）。用的是使用者 ChatGPT 方案的生圖額度，不需要 API key，也不另寫 API 程式。
+Agent 沒有內建生圖工具（例如 Claude Code）時，依序借用 Codex CLI 自己的 image_gen、AntiGravity CLI 內建的 Gemini 生圖來畫，都畫不出來才用下方的本機生圖（Qwen）；Agent 只負責寫提示詞與驗收（2026-11-26 決定：Codex 第一、Gemini 第二、Qwen 最後）。用的是使用者 ChatGPT 與 AntiGravity 方案的額度，不需要 API key，也不另寫 API 程式。
 
 ```bash
 G="{{SYNC_ROOT}}/skills/image-generator/scripts/codex_image.py"
@@ -346,18 +349,19 @@ python3 "$G" --prompt "提示詞或文字檔路徑" --shape landscape --out cove
 python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref person.png --shape landscape --size 1344x768 --out frame.png
 ```
 
+- 預設 `--engines codex,gemini`，前一個沒畫出來才換下一個；Gemini 由 `agy -p` 在 `--sandbox` 加 `--dangerously-skip-permissions` 的無人值守模式下、在新的暫存資料夾裡執行。
 - 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。`--shape` 選 `square`、`landscape`（16:9）、`portrait`（9:16）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg）。
-- 成功印 `RESULT ok=yes path=<檔>`；失敗印出 log 路徑並回非 0（沒登入、額度用完、被安全機制擋下）。被擋時先改寫畫面，不換一個模型硬做。
-- 提示詞和參考圖會送到 OpenAI：私人照片、學生或客戶的臉、未公開素材不送，改走下方本機路線。
-- 先跑 `codex login status` 確認已登入；沒裝 Codex CLI 就回到 Fallback。
+- 成功印 `RESULT ok=yes engine=<codex|gemini> path=<檔>`；全部失敗印出各引擎的 log 路徑並回非 0（沒裝、沒登入、額度用完、被安全機制擋下）。被擋時先改寫畫面，不靠換模型硬做。
+- 提示詞和參考圖會送到 OpenAI（Codex）或 Google（Gemini）：私人照片、學生或客戶的臉、未公開素材不送，改走下方本機路線。
+- 兩個 CLI 都沒裝或都不能用時，Apple Silicon Mac 走下方本機路線，其他電腦回到 Fallback。
 - 驗收照〈Agent Execution Notes〉的 Verification，比例用 `scripts/validate_image_aspect.py` 量實際像素（`--size 1344x768` 是 7:4，用 `--ratio 7:4`）。
-- 實測（2026-11-26）：附一張參考圖畫 1344×768 約 47 秒，人物、眼鏡、髮型、衣服都照參考圖。
+- 實測（2026-11-26）：附一張參考圖畫 1344×768，Codex 約 47 秒、Gemini 約 68 秒，人物、眼鏡、髮型、衣服都照參考圖。
 
 ### 本機生圖（Apple Silicon Mac）
 
 Apple Silicon Mac（統一記憶體 48GB 以上）裝了 `media-asset-kit` 的 `qwenimage` 元件時，可以在本機用 Qwen-Image 2.1 從文字生成新圖（2026-11-26 決定接入），提示詞不離開這台電腦。**只能非商業使用**（Qwen RESEARCH LICENSE）。
 
-什麼時候走這條：要畫新圖而內容不能上傳、使用者點名本機，或 Codex CLI 不能用（沒登入、額度用完）。營利用途不走這條。
+什麼時候走這條：要畫新圖而內容不能上傳、使用者點名本機，或 Codex 與 Gemini 都畫不出來（沒登入、額度用完、被擋）。營利用途不走這條。
 
 ```bash
 K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
@@ -765,18 +769,22 @@ AGENT_LAZYPACK_IMAGE_GENERATOR_REFERENCES_VISUAL_PROMPT_KIT_PREVIEW_GENERATION_M
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/scripts/codex_image.py")"
 cat > "{{SYNC_ROOT}}/skills/image-generator/scripts/codex_image.py" <<'AGENT_LAZYPACK_IMAGE_GENERATOR_SCRIPTS_CODEX_IMAGE_PY_1825934439'
 #!/usr/bin/env python3
-"""Draw one image with the Codex CLI's built-in image_gen tool (image-generator's Codex CLI route).
+"""Draw one image through another agent's built-in image tool: Codex CLI first, Gemini second.
 
-For an agent without a native image tool (for example Claude): `codex exec` runs Codex's own imagegen skill,
-billed to the user's ChatGPT plan; no OPENAI_API_KEY and no API script. Reference images are attached with
-`codex exec -i` and are uploaded to OpenAI together with the prompt: only attach images the user may upload.
+For an agent without a native image tool (for example Claude). The engines are tried in order
+(decided 2026-11-26: Codex first, Gemini second; local Qwen is the last resort and lives in media-asset-kit):
+  codex   `codex exec` runs Codex's own imagegen skill (built-in image_gen) on the user's ChatGPT plan
+  gemini  `agy -p` runs AntiGravity's built-in Gemini image model on the user's AntiGravity plan; it runs
+          headless in --sandbox with --dangerously-skip-permissions inside a fresh scratch folder
+Neither needs an API key or an API script. The prompt and every reference image are uploaded to OpenAI
+(codex) or Google (gemini): only attach images the user may upload.
 
   python3 codex_image.py --prompt "..." --out cover.png [--ref a.png --ref b.png] [--shape landscape]
-                         [--size 1344x768]
+                         [--size 1344x768] [--engines codex,gemini]
 
 --shape asks for square / landscape (16:9) / portrait (9:16); --size then centre-crops to that aspect and
-scales to exactly that many pixels with ffmpeg. Prints `RESULT ok=yes path=<out>` or exits 1 with the log path.
-Standard library only (Python 3.9+); --size also needs ffmpeg and ffprobe.
+scales to exactly that many pixels with ffmpeg. Prints `RESULT ok=yes engine=<engine> path=<out>`, or exits 1
+with each engine's log path. Standard library only (Python 3.9+); --size also needs ffmpeg and ffprobe.
 """
 from __future__ import annotations
 
@@ -793,17 +801,61 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
+ENGINES = ("codex", "gemini")
 SHAPES = {"square": "Square image.", "landscape": "Wide landscape image (16:9).", "portrait": "Tall portrait image (9:16)."}
-REF_NOTE = ("The attached images are references, in order: {n}. In the prompt, <imageN> or Image N means the N-th "
-            "attached image.")
 
 
-def task_text(name: str, prompt: str, shape: str, refs: int) -> str:
-    note = (REF_NOTE.format(n=", ".join(f"image{i}" for i in range(1, refs + 1))) + "\n\n") if refs else ""
-    return ("Use your imagegen skill (built-in image_gen tool, NOT a CLI or API fallback). Generate exactly one image "
-            f"with one image_gen call, then copy the final PNG into the current working directory as {name}. "
-            "Do not edit or create any other file.\n\n"
+def task_text(engine: str, prompt: str, shape: str, refs: list[str]) -> str:
+    tool = ("your imagegen skill (built-in image_gen tool, NOT a CLI or API fallback)" if engine == "codex"
+            else "your built-in image generation tool (Gemini image model), not a script or API call")
+    if not refs:
+        note = ""
+    elif engine == "codex":
+        note = ("The attached images are references, in order: "
+                + ", ".join(f"image{i}" for i in range(1, len(refs) + 1))
+                + ". In the prompt, <imageN> or Image N means the N-th attached image.\n\n")
+    else:
+        note = ("The reference images are these files in the current working directory, in order: "
+                + ", ".join(f"image{i} = {name}" for i, name in enumerate(refs, 1))
+                + ". In the prompt, <imageN> or Image N means that file.\n\n")
+    return (f"Use {tool}. Generate exactly one image with one call, then save the final PNG in the current working "
+            "directory as image.png. Do not edit or create any other file.\n\n"
             f"{SHAPES[shape]}\n\n{note}Prompt:\n{prompt}\n\nFinally print the saved file path.")
+
+
+def run_engine(engine: str, prompt: str, shape: str, refs: list[Path], work: Path, effort: str) -> Path | None:
+    """Run one engine in its own scratch folder; returns the PNG or None (the log stays in the folder)."""
+    log = work / f"{engine}.log"
+    if engine == "codex":
+        exe = shutil.which("codex")   # codex.cmd on Windows
+        if not exe:
+            log.write_text("codex CLI not found", encoding="utf-8")
+            return None
+        cmd = [exe, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-c", f"model_reasoning_effort={effort}"]
+        for r in refs:
+            cmd += ["-i", str(r.resolve())]
+        task = task_text(engine, prompt, shape, [r.name for r in refs])
+        run = dict(args=cmd + ["-"], input=task.encode("utf-8"))   # stdin: codex.cmd mangles long arguments
+    else:
+        exe = shutil.which("agy")
+        if not exe:
+            log.write_text("agy (AntiGravity CLI) not found", encoding="utf-8")
+            return None
+        names = []
+        for i, r in enumerate(refs, 1):   # agy reads references from its working folder
+            name = f"ref{i}{r.suffix.lower()}"
+            shutil.copyfile(r, work / name)
+            names.append(name)
+        task = task_text(engine, prompt, shape, names)
+        run = dict(args=[exe, "--sandbox", "--dangerously-skip-permissions", "--print-timeout", "600s", "-p", task],
+                   stdin=subprocess.DEVNULL)
+    with open(log, "w", encoding="utf-8") as fh:
+        try:
+            subprocess.run(cwd=work, stdout=fh, stderr=subprocess.STDOUT, timeout=900, **run)
+        except subprocess.TimeoutExpired:
+            fh.write("\n[timeout]")
+    out = work / "image.png"
+    return out if out.exists() and out.stat().st_size > 0 else None
 
 
 def fit(raw: Path, dst: Path, w: int, h: int) -> bool:
@@ -826,14 +878,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ref", type=Path, action="append", default=[], help="reference image (repeat; order matters)")
     ap.add_argument("--shape", choices=list(SHAPES), default="landscape")
     ap.add_argument("--size", help="exact output size WxH, e.g. 1344x768 (centre crop + scale)")
+    ap.add_argument("--engines", default="codex,gemini", help="order to try, comma-separated: codex, gemini")
     ap.add_argument("--effort", default="medium", help="Codex reasoning effort")
     a = ap.parse_args(argv)
     p = Path(a.prompt).expanduser()
     prompt = p.read_text(encoding="utf-8").strip() if len(a.prompt) < 1024 and p.is_file() else a.prompt
-    codex = shutil.which("codex")   # codex.cmd on Windows
-    if not codex:
-        print("STOP：找不到 codex CLI（沒裝或不在 PATH）；改用 image-generator 的其他路線。")
-        return 1
+    engines = [e.strip() for e in a.engines.split(",") if e.strip()]
+    bad = [e for e in engines if e not in ENGINES]
+    if not engines or bad:
+        print(f"STOP：--engines 只能是 {', '.join(ENGINES)}（逗號分隔）。")
+        return 2
     missing = [str(r) for r in a.ref if not r.is_file()]
     if missing:
         print("STOP：找不到參考圖：" + "、".join(missing))
@@ -851,28 +905,19 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     out = a.out.expanduser().resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="codex_image_"))
-    log = work / "codex.log"
-    cmd = [codex, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-c", f"model_reasoning_effort={a.effort}"]
-    for r in a.ref:
-        cmd += ["-i", str(r.resolve())]
-    task = task_text("image.png", prompt, a.shape, len(a.ref))
-    with open(log, "w", encoding="utf-8") as fh:
-        try:   # the task goes in on stdin: an open, empty stdin makes codex wait, and codex.cmd mangles long arguments
-            subprocess.run(cmd + ["-"], cwd=work, input=task.encode("utf-8"), stdout=fh, stderr=subprocess.STDOUT,
-                           timeout=900)
-        except subprocess.TimeoutExpired:
-            pass
-    raw = work / "image.png"
-    ok = raw.exists() and (fit(raw, out, *size) if size else shutil.copyfile(raw, out) is not None)
-    if not ok:
-        tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-8:] if log.exists() else []
-        print("STOP：Codex 沒有生出圖（額度用完、被安全機制擋下或沒登入時會這樣）。log：" + str(log))
-        print("\n".join(tail))
-        return 1
-    shutil.rmtree(work, ignore_errors=True)
-    print(f"RESULT ok=yes path={out}")
-    return 0
+    logs = []
+    for engine in engines:
+        work = Path(tempfile.mkdtemp(prefix=f"{engine}_image_"))
+        raw = run_engine(engine, prompt, a.shape, a.ref, work, a.effort)
+        ok = raw is not None and (fit(raw, out, *size) if size else shutil.copyfile(raw, out) is not None)
+        if ok:
+            shutil.rmtree(work, ignore_errors=True)
+            print(f"RESULT ok=yes engine={engine} path={out}")
+            return 0
+        logs.append(work / f"{engine}.log")
+        print(f"{engine}：沒有生出圖（沒裝、沒登入、額度用完或被安全機制擋下），log：{logs[-1]}")
+    print("STOP：所有引擎都沒有生出圖。內容可以留在本機時，Apple Silicon Mac 改用 media-asset-kit 的本機生圖（Qwen）。")
+    return 1
 
 
 if __name__ == "__main__":

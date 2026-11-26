@@ -558,8 +558,8 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn first with the Codex CLI's built-in image_gen through `codex_frames.py`, any it could not make filled by upstream's local Qwen; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
-| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn on the local machine with the Codex CLI first (`codex_frames.py`) and upstream's Qwen in the cloud only fills what Codex could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
 | `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
@@ -567,7 +567,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. |
-| `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route; an agent without a native image tool (for example Claude) uses the Codex CLI route (`image-generator/scripts/codex_image.py`, Codex's built-in image_gen on the user's ChatGPT plan, no API key, prompt and references uploaded to OpenAI). On an Apple Silicon Mac, `media-asset-kit` also runs edits of an existing image locally and offline (`qwenedit`, `media_kit.py edit`, about 11 min per 1024x1024 at the default 20 steps) and new images from text (`qwenimage`, `media_kit.py image`, Qwen-Image 2.1, non-commercial only, about 2.5 min per 1024x1024); assess whether the images may be uploaded, commercial use, and the time budget. |
+| `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route; an agent without a native image tool (for example Claude) uses the Codex and Gemini CLI route (`image-generator/scripts/codex_image.py`: Codex's built-in image_gen first, AntiGravity's built-in Gemini image model second, on the user's own plans, no API key, prompt and references uploaded to OpenAI or Google), with local Qwen last. On an Apple Silicon Mac, `media-asset-kit` also runs edits of an existing image locally and offline (`qwenedit`, `media_kit.py edit`, about 11 min per 1024x1024 at the default 20 steps) and new images from text (`qwenimage`, `media_kit.py image`, Qwen-Image 2.1, non-commercial only, about 2.5 min per 1024x1024); assess whether the images may be uploaded, commercial use, and the time budget. |
 | `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
 | `asset-wikimedia-commons` | Wikimedia Commons freely licensed photos (including NASA and other public-domain images) through `code-animation-video` `find_images.py`: keep only public domain, CC0, CC BY, or CC BY-SA (NC, ND, and fair-use files are dropped); `search` is a read-only query and `get` downloads only the chosen file; author, licence, and source URL go into `assets/images/web/CREDITS.md` and on screen beside the image; a cropped or recoloured CC BY-SA image is still CC BY-SA; check people, other brands' logos, and watermarks before use. |
 | `asset-website-capture` | Website screenshot/DOM/style capture through the website workflow or approved browser route. |
@@ -903,7 +903,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.19.0"
+  version: "0.20.0"
   last-updated: "2026-11-26"
 ---
 
@@ -979,7 +979,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 角色台詞整支片照上游的軟體預設（2026-10-31 起）：上游路線和 `voice-reply` 路線不在同一支片混用（上游自己把念錯的單句改成 `fixed` 不算混用）。有工具（Colab，或裝好上游 runtime 的 NVIDIA 電腦）時：H3 拿角色參考音自念（`voice_mode` 預設 `h3_ref`）；抽 2–3 次仍念錯的句子，修法依序（2026-11-15 定案）：只錯一兩個字先換字（`vc_swap.py`）；不行就改單句 `fixed` 固定音軌，先請人錄那一句（限角色參考音本來就是那個人的錄音、本人同意也錄得到；錄好的音檔手動整筆寫進 `voice_picks.json` 再重拍那一鏡），沒人能錄才用 Ming-3.0-TTS（原專案 10-29 起的固定音軌預設），用不了 Ming 時退到 BreezyVoice（上游 `voices`）。條件與 Colab 上的差異見 production-flow〈語音〉。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）。工具無法使用時，才改走 `voice-reply` 與真人克隆路線：完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`）；整支片改 `fixed` 時不需要參考音。工具無法使用包括：完全沒有 Colab 或 NVIDIA（走 production-flow〈不用 Colab〉）、沒有本機 runtime 且使用者不接受 H3 在 Colab 的授權地區風險，或念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走（整支片 `voice_mode` 設成 `fixed`，刪掉已拍好的有台詞鏡頭重拍，經 `scripts/film_voice_reply.py make`、`check` 走 `voice-reply`）。走 `film_voice_reply.py` 時後續 stage 明列且不含 `voices`；語音敏感 stage 會重新檢查模式、報告與 runtime，舊報告不能放行。全片只用一個引擎（由真人擔任的角色除外），交付寫實際引擎。詳見 production-flow〈語音〉。
 - 每個角色的 `voice_design` 要寫明性別與年齡；沒寫就先問，不猜。
 - 由真人擔任的角色：有工具照上游時，那個人的錄音要有本人同意、自己有權利，才能當角色參考音（上游的規則）。工具無法使用、整支片改走 `voice-reply` 時，由真人擔任的角色在 `film_voice_reply.py make` 加 `--profile 角色=<name>`，經全域克隆路線 `voice-reply --breeze-profile <name>` 念那個角色的台詞，不用先跑 `voices`：使用者指名要那個人的聲音才用，台詞先給本人看過；這個角色自己用一個克隆引擎（克隆順序見 `knowledge/聲音生成路由.md`；這台電腦沒打開 GPU 引擎時就是 Breeze Blue 雲端），失敗就停下，使用者同意後才加 `--local-clone` 整個角色改本機 VoxCPM2，兩條都不通就停，不換成別人的聲音；片尾名單要標示 AI 克隆聲音。做法見 production-flow〈工具無法使用時：voice-reply 固定音軌〉第 4 點。
-- 角色定妝照、場景母版與首幀先用 Codex CLI 畫（`scripts/codex_frames.py`，提示詞與輸出位置照上游），Codex 畫不出來的才交給上游的 Qwen 補（2026-11-26 作者決定）；Apple Silicon Mac 可加 `--fallback qwen` 在本機補，或 `--engine qwen` 全部本機畫（`media-asset-kit` 的 `qwenimage`、`qwenedit`）。條件與做法見 production-flow〈首幀生圖：Codex CLI 優先〉。
+- 角色定妝照、場景母版與首幀用 `scripts/codex_frames.py` 畫，每張依序試 Codex CLI → Gemini（AntiGravity CLI）→ 本機 Qwen（2026-11-26 作者決定；提示詞與輸出位置照上游）；本機 Qwen 要 Apple Silicon Mac 與 `media-asset-kit` 的 `qwenimage`、`qwenedit`，其他電腦缺的由上游 Qwen 補；參考圖不能上傳時用 `--engines qwen`。條件與做法見 production-flow〈首幀生圖：Codex → Gemini → Qwen〉。
 - 非角色的旁白走 `voice-reply --use narration` 旁白路線。
 - 走到 BreezyVoice 備案時，本機挑配音候選的聽寫走 Groq 優先（`groq-pick --enable` 安裝），失敗自動改本機 faster-whisper；全雲端時在雲端機器上用 faster-whisper，不把金鑰傳上去。交付時回報實際引擎。
 - Colab 上的片子資料夾必須放在上游副本裡；每個人工關卡與交付時，把成片與審查結果複製到使用者的專案，不只留在副本。
@@ -994,7 +994,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - `install` 印出 `STOP：`（目錄被別的東西佔用、`git pull --ff-only` 失敗）；不強制覆蓋。
 - 上游 `smoke_test.py`（本機或 `colab smoke`）有任何一步 FAIL；回報那一步，不往下做示範片或正式片。
 - 營利用途卻仍用 Qwen-Image 2.1 或 Breeze TTS 2（Codex 補不出來的定妝照改用 Qwen-Image 2.1 也算）。
-- `codex_frames.py` 要附的參考圖不能上傳（真人照片沒有本人同意上傳、機密素材）卻仍要送 Codex。
+- `codex_frames.py` 要附的參考圖不能上傳（真人照片沒有本人同意上傳、機密素材）卻仍要送 Codex 或 Gemini。
 - 台詞走 `voice-reply` 時，`film_voice_reply.py check` 沒有印出 `ok=yes`、實際 runtime 的 EDL 算法未知或報告已過期，就不跑語音敏感 stage。檢查辨識已知連續修剪與 24fps 對齊算法，時間軸仍以預計 H3 長度估算，不宣稱已驗證實際生成片段。
 - 克隆角色的 Breeze Blue 停下後，使用者還沒選要自己領額度重跑，還是加 `--local-clone` 改本機（MacBook Air CPU 一句約 18 分鐘）。
 - 參考音來源沒有本人同意。
@@ -1014,7 +1014,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 
 ## 三 Agent adapter
 
-- 共用步驟：首幀先用同一支 `codex_frames.py`（內部呼叫 `codex exec`）。三個 Agent 都呼叫同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動挑 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡），RunPod 一律經 `runpod` 子指令（授權地區、金額、刪機選擇與上次沒正常結束四道關卡；長指令用背景執行）；台詞走 `voice-reply` 時都呼叫同一支 `film_voice_reply.py`。做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
+- 共用步驟：首幀用同一支 `codex_frames.py`（內部依序呼叫 `codex exec`、`agy -p`、本機 `media_kit.py`）。三個 Agent 都呼叫同一支 `local_film_setup.py`；Colab 一律經它的 `colab` 子指令（自動挑 Python 3.12 以上執行上游腳本，並加上登入、授權地區與花費三道關卡），RunPod 一律經 `runpod` 子指令（授權地區、金額、刪機選擇與上次沒正常結束四道關卡；長指令用背景執行）；台詞走 `voice-reply` 時都呼叫同一支 `film_voice_reply.py`。做片時讀上游副本裡的文件與 `agent/skills/` 兩份子技能（`shanshiba-drama` 編劇、`blender-previs` 預演），不另外複製成全域 skill。
 - Codex adapter：sandbox 要能寫 `LOCAL_AI_FILM_HOME`、`C:\AI\tools`、`~/.config/colab-cli`，以及 uv 安裝 Colab CLI 會用到的 `~/.local/share/uv`、`~/.local/bin`、`~/.cache/uv`（Windows 是 `%APPDATA%\uv`、`%LOCALAPPDATA%\uv`、`%USERPROFILE%\.local\bin`），並連到 github.com、api.groq.com、pypi.org 與 Colab（`colab.research.google.com`、`*.googleapis.com`）；用 RunPod 時另要能讀 `~/.codex/secrets/runpod_api_key`、寫 `~/.ssh` 與家目錄的 `.shanshiba_runpod.json`、`.shanshiba_runpod_guard.json`，連到 `rest.runpod.io`、`api.runpod.io` 與租到的機器（ssh）；長時間的 GPU、Colab 或 RunPod 工作用背景執行，自己確認進度。
 - Claude adapter：用 Bash 執行；`colab start`、`smoke`、`batch`、`film`、`pull`、`batch-pull` 會跑十分鐘以上，`runpod start`、`batch` 也要好幾分鐘，都用背景執行並等完成通知（RunPod 被逾時砍掉時機器照樣開著扣錢，先 `runpod status`、`runpod stop`）。片的專案根目錄放 `AGENTS.md`（由上游 CLAUDE 範本改寫）與只含 `@AGENTS.md` 的薄 `CLAUDE.md`，子技能用 Read 從上游副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行；同樣讀專案 `AGENTS.md` 與上游副本裡的子技能。`runpod start`、`batch` 用背景或長時間執行模式，需要能讀 `~/.codex/secrets/runpod_api_key`、寫 `~/.ssh` 與家目錄的 `.shanshiba_runpod.json`、`.shanshiba_runpod_guard.json`，連到 runpod.io 與租到的機器。
@@ -1292,7 +1292,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.m
 ## 先確認的四件事
 
 1. **非商業預設**。下面三個元件只能非商業使用；有廣告、贊助、會員收入或接案就算營利：
-   - Qwen-Image 2.1（Qwen Research License）：角色定妝照、場景母版、LoRA 首幀。本 skill 2026-11-26 起這些圖先用 Codex CLI 畫，Qwen-Image 2.1 只補 Codex 沒畫出來的那幾張；有用到它的片才受這條限制。
+   - Qwen-Image 2.1（Qwen Research License）：角色定妝照、場景母版、LoRA 首幀。本 skill 2026-11-26 起這些圖依序用 Codex CLI、Gemini 畫，Qwen-Image 2.1 只補兩者都沒畫出來的那幾張；有用到它的片才受這條限制。
    - Breeze TTS 2（BreezeBlue 研究與非商業授權，自己架設產生的聲音也算）：只用來設計角色參考音。條款也禁止拿它的產出訓練其他模型。
    - YuE2：選配的歌曲模型，CC BY-NC 4.0。
 2. **H3 的使用地區**。美國、歐盟、英國、南韓不在 MiniMax H3 的授權範圍內，在那些地區散布、展示 H3 或它生成的內容也一樣。公開影片在那些地區看得到屬於灰色地帶，由使用者自行評估。**用 Colab 跑時更直接**：G4 機器實測都在美國或歐盟，權重就在那裡被複製、執行；要不要用由使用者決定並承擔，處理方式見 [colab-cloud.md](colab-cloud.md)〈授權地區〉。
@@ -1303,8 +1303,8 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.m
 
 | 環節 | 預設（非商用） | 營利時的方向 |
 | :-- | :-- | :-- |
-| 定妝照、場景母版與 LoRA 首幀 | Codex CLI 生圖優先（OpenAI 條款），補缺用 Qwen-Image 2.1 | 只用 Codex 畫（補缺不用 Qwen-Image 2.1）；或改用雲端 OpenAI Image 2.5（上游的 `tools/img25.py`），或另向 Qwen 申請商用授權 |
-| 首幀（附參考圖） | Codex CLI 生圖優先，補缺用 Qwen-Image-Edit 2511 | 不用換（Codex 照 OpenAI 條款，Qwen-Image-Edit 是 Apache-2.0） |
+| 定妝照、場景母版與 LoRA 首幀 | Codex CLI 生圖（OpenAI 條款）→ Gemini（Google 條款）→ 補缺用 Qwen-Image 2.1 | 只用 Codex 或 Gemini 畫（`--engines codex,gemini`，補缺不用 Qwen-Image 2.1）；或改用雲端 OpenAI Image 2.5（上游的 `tools/img25.py`），或另向 Qwen 申請商用授權 |
+| 首幀（附參考圖） | Codex CLI 生圖 → Gemini → 補缺用 Qwen-Image-Edit 2511 | 不用換（Codex 照 OpenAI 條款、Gemini 照 Google 條款，Qwen-Image-Edit 是 Apache-2.0） |
 | 角色參考音 | Breeze TTS 2 | VoxCPM2 文字聲音設計，或自己有權利的真人錄音 |
 | 台詞配音 | H3 自念；念錯的句子用原專案 10-29 起的新預設 Ming-3.0-TTS（MIT），用不了時 BreezyVoice（Apache-2.0） | 不用換 |
 | 挑音的發音對照 | edge-tts | 自己錄標準音，或只靠聽寫挑；微軟朗讀服務沒有公開授權第三方使用 |
@@ -1364,33 +1364,34 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 3. **劇本**：讀實際安裝副本的 `agent/skills/shanshiba-drama/SKILL.md`、references 與 `docs/`，寫劇本與鏡表。這一步不需要顯卡。先用 `status` 記下實際 commit；子技能的版本說明、模板與程式若矛盾，核對該副本再規劃，不拿已審查的新 head 當成本機已更新。劇本交給人看之前，先確認三件事（2026-10-31 起上游子技能另有 `references/audience-entry.md` 詳述，舊副本沒有這份就照這裡自檢）：人物、場景、故事各自寫得出「觀眾熟悉的地方」和「哪裡怪怪的」，再補一句目標觀眾在現實中真的碰過的情境；開頭 3 秒讓人看懂衝突、心裡冒出一個問題，但翻盤的答案和關鍵詞留到後面；只看分鏡草圖的前兩格、不看字幕不聽聲音，也說得出是誰、在哪裡、哪裡不對勁，說不出來就改第一鏡（劇本關卡時還沒有草圖的話，到首幀總覽那一關再用前兩張首幀做這個測試）。
 4. **✅ 人工關卡 1：劇本**。劇本連同一段純故事文字一起交給使用者，請他找第一次讀的人看（見下方〈審片與發布前的補充〉）。
 5. **填 `film.json`**：複製 `pipeline/template_local/` 成新資料夾，填角色、場景母版、每一鏡。
-6. **角色、場景、首幀**（Codex CLI 優先，沒生出來的才交給上游的 Qwen，見下方〈首幀生圖：Codex CLI 優先〉）→ **✅ 人工關卡 2：首幀總覽**（臉與服裝一致、沒有多手多腳、背景沒有字；整片風格也在這關看：光線有沒有方向、前後景是不是一樣清楚、機位有沒有變化，三樣都沒有就像手機隨手拍，改首幀寫法重畫，不帶著進 H3）。
+6. **角色、場景、首幀**（依序 Codex、Gemini、Qwen，見下方〈首幀生圖：Codex → Gemini → Qwen〉）→ **✅ 人工關卡 2：首幀總覽**（臉與服裝一致、沒有多手多腳、背景沒有字；整片風格也在這關看：光線有沒有方向、前後景是不是一樣清楚、機位有沒有變化，三樣都沒有就像手機隨手拍，改首幀寫法重畫，不帶著進 H3）。
 7. **配音**（路線由有沒有工具決定，見下方〈語音〉）→ **H3** → 抽格檢查換臉、多出人、鏡頭漂移，不合格就換 seed 重拍。
 8. **環境音、剪接、配樂、片尾、組裝、自審五遍** → **✅ 人工關卡 3：成片**，一定給人看完整影片；怎麼分遍看、公開前查什麼，見下方〈審片與發布前的補充〉。
 
 `make_film.py` 可以分段跑，已存在的產物會跳過，中斷後從斷點接著做。難的片可以在劇本與首幀之間加 Blender 預演，讀上游 `agent/skills/blender-previs/`；它只解決空間與運鏡，不解決對嘴。
 
-## 首幀生圖：Codex CLI 優先（2026-11-26 作者決定）
+## 首幀生圖：Codex → Gemini → Qwen（2026-11-26 作者決定）
 
-角色定妝照、場景母版、首幀一律先用 Codex CLI 內建的 image_gen 畫，畫不出來的才交給上游的本機 Qwen（定妝照與母版 Qwen-Image 2.1、首幀 Qwen-Image-Edit 2511）。上游 repo 預設全本地 Qwen，原專案則用雲端 OpenAI Image 2.5；Codex 走的是使用者 ChatGPT 方案的生圖額度，不需要 API key。
+角色定妝照、場景母版、首幀每一張依序試：Codex CLI 內建的 image_gen → AntiGravity CLI 內建的 Gemini 生圖 → 這台 Apple Silicon Mac 的本機 Qwen（定妝照與母版 Qwen-Image 2.1、首幀 Qwen-Image-Edit 2511）；前一個畫不出來才換下一個。上游 repo 預設全本地 Qwen，原專案則用雲端 OpenAI Image 2.5。Codex 用使用者 ChatGPT 方案的額度，Gemini 用 AntiGravity 方案的額度，都不需要 API key。
 
 ```bash
 F="{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/codex_frames.py"
-python3 "$F" <片資料夾> --dry-run          # 列出要畫的圖與提示詞，不送出
-python3 "$F" <片資料夾> --only S1          # 先做最難的一鏡（連同它用到的定妝照與母版）
-python3 "$F" <片資料夾>                    # 其餘全部；已存在的圖不重畫
-python3 "$F" <片資料夾> --fallback qwen    # Apple Silicon Mac：Codex 沒畫出來的，當場用本機 Qwen 補
-python3 "$F" <片資料夾> --engine qwen      # Apple Silicon Mac：不用 Codex，全部本機 Qwen（內容不能上傳時）
+python3 "$F" <片資料夾> --dry-run            # 列出要畫的圖與提示詞，不送出
+python3 "$F" <片資料夾> --only S1            # 先做最難的一鏡（連同它用到的定妝照與母版）
+python3 "$F" <片資料夾>                      # 其餘全部（預設 --engines codex,gemini,qwen）；已存在的圖不重畫
+python3 "$F" <片資料夾> --engines qwen       # 全部本機 Qwen（參考圖不能上傳時）
 ```
 
-- 讀 `film.json`，提示詞照上游 `make_film.py` 的 `chars`、`masters`、`frames` 三段一字不改，輸出到上游一樣的位置：`out/chars/<角色>.png`、`out/masters/<場景>.png`（並照每鏡的 `scene` 框裁出 `crop_<鏡>.png`）、`out/first/<鏡>.png`。首幀附上定妝照（依 `refs` 順序）和場景裁切，畫成 16:9 後置中裁成 7:4、縮到 1344×768。總覽在 `out/first/_sheet_codex.jpg`（依鏡序每列 3 張，沒有標鏡號）；每張的來源記在 `out/codex/codex_frames.json`。
-- 腳本最後印 `RESULT made=<張數> missing=<張數>`。有 `missing` 時，照它印的指令跑上游 `chars masters frames`：本機 runtime 是 `make_film.py chars masters frames`，Colab 是 `colab film pipeline/<片名> chars masters frames --yes`（會花單元，先報價）。上游會跳過已存在的檔，只用 Qwen 補缺的那幾張；Colab 的 `film` 會連同 `out/` 一起上傳，Codex 畫好的圖不會被重畫。
-- 什麼時候直接用 Qwen、不用 Codex：這台沒有 Codex CLI 或沒登入、ChatGPT 方案的生圖額度用完、參考圖不能上傳（真人照片沒有本人同意上傳、機密素材），或使用者要全本地。Codex 被安全機制擋下時，先照上游的改法（例如小孩靠近危險的場景改畫已經脫險的畫面）重寫那一鏡，仍擋才改用 Qwen。
-- Apple Silicon Mac（統一記憶體 48GB 以上、已裝 `media-asset-kit` 的 `qwenimage` 與 `qwenedit`）可以在本機補，不花 Colab 單元：`--fallback qwen` 讓 Codex 沒畫出來的當場改用本機 Qwen，`--engine qwen` 整批都用本機 Qwen。提示詞與 seed 都照上游（`film.json` 的 `seeds`：`char_<角色>` 預設 11、`master_<場景>` 21、`frame_<鏡>` 5101）；定妝照 1024×1024、場景母版 1664×928（上游 2688×1536，這台要約 4 倍時間）、首幀 1344×768。每張實際用哪個引擎記在 `out/codex/codex_frames.json`。實測（2026-11-26，Mac mini M5 Pro 64GB，上游範本第 4 鏡）：本機 Qwen 定妝照 142 秒、母版 231 秒、首幀 1167 秒，共約 26 分鐘；Codex 同樣三張約 3 分鐘。
-- 同一支片的定妝照與場景母版只用一種引擎畫，首幀都參考這同一套；少數幾鏡改由 Qwen 補時，在首幀總覽並排看光線與色調，差太多就整場改用同一種引擎重畫。
-- 定妝照只能一格、外觀寫到下半身、同一個角色定案後不再換（上游 `docs/07` 第 1 節，Codex 也照這樣做）。首幀總覽照上方人工關卡 2 檢查；Codex 畫的圖一樣要逐張看手、字與多出來的人。
-- 授權與標示：Codex 畫的圖照 OpenAI 的使用條款，公開或營利前請使用者自己確認；改由 Qwen 補時，Qwen-Image 2.1 不能商用（見 [licenses-and-limits.md](licenses-and-limits.md)）。片尾的 AI 工具名單照實際用到的寫（Codex 的 OpenAI 生圖、Qwen 或兩者）。
-- 三 Agent：腳本只呼叫 `codex exec`（任務從 stdin 送、參考圖用 `-i`），Codex、Claude、AntiGravity 都用同一支；Codex adapter 在自己的 sandbox 裡也一樣叫 `codex exec`，要能寫片資料夾的 `out/`。Fallback：Codex CLI 不能用時直接走上游 Qwen。驗證：`RESULT missing=0`，或缺的已由上游補齊，並通過首幀總覽。
+- 讀 `film.json`，提示詞照上游 `make_film.py` 的 `chars`、`masters`、`frames` 三段一字不改，輸出到上游一樣的位置：`out/chars/<角色>.png`、`out/masters/<場景>.png`（並照每鏡的 `scene` 框裁出 `crop_<鏡>.png`）、`out/first/<鏡>.png`。首幀附上定妝照（依 `refs` 順序）和場景裁切，畫成 16:9 後置中裁成 7:4、縮到 1344×768。總覽在 `out/first/_sheet_codex.jpg`（依鏡序每列 3 張，沒有標鏡號）；每張實際用了哪個引擎記在 `out/codex/codex_frames.json`。
+- Gemini 由 `agy -p` 在 `--sandbox` 加 `--dangerously-skip-permissions` 的無人值守模式下執行（全域規則的 `agy` 互調寫法），每張在自己的暫存資料夾裡跑，參考圖複製成 `ref1.png`、`ref2.png`… 給它讀。
+- 腳本最後印 `RESULT made=<張數> missing=<張數>`。不是 Apple Silicon Mac（本機 Qwen 那一步會跳過）而還有 `missing` 時，照它印的指令跑上游 `chars masters frames`：本機 runtime 是 `make_film.py chars masters frames`，Colab 是 `colab film pipeline/<片名> chars masters frames --yes`（會花單元，先報價）。上游會跳過已存在的檔，只用 Qwen 補缺的那幾張；Colab 的 `film` 會連同 `out/` 一起上傳，已畫好的圖不會被重畫。
+- 什麼時候直接用 Qwen：參考圖不能上傳（真人照片沒有本人同意上傳、機密素材；Codex 會送到 OpenAI、Gemini 會送到 Google），或使用者要全本地，就用 `--engines qwen`。Codex、Gemini 被安全機制擋下時，先照上游的改法（例如小孩靠近危險的場景改畫已經脫險的畫面）重寫那一鏡，仍擋才往下一個引擎。
+- 本機 Qwen 要 Apple Silicon Mac（統一記憶體 48GB 以上、已裝 `media-asset-kit` 的 `qwenimage` 與 `qwenedit`），不花 Colab 單元。提示詞與 seed 都照上游（`film.json` 的 `seeds`：`char_<角色>` 預設 11、`master_<場景>` 21、`frame_<鏡>` 5101）；定妝照 1024×1024、場景母版 1664×928（上游 2688×1536，這台要約 4 倍時間）、首幀 1344×768。
+- 實測（2026-11-26，Mac mini M5 Pro 64GB，上游範本第 3、4、5 鏡加一個自寫的雙人鏡）：Codex 每張 57–79 秒；Gemini 每張約 70–100 秒；本機 Qwen 定妝照與母版 2.5–4 分鐘、首幀 19.5–30 分鐘。畫質 Codex 最好：定妝照照提示畫成半身特寫（Qwen 畫成接近全身、臉小），首幀人物都和定妝照一致、窗戶方向對、雙人鏡兩人都對。這台的本機 Qwen 首幀三張都有殘影或重影、偏糊，雙人鏡窗戶畫反、一張沒照特寫要求、一張表情不對；這是 Mac 上 mflux 量化版的結果，NVIDIA 上游的 Qwen 沒在這裡比過。Gemini 畫第 5 鏡 75 秒：人物照定妝照、眼神往旁邊飄、後面同學失焦、窗在右邊，都照描述，景別比要求的特寫寬一點。
+- 同一支片的定妝照與場景母版只用一種引擎畫，首幀都參考這同一套；少數幾鏡換了引擎時，在首幀總覽並排看光線與色調，差太多就整場改用同一種引擎重畫。
+- 定妝照只能一格、外觀寫到下半身、同一個角色定案後不再換（上游 `docs/07` 第 1 節，每個引擎都照這樣做）。首幀總覽照上方人工關卡 2 檢查；每張都要逐張看手、字與多出來的人。
+- 授權與標示：Codex 畫的圖照 OpenAI 的使用條款，Gemini 畫的圖照 Google 的條款（帶有 SynthID 浮水印），公開或營利前請使用者自己確認；本機 Qwen-Image 2.1 不能商用（見 [licenses-and-limits.md](licenses-and-limits.md)）。片尾的 AI 工具名單照 `codex_frames.json` 實際用到的寫。
+- 三 Agent：同一支腳本，Codex、Claude、AntiGravity 都用它（內部呼叫 `codex exec` 與 `agy -p`）；Codex adapter 在自己的 sandbox 裡呼叫時，要能寫片資料夾的 `out/` 並連到兩個 CLI 的服務。Fallback：兩個 CLI 都不能用時，Mac 走本機 Qwen，其他電腦走上游 Qwen。驗證：`RESULT missing=0`，或缺的已由上游補齊，並通過首幀總覽。
 
 ## 這套流程的核心經驗（改寫自上游）
 
@@ -1411,7 +1412,7 @@ python3 "$F" <片資料夾> --engine qwen      # Apple Silicon Mac：不用 Code
 
 - **影片看起來像不像真人，幾乎由首幀決定**：上游固定提示詞與 seed、只換首幀時，光線、膚質、背景會一路帶到整支影片；只在影片提示詞加晃動、眨眼之類的描述則看不出差別。所以力氣花在首幀，影片提示詞照官方格式即可。
 - 首幀提示詞不要堆 `photorealistic`、`8K`、`flawless` 這類字，上游測到會變成廣告臉，還會自己在黑板或杯子上加標語。改寫 3–5 個這個人才有的外觀特徵、一個實際存在的光源、看得到的皮膚紋理、手確實握住東西；不要刻意加痘疤把人變醜，要寫舊疤就註明是淡色舊疤。上游的固定段落與調整方法在副本 `docs/07_本地角色與首幀.md` 第 3b 節（新副本才有），直接讀副本，不另抄一份。
-- 上游只在雲端 Image 2.5 上測過這套寫法；本流程的首幀預設是 Codex CLI（OpenAI 生圖），Qwen 只補缺的，套用前先生幾張對照，確認有效再批次。
+- 上游只在雲端 Image 2.5 上測過這套寫法；本流程的首幀預設依序是 Codex（OpenAI 生圖）、Gemini、Qwen，套用前先生幾張對照，確認有效再批次。
 - 只拍手的插入鏡，要寫明畫面裡只有手和前臂，不要臉、頭或其他人；插入鏡的道具也不要長得像片中角色，免得觀眾誤讀。
 - 不要讓人拿著東西走出畫面，H3 會把人變成殘影或憑空消失；改成人留在畫面裡把動作做完，限制句寫明人物一直在畫面內、不淡出不模糊。
 - 下面兩條提到的「尾幀設成和首幀同一張」，在 `h3_shot.py` 分鏡 JSON 裡是 `last_frame` 指向首幀；一般 `film.json` 範本不會產生這個欄位，饒舌對決範本才有對應的 `last_first` 開關。照一般範本做片時，只有自己手寫 spec 才會碰到。
@@ -1801,31 +1802,32 @@ AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_REFERENCES_RUNTIME_INSTALL_MD_B353662DF7
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/codex_frames.py")"
 cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/codex_frames.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_SCRIPTS_CODEX_FRAMES_PY_93B7058B97'
 #!/usr/bin/env python3
-"""Make a film's character sheets, scene masters and first frames with the Codex CLI first.
+"""Make a film's character sheets, scene masters and first frames: Codex CLI first, Gemini second, Qwen last.
 
-The default image route for local-ai-short-film (decided 2026-11-26): the Codex CLI's built-in image_gen
-tool draws the three kinds of still images the upstream template (pipeline/template_local/make_film.py)
-expects, with the same prompts upstream builds for Qwen:
+The default image route for local-ai-short-film (decided 2026-11-26): each still is tried with the Codex CLI's
+built-in image_gen, then AntiGravity's built-in Gemini image model (`agy -p`, headless in --sandbox), then this
+Mac's local Qwen, and draws the three kinds of still images the upstream template
+(pipeline/template_local/make_film.py) expects, with the same prompts upstream builds for Qwen:
 
   out/chars/<id>.png           single bust portrait on light grey, from chars.<id>.look
   out/masters/<id>.png         empty scene master, from masters.<id>
   out/masters/crop_<shot>.png  the master cut to the shot's scene box (same maths as upstream)
   out/first/<shot>.png         1344x768 first frame; the character sheets, then the scene crop, are attached
 
-Upstream's chars / masters / frames stages skip files that already exist, so whatever Codex could not make
-is filled afterwards by upstream's Qwen route (Qwen-Image 2.1 for sheets and masters, Qwen-Image-Edit for
-frames) with `make_film.py chars masters frames` or `colab film <film> chars masters frames`. On an Apple
-Silicon Mac with media-asset-kit's qwenimage and qwenedit components the same Qwen route also runs here:
-`--fallback qwen` fills what Codex missed, `--engine qwen` skips Codex. The Qwen prompts and seeds are the
-upstream ones (seeds from film.json "seeds": char_<id> 11, master_<id> 21, frame_<shot> 5101). Nothing here
-deletes or overwrites an existing image: delete one to have it made again.
+The local Qwen step runs on an Apple Silicon Mac with media-asset-kit's qwenimage (Qwen-Image 2.1, sheets and
+masters) and qwenedit (Qwen-Image-Edit, frames), with upstream's prompts and seeds (film.json "seeds": char_<id>
+11, master_<id> 21, frame_<shot> 5101). On other machines whatever is still missing is filled by upstream's own
+Qwen stages, which skip files that already exist: `make_film.py chars masters frames` or
+`colab film <film> chars masters frames`. Nothing here deletes or overwrites an existing image: delete one to
+have it made again.
 
-  python3 codex_frames.py <film folder> [--only S1 S3] [--stages chars masters frames] [--engine codex|qwen]
-                          [--fallback qwen] [--dry-run]
+  python3 codex_frames.py <film folder> [--only S1 S3] [--stages chars masters frames]
+                          [--engines codex,gemini,qwen] [--dry-run]
 
-Needs the Codex CLI signed in (ChatGPT plan; the built-in image_gen tool needs no OPENAI_API_KEY) and
-ffmpeg/ffprobe for the crops and the 1344x768 frame size. Prompts and attached images go to OpenAI: only
-attach reference images the user may upload. Standard library only, Python 3.9+.
+--engines qwen keeps everything on this Mac (images that must not be uploaded). Codex needs the Codex CLI signed in
+(ChatGPT plan), Gemini the AntiGravity CLI signed in; neither needs an API key. Prompts and attached images go to
+OpenAI (codex) or Google (gemini): only attach reference images the user may upload. Needs ffmpeg/ffprobe for the
+crops and the 1344x768 frame size. Standard library only, Python 3.9+.
 """
 from __future__ import annotations
 
@@ -1870,6 +1872,42 @@ def task_text(name: str, prompt: str, shape: str) -> str:
             f"with one image_gen call, then copy the final PNG into the current working directory as {name}.png. "
             "Do not edit or create any other file.\n\n"
             f"{shape}\n\nPrompt:\n{prompt}\n\nFinally print the saved file path and the exact prompt you used.")
+
+
+ENGINES = ("codex", "gemini", "qwen")
+LABEL = {"codex": "Codex CLI image_gen", "gemini": "Gemini（AntiGravity CLI）"}
+
+
+def gemini_task(job: dict, shape: str) -> str:
+    """AntiGravity reads references as files in its working folder: ref1.png, ref2.png, ..."""
+    note = ""
+    if job["refs"]:
+        files = ", ".join(f"image{i} = ref{i}.png ({lab})" for i, lab in enumerate(job["ref_labels"], 1))
+        note = (f"The reference images are these files in the current working directory, in order: {files}. "
+                "In the prompt, <imageN> means that file. Keep each person's face, hairstyle, build and clothes exactly; "
+                "take only the room, light and props from the scene image, not its framing.\n\n")
+    prompt = job.get("qwen_prompt") or job["prompt"]
+    return ("Use your built-in image generation tool (Gemini image model), not a script or API call. Generate exactly "
+            "one image with one call, then save the final PNG in the current working directory as image.png. "
+            "Do not edit or create any other file.\n\n"
+            f"{shape}\n\n{note}Prompt:\n{prompt}\n\nFinally print the saved file path.")
+
+
+def run_gemini(job: dict, shape: str, work: Path, tag: str) -> Path | None:
+    agy = shutil.which("agy")
+    if not agy:
+        raise FileNotFoundError("agy")
+    gwork = work / f"gemini_{tag}"
+    shutil.rmtree(gwork, ignore_errors=True)   # our own scratch folder from an earlier try
+    gwork.mkdir(parents=True)
+    for i, r in enumerate(job["refs"], 1):
+        shutil.copyfile(r, gwork / f"ref{i}.png")
+    with open(work / f"{tag}_gemini.log", "w", encoding="utf-8") as fh:
+        subprocess.run([agy, "--sandbox", "--dangerously-skip-permissions", "--print-timeout", "600s",
+                        "-p", gemini_task(job, shape)], cwd=gwork, stdin=subprocess.DEVNULL, stdout=fh,
+                       stderr=subprocess.STDOUT, timeout=900)
+    out = gwork / "image.png"
+    return out if out.exists() and out.stat().st_size > 0 else None
 
 
 def run_codex(task: str, work: Path, refs: list[Path], effort: str, log: Path) -> None:
@@ -1969,18 +2007,20 @@ def plan(cfg: dict, out: Path, only: list[str] | None, stages: list[str]) -> lis
     if "frames" in stages:
         for s in shots:
             refs = [out / "chars" / f"{k}.png" for k in s.get("refs", [])]
-            names = [f"image{i}: character sheet of {chars[k].get('name', k)}" for i, k in enumerate(s.get("refs", []), 1)]
+            labels = [f"character sheet of {chars[k].get('name', k)}" for k in s.get("refs", [])]
+            names = [f"image{i}: {lab}" for i, lab in enumerate(labels, 1)]
             keep = " ".join(f"Keep exactly the same person as <image{i}>: same face, hairstyle and clothes ({chars[k]['look']})."
                             for i, k in enumerate(s.get("refs", []), 1))
             set_s = ""
             if s.get("scene"):
                 refs.append(out / "masters" / f"crop_{s['id']}.png")
+                labels.append("the scene")
                 names.append(f"image{len(refs)}: the scene")
                 set_s = " " + cfg["set_sentence"].format(n=len(refs)) if cfg.get("set_sentence") else ""
             qwen_prompt = keep + set_s + " New photo: " + cfg.get("cine", "") + s["frame"] + cfg.get("frame_suffix", FRAME_SUFFIX)
             prompt = (REF_MAP.format(names="; ".join(names)) + "\n\n" + qwen_prompt) if refs else qwen_prompt
             jobs.append({"stage": "frames", "name": s["id"], "dst": out / "first" / f"{s['id']}.png", "refs": refs,
-                         "prompt": prompt, "qwen_prompt": qwen_prompt, "scene": s.get("scene")})
+                         "prompt": prompt, "qwen_prompt": qwen_prompt, "ref_labels": labels, "scene": s.get("scene")})
     return jobs
 
 
@@ -2000,12 +2040,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--only", nargs="+", help="只做這幾鏡（連同它們用到的定妝照與母版）")
     ap.add_argument("--stages", nargs="+", choices=STAGES, default=list(STAGES))
     ap.add_argument("--effort", default="medium", help="Codex 的 reasoning effort")
-    ap.add_argument("--engine", choices=["codex", "qwen"], default="codex",
-                    help="codex（預設）；qwen＝這台 Apple Silicon Mac 用 media-asset-kit 的本機 Qwen")
-    ap.add_argument("--fallback", choices=["none", "qwen"], default="none",
-                    help="qwen＝Codex 沒畫出來的，在這台 Mac 用本機 Qwen 補")
+    ap.add_argument("--engines", default="codex,gemini,qwen",
+                    help="依序嘗試的引擎（逗號分隔）：codex、gemini、qwen（這台 Apple Silicon Mac 的本機 Qwen）")
+    ap.add_argument("--engine", choices=list(ENGINES), help="（舊參數）只用這一個引擎")
+    ap.add_argument("--fallback", choices=["none", "qwen"], default="none", help="（舊參數）再用本機 Qwen 補")
     ap.add_argument("--dry-run", action="store_true", help="只印出要做的圖與提示詞")
     a = ap.parse_args(argv)
+    chain = ([a.engine] + (["qwen"] if a.fallback == "qwen" and a.engine != "qwen" else [])) if a.engine else \
+        [e.strip() for e in a.engines.split(",") if e.strip()]
+    if not chain or any(e not in ENGINES for e in chain):
+        die(f"--engines 只能是 {', '.join(ENGINES)}（逗號分隔）")
     film = a.film.expanduser().resolve()
     cfg_path = film / "film.json"
     if not cfg_path.exists():
@@ -2022,13 +2066,11 @@ def main(argv: list[str] | None = None) -> int:
         for j in todo:
             refs = ", ".join(str(r.relative_to(film)) for r in j["refs"]) or "無"
             print(f"\n[{j['stage']}] {j['dst'].relative_to(film)}  參考圖：{refs}\n{j['prompt']}")
-        print(f"\n共 {len(todo)} 張要用 {'Codex' if a.engine == 'codex' else '本機 Qwen'} 生成（--dry-run，沒有送出）。")
+        print(f"\n共 {len(todo)} 張，依序用 {' → '.join(chain)} 生成（--dry-run，沒有送出）。")
         return 0
     if not todo:
         print("全部都已存在。")
         return 0
-    if a.engine == "codex" and not shutil.which("codex") and a.fallback != "qwen":
-        die("找不到 codex CLI；Apple Silicon Mac 可加 --fallback qwen 或 --engine qwen 用本機 Qwen，其他電腦走上游的 Qwen。")
     if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
         die("找不到 ffmpeg／ffprobe（LazyPack Item 34 會裝）。")
     work.mkdir(parents=True, exist_ok=True)
@@ -2037,7 +2079,6 @@ def main(argv: list[str] | None = None) -> int:
     made, missing = [], []
     for j in todo:
         rel = str(j["dst"].relative_to(film))
-        engine = a.engine
         if j["stage"] == "frames" and j.get("scene") and not j["refs"][-1].exists():
             master = out / "masters" / f"{j['scene'][0]}.png"
             if master.exists():
@@ -2050,40 +2091,45 @@ def main(argv: list[str] | None = None) -> int:
             continue
         tag = f"{j['stage']}_{j['name']}"
         raw = work / f"{tag}.png"
-        ok = False
+        ok, engine = False, None
         t0 = dt.datetime.now()
-        if engine == "codex":
-            print(f"codex   {rel} …", flush=True)
+        for engine in chain:
+            print(f"{engine:<7} {rel} …", flush=True)
+            got = None
+            if engine == "qwen":
+                ok = run_qwen(j, cfg, work)
+                if ok:
+                    break
+                continue
             for old in work.glob(f"{tag}.png"):
                 old.unlink()   # our own scratch output from an earlier failed try
             try:
-                run_codex(task_text(tag, j["prompt"], SHAPE[j["stage"]]), work, j["refs"], a.effort, work / f"{tag}.log")
+                if engine == "codex":
+                    run_codex(task_text(tag, j["prompt"], SHAPE[j["stage"]]), work, j["refs"], a.effort, work / f"{tag}.log")
+                    got = raw if raw.exists() else None
+                else:
+                    g = run_gemini(j, SHAPE[j["stage"]], work, tag)
+                    if g:
+                        shutil.move(str(g), raw)
+                        got = raw
             except subprocess.TimeoutExpired:
                 pass
-            except FileNotFoundError:
-                print("  找不到 codex CLI")
-            ok = raw.exists()
-            if ok:
+            except FileNotFoundError as e:
+                print(f"  找不到 {e} CLI")
+            if got:
                 j["dst"].parent.mkdir(parents=True, exist_ok=True)
-                if j["stage"] == "frames":
-                    ok = to_frame_size(raw, j["dst"])
-                else:
-                    shutil.copyfile(raw, j["dst"])
-            if not ok:
-                print(f"  Codex 沒有生出來（看 {(work / (tag + '.log')).relative_to(film)}）")
-                if a.fallback == "qwen":
-                    engine = "qwen"
-        if engine == "qwen" and not ok:
-            print(f"qwen    {rel} …", flush=True)
-            ok = run_qwen(j, cfg, work)
+                ok = to_frame_size(got, j["dst"]) if j["stage"] == "frames" else shutil.copyfile(got, j["dst"]) is not None
+            if ok:
+                break
+            log = work / (f"{tag}.log" if engine == "codex" else f"{tag}_gemini.log")
+            print(f"  {engine} 沒有生出來（看 {log.relative_to(film)}）")
         if not ok:
             print(f"missing {rel}")
             missing.append(rel)
             continue
         w, h = probe_size(j["dst"])
-        label = ("Codex CLI image_gen" if engine == "codex" else
-                 "Qwen-Image-Edit 2511（本機）" if j["stage"] == "frames" else "Qwen-Image 2.1（本機，不能商用）")
-        record["images"][rel] = {"engine": label, "raw": str(raw.relative_to(film)) if engine == "codex" else None,
+        label = LABEL.get(engine) or ("Qwen-Image-Edit 2511（本機）" if j["stage"] == "frames" else "Qwen-Image 2.1（本機，不能商用）")
+        record["images"][rel] = {"engine": label, "raw": str(raw.relative_to(film)) if engine != "qwen" else None,
                                  "refs": [str(r.relative_to(film)) for r in j["refs"]], "size": [w, h],
                                  "seconds": round((dt.datetime.now() - t0).total_seconds()),
                                  "made_at": dt.datetime.now().isoformat(timespec="seconds")}
