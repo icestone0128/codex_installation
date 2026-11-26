@@ -2,6 +2,34 @@
 
 多主題待辦、提案與長程序步驟的主版本。`HANDOFF.md` 的 Next action 只留一行指向這裡的對應段落；完成的項目直接刪除（git 保留歷史），不要打勾留著。
 
+## Mac 本機路線全面接進 skill（11-26）
+
+Arry 11-26 15:58 指示：把所有已驗證的 Mac mini（M5 Pro 64GB）本機路線接進 skill，再逐一把沒測過的項目做完（**VoxCPM2 不再本機安裝與使用**），全部完成後改寫 LazyPack、記錄踩坑，讓其他 Mac 從 repo 安裝後就能用。GPU 一次只跑一件；每次下載前仍報檔名、來源、大小。實測細節與草稿在 `100_Todo/drafts/mac-mini-local-models/`（`可行性報告.md`、`h3_mac_test.py`、`compare/`）。
+
+已完成並推送（11-26）：
+- YuE2 Mac 本機（`media-asset-kit` 0.13.0 `yue2`、`song --engine`）、動畫配樂 Music 3 優先（`code-animation-video` 0.4.9）：b8ebc57。
+- 短劇首幀 `codex_frames.py`：69ea6be；Qwen-Image 2.1（`qwenimage`／`media_kit.py image`）與 `image-generator` 的 `codex_image.py`：07db40d；生圖順序 Codex → Gemini（`agy -p`）→ 本機 Qwen：29b8bd4（`local-ai-short-film` 0.20.0）。
+
+A. 已驗證、接進 skill：
+1. 影片放大：`media-asset-kit` 0.15.0 `upscale` 元件與 `media_kit.py upscale --shot near|medium|wide|dance`（近中景 Apple 內建 4 倍再縮 1080p、全景舞蹈 FlashVSR+ turbo 2 倍；vpipe 從原始碼編 `vpipe-cli`）。程式、說明、短劇流程、tool-catalog 已改，實測通過（真人片段近景 6 秒、全景 36 秒、73 格、聲音保留）；**待：LazyPack 同步、鏡像、commit**。
+2. Breeze TTS 2（角色參考音設計，權重與產出不能商用）：模型已在 `media-asset-kit/breeze-tts2/model`，走 `mlx-audio` 共用 venv；要做成元件與指令，並寫進短劇 `voices` 的 Mac 做法。
+3. H3 本機路線（路線 B）＋DMAD：ComfyUI `f40a4fb`＋ComfyUI-GGUF（`loader.py` 本機 4 處修補）、unsloth GGUF（Ref2VA 剪枝 Q8_0＋Qwen3-VL Q4_K_M）、Comfy-Org VAE、DMAD LoRA（上游鎖定版本、用上游 `dmad_lora_convert.py` 轉檔）；執行器以 `h3_mac_test.py` 為底（預設 DMAD 4 步、`--full14`、寬高 32 的倍數、首幀＋參考圖＋參考聲音）。要做成可安裝元件（安裝、修補、下載、轉檔、試做）並寫進短劇流程的 Mac 路線。
+
+B. 沒測過、要逐一完成：
+4. H3 原尺寸 1344×768 一鏡要多久（4 步）。
+5. 上游要 14 步的四類鏡頭：骨架舞蹈、群舞、含淚細膩表情、Combat LoRA 拉滿（各比 4 步與 14 步）。
+6. 骨架控制舞蹈：ControlNet Fun Union 2.0（上游 `downloads`）＋白模（`make_whitemodel.py`）。
+7. 動作 LoRA：Combat_V2、GunFu、Motion_Repair、速度滑桿（上游 `setup/downloads_action_loras.json`）在 GGUF 模型上能不能用。
+8. 角色 LoRA 訓練（首幀的 LoRA 做法：`make_lora_dataset.py`＋訓練，上游用 AI Toolkit）在 Mac 上能不能做。
+9. 遠景小臉修補 `face_refine.py`（H3 低強度重畫臉；10-25 曾決定先不下載，這次 Arry 指示要做）。
+10. 換角色／換頭 `h3_edit.py`（Alissonerdx LoRA，約 390MB）。
+11. `vc_swap.py` 換字（第一次會自動下載 MMS_FA 與 `large-v3`；MMS_FA 是 CC-BY-NC，營利不能用）。
+
+C. 收尾：
+12. 改寫 LazyPack（其他 Mac 從 repo 安裝即可用：安裝順序、前置工具、下載量、macOS 26 與記憶體門檻）、把踩坑整理進各 skill 的 `references/` 與 ad_hoc note、commit／push、Obsidian 鏡像與駕駛艙；`HANDOFF.md` 其他過時的行（例如本機引擎開關、唱詞歌、短劇版本）在收工時一起更新。
+
+已知踩坑（收尾時寫進文件）：H3 寬高要 32 的倍數（768×432 會失敗）；H3 片段給 vpipe 要先轉標準 H.264（不然格數變兩倍）；vpipe 模型登記在執行資料夾的 `data.mdb`、`model-fetch` 要 `model_path`＋stdin 接 `/dev/null`；`agy -p` 無人值守要 `--sandbox --dangerously-skip-permissions`，且提示詞要緊接在 `-p` 後；mlx-Yue 權重資料夾只能有清單上的檔（用硬連結建 `converted/`）；本機 Qwen-Edit 在 Mac 首幀會有殘影、速度約 20–30 分鐘一張。
+
 ## 上游比對提案（10-31）
 
 上游 10-31 比對後留下的三項提案，都還沒動手。

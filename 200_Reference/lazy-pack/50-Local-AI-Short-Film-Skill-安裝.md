@@ -558,7 +558,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 | `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
 | `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
@@ -1392,6 +1392,19 @@ python3 "$F" <片資料夾> --engines qwen       # 全部本機 Qwen（參考圖
 - 定妝照只能一格、外觀寫到下半身、同一個角色定案後不再換（上游 `docs/07` 第 1 節，每個引擎都照這樣做）。首幀總覽照上方人工關卡 2 檢查；每張都要逐張看手、字與多出來的人。
 - 授權與標示：Codex 畫的圖照 OpenAI 的使用條款，Gemini 畫的圖照 Google 的條款（帶有 SynthID 浮水印），公開或營利前請使用者自己確認；本機 Qwen-Image 2.1 不能商用（見 [licenses-and-limits.md](licenses-and-limits.md)）。片尾的 AI 工具名單照 `codex_frames.json` 實際用到的寫。
 - 三 Agent：同一支腳本，Codex、Claude、AntiGravity 都用它（內部呼叫 `codex exec` 與 `agy -p`）；Codex adapter 在自己的 sandbox 裡呼叫時，要能寫片資料夾的 `out/` 並連到兩個 CLI 的服務。Fallback：兩個 CLI 都不能用時，Mac 走本機 Qwen，其他電腦走上游 Qwen。驗證：`RESULT missing=0`，或缺的已由上游補齊，並通過首幀總覽。
+
+## 放大（Apple Silicon Mac，2026-11-26 作者決定）
+
+上游用 NVIDIA 的 RTX VSR（近景、中景）與 FlashVSR（全景、舞蹈）把 768p 的 H3 放到 1080p；這台 Mac 改用 `media-asset-kit` 的 `upscale`：近景、中景 `--shot near`（Apple 內建放大，不改表演），全景、舞蹈 `--shot wide`（FlashVSR+ 2 倍，較銳利，逐鏡看有沒有多畫細節）。聲音原樣保留，輸出 1920×1080。
+
+```bash
+K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
+python3 "$K" upscale out/h3/S1/clip.mp4 --shot near --out post/vsr/S1.mp4
+python3 "$K" upscale out/h3/S6/clip.mp4 --shot wide --out post/vsr/S6.mp4
+```
+
+- 上游規則照樣適用：字幕不要先燒進低解析度的鏡頭再放大；遠景小臉放大救不回來；不用 SeedVR2 這類會改臉、改嘴型的放大。
+- 這台的 H3 片段 1344×768 一鏡 5 秒，Apple 放大約 30–40 秒；FlashVSR+ 2 倍沒量過原尺寸，672×384、3 秒的片段 36 秒。安裝與實測見 `media-asset-kit` 的 `references/components.md`〈影片放大〉。
 
 ## 這套流程的核心經驗（改寫自上游）
 

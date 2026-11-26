@@ -443,7 +443,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 | `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
 | `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
@@ -788,13 +788,13 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.14.0"
+  version: "0.15.0"
   last-updated: "2026-11-26"
 ---
 
 # 影音素材工具箱
 
-十二個做影片、做聲音、生圖改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
+十三個做影片、做聲音、生圖改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
 
 | 元件 | 做什麼 | 本機／雲端 |
 | :-- | :-- | :-- |
@@ -809,6 +809,7 @@ metadata:
 | ACE-Step 1.5 | 照歌詞唱出整首歌（XL turbo），MIT 可商用 | 本機，約 30–38GB，**只限 Apple Silicon Mac、統一記憶體 32GB 以上** |
 | 本機改圖 | 照中文指令修改一張圖（Qwen-Image-Edit-2511），圖不離開這台電腦；給 `image-generator` 用 | 本機，約 30GB，**只限 Apple Silicon Mac、統一記憶體 48GB 以上** |
 | 本機生圖 | 從文字畫新圖（Qwen-Image 2.1），提示詞不離開這台電腦；**不能商用**；給 `image-generator` 與短劇補圖用 | 本機，約 33GB，**只限 Apple Silicon Mac、統一記憶體 48GB 以上** |
+| 影片放大 | 放到 1080p：近景、中景用 Apple 內建放大（不改表演），全景、舞蹈用 FlashVSR+ 2 倍（較銳利） | 本機，約 13GB＋從原始碼編譯，**只限 Apple Silicon Mac、macOS 26 以上** |
 | Blender | 3D 預演、場景與 3D 素材 | 本機，約 1GB |
 
 另附 **AI 唱詞歌**的選路說明（有 Suno：Kie.ai API → 沒有 key 且是付費方案時 Agent 代操作 Suno 網頁；沒有 Suno 或只有免費方案：不營利用 YuE2、要營利用 ACE-Step 1.5 XL）。Kie.ai 用 `scripts/kie_suno.py`；有 NVIDIA 的電腦，開源模型跑在 `local-ai-short-film` 的上游副本裡；Apple Silicon Mac 的 YuE2 與 ACE-Step 是本工具箱的 `yue2`、`acestep` 元件（`media_kit.py song --engine yue2|acestep`）。MiniMax Music 3 照上游只做純器樂配樂（`media_kit.py score`），不用來唱詞歌。見 [references/song-vocals.md](references/song-vocals.md)。
@@ -826,6 +827,7 @@ metadata:
 - 要在 Apple Silicon Mac 用 MiniMax Music 3 做純器樂配樂：`code-animation-video` 沒有音訊時優先用它（2026-11-26 決定），其他場合是使用者從 `knowledge/music-generation-options.md` 的方案表選了它；都用本工具箱的 `score`。
 - 要在 Apple Silicon Mac 本機改一張圖（Agent 沒有內建改圖工具，或照片不能上傳）：由 `image-generator` 的本機改圖路線呼叫本工具箱的 `edit`。
 - 要在 Apple Silicon Mac 本機從文字畫新圖（內容不能上傳、Codex 與 Gemini 都畫不出來，或短劇補兩者沒畫出來的定妝照與場景母版；生圖順序是 Codex → Gemini → 本機 Qwen）：本工具箱的 `image`。
+- 要把 AI 短片（H3）的鏡頭放大到 1080p，這台是 Apple Silicon Mac：本工具箱的 `upscale`（NVIDIA 電腦照上游的 RTX VSR／FlashVSR）。
 - 難拍的鏡頭先用 Blender 排位置與運鏡。
 
 ## 什麼時候不要用
@@ -863,6 +865,7 @@ python3 "$K" install yue2                    # 只限 Apple Silicon Mac、32GB �
 python3 "$K" install acestep                 # 只限 Apple Silicon Mac；只列下載量（約 30–38GB），使用者同意後加 --yes，裝完試唱
 python3 "$K" install qwenedit                # 本機改圖，只限 Apple Silicon Mac；同樣先只列下載量（約 30GB），同意後加 --yes
 python3 "$K" install qwenimage               # 本機生圖（Qwen-Image 2.1，不能商用），只限 Apple Silicon Mac；先只列下載量（約 33GB），同意後加 --yes
+python3 "$K" install upscale                 # 影片放大，只限 Apple Silicon Mac、macOS 26 以上；先只列下載量（約 13GB），同意後加 --yes；要 Xcode 命令列工具與 brew 的 cmake、ffmpeg
 python3 "$K" status
 ```
 
@@ -881,6 +884,7 @@ python3 "$K" ming --text "今天的課程有3個重點。" --voice 灵楷 --out 
 python3 "$K" drama3 --text "[語氣溫柔] 各位同學早安。" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 給 voice-reply runner 與試聽用；點名 Drama 3 時走 voice-reply
 python3 "$K" edit --image in.png --prompt "把背景換成教室，人物不變" --out out.png   # 本機改圖；照 image-generator〈本機改圖〉用
 python3 "$K" image --prompt "Studio photo of ..., plain light grey background. No text." --width 1024 --height 1024 --out new.png   # 本機生圖（不能商用）；照 image-generator〈本機生圖〉用
+python3 "$K" upscale clip.mp4 --shot near --out clip_1080.mp4    # 近景、中景：Apple 內建放大；全景、舞蹈改 --shot wide（FlashVSR+ 2 倍）；聲音原樣保留
 python3 "$K" song --engine yue2 --lyrics 歌詞.txt --style 風格.txt --out song   # Mac 的 YuE2（不營利），照上游 14 版：melody 規劃、預設 12 版、最長 150 秒；先照 song-vocals.md 選路
 python3 "$K" song --engine acestep --lyrics 歌詞.txt --style 標籤.txt --secs 90 --bpm 100 --key "C Major" --out song   # Mac 的 ACE-Step（可營利），預設 4 版
 python3 "$K" score --style "light playful school underscore. Arrangement: pizzicato strings, marimba" --secs 60 --bpm 108 --key "F major" --out bed   # Music 3 純器樂配樂：照上游做 3 版，挑人聲殘留最低的
@@ -911,6 +915,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）；不營利但這台跑不了 YuE2（例如使用者不同意下載）而 ACE-Step 能跑時，改用 ACE-Step 並在回報寫明原因。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。Apple Silicon Mac 用 `media_kit.py song --engine` 指定模型，不指定就停：`yue2` 是社群 MLX 移植版 mlx-Yue（2026-11-26 接上，Mac 不再算跑不了 YuE2），參數照上游 14 版；`acestep` 的伺服器自己開、做完自己關，固定用本機已有的 LM，不會再偷偷下載模型。MiniMax Music 3 不用在唱詞歌（2026-11-26 決定照上游）。細節見 [references/song-vocals.md](references/song-vocals.md)。
 - MiniMax Music 3 只做純器樂配樂（照上游 `music_scenes.py`）：`media_kit.py score` 的歌詞欄放約 14 個 `[Instrumental]` 標籤、caption 寫明不要人聲，做 3 版後用人聲分離挑人聲殘留最低的那版（夾著像人聲的長音會蓋過台詞）；比需要的短時由後製循環接上。`code-animation-video` 沒有音訊時優先用它，不能用（不是 Apple Silicon Mac 又沒有上游 runtime、沒裝且使用者不同意下載、記憶體不夠）才用自己的 `synth_score.py`（2026-11-26 決定）；其他場合照 `knowledge/music-generation-options.md` 的方案表讓使用者選。授權：公開發布要清楚標示是 AI 生成，不論營利與否；營利作品另要在畫面或片尾標示「MiniMax-Music3」。
 - 本機生圖用 Qwen-Image 2.1（官方權重，載入時量化成 8-bit），預設 50 步照上游；只能非商業使用，營利用途不用，交付寫明。`image` 只畫新圖，要沿用某張圖裡的人或物改用 `edit`。ACE-Step 伺服器開著時會停下來。
+- 影片放大照上游的分法（2026-11-26 決定）：近景、中景 `--shot near`／`medium` 用 Apple 內建放大（上游用 RTX VSR，秒級、不改表演；這台只有 4 倍，放大後再縮到 1080p）；全景、舞蹈 `--shot wide`／`dance` 用 FlashVSR+ turbo 2 倍（上游用 FlashVSR v1.1；這台實測 FlashVSR+ 較快、較不改臉），一樣要逐鏡看有沒有多畫細節。字幕不要先燒進低解析度的鏡頭再放大（字會糊）；遠景小臉放大救不回來，要在拍攝階段處理。細節見 [references/components.md](references/components.md)〈影片放大〉。
 - 本機改圖只改現有的圖，不從文字生成新圖；什麼時候走這條、怎麼驗收照 `image-generator`〈本機改圖〉。`edit` 裝好後完全離線、不在 PNG 寫入提示詞；ACE-Step 伺服器開著時會停下來（記憶體不夠兩個一起跑）。細節見 [references/components.md](references/components.md)〈本機改圖〉。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
 
@@ -921,7 +926,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 與 Kie.ai 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
-- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`drama3`、`music3`、`yue2`、`acestep`、`qwenedit`、`qwenimage` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
+- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`drama3`、`music3`、`yue2`、`acestep`、`qwenedit`、`qwenimage`、`upscale` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
 
 ## 停止條件
 
@@ -934,10 +939,12 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 本機 Drama 3：`install drama3` 列出的下載量還沒給使用者確認、這台記憶體不到 48GB，或參考聲音沒有使用權。
 - 本機改圖：`install qwenedit` 列出的下載量還沒給使用者確認，或這台記憶體不到 48GB。
 - 本機生圖：`install qwenimage` 列出的下載量還沒給使用者確認、這台記憶體不到 48GB，或要用在營利作品。
+- 影片放大：`install upscale` 列出的下載量還沒給使用者確認，或這台 macOS 不到 26、記憶體不到 32GB、沒有 Xcode 命令列工具與 cmake。
 
 ## 驗收
 
-- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、Drama 3 的 `drama3/smoke/smoke.wav`、Music 3 的 `music3/smoke/smoke_s1.wav`、YuE2 的 `yue2/smoke/smoke_s42.flac`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音；本機改圖的 `mflux/smoke/smoke_edit.png` 畫面正中有紅色圓形；本機生圖的 `mflux/smoke/smoke_image.png` 是一顆紅蘋果。
+- 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、Drama 3 的 `drama3/smoke/smoke.wav`、Music 3 的 `music3/smoke/smoke_s1.wav`、YuE2 的 `yue2/smoke/smoke_s42.flac`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音；本機改圖的 `mflux/smoke/smoke_edit.png` 畫面正中有紅色圓形；本機生圖的 `mflux/smoke/smoke_image.png` 是一顆紅蘋果；影片放大的 `upscale/smoke/smoke_near.mp4`、`smoke_wide.mp4` 都是 960×544、24 格。
+- 放大：輸出的格數與原片相同、有原片的聲音（ffprobe 確認），全景鏡逐鏡看過臉與手沒有被改。
 - 音效：`sfx` 找得到檔案，路徑存在。
 - 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
 - 去人聲底軌：`vocal_bed.py` 報告的伴奏加人聲對原聲相關係數 ≥ 0.99、補回後說話時段比停頓的差距接近 0 dB、保留窗以外 VAD 偵測不到語音，並且有人試聽過。
@@ -980,6 +987,8 @@ media-asset-kit/
   yue2/code（.venv）, model, converted/（硬連結）, smoke/   YuE2 mlx-Yue（只限 Apple Silicon Mac、32GB 以上）
   ace-step/code（.venv、checkpoints/）, smoke/, server.log, server.pid   ACE-Step 1.5（只限 Apple Silicon Mac）
   mflux/venv, models/（q4 模型、lightning/、qwen-image-2.1/）, smoke/   本機改圖 Qwen-Image-Edit-2511 與本機生圖 Qwen-Image 2.1（只限 Apple Silicon Mac）
+  upscale/vt_upscale, smoke/          Apple 內建放大（從 scripts/vt_upscale.swift 編譯）
+  flashvsr/vpipe（含 build/）, models-root/, data.mdb   FlashVSR+（vpipe 與它的模型登記，只限 Apple Silicon Mac）
 ```
 
 版本策略：一律裝當下最新版，不鎖版本；`install-state.json` 記下實際裝到的版本與 commit。唯一指定的是 Python 3.12：BreezyVoice 的理由見下；人聲分離本身只要求 3.10 以上，但 uv 0.13 起遇到開放範圍又沒有合適直譯器時會下載預設的 3.15，torch／onnxruntime 不一定已有 3.15 版本，所以也固定用實測過的 3.12（2026-10-11）。
@@ -1092,6 +1101,14 @@ media-asset-kit/
 - 實測（2026-11-26，Mac mini M5 Pro 64GB）：1024×1024、40 步約 2 分鐘、峰值 MLX 記憶體 24GB；512×512、20 步 18 秒。
 - 用途：`image-generator` 的本機生圖路線，以及短劇 `codex_frames.py --engine qwen`／`--fallback qwen` 補畫定妝照與場景母版（首幀用本機改圖）。上游提醒：不要直接拿 Qwen-Image 2.1 附參考圖做首幀，人物會都變成正面置中；附參考圖的首幀用 Qwen-Image-Edit。
 - 授權：mflux MIT；Qwen-Image 2.1 是 Qwen RESEARCH LICENSE，只限研究與非商業使用。
+
+## 影片放大（Apple Silicon）
+
+- 近景、中景：Apple 的 `VTSuperResolutionScaler`（macOS 26 起的系統 API），`install upscale` 用 `xcrun swiftc` 把 `scripts/vt_upscale.swift` 編成 `upscale/vt_upscale`。用的是一般版不是低延遲版：一般版會參考前一格與自己前一格的輸出，畫面穩；這台（M5 Pro）只支援 4 倍。低延遲版有 1.5／2 倍，但輸入只到約 960×544，H3 的 1344×768 用不了。第一次執行系統會自己下載 Apple 的模型。
+- 全景、舞蹈：FlashVSR+ turbo（`ruchangyao/FlashVSR_plus`，Apache-2.0），由 vpipe（`tgo-app-dev/vpipe`，Apache-2.0）從原始碼編譯執行。pipeline 用 vpipe 附的 `flashvsr-plus-upscale-1920x1088.vpipeline`，把生成尺寸改成 2 倍並向上取到 128 的倍數，再壓回剛好 2 倍。
+- 踩坑：只編 `vpipe-cli` 這個目標（網頁介面的目標和新版 OpenSSL 編不過）；`model-fetch` 要給 `model_path` 與 `model_variant`（給 `model_key` 會卡在 CPU 100%），而且 stdin 要接 `/dev/null`（不然會等輸入）；vpipe 把模型登記存在執行時所在資料夾的 `data.mdb`，所以一律從 `flashvsr/` 執行。H3 輸出的 mp4 給 vpipe 時硬體解碼會失敗、軟體退回時每格吐兩次（73 格變 142 格），所以全景一律先轉成標準 H.264；Apple 放大直接讀 H3 的檔沒問題。
+- 實測（2026-11-26，Mac mini M5 Pro 64GB）：Apple 放大 1344×768、124 格 30 秒（含載入 40 秒）；H3 真人片段 672×384、73 格到 1080p，近景 6 秒、全景 36 秒。全景對照（同一片段）：上游的 FlashVSR v1.1 放 2 倍 85 秒、和原畫結構相似度 0.968，會把頭髮畫尖、眼睛加深、臉位置偏一點；FlashVSR+ 2 倍 39 秒、0.979；4 倍 197 秒、0.984。
+- 授權：vpipe 與 FlashVSR+ 權重 Apache-2.0；Apple 放大是系統內建。
 
 ## Blender
 
@@ -2193,8 +2210,10 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" <<'AGENT_LAZYP
 
 Subcommands:
   detect    OS, disk, tools, and which components are installed (writes nothing)
-  install   sfx | separator | blender | breezyvoice | ming | drama3 | music3 | yue2 | acestep | qwenedit | qwenimage | all
-            (--dry-run shows the plan; drama3, music3, yue2, acestep, qwenedit and qwenimage download about 10-38GB each,
+  install   sfx | separator | blender | breezyvoice | ming | drama3 | music3 | yue2 | acestep | qwenedit | qwenimage |
+            upscale | all
+            (--dry-run shows the plan; drama3, music3, yue2, acestep, qwenedit, qwenimage and upscale download about
+            10-38GB each,
             so they need --yes and are never in "all")
   status    installed versions, sizes and paths, from install-state.json and live checks
   sfx       search the CC0 sound-effect library by keyword / category / length
@@ -2209,6 +2228,8 @@ Subcommands:
   song-server  status | stop the local ACE-Step API server (127.0.0.1 only)
   edit      edit an image locally with Qwen-Image-Edit-2511 (Apple Silicon, offline once installed)
   image     draw a new image from text locally with Qwen-Image 2.1 (Apple Silicon; non-commercial licence)
+  upscale   upscale a video to 1080p (Apple Silicon): --shot near|medium -> Apple's built-in scaler,
+            --shot wide|dance -> FlashVSR+ 2x (vpipe)
 
 Standard library only, Python 3.9+, macOS / Linux / Windows. Runtimes live in
 MEDIA_KIT_HOME (default $AGENT_DATA_HOME/media-asset-kit), which is per-machine,
@@ -2311,6 +2332,20 @@ QWEN_IMAGE_MODEL = "Qwen/Qwen-Image-2.1"
 QWEN_IMAGE_BASE = "qwen-image-2.1"
 QWEN_IMAGE_STEPS = 50
 QWEN_IMAGE_LICENSE = "Qwen RESEARCH LICENSE：只限研究與非商業使用"
+# Video upscaling on Apple Silicon (decided 2026-11-26: upstream's split, with Mac tools). Near and medium shots go
+# through Apple's built-in VideoToolbox super-resolution (scripts/vt_upscale.swift, compiled at install, macOS 26+;
+# only 4x on an M5 Pro), the Mac stand-in for upstream's RTX VSR: quick, and it does not invent detail. Wide shots
+# and dance go through FlashVSR+ turbo at 2x in vpipe (tgo-app-dev/vpipe, Apache-2.0, built from source; weights
+# ruchangyao/FlashVSR_plus, Apache-2.0). In a 2026-11-26 test it was faster than upstream's FlashVSR v1.1 and kept
+# closer to the picture (v1.1 sharpened the hair and moved the face). vpipe keeps its model registry (LMDB
+# data.mdb) in the folder it runs from, so it always runs from flashvsr/. H3 clips are re-encoded to plain H.264
+# first: VideoToolbox could not decode them and vpipe's software fallback then emitted every frame twice.
+VPIPE_REPO = "https://github.com/tgo-app-dev/vpipe.git"
+FLASHVSR_MODEL = "ruchangyao/FlashVSR_plus"
+FLASHVSR_PIPELINE = "docs/pipelines/flashvsr-plus-upscale-1920x1088.vpipeline"
+UPSCALE_MIN_RAM_GB = 32
+UPSCALE_NEAR = ("near", "medium")
+UPSCALE_WIDE = ("wide", "dance")
 # Fish Audio Drama 3 on Apple Silicon: mlx-audio (fish_drama3 is built in from 0.6.8) runs the community 4-bit
 # MLX conversion (about 24GB). Fish Audio Community License: free under US$500k revenue a year, keep the notice
 # and the watermark, never imitate a real person without consent. SGLang-Omni's Apple Silicon page asks for
@@ -2344,10 +2379,10 @@ YUE2_TOKENS_PER_SEC = 25   # semantic tokens per second of audio (903 tokens mad
 YUE2_LICENSE = "CC BY-NC 4.0：不能商用；署名 YuE2（m-a-p/YuE2-3B），Mac 版經 mlx-Yue（vanch007/mlx-Yue2-3B）"
 # GB each component needs free before it starts (download + install + headroom)
 NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8, "ming": 3, "drama3": 28, "music3": 18,
-            "yue2": 14, "acestep": 45, "qwenedit": 35, "qwenimage": 38}
+            "yue2": 14, "acestep": 45, "qwenedit": 35, "qwenimage": 38, "upscale": 18}
 COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming", "drama3", "music3", "yue2", "acestep", "qwenedit",
-              "qwenimage"]
-BIG_COMPONENTS = {"drama3", "music3", "yue2", "acestep", "qwenedit", "qwenimage"}   # need --yes and are never part of "all"
+              "qwenimage", "upscale"]
+BIG_COMPONENTS = {"drama3", "music3", "yue2", "acestep", "qwenedit", "qwenimage", "upscale"}   # need --yes and are never part of "all"
 
 
 # ---------------------------------------------------------------- basics
@@ -2579,6 +2614,9 @@ def component_status(home: Path) -> dict:
                      and bool(state.get("qwenedit", {}).get("smoke")),
                      "path": str(home / "mflux"), "lightning": qwen_lightning(home).exists(),
                      "apple_silicon": apple_silicon()},
+        "upscale": {"installed": upscale_ready(home) and bool(state.get("upscale", {}).get("smoke")),
+                    "path": str(home / "flashvsr"), "apple_silicon": apple_silicon(),
+                    "commit": git_head(home / "flashvsr" / "vpipe") if (home / "flashvsr" / "vpipe").exists() else None},
         "qwenimage": {"installed": venv_bin(home / "mflux" / "venv", "mflux-generate-qwen-2.1").exists()
                       and (qwen_image_dir(home) / "transformer").exists()
                       and bool(state.get("qwenimage", {}).get("smoke")),
@@ -3032,6 +3070,86 @@ def install_qwenimage(home: Path, dry: bool) -> dict:
     return info
 
 
+def vt_bin(home: Path) -> Path:
+    return home / "upscale" / "vt_upscale"
+
+
+def vpipe_bin(home: Path) -> Path:
+    return home / "flashvsr" / "vpipe" / "build" / "apps" / "vpipe" / "vpipe"
+
+
+def flashvsr_dir(home: Path) -> Path:
+    return home / "flashvsr" / "models-root" / FLASHVSR_MODEL
+
+
+def upscale_ready(home: Path) -> bool:
+    return vt_bin(home).exists() and vpipe_bin(home).exists() and (flashvsr_dir(home) / "turbo").is_dir()
+
+
+def macos_major() -> int:
+    try:
+        return int(platform.mac_ver()[0].split(".")[0])
+    except Exception:
+        return 0
+
+
+def install_upscale(home: Path, dry: bool) -> dict:
+    root = home / "flashvsr"
+    vp, models = root / "vpipe", root / "models-root"
+    ram = unified_memory_gb()
+    gb = hf_repo_gb(FLASHVSR_MODEL)
+    here = (flashvsr_dir(home) / "turbo").is_dir()
+    print(f"影片放大：近景、中景用 Apple 內建放大（{HERE / 'vt_upscale.swift'} 編譯成 {vt_bin(home)}）；"
+          f"全景、舞蹈用 FlashVSR+ turbo 2 倍：{VPIPE_REPO}（預設分支）從原始碼編譯 → {vp}，權重 {FLASHVSR_MODEL}"
+          f"（整個 repo {'查不到大小' if gb is None else f'{gb}GB'}，只下載 turbo 版與共用 VAE"
+          f"{'，已在本機，只核對' if here else ''}）→ {models}；統一記憶體 {ram:.0f}GB，macOS {macos_major()}")
+    print(f"  這次要下載最多約 {0 if here or gb is None else gb:.1f}GB；授權：vpipe 與 FlashVSR+ 權重都是 Apache-2.0，"
+          "Apple 放大是系統內建。編譯要 Xcode 命令列工具、Homebrew 的 cmake 與 ffmpeg。")
+    if macos_major() < 26:
+        raise SystemExit("STOP：Apple 內建放大（VTSuperResolutionScaler）要 macOS 26 以上。")
+    if ram < UPSCALE_MIN_RAM_GB:
+        raise SystemExit(f"STOP：統一記憶體 {ram:.0f}GB，低於 {UPSCALE_MIN_RAM_GB}GB。")
+    missing = [t for t in ("git", "cmake", "ffmpeg", "ffprobe", "xcrun") if not shutil.which(t)]
+    if missing:
+        raise SystemExit(f"STOP：找不到 {'、'.join(missing)}；cmake 與 ffmpeg 用 `brew install cmake ffmpeg`，"
+                         "xcrun 是 Xcode 命令列工具（`xcode-select --install`）。")
+    if dry:
+        return {"planned_gb": 0 if here or gb is None else gb}
+    vt_bin(home).parent.mkdir(parents=True, exist_ok=True)
+    step(["xcrun", "swiftc", "-O", "-parse-as-library", HERE / "vt_upscale.swift", "-o", vt_bin(home)])
+    root.mkdir(parents=True, exist_ok=True)
+    if (vp / ".git").exists():
+        step(["git", "-C", vp, "pull", "--ff-only"])
+        step(["git", "-C", vp, "submodule", "update", "--init", "--recursive"])
+    else:
+        step(["git", "clone", "--recurse-submodules", VPIPE_REPO, vp])
+    step(["cmake", "-S", vp, "-B", vp / "build", "-DCMAKE_BUILD_TYPE=Release", "-DVPIPE_BUILD_PYTHON=OFF"])
+    # only the command-line target: the web-ui target does not compile against current OpenSSL (2026-11-26)
+    step(["cmake", "--build", vp / "build", "--target", "vpipe-cli", "-j", str(os.cpu_count() or 8)])
+    # model-fetch must be given model_path (model_key spun at 100% CPU) and a closed stdin (it waited for input)
+    done = subprocess.run([str(c) for c in [vpipe_bin(home), "--launch-stage", "model-fetch", "--stage-cfg",
+                           f"base_path={models}", "--stage-cfg", f"model_path={FLASHVSR_MODEL}", "--stage-cfg",
+                           "model_variant=turbo", "--stage-cfg", "skip_existing_files=true"]],
+                          cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=7200)
+    if done.returncode != 0 or not (flashvsr_dir(home) / "turbo").is_dir():
+        print((done.stdout + done.stderr)[-1500:])
+        raise SystemExit("STOP：FlashVSR+ 權重下載或登記失敗；看上面的訊息。")
+    info = {"vpipe_commit": git_head(vp), "model": FLASHVSR_MODEL, "variant": "turbo", "macos": macos_major(),
+            "memory_gb": round(ram)}
+    print("放大試做：480×272、1 秒的測試片，近景與全景各一次（全景第一次要編譯 Metal，約 1–2 分鐘）…", flush=True)
+    smoke = home / "upscale" / "smoke"
+    smoke.mkdir(parents=True, exist_ok=True)
+    src = smoke / "smoke_src.mp4"
+    step(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=480x272:rate=24:duration=1", "-f", "lavfi",
+          "-i", "sine=frequency=440:duration=1", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", src])
+    for shot in ("near", "wide"):
+        dst = smoke / f"smoke_{shot}.mp4"
+        if upscale(home, src=str(src), out=str(dst), shot=shot, width=960, height=544) != 0 or not dst.exists():
+            raise SystemExit(f"STOP：{shot} 放大試做失敗；看上面的訊息。")
+    info["smoke"] = str(smoke)
+    return info
+
+
 def write_test_png(path: Path, w: int, h: int) -> None:
     """A light grey-blue gradient PNG, written with the standard library only."""
     import struct
@@ -3046,25 +3164,26 @@ def write_test_png(path: Path, w: int, h: int) -> None:
 INSTALLERS = {"sfx": install_sfx, "separator": install_separator, "blender": install_blender,
               "breezyvoice": install_breezyvoice, "ming": install_ming, "drama3": install_drama3,
               "music3": install_music3, "yue2": install_yue2, "acestep": install_acestep, "qwenedit": install_qwenedit,
-              "qwenimage": install_qwenimage}
+              "qwenimage": install_qwenimage, "upscale": install_upscale}
 
 
 def cmd_install(args: argparse.Namespace) -> int:
     home = args.home
     names = [c for c in COMPONENTS if c not in BIG_COMPONENTS] if "all" in args.components else args.components
     if "all" in args.components:
-        print("（drama3、music3、yue2、acestep、qwenedit、qwenimage 各要下載約 10–38GB，不含在 all 裡；要裝就另外指名。）")
+        print("（drama3、music3、yue2、acestep、qwenedit、qwenimage、upscale 各要下載約 10–38GB，不含在 all 裡；要裝就另外指名。）")
     folders = {"drama3": home / "drama3", "music3": home / "music3", "yue2": home / "yue2", "acestep": home / "ace-step",
-               "qwenedit": qwen_model_dir(home), "qwenimage": qwen_image_dir(home)}
+               "qwenedit": qwen_model_dir(home), "qwenimage": qwen_image_dir(home), "upscale": home / "flashvsr"}
     for name in names:
-        if name in ("ming", "drama3", "music3", "yue2", "acestep", "qwenedit", "qwenimage") and not apple_silicon():
+        if name in ("ming", "drama3", "music3", "yue2", "acestep", "qwenedit", "qwenimage", "upscale") and not apple_silicon():
             where = {"ming": "NVIDIA 電腦照 local-ai-short-film 上游的 make_ming.py。",
                      "music3": "NVIDIA 電腦照 local-ai-short-film 上游的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。",
                      "yue2": "NVIDIA 電腦照 local-ai-short-film 上游的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。",
                      "drama3": "NVIDIA 電腦用 voice-reply 的 drama3-local check／plan 架 fish-speech 或 SGLang-Omni 伺服器。",
                      "acestep": "NVIDIA 電腦照 local-ai-short-film 上游的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。",
                      "qwenedit": "其他電腦用 Agent 內建的生圖／改圖工具（image-generator）。",
-                     "qwenimage": "其他電腦用 Agent 內建的生圖或 Codex CLI 生圖（image-generator）。"}[name]
+                     "qwenimage": "其他電腦用 Agent 內建的生圖或 Codex CLI 生圖（image-generator）。",
+                     "upscale": "NVIDIA 電腦照 local-ai-short-film 上游的 RTX VSR／FlashVSR（assemble.py --vsr）。"}[name]
             print(f"\n=== {name} ===\n{name} 只給 Apple Silicon Mac 用；{where}")
             if "all" in args.components:
                 continue
@@ -3746,6 +3865,83 @@ def image(home: Path, *, prompt: str, out: str, width: int = 1024, height: int =
     return 0
 
 
+def upscale(home: Path, *, src: str, out: str, shot: str, width: int = 1920, height: int = 1080) -> int:
+    """Near/medium: Apple's built-in scaler at 4x, then scaled to width x height. Wide/dance: FlashVSR+ turbo at 2x,
+    then scaled. The source's audio is copied over unchanged."""
+    if not apple_silicon():
+        print("upscale 只給 Apple Silicon Mac 用；NVIDIA 電腦照 local-ai-short-film 上游的 RTX VSR／FlashVSR。")
+        return 1
+    if not upscale_ready(home):
+        print("放大還沒裝好：media_kit.py install upscale 先列下載量，使用者同意後加 --yes。")
+        return 1
+    if ace_health():
+        print("STOP：ACE-Step 伺服器還開著，兩個大模型一起跑記憶體不夠；先 media_kit.py song-server stop。")
+        return 1
+    srcp, dst = Path(src).expanduser().resolve(), Path(out).expanduser().resolve()
+    if not srcp.is_file():
+        print(f"找不到輸入影片：{srcp}")
+        return 2
+    probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                            "-of", "csv=p=0", str(srcp)], capture_output=True, text=True).stdout.strip()
+    try:
+        w, h = (int(x) for x in probe.split(",")[:2])
+    except ValueError:
+        print(f"讀不到影片尺寸：{srcp}")
+        return 2
+    has_audio = bool(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+                                     "-of", "csv=p=0", str(srcp)], capture_output=True, text=True).stdout.strip())
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="upscale_", dir=str(dst.parent)))
+    t0 = time.time()
+    try:
+        if shot in UPSCALE_NEAR:
+            big = work / "vt.mov"
+            done = subprocess.run([str(vt_bin(home)), str(srcp), str(big), "4"], capture_output=True, text=True)
+            if done.returncode != 0 or not big.exists():
+                print((done.stdout + done.stderr)[-1200:])
+                print("STOP：Apple 內建放大失敗（這台的 macOS 或尺寸不支援時會這樣）。")
+                return 1
+            engine = f"Apple VTSuperResolutionScaler 4x（{w}x{h}→{w * 4}x{h * 4}）"
+        else:
+            plain = work / "src_x264.mp4"   # VideoToolbox could not decode H3 clips; vpipe then doubled the frames
+            audio_in = ["-i", str(srcp)] if has_audio else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
+            step(["ffmpeg", "-v", "error", "-y", "-i", srcp, *audio_in, "-map", "0:v:0", "-map", "1:a:0", "-shortest",
+                  "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "10", "-c:a", "aac", plain])
+            tw, th = 2 * w, 2 * h
+            gw, gh = -(-tw // 128) * 128, -(-th // 128) * 128   # the generator works on multiples of 128
+            big = work / "flashvsr.mp4"
+            root = home / "flashvsr"
+            cfg = [f"load-video::input_url={plain}", f"load-audio::input_url={plain}",
+                   f"upscale-in::width={gw}", f"upscale-in::height={gh}", f"generate-video::width={gw}",
+                   f"generate-video::height={gh}", f"squeeze-out::width={tw}", f"squeeze-out::height={th}",
+                   f"save-video::output_url={big}"]
+            cmd = [str(vpipe_bin(home)), "--launch", str(root / "vpipe" / FLASHVSR_PIPELINE)]
+            for c in cfg:
+                cmd += ["--stage-cfg", c]
+            done = subprocess.run(cmd, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            if done.returncode != 0 or not big.exists():
+                print((done.stdout + done.stderr)[-1500:])
+                print("STOP：FlashVSR+ 放大失敗。")
+                return 1
+            engine = f"FlashVSR+ turbo 2x（vpipe，{w}x{h}→{tw}x{th}）"
+        maps = ["-map", "0:v:0"] + (["-map", "1:a:0", "-c:a", "copy"] if has_audio else [])
+        step(["ffmpeg", "-v", "error", "-y", "-i", big, "-i", srcp, *maps, "-vf", f"scale={width}:{height}:flags=lanczos",
+              "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-movflags", "+faststart", dst])
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    print(f"[ok] {dst}  {engine} → {width}x{height}  {time.time() - t0:.0f}s")
+    return 0
+
+
+def cmd_upscale(args: argparse.Namespace) -> int:
+    try:
+        w, h = (int(x) for x in args.size.lower().split("x"))
+    except ValueError:
+        print("--size 要寫成 寬x高，例如 1920x1080。")
+        return 2
+    return upscale(args.home, src=args.input, out=args.out, shot=args.shot, width=w, height=h)
+
+
 def cmd_image(args: argparse.Namespace) -> int:
     return image(args.home, prompt=read_text_arg(args.prompt), out=args.out, width=args.width, height=args.height,
                  steps=args.steps, seed=args.seed)
@@ -3774,7 +3970,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("install")
     p.add_argument("components", nargs="+", choices=COMPONENTS + ["all"])
     p.add_argument("--dry-run", action="store_true")
-    p.add_argument("--yes", action="store_true", help="drama3、music3、yue2、acestep、qwenedit、qwenimage 下載量大，使用者同意後才加")
+    p.add_argument("--yes", action="store_true", help="drama3、music3、yue2、acestep、qwenedit、qwenimage、upscale 下載量大，使用者同意後才加")
     p.set_defaults(func=cmd_install)
     sub.add_parser("status").set_defaults(func=cmd_status)
     p = sub.add_parser("sfx", help="找音效")
@@ -3863,6 +4059,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--steps", type=int, help=f"預設 {QWEN_IMAGE_STEPS}（上游做法）")
     p.add_argument("--seed", type=int)
     p.set_defaults(func=cmd_image)
+    p = sub.add_parser("upscale", help="影片放大到 1080p（Apple Silicon）：近景、中景 Apple 內建，全景、舞蹈 FlashVSR+ 2 倍")
+    p.add_argument("input")
+    p.add_argument("--out", required=True)
+    p.add_argument("--shot", required=True, choices=list(UPSCALE_NEAR + UPSCALE_WIDE),
+                   help="near／medium：Apple 內建（不改表演）；wide／dance：FlashVSR+ 2 倍（較銳利，要逐鏡看）")
+    p.add_argument("--size", default="1920x1080", help="輸出尺寸，預設 1920x1080（上游成片尺寸）")
+    p.set_defaults(func=cmd_upscale)
     args = parser.parse_args(argv)
     args.home = args.home.expanduser()
     return args.func(args)
@@ -5080,6 +5283,117 @@ def main():
 if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_VOCAL_BED_PY_4B1369193D
+
+# media-asset-kit/scripts/vt_upscale.swift
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vt_upscale.swift")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vt_upscale.swift" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_VT_UPSCALE_SWIFT_6FDD48F1C9'
+// vt_upscale: upscale a video with Apple's built-in VideoToolbox super-resolution scaler
+// (VTSuperResolutionScalerConfiguration, macOS 26+), part of the media-asset-kit skill (`media_kit.py upscale
+// --shot near`). It is the standard scaler, not the low-latency one: it looks at the previous frame and its own
+// previous output, so the picture stays steady; on an M5 Pro it offers only 4x (the low-latency scaler offers
+// 1.5x/2x but only for inputs up to about 960x544, too small for H3's 1344x768).
+//
+//   xcrun swiftc -O -parse-as-library vt_upscale.swift -o vt_upscale     (media_kit.py install upscale does this)
+//   ./vt_upscale in.mp4 out.mov [scale]      # video track only, HEVC; media_kit.py scales it and adds the audio
+//
+// The first run may ask the system to download Apple's scaler model; progress is printed.
+import AVFoundation
+import CoreMedia
+import CoreVideo
+import Foundation
+import VideoToolbox
+
+func fail(_ message: String) -> Never {
+    FileHandle.standardError.write(Data("STOP: \(message)\n".utf8))
+    exit(1)
+}
+
+@main
+struct VTUpscale {
+    static func main() async {
+        let args = CommandLine.arguments
+        guard args.count >= 3 else { fail("usage: vt_upscale in.mp4 out.mov [scale]") }
+        let input = URL(fileURLWithPath: args[1]), output = URL(fileURLWithPath: args[2])
+        let scale = args.count > 3 ? Int(args[3]) ?? 4 : 4
+
+        guard VTSuperResolutionScalerConfiguration.isSupported else { fail("super resolution is not supported on this Mac") }
+        let asset = AVURLAsset(url: input)
+        guard let track = try? await asset.loadTracks(withMediaType: .video).first else { fail("no video track") }
+        let size = (try? await track.load(.naturalSize)) ?? .zero
+        let fps = (try? await track.load(.nominalFrameRate)) ?? 30
+        let width = Int(size.width), height = Int(size.height)
+        print("input \(width)x\(height) @ \(fps) fps; supported scale factors: \(VTSuperResolutionScalerConfiguration.supportedScaleFactors)")
+
+        guard let config = VTSuperResolutionScalerConfiguration(
+            frameWidth: width, frameHeight: height, scaleFactor: scale, inputType: .video,
+            usePrecomputedFlow: false, qualityPrioritization: .normal,
+            revision: VTSuperResolutionScalerConfiguration.defaultRevision)
+        else { fail("this size or scale factor is not supported") }
+
+        if config.configurationModelStatus != .ready {
+            print("downloading Apple's scaler model…")
+            let done: Error? = await withCheckedContinuation { cont in
+                config.downloadConfigurationModel { error in cont.resume(returning: error) }
+            }
+            if let done { fail("model download failed: \(done)") }
+        }
+        print("model ready (\(config.configurationModelPercentageAvailable)%)")
+
+        let processor = VTFrameProcessor()
+        do { try processor.startSession(configuration: config) } catch { fail("start session: \(error)") }
+        defer { processor.endSession() }
+
+        // Reader: decode into the pixel format the scaler asks for.
+        guard let reader = try? AVAssetReader(asset: asset) else { fail("cannot read input") }
+        let readerOut = AVAssetReaderTrackOutput(track: track, outputSettings: config.sourcePixelBufferAttributes)
+        readerOut.alwaysCopiesSampleData = false
+        reader.add(readerOut)
+
+        // Writer: HEVC at the upscaled size.
+        let outW = width * scale, outH = height * scale
+        try? FileManager.default.removeItem(at: output)
+        guard let writer = try? AVAssetWriter(outputURL: output, fileType: .mov) else { fail("cannot write output") }
+        let writerIn = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: outW, AVVideoHeightKey: outH,
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: outW * outH * 8]])
+        writerIn.expectsMediaDataInRealTime = false
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: writerIn,
+                                                           sourcePixelBufferAttributes: config.destinationPixelBufferAttributes)
+        writer.add(writerIn)
+        guard reader.startReading(), writer.startWriting() else { fail("start: \(String(describing: reader.error ?? writer.error))") }
+        writer.startSession(atSourceTime: .zero)
+
+        var previousSource: VTFrameProcessorFrame? = nil
+        var previousOutput: VTFrameProcessorFrame? = nil
+        var count = 0
+        let started = Date()
+        while let sample = readerOut.copyNextSampleBuffer() {
+            guard let srcBuf = CMSampleBufferGetImageBuffer(sample) else { continue }
+            let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+            guard let pool = adaptor.pixelBufferPool else { fail("no output buffer pool") }
+            var dstBuf: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &dstBuf)
+            guard let dstBuf,
+                  let src = VTFrameProcessorFrame(buffer: srcBuf, presentationTimeStamp: pts),
+                  let dst = VTFrameProcessorFrame(buffer: dstBuf, presentationTimeStamp: pts),
+                  let params = VTSuperResolutionScalerParameters(
+                      sourceFrame: src, previousFrame: previousSource, previousOutputFrame: previousOutput,
+                      opticalFlow: nil, submissionMode: .sequential, destinationFrame: dst)
+            else { fail("cannot build frame \(count)") }
+            do { _ = try await processor.process(parameters: params) } catch { fail("frame \(count): \(error)") }
+            while !writerIn.isReadyForMoreMediaData { try? await Task.sleep(nanoseconds: 2_000_000) }
+            adaptor.append(dstBuf, withPresentationTime: pts)
+            previousSource = src
+            previousOutput = dst
+            count += 1
+        }
+        writerIn.markAsFinished()
+        await writer.finishWriting()
+        let took = Date().timeIntervalSince(started)
+        print("[ok] \(count) frames -> \(outW)x\(outH) \(output.path) in \(String(format: "%.1f", took))s")
+    }
+}
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_VT_UPSCALE_SWIFT_6FDD48F1C9
 
 test -f "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" && echo "media-asset-kit installed for Codex, Claude, and AntiGravity"
 ````

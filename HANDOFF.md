@@ -22,10 +22,12 @@
 - Firestore：`codex-4e80b` deny-all；本 repo `firebase use codex-4e80b`。`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
 - 排程：上游追蹤週一／三／五 06:00、每週日工具更新（11-08 跑完 0 失敗）。chezmoi 與 Python bridge 正常；MCP 設定 12 個（含需要登入、沒在用的 claude.ai Microsoft 365；門檻 12 個以內）。
 
+- Mac mini 本機模型（11-25～26）：Ming、ACE-Step、Qwen-Image-Edit／2.1、Drama 3、Music 3（只做配樂）、YuE2、短劇首幀 Codex → Gemini → Qwen 已接進 skill 並推送（最後 29b8bd4）；Breeze TTS 2、H3 路線 B＋DMAD、影片放大已實測、接 skill 中。實測紀錄 `100_Todo/drafts/mac-mini-local-models/可行性報告.md`（不進 Git）。
 - 本機整合：Excalidraw 官方遠端 MCP 已接三 Agent；Heptabase Explainer Studio CLI 已安裝，LazyPack Item 02 含兩者安裝步驟與安裝器。使用限制、實測與跨機待驗事項見專案駕駛艙。
 
 ## Next action
 
+- **Mac 本機路線全面接進 skill（11-26 Arry 指示，進行中）**：已驗證的接進 skill → 逐一測沒測過的（VoxCPM2 除外）→ 改寫 LazyPack 與踩坑紀錄；12 項逐項清單、進度與已知踩坑：`100_Todo/backlog.md`〈Mac 本機路線全面接進 skill（11-26）〉。目前在第 1 項（影片放大）收尾。
 - 其他 Mac 開工時（11-24 Drive 重建資料庫的後續）：hook 由 startup-sync 第 8 步自動抓；skill 腳本的執行權限要先跑 `sync-lazypack-embeds.py --dry-run`，若出現只差 `chmod +x` 的 Item，照 `codex_symlink/memories/archive/2026-11-24-skills執行權限恢復清單.tsv` 第一欄逐檔 `chmod u+x`，不要直接同步（會把 LazyPack 的 `chmod` 行刪掉）。
 - 11-23 mathruffian 上游：Arry 決定在 AGENTS.md 加第五類版本例外（舊載入格式的相容上限），3D 格（three.js）同日修好驗收問題後整合進 `code-animation-video` 0.4.7；版本檢查腳本日後可補 `npm pack` 規則與「相容上限」允許寫法（選做）；舊草稿 `100_Todo/drafts/threejs-frames/` 已不需要，等 Arry 同意再移到垃圾桶。
 - 聲音路由後續：ElevenLabs `api-default` 要不要拿掉（Default 聲音 12-31 停用，Agent 建議拿掉，等 Arry 決定）、Kie key 實測、GPU runner 實測（含繁轉簡確認）：`100_Todo/backlog.md`〈聲音路由後續〉。
@@ -36,7 +38,6 @@
 - 11-12 清理保留的三類中繼資料，11-22 已逐項查過：Readmoo `runs` 與工作筆記 runtime 仍在使用，留著；Readmoo `archive_validation`（約 627 MB，4 本書 11-02～03 的舊驗證輸出）程式沒用到，11-22 Arry 同意後已移到垃圾桶。細節：`100_Todo/archive/cleanup/20261112-全專案清理/清理清單.md`〈暫時保留〉。
 - 外部教材整合後續（選做）：其他長流程 skill 的第 0 步、沒實測的項目：`100_Todo/backlog.md`〈外部教材整合後續（11-17）〉。
 - 每週復盤（vault 重整 → 協作週報）11-01、11-08、11-15 都還沒跑；11-15 開工時已提醒，Arry 還沒回覆，建議下次一次跑完、涵蓋 11-01 起。
-- 另有既存 skill 內嵌差異：Item 22 與 53 對應本機改圖工作；確認該工作完成後由其負責對話同步並驗證。
 
 ## Blockers
 
@@ -44,4 +45,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-26 00:20，Codex（GPT-6），device=Mac-mini；Excalidraw 三 Agent 註冊與遠端測試通過；Explainer Studio doctor ready、中文公式測試渲染成功；LazyPack 0 version pin，Item 22／53 尚有既存差異。
+- 2026-11-26 16:05，Claude（Opus 5.5），device=Mac-mini；29b8bd4 已推送；LazyPack sync 0 to change、0 version pin、知識內嵌 12 identical（影片放大的 skill 改動尚未同步 LazyPack）。
