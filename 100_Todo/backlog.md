@@ -28,6 +28,17 @@ C. 收尾：
 
 已知踩坑（收尾時寫進文件）：H3 寬高要 32 的倍數（768×432 會失敗）；H3 片段給 vpipe 要先轉標準 H.264（不然格數變兩倍）；vpipe 模型登記在執行資料夾的 `data.mdb`、`model-fetch` 要 `model_path`＋stdin 接 `/dev/null`；`agy -p` 無人值守要 `--sandbox --dangerously-skip-permissions`，且提示詞要緊接在 `-p` 後；mlx-Yue 權重資料夾只能有清單上的檔（用硬連結建 `converted/`）；本機 Qwen-Edit 在 Mac 首幀會有殘影、速度約 20–30 分鐘一張。
 
+## Mac 一個指令做片、饒舌對決、多人白模（11-26 晚）
+
+Arry 11-26 19:41 指示：把還沒在 Mac 本機實測的上游剪接到自審、饒舌對決整場、兩人以上白模做完；19:42 問能不能讓這台一個指令跑完 `make_film.py`，決定不改上游程式、另寫 `media-asset-kit/scripts/film_mac.py`。whisper：21:11「跟上游一致」→ vcswap 環境照上游裝 stable-ts＋openai-whisper；21:14 要先比較 → 實測兩者結果一樣、faster-whisper 照上游當引擎；21:28「whisper 不改用」。
+
+- [x] `film_mac.py`（new／run／check）＋`film_mac_tools/`（七支 Mac 版工具）＋`film_mac_site/sitecustomize.py`；`ming_tts.py`／`media_kit.py ming` 加 `--seed`；`install h3local` 的 sparse clone 加 `pipeline configs templates sfx`；`media_kit.py` YuE2 啟動前拿掉 MPS fallback、超長提示詞不當檔名（`codex_image.py` 同修）。
+- [x] 片：上游範本前三鏡、`--h3-size 672x384`，一個指令 39 分鐘跑完 11 個階段，台詞聽寫 1.00、自審五遍過、片尾名單照實寫 Mac 用的工具。
+- [x] 兩人白模：SAM 3.1（1.75GB，SHA 相符）＋上游 `whitemodel_color` 節點，對打片 310 秒追對兩人；套到新角色 DMAD 386 秒，兩人各照紅藍人偶打。`install h3motion` 已加 SAM 3.1 與節點。
+- [x] 饒舌對決迷你場（兩人各 4 句、21 鏡）：13 個階段都在這台跑完。yue 344 秒（A 的 4 首都不在 144 BPM，照上游填 `yue_bpm: 89.1`）、songs、dj（mlx Ming）、audio、chars、scenes、frames（26 張全 Codex，1811 秒）、specs；第二段 `ONLY="N01 L01 K04"` h3 三鏡 737 秒（每鏡約 4 分鐘，672×384）、cut 107 秒、review 16 秒、srt。成片 61.8 秒。自審報 DJ 句尾在 7.25 秒被砍，切出來聽寫兩句完整，等 Arry 聽；片頭標題太長會被切。
+- [x] 收尾：`rap-battle` 0.3.0〈跑在哪裡〉加 Mac 本機；`film-mac.md` 補對決實測與縮短鏡表的坑；`production-flow.md` 第 8 步改成已實測；能幹清單、上游來源、踩坑筆記第 6 點；LazyPack 22／50／53／60 與 README；HANDOFF、commit／push、鏡像與駕駛艙。
+- [ ] 選做：faster-whisper 的 CTranslate2 執行時提示有實驗性 MPS 後端，可能比 CPU 快 2 倍以上；沒測，要用前先比對聽寫結果與時間。
+
 ## 上游比對提案（10-31）
 
 上游 10-31 比對後留下的三項提案，都還沒動手。

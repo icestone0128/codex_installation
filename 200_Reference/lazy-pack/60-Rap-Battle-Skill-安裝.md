@@ -3,6 +3,8 @@
 > 2026-11-10 建立。把一套公開的饒舌對決影片流程接進 Codex、Claude、AntiGravity：兩位人物各唱一首互嗆，DJ 主持，做成 3–4 分鐘的橫式影片。
 >
 > 2026-11-13：加入 `scripts/dj_redo.py`（只用標準函式庫，要在有本機 runtime 的電腦上跑）。重念 DJ 口白時，它照順序把舊檔移到旁邊、重念並檢查聽寫、重新對齊、更新 `dj_align_orig.json`、照記下的設定重插停頓（口白換過時會列出記下的設定、要你重新給），中途停下時再跑同一個指令會接著做（已經過聽寫的句子留著，只重念沒過的；`--allow-review` 只用在人聽過沒過的那一版之後；`--abandon` 把沒做完的一輪改過的檔放回開始前的樣子，換過 DJ 聲音之後才放棄時只移開靠指紋認得出來的舊聲音檔，認不出來的列出來讓你決定）；`--rebuild` 修照舊版說明清掉過 `dj_align_orig.json` 的片，也用在換 DJ 聲音之後。
+>
+> 2026-11-26：統一記憶體 64GB 的 Apple Silicon Mac 可以不開 Colab，用 Item 53 的 `film_mac.py` 在本機原封不動跑上游 `make_battle.py` 的全部階段（`rap-battle` 0.3.0〈跑在哪裡〉）；迷你場（兩人各 4 句、21 鏡）實測 13 個階段都跑完。
 
 ## 這個 Item 解決什麼
 
@@ -11,7 +13,7 @@
 ## 必要相依
 
 - [[50-Local-AI-Short-Film-Skill-安裝]]：上游副本、`local_film_setup.py` 與 Colab 關卡。
-- [[53-Media-Asset-Kit-Skill-安裝]]：唱詞歌選路與 Suno／Kie.ai。
+- [[53-Media-Asset-Kit-Skill-安裝]]：唱詞歌選路與 Suno／Kie.ai；Mac 本機做對決的 `film_mac.py` 與 Mac 本機元件。
 - [[09-個人助手設定]]：`knowledge/聲音生成路由.md`（DJ 口白的路由例外）。
 - `video-tool-evaluation`：規劃前的工具評估（隨 Item 50 安裝）。
 
@@ -19,7 +21,7 @@
 
 | 項目 | 說明 |
 | :-- | :-- |
-| 顯卡或 Colab 運算單元 | 要 Windows＋NVIDIA 本機 runtime，或使用者自己的 Colab 單元 |
+| 顯卡或 Colab 運算單元 | 要 Windows＋NVIDIA 本機 runtime、使用者自己的 Colab 單元，或統一記憶體 64GB 的 Apple Silicon Mac 裝好 Item 53 的 Mac 本機元件 |
 | Suno 帳號與點數 | 使用者自己準備；沒有時依營利與否選路 |
 | 商業使用 | 預設元件含非商用授權，營利前要先替換 |
 
@@ -65,7 +67,7 @@ name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
-  version: "0.2.3"
+  version: "0.3.0"
   last-updated: "2026-11-26"
 ---
 
@@ -112,7 +114,7 @@ metadata:
 
 ### 歌
 
-照 `media-asset-kit` 的 `references/song-vocals.md` 選路，不另設一套。兩人各生一首；歌詞依 `battle.json` 的 `rappers.<A|B>.lyrics` 組，每段 `[段落名]` 開頭、逐行放 `sing` 欄位；曲風文字用 `rappers.<A|B>.suno_style`。每次送出前先報點數，使用者同意才送。挑好的歌放成 `song/A.mp3`、`song/B.mp3`。沒有 Suno 且不營利時才用 YuE2，換之前先問使用者，營利作品不能用。在 Colab 是 `film … yue`：`film` 只把 `out/` 同步回來，雲端挑的第一名留在機器的 `song/`，關機就沒了。所以 `yue` 跑完，給使用者聽 `out/yue/<A|B>/` 的候選（排序在 `pick.json`），定案的那首（就算是第一名）用 ffmpeg 轉成本機片資料夾的 `song/A.mp3`、`song/B.mp3`，下一次 `film` 會一起上傳。Apple Silicon Mac（統一記憶體 32GB 以上）也可以不開機，在本機用 `media_kit.py song --engine yue2` 每人生一首（照 `song-vocals.md`〈Apple Silicon Mac：YuE2〉，風格用 `suno_style` 照該檔步驟 1 重排、BPM 放最後），聽過定案後一樣轉成 `song/A.mp3`、`song/B.mp3`，就不必跑 `film … yue`。
+照 `media-asset-kit` 的 `references/song-vocals.md` 選路，不另設一套。兩人各生一首；歌詞依 `battle.json` 的 `rappers.<A|B>.lyrics` 組，每段 `[段落名]` 開頭、逐行放 `sing` 欄位；曲風文字用 `rappers.<A|B>.suno_style`。每次送出前先報點數，使用者同意才送。挑好的歌放成 `song/A.mp3`、`song/B.mp3`。沒有 Suno 且不營利時才用 YuE2，換之前先問使用者，營利作品不能用。在 Colab 是 `film … yue`：`film` 只把 `out/` 同步回來，雲端挑的第一名留在機器的 `song/`，關機就沒了。所以 `yue` 跑完，給使用者聽 `out/yue/<A|B>/` 的候選（排序在 `pick.json`），定案的那首（就算是第一名）用 ffmpeg 轉成本機片資料夾的 `song/A.mp3`、`song/B.mp3`，下一次 `film` 會一起上傳。Apple Silicon Mac（統一記憶體 32GB 以上）也可以不開機，在本機用 `media_kit.py song --engine yue2` 每人生一首（照 `song-vocals.md`〈Apple Silicon Mac：YuE2〉，風格用 `suno_style` 照該檔步驟 1 重排、BPM 放最後），聽過定案後一樣轉成 `song/A.mp3`、`song/B.mp3`，就不必跑 `film … yue`。統一記憶體 64GB 的 Mac 改用 `film_mac.py run <對決資料夾> songtext yue` 更省事：上游 `pick_song.py` 照樣分離人聲、量 BPM、對齊、排序，第一名照上游放進 `song/`，聽過不滿意就照下面換歌的規則換（見〈跑在哪裡〉）。
 
 - **想重抽（Colab）**：別靠刪檔。刪本機的檔碰不到雲端，`yue` 看到雲端有同名檔就整位跳過。把要重抽那位的 `rappers.<A|B>.song` 改成新檔名（例如 `song/A_v2.mp3`），再換一組沒用過的 seed：`colab film pipeline/<片名> songtext yue --env YUE_SEEDS=11,12,13,14,15,16,17,18,19,20 --yes`。`songtext` 不能省，不然改過的歌詞或曲風不會進去；舊的文字檔還在時 `yue` 不會自己重寫。另一位沒改檔名就不會重生；新舊候選會一起排進 `pick.json`（改過歌詞時舊 seed 的候選是舊詞，不要選），定案的那首轉成新檔名放進本機 `song/`。
 - **跑過 `songs` 之後要換歌（本機、Colab 都一樣）**：一律換成主檔名不同的新檔（例如 `song/A_v2.mp3`）並改 `rappers.<A|B>.song`，不要覆蓋原檔；`rappers.<A|B>` 裡為舊歌調過的 `last_word_end`、`align_from`、`yue_bpm` 要拿掉或重調，否則會照舊套到新歌。`songs` 判斷人聲分軌做過沒有只看主檔名，覆蓋同名檔或只改副檔名（`A.mp3` 改成 `A.wav`）都會讓新歌配上舊分軌，而且不會報錯。換好重跑 `songs` 和 `audio`，再跑 `frames`，照它列出的鏡號調整 `at`。已經拍過 H3 的話，`spec.json` 不含音訊內容，鏡長沒變的演唱鏡不會自動重拍，會留下舊嘴型：要重拍的只有 `kind: sing` 的鏡裡跟換歌那一位有關的，看 `battle.json` 的 shots（`out/h3/timeline.json` 只有 `kind`，沒有 `voice` 和 `at`）：不是 `voice: dj` 的，換 A 就看 `at` 為 `["A", …]` 或錨在 `a_` 開頭標記上的，換 B 就看 `["B", …]` 或 `b_` 開頭標記，其他錨法（秒數、`music_end`、`["dj", …]` 等）的一律算進去；`voice: dj` 的，只算錨在那一位標記上的（範本的 K01 錨在 `a_first`），錨在 `["dj", …]` 或 `["djs", …]` 的跟著口白走，不用重拍，看不出跟哪一位有關的也算進去。無聲鏡（`kind` 不是 `sing`）不用重拍。這是依上游程式推論，報價時寧可多算。這些都要重拍：先用 `colab forget` 移開它們的 `out/h3/<鏡號>/clip.mp4`（本機 runtime 把那些檔移到垃圾桶）。時間軸移動後，鏡長或對到的歌詞有變的鏡，`spec.json` 也會改寫而自動重拍，所以先單獨跑 `audio specs` 找出 spec 有變的鏡（做法見〈跑在哪裡〉第 4 點），spec 有變的鏡也一樣先移開舊 `clip.mp4`，報單元數，使用者同意才跑 `h3`，`ONLY` 列出這些鏡。
@@ -134,7 +136,23 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 
 一律先由 `local_film_setup.py detect` 判斷。
 
-- **Colab（Mac、小顯卡）**：一律經 `python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab <子指令>`，下面簡寫 `colab …`。片子資料夾放在副本的 `pipeline/` 下，每個會開機或花單元的動作都先報價，使用者同意才加 `--yes`：
+- **Apple Silicon Mac（統一記憶體 64GB 以上，`detect` 會建議這條）**：不開 Colab，用 `media-asset-kit` 的 `film_mac.py` 在本機跑上游 `make_battle.py`。上游程式不改，只把只能在 NVIDIA 上跑的工具換成這台的元件；每個階段換成什麼、實測時間與踩坑見 `media-asset-kit` 的 `references/film-mac.md`。對決資料夾放哪裡都可以，不必放在副本的 `pipeline/` 下。不花 Colab 單元，但 Codex CLI 或 Gemini 生圖會用到使用者自己的方案額度。
+  ```bash
+  F="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac.py"
+  python3 "$F" check --battle              # 每個階段缺哪些元件；缺的先報下載量，同意才 media_kit.py install
+  python3 "$F" new <對決資料夾> --battle    # 從上游範本開一場，再改 battle.json
+  python3 "$F" run <對決資料夾> songtext yue                 # 沒有 Suno 時：本機 YuE2，聽 out/yue/<A|B>/ 定案
+  python3 "$F" run <對決資料夾> songs dj audio chars scenes frames specs
+  ONLY="<鏡號> <鏡號>" python3 "$F" run <對決資料夾> h3 --h3-size 672x384   # 先用小尺寸試拍幾鏡
+  ONLY="<鏡號> …" python3 "$F" run <對決資料夾> h3
+  python3 "$F" run <對決資料夾> cut review srt
+  ```
+  一樣分段、在人工關卡停下：歌、DJ 口白、首幀總覽、`out/review/clips_*.jpg`、成片。`run` 不列階段時會一路跑到 `srt`（還沒有歌就先做 `songtext yue`），中間不停，只在使用者說要一次做完時用。要注意：
+  - YuE2 抽出來的歌常不在目標 BPM，上游 `pick_song.py` 只把目標拍速的版本排進候選。聽過定案後照上游在 `rappers.<A|B>.yue_bpm` 填實際量到的值（看 `out/yue/<A|B>/pick.json`），再跑 `songs`；兩人 BPM 不同時上游會警告 A→B 接不準。
+  - 每張圖依序 Codex CLI → Gemini → 本機 Qwen，用了哪個寫在 `out/codex/gen_image.jsonl`，交付照實寫；營利作品要確認沒有一張落到 Qwen。
+  - DJ 參考音用 Breeze TTS 2（mlx-audio）；口白照上游 `make_ming.py` 挑選與聽寫修正，只把「念一句」換成 mlx 版 Ming。`DJ_TTS=breezyvoice` 這條在 Mac 還沒接，Ming 不合格時停下回報。
+  - H3 很慢：開拍前用 `film-mac.md` 的每鏡實測時間乘上鏡數，先報預估時間。`h3` 有鏡失敗時 `make_battle.py` 照樣回 0，對照 `out/h3/<鏡號>/clip.mp4` 補拍再進 `cut`。已經有拍好的鏡之後，每一次 `h3` 都用 `ONLY` 只列這次要拍、而且沒有 `clip.mp4` 的鏡；要重拍的鏡先把舊 `clip.mp4` 移到垃圾桶（不用 `colab forget`），要換結果再加 `seed_bump` 並跑 `audio specs h3`。
+- **Colab（小顯卡、統一記憶體不到 64GB 的 Mac，或要快一點時）**：一律經 `python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab <子指令>`，下面簡寫 `colab …`。片子資料夾放在副本的 `pipeline/` 下，每個會開機或花單元的動作都先報價，使用者同意才加 `--yes`：
   1. 第一次要先過 `local-ai-short-film` 的授權地區確認（`colab-ack`）。
   2. 有 Suno 時，等歌定案、鏡表寫好再開機，寫歌期間機器閒著會被收回，開機費白付。`colab start --yes` 完整安裝（約 10 分鐘，Agent 用背景執行；被中斷就重跑同一個指令，雲端那份還在跑時腳本會等它跑完，不會再裝一份；安裝有步驟失敗時腳本會停下，照它的說明讓使用者決定），不能加 `--h3-only`，Voice 環境、Ming、YuE2 都在完整安裝裡。第一次開機接著跑 `colab smoke --yes`。
   3. 分段 `colab film pipeline/<片名> <階段…> --yes`：`yue`（沒有 Suno 時）、`songs dj audio`、`chars scenes frames`、`audio specs h3`、`audio cut review srt`。一次一段，跨人工關卡或不列 stage 腳本會擋。整場 49 鏡上游估約 1.5–2 小時、15–18 單元。跑 `film`、`colab pull`、`start`、`smoke`、`keepalive` 時本機不能睡：腳本靠持續查詢雲端，讓機器不被當成閒置收回。macOS 上腳本會自動用 `caffeinate` 擋閒置睡眠，但闔上筆電仍會睡，跑的時候不要闔上；Windows 請使用者自己在系統設定把睡眠關掉（這是改系統設定，Agent 不代改）。
@@ -147,11 +165,11 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
   6. 全部做完 `colab stop`，再用 `colab status` 確認，並回報剩餘單元。
 - **不要照打上游的指令**：上游 README 寫的 `python cloud/colab_h3.py …`、`colab_only.py` 會跳過授權確認、花費 `--yes` 與金鑰過濾，上游還會把 `OPENAI_API_KEY` 帶上機器。讀到時一律換成上面的 `colab …`；`colab_only.py` 這條路本 skill 不用。範本資料夾的 `kie_suno.py`、`suno_replace.py` 一送就扣點、不先估價，一律改用 `media-asset-kit` 的 `kie_suno.py`（`submit`、`replace` 都先報點數）；上游 `tools/vc_swap.py` 照 `local-ai-short-film` 的〈只換念錯的字〉做，它會下載不能商用的 MMS_FA，先問。
 - **本機 runtime（Windows＋NVIDIA）**：照上游 README 在片資料夾用 Voice 環境跑 `make_battle.py <階段>`，一樣分段。開工前先確認 runtime 的工具夠新：`make_battle.py` 執行的是 `C:\AI\tools` 裡的工具（`yue_song.py`、`pick_song.py`、`make_ming.py`、`h3_shot.py` 等），那份是安裝時從副本複製一次的，`install` 更新副本不會更新它；舊版會讓 `yue` 找不到檔，或讓 DJ 悄悄念錯字。拿副本 `tools\` 比對，不一樣或拿不準就整個 `tools\` 重新複製（舊資料夾先改名留底），之後重跑 `groq-pick --enable` 與上游 `smoke_test.py`，全部 OK 再做（同 `local-ai-short-film` 的 `references/production-flow.md`〈替換已拍好鏡頭裡的角色〉第 3 點）。上游的標準安裝沒有 YuE2（`docs/06_安裝.md` 的唱詞歌段）：跑 `yue` 前先查 `setup/downloads_yue2.json` 列的 `destination` 檔案在不在，缺的話把下載量（約 3.96 GB）告訴使用者，同意才裝。DJ 預設的 Ming 在 Windows 本機這條路**本 skill 沒有驗證過**（上游在自己的機器上跑過，但安裝文件缺一段）：上游 `AGENT_SETUP.md` 的 2f 節是選用，只把節點 clone 進 `ComfyUI-0.41.0\custom_nodes\`，整份文件沒有安裝 ComfyUI 0.41 本體的步驟（Ming 模型約 3.0 GB，見 `setup/downloads_ming.json`）。所以本機跑 `dj` 前，Ming 還沒實際跑通就停下，把這個情況告訴使用者，由使用者決定：自己把 Ming 裝好跑通、整片改走 Colab，或同意改用 BreezyVoice（照〈聲音〉的條件）。不要自己猜著裝 ComfyUI 0.41，也不要自動換引擎。跑 `h3` 時明設 `H3_BACKEND=local`：沒設時上游用 `nvidia-smi` 判斷，判斷失敗或顯卡不夠就會自己把 H3 送到 Colab，繞過花費關卡；設成 `colab` 或 `both` 也一樣。`h3` 有鏡失敗時 `make_battle.py` 照樣回 0，要看畫面的 `失敗：`，或對照 `out/h3/<鏡號>/` 有沒有 `clip.mp4`；有缺就補拍，直接進 `cut` 會用首幀靜圖代替。
-- 不要在 Mac 或小顯卡上直接執行 `make_battle.py h3`：它會自己把 H3 送到 Colab，繞過花費關卡。
+- 不要在 Mac 或小顯卡上直接執行 `make_battle.py h3`：它會自己把 H3 送到 Colab，繞過花費關卡。Mac 一律經 `film_mac.py`（它設 `H3_BACKEND=local`）。
 
 ### 圖片
 
-預設 `image_backend: qwen`，不會產生額外費用。`img25` 要付費與 OpenAI 金鑰，只在使用者明確要求、而且在本機 runtime 畫圖時才用；每張都是一次付費生圖（角色、擂台加每鏡首幀），先報張數與費用，同意才跑；金鑰放 `~/.codex/secrets/openai_api_key`，執行時設 `OPENAI_KEY_FILE` 指向這個檔（上游 `img25.py` 會自己讀，不印出來），不寫進專案。Colab 上會被擋下，金鑰不帶到雲端機器。所以營利作品只有 Colab 時，本 skill 目前沒有出圖路線（Qwen-Image 2.1 不能商用；`img25` 只打 OpenAI API，但本 skill 只寫了本機 runtime 的步驟，Mac 直接跑沒驗證過），開工就要講明，不要等花完歌與 DJ 的費用才在 `chars` 卡住。
+預設 `image_backend: qwen`，不會產生額外費用。`img25` 要付費與 OpenAI 金鑰，只在使用者明確要求、而且在本機 runtime 畫圖時才用；每張都是一次付費生圖（角色、擂台加每鏡首幀），先報張數與費用，同意才跑；金鑰放 `~/.codex/secrets/openai_api_key`，執行時設 `OPENAI_KEY_FILE` 指向這個檔（上游 `img25.py` 會自己讀，不印出來），不寫進專案。Colab 上會被擋下，金鑰不帶到雲端機器。所以營利作品只有 Colab 時，本 skill 目前沒有出圖路線（Qwen-Image 2.1 不能商用；`img25` 只打 OpenAI API，但本 skill 只寫了本機 runtime 的步驟，Mac 直接跑沒驗證過），開工就要講明，不要等花完歌與 DJ 的費用才在 `chars` 卡住。Mac 的 `film_mac.py` 遇到 `image_backend: qwen` 時改成每張依序 Codex CLI → Gemini → 本機 Qwen（見〈跑在哪裡〉）。
 
 ### 自審
 
@@ -163,6 +181,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 - DJ 的 `voice_design` 沒有性別與年齡，或使用者還沒同意這一片的 DJ 用上游範本的引擎。
 - Colab：沒有 `colab-ack` 紀錄、這次花費還沒同意，或想不列 stage 整條跑。
 - Colab：`film` 回非 0 或列出沒拍出來的鏡，原因還沒處理就想跑下一段；或畫面寫 `out/ 沒有同步回本機`，卻想重跑 `film` 而不是 `colab pull`。
+- Mac：`film_mac.py check --battle` 還列著缺的元件，使用者也還沒同意下載；或還沒報整場 H3 的預估時間就要開拍。
 - 本機 runtime：YuE2 還沒裝，使用者也還沒同意下載；Ming 還沒跑通，使用者也還沒決定怎麼做；或 `h3` 有鏡沒拍出來就想進 `cut`。
 - 營利用途仍用 YuE2、Qwen-Image 2.1、Breeze TTS 2、BreezyVoice 備用路線的 Edge-TTS 答案卷，或用到 `poly_check.py --audio` 的 MMS_FA。
 - 營利用途還沒告訴使用者：`songs` 一定會用授權不明的 BS-RoFormer 分出人聲與伴奏，伴奏會混進成片（見 `local-ai-short-film` 的 `references/licenses-and-limits.md`）。
@@ -172,13 +191,13 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 
 - 歌、首幀、H3、成片各有使用者的確認紀錄，`TOOL_EVALUATION.md` 通過驗證。
 - 自審清單逐條有結論，沒跑的工具照實列出。
-- 片尾與說明有 AI 生成標示；交付寫明歌曲來源、DJ 實際引擎、聽寫實際引擎（上游 `songs` 用 faster-whisper `large-v3`）、圖片後端與花費。
+- 片尾與說明有 AI 生成標示；交付寫明歌曲來源、DJ 實際引擎、聽寫實際引擎（上游 `songs` 用 faster-whisper `large-v3`，Mac 的 `film_mac.py` 是 `large-v3-turbo`）、圖片後端與花費。
 
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都呼叫 `local_film_setup.py` 與同一份上游副本，輸出相同的片資料夾與成片。
 - Codex adapter：sandbox 權限同 `local-ai-short-film`；長時間 Colab 工作用背景執行並自己確認進度。
-- Claude adapter：用 Bash 執行；`colab start`、`colab smoke`、`colab film`、`colab pull` 都會跑十分鐘以上，用背景執行並等完成通知。子技能用 Read 從副本讀，不放進 `.claude/skills/`。
+- Claude adapter：用 Bash 執行；`colab start`、`colab smoke`、`colab film`、`colab pull` 與 Mac 的 `film_mac.py run` 都會跑十分鐘以上，用背景執行並等完成通知。子技能用 Read 從副本讀，不放進 `.claude/skills/`。
 - AntiGravity adapter：用終端機工具執行，同樣讀副本裡的子技能。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來。
 - 驗證：見〈驗收〉。

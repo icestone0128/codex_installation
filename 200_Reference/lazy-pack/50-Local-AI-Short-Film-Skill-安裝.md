@@ -1399,7 +1399,10 @@ python3 "$F" <片資料夾> --engines qwen       # 全部本機 Qwen（參考圖
 
 ## Apple Silicon Mac 本機做片（統一記憶體 64GB，2026-11-26）
 
-上游的自動做片程式寫死 Windows 路徑，在 Mac 上會把 H3 送去 Colab；統一記憶體 64GB 的 Apple Silicon Mac 改成一個階段一個階段在本機做，每一步都照上游的設定：
+上游的自動做片程式寫死 Windows 路徑，直接在 Mac 上跑會把 H3 送去 Colab。統一記憶體 64GB 的 Apple Silicon Mac 有兩種做法：
+
+- **一個指令**（2026-11-26 起，建議）：`media-asset-kit` 的 `scripts/film_mac.py run <片資料夾>` 原封不動地跑上游 `make_film.py` 的全部階段，只把只能在 NVIDIA 上跑的工具換成這台的元件；饒舌對決同一支指令跑 `make_battle.py`。用法、每個階段的對應與實測見 `media-asset-kit` 的 `references/film-mac.md`。人工關卡照上游，一樣要停下來給人看。
+- **一個階段一個階段**（要自己控制某一段時）：每一步都照上游的設定：
 
 1. **首幀**：`scripts/codex_frames.py`（上方〈首幀生圖：Codex → Gemini → Qwen〉）。要讓本機 Qwen 生圖時角色更穩，可照上游練角色 LoRA：`media_kit.py lora-dataset`（Codex 畫訓練圖）＋`lora-train`（AI Toolkit），見 `media-asset-kit` 的 `references/components.md`〈角色 LoRA 訓練〉。
 2. **角色參考音**：`media_kit.py voice-design --film <片資料夾>`，照上游 `voices` 階段用 Breeze TTS 2 從 `voice_design`、`voice_sample` 做 `out/voice/ref_<角色>.wav`（不能商用；營利作品改用本人同意、自己有權利的錄音）。聲音由使用者試聽決定。
@@ -1408,7 +1411,7 @@ python3 "$F" <片資料夾> --engines qwen       # 全部本機 Qwen（參考圖
 5. **遠景小臉**：臉小於約 50px 的鏡，放大前用 `h3_upstream.py face_refine`（安裝 `install h3facerefine`），見 `references/h3-local.md`〈遠景小臉修補〉。
 6. **放大**：下方〈放大〉。
 7. **配樂**：`media_kit.py score`（Music 3 純器樂，照上游 `music_scenes.py`）。
-8. **剪接、字幕、混音、片尾、自審**：上游 `make_film.py edl cut review` 這幾段在 Mac 上沒有實測；先照上游文件的規則用 ffmpeg 組，或交給 `video-processing-automation`，交付時寫明。
+8. **剪接、字幕、混音、片尾、自審**：用 `film_mac.py run <片資料夾> edl music ending cut review`，上游這幾段原樣跑（2026-11-26 實測五遍自審全過，見 `media-asset-kit` 的 `references/film-mac.md`）；前面幾步自己做的檔放在上游的 `out/` 位置，上游會跳過已有的檔。
 
 ## 放大（Apple Silicon Mac，2026-11-26 作者決定）
 

@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-26 第六次更新：統一記憶體 64GB 的 Apple Silicon Mac 可以一個指令做整支短片或整場饒舌對決，不開 Colab。[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.18.0）新增 `film_mac.py`（`check`、`new`、`run`）：原封不動地跑上游的 `make_film.py`／`make_battle.py`，只把只能在 NVIDIA 上跑的工具換成 Mac 本機元件（生圖 Codex CLI → Gemini → 本機 Qwen、Breeze TTS 2 與 Ming 用 mlx、YuE2 用 mlx-Yue、H3 用 GGUF、放大用 Apple 內建與 FlashVSR+、聽寫照上游走 faster-whisper），新增元件 `vcswap` 兼做聽寫與對齊環境，`h3motion` 加上多人白模（SAM 3.1）。實測三鏡短片 39 分鐘跑完 11 個階段、對決迷你場 13 個階段都跑完。[[60-Rap-Battle-Skill-安裝]]（`rap-battle` 0.3.0）〈跑在哪裡〉加上 Mac 本機這條，[[50-Local-AI-Short-Film-Skill-安裝]] 的 Mac 做片流程指向它。
+
 2026-11-26 第五次更新：統一記憶體 64GB 的 Apple Silicon Mac 可以整支短片在本機做。[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.17.0）的 Mac 本機元件補齊到十四個，新增〈Apple Silicon Mac 本機元件〉一節（門檻、下載量、能不能營利、安裝順序、踩坑）：`h3local`（MiniMax H3，unsloth GGUF＋ComfyUI，預設 DMAD 4 步）、`h3motion`（上游的舞蹈白模、動作 LoRA、換角色）、`h3facerefine`（遠景小臉修補）、`vcswap`（台詞換字）、`loratrain`（AI Toolkit 練角色 LoRA）、`upscale`、`breezetts`、`yue2`、`qwenimage` 等。上游的 H3 工具由 `h3_upstream.py`、換字由 `vc_swap_mac.py` 原封不動地執行，只在送出前換成 Mac 能跑的模型與節點；ComfyUI 核心節點在 MPS 的問題由 `comfy_mac_compat.py` 修補。[[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.22.0）的〈Apple Silicon Mac 本機做片〉補上這些步驟。
 
 2026-11-26 第四次更新：MiniMax Music 3 改成照上游只做純器樂配樂，不再用來唱詞歌。查過上游 `shanshiba-workflow`（2026-11-25 版）：配樂用 Music 3（YuE2 會夾人聲又不能商用），有人聲的歌照 Suno → YuE2 → ACE-Step。所以 [[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.12.0）的 `media_kit.py song` 改回只用 ACE-Step（拿掉第三次更新加的 `--engine` 與 Music 3 優先），新增 `media_kit.py score`，照上游 `music_scenes.py` 的做法做配樂：歌詞欄放約 14 個 `[Instrumental]` 標籤，caption 寫明不要人聲，做 3 版後用人聲分離挑人聲殘留最低的那一版。作者 Mac mini 實測：需要 60 秒的一段做 3 版連挑版約 13 分鐘，峰值 16.3GB。授權補正：Music 3 授權第 11 條要求公開發布的內容要清楚標示是機器生成，不論營利與否；營利作品另要標示「MiniMax-Music3」。`song-vocals.md` 改回第三次更新前的樣子，只加一句 Music 3 不用在唱詞歌；各項內嵌的 `video-tool-evaluation` catalog 同步。
@@ -353,7 +355,7 @@
 57：stoic-review；依公版斯多葛原典（《沉思錄》《手冊》〈論憤怒〉）帶夜間復盤、晨間預演與情緒拆解，一次一題、結論由使用者寫，含危機停止條件
 58：weekly-update-check；每週把 Homebrew formula 與 cask、npm 全域套件、uv 工具與 Python 更新到最新，再跑設定檔裡自訂的安裝器、重啟與檢查並產生報告；cask 先續傳下載並比對 SHA-256，App 正常關閉後重開，從不用 sudo
 59：soil-motion-deck；依 SOIL 規劃教學，製作同內容的動畫影片與可編輯 PPTX，含靜音剪輯、封面與逐頁縮圖工具；需 Items 21、26、37、51，以及 Node.js、FFmpeg、Python、PptxGenJS
-60：rap-battle；兩位人物各唱一首互嗆的橫式饒舌對決影片，接上游副本的編劇技能與範本，加上聲音路線、人工關卡與 Colab 授權花費關卡；需 Items 09、50、53，以及本機 runtime 或 Colab 單元
+60：rap-battle；兩位人物各唱一首互嗆的橫式饒舌對決影片，接上游副本的編劇技能與範本，加上聲音路線、人工關卡與 Colab 授權花費關卡；需 Items 09、50、53，以及本機 runtime、Colab 單元或統一記憶體 64GB 的 Apple Silicon Mac
 ```
 
 Coach Skill 的四個成員都屬擁有者的私人 Skill：`future-coach` 含個人身份與記憶路由，`voice-coach`、`waki-brain`、`productivity-coach` 含私人課程或購課內容。它們只存在私人 `{{SYNC_ROOT}}/skills` 與 Obsidian 全域索引；Item 39 只提供安裝／驗證橋接，不提供可重建 corpus。這是隱私與內容權利邊界，不是 Agent 相容性限制。
@@ -449,7 +451,7 @@ Coach Skill 的四個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 56 | `agent-dev-coach` | [[45-Agent-Dev-Coach-Skill-安裝]] | 可直接安裝；agent 開發五關教練（拷問、規格、切票、TDD、審查） |
 | 57 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
 | 58 | `soil-motion-deck` | [[59-SOIL-Motion-Deck-Skill-安裝]] | 可直接安裝技能包；完整製作需先安裝 Items 21／26／37／51（SOIL 簡報、HyperFrames／工具評估、voice-reply、code-animation-video）；Node.js 22 以上、FFmpeg、Python 3.10 以上；npm 於新簡報資料夾安裝 PptxGenJS；Windows 用 PowerPoint，macOS／Linux 用 LibreOffice＋Poppler 預覽 |
-| 59 | `rap-battle` | [[60-Rap-Battle-Skill-安裝]] | 可直接安裝技能包；完整製作需先安裝 Items 09／50／53（聲音路由、上游副本與 Colab 關卡、唱詞歌），以及本機 runtime 或 Colab 單元 |
+| 59 | `rap-battle` | [[60-Rap-Battle-Skill-安裝]] | 可直接安裝技能包；完整製作需先安裝 Items 09／50／53（聲音路由、上游副本與 Colab 關卡、唱詞歌），以及本機 runtime、Colab 單元或統一記憶體 64GB 的 Apple Silicon Mac（Item 53 的 Mac 本機元件） |
 
 ## 共用前置條件
 

@@ -882,7 +882,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--effort", default="medium", help="Codex reasoning effort")
     a = ap.parse_args(argv)
     p = Path(a.prompt).expanduser()
-    prompt = p.read_text(encoding="utf-8").strip() if len(a.prompt) < 1024 and p.is_file() else a.prompt
+    try:   # a long prompt is not a path: the OS refuses names over 255 bytes ("File name too long")
+        is_file = len(a.prompt) < 1024 and p.is_file()
+    except OSError:
+        is_file = False
+    prompt = p.read_text(encoding="utf-8").strip() if is_file else a.prompt
     engines = [e.strip() for e in a.engines.split(",") if e.strip()]
     bad = [e for e in engines if e not in ENGINES]
     if not engines or bad:
