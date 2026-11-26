@@ -2,6 +2,7 @@
 
 > 2026-10-09 建立，2026-10-11 加入 Google Colab 版。把一套公開的 AI 短片工作流（作者依硬體分成四個 GitHub repo：三個本機版與一個 Colab 雲端版，出處見〈授權〉）包成 Codex／Claude／AntiGravity 三 Agent 共用的 `local-ai-short-film` skill。
 > 安裝前一定先量這台電腦的 GPU、VRAM、RAM、硬碟：夠力就裝對應的本機版；跑不動 H3 的電腦（Mac、一般筆電、小顯卡）自動改裝 Colab 版，把 H3 或整條流程送到向 Google Colab 租的 G4 顯卡上算。
+> 2026-11-26 起：統一記憶體 64GB 的 Apple Silicon Mac 可以不經 Colab，一個階段一個階段在本機做（首幀、角色參考音、H3、舞蹈白模、換角色、遠景小臉修補、台詞換字、放大、配樂），元件由 Item 53 安裝；順序見 skill 的 `references/production-flow.md`〈Apple Silicon Mac 本機做片〉。
 
 ## 這個 Item 解決什麼
 
@@ -25,7 +26,7 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
 
 | 項目 | 說明 |
 | :-- | :-- |
-| 在 Mac 或 Linux 本機生成影片 | 本機版只在 Windows 11＋NVIDIA 驗證過；Mac 沒有 CUDA。這類電腦改用 Colab 版 |
+| 在 Linux 或記憶體不到 64GB 的 Mac 本機生成影片 | 上游本機版只在 Windows 11＋NVIDIA 驗證過；這類電腦改用 Colab 版。統一記憶體 64GB 的 Apple Silicon Mac 例外：走 Item 53 的本機元件，一個階段一個階段做（上游的自動做片程式 `make_film.py` 仍不在 Mac 上跑） |
 | Google AI 方案或 Colab 運算單元 | 要使用者自己準備：Google AI Pro 每月約有 200 個 Colab 運算單元（免費試用期間不發），或在 Colab 買隨用隨付單元 |
 | 替使用者登入 Colab | 登入一定由使用者本人在終端機做；Agent 不經手授權碼 |
 | 替使用者決定 H3 在 Colab 的授權風險 | 腳本只會擋下來，要使用者讀過說明、自己決定 |
@@ -78,7 +79,7 @@ skill 放在共用主版本，所以同一套 skill 在每台電腦都直接可�
 | Windows＋NVIDIA，VRAM ≥30GB、RAM ≥60GB | `32gvram-64gram` | runtime 可安裝 |
 | Windows＋NVIDIA，VRAM ≥15GB、RAM ≥60GB | `16gvram-64gram` | runtime 可安裝 |
 | Windows＋NVIDIA，VRAM ≥15GB、RAM ≥30GB | `16gvram-32gram` | runtime 可安裝 |
-| macOS、Linux、沒有 NVIDIA、低於上表，或 C 槽不到 250GB | `colab` | Colab 雲端 |
+| macOS、Linux、沒有 NVIDIA、低於上表，或 C 槽不到 250GB | `colab` | Colab 雲端（統一記憶體 64GB 的 Apple Silicon Mac 另可走 Item 53 的本機元件，不經這張表判斷） |
 
 - 32GB 顯卡但記憶體不到 64GB，會落到 `16gvram-32gram`，記憶體規則照它走。
 - 本機有 NVIDIA 8GB 以上，`detect` 會提示可以在本機做配音（12GB 以上連首幀也可以）、只把 H3 送雲端；這種分工本 Item 沒有實測。
@@ -558,7 +559,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default; upstream's white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 | `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
 | `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
@@ -903,7 +904,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.21.0"
+  version: "0.22.0"
   last-updated: "2026-11-26"
 ---
 
@@ -957,7 +958,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 | Windows＋NVIDIA，VRAM ≥15GB、RAM ≥30GB | `16gvram-32gram` | runtime 可安裝 |
 | macOS、Linux、沒有 NVIDIA、低於上表，或硬碟不到 250GB | `colab` | Colab 雲端 |
 
-統一記憶體 64GB 的 Apple Silicon Mac 另有本機一鏡一鏡的做法（不經上表判斷，2026-11-26 起）：首幀、角色參考音、H3、放大、配樂都用本機元件，順序見 [references/production-flow.md](references/production-flow.md)〈Apple Silicon Mac 本機做片〉。
+統一記憶體 64GB 的 Apple Silicon Mac 另有本機一鏡一鏡的做法（不經上表判斷，2026-11-26 起；`detect` 在這種 Mac 會印出本機路線建議，`--json` 帶 `mac_local: true`），預設走它，Colab 只在要上游 `make_film.py` 一鍵跑完整支片、饒舌對決範本，或鏡頭多又趕時間時才用：首幀、角色參考音、H3（含舞蹈白模、換角色、遠景小臉修補）、台詞換字、放大、配樂都用本機元件，上游工具經 `media-asset-kit` 的 `h3_upstream.py`／`vc_swap_mac.py` 原封不動地跑，順序見 [references/production-flow.md](references/production-flow.md)〈Apple Silicon Mac 本機做片〉。
 
 `install` 最後一行固定是 `RESULT mode=<模式> tier=<版本> commit=<短 hash>`；有裝 Colab CLI 時另外帶 `cli=ok|missing login=yes|no`。只想要一份參考副本（不裝 Colab CLI）時，用 `install --tier 32gvram-64gram`，模式會是 `reference`。四個版本的副本都附同一份 `cloud/`；本機版要本機＋雲端一起跑 H3 時，加 `--colab-cli` 補裝 CLI。
 
@@ -1337,6 +1338,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/licenses-and-limits.m
 - 換角色 LoRA（Alissonerdx `body_swap`）：BFS Character Swap Community License 1.1，可商用、做出的影片可公開或販售；年營收超過 100 萬美元的組織商用時要標示作者與 LoRA 並附模型頁連結；不能單獨販售權重，也不能做成 API 或 SaaS 服務（2026-11-06 讀過模型頁上的授權全文）。用法見 [production-flow.md](production-flow.md)〈選用：替換已拍好鏡頭裡的角色〉。
 - ComfyUI 與 FlashVSR 節點是 GPL-3.0；上游 `tools/flashvsr_cli.py` 因為直接 import 它們，該檔也是 GPL-3.0-or-later。nvidia-vfx 是 NVIDIA 專有授權，由使用者自行安裝。
 - `sfx/` 的 58 個音效是 Freesound CC0，可商用、免標示。
+- Apple Silicon Mac 本機路線另外用到的（`media-asset-kit`，2026-11-26）：unsloth 的 H3 GGUF 沿用 H3 授權；ComfyUI-H3-FaceRefine 是 MIT；NativeAudioLock 沒有授權檔，只在本機用、不轉散布；ultralytics（臉部偵測）是 AGPL-3.0，本機使用沒有問題，要做成對外服務才要看它的條款；AI Toolkit 是 MIT，但在 Qwen-Image 2.1 上練出的角色 LoRA 跟著 Qwen RESEARCH LICENSE，不能營利（營利片的角色一致性改靠 Codex／Gemini 帶參考圖）；換字 `vc_swap_mac.py` 一樣用 MMS_FA，不能營利。
 - Google Colab CLI（`google-colab-cli`）是 Google 的 Apache-2.0 套件，由使用者的電腦安裝；Windows 修補只改使用者自己裝好的那份。
 - Google Colab 服務本身照 Google 服務條款與 Colab 使用限制（例如不得挖礦、不得當代理伺服器）；運算單元依各人方案計費、90 天後失效。上游的雲端腳本不開網頁介面、不開對外通道，ComfyUI 只在雲端機器內部被呼叫。
 
@@ -1399,13 +1401,14 @@ python3 "$F" <片資料夾> --engines qwen       # 全部本機 Qwen（參考圖
 
 上游的自動做片程式寫死 Windows 路徑，在 Mac 上會把 H3 送去 Colab；統一記憶體 64GB 的 Apple Silicon Mac 改成一個階段一個階段在本機做，每一步都照上游的設定：
 
-1. **首幀**：`scripts/codex_frames.py`（上方〈首幀生圖：Codex → Gemini → Qwen〉）。
+1. **首幀**：`scripts/codex_frames.py`（上方〈首幀生圖：Codex → Gemini → Qwen〉）。要讓本機 Qwen 生圖時角色更穩，可照上游練角色 LoRA：`media_kit.py lora-dataset`（Codex 畫訓練圖）＋`lora-train`（AI Toolkit），見 `media-asset-kit` 的 `references/components.md`〈角色 LoRA 訓練〉。
 2. **角色參考音**：`media_kit.py voice-design --film <片資料夾>`，照上游 `voices` 階段用 Breeze TTS 2 從 `voice_design`、`voice_sample` 做 `out/voice/ref_<角色>.wav`（不能商用；營利作品改用本人同意、自己有權利的錄音）。聲音由使用者試聽決定。
-3. **H3 每一鏡**：`media-asset-kit` 的 `h3_local.py`（安裝 `media_kit.py install h3local`），首幀用 `out/first/<鏡>.png`，有台詞的鏡加 `--ref-audio out/voice/ref_<角色>.wav`（H3 自己念台詞），多人鏡再加 `--ref-image out/chars/<角色>.png`；提示詞照上游官方六段格式，從 `film.json` 該鏡的 `frame`、`action`、`line` 改寫（範本在 `media-asset-kit` 的 `references/h3-local.md`）。預設 DMAD 4 步；骨架舞蹈、群舞、含淚細膩表情、Combat LoRA 拉滿用 `--full14`。寬高 1344×768（上游尺寸）或其他 32 的倍數。
-4. **拍完檢查**：上游的 `h3` 階段會自動分離人聲、聽寫、比對原文；這裡改成每鏡用 `media_kit.py stems <clip> --single Vocals` 分出人聲，再照全域 STT 路線聽寫和台詞比，抽格看換臉、多出人、鏡頭漂移。念錯的修法照上方〈語音〉的順序（換 seed 2–3 次 → 換字 → 單句固定音軌）。
-5. **放大**：下方〈放大〉。
-6. **配樂**：`media_kit.py score`（Music 3 純器樂，照上游 `music_scenes.py`）。
-7. **剪接、字幕、混音、片尾、自審**：上游 `make_film.py edl cut review` 這幾段在 Mac 上沒有實測；先照上游文件的規則用 ffmpeg 組，或交給 `video-processing-automation`，交付時寫明。
+3. **H3 每一鏡**：`media-asset-kit` 的 `h3_local.py`（安裝 `media_kit.py install h3local`），首幀用 `out/first/<鏡>.png`，有台詞的鏡加 `--ref-audio out/voice/ref_<角色>.wav`（H3 自己念台詞），多人鏡再加 `--ref-image out/chars/<角色>.png`；提示詞照上游官方六段格式，從 `film.json` 該鏡的 `frame`、`action`、`line` 改寫（範本在 `media-asset-kit` 的 `references/h3-local.md`）。預設 DMAD 4 步；骨架舞蹈、群舞、含淚細膩表情、Combat LoRA 拉滿用 `--full14`。寬高 1344×768（上游尺寸）或其他 32 的倍數。舞蹈、打鬥、換角色這類要用上游其他工具的鏡，經 `media-asset-kit` 的 `h3_upstream.py` 原封不動地跑上游 `make_whitemodel`、`h3_shot`、`h3_edit`（安裝 `install h3motion`），做法見 `references/h3-local.md`。
+4. **拍完檢查**：上游的 `h3` 階段會自動分離人聲、聽寫、比對原文；這裡改成每鏡用 `media_kit.py stems <clip> --single Vocals` 分出人聲，再照全域 STT 路線聽寫和台詞比，抽格看換臉、多出人、鏡頭漂移。念錯的修法照上方〈語音〉的順序（換 seed 2–3 次 → 換字 → 單句固定音軌）；換字在 Mac 用 `media-asset-kit` 的 `vc_swap_mac.py`（上游 `vc_swap.py` 原封不動，安裝 `install vcswap`；MMS_FA 不能營利），細節與踩坑見它的 `references/components.md`〈台詞換字〉。
+5. **遠景小臉**：臉小於約 50px 的鏡，放大前用 `h3_upstream.py face_refine`（安裝 `install h3facerefine`），見 `references/h3-local.md`〈遠景小臉修補〉。
+6. **放大**：下方〈放大〉。
+7. **配樂**：`media_kit.py score`（Music 3 純器樂，照上游 `music_scenes.py`）。
+8. **剪接、字幕、混音、片尾、自審**：上游 `make_film.py edl cut review` 這幾段在 Mac 上沒有實測；先照上游文件的規則用 ffmpeg 組，或交給 `video-processing-automation`，交付時寫明。
 
 ## 放大（Apple Silicon Mac，2026-11-26 作者決定）
 
@@ -1417,7 +1420,7 @@ python3 "$K" upscale out/h3/S1/clip.mp4 --shot near --out post/vsr/S1.mp4
 python3 "$K" upscale out/h3/S6/clip.mp4 --shot wide --out post/vsr/S6.mp4
 ```
 
-- 上游規則照樣適用：字幕不要先燒進低解析度的鏡頭再放大；遠景小臉放大救不回來；不用 SeedVR2 這類會改臉、改嘴型的放大。
+- 上游規則照樣適用：字幕不要先燒進低解析度的鏡頭再放大；遠景小臉放大救不回來（先跑上面第 5 步的 `face_refine`）；不用 SeedVR2 這類會改臉、改嘴型的放大。
 - 這台的 H3 片段 1344×768 一鏡 5 秒，Apple 放大約 30–40 秒；FlashVSR+ 2 倍沒量過原尺寸，672×384、3 秒的片段 36 秒。安裝與實測見 `media-asset-kit` 的 `references/components.md`〈影片放大〉。
 
 ## 這套流程的核心經驗（改寫自上游）
@@ -3323,6 +3326,9 @@ HIGHEST = TIERS[0]
 COLAB = {"id": "colab", "label": "Google Colab 雲端（H3 用 Colab 的 G4 顯卡）"}
 ALL_TIERS = {**TIER_BY_ID, COLAB["id"]: COLAB}
 RUNTIME_DISK_GB = 250
+# Apple Silicon with this much unified memory runs the film stage by stage with media-asset-kit's local components
+# (H3 as unsloth GGUF on ComfyUI, measured 2026-11-26 on 64GB); upstream's own runtime still needs NVIDIA.
+MAC_LOCAL_MIN_RAM_GB = 64
 STATE_FILE = "install-state.json"
 GROQ_MARKER = "local-ai-short-film groq-first picker"
 COLAB_PACKAGE = "google-colab-cli"
@@ -3588,7 +3594,7 @@ def evaluate(hw: dict) -> dict:
     tier = next((t for t in TIERS if fits(t, vram, ram)), None)
     blockers, notes = [], []
     if hw["os"] == "Darwin":
-        blockers.append("macOS 沒有 CUDA：ComfyUI＋H3、RTX VSR 等元件只支援 NVIDIA 顯卡")
+        blockers.append("macOS 沒有 CUDA：上游 runtime（int8／NVFP4 權重、RTX VSR、make_film.py 一鍵流程）只支援 NVIDIA 顯卡")
     elif hw["os"] == "Linux":
         blockers.append("上游只在 Windows 11＋NVIDIA 驗證過；Linux 的腳本路徑與 .cmd 啟動檔要自行改寫，未驗證")
     elif hw["os"] != "Windows":
@@ -3596,7 +3602,7 @@ def evaluate(hw: dict) -> dict:
     if gpu.get("vendor") != "nvidia":
         blockers.append("找不到 NVIDIA 顯卡（nvidia-smi 無回應）")
     if tier is None:
-        blockers.append(f"VRAM {vram}GB／RAM {ram}GB，低於最低需求 16GB VRAM＋32GB RAM，H3 跑不動")
+        blockers.append(f"VRAM {vram}GB／RAM {ram}GB，低於上游 runtime 的最低需求 16GB VRAM＋32GB RAM，上游的 H3 跑不動")
     if hw["disk"]["free_gb"] < RUNTIME_DISK_GB:
         blockers.append(f"{hw['disk']['path']} 只剩 {hw['disk']['free_gb']}GB，runtime 需要 {RUNTIME_DISK_GB}GB 以上（模型約 150GB）")
     if vram >= 30 and 30 <= ram < 60:
@@ -3610,10 +3616,11 @@ def evaluate(hw: dict) -> dict:
         # Upstream split for machines below the H3 tiers: voice needs 8GB, local Qwen first frames 12GB.
         parts = ["配音"] + (["首幀"] if vram >= 12 else [])
         notes.append(f"這張 {vram}GB 顯卡可在本機做{'、'.join(parts)}，H3 送 Colab（上游 README 的分工；本 skill 未在這種配置驗證）")
+    mac_local = hw["os"] == "Darwin" and gpu.get("kind") == "apple-silicon" and ram >= MAC_LOCAL_MIN_RAM_GB
     return {"vram_gb": vram, "ram_gb": ram,
             "recommended_tier": tier["id"] if tier else None,
             "runtime_eligible": not blockers, "blockers": blockers, "notes": notes,
-            "colab_recommended": bool(blockers)}
+            "mac_local": mac_local, "colab_recommended": bool(blockers)}
 
 
 def choose(requested: str, ev: dict) -> tuple[dict, str, list[str]]:
@@ -3660,7 +3667,13 @@ def print_report(hw: dict, ev: dict) -> None:
         print(f"  ✗ {b}")
     for n in ev["notes"]:
         print(f"  ! {n}")
-    if ev.get("colab_recommended"):
+    if ev.get("mac_local"):
+        print(f"建議：Apple Silicon 本機路線（統一記憶體 {MAC_LOCAL_MIN_RAM_GB}GB 以上）：首幀、配音、H3、舞蹈白模、換角色、"
+              "遠景小臉修補、換字、放大、配樂都用 media-asset-kit 的本機元件，一個階段一個階段做，不必用 Colab"
+              "（references/production-flow.md〈Apple Silicon Mac 本機做片〉；元件狀態 media_kit.py status）。")
+        print(f"      Colab（{repo_name(COLAB)}）只在要上游 make_film.py 一鍵跑完整支片、饒舌對決範本，"
+              "或鏡頭多又趕時間時才用（G4 一鏡約 42 秒；這台 1344×768 的 3 秒鏡約 12 分鐘、5 秒鏡約 20 分鐘以上）。")
+    elif ev.get("colab_recommended"):
         print(f"建議：{repo_name(COLAB)}（{COLAB['label']}），需要 Google AI 方案或 Colab 運算單元")
 
 

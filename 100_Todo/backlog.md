@@ -12,14 +12,16 @@ Arry 11-26 15:58 指示：把所有已驗證的 Mac mini（M5 Pro 64GB）本機�
 - 影片放大 `upscale`（`media-asset-kit` 0.15.0）：76b1d22。Breeze TTS 2 `breezetts`／`voice-design --film`、本機 H3 `h3local`（`h3_gguf_patch.py`、`h3_local.py`、`references/h3-local.md`，預設 DMAD 4 步、`--full14`）：`media-asset-kit` 0.16.0、`local-ai-short-film` 0.21.0〈Apple Silicon Mac 本機做片〉。
 
 B. 沒測過、要逐一完成：
-4. H3 原尺寸 1344×768 一鏡要多久（4 步）。
-5. 上游要 14 步的四類鏡頭：骨架舞蹈、群舞、含淚細膩表情、Combat LoRA 拉滿（各比 4 步與 14 步）。
-6. 骨架控制舞蹈：ControlNet Fun Union 2.0（上游 `downloads`）＋白模（`make_whitemodel.py`）。
-7. 動作 LoRA：Combat_V2、GunFu、Motion_Repair、速度滑桿（上游 `setup/downloads_action_loras.json`）在 GGUF 模型上能不能用。
-8. 角色 LoRA 訓練（首幀的 LoRA 做法：`make_lora_dataset.py`＋訓練，上游用 AI Toolkit）在 Mac 上能不能做。
-9. 遠景小臉修補 `face_refine.py`（H3 低強度重畫臉；10-25 曾決定先不下載，這次 Arry 指示要做）。
-10. 換角色／換頭 `h3_edit.py`（Alissonerdx LoRA，約 390MB）。
-11. `vc_swap.py` 換字（第一次會自動下載 MMS_FA 與 `large-v3`；MMS_FA 是 CC-BY-NC，營利不能用）。
+4. ~~H3 原尺寸~~ 已測（16:27）：1344×768、3 秒 73 格、DMAD 4 步 751 秒，ComfyUI 程序記憶體峰值約 27GB，台詞聽寫正確；5 秒的鏡估計 20–25 分鐘（沒量）。已寫進 `h3-local.md`。
+   - 進度備忘（16:40）：新寫 `media-asset-kit/scripts/h3_upstream.py`（在 H3 venv 跑上游 `tools/*.py`，送出前把 NVIDIA 模型與注意力節點換成 GGUF），`install h3local` 已加上游 tools 的 sparse clone（`h3/upstream`）；尚未提交。測試素材在 scratchpad：`h3_cat/`（含淚、群舞、對打首幀與提示詞）、`h3_edit/`（`edit.json`、`lin.png`）。已下載：動作 LoRA 5 個、換角色 LoRA 2 個（SHA 相符）、白模模型 3 個（RT-DETR、SAM 3D Body、MoGe，約 5.5GB）。
+5. ~~上游要 14 步的四類鏡頭~~ 已測三類（17:05，672×384、3 秒、seed 42；骨架舞蹈併入第 6 項）：群舞 4 步 221 秒／14 步 400 秒，4 步快速揮動的手拖出紅黑殘影，14 步乾淨；含淚特寫 188／410 秒，兩邊幾乎一樣，14 步淚痕稍明顯；對打＋Combat_V2 1.0 是 221／481 秒，4 步出腿與閃躲時身體糊成條紋、臉不見，14 步完整。結論：照上游分類，這三類用 14 步。
+6. ~~骨架控制舞蹈：ControlNet Fun Union 2.0＋白模~~ 已測（18:40）。
+   - 進度（17:40）：白模路線在 Mac 跑通。`make_whitemodel` 要三個 ComfyUI 核心節點的 Mac 修補（新檔 `media-asset-kit/scripts/comfy_mac_compat.py`，`install h3local` 會放進 `custom_nodes/media_kit_mac_compat`）：MoGe 抗鋸齒縮放改 float32、MoGe 從 CPU 搬到 GPU（12 分鐘以上→14 秒）、SAM 3D Body 骨架累乘在 CPU 用 float64、SAM 3D Body 改 float32（bf16 會撞 Metal 斷言讓 ComfyUI 中止）。73 格白模 115 秒；套到 Codex 首幀的新角色，DMAD 4 步 361 秒，動作逐格跟上。14 步版 895 秒，動作與畫面和 4 步幾乎一樣。Fun ControlNet Union 2.0（int8，4.53GB，SHA 相符）經 comfy kitchen 的 eager 後端在 Mac 能跑，同一支白模當控制影片 DMAD 4 步 482 秒，但動作跟得比白模鬆、又較慢，照上游結論舞蹈用白模，不放進元件。H3 文字編碼器改放 GPU 沒變快（190 對 188 秒），不採用。新元件 `install h3motion`／`h3facerefine` 讀上游 `setup/downloads_*.json` 安裝。
+7. ~~動作 LoRA~~ 已測（17:05）：Combat_V2（上面的對打鏡）、GunFu 0.3＋Motion_Repair 0.3＋Motion_Repair_V2 0.3＋速度滑桿 0.5 疊在 GGUF 模型上一起跑，伺服器記錄沒有任何「lora key not loaded」，出片正常。檔案已是 ComfyUI 鍵名，不用轉。
+8. ~~角色 LoRA 訓練~~ 已測（19:35）：AI Toolkit（MIT，manager 安裝 MPS 版 PyTorch）練 Qwen-Image 2.1；它只在讀單檔時轉 diffusers 鍵名，所以把 mflux 的 transformer 合成單檔（14.2GB）。Codex 畫的 12 張、512px、rank 16：每步約 3.8 秒，800 步 51 分鐘；400 步就照定妝照的臉與衣服，新場景也是同一人。mflux 讀得進去（要 `--no-bake-lora`）。已做成元件 `install loratrain` 與指令 `lora-dataset`、`lora-train`、`image --lora`，三個都實跑過；搬過位置的 AI Toolkit `.venv` 會壞（python 連到 repo 內的 `.uv`），安裝器會自動重建。
+9. ~~遠景小臉修補 `face_refine.py`~~ 已測（18:11）：下載 FL2VA Q8_0 GGUF 21.44GB、fl2v turbo LoRA 1.96GB、face_yolov8m 52MB（後兩個 SHA 相符），裝 ComfyUI-H3-FaceRefine（MIT、上游指定 commit，讀過原始碼；它的檔案路由預設可讀任意路徑，`h3_local.py` 啟動時設 `H3_FACEREFINE_STRICT_PATHS=1`）與 NativeAudioLock（71 行、無授權檔，讀過、無連網與外部指令，安裝時比對 SHA-256）、ultralytics＋scipy。insightface、scenedetect 用不到（上游沒開身份比對與鏡頭切分）。672×384 單人舞，臉平均 30px，追臉 100% 格，修補 304 秒：五官從一團糊變清楚、像定妝照。`h3_upstream.py` 會把寫死 8188 埠的工具導到 8189。
+10. ~~換角色／換頭 `h3_edit.py`~~ 已測（18:06）：`h3_upstream.py h3_edit`、`recipe: body_swap`，672×384、73 格、14 步 795 秒；女老師換成參考圖的男老師（眼鏡、藍襯衫），教室、鏡位、張嘴時間不變。`edit.json` 的路徑要寫絕對路徑（相對路徑以目前資料夾為準，不是 json 所在資料夾）。head_swap 沒另外跑（同一支工具、只換 LoRA）。
+11. ~~`vc_swap.py` 換字~~ 已測（18:25）：新元件 `install vcswap`＋`scripts/vc_swap_mac.py`（上游工具不改；分離用 separator、念字用 `media_kit.py ming` 最多 8 次挑聽寫最準、換聲用上游 `cosy_vc.py`＋breezyvoice 權重、聽寫改用本機 large-v3-turbo）。MMS_FA 第一次下載 1.26GB（CC-BY-NC）。1344×768 片段換一字 29 秒、長度不變、聲調檢查通過，但換後聽寫成「叫上來」，要人聽。踩坑：參考音逐字稿與要念的句子相同時 Ming 只吐 0.3 秒；2 秒參考音不穩；torchaudio 新版缺 `set_audio_backend` 與 torchcodec（用 `sitecustomize.py` 只補 cosy 子程序）；PyAV 新版和 faster-whisper 讀檔不合（先用 librosa 讀）。
 
 C. 收尾：
 12. 改寫 LazyPack（其他 Mac 從 repo 安裝即可用：安裝順序、前置工具、下載量、macOS 26 與記憶體門檻）、把踩坑整理進各 skill 的 `references/` 與 ad_hoc note、commit／push、Obsidian 鏡像與駕駛艙；`HANDOFF.md` 其他過時的行（例如本機引擎開關、唱詞歌、短劇版本）在收工時一起更新。

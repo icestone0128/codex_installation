@@ -2,6 +2,7 @@
 
 > 2026-10-10 建立。把做影片、做聲音時常用的五個元件包成 Codex／Claude／AntiGravity 三 Agent 共用的 `media-asset-kit`（影音素材工具箱）：CC0 音效庫、人聲／伴奏分離、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender。
 > 沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；Item 50 那套需要大顯卡的 AI 短片流程，在這種電腦上可以改用這裡的雲端 H3 一鏡一鏡生成。
+> 2026-11-25～26 擴充：Apple Silicon Mac 另有十四個本機元件（配音、唱詞歌、配樂、生圖改圖、MiniMax H3 影片與上游的附加工具、放大、台詞換字、角色 LoRA），統一記憶體 64GB 的 Mac 可以整支短片在本機做。安裝順序、門檻與下載量見〈Apple Silicon Mac 本機元件〉。
 
 ## 這個 Item 解決什麼
 
@@ -19,8 +20,8 @@
 
 | 項目 | 說明 |
 | :-- | :-- |
-| 配樂生成 | MiniMax Music 3 的付費 API 自 2026-08-20 起不開放新用戶；配樂改用 `code-animation-video` 的原創配樂或其他來源 |
-| 首幀、角色定妝照 | 用 Agent 內建生圖（`image-generator` skill）；本機 Qwen 生圖仍要 Item 50 的 Windows runtime |
+| 雲端配樂生成 | MiniMax Music 3 的付費 API 自 2026-08-20 起不開放新用戶；Apple Silicon Mac 改用本機 `music3`（純器樂），其他電腦用 `code-animation-video` 的原創配樂或其他來源 |
+| 首幀、角色定妝照 | 照 `image-generator` 的順序用 Codex CLI、Gemini 生圖；Apple Silicon Mac 另有本機 `qwenimage`／`qwenedit`（最後的備案） |
 | 一般旁白、語音回覆 | 仍走 `voice-reply` 的男聲／女聲路線；BreezyVoice 只用在角色台詞或明確指定時 |
 | 使用者本人的聲音 | 走 `voice-reply --breeze-profile <name>`，不拿本人錄音當 BreezyVoice 參考音 |
 | 自動花錢 | `minimax_h3.py` 沒有 `--yes` 只估價；Agent 必須先把金額給使用者確認 |
@@ -32,7 +33,7 @@
 - Python 3.9 以上、Git、`uv`、`ffmpeg`／`ffprobe`、`curl`（Item 34 會裝 `uv` 與 FFmpeg）。
 - 能連 github.com、huggingface.co、pypi.org；用 MiniMax 時另需 api.minimax.io。
 - 裝 Blender：macOS 要 Homebrew，Windows 要 winget；Linux 自行安裝。
-- 硬碟：全部元件約 6.5GB（作者電腦實測：BreezyVoice 4.0GB、人聲分離 1.5GB、Blender 0.9GB、音效 20MB），安裝過程的下載快取另計。安裝腳本每個元件開始前都會檢查剩餘空間。
+- 硬碟：四個基本元件約 6.5GB（作者電腦實測：BreezyVoice 4.0GB、人聲分離 1.5GB、Blender 0.9GB、音效 20MB），安裝過程的下載快取另計；Apple Silicon Mac 的本機元件另計，見〈Apple Silicon Mac 本機元件〉。安裝腳本每個元件開始前都會檢查剩餘空間。
 
 ## 安裝方式（共用步驟）
 
@@ -65,6 +66,55 @@
 5. 開新的 Agent 對話或重啟 App，讓 skill 生效。
 
 runtime 預設位置：`$AGENT_DATA_HOME/media-asset-kit`（沒設時 macOS／Linux 為 `~/.local/share/agent-tools/media-asset-kit`，Windows 為 `%LOCALAPPDATA%\agent-tools\media-asset-kit`）；要放別處就設 `MEDIA_KIT_HOME` 或加 `--home`。這是每台機器可重生的資料，不放雲端硬碟、Git 或 Obsidian。
+
+## Apple Silicon Mac 本機元件
+
+作者測試機：Mac mini（M5 Pro、統一記憶體 64GB、macOS 27）。每個元件都是「先列下載量、使用者同意後加 `--yes`」，裝完自己試做一次；下表的門檻寫在安裝器裡，不夠會停下來。
+
+| 元件 | 做什麼 | 記憶體門檻 | 下載量（約） | 要先有 | 能不能營利 |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| `ming` | Ming 3.0 配音（`voice-reply` 第一個引擎） | — | 2GB | — | 可以（MIT） |
+| `drama3` | Fish Audio Drama 3 本機版（點名才用） | 48GB | 22GB | — | 看 Fish Audio 授權 |
+| `breezetts` | Breeze TTS 2：用文字描述設計角色參考音 | 16GB | 7GB | — | 不可以 |
+| `music3` | MiniMax Music 3 純器樂配樂 | 32GB | 13GB | — | 可以，要標示 AI 生成 |
+| `yue2` | YuE2 唱詞歌 | 32GB | 10GB | — | 不可以 |
+| `acestep` | ACE-Step 1.5 唱詞歌 | 32GB | 30–38GB | — | 可以（MIT） |
+| `qwenedit` | Qwen-Image-Edit 本機改圖 | 48GB | 30GB | — | 可以（Apache-2.0） |
+| `qwenimage` | Qwen-Image 2.1 本機生圖 | 48GB | 33GB | — | 不可以 |
+| `upscale` | 影片放大到 1080p | 32GB、macOS 26 | 13GB | Xcode 命令列工具、brew 的 cmake 與 ffmpeg | 可以 |
+| `h3local` | MiniMax H3 本機影片 | 64GB | 47GB | — | 授權排除美、歐盟、英、南韓；要標示 AI 生成 |
+| `h3motion` | 上游的舞蹈白模、動作 LoRA、換角色 LoRA | 64GB | 6.5GB | `h3local` | 依各模型卡 |
+| `h3facerefine` | 上游的遠景小臉修補 | 64GB | 23.5GB | `h3local` | 同 H3；ultralytics 是 AGPL-3.0 |
+| `vcswap` | 上游的台詞換字（不重拍改一兩個字） | — | 1GB，第一次跑另下載 1.26GB | `breezyvoice`、`separator`、`ming` | 不可以（對齊模型 CC-BY-NC） |
+| `loratrain` | 角色 LoRA 訓練（AI Toolkit） | 跟 `qwenimage` 一樣 | 3GB，另佔 14GB 硬碟 | `qwenimage` | 不可以 |
+
+建議安裝順序（先小後大，前面的元件後面會用到）：
+
+```bash
+K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
+python3 "$K" detect
+python3 "$K" install sfx separator blender breezyvoice ming     # 小的先裝，ming 只限 Apple Silicon
+python3 "$K" install qwenimage                                   # 每個大元件先不加 --yes：只列下載量與授權
+python3 "$K" install qwenimage --yes                             # 使用者同意後才加
+# 其餘照需要：breezetts、music3、yue2、acestep、qwenedit、upscale、h3local → h3motion、h3facerefine、vcswap、loratrain
+python3 "$K" status
+```
+
+- 前置：Item 34 的 `uv` 與 FFmpeg、Git、Homebrew；`upscale` 另要 Xcode 命令列工具（`xcode-select --install`）與 `brew install cmake`。
+- 硬碟：十四個全部裝完約 280GB（作者電腦實測：H3 含附加元件約 75GB、本機改圖與生圖合計約 60GB、ACE-Step 約 37GB、Drama 3 約 22GB）。每個元件開始前會檢查剩餘空間。
+- 上游工具：`h3local` 會用 sparse clone 抓上游 `tools/` 與 `setup/`，之後 `h3_upstream.py`（H3 工具）與 `vc_swap_mac.py`（換字）原封不動地執行上游程式，送出前才換成 Mac 能跑的模型與節點。
+- 怎麼用、實測數字、踩坑：skill 的 `references/components.md`（各元件）與 `references/h3-local.md`（本機 H3 與上游 H3 工具）；整支短片的順序在 Item 50 的〈Apple Silicon Mac 本機做片〉。
+
+### Mac 本機元件的踩坑
+
+- **H3 的 GGUF**：unsloth 的 GGUF 是 stable-diffusion.cpp 格式，ComfyUI-GGUF 讀不了，`h3_gguf_patch.py` 在 `loader.py` 加四處修補；寬高要是 32 的倍數（768×432 會失敗）。
+- **ComfyUI 核心節點在 MPS**：MoGe 的抗鋸齒縮放沒有半精度版本、MoGe 被放在 CPU（一格 12 分鐘以上）、SAM 3D Body 要 float64 又會在 bf16 撞 Metal 斷言讓 ComfyUI 中止；`comfy_mac_compat.py` 在啟動時修補，裝在 `custom_nodes/media_kit_mac_compat`。
+- **上游工具寫死 8188 埠與 NVIDIA 權重**：`h3_upstream.py` 攔下送給 ComfyUI 的節點圖，換成 GGUF、拿掉 NVIDIA 注意力節點，把 8188 導到本機的 8189。
+- **FaceRefine 的檔案路由**：預設能讀任何路徑，`h3_local.py` 啟動 ComfyUI 時一律限制在 ComfyUI 資料夾內。
+- **台詞換字**：參考音逐字稿和要念的句子一樣時 Ming 會立刻收尾；新版 torchaudio 少了 `set_audio_backend` 與內建讀寫、新版 PyAV 和 faster-whisper 讀檔不合，`vc_swap_mac.py` 只在子程序裡補上，不改上游也不動其他元件的環境。
+- **角色 LoRA**：AI Toolkit 的 Qwen-Image 2.1 只有讀單一檔案時才轉換鍵名，所以安裝時把 transformer 分片合成一個檔；用 LoRA 生圖時不要烘進模型（`--no-bake-lora`），不然只留約 29% 的更新。
+- **放大**：H3 的 mp4 給 vpipe 前要先轉成標準 H.264（不然格數變兩倍）；vpipe 的模型登記在執行資料夾的 `data.mdb`，一律從 `flashvsr/` 執行。
+- **YuE2**：權重資料夾只能有清單上的檔，用硬連結另建 `converted/`。
 
 ## 安裝後的驗證
 
@@ -443,7 +493,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default; upstream's white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
 | `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
 | `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; assess the per-second price shown by its estimate and get explicit user approval before `--yes`, the upload of prompt and inputs, the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
@@ -788,13 +838,13 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.16.0"
+  version: "0.17.0"
   last-updated: "2026-11-26"
 ---
 
 # 影音素材工具箱
 
-十五個做影片、做聲音、生圖改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
+十九個做影片、做聲音、生圖改圖時用得到的元件，裝一次之後任何專案都能叫用。沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；需要大顯卡的部分改走 MiniMax 雲端。
 
 | 元件 | 做什麼 | 本機／雲端 |
 | :-- | :-- | :-- |
@@ -822,7 +872,8 @@ metadata:
 - 要做卡拉 OK 版、從歌裡拿掉人聲、或從錄音裡拆出乾淨人聲。
 - 影片或節目片段要去人聲、留下配樂與音效（接演、換聲配音、對嘴排練、重配旁白），或只保留其中一個角色的聲音：照 [references/dialogue-bed.md](references/dialogue-bed.md)。
 - 要一首有人唱出歌詞的歌，手上卻沒有（歌詞 MV、饒舌對決、片尾曲）：照 [references/song-vocals.md](references/song-vocals.md) 選路。
-- 要生成一段 AI 影片，或把 `local-ai-short-film` 的鏡頭改在雲端生成（這台沒有符合需求的顯卡時）。統一記憶體 64GB 的 Apple Silicon Mac 可以改用本機 H3（`h3local`，不花錢、素材不上傳）。
+- 要生成一段 AI 影片，或把 `local-ai-short-film` 的鏡頭改在雲端生成（這台沒有符合需求的顯卡時）。統一記憶體 64GB 的 Apple Silicon Mac 可以改用本機 H3（`h3local`，不花錢、素材不上傳）；上游的舞蹈白模、換角色、遠景小臉修補也能在這台跑（`h3motion`、`h3facerefine`）。
+- 成片裡念錯一兩個字、不想重拍（Apple Silicon Mac）：上游 `vc_swap.py` 經本工具箱的 `vcswap` 換字，見 [references/components.md](references/components.md)〈台詞換字〉。
 - 要在有 GPU 的電腦裝 BreezyVoice：它是 `voice-reply` 旁白與克隆路線的第二個引擎（本工具箱的 `tts` 是預設 runner），也是 `local-ai-short-film` 上游念錯單句的備案。
 - 要在 Apple Silicon Mac 裝 Ming 3.0：它是 `voice-reply` 旁白與克隆路線的第一個引擎，本工具箱的 `ming` 是 Mac 上的預設 runner。
 - 要在 Apple Silicon Mac 裝 Fish Audio Drama 3：`voice-reply --engine drama3 --drama3-backend local` 在這台設成 `mlx` 時呼叫本工具箱的 `drama3`（使用者點名 Drama 3 才用）。
@@ -870,6 +921,10 @@ python3 "$K" install acestep                 # 只限 Apple Silicon Mac；只列
 python3 "$K" install qwenedit                # 本機改圖，只限 Apple Silicon Mac；同樣先只列下載量（約 30GB），同意後加 --yes
 python3 "$K" install qwenimage               # 本機生圖（Qwen-Image 2.1，不能商用），只限 Apple Silicon Mac；先只列下載量（約 33GB），同意後加 --yes
 python3 "$K" install h3local                 # 本機 H3，只限 Apple Silicon Mac、64GB；先只列下載量（約 47GB），同意後加 --yes，裝完試做 1 秒
+python3 "$K" install h3motion                # H3 附加：舞蹈白模、動作 LoRA、換角色 LoRA（約 6.5GB，照上游下載清單）；要先有 h3local
+python3 "$K" install h3facerefine            # H3 附加：遠景小臉修補（約 23.5GB）；要先有 h3local
+python3 "$K" install vcswap                  # 台詞換字（約 1GB 套件，第一次跑另下載 MMS_FA 1.26GB、不能營利）；要先有 breezyvoice、separator、ming
+python3 "$K" install loratrain               # 角色 LoRA 訓練（AI Toolkit 約 3GB，另把 Qwen-Image 2.1 合成單檔多佔 14GB）；要先有 qwenimage
 python3 "$K" install upscale                 # 影片放大，只限 Apple Silicon Mac、macOS 26 以上；先只列下載量（約 13GB），同意後加 --yes；要 Xcode 命令列工具與 brew 的 cmake、ffmpeg
 python3 "$K" status
 ```
@@ -891,6 +946,10 @@ python3 "$K" voice-design --film <短劇片資料夾>   # 照 film.json 每個�
 python3 "$K" edit --image in.png --prompt "把背景換成教室，人物不變" --out out.png   # 本機改圖；照 image-generator〈本機改圖〉用
 python3 "$K" image --prompt "Studio photo of ..., plain light grey background. No text." --width 1024 --height 1024 --out new.png   # 本機生圖（不能商用）；照 image-generator〈本機生圖〉用
 python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_local.py" --first-frame first.png --prompt-file shot.txt --secs 5 --out out/h3/S1   # 本機 H3，見 references/h3-local.md
+python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_upstream.py" make_whitemodel ref.mp4 --out wm.mp4 --size 672x384   # 上游工具原封不動在 Mac 跑（h3_shot、h3_edit、face_refine 同理）
+python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json   # 台詞換字，job.json 照上游 vc_swap.py
+python3 "$K" lora-dataset --ref bust.png --trigger ya_local --desc "a Taiwanese young woman of about 20 ..." --out lora/ya_ds   # Codex（再 Gemini）畫 12 張訓練圖，訓練前逐張看
+python3 "$K" lora-train --dataset lora/ya_ds --name ya_local --out lora/ya --steps 800   # 512px 每步約 4 秒；之後 image --lora lora/ya/ya_local.safetensors
 python3 "$K" upscale clip.mp4 --shot near --out clip_1080.mp4    # 近景、中景：Apple 內建放大；全景、舞蹈改 --shot wide（FlashVSR+ 2 倍）；聲音原樣保留
 python3 "$K" song --engine yue2 --lyrics 歌詞.txt --style 風格.txt --out song   # Mac 的 YuE2（不營利），照上游 14 版：melody 規劃、預設 12 版、最長 150 秒；先照 song-vocals.md 選路
 python3 "$K" song --engine acestep --lyrics 歌詞.txt --style 標籤.txt --secs 90 --bpm 100 --key "C Major" --out song   # Mac 的 ACE-Step（可營利），預設 4 版
@@ -922,8 +981,8 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）；不營利但這台跑不了 YuE2（例如使用者不同意下載）而 ACE-Step 能跑時，改用 ACE-Step 並在回報寫明原因。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。Apple Silicon Mac 用 `media_kit.py song --engine` 指定模型，不指定就停：`yue2` 是社群 MLX 移植版 mlx-Yue（2026-11-26 接上，Mac 不再算跑不了 YuE2），參數照上游 14 版；`acestep` 的伺服器自己開、做完自己關，固定用本機已有的 LM，不會再偷偷下載模型。MiniMax Music 3 不用在唱詞歌（2026-11-26 決定照上游）。細節見 [references/song-vocals.md](references/song-vocals.md)。
 - Breeze TTS 2 只用在短劇的角色參考音（照上游 `voices` 階段：句子是角色的 `voice_sample`、描述是 `voice_design`、seed 用 `voice_<角色>`、預設 7，cfg 4）。`voice_design` 要寫明性別與年齡，沒寫就停下來問。設計出來的聲音由使用者試聽決定，不替使用者挑；不拿它當 Ming、Drama 3 或 `voice-reply` 旁白的參考音（2026-11-26 決定）。這段錄音之後若要當 BreezyVoice 的參考，內容要和 `voice_sample` 一字不差，聽寫念歪就換 seed（film.json `seeds` 加 `voice_<角色>`）刪檔重做。授權：權重與產出都只限研究與非商業使用，也不能拿產出訓練其他模型；營利作品改用本人同意、自己有權利的錄音。
 - MiniMax Music 3 只做純器樂配樂（照上游 `music_scenes.py`）：`media_kit.py score` 的歌詞欄放約 14 個 `[Instrumental]` 標籤、caption 寫明不要人聲，做 3 版後用人聲分離挑人聲殘留最低的那版（夾著像人聲的長音會蓋過台詞）；比需要的短時由後製循環接上。`code-animation-video` 沒有音訊時優先用它，不能用（不是 Apple Silicon Mac 又沒有上游 runtime、沒裝且使用者不同意下載、記憶體不夠）才用自己的 `synth_score.py`（2026-11-26 決定）；其他場合照 `knowledge/music-generation-options.md` 的方案表讓使用者選。授權：公開發布要清楚標示是 AI 生成，不論營利與否；營利作品另要在畫面或片尾標示「MiniMax-Music3」。
-- 本機生圖用 Qwen-Image 2.1（官方權重，載入時量化成 8-bit），預設 50 步照上游；只能非商業使用，營利用途不用，交付寫明。`image` 只畫新圖，要沿用某張圖裡的人或物改用 `edit`。ACE-Step 伺服器開著時會停下來。
-- 本機 H3（Apple Silicon、64GB）：節點圖照上游 `h3_shot.py`，預設 DMAD 4 步，只有骨架舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿才加 `--full14`（2026-11-26 決定照上游，這台實測 4 步和 14 步畫面幾乎一樣、快約 45%）。寬高要是 32 的倍數。提示詞用上游官方六段格式，範本、編號規則、實測與踩坑都在 [references/h3-local.md](references/h3-local.md)。授權排除美國、歐盟、英國、南韓，公開要標示 AI 生成。
+- 本機生圖用 Qwen-Image 2.1（官方權重，載入時量化成 8-bit），預設 50 步照上游；只能非商業使用，營利用途不用，交付寫明。要角色長相穩定時照上游練角色 LoRA（`lora-dataset`＋`lora-train`，生圖加 `--lora`，不烘進模型），見 [references/components.md](references/components.md)〈角色 LoRA 訓練〉。`image` 只畫新圖，要沿用某張圖裡的人或物改用 `edit`。ACE-Step 伺服器開著時會停下來。
+- 本機 H3（Apple Silicon、64GB）：節點圖照上游 `h3_shot.py`，預設 DMAD 4 步，只有骨架舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿才加 `--full14`（2026-11-26 決定照上游，這台實測 4 步和 14 步畫面幾乎一樣、快約 45%）。寬高要是 32 的倍數。提示詞用上游官方六段格式，範本、編號規則、實測與踩坑都在 [references/h3-local.md](references/h3-local.md)。上游其他 H3 工具一律經 `h3_upstream.py` 跑（送出前把 NVIDIA 權重與注意力節點換成 Mac 可用的），不自己重寫節點圖；舞蹈與打鬥用白模動作參考，換角色用 `h3_edit`，遠景小臉在放大前用 `face_refine`。授權排除美國、歐盟、英國、南韓，公開要標示 AI 生成。
 - 影片放大照上游的分法（2026-11-26 決定）：近景、中景 `--shot near`／`medium` 用 Apple 內建放大（上游用 RTX VSR，秒級、不改表演；這台只有 4 倍，放大後再縮到 1080p）；全景、舞蹈 `--shot wide`／`dance` 用 FlashVSR+ turbo 2 倍（上游用 FlashVSR v1.1；這台實測 FlashVSR+ 較快、較不改臉），一樣要逐鏡看有沒有多畫細節。字幕不要先燒進低解析度的鏡頭再放大（字會糊）；遠景小臉放大救不回來，要在拍攝階段處理。細節見 [references/components.md](references/components.md)〈影片放大〉。
 - 本機改圖只改現有的圖，不從文字生成新圖；什麼時候走這條、怎麼驗收照 `image-generator`〈本機改圖〉。`edit` 裝好後完全離線、不在 PNG 寫入提示詞；ACE-Step 伺服器開著時會停下來（記憶體不夠兩個一起跑）。細節見 [references/components.md](references/components.md)〈本機改圖〉。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
@@ -935,7 +994,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 與 Kie.ai 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
-- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`drama3`、`breezetts`、`music3`、`yue2`、`acestep`、`qwenedit`、`qwenimage`、`upscale`、`h3local` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
+- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`drama3`、`breezetts`、`music3`、`yue2`、`acestep`、`qwenedit`、`qwenimage`、`upscale`、`h3local`、`h3motion`、`h3facerefine`、`vcswap`、`loratrain` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
 
 ## 停止條件
 
@@ -950,6 +1009,9 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 本機改圖：`install qwenedit` 列出的下載量還沒給使用者確認，或這台記憶體不到 48GB。
 - 本機生圖：`install qwenimage` 列出的下載量還沒給使用者確認、這台記憶體不到 48GB，或要用在營利作品。
 - 本機 H3：`install h3local` 列出的下載量還沒給使用者確認、這台記憶體不到 64GB、`h3_gguf_patch.py` 回報修補對不上（上游改版），或使用者人在授權排除的地區。
+- H3 附加元件：`install h3motion`／`h3facerefine` 列出的下載量還沒給使用者確認；白模的參考影片或換角色的參考圖沒有使用權；`face_refine` 選到的臉不是要修的人（先 `--track` 看）。
+- 台詞換字：作品要營利（MMS_FA 是 CC-BY-NC）、角色參考音沒有使用權，或換完沒人聽過接縫。
+- 角色 LoRA：作品要營利（Qwen-Image 2.1 不能商用）、定妝照的人沒有使用權或是真人未經同意，或訓練圖還沒逐張看過。
 - 影片放大：`install upscale` 列出的下載量還沒給使用者確認，或這台 macOS 不到 26、記憶體不到 32GB、沒有 Xcode 命令列工具與 cmake。
 
 ## 驗收
@@ -999,7 +1061,9 @@ media-asset-kit/
   yue2/code（.venv）, model, converted/（硬連結）, smoke/   YuE2 mlx-Yue（只限 Apple Silicon Mac、32GB 以上）
   ace-step/code（.venv、checkpoints/）, smoke/, server.log, server.pid   ACE-Step 1.5（只限 Apple Silicon Mac）
   mflux/venv, models/（q4 模型、lightning/、qwen-image-2.1/）, smoke/   本機改圖 Qwen-Image-Edit-2511 與本機生圖 Qwen-Image 2.1（只限 Apple Silicon Mac）
-  h3/ComfyUI（custom_nodes/ComfyUI-GGUF）, venv, models/, tools/, smoke/   本機 H3（只限 Apple Silicon Mac、64GB）
+  h3/ComfyUI（custom_nodes/ComfyUI-GGUF、media_kit_mac_compat 等）, venv, models/, upstream/（上游 tools 與 setup 的 sparse clone）, smoke/   本機 H3（只限 Apple Silicon Mac、64GB）
+  vcswap/venv, airoot/      台詞換字（上游 vc_swap.py 的 Mac 轉接，只限 Apple Silicon Mac）
+  ai-toolkit/（.venv、models/ 合併後的 Qwen-Image 2.1 transformer）   角色 LoRA 訓練（只限 Apple Silicon Mac）
   upscale/vt_upscale, smoke/          Apple 內建放大（從 scripts/vt_upscale.swift 編譯）
   flashvsr/vpipe（含 build/）, models-root/, data.mdb   FlashVSR+（vpipe 與它的模型登記，只限 Apple Silicon Mac）
 ```
@@ -1122,9 +1186,27 @@ media-asset-kit/
 - 用途：`image-generator` 的本機生圖路線，以及短劇 `codex_frames.py --engine qwen`／`--fallback qwen` 補畫定妝照與場景母版（首幀用本機改圖）。上游提醒：不要直接拿 Qwen-Image 2.1 附參考圖做首幀，人物會都變成正面置中；附參考圖的首幀用 Qwen-Image-Edit。
 - 授權：mflux MIT；Qwen-Image 2.1 是 Qwen RESEARCH LICENSE，只限研究與非商業使用。
 
+## 角色 LoRA 訓練（Apple Silicon）
+
+上游的首幀做法之一：用一張半身定妝照產生訓練圖（`tools/make_lora_dataset.py`，Qwen-Image-Edit），再用 AI Toolkit 練角色 LoRA，之後本機生圖都帶這個 LoRA，角色長相就穩。Mac 上：
+
+```bash
+K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
+python3 "$K" install loratrain --yes                 # 要先有 qwenimage；AI Toolkit 約 3GB，另把 transformer 合成單檔多佔 14GB
+python3 "$K" lora-dataset --ref chars/ya_bust.png --trigger ya_local --desc "a Taiwanese young woman of about 20 with ..." --out lora/ya_ds
+python3 "$K" lora-train --dataset lora/ya_ds --name ya_local --out lora/ya --steps 1000
+python3 "$K" image --prompt "ya_local, ..." --lora lora/ya/ya_local.safetensors --out shot.png
+```
+
+- 訓練圖照 `image-generator` 的順序由 Codex CLI 畫（不行再 Gemini），不用本機改圖：這台實測 Codex 畫的 12 張同一張臉、同一套衣服，本機 Qwen-Edit 會有殘影。訓練前逐張看，刪掉臉不像、多手多腳、有字的圖。
+- AI Toolkit（`ostris/ai-toolkit`，MIT）的 Apple Silicon 支援是實驗性的，用它自己的 manager 安裝（MPS 版 PyTorch）。它讀 Qwen-Image 2.1 時，只有單一 `.safetensors` 檔才會把 diffusers 的 `gate_layer`／`proj` 合成它要的 `gate_up`；指向資料夾會留下 32 個空殼參數、一開始就報 meta tensor 錯誤，所以安裝時把 `qwenimage` 的兩個 transformer 分片合成一個檔（文字編碼器、VAE 仍讀 `qwenimage` 的資料夾，不另外下載）。
+- 實測（2026-11-26，Mac mini M5 Pro 64GB）：12 張 Codex 訓練圖、512px、rank 16、bf16、adamw，每步約 3.8 秒；800 步 51 分鐘（含快取文字嵌入），訓練時整台約多用 20GB。同一個 seed 不帶 LoRA 畫出另一個人；400 步就已經照定妝照的臉、瀏海、側馬尾與衣服，800 步差不多；換到沒訓練過的場景（雨天公車站）也是同一個人。768×768、30 步一張約 55 秒。
+- 用的時候不要把 LoRA 烘進模型：mflux 預設會烘，角色 LoRA 的小幅更新只留下約 29%，`image --lora` 一律加 `--no-bake-lora`。
+- 授權：練出的 LoRA 跟著 Qwen-Image 2.1 的 Qwen RESEARCH LICENSE，只限研究與非商業使用。
+
 ## 本機 H3（Apple Silicon）
 
-安裝、跑法、提示詞範本、4 步／14 步分類、實測與踩坑都在 [h3-local.md](h3-local.md)。要點：ComfyUI＋ComfyUI-GGUF（`h3_gguf_patch.py` 四處修補）、unsloth GGUF（Q8_0 DiT＋Q4_K_M 文字編碼器）、DMAD LoRA 用上游 `dmad_lora_convert.py` 轉；寬高 32 的倍數；只在 64GB 實測過。
+安裝、跑法、提示詞範本、4 步／14 步分類、實測與踩坑都在 [h3-local.md](h3-local.md)。要點：ComfyUI＋ComfyUI-GGUF（`h3_gguf_patch.py` 四處修補）、unsloth GGUF（Q8_0 DiT＋Q4_K_M 文字編碼器）、DMAD LoRA 用上游 `dmad_lora_convert.py` 轉；寬高 32 的倍數；只在 64GB 實測過。上游的其他 H3 工具（白模動作參考、換角色、遠景小臉修補）用 `scripts/h3_upstream.py` 原封不動地跑，附加模型分成 `h3motion`、`h3facerefine` 兩個元件；ComfyUI 核心節點在 Mac 的半精度與裝置問題由 `scripts/comfy_mac_compat.py` 修補。
 
 ## 影片放大（Apple Silicon）
 
@@ -1133,6 +1215,23 @@ media-asset-kit/
 - 踩坑：只編 `vpipe-cli` 這個目標（網頁介面的目標和新版 OpenSSL 編不過）；`model-fetch` 要給 `model_path` 與 `model_variant`（給 `model_key` 會卡在 CPU 100%），而且 stdin 要接 `/dev/null`（不然會等輸入）；vpipe 把模型登記存在執行時所在資料夾的 `data.mdb`，所以一律從 `flashvsr/` 執行。H3 輸出的 mp4 給 vpipe 時硬體解碼會失敗、軟體退回時每格吐兩次（73 格變 142 格），所以全景一律先轉成標準 H.264；Apple 放大直接讀 H3 的檔沒問題。
 - 實測（2026-11-26，Mac mini M5 Pro 64GB）：Apple 放大 1344×768、124 格 30 秒（含載入 40 秒）；H3 真人片段 672×384、73 格到 1080p，近景 6 秒、全景 36 秒。全景對照（同一片段）：上游的 FlashVSR v1.1 放 2 倍 85 秒、和原畫結構相似度 0.968，會把頭髮畫尖、眼睛加深、臉位置偏一點；FlashVSR+ 2 倍 39 秒、0.979；4 倍 197 秒、0.984。
 - 授權：vpipe 與 FlashVSR+ 權重 Apache-2.0；Apple 放大是系統內建。
+
+## 台詞換字 vc_swap（Apple Silicon）
+
+上游 `tools/vc_swap.py`：成片裡念錯一兩個字時不重拍，把那個字換成角色聲音念對的版本、接回原位，再整句換聲抹平接縫；每個字的時間不變，嘴型照樣對。`scripts/vc_swap_mac.py` 讓它原封不動在 Mac 上跑：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" install vcswap --yes   # 要先有 breezyvoice、separator、ming；約 1GB 套件
+python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json   # job.json 照上游 vc_swap.py 開頭說明
+```
+
+- 分工：人聲分離用 `separator`；念對的字用 `media_kit.py ming`（角色參考音克隆，最多 8 次，用 Whisper 聽寫挑最準的）；整句換聲用上游 `cosy_vc.py` 配 `breezyvoice` 的權重（CPU）；報告的聽寫用本機快取的 faster-whisper large-v3-turbo（上游要 large-v3＋CUDA）。逐字對齊用上游 `pron_check.py` 的 torchaudio MMS_FA：第一次跑會下載約 1.26GB，授權 CC-BY-NC，只能用在非營利作品。
+- 實測（2026-11-26）：1344×768、3 秒的 H3 片段換掉一個字，全程 29 秒，長度不變、換的字聲調檢查通過；換完 Whisper 把「交上來」聽成「叫上來」、像角色從 0.87 降到 0.81，所以一定要人聽接縫。
+- 踩坑：
+  - 參考音的逐字稿和要念的句子一樣時，Ming 會以為已經念完、只吐 0.3 秒；`vc_swap_mac.py` 遇到會提醒。角色參考音用別句話（上游的角色 `voice_ref.wav` 本來就是別句），或在 `swaps` 裡用 `tts` 寫另一句含這個字的話（例如換「交」就念「請把作業交給老師。」，加 `tts_at`、`tts_char`）。
+  - 參考音太短（2 秒）時 Ming 克隆不穩；角色參考音照上游準備 8–12 秒。
+  - 新版 torchaudio 拿掉了 `set_audio_backend`，讀寫檔案也改成要 torchcodec，`breezyvoice` 的環境兩樣都沒有；`vc_swap_mac.py` 只在 `cosy_vc.py` 那個子程序的 `PYTHONPATH` 放一個 `sitecustomize.py` 補上（讀寫改用 soundfile），不改上游程式也不動 `breezyvoice` 的環境。
+  - 新版 PyAV 拿掉了 faster-whisper 讀檔時傳的一個參數，所以 `vc_swap_mac.py` 先用 librosa 讀成陣列再交給 Whisper。
 
 ## Blender
 
@@ -1244,7 +1343,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/references/h3-local.md
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/h3-local.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_H3_LOCAL_MD_01E5D814C8'
 # MiniMax H3 在 Apple Silicon Mac 本機跑（h3local）
 
-`local-ai-short-film` 的上游用 NVIDIA 跑 H3（官方 int8 DiT＋NVFP4 文字編碼器，ComfyUI）。這兩種權重格式都要 NVIDIA；Mac 改用 unsloth 的 GGUF（剪枝 Ref2VA Q8_0 DiT＋Qwen3-VL Q4_K_M 文字編碼器），節點圖照上游 `tools/h3_shot.py`。上游實測未剪枝和剪枝版看不出差別。
+`local-ai-short-film` 的上游用 NVIDIA 跑 H3（官方 int8 DiT＋NVFP4 文字編碼器，ComfyUI）。Mac 改用 unsloth 的 GGUF（剪枝 Ref2VA Q8_0 DiT＋Qwen3-VL Q4_K_M 文字編碼器），節點圖照上游 `tools/h3_shot.py`。上游實測未剪枝和剪枝版看不出差別。int8 檔在 Mac 上其實讀得進去：comfy kitchen 有純 PyTorch 的 eager 後端，上游 int8 的 Fun ControlNet 實測能跑；官方 int8 DiT 和 NVFP4 文字編碼器沒在 Mac 試，維持 GGUF。
 
 ## 安裝
 
@@ -1273,6 +1372,60 @@ python3 "$R" --first-frame out/first/S2.png --ref-image out/chars/zhe.png --ref-
 - 寬高一定要是 32 的倍數（潛空間分塊）：1344×768（上游尺寸）、672×384 都可以，768×432 會失敗。長度照上游 4–12 秒，格數自動取 17n＋5。
 - 預設是上游的日常定稿 DMAD 4 步（LoRA 1.0、4 步、euler、sigma shift 影片 12／聲音 2）；`--full14` 是不加 LoRA 的 14 步，只用在上游的四種例外：骨架控制的舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿。抽到好的就用，不要同一個 seed 改 14 步重拍（畫面會變）。
 - 動作 LoRA 放進 `h3/ComfyUI/models/loras/` 後用 `--lora 名稱.safetensors:強度`（可重複）。
+
+## 直接跑上游工具（h3_upstream.py）
+
+上游的 `tools/*.py`（`h3_shot`、`make_whitemodel`、`h3_edit`、`face_refine`…）送給 ComfyUI 的節點圖是照 NVIDIA 寫的。`scripts/h3_upstream.py` 讓這些工具原封不動在 Mac 上跑：送出前把 `UNETLoader`／`CLIPLoader` 的 NVIDIA 權重換成 GGUF（`UnetLoaderGGUF`／`CLIPLoaderGGUF`）、拿掉要 NVIDIA 的注意力節點（`ModelAttentionBackend`、`VedaSparseAttention`、`BlockSparseAttention`），把寫死 `127.0.0.1:8188` 的工具導到本機 8189。上游工具在 `h3/upstream`（`install h3local` 用 sparse clone 抓 `tools/` 與 `setup/`）。
+
+```bash
+U="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_upstream.py"
+python3 "$U" --list                                         # 上游有哪些工具
+python3 "$U" h3_shot out/h3/S1/spec.json --out out/h3/S1    # 上游 spec 格式（"draft": true＝DMAD 4 步）
+H3_KEEP_SERVER=1 python3 "$U" make_whitemodel src.mp4 --out wm.mp4 --size 672x384
+```
+
+- 會自己換用 H3 venv 的 Python；ComfyUI 沒開就自己開，做完關掉（`H3_KEEP_SERVER=1` 留著）。
+- ComfyUI 核心節點有幾處只在 NVIDIA 上順，`scripts/comfy_mac_compat.py`（安裝時放進 `custom_nodes/media_kit_mac_compat`，不加節點，只在啟動時修補）處理三件事，都是白模（`make_whitemodel`）踩到的：
+  - MoGe 的抗鋸齒縮放沒有半精度版本，改用 float32 算。
+  - MoGe 在共用記憶體的 Mac 上被 ComfyUI 放在 CPU，一格跑超過 12 分鐘；改放 GPU 後 14 秒。
+  - SAM 3D Body 的骨架累乘要 float64（MPS 沒有），那一小段改在 CPU 算；它用 bfloat16 會撞 Metal 的矩陣乘法斷言、整個 ComfyUI 直接中止，載入時改用 float32。
+- 工具的參數、spec 格式、輸出都照上游；說明看各工具開頭的 docstring。
+
+## 舞蹈與打鬥：白模動作參考（h3motion）
+
+上游 2026-10-14 起的做法：把一段參考影片（自己有權用的舞蹈或動作）轉成灰色 3D 人偶影片，當 H3 的動作參考（`<Video 1>`），角色照首幀的人、動作照人偶。
+
+```bash
+python3 "$K" install h3motion          # 列下載量（白模模型約 5.5GB、動作與換角色 LoRA 約 1GB），同意後加 --yes
+U="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_upstream.py"
+H3_KEEP_SERVER=1 python3 "$U" make_whitemodel ref_dance.mp4 --out wm.mp4 --size 672x384 --overlay   # 尺寸照鏡頭
+python3 "$U" h3_shot shot.json --out out/h3/S5      # spec 裡 "camera_video": {"file": "wm.mp4", "kind": "motion", "people": 1}
+```
+
+- `--overlay` 另存 `wm_overlay.mp4`（人偶疊在原片上），先看動作有沒有對上再拿去生成。
+- 只做單人（`--people 1`，用 RT-DETR 框人）。兩人以上要 SAM 3.1 追蹤，Mac 沒跑過、`h3motion` 也不下載。
+- 上游另一條骨架控制是 Fun ControlNet Union 2.0（spec 的 `"control"`，int8 檔 4.53GB）。Mac 上能跑（拿同一支白模影片當控制影片，DMAD 4 步 482 秒），但跟得比白模動作參考鬆：雙手頭頂合掌變張開、叉腰的手垂下來，又比較慢；和上游 10-14 的結論一樣，舞蹈用白模，`h3motion` 不下載 Fun ControlNet。
+- 參考影片的長度要跟鏡頭一樣（`--start`、`--frames`，格數 17n＋5），人站的位置盡量跟首幀一樣（`--crop`）。
+
+## 換角色（h3_edit，h3motion）
+
+```bash
+python3 "$U" h3_edit /abs/path/edit.json --out out/h3/S3_swap     # "recipe": "body_swap" 換整個人，"head_swap" 只換頭
+```
+
+- `edit.json` 的格式照上游 `tools/h3_edit.py` 開頭說明；`source_video`、`identity_image` 寫絕對路徑（相對路徑會從目前資料夾找，不是 json 所在資料夾）。
+- 實測 body_swap：672×384、3 秒、14 步 795 秒，女老師換成參考圖的男老師，教室、鏡位、張嘴時間點都不變。新角色要跟原本的人明顯不同才換得動（上游實測）。
+
+## 遠景小臉修補（face_refine，h3facerefine）
+
+```bash
+python3 "$K" install h3facerefine      # 列下載量（FL2VA GGUF 21.4GB、turbo LoRA 2GB、臉部偵測 52MB）與授權，同意後加 --yes
+python3 "$U" face_refine out/h3/S4/clip.mp4 --ref chars/zhe_bust.png --who "外觀描述（英文）" --out out/h3/S4/facerefine
+```
+
+- 交片前、放大之前做。臉平均 50px 以上會自己跳過（修了看不出差）；先加 `--track` 只追臉，確認選到對的人（`--select top_most` 等）。
+- 實測：672×384 單人舞、臉 30px，修補 304 秒，五官從一團糊變清楚、像定妝照；原音軌鎖住。上游在 RTX 5090 約 30 秒一鏡。
+- 用到上游清單的 turbo LoRA 與臉部偵測模型，FL2VA DiT 改用 unsloth 的 GGUF（上游的 int8 檔沒在 Mac 試）。ComfyUI-H3-FaceRefine 的檔案選取路由預設能讀任何路徑，`h3_local.py` 啟動 ComfyUI 時一律設 `H3_FACEREFINE_STRICT_PATHS=1`，只讀 ComfyUI 資料夾。NativeAudioLock 沒有授權檔：只在本機用、不轉散布，安裝時比對讀過的那一版的 SHA-256。
 
 ## 提示詞（上游官方六段格式）
 
@@ -1309,10 +1462,21 @@ None.
 | 真人老師講台詞（Codex 首幀） | 672×384、73 格 | 380 秒 | 211 秒 |
 | 真人男童細膩表情（Codex 首幀） | 672×384、73 格 | 420 秒 | 231 秒 |
 | 首幀＋參考圖＋參考聲音 | 512×288、124 格 | 400 秒 | — |
+| 真人老師講台詞（上游尺寸） | 1344×768、73 格 | — | 751 秒 |
+| 真人含淚特寫 | 672×384、73 格 | 410 秒 | 188 秒 |
+| 四人群舞 | 672×384、73 格 | 400 秒 | 221 秒 |
+| 兩人對打＋Combat_V2 1.0 | 672×384、73 格 | 481 秒 | 221 秒 |
+| 白模動作參考（單人舞） | 672×384、73 格 | 895 秒 | 361 秒 |
+| 白模本身（`make_whitemodel`） | 672×384、73 格 | 115 秒 | — |
 
-- 4 步和 14 步的動作、表情、臉部細節幾乎一樣，台詞兩邊都聽寫一字不差；4 步皮膚稍平滑、推鏡較少、環境音較小。
+- 一般對話與表情鏡：4 步和 14 步的動作、表情、臉部細節幾乎一樣，台詞兩邊都聽寫一字不差；4 步皮膚稍平滑、推鏡較少、環境音較小。
+- 上游的 14 步例外在 Mac 上也成立：群舞的 4 步，快速揮動的手拖出紅黑殘影；對打加 Combat LoRA 拉滿，4 步在出腿、閃躲時身體糊成條紋、臉不見，14 步都乾淨。含淚特寫差最少，14 步淚痕稍明顯。
+- 上游尺寸 1344×768 跑得動：3 秒 DMAD 4 步 751 秒，ComfyUI 程序記憶體峰值約 27GB；5 秒的鏡要抓 20 分鐘以上（沒量）。672×384 約快 3.5 倍，適合試提示詞；換尺寸畫面會變，同一個 seed 不會得到同一個鏡頭。
+- 白模動作參考：新角色（Codex 首幀）逐格照人偶跳，4 步和 14 步的動作與畫面幾乎一樣。測的是中等速度的舞，比群舞的快速甩手慢；動作很快時照上游用 14 步。多了 `<Video 1>`，同長度比一般鏡慢約 1.6 倍。
+- 動作 LoRA（Combat_V2、GunFu、Motion_Repair、Motion_Repair_V2、速度滑桿）在 GGUF 模型上全部載得進去（伺服器記錄沒有 `lora key not loaded`），檔案本身就是 ComfyUI 鍵名，不用轉。
 - 首幀＋參考圖＋參考聲音：首幀釘住、長相照參考圖、台詞一字不差，使用者試聽確認聲音像參考音。
 - ComfyUI 的 comfy kitchen INT8 注意力、Veda 稀疏注意力、triton 都要 NVIDIA，Mac 不開，只是比較慢。
+- ComfyUI 在共用記憶體的 Mac 上把文字編碼器放在 CPU（日誌寫 `load device: cpu`）。試過改放 GPU：含淚特寫 4 步 190 秒、放 CPU 188 秒，沒差，維持預設。
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_H3_LOCAL_MD_01E5D814C8
 
 # media-asset-kit/references/minimax-h3.md
@@ -1888,6 +2052,113 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BREEZYVOICE_TTS_PY_567CC9C4E6
 
+# media-asset-kit/scripts/comfy_mac_compat.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/comfy_mac_compat.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/comfy_mac_compat.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_COMFY_MAC_COMPAT_PY_6AD0DE897C'
+"""ComfyUI start-up patch for Apple Silicon (media-asset-kit, h3local). Installed as custom_nodes/media_kit_mac_compat/__init__.py.
+
+It adds no nodes. It only works around PyTorch ops that have no half-precision kernel on this Mac, so core nodes written
+for NVIDIA still run:
+  - F.interpolate(..., antialias=True) on float16/bfloat16 (MoGe's resize in make_whitemodel.py): the antialiased
+    bilinear/bicubic kernel exists only for float32 here ("compute_index_ranges_weights" not implemented for 'Half'),
+    so the resize runs in float32 and the result goes back to the input's dtype.
+  - MoGe (make_whitemodel.py's field-of-view step) loads on comfy.model_management.text_encoder_device(), which is
+    the CPU on a unified-memory Mac; its float16 matmuls then crawl on the CPU (one 672x384 frame ran >12 minutes,
+    2026-11-26). MoGe is moved to the GPU (MPS) instead; text encoders and everything else keep ComfyUI's choice.
+  - SAM 3D Body's forward-kinematics walk in float64 (MPS has no float64): that step runs on the CPU.
+  - SAM 3D Body in bfloat16 aborts on a Metal matmul assertion: its loader gets float32 on MPS.
+"""
+import torch
+import torch.nn.functional as F
+
+_interpolate = F.interpolate
+
+
+def _interpolate_aa_safe(input, *args, **kwargs):
+    if kwargs.get("antialias") and isinstance(input, torch.Tensor) and input.dtype in (torch.float16, torch.bfloat16):
+        return _interpolate(input.float(), *args, **kwargs).to(input.dtype)
+    return _interpolate(input, *args, **kwargs)
+
+
+if getattr(F.interpolate, "__name__", "") != "_interpolate_aa_safe":
+    F.interpolate = _interpolate_aa_safe
+
+
+def _moge_on_gpu():
+    try:
+        import comfy.model_management as mm
+        import comfy.ldm.moge.model as moge
+    except Exception:   # older ComfyUI without MoGe: nothing to do
+        return
+    if not torch.backends.mps.is_available() or getattr(moge.MoGeModel.__init__, "_media_kit", False):
+        return
+    init = moge.MoGeModel.__init__
+
+    def __init__(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        gpu = mm.get_torch_device()
+        if self.load_device.type == "cpu" and gpu.type == "mps":
+            self.load_device = self.patcher.load_device = gpu
+    __init__._media_kit = True
+    moge.MoGeModel.__init__ = __init__
+
+
+_moge_on_gpu()
+
+
+def _sam3d_fk_on_cpu():
+    """SAM 3D Body's skeleton walk upcasts to float64, which MPS has no dtype for; run that small step
+    (127 joints per frame) on the CPU in float64, as upstream does, and hand the result back to the GPU."""
+    try:
+        import comfy.ldm.sam3d_body.mhr.mhr_rig as rig
+    except Exception:
+        return
+    fk = rig._global_skel_state_from_local
+    if getattr(fk, "_media_kit", False):
+        return
+
+    def _global_skel_state_from_local(local, pmi_levels):
+        if local.device.type == "mps":
+            levels = [(s.cpu(), t.cpu()) for s, t in pmi_levels]
+            return fk(local.cpu(), levels).to(local.device)
+        return fk(local, pmi_levels)
+    _global_skel_state_from_local._media_kit = True
+    rig._global_skel_state_from_local = _global_skel_state_from_local
+
+
+_sam3d_fk_on_cpu()
+
+
+def _sam3d_float32():
+    """SAM 3D Body in bfloat16 aborts the whole ComfyUI process on MPS (Metal assertion "Destination NDArray and
+    Accumulator NDArray cannot have different datatype in MPSNDArrayMatrixMultiplication", 2026-11-26). Its loader
+    asks unet_dtype() for the dtype; only that caller gets float32 on MPS (about 5 GB instead of 2.5 GB)."""
+    import sys
+    try:
+        import comfy.model_management as mm
+    except Exception:
+        return
+    pick = mm.unet_dtype
+    if getattr(pick, "_media_kit", False):
+        return
+
+    def unet_dtype(*args, **kwargs):
+        caller = sys._getframe(1).f_globals.get("__name__", "")
+        dev = kwargs.get("device") if "device" in kwargs else (args[0] if args else None)
+        if caller.endswith("nodes_sam3d_body") and getattr(dev, "type", "") == "mps":
+            return torch.float32
+        return pick(*args, **kwargs)
+    unet_dtype._media_kit = True
+    mm.unet_dtype = unet_dtype
+
+
+_sam3d_float32()
+
+
+NODE_CLASS_MAPPINGS = {}
+NODE_DISPLAY_NAME_MAPPINGS = {}
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_COMFY_MAC_COMPAT_PY_6AD0DE897C
+
 # media-asset-kit/scripts/drama3_tts.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/drama3_tts.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/drama3_tts.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_DRAMA3_TTS_PY_05C52992ED'
@@ -2136,7 +2407,9 @@ def server_up() -> bool:
 
 def start_server(root: Path) -> subprocess.Popen:
     log = open(root / "comfy_server.log", "w", encoding="utf-8")
-    env = {**os.environ, "PYTORCH_ENABLE_MPS_FALLBACK": "1", "HF_HUB_OFFLINE": "1"}
+    # H3_FACEREFINE_STRICT_PATHS: ComfyUI-H3-FaceRefine's picker routes read any path a request names unless this is set;
+    # with it they stay inside the ComfyUI folder (face_refine never needs more).
+    env = {**os.environ, "PYTORCH_ENABLE_MPS_FALLBACK": "1", "HF_HUB_OFFLINE": "1", "H3_FACEREFINE_STRICT_PATHS": "1"}
     proc = subprocess.Popen([str(root / "venv" / "bin" / "python"), str(root / "ComfyUI" / "main.py"), "--listen",
                              "127.0.0.1", "--port", str(PORT), "--disable-auto-launch"], cwd=root, env=env,
                             stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
@@ -2299,6 +2572,146 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_H3_LOCAL_PY_8BE0557B0B
+
+# media-asset-kit/scripts/h3_upstream.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_upstream.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_upstream.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_H3_UPSTREAM_PY_96A129E5AD'
+#!/usr/bin/env python3
+"""Run upstream's own H3 tools (shanshiba-workflow tools/*.py) on an Apple Silicon Mac (media-asset-kit, h3local).
+
+Upstream's tools (h3_shot.py, make_whitemodel.py, h3_edit.py, face_refine.py, ...) send ComfyUI API graphs built
+for NVIDIA: int8/NVFP4 checkpoints in UNETLoader/CLIPLoader and the comfy-kitchen / Veda / block-sparse attention
+nodes. This wrapper runs a tool unchanged and rewrites every graph it posts to /prompt on the way out:
+  - a known NVIDIA checkpoint name (or any .gguf name) in UNETLoader / CLIPLoader -> the GGUF file through
+    ComfyUI-GGUF's UnetLoaderGGUF / CLIPLoaderGGUF;
+  - ModelAttentionBackend, VedaSparseAttention and BlockSparseAttention are dropped (their consumers get the model
+    they were given), since they need NVIDIA;
+  - COMFY_HOST / COMFY_DIR point at this Mac's ComfyUI (127.0.0.1:8189), which is started when it is not running;
+    tools that hard-code 127.0.0.1:8188 are redirected there too.
+The upstream tools live in h3/upstream (a sparse clone of the upstream repo, made by `media_kit.py install h3local`).
+
+  python3 h3_upstream.py <tool> [tool arguments]        e.g.  h3_shot out/h3/S1/spec.json --out out/h3/S1
+  python3 h3_upstream.py --list                         tools found in the upstream copy
+
+It re-runs itself with the H3 venv's Python, because the tools need numpy, Pillow and the like.
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+import runpy
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import h3_local  # noqa: E402  (server start/stop and the default MEDIA_KIT_HOME)
+
+GGUF_UNET = {"ref2va": "minimax_h3_ref2va_pruned-Q8_0.gguf", "fl2va": "minimax_h3_fl2va_pruned-Q8_0.gguf"}
+GGUF_CLIP = "qwen3vl_32b_minimax_h3-Q4_K_M.gguf"
+DROP = {"ModelAttentionBackend", "VedaSparseAttention", "BlockSparseAttention"}
+
+
+def map_unet(name: str) -> str:
+    if name.endswith(".gguf"):
+        return name
+    if "fl2va" in name or "fl2v" in name and "lora" not in name:
+        return GGUF_UNET["fl2va"]
+    if "ref2va" in name or name.startswith("minimax_h3_") and name.endswith((".safetensors",)):
+        return GGUF_UNET["ref2va"]
+    return name
+
+
+def rewrite(graph: dict) -> dict:
+    for node in graph.values():
+        if not isinstance(node, dict):
+            continue
+        ct, inp = node.get("class_type"), node.get("inputs", {})
+        if ct == "UNETLoader" and str(inp.get("unet_name", "")).startswith("minimax_h3"):
+            node["class_type"], node["inputs"] = "UnetLoaderGGUF", {"unet_name": map_unet(inp["unet_name"])}
+        elif ct == "CLIPLoader" and inp.get("type") == "minimax":
+            node["class_type"], node["inputs"] = "CLIPLoaderGGUF", {"clip_name": GGUF_CLIP, "type": "minimax"}
+        elif ct == "MoGeInference" and os.environ.get("H3_MOGE_REFINE"):
+            inp["refine_steps"] = int(os.environ["H3_MOGE_REFINE"])   # optional override; upstream's 3 runs in ~14 s on MPS
+    for nid in [k for k, v in graph.items() if isinstance(v, dict) and v.get("class_type") in DROP]:
+        src = graph[nid].get("inputs", {}).get("model")
+        del graph[nid]
+        for node in graph.values():
+            for key, val in list(node.get("inputs", {}).items()):
+                if isinstance(val, list) and len(val) == 2 and str(val[0]) == nid:
+                    node["inputs"][key] = src
+    return graph
+
+
+UPSTREAM_HOSTS = ("http://127.0.0.1:8188", "http://localhost:8188")   # face_refine, make_ming, gen_music hard-code it
+
+
+def install_hook() -> None:
+    real = urllib.request.urlopen
+    here = f"http://127.0.0.1:{h3_local.PORT}"
+
+    def urlopen(req, *a, **kw):
+        if isinstance(req, str):
+            req = urllib.request.Request(req)
+        for h in UPSTREAM_HOSTS:
+            if isinstance(req, urllib.request.Request) and req.full_url.startswith(h):
+                req.full_url = here + req.full_url[len(h):]
+        if isinstance(req, urllib.request.Request) and req.full_url.endswith("/prompt") and req.data:
+            body = json.loads(req.data.decode("utf-8"))
+            if isinstance(body.get("prompt"), dict):
+                body["prompt"] = rewrite(body["prompt"])
+                req.data = json.dumps(body).encode("utf-8")
+                req.headers["Content-length"] = str(len(req.data))
+        return real(req, *a, **kw)
+    urllib.request.urlopen = urlopen
+
+
+def main() -> int:
+    home = h3_local.default_home()
+    root = home / "h3"
+    venv_py = root / "venv" / "bin" / "python"
+    tools = root / "upstream" / "tools"
+    if not venv_py.exists() or not tools.is_dir():
+        print("H3 本機路線或上游工具還沒裝：media_kit.py install h3local 先列下載量，使用者同意後加 --yes。")
+        return 1
+    if Path(sys.executable).resolve() != venv_py.resolve():
+        return subprocess.call([str(venv_py), "-I", str(Path(__file__).resolve()), *sys.argv[1:]])
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    if sys.argv[1] == "--list":
+        print("\n".join(sorted(p.stem for p in tools.glob("*.py"))))
+        return 0
+    tool = tools / (sys.argv[1] if sys.argv[1].endswith(".py") else sys.argv[1] + ".py")
+    if not tool.is_file():
+        print(f"上游沒有這支工具：{tool.name}（--list 看清單）")
+        return 2
+    os.environ.update({"COMFY_HOST": f"http://127.0.0.1:{h3_local.PORT}", "COMFY_DIR": str(root / "ComfyUI"),
+                       "H3_UNET": GGUF_UNET["ref2va"], "H3_CLIP": GGUF_CLIP, "H3_ATTENTION": "pytorch",
+                       "PYTORCH_ENABLE_MPS_FALLBACK": "1", "PYTHONUTF8": "1"})
+    install_hook()
+    proc = None if h3_local.server_up() else h3_local.start_server(root)
+    sys.path.insert(0, str(tools))
+    sys.argv = [str(tool), *sys.argv[2:]]
+    code = 0
+    try:
+        runpy.run_path(str(tool), run_name="__main__")
+    except SystemExit as e:
+        code = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+        if not isinstance(e.code, int) and e.code is not None:
+            print(e.code)
+    finally:
+        if proc and os.environ.get("H3_KEEP_SERVER") != "1":
+            proc.terminate()
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_H3_UPSTREAM_PY_96A129E5AD
 
 # media-asset-kit/scripts/kie_suno.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py")"
@@ -2880,8 +3293,7 @@ H3_FILES = [("unsloth/MiniMax-H3-GGUF", "minimax_h3_ref2va_pruned-Q8_0.gguf", "u
             ("Comfy-Org/MiniMax-H3", "vae/minimax_h3_video_vae_fp16.safetensors", "vae"),
             ("Comfy-Org/MiniMax-H3", "vae/minimax_h3_audio_vae_fp32.safetensors", "vae"),
             ("ZhengmingYu/DMAD", "minimax_h3/dmad_minimax_h3_4step_lora_critic.safetensors", None)]
-H3_DMAD_CONVERTER = ("https://raw.githubusercontent.com/mathruffian-dot/shanshiba-workflow-32gvram-64gram/HEAD/"
-                     "tools/dmad_lora_convert.py")
+H3_UPSTREAM_REPO = "https://github.com/mathruffian-dot/shanshiba-workflow-32gvram-64gram.git"   # tools/ only (sparse)
 H3_DMAD_COMFY = "dmad_h3_4step_lora_critic_comfy.safetensors"
 H3_PYTHON = "3.12"
 H3_MIN_RAM_GB = 64        # the only size it was run on; the DiT (21GB) and text encoder (18GB) load together
@@ -2928,10 +3340,12 @@ YUE2_TOKENS_PER_SEC = 25   # semantic tokens per second of audio (903 tokens mad
 YUE2_LICENSE = "CC BY-NC 4.0：不能商用；署名 YuE2（m-a-p/YuE2-3B），Mac 版經 mlx-Yue（vanch007/mlx-Yue2-3B）"
 # GB each component needs free before it starts (download + install + headroom)
 NEEDS_GB = {"sfx": 0.1, "separator": 3, "blender": 2, "breezyvoice": 8, "ming": 3, "drama3": 28, "music3": 18,
-            "yue2": 14, "acestep": 45, "qwenedit": 35, "qwenimage": 38, "upscale": 18, "breezetts": 10, "h3local": 50}
+            "yue2": 14, "acestep": 45, "qwenedit": 35, "qwenimage": 38, "upscale": 18, "breezetts": 10, "h3local": 50,
+            "h3motion": 8, "h3facerefine": 26, "vcswap": 4, "loratrain": 20}
 COMPONENTS = ["sfx", "separator", "blender", "breezyvoice", "ming", "drama3", "breezetts", "music3", "yue2", "acestep",
-              "qwenedit", "qwenimage", "upscale", "h3local"]
-BIG_COMPONENTS = {"drama3", "breezetts", "music3", "yue2", "acestep", "qwenedit", "qwenimage", "upscale", "h3local"}   # need --yes and are never part of "all"
+              "qwenedit", "qwenimage", "upscale", "h3local", "h3motion", "h3facerefine", "vcswap", "loratrain"]
+BIG_COMPONENTS = {"drama3", "breezetts", "music3", "yue2", "acestep", "qwenedit", "qwenimage", "upscale", "h3local",
+                  "h3motion", "h3facerefine", "vcswap", "loratrain"}   # need --yes and are never part of "all"
 
 
 # ---------------------------------------------------------------- basics
@@ -3170,6 +3584,12 @@ def component_status(home: Path) -> dict:
         "h3local": {"installed": h3_ready(home) and bool(state.get("h3local", {}).get("smoke")),
                     "path": str(home / "h3"), "apple_silicon": apple_silicon(),
                     "commit": git_head(home / "h3" / "ComfyUI") if (home / "h3" / "ComfyUI").exists() else None},
+        "h3motion": {"installed": h3x_ready(home, "h3motion"), "path": str(home / "h3" / "models"),
+                     "apple_silicon": apple_silicon()},
+        "h3facerefine": {"installed": h3x_ready(home, "h3facerefine"), "path": str(home / "h3" / "models"),
+                         "apple_silicon": apple_silicon()},
+        "vcswap": {"installed": vcswap_ready(home), "path": str(home / "vcswap"), "apple_silicon": apple_silicon()},
+        "loratrain": {"installed": loratrain_ready(home), "path": str(aitk_dir(home)), "apple_silicon": apple_silicon()},
         "upscale": {"installed": upscale_ready(home) and bool(state.get("upscale", {}).get("smoke")),
                     "path": str(home / "flashvsr"), "apple_silicon": apple_silicon(),
                     "commit": git_head(home / "flashvsr" / "vpipe") if (home / "flashvsr" / "vpipe").exists() else None},
@@ -3663,6 +4083,7 @@ def install_qwenimage(home: Path, dry: bool) -> dict:
 def h3_ready(home: Path) -> bool:
     root = home / "h3"
     return (venv_python(root / "venv").exists() and (root / "ComfyUI" / "main.py").exists()
+            and (root / "upstream" / "tools" / "h3_shot.py").exists()
             and (root / "ComfyUI" / "models" / "loras" / H3_DMAD_COMFY).exists()
             and all((root / "ComfyUI" / "models" / d / Path(f).name).exists() for _r, f, d in H3_FILES if d))
 
@@ -3711,6 +4132,10 @@ def install_h3local(home: Path, dry: bool) -> dict:
     else:
         step(["git", "clone", "--depth", "1", H3_GGUF_REPO, gguf])
     step([sys.executable, HERE / "h3_gguf_patch.py", gguf])
+    compat = comfy / "custom_nodes" / "media_kit_mac_compat"   # half-precision workarounds for core nodes (comfy_mac_compat.py)
+    compat.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HERE / "comfy_mac_compat.py", compat / "__init__.py")
+    up = upstream_tools(home)   # upstream's own tools (h3_shot.py, make_whitemodel.py, h3_edit.py ...), run by h3_upstream.py
     step(["uv", "python", "install", H3_PYTHON])
     if not venv_python(root / "venv").exists():
         step(["uv", "venv", "--python", H3_PYTHON, root / "venv"])
@@ -3728,12 +4153,9 @@ def install_h3local(home: Path, dry: bool) -> dict:
             link.symlink_to(models / f)
     dst = comfy / "models" / "loras" / H3_DMAD_COMFY
     if not dst.exists():
-        conv = root / "tools" / "dmad_lora_convert.py"
-        conv.parent.mkdir(parents=True, exist_ok=True)
-        fetch([H3_DMAD_CONVERTER], conv)
         dst.parent.mkdir(parents=True, exist_ok=True)
-        step([py, "-I", conv, models / H3_FILES[-1][1], dst])
-    info = {"comfyui": git_head(comfy), "comfyui_gguf": git_head(gguf), "memory_gb": round(ram),
+        step([py, "-I", up / "tools" / "dmad_lora_convert.py", models / H3_FILES[-1][1], dst])
+    info = {"comfyui": git_head(comfy), "comfyui_gguf": git_head(gguf), "upstream": git_head(up), "memory_gb": round(ram),
             "torch": run([py, "-c", "import torch; print(torch.__version__)"])}
     print("H3 試做：256×160、1 秒、DMAD 4 步（第一次要載入約 40GB 模型，約 3–5 分鐘）…", flush=True)
     smoke = root / "smoke"
@@ -3746,6 +4168,302 @@ def install_h3local(home: Path, dry: bool) -> dict:
         raise SystemExit("STOP：H3 試做失敗；看上面的訊息與 h3/comfy_server.log。")
     info["smoke"] = str(smoke / "clip.mp4")
     return info
+
+
+# Upstream's optional H3 add-ons on the Mac (measured 2026-11-26), downloaded from upstream's own pinned lists in
+# h3/upstream/setup (url + SHA-256 + size), so they follow upstream when it changes a file:
+#   h3motion     white-model motion reference (make_whitemodel.py, one person), action LoRAs, swap LoRAs (h3_edit.py recipes)
+#   h3facerefine small-face refine (face_refine.py): its LoRA and face detector, the FL2VA DiT as unsloth's GGUF (the
+#                upstream int8 file needs NVIDIA), the ComfyUI-H3-FaceRefine and NativeAudioLock nodes, ultralytics
+H3X_PARTS = {"h3motion": ["downloads_whitemodel.json", "downloads_action_loras.json", "downloads_swap.json"],
+             "h3facerefine": ["downloads_facerefine.json"]}
+H3X_SKIP = {"sam3.1_multiplex_fp16.safetensors",                 # only for 2+ tracked people; not run on the Mac
+            "minimax_h3_fl2va_pruned_int8_convrot.safetensors"}  # int8 needs NVIDIA: H3X_FL2VA instead
+H3X_FL2VA = ("unsloth/MiniMax-H3-GGUF", "minimax_h3_fl2va_pruned-Q8_0.gguf", "unet")
+# NativeAudioLock lives inside another repo and has no licence file, so upstream does not copy it either: fetch the one
+# file at the commit upstream names and accept it only if it is byte for byte the 71 lines read on 2026-11-26.
+H3X_AUDIOLOCK = ("Shrek3OnVH5/MiniMax-H3-NativeAudio-MusicVideo-Workflow", "11a95f6",
+                 "custom_nodes/ComfyUI-H3-NativeAudioLock/__init__.py",
+                 "ef93492fe79825632619fdfe226c37c744db5bf7e8fd34f219a222a4f1187846")
+H3X_PIP = ["ultralytics", "scipy"]   # ComfyUI-H3-FaceRefine's face detector; ultralytics is AGPL-3.0
+H3X_LICENSE = {"h3motion": "動作 LoRA、換角色 LoRA、白模模型依各自的模型卡；用在 H3 的產出仍受 MiniMax H3 Community License 約束",
+               "h3facerefine": "ComfyUI-H3-FaceRefine MIT；NativeAudioLock 沒有授權檔（只在本機用，不轉散布）；ultralytics "
+                               "AGPL-3.0；fl2v turbo LoRA 與 face_yolov8m 依模型卡；FL2VA 權重同 MiniMax H3 Community License"}
+
+
+def h3x_items(home: Path, comp: str) -> list[dict]:
+    up = home / "h3" / "upstream" / "setup"
+    items = []
+    for lst in H3X_PARTS[comp]:
+        for it in json.loads((up / lst).read_text(encoding="utf-8")):
+            if it["name"] in H3X_SKIP:
+                continue
+            sub = it["destination"].replace("\\", "/").split("/models/", 1)[-1].rsplit("/", 1)[0]
+            items.append({"name": it["name"], "urls": [it["url"]], "sha256": it.get("sha256"), "size": it.get("size"), "sub": sub})
+    if comp == "h3facerefine":
+        size, sha = published_lfs(H3X_FL2VA[0], H3X_FL2VA[1])
+        items.append({"name": H3X_FL2VA[1], "urls": [f"https://huggingface.co/{H3X_FL2VA[0]}/resolve/main/{H3X_FL2VA[1]}"],
+                      "sha256": sha, "size": size, "sub": H3X_FL2VA[2]})
+    return items
+
+
+def h3x_node(home: Path, name: str) -> tuple[str, str] | None:
+    """(repo, commit) of a custom node in upstream's setup/custom_nodes.txt."""
+    for line in (home / "h3" / "upstream" / "setup" / "custom_nodes.txt").read_text(encoding="utf-8").splitlines():
+        cols = [c.strip() for c in line.split("|")]
+        if not line.startswith("#") and len(cols) >= 3 and cols[0] == name:
+            return cols[1], cols[2]
+    return None
+
+
+def h3x_ready(home: Path, comp: str) -> bool:
+    models, nodes = home / "h3" / "ComfyUI" / "models", home / "h3" / "ComfyUI" / "custom_nodes"
+    try:
+        files = all((models / it["sub"] / it["name"]).exists() for it in h3x_items(home, comp)) if h3_ready(home) else False
+    except (OSError, ValueError, KeyError):
+        return False
+    if comp == "h3facerefine":
+        return files and (nodes / "ComfyUI-H3-FaceRefine" / "nodes.py").exists() and \
+            (nodes / "ComfyUI-H3-NativeAudioLock" / "__init__.py").exists()
+    return files
+
+
+def install_h3extras(home: Path, dry: bool, comp: str) -> dict:
+    root = home / "h3"
+    if not h3_ready(home):
+        raise SystemExit("STOP：先裝 h3local（media_kit.py install h3local），這些是它的附加元件。")
+    comfy, models = root / "ComfyUI", root / "models"
+    items = h3x_items(home, comp)
+    todo = [it for it in items if not (comfy / "models" / it["sub"] / it["name"]).exists()]
+    total = sum((it["size"] or 0) for it in todo) / 1e9
+    print({"h3motion": "H3 動作附加元件：白模（make_whitemodel.py，單人）、動作 LoRA、換角色／換頭 LoRA（h3_edit.py）",
+           "h3facerefine": "H3 遠景小臉修補（face_refine.py）：FL2VA DiT（unsloth GGUF）、fl2v turbo LoRA、臉部偵測、"
+                           "ComfyUI-H3-FaceRefine 與 NativeAudioLock 節點、ultralytics"}[comp])
+    for it in items:
+        here = it not in todo
+        print(f"  {it['sub']}/{it['name']}（{(it['size'] or 0) / 1e9:.2f}GB{'，已在本機' if here else ''}）")
+    print(f"  這次要下載約 {total:.1f}GB。授權：{H3X_LICENSE[comp]}。")
+    if dry:
+        return {"planned_gb": total}
+    for it in todo:
+        dst = models / it["sub"] / it["name"]
+        fetch(it["urls"], dst, it["size"], it["sha256"])
+        link = comfy / "models" / it["sub"] / it["name"]
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if link.is_symlink():
+            link.unlink()
+        link.symlink_to(dst)
+    info = {"files": len(items)}
+    if comp == "h3facerefine":
+        nodes, py = comfy / "custom_nodes", venv_python(root / "venv")
+        repo, commit = h3x_node(home, "ComfyUI-H3-FaceRefine") or (None, None)
+        if not repo:
+            raise SystemExit("STOP：上游 setup/custom_nodes.txt 沒有 ComfyUI-H3-FaceRefine；先看上游是否改了做法。")
+        fr = nodes / "ComfyUI-H3-FaceRefine"
+        if not (fr / ".git").exists():
+            step(["git", "clone", "--filter=blob:none", repo, fr])
+        step(["git", "-C", fr, "fetch", "--quiet", "origin"])
+        step(["git", "-C", fr, "checkout", "--quiet", commit])
+        lock = nodes / "ComfyUI-H3-NativeAudioLock" / "__init__.py"
+        fetch([f"https://raw.githubusercontent.com/{H3X_AUDIOLOCK[0]}/{H3X_AUDIOLOCK[1]}/{H3X_AUDIOLOCK[2]}"], lock,
+              None, H3X_AUDIOLOCK[3])
+        step(["uv", "pip", "install", "--python", py, "--upgrade"] + H3X_PIP)
+        info.update({"facerefine": commit, "audiolock": H3X_AUDIOLOCK[1]})
+    return info
+
+
+# Upstream's line fix vc_swap.py (swap one misread character in a finished clip, timing kept) on the Mac:
+# scripts/vc_swap_mac.py runs it unchanged with this toolkit's separator, Ming, BreezyVoice weights and local Whisper.
+VCSWAP_PYTHON = "3.12"
+VCSWAP_PACKAGES = ["numpy", "soundfile", "librosa", "praat-parselmouth", "pypinyin", "torch", "torchaudio",
+                   "faster-whisper", "opencc", "onnxruntime"]
+VCSWAP_NEEDS = ("breezyvoice", "separator", "ming")
+
+
+def upstream_tools(home: Path) -> Path:
+    """Sparse clone of upstream's tools/ and setup/ (shared by h3local, h3motion, h3facerefine and vcswap)."""
+    up = home / "h3" / "upstream"
+    if (up / ".git").exists():
+        step(["git", "-C", up, "pull", "--ff-only"])
+    else:
+        up.parent.mkdir(parents=True, exist_ok=True)
+        step(["git", "clone", "--depth", "1", "--filter=blob:none", "--sparse", H3_UPSTREAM_REPO, up])
+    step(["git", "-C", up, "sparse-checkout", "set", "tools", "setup/comfy_nodes"])
+    return up
+
+
+def vcswap_ready(home: Path) -> bool:
+    return venv_python(home / "vcswap" / "venv").exists() and (home / "h3" / "upstream" / "tools" / "vc_swap.py").exists()
+
+
+def install_vcswap(home: Path, dry: bool) -> dict:
+    status = component_status(home)
+    missing = [c for c in VCSWAP_NEEDS if not status.get(c, {}).get("installed")]
+    print(f"台詞換字（上游 vc_swap.py）：Python {VCSWAP_PYTHON} venv（{'、'.join(VCSWAP_PACKAGES)}，裝最新版，約 1GB）；"
+          "上游 tools 的 sparse clone；第一次跑時 torchaudio 會下載 MMS_FA 對齊模型約 1.2GB（CC-BY-NC，只限非營利）。"
+          f"要先裝：{'、'.join(VCSWAP_NEEDS)}。")
+    if missing:
+        raise SystemExit(f"STOP：還沒裝 {'、'.join(missing)}；先 media_kit.py install {' '.join(missing)}。")
+    if dry:
+        return {"planned_gb": 1.0}
+    root = home / "vcswap"
+    root.mkdir(parents=True, exist_ok=True)
+    up = upstream_tools(home)
+    step(["uv", "python", "install", VCSWAP_PYTHON])
+    if not venv_python(root / "venv").exists():
+        step(["uv", "venv", "--python", VCSWAP_PYTHON, root / "venv"])
+    py = venv_python(root / "venv")
+    step(["uv", "pip", "install", "--python", py, "--upgrade"] + VCSWAP_PACKAGES)
+    return {"upstream": git_head(up), "torch": run([py, "-c", "import torch; print(torch.__version__)"])}
+
+
+# Character LoRA on the Mac. Upstream makes a dataset from one bust portrait (tools/make_lora_dataset.py, Qwen-Image-Edit)
+# and trains with AI Toolkit on NVIDIA. Here the dataset is drawn by the image-generator route (Codex CLI, then Gemini)
+# and AI Toolkit (ostris, MIT; experimental Apple Silicon support through its own manager) trains Qwen-Image 2.1 from
+# the qwenimage weights already on this Mac. Its Qwen-Image 2.1 loader converts the diffusers key layout only when it
+# reads one .safetensors file (a folder leaves the fused img_mlp.gate_up weights empty), so the two transformer shards
+# are merged into one file once (about 14 GB). Measured 2026-11-26: 512 px, rank 16, bf16 about 4 s a step.
+AITK_REPO = "https://github.com/ostris/ai-toolkit.git"
+AITK_MERGED = "qwen_image_2.1_transformer_diffusers_bf16.safetensors"
+AITK_LICENSE = "AI Toolkit MIT；練出的 LoRA 跟著 Qwen-Image 2.1 的 Qwen RESEARCH LICENSE，只限研究與非商業使用"
+LORA_SHOTS = [   # (framing and action, light and place) for the dataset, in the spirit of upstream's VARIANTS list
+    ("close-up facing the camera with a soft smile", "blurred indoor background, window light"),
+    ("close-up, three-quarter view turned to the right, thoughtful look", "golden late-afternoon light"),
+    ("close-up, three-quarter view turned to the left, laughing", "sunny street behind"),
+    ("close-up exact side profile looking into the distance", "plain wall behind, soft backlight"),
+    ("medium shot sitting at a table holding a cup", "warm indoor light"),
+    ("medium shot leaning on a railing", "city skyline at sunset"),
+    ("full-body shot walking along a sidewalk", "bright daylight"),
+    ("full-body shot standing straight, front view", "plain light grey studio background"),
+    ("medium close-up looking surprised, eyes wide", "indoor neutral light"),
+    ("medium shot reading a book on a park bench", "green trees behind"),
+    ("close-up with the eyes closed, calm and peaceful", "soft warm light"),
+    ("medium shot waving hello", "train station platform, morning light"),
+]
+MERGE_SHARDS = """import json, sys
+from pathlib import Path
+from safetensors import safe_open
+from safetensors.torch import save_file
+src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+sd = {}
+for shard in sorted(set(json.loads((src / "diffusion_pytorch_model.safetensors.index.json").read_text())["weight_map"].values())):
+    with safe_open(str(src / shard), "pt") as f:
+        for k in f.keys():
+            sd[k] = f.get_tensor(k)
+part = dst.with_name(dst.name + ".part")
+save_file(sd, str(part), metadata={"format": "pt"})
+part.replace(dst)
+print(len(sd), "tensors")
+"""
+
+
+def aitk_dir(home: Path) -> Path:
+    return home / "ai-toolkit"
+
+
+def loratrain_ready(home: Path) -> bool:
+    root = aitk_dir(home)
+    return (root / ".venv" / "bin" / "python").exists() and (root / "models" / AITK_MERGED).exists()
+
+
+def install_loratrain(home: Path, dry: bool) -> dict:
+    src = qwen_image_dir(home) / "transformer"
+    print(f"角色 LoRA 訓練：AI Toolkit（{AITK_REPO}，預設分支）→ {aitk_dir(home)}，用它自己的 manager 安裝"
+          "（PyTorch MPS 版、套件、可攜 FFmpeg、網頁介面套件，約 3GB）；把本機 Qwen-Image 2.1 的 transformer 合成單檔"
+          f"（多佔約 14GB 硬碟，不用下載）。授權：{AITK_LICENSE}。要先裝 qwenimage。")
+    if not src.exists():
+        raise SystemExit("STOP：還沒裝 qwenimage（media_kit.py install qwenimage），訓練要用它的權重。")
+    if dry:
+        return {"planned_gb": 3.0}
+    root = aitk_dir(home)
+    if (root / ".git").exists():
+        step(["git", "-C", root, "pull", "--ff-only"])
+    else:
+        step(["git", "clone", "--depth", "1", AITK_REPO, root])
+    py = root / ".venv" / "bin" / "python"
+    # first time: the manager's install; afterwards its update --auto (what upstream's run_mac.zsh runs), since
+    # install refuses an existing .venv. A .venv moved from another folder no longer runs: rebuild it.
+    # (its python links into the repo's own .uv folder, so moving the repo breaks it)
+    if (root / ".venv").exists() and (not py.exists() or
+                                      subprocess.run([str(py), "-c", "import torch"], capture_output=True).returncode):
+        shutil.move(str(root / ".venv"), str(root / f".venv-broken-{int(time.time())}"))
+    step([sys.executable, "-m", "manager", "update" if py.exists() else "install", *(["--auto"] if py.exists() else [])],
+         cwd=root)
+    merged = root / "models" / AITK_MERGED
+    if not merged.exists():
+        merged.parent.mkdir(parents=True, exist_ok=True)
+        step([py, "-I", "-c", MERGE_SHARDS, src, merged])
+    return {"commit": git_head(root), "torch": run([py, "-c", "import torch; print(torch.__version__, torch.backends.mps.is_available())"])}
+
+
+def lora_dataset(home: Path, *, ref: str, trigger: str, desc: str, out: str, n: int = len(LORA_SHOTS)) -> int:
+    """Draw a character LoRA dataset from one bust portrait: <out>/NN.png + NN.txt (caption = trigger, look, this shot)."""
+    tool = HERE.parents[1] / "image-generator" / "scripts" / "codex_image.py"
+    if not tool.exists():
+        print("STOP：找不到 image-generator 的 codex_image.py；這一步用 Codex CLI（再 Gemini）畫圖。")
+        return 1
+    dst = Path(out).expanduser().resolve()
+    dst.mkdir(parents=True, exist_ok=True)
+    bad = 0
+    for i, (shot, light) in enumerate(LORA_SHOTS[:n], start=1):
+        png, txt = dst / f"{i:02d}.png", dst / f"{i:02d}.txt"
+        if not png.exists():
+            prompt = (f"Photorealistic photo of the same person as in the reference image: {desc}. {shot}, {light}. "
+                      "Keep the face, age, hairstyle and clothing exactly as in the reference. Natural skin texture, "
+                      "real camera photo. Exactly one person. No text, no logos, no watermark.")
+            done = subprocess.run([sys.executable, str(tool), "--prompt", prompt, "--ref", str(Path(ref).expanduser().resolve()),
+                                   "--out", str(png), "--shape", "square", "--size", "1024x1024"])
+            if done.returncode != 0 or not png.exists():
+                bad += 1
+                print(f"[dataset] {png.name} 沒畫出來", flush=True)
+                continue
+        txt.write_text(f"{trigger}, {desc}, {shot}, {light}", encoding="utf-8")
+        print(f"[dataset] {png}", flush=True)
+    print(f"[dataset] {n - bad}/{n} 張；訓練前逐張看，刪掉臉不像、多手多腳、有字的圖（png 和同名 txt 一起刪）。")
+    return 0 if bad < n else 1
+
+
+def lora_train(home: Path, *, dataset: str, name: str, out: str, steps: int = 1000, res: int = 512, rank: int = 16,
+               lr: float = 1e-4) -> int:
+    root = aitk_dir(home)
+    if not apple_silicon() or not loratrain_ready(home):
+        print("角色 LoRA 訓練還沒裝：media_kit.py install loratrain（要先有 qwenimage）。")
+        return 1
+    data = Path(dataset).expanduser().resolve()
+    pairs = [p for p in sorted(data.glob("*.png")) if p.with_suffix(".txt").exists()]
+    if len(pairs) < 8:
+        print(f"STOP：{data} 只有 {len(pairs)} 組圖＋說明，至少要 8 組（上游 24 張）。")
+        return 1
+    work = Path(out).expanduser().resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    cfg = {"job": "extension", "config": {"name": name, "process": [{
+        "type": "sd_trainer", "training_folder": str(work / "runs"), "device": "mps",
+        "network": {"type": "lora", "linear": rank, "linear_alpha": rank},
+        "save": {"dtype": "bf16", "save_every": max(100, steps // 2), "max_step_saves_to_keep": 2},
+        "datasets": [{"folder_path": str(data), "caption_ext": "txt", "caption_dropout_rate": 0.05,
+                      "cache_latents_to_disk": True, "resolution": [res]}],
+        "train": {"batch_size": 1, "cache_text_embeddings": True, "steps": steps, "gradient_accumulation": 1,
+                  "train_unet": True, "train_text_encoder": False, "gradient_checkpointing": True,
+                  "noise_scheduler": "flowmatch", "optimizer": "adamw", "lr": lr, "dtype": "bf16",
+                  "disable_sampling": True},
+        "model": {"name_or_path": str(root / "models" / AITK_MERGED), "extras_name_or_path": str(qwen_image_dir(home)),
+                  "arch": "qwen_image_2", "quantize": False, "quantize_te": False, "low_vram": False},
+        "sample": {"sampler": "flowmatch", "sample_every": 10 ** 9, "width": res, "height": res,
+                   "prompts": ["a portrait photo"], "seed": 42, "guidance_scale": 4, "sample_steps": 20}}]},
+        "meta": {"name": "[name]", "version": "1.0"}}
+    cfg_path = work / f"{name}.json"
+    cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"角色 LoRA 訓練：{len(pairs)} 張、{res}px、rank {rank}、{steps} 步（這台約每步 4 秒）；設定 {cfg_path}", flush=True)
+    t0 = time.time()
+    code = subprocess.call([str(root / ".venv" / "bin" / "python"), "run.py", str(cfg_path)], cwd=root,
+                           env={**os.environ, "PYTORCH_ENABLE_MPS_FALLBACK": "1"})
+    final = work / "runs" / name / f"{name}.safetensors"
+    if code != 0 or not final.exists():
+        print(f"STOP：訓練失敗（exit {code}）；看上面的訊息。")
+        return code or 1
+    shutil.copyfile(final, work / f"{name}.safetensors")
+    print(f"[ok] {work / f'{name}.safetensors'}  {time.time() - t0:.0f}s  （{AITK_LICENSE}）")
+    return 0
 
 
 def vt_bin(home: Path) -> Path:
@@ -3843,20 +4561,24 @@ INSTALLERS = {"sfx": install_sfx, "separator": install_separator, "blender": ins
               "breezyvoice": install_breezyvoice, "ming": install_ming, "drama3": install_drama3,
               "breezetts": install_breezetts,
               "music3": install_music3, "yue2": install_yue2, "acestep": install_acestep, "qwenedit": install_qwenedit,
-              "qwenimage": install_qwenimage, "upscale": install_upscale, "h3local": install_h3local}
+              "qwenimage": install_qwenimage, "upscale": install_upscale, "h3local": install_h3local,
+              "h3motion": lambda h, d: install_h3extras(h, d, "h3motion"),
+              "h3facerefine": lambda h, d: install_h3extras(h, d, "h3facerefine"), "vcswap": install_vcswap,
+              "loratrain": install_loratrain}
 
 
 def cmd_install(args: argparse.Namespace) -> int:
     home = args.home
     names = [c for c in COMPONENTS if c not in BIG_COMPONENTS] if "all" in args.components else args.components
     if "all" in args.components:
-        print("（drama3、breezetts、music3、yue2、acestep、qwenedit、qwenimage、upscale、h3local 各要下載約 7–42GB，不含在 all 裡；要裝就另外指名。）")
+        print("（drama3、breezetts、music3、yue2、acestep、qwenedit、qwenimage、upscale、h3local、h3motion、h3facerefine、vcswap、loratrain 要下載 1–42GB，不含在 all 裡；要裝就另外指名。）")
     folders = {"drama3": home / "drama3", "breezetts": home / "breeze-tts2", "music3": home / "music3", "yue2": home / "yue2", "acestep": home / "ace-step",
                "qwenedit": qwen_model_dir(home), "qwenimage": qwen_image_dir(home), "upscale": home / "flashvsr",
-               "h3local": home / "h3"}
+               "h3local": home / "h3", "h3motion": home / "h3" / "models", "h3facerefine": home / "h3" / "models",
+               "vcswap": home / "vcswap", "loratrain": home / "ai-toolkit"}
     for name in names:
         if name in ("ming", "drama3", "breezetts", "music3", "yue2", "acestep", "qwenedit", "qwenimage", "upscale",
-                    "h3local") and not apple_silicon():
+                    "h3local", "h3motion", "h3facerefine", "vcswap", "loratrain") and not apple_silicon():
             where = {"ming": "NVIDIA 電腦照 local-ai-short-film 上游的 make_ming.py。",
                      "music3": "NVIDIA 電腦照 local-ai-short-film 上游的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。",
                      "yue2": "NVIDIA 電腦照 local-ai-short-film 上游的 ComfyUI 流程（references/song-vocals.md〈在哪裡跑〉）。",
@@ -3866,7 +4588,11 @@ def cmd_install(args: argparse.Namespace) -> int:
                      "qwenedit": "其他電腦用 Agent 內建的生圖／改圖工具（image-generator）。",
                      "qwenimage": "其他電腦用 Agent 內建的生圖或 Codex CLI 生圖（image-generator）。",
                      "upscale": "NVIDIA 電腦照 local-ai-short-film 上游的 RTX VSR／FlashVSR（assemble.py --vsr）。",
-                     "h3local": "NVIDIA 電腦照 local-ai-short-film 上游 runtime 跑 H3；沒有就用 Colab 或雲端 H3。"}[name]
+                     "h3local": "NVIDIA 電腦照 local-ai-short-film 上游 runtime 跑 H3；沒有就用 Colab 或雲端 H3。",
+                     "h3motion": "NVIDIA 電腦照上游 setup/downloads_whitemodel.json 等清單安裝。",
+                     "h3facerefine": "NVIDIA 電腦照上游 docs〈遠景小臉精修〉安裝。",
+                     "vcswap": "Windows＋NVIDIA 電腦直接跑上游 tools/vc_swap.py。",
+                     "loratrain": "NVIDIA 電腦照上游用 AI Toolkit 訓練。"}.get(name, "")
             print(f"\n=== {name} ===\n{name} 只給 Apple Silicon Mac 用；{where}")
             if "all" in args.components:
                 continue
@@ -4581,7 +5307,7 @@ def edit(home: Path, *, images: list[str], prompt: str, out: str, fast: bool = F
 
 
 def image(home: Path, *, prompt: str, out: str, width: int = 1024, height: int = 1024, steps: int | None = None,
-          seed: int | None = None) -> int:
+          seed: int | None = None, loras: list[str] | None = None) -> int:
     """Text-to-image with Qwen-Image 2.1 (8-bit at load), offline. Width and height are rounded to multiples of 16."""
     root = home / "mflux"
     exe, model = venv_bin(root / "venv", "mflux-generate-qwen-2.1"), qwen_image_dir(home)
@@ -4602,6 +5328,11 @@ def image(home: Path, *, prompt: str, out: str, width: int = 1024, height: int =
            "--output", dst, "--no-exif"]   # no prompt in the PNG
     if seed is not None:
         cmd += ["--seed", str(seed)]
+    for spec in loras or []:   # PATH or PATH:SCALE; not baked in, so a small character LoRA keeps all of its update
+        path, _, scale = spec.rpartition(":") if spec.rpartition(":")[2].replace(".", "", 1).isdigit() else (spec, "", "1.0")
+        cmd += ["--lora", str(Path(path).expanduser().resolve()), scale]
+    if loras:
+        cmd += ["--no-bake-lora"]
     env = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
     print(f"本機生圖（Qwen-Image 2.1）：{width}×{height}，{steps or QWEN_IMAGE_STEPS} 步…", flush=True)
     t0 = time.time()
@@ -4693,7 +5424,16 @@ def cmd_upscale(args: argparse.Namespace) -> int:
 
 def cmd_image(args: argparse.Namespace) -> int:
     return image(args.home, prompt=read_text_arg(args.prompt), out=args.out, width=args.width, height=args.height,
-                 steps=args.steps, seed=args.seed)
+                 steps=args.steps, seed=args.seed, loras=args.lora)
+
+
+def cmd_lora_dataset(args: argparse.Namespace) -> int:
+    return lora_dataset(args.home, ref=args.ref, trigger=args.trigger, desc=args.desc, out=args.out, n=args.n)
+
+
+def cmd_lora_train(args: argparse.Namespace) -> int:
+    return lora_train(args.home, dataset=args.dataset, name=args.name, out=args.out, steps=args.steps, res=args.res,
+                      rank=args.rank, lr=args.lr)
 
 
 def cmd_edit(args: argparse.Namespace) -> int:
@@ -4816,7 +5556,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--height", type=int, default=1024)
     p.add_argument("--steps", type=int, help=f"預設 {QWEN_IMAGE_STEPS}（上游做法）")
     p.add_argument("--seed", type=int)
+    p.add_argument("--lora", action="append", help="角色 LoRA（lora-train 練的），PATH 或 PATH:強度，可重複；不烘進模型")
     p.set_defaults(func=cmd_image)
+    p = sub.add_parser("lora-dataset", help="角色 LoRA 訓練圖：用一張半身定妝照，經 Codex CLI（再 Gemini）畫多景別、多角度")
+    p.add_argument("--ref", required=True, help="半身定妝照")
+    p.add_argument("--trigger", required=True, help="觸發詞，例如 xyun_local")
+    p.add_argument("--desc", required=True, help="英文外觀描述（年齡、臉、髮型、衣服）")
+    p.add_argument("--out", required=True)
+    p.add_argument("--n", type=int, default=len(LORA_SHOTS))
+    p.set_defaults(func=cmd_lora_dataset)
+    p = sub.add_parser("lora-train", help="訓練角色 LoRA（AI Toolkit，Qwen-Image 2.1，Apple Silicon，不能商用）")
+    p.add_argument("--dataset", required=True, help="png＋同名 txt 的資料夾（lora-dataset 的輸出，先逐張看過）")
+    p.add_argument("--name", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--steps", type=int, default=1000)
+    p.add_argument("--res", type=int, default=512)
+    p.add_argument("--rank", type=int, default=16)
+    p.add_argument("--lr", type=float, default=1e-4)
+    p.set_defaults(func=cmd_lora_train)
     p = sub.add_parser("upscale", help="影片放大到 1080p（Apple Silicon）：近景、中景 Apple 內建，全景、舞蹈 FlashVSR+ 2 倍")
     p.add_argument("input")
     p.add_argument("--out", required=True)
@@ -5832,6 +6589,190 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MUSIC3_SONG_PY_6443566F2F
+
+# media-asset-kit/scripts/vc_swap_mac.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_VC_SWAP_MAC_PY_77FA0585C2'
+#!/usr/bin/env python3
+"""Run upstream's line-fix tool vc_swap.py (replace a misread character in a finished clip, keep the timing) on an
+Apple Silicon Mac (media-asset-kit, component vcswap).
+
+Upstream runs it on Windows with CUDA and a ComfyUI Ming node. Here the same tool runs unchanged, with four parts
+handed to what this toolkit already has on the Mac:
+  - voice/background split: the separator component's audio-separator and BS-RoFormer model;
+  - the character's voice speaking the right character: `media_kit.py ming` (Ming 3.0 on mlx), four takes, the one
+    whose transcript matches best is kept (upstream's make_ming.py needs its ComfyUI node);
+  - whole-line voice conversion: upstream's cosy_vc.py with the breezyvoice component's weights, on the CPU;
+  - the report's transcripts: faster-whisper large-v3-turbo already in the Hugging Face cache, on the CPU (upstream asks
+    for large-v3 on CUDA).
+Character timing uses upstream's pron_check.py (torchaudio MMS_FA forced alignment: the model, about 1.2 GB, downloads on
+first use and is CC-BY-NC, so it is for non-commercial work).
+
+  python3 vc_swap_mac.py job.json          # job.json exactly as in upstream's vc_swap.py docstring
+
+It re-runs itself with the vcswap venv's Python.
+"""
+from __future__ import annotations
+
+import difflib
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TURBO = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
+
+
+def default_home() -> Path:
+    if os.environ.get("MEDIA_KIT_HOME"):
+        return Path(os.environ["MEDIA_KIT_HOME"]).expanduser()
+    base = Path(os.environ.get("AGENT_DATA_HOME", Path.home() / ".local" / "share" / "agent-tools"))
+    return base / "media-asset-kit"
+
+
+# cosy_vc.py runs in the breezyvoice venv with BreezyVoice/winstub first on PYTHONPATH, so a sitecustomize.py there
+# patches that one process: torchaudio 2.9+ dropped set_audio_backend (cosyvoice's data pipeline still calls it) and
+# reads/writes files only through torchcodec, which the breezyvoice venv does not have.
+SITECUSTOMIZE = '''# written by media-asset-kit vc_swap_mac.py (only on cosy_vc.py's PYTHONPATH)
+try:
+    import torchaudio
+except Exception:
+    torchaudio = None
+if torchaudio is not None:
+    import importlib.util
+    if not hasattr(torchaudio, "set_audio_backend"):
+        torchaudio.set_audio_backend = lambda *a, **k: None
+    if importlib.util.find_spec("torchcodec") is None:
+        import numpy as np
+        import soundfile as sf
+        import torch
+
+        def _load(path, *a, **k):
+            data, sr = sf.read(str(path), dtype="float32", always_2d=True)
+            return torch.from_numpy(np.ascontiguousarray(data.T)), sr
+
+        def _save(path, src, sample_rate, *a, **k):
+            x = src.detach().cpu().float().numpy()
+            sf.write(str(path), x.T if x.ndim == 2 else x, int(sample_rate))
+        torchaudio.load, torchaudio.save = _load, _save
+'''
+
+
+def ai_root(home: Path) -> Path:
+    """A small folder shaped like upstream's C:\\AI, made of links to this toolkit's components."""
+    root = home / "vcswap" / "airoot"
+    bv, sep = home / "breezyvoice", home / "separator"
+    stub = root / "BreezyVoice" / "winstub"
+    if stub.is_symlink():
+        stub.unlink()
+    stub.mkdir(parents=True, exist_ok=True)
+    (stub / "sitecustomize.py").write_text(SITECUSTOMIZE, encoding="utf-8")
+    links = {root / "BreezyVoice" / "code": bv / "code", root / "BreezyVoice" / "model": bv / "model",
+             root / "BreezyVoice" / "venv": bv / "venv", stub / "tn": bv / "textstub" / "tn",
+             root / "Voice" / "models" / "separator": sep / "models"}
+    for link, target in links.items():
+        if not target.exists():
+            raise SystemExit(f"STOP：缺 {target}；先裝 breezyvoice 與 separator（media_kit.py install breezyvoice separator）。")
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if link.is_symlink() and Path(os.readlink(link)) != target:
+            link.unlink()
+        if not link.exists():
+            link.symlink_to(target)
+    return root
+
+
+def hanzi(s: str) -> str:
+    return "".join(c for c in s if "\u4e00" <= c <= "\u9fff" or c.isdigit())
+
+
+def main() -> int:
+    home = default_home()
+    venv_py = home / "vcswap" / "venv" / "bin" / "python"
+    tools = home / "h3" / "upstream" / "tools"
+    if not venv_py.exists() or not (tools / "vc_swap.py").exists():
+        print("vcswap 還沒裝：media_kit.py install vcswap（要先有 h3local 的上游工具、breezyvoice、separator、ming）。")
+        return 1
+    if Path(sys.executable).resolve() != venv_py.resolve():
+        return subprocess.call([str(venv_py), "-I", str(Path(__file__).resolve()), *sys.argv[1:]])
+    if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+
+    root = ai_root(home)
+    os.environ.update({"AI_ROOT": str(root), "PY_BREEZYVOICE": str(home / "breezyvoice" / "venv" / "bin" / "python"),
+                       "AUDIO_SEPARATOR": str(home / "separator" / "venv" / "bin" / "audio-separator"),
+                       "PYTHONUTF8": "1"})
+    sys.path.insert(0, str(tools))
+    import faster_whisper
+    import opencc
+    import soundfile as sf
+    import vc_swap as vc
+
+    real_whisper = faster_whisper.WhisperModel
+
+    class Whisper(real_whisper):   # upstream asks for large-v3 on CUDA
+        def __init__(self, *_a, **_k):
+            super().__init__(TURBO, device="cpu", compute_type="int8")
+
+        def transcribe(self, audio, *a, **k):
+            # current PyAV dropped an argument faster-whisper's own file decoder passes, so read the wav here
+            if isinstance(audio, (str, Path)):
+                import librosa
+                audio, _sr = librosa.load(str(audio), sr=16000, mono=True)
+            return super().transcribe(audio, *a, **k)
+    faster_whisper.WhisperModel = Whisper
+    to_simplified = opencc.OpenCC("t2s")
+    asr = None
+
+    def ming(work, items, ref, ref_text):
+        nonlocal asr
+        asr = asr or Whisper()
+        out = work / "ming"
+        (out / "cand").mkdir(parents=True, exist_ok=True)
+        got = {}
+        for name, text in items:
+            want = to_simplified.convert(hanzi(text))
+            if want and want == to_simplified.convert(hanzi(ref_text))[-len(want):]:
+                print(f"[ming] 注意：要念的「{text}」跟參考音逐字稿的結尾一樣，Ming 會以為念完了、立刻收尾"
+                      "（2026-11-26 實測）；換一段別句話的參考音，或在 swaps 裡用 tts 寫另一句含這個字的話。", flush=True)
+            best = (-1.0, None)
+            for k in range(1, 9):   # four takes, then four more if none is right (upstream: seeds 4 + extra_seeds 4)
+                if k == 5 and best[0] >= 0.9:
+                    break
+                cand = out / "cand" / f"{name}_s{k}.wav"
+                if not cand.exists():
+                    subprocess.run([sys.executable, str(HERE / "media_kit.py"), "ming", "--text", text, "--ref-audio",
+                                    str(ref), "--ref-text", ref_text, "--out", str(cand)], check=True)
+                sec = sf.info(str(cand)).duration
+                if sec < 0.12 * max(1, len(want)):   # an empty or cut-off take: skip it without asking Whisper
+                    print(f"[ming] {name} take {k}: 只有 {sec:.1f} 秒，跳過", flush=True)
+                    continue
+                segs, _ = asr.transcribe(str(cand), language="zh", initial_prompt="以下是台灣國語的對話。")
+                heard = to_simplified.convert(hanzi("".join(s.text for s in segs)))
+                score = difflib.SequenceMatcher(None, want, heard).ratio()
+                print(f"[ming] {name} take {k}: 「{heard}」 {score:.2f}", flush=True)
+                if score > best[0]:
+                    best = (score, cand)
+                if score == 1.0:
+                    break
+            if best[1] is None:
+                raise SystemExit(f"[ming] {name}：8 次都沒念出來；換參考音或改 tts 的寫法再跑。")
+            shutil.copyfile(best[1], out / f"{name}.wav")
+            got[name] = out / f"{name}.wav"
+        return got
+
+    vc.ming = ming
+    sys.argv = [str(tools / "vc_swap.py"), sys.argv[1]]
+    vc.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_VC_SWAP_MAC_PY_77FA0585C2
 
 # media-asset-kit/scripts/vocal_bed.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py")"
