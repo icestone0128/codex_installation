@@ -547,7 +547,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-ffmpeg` | FFmpeg Full muxing, fades, normalization, ducking filters, stream mapping, and audio-only revision/remux. |
 | `audio-mix-audio` | `video-processing-automation/scripts/mix_audio.py` for BGM ducking without reframing. |
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
-| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs ACE-Step locally through `media_kit.py song` (`install acestep` only lists the 30-38 GB download until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). |
+| `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -822,8 +822,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.4.8"
-  last-updated: "2026-11-25"
+  version: "0.4.9"
+  last-updated: "2026-11-26"
 ---
 
 # 程式動畫影片
@@ -872,7 +872,7 @@ metadata:
 - 要旁白、卻不知道男聲或女聲（全域 TTS 規則）。和其他問題分開，一次只問這一件。
 - 缺少無法替代的素材，例如說有附歌卻讀不到、要做歌詞 MV 卻沒有歌詞文字、主角是某個標誌或某位真人卻沒給素材。
 
-想做有人聲的歌詞 MV 卻還沒有歌：Agent 寫歌詞與曲風描述；使用者有付費 Suno 方案時（免費方案等於沒有 Suno），有 Kie.ai key 就用 Kie.ai 生成，沒有 key 就由 Agent 代操作 Suno 網頁，見 [references/music-video-mode.md](references/music-video-mode.md)〈0. 還沒有歌〉。使用者沒有 Suno 或明講不用 Suno 時，改照 `media-asset-kit` 的 `references/song-vocals.md` 選路：不營利用 YuE2，要營利用 ACE-Step 1.5 XL；哪台電腦跑得了（NVIDIA 用上游 runtime，Apple Silicon Mac 統一記憶體 32GB 以上可在本機跑 ACE-Step）、跑不了 YuE2 時怎麼辦，以該檔〈在哪裡跑〉與選路規則為準。
+想做有人聲的歌詞 MV 卻還沒有歌：Agent 寫歌詞與曲風描述；使用者有付費 Suno 方案時（免費方案等於沒有 Suno），有 Kie.ai key 就用 Kie.ai 生成，沒有 key 就由 Agent 代操作 Suno 網頁，見 [references/music-video-mode.md](references/music-video-mode.md)〈0. 還沒有歌〉。使用者沒有 Suno 或明講不用 Suno 時，改照 `media-asset-kit` 的 `references/song-vocals.md` 選路：不營利用 YuE2，要營利用 ACE-Step 1.5 XL；哪台電腦跑得了（NVIDIA 用上游 runtime，Apple Silicon Mac 統一記憶體 32GB 以上兩個都可在本機跑）、跑不了 YuE2 時怎麼辦，以該檔〈在哪裡跑〉與選路規則為準。
 
 ## 安全與費用邊界
 
@@ -907,7 +907,7 @@ metadata:
 完整細節在 [references/production-workflow.md](references/production-workflow.md)，歌詞 MV 另讀 [references/music-video-mode.md](references/music-video-mode.md)。
 
 2. **核心訊息與逐鏡表**：`planning/SCRIPT.md` 寫一句核心訊息，`planning/SHOTS.md` 每一鏡都寫「正在發生的動作」和「怎麼帶到下一鏡」。不准有只換靜態圖的鏡頭。
-3. **聲音先行**：有歌或旁白錄音時，`audio_probe.py` 量長度，片長就是音檔長度；歌詞用 `lyrics_timeline.py` 建逐句時間表，聽寫跑主要結果（共用正式路線）加本機整首第二意見（`stt_words.py`），只取時間、字永遠用原稿。沒有音訊時用 `synth_score.py` 生成原創配樂。不改原曲速度、音高與演唱。
+3. **聲音先行**：有歌或旁白錄音時，`audio_probe.py` 量長度，片長就是音檔長度；歌詞用 `lyrics_timeline.py` 建逐句時間表，聽寫跑主要結果（共用正式路線）加本機整首第二意見（`stt_words.py`），只取時間、字永遠用原稿。沒有音訊時配樂 MiniMax Music 3 優先（Apple Silicon Mac 用 `media-asset-kit` 的 `media_kit.py score`，NVIDIA 電腦用 `local-ai-short-film` 上游 runtime），不能用時才用 `synth_score.py` 生成原創配樂（2026-11-26 決定），做法見 production-workflow.md〈沒有任何音訊〉。不改原曲速度、音高與演唱。
 4. **做動畫**：複製 `assets/starter/` 成 `project/`，所有動作、鏡頭、Canvas、字幕掛在同一條 seek 驅動的時間軸上。字幕只從 `timeline.js` 產生，指定文字逐字照抄 `BRIEF.md`。
 5. **試片**：`make_pilot.py` 算 10–15 秒試片（有歌詞時延到第一句之後），跑 `check_render.py`，逐張看抽查畫面。
 
@@ -2101,7 +2101,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/brief-template.md" <
 | 旁白（A） | 先問男聲或女聲，`narrate_lines.py` 走 voice-reply，`voice_meta.py` 用原稿子句對時間 | `engines.json`、`audio_meta.json` |
 | 配色與字型（A） | `theme.json` 三色＋單一字型，`theme.py` 套用，最後字型瘦身 | 套色後的 contact sheet |
 | 先量音檔、文字不改 | 步驟 3 `audio_probe.py`、`lyrics_timeline.py` | `check` 0 錯誤 |
-| 沒音訊就做原創配樂 | 步驟 3 `synth_score.py` | `score.json` 記錄參數 |
+| 沒音訊就做配樂 | 步驟 3：MiniMax Music 3 優先（`media_kit.py score`），不能用時 `synth_score.py` | Music 3 記 `<name>_meta.json` 與 AI 生成標示；`synth_score.py` 記 `track.json` |
 | 想要有人聲的歌但還沒有 | Agent 寫歌詞與曲風，使用者在 Suno 網頁做好交回（`music-video-mode.md` 第 0 節）；沒有 Suno 時照 `media-asset-kit` 的 `references/song-vocals.md` 改用 YuE2（不營利）或 ACE-Step 1.5 XL（營利） | 交回的 MP3 與歌詞文字檔；開源模型另記實際模型與授權 |
 | 先試片再全片 | 步驟 5 `make_pilot.py` | 試片的 `render_check.json` |
 | 抽查與修正 | 步驟 6 `check_render.py` 加上親眼看畫面 | `PASS` 與看過的畫面清單 |
@@ -2590,7 +2590,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 
 ## 刻意沒用到的 HyperFrames 選配
 
-`hyperframes doctor` 會列出 Whisper、Kokoro、MusicGen：旁白對時間用原稿加停頓偵測（不用 Whisper），旁白走 `voice-reply`（不用 Kokoro 或 HeyGen TTS），沒有音訊的 B 模式短片用 `synth_score.py`（不用 MusicGen）。
+`hyperframes doctor` 會列出 Whisper、Kokoro、MusicGen：旁白對時間用原稿加停頓偵測（不用 Whisper），旁白走 `voice-reply`（不用 Kokoro 或 HeyGen TTS），沒有音訊的 B 模式短片配樂 MiniMax Music 3 優先、不能用時用 `synth_score.py`（不用 MusicGen）。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_HARDWARE_MD_A049D36BD1
 
 # code-animation-video/references/media-layers.md
@@ -2847,7 +2847,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/music-video-mode.md"
 - **有付費 Suno 方案、沒有 Kie.ai key**（免費方案不能下載，等於沒有 Suno）：Agent 用瀏覽器代操作 Suno 網頁的自訂（Custom）模式，貼上歌詞、曲風與歌名，按生成前確認一次；使用者要先登入，碰到登入頁或驗證碼就停下來請使用者處理。瀏覽器工具用不了時，改成使用者自己貼上生成後交回。使用者只想描述主題、讓 Suno 自己寫詞時，用簡易模式，完成後把 Suno 寫的歌詞整段抄回來。
 - **交出兩個檔案**：選定的 MP3，以及和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標記）。一次生成多個版本時，讓使用者聽過挑一個。
 - **界線**：Kie.ai 是第三方轉接，不是 Suno 官方 API；不接其他轉接服務。公開或營利使用前，請使用者確認自己的 Suno 方案與 Kie.ai 條款能不能商用。
-- **沒有 Suno，或使用者明講不用 Suno**：不要自己換別的服務。先問這首歌會不會用在營利作品，再照 `song-vocals.md` 選路：不營利用 YuE2（CC BY-NC 4.0），要營利或分不清用 ACE-Step 1.5 XL（MIT）。哪台電腦跑得了以 `song-vocals.md`〈在哪裡跑〉為準：NVIDIA 電腦用 `local-ai-short-film` 上游 runtime；Apple Silicon Mac 統一記憶體 32GB 以上可用 `media_kit.py song` 在本機跑 ACE-Step（YuE2 在 Mac 上跑不了，不營利時改用 ACE-Step 並寫明原因）。兩個都跑不了就停下來，告訴使用者只剩 Suno。上面寫好的歌詞可以直接沿用，曲風描述照 `song-vocals.md` 步驟 1 重排。
+- **沒有 Suno，或使用者明講不用 Suno**：不要自己換別的服務。先問這首歌會不會用在營利作品，再照 `song-vocals.md` 選路：不營利用 YuE2（CC BY-NC 4.0），要營利或分不清用 ACE-Step 1.5 XL（MIT）。哪台電腦跑得了以 `song-vocals.md`〈在哪裡跑〉為準：NVIDIA 電腦用 `local-ai-short-film` 上游 runtime；Apple Silicon Mac 統一記憶體 32GB 以上可用 `media_kit.py song --engine yue2`（不營利）或 `--engine acestep`（營利）在本機跑。兩個都跑不了就停下來，告訴使用者只剩 Suno。上面寫好的歌詞可以直接沿用，曲風描述照 `song-vocals.md` 步驟 1 重排。
 - 拿到檔案後，就是一般的「使用者提供的歌曲」：在 `TOOL_EVALUATION.md` 的 `asset-user-provided` 記交回的檔案，`audio-song-generation` 記這首歌怎麼來的（Suno 經 Kie.ai 或網頁，或 YuE2／ACE-Step 與授權），接著照下面第 1 節處理。
 
 ## 1. 原稿與音檔
@@ -3166,7 +3166,7 @@ HYPERFRAMES_SKIP_SKILLS=1 npx --yes hyperframes@latest doctor
 | `motion-gsap` | selected | 單一時間軸 |
 | `motion-waapi-css`、`motion-three-webgl` 等 | not-needed 或 fallback | 這支片是否需要 3D、Lottie |
 | `asset-user-provided` | selected 或 not-needed | 實際拿到哪些檔案 |
-| `audio-song-generation` | 歌詞 MV 沒有歌時 selected，其餘 not-needed | 走 Suno（Kie.ai 或網頁代操作）或 YuE2／ACE-Step（哪一個、營利與否、授權）；使用者自己給歌時是 not-needed |
+| `audio-song-generation` | 歌詞 MV 沒有歌時 selected，其餘 not-needed | 走 Suno（Kie.ai 或網頁代操作）或 YuE2／ACE-Step（哪一個、營利與否、授權）；使用者自己給歌時是 not-needed。只有配樂時也是 not-needed，理由寫配樂用 Music 3（含 AI 生成標示）或改用 `synth_score.py` 的原因 |
 | `asset-image-generator` | 通常 not-needed | 不用生成圖畫字；只在需要插畫素材時才考慮 |
 | `stt-groq`／`stt-faster-whisper` | 有歌詞或旁白時兩者都 selected | Groq 是主要結果，本機整首是第二意見；只拿時間，不拿文字；上傳同意狀態 |
 | `voice-*` | 通常 not-needed | 使用者自己的歌或旁白不經 TTS |
@@ -3222,7 +3222,28 @@ python3 "$SKILL/scripts/audio_probe.py" "$V/project/audio/track.mp3" --out "$V/p
 - 段落估計（`energy_blocks`）與速度只是起點，常常一整段都判成同一級。段落邊界以聽寫時間與 `lyrics_timeline.py sections` 為準。
 - 歌詞或旁白稿的時間表與聽寫，見 [music-video-mode.md](music-video-mode.md)；旁白的做法相同，`init` 時加 `--kind narration`。
 
-沒有任何音訊：
+沒有任何音訊：配樂 **MiniMax Music 3 優先，不能用時才用 `synth_score.py`**（2026-11-26 決定，和 `local-ai-short-film` 的上游一樣用 Music 3 做純器樂）。
+
+**1. MiniMax Music 3（優先）**
+
+Apple Silicon Mac（統一記憶體 32GB 以上）用 `media-asset-kit` 的 `score`：
+
+```bash
+K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
+python3 "$K" score --style "warm gentle classroom underscore. Arrangement: piano, pizzicato strings, soft marimba" \
+  --secs 32 --bpm 84 --out "$V/planning/score"
+```
+
+- `--secs` 等於片長；`--style` 寫曲風、情緒走向與配器（英文較穩），不必寫「不要人聲」，`score` 會自己加。它照上游做 3 版、挑人聲殘留最低的那版（印在 `PICK` 那行，`bed_meta.json` 也有），連挑版約 13 分鐘，用背景執行。
+- 還沒裝時 `media_kit.py install music3` 先列下載量（約 14GB），使用者同意才加 `--yes`。
+- 挑中的那版剪成片長、結尾約 2 秒淡出，存成 `$V/project/audio/track.wav`：`ffmpeg -i <PICK 的檔> -t <片長> -af "afade=t=out:st=<片長−2>:d=2" "$V/project/audio/track.wav"`。比片長短時照 `PICK` 的提示循環接上（交叉淡化約 3 秒），不要放慢。
+- 拍點用 `audio_probe.py track.wav` 的 `beat_times`（Music 3 沒有 `track.json`）。轉場音、強調音另用 `media_kit.py sfx` 找音效，不需要就不加。
+- 先給使用者聽過再往下做。`ASSETS.md` 記「MiniMax Music 3 生成（`mlx-community/MiniMax-Music3-mxfp8`），seed 與參數見 `bed_meta.json`」。授權：公開發布要在片中或說明欄清楚標示配樂是 AI 生成，不論營利與否；營利作品另在片尾標示「MiniMax-Music3」。這兩點寫進 `DELIVERY.md`。
+- Windows＋NVIDIA 已照 `local-ai-short-film` 裝好上游 runtime 時，改在 ComfyUI 開著的情況下用上游 `tools/gen_music3.py`（`--caption-file`、`--lyrics-file`、`--seconds`、`--seed`、`--out`）：歌詞檔只放約 14 個 `[Instrumental]` 標籤、caption 寫明不要人聲，做 seed 61–63 三版，用 `media_kit.py stems` 分出人聲軌比殘留，再給人聽。
+
+**2. `synth_score.py`（Music 3 不能用時）**
+
+不是 Apple Silicon Mac 又沒有上游 runtime、記憶體不夠、Music 3 沒裝而使用者不同意下載，或使用者明講不要 AI 生成的配樂時才用；`DELIVERY.md` 寫明為什麼沒用 Music 3。
 
 ```bash
 python3 "$SKILL/scripts/synth_score.py" --duration 32 --mood warm --bpm 84 \
@@ -7843,10 +7864,11 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/synth_score.py" <<'AGEN
 #!/usr/bin/env python3
 """Write an original, licence-free music bed with optional accents.
 
-Use it only when the user supplied no song or narration and the video still
-needs sound. The score is generated from a chord loop, so it carries no third-
-party rights. A JSON sidecar lists the exact beat and bar times, which lets the
-composition land motion on the beat.
+Use it only when the user supplied no song or narration, the video still
+needs sound, and MiniMax Music 3 cannot be used (it is tried first; see
+references/production-workflow.md). The score is generated from a chord loop,
+so it carries no third-party rights. A JSON sidecar lists the exact beat and
+bar times, which lets the composition land motion on the beat.
 
     synth_score.py --duration 32 --mood warm --hits 0.5,30 --whoosh 8,16,24 --out score.wav
 

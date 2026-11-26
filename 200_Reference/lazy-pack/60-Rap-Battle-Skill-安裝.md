@@ -65,8 +65,8 @@ name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
-  version: "0.2.2"
-  last-updated: "2026-11-13"
+  version: "0.2.3"
+  last-updated: "2026-11-26"
 ---
 
 # 饒舌對決影片
@@ -112,7 +112,7 @@ metadata:
 
 ### 歌
 
-照 `media-asset-kit` 的 `references/song-vocals.md` 選路，不另設一套。兩人各生一首；歌詞依 `battle.json` 的 `rappers.<A|B>.lyrics` 組，每段 `[段落名]` 開頭、逐行放 `sing` 欄位；曲風文字用 `rappers.<A|B>.suno_style`。每次送出前先報點數，使用者同意才送。挑好的歌放成 `song/A.mp3`、`song/B.mp3`。沒有 Suno 且不營利時才用 YuE2，換之前先問使用者，營利作品不能用。在 Colab 是 `film … yue`：`film` 只把 `out/` 同步回來，雲端挑的第一名留在機器的 `song/`，關機就沒了。所以 `yue` 跑完，給使用者聽 `out/yue/<A|B>/` 的候選（排序在 `pick.json`），定案的那首（就算是第一名）用 ffmpeg 轉成本機片資料夾的 `song/A.mp3`、`song/B.mp3`，下一次 `film` 會一起上傳。
+照 `media-asset-kit` 的 `references/song-vocals.md` 選路，不另設一套。兩人各生一首；歌詞依 `battle.json` 的 `rappers.<A|B>.lyrics` 組，每段 `[段落名]` 開頭、逐行放 `sing` 欄位；曲風文字用 `rappers.<A|B>.suno_style`。每次送出前先報點數，使用者同意才送。挑好的歌放成 `song/A.mp3`、`song/B.mp3`。沒有 Suno 且不營利時才用 YuE2，換之前先問使用者，營利作品不能用。在 Colab 是 `film … yue`：`film` 只把 `out/` 同步回來，雲端挑的第一名留在機器的 `song/`，關機就沒了。所以 `yue` 跑完，給使用者聽 `out/yue/<A|B>/` 的候選（排序在 `pick.json`），定案的那首（就算是第一名）用 ffmpeg 轉成本機片資料夾的 `song/A.mp3`、`song/B.mp3`，下一次 `film` 會一起上傳。Apple Silicon Mac（統一記憶體 32GB 以上）也可以不開機，在本機用 `media_kit.py song --engine yue2` 每人生一首（照 `song-vocals.md`〈Apple Silicon Mac：YuE2〉，風格用 `suno_style` 照該檔步驟 1 重排、BPM 放最後），聽過定案後一樣轉成 `song/A.mp3`、`song/B.mp3`，就不必跑 `film … yue`。
 
 - **想重抽（Colab）**：別靠刪檔。刪本機的檔碰不到雲端，`yue` 看到雲端有同名檔就整位跳過。把要重抽那位的 `rappers.<A|B>.song` 改成新檔名（例如 `song/A_v2.mp3`），再換一組沒用過的 seed：`colab film pipeline/<片名> songtext yue --env YUE_SEEDS=11,12,13,14,15,16,17,18,19,20 --yes`。`songtext` 不能省，不然改過的歌詞或曲風不會進去；舊的文字檔還在時 `yue` 不會自己重寫。另一位沒改檔名就不會重生；新舊候選會一起排進 `pick.json`（改過歌詞時舊 seed 的候選是舊詞，不要選），定案的那首轉成新檔名放進本機 `song/`。
 - **跑過 `songs` 之後要換歌（本機、Colab 都一樣）**：一律換成主檔名不同的新檔（例如 `song/A_v2.mp3`）並改 `rappers.<A|B>.song`，不要覆蓋原檔；`rappers.<A|B>` 裡為舊歌調過的 `last_word_end`、`align_from`、`yue_bpm` 要拿掉或重調，否則會照舊套到新歌。`songs` 判斷人聲分軌做過沒有只看主檔名，覆蓋同名檔或只改副檔名（`A.mp3` 改成 `A.wav`）都會讓新歌配上舊分軌，而且不會報錯。換好重跑 `songs` 和 `audio`，再跑 `frames`，照它列出的鏡號調整 `at`。已經拍過 H3 的話，`spec.json` 不含音訊內容，鏡長沒變的演唱鏡不會自動重拍，會留下舊嘴型：要重拍的只有 `kind: sing` 的鏡裡跟換歌那一位有關的，看 `battle.json` 的 shots（`out/h3/timeline.json` 只有 `kind`，沒有 `voice` 和 `at`）：不是 `voice: dj` 的，換 A 就看 `at` 為 `["A", …]` 或錨在 `a_` 開頭標記上的，換 B 就看 `["B", …]` 或 `b_` 開頭標記，其他錨法（秒數、`music_end`、`["dj", …]` 等）的一律算進去；`voice: dj` 的，只算錨在那一位標記上的（範本的 K01 錨在 `a_first`），錨在 `["dj", …]` 或 `["djs", …]` 的跟著口白走，不用重拍，看不出跟哪一位有關的也算進去。無聲鏡（`kind` 不是 `sing`）不用重拍。這是依上游程式推論，報價時寧可多算。這些都要重拍：先用 `colab forget` 移開它們的 `out/h3/<鏡號>/clip.mp4`（本機 runtime 把那些檔移到垃圾桶）。時間軸移動後，鏡長或對到的歌詞有變的鏡，`spec.json` 也會改寫而自動重拍，所以先單獨跑 `audio specs` 找出 spec 有變的鏡（做法見〈跑在哪裡〉第 4 點），spec 有變的鏡也一樣先移開舊 `clip.mp4`，報單元數，使用者同意才跑 `h3`，`ONLY` 列出這些鏡。
