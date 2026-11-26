@@ -22,12 +22,12 @@
 - Firestore：`codex-4e80b` deny-all；本 repo `firebase use codex-4e80b`。`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
 - 排程：上游追蹤週一／三／五 06:00、每週日工具更新（11-08 跑完 0 失敗）。chezmoi 與 Python bridge 正常；MCP 設定 12 個（含需要登入、沒在用的 claude.ai Microsoft 365；門檻 12 個以內）。
 
-- Mac mini 本機模型（11-25～26）：十四個 Mac 本機元件全部接進 `media-asset-kit` 0.18.1 與 `local-ai-short-film` 0.22.0（Ming、Drama 3、Breeze TTS 2、Music 3、YuE2、ACE-Step、Qwen 生圖改圖、放大、H3 GGUF＋DMAD、`h3motion` 白模與動作／換角色 LoRA、`h3facerefine`、`vcswap`、`loratrain`）；上游 H3 工具經 `h3_upstream.py`、換字經 `vc_swap_mac.py` 原封不動地跑，ComfyUI 的 MPS 問題由 `comfy_mac_compat.py` 修補。11-26 晚加 `film_mac.py`：一個指令原封不動跑上游 `make_film.py`／`make_battle.py`（三鏡短片、對決迷你場、兩人白模都實測過；`rap-battle` 0.3.0 加 Mac 本機路線）。LazyPack 53 號新增〈Apple Silicon Mac 本機元件〉、50 號補 Mac 本機做片、60 號補 Mac 本機對決。踩坑：ad_hoc note `20261126-184200-Mac跑NVIDIA寫的AI工具的五個坑.md`；實測紀錄 `100_Todo/drafts/mac-mini-local-models/`（不進 Git）。
+- Mac mini 本機模型（11-25～26）：十四個 Mac 本機元件全部接進 `media-asset-kit` 0.19.0 與 `local-ai-short-film` 0.22.0（Ming、Drama 3、Breeze TTS 2、Music 3、YuE2、ACE-Step、Qwen 生圖改圖、放大、H3 GGUF＋DMAD、`h3motion` 白模與動作／換角色 LoRA、`h3facerefine`、`vcswap`、`loratrain`）；上游 H3 工具經 `h3_upstream.py`、換字經 `vc_swap_mac.py` 原封不動地跑，ComfyUI 的 MPS 問題由 `comfy_mac_compat.py` 修補。11-26 晚加 `film_mac.py`：一個指令原封不動跑上游 `make_film.py`／`make_battle.py`（三鏡短片、對決迷你場、兩人白模都實測過；`rap-battle` 0.3.0 加 Mac 本機路線）。LazyPack 53 號新增〈Apple Silicon Mac 本機元件〉、50 號補 Mac 本機做片、60 號補 Mac 本機對決。踩坑：ad_hoc note `20261126-184200-Mac跑NVIDIA寫的AI工具的五個坑.md`；實測紀錄 `100_Todo/drafts/mac-mini-local-models/`（不進 Git）。
 - 本機整合：Excalidraw 官方遠端 MCP 已接三 Agent；Heptabase Explainer Studio CLI 已安裝，LazyPack Item 02 含兩者安裝步驟與安裝器。使用限制、實測與跨機待驗事項見專案駕駛艙。
 
 ## Next action
 
-- **Mac 本機路線（11-26 完成）**：這台不必開 Colab，短片與饒舌對決都能用 `film_mac.py run` 一個指令跑完；逐項結果在 `100_Todo/backlog.md`〈Mac 本機路線全面接進 skill（11-26）〉〈Mac 一個指令做片、饒舌對決、多人白模（11-26 晚）〉。要人聽看的：換字成品（對決迷你場第一版「分」被切短，Ming 分段照上游改成 50 字後重念，Arry 11-26 23:00 聽過新版可以）。還沒做：整場 49 鏡原尺寸（估十小時以上）、上游「fixed」BreezyVoice 與 `DJ_TTS=breezyvoice` 在 Mac 還沒接。
+- **Mac 本機路線（11-26 完成）**：這台不必開 Colab，短片與饒舌對決都能用 `film_mac.py run` 一個指令跑完；逐項結果在 `100_Todo/backlog.md`〈Mac 本機路線全面接進 skill（11-26）〉〈Mac 一個指令做片、饒舌對決、多人白模（11-26 晚）〉。要人聽看的：換字成品（對決迷你場第一版「分」被切短，Ming 分段照上游改成 50 字後重念，Arry 11-26 23:00 聽過新版可以）。還沒做：整場 49 鏡原尺寸（估十小時以上）。BreezyVoice（片 `fixed`、對決 `DJ_TTS=breezyvoice`）11-26 深夜已接上：短片跑通；對決 DJ 有兩句沒過上游的聽寫關卡，Mac 的 DJ 仍先用 Ming。
 - 其他 Mac 開工時（11-24 Drive 重建資料庫的後續）：hook 由 startup-sync 第 8 步自動抓；skill 腳本的執行權限要先跑 `sync-lazypack-embeds.py --dry-run`，若出現只差 `chmod +x` 的 Item，照 `codex_symlink/memories/archive/2026-11-24-skills執行權限恢復清單.tsv` 第一欄逐檔 `chmod u+x`，不要直接同步（會把 LazyPack 的 `chmod` 行刪掉）。
 - 11-23 mathruffian 上游：Arry 決定在 AGENTS.md 加第五類版本例外（舊載入格式的相容上限），3D 格（three.js）同日修好驗收問題後整合進 `code-animation-video` 0.4.7；版本檢查腳本日後可補 `npm pack` 規則與「相容上限」允許寫法（選做）；舊草稿 `100_Todo/drafts/threejs-frames/` 已不需要，等 Arry 同意再移到垃圾桶。
 - 聲音路由後續：ElevenLabs `api-default` 要不要拿掉（Default 聲音 12-31 停用，Agent 建議拿掉，等 Arry 決定）、Kie key 實測、GPU runner 實測（含繁轉簡確認）：`100_Todo/backlog.md`〈聲音路由後續〉。
@@ -45,4 +45,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-26 22:40，Claude（Opus 5.5），device=Mac-mini；Ming 分段改照上游（50 字）後重念 DJ、重拍 K04，自審 DJ 句尾檢查「無」；`media-asset-kit` 0.18.1、`rap-battle` 0.3.0、`local-ai-short-film` 0.22.0；對決迷你場 `film_mac.py` 兩段 rc=0（第二段 871 秒：H3 三鏡、cut、review、srt）；quick_validate 4 個通過、短劇 208／對決 87 測試通過；LazyPack sync 53 identical 0 to change、Item 22／50／53／60 verify 全 IDENTICAL、0 version pin、知識內嵌 12 identical。
+- 2026-11-26 23:50，Claude（Opus 5.5），device=Mac-mini；BreezyVoice 接上：短片 `fixed` 跑通（自審全過、聽寫 1.00），對決 `DJ_TTS=breezyvoice` 跑到上游聽寫關卡停下；Ming 分段改照上游（50 字）後重念 DJ、重拍 K04，自審 DJ 句尾檢查「無」；`media-asset-kit` 0.19.0、`rap-battle` 0.3.1、`local-ai-short-film` 0.22.1；對決迷你場 `film_mac.py` 兩段 rc=0（第二段 871 秒：H3 三鏡、cut、review、srt）；quick_validate 4 個通過、短劇 208／對決 87 測試通過；LazyPack sync 53 identical 0 to change、Item 22／50／53／60 verify 全 IDENTICAL、0 version pin、知識內嵌 12 identical。

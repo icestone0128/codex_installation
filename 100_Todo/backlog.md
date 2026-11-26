@@ -37,6 +37,8 @@ Arry 11-26 19:41 指示：把還沒在 Mac 本機實測的上游剪接到自審�
 - [x] 兩人白模：SAM 3.1（1.75GB，SHA 相符）＋上游 `whitemodel_color` 節點，對打片 310 秒追對兩人；套到新角色 DMAD 386 秒，兩人各照紅藍人偶打。`install h3motion` 已加 SAM 3.1 與節點。
 - [x] 饒舌對決迷你場（兩人各 4 句、21 鏡）：13 個階段都在這台跑完。yue 344 秒（A 的 4 首都不在 144 BPM，照上游填 `yue_bpm: 89.1`）、songs、dj（mlx Ming）、audio、chars、scenes、frames（26 張全 Codex，1811 秒）、specs；第二段 `ONLY="N01 L01 K04"` h3 三鏡 737 秒（每鏡約 4 分鐘，672×384）、cut 107 秒、review 16 秒、srt。成片 61.8 秒。自審報 DJ 句尾在 7.25 秒被砍：聽寫認得出「分」，Arry 22:24 聽出明顯較短。原因是 mlx 版 Ming 每 24 字切段，段尾的「分」被收短（上游節點用參考音時 50 字）；`ming_tts.py` 改照上游（`media-asset-kit` 0.18.1）後重念 DJ（133 秒）、重拍 K04（270 秒）、重剪：四句都沒有硬切點，句尾檢查「無」，Arry 23:00 聽過新版可以；片頭標題太長會被切。
 - [x] 收尾：`rap-battle` 0.3.0〈跑在哪裡〉加 Mac 本機；`film-mac.md` 補對決實測與縮短鏡表的坑；`production-flow.md` 第 8 步改成已實測；能幹清單、上游來源、踩坑筆記第 6 點；LazyPack 22／50／53／60 與 README；HANDOFF、commit／push、鏡像與駕駛艙。
+- [x] 接上 BreezyVoice（Arry 23:07「先執行 接上 breezyvoice」）：`film_mac.py` 連 `AI_ROOT/BreezyVoice`、把 edge-tts 放上 PATH、依台詞 `fixed`／`DJ_TTS=breezyvoice` 檢查元件（`media-asset-kit` 0.19.0、`rap-battle` 0.3.1、`local-ai-short-film` 0.22.1）。短片 S3 改 `fixed` 跑通（`voices` 182 秒、S3 重拍 299 秒、自審全過、聽寫 1.00）；對決 DJ 四句 32 候選 1159 秒，開場與收尾 8 個候選都沒過聽寫，上游在 `dj` 停下（管線接通，品質關卡照常），Mac 的 DJ 仍先用 Ming。
+- [ ] 選做：對決 DJ 的 BreezyVoice 改 `dj.tts` 寫法重念開場與收尾，接著跑 `audio` 到 `srt`，驗完整條（測試資料夾在 scratchpad，重開機會清掉）。
 - [ ] 選做：faster-whisper 的 CTranslate2 執行時提示有實驗性 MPS 後端，可能比 CPU 快 2 倍以上；沒測，要用前先比對聽寫結果與時間。
 
 ## 上游比對提案（10-31）

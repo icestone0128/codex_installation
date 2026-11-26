@@ -904,7 +904,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.22.0"
+  version: "0.22.1"
   last-updated: "2026-11-26"
 ---
 
@@ -1407,7 +1407,7 @@ python3 "$F" <片資料夾> --engines qwen       # 全部本機 Qwen（參考圖
 1. **首幀**：`scripts/codex_frames.py`（上方〈首幀生圖：Codex → Gemini → Qwen〉）。要讓本機 Qwen 生圖時角色更穩，可照上游練角色 LoRA：`media_kit.py lora-dataset`（Codex 畫訓練圖）＋`lora-train`（AI Toolkit），見 `media-asset-kit` 的 `references/components.md`〈角色 LoRA 訓練〉。
 2. **角色參考音**：`media_kit.py voice-design --film <片資料夾>`，照上游 `voices` 階段用 Breeze TTS 2 從 `voice_design`、`voice_sample` 做 `out/voice/ref_<角色>.wav`（不能商用；營利作品改用本人同意、自己有權利的錄音）。聲音由使用者試聽決定。
 3. **H3 每一鏡**：`media-asset-kit` 的 `h3_local.py`（安裝 `media_kit.py install h3local`），首幀用 `out/first/<鏡>.png`，有台詞的鏡加 `--ref-audio out/voice/ref_<角色>.wav`（H3 自己念台詞），多人鏡再加 `--ref-image out/chars/<角色>.png`；提示詞照上游官方六段格式，從 `film.json` 該鏡的 `frame`、`action`、`line` 改寫（範本在 `media-asset-kit` 的 `references/h3-local.md`）。預設 DMAD 4 步；骨架舞蹈、群舞、含淚細膩表情、Combat LoRA 拉滿用 `--full14`。寬高 1344×768（上游尺寸）或其他 32 的倍數。舞蹈、打鬥、換角色這類要用上游其他工具的鏡，經 `media-asset-kit` 的 `h3_upstream.py` 原封不動地跑上游 `make_whitemodel`、`h3_shot`、`h3_edit`（安裝 `install h3motion`），做法見 `references/h3-local.md`。
-4. **拍完檢查**：上游的 `h3` 階段會自動分離人聲、聽寫、比對原文；這裡改成每鏡用 `media_kit.py stems <clip> --single Vocals` 分出人聲，再照全域 STT 路線聽寫和台詞比，抽格看換臉、多出人、鏡頭漂移。念錯的修法照上方〈語音〉的順序（換 seed 2–3 次 → 換字 → 單句固定音軌）；換字在 Mac 用 `media-asset-kit` 的 `vc_swap_mac.py`（上游 `vc_swap.py` 原封不動，安裝 `install vcswap`；MMS_FA 不能營利），細節與踩坑見它的 `references/components.md`〈台詞換字〉。
+4. **拍完檢查**：上游的 `h3` 階段會自動分離人聲、聽寫、比對原文；這裡改成每鏡用 `media_kit.py stems <clip> --single Vocals` 分出人聲，再照全域 STT 路線聽寫和台詞比，抽格看換臉、多出人、鏡頭漂移。念錯的修法照上方〈語音〉的順序（換 seed 2–3 次 → 換字 → 單句固定音軌）；單句固定音軌用 BreezyVoice 時，在那句的 `line` 加 `"voice_mode": "fixed"`、把那鏡舊的 `clip.mp4` 移到垃圾桶，再 `film_mac.py run <片資料夾> voices h3 edl cut review`（上游的 BreezyVoice 路線，那句文字會送到微軟 Edge-TTS 做答案卷；見 `media-asset-kit` 的 `references/film-mac.md`）；換字在 Mac 用 `media-asset-kit` 的 `vc_swap_mac.py`（上游 `vc_swap.py` 原封不動，安裝 `install vcswap`；MMS_FA 不能營利），細節與踩坑見它的 `references/components.md`〈台詞換字〉。
 5. **遠景小臉**：臉小於約 50px 的鏡，放大前用 `h3_upstream.py face_refine`（安裝 `install h3facerefine`），見 `references/h3-local.md`〈遠景小臉修補〉。
 6. **放大**：下方〈放大〉。
 7. **配樂**：`media_kit.py score`（Music 3 純器樂，照上游 `music_scenes.py`）。

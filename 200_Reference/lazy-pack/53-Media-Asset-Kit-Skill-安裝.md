@@ -116,6 +116,7 @@ python3 "$K" status
 - **角色 LoRA**：AI Toolkit 的 Qwen-Image 2.1 只有讀單一檔案時才轉換鍵名，所以安裝時把 transformer 分片合成一個檔；用 LoRA 生圖時不要烘進模型（`--no-bake-lora`），不然只留約 29% 的更新。
 - **放大**：H3 的 mp4 給 vpipe 前要先轉成標準 H.264（不然格數變兩倍）；vpipe 的模型登記在執行資料夾的 `data.mdb`，一律從 `flashvsr/` 執行。
 - **YuE2**：權重資料夾只能有清單上的檔，用硬連結另建 `converted/`；遇到 `PYTORCH_ENABLE_MPS_FALLBACK=1` 會拒絕執行（H3 要這個變數），`media_kit.py` 啟動 YuE2 前會拿掉。
+- **BreezyVoice 路線**：上游 `breezyvoice_batch.py` 在 `AI_ROOT/BreezyVoice/code` 執行，`film_mac.py` 用連結把這台的 `breezyvoice` 元件接成那個樣子；上游 `gen_voice.py` 從 PATH 找 `edge-tts`，所以另開一個只放它的資料夾加到 PATH 最前面（放 `python` 的 `voice-bin` 不能進 PATH）。
 - **Ming 分段**：mlx-audio 的 Ming 每 24 字切一段生成，段尾的字會被收短（對決 DJ「…微積分？」的「分」，聽寫認得出、人耳聽得出較短）；上游節點用參考音或內建聲音時 50 字才切，`ming_tts.py` 已照上游。
 - **一個指令做片**：上游程式在 `AI_TOOLS` 找工具、用 `PY_VOICE` 跑聽寫、在 Python 旁邊找 `audio-separator`，`film_mac.py` 用一個工具覆蓋資料夾（上游工具連結＋七支 Mac 版）、一份只在子程序生效的 `sitecustomize.py`（H3 節點圖改寫、faster-whisper 改 turbo＋CPU、torchaudio 相容）處理；聽寫照上游走 faster-whisper（和 openai-whisper 實測結果一樣）。
 
@@ -841,7 +842,7 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.18.1"
+  version: "0.19.0"
   last-updated: "2026-11-26"
 ---
 
@@ -1371,6 +1372,7 @@ python3 "$F" run ~/films/作業 --h3-size 672x384   # 試拍：H3 用小尺寸�
 | 片 `chars masters frames` | ComfyUI Qwen-Image 2.1／Edit | 先跑 `local-ai-short-film` 的 `codex_frames.py`（Codex CLI → Gemini → 本機 Qwen，上游的提示詞與 seed），`make_film.py` 再跳過已有的圖、做總覽 |
 | 對決 `chars scenes frames` | ComfyUI Qwen | `film_mac_tools/gen_image.py`：每張依序 Codex CLI → Gemini → 本機 Qwen；用了哪個寫在 `out/codex/gen_image.jsonl` |
 | 片 `voices`、對決 `dj` 的參考音 | Breeze TTS 2（CUDA） | Breeze TTS 2（mlx-audio，`breeze_tts.py`，同樣的設定） |
+| 片 `voices` 的 `fixed` 台詞、對決 `DJ_TTS=breezyvoice` 的口白 | BreezyVoice（CUDA）＋Edge-TTS 答案卷＋`breezyvoice_pick.py` | 上游 `breezyvoice_batch.py` 原樣跑在這台的 BreezyVoice（CPU，經 `AI_ROOT/BreezyVoice` 連結到 `breezyvoice` 元件）；答案卷照上游送微軟 Edge-TTS，挑選照上游（聽寫全對＋和答案卷比腔調，腔調比對用 MMS_FA，不能營利） |
 | 對決 `dj` 的口白 | Ming-3.0-TTS ComfyUI 節點 | 上游 `make_ming.py` 原樣跑，只換掉「生一句」：`media_kit.py ming --seed`（mlx）；挑選、截尾過濾、聽寫修正都是上游的 |
 | 對決 `yue` | YuE2 ComfyUI（int8） | YuE2 mlx-Yue（`media_kit.py song --engine yue2`），上游的 `pick_song.py` 照樣量 BPM、對齊、排序 |
 | `h3`、`amb`、`specs` 之後的 `h3` | ComfyUI＋int8／NVFP4 | 上游 `h3_shot.py` 原樣跑，送出的節點圖換成 GGUF（`h3_upstream.py` 的改寫） |
@@ -1380,23 +1382,30 @@ python3 "$F" run ~/films/作業 --h3-size 672x384   # 試拍：H3 用小尺寸�
 | 聽寫、對齊（`h3` 抓台詞、`review`、`songs`） | faster-whisper large-v3（CUDA） | faster-whisper large-v3-turbo（CPU，Hugging Face 快取裡那份）；stable-ts 與 openai-whisper 照上游的 Voice 環境裝，對齊一樣走 faster-whisper（見下方〈faster-whisper 與 openai-whisper〉） |
 | 其他（`edl`、混音、字幕、自審五遍、對決字卡與 `srt`） | — | 上游程式原樣 |
 
-上游「fixed」的 BreezyVoice 固定音軌（片）與 `DJ_TTS=breezyvoice`（對決）還沒接；照上游預設 `voice_mode: h3_ref`、`DJ_TTS=ming`。
+上游預設是 `voice_mode: h3_ref`（H3 自己念台詞）與 `DJ_TTS=ming`。要改走 BreezyVoice（上游的舊做法，也是念錯時「單句固定音軌」的一條路）：
+
+- 片：在那句的 `line` 加 `"voice_mode": "fixed"`（整支片就在 `film.json` 最外層設），那一鏡已經拍過就先把舊的 `out/h3/<鏡>/clip.mp4` 移到垃圾桶，再 `run <片資料夾> voices h3 edl cut review`。上游剪接時看到片段比放大檔新，會自己重新放大。
+- 對決：每次含 `dj` 或 `audio` 的 `run` 都在指令前加 `DJ_TTS=breezyvoice`（`audio` 也靠它找口白檔，沒加會去讀 Ming 的資料夾）。已經拍過 DJ 鏡就照 `rap-battle`〈聲音〉的規則重拍。
+- 這兩條路都會把那幾句文字送到微軟 Edge-TTS 做台灣國語答案卷（`film_mac.py` 開跑前會印出來），BreezyVoice 本身在這台 CPU 上跑，每個候選約 13–64 秒（句子越長越久）、一句 8 個。`check` 最後一行列出這條路還缺什麼（`breezyvoice`、`vcswap`、`edge-tts`）。
 
 ## 怎麼換掉工具（給要維護的人）
 
 - `film-mac/tools/`（在 `MEDIA_KIT_HOME`）：每次執行重建，上游 `tools/` 每支都用符號連結接過來，只有 `film_mac_tools/` 裡同名的幾支換掉（`breeze_batch`、`gen_image`、`gen_music3`、`h3_shot`（只在 `--h3-size` 時改 spec 尺寸，其餘照上游）、`make_ming`、`upscale_vsr`、`yue_song`）。上游程式讀 `AI_TOOLS` 找工具。
 - `film_mac_site/sitecustomize.py`：放在上游程式啟動的每個 Python 的 `PYTHONPATH`（有 `MEDIA_KIT_FILM_MAC=1` 才作用）。它裝上 H3 節點圖改寫，並在第一次 import 時修補 faster-whisper（改 turbo＋CPU、用 ffmpeg 解碼）與 torchaudio（`set_audio_backend`、沒有 torchcodec 時的讀寫）。ComfyUI 本身不帶這些修補。
+- BreezyVoice：上游 `breezyvoice_batch.py` 在 `AI_ROOT/BreezyVoice/code` 執行、讀旁邊的 `model/` 與 `winstub/`；`film_mac.py` 在 `film-mac/airoot/BreezyVoice/` 連到 `breezyvoice` 元件的 `code`、`model`、`venv`，`winstub/tn` 連到它的文字正規化替身，torchaudio 的相容修補由 `film_mac_site` 負責。`edge-tts` 放進只含它的 `film-mac/path/` 加到 PATH 最前面（上游 `gen_voice.py` 從 PATH 找；`voice-bin` 裡有個 `python`，不能放進 PATH）。
 - `PY_H3`＝H3 venv、`PY_VOICE`＝`film-mac/voice-bin/python`（轉到 vcswap 的 venv，旁邊放 `audio-separator` 連結；vcswap venv 的 bin 也放一個，因為 `pick_song.py` 在「執行它的 Python 旁邊」找）、`PY_BREEZE`＝系統 Python（跑替身再轉 mlx-audio）、`AI_ROOT`＝`film-mac/airoot`（分離模型連結；對決字卡避臉的 YuNet 模型第一次會從 OpenCV 官方下載約 230KB 到這裡）。
 
 ## 實測（2026-11-26，Mac mini M5 Pro 64GB）
 
 - 片：上游範本前三鏡（2 句台詞、1 鏡環境音），`--h3-size 672x384`，一個指令 39 分鐘跑完 11 個階段：圖 13 分鐘（Codex 6 張、Gemini 1 張；Codex 有一張圖片資料回傳被截斷，自動改 Gemini）、配音 32 秒、H3 三鏡加抓台詞 885 秒（兩句聽寫相似 1.00）、環境音鏡 244 秒（原生音效裡有人聲，上游照規則不用）、配樂三版 424 秒、片尾 25 秒、剪接 96 秒、自審 16 秒（五遍全過、成片聽寫 1.00、−15.7 LUFS）。成片 22 秒，字幕與片尾名單正確。
+- 片的 BreezyVoice 固定音軌：同一支片把 S3「老師，我的作業被狗吃掉了。」改成 `fixed`，移開舊片段後跑 `voices h3 edl cut review` 共 533 秒：`voices` 182 秒（Edge-TTS 答案卷、BreezyVoice 8 個候選各 13–18 秒、7 個聽寫全對，挑 s6，腔調分數 0.833）、S3 用固定音軌拍 H3 299 秒、剪接 25 秒（只重新放大 S3）、自審五遍全過，成片聽寫兩句都 1.00。
 - 對決：上游〈微積分之戰〉縮成兩人各 4 句、21 鏡（7 鏡演唱），沒有 Suno，13 個階段全部在這台跑完（分兩段，第二段 `ONLY` 只拍 3 鏡）：
   - `yue` 兩人各抽 4 首 344 秒；`songs` 131 秒（A 的 4 首都不是目標 144 BPM，照上游填 `yue_bpm: 89.1`，B 有一首 143.6；上游警告兩人 BPM 不同）；`dj` 151 秒（Breeze TTS 2 參考音＋mlx 版 Ming）；`audio` 0.6 秒，整場 61.8 秒。
   - `chars` 345 秒、`scenes` 97 秒、`frames` 1811 秒，26 張圖全部是 Codex CLI；`specs` 寫出 19 鏡。
   - `h3` 三鏡（DJ 4.5 秒、兩位各 3 秒，672×384）737.5 秒，每鏡 233–266 秒，剪接檢查三鏡都沒有自己切鏡；`cut`（含放大）106.6 秒、`review` 16 秒、`srt` 19 條。成片 1080p 80MB、手機版 26MB，`out/` 共 658MB。沒拍的鏡照上游用首幀靜圖。
   - 自審報 DJ 句尾在 7.25 秒被砍。聽寫認得出「…發明微積分？」的「分」，但作者聽得出明顯較短：mlx 版 Ming 把 36 字的開場口白每 24 字切一段生成，第二段剛好結束在「分？」，Ming 收尾時把它切短（上游的 ComfyUI 節點用參考音時 50 字才切，整句一次念完）。`ming_tts.py` 改照上游後重念、重拍 DJ 鏡，結果見下一點。聽寫認得出字不代表沒被切短，自審報這一項一定要人聽。片頭標題比範本長時兩邊會被切掉，標題要短。
   - 改照上游後，四句 DJ 口白移到旁邊重念（`dj` 133 秒）、DJ 鏡 K04 重拍（270 秒）、重剪：四句都沒有硬切點，自審的 DJ 句尾檢查是「無」。開場那句整句一次念完，聽寫的問號、驚嘆號變成逗號、句號；作者聽過新版，「分」與語氣都可以。
+  - 同一場改 `DJ_TTS=breezyvoice` 重做 DJ：Edge-TTS 答案卷、BreezyVoice、挑選都照上游跑完，四句共 32 個候選 1159 秒（每個 21–64 秒，長句較久）。聽寫全對的候選：換場 1/8、裁決 2/8，開場與收尾 0/8（收尾聽成「誰贏了大蛋烈烈啊…」），上游照規則在 `dj` 停下，要改 `dj.tts` 的寫法（標注音、加停頓）或換說法再跑。這台用同一個參考音時 Ming 四句都過，所以對決 DJ 在 Mac 仍以 Ming 為先，BreezyVoice 只在 Ming 不合格時用。
   - 整場 49 鏡用原尺寸拍，依小尺寸約 3.5 倍推算要十小時以上（沒實測），開拍前先報。
 
 ## faster-whisper 與 openai-whisper（2026-11-26 實測後決定照上游）
@@ -2355,8 +2364,10 @@ What changes on this Mac:
   cut                        `media_kit.py upscale` in place of RTX VSR: Apple's scaler, or FlashVSR+ 2x for shots marked
                              "upscale": "wide" (or "dance") in the json, and for battle shots whose "dist" is "WIDE"
   transcription, alignment   faster-whisper large-v3-turbo on the CPU (stable-ts for battle songs)
-Everything else is upstream's code as it is. Upstream's "fixed" BreezyVoice line voices (film) and DJ_TTS=breezyvoice
-(battle) are not wired here: keep upstream's defaults (voice_mode "h3_ref", DJ_TTS ming).
+  BreezyVoice routes         a film line with voice_mode "fixed", or a battle run with DJ_TTS=breezyvoice: upstream's
+                             breezyvoice_batch.py on this toolkit's BreezyVoice (CPU), reached through AI_ROOT/BreezyVoice
+                             links; the Edge-TTS answer key and breezyvoice_pick.py as upstream has them
+Everything else is upstream's code as it is.
 
 Besides out/, it writes the template's scripts (copied from upstream on every run) and film_mac.json / battle_mac.json
 (a copy of the json pointing at the upstream folder; for films the ending credits say what this Mac really used).
@@ -2408,12 +2419,16 @@ def kind_of(folder: Path) -> str | None:
     return next((k for k, v in KINDS.items() if (folder / v["json"]).exists()), None)
 
 
-def missing_for(stages: list[str], kind: str, home: Path) -> dict[str, list[str]]:
+def missing_for(stages: list[str], kind: str, home: Path, bv: list[str] | None = None) -> dict[str, list[str]]:
+    """Components each stage still lacks; `bv` = stages that take the BreezyVoice route (see breezyvoice_stages)."""
     import media_kit
     st = media_kit.component_status(home)
     miss = {}
     for s in stages:
-        lack = [c for c in KINDS[kind]["needs"].get(s, []) if not (st.get(c) or {}).get("installed")]
+        need = list(KINDS[kind]["needs"].get(s, []))
+        if s in (bv or []):
+            need = [c for c in need if c != "ming"] + ["breezyvoice", "vcswap"]
+        lack = [c for c in dict.fromkeys(need) if not (st.get(c) or {}).get("installed")]
         if lack:
             miss[s] = lack
     return miss
@@ -2464,17 +2479,44 @@ def voice_bin(home: Path) -> Path:
     return d
 
 
-def ai_root(home: Path) -> Path:
-    """Paths upstream builds from AI_ROOT: the separator models, and tools/models for the battle's face detector."""
-    root = home / "film-mac" / "airoot"
-    link = root / "Voice" / "models" / "separator"
+def _link(link: Path, target: Path) -> None:
     link.parent.mkdir(parents=True, exist_ok=True)
     if link.is_symlink():
         link.unlink()
     if not link.exists():
-        link.symlink_to(home / "separator" / "models")
+        link.symlink_to(target)
+
+
+def ai_root(home: Path) -> Path:
+    """Paths upstream builds from AI_ROOT: the separator models, tools/models for the battle's face detector, and
+    BreezyVoice (breezyvoice_batch.py runs from AI_ROOT/BreezyVoice/code with model/ beside it and winstub/ on its path;
+    the text-normalisation stub `tn` is this toolkit's, torchaudio is patched by film_mac_site)."""
+    root = home / "film-mac" / "airoot"
+    _link(root / "Voice" / "models" / "separator", home / "separator" / "models")
     (root / "tools" / "models").mkdir(parents=True, exist_ok=True)
+    bv = home / "breezyvoice"
+    if (bv / "code").exists():
+        for name in ("code", "model", "venv"):
+            _link(root / "BreezyVoice" / name, bv / name)
+        _link(root / "BreezyVoice" / "winstub" / "tn", bv / "textstub" / "tn")
     return root
+
+
+def edge_tts() -> str | None:
+    """upstream's gen_voice.py --engine edge runs `edge-tts` from PATH (the BreezyVoice routes' Taiwanese answer key)."""
+    extra = Path(os.environ.get("AGENT_DATA_HOME", Path.home() / ".local" / "share" / "agent-tools")) / "python-tools" / "bin"
+    return shutil.which("edge-tts") or shutil.which("edge-tts", path=str(extra))
+
+
+def breezyvoice_stages(kind: str, folder: Path) -> list[str]:
+    """Stages that use upstream's BreezyVoice route here: a film whose lines (or film.json) say voice_mode "fixed",
+    a battle run with DJ_TTS=breezyvoice. Both also send each of those lines to Microsoft Edge-TTS for the answer key."""
+    cfg = json.loads((folder / KINDS[kind]["json"]).read_text(encoding="utf-8"))
+    if kind == "film":
+        mode = cfg.get("voice_mode", "h3_ref")
+        fixed = any((s.get("line") or {}).get("voice_mode", mode) == "fixed" for s in cfg.get("shots", []) if s.get("line"))
+        return ["voices"] if fixed else []
+    return ["dj"] if os.environ.get("DJ_TTS") == "breezyvoice" else []
 
 
 def image_credit(folder: Path) -> str | None:
@@ -2549,6 +2591,10 @@ def cmd_check(args, home: Path) -> int:
     for s in stages:
         print(f"{s:9} " + ("缺 " + "、".join(miss[s]) if s in miss else "可以"))
     print("圖：Codex CLI、AntiGravity CLI 或本機 qwenimage／qwenedit 至少要有一個。")
+    bv_stage = "dj" if kind == "battle" else "voices"
+    bv_miss = missing_for([bv_stage], kind, home, [bv_stage]).get(bv_stage, []) + ([] if edge_tts() else ["edge-tts"])
+    route = "DJ_TTS=breezyvoice" if kind == "battle" else "台詞 voice_mode \"fixed\""
+    print(f"BreezyVoice 路線（{route}）：" + ("缺 " + "、".join(bv_miss) if bv_miss else "可以"))
     return 1 if miss else 0
 
 
@@ -2574,11 +2620,18 @@ def cmd_run(args, home: Path) -> int:
         if any(not (folder / r.get("song", f"song/{w}.mp3")).exists() for w, r in cfg["rappers"].items()):
             stages = ["songtext", "yue"] + stages
             print("[film_mac] 還沒有歌：先 songtext、yue（本機 YuE2，不能營利；挑出來的歌一定要人聽）", flush=True)
-    miss = missing_for(stages, kind, home)
+    bv = [s for s in breezyvoice_stages(kind, folder) if s in stages]
+    miss = missing_for(stages, kind, home, bv)
     if miss:
         for s, lack in miss.items():
             print(f"STOP：{s} 要先裝 {'、'.join(lack)}（media_kit.py install {' '.join(lack)}；大元件先不加 --yes 看下載量）")
         return 1
+    if bv:
+        if not edge_tts():
+            print("STOP：BreezyVoice 路線要 edge-tts 做台灣國語答案卷（裝 Item 34 的 python-tools，或 uv tool install edge-tts）。")
+            return 1
+        print(f"[film_mac] {'、'.join(bv)} 走上游的 BreezyVoice 路線：每句先送到微軟 Edge-TTS 做答案卷（文字會離開這台），"
+              "BreezyVoice 在這台 CPU 上每句念 8 個候選；挑選的腔調比對用 MMS_FA（不能營利）", flush=True)
     refresh_scripts(folder, template, k["copy"])
     if kind == "film":
         imgs = [s for s in stages if s in ("chars", "masters", "frames")]
@@ -2594,7 +2647,10 @@ def cmd_run(args, home: Path) -> int:
     if k["comfy"] & set(stages) and not h3_local.server_up():
         server = h3_local.start_server(root)   # started before PYTHONPATH changes: ComfyUI gets none of the patches
     vb = voice_bin(home)
-    env = {**os.environ, **fonts(),
+    path_dir = home / "film-mac" / "path"   # only edge-tts: voice-bin holds a "python" that must not shadow others
+    if bv:
+        _link(path_dir / "edge-tts", Path(edge_tts()))
+    env = {**os.environ, **fonts(), "PATH": os.pathsep.join([str(path_dir), os.environ.get("PATH", "")]),
            "AI_TOOLS": str(overlay_tools(home, up / "tools")), "FILM_MAC_UPSTREAM_TOOLS": str(up / "tools"),
            "PY_H3": str(root / "venv" / "bin" / "python"), "PY_VOICE": str(vb / "python"),
            "PY_BREEZE": sys.executable, "PY_BREEZYVOICE": str(home / "breezyvoice" / "venv" / "bin" / "python"),

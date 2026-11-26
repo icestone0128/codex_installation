@@ -4,7 +4,7 @@
 >
 > 2026-11-13：加入 `scripts/dj_redo.py`（只用標準函式庫，要在有本機 runtime 的電腦上跑）。重念 DJ 口白時，它照順序把舊檔移到旁邊、重念並檢查聽寫、重新對齊、更新 `dj_align_orig.json`、照記下的設定重插停頓（口白換過時會列出記下的設定、要你重新給），中途停下時再跑同一個指令會接著做（已經過聽寫的句子留著，只重念沒過的；`--allow-review` 只用在人聽過沒過的那一版之後；`--abandon` 把沒做完的一輪改過的檔放回開始前的樣子，換過 DJ 聲音之後才放棄時只移開靠指紋認得出來的舊聲音檔，認不出來的列出來讓你決定）；`--rebuild` 修照舊版說明清掉過 `dj_align_orig.json` 的片，也用在換 DJ 聲音之後。
 >
-> 2026-11-26：統一記憶體 64GB 的 Apple Silicon Mac 可以不開 Colab，用 Item 53 的 `film_mac.py` 在本機原封不動跑上游 `make_battle.py` 的全部階段（`rap-battle` 0.3.0〈跑在哪裡〉）；迷你場（兩人各 4 句、21 鏡）實測 13 個階段都跑完。
+> 2026-11-26：統一記憶體 64GB 的 Apple Silicon Mac 可以不開 Colab，用 Item 53 的 `film_mac.py` 在本機原封不動跑上游 `make_battle.py` 的全部階段（`rap-battle` 0.3.0〈跑在哪裡〉）；迷你場（兩人各 4 句、21 鏡）實測 13 個階段都跑完。Ming 不合格時可照上游加 `DJ_TTS=breezyvoice` 改用 BreezyVoice（`rap-battle` 0.3.1；DJ 文字會送到微軟 Edge-TTS 做答案卷）。
 
 ## 這個 Item 解決什麼
 
@@ -67,7 +67,7 @@ name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
-  version: "0.3.0"
+  version: "0.3.1"
   last-updated: "2026-11-26"
 ---
 
@@ -150,7 +150,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
   一樣分段、在人工關卡停下：歌、DJ 口白、首幀總覽、`out/review/clips_*.jpg`、成片。`run` 不列階段時會一路跑到 `srt`（還沒有歌就先做 `songtext yue`），中間不停，只在使用者說要一次做完時用。要注意：
   - YuE2 抽出來的歌常不在目標 BPM，上游 `pick_song.py` 只把目標拍速的版本排進候選。聽過定案後照上游在 `rappers.<A|B>.yue_bpm` 填實際量到的值（看 `out/yue/<A|B>/pick.json`），再跑 `songs`；兩人 BPM 不同時上游會警告 A→B 接不準。
   - 每張圖依序 Codex CLI → Gemini → 本機 Qwen，用了哪個寫在 `out/codex/gen_image.jsonl`，交付照實寫；營利作品要確認沒有一張落到 Qwen。
-  - DJ 參考音用 Breeze TTS 2（mlx-audio）；口白照上游 `make_ming.py` 挑選與聽寫修正，只把「念一句」換成 mlx 版 Ming。`DJ_TTS=breezyvoice` 這條在 Mac 還沒接，Ming 不合格時停下回報。
+  - DJ 參考音用 Breeze TTS 2（mlx-audio）；口白照上游 `make_ming.py` 挑選與聽寫修正，只把「念一句」換成 mlx 版 Ming。Ming 不合格、要照〈聲音〉的條件改 BreezyVoice 時，Mac 也照上游：每次含 `dj` 或 `audio` 的 `run` 都在指令前加 `DJ_TTS=breezyvoice`（例如 `DJ_TTS=breezyvoice python3 "$F" run <對決資料夾> dj audio`），`film_mac.py` 開跑前會印出 DJ 文字要送到微軟 Edge-TTS。BreezyVoice 在 Mac 的 CPU 上每句 8 個候選、每個約 13–64 秒（句子越長越久）；迷你場實測四句裡有兩句 8 個候選都沒過聽寫，所以 Mac 上 DJ 仍先用 Ming（見 `media-asset-kit` 的 `references/film-mac.md`）。
   - H3 很慢：開拍前用 `film-mac.md` 的每鏡實測時間乘上鏡數，先報預估時間。`h3` 有鏡失敗時 `make_battle.py` 照樣回 0，對照 `out/h3/<鏡號>/clip.mp4` 補拍再進 `cut`。已經有拍好的鏡之後，每一次 `h3` 都用 `ONLY` 只列這次要拍、而且沒有 `clip.mp4` 的鏡；要重拍的鏡先把舊 `clip.mp4` 移到垃圾桶（不用 `colab forget`），要換結果再加 `seed_bump` 並跑 `audio specs h3`。
 - **Colab（小顯卡、統一記憶體不到 64GB 的 Mac，或要快一點時）**：一律經 `python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab <子指令>`，下面簡寫 `colab …`。片子資料夾放在副本的 `pipeline/` 下，每個會開機或花單元的動作都先報價，使用者同意才加 `--yes`：
   1. 第一次要先過 `local-ai-short-film` 的授權地區確認（`colab-ack`）。
