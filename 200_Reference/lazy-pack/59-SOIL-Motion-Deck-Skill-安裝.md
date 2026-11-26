@@ -130,7 +130,7 @@ name: soil-motion-deck
 description: 製作 SOIL 動畫教學簡報與配套解說影片；使用者要簡報嵌動畫或把教材做成簡報時使用。
 metadata:
   short-description: SOIL 教學簡報與動畫影片
-  version: 0.2.0
+  version: 0.2.1
   last-updated: 2026-11-27
 ---
 
@@ -1382,7 +1382,7 @@ cover.addText("學生年級・課程時間", {
 });
 
 const animationSlide = deck.addPage("動畫重點", "替換成這一頁的核心問題");
-deck.addAnimation(animationSlide, "p03");
+deck.addAnimation(animationSlide, "p02");   // 片段名稱的頁碼＝實際頁碼（這是第 2 頁）；check_pptx_media.py 會核對
 animationSlide.addText("在此放不播放動畫也能讀懂的重點。", {
   x: 9.0, y: 2.2, w: 3.7, h: 2.2,
   fontFace: deck.fonts.body, fontSize: 20, color: deck.colors.text,
