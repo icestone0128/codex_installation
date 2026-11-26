@@ -116,6 +116,7 @@ python3 "$K" status
 - **角色 LoRA**：AI Toolkit 的 Qwen-Image 2.1 只有讀單一檔案時才轉換鍵名，所以安裝時把 transformer 分片合成一個檔；用 LoRA 生圖時不要烘進模型（`--no-bake-lora`），不然只留約 29% 的更新。
 - **放大**：H3 的 mp4 給 vpipe 前要先轉成標準 H.264（不然格數變兩倍）；vpipe 的模型登記在執行資料夾的 `data.mdb`，一律從 `flashvsr/` 執行。
 - **YuE2**：權重資料夾只能有清單上的檔，用硬連結另建 `converted/`；遇到 `PYTORCH_ENABLE_MPS_FALLBACK=1` 會拒絕執行（H3 要這個變數），`media_kit.py` 啟動 YuE2 前會拿掉。
+- **Ming 分段**：mlx-audio 的 Ming 每 24 字切一段生成，段尾的字會被收短（對決 DJ「…微積分？」的「分」，聽寫認得出、人耳聽得出較短）；上游節點用參考音或內建聲音時 50 字才切，`ming_tts.py` 已照上游。
 - **一個指令做片**：上游程式在 `AI_TOOLS` 找工具、用 `PY_VOICE` 跑聽寫、在 Python 旁邊找 `audio-separator`，`film_mac.py` 用一個工具覆蓋資料夾（上游工具連結＋七支 Mac 版）、一份只在子程序生效的 `sitecustomize.py`（H3 節點圖改寫、faster-whisper 改 turbo＋CPU、torchaudio 相容）處理；聽寫照上游走 faster-whisper（和 openai-whisper 實測結果一樣）。
 
 ## 安裝後的驗證
@@ -840,7 +841,7 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.18.0"
+  version: "0.18.1"
   last-updated: "2026-11-26"
 ---
 
@@ -1124,7 +1125,7 @@ media-asset-kit/
 - 三種念法：內建聲音（`--voice 灵楷`，官方清單裡的中文聲音名稱是簡體字，要照抄）、參考聲音（`--ref-audio` 加一字不差的 `--ref-text`），或聲音設計（`--instruct` 用文字描述聲音）。內建聲音約 70 個都是中國口音（方言只有粵語、川渝話），給旁白用之前要讓使用者試聽挑選；參考聲音與 BreezyVoice 相同，要有使用權，真人要本人同意。
 - 聲音設計可以描述出台灣腔（2026-11-25 作者試聽確認），但**每次跑出來的聲音都不同**（同一段描述重跑，音檔就不一樣）；照設計聲音克隆出來的新句子，台灣腔也保留下來（同日試聽確認）。2026-11-26 作者決定：設計聲音只給 Ming 自己用，不當作其他模型（Drama 3、BreezyVoice）的參考音，也不存下來當預設，要用時重新生成。
 - Ming 沒有台灣腔的內建聲音，所以作者的電腦在 `voice-reply` 的 `engines.json` 設 `ask_ref: true`：每次用 Ming 生成前先問這次用哪一段台灣腔參考音（`--ref-set` 或 `--ref-audio`），參考音由作者自己提供（2026-11-26 決定）。
-- 輸出 44.1kHz 單聲道 wav；長句由 mlx-audio 自己切段，`ming_tts.py` 接成一個檔。偶爾停不下來或念錯時，重跑一次。
+- 輸出 44.1kHz 單聲道 wav。長句會分段生成再接成一個檔，每段結尾那個字可能被收得太短：mlx-audio 預設每 24 字切一段，上游的 ComfyUI 節點只有聲音設計用 24 字、其他用 50 字，所以 `ming_tts.py` 照上游，參考聲音與內建聲音 50 字、聲音設計 24 字（2026-11-26 對決 DJ 一句 36 字，切成 24 字時「…微積分？」的「分」被切短，人聽得出來）。偶爾停不下來或念錯時，重跑一次。
 - 授權：程式與權重 MIT，可商用；內建聲音的使用規範照上游 README 的使用聲明。
 
 ## Fish Audio Drama 3（Apple Silicon）
@@ -1394,7 +1395,8 @@ python3 "$F" run ~/films/作業 --h3-size 672x384   # 試拍：H3 用小尺寸�
   - `yue` 兩人各抽 4 首 344 秒；`songs` 131 秒（A 的 4 首都不是目標 144 BPM，照上游填 `yue_bpm: 89.1`，B 有一首 143.6；上游警告兩人 BPM 不同）；`dj` 151 秒（Breeze TTS 2 參考音＋mlx 版 Ming）；`audio` 0.6 秒，整場 61.8 秒。
   - `chars` 345 秒、`scenes` 97 秒、`frames` 1811 秒，26 張圖全部是 Codex CLI；`specs` 寫出 19 鏡。
   - `h3` 三鏡（DJ 4.5 秒、兩位各 3 秒，672×384）737.5 秒，每鏡 233–266 秒，剪接檢查三鏡都沒有自己切鏡；`cut`（含放大）106.6 秒、`review` 16 秒、`srt` 19 條。成片 1080p 80MB、手機版 26MB，`out/` 共 658MB。沒拍的鏡照上游用首幀靜圖。
-  - 自審報 DJ 句尾在 7.25 秒被砍；把那段切出來聽寫，兩句都完整（「…發明微積分？」「開打！」），是句間空檔被當成截斷，仍要人聽確認。片頭標題比範本長時兩邊會被切掉，標題要短。
+  - 自審報 DJ 句尾在 7.25 秒被砍。聽寫認得出「…發明微積分？」的「分」，但作者聽得出明顯較短：mlx 版 Ming 把 36 字的開場口白每 24 字切一段生成，第二段剛好結束在「分？」，Ming 收尾時把它切短（上游的 ComfyUI 節點用參考音時 50 字才切，整句一次念完）。`ming_tts.py` 改照上游後重念、重拍 DJ 鏡，結果見下一點。聽寫認得出字不代表沒被切短，自審報這一項一定要人聽。片頭標題比範本長時兩邊會被切掉，標題要短。
+  - 改照上游後，四句 DJ 口白移到旁邊重念（`dj` 133 秒）、DJ 鏡 K04 重拍（270 秒）、重剪：四句都沒有硬切點，自審的 DJ 句尾檢查是「無」。開場那句整句一次念完，聽寫的問號、驚嘆號變成逗號、句號，語氣要人聽。
   - 整場 49 鏡用原尺寸拍，依小尺寸約 3.5 倍推算要十小時以上（沒實測），開拍前先報。
 
 ## faster-whisper 與 openai-whisper（2026-11-26 實測後決定照上游）
@@ -1415,6 +1417,7 @@ python3 "$F" run ~/films/作業 --h3-size 672x384   # 試拍：H3 用小尺寸�
 - **超長提示詞被當成檔名**：`codex_image.py`、`media_kit.py` 的 `--prompt` 可以給文字或檔案路徑，超過 255 位元組的文字拿去判斷「是不是檔案」會丟出 File name too long；已改成判斷失敗就當文字。
 - **stable-ts 用模組名稱認 faster-whisper 模型**：替換的 `WhisperModel` 類別要沿用原本的模組名稱，不然對齊時會走 openai-whisper 的路、找不到 `dims`。
 - **YuE2 的拍速**：這台抽 4 首，3 首落在 89 BPM、1 首 185 BPM，沒有一首是目標 144；照上游的做法在 `rappers.<A|B>.yue_bpm` 填實際量到的值，或多抽幾首。兩首 BPM 不同時上游會警告 A→B 接不準。
+- **Ming 的分段長度要照上游**：mlx-audio 的 Ming 每 24 字切一段，段尾的字會被收短；上游節點用參考音或內建聲音時 50 字才切。`ming_tts.py` 已照上游（聲音設計仍是 24 字）。DJ 口白超過 50 字時一樣會切，自審的 DJ 句尾檢查報出來就要人聽。
 - **縮短歌詞或鏡表做試拍**：上游會報「鏡頭太短（< 0.8 秒）或順序錯」並列出鏡號，照它改 `battle.json` 那幾鏡的 `at` 再跑；這是上游的檢查，不是 Mac 的問題。
 - **Codex 生圖偶爾回傳截斷的圖片資料**：存不成 PNG；`codex_frames.py`、`gen_image.py` 都會自動改 Gemini。
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_FILM_MAC_MD_4632CAF0F8
@@ -6038,6 +6041,14 @@ Only the model input changes; captions and scripts keep the original text. Arabi
 integers are spelled out as Chinese numerals with the same table BreezyVoice uses;
 write decimals and abbreviations out in Chinese yourself. Bopomofo tags such as
 連假[:ㄐㄧㄚ4] are for BreezyVoice and are dropped here.
+
+Fragment length: Ming generates long text in fragments, and each fragment ends where the
+model stops, so the last syllable before a cut can come out clipped. mlx-audio cuts every
+task at 24 Chinese characters; the ComfyUI node upstream's make_ming.py uses
+(Saganaki22/ComfyUI-Ming-3-tts) keeps 24 only for voice design and allows 50 otherwise.
+Measured 2026-11-26: a 36-character DJ line cut at 24 clipped the 分 of 「…發明微積分？」
+right at the fragment end (a person heard it as short). Reference-voice and built-in voice
+runs therefore use 50, as upstream does; voice design keeps mlx-audio's 24.
 """
 from __future__ import annotations
 
@@ -6057,6 +6068,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from breezyvoice_tts import spell_int  # noqa: E402  (stdlib-only at import time)
 
 _converter = None
+FRAGMENT_CHARS = 50   # upstream ComfyUI node: 50 for clone and built-in voices (24 only for voice design)
 
 
 def to_simplified(text: str) -> str:
@@ -6108,6 +6120,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         kwargs["ref_audio"] = str(Path(args.ref_audio).expanduser())
         kwargs["ref_text"] = prepare(args.ref_text)
+    if not args.instruct:
+        kwargs["max_length"] = FRAGMENT_CHARS
     pieces, rate = [], None
     if args.seed is not None:
         mx.random.seed(args.seed)

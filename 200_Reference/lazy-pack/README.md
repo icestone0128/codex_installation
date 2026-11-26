@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-11-26 第七次更新：[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.18.1）的 Mac 版 Ming 改照上游分段：用參考聲音或內建聲音時一段最多 50 字（mlx-audio 預設 24 字，段尾的字會被收短；聲音設計仍是 24 字）。饒舌對決迷你場的 DJ 開場口白因此不再把「…微積分？」的「分」切短，重念後自審的 DJ 句尾檢查沒有再報。
+
 2026-11-26 第六次更新：統一記憶體 64GB 的 Apple Silicon Mac 可以一個指令做整支短片或整場饒舌對決，不開 Colab。[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.18.0）新增 `film_mac.py`（`check`、`new`、`run`）：原封不動地跑上游的 `make_film.py`／`make_battle.py`，只把只能在 NVIDIA 上跑的工具換成 Mac 本機元件（生圖 Codex CLI → Gemini → 本機 Qwen、Breeze TTS 2 與 Ming 用 mlx、YuE2 用 mlx-Yue、H3 用 GGUF、放大用 Apple 內建與 FlashVSR+、聽寫照上游走 faster-whisper），新增元件 `vcswap` 兼做聽寫與對齊環境，`h3motion` 加上多人白模（SAM 3.1）。實測三鏡短片 39 分鐘跑完 11 個階段、對決迷你場 13 個階段都跑完。[[60-Rap-Battle-Skill-安裝]]（`rap-battle` 0.3.0）〈跑在哪裡〉加上 Mac 本機這條，[[50-Local-AI-Short-Film-Skill-安裝]] 的 Mac 做片流程指向它。
 
 2026-11-26 第五次更新：統一記憶體 64GB 的 Apple Silicon Mac 可以整支短片在本機做。[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.17.0）的 Mac 本機元件補齊到十四個，新增〈Apple Silicon Mac 本機元件〉一節（門檻、下載量、能不能營利、安裝順序、踩坑）：`h3local`（MiniMax H3，unsloth GGUF＋ComfyUI，預設 DMAD 4 步）、`h3motion`（上游的舞蹈白模、動作 LoRA、換角色）、`h3facerefine`（遠景小臉修補）、`vcswap`（台詞換字）、`loratrain`（AI Toolkit 練角色 LoRA）、`upscale`、`breezetts`、`yue2`、`qwenimage` 等。上游的 H3 工具由 `h3_upstream.py`、換字由 `vc_swap_mac.py` 原封不動地執行，只在送出前換成 Mac 能跑的模型與節點；ComfyUI 核心節點在 MPS 的問題由 `comfy_mac_compat.py` 修補。[[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.22.0）的〈Apple Silicon Mac 本機做片〉補上這些步驟。
