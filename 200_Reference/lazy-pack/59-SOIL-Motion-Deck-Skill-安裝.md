@@ -23,7 +23,7 @@ Item 59 內嵌本技能完整套件。要達到完整製作效果，另外安裝
 
 - Node.js 22 以上、FFmpeg、Python 3.10 以上。
 - 每個輸出簡報資料夾以 npm 安裝 PptxGenJS 與 JSZip 最新版（JSZip 給 `save()` 清字型提示用）。
-- Windows 可用 PowerPoint 輸出逐頁預覽；macOS／Linux 需 LibreOffice 與 Poppler：Item 34 的安裝腳本預設會裝 Poppler，LibreOffice 要加 `INSTALL_OFFICE_TOOLS=1` 重跑一次。沒有 PowerPoint 的 Mac 可以用 Keynote 匯出圖片目視檢查，影片與封面有沒有真的嵌進簡報，用 skill 的 `scripts/check_pptx_media.py <簡報.pptx> <片段資料夾>` 離線比對（SHA-256，缺一個就回非 0）。
+- Windows 可用 PowerPoint 輸出逐頁預覽；macOS／Linux 需 LibreOffice 與 Poppler：Item 34 的安裝腳本預設會裝 Poppler，LibreOffice 要加 `INSTALL_OFFICE_TOOLS=1` 重跑一次。沒有 PowerPoint 的 Mac 用新版 Keynote（Keynote Creator Studio，15 版起；舊版 14 會說要用新版而打不開）檢查：skill 的 `scripts/keynote_check.py` 會開檔、每頁匯出圖片、列出影片數與文字實際用的字型；Keynote 開檔的匯入警告會把源石黑體列成遺失（名稱寫法不同，實際仍用源石黑體顯示），沒裝 Office 字型時也會列主題字型 Calibri＋新細明體，腳本會關掉警告並自己核對字型（第一次要在系統設定允許「自動化」與「輔助使用」），影片與封面有沒有真的嵌進簡報，用 skill 的 `scripts/check_pptx_media.py <簡報.pptx> <片段資料夾>` 離線比對（SHA-256，缺一個就回非 0）。
 - 需要電腦上已有的繁中字型；Item 59 不散布、也不安裝字型檔。要和影片一致就自己裝源石黑體（SIL OFL）：從官方 [ButTaiwan/genseki-font](https://github.com/ButTaiwan/genseki-font/releases/latest) 最新版下載 `GenSekiGothic2TW-otf.zip`，把 `GenSekiGothic2TW-H.otf`、`-M.otf`、`-B.otf` 複製到 `~/Library/Fonts`（不需要 sudo），helper 就會選到 TW H／M。簡報 helper 會唯讀查詢已安裝的字型（有 `fc-list` 時用它），把選到的 heading／body family 印在 `FONT` 輸出；明確指定的 `headingFont`／`bodyFont` 找不到就停止，不會偷偷換字型。播放簡報的電腦也要有同一個 family。
 
 Item 34 可準備 Python 工具與 FFmpeg；Item 26 的安裝流程提供 HyperFrames 與 Node 環境。若平台尚未具備必要工具，依各 Item 的安裝說明處理。
@@ -130,7 +130,7 @@ name: soil-motion-deck
 description: 製作 SOIL 動畫教學簡報與配套解說影片；使用者要簡報嵌動畫或把教材做成簡報時使用。
 metadata:
   short-description: SOIL 教學簡報與動畫影片
-  version: 0.2.1
+  version: 0.2.2
   last-updated: 2026-11-27
 ---
 
@@ -256,7 +256,7 @@ Windows PowerShell 將兩行 export 改為 `$env:HYPERFRAMES_SKIP_SKILLS='1'` �
 
 macOS 的 LibreOffice 可能未讀到桌面繁中字型；縮圖腳本會在已存在 `fc-list` 及其同一安裝前綴的 `etc/fonts/fonts.conf` 時，只為該次 renderer 子程序傳入 `FONTCONFIG_FILE`，不改系統設定或安裝字型。使用者明設的值會保留；即使 family 存在，縮圖仍有方塊／空字就不能通過字形驗收。
 
-macOS 可再用 Keynote 做選配的目視與播放檢查：開啟 PPTX（Keynote 會另開一份轉換後的文件，不要存回原檔），用「檔案 > 輸出為 > 影像」看封面與版面，並實際點播一個動畫頁。這一步不能取代上面的內嵌與字型檢查。
+macOS 可再用 Keynote 做選配的目視與播放檢查：`python3 <skill>/scripts/keynote_check.py <簡報.pptx> <輸出資料夾>` 用新版 Keynote（Keynote Creator Studio，`com.apple.Keynote`，15 版起）開檔、每頁匯出 PNG、列出每頁的影片數，不存回原檔；舊版 Keynote（14 版）會說要用新版而打不開。Keynote 開檔會跳匯入警告：源石黑體會被列成遺失（簡報用 PowerPoint 認的字型名「GenSekiGothic2 TW M／H」，Keynote 實際仍用已安裝的源石黑體顯示），主題字型照上游維持 Calibri＋新細明體（只有空白版位用到，2026-11-27 作者決定），沒裝 Office 字型時也會列進警告，有影片的頁會提示封面可能不同；腳本關掉警告後，改從 Keynote 讀出每個文字框實際用的字型並確認都有安裝，有沒裝的字型就回報失敗；第一次要在「系統設定 → 隱私權與安全性」的「自動化」與「輔助使用」允許終端機或 Agent 控制 Keynote。看匯出的動畫頁有沒有封面，並由人實際點播一個動畫頁。這一步不能取代上面的內嵌與字型檢查。
 
 交付 PPTX、MP4、工作原始檔的絕對路徑，列出動畫頁碼、秒數、封面取哪一格與實際字型；播放電腦也要有同一 family，檔案不隨附字型。交付紀錄另外寫明兩件事：是否用了 fallback 字型（用了就寫實際 family，並說明和影片的源石 B 不同）；是否在 Keynote 或 PowerPoint 實際點播過動畫頁（沒有就寫「未驗證播放」）。旁白需由使用者聽一次確認發音（只交 PPTX 時略過）；有字唸錯時用 code-animation-video 的 `fix_voice.py` 只換那一句，修完照第 5 步整串重跑。Google Slides 匯入可能不保留內嵌影片，若使用者選擇該平台，另提供媒體檔讓其上傳並插入。
 
@@ -827,6 +827,164 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_FIX_CJK_FONTS_PY_6028EF9F65
 
+# soil-motion-deck/scripts/keynote_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/keynote_check.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/keynote_check.py" <<'AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_KEYNOTE_CHECK_PY_F48582348F'
+#!/usr/bin/env python3
+"""Optional macOS check of a finished deck in Keynote: open the PPTX, export every slide as a PNG, and count the
+movies Keynote recognised on each slide. The PPTX is never saved over (Keynote converts it into a new document,
+which is closed without saving).
+
+  python3 keynote_check.py <deck.pptx> <output folder>
+
+Which Keynote: macOS ships the new Keynote as "Keynote Creator Studio" (bundle id com.apple.Keynote, 15.x) and may
+still have the older "Keynote" (com.apple.iWork.Keynote, 14.x), which stops on "needs the new Keynote" for these
+decks. This script drives the new one and only falls back to the old one when it is the only copy.
+
+Import warnings: Keynote opens a "警告 – <deck>" / "Warnings – <deck>" window for these decks. Measured 2026-11-27:
+  - the slide text names GenSeki by its Windows-style family names ("GenSekiGothic2 TW M" / "... H", the names
+    PowerPoint looks up), which Keynote lists as missing even though it then uses the installed GenSekiGothic2TW-M/-H;
+  - Calibri / 新細明體 (upstream's theme fonts, used only by empty placeholders) are listed when the Microsoft Office
+    fonts are not installed in ~/Library/Fonts;
+  - a slide with a movie gets "the poster frame may look different".
+So instead of trusting the warning, the script reads the font of every non-empty text box from Keynote and checks
+that each one is installed. While the warnings window is open the document cannot be scripted; the script closes it
+through System Events and says so. That needs the terminal or agent to be allowed in System Settings → Privacy &
+Security → Accessibility (and Automation for Keynote); a person allows it once.
+
+Exit status: 0 when every slide exported and every font the text uses is installed; 1 otherwise.
+"""
+import argparse
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+NEW, OLD = "com.apple.Keynote", "com.apple.iWork.Keynote"
+
+
+def installed(bundle_id: str) -> bool:
+    r = subprocess.run(["mdfind", f"kMDItemCFBundleIdentifier == '{bundle_id}'"], capture_output=True, text=True)
+    return bool(r.stdout.strip())
+
+
+def osa(script: str, timeout: int = 120) -> subprocess.CompletedProcess:
+    return subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=timeout)
+
+
+def document_ready(bundle: str) -> bool:
+    r = osa(f'tell application id "{bundle}" to count of slides of front document', timeout=30)
+    return r.returncode == 0 and r.stdout.strip().isdigit() and int(r.stdout.strip()) > 0
+
+
+def close_warnings(bundle: str) -> bool:
+    """Close Keynote's import-warnings window (localised name starts with 警告 or Warnings). True if one was closed."""
+    r = osa(f'''tell application "System Events"
+  tell (first process whose bundle identifier is "{bundle}")
+    set closed to 0
+    repeat with w in (windows whose name starts with "警告" or name starts with "Warnings")
+      try
+        click (first button of w whose subrole is "AXCloseButton")
+        set closed to closed + 1
+      end try
+    end repeat
+    return closed
+  end tell
+end tell''', timeout=30)
+    return r.returncode == 0 and r.stdout.strip() not in ("", "0")
+
+
+def installed_fonts(names: list[str]) -> dict[str, bool]:
+    """PostScript name -> whether macOS can load it (the same lookup Keynote uses)."""
+    if not names:
+        return {}
+    js = 'function run(a){ObjC.import("AppKit");return a.map(n=>n+"\\t"+($.NSFont.fontWithNameSize(n,12).isNil()?0:1)).join("\\n")}'
+    r = subprocess.run(["osascript", "-l", "JavaScript", "-e", js, *names], capture_output=True, text=True, timeout=60)
+    found = dict(line.rsplit("\t", 1) for line in r.stdout.splitlines() if "\t" in line)
+    return {n: found.get(n) == "1" for n in names}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("deck", type=Path)
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--timeout", type=int, default=600, help="seconds to wait for Keynote (large decks convert slowly)")
+    a = ap.parse_args()
+    if sys.platform != "darwin":
+        print("只給 macOS；其他系統用 PowerPoint 或 LibreOffice 檢查")
+        return 1
+    deck, out = a.deck.expanduser().resolve(), a.out.expanduser().resolve()
+    if not deck.is_file():
+        print(f"找不到簡報：{deck}")
+        return 1
+    bundle = NEW if installed(NEW) else OLD if installed(OLD) else None
+    if not bundle:
+        print("這台沒有 Keynote；從 App Store 裝新版 Keynote，或改用 LibreOffice 的縮圖檢查")
+        return 1
+    if bundle == OLD:
+        print("只找到舊版 Keynote（14.x）：它可能說要用新版才打不開這份簡報，請先從 App Store 更新 Keynote")
+    subprocess.run(["open", "-b", bundle, str(deck)], check=False)
+    warned, deadline = False, time.time() + a.timeout
+    while time.time() < deadline and not document_ready(bundle):
+        if close_warnings(bundle):
+            warned = True
+        time.sleep(2)
+    if not document_ready(bundle):
+        print("Keynote 沒有把簡報開好：第一次要在「系統設定 → 隱私權與安全性」的「自動化」與「輔助使用」允許這個終端機或"
+              " Agent 控制 Keynote；或 Keynote 停在要人處理的對話框（例如要用新版），在畫面上處理後重跑")
+        return 1
+    out.mkdir(parents=True, exist_ok=True)
+    r = osa(f'''with timeout of {a.timeout} seconds
+  tell application id "{bundle}"
+    set d to front document
+    set report to ""
+    set fontsUsed to {{}}
+    repeat with i from 1 to (count of slides of d)
+      set report to report & i & ":" & (count of movies of slide i of d) & " "
+      repeat with t in (text items of slide i of d)
+        try
+          if ((object text of t) as text) is not "" then
+            set f to font of object text of t
+            if fontsUsed does not contain f then set end of fontsUsed to f
+          end if
+        end try
+      end repeat
+    end repeat
+    export d to POSIX file "{out}" as slide images with properties {{image format:PNG, skipped slides:false}}
+    close d saving no
+    set AppleScript's text item delimiters to "|"
+    return report & linefeed & (fontsUsed as text)
+  end tell
+end timeout''', timeout=a.timeout + 30)
+    if r.returncode:
+        print("Keynote 匯出失敗：" + (r.stderr.strip() or "（沒有訊息）"))
+        return 1
+    warned = close_warnings(bundle) or warned   # the warnings window can outlive the closed document
+    movie_line, _, font_line = r.stdout.strip().partition("\n")
+    movies = {int(k): int(v) for k, v in (p.split(":") for p in movie_line.split())}
+    fonts = installed_fonts([f for f in font_line.strip().split("|") if f])
+    pngs = sorted(out.glob("*.png"))
+    print(f"Keynote（{bundle}）匯出 {len(pngs)} 頁到 {out}")
+    if warned:
+        print("  Keynote 開檔時跳出匯入警告，已關掉；警告會把源石黑體列成遺失（簡報用 PowerPoint 認的字型名，Keynote 實際仍用已安裝的"
+              "源石黑體），沒裝 Office 字型時也會列 Calibri／新細明體，有影片的頁會提示封面可能不同。實際用的字型看下一行")
+    missing = [f for f, ok_font in fonts.items() if not ok_font]
+    print("  文字實際用的字型：" + ("、".join(f"{f}（{'已安裝' if ok_font else '沒裝'}）" for f, ok_font in fonts.items()) or "（讀不到）"))
+    for i, n in sorted(movies.items()):
+        print(f"  第 {i} 頁：{n} 個影片")
+    ok = len(pngs) == len(movies) and not missing
+    if len(pngs) != len(movies):
+        print("匯出的頁數和簡報頁數不同")
+    if missing:
+        print("有文字用到這台沒裝的字型，Keynote 會用替代字型顯示：" + "、".join(missing))
+    print("看匯出的圖：動畫頁要看得到封面（不是黑框或播放鍵預設圖）；實際點播仍要人在 Keynote 裡播一次")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_KEYNOTE_CHECK_PY_F48582348F
+
 # soil-motion-deck/scripts/make_silent.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/make_silent.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/make_silent.py" <<'AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_MAKE_SILENT_PY_4AFAA82B95'
@@ -1224,6 +1382,8 @@ function createMotionDeck(pptx, options = {}) {
   const genseki = /^GenSekiGothic2 TW /i.test(fonts.heading) && /^GenSekiGothic2 TW /i.test(fonts.body);
   console.log("FONT heading=" + fonts.heading + " body=" + fonts.body + " verified=installed-family genseki=" + (genseki ? "yes" : "no"));
   if (!genseki) console.warn("FONT fallback：未使用源石黑體，簡報字型和影片（源石 B）不同；交付時要註明實際字型");
+  // 主題字型照上游維持 PptxGenJS 預設（英文 Calibri、繁中新細明體，作者 2026-11-27 決定）：投影片文字一律指定上面的字型，
+  // 只有講者備註這類沒指定字型的文字用主題字型。沒裝 Office 的 Mac，Keynote 開檔會提示缺這兩個字型，屬正常。
   const mediaDirectory = path.resolve(options.mediaDirectory || path.join(process.cwd(), "media"));
 
   function addTitle(slide, text, settings = {}) {
