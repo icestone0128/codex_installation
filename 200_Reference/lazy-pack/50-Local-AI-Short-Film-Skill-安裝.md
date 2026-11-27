@@ -1431,7 +1431,7 @@ python3 "$K" upscale out/h3/S6/clip.mp4 --shot wide --out post/vsr/S6.mp4
 ```
 
 - 上游規則照樣適用：字幕不要先燒進低解析度的鏡頭再放大；遠景小臉放大救不回來（先跑上面第 5 步的 `face_refine`）；不用 SeedVR2 這類會改臉、改嘴型的放大，也不用 VOSR2 這類逐格修臉（單張超解析、不看前後格）：小臉一律交給 `face_refine`。
-- 這台的 H3 片段 1344×768 一鏡 5 秒，Apple 放大約 30–40 秒；FlashVSR+ 2 倍沒量過原尺寸，672×384、3 秒的片段 36 秒。安裝與實測見 `media-asset-kit` 的 `references/components.md`〈影片放大〉。
+- 這台的 H3 片段 1344×768 一鏡 5 秒，Apple 放大約 30–40 秒；FlashVSR+ 2 倍放原尺寸 1344×768、124 格要 322 秒（2026-11-27，畫面乾淨），672×384、3 秒的片段 36 秒。安裝與實測見 `media-asset-kit` 的 `references/components.md`〈影片放大〉。
 
 ## 這套流程的核心經驗（改寫自上游）
 
@@ -1474,7 +1474,7 @@ python3 "$K" upscale out/h3/S6/clip.mp4 --shot wide --out post/vsr/S6.mp4
 **先確認實際執行的工具夠新**
 
 - 上游 11-02 起把 Veda 稀疏注意力改成預設不開。舊版 `h3_shot.py` 只要裝了 Veda 節點，7 秒以上的鏡頭就自動開；上游量到 17 支開了 Veda 的鏡頭有 10 支在第 51／119／187 格全畫面閃一下，同鏡同 seed 關掉就沒事，代價是慢約兩成。本機 runtime 跑的是 `C:\AI\tools` 那份，不會隨 `git pull` 更新：在裡面的 `h3_shot.py` 搜尋 `VEDA_MIN_SEC = float(`（新版只在註解留下這個字，要連 `= float(` 一起搜），找得到就是舊版，設環境變數 `H3_VEDA=0` 關掉，或把副本 `tools\` 的 `h3_shot.py` 複製過去（舊檔先改名留底），複製後重跑上游 `smoke_test.py`，全部 OK 再拍。
-- 新副本 `tools/` 多了四支審片工具，只看畫面、不呼叫模型。本機 runtime 用 Voice 或 H3 的 Python 從副本執行（要 ffmpeg 與 ffprobe；`framecheck`、`clipcheck` 另要 Pillow 與副本 `tools/` 的 `fonts`；`clipcheck`、`flashcheck`、`colordrift` 要 numpy）。資料夾參數一律傳 `<片資料夾>/out`，鏡頭在 `out/h3/<鏡>/clip.mp4`；傳片資料夾本身時 `flashcheck`、`clipcheck` 會查到 0 鏡卻像是通過，`colordrift` 直接報錯。Apple Silicon Mac 用 `film_mac.py tool <片資料夾> <工具> …`，Python、字型（`FONT_*`）都由它設好；2026-11-27 實跑過 `clipcheck`、`flashcheck`，以及表外的 `stutter`、`blurcheck`、`preflight`（用法與試拍尺寸的誤報見 `media-asset-kit` 的 `references/film-mac.md`）。其他沒有 runtime 的電腦沒有現成環境，字型路徑也只寫了 Windows 與 Linux（要設 `FONT_JH`、`FONT_JHBD`）；沒環境就照上一小節每秒抽格人工看。下表依上游程式與文件，`framecheck`、`colordrift` 未實跑：
+- 新副本 `tools/` 多了四支審片工具，只看畫面、不呼叫模型。本機 runtime 用 Voice 或 H3 的 Python 從副本執行（要 ffmpeg 與 ffprobe；`framecheck`、`clipcheck` 另要 Pillow 與副本 `tools/` 的 `fonts`；`clipcheck`、`flashcheck`、`colordrift` 要 numpy）。資料夾參數一律傳 `<片資料夾>/out`，鏡頭在 `out/h3/<鏡>/clip.mp4`；傳片資料夾本身時 `flashcheck`、`clipcheck` 會查到 0 鏡卻像是通過，`colordrift` 直接報錯。Apple Silicon Mac 用 `film_mac.py tool <片資料夾> <工具> …`，Python、字型（`FONT_*`）都由它設好；2026-11-27 實跑過 `clipcheck`、`flashcheck`，以及表外的 `stutter`、`blurcheck`、`preflight`（用法與試拍尺寸的誤報見 `media-asset-kit` 的 `references/film-mac.md`）。其他沒有 runtime 的電腦沒有現成環境，字型路徑也只寫了 Windows 與 Linux（要設 `FONT_JH`、`FONT_JHBD`）；沒環境就照上一小節每秒抽格人工看。下表依上游程式與文件；Apple Silicon Mac 2026-11-27 經 `film_mac.py tool` 全部實跑過（結果見 `media-asset-kit` 的 film-mac.md〈跑單支上游工具〉）：
 
 | 工具 | 看什麼 | 怎麼判讀 |
 | :-- | :-- | :-- |
@@ -1567,7 +1567,7 @@ python3 "$K" upscale out/h3/S6/clip.mp4 --shot wide --out post/vsr/S6.mp4
 - 整句聽寫的字都對，讀音還是可能錯（教學例：「重拍」的「重」念成「重量」的重）。交片前把以前念錯過的字從全片台詞裡找出來，那幾句請人專門聽。
 - 機器檢查的兩個盲點（上游 2026-11-12～14 的紀錄）：量音高只看得出聲調，聲母、韻母跑掉（例：「抓」念成「多」）量不出來；聽寫時如果給了含專有名詞的提示詞，辨識會把念歪的字拉回正確字。所以查讀音時另做一次**不帶提示**的逐句聽寫（引擎照下方〈語音轉文字〉與全域 STT 路線，Groq 優先），跟原文不同的破音字一律換同音字重配或重抽，不靠音高自己判定「念對了」。
 - 寫台詞時：上游用 Ming 克隆聲音實測，英文「AI」後面緊接的第一個中文字常念歪，放句首最嚴重；同一個字前面沒有 AI 時就穩。修法要兩件一起做：AI 不放句首，而且後面緊接「先、都」這類短字（「讓 AI 先把問題標出來」）。只移到句中不夠，上游「被 AI 標出來」仍會念歪。只用一個克隆參考音測過，其他聲音與引擎照樣逐句聽。
-- 上游路線（本機 runtime）：新副本的 `tools/pron_guard.py` 和規則檔 `pron_guard_rules.json` 就是做這件事，用法在副本 `docs/03_規則與踩坑.md`。前提和下方〈選用：只換念錯的字〉相同：它會載入 `vc_swap.py`，所以換聲環境要先裝好、新版工具要複製到 `C:\AI\tools`（`pron_guard.py` 與規則檔也要一起複製），第一次執行會下載 MMS_FA 與 `large-v3`，先問使用者；聽寫寫死用 `large-v3`＋CUDA。Apple Silicon Mac 改用 `film_mac.py tool <片資料夾> pron_guard.py …`：film_mac 的啟動修補把聽寫轉成 CPU 上的 turbo（門檻 0.85 是在 large-v3 上調的，見上方〈Apple Silicon Mac 本機做片〉），不用複製到 `C:\AI\tools`。每句的 `lines.json`（id、字幕、送去配音的文字）要自己組。Mac 實測（2026-11-27）：兩句測試配音 18 秒跑完；故意沒換字的那句抓到「重拍應寫蟲拍」；Edge 女聲念的「標」兩句都被音高檢查判成太低，報出來的字一律要人聽。音高檢查靠 MMS_FA，營利時見 [licenses-and-limits.md](licenses-and-limits.md)。它讀的是自己同一個資料夾裡的規則檔，所以規則加進 `C:\AI\tools` 那份（不在 git 底下，不會擋 `install` 更新副本）；使用者自己的讀音規則主版本仍記在 `knowledge/讀音換字表.md`，之後重新複製新版規則檔時再補回。wav 資料夾要放 `<id>.wav`，H3 自己念的台詞要先從 `clip.mp4` 抽出音檔。以上依上游程式與文件，未實跑。
+- 上游路線（本機 runtime）：新副本的 `tools/pron_guard.py` 和規則檔 `pron_guard_rules.json` 就是做這件事，用法在副本 `docs/03_規則與踩坑.md`。前提和下方〈選用：只換念錯的字〉相同：它會載入 `vc_swap.py`，所以換聲環境要先裝好、新版工具要複製到 `C:\AI\tools`（`pron_guard.py` 與規則檔也要一起複製），第一次執行會下載 MMS_FA 與 `large-v3`，先問使用者；聽寫寫死用 `large-v3`＋CUDA。Apple Silicon Mac 改用 `film_mac.py tool <片資料夾> pron_guard.py …`：film_mac 的啟動修補把聽寫轉成 CPU 上的 turbo（門檻 0.85 是在 large-v3 上調的，見上方〈Apple Silicon Mac 本機做片〉），不用複製到 `C:\AI\tools`。每句的 `lines.json`（id、字幕、送去配音的文字）要自己組。Mac 實測（2026-11-27）：兩句測試配音 18 秒跑完；故意沒換字的那句抓到「重拍應寫蟲拍」；Edge 女聲念的「標」兩句都被音高檢查判成太低，報出來的字一律要人聽。音高檢查靠 MMS_FA，營利時見 [licenses-and-limits.md](licenses-and-limits.md)。它讀的是自己同一個資料夾裡的規則檔，所以規則加進 `C:\AI\tools` 那份（不在 git 底下，不會擋 `install` 更新副本）；使用者自己的讀音規則主版本仍記在 `knowledge/讀音換字表.md`，之後重新複製新版規則檔時再補回。wav 資料夾要放 `<id>.wav`，H3 自己念的台詞要先從 `clip.mp4` 抽出音檔。Windows 本機 runtime 的這套步驟依上游程式與文件；Mac 經 `film_mac.py tool` 實跑過（2026-11-27，見上一句的實測）。
 - `voice-reply` 路線：照 `voice-reply`〈Misread Words〉，查 `knowledge/讀音換字表.md` 記過的字。
 
 **成片分遍看**

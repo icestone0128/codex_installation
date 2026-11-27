@@ -2575,7 +2575,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 
 - WebGL 有 GPU 就用 GPU；沒有時 Chrome 改用軟體算（SwiftShader），一樣渲染得出來。
 - 上游實測（依上游紀錄，本機未實跑）：55 秒、整支 3D 的等高線片，1920×1080、30 fps、high 品質，24 核桌機用顯示卡算約 145 秒（auto 只給 1 個 worker）；關掉瀏覽器 GPU、開 2 個 worker 改用軟體算約 163 秒；兩次輸出逐格比對 SSIM 約 0.998。同一台機器 105 秒的 2D 片約 85–90 秒，換算 3D 每秒片長約是 2D 的 2.5 倍。
-- Mac mini（M5 Pro 64GB）2026-11-27 實測：範本的 3D 地球格 6 秒、1920×1080、30 fps、high，`--browser-gpu`（硬體 WebGL、auto 給 6 個 worker）13 秒；`--no-browser-gpu --workers 2`（SwiftShader 軟體算）7 秒；兩次輸出逐格 SSIM 平均 0.9995。簡單場景軟體算反而快（少了 GPU 探測與多開 worker 的成本），重的場景仍以實測為準。
+- Mac mini（M5 Pro 64GB）2026-11-27 實測：範本的 3D 地球格 6 秒、1920×1080、30 fps、high，`--browser-gpu`（硬體 WebGL、auto 給 6 個 worker）13 秒；`--no-browser-gpu --workers 2`（SwiftShader 軟體算）7 秒；兩次輸出逐格 SSIM 平均 0.9995。同一格拉長到 55 秒（1650 格）：顯示卡 14 秒（8 個 worker）、軟體 44 秒，逐格 SSIM 平均 0.9995。短片時軟體可能比較快（顯示卡有探測與多開 worker 的固定成本），片子一長顯示卡就快約 3 倍；上游那支 55 秒的等高線片場景更重，沒在本機重做，重場景仍以實測為準。
 - 筆電沒有實測；重的 3D 場景用軟體算吃 CPU，可能慢上好幾倍。想先估時間：只用 `--quality draft` 渲染最重的那一段，量完再按片長換算。
 
 ## 刻意不用的 HyperFrames 選配

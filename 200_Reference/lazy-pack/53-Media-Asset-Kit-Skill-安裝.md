@@ -1225,6 +1225,7 @@ python3 "$K" image --prompt "ya_local, ..." --lora lora/ya/ya_local.safetensors 
 - 全景、舞蹈：FlashVSR+ turbo（`ruchangyao/FlashVSR_plus`，Apache-2.0），由 vpipe（`tgo-app-dev/vpipe`，Apache-2.0）從原始碼編譯執行。pipeline 用 vpipe 附的 `flashvsr-plus-upscale-1920x1088.vpipeline`，把生成尺寸改成 2 倍並向上取到 128 的倍數，再壓回剛好 2 倍。
 - 踩坑：只編 `vpipe-cli` 這個目標（網頁介面的目標和新版 OpenSSL 編不過）；`model-fetch` 要給 `model_path` 與 `model_variant`（給 `model_key` 會卡在 CPU 100%），而且 stdin 要接 `/dev/null`（不然會等輸入）；vpipe 把模型登記存在執行時所在資料夾的 `data.mdb`，所以一律從 `flashvsr/` 執行。H3 輸出的 mp4 給 vpipe 時硬體解碼會失敗、軟體退回時每格吐兩次（73 格變 142 格），所以全景一律先轉成標準 H.264；Apple 放大直接讀 H3 的檔沒問題。
 - 實測（2026-11-26，Mac mini M5 Pro 64GB）：Apple 放大 1344×768、124 格 30 秒（含載入 40 秒）；H3 真人片段 672×384、73 格到 1080p，近景 6 秒、全景 36 秒。全景對照（同一片段）：上游的 FlashVSR v1.1 放 2 倍 85 秒、和原畫結構相似度 0.968，會把頭髮畫尖、眼睛加深、臉位置偏一點；FlashVSR+ 2 倍 39 秒、0.979；4 倍 197 秒、0.984。
+- 原尺寸（2026-11-27）：H3 的 1344×768、124 格用 FlashVSR+ 2 倍到 1080p 要 322 秒（Apple 放大同一段 30 秒），臉與背景沒有多畫細節或破圖。
 - 授權：vpipe 與 FlashVSR+ 權重 Apache-2.0；Apple 放大是系統內建。
 
 ## 台詞換字 vc_swap（Apple Silicon）
