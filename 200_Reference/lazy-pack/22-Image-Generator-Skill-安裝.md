@@ -351,7 +351,7 @@ python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref perso
 
 - 預設 `--engines codex,gemini`，前一個沒畫出來才換下一個；Gemini 由 `agy -p` 在 `--sandbox` 加 `--dangerously-skip-permissions` 的無人值守模式下、在新的暫存資料夾裡執行。
 - 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。`--shape` 選 `square`、`landscape`（16:9）、`portrait`（9:16）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg）。
-- 成功印 `RESULT ok=yes engine=<codex|gemini> path=<檔>`；全部失敗印出各引擎的 log 路徑並回非 0（沒裝、沒登入、額度用完、被安全機制擋下）。被擋時先改寫畫面，不靠換模型硬做。
+- 成功印 `RESULT ok=yes engine=<codex|gemini> path=<檔>`；全部失敗印出各引擎的原因與 log 路徑並回非 0；原因從 log 讀出來，分得出額度用完（附幾點恢復）、登入失效、沒裝、逾時，其他才寫「看 log」。被擋時先改寫畫面，不靠換模型硬做。
 - 提示詞和參考圖會送到 OpenAI（Codex）或 Google（Gemini）：私人照片、學生或客戶的臉、未公開素材不送，改走下方本機路線。
 - 兩個 CLI 都沒裝或都不能用時，Apple Silicon Mac 走下方本機路線，其他電腦回到 Fallback。
 - 驗收照〈Agent Execution Notes〉的 Verification，比例用 `scripts/validate_image_aspect.py` 量實際像素（`--size 1344x768` 是 7:4，用 `--ratio 7:4`）。
@@ -789,10 +789,12 @@ with each engine's log path. Standard library only (Python 3.9+); --size also ne
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 for _stream in (sys.stdout, sys.stderr):
@@ -871,6 +873,33 @@ def fit(raw: Path, dst: Path, w: int, h: int) -> bool:
                            "-frames:v", "1", str(dst)]).returncode == 0
 
 
+def why(log: Path, prompt: str) -> str:
+    """Name the real reason from the engine's log, so a slow local fallback does not look like a hang.
+
+    The prompt is echoed in the log, so it is removed first: words in it must not read as an error."""
+    try:
+        text = log.read_text(encoding="utf-8", errors="replace").replace(prompt, "")[-20000:]
+    except OSError:
+        return "沒有留下 log"
+    if text.strip().endswith("not found") and len(text) < 200:
+        return "這台沒有裝這個 CLI"
+    if re.search(r"usage limit", text, re.I):   # Codex: "You've hit your usage limit ... try again at 10:28 PM."
+        m = re.search(r"try again at ([^.\n]+)", text, re.I)
+        return "額度用完" + (f"，{m.group(1).strip()} 後恢復" if m else "")
+    m = re.search(r"reset after ((?:\d+h)?(?:\d+m)?(?:\d+s)?)", text)   # Gemini 429: "...will reset after 3h2m52s."
+    if (m and m.group(1)) or re.search(r"RESOURCE_EXHAUSTED|QUOTA_EXHAUSTED|429 Too Many", text):
+        when = ""
+        if m and m.group(1):
+            secs = sum(int(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in re.findall(r"(\d+)([hms])", m.group(1)))
+            when = "，" + time.strftime("%H:%M", time.localtime(log.stat().st_mtime + secs)) + " 後恢復"
+        return "額度用完" + when
+    if re.search(r"invalidated oauth token|token_revoked|refresh token was|Not logged in|log in again", text, re.I):
+        return "登入失效，要重新登入（Codex 在終端機跑 codex login；AntiGravity 開 App 登入）"
+    if text.rstrip().endswith("[timeout]"):
+        return "15 分鐘內沒畫完"
+    return "沒裝、沒登入、額度用完或被安全機制擋下，細節看 log"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--prompt", required=True, help="prompt text, or a path to a UTF-8 text file")
@@ -919,7 +948,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"RESULT ok=yes engine={engine} path={out}")
             return 0
         logs.append(work / f"{engine}.log")
-        print(f"{engine}：沒有生出圖（沒裝、沒登入、額度用完或被安全機制擋下），log：{logs[-1]}")
+        print(f"{engine}：沒有生出圖（{why(logs[-1], prompt)}），log：{logs[-1]}")
     print("STOP：所有引擎都沒有生出圖。內容可以留在本機時，Apple Silicon Mac 改用 media-asset-kit 的本機生圖（Qwen）。")
     return 1
 

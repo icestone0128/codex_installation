@@ -842,7 +842,7 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.20.3"
+  version: "0.20.4"
   last-updated: "2026-11-27"
 ---
 
@@ -1461,6 +1461,7 @@ python3 "$F" tool [--py voice|h3] [--comfy] <片資料夾> <腳本> [參數…]
 ## 踩坑
 
 - **`push_end`（尾幀推）中途被打斷**：上游換檔的那一兩秒被強制結束、又剛好碰上雲端同步搬檔，下次開跑可能判斷不出狀態而停下。這時先別刪 `.old_*`、`push_pass2_*`、`push_fixed_new_*`，逐檔確認哪一份是新片；macOS 上換名做到一半，同一份檔會留下兩個名字，下次開跑會停下等人確認。不要手改 `push_dryrun/` 裡的檔（試跑會重寫）；同一個輸出資料夾一次只跑一個工作；`push_end` 只用在只有首幀的單鏡。
+- **首幀突然變得很慢**：看 `<片>/out/codex/gen_image.jsonl`，`engine` 變成 `qwen-edit`／`qwen-image` 就是雲端兩條都失敗、退到本機（2026-11-27 起 `cloud_fail` 欄寫原因，執行記錄也會印）。那晚遇到的三種：Codex 的登入被撤銷（`token_revoked`，要在 Mac 重新 `codex login`，Agent 不代登）、Codex 方案的用量上限（重新登入後又畫了 11 張就到頂，log 寫幾點恢復）、Gemini 當天的生圖額度用完（429，幾小時後自動恢復）。原因現在由 `codex_image.py` 從 log 讀出來，連恢復時間一起寫進 `cloud_fail`。49 鏡的長片光首幀就可能用完一天的雲端額度：分兩天跑，或接受中間幾張改由本機畫。本機 Qwen 的首幀有 3 張參考圖時每張約 29 分鐘、沒參考圖約 4 分鐘；流程每張都會先試雲端，恢復後自動改回，不必重跑。開長片之前先各試畫一張確認兩條雲端都通。
 - **ffmpeg 9 拿掉了 `-filter_complex_script`**（這台是 ffmpeg 9.0.2）：自己寫指令時改用 `-/filter_complex <檔>`。
 - **H3 一次只跑一件**：同時跑本機 Qwen、Drama 3、Music 3、YuE2、LoRA 訓練或另一支 H3 會搶記憶體，見 [h3-local.md](h3-local.md)〈實測〉。
 - **mlx-Yue 遇到 `PYTORCH_ENABLE_MPS_FALLBACK=1` 或 `PYTORCH_MPS_FAST_MATH=1` 會拒絕執行**（不是它驗證過的執行方式）；H3 需要前者，所以 `media_kit.py song --engine yue2` 啟動 YuE2 前一律拿掉這兩個與做片的修補設定。
@@ -8113,6 +8114,7 @@ out.mkdir(parents=True, exist_ok=True)
 dst = out / (re.sub(r"[^\w.-]+", "_", a.prefix.split("/")[-1]) + f"_{int(time.time())}.png")
 engines = [e for e in os.environ.get("FILM_MAC_ENGINES", "codex,gemini,qwen").split(",") if e]
 used = None
+cloud_fail = ""
 cloud = [e for e in engines if e in ("codex", "gemini")]
 if cloud:
     tool = scripts().parents[1] / "image-generator" / "scripts" / "codex_image.py"
@@ -8127,6 +8129,10 @@ if cloud:
     line = next((l for l in done.stdout.splitlines() if l.startswith("RESULT ")), "")
     if "ok=yes" in line and dst.exists():
         used = re.search(r"engine=(\w+)", line).group(1)
+    else:   # say why, or a slow local fallback looks like a hang: an expired Codex login, a used-up Gemini quota...
+        cloud_fail = " ／ ".join(l.strip() for l in (done.stdout + done.stderr).splitlines()
+                                if "沒有生出圖" in l or "STOP" in l)[:600] or f"exit {done.returncode}"
+        say(f"{a.prefix}：雲端生圖沒成功，改本機（{cloud_fail}）")
 if used is None and "qwen" in engines:
     free_comfy()
     if refs:
@@ -8142,7 +8148,8 @@ if used is None:
 log = Path(os.environ.get("FILM_MAC_FILM", str(out))).parent / "out" / "codex" / "gen_image.jsonl"
 log.parent.mkdir(parents=True, exist_ok=True)
 with open(log, "a", encoding="utf-8") as f:
-    f.write(json.dumps({"file": a.prefix, "engine": used, "refs": len(refs), "size": [w, h]}, ensure_ascii=False) + "\n")
+    f.write(json.dumps({"file": a.prefix, "engine": used, "refs": len(refs), "size": [w, h], **({"cloud_fail": cloud_fail} if cloud_fail else {})},
+                       ensure_ascii=False) + "\n")
 say(f"{a.prefix} → {used}")
 print(dst, flush=True)
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_GEN_IMAGE_PY_7B2F050076
