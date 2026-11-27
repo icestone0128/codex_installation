@@ -116,6 +116,13 @@ capability or an approved shared fallback, not an automatic API-key setup.
   routes unless the user explicitly asks for API automation.
 - Keep the shared package under `{{SYNC_ROOT}}/skills/image-generator`; native
   metadata or commands belong only in the corresponding Agent adapter.
+- Switching engines is the user's call (decided 2026-11-27): when the engine
+  in use (the native tool, Codex or Gemini) is limited, for example the quota is
+  used up, the login has lapsed or a safety check blocks it, stop and ask before
+  using the next one (Gemini, local Qwen, or the Codex CLI route). Say why it
+  failed and when it recovers, and offer: wait, allow the next engine, or (when
+  blocked) rewrite the picture. The user may agree in advance for one long
+  unattended job; that agreement covers that job only.
 - Exception: on an Apple Silicon Mac where `media-asset-kit`'s `qwenedit`
   component is installed, the local edit route below is an approved shared
   route. It needs no API key and never uploads the image.
@@ -135,16 +142,16 @@ capability or an approved shared fallback, not an automatic API-key setup.
   format, placement path, and acceptance criteria.
 - Codex adapter: use the active native image generation/editing tool. Do not
   require the user to select a model name or configure an API key for this
-  route.
+  route. When it is limited, ask before using Gemini or local Qwen.
 - Claude adapter: use Claude's native image-capable tool when exposed. Without
   one, new images and edits go through the Codex and Gemini CLI route below
-  (Codex first, Gemini second, local Qwen last); images that
+  (Codex first; Gemini, then local Qwen, only after the user agrees); images that
   must not be uploaded go through the local edit route (existing image) or the
   local text-to-image route (new image) when this Mac has them; otherwise use
   the approved shared image CLI/API or browser/manual route.
 - AntiGravity adapter: use AntiGravity's native image tool (`nanobanana 2` model
-  configuration when applicable); when it is unavailable, the Codex and Gemini
-  CLI route below works the same way.
+  configuration when applicable); when it is unavailable or limited, ask before
+  using the Codex and Gemini CLI route below or local Qwen.
 - Fallback: ask before enabling a paid/API route; if no generation route is
   authorized, deliver the final prompt and exact placement/verification steps.
 - Verification: confirm subject fidelity, dimensions/aspect ratio, text policy,
@@ -341,7 +348,7 @@ python3 "$K" edit --image a.png --image b.png --prompt "把圖 2 的杯子放到
 
 ### Codex 與 Gemini CLI 生圖（沒有內建生圖工具時）
 
-Agent 沒有內建生圖工具（例如 Claude Code）時，依序借用 Codex CLI 自己的 image_gen、AntiGravity CLI 內建的 Gemini 生圖來畫，都畫不出來才用下方的本機生圖（Qwen）；Agent 只負責寫提示詞與驗收（2026-11-26 決定：Codex 第一、Gemini 第二、Qwen 最後）。用的是使用者 ChatGPT 與 AntiGravity 方案的額度，不需要 API key，也不另寫 API 程式。
+Agent 沒有內建生圖工具（例如 Claude Code）時，借用 Codex CLI 自己的 image_gen 來畫，路線依序是 Codex、AntiGravity CLI 內建的 Gemini、下方的本機生圖（Qwen）（2026-11-26 決定）；往下一個換之前一律先問使用者（2026-11-27 決定）。Agent 只負責寫提示詞與驗收。用的是使用者 ChatGPT 與 AntiGravity 方案的額度，不需要 API key，也不另寫 API 程式。
 
 ```bash
 G="{{SYNC_ROOT}}/skills/image-generator/scripts/codex_image.py"
@@ -349,11 +356,11 @@ python3 "$G" --prompt "提示詞或文字檔路徑" --shape landscape --out cove
 python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref person.png --shape landscape --size 1344x768 --out frame.png
 ```
 
-- 預設 `--engines codex,gemini`，前一個沒畫出來才換下一個；Gemini 由 `agy -p` 在 `--sandbox` 加 `--dangerously-skip-permissions` 的無人值守模式下、在新的暫存資料夾裡執行。
+- 預設 `--engines codex`：只用使用者同意過的引擎。沒畫出來時印出原因和一行 `ASK：…` 並以 3 結束；Agent 照那行問使用者（等額度恢復、改用 Gemini、改用本機 Qwen，被擋就先改寫畫面），同意後才加 `--engines codex,gemini` 重跑。Gemini 由 `agy -p` 在 `--sandbox` 加 `--dangerously-skip-permissions` 的無人值守模式下、在新的暫存資料夾裡執行。
 - 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。`--shape` 選 `square`、`landscape`（16:9）、`portrait`（9:16）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg）。
-- 成功印 `RESULT ok=yes engine=<codex|gemini> path=<檔>`；全部失敗印出各引擎的原因與 log 路徑並回非 0；原因從 log 讀出來，分得出額度用完（附幾點恢復）、登入失效、沒裝、逾時，其他才寫「看 log」。被擋時先改寫畫面，不靠換模型硬做。
+- 成功印 `RESULT ok=yes engine=<codex|gemini> path=<檔>`；全部失敗印出各引擎的原因與 log 路徑，再印 `ASK` 回 3（還有下一個引擎可問），路線走完回 1；原因從 log 讀出來，分得出額度用完（附幾點恢復）、登入失效、沒裝、逾時，其他才寫「看 log」。被擋時先改寫畫面，不靠換模型硬做。
 - 提示詞和參考圖會送到 OpenAI（Codex）或 Google（Gemini）：私人照片、學生或客戶的臉、未公開素材不送，改走下方本機路線。
-- 兩個 CLI 都沒裝或都不能用時，Apple Silicon Mac 走下方本機路線，其他電腦回到 Fallback。
+- 兩個 CLI 都沒裝或都不能用時，先問使用者；同意後 Apple Silicon Mac 走下方本機路線，其他電腦回到 Fallback。
 - 驗收照〈Agent Execution Notes〉的 Verification，比例用 `scripts/validate_image_aspect.py` 量實際像素（`--size 1344x768` 是 7:4，用 `--ratio 7:4`）。
 - 實測（2026-11-26）：附一張參考圖畫 1344×768，Codex 約 47 秒、Gemini 約 68 秒，人物、眼鏡、髮型、衣服都照參考圖。
 
@@ -361,7 +368,7 @@ python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref perso
 
 Apple Silicon Mac（統一記憶體 48GB 以上）裝了 `media-asset-kit` 的 `qwenimage` 元件時，可以在本機用 Qwen-Image 2.1 從文字生成新圖（2026-11-26 決定接入），提示詞不離開這台電腦。**只能非商業使用**（Qwen RESEARCH LICENSE）。
 
-什麼時候走這條：要畫新圖而內容不能上傳、使用者點名本機，或 Codex 與 Gemini 都畫不出來（沒登入、額度用完、被擋）。營利用途不走這條。
+什麼時候走這條：要畫新圖而內容不能上傳、使用者點名本機，或 Codex 與 Gemini 都畫不出來（沒登入、額度用完、被擋）而且使用者同意改用本機。營利用途不走這條。
 
 ```bash
 K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
@@ -771,8 +778,11 @@ cat > "{{SYNC_ROOT}}/skills/image-generator/scripts/codex_image.py" <<'AGENT_LAZ
 #!/usr/bin/env python3
 """Draw one image through another agent's built-in image tool: Codex CLI first, Gemini second.
 
-For an agent without a native image tool (for example Claude). The engines are tried in order
-(decided 2026-11-26: Codex first, Gemini second; local Qwen is the last resort and lives in media-asset-kit):
+For an agent without a native image tool (for example Claude). The route is Codex first, Gemini second, and local
+Qwen (media-asset-kit) last (decided 2026-11-26), but moving down the route needs the user's say (decided 2026-11-27):
+--engines lists only the engines the user has agreed to, in that order, and defaults to codex alone. When they all
+fail, the script prints why and an `ASK` line naming the next engine and exits 3; the agent asks the user (wait for
+the quota, or allow the next engine) and runs it again. It never moves on by itself.
   codex   `codex exec` runs Codex's own imagegen skill (built-in image_gen) on the user's ChatGPT plan
   gemini  `agy -p` runs AntiGravity's built-in Gemini image model on the user's AntiGravity plan; it runs
           headless in --sandbox with --dangerously-skip-permissions inside a fresh scratch folder
@@ -780,11 +790,11 @@ Neither needs an API key or an API script. The prompt and every reference image 
 (codex) or Google (gemini): only attach images the user may upload.
 
   python3 codex_image.py --prompt "..." --out cover.png [--ref a.png --ref b.png] [--shape landscape]
-                         [--size 1344x768] [--engines codex,gemini]
+                         [--size 1344x768] [--engines codex[,gemini]]
 
 --shape asks for square / landscape (16:9) / portrait (9:16); --size then centre-crops to that aspect and
-scales to exactly that many pixels with ffmpeg. Prints `RESULT ok=yes engine=<engine> path=<out>`, or exits 1
-with each engine's log path. Standard library only (Python 3.9+); --size also needs ffmpeg and ffprobe.
+scales to exactly that many pixels with ffmpeg. Prints `RESULT ok=yes engine=<engine> path=<out>`; otherwise each
+engine's reason and log path, then `ASK …` with exit code 3 (or exit 1 after the last engine of the route). Standard library only (Python 3.9+); --size also needs ffmpeg and ffprobe.
 """
 from __future__ import annotations
 
@@ -804,6 +814,20 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 ENGINES = ("codex", "gemini")
+ROUTE = ("codex", "gemini", "qwen")   # qwen is media-asset-kit's local image route, not run from here
+ASK = 3                               # exit code: the user has to choose before another engine is used
+
+
+def ask_line(tried: list[str]) -> str | None:
+    """The question for the user when every allowed engine failed, or None at the end of the route."""
+    last = max(ROUTE.index(e) for e in tried if e in ROUTE)
+    if last + 1 >= len(ROUTE):
+        return None
+    nxt = ROUTE[last + 1]   # the next step down the route after the furthest engine already tried
+    how = (f"同意後加 --engines {','.join(tried + ['gemini'])} 重跑（提示詞與參考圖會送到 Google）" if nxt == "gemini" else
+           "同意後改用 media-asset-kit 的本機生圖（Qwen，只能在 Apple Silicon Mac，不能商用）")
+    return (f"ASK：{'、'.join(tried)} 沒畫出來。換到 {nxt} 之前要先問使用者：等額度恢復再重跑，或{how}。"
+            "被安全機制擋下時，先改寫畫面再試。")
 SHAPES = {"square": "Square image.", "landscape": "Wide landscape image (16:9).", "portrait": "Tall portrait image (9:16)."}
 
 
@@ -886,13 +910,20 @@ def why(log: Path, prompt: str) -> str:
     if re.search(r"usage limit", text, re.I):   # Codex: "You've hit your usage limit ... try again at 10:28 PM."
         m = re.search(r"try again at ([^.\n]+)", text, re.I)
         return "額度用完" + (f"，{m.group(1).strip()} 後恢復" if m else "")
-    m = re.search(r"reset after ((?:\d+h)?(?:\d+m)?(?:\d+s)?)", text)   # Gemini 429: "...will reset after 3h2m52s."
-    if (m and m.group(1)) or re.search(r"RESOURCE_EXHAUSTED|QUOTA_EXHAUSTED|429 Too Many", text):
+    if re.search(r"RESOURCE_EXHAUSTED|QUOTA_EXHAUSTED|429 Too Many|reset after \d", text):
+        # Gemini 429; the agent words it differently each time: an ISO time "2026-11-27T15:44:25Z" when it
+        # gives one, else the API's "reset after 3h2m52s", else any "1h27m41s"-style duration in its summary
+        iso = re.search(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)Z", text)
+        dur = re.search(r"reset after (\d+h\d+m\d+s|\d+m\d+s|\d+h|\d+m|\d+s)", text) or \
+            re.search(r"(\d+h\d+m\d+s|\d+m\d+s)", text)
         when = ""
-        if m and m.group(1):
-            secs = sum(int(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in re.findall(r"(\d+)([hms])", m.group(1)))
-            when = "，" + time.strftime("%H:%M", time.localtime(log.stat().st_mtime + secs)) + " 後恢復"
-        return "額度用完" + when
+        if iso:
+            import calendar
+            when = time.strftime("%H:%M", time.localtime(calendar.timegm(time.strptime(iso.group(1), "%Y-%m-%dT%H:%M:%S"))))
+        elif dur:
+            secs = sum(int(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in re.findall(r"(\d+)([hms])", dur.group(1)))
+            when = time.strftime("%H:%M", time.localtime(log.stat().st_mtime + secs))
+        return "額度用完" + (f"，{when} 後恢復" if when else "")
     if re.search(r"invalidated oauth token|token_revoked|refresh token was|Not logged in|log in again", text, re.I):
         return "登入失效，要重新登入（Codex 在終端機跑 codex login；AntiGravity 開 App 登入）"
     if text.rstrip().endswith("[timeout]"):
@@ -907,7 +938,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ref", type=Path, action="append", default=[], help="reference image (repeat; order matters)")
     ap.add_argument("--shape", choices=list(SHAPES), default="landscape")
     ap.add_argument("--size", help="exact output size WxH, e.g. 1344x768 (centre crop + scale)")
-    ap.add_argument("--engines", default="codex,gemini", help="order to try, comma-separated: codex, gemini")
+    ap.add_argument("--engines", default="codex",
+                    help="engines the user agreed to, in order (codex, gemini); the next one needs the user's say")
     ap.add_argument("--effort", default="medium", help="Codex reasoning effort")
     a = ap.parse_args(argv)
     p = Path(a.prompt).expanduser()
@@ -949,7 +981,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         logs.append(work / f"{engine}.log")
         print(f"{engine}：沒有生出圖（{why(logs[-1], prompt)}），log：{logs[-1]}")
-    print("STOP：所有引擎都沒有生出圖。內容可以留在本機時，Apple Silicon Mac 改用 media-asset-kit 的本機生圖（Qwen）。")
+    question = ask_line(engines)
+    if question:
+        print(question)
+        return ASK
+    print("STOP：所有引擎都沒有生出圖。")
     return 1
 
 

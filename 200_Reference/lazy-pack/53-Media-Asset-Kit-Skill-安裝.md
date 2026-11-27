@@ -506,7 +506,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. |
-| `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route; an agent without a native image tool (for example Claude) uses the Codex and Gemini CLI route (`image-generator/scripts/codex_image.py`: Codex's built-in image_gen first, AntiGravity's built-in Gemini image model second, on the user's own plans, no API key, prompt and references uploaded to OpenAI or Google), with local Qwen last. On an Apple Silicon Mac, `media-asset-kit` also runs edits of an existing image locally and offline (`qwenedit`, `media_kit.py edit`, about 11 min per 1024x1024 at the default 20 steps) and new images from text (`qwenimage`, `media_kit.py image`, Qwen-Image 2.1, non-commercial only, about 2.5 min per 1024x1024); assess whether the images may be uploaded, commercial use, and the time budget. |
+| `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route; an agent without a native image tool (for example Claude) uses the Codex and Gemini CLI route (`image-generator/scripts/codex_image.py`: Codex's built-in image_gen first, AntiGravity's built-in Gemini image model second, on the user's own plans, no API key, prompt and references uploaded to OpenAI or Google), with local Qwen last; moving to the next engine always waits for the user's say. On an Apple Silicon Mac, `media-asset-kit` also runs edits of an existing image locally and offline (`qwenedit`, `media_kit.py edit`, about 11 min per 1024x1024 at the default 20 steps) and new images from text (`qwenimage`, `media_kit.py image`, Qwen-Image 2.1, non-commercial only, about 2.5 min per 1024x1024); assess whether the images may be uploaded, commercial use, and the time budget. |
 | `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
 | `asset-wikimedia-commons` | Wikimedia Commons freely licensed photos (including NASA and other public-domain images) through `code-animation-video` `find_images.py`: keep only public domain, CC0, CC BY, or CC BY-SA (NC, ND, and fair-use files are dropped); `search` is a read-only query and `get` downloads only the chosen file; author, licence, and source URL go into `assets/images/web/CREDITS.md` and on screen beside the image; a cropped or recoloured CC BY-SA image is still CC BY-SA; check people, other brands' logos, and watermarks before use. |
 | `asset-website-capture` | Website screenshot/DOM/style capture through the website workflow or approved browser route. |
@@ -842,7 +842,7 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.20.4"
+  version: "0.21.0"
   last-updated: "2026-11-27"
 ---
 
@@ -885,7 +885,7 @@ metadata:
 - 要在 Apple Silicon Mac 替短劇角色設計參考音（上游 `voices` 階段的做法，給 H3 自己念台詞用）：本工具箱的 `voice-design`。
 - 要在 Apple Silicon Mac 用 MiniMax Music 3 做純器樂配樂：`code-animation-video` 沒有音訊時優先用它（2026-11-26 決定），其他場合是使用者從 `knowledge/music-generation-options.md` 的方案表選了它；都用本工具箱的 `score`。
 - 要在 Apple Silicon Mac 本機改一張圖（Agent 沒有內建改圖工具，或照片不能上傳）：由 `image-generator` 的本機改圖路線呼叫本工具箱的 `edit`。
-- 要在 Apple Silicon Mac 本機從文字畫新圖（內容不能上傳、Codex 與 Gemini 都畫不出來，或短劇補兩者沒畫出來的定妝照與場景母版；生圖順序是 Codex → Gemini → 本機 Qwen）：本工具箱的 `image`。
+- 要在 Apple Silicon Mac 本機從文字畫新圖（內容不能上傳、Codex 與 Gemini 都畫不出來，或短劇補兩者沒畫出來的定妝照與場景母版；生圖路線是 Codex → Gemini → 本機 Qwen，往下一個換之前先問使用者）：本工具箱的 `image`。
 - 要把 AI 短片（H3）的鏡頭放大到 1080p，這台是 Apple Silicon Mac：本工具箱的 `upscale`（NVIDIA 電腦照上游的 RTX VSR／FlashVSR）。
 - 難拍的鏡頭先用 Blender 排位置與運鏡。
 
@@ -954,7 +954,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_local.py" --first-frame
 python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_upstream.py" make_whitemodel ref.mp4 --out wm.mp4 --size 672x384   # 上游工具原封不動在 Mac 跑（h3_shot、h3_edit、face_refine 同理）
 python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json   # 台詞換字，job.json 照上游 vc_swap.py
 python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac.py" run <片或對決資料夾> [階段…] [--h3-size 672x384]   # 一個指令跑上游整支片／整場對決（new 開新資料夾，check 看缺哪個元件）
-python3 "$K" lora-dataset --ref bust.png --trigger ya_local --desc "a Taiwanese young woman of about 20 ..." --out lora/ya_ds   # Codex（再 Gemini）畫 12 張訓練圖，訓練前逐張看
+python3 "$K" lora-dataset --ref bust.png --trigger ya_local --desc "a Taiwanese young woman of about 20 ..." --out lora/ya_ds   # Codex 畫 12 張訓練圖（改用 Gemini 先問使用者），訓練前逐張看
 python3 "$K" lora-train --dataset lora/ya_ds --name ya_local --out lora/ya --steps 800   # 512px 每步約 4 秒；之後 image --lora lora/ya/ya_local.safetensors
 python3 "$K" upscale clip.mp4 --shot near --out clip_1080.mp4    # 近景、中景：Apple 內建放大；全景、舞蹈改 --shot wide（FlashVSR+ 2 倍）；聲音原樣保留
 python3 "$K" song --engine yue2 --lyrics 歌詞.txt --style 風格.txt --out song   # Mac 的 YuE2（不營利），照上游 14 版：melody 規劃、預設 12 版、最長 150 秒；先照 song-vocals.md 選路
@@ -1208,7 +1208,7 @@ python3 "$K" lora-train --dataset lora/ya_ds --name ya_local --out lora/ya --ste
 python3 "$K" image --prompt "ya_local, ..." --lora lora/ya/ya_local.safetensors --out shot.png
 ```
 
-- 訓練圖照 `image-generator` 的順序由 Codex CLI 畫（不行再 Gemini），不用本機改圖：這台實測 Codex 畫的 12 張同一張臉、同一套衣服，本機 Qwen-Edit 會有殘影。訓練前逐張看，刪掉臉不像、多手多腳、有字的圖。
+- 訓練圖照 `image-generator` 的路線由 Codex CLI 畫（`lora-dataset` 預設 `--engines codex`；Codex 不行時停下來問，同意才加 `--engines codex,gemini`），不用本機改圖：這台實測 Codex 畫的 12 張同一張臉、同一套衣服，本機 Qwen-Edit 會有殘影。訓練前逐張看，刪掉臉不像、多手多腳、有字的圖。
 - AI Toolkit（`ostris/ai-toolkit`，MIT）的 Apple Silicon 支援是實驗性的，用它自己的 manager 安裝（MPS 版 PyTorch）。它讀 Qwen-Image 2.1 時，只有單一 `.safetensors` 檔才會把 diffusers 的 `gate_layer`／`proj` 合成它要的 `gate_up`；指向資料夾會留下 32 個空殼參數、一開始就報 meta tensor 錯誤，所以安裝時把 `qwenimage` 的兩個 transformer 分片合成一個檔（文字編碼器、VAE 仍讀 `qwenimage` 的資料夾，不另外下載）。
 - 和上游的差別：上游用 768px、rank 32、1600 步；這台為了時間與記憶體改用 512px、rank 16、800 步。這是 Mac 上的偏離，品質要求以上游的數字為準。
 - 實測（2026-11-26，Mac mini M5 Pro 64GB）：12 張 Codex 訓練圖、512px、rank 16、bf16、adamw，每步約 3.8 秒；800 步 51 分鐘（含快取文字嵌入），訓練時整台約多用 20GB。同一個 seed 不帶 LoRA 畫出另一個人；400 步就已經照定妝照的臉、瀏海、側馬尾與衣服，800 步差不多；換到沒訓練過的場景（雨天公車站）也是同一個人。768×768、30 步一張約 55 秒。
@@ -1461,7 +1461,7 @@ python3 "$F" tool [--py voice|h3] [--comfy] <片資料夾> <腳本> [參數…]
 ## 踩坑
 
 - **`push_end`（尾幀推）中途被打斷**：上游換檔的那一兩秒被強制結束、又剛好碰上雲端同步搬檔，下次開跑可能判斷不出狀態而停下。這時先別刪 `.old_*`、`push_pass2_*`、`push_fixed_new_*`，逐檔確認哪一份是新片；macOS 上換名做到一半，同一份檔會留下兩個名字，下次開跑會停下等人確認。不要手改 `push_dryrun/` 裡的檔（試跑會重寫）；同一個輸出資料夾一次只跑一個工作；`push_end` 只用在只有首幀的單鏡。
-- **首幀突然變得很慢**：看 `<片>/out/codex/gen_image.jsonl`，`engine` 變成 `qwen-edit`／`qwen-image` 就是雲端兩條都失敗、退到本機（2026-11-27 起 `cloud_fail` 欄寫原因，執行記錄也會印）。那晚遇到的三種：Codex 的登入被撤銷（`token_revoked`，要在 Mac 重新 `codex login`，Agent 不代登）、Codex 方案的用量上限（重新登入後又畫了 11 張就到頂，log 寫幾點恢復）、Gemini 當天的生圖額度用完（429，幾小時後自動恢復）。原因現在由 `codex_image.py` 從 log 讀出來，連恢復時間一起寫進 `cloud_fail`。49 鏡的長片光首幀就可能用完一天的雲端額度：分兩天跑，或接受中間幾張改由本機畫。本機 Qwen 的首幀有 3 張參考圖時每張約 29 分鐘、沒參考圖約 4 分鐘；流程每張都會先試雲端，恢復後自動改回，不必重跑。開長片之前先各試畫一張確認兩條雲端都通。
+- **首幀突然變得很慢**：看 `<片>/out/codex/gen_image.jsonl`，`engine` 變成 `qwen-edit`／`qwen-image` 就是雲端兩條都失敗、退到本機（2026-11-27 起 `cloud_fail` 欄寫原因，執行記錄也會印）。同一天晚上改成：`--engines` 預設只有 `codex`，雲端失敗時整場停下、最後一行 `ASK：…`，問過使用者才往 Gemini、本機 Qwen 換，不會再自己退到本機。那晚遇到的三種：Codex 的登入被撤銷（`token_revoked`，要在 Mac 重新 `codex login`，Agent 不代登）、Codex 方案的用量上限（重新登入後又畫了 11 張就到頂，log 寫幾點恢復）、Gemini 當天的生圖額度用完（429，幾小時後自動恢復）。原因現在由 `codex_image.py` 從 log 讀出來，連恢復時間一起寫進 `cloud_fail`。49 鏡的長片光首幀就可能用完一天的雲端額度：分兩天跑，或等額度恢復。本機畫的首幀那晚 11 張裡有 9 張要重畫（錯亂拼貼、鏡距不對、沒有擂台），所以不要直接接著做 H3：先停在 `frames` 看總覽圖，換圖做法見 rap-battle〈整場一次排到底，首幀那一關會被跳過〉。本機 Qwen 的首幀有 3 張參考圖時每張約 29 分鐘、沒參考圖約 4 分鐘；流程每張都會先試雲端，恢復後自動改回，不必重跑。開長片之前先各試畫一張確認兩條雲端都通。
 - **ffmpeg 9 拿掉了 `-filter_complex_script`**（這台是 ffmpeg 9.0.2）：自己寫指令時改用 `-/filter_complex <檔>`。
 - **H3 一次只跑一件**：同時跑本機 Qwen、Drama 3、Music 3、YuE2、LoRA 訓練或另一支 H3 會搶記憶體，見 [h3-local.md](h3-local.md)〈實測〉。
 - **mlx-Yue 遇到 `PYTORCH_ENABLE_MPS_FALLBACK=1` 或 `PYTORCH_MPS_FAST_MATH=1` 會拒絕執行**（不是它驗證過的執行方式）；H3 需要前者，所以 `media_kit.py song --engine yue2` 啟動 YuE2 前一律拿掉這兩個與做片的修補設定。
@@ -2394,7 +2394,9 @@ tools they call are swapped for what this toolkit has here.
 
   python3 film_mac.py new <folder> [--battle]               start from upstream's template (film.json / battle.json)
   python3 film_mac.py run <folder> [stage ...] [options]    make it; no stage = all of upstream's stages in order
-      --engines codex,gemini,qwen   image order (default; "qwen" alone keeps every image on this Mac)
+      --engines codex               images: only the engines the user agreed to, in route order codex,gemini,qwen
+                                    (default codex alone; when they fail the run stops with an ASK line, decided
+                                    2026-11-27; "qwen" alone keeps every image on this Mac)
       --h3-size 672x384             quick preview size for H3 (default: upstream's 1344x768)
       --keep-server                 leave ComfyUI running afterwards
       --allow-preview-clips         keep clips shot at --h3-size in a full-size run (otherwise it stops)
@@ -2707,6 +2709,9 @@ def cmd_run(args, home: Path) -> int:
         if imgs:
             print(f"[film_mac] 定妝照、場景、首幀：{FRAMES.name}（{args.engines}）", flush=True)
             code = subprocess.call([sys.executable, str(FRAMES), str(folder), "--stages", *imgs, "--engines", args.engines])
+            if code == 3:
+                print("ASK：codex_frames 停在要換生圖引擎的地方；照上面那行問使用者，同意後加 --engines 接著跑。")
+                return code
             if code:
                 print("STOP：codex_frames 沒把圖畫齊；看上面的訊息。")
                 return code
@@ -2836,14 +2841,14 @@ def main() -> int:
     p = sub.add_parser("new"); p.add_argument("folder"); p.add_argument("--battle", action="store_true")
     p = sub.add_parser("check"); p.add_argument("--battle", action="store_true")
     p = sub.add_parser("run"); p.add_argument("folder"); p.add_argument("stages", nargs="*")
-    p.add_argument("--engines", default="codex,gemini,qwen"); p.add_argument("--h3-size")
+    p.add_argument("--engines", default="codex"); p.add_argument("--h3-size")
     p.add_argument("--keep-server", action="store_true")
     p.add_argument("--allow-preview-clips", action="store_true", help="keep clips shot at --h3-size in a full-size run")
     p = sub.add_parser("tool", help="run one upstream tool with this Mac's environment")
     p.add_argument("folder"); p.add_argument("script")
     p.add_argument("--py", choices=["voice", "h3"], default="voice", help="interpreter: voice (default) or the H3 venv")
     p.add_argument("--comfy", action="store_true", help="start ComfyUI first (tools that post graphs)")
-    p.add_argument("--engines", default="codex,gemini,qwen")
+    p.add_argument("--engines", default="codex")
     p.add_argument("rest", nargs=argparse.REMAINDER, help="arguments for the tool (put them after the script name)")
     args = ap.parse_args()
     if args.cmd != "check" and sys.platform != "darwin":
@@ -5046,11 +5051,12 @@ def install_loratrain(home: Path, dry: bool) -> dict:
     return {"commit": git_head(root), "torch": run([py, "-c", "import torch; print(torch.__version__, torch.backends.mps.is_available())"])}
 
 
-def lora_dataset(home: Path, *, ref: str, trigger: str, desc: str, out: str, n: int = len(LORA_SHOTS)) -> int:
+def lora_dataset(home: Path, *, ref: str, trigger: str, desc: str, out: str, n: int = len(LORA_SHOTS),
+                 engines: str = "codex") -> int:
     """Draw a character LoRA dataset from one bust portrait: <out>/NN.png + NN.txt (caption = trigger, look, this shot)."""
     tool = HERE.parents[1] / "image-generator" / "scripts" / "codex_image.py"
     if not tool.exists():
-        print("STOP：找不到 image-generator 的 codex_image.py；這一步用 Codex CLI（再 Gemini）畫圖。")
+        print("STOP：找不到 image-generator 的 codex_image.py；這一步用 Codex CLI 畫圖（改用 Gemini 前先問使用者）。")
         return 1
     dst = Path(out).expanduser().resolve()
     dst.mkdir(parents=True, exist_ok=True)
@@ -5062,7 +5068,10 @@ def lora_dataset(home: Path, *, ref: str, trigger: str, desc: str, out: str, n: 
                       "Keep the face, age, hairstyle and clothing exactly as in the reference. Natural skin texture, "
                       "real camera photo. Exactly one person. No text, no logos, no watermark.")
             done = subprocess.run([sys.executable, str(tool), "--prompt", prompt, "--ref", str(Path(ref).expanduser().resolve()),
-                                   "--out", str(png), "--shape", "square", "--size", "1024x1024"])
+                                   "--out", str(png), "--shape", "square", "--size", "1024x1024", "--engines", engines])
+            if done.returncode == 3:   # codex_image printed the ASK line: switching engines is the user's call
+                print(f"[dataset] 停在 {png.name}：換生圖引擎前先問使用者，同意後加 --engines 接著跑（已畫好的不會重畫）。")
+                return 3
             if done.returncode != 0 or not png.exists():
                 bad += 1
                 print(f"[dataset] {png.name} 沒畫出來", flush=True)
@@ -6088,7 +6097,8 @@ def cmd_image(args: argparse.Namespace) -> int:
 
 
 def cmd_lora_dataset(args: argparse.Namespace) -> int:
-    return lora_dataset(args.home, ref=args.ref, trigger=args.trigger, desc=args.desc, out=args.out, n=args.n)
+    return lora_dataset(args.home, ref=args.ref, trigger=args.trigger, desc=args.desc, out=args.out, n=args.n,
+                        engines=args.engines)
 
 
 def cmd_lora_train(args: argparse.Namespace) -> int:
@@ -6219,12 +6229,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--seed", type=int)
     p.add_argument("--lora", action="append", help="角色 LoRA（lora-train 練的），PATH 或 PATH:強度，可重複；不烘進模型")
     p.set_defaults(func=cmd_image)
-    p = sub.add_parser("lora-dataset", help="角色 LoRA 訓練圖：用一張半身定妝照，經 Codex CLI（再 Gemini）畫多景別、多角度")
+    p = sub.add_parser("lora-dataset", help="角色 LoRA 訓練圖：用一張半身定妝照，經 Codex CLI 畫多景別、多角度（改用 Gemini 前先問使用者）")
     p.add_argument("--ref", required=True, help="半身定妝照")
     p.add_argument("--trigger", required=True, help="觸發詞，例如 xyun_local")
     p.add_argument("--desc", required=True, help="英文外觀描述（年齡、臉、髮型、衣服）")
     p.add_argument("--out", required=True)
     p.add_argument("--n", type=int, default=len(LORA_SHOTS))
+    p.add_argument("--engines", default="codex", help="使用者同意的生圖引擎：codex，或 codex,gemini")
     p.set_defaults(func=cmd_lora_dataset)
     p = sub.add_parser("lora-train", help="訓練角色 LoRA（AI Toolkit，Qwen-Image 2.1，Apple Silicon，不能商用）")
     p.add_argument("--dataset", required=True, help="png＋同名 txt 的資料夾（lora-dataset 的輸出，先逐張看過）")
@@ -8074,11 +8085,14 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac_tools
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac_tools/gen_image.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_GEN_IMAGE_PY_7B2F050076'
 """film_mac stand-in for upstream tools/gen_image.py (ComfyUI Qwen-Image 2.1 / Qwen-Image-Edit, NVIDIA weights).
 
-Draws the image in the order decided for this toolkit (2026-11-26): Codex CLI, then Gemini (image-generator's
-codex_image.py), then this Mac's Qwen (`media_kit.py image`, or `edit` when reference images are given). The prompt,
-size and references are upstream's; the result goes into --out as a PNG, which is where upstream's templates pick
-it up. Codex and Gemini ignore the seed. FILM_MAC_ENGINES (set by film_mac.py --engines) changes the order;
-"qwen" alone keeps every image on this Mac. Each image's engine is logged to <film>/out/codex/gen_image.jsonl.
+The route decided for this toolkit (2026-11-26) is Codex CLI, then Gemini (image-generator's codex_image.py), then
+this Mac's Qwen (`media_kit.py image`, or `edit` when reference images are given). Only the engines the user agreed
+to are used (decided 2026-11-27): FILM_MAC_ENGINES (set by film_mac.py --engines) lists them and defaults to codex
+alone. When they all fail this prints why and an `ASK` line naming the next engine, and exits 3, which stops
+upstream's run; nothing already drawn is lost, and the run continues after the user answers. "qwen" alone keeps
+every image on this Mac. The prompt, size and references are upstream's; the result goes into --out as a PNG, which
+is where upstream's templates pick it up. Codex and Gemini ignore the seed. Each image's engine is logged to
+<film>/out/codex/gen_image.jsonl.
 
 (make_film.py's characters, masters and first frames are drawn before it starts, by local-ai-short-film's
 codex_frames.py; make_battle.py calls this for every image.)
@@ -8112,7 +8126,8 @@ refs = [str(Path(r).resolve()) for r in a.ref]
 out = Path(a.out or ".").resolve()
 out.mkdir(parents=True, exist_ok=True)
 dst = out / (re.sub(r"[^\w.-]+", "_", a.prefix.split("/")[-1]) + f"_{int(time.time())}.png")
-engines = [e for e in os.environ.get("FILM_MAC_ENGINES", "codex,gemini,qwen").split(",") if e]
+engines = [e for e in os.environ.get("FILM_MAC_ENGINES", "codex").split(",") if e]
+ROUTE = ("codex", "gemini", "qwen")
 used = None
 cloud_fail = ""
 cloud = [e for e in engines if e in ("codex", "gemini")]
@@ -8132,7 +8147,16 @@ if cloud:
     else:   # say why, or a slow local fallback looks like a hang: an expired Codex login, a used-up Gemini quota...
         cloud_fail = " ／ ".join(l.strip() for l in (done.stdout + done.stderr).splitlines()
                                 if "沒有生出圖" in l or "STOP" in l)[:600] or f"exit {done.returncode}"
-        say(f"{a.prefix}：雲端生圖沒成功，改本機（{cloud_fail}）")
+        if "qwen" in engines:
+            say(f"{a.prefix}：雲端生圖沒成功，改本機（使用者已同意；{cloud_fail}）")
+        else:   # moving down the route is the user's call: stop here and say what to ask
+            last = max(ROUTE.index(e) for e in cloud)
+            nxt = ROUTE[last + 1]
+            allow = ",".join(engines + [nxt])
+            print(f"ASK：{a.prefix} 的 {'、'.join(cloud)} 沒畫出來（{cloud_fail}）。換到 {nxt} 之前要先問使用者："
+                  f"等額度恢復再跑，或同意後 film_mac.py run 加 --engines {allow} 接著跑（已畫好的圖不會重畫"
+                  f"{'；本機 Qwen 不能商用' if nxt == 'qwen' else '；提示詞與參考圖會送到 Google'}）。", flush=True)
+            sys.exit(3)
 if used is None and "qwen" in engines:
     free_comfy()
     if refs:

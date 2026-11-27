@@ -67,7 +67,7 @@ name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
-  version: "0.4.5"
+  version: "0.4.6"
   last-updated: "2026-11-27"
 ---
 
@@ -122,6 +122,11 @@ metadata:
   - **歌被截斷**：YuE2 有時在最後幾句還沒唱完就結束（那一版 71.6 秒，最後一個字剛好在檔案結尾，最後三句聽寫 0 分），`audio` 會在找 A 唱完後的下一拍時當掉（`IndexError … size 0`）。`pick_song.py` 的排序看不出這點：第一名的 `songs` 報告裡最後一個字的時間等於歌長、或最後幾句全是 0 分，就換下一名（照下一條用新檔名）。
   - **B 唱完後伴奏不夠 8 小節**：上游 `audio` 從 B 的伴奏分軌接到「最後一句的小節線＋8 小節」，歌不夠長就當掉（`operands could not be broadcast`）。YuE2 這種收得很快的歌，在 `battle.json` 設 `rappers.B.end_on_hold: true`（上游原本給 Suno 自己收尾的歌用：唱到最後一個字就收，不接伴奏尾巴）；ACE-Step 則在歌詞寫足 `[Outro]`（見〈歌〉）。
   - **範本鏡表照 Suno 的長前奏排**：範本的開場 4 鏡排在 A 開口前 5–17 秒、換場 4 鏡排在 B 音樂開始後 2–15 秒，Suno 前奏約 16–17 秒才放得下；YuE2 的前奏約 12.5 秒，`specs` 會報「鏡頭太短或順序錯」。照它列的鏡號把那幾鏡往後收、間隔 0.8 秒以上（那場改成 A 開口前 11.6／8.5／6／3 秒、B 音樂開始後 2／5／8／10.8 秒）。**畫首幀之前先單獨跑一次 `specs`**：時間檢查在檢查首幀之前，錯在「沒有首幀」就代表時間過了，不必等一小時的圖畫完才發現。
+- **整場一次排到底，首幀那一關會被跳過**（2026-11-27 Mac 原尺寸 49 鏡）：上游 `frames` 結束時會印「人工關卡 1」，要人先看 `out/first/_sheet.jpg` 再往下；把 `frames specs h3 …` 寫在同一行，它就不會停。改成先跑 `chars scenes frames`，看完總覽圖再跑 `specs h3 cut review srt`。
+  - **已經排下去才發現壞圖**：`h3` 照鏡號的字母順序一鏡一鏡做。還沒做到的那鏡，把新圖同時換進 `out/first/<鏡號>.png` 和 `out/h3/<鏡號>/first.png`（`specs` 已經複製過一份，只換前者沒用），整場不必停。新圖照上游重畫的方式產生：同一份 `out/first/<鏡號>.prompt.txt`、同樣的參考圖（擂台、畫面裡的人，有饒舌手時加麥克風）。已經拍完的那鏡，換圖後要讓 `spec.json` 比 `clip.mp4` 新（例如 `touch`），`h3` 才會重拍。
+  - **雲端額度用完時退到本機 Qwen 的首幀多半不能用**：那晚 11 張裡 9 張要重畫，有整張變成錯亂拼貼的、中近景畫成全身遠景的、純色棚拍背景沒有擂台和麥克風的、半透明殘影、背景亂碼字、旗子和地板徽章。雲端兩條都不通時腳本會停下來問；建議等額度恢復再畫，或分兩天跑。
+  - **上游的多臉檢查在麥克風特寫上會誤報**：那晚標了 4 張「2 張臉／1 位角色」，放大看都只有一個人。被標的先放大看，不要直接重畫。
+  - **插入鏡出現舞台金圈或多出人**：`battle.json` 沒填 `film_look_insert` 和 `arena_only` 時，空景的提示詞裡仍留著「舞台地板只有金圈」和「饒舌 MV」的電影感句，畫面就多一圈地漆或多出人（範本 README 列了這兩個選填欄位，範本本身沒填）。寫 `battle.json` 時就填上：`film_look_insert` 是拿掉饒舌、舞台字眼的電影感句，`arena_only` 填 `no_text` 裡只屬於擂台的那一句原文。
 - **跑過 `songs` 之後要換歌（本機、Mac、Colab 都一樣）**：一律換成主檔名不同的新檔（例如 `song/A_v2.mp3`）並改 `rappers.<A|B>.song`，不要覆蓋原檔。這點刻意和上游不同：上游寫的是轉檔覆蓋 `song/` 裡的檔，但 `songs` 只看主檔名判斷分軌做過沒有（見下面）。`rappers.<A|B>` 裡為舊歌調過的 `last_word_end`、`align_from`、`yue_bpm` 要拿掉或重調，否則會照舊套到新歌。`songs` 判斷人聲分軌做過沒有只看主檔名，覆蓋同名檔或只改副檔名（`A.mp3` 改成 `A.wav`）都會讓新歌配上舊分軌，而且不會報錯。換好重跑 `songs` 和 `audio`，再跑 `frames`，照它列出的鏡號調整 `at`。已經拍過 H3 的話，`spec.json` 不含音訊內容，鏡長沒變的演唱鏡不會自動重拍，會留下舊嘴型：要重拍的只有 `kind: sing` 的鏡裡跟換歌那一位有關的，看 `battle.json` 的 shots（`out/h3/timeline.json` 只有 `kind`，沒有 `voice` 和 `at`）：不是 `voice: dj` 的，換 A 就看 `at` 為 `["A", …]` 或錨在 `a_` 開頭標記上的，換 B 就看 `["B", …]` 或 `b_` 開頭標記，其他錨法（秒數、`music_end`、`["dj", …]` 等）的一律算進去；`voice: dj` 的，只算錨在那一位標記上的（範本的 K01 錨在 `a_first`），錨在 `["dj", …]` 或 `["djs", …]` 的跟著口白走，不用重拍，看不出跟哪一位有關的也算進去。無聲鏡（`kind` 不是 `sing`）不用重拍。這是依上游程式推論，報價時寧可多算。這些都要重拍：先用 `colab forget` 移開它們的 `out/h3/<鏡號>/clip.mp4`（本機 runtime 把那些檔移到垃圾桶）。時間軸移動後，鏡長或對到的歌詞有變的鏡，`spec.json` 也會改寫而自動重拍，所以先單獨跑 `audio specs` 找出 spec 有變的鏡（做法見〈跑在哪裡〉第 4 點），spec 有變的鏡也一樣先移開舊 `clip.mp4`，報單元數，使用者同意才跑 `h3`，`ONLY` 列出這些鏡。
 
 ### 聲音
@@ -156,7 +161,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
   ```
   每個 `→` 是人工關卡，使用者確認才跑下一行。`run` 不列階段時會一路跑到 `srt`（還沒有歌就先做 `songtext yue`），中間不在關卡停，只在使用者說要一次做完時用。子技能、範本說明與自審清單在 Mac 上讀 `$MEDIA_KIT_HOME/h3/upstream/agent/skills/rap-battle/` 與同一份副本（見〈開工前〉第 1 點）。要注意：
   - `rappers.<A|B>.yue_bpm` 是 `yue` 階段留版的目標 BPM（沒填就用 `yue_style` 裡的「NNN BPM」），上游 `pick_song.py` 只留差 1 BPM 以內的版本；一首都沒對到時 `yue` 會停下、不放歌，每首量到的 BPM 印在輸出（`BPM 89.1 → 不要`）。順序：先多抽 seed 重跑，`YUE_SEEDS=11,12,13,14,15,16,17,18,19,20 python3 "$F" run <對決資料夾> yue`（已經放好歌的那位會跳過）；還是沒有，才把那位的 `yue_bpm` 改成實際量到的值再跑 `yue`。兩人要落在同一個 BPM 才跑 `songs`，不同時上游會警告 A→B 接不準；另一位要跟著換時，照〈歌〉換歌的規則改新檔名再抽。這台的實測見 `film-mac.md`。
-  - 每張圖依序 Codex CLI → Gemini → 本機 Qwen，用了哪個寫在 `out/codex/gen_image.jsonl`，交付照實寫。營利作品每次含 `chars`、`scenes`、`frames` 的 `run` 都加 `--engines codex,gemini`，不讓任何一張退到本機 Qwen（不能商用），交付前仍看 `gen_image.jsonl` 確認。
+  - 生圖路線是 Codex CLI → Gemini → 本機 Qwen，但 `run` 預設只用 Codex（`--engines codex`）：某張畫不出來時整場停下，執行記錄最後有一行 `ASK：…`（哪一張、原因、幾點恢復、要加的 `--engines`）。照那行問使用者要等額度恢復，還是改用 Gemini 或本機 Qwen，同意後加上那個引擎接著跑，已畫好的不重畫（2026-11-27 決定）。整夜無人看管的長片可以開跑前先問一次，同意的引擎一開始就寫進 `--engines`，那次同意只算那一次。用了哪個引擎寫在 `out/codex/gen_image.jsonl`，交付照實寫。營利作品不加 `qwen`（不能商用），交付前仍看 `gen_image.jsonl` 確認。
   - DJ 參考音用 Breeze TTS 2（mlx-audio）；口白照上游 `make_ming.py` 挑選與聽寫修正，只把「念一句」換成 mlx 版 Ming。Ming 不合格、要照〈聲音〉的條件改 BreezyVoice 時，Mac 也照上游：每次含 `dj` 或 `audio` 的 `run` 都在指令前加 `DJ_TTS=breezyvoice`（例如 `DJ_TTS=breezyvoice python3 "$F" run <對決資料夾> dj audio`），`film_mac.py` 開跑前會印出 DJ 文字要送到微軟 Edge-TTS。BreezyVoice 在 Mac 的 CPU 上每句 8 個候選、每個約 13–64 秒（句子越長越久）；迷你場實測四句裡有兩句 8 個候選都沒過聽寫，所以 Mac 上 DJ 仍先用 Ming（見 `media-asset-kit` 的 `references/film-mac.md`）。
   - H3 很慢：開拍前用 `film-mac.md` 的每鏡實測時間乘上鏡數，先報預估時間；`push_end` 的鏡算兩次，14 步的鏡（白模、群舞、帶 LoRA 的打鬥、流淚）每鏡約是 4 步鏡的 1.4 倍（2026-11-27 實測 672×384 三秒：4 步 233–269 秒、14 步 365 秒，載入與解碼是固定開銷）。`h3` 有鏡失敗時 `make_battle.py` 照樣回 0，對照 `out/h3/<鏡號>/clip.mp4` 補拍再進 `cut`。已經有拍好的鏡之後，每一次 `h3` 都用 `ONLY` 只列這次要拍、而且沒有 `clip.mp4` 的鏡；要重拍的鏡先把舊 `clip.mp4` 移到垃圾桶（不用 `colab forget`），要換結果再加 `seed_bump` 並跑 `audio specs h3`。
 - **Colab（小顯卡、統一記憶體不到 64GB 的 Mac，或要快一點時）**：一律經 `python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/local_film_setup.py" colab <子指令>`，下面簡寫 `colab …`。片子資料夾放在副本的 `pipeline/` 下，每個會開機或花單元的動作都先報價，使用者同意才加 `--yes`：
