@@ -27,6 +27,7 @@
 
 ## Next action
 
+- **YuE 流程改用 ACE-Step 跑通（11-27 上午）**：照上游 Plan C（`ace_song.py`→`pick_song.py`→`song/`），對決迷你場與單首歌都在 Mac 跑通；新增 `film_mac_tools/ace_song.py`、`film_mac.py tool` 可在單首歌資料夾跑生歌挑歌工具。坑與實測在 `rap-battle`〈歌〉與 `100_Todo/backlog.md`。
 - **上游踩坑逐條對照與剩餘實測（11-27 早上完成）**：12 個上游影像 repo 的踩坑紀錄 516 條逐條對照，部分 66、缺 12 全部補進 skill（`media-asset-kit` 0.20.2、`local-ai-short-film` 0.23.2、`code-animation-video` 0.5.2、`rap-battle` 0.4.3、影片處理與製作）；可在 Mac 跑的實測全部跑完（原尺寸 H3 一鏡 1903 秒、聽寫 A/B 判定一致、借字可行要人聽等），明細在 `100_Todo/backlog.md`〈上游踩坑紀錄逐條對照與剩餘實測〉。等 Arry 決定：49 鏡原尺寸要不要整晚跑（估 14–26 小時）；Keynote 點播之後再看。
 - **影像類上游全面核對（11-27 完成）**：12 個上游影像 repo 逐項核對並整合，Mac 都有解法；逐項結果、沒實跑的項目與待決定事項在 `100_Todo/backlog.md`〈影像類上游全面核對（11-27 凌晨）〉。上游 `codex-review` 11-27 決定採用（預設模型 `gpt-6.1-sol`，交片前送一輪）；Blender MCP 11-27 已裝（三個 Agent，Item 02 安裝器）；cv2、Playwright 已進共用 python-tools；先前沒實跑的項目除了 Keynote／PowerPoint 點播都跑過了（Keynote 開檔與匯出已用 `soil-motion-deck` 0.2.2 的 `keynote_check.py` 驗過，要新版 Keynote；點播仍要人）。終端機 Claude CLI 11-27 已重新登入，`claude -p` 經 Blender MCP 驗過；MCP 變 13 個，超過門檻 12。
 - **Mac 本機路線（11-26 完成）**：這台不必開 Colab，短片與饒舌對決都能用 `film_mac.py run` 一個指令跑完；逐項結果在 `100_Todo/backlog.md`〈Mac 本機路線全面接進 skill（11-26）〉〈Mac 一個指令做片、饒舌對決、多人白模（11-26 晚）〉。要人聽看的：換字成品（對決迷你場第一版「分」被切短，Ming 分段照上游改成 50 字後重念，Arry 11-26 23:00 聽過新版可以）。還沒做：整場 49 鏡原尺寸（估十小時以上）。BreezyVoice（片 `fixed`、對決 `DJ_TTS=breezyvoice`）11-26 深夜已接上：短片跑通；對決 DJ 有兩句沒過上游的聽寫關卡，Mac 的 DJ 仍先用 Ming。

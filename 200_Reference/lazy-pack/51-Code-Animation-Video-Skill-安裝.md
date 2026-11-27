@@ -822,7 +822,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.5.2"
+  version: "0.5.3"
   last-updated: "2026-11-27"
 ---
 
@@ -2851,6 +2851,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/music-video-mode.md"
 - **交出兩個檔案**：選定的 MP3，以及和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標記）。一次生成多個版本時，讓使用者聽過挑一個。
 - **界線**：Kie.ai 是第三方轉接，不是 Suno 官方 API；不接其他轉接服務。公開或營利使用前，請使用者確認自己的 Suno 方案與 Kie.ai 條款能不能商用。
 - **沒有 Suno，或使用者明講不用 Suno**：不要自己換別的服務。先問這首歌會不會用在營利作品，再照 `song-vocals.md` 選路：不營利用 YuE2（CC BY-NC 4.0），要營利或分不清用 ACE-Step 1.5 XL（MIT）。哪台電腦跑得了以 `song-vocals.md`〈在哪裡跑〉為準：NVIDIA 電腦用 `local-ai-short-film` 上游 runtime；Apple Silicon Mac 統一記憶體 32GB 以上可用 `media_kit.py song --engine yue2`（不營利）或 `--engine acestep`（營利）在本機跑。兩個都跑不了就停下來，告訴使用者只剩 Suno。上面寫好的歌詞可以直接沿用，曲風描述照 `song-vocals.md` 步驟 1 重排。
+- 2026-11-27 用 ACE-Step（照上游 `ace_song.py`＋`pick_song.py` 的流程）生的 45 秒歌實測第 1 節的對時：Groq 對上 7 句、本機補 1 句，8 句全對上、`check` 0 錯；YuE2 與 ACE-Step 的歌在這一步沒有差別。
 - 拿到檔案後，就是一般的「使用者提供的歌曲」：在 `TOOL_EVALUATION.md` 的 `asset-user-provided` 記交回的檔案，`audio-song-generation` 記這首歌怎麼來的（Suno 經 Kie.ai 或網頁，或 YuE2／ACE-Step 與授權），接著照下面第 1 節處理。
 
 ## 1. 原稿與音檔

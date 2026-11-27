@@ -64,6 +64,11 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [x] 同首歌借字：可行；上游逐字對齊在唱的人聲上每字只給 40–60 毫秒，要放寬到前後字邊界並修尾，混音聽寫不準，要人聽；Arry 11-27 試聽改後版，接縫很自然。試聽檔 `100_Todo/drafts/mac-mini-local-models/film-mac/借字測試_改前.wav`、`借字測試_改後.wav`。
 - [x] 獨立審查（全新子代理）抓到 3 個 bug 已修：`codex_frames` 加布置圖後補不出裁圖、`clip_cut --keep-order` 吃記憶體（3.4 GB → 0.53 GB）、字卡腳本會選到 `.ttc` 的錯字面；次要的 Groq 後段失敗被當 Groq 失敗、結束碼 6 原因名稱也修了。
 - [x] 補跑（Arry 08:49 問還有沒有沒跑的）：FlashVSR+ 2 倍放大原尺寸 1344×768、124 格 322 秒（Apple 放大 30 秒），畫面乾淨；3D 格拉長到 55 秒 1080p30，顯示卡 14 秒、軟體 44 秒，SSIM 0.9995。production-flow 兩處還寫「未實跑」的審片工具與 `pron_guard` 說明已改成實跑結果。
+- [x] 有用到 YuE 的流程都改用 ACE-Step 跑通（Arry 09:14「仿造上游方式」）：
+  - 饒舌對決照上游 Plan C：新增 `film_mac_tools/ace_song.py`（上游 `tools/ace_song.py` 的 Mac 替身）→ `pick_song.py` → 第一名轉成 `song/` → `songs` 起的階段。16 版拍速全在 143.6 BPM（YuE2 4 首掉 3 首）。三個坑寫進 `rap-battle`〈歌〉：要用 Suno 格式的結構歌詞（只給主歌時前奏會跟著歌長變長，B 開口 7→14→27.5 秒）、B 最後一句後要有 8 小節以上伴奏（不然上游 `audio` 當掉）、歌的結構不同時照 `specs` 提示改鏡表 `at`。換歌時沿用 skill 既有規則改新檔名（覆蓋同名檔會配上舊分軌）。
+  - 對決結果：挑好的兩首從 `songs` 跑到 `srt` 全部通過（3 鏡 H3 802 秒、剪接 109 秒、自審 16 秒、字幕 19 條、成片 66.4 秒），手機版 `100_Todo/drafts/mac-mini-local-models/film-mac/對決迷你場_ACE-Step_phone.mp4`，要人聽。
+  - 單首歌：`film_mac.py tool` 讓 `ace_song.py`、`yue_song.py`、`pick_song.py` 在普通資料夾也能跑，單首歌照上游流程挑（`song-vocals.md`）。實測：45 秒 100 BPM 兩版，拍速 99.4、字對率 0.73／0.81；第一名接解說動畫 MV 的歌詞對時，8 句全對上、檢查 0 錯。
+  - 版本：`media-asset-kit` 0.20.3、`rap-battle` 0.4.4、`code-animation-video` 0.5.3。
 - [ ] 這台跑不了、要花錢或要 Arry 決定的（11-27 盤點）：
   - 要 Arry 操作或決定：Keynote／PowerPoint 實際點播。（11-27 已決定：AntiGravity 無人值守模式用 Blender MCP「允許」，已加 9 個本機工具的允許規則、`agy -p` 實測讀到場景，安裝器加 `--allow-antigravity-headless`；claude.ai 的 Microsoft 365 connector「不移除，需要時 Arry 自己操作」，MCP 維持 13 個。）
   - 要花錢或帳號：Colab 實際開機（免費單元一直是 0）、RunPod 實際租機、MiniMax H3 雲端（沒有金鑰）、Gemini Omni 修壞鏡（Flow 點數，要使用者自己操作）。

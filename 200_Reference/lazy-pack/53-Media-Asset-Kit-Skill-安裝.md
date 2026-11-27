@@ -842,7 +842,7 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.20.2"
+  version: "0.20.3"
   last-updated: "2026-11-27"
 ---
 
@@ -1416,6 +1416,7 @@ python3 "$F" tool [--py voice|h3] [--comfy] <片資料夾> <腳本> [參數…]
 - 試拍片段別信門檻：672×384 的片段 `stutter` 報 SHAKE、`blurcheck` 報 BLUR（p10 0.84 < 0.9）。上游的門檻是在 1344×768 上定的，試拍片段用眼睛判斷。
 - 其他用法（指令寫在 `local-ai-short-film` 的 `references/production-flow.md`）：`pron_guard.py`、`assemble_read.py`（加 `--py h3`）、Ming 單句固定音軌的 `make_ming.py <jobs.json>`（film_mac 版，`jobs.json` 照上游格式）、上架包的 `check_pack.py`。
 - `gap_check.py` 要設 `GAP_VOCALS=<人聲檔>`，不設會去找 `song/<A|B>_vocals.wav`。
+- 生歌與挑歌的三支（`ace_song.py`、`yue_song.py`、`pick_song.py`）在沒有 `film.json`／`battle.json` 的普通資料夾也能跑，單首歌照上游流程用（見 song-vocals.md〈Apple Silicon Mac：ACE-Step〉）；其他工具仍要片或對決資料夾。
 
 ## 新 Mac 驗收
 
@@ -1423,7 +1424,7 @@ python3 "$F" tool [--py voice|h3] [--comfy] <片資料夾> <腳本> [參數…]
 
 ## 怎麼換掉工具（給要維護的人）
 
-- `film-mac/tools/`（在 `MEDIA_KIT_HOME`）：每次執行重建，上游 `tools/` 每支都用符號連結接過來，只有 `film_mac_tools/` 裡同名的幾支換掉（`breeze_batch`、`gen_image`、`gen_music3`、`h3_shot`（只在 `--h3-size` 時改 spec 尺寸，其餘照上游）、`make_ming`、`upscale_vsr`、`yue_song`）。上游程式讀 `AI_TOOLS` 找工具。
+- `film-mac/tools/`（在 `MEDIA_KIT_HOME`）：每次執行重建，上游 `tools/` 每支都用符號連結接過來，只有 `film_mac_tools/` 裡同名的幾支換掉（`breeze_batch`、`gen_image`、`gen_music3`、`h3_shot`（只在 `--h3-size` 時改 spec 尺寸，其餘照上游）、`make_ming`、`upscale_vsr`、`yue_song`、`ace_song`（上游 ACE-Step Plan C 的替身，2026-11-27 加；這台只有 XL turbo，風格裡的 BPM 改成參數）。上游程式讀 `AI_TOOLS` 找工具。
 - `film_mac_site/sitecustomize.py`：放在上游程式啟動的每個 Python 的 `PYTHONPATH`（有 `MEDIA_KIT_FILM_MAC=1` 才作用）。它裝上 H3 節點圖改寫，並在第一次 import 時修補 faster-whisper（改 turbo＋CPU、用 ffmpeg 解碼）與 torchaudio（`set_audio_backend`、沒有 torchcodec 時的讀寫）。ComfyUI 本身不帶這些修補。
 - BreezyVoice：上游 `breezyvoice_batch.py` 在 `AI_ROOT/BreezyVoice/code` 執行、讀旁邊的 `model/` 與 `winstub/`；`film_mac.py` 在 `film-mac/airoot/BreezyVoice/` 連到 `breezyvoice` 元件的 `code`、`model`、`venv`，`winstub/tn` 連到它的文字正規化替身，torchaudio 的相容修補由 `film_mac_site` 負責。`edge-tts` 放進只含它的 `film-mac/path/` 加到 PATH 最前面（上游 `gen_voice.py` 從 PATH 找；`voice-bin` 裡有個 `python`，不能放進 PATH）。
 - `PY_H3`＝H3 venv、`PY_VOICE`＝`film-mac/voice-bin/python`（轉到 vcswap 的 venv，旁邊放 `audio-separator` 連結；vcswap venv 的 bin 也放一個，因為 `pick_song.py` 在「執行它的 Python 旁邊」找）、`PY_BREEZE`＝系統 Python（跑替身再轉 mlx-audio）、`AI_ROOT`＝`film-mac/airoot`（分離模型連結；對決字卡避臉的 YuNet 模型第一次會從 OpenCV 官方下載約 230KB 到這裡）。
@@ -1779,7 +1780,7 @@ python3 "$K" song --engine yue2 --lyrics 歌詞.txt --style 風格.txt --out son
 - 實測（2026-11-26，Mac mini M5 Pro 64GB）：8 句校園歌詞、上限 60 秒、2 版，一版做滿 60 秒花 55 秒，一版 49 秒花 43 秒，都比即時快；YuE2 寫的譜拍速 100 與 102（要求 100）。分人聲切窗聽寫：第 2 版 8 句都唱到、結尾乾淨；第 1 版有一句沒聽到，結尾又多唱一段歌詞以外的字。開頭的哼唱與間奏會讓聽寫冒出「字幕志愿者」這類幻覺字，換個切窗位置再聽一次才準。
 - mlx-Yue 讀權重時，資料夾裡只能有它清單上的檔。`install yue2` 會另建 `converted/`，用硬連結只放清單上的檔；不要自己往 `converted/` 放檔案。
 - `song` 遇到 ACE-Step 伺服器開著會停下（兩個大模型一起跑記憶體不夠），也不要同時跑其他大模型。
-- 單首歌（不在饒舌對決裡）用 `media_kit.py song` 時不會排序，初篩照下方〈Apple Silicon Mac：ACE-Step〉最後一點；上游實測約一半的版本拍速會跑掉，所以拍速一定要人耳數拍確認。饒舌對決在統一記憶體 64GB 以上的 Mac 可以改用 `film_mac.py run <對決資料夾> songtext yue`：上游 `pick_song.py` 照樣在這台跑，量 BPM、只留目標拍速、逐句聽寫排序，見 `rap-battle`〈歌〉與〈跑在哪裡〉。
+- 單首歌（不在饒舌對決裡）照上游用 `pick_song.py` 排序，Mac 的做法見下方〈Apple Silicon Mac：ACE-Step〉最後一點（YuE2 的版本也一樣）；上游實測 YuE2 約一半的版本拍速會跑掉，所以拍速一定要人耳數拍確認。饒舌對決在統一記憶體 64GB 以上的 Mac 可以改用 `film_mac.py run <對決資料夾> songtext yue`：上游 `pick_song.py` 照樣在這台跑，量 BPM、只留目標拍速、逐句聽寫排序，見 `rap-battle`〈歌〉與〈跑在哪裡〉。
 
 ### Apple Silicon Mac：ACE-Step
 
@@ -1797,7 +1798,8 @@ python3 "$K" song --engine acestep --lyrics 歌詞.txt --style 標籤.txt --secs
 - 官方伺服器沒指定 LM 時，會依記憶體自己挑一個再下載（2026-11-25 實測：不問就抓了 4B LM，7.8GB）。`song` 一律指定已經在本機的 LM；跑完若資料夾多出新模型，會印出來，照實告訴使用者。
 - 歌詞可以直接用繁體字（`--language zh`），本機 Whisper 聽得出每一句。風格標籤寫法同下方〈共用步驟〉1；BPM 與調性用參數給。
 - 同一台跑 ACE-Step 時不要同時跑其他大模型（例如 mflux 改圖），記憶體會不夠。
-- ACE-Step 的版本在這台不經上游 `pick_song.py`（`film_mac.py` 只在饒舌對決的 `yue` 階段跑它，沒有 ACE-Step 階段）。初篩改成：每版先用 `media_kit.py stems <檔> --single Vocals` 分出人聲，再切窗聽寫（每 5–8 秒一窗，聽寫照全域 STT 路線）和歌詞逐句比，同時量每窗人聲音量。不要整首直接聽寫：純音樂段會冒出歌詞裡沒有的字。人聲軌長時間無聲、整段沒唱的版本直接淘汰（2026-11-25 實測 60 秒兩版就有一版副歌大半沒唱）。拍速先看 `_meta.json` 的 `metas.bpm`，再用人耳數拍確認。
+- 照上游的做法生歌與初篩（2026-11-27 起 Mac 也能）：`film_mac.py tool <歌資料夾> ace_song.py <名稱> <角色> --style 標籤.txt --lyrics 歌詞.txt --out <歌資料夾>/takes --secs <秒> --bpm <拍速> --key "<調性>"`（`media-asset-kit` 的上游替身，輸出 `<角色>_s<seed>.flac`），再 `film_mac.py tool <歌資料夾> pick_song.py <歌資料夾>/takes 歌詞.txt --bpm <拍速>`，結果在 `takes/pick.json`。這三支工具（`ace_song.py`、`yue_song.py`、`pick_song.py`）在沒有 `film.json` 的普通資料夾也能跑；`pick_song.py` 只看 `.flac`，用 `media_kit.py song` 直接生的 `.wav` 要先轉檔。歌詞給段落結構（前奏、副歌、尾奏），ACE-Step 才不會自己拉長前奏（`rap-battle`〈歌〉有實測）。2026-11-27 在普通資料夾實測：45 秒、100 BPM 兩版生成 140 秒、`pick_song` 199 秒，拍速 99.4、字對率 0.73／0.81；第一名接 `code-animation-video` 的歌詞 MV 對時（Groq＋本機逐字聽寫、`lyrics_timeline.py`）8 句全對上、`check` 0 錯。
+- 沒有 film_mac 環境時的退路：每版先用 `media_kit.py stems <檔> --single Vocals` 分出人聲，再切窗聽寫（每 5–8 秒一窗，聽寫照全域 STT 路線）和歌詞逐句比，同時量每窗人聲音量。不要整首直接聽寫：純音樂段會冒出歌詞裡沒有的字。人聲軌長時間無聲、整段沒唱的版本直接淘汰（2026-11-25 實測 60 秒兩版就有一版副歌大半沒唱）。拍速先看 `_meta.json` 的 `metas.bpm`，再用人耳數拍確認。
 
 ## 有 Suno：Kie.ai 或網頁
 
@@ -1894,7 +1896,7 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
    - ACE-Step：`python tools/ace_song.py <名稱> <角色> --style 標籤.txt --lyrics 歌詞.txt --out <資料夾> --secs <秒數> --bpm <拍速> --key "<調性>"`。預設每首抽 4 個 seed。
    - YuE2（Apple Silicon Mac）：`media_kit.py song --engine yue2`，見上方〈Apple Silicon Mac：YuE2〉。
    - ACE-Step（Apple Silicon Mac）：`media_kit.py song --engine acestep`，參數同上，見上方〈Apple Silicon Mac：ACE-Step〉。
-3. **初篩**：用上游 `tools/pick_song.py <資料夾> 歌詞.txt [--bpm <實測值>]`，它會丟掉拍速不對的，其餘依逐句聽寫排序。不要整首直接聽寫：饒舌會讓聽寫冒出歌詞裡沒有的字。Mac 上只有饒舌對決的 `film_mac.py run <對決資料夾> songtext yue` 會跑它（見 `rap-battle`）；單首歌與 ACE-Step 的版本照〈Apple Silicon Mac：ACE-Step〉最後一點做。
+3. **初篩**：用上游 `tools/pick_song.py <資料夾> 歌詞.txt [--bpm <實測值>]`，它會丟掉拍速不對的，其餘依逐句聽寫排序。不要整首直接聽寫：饒舌會讓聽寫冒出歌詞裡沒有的字。Mac 上用 `film_mac.py tool <資料夾> pick_song.py …`（單首歌資料夾也可以），饒舌對決的 YuE2 也可以直接跑 `film_mac.py run <對決資料夾> songtext yue`（見 `rap-battle`）。
 4. **人聽過再定**：聽寫分數只是初篩，連人工確認全對的歌也只量到約 0.6–0.8 分。把前幾名給使用者聽，選定一首。
 5. **交回**：選定的音檔轉成 MP3，連同和實際唱出來一致的歌詞文字檔（UTF-8，保留段落標籤），交給後續 skill。`code-animation-video` 把它當成使用者提供的歌接手；`TOOL_EVALUATION.md` 的 `audio-song-generation` 列寫明實際用的模型與授權。
 
@@ -1902,7 +1904,7 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都只透過上游副本的腳本生成，挑歌用 `pick_song.py`；Apple Silicon Mac 的單首歌一律用 `media_kit.py song --engine yue2|acestep`，饒舌對決的 YuE2 可以改經 `film_mac.py run … songtext yue`（上游 `pick_song.py` 照樣挑）。交回格式相同。
+- 共用步驟：三個 Agent 都只透過上游副本的腳本生成，挑歌用 `pick_song.py`；Apple Silicon Mac 用 `film_mac.py tool <資料夾> ace_song.py|yue_song.py …` 生（底下是 `media_kit.py song --engine acestep|yue2`）、`film_mac.py tool <資料夾> pick_song.py …` 挑，饒舌對決的 YuE2 也可以改經 `film_mac.py run … songtext yue`。交回格式相同。
 - Codex adapter：在 sandbox 裡呼叫本機 ComfyUI（`127.0.0.1:8188`）；Mac 的 `song` 要能寫入 `MEDIA_KIT_HOME`，ACE-Step 另要能啟動並連到 `127.0.0.1:8001`。下載 YuE2 或 ACE-Step 模型要連 github.com、huggingface.co、pypi.org，下載前先問。
 - Claude adapter：用 Bash 執行；12 首約 5 分鐘以上，用背景執行，完成通知回來再讀 `pick.json`（Mac 讀 `<name>_meta.json`）。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
@@ -2783,6 +2785,9 @@ def cloud_warning(folder: Path) -> None:
               "建議放在沒有同步的資料夾（例如 ~/films），同一個資料夾也不要同時跑兩件工作。", flush=True)
 
 
+SONG_TOOLS = {"ace_song.py", "yue_song.py", "pick_song.py"}   # need no film.json / battle.json: a single song's folder
+
+
 def cmd_tool(args, home: Path) -> int:
     """Run one upstream tool (or the template's own helper script, or any script path) with the environment `run` uses,
     e.g. framecheck.py, clipcheck.py, flashcheck.py, stutter.py, blurcheck.py, split_frame_check.py, pron_guard.py,
@@ -2790,23 +2795,26 @@ def cmd_tool(args, home: Path) -> int:
     or rap-battle's dj_redo.py."""
     folder = Path(args.folder).expanduser().resolve()
     kind = kind_of(folder)
-    if not kind:
-        print(f"STOP：{folder} 沒有 film.json 也沒有 battle.json。")
+    song_only = not kind and Path(args.script).name in SONG_TOOLS
+    if not kind and not song_only:
+        print(f"STOP：{folder} 沒有 film.json 也沒有 battle.json（單首歌資料夾只能跑 {'、'.join(sorted(SONG_TOOLS))}）。")
         return 1
+    if song_only:
+        folder.mkdir(parents=True, exist_ok=True)
     misplaced = [a for a in args.rest if a in ("--py", "--comfy")]
     if misplaced:
         print(f"STOP：{'、'.join(misplaced)} 是 film_mac 的選項，要寫在資料夾前面："
               f"film_mac.py tool {' '.join(misplaced)} … <資料夾> <腳本> …（寫在腳本後面會原樣傳給工具）。")
         return 2
     up = home / "h3" / "upstream"
-    cfg_path = mac_json(folder, kind, up)
+    cfg_path = mac_json(folder, kind, up) if kind else Path("")
     env = build_env(home, up, cfg_path, args.engines, None, edge=True)
     tools = Path(env["AI_TOOLS"])
     name = args.script
-    cands = [Path(name).expanduser(), folder / name, tools / name, up / "pipeline" / KINDS[kind]["template"] / name]
+    cands = [Path(name).expanduser(), folder / name, tools / name] + ([up / "pipeline" / KINDS[kind]["template"] / name] if kind else [])
     script = next((c.resolve() for c in cands if c.is_file()), None)
     if not script:
-        print(f"STOP：找不到 {name}（找過：片資料夾、上游 tools、上游範本 {KINDS[kind]['template']}）。")
+        print(f"STOP：找不到 {name}（找過：片資料夾、上游 tools{('、上游範本 ' + KINDS[kind]['template']) if kind else ''}）。")
         return 1
     py = env["PY_H3"] if args.py == "h3" else env["PY_VOICE"]
     server = None
@@ -7963,6 +7971,74 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:
         pass
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_FILM_MAC_COMMON_PY_74445911ED
+
+# media-asset-kit/scripts/film_mac_tools/ace_song.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac_tools/ace_song.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac_tools/ace_song.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_ACE_SONG_PY_5A7CC25D8A'
+"""film_mac stand-in for upstream tools/ace_song.py: ACE-Step 1.5 XL songs from this Mac (media_kit.py song --engine acestep).
+
+Same command line as upstream (<name> <who> --style --lyrics --out [--model xl_sft|xl_turbo] [--seeds 1,2,3,4] [--secs 90]
+[--bpm 144] [--key "D minor"] [--lang zh]) and the same output, <out>/<who>_s<seed>.flac plus <out>/config.json, which
+upstream's pick_song.py then ranks (a rap battle's Plan C: generate, pick_song.py, copy the pick to song/<A|B>.mp3,
+run `songs`). This Mac has only the XL turbo checkpoint (8 steps): asking for xl_sft says so and uses turbo. Upstream
+gives BPM and key as parameters, never in the tags, so a "144 BPM" left in a YuE style file is taken out of the tags
+and used as --bpm when none was given. --cfg and --shift belong to upstream's ComfyUI graph and are ignored.
+ACE-Step is MIT: commercial use is fine.
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _film_mac_common import free_comfy, say, scripts  # noqa: E402
+
+ap = argparse.ArgumentParser()
+ap.add_argument("name"); ap.add_argument("who")
+ap.add_argument("--style", required=True); ap.add_argument("--lyrics", required=True); ap.add_argument("--out", required=True)
+ap.add_argument("--model", default="xl_sft"); ap.add_argument("--seeds", default="1,2,3,4")
+ap.add_argument("--secs", type=float, default=90); ap.add_argument("--bpm", type=int)
+ap.add_argument("--key", default="D minor"); ap.add_argument("--lang", default="zh"); ap.add_argument("--cfg", type=float)
+ap.add_argument("--shift", type=float, default=3.0)
+a = ap.parse_args()
+
+seeds = [int(s) for s in a.seeds.replace(" ", "").split(",") if s]
+out = Path(a.out).resolve()
+out.mkdir(parents=True, exist_ok=True)
+tags = Path(a.style).read_text(encoding="utf-8").strip() if Path(a.style).is_file() else a.style.strip()
+m = re.search(r",?\s*(\d{2,3})\s*BPM\b", tags, re.I)
+bpm = a.bpm or (int(m.group(1)) if m else 144)
+if m:
+    tags = (tags[:m.start()] + tags[m.end():]).strip(" ,")
+    say(f"風格標籤裡的「{m.group(1)} BPM」拿掉，改用 --bpm {bpm}（上游 ACE-Step 的寫法）")
+style = out / "ace_style.txt"
+style.write_text(tags + "\n", encoding="utf-8")
+if a.model != "xl_turbo":
+    say(f"這台只有 ACE-Step XL turbo（8 步）；上游要的 {a.model} 改用 turbo")
+(out / "config.json").write_text(json.dumps({**vars(a), "bpm": bpm, "model_used": "acestep-v15-xl-turbo (Apple Silicon, MLX)",
+                                              "style_used": str(style)}, ensure_ascii=False, indent=1), encoding="utf-8")
+todo = [s for s in seeds if not (out / f"{a.who}_s{s}.flac").exists()]
+free_comfy()
+say(f"ACE-Step：{a.who} 共 {len(seeds)} 版，要做 {len(todo)} 版（{a.secs:g} 秒、{bpm} BPM、{a.key}）")
+kit = str(scripts() / "media_kit.py")
+try:
+    for s in todo:   # one call per seed (any seed list upstream gives works); the server stays up between them
+        code = subprocess.call([sys.executable, kit, "song", "--engine", "acestep", "--lyrics", a.lyrics, "--style", str(style),
+                                "--secs", str(min(600, max(10, a.secs))), "--bpm", str(bpm), "--key", a.key,
+                                "--language", a.lang, "--out", str(out), "--name", a.who, "--seed", str(s), "--seeds", "1",
+                                "--keep-server"])
+        wav = out / f"{a.who}_s{s}.wav"
+        if code or not wav.exists():
+            sys.exit(f"STOP：ACE-Step seed {s} 失敗（media_kit.py song exit {code}）")
+        flac = out / f"{a.who}_s{s}.flac"   # pick_song.py only looks at *.flac
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "flac", str(flac)], check=True)
+        wav.unlink()
+finally:
+    subprocess.call([sys.executable, kit, "song-server", "stop"])
+say(f"ACE-Step：{a.who} 完成，接著照上游跑 pick_song.py {out} <歌詞> --bpm {bpm}")
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_ACE_SONG_PY_5A7CC25D8A
 
 # media-asset-kit/scripts/film_mac_tools/breeze_batch.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac_tools/breeze_batch.py")"
