@@ -141,7 +141,9 @@ python3 200_Reference/lazy-pack/02-assets/blender-mcp/install.py --check
 
 它做三件事：把外掛裝進 Blender 的使用者外掛資料夾並在偏好設定啟用（之後每次開 Blender 都會自動開連線埠）；用各 CLI 原生的 `mcp add` 在三個 Agent 註冊 `blender`（`uvx mcp-for-blender`）；已經設好的就略過，同名但內容不同的不覆寫。只裝一個 Agent 時加 `--agent codex`、`--agent claude` 或 `--agent antigravity`。裝完重開 Agent 或開新對話。
 
-驗證：`--check` 四行都是 `ready`；打開 Blender，在 3D 視窗按 `N` → **MCP for Blender** 看到伺服器在跑；在 Agent 裡請它呼叫 `get_scene_info`。作者電腦 2026-11-27 實測：外掛自動開 `127.0.0.1:9876`，直接送指令、Codex（`codex exec`）與 Claude（`claude -p`，只開放 `get_scene_info`）都讀到預設場景的 3 個物件。AntiGravity 的無介面模式（`agy -p`）沒辦法詢問 MCP 權限，會自動拒絕；互動模式第一次使用時會問，或在它的權限設定加允許規則（權限設定由使用者自己決定）。
+AntiGravity 的無人值守模式（`agy -p`）沒有人能回答權限詢問，MCP 呼叫會被自動拒絕。使用者同意讓它不必詢問就操作本機 Blender 時，加 `--allow-antigravity-headless`：先備份 `~/.gemini/config/config.json`，再把 9 個只動本機 Blender 的工具（讀場景、截圖、選取、在 Blender 裡執行 Python、關遙測）加進 AntiGravity 與 CLI 共用的允許清單；會下載素材、用雲端生成 3D 或回傳回饋的 5 個工具不加，碰到時仍會詢問。在 Blender 裡執行 Python 能讀寫檔案、連網，所以這個選項不會自動開。
+
+驗證：`--check` 前四行都是 `ready`；打開 Blender，在 3D 視窗按 `N` → **MCP for Blender** 看到伺服器在跑；在 Agent 裡請它呼叫 `get_scene_info`。作者電腦 2026-11-27 實測：外掛自動開 `127.0.0.1:9876`，直接送指令、Codex（`codex exec`）與 Claude（`claude -p`，只開放 `get_scene_info`）都讀到預設場景的 3 個物件。AntiGravity 的無人值守模式（`agy -p`）沒辦法詢問 MCP 權限，會自動拒絕；作者 2026-11-27 同意後用 `--allow-antigravity-headless` 加了允許規則，`agy -p` 14 秒經 `get_scene_info` 讀到同樣 3 個物件。互動模式第一次使用時會問。`--check` 第五行回報這組允許規則在不在（沒加不算失敗）。
 
 更新：`uvx mcp-for-blender@latest update`（伺服器與外掛一起更新，會留 `.bak`）。移除：三個 Agent 各自 `mcp remove blender`，再到 Blender 偏好設定停用外掛。
 

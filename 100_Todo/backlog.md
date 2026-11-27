@@ -65,7 +65,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [x] 獨立審查（全新子代理）抓到 3 個 bug 已修：`codex_frames` 加布置圖後補不出裁圖、`clip_cut --keep-order` 吃記憶體（3.4 GB → 0.53 GB）、字卡腳本會選到 `.ttc` 的錯字面；次要的 Groq 後段失敗被當 Groq 失敗、結束碼 6 原因名稱也修了。
 - [x] 補跑（Arry 08:49 問還有沒有沒跑的）：FlashVSR+ 2 倍放大原尺寸 1344×768、124 格 322 秒（Apple 放大 30 秒），畫面乾淨；3D 格拉長到 55 秒 1080p30，顯示卡 14 秒、軟體 44 秒，SSIM 0.9995。production-flow 兩處還寫「未實跑」的審片工具與 `pron_guard` 說明已改成實跑結果。
 - [ ] 這台跑不了、要花錢或要 Arry 決定的（11-27 盤點）：
-  - 要 Arry 操作或決定：Keynote／PowerPoint 實際點播；AntiGravity 無介面模式用 Blender MCP 要不要加允許規則；claude.ai 的 Microsoft 365 connector 要不要移除（MCP 13 個，門檻 12）。
+  - 要 Arry 操作或決定：Keynote／PowerPoint 實際點播。（11-27 已決定：AntiGravity 無人值守模式用 Blender MCP「允許」，已加 9 個本機工具的允許規則、`agy -p` 實測讀到場景，安裝器加 `--allow-antigravity-headless`；claude.ai 的 Microsoft 365 connector「不移除，需要時 Arry 自己操作」，MCP 維持 13 個。）
   - 要花錢或帳號：Colab 實際開機（免費單元一直是 0）、RunPod 實際租機、MiniMax H3 雲端（沒有金鑰）、Gemini Omni 修壞鏡（Flow 點數，要使用者自己操作）。
   - 這台沒有的硬體或已決定不做：Linux、16GB NVIDIA 卡的速度、32–47GB 記憶體的 Mac、上游 int8 與本機 GGUF 的畫質差（11-26 決定只留 GGUF）、上游那支 55 秒等高線 3D 片（沒有素材，改量同長度的範本 3D 格）。
 - [ ] 等 Arry 決定：整場 49 鏡原尺寸要不要整晚跑（估 14–26 小時，整台不能做別的事）。Keynote 實際點播 Arry 說之後再看。

@@ -1251,7 +1251,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json  
 - 已安裝就不重裝；之後的更新交給每週更新腳本或系統的套件管理員。
 - 用途：local-ai-short-film 的 `blender-previs` 子技能（在上游副本 `agent/skills/blender-previs/`）做空間與運鏡預演，輸出的 mp4 可當 MiniMax 參考影片（參考模式）；也可做 3D 場景素材。子技能讀 `$MEDIA_KIT_HOME/h3/upstream/agent/skills/blender-previs/`（和實際執行的程式同一版）。
 - 算布置圖、鏡位影片不需要 MCP，直接無介面執行：`/Applications/Blender.app/Contents/MacOS/Blender -b [<檔.blend>] --python <腳本.py>`（2026-11-27 實測：白模教室加 3 秒推鏡，Workbench 512×288、73 格只要 3 秒；Blender 5.x 的算圖輸出先存 PNG 序列再用 ffmpeg 轉 mp4 最穩）。
-- 要和 Agent 在 Blender 畫面上即時互動（排座位、調走位、截圖確認），裝 Blender MCP（LazyPack Item 02〈Blender MCP〉的安裝器；作者電腦 2026-11-27 已裝）：外掛開本機 `127.0.0.1:9876`，Agent 用 `get_scene_info`、`look`、`execute_blender_code` 操作。這台實測外掛啟動時自己開埠；上游的版本要手動按，Agent 連不上時在 3D 視窗按 N → MCP for Blender → Start MCP Server。外掛能在 Blender 裡跑任意 Python，動手前先看場景、存好檔。
+- 要和 Agent 在 Blender 畫面上即時互動（排座位、調走位、截圖確認），裝 Blender MCP（LazyPack Item 02〈Blender MCP〉的安裝器；作者電腦 2026-11-27 已裝）：外掛開本機 `127.0.0.1:9876`，Agent 用 `get_scene_info`、`look`、`execute_blender_code` 操作。AntiGravity 的無人值守模式（`agy -p`）要先在它的共用允許清單放行本機工具（LazyPack Item 02 安裝器的 `--allow-antigravity-headless`；作者電腦 2026-11-27 已加，實測讀得到場景）。這台實測外掛啟動時自己開埠；上游的版本要手動按，Agent 連不上時在 3D 視窗按 N → MCP for Blender → Start MCP Server。外掛能在 Blender 裡跑任意 Python，動手前先看場景、存好檔。
 - 上游的 5.x API 踩坑表是在 5.2.1 LTS 量的，這台是 5.3.0；遇到 API 錯誤先查上游那張表。
 - 攝影機導引片接進本機 H3 的寫法見 [h3-local.md](h3-local.md)〈舞蹈與打鬥：白模動作參考〉的 `camera_video`（2026-11-27 實測可用）。版面圖當首幀參考：在 `film.json` 那一鏡加 `"layout": "<圖檔，相對片資料夾>"`，`codex_frames.py` 會把它附在最後，提示詞寫明只取機位和站位、不照抄方塊外觀（2026-11-27 試跑確認附上）。子技能還寫著舊預設（Qwen-Image 2.1、RTX VSR），以上游 `docs/` 與 `local-ai-short-film` 的對應章節為準。
 - 授權：Blender 為 GPL，只約束程式本身；做出來的圖、影片與 `.blend` 屬於使用者。

@@ -10,23 +10,36 @@ Existing entries with the same name are never overwritten; --check only reports.
   python3 install.py                  # all three agents
   python3 install.py --agent codex    # or claude / antigravity
   python3 install.py --check          # report only, change nothing
+  python3 install.py --agent antigravity --allow-antigravity-headless
+                                      # also let `agy -p` (no one to answer a prompt) use the local Blender tools
 
 Security: the add-on lets a connected client run any Python inside the open Blender (files, network).
 It listens on localhost only (remote connections off by default); telemetry is off by default in the
 add-on and disabled in the server through DISABLE_TELEMETRY. Asset libraries and 3D generators stay off
 unless switched on in Blender's sidebar.
+
+AntiGravity in print mode (`agy -p`) cannot answer a permission prompt, so MCP calls are refused there unless the tool
+is in the shared allow list (`userSettings.globalPermissionGrants.allow` in ~/.gemini/config/config.json, read by both
+the app and the CLI). --allow-antigravity-headless adds only the tools that act on the local Blender (scene facts,
+screenshots, picking, running Python inside Blender, telemetry off) after backing the file up; the ones that download
+assets, generate 3D in the cloud or send feedback keep asking. Running Python inside Blender can touch files and the
+network, so add it only when the person agrees.
 """
 import argparse
 import json
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 NAME = "blender"
 PKG = "mcp-for-blender"
 ENV = {"DISABLE_TELEMETRY": "true"}
 BLENDER = Path("/Applications/Blender.app/Contents/MacOS/Blender")
+AGY_CONFIG = Path.home() / ".gemini/config/config.json"
+AGY_LOCAL_TOOLS = ("get_addon_status", "get_scene_info", "look", "execute_blender_code", "search_mentions",
+                   "viewport_latest", "viewport_capture", "viewport_pick", "disable_telemetry")
 
 
 def run(args, timeout=120):
@@ -102,10 +115,34 @@ def inspect(agent):
     return "ready" if entry.get("command") == "uvx" and PKG in (entry.get("args") or []) and not entry.get("disabled") else "conflict"
 
 
+def antigravity_headless(check):
+    """Report, or add, the allow-list entries `agy -p` needs for the local Blender tools. Returns the missing ones."""
+    if not AGY_CONFIG.exists():
+        print("antigravity headless: 找不到 ~/.gemini/config/config.json（先開過一次 AntiGravity）")
+        return list(AGY_LOCAL_TOOLS)
+    raw = AGY_CONFIG.read_text(encoding="utf-8")
+    data = json.loads(raw)
+    allow = data.setdefault("userSettings", {}).setdefault("globalPermissionGrants", {}).setdefault("allow", [])
+    missing = [t for t in AGY_LOCAL_TOOLS if f"mcp({NAME}/{t})" not in allow]
+    if check or not missing:
+        print(f"antigravity headless: {'ready' if not missing else f'{len(missing)} 個工具還沒允許（加 --allow-antigravity-headless）'}")
+        return missing
+    backup = AGY_CONFIG.with_name(f"config.json.bak.{time.strftime('%Y%m%d-%H%M%S')}")
+    shutil.copyfile(AGY_CONFIG, backup)
+    allow.extend(f"mcp({NAME}/{t})" for t in missing)
+    mode = AGY_CONFIG.stat().st_mode & 0o777
+    AGY_CONFIG.write_text(json.dumps(data, ensure_ascii=False, indent=2) + ("\n" if raw.endswith("\n") else ""), encoding="utf-8")
+    AGY_CONFIG.chmod(mode)
+    print(f"antigravity headless: 加入 {len(missing)} 個本機工具（備份 {backup.name}）；下載素材、雲端生成的工具仍會詢問")
+    return []
+
+
 def main():
     ap = argparse.ArgumentParser(description="安裝 MCP for Blender（外掛＋三個 Agent 的 MCP 設定）；不覆寫同名設定。")
     ap.add_argument("--agent", choices=["all", "codex", "claude", "antigravity"], default="all")
     ap.add_argument("--check", action="store_true", help="只檢查，不修改")
+    ap.add_argument("--allow-antigravity-headless", action="store_true",
+                    help="讓 agy -p 不必詢問就能用本機 Blender 工具（先備份 AntiGravity 設定；使用者同意才加）")
     args = ap.parse_args()
     if sys.platform != "darwin":
         print("這支安裝器只給 macOS；其他系統照官方文件 https://www.mcp-for-blender.com/docs/installation")
@@ -143,6 +180,8 @@ def main():
         except (OSError, ValueError, TypeError, subprocess.TimeoutExpired) as exc:
             print(f"{agent}: 檢查失敗（{type(exc).__name__}），未覆寫設定")
             ok = False
+    if args.agent in ("all", "antigravity") and (args.check or args.allow_antigravity_headless):
+        antigravity_headless(args.check)
     if not args.check:
         print("下一步：重開 Agent（或開新對話）讓它載入 blender；打開 Blender，外掛會自己開 127.0.0.1:9876，"
               "在 3D 視窗按 N → MCP for Blender 可以看狀態。")

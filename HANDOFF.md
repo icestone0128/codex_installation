@@ -20,7 +20,7 @@
 - 清理（11-12、11-13、11-14）：三次清單都在 `100_Todo/archive/cleanup/`（不進 Git，要從垃圾桶還原時查這裡）。垃圾桶還沒清空（約 2 GiB 加 11-14 的 26 項），要永久刪由 Arry 自己清。11-15 這次工作的備份 24 項（`.bak.20261115-204343`／`-210412`／`-211657`／`-213016`／`-213212`／`-215835`／`-220019`）在 `backups/`，7 天後自動清；11-17 一整天的備份（`.bak.20261117-*`，含外部教材整合、11-16 提案、kie_suno 修正與 vault 鏡像）也都在 `backups/`。
 - Colab：11-14 `colab check` 仍是 0.00 單元（10-24 也是 0），免費單元可能沒推送到帳號；本機 Colab CLI 0.7.5，有 0.8.0 可更新（每週更新會處理）。
 - Firestore：`codex-4e80b` deny-all；本 repo `firebase use codex-4e80b`。`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
-- 排程：上游追蹤週一／三／五 06:00、每週日工具更新（11-08 跑完 0 失敗）。chezmoi 與 Python bridge 正常；MCP 設定 12 個（含需要登入、沒在用的 claude.ai Microsoft 365；門檻 12 個以內）。
+- 排程：上游追蹤週一／三／五 06:00、每週日工具更新（11-08 跑完 0 失敗）。chezmoi 與 Python bridge 正常；MCP 設定 13 個（11-27 加 Blender；含需要登入、沒在用的 claude.ai Microsoft 365，Arry 11-27 決定不移除、需要時自己操作；門檻 12 個是建議值）。
 
 - Mac mini 本機模型（11-25～26）：十四個 Mac 本機元件全部接進 `media-asset-kit` 0.20.0 與 `local-ai-short-film` 0.23.0（Ming、Drama 3、Breeze TTS 2、Music 3、YuE2、ACE-Step、Qwen 生圖改圖、放大、H3 GGUF＋DMAD、`h3motion` 白模與動作／換角色 LoRA、`h3facerefine`、`vcswap`、`loratrain`）；上游 H3 工具經 `h3_upstream.py`、換字經 `vc_swap_mac.py` 原封不動地跑，ComfyUI 的 MPS 問題由 `comfy_mac_compat.py` 修補。11-26 晚加 `film_mac.py`：一個指令原封不動跑上游 `make_film.py`／`make_battle.py`（三鏡短片、對決迷你場、兩人白模都實測過；`rap-battle` 0.3.0 加 Mac 本機路線）。LazyPack 53 號新增〈Apple Silicon Mac 本機元件〉、50 號補 Mac 本機做片、60 號補 Mac 本機對決。踩坑：ad_hoc note `20261126-184200-Mac跑NVIDIA寫的AI工具的五個坑.md`；實測紀錄 `100_Todo/drafts/mac-mini-local-models/`（不進 Git）。
 - 本機整合：Excalidraw 官方遠端 MCP 已接三 Agent；Heptabase Explainer Studio CLI 已安裝，LazyPack Item 02 含兩者安裝步驟與安裝器。使用限制、實測與跨機待驗事項見專案駕駛艙。
