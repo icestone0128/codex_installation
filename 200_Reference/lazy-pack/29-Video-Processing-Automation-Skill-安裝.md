@@ -835,7 +835,15 @@ selection instead of guessing silently.
 - 結束訊息寫清楚「請在哪個檔案的哪一欄填入選擇，填完再叫我接續」，
   不自己替使用者挑；
 - 轉錄路由因沙盒擋網路而改走本機時，照實回報 `fallback=` 那行的原因
-  （例如 `groq-network-blocked-by-agent-sandbox`），不要只寫「Groq 失敗」。
+  （例如 `groq-network-blocked-by-agent-sandbox`），不要只寫「Groq 失敗」；
+- 接續時先檢查使用者填的選擇：欄位空白或不在候選裡，就再停一次，不自己補；
+- 使用者明確授權「你自己選」時才代選，並把選擇寫回 `titles.md` 等檔案、標明
+  「Agent 自選，未經人工確認」，結束訊息也照寫；
+- 選錯之後的收拾：標題選錯就整個交付資料夾依新標題重建（檔名都含標題），
+  專有名詞錯用 `段號:原文=>新文` 修，再重跑 `validate_srt.py`。
+
+使用者中途改需求時，停在目前這一步，照新的指示接續；不要為了趕進度越過標題、
+精華短片候選、專有名詞這三道確認關卡。
 
 For projects without `100_Todo/`, choose the closest existing project-local
 draft and final folders and document the route before writing files.
@@ -862,7 +870,7 @@ draft and final folders and document the route before writing files.
    - read `references/setup.md`;
    - verify `ffmpeg`, `ffprobe`, `auto-editor --version`, and that a Groq key
      is available without printing it:
-     `python3 -c "import os,pathlib;print('Groq key:','ok' if os.getenv('GROQ_API_KEY') or pathlib.Path('~/.codex/secrets/groq_api_key').expanduser().is_file() else 'missing')"`
+     `python3 -c "import os,pathlib;p=pathlib.Path('~/.codex/secrets/groq_api_key').expanduser();print('Groq key:','ok' if os.getenv('GROQ_API_KEY','').strip() or (p.is_file() and p.read_text().strip()) else 'missing or empty')"`
      （腳本只用 urllib 呼叫 API，不需要 `groq` 套件）；
    - if the Groq key is missing or invalid, do not block the current job:
      fallback to faster-whisper and offer Groq key setup separately.
@@ -996,7 +1004,8 @@ draft and final folders and document the route before writing files.
 - Do not skip or shorten the shared full-catalog evaluation before a multi-step
   processing run. `not-needed` is valid only with a project-specific reason.
 - Keep raw videos and final rendered media out of git unless the user explicitly
-  requests otherwise.
+  requests otherwise. 人物參考照、含逐字稿的草稿（`_subtitles/`、`*.groq.json`）
+  也預設不進 git。
 - Keep this global skill portable: all reusable instructions live in this skill
   package; project-specific channel names, persona photos, brand palettes,
   vocabulary, and output folders belong in the project.
@@ -1223,6 +1232,11 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py" 
   --out "100_Todo/drafts/<video-id>/_subtitles/<video-id>.raw.srt"
 ```
 
+預設常數是照中文調的（每段 15 字、3 秒）。英文內容先用
+`--max-chars 21 --soft-chars 14 --max-dur 4`（英數字一個算半字，21 約等於
+42 個字母）試切，看過再調。JSON 沒有逐字時間時，`resegment.py` 會印 WARN 並
+照原本的 segment 輸出，段落偏長：要逐字時間就重跑聽寫。
+
 Both formal engines save compatible `words` and `segments` JSON and enter the
 same resegmentation step. The local route requests actual word timestamps;
 it does not infer character-level timing from segment duration.
@@ -1299,6 +1313,9 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.p
   --clean "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt"
 ```
 
+   驗證不過就停止交付，把差異回報給使用者。段數不符時它會先停在那一項，其他錯誤
+   會被蓋住：修好段數之後要再跑一次，直到完全通過。
+
 7. Convert to TXT:
 
 ```bash
@@ -1322,6 +1339,10 @@ put replacements in the project vocabulary file（範例見
 - common ASR mistakes found in the first transcript
 
 Keep vocabulary mechanical. Do not change meaning.
+
+- 只認兩種寫法：`聽錯=>正確` 或 Tab 分隔；看不懂的行 `apply_vocab.py` 會印出行號並略過，指定的 `--vocab` 不存在就直接停。
+- 替換沒有詞界、照檔案由上往下執行：長詞與特定詞放前面；不要寫只有一兩個英文字母的全域規則，會誤傷其他單字。
+- 被切在兩段之間的詞會依字數比例分回兩段；新舊字數差很多時斷點會不自然，這種詞改用 `段號:原文=>新文` 只修那一段。
 
 Project vocabulary file format:
 
@@ -1364,8 +1385,11 @@ python-tools-python \
 
 The first `large-v3-turbo` run may download about 1.5 GB; confirm before the
 download. The OpenCC adapter changes only recognized text and preserves
-indexes, timecodes, and block boundaries. Skip `resegment.py`, then run
-`apply_vocab.py`, clean only text, validate, and convert to TXT.
+indexes, timecodes, and block boundaries. `transcribe_local.py` already cuts
+with the same `resegment` code internally (word JSON saved next to it as
+`.local.json`), so do not run `resegment.py` again; run `apply_vocab.py`, clean
+only text, validate, and convert to TXT. The preferred route
+(`transcribe_preferred.py`) does the same for both engines.
 
 ### whisper.cpp CLI
 
@@ -1531,6 +1555,13 @@ unrelated background objects.
   亂碼或筆畫錯誤；有錯就重生或改用無字背景加後製文字，不能沒看就交付。
 - Use real text in the generated image only when the image model can handle it;
   otherwise generate a text-free background and add title text in a design tool.
+- **有參考照時，提示詞只寫位置、姿勢、表情與場景**，不再描述五官、髮型、服裝顏色這些照片已經有的特徵；文字和照片衝突時模型常照文字畫，臉就不像了。
+- 主標建議 8–14 字、分兩行；超過約 16 字就得縮小字級，手機上讀不到。
+- 主要顏色不超過四種；交付前把封面縮到 320×180 看一次，主標仍要讀得出來。
+- 要裁成 1280×720 時，主標和臉離上下邊緣留空間，裁不下就改用補邊，不硬裁。
+- 參考頻道只拿來決定色票與構圖，頻道名不寫進提示詞。
+- 系列封面固定用同一張人物基準照（角色設定接 `image-generator` 的個人資產索引）；主視覺定案後，每集只換文字與背景。
+- 定稿後交付資料夾只留 `cover.png`，落選候選與暫存圖移出或刪掉，免得上傳錯張。
 - Do not reuse an old generated cover as a likeness source. Use the original
   reference image when a persona must remain consistent.
 - If Codex image generation cannot accept a reference image in the current
@@ -1616,6 +1647,7 @@ Use this structure for `metadata.md`.
 - [ ] 社群貼文已排程或同步（發文前再問使用者一次）
 - [ ] Tags copied
 - [ ] End screen / cards planned
+- [ ] 先以「私人」上傳，檢查畫面、字幕、說明與封面後才改公開或排程
 - [ ] Visibility and publish time confirmed by the user
 ```
 
@@ -1789,6 +1821,9 @@ Codex conversation:
 For one-off verification before the new sandbox config is loaded, use a temp
 cache path such as `PYTHONPYCACHEPREFIX=/private/tmp/python-pycache`.
 
+- 長音檔要先壓縮才上傳 Groq，壓縮檔寫在系統暫存資料夾（`$TMPDIR`），所以沙盒必須讓它可寫；壓縮失敗時 `transcribe_groq.py` 以結束代碼 6 停下（原因可能是沒有 ffmpeg、暫存資料夾寫不進去，或來源壞掉、沒有音軌，看它印的錯誤），路由回報 `groq-compress-failed-see-log` 並改走本機。
+- 被沙盒擋住時，Agent 只回報需要哪一條設定（例如上面那行 writable root），改不改由使用者決定，不自己放寬權限。
+
 ## Groq API Key
 
 Cloud transcription uses Groq Whisper. Accept either:
@@ -1797,6 +1832,9 @@ Cloud transcription uses Groq Whisper. Accept either:
 - local key file: `~/.codex/secrets/groq_api_key`
 
 Do not commit either value.
+
+- secrets 檔裡只放 key 本身一行，不要寫成 `GROQ_API_KEY=...`，也不要有空白檔：前綴會被當成 key 的一部分送出而得到 401。
+- 環境變數優先於 secrets 檔。換了新 key 還是 401 時，先查 shell 有沒有殘留舊的 `GROQ_API_KEY`（`unset GROQ_API_KEY` 後重跑）。
 
 Formal transcription is Groq-first after the user/project has accepted cloud
 upload. If the key is missing/invalid or the API, network, quota, model, or
@@ -1946,8 +1984,14 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/clip_cut.py" \
   --out-dir "100_Todo/drafts/<video-id>/short-tmp/"
 ```
 
-Default max duration is 120 seconds. If the user specifically wants YouTube
-Shorts feed behavior, target 60 seconds or less.
+Default max duration is 120 seconds. YouTube Shorts 自 2024-10 起可到 3 分鐘；
+使用者要走 Shorts 時，長度照平台當下的規定，上傳前確認。
+
+- 段落預設依時間排序再接起來。要做「先放結論」的倒敘開頭，加 `--keep-order`，
+  影片和字幕都照 `--segments` 寫的順序接。
+- 每段頭尾的聲音預設淡入淡出 0.03 秒，接點才不會「啪」一聲；確定要硬切才加
+  `--audio-fade 0`。
+- 要同時切出好幾個候選給人挑時，每個候選用不同的 `--out-dir`：輸出檔名固定是 `short.mp4`，同一個資料夾會互相覆蓋。
 
 ## 9:16 直式版（使用者明確要求才做）
 
@@ -2034,6 +2078,8 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" 
   `--out`。先檢查原片與幀率前處理；確認原片本來就有黑畫面才加
   `--allow-black`。
 - 時長以 `HH:MM:SS` 顯示，超過一小時也不會印成「78:30」這種分鐘數。
+- **檔案太大不好傳時另壓分享版**，原檔留著當母帶：
+  `ffmpeg -i <剪好的檔> -c:v libx264 -crf 23 -preset medium -c:a aac -b:a 160k -movflags +faststart <名稱>_share.mp4`。
 
 ## Default Command
 
@@ -2060,6 +2106,7 @@ cockpit so future runs know the reproducible starting point.
 | `--trial-start` | 全片約 1/3 | 試剪起點秒數 |
 | `--allow-black` | 關 | 確認原片本來有黑畫面時才放行 |
 | `--black-min-duration` | `0.05` | 判定黑段的最短秒數 |
+| `--keep 開始-結束` | 無 | 這段一律保留不剪（片頭片尾配樂、純音樂段）；可重複，秒數或 `HH:MM:SS`；試剪時自動換算成樣本裡的時間 |
 
 Tuning:
 
@@ -2077,6 +2124,8 @@ Tuning:
   `ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,duration <file>`.
 - Listen to the first 20-30 seconds before continuing to transcription when the
   source is noisy or has music.
+- 來源沒有音軌時不要跑去靜音（auto-editor 靠聲音判斷）；auto-editor 失敗時先查暫存資料夾所在磁碟的空間。
+- 片頭片尾配樂、沒有人聲的純音樂段比較小聲時，會被當成安靜段剪掉：試剪時特別聽這幾段，要留就加 `--keep 開始-結束`。
 - `smart_cut.py` 沒有回報黑段；有黑段時先查原因（原片、幀率前處理），不要直接加 `--allow-black` 重跑。
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_SMART_CUT_MD_CF9770A7B5
 
@@ -2276,6 +2325,7 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/vocabulary.ex
 # 格式：一行一條，「聽錯的字=>正確的字」或用 Tab 分隔；以 # 開頭的行會被略過。
 # 只針對某一段的修正寫成「段號:原文=>新文」，例如 12:蘋果=>Apple，不會影響其他段。
 # 正確寫法若包含聽錯的字（例如 Agen 改成 Agent），已經寫對的地方不會被重複替換。
+# 由上往下依序套用：長詞、特定詞放前面，短的通用詞放最後，免得短詞先把長詞改壞。
 
 # 工具與產品名（聽寫常拆字或拆成兩個詞；依你的領域增刪）
 Git Hub=>GitHub
@@ -2349,11 +2399,15 @@ def load_project_replacements(vocab_path: Path | None, src: Path) -> list[tuple[
         candidates.append(Path("200_Reference/vocabulary.md"))
         candidates.append(src.parent / "vocabulary.md")
 
+    if vocab_path is not None and not vocab_path.exists():
+        raise SystemExit(f"[ERR] 指定的詞彙表不存在：{vocab_path}（路徑以目前工作資料夾為準），未寫入輸出")
     replacements: list[tuple[str, str]] = []
     for candidate in candidates:
         if not candidate.exists():
             continue
-        for raw_line in candidate.read_text(encoding="utf-8-sig").splitlines():
+        print(f"[INFO] 詞彙表：{candidate.resolve()}")
+        skipped = []
+        for number, raw_line in enumerate(candidate.read_text(encoding="utf-8-sig").splitlines(), 1):
             line = raw_line.strip()
             if not line or line.startswith("#"):
                 continue
@@ -2362,11 +2416,18 @@ def load_project_replacements(vocab_path: Path | None, src: Path) -> list[tuple[
             elif "\t" in line:
                 old, new = line.split("\t", 1)
             else:
+                skipped.append(number)
                 continue
             old = old.strip()
             new = new.strip()
             if old and new:
                 replacements.append((old, new))
+            else:
+                skipped.append(number)
+        if skipped:
+            print(f"[WARN] {candidate.name} 第 {'、'.join(map(str, skipped))} 行看不懂，已略過：只認「聽錯=>正確」或 Tab 分隔")
+    if vocab_path is None and not any(c.exists() for c in candidates):
+        print("[INFO] 沒有找到專案詞彙表（200_Reference/vocabulary.md 或字幕旁的 vocabulary.md），只套內建清單")
     return replacements
 
 
@@ -2993,6 +3054,10 @@ clip_cut.py — 從長片切多段 + 組片 + 重編 SRT
     --segments "00:00:08.500-00:00:13.200,00:00:45.100-00:01:30.800" \
     --out-dir working/<id>/short-tmp/
 
+選項：
+  --keep-order    照 --segments 寫的順序接（先放結論的倒敘開頭）；預設依時間排序
+  --audio-fade S  每段頭尾的音訊淡入淡出秒數，避免接點爆音（預設 0.03，0＝不淡）
+
 輸出：
   short.mp4 — ffmpeg trim+concat（重新編碼確保乾淨切點）
   short.srt — 依新時間軸重編
@@ -3028,8 +3093,8 @@ def seconds_to_srt_time(s: float) -> str:
     return f"{h:02d}:{m:02d}:{sec:06.3f}".replace('.', ',')
 
 
-def parse_segments(seg_str: str):
-    """'A-B,C-D' → [(A_sec, B_sec), (C_sec, D_sec)]，按起始時間排序，並驗證不重疊。"""
+def parse_segments(seg_str: str, keep_order: bool = False):
+    """'A-B,C-D' → [(A_sec, B_sec), (C_sec, D_sec)]，預設按起始時間排序（keep_order 時照寫的順序），並驗證不重疊。"""
     segs = []
     for piece in seg_str.split(','):
         piece = piece.strip()
@@ -3042,11 +3107,11 @@ def parse_segments(seg_str: str):
         if sb <= sa:
             raise ValueError(f"段結束 ≤ 開始：{piece}")
         segs.append((sa, sb))
-    segs.sort()
-    for i in range(1, len(segs)):
-        if segs[i][0] < segs[i - 1][1]:
-            raise ValueError(f"段重疊：{segs[i - 1]} 與 {segs[i]}")
-    return segs
+    ordered = sorted(segs)
+    for i in range(1, len(ordered)):
+        if ordered[i][0] < ordered[i - 1][1]:
+            raise ValueError(f"段重疊：{ordered[i - 1]} 與 {ordered[i]}")
+    return segs if keep_order else ordered
 
 
 def check_deps():
@@ -3068,19 +3133,31 @@ def get_duration(path: Path) -> float:
     return float(out)
 
 
-def cut_video(input_mp4: Path, segments, out_mp4: Path):
-    """以 filter_complex trim+concat，重新編碼。"""
+def build_filter(segments, fade: float = 0.03) -> str:
+    """concat 的 filter_complex：第 i 段是第 i 個輸入（cut_video 用 -ss／-t 各開一次來源），所以段落順序怎麼排
+    都不必把前面的畫面整段解碼暫存在記憶體；每段音訊頭尾淡入淡出 fade 秒（段長不到 4 倍 fade 的不淡），接點才不會爆音。"""
     parts = []
     for i, (a, b) in enumerate(segments):
-        parts.append(f"[0:v]trim=start={a}:end={b},setpts=PTS-STARTPTS[v{i}]")
-        parts.append(f"[0:a]atrim=start={a}:end={b},asetpts=PTS-STARTPTS[a{i}]")
+        parts.append(f"[{i}:v]setpts=PTS-STARTPTS[v{i}]")
+        audio = f"[{i}:a]asetpts=PTS-STARTPTS"
+        if fade > 0 and (b - a) >= 4 * fade:
+            audio += f",afade=t=in:st=0:d={fade},afade=t=out:st={b - a - fade:.3f}:d={fade}"
+        parts.append(f"{audio}[a{i}]")
     concat_inputs = ''.join(f"[v{i}][a{i}]" for i in range(len(segments)))
     parts.append(f"{concat_inputs}concat=n={len(segments)}:v=1:a=1[v][a]")
-    filter_complex = '; '.join(parts)
+    return '; '.join(parts)
 
+
+def cut_video(input_mp4: Path, segments, out_mp4: Path, fade: float = 0.03):
+    """以 filter_complex trim+concat，重新編碼。"""
+    filter_complex = build_filter(segments, fade)
+
+    inputs = []
+    for a, b in segments:   # input seeking + re-encoding stays frame-accurate (ffmpeg's accurate_seek)
+        inputs += ['-ss', f"{a:.3f}", '-t', f"{b - a:.3f}", '-i', str(input_mp4)]
     cmd = [
         'ffmpeg', '-y',
-        '-i', str(input_mp4),
+        *inputs,
         '-filter_complex', filter_complex,
         '-map', '[v]', '-map', '[a]',
         '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
@@ -3088,7 +3165,7 @@ def cut_video(input_mp4: Path, segments, out_mp4: Path):
         '-movflags', '+faststart',
         str(out_mp4),
     ]
-    print(f"[CMD] ffmpeg trim+concat → {out_mp4}")
+    print(f"[CMD] ffmpeg 分段輸入＋concat → {out_mp4}")
     rc = subprocess.call(cmd)
     if rc != 0:
         print(f"[ERR] ffmpeg 失敗，rc={rc}", file=sys.stderr)
@@ -3101,7 +3178,7 @@ SRT_TIME_RE = re.compile(r'(\d{2}:\d{2}:\d{2},\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2},
 
 def parse_srt(srt_path: Path):
     """回傳 [(idx, start_sec, end_sec, text_lines), ...]"""
-    raw = srt_path.read_text(encoding='utf-8').strip()
+    raw = srt_path.read_text(encoding='utf-8-sig').strip()   # utf-8-sig: a BOM would hide the first cue
     blocks = re.split(r'\n\s*\n', raw)
     entries = []
     for block in blocks:
@@ -3184,6 +3261,10 @@ def main():
     ap.add_argument('--out-dir', type=Path, required=True)
     ap.add_argument('--max-duration', type=float, default=120.0,
                     help='短片最長秒數（超過會警告但不阻擋）')
+    ap.add_argument('--keep-order', action='store_true',
+                    help='照 --segments 寫的順序接（倒敘開頭用）；預設依時間排序')
+    ap.add_argument('--audio-fade', type=float, default=0.03,
+                    help='每段頭尾音訊淡入淡出秒數（預設 0.03；0＝不淡）')
     args = ap.parse_args()
 
     check_deps()
@@ -3195,7 +3276,7 @@ def main():
         print(f"[ERR] 找不到 {args.input_srt}", file=sys.stderr)
         sys.exit(1)
 
-    segments = parse_segments(args.segments)
+    segments = parse_segments(args.segments, keep_order=args.keep_order)
     total = sum(b - a for a, b in segments)
     print(f"[INFO] 段數 {len(segments)}、總時長 {total:.2f}s")
     if total > args.max_duration:
@@ -3213,7 +3294,7 @@ def main():
     out_srt = args.out_dir / 'short.srt'
     out_txt = args.out_dir / 'short.txt'
 
-    cut_video(args.input_mp4, segments, out_mp4)
+    cut_video(args.input_mp4, segments, out_mp4, fade=max(0.0, args.audio_fade))
     cut_srt(args.input_srt, segments, out_srt)
     srt_to_txt(out_srt, out_txt)
 
@@ -4303,13 +4384,22 @@ def write_srt(entries, out: Path) -> None:
 
 
 def main() -> int:
+    global MAX_CHARS, SOFT_CHARS, MAX_DUR, MIN_DUR
     ap = argparse.ArgumentParser()
     ap.add_argument("json_file", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--audio", type=Path, help="原始音訊或影片，可選用於靜音留白對齊")
     ap.add_argument("--silence-db", type=int, default=-35, help="靜音偵測音量門檻（dB）")
     ap.add_argument("--silence-dur", type=float, default=0.25, help="最短靜音區間（秒）")
+    ap.add_argument("--max-chars", type=float, default=MAX_CHARS,
+                    help=f"每段字數上限（中文一字算 1、英數字算 0.5；預設 {MAX_CHARS}）")
+    ap.add_argument("--soft-chars", type=float, default=SOFT_CHARS,
+                    help=f"到這個字數遇到逗號就切（預設 {SOFT_CHARS}）")
+    ap.add_argument("--max-dur", type=float, default=MAX_DUR, help=f"每段最長秒數（預設 {MAX_DUR}）")
+    ap.add_argument("--min-dur", type=float, default=MIN_DUR, help=f"每段最短秒數（預設 {MIN_DUR}）")
     args = ap.parse_args()
+    # the defaults are tuned for Chinese; English needs longer lines (references/audio-subtitle.md)
+    MAX_CHARS, SOFT_CHARS, MAX_DUR, MIN_DUR = args.max_chars, args.soft_chars, args.max_dur, args.min_dur
 
     data = json.loads(args.json_file.read_text(encoding="utf-8"))
     words = data.get("words") or []
@@ -4318,6 +4408,8 @@ def main() -> int:
     if not words:
         if not segments:
             sys.exit("[ERR] JSON 無 words 也無 segments")
+        print("[WARN] JSON 沒有逐字時間（words），只能照 Whisper 原本的 segment 輸出，段落會偏長、斷句較差；"
+              "要逐字時間就重跑聽寫並要求 word 時間碼")
         entries = [
             (float(s["start"]), float(s["end"]), s["text"].strip()) for s in segments
         ]
@@ -4716,6 +4808,35 @@ def fmt(seconds: float) -> str:
     return f"{hours:02d}:{minutes:02d}:{secs:02d}"
 
 
+def parse_keep(spec: str) -> tuple[float, float]:
+    """'START-END'（秒數或 HH:MM:SS[.mmm]）→ (start, end) 秒。"""
+    def secs(t: str) -> float:
+        parts = [float(x) for x in t.strip().replace(",", ".").split(":")]
+        value = 0.0
+        for part in parts:
+            value = value * 60 + part
+        return value
+    if "-" not in spec:
+        raise ValueError(f"--keep 要寫成 開始-結束：{spec}")
+    a, b = spec.split("-", 1)
+    start, end = secs(a), secs(b)
+    if not end > start >= 0:
+        raise ValueError(f"--keep 結束要大於開始：{spec}")
+    return start, end
+
+
+def keep_args(ranges, offset=0.0, length=None):
+    """auto-editor 的 --add-in 參數；試剪時換算成樣本裡的時間，樣本外的區段略過。"""
+    out = []
+    for start, end in ranges:
+        a, b = start - offset, end - offset
+        if length is not None:
+            a, b = max(0.0, a), min(length, b)
+        if b > a:
+            out += ["--add-in", f"{a:.3f}s,{b:.3f}s"]
+    return out
+
+
 def trial_path(out: Path) -> Path:
     return out.with_name(f"{out.stem}.trial{out.suffix or '.mp4'}")
 
@@ -4735,6 +4856,8 @@ def main() -> None:
                     help="確認原片本來就有黑畫面時才使用；否則偵測到黑段會拒絕交付")
     ap.add_argument("--black-min-duration", type=float, default=0.05,
                     help="blackdetect 判定黑段的最短秒數，預設 0.05")
+    ap.add_argument("--keep", action="append", default=[], metavar="START-END",
+                    help="這段一律保留不剪（片頭片尾配樂、純音樂段）；可重複，時間用秒數或 HH:MM:SS")
     args = ap.parse_args()
 
     ae = check_deps()
@@ -4744,6 +4867,10 @@ def main() -> None:
         sys.exit(1)
     if args.trial and args.trial_seconds <= 0:
         raise SystemExit("--trial-seconds 必須大於 0")
+    try:
+        keep_ranges = [parse_keep(k) for k in args.keep]
+    except ValueError as exc:
+        raise SystemExit(str(exc))
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     if args.input.resolve() == args.out.resolve():
@@ -4763,6 +4890,7 @@ def main() -> None:
             temp = Path(temp_directory)
             editor_input = args.input
             reference_duration = dur_in
+            keep = keep_args(keep_ranges)
             if args.trial:
                 phase = "試剪樣本"
                 start = trial_start(dur_in, args.trial_seconds, args.trial_start)
@@ -4770,6 +4898,7 @@ def main() -> None:
                 print(f"[INFO] 試剪樣本：從 {fmt(start)} 起 {args.trial_seconds:g} 秒")
                 extract_sample(args.input, editor_input, start, args.trial_seconds, target_rate)
                 reference_duration = get_duration(editor_input)
+                keep = keep_args(keep_ranges, offset=start, length=reference_duration)
             elif variable_rate:
                 phase = "幀率前處理"
                 editor_input = temp / "source.mp4"
@@ -4778,7 +4907,7 @@ def main() -> None:
             phase = "auto-editor 剪輯"
             temp_output = temp / f"cut{destination.suffix or '.mp4'}"
             cmd = [*ae, str(editor_input), "--margin", args.margin,
-                   "--edit", f"audio:threshold={args.threshold}", "--no-open", "-o", str(temp_output)]
+                   "--edit", f"audio:threshold={args.threshold}", *keep, "--no-open", "-o", str(temp_output)]
             print(f"[CMD] {' '.join(cmd)}")
             rc = subprocess.call(cmd)
             if rc != 0:
@@ -4883,6 +5012,7 @@ def main() -> int:
 
     segs = parse_srt(args.src)
     text = join_to_paragraphs(segs)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(text + "\n", encoding="utf-8")
 
     n_chars = sum(1 for c in text if not c.isspace())
@@ -4912,7 +5042,7 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_groq.
 
 結束代碼（給 transcribe_preferred.py 判斷改走本機的原因）：
   0 成功；1 其他錯誤；3 壓縮後仍超過上傳上限；4 連不到 Groq（離線或沙盒擋網路）；
-  5 找不到 API key，或 key 無效（401／403）。
+  5 找不到 API key，或 key 無效（401／403）；6 大檔壓縮失敗（沒有 ffmpeg、暫存資料夾寫不進去，或檔案壞掉／沒有音軌）。
 """
 import argparse
 import json
@@ -4931,12 +5061,14 @@ SIZE_LIMIT_MB = 24.0  # Groq 上限 25MB，留 1MB 緩衝
 EXIT_TOO_LARGE = 3
 EXIT_NETWORK = 4
 EXIT_NO_KEY = 5
+EXIT_COMPRESS = 6   # 壓縮失敗：沒有 ffmpeg、暫存資料夾寫不進去，或來源壞掉／沒有音軌
 
 
 def compress_audio(src: Path) -> Path:
     """用 ffmpeg 壓成 16kHz mono 32kbps，存到暫存檔回傳 Path。"""
     if not shutil.which("ffmpeg"):
-        sys.exit("[ERR] 檔案太大需要 ffmpeg 壓縮，但找不到 ffmpeg")
+        print("[ERR] 檔案太大需要 ffmpeg 壓縮，但找不到 ffmpeg", file=sys.stderr)
+        sys.exit(EXIT_COMPRESS)
     tmp = Path(tempfile.gettempdir()) / f"audio-to-srt-{os.getpid()}.mp3"
     cmd = [
         "ffmpeg", "-i", str(src),
@@ -4946,7 +5078,8 @@ def compress_audio(src: Path) -> Path:
     print(f"[INFO] 壓縮中（16kHz mono 32kbps）...")
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
-        sys.exit(f"[ERR] ffmpeg 壓縮失敗：\n{result.stderr[-500:]}")
+        print(f"[ERR] ffmpeg 壓縮失敗（來源要有音軌、暫存資料夾 {tmp.parent} 要可寫）：\n{result.stderr[-500:]}", file=sys.stderr)
+        sys.exit(EXIT_COMPRESS)
     new_mb = tmp.stat().st_size / 1024 / 1024
     print(f"[INFO] 壓縮完成：{new_mb:.1f} MB")
     return tmp
@@ -5392,6 +5525,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 GROQ_EXIT_REASONS = {
     3: "groq-file-too-large-after-compression",
     5: "groq-key-missing-or-invalid",
+    6: "groq-compress-failed-see-log",   # no ffmpeg, temp folder not writable, or a broken/silent source
 }
 
 
@@ -5477,7 +5611,17 @@ def groq_route(args: argparse.Namespace) -> int:
     result = run_command(command, args.dry_run)
     if result:
         return result
-    return resegment_route(args)
+    post = resegment_route(args)
+    if post:
+        # Groq itself worked: a failure in the Traditional-Chinese or resegment step is not a reason to delete the
+        # Groq JSON and transcribe again locally
+        print(f"[ERR] Groq 聽寫成功，但後段（簡轉繁／斷句）失敗，結束碼 {post}；Groq 結果留在 {args.raw_json}，"
+              "不改走本機，修好後對這個 JSON 重跑 resegment.py", file=sys.stderr)
+        return POST_STEP_FAILED + post
+    return 0
+
+
+POST_STEP_FAILED = 100   # added to the post-processing exit code so main() can tell it from a Groq failure
 
 
 def resegment_route(args: argparse.Namespace) -> int:
@@ -5663,6 +5807,8 @@ def main() -> int:
             label = "engine_planned" if args.dry_run else "engine_used"
             print(f"{label}=groq import_path={args.raw_json}")
             return 0
+        if result >= POST_STEP_FAILED:
+            return result - POST_STEP_FAILED
         if args.engine == "groq":
             return result
         if not args.dry_run and args.raw_json.exists():
@@ -6104,6 +6250,7 @@ SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
 
 import apply_vocab
+import clip_cut
 import resegment
 import review_subtitle_terms
 import semantic_subtitles
@@ -6115,6 +6262,70 @@ import validate_srt
 
 def word(text, start, end):
     return {"word": text, "start": start, "end": end}
+
+
+class ClipCutJoints(unittest.TestCase):
+    def test_segments_sorted_by_default_and_kept_on_request(self):
+        self.assertEqual(clip_cut.parse_segments("00:10-00:12,00:01-00:03"), [(1.0, 3.0), (10.0, 12.0)])
+        self.assertEqual(clip_cut.parse_segments("00:10-00:12,00:01-00:03", keep_order=True), [(10.0, 12.0), (1.0, 3.0)])
+
+    def test_overlap_rejected_even_when_order_is_kept(self):
+        with self.assertRaises(ValueError):
+            clip_cut.parse_segments("00:05-00:08,00:01-00:06", keep_order=True)
+
+    def test_each_joint_gets_a_short_audio_fade(self):
+        graph = clip_cut.build_filter([(1.0, 3.0), (10.0, 10.1)], fade=0.03)
+        self.assertIn("afade=t=in:st=0:d=0.03,afade=t=out:st=1.970:d=0.03", graph)
+        self.assertEqual(graph.count("afade=t=in"), 1)   # the 0.1 s piece is too short to fade
+        self.assertNotIn("afade", clip_cut.build_filter([(1.0, 3.0)], fade=0))
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+    def test_kept_order_cuts_video_and_subtitles_in_that_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            src = tmp / "src.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=24:duration=4",
+                            "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-shortest",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(src)], check=True)
+            srt = tmp / "src.srt"
+            srt.write_text("1\n00:00:00,200 --> 00:00:00,800\n開頭\n\n2\n00:00:03,200 --> 00:00:03,800\n結論\n",
+                           encoding="utf-8")
+            segs = clip_cut.parse_segments("00:03-00:04,00:00-00:01", keep_order=True)
+            clip_cut.cut_video(src, segs, tmp / "short.mp4")
+            clip_cut.cut_srt(srt, segs, tmp / "short.srt")
+            self.assertAlmostEqual(clip_cut.get_duration(tmp / "short.mp4"), 2.0, delta=0.15)
+            texts = [e[3][0] for e in clip_cut.parse_srt(tmp / "short.srt")]
+            self.assertEqual(texts, ["結論", "開頭"])
+
+
+class SmartCutKeepRanges(unittest.TestCase):
+    def test_keep_accepts_seconds_and_clock_time(self):
+        self.assertEqual(smart_cut.parse_keep("4.5-5.5"), (4.5, 5.5))
+        self.assertEqual(smart_cut.parse_keep("00:01:00-00:01:30.5"), (60.0, 90.5))
+        with self.assertRaises(ValueError):
+            smart_cut.parse_keep("10-5")
+
+    def test_keep_ranges_shift_into_the_trial_sample(self):
+        self.assertEqual(smart_cut.keep_args([(4.5, 5.5)]), ["--add-in", "4.500s,5.500s"])
+        # trial sample starts at 100 s and lasts 45 s: one range is clipped, one is outside and dropped
+        self.assertEqual(smart_cut.keep_args([(120.0, 150.0), (300.0, 310.0)], offset=100.0, length=45.0),
+                         ["--add-in", "20.000s,45.000s"])
+
+
+class GroqPostStep(unittest.TestCase):
+    def test_post_processing_failure_is_not_a_groq_failure(self):
+        args = SimpleNamespace(input=Path("a.wav"), raw_json=Path("a.groq.json"), groq_model="m", language="zh",
+                               dry_run=True, prompt_file=None, prompt=None)
+        with mock.patch.object(transcribe_preferred, "run_command", return_value=0), \
+             mock.patch.object(transcribe_preferred, "prompt_args", return_value=[]), \
+             mock.patch.object(transcribe_preferred, "resegment_route", return_value=2):
+            self.assertEqual(transcribe_preferred.groq_route(args), transcribe_preferred.POST_STEP_FAILED + 2)
+        with mock.patch.object(transcribe_preferred, "run_command", return_value=5), \
+             mock.patch.object(transcribe_preferred, "prompt_args", return_value=[]):
+            self.assertEqual(transcribe_preferred.groq_route(args), 5)   # a real Groq failure still falls back
+
+    def test_exit_code_six_has_a_reason(self):
+        self.assertEqual(transcribe_preferred.groq_failure_reason(6, {}), "groq-compress-failed-see-log")
 
 
 class SubtitleBoundaries(unittest.TestCase):

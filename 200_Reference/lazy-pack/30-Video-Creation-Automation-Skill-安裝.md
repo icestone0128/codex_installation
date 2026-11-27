@@ -1071,6 +1071,8 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/reco
 
 ## Narration, Real Recordings And Music
 
+- 旁白一句一句依序產生（`voice-reply`、`narrate_lines.py`），不要平行送，也不要讓多個子代理同時打 Edge-TTS：服務會斷線或回傳不完整的音檔。
+
 - Place audio parts by measured speech, not by file edges. Measure where speech
   starts and ends inside each narration and recording file, then position the
   parts with fixed gaps (for example title to first word 0.5 s, narration to
@@ -1429,6 +1431,11 @@ import subprocess
 import sys
 
 
+# Traditional Chinese families looked up by name first (fontconfig), so a font macOS keeps outside /System/Library/Fonts
+# (PingFang now lives under /System/Library/AssetsV2) is still found; single-face files first, since a .ttc path gives
+# ImageMagick its first face (PingFang SC before TC).
+FAMILIES = ("GenSekiGothic2 TW", "Noto Sans TC", "Noto Sans CJK TC", "PingFang TC", "Heiti TC")
+BOLD = {"B", "Bold", "W6", "Medium", "SemiBold", "Semibold"}
 FONT_CANDIDATES = (
     Path("/System/Library/Fonts/PingFang.ttc"),
     Path("/System/Library/Fonts/STHeiti Light.ttc"),
@@ -1438,8 +1445,31 @@ FONT_CANDIDATES = (
 )
 
 
+def fontconfig_font() -> Path | None:
+    if shutil.which("fc-list") is None:
+        return None
+    listing = subprocess.run(["fc-list", ":lang=zh-tw", "-f", "%{file}|%{index}|%{family}|%{style}\n"],
+                             capture_output=True, text=True).stdout
+    rows = []
+    for line in listing.splitlines():
+        parts = line.split("|")
+        if len(parts) != 4:
+            continue
+        path, index, family, style = parts
+        # a .ttc/.otc path gives ImageMagick only its first face, so only face 0 is usable by path
+        if index.strip() not in ("", "0"):
+            continue
+        rows.append((Path(path), [f.strip() for f in family.split(",")], {x.strip() for x in style.split(",")}))
+    for family in FAMILIES:
+        hits = [r for r in rows if family in r[1] and r[0].is_file()]
+        hits.sort(key=lambda r: (not (r[2] & BOLD), r[0].suffix.lower() in (".ttc", ".otc")))
+        if hits:
+            return hits[0][0]
+    return None
+
+
 def default_font() -> Path | None:
-    return next((path for path in FONT_CANDIDATES if path.is_file()), None)
+    return fontconfig_font() or next((path for path in FONT_CANDIDATES if path.is_file()), None)
 
 
 def main() -> int:
@@ -1484,10 +1514,12 @@ def main() -> int:
         "-gravity",
         "center",
     ]
-    if font:
-        command.extend(["-font", str(font)])
-    else:
-        print("Warning: no CJK font was detected; pass --font for reliable Chinese text.", file=sys.stderr)
+    if not font:
+        print("No Traditional Chinese font was found (looked up by name, then known paths); pass --font <file>.",
+              file=sys.stderr)
+        return 2
+    print(f"font: {font}")
+    command.extend(["-font", str(font)])
     command.extend(
         [
             "-fill",

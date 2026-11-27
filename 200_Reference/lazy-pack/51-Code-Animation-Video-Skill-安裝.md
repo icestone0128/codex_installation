@@ -822,7 +822,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.5.1"
+  version: "0.5.2"
   last-updated: "2026-11-27"
 ---
 
@@ -880,7 +880,7 @@ metadata:
 - **不直接跑 `hyperframes snapshot`**：設了 `GEMINI_API_KEY` 時它會把畫面送去 Gemini。看未渲染的畫面用 `preview_frames.py`，看成品用 `sheet.py` 與 `check_render.py`。
 - **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`，它帶 `--use narration`，引擎順序見 `knowledge/聲音生成路由.md`。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
 - **會上傳、花錢或佔用機器很久的先問**：H3 雲端影片（先估價，拿到同意才加 `--yes`）；Mac 本機 H3（`--runner h3local`）不上傳、不花錢，但一段要等幾分鐘，先報預估時間再加 `--yes`；在 Codex 以外的 Agent 用 `codex_images.py` 會用到 Codex 額度；私人素材上傳聽寫前要有同意，沒有就改走本機。
-- **授權**：照片只用公有領域、CC0、CC BY、CC BY-SA（`find_images.py` 會擋其他授權），畫面上標作者、授權、來源。AI 生成的畫面標「AI 生成示意圖」或「AI 生成影片」；程式自己畫的主角（共用 SVG 畫的車、機器、人物）代表真實東西時，畫面標「示意圖」。不用品牌官方照片、宣傳片與 logo，也不虛構真實人物肖像、校徽或商標。
+- **授權**：照片只用公有領域、CC0、CC BY、CC BY-SA（`find_images.py` 會擋其他授權），畫面上標作者、授權、來源。AI 生成的畫面標「AI 生成示意圖」或「AI 生成影片」；程式自己畫的主角（共用 SVG 畫的車、機器、人物）代表真實東西時，畫面標「示意圖」。不用品牌官方照片、宣傳片與 logo，也不虛構真實人物肖像、校徽或商標。使用者指定的字型，先確認授權允許嵌進影片並公開散布（例如 SIL OFL），授權與下載來源寫進 `ASSETS.md`；確認不了就改用源石黑體或 Noto。
 - **平行派 sub-agent 很耗 token**：一格約十幾萬到二十幾萬。4 格以下由主 Agent 依序做；更多格時先告訴使用者估計用量，同意後才平行派。撞到方案用量上限時，等額度恢復後接續原本的 worker，不要重新派工（見 workflow §7）。
 
 ## 工作流程
@@ -888,7 +888,7 @@ metadata:
 ### 共同的開頭
 
 0. **資料夾、硬體、工具評估**：影片資料夾 `$V` 的結構見各模式的 workflow 文件；四格專案放 `100_Todo/projects/<影片名>/`。跑 `scripts/hw_check.py` 看建議（渲染 worker 數、sub-agent 要不要分批、AI 影片要走 Mac 本機 `h3local`、雲端、Colab 還是 ComfyUI；Apple Silicon 64 GB 已裝 `h3local` 時走本機）。用共用 `video-tool-evaluation` 寫 `planning/TOOL_EVALUATION.md`，validator 通過才往下做。
-1. **研究與查證**：列出讀得到與讀不到的檔案。主題涉及真人、事件、數據時，至少查兩個獨立來源，寫進 `planning/SOURCES.md`。A 模式的每個數字都標成「宣稱」「實測或報導」或「估算」，自己的估算一定拿現實比對；這也是教學片最有價值的部分。研究時順手記下圖片線索：前例、「老前輩」、公有領域的歷史或實驗照片，寫進 `SOURCES.md`，之後做照片證據卡就從這裡找。
+1. **研究與查證**：列出讀得到與讀不到的檔案。主題涉及真人、事件、數據時，至少查兩個獨立來源，寫進 `planning/SOURCES.md`。兩個來源的數字對不上時，把差異也寫進 `SOURCES.md`，採多數獨立來源一致的值；只有一個來源的數字不上畫面，非用不可就在畫面註明「單一來源」。A 模式的每個數字都標成「宣稱」「實測或報導」或「估算」，自己的估算一定拿現實比對；這也是教學片最有價值的部分。研究時順手記下圖片線索：前例、「老前輩」、公有領域的歷史或實驗照片，寫進 `SOURCES.md`，之後做照片證據卡就從這裡找。
 
 ### 模式 A：旁白解說片
 
@@ -1549,102 +1549,89 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_SHOTS_EXAMPLE_JSON_03EAAA9C
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/theme.example.json")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/theme.example.json" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_THEME_EXAMPLE_JSON_3F00FB4F31'
 {
-  "_comment": "Three colors + one font (like a slide template): bg = background, fg = main (text + line art), accent = the one emphasis color. 'source' = the frame preset's palette that theme.py replaces (here cobalt-grid). 'accents' = per-frame selectors that take the accent (block / fill / text / stroke; see references/theme-json.md). 'font' = one face for all text (default GenSeki Gothic Bold, staged by scripts/fetch_fonts.py). 'caption' = the face patch_captions.py declares before theming; keep it on a file that exists in assets/fonts/. Example values from the upstream Tesla Roadster explainer (MIT).",
-  "bg": "#121212",
+  "_comment": "A theme is three colours plus a single typeface, applied the way a slide master would be. fg draws text and line art, bg paints the ground, accent is the only highlight. Under 'source' go the colours the frames were drawn with (here the cobalt-grid preset palette); theme.py swaps each of them for a theme colour. 'accents' is keyed by frame file stem and lists CSS selectors per mode: block, fill, text or stroke (details in references/theme-json.md). 'font' names the one typeface every text ends up in; the default is GenSeki Gothic Bold, which scripts/fetch_fonts.py puts in place. 'caption' is what patch_captions.py declares before theming runs, so point it at a font file already sitting in assets/fonts/. fg/bg/accent are this skill's defaults (taken from the upstream Tesla Roadster explainer, MIT); the frame ids and selectors under 'accents' are made-up placeholders.",
   "fg": "#F2F0EA",
+  "bg": "#121212",
   "accent": "#FF7A1A",
-  "font": {
-    "family": "GenSekiGothic",
-    "file": "GenSekiGothic2TW-B.otf",
-    "weight": 700
-  },
   "source": {
+    "paper": [
+      "#E6E0CE",
+      "#F0EBDE"
+    ],
     "ink": [
       "#1F2BE0"
     ],
-    "ink_rgb": "31,43,224",
-    "paper": [
-      "#F0EBDE",
-      "#E6E0CE"
-    ],
     "ink_soft": [
-      "#5560E5",
-      "#4F5ADB"
-    ]
-  },
-  "font_stacks": {
-    "NotoSerifTC": "Newsreader",
-    "NotoSansTC": "Hanken Grotesk"
+      "#4F5ADB",
+      "#5560E5"
+    ],
+    "ink_rgb": "31,43,224"
   },
   "hairlines": {
-    "top": "3cqw",
-    "bottom": "880px"
+    "bottom": "880px",
+    "top": "3cqw"
+  },
+  "font": {
+    "family": "GenSekiGothic",
+    "weight": 700,
+    "file": "GenSekiGothic2TW-B.otf"
   },
   "caption": {
-    "cjk": "GenSekiGothic",
-    "cjk_file": "GenSekiGothic2TW-B.otf",
     "latin": "Hanken Grotesk",
-    "weight": 700
+    "cjk": "GenSekiGothic",
+    "weight": 700,
+    "cjk_file": "GenSekiGothic2TW-B.otf"
+  },
+  "font_stacks": {
+    "NotoSansTC": "Hanken Grotesk",
+    "NotoSerifTC": "Newsreader"
   },
   "accents": {
-    "01-hook": {
+    "01-question": {
+      "text": [
+        "[id=\"01-question-why\"]"
+      ],
       "block": [
-        "[id=\"01-hook-q\"]"
+        "[id=\"01-question-title\"]"
+      ]
+    },
+    "02-sunlight": {
+      "fill": [
+        "[class~=\"02-sunlight-band\"]"
+      ]
+    },
+    "03-scatter": {
+      "block": [
+        "[id=\"03-scatter-chap\"]"
       ],
       "text": [
-        "[id=\"01-hook-num\"]",
-        "[id=\"01-hook-sec\"]"
+        "[id=\"03-scatter-ratio\"]"
       ]
     },
-    "02-thesis": {
-      "block": [
-        "[class~=\"02-thesis-fill\"]"
-      ]
-    },
-    "03-suction": {
-      "block": [
-        "[id=\"03-suction-card\"]"
-      ]
-    },
-    "04-suction-math": {
-      "block": [
-        "[id=\"04-suction-math-fill\"]"
-      ]
-    },
-    "05-thrusters": {
-      "block": [
-        "[id=\"05-thrusters-card\"]",
-        "[id=\"05-thrusters-eq\"]"
-      ]
-    },
-    "06-limits": {
-      "block": [
-        "[id=\"06-limits-neq\"]"
-      ]
-    },
-    "07-grip-limit": {
-      "block": [
-        "#\\30 7-grip-limit-chap"
+    "04-wavelength": {
+      "text": [
+        "[id=\"04-wavelength-nm\"]",
+        "[id=\"04-wavelength-label\"]"
       ],
       "fill": [
-        ".\\30 7-grip-limit-cell2"
+        "[id=\"04-wavelength-blue\"]"
+      ]
+    },
+    "05-sunset": {
+      "block": [
+        "#\\30 5-sunset-chap"
+      ],
+      "fill": [
+        ".\\30 5-sunset-cell"
       ],
       "text": [
-        "#\\30 7-grip-limit-bignum",
-        "#\\30 7-grip-limit-bigunit"
+        "#\\30 5-sunset-angle",
+        "#\\30 5-sunset-unit"
       ]
     },
-    "08-breakthrough": {
+    "06-recap": {
       "block": [
-        "[id=\"08-breakthrough-chip-inv\"]"
-      ],
-      "fill": [
-        "[class~=\"08-breakthrough-cell-solid\"]"
-      ]
-    },
-    "09-recap": {
-      "block": [
-        "[id=\"09-recap-block\"]"
+        "[class~=\"06-recap-answer\"]"
       ]
     }
   }
@@ -2140,61 +2127,61 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 
 > 出處：第 1–32 條與第 45–50 條改編自 `mathruffian-dot/claude-motion-explainer-video` 的 `references/lessons.md`（MIT；第 45–50 條是上游 2026-10-18 新增的第 34–39 條；第 58–61 條改寫自上游 2026-11-17 新增的 L1–L4，第 62–66 條改寫自 D1–D5，D6–D8 併入 narration.md 與 review-loop.md），工具名稱改成本 skill 的流程。授權見 [third-party-licenses.md](third-party-licenses.md)。
 
-## 會讓畫面整個壞掉的
+## 直接毀掉畫面的錯
 
-1. **樣式掛在 `#root[data-composition-id="…"]` 上，整格的顏色和網格會消失**：組裝時子 composition 的根元素會被重新掛載，屬性選擇器對不上，CSS 變數全部變成未定義。一律只用 `#root`。
-2. **遮罩揭示的文字一開始就露出一條邊**：從 `yPercent: 100` 加 `rotation: 3` 起跳時，一角會翹到遮罩外，中文字更明顯。起點改成 `yPercent: 135`。
-3. **數字和長條不同步**：計數用 `power2.out`，長條 stagger 也寫 `ease: "power2.out"`，但 stagger 的 ease 管的是起跑時間分配，結果方向相反。每一格的出現時間用計數器 ease 的反函數算（power2.out → `1 - sqrt(1 - y)`；power3.out → `1 - cbrt(1 - y)`）。
-4. **`tl.seek()` 在工作者的瀏覽器測試裡不觸發 `onUpdate`**：實際輸出時計數器正常，但只能在輸出後的 contact sheet 確認，不能只信預覽。
+1. **選擇器寫成 `#root[data-composition-id="…"]`，整格會掉色、網格也不見**：子 composition 在組裝階段根元素會重新掛上去，帶屬性的選擇器因此失配，所有 CSS 變數都成了未定義。選擇器只寫 `#root` 就好。
+2. **遮罩裡的字還沒開始揭示，就先露出一道邊**：起始值設 `yPercent: 100` 再加上 `rotation: 3`，傾斜後有一角會超出遮罩，中文尤其看得出來。把起始值換成 `yPercent: 135` 即可。
+3. **跳動的數字跟長條對不上**：數字用 `power2.out` 跑，長條的 stagger 也設 `ease: "power2.out"`；可是 stagger 的 ease 控制的是各條「何時起跑」的分配，方向剛好顛倒。改用計數器那條 ease 的反函數，替每一條算出現時間：power2.out 對應 `1 - sqrt(1 - y)`，power3.out 對應 `1 - cbrt(1 - y)`。
+4. **工作者在瀏覽器裡測 `tl.seek()` 時，`onUpdate` 不會被觸發**：正式輸出時計數器其實會跑，但這只能等輸出後看 contact sheet 才確認得了，別單靠預覽下結論。
 
-## 會讓各格看起來不像同一部片的
+## 讓各格不像同一部片的錯
 
-5. **字型各做各的**：平行的工作者有的用 Google Fonts `@import`、有的只寫名稱沒有檔案。字型一律放進 `assets/fonts/`，最後跑 `unify_frames.py`，再由 `theme.py` 統一成一種。
-6. **髮絲線差了幾 px**（880／882／884），轉場時線在跳：在 `theme.json` 的 `hairlines` 統一。
-7. **同一類元素大小不一**（章節卡一格 6.8cqw、另一格 2.6cqw）：審查時把同類元素放在一起比，統一成一個值。
-8. **主角每格長得不一樣**：先畫好一個共用 SVG 給所有工作者照抄。
-9. **接續的畫面要逐像素對齊**：先做完的那格回報的幾何，立刻轉給還在做的那格；它已經做完就請它照新幾何重做。
+5. **每格字型自己來**：平行作業的工作者，有人用 Google Fonts 的 `@import`，有人只寫字型名稱卻沒放檔案。所有字型檔都收進 `assets/fonts/`；收尾時先跑 `unify_frames.py`，接著讓 `theme.py` 把全片收斂成單一字型。
+6. **髮絲線位置差幾 px**（880／882／884），一轉場線就跳動：位置統一寫進 `theme.json` 裡的 `hairlines`。
+7. **同類元素尺寸不一致**（某格章節卡 6.8cqw，另一格卻只有 2.6cqw）：審查時把同類元素並排比較，定成同一個值。
+8. **主角在各格長相不同**：先做一個共用的 SVG，所有工作者都照著用。
+9. **前後相接的畫面必須逐像素對齊**：先完成的那格把它的幾何數據回報後，馬上轉交給仍在製作的那一格；如果那格也已完成，就請它依新幾何重做。
 
-## 中文特有的
+## 只有中文會遇到的
 
-10. **字幕的字型**：官方 `captions.mjs` 只認得 preset 的 Latin 字型，中文會退回系統字型，Latin 字型也缺 `@font-face`。字幕每次重建後都跑 `patch_captions.py`。
-11. **字幕裡子句之間用空格**是台灣字幕的慣例，不用改成逗號。
-12. **旁白的數字寫成國字**，TTS 才不會唸錯；畫面上照常寫阿拉伯數字。
-13. **Whisper 不適合拿來對旁白字幕**：會輸出簡體、數字變阿拉伯數字。改用「腳本原文的子句＋ffmpeg 停頓偵測」（`voice_meta.py`）。
+10. **字幕字型**：官方 `captions.mjs` 只會處理 preset 指定的 Latin 字型，中文因此掉回系統字型，連 Latin 字型也沒有對應的 `@font-face`。每重建一次字幕，就再跑一次 `patch_captions.py`。
+11. **子句之間留空格**：這是台灣字幕常見的寫法，保留即可，不必換成逗號。
+12. **旁白稿裡的數字用國字寫**，TTS 比較不會唸錯；畫面上的數字仍用阿拉伯數字。
+13. **對旁白字幕別用 Whisper**：它會吐出簡體字，還會把數字轉成阿拉伯數字。改成拿腳本原文的子句，搭配 ffmpeg 偵測停頓（`voice_meta.py`）。
 
-## 內容與誠信
+## 內容正確與誠實
 
-14. **估算要拿現實比對**：「一般跑車最多 1.2 g」被市售車 1.8 秒破百推翻，要改成 1.5 g。
-15. 每個數字都標「宣稱／估算」；用了品牌名稱就不用品牌的照片和 logo。
-16. 官方規格常用英制，畫面上用一行小字交代換算（0→60 mph ≈ 97 km/h）。
+14. **估計值要對照真實世界**：原本寫「一般跑車最多 1.2 g」，但市售車已經做得到 1.8 秒破百，這個數字站不住，改為 1.5 g。
+15. 所有數字都要註明是「宣稱」還是「估算」；提到品牌名稱時，不放該品牌的照片與 logo。
+16. 官方規格多半是英制單位，畫面上加一行小字說明換算（0→60 mph ≈ 97 km/h）。
 
 ## 聲音
 
-17. **聲音要一致**：全片一個聲音（本 skill：`narrate_lines.py` 會警告引擎混用）。
-18. **響度**：成片要約 −14 LUFS。上游第一次量到 −20 LUFS，每一句統一加 +6.2 dB 再過 limiter（本 skill：`voice_meta.py --gain-db`）。
-19. 做完整版之前，先讓使用者試聽前兩句。
+17. **全片只用一個聲音**（本 skill 的 `narrate_lines.py` 發現混用不同引擎時會發出警告）。
+18. **響度**：成片目標約 −14 LUFS。上游第一次量出來只有 −20 LUFS，做法是每一句都加 +6.2 dB，再經過 limiter（本 skill 對應 `voice_meta.py --gain-db`）。
+19. 產出完整版以前，先請使用者試聽開頭兩句。
 
 ## 流程
 
-20. **片長會超出**：旁白 9 句實際 105 秒，需求 90 秒。寫稿時用每秒 4–4.5 個中文字估。
-21. **lint 對開頭是數字的 id 報幾百個警告**（`id_requires_css_escape` 等）：官方要求 id 以 frame_id 開頭，屬寫法建議，不影響輸出。CSS 用 `[id="…"]`，JS 用 `getElementById`；GSAP 也不要傳 `"#03-…"` 字串，直接傳元素。
-22. **預設配色可能整支片只有一個顏色**（例如 cobalt-grid 只有藍）：一開始就定好三色，用 `theme.py` 套用。
-23. **中文字型很大，最後要瘦身**：`subset_fonts.py` 一定放在最後，改過任何文字之後要重跑。
+20. **片長容易超時**：需求是 90 秒，9 句旁白實際卻有 105 秒。寫稿時以每秒 4–4.5 個中文字來估算長度。
+21. **id 以數字開頭時，lint 會噴出上百個警告**（例如 `id_requires_css_escape`）：起因是官方規定 id 要以 frame_id 起頭；這些警告只是寫法建議，輸出不受影響。CSS 改用 `[id="…"]`、JS 改用 `getElementById`；交給 GSAP 的也別是 `"#03-…"` 這種字串，直接給元素物件。
+22. **預設配色有可能讓全片只剩一種顏色**（像 cobalt-grid 就只有藍色）：開工時先決定三色，再由 `theme.py` 套上。
+23. **中文字型檔很大，收尾時要裁字**：`subset_fonts.py` 永遠是最後一步，任何文字有改動就要再跑一次。
 
 ## AI 影片
 
-24. **`<video>` 沒有 `id`，輸出時會凍結成一張圖**（lint：`media_missing_id`）。
-25. **影片放在有計時的元素裡面，播放的畫面會錯**：放在背景圖層的後面（同層），不要放在它裡面（lint：`video_nested_in_timed_element`）。
-26. **影片比那一格短，播完會留下空框**：用 `out` 在影片結束前把整張卡淡出。
-27. **H3 的動作時間點可以拿來對旁白**：5 秒的影片約 3 秒時落地，把卡片出現時間往前推，讓落地剛好在旁白「跳一下」。
-28. **H3 會「補」被遮住的零件**：懸浮時被噴氣擋住的輪子落地後才長出來、轉彎時車身微微變形。當半透明背景或小卡可以接受，當主畫面就換 seed 重跑。
-29. **等待腳本用 `grep error` 判斷失敗是錯的**：「0 errors」也會被抓到。比對明確的失敗字樣（`Traceback`、`[fail`）。
+24. **沒給 `id` 的 `<video>`，輸出時會變成一張靜止的圖**（lint 代碼 `media_missing_id`）。
+25. **把影片包進有計時的元素裡，播出來的畫面會不對**：影片要和背景圖層同一層、排在它後面，而不是塞進它裡面（lint 代碼 `video_nested_in_timed_element`）。
+26. **影片長度不及那一格時，播完會剩一個空框**：在影片結束之前，用 `out` 讓整張卡淡出。
+27. **可以利用 H3 動作發生的時間點去對旁白**：5 秒長的影片大約在第 3 秒落地，就把卡片的出現時間提前，讓落地那一刻正好碰上旁白說「跳一下」。
+28. **被遮住的零件，H3 會自己「補」出來**：懸浮時被噴氣擋住的輪子，要到落地後才冒出來；轉彎時車身也會輕微變形。拿來當半透明背景或小卡還可以，若是主畫面就改 seed 重新生成。
+29. **等待腳本不能靠 `grep error` 判斷有沒有失敗**：連「0 errors」都會被當成錯誤。要比對明確代表失敗的字串（`Traceback`、`[fail`）。
 
 ## 唸錯字
 
-30. **唸錯字**：「Roadster」唸成「Rose Stare」、「倒掛」唸成「倒架」，ASR 抓得到；「輪胎」聲調不對，ASR 卻判成正確，只有人耳聽得出來。修法：整句產生多個候選，做成試聽檔讓使用者選，再用 `fix_voice.py apply` 整句等比伸縮回原長度。
-31. **重錄的句子不能照停頓切成子句再對時間**：候選的停頓數和子句數對不上，切點落在字中間，結果重複或漏字。改成整句等比伸縮（0.95–1.05 倍），字幕時間依新錄音重算；套用後再聽一次確認字都在。
-32. **重建字幕後，舊的套色原檔會把新字幕換回來**：上游要手動刪 `.hyperframes/pre-theme/compositions/captions.html`。本 skill 的 `theme.py` 會自己偵測重新產生的檔案並更新原檔（見第 36 條）。
+30. **唸錯字**：像「Roadster」變成「Rose Stare」、「倒掛」變成「倒架」，這類 ASR 可以抓出來；但「輪胎」的聲調錯了，ASR 仍判定正確，只能靠人耳發現。處理方式：同一句生成好幾個候選版本，整理成試聽檔請使用者挑，選定後用 `fix_voice.py apply` 把整句等比例伸縮成原本的長度。
+31. **重錄的句子別依停頓拆成子句再對時間**：候選版本的停頓數量和子句數量不一致，切點會落在字的中間，造成重複或漏字。做法改成整句等比例伸縮（0.95–1.05 倍），字幕時間按新錄音重新計算；套用之後再聽一遍，確認每個字都在。
+32. **字幕重建之後，舊的套色原檔會把新字幕蓋回舊版**：上游得手動刪掉 `.hyperframes/pre-theme/compositions/captions.html`；本 skill 的 `theme.py` 則會自動認出重新產生的檔案，並更新原檔（見第 36 條）。
 
 ## 本 skill 實測（2026-10-18，官方 skills `deeb8d4`）
 
@@ -2217,9 +2204,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 
 45. **數字要在旁白唸到之前數完**：上游「等於十六」那句，倒數到 16 的動畫比子句晚結束，子句唸完時畫面還停在 17。數字動畫要在那個子句開始後 0.5 秒內結束；而且每個數值做成一個元素、在時間軸上切換，不要在 `onUpdate` 裡改文字，跳著播放時才不會錯。
 46. **描線動畫的路徑一律 `stroke-linecap: butt`**：用 dash 從 0 開始畫時，`square` 的方頭在長度 0 也畫得出來，線還沒開始畫就先露出一個小方塊。
-47. **翻牌卡被 `hyperframes check` 判成文字重疊**：正反兩面疊在同一個位置。在兩面的容器上加 `data-layout-allow-overlap`；加在整格的根元素上沒有用。
-48. **斜放的方塊**（例如斜邊上的正方形）：讓整個 HTML 方塊旋轉，動畫只動它裡面的子元素。直接對旋轉過的容器做 GSAP 動畫，會把 `rotate` 蓋掉。
-49. **`h3_runner.py` 只用 ComfyUI 官方模板的模型檔，全部走 HTTP API**：圖片用 `/upload/image` 上傳、影片用 `/view` 下載，所以 ComfyUI 可以在別台電腦。上游第一版寫死了本機路徑與非官方模型檔，公開版才改掉。開工前先 `--check`，缺什麼一次列出來。
+47. **`hyperframes check` 把翻牌卡當成文字重疊**：因為卡片正面和背面本來就疊在同一處。解法是在正反兩面的容器上標 `data-layout-allow-overlap`；標在整格的根元素上無效。
+48. **斜著擺的方塊**（像是貼在斜邊上的正方形）：旋轉交給整個 HTML 方塊負責，動畫只套在它裡面的子元素。若直接拿已旋轉的容器做 GSAP 動畫，`rotate` 會被覆寫掉。
+49. **`h3_runner.py` 只採用 ComfyUI 官方模板裡的模型檔，所有操作都透過 HTTP API**：上傳圖片走 `/upload/image`，下載影片走 `/view`，因此 ComfyUI 可以裝在另一台電腦。上游最早的版本把本機路徑和非官方模型檔寫死，到公開版才修正。開工前先跑 `--check`，缺少的東西會一次全部列出。
 50. **H3 快速模式約快 4 倍，但細節出現得比較晚**：上游同一個 spec（5 秒、1344×768、seed 2026）快速版 76 秒、20 步 297 秒；動作一樣，但快速版的輪子到落地前才「長出來」，20 步版在半空中就有。先用快速版確認動作和時間點，定稿再跑 20 步。
 
 ## 全新 Agent 驗收（2026-10-23，「為什麼天空是藍色的」51 秒、6 格）
@@ -2467,7 +2454,7 @@ npx --yes hyperframes@latest check .
 
 - **字幕要先建好再組裝**。上游寫成兩者同時跑；實測先組裝時 index 的字幕軌是空的（`captions (track 2): no`）。
 - `assemble-index.mjs` 會比對 `STORYBOARD.md` 的 `duration:` 與實際長度，差太多時提醒；片長改變是刻意的就更新預期值。
-- `theme.py` 從「配色前原檔」（`.hyperframes/pre-theme/`）重套，可以一直換顏色。本 skill 的版本會在套過色的檔案留標記：字幕或 index 重新產生後沒有標記，它會自動更新原檔，不必像上游那樣手動刪。`--restore` 回到原色。
+- `theme.py` 從「配色前原檔」（`.hyperframes/pre-theme/`）重套，可以一直換顏色。本 skill 的版本會在套過色的檔案留標記：字幕或 index 重新產生後沒有標記，它會自動更新原檔，不必像上游那樣手動刪。`--restore` 回到原色。**直接手改套過色的檔案沒有用**：檔案還帶標記時，下次 `theme.py` 會從 `pre-theme/` 的原檔重新套色，手改的內容被蓋掉；要改就改 `.hyperframes/pre-theme/` 裡的同名檔，再跑 `theme.py`。
 - `theme.py` 之後一定要重跑 `transitions.mjs inject` 與 `place_media.py`：它們改的是套色後的檔案。
 - `transitions.mjs inject` 會把每一格延長：每次 `theme.py` 之後 inject 一次就好；中間沒有跑 `theme.py` 時不要連續 inject 兩次，否則長度會被延長兩次。
 - 可以保留的警告：
@@ -2514,7 +2501,8 @@ python3 "$SKILL/check_render.py" "$V/01_Final_Output/<影片名>.mp4" --loudness
 | 旁白文字 | 刪掉該句的 `raw/NN.wav` → `narrate_lines.py` → `voice_meta.py` → `sync-durations` → `apply_shots.py` → 檢查該格的程式時間常數 → §8 全部 → `subset_fonts.py` |
 | 某個字唸錯 | `fix_voice.py`（見 [narration.md](narration.md)）→ `captions.mjs build` → §8 從 `assemble-index` 開始 → `subset_fonts.py` |
 | 某一格的畫面 | 重寫那格 → `unify_frames.py` → §8 從 `patch_captions` 之後的 `theme.py` 開始 |
-| 三色或字型 | 改 `theme.json` → `theme.py` → `transitions.mjs inject` → `place_media.py` → `subset_fonts.py` |
+| 三色或字型 | 改 `theme.json` → `theme.py` → `transitions.mjs inject` → `place_media.py` → `lint`、`check`（換字型後字寬會變，可能溢出或重疊） → `subset_fonts.py` |
+| 套色後才發現某格或字幕有小錯 | 改 `.hyperframes/pre-theme/` 裡的同名檔（不要改套色後的檔） → `theme.py` → `transitions.mjs inject` → `place_media.py` → `lint`、`check` → `subset_fonts.py` |
 | 照片或 AI 影片 | `treat_images.py` → `place_media.py` → `lint`、`check` → `subset_fonts.py` |
 
 ## 12. 交付
@@ -2587,7 +2575,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 
 - WebGL 有 GPU 就用 GPU；沒有時 Chrome 改用軟體算（SwiftShader），一樣渲染得出來。
 - 上游實測（依上游紀錄，本機未實跑）：55 秒、整支 3D 的等高線片，1920×1080、30 fps、high 品質，24 核桌機用顯示卡算約 145 秒（auto 只給 1 個 worker）；關掉瀏覽器 GPU、開 2 個 worker 改用軟體算約 163 秒；兩次輸出逐格比對 SSIM 約 0.998。同一台機器 105 秒的 2D 片約 85–90 秒，換算 3D 每秒片長約是 2D 的 2.5 倍。
-- 筆電沒有實測；軟體 3D 吃 CPU，可能慢上好幾倍。想先估時間：只用 `--quality draft` 渲染最重的那一段，量完再按片長換算。
+- Mac mini（M5 Pro 64GB）2026-11-27 實測：範本的 3D 地球格 6 秒、1920×1080、30 fps、high，`--browser-gpu`（硬體 WebGL、auto 給 6 個 worker）13 秒；`--no-browser-gpu --workers 2`（SwiftShader 軟體算）7 秒；兩次輸出逐格 SSIM 平均 0.9995。簡單場景軟體算反而快（少了 GPU 探測與多開 worker 的成本），重的場景仍以實測為準。
+- 筆電沒有實測；重的 3D 場景用軟體算吃 CPU，可能慢上好幾倍。想先估時間：只用 `--quality draft` 渲染最重的那一段，量完再按片長換算。
 
 ## 刻意不用的 HyperFrames 選配
 
@@ -2736,12 +2725,13 @@ HyperFrames 文件教你 API，這份管的是品味：緩動、節奏、停留�
 
 違反這些，畫面會在輸出時閃爍、錯位，或每次結果不同（上游新增，本 skill 補了實測過的幾條）：
 
-- 時間由 HTML 決定：每個場景是 `class="clip"` 元素，用 `data-start`、`data-duration`、`data-track-index` 放上時間軸。根元素要有 `data-composition-id` 和明確的 `data-duration`。
-- 動作由 GSAP 負責：一條 `gsap.timeline({ paused: true })`，註冊到 `window.__timelines["<composition-id>"]`，鍵名等於 `data-composition-id`。所有東西都掛在它上面；獨立的 `gsap.to()` 預覽會動、算出來是靜止的。
+- **排時間是 HTML 的事**：每個場景都是一個 `class="clip"` 的元素，靠 `data-start`、`data-duration` 與 `data-track-index` 三個屬性排上時間軸。根元素必須帶 `data-composition-id`，也必須寫明 `data-duration`。
+- **動作交給 GSAP**：只建一條 `gsap.timeline({ paused: true })`，登記在 `window.__timelines["<composition-id>"]` 底下，這個鍵名要和 `data-composition-id` 一模一樣。所有動畫都接在這條時間軸上；單獨呼叫的 `gsap.to()` 在預覽裡會動，渲染出來卻停著不動。
 - 每個重要的 tween 都給明確位置（第三個參數）。進場一律用 `fromTo()`，渲染器會跳著 seek，`from()` 可能讓元素消失。
-- 只動 `transform` 和 `opacity`，不要反覆動 `top/left/width/height`。
-- 禁止：CSS `transition`／`@keyframes`、`Date.now()`、`requestAnimationFrame`、`setTimeout`、沒有種子的 `Math.random()`、輸出途中才 fetch 的資源。隨機一律用有種子的函式（starter 的 `mulberry32`）。
-- 不要用 script 播放、暫停、seek 影音，也不要用 script 依時間顯示或隱藏 clip，交給 data 屬性。要移動影片，就動外層包裝。
+- 會變動的屬性只限 `transform` 與 `opacity`，別去反覆改 `top/left/width/height`。
+- 以下全部不准用：CSS 的 `transition` 和 `@keyframes`、時間函式 `Date.now()`、排程用的 `requestAnimationFrame` 與 `setTimeout`、沒給種子的 `Math.random()`，以及渲染進行中才去 fetch 的資源。需要隨機時，改用 starter 附的 `mulberry32` 這類帶種子的函式。
+- 影音的播放、暫停與 seek，還有 clip 依時間出現或消失，都交給 data 屬性處理，不要寫 script 控制。影片需要移動時，移動的是包在外面的那一層。
+- 本 skill：clip 的 `data-duration` 要算到退場動畫做完為止；只算到內容講完，退場做到一半就被隱藏。
 - 本 skill：`tl.set(..., 0)` 在 seek 驅動的渲染裡不會生效（第 0 格不生效，之後的格也不會補）。初始狀態用建構時的 `gsap.set()` 或位置 0 的 `fromTo`；任何「在第 0 秒切換」的動作都往後挪到 0.05 秒以上。
 - 本 skill：SVG 群組已經有 `transform` 時，不要直接對它做 `x`／`y` 補間（外層放靜態位移，內層才動）；縮放、旋轉的 `transformOrigin` 兩端都寫並加 `smoothOrigin: false`；class 裡不寫 `fill`／`opacity`（會蓋掉 SVG 屬性）。細節與實例見 [pitfalls.md](pitfalls.md)。
 - 本 skill：要跟著時間連續變化的畫面（Canvas、軌道位置、月相形狀），寫成「時間或角度 → 畫面」的純函式，由時間軸上的代理物件 `onUpdate` 呼叫，建構時先呼叫一次讓第 0 格正確。
@@ -2757,33 +2747,29 @@ HyperFrames 文件教你 API，這份管的是品味：緩動、節奏、停留�
 
 原作的四條曲線，用 GSAP `CustomEase` 精確重建（要多載 `CustomEase.min.js` 並 `gsap.registerPlugin(CustomEase)`）：
 
-| 曲線 | 用途 | 最接近的內建名稱 |
-| :-- | :-- | :-- |
-| `enter` = `0.16, 1, 0.3, 1` | 進場、揭示，任何「到達」 | `expo.out`（幾乎相同） |
-| `exit` = `0.6, 0, 0.9, 0.35` | 退場：走得快，不拖泥帶水 | 約 `power3.in` |
-| `move` = `0.65, 0, 0.35, 1` | 兩個狀態之間的移動（翻面、停靠、變形） | `power2.inOut`（完全相同） |
-| `land` = `0.55, 0, 0.2, 1.12` | 會「落定」的數值（滑桿爬到某一格） | 沒有好的內建替代 |
+- `enter`，參數 `0.16, 1, 0.3, 1`：所有「抵達」類的動作，例如進場、揭示；內建的 `expo.out` 跟它幾乎一樣。
+- `exit`，參數 `0.6, 0, 0.9, 0.35`：退場，要離開得快、乾脆俐落；內建裡大約是 `power3.in`。
+- `move`，參數 `0.65, 0, 0.35, 1`：在兩個狀態間移動，像翻面、停靠、變形；和內建的 `power2.inOut` 一模一樣。
+- `land`，參數 `0.55, 0, 0.2, 1.12`：最後要「落定」的數值，像滑桿爬到某一格；內建曲線裡找不到夠像的。
 
-`ease: "none"` 只用在連續運動：旋轉、漂移、顆粒、秒針。要讓一個動畫跟著另一個數值走（例如字跟著滑桿），用同一個 tween 驅動代理物件，在 `onUpdate` 裡衍生，不要給它另一個時鐘。
+`ease: "none"` 保留給持續不停的運動，例如旋轉、漂移、顆粒與秒針。某個動畫若要隨另一個數值變化（像文字隨滑桿走），就讓同一個 tween 去推一個代理物件，在 `onUpdate` 裡算出它的值，別再給它一個獨立的時鐘。
 
 ## 3. 彈性
 
-GSAP 沒有彈簧物理，下表是上游挑的近似值，輸出後用審查截圖確認手感：
+GSAP 不做彈簧的物理模擬，以下是上游選的近似設定，渲染後要看審查截圖確認手感對不對：
 
-| 手感 | GSAP 設定 | 用在 |
-| :-- | :-- | :-- |
-| 預設落定 | `back.out(1.2)`，0.6 s | 一般進場 |
-| 厚重、沉穩 | `power3.out`，0.8–1.0 s | 大面板、倒轉 |
-| 旋鈕卡格 | `back.out(1.7)`，0.35 s | 控制項跳到某一格 |
-| 彈出 | `back.out(2.2)`，0.45 s | 標註、徽章、問號 |
-| 彈性重音 | `elastic.out(1, 0.4)`，0.9 s | 每支片只用一次的高潮 |
+- 一般進場要的預設落定感：`back.out(1.2)`，0.6 s。
+- 大面板、倒轉這類厚重沉穩的動作：`power3.out`，0.8–1.0 s。
+- 控制項跳到某一格，像旋鈕卡進刻度：`back.out(1.7)`，0.35 s。
+- 標註、徽章、問號這種彈出來的東西：`back.out(2.2)`，0.45 s。
+- 一支片只用一次的高潮，給它彈性重音：`elastic.out(1, 0.4)`，0.9 s。
 
-有實體感的東西用彈性，文字和鏡頭感的移動用貝茲曲線。
+實體物件適合用彈性；文字以及模擬鏡頭的移動，則用貝茲曲線。
 
 ## 4. 節奏
 
-- **錯開**：英文單字約 0.09 s；中文逐字約 0.04–0.05 s、逐詞約 0.09 s（上游新增）；清單項目約 0.2–0.25 s；圓點約 0.06 s。
-- **文字揭示**約 0.8 s，用遮罩：外層 `overflow: hidden`，內層從 `yPercent: 135`、`rotation: 3` 回到 0（從 100 起跳時旋轉會讓一角露出遮罩，中文字更明顯）。
+- **錯開（stagger）**：清單項目之間約 0.2–0.25 s，圓點約 0.06 s；英文以單字為單位約 0.09 s，中文逐字約 0.04–0.05 s、逐詞約 0.09 s（上游新增）。
+- **文字揭示**靠遮罩完成，時長約 0.8 s：外層設 `overflow: hidden`，內層由 `yPercent: 135`、`rotation: 3` 回到 0（若從 100 起跳，旋轉會把一角帶出遮罩，中文字更明顯）。
 - **退場約是進場的一半**（0.35–0.55 s 對 0.7–1.25 s），用 `exit` 曲線。A 模式只有最後一格可以有退場，其他格的退場就是格與格之間的轉場。
 - **場景要重疊**：下一場在上一場完全離開前就開始畫入。硬切出空白，看起來像在「載入中」。
 - **打字**每字元約 0.035 s，游標約 2.4 Hz 閃爍，用時間軸上的 `set` 排，不用計時器。
@@ -2797,8 +2783,8 @@ GSAP 沒有彈簧物理，下表是上游挑的近似值，輸出後用審查截
 ## 5. 字體
 
 - 一支片的字型越少越好。A 模式最後由 `theme.py` 把所有文字換成同一種（預設源石黑體粗體）；B 模式最多三種：展示用、內文、等寬。
-- 字型檔放在專案的 `assets/fonts/`，用 `@font-face` 載入，不要依賴系統字型；B 模式的 starter 用 Google Fonts 時，渲染要連網並確認 log（見 [pitfalls.md](pitfalls.md)）。
-- 中文展示字（上游新增）：1920 寬約 96–120 px，一行不超過約 12 個字，字距 `0` 到 `0.02em`（中文不要負字距），`line-height: 1.15–1.25`。投影上課用的標籤不小於 32 px。
+- 字型檔收在專案的 `assets/fonts/`，透過 `@font-face` 載入，別指望系統字型；B 模式的 starter 若用 Google Fonts，渲染時要能連網，並確認 log（見 [pitfalls.md](pitfalls.md)）。
+- 中文展示字（上游新增）：畫面寬 1920 時字級約 96–120 px；每行最多約 12 個字；字距介於 `0` 與 `0.02em` 之間，中文別用負字距；行高 `line-height: 1.15–1.25`。投影上課用的標籤至少 32 px。
 - 每行一個重點：中文沒有真斜體，用強調色加粗來扛重點。
 - 等寬標籤（英文）：大寫，`letter-spacing: 0.2–0.24em`，顏色調淡；觀眾一定要讀的東西就做大。
 - 手機測試：在 360 px 寬時關鍵訊息仍要讀得清楚，用 contact sheet 檢查。
@@ -2808,14 +2794,14 @@ GSAP 沒有彈簧物理，下表是上游挑的近似值，輸出後用審查截
 - 整支片用**三個顏色定調**（上游新增），像簡報版型：背景 `bg`、主色 `fg`（文字與線稿）、強調 `accent`，寫在 `theme.json`，A 模式用 `theme.py` 套用。B 模式在 starter 的 `:root` 變數裡定義同樣三色。
 - 色票定義成 `:root` 的 CSS 變數，場景裡不要冒出新的色碼。
 - 只有一個強調色，而且它有意義：答案、結論、關鍵數字、章節卡、改變的那個東西。什麼都是強調色，就等於沒有強調。
-- 光暈由狀態驅動而不是時間：光線要能說明故事。
+- 光暈跟著狀態變，而不是跟著時間變：光要能幫忙把故事說清楚。
 
-## 7. 質感：沒有東西是完全靜止的
+## 7. 質感：畫面上永遠有點動靜
 
-- 底片顆粒：SVG `feTurbulence` 疊一層，opacity 約 0.09，每兩格換一次 `seed`（時間軸上用 `set` 排，種子由幀號算）。
+- 底片顆粒：疊一層 SVG `feTurbulence`，opacity 約 0.09，每隔兩格換一次 `seed`（在時間軸上用 `set` 安排，種子由幀號推算）。
 - 暗角加點狀網格，每秒漂移幾 px。
-- 手繪線條抖動（`feTurbulence` + `feDisplacementMap`）用在草稿感的狀態，品質提升時淡出。
-- 閒置元素要呼吸：會走的時鐘、閃爍的游標、緩慢的旋轉。但 A 模式結尾的「落定停住」比壞的動作好，不要硬加漂移。
+- 草稿感的狀態可以加手繪線條的抖動（`feTurbulence` 搭配 `feDisplacementMap`），等品質提升時再淡出。
+- 沒在做事的元素也要有呼吸感：走動的時鐘、閃爍的游標、慢慢的旋轉。不過 A 模式結尾「落定後停住」勝過一個做壞的動作，不必硬加漂移。
 
 ## 8. 連貫與轉場
 
@@ -2838,14 +2824,14 @@ GSAP 沒有彈簧物理，下表是上游挑的近似值，輸出後用審查截
 
 ## 9. 反模式
 
-- 所有東西同時淡入，或都用同一個時長。
-- 有起停的東西用線性緩動。
-- 文字在該被閱讀的時候還在動。
-- 一格畫面裡有超過一個焦點。
-- 內容距離畫面邊緣不到約 60 px，或掉進字幕帶（A：底部 17%；B：starter 的字幕安全區），除非是刻意裁切。
-- 第 0 格是空白或全黑：社群平台靜音自動播放時，第一格就是縮圖。
-- 把旁白整句印在畫面上（A 模式字幕軌已經有了）。
-- 在 script 裡控制影音或 clip 顯示、用 CSS 動畫、用沒有種子的隨機。
+- 全部元素一起淡入，或者每個動作都是同一個時長。
+- 有起點和終點的動作卻用了線性緩動。
+- 該讀字的時候，字還在動。
+- 同一格裡出現兩個以上的焦點。
+- 不是刻意裁切，內容卻離畫面邊緣不足約 60 px，或落進字幕帶（A：底部 17%；B：starter 的字幕安全區）。
+- 第 0 格空白或全黑：在社群平台靜音自動播放時，第一格就是縮圖。
+- 把整句旁白原封不動印在畫面上（A 模式已經有字幕軌）。
+- 用 script 控制影音或 clip 的顯示、用 CSS 動畫、用沒有種子的隨機。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_MOTION_DESIGN_MD_5CE9EFAB47
 
 # code-animation-video/references/music-video-mode.md
@@ -2989,6 +2975,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 | 要和上游預設的聲音一樣 | `--voice-gender female --engine edge`（等於 `voice-reply --engine edge --voice-gender female`，Edge `zh-TW-HsiaoChenNeural`） | 旁白，從 Edge 起跑 |
 
 - **性別一定要先問**，未知就不合成。
+- **開工時一併問會不會營利**：各引擎的商用條件不同（例如 Edge 要看微軟的服務條款），交付說明照 `engines.json` 寫出實際用的引擎與它的商用條件；查不到條款就寫「查不到」，不寫成可以商用。
 - 上游的預設聲音是 edge-tts 的 HsiaoChen 女聲；全域旁白路線的第一順位不是 Edge，不加 `--engine edge` 出來的會是別的聲音。使用者要「和原版一樣的聲音」時才用上表那一列。
 - 每一句都寫成 `assets/voice/raw/NN.wav`（24 kHz 單聲道），實際引擎與 fallback 原因記在 `engines.json`，交付說明要照實寫。
 - **全片只用一個聲音**：中途 ElevenLabs 額度用完、某一句改成 Edge，旁白就會在格與格之間換人。腳本看到混用會警告，整組刪掉、用固定的 `--engine` 重產。
@@ -3026,7 +3013,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
    它把每個候選的關鍵片段串成 `assets/voice/fix/audition_lineNN.wav`，第 n 個候選前面嗶 n 聲（終端機會印出對照）。請使用者用耳朵選。
 3. 套用：`python3 "$SKILL/fix_voice.py" --project "$P" apply --line N --take NN_X`。它把選中的整句**等比伸縮回原本的長度**（通常只差 ±5%，聽不出來），音量對齊原句，重算那一句的字幕時間，原檔備份成 `assets/voice/fix/NN.before-fix.wav`。每一格的長度不變。
 4. 接著依序：`captions.mjs build` → `assemble-index.mjs` → `patch_captions.py` → `theme.py` → `transitions.mjs inject` → `place_media.py` → `subset_fonts.py` → 重新輸出（[explainer-workflow.md](explainer-workflow.md) §11）。
-5. 套用之後再聽一次，確認整句的字都在。
+5. 套用之後用共用 STT（Groq 優先，失敗改本機 faster-whisper）把那一句**不帶提示詞**聽寫一次，和原稿逐字比對有沒有漏字或重複；伸縮回原長度時字可能被吃掉。自主模式沒有人聽，這一步就是驗收；有人在時再請人聽一次。
 
 - **重錄的句子整句對時間，別再依停頓切成子句**：新錄音的停頓落點和舊的不同，照舊切點切會切在字的中間，聽起來會少字或多唸一次（上游實測過）。
 - ASR 只能篩掉明顯錯的；聲調對不對，ASR 聽不出來，要人耳。
@@ -3062,6 +3049,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfalls.md" <<'AGEN
 - **獨立的 `gsap.to()` 不會被渲染**：沒掛在註冊時間軸上的動畫，預覽時會動，算出來卻是靜止的。
 - **進場用 `fromTo()`**：渲染器會跳著 seek，`from()` 的 `immediateRender` 可能讓元素消失或位置錯掉。
 - **SVG 的 `transform` 會被 GSAP 蓋掉**：對已經有 `transform="translate(...)"` 的 `<g>` 做 `x`／`y` 補間，GSAP 會把原本的位移改掉，物件跑出畫面。外層 `<g>` 放靜態位移，內層 `<g>` 才做動畫。
+- **CSS 置中會被 GSAP 蓋掉（HTML 元素也一樣）**：用 `transform: translate(-50%, -50%)` 置中的元素，GSAP 一動 `x`／`y`／`scale` 就改寫整個 transform，置中失效、元素偏到右下。置中改交給 GSAP 的 `xPercent: -50, yPercent: -50`，或外層包一層專門負責置中。
 - **Canvas 要能跳到任意時間**：渲染器 seek 時會觸發時間軸的 `onUpdate`，所以用時間軸上的代理物件呼叫 `draw(t)`，不要自己跑 `requestAnimationFrame`。
 - **第 0 格就是縮圖**：標題或主視覺 0.4 秒後才出現，第一格就是一片空白，當縮圖很難看。第 0 格就要看得到主題。
 - **CSS 規則會蓋掉 SVG 屬性**：class 裡寫 `fill` 或 `opacity`，會讓所有帶這個 class 的元素的 `fill="..."`、`opacity="..."` 屬性失效：該透明的一開始就看得到，填色全部消失。描線用的 class 只放 stroke 相關屬性，填色形狀另外給 class 或直接寫屬性。
@@ -3413,7 +3401,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/review
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/review-loop.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_REVIEW_LOOP_MD_5100D4B9C4'
 # 審查循環（兩種模式共用）
 
-你看不了影片，但看得了畫面。**沒有看過「目前這一版」輸出的 contact sheet，絕對不要回報影片完成。**
+你沒辦法看影片，但可以看畫面。**只要還沒親眼看過「這一版」輸出的 contact sheet，就絕對不能回報影片已完成。**
 
 > 出處：改編自 `mathruffian-dot/claude-motion-explainer` 的 `review-loop`（MIT），它又改編自 `whaleyxbt/claude-motion`（MIT）。上游用 kinocut MCP 的工具，這裡全部換成 CLI 與本 skill 的腳本，並把 `check_render.py` 的量測併進來。授權見 [third-party-licenses.md](third-party-licenses.md)。
 
@@ -3438,10 +3426,14 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/review-loop.md" <<'A
 4. **逐張看**：用看圖工具打開每一張 sheet，對照下面的檢查表與踩坑紀錄（A：[explainer-lessons.md](explainer-lessons.md)；兩種模式：[pitfalls.md](pitfalls.md)）。
 5. **可疑的地方放大**：
    - 掃一段轉場：`sheet.py --video … --from 3 --to 5 --every 0.2 --name scrub`
-   - 看特定時刻：`sheet.py --video … --at 3.7,3.75,3.8 --name exact`
-   - 看單格全解析度或裁切放大：`ffmpeg -v error -y -ss <秒> -i <draft.mp4> -frames:v 1 -vf "crop=寬:高:x:y" <檔名>.png`
+   - 鎖定某幾個時間點：`sheet.py --video … --at 3.7,3.75,3.8 --name exact`
+   - 單格要看全解析度，或裁一塊放大：`ffmpeg -v error -y -ss <秒> -i <draft.mp4> -frames:v 1 -vf "crop=寬:高:x:y" <檔名>.png`
 6. **修正後回到第 0 步**。完整跑一輪都沒有發現問題，才停。
-7. **最終版**：high 品質輸出成片，跑 `check_render.py`（A 加 `--loudness`；B 加 `--audio <原音檔>`），看它的 `contact_sheet.jpg` 與每張 `spot_*.jpg`，再做聲音檢查。想確認重音或音效有沒有落在畫面節拍上，可以畫波形圖打開來看：`ffmpeg -v error -i <成片> -filter_complex "showwavespic=s=1600x240" -frames:v 1 wave.png`。
+7. **最終版**：high 品質輸出成片，跑 `check_render.py`（A 加 `--loudness`；B 加 `--audio <原音檔>`），看它的 `contact_sheet.jpg` 與每張 `spot_*.jpg`，再做聲音檢查。若要確認重音或音效是否踩在畫面的節拍上，可以輸出一張波形圖打開來看：
+
+   ```bash
+   ffmpeg -v error -i <成片> -filter_complex "showwavespic=s=1600x240" -frames:v 1 wave.png
+   ```
 
 ## 量測：`check_render.py`
 
@@ -3458,8 +3450,8 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>]
 ## 檢查表
 
 構圖
-- 每格只有一個焦點；兩個東西搶戲時，其中一個要等。
-- 沒有非刻意的碰撞或重疊，特別是轉場時退場和進場的元素共用同一塊空間。
+- 一格只有一個焦點；兩樣東西搶注意力時，讓其中一樣晚一點出場。
+- 沒有預期外的碰撞或重疊；轉場時，退場元素和進場元素擠在同一塊區域的情況尤其要注意。
 - 重要內容離邊緣至少約 60 px，也不掉進字幕帶。鏡頭移動最大的那一格要特別看。
 - 第 0 格是真正的畫面，不是黑的或空的（它就是縮圖）。
 
@@ -3487,7 +3479,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>]
 - 貼在曲面上的線（等高線、軌跡）沒有沉進去或斷成一段一段。
 - 主體沒有被畫面邊緣切掉；比例有誇大時畫面上有註明。
 - 這一格從它自己的第 0 秒開始動，而不是從半途開始（沒有減掉 `data-start` 的典型症狀）。
-- 想確認輸出穩定：用 GPU 和加 `--no-browser-gpu` 各渲染一次比對畫面，上游實測 SSIM 0.998（依上游紀錄，本機未實跑）。
+- 想確認輸出穩定：用 GPU 和加 `--no-browser-gpu` 各渲染一次比對畫面，上游實測 SSIM 0.998；Mac mini 2026-11-27 實測範本的 3D 地球格（6 秒、1920×1080、30 fps、high）兩次輸出逐格 SSIM 平均 0.9995、最低 0.9994。
 
 聲音（有聲音時）
 - 響度：A 模式由 `check_render.py --loudness` 量（目標 −14 LUFS、true peak ≤ −1 dBFS）；B 模式是使用者自己的歌，不改它的響度。
@@ -3498,7 +3490,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>]
 
 ## 回報
 
-完成時說清楚：檢查了什麼、修了什麼、哪一張 sheet 可以看到結果。沒有重新輸出並親眼看過的修正，不要說已經修好。Agent 不能看圖時，`DELIVERY.md` 必須寫「抽查畫面未經目視」，並請使用者開 contact sheet。
+收尾時交代三件事：查了哪些項目、改了哪些地方、結果在哪一張 sheet 上看得到。修正若沒有重新輸出、也沒有親眼確認，就不能說已經修好。Agent 不能看圖時，`DELIVERY.md` 必須寫「抽查畫面未經目視」，並請使用者開 contact sheet。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_REVIEW_LOOP_MD_5100D4B9C4
 
 # code-animation-video/references/theme-json.md
@@ -3508,30 +3500,43 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/theme-json.md" <<'AG
 
 > 出處：改編自 `mathruffian-dot/claude-motion-explainer` 的 `references/theme-json.md`（MIT），路徑改成本 skill 的位置。授權見 [third-party-licenses.md](third-party-licenses.md)。
 
-`theme.json` 放在專案根目錄，範例是 `assets/explainer/theme.example.json`。四支腳本會讀它：`theme.py`（三色、強調色、字型）、`unify_frames.py`（Latin 字型補位、上下細線位置）、`patch_captions.py`（字幕字型）、`subset_fonts.py`（瘦身哪些字型）。**要在 `patch_captions.py` 之前寫好**。
+`theme.json` 放在專案根目錄，可以從 `assets/explainer/theme.example.json` 複製起手。會讀這個檔的腳本有四支：
 
-| 欄位 | 必填 | 誰讀 | 說明 |
-| :-- | :-- | :-- | :-- |
-| `bg` | ✔ | theme.py | 背景色，例如 `"#121212"` |
-| `fg` | ✔ | theme.py | 主色：文字、線稿、細線 |
-| `accent` | ✔ | theme.py | 強調色：只給答案、結論、關鍵數字、章節卡 |
-| `font` | 建議 | theme.py | 全片唯一字型，例如 `{"family": "GenSekiGothic", "file": "GenSekiGothic2TW-B.otf", "weight": 700}`，檔案放 `assets/fonts/`。設定後每一格和字幕的文字都換成它 |
-| `source` | ✔ | theme.py | 要被換掉的「來源配色」，見下一節 |
-| `accents` | 選填 | theme.py | 每一格哪些元素用強調色，見下面 |
-| `font_stacks` | 選填 | unify_frames.py | worker 寫的中文字型後面補上的 Latin 字型，例如 `{"NotoSansTC": "Hanken Grotesk"}` |
-| `hairlines` | 選填 | unify_frames.py | 每一格上下兩條細線的位置，例如 `{"top": "3cqw", "bottom": "880px"}` |
-| `caption` | 選填 | patch_captions.py | 套色前字幕宣告的字型，例如 `{"cjk": "GenSekiGothic", "cjk_file": "GenSekiGothic2TW-B.otf", "latin": "Hanken Grotesk", "weight": 700}`；檔案一定要已經在 `assets/fonts/`。有 `font` 時字幕最後還是換成 `font` |
+- `patch_captions.py`：字幕要宣告哪一種字型。
+- `subset_fonts.py`：哪些字型要裁字瘦身。
+- `theme.py`：三色、強調色與字型。
+- `unify_frames.py`：補在中文字型後面的 Latin 字型，以及上下兩條細線的位置。
 
-## `source`：照 frame preset 的色票填
+**這個檔一定要在跑 `patch_captions.py` 之前寫好。**
 
-每一格是 worker 照 `frame.md`（選定的 frame preset）的色票畫的，`theme.py` 把這些色碼換成三色：
+## 欄位
 
-| 鍵 | 換成 | 去哪裡找 |
-| :-- | :-- | :-- |
-| `ink`（陣列） | `fg` | `frame.md` 色票裡的主要墨色（文字、線稿） |
-| `ink_rgb`（字串 `"R,G,B"`） | `fg` 的 rgba | 同一個墨色的 RGB，用來換掉 `rgba(R, G, B, α)` 寫法的半透明格線 |
-| `paper`（陣列） | `bg` | 紙色、背景色（可能有兩三種深淺） |
-| `ink_soft`（陣列，選填） | `fg` 與 `bg` 7:3 混色 | 次要文字、較淡的墨色 |
+必填，四個都由 `theme.py` 讀：
+
+- `bg`：背景色，例如 `"#121212"`。
+- `fg`：主色，畫文字、線稿與細線。
+- `accent`：強調色，只留給答案、結論、關鍵數字和章節卡。
+- `source`：要被替換掉的「來源配色」，寫法見下一節。
+
+建議填：
+
+- `font`（`theme.py` 讀）：整支片唯一使用的字型；設了之後，每一格和字幕裡的文字都會改用它。寫法如 `{"family": "GenSekiGothic", "weight": 700, "file": "GenSekiGothic2TW-B.otf"}`，字型檔放進 `assets/fonts/`。
+
+選填：
+
+- `accents`（`theme.py` 讀）：指定每一格裡哪些元素套強調色，寫法見本頁最後一節。
+- `font_stacks`（`unify_frames.py` 讀）：worker 寫的中文字型後面，要接哪一個 Latin 字型，像 `{"NotoSansTC": "Hanken Grotesk"}`。
+- `hairlines`（`unify_frames.py` 讀）：每一格上、下兩條細線放在哪裡，像 `{"bottom": "880px", "top": "3cqw"}`。
+- `caption`（`patch_captions.py` 讀）：套色以前字幕先宣告的字型，像 `{"latin": "Hanken Grotesk", "cjk": "GenSekiGothic", "weight": 700, "cjk_file": "GenSekiGothic2TW-B.otf"}`；指到的字型檔必須已經放在 `assets/fonts/`。只要有設 `font`，字幕最後仍會被換成 `font`。
+
+## `source`：從 frame preset 的色票抄過來
+
+worker 畫每一格時，用的是 `frame.md`（也就是選定的那個 frame preset）裡的色票；`theme.py` 會把這些色碼替換成三色：
+
+- `ink`（陣列）→ 換成 `fg`：`frame.md` 色票中最主要的墨色，用於文字與線稿。
+- `ink_rgb`（`"R,G,B"` 格式的字串）→ 換成 `fg` 的 rgba：同一個墨色拆成 RGB 三個數字，專門替換寫成 `rgba(R, G, B, α)` 的半透明格線。
+- `paper`（陣列）→ 換成 `bg`：紙色與背景色，可能有兩、三種深淺。
+- `ink_soft`（陣列，可省略）→ 換成 `fg` 和 `bg` 以 7:3 混出來的顏色：次要文字或比較淡的墨色。
 
 範本裡是 `cobalt-grid` 的色票。換了 preset 就打開 `frame.md` 找它的色碼填進來。檢查方法：套色之後在每一格的 HTML 搜尋舊色碼，還找得到就是漏填。
 
@@ -3540,18 +3545,16 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/theme-json.md" <<'AG
 - **不在 `source` 裡的色碼原樣保留**。顏色本身是內容時（光譜、藍光紅光）可以直接寫，列在 `_dispatch_context.md` 讓每格用同一組值。
 - **`#fff`（三位數白色）會被換成背景色**，要白色就用主色（ink）畫。同理，用 paper 填的東西最後是背景色：要發亮的太陽、燈用 ink 填，不然會變成黑色圓盤。
 
-## `accents`：每一格的強調元素
+## `accents`：各格要強調的元素
 
-鍵是每一格的檔名（不含 `.html`），值是四種模式，各是一串 CSS 選擇器：
+以格的檔名當鍵（去掉 `.html`）；值底下分成四種模式，每種模式對應一串 CSS 選擇器：
 
-| 模式 | 效果 | 用在 |
-| :-- | :-- | :-- |
-| `block` | 強調色底＋背景色字 | 章節卡、結論方塊 |
-| `fill` | 強調色底 | 代表結論的那一條長條、那一格方格 |
-| `text` | 強調色字 | 大數字、答案 |
-| `stroke` | 強調色線 | SVG 的線或外框（例如斜邊） |
+- `block`：底色換成強調色、字改用背景色；適合章節卡與結論方塊。
+- `fill`：只把底色換成強調色；給承載結論的那一條長條，或那一格方格。
+- `text`：字變成強調色；用在大數字和答案。
+- `stroke`：線條變成強調色；用在 SVG 的線或外框，例如斜邊。
 
-最省事的做法：`assets/explainer/dispatch_context.md` 已經規定 worker 在要強調的元素加 class `accent-block`／`accent-fill`／`accent-text`／`accent-stroke`（元素本身仍用來源配色畫），所以每一格的 `accents` 都可以寫同一組：
+最省事的寫法：`assets/explainer/dispatch_context.md` 已經要求 worker 在需要強調的元素上，依用途掛 `accent-block`、`accent-fill`，或是 `accent-text`、`accent-stroke` 其中一個 class（元素本身照樣用來源配色畫）。因此每一格的 `accents` 都能填同一組：
 
 ```json
 "accents": {
@@ -3562,7 +3565,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/theme-json.md" <<'AG
 }
 ```
 
-id 以數字開頭時，CSS 要寫成 `[id="07-chap"]` 或 `#\\30 7-chap`（JSON 裡反斜線要寫兩次）。
+若 id 的第一個字元是數字，CSS 選擇器得寫成 `[id="07-chap"]`，或是跳脫成 CSS 的 `#\30 7-chap`；寫進 JSON 字串時反斜線本身要再跳脫一次，檔案裡就是 `"#\\30 7-chap"`（兩個反斜線，不是四個）。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_THEME_JSON_MD_D07B5BBF42
 
 # code-animation-video/references/third-party-licenses.md
@@ -8288,7 +8291,7 @@ theme.json maps every source color onto the three theme colors, like a slide tem
      stroke -> accent line colour            (an SVG line / outline that carries the point)
   captions: the active word becomes an accent block
   font (optional, theme.json "font"): ONE face for every piece of text in every frame and the
-     captions, e.g. {"family": "GenSekiGothic", "file": "GenSekiGothic2TW-B.otf", "weight": 700}
+     captions, e.g. {"family": "GenSekiGothic", "weight": 700, "file": "GenSekiGothic2TW-B.otf"}
      (the file lives in assets/fonts/). Overrides whatever stacks the frame workers wrote.
 
 The first run keeps pristine copies in .hyperframes/pre-theme/; every later run starts from those,

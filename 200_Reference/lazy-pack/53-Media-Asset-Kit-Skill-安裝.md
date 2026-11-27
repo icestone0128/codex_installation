@@ -842,7 +842,7 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.20.1"
+  version: "0.20.2"
   last-updated: "2026-11-27"
 ---
 
@@ -1127,6 +1127,7 @@ media-asset-kit/
 - 聲音設計可以描述出台灣腔（2026-11-25 作者試聽確認），但**每次跑出來的聲音都不同**（同一段描述重跑，音檔就不一樣）；照設計聲音克隆出來的新句子，台灣腔也保留下來（同日試聽確認）。2026-11-26 作者決定：設計聲音只給 Ming 自己用，不當作其他模型（Drama 3、BreezyVoice）的參考音，也不存下來當預設，要用時重新生成。
 - Ming 沒有台灣腔的內建聲音，所以作者的電腦在 `voice-reply` 的 `engines.json` 設 `ask_ref: true`：每次用 Ming 生成前先問這次用哪一段台灣腔參考音（`--ref-set` 或 `--ref-audio`），參考音由作者自己提供（2026-11-26 決定）。
 - 輸出 44.1kHz 單聲道 wav。長句會分段生成再接成一個檔，每段結尾那個字可能被收得太短：mlx-audio 預設每 24 字切一段，上游的 ComfyUI 節點只有聲音設計用 24 字、其他用 50 字，所以 `ming_tts.py` 照上游，參考聲音與內建聲音 50 字、聲音設計 24 字（2026-11-26 對決 DJ 一句 36 字，切成 24 字時「…微積分？」的「分」被切短，人聽得出來）。偶爾停不下來或念錯時，重跑一次。
+- 寫台詞（上游 Ming 實測）：逗號後面不要接太短的句子，短句常被吞掉；用參考音克隆時不能再加語氣指令，要嘆氣、笑就在台詞裡寫行內標籤 `[Sigh]`、`[Laughter]`。
 - 授權：程式與權重 MIT，可商用；內建聲音的使用規範照上游 README 的使用聲明。
 
 ## Fish Audio Drama 3（Apple Silicon）
@@ -1197,6 +1198,8 @@ media-asset-kit/
 
 上游的首幀做法之一：用一張半身定妝照產生訓練圖（`tools/make_lora_dataset.py`，Qwen-Image-Edit），再用 AI Toolkit 練角色 LoRA，之後本機生圖都帶這個 LoRA，角色長相就穩。Mac 上：
 
+練 LoRA 的時候整台的記憶體幾乎被吃光，不要同時跑 H3 或其他模型。
+
 ```bash
 K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
 python3 "$K" install loratrain --yes                 # 要先有 qwenimage；AI Toolkit 約 3GB，另把 transformer 合成單檔多佔 14GB
@@ -1247,9 +1250,9 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json  
 - 已安裝就不重裝；之後的更新交給每週更新腳本或系統的套件管理員。
 - 用途：local-ai-short-film 的 `blender-previs` 子技能（在上游副本 `agent/skills/blender-previs/`）做空間與運鏡預演，輸出的 mp4 可當 MiniMax 參考影片（參考模式）；也可做 3D 場景素材。子技能讀 `$MEDIA_KIT_HOME/h3/upstream/agent/skills/blender-previs/`（和實際執行的程式同一版）。
 - 算布置圖、鏡位影片不需要 MCP，直接無介面執行：`/Applications/Blender.app/Contents/MacOS/Blender -b [<檔.blend>] --python <腳本.py>`（2026-11-27 實測：白模教室加 3 秒推鏡，Workbench 512×288、73 格只要 3 秒；Blender 5.x 的算圖輸出先存 PNG 序列再用 ffmpeg 轉 mp4 最穩）。
-- 要和 Agent 在 Blender 畫面上即時互動（排座位、調走位、截圖確認），裝 Blender MCP（LazyPack Item 02〈Blender MCP〉的安裝器；作者電腦 2026-11-27 已裝）：外掛開本機 `127.0.0.1:9876`，Agent 用 `get_scene_info`、`look`、`execute_blender_code` 操作。外掛能在 Blender 裡跑任意 Python，動手前先看場景、存好檔。
+- 要和 Agent 在 Blender 畫面上即時互動（排座位、調走位、截圖確認），裝 Blender MCP（LazyPack Item 02〈Blender MCP〉的安裝器；作者電腦 2026-11-27 已裝）：外掛開本機 `127.0.0.1:9876`，Agent 用 `get_scene_info`、`look`、`execute_blender_code` 操作。這台實測外掛啟動時自己開埠；上游的版本要手動按，Agent 連不上時在 3D 視窗按 N → MCP for Blender → Start MCP Server。外掛能在 Blender 裡跑任意 Python，動手前先看場景、存好檔。
 - 上游的 5.x API 踩坑表是在 5.2.1 LTS 量的，這台是 5.3.0；遇到 API 錯誤先查上游那張表。
-- 攝影機導引片接進本機 H3 的寫法見 [h3-local.md](h3-local.md)〈舞蹈與打鬥：白模動作參考〉的 `camera_video`（2026-11-27 實測可用）。版面圖當首幀參考 `codex_frames.py` 還不支援，用眼睛比對。子技能還寫著舊預設（Qwen-Image 2.1、RTX VSR），以上游 `docs/` 與 `local-ai-short-film` 的對應章節為準。
+- 攝影機導引片接進本機 H3 的寫法見 [h3-local.md](h3-local.md)〈舞蹈與打鬥：白模動作參考〉的 `camera_video`（2026-11-27 實測可用）。版面圖當首幀參考：在 `film.json` 那一鏡加 `"layout": "<圖檔，相對片資料夾>"`，`codex_frames.py` 會把它附在最後，提示詞寫明只取機位和站位、不照抄方塊外觀（2026-11-27 試跑確認附上）。子技能還寫著舊預設（Qwen-Image 2.1、RTX VSR），以上游 `docs/` 與 `local-ai-short-film` 的對應章節為準。
 - 授權：Blender 為 GPL，只約束程式本身；做出來的圖、影片與 `.blend` 屬於使用者。
 
 ## 本 skill 程式的授權
@@ -1408,7 +1411,7 @@ python3 "$F" tool [--py voice|h3] [--comfy] <片資料夾> <腳本> [參數…]
 
 - 腳本依序在這幾處找：給的路徑、片資料夾、上游 `tools/`、上游範本資料夾。環境和 `run` 一樣（字型 `FONT_*`、`AI_ROOT`、`PY_VOICE`、CPU 上的 faster-whisper turbo、torchaudio／torch／glob 修補），工作資料夾是片資料夾。`--py` 預設 Voice 環境（有 Pillow），`h3` 換 H3 的 venv；`--comfy` 先開 ComfyUI（會送節點圖的工具用）。
 - **`--py`、`--comfy` 要寫在片資料夾前面**：寫在腳本後面會被當成上游工具自己的參數（`argparse.REMAINDER`），film_mac 不會看到。
-- 2026-11-27 在測試片實跑過：`clipcheck.py <資料夾>`、`stutter.py check <mp4…>`、`blurcheck.py <mp4…>`、`preflight.py check <成片.mp4>`（報告在 `out/cut/preflight/`）、`flashcheck.py --clips <片資料夾>/out/post/vsr`（給放著 `<鏡號>.mp4` 的資料夾；給 `out/h3` 會數到 0 鏡）。
+- 2026-11-27 在測試片實跑過：`clipcheck.py <資料夾>`、`stutter.py check <mp4…>`、`blurcheck.py <mp4…>`、`preflight.py check <成片.mp4>`（報告在 `out/cut/preflight/`）、`flashcheck.py --clips <片資料夾>/out/post/vsr`（給放著 `<鏡號>.mp4` 的資料夾；給 `out/h3` 會數到 0 鏡）、`framecheck.py <成片>`（23 格兩張總表，1 秒）、`colordrift.py <片資料夾>/out`（4 鏡 0 鏡超標）、`split_frame_check.py <片資料夾>/out/first`（見 production-flow 的工具表）、`pron_guard.py <lines.json> <wav 資料夾> --all-asr`（18 秒）。`tool` 的資料夾參數一定要是有 `film.json` 或 `battle.json` 的片資料夾，檢查別處的檔案也一樣（給檔案的完整路徑）。
 - 試拍片段別信門檻：672×384 的片段 `stutter` 報 SHAKE、`blurcheck` 報 BLUR（p10 0.84 < 0.9）。上游的門檻是在 1344×768 上定的，試拍片段用眼睛判斷。
 - 其他用法（指令寫在 `local-ai-short-film` 的 `references/production-flow.md`）：`pron_guard.py`、`assemble_read.py`（加 `--py h3`）、Ming 單句固定音軌的 `make_ming.py <jobs.json>`（film_mac 版，`jobs.json` 照上游格式）、上架包的 `check_pack.py`。
 - `gap_check.py` 要設 `GAP_VOCALS=<人聲檔>`，不設會去找 `song/<A|B>_vocals.wav`。
@@ -1435,7 +1438,7 @@ python3 "$F" tool [--py voice|h3] [--comfy] <片資料夾> <腳本> [參數…]
   - 自審報 DJ 句尾在 7.25 秒被砍。聽寫認得出「…發明微積分？」的「分」，但作者聽得出明顯較短：mlx 版 Ming 把 36 字的開場口白每 24 字切一段生成，第二段剛好結束在「分？」，Ming 收尾時把它切短（上游的 ComfyUI 節點用參考音時 50 字才切，整句一次念完）。`ming_tts.py` 改照上游後重念、重拍 DJ 鏡，結果見下一點。聽寫認得出字不代表沒被切短，自審報這一項一定要人聽。片頭標題比範本長時兩邊會被切掉，標題要短。
   - 改照上游後，四句 DJ 口白移到旁邊重念（`dj` 133 秒）、DJ 鏡 K04 重拍（270 秒）、重剪：四句都沒有硬切點，自審的 DJ 句尾檢查是「無」。開場那句整句一次念完，聽寫的問號、驚嘆號變成逗號、句號；作者聽過新版，「分」與語氣都可以。
   - 同一場改 `DJ_TTS=breezyvoice` 重做 DJ：Edge-TTS 答案卷、BreezyVoice、挑選都照上游跑完，四句共 32 個候選 1159 秒（每個 21–64 秒，長句較久）。聽寫全對的候選：換場 1/8、裁決 2/8，開場與收尾 0/8（收尾聽成「誰贏了大蛋烈烈啊…」），上游照規則在 `dj` 停下，要改 `dj.tts` 的寫法（標注音、加停頓）或換說法再跑。這台用同一個參考音時 Ming 四句都過，所以對決 DJ 在 Mac 仍以 Ming 為先，BreezyVoice 只在 Ming 不合格時用。
-  - 整場 49 鏡用原尺寸拍，依小尺寸約 3.5 倍推算要十小時以上（沒實測），開拍前先報。
+  - 整場 49 鏡用原尺寸拍：2026-11-27 實測原尺寸 1344×768、DMAD 4 步，73 格 751 秒、124 格 1903 秒（同樣 124 格的 672×384 是 293 秒，約 6.5 倍；格數越多越不成比例地慢）。對決每鏡多在 90–124 格，49 鏡約要 14–26 小時，整台不能做別的事，開拍前一定先報、由使用者決定是否整晚跑。
 
 ## faster-whisper 與 openai-whisper（2026-11-26 實測後決定照上游）
 
@@ -1449,10 +1452,15 @@ python3 "$F" tool [--py voice|h3] [--comfy] <片資料夾> <腳本> [參數…]
 
 結果一樣，所以照上游：引擎維持 faster-whisper（也是全域 STT 規則的本機路線），openai-whisper 只照上游裝著。
 
-但模型不同：上游的門檻（`h3` 收台詞 0.7、BreezyVoice 挑音、自審第 2 遍、`pron_guard` 0.85）是在 large-v3 上調的，沒在 turbo 上重新驗過。做 A/B 之前，分數偏低的句子一律用耳朵聽。要換模型設 `FILM_MAC_WHISPER=<模型>`（例如 `large-v3`，要多下載約 3GB，先問使用者）。
+模型不同的 A/B（2026-11-27）：上游的門檻（`h3` 收台詞 0.7、BreezyVoice 挑音、自審第 2 遍、`pron_guard` 0.85）是在 large-v3 上調的。拿 31 段實際音檔（BreezyVoice DJ 候選 16 段、Ming DJ 4 段、BreezyVoice 台詞候選 7 段、H3 台詞 4 段）用上游自己的評分（`breezyvoice_pick.py` 的 `norm`、拼音＋聲調比對）比：large-v3（CPU int8）、large-v3-turbo（CPU int8）、turbo（ctranslate2 的 Metal 後端）三組的過與不過 31 段全部一致（各 13 段過），平均相似度 0.773、0.776、0.766，只在本來就沒過的難句上互有高低。所以門檻照用；分數偏低、或聽寫和原文不同的句子仍一律用耳朵聽。唱詞另外對照過（`rap-battle` 的〈Apple Silicon Mac〉）：兩個模型分數相近，但快歌兩個都聽不出來，large-v3 還會把伴奏段幻聽成影片片尾的訂閱字樣。速度：turbo CPU 167 秒、large-v3 CPU 258 秒、turbo Metal 25 秒。
+
+設 `FILM_MAC_WHISPER_DEVICE=mps` 會先試 Metal 後端（ctranslate2 標為實驗功能；載入失敗自動退回 CPU）：`pron_guard` 兩句從 18 秒變 7 秒、結果相同。預設仍是 CPU。要換模型設 `FILM_MAC_WHISPER=<模型>`（例如 `large-v3`，要多下載約 3GB，先問使用者）。
 
 ## 踩坑
 
+- **`push_end`（尾幀推）中途被打斷**：上游換檔的那一兩秒被強制結束、又剛好碰上雲端同步搬檔，下次開跑可能判斷不出狀態而停下。這時先別刪 `.old_*`、`push_pass2_*`、`push_fixed_new_*`，逐檔確認哪一份是新片；macOS 上換名做到一半，同一份檔會留下兩個名字，下次開跑會停下等人確認。不要手改 `push_dryrun/` 裡的檔（試跑會重寫）；同一個輸出資料夾一次只跑一個工作；`push_end` 只用在只有首幀的單鏡。
+- **ffmpeg 9 拿掉了 `-filter_complex_script`**（這台是 ffmpeg 9.0.2）：自己寫指令時改用 `-/filter_complex <檔>`。
+- **H3 一次只跑一件**：同時跑本機 Qwen、Drama 3、Music 3、YuE2、LoRA 訓練或另一支 H3 會搶記憶體，見 [h3-local.md](h3-local.md)〈實測〉。
 - **mlx-Yue 遇到 `PYTORCH_ENABLE_MPS_FALLBACK=1` 或 `PYTORCH_MPS_FAST_MATH=1` 會拒絕執行**（不是它驗證過的執行方式）；H3 需要前者，所以 `media_kit.py song --engine yue2` 啟動 YuE2 前一律拿掉這兩個與做片的修補設定。
 - **超長提示詞被當成檔名**：`codex_image.py`、`media_kit.py` 的 `--prompt` 可以給文字或檔案路徑，超過 255 位元組的文字拿去判斷「是不是檔案」會丟出 File name too long；已改成判斷失敗就當文字。
 - **stable-ts 用模組名稱認 faster-whisper 模型**：替換的 `WhisperModel` 類別要沿用原本的模組名稱，不然對齊時會走 openai-whisper 的路、找不到 `dims`。
@@ -1497,7 +1505,7 @@ python3 "$R" --first-frame out/first/S2.png --ref-image out/chars/zhe.png --ref-
 - 首幀是 `<Picture 1>`，會釘在第 0 格；`--ref-image` 依序是 `<Picture 2>`、`<Picture 3>`…；`--ref-audio` 依序是 `<Audio 1>`～`<Audio 3>`（角色聲音，最多 3 段）。多人鏡只給首幀、不加身份參考圖（加了會多出一個人）；單人鏡可以加，提示詞要寫明它只是外觀參考（上游 `docs/03` 第 3 節，寫法見 `local-ai-short-film` 的 `references/production-flow.md`〈這套流程的核心經驗〉）。
 - 寬高一定要是 32 的倍數（潛空間分塊）：1344×768（上游尺寸）、672×384 都可以，768×432 會失敗。長度照上游 4–12 秒，格數自動取 17n＋5。
 - 預設是上游的日常定稿 DMAD 4 步（LoRA 1.0、4 步、euler、sigma shift 影片 12／聲音 2）；`--full14` 是不加 LoRA 的 14 步，只用在上游的四種例外：骨架控制的舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿。抽到好的就用，不要同一個 seed 改 14 步重拍（畫面會變）。
-- 動作 LoRA 放進 `h3/ComfyUI/models/loras/` 後用 `--lora 名稱.safetensors:強度`（可重複）。
+- 動作 LoRA 放進 `h3/ComfyUI/models/loras/` 後用 `--lora 名稱.safetensors:強度`（可重複）。強度照上游實測：Combat_V2 0.7、GunFu 0.9；要保住首幀時，Motion_Repair 不要開高強度。
 
 ## 直接跑上游工具（h3_upstream.py）
 
@@ -1531,7 +1539,7 @@ python3 "$U" h3_shot shot.json --out out/h3/S5      # spec 裡 "camera_video": {
 - `--overlay` 另存 `wm_overlay.mp4`（人偶疊在原片上），先看動作有沒有對上再拿去生成。
 - 單人用 RT-DETR 框人（`--people 1`，預設）。兩人以上加 `--people 2 --colors red,blue`：SAM 3.1 追蹤、上游的 `whitemodel_color` 節點每人一個顏色，工具會印出每個顏色在第 0 格的哪一邊，spec 的 `camera_video.colors` 照 `subjects` 的順序填（左邊那位是紅色就把紅色寫在他那一格）。實測（2026-11-26）：672×384 兩人對打 73 格 310 秒，紅藍兩個人偶都追對（出拳、閃躲、迴旋踢）。
 - 上游另一條骨架控制是 Fun ControlNet Union 2.0（spec 的 `"control"`，int8 檔 4.53GB）。Mac 上能跑（拿同一支白模影片當控制影片，DMAD 4 步 482 秒），但跟得比白模動作參考鬆：雙手頭頂合掌變張開、叉腰的手垂下來，又比較慢；和上游 10-14 的結論一樣，舞蹈用白模，`h3motion` 不下載 Fun ControlNet。
-- 參考影片的長度要跟鏡頭一樣（`--start`、`--frames`，格數 17n＋5），人站的位置盡量跟首幀一樣（`--crop`）。
+- 參考影片的長度要跟鏡頭一樣（`--start`、`--frames`，格數 17n＋5），人站的位置盡量跟首幀一樣（`--crop`）。舞蹈、打鬥照上游一鏡到底：白模動作參考加首尾幀，一鏡最長 158 格；切成短鏡或用特寫躲開動作，上游都被退件。
 - Blender 預演輸出的攝影機導引片也能當鏡頭參考：spec 寫 `"camera_video": {"file": "…"}`，不加 `kind`，`h3_shot` 會在提示詞裡寫明 `<Video 1>` 只是鏡位與空間參考。2026-11-27 Mac 實測：Blender 無介面算 3 秒推鏡（512×288、73 格），首幀照第一格布局用 Codex 畫，`h3_upstream.py h3_shot` 在 672×384 拍 269 秒，成片照著推近（黑板越來越大、課桌靠近）。`camera_video` 不能和 `push_end` 一起用。
 
 ## 換角色（h3_edit，h3motion）
@@ -1583,6 +1591,8 @@ None.
 
 ## 實測（2026-11-26，Mac mini M5 Pro 64GB）
 
+計時看 ComfyUI `/history` 的執行時間，不看牆鐘（佇列裡有別的工作時牆鐘會多算）：`h3_local.py` 的 `h3_meta.json` 兩個都記（`exec_seconds`、`seconds`）。H3 跑的時候不要同時跑本機 Qwen、Drama 3、Music 3、YuE2、LoRA 訓練或另一支 H3，也不要讓別的 session 共用 8189：搶記憶體會慢很多（上游在 NVIDIA 上量到約 10 倍）。
+
 | 鏡頭 | 尺寸／長度 | 14 步 | DMAD 4 步 |
 | :-- | :-- | :-- | :-- |
 | 水彩空景推鏡 | 512×288、124 格 | 330 秒 | 170 秒 |
@@ -1590,6 +1600,7 @@ None.
 | 真人男童細膩表情（Codex 首幀） | 672×384、73 格 | 420 秒 | 231 秒 |
 | 首幀＋參考圖＋參考聲音 | 512×288、124 格 | 400 秒 | — |
 | 真人老師講台詞（上游尺寸） | 1344×768、73 格 | — | 751 秒 |
+| 手寫 spec 老師講台詞（上游尺寸，2026-11-27） | 1344×768、124 格 | — | 1903 秒（每步約 393 秒） |
 | 真人含淚特寫 | 672×384、73 格 | 410 秒 | 188 秒 |
 | 四人群舞 | 672×384、73 格 | 400 秒 | 221 秒 |
 | 兩人對打＋Combat_V2 1.0 | 672×384、73 格 | 481 秒 | 221 秒 |
@@ -1869,7 +1880,8 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 - **比喻從這一課的內容找**：例如鑽石和鉛筆芯都是碳；不要拿成績單、考卷、第一名來製造共鳴（原專案這樣寫的版本被退回）。寫完念給沒看過歌詞的人聽，請他說出每一句在講什麼，說不清的句子就改。
 - **拍速回來要量**：曲風寫的 BPM 只是要求，不是保證（教學例：寫 124，量到約 128–132）。之後對拍、切鏡、兩首接合都用量到的值；估拍工具常差一倍或一半，要用人耳數拍確認。
 - **在曲風寫「不要重複」擋不住多唱**（原專案試了幾次都沒用），只能生完逐段數。多唱了一整輪時，先想它有沒有用處：原專案把多出來的第二輪背誦留下，改成「不看答案，自己背」的段落；沒用處就剪掉，切點照上方〈要拿掉一句時〉。
-- **唱錯一兩個字，先在同一首裡借**：同一首歌別的地方把這個字唱對了，就借那一個字；原專案就是這樣修好一個重唱後沒被採用的字。這是上方〈接回定稿〉「第一次不要先只換人聲分軌」的例外：別處的伴奏和弦不同，拿不到可以整段蓋回的混音，只能借人聲。破洞的風險一樣在，所以做法是（依教學與上方接回規則推導，未實測）：`media_kit.py stems` 分出人聲與伴奏，先單聽唱對那個字的位置，人聲分軌裡混到明顯的音樂底就不要借，改走下面的退路；可以借時，從人聲分軌剪出那個字、放到錯字的位置，只在包住錯字的最短一小段用「原伴奏分軌＋改過的人聲」取代原混音，兩端照上方做約 25–30 毫秒的交叉淡化，其餘維持原混音。接完照〈交出試聽前〉逐句聽寫、掃破洞，並重拍唱到這句的對嘴鏡。退路：來源有音樂底、音高或語氣接不上、或整首找不到唱對的地方時，1a 生的歌走局部重唱；本 skill 的局部重唱只限 1a，其他路線生的歌先問使用者：整首重抽（會牽動全部對嘴鏡與時間軸，見上方「不要為了一句整首重抽」），還是照實記下修不好的字。教學裡也有字最後沒修好，照實寫在交付說明。
+- **唱錯一兩個字，先在同一首裡借**：同一首歌別的地方把這個字唱對了，就借那一個字；原專案就是這樣修好一個重唱後沒被採用的字。這是上方〈接回定稿〉「第一次不要先只換人聲分軌」的例外：別處的伴奏和弦不同，拿不到可以整段蓋回的混音，只能借人聲。破洞的風險一樣在，所以做法是（依教學與上方接回規則推導，2026-11-27 實測結果寫在這條最後）：`media_kit.py stems` 分出人聲與伴奏，先單聽唱對那個字的位置，人聲分軌裡混到明顯的音樂底就不要借，改走下面的退路；可以借時，從人聲分軌剪出那個字、放到錯字的位置，只在包住錯字的最短一小段用「原伴奏分軌＋改過的人聲」取代原混音，兩端照上方做約 25–30 毫秒的交叉淡化，其餘維持原混音。接完照〈交出試聽前〉逐句聽寫、掃破洞，並重拍唱到這句的對嘴鏡。退路：來源有音樂底、音高或語氣接不上、或整首找不到唱對的地方時，1a 生的歌走局部重唱；本 skill 的局部重唱只限 1a，其他路線生的歌先問使用者：整首重抽（會牽動全部對嘴鏡與時間軸，見上方「不要為了一句整首重抽」），還是照實記下修不好的字。教學裡也有字最後沒修好，照實寫在交付說明。
+  - Mac 實測（2026-11-27，饒舌測試歌把「我想通了」的「我」換成別句唱的「你」）：包住那個字的窗以外逐樣本和原混音相同；人聲加伴奏兩條分軌和原混音只差 −25.6 dB，30 毫秒交叉淡化的接縫在聽寫裡看不出來。上游的逐字對齊（`pron_check.py` 的 MMS_FA）在唱的人聲上每個字只給 40–60 毫秒，照它剪只換到半個音節，混音聽寫認不出新字；放寬到前後字的邊界才換得完整，但借來的片段尾巴會帶到下一個字的開頭（「想」被聽成「講」），所以借的字要放寬、尾端再修掉一點。整首混音的聽寫連改之前都不準（「我想」聽成「妄想」），先在人聲分軌上聽寫確認新字，最後一定要人聽。
 - **要讓學生自測的段落**：答案唱到才出現在畫面上，揭曉前留時間讓人暫停作答；字幕與畫面做好後實際看一次，確認答案沒有提前跳出來。
 
 ## 共用步驟
@@ -3073,6 +3085,18 @@ def build(args, names: dict) -> tuple[dict, int]:
     return g, length
 
 
+
+SAVE_NODE = "15"   # the SaveVideo node of build()'s graph
+
+
+def run_seconds(entry):
+    """Execution time from ComfyUI's /history (execution_start → execution_success), not the wall clock: the wall
+    clock also counts waiting behind other jobs in a shared queue (upstream docs/03: time with /history)."""
+    stamps = {m[0]: m[1].get("timestamp") for m in entry.get("status", {}).get("messages", [])
+              if isinstance(m, list) and len(m) == 2 and isinstance(m[1], dict)}
+    a, b = stamps.get("execution_start"), stamps.get("execution_success")
+    return round((b - a) / 1000) if isinstance(a, (int, float)) and isinstance(b, (int, float)) else None
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--home", type=Path, default=default_home(), help="MEDIA_KIT_HOME")
@@ -3136,24 +3160,28 @@ def main(argv: list[str] | None = None) -> int:
             print("STOP：H3 生成失敗：" + json.dumps(err, ensure_ascii=False)[:1500])
             return 1
         clip = None
-        for node in entry.get("outputs", {}).values():
-            for key in ("images", "gifs", "videos", "animated"):
-                for item in node.get(key, []) if isinstance(node.get(key), list) else []:
-                    if isinstance(item, dict) and str(item.get("filename", "")).endswith(".mp4"):
-                        clip = root / "ComfyUI" / "output" / item.get("subfolder", "") / item["filename"]
+        # only the graph's own SaveVideo node ("15"): other nodes may leave previews or mp4s of their own (upstream
+        # blender-previs rule: take the result from the named Save node, never the last mp4 found)
+        node = entry.get("outputs", {}).get(SAVE_NODE, {})
+        for key in ("images", "gifs", "videos", "animated"):
+            for item in node.get(key, []) if isinstance(node.get(key), list) else []:
+                if isinstance(item, dict) and str(item.get("filename", "")).endswith(".mp4"):
+                    clip = root / "ComfyUI" / "output" / item.get("subfolder", "") / item["filename"]
         if not clip or not clip.exists():
             print("STOP：找不到輸出的 mp4。")
             return 1
         args.out.mkdir(parents=True, exist_ok=True)
         shutil.move(str(clip), args.out / "clip.mp4")
         took = round(time.time() - t0)
+        exec_s = run_seconds(entry)
         (args.out / "h3_meta.json").write_text(json.dumps({
             "engine": "MiniMax H3 Ref2VA pruned Q8_0 GGUF (ComfyUI, Apple Silicon)", "mode": mode,
             "loras": list(args.lora), "size": args.size, "frames": length, "secs": args.secs, "seed": args.seed,
             "first_frame": str(args.first_frame), "ref_images": [str(x) for x in args.ref_image],
             "ref_audios": [str(x) for x in args.ref_audio], "prompt": args.prompt, "seconds": took,
+            "exec_seconds": exec_s,
             "made_at": dt.datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"[ok] {args.out / 'clip.mp4'}  {took}s")
+        print(f"[ok] {args.out / 'clip.mp4'}  ComfyUI 執行 {exec_s}s（含排隊與載入的牆鐘 {took}s）")
         return 0
     finally:
         for f in [names["first"], *names["pics"], *names["audios"]]:
@@ -7742,7 +7770,8 @@ flag it does nothing. Upstream's code stays unchanged; only what it calls is red
   - ComfyUI graphs: h3_upstream.install_hook() rewrites every graph posted to /prompt to the GGUF loaders and drops the
     NVIDIA-only attention nodes; 127.0.0.1:8188 goes to this Mac's 8189.
   - faster-whisper: upstream asks for large-v3 on CUDA from its own model folder; here it is large-v3-turbo (already in
-    the Hugging Face cache) on the CPU, and audio files are decoded with ffmpeg (current PyAV no longer accepts an
+    the Hugging Face cache) on the CPU (FILM_MAC_WHISPER_DEVICE=mps tries ctranslate2's Metal backend first), and audio
+    files are decoded with ffmpeg (current PyAV no longer accepts an
     argument faster-whisper's own decoder passes).
   - torchaudio 2.9+: set_audio_backend comes back as a no-op, and load/save fall back to soundfile when torchcodec is
     missing (BreezyVoice's code still calls all three).
@@ -7773,7 +7802,14 @@ def _patch_faster_whisper(module):
         _film_mac = True
 
         def __init__(self, *_a, **_k):
-            super().__init__(os.environ.get("FILM_MAC_WHISPER", TURBO), device="cpu", compute_type="int8")
+            name = os.environ.get("FILM_MAC_WHISPER", TURBO)
+            if os.environ.get("FILM_MAC_WHISPER_DEVICE") == "mps":   # opt-in: ctranslate2's experimental Metal backend
+                try:
+                    super().__init__(name, device="mps", compute_type="float16")
+                    return
+                except Exception as err:   # an older ctranslate2 in this venv: stay on the CPU
+                    print(f"[film_mac] faster-whisper MPS unavailable ({err}); using the CPU", file=sys.stderr)
+            super().__init__(name, device="cpu", compute_type="int8")
 
         def transcribe(self, audio, *a, **k):
             if isinstance(audio, (str, os.PathLike)):

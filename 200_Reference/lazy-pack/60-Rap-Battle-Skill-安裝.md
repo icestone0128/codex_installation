@@ -67,7 +67,7 @@ name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
-  version: "0.4.2"
+  version: "0.4.3"
   last-updated: "2026-11-27"
 ---
 
@@ -184,7 +184,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
   - `gap_check.py` 要設 `GAP_VOCALS=<人聲檔>`，沒設就去找 `song/<A|B>_vocals.wav`。
   - `voice_diff.py` 透過 BreezyVoice 的連結找到 `campplus.onnx`；前場要放在 `BATTLE_FILMS` 指的資料夾下的 `<場>/battle/`（上游的寫法）。2026-11-27 用測試對決當前場實跑：同一首歌的人聲相似 0.92、不同人約 0.5。
   - `finger_sheet.py` 在 Mac 跑不了（YOLO 路徑是 Windows 寫法，AGPL 的姿勢模型也沒裝）：手指改成看原尺寸畫面人工數。
-  - 聽寫門檻（`songs` 的低分句 0.5／0.3、`lyric_audit.py`）是在 `large-v3` 上調的，Mac 用 turbo；重新確認前，低分句一律由人聽過。
+  - 聽寫門檻（`songs` 的低分句 0.5／0.3、`lyric_audit.py`）是在 `large-v3` 上調的，Mac 用 turbo。2026-11-27 用 `FILM_MAC_WHISPER=large-v3` 重跑測試場的 `songs` 對照：A 歌字對率 turbo 0.62、large-v3 0.59；143.6 BPM 的 B 歌兩個都聽不出來（turbo 0.13 是重複亂字，large-v3 0.07 把伴奏段幻聽成影片片尾的「請訂閱」字樣），標出來的低分句幾乎是同一批。turbo 不比 large-v3 差，但唱詞聽寫兩個都不可靠：低分句一律由人聽過，快歌更要整首聽。
 
 ## 停止條件
 

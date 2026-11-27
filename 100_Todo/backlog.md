@@ -53,7 +53,17 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [ ] 還沒驗：Keynote／PowerPoint 實際點播簡報（要人點）。Keynote 開檔與匯出 11-27 已用 `soil-motion-deck/scripts/keynote_check.py` 驗過：要用新版 Keynote（Keynote Creator Studio，`com.apple.Keynote` 15.3）開，舊版 14.5 會說要用新版；主題字型照上游維持 Calibri＋新細明體（Arry 11-27 決定）。Arry 11-27 把 Office 字型放進 `~/Library/Fonts/Microsoft Office/` 後，Keynote 直接用得到，不用另外放；開檔的「警告」視窗剩下源石黑體 M／H「已遺失」（簡報寫的是 PowerPoint 認的舊式家族名，Keynote 讀回的實際字型是 GenSekiGothic2TW-M／-H，匯出圖和源石 H 對照一致，是誤報）與第 2 頁影片封面提示（匯出圖封面正常）。腳本 0.2.2 改成關掉警告後讀出文字實際字型並確認已安裝。測試簡報 `100_Todo/drafts/mac-mini-local-models/film-mac/keynote_check/soil_test.pptx` 匯出 3 頁、第 2 頁 1 個影片、4 秒、rc 0。剩下：Arry 在 Keynote 裡點播第 2 頁一次。這台沒有 PowerPoint（Office 沒裝，Arry 沒偏好）。順便修好的 SOIL 範例片段命名錯（`p03`→`p02`）在 `soil-motion-deck` 0.2.1，Keynote 檢查腳本在 0.2.2。
 - [x] 上游 `codex-review`：Arry 11-27 06:07 決定採用，模型用全域預設 `gpt-6.1-sol`（`codex_review.py --model gpt-6.1-sol`）；交片前（人工關卡 3 之前）送一輪，接進 `local-ai-short-film` 0.23.1〈外部審核〉與 `rap-battle` 0.4.1〈自審〉。
 
-- [ ] 選做：`code-animation-video` 的 explainer-lessons、motion-design、review-loop、theme-json 有早先整合留下的長段落和上游相同（`check_source_overlap.py` 40 字門檻沒過），改寫到通過；turbo 與 large-v3 的聽寫門檻 A/B。
+- [x] `code-animation-video` 早先整合留下的上游長重複（explainer-lessons、motion-design、review-loop、theme-json、theme 範本、theme.py docstring）11-27 改寫完，`check_source_overlap.py` 只剩授權署名的 repo 名稱。
+
+### 上游踩坑紀錄逐條對照與剩餘實測（11-27 早上，Arry：Keynote 影片之後再看，先完成其他實測並納入上游踩坑）
+
+- [x] 踩坑對照：12 個上游 repo 的踩坑紀錄共 516 條，原本已納入 403、Mac／Windows 不適用 35；部分 66、缺 12 全部補進 skill（`media-asset-kit` 0.20.2、`local-ai-short-film` 0.23.2、`code-animation-video` 0.5.2、`video-processing-automation`、`video-creation-automation`）。VoxCPM2 繁轉簡那條依 Arry 決定不在本機用，標不適用。明細與改到的程式記在 `knowledge/upstream-sources.md`〈2026-11-27 上游踩坑紀錄逐條對照〉。
+- [x] 實測（Mac）：`framecheck`（23 格兩張總表，1 秒）、`colordrift`（4 鏡 0 超標）、`split_frame_check`（合成拼圖 22.3 抓到；正常首幀的講桌橫線也到 9.1，會誤報）、`pron_guard`（18 秒，沒換字的句子抓到）、Colab `colab_plan.py` 離線估算（19 鏡：1 台 15.7 分／2.3 單元、2 台 10.2 分／3.1 單元）、3D 格顯示卡對軟體算圖（13 秒對 7 秒，SSIM 平均 0.9995）、`clip_cut --keep-order`、`smart_cut --keep`、字卡改依字型名找字、`codex_frames` 附布置圖（試跑）。順便把技能用的 Colab 副本從舊版快轉到 145404c。
+- [x] 手寫 spec 原尺寸：1344×768、124 格、DMAD 4 步 1903 秒（同格數小尺寸 293 秒，約 6.5 倍；73 格是 751 秒）；放回片資料夾跑 `film_mac.py run <片> h3` 沒重拍、照新台詞收音（「作業」兩個模型都聽成「座右」，像 H3 念歪，要人聽）。改台詞要同步改 `film.json` 的 `line.text`；混著試拍尺寸時防呆會擋，加 `--allow-preview-clips`。
+- [x] 聽寫 A/B：說話與配音 31 段，上游判定 turbo／large-v3／turbo＋Metal 三組全部一致（各 13 段過），速度 167／258／25 秒；唱詞（對決測試場 `songs`）兩個模型分數相近、快歌兩個都失敗，large-v3 會幻聽出「請訂閱」字樣。`film_mac` 加選用的 `FILM_MAC_WHISPER_DEVICE=mps`（預設仍 CPU）。
+- [x] 同首歌借字：可行；上游逐字對齊在唱的人聲上每字只給 40–60 毫秒，要放寬到前後字邊界並修尾，混音聽寫不準，要人聽。試聽檔 `100_Todo/drafts/mac-mini-local-models/film-mac/借字測試_改前.wav`、`借字測試_改後.wav`。
+- [x] 獨立審查（全新子代理）抓到 3 個 bug 已修：`codex_frames` 加布置圖後補不出裁圖、`clip_cut --keep-order` 吃記憶體（3.4 GB → 0.53 GB）、字卡腳本會選到 `.ttc` 的錯字面；次要的 Groq 後段失敗被當 Groq 失敗、結束碼 6 原因名稱也修了。
+- [ ] 等 Arry 決定：整場 49 鏡原尺寸要不要整晚跑（估 14–26 小時，整台不能做別的事）。Keynote 實際點播 Arry 說之後再看。
 
 ## 上游比對提案（10-31）
 
