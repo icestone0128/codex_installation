@@ -282,7 +282,7 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md" <<'AGE
    - 執行 `bash "<skill 或你的轉接腳本路徑>" --apply`，用背景執行並定期回報進度，因為下載可能很久。
    - 讀報告全文；出錯時再讀旁邊的 `.brew.log`、`.npm.log`、`.uv.log`、`.installers.log`、`.checks.log`。
    - 依 SKILL.md〈跑完之後怎麼讀報告〉整理成回報，跨大版本要查上游的不相容變更。
-   - 不用 `sudo`、不 commit、不 push，不強制結束 App；要改文件或 skill 只列待辦。
+   - 不用 `sudo`，不強制結束 App；只更新工具時沒有 repo 變更，不用 commit。同一輪有改到 repo 檔案（例如接著整合工具附帶的 skill）時，照 commit 前檢查（secret、repo 可見性、分支、只 add 本輪檔案、50 MB）全部通過才 commit 並推送；其他要改的文件或 skill 列待辦。
 2. 在 `~/.claude/settings.json` 的 `permissions.allow` 只放行這一支腳本，例如 `Bash(bash "<腳本完整路徑>":*)`，不要放行整個 `brew`、`npm`。設定變更要重開 App 才生效。
 3. 用「立即執行」跑一次，確認任務真的能啟動腳本並讀到報告。
 

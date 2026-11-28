@@ -15,11 +15,11 @@
 ## 安裝
 
 1. 用文末「內建 Skill 完整安裝內容」建立技能資料夾。
-2. 補兩個字型檔（Noto Sans TC 約 11.5MB，不內嵌在本文，從官方 noto-cjk 取得）：
+2. 補 Noto Sans TC 的四個字重（共約 23MB，不內嵌在本文，從官方 noto-cjk 取得）：
 
 ```bash
 F="{{SYNC_ROOT}}/skills/social-cards/assets/fonts"
-for w in Regular Bold; do
+for w in Regular Medium Bold Black; do
   curl -fL -o "$F/NotoSansTC-$w.otf" "https://github.com/notofonts/noto-cjk/raw/main/Sans/SubsetOTF/TC/NotoSansTC-$w.otf"
 done
 ```
@@ -40,7 +40,7 @@ node "{{SYNC_ROOT}}/skills/social-cards/scripts/setup-runtime.mjs" --dry-run # �
 ```bash
 S="{{SYNC_ROOT}}/skills/social-cards"
 test -f "$S/SKILL.md" && echo "SKILL.md ok"
-test -f "$S/assets/fonts/NotoSansTC-Regular.otf" && test -f "$S/assets/fonts/NotoSansTC-Bold.otf" && echo "fonts ok"
+for w in Regular Medium Bold Black; do test -f "$S/assets/fonts/NotoSansTC-$w.otf" || echo "缺 NotoSansTC-$w.otf"; done; echo "fonts checked"
 test -d "${AGENT_DATA_HOME:-$HOME/.local/share/agent-tools}/social-cards/node_modules/playwright" && echo "runtime ok"
 cd "$S" && node --test tests/
 ```
@@ -64,7 +64,7 @@ cd "$S" && node --test tests/
 ## 最終檢查清單
 
 - [ ] `{{SYNC_ROOT}}/skills/social-cards/SKILL.md` 存在，`name` 是 `social-cards`。
-- [ ] `assets/fonts/` 有 Inter（6 個 woff2）、Noto Sans TC（Regular、Bold）與兩份 OFL 授權檔。
+- [ ] `assets/fonts/` 有 Inter（6 個 woff2）、Noto Sans TC（Regular、Medium、Bold、Black）與兩份 OFL 授權檔。
 - [ ] 本機資料區有 `social-cards/node_modules/playwright`，技能資料夾裡沒有 `node_modules`。
 - [ ] `node --test tests/` 全部通過。
 - [ ] Codex、Claude、AntiGravity 重載後，用 `social-cards`、「Social Cards」或「做圖卡」都可觸發。
@@ -136,7 +136,7 @@ metadata:
 
 執行環境安裝：`scripts/setup-runtime.mjs`
 
-內附字型：`assets/fonts/`（Inter 400–900、Noto Sans TC 400／700，SIL OFL 1.1，授權檔 `OFL-*.txt`）
+內附字型：`assets/fonts/`（Inter 400–900、Noto Sans TC 400／500／700／900，SIL OFL 1.1，授權檔 `OFL-*.txt`）
 
 測試：`tests/`（`node --test tests/`）
 
@@ -194,7 +194,7 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
 ## 字型
 
 - 依全域字型規則，先用文件指定的字型：模板指定 `Inter` 與 `Noto Sans TC`，兩者都內附在 `assets/fonts/`，截圖時由腳本以本機檔案載入，不連 Google Fonts。
-- 本機沒有的字重用同字族最接近的字重：模板用到的 Noto Sans TC 500、900 目前沒有可再散布的檔案，分別落到 400、700，腳本在 `substitutes=` 印出來。要精確字重時，把 OFL 授權的 NotoSansTC-Medium／Black 放進 `assets/fonts/` 並加進 `scripts/fonts.mjs` 的清單。
+- 模板用到的字重（Inter 400–900、Noto Sans TC 400／500／700／900）都有實檔；卡片改用沒內附的字重時，照 CSS 字重比對落到同字族最接近的字重，腳本在 `substitutes=` 印出來。要加字重時，把 OFL 授權的檔案放進 `assets/fonts/` 並加進 `scripts/fonts.mjs` 的清單。
 - 卡片若改用其他字型（例如手寫混搭風格的英文手寫字）：本機有安裝就照用；沒有安裝時會退回系統字，檢查會擋下並列出是哪個元素，換成本機有的字型或放進 `assets/fonts/`（只放授權允許再散布的字型，附授權檔）。
 - 內附字型檔不在時腳本直接停下並說明補檔來源，不改用系統字或網路字型。
 
@@ -5145,9 +5145,9 @@ cat > "{{SYNC_ROOT}}/skills/social-cards/scripts/fonts.mjs" <<'AGENT_LAZYPACK_SO
 // 不連 Google Fonts。授權：兩者都是 SIL OFL 1.1，授權檔在 assets/fonts/OFL-*.txt。
 //
 // 內附的字重（2026-11-28 本機實有、可再散布的檔案）：
-//   Inter 400–900（latin 子集）；Noto Sans TC 400、700。
-// 模板另外用到 Noto Sans TC 500、900：本機沒有這兩個字重，依全域字型規則用同字族最接近的字重
-// （500→400、900→700，CSS 字重比對規則），screenshot.mjs 會把這個替代印出來，不是悄悄換。
+//   Inter 400–900（latin 子集）；Noto Sans TC 400、500、700、900（notofonts/noto-cjk 的 SubsetOTF/TC，
+//   500、900 於 2026-11-28 下載補齊）。模板用到的字重都有實檔；其他字重仍照 CSS 字重比對落到最接近的
+//   字重，screenshot.mjs 會把替代印出來，不是悄悄換。
 
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -5163,7 +5163,9 @@ export const BUNDLED_FACES = [
   { family: 'Inter', weight: 800, file: 'inter-latin-800-normal.woff2', format: 'woff2' },
   { family: 'Inter', weight: 900, file: 'inter-latin-900-normal.woff2', format: 'woff2' },
   { family: 'Noto Sans TC', weight: 400, file: 'NotoSansTC-Regular.otf', format: 'opentype' },
+  { family: 'Noto Sans TC', weight: 500, file: 'NotoSansTC-Medium.otf', format: 'opentype' },
   { family: 'Noto Sans TC', weight: 700, file: 'NotoSansTC-Bold.otf', format: 'opentype' },
+  { family: 'Noto Sans TC', weight: 900, file: 'NotoSansTC-Black.otf', format: 'opentype' },
 ];
 
 // 字型檔不在時（例如精簡版安裝沒帶字型）去哪裡補：都是 OFL，可自行下載後放進 assets/fonts/。
@@ -5670,8 +5672,14 @@ test('evaluateFontUsage blocks fallback to unnamed system fonts and reports subs
   ]);
   assert.equal(result.problems.length, 1);
   assert.match(result.problems[0], /p\.body 有 10 個字退回系統字型 PingFang TC/);
-  assert.deepEqual(result.substitutions, ['Noto Sans TC 900→700']);
+  assert.deepEqual(result.substitutions, []);   // 900 is bundled now (NotoSansTC-Black)
   assert.ok(result.missing.includes('NoSuchFont'));
+  // a weight that is not bundled is still reported: 300 falls to the nearest heavier one, 400
+  const light = evaluateFontUsage([
+    { label: 'p.light', fontFamily: '"Noto Sans TC", sans-serif', fontWeight: '300',
+      platformFonts: [{ familyName: 'Noto Sans TC', isCustomFont: true, glyphCount: 4 }] },
+  ]);
+  assert.deepEqual(light.substitutions, ['Noto Sans TC 300→400']);
   assert.deepEqual(parseFontStack('"Noto Sans TC", Inter, sans-serif'), ['Noto Sans TC', 'Inter', 'sans-serif']);
 });
 

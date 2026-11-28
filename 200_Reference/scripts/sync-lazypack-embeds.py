@@ -60,8 +60,8 @@ EXCLUDED_SOURCE_FILES = {".DS_Store", ".gitkeep"}
 # embedding (keeps each Item small). Paths are relative to the skill folder; keep the same
 # table in verify-lazypack-embeds.py.
 EXCLUDED_SKILL_FILES = {
-    # Noto Sans TC (OFL), about 11.5 MB; Item 14 downloads it from notofonts/noto-cjk.
-    "social-cards": {"assets/fonts/NotoSansTC-Regular.otf", "assets/fonts/NotoSansTC-Bold.otf"},
+    # Noto Sans TC (OFL), four weights, about 23 MB; Item 14 downloads them from notofonts/noto-cjk.
+    "social-cards": {f"assets/fonts/NotoSansTC-{w}.otf" for w in ("Regular", "Medium", "Bold", "Black")},
 }
 
 # Resolved by resolve_skills_root() before any rendering happens.

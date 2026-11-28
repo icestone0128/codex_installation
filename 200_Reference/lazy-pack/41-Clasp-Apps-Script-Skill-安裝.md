@@ -128,7 +128,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/clasp-setup/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/clasp-setup/SKILL.md" <<'AGENT_LAZYPACK_CLASP_SETUP_SKILL_MD_0E95F5A366'
 ---
 name: clasp-setup
-description: "Use to connect, push, deploy or troubleshoot Google Apps Script through clasp."
+description: "觸發：Apps Script、clasp、GAS Web App、把試算表做成網頁表單；用 clasp 連線、推送、部署與排錯。"
 metadata:
   short-description: Safe clasp v3 and Apps Script workflow
 ---
@@ -169,8 +169,21 @@ steps.
   atomic per-file patch. Before every push, verify the target project, review
   `show-file-status --json`, confirm `.claspignore`, and preserve a recoverable
   baseline in Git or a timestamped backup.
-- Never run `push --force` merely to bypass a mismatch. Use it only after the
-  user approves the exact target and file set.
+- `push --force` only skips clasp's confirmation before it overwrites the
+  remote `appsscript.json`. In an Agent terminal (no TTY) a changed manifest
+  without `--force` makes clasp print `Skipping push.` and exit 0 with nothing
+  uploaded; with `--json` it prints nothing at all. Show the user the manifest
+  diff, and add `--force` only after they approve that manifest and file set.
+- clasp v3 prints its own validation errors (`Deployment ID is required.`,
+  `No web app entry point found.`, `Project file already exists.`,
+  `Invalid script type ...`) and still exits 0. Judge every clasp step by its
+  output or the expected `--json` fields, never by the exit code alone. Pipe
+  the file-status, push, and open-web-app output through
+  `scripts/clasp_output_check.py` (see Edit And Push); it exits non-zero on
+  these cases.
+- Do not add time-driven or other installable triggers (`ScriptApp.newTrigger`)
+  unless the user asked for them; they keep running under the owner's account
+  after the session ends.
 - Never expose or commit `.clasprc.json`, OAuth codes, refresh tokens, custom
   OAuth client files, `.env`, or secret-bearing logs. The auth file should be
   readable only by its owner, normally mode `600` on Unix-like systems.
@@ -212,6 +225,8 @@ npx -y @google/clasp@latest --help
 ```
 
 - Trust the live npm `engines` declaration instead of a hard-coded Node version.
+  If Node is missing or outside that range, stop and ask before installing or
+  upgrading it.
 - From npm 12, `npm view --json` always returns an array, even for one package;
   read the fields from the first element (`[0].version`, `[0].engines`).
 - If npm cache permissions fail, use a task-specific temporary cache such as
@@ -220,9 +235,12 @@ npx -y @google/clasp@latest --help
 - Check whether `.clasprc.json` exists and inspect only its metadata. Do not
   print its contents. On Unix-like systems, correct an overly broad mode to
   `600` after the user authorizes the permission repair.
-- Enabling the Apps Script API is a browser/account setting at
-  `https://script.google.com/home/usersettings`. Do not create a test project
-  merely to probe it during an audit.
+- The Apps Script API switch is a browser/account setting at
+  `https://script.google.com/home/usersettings` and cannot be read from the
+  CLI. Ask the user to confirm it is on before the first create, clone, pull,
+  or push. A newly enabled switch can take a few minutes to apply, so continue
+  local preparation meanwhile. Do not create a test project merely to probe it
+  during an audit.
 
 ## Authentication
 
@@ -241,6 +259,10 @@ npx -y @google/clasp@latest show-authorized-user --json
 - Managed Workspace accounts are not categorically unsupported. If
   `admin_policy_enforced` appears, stop and offer an authorized account or the
   domain-admin allowlist route; do not loop login attempts.
+- Switching accounts: `logout` deletes the saved default credential before a
+  new user-controlled `login`; the global `--user <name>` option keeps a
+  separate named credential instead. Both change credential state and need
+  authorization.
 
 ## Existing Project
 
@@ -268,11 +290,14 @@ npx -y @google/clasp@latest create-script --type sheets --title "<title>"
 npx -y @google/clasp@latest create-script --title "<title>" --parentId "<drive-file-id>"
 ```
 
-Use `--parentId` without a non-standalone `--type` to bind the script to an
-existing supported Drive file. Use `--type sheets|docs|slides|forms` when clasp
-should create a new container and its bound script. Despite the broad
-help wording, `--type webapp` and `--type api` are not accepted container types;
-create a standalone script and deploy the required entry point instead.
+Use `--parentId` without a container `--type` to bind the script to an existing
+supported Drive file; the ID is the long segment between `/d/` and `/edit` in
+that file's URL. Use `--type sheets|docs|slides|forms` when clasp should create
+a new container and its bound script; a container `--type` always creates a new
+file and silently ignores `--parentId`. `--type webapp` and `--type api` are
+accepted but only create a standalone script and print a tip; they neither
+configure the manifest nor deploy, so prefer `standalone` and set `webapp` or
+`executionApi` in `appsscript.json` explicitly.
 Creation is a cloud write and requires confirmation.
 
 ## Edit And Push
@@ -280,22 +305,46 @@ Creation is a cloud write and requires confirmation.
 1. Keep only intended Apps Script sources and `appsscript.json` in the push set.
    Use `.claspignore` to exclude frontend builds, `.env`, credentials, local
    output, tests that should not run server-side, and unrelated project files.
-2. Run relevant lint or tests, then review the local Git diff.
-3. Inspect the exact upload set:
+   A custom `.claspignore` replaces clasp's default rules, including their
+   `node_modules/**` and `.git/**` exclusions. Start it with `**/**` and
+   re-include only the intended files (`!appsscript.json`, `!**/*.gs`,
+   `!**/*.html`); otherwise every local `.js`, `.ts`, or `.html` file that the
+   custom rules do not exclude is pushed.
+2. For HTML served by this same project through `HtmlService` (for example
+   `Code.gs` plus `index.html`), call server functions with
+   `google.script.run` and its success and failure handlers. Do not `fetch` the
+   project's own `/exec` URL from that page: it runs on a separate sandbox
+   origin, so CORS preflight, redirects, and sign-in make the call unreliable.
+   An external frontend is the HTTP-contract case owned by `netlify-deploy`.
+3. Run relevant lint or tests, then review the local Git diff.
+4. Inspect the exact upload set; `filesToPush` is what will replace the remote
+   project and `untrackedFiles` is what stays local. Run the commands from the
+   Apps Script project folder with `CHECK` set to this skill's checker (shared
+   path `{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_output_check.py`):
 
 ```bash
-npx -y @google/clasp@latest show-file-status --json
+npx -y @google/clasp@latest show-file-status --json 2>&1 | python3 "$CHECK" file-status
 ```
 
-4. Confirm the target project and upload set with the user.
-5. Push without force first:
+   Exit 2 means clasp reported an error, or the push set is empty, lacks
+   `appsscript.json`, or contains `node_modules` or `.git` paths; fix that
+   (usually `.claspignore`) first. Files it lists under "confirm with
+   the user" (build, test, or frontend paths) need an explicit yes.
+5. Confirm the target project and upload set with the user. If
+   `appsscript.json` changed, show that diff too.
+6. Push without force first:
 
 ```bash
-npx -y @google/clasp@latest push
+npx -y @google/clasp@latest push 2>&1 | python3 "$CHECK" push
 ```
 
-6. Report the changed file set and whether the push succeeded. Do not deploy
-   automatically just because push succeeded.
+7. Exit 0 lists the pushed files, or says nothing differed. Exit 2 with
+   `push skipped` means clasp printed `Skipping push.` and uploaded nothing
+   because the manifest changed in a non-interactive session; repeat with
+   `push --force` only after the user approved the manifest diff. Exit 1 means
+   the output was not recognised; read it before reporting anything. Report
+   the pushed file set. Do not deploy automatically just because push
+   succeeded.
 
 ## Deploy A Web App
 
@@ -308,7 +357,7 @@ npx -y @google/clasp@latest push
 ```bash
 npx -y @google/clasp@latest create-deployment --description "<description>"
 npx -y @google/clasp@latest list-deployments
-npx -y @google/clasp@latest --json open-web-app "<deployment-id>"
+npx -y @google/clasp@latest --json open-web-app "<deployment-id>" 2>&1 | python3 "$CHECK" web-app-url
 ```
 
 - To preserve an existing URL, update the confirmed deployment instead of
@@ -320,6 +369,16 @@ npx -y @google/clasp@latest update-deployment "<deployment-id>" --description "<
 
 - Use the URL returned by `open-web-app`; never substitute `scriptId` for
   `deploymentId` or construct an `/exec` URL from `.clasp.json`.
+- In an Agent terminal (no TTY) `open-web-app` does not open a browser. With
+  `--json` it prints the `{"url": ...}` object and then a plain line
+  `Open <url> in your browser to continue.`; the checker reads only the `url`
+  field, prints it on exit 0, and rejects a non-`script.google.com` host or an
+  owner-only `/dev` URL.
+- The first run or first visit asks the owner to authorize the script's
+  scopes, and an unverified personal project shows Google's "app isn't
+  verified" screen. Before telling the user to continue through Advanced,
+  confirm that their own account owns this project and that the listed scopes
+  match what the code uses. If either is unclear, stop.
 - If no Web App entry point exists, inspect `doGet`/`doPost`, manifest settings,
   and deployment type. Do not repeatedly create deployments.
 - Test with a low-risk record or health route, remove test data when required,
@@ -333,20 +392,27 @@ npx -y @google/clasp@latest update-deployment "<deployment-id>" --description "<
   action instead of looping.
 - `User has not enabled the Apps Script API`: enable the account setting and
   wait briefly for propagation.
-- `Invalid container file type`: use a supported container type or create a
-  standalone project. A standalone project can still be deployed as a Web App.
+- `Invalid script type "<type>"`: use one of the types listed in that message
+  (`standalone`, `sheets`, `docs`, `slides`, `forms`; `webapp` and `api` also
+  create a standalone script). A standalone project can still be deployed as a
+  Web App.
+- `Skipping push.`: the manifest changed in a non-interactive session and
+  nothing was uploaded; follow step 7 of Edit And Push.
+- `Project file already exists.`: the folder already has `.clasp.json`; confirm
+  whether it is the intended project instead of creating or cloning over it.
 - `Deployment ID is required`: list deployments and pass the intended ID in
   non-interactive sessions.
 - `No web app entry point found`: inspect Web App requirements and deployment
-  configuration; do not assemble a URL manually.
+  configuration, and confirm the last push was not skipped (a skipped push
+  leaves the old manifest online); do not assemble a URL manually.
 - Local file or auth permission error: repair only the narrow npm cache or auth
   file boundary and retry after the active Agent reloads its permissions.
 
 ## Agent Execution Notes
 
 - Shared steps: use the same `npx -y @google/clasp@latest` commands, OAuth boundary,
-  project target, backup rule, file-status gate, write confirmation, and
-  deployment verification in all three Agents.
+  project target, backup rule, file-status gate, `clasp_output_check.py`
+  checks, write confirmation, and deployment verification in all three Agents.
 - Codex adapter: use the terminal and, when sandboxed, grant only the needed
   project root, npm cache, and `{{HOME}}/.clasprc.json`; start a fresh task after
   changing adapter permissions.
@@ -369,6 +435,9 @@ npx -y @google/clasp@latest update-deployment "<deployment-id>" --description "<
   and the optional experimental MCP route.
 - `references/source-adaptation.md`: inspected source, official checks, retained
   ideas, and rejected assumptions.
+- `scripts/clasp_output_check.py`: judges file-status, push, and open-web-app
+  output by text (standard library only; reads stdin or `--input`, never calls
+  clasp). Tests: `python3 -m unittest discover -s tests` in this folder.
 AGENT_LAZYPACK_CLASP_SETUP_SKILL_MD_0E95F5A366
 
 # clasp-setup/agents/openai.yaml
@@ -424,6 +493,9 @@ npx -y @google/clasp@latest mcp
 Do not configure it by default. It adds tool definitions and currently exposes
 only a limited subset of clasp capabilities. Add it only after the user asks for
 long-running Agent-native Apps Script maintenance and accepts the context cost.
+It reuses the CLI credential, so the user-controlled `login` and the Apps
+Script API switch must already be done; switching credentials needs an MCP
+server restart.
 
 ### Codex adapter
 
@@ -440,8 +512,9 @@ Restart Codex or open a fresh task, then run the current MCP list command.
 
 ### Claude adapter
 
-Verify current Claude help first. The official clasp repository currently
-documents a native plugin and a manual stdio command similar to:
+Verify current Claude help first. The official clasp README documents a
+native plugin (`/plugin install @google/clasp`, typed inside Claude Code) and a
+manual stdio command similar to:
 
 ```bash
 claude mcp add clasp -- npx -y @google/clasp@latest mcp
@@ -521,11 +594,12 @@ npx -y @google/clasp@latest create-script --title "<title>" --parentId "<drive-f
 ```
 
 Use `--type sheets|docs|slides|forms` to create a new container and bound
-script. Use `--parentId` with the standalone route to bind to an existing
-supported Drive file. The clasp v3 help description mentions web apps
-and APIs, but the implementation accepts only the four container types plus
-standalone; use standalone for a Web App or executable API project and deploy
-the required entry point afterward.
+script; with a container type clasp ignores `--parentId` and always creates a
+new file. Use `--parentId` with the standalone route to bind to an existing
+supported Drive file. `--type webapp` and `--type api` are accepted, but they
+only create a standalone script and print a tip; set the `webapp` or
+`executionApi` manifest resource yourself and deploy the entry point afterward.
+Any other value fails with `Invalid script type "<type>"`.
 
 Never create over an existing `.clasp.json`.
 
@@ -537,12 +611,28 @@ Clasp replaces the remote source set. Before push:
 2. Preserve a recoverable Git or timestamped baseline.
 3. Review `appsscript.json` and `.claspignore`.
 4. Run lint/tests.
-5. Run `show-file-status --json` and review every path.
+5. Run `show-file-status --json` and review every path in `filesToPush`.
 6. Ask for confirmation, then run `push` without `--force`.
+7. Read the push output. Without a TTY, a changed `appsscript.json` makes clasp
+   print `Skipping push.` (nothing with `--json`) and exit 0 without uploading.
+   `--force` only skips that manifest-overwrite confirmation; use it after the
+   user approved the manifest diff.
 
 ```bash
-npx -y @google/clasp@latest show-file-status --json
-npx -y @google/clasp@latest push
+# CHECK = this skill's scripts/clasp_output_check.py
+npx -y @google/clasp@latest show-file-status --json 2>&1 | python3 "$CHECK" file-status
+npx -y @google/clasp@latest push 2>&1 | python3 "$CHECK" push
+```
+
+A custom `.claspignore` replaces the default rules, including the
+`node_modules/**` and `.git/**` exclusions. An allowlist form keeps the upload
+set explicit:
+
+```text
+**/**
+!appsscript.json
+!**/*.gs
+!**/*.html
 ```
 
 ## Web App Deployment
@@ -574,11 +664,13 @@ npx -y @google/clasp@latest update-deployment "<deployment-id>" --description "<
 Retrieve the Web App URL from the API-backed command:
 
 ```bash
-npx -y @google/clasp@latest --json open-web-app "<deployment-id>"
+npx -y @google/clasp@latest --json open-web-app "<deployment-id>" 2>&1 | python3 "$CHECK" web-app-url
 ```
 
 Do not build a URL from `.clasp.json`; `scriptId` and `deploymentId` are not
-interchangeable.
+interchangeable. Without a TTY the command cannot open a browser and prints
+`Open <url> in your browser to continue.` after the JSON object; read the
+`url` field rather than parsing the whole output.
 
 ## v2 Compatibility And Breaking Changes
 
@@ -591,10 +683,12 @@ for clarity and forward durability, not because the aliases are missing.
 | `create` | `create-script` |
 | `clone` | `clone-script` |
 | `deploy` | `create-deployment` |
+| `redeploy` | `update-deployment` |
 | `deployments` | `list-deployments` |
 | `list` | `list-scripts` |
 | `status` | `show-file-status` |
 | `undeploy` | `delete-deployment` |
+| `delete` | `delete-script` (deletes the online project) |
 
 The following older command shapes are removed or restructured in v3 and
 must use the current form:
@@ -622,9 +716,20 @@ forms and should not be described as retained aliases.
 | `User has not enabled the Apps Script API` | Account-level API switch is off or propagating | Enable it at Apps Script user settings, wait briefly, retry once. |
 | `No credentials found` | Clasp has no usable local auth | Run user-controlled login; never paste credentials into project files. |
 | `Deployment ID is required` | Non-interactive open omitted its target | Run `list-deployments`, select the intended ID, and retry explicitly. |
-| `No web app entry point found` | The deployment is not exposed as a Web App | Check `doGet`/`doPost`, manifest access settings, and deployment type. |
+| `No web app entry point found` | The deployment is not exposed as a Web App | Check `doGet`/`doPost`, manifest access settings, and deployment type; also confirm the last push was not skipped. |
+| `Skipping push.` | Manifest changed in a non-interactive session; nothing uploaded | Show the manifest diff; after approval rerun `push --force`. |
+| `Invalid script type "<type>"` | `create-script --type` value is unknown | Use a listed type; prefer `standalone` plus an explicit manifest. |
+| `Project file already exists.` | The folder already has `.clasp.json` | Confirm the intended project; do not create or clone over it. |
 | npm cache `EPERM` | The Agent cannot write npm cache | Use a task-specific cache or narrowly grant the cache path. |
 | auth-file `EPERM` | The Agent cannot refresh the local clasp credential | Narrowly grant the auth file, keep mode `600`, then reload the Agent. |
+
+Exit codes are not a reliable signal: the validation messages above
+(`Deployment ID is required`, `No web app entry point found`, `Skipping push.`,
+`Invalid script type`, `Project file already exists.`) end with exit code 0,
+while thrown errors such as `No credentials found.` and unknown commands end
+with 1. Match on the printed message or the expected `--json` fields;
+`scripts/clasp_output_check.py` does this for file-status, push, and
+open-web-app and exits 2 on these messages.
 
 After two failed attempts with the same error, stop and propose the manual Apps
 Script editor or a specific admin action.
@@ -634,7 +739,11 @@ Script editor or a specific admin action.
 - Clasp major version and Node engine contract were checked live.
 - Authorization is confirmed without publishing account or token details.
 - The intended script and local folder are unambiguous.
-- Local changes and upload set were reviewed.
+- Local changes and upload set were reviewed, and the push output (not its exit
+  code) shows the files were pushed.
+- Apps Script-hosted HTML calls the server through `google.script.run`.
+- First-run authorization scopes were checked against the code before the user
+  continued past any unverified-app screen.
 - `.claspignore` excludes unrelated and secret-bearing files.
 - Push/deployment received explicit authorization.
 - Deployment ID and API-returned Web App URL are recorded safely.
@@ -649,9 +758,10 @@ cat > "{{SYNC_ROOT}}/skills/clasp-setup/references/source-adaptation.md" <<'AGEN
 
 ## Inspected Sources
 
-- Community source: `mathruffian-dot/clasp-gas-skill`.
-- Source commit: `da34a6a6e17ffdc210707c39914adaab99c6c7c7`.
-- Inspected: 2026-08-12.
+- Community source: `mathruffian-dot/clasp-gas-skill` (MIT).
+- Source commit: `da34a6a6e17ffdc210707c39914adaab99c6c7c7`, first inspected
+  2026-08-12; re-audited line by line at
+  `d8b56933c9768b6591e5af95ff14676d1aeeff2b` on 2026-11-29.
 - Official verification: `google/clasp` README, package metadata, current CLI
   help, and Google Apps Script manifest, authorization, and Web App guides.
 
@@ -670,6 +780,11 @@ scripts and embedded instructions were not executed.
 - Headless `login --no-localhost`, managed-account error diagnosis, bounded
   retries, and a browser-editor fallback.
 - Clasp MCP as experimental and optional, not the default route.
+- Added in the 2026-11-29 audit: `google.script.run` for Apps Script-hosted
+  HTML instead of fetching the project's own `/exec`; no unrequested
+  installable triggers; asking about the Apps Script API switch before the
+  first cloud step; account switching through `logout` or `--user`; the Drive
+  file ID location for `--parentId`.
 
 ## Changed Or Rejected
 
@@ -695,6 +810,16 @@ scripts and embedded instructions were not executed.
   project-ownership, and OAuth verification checks.
 - Added the official warning that clasp push replaces the whole remote source
   set, plus backup, file-status, and confirmation gates.
+- Corrected the source's claim that `--parentId` makes `--type` irrelevant:
+  the installed clasp v3 code does the reverse (a container type creates a new
+  file and drops `--parentId`), and `webapp`/`api` are standalone aliases.
+- Corrected the source's note that `open-web-app` also opens the browser:
+  without a TTY it prints an extra plain-text line after the JSON instead.
+- Added facts from the installed clasp v3 code that the source does not cover:
+  without a TTY a changed manifest makes `push` skip silently with exit 0
+  unless `--force` is given, and command validation errors also exit 0.
+  `scripts/clasp_output_check.py` turns those outputs into non-zero exits so
+  the push and URL steps cannot pass on the exit code alone.
 - Required explicit authorization for create, push, deployment, update, and
   deletion operations.
 
@@ -704,6 +829,398 @@ This is a standalone shared global skill. LazyPack Item 41 contains its complete
 portable package. `netlify-deploy` retains only the external-frontend integration
 boundary and refers Apps Script source/deployment work to this skill.
 AGENT_LAZYPACK_CLASP_SETUP_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40
+
+# clasp-setup/scripts/clasp_output_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_output_check.py")"
+cat > "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_output_check.py" <<'AGENT_LAZYPACK_CLASP_SETUP_SCRIPTS_CLASP_OUTPUT_CHECK_PY_C114B91F7E'
+#!/usr/bin/env python3
+"""檢查 clasp 的輸出文字，不靠結束代碼判斷成敗。
+
+clasp v3 的指令驗證錯誤（例如 `Deployment ID is required.`）與 `Skipping push.`
+都以結束代碼 0 結束；Agent 只看結束代碼會把失敗當成成功。這支腳本讀 clasp 的輸出
+（建議用 `2>&1` 把錯誤訊息一起送進來），判斷結果，失敗或有風險時以非 0 結束。
+只讀標準輸入或 `--input` 檔案，不呼叫 clasp、不連網、不寫檔。
+
+用法（在 clasp 專案資料夾，腳本路徑相對於本技能資料夾）：
+  npx -y @google/clasp@latest show-file-status --json | python3 scripts/clasp_output_check.py file-status
+  npx -y @google/clasp@latest push 2>&1 | python3 scripts/clasp_output_check.py push
+  npx -y @google/clasp@latest --json open-web-app "<deployment-id>" 2>&1 \
+    | python3 scripts/clasp_output_check.py web-app-url
+
+結束代碼：0 成功；1 輸出無法辨識或輸入錯誤；2 偵測到失敗或風險。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import PurePosixPath
+from urllib.parse import urlparse
+
+OK, UNKNOWN, FAILED = 0, 1, 2
+
+# clasp 會印出、但結束代碼不一定反映的訊息 → 給 Agent 的下一步。
+KNOWN_ERRORS = {
+    "Deployment ID is required": "pass the intended deployment ID; run list-deployments to find it",
+    "No web app entry point found": (
+        "the deployment exposes no Web App; check doGet/doPost, the webapp manifest "
+        "resource, and that the last push was not skipped"
+    ),
+    "No credentials found": "clasp has no usable login; the user must run login themselves",
+    "Project settings not found": "no .clasp.json for this folder; confirm the project folder",
+    "Script ID not set": "no .clasp.json for this folder; confirm the project folder",
+    "Project file already exists": "the folder already has .clasp.json; confirm the intended project",
+    "Invalid script type": "unknown create-script --type value; use one of the listed types",
+    "User has not enabled the Apps Script API": (
+        "the Apps Script API switch is off or still propagating; ask the user to check it"
+    ),
+    "admin_policy_enforced": "a Workspace admin blocks the clasp OAuth client; stop and offer an authorized route",
+    "Unknown command": "not a clasp v3 command; check the alias table in references/clasp-v3-workflow.md",
+}
+
+SKIPPED_MESSAGE = (
+    "push skipped: appsscript.json changed and clasp had no TTY to ask, so nothing was "
+    "uploaded. Show the user the manifest diff; rerun with `push --force` only after approval."
+)
+
+# show-file-status：這些路徑出現在 filesToPush 幾乎一定是 .claspignore 寫錯。
+BLOCKING_SEGMENTS = ("node_modules", ".git")
+# 這些常是本機用的檔案，列出來請使用者確認。
+REVIEW_SEGMENTS = ("dist", "build", "test", "tests", "__tests__", "coverage", "frontend")
+REVIEW_SUFFIXES = (".test.js", ".spec.js", ".test.ts", ".spec.ts", ".config.js")
+
+
+def meaningful_lines(text: str) -> list[str]:
+    """去掉空行與 npm 自己的 notice（npm 12 會在 stderr 印 `npm notice run …`）。"""
+    return [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("npm notice")]
+
+
+def find_known_errors(text: str) -> list[str]:
+    return [f"{msg}: {hint}" for msg, hint in KNOWN_ERRORS.items() if msg in text]
+
+
+def first_json_value(text: str):
+    """回傳輸出裡第一個完整的 JSON 物件或陣列；沒有就回傳 None。"""
+    decoder = json.JSONDecoder()
+    for index, char in enumerate(text):
+        if char not in "{[":
+            continue
+        try:
+            value, _ = decoder.raw_decode(text[index:])
+        except json.JSONDecodeError:
+            continue
+        return value
+    return None
+
+
+def report(code: int, lines: list[str]) -> int:
+    stream = sys.stdout if code == OK else sys.stderr
+    for line in lines:
+        print(line, file=stream)
+    return code
+
+
+def check_push(text: str) -> int:
+    lines = meaningful_lines(text)
+    if any(ln.strip() == "Skipping push." for ln in lines):
+        return report(FAILED, [SKIPPED_MESSAGE])
+    if not lines:
+        # push --json 遇到 manifest 變更且沒有 TTY 時什麼都不印。
+        return report(FAILED, ["no output: with --json this means the push was skipped; " + SKIPPED_MESSAGE])
+    pushed = [ln for ln in lines if re.match(r"^Pushed (no files|one file|\d+ files) at ", ln)]
+    if pushed:
+        if pushed[0].startswith("Pushed no files"):
+            return report(FAILED, ["push reported no files; check .claspignore and rootDir"])
+        files = [ln.split("└─", 1)[1].strip() for ln in lines if "└─" in ln]
+        return report(OK, [f"pushed {len(files)} file(s):"] + [f"  {f}" for f in files])
+    if any(ln.strip() == "Script is already up to date." for ln in lines):
+        return report(OK, ["up to date: nothing differed from the remote project"])
+    errors = find_known_errors(text)
+    if errors:
+        return report(FAILED, ["push failed:"] + errors)
+    value = first_json_value(text)
+    if isinstance(value, list) and all(isinstance(f, str) for f in value):
+        if not value:
+            return report(OK, ["up to date: nothing differed from the remote project"])
+        return report(OK, [f"pushed {len(value)} file(s):"] + [f"  {f}" for f in value])
+    return report(UNKNOWN, ["unrecognised push output; read it before reporting success:"] + lines[:10])
+
+
+def check_web_app_url(text: str) -> int:
+    value = first_json_value(text)
+    if not isinstance(value, dict) or not isinstance(value.get("url"), str):
+        errors = find_known_errors(text)
+        if errors:
+            return report(FAILED, ["open-web-app failed:"] + errors)
+        return report(UNKNOWN, ["no {\"url\": ...} object found; was --json passed to open-web-app?"])
+    url = value["url"]
+    parsed = urlparse(url)
+    path = parsed.path
+    if parsed.scheme != "https" or parsed.hostname != "script.google.com":
+        return report(FAILED, [f"unexpected Web App host: {url}"])
+    if "/macros/" not in path or not (path.endswith("/exec") or path.endswith("/dev")):
+        return report(FAILED, [f"unexpected Web App path: {url}"])
+    if path.endswith("/dev"):
+        return report(FAILED, [f"this is the owner-only /dev test URL, not a deployment URL: {url}"])
+    return report(OK, [url])
+
+
+def check_file_status(text: str) -> int:
+    value = first_json_value(text)
+    if not isinstance(value, dict) or not isinstance(value.get("filesToPush"), list):
+        errors = find_known_errors(text)
+        if errors:
+            return report(FAILED, ["show-file-status failed:"] + errors)
+        return report(UNKNOWN, ["no filesToPush list found; run show-file-status with --json"])
+    files = [str(f) for f in value["filesToPush"]]
+    if not files:
+        return report(FAILED, ["filesToPush is empty; check .claspignore and rootDir before pushing"])
+    blocking, review = [], []
+    for name in files:
+        parts = PurePosixPath(name.replace("\\", "/")).parts
+        if any(seg in BLOCKING_SEGMENTS for seg in parts):
+            blocking.append(name)
+        elif any(seg in REVIEW_SEGMENTS for seg in parts[:-1]) or name.endswith(REVIEW_SUFFIXES):
+            review.append(name)
+    if not any(PurePosixPath(f).name == "appsscript.json" for f in files):
+        blocking.append("(appsscript.json is missing from filesToPush)")
+    summary = [f"filesToPush ({len(files)}):"] + [f"  {f}" for f in files]
+    if blocking:
+        return report(FAILED, summary + ["blocking — fix .claspignore before pushing:"] + [f"  {f}" for f in blocking])
+    if review:
+        summary += ["confirm with the user that these belong on the server:"] + [f"  {f}" for f in review]
+    return report(OK, summary)
+
+
+CHECKS = {"push": check_push, "web-app-url": check_web_app_url, "file-status": check_file_status}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Judge clasp output by its text, because clasp v3 exits 0 on several failures.",
+    )
+    parser.add_argument("check", choices=sorted(CHECKS), help="which clasp output to check")
+    parser.add_argument("--input", help="read clasp output from this file instead of stdin")
+    args = parser.parse_args(argv)
+    if args.input:
+        try:
+            with open(args.input, encoding="utf-8") as handle:
+                text = handle.read()
+        except OSError as exc:
+            return report(UNKNOWN, [f"cannot read {args.input}: {exc}"])
+    else:
+        text = sys.stdin.read()
+    return CHECKS[args.check](text)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_CLASP_SETUP_SCRIPTS_CLASP_OUTPUT_CHECK_PY_C114B91F7E
+
+# clasp-setup/tests/test_clasp_output_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/clasp-setup/tests/test_clasp_output_check.py")"
+cat > "{{SYNC_ROOT}}/skills/clasp-setup/tests/test_clasp_output_check.py" <<'AGENT_LAZYPACK_CLASP_SETUP_TESTS_TEST_CLASP_OUTPUT_CHECK_PY_EF94F997B4'
+"""clasp_output_check.py 測試：push 被跳過、驗證錯誤結束代碼 0、Web App 網址擷取、上傳清單風險。
+
+執行：python3 -m unittest discover -s tests（在 clasp-setup 資料夾裡；只用標準函式庫）
+
+樣本來源：file-status 與錯誤訊息是 2026-11-29 在暫存假專案實跑 clasp 印出的原文；
+push 與 open-web-app 成功輸出照已安裝 clasp v3 原始碼的訊息格式組成（要登入才能實跑）。
+"""
+from __future__ import annotations
+
+import io
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPT = SKILL / "scripts" / "clasp_output_check.py"
+sys.path.insert(0, str(SKILL / "scripts"))
+
+import clasp_output_check as coc  # noqa: E402
+
+NPM_NOTICE = "npm notice run npx\nnpm notice run 'clasp' push\n"
+
+
+def run(check: str, text: str) -> tuple[int, str]:
+    out, err = io.StringIO(), io.StringIO()
+    old_stdin = sys.stdin
+    sys.stdin = io.StringIO(text)
+    try:
+        with redirect_stdout(out), redirect_stderr(err):
+            code = coc.main([check])
+    finally:
+        sys.stdin = old_stdin
+    return code, out.getvalue() + err.getvalue()
+
+
+class PushTests(unittest.TestCase):
+    def test_skipping_push_fails(self):
+        code, text = run("push", NPM_NOTICE + "Skipping push.\n")
+        self.assertEqual(code, coc.FAILED)
+        self.assertIn("--force", text)
+
+    def test_json_mode_silent_skip_fails(self):
+        code, text = run("push", NPM_NOTICE)
+        self.assertEqual(code, coc.FAILED)
+        self.assertIn("skipped", text)
+
+    def test_pushed_files_pass_and_are_listed(self):
+        output = "Pushed 3 files at 10:00:00 AM.\n└─ appsscript.json\n└─ Code.gs\n└─ index.html\n"
+        code, text = run("push", NPM_NOTICE + output)
+        self.assertEqual(code, coc.OK)
+        self.assertIn("pushed 3 file(s)", text)
+        self.assertIn("index.html", text)
+
+    def test_one_file(self):
+        code, _ = run("push", "Pushed one file at 10:00:00.\n└─ Code.gs\n")
+        self.assertEqual(code, coc.OK)
+
+    def test_pushed_no_files_fails(self):
+        code, _ = run("push", "Pushed no files at 10:00:00.\n")
+        self.assertEqual(code, coc.FAILED)
+
+    def test_up_to_date_passes(self):
+        code, text = run("push", "Script is already up to date.\n")
+        self.assertEqual(code, coc.OK)
+        self.assertIn("up to date", text)
+
+    def test_credentials_error_fails(self):
+        code, text = run("push", "No credentials found.\n")
+        self.assertEqual(code, coc.FAILED)
+        self.assertIn("login", text)
+
+    def test_file_name_that_looks_like_error_still_passes(self):
+        output = "Pushed 2 files at 10:00:00.\n└─ appsscript.json\n└─ admin_policy_enforced.gs\n"
+        code, _ = run("push", output)
+        self.assertEqual(code, coc.OK)
+
+    def test_json_array_output(self):
+        self.assertEqual(run("push", '[\n  "appsscript.json",\n  "Code.gs"\n]\n')[0], coc.OK)
+        self.assertEqual(run("push", "[]\n")[0], coc.OK)
+
+    def test_unrecognised_output_is_not_success(self):
+        code, _ = run("push", "Something unexpected happened\n")
+        self.assertEqual(code, coc.UNKNOWN)
+
+
+class WebAppUrlTests(unittest.TestCase):
+    URL = "https://script.google.com/macros/s/AKfyPLACEHOLDER/exec"
+
+    def test_json_followed_by_plain_line(self):
+        output = '{\n  "url": "%s"\n}\nOpen %s in your browser to continue.\n' % (self.URL, self.URL)
+        code, text = run("web-app-url", NPM_NOTICE + output)
+        self.assertEqual(code, coc.OK)
+        self.assertEqual(text.strip(), self.URL)
+
+    def test_workspace_domain_url(self):
+        url = "https://script.google.com/a/macros/example.org/s/AKfyPLACEHOLDER/exec"
+        code, _ = run("web-app-url", '{"url": "%s"}' % url)
+        self.assertEqual(code, coc.OK)
+
+    def test_missing_deployment_id_fails(self):
+        # 2026-11-29 實跑：clasp 印出這行但結束代碼是 0。
+        code, text = run("web-app-url", "Deployment ID is required.\n")
+        self.assertEqual(code, coc.FAILED)
+        self.assertIn("list-deployments", text)
+
+    def test_no_entry_point_fails(self):
+        code, text = run("web-app-url", "No web app entry point found.\n")
+        self.assertEqual(code, coc.FAILED)
+        self.assertIn("push was not skipped", text)
+
+    def test_dev_url_rejected(self):
+        code, _ = run("web-app-url", '{"url": "https://script.google.com/macros/s/AKfyX/dev"}')
+        self.assertEqual(code, coc.FAILED)
+
+    def test_other_host_rejected(self):
+        code, _ = run("web-app-url", '{"url": "https://example.com/macros/s/AKfyX/exec"}')
+        self.assertEqual(code, coc.FAILED)
+
+    def test_no_json_is_unknown(self):
+        code, _ = run("web-app-url", "Opening something in your browser.\n")
+        self.assertEqual(code, coc.UNKNOWN)
+
+
+class FileStatusTests(unittest.TestCase):
+    # 以下三筆是 2026-11-29 在暫存假專案實跑 `clasp show-file-status --json` 的原文。
+    ALLOWLIST = (
+        '{"filesToPush":["appsscript.json","Code.gs","index.html"],'
+        '"untrackedFiles":[".clasp.json",".claspignore",".env","build/","node_modules/","tests/"]}'
+    )
+    CUSTOM_IGNORE_WITHOUT_NODE_MODULES = (
+        '{"filesToPush":["appsscript.json","Code.gs","index.html","tests/code.test.js",'
+        '"node_modules/pkg/index.js"],"untrackedFiles":[".clasp.json",".claspignore",".env","build/"]}'
+    )
+    DEFAULT_RULES = (
+        '{"filesToPush":["appsscript.json","Code.gs","index.html","build/app.js","tests/code.test.js"],'
+        '"untrackedFiles":[".clasp.json",".env","node_modules/"]}'
+    )
+
+    def test_allowlist_passes(self):
+        code, text = run("file-status", self.ALLOWLIST)
+        self.assertEqual(code, coc.OK)
+        self.assertNotIn("confirm with the user", text)
+
+    def test_node_modules_blocks(self):
+        code, text = run("file-status", self.CUSTOM_IGNORE_WITHOUT_NODE_MODULES)
+        self.assertEqual(code, coc.FAILED)
+        self.assertIn("node_modules/pkg/index.js", text)
+
+    def test_local_build_and_tests_need_review(self):
+        code, text = run("file-status", self.DEFAULT_RULES)
+        self.assertEqual(code, coc.OK)
+        self.assertIn("confirm with the user", text)
+        self.assertIn("build/app.js", text)
+        self.assertIn("tests/code.test.js", text)
+
+    def test_github_folder_is_not_git(self):
+        status = '{"filesToPush":["appsscript.json",".github/x.js"],"untrackedFiles":[]}'
+        self.assertEqual(run("file-status", status)[0], coc.OK)
+
+    def test_empty_push_set_fails(self):
+        self.assertEqual(run("file-status", '{"filesToPush":[],"untrackedFiles":[]}')[0], coc.FAILED)
+
+    def test_missing_manifest_fails(self):
+        code, text = run("file-status", '{"filesToPush":["Code.gs"],"untrackedFiles":[]}')
+        self.assertEqual(code, coc.FAILED)
+        self.assertIn("appsscript.json", text)
+
+    def test_project_error_fails(self):
+        self.assertEqual(run("file-status", "Project settings not found.\n")[0], coc.FAILED)
+
+    def test_plain_text_is_unknown(self):
+        self.assertEqual(run("file-status", "Tracked files:\n└─ Code.gs\n")[0], coc.UNKNOWN)
+
+
+class CliTests(unittest.TestCase):
+    def test_exit_codes_through_a_real_pipe(self):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "push"],
+            input="Skipping push.\n", capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, coc.FAILED)
+        self.assertIn("--force", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_input_file_and_missing_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "out.txt"
+            path.write_text('{"url": "https://script.google.com/macros/s/AKfyX/exec"}', encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(coc.main(["web-app-url", "--input", str(path)]), coc.OK)
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(coc.main(["web-app-url", "--input", str(Path(tmp) / "none.txt")]), coc.UNKNOWN)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CLASP_SETUP_TESTS_TEST_CLASP_OUTPUT_CHECK_PY_EF94F997B4
 
 test -f "{{SYNC_ROOT}}/skills/clasp-setup/SKILL.md" && echo "clasp-setup installed for Codex, Claude, and AntiGravity"
 ````

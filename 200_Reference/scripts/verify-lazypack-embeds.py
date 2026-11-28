@@ -90,7 +90,7 @@ def main() -> int:
     identical = differs = missing = 0
 
     # Same table as EXCLUDED_SKILL_FILES in sync-lazypack-embeds.py: downloaded at install time.
-    skipped = {"social-cards": {"assets/fonts/NotoSansTC-Regular.otf", "assets/fonts/NotoSansTC-Bold.otf"}}.get(args.skill, set())
+    skipped = {"social-cards": {f"assets/fonts/NotoSansTC-{w}.otf" for w in ("Regular", "Medium", "Bold", "Black")}}.get(args.skill, set())
     for current, directories, filenames in os.walk(source):
         directories[:] = sorted(d for d in directories if d not in SKIP_DIRS)
         for filename in sorted(filenames):
