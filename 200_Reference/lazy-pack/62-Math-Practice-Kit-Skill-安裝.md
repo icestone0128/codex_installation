@@ -133,13 +133,17 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/NOTICE.md" <<'AGENT_LAZYPACK_MATH_
 
 Both sources are Copyright (c) 2026 mathruffian-dot and licensed under the MIT License; the license text is included as `LICENSE` (and again as `assets/games/LICENSE`, which `new_game.py` copies into every new game folder).
 
-- `mathruffian-dot/math-game-templates` — `assets/games/` keeps the student side of the T3 step-board and T7 chain-match games with their content packs and tests. Local changes: `site/shared/backend.js` is reduced to its local (browser storage) mode with no cloud backend, rooms or health probe; both `app.js` and `index.html` files drop room, waiting and class-end screens; the teacher pages, analytics, QR and CSV helpers, the T1 battle game, the Cloudflare worker, migrations and deploy files are not included. The design rules, template catalogue, T5 design card and per-game guides are rewritten in `references/`. Later local changes: step-board `engine.js` adds `uiPlacementForRule`; both games default to nickname login, add `errLabel` to answer events and debug hooks; step-board adds a choose-the-rule-first mode (`?mode=rule`) with `rules`／`ruleOf` in the three content packs; the start-screen radio width bug is fixed; chain-match's replay link uses the current URL; `_suite.mjs` only uses placements the UI allows and rejects distractors equal in value to a correct card. `my-log.html` and `shared/mylog.js` are rewritten from the idea of its data-and-report guide (download pattern after `csv.js`); the single-player coordinate battleship in `coord-plane` takes the idea of its T4 design card with new code. Each copied file starts with a one-line source note.
+- `mathruffian-dot/math-game-templates` — `assets/games/` keeps the student side of the T3 step-board and T7 chain-match games with their content packs and tests. Local changes: `site/shared/backend.js` is reduced to its local (browser storage) mode with no cloud backend, rooms or health probe; both `app.js` and `index.html` files drop room, waiting and class-end screens; the teacher pages, analytics, QR and CSV helpers, the T1 battle game, the Cloudflare worker, migrations and deploy files are not included. The design rules, template catalogue, T5 design card and per-game guides are rewritten in `references/`. Later local changes: step-board `engine.js` adds `uiPlacementForRule`; both games default to nickname login, add `errLabel` to answer events and debug hooks; step-board adds a choose-the-rule-first mode (`?mode=rule`) with `rules`／`ruleOf` in the three content packs; the start-screen radio width bug is fixed; chain-match's replay link uses the current URL; `_suite.mjs` only uses placements the UI allows and rejects distractors equal in value to a correct card; step-board's `app.js`/`style.css` accept a `{br: true}` line-break token and the content list adds `word-problem`. `my-log.html` and `shared/mylog.js` are rewritten from the idea of its data-and-report guide (download pattern after `csv.js`); the single-player coordinate battleship in `coord-plane` takes the idea of its T4 design card with new code. Each copied file starts with a one-line source note.
 - `mathruffian-dot/teaching-exam-skills` — the exam, context-question and mini-game workflows (`jh-math-exam`, `jh-math-context-questions`, `teaching-minigames`) are rewritten in `references/`. `scripts/make_exam_docx.py` turns the source's per-run document instructions into one reusable generator with a recursive OMML parser and added checks. The `assets/minigames/` templates (six basic types plus two warm-ups) are rewritten from scratch. Removed: image generation that needs an API key, GitHub token publishing and the external QR service. The geometry renderer from the same repository lives in the companion `math-concept-page` skill and is called from there.
 - `mathruffian-dot/math-game-templates` (2026-11-28, commit `2962322`) — the misconception code pools for polynomial division and ratio in `references/game-design.md` §5 come from the tug-of-war sample banks `site/games/tug-of-war/bank.js` and `bank-ratio.js`; the code identifiers are kept so logs stay comparable, the Chinese descriptions are rewritten, and no questions are copied.
 
 ## Adapted source with a different copyright holder (MIT)
 
 - `mathruffian-dot/math-classroom-kit` — Copyright (c) 2026 Health Classroom Kit / Math Classroom Kit contributors, MIT License; full text in `LICENSE-math-classroom-kit`. `scripts/check_items.py` re-implements the answer-checking rules of its `scripts/quiz-src/quizlib.py` (`check_item`); `references/diagnosis-items.md` rewrites its analysis-item types, confidence check, 0–3 essay rubric and spaced-review ideas in our own words. Further single-player game logic adapted from it is noted in the header of each game file.
+
+## Written for this skill (2026-11-28)
+
+- `assets/games/site/games/fluency-drill/` (timed fluency rounds with level-up), `step-board/content/word-problem.js` (word-problem equation set-up), the four quadratic-function levels in `coord-plane`, and `scripts/check_proof.py` (two-column proof checking) are new code with no upstream source. `fluency-drill/render-math.js` is an unchanged copy of the step-board file from `math-game-templates` and keeps its source note. The word-problem content applies the "assign roles before writing the equation" scaffold credited below.
 
 ## Ideas only, no code or text copied
 
@@ -165,10 +169,10 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/SKILL.md" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SKILL_MD_0E95F5A366'
 ---
 name: math-practice-kit
-description: "觸發：國中數學段考或小考出題、雙向細目表、生活情境題、把教材做成練習小遊戲、拖拉解題遊戲。"
+description: "觸發：國中數學段考或小考出題、雙向細目表、證明題、生活情境題、計算熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
-  short-description: "國中數學出題（Word 題目卷＋答案卷＋雙向細目表）與單人練習／理解小遊戲"
-  version: "0.1.0"
+  short-description: "國中數學出題（Word 題目卷＋答案卷＋雙向細目表、證明題）、熟練練習與單人練習／理解小遊戲"
+  version: "0.2.0"
   last-updated: "2026-11-28"
 ---
 
@@ -178,10 +182,11 @@ metadata:
 
 | 模式 | 觸發例 | 讀 | 主要工具 |
 | :-- | :-- | :-- | :-- |
-| A 段考／小考出題 | 「出一份七上一元一次方程式 10 題小考，附雙向細目表」 | `references/exam-paper.md` | `scripts/make_exam_docx.py`（JSON 規格 → 題目卷＋答案卷；`meta.bloom_levels` 4 或 6、`blueprint_rows: codes` 用學習內容當列、`time_minutes`；小題可各自標 `codes`；`--check --verify-codes` 先檢查） |
+| A 段考／小考出題 | 「出一份七上一元一次方程式 10 題小考，附雙向細目表」「出三題全等證明：理由填空、排序、找錯」 | `references/exam-paper.md`（證明題、數線與統計圖附圖都在裡面） | `scripts/make_exam_docx.py`（JSON 規格 → 題目卷＋答案卷；`meta.bloom_levels` 4 或 6、`blueprint_rows: codes` 用學習內容當列、`time_minutes`；小題可各自標 `codes`；題目加 `proof` 印兩欄證明表；`--check --verify-codes` 先檢查） |
 | B 生活情境非選題 | 「出 5 題跟時事有關的情境題，含詳解」 | `references/context-questions.md` | `scripts/make_exam_docx.py` |
 | C 重點小遊戲 | 「把這份講義每個重點做成一個小遊戲」「上課前來個暖身」 | `references/minigames.md` | `assets/minigames/` 八型單檔：選擇、填充、配對、是非、排序、翻牌，以及暖身兩型「哪一個不一樣」「估一估」；雙擊就能玩 |
-| D 理解型單人遊戲 | 「做一個一步一步拖卡片解方程式的遊戲」「做比例式連線消除」「坐標平面描點、畫直線的遊戲」「十字交乘練習」「做一個單人闖關解謎」 | `references/game-design.md`，再看 `step-board.md`（T3 拖拉解題板，`?mode=rule` 先選規則再填下一行）／`chain-match.md`（T7 連線消除）／`coord-plane.md`（坐標平面 10 關＋單人座標軍艦棋）／`cross-factor.md`（八上十字交乘）／`solo-puzzle.md`（T5 闖關，範例 `radical-make.md` 根式湊數、`cipher-quest.md` 數學密碼關） | `assets/games/`（本機模式，不連任何後端）、`scripts/new_game.py`、`scripts/check_game.py`、`scripts/bundle_single.py` |
+| D 理解型單人遊戲 | 「做一個一步一步拖卡片解方程式的遊戲」「應用題列式練習」「做比例式連線消除」「坐標平面描點、畫直線的遊戲」「二次函數頂點、平移的遊戲」「十字交乘練習」「做一個單人闖關解謎」 | `references/game-design.md`，再看 `step-board.md`（T3 拖拉解題板，`?mode=rule` 先選規則再填下一行，`?content=word-problem` 應用題列式）／`chain-match.md`（T7 連線消除）／`coord-plane.md`（坐標平面 11 關＋九下二次函數 4 關）／`cross-factor.md`（八上十字交乘）／`solo-puzzle.md`（T5 闖關，範例 `radical-make.md` 根式湊數、`cipher-quest.md` 數學密碼關） | `assets/games/`（本機模式，不連任何後端）、`scripts/new_game.py`、`scripts/check_game.py`、`scripts/bundle_single.py` |
+| E 熟練練習 | 「整數四則算太慢，做大量練習」「分數、解方程式、乘法公式計時練習，會自己升級」 | `references/fluency-drill.md` | `new_game.py fluency-drill`：一回合 10 題隨機題、數字鍵作答、計時，又對又快升級、錯太多退一級；內建整數、分數、一元一次方程式、乘法公式 |
 
 `python3 scripts/new_game.py --list` 列出所有範本；`new_game.py <範本> <目的地> --slug <代碼>` 複製一份新的（目的地已存在就停，不覆寫）；同一個網站再加遊戲用 `--add`，共用同一份 `my-log.html`。
 
@@ -200,6 +205,7 @@ metadata:
 - 對戰、全班同步、老師開房間的多人遊戲：這個 skill 只做單人版。
 - 需要 API key、Wayground、雲端部署或 GitHub token 的流程：不走這些路線。要上線分享屬於對外發布，先問使用者，再交給 `netlify-deploy`。
 - 自動批改學生作答、成績分析：不在範圍內，也不讀任何學生資料。
+- 批改作業、改考卷、證明題與畫圖題的批改 → `homework-grader`（本 skill 只出題、寫模範答案與 0～3 分規準）。
 
 ## 相依：math-concept-page
 
@@ -210,10 +216,10 @@ metadata:
 python3 ../math-concept-page/scripts/content_repo.py path            # 教材 repo 在不在
 python3 ../math-concept-page/scripts/content_repo.py questions --code A-7-3 --json
 python3 ../math-concept-page/scripts/classroom_kit.py homework --code A-8-4 --json   # 第二來源（選用）：作業與選擇題，含課綱代碼、詳解、SVG 圖
-python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json out/fig/
+python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json out/fig/   # 幾何圖，以及數線、統計圖、樹狀圖、三視圖、展開圖
 ```
 
-`content_repo.py`、`new_game.py`、`bundle_single.py` 只用標準函式庫，`python3` 就能跑；`make_exam_docx.py`、`check_items.py`、`check_game.py` 需要 python-docx、SymPy、playwright，一律用 `python-tools-python`。
+`content_repo.py`、`new_game.py`、`bundle_single.py`、`check_proof.py` 只用標準函式庫，`python3` 就能跑；`make_exam_docx.py`、`check_items.py`、`check_game.py` 需要 python-docx、SymPy、playwright，一律用 `python-tools-python`。
 
 找不到 `../math-concept-page/` 時停下來，請使用者先安裝它（LazyPack Item 61），不要自己複製一份幾何腳本。Python 用三個 Agent 共用的 `python-tools-python`（shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`）。
 
@@ -225,7 +231,8 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 
 ## 自動驗答案與分析題
 
-- 選擇題加 `check` 欄位（`value`／`form`／`statement`／`relation`），`make_exam_docx.py` 每次執行（含 `--check`）都會呼叫 `scripts/check_items.py` 用 SymPy 驗答案，驗不過就一個檔都不寫；沒有 `check` 的題目會警告「未自動驗證」。格式見 `references/exam-paper.md`〈自動驗答案〉。
+- 選擇題加 `check` 欄位（`value`／`form`／`statement`／`relation`／`proof`），`make_exam_docx.py` 每次執行（含 `--check`）都會呼叫 `scripts/check_items.py` 用 SymPy 驗答案，驗不過就一個檔都不寫；沒有 `check` 的題目會警告「未自動驗證」。格式見 `references/exam-paper.md`〈自動驗答案〉。
+- 證明題（理由填空、步驟排序、找錯的依據、完整證明）寫在 `proof` 欄位：`scripts/check_proof.py` 把每一步代入一組具體坐標驗證，並檢查全等性質、對應邊角等理由的依據真的在前面；選擇題的四個選項也由它驗。格式見 `references/exam-paper.md`〈證明題〉，題型選擇與 0～3 分規準見 `references/diagnosis-items.md`。
 - 同一題位用 `variants` 放三題同型換數字，`--variant K` 產生平行卷，給複習與變形測試用。
 - 找錯、判斷＋理由、反推缺少的條件、多步推理這四種分析題，以及信心勾選（`layout.confidence_boxes`）、會考非選 0～3 分自評（小題的 `rubric`）、間隔複習，讀 `references/diagnosis-items.md`；它也說明怎麼從學生實際的錯挑題型。
 
@@ -233,7 +240,7 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 ## 共用流程
 
 1. **範圍與課綱**：用 `content_repo.py curriculum --code …` 查學習內容與學習表現的實際代碼與敘述，不憑記憶寫代碼。
-2. **找真實素材**：`questions` 找同代碼的題目（例題、難度參考）、`concepts` 與 `notes` 找這個單元學生真的會犯的錯（`trap`、觀念補強的審題筆記）。誘答選項、遊戲的誤解代碼都從這裡來。引用題庫題目時寫題號，不改寫成自己出的。有裝第二來源 `math-classroom-kit` 時，八上根式到十字交乘、九上相似應用與圓這幾節再用 `classroom_kit.py quiz`／`homework`／`rubrics` 找換數字題、作業與 0～3 分評分範例（`../math-concept-page/references/content-sources.md`〈第二來源〉）。
+2. **找真實素材**：`questions` 找同代碼的題目（例題、難度參考）、`concepts` 與 `notes` 找這個單元學生真的會犯的錯（`trap`、觀念補強的審題筆記）。誘答選項、遊戲的誤解代碼都從這裡來。引用題庫題目時寫題號，不改寫成自己出的。有裝第二來源 `math-classroom-kit` 時，八上根式到十字交乘、九上相似應用與圓這幾節再用 `classroom_kit.py quiz`／`homework`／`rubrics` 找換數字題、作業與 0～3 分評分範例（`../math-concept-page/references/content-sources.md`〈第二來源〉）。題目或題型不夠時，照 `references/item-sources.md` 的順序往下找（專案 `AGENTS.md` 指定的題庫來源，最後才上網並註明網址與年份），改編一律改寫或換數字。
 3. **做**：照該模式的 reference。
 4. **自己驗算**：每一題答案、每一條詳解、遊戲裡每一條判斷規則，都用 Python（sympy）或第二種解法驗一次；遊戲內容包要跑它的自動測試。
 5. **看成品**：Word 轉 PDF 再轉圖逐頁看；遊戲用本機伺服器在瀏覽器實際玩一輪（見下方三個 Agent 做法）。
@@ -256,7 +263,9 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 - 使用者說「修訂版 Bloom」或「六個層次」就用 `bloom_levels: 6`（記憶、理解、應用、分析、評鑑、創造）；沒指定時用台灣段考常見的四級（評鑑、創造併入分析），並在回報說明用了哪一種。
 - 題目卷不能洩題：不出現答案、詳解、認知層次名稱；雙向細目表放答案卷。腳本會掃描，但題幹正常用到「分析」「理解」這類字也會被警告，要人工判斷。
 - OMML 方程式片段不能以 `=`、`<`、`>`、`×` 這類符號開頭或結尾，LibreOffice 會多畫一個「¿」並吃掉符號；括號不要用 Word 的分隔符號物件，會被畫成細直線。`make_exam_docx.py` 已處理，自己寫 OMML 時要注意。
-- 六款理解型遊戲（拖拉解題板、連線消除、坐標平面、十字交乘、根式湊數、密碼關）是 ES modules，雙擊 `index.html`（`file://`）打不開：起本機伺服器，或用 `bundle_single.py` 打包成單檔（會自動附上授權聲明）；八型小遊戲是單檔，雙擊就能玩。
+- 七款遊戲範本（拖拉解題板、連線消除、坐標平面、十字交乘、根式湊數、密碼關、熟練練習）是 ES modules，雙擊 `index.html`（`file://`）打不開：起本機伺服器，或用 `bundle_single.py` 打包成單檔（會自動附上授權聲明）；八型小遊戲是單檔，雙擊就能玩。
+- 證明題的 `points` 要真的符合題意（等腰就真的等腰、中點就真的在中間），`fact` 的頂點順序就是對應順序；腳本回報「未檢查理由」的步驟，代表那個理由沒有規則可驗，要自己核對。
+- 考卷要數線、統計圖、樹狀圖、三視圖、展開圖時呼叫 `math-concept-page` 的畫圖工具（`type` 名稱見 `references/exam-paper.md`〈圖〉）；它回報不認得那個 `type`，就請使用者更新 `math-concept-page`，不在本 skill 另寫畫圖程式。
 - 遊戲預設用暱稱登入；要「班級-座號」才加 `?ns=class`。遊戲和 `my-log.html` 要用同一個網址與連接埠開（`localhost` 和 `127.0.0.1` 算不同來源，紀錄會讀不到）。
 - 設計誘答時比「值」不比「文字」：「15」和「+15」文字不同但值相同，放進某一格可能反而成立；內容包測試會檢查。
 - 複製遊戲範本做新遊戲時要改 `GAME_ID`，否則會和範本共用瀏覽器裡的進度資料；一律用 `new_game.py`，它也會改測試的路徑。
@@ -274,8 +283,8 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 
 ## 驗收
 
-- 出題：題目卷與答案卷都打開看過；每題答案驗算過；雙向細目表的代碼來自 `curriculum_108.json`，配分加總正確；題目卷不洩題。
-- 遊戲：本機伺服器下能玩完一輪、沒有 console error；每條誤解規則都能被觸發並顯示錯在哪；隨機題的自動測試通過。
+- 出題：題目卷與答案卷都打開看過；每題答案驗算過；雙向細目表的代碼來自 `curriculum_108.json`，配分加總正確；題目卷不洩題。證明題的兩欄表沒有被擠爛，`check_proof.py` 每一步都通過；完整證明附 0～3 分規準。
+- 遊戲：本機伺服器下能玩完一輪、沒有 console error；每條誤解規則都能被觸發並顯示錯在哪；隨機題的自動測試通過。熟練練習至少跑完一回合，看得到結算與升降級。
 - 回報寫明產出位置、開啟方式、引用的題號、仍未驗證的部分。
 
 ## 授權與來源
@@ -288,7 +297,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/agents/openai.yaml")
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/agents/openai.yaml" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
   display_name: "國中數學出題與單人練習遊戲"
-  short_description: "國中數學段考出題（Word＋雙向細目表）、情境題、重點小遊戲、拖拉解題與連線消除"
+  short_description: "國中數學段考出題（Word＋雙向細目表、證明題）、情境題、熟練練習、重點小遊戲、拖拉解題與坐標平面"
   default_prompt: "用 $math-practice-kit 幫我出國中數學（年級、單元）的小考，或把教材做成單人練習小遊戲。"
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_AGENTS_OPENAI_YAML_DEB9755D27
 
@@ -539,6 +548,694 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample-geometry.json" 
   "options": {"format": "svg"}
 }
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_EXAM_SAMPLE_GEOMETRY_JSON_41A9DA52C6
+
+# math-practice-kit/assets/exam-sample-proof-bowtie.png
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample-proof-bowtie.png")"
+python3 - "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample-proof-bowtie.png" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_EXAM_SAMPLE_PROOF_BOWTIE_PNG_4A5688D72A'
+import base64
+from pathlib import Path
+import sys
+payload = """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"""
+Path(sys.argv[1]).write_bytes(base64.b64decode(payload))
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_EXAM_SAMPLE_PROOF_BOWTIE_PNG_4A5688D72A
+
+# math-practice-kit/assets/exam-sample-proof-iso.png
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample-proof-iso.png")"
+python3 - "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample-proof-iso.png" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_EXAM_SAMPLE_PROOF_ISO_PNG_E0B3ACA0C7'
+import base64
+from pathlib import Path
+import sys
+payload = """iVBORw0KGgoAAAANSUhEUgAAAZYAAAE4CAIAAAD3jEJfAAAABmJLR0QA/wD/AP+gvaeTAAATNElE
+QVR4nO3de0yV9QPH8S8HMTIrvKzCJd7ygjCnpqBWppaXVSI1FWsVanbT8hJrNasVTtdyXtBmaa2o
+LE0r5zJFm7SJJhppU9FkyhJzmkDiBZ0gHH5/PP2Ox/Mc4Fye8zzP9/u8X3+dPcD6btSnw5tzHqIa
+GhoEAMjJZfUBACB0TBgAiTFhACTGhAGQGBMGQGJMGACJMWEAJMaEAZAYEwZAYkwYAIkxYQAkxoQB
+kBgTBkBiTBgAiTFhACTGhAGQGBMGQGJMGACJMWEAJMaEAZAYEwZAYkwYAIkxYQAkxoQBkBgTBkBi
+TBgAiTFhACTGhAGQGBMGQGJMGACJMWEAJMaEAZAYEwZAYkwYAIkxYQAkxoQBkBgTBkBiTBgirqSk
+pHPnzm632+qDQEFMGCJu9uzZZWVlf/31l9UHgYKYMETWpk2btm7dKoQoLi62+ixQEBOGCKqtrX3t
+tde0x4cPH7b2MFASE4YIWrp0aW1tbbdu3QTPwhAZTBgi5fTp0/Pnz1+4cGH//v0Fz8IQGUwYIuXN
+N9/s27dvRkZGUlKSEKKkpKSurs7qQ0E1Law+ANRUWFi4Zs2avXv3CiGSk5OFEDU1NcePH+/Vq5fV
+R4NSeBYG47nd7pkzZz777LP33nuvEEJ7FibIYYgAnoXBeLm5ub///ntaWtqnn34qhPD8/Hj48OHx
+48dbejSohgmDwS5cuDB37tyUlJTCwkLPxTZt2lRVVfEsDIZjwmCw7OzsFi1a7NixIzY21nNx4sSJ
+3333Hb+UhOGYMBipuLj4ww8/XL58ufd+CSF69uwphDh27FhtbW3Lli0tOh0URM6HYRoaGqZPnx4f
+Hz9t2jSfD2kTVldXd+TIESuOBmUxYTCG2+1+7733du7cOWzYsJiYGJ+PlpeXaw+090sCRolqaGiw
++gxQwVNPPbV27VohRGxsbHp6uvZYCFFVVZWWllZUVFRTU6NdGTFiRH5+vmUHhVqYMAAS4wdJABJj
+wgBIjAkDIDEmDIDEmDAAEmPCAEiMCQMgMSYMgMSYMAASY8IASIwJAyAx7heGSKmsrPztt99qamr6
+9Omj/SlJwHBMGCLi22+/XbBgwZUrV4QQLpcrIyMjOzs7Ojra6nNBNdypAsYrLi5OT0/3+Vfr7bff
+njJlilVHgqpoYTBeXl6e/n+NmzdvtuQwUBsTBuOdP39ef/HChQvmnwTKY8JgPL/xvkuXLuafBMpj
+wmC8hISEqKgon4u33367JYeB2sj5MFhFRcXYsWMrKip8rrtcrs8++2zo0KGWnAqq4lkYjFRfXz9n
+zhxtvxITE7WLAwcOFEK43e6srKyzZ89aeT4ohwmDkXJycgoLC4UQ7du3f+GFF7SL/fv3f+CBB4QQ
+586dmzVrVn19vZVHhFqYMBimsLBw1apVQgiXy7VkyZK4uDjtelRU1OLFi++8804hRFFRUU5OjpWn
+hFqYMBijoqJizpw52jOsmTNn3nfffd4fbdeu3dKlS7VX569cubKgoMCaU0I5TBgM4J3ABg0aNH36
+dP3npKamvvrqq4IoBkMxYTCAdwLzPNvSmzFjBlEMxmLCEC6fBHbHHXc09pkul4soBmMxYQhL0wlM
+jygGYzFhCF0gCUyPKAYDMWEIXYAJTI8oBqMwYQhR4AlMjygGozBhCEWwCUyPKAZDMGEIWmgJTI8o
+hvAxYQhayAlMjyiGMDFhCE44CUyPKIYwMWEIQvgJTI8ohnAwYQiUUQlMjyiGkDFhCJSBCUyPKIbQ
+MGEIiLEJTI8ohtAwYWheJBKYHlEMIWDC0IzIJTA9ohiCxYShGRFNYHpEMQSFCUNTIp3A9IhiCAoT
+hkaZk8D0iGIIHBMG/8xMYHpEMQSICYN/JicwPaIYAsGEwQ/zE5geUQyBYMLgy6oEpkcUQ7OYMNzA
+2gSmRxRD05gw3MDyBKZHFEMTmDBcZ4cEpkcUQxOYMPzHPglMjyiGxjBhEMJ+CUyPKAa/mDAIYcsE
+pkcUgx4TBpsmMD2iGPSYMKezcwLTI4rBBxPmaPZPYHpEMXhjwhxNigSmRxSDBxPmXLIkMD2iGDyY
+MIeSK4HpEcWgYcKcSMYEpkcUg2DCnEnSBKZHFAMT5jjyJjA9ohiYMGeRPYHpEcUcjglzEDUSmB5R
+zMmYMAdRJoHpEcUciwlzCpUSmB5RzLGYMEdQL4HpEcWciQlTn6oJTI8o5kBMmPoUTmB6RDGnYcIU
+p3YC0yOKOQ0TpjInJDA9opijMGHKck4C0yOKOQcTpixHJTA9ophDMGFqcloC0yOKOQQTpiBnJjA9
+opgTMGGqcXIC0yOKKY8JU43DE5geUUxtTJhSSGB6RDG1MWHqIIE1hiimMCZMESSwphHFVMWEKYIE
+1iyimJKYMBWQwAJBFFMSEyY9EljgiGLqYcLkRgILFlFMMUyY3EhgISCKqYQJkxgJLDREMZUwYbIi
+gYWDKKYMJkxKJLDwEcXUwIRJiQRmCKKYApgw+ZDAjEIUUwATJhkSmLGIYrJjwmRCAosEopjUmDCZ
+kMAihCgmLyZMGiSwyCGKyYsJkwMJLNKIYpJiwiRAAjMHUUxGTJgESGCmIYpJhwmzOxKYmYhi0mHC
+bI0EZj6imFyYMPsigVmFKCYRJsy+SGAWIorJggmzKRKYtYhismDC7IgEZgdEMSkwYbZDArMPopj9
+MWG2QwKzFaKYzTFh9kICsxuimM0xYTZCArMnopidMWF2QQKzM6KYbTFhdkECszmimD0xYbZAArM/
+opg9MWHWI4HJgihmQ0yYxUhgciGK2Q0TZjESmHSIYrbChFmJBCYjopitMGGWIYHJiyhmH0yYNUhg
+siOK2QQTZg0SmAKIYnbAhFmABKYGopgdMGFmI4GphChmOSbMVCQw9RDFrMWEmYoEpiSimIWYMPOQ
+wFRFFLMQE2YSEpjaiGJWYcLMQAJzAqKYJZgwM5DAHIIoZj4mLOJIYM5BFDMfExZZJDCnIYqZjAmL
+IBKYMxHFzMSERRAJzLGIYqZhwiKFBOZkRDHTMGERQQIDUcwcTJjxSGDQEMVMwIQZjwQGD6JYpDFh
+BiOBwRtRLNKYMCORwKBHFIsoJswwJDA0higWOUyYYUhgaAJRLEKYMGOQwNA0oliEMGEGIIEhEESx
+SGDCwkUCQ+CIYoZjwsJFAkNQiGLGYsLCQgJDsIhixmLCQkcCQ2iIYgZiwkJEAkM4iGJGYcJCRAJD
+mIhihmDCQkECQ/iIYoZgwoJGAoNRiGLhY8KCQwKDsYhiYWLCgkMCg+GIYuFgwoJAAkMkEMXCwYQF
+igSGyCGKhYwJCwgJDJFGFAsNExYQEhhMQBQLARPWPBIYzEEUCwET1gwSGMxEFAsWE9YUEhjMRxQL
+ChPWFBIYLEEUCxwT1igSGKxCFAscE+YfCQzWIooFiAnzgwQGOyCKBYIJ84MEBpsgijWLCfNFAoN9
+EMWaxYTdgAQGuyGKNY0Ju44EBnsiijWBCbuOBAbbIoo1hgn7DwkMdkYUawwTJgQJDDIgivnFhJHA
+IA2imB4TRgKDTIhiPpw+YSQwyIUo5sPRE0YCg4yIYt6cO2EkMMiLKObh3AkjgUFqRDGNQyeMBAbZ
+EcU0TpwwEhjUQBQTDpwwEhhUQhRz3ISRwKAYh0cxZ00YCQzqcXgUc9CEkcCgKidHMadMGAkManNs
+FHPKhJHAoDxnRjFHTBgJDE7gzCim/oSRwOAcDoxiik8YCQxO47QopviEkcDgQI6KYipPGAkMzuSo
+KKbshJHA4GTOiWJqThgJDHBIFFNzwkhggHBGFFNwwkhggMYJUUy1CSOBAd6Uj2JKTRgJDNBTO4op
+NWEkMMAvhaOYOhNGAgMao3AUU2TCSGBA01SNYipMGAkMCISSUUyFCSOBAQFSL4pJP2EkMCBw6kUx
+uSeMBAYES7EoJuWEbd68OSMjY8iQISNHjiSB2dOlS5fWr1+vPd6+ffuJEycsPQ5u4B3FXnzxxcGD
+B48dO3bFihU1NTVWHy1oUQ0NDVafITjLly9ftmyZ95VWrVrl5+fzI6R9XL16ddy4ccePH/dcadWq
+1YYNG7p3727hqeDN7XY/8cQThw4d8r44ZMiQr776KioqyqpThUCyCauurh44cGBtba33RZfL9fjj
+j8fExFh1KvgoLS0tKiryudipU6fBgwdbch74tW3btqqqKp+LX3zxhdb7ZdHCkn9qdXX1O++843Px
+lltu6d69e48ePVJTU10u/z/hHjt2zGe/hBBut/uHH36IyEFhnLKysrKyMqtPgWYcOXIkkAlzu90F
+BQXff//9n3/+WVlZGRsb27lz5169enXs2HHDhg1btmwx4agaayasVatWmZmZ77//vpZLevTokZmZ
+eeDAgRUrVpw/f37MmDFr1qxp06aN3y80/bCAg9x8883Nfk5RUdFLL720f//+hISEqVOnJicnV1ZW
+5uXlzZs3TwgxfPjwyB/zOit/kPz888+fe+45IcS6desmTpwohNixY8ewYcOEELNmzfL761632z1i
+xIi///7b++Jdd9318ccfN/bEDeYrLi5+6623fC4++eSTkyZNsuQ88GvZsmW//PKL95Xo6Ojt27cn
+JCQ08VXffPPN5MmT6+rqZs6cuXjx4hYtrj8NysrKWrJkyezZs5cuXRqpQ+s1WCczM1MIER0dfe7c
+Oc/Fzp07CyGSkpIa+6p9+/alpqZ2/b/U1NR9+/aZcl4EYdGiRffcc4/n2zR58uQrV65YfSjcoLKy
+Mi0tzfM96tWr19dff930l6xfv157rvD666/rP3rx4sWYmJjc3NyIHLcRVj4L69Chw5kzZwYPHrx7
+927PnrZt2/b8+fPJyck+vyvxVl1dvWXLllOnTt19992PPPJI69atzToyglBSUlJQUFBTU9OnT5+h
+Q4dafRz4UV9fn5+ff+TIkbi4uIceeqhjx45NfPK///6bmJhYUVGRkpKye/duv2+DefDBB3Nycvr1
+6xexI+uYuZfeDhw4oB0gOzvbc/Hnn3/WLvrdeAAWmjJlivaf56ZNmxr7nIsXL9bX15t5Ksv60bZt
+27QHY8aMEUJcu3Zt/fr16enpQoj09PT58+dbdTAAekVFRbm5uUKI5OTkRx99tLFPu/XWW02u0tb8
+RlJ4TdiMGTMuX7586tSpS5cujR07Njs729RnoQACkJ+frz14/vnnbfXaV2sm7MqVK7t27RJCjB49
++uWXX66oqCgoKFi9enVeXl5iYiITBtjNH3/8oT3o3bu3tSfxYc2E7dixQ3s31qRJk8aNGyeEmDZt
+WpcuXebNm7dw4cL+/ftnZGRYcjAAfnkmzG7vErOmhXl+ihw1apTn4vjx47UHmzZtsuBMABpXXV2t
+PbDbm5GtnLDk5OQOHTp4LnpeI/fPP/9YcioAjfH8/Hjq1ClrT+LDggk7efLk0aNHhRCjR4/2vu65
+b1FKSor5pwLQhIEDB2oPtDsk65WVlS1YsMDEE/3Hggn76aeftAcjR470XKyoqHj33XeFELfddtsz
+zzxj/qkANCErK0t72/K8efP0txXbs2fPqFGjBgwYYP7BzM75V69e/eCDD7THe/fuTUlJOX369J49
+e+bOnVteXt62bdt169YlJiaafCoYxe89SGJjY+Pj4+Pj4wcNGtT0679hW+3bt8/JyZk6dWppaemQ
+IUNWrlzZr1+/hoaGgwcPrlq1atu2bRs3brTmtQRmvo52586dnTp18jlATExM165dhw8fvnDhwkuX
+Lpl5Hhiuvr5+//79EyZM0L65Xbp0WbBgwRtvvJGWlta6deuWLVu+8sorZ86csfqYCNHOnTs9bwK/
+6aabXC5XdHT0uHHjTpw4YdWRJLvlIaTguQfJ2rVrPXenOHbs2IQJEw4cOJCQkLBv37727dtbekaE
+yO12l5aWHjp0qLy8vGPHjv369fP+pZz5mDAYb/LkyV9++aXL5SovL2/Xrp3nemlpac+ePevr6x97
+7DFeOgNDcI8tGE97u/6AAQO890sI0a1bN+1tsFu3bvW8zggIBxMGgx08ePDMmTPi/2/g96EV37q6
+uj179ph9MqiICYPBPG+98HndnyY+Pl578Ouvv5p3JqiLCYPBtAmLi4tLTU3Vf/Ts2bPaA/7iFAzB
+hMFInnuQPPzww37v6un545KeV3sD4WDCYCTPPUj8hrBr1679+OOP2mNLXskN9TBhMFLTISwvL6+y
+slIIMWzYML9/ZA8IFq8Lg5ESExOPHj2alJRUXFzs86GrV6/27du3pKQkLi5Oe4GrJSeEYngWBsM0
+dg8STVZWVklJiRDik08+Yb9gFCYMhvHcg8T7TpZCiMuXL2dkZHz00Uft2rXLzc31vIMSCJ9lf/4D
+ivG+B8np06erqqqqqqpOnjy5cePG1atXnzt3LjMzc9GiRbw1EsaihcEAu3btevrpp8vKyrwvxsXF
+JSYm9u7dOykp6f777+dVFIgEJgyAxGhhACTGhAGQGBMGQGJMGACJMWEAJMaEAZAYEwZAYkwYAIkx
+YQAkxoQBkBgTBkBiTBgAiTFhACTGhAGQGBMGQGJMGACJMWEAJMaEAZAYEwZAYkwYAIkxYQAkxoQB
+kBgTBkBiTBgAif0PfEh0mtCFrKEAAAAASUVORK5CYII="""
+Path(sys.argv[1]).write_bytes(base64.b64decode(payload))
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_EXAM_SAMPLE_PROOF_ISO_PNG_E0B3ACA0C7
+
+# math-practice-kit/assets/exam-sample-proof.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample-proof.json")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample-proof.json" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_EXAM_SAMPLE_PROOF_JSON_3F6477EF80'
+{
+  "meta": {
+    "school_year": "115",
+    "semester": "一",
+    "grade": "八年級",
+    "exam_name": "全等證明小考",
+    "scope": "第四冊 第3章 三角形的基本性質（全等性質）",
+    "total_points": 30,
+    "time_minutes": 20,
+    "file_stem": "全等證明小考",
+    "bloom_target": {
+      "記憶": 0,
+      "理解": 20,
+      "應用": 20,
+      "分析": 60
+    }
+  },
+  "sections": [
+    {
+      "title": "一、選擇題",
+      "type": "choice",
+      "points_each": 6,
+      "questions": [
+        {
+          "unit": "3-3 三角形的全等性質",
+          "bloom": "理解",
+          "codes": [
+            "S-8-5"
+          ],
+          "perf": [
+            "s-IV-4"
+          ],
+          "topic": "證明理由填空",
+          "source": "自編",
+          "stem": "如圖，完成下面的證明，空格 ①、② 依序應填入哪一組理由？",
+          "figure": {
+            "path": "exam-sample-proof-iso.png",
+            "width_cm": 4.5
+          },
+          "proof": {
+            "mode": "fill",
+            "given": "{tri ABC} 中，{bar(AB)}={bar(AC)}，D 為 {bar(BC)} 的中點。",
+            "prove": "{angle BAD}={angle CAD}",
+            "points": {
+              "A": [
+                0,
+                4
+              ],
+              "B": [
+                -3,
+                0
+              ],
+              "C": [
+                3,
+                0
+              ],
+              "D": [
+                0,
+                0
+              ]
+            },
+            "given_facts": [
+              "AB=AC",
+              "D mid BC"
+            ],
+            "prove_fact": "<BAD=<CAD",
+            "steps": [
+              {
+                "claim": "{bar(AB)}={bar(AC)}",
+                "reason": "已知",
+                "fact": "AB=AC"
+              },
+              {
+                "claim": "{bar(BD)}={bar(CD)}",
+                "reason": "D 為中點",
+                "fact": "BD=CD"
+              },
+              {
+                "claim": "{bar(AD)}={bar(AD)}",
+                "reason": "共用邊",
+                "fact": "AD=AD"
+              },
+              {
+                "claim": "{tri ABD cong tri ACD}",
+                "reason": "SSS 全等",
+                "fact": "ABD cong ACD"
+              },
+              {
+                "claim": "{angle BAD}={angle CAD}",
+                "reason": "全等三角形對應角相等",
+                "fact": "<BAD=<CAD"
+              }
+            ],
+            "blanks": [
+              4,
+              5
+            ]
+          },
+          "options": [
+            "① SAS 全等　② 全等三角形對應角相等",
+            "① SSS 全等　② 全等三角形對應角相等",
+            "① SSS 全等　② 等腰三角形兩底角相等",
+            "① SSA 全等　② 全等三角形對應角相等"
+          ],
+          "answer": "B",
+          "check": {
+            "kind": "proof",
+            "fills": [
+              [
+                "SAS 全等",
+                "全等三角形對應角相等"
+              ],
+              [
+                "SSS 全等",
+                "全等三角形對應角相等"
+              ],
+              [
+                "SSS 全等",
+                "等腰三角形兩底角相等"
+              ],
+              [
+                "SSA 全等",
+                "全等三角形對應角相等"
+              ]
+            ]
+          },
+          "solution": [
+            "前三步給了三組對應邊（{bar(AB)}={bar(AC)}、{bar(BD)}={bar(CD)}、{bar(AD)} 共用），所以是 SSS 全等。",
+            "(A) 前面沒有證任何一組角相等，用不了 SAS。",
+            "(C) {angle BAD} 和 {angle CAD} 都在頂點 A，不是兩個底角。",
+            "(D) SSA 不是全等性質。"
+          ]
+        },
+        {
+          "unit": "3-3 三角形的全等性質",
+          "bloom": "分析",
+          "codes": [
+            "S-8-5"
+          ],
+          "perf": [
+            "s-IV-4"
+          ],
+          "topic": "證明找錯的依據",
+          "source": "自編",
+          "stem": "如圖，{bar(AC)} 與 {bar(BD)} 交於 O，O 是兩線段的中點。小明寫了下面的證明，哪一步的理由錯了？應該怎麼改？",
+          "figure": {
+            "path": "exam-sample-proof-bowtie.png",
+            "width_cm": 4.8
+          },
+          "proof": {
+            "mode": "find_error",
+            "prove": "{bar(AB)}={bar(CD)}",
+            "points": {
+              "A": [
+                -4,
+                2
+              ],
+              "B": [
+                -1,
+                -3
+              ],
+              "C": [
+                4,
+                -2
+              ],
+              "D": [
+                1,
+                3
+              ],
+              "O": [
+                0,
+                0
+              ]
+            },
+            "given_facts": [
+              "O mid AC",
+              "O mid BD"
+            ],
+            "prove_fact": "AB=CD",
+            "steps": [
+              {
+                "claim": "{bar(AO)}={bar(CO)}",
+                "reason": "O 為 {bar(AC)} 中點",
+                "fact": "AO=CO"
+              },
+              {
+                "claim": "{bar(BO)}={bar(DO)}",
+                "reason": "O 為 {bar(BD)} 中點",
+                "fact": "BO=DO"
+              },
+              {
+                "claim": "{angle AOB}={angle COD}",
+                "reason": "對頂角",
+                "fact": "<AOB=<COD"
+              },
+              {
+                "claim": "{tri AOB cong tri COD}",
+                "reason": "SAS 全等",
+                "fact": "AOB cong COD"
+              },
+              {
+                "claim": "{bar(AB)}={bar(CD)}",
+                "reason": "全等三角形對應邊相等",
+                "fact": "AB=CD"
+              }
+            ],
+            "wrong": {
+              "step": 4,
+              "shown_reason": "SSS 全等"
+            }
+          },
+          "options": [
+            "第④步錯，應改為 SAS 全等",
+            "第④步錯，應改為 ASA 全等",
+            "第③步錯，應改為已知",
+            "第④步錯，應改為 AAS 全等"
+          ],
+          "answer": "A",
+          "check": {
+            "kind": "proof",
+            "fixes": [
+              [
+                4,
+                "SAS 全等"
+              ],
+              [
+                4,
+                "ASA 全等"
+              ],
+              [
+                3,
+                "已知"
+              ],
+              [
+                4,
+                "AAS 全等"
+              ]
+            ]
+          },
+          "solution": [
+            "第④步用到的是兩組邊（①②）和它們的夾角 {angle AOB}={angle COD}（③），是 SAS；",
+            "SSS 要三組邊，但 {bar(AB)}={bar(CD)} 正是要證的結論，不能先拿來用。",
+            "(B)(D) 前面只證了一組角，ASA、AAS 都要兩組角。(C) 對頂角相等是對的理由。"
+          ]
+        },
+        {
+          "unit": "3-3 三角形的全等性質",
+          "bloom": "應用",
+          "codes": [
+            "S-8-5"
+          ],
+          "perf": [
+            "s-IV-4"
+          ],
+          "topic": "證明步驟排序",
+          "source": "自編",
+          "stem": "如圖，{tri ABC} 中 {bar(AB)}={bar(AC)}，{bar(AD) perp bar(BC)} 於 D。要證明 {bar(BD)}={bar(CD)}，下列甲～己的正確順序為何？",
+          "figure": {
+            "path": "exam-sample-proof-iso.png",
+            "width_cm": 4.5
+          },
+          "proof": {
+            "mode": "order",
+            "points": {
+              "A": [
+                0,
+                4
+              ],
+              "B": [
+                -3,
+                0
+              ],
+              "C": [
+                3,
+                0
+              ],
+              "D": [
+                0,
+                0
+              ]
+            },
+            "given_facts": [
+              "AB=AC",
+              "AD perp BC"
+            ],
+            "prove_fact": "BD=CD",
+            "steps": [
+              {
+                "claim": "{angle ADB=90deg}",
+                "reason": "垂直的定義",
+                "fact": "<ADB=90"
+              },
+              {
+                "claim": "{angle ADC=90deg}",
+                "reason": "垂直的定義",
+                "fact": "<ADC=90"
+              },
+              {
+                "claim": "{bar(AB)}={bar(AC)}",
+                "reason": "已知",
+                "fact": "AB=AC"
+              },
+              {
+                "claim": "{bar(AD)}={bar(AD)}",
+                "reason": "共用邊",
+                "fact": "AD=AD"
+              },
+              {
+                "claim": "{tri ADB cong tri ADC}",
+                "reason": "RHS 全等",
+                "fact": "ADB cong ADC"
+              },
+              {
+                "claim": "{bar(BD)}={bar(CD)}",
+                "reason": "全等三角形對應邊相等",
+                "fact": "BD=CD"
+              }
+            ],
+            "shown_order": [
+              5,
+              3,
+              1,
+              6,
+              4,
+              2
+            ]
+          },
+          "options": [
+            "甲丙己乙戊丁",
+            "丙己乙戊丁甲",
+            "丙己乙戊甲丁",
+            "乙丙己甲戊丁"
+          ],
+          "answer": "C",
+          "check": {
+            "kind": "proof"
+          },
+          "solution": [
+            "先寫出全等需要的直角（丙、己）、斜邊（乙）與一股（戊），才能寫 RHS 全等（甲），最後由對應邊相等得到結論（丁）。",
+            "丙、己、乙、戊之間先後可以互換，但都要排在甲之前；甲要排在丁之前。",
+            "(A) 還沒有任何條件就先寫全等。(B) 結論寫在全等之前。(D) 共用邊（戊）排在全等之後。"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "二、非選擇題",
+      "type": "essay",
+      "questions": [
+        {
+          "unit": "3-3 三角形的全等性質",
+          "codes": [
+            "S-8-5"
+          ],
+          "perf": [
+            "s-IV-4"
+          ],
+          "source": "自編",
+          "stem": "如圖，{bar(AC)} 與 {bar(BD)} 交於 O，已知 {bar(AO)}={bar(CO)}、{angle OAB}={angle OCD}。",
+          "figure": {
+            "path": "exam-sample-proof-bowtie.png",
+            "width_cm": 4.8
+          },
+          "parts": [
+            {
+              "label": "(1)",
+              "bloom": "分析",
+              "points": 12,
+              "text": "用兩欄式（敘述｜理由）證明 {bar(AB)}={bar(CD)}。",
+              "proof": {
+                "mode": "full",
+                "given": "{bar(AO)}={bar(CO)}，{angle OAB}={angle OCD}",
+                "prove": "{bar(AB)}={bar(CD)}",
+                "points": {
+                  "A": [
+                    -4,
+                    2
+                  ],
+                  "B": [
+                    -1,
+                    -3
+                  ],
+                  "C": [
+                    4,
+                    -2
+                  ],
+                  "D": [
+                    1,
+                    3
+                  ],
+                  "O": [
+                    0,
+                    0
+                  ]
+                },
+                "given_facts": [
+                  "AO=CO",
+                  "<OAB=<OCD"
+                ],
+                "prove_fact": "AB=CD",
+                "steps": [
+                  {
+                    "claim": "{bar(AO)}={bar(CO)}",
+                    "reason": "已知",
+                    "fact": "AO=CO"
+                  },
+                  {
+                    "claim": "{angle OAB}={angle OCD}",
+                    "reason": "已知",
+                    "fact": "<OAB=<OCD"
+                  },
+                  {
+                    "claim": "{angle AOB}={angle COD}",
+                    "reason": "對頂角",
+                    "fact": "<AOB=<COD"
+                  },
+                  {
+                    "claim": "{tri AOB cong tri COD}",
+                    "reason": "ASA 全等",
+                    "fact": "AOB cong COD"
+                  },
+                  {
+                    "claim": "{bar(AB)}={bar(CD)}",
+                    "reason": "全等三角形對應邊相等",
+                    "fact": "AB=CD"
+                  }
+                ],
+                "blank_rows": 6
+              },
+              "answer": "見完整證明（ASA 全等後，由對應邊相等得 {bar(AB)}={bar(CD)}）",
+              "rubric": [
+                "寫出兩組角（已知、對頂角）與夾邊 {bar(AO)}={bar(CO)}，用 ASA 判定 {tri AOB cong tri COD}，頂點對應正確，最後由對應邊相等推出 {bar(AB)}={bar(CD)}，每一步都有理由。",
+                "全等的判定與結論都對，但有一處小缺漏：少寫一個理由、全等的頂點順序寫錯一處，或沒寫最後一步的理由。",
+                "只寫出部分條件（例如只有已知的兩句與對頂角），沒有完成全等判定；或用了錯的全等性質（例如 SSA）。",
+                "空白、只寫結論，或直接假設 {bar(AB)}={bar(CD)}。"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_EXAM_SAMPLE_PROOF_JSON_3F6477EF80
 
 # math-practice-kit/assets/exam-sample.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample.json")"
@@ -3538,23 +4235,27 @@ AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_CIPHER_QUEST_CONTENT_IN
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/coord-plane/app.js")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/coord-plane/app.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_COORD_PLANE_APP_JS_E9650E86A1'
 // 坐標平面單人範本：學生端（本 skill 自行撰寫，共用 shared/ 的本機紀錄與身分工具）
-// 網址參數：?level=<關卡 id>（直接進某一關）、?ns=class（改用班級-座號，預設暱稱）、?debug=1（自動化測試用）
+// 網址參數：?level=<關卡 id>（直接進某一關）、?group=quadratic（開始畫面只列二次函數關卡；linear 只列七下關卡）、
+//           ?ns=class（改用班級-座號，預設暱稱）、?debug=1（自動化測試用）
 // 操作：先點格點（出現圈圈、不顯示坐標），再按「確定」；選擇題直接點選項。不用拖曳。
 import { getBackend, logEvent } from '../../shared/backend.js';
 import { parsePlayer, remember, recall, queryParam } from '../../shared/identity.js';
 import {
   GAME_ID, RANGE, mulberry32, newSeed, num, pt, samePt, inRange, clipLine, quadrantOf, taskScore,
-  fire, lineAttack, won, sunk, slopeLine, lineText, BATTLE,
+  fire, lineAttack, won, sunk, slopeLine, lineText, BATTLE, parabolaY,
 } from './engine.js';
-import { LEVELS, getLevel, DEFAULT_LEVEL, kindLabel } from './content/index.js';
+import { LEVELS, getLevel, DEFAULT_LEVEL, kindLabel, GROUPS } from './content/index.js';
 
 const $ = (s) => document.querySelector(s);
 const ns = queryParam('ns') === 'class' ? 'class' : 'demo';
 const fixedLevel = getLevel(queryParam('level')) ? queryParam('level') : null;
+const groupOf = (l) => l.group || 'linear';
+const onlyGroup = GROUPS[queryParam('group')] ? queryParam('group') : null;
+const SHOWN = LEVELS.filter((l) => !onlyGroup || groupOf(l) === onlyGroup);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const S = {
-  be: null, player: null, levelId: fixedLevel || DEFAULT_LEVEL, level: null,
+  be: null, player: null, levelId: fixedLevel || (onlyGroup ? SHOWN[0].id : DEFAULT_LEVEL), level: null,
   seed: 0, task: null, item: '', taskNo: 0, score: 0, results: [], tally: {},
   errors: 0, hints: 0, hintShown: false, done: false, sel: null, picks: [], wrongPts: [], drawLine: null,
   matchEq: null, matched: new Set(), revealQuad: false, feedback: null,
@@ -3581,8 +4282,12 @@ function initStart() {
   if (fixedLevel) box.innerHTML = `<p>關卡：<b>${esc(getLevel(fixedLevel).title)}</b></p>`;
   else {
     const best = recall(GAME_ID, 'best') || {};
-    box.innerHTML = LEVELS.map((l, i) => `<label class="pick"><input type="radio" name="level" value="${l.id}" ${l.id === S.levelId ? 'checked' : ''}>
-      <span><b>${i + 1}. ${esc(l.title)}</b>${best[l.id] != null ? `<br><small class="muted">最佳 ${best[l.id]} 分</small>` : ''}</span></label>`).join('');
+    box.innerHTML = Object.entries(GROUPS).map(([g, name]) => {
+      const ls = SHOWN.filter((l) => groupOf(l) === g);
+      if (!ls.length) return '';
+      return `<h3 class="group-title">${esc(name)}</h3>` + ls.map((l) => `<label class="pick"><input type="radio" name="level" value="${l.id}" ${l.id === S.levelId ? 'checked' : ''}>
+      <span><b>${SHOWN.indexOf(l) + 1}. ${esc(l.title)}</b>${best[l.id] != null ? `<br><small class="muted">最佳 ${best[l.id]} 分</small>` : ''}</span></label>`).join('');
+    }).join('');
     box.addEventListener('change', (e) => { if (e.target.name === 'level') S.levelId = e.target.value; });
   }
   $('#start-form').addEventListener('submit', (e) => { e.preventDefault(); start(); });
@@ -3704,7 +4409,8 @@ function showHint(cost = true) {
   if (S.done) return;
   if (cost) S.hints++;
   S.hintShown = true;
-  setFeedback('info', `提示：${esc(S.level.hint)}${S.task.show?.linesOnHint ? '（已把兩條線畫出來）' : ''}`);
+  const drawn = S.task.show?.linesOnHint || S.task.show?.curvesOnHint;
+  setFeedback('info', `提示：${esc(S.level.hint)}${drawn ? '（已把圖畫出來）' : ''}`);
   log('hint', { item: S.item, cost });
   render();
 }
@@ -3790,9 +4496,18 @@ function lineSvg(L, cls, label) {
   const lab = label ? `<text class="line-label ${cls}" x="${Math.min(X(q.x), W - 70)}" y="${Math.max(Y(q.y) + (Y(q.y) < 30 ? 18 : -6), 16)}">${esc(label)}</text>` : '';
   return `<line class="line ${cls}" x1="${X(p.x)}" y1="${Y(p.y)}" x2="${X(q.x)}" y2="${Y(q.y)}"/>${lab}`;
 }
+// 拋物線：取樣畫成折線，用 clipPath 裁在盤面裡（本 skill 新增，九下二次函數關卡用）
+function curveSvg(P, cls) {
+  const lo = -RANGE - 0.6, hi = RANGE + 0.6, pts = [];
+  for (let x = lo; x <= hi + 1e-9; x += 0.05) {
+    const y = parabolaY(P, x);
+    if (Math.abs(y) <= 3 * RANGE) pts.push(`${X(x).toFixed(1)},${Y(y).toFixed(1)}`);
+  }
+  return pts.length > 1 ? `<polyline class="curve ${cls}" clip-path="url(#plane-clip)" points="${pts.join(' ')}"/>` : '';
+}
 function planeSvg() {
   const t = S.task, R = RANGE, lo = -R - 0.5, hi = R + 0.5;
-  let s = '';
+  let s = `<defs><clipPath id="plane-clip"><rect x="${X(lo)}" y="${Y(hi)}" width="${X(hi) - X(lo)}" height="${Y(lo) - Y(hi)}"/></clipPath></defs>`;
   if (S.revealQuad && t.target) {
     const q = quadrantOf(t.target);
     const box = { I: [0, hi, 0, hi], II: [lo, 0, 0, hi], III: [lo, 0, lo, 0], IV: [0, hi, lo, 0] }[q];
@@ -3810,6 +4525,9 @@ function planeSvg() {
   s += `<text class="axis-name" x="${X(hi) + 4}" y="${Y(0) - 6}">x</text><text class="axis-name" x="${X(0) + 8}" y="${Y(hi) + 4}">y</text>`;
   const lines = t.show?.lines || [];
   if (!t.show?.linesOnHint || S.hintShown || S.done) lines.forEach((l, i) => { s += lineSvg(l.line, i ? 'second' : '', l.label); });
+  const sh = t.show || {};
+  const curvesOn = S.done || (sh.curvesOnHint ? S.hintShown : !sh.curvesOnDone);
+  (sh.curves || []).forEach((c, i) => { if (c.onDone ? S.done : curvesOn) s += curveSvg(c.parab, i ? 'second' : ''); });
   if (S.drawLine) s += lineSvg(S.drawLine, S.level.type === 'battle' ? 'preview' : '', '');
   if (S.level.type === 'battle' && S.bs.mode === 'eq' && !S.done) s += lineSvg(slopeLine(S.bs.m, S.bs.k), 'preview', '');
   if (S.level.type === 'battle') {
@@ -4001,6 +4719,34 @@ export function clipLine(L, R = RANGE + 0.5) {
   return pts.length >= 2 ? [pts[0], pts[pts.length - 1]] : null;
 }
 
+// ---------- 拋物線（九下 二次函數；本 skill 新增） ----------
+// 一律用頂點式 {a, h, k}：y = a(x − h)² + k，a、h、k 都是整數、a ≠ 0
+export const parabola = (a, h, k) => ({ a, h, k });
+export const parabolaY = (P, x) => P.a * (x - P.h) ** 2 + P.k;
+export const onParabola = (P, p) => parabolaY(P, p.x) === p.y;
+// 頂點式文字：y = 2(x − 3)² − 1、y = −x² + 4、y = (x + 2)²
+export function quadText(P) {
+  const coef = P.a === 1 ? '' : P.a === -1 ? '−' : num(P.a);
+  const sq = P.h === 0 ? 'x²' : `(x ${P.h > 0 ? '−' : '+'} ${Math.abs(P.h)})²`;
+  const k = P.k === 0 ? '' : P.k < 0 ? ` − ${-P.k}` : ` + ${P.k}`;
+  return `y = ${coef}${sq}${k}`;
+}
+// 一般式 y = ax² + bx + c 的係數與文字
+export const generalCoef = (P) => ({ a: P.a, b: -2 * P.a * P.h, c: P.a * P.h * P.h + P.k });
+export function generalText({ a, b, c }) {
+  const t = (v, s, first) => (v === 0 ? '' : `${v < 0 ? (first ? '−' : ' − ') : first ? '' : ' + '}${Math.abs(v) === 1 && s ? '' : Math.abs(v)}${s}`);
+  return `y = ${t(a, 'x²', true)}${t(b, 'x', false)}${t(c, '', false)}`;
+}
+// 頂點點錯時的診斷：x 坐標變號、y 坐標變號、x 與 y 對調；都不是就是 misplot
+// t：正確的頂點 {x: h, y: k}；p：學生點的格點
+export function diagnoseVertex(t, p) {
+  if (samePt(t, p)) return null;
+  if (t.x !== 0 && p.x === -t.x && p.y === t.y) return 'h_sign';
+  if (t.y !== 0 && p.x === t.x && p.y === -t.y) return 'k_sign';
+  if (t.x !== t.y && p.x === t.y && p.y === t.x) return 'xy_swap';
+  return 'misplot';
+}
+
 // ---------- 計分 ----------
 // 每題 10 分；錯一次扣 3、用提示扣 2；答對時最低 4 分
 export const SCORING = { base: 10, error: 3, hint: 2, min: 4 };
@@ -4184,6 +4930,9 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 #plane .line.preview { stroke: var(--accent); stroke-dasharray: 8 6; }
 #plane .line-label { fill: var(--blue); font-size: 14px; font-family: var(--font); }
 #plane .line-label.second { fill: var(--warn); }
+#plane .curve { stroke: var(--blue); stroke-width: 3; fill: none; }
+#plane .curve.second { stroke: var(--warn); }
+.group-title { grid-column: 1 / -1; font-size: 16px; margin: 6px 0 0; color: var(--muted); }
 #plane .pt { fill: var(--blue); }
 #plane .pt-label { fill: var(--ink); font-size: 16px; font-weight: 700; font-family: var(--font); }
 #plane .pick-ok { fill: var(--ok); }
@@ -4230,12 +4979,14 @@ AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_COORD_PLANE_STYLE_CSS_C
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/coord-plane/content/index.js")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/coord-plane/content/index.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_COORD_PLANE_CONTENT_INDEX_JS_8662234232'
 // 坐標平面的關卡清單與誤解代碼（本 skill 自行撰寫）。
-// 每一關：{ id, title, intro, hint, type, tasks, make(rng), check(task, answer), solve(task), wrong(task) }
+// 每一關：{ id, title, intro, hint, type, tasks, group?, make(rng), check(task, answer), solve(task), wrong(task) }
+//   group：'linear'（七下 坐標與直線，省略時就是這個）或 'quadratic'（九下 二次函數）；網址 ?group=quadratic 只列二次函數關卡
 //   type：'point' 點一個格點；'twopoint' 點兩個格點（逐點驗）；'choice' 選一個選項；'match' 方程式配點；'battle' 軍艦棋
 //   check 回傳 { ok, err, msg }；wrong(task) 回傳畫面上做得到、會觸發各種誤解的答案（測試與瀏覽器檢查用）
 import {
   RANGE, randInt, pick, shuffle, nonzero, num, pt, samePt, inRange, lattice, diagnosePoint, quadrantOf, diagnoseQuadrant,
   onLine, slopeLine, vline, hline, latticeOn, lineText, newBattle, diagnoseCoord,
+  parabola, quadText, generalCoef, generalText, diagnoseVertex,
 } from '../engine.js';
 
 export const kinds = {
@@ -4255,7 +5006,18 @@ export const kinds = {
   one_line_only: '只滿足其中一條方程式',
   not_intersection: '不是兩條直線的交點',
   coord_mismatch: '輸入的坐標和瞄準的格子不一樣',
+  h_sign: '頂點的 x 坐標正負號錯',
+  k_sign: '頂點的 y 坐標正負號錯',
+  axis_sign: '對稱軸的正負號錯',
+  axis_formula: '對稱軸公式忘了除以 2',
+  axis_hv: '對稱軸寫成水平線',
+  opening_sign: '開口方向判斷錯',
+  width_error: '開口大小判斷錯',
+  shift_h_sign: '左右平移的方向寫反',
+  shift_v_sign: '上下平移的方向寫反',
+  shift_swap: '左右和上下的平移量對調',
 };
+export const GROUPS = { linear: '七下 坐標與直線', quadratic: '九下 二次函數' };
 export const kindLabel = (code) => kinds[code] || code;
 
 const swap = (p) => ({ x: p.y, y: p.x });
@@ -4543,7 +5305,115 @@ const battle = {
   ],
 };
 
-export const LEVELS = [plot, read, quadrant, solution, line2, hv, twoPoints, intersection, guessEq, match, battle];
+// ---------- 九下 二次函數（F-9-2：開口、頂點、對稱軸；平移） ----------
+const A_CHOICES = [-2, -1, 1, 2];
+const paren = (n) => (n < 0 ? `(${num(n)})` : String(n));
+const vertexPt = (P) => ({ x: P.h, y: P.k });
+function vertexTask(rng) {
+  for (;;) {
+    const P = parabola(pick(rng, A_CHOICES), nonzero(rng, -4, 4), nonzero(rng, -4, 4));
+    if (Math.abs(P.h) !== Math.abs(P.k)) return P;           // h = ±k 時 x、y 對調和變號會變成同一個點
+  }
+}
+const qVertex = {
+  id: 'q_vertex', group: 'quadratic', title: '找頂點', type: 'point', tasks: 5,
+  intro: '在坐標平面上點出二次函數圖形的頂點，按「確定」。',
+  hint: 'y = a(x − h)² + k 的頂點是 (h, k)：括號裡是「減 h」，所以 (x − 3)² 的 h 是 3，(x + 3)² 的 h 是 −3。',
+  make(rng) {
+    const P = vertexTask(rng);
+    return { prompt: `點出 ${quadText(P)} 的頂點`, target: vertexPt(P), parab: P, show: { points: [], curves: [{ parab: P }], curvesOnDone: true } };
+  },
+  check(t, p) {
+    const err = diagnoseVertex(t.target, p);
+    if (!err) return ok(`對！頂點是 ${pt(p)}。`);
+    const msg = {
+      h_sign: `你點的是 ${pt(p)}：x 坐標的正負號反了。(x ${t.parab.h > 0 ? '−' : '+'} ${Math.abs(t.parab.h)})² 在 x = ${num(t.parab.h)} 時是 0，最小（或最大）。`,
+      k_sign: `你點的是 ${pt(p)}：y 坐標是後面加的常數 ${num(t.parab.k)}，正負號照抄。`,
+      xy_swap: `你點的是 ${pt(p)}：x、y 對調了。頂點的 x 坐標從括號裡找，y 坐標是後面的常數。`,
+    }[err] || `你點的是 ${pt(p)}，不是頂點。頂點的 x 坐標讓括號等於 0，y 坐標是後面的常數。`;
+    return bad(err, msg);
+  },
+  solve: (t) => t.target,
+  wrong(t) {
+    const { x, y } = t.target;
+    const out = [{ answer: { x: -x, y }, err: 'h_sign' }, { answer: { x, y: -y }, err: 'k_sign' }, { answer: { x: y, y: x }, err: 'xy_swap' }];
+    const m = firstOther(lattice(), (p) => diagnoseVertex(t.target, p) === 'misplot');
+    if (m) out.push({ answer: m, err: 'misplot' });
+    return out;
+  },
+};
+
+const qAxis = {
+  id: 'q_axis', group: 'quadratic', title: '對稱軸', type: 'choice', tasks: 5,
+  intro: '選出二次函數圖形的對稱軸。按「提示」會把圖形畫出來。',
+  hint: 'y = ax² + bx + c 的對稱軸是 x = −b ÷ 2a；也可以配方成 y = a(x − h)² + k，對稱軸是 x = h。',
+  make(rng) {
+    const P = parabola(pick(rng, A_CHOICES), nonzero(rng, -3, 3), randInt(rng, -4, 4));
+    const G = generalCoef(P), h = P.h;
+    const options = shuffle([
+      { text: `x = ${num(h)}`, err: null, why: `對！x = −(${num(G.b)}) ÷ (2 × ${paren(G.a)}) = ${num(h)}。` },
+      { text: `x = ${num(-h)}`, err: 'axis_sign', why: `公式是 x = −b ÷ 2a，前面的負號不能漏：−(${num(G.b)}) ÷ ${num(2 * G.a)} = ${num(h)}。` },
+      { text: `x = ${num(2 * h)}`, err: 'axis_formula', why: `分母是 2a = ${num(2 * G.a)}，不是 a。` },
+      { text: `y = ${num(h)}`, err: 'axis_hv', why: '拋物線左右對稱，對稱軸是一條鉛垂線，要寫成 x = …。' },
+    ], rng);
+    return { prompt: `${generalText(G)} 的對稱軸是？`, parab: P, options,
+      show: { points: [], curves: [{ parab: P }], curvesOnHint: true, lines: [{ line: vline(h), label: `x = ${num(h)}` }], linesOnHint: true } };
+  },
+  check: choiceCheck,
+  solve: (t) => t.options.findIndex((o) => !o.err),
+  wrong: choiceWrong,
+};
+
+const qGraph = {
+  id: 'q_graph', group: 'quadratic', title: '開口方向與大小', type: 'choice', tasks: 5,
+  intro: '看圖上的拋物線，選出它的函數。注意開口向上還是向下、寬還是窄。',
+  hint: 'a > 0 開口向上、a < 0 開口向下；|a| 越大開口越窄。從頂點往右走 1 格，y 變化了 a。',
+  make(rng) {
+    const P = parabola(pick(rng, A_CHOICES), nonzero(rng, -3, 3), randInt(rng, -3, 3));
+    const w = Math.sign(P.a) * (3 - Math.abs(P.a));
+    const options = shuffle([
+      { text: quadText(P), err: null, why: `對！頂點 (${num(P.h)}, ${num(P.k)})，往右 1 格 y ${P.a > 0 ? '增加' : '減少'} ${Math.abs(P.a)}。` },
+      { text: quadText(parabola(-P.a, P.h, P.k)), err: 'opening_sign', why: `圖形開口向${P.a > 0 ? '上' : '下'}，a 要是${P.a > 0 ? '正' : '負'}的。` },
+      { text: quadText(parabola(P.a, -P.h, P.k)), err: 'h_sign', why: `頂點在 x = ${num(P.h)}，括號要寫成 (x ${P.h > 0 ? '−' : '+'} ${Math.abs(P.h)})。` },
+      { text: quadText(parabola(w, P.h, P.k)), err: 'width_error', why: `從頂點往右 1 格，y 變化了 ${Math.abs(P.a)} 格，所以 |a| = ${Math.abs(P.a)}。` },
+    ], rng);
+    const V = vertexPt(P);
+    return { prompt: '圖上這條拋物線的函數是？', parab: P, options,
+      show: { points: [V, { x: P.h - 1, y: P.k + P.a }, { x: P.h + 1, y: P.k + P.a }], curves: [{ parab: P }] } };
+  },
+  check: choiceCheck,
+  solve: (t) => t.options.findIndex((o) => !o.err),
+  wrong: choiceWrong,
+};
+
+const qShift = {
+  id: 'q_shift', group: 'quadratic', title: '圖形平移', type: 'choice', tasks: 5,
+  intro: '把拋物線平移，選出平移後的函數。',
+  hint: '向右平移 h 單位：x 換成 (x − h)；向上平移 k 單位：整個函數加 k。頂點跟著從 (0, 0) 搬到 (h, k)。',
+  make(rng) {
+    for (;;) {
+      const a = pick(rng, A_CHOICES), dx = nonzero(rng, -4, 4), dy = nonzero(rng, -4, 4);
+      if (Math.abs(dx) === Math.abs(dy)) continue;                 // 平移量相同時「對調」看不出來
+      const P = parabola(a, dx, dy), base = parabola(a, 0, 0);
+      const swap = parabola(a, Math.sign(dx) * Math.abs(dy), Math.sign(dy) * Math.abs(dx));
+      const moveText = `向${dx > 0 ? '右' : '左'}平移 ${Math.abs(dx)} 單位、再向${dy > 0 ? '上' : '下'}平移 ${Math.abs(dy)} 單位`;
+      const options = shuffle([
+        { text: quadText(P), err: null, why: `對！頂點從 (0, 0) 搬到 (${num(dx)}, ${num(dy)})。` },
+        { text: quadText(parabola(a, -dx, dy)), err: 'shift_h_sign', why: `向${dx > 0 ? '右' : '左'}平移 ${Math.abs(dx)}，括號是 (x ${dx > 0 ? '−' : '+'} ${Math.abs(dx)})：x = ${num(dx)} 時括號才是 0。` },
+        { text: quadText(parabola(a, dx, -dy)), err: 'shift_v_sign', why: `向${dy > 0 ? '上' : '下'}平移是${dy > 0 ? '加' : '減'} ${Math.abs(dy)}。` },
+        { text: quadText(swap), err: 'shift_swap', why: `左右平移 ${Math.abs(dx)}、上下平移 ${Math.abs(dy)}，兩個數放反了。` },
+      ], rng);
+      return { prompt: `把 ${quadText(base)} 的圖形${moveText}，得到哪一個函數？`, parab: P, options,
+        show: { points: [{ x: 0, y: 0 }], curves: [{ parab: base }, { parab: P, onDone: true }] } };
+    }
+  },
+  check: choiceCheck,
+  solve: (t) => t.options.findIndex((o) => !o.err),
+  wrong: choiceWrong,
+};
+
+export const LEVELS = [plot, read, quadrant, solution, line2, hv, twoPoints, intersection, guessEq, match, battle,
+  qVertex, qAxis, qGraph, qShift];
 export const DEFAULT_LEVEL = LEVELS[0].id;
 export const getLevel = (id) => LEVELS.find((l) => l.id === id) || null;
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_COORD_PLANE_CONTENT_INDEX_JS_8662234232
@@ -5654,6 +6524,939 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/cross-fact
 // 關卡與代碼的主版本在 ../levels.js，這裡只轉出去，不要另寫一份。
 export { kindLabel, KINDS, LEVELS } from '../levels.js';
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_CROSS_FACTOR_CONTENT_INDEX_JS_F073E0A00B
+
+# math-practice-kit/assets/games/site/games/fluency-drill/app.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/app.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/app.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_APP_JS_BC257B5AD5'
+// 熟練練習：學生端（本 skill 自行撰寫，共用 shared/ 的本機紀錄與身分工具）
+// 網址參數：?pack=<內容 id>（固定練習內容）、?level=<1 起算>（指定起始等級）、?timer=off（不顯示碼錶，仍記錄秒數）、
+//           ?ns=class（改用班級-座號，預設暱稱）、?debug=1（自動化測試用）
+// 操作：只用畫面上的數字鍵（點選），不叫出手機鍵盤；桌機也可以直接打數字、-、/、Enter。
+import { getBackend, logEvent } from '../../shared/backend.js';
+import { parsePlayer, remember, recall, queryParam } from '../../shared/identity.js';
+import { GAME_ID, ROUND, newSeed, makeItem, judge, roundSummary, nextLevel, itemScore, ratInput, ratMath } from './engine.js';
+import { renderMath, escapeHtml } from './render-math.js';
+import { PACKS, getPack, DEFAULT_PACK, kindLabel } from './content/index.js';
+
+const $ = (s) => document.querySelector(s);
+const ns = queryParam('ns') === 'class' ? 'class' : 'demo';
+const fixedPack = getPack(queryParam('pack')) ? queryParam('pack') : null;
+const levelParam = Number.parseInt(queryParam('level') || '', 10);
+const SHOW_TIMER = queryParam('timer') !== 'off';
+const AUTO_NEXT_MS = 700;
+
+const S = {
+  be: null, player: null, packId: fixedPack || DEFAULT_PACK, level: 0,
+  index: 0, item: null, input: '', answered: false, results: [], score: 0,
+  roundStart: 0, itemStart: 0, tick: 0, autoNext: 0, lastPrompt: '', feedback: null, summary: null,
+};
+const pack = () => getPack(S.packId);
+const lv = () => pack().levels[S.level];
+const levelKey = () => `level:${S.packId}:${S.player}`;
+const log = (kind, payload) => logEvent({ game: GAME_ID, room: null, player: S.player, kind, payload: { v: 1, pack: S.packId, level: S.level + 1, ...payload } });
+
+function toast(msg, ms = 2200) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.add('hidden'), ms);
+}
+function show(id) { for (const el of document.querySelectorAll('.screen')) el.classList.toggle('hidden', el.id !== id); }
+const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+// ---------- 開始畫面 ----------
+function initStart() {
+  $('#ns-badge').textContent = ns === 'demo' ? '暱稱' : '班級版';
+  $('#id-label').textContent = ns === 'demo' ? '暱稱（1～12 字，不要用真實姓名）' : '班級-座號（例：715-08）';
+  $('#player-input').placeholder = ns === 'demo' ? '例：計算小快手' : '715-08';
+  $('#player-input').value = recall(GAME_ID, `player:${ns}`) || '';
+  $('#st-time-chip').classList.toggle('hidden', !SHOW_TIMER);
+  const box = $('#pack-picker');
+  const who = $('#player-input').value;
+  const lvText = (p) => { const k = recall(GAME_ID, `level:${p.id}:${who}`); return k != null ? `上次練到第 ${k + 1} 級` : `共 ${p.levels.length} 級`; };
+  if (fixedPack) box.innerHTML = `<p>練習內容：<b>${escapeHtml(pack().title)}</b>　<span class="muted">${escapeHtml(pack().unit)}</span></p>`;
+  else {
+    box.innerHTML = PACKS.map((p) => `<label class="pick"><input type="radio" name="pack" value="${p.id}" ${p.id === S.packId ? 'checked' : ''}>
+      <span><b>${escapeHtml(p.title)}</b><br><small class="muted">${escapeHtml(p.unit)}・${lvText(p)}</small></span></label>`).join('');
+    box.addEventListener('change', (e) => { if (e.target.name === 'pack') S.packId = e.target.value; });
+  }
+  $('#start-form').addEventListener('submit', (e) => { e.preventDefault(); start(); });
+  show('screen-start');
+}
+async function start() {
+  const player = parsePlayer($('#player-input').value, ns);
+  if (!player) { toast(ns === 'demo' ? '暱稱要 1～12 個字' : '請輸入 班級-座號，例如 715-08'); return; }
+  S.player = player;
+  remember(GAME_ID, `player:${ns}`, player);
+  $('#who').textContent = player;
+  S.be = await getBackend();
+  $('#mode-badge').classList.toggle('hidden', S.be.mode !== 'local');
+  const saved = recall(GAME_ID, levelKey());
+  const n = pack().levels.length;
+  S.level = Number.isInteger(levelParam) && levelParam >= 1 ? Math.min(n, levelParam) - 1 : Math.min(n - 1, Math.max(0, saved || 0));
+  startRound();
+}
+
+// ---------- 一回合 ----------
+function startRound() {
+  clearTimeout(S.autoNext);
+  Object.assign(S, { index: 0, results: [], score: 0, roundStart: Date.now(), summary: null, lastPrompt: '' });
+  log('round_start', { ns, target: lv().target });
+  show('screen-play');
+  clearInterval(S.tick);
+  S.tick = setInterval(updateClock, 250);
+  newItem();
+}
+function newItem() {
+  let item;
+  for (let k = 0; k < 20; k++) { item = makeItem(pack(), S.level, newSeed()); if (item.prompt !== S.lastPrompt) break; }
+  S.item = item;
+  S.lastPrompt = item.prompt;
+  Object.assign(S, { input: '', answered: false, feedback: null, itemStart: Date.now() });
+  render();
+}
+function updateClock() { if (S.roundStart) $('#st-time').textContent = clock(Date.now() - S.roundStart); }
+
+// ---------- 輸入 ----------
+function press(key) {
+  if (S.answered) { if (key === 'ok') next(); return; }
+  let s = S.input;
+  if (/^\d$/.test(key)) { if (s.replace(/\D/g, '').length < 9) s += key; }
+  else if (key === 'neg') s = s.startsWith('-') ? s.slice(1) : '-' + s;
+  else if (key === 'slash') { if (/\d$/.test(s) && !s.includes('/')) s += '/'; else toast('先輸入分子，再按分數線'); }
+  else if (key === 'back') s = s.slice(0, -1);
+  else if (key === 'clear') s = '';
+  else if (key === 'ok') return submit();
+  S.input = s;
+  render();
+}
+function submit() {
+  if (S.answered) return;
+  if (!S.input || S.input === '-') { toast('先用數字鍵輸入答案'); return; }
+  const r = judge(S.item, S.input);
+  if (r.invalid) { toast('看不懂這個答案：分數寫成 3／4，負號放最前面'); return; }
+  const ms = Date.now() - S.itemStart;
+  S.answered = true;
+  const res = { ok: r.ok, err: r.err, ms };
+  S.results.push(res);
+  S.score += itemScore(res, lv().target);
+  log('answer', { item: S.item.uid, step: `第${S.level + 1}級`, ok: r.ok, err: r.ok ? null : r.err, errLabel: r.ok ? null : kindLabel(r.err, S.packId), answer: S.input, expected: ratInput(S.item.answer), ms });
+  const sec = (ms / 1000).toFixed(1);
+  if (r.ok) {
+    S.feedback = { type: 'ok', html: `答對！${sec} 秒${ms / 1000 <= lv().target ? '（在目標時間內 +2）' : ''}` };
+    clearTimeout(S.autoNext);
+    S.autoNext = setTimeout(next, AUTO_NEXT_MS);
+  } else {
+    const why = r.err === 'not_simplest' ? '值是對的，但要約到最簡（分數要約分，分母是 1 就寫成整數）。' : r.why || '和正確答案不一樣，一步一步再算一次。';
+    S.feedback = { type: 'err', html: `<span class="tag">${escapeHtml(kindLabel(r.err, S.packId))}</span>${renderMath(why)}`
+      + `<span class="explain">正確答案：${renderMath(ratMath(S.item.answer))}　${renderMath(S.item.explain || '')}</span>` };
+  }
+  render();
+}
+function next() {
+  clearTimeout(S.autoNext);
+  if (!S.answered) return;
+  S.index++;
+  if (S.index >= ROUND.size) finishRound();
+  else newItem();
+}
+
+// ---------- 結算 ----------
+function finishRound() {
+  clearInterval(S.tick);
+  const n = pack().levels.length;
+  const sum = roundSummary(S.results, lv().target);
+  const from = S.level, to = nextLevel(from, sum.move, n);
+  S.summary = { ...sum, from, to };
+  remember(GAME_ID, levelKey(), to);
+  log('round_done', { acc: sum.acc, medianSec: sum.medianSec, target: sum.target, move: sum.move, from: from + 1, to: to + 1, tally: sum.tally, score: sum.score });
+  const L = pack().levels;
+  let moveHtml;
+  if (sum.move > 0 && to === from) moveHtml = `<div class="move up">已經是最高等級，又對又快：「${escapeHtml(pack().title)}」練熟了！可以換一個內容，或隔幾天再回來練一次。</div>`;
+  else if (sum.move > 0) moveHtml = `<div class="move up">升級！下一回合是第 ${to + 1} 級：${escapeHtml(L[to].title)}</div>`;
+  else if (sum.move < 0 && to < from) moveHtml = `<div class="move down">先退回第 ${to + 1} 級（${escapeHtml(L[to].title)}）把基本的練穩，再回來挑戰。</div>`;
+  else moveHtml = `<div class="move stay">維持第 ${from + 1} 級：答對 9 題以上，而且每題中位數在 ${sum.target} 秒內就升級。</div>`;
+  const errs = Object.entries(sum.tally).sort((a, b) => b[1] - a[1]);
+  $('#res-title').textContent = `第 ${from + 1} 級：${L[from].title}`;
+  $('#res-body').innerHTML = `
+    <div class="stats">
+      <div class="stat">答對<b>${sum.correct} / ${sum.n}</b></div>
+      <div class="stat">每題中位數<b>${sum.medianSec} 秒</b><small class="muted">目標 ${sum.target} 秒</small></div>
+      <div class="stat">總時間<b>${clock(Date.now() - S.roundStart)}</b></div>
+      <div class="stat">分數<b>${sum.score}</b></div>
+    </div>
+    ${moveHtml}
+    ${errs.length ? `<div class="errs"><b>這一回合最常錯的地方</b><ul>${errs.map(([k, c]) => `<li>${escapeHtml(kindLabel(k, S.packId))}（${c} 次）</li>`).join('')}</ul></div>` : '<p>全部答對！</p>'}
+    <p class="muted">所有遊戲的誤解統計與匯出，在網站根目錄的「我的誤解紀錄」頁面。</p>`;
+  S.level = to;
+  show('screen-result');
+}
+
+// ---------- 畫面 ----------
+function answerHtml(s) {
+  if (!s) return '<span class="ph">用下面的數字鍵輸入</span>';
+  const negSign = s.startsWith('-') ? '−' : '';
+  const body = s.replace(/^-/, '');
+  if (!body.includes('/')) return escapeHtml(negSign + (body || ''));
+  const [a, b] = body.split('/');
+  return negSign + renderMath(`[frac:${a || '□'}|${b || '□'}]`);
+}
+function render() {
+  if (!S.item) return;
+  const L = pack().levels;
+  $('#st-level').textContent = `${S.level + 1}/${L.length}`;
+  $('#st-item').textContent = `${Math.min(S.index + 1, ROUND.size)}/${ROUND.size}`;
+  $('#st-score').textContent = S.score;
+  $('#pack-title').textContent = pack().title;
+  $('#level-title').textContent = `第 ${S.level + 1} 級：${lv().title}（目標每題 ${lv().target} 秒）`;
+  $('#prompt').innerHTML = renderMath(S.item.prompt);
+  $('#answer-view').innerHTML = answerHtml(S.input);
+  const box = $('#answer-box');
+  box.classList.toggle('ok', S.answered && S.feedback?.type === 'ok');
+  box.classList.toggle('err', S.answered && S.feedback?.type === 'err');
+  const fb = $('#feedback');
+  fb.className = 'feedback' + (S.feedback ? ' ' + S.feedback.type : ' hidden');
+  fb.innerHTML = S.feedback?.html || '';
+  $('#keypad').classList.toggle('locked', S.answered);
+  $('#next-btn').classList.toggle('hidden', !(S.answered && S.feedback?.type === 'err'));
+  $('#next-btn').textContent = S.index + 1 < ROUND.size ? '下一題' : '看結果';
+}
+
+// ---------- 綁定 ----------
+$('#keypad').addEventListener('click', (e) => { const b = e.target.closest('[data-key]'); if (b) press(b.dataset.key); });
+$('#next-btn').addEventListener('click', next);
+$('#again-btn').addEventListener('click', startRound);
+$('#menu-btn').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('pack'); u.searchParams.delete('level'); location.href = u.pathname + u.search; });
+document.addEventListener('keydown', (e) => {
+  if ($('#screen-play').classList.contains('hidden') || e.target.closest?.('input')) return;
+  const map = { '-': 'neg', '/': 'slash', Backspace: 'back', Escape: 'clear', Enter: 'ok' };
+  const key = /^\d$/.test(e.key) ? e.key : map[e.key];
+  if (key) { e.preventDefault(); press(key); }
+});
+
+// ?debug=1：把狀態與操作掛到 window.__fluency（和按鍵走同一段程式），供瀏覽器自動化測試
+if (queryParam('debug') === '1') window.__fluency = { S, PACKS, press, submit, next, startRound, judge, ratInput };
+initStart();
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_APP_JS_BC257B5AD5
+
+# math-practice-kit/assets/games/site/games/fluency-drill/engine.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/engine.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/engine.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_ENGINE_JS_8027764E45'
+// 熟練練習（fluency-drill）：純邏輯（沒有 DOM，可用 node:test 測試）
+// 本 skill 自行撰寫。亂數沿用拖拉解題板的 mulberry32：每題一個種子，題目代號是「內容:等級:種子」，靠它重現題目。
+//
+// 一回合 ROUND.size 題，同一個等級；答完看正確率與每題秒數的中位數決定升級、維持或降級。
+// 學生用畫面上的數字鍵輸入答案（整數、負數、分數 a/b），不用手機鍵盤，也不是選擇題：要自己算出來。
+// 答錯時比對內容檔列的常見錯法（traps），回報誤解代碼；值對但沒約到最簡記 not_simplest。
+
+export const GAME_ID = 'fluency-drill';
+export const ROUND = { size: 10, up: 0.9, down: 0.6 };   // 正確率 ≥ up 而且夠快才升級；< down 降一級
+export const SCORING = { correct: 10, fast: 2 };         // 答對 10 分；在目標秒數內再加 2 分
+
+// ---------- 亂數 ----------
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function rng() {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export const newSeed = () => (Math.random() * 2 ** 32) >>> 0;
+export const randInt = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+export const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+export const nonzero = (rng, lo, hi) => { for (;;) { const v = randInt(rng, lo, hi); if (v !== 0) return v; } };
+export function shuffle(arr, rng = Math.random) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// ---------- 有理數（分母恆正、已約分） ----------
+export const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
+export function rat(n, d = 1) {
+  if (d === 0) throw new Error('分母不可為 0');
+  const s = d < 0 ? -1 : 1, g = gcd(n, d);
+  return { n: (s * n) / g + 0, d: (s * d) / g };
+}
+export const ratEq = (a, b) => !!a && !!b && a.n === b.n && a.d === b.d;
+export const add = (a, b) => rat(a.n * b.d + b.n * a.d, a.d * b.d);
+export const sub = (a, b) => rat(a.n * b.d - b.n * a.d, a.d * b.d);
+export const mul = (a, b) => rat(a.n * b.n, a.d * b.d);
+export const div = (a, b) => rat(a.n * b.d, a.d * b.n);
+export const neg = (a) => rat(-a.n, a.d);
+export const R = (n, d = 1) => rat(n, d);
+
+// ---------- 文字 ----------
+export const num = (n) => (n < 0 ? `−${-n}` : String(n));
+export const paren = (n) => (n < 0 ? `(−${-n})` : String(n));
+// 給 render-math 的有理數：整數直接寫，分數用 [frac]，負號放前面；inParen 時負數加括號
+export function ratMath(r, inParen = false) {
+  const body = r.d === 1 ? String(Math.abs(r.n)) : `[frac:${Math.abs(r.n)}|${r.d}]`;
+  if (r.n >= 0) return body;
+  return inParen ? `(−${body})` : `−${body}`;
+}
+// 鍵盤輸入用的字串：−3/4 → "-3/4"
+export const ratInput = (r) => `${r.n < 0 ? '-' : ''}${Math.abs(r.n)}${r.d > 1 ? '/' + r.d : ''}`;
+
+// ---------- 作答 ----------
+export const KINDS = {
+  not_simplest: '答案沒有約到最簡',
+  other: '其他計算錯誤',
+};
+// 學生輸入：整數、負數、a/b（分母是正整數）；看不懂回傳 null
+export function parseAnswer(text) {
+  const s = String(text ?? '').trim().replace(/[−–—]/g, '-').replace(/\s+/g, '');
+  const m = s.match(/^(-)?(\d{1,7})(?:\/(\d{1,7}))?$/);
+  if (!m) return null;
+  const a = Number(m[2]), b = m[3] ? Number(m[3]) : 1;
+  if (b === 0) return null;
+  const r = rat((m[1] ? -1 : 1) * a, b);
+  const simplest = !m[3] || (b !== 1 && gcd(a, b) === 1 && a !== 0);
+  return { ...r, simplest };
+}
+// 判斷一題：{ ok, err, why, value, invalid }
+export function judge(item, text) {
+  const v = parseAnswer(text);
+  if (!v) return { ok: false, invalid: true };
+  if (ratEq(v, item.answer)) return v.simplest ? { ok: true, err: null, value: v } : { ok: false, err: 'not_simplest', value: v };
+  const t = (item.traps || []).find((x) => ratEq(x.value, v));
+  return { ok: false, err: t ? t.err : 'other', why: t?.why || null, value: v };
+}
+// 誘答清理：拿掉等於正解的、值重複的（先出現的留下）
+export function cleanTraps(answer, traps) {
+  const out = [];
+  for (const t of traps) if (!ratEq(t.value, answer) && !out.some((o) => ratEq(o.value, t.value))) out.push(t);
+  return out;
+}
+
+// 出一題：內容檔的 level.make(rng) 回傳 { prompt, answer, params, traps, explain }
+export function makeItem(pack, levelIndex, seed) {
+  const lv = pack.levels[levelIndex];
+  const it = lv.make(mulberry32(seed));
+  return { ...it, traps: cleanTraps(it.answer, it.traps || []), uid: `${pack.id}:${levelIndex + 1}:${seed}`, level: levelIndex, levelId: lv.id };
+}
+
+// ---------- 計分與升降級 ----------
+export const itemScore = ({ ok, ms }, target) => (ok ? SCORING.correct + (ms / 1000 <= target ? SCORING.fast : 0) : 0);
+export function median(xs) {
+  if (!xs.length) return 0;
+  const a = [...xs].sort((p, q) => p - q), m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+// results：[{ ok, ms, err }]；回傳回合摘要與升降級（move：1 升級、0 維持、−1 降級）
+export function roundSummary(results, target, R0 = ROUND) {
+  const n = results.length;
+  const correct = results.filter((r) => r.ok).length;
+  const acc = n ? correct / n : 0;
+  const medianSec = Math.round(median(results.map((r) => r.ms)) / 100) / 10;
+  const fast = medianSec <= target;
+  const move = acc >= R0.up && fast ? 1 : acc < R0.down ? -1 : 0;
+  const tally = {};
+  for (const r of results) if (!r.ok && r.err) tally[r.err] = (tally[r.err] || 0) + 1;
+  return { n, correct, acc, medianSec, target, fast, move, tally, score: results.reduce((s, r) => s + itemScore(r, target), 0) };
+}
+export const nextLevel = (cur, move, count) => Math.max(0, Math.min(count - 1, cur + move));
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_ENGINE_JS_8027764E45
+
+# math-practice-kit/assets/games/site/games/fluency-drill/index.html
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/index.html")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/index.html" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_INDEX_HTML_A16DC60102'
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>熟練練習</title>
+  <meta name="description" content="大量隨機題、計時、答得又對又快就升級：整數四則、分數運算、解一元一次方程式、乘法公式。答錯會說出是哪一種常見錯法。">
+  <link rel="stylesheet" href="../../shared/base.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="statusbar" aria-live="polite">
+    <span class="brand">熟練練習</span>
+    <span class="chip">等級 <b id="st-level">—</b></span>
+    <span class="chip">題目 <b id="st-item">—</b></span>
+    <span class="chip" id="st-time-chip">時間 <b id="st-time">0:00</b></span>
+    <span class="chip">分數 <b id="st-score">0</b></span>
+    <span class="chip who" id="who"></span>
+    <span class="mode-badge hidden" id="mode-badge" title="資料只存在這台裝置的瀏覽器">本機模式</span>
+  </header>
+
+  <main class="wrap">
+    <section id="screen-start" class="screen panel narrow">
+      <h1>熟練練習 <span class="mode-badge" id="ns-badge"></span></h1>
+      <p class="muted">一回合 10 題，用下面的數字鍵輸入答案。答得又對又快就升一級；錯太多會退一級，先把基本的練穩。</p>
+      <form id="start-form">
+        <label for="player-input" id="id-label">暱稱</label>
+        <div class="row"><input id="player-input" autocomplete="off" maxlength="12" required></div>
+        <div id="pack-picker" class="picker"></div>
+        <button class="primary" id="start-btn" type="submit">開始</button>
+      </form>
+    </section>
+
+    <section id="screen-play" class="screen hidden">
+      <div class="play panel">
+        <div class="meta"><span id="pack-title"></span>　<span class="muted" id="level-title"></span></div>
+        <div class="prompt" id="prompt" aria-live="polite"></div>
+        <div class="answer-box" id="answer-box" aria-label="你的答案"><span id="answer-view" class="answer-view"></span></div>
+        <div class="feedback hidden" id="feedback" role="status"></div>
+        <div class="keypad" id="keypad" role="group" aria-label="數字鍵">
+          <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button><button type="button" data-key="back" aria-label="刪除一格">⌫</button>
+          <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button><button type="button" data-key="neg" aria-label="負號">−</button>
+          <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button><button type="button" data-key="slash" aria-label="分數線">／</button>
+          <button type="button" data-key="clear">清除</button><button type="button" data-key="0">0</button><button type="button" class="primary wide" data-key="ok">送出</button>
+        </div>
+        <div class="row end"><button type="button" class="primary hidden" id="next-btn">下一題</button></div>
+      </div>
+    </section>
+
+    <section id="screen-result" class="screen panel narrow hidden">
+      <h2 id="res-title"></h2>
+      <div id="res-body"></div>
+      <div class="row end">
+        <button type="button" id="menu-btn">換練習內容</button>
+        <button type="button" class="primary" id="again-btn">再一回合</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast hidden" id="toast" role="alert"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_INDEX_HTML_A16DC60102
+
+# math-practice-kit/assets/games/site/games/fluency-drill/render-math.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/render-math.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/render-math.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_RENDER_MATH_JS_012448EBD2'
+// 出處：mathruffian-dot/math-game-templates（MIT License，commit 2962322d），本 skill 的修改見 NOTICE.md
+// 數學記號渲染（純函式，瀏覽器與 node 測試都可用）
+// 支援的寫法（題目、卡片、回饋、提示都可以用）：
+//   [frac:分子|分母]  → 分數上下排列，例：[frac:3|4]、−[frac:x+1|2]
+//   x^2、x^{10}        → 上標（平方、次方）
+//   [seg:AB]           → 線段上橫線 AB
+//   ASCII 減號 -        → 一律換成數學減號 −（所以 renderMath 只用在數學文字上）
+// 三角形 △、角 ∠ 直接寫字元即可，例：△ABC、∠ABC（頂點順序依題意）。
+
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+
+const TOKEN = /\[(frac|seg):([^\]]*)\]/g;
+const SUP = /\^(?:\{([^}]*)\}|(−?\d+|[a-zA-Z]))/g;
+
+// 一般文字：跳脫 HTML、上標、減號
+function inline(s) {
+  return escapeHtml(s)
+    .replace(/-/g, '−')
+    .replace(SUP, (_, braced, simple) => `<sup>${braced ?? simple}</sup>`);
+}
+
+// 回傳 HTML 字串
+export function renderMath(text) {
+  const s = String(text ?? '');
+  let out = '';
+  let last = 0;
+  for (const m of s.matchAll(TOKEN)) {
+    out += inline(s.slice(last, m.index));
+    if (m[1] === 'frac') {
+      const [num, den = ''] = m[2].split('|');
+      out += `<span class="frac"><span>${inline(num)}</span><span>${inline(den)}</span></span>`;
+    } else {
+      out += `<span class="overline">${inline(m[2])}</span>`;
+    }
+    last = m.index + m[0].length;
+  }
+  return out + inline(s.slice(last));
+}
+
+// 純文字（CSV、老師報表、無障礙標籤用）：分數寫成 a/b、上標用 ²³
+const SUP_CHARS = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '−': '⁻', '-': '⁻' };
+export function plainMath(text) {
+  return String(text ?? '')
+    .replace(TOKEN, (_, type, body) => {
+      if (type === 'seg') return `線段${body}`;
+      const [num, den = ''] = body.split('|');
+      const wrap = (t) => (/[+\-−\s]/.test(t.trim().replace(/^[−-]/, '')) ? `(${t})` : t);
+      return `${wrap(num)}/${wrap(den)}`;
+    })
+    .replace(SUP, (_, braced, simple) => [...String(braced ?? simple)].map((c) => SUP_CHARS[c] ?? c).join(''));
+}
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_RENDER_MATH_JS_012448EBD2
+
+# math-practice-kit/assets/games/site/games/fluency-drill/style.css
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/style.css")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/style.css" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_STYLE_CSS_B7E5F512A6'
+/* 熟練練習：手機優先，按鍵 ≥ 56px；色彩用 base.css 的 token（含深色模式） */
+.statusbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 6px 16px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); }
+.statusbar .brand { font-weight: 700; margin-right: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 12px; border-radius: 999px; background: var(--bg); font-size: 15px; }
+.chip b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.chip.who:empty { display: none; }
+.narrow { max-width: 620px; margin: 24px auto; }
+h1 { font-size: 26px; margin: 0 0 8px; }
+h2 { font-size: 22px; margin: 0 0 12px; }
+#start-form { display: grid; gap: 12px; }
+#start-form #player-input { width: 100%; }
+.picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.pick { display: flex; gap: 10px; align-items: center; min-height: 56px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.pick input { min-height: 24px; width: 24px; height: 24px; flex: none; }
+.row.end { justify-content: flex-end; margin-top: 12px; }
+
+.play { max-width: 560px; margin: 8px auto; display: grid; gap: 12px; }
+.meta { font-size: 15px; }
+.prompt { font-size: 30px; font-weight: 600; text-align: center; min-height: 64px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 6px; overflow-wrap: anywhere; }
+.answer-box { min-height: 72px; border: 2px solid var(--line); border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 30px; background: var(--bg); }
+.answer-box.err { border-color: var(--red); }
+.answer-box.ok { border-color: var(--ok); }
+.answer-view .ph { color: var(--muted); font-size: 18px; }
+.answer-view .frac > span { min-width: 1.2em; text-align: center; }
+.keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; user-select: none; -webkit-user-select: none; }
+.keypad button { min-height: 58px; font-size: 24px; padding: 6px; touch-action: manipulation; }
+.keypad button.wide { grid-column: span 2; }
+.keypad.locked button:not([data-key="ok"]) { opacity: .5; }
+.feedback { padding: 10px 14px; border-radius: 12px; font-size: 17px; }
+.feedback.ok { background: var(--ok-soft); color: var(--ok); }
+.feedback.err { background: var(--red-soft); color: var(--red); }
+.feedback.info { background: var(--warn-soft); color: var(--warn); }
+.feedback .tag { display: inline-block; font-size: 13px; padding: 1px 8px; border-radius: 999px; background: var(--panel); margin-right: 6px; }
+.feedback .explain { display: block; margin-top: 4px; color: var(--ink); }
+
+.big-score { font-size: 18px; } .big-score b { font-size: 34px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 12px 0; }
+.stat { background: var(--bg); border-radius: 12px; padding: 8px 12px; }
+.stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+.move { padding: 10px 14px; border-radius: 12px; margin: 8px 0; font-weight: 600; }
+.move.up { background: var(--ok-soft); color: var(--ok); }
+.move.stay { background: var(--blue-soft); color: var(--blue); }
+.move.down { background: var(--warn-soft); color: var(--warn); }
+.errs { margin: 12px 0; padding: 10px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); }
+.errs ul { margin: 4px 0 0; padding-left: 20px; }
+@media (max-width: 520px) { .prompt { font-size: 24px; } .chip { font-size: 13px; padding: 2px 8px; } .answer-box { font-size: 26px; } }
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_STYLE_CSS_B7E5F512A6
+
+# math-practice-kit/assets/games/site/games/fluency-drill/content/equation.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/equation.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/equation.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_EQUATION_JS_1ADFFEA802'
+// 七上 解一元一次方程式（A-7-3）：一步 → 兩步 → 兩邊都有 x → 含括號。輸入 x 的值（可以是分數）。
+import { R, randInt, pick, nonzero, num, paren, ratMath } from '../engine.js';
+
+export const id = 'equation';
+export const title = '解一元一次方程式';
+export const unit = '七上 一元一次方程式的解法（A-7-3）';
+export const kinds = {
+  sign_not_flipped: '移項沒有變號',
+  frac_inverted: '把係數除以常數（分子分母顛倒）',
+  divide_wrong: '只有一部分除以係數',
+  distribute_partial: '去括號時只乘到括號裡的第一項',
+};
+
+const xs = (c) => (c === 1 ? 'x' : c === -1 ? '−x' : `${num(c)}x`);
+const lin = (a, b) => `${xs(a)}${b === 0 ? '' : b < 0 ? ` − ${-b}` : ` + ${b}`}`;
+// 60% 整數解：先挑解再算常數
+const goal = (rng, a) => (rng() < 0.6 ? a * nonzero(rng, -9, 9) : nonzero(rng, -30, 30));
+
+const oneStep = {
+  id: 'eq-one', title: '一步解（ax = b、x + a = b）', target: 10,
+  make(rng) {
+    if (rng() < 0.5) {
+      const a = nonzero(rng, -9, 9), c = nonzero(rng, -15, 15);
+      return { prompt: `x ${a < 0 ? '−' : '+'} ${Math.abs(a)} = ${num(c)}`, answer: R(c - a), params: { form: 'add', a, c },
+        traps: [{ value: R(c + a), err: 'sign_not_flipped', why: `${a < 0 ? '−' : '+'}${Math.abs(a)} 移到右邊要變號。` }],
+        explain: `x = ${num(c)} ${a < 0 ? '+' : '−'} ${Math.abs(a)} = ${num(c - a)}` };
+    }
+    const a = pick(rng, [-9, -8, -7, -6, -5, -4, -3, -2, 2, 3, 4, 5, 6, 7, 8, 9]), b = goal(rng, a);
+    const ans = R(b, a);
+    return { prompt: `${xs(a)} = ${num(b)}`, answer: ans, params: { form: 'mul', a, b },
+      traps: [
+        { value: R(a, b), err: 'frac_inverted', why: `x = 常數 ÷ 係數 = ${num(b)} ÷ ${paren(a)}，不是反過來。` },
+        { value: R(-b, a), err: 'sign_not_flipped', why: '兩邊同除以負數時，正負號要跟著算。' },
+      ],
+      explain: `兩邊同除以 ${paren(a)}：x = ${ratMath(ans)}` };
+  },
+};
+
+const twoStep = {
+  id: 'eq-two', title: '兩步解（ax + b = c）', target: 15,
+  make(rng) {
+    for (;;) {
+      const a = pick(rng, [-6, -5, -4, -3, -2, 2, 3, 4, 5, 6]), b = nonzero(rng, -15, 15);
+      const K = goal(rng, a), c = K + b;
+      if (c === 0 || Math.abs(c) > 40) continue;
+      const ans = R(K, a);
+      return { prompt: `${lin(a, b)} = ${num(c)}`, answer: ans, params: { a, b, c },
+        traps: [
+          { value: R(c + b, a), err: 'sign_not_flipped', why: `${b < 0 ? '−' : '+'}${Math.abs(b)} 移到右邊要變號。` },
+          { value: R(a, K), err: 'frac_inverted', why: `${xs(a)} = ${num(K)}，x = ${num(K)} ÷ ${paren(a)}。` },
+          { value: R(c - b * a, a), err: 'divide_wrong', why: '兩邊同除以係數時，每一項都要除。' },
+        ],
+        explain: `移項：${xs(a)} = ${num(c)} ${b < 0 ? '+' : '−'} ${Math.abs(b)} = ${num(K)}；x = ${ratMath(ans)}` };
+    }
+  },
+};
+
+const bothSides = {
+  id: 'eq-both', title: '兩邊都有 x', target: 25,
+  make(rng) {
+    for (;;) {
+      const A = pick(rng, [-6, -5, -4, -3, -2, 2, 3, 4, 5, 6]), c = nonzero(rng, -8, 8), a = A + c;
+      if (a === 0 || Math.abs(a) > 12) continue;
+      const b = nonzero(rng, -15, 15), K = goal(rng, A), d = K + b;
+      if (d === 0 || Math.abs(d) > 40 || a + c === 0) continue;
+      const ans = R(K, A);
+      return { prompt: `${lin(a, b)} = ${lin(c, d)}`, answer: ans, params: { a, b, c, d },
+        traps: [
+          { value: R(d + b, A), err: 'sign_not_flipped', why: `常數 ${b < 0 ? '−' : '+'}${Math.abs(b)} 移到右邊要變號。` },
+          { value: R(K, a + c), err: 'sign_not_flipped', why: `${xs(c)} 移到左邊要變號。` },
+          { value: R(A, K), err: 'frac_inverted', why: `${xs(A)} = ${num(K)}，x = ${num(K)} ÷ ${paren(A)}。` },
+        ],
+        explain: `移項：${xs(a)} ${c < 0 ? '+' : '−'} ${xs(Math.abs(c))} = ${num(d)} ${b < 0 ? '+' : '−'} ${Math.abs(b)}，${xs(A)} = ${num(K)}，x = ${ratMath(ans)}` };
+    }
+  },
+};
+
+const bracket = {
+  id: 'eq-bracket', title: '含括號', target: 25,
+  make(rng) {
+    for (;;) {
+      const a = pick(rng, [-5, -4, -3, -2, 2, 3, 4, 5]), b = nonzero(rng, -9, 9);
+      const c = a * b + goal(rng, a);
+      if (c === 0 || Math.abs(c) > 60) continue;
+      const ans = R(c - a * b, a);
+      return { prompt: `${num(a)}(x ${b < 0 ? '−' : '+'} ${Math.abs(b)}) = ${num(c)}`, answer: ans, params: { a, b, c },
+        traps: [
+          { value: R(c - b, a), err: 'distribute_partial', why: `${num(a)} 要乘到括號裡的每一項：${num(a)} × ${paren(b)} = ${num(a * b)}。` },
+          { value: R(c + a * b, a), err: 'sign_not_flipped', why: `${num(a * b)} 移到右邊要變號。` },
+        ],
+        explain: `去括號：${xs(a)} ${a * b < 0 ? '−' : '+'} ${Math.abs(a * b)} = ${num(c)}；${xs(a)} = ${num(c - a * b)}；x = ${ratMath(ans)}` };
+    }
+  },
+};
+
+export const levels = [oneStep, twoStep, bothSides, bracket];
+export default { id, title, unit, kinds, levels };
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_EQUATION_JS_1ADFFEA802
+
+# math-practice-kit/assets/games/site/games/fluency-drill/content/formula.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/formula.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/formula.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_FORMULA_JS_95CA338DF9'
+// 八上 乘法公式（A-8-1）：用公式速算 → 平方差速算 → 展開後填係數 → (px + q)² 的 x 項係數。
+import { R, randInt, pick, num } from '../engine.js';
+
+export const id = 'formula';
+export const title = '乘法公式';
+export const unit = '八上 乘法公式（A-8-1）';
+export const kinds = {
+  square_missing_middle: '和（差）的平方漏掉中間項 2ab',
+  middle_not_doubled: '中間項忘了乘 2',
+  middle_sign: '中間項的正負號錯',
+  diff_square_sign: '平方差公式的正負號錯（a² − b² 寫成 a² + b²）',
+  coef_forgot: '中間項忘了乘 x 的係數',
+};
+
+const square = {
+  id: 'fm-square', title: '用和、差的平方速算', target: 15,
+  make(rng) {
+    const B = pick(rng, [20, 30, 40, 50, 60, 70, 80, 90, 100]), b = randInt(rng, 1, 4), s = pick(rng, [1, -1]);
+    const N = B + s * b;
+    return { prompt: `用乘法公式計算：${N}^2`, answer: R(N * N), params: { B, b, s },
+      traps: [
+        { value: R(B * B + b * b), err: 'square_missing_middle', why: `(${B} ${s > 0 ? '+' : '−'} ${b})² 還有中間項 ${s > 0 ? '+' : '−'} 2 × ${B} × ${b}。` },
+        { value: R(B * B + s * B * b + b * b), err: 'middle_not_doubled', why: `中間項是 2 × ${B} × ${b} = ${2 * B * b}。` },
+        { value: R(B * B - s * 2 * B * b + b * b), err: 'middle_sign', why: `(${B} ${s > 0 ? '+' : '−'} ${b})² 的中間項是${s > 0 ? '加' : '減'}的。` },
+      ],
+      explain: `${N}^2 = (${B} ${s > 0 ? '+' : '−'} ${b})^2 = ${B * B} ${s > 0 ? '+' : '−'} ${2 * B * b} + ${b * b} = ${N * N}` };
+  },
+};
+
+const diffSquare = {
+  id: 'fm-diffsq', title: '用平方差速算', target: 15,
+  make(rng) {
+    const B = pick(rng, [20, 30, 40, 50, 60, 70, 80, 90, 100]), b = randInt(rng, 1, 9);
+    return { prompt: `用乘法公式計算：${B + b} × ${B - b}`, answer: R(B * B - b * b), params: { B, b },
+      traps: [
+        { value: R(B * B + b * b), err: 'diff_square_sign', why: `(${B} + ${b})(${B} − ${b}) = ${B}² − ${b}²，是減。` },
+        { value: R(B * B - 2 * B * b + b * b), err: 'square_missing_middle', why: '這是平方差，不是差的平方，沒有中間項。' },
+      ],
+      explain: `${B + b} × ${B - b} = (${B} + ${b})(${B} − ${b}) = ${B * B} − ${b * b} = ${B * B - b * b}` };
+  },
+};
+
+const coefFill = {
+  id: 'fm-coef', title: '展開後填係數', target: 15,
+  make(rng) {
+    const a = randInt(rng, 2, 15);
+    if (rng() < 0.6) {
+      const s = pick(rng, [1, -1]), m = 2 * s * a;
+      return { prompt: `(x ${s > 0 ? '+' : '−'} ${a})^2 = x^2 + □x + ${a * a}，□ = ？`, answer: R(m), params: { form: 'sq', a, s },
+        traps: [
+          { value: R(s * a), err: 'middle_not_doubled', why: `中間項是 2 × x × ${s > 0 ? '' : '(−'}${a}${s > 0 ? '' : ')'}，係數要乘 2。` },
+          { value: R(-m), err: 'middle_sign', why: `(x ${s > 0 ? '+' : '−'} ${a})² 的中間項是${s > 0 ? '正' : '負'}的。` },
+        ],
+        explain: `(x ${s > 0 ? '+' : '−'} ${a})^2 = x^2 ${s > 0 ? '+' : '−'} ${2 * a}x + ${a * a}，□ = ${num(m)}` };
+    }
+    return { prompt: `(x + ${a})(x − ${a}) = x^2 + □，□ = ？`, answer: R(-a * a), params: { form: 'diff', a },
+      traps: [
+        { value: R(a * a), err: 'diff_square_sign', why: `平方差：x² − ${a}²，□ 是負的。` },
+      ],
+      explain: `(x + ${a})(x − ${a}) = x^2 − ${a * a}，□ = −${a * a}` };
+  },
+};
+
+const pxq = {
+  id: 'fm-pxq', title: '(px + q)² 的 x 項係數', target: 20,
+  make(rng) {
+    const p = randInt(rng, 2, 6), q = pick(rng, [-7, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7]);
+    const ans = 2 * p * q;
+    return { prompt: `(${p}x ${q < 0 ? '−' : '+'} ${Math.abs(q)})^2 展開後，x 項的係數是？`, answer: R(ans), params: { p, q },
+      traps: [
+        { value: R(p * q), err: 'middle_not_doubled', why: `中間項是 2 × ${p}x × ${q < 0 ? `(${num(q)})` : q}，要乘 2。` },
+        { value: R(-ans), err: 'middle_sign', why: `q 是${q < 0 ? '負' : '正'}的，中間項也是${q < 0 ? '負' : '正'}的。` },
+        { value: R(2 * q), err: 'coef_forgot', why: `中間項要乘到 x 的係數 ${p}：2 × ${p} × ${num(q)}。` },
+      ],
+      explain: `(${p}x ${q < 0 ? '−' : '+'} ${Math.abs(q)})^2 = ${p * p}x^2 ${ans < 0 ? '−' : '+'} ${Math.abs(ans)}x + ${q * q}，係數是 ${num(ans)}` };
+  },
+};
+
+export const levels = [square, diffSquare, coefFill, pxq];
+export default { id, title, unit, kinds, levels };
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_FORMULA_JS_95CA338DF9
+
+# math-practice-kit/assets/games/site/games/fluency-drill/content/fraction.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/fraction.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/fraction.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_FRACTION_JS_069792695A'
+// 七上 分數的四則運算（N-7-3）：異分母加減 → 乘除 → 含負數的混合運算。答案要約到最簡。
+import { R, add, sub, mul, div, neg, randInt, pick, ratMath } from '../engine.js';
+
+export const id = 'fraction';
+export const title = '分數四則運算';
+export const unit = '七上 分數的運算（N-7-3）';
+export const kinds = {
+  add_across: '分子加分子、分母加分母（沒有通分）',
+  div_no_flip: '除以分數時沒有乘以倒數',
+  flip_wrong: '倒數倒錯了：把被除數倒過來',
+  frac_sign: '正負號判斷錯',
+  order_ops: '沒有先乘除後加減',
+};
+
+// 真分數 a/b（已約分），b 在 2～9
+function proper(rng) {
+  for (;;) {
+    const b = randInt(rng, 2, 9), a = randInt(rng, 1, b - 1);
+    const r = R(a, b);
+    if (r.d === b) return r;
+  }
+}
+const F = (r, p = false) => ratMath(r, p);
+
+const addSub = {
+  id: 'frac-addsub', title: '異分母加減', target: 15,
+  make(rng) {
+    for (;;) {
+      const x = proper(rng), y = proper(rng), op = pick(rng, ['+', '−']);
+      if (x.d === y.d) continue;
+      const ans = op === '+' ? add(x, y) : sub(x, y);
+      if (ans.n === 0) continue;
+      const traps = op === '+'
+        ? [{ value: R(x.n + y.n, x.d + y.d), err: 'add_across', why: '分母不同要先通分，分母不能直接相加。' }]
+        : [{ value: neg(ans), err: 'frac_sign', why: '小減大是負的，正負號再看一次。' },
+           ...(x.d !== y.d && x.n !== y.n ? [{ value: R(x.n - y.n, x.d - y.d), err: 'add_across', why: '分母不同要先通分，分母不能直接相減。' }] : [])];
+      return { prompt: `${F(x)} ${op} ${F(y)}`, answer: ans, params: { x, y, op }, traps,
+        explain: `先通分（分母用 ${x.d} 和 ${y.d} 的最小公倍數），分子${op === '+' ? '相加' : '相減'}，再約分：${F(x)} ${op} ${F(y)} = ${F(ans)}` };
+    }
+  },
+};
+
+const mulDiv = {
+  id: 'frac-muldiv', title: '分數乘除', target: 15,
+  make(rng) {
+    const x = proper(rng), y = proper(rng);
+    if (rng() < 0.4) {
+      const ans = mul(x, y);
+      return { prompt: `${F(x)} × ${F(y)}`, answer: ans, params: { x, y, op: '×' },
+        traps: [{ value: R(x.n * y.d, x.d * y.n), err: 'div_no_flip', why: '乘法是分子乘分子、分母乘分母，不用倒過來。' }],
+        explain: `分子乘分子、分母乘分母，再約分：${F(ans)}` };
+    }
+    const ans = div(x, y);
+    return { prompt: `${F(x)} ÷ ${F(y)}`, answer: ans, params: { x, y, op: '÷' },
+      traps: [
+        { value: mul(x, y), err: 'div_no_flip', why: `除以 ${F(y)} 要乘以它的倒數 ${F(R(y.d, y.n))}。` },
+        { value: R(x.d * y.n, x.n * y.d), err: 'flip_wrong', why: '要倒過來的是除數（後面那個），不是被除數。' },
+      ],
+      explain: `${F(x)} ÷ ${F(y)} = ${F(x)} × ${F(R(y.d, y.n))} = ${F(ans)}` };
+  },
+};
+
+const mixed = {
+  id: 'frac-mixed', title: '含負數的混合運算', target: 25,
+  make(rng) {
+    for (;;) {
+      const x = neg(proper(rng)), y = proper(rng), z = proper(rng);
+      const op = pick(rng, ['×', '÷']);
+      const right = op === '×' ? mul(y, z) : div(y, z);
+      if (right.d > 30 || Math.abs(right.n) > 40) continue;
+      const ans = add(x, right);
+      if (ans.n === 0) continue;
+      const wrongOrder = op === '×' ? mul(add(x, y), z) : div(add(x, y), z);
+      return { prompt: `${F(x)} + ${F(y)} ${op} ${F(z)}`, answer: ans, params: { x, y, z, op },
+        traps: [
+          { value: wrongOrder, err: 'order_ops', why: `先算 ${F(y)} ${op} ${F(z)}，再加。` },
+          { value: neg(ans), err: 'frac_sign', why: '最後的正負號再看一次：比較兩個數哪個絕對值大。' },
+          { value: sub(right, x), err: 'frac_sign', why: `${F(x)} 是負的，加上它等於減去 ${F(neg(x))}。` },
+        ],
+        explain: `先算 ${F(y)} ${op} ${F(z)} = ${F(right)}，再算 ${F(x)} + ${F(right)} = ${F(ans)}` };
+    }
+  },
+};
+
+export const levels = [addSub, mulDiv, mixed];
+export default { id, title, unit, kinds, levels };
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_FRACTION_JS_069792695A
+
+# math-practice-kit/assets/games/site/games/fluency-drill/content/index.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/index.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/index.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_INDEX_JS_ADF92C3B19'
+// 熟練練習的內容清單：新增一個內容檔後，在這裡加一行 import 並放進 PACKS。
+// 網址 ?pack=<id> 只接受這裡登記的 id；?level=<1 起算> 指定起始等級。
+import integer from './integer.js';
+import fraction from './fraction.js';
+import equation from './equation.js';
+import formula from './formula.js';
+import { KINDS } from '../engine.js';
+
+export const PACKS = [integer, fraction, equation, formula];
+export const DEFAULT_PACK = PACKS[0].id;
+export const getPack = (id) => PACKS.find((p) => p.id === id) || null;
+
+// 誤解代碼的中文（my-log 與結算畫面用）：先找指定內容，再找其他內容與共用代碼
+export function kindLabel(code, packId) {
+  const p = getPack(packId);
+  if (p?.kinds?.[code]) return p.kinds[code];
+  if (KINDS[code]) return KINDS[code];
+  for (const x of PACKS) if (x.kinds?.[code]) return x.kinds[code];
+  return code;
+}
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_INDEX_JS_ADF92C3B19
+
+# math-practice-kit/assets/games/site/games/fluency-drill/content/integer.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/integer.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/integer.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_INTEGER_JS_468C652FC7'
+// 七上 整數的四則運算（N-7-3、n-IV-2）：四個等級，由正負數加減到含次方與括號的混合運算
+// 每個等級的 make(rng) 只用傳進來的 rng；params 給測試獨立重算，traps 是常見錯法（值、誤解代碼、一句說明）。
+import { R, randInt, pick, nonzero, num, paren } from '../engine.js';
+
+export const id = 'integer';
+export const title = '整數四則運算';
+export const unit = '七上 整數的運算（N-7-3）';
+export const kinds = {
+  add_sign: '正負數相加減時，正負號或大小判斷錯',
+  sub_neg: '減去負數沒有變成加',
+  mul_sign: '乘除的正負號判斷錯',
+  order_ops: '沒有先乘除後加減，或沒有先算括號',
+  neg_power: '(−a)² 和 −a² 搞混',
+};
+
+const addSub = {
+  id: 'int-addsub', title: '正負數加減', target: 6,
+  make(rng) {
+    const a = nonzero(rng, -20, 20), b = nonzero(rng, -20, 20), op = pick(rng, ['+', '−']);
+    const ans = op === '+' ? a + b : a - b;
+    const traps = [];
+    if (op === '+') {
+      traps.push({ value: R(-ans), err: 'add_sign', why: '正負號反了：先看哪一個數的絕對值比較大。' });
+      if ((a < 0) !== (b < 0)) traps.push({ value: R(Math.sign(Math.abs(a) > Math.abs(b) ? a : b) * (Math.abs(a) + Math.abs(b))), err: 'add_sign', why: '異號相加是「大減小」，不是兩個絕對值相加。' });
+      else traps.push({ value: R(Math.sign(a) * Math.abs(Math.abs(a) - Math.abs(b))), err: 'add_sign', why: '同號相加是絕對值相加，不是相減。' });
+    } else {
+      if (b < 0) traps.push({ value: R(a + b), err: 'sub_neg', why: `減去 ${paren(b)} 等於加上 ${-b}。` });
+      else traps.push({ value: R(a + b), err: 'add_sign', why: `減去 ${b}，不是加上 ${b}。` });
+      traps.push({ value: R(-ans), err: 'add_sign', why: '正負號反了。' });
+    }
+    return {
+      prompt: `${num(a)} ${op} ${paren(b)}`, answer: R(ans), params: { a, b, op }, traps,
+      explain: op === '+' ? `${num(a)} + ${paren(b)} = ${num(ans)}` : `${num(a)} − ${paren(b)} = ${num(a)} + ${paren(-b)} = ${num(ans)}`,
+    };
+  },
+};
+
+const mulDiv = {
+  id: 'int-muldiv', title: '正負數乘除', target: 6,
+  make(rng) {
+    const a = nonzero(rng, -12, 12), b = nonzero(rng, -12, 12);
+    if (rng() < 0.5) {
+      const ans = a * b;
+      return { prompt: `${num(a)} × ${paren(b)}`, answer: R(ans), params: { a, b, op: '×' },
+        traps: [{ value: R(-ans), err: 'mul_sign', why: '同號相乘得正、異號相乘得負。' }],
+        explain: `${num(a)} × ${paren(b)} = ${num(ans)}` };
+    }
+    const p = a * b;   // p ÷ b = a，一定整除
+    return { prompt: `${num(p)} ÷ ${paren(b)}`, answer: R(a), params: { a: p, b, op: '÷' },
+      traps: [{ value: R(-a), err: 'mul_sign', why: '同號相除得正、異號相除得負。' }],
+      explain: `${num(p)} ÷ ${paren(b)} = ${num(a)}` };
+  },
+};
+
+const mixed = {
+  id: 'int-mixed', title: '先乘除後加減', target: 12,
+  make(rng) {
+    const a = nonzero(rng, -20, 20), b = nonzero(rng, -9, 9), c = nonzero(rng, -9, 9);
+    const op = pick(rng, ['+', '−']), s = op === '+' ? 1 : -1;
+    if (rng() < 0.6) {
+      const ans = a + s * b * c;
+      return { prompt: `${num(a)} ${op} ${paren(b)} × ${paren(c)}`, answer: R(ans), params: { a, b, c, op, form: 'mul' },
+        traps: [
+          { value: R((a + s * b) * c), err: 'order_ops', why: `先算 ${paren(b)} × ${paren(c)}，再${op === '+' ? '加' : '減'}。` },
+          { value: R(a - s * b * c), err: 'mul_sign', why: `${paren(b)} × ${paren(c)} = ${num(b * c)}，正負號再看一次。` },
+        ],
+        explain: `先乘：${paren(b)} × ${paren(c)} = ${num(b * c)}；再算 ${num(a)} ${op} ${paren(b * c)} = ${num(ans)}` };
+    }
+    const p = b * c;   // p ÷ c = b
+    const ans = a + s * b;
+    return { prompt: `${num(a)} ${op} ${paren(p)} ÷ ${paren(c)}`, answer: R(ans), params: { a, p, c, op, form: 'div' },
+      traps: [
+        ...((a + s * p) % c === 0 ? [{ value: R((a + s * p) / c), err: 'order_ops', why: `先算 ${paren(p)} ÷ ${paren(c)}，再${op === '+' ? '加' : '減'}。` }] : []),
+        { value: R(a - s * b), err: 'mul_sign', why: `${paren(p)} ÷ ${paren(c)} = ${num(b)}，正負號再看一次。` },
+      ],
+      explain: `先除：${paren(p)} ÷ ${paren(c)} = ${num(b)}；再算 ${num(a)} ${op} ${paren(b)} = ${num(ans)}` };
+  },
+};
+
+const power = {
+  id: 'int-power', title: '次方與括號', target: 15,
+  make(rng) {
+    const form = pick(rng, ['negsq', 'sqneg', 'paren']);
+    if (form === 'paren') {
+      const a = nonzero(rng, -12, 12), b = nonzero(rng, -9, 9), c = nonzero(rng, -6, 6);
+      const ans = (a - b) * c;
+      return { prompt: `(${num(a)} − ${paren(b)}) × ${paren(c)}`, answer: R(ans), params: { a, b, c, form },
+        traps: [
+          { value: R(a - b * c), err: 'order_ops', why: '括號裡要先算。' },
+          { value: R((a + b) * c), err: 'sub_neg', why: `減去 ${paren(b)} 的正負號再看一次。` },
+        ],
+        explain: `(${num(a)} − ${paren(b)}) = ${num(a - b)}，再乘 ${paren(c)} 得 ${num(ans)}` };
+    }
+    const a = randInt(rng, 2, 7), b = nonzero(rng, -20, 20);
+    if (form === 'negsq') {
+      const ans = -a * a + b;
+      return { prompt: `−${a}^2 + ${paren(b)}`, answer: R(ans), params: { a, b, form },
+        traps: [{ value: R(a * a + b), err: 'neg_power', why: `−${a}² 是 −(${a}×${a}) = −${a * a}，負號沒有被平方。` }],
+        explain: `−${a}^2 = −${a * a}，−${a * a} + ${paren(b)} = ${num(ans)}` };
+    }
+    const ans = a * a - b;
+    return { prompt: `(−${a})^2 − ${paren(b)}`, answer: R(ans), params: { a, b, form },
+      traps: [
+        { value: R(-a * a - b), err: 'neg_power', why: `(−${a})² = (−${a})×(−${a}) = ${a * a}，是正的。` },
+        { value: R(a * a + b), err: b < 0 ? 'sub_neg' : 'add_sign', why: `減去 ${paren(b)} 的正負號再看一次。` },
+      ],
+      explain: `(−${a})^2 = ${a * a}，${a * a} − ${paren(b)} = ${num(ans)}` };
+  },
+};
+
+export const levels = [addSub, mulDiv, mixed, power];
+export default { id, title, unit, kinds, levels };
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_INTEGER_JS_468C652FC7
 
 # math-practice-kit/assets/games/site/games/radical-make/LICENSE-math-classroom-kit.txt
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/radical-make/LICENSE-math-classroom-kit.txt")"
@@ -7089,6 +8892,7 @@ function lineHtml(st, placement, live) {
   const tok = (t) => {
     if (t == null) return '';
     if (typeof t === 'string') return `<span class="tok">${renderMath(t)}</span>`;
+    if (t.br) return '<span class="br" aria-hidden="true"></span>'; // 換行（本 skill 新增：應用題一個量一行）
     if (t.slot) return slotHtml(st, t.slot, placement, live);
     if (t.frac) return `<span class="frac line-frac"><span>${t.frac[0].map(tok).join('')}</span><span>${t.frac[1].map(tok).join('')}</span></span>`;
     if (t.text) return `<span class="tok">${renderMath(t.text)}</span>`;
@@ -7668,6 +9472,7 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 .done-line { background: var(--ok-soft); }
 .current-line { background: var(--blue-soft); outline: 2px solid var(--blue); }
 .tok { white-space: nowrap; }
+.br { flex-basis: 100%; height: 0; } /* 算式行裡的 {br: true}：強制換行（math-practice-kit 新增） */
 .line-frac > span { display: flex; justify-content: center; padding: 3px 4px; gap: 4px; }
 
 /* 卡槽 */
@@ -7841,8 +9646,9 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/step-board
 import linearEquation from './linear-equation.js';
 import proportion from './proportion.js';
 import polyDivision from './poly-division.js';
+import wordProblem from './word-problem.js';
 
-export const CONTENTS = [linearEquation, proportion, polyDivision];
+export const CONTENTS = [linearEquation, proportion, polyDivision, wordProblem];
 export const DEFAULT_CONTENT = CONTENTS[0].id;
 
 export const getContent = (id) => CONTENTS.find((c) => c.id === id) || null;
@@ -8471,6 +10277,210 @@ export const rules = { cross: '外項積＝內項積', product: '代入並算出
 
 export default { id, title, unit, kinds, stepLabels, makeProblem, rules };
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_STEP_BOARD_CONTENT_PROPORTION_JS_7FC926ECA6
+
+# math-practice-kit/assets/games/site/games/step-board/content/word-problem.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/step-board/content/word-problem.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/step-board/content/word-problem.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_STEP_BOARD_CONTENT_WORD_PROBLEM_JS_9A7C4369CF'
+// 七上 應用題列式（A-7-2 具體情境中列出一元一次方程式）：本 skill 自行撰寫，沿用拖拉解題板的引擎與介面。
+// 四步：1 找已知（把題目裡的數放到它的角色上，題目另有一個用不到的數）→ 2 設未知數 → 3 用 x 表示其他的量 → 4 列方程式。
+// 只列式不解題：解方程式交給 linear-equation。三種情境隨機出：買東西（加固定費用）、比多少（兩人共有）、相遇（相向而行）。
+// 卡片 value 的意義（測試獨立驗算用）：
+//   第 1 步 {role, k}：這個數在題目裡的角色（多餘的數 role = 'extra'）；第 2 步 {role}：'asked' 是題目問的量
+//   第 3、4 步 {x, k}：一次式 x 的係數與常數
+import { buildStep, randInt, pick } from '../engine.js';
+import { term } from './format.js';
+
+export const id = 'word-problem';
+export const title = '應用題列式';
+export const unit = '七上 一元一次方程式（從文字題找已知、未知、列式）';
+
+export const kinds = {
+  role_swap: '已知量的角色放錯（例如把總數當成每一份）',
+  irrelevant_number: '用了和問題無關的數（多餘的條件）',
+  wrong_unknown: '設錯未知數：設成題目已經給的量',
+  relation_op: '數量關係的運算用錯（倍數寫成加、多和少的方向反了）',
+  missing_quantity: '列式時漏掉一個量',
+};
+export const stepLabels = { '1 找已知': '1 找已知', '2 設未知數': '2 設未知數', '3 用 x 表示': '3 用 x 表示', '4 列方程式': '4 列方程式' };
+export const rules = {
+  '1 找已知': '找出已知量', '2 設未知數': '設未知數', '3 用 x 表示': '用 x 表示其他的量',
+  '4 列方程式': '找等量關係、列方程式', solve: '移項、解方程式',
+};
+export const ruleOf = (key) => key;
+
+const lin = (a, b) => `${term(a, 1)}${b === 0 ? '' : b < 0 ? ` − ${-b}` : ` + ${b}`}`;
+
+// 第 1 步：slots = [{ slot, name, before, after }]；known[slot] = 數值；extra = 多餘的數
+function knownStep(slots, known, extra, rng, hints) {
+  const line = [];
+  slots.forEach((s, i) => { if (i) line.push({ br: true }); line.push(s.before, { slot: s.slot }); if (s.after) line.push(s.after); });
+  const cards = slots.map((s) => ({ key: s.slot, text: String(known[s.slot]), value: { role: s.slot, k: known[s.slot] } }));
+  cards.push({ key: 'extra', text: String(extra), value: { role: 'extra', k: extra }, trap: 'irrelevant_number' });
+  const keys = slots.map((s) => s.slot);
+  return buildStep({
+    key: '1 找已知', goal: '從題目找出已知的數，放到它代表的量旁邊（題目裡有一個數用不到）',
+    line, cards,
+    accept: [Object.fromEntries(keys.map((k) => [k, k]))],
+    diagnose: [
+      ...slots.map((s) => ({ when: { [s.slot]: keys.filter((k) => k !== s.slot) }, kind: 'role_swap',
+        feedback: `「${s.name}」那一格放錯了：再讀一次題目，哪一個數說的是${s.name}？` })),
+      ...slots.map((s) => ({ when: { [s.slot]: 'extra' }, kind: 'irrelevant_number',
+        feedback: `${extra} 和要問的事情無關（多餘的條件），不用放進來。` })),
+    ],
+    hints,
+  }, rng);
+}
+
+function unknownStep(asked, givens, rng) {
+  return buildStep({
+    key: '2 設未知數', goal: '題目問什麼，就把它設為 x',
+    line: ['設', { slot: 'u' }, '為 x'],
+    cards: [{ key: 'asked', text: asked, value: { role: 'asked' } },
+      ...givens.map((g, i) => ({ key: `g${i}`, text: g, value: { role: `given${i}` }, trap: 'wrong_unknown' }))],
+    accept: [{ u: 'asked' }],
+    diagnose: [{ when: { u: givens.map((_, i) => `g${i}`) }, kind: 'wrong_unknown', feedback: '這個量題目已經告訴你了，不用設。看題目最後問的是什麼。' }],
+    hints: ['看題目最後一句「…多少？」「…幾…？」', `題目問的是「${asked}」。`, `設「${asked}」為 x。`],
+  }, rng);
+}
+
+function equationStep({ lhs, rhs, traps, rng, hints, scaffold }) {
+  const cards = [{ key: 'L', ...lhs }, { key: 'R', ...rhs }, ...traps.map((t, i) => ({ key: `t${i}`, ...t }))];
+  return buildStep({
+    key: '4 列方程式', goal: '找出「相等的兩個量」，列出方程式', scaffold,
+    line: [{ slot: 'l' }, '=', { slot: 'r' }],
+    cards,
+    accept: [{ l: 'L', r: 'R' }, { l: 'R', r: 'L' }],
+    diagnose: traps.flatMap((t, i) => [
+      { when: { l: `t${i}` }, kind: t.trap, feedback: t.feedback },
+      { when: { r: `t${i}` }, kind: t.trap, feedback: t.feedback },
+    ]),
+    hints,
+  }, rng);
+}
+
+// ---------- 三種情境 ----------
+function buy(rng) {
+  const n = randInt(rng, 3, 9), X = randInt(rng, 6, 25), c = randInt(rng, 10, 60), T = n * X + c;
+  const E = pick(rng, [200, 300, 500, 1000].filter((e) => e > T));
+  if (E === undefined) return null;
+  const stem = `小明帶了 ${E} 元去文具店，買了 ${n} 枝同樣的筆和一個 ${c} 元的筆袋，一共付了 ${T} 元。一枝筆多少元？`;
+  const s1 = knownStep([{ slot: 'n', name: '筆的枝數', before: '筆', after: '枝' }, { slot: 'c', name: '筆袋的價錢', before: '筆袋', after: '元' }, { slot: 't', name: '一共付的錢', before: '一共付', after: '元' }],
+    { n, c, t: T }, E, rng, ['一個一個數字讀：它說的是枝數、價錢，還是全部付的錢？', `「帶了 ${E} 元」是付錢之前身上的錢，不是付掉的錢。`, `筆有 ${n} 枝。`]);
+  const s2 = unknownStep('一枝筆的價錢', ['筆袋的價錢', '一共付的錢'], rng);
+  const s3 = buildStep({
+    key: '3 用 x 表示', goal: '用 x 表示其他的量', scaffold: '設一枝筆的價錢為 x 元。',
+    line: [`${n} 枝筆共`, { slot: 'e' }, '元'],
+    cards: [
+      { key: 'ok', text: term(n, 1), value: { x: n, k: 0 } },
+      { key: 'plus', text: `x + ${n}`, value: { x: 1, k: n }, trap: 'relation_op' },
+      { key: 'div', text: `[frac:x|${n}]`, value: { x: 1 / n, k: 0 }, trap: 'relation_op' },
+    ],
+    accept: [{ e: 'ok' }],
+    diagnose: [
+      { when: { e: 'plus' }, kind: 'relation_op', feedback: `${n} 枝的錢是 ${n} 個 x 相加，是 ${n} 倍，要用乘的。` },
+      { when: { e: 'div' }, kind: 'relation_op', feedback: `買越多枝錢越多：${n} 枝的錢是一枝的 ${n} 倍，不是除以 ${n}。` },
+    ],
+    hints: ['一枝 x 元，兩枝就是 2 個 x。', `${n} 枝就是 ${n} 個 x 元。`, `寫成 ${term(n, 1)}。`],
+  }, rng);
+  const s4 = equationStep({
+    rng, scaffold: `${n} 枝筆共 ${term(n, 1)} 元，筆袋 ${c} 元，一共付 ${T} 元。`,
+    lhs: { text: lin(n, c), value: { x: n, k: c } }, rhs: { text: String(T), value: { x: 0, k: T } },
+    traps: [
+      { text: term(n, 1), value: { x: n, k: 0 }, trap: 'missing_quantity', feedback: `一共付的 ${T} 元裡面也包含筆袋的 ${c} 元，不能漏掉。` },
+      { text: `${T} + ${c}`, value: { x: 0, k: T + c }, trap: 'relation_op', feedback: `${T} 元已經是全部付的錢，筆袋的錢不用再加一次。` },
+    ],
+    hints: ['哪兩個量一樣多？「付出去的錢」用兩種方式說。', `筆的錢加上筆袋的錢，就是一共付的 ${T} 元。`, `左邊是 ${lin(n, c)}。`],
+  });
+  return { type: 'buy', stem, params: { type: 'buy', n, c, T, E }, X, eq: `${lin(n, c)} = ${T}`, steps: [s1, s2, s3, s4] };
+}
+
+function compare(rng) {
+  const X = randInt(rng, 8, 40), d = randInt(rng, 2, 15), T = 2 * X + d;
+  const E = pick(rng, [24, 32, 36, 48, 60].filter((e) => e !== T && e !== d));
+  const stem = `姐姐和妹妹一共有 ${T} 張貼紙，姐姐比妹妹多 ${d} 張。媽媽又買了一本 ${E} 頁的貼紙簿。妹妹有幾張貼紙？`;
+  const s1 = knownStep([{ slot: 't', name: '兩人共有的張數', before: '兩人共有', after: '張' }, { slot: 'd', name: '姐姐比妹妹多的張數', before: '姐姐比妹妹多', after: '張' }],
+    { t: T, d }, E, rng, ['一個一個數字讀：它說的是兩人合起來，還是兩人差多少？', `貼紙簿有 ${E} 頁，和貼紙張數無關。`, `兩人共有 ${T} 張。`]);
+  const s2 = unknownStep('妹妹的貼紙張數', ['兩人共有的張數', '姐姐比妹妹多的張數'], rng);
+  const s3 = buildStep({
+    key: '3 用 x 表示', goal: '用 x 表示姐姐的張數', scaffold: '設妹妹有 x 張。',
+    line: ['姐姐有', { slot: 'e' }, '張'],
+    cards: [
+      { key: 'ok', text: `x + ${d}`, value: { x: 1, k: d } },
+      { key: 'minus', text: `x − ${d}`, value: { x: 1, k: -d }, trap: 'relation_op' },
+      { key: 'times', text: term(d, 1), value: { x: d, k: 0 }, trap: 'relation_op' },
+    ],
+    accept: [{ e: 'ok' }],
+    diagnose: [
+      { when: { e: 'minus' }, kind: 'relation_op', feedback: `姐姐比妹妹「多」${d} 張，要加 ${d}。` },
+      { when: { e: 'times' }, kind: 'relation_op', feedback: `「多 ${d} 張」是加 ${d}，不是 ${d} 倍。` },
+    ],
+    hints: ['姐姐比妹妹多，姐姐的張數比 x 大。', `多 ${d} 張就是加 ${d}。`, `姐姐有 x + ${d} 張。`],
+  }, rng);
+  const s4 = equationStep({
+    rng, scaffold: `妹妹 x 張，姐姐 x + ${d} 張，兩人共有 ${T} 張。`,
+    lhs: { text: `x + (x + ${d})`, value: { x: 2, k: d } }, rhs: { text: String(T), value: { x: 0, k: T } },
+    traps: [
+      { text: `x + ${d}`, value: { x: 1, k: d }, trap: 'missing_quantity', feedback: `x + ${d} 只有姐姐的張數；「共有」要把妹妹的 x 張也加進來。` },
+      { text: `${T} − ${d}`, value: { x: 0, k: T - d }, trap: 'relation_op', feedback: `${T} 張已經是兩人合起來的張數，不用再減 ${d}。` },
+    ],
+    hints: ['「共有」就是兩人的張數相加。', `妹妹 x 張加上姐姐 x + ${d} 張，等於 ${T}。`, `左邊是 x + (x + ${d})。`],
+  });
+  return { type: 'compare', stem, params: { type: 'compare', T, d, E }, X, eq: `x + (x + ${d}) = ${T}`, steps: [s1, s2, s3, s4] };
+}
+
+function meet(rng) {
+  const p = randInt(rng, 3, 6), q = pick(rng, [3, 4, 5, 6].filter((v) => v !== p)), X = randInt(rng, 2, 4), D = (p + q) * X;
+  const E = pick(rng, [2, 7, 8, 9].filter((e) => e !== D));
+  const stem = `甲、乙兩地相距 ${D} 公里。小明從甲地、小華從乙地同時出發，相向而行；小明每小時走 ${p} 公里，小華每小時走 ${q} 公里，兩人背包裡一共帶了 ${E} 瓶水。出發後幾小時兩人相遇？`;
+  const s1 = knownStep([{ slot: 'd', name: '兩地的距離', before: '相距', after: '公里' }, { slot: 'p', name: '小明的速率', before: '小明每小時', after: '公里' }, { slot: 'q', name: '小華的速率', before: '小華每小時', after: '公里' }],
+    { d: D, p, q }, E, rng, ['一個一個數字讀：它說的是距離，還是誰的速率？', `帶了 ${E} 瓶水和走多遠無關。`, `兩地相距 ${D} 公里。`]);
+  const s2 = unknownStep('相遇要走的時間（小時）', ['兩地的距離', '小明每小時走的距離'], rng);
+  const s3 = buildStep({
+    key: '3 用 x 表示', goal: '用 x 表示兩人各走了多遠', scaffold: '設 x 小時後兩人相遇。',
+    line: ['小明走了', { slot: 'm' }, '公里', { br: true }, '小華走了', { slot: 'h' }, '公里'],
+    cards: [
+      { key: 'pm', text: term(p, 1), value: { x: p, k: 0 } },
+      { key: 'qm', text: term(q, 1), value: { x: q, k: 0 } },
+      { key: 'pp', text: `x + ${p}`, value: { x: 1, k: p }, trap: 'relation_op' },
+      { key: 'qp', text: `x + ${q}`, value: { x: 1, k: q }, trap: 'relation_op' },
+    ],
+    accept: [{ m: 'pm', h: 'qm' }],
+    diagnose: [
+      { when: { m: ['pp', 'qp'] }, kind: 'relation_op', feedback: '距離＝速率 × 時間，是用乘的。' },
+      { when: { h: ['pp', 'qp'] }, kind: 'relation_op', feedback: '距離＝速率 × 時間，是用乘的。' },
+      { when: { m: 'qm' }, kind: 'role_swap', feedback: `小明每小時走 ${p} 公里，小華每小時走 ${q} 公里，兩人放反了。` },
+    ],
+    hints: ['距離＝速率 × 時間。', `小明 x 小時走 ${p} × x 公里。`, `小明走了 ${term(p, 1)} 公里。`],
+  }, rng);
+  const s4 = equationStep({
+    rng, scaffold: `小明走 ${term(p, 1)} 公里，小華走 ${term(q, 1)} 公里，兩地相距 ${D} 公里。`,
+    lhs: { text: `${term(p, 1)} + ${term(q, 1)}`, value: { x: p + q, k: 0 } }, rhs: { text: String(D), value: { x: 0, k: D } },
+    traps: [
+      { text: term(p, 1), value: { x: p, k: 0 }, trap: 'missing_quantity', feedback: '相遇時，兩人走的路合起來才是全程，小華走的也要算。' },
+      { text: `${term(q, 1)} − ${term(p, 1)}`, value: { x: q - p, k: 0 }, trap: 'relation_op', feedback: '相向而行是越走越近，兩人走的距離要相加，不是相減。' },
+    ],
+    hints: ['相遇時，兩人走的路合起來是多遠？', `兩人走的距離加起來是 ${D} 公里。`, `左邊是 ${term(p, 1)} + ${term(q, 1)}。`],
+  });
+  return { type: 'meet', stem, params: { type: 'meet', D, p, q, E }, X, eq: `${term(p, 1)} + ${term(q, 1)} = ${D}`, steps: [s1, s2, s3, s4] };
+}
+
+const MAKERS = [buy, compare, meet];
+
+export function makeProblem(rng = Math.random) {
+  for (let i = 0; i < 200; i++) {
+    const make = MAKERS[Math.floor(rng() * MAKERS.length)];
+    const p = make(rng);
+    if (!p || !p.steps.every((s) => new Set(s.cards.map((c) => c.text)).size === s.cards.length)) continue;
+    return {
+      id: `wp-${p.type}-${Object.values(p.params).slice(1).join('-')}`, title, stem: p.stem, params: p.params,
+      answer: p.X, answerText: `${p.eq}（解得 x = ${p.X}）`, steps: p.steps,
+    };
+  }
+  throw new Error('word-problem：產生題目失敗');
+}
+
+export default { id, title, unit, kinds, stepLabels, makeProblem, rules, ruleOf };
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_STEP_BOARD_CONTENT_WORD_PROBLEM_JS_9A7C4369CF
 
 # math-practice-kit/assets/games/site/shared/backend.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/shared/backend.js")"
@@ -9480,7 +11490,9 @@ const satisfies = (L, p) => L.a * p.x + L.b * p.y - L.c === 0;
 test('game id、範圍與關卡清單', () => {
   assert.match(GAME_ID, /^[a-z0-9-]{2,40}$/);
   assert.equal(RANGE, 5);
-  assert.deepEqual(LEVELS.map((l) => l.id), ['plot', 'read', 'quadrant', 'solution', 'line2', 'hv', 'two_points', 'intersection', 'guess_eq', 'match', 'battle']);
+  assert.deepEqual(LEVELS.map((l) => l.id), ['plot', 'read', 'quadrant', 'solution', 'line2', 'hv', 'two_points', 'intersection', 'guess_eq', 'match', 'battle',
+    'q_vertex', 'q_axis', 'q_graph', 'q_shift']);
+  assert.ok(LEVELS.filter((l) => l.group === 'quadratic').length === 4);
   assert.equal(getLevel('nope'), null);
   assert.equal(kindLabel('xy_swap'), 'x、y 坐標對調');
 });
@@ -9580,6 +11592,58 @@ test('軍艦棋：船在盤面內不重疊、開火與方程式攻擊、全部�
   for (const c of b.ships.flatMap((x) => x.cells)) fire(b, c);
   assert.equal(won(b), true);
   assert.equal(fire(b, b.ships[0].cells[0]).already, true);
+});
+
+// ---------- 九下 二次函數關卡：從題目文字獨立解析，再驗頂點、對稱軸、圖上的點與平移 ----------
+const minus = (t) => t.replace(/−/g, '-').replace(/\s+/g, '');
+// "y = 2(x − 3)² − 1"、"y = −x² + 4" → {a, h, k}
+function parseVertexForm(text) {
+  const m = minus(text).match(/^y=(-?\d*)(?:\(x([+-]\d+)\)|x)²([+-]\d+)?$/);
+  assert.ok(m, `看不懂頂點式：${text}`);
+  const a = m[1] === '' ? 1 : m[1] === '-' ? -1 : Number(m[1]);
+  return { a, h: m[2] ? -Number(m[2]) : 0, k: m[3] ? Number(m[3]) : 0 };
+}
+// "y = 2x² − 12x + 17" → {a, b, c}
+function parseGeneral(text) {
+  const m = minus(text).match(/^y=(-?\d*)x²(?:([+-]\d*)x)?([+-]\d+)?$/);
+  assert.ok(m, `看不懂一般式：${text}`);
+  const co = (s) => (s === '' || s === '+' ? 1 : s === '-' ? -1 : Number(s));
+  return { a: co(m[1]), b: m[2] == null ? 0 : co(m[2]), c: m[3] ? Number(m[3]) : 0 };
+}
+const fy = (P, x) => P.a * (x - P.h) * (x - P.h) + P.k;
+
+test('二次函數關卡：頂點、對稱軸、開口與平移都和題目文字一致', () => {
+  for (let seed = 1; seed <= N; seed++) {
+    const v = getLevel('q_vertex').make(mulberry32(seed));
+    const P = parseVertexForm(v.prompt.replace(/^點出 /, '').replace(/ 的頂點$/, ''));
+    const ys = [-1, 0, 1].map((d) => fy(P, v.target.x + d));
+    assert.ok(P.a > 0 ? ys[1] < ys[0] && ys[1] < ys[2] : ys[1] > ys[0] && ys[1] > ys[2], `seed ${seed} 目標不是頂點`);
+    assert.equal(ys[1], v.target.y);
+
+    const ax = getLevel('q_axis').make(mulberry32(seed));
+    const G = parseGeneral(ax.prompt.replace(/ 的對稱軸是？$/, ''));
+    const right = ax.options.find((o) => !o.err);
+    const h = Number(minus(right.text).replace('x=', ''));
+    assert.equal(h, -G.b / (2 * G.a), `seed ${seed} 對稱軸不是 −b/2a`);
+    for (const d of [1, 2, 3]) assert.equal(G.a * (h - d) ** 2 + G.b * (h - d) + G.c, G.a * (h + d) ** 2 + G.b * (h + d) + G.c);
+
+    const gr = getLevel('q_graph').make(mulberry32(seed));
+    const shown = gr.show.points;
+    const Q = parseVertexForm(gr.options.find((o) => !o.err).text);
+    for (const q of shown) assert.equal(fy(Q, q.x), q.y, `seed ${seed} 圖上的點不在正解的拋物線上`);
+    for (const o of gr.options.filter((x) => x.err)) {
+      const W = parseVertexForm(o.text);
+      assert.ok(shown.some((q) => fy(W, q.x) !== q.y), `seed ${seed} 誘答 ${o.text} 也通過圖上的三個點`);
+    }
+
+    const sh = getLevel('q_shift').make(mulberry32(seed));
+    const base = parseVertexForm(sh.prompt.match(/把 (.+?) 的圖形/)[1]);
+    const mv = sh.prompt.match(/向(右|左)平移 (\d) 單位、再向(上|下)平移 (\d) 單位/);
+    const dx = (mv[1] === '右' ? 1 : -1) * Number(mv[2]), dy = (mv[3] === '上' ? 1 : -1) * Number(mv[4]);
+    const S2 = parseVertexForm(sh.options.find((o) => !o.err).text);
+    assert.deepEqual(S2, { a: base.a, h: base.h + dx, k: base.k + dy }, `seed ${seed} 平移後的函數不對`);
+    for (const x of [-2, 0, 3]) assert.equal(fy(S2, x + dx), fy(base, x) + dy, '每一點都要跟著平移');
+  }
 });
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_COORD_PLANE_ENGINE_TEST_MJS_E1F7958D44
 
@@ -9770,6 +11834,138 @@ test('計分：每步 10 分、錯誤與提示扣分不歸零、零錯零提示�
   assert.equal(problemScore([{}, { hintLevel: 1 }]).bonus, 0);
 });
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_CROSS_FACTOR_ENGINE_TEST_MJS_2371667F53
+
+# math-practice-kit/assets/games/tests/fluency-drill/engine.test.mjs
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/tests/fluency-drill/engine.test.mjs")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/tests/fluency-drill/engine.test.mjs" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_FLUENCY_DRILL_ENGINE_TEST_MJS_49C907B7F2'
+// 熟練練習：引擎（解析、判斷、升降級）與四個內容包（固定種子大量出題，答案用獨立的算法重算）
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  GAME_ID, ROUND, mulberry32, parseAnswer, judge, makeItem, roundSummary, nextLevel, itemScore, ratInput, median, KINDS,
+} from '../../site/games/fluency-drill/engine.js';
+import { PACKS, getPack, kindLabel } from '../../site/games/fluency-drill/content/index.js';
+import { renderMath } from '../../site/games/fluency-drill/render-math.js';
+
+const N = 1000;
+
+// ---------- 獨立的有理數工具（不 import 引擎的計算，避免共用同一個錯） ----------
+const g = (a, b) => (b ? g(b, a % b) : Math.abs(a));
+const Q = (n, d = 1) => { const s = d < 0 ? -1 : 1, k = g(n, d) || 1; return { n: (s * n) / k + 0, d: (s * d) / k }; };
+const qa = (x, y) => Q(x.n * y.d + y.n * x.d, x.d * y.d);
+const qs = (x, y) => Q(x.n * y.d - y.n * x.d, x.d * y.d);
+const qm = (x, y) => Q(x.n * y.n, x.d * y.d);
+const qd = (x, y) => Q(x.n * y.d, x.d * y.n);
+const same = (x, y) => x.n === y.n && x.d === y.d;
+
+// 每個等級：從 params 獨立算出答案
+const SOLVE = {
+  'int-addsub': ({ a, b, op }) => Q(op === '+' ? a + b : a - b),
+  'int-muldiv': ({ a, b, op }) => (op === '×' ? Q(a * b) : Q(a, b)),
+  'int-mixed': (p) => (p.form === 'mul' ? Q(p.op === '+' ? p.a + p.b * p.c : p.a - p.b * p.c) : qa(Q(p.a), Q(p.op === '+' ? p.p : -p.p, p.c))),
+  'int-power': (p) => (p.form === 'paren' ? Q((p.a - p.b) * p.c) : p.form === 'negsq' ? Q(-(p.a ** 2) + p.b) : Q((-p.a) ** 2 - p.b)),
+  'frac-addsub': ({ x, y, op }) => (op === '+' ? qa(x, y) : qs(x, y)),
+  'frac-muldiv': ({ x, y, op }) => (op === '×' ? qm(x, y) : qd(x, y)),
+  'frac-mixed': ({ x, y, z, op }) => qa(x, op === '×' ? qm(y, z) : qd(y, z)),
+  'eq-one': (p) => (p.form === 'add' ? Q(p.c - p.a) : Q(p.b, p.a)),
+  'eq-two': ({ a, b, c }) => Q(c - b, a),
+  'eq-both': ({ a, b, c, d }) => Q(d - b, a - c),
+  'eq-bracket': ({ a, b, c }) => Q(c - a * b, a),
+  'fm-square': ({ B, b, s }) => Q((B + s * b) ** 2),
+  'fm-diffsq': ({ B, b }) => Q((B + b) * (B - b)),
+  'fm-coef': (p) => (p.form === 'sq' ? Q(2 * p.s * p.a) : Q(-(p.a ** 2))),
+  'fm-pxq': ({ p, q }) => Q(2 * p * q),
+};
+
+test('引擎：解析輸入', () => {
+  assert.deepEqual(parseAnswer('12'), { n: 12, d: 1, simplest: true });
+  assert.deepEqual(parseAnswer('-3/4'), { n: -3, d: 4, simplest: true });
+  assert.deepEqual(parseAnswer('−6/8'), { n: -3, d: 4, simplest: false });
+  assert.equal(parseAnswer('4/1').simplest, false);
+  assert.equal(parseAnswer('0').n, 0);
+  assert.equal(parseAnswer('0/5').simplest, false);
+  for (const bad of ['', '-', '3/', '/4', '3/0', '1.5', 'x', '3//4', '--3']) assert.equal(parseAnswer(bad), null, bad);
+});
+
+test('引擎：判斷、最簡、誘答', () => {
+  const item = { answer: { n: -1, d: 2 }, traps: [{ value: { n: 1, d: 2 }, err: 'frac_sign', why: 'w' }] };
+  assert.equal(judge(item, '-1/2').ok, true);
+  assert.equal(judge(item, '-2/4').err, 'not_simplest');
+  assert.equal(judge(item, '1/2').err, 'frac_sign');
+  assert.equal(judge(item, '7').err, 'other');
+  assert.equal(judge(item, '3/').invalid, true);
+  assert.equal(judge({ answer: { n: 3, d: 1 } }, '6/2').err, 'not_simplest');
+  assert.equal(ratInput({ n: -7, d: 3 }), '-7/3');
+});
+
+test('引擎：計分、中位數與升降級', () => {
+  assert.equal(itemScore({ ok: true, ms: 3000 }, 6), 12);
+  assert.equal(itemScore({ ok: true, ms: 9000 }, 6), 10);
+  assert.equal(itemScore({ ok: false, ms: 1000 }, 6), 0);
+  assert.equal(median([5, 1, 3]), 3);
+  assert.equal(median([4, 1, 3, 2]), 2.5);
+  const fast = (ok) => ({ ok, ms: 2000, err: ok ? null : 'other' });
+  const up = roundSummary([...Array(9)].map(() => fast(true)).concat(fast(false)), 6);
+  assert.equal(up.move, 1);
+  assert.deepEqual(up.tally, { other: 1 });
+  const slow = roundSummary([...Array(10)].map(() => ({ ok: true, ms: 9000 })), 6);
+  assert.equal(slow.move, 0, '全對但太慢：維持');
+  const down = roundSummary([...Array(5)].map(() => fast(true)).concat([...Array(5)].map(() => fast(false))), 6);
+  assert.equal(down.move, -1);
+  assert.equal(nextLevel(0, -1, 4), 0);
+  assert.equal(nextLevel(3, 1, 4), 3);
+  assert.equal(nextLevel(1, 1, 4), 2);
+  assert.equal(ROUND.size, 10);
+  assert.match(GAME_ID, /^[a-z0-9-]{2,40}$/);
+});
+
+test('內容清單與中文標籤', () => {
+  assert.deepEqual(PACKS.map((p) => p.id), ['integer', 'fraction', 'equation', 'formula']);
+  assert.equal(getPack('nope'), null);
+  assert.equal(kindLabel('not_simplest'), KINDS.not_simplest);
+  for (const p of PACKS) {
+    assert.ok(p.title && p.unit && p.levels.length >= 3);
+    for (const lv of p.levels) {
+      assert.ok(SOLVE[lv.id], `${lv.id} 沒有獨立驗算`);
+      assert.ok(lv.target > 0 && lv.title);
+    }
+  }
+});
+
+for (const pack of PACKS) {
+  test(`${pack.id}：每級 ${N} 個固定種子，答案獨立重算、誘答不等於答案、每個誤解代碼都出現`, () => {
+    const seen = new Set();
+    pack.levels.forEach((lv, li) => {
+      const prompts = new Set();
+      for (let seed = 1; seed <= N; seed++) {
+        const it = makeItem(pack, li, seed);
+        const again = makeItem(pack, li, seed);
+        assert.equal(again.prompt, it.prompt, '同一個種子要出同一題');
+        assert.ok(it.prompt && !/undefined|NaN|\+ −|− −/.test(it.prompt), `${lv.id} seed ${seed} 題目文字怪怪的：${it.prompt}`);
+        assert.ok(!renderMath(it.prompt).includes('undefined'));
+        prompts.add(it.prompt);
+        const want = SOLVE[lv.id](it.params);
+        assert.ok(same(it.answer, want), `${lv.id} seed ${seed}：答案 ${JSON.stringify(it.answer)}，獨立重算 ${JSON.stringify(want)}（${it.prompt}）`);
+        assert.ok(Math.abs(it.answer.n) <= 20000 && it.answer.d <= 400, `${lv.id} seed ${seed} 數字太大`);
+        assert.equal(judge(it, ratInput(it.answer)).ok, true, `${lv.id} seed ${seed} 正解輸入不被接受`);
+        if (it.answer.d > 1) assert.equal(judge(it, ratInput({ n: it.answer.n * 2, d: it.answer.d * 2 })).err, 'not_simplest');
+        for (const t of it.traps) {
+          assert.ok(!same(t.value, it.answer), `${lv.id} seed ${seed} 誘答等於答案`);
+          assert.ok(pack.kinds[t.err], `代碼 ${t.err} 沒有登記在 ${pack.id}.kinds`);
+          assert.ok(t.why && t.why.length > 4, '誘答要有一句說明');
+          const r = judge(it, ratInput(t.value));
+          if (r.err !== 'not_simplest') assert.equal(r.err, t.err, `${lv.id} seed ${seed} 輸入誘答 ${ratInput(t.value)} 應回報 ${t.err}`);
+          seen.add(t.err);
+        }
+        assert.equal(new Set(it.traps.map((t) => `${t.value.n}/${t.value.d}`)).size, it.traps.length, '誘答的值重複');
+        assert.ok(it.explain, '要有一句解法說明');
+      }
+      assert.ok(prompts.size >= 3 * ROUND.size, `${lv.id} 題目變化太少：${prompts.size} 種（至少要夠三回合不重複）`);
+    });
+    for (const k of Object.keys(pack.kinds)) assert.ok(seen.has(k), `${pack.id} 的代碼 ${k} 從未出現`);
+  });
+}
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_FLUENCY_DRILL_ENGINE_TEST_MJS_49C907B7F2
 
 # math-practice-kit/assets/games/tests/mylog/mylog.test.mjs
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/tests/mylog/mylog.test.mjs")"
@@ -10386,7 +12582,7 @@ test('renderMath：分數、上標、線段、減號、跳脫', () => {
 });
 
 test('content 清單與中文標籤', () => {
-  assert.deepEqual(CONTENTS.map((c) => c.id), ['linear-equation', 'proportion', 'poly-division']);
+  assert.deepEqual(CONTENTS.map((c) => c.id), ['linear-equation', 'proportion', 'poly-division', 'word-problem']);
   for (const c of CONTENTS) {
     assert.ok(c.title && c.unit && typeof c.makeProblem === 'function');
     assert.match(c.id, /^[a-z0-9-]{2,40}$/);
@@ -10644,6 +12840,59 @@ test(`proportion：${N} 題逐步驗證`, () => {
   assert.equal(positions.size, 4, 'x 應出現在四個位置');
 });
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_STEP_BOARD_PROPORTION_TEST_MJS_3C5AAFBE2C
+
+# math-practice-kit/assets/games/tests/step-board/word-problem.test.mjs
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/tests/step-board/word-problem.test.mjs")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/tests/step-board/word-problem.test.mjs" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_STEP_BOARD_WORD_PROBLEM_TEST_MJS_76059B169B'
+// 應用題列式：固定種子逐步驗證（本 skill 自行撰寫，沿用 _suite.mjs）
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import content from '../../site/games/step-board/content/word-problem.js';
+import { runSuite, N } from './_suite.mjs';
+
+// 獨立重算：題目問的量（x 的值）
+const solution = (P) => (P.type === 'buy' ? (P.T - P.c) / P.n : P.type === 'compare' ? (P.T - P.d) / 2 : P.D / (P.p + P.q));
+// 第 3 步每一格應該是哪個一次式
+const EXPRESS = {
+  buy: (P) => ({ e: { x: P.n, k: 0 } }),
+  compare: (P) => ({ e: { x: 1, k: P.d } }),
+  meet: (P) => ({ m: { x: P.p, k: 0 }, h: { x: P.q, k: 0 } }),
+};
+const sameLin = (a, b) => !!a && !!b && Math.abs(a.x - b.x) < 1e-12 && Math.abs(a.k - b.k) < 1e-12;
+
+function verify(p, i, v) {
+  const P = p.params;
+  if (i === 0) return Object.entries(v).every(([slot, val]) => val && val.role === slot);
+  if (i === 1) return v.u?.role === 'asked';
+  if (i === 2) return Object.entries(EXPRESS[P.type](P)).every(([slot, want]) => sameLin(v[slot], want));
+  // 第 4 步：左式 = 右式要剛好一個解，而且就是題目的答案
+  const L = v.l, R = v.r;
+  if (!L || !R || L.role || R.role) return false;
+  const cx = L.x - R.x, k = R.k - L.k;
+  return Math.abs(cx) > 1e-12 && Math.abs(k / cx - solution(P)) < 1e-9;
+}
+
+test(`word-problem：${N} 題逐步驗證`, () => {
+  const types = { buy: 0, compare: 0, meet: 0 };
+  runSuite(content, {
+    verify,
+    checkAnswer(p) {
+      const X = solution(p.params);
+      assert.equal(p.answer, X);
+      assert.ok(Number.isInteger(X) && X > 0, '答案要是正整數');
+      types[p.params.type]++;
+    },
+    checkRange(p) {
+      assert.equal(p.steps.length, 4);
+      const P = p.params;
+      assert.ok(!Object.values(P).some((v) => typeof v === 'number' && (v <= 0 || v > 1000)), JSON.stringify(P));
+      assert.ok(p.stem.includes(String(P.E)), '題目要真的含有那個多餘的數');
+      for (const s of p.steps) assert.ok(s.key.match(/^\d /), '步驟代碼用「數字 中文」，誤解紀錄才看得懂');
+    },
+  });
+  for (const [t, n] of Object.entries(types)) assert.ok(n > N / 5, `情境 ${t} 太少：${n}`);
+});
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_STEP_BOARD_WORD_PROBLEM_TEST_MJS_76059B169B
 
 # math-practice-kit/assets/minigames/estimate.html
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/minigames/estimate.html")"
@@ -14242,8 +16491,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/coord-plane.md" <<'AGEN
 
 | 檔案（在 `assets/games/site/games/coord-plane/`） | 角色 |
 |---|---|
-| `engine.js` | 純邏輯：亂數、點的診斷、象限、直線 `{a, b, c}`（a·x + b·y = c）、方程式文字、計分、軍艦棋 |
-| `content/index.js` | 關卡清單 `LEVELS`、誤解代碼 `kinds`、`kindLabel`（my-log 也會用它顯示中文） |
+| `engine.js` | 純邏輯：亂數、點的診斷、象限、直線 `{a, b, c}`（a·x + b·y = c）、拋物線 `{a, h, k}`（y = a(x − h)² + k）、方程式文字、計分、軍艦棋 |
+| `content/index.js` | 關卡清單 `LEVELS`、關卡分組 `GROUPS`、誤解代碼 `kinds`、`kindLabel`（my-log 也會用它顯示中文） |
 | `app.js`、`index.html`、`style.css` | 畫面：SVG 坐標平面、選項、軍艦棋面板 |
 
 ## 關卡
@@ -14262,7 +16511,18 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/coord-plane.md" <<'AGEN
 | `match` | 解對配對 | 點方程式，再點它的解 A／B／C | `not_solution`、`xy_swap` |
 | `battle` | 座標軍艦棋 | 先點想打的格子，再用 ± 鍵輸入它的坐標；或方程式攻擊 | `xy_swap`、`x_sign`、`y_sign`、`both_sign`、`coord_mismatch` |
 
-網址 `?level=<id>` 直接進某一關；不加就在開始畫面選。內容對應七下第 2 章「直角坐標與二元一次方程式的圖形」，誤解可以先查：`python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --ch 2 --keyword 最常錯`。
+以上 11 關對應七下第 2 章「直角坐標與二元一次方程式的圖形」，誤解可以先查：`python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --ch 2 --keyword 最常錯`。
+
+**九下 二次函數四關**（`group: 'quadratic'`，F-9-2、f-IV-3；這個版本的二次函數在九下 B6 第 1 章）：
+
+| id | 名稱 | 操作 | 會診斷的誤解 |
+|---|---|---|---|
+| `q_vertex` | 找頂點 | 給頂點式，點出頂點；答對後畫出拋物線 | `h_sign`（(x − 3)² 點成 x = −3）、`k_sign`、`xy_swap`、`misplot` |
+| `q_axis` | 對稱軸 | 給一般式 y = ax² + bx + c，四選一；按提示畫出圖形與對稱軸 | `axis_sign`（漏了 −b 的負號）、`axis_formula`（−b ÷ a，忘了除以 2）、`axis_hv`（寫成 y = h） |
+| `q_graph` | 開口方向與大小 | 看圖（頂點與左右各一格的點）選函數 | `opening_sign`、`width_error`（\|a\| 越大越窄）、`h_sign` |
+| `q_shift` | 圖形平移 | y = ax² 向左右、上下平移，四選一；答對後畫出平移後的圖形 | `shift_h_sign`（向右 3 寫成 x + 3）、`shift_v_sign`、`shift_swap`（兩個平移量對調） |
+
+網址 `?level=<id>` 直接進某一關；`?group=quadratic` 讓開始畫面只列二次函數四關（`?group=linear` 只列七下 11 關）；不加就全部分組列出。二次函數的係數固定是整數、頂點在格點上、a 只用 ±1、±2，手機上的格子才看得出開口寬窄。
 
 **座標軍艦棋**：電腦把 3 艘船（3、2、2 格）藏在格點上。坐標攻擊要先點想打的格子、再輸入那一格的坐標，兩者一致才開火；不一致時這一回合作廢，並診斷是 x、y 對調還是正負號錯。方程式攻擊輸入 `y = mx + k`（m 不能是 0，所以不能用水平或鉛垂線掃一整排），整條線上的格點一次打完，每局 3 次。分數＝100 減去超過 7 回合後每回合 4 分，最低 10。
 
@@ -14282,10 +16542,13 @@ const myLevel = {
 ```
 
 - `choice` 類：`make` 回傳 `options: [{ text, err, why }]`，正解的 `err` 是 `null`；用 `choiceCheck`、`choiceWrong` 就好。
-- 題目上要畫的東西放 `show.points`（可帶 `label`）、`show.lines`（`{ line, label }`）；`show.linesOnHint: true` 表示按提示才畫。
+- 題目上要畫的東西放 `show.points`（可帶 `label`）、`show.lines`（`{ line, label }`）、`show.curves`（`{ parab: {a, h, k}, onDone? }`）；`show.linesOnHint: true` 表示直線按提示才畫，`curvesOnHint`／`curvesOnDone` 表示拋物線按提示或答對後才畫，單一條加 `onDone: true` 只在答對後出現。
+- 拋物線一律用頂點式 `parabola(a, h, k)`；`quadText` 寫成 y = 2(x − 3)² − 1，`generalCoef`／`generalText` 換成一般式，`diagnoseVertex` 診斷頂點點錯的方向。
+- `group` 省略就是 `linear`；新增一組時在 `GROUPS` 加一行名稱。
 - 直線一律用 `{a, b, c}`；`slopeLine(m, k)`、`vline(h)`、`hline(h)` 產生，`lineText(L, 'slope'|'std')` 寫成文字，`onLine(L, p)` 判斷點在不在線上。
 - 新的誤解代碼加進 `kinds`（英文蛇形命名＋中文）。
 - 改了關卡數量或順序，`tests/<代碼>/engine.test.mjs` 第一條的 id 清單要跟著改。
+- 二次函數關卡另有一條測試：從題目文字（頂點式、一般式、平移的方向與單位）獨立解析，驗頂點真的是最低（高）點、對稱軸兩側等高、圖上三個點都在正解上而且不全在任何一個誘答上、平移後每一點都跟著移。
 
 ## 要寫的測試
 
@@ -14303,6 +16566,7 @@ node --test tests/<代碼>/
 ```bash
 python3 scripts/check_game.py <目的地> --game <代碼> --then my-log.html --out <目的地>/check-output
 python3 scripts/check_game.py <目的地> --game <代碼> --levels plot,battle          # 只跑幾關
+python3 scripts/check_game.py <目的地> --game <代碼> --query "group=quadratic" --levels q_vertex,q_axis,q_graph,q_shift
 python3 scripts/bundle_single.py <目的地>/games/<代碼> <目的地>/<代碼>.html && python3 scripts/check_game.py <目的地>/<代碼>.html
 ```
 
@@ -14317,6 +16581,8 @@ python3 scripts/bundle_single.py <目的地>/games/<代碼> <目的地>/<代碼>
 - 手機 390px 寬時格點間距大約 28px，比 48px 小。所以點擊會吸到最近的格點，並且一定要按「確定」才送出；選取的圈圈畫得比格點大。不要改成點一下就送出。
 - 不要在選取的圈圈旁顯示坐標，否則描點、找解都變成試到對為止。
 - 坐標軸數字只標整數；範圍固定 −5～5（`RANGE`），改大會讓手機上的格點更擠。
+- 拋物線是取樣畫的折線，用 `clip-path` 裁在盤面裡；不要拿掉 `<defs>` 裡的 `plane-clip`，否則曲線會畫出盤面、在手機上撐出橫向捲動。
+- 二次函數題目避開 h ＝ ±k：那時「x、y 對調」和「變號」會是同一個點，診斷分不出來；平移題避開左右、上下平移量相同（「對調」會變成正解）。
 - 方程式文字用 `lineText` 產生，負號是 −，係數 1 不寫；自己拼字串容易出現 `1x`、`+ −3`。
 - 預設暱稱登入；要「班級-座號」加 `?ns=class`。雙擊伺服器版會整頁空白，要用伺服器或打包檔。
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_COORD_PLANE_MD_F73B6BA53D
@@ -14406,7 +16672,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/references/diagnosis
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/diagnosis-items.md" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_DIAGNOSIS_ITEMS_MD_0F85524B96'
 # 診斷型題目：分析題、信心勾選、0～3 分自評、間隔複習
 
-一般計算題只看得出「會不會算」。這份檔案管「卡在哪裡」：用四種分析題把錯誤逼出來，用信心勾選分出迷思和不穩，用 0～3 分規準讓學生自評過程，再用間隔複習把錯最多的題型排回來。題目一樣寫成 `make_exam_docx.py` 的 JSON（格式、`check`、`variants` 見 `exam-paper.md`）。
+一般計算題只看得出「會不會算」。這份檔案管「卡在哪裡」：用四種分析題把錯誤逼出來，用四種證明題型分出「不會性質」「不會排順序」「性質套錯」「寫不出完整證明」，用信心勾選分出迷思和不穩，用 0～3 分規準讓學生自評過程，再用間隔複習把錯最多的題型排回來。題目一樣寫成 `make_exam_docx.py` 的 JSON（格式、`check`、`variants`、`proof` 見 `exam-paper.md`）。批改學生的作答不在這個 skill，交給 `homework-grader`；這裡只出題與寫給分規準。
 
 設計概念改寫自 math-classroom-kit（MIT）的課後題庫、魔王戰分析題與信心下注，這裡改成紙本與自學可用的版本。
 
@@ -14458,6 +16724,35 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/diagnosis-items.md" <<'
 - 中間量不給；干擾選項放「只做完第一步」「第二步公式用錯」的結果。
 - `check` 用 `value`，`expect` 寫完整計算或配 `solve`：`{"kind":"value","expect":"x^2+y^2","solve":["x=sqrt(3)+sqrt(2)","y=sqrt(3)-sqrt(2)"]}`。
 
+## 證明題：四種題型由淺到深
+
+證明卡住的地方通常不是同一個，先用簡單的題型分出卡在哪一層，再出完整證明。四種都用 `proof` 欄位寫（格式見 `exam-paper.md`〈證明題〉），選擇題的答案由 `check_proof.py` 驗。
+
+| 題型（mode） | 學生要做的事 | 分得出來的卡點 | 層次 | 出題要點 |
+| :-- | :-- | :-- | :-- | :-- |
+| 理由填空 `fill` | 補上 1～3 步的理由 | 不知道性質叫什麼、用哪一個（SAS 還是 SSS） | 理解 | 挖空全等判定那一步與它的結論；四組選項的誘答用學生真的會寫的錯：SSA、少一個條件的判定、把對應角寫成等腰底角 |
+| 步驟排序 `order` | 把打亂的步驟排回來 | 先寫結論、條件還沒列齊就寫全等 | 應用 | 誘答各犯一種順序錯：全等寫在條件前、結論寫在全等前、共用邊排在全等後；條件之間的先後可以互換，答案卷會註明 |
+| 找錯的依據 `find_error` | 指出哪一步理由錯、改成什麼 | 會背性質但套錯（SSA、非夾角、AAA） | 評鑑（四級記分析） | 只放一個錯；選項把「第幾步」和「改成什麼」寫在同一句；指到別步的誘答，那一步本身一定要是對的 |
+| 完整證明 `full` | 自己寫兩欄證明 | 綜合 | 分析 | 一定要配 `rubric`；模範證明照樣寫 `steps` 讓腳本檢查 |
+
+- 從學生的錯挑題型：理由寫不出來 → 理由填空；寫得出每一句但順序亂 → 排序；用了 SSA 或對應寫錯 → 找錯的依據；三種都過了才出完整證明。
+- 同一個圖可以連出好幾種題型（範例 `assets/exam-sample-proof.json` 的兩張圖各用了兩次），學生不用每題重新看圖，注意力放在推理上。
+- 證明題的 `fact` 與 `points` 必填：坐標代入成立、依據找得到，才算驗過。腳本回報「未檢查理由」的步驟要自己核對。
+
+### 證明題的 0～3 分規準
+
+非選的完整證明一定要寫 `rubric`，四級都寫成這一題的具體樣子：
+
+| 分數 | 證明題的樣子 |
+| :-- | :-- |
+| 3 | 條件列齊、判定性質正確（含對應頂點順序）、結論正確，每一步都有理由 |
+| 2 | 判定與結論都對，但有一處小缺漏：少寫一個理由、頂點順序寫錯一處、最後一步沒寫理由 |
+| 1 | 只列出部分條件沒有完成判定；或用了不能判定的性質（SSA、AAA）；或循環論證（先用了要證的結論） |
+| 0 | 空白、只寫結論，或直接假設要證的事成立 |
+
+- 範例的規準寫法見 `assets/exam-sample-proof.json` 非選第 1 題。
+- 規準只負責「怎麼給分」；實際看學生的證明給分、寫回饋，由 `homework-grader` 做。
+
 ## 信心勾選（有把握／沒把握）
 
 - JSON 設 `layout.confidence_boxes: true`，題目卷每題選擇題後面多一行「□ 有把握　□ 沒把握」，學生選完答案就勾。
@@ -14503,6 +16798,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/diagnosis-items.md" <<'
 - 一題只考一個卡點：找錯題的作法裡只放一個錯誤，否則「哪一步開始錯」會有兩種合理答法。
 - 變體的難度要一樣：步驟數、數字大小、要不要約分都相同，不然信心勾選和間隔複習的統計會不準。
 - 信心勾選只用在練習和小考；段考卷不要開 `confidence_boxes`。
+- 證明的找錯題，錯理由要真的不成立：`check_proof.py` 會擋下「顯示的錯理由其實也說得通」的題目（例如把 SAS 換成同樣成立的 AAS）。
+- 排序題的條件步驟之間先後可以互換，四個選項裡不能有兩個都合乎依據先後；腳本會檢查。
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_DIAGNOSIS_ITEMS_MD_0F85524B96
 
 # math-practice-kit/references/exam-paper.md
@@ -14510,7 +16807,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/references/exam-pape
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/exam-paper.md" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_EXAM_PAPER_MD_E118C9EF49'
 # 段考試卷：命題、審題與 Word 輸出
 
-這份檔案管「整份紙本考卷」：先規劃雙向細目表，再命題、驗算，最後用 `scripts/make_exam_docx.py` 一次產出題目卷與答案卷。生活情境非選題見 `context-questions.md`；找錯、判斷＋理由、反推、多步推理這類分析題，以及信心勾選、0～3 分自評、間隔複習，見 `diagnosis-items.md`。
+這份檔案管「整份紙本考卷」：先規劃雙向細目表，再命題、驗算，最後用 `scripts/make_exam_docx.py` 一次產出題目卷與答案卷。生活情境非選題見 `context-questions.md`；找錯、判斷＋理由、反推、多步推理這類分析題，證明題怎麼挑題型、怎麼寫 0～3 分規準，以及信心勾選、0～3 分自評、間隔複習，見 `diagnosis-items.md`；題庫裡找不到合用的題目時，照 `item-sources.md` 的順序找。
 
 改寫自 mathruffian-dot 的 jh-math-exam（MIT），版面與流程已改成本 skill 自己的固定腳本。
 
@@ -14552,6 +16849,7 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 - **干擾項的來源**：題庫的 `trap` 欄位與 `notes` 列出的觀念補強筆記，記錄了學生在那個單元最常犯的錯。每個干擾項挑一種這樣的錯，算出那個錯誤答案。
 - **題型骨架**：`會考題庫/data/templates_choice.json` 的 `meta` 列了選擇題的題幹骨架與選項規則；`會考題庫/命題模板/命題公式分析報告.md` 的〈八大題幹骨架〉〈選項與干擾項設計法則〉可以當選題型的選單。只看規則，不把模板內容貼進考卷或 skill。
 - **不要碰**：repo 裡的 `卷子存檔`、`backup`、`apps_script`、`config`、任何學生作答或成績資料，也不要執行 repo 自己的腳本（有些要 API key）。
+- **找不到合用的題目或題型**（例如證明、統計圖表題，題庫裡很少）：照 `item-sources.md` 的順序往下找，改編一律換數字或改寫。
 
 ## 雙向細目表
 
@@ -14620,6 +16918,43 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 - 字母當未知數，所以 `(a+b)^2` 和 `a^2+2ab+b^2` 會被判定相等；找錯題的每個選項寫成一個敘述（例如「第一步應為 2^13」寫成 `"2^10*2^3 = 2^13"`）。
 - 負例在 `assets/exam-sample-check-fail.json`（三題故意寫錯，跑 `--check` 應該 exit 1）。
 
+## 證明題（兩欄證明）
+
+選擇題、非選大題或小題都可以放 `proof` 欄位；`make_exam_docx.py` 在題目卷印兩欄證明表（敘述｜理由），答案卷印完整的證明表，挖空與改正的理由用粗體。四種模式：
+
+| mode | 題目卷 | 適合 | 怎麼驗 |
+| :-- | :-- | :-- | :-- |
+| `fill` 理由填空 | 證明表裡 `blanks` 那幾步的理由印成（①）（②） | 剛學全等、相似性質 | 選擇題 `check.fills`：四組理由各自填進去，只有正解每一步都成立 |
+| `order` 步驟排序 | 每一步（敘述＋理由）依 `shown_order` 打亂，代號甲、乙、丙… | 知道性質，但不知道先寫什麼 | 選擇題 `check.orders`（或從選項文字抓代號）：只有正解讓每一步的依據都排在前面 |
+| `find_error` 找錯的依據 | 第 `wrong.step` 步改印錯理由 `wrong.shown_reason`（SSA、AAA、用錯的全等性質） | 會背性質但會套錯 | 選擇題 `check.fixes`：只有正解指出那一步並改成成立的理由 |
+| `full` 完整證明 | 只印已知、求證與空白的兩欄表（`blank_rows` 列） | 段考非選題 | 非選題一定要寫 `rubric`（0～3 分規準）；模範證明本身照樣自動檢查 |
+
+```json
+"proof": {
+  "mode": "fill",
+  "given": "{tri ABC} 中，{bar(AB)}={bar(AC)}，D 為 {bar(BC)} 的中點。",
+  "prove": "{angle BAD}={angle CAD}",
+  "points": {"A": [0, 4], "B": [-3, 0], "C": [3, 0], "D": [0, 0]},
+  "given_facts": ["AB=AC", "D mid BC"],
+  "prove_fact": "<BAD=<CAD",
+  "steps": [
+    {"claim": "{bar(AB)}={bar(AC)}", "reason": "已知", "fact": "AB=AC"},
+    {"claim": "{bar(BD)}={bar(CD)}", "reason": "D 為中點", "fact": "BD=CD"},
+    {"claim": "{bar(AD)}={bar(AD)}", "reason": "共用邊", "fact": "AD=AD"},
+    {"claim": "{tri ABD cong tri ACD}", "reason": "SSS 全等", "fact": "ABD cong ACD"},
+    {"claim": "{angle BAD}={angle CAD}", "reason": "全等三角形對應角相等", "fact": "<BAD=<CAD"}
+  ],
+  "blanks": [4, 5]
+}
+```
+
+- `claim` 是印出來的敘述（大括號數學標記）；`fact` 是給 `scripts/check_proof.py` 檢查用的同一句話（`AB=CD`、`<ABC=<DEF`、`<ABC=90`、`AB//CD`、`AB perp CD`、`ABC cong DEF`、`ABC sim DEF`、`M mid AB`、`AD bis BAC`）。全等、相似的頂點順序就是對應順序。
+- `points` 是一組符合題意的坐標（不印出）。每一步的 `fact` 代進去都要成立，所以「△ABD ≅ △CAD」這種對應寫錯會被抓到。坐標可以直接用畫圖時的頂點坐標。
+- 認得的理由會檢查依據：SSS／SAS／ASA／AAS／RHS 要在前面幾步找得到對應的邊角（SAS 的角一定要是夾角）、「全等三角形對應邊（角）相等」要是前面某個全等的對應位置、共用邊、共用角、對頂角、等腰三角形底角、等角對等邊、中點、垂直、角平分線、平行線截角、已知（對 `given_facts`）。SSA、AAA 一律判定為錯。其他理由只驗坐標，回報「未檢查理由」，要自己確認。
+- 用規則找到的依據就是先後關係：排序題的答案卷會註明哪些步驟彼此先後可以互換。
+- 範例：`assets/exam-sample-proof.json`（理由填空、找錯的依據、步驟排序三題選擇＋一題完整證明），`python-tools-python scripts/check_proof.py assets/exam-sample-proof.json` 會列出每一步的檢查結果。
+- 批改學生寫的證明不在這個 skill：交給 `homework-grader`，本 skill 只負責出題、模範證明與給分規準。
+
 ## 一個題位、三題同型換數字
 
 一個題位是「同一個觀念、同一種問法」；同一題位準備 3 題，只換數字（必要時換情境），干擾項沿用同一套錯法。用途：平行卷（補考、前後測）、練習、間隔複習。
@@ -14658,6 +16993,7 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 7. 數學式都用大括號標記，沒有直接打 ²、√ 這類字元。
 8. 全卷：總分、各層次比例、各章節分量、正解字母分布都合理。
 9. 題目卷沒有洩題：不能出現答案、詳解、層次名稱（腳本產出後會掃描並 WARN）。
+10. 證明題：`check_proof.py` 每一步都通過，沒有「未檢查理由」；有的話自己確認那一步的依據，並在回報寫明。
 
 審題時在對話先列一張表：題號、20 字內題目摘要、單元、判定層次、判定理由，表下寫統計（各章節分數、各層次占比與目標差距）和有問題的題號與原因。
 
@@ -14681,7 +17017,7 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 
 ## 圖
 
-幾何圖用觀念教學頁的畫圖工具（主版本在那邊，這裡只呼叫）：
+幾何圖與統計圖都用觀念教學頁的畫圖工具（主版本在那邊，這裡只呼叫）：
 
 ```bash
 python3 ../math-concept-page/scripts/geometry_renderer.py fig-spec.json figs/   # 輸出 SVG 與 manifest.json
@@ -14693,6 +17029,28 @@ python3 ../math-concept-page/scripts/svg_to_image.py figs/q6.svg figs/q6.png
 - 試卷單張圖的畫布約 280×220，兩圖並排約 200×160；放進 Word 的寬度用 `figure.width_cm`（4.5～6 公分）。
 - 先開 PNG 看過標籤位置與題幹一致，再寫進 JSON。
 
+**數線、統計圖、樹狀圖、三視圖、展開圖**：同一支 `geometry_renderer.py` 的圖型，規格檔寫法一樣（`{"figures": [{"id", "type", "config", "canvas"}]}`），`type` 用下表的名稱，`config` 的參數以 `../math-concept-page/references/geometry.md` 為準（那邊是主版本，這裡不抄參數）。
+
+| 考卷要的圖 | `type` | 常用在 |
+| :-- | :-- | :-- |
+| 數線（含負數、不等式解的範圍、兩點距離） | `number_line` | 七上數線與絕對值（N-7-5）、一元一次不等式 |
+| 長條圖 | `bar_chart` | 七下統計圖表（D-7-1） |
+| 直方圖 | `histogram` | 七下統計圖表、八上相對次數（D-8-1） |
+| 圓形圖 | `pie_chart` | 七下統計圖表（百分率） |
+| 盒狀圖 | `box_plot` | 九下四分位距與盒狀圖（D-9-1） |
+| 機率樹狀圖（兩層） | `prob_tree` | 九下機率（D-9-2） |
+| 三視圖 | `three_view` | 立體圖形的視圖 |
+| 展開圖 | `net` | 九下表面積（S-9-13） |
+
+```bash
+python-tools-python ../math-concept-page/scripts/geometry_renderer.py chart-spec.json figs/      # 產生 SVG
+python-tools-python ../math-concept-page/scripts/svg_to_image.py figs/q8.svg figs/q8.png         # Word 只收 PNG
+```
+
+- 圖上的數字就是題目的資料：資料先寫在規格檔，再從同一份資料算答案（平均數、中位數、四分位數、機率），不要看圖手抄。統計題的答案用 Python 從同一份資料重算一次。
+- 題幹要學生「從圖讀值」時，刻度要讀得出來（格線、數值標籤）；只有圖說時寫「如圖（不依比例）」。
+- 腳本回報不認得某個 `type`（例如另一台電腦的 `math-concept-page` 還是舊版）：停下來請使用者更新 `math-concept-page`，不要在本 skill 自己畫或複製一份畫圖腳本；改用文字資料表（`table`）是可以的替代，並在回報寫明。
+
 ## 產生 Word
 
 ```bash
@@ -14700,7 +17058,8 @@ source ~/.config/agent-tools/python-tools.env
 python-tools-python scripts/make_exam_docx.py exam.json --check                 # 只檢查
 python-tools-python scripts/make_exam_docx.py exam.json --out-dir <輸出資料夾> --verify-codes
 python-tools-python scripts/make_exam_docx.py exam.json --out-dir <輸出資料夾> --variant 1   # 同型換數字的平行卷
-python-tools-python scripts/check_items.py exam.json                             # 只驗選擇題答案
+python-tools-python scripts/check_items.py exam.json                             # 只驗答案（選擇題＋證明題）
+python3 scripts/check_proof.py exam.json                                         # 只看證明題，逐步列出依據
 ```
 
 - JSON 格式寫在腳本開頭說明，可直接複製 `assets/exam-sample.json` 改。`figure.path` 相對於 JSON 所在資料夾。`layout.confidence_boxes: true` 會在每題選擇題後印「□ 有把握　□ 沒把握」（用法見 `diagnosis-items.md`）。
@@ -14738,6 +17097,91 @@ python-tools-python scripts/check_items.py exam.json                            
 - **不要事後再用文字比對去插圖**（原始做法靠段落開頭「N.」定位，題號格式一變就插錯位置）；圖寫在題目的 `figure` 裡，腳本當場插在題幹後面。
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_EXAM_PAPER_MD_E118C9EF49
 
+# math-practice-kit/references/fluency-drill.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/references/fluency-drill.md")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/fluency-drill.md" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_FLUENCY_DRILL_MD_7E9E2B960E'
+# 熟練練習（fluency-drill）：大量隨機題、計時、逐步升級
+
+路徑相對於 skill 資料夾。本範本由本 skill 自行撰寫；亂數與「每題一個種子、靠種子重現題目」的做法沿用拖拉解題板。
+
+## 它在做什麼
+
+一回合 10 題，同一個等級的隨機題。學生用畫面上的數字鍵（0～9、負號、分數線、刪除、清除、送出）輸入答案，不叫出手機鍵盤，也不是選擇題，要自己算出來。答對自動跳下一題；答錯會說出是哪一種常見錯法、正確答案與一句算法，再按「下一題」。
+
+回合結束看兩件事決定下一回合：
+
+| 結果 | 條件（`engine.js` 的 `ROUND`） |
+| :-- | :-- |
+| 升一級 | 答對 9 題以上，而且每題秒數的中位數不超過該級的目標秒數 |
+| 降一級 | 答對不到 6 題 |
+| 維持 | 其他（例如全對但太慢） |
+
+等級記在瀏覽器（每個內容、每個暱稱各自一份），下次從上次的等級開始。最高等級又對又快時顯示「練熟了」。
+
+| 網址參數 | 作用 |
+| :-- | :-- |
+| `?pack=<內容 id>` | 固定練習內容（不給就在開始畫面選） |
+| `?level=<1 起算>` | 指定起始等級（老師指定從哪裡開始） |
+| `?timer=off` | 不顯示碼錶（容易緊張的孩子用；秒數照樣記錄與判斷升級） |
+| `?ns=class` | 用「班級-座號」登入，預設暱稱 |
+
+## 內建內容
+
+| id | 單元 | 等級（目標秒數） | 誤解代碼 |
+| :-- | :-- | :-- | :-- |
+| `integer` | 七上 整數四則（N-7-3） | 正負數加減（6）→ 乘除（6）→ 先乘除後加減（12）→ 次方與括號（15） | `add_sign`、`sub_neg`、`mul_sign`、`order_ops`、`neg_power` |
+| `fraction` | 七上 分數四則（N-7-3） | 異分母加減（15）→ 乘除（15）→ 含負數的混合運算（25） | `add_across`、`div_no_flip`、`flip_wrong`、`frac_sign`、`order_ops` |
+| `equation` | 七上 解一元一次方程式（A-7-3） | 一步（10）→ ax＋b＝c（15）→ 兩邊都有 x（25）→ 含括號（25） | `sign_not_flipped`、`frac_inverted`、`divide_wrong`、`distribute_partial` |
+| `formula` | 八上 乘法公式（A-8-1） | 和差的平方速算（15）→ 平方差速算（15）→ 展開填係數（15）→ (px＋q)² 的 x 項係數（20） | `square_missing_middle`、`middle_not_doubled`、`middle_sign`、`diff_square_sign`、`coef_forgot` |
+
+每個內容都另有兩個共用代碼：`not_simplest`（值對了但沒約到最簡）、`other`（不是列出的常見錯法）。目標秒數是給國中生的起點，實際用過幾次後依孩子的速度在內容檔改 `target`。
+
+## 建立與檢查
+
+```bash
+python3 scripts/new_game.py fluency-drill <目的地> --slug <代碼>
+node --test <目的地>/tests/<代碼>/
+python-tools-python scripts/check_game.py <目的地> --game <代碼> --query "pack=fraction" --rounds 2 --then my-log.html --out <目的地>/check-output
+python3 scripts/bundle_single.py <目的地>/games/<代碼> <目的地>/<代碼>.html && python-tools-python scripts/check_game.py <目的地>/<代碼>.html
+```
+
+`check_game.py` 會用數字鍵實際點：每回合第一題先輸入一個常見錯法，確認回報的是那個誤解代碼，其餘題目輸入正解直到結算；`--rounds 2` 會接著跑第二回合，看得到升級。`?debug=1` 把 `{ S, PACKS, press, submit, next, startRound, judge, ratInput }` 掛在 `window.__fluency`。
+
+## 新增或修改內容
+
+在 `games/<代碼>/content/` 新增一個檔案，並在 `content/index.js` 的 `PACKS` 登記：
+
+```js
+import { R, randInt, nonzero, num, paren } from '../engine.js';
+export const id = 'my-pack', title = '…', unit = '七上 …（課綱代碼）';
+export const kinds = { some_error: '一句中文說明' };            // 這個內容會用到的誤解代碼（3～5 個）
+const lv1 = {
+  id: 'my-l1', title: '第 1 級名稱', target: 10,                 // target：每題目標秒數
+  make(rng) {                                                     // 只用傳進來的 rng
+    const a = nonzero(rng, -9, 9);
+    return { prompt: `…${num(a)}…`, answer: R(…), params: { a },  // params 給測試獨立重算
+             traps: [{ value: R(…), err: 'some_error', why: '一句說明' }],
+             explain: '一句算法（答錯時顯示）' };
+  },
+};
+export const levels = [lv1, /* 由易到難 */];
+export default { id, title, unit, kinds, levels };
+```
+
+- 題目文字用 render-math 記號：`[frac:3|4]`、`x^2`；負數放在運算後面要加括號（用 `paren`），減號用 −。
+- 答案一律是有理數 `R(n, d)`；學生可以輸入整數、負數、`a/b`。值對但不是最簡會記 `not_simplest`。
+- 每個誘答要是真的錯法算出來的值；等於答案或彼此重複的誘答會被 `cleanTraps` 拿掉。
+- 測試：在 `tests/<代碼>/engine.test.mjs` 的 `SOLVE` 補上這個等級怎麼從 `params` 獨立算答案（不准 import 內容檔的計算），清單斷言的 id 一併改。測試會跑每級 1000 個種子：答案獨立重算一致、正解輸入被接受、誘答輸入回報自己的代碼、每個代碼至少出現一次、題目至少 30 種（三回合不重複）。
+
+## 踩坑
+
+- 不要用 `<input>` 收答案：手機會跳出系統鍵盤擋住題目，iPad 還會縮放。範本只用畫面按鍵；桌機鍵盤（數字、`-`、`/`、Backspace、Enter）走同一個 `press()`。
+- 題目空間太小時，等級裡的題目會重複（例如 9 個整十數 × 4 × 2 種速算只有 72 種）；測試要求至少 30 種，不夠就放寬數字範圍或加一種問法。
+- 速度的門檻用中位數，不用平均：一題發呆不會讓整回合不能升級。
+- 熟練練習是「練快」，不是「學會」：孩子還在學的單元先用拖拉解題板或觀念頁，正確率穩定之後再來計時。容易焦慮的孩子加 `?timer=off`。
+- 預設暱稱登入；雙擊伺服器版會整頁空白，要用伺服器或打包檔。
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_FLUENCY_DRILL_MD_7E9E2B960E
+
 # math-practice-kit/references/game-design.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/references/game-design.md")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/game-design.md" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_GAME_DESIGN_MD_484771873D'
@@ -14757,7 +17201,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/game-design.md" <<'AGEN
 **沒辦法問使用者「要練習還是要理解」時**，照需求自己判斷，並在回報裡寫明判斷和理由。判斷線索：
 
 - 需求提到「剛教」「第一次」「搞懂」「為什麼」「步驟」→ 理解，選讓孩子自己組出關係的模板（T3、T7、坐標平面）。
-- 需求提到「複習」「考前」「熟練」「抓錯」「多做幾題」→ 練習，可以用小遊戲或關卡較多的模板。
+- 需求提到「複習」「考前」「熟練」「抓錯」「多做幾題」→ 練習，可以用小遊戲或關卡較多的模板；「算得太慢」「計算常粗心」「要練到熟」→ 熟練練習（fluency-drill）。
 - 線索互相衝突或完全沒有：先做理解用的版本，因為它同時能收集錯誤；回報時說明可以再加一個練習用的小遊戲。
 
 ## 2. 核心原則：孩子的數學動作就是遊戲操作
@@ -14869,7 +17313,10 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 ├─ 有固定解題步驟可拆（移項、代入、直式、約分、比例求量） ………… T3 拖拉解題板（step-board）
 │     └─ 想練「這一步該用什麼規則」 ……………………………………… step-board 加 ?mode=rule（先選規則、再填下一行）
 ├─ 在一堆小單位裡找出並串成成立的關係（比例、等值分數、因數…） …… T7 盤面連線消除（chain-match）
+├─ 文字題：找已知、設未知數、列式 …………………………………………… T3 拖拉解題板 ?content=word-problem
 ├─ 坐標、描點、方程式的圖形、交點 …………………………………………… 坐標平面（coord-plane，含單人座標軍艦棋）
+│     └─ 二次函數的頂點、對稱軸、開口、平移 …………………………………… coord-plane ?group=quadratic
+├─ 已經會算，要練快、練穩（整數、分數、方程式、乘法公式） ……… 熟練練習（fluency-drill：計時、自動升降級）
 ├─ 規則固定、解可由系統驗證、適合慢慢想（對稱、三視圖、拼圖） …… T5 單人闖關解謎（已有範例：`radical-make` 根式湊數、`cipher-quest` 密碼關；新題材照 `solo-puzzle.md` 寫）
 ├─ 只想快速檢核一個重點、題目量少、明天就要用 ……………………… 八型小遊戲中的六型基本題（單檔 HTML）
 └─ 上課前 2～3 分鐘暖身、開放討論或估算感 ………………………………… 暖身兩型：哪一個不一樣、估一估
@@ -14879,12 +17326,13 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 |---|---|---|---|
 | step-board | 例題後第一次獨立做同類題；過程比答案重要 | 沒有步驟可拆的記憶題 | `references/step-board.md` |
 | chain-match | 學過一組關係後的熟練與辨別，一局 3 分鐘 | 只能辨認不能「串出來」的關係 | `references/chain-match.md` |
-| coord-plane | 七下坐標與二元一次方程式的圖形；10 種關卡＋軍艦棋 | 需要畫曲線或精確作圖 | `references/coord-plane.md` |
+| coord-plane | 七下坐標與二元一次方程式的圖形（10 種關卡＋軍艦棋）；九下二次函數 4 關 | 需要精確作圖、非整數的頂點 | `references/coord-plane.md` |
+| fluency-drill | 已經會算、要練到又快又穩；一回合 10 題、計時、自動升降級 | 還在學、正確率還不穩的單元（先用 step-board） | `references/fluency-drill.md` |
 | T5 單人闖關 | 自學、暖身、補救；有可驗證解 | 題目無法自動驗證 | `references/solo-puzzle.md`；範例 `radical-make.md`、`cipher-quest.md` |
 | 十字交乘 | 八上因式分解的程序練習 | 不是二次三項式的因式分解 | `references/cross-factor.md` |
 | 八型小遊戲 | 一個重點一個小遊戲；記憶、理解、迷思澄清、暖身 | 要評量建構能力 | `references/minigames.md` |
 
-**範本已有的內容先用，不要重寫。** step-board 內建 `linear-equation`（七上一元一次方程式：移項、合併、係數化為 1）、`proportion`（比例式求未知數）、`poly-division`（八上多項式除法）；chain-match 內建 `math/ratio`（比例式）；coord-plane 的 10 關涵蓋七下第 2 章大部分內容。需求和內建題型一致時，從內建內容改（數字範圍、提示用語、誤解代碼、拿掉用不到的步驟），並在 `?content=` 指定它；只有題型不同（例如去括號、分數方程式、聯立方程式）才另寫新內容。判斷不了時，先打開內建內容檔看它的步驟拆法和 `kinds`，和需求逐條對照。
+**範本已有的內容先用，不要重寫。** step-board 內建 `linear-equation`（七上一元一次方程式：移項、合併、係數化為 1）、`proportion`（比例式求未知數）、`poly-division`（八上多項式除法）、`word-problem`（七上應用題列式）；chain-match 內建 `math/ratio`（比例式）；coord-plane 的 11 關涵蓋七下第 2 章大部分內容，另有九下二次函數 4 關；fluency-drill 內建整數、分數、一元一次方程式、乘法公式四個內容。需求和內建題型一致時，從內建內容改（數字範圍、提示用語、誤解代碼、拿掉用不到的步驟），並在 `?content=` 指定它；只有題型不同（例如去括號、分數方程式、聯立方程式）才另寫新內容。判斷不了時，先打開內建內容檔看它的步驟拆法和 `kinds`，和需求逐條對照。
 
 建立方式都一樣：`python3 scripts/new_game.py <範本> <目的地> --slug <代碼>`；同一個網站再加遊戲用 `--add`。目的地放專案工作資料夾（例如 `100_Todo/projects/<任務名>/`），不要放在 skill 資料夾裡。
 
@@ -14908,6 +17356,59 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 - 數學記號要精確：線段上橫線、△、∠ 與頂點順序、分數上下排、平方用上標、坐標先寫 x 再寫 y。
 - 需要靜態幾何圖時用 `python3 ../math-concept-page/scripts/geometry_renderer.py <spec.json> <輸出資料夾>` 產生 SVG；不要放教材原圖。遊戲裡只放改寫過的題目與必要數字；身分只用暱稱或「班級-座號」。
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_GAME_DESIGN_MD_484771873D
+
+# math-practice-kit/references/item-sources.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/references/item-sources.md")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/item-sources.md" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_ITEM_SOURCES_MD_0A4DCA1164'
+# 題型或題目不足時：去哪裡找、怎麼改編
+
+路徑相對於 skill 資料夾。出考卷、做遊戲內容或情境題時，題庫裡同代碼的題目太少（例如證明、尺規作圖、統計圖表、機率樹狀圖），或根本沒有那種題型，照下面的順序找。前一層找到合用的就停，不往下。
+
+## 1. 已設定的題庫副本（唯讀）
+
+```bash
+CR=../math-concept-page/scripts/content_repo.py
+python3 $CR path                                         # 教材 repo 在不在（exit 2 就是沒有，跳到第 2 層）
+python3 $CR questions --code S-8-5 --json                # 同代碼的題目（JSON 陣列，預設 20 題，--limit 調整）
+python3 $CR questions --code D-9-2 --difficulty 難 --json
+python3 $CR concepts --code S-8-5 --json                 # 觀念單元裡的例題
+python3 $CR notes --keyword 全等                          # 觀念補強筆記：常見錯法（誘答、誤解代碼的原料）
+python3 $CR slides --book B4 --keyword 證明               # 複習簡報裡的例題頁，再用 content_repo.py slide <檔名#頁> 印出來
+
+CK=../math-concept-page/scripts/classroom_kit.py           # 第二來源（選用）
+python3 $CK path
+python3 $CK homework --code S-8-5 --json                 # 紙本作業（含課綱代碼、詳解）
+python3 $CK quiz --section 3-2 --json                    # 課後選擇題（每題位 3 個變體）
+python3 $CK rubrics g8-2-2a                              # 0～3 分評分規準範例
+```
+
+- 第二來源只涵蓋八上 1-1、2-2、2-3、3-1、3-2 與九上 1-4、2-1、2-2；其他章節直接看第 1 個工具。兩個來源的內容都只當參考，不複製進 skill、遊戲或公開頁面（見 `../math-concept-page/references/content-sources.md`）。
+- 已知偏少的單元：證明的意義（S-9-11）、相似形的意義（S-9-1）、0 題或 1～2 題的代碼。先用 `questions --code <代碼> --json` 數一下，少於需要的題數就往下一層。
+- 題型不足（不是題目不足）時先看本 skill 自己能不能出：證明題用 `proof` 的四種模式（`exam-paper.md`〈證明題〉）、統計與數線附圖用 `exam-paper.md`〈圖〉、生活情境用 `context-questions.md`、分析題用 `diagnosis-items.md`。
+
+## 2. 使用者專案指定的題庫來源
+
+讀目前專案的 `AGENTS.md`，看有沒有「題庫來源」「題庫優先順序」這類段落（例如專案內的題庫副本資料夾、付費課程整理的外部題庫網站清單）。有就照它寫的順序找，它指定的檔案或清單也只在專案裡讀，不抄進 skill、LazyPack 或任何公開位置。沒有這段就跳到第 3 層。
+
+## 3. 上網搜尋
+
+前兩層都沒有合用的題目才搜尋。優先找公開、可以教學引用的來源：會考公開試題與參考答案（國中教育會考網站）、縣市或學校公開的段考題、教科書出版社公開的練習題。
+
+- 共用步驟：搜尋「<單元名稱> 會考 試題」「<學習內容代碼> 段考」，打開來源頁確認年份與出處；只取題型與想法，題目一律改編（下一節）。要下載題本 PDF 前先問使用者（檔名、來源、大小）。
+- Codex adapter：用 Codex 的網頁搜尋與開頁能力。
+- Claude adapter：用 WebSearch／WebFetch，或已連線的網頁搜尋 MCP。
+- AntiGravity adapter：用 AntiGravity 的搜尋與瀏覽器工具。
+- Fallback：沒有上網能力時停在這一層，請使用者提供題目或網址，並在回報寫明「未上網搜尋」。
+- Verification：每一題的出處網址與年份寫在答案卷：`source` 寫短（`改編自 112 會考 第 15 題`），網址寫在詳解最後一行；遊戲內容寫在設計說明（`DESIGN.md`）。
+
+## 4. 改編規則（三層都適用）
+
+- 一律改寫或換數字：換情境、換數字、換問法，至少換兩樣。原題照用只在使用者明確要求時，`source` 寫 `題庫 <題號>`。
+- 換完數字要重算答案與每個誘答，選擇題寫 `check`；證明題換圖時連 `points` 一起換，跑 `check_proof.py`。
+- 誘答與誤解代碼從真實錯誤來：題庫的 `trap`、觀念補強筆記、第二來源的評分規準，不憑想像。
+- 需要登入、付費牆、標明禁止轉載的內容不用；官方評分指引（例如教材 repo 裡的 `essay_rubrics.json`）只供校內教學，不對外散布。
+- 三層都找不到：自己出（`source` 寫 `自編`），錯因是推測的就寫 `推測錯因`，回報時說明這一題沒有題庫可對照。
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_ITEM_SOURCES_MD_0A4DCA1164
 
 # math-practice-kit/references/minigames.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/references/minigames.md")"
@@ -15015,7 +17516,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/mistake-log.md" <<'AGEN
 ## 資料怎麼流
 
 ```
-遊戲（step-board、chain-match、coord-plane、其他用 logEvent 的遊戲）
+遊戲（step-board、chain-match、coord-plane、fluency-drill、其他用 logEvent 的遊戲）
   └─ shared/backend.js 的 logEvent → 瀏覽器 localStorage「mg-local-db-v1」（同一個網址來源共用，最多 3000 筆）
        └─ 網站根目錄 my-log.html（shared/mylog.js）→ 依「遊戲 × 誤解代碼」統計 → 下載 我的誤解紀錄-<日期>.json
 八型小遊戲（單檔）
@@ -15339,7 +17840,22 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/step-board.md" <<'AGENT
 
 ## 先決定：用內建內容，還是另寫
 
-內建 `linear-equation`（ax + b = cx + d：移項 → 合併 → 係數化為 1）、`proportion`（a : b = c : d 求 x）、`poly-division`（一次式除二次式的直式）。需求和其中一個一致（例如「七上解一元一次方程式」），就用 `?content=linear-equation` 直接開，必要時改那個內容檔的數字範圍、提示、回饋或誤解代碼；不要另寫一份一樣的。題型不同（去括號、分數係數、聯立方程式、應用題分角色）才新增內容檔。
+內建 `linear-equation`（ax + b = cx + d：移項 → 合併 → 係數化為 1）、`proportion`（a : b = c : d 求 x）、`poly-division`（一次式除二次式的直式）、`word-problem`（應用題列式，見下一節）。需求和其中一個一致（例如「七上解一元一次方程式」），就用 `?content=linear-equation` 直接開，必要時改那個內容檔的數字範圍、提示、回饋或誤解代碼；不要另寫一份一樣的。題型不同（去括號、分數係數、聯立方程式）才新增內容檔。
+
+## 應用題列式（`word-problem`）
+
+七上 A-7-2「具體情境中列出一元一次方程式」。只列式、不解題（解方程式交給 `linear-equation`），四步都是建構：
+
+| 步驟（stepKey） | 孩子做什麼 | 會診斷的誤解 |
+| :-- | :-- | :-- |
+| `1 找已知` | 把題目裡的數放到它代表的量旁邊；題目另有一個用不到的數 | `role_swap`（角色放錯）、`irrelevant_number`（用了多餘的條件） |
+| `2 設未知數` | 從幾個量裡挑出題目問的那一個設為 x | `wrong_unknown`（設成已經給的量） |
+| `3 用 x 表示` | 用 x 寫出其他的量（幾枝筆共多少錢、姐姐有幾張、各走多遠） | `relation_op`（倍數寫成加、多少方向反了、距離用加的）、`role_swap` |
+| `4 列方程式` | 找相等的兩個量，左右兩格各放一個式子 | `missing_quantity`（漏掉筆袋、漏掉妹妹、只算一個人）、`relation_op` |
+
+三種情境隨機出：買東西加固定費用（nx + c = T）、比多少（x + (x + d) = T）、相向而行（px + qx = D）。加新情境時照 `buy`／`compare`／`meet` 的寫法：用 `knownStep`、`unknownStep`、`equationStep` 三個小工具組步驟，函式回傳 `{ type, stem, params, X, eq, steps }`，再放進 `MAKERS`；`params.type` 要對到測試 `tests/<代碼>/word-problem.test.mjs` 裡的獨立驗算（`solution` 與 `EXPRESS`），一併補上。
+
+這個內容就是 `game-design.md` 第 6 節「先分角色，再列式」的做法：第 1 步把找角色變成操作，角色對了才進入列式。
 
 ## 步驟
 
@@ -15366,7 +17882,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/step-board.md" <<'AGENT
 | 欄位 | 說明 |
 |---|---|
 | `key`、`goal` | 步驟代碼、給孩子看的這一步要做什麼（先選規則模式會先藏起來） |
-| `line` | 字串是固定文字，`{slot:'a'}` 是空格，`{frac:[[分子…],[分母…]]}` 是可放空格的分數 |
+| `line` | 字串是固定文字，`{slot:'a'}` 是空格，`{frac:[[分子…],[分母…]]}` 是可放空格的分數，`{br:true}` 換行（一行放一個量時用） |
 | `cards` | `{key, text, value, trap?}`；`value` 給測試驗算，`trap` 是誘答對準的誤解代碼 |
 | `accept` | 可接受的放法（空格→卡片 key），等價寫法各寫一組；第一組要是最自然的寫法 |
 | `diagnose` | `{when:{空格: key 或 [key…]}, kind, feedback, slots?}`，**由上往下第一條符合的生效** |
@@ -15447,6 +17963,7 @@ python3 scripts/bundle_single.py <目的地>/games/<代碼> <目的地>/<代碼>
 - 卡片只能用一次、文字不能重複。同一個數要出現兩次時做兩張文字不同的卡，或改成鷹架。
 - 診斷只回報第一條符合的規則；比較具體的錯排前面。第三層提示以 `accept[0]` 為準。
 - 不要在內容檔用 `Math.random()`；題目會重現不了。
+- 應用題的卡片是中文片語時（「一枝筆的價錢」），每張不要超過 10 個字，手機 390 寬一列才放得下兩張；已知量那一行的標籤不要用逗號開頭，換行時逗號會單獨掛在行首。
 - 先選規則模式會藏住目標文字，所以 `goal` 可以照寫；但規則名稱不要和 `goal` 用同一句話，否則選規則變成找相同字。
 - 預設暱稱登入；要「班級-座號」加 `?ns=class`。雙擊伺服器版 `index.html` 會整頁空白，要用伺服器或打包檔。
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_STEP_BOARD_MD_A3B32FD47D
@@ -15766,11 +18283,12 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/check_game.py" <<'AGENT_LA
   python3 check_game.py <單檔.html>                     # 打包好的單檔遊戲、六型小遊戲、my-log.html，用 file:// 開
   python3 check_game.py <網站根目錄> --page my-log.html # 網站根目錄底下的其他頁面
 選項：
-  --actions auto（預設）  依遊戲類型自動操作：step-board、chain-match、coord-plane、八型小遊戲、my-log
+  --actions auto（預設）  依遊戲類型自動操作：step-board、chain-match、coord-plane、fluency-drill、八型小遊戲、my-log
   --actions none          只開頁、截圖、檢查錯誤
   --actions <檔案.json>   自己寫的步驟（給其他遊戲用），格式見 references/step-board.md「瀏覽器實測」
   --out <資料夾>          截圖與結果 JSON 放這裡（預設 ./check-output）
   --levels a,b            coord-plane 只跑這幾關（預設全部）
+  --rounds N              step-board 做幾題、chain-match 連幾條、fluency-drill 跑幾回合（預設 1）
   --then <頁面>           玩完後在同一個瀏覽器打開另一頁再檢查，例如 --then my-log.html（驗證誤解紀錄閉環）
 結束碼：0＝全部通過；1＝有錯誤（console／page error、HTTP 4xx/5xx、外部網址請求、橫向捲動、自動操作失敗）。
 伺服器由本腳本自己啟動，結束時一定關掉。
@@ -15969,6 +18487,49 @@ def auto_coord_plane(page, c: Check, levels: list[str] | None):
             page.click('#next-btn')
         page.wait_for_selector('#screen-result:not(.hidden)')
         c.note(f'{lid}：玩完 {tasks} 題，觸發 {sorted(set(triggered))}')
+
+
+def auto_fluency(page, c: Check, rounds: int):
+    """熟練練習：每回合第一題先用數字鍵輸入一個常見錯法，確認回報那個誤解代碼；其餘題目輸入正解，一直到結算。"""
+    page.wait_for_selector('#screen-play:not(.hidden)')
+
+    def type_keys(text):
+        page.click('#keypad [data-key="clear"]')
+        for ch in text:
+            page.click('#keypad [data-key="%s"]' % {'-': 'neg', '/': 'slash'}.get(ch, ch))
+
+    for r in range(rounds):
+        tried = False
+        for _ in range(40):
+            if page.is_visible('#screen-result'):
+                break
+            it = page.evaluate('''() => { const F = window.__fluency, it = F.S.item;
+                return { index: F.S.index, prompt: it.prompt, ans: F.ratInput(it.answer),
+                         traps: it.traps.map((t) => ({ text: F.ratInput(t.value), err: t.err })) }; }''')
+            if not tried and it['traps']:
+                t = it['traps'][0]
+                type_keys(t['text'])
+                page.click('#keypad [data-key="ok"]')
+                cls = page.evaluate('() => document.querySelector("#feedback").className')
+                got = page.evaluate('() => window.__fluency.S.results.at(-1).err')
+                if 'err' not in cls or got != t['err']:
+                    c.fail(f'輸入誘答 {t["text"]}（{it["prompt"]}）應回報 {t["err"]}，實際 {got}／{cls}')
+                else:
+                    c.note(f'誘答 {t["text"]}（{it["prompt"]}）→ {got}：' + page.inner_text('#feedback').replace('\n', ' ')[:60])
+                tried = True
+                page.click('#next-btn')
+            else:
+                type_keys(it['ans'])
+                page.click('#keypad [data-key="ok"]')
+                if 'ok' not in page.evaluate('() => document.querySelector("#feedback").className'):
+                    c.fail(f'正解 {it["ans"]}（{it["prompt"]}）沒有被接受')
+                    page.click('#next-btn')
+            page.wait_for_function(f'() => window.__fluency.S.index !== {it["index"]}')
+        page.wait_for_selector('#screen-result:not(.hidden)')
+        c.note(f'第 {r + 1} 回合結算：' + page.inner_text('#res-body').replace('\n', ' ')[:110])
+        if r + 1 < rounds:
+            page.click('#again-btn')
+            page.wait_for_selector('#screen-play:not(.hidden)')
 
 
 def apply_coord_answer(page, ltype, ans):
@@ -16181,6 +18742,7 @@ def main():
             page.wait_for_load_state('load')
             start_if_needed(page, c)
             kind = page.evaluate('''() => window.__stepBoard ? 'step-board' : window.__chainMatch ? 'chain-match' : window.__coordPlane ? 'coord-plane'
+                : window.__fluency ? 'fluency-drill'
                 : (window.MyLog && document.querySelector('#games')) ? 'my-log' : (typeof GAME !== 'undefined' && document.querySelector('#play')) ? 'minigame' : 'other' ''')
             c.note(f'頁面類型：{kind}')
             badge = page.locator('#mode-badge')
@@ -16200,6 +18762,8 @@ def main():
                     auto_chain_match(page, c, args.rounds)
                 elif kind == 'coord-plane':
                     auto_coord_plane(page, c, [x for x in args.levels.split(',') if x] or None)
+                elif kind == 'fluency-drill':
+                    auto_fluency(page, c, args.rounds)
                 elif kind == 'minigame':
                     auto_minigame(page, c)
                 elif kind == 'my-log':
@@ -16289,6 +18853,14 @@ exit code：0 全部通過（可能有未自動驗證的題目）、1 有題目�
 4. relation：比大小。
    {"kind": "relation", "a": "3sqrt(2)", "b": "2sqrt(3)", "means": [">", "<", "=", "無法比較"]}
    means 寫每個選項代表的關係。規則：依 a、b 的真實大小，代表那個關係的選項剛好一個，而且就是正解。
+5. proof：證明題（題目要有 proof 欄位），交給同資料夾的 check_proof.py，依 proof.mode 驗選項：
+   {"kind": "proof", "fills": [["SAS 全等", "對頂角"], …]}       # fill：A–D 各一組挖空的理由
+   {"kind": "proof", "orders": ["丙甲乙丁戊", …]}                  # order：A–D 各一個順序（省略時從選項文字抓代號）
+   {"kind": "proof", "fixes": [[4, "SAS 全等"], [4, "ASA 全等"], …]}  # find_error：A–D 各一組 [第幾步, 改正後的理由]
+   規則：正解讓每一步的敘述在 proof.points 的圖上成立、理由的依據都在前面；三個誘答都要驗得出錯。
+
+另外，任何題目（選擇或非選、大題或小題）只要有 proof 欄位，都會做證明的基本檢查（每一步的敘述代入坐標成立、
+認得的理由找得到依據），結果列成「（證明）」那一行。
 
 算式寫法：SymPy 語法或和題目相同的標記都可以——sqrt(2)、frac(3,4)、2^3、5sqrt(3)（可省略乘號）、
 pi、√、×、÷、−；大括號當括號用。字母會當成未知數（等式恆等就算相等，例如 (a+b)^2 和 a^2+2ab+b^2）。
@@ -16311,10 +18883,13 @@ try:
 except ImportError:  # pragma: no cover
     HAVE_SYMPY = False
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_proof  # noqa: E402  同資料夾的證明題檢查（只用標準函式庫）
+
 LETTERS = "ABCD"
 SAFE = re.compile(r"^[0-9A-Za-z_+\-*/^().,\s]*$")
 REL = re.compile(r"(<=|>=|!=|==|=|<|>)")
-KINDS = ("value", "form", "statement", "relation")
+KINDS = ("value", "form", "statement", "relation", "proof")
 
 
 class CheckError(ValueError):
@@ -16430,6 +19005,11 @@ def check_one(q) -> str:
     kind = chk.get("kind")
     if kind not in KINDS:
         raise CheckError(f"check.kind 必須是 {'／'.join(KINDS)}，收到「{kind}」")
+    if kind == "proof":
+        try:
+            return check_proof.check_choice(q)
+        except check_proof.ProofError as e:
+            raise CheckError(str(e)) from None
     options = q.get("options")
     if isinstance(options, dict):
         options = [options.get(k, "") for k in LETTERS]
@@ -16502,7 +19082,8 @@ def check_one(q) -> str:
 def merge_variant(q, v):
     """變體只沿用題位的單元、層次、代碼等設定；題幹、選項、答案、詳解、check 一律用變體自己的。"""
     keep = {k: val for k, val in q.items()
-            if k not in ("variants", "stem", "options", "answer", "solution", "check", "figure", "table", "source")}
+            if k not in ("variants", "stem", "options", "answer", "solution", "check", "figure", "table", "source",
+                         "proof")}
     keep.update(v)
     return keep
 
@@ -16531,6 +19112,13 @@ def check_spec(spec):
             out.append((where, "ok", check_one(q)))
         except CheckError as e:
             out.append((where, "fail", str(e)))
+    for where, proof in check_proof.iter_proofs(spec):
+        try:
+            notes = check_proof.verify_proof(proof)
+            msg = f"{proof.get('mode', 'full')} 模式，{len(proof.get('steps') or [])} 步的敘述與依據都成立"
+            out.append((f"{where}（證明）", "ok", msg + ("；" + "；".join(notes) if notes else "")))
+        except check_proof.ProofError as e:
+            out.append((f"{where}（證明）", "fail", str(e)))
     return out
 
 
@@ -16554,6 +19142,605 @@ def main():
 if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_CHECK_ITEMS_PY_FA48F3A1E9
+
+# math-practice-kit/scripts/check_proof.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/check_proof.py")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/check_proof.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_CHECK_PROOF_PY_90A1EC950B'
+#!/usr/bin/env python3
+"""check_proof.py — 驗證幾何證明題（兩欄證明：敘述｜理由）的敘述與理由。只用 Python 標準函式庫。
+
+證明寫在題目的 `proof` 欄位（格式見 references/exam-paper.md〈證明題〉）。這支做兩件事：
+  1. 每一步的 `fact`（機器看得懂的敘述）代入 `points` 的具體坐標，必須成立。
+     這抓得到「△ABD ≅ △CAD 頂點順序寫錯」「其實不相等」這類錯，但不等於證明了一般情形。
+  2. 認得的理由照規則檢查依據：全等性質要找得到前面幾步給的對應邊角（SAS 的角要是夾角）、
+     「對應邊／角相等」要對得到前面某個全等的對應位置、共用邊、對頂角、等腰三角形底角……。
+     不認得的理由只驗坐標，標成「未檢查理由」。
+由規則找到的依據（前面哪幾步）就是排序題的先後關係。
+
+fact 寫法（點名是大寫字母，可加數字或 '）：
+  AB=CD           線段等長            <ABC=<DEF       角相等（頂點在中間）
+  <ABC=90         角的度數            AB//CD          平行            AB perp CD     垂直
+  ABC cong DEF    全等（頂點依序對應） ABC sim DEF     相似
+  M mid AB        M 是 AB 中點        AD bis BAC      AD 平分 ∠BAC
+
+單獨執行：python3 check_proof.py <spec.json>（列出每一題證明的檢查結果）。
+make_exam_docx.py 透過 check_items.py 呼叫這裡；check_items.py 的 check.kind = "proof" 也用這裡驗選項。
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+import sys
+from pathlib import Path
+
+TOL = 1e-6
+NAME = r"[A-Z][0-9']*"
+LABELS = "甲乙丙丁戊己庚辛壬癸"
+CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩"
+
+
+class ProofError(ValueError):
+    pass
+
+
+def names(s: str) -> list[str]:
+    return re.findall(NAME, s)
+
+
+# ══════════════════════ fact 解析 ══════════════════════
+def parse_fact(text: str) -> dict:
+    s = str(text).replace(" ", "").replace("∠", "<").replace("∥", "//").replace("⊥", "perp")
+    s = s.replace("≅", "cong").replace("∼", "sim").replace("~", "sim")
+    m = re.fullmatch(rf"((?:{NAME}){{3}})(cong|sim)((?:{NAME}){{3}})", s)
+    if m:
+        return {"type": m.group(2), "a": names(m.group(1)), "b": names(m.group(3))}
+    m = re.fullmatch(rf"({NAME})mid((?:{NAME}){{2}})", s)
+    if m:
+        return {"type": "mid", "m": m.group(1), "seg": names(m.group(2))}
+    m = re.fullmatch(rf"((?:{NAME}){{2}})bis((?:{NAME}){{3}})", s)
+    if m:
+        return {"type": "bis", "ray": names(m.group(1)), "ang": names(m.group(2))}
+    m = re.fullmatch(rf"((?:{NAME}){{2}})(//|perp)((?:{NAME}){{2}})", s)
+    if m:
+        return {"type": "par" if m.group(2) == "//" else "perp", "a": names(m.group(1)), "b": names(m.group(3))}
+    m = re.fullmatch(rf"<((?:{NAME}){{3}})=<((?:{NAME}){{3}})", s)
+    if m:
+        return {"type": "ang", "a": names(m.group(1)), "b": names(m.group(2))}
+    m = re.fullmatch(rf"<((?:{NAME}){{3}})=(\d+(?:\.\d+)?)", s)
+    if m:
+        return {"type": "meas", "a": names(m.group(1)), "deg": float(m.group(2))}
+    m = re.fullmatch(rf"((?:{NAME}){{2}})=((?:{NAME}){{2}})", s)
+    if m:
+        return {"type": "seg", "a": names(m.group(1)), "b": names(m.group(2))}
+    raise ProofError(f"看不懂的 fact「{text}」（寫法見 check_proof.py 開頭）")
+
+
+# ══════════════════════ 坐標計算 ══════════════════════
+class Figure:
+    def __init__(self, points: dict):
+        if not isinstance(points, dict) or len(points) < 3:
+            raise ProofError("proof.points 要給至少三個點的坐標，例如 {\"A\": [0, 4], \"B\": [-3, 0], …}")
+        self.p = {k: (float(v[0]), float(v[1])) for k, v in points.items()}
+
+    def pt(self, n):
+        if n not in self.p:
+            raise ProofError(f"proof.points 沒有點 {n}")
+        return self.p[n]
+
+    def dist(self, a, b):
+        (x1, y1), (x2, y2) = self.pt(a), self.pt(b)
+        return math.hypot(x2 - x1, y2 - y1)
+
+    def unit(self, a, b):
+        (x1, y1), (x2, y2) = self.pt(a), self.pt(b)
+        d = math.hypot(x2 - x1, y2 - y1)
+        if d < TOL:
+            raise ProofError(f"點 {a}、{b} 重合，無法當成線段或射線")
+        return ((x2 - x1) / d, (y2 - y1) / d)
+
+    def angle(self, a, v, b):
+        u, w = self.unit(v, a), self.unit(v, b)
+        dot = max(-1.0, min(1.0, u[0] * w[0] + u[1] * w[1]))
+        return math.degrees(math.acos(dot))
+
+    def ray_key(self, v, a):
+        u = self.unit(v, a)
+        return (v, round(u[0], 5) + 0.0, round(u[1], 5) + 0.0)
+
+    def ang_key(self, a, v, b):
+        """同一個角不管怎麼命名（∠ABC 與 ∠DBC，D 在射線 BA 上）都得到同一個 key。"""
+        return (v, frozenset((self.ray_key(v, a)[1:], self.ray_key(v, b)[1:])))
+
+    @staticmethod
+    def seg_key(a, b):
+        return frozenset((a, b))
+
+    def holds(self, f) -> bool:
+        t = f["type"]
+        if t == "seg":
+            return abs(self.dist(*f["a"]) - self.dist(*f["b"])) < TOL * 100
+        if t == "ang":
+            return abs(self.angle(*f["a"]) - self.angle(*f["b"])) < 1e-4
+        if t == "meas":
+            return abs(self.angle(*f["a"]) - f["deg"]) < 1e-4
+        if t in ("par", "perp"):
+            u, w = self.unit(*f["a"]), self.unit(*f["b"])
+            cross, dot = u[0] * w[1] - u[1] * w[0], u[0] * w[0] + u[1] * w[1]
+            return abs(cross) < 1e-6 if t == "par" else abs(dot) < 1e-6
+        if t == "mid":
+            (x1, y1), (x2, y2), (xm, ym) = self.pt(f["seg"][0]), self.pt(f["seg"][1]), self.pt(f["m"])
+            return abs((x1 + x2) / 2 - xm) < TOL and abs((y1 + y2) / 2 - ym) < TOL
+        if t == "bis":
+            a, v, b = f["ang"]
+            if f["ray"][0] != v:
+                return False
+            d = f["ray"][1]
+            return abs(self.angle(a, v, d) - self.angle(d, v, b)) < 1e-4 and \
+                abs(self.angle(a, v, d) + self.angle(d, v, b) - self.angle(a, v, b)) < 1e-4
+        if t == "cong":
+            a, b = f["a"], f["b"]
+            return all(abs(self.dist(a[i], a[(i + 1) % 3]) - self.dist(b[i], b[(i + 1) % 3])) < TOL * 100 for i in range(3))
+        if t == "sim":
+            a, b = f["a"], f["b"]
+            r = [self.dist(b[i], b[(i + 1) % 3]) / self.dist(a[i], a[(i + 1) % 3]) for i in range(3)]
+            return max(r) - min(r) < 1e-6
+        raise ProofError(f"未知的 fact 種類 {t}")
+
+    def canon(self, f):
+        """比對「已知裡有沒有這一句」「最後一步是不是要證的那一句」用的標準形。"""
+        t = f["type"]
+        if t == "seg":
+            return ("seg", frozenset((self.seg_key(*f["a"]), self.seg_key(*f["b"]))))
+        if t == "ang":
+            return ("ang", frozenset((self.ang_key(*f["a"]), self.ang_key(*f["b"]))))
+        if t == "meas":
+            return ("meas", self.ang_key(*f["a"]), round(f["deg"], 4))
+        if t in ("par", "perp"):
+            return (t, frozenset((self.seg_key(*f["a"]), self.seg_key(*f["b"]))))
+        if t in ("cong", "sim"):
+            return (t, frozenset(frozenset((x, y)) for x, y in zip(f["a"], f["b"])))
+        if t == "mid":
+            return ("mid", f["m"], self.seg_key(*f["seg"]))
+        if t == "bis":
+            return ("bis", tuple(f["ray"]), self.ang_key(*f["ang"]))
+        return (t,)
+
+
+# ══════════════════════ 理由規則 ══════════════════════
+REASON_RULES = [  # (規則代碼, 關鍵字)；由上往下第一個符合的生效
+    ("invalid", ("SSA", "AAA", "兩邊一角", "三個角相等", "三角相等")),
+    ("SSS", ("SSS",)), ("SAS", ("SAS",)), ("ASA", ("ASA",)), ("AAS", ("AAS",)), ("RHS", ("RHS",)),
+    ("AA", ("AA",)),
+    ("cpct", ("對應邊", "對應角")),
+    ("common_side", ("共用邊", "公共邊")),
+    ("common_angle", ("共用角", "公共角")),
+    ("vertical", ("對頂角",)),
+    ("isosceles", ("底角", "等邊對等角")),
+    ("equal_angles_sides", ("等角對等邊",)),
+    ("parallel_angles", ("同位角", "內錯角", "平行線")),
+    ("perp", ("垂直",)),
+    ("bisector", ("平分",)),
+    ("midpoint", ("中點",)),
+    ("given", ("已知", "題目給定", "假設")),
+]
+RULE_NAMES = {"SSS": "SSS 全等", "SAS": "SAS 全等", "ASA": "ASA 全等", "AAS": "AAS 全等", "RHS": "RHS 全等",
+              "AA": "AA 相似"}
+
+
+def rule_of(reason: str) -> str:
+    r = str(reason).upper().replace(" ", "")
+    for code, keys in REASON_RULES:
+        if any(k.upper() in r for k in keys):
+            return code
+    return "unchecked"
+
+
+class Proof:
+    def __init__(self, proof: dict):
+        if not isinstance(proof, dict):
+            raise ProofError("proof 要寫成物件")
+        self.raw = proof
+        self.fig = Figure(proof.get("points"))
+        steps = proof.get("steps") or []
+        if len(steps) < 2:
+            raise ProofError("proof.steps 至少要兩步")
+        self.steps = []
+        for i, s in enumerate(steps, 1):
+            if not s.get("claim") or not s.get("reason") or not s.get("fact"):
+                raise ProofError(f"第 {i} 步要有 claim（印出來的敘述）、reason（理由）、fact（給檢查用的敘述）")
+            self.steps.append({"claim": s["claim"], "reason": str(s["reason"]), "fact": parse_fact(s["fact"])})
+        self.given = [parse_fact(g) for g in proof.get("given_facts") or []]
+        self.given_keys = {self.fig.canon(g) for g in self.given}
+        self.prove = parse_fact(proof["prove_fact"]) if proof.get("prove_fact") else None
+
+    # ── 前面幾步能用的東西 ──
+    def _earlier(self, k, typ):
+        return [(j, s["fact"]) for j, s in enumerate(self.steps[:k]) if s["fact"]["type"] == typ]
+
+    def _available(self, k, typ):
+        """前面幾步＋已知條件裡這一種的 fact；已知條件的步驟序號記成 None。"""
+        return self._earlier(k, typ) + [(None, g) for g in self.given if g["type"] == typ]
+
+    def side_eq(self, k, s1, s2):
+        """回傳證明這兩條線段等長的步驟序號 [j]，找不到回傳 None。"""
+        F = self.fig
+        want = frozenset((F.seg_key(*s1), F.seg_key(*s2)))
+        for j, f in self._earlier(k, "seg"):
+            if frozenset((F.seg_key(*f["a"]), F.seg_key(*f["b"]))) == want:
+                return [j]
+        return None
+
+    def angle_eq(self, k, a1, a2):
+        F = self.fig
+        k1, k2 = F.ang_key(*a1), F.ang_key(*a2)
+        for j, f in self._earlier(k, "ang"):
+            if {F.ang_key(*f["a"]), F.ang_key(*f["b"])} == {k1, k2}:
+                return [j]
+        m1 = [(j, f["deg"]) for j, f in self._earlier(k, "meas") if F.ang_key(*f["a"]) == k1]
+        m2 = [(j, f["deg"]) for j, f in self._earlier(k, "meas") if F.ang_key(*f["a"]) == k2]
+        for j1, d1 in m1:
+            for j2, d2 in m2:
+                if abs(d1 - d2) < 1e-6:
+                    return sorted({j1, j2})
+        return None
+
+    def right_angle(self, k, a):
+        F = self.fig
+        key = F.ang_key(*a)
+        for j, f in self._earlier(k, "meas"):
+            if F.ang_key(*f["a"]) == key and abs(f["deg"] - 90) < 1e-6:
+                return [j]
+        return None
+
+    # ── 全等與相似 ──
+    def _tri_parts(self, f):
+        a, b = f["a"], f["b"]
+        sides = [((a[i], a[(i + 1) % 3]), (b[i], b[(i + 1) % 3])) for i in range(3)]      # 邊 i：頂點 i 到 i+1
+        angs = [((a[(i - 1) % 3], a[i], a[(i + 1) % 3]), (b[(i - 1) % 3], b[i], b[(i + 1) % 3])) for i in range(3)]
+        return sides, angs
+
+    def check_triangle_rule(self, k, f, code):
+        sides, angs = self._tri_parts(f)
+        S = [self.side_eq(k, *s) for s in sides]
+        A = [self.angle_eq(k, *a) for a in angs]
+        deps = lambda *xs: sorted({j for x in xs for j in x})
+        if code == "SSS" and all(S):
+            return True, deps(*S), "三組對應邊都在前面證過"
+        if code == "SAS":
+            for v in range(3):           # 頂點 v 的兩邊是邊 v-1 與邊 v
+                if A[v] and S[v] and S[(v - 1) % 3]:
+                    return True, deps(A[v], S[v], S[(v - 1) % 3]), f"兩邊與夾角（頂點 {f['a'][v]}）"
+            return False, [], "SAS 要兩組對應邊和它們的夾角；前面找不到這樣的組合（角不是夾角時是 SSA，不能判定全等）"
+        if code == "ASA":
+            for i in range(3):           # 邊 i 的兩端是頂點 i、i+1
+                if S[i] and A[i] and A[(i + 1) % 3]:
+                    return True, deps(S[i], A[i], A[(i + 1) % 3]), "兩角與夾邊"
+            return False, [], "ASA 要兩組對應角和它們的夾邊；前面找不到"
+        if code == "AAS":
+            for i in range(3):
+                for v1, v2 in ((0, 1), (1, 2), (0, 2)):
+                    included = {v1, v2} == {i, (i + 1) % 3}
+                    if S[i] and A[v1] and A[v2] and not included:
+                        return True, deps(S[i], A[v1], A[v2]), "兩角與一組非夾邊"
+            return False, [], "AAS 要兩組對應角和一組不是夾邊的對應邊；前面找不到（是夾邊時應寫 ASA）"
+        if code == "RHS":
+            for v in range(3):
+                ra, rb = self.right_angle(k, angs[v][0]), self.right_angle(k, angs[v][1])
+                hyp = S[(v + 1) % 3]          # 直角對面的邊
+                legs = [S[v], S[(v - 1) % 3]]
+                if ra and rb and hyp and any(legs):
+                    return True, deps(ra, rb, hyp, next(x for x in legs if x)), "直角、斜邊與一股"
+            return False, [], "RHS 要兩個直角、斜邊和一股；前面找不到"
+        if code == "AA":
+            hits = [x for x in A if x]
+            if len(hits) >= 2:
+                return True, deps(*hits[:2]), "兩組對應角相等"
+            return False, [], "AA 相似要兩組對應角相等；前面找不到"
+        need = {"SSS": "三組對應邊", "SAS": "兩邊一夾角", "ASA": "兩角一夾邊", "AAS": "兩角一對邊", "RHS": "直角、斜邊與一股"}
+        return False, [], f"{RULE_NAMES.get(code, code)}：前面找不到{need.get(code, '需要的條件')}"
+
+    def check_cpct(self, k, f):
+        F = self.fig
+        for j, g in self._earlier(k, "cong") + self._earlier(k, "sim"):
+            sides, angs = self._tri_parts(g)
+            if f["type"] == "seg" and g["type"] == "cong":
+                want = frozenset((F.seg_key(*f["a"]), F.seg_key(*f["b"])))
+                if any(frozenset((F.seg_key(*s1), F.seg_key(*s2))) == want for s1, s2 in sides):
+                    return True, [j], "是前面全等三角形的對應邊"
+            if f["type"] == "ang":
+                want = {F.ang_key(*f["a"]), F.ang_key(*f["b"])}
+                if any({F.ang_key(*a1), F.ang_key(*a2)} == want for a1, a2 in angs):
+                    return True, [j], "是前面全等（或相似）三角形的對應角"
+        return False, [], "前面沒有一個全等三角形，讓這兩個量是對應的邊或角（檢查頂點對應順序）"
+
+    # ── 一步 ──
+    def check_step(self, k, reason=None):
+        """回傳 {'status': 'ok'|'unchecked'|'fail', 'deps': [...], 'msg': …}。reason 可替換成別的理由（選項驗證用）。"""
+        s = self.steps[k]
+        f = s["fact"]
+        reason = s["reason"] if reason is None else str(reason)
+        F = self.fig
+        if not F.holds(f):
+            return {"status": "fail", "deps": [], "msg": f"敘述在圖（points 的坐標）上不成立：{s['claim']}"}
+        code = rule_of(reason)
+        t = f["type"]
+        ok = lambda deps, msg: {"status": "ok", "deps": [j for j in deps if j is not None], "msg": msg}
+        bad = lambda msg: {"status": "fail", "deps": [], "msg": msg}
+        if code == "invalid":
+            return bad(f"「{reason}」不是三角形的全等性質（SSA、AAA 都不能判定全等）" if t == "cong"
+                       else f"「{reason}」不能當成這一步的依據")
+        if code in ("SSS", "SAS", "ASA", "AAS", "RHS"):
+            if t != "cong":
+                if t == "sim" and code in ("SAS", "SSS"):
+                    return {"status": "unchecked", "deps": [], "msg": "相似的 SAS／SSS 要比例，沒有自動檢查"}
+                return bad(f"「{reason}」是全等性質，這一步的敘述不是全等")
+            good, deps, msg = self.check_triangle_rule(k, f, code)
+            return ok(deps, msg) if good else bad(msg)
+        if code == "AA":
+            if t != "sim":
+                return bad(f"「{reason}」是相似性質，這一步的敘述不是相似")
+            good, deps, msg = self.check_triangle_rule(k, f, "AA")
+            return ok(deps, msg) if good else bad(msg)
+        if code == "cpct":
+            if t not in ("seg", "ang"):
+                return bad("「對應邊／對應角相等」只能推出邊或角相等")
+            good, deps, msg = self.check_cpct(k, f)
+            return ok(deps, msg) if good else bad(msg)
+        if code == "common_side":
+            if t == "seg" and F.seg_key(*f["a"]) == F.seg_key(*f["b"]):
+                return ok([], "同一條線段")
+            return bad("共用邊：等號兩邊要是同一條線段")
+        if code == "common_angle":
+            if t == "ang" and F.ang_key(*f["a"]) == F.ang_key(*f["b"]):
+                return ok([], "同一個角")
+            return bad("共用角：等號兩邊要是同一個角")
+        if code == "vertical":
+            if t == "ang":
+                (a1, v1, b1), (a2, v2, b2) = f["a"], f["b"]
+                if v1 == v2:
+                    r1 = {F.ray_key(v1, a1)[1:], F.ray_key(v1, b1)[1:]}
+                    r2 = {(-x + 0.0, -y + 0.0) for x, y in (F.ray_key(v2, a2)[1:], F.ray_key(v2, b2)[1:])}
+                    if r1 == r2:
+                        return ok([], "兩角的邊互為反向延長線")
+            return bad("對頂角：兩個角要同頂點，而且邊互為反向延長線")
+        if code == "isosceles":
+            if t == "ang":
+                (x1, v1, y1), (x2, v2, y2) = f["a"], f["b"]
+                if v1 != v2:
+                    # 底邊方向用射線比對：∠ABD（D 在 BC 上）和 ∠ABC 是同一個底角
+                    d12, d21 = F.ray_key(v1, v2)[1:], F.ray_key(v2, v1)[1:]
+                    rest1 = [n for n in (x1, y1) if F.ray_key(v1, n)[1:] != d12]
+                    rest2 = [n for n in (x2, y2) if F.ray_key(v2, n)[1:] != d21]
+                    if len(rest1) == 1 and len(rest2) == 1 and rest1[0] == rest2[0]:
+                        apex = rest1[0]
+                        deps = self.side_eq(k, (apex, v1), (apex, v2))
+                        if deps:
+                            return ok(deps, f"前面已證 {apex}{v1}＝{apex}{v2}")
+                        return bad(f"等腰三角形底角相等：前面要先有 {apex}{v1}＝{apex}{v2}")
+            return bad("等腰三角形兩底角相等：這一步要是同一個三角形的兩個底角")
+        if code == "equal_angles_sides":
+            if t == "seg":
+                (p1, q1), (p2, q2) = f["a"], f["b"]
+                common = {p1, q1} & {p2, q2}
+                if len(common) == 1:
+                    apex = next(iter(common))
+                    b1, b2 = ({p1, q1} - common).pop(), ({p2, q2} - common).pop()
+                    deps = self.angle_eq(k, (apex, b1, b2), (apex, b2, b1))
+                    if deps:
+                        return ok(deps, "前面已證兩底角相等")
+                    return bad(f"等角對等邊：前面要先有 ∠{apex}{b1}{b2}＝∠{apex}{b2}{b1}")
+            return bad("等角對等邊：這一步要是同一個三角形的兩邊")
+        if code == "parallel_angles":
+            pars = self._available(k, "par")
+            if t in ("ang", "meas") and pars:
+                return ok([j for j, _ in pars if j is not None][:1], "前面（或已知）有平行條件")
+            return bad("平行線的截角性質要先有平行的條件")
+        if code in ("perp", "bisector", "midpoint"):
+            typ = {"perp": "perp", "bisector": "bis", "midpoint": "mid"}[code]
+            src = self._available(k, typ)
+            word = {"perp": "垂直", "bisector": "角平分線", "midpoint": "中點"}[code]
+            if not src:
+                return bad(f"用「{reason}」之前，前面（或已知）要有{word}的條件")
+            return ok([j for j, _ in src if j is not None][:1], f"依{word}的條件")
+        if code == "given":
+            if not self.given:
+                return {"status": "unchecked", "deps": [], "msg": "沒有寫 given_facts，無法核對是不是已知條件"}
+            if F.canon(f) in self.given_keys:
+                return ok([], "已知條件")
+            return bad("已知條件裡沒有這一句（given_facts）")
+        return {"status": "unchecked", "deps": [], "msg": f"理由「{reason}」沒有自動檢查規則，只驗了坐標"}
+
+    def check_all(self, override=None):
+        """override：{步驟序號(0 起算): 理由}。回傳每一步的結果。"""
+        override = override or {}
+        return [self.check_step(k, override.get(k)) for k in range(len(self.steps))]
+
+    def valid_order(self, order, results=None):
+        """order：步驟序號（0 起算）的排列；每一步的依據都要排在它前面。"""
+        results = results or self.check_all()
+        pos = {s: i for i, s in enumerate(order)}
+        if sorted(order) != list(range(len(self.steps))):
+            return False, "順序要剛好用到每一步一次"
+        for k, r in enumerate(results):
+            for d in r["deps"]:
+                if pos[d] > pos[k]:
+                    return False, f"第 {k + 1} 步要用到第 {d + 1} 步，卻排在它前面"
+        return True, "每一步的依據都在它前面"
+
+
+# ══════════════════════ 題目層級的驗證 ══════════════════════
+def norm_reason(r) -> str:
+    return re.sub(r"[\s（）()　]", "", str(r))
+
+
+def shown_labels(proof) -> dict:
+    """排序題：題目卷的顯示順序 → 代號（甲乙丙…）。回傳 {代號: 步驟序號(0 起算)}。"""
+    order = proof.get("shown_order") or []
+    return {LABELS[i]: int(n) - 1 for i, n in enumerate(order)}
+
+
+def verify_proof(proof) -> list[str]:
+    """基本檢查（所有模式都要過）。回傳說明清單；有錯丟 ProofError。"""
+    P = Proof(proof)
+    res = P.check_all()
+    notes = []
+    mode = proof.get("mode", "full")
+    if mode not in ("fill", "order", "find_error", "full"):
+        raise ProofError(f"proof.mode 只能是 fill、order、find_error、full，收到「{mode}」")
+    for k, r in enumerate(res):
+        if r["status"] == "fail":
+            raise ProofError(f"第 {k + 1} 步（{P.steps[k]['claim']}／{P.steps[k]['reason']}）：{r['msg']}")
+        if r["status"] == "unchecked":
+            notes.append(f"第 {k + 1} 步：{r['msg']}")
+    if P.prove and P.fig.canon(P.steps[-1]["fact"]) != P.fig.canon(P.prove):
+        raise ProofError("最後一步的 fact 不是 prove_fact（要證的那一句）")
+    n = len(P.steps)
+    if mode == "fill":
+        blanks = proof.get("blanks") or []
+        if not blanks or any(not (1 <= int(b) <= n) for b in blanks) or len(set(blanks)) != len(blanks):
+            raise ProofError("fill 模式要用 blanks 列出要挖空的步驟（1 起算、不重複）")
+        if len(blanks) > len(CIRCLED):
+            raise ProofError("挖空最多 10 格")
+        for b in blanks:
+            if res[int(b) - 1]["status"] != "ok":
+                notes.append(f"挖空的第 {b} 步理由沒有自動檢查規則，別的理由填進去也驗不出錯，答案要人工確認")
+    if mode == "order":
+        order = proof.get("shown_order") or []
+        if sorted(int(x) for x in order) != list(range(1, n + 1)):
+            raise ProofError("order 模式的 shown_order 要是 1～步數的一個排列（題目卷的顯示順序）")
+        if [int(x) for x in order] == list(range(1, n + 1)):
+            raise ProofError("shown_order 和正確順序一樣，等於沒打亂")
+        if n > len(LABELS):
+            raise ProofError("排序題最多 10 步")
+        free = [k + 1 for k in range(n) if not res[k]["deps"]]
+        notes.append(f"不依賴其他步驟、先後可以互換的步驟：{free}（其他合乎依據先後的順序也算對）")
+    if mode == "find_error":
+        w = proof.get("wrong") or {}
+        k = int(w.get("step", 0)) - 1
+        if not (0 <= k < n) or not w.get("shown_reason"):
+            raise ProofError("find_error 模式要寫 wrong: {step: 第幾步, shown_reason: 題目卷顯示的錯誤理由}")
+        if norm_reason(w["shown_reason"]) == norm_reason(P.steps[k]["reason"]):
+            raise ProofError("wrong.shown_reason 和正確理由一樣")
+        r = P.check_step(k, w["shown_reason"])
+        if r["status"] == "ok":
+            raise ProofError(f"題目卷顯示的理由「{w['shown_reason']}」其實也說得通，這題沒有錯可以找")
+        if r["status"] == "unchecked":
+            notes.append(f"錯誤理由「{w['shown_reason']}」沒有自動檢查規則，錯在哪要人工確認")
+        else:
+            notes.append(f"第 {k + 1} 步顯示「{w['shown_reason']}」確實不成立：{r['msg']}")
+    return notes
+
+
+def check_choice(q) -> str:
+    """選擇題 check.kind = proof：依 proof.mode 驗四個選項。回傳一句說明，驗不過丟 ProofError。"""
+    proof, chk = q.get("proof"), q.get("check") or {}
+    if not proof:
+        raise ProofError("check.kind 是 proof，但題目沒有 proof 欄位")
+    verify_proof(proof)
+    P = Proof(proof)
+    ans = re.sub(r"[()（）\s]", "", str(q.get("answer", ""))).upper()
+    if ans not in "ABCD" or len(ans) != 1:
+        raise ProofError(f"answer 必須是 A／B／C／D，收到「{q.get('answer')}」")
+    ai = "ABCD".index(ans)
+    mode = proof.get("mode")
+    if mode == "fill":
+        blanks = [int(b) - 1 for b in proof["blanks"]]
+        fills = chk.get("fills")
+        if not fills or len(fills) != 4 or any(len(f) != len(blanks) for f in fills):
+            raise ProofError(f"check.fills 要四組（A–D），每組 {len(blanks)} 個理由，依挖空順序")
+        if [norm_reason(x) for x in fills[ai]] != [norm_reason(P.steps[b]["reason"]) for b in blanks]:
+            raise ProofError("正解選項的理由和 proof.steps 裡的理由不一致")
+        for i, combo in enumerate(fills):
+            res = P.check_all(dict(zip(blanks, combo)))
+            st = [res[b]["status"] for b in blanks]
+            if i == ai:
+                if "fail" in st:
+                    raise ProofError(f"正解 {ans} 填進去後不成立：{next(res[b]['msg'] for b in blanks if res[b]['status'] == 'fail')}")
+            elif "fail" not in st:
+                raise ProofError(f"誘答 {'ABCD'[i]}（{'、'.join(combo)}）填進去後驗不出錯；換成可以自動判定的理由，或改題")
+        return f"proof/fill：只有 {ans} 的理由組合能讓每一步成立"
+    if mode == "order":
+        labels = shown_labels(proof)
+        orders = chk.get("orders")
+        if not orders:
+            opts = q.get("options") or []
+            if isinstance(opts, dict):
+                opts = [opts.get(k, "") for k in "ABCD"]
+            orders = ["".join(ch for ch in str(o) if ch in labels) for o in opts]
+        if len(orders) != 4:
+            raise ProofError("check.orders 要四個（A–D），例如 \"丙甲乙丁\"")
+        res = P.check_all()
+        for i, o in enumerate(orders):
+            seq = [labels.get(ch) for ch in str(o) if ch in LABELS]
+            if None in seq:
+                raise ProofError(f"選項 {'ABCD'[i]}「{o}」用了題目沒有的代號")
+            good, why = P.valid_order(seq, res)
+            if i == ai and not good:
+                raise ProofError(f"正解 {ans}（{o}）不是合理的順序：{why}")
+            if i != ai and good:
+                raise ProofError(f"誘答 {'ABCD'[i]}（{o}）也是合理的順序，會有兩個答案")
+        return f"proof/order：只有 {ans} 的順序讓每一步的依據都在前面"
+    if mode == "find_error":
+        w = proof["wrong"]
+        k = int(w["step"]) - 1
+        fixes = chk.get("fixes")
+        if not fixes or len(fixes) != 4:
+            raise ProofError("check.fixes 要四組（A–D），每組 [第幾步, 改正後的理由]")
+        for i, (step, reason) in enumerate(fixes):
+            j = int(step) - 1
+            if not (0 <= j < len(P.steps)):
+                raise ProofError(f"選項 {'ABCD'[i]} 指到不存在的第 {step} 步")
+            if j != k:
+                if i == ai:
+                    raise ProofError(f"正解 {ans} 指的是第 {step} 步，但錯的是第 {k + 1} 步")
+                continue                      # 指到別的步驟：那一步本來就對，選項自然是錯的
+            r = P.check_step(k, reason)
+            if i == ai and r["status"] != "ok":
+                raise ProofError(f"正解 {ans} 的改法「{reason}」不成立：{r['msg']}")
+            if i != ai and r["status"] == "ok":
+                raise ProofError(f"誘答 {'ABCD'[i]} 的改法「{reason}」也成立，會有兩個答案")
+            if i != ai and r["status"] == "unchecked":
+                raise ProofError(f"誘答 {'ABCD'[i]} 的改法「{reason}」驗不出錯；換成可以自動判定的理由")
+        return f"proof/find_error：只有 {ans} 指出第 {k + 1} 步並改對"
+    raise ProofError("選擇題的證明只支援 fill、order、find_error 三種模式；完整證明請放非選題")
+
+
+def iter_proofs(spec):
+    for sec in spec.get("sections", []):
+        for n, q in enumerate(sec.get("questions", []), 1):
+            where = f"{sec.get('title', '')} 第 {n} 題"
+            if q.get("proof"):
+                yield where, q["proof"]
+            for p in q.get("parts") or []:
+                if p.get("proof"):
+                    yield f"{where}{p.get('label', '')}", p["proof"]
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit("用法：python3 check_proof.py <spec.json>")
+    spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    bad = 0
+    for where, proof in iter_proofs(spec):
+        try:
+            notes = verify_proof(proof)
+            P = Proof(proof)
+            print(f"OK   {where}（{proof.get('mode', 'full')}，{len(P.steps)} 步）")
+            for k, r in enumerate(P.check_all()):
+                dep = "、".join(str(d + 1) for d in r["deps"]) or "—"
+                print(f"     {k + 1}. {P.steps[k]['reason']}：{r['status']}；依據 {dep}；{r['msg']}")
+            for m in notes:
+                print(f"     註：{m}")
+        except ProofError as e:
+            bad += 1
+            print(f"FAIL {where}：{e}")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_CHECK_PROOF_PY_90A1EC950B
 
 # math-practice-kit/scripts/make_exam_docx.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/make_exam_docx.py")"
@@ -16658,6 +19845,23 @@ exit code：0 成功（可能有 WARN）、1 規格有錯（ERROR）、2 輸出�
 路徑（figure.path）一律相對於 spec.json 所在資料夾。
 非選題的 variants：變體裡的 parts 依序覆蓋原小題的 text／answer／solution，配分、層次、代碼沿用原小題。
 
+──────────────── 證明題（proof 欄位，選擇題、非選大題或小題都可以放） ────────────────
+  "proof": {
+    "mode": "fill",                    # fill 理由填空｜order 步驟排序｜find_error 找錯的依據｜full 完整證明
+    "given": "如圖，{bar(AB)}={bar(AC)}，D 為 {bar(BC)} 的中點。",   # 印成「已知：…」
+    "prove": "{angle BAD}={angle CAD}",                               # 印成「求證：…」
+    "points": {"A": [0, 4], "B": [-3, 0], "C": [3, 0], "D": [0, 0]},   # 檢查用坐標，不印出
+    "given_facts": ["AB=AC", "D mid BC"],                              # 選填：理由寫「已知」時要對得上
+    "prove_fact": "<BAD=<CAD",                                         # 選填：最後一步要是這一句
+    "steps": [{"claim": "{bar(AB)}={bar(AC)}", "reason": "已知", "fact": "AB=AC"}, …],
+    "blanks": [4, 5],                  # fill：挖空第幾步的理由（1 起算），依序標 ①②
+    "shown_order": [3, 1, 5, 2, 4],    # order：題目卷依這個順序列出，代號 甲乙丙丁戊
+    "wrong": {"step": 4, "shown_reason": "SSA"},   # find_error：題目卷第 4 步改印這個錯理由
+    "blank_rows": 6                    # full：題目卷留幾列空白的兩欄表（預設步數＋1）
+  }
+  題目卷印成兩欄證明表（敘述｜理由；排序題與找錯題多一欄代號）；答案卷印完整的證明表，挖空、改正的理由用粗體。
+  fact 的寫法與自動檢查見 check_proof.py；選擇題用 check.kind = "proof" 驗選項（check_items.py）。
+
 ──────────────── 數學標記（大括號裡面） ────────────────
   frac(a,b) 分數   sqrt(x) 根號   sqrt[3](x) 三次方根   x^2、x^{n+1}、10^(-3) 上標   x_1 下標
   cases(式1; 式2) 聯立式（左大括號）   abs(x) 絕對值   bar(AB) 線段（上橫線）   arc(AB) 弧
@@ -16680,7 +19884,7 @@ from pathlib import Path
 
 try:
     from docx import Document
-    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.enum.table import WD_ROW_HEIGHT_RULE, WD_TABLE_ALIGNMENT
     from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
@@ -16690,6 +19894,7 @@ except ImportError:  # pragma: no cover
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_items  # noqa: E402  同資料夾的 SymPy 驗答案工具（沒有 SymPy 時仍可匯入）
+from check_proof import CIRCLED, LABELS  # noqa: E402  證明題的挖空記號與排序代號
 
 BLOOM4 = ["記憶", "理解", "應用", "分析"]
 BLOOM6 = ["記憶", "理解", "應用", "分析", "評鑑", "創造"]
@@ -17314,6 +20519,7 @@ def walk_texts(sections):
             for row in q.get("table") or []:
                 for cell in row:
                     yield str(cell), w + " 表格"
+            yield from proof_texts(q.get("proof"), w + " 證明")
             for p in q.get("parts", []):
                 yield p.get("text", ""), w + p["label"]
                 yield str(p.get("answer", "")), w + p["label"] + " 答案"
@@ -17326,6 +20532,19 @@ def walk_texts(sections):
                 for row in p.get("table") or []:
                     for cell in row:
                         yield str(cell), w + p["label"] + " 表格"
+                yield from proof_texts(p.get("proof"), w + p["label"] + " 證明")
+
+
+def proof_texts(proof, where):
+    if not isinstance(proof, dict):
+        return
+    yield str(proof.get("given", "")), where + "（已知）"
+    yield str(proof.get("prove", "")), where + "（求證）"
+    for k, st in enumerate(proof.get("steps") or [], 1):
+        yield str(st.get("claim", "")), f"{where} 第 {k} 步敘述"
+        yield str(st.get("reason", "")), f"{where} 第 {k} 步理由"
+    if isinstance(proof.get("wrong"), dict):
+        yield str(proof["wrong"].get("shown_reason", "")), where + "（錯誤理由）"
 
 
 def check_texts(sections, mb: MathBuilder, rep: Report):
@@ -17712,6 +20931,92 @@ class Writer:
             for cell, w in zip(row.cells, widths_cm):
                 cell.width = Cm(w)
 
+    # ── 證明題：兩欄證明表 ──
+    def proof_block(self, proof, base_indent, answer=False):
+        """題目卷：依 mode 印挖空、打亂、含錯誤理由或空白的兩欄表；答案卷：印完整證明表與答案。"""
+        if not isinstance(proof, dict):
+            return
+        mode = proof.get("mode", "full")
+        steps = proof.get("steps") or []
+        if proof.get("given"):
+            p = self.para(indent=base_indent, before=2, after=0, keep=True)
+            p.add_run("已知：").bold = True
+            self.rich(p, proof["given"])
+        if proof.get("prove"):
+            p = self.para(indent=base_indent, after=2, keep=True)
+            p.add_run("求證：").bold = True
+            self.rich(p, proof["prove"])
+        blanks = [int(b) for b in proof.get("blanks") or []]
+        circ = {b: CIRCLED[i] for i, b in enumerate(blanks)}
+        wrong = proof.get("wrong") if isinstance(proof.get("wrong"), dict) else {}
+        wk = int(wrong.get("step") or 0)
+        num = lambda i: CIRCLED[i - 1] if i <= len(CIRCLED) else str(i)
+        if not answer:
+            if mode == "fill":
+                rows = [[s["claim"], f"（{circ[i]}）" if i in circ else s["reason"]] for i, s in enumerate(steps, 1)]
+                self.proof_table(["敘述", "理由"], rows, base_indent)
+            elif mode == "order":
+                order = [int(x) for x in proof.get("shown_order") or []]
+                rows = [[LABELS[i], steps[n - 1]["claim"], steps[n - 1]["reason"]] for i, n in enumerate(order)]
+                self.proof_table(["代號", "敘述", "理由"], rows, base_indent)
+            elif mode == "find_error":
+                rows = [[num(i), s["claim"], wrong.get("shown_reason") if i == wk else s["reason"]]
+                        for i, s in enumerate(steps, 1)]
+                self.proof_table(["步驟", "敘述", "理由"], rows, base_indent)
+            else:
+                n = int(proof.get("blank_rows") or len(steps) + 1)
+                self.proof_table(["敘述", "理由"], [["", ""] for _ in range(n)], base_indent, row_cm=1.05)
+            return
+        if mode == "fill" and blanks:
+            p = self.para(indent=base_indent, after=1, keep=True)
+            p.add_run("挖空的理由：").bold = True
+            self.rich(p, "　".join(f"{circ[b]} {steps[b - 1]['reason']}" for b in blanks), bold=True)
+        if mode == "order":
+            labels = {int(n): LABELS[i] for i, n in enumerate(proof.get("shown_order") or [])}
+            p = self.para(indent=base_indent, after=1, keep=True)
+            p.add_run("正確順序：").bold = True
+            p.add_run("→".join(labels.get(i, "?") for i in range(1, len(steps) + 1))).bold = True
+            try:
+                free = [labels[k + 1] for k, r in enumerate(check_items.check_proof.Proof(proof).check_all()) if not r["deps"]]
+            except Exception:  # 證明本身有錯時 check_items 已經擋下，這裡只是補充說明
+                free = []
+            if len(free) > 1:
+                p.add_run(f"（{'、'.join(free)} 不依賴其他步驟，彼此先後可互換）")
+        if mode == "find_error" and wk:
+            p = self.para(indent=base_indent, after=1, keep=True)
+            p.add_run(f"第{num(wk)}步的理由「{wrong.get('shown_reason')}」錯，應改為「{steps[wk - 1]['reason']}」。").bold = True
+        title = "完整證明（參考答案）" if mode == "full" else "完整證明"
+        self.para(title, size=self.size - 2, bold=True, indent=base_indent, before=2, after=0, keep=True)
+        rows = [[num(i), s["claim"], s["reason"]] for i, s in enumerate(steps, 1)]
+        strong = {(i, 2) for i in (set(blanks) | ({wk} if wk else set()))}
+        self.proof_table(["步驟", "敘述", "理由"], rows, base_indent, bold_cells=strong)
+
+    def proof_table(self, headers, rows, base_indent, row_cm=None, bold_cells=()):
+        ncol = len(headers)
+        table_rows = [headers] + rows
+        avail = self.text_width_cm() - base_indent - 0.3
+        need = self.column_widths(table_rows, ncol, pad=0.6)
+        label_w = 1.4 if ncol == 3 else 0.0
+        rest = avail - label_w
+        claim_w = max(need[-2] if ncol == 3 else need[0], rest * 0.58)
+        reason_w = max(rest - claim_w, need[-1], 3.0)
+        claim_w = max(rest - reason_w, 3.0)
+        widths = ([label_w] if ncol == 3 else []) + [claim_w, reason_w]
+        t = self.doc.add_table(rows=len(table_rows), cols=ncol)
+        t.style = "Table Grid"
+        t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        self.fix_widths(t, widths)
+        for i, row in enumerate(table_rows):
+            if row_cm and i > 0:
+                t.rows[i].height = Cm(row_cm)
+                t.rows[i].height_rule = WD_ROW_HEIGHT_RULE.AT_LEAST
+            for j in range(ncol):
+                cp = t.cell(i, j).paragraphs[0]
+                cp.alignment = WD_ALIGN_PARAGRAPH.CENTER if (i == 0 or (ncol == 3 and j == 0)) else WD_ALIGN_PARAGRAPH.LEFT
+                cp.paragraph_format.keep_with_next = i < len(table_rows) - 1
+                self.rich(cp, str(row[j]) if j < len(row) else "", bold=(i == 0 or (i, j) in bold_cells))
+        self.para(after=2)
+
     def option_cols(self, options):
         est = est_units
         units = (21 - 2 * self.margin - self.ind) / (self.size * 0.03528 / 2)
@@ -17766,6 +21071,7 @@ def build_question_paper(meta, layout, sections, base, mb):
                 w.rich(p, q["stem"])
                 w.figure(q.get("figure"), base)
                 w.data_table(q.get("table"))
+                w.proof_block(q.get("proof"), w.ind)
                 w.options(q["options"])
                 if layout.get("confidence_boxes"):
                     w.para("□ 有把握　　□ 沒把握", size=w.size - 2, align=WD_ALIGN_PARAGRAPH.RIGHT, after=2)
@@ -17775,6 +21081,7 @@ def build_question_paper(meta, layout, sections, base, mb):
                 w.rich(p, q["stem"])
                 w.figure(q.get("figure"), base)
                 w.data_table(q.get("table"))
+                w.proof_block(q.get("proof"), w.ind)
                 for part in q["parts"]:
                     pp = w.para(indent=w.ind + 0.9, hang=0.9, before=4, after=2, keep=True)
                     pp.add_run(f"{part['label']}\t")
@@ -17782,7 +21089,9 @@ def build_question_paper(meta, layout, sections, base, mb):
                     pp.add_run(f"（{fmt(part['points'])} 分）")
                     w.figure(part.get("figure"), base)
                     w.data_table(part.get("table"))
-                    for _ in range(int(part.get("space_lines", layout["space_lines"]))):
+                    w.proof_block(part.get("proof"), w.ind + 0.9)
+                    blank = 0 if part.get("proof") else layout["space_lines"]   # 證明表本身就是作答空間
+                    for _ in range(int(part.get("space_lines", blank))):
                         w.para(after=0)
     return w
 
@@ -17817,6 +21126,7 @@ def build_answer_paper(meta, layout, sections, base, mb, blueprint):
             if sec["type"] == "choice":
                 w.para(f"{n}.（{q['answer']}）", bold=True, before=6, after=0, keep=True)
                 meta_lines(w, q, q["bloom"], q.get("codes"), q.get("perf"), source=q.get("source"))
+                w.proof_block(q.get("proof"), w.ind, answer=True)
                 for ln in as_lines(q.get("solution")):
                     w.para(ln, indent=w.ind, after=1)
                 reason_line(w, q)
@@ -17824,6 +21134,7 @@ def build_answer_paper(meta, layout, sections, base, mb, blueprint):
                 w.para(f"{n}.", bold=True, before=8, after=0, keep=True)
                 if q.get("source"):
                     w.para(f"出處：{q['source']}", size=w.size - 3, color="666666", indent=w.ind, after=1, keep=True)
+                w.proof_block(q.get("proof"), w.ind, answer=True)
                 for part in q["parts"]:
                     lp = w.para(indent=w.ind, before=2, after=0, keep=True)
                     lp.add_run(f"{part['label']}　").bold = True
@@ -17833,6 +21144,7 @@ def build_answer_paper(meta, layout, sections, base, mb, blueprint):
                         p = w.para(indent=w.ind, after=1)
                         p.add_run("答：").bold = True
                         w.rich(p, str(part["answer"]))
+                    w.proof_block(part.get("proof"), w.ind, answer=True)
                     for ln in as_lines(part.get("solution")):
                         w.para(ln, indent=w.ind, after=1)
                     reason_line(w, part)
@@ -17869,7 +21181,10 @@ def meta_lines(w, q, bloom, codes, perf, source=None):
     if source:
         w.para(f"出處：{source}", **small)
     if bloom and q.get("check"):
-        w.para(f"驗算：已用 SymPy 自動驗證（{q['check'].get('kind', '')}）", **small)
+        if q["check"].get("kind") == "proof":
+            w.para("驗算：已用 check_proof.py 驗證（敘述代入坐標成立、理由的依據在前面）", **small)
+        else:
+            w.para(f"驗算：已用 SymPy 自動驗證（{q['check'].get('kind', '')}）", **small)
 
 
 def add_blueprint(w: Writer, bp):
@@ -18115,13 +21430,15 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/new_game.py" <<'AGENT_LAZY
 """把 math-practice-kit 的單人遊戲範本複製到新的資料夾，準備改內容。
 
 範本：
-  step-board   T3 拖拉解題板（可加 ?mode=rule：每一步先選規則再填下一行）
+  step-board   T3 拖拉解題板（可加 ?mode=rule：每一步先選規則再填下一行；?content=word-problem 是應用題列式）
   chain-match  T7 盤面連線消除
-  coord-plane  坐標平面（描點、讀坐標、象限、方程式的解、畫直線、交點、看圖猜方程式、配對、座標軍艦棋）
+  coord-plane  坐標平面（描點、讀坐標、象限、方程式的解、畫直線、交點、看圖猜方程式、配對、座標軍艦棋；
+               九下二次函數：找頂點、對稱軸、開口方向與大小、圖形平移）
   cross-factor 十字交乘（八上因式分解）
   radical-make 根式湊數（T5 單人闖關）
   cipher-quest 數學密碼關（T5 單人闖關）
-  以上六個是 ES modules，要用 http 伺服器開；或用 bundle_single.py 打包成單一 HTML 再雙擊。
+  fluency-drill 熟練練習（大量隨機題、計時、又對又快就升級；整數、分數、一元一次方程式、乘法公式）
+  以上七個是 ES modules，要用 http 伺服器開；或用 bundle_single.py 打包成單一 HTML 再雙擊。
   mcq fill match tf order memory   六型單檔小遊戲；odd estimate   兩型暖身（哪一個不一樣、估一估）。都可直接雙擊開。
 
 用法：
@@ -18155,10 +21472,11 @@ MINI = SKILL_DIR / "assets" / "minigames"
 BOARD_TEMPLATES = {
     "step-board": "T3 拖拉解題板：把卡片拖進算式空格，系統診斷誤解（?mode=rule 先選規則再填）",
     "chain-match": "T7 盤面連線消除：在盤面上串出成立的關係就消除（內容包制）",
-    "coord-plane": "坐標平面：直接點格點作答的 10 種關卡＋單人座標軍艦棋",
+    "coord-plane": "坐標平面：直接點格點作答，七下 10 種關卡＋座標軍艦棋、九下二次函數 4 關（?group=quadratic）",
     "cross-factor": "十字交乘（八上）：先提公因數再把卡片放進十字圖，診斷乘積、正負號、上下排列錯誤",
     "radical-make": "根式湊數（T5 闖關）：兩兩合成湊出目標，選結果時診斷根式誤解，可退一步",
     "cipher-quest": "數學密碼關（T5 闖關）：圖形、等差入侵者、直線攔截、偏移四道鎖，答案唯一",
+    "fluency-drill": "熟練練習：一回合 10 題隨機題、計時，又對又快就升級（整數、分數、方程式、乘法公式，可加內容包）",
 }
 MINI_TEMPLATES = {
     "mcq": "選擇題（每個錯誤選項對準一個誤解）",
@@ -18278,7 +21596,10 @@ def report_board(template: str, root: Path, slug: str, added: list[str]) -> None
     print()
     print("本機開啟（頁面是 ES modules，不能直接雙擊 file:// 開）：")
     print(f'  python3 -m http.server 8000 --bind 127.0.0.1 --directory "{root}"')
-    print(f"  瀏覽器開 http://127.0.0.1:8000/games/{slug}/" + ("（加 ?mode=rule 是先選規則模式）" if template == "step-board" else ""))
+    extra = {"step-board": "（加 ?mode=rule 是先選規則模式；?content=word-problem 是應用題列式）",
+             "coord-plane": "（加 ?group=quadratic 只顯示二次函數關卡）",
+             "fluency-drill": "（加 ?pack=fraction 指定內容、?level=2 指定等級、?timer=off 不顯示碼錶）"}.get(template, "")
+    print(f"  瀏覽器開 http://127.0.0.1:8000/games/{slug}/" + extra)
     print(f"  誤解紀錄：http://127.0.0.1:8000/my-log.html（同一個網址與連接埠底下的所有遊戲）")
     print("  預設用暱稱登入；要用「班級-座號」加 ?ns=class。")
     print()
@@ -18373,7 +21694,7 @@ def main() -> None:
         copy_board(args.template, dest, slug, args.add)
     else:
         if args.add:
-            fail("--add 只用在 step-board、chain-match、coord-plane、cross-factor、radical-make、cipher-quest；小遊戲直接給新的檔名。")
+            fail("--add 只用在 " + "、".join(BOARD_TEMPLATES) + "；小遊戲直接給新的檔名。")
         ensure_new(dest)
         if dest.suffix != ".html" and dest.suffix:
             fail("小遊戲的目的地請給 .html 檔名，或一個沒有副檔名的新資料夾。")

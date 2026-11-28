@@ -6,6 +6,8 @@
 
 2026-11-28 更新：新增 [[61-Math-Concept-Page-Skill-安裝]] 與 [[62-Math-Practice-Kit-Skill-安裝]]，以自己的話整合 `mathruffian-dot` 的國中數學教學與遊戲 repo（MIT 的照搬並保留授權，沒有授權檔的只取想法、程式重寫）：觀念教學頁（新寫的函數繪圖與一圖多鏡頭元件、七個視覺化樣板、可嵌入解說影片、等號鏈自動驗算）、出題（固定腳本產生 Word 題目卷與答案卷、SymPy 驗答案、Bloom 四級或六級）、單人遊戲（拖拉解題板、連線消除、坐標平面、十字交乘、根式湊數、密碼關、八型小遊戲）與「我的誤解紀錄」匯出。[[51-Code-Animation-Video-Skill-安裝]]（`code-animation-video` 0.5.4）新增數學錯題拆解卡做解題影片的說明；[[34-Python-Tools-全域工具包安裝]] 加入 `cairosvg` 與 Homebrew `cairo`（幾何圖 SVG 轉 PNG）。同日新增 [[63-AI-Study-Commander-Skill-安裝]]：各科讀書作戰計畫與錯題本質透視拆解。
 
+2026-11-28 更新（二）：新增 [[64-Homework-Grader-Skill-安裝]]（`homework-grader` 0.1.0，批改作業，只做判讀與批改一件事）。[[61-Math-Concept-Page-Skill-安裝]] 0.2.0 加數線、統計圖、機率樹狀圖、枚舉表、兩欄證明、尺規作圖、展開圖與三視圖、線段圖、分數條等互動樣板，八種考卷用靜態圖與先備知識查詢；[[62-Math-Practice-Kit-Skill-安裝]] 0.2.0 加證明題四種題型、計算熟練練習、二次函數關卡與應用題列式；[[51-Code-Animation-Video-Skill-安裝]] 0.6.0 加數學畫面元件庫。
+
 2026-11-27 第三次更新：[[02-Codex-MCP-Essentials]] 新增選裝的〈Blender MCP〉（`ahujasid/blender-mcp`，MIT）與安裝器 `02-assets/blender-mcp/install.py`：外掛裝進 Blender 並啟用、三個 Agent 註冊 `blender`、關閉資料回傳，讓 Agent 能在開著的 Blender 裡即時排場景。[[34-Python-Tools-全域工具包安裝]] 的套件加上 `opencv-python-headless` 與 `playwright`，無頭 Chromium 用 `INSTALL_PLAYWRIGHT_BROWSER=1` 下載。[[30-Video-Creation-Automation-Skill-安裝]] 新增 `record_html.py`（離線網頁逐格錄成 H.264 MP4）；[[29-Video-Processing-Automation-Skill-安裝]] 的 OpenCV 備援燒字幕改輸出 H.264；[[53-Media-Asset-Kit-Skill-安裝]]（`media-asset-kit` 0.20.1）讓上游寫死 `.cuda()` 的工具在 Mac 留在 CPU（`poly_check --audio` 跑通），Blender 鏡位影片當 H3 參考實測可用，14 步實測約慢 1.4 倍。
 
 2026-11-27 第二次更新：[[50-Local-AI-Short-Film-Skill-安裝]]（`local-ai-short-film` 0.23.1）採用上游的外部審核（`codex-review`）：交給人看完整成片前，用上游 `codex_review.py` 請 Codex CLI 唯讀審一輪，模型用全域預設（`--model gpt-6.1-sol`），Codex 是主 Agent 時改由 `claude -p` 或 `agy -p` 審；附件裡的本機路徑先換成檔名，`--attach`、`--image` 各寫一次接全部檔案。[[60-Rap-Battle-Skill-安裝]]（`rap-battle` 0.4.1）的自審指向同一節。
@@ -467,6 +469,7 @@ Coach Skill 的四個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 60 | `math-concept-page` | [[61-Math-Concept-Page-Skill-安裝]] | 可直接安裝；國中數學觀念教學頁（一頁一重點、可拖滑桿、離線可開）、一題教學、幾何配圖、教材 repo 查詢；Python 3.10、Node.js，Item 34 的 playwright／cairosvg；不需要 API key |
 | 61 | `math-practice-kit` | [[62-Math-Practice-Kit-Skill-安裝]] | 需先安裝 Item 61（幾何配圖與教材查詢的唯一版本）；國中數學出題（Word＋雙向細目表＋SymPy 驗答案）、八型小遊戲、六款單人理解型遊戲與誤解紀錄匯出；Item 34 的 python-docx、LibreOffice、Node.js；不需要 API key |
 | 62 | `ai-study-commander` | [[63-AI-Study-Commander-Skill-安裝]] | 可直接安裝；純對話，不需要外部套件。各科讀書作戰計畫（戰場總覽、80/20 戰情室、SOP、逆推番茄鐘排程）與錯題本質透視拆解 |
+| 63 | `homework-grader` | [[64-Homework-Grader-Skill-安裝]] | 可直接安裝；批改作業：考卷作答痕跡判讀（老師紅筆分開）、練習批改、作業與規準批改、證明題與學生畫圖的批改；答案等價由程式判斷，看不清不猜、低信心標需覆核；Item 34 的 sympy、Pillow；不需要 API key |
 
 ## 共用前置條件
 

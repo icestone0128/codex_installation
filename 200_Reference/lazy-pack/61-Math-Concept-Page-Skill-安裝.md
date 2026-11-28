@@ -150,7 +150,7 @@ Both sources are Copyright (c) 2026 mathruffian-dot and licensed under the MIT L
 
 ## New in this package
 
-`assets/deck/plot.js`, `assets/deck/lens.js`, `scripts/content_repo.py`, `scripts/check_in_browser.py`, `scripts/svg_to_image.py`, and `tests/`. The files under `references/` are written in our own words: some rewrite upstream guidance (listed above), and `lesson-flow.md`, `one-problem.md`, `content-sources.md` and `geometry.md`'s gotchas are new.
+`assets/deck/plot.js`, `assets/deck/lens.js`, `scripts/content_repo.py`, `scripts/check_in_browser.py`, `scripts/svg_to_image.py`, and `tests/`. The thirteen templates numbered 8–20 in `assets/deck/templates.js` (number line, statistics charts, probability tree, outcome grid, two-column proof, compass-and-straightedge steps, solid nets, three views, bar model, fraction bars) and the eight figure types added to `scripts/geometry_renderer.py` (`number_line`, `bar_chart`, `histogram`, `pie_chart`, `box_plot`, `prob_tree`, `three_view`, `net`) are also new code, not adapted from any upstream. The files under `references/` are written in our own words: some rewrite upstream guidance (listed above), and `lesson-flow.md`, `one-problem.md`, `content-sources.md`, `elementary.md` and `geometry.md`'s gotchas are new.
 
 ## Referenced, not bundled
 
@@ -177,29 +177,29 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/SKILL.md" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_SKILL_MD_0E95F5A366'
 ---
 name: math-concept-page
-description: "觸發：國中數學觀念教學頁、把單元做成互動網頁、可拖滑桿的教學頁、不會的題目請你教、幾何配圖。"
+description: "觸發：國中數學觀念教學頁、把單元做成互動網頁、可拖滑桿的教學頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
 metadata:
-  short-description: "國中數學觀念做成一頁一重點、可操作的離線教學網頁；一題教學；幾何配圖"
-  version: "0.1.1"
+  short-description: "國中數學觀念做成一頁一重點、可操作的離線教學網頁；一題教學；幾何與統計配圖"
+  version: "0.2.0"
   last-updated: "2026-11-28"
 ---
 
 # 國中數學觀念教學頁（math-concept-page）
 
-把國中數學的觀念、單元或一題不會的題目，做成可以直接用瀏覽器打開的教學頁：一頁一個重點，左邊講觀念、右邊是學生可以拖、可以切換的圖。也負責兩個數學 skill 共用的幾何配圖與教材查詢工具。
+把國中數學的觀念、單元或一題不會的題目，做成可以直接用瀏覽器打開的教學頁：一頁一個重點，左邊講觀念、右邊是學生可以拖、可以切換的圖。也負責兩個數學 skill 共用的幾何與統計配圖、教材查詢工具。
 
 ## 什麼時候用
 
 - **A 單元教學頁**：「把 8 下 4-1 平行做成教學頁」「做二次函數的互動網頁」「把這一冊做成複習網站」。
 - **B 一題教學**：「這題我不會，教我」「把這題錯題做成看得懂的解題頁」（文字、截圖或照片都可以）。
-- **C 幾何配圖**：「畫一個直角三角形標 a、b、c」「講義要一張圓心角的圖」，輸出 SVG／PNG，或插進 Word、PPT。
+- **C 幾何配圖**：「畫一個直角三角形標 a、b、c」「講義要一張圓心角的圖」「考卷要一張盒狀圖、樹狀圖、三視圖或展開圖」，輸出 SVG／PNG，或插進 Word、PPT。
 
 ## 什麼時候不用
 
-- 出段考卷、生活情境題、做小遊戲或練習遊戲 → `math-practice-kit`（它出題與做遊戲需要的幾何圖仍會呼叫本 skill 的腳本）。
+- 出段考卷、生活情境題、證明題、做小遊戲或練習遊戲 → `math-practice-kit`（它出題與做遊戲需要的圖仍會呼叫本 skill 的腳本）；批改作業或考卷 → `homework-grader`。本 skill 只做觀念頁與配圖。
 - 一般簡報或 .pptx → `soil-general-deck`、`soil-html-deck` 等簡報 skill；有旁白的解說影片 → `code-animation-video`。
 - 需要 NotebookLM、API key 或付費服務的流程：本 skill 不走這些路線。
-- 國小或高中的內容：版型可以用，但課綱查詢與題庫只涵蓋國中，範圍要另外由使用者提供。
+- 高中的內容：版型可以用，但課綱查詢與題庫只涵蓋國中，範圍要另外由使用者提供。國小可以做（有分數條樣板），課綱代碼的處理見 `references/elementary.md`。
 
 ## 需要的輸入
 
@@ -211,21 +211,21 @@ metadata:
 
 | 工具 | 用途 |
 | :-- | :-- |
-| `scripts/content_repo.py` | 查使用者的教材 repo：既有複習簡報、題庫、觀念與常見錯誤、108 課綱代碼（`references/content-sources.md`） |
+| `scripts/content_repo.py` | 查使用者的教材 repo：既有複習簡報、題庫、觀念與常見錯誤、108 課綱代碼，`prereq` 回推先備知識鏈（標出哪些是推測）；`--extra` 併上國小代碼表（`references/content-sources.md`） |
 | `scripts/classroom_kit.py` | 選用的第二來源：`math-classroom-kit` 的逐節上課教材（八上 1-1、2-2、2-3、3-1、3-2，九上 1-4、2-1、2-2）：投影片文字與教學備註、選擇題、作業、評分規準；課本原題只列標題（`references/content-sources.md`〈第二來源〉） |
 | `scripts/new_deck.py` | 產生教學頁骨架；`--ch-start 4` 指定章號、`--start-label 開始學習` 改封面按鈕、`--theme chalk` 黑板主題、`--mathjax-local` 讓數學式離線也能排版；目的地已有章節檔時拒絕覆寫 |
-| `assets/deck/templates.js` | 七個常用樣板：代數磚、直式除法、十字交乘、和的平方、平方差、根式切正方形、影子相似（`references/toolkit.md`〈常用樣板〉） |
+| `assets/deck/templates.js` | 二十個常用樣板：代數磚、直式除法、十字交乘、和的平方、平方差、根式切正方形、影子相似；數線、長條圖、直方圖、圓形圖、盒狀圖、機率樹狀圖、枚舉表、兩欄證明、尺規作圖、展開圖、三視圖、線段圖、國小分數條（`references/toolkit.md`〈常用樣板〉） |
 | `scripts/verify_deck.js` | 不開瀏覽器的全面檢查：欄位、`\( \)` 成對、每個滑桿每個值、`SV.plot` 每個參數值、`SV.lens` 每個鏡頭、樣板、`animation` 影片、總結頁連結、版面與 `?v=`，並逐段驗算範例裡的等號鏈（`--show-chains` 列出明細） |
 | `scripts/check_in_browser.py` | 用無頭 Chromium 逐頁截圖，抓 console 錯誤與空白右欄 |
-| `scripts/geometry_renderer.py` 等 | 幾何配圖、轉 PNG、插入 Word／PPT（`references/geometry.md`） |
+| `scripts/geometry_renderer.py` 等 | 幾何配圖，加上數線、統計圖、機率樹狀圖、三視圖、展開圖八種靜態圖；轉 PNG、插入 Word／PPT（`references/geometry.md`） |
 | `assets/deck/` | 引擎、樣式、`SV` 繪圖工具，以及新增的 `plot.js`（給算式就畫圖、參數變滑桿）、`lens.js`（一張圖多個重點鏡頭） |
 
 Python 一律用三個 Agent 共用的 `python-tools-python`（shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`）。`content_repo.py`、`new_deck.py` 用一般 `python3` 也可以。
 
 ## 流程（A、B 模式）
 
-1. **釘死範圍**：章節名稱照教材原文；每節要教的重點細到一頁一個；寫下「這次不教什麼」。課綱代碼與敘述用 `content_repo.py curriculum --code …` 查，不憑記憶。
-2. **先找既有內容**：`content_repo.py slides --book <冊> --keyword <單元>` 看使用者的複習簡報有沒有現成的頁；有就以它為起點改寫、補互動，不要從零重寫。再用 `concepts`、`notes` 找這個單元的常見錯誤，用 `questions` 找例題與類題。單元在第二來源涵蓋的那幾節時，也用 `classroom_kit.py lesson <小節>` 看逐節上課的排頁、操作活動與教師備註當參考。
+1. **釘死範圍**：章節名稱照教材原文；每節要教的重點細到一頁一個；寫下「這次不教什麼」。課綱代碼與敘述用 `content_repo.py curriculum --code …` 查，不憑記憶；要放「先複習」頁時用 `prereq --code …` 看先備鏈，標「推測」的先對課本目錄。
+2. **先找既有內容**：`content_repo.py slides --book <冊> --keyword <單元>` 看使用者的複習簡報有沒有現成的頁；有就以它為起點改寫、補互動，不要從零重寫。再用 `concepts`、`notes` 找這個單元的常見錯誤，用 `questions` 找例題與類題；題目不夠時照 `content-sources.md`〈題型或題目不足時〉的順序找。單元在第二來源涵蓋的那幾節時，也用 `classroom_kit.py lesson <小節>` 看逐節上課的排頁、操作活動與教師備註當參考。
 3. **開骨架**：`python3 scripts/new_deck.py --out <資料夾> --title … --chapters "章名::4-1 平行,4-2 平行四邊形"`（要離線再加 `--mathjax-local`）。
 4. **寫章節檔**：格式照 `references/page-spec.md`；圖形工具見 `references/toolkit.md`；每頁挑互動時看 `references/interaction-patterns.md`。第一次教的新觀念照 `references/lesson-flow.md` 的十階段排頁並在每頁標 `phase`，考前複習用其中五段；B 模式照 `references/one-problem.md` 排 3～6 頁。有 `code-animation-video` 做的解說影片時，用投影片的 `animation` 欄位嵌入（預設看完解答才解鎖）。
 5. **驗算內容**：每個範例、每個圖上的數字都要自己算過；可計算的用 Python 或第二種方法再驗一次。
@@ -298,7 +298,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/agents/openai.yaml")
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/agents/openai.yaml" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
   display_name: "國中數學觀念教學頁"
-  short_description: "國中數學觀念做成可操作的離線教學網頁；一題教學；幾何配圖"
+  short_description: "國中數學觀念做成可操作的離線教學網頁；一題教學；幾何與統計配圖"
   default_prompt: "用 $math-concept-page 把國中數學（年級、單元或一題題目）做成一頁一重點、可以拖滑桿的教學頁。"
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_AGENTS_OPENAI_YAML_DEB9755D27
 
@@ -2279,6 +2279,13 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js" <<'AGENT
  *   SV.diffSquareCut  a²−b² 切一塊轉過去，變成 (a+b)(a−b) 的長方形
  *   SV.squareGrid     √(k²m) ＝ k√m：大正方形切成 k×k 個小正方形
  *   SV.shadowExplore  同一時刻的影子：高 ÷ 影長 相同（相似三角形）
+ * 以下 13 個是 math-concept-page 新寫的（檔案後半，不是改寫自 math-classroom-kit）：
+ *   SV.numberLine     數線：標點、兩點距離、不等式的解（空心／實心端點）、檢查點
+ *   SV.barChart、SV.histogram、SV.pieChart、SV.boxPlot   長條圖、直方圖（含累積次數折線圖）、圓形圖、盒狀圖
+ *   SV.probTree       兩層機率樹狀圖；SV.outcomeGrid  枚舉表（兩顆骰子這類方格）
+ *   SV.proofTable     兩欄證明（敘述＋理由，逐步揭示）；SV.compassSteps  尺規作圖逐步（保留作圖痕跡）
+ *   SV.solidNet       立體展開圖（摺起來／攤開，圓柱、圓錐看展開圖怎麼變）；SV.threeView  積木的三視圖
+ *   SV.barModel       應用題線段圖；SV.fractionBar  國小分數條與分數面積模型
  * 滑桿都有 id，verify_deck.js 會把每個滑桿從最小拖到最大；參數不合理（例如十字交乘的
  * 左欄乘起來不是 a）時直接丟出錯誤，讓驗證器在交付前擋下來。
  *
@@ -2776,6 +2783,1277 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js" <<'AGENT
     draw();
     return { draw, state: st };
   };
+
+  /* =========================================================
+     以下 8～20 是 math-concept-page 新寫的樣板（不是改寫自 math-classroom-kit）：
+     數線、統計圖、機率、兩欄證明、尺規作圖、立體、應用題線段圖、國小分數條。
+     規則和上面一樣：參數不合理時直接丟錯誤，讓 verify_deck.js 在交付前擋下來；
+     每頁最多兩個滑桿，手機上只留一個的寫法見 references/toolkit.md。
+     ========================================================= */
+
+  /* ---------- 分數（機率、分數條、線段圖用）：一律約分、分母為正 ---------- */
+  const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) { const t = a % b; a = b; b = t; } return a || 1; };
+  function Fr(n, d = 1) {
+    if (!Number.isInteger(n) || !Number.isInteger(d) || d === 0) throw new Error(`分數要用整數分子與不是 0 的分母（收到 ${n}/${d}）`);
+    if (d < 0) { n = -n; d = -d; }
+    const g = gcd(n, d);
+    return { n: n / g, d: d / g };
+  }
+  function toFr(v) {   // '2/5'、0.4、{ n, d }、整數 → 分數
+    if (v && typeof v === 'object' && 'n' in v) return Fr(v.n, v.d);
+    if (typeof v === 'string') {
+      const m = v.trim().replace(/[−–－]/g, '-').match(/^(-?\d+)\s*\/\s*(\d+)$/);
+      if (m) return Fr(+m[1], +m[2]);
+      v = Number(v);
+    }
+    if (typeof v !== 'number' || !isFinite(v)) throw new Error(`看不懂的數或分數：${v}`);
+    for (let d = 1; d <= 1000; d++) { const n = Math.round(v * d); if (Math.abs(n / d - v) < 1e-9) return Fr(n, d); }
+    throw new Error(`${v} 換不成分母 1000 以內的分數，請直接寫成 '分子/分母'`);
+  }
+  const frAdd = (a, b) => Fr(a.n * b.d + b.n * a.d, a.d * b.d);
+  const frMul = (a, b) => Fr(a.n * b.n, a.d * b.d);
+  const frEq = (a, b) => a.n === b.n && a.d === b.d;
+  const frS = (f) => (f.d === 1 ? fmt(f.n) : `${fmt(f.n)}/${f.d}`);
+  // HTML 裡的直式分數（讀數、步驟說明用；不靠 MathJax，離線也一樣）
+  const frH = (n, d) => (d === 1 || d === undefined ? fmt(n) :
+    `<span style="display:inline-flex;flex-direction:column;vertical-align:middle;line-height:1.05;text-align:center;font-size:.9em;margin:0 2px"><span>${fmt(n)}</span><span style="border-top:1.4px solid currentColor;padding:0 2px">${fmt(d)}</span></span>`);
+  const frHf = (f) => frH(f.n, f.d);
+  // SVG 裡的直式分數：(x, y) 是分數線的中心
+  function frSvg(x, y, n, d, o = {}) {
+    const fs = o.fs || 14, c = o.c || C.ink;
+    if (d === 1 || d === undefined) return txt(x, y + fs * 0.35, fmt(n), { fs, c });
+    const w = Math.max(String(n).length, String(d).length) * fs * 0.62 + 4;
+    return txt(x, y - 3, fmt(n), { fs, c }) + line(x - w / 2, y + 1, x + w / 2, y + 1, c, 1.4) + txt(x, y + fs + 1, fmt(d), { fs, c });
+  }
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  const pctS = (v, tot) => (tot ? fmt(v / tot * 100, 1) + '%' : '0%');
+  const arrowR = (x, y, c) => polygon([[x, y], [x - 10, y - 5.5], [x - 10, y + 5.5]], c, c, 1);
+  const arrowL = (x, y, c) => polygon([[x, y], [x + 10, y - 5.5], [x + 10, y + 5.5]], c, c, 1);
+  const callAnswered = () => { if (typeof root.deckAnswered === 'function') root.deckAnswered(); };
+
+  /* =========================================================
+     8. 數線：標點、兩點距離、區間與一元一次不等式的解（空心＝不包含、實心＝包含）
+     opt: { min:-5, max:5, tick:1, labelEvery:1,
+            points:[{ x:-3, label:'A' }], distance:['A','B'],
+            ineq:'x>-2'（或陣列，畫成幾層）, sets:[{ from:-2, to:null, open:[true,false], label }],
+            probe:{ value, step, min, max }｜false（檢查點滑桿，預設有解集合就開）,
+            move:{ point:'A', min, max, step }（改成拖動那個點）, vb }
+     ========================================================= */
+  function parseIneq(src) {
+    const s = String(src).replace(/\s+/g, '').replace(/[−–－]/g, '-').replace(/[≧≥]/g, '>=').replace(/[≦≤]/g, '<=')
+      .replace(/＜/g, '<').replace(/＞/g, '>');
+    const NUM = '(-?\\d+(?:\\.\\d+)?(?:/\\d+)?)';
+    const num = (t) => { const f = toFr(t); return f.n / f.d; };
+    let m = s.match(new RegExp(`^([a-zA-Z])(<=|>=|<|>)${NUM}$`));
+    if (m) return m[2][0] === '>' ? { v: m[1], lo: num(m[3]), loIn: m[2] === '>=', hi: Infinity, hiIn: false }
+      : { v: m[1], lo: -Infinity, loIn: false, hi: num(m[3]), hiIn: m[2] === '<=' };
+    m = s.match(new RegExp(`^${NUM}(<=|>=|<|>)([a-zA-Z])$`));
+    if (m) return m[2][0] === '<' ? { v: m[3], lo: num(m[1]), loIn: m[2] === '<=', hi: Infinity, hiIn: false }
+      : { v: m[3], lo: -Infinity, loIn: false, hi: num(m[1]), hiIn: m[2] === '>=' };
+    m = s.match(new RegExp(`^${NUM}(<=|<)([a-zA-Z])(<=|<)${NUM}$`));
+    if (m) return { v: m[3], lo: num(m[1]), loIn: m[2] === '<=', hi: num(m[5]), hiIn: m[4] === '<=' };
+    throw new Error(`numberLine：看不懂不等式「${src}」（支援 x>a、x≦a、a<x≦b 這類寫法）`);
+  }
+  function ineqText(b, v) {
+    v = v === undefined ? (b.v || 'x') : v;
+    const L = b.loIn ? '≦' : '<', R = b.hiIn ? '≦' : '<';
+    if (isFinite(b.lo) && isFinite(b.hi)) return `${fmt(b.lo)} ${L} ${v} ${R} ${fmt(b.hi)}`;
+    if (isFinite(b.lo)) return `${v} ${b.loIn ? '≧' : '>'} ${fmt(b.lo)}`;
+    if (isFinite(b.hi)) return `${v} ${R} ${fmt(b.hi)}`;
+    return '所有的數';
+  }
+  const inSet = (b, x) => (near(x, b.lo) ? b.loIn : x > b.lo) && (near(x, b.hi) ? b.hiIn : x < b.hi);
+
+  SVr.numberLine = function (h, opt = {}) {
+    const min = opt.min ?? -5, max = opt.max ?? 5, tick = opt.tick ?? 1, every = opt.labelEvery ?? 1;
+    if (!(max > min) || !(tick > 0)) throw new Error('numberLine：要 max > min、tick > 0');
+    if ((max - min) / tick > 40) throw new Error('numberLine：刻度超過 40 格，請把 tick 加大');
+    const pts = (opt.points || []).map((p) => Object.assign({ color: C.violet }, p));
+    pts.forEach((p) => { if (!(p.x >= min && p.x <= max)) throw new Error(`numberLine：點 ${p.label || ''}＝${p.x} 不在 ${min}～${max} 之間`); });
+    const PAL = [C.blue, C.orange, C.teal];
+    const raw = [].concat(opt.ineq ? [].concat(opt.ineq).map((q) => ({ ineq: q })) : [], opt.sets || []);
+    if (raw.length > 3) throw new Error('numberLine：解集合最多 3 層');
+    const sets = raw.map((s, i) => {
+      const op = s.open || [];
+      const b = s.ineq ? parseIneq(s.ineq) : { v: s.v || 'x', lo: s.from ?? -Infinity, hi: s.to ?? Infinity, loIn: !op[0], hiIn: !op[1] };
+      if (b.lo > b.hi || (b.lo === b.hi && !(b.loIn && b.hiIn))) throw new Error(`numberLine：解集合 ${s.ineq || ''} 是空的`);
+      [b.lo, b.hi].forEach((e) => { if (isFinite(e) && (e < min || e > max)) throw new Error(`numberLine：端點 ${e} 不在數線範圍 ${min}～${max} 內`); });
+      return Object.assign(b, { color: s.color || PAL[i % 3], label: s.label === undefined ? ineqText(b) : s.label });
+    });
+    const named = {}; pts.forEach((p) => { if (p.label) named[p.label] = p; });
+    const dist = opt.distance || null;
+    if (dist && !(named[dist[0]] && named[dist[1]])) throw new Error('numberLine：distance 要寫兩個 points 裡的 label');
+    const mv = opt.move || null;
+    if (mv && !named[mv.point]) throw new Error(`numberLine：move.point「${mv.point}」不在 points 裡`);
+    const mode = mv ? 'move' : sets.length && opt.probe !== false ? 'probe' : 'none';
+    const pr = opt.probe && typeof opt.probe === 'object' ? opt.probe : {};
+    const v0 = (sets[0] && sets[0].v) || 'x';
+    const defs = mode === 'probe' ? [{ k: 'p', label: `檢查點 ${v0} ＝`, min: pr.min ?? min, max: pr.max ?? max, step: pr.step ?? tick / 2, value: pr.value ?? Math.round((min + max) / 2), w: 2.6 }]
+      : mode === 'move' ? [{ k: 'm', label: `${mv.point} ＝`, min: mv.min ?? min, max: mv.max ?? max, step: mv.step ?? tick, value: named[mv.point].x, w: 2.6 }] : [];
+    const st = { p: defs[0] ? defs[0].value : 0, m: defs[0] ? defs[0].value : 0 };
+    const vb = opt.vb || `0 0 440 ${170 + 24 * Math.max(0, sets.length - 1) + (dist ? 18 : 0)}`;
+    const { W, H } = vbSize(vb);
+    const x0 = 34, x1 = W - 40, ay = H - 64;
+    const X = (v) => x0 + (v - min) / (max - min) * (x1 - x0);
+    const id = panel(h, defs);
+    function axis() {
+      let g = line(x0 - 12, ay, x1 + 14, ay, C.ink, 2) + arrowR(x1 + 24, ay, C.ink);
+      const n = Math.round((max - min) / tick);
+      for (let k = 0; k <= n; k++) {
+        const v = +(min + k * tick).toFixed(6), x = X(v), zero = near(v, 0);
+        g += line(x, ay - (zero ? 8 : 6), x, ay + (zero ? 8 : 6), C.ink, zero ? 2 : 1.4);
+        if (k % every === 0 || zero) g += txt(x, ay + 24, fmt(v), { fs: 13, fw: zero ? 900 : 700, c: zero ? C.ink : C.muted });
+      }
+      return g;
+    }
+    function drawSet(b, i) {
+      const y = ay - 30 - 24 * i, c = b.color;
+      const xl = isFinite(b.lo) ? X(b.lo) : x0 - 4, xr = isFinite(b.hi) ? X(b.hi) : x1 + 12;
+      let g = '';
+      if (b.lo === b.hi) g += line(xl, y, xl, ay - 6, c, 2.2);
+      else {
+        g += line(xl, y, xr, y, c, 3.2);
+        g += isFinite(b.lo) ? line(xl, y, xl, ay - 6, c, 2.2) : arrowL(x0 - 14, y, c);
+        g += isFinite(b.hi) ? line(xr, y, xr, ay - 6, c, 2.2) : arrowR(x1 + 22, y, c);
+      }
+      [[b.lo, b.loIn], [b.hi, b.hiIn]].forEach(([e, inc]) => {
+        if (isFinite(e)) g += `<circle cx="${n2(X(e))}" cy="${ay}" r="5.8" fill="${inc ? c : '#fff'}" stroke="${c}" stroke-width="2.5"/>`;
+      });
+      if (b.label) {
+        const at = isFinite(b.lo) && isFinite(b.hi) ? [(xl + xr) / 2, 'middle'] : isFinite(b.lo) ? [xl + 8, 'start'] : [xr - 8, 'end'];
+        g += txt(at[0], y - 7, b.label, { fs: 13.5, c, a: at[1] });
+      }
+      return g;
+    }
+    function draw() {
+      const xOf = (p) => (mode === 'move' && p.label === mv.point ? st.m : p.x);
+      const pos = {}; pts.forEach((p) => { if (p.label) pos[p.label] = xOf(p); });
+      let g = axis();
+      sets.forEach((b, i) => { g += drawSet(b, i); });
+      pts.forEach((p) => {
+        const px = X(xOf(p));
+        g += `<circle cx="${n2(px)}" cy="${ay}" r="5.2" fill="${p.color}"/>`;
+        if (p.label) g += txt(px, ay - 13, p.label, { fs: 15, c: p.color, it: /^[A-Za-z]$/.test(p.label) });
+      });
+      let read = '';
+      if (dist) {
+        const a = pos[dist[0]], b = pos[dist[1]], y = ay - 40 - 24 * sets.length;
+        g += dimH(Math.min(X(a), X(b)), Math.max(X(a), X(b)), y, fmt(Math.abs(a - b)), C.violet);
+        read = `${dist[0]}${dist[1]} ＝ |(${fmt(a)}) − (${fmt(b)})| ＝ ${fmt(Math.abs(a - b))}（兩點距離＝大減小）`;
+      }
+      if (mode === 'move') read = `${mv.point} 的坐標是 ${fmt(st.m)}` + (dist ? '；' + read : `，到原點的距離 |${fmt(st.m)}| ＝ ${fmt(Math.abs(st.m))}`);
+      if (mode === 'probe') {
+        const x = st.p, oks = sets.map((b) => inSet(b, x)), all = oks.every(Boolean), c = all ? C.green : C.red, px = X(x);
+        g += polygon([[px, ay + 31], [px - 7, ay + 42], [px + 7, ay + 42]], c, c, 1) + txt(px, ay + 57, `${v0}＝${fmt(x)}`, { fs: 13, c });
+        const parts = sets.map((b, i) => `${ineqText(b, fmt(x))} ${oks[i] ? '成立 ✓' : '不成立 ✗'}`);
+        const edge = sets.some((b) => near(x, b.lo) || near(x, b.hi));
+        const edgeNote = edge ? (sets.filter((b) => near(x, b.lo) || near(x, b.hi)).every((b) => (near(x, b.lo) ? b.loIn : b.hiIn))
+          ? '（端點畫實心點：包含這個數）' : '（端點畫空心圈：不包含這個數）') : '';
+        read = `${v0} ＝ ${fmt(x)}：${parts.join('；')} → <span style="color:${c}">${all ? '是解' : '不是解'}</span>${sets.length > 1 ? '（每一條都成立才算）' : ''}${edgeNote}`;
+      }
+      if (mode === 'none' && !read && sets.length) read = sets.map((b) => b.label).join('；');
+      paint(h, id, defs, st, wrap(vb, g), read);
+    }
+    bind(h, id, defs, st, draw);
+    draw();
+    return { draw, state: st };
+  };
+
+  /* ---------- 統計圖共用：y 軸 ---------- */
+  function niceStep(top, n = 5, integer = false) {   // integer：次數這類只能是整數的軸，刻度不出現 2.5
+    const raw = Math.max(top, 1e-9) / n, p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const s = (integer ? [1, 2, 5, 10] : [1, 2, 2.5, 5, 10]).map((m) => m * p).find((v) => v >= raw - 1e-12) || p * 10;
+    return integer ? Math.max(1, Math.round(s)) : s;
+  }
+  function yAxis(x0, y0, w, hh, yMax, step, unit, fmtV) {   // y0 是底線
+    const Y = (v) => y0 - v / yMax * hh;
+    let g = '';
+    const n = Math.round(yMax / step);
+    for (let k = 0; k <= n; k++) {
+      const v = +(k * step).toFixed(6), y = Y(v);
+      g += line(x0, y, x0 + w, y, k === 0 ? C.ink : '#e3e8f0', k === 0 ? 1.8 : 1) + txt(x0 - 6, y + 4, fmtV ? fmtV(v) : fmt(v), { fs: 11, fw: 700, c: C.muted, a: 'end' });
+    }
+    g += line(x0, y0, x0, y0 - hh - 6, C.ink, 1.8);
+    if (unit) g += txt(x0 - 4, y0 - hh - 14, `(${unit})`, { fs: 11, c: C.muted, a: 'end' });
+    return { g, Y };
+  }
+  function pickIndex(cats, e, who) {
+    if (e === undefined || e === null || e === false) return -1;
+    const i = typeof e === 'number' ? e : cats.indexOf(e);
+    if (i < 0 || i >= cats.length) throw new Error(`${who}：edit「${e}」不是其中一類`);
+    return i;
+  }
+
+  /* =========================================================
+     9. 長條圖：opt: { cats:['A','B'], values:[12,8], unit:'人', edit:'B'（可拖的那一條）, min, max, step,
+                     yMax, yStep, percent:false（長條上寫百分率）, title, vb }
+     ========================================================= */
+  SVr.barChart = function (h, opt = {}) {
+    const cats = (opt.cats || []).map(String), vals = (opt.values || []).map(Number);
+    if (!cats.length || cats.length !== vals.length) throw new Error('barChart：cats 與 values 要一樣多，至少一類');
+    if (cats.length > 8) throw new Error('barChart：最多 8 類');
+    if (vals.some((v) => !(v >= 0))) throw new Error('barChart：數量不能是負的');
+    const ei = pickIndex(cats, opt.edit, 'barChart'), unit = opt.unit || '';
+    const eMin = opt.min ?? 0, eStep = opt.step ?? 1;
+    const eMax = opt.max ?? Math.max(...vals) * 1.5;
+    const top = Math.max(...vals, ei >= 0 ? eMax : 0, 1);
+    const step = opt.yStep || niceStep(top, 5, vals.every(Number.isInteger) && Number.isInteger(eStep)), yMax = opt.yMax || Math.ceil(top / step - 1e-9) * step;
+    const defs = ei >= 0 ? [{ k: 'v', label: `${cats[ei]} ＝`, min: eMin, max: eMax, step: eStep, value: vals[ei], show: (x) => fmt(x) + unit, w: 3.4 }] : [];
+    const st = { v: ei >= 0 ? vals[ei] : 0 };
+    const vb = opt.vb || '0 0 440 260';
+    const { W, H } = vbSize(vb);
+    const x0 = 50, y0 = H - 34, w = W - x0 - 14, hh = H - 34 - 46;
+    const id = panel(h, defs);
+    function draw() {
+      const v = vals.slice(); if (ei >= 0) v[ei] = st.v;
+      const tot = v.reduce((a, b) => a + b, 0);
+      const ax = yAxis(x0, y0, w, hh, yMax, step, unit);
+      let g = ax.g + (opt.title ? txt(x0 + w / 2 - 20, 20, opt.title, { fs: 14 }) : '');
+      const n = v.length, slot = w / n, bw = Math.min(46, slot * 0.62);
+      v.forEach((val, i) => {
+        const cx = x0 + slot * (i + 0.5), y = ax.Y(val), on = i === ei;
+        g += rect(cx - bw / 2, y, bw, y0 - y, on ? F.orange : F.blue, on ? C.orange : C.blue, { sw: 1.8 });
+        g += txt(cx, y - 6, opt.percent ? pctS(val, tot) : fmt(val), { fs: 12.5, c: on ? '#9a3412' : C.blue });
+        g += txt(cx, y0 + 18, cats[i], { fs: n > 6 ? 11.5 : 13, c: C.ink });
+      });
+      const hi = v.indexOf(Math.max(...v)), lo = v.indexOf(Math.min(...v));
+      const read = ei >= 0
+        ? `${cats[ei]}：${fmt(st.v)}${unit}，占全部 ${fmt(tot)}${unit} 的 ${pctS(st.v, tot)}；最多的是 ${cats[hi]}`
+        : `全部 ${fmt(tot)}${unit}；最多的是 ${cats[hi]}（${fmt(v[hi])}${unit}），最少的是 ${cats[lo]}（${fmt(v[lo])}${unit}）`;
+      paint(h, id, defs, st, wrap(vb, g), read);
+    }
+    bind(h, id, defs, st, draw);
+    draw();
+    return { draw, state: st };
+  };
+
+  /* =========================================================
+     10. 直方圖與累積次數折線圖
+     opt: { edges:[40,50,…,100], counts:[2,5,…] 或 data:[原始資料]＋width:10＋start:40,
+            widths:[5,10,20]（有 data 時出現「組距」滑桿）, view:'histogram'|'cumulative'|'cumRelative',
+            pick:true（「看第幾組」滑桿）, unit:'人', xLabel:'分數', vb }
+     組界一律「含下限、不含上限」；最大值剛好落在最後一個組界時多開一組。
+     ========================================================= */
+  function binData(data, width, start) {
+    const lo = Math.min(...data), hi = Math.max(...data);
+    const s = start ?? Math.floor(lo / width) * width;
+    if (s > lo) throw new Error(`histogram：起點 ${s} 比最小值 ${lo} 大`);
+    const edges = [s];
+    while (edges[edges.length - 1] <= hi) edges.push(+(edges[edges.length - 1] + width).toFixed(6));
+    if (edges.length > 26) throw new Error('histogram：超過 25 組，請把組距加大');
+    const counts = edges.slice(1).map(() => 0);
+    data.forEach((x) => { counts[Math.min(counts.length - 1, Math.floor((x - s) / width + 1e-9))]++; });
+    return { edges, counts };
+  }
+  SVr.histogram = function (h, opt = {}) {
+    const unit = opt.unit || '', view = opt.view || 'histogram';
+    if (!['histogram', 'cumulative', 'cumRelative'].includes(view)) throw new Error('histogram：view 只能是 histogram、cumulative、cumRelative');
+    const data = opt.data ? opt.data.map(Number) : null;
+    if (data && (!data.length || data.some((x) => !isFinite(x)))) throw new Error('histogram：data 要是一串數字');
+    const widths = data && opt.widths ? opt.widths.map(Number) : null;
+    let fixed = null;
+    if (!widths) {
+      if (data) { if (!(opt.width > 0)) throw new Error('histogram：有 data 時要給 width（組距）或 widths'); fixed = binData(data, opt.width, opt.start); }
+      else {
+        const e = (opt.edges || []).map(Number), c = (opt.counts || []).map(Number);
+        if (e.length < 2 || e.length !== c.length + 1) throw new Error('histogram：edges 要比 counts 多一個');
+        if (e.some((x, i) => i && !(x > e[i - 1]))) throw new Error('histogram：edges 要由小到大');
+        if (c.some((x) => !(x >= 0) || !Number.isInteger(x))) throw new Error('histogram：counts 要是 0 以上的整數');
+        fixed = { edges: e, counts: c };
+      }
+    }
+    const defs = widths ? [{ k: 'w', label: '組距 ＝', min: 0, max: widths.length - 1, step: 1, value: Math.max(0, widths.indexOf(opt.width ?? widths[0])), show: (i) => fmt(widths[i]), w: 2.2 }]
+      : opt.pick === false ? [] : [{ k: 'g', label: '看第幾組', min: 1, max: fixed.counts.length, step: 1, value: opt.group ?? Math.ceil(fixed.counts.length / 2), w: 1.6 }];
+    const st = { w: defs[0] && defs[0].k === 'w' ? defs[0].value : 0, g: defs[0] && defs[0].k === 'g' ? defs[0].value : 0 };
+    const vb = opt.vb || '0 0 440 260';
+    const { W, H } = vbSize(vb);
+    const x0 = 52, y0 = H - 40, w = W - x0 - 22, hh = H - 40 - 46;
+    const id = panel(h, defs);
+    function draw() {
+      const { edges, counts } = widths ? binData(data, widths[st.w], opt.start) : fixed;
+      const n = counts.length, tot = counts.reduce((a, b) => a + b, 0) || 1;
+      const cum = []; counts.reduce((a, b, i) => (cum[i] = a + b), 0);
+      const X = (v) => x0 + (v - edges[0]) / (edges[n] - edges[0]) * w;
+      const rel = view === 'cumRelative';
+      const top = view === 'histogram' ? Math.max(...counts, 1) : rel ? 100 : tot;
+      const step = rel ? 20 : niceStep(top, 5, true), yMax = rel ? 100 : Math.ceil(top / step - 1e-9) * step;
+      const ax = yAxis(x0, y0, w, hh, yMax, step, rel ? '%' : unit);
+      let g = ax.g;
+      const k = st.g - 1;
+      if (view === 'histogram') {
+        counts.forEach((c, i) => {
+          const on = i === k;
+          g += rect(X(edges[i]), ax.Y(c), X(edges[i + 1]) - X(edges[i]), y0 - ax.Y(c), on ? F.orange : F.blue, on ? C.orange : C.blue, { sw: 1.6 });
+          if (c && X(edges[i + 1]) - X(edges[i]) >= 16) g += txt((X(edges[i]) + X(edges[i + 1])) / 2, ax.Y(c) - 5, fmt(c), { fs: 11.5, c: on ? '#9a3412' : C.blue });
+        });
+      } else {
+        const pts = [[X(edges[0]), ax.Y(0)]].concat(cum.map((c, i) => [X(edges[i + 1]), ax.Y(rel ? c / tot * 100 : c)]));
+        g += `<polyline points="${pts.map((p) => n2(p[0]) + ',' + n2(p[1])).join(' ')}" fill="none" stroke="${C.blue}" stroke-width="2.4"/>`;
+        pts.forEach((p, i) => { g += `<circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="${i === k + 1 ? 6 : 4}" fill="${i === k + 1 ? C.orange : C.blue}"/>`; });
+      }
+      const lab = Math.ceil((n + 1) / 12);
+      edges.forEach((e, i) => { if (i % lab === 0 || i === n) g += txt(X(e), y0 + 16, fmt(e), { fs: 11, fw: 700, c: C.muted }); });
+      if (opt.xLabel) g += txt(W - 4, y0 + 32, opt.xLabel, { fs: 11.5, c: C.muted, a: 'end' });
+      let read;
+      if (widths) {
+        const mi = counts.indexOf(Math.max(...counts));
+        read = `組距 ${fmt(widths[st.w])}：分成 ${n} 組；次數最多的是 ${fmt(edges[mi])}～${fmt(edges[mi + 1])}（${counts[mi]}${unit}）。組距太大看不出形狀，太小又太零碎`;
+      } else if (k >= 0) {
+        const range = `${fmt(edges[k])}～${fmt(edges[k + 1])}`;
+        read = view === 'histogram'
+          ? `第 ${k + 1} 組 ${range}（含 ${fmt(edges[k])}、不含 ${fmt(edges[k + 1])}）：次數 ${counts[k]}${unit}、相對次數 ${frH(counts[k], tot)} ≈ ${pctS(counts[k], tot)}、累積次數 ${cum[k]}${unit}`
+          : `未滿 ${fmt(edges[k + 1])} 的有 ${cum[k]}${unit}（累積次數），占全部 ${tot}${unit} 的 ${pctS(cum[k], tot)}（累積相對次數）`;
+      } else read = `共 ${tot}${unit}`;
+      paint(h, id, defs, st, wrap(vb, g), read);
+    }
+    bind(h, id, defs, st, draw);
+    draw();
+    return { draw, state: st };
+  };
+
+  /* =========================================================
+     11. 圓形圖：opt: { cats, values, unit, edit:'B', min, max, step, vb }
+     從 12 點鐘方向順時針排；圓心角 ＝ 百分率 × 360°。
+     ========================================================= */
+  const PIE = [C.blue, C.orange, C.teal, C.violet, C.red, C.green, '#d97706', '#0891b2'];
+  SVr.pieChart = function (h, opt = {}) {
+    const cats = (opt.cats || []).map(String), vals = (opt.values || []).map(Number);
+    if (cats.length < 2 || cats.length !== vals.length) throw new Error('pieChart：cats 與 values 要一樣多，至少兩類');
+    if (cats.length > 8) throw new Error('pieChart：最多 8 類');
+    if (vals.some((v) => !(v >= 0))) throw new Error('pieChart：數量不能是負的');
+    const ei = pickIndex(cats, opt.edit, 'pieChart'), unit = opt.unit || '';
+    const defs = ei >= 0 ? [{ k: 'v', label: `${cats[ei]} ＝`, min: opt.min ?? 0, max: opt.max ?? Math.max(...vals) * 2, step: opt.step ?? 1, value: vals[ei], show: (x) => fmt(x) + unit, w: 3.4 }] : [];
+    const st = { v: ei >= 0 ? vals[ei] : 0 };
+    const vb = opt.vb || '0 0 440 260';
+    const { H } = vbSize(vb);
+    const cx = 122, cy = H / 2 + 4, r = Math.min(104, H / 2 - 22);
+    const id = panel(h, defs);
+    const P = (deg) => [cx + r * Math.sin(deg * RAD), cy - r * Math.cos(deg * RAD)];   // 0° 在 12 點鐘，順時針
+    function draw() {
+      const v = vals.slice(); if (ei >= 0) v[ei] = st.v;
+      const tot = v.reduce((a, b) => a + b, 0);
+      let g = '', a0 = 0;
+      if (!tot) g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#f3f6fb" stroke="${C.muted}" stroke-width="1.5"/>`;
+      v.forEach((val, i) => {
+        if (!tot || !val) return;
+        const ang = val / tot * 360, a1 = a0 + ang, col = PIE[i % PIE.length], on = i === ei;
+        if (ang >= 359.999) g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}" fill-opacity="${on ? 0.55 : 0.32}" stroke="#fff" stroke-width="2"/>`;
+        else {
+          const [x0, y0] = P(a0), [x1, y1] = P(a1);
+          g += `<path d="M${cx},${cy} L${n2(x0)},${n2(y0)} A${r},${r} 0 ${ang > 180 ? 1 : 0} 1 ${n2(x1)},${n2(y1)} Z" fill="${col}" fill-opacity="${on ? 0.55 : 0.32}" stroke="#fff" stroke-width="2"/>`;
+        }
+        if (ang >= 24) { const m = (a0 + a1) / 2; g += txt(cx + r * 0.62 * Math.sin(m * RAD), cy - r * 0.62 * Math.cos(m * RAD) + 5, pctS(val, tot), { fs: 12.5, c: C.ink }); }
+        a0 = a1;
+      });
+      if (ei >= 0 && tot && v[ei]) {   // 被拖的那一類標出圓心角
+        let s = 0; for (let i = 0; i < ei; i++) s += v[i] / tot * 360;
+        const e = s + v[ei] / tot * 360;
+        g += `<path d="M${cx},${cy} L${n2(cx + 26 * Math.sin(s * RAD))},${n2(cy - 26 * Math.cos(s * RAD))} A26,26 0 ${e - s > 180 ? 1 : 0} 1 ${n2(cx + 26 * Math.sin(e * RAD))},${n2(cy - 26 * Math.cos(e * RAD))} Z" fill="none" stroke="${C.red}" stroke-width="2"/>`;
+      }
+      const lx = 236, sp = Math.min(30, (H - 40) / v.length), ly0 = cy - sp * (v.length - 1) / 2;
+      g += txt(lx + 20, ly0 - 22, '類別　數量　百分率　圓心角', { fs: 10.5, a: 'start', c: C.muted });
+      v.forEach((val, i) => {
+        const y = ly0 + i * sp, on = i === ei;
+        g += rect(lx, y - 11, 13, 13, PIE[i % PIE.length], 'none', { rx: 3 });
+        g += txt(lx + 20, y, `${cats[i]} ${fmt(val)}${unit} ${pctS(val, tot)} ${tot ? fmt(val / tot * 360, 1) : 0}°`, { fs: 11.5, a: 'start', c: on ? C.red : C.ink, fw: on ? 900 : 700 });
+      });
+      const read = ei >= 0 && tot
+        ? `${cats[ei]}：${fmt(st.v)} ÷ ${fmt(tot)} ≈ ${pctS(st.v, tot)}，圓心角 ＝ ${frH(fmt(st.v), fmt(tot))} × 360° ≈ ${fmt(st.v / tot * 360, 1)}°（全部的圓心角加起來是 360°）`
+        : '每一類的圓心角 ＝ 它占全部的比例 × 360°';
+      paint(h, id, defs, st, wrap(vb, g), read);
+    }
+    bind(h, id, defs, st, draw);
+    draw();
+    return { draw, state: st };
+  };
+
+  /* =========================================================
+     12. 盒狀圖＋點圖：拖一筆資料（預設最大值）看全距、四分位距、中位數、平均數誰會跟著變
+     opt: { data:[…], edit:'max'｜索引｜null, min, max, step, axis:[lo, hi], tick, label:'甲班',
+            compare:[{ label:'乙班', data:[…] }], vb }
+     四分位數用國中作法：先取中位數把資料分成前後兩半（奇數筆時中位數不列入），各半再取中位數。
+     ========================================================= */
+  function quart(arr) {
+    const a = arr.slice().sort((p, q) => p - q), n = a.length;
+    const med = (s) => { const m = s.length; return m % 2 ? s[(m - 1) / 2] : (s[m / 2 - 1] + s[m / 2]) / 2; };
+    const half = Math.floor(n / 2);
+    return { min: a[0], q1: med(a.slice(0, half)), q2: med(a), q3: med(a.slice(n - half)), max: a[n - 1], mean: a.reduce((s, x) => s + x, 0) / n, sorted: a };
+  }
+  SVr.boxPlot = function (h, opt = {}) {
+    const data = (opt.data || []).map(Number);
+    if (data.length < 4 || data.some((x) => !isFinite(x))) throw new Error('boxPlot：data 至少 4 個數字');
+    const comp = (opt.compare || []).map((c) => ({ label: c.label || '', q: quart((c.data || []).map(Number)) }));
+    comp.forEach((c) => { if (c.q.sorted.length < 4) throw new Error('boxPlot：compare 的每組 data 至少 4 個數字'); });
+    if (comp.length > 2) throw new Error('boxPlot：compare 最多 2 組');
+    const ei = opt.edit === null || opt.edit === false ? -1 : opt.edit === undefined || opt.edit === 'max' ? data.indexOf(Math.max(...data))
+      : opt.edit === 'min' ? data.indexOf(Math.min(...data)) : opt.edit;
+    if (ei >= data.length || ei < -1) throw new Error('boxPlot：edit 超出資料筆數');
+    const lo0 = Math.min(...data), hi0 = Math.max(...data), span = hi0 - lo0 || 1;
+    const eMin = opt.min ?? lo0, eMax = opt.max ?? hi0 + span, eStep = opt.step ?? 1;
+    const all = comp.flatMap((c) => [c.q.min, c.q.max]).concat([lo0, hi0, eMin, eMax]);
+    const tick = opt.tick || niceStep(Math.max(...all) - Math.min(...all), 6);
+    const ax = opt.axis || [Math.floor(Math.min(...all) / tick) * tick, Math.ceil(Math.max(...all) / tick) * tick];
+    const defs = ei >= 0 ? [{ k: 'v', label: '拖這筆資料 ＝', min: eMin, max: eMax, step: eStep, value: data[ei], w: 2.6 }] : [];
+    const st = { v: ei >= 0 ? data[ei] : 0 };
+    const base = quart(data);
+    const vb = opt.vb || `0 0 440 ${250 + 40 * comp.length}`;
+    const { W, H } = vbSize(vb);
+    const x0 = 44, x1 = W - 24, ay = H - 30;
+    const X = (v) => x0 + (v - ax[0]) / (ax[1] - ax[0]) * (x1 - x0);
+    const id = panel(h, defs);
+    function box(q, y, col, fill, label) {
+      const bh = 26;
+      let g = line(X(q.min), y, X(q.q1), y, col, 2) + line(X(q.q3), y, X(q.max), y, col, 2);
+      g += line(X(q.min), y - 9, X(q.min), y + 9, col, 2) + line(X(q.max), y - 9, X(q.max), y + 9, col, 2);
+      g += rect(X(q.q1), y - bh / 2, X(q.q3) - X(q.q1), bh, fill, col, { sw: 2 }) + line(X(q.q2), y - bh / 2, X(q.q2), y + bh / 2, C.red, 3);
+      if (label) g += txt(6, y + 5, label, { fs: 12.5, a: 'start', c: col });
+      return g;
+    }
+    function draw() {
+      const d = data.slice(); if (ei >= 0) d[ei] = st.v;
+      const q = quart(d);
+      let g = line(x0 - 6, ay, x1 + 8, ay, C.ink, 1.8);
+      const n = Math.round((ax[1] - ax[0]) / tick);
+      for (let k = 0; k <= n; k++) { const v = +(ax[0] + k * tick).toFixed(6); g += line(X(v), ay - 5, X(v), ay + 5, C.ink, 1.3) + txt(X(v), ay + 19, fmt(v), { fs: 11.5, fw: 700, c: C.muted }); }
+      // 點圖：同一個值往上疊
+      const cnt = {}, many = {};
+      q.sorted.forEach((v) => { const key = fmt(v, 4); many[key] = (many[key] || 0) + 1; });
+      const gap = Math.min(10, 44 / Math.max(...Object.values(many)));
+      q.sorted.forEach((v) => { const key = fmt(v, 4); cnt[key] = (cnt[key] || 0) + 1; const moved = ei >= 0 && near(v, st.v);
+        g += `<circle cx="${n2(X(v))}" cy="${n2(70 - (cnt[key] - 1) * gap)}" r="${gap < 9 ? 3.6 : 4.4}" fill="${moved ? C.orange : C.blue}"/>`; });
+      const yb = 120;
+      g += box(q, yb, C.blue, F.blue, opt.label || '');
+      const labs = [['最小', q.min], ['Q1', q.q1], ['中位數', q.q2], ['Q3', q.q3], ['最大', q.max]];
+      let lastX = -99;
+      labs.forEach(([nm, v], i) => { const x = X(v); if (x - lastX < 28) return; lastX = x; g += txt(x, yb - 20, nm, { fs: 10.5, c: i === 2 ? C.red : C.muted }); });
+      g += polygon([[X(q.mean), yb + 17], [X(q.mean) - 6, yb + 27], [X(q.mean) + 6, yb + 27]], C.orange, C.orange, 1) + txt(X(q.mean), yb + 40, '平均', { fs: 10.5, c: '#9a3412' });
+      comp.forEach((c, i) => { g += box(c.q, yb + 62 + 40 * i, C.teal, F.teal, c.label); });
+      const rangeV = q.max - q.min, iqr = q.q3 - q.q1;
+      let read = `全距 ${fmt(rangeV)}、四分位距 ${fmt(iqr)}、中位數 ${fmt(q.q2)}、平均 ${fmt(q.mean)}`;
+      if (ei >= 0) {
+        const ch = [['全距', rangeV, base.max - base.min], ['四分位距', iqr, base.q3 - base.q1], ['中位數', q.q2, base.q2], ['平均', q.mean, base.mean]];
+        const moved = ch.filter((c) => !near(c[1], c[2])).map((c) => c[0]), still = ch.filter((c) => near(c[1], c[2])).map((c) => c[0]);
+        if (moved.length) read += `<br>和一開始比：<span style="color:${C.orange}">${moved.join('、')}</span> 變了` + (still.length ? `，${still.join('、')} 沒變` : '');
+      }
+      paint(h, id, defs, st, wrap(vb, g), read);
+    }
+    bind(h, id, defs, st, draw);
+    draw();
+    return { draw, state: st };
+  };
+
+  /* =========================================================
+     13. 機率樹狀圖（兩層為限）：逐步畫第一層、第二層、路徑相乘、符合事件的路徑相加
+     opt: { first:[{ label:'紅', p:'2/5' }, …], second:[…]（每一支後面都一樣）或 [[…], […]]（取後不放回）,
+            event:['紅紅','白白'] 或 (a, b) => 布林, eventLabel:'兩球同色', vb }
+     ========================================================= */
+  SVr.probTree = function (h, opt = {}) {
+    const L1 = (opt.first || []).map((b) => ({ label: String(b.label), p: toFr(b.p) }));
+    if (L1.length < 2 || L1.length > 4) throw new Error('probTree：第一層要 2～4 個分支');
+    const sec = opt.second;
+    if (!sec || !sec.length) throw new Error('probTree：要給 second（第二層）');
+    const per = Array.isArray(sec[0]);
+    if (per && sec.length !== L1.length) throw new Error('probTree：second 寫成每支一組時，組數要和第一層一樣多');
+    const L2 = L1.map((_, i) => (per ? sec[i] : sec).map((b) => ({ label: String(b.label), p: toFr(b.p) })));
+    const chk = (g, name) => {
+      if (g.length < 2 || g.length > 4) throw new Error(`probTree：${name}要 2～4 個分支`);
+      const s = g.reduce((a, b) => frAdd(a, b.p), Fr(0));
+      if (!frEq(s, Fr(1))) throw new Error(`probTree：${name}的機率加起來是 ${frS(s)}，不是 1`);
+    };
+    chk(L1, '第一層'); L2.forEach((g, i) => chk(g, `「${L1[i].label}」後面那一層`));
+    const leaves = [];
+    L1.forEach((a, i) => L2[i].forEach((b, j) => leaves.push({ i, j, a: a.label, b: b.label, p: frMul(a.p, b.p) })));
+    if (leaves.length > 12) throw new Error('probTree：路徑超過 12 條，畫不下');
+    const ev = opt.event;
+    const isEv = typeof ev === 'function' ? (l) => !!ev(l.a, l.b) : Array.isArray(ev) ? (l) => ev.includes(l.a + l.b) || ev.includes(`${l.a},${l.b}`) : () => false;
+    const evL = leaves.filter(isEv);
+    if (ev && !evL.length) throw new Error('probTree：event 一條路徑都沒對到（檢查 label 寫法）');
+    const vb = opt.vb || '0 0 440 290';
+    const { H } = vbSize(vb);
+    const n = leaves.length, sp = Math.min(34, (H - 50) / n), top = (H - (n - 1) * sp) / 2 + 4;
+    leaves.forEach((l, k) => { l.y = top + k * sp; });
+    const ny = L1.map((_, i) => { const ys = leaves.filter((l) => l.i === i).map((l) => l.y); return (ys[0] + ys[ys.length - 1]) / 2; });
+    const R = [24, (top + top + (n - 1) * sp) / 2], X1 = 150, X2 = 272;
+    const node = (x, y, s, c) => rect(x - 4, y - 12, Math.max(24, s.length * 15 + 8), 24, '#fff', c, { rx: 7, sw: 1.6 }) + txt(x + Math.max(24, s.length * 15 + 8) / 2 - 4, y + 5, s, { fs: 13.5, c });
+    const branch = (x0, y0, x1, y1, f, c, k) => {   // 機率寫在線段旁：往上或水平的寫在上方，往下的寫在下方
+      const e = Math.min(1, k * 1.25), xe = x0 + (x1 - x0) * e, ye = y0 + (y1 - y0) * e;
+      let g = line(x0, y0, xe, ye, c, 2);
+      if (k > 0.6) {
+        const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, s = dy > 1 ? 1 : -1;
+        const nx = -s * dy / L, nyv = s * dx / L;   // 往上（s=-1）或往下（s=1）的法向量
+        const px = x0 + dx * 0.55 + nx * 11, py = y0 + dy * 0.55 + nyv * 11;
+        g += txt(px, py + 4.5, frS(f), { fs: 12, c });
+      }
+      return g;
+    };
+    const steps = [{
+      t: `第一層：${L1.map((a) => `${a.label} ${frHf(a.p)}`).join('、')}（加起來是 1）`,
+      d: (k) => `<circle cx="${R[0]}" cy="${n2(R[1])}" r="5" fill="${C.ink}"/>` +
+        L1.map((a, i) => branch(R[0] + 4, R[1], X1 - 4, ny[i], a.p, C.blue, k) + (k > 0.7 ? node(X1, ny[i], a.label, C.blue) : '')).join(''),
+    }, {
+      t: per ? '第二層：前一次的結果會改變下一次的機率（例如取出後不放回）' : '第二層：每一支後面都再分一次，機率一樣',
+      d: (k) => leaves.map((l) => branch(X1 + Math.max(24, l.a.length * 15 + 8) - 4, ny[l.i], X2 - 4, l.y, L2[l.i][l.j].p, C.violet, k) + (k > 0.7 ? node(X2, l.y, l.b, C.violet) : '')).join(''),
+    }, {
+      t: `一條路徑的機率 ＝ 路上的機率相乘，例如 ${leaves[0].a}→${leaves[0].b}：${frHf(L1[0].p)} × ${frHf(L2[0][0].p)} ＝ ${frHf(leaves[0].p)}`,
+      d: (k) => (k < 0.3 ? '' : leaves.map((l) => txt(X2 + 44, l.y + 5, l.a + l.b, { fs: 12.5, c: C.muted, a: 'start' }) + (sp >= 30 ? frSvg(X2 + 100, l.y - 2, l.p.n, l.p.d, { fs: 11.5, c: C.ink }) : txt(X2 + 100, l.y + 5, frS(l.p), { fs: 12, c: C.ink }))).join('')),
+    }];
+    if (ev) {
+      const tot = evL.reduce((s, l) => frAdd(s, l.p), Fr(0));
+      const name = opt.eventLabel || evL.map((l) => l.a + l.b).join('或');
+      steps.push({
+        t: `P(${name}) ＝ 把符合的路徑加起來：${evL.map((l) => frHf(l.p)).join(' ＋ ')} ＝ ${frHf(tot)}`,
+        d: (k) => evL.map((l) => rect(X2 + 38, l.y - 15, 88, 30, k > 0.3 ? 'rgba(5,150,105,0.12)' : 'none', C.green, { rx: 8, sw: 1.8 })).join('') +
+          (k > 0.6 ? txt(X2 + 142, top + (n - 1) * sp / 2 + 5, '✓', { fs: 16, c: C.green }) : ''),
+      });
+    }
+    SVr.stepper(h, vb, steps);
+    return { leaves };
+  };
+
+  /* =========================================================
+     14. 枚舉表（兩顆骰子這類方格）：全部情形固定排好，只讓符合條件的格子變色，分母不動
+     opt: { rows:[1..6], cols:[1..6], rowLabel:'第一顆', colLabel:'第二顆',
+            op:'sum'|'product'|'diff'|'pair'|(r, c) => 值,
+            target:{ value:7, cmp:'='|'>='|'<='|'>'|'<', min, max }（滑桿調目標值）,
+            event:(r, c, v) => 布林（固定事件，不出滑桿）, eventLabel, vb }
+     ========================================================= */
+  const OPS = { sum: (a, b) => a + b, product: (a, b) => a * b, diff: (a, b) => Math.abs(a - b), pair: (a, b) => `${a},${b}` };
+  const OPNAME = { sum: '點數和', product: '點數乘積', diff: '點數差' };
+  const CMP = { '=': (v, t) => v === t, '>=': (v, t) => v >= t, '<=': (v, t) => v <= t, '>': (v, t) => v > t, '<': (v, t) => v < t };
+  const CMPS = { '=': '＝', '>=': '≧', '<=': '≦', '>': '＞', '<': '＜' };
+  SVr.outcomeGrid = function (h, opt = {}) {
+    const rows = opt.rows || [1, 2, 3, 4, 5, 6], cols = opt.cols || rows;
+    if (rows.length < 2 || cols.length < 2 || rows.length > 8 || cols.length > 8) throw new Error('outcomeGrid：rows、cols 各要 2～8 個');
+    const op = opt.op || 'sum';
+    if (typeof op === 'string' && !OPS[op]) throw new Error(`outcomeGrid：op「${op}」只能是 sum、product、diff、pair 或函式`);
+    if (typeof op === 'string' && op !== 'pair' && rows.concat(cols).some((v) => typeof v !== 'number')) throw new Error('outcomeGrid：sum、product、diff 要數字；文字請用 op:"pair" 或自訂函式');
+    const f = typeof op === 'function' ? op : OPS[op];
+    const vals = rows.map((r) => cols.map((c) => f(r, c)));
+    const nums = vals.flat().filter((v) => typeof v === 'number');
+    const fixedEv = typeof opt.event === 'function' ? opt.event : null;
+    const tg = opt.target || {}, cmp = tg.cmp || '=';
+    if (!CMP[cmp]) throw new Error(`outcomeGrid：target.cmp「${cmp}」不支援`);
+    if (!fixedEv && nums.length !== vals.flat().length) throw new Error('outcomeGrid：格子不是數字時，請用 event 指定事件');
+    const defs = fixedEv ? [] : [{ k: 't', label: `${opt.eventLabel || OPNAME[op] || '格子的值'} ${CMPS[cmp]}`, min: tg.min ?? Math.min(...nums), max: tg.max ?? Math.max(...nums), step: tg.step ?? 1, value: tg.value ?? Math.min(...nums), w: 1.8 }];
+    const st = { t: defs[0] ? defs[0].value : 0 };
+    const vb = opt.vb || '0 0 440 290';
+    const { H } = vbSize(vb);
+    const R = rows.length, K = cols.length;
+    const cell = Math.min(56, (H - 64) / R, 236 / K), gx = 52, gy = 50;
+    const id = panel(h, defs);
+    function draw() {
+      const hit = (i, j) => (fixedEv ? !!fixedEv(rows[i], cols[j], vals[i][j]) : CMP[cmp](vals[i][j], st.t));
+      let g = txt(gx + cell * K / 2, 18, opt.colLabel || '第二顆', { fs: 12.5, c: C.muted });
+      g += `<text x="16" y="${n2(gy + cell * R / 2)}" text-anchor="middle" font-size="12.5" font-weight="800" fill="${C.muted}" class="lbl" transform="rotate(-90 16 ${n2(gy + cell * R / 2)})">${opt.rowLabel || '第一顆'}</text>`;
+      cols.forEach((c, j) => { g += txt(gx + cell * (j + 0.5), gy - 9, String(c), { fs: 13, c: C.blue }); });
+      let m = 0; const list = [];
+      rows.forEach((r, i) => {
+        g += txt(gx - 12, gy + cell * (i + 0.5) + 5, String(r), { fs: 13, c: C.blue });
+        cols.forEach((c, j) => {
+          const on = hit(i, j);
+          if (on) { m++; list.push(`(${r},${c})`); }
+          g += rect(gx + cell * j, gy + cell * i, cell, cell, on ? F.orange : '#fff', on ? C.orange : '#cfd7e4', { sw: on ? 2 : 1 });
+          g += txt(gx + cell * (j + 0.5), gy + cell * (i + 0.5) + 5, String(vals[i][j]), { fs: typeof vals[i][j] === 'string' ? 10.5 : 13, c: on ? '#9a3412' : C.ink });
+        });
+      });
+      const tot = R * K, P = Fr(m, tot), px = gx + cell * K + 70;
+      g += txt(px, 92, '符合的格數', { fs: 12.5, c: C.muted });
+      g += frSvg(px, 120, m, tot, { fs: 22, c: C.orange });
+      if (m && P.d !== tot) g += txt(px, 178, `＝ ${frS(P)}`, { fs: 17, c: C.orange });
+      g += txt(px, 206, `分母永遠是 ${tot}`, { fs: 11.5, c: C.muted });
+      const ev = fixedEv ? (opt.eventLabel || '事件') : `${opt.eventLabel || OPNAME[op] || '值'} ${CMPS[cmp]} ${fmt(st.t)}`;
+      const read = `${ev}：${m ? list.slice(0, 8).join('、') + (list.length > 8 ? '…' : '') + `，共 ${m} 種` : '一種都沒有'}；P ＝ ${frH(m, tot)}${m && P.d !== tot ? ' ＝ ' + frHf(P) : ''}`;
+      paint(h, id, defs, st, wrap(vb, g), read);
+    }
+    bind(h, id, defs, st, draw);
+    draw();
+    return { draw, state: st };
+  };
+
+  /* =========================================================
+     15. 兩欄證明（敘述＋理由，可逐步揭示）
+     opt: { given:'…', prove:'…', rows:[{ s:'敘述', r:'理由', mask:true（理由留「？」） }],
+            reveal:'row'|'reason'（reason：先出敘述，下一步才出理由）, fig:{ vb:'0 0 240 170', draw:(n) => SVG 內層 },
+            hint:'一開始的提示', start:0 }
+     文字可以用 \\( \\)，換步驟後會重新排版數學式。
+     ========================================================= */
+  SVr.proofTable = function (h, opt = {}) {
+    const rows = opt.rows || [];
+    if (rows.length < 1 || rows.length > 8) throw new Error('proofTable：rows 要 1～8 列');
+    rows.forEach((r, i) => { if (!r || !r.s || (!r.r && !r.mask)) throw new Error(`proofTable：第 ${i + 1} 列要有 s（敘述）與 r（理由）`); });
+    if (!opt.prove) throw new Error('proofTable：要寫 prove（求證）');
+    const byR = opt.reveal === 'reason', N = byR ? rows.length * 2 : rows.length;
+    const defs = [{ k: 'st', label: '步驟', min: 0, max: N, step: 1, value: Math.min(N, opt.start ?? 0), show: (v) => `${v} / ${N}`, w: 3.4 }];
+    const st = { st: defs[0].value };
+    const id = panel(h, defs);
+    const fig = opt.fig || null;
+    if (fig && (typeof fig.draw !== 'function')) throw new Error('proofTable：fig 要寫成 { vb, draw: (n) => SVG }');
+    const td = 'padding:5px 8px;border-bottom:1px solid #dce3ee;vertical-align:top;text-align:left';
+    function draw() {
+      const k = st.st, nS = byR ? Math.ceil(k / 2) : k, nR = byR ? Math.floor(k / 2) : k;
+      const body = rows.map((r, i) => {
+        const sOn = i < nS, rOn = i < nR, cur = i === nS - 1;
+        const reason = rOn ? (r.mask ? `<b style="color:${C.red}">？</b>` : r.r) : sOn ? `<span style="color:${C.muted}">想一想：為什麼？</span>` : '';
+        return `<tr style="${cur ? 'background:rgba(234,88,12,0.09)' : ''}"><td style="${td};color:${C.muted};width:1.6em">${i + 1}</td>` +
+          `<td style="${td}">${sOn ? r.s : '<span style="color:#c3ccdb">⋯</span>'}</td><td style="${td};color:${C.violet}">${reason}</td></tr>`;
+      }).join('');
+      const done = nS === rows.length && nR === rows.length;
+      const table = `<table style="border-collapse:collapse;font-size:14px;line-height:1.5;width:100%;background:#fff;border:1.5px solid #dce3ee;border-radius:10px">` +
+        `<thead><tr style="background:#f3f6fb"><th style="${td}"></th><th style="${td}">敘述</th><th style="${td}">理由</th></tr></thead><tbody>${body}</tbody></table>`;
+      const figH = fig ? `<div style="flex:0 1 230px;min-width:170px"><svg viewBox="${fig.vb || '0 0 240 170'}" style="width:100%;max-width:100%">${fig.draw(nS)}</svg></div>` : '';
+      const head = `<div style="font-size:13.5px;line-height:1.55;margin-bottom:8px;text-align:left;padding-right:76px"><b style="color:${C.blue}">已知</b>　${opt.given || ''}<br><b style="color:${C.red}">求證</b>　${opt.prove}</div>`;
+      const html = `<div style="width:100%">${head}<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;justify-content:center">${figH}<div style="flex:1 1 250px;min-width:0">${table}</div></div>` +
+        (done ? `<div style="margin-top:8px;font-weight:900;color:${C.green}">得證：${opt.prove} ✓</div>` : '') + `</div>`;
+      const read = k === 0 ? (opt.hint || '先圈出已知條件，再想要用哪一個性質（例如哪一組全等）') : done ? '每一步都寫了理由，證明才算完整'
+        : byR && nR < nS ? `第 ${nS} 步：先自己想理由，再拖到下一步看答案` : `第 ${nS} 步`;
+      paint(h, id, defs, st, html, read);
+      if (typeof root.MJ === 'function') root.MJ(h);
+    }
+    bind(h, id, defs, st, draw);
+    draw();
+    return { draw, state: st };
+  };
+
+  /* =========================================================
+     16. 尺規作圖逐步：圓規畫弧、直尺連線，前面的作圖痕跡保留成灰色
+     opt: { preset:'perpBisector'|'angleBisector'|'perpFromPoint'|'perpAtPoint'|'copySegment'|'copyAngle', r, r2, vb }
+          或自訂 { pts:{ A:[x,y] }, given:[{ seg:['A','B'] }], steps:[…], lab:{ A:[dx,dy] } }（螢幕座標，y 往下）
+     步驟可以有：arc:{ c:'A', r:數字或['A','B'], from:角度, to:角度, name }（角度是數學角度，逆時針為正）、
+       seg／ray／line:['P','Q']（ext 延長幾像素，final:true 是作圖結果）、
+       meet:{ name:'P' 或 names:['P','Q'], of:[弧名或['A','B'], 弧名或['C','D']], pick:'above'|'below'|'left'|'right'|'far:O'|'near:O' }、
+       right:['M','A','P']（直角記號）、ticks:[['A','M'],['M','B']]（等長記號）、angles:[['O','B','P'], …]（等角記號）
+     ========================================================= */
+  const dist2 = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const angDeg = (c, p) => Math.atan2(-(p[1] - c[1]), p[0] - c[0]) / RAD;
+  function ccInt(c1, r1, c2, r2) {
+    const d = dist2(c1, c2);
+    if (d < 1e-9 || d > r1 + r2 + 1e-6 || d < Math.abs(r1 - r2) - 1e-6) return [];
+    const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+    const ux = (c2[0] - c1[0]) / d, uy = (c2[1] - c1[1]) / d, mx = c1[0] + a * ux, my = c1[1] + a * uy;
+    return [[mx - hh * uy, my + hh * ux], [mx + hh * uy, my - hh * ux]];
+  }
+  function lcInt(p, q, c, r) {
+    const dx = q[0] - p[0], dy = q[1] - p[1], fx = p[0] - c[0], fy = p[1] - c[1];
+    const A = dx * dx + dy * dy, B = 2 * (fx * dx + fy * dy), D = B * B - 4 * A * (fx * fx + fy * fy - r * r);
+    if (D < 0) return [];
+    const s = Math.sqrt(D);
+    return [(-B - s) / (2 * A), (-B + s) / (2 * A)].map((t) => [p[0] + t * dx, p[1] + t * dy]);
+  }
+  function llInt(p1, p2, p3, p4) {
+    const d = (p1[0] - p2[0]) * (p3[1] - p4[1]) - (p1[1] - p2[1]) * (p3[0] - p4[0]);
+    if (Math.abs(d) < 1e-9) return [];
+    const t = ((p1[0] - p3[0]) * (p3[1] - p4[1]) - (p1[1] - p3[1]) * (p3[0] - p4[0])) / d;
+    return [[p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1])]];
+  }
+  const ptAt = (c, r, deg) => [c[0] + r * Math.cos(deg * RAD), c[1] - r * Math.sin(deg * RAD)];
+  const around = (c, p, half) => { const a = angDeg(c, p); return { from: a - half, to: a + half }; };
+  const CONSTRUCT = {
+    perpBisector(o) {
+      const A = [100, 140], B = [340, 140], d = dist2(A, B), r = o.r || d * 0.66;
+      if (!(r > d / 2)) throw new Error('compassSteps：半徑要比 AB 的一半長，兩弧才會相交');
+      const phi = Math.acos(d / 2 / r) / RAD;
+      return { pts: { A, B }, lab: { A: [-6, 22], B: [6, 22], M: [-16, 22], P: [10, -2], Q: [10, 14] }, given: [{ seg: ['A', 'B'] }], steps: [
+        { t: '圓規以 <b>A</b> 為圓心，張開比 AB 一半還長的距離畫弧', arc: { c: 'A', r, from: -phi - 9, to: phi + 9, name: 'a1' } },
+        { t: '圓規張開的距離<b>不變</b>，改以 <b>B</b> 為圓心畫弧', arc: { c: 'B', r, from: 180 - phi - 9, to: 180 + phi + 9, name: 'a2' } },
+        { t: '兩弧交於 <b>P</b>、<b>Q</b> 兩點', meet: { names: ['P', 'Q'], of: ['a1', 'a2'] } },
+        { t: '用直尺連 <b>P</b>、<b>Q</b>', line: ['P', 'Q'], ext: 16, final: true },
+        { t: '直線 PQ 就是 AB 的<b>中垂線</b>：PQ ⊥ AB，交點 M 是 AB 的中點', meet: { name: 'M', of: [['A', 'B'], ['P', 'Q']] }, right: ['M', 'B', 'P'], ticks: [['A', 'M'], ['M', 'B']] },
+      ] };
+    },
+    angleBisector(o) {
+      const O = [70, 236], ang = 50, A = ptAt(O, 250, ang), B = [340, 236], r1 = o.r || 110;
+      const C1 = ptAt(O, r1, 0), D1 = ptAt(O, r1, ang), cd = dist2(C1, D1), r2 = o.r2 || cd * 0.85;
+      if (!(r2 > cd / 2)) throw new Error('compassSteps：第二次的半徑要比 CD 的一半長');
+      const P = ccInt(C1, r2, D1, r2).sort((p, q) => dist2(q, O) - dist2(p, O))[0];
+      return { pts: { O, A, B }, lab: { O: [-14, 6], A: [6, -6], B: [4, 20], C: [6, 20], D: [-16, -4], P: [8, -8] },
+        given: [{ ray: ['O', 'A'] }, { ray: ['O', 'B'] }], steps: [
+          { t: '圓規以頂點 <b>O</b> 為圓心畫弧', arc: { c: 'O', r: r1, from: -10, to: ang + 10, name: 'a1' } },
+          { t: '弧和角的兩邊交於 <b>C</b>、<b>D</b>', meet: [{ name: 'C', of: ['a1', ['O', 'B']], pick: 'near:B' }, { name: 'D', of: ['a1', ['O', 'A']], pick: 'near:A' }] },
+          { t: '以 <b>C</b> 為圓心、比 CD 一半長的距離畫弧', arc: Object.assign({ c: 'C', r: r2, name: 'a2' }, around(C1, P, 22)) },
+          { t: '距離<b>不變</b>，以 <b>D</b> 為圓心畫弧', arc: Object.assign({ c: 'D', r: r2, name: 'a3' }, around(D1, P, 22)) },
+          { t: '兩弧在角的內部交於 <b>P</b>', meet: { name: 'P', of: ['a2', 'a3'], pick: 'far:O' } },
+          { t: '畫射線 <b>OP</b>：它就是 ∠AOB 的<b>角平分線</b>（∠AOP ＝ ∠POB）', ray: ['O', 'P'], ext: 90, final: true, angles: [['O', 'B', 'P'], ['O', 'P', 'A']] },
+        ] };
+    },
+    perpFromPoint(o) {
+      const P = [220, 46], L1 = [36, 146], L2 = [404, 146], r1 = o.r || 130;
+      if (!(r1 > 100)) throw new Error('compassSteps：半徑要比 P 到直線的距離長，弧才會和直線相交');
+      const AB = lcInt(L1, L2, P, r1).sort((p, q) => p[0] - q[0]), r2 = o.r2 || r1;
+      if (!(r2 > dist2(AB[0], AB[1]) / 2)) throw new Error('compassSteps：第二次的半徑要比 AB 的一半長');
+      const Q = ccInt(AB[0], r2, AB[1], r2).sort((p, q) => q[1] - p[1])[0];
+      return { pts: { P, L1, L2 }, hide: ['L1', 'L2'], lab: { P: [10, -4], A: [-6, -10], B: [6, -10], Q: [10, 12], H: [-18, -8] },
+        given: [{ line: ['L1', 'L2'], label: 'L' }], steps: [
+          { t: '圓規以 <b>P</b> 為圓心畫弧，交直線 L 於兩點', arc: Object.assign({ c: 'P', r: r1, name: 'a1' }, { from: angDeg(P, AB[0]) - 14, to: angDeg(P, AB[1]) + 14 + 360 * (angDeg(P, AB[1]) < angDeg(P, AB[0]) ? 1 : 0) }) },
+          { t: '交點叫 <b>A</b>、<b>B</b>', meet: { names: ['A', 'B'], of: ['a1', ['L1', 'L2']], order: 'x' } },
+          { t: '在直線的另一側，以 <b>A</b> 為圓心畫弧', arc: Object.assign({ c: 'A', r: r2, name: 'a2' }, around(AB[0], Q, 20)) },
+          { t: '距離<b>不變</b>，以 <b>B</b> 為圓心畫弧', arc: Object.assign({ c: 'B', r: r2, name: 'a3' }, around(AB[1], Q, 20)) },
+          { t: '兩弧交於 <b>Q</b>', meet: { name: 'Q', of: ['a2', 'a3'], pick: 'below' } },
+          { t: '連 <b>PQ</b>：PQ ⊥ L，垂足是 H', line: ['P', 'Q'], ext: 0, final: true, meet: { name: 'H', of: [['L1', 'L2'], ['P', 'Q']] }, right: ['H', 'L2', 'P'] },
+        ] };
+    },
+    perpAtPoint(o) {
+      const P = [220, 206], L1 = [36, 206], L2 = [404, 206], r1 = o.r || 72, r2 = o.r2 || r1 * 1.6;
+      if (!(r2 > r1)) throw new Error('compassSteps：第二次的半徑要比第一次長');
+      const A = [P[0] - r1, P[1]], B = [P[0] + r1, P[1]], Q = ccInt(A, r2, B, r2).sort((p, q) => p[1] - q[1])[0];
+      return { pts: { P, L1, L2 }, hide: ['L1', 'L2'], lab: { P: [8, 20], A: [-4, 20], B: [4, 20], Q: [10, -6] },
+        given: [{ line: ['L1', 'L2'], label: 'L' }], steps: [
+          { t: '圓規以 <b>P</b> 為圓心畫弧，交直線 L 於兩點', arc: { c: 'P', r: r1, from: -14, to: 194, name: 'a1' } },
+          { t: '交點叫 <b>A</b>、<b>B</b>（PA ＝ PB）', meet: { names: ['A', 'B'], of: ['a1', ['L1', 'L2']], order: 'x' } },
+          { t: '以 <b>A</b> 為圓心、比 AP 長的距離畫弧', arc: Object.assign({ c: 'A', r: r2, name: 'a2' }, around(A, Q, 18)) },
+          { t: '距離<b>不變</b>，以 <b>B</b> 為圓心畫弧，兩弧交於 <b>Q</b>', arc: Object.assign({ c: 'B', r: r2, name: 'a3' }, around(B, Q, 18)), meet: { name: 'Q', of: ['a2', 'a3'], pick: 'above' } },
+          { t: '連 <b>PQ</b>：PQ ⊥ L', line: ['P', 'Q'], ext: 30, final: true, right: ['P', 'L2', 'Q'] },
+        ] };
+    },
+    copySegment(o) {
+      const A = [70, 70], B = [220, 70], Cp = [70, 196], E = [404, 196], r = dist2(A, B);
+      return { pts: { A, B, C: Cp, E }, hide: ['E'], lab: { A: [-4, -12], B: [4, -12], C: [-4, 22], D: [4, 22] },
+        given: [{ seg: ['A', 'B'] }, { ray: ['C', 'E'] }], steps: [
+          { t: '圓規針尖放在 <b>A</b>、筆尖放在 <b>B</b>，量出 AB 的長', arc: { c: 'A', r, from: -12, to: 12 } },
+          { t: '張開的距離<b>不變</b>，針尖移到 <b>C</b>，畫弧交射線於 <b>D</b>', arc: { c: 'C', r, from: -14, to: 14, name: 'a2' }, meet: { name: 'D', of: ['a2', ['C', 'E']], pick: 'right' } },
+          { t: '<b>CD</b> 就是複製出來的線段：CD ＝ AB', seg: ['C', 'D'], final: true, ticks: [['A', 'B'], ['C', 'D']] },
+        ] };
+    },
+    copyAngle(o) {
+      const O = [56, 226], ang = 48, A = ptAt(O, 160, ang), B = [206, 226], O2 = [250, 226], B2 = [410, 226], r = o.r || 84;
+      const Cc = ptAt(O, r, 0), Dd = ptAt(O, r, ang), cd = dist2(Cc, Dd), C2 = ptAt(O2, r, 0);
+      const D2 = ccInt(O2, r, C2, cd).sort((p, q) => p[1] - q[1])[0];
+      return { pts: { O, A, B, "O′": O2, "B′": B2 }, lab: { O: [-12, 18], A: [4, -8], B: [0, 20], C: [6, 18], D: [-14, -6], 'O′': [-12, 18], 'B′': [0, 20], 'C′': [6, 18], 'D′': [4, -10] },
+        given: [{ ray: ['O', 'A'] }, { ray: ['O', 'B'] }, { ray: ['O′', 'B′'] }], steps: [
+          { t: '以 <b>O</b> 為圓心畫弧，交兩邊於 <b>C</b>、<b>D</b>', arc: { c: 'O', r, from: -10, to: ang + 12, name: 'a1' }, meet: [{ name: 'C', of: ['a1', ['O', 'B']], pick: 'near:B' }, { name: 'D', of: ['a1', ['O', 'A']], pick: 'near:A' }] },
+          { t: '半徑不變，以 <b>O′</b> 為圓心畫弧，交射線於 <b>C′</b>', arc: { c: 'O′', r, from: -10, to: ang + 26, name: 'a2' }, meet: { name: 'C′', of: ['a2', ['O′', 'B′']], pick: 'near:B′' } },
+          { t: '用圓規量出 <b>CD</b> 的長', arc: Object.assign({ c: 'C', r: cd }, around(Cc, Dd, 12)) },
+          { t: '以 <b>C′</b> 為圓心、CD 為半徑畫弧，交前一條弧於 <b>D′</b>', arc: Object.assign({ c: 'C′', r: cd, name: 'a3' }, around(C2, D2, 14)), meet: { name: 'D′', of: ['a2', 'a3'], pick: 'above' } },
+          { t: '畫射線 <b>O′D′</b>：∠D′O′C′ ＝ ∠DOC（同位角相等，也是作平行線的方法）', ray: ['O′', 'D′'], ext: 70, final: true, angles: [['O', 'B', 'A'], ['O′', 'B′', 'D′']] },
+        ] };
+    },
+  };
+  SVr.compassSteps = function (h, opt = {}) {
+    let spec = opt;
+    if (opt.preset) {
+      if (!CONSTRUCT[opt.preset]) throw new Error(`compassSteps：沒有 preset「${opt.preset}」（可用：${Object.keys(CONSTRUCT).join('、')}）`);
+      spec = CONSTRUCT[opt.preset](opt);
+    }
+    const P = {}; Object.keys(spec.pts || {}).forEach((k) => { P[k] = spec.pts[k].slice(); });
+    const hide = new Set(spec.hide || []), lab = spec.lab || {}, circles = {};
+    const steps = spec.steps || [];
+    if (!steps.length) throw new Error('compassSteps：要給 preset 或 steps');
+    const need = (nm) => { if (!P[nm]) throw new Error(`compassSteps：還沒有點 ${nm}（要先畫出來或在 pts 給座標）`); return P[nm]; };
+    const rad = (r) => (Array.isArray(r) ? dist2(need(r[0]), need(r[1])) : +r);
+    const obj = (o) => (typeof o === 'string' ? (circles[o] || (() => { throw new Error(`compassSteps：沒有叫 ${o} 的弧`); })()) : { line: [need(o[0]), need(o[1])] });
+    const pickSort = (cands, pick, order) => {
+      const s = cands.slice();
+      const key = { above: (p) => p[1], below: (p) => -p[1], left: (p) => p[0], right: (p) => -p[0] };
+      if (order === 'x') return s.sort((a, b) => a[0] - b[0]);
+      if (!pick) return s.sort((a, b) => a[1] - b[1]);
+      if (key[pick]) return s.sort((a, b) => key[pick](a) - key[pick](b));
+      const m = String(pick).match(/^(far|near):(.+)$/);
+      if (m) { const T = need(m[2]); return s.sort((a, b) => (m[1] === 'far' ? -1 : 1) * (dist2(a, T) - dist2(b, T))); }
+      throw new Error(`compassSteps：pick「${pick}」不支援`);
+    };
+    // 依序算出每一步的幾何（弧的圓心半徑、交點座標），算不出來就丟錯誤
+    const G = steps.map((s, i) => {
+      const g = { s };
+      if (s.arc) {
+        const c = need(s.arc.c), r = rad(s.arc.r);
+        if (!(r > 0)) throw new Error(`compassSteps：第 ${i + 1} 步的半徑不對`);
+        let from = s.arc.from ?? 0, to = s.arc.to ?? 360; if (to < from) to += 360;
+        g.arc = { c, r, from, to };
+        if (s.arc.name) circles[s.arc.name] = { c, r };
+      }
+      ['seg', 'ray', 'line'].forEach((k) => { if (s[k]) { need(s[k][0]); need(s[k][1]); } });
+      g.pts = [];
+      [].concat(s.meet || []).forEach((mt) => {
+        const [a, b] = (mt.of || []).map(obj);
+        if (!a || !b) throw new Error(`compassSteps：第 ${i + 1} 步的 meet.of 要給兩個東西`);
+        let cand = a.line && b.line ? llInt(a.line[0], a.line[1], b.line[0], b.line[1])
+          : a.line ? lcInt(a.line[0], a.line[1], b.c, b.r) : b.line ? lcInt(b.line[0], b.line[1], a.c, a.r) : ccInt(a.c, a.r, b.c, b.r);
+        if (!cand.length) throw new Error(`compassSteps：第 ${i + 1} 步找不到交點（半徑太小或兩條線平行）`);
+        const names = mt.names || [mt.name];
+        const sorted = pickSort(cand, mt.pick, mt.order);
+        names.forEach((nm, j) => { if (!sorted[j]) throw new Error(`compassSteps：第 ${i + 1} 步只有 ${sorted.length} 個交點`); P[nm] = sorted[j]; g.pts.push(nm); });
+      });
+      return g;
+    });
+    const all = Object.keys(P);
+    const ctr = all.reduce((a, k) => [a[0] + P[k][0] / all.length, a[1] + P[k][1] / all.length], [0, 0]);
+    const vb = opt.vb || '0 0 440 280';
+    const GRAY = '#9aa5b8';
+    const ptMark = (nm, c) => {
+      if (hide.has(nm)) return '';
+      const p = P[nm], o = lab[nm] || (() => { const dx = p[0] - ctr[0], dy = p[1] - ctr[1], L = Math.hypot(dx, dy) || 1; return [dx / L * 14, dy / L * 14 + 5]; })();
+      return `<circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="3.6" fill="${c}"/>` + txt(p[0] + o[0], p[1] + o[1], nm, { fs: 15, c, it: true });
+    };
+    const ends = (k, a, b, ext) => {   // seg：A 到 B；ray：從 A 經過 B 再延長；line：兩端都延長
+      const L = dist2(a, b) || 1, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], e = ext ?? (k === 'seg' ? 0 : 20);
+      return k === 'seg' ? [a, b] : k === 'ray' ? [a, [b[0] + u[0] * e, b[1] + u[1] * e]] : [[a[0] - u[0] * e, a[1] - u[1] * e], [b[0] + u[0] * e, b[1] + u[1] * e]];
+    };
+    function compass(c, p) {   // 圓規：針尖在 c、筆尖在 p，轉軸在上方
+      const m = [(c[0] + p[0]) / 2, (c[1] + p[1]) / 2], L = dist2(c, p) || 1;
+      let nx = (p[1] - c[1]) / L, ny = -(p[0] - c[0]) / L; if (ny > 0) { nx = -nx; ny = -ny; }
+      const hz = [m[0] + nx * L * 0.55, m[1] + ny * L * 0.55];
+      return line(c[0], c[1], hz[0], hz[1], '#475569', 2.4) + line(hz[0], hz[1], p[0], p[1], '#475569', 2.4) +
+        `<circle cx="${n2(hz[0])}" cy="${n2(hz[1])}" r="4.5" fill="#fff" stroke="#475569" stroke-width="2"/>` + line(hz[0], hz[1], hz[0] + nx * 12, hz[1] + ny * 12, '#475569', 3);
+    }
+    function ruler(a, b) {
+      const L = dist2(a, b) || 1, nx = -(b[1] - a[1]) / L * 1, ny = (b[0] - a[0]) / L;
+      const o1 = 5, o2 = 19;
+      return polygon([[a[0] + nx * o1, a[1] + ny * o1], [b[0] + nx * o1, b[1] + ny * o1], [b[0] + nx * o2, b[1] + ny * o2], [a[0] + nx * o2, a[1] + ny * o2]], 'rgba(234,179,8,0.16)', '#ca8a04', 1.2);
+    }
+    function marks(s, c) {
+      let g = '';
+      if (s.right) { const [v, a, b] = s.right.map(need); g += SVr.rightAngle(v[0], v[1], angDeg(v, a), angDeg(v, b), 12, c); }
+      (s.ticks || []).forEach((pr, i) => { const [a, b] = pr.map(need); g += SVr.ticks(a[0], a[1], b[0], b[1], 1 + (s.ticks.length > 2 ? i : 0), c); });
+      (s.angles || []).forEach(([v, a, b], i) => { const V = need(v); g += SVr.angle(V[0], V[1], 30 + 6 * i, angDeg(V, need(a)), angDeg(V, need(b)), C.red, '', { w: 2 }); });
+      return g;
+    }
+    function scene(i, k) {
+      let g = '';
+      (spec.given || []).forEach((gv) => {
+        ['seg', 'ray', 'line'].forEach((t) => {
+          if (!gv[t]) return;
+          const [a, b] = ends(t, P[gv[t][0]], P[gv[t][1]], gv.ext ?? (t === 'line' ? 0 : 10));
+          g += line(a[0], a[1], b[0], b[1], C.ink, 2.4);
+          if (gv.label) g += txt(b[0] - 4, b[1] - 8, gv.label, { fs: 15, c: C.ink, it: true, a: 'end' });
+        });
+      });
+      const shown = new Set(Object.keys(spec.pts || {}));
+      G.forEach((gs, j) => {
+        if (j > i) return;
+        const cur = j === i, kk = cur ? k : 1, s = gs.s, col = cur ? C.orange : GRAY;
+        if (gs.arc) {
+          const a1 = gs.arc.from + (gs.arc.to - gs.arc.from) * kk;
+          let pp = ''; const nseg = 40;
+          for (let q = 0; q <= nseg; q++) { const p = ptAt(gs.arc.c, gs.arc.r, gs.arc.from + (a1 - gs.arc.from) * q / nseg); pp += `${n2(p[0])},${n2(p[1])} `; }
+          g += `<polyline points="${pp.trim()}" fill="none" stroke="${col}" stroke-width="${cur ? 2.4 : 1.6}"/>`;
+          if (cur && k < 0.999) g += compass(gs.arc.c, ptAt(gs.arc.c, gs.arc.r, a1));
+        }
+        ['seg', 'ray', 'line'].forEach((t) => {
+          if (!s[t]) return;
+          const [a, b] = ends(t, P[s[t][0]], P[s[t][1]], s.ext);
+          const e = [a[0] + (b[0] - a[0]) * kk, a[1] + (b[1] - a[1]) * kk];
+          g += line(a[0], a[1], e[0], e[1], s.final ? C.violet : col, s.final ? 2.8 : 1.8);
+          if (cur && k < 0.999) g += ruler(a, b);
+        });
+        if (!cur || k > 0.85) { gs.pts.forEach((nm) => shown.add(nm)); g += marks(s, cur ? C.red : '#7b8597'); }
+      });
+      shown.forEach((nm) => { g += ptMark(nm, Object.keys(spec.pts || {}).includes(nm) ? C.ink : C.red); });
+      return g;
+    }
+    SVr.stepper(h, vb, steps.map((s, i) => ({ t: s.t || `步驟 ${i + 1}`, d: (k) => scene(i, k) })), { acc: false });
+    return { points: P };
+  };
+
+  /* =========================================================
+     17. 立體展開圖：拖「展開」從立體攤成展開圖（0％＝立體、100％＝展開圖）
+     opt: { solid:'cube'|'cuboid'|'triPrism'|'squarePyramid'|'tetrahedron', a, b, c（長、寬、高）, sides:[3,4,5]（三角柱底面三邊）, h（柱高）,
+            s（正四角錐的斜高）, vb }
+          或 { solid:'cylinder', r, h, rMax, vary:['r','h'] }、{ solid:'cone', r, l（母線）, rMax }：拖半徑看展開圖的長方形長度或扇形圓心角怎麼變
+     ========================================================= */
+  const v3 = {
+    sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+    mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  };
+  function rotAxis(p, a, b, th) {   // 點 p 繞過 a、b 的直線轉 th（弧度）
+    const d = v3.sub(b, a), L = Math.hypot(...d), k = v3.mul(d, 1 / L), v = v3.sub(p, a), c = Math.cos(th), s = Math.sin(th);
+    return v3.add(a, v3.add(v3.add(v3.mul(v, c), v3.mul(v3.cross(k, v), s)), v3.mul(k, v3.dot(k, v) * (1 - c))));
+  }
+  const reflect2 = (p, a, b) => {   // 平面上點 p 對直線 ab 的對稱點
+    const dx = b[0] - a[0], dy = b[1] - a[1], t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy);
+    const f = [a[0] + t * dx, a[1] + t * dy]; return [2 * f[0] - p[0], 2 * f[1] - p[1]];
+  };
+  const NETC = [F.blue, F.orange, F.teal, F.violet, 'rgba(225,29,72,0.16)', 'rgba(5,150,105,0.17)', 'rgba(217,119,6,0.18)', 'rgba(8,145,178,0.17)'];
+  function netSpec(o) {
+    const pos = (v, nm) => { if (!(v > 0)) throw new Error(`solidNet：${nm} 要大於 0`); return +v; };
+    if (o.solid === 'cube' || o.solid === 'cuboid') {
+      const a = pos(o.a ?? 3, 'a'), b = o.solid === 'cube' ? a : pos(o.b ?? 2, 'b'), c = o.solid === 'cube' ? a : pos(o.c ?? 2, 'c');
+      const R = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+      return { name: o.solid === 'cube' ? '正方體' : '長方體', faces: [
+        { pts: R(0, 0, a, b), parent: -1 },
+        { pts: R(0, -c, a, 0), parent: 0, hinge: [[0, 0], [a, 0]], fold: 90 },
+        { pts: R(0, b, a, b + c), parent: 0, hinge: [[0, b], [a, b]], fold: 90 },
+        { pts: R(-c, 0, 0, b), parent: 0, hinge: [[0, 0], [0, b]], fold: 90 },
+        { pts: R(a, 0, a + c, b), parent: 0, hinge: [[a, 0], [a, b]], fold: 90 },
+        { pts: R(0, b + c, a, 2 * b + c), parent: 2, hinge: [[0, b + c], [a, b + c]], fold: 90 },
+      ], dims: [[[0, -c], [a, -c], fmt(a)], [[a + c, 0], [a + c, b], fmt(b)], [[a, -c], [a, 0], fmt(c)]],
+      area: o.solid === 'cube' ? `表面積 ＝ 6 × ${fmt(a)}² ＝ ${fmt(6 * a * a)}` : `表面積 ＝ 2 × (${fmt(a)}×${fmt(b)} ＋ ${fmt(b)}×${fmt(c)} ＋ ${fmt(a)}×${fmt(c)}) ＝ ${fmt(2 * (a * b + b * c + a * c))}` };
+    }
+    if (o.solid === 'triPrism') {
+      const [s1, s2, s3] = (o.sides || [3, 3, 3]).map((v, i) => pos(v, `sides[${i}]`)), H = pos(o.h ?? 4, 'h');
+      if (!(s1 + s2 > s3 && s1 + s3 > s2 && s2 + s3 > s1)) throw new Error('solidNet：三邊長圍不成三角形');
+      const a0 = Math.acos((s1 * s1 + s2 * s2 - s3 * s3) / (2 * s1 * s2)), a1 = Math.acos((s1 * s1 + s3 * s3 - s2 * s2) / (2 * s1 * s3));
+      const top = [s2 * Math.cos(a0), s2 * Math.sin(a0)], pr = s1 + s2 + s3, tri = Math.sqrt(pr / 2 * (pr / 2 - s1) * (pr / 2 - s2) * (pr / 2 - s3));
+      return { name: '三角柱', faces: [
+        { pts: [[0, 0], [s1, 0], [s1, H], [0, H]], parent: -1 },
+        { pts: [[0, 0], [0, H], [-s2, H], [-s2, 0]], parent: 0, hinge: [[0, 0], [0, H]], fold: 180 - a0 / RAD },
+        { pts: [[s1, 0], [s1 + s3, 0], [s1 + s3, H], [s1, H]], parent: 0, hinge: [[s1, 0], [s1, H]], fold: 180 - a1 / RAD },
+        { pts: [[0, H], [s1, H], [top[0], H + top[1]]], parent: 0, hinge: [[0, H], [s1, H]], fold: 90 },
+        { pts: [[0, 0], [s1, 0], [top[0], -top[1]]], parent: 0, hinge: [[0, 0], [s1, 0]], fold: 90 },
+      ], dims: [[[s1 + s3, 0], [s1 + s3, H], fmt(H)]],
+      area: `表面積 ＝ 2 × 底面積 ＋ 底面周長 × 高 ＝ 2 × ${fmt(tri)} ＋ ${fmt(pr)} × ${fmt(H)} ${Number.isInteger(+(2 * tri + pr * H).toFixed(6)) ? '＝' : '≈'} ${fmt(2 * tri + pr * H)}` };
+    }
+    if (o.solid === 'squarePyramid') {
+      const a = pos(o.a ?? 4, 'a'), s = pos(o.s ?? 4, 's（斜高）');
+      if (!(s > a / 2)) throw new Error('solidNet：斜高 s 要比底邊的一半長，才折得起來');
+      const fold = 180 - Math.acos(a / 2 / s) / RAD;
+      return { name: '正四角錐', faces: [
+        { pts: [[0, 0], [a, 0], [a, a], [0, a]], parent: -1 },
+        { pts: [[0, 0], [a, 0], [a / 2, -s]], parent: 0, hinge: [[0, 0], [a, 0]], fold },
+        { pts: [[0, a], [a, a], [a / 2, a + s]], parent: 0, hinge: [[0, a], [a, a]], fold },
+        { pts: [[0, 0], [0, a], [-s, a / 2]], parent: 0, hinge: [[0, 0], [0, a]], fold },
+        { pts: [[a, 0], [a, a], [a + s, a / 2]], parent: 0, hinge: [[a, 0], [a, a]], fold },
+      ], dims: [],
+      area: `表面積 ＝ 底面 ${fmt(a)}² ＋ 4 個三角形 4 × ${fmt(a)} × ${fmt(s)} ÷ 2 ＝ ${fmt(a * a + 2 * a * s)}（${fmt(s)} 是側面三角形的高）` };
+    }
+    if (o.solid === 'tetrahedron') {
+      const a = pos(o.a ?? 4, 'a'), A = [0, 0], B = [a, 0], Cc = [a / 2, a * Math.sqrt(3) / 2], fold = 180 - Math.acos(1 / 3) / RAD;
+      return { name: '正四面體', faces: [
+        { pts: [A, B, Cc], parent: -1 },
+        { pts: [A, B, reflect2(Cc, A, B)], parent: 0, hinge: [A, B], fold },
+        { pts: [B, Cc, reflect2(A, B, Cc)], parent: 0, hinge: [B, Cc], fold },
+        { pts: [Cc, A, reflect2(B, Cc, A)], parent: 0, hinge: [Cc, A], fold },
+      ], dims: [[A, B, fmt(a)]],
+      area: `表面積 ＝ 4 個正三角形 ＝ 4 × (√3 ÷ 4) × ${fmt(a)}² ≈ ${fmt(Math.sqrt(3) * a * a)}` };
+    }
+    throw new Error(`solidNet：solid「${o.solid}」不支援（cube、cuboid、triPrism、squarePyramid、tetrahedron、cylinder、cone）`);
+  }
+  function foldNet(spec) {   // 每一面相對平面展開圖的折法：先繞自己的摺線轉，再跟著母面一起動
+    spec.faces.forEach((f, i) => {
+      if (f.parent >= i) throw new Error('solidNet：母面要寫在前面');
+      f.p3 = f.pts.map((p) => [p[0], p[1], 0]);
+      f.cen = f.p3.reduce((s, p) => v3.add(s, v3.mul(p, 1 / f.p3.length)), [0, 0, 0]);
+      if (f.parent >= 0) {
+        f.h3 = f.hinge.map((p) => [p[0], p[1], 0]);
+        f.sign = rotAxis(f.cen, f.h3[0], f.h3[1], 0.1)[2] > 0 ? 1 : -1;
+      }
+    });
+    return (t) => {
+      const place = (fi, p) => { const f = spec.faces[fi]; if (f.parent < 0) return p; return place(f.parent, rotAxis(p, f.h3[0], f.h3[1], f.sign * f.fold * RAD * (1 - t))); };
+      return spec.faces.map((f, i) => f.p3.map((p) => place(i, p)));
+    };
+  }
+  SVr.solidNet = function (h, opt = {}) {
+    const solid = opt.solid || 'cube';
+    const vb = opt.vb || '0 0 440 280';
+    const { W, H } = vbSize(vb);
+    if (solid === 'cylinder' || solid === 'cone') return roundNet(h, opt, solid, vb, W, H);
+    const spec = netSpec(Object.assign({}, opt, { solid }));
+    const fold = foldNet(spec);
+    const base = spec.faces[0].p3, bc = base.reduce((s, p) => v3.add(s, v3.mul(p, 1 / base.length)), [0, 0, 0]);
+    const proj = (p, t) => {   // 立體時從右前上方斜看；越攤開鏡頭越轉成正上方
+      const yaw = -32 * (1 - t) * RAD, el = (28 + 62 * t) * RAD, q = v3.sub(p, bc);
+      const x = q[0] * Math.cos(yaw) - q[1] * Math.sin(yaw), y = q[0] * Math.sin(yaw) + q[1] * Math.cos(yaw), z = q[2];
+      return { x, y: y * Math.sin(el) + z * Math.cos(el), d: -y * Math.cos(el) + z * Math.sin(el) };
+    };
+    // 每個展開進度各算一次「剛好放得下」的比例尺，中間內插：立體時放大、攤開時縮小，像鏡頭慢慢拉遠
+    const fits = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => {
+      const t = k / 8;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      fold(t).flat().forEach((p) => { const q = proj(p, t); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
+      return { sc: 0.94 * Math.min((W - 60) / (x1 - x0), (H - 50) / (y1 - y0)), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+    });
+    const cap = fits[8].sc * 2;
+    const view = (t) => {
+      const k = Math.min(7, Math.floor(t * 8)), f = t * 8 - k, a = fits[k], b = fits[k + 1];
+      return { sc: Math.min(cap, a.sc + (b.sc - a.sc) * f), cx: a.cx + (b.cx - a.cx) * f, cy: a.cy + (b.cy - a.cy) * f };
+    };
+    const defs = [{ k: 't', label: '展開', min: 0, max: 1, step: opt.step || 0.05, value: opt.t ?? 0, show: (x) => Math.round(x * 100) + '%', w: 2.8 }];
+    const st = { t: defs[0].value };
+    const id = panel(h, defs);
+    function draw() {
+      const t = st.t, z = view(t), S = (q) => [W / 2 + z.sc * (q.x - z.cx), H / 2 + 6 - z.sc * (q.y - z.cy)];
+      const faces = fold(t).map((pts, i) => {
+        const ps = pts.map((p) => proj(p, t));
+        return { i, sp: ps.map(S), d: ps.reduce((s, p) => s + p.d, 0) / ps.length };
+      }).sort((a, b) => a.d - b.d);
+      let g = '';
+      faces.forEach((f) => { g += polygon(f.sp, NETC[f.i % NETC.length], C.ink, 1.8); });
+      if (t > 0.97) (spec.dims || []).forEach(([a, b, s]) => {
+        if (!s) return;
+        const A = S(proj([a[0], a[1], 0], 1)), B = S(proj([b[0], b[1], 0], 1)), m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+        const L = dist2(A, B) || 1, n = [-(B[1] - A[1]) / L, (B[0] - A[0]) / L], c = [W / 2, H / 2], side = (m[0] - c[0]) * n[0] + (m[1] - c[1]) * n[1] > 0 ? 1 : -1;
+        g += txt(m[0] + n[0] * 14 * side, m[1] + n[1] * 14 * side + 5, s, { fs: 13, c: C.red });
+      });
+      const read = `${spec.name}：${t < 0.001 ? '拖「展開」把它攤開' : t > 0.999 ? `攤平了，${spec.faces.length} 個面就是展開圖` : '攤開中…同一個顏色是同一面'}｜${spec.area}`;
+      paint(h, id, defs, st, wrap(vb, g), read);
+    }
+    bind(h, id, defs, st, draw);
+    draw();
+    return { draw, state: st };
+  };
+  function roundNet(h, opt, solid, vb, W, H) {
+    const cyl = solid === 'cylinder';
+    const r0 = opt.r ?? (cyl ? 2 : 3), hh0 = opt.h ?? 5, l = opt.l ?? 8;
+    if (!cyl && !(l > r0)) throw new Error('solidNet：圓錐的母線 l 要比半徑 r 長');
+    const rMax = opt.rMax ?? (cyl ? 4 : Math.floor(l / 2)), hMax = opt.hMax ?? Math.max(8, hh0);
+    if (!cyl && !(rMax < l)) throw new Error('solidNet：rMax 要比母線 l 小');
+    const vary = (opt.vary || ['r']).filter((k) => k === 'r' || (cyl && k === 'h'));
+    const defs = vary.map((k) => (k === 'r' ? { k: 'r', label: '半徑 r ＝', min: opt.rMin ?? 1, max: rMax, step: opt.step ?? (cyl ? 0.5 : 1), value: r0, w: 1.8 }
+      : { k: 'h', label: '高 h ＝', min: 1, max: hMax, step: 1, value: hh0, w: 1.8 }));
+    const st = { r: r0, h: hh0 };
+    const id = panel(h, defs);
+    const pi = (v) => `${fmt(v)}π`;
+    function mini(x, y, r, hgt, cone) {   // 左邊的小立體圖（斜看）
+      const ry = r * 0.32;
+      let g = `<ellipse cx="${n2(x)}" cy="${n2(y)}" rx="${n2(r)}" ry="${n2(ry)}" fill="${F.orange}" stroke="${C.ink}" stroke-width="1.6"/>`;
+      if (cone) return g + polygon([[x - r, y], [x, y - hgt], [x + r, y]], F.blue, C.ink, 1.6) + line(x, y, x, y - hgt, C.muted, 1.2, '4 3');
+      return g + rect(x - r, y - hgt, 2 * r, hgt, F.blue, 'none') + line(x - r, y, x - r, y - hgt, C.ink, 1.6) + line(x + r, y, x + r, y - hgt, C.ink, 1.6) +
+        `<ellipse cx="${n2(x)}" cy="${n2(y - hgt)}" rx="${n2(r)}" ry="${n2(ry)}" fill="${F.orange}" stroke="${C.ink}" stroke-width="1.6"/>`;
+    }
+    if (cyl) {
+      const sc = Math.min(215 / (2 * Math.PI * rMax), (H - 40) / (hMax + 4 * rMax));
+      return finish(() => {
+        const { r, h: hg } = st, w = 2 * Math.PI * r * sc, hp = hg * sc, rp = r * sc, x0 = 160, yT = H / 2 - hp / 2;
+        let g = mini(70, H / 2 + 50, 30, 100, false);
+        g += rect(x0, yT, w, hp, F.blue, C.blue, { sw: 2 });
+        g += `<circle cx="${n2(x0 + rp)}" cy="${n2(yT - rp)}" r="${n2(rp)}" fill="${F.orange}" stroke="${C.orange}" stroke-width="2"/>`;
+        g += `<circle cx="${n2(x0 + rp)}" cy="${n2(yT + hp + rp)}" r="${n2(rp)}" fill="${F.orange}" stroke="${C.orange}" stroke-width="2"/>`;
+        g += txt(x0 + w + 6, yT + hp / 2 + 5, `h＝${fmt(hg)}`, { fs: 12.5, c: C.blue, a: 'start' });
+        g += w - 2 * rp >= 96 ? txt(x0 + w, yT + hp + 16, `長 2πr ＝ ${pi(2 * r)}`, { fs: 12.5, c: C.blue, a: 'end' }) : txt(x0 + w + 6, yT + hp / 2 + 24, `長 ${pi(2 * r)}`, { fs: 12.5, c: C.blue, a: 'start' });
+        g += txt(x0 + 2 * rp + 6, yT - rp + 5, `r＝${fmt(r)}`, { fs: 12.5, c: '#9a3412', a: 'start' });
+        const read = `長方形的長 ＝ 底圓周長 2πr ＝ ${pi(2 * r)}（約 ${fmt(2 * Math.PI * r)}）｜表面積 ＝ 2πr² ＋ 2πrh ＝ ${pi(2 * r * r)} ＋ ${pi(2 * r * hg)} ＝ ${pi(2 * r * r + 2 * r * hg)}`;
+        return [g, read];
+      });
+    }
+    const thMax = 360 * rMax / l, up = thMax > 180 ? -l * Math.cos(thMax / 2 * RAD) : 0;
+    const sc = Math.min((H - 52) / (up + l + 2 * rMax), 240 / (2 * l * (thMax >= 180 ? 1 : Math.sin(thMax / 2 * RAD))));
+    return finish(() => {
+      const r = st.r, th = 360 * r / l, R = l * sc, cx = 290, cy = 40 + up * sc;   // 上方留給右上角的「放大」鈕
+      const pA = [cx - R * Math.sin(th / 2 * RAD), cy + R * Math.cos(th / 2 * RAD)], pB = [cx + R * Math.sin(th / 2 * RAD), cy + R * Math.cos(th / 2 * RAD)];
+      let g = mini(70, H / 2 + 60, 34, 120, true);
+      g += `<path d="M${cx},${n2(cy)} L${n2(pA[0])},${n2(pA[1])} A${n2(R)},${n2(R)} 0 ${th > 180 ? 1 : 0} 0 ${n2(pB[0])},${n2(pB[1])} Z" fill="${F.blue}" stroke="${C.blue}" stroke-width="2"/>`;
+      g += SVr.angle(cx, cy, 22, 270 - th / 2, 270 + th / 2, C.red, '', { w: 2 }) + txt(cx, cy + 40, `${fmt(th, 1)}°`, { fs: 12.5, c: C.red });
+      g += `<circle cx="${cx}" cy="${n2(cy + R + r * sc)}" r="${n2(r * sc)}" fill="${F.orange}" stroke="${C.orange}" stroke-width="2"/>`;
+      const ex = pA[0] - cx, ey = pA[1] - cy, eL = Math.hypot(ex, ey) || 1;
+      let lnx = ey / eL, lny = -ex / eL; if (lny > 0) { lnx = -lnx; lny = -lny; }   // 母線左邊那條邊的外側
+      g += txt((cx + pA[0]) / 2 + lnx * 13, (cy + pA[1]) / 2 + lny * 13 + 4, `l＝${fmt(l)}`, { fs: 12.5, c: C.blue }) + txt(cx + r * sc + 6, cy + R + r * sc + 5, `r＝${fmt(r)}`, { fs: 12.5, c: '#9a3412', a: 'start' });
+      const read = `扇形的弧長 ＝ 底圓周長，所以圓心角 ＝ 360° × r ÷ l ＝ 360° × ${fmt(r)} ÷ ${fmt(l)} ${Number.isInteger(+th.toFixed(6)) ? '＝' : '≈'} ${fmt(th, 1)}°｜側面積 πrl ＝ ${pi(r * l)}，表面積 ＝ ${pi(r * r)} ＋ ${pi(r * l)} ＝ ${pi(r * r + r * l)}`;
+      return [g, read];
+    });
+    function finish(make) {
+      function draw() { const [g, read] = make(); paint(h, id, defs, st, wrap(vb, g), read); }
+      bind(h, id, defs, st, draw);
+      draw();
+      return { draw, state: st };
+    }
+  }
+
+  /* =========================================================
+     18. 三視圖（正方體積木）：拖「從哪裡看」，左邊立體圖標出那個方向，右邊畫出看到的樣子
+     opt: { heights:[[2,1,0],[1,1,1]]（寫成上視圖的樣子：第一列是最後面一排，最後一列是最前面一排；每格是那一疊有幾個）,
+            views:['front','top','right']（可加 'left'）, start:0, vb }
+     ========================================================= */
+  const VIEWN = { front: '前視圖', top: '上視圖', right: '右視圖', left: '左視圖' };
+  SVr.threeView = function (h, opt = {}) {
+    const Hg = opt.heights || [[2, 1], [1, 1]];
+    const R = Hg.length, K = Math.max(...Hg.map((r) => r.length));
+    if (!R || R > 5 || K > 5) throw new Error('threeView：heights 最多 5×5');
+    if (Hg.flat().some((v) => !Number.isInteger(v) || v < 0 || v > 5)) throw new Error('threeView：每格要是 0～5 的整數');
+    const hAt = (r, c) => Hg[r][c] || 0;
+    const views = opt.views || ['front', 'top', 'right'];
+    views.forEach((v) => { if (!VIEWN[v]) throw new Error(`threeView：views 只能有 front、top、right、left（收到 ${v}）`); });
+    const defs = [{ k: 'v', label: '從', min: 0, max: views.length - 1, step: 1, value: opt.start ?? 0, show: (i) => VIEWN[views[i]].replace('視圖', '面看'), w: 3.6 }];
+    const st = { v: defs[0].value };
+    const vb = opt.vb || '0 0 440 280';
+    const { H } = vbSize(vb);
+    const maxH = Math.max(1, ...Hg.flat());
+    const u = Math.min(30, 200 / ((K + R) * 0.866 + 1.5), (H - 64) / ((K + R) * 0.5 + maxH + 1.8));
+    const ox = 24 + 1.3 * u, oy = H - 34 - K * 0.5 * u;
+    // 世界座標：x＝行（往右）、y＝往後第幾排（最前排 y＝0）、z＝往上；從右前上方等角投影
+    const iso = (x, y, z) => [ox + (x + y) * 0.866 * u, oy - ((y - x) * 0.5 * u + z * u)];
+    const id = panel(h, defs);
+    function cubes(view) {
+      const list = [];
+      for (let r = 0; r < R; r++) for (let c = 0; c < K; c++) for (let z = 0; z < hAt(r, c); z++) list.push([c, R - 1 - r, z]);
+      list.sort((a, b) => (a[0] - a[1] + a[2]) - (b[0] - b[1] + b[2]) || a[2] - b[2]);
+      let g = '';
+      list.forEach(([x, y, z]) => {
+        const q = (dx, dy, dz) => iso(x + dx, y + dy, z + dz);
+        const top = [q(0, 0, 1), q(1, 0, 1), q(1, 1, 1), q(0, 1, 1)], front = [q(0, 0, 0), q(1, 0, 0), q(1, 0, 1), q(0, 0, 1)], right = [q(1, 0, 0), q(1, 1, 0), q(1, 1, 1), q(1, 0, 1)];
+        const hl = (nm) => (view === nm ? '#fcd9bf' : null);   // 不透明：半透明會透出後面方塊的面
+        g += polygon(front, hl('front') || '#dbe7fb', C.ink, 1.3) + polygon(right, hl('right') || '#b9cdee', C.ink, 1.3) + polygon(top, hl('top') || '#f3f7fe', C.ink, 1.3);
+      });
+      return g;
+    }
+    function eye(view) {   // 標出看的方向
+      const at = { front: [iso(K / 2, -1.2, maxH / 2), iso(K / 2, -0.2, maxH / 2)], right: [iso(K + 1.2, R / 2, maxH / 2), iso(K + 0.2, R / 2, maxH / 2)],
+        left: [iso(-1.4, R / 2, maxH / 2), iso(-0.3, R / 2, maxH / 2)], top: [iso(K / 2, R / 2, maxH + 1.6), iso(K / 2, R / 2, maxH + 0.3)] }[view];
+      const [a, b] = at, L = dist2(a, b) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+      return line(a[0], a[1], b[0] - ux * 8, b[1] - uy * 8, C.red, 2.6) + polygon([[b[0], b[1]], [b[0] - ux * 11 - uy * 6, b[1] - uy * 11 + ux * 6], [b[0] - ux * 11 + uy * 6, b[1] - uy * 11 - ux * 6]], C.red, C.red, 1) +
+        `<circle cx="${n2(a[0])}" cy="${n2(a[1])}" r="5" fill="#fff" stroke="${C.red}" stroke-width="2"/>`;
+    }
+    function grid(view) {   // 右邊：看到的樣子（每一格是一個正方形面）
+      let cells = [], cols, rowsN, title = VIEWN[view];
+      if (view === 'front') { cols = K; rowsN = maxH; for (let c = 0; c < K; c++) { const m = Math.max(...Hg.map((_, r) => hAt(r, c))); for (let z = 0; z < m; z++) cells.push([c, rowsN - 1 - z]); } }
+      else if (view === 'top') { cols = K; rowsN = R; for (let r = 0; r < R; r++) for (let c = 0; c < K; c++) if (hAt(r, c)) cells.push([c, r]); }
+      else {
+        cols = R; rowsN = maxH;
+        for (let j = 0; j < R; j++) { const r = view === 'right' ? R - 1 - j : j; const m = Math.max(...Array.from({ length: K }, (_, c) => hAt(r, c))); for (let z = 0; z < m; z++) cells.push([j, rowsN - 1 - z]); }
+      }
+      const cs = Math.min(30, 150 / cols, (H - 90) / rowsN), gx = 262 + (160 - cs * cols) / 2, gy = 64 + (H - 120 - cs * rowsN) / 2;
+      let g = txt(342, 40, title, { fs: 15, c: C.red });
+      cells.forEach(([c, r]) => { g += rect(gx + c * cs, gy + r * cs, cs, cs, F.orange, C.ink, { sw: 1.4 }); });
+      const note = { front: '左', top: '左', right: '前', left: '後' }[view], noteR = { front: '右', top: '右', right: '後', left: '前' }[view];
+      g += txt(gx - 6, gy + rowsN * cs + 16, note, { fs: 11.5, c: C.muted, a: 'end' }) + txt(gx + cols * cs + 6, gy + rowsN * cs + 16, noteR, { fs: 11.5, c: C.muted, a: 'start' });
+      if (view === 'top') g += txt(gx + cols * cs / 2, gy + rowsN * cs + 16, '前', { fs: 11.5, c: C.muted });
+      return g;
+    }
+    function draw() {
+      const view = views[st.v];
+      const g = cubes(view) + eye(view) + grid(view);
+      const n = Hg.flat().reduce((a, b) => a + b, 0);
+      const why = { front: '從前面看：每一行（左右方向）只看得到最高的那一疊', top: '從正上方看：有方塊的格子都看得到，前面畫在下方',
+        right: '從右邊看：最前面一排在左邊、最後面一排在右邊，每一排取最高的', left: '從左邊看：最後面一排在左邊、最前面一排在右邊' }[view];
+      paint(h, id, defs, st, wrap(vb, g), `${VIEWN[view]}｜${why}（共 ${n} 個方塊）`);
+    }
+    bind(h, id, defs, st, draw);
+    draw();
+    return { draw, state: st };
+  };
+
+  /* =========================================================
+     19. 應用題線段圖（bar model）：拖未知數，看線段什麼時候剛好和已知的總量或差一樣長
+     opt: { unit:'x', bars:[{ label:'弟弟', parts:[{ u:1 }] }, { label:'哥哥', parts:[{ u:3 }, { c:20 }] }],
+            total:180 或 diff:{ bars:[1, 0], value:60 }, x:{ min:10, max:60, step:5, value:20 }, vb }
+     parts：{ u:n } 是 n 段未知數、{ c:k } 是多 k、{ c:-k } 是少 k（畫成虛線）。答案要剛好落在滑桿的刻度上。
+     ========================================================= */
+  SVr.barModel = function (h, opt = {}) {
+    const bars = opt.bars || [], unit = opt.unit || 'x';
+    if (bars.length < 1 || bars.length > 4) throw new Error('barModel：bars 要 1～4 條');
+    const U = bars.map((b) => (b.parts || []).reduce((s, p) => s + (p.u || 0), 0)), K = bars.map((b) => (b.parts || []).reduce((s, p) => s + (p.c || 0), 0));
+    if (U.some((u) => u <= 0)) throw new Error('barModel：每一條至少要有一段未知數 { u:1 }');
+    const xs = Object.assign({ min: 1, max: 50, step: 1 }, opt.x || {});
+    let rel, ans;
+    if (opt.total !== undefined) { const su = U.reduce((a, b) => a + b, 0), sk = K.reduce((a, b) => a + b, 0); rel = { kind: 'total', val: +opt.total }; ans = (rel.val - sk) / su; }
+    else if (opt.diff) { const [i, j] = opt.diff.bars; if (!(bars[i] && bars[j])) throw new Error('barModel：diff.bars 要寫兩條的索引'); rel = { kind: 'diff', i, j, val: +opt.diff.value }; ans = U[i] === U[j] ? NaN : (rel.val - K[i] + K[j]) / (U[i] - U[j]); }
+    else throw new Error('barModel：要給 total（全部合起來）或 diff（兩條相差多少）');
+    if (!isFinite(ans) || ans <= 0) throw new Error('barModel：這組條件解不出正的答案，檢查 parts 與 total／diff');
+    const onGrid = Math.abs((ans - xs.min) / xs.step - Math.round((ans - xs.min) / xs.step)) < 1e-9 && ans >= xs.min - 1e-9 && ans <= xs.max + 1e-9;
+    if (!onGrid) throw new Error(`barModel：答案 ${unit}＝${fmt(ans)} 不在滑桿的刻度上（min ${xs.min}、max ${xs.max}、step ${xs.step}）`);
+    bars.forEach((b, i) => { if (U[i] * xs.min + K[i] <= 0) throw new Error(`barModel：${b.label || '第 ' + (i + 1) + ' 條'}在 ${unit}＝${xs.min} 時長度不是正的，把 x.min 調大`); });
+    const defs = [{ k: 'x', label: `${unit} ＝`, min: xs.min, max: xs.max, step: xs.step, value: xs.value ?? xs.min, w: 2.2 }];
+    const st = { x: defs[0].value };
+    const vb = opt.vb || `0 0 440 ${Math.max(200, 70 + 46 * bars.length + 50)}`;
+    const { W } = vbSize(vb);
+    const lens = (x) => bars.map((_, i) => U[i] * x + K[i]);
+    const ext = bars.map((b) => (b.parts || []).reduce((s, p) => s + (p.u || 0) * xs.max + Math.max(0, p.c || 0), 0));
+    const room = Math.max(...ext, rel.kind === 'total' ? Math.max(rel.val, lens(xs.max).reduce((a, b) => a + b, 0)) : 0);
+    const x0 = 78, sc = (W - x0 - 30) / room;
+    const term = (u, k) => `${u === 1 ? '' : u}${unit}${k ? (k > 0 ? ' ＋ ' : ' − ') + fmt(Math.abs(k)) : ''}`;
+    const eqL = rel.kind === 'total' ? bars.map((_, i) => (bars.length > 1 && K[i] ? `(${term(U[i], K[i])})` : term(U[i], K[i]))).join(' ＋ ')
+      : [rel.i, rel.j].map((b, k) => (K[b] || (k === 1 && U[b] !== 1) ? `(${term(U[b], K[b])})` : term(U[b], K[b]))).join(' − ');
+    const id = panel(h, defs);
+    let told = false;
+    function draw() {
+      const x = st.x, L = lens(x);
+      let g = '', y = 30;
+      bars.forEach((b, i) => {
+        g += txt(x0 - 10, y + 22, b.label || '', { fs: 14, a: 'end' });
+        let cx = x0;
+        (b.parts || []).forEach((p) => {
+          for (let k = 0; k < (p.u || 0); k++) { g += rect(cx, y + 4, x * sc, 26, F.blue, C.blue, { sw: 1.6 }) + txt(cx + x * sc / 2, y + 22, unit, { fs: 14, c: C.blue, it: true }); cx += x * sc; }
+          if (p.c > 0) { g += rect(cx, y + 4, p.c * sc, 26, F.orange, C.orange, { sw: 1.6 }) + txt(cx + p.c * sc / 2, y + 22, fmt(p.c), { fs: 13, c: '#9a3412' }); cx += p.c * sc; }
+          if (p.c < 0) { cx += p.c * sc; g += rect(cx, y + 4, -p.c * sc, 26, 'rgba(255,255,255,0.75)', C.red, { sw: 1.6, dash: '5 4' }) + txt(cx - p.c * sc / 2, y + 22, `少${fmt(-p.c)}`, { fs: 12, c: C.red }); }
+        });
+        y += 46;
+      });
+      let ok, got;
+      if (rel.kind === 'total') {
+        got = L.reduce((a, b) => a + b, 0); ok = near(got, rel.val);
+        const yy = y + 6;
+        g += txt(x0 - 10, yy + 18, '合起來', { fs: 12.5, a: 'end', c: C.muted });
+        let cx = x0; L.forEach((len, i) => { g += rect(cx, yy + 2, len * sc, 22, i % 2 ? F.violet : F.blue, i % 2 ? C.violet : C.blue, { sw: 1.2 }); cx += len * sc; });
+        g += line(x0 + rel.val * sc, yy - 6, x0 + rel.val * sc, yy + 32, ok ? C.green : C.red, 2.4, '5 3') + txt(x0 + rel.val * sc, yy + 46, `共 ${fmt(rel.val)}`, { fs: 13, c: ok ? C.green : C.red });
+      } else {
+        got = L[rel.i] - L[rel.j]; ok = near(got, rel.val);
+        const yi = 30 + 46 * rel.i, yj = 30 + 46 * rel.j, xa = x0 + L[rel.j] * sc, xb = x0 + L[rel.i] * sc;
+        if (xb > xa) g += dimH(xa, xb, Math.max(yi, yj) + 44, `相差 ${fmt(got)}`, ok ? C.green : C.red, true);
+        g += txt(x0, y + 34, `要相差 ${fmt(rel.val)}`, { fs: 13, c: C.muted, a: 'start' });
+      }
+      const cmpTxt = ok ? `<span style="color:${C.green}">剛好 ✓</span>` : got < rel.val ? `<span style="color:${C.red}">比 ${fmt(rel.val)} 少 ${fmt(rel.val - got)}</span>` : `<span style="color:${C.red}">比 ${fmt(rel.val)} 多 ${fmt(got - rel.val)}</span>`;
+      const read = `${unit} ＝ ${fmt(x)}：${eqL} ＝ ${fmt(got)}，${cmpTxt}` + (ok ? `｜列式：${eqL} ＝ ${fmt(rel.val)}` : '');
+      if (ok && !told) { told = true; callAnswered(); }
+      paint(h, id, defs, st, wrap(vb, g), read);
+    }
+    bind(h, id, defs, st, draw);
+    draw();
+    return { draw, state: st, answer: ans };
+  };
+
+  /* =========================================================
+     20. 國小分數條（分數面積模型）
+     opt: { mode:'bar', d:4, n:3, max:8 }        一條切 d 份塗 n 份；n 可以超過 d（假分數、帶分數）
+          { mode:'equiv', d:2, n:1, mMax:6 }       下面那條每一份再切 m 份：n/d ＝ (n×m)/(d×m)
+          { mode:'area', a:2, b:3, c:3, d:4, vary:['a','c'] }   正方形直切 b 份塗 a、橫切 d 份塗 c，重疊的就是 a/b × c/d
+     ========================================================= */
+  SVr.fractionBar = function (h, opt = {}) {
+    const mode = opt.mode || 'bar';
+    const int = (v, nm, lo, hi) => { if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(`fractionBar：${nm} 要是 ${lo}～${hi} 的整數（收到 ${v}）`); return v; };
+    const wholes0 = mode === 'bar' ? Math.ceil((opt.max ?? opt.d ?? 4) / (opt.d ?? 4)) : 0;
+    const vb = opt.vb || (mode === 'bar' ? `0 0 440 ${Math.max(150, 44 + wholes0 * 58)}` : mode === 'equiv' ? '0 0 440 210' : '0 0 440 250');
+    const { W, H } = vbSize(vb);
+    let defs, st, make;
+    const mixed = (n, d) => { const w = Math.floor(n / d), r = n % d; return w && r ? `${w} 又 ${frH(r, d)}` : w ? `${w}` : frH(r, d); };
+    if (mode === 'bar') {
+      const d = int(opt.d ?? 4, 'd', 2, 12), max = int(opt.max ?? d, 'max', 1, 3 * d);
+      defs = [{ k: 'n', label: '塗幾份 ＝', min: 0, max, step: 1, value: int(opt.n ?? 1, 'n', 0, max), w: 1.6 }];
+      st = { n: defs[0].value };
+      const wholes = Math.ceil(max / d), bh = Math.min(44, (H - 44) / wholes - 14), bw = W - 180;
+      make = () => {
+        let g = '';
+        for (let k = 0; k < wholes; k++) {
+          const y = 30 + k * (bh + 14);
+          for (let j = 0; j < d; j++) { const idx = k * d + j, on = idx < st.n; g += rect(20 + j * bw / d, y, bw / d, bh, on ? F.orange : '#fff', on ? C.orange : '#9aa5b8', { sw: 1.6 }); }
+          g += rect(20, y, bw, bh, 'none', C.ink, { sw: 2 }) + txt(20 + bw + 10, y + bh / 2 + 5, `第 ${k + 1} 個 1`, { fs: 12, c: C.muted, a: 'start' });
+        }
+        g += frSvg(W - 40, 70, st.n, d, { fs: 24, c: C.orange });
+        const read = st.n === 0 ? '一份都沒塗：0' : `把 1 平分成 ${d} 份，塗了 ${st.n} 份：${frH(st.n, d)}` + (st.n % d === 0 ? ` ＝ ${st.n / d}（剛好 ${st.n / d} 個 1）` : st.n > d ? ` ＝ ${mixed(st.n, d)}（比 1 大：假分數可以寫成帶分數）` : `，再 ${d - st.n} 份就是 1`);
+        return [g, read];
+      };
+    } else if (mode === 'equiv') {
+      const d = int(opt.d ?? 2, 'd', 2, 10), n = int(opt.n ?? 1, 'n', 0, d), mMax = int(opt.mMax ?? 6, 'mMax', 2, Math.floor(36 / d));
+      defs = [{ k: 'm', label: '每份再切成', min: 1, max: mMax, step: 1, value: int(opt.m ?? 1, 'm', 1, mMax), show: (m) => `${m} 份`, w: 2.6 }];
+      st = { m: defs[0].value };
+      const bw = W - 140, bh = 46;
+      make = () => {
+        const m = st.m, D = d * m, N = n * m;
+        let g = '';
+        for (let j = 0; j < d; j++) g += rect(20 + j * bw / d, 40, bw / d, bh, j < n ? F.orange : '#fff', j < n ? C.orange : '#9aa5b8', { sw: 1.6 });
+        for (let j = 0; j < D; j++) g += rect(20 + j * bw / D, 130, bw / D, bh, j < N ? F.violet : '#fff', j < N ? C.violet : '#9aa5b8', { sw: 1.2 });
+        g += line(20 + bw * n / d, 30, 20 + bw * n / d, 186, C.red, 2, '5 4');
+        g += frSvg(W - 50, 60, n, d, { fs: 20, c: C.orange }) + frSvg(W - 50, 150, N, D, { fs: 20, c: C.violet });
+        const read = m === 1 ? '拖滑桿：把下面那條的每一份再切細，塗色的長度會變嗎？'
+          : `${frH(n, d)} ＝ ${frH(N, D)}：每一份再切成 ${m} 份，分子、分母都 × ${m}，塗色的長度一樣（等值分數）`;
+        return [g, read];
+      };
+    } else if (mode === 'area') {
+      const b = int(opt.b ?? 3, 'b', 1, 10), d = int(opt.d ?? 4, 'd', 1, 10);
+      const vary = (opt.vary || ['a', 'c']).filter((k) => k === 'a' || k === 'c');
+      st = { a: int(opt.a ?? 1, 'a', 0, b), c: int(opt.c ?? 1, 'c', 0, d) };
+      defs = vary.map((k) => (k === 'a' ? { k: 'a', label: `直的塗（${b} 份中）`, min: 0, max: b, step: 1, value: st.a, w: 1.4 } : { k: 'c', label: `橫的塗（${d} 份中）`, min: 0, max: d, step: 1, value: st.c, w: 1.4 }));
+      const side = Math.min(H - 50, 200), x0 = 30, y0 = (H - side) / 2 + 4;
+      make = () => {
+        const { a, c } = st;
+        let g = '';
+        for (let i = 0; i < b; i++) for (let j = 0; j < d; j++) {
+          const inA = i < a, inC = j < c, f = inA && inC ? 'rgba(124,58,237,0.42)' : inA ? F.blue : inC ? F.orange : '#fff';
+          g += rect(x0 + i * side / b, y0 + j * side / d, side / b, side / d, f, '#9aa5b8', { sw: 1 });
+        }
+        g += rect(x0, y0, side, side, 'none', C.ink, { sw: 2.2 });
+        g += txt(x0 + side * a / b / 2, y0 - 8, a ? `${a}/${b}` : '', { fs: 12.5, c: C.blue }) + txt(x0 + side + 8, y0 + side * c / d / 2 + 5, c ? `${c}/${d}` : '', { fs: 12.5, c: '#9a3412', a: 'start' });
+        const px = x0 + side + 90, prod = Fr(a * c, b * d);
+        g += frSvg(px - 34, 96, a, b, { fs: 18, c: C.blue }) + txt(px - 12, 102, '×', { fs: 17 }) + frSvg(px + 10, 96, c, d, { fs: 18, c: '#9a3412' }) + txt(px + 34, 102, '＝', { fs: 17 }) + frSvg(px + 60, 96, a * c, b * d, { fs: 18, c: C.violet });
+        if (a * c && prod.d !== b * d) g += txt(px + 84, 102, '＝', { fs: 17 }) + frSvg(px + 106, 96, prod.n, prod.d, { fs: 18, c: C.violet });
+        const read = `重疊（紫色）的有 ${a} × ${c} ＝ ${a * c} 格，整個正方形切成 ${b} × ${d} ＝ ${b * d} 格：${frH(a, b)} × ${frH(c, d)} ＝ ${frH(a * c, b * d)}` + (a * c && prod.d !== b * d ? ` ＝ ${frHf(prod)}` : '') + '（分子乘分子、分母乘分母）';
+        return [g, read];
+      };
+    } else throw new Error(`fractionBar：mode 只能是 bar、equiv、area（收到 ${mode}）`);
+    const id = panel(h, defs);
+    function draw() { const [g, read] = make(); paint(h, id, defs, st, wrap(vb, g), read); }
+    bind(h, id, defs, st, draw);
+    draw();
+    return { draw, state: st };
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_TEMPLATES_JS_33BE72D047
 
@@ -3026,6 +4304,8 @@ python3 scripts/content_repo.py sync                                   # 之後�
 ```bash
 python3 scripts/content_repo.py books                           # 六冊章名，與每冊對應的複習簡報資料夾
 python3 scripts/content_repo.py curriculum --code F-9           # 108 課綱學習內容／學習表現代碼與敘述
+python3 scripts/content_repo.py prereq --code A-8-7             # 先備知識鏈（--depth 2 預設、--json）；見下方〈先備知識鏈〉
+python3 scripts/content_repo.py --extra 國小代碼表.json curriculum --code N-5   # 併上使用者的國小代碼表（elementary.md）
 python3 scripts/content_repo.py slides --book B4 --section 4-1   # 既有複習簡報的投影片（檔案#索引、是否互動）；--keyword 只比節名與頁標題
 python3 scripts/content_repo.py slide '複習網站/ch4.js#3'        # 印出那一頁的文字：標題、要點、公式、範例、visual 原始碼
 python3 scripts/content_repo.py questions --code S-8-6 --difficulty 中 --limit 5
@@ -3033,6 +4313,27 @@ python3 scripts/content_repo.py questions --book B1 --chapter 一元一次 --jso
 python3 scripts/content_repo.py concepts --keyword 畢氏 --json   # 觀念說明、常見錯誤、相關題號
 python3 scripts/content_repo.py notes --keyword 二次函數          # 觀念補強的審題筆記（Markdown 路徑）
 ```
+
+## 先備知識鏈（`prereq`）
+
+要排「先複習」頁、或錯題拆解後要往回找沒學好的觀念時用。課綱資料沒有「先備」欄位，所以每一條連結都標出根據：
+
+- **依據：課綱敘述提到「…」**：這一條的課綱敘述直接寫到另一條的名稱（例如 A-8-7 的敘述寫了「因式分解」），而且那一條排在同一章或更早。這是唯一有資料根據的連結。
+- **推測：主題關聯**：腳本裡的內建對照（`KEY_LINKS`），依年級與主題整理的直接先備，例如畢氏定理 ← 二次方根。
+- **推測：同章前一條**：沒有內建對照的代碼（例如 `--extra` 的國小代碼），才用同一章、同主題、流水號較小的那一條推。課綱說課本不必照流水號編，所以這條最弱。
+- **推測：同主題上一個年級**、**推測：國小先備**：前面都找不到時才出現；七年級起點會寫出國小要先會的主題（課綱資料沒有國小代碼，見 `elementary.md`）。
+
+做先備頁前，先拿學生用的課本目錄對一次標「推測」的連結；不確定就寫在檔頭註解，不要在頁面上說成課綱規定。代碼是國小（1～6 年級）而沒有 `--extra` 代碼表時，`curriculum`、`prereq` 會印出 `CURRICULUM no-elementary` 並以 3 結束。
+
+## 題型或題目不足時
+
+教學頁需要例題、類題或「最常錯」的真實錯誤，但查不到合用的題目時，依序找，前一層找得到就停：
+
+1. **已設定的題庫副本**：`content_repo.py questions --code …`／`--keyword …`、`concepts`、`notes`；單元在第二來源涵蓋的小節時再查 `classroom_kit.py quiz`／`homework`。這一層不連網。
+2. **使用者專案指定的題庫來源**：讀目前專案的 `AGENTS.md`，有「題庫來源優先順序」這類段落就照它的順序（例如使用者自己整理的外部題庫網站清單），沒有就問使用者有沒有慣用的來源。
+3. **最後才上網搜尋**：找公開的會考、段考或教育單位題目；在回報與頁面上註明出處網址與年份，標題號，不把整份題目搬進教學頁或任何公開位置。
+
+這個 skill 只把找到的題目當例題或類題用（寫題號或改寫數字）；要組成考卷、練習題或遊戲，交給 `math-practice-kit`。
 
 ## 資料長什麼樣
 
@@ -3127,12 +4428,70 @@ python3 -m http.server 8890 --directory <教學頁資料夾>     # 再開 http:/
 - 每次改內容都要換 `index.html` 的 `?v=`，否則學生的瀏覽器會繼續用舊檔。
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_DEPLOY_MD_C715860B3D
 
+# math-concept-page/references/elementary.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/references/elementary.md")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/elementary.md" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_ELEMENTARY_MD_C10C151D2B'
+# 國小內容：學習內容代碼表與分數條
+
+版型、驗證、瀏覽器檢查和國中完全一樣；不同的只有兩件事：課綱查詢沒有國小，以及國小常用的分數條樣板。
+
+## 課綱查詢沒有國小時
+
+教材 repo 的 `curriculum_108.json` 只有第四學習階段（國中七～九年級）。`content_repo.py curriculum`、`prereq` 遇到國小代碼又沒有代碼表時，會印出 `CURRICULUM no-elementary` 並以 3 結束，不會猜。
+
+代碼的寫法和國中相同：主題－年級－流水號，例如 `N-5-3` 是數與量、五年級的第 3 條。主題碼裡的 `R`（關係）只用在國小，到國中轉成 `A`（代數）與 `F`（函數）；七年級的代數、函數找不到其他先備時，`prereq` 會往國小的 `R` 找。學習表現的第二碼是學習階段：`I` 是一、二年級，`II` 是三、四年級，`III` 是五、六年級，`IV` 是國中。
+
+依序處理：
+
+1. **先找現成的代碼**：課本或教師手冊的單元頁通常印有對應的學習內容代碼。使用者手上有，就照抄並註明出處（哪一版、哪一冊、哪一頁）。
+2. **有國小代碼表就用 `--extra`**：把代碼表存成和 `curriculum_108.json` 的「學習內容」同樣格式的 JSON，放在使用者自己的專案裡（例如 `200_Reference/`），查詢時加 `--extra`，或設環境變數 `MATH_CURRICULUM_EXTRA` 指到它：
+
+   ```json
+   { "學習內容": {
+       "N-5-3": { "desc": "（照課綱原文抄：名稱：說明）", "book": "五上", "chapter": "第 2 單元" }
+   } }
+   ```
+
+   ```bash
+   python3 scripts/content_repo.py --extra <代碼表.json> curriculum --code N-5
+   python3 scripts/content_repo.py --extra <代碼表.json> prereq --code N-7-3    # 七年級會往回接到國小代碼
+   ```
+
+   `desc` 要照官方課綱文件（教育部公布的數學領域課程綱要）原文抄，名稱和說明之間用全形冒號「：」，`prereq` 才認得出名稱。代碼表裡沒有的條目不要憑記憶補。
+3. **都沒有**：章節檔檔頭寫「課綱代碼：待查（國小）」，範圍照使用者給的課本單元走；`prereq` 給出的國小先備只會是「推測」的主題名稱，回報時照實說。
+
+做國小頁時：
+
+- 一頁一個重點、字更少、圖更大；標題用學生聽得懂的話（「把 1 平分成 4 份」而不是「單位分數」）。
+- 用 `verify_deck.js --forbid` 擋掉國中才會出現的名詞，例如 `--forbid "負數,方程式,未知數"`，依那個單元的範圍調整。
+- 例題的等號鏈驗算照常有效；帶分數寫成「1 又 1/4」時鏈會被略過，要寫成假分數或另外用 Python 驗算。
+
+## 分數條 `SV.fractionBar`
+
+```js
+visual: (h) => SV.fractionBar(h, { d: 4, n: 3, max: 8 })                        // 'bar'：把 1 平分成 d 份、塗 n 份；max 超過 d 就出現第 2 條
+visual: (h) => SV.fractionBar(h, { mode: 'equiv', d: 2, n: 1, mMax: 6 })        // 等值分數：下面那條每一份再切 m 份
+visual: (h) => SV.fractionBar(h, { mode: 'area', a: 2, b: 3, c: 3, d: 4 })      // 分數乘法：直切 b 份塗 a、橫切 d 份塗 c
+visual: (h) => SV.fractionBar(h, { mode: 'area', a: 2, b: 3, c: 3, d: 4, vary: ['a'] })   // 手機版：只留一個滑桿
+```
+
+| 模式 | 學生拖完能回答的問題 | 參數範圍 |
+| :-- | :-- | :-- |
+| `bar` | 分母、分子各代表什麼？塗超過一條時怎麼寫成帶分數？ | `d` 2～12，`max` 最多 `3×d` |
+| `equiv` | 切得更細，塗色的長度變了嗎？分子分母為什麼一起乘？ | `d` 2～10，`mMax` 最多 `36÷d` |
+| `area` | 兩個分數相乘，為什麼是分子乘分子、分母乘分母？ | `b`、`d` 1～10 |
+
+- 讀數用直式分數顯示，不靠 MathJax，離線也一樣；約分後的結果會一起寫出來（`6/12 ＝ 1/2`）。
+- 參數超出範圍時直接報錯，`verify_deck.js` 會在交付前擋下來。
+- 適合「具體操作」（`bar`、`area`）與「圖式連結」（`equiv`）；接著放一頁工作範例，把圖上的格數寫成算式。
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_ELEMENTARY_MD_C10C151D2B
+
 # math-concept-page/references/geometry.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/references/geometry.md")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/geometry.md" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_GEOMETRY_MD_3ADF505C33'
 # 幾何配圖（靜態 SVG／PNG，給講義、試卷、PPT）
 
-`scripts/geometry_renderer.py` 依 JSON 規格畫國中常見幾何圖：三角形、四邊形、圓、坐標平面、立體圖、平行線截角、三角形的心、相似三角形。輸出 SVG（可再轉 PNG），附 `manifest.json` 方便其他腳本插圖。
+`scripts/geometry_renderer.py` 依 JSON 規格畫國中常見幾何圖：三角形、四邊形、圓、坐標平面、立體圖、平行線截角、三角形的心、相似三角形，以及數線、統計圖、機率樹狀圖、三視圖、展開圖（見〈數線、統計、機率、立體的八種圖〉）。輸出 SVG（可再轉 PNG），附 `manifest.json` 方便其他腳本插圖。
 
 這是兩個數學 skill 共用的唯一版本：`math-practice-kit` 出題、做小遊戲要圖時，也呼叫這裡的腳本（相對路徑 `../math-concept-page/scripts/`），不要複製一份。
 
@@ -3199,9 +4558,45 @@ python-tools-python scripts/insert_to_pptx.py out/fig/manifest.json 簡報.pptx 
   "triangle2":{"vertex_labels":["D","E","F"],"side_labels":{"DE":"6"}}}}
 ```
 
+## 數線、統計、機率、立體的八種圖
+
+圖型名稱固定，`math-practice-kit` 出卷時也用同一組名稱：`number_line`、`bar_chart`、`histogram`、`pie_chart`、`box_plot`、`prob_tree`、`three_view`、`net`。沒給 `canvas` 時各有合適的預設尺寸（數線 380×120、統計圖約 360×240、三視圖 460×200、展開圖 340×300）。這八種的文字用中文字型清單（微軟正黑體、蘋方、Noto Sans TC），**可以寫中文**，轉 PNG 也不會變方框。
+
+```json
+{"type":"number_line","config":{"range":[-5,5],"tick":1,"ineq":["x>=-1","x<3"],"show_set_labels":true,
+  "points":[{"x":-3,"label":"A"}],"distance":["A","B"]}}
+
+{"type":"bar_chart","config":{"categories":["國文","英文","數學"],"values":[12,8,15],"unit":"人","title":"最喜歡的科目","highlight":"數學"}}
+
+{"type":"histogram","config":{"edges":[40,50,60,70,80,90,100],"counts":[2,5,9,12,8,4],"unit":"人","x_label":"分數",
+  "kind":"histogram|polygon|cumulative|cumulative_relative"}}
+
+{"type":"pie_chart","config":{"labels":["走路","腳踏車","公車"],"values":[12,8,14],"show_percent":true,"show_angle":false}}
+
+{"type":"box_plot","config":{"boxes":[{"label":"甲班","data":[52,58,61,64,66,70,72,75,78,81,95]},
+  {"label":"乙班","five":[55,62,67,72,76]}],"axis":[50,100],"tick":10,"show_values":true}}
+
+{"type":"prob_tree","config":{"first":[{"label":"紅","p":"2/5"},{"label":"白","p":"3/5"}],
+  "second":[[{"label":"紅","p":"1/4"},{"label":"白","p":"3/4"}],[{"label":"紅","p":"2/4"},{"label":"白","p":"2/4"}]],
+  "event":["紅紅","白白"],"show_products":true,"show_p":true}}
+
+{"type":"three_view","config":{"heights":[[1,0,0],[2,1,0],[3,1,1]],"views":["front","top","right"],"show_solid":true}}
+
+{"type":"net","config":{"solid":"cube|cuboid|tri_prism|square_pyramid|tetrahedron|cylinder|cone",
+  "a":4,"b":3,"c":2, "sides":[3,4,5],"h":6, "s":5, "r":3,"l":8, "show_dims":true}}
+{"type":"net","config":{"cells":[[0,1],[1,0],[1,1],[1,2],[1,3],[2,1]],"face_labels":["A","B","C","D","E","F"]}}
+```
+
+- `number_line`：端點空心＝不包含、實心＝包含；`ineq` 的寫法同教學頁的 `SV.numberLine`。
+- `histogram`：可給 `data`＋`width`＋`start` 讓程式分組；組界含下限、不含上限。`polygon` 是次數分配折線圖（點在組中點），`cumulative` 是累積次數折線圖（點在上限）。
+- `box_plot`：給 `data` 時用國中作法算四分位數；要照題目指定的五個數畫就給 `five`（最小、Q1、中位數、Q3、最大）。
+- `prob_tree`：每一組分支的機率加起來不是 1 會報錯；`show_p:false` 把分支上的機率留白給學生填。分支上的分數照寫的樣子顯示（不約分），路徑乘積會約分。
+- `three_view`：`heights` 寫成上視圖的樣子（第一列是最後面一排）；`show_solid:false` 只畫三視圖，`show_views:false` 只畫立體圖（「請畫出三視圖」的題目用）。
+- `net`：`cells` 是自訂的正方體展開圖（每格一個正方形，列往下、行往右），可以拿來畫「哪一個摺得成正方體」的選項；`face_labels` 依 `cells` 的順序寫在面上。圓錐會標扇形圓心角與底圓半徑。
+
 ## 容易出錯的地方
 
-- **標籤只用英文字母、數字與符號**：轉成 PNG 時中文字會變方框（例如「250 公分」的「公分」）；單位寫在題目文字裡，圖上只標數字。
+- **原本八種幾何圖的標籤只用英文字母、數字與符號**：它們用 serif 字型，轉成 PNG 時中文字會變方框（例如「250 公分」的「公分」）；單位寫在題目文字裡，圖上只標數字。新的八種圖（數線、統計、機率、立體）可以寫中文；但微軟正黑體沒有數學負號 `−`，程式會自動換成一般的 `-`。
 - 邊長標籤放在哪一側取決於寫法順序（`AC` 和 `CA` 會擺到不同邊）；三角形很瘦時標籤可能壓到另一條邊，產生後一定要看圖，必要時換順序或調 `vertices`。
 - 沒有「三邊外側各畫一個正方形」（畢氏定理面積圖）這種圖型；需要時在教學頁用 `SV` 自己畫，或手寫 SVG。
 - **`vertices` 是螢幕方向的座標，y 往下變大**：要讓 A 在上方，A 的 y 要比 B、C 小（例如 `[0.5,0.1]`）。照數學座標給，圖會上下顛倒。數值可以用任何比例（0～1 或直接用題目邊長，例如 6、8），腳本會等比縮放置中，所以照題目真實比例給，邊長標籤才不會和圖的比例矛盾。沒給 `vertices` 時用固定的範本形狀。
@@ -3219,20 +4614,21 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/interaction-patterns.md
 
 判斷一個互動值不值得做，只問一句：**學生拖完之後，能回答哪個問題？**「拖到哪裡面積最大」「哪個量被極端值拉走了」是好互動；只是會動的圖不算。
 
-## 十種好用的模式
+## 十一種好用的模式
 
 | # | 模式 | 適合的觀念 | 做好的關鍵 |
 | :-- | :-- | :-- | :-- |
 | 1 | 參數改圖形（`SV.plot`） | 一次／二次函數、正比反比、圓、平移 | 放一條灰色參考線，學生才看得出變了多少；讀數顯示代入後的算式 |
-| 2 | 逐步推理（`SV.stepper`） | 證明、尺規作圖、配方法、消去法、短除法 | 一步只做一件事；最容易錯的那步換顏色。直式除法、十字交乘有現成樣板（`SV.longDivSteps`、`SV.crossSteps`） |
+| 2 | 逐步推理（`SV.stepper`） | 證明、尺規作圖、配方法、消去法、短除法 | 一步只做一件事；最容易錯的那步換顏色。現成樣板：直式除法 `SV.longDivSteps`、十字交乘 `SV.crossSteps`、兩欄證明 `SV.proofTable`（先出敘述再出理由）、尺規作圖 `SV.compassSteps`（保留作圖痕跡）、機率樹狀圖 `SV.probTree` |
 | 3 | 一圖多鏡頭（`SV.lens`） | 平行線截角、三角形的心、四邊形性質、統計量比較 | 先調好情境再換鏡頭；放一個「破壞條件」的開關（例如不平行）讓關係失效 |
-| 4 | 極端值 | 平均數與中位數、全距與四分位距 | 同一組資料拖一筆到極端，兩個量並排，一個跑、一個不動 |
-| 5 | 面積／方格 | 分數乘法、乘法公式 `(a+b)²`、因式分解 | 重疊區塗深色，圖下即時寫出格數。現成樣板：`SV.binomialSquare`、`SV.diffSquareCut`、`SV.algebraTiles`、`SV.squareGrid`（`toolkit.md`〈常用樣板〉） |
-| 6 | 枚舉盤 | 兩顆骰子、樹狀圖、機率 | 全部情形固定排好，只讓符合條件的格子變色，分母不動 |
-| 7 | 狀態切換 | 六種四邊形、三視圖三個方向、線與面的關係 | 滑桿是「第幾種」，`ival` 顯示名稱不是數字 |
-| 8 | 驗算器 | 不等式乘除負數要變號、絕對值、無解判斷 | 把對的答案和常見錯答案都代入，即時顯示成立或不成立 |
-| 9 | 攤平展開 | 柱體、錐體表面積 | 滑桿當攤開進度，0 是立體、1 是展開圖 |
+| 4 | 極端值 | 平均數與中位數、全距與四分位距 | 同一組資料拖一筆到極端，兩個量並排，一個跑、一個不動。現成樣板：`SV.boxPlot` |
+| 5 | 面積／方格 | 分數乘法、乘法公式 `(a+b)²`、因式分解 | 重疊區塗深色，圖下即時寫出格數。現成樣板：`SV.binomialSquare`、`SV.diffSquareCut`、`SV.algebraTiles`、`SV.squareGrid`、國小分數 `SV.fractionBar`（`toolkit.md`〈常用樣板〉） |
+| 6 | 枚舉盤 | 兩顆骰子、樹狀圖、機率 | 全部情形固定排好，只讓符合條件的格子變色，分母不動。現成樣板：`SV.outcomeGrid`；統計圖的「改一類看百分率」用 `SV.barChart`、`SV.pieChart`、`SV.histogram` |
+| 7 | 狀態切換 | 六種四邊形、三視圖三個方向、線與面的關係 | 滑桿是「第幾種」，`ival` 顯示名稱不是數字。三視圖有現成樣板 `SV.threeView` |
+| 8 | 驗算器 | 不等式乘除負數要變號、絕對值、無解判斷 | 把對的答案和常見錯答案都代入，即時顯示成立或不成立。不等式的解畫在數線上：`SV.numberLine` 的檢查點 |
+| 9 | 攤平展開 | 柱體、錐體表面積 | 滑桿當攤開進度，0 是立體、1 是展開圖。現成樣板：`SV.solidNet`（圓柱、圓錐改成拖半徑） |
 | 10 | 推理地圖 | 一節的性質串連（平行 → 角相等 → 判別） | 用方框與箭頭把「已知 → 可推得」連起來，點方框跳到對應那頁或鏡頭 |
+| 11 | 列式鷹架 | 一元一次方程式的應用題（和差、倍數） | 先畫線段圖，學生拖未知數讓線段剛好等於已知量，對上時才出現列式。現成樣板：`SV.barModel` |
 
 ## 1. 參數改圖形
 
@@ -3579,7 +4975,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/references/toolkit.m
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/toolkit.md" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_TOOLKIT_MD_CC4C241CC2'
 # 圖形工具 `SV`、`SV.plot`、`SV.lens`、常用樣板
 
-`svg.js` 定義全域的 `SV`；每個函式回傳一段 SVG 字串，用 `+` 接起來再交給章節檔裡的 `svg(vb, inner)` 包裝。`plot.js`、`lens.js` 在載入時把 `plot`、`lens` 掛到 `SV` 上；`templates.js` 掛上七個常用樣板（見最後〈常用樣板〉）。
+`svg.js` 定義全域的 `SV`；每個函式回傳一段 SVG 字串，用 `+` 接起來再交給章節檔裡的 `svg(vb, inner)` 包裝。`plot.js`、`lens.js` 在載入時把 `plot`、`lens` 掛到 `SV` 上；`templates.js` 掛上二十個常用樣板（見最後〈常用樣板〉與〈數線、統計、機率、證明、作圖、立體、應用題、國小〉）。
 
 ## 兩套座標，最常出錯
 
@@ -3750,9 +5146,121 @@ visual: (h) => SV.shadowExplore(h, { h: 1.6, H: 4, ang: 40 })
 
 平行的陽光畫成虛線，人和樹的直角三角形塗色；讀數並列兩個「高 ÷ 影長」。
 
+## 數線、統計、機率、證明、作圖、立體、應用題、國小
+
+寫法、滑桿 id、讀數、參數錯就丟錯誤，都和上面七個一樣。每個樣板預設只有一個滑桿；`fractionBar` 的面積模型預設兩個、`solidNet` 的圓柱加 `vary: ['r', 'h']` 時兩個，給手機看時用 `vary` 留一個；按鈕類的切換都改成滑桿，平板手指拖得到，驗證器也掃得到每一格。
+
+| 樣板 | 用在（課綱） | 滑桿 | 適合的階段 |
+| :-- | :-- | :-- | :-- |
+| `SV.numberLine` | 數線、絕對值、兩點距離（N-7-5）；不等式的解（A-7-8） | 檢查點，或拖某一點 | 具體操作、驗算器 |
+| `SV.barChart` | 長條圖（D-7-1） | 某一類的數量 | 具體操作 |
+| `SV.histogram` | 直方圖、相對次數、累積次數折線圖（D-7-1、D-8-1） | 看第幾組，或組距 | 圖式連結、工作範例 |
+| `SV.pieChart` | 圓形圖、圓心角（D-7-1） | 某一類的數量 | 工作範例 |
+| `SV.boxPlot` | 全距、四分位距、盒狀圖、平均與中位數（D-7-2、D-9-1） | 拖一筆資料 | 具體操作（極端值） |
+| `SV.probTree` | 兩層樹狀圖（D-9-2） | 步驟 | 工作範例 |
+| `SV.outcomeGrid` | 兩顆骰子、兩枚硬幣的枚舉（D-9-3） | 目標值 | 具體操作、交錯練習 |
+| `SV.proofTable` | 兩欄證明（S-9-11、全等與三心的證明） | 步驟 | 工作範例、半完成範例 |
+| `SV.compassSteps` | 尺規作圖（S-8-12） | 步驟 | 工作範例 |
+| `SV.solidNet` | 展開圖、表面積（S-9-13） | 展開進度，或半徑 | 具體操作、圖式連結 |
+| `SV.threeView` | 積木的三視圖（S-7-2） | 從哪一面看 | 具體操作（狀態切換） |
+| `SV.barModel` | 應用題列式（一元一次方程式） | 未知數 | 具體操作 → 工作範例 |
+| `SV.fractionBar` | 國小分數、等值分數、分數乘法（見 `elementary.md`） | 塗幾份、切幾份 | 具體操作、圖式連結 |
+
+### 數線 `SV.numberLine`
+
+```js
+visual: (h) => SV.numberLine(h, { min: -5, max: 5, ineq: 'x>-2' })                 // 解集合＋「檢查點」滑桿
+visual: (h) => SV.numberLine(h, { ineq: ['x>=-1', 'x<3'] })                           // 兩層：每一條都成立才算
+visual: (h) => SV.numberLine(h, { points: [{ x: -3, label: 'A' }, { x: 2, label: 'B' }], distance: ['A', 'B'], move: { point: 'A' } })
+// 其他：tick、labelEvery、sets:[{ from:-2, to:null, open:[true,false], label }]、probe:{ value, step } 或 false
+```
+
+- 解集合畫成數線上方的折線（課本的畫法），端點**空心＝不包含、實心＝包含**；檢查點拖到端點時，讀數會說明為什麼。
+- `ineq` 支援 `x>a`、`x≥a`／`x>=a`、`a<x≦b` 這類寫法，`a` 可以是小數或 `1/2`。端點要在 `min`～`max` 之內。
+
+### 統計圖 `SV.barChart`、`SV.histogram`、`SV.pieChart`、`SV.boxPlot`
+
+```js
+SV.barChart(h, { cats: ['國文', '英文', '數學'], values: [12, 8, 15], unit: '人', edit: '數學', max: 25 })   // percent:true 長條上寫百分率
+SV.histogram(h, { edges: [40, 50, 60, 70, 80, 90, 100], counts: [2, 5, 9, 12, 8, 4], unit: '人', xLabel: '分數' })
+SV.histogram(h, { edges: […], counts: […], view: 'cumulative' })      // 累積次數折線圖；'cumRelative' 是累積相對次數（%）
+SV.histogram(h, { data: [42, 47, …], widths: [5, 10, 20], width: 10, start: 40 })   // 同一組資料換組距
+SV.pieChart(h, { cats: ['走路', '腳踏車', '公車'], values: [12, 8, 14], unit: '人', edit: '腳踏車' })
+SV.boxPlot(h, { data: [52, 58, 61, …, 95], label: '甲班', compare: [{ label: '乙班', data: […] }], max: 130 })
+```
+
+- 組界一律**含下限、不含上限**，讀數會寫出來；最大值剛好在最後一個組界時自動多開一組。次數的 y 軸刻度只用整數。
+- 圓形圖從 12 點鐘順時針排，右邊列出數量、百分率、圓心角；拖的那一類標出圓心角。
+- 盒狀圖預設拖**最大值**（`edit: 'min'` 或索引可換），讀數會比對一開始的值，說出全距、四分位距、中位數、平均哪幾個變了。四分位數用國中作法：先取中位數把資料分成前後兩半（奇數筆時中位數不列入），各半再取中位數。
+
+### 機率 `SV.probTree`、`SV.outcomeGrid`
+
+```js
+SV.probTree(h, { first: [{ label: '紅', p: '2/5' }, { label: '白', p: '3/5' }],
+  second: [[{ label: '紅', p: '1/4' }, { label: '白', p: '3/4' }], [{ label: '紅', p: '2/4' }, { label: '白', p: '2/4' }]],   // 取後不放回：每支一組
+  event: ['紅紅', '白白'], eventLabel: '兩球同色' })                     // second 寫成一組時，每一支後面都一樣
+SV.outcomeGrid(h, { target: { value: 7 } })                              // 兩顆骰子點數和；op:'product'|'diff'，cmp:'>='…
+SV.outcomeGrid(h, { rows: ['正', '反'], cols: ['正', '反'], op: 'pair', event: (r, c) => r !== c, eventLabel: '一正一反' })
+```
+
+- 樹狀圖逐步出現：第一層 → 第二層 → 路徑相乘 → 符合事件的相加；機率用分數精確計算，**每一組分支加起來不是 1 就報錯**。課綱以兩層為限，所以只做兩層、最多 12 條路徑。`p` 可寫 `'1/4'` 或 `0.25`，畫面一律約分（`2/4` 會顯示 `1/2`）。
+- 枚舉表的分母固定是格子總數，只有符合的格子變色。`event` 是固定事件（不出滑桿），`target` 是可拖的目標值。
+
+### 兩欄證明 `SV.proofTable`
+
+```js
+SV.proofTable(h, {
+  given: '\\(\\overline{AB}=\\overline{AC}\\)，D 是 \\(\\overline{BC}\\) 的中點', prove: '\\(\\angle B=\\angle C\\)',
+  reveal: 'reason',                       // 先出敘述、下一步才出理由（讓學生先想）；'row' 一次一整列
+  rows: [{ s: '\\(\\overline{AB}=\\overline{AC}\\)', r: '已知' }, …, { s: '…', mask: true }],   // mask：理由留「？」
+  fig: { vb: '0 0 240 175', draw: (n) => '…SVG…' },   // 選填：n 是已出現的敘述列數，用來把那一步用到的邊塗紅
+})
+```
+
+- 文字可以用 `\\( \\)`，換步驟時會重新排版。半完成範例用 `mask`，並把頁面 `phase` 設成「半完成範例」。
+- 這是教學用的示範與半完成範例；要出證明題給學生寫，交給 `math-practice-kit`。
+
+### 尺規作圖 `SV.compassSteps`
+
+```js
+SV.compassSteps(h, { preset: 'perpBisector' })   // 中垂線；另有 angleBisector、perpFromPoint（過線外一點作垂線）、perpAtPoint、copySegment、copyAngle
+SV.compassSteps(h, { preset: 'perpBisector', r: 150 })   // 改圓規張開的距離；太小（兩弧不相交）會報錯
+```
+
+- 前面幾步保留成灰色的作圖痕跡，這一步用橘色；拖到一半時畫出圓規（針尖、筆尖）或直尺。交點由程式計算，圖上的點一定在弧上。
+- 自訂作圖：不給 `preset`，改給 `pts`（螢幕座標）、`given`、`steps`。步驟可用 `arc`（圓心、半徑、起訖角度、名字）、`seg`／`ray`／`line`（`final:true` 是作圖結果）、`meet`（兩條弧或線的交點，`pick` 選哪一個）、`right`、`ticks`、`angles`。完整欄位寫在 `templates.js` 這個樣板的註解。
+
+### 立體 `SV.solidNet`、`SV.threeView`
+
+```js
+SV.solidNet(h, { solid: 'cuboid', a: 4, b: 3, c: 2 })   // cube、triPrism（sides:[3,4,5], h）、squarePyramid（a、s 斜高）、tetrahedron
+SV.solidNet(h, { solid: 'cylinder', r: 2, h: 5 })       // 拖半徑：長方形的長＝底圓周長；vary:['r','h'] 兩個滑桿
+SV.solidNet(h, { solid: 'cone', r: 3, l: 8 })           // 拖半徑：扇形圓心角＝360°×r÷l
+SV.threeView(h, { heights: [[1, 0, 0], [2, 1, 0], [3, 1, 1]], views: ['front', 'top', 'right', 'left'] })
+```
+
+- 多面體：0% 是立體、100% 是展開圖，同一個顏色是同一面，讀數一直顯示表面積算式；攤開時鏡頭會慢慢拉遠、轉成正上方。
+- `heights` 寫成**上視圖的樣子**：第一列是最後面一排、最後一列是最前面一排，每格是那一疊有幾個（0～5）。右視圖裡最前面一排在左邊；讀數會提醒這件事。
+
+### 應用題線段圖 `SV.barModel`
+
+```js
+SV.barModel(h, { unit: 'x', bars: [{ label: '弟弟', parts: [{ u: 1 }] }, { label: '哥哥', parts: [{ u: 3 }, { c: 20 }] }],
+  total: 180, x: { min: 10, max: 60, step: 5, value: 20 } })                     // 兩條合起來 180
+SV.barModel(h, { bars: [{ label: '妹妹', parts: [{ u: 1 }] }, { label: '姊姊', parts: [{ u: 2 }, { c: -10 }] }],
+  diff: { bars: [1, 0], value: 25 }, x: { min: 10, max: 60, step: 5 } })         // 第 1 條比第 0 條多 25
+```
+
+- `{ u: n }` 是 n 段未知數，`{ c: k }` 是多 k，`{ c: -k }` 是少 k（畫成虛線）。拖到剛好時讀數變綠並寫出列式，同時呼叫 `window.deckAnswered()`（這頁的解說影片會解鎖）。
+- 答案必須剛好落在滑桿刻度上，否則報錯；`x.min` 要讓每一條都是正的長度。
+
+### 國小分數條 `SV.fractionBar`
+
+`mode: 'bar'`（塗幾份）、`'equiv'`（等值分數）、`'area'`（分數乘法面積模型）。用法與國小的處理見 `elementary.md`。
+
 ### 作答後解鎖解說影片
 
-自訂互動判定學生答對時，呼叫 `window.deckAnswered()`，這一頁的解說影片就會解鎖（`page-spec.md`〈解說影片〉）。
+自訂互動判定學生答對時，呼叫 `window.deckAnswered()`，這一頁的解說影片就會解鎖（`page-spec.md`〈解說影片〉）。`SV.barModel` 拖到正確答案時會自動呼叫。
 
 ## 字型缺字
 
@@ -4342,6 +5850,10 @@ Subcommands
   sync                      shallow-clone or fast-forward the local clone (never touches the shared copy)
   books                     list B1-B6 chapters and which review-deck folder holds each book
   curriculum [--code X]     show curriculum codes (學習內容 / 學習表現)
+  prereq --code A-8-7 [--depth 3] [--json]      prerequisite chain for one 學習內容 code; links that the
+                            curriculum text does not state are marked 推測 (inferred)
+  --extra <table.json> (or $MATH_CURRICULUM_EXTRA) adds a user-supplied code table, e.g. 國小 codes,
+                            in the same shape as curriculum_108.json's 學習內容
   slides --book B4 [--ch N] [--keyword K]       list review-deck slides (needs node)
   slide <file#index>        print one slide as text (title, points, formula, example, visual source)
   questions [filters] [--json]                  search the question bank (--json prints one JSON array)
@@ -4489,18 +6001,180 @@ def cmd_books(a):
     return 0
 
 
+NO_ELEMENTARY = ("CURRICULUM no-elementary：課綱資料只有國中（7～9 年級）的代碼。國小代碼請照 "
+                 "references/elementary.md：用 --extra 給國小代碼表，或請使用者提供課本或教師手冊上的代碼；不要憑記憶編。")
+
+
+def load_contents(repo: Path, extra):
+    """學習內容代碼表：教材 repo 的 curriculum_108.json，再併上 --extra（例如使用者整理的國小代碼表）。"""
+    cur = load_json(repo / "會考題庫/data/curriculum_108.json")
+    table = dict(cur["學習內容"])
+    path = extra or os.environ.get("MATH_CURRICULUM_EXTRA")
+    if path:
+        ext = load_json(Path(path).expanduser())
+        table.update(ext.get("學習內容", ext))
+    return cur, table, bool(path)
+
+
+def parse_code(code: str):
+    """'A-8-7' → ('A', 8, 7)；國小的 'N-5-10' 也一樣；學習表現（小寫開頭）回傳 None。"""
+    parts = code.strip().split("-")
+    if len(parts) != 3 or not parts[0].isalpha() or not parts[0].isupper() or not parts[1].isdigit() or not parts[2].isdigit():
+        return None
+    return parts[0], int(parts[1]), int(parts[2])
+
+
 def cmd_curriculum(a):
     repo = need_repo(resolve_repo(a.repo))
-    cur = load_json(repo / "會考題庫/data/curriculum_108.json")
+    cur, table, has_extra = load_contents(repo, a.extra)
     code = (a.code or "").lower()
-    for k, v in cur["學習內容"].items():
+    hits = 0
+    for k, v in table.items():
         if code and code not in k.lower():
             continue
+        hits += 1
         print(f"{k}  [{v.get('book', '')} {v.get('chapter', '')}]  {v.get('desc', '')}")
     for k, v in cur["學習表現"].items():
         if code and code not in k.lower():
             continue
+        hits += 1
         print(f"{k}  {v}")
+    pc = parse_code(a.code or "X-0-0") if a.code and a.code.count("-") == 2 else None
+    grade = pc[1] if pc else (int(a.code.split("-")[1]) if a.code and len(a.code.split("-")) > 1 and a.code.split("-")[1].isdigit() else None)
+    if not hits and grade is not None and grade <= 6:
+        print(NO_ELEMENTARY if not has_extra else "CURRICULUM not-found：--extra 的代碼表裡也沒有這個代碼", file=sys.stderr)
+        return 3
+    return 0
+
+
+# ---------- prereq：先備知識鏈 ----------
+# 課綱沒有寫「先備」欄位。只有「課綱敘述直接提到另一條的名稱」算有資料根據；其他連結都標「推測」：
+#   同章前一條（課綱流水號，課本順序可能不同）、主題關聯（下面的內建對照）、同主題上一個年級、國小先備。
+BOOK_ORDER = {"B1": 1, "B2": 2, "B3": 3, "B4": 4, "B5": 5, "B6": 6}
+# 內建的主題關聯（直接先備，跨章或跨主題）。全部當成「推測」顯示；要改就改這裡。
+KEY_LINKS = {
+    "N-7-2": ["N-7-1", "N-7-6"], "N-7-4": ["N-7-3"], "N-7-5": ["N-7-3"], "N-7-6": ["N-7-3"], "N-7-7": ["N-7-6"],
+    "N-7-8": ["N-7-7"], "N-7-9": ["N-7-2"], "A-7-1": ["N-7-4"], "A-7-2": ["A-7-1"], "A-7-3": ["A-7-2", "N-7-3"],
+    "A-7-4": ["A-7-2"], "A-7-5": ["A-7-4", "A-7-3"], "A-7-6": ["A-7-4", "G-7-1"], "A-7-7": ["A-7-2"],
+    "A-7-8": ["A-7-7", "A-7-3", "N-7-5"], "G-7-1": ["N-7-5"], "S-7-2": ["S-7-1"], "S-7-3": ["S-7-1"], "S-7-4": ["S-7-3"],
+    "S-7-5": ["S-7-4"], "D-7-2": ["D-7-1"], "N-8-1": ["N-7-6"], "N-8-2": ["N-8-1"], "N-8-3": ["A-7-1"], "N-8-4": ["N-8-3"],
+    "N-8-5": ["N-8-4"], "N-8-6": ["N-8-3", "N-7-7"], "A-8-1": ["A-7-1", "N-7-7"], "A-8-2": ["A-7-1"], "A-8-3": ["A-8-2", "A-8-1"],
+    "A-8-4": ["A-8-3"], "A-8-5": ["A-8-4", "A-8-1"], "A-8-6": ["A-7-2", "A-8-2"], "A-8-7": ["A-8-5", "A-8-6", "N-8-1"],
+    "G-8-1": ["S-8-6", "G-7-1", "N-8-1"], "F-8-1": ["G-7-1", "A-7-1"], "F-8-2": ["F-8-1", "A-7-6"], "D-8-1": ["D-7-1"],
+    "S-8-1": ["S-7-1"], "S-8-2": ["S-8-1"], "S-8-3": ["S-8-1"], "S-8-4": ["S-7-4"], "S-8-5": ["S-8-4"], "S-8-6": ["N-8-1", "S-7-3"],
+    "S-8-7": ["S-8-6"], "S-8-8": ["S-8-5", "S-8-1"], "S-8-9": ["S-8-3", "S-8-5"], "S-8-10": ["S-8-9", "S-7-5"],
+    "S-8-11": ["S-8-9", "S-8-8"], "S-8-12": ["S-7-3", "S-8-5"], "N-9-1": ["N-7-9"], "S-9-1": ["N-7-9", "S-8-4"],
+    "S-9-2": ["S-9-1", "S-8-5"], "S-9-3": ["S-9-2", "S-8-3"], "S-9-4": ["S-9-2", "S-8-6"], "S-9-5": ["S-7-1"],
+    "S-9-6": ["S-9-5", "S-8-8"], "S-9-7": ["S-7-3", "S-8-6"], "S-9-8": ["S-8-12", "S-7-3"], "S-9-9": ["S-8-12", "S-8-5"],
+    "S-9-10": ["S-9-3"], "S-9-11": ["S-8-5", "S-8-3"], "S-9-12": ["S-8-3", "S-7-3"], "S-9-13": ["S-7-2", "S-9-5"],
+    "F-9-1": ["F-8-1"], "F-9-2": ["F-9-1", "A-8-7", "F-8-2"], "D-9-1": ["D-7-2"], "D-9-2": ["N-7-3"], "D-9-3": ["D-9-2"],
+}
+# 七年級起點的國小先備（課綱資料沒有國小代碼，只寫主題）
+ELEMENTARY_HINTS = {
+    "N-7-1": "因數與倍數", "N-7-3": "分數、小數的四則運算", "N-7-9": "比與比值", "A-7-1": "用符號（□、x）代表數（國小 R 主題）",
+    "S-7-1": "基本平面圖形與角", "S-7-2": "正方體、長方體與柱體", "D-7-1": "長條圖、折線圖、圓形圖", "S-9-5": "圓周率、圓周長與圓面積",
+    "S-8-2": "三角形內角和", "D-9-2": "分數與可能性",
+}
+
+
+def _order(info, grade):
+    ch = "".join(ch for ch in str(info.get("chapter", "")) if ch.isdigit())
+    return (grade, BOOK_ORDER.get(info.get("book", ""), 0), int(ch) if ch else 0)
+
+
+def _title(desc):
+    return str(desc).split("：")[0].strip()
+
+
+def direct_prereqs(code, table):
+    """回傳 [(代碼或 None, 說明, 是否推測)]；代碼是 None 時是國小先備提示。"""
+    me = parse_code(code)
+    info = table[code]
+    myord = _order(info, me[1])
+    out, seen = [], set()
+
+    def add(c, why, guess):
+        if c and (c in seen or c == code or c not in table):
+            return
+        seen.add(c)
+        out.append((c, why, guess))
+
+    desc = str(info.get("desc", ""))
+    for c, v in table.items():
+        pc = parse_code(c)
+        if not pc or c == code or pc[1] > me[1] or _order(v, pc[1]) > myord:
+            continue
+        t = _title(v.get("desc", ""))
+        if len(t) >= 2 and t in desc and t != _title(desc):
+            add(c, f"課綱敘述提到「{t}」", False)
+    for c in KEY_LINKS.get(code, []):
+        add(c, "主題關聯", True)
+    if code not in KEY_LINKS:   # 沒有內建對照時（例如 --extra 的國小代碼）才用同章流水號推
+        same = [c for c, v in table.items() if (pc := parse_code(c)) and pc[0] == me[0] and pc[1] == me[1] and pc[2] < me[2]
+                and v.get("book") == info.get("book") and v.get("chapter") == info.get("chapter")
+                and code not in KEY_LINKS.get(c, [])]
+        if same:
+            add(max(same, key=lambda c: parse_code(c)[2]), "同章前一條（流水號順序）", True)
+    if not out:
+        strand = {"A": "R", "F": "R"}.get(me[0], me[0]) if me[1] == 7 else me[0]
+        prev = [c for c in table if (pc := parse_code(c)) and pc[0] in (me[0], strand) and pc[1] == me[1] - 1]
+        if prev:
+            add(max(prev, key=lambda c: parse_code(c)[2]), "同主題上一個年級", True)
+    has_elem = any(c and parse_code(c)[1] <= 6 for c, _, _ in out)
+    if not has_elem and (code in ELEMENTARY_HINTS or (me[1] == 7 and not out)):
+        out.append((None, f"國小先備：{ELEMENTARY_HINTS.get(code, '同主題的國小高年級內容')}（課綱資料沒有國小代碼）", True))
+    return out
+
+
+def cmd_prereq(a):
+    repo = need_repo(resolve_repo(a.repo))
+    _, table, has_extra = load_contents(repo, a.extra)
+    code = a.code.strip()
+    pc = parse_code(code)
+    if not pc:
+        sys.exit("prereq 只接受學習內容代碼，例如 A-8-7（學習表現 a-IV-1 這類不行；只給 A-8 這種前綴也不行）")
+    if code not in table:
+        if pc[1] <= 6:
+            print(NO_ELEMENTARY if not has_extra else f"PREREQ not-found：--extra 的代碼表裡沒有 {code}", file=sys.stderr)
+            return 3
+        sys.exit(f"PREREQ not-found：課綱裡沒有 {code}（用 curriculum --code {pc[0]}-{pc[1]} 看這一年級有哪些）")
+    shown = set()
+
+    def node(c, depth):
+        v = table[c]
+        item = {"code": c, "title": _title(v.get("desc", "")), "book": v.get("book", ""), "chapter": v.get("chapter", ""), "prereqs": []}
+        if c in shown or depth >= a.depth:
+            item["more"] = c in shown
+            shown.add(c)
+            return item
+        shown.add(c)
+        for d, why, guess in direct_prereqs(c, table):
+            if d is None:
+                item["prereqs"].append({"code": None, "title": why, "basis": "推測", "prereqs": []})
+                continue
+            child = node(d, depth + 1)
+            child["basis"] = ("推測：" if guess else "依據：") + why
+            item["prereqs"].append(child)
+        return item
+
+    tree = node(code, 0)
+    if a.json:
+        print(json.dumps(tree, ensure_ascii=False, indent=1))
+        return 0
+
+    def show(it, prefix, last, top):
+        where = f" [{it['book']} {it['chapter']}]" if it.get("book") else ""
+        tail = "" if top else f"　{it.get('basis', '')}"
+        more = "（上面列過）" if it.get("more") else ""
+        line = it["title"] if it["code"] is None else f"{it['code']} {it['title']}{where}{more}"
+        print(line + tail if top else f"{prefix}{'└─ ' if last else '├─ '}{line}{tail}")
+        kids = it["prereqs"]
+        for k, ch in enumerate(kids):
+            show(ch, prefix + ("" if top else ("   " if last else "│  ")), k == len(kids) - 1, False)
+
+    show(tree, "", True, True)
+    print("-- 依據＝課綱敘述直接提到；推測＝依年級、主題與內建對照推的（同章前一條只看流水號，課本順序可能不同）。"
+          "排先備頁前請對照學生用的課本目錄。--depth 調層數。")
     return 0
 
 
@@ -4664,11 +6338,14 @@ def cmd_notes(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", help="content repo path (overrides $MATH_CONTENT_REPO)")
+    ap.add_argument("--extra", help="extra 學習內容 code table JSON, e.g. 國小 codes (or $MATH_CURRICULUM_EXTRA)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("path")
     s = sub.add_parser("sync"); s.add_argument("--remote")
     sub.add_parser("books")
     s = sub.add_parser("curriculum"); s.add_argument("--code")
+    s = sub.add_parser("prereq"); s.add_argument("--code", required=True); s.add_argument("--depth", type=int, default=2)
+    s.add_argument("--json", action="store_true")
     s = sub.add_parser("slides"); s.add_argument("--book", required=True); s.add_argument("--ch", type=int)
     s.add_argument("--keyword"); s.add_argument("--section", help="只列這一節，例如 4-1")
     s = sub.add_parser("slide"); s.add_argument("ref", help="例如 複習網站/ch4.js#3")
@@ -4684,7 +6361,7 @@ def main():
     a = ap.parse_args()
     return {"path": cmd_path, "sync": cmd_sync, "books": cmd_books, "curriculum": cmd_curriculum,
             "slides": cmd_slides, "slide": cmd_slide, "questions": cmd_questions, "concepts": cmd_concepts,
-            "notes": cmd_notes}[a.cmd](a)
+            "notes": cmd_notes, "prereq": cmd_prereq}[a.cmd](a)
 
 
 if __name__ == "__main__":
@@ -4697,7 +6374,9 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/geometry_renderer.py" <<'A
 #!/usr/bin/env python3
 """
 geometry_renderer.py — 國中數學幾何圖形 SVG 產生器
-支援：三角形、四邊形、圓、坐標平面、立體圖形、平行線、三角形三心
+支援：三角形、四邊形、圓、坐標平面、立體圖形、平行線、三角形三心、相似三角形
+math-concept-page 新增：數線 number_line、長條圖 bar_chart、直方圖 histogram、圓形圖 pie_chart、
+盒狀圖 box_plot、機率樹狀圖 prob_tree、三視圖 three_view、展開圖 net（文字用 CJK 字型，可寫中文）
 
 Usage:
   python3 geometry_renderer.py <spec.json> <output_dir/>
@@ -4814,10 +6493,11 @@ class SVGCanvas:
         )
 
     # ── 文字 ───────────────────────────────────────────
-    def text(self, x, y, s, size=13, anchor='middle', color='#222', bold=False, italic=False):
+    def text(self, x, y, s, size=13, anchor='middle', color='#222', bold=False, italic=False, family=None):
         style = []
         if bold:   style.append('font-weight:bold')
         if italic: style.append('font-style:italic')
+        if family: style.append(f'font-family:{family}')   # math-concept-page：中文圖說用 CJK 字型清單
         sa = f' style="{";".join(style)}"' if style else ''
         self._els.append(
             f'<text x="{self._f(x)}" y="{self._f(y)}" font-size="{size}" '
@@ -5734,6 +7414,581 @@ def render_similar_triangles(c, cfg):
 
 
 # ══════════════════════════════════════════════════════
+# math-concept-page 新增：數線、統計圖、機率樹狀圖、三視圖、展開圖
+# 這幾種圖常有中文（類別名稱、視圖名稱），文字一律用 CJK 字型清單，轉 PNG 時不會變方框。
+# ══════════════════════════════════════════════════════
+
+from fractions import Fraction
+from html import escape as _esc
+
+CJK_FONT = "'Microsoft JhengHei','PingFang TC','Noto Sans TC','Heiti TC',sans-serif"
+PALETTE = ['#2563eb', '#ea580c', '#0d9488', '#7c3aed', '#e11d48', '#059669', '#d97706', '#0891b2']
+FILLS = ['#dbe7fb', '#fde3cf', '#d3efeb', '#e6dcfb', '#fbd5dd', '#d5f0e4', '#fbe7c6', '#d2eef4']
+
+
+def _t(c, x, y, s, size=12, anchor='middle', color='#222', bold=False, italic=False):
+    """中文安全的文字：跳脫 < > &，字型用 CJK 清單。
+    微軟正黑體沒有數學負號 U+2212（轉 PNG 會變方框），一律改成一般的減號；≧ ≦ 有字，可以用。"""
+    s = str(s).replace('−', '-').replace('>=', '≧').replace('<=', '≦')
+    c.text(x, y, _esc(s), size=size, anchor=anchor, color=color, bold=bold, italic=italic, family=CJK_FONT)
+
+
+def _num(v):
+    v = float(v)
+    return str(int(round(v))) if abs(v - round(v)) < 1e-9 else f"{v:.2f}".rstrip('0').rstrip('.')
+
+
+def _nice_step(top, n=5, integer=False):
+    """integer=True：次數、人數這類軸，刻度不出現 2.5"""
+    raw = max(top, 1e-9) / n
+    p = 10 ** math.floor(math.log10(raw))
+    for m in ((1, 2, 5, 10) if integer else (1, 2, 2.5, 5, 10)):
+        if m * p >= raw - 1e-12:
+            return max(1, round(m * p)) if integer else m * p
+    return 10 * p
+
+
+def _y_axis(c, x0, y0, w, h, y_max, step, unit='', fmt=None):
+    """直式 y 軸與格線；回傳 Y(v)"""
+    Y = lambda v: y0 - v / y_max * h
+    k = 0
+    while k * step <= y_max + 1e-9:
+        v = k * step
+        c.line(x0, Y(v), x0 + w, Y(v), color='#222' if k == 0 else '#e3e8f0', width=1.5 if k == 0 else 0.8)
+        _t(c, x0 - 5, Y(v), fmt(v) if fmt else _num(v), size=10, anchor='end', color='#555')
+        k += 1
+    c.line(x0, y0, x0, y0 - h - 6, color='#222', width=1.5)
+    if unit:
+        _t(c, x0 - 4, y0 - h - 14, f'({unit})', size=10, anchor='end', color='#555')
+    return Y
+
+
+def _parse_ineq(src):
+    import re
+    s = re.sub(r'\s+', '', str(src)).replace('−', '-').replace('≧', '>=').replace('≥', '>=').replace('≦', '<=').replace('≤', '<=')
+    num = r'(-?\d+(?:\.\d+)?(?:/\d+)?)'
+    f = lambda t: float(Fraction(t))
+    m = re.fullmatch(rf'([a-zA-Z])(<=|>=|<|>){num}', s)
+    if m:
+        return ({'lo': f(m[3]), 'lo_in': m[2] == '>=', 'hi': math.inf, 'hi_in': False} if m[2][0] == '>'
+                else {'lo': -math.inf, 'lo_in': False, 'hi': f(m[3]), 'hi_in': m[2] == '<='})
+    m = re.fullmatch(rf'{num}(<=|>=|<|>)([a-zA-Z])', s)
+    if m:
+        return ({'lo': f(m[1]), 'lo_in': m[2] == '<=', 'hi': math.inf, 'hi_in': False} if m[2][0] == '<'
+                else {'lo': -math.inf, 'lo_in': False, 'hi': f(m[1]), 'hi_in': m[2] == '>='})
+    m = re.fullmatch(rf'{num}(<=|<)([a-zA-Z])(<=|<){num}', s)
+    if m:
+        return {'lo': f(m[1]), 'lo_in': m[2] == '<=', 'hi': f(m[5]), 'hi_in': m[4] == '<='}
+    raise ValueError(f'number_line：看不懂不等式「{src}」')
+
+
+def render_number_line(c, cfg):
+    """
+    數線
+    config:
+      range: [-5, 5]   tick: 1   label_every: 1
+      points: [{'x': -3, 'label': 'A'}]
+      ineq: 'x>-2'（或陣列，一層一條）  sets: [{'from': -2, 'to': None, 'open': [True, False], 'label': ''}]
+      distance: ['A', 'B']   show_set_labels: False（不等式寫在折線上）
+    """
+    W, H = c.w, c.h
+    lo, hi = cfg.get('range', [-5, 5])
+    tick = cfg.get('tick', 1)
+    every = cfg.get('label_every', 1)
+    raw = [{'ineq': q} for q in ([cfg['ineq']] if isinstance(cfg.get('ineq'), str) else cfg.get('ineq', []))] + cfg.get('sets', [])
+    sets = []
+    for s in raw:
+        if 'ineq' in s:
+            b = _parse_ineq(s['ineq'])
+        else:
+            op = s.get('open', [False, False])
+            b = {'lo': -math.inf if s.get('from') is None else float(s['from']), 'hi': math.inf if s.get('to') is None else float(s['to']),
+                 'lo_in': not op[0], 'hi_in': not op[1]}
+        b['label'] = s.get('label', s.get('ineq', '') if cfg.get('show_set_labels') else '')
+        sets.append(b)
+    x0, x1 = 26, W - 30
+    ay = H - 40
+    X = lambda v: x0 + (v - lo) / (hi - lo) * (x1 - x0)
+    c.arrow(x0 - 10, ay, x1 + 18, ay, color='#222', width=1.6)
+    n = int(round((hi - lo) / tick))
+    for k in range(n + 1):
+        v = lo + k * tick
+        zero = abs(v) < 1e-9
+        c.line(X(v), ay - (7 if zero else 5), X(v), ay + (7 if zero else 5), color='#222', width=1.6 if zero else 1.2)
+        if k % every == 0 or zero:
+            _t(c, X(v), ay + 17, _num(v), size=11, bold=zero)
+    colors = ['#2563eb', '#ea580c', '#0d9488']
+    for i, b in enumerate(sets):
+        col = b.get('color', colors[i % 3])
+        y = ay - 22 - 20 * i
+        xl = X(b['lo']) if math.isfinite(b['lo']) else x0 - 4
+        xr = X(b['hi']) if math.isfinite(b['hi']) else x1 + 8
+        c.line(xl, y, xr, y, color=col, width=2.6)
+        if math.isfinite(b['lo']):
+            c.line(xl, y, xl, ay - 5, color=col, width=1.8)
+        else:
+            c.arrow(xl + 10, y, xl - 8, y, color=col, width=2.6)
+        if math.isfinite(b['hi']):
+            c.line(xr, y, xr, ay - 5, color=col, width=1.8)
+        else:
+            c.arrow(xr - 10, y, xr + 8, y, color=col, width=2.6)
+        for e, inc in ((b['lo'], b['lo_in']), (b['hi'], b['hi_in'])):
+            if math.isfinite(e):
+                c.circle(X(e), ay, 4.6, fill=col if inc else 'white', stroke=col, width=2)
+        if b['label']:
+            anchor_x = (xl + xr) / 2 if math.isfinite(b['lo']) and math.isfinite(b['hi']) else (xl + 6 if math.isfinite(b['lo']) else xr - 6)
+            _t(c, anchor_x, y - 9, b['label'], size=11, color=col,
+               anchor='middle' if math.isfinite(b['lo']) and math.isfinite(b['hi']) else ('start' if math.isfinite(b['lo']) else 'end'))
+    named = {}
+    for p in cfg.get('points', []):
+        px = X(float(p['x']))
+        c.dot(px, ay, r=4, color=p.get('color', '#7c3aed'))
+        if p.get('label'):
+            _t(c, px, ay - 12, p['label'], size=12, color=p.get('color', '#7c3aed'), italic=True)
+            named[p['label']] = float(p['x'])
+    d = cfg.get('distance')
+    if d and d[0] in named and d[1] in named:
+        a, b = sorted((X(named[d[0]]), X(named[d[1]])))
+        y = ay - 30 - 20 * len(sets)
+        c.line(a, y, b, y, color='#7c3aed', width=1.2)
+        c.line(a, y - 4, a, y + 4, color='#7c3aed', width=1.2)
+        c.line(b, y - 4, b, y + 4, color='#7c3aed', width=1.2)
+        _t(c, (a + b) / 2, y - 8, cfg.get('distance_label', _num(abs(named[d[0]] - named[d[1]]))), size=11, color='#7c3aed')
+
+
+def _cats(cfg, who):
+    cats = [str(x) for x in cfg.get('categories', cfg.get('labels', []))]
+    vals = [float(v) for v in cfg.get('values', [])]
+    if not cats or len(cats) != len(vals):
+        raise ValueError(f'{who}：categories 與 values 要一樣多')
+    if any(v < 0 for v in vals):
+        raise ValueError(f'{who}：數量不能是負的')
+    return cats, vals
+
+
+def render_bar_chart(c, cfg):
+    """
+    長條圖
+    config: categories: ['A','B']  values: [12, 8]  y_max  y_step  unit: '人'  title
+            show_values: True  highlight: 'B'（或索引）  x_label  y_label
+    """
+    W, H = c.w, c.h
+    cats, vals = _cats(cfg, 'bar_chart')
+    top = max(vals + [1])
+    step = cfg.get('y_step') or _nice_step(top, 5, all(float(v).is_integer() for v in vals))
+    y_max = cfg.get('y_max') or math.ceil(top / step - 1e-9) * step
+    x0, y0 = 46, H - 30
+    w, h = W - x0 - 12, H - 30 - (40 if cfg.get('title') else 28)
+    Y = _y_axis(c, x0, y0, w, h, y_max, step, cfg.get('unit', ''))
+    hl = cfg.get('highlight')
+    hl = cats.index(hl) if isinstance(hl, str) and hl in cats else hl
+    slot = w / len(vals)
+    bw = min(40, slot * 0.6)
+    for i, v in enumerate(vals):
+        cx = x0 + slot * (i + 0.5)
+        on = i == hl
+        c.polygon([(cx - bw / 2, Y(v)), (cx + bw / 2, Y(v)), (cx + bw / 2, y0), (cx - bw / 2, y0)],
+                  fill='#fde3cf' if on else '#dbe7fb', stroke='#ea580c' if on else '#2563eb', width=1.4)
+        if cfg.get('show_values', True):
+            _t(c, cx, Y(v) - 8, _num(v), size=10.5, color='#ea580c' if on else '#2563eb')
+        _t(c, cx, y0 + 13, cats[i], size=11)
+    if cfg.get('title'):
+        _t(c, W / 2, 14, cfg['title'], size=12.5, bold=True)
+    if cfg.get('x_label'):
+        _t(c, W - 4, y0 + 26, cfg['x_label'], size=10, anchor='end', color='#555')
+    if cfg.get('y_label'):
+        _t(c, x0 + 4, y0 - h - 14, cfg['y_label'], size=10, anchor='start', color='#555')
+
+
+def render_histogram(c, cfg):
+    """
+    直方圖與次數折線圖
+    config: edges: [40,50,...]  counts: [2,5,...]   或 data: [...] ＋ width: 10 ＋ start: 40
+            kind: 'histogram' | 'polygon'（次數分配折線圖，點在組中點）| 'cumulative'（累積次數折線圖）| 'cumulative_relative'（%）
+            unit: '人'  x_label  show_values: True
+    組界一律含下限、不含上限。
+    """
+    W, H = c.w, c.h
+    if cfg.get('data'):
+        data = [float(x) for x in cfg['data']]
+        width = float(cfg['width'])
+        start = float(cfg.get('start', math.floor(min(data) / width) * width))
+        edges = [start]
+        while edges[-1] <= max(data):
+            edges.append(round(edges[-1] + width, 6))
+        counts = [0] * (len(edges) - 1)
+        for x in data:
+            counts[min(len(counts) - 1, int(math.floor((x - start) / width + 1e-9)))] += 1
+    else:
+        edges = [float(e) for e in cfg.get('edges', [])]
+        counts = [int(x) for x in cfg.get('counts', [])]
+    if len(edges) != len(counts) + 1 or len(counts) < 1:
+        raise ValueError('histogram：edges 要比 counts 多一個')
+    kind = cfg.get('kind', 'histogram')
+    tot = sum(counts) or 1
+    cum, s = [], 0
+    for k in counts:
+        s += k
+        cum.append(s)
+    x0, y0 = 46, H - 32
+    w, h = W - x0 - 18, H - 32 - 30
+    X = lambda v: x0 + (v - edges[0]) / (edges[-1] - edges[0]) * w
+    rel = kind == 'cumulative_relative'
+    top = 100 if rel else (tot if kind == 'cumulative' else max(counts + [1]))
+    step = 20 if rel else _nice_step(top, 5, True)
+    y_max = 100 if rel else math.ceil(top / step - 1e-9) * step
+    Y = _y_axis(c, x0, y0, w, h, y_max, step, '%' if rel else cfg.get('unit', ''))
+    if kind == 'histogram':
+        for i, k in enumerate(counts):
+            c.polygon([(X(edges[i]), Y(k)), (X(edges[i + 1]), Y(k)), (X(edges[i + 1]), y0), (X(edges[i]), y0)],
+                      fill='#dbe7fb', stroke='#2563eb', width=1.3)
+            if cfg.get('show_values', True) and k:
+                _t(c, (X(edges[i]) + X(edges[i + 1])) / 2, Y(k) - 8, k, size=10, color='#2563eb')
+    else:
+        if kind == 'polygon':
+            mids = [(edges[i] + edges[i + 1]) / 2 for i in range(len(counts))]
+            pts = [(X(m), Y(k)) for m, k in zip(mids, counts)]
+        else:
+            pts = [(X(edges[0]), Y(0))] + [(X(edges[i + 1]), Y(cm / tot * 100 if rel else cm)) for i, cm in enumerate(cum)]
+        c.polyline(pts, stroke='#2563eb', width=1.8)
+        for (px, py) in pts:
+            c.dot(px, py, r=3, color='#2563eb')
+    lab = math.ceil(len(edges) / 12)
+    for i, e in enumerate(edges):
+        if i % lab == 0 or i == len(edges) - 1:
+            _t(c, X(e), y0 + 13, _num(e), size=10, color='#555')
+    if cfg.get('x_label'):
+        _t(c, W - 4, y0 + 26, cfg['x_label'], size=10, anchor='end', color='#555')
+
+
+def render_pie_chart(c, cfg):
+    """
+    圓形圖（從 12 點鐘方向順時針）
+    config: labels: ['A','B']  values: [12, 8]  show_percent: True  show_angle: False  show_label: True
+    """
+    W, H = c.w, c.h
+    cats, vals = _cats(cfg, 'pie_chart')
+    tot = sum(vals)
+    if tot <= 0:
+        raise ValueError('pie_chart：總數要大於 0')
+    cx, cy = W / 2, H / 2 + 4
+    r = min(W, H) / 2 - 34
+    P = lambda deg, rr: (cx + rr * math.sin(math.radians(deg)), cy - rr * math.cos(math.radians(deg)))
+    a0 = 0.0
+    for i, v in enumerate(vals):
+        if v <= 0:
+            continue
+        ang = v / tot * 360
+        a1 = a0 + ang
+        if ang >= 359.999:
+            c.circle(cx, cy, r, fill=FILLS[i % 8], stroke='#333', width=1.2)
+        else:
+            x0, y0 = P(a0, r)
+            x1, y1 = P(a1, r)
+            c._els.append(f'<path d="M {c._f(cx)} {c._f(cy)} L {c._f(x0)} {c._f(y0)} A {c._f(r)} {c._f(r)} 0 {1 if ang > 180 else 0} 1 '
+                          f'{c._f(x1)} {c._f(y1)} Z" fill="{FILLS[i % 8]}" stroke="#333" stroke-width="1.2"/>')
+        mid = (a0 + a1) / 2
+        parts = []
+        if cfg.get('show_label', True):
+            parts.append(cats[i])
+        if cfg.get('show_percent', True):
+            parts.append(_num(round(v / tot * 100, 1)) + '%')
+        if cfg.get('show_angle', False):
+            parts.append(_num(round(ang, 1)) + '°')
+        inside = ang >= 40
+        lx, ly = P(mid, r * 0.6 if inside else r + 16)
+        anchor = 'middle' if inside else ('start' if math.sin(math.radians(mid)) > 0.15 else 'end' if math.sin(math.radians(mid)) < -0.15 else 'middle')
+        if inside and len(parts) > 1:
+            _t(c, lx, ly - 7, parts[0], size=10.5)
+            _t(c, lx, ly + 7, ' '.join(parts[1:]), size=10.5)
+        else:
+            _t(c, lx, ly, ' '.join(parts), size=10.5, anchor=anchor)
+        a0 = a1
+
+
+def _five(data):
+    a = sorted(float(x) for x in data)
+    n = len(a)
+    if n < 4:
+        raise ValueError('box_plot：每組資料至少 4 個數')
+    med = lambda s: s[len(s) // 2] if len(s) % 2 else (s[len(s) // 2 - 1] + s[len(s) // 2]) / 2
+    half = n // 2
+    return [a[0], med(a[:half]), med(a), med(a[n - half:]), a[-1]]
+
+
+def render_box_plot(c, cfg):
+    """
+    盒狀圖（可多組比較）
+    config: boxes: [{'label': '甲班', 'data': [...]}, {'label': '乙班', 'five': [最小, Q1, 中位數, Q3, 最大]}]
+            （只有一組時也可以直接給 data）  axis: [lo, hi]  tick  show_values: False
+    四分位數用國中作法：先取中位數把資料分成前後兩半（奇數筆時中位數不列入），各半再取中位數。
+    """
+    W, H = c.w, c.h
+    boxes = cfg.get('boxes') or [{'label': cfg.get('label', ''), 'data': cfg.get('data', [])}]
+    fives = [[float(v) for v in b['five']] if b.get('five') else _five(b.get('data', [])) for b in boxes]
+    for f in fives:
+        if sorted(f) != f:
+            raise ValueError('box_plot：five 要由小到大：最小、Q1、中位數、Q3、最大')
+    lo_all, hi_all = min(f[0] for f in fives), max(f[4] for f in fives)
+    tick = cfg.get('tick') or _nice_step(hi_all - lo_all, 6)
+    lo, hi = cfg.get('axis', [math.floor(lo_all / tick) * tick, math.ceil(hi_all / tick) * tick])
+    labeled = any(b.get('label') for b in boxes)
+    x0, x1 = (64 if labeled else 24), W - 20
+    ay = H - 28
+    X = lambda v: x0 + (v - lo) / (hi - lo) * (x1 - x0)
+    c.line(x0 - 4, ay, x1 + 6, ay, color='#222', width=1.4)
+    n = int(round((hi - lo) / tick))
+    for k in range(n + 1):
+        v = lo + k * tick
+        c.line(X(v), ay - 4, X(v), ay + 4, color='#222', width=1.1)
+        _t(c, X(v), ay + 15, _num(v), size=10, color='#555')
+    gap = (ay - 24) / len(boxes)
+    for i, (b, f) in enumerate(zip(boxes, fives)):
+        y = 20 + gap * (i + 0.5)
+        bh = min(26, gap * 0.5)
+        col = PALETTE[i % 8]
+        c.line(X(f[0]), y, X(f[1]), y, color=col, width=1.6)
+        c.line(X(f[3]), y, X(f[4]), y, color=col, width=1.6)
+        for v in (f[0], f[4]):
+            c.line(X(v), y - bh / 3, X(v), y + bh / 3, color=col, width=1.6)
+        c.polygon([(X(f[1]), y - bh / 2), (X(f[3]), y - bh / 2), (X(f[3]), y + bh / 2), (X(f[1]), y + bh / 2)], fill=FILLS[i % 8], stroke=col, width=1.6)
+        c.line(X(f[2]), y - bh / 2, X(f[2]), y + bh / 2, color='#e11d48', width=2.2)
+        if b.get('label'):
+            _t(c, 6, y, b['label'], size=11, anchor='start', color=col)
+        if cfg.get('show_values'):
+            last = -99
+            for v in f:
+                if X(v) - last >= 18:
+                    _t(c, X(v), y - bh / 2 - 9, _num(v), size=9.5, color='#555')
+                    last = X(v)
+
+
+def render_prob_tree(c, cfg):
+    """
+    機率樹狀圖（兩層）
+    config: first: [{'label': '紅', 'p': '2/5'}, ...]
+            second: [{'label': '紅', 'p': '1/4'}, ...]（每一支都一樣）或 [[...], [...]]（取後不放回）
+            show_products: True   event: ['紅紅', '白白']（框起來）   show_p: True（分支上寫機率；False 時留給學生填）
+    """
+    W, H = c.w, c.h
+    first = cfg.get('first', [])
+    sec = cfg.get('second', [])
+    if len(first) < 2 or not sec:
+        raise ValueError('prob_tree：要給 first（至少 2 支）與 second')
+    per = isinstance(sec[0], list)
+    seconds = [sec[i] if per else sec for i in range(len(first))]
+    for g, nm in [(first, '第一層')] + [(g, f'「{first[i]["label"]}」後面') for i, g in enumerate(seconds)]:
+        tot = sum(Fraction(str(b['p'])) for b in g)
+        if tot != 1:
+            raise ValueError(f'prob_tree：{nm}的機率加起來是 {tot}，不是 1')
+    leaves = [(i, j) for i in range(len(first)) for j in range(len(seconds[i]))]
+    n = len(leaves)
+    sp = min(30, (H - 20) / n)
+    top = (H - (n - 1) * sp) / 2
+    ly = {lf: top + k * sp for k, lf in enumerate(leaves)}
+    ny = [sum(ly[(i, j)] for j in range(len(seconds[i]))) / len(seconds[i]) for i in range(len(first))]
+    rx, ry = 14, (top + top + (n - 1) * sp) / 2
+    x1, x2 = W * 0.33, W * 0.62
+    show_p = cfg.get('show_p', True)
+    ev = set(cfg.get('event', []))
+    c.dot(rx, ry, r=3)
+
+    def branch(xa, ya, xb, yb, p):
+        c.line(xa, ya, xb, yb, width=1.4)
+        if show_p:
+            mx, my = xa + (xb - xa) * 0.55, ya + (yb - ya) * 0.55
+            off = -9 if yb <= ya + 1 else 13
+            _t(c, mx, my + off, p, size=10)
+
+    for i, a in enumerate(first):
+        branch(rx + 3, ry, x1 - 12, ny[i], a['p'])
+        _t(c, x1, ny[i], a['label'], size=12, bold=True)
+        for j, b in enumerate(seconds[i]):
+            branch(x1 + 12, ny[i], x2 - 12, ly[(i, j)], b['p'])
+            _t(c, x2, ly[(i, j)], b['label'], size=12, bold=True)
+            if cfg.get('show_products', True):
+                name = f"{a['label']}{b['label']}"
+                prod = Fraction(str(a['p'])) * Fraction(str(b['p']))
+                txt = f"{name}　{prod.numerator}/{prod.denominator}" if prod.denominator != 1 else f"{name}　{prod.numerator}"
+                _t(c, x2 + 20, ly[(i, j)], txt, size=11, anchor='start', color='#e11d48' if name in ev else '#333', bold=name in ev)
+
+
+def _iso_cubes(c, heights, ox, oy, u):
+    """等角投影的方塊堆（從右前上方看）；heights 寫成上視圖的樣子（第一列最後面）"""
+    R = len(heights)
+    K = max(len(r) for r in heights)
+    iso = lambda x, y, z: (ox + (x + y) * 0.866 * u, oy - ((y - x) * 0.5 * u + z * u))
+    cubes = [(cc, R - 1 - r, z) for r in range(R) for cc in range(len(heights[r])) for z in range(int(heights[r][cc]))]
+    cubes.sort(key=lambda t: (t[0] - t[1] + t[2], t[2]))
+    for x, y, z in cubes:
+        q = lambda dx, dy, dz: iso(x + dx, y + dy, z + dz)
+        c.polygon([q(0, 0, 0), q(1, 0, 0), q(1, 0, 1), q(0, 0, 1)], fill='#dbe7fb', stroke='#222', width=1.1)
+        c.polygon([q(1, 0, 0), q(1, 1, 0), q(1, 1, 1), q(1, 0, 1)], fill='#b9cdee', stroke='#222', width=1.1)
+        c.polygon([q(0, 0, 1), q(1, 0, 1), q(1, 1, 1), q(0, 1, 1)], fill='#f3f7fe', stroke='#222', width=1.1)
+    return K, R
+
+
+def render_three_view(c, cfg):
+    """
+    積木的立體圖與三視圖
+    config: heights: [[2,1,0],[1,1,1]]（寫成上視圖的樣子：第一列是最後面一排；每格是那一疊有幾個）
+            views: ['front', 'top', 'right']（可加 'left'）  show_solid: True  show_views: True  front_arrow: True
+    """
+    W, H = c.w, c.h
+    hs = [[int(v) for v in r] for r in cfg.get('heights', [[1]])]
+    R, K = len(hs), max(len(r) for r in hs)
+    hs = [r + [0] * (K - len(r)) for r in hs]
+    if any(v < 0 for r in hs for v in r):
+        raise ValueError('three_view：每格要是 0 以上的整數')
+    maxh = max(1, max(max(r) for r in hs))
+    views = cfg.get('views', ['front', 'top', 'right']) if cfg.get('show_views', True) else []
+    names = {'front': '前視圖', 'top': '上視圖', 'right': '右視圖', 'left': '左視圖'}
+    for v in views:
+        if v not in names:
+            raise ValueError(f'three_view：views 只能有 front、top、right、left（收到 {v}）')
+    solid_w = W * (0.4 if views else 1.0) if cfg.get('show_solid', True) else 0
+    if solid_w:
+        u = min(28, (solid_w - 30) / ((K + R) * 0.866), (H - 40) / ((K + R) * 0.5 + maxh))
+        ox = 14 + (solid_w - 20 - (K + R) * 0.866 * u) / 2
+        oy = H - 24 - K * 0.5 * u
+        _iso_cubes(c, hs, ox, oy, u)
+        if cfg.get('front_arrow', True):
+            ax, ay = ox + K * 0.433 * u, oy + K * 0.25 * u + 10
+            c.arrow(ax - 12, ay + 14, ax - 2, ay + 2, color='#e11d48', width=1.4)
+            _t(c, ax - 18, ay + 20, '前', size=11, color='#e11d48')
+    if not views:
+        return
+    grids = []
+    for v in views:
+        if v == 'front':
+            cells = [(cc, z) for cc in range(K) for z in range(max(hs[r][cc] for r in range(R)))]
+            grids.append((v, K, maxh, [(x, maxh - 1 - z) for x, z in cells]))
+        elif v == 'top':
+            grids.append((v, K, R, [(cc, r) for r in range(R) for cc in range(K) if hs[r][cc]]))
+        else:
+            order = list(range(R - 1, -1, -1)) if v == 'right' else list(range(R))
+            cells = [(j, maxh - 1 - z) for j, r in enumerate(order) for z in range(max(hs[r]))]
+            grids.append((v, R, maxh, cells))
+    slot = (W - solid_w - 10) / len(grids)
+    for k, (v, cols, rows, cells) in enumerate(grids):
+        cs = min(22, (slot - 20) / cols, (H - 50) / rows)
+        gx = solid_w + 10 + slot * k + (slot - cs * cols) / 2
+        gy = 26 + (H - 50 - cs * rows) / 2
+        for (x, y) in cells:
+            c.polygon([(gx + x * cs, gy + y * cs), (gx + (x + 1) * cs, gy + y * cs), (gx + (x + 1) * cs, gy + (y + 1) * cs), (gx + x * cs, gy + (y + 1) * cs)],
+                      fill='white', stroke='#222', width=1.3)
+        _t(c, gx + cs * cols / 2, gy + cs * rows + 14, names[v], size=11)
+
+
+def _fit(polys, W, H, pad):
+    xs = [p[0] for poly in polys for p in poly]
+    ys = [p[1] for poly in polys for p in poly]
+    sc = min((W - 2 * pad) / (max(xs) - min(xs) or 1), (H - 2 * pad) / (max(ys) - min(ys) or 1))
+    ox = W / 2 - sc * (max(xs) + min(xs)) / 2
+    oy = H / 2 + sc * (max(ys) + min(ys)) / 2
+    return lambda p: (ox + sc * p[0], oy - sc * p[1]), sc
+
+
+def render_net(c, cfg):
+    """
+    展開圖（平面）
+    config: solid: 'cube' | 'cuboid' | 'tri_prism' | 'square_pyramid' | 'tetrahedron' | 'cylinder' | 'cone'
+            a, b, c（長方體長寬高）  sides: [3,4,5] ＋ h（三角柱）  a ＋ s（正四角錐底邊、斜高）  r ＋ h（圓柱）  r ＋ l（圓錐）
+            cells: [[列, 行], ...]（自訂正方體展開圖：每格一個正方形；可以拿來畫「哪一個摺得成正方體」的選項）
+            face_labels: ['A', 'B', ...]（依 cells 或面的順序寫在面上）  show_dims: True
+    """
+    W, H = c.w, c.h
+    solid = cfg.get('solid', 'cube')
+    show = cfg.get('show_dims', True)
+    labels = cfg.get('face_labels', [])
+    dims = []
+    circles = []
+    sector = None
+    if cfg.get('cells'):
+        polys = [[(cc, -r), (cc + 1, -r), (cc + 1, -r - 1), (cc, -r - 1)] for r, cc in cfg['cells']]
+    elif solid in ('cube', 'cuboid'):
+        a = float(cfg.get('a', 3))
+        b = a if solid == 'cube' else float(cfg.get('b', 2))
+        h = a if solid == 'cube' else float(cfg.get('c', 2))
+        Rr = lambda x0, y0, x1, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        polys = [Rr(0, 0, a, b), Rr(0, -h, a, 0), Rr(0, b, a, b + h), Rr(-h, 0, 0, b), Rr(a, 0, a + h, b), Rr(0, b + h, a, 2 * b + h)]
+        dims = [((0, -h), (a, -h), _num(a)), ((a + h, 0), (a + h, b), _num(b)), ((a, -h), (a, 0), _num(h))]
+    elif solid == 'tri_prism':
+        s1, s2, s3 = [float(v) for v in cfg.get('sides', [3, 3, 3])]
+        h = float(cfg.get('h', 4))
+        a0 = math.acos((s1 * s1 + s2 * s2 - s3 * s3) / (2 * s1 * s2))
+        tp = (s2 * math.cos(a0), s2 * math.sin(a0))
+        polys = [[(0, 0), (s1, 0), (s1, h), (0, h)], [(-s2, 0), (0, 0), (0, h), (-s2, h)], [(s1, 0), (s1 + s3, 0), (s1 + s3, h), (s1, h)],
+                 [(0, h), (s1, h), (tp[0], h + tp[1])], [(0, 0), (s1, 0), (tp[0], -tp[1])]]
+        dims = [((-s2, 0), (0, 0), _num(s2)), ((0, 0), (s1, 0), ''), ((s1, 0), (s1 + s3, 0), _num(s3)), ((s1 + s3, 0), (s1 + s3, h), _num(h))]
+    elif solid == 'square_pyramid':
+        a, s = float(cfg.get('a', 4)), float(cfg.get('s', 4))
+        polys = [[(0, 0), (a, 0), (a, a), (0, a)], [(0, 0), (a, 0), (a / 2, -s)], [(0, a), (a, a), (a / 2, a + s)],
+                 [(0, 0), (0, a), (-s, a / 2)], [(a, 0), (a, a), (a + s, a / 2)]]
+        dims = [((a, a), (a, 0), ''), ((a / 2, -s), (a, 0), '')]
+        if show:
+            dims = [((0, a), (a, a), ''), ((a, 0), (a / 2, -s), '')]
+    elif solid == 'tetrahedron':
+        a = float(cfg.get('a', 4))
+        A, B, Cc = (0, 0), (2 * a, 0), (a, a * math.sqrt(3))
+        mAB, mBC, mCA = (a, 0), (1.5 * a, a * math.sqrt(3) / 2), (a / 2, a * math.sqrt(3) / 2)
+        polys = [[mAB, mBC, mCA], [A, mAB, mCA], [mAB, B, mBC], [mCA, mBC, Cc]]
+        dims = [(A, mAB, _num(a))]
+    elif solid == 'cylinder':
+        r, h = float(cfg.get('r', 2)), float(cfg.get('h', 5))
+        w = 2 * math.pi * r
+        polys = [[(0, 0), (w, 0), (w, h), (0, h)], [(0, h), (2 * r, h + 2 * r)], [(w - 2 * r, -2 * r), (w, 0)]]
+        circles = [((r, h + r), r), ((w - r, -r), r)]
+        dims = [((0, 0), (w, 0), cfg.get('length_label', '2πr')), ((w, 0), (w, h), _num(h))]
+    elif solid == 'cone':
+        r, l = float(cfg.get('r', 3)), float(cfg.get('l', 8))
+        if not l > r:
+            raise ValueError('net：圓錐的母線 l 要比半徑 r 長')
+        th = 360 * r / l
+        pts = [(l * math.sin(math.radians(-th / 2 + th * k / 40)), -l * math.cos(math.radians(-th / 2 + th * k / 40))) for k in range(41)]
+        polys = [[(0, 0)] + pts, [(-r, -l - 2 * r), (r, -l)]]
+        sector = (th, l)
+        circles = [((0, -l - r), r)]
+        dims = [((0, 0), pts[-1], 'l')]
+    else:
+        raise ValueError(f'net：solid「{solid}」不支援')
+    T, sc = _fit(polys, W, H, 26)
+    real = polys if not circles else polys[:1]
+    if solid == 'cone':
+        c.polygon([T(p) for p in polys[0]], fill=FILLS[0], stroke='#222', width=1.4)
+        cx, cy = T((0, 0))
+        c.arc_path(cx, cy, 24, 270 - sector[0] / 2, 270 + sector[0] / 2, stroke='#e11d48', width=1.2)
+        _t(c, cx, cy + 34, f"{_num(round(sector[0], 1))}°", size=10.5, color='#e11d48')
+    else:
+        for k, poly in enumerate(real):
+            c.polygon([T(p) for p in poly], fill=FILLS[k % 8] if not cfg.get('cells') else 'white', stroke='#222', width=1.4)
+    for (ctr, rr) in circles:
+        x, y = T(ctr)
+        c.circle(x, y, rr * sc, fill=FILLS[1], stroke='#222', width=1.4)
+        if solid == 'cone' and show:   # 底圓畫一條半徑標 r
+            c.line(x, y, x + rr * sc, y, color='#e11d48', width=1.2)
+            c.dot(x, y, r=2.2, color='#e11d48')
+            _t(c, x + rr * sc / 2, y - 9, 'r', size=11, color='#e11d48', italic=True)
+    for k, lab in enumerate(labels):
+        if k < len(real):
+            pts = [T(p) for p in real[k]]
+            _t(c, sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts), lab, size=13, bold=True)
+    if show:
+        allp = [T(p) for poly in real for p in poly]
+        mx, my = sum(p[0] for p in allp) / len(allp), sum(p[1] for p in allp) / len(allp)
+        for (p, q, s) in dims:
+            if not s:
+                continue
+            (x1, y1), (x2, y2) = T(p), T(q)
+            ex, ey = (x1 + x2) / 2, (y1 + y2) / 2
+            L = math.hypot(x2 - x1, y2 - y1) or 1
+            nx, ny = -(y2 - y1) / L, (x2 - x1) / L
+            if (ex - mx) * nx + (ey - my) * ny < 0:
+                nx, ny = -nx, -ny
+            _t(c, ex + nx * 11, ey + ny * 11, s, size=11, color='#e11d48', italic=True)
+
+
+# ══════════════════════════════════════════════════════
 # 主分派器
 # ══════════════════════════════════════════════════════
 
@@ -5746,6 +8001,21 @@ RENDERERS = {
     'parallel_lines':   render_parallel_lines,
     'triangle_center':  render_triangle_center,
     'similar_triangles':render_similar_triangles,
+    # math-concept-page 新增（math-practice-kit 出卷時也用這組名稱）
+    'number_line':      render_number_line,
+    'bar_chart':        render_bar_chart,
+    'histogram':        render_histogram,
+    'pie_chart':        render_pie_chart,
+    'box_plot':         render_box_plot,
+    'prob_tree':        render_prob_tree,
+    'three_view':       render_three_view,
+    'net':              render_net,
+}
+
+# 沒給 canvas 時的預設尺寸（寬, 高）；舊圖型維持 280×220
+DEFAULT_CANVAS = {
+    'number_line': (380, 120), 'bar_chart': (360, 240), 'histogram': (380, 240), 'pie_chart': (320, 250),
+    'box_plot': (380, 170), 'prob_tree': (380, 230), 'three_view': (460, 200), 'net': (340, 300),
 }
 
 
@@ -5754,9 +8024,10 @@ def render_figure(spec):
     fig_type = spec.get('type', 'triangle')
     cfg = spec.get('config', {})
     canvas_opts = spec.get('canvas', {})
+    dw, dh = DEFAULT_CANVAS.get(fig_type, (280, 220))
     cv = SVGCanvas(
-        width=canvas_opts.get('width', 280),
-        height=canvas_opts.get('height', 220),
+        width=canvas_opts.get('width', dw),
+        height=canvas_opts.get('height', dh),
         bg=canvas_opts.get('bg', 'white')
     )
     renderer = RENDERERS.get(fig_type)
@@ -6486,7 +8757,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/verify_deck.js" <<'AGENT_L
  *   [載入]   index.html 的 chN.js 標籤與實際檔案是否一致、?v= 版本號是否一致
  *   [超綱]   --forbid 指定的詞若出現在投影片文字中就報警
  *   以下為 math-concept-page 新增：
- *   [樣板]   templates.js 的樣板（SV.algebraTiles 等）實際執行並掃過每個滑桿
+ *   [樣板]   templates.js 的 20 個樣板（SV.algebraTiles、SV.numberLine 等）實際執行並掃過每個滑桿
  *   [影片]   animation 的 mp4／封面圖存在、是相對路徑、檔頭是 MP4、解鎖條件做得到
  *   [總結]   summary 重點總結頁的每條連結都找得到目標頁
  *   [驗算]   範例 steps 與 ans 裡用 = 接起來的算式逐段算數值核對（含字母的鏈要能代值才核對）
@@ -6944,7 +9215,9 @@ sandbox.deckAnswered = sandbox.window.deckAnswered;
 vm.createContext(sandbox);
 
 // math-concept-page 新增：把真正的 templates.js 載進沙盒，掛到 SV stub 上，樣板的程式會實際執行
-const TEMPLATE_APIS = ['algebraTiles', 'longDivSteps', 'crossSteps', 'binomialSquare', 'diffSquareCut', 'squareGrid', 'shadowExplore'];
+const TEMPLATE_APIS = ['algebraTiles', 'longDivSteps', 'crossSteps', 'binomialSquare', 'diffSquareCut', 'squareGrid', 'shadowExplore',
+  'numberLine', 'barChart', 'histogram', 'pieChart', 'boxPlot', 'probTree', 'outcomeGrid', 'proofTable', 'compassSteps',
+  'solidNet', 'threeView', 'barModel', 'fractionBar'];
 for (const cand of [path.join(dir, 'templates.js'), path.join(__dirname, '..', 'assets', 'deck', 'templates.js')]) {
   if (!fs.existsSync(cand)) continue;
   try { vm.runInContext(fs.readFileSync(cand, 'utf8'), sandbox, { filename: 'templates.js' }); }
@@ -7216,7 +9489,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/run_verify_tests.js" <<'AGEN
  *
  * 在系統暫存資料夾組出四份小教學頁，跑 verify_deck.js 檢查結果：
  *   1. chains-pass    容易被讀錯的等號鏈：必須 0 個錯誤（不誤報）
- *   2. features-pass  七個樣板、解說影片、重點總結頁：必須 0 個錯誤
+ *   2. features-pass  二十個樣板、解說影片、重點總結頁：必須 0 個錯誤
  *   3. chains-fail    每頁一條算錯的鏈：每頁都要報出「等號鏈」錯誤
  *   4. features-fail  樣板參數、影片、總結頁寫錯：每頁代號都要出現在錯誤裡
  * 全部符合時印出 VERIFY_TESTS ok 並 exit 0。改了 verify_deck.js 或 templates.js 之後跑一次。
@@ -7277,7 +9550,7 @@ expect(chainErr.length === 9, `chains-fail：應該剛好 9 則等號鏈錯誤�
 
 const ff = run(makeDeck('features-fail', ['features-fail.js']));
 expect(ff.code === 1, 'features-fail 應該 exit 1', ff.out);
-['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G9', 'G10'].forEach((k) => {
+Array.from({ length: 18 }, (_, i) => 'G' + (i + 1)).forEach((k) => {
   expect(ff.errors.some((l) => l.includes(`「${k} `)), `features-fail：${k} 沒有被抓到`, ff.out);
 });
 
@@ -7393,6 +9666,14 @@ window.DECK = window.DECK || [];
       base('G8 影片放範例框但沒有範例', fb, { animation: { src: 'anim/clip.mp4', poster: 'anim/clip.png', place: 'example', unlock: 'always' } }),
       { sec: S, secName: N, title: 'G9 總結頁連到不存在的頁', summary: [{ text: 'a', to: 'nope' }, { text: 'b', to: 99 }, { text: 'c', to: 1 }] },
       base('G10 檔頭不是 MP4', fb, { animation: { src: 'anim/fake.mp4', poster: 'anim/clip.png' }, example: ex }),
+      base('G11 機率加起來不是 1', (h) => SV.probTree(h, { first: [{ label: '甲', p: '1/2' }, { label: '乙', p: '1/3' }], second: [{ label: '丙', p: '1/2' }, { label: '丁', p: '1/2' }] })),
+      base('G12 數線端點超出範圍', (h) => SV.numberLine(h, { min: -5, max: 5, ineq: 'x>7' })),
+      base('G13 線段圖答案不在刻度上', (h) => SV.barModel(h, { bars: [{ label: '弟', parts: [{ u: 1 }] }, { label: '哥', parts: [{ u: 3 }, { c: 20 }] }], total: 182, x: { min: 10, max: 60, step: 5 } })),
+      base('G14 尺規半徑太小', (h) => SV.compassSteps(h, { preset: 'perpBisector', r: 100 })),
+      base('G15 證明少了理由', (h) => SV.proofTable(h, { prove: '∠1＝∠3', rows: [{ s: '∠1＝∠3' }] })),
+      base('G16 四角錐斜高太短', (h) => SV.solidNet(h, { solid: 'squarePyramid', a: 6, s: 2 })),
+      base('G17 枚舉表 op 寫錯', (h) => SV.outcomeGrid(h, { op: 'sum2' })),
+      base('G18 分數條 mode 寫錯', (h) => SV.fractionBar(h, { mode: 'pie' })),
     ],
   });
 })();
@@ -7402,7 +9683,7 @@ AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_FEATURES_FAIL_JS_F3D13F1860
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/features-pass.js")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/features-pass.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_FEATURES_PASS_JS_4EB36D4ED1'
 /* 回歸測試：新頁型與樣板寫對時要通過。
-   七個樣板、解說影片（右欄與範例框兩種位置）、重點總結頁、phase。
+   二十個樣板、解說影片（右欄與範例框兩種位置）、重點總結頁、phase。
    測試程式會在資料夾裡放 anim/clip.mp4 與 anim/clip.png。 */
 window.DECK = window.DECK || [];
 (function () {
@@ -7424,6 +9705,26 @@ window.DECK = window.DECK || [];
       base('平方差（b 可調）', (h) => SV.diffSquareCut(h, { a: 6, b: 2, vary: ['b'] })),
       base('根式切正方形', (h) => SV.squareGrid(h, { k: 3, m: 2 })),
       base('影子相似', (h) => SV.shadowExplore(h, { h: 1.6, H: 4, ang: 40 })),
+      base('數線不等式', (h) => SV.numberLine(h, { ineq: ['x>=-1', 'x<3'] })),
+      base('數線兩點距離', (h) => SV.numberLine(h, { points: [{ x: -3, label: 'A' }, { x: 2, label: 'B' }], distance: ['A', 'B'], move: { point: 'A' } })),
+      base('長條圖', (h) => SV.barChart(h, { cats: ['甲', '乙', '丙'], values: [3, 5, 2], edit: '乙' })),
+      base('直方圖', (h) => SV.histogram(h, { edges: [0, 10, 20, 30], counts: [2, 5, 3] })),
+      base('直方圖組距', (h) => SV.histogram(h, { data: [1, 4, 6, 9, 12, 15, 18, 22, 25, 29], widths: [5, 10], width: 5 })),
+      base('累積次數', (h) => SV.histogram(h, { edges: [0, 10, 20, 30], counts: [2, 5, 3], view: 'cumRelative' })),
+      base('圓形圖', (h) => SV.pieChart(h, { cats: ['甲', '乙', '丙'], values: [3, 5, 2], edit: 0 })),
+      base('盒狀圖', (h) => SV.boxPlot(h, { data: [3, 5, 7, 8, 9, 12, 30], compare: [{ label: '乙', data: [4, 6, 7, 9, 10] }] })),
+      base('樹狀圖', (h) => SV.probTree(h, { first: [{ label: '紅', p: '2/5' }, { label: '白', p: 0.6 }], second: [[{ label: '紅', p: '1/4' }, { label: '白', p: '3/4' }], [{ label: '紅', p: '1/2' }, { label: '白', p: '1/2' }]], event: (a, b) => a === b })),
+      base('枚舉表', (h) => SV.outcomeGrid(h, { target: { value: 7, cmp: '>=' } })),
+      base('枚舉表文字', (h) => SV.outcomeGrid(h, { rows: ['正', '反'], cols: ['正', '反'], op: 'pair', event: (r, c) => r !== c })),
+      base('兩欄證明', (h) => SV.proofTable(h, { given: '已知', prove: '∠1＝∠3', reveal: 'reason', rows: [{ s: '∠1＋∠2＝180°', r: '平角' }, { s: '∠1＝∠3', mask: true }], fig: { vb: '0 0 240 170', draw: (n) => SV.dot(10 * n, 10, '#000') } }), { phase: '半完成範例' }),
+      ...['perpBisector', 'angleBisector', 'perpFromPoint', 'perpAtPoint', 'copySegment', 'copyAngle'].map((p) => base('尺規 ' + p, (h) => SV.compassSteps(h, { preset: p }))),
+      ...['cube', 'cuboid', 'triPrism', 'squarePyramid', 'tetrahedron', 'cylinder', 'cone'].map((sd) => base('展開 ' + sd, (h) => SV.solidNet(h, { solid: sd, vary: sd === 'cylinder' ? ['r', 'h'] : undefined }))),
+      base('三視圖', (h) => SV.threeView(h, { heights: [[1, 0], [2, 1]], views: ['front', 'top', 'right', 'left'] })),
+      base('線段圖總和', (h) => SV.barModel(h, { bars: [{ label: '弟', parts: [{ u: 1 }] }, { label: '哥', parts: [{ u: 3 }, { c: 20 }] }], total: 180, x: { min: 10, max: 60, step: 5 } })),
+      base('線段圖相差', (h) => SV.barModel(h, { bars: [{ label: '妹', parts: [{ u: 1 }] }, { label: '姊', parts: [{ u: 2 }, { c: -10 }] }], diff: { bars: [1, 0], value: 25 }, x: { min: 10, max: 60, step: 5 } })),
+      base('分數條', (h) => SV.fractionBar(h, { d: 4, n: 3, max: 8 })),
+      base('等值分數', (h) => SV.fractionBar(h, { mode: 'equiv', d: 3, n: 2 })),
+      base('分數乘法', (h) => SV.fractionBar(h, { mode: 'area', a: 2, b: 3, c: 3, d: 4, vary: ['a'] })),
       base('影片放右欄', (h) => { h.innerHTML = SV.fbox([{ tex: '1+1=2' }]); }, {
         animation: { src: 'anim/clip.mp4', poster: 'anim/clip.png' },
         example: { q: '1+1＝？', steps: ['1+1＝2'], ans: '2' },

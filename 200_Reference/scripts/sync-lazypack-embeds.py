@@ -375,6 +375,7 @@ SECTIONS = {
     "61-Math-Concept-Page-Skill-安裝.md": ["math-concept-page"],
     "62-Math-Practice-Kit-Skill-安裝.md": ["math-practice-kit"],
     "63-AI-Study-Commander-Skill-安裝.md": ["ai-study-commander"],
+    "64-Homework-Grader-Skill-安裝.md": ["homework-grader"],
 }
 
 SINGLE_BLOCKS = {

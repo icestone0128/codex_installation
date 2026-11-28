@@ -1370,7 +1370,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/production-flow.md" <
 3. **劇本**：讀實際安裝副本的 `agent/skills/shanshiba-drama/SKILL.md`、references 與 `docs/`，寫劇本與鏡表。這一步不需要顯卡。副本的 `agent/skills/` 共五份子技能：`shanshiba-drama`（編劇）、`rap-battle`（饒舌對決）、`blender-previs`（預演）、`codex-review`（見〈外部審核（codex-review）〉）、`upload-pack`（見〈上架包〉）。Apple Silicon Mac 的子技能與 `docs/` 從 `$MEDIA_KIT_HOME/h3/upstream` 讀（`media_kit.py install h3local` 裝的那份，和 `film_mac.py` 實際執行的程式同一版，commit 看 `film_mac.py check`）；`local_film_setup.py install` 裝的那份給 Colab／Windows 路線，可能比較舊。`shanshiba-drama` 預設 9:16 不適用，這套範本固定 16:9（見〈格式與標示〉）；本 skill 的三個人工關卡不取消子技能自己的階段關卡。先用 `status` 記下實際 commit；子技能的版本說明、模板與程式若矛盾，核對該副本再規劃，不拿已審查的新 head 當成本機已更新。劇本交給人看之前，先確認三件事（2026-10-31 起上游子技能另有 `references/audience-entry.md` 詳述，舊副本沒有這份就照這裡自檢）：人物、場景、故事各自寫得出「觀眾熟悉的地方」和「哪裡怪怪的」，再補一句目標觀眾在現實中真的碰過的情境；開頭 3 秒讓人看懂衝突、心裡冒出一個問題，但翻盤的答案和關鍵詞留到後面；只看分鏡草圖的前兩格、不看字幕不聽聲音，也說得出是誰、在哪裡、哪裡不對勁，說不出來就改第一鏡（劇本關卡時還沒有草圖的話，到首幀總覽那一關再用前兩張首幀做這個測試）。
 4. **✅ 人工關卡 1：劇本**。劇本連同一段純故事文字一起交給使用者，請他找第一次讀的人看（見下方〈審片與發布前的補充〉）。
 5. **填 `film.json`**：複製 `pipeline/template_local/` 成新資料夾，填角色、場景母版、每一鏡。Apple Silicon Mac 的全景、舞蹈鏡在那一鏡加 `"upscale": "wide"`（上游沒有這個欄位，見下方〈放大〉）。
-6. **角色、場景、首幀**（依序 Codex、Gemini、Qwen，見下方〈首幀生圖：Codex → Gemini → Qwen〉）→ **✅ 人工關卡 2：首幀總覽**（臉與服裝一致、沒有多手多腳、背景沒有字；整片風格也在這關看：光線有沒有方向、前後景是不是一樣清楚、機位有沒有變化，三樣都沒有就像手機隨手拍，改首幀寫法重畫，不帶著進 H3）。給人看之前先跑 `split_frame_check.py`（見〈自審與拍攝的實測補充〉的工具表），疑似拼成兩格的首幀先重生。
+6. **角色、場景、首幀**（路線 Codex → Gemini → Qwen，往下換之前先問使用者，見下方〈首幀生圖：Codex → Gemini → Qwen〉）→ **✅ 人工關卡 2：首幀總覽**（臉與服裝一致、沒有多手多腳、背景沒有字；整片風格也在這關看：光線有沒有方向、前後景是不是一樣清楚、機位有沒有變化，三樣都沒有就像手機隨手拍，改首幀寫法重畫，不帶著進 H3）。給人看之前先跑 `split_frame_check.py`（見〈自審與拍攝的實測補充〉的工具表），疑似拼成兩格的首幀先重生。
 7. **配音**（路線由有沒有工具決定，見下方〈語音〉）→ **H3** → 抽格檢查換臉、多出人、鏡頭漂移，不合格就換 seed 重拍。
 8. **環境音、剪接、配樂、片尾、組裝、自審五遍** → **外部審核**（見下方〈外部審核（codex-review）〉）→ **✅ 人工關卡 3：成片**，一定給人看完整影片；怎麼分遍看、公開前查什麼，見下方〈審片與發布前的補充〉。
 
@@ -1777,7 +1777,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <片資
 | 環節 | 改用 | 注意 |
 | :-- | :-- | :-- |
 | 劇本、鏡表 | 上游 `shanshiba-drama` 子技能 | 和原流程相同 |
-| 角色定妝照、首幀 | 有 `film.json` 時用 `codex_frames.py`（Codex CLI → Gemini，Apple Silicon Mac 再加本機 Qwen）；沒有時用 Agent 內建生圖（`image-generator`） | 上游 Qwen 補缺要 NVIDIA 或 Colab；換生圖路線後同一角色的長相要人工把關 |
+| 角色定妝照、首幀 | 有 `film.json` 時用 `codex_frames.py`（Codex CLI → Gemini，Apple Silicon Mac 再加本機 Qwen；往下換之前先問使用者）；沒有時用 Agent 內建生圖（`image-generator`） | 上游 Qwen 補缺要 NVIDIA 或 Colab；換生圖路線後同一角色的長相要人工把關 |
 | 台詞配音 | `voice-reply`（每個角色先問男聲或女聲）；要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`） | 參考聲音規則同上方〈語音〉 |
 | 每一鏡影片 | `minimax_h3.py run --shot <鏡頭 JSON>` | 按秒計費；整支片先 `estimate --count` 給使用者看總價，重抽要算進去（見 `media-asset-kit` 的 `references/minimax-h3.md`〈費用〉）。有台詞的鏡頭用參考模式照 `voice-reply` 配音對嘴；首幀模式會讓 H3 自己念台詞，聲音不受男聲／女聲路線控制，只在使用者被告知後同意時才用 |
 | 2K | `minimax_h3.py regen`（768P→2K） | 取代原流程的 NVIDIA 放大 |

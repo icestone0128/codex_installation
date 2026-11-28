@@ -1385,8 +1385,8 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 
 | 上游階段 | 上游在 NVIDIA 上用 | 這台改用 |
 | :-- | :-- | :-- |
-| 片 `chars masters frames` | ComfyUI Qwen-Image 2.1／Edit | 先跑 `local-ai-short-film` 的 `codex_frames.py`（Codex CLI → Gemini → 本機 Qwen，上游的提示詞與 seed），`make_film.py` 再跳過已有的圖、做總覽 |
-| 對決 `chars scenes frames` | ComfyUI Qwen | `film_mac_tools/gen_image.py`：每張依序 Codex CLI → Gemini → 本機 Qwen；用了哪個寫在 `out/codex/gen_image.jsonl` |
+| 片 `chars masters frames` | ComfyUI Qwen-Image 2.1／Edit | 先跑 `local-ai-short-film` 的 `codex_frames.py`（Codex CLI → Gemini → 本機 Qwen，往下換之前先問使用者；上游的提示詞與 seed），`make_film.py` 再跳過已有的圖、做總覽 |
+| 對決 `chars scenes frames` | ComfyUI Qwen | `film_mac_tools/gen_image.py`：路線 Codex CLI → Gemini → 本機 Qwen，預設只用 Codex，往下換之前先問使用者；用了哪個寫在 `out/codex/gen_image.jsonl` |
 | 片 `voices`、對決 `dj` 的參考音 | Breeze TTS 2（CUDA） | Breeze TTS 2（mlx-audio，`breeze_tts.py`，同樣的設定） |
 | 片 `voices` 的 `fixed` 台詞、對決 `DJ_TTS=breezyvoice` 的口白 | BreezyVoice（CUDA）＋Edge-TTS 答案卷＋`breezyvoice_pick.py` | 上游 `breezyvoice_batch.py` 原樣跑在這台的 BreezyVoice（CPU，經 `AI_ROOT/BreezyVoice` 連結到 `breezyvoice` 元件）；答案卷照上游送微軟 Edge-TTS，挑選照上游（聽寫全對＋和答案卷比腔調，腔調比對用 MMS_FA，不能營利） |
 | 對決 `dj` 的口白 | Ming-3.0-TTS ComfyUI 節點 | 上游 `make_ming.py` 原樣跑，只換掉「生一句」：`media_kit.py ming --seed`（mlx）；挑選、截尾過濾、聽寫修正都是上游的 |
@@ -1604,6 +1604,10 @@ None.
 | 首幀＋參考圖＋參考聲音 | 512×288、124 格 | 400 秒 | — |
 | 真人老師講台詞（上游尺寸） | 1344×768、73 格 | — | 751 秒 |
 | 手寫 spec 老師講台詞（上游尺寸，2026-11-27） | 1344×768、124 格 | — | 1903 秒（每步約 393 秒） |
+| 對決整場 47 鏡（上游尺寸，2026-11-28，牆鐘） | 1344×768、90 格 | 3135 秒（1 鏡） | 平均 1135 秒（33 鏡，1028–1481） |
+| 同上 | 1344×768、107 格 | 4583 秒（1 鏡） | 平均 1462 秒（6 鏡，1353–1891） |
+| 同上 | 1344×768、141 格 | — | 平均 2267 秒（5 鏡，2206–2398） |
+| 同上 | 1344×768、158 格 | — | 2896 秒（1 鏡） |
 | 真人含淚特寫 | 672×384、73 格 | 410 秒 | 188 秒 |
 | 四人群舞 | 672×384、73 格 | 400 秒 | 221 秒 |
 | 兩人對打＋Combat_V2 1.0 | 672×384、73 格 | 481 秒 | 221 秒 |
@@ -1612,8 +1616,8 @@ None.
 
 - 一般對話與表情鏡：4 步和 14 步的動作、表情、臉部細節幾乎一樣，台詞兩邊都聽寫一字不差；4 步皮膚稍平滑、推鏡較少、環境音較小。
 - 上游的 14 步例外在 Mac 上也成立：群舞的 4 步，快速揮動的手拖出紅黑殘影；對打加 Combat LoRA 拉滿，4 步在出腿、閃躲時身體糊成條紋、臉不見，14 步都乾淨。含淚特寫差最少，14 步淚痕稍明顯。
-- 上游尺寸 1344×768 跑得動：3 秒 DMAD 4 步 751 秒，ComfyUI 程序記憶體峰值約 27GB；5 秒的鏡要抓 20 分鐘以上（沒量）。672×384 約快 3.5 倍，適合試提示詞；換尺寸畫面會變，同一個 seed 不會得到同一個鏡頭。
-- 14 步（不掛 DMAD）的時間：2026-11-27 同一張首幀、672×384、3 秒，`h3_shot` 拍 365 秒；同尺寸 DMAD 4 步是 233–269 秒，約慢 1.4 倍（載入模型、文字編碼與解碼是固定開銷，不隨步數增加）。
+- 上游尺寸 1344×768 跑得動：3 秒 DMAD 4 步 751 秒，ComfyUI 程序記憶體峰值約 27GB；2026-11-28 對決整場量到 90 格（3.6 秒）平均 19 分鐘、141 格（5.6 秒）38 分鐘、158 格 48 分鐘（`make_battle` 執行記錄的每鏡時間，含每鏡載入模型；那段時間 GPU 沒有別的工作）。672×384 約快 3.5 倍，適合試提示詞；換尺寸畫面會變，同一個 seed 不會得到同一個鏡頭。
+- 14 步（不掛 DMAD）的時間：2026-11-27 同一張首幀、672×384、3 秒，`h3_shot` 拍 365 秒；同尺寸 DMAD 4 步是 233–269 秒，約慢 1.4 倍（載入模型、文字編碼與解碼是固定開銷，不隨步數增加）。上游尺寸固定開銷占比小得多：2026-11-28 對決的 14 步鏡 90 格 3135 秒、107 格 4583 秒，比同長度的 4 步平均慢 2.8–3.1 倍；整場排程照這個倍數估。
 - 白模動作參考：新角色（Codex 首幀）逐格照人偶跳，4 步和 14 步的動作與畫面幾乎一樣。測的是中等速度的舞，比群舞的快速甩手慢；動作很快時照上游用 14 步。多了 `<Video 1>`，同長度比一般鏡慢約 1.6 倍。
 - 動作 LoRA（Combat_V2、GunFu、Motion_Repair、Motion_Repair_V2、速度滑桿）在 GGUF 模型上全部載得進去（伺服器記錄沒有 `lora key not loaded`），檔案本身就是 ComfyUI 鍵名，不用轉。
 - 首幀＋參考圖＋參考聲音：首幀釘住、長相照參考圖、台詞一字不差，使用者試聽確認聲音像參考音。

@@ -822,7 +822,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.5.6"
+  version: "0.6.0"
   last-updated: "2026-11-28"
 ---
 
@@ -841,7 +841,7 @@ metadata:
 
 判斷不了時：有歌曲就用 B；要用旁白把一件事講清楚就用 A；兩者都沒有、以畫面和氣氛為主的 30–60 秒短片用 B。
 
-兩種模式共用：品味規則 [references/motion-design.md](references/motion-design.md)、審查循環 [references/review-loop.md](references/review-loop.md)、量測腳本 `check_render.py`、不上傳的畫面預覽 `preview_frames.py`、交付說明契約。踩過的坑：A 讀 [references/explainer-lessons.md](references/explainer-lessons.md)，兩種模式都要讀 [references/pitfalls.md](references/pitfalls.md)，開工前各掃一遍。A 模式的旁白路線與唸錯字修法在 [references/narration.md](references/narration.md)，硬體建議在 [references/hardware.md](references/hardware.md)，需要 3D 的格（three.js）照 [references/threejs-frames.md](references/threejs-frames.md)；主題含算式、幾何圖形或函數圖時，畫面動作與交片前檢查看 [references/math-visuals.md](references/math-visuals.md)。
+兩種模式共用：品味規則 [references/motion-design.md](references/motion-design.md)、審查循環 [references/review-loop.md](references/review-loop.md)、量測腳本 `check_render.py`、不上傳的畫面預覽 `preview_frames.py`、交付說明契約。踩過的坑：A 讀 [references/explainer-lessons.md](references/explainer-lessons.md)，兩種模式都要讀 [references/pitfalls.md](references/pitfalls.md)，開工前各掃一遍。A 模式的旁白路線與唸錯字修法在 [references/narration.md](references/narration.md)，硬體建議在 [references/hardware.md](references/hardware.md)，需要 3D 的格（three.js）照 [references/threejs-frames.md](references/threejs-frames.md)；主題含算式、幾何圖形或函數圖時，畫面動作、數學元件庫（數線、坐標與函數圖、分數條、等號鏈、幾何、統計圖、樹狀圖、表格）與交片前檢查看 [references/math-visuals.md](references/math-visuals.md)。
 
 ## 什麼時候用
 
@@ -948,7 +948,7 @@ metadata:
 ## 檔案
 
 - 共用：`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
-- A 模式：`hf_official.py`（官方腳本快取與開專案）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`patch_captions.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`）。
+- A 模式：`hf_official.py`（官方腳本快取與開專案）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`patch_captions.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`、數學元件庫 `math-kit.js` 與數學格 `math_frame.example.html`）。
 - B 模式：`audio_probe.py`、`lyrics_timeline.py`、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
 - `references/`：兩種模式的流程、品味規則、審查循環、媒體層、旁白、硬體、踩坑紀錄、填空範本，以及第三方授權 [references/third-party-licenses.md](references/third-party-licenses.md)。
 - `references/local-examples/`：只在作者的 skills 主版本裡，不隨 LazyPack 發布。想看一支完整的 B 模式片實際怎麼做時，先讀它的 `INDEX.md`；資料夾不存在就略過。
@@ -1019,6 +1019,14 @@ Before writing, read `<skill>/references/threejs-frames.md` and `<skills root>/t
 - Lines you want seen are thin cylinders, batched with `InstancedMesh` when there are many. Labels are HTML elements moved to the projected screen position each frame, at least 32 px, hidden behind the camera and outside the caption band. Select them in CSS with `[id="…"]` / `[class~="…"]` because your id starts with a digit.
 - Publish a build-ready promise at `window.__hf.buildReady["<id>"]` and a paused GSAP timeline whose length equals your frame.
 
+## Math frames (math-kit.js) — only when your packet's note says `math`
+
+Before writing, read `<skill>/references/math-visuals.md` (its "數學元件庫" section lists every component, parameter and gotcha) and copy `<skill>/assets/explainer/math_frame.example.html` into your own frame file, renaming its `FRAME_ID` placeholders to your composition id.
+- `assets/lib/math-kit.js` is already in the project (the orchestrator put it there). Keep its script tag inside your `<template>`, after the two GSAP tags, and keep the empty `<frame_id>-math` mount inside `#root`.
+- Write `PAL` in your frame file with the `frame.md` hex codes (ink, ink-soft, paper): theme.py recolours your file, never the library.
+- Build components first, then schedule them at your Scene start times (frame seconds), in time order. Anything that must already be on screen at t = 0 (continuing the previous frame) uses `MathKit.NOW` instead of a time.
+- Accents come only from the library (`accent: true`, `\hl{}`, `highlight()`, `answer()`); list those elements in your final report as usual.
+
 ## Timing and motion rules (from `motion-design` — these numbers are the defaults)
 
 - Load GSAP inside your `<template>` with exactly these two tags (the version `index.html` uses; the hashes were checked against the CDN files):
@@ -1045,7 +1053,7 @@ Before writing, read `<skill>/references/threejs-frames.md` and `<skills root>/t
 1. **Preview** — you may and must run `preview_frames.py --frame` (above). It is the only CLI you run.
 2. **Ids** — keep the `<frame_id>-` prefix on every authored id. Because frame ids start with a digit, select them with `[id="…"]` / `[class~="…"]` in CSS and `document.getElementById()` (or the element itself) in JS; never pass `"#03-…"` strings to GSAP or `querySelector`. lint then reports `id_requires_css_escape` / `id_override_reduced_specificity` for every id — expected, not your error.
 3. **Hero within 0.5 s** — means the frame is never empty: at t ≤ 0.5 s its ground and anchor element (the shared subject, the axis, the previous frame's final picture) are visible. The focal element itself reveals on its narration clause, even when that is the 2nd or 3rd clause. Only the film's very first frame must show the topic at t = 0 (it is the thumbnail).
-4. **What you may read** — your packet, `frame.md`, this file, the shared asset files named above, the list of `assets/fonts/`, and a neighbor frame read-only when Continuity names it. When your packet's note says `3D`, you may also read `<skill>/references/threejs-frames.md`, `<skills root>/three/SKILL.md` and `<skill>/assets/explainer/three_scene.example.html`. Nothing else.
+4. **What you may read** — your packet, `frame.md`, this file, the shared asset files named above, the list of `assets/fonts/`, and a neighbor frame read-only when Continuity names it. When your packet's note says `3D`, you may also read `<skill>/references/threejs-frames.md`, `<skills root>/three/SKILL.md` and `<skill>/assets/explainer/three_scene.example.html`. When it says `math`, you may also read `<skill>/references/math-visuals.md`, `<skill>/assets/explainer/math_frame.example.html` and `assets/lib/math-kit.js`. Nothing else.
 5. **Rule recipes** — an inlined recipe gives the mechanics of a motion, not the frame's end state. When your Scene lines or `roles` need the element to stay (evidence arrows, a result), keep the recipe's entrance and skip its fade-out. When the Scene lines have more phases than the blueprint or recipe, the Scene lines win.
 6. **Keep-out** — the number in this file (y ≤ <896>) is the limit; the hairline at <880> is a drawn line, not a second limit.
 7. **Sidecars / report** — in your final message list every element that should take the accent (id or class and which mode), any geometry the next frame must continue from, and anything you could not resolve.
@@ -1091,6 +1099,1416 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/gen_prompts.ex
   }
 }
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_GEN_PROMPTS_EXAMPLE_JSON_DE24D20ED7
+
+# code-animation-video/assets/explainer/math-kit.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/math-kit.js")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/math-kit.js" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_MATH_KIT_JS_9E558C1BA8'
+/*
+  math-kit.js: math visuals for code-animation-video mode A frames.
+  Number line, coordinate plane with linear / quadratic graphs and shifts, fraction bar, equation chain,
+  geometry (point, segment, line, polygon, circle, angle mark, equal-length and parallel marks), bar chart,
+  histogram, pie chart, probability tree and table, plus text, arrow and brace helpers.
+
+  Setup (references/math-visuals.md is the full guide):
+    1. The orchestrator copies this file to <project>/assets/lib/math-kit.js before dispatch.
+    2. Inside the frame's own <template>, after the two GSAP tags:
+         <script src="assets/lib/math-kit.js"></script>
+       and one empty mount element inside #root:  <div id="FRAME_ID-math"></div>
+    3. In the frame script, with the frame.md source colours written in the FRAME file (theme.py recolours
+       frame files only, never this library):
+         const mk = MathKit.stage({ id: ID, tl, colors: { ink: "#1F2BE0", soft: "#5560E5", paper: "#F0EBDE" } });
+    4. Build components, then schedule them with frame-local seconds, in time order:
+         const nl = mk.numberLine({ x: 160, y: 420, width: 1600, min: -5, max: 5 });
+         nl.show(C[0] + 0.1).interval(C[1], 2, Infinity, { openFrom: true, accent: true, label: "x > 2" });
+
+  Rules this file keeps: every element starts hidden and appears only through a method call; every tween sits
+  on the given paused timeline with an explicit position (seek-safe, no clocks, no random); colours come from
+  `colors`, the accent only through accent-* classes that theme.py styles; shapes live in one SVG layer marked
+  data-layout-ignore, all text is HTML (so hyperframes check measures it); ids carry the frame id prefix.
+  Coordinates are frame pixels (1920x1080, y down). Original code for this skill (no third-party source).
+*/
+(function () {
+  "use strict";
+  if (window.MathKit) return;
+  const NS = "http://www.w3.org/2000/svg";
+  const STYLE_ID = "mathkit-style";
+  const CSS = [
+    ".mk-layer{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}",
+    ".mk-t{position:absolute;white-space:nowrap;line-height:1.2;letter-spacing:0}",
+    ".mk-frac{display:inline-flex;flex-direction:column;align-items:stretch;vertical-align:middle;text-align:center;font-size:max(.8em,28px);line-height:1.08;margin:0 .1em}",
+    ".mk-num{padding:0 .14em .04em}",
+    ".mk-den{padding:.06em .14em 0;border-top:max(.07em,3px) solid currentColor}",
+    ".mk-rad{border-top:max(.07em,3px) solid currentColor;padding:0 .08em}",
+    ".mk-t sup,.mk-t sub,.mk-eq sup,.mk-eq sub,.mk-cell sup,.mk-cell sub{font-size:max(.6em,28px);line-height:0;position:relative;vertical-align:baseline}",
+    ".mk-t sup,.mk-eq sup,.mk-cell sup{top:-.6em}",
+    ".mk-t sub,.mk-eq sub,.mk-cell sub{top:.3em}",
+    ".mk-cancel{text-decoration:line-through;text-decoration-thickness:max(.08em,3px)}",
+    ".mk-eq{position:absolute;left:0;width:100%;white-space:nowrap}",
+    ".mk-eqside{position:absolute;top:0;height:100%;display:flex;align-items:center}",
+    ".mk-eqpart{display:inline-flex;align-items:center;justify-content:center;height:100%;white-space:nowrap}",
+    ".mk-cell{position:absolute;display:flex;align-items:center;justify-content:center;white-space:nowrap;border-radius:.16em}"
+  ].join("\n");
+
+  // ---------- pure helpers ----------
+  const num = (v, d) => (typeof v === "number" && !isNaN(v) ? v : d);
+  const isFin = (v) => typeof v === "number" && isFinite(v);
+  function fmt(v) {
+    if (typeof v === "string") return v;
+    return String(Math.round(v * 100) / 100).replace("-", "−");
+  }
+  const clean = (v) => Math.round(v * 1e9) / 1e9;
+
+  const SYM = { pi: "π", times: "×", div: "÷", pm: "±", le: "≤", ge: "≥", ne: "≠", approx: "≈", angle: "∠",
+    triangle: "△", parallel: "∥", perp: "⊥", cong: "≅", sim: "∽", deg: "°", cdot: "·", infty: "∞",
+    Rightarrow: "⇒", therefore: "∴", because: "∵" };
+  const ESC = { "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" };
+
+  /* Mini TeX -> HTML. \frac{a}{b}  \sqrt{x}  x^2 x^{10} a_1  \hl{term} (accent)  \cancel{x}  \pi \times \le ...
+     Plain "-" becomes the minus sign, "*" becomes ×, "<=" ">=" "!=" become ≤ ≥ ≠. Unicode can be typed directly. */
+  function tex(src) {
+    src = String(src == null ? "" : src);
+    let i = 0, out = "";
+    const skip = () => { while (src[i] === " ") i++; };
+    function group() {
+      skip();
+      if (src[i] !== "{") { const c = src[i] || ""; i++; return c; }
+      let depth = 0;
+      const start = i + 1;
+      for (; i < src.length; i++) {
+        const c = src[i];
+        if (c === "\\") { i++; continue; }
+        if (c === "{") depth++;
+        else if (c === "}" && --depth === 0) { const s = src.slice(start, i); i++; return s; }
+      }
+      throw new Error("MathKit.tex: missing } in " + src);
+    }
+    while (i < src.length) {
+      const c = src[i];
+      if (c === "\\") {
+        const m = /^[A-Za-z]+/.exec(src.slice(i + 1));
+        if (!m) {
+          const ch = src[i + 1] || "";
+          i += 2;
+          out += ch === "," ? " " : ESC[ch] || ch;
+          continue;
+        }
+        const name = m[0];
+        i += 1 + name.length;
+        if (name === "frac") {
+          const a = group(), b = group();
+          out += '<span class="mk-frac"><span class="mk-num">' + tex(a) + '</span><span class="mk-den">' + tex(b) + "</span></span>";
+        } else if (name === "sqrt") out += '<span class="mk-sqrt">√<span class="mk-rad">' + tex(group()) + "</span></span>";
+        else if (name === "hl") out += '<span class="mk-hl accent-text">' + tex(group()) + "</span>";
+        else if (name === "cancel") out += '<span class="mk-cancel">' + tex(group()) + "</span>";
+        else if (name in SYM) out += SYM[name];
+        else throw new Error("MathKit.tex: unknown command \\" + name + " in " + src);
+        continue;
+      }
+      if (c === "^" || c === "_") {
+        i++;
+        const g = tex(group());
+        out += c === "^" ? "<sup>" + g + "</sup>" : "<sub>" + g + "</sub>";
+        continue;
+      }
+      if (c === "{") { out += tex(group()); continue; }
+      const two = src.substr(i, 2);
+      if (two === "<=" || two === ">=" || two === "!=") {
+        out += two === "<=" ? "≤" : two === ">=" ? "≥" : "≠";
+        i += 2;
+        continue;
+      }
+      out += c === "-" ? "−" : c === "*" ? "×" : ESC[c] || c;
+      i++;
+    }
+    return out;
+  }
+
+  // Split "lhs = rhs" at the first top-level relation (= < > <= >= != ≤ ≥ ≠ ≈ \le \ge \ne \approx).
+  function splitRel(s) {
+    let depth = 0;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (c === "{") depth++;
+      else if (c === "}") depth--;
+      if (depth) continue;
+      if (c === "\\") {
+        const m = /^\\(le|ge|ne|approx)(?![A-Za-z])/.exec(s.slice(i));
+        if (m) return [s.slice(0, i), m[0], s.slice(i + m[0].length)];
+        const n = /^\\[A-Za-z]+/.exec(s.slice(i));
+        i += n ? n[0].length - 1 : 1;
+        continue;
+      }
+      for (const r of ["<=", ">=", "!="]) if (s.startsWith(r, i)) return [s.slice(0, i), r, s.slice(i + 2)];
+      if ("=<>≤≥≠≈".includes(c)) return [s.slice(0, i), c, s.slice(i + 1)];
+    }
+    return null;
+  }
+
+  const geo = {
+    dist: (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]),
+    mid: (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+    lerp: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
+    // degrees measured the math way (counter-clockwise from +x on screen)
+    polar: (o, r, deg) => [o[0] + r * Math.cos(deg * Math.PI / 180), o[1] - r * Math.sin(deg * Math.PI / 180)],
+    intersect(a, b, c, d) {
+      const ux = b[0] - a[0], uy = b[1] - a[1], vx = d[0] - c[0], vy = d[1] - c[1];
+      const den = ux * vy - uy * vx;
+      if (Math.abs(den) < 1e-9) return null;
+      const t = ((c[0] - a[0]) * vy - (c[1] - a[1]) * vx) / den;
+      return [a[0] + ux * t, a[1] + uy * t];
+    },
+    foot(p, a, b) {
+      const ux = b[0] - a[0], uy = b[1] - a[1], t = ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / (ux * ux + uy * uy);
+      return [a[0] + ux * t, a[1] + uy * t];
+    }
+  };
+  const P2 = (p) => (Array.isArray(p) ? p : [p.x, p.y]);
+  const ptsPath = (pts, closed) =>
+    pts.map((p, k) => (k ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ") + (closed ? " Z" : "");
+  function ptsLen(pts, closed) {
+    let L = 0;
+    for (let k = 1; k < pts.length; k++) L += geo.dist(pts[k - 1], pts[k]);
+    if (closed && pts.length > 2) L += geo.dist(pts[pts.length - 1], pts[0]);
+    return L;
+  }
+  function quadPts(a, c, b, n) {
+    const out = [];
+    n = n || 24;
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, u = 1 - t;
+      out.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]);
+    }
+    return out;
+  }
+  function trimEnd(pts, len) {
+    const out = pts.slice();
+    while (out.length > 1 && len > 0) {
+      const a = out[out.length - 2], b = out[out.length - 1], s = geo.dist(a, b);
+      if (s > len) { out[out.length - 1] = geo.lerp(a, b, (s - len) / s); break; }
+      out.pop();
+      len -= s;
+    }
+    return out;
+  }
+  const trimBoth = (pts, a, b) => trimEnd(trimEnd(pts, b).reverse(), a).reverse();
+  function niceStep(max) {
+    if (!(max > 0)) return 1;
+    const raw = max / 5, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    for (const m of [1, 2, 5, 10]) if (m * mag >= raw) return m * mag;
+    return 10 * mag;
+  }
+  function linLabel(m, b) {
+    m = clean(m); b = clean(b);
+    if (m === 0) return "y = " + fmt(b);
+    let s = "y = " + (m === 1 ? "" : m === -1 ? "-" : fmt(m)) + "x";
+    if (b) s += (b > 0 ? " + " : " - ") + fmt(Math.abs(b));
+    return s;
+  }
+  function quadLabel(a, h, k) {
+    a = clean(a); h = clean(h); k = clean(k);
+    let s = "y = " + (a === 1 ? "" : a === -1 ? "-" : fmt(a));
+    s += h === 0 ? "x^2" : "(x " + (h > 0 ? "- " : "+ ") + fmt(Math.abs(h)) + ")^2";
+    if (k) s += (k > 0 ? " + " : " - ") + fmt(Math.abs(k));
+    return s;
+  }
+  const pairLabel = (a, b) => "(" + fmt(clean(a)) + ", " + fmt(clean(b)) + ")";
+  const ANCHOR = { c: [-50, -50], l: [0, -50], r: [-100, -50], t: [-50, 0], b: [-50, -100],
+    tl: [0, 0], tr: [-100, 0], bl: [0, -100], br: [-100, -100] };
+  // label position around a point: n s e w ne nw se sw -> [x, y, anchor]
+  function place(x, y, pos, d) {
+    const k = d * 0.72;
+    switch (pos) {
+      case "n": return [x, y - d, "b"];
+      case "s": return [x, y + d, "t"];
+      case "e": return [x + d, y, "l"];
+      case "w": return [x - d, y, "r"];
+      case "nw": return [x - k, y - k, "br"];
+      case "se": return [x + k, y + k, "tl"];
+      case "sw": return [x - k, y + k, "tr"];
+      default: return [x + k, y - k, "bl"];
+    }
+  }
+
+  // ---------- stage ----------
+  function stage(o) {
+    if (!o || !o.id || !o.tl) throw new Error("MathKit.stage needs { id, tl, colors }");
+    const col = o.colors || {};
+    if (!col.ink || !col.paper)
+      throw new Error("MathKit.stage: colors.ink and colors.paper are required; write the frame.md hex codes in the frame file so theme.py recolours them");
+    const C = { ink: col.ink, soft: col.soft || col.ink, paper: col.paper };
+    const tl = o.tl, ID = o.id, W = o.width || 1920, H = o.height || 1080;
+    const mount = o.mount || document.getElementById(ID + "-math");
+    if (!mount) throw new Error('MathKit.stage: add <div id="' + ID + '-math"></div> inside #root');
+    if (!document.getElementById(STYLE_ID)) {
+      const s = document.createElement("style");
+      s.id = STYLE_ID;
+      s.textContent = CSS;
+      document.head.appendChild(s);
+    }
+    Object.assign(mount.style, { position: "absolute", left: "0px", top: "0px", width: W + "px", height: H + "px", pointerEvents: "none" });
+    let seq = 0;
+    const uid = (k) => ID + "-mk" + ++seq + (k ? "-" + k : "");
+
+    function svgNode(tag, attrs, parent) {
+      const e = document.createElementNS(NS, tag);
+      for (const k in attrs) if (attrs[k] != null && attrs[k] !== false) e.setAttribute(k, attrs[k]);
+      if (parent) parent.appendChild(e);
+      return e;
+    }
+    const svg = svgNode("svg", { id: uid("svg"), width: W, height: H, viewBox: "0 0 " + W + " " + H, "data-layout-ignore": "" }, mount);
+    svg.style.cssText = "position:absolute;left:0;top:0;overflow:visible";
+    const layer = document.createElement("div");
+    layer.id = uid("txt");
+    layer.className = "mk-layer";
+    mount.appendChild(layer);
+
+    let enter = "expo.out", move = "power2.inOut";
+    if (window.CustomEase) {
+      gsap.registerPlugin(window.CustomEase);
+      enter = window.CustomEase.create("mk-enter", "0.16,1,0.3,1");
+      move = window.CustomEase.create("mk-move", "0.65,0,0.35,1");
+    }
+
+    // every reveal is a fromTo with immediateRender:false; the hidden start state is set at build time.
+    // A time of MathKit.NOW (or anything derived from it, e.g. NOW + 0.3) applies the end state at build time
+    // instead: the element is already there at t = 0 (first-frame thumbnail, continuing the previous frame).
+    const now = (t) => t < -1000;
+    function tw(el, from, to, t) {
+      if (now(t)) { const v = Object.assign({}, to); delete v.duration; delete v.ease; delete v.immediateRender; delete v.smoothOrigin; gsap.set(el, v); }
+      else tl.fromTo(el, from, Object.assign({ immediateRender: false }, to), t);
+    }
+    const A = {
+      fade(el, t, d, to) { tw(el, { opacity: 0 }, { opacity: to == null ? 1 : to, duration: num(d, 0.5), ease: enter }, t); },
+      rise(el, t, d, dy) { tw(el, { opacity: 0, y: num(dy, 20) }, { opacity: 1, y: 0, duration: num(d, 0.55), ease: enter }, t); },
+      pop(el, t, d) {
+        tw(el, { opacity: 0, scale: 0.3, transformOrigin: "50% 50%" },
+          { opacity: 1, scale: 1, transformOrigin: "50% 50%", smoothOrigin: false, duration: num(d, 0.45), ease: "back.out(2)" }, t);
+      },
+      draw(el, t, d) {
+        const L = +el.getAttribute("data-len");
+        tw(el, { strokeDashoffset: L + 1 }, { strokeDashoffset: 0, duration: num(d, 0.8), ease: enter }, t);
+      },
+      to(el, t, vars) {
+        if (now(t)) { const v = Object.assign({}, vars); delete v.duration; delete v.ease; gsap.set(el, v); }
+        else tl.to(el, Object.assign({ duration: 0.5, ease: move }, vars), t);
+      }
+    };
+    const hidden = (el) => { gsap.set(el, { opacity: 0 }); return el; };
+    const grp = (parent) => svgNode("g", { id: uid() }, parent || svg);
+
+    // a drawable stroke: solid lines are revealed by drawing, dashed ones by fading
+    function strokePath(parent, pts, p) {
+      p = p || {};
+      const L = ptsLen(pts, p.closed);
+      const e = svgNode("path", { id: uid(), d: ptsPath(pts, p.closed), fill: "none", stroke: p.color || C.ink,
+        "stroke-width": p.w || 5, "stroke-opacity": p.opacity, "stroke-linecap": "butt", "stroke-linejoin": "round",
+        "stroke-dasharray": p.dash, class: p.cls, "data-len": L.toFixed(1) }, parent);
+      if (p.dash) hidden(e);
+      else gsap.set(e, { strokeDasharray: L + " " + (L + 2), strokeDashoffset: L + 1 });
+      return e;
+    }
+    const reveal = (e, t, d) => (e.getAttribute("stroke-dasharray") ? A.fade(e, t, d) : A.draw(e, t, d));
+    function head(parent, tip, ang, p) {
+      p = p || {};
+      const s = p.size || 24, c = Math.cos(ang), sn = Math.sin(ang), hw = s * 0.48;
+      const b = [tip[0] - s * c, tip[1] - s * sn];
+      const pts = [tip, [b[0] - hw * sn, b[1] + hw * c], [b[0] + hw * sn, b[1] - hw * c]];
+      return hidden(svgNode("path", { id: uid(), d: ptsPath(pts, true), fill: p.color || C.ink, class: p.cls }, parent));
+    }
+    function text(x, y, s, p) {
+      p = p || {};
+      const e = document.createElement("div");
+      e.id = uid("t");
+      e.className = "mk-t" + (p.accent ? " accent-" + p.accent : "") + (p.cls ? " " + p.cls : "");
+      let css = "left:" + x.toFixed(1) + "px;top:" + y.toFixed(1) + "px;font-size:" + (p.size || 40) + "px;color:" + (p.color || C.ink);
+      if (p.bg) css += ";background:" + C.paper + ";padding:0 .2em;border-radius:.16em";
+      if (p.accent === "block") css += ";padding:.06em .32em;border-radius:.2em";
+      e.style.cssText = css;
+      e.innerHTML = tex(s);
+      (p.parent || layer).appendChild(e);
+      const an = ANCHOR[p.anchor || "c"] || ANCHOR.c;
+      gsap.set(e, { xPercent: an[0], yPercent: an[1], opacity: 0 });
+      return e;
+    }
+    // highlight a text element: an accent copy fades in on top, the original fades out (no doubled text)
+    // (the copy and the original cross-fade on purpose, so the copy carries data-layout-allow-overlap)
+    function accentCopy(el, mode, t, owner) {
+      const ov = el.cloneNode(true);
+      ov.id = uid("hl");
+      ov.setAttribute("data-layout-allow-overlap", "");
+      ov.classList.add("accent-" + mode);
+      ov.querySelectorAll(".mk-hl").forEach((n) => n.classList.remove("accent-text"));
+      if (mode === "block") { ov.style.padding = ".06em .32em"; ov.style.borderRadius = ".2em"; }
+      el.parentNode.insertBefore(ov, el.nextSibling);
+      gsap.set(ov, { opacity: 0 });
+      A.fade(ov, t, 0.4);
+      A.to(el, t, { opacity: 0, duration: 0.25 });
+      if (owner) { owner.nodes = owner.nodes.filter((n) => n !== el); owner.nodes.push(ov); }
+      return ov;
+    }
+    function handle(nodes) {
+      const me = { nodes: nodes.filter(Boolean) };
+      me.hide = function (t, d) { A.to(me.nodes, t, { opacity: 0, duration: num(d, 0.4) }); return me; };
+      me.dim = function (t, to, d) { A.to(me.nodes, t, { opacity: num(to, 0.35), duration: num(d, 0.5) }); return me; };
+      return me;
+    }
+
+    // ---------- text, arrow, brace, dot ----------
+    function textItem(x, y, s, p) {
+      p = p || {};
+      const me = handle([]);
+      me.el = text(x, y, s, p);
+      me.nodes.push(me.el);
+      me.show = function (t, mode, d) {
+        mode = mode || p.mode || "rise";
+        if (mode === "pop") A.pop(me.el, t, d); else if (mode === "fade") A.fade(me.el, t, d); else A.rise(me.el, t, d);
+        return me;
+      };
+      me.highlight = function (t, mode) { me.el = accentCopy(me.el, mode || "text", t, me); return me; };
+      me.swap = function (t, s2, q) {
+        const e2 = text(x, y, s2, Object.assign({}, p, q));
+        e2.setAttribute("data-layout-allow-overlap", "");
+        A.to(me.el, t, { opacity: 0, duration: 0.3 });
+        A.fade(e2, t + 0.2, 0.4);
+        me.nodes = me.nodes.filter((n) => n !== me.el).concat([e2]);
+        me.el = e2;
+        return me;
+      };
+      return me;
+    }
+    function arrow(P, Q, p) {
+      p = p || {};
+      P = P2(P); Q = P2(Q);
+      const g = grp();
+      let pts = [P, Q];
+      if (p.bend) {
+        const M = geo.mid(P, Q), L0 = geo.dist(P, Q), nr = [(Q[1] - P[1]) / L0, -(Q[0] - P[0]) / L0];
+        pts = quadPts(P, [M[0] + nr[0] * p.bend * 2, M[1] + nr[1] * p.bend * 2], Q, 32);
+      }
+      const last = pts[pts.length - 2], ang = Math.atan2(Q[1] - last[1], Q[0] - last[0]), hs = num(p.head, 24);
+      const color = p.soft ? C.soft : C.ink;
+      const e = strokePath(g, trimEnd(pts, hs * 0.7), { w: num(p.width, 5), color, cls: p.accent ? "accent-stroke" : null });
+      const hd = head(g, Q, ang, { size: hs, color, cls: p.accent ? "accent-text" : null });
+      const me = handle([e, hd]);
+      me.show = function (t, d) { d = num(d, 0.6); A.draw(e, t, d); A.pop(hd, t + d * 0.85, 0.25); return me; };
+      return me;
+    }
+    function makeBrace(x1, x2, y0, p) {
+      p = p || {};
+      const s = p.above ? -1 : 1, q = num(p.depth, 26) * s, m = (x1 + x2) / 2;
+      const r = Math.min(Math.abs(q) / 2, (x2 - x1) / 4), yq = y0 + q / 2;
+      const pts = [].concat(quadPts([x1, y0], [x1, yq], [x1 + r, yq], 8), quadPts([m - r, yq], [m, yq], [m, y0 + q], 8),
+        quadPts([m, y0 + q], [m, yq], [m + r, yq], 8), quadPts([x2 - r, yq], [x2, yq], [x2, y0], 8));
+      const e = strokePath(grp(), pts, { w: 4, cls: p.accent ? "accent-stroke" : null });
+      const L = p.text != null ? text(m, y0 + q + 12 * s, p.text, { size: num(p.size, 38), anchor: s > 0 ? "t" : "b", accent: p.accent ? "text" : null }) : null;
+      const me = handle([e, L]);
+      me.show = function (t, d) { A.draw(e, t, num(d, 0.5)); if (L) A.rise(L, t + 0.25, 0.4, 10 * s); return me; };
+      return me;
+    }
+    function dot(P, p) {
+      p = p || {};
+      P = P2(P);
+      const c = hidden(svgNode("circle", { id: uid(), cx: P[0], cy: P[1], r: num(p.r, 10), fill: C.ink, class: p.accent ? "accent-text" : null }, grp()));
+      let L = null;
+      if (p.label) {
+        const q = place(P[0], P[1], p.labelPos || "ne", num(p.labelGap, 30));
+        L = text(q[0], q[1], p.label, { size: num(p.size, 40), anchor: q[2], accent: p.accent ? "text" : null });
+      }
+      const me = handle([c, L]);
+      me.at = P;
+      me.show = function (t) { A.pop(c, t, 0.4); if (L) A.rise(L, t + 0.12, 0.4, 10); return me; };
+      return me;
+    }
+
+    // ---------- number line ----------
+    function numberLine(o) {
+      o = o || {};
+      const x = num(o.x, 160), y = num(o.y, 420), w = num(o.width, 1600), min = num(o.min, -5), max = num(o.max, 5);
+      const step = num(o.step, 1), lstep = num(o.labelStep, step), size = num(o.size, 36), pad = num(o.pad, 60);
+      const X = (v) => x + pad + (v - min) / (max - min) * (w - 2 * pad);
+      const g = grp(), base = grp(g), mid = grp(g), top = grp(g), end = x + w;
+      const axis = strokePath(base, [[x, y], [end - 6, y]], { w: 5 });
+      const ah = head(base, [end, y], 0);
+      const ticks = [], labels = [];
+      const N = Math.round((max - min) / step);
+      for (let k = 0; k <= N; k++) {
+        const v = clean(min + k * step), vx = X(v), r = v / lstep;
+        ticks.push(strokePath(base, [[vx, y - 15], [vx, y + 15]], { w: 4 }));
+        if (o.labels !== false && Math.abs(r - Math.round(r)) < 1e-6)
+          labels.push(text(vx, y + 30, o.format ? o.format(v) : fmt(v), { size, anchor: "t" }));
+      }
+      const me = handle([axis, ah].concat(ticks, labels));
+      me.X = X;
+      me.y = y;
+      me.show = function (t, d) {
+        d = num(d, 0.9);
+        A.draw(axis, t, d);
+        A.pop(ah, t + d * 0.85, 0.3);
+        ticks.forEach((e, k) => A.draw(e, t + 0.1 + k * d * 0.6 / ticks.length, 0.25));
+        labels.forEach((e, k) => A.rise(e, t + 0.25 + k * d * 0.6 / Math.max(1, labels.length), 0.4, 10));
+        return me;
+      };
+      me.point = function (t, v, p) {
+        p = p || {};
+        const vx = X(v), yy = y - num(p.lift, 0);
+        const c = hidden(svgNode("circle", { id: uid(), cx: vx, cy: yy, r: num(p.r, 13), fill: p.open ? C.paper : C.ink, stroke: C.ink,
+          "stroke-width": p.open ? 5 : 0, class: p.accent ? (p.open ? "accent-stroke" : "accent-text") : null }, top));
+        A.pop(c, t, 0.4);
+        me.nodes.push(c);
+        if (p.label != null && p.label !== false) {
+          const q = place(vx, yy, p.labelPos || "n", num(p.labelGap, 40));
+          const L = text(q[0], q[1], p.label === true ? fmt(v) : p.label, { size: num(p.size, size + 4), anchor: q[2], accent: p.accent ? "text" : null, bg: true });
+          A.rise(L, t + 0.12, 0.45, 10);
+          me.nodes.push(L);
+        }
+        return me;
+      };
+      me.interval = function (t, a, b, p) {
+        p = p || {};
+        const lift = num(p.lift, 0), yy = y - lift, d = num(p.d, 0.8), fa = isFin(a), fb = isFin(b);
+        const xa = fa ? X(a) : x + 8, xb = fb ? X(b) : end - (lift ? 8 : 30);
+        const cls = p.accent ? "accent-stroke" : null;
+        const pts = !fa && fb ? [[xb, yy], [xa, yy]] : [[xa, yy], [xb, yy]];
+        const band = strokePath(mid, pts, { w: num(p.width, 12), cls });
+        reveal(band, t + 0.15, d);
+        me.nodes.push(band);
+        if (lift) {
+          [[fa, xa], [fb, xb]].forEach((q) => {
+            if (!q[0]) return;
+            const dl = strokePath(mid, [[q[1], yy], [q[1], y]], { w: 4, cls });
+            A.draw(dl, t, 0.3);
+            me.nodes.push(dl);
+          });
+          if (!fa || !fb) {
+            const right = pts[1][0] > pts[0][0];
+            const hd = head(mid, [pts[1][0] + (right ? 22 : -22), yy], right ? 0 : Math.PI, { size: 30, cls: p.accent ? "accent-text" : null });
+            A.pop(hd, t + 0.15 + d * 0.85, 0.3);
+            me.nodes.push(hd);
+          }
+        }
+        if (fa) me.point(t, a, { open: !!p.openFrom, accent: p.accent, lift });
+        if (fb) me.point(t, b, { open: !!p.openTo, accent: p.accent, lift });
+        if (p.label) {
+          const L = text((xa + xb) / 2, yy - 52, p.label, { size: num(p.size, size + 4), anchor: "b", accent: p.accent ? "text" : null, bg: true });
+          A.rise(L, t + 0.15 + d * 0.6, 0.45, 10);
+          me.nodes.push(L);
+        }
+        return me;
+      };
+      me.jump = function (t, a, b, p) {
+        p = p || {};
+        const x1 = X(a), x2 = X(b), d = num(p.d, 0.7), yy = y - 20;
+        const hgt = num(p.height, Math.min(110, Math.abs(x2 - x1) * 0.28 + 30));
+        const cp = [(x1 + x2) / 2, yy - 2 * hgt];
+        const pts = quadPts([x1, yy], cp, [x2, yy], 32);
+        const cls = p.accent ? "accent-stroke" : null;
+        const arc = strokePath(mid, trimBoth(pts, 4, 16), { w: 5, cls });
+        const hd = head(mid, [x2, yy], Math.atan2(yy - cp[1], x2 - cp[0]), { cls: p.accent ? "accent-text" : null });
+        A.draw(arc, t, d);
+        A.pop(hd, t + d * 0.85, 0.25);
+        me.nodes.push(arc, hd);
+        if (p.label) {
+          const L = text(cp[0], yy - hgt - 14, p.label, { size: num(p.size, size + 4), anchor: "b", bg: true, accent: p.accent ? "text" : null });
+          A.rise(L, t + d * 0.5, 0.4, 10);
+          me.nodes.push(L);
+        }
+        return me;
+      };
+      return me;
+    }
+
+    // ---------- coordinate plane ----------
+    function plane(o) {
+      o = o || {};
+      const x = num(o.x, 360), y = num(o.y, 110), w = num(o.width, 720), h = num(o.height, 720);
+      const xmin = num(o.xmin, -5), xmax = num(o.xmax, 5), ymin = num(o.ymin, -5), ymax = num(o.ymax, 5);
+      const xs = num(o.xstep, num(o.step, 1)), ys = num(o.ystep, num(o.step, 1));
+      const xl = num(o.xLabelStep, num(o.labelStep, xs)), yl = num(o.yLabelStep, num(o.labelStep, ys)), size = num(o.size, 32);
+      const ux = w / (xmax - xmin), uy = h / (ymax - ymin), rx = xmax - xmin, ry = ymax - ymin;
+      if (Math.abs(ux - uy) > 0.5 && !o.stretch)
+        console.warn("MathKit.plane " + ID + ": x unit " + ux.toFixed(1) + " px != y unit " + uy.toFixed(1) + " px (pass stretch: true if intended)");
+      const PX = (v) => x + (v - xmin) * ux, PY = (v) => y + (ymax - v) * uy;
+      const axY = ymin <= 0 && ymax >= 0 ? PY(0) : PY(ymin), axX = xmin <= 0 && xmax >= 0 ? PX(0) : PX(xmin);
+      const g = grp(), gridG = grp(g), base = grp(g);
+      const clip = svgNode("clipPath", { id: uid("clip") }, g);
+      svgNode("rect", { x, y, width: w, height: h }, clip);
+      const box = svgNode("g", { id: uid(), "clip-path": "url(#" + clip.id + ")" }, g);
+      const top = grp(g);
+      let gd = "", td = "";
+      const labels = [];
+      for (let k = Math.ceil(xmin / xs - 1e-9); k * xs <= xmax + 1e-9; k++) {
+        const px = PX(clean(k * xs));
+        if (Math.abs(px - axX) > 0.5) gd += "M" + px.toFixed(1) + " " + y + " V" + (y + h) + " ";
+      }
+      for (let k = Math.ceil(ymin / ys - 1e-9); k * ys <= ymax + 1e-9; k++) {
+        const py = PY(clean(k * ys));
+        if (Math.abs(py - axY) > 0.5) gd += "M" + x + " " + py.toFixed(1) + " H" + (x + w) + " ";
+      }
+      for (let k = Math.ceil(xmin / xl - 1e-9); k * xl <= xmax + 1e-9; k++) {
+        const v = clean(k * xl), px = PX(v);
+        if (v === 0 && axX === PX(0)) continue;
+        td += "M" + px.toFixed(1) + " " + (axY - 8).toFixed(1) + " V" + (axY + 8).toFixed(1) + " ";
+        if (o.labels !== false) labels.push(text(px, axY + 14, fmt(v), { size, anchor: "t" }));
+      }
+      for (let k = Math.ceil(ymin / yl - 1e-9); k * yl <= ymax + 1e-9; k++) {
+        const v = clean(k * yl), py = PY(v);
+        if (v === 0 && axY === PY(0)) continue;
+        td += "M" + (axX - 8).toFixed(1) + " " + py.toFixed(1) + " H" + (axX + 8).toFixed(1) + " ";
+        if (o.labels !== false) labels.push(text(axX - 14, py, fmt(v), { size, anchor: "r" }));
+      }
+      if (axX === PX(0) && axY === PY(0) && o.origin !== false) labels.push(text(axX - 12, axY + 10, "O", { size, anchor: "tr" }));
+      const ext = 34;
+      labels.push(text(x + w + ext + 4, axY + 10, o.xName || "x", { size: size + 4, anchor: "tl" }));
+      labels.push(text(axX + 16, y - ext + 6, o.yName || "y", { size: size + 4, anchor: "l" }));
+      const grid = o.grid !== false && gd
+        ? hidden(svgNode("path", { id: uid(), d: gd.trim(), fill: "none", stroke: C.ink, "stroke-width": 2, "stroke-opacity": 0.22 }, gridG)) : null;
+      const ticks = td ? hidden(svgNode("path", { id: uid(), d: td.trim(), fill: "none", stroke: C.ink, "stroke-width": 4 }, base)) : null;
+      const xAxis = strokePath(base, [[x - 14, axY], [x + w + ext - 8, axY]], { w: 4 });
+      const yAxis = strokePath(base, [[axX, y + h + 14], [axX, y - ext + 8]], { w: 4 });
+      const hx = head(base, [x + w + ext, axY], 0, { size: 22 }), hy = head(base, [axX, y - ext], -Math.PI / 2, { size: 22 });
+      const me = handle([grid, ticks, xAxis, yAxis, hx, hy].concat(labels));
+      me.toPx = (xv, yv) => [PX(xv), PY(yv)];
+      me.unit = [ux, uy];
+      me.show = function (t, d) {
+        d = num(d, 1);
+        if (grid) A.fade(grid, t, 0.6);
+        A.draw(xAxis, t + 0.1, d);
+        A.draw(yAxis, t + 0.1, d);
+        A.pop(hx, t + 0.1 + d * 0.85, 0.3);
+        A.pop(hy, t + 0.1 + d * 0.85, 0.3);
+        if (ticks) A.fade(ticks, t + 0.3, 0.4);
+        labels.forEach((e, k) => A.fade(e, t + 0.35 + k * 0.5 / labels.length, 0.35));
+        return me;
+      };
+      me.point = function (t, xv, yv, p) {
+        p = p || {};
+        const X0 = PX(xv), Y0 = PY(yv);
+        let t1 = t;
+        if (p.guides) {
+          const g1 = strokePath(top, [[X0, Y0], [X0, axY]], { w: 3, color: C.soft, dash: "10 10" });
+          const g2 = strokePath(top, [[X0, Y0], [axX, Y0]], { w: 3, color: C.soft, dash: "10 10" });
+          A.fade(g1, t, 0.4);
+          A.fade(g2, t, 0.4);
+          me.nodes.push(g1, g2);
+          t1 = t + 0.25;
+        }
+        const c = hidden(svgNode("circle", { id: uid(), cx: X0, cy: Y0, r: num(p.r, 12), fill: C.ink, class: p.accent ? "accent-text" : null }, top));
+        A.pop(c, t1, 0.4);
+        me.nodes.push(c);
+        if (p.label !== false) {
+          const s = typeof p.label === "string" ? p.label : (p.name || "") + pairLabel(xv, yv);
+          const q = place(X0, Y0, p.labelPos || "ne", num(p.labelGap, 30));
+          const L = text(q[0], q[1], s, { size: num(p.size, 34), anchor: q[2], bg: true, accent: p.accent ? "text" : null });
+          A.rise(L, t1 + 0.12, 0.4, 10);
+          me.nodes.push(L);
+        }
+        return me;
+      };
+      // f is drawn left to right by widening a clip rectangle; it is sampled well past the box so a later
+      // shift() never runs out of curve. Returns a graph handle for shift().
+      me.plot = function (t, f, p) {
+        p = p || {};
+        const d = num(p.d, 1.2), from = num(p.from, xmin - rx * 0.5), to = num(p.to, xmax + rx * 0.5), n = num(p.samples, 400);
+        const lo = ymin - ry, hi = ymax + ry, segs = [];
+        let cur = null;
+        for (let k = 0; k <= n; k++) {
+          const xv = from + (to - from) * k / n, yv = f(xv);
+          if (!isFin(yv) || yv < lo || yv > hi) { cur = null; continue; }
+          if (!cur) segs.push((cur = []));
+          cur.push([PX(xv), PY(yv)]);
+        }
+        const dd = segs.filter((s) => s.length > 1).map((s) => ptsPath(s)).join(" ");
+        const mv = svgNode("g", { id: uid() }, box);
+        const rc = svgNode("clipPath", { id: uid("clip") }, mv);
+        const left = PX(from) - 10, L0 = Math.max(0, x - left), L1 = Math.min(PX(to), x + w) - left + 4;
+        const R = svgNode("rect", { x: left, y: PY(hi) - 10, width: L0, height: PY(lo) - PY(hi) + 20 }, rc);
+        const gr = svgNode("g", { id: uid(), "clip-path": "url(#" + rc.id + ")" }, mv);
+        const e = svgNode("path", { id: uid(), d: dd, fill: "none", stroke: p.soft ? C.soft : C.ink, "stroke-width": num(p.width, 6),
+          "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-dasharray": p.dashed ? "18 14" : null,
+          class: p.accent ? "accent-stroke" : null }, gr);
+        if (now(t)) R.setAttribute("width", PX(to) - left + 20);
+        else {
+          tl.fromTo(R, { attr: { width: L0 } }, { attr: { width: L1 }, duration: d, ease: "power1.inOut", immediateRender: false }, t);
+          tl.to(R, { attr: { width: PX(to) - left + 20 }, duration: 0.01 }, t + d);
+        }
+        const hnd = { mv, path: e, f, kind: p.kind || "plot", params: p.params || null, dx: 0, dy: 0 };
+        if (p.label) {
+          const at = isFin(p.labelAt) ? p.labelAt : autoLabelX(f);
+          const slope = (f(at + 0.01) - f(at - 0.01)) / 0.02;
+          const q = place(PX(at), PY(f(at)), p.labelPos || (slope >= 0 ? "nw" : "ne"), num(p.labelGap, 30));
+          hnd.labelEl = text(q[0], q[1], p.label, { size: num(p.size, 36), anchor: q[2], accent: p.accent ? "text" : null, bg: true });
+          hnd.labelXY = q;
+          hnd.labelAt = at;
+          hnd.labelOpt = { size: num(p.size, 36), anchor: q[2], accent: p.accent ? "text" : null, bg: true };
+          A.rise(hnd.labelEl, t + d * 0.75, 0.45, 10);
+          me.nodes.push(hnd.labelEl);
+        }
+        me.nodes.push(e);
+        return hnd;
+      };
+      function autoLabelX(f) {
+        for (let u = 0.85; u >= 0.15; u -= 0.05) {
+          const xv = xmin + rx * u, yv = f(xv);
+          if (isFin(yv) && yv > ymin + 0.15 * ry && yv < ymax - 0.15 * ry) return xv;
+        }
+        return xmin + rx * 0.7;
+      }
+      me.line = function (t, m, b, p) {
+        p = Object.assign({}, p, { kind: "line", params: { m, b } });
+        if (p.label === true) p.label = linLabel(m, b);
+        return me.plot(t, (xv) => m * xv + b, p);
+      };
+      me.parabola = function (t, a, h0, k0, p) {
+        p = Object.assign({}, p, { kind: "parabola", params: { a, h: h0, k: k0 } });
+        if (p.label === true) p.label = quadLabel(a, h0, k0);
+        if (!isFin(p.labelAt)) {
+          const yT = a > 0 ? ymax - 0.2 * ry : ymin + 0.2 * ry, s = (yT - k0) / a;
+          p.labelAt = s > 0 ? h0 + Math.sqrt(s) : h0 + 1;
+          if (p.labelAt > xmax - 0.1 * rx) p.labelAt = s > 0 ? h0 - Math.sqrt(s) : h0 - 1;
+        }
+        if (!p.labelPos) p.labelPos = p.labelAt >= h0 ? "e" : "w";
+        const hnd = me.plot(t, (xv) => a * (xv - h0) * (xv - h0) + k0, p), d = num(p.d, 1.2);
+        if (p.axis) {
+          const ax = strokePath(hnd.mv, [[PX(h0), y - 20], [PX(h0), y + h + 20]], { w: 3, color: C.soft, dash: "12 10" });
+          A.fade(ax, t + d, 0.4);
+          me.nodes.push(ax);
+        }
+        if (p.vertex) {
+          const v = hidden(svgNode("circle", { id: uid(), cx: PX(h0), cy: PY(k0), r: 12, fill: C.ink, class: p.accent ? "accent-text" : null }, hnd.mv));
+          A.pop(v, t + d + 0.1, 0.4);
+          // below a cup, above a cap; off to the right when the vertex sits on the y-axis (its tick labels)
+          const q = place(PX(h0), PY(k0), p.vertexPos || (a > 0 ? "s" : "n") + (Math.abs(PX(h0) - axX) < 1 ? "e" : ""), 30);
+          hnd.vertexEl = text(q[0], q[1], pairLabel(h0, k0), { size: 34, anchor: q[2], bg: true, accent: p.accent ? "text" : null });
+          hnd.vertexXY = q;
+          A.rise(hnd.vertexEl, t + d + 0.25, 0.4, 10);
+          me.nodes.push(v, hnd.vertexEl);
+        }
+        return hnd;
+      };
+      // move a graph by (dx, dy) units: a dashed ghost stays behind, an arrow shows the move, auto labels update
+      me.shift = function (t, hnd, dx, dy, p) {
+        p = p || {};
+        const d = num(p.d, 1.2), ox = hnd.dx, oy = hnd.dy, dpx = dx * ux, dpy = -dy * uy;
+        if (p.ghost !== false && !hnd.ghost) {
+          const gh = hnd.path.cloneNode(false);
+          gh.id = uid();
+          gh.removeAttribute("class");
+          gh.setAttribute("stroke", C.soft);
+          gh.setAttribute("stroke-width", 4);
+          gh.setAttribute("stroke-dasharray", "14 12");
+          box.insertBefore(gh, box.firstChild);
+          hidden(gh);
+          A.fade(gh, t, 0.35, 0.9);
+          hnd.ghost = gh;
+          me.nodes.push(gh);
+        }
+        hnd.dx += dx;
+        hnd.dy += dy;
+        A.to(hnd.mv, t, { x: hnd.dx * ux, y: -hnd.dy * uy, duration: d });
+        if (p.arrow !== false) {
+          let a0;
+          if (hnd.kind === "parabola") a0 = [PX(hnd.params.h + ox), PY(hnd.params.k + oy)];
+          else {
+            const ax0 = isFin(p.anchorX) ? p.anchorX : isFin(hnd.labelAt) ? hnd.labelAt : xmin + rx * 0.6;
+            a0 = [PX(ax0 + ox), PY(hnd.f(ax0) + oy)];
+          }
+          const a1 = [a0[0] + dpx, a0[1] + dpy];
+          if (geo.dist(a0, a1) > 40) {
+            const ar = strokePath(top, trimBoth([a0, a1], 16, 30), { w: 4, color: C.soft });
+            const hd = head(top, trimEnd([a0, a1], 12)[1], Math.atan2(dpy, dpx), { size: 22, color: C.soft });
+            A.draw(ar, t, d);
+            A.pop(hd, t + d * 0.85, 0.25);
+            me.nodes.push(ar, hd);
+          }
+        }
+        const swap = (el, xy, opt, s) => {
+          A.to(el, t, { opacity: 0, duration: 0.3 });
+          const nxy = [xy[0] + dpx, xy[1] + dpy, xy[2]];
+          const e2 = text(nxy[0], nxy[1], s, Object.assign({}, opt, { anchor: xy[2] }));
+          e2.setAttribute("data-layout-allow-overlap", "");
+          A.rise(e2, t + d - 0.1, 0.45, 10);
+          me.nodes.push(e2);
+          return [e2, nxy];
+        };
+        if (hnd.labelEl) {
+          let s = p.label;
+          if (s == null && hnd.kind === "parabola") s = quadLabel(hnd.params.a, hnd.params.h + hnd.dx, hnd.params.k + hnd.dy);
+          if (s == null && hnd.kind === "line") s = linLabel(hnd.params.m, hnd.params.b - hnd.params.m * hnd.dx + hnd.dy);
+          if (s == null || s === false) A.to(hnd.labelEl, t, { x: "+=" + dpx, y: "+=" + dpy, duration: d });
+          else [hnd.labelEl, hnd.labelXY] = swap(hnd.labelEl, hnd.labelXY, hnd.labelOpt, s);
+        }
+        if (hnd.vertexEl)
+          [hnd.vertexEl, hnd.vertexXY] = swap(hnd.vertexEl, hnd.vertexXY, { size: 34, bg: true },
+            pairLabel(hnd.params.h + hnd.dx, hnd.params.k + hnd.dy));
+        return me;
+      };
+      me.guide = function (t, p) {
+        p = p || {};
+        const pts = isFin(p.x) ? [[PX(p.x), y], [PX(p.x), y + h]] : [[x, PY(p.y)], [x + w, PY(p.y)]];
+        const e = strokePath(top, pts, { w: 3, color: C.soft, dash: "12 10", cls: p.accent ? "accent-stroke" : null });
+        A.fade(e, t, 0.5);
+        me.nodes.push(e);
+        if (p.label) {
+          const st = p.labelAt === "start";  // default "end": top end of x = c, right end of y = c
+          const L = isFin(p.x)
+            ? text(PX(p.x) + 12, st ? y + h - 8 : y + 8, p.label, { size: 34, anchor: st ? "bl" : "tl", bg: true })
+            : text(st ? x + 8 : x + w - 8, PY(p.y) - 10, p.label, { size: 34, anchor: st ? "bl" : "br", bg: true });
+          A.rise(L, t + 0.2, 0.4, 10);
+          me.nodes.push(L);
+        }
+        return me;
+      };
+      return me;
+    }
+
+    // ---------- fraction bar ----------
+    function fractionBar(o) {
+      o = o || {};
+      const x = num(o.x, 360), y = num(o.y, 300), w = num(o.width, 1200), h = num(o.height, 100), size = num(o.size, 44);
+      let parts = num(o.parts, 4), cells = [];
+      const g = grp(), fills = grp(g), lines = grp(g);
+      const outline = strokePath(lines, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], { closed: true, w: 5 });
+      const me = handle([outline]);
+      function build(n, old) {
+        cells = [];
+        const nd = [];
+        for (let k = 0; k < n; k++) cells.push(hidden(svgNode("rect", { id: uid(), x: x + w * k / n, y, width: w / n, height: h, fill: C.soft }, fills)));
+        for (let k = 1; k < n; k++) {
+          if (old && (k * old) % n === 0) continue;
+          const xx = x + w * k / n;
+          nd.push(strokePath(lines, [[xx, y], [xx, y + h]], { w: 4 }));
+        }
+        me.nodes.push.apply(me.nodes, cells.concat(nd));
+        return nd;
+      }
+      const divs = build(parts, 0);
+      me.show = function (t, d) {
+        d = num(d, 0.8);
+        A.draw(outline, t, d);
+        divs.forEach((e, k) => A.draw(e, t + d * 0.5 + k * 0.06, 0.3));
+        return me;
+      };
+      me.shade = function (t, n, p) {
+        p = p || {};
+        const from = num(p.from, 0), st = num(p.stagger, 0.12);
+        for (let k = 0; k < n; k++) {
+          const c = cells[from + k];
+          if (!c) break;
+          if (p.accent) c.setAttribute("class", "accent-text");
+          A.fade(c, t + k * st, 0.3);
+        }
+        return me;
+      };
+      me.split = function (t, k, p) {
+        p = p || {};
+        const nd = build(parts * k, parts);
+        parts *= k;
+        nd.forEach((e, j) => A.draw(e, t + j * num(p.stagger, 0.05), 0.3));
+        return me;
+      };
+      me.label = function (t, s, p) {
+        p = p || {};
+        const pos = p.pos || "right";
+        const q = pos === "left" ? [x - 40, y + h / 2, "r"] : pos === "above" ? [x + w / 2, y - 24, "b"] : pos === "below" ? [x + w / 2, y + h + 24, "t"] : [x + w + 40, y + h / 2, "l"];
+        const L = text(q[0], q[1], s, { size: num(p.size, size), anchor: q[2], accent: p.accent ? "text" : null });
+        A.rise(L, t, 0.5, 14);
+        me.nodes.push(L);
+        return me;
+      };
+      me.brace = function (t, from, to, p) {
+        p = p || {};
+        const b = makeBrace(x + w * from / parts, x + w * to / parts, p.above ? y - 12 : y + h + 12, p);
+        b.show(t);
+        me.nodes.push.apply(me.nodes, b.nodes);
+        return me;
+      };
+      me.cellX = (k) => x + w * k / parts;
+      return me;
+    }
+
+    // ---------- equation chain ----------
+    // Lines stack downward; the relation sign of every line sits at eqX (the "=" never moves).
+    function equationChain(o) {
+      o = o || {};
+      const eqX = num(o.eqX, 960), y0 = num(o.y, 220), size = num(o.size, 72), gap = num(o.gap, Math.round(size * 1.55));
+      const half = num(o.relGap, size * 0.62), noteSize = num(o.noteSize, Math.max(36, Math.round(size * 0.5)));
+      const noteX = num(o.noteX, eqX + 540), dimTo = num(o.dimTo, 0.4);
+      const maxV = num(o.maxVisible, Math.max(1, Math.floor((num(o.bottom, 860) - y0) / gap) + 1));
+      const wrap = document.createElement("div");
+      wrap.id = uid("eqs");
+      wrap.style.cssText = "position:absolute;left:0;top:0;width:" + W + "px;height:" + H + "px";
+      layer.appendChild(wrap);
+      function part(css, html, innerCss, cls) {
+        const d = document.createElement("div");
+        d.className = "mk-eqside";
+        d.style.cssText = css;
+        const s = document.createElement("span");
+        s.className = "mk-eqpart" + (cls ? " " + cls : "");
+        s.style.cssText = innerCss;
+        s.innerHTML = "<span>" + html + "</span>";  // one flex item: a flex box would trim the spaces around \hl{} and fractions
+        d.appendChild(s);
+        return d;
+      }
+      const rows = (o.lines || []).map((ln, i) => {
+        const spec = typeof ln === "string" ? { tex: ln } : ln;
+        const sp = splitRel(spec.tex), lh = Math.round(size * (/\\frac/.test(spec.tex) ? 2.15 : 1.4));
+        const el = document.createElement("div");
+        el.id = uid("eq" + i);
+        el.className = "mk-eq";
+        el.style.cssText = "top:" + (y0 + i * gap - lh / 2) + "px;height:" + lh + "px;font-size:" + size + "px;color:" + C.ink;
+        if (sp) {
+          el.appendChild(part("right:" + (W - (eqX - half)) + "px", tex(sp[0]), "padding-left:.3em;border-radius:.2em 0 0 .2em"));
+          el.appendChild(part("left:" + (eqX - half) + "px;width:" + 2 * half + "px", tex(sp[1]), "width:100%"));
+          el.appendChild(part("left:" + (eqX + half) + "px", tex(sp[2]), "padding-right:.3em;border-radius:0 .2em .2em 0"));
+        } else el.appendChild(part("left:" + eqX + "px;transform:translateX(-50%)", tex(spec.tex), "padding:0 .3em;border-radius:.2em"));
+        wrap.appendChild(el);
+        hidden(el);
+        let note = null;
+        if (spec.note) {
+          note = document.createElement("div");
+          note.id = uid("note" + i);
+          note.className = "mk-eq";
+          note.style.cssText = "top:" + (y0 + i * gap - lh / 2) + "px;height:" + lh + "px;font-size:" + noteSize + "px;color:" + C.soft;
+          note.appendChild(part("left:" + noteX + "px", tex(spec.note), ""));
+          wrap.appendChild(note);
+          hidden(note);
+        }
+        return { el, note, i };
+      });
+      const me = handle([]);
+      me.rows = rows;
+      let scrolled = 0;
+      me.step = function (t, i, p) {
+        p = p || {};
+        const r = rows[i];
+        if (!r) throw new Error("MathKit.equationChain: no line " + i);
+        A.rise(r.el, t, num(p.d, 0.6), 26);
+        if (r.note) A.fade(r.note, t + 0.3, 0.45);
+        me.nodes.push(r.el, r.note);
+        me.nodes = me.nodes.filter(Boolean);
+        if (p.dim !== false)
+          rows.slice(0, i).forEach((q) => {
+            if (q.dimmed || q.answered) return;
+            A.to([q.el, q.note].filter(Boolean), t, { opacity: dimTo, duration: 0.5 });
+            q.dimmed = true;
+          });
+        const need = Math.max(0, i - maxV + 1);
+        if (need > scrolled) {
+          A.to(wrap, t, { y: -need * gap, duration: 0.6 });
+          rows.slice(0, need).forEach((q) => {
+            if (q.gone) return;
+            A.to([q.el, q.note].concat(q.ov || []).filter(Boolean), t, { opacity: 0, duration: 0.4 });
+            q.gone = true;
+          });
+          scrolled = need;
+        }
+        return me;
+      };
+      me.showAll = function (t, st) {
+        rows.forEach((r, i) => me.step(t + i * num(st, 0.9), i, { dim: false }));
+        return me;
+      };
+      // the answer line becomes an accent block (accent background, background-coloured text)
+      me.answer = function (t, i) {
+        const r = rows[i];
+        const ov = r.el.cloneNode(true);
+        ov.id = uid("ans" + i);
+        ov.setAttribute("data-layout-allow-overlap", "");
+        ov.querySelectorAll(".mk-hl").forEach((n) => n.classList.remove("accent-text"));
+        ov.querySelectorAll(".mk-eqpart").forEach((n) => n.classList.add("accent-block"));
+        wrap.appendChild(ov);
+        gsap.set(ov, { opacity: 0 });
+        A.fade(ov, t, 0.4);
+        A.to(r.el, t, { opacity: 0, duration: 0.25 });  // gone before the block is opaque (no light-on-accent text left under it)
+        r.answered = true;
+        r.ov = [ov];
+        me.nodes = me.nodes.filter((n) => n !== r.el).concat([ov]);
+        return me;
+      };
+      return me;
+    }
+
+    // ---------- geometry ----------
+    function segment(P, Q, p) {
+      p = p || {};
+      P = P2(P); Q = P2(Q);
+      const g = grp(), L0 = geo.dist(P, Q) || 1, u = [(Q[0] - P[0]) / L0, (Q[1] - P[1]) / L0], nr = [u[1], -u[0]], M = geo.mid(P, Q);
+      const e = strokePath(g, [P, Q], { w: num(p.width, 5), color: p.soft ? C.soft : C.ink, cls: p.accent ? "accent-stroke" : null, dash: p.dashed ? "16 12" : null });
+      const me = handle([e]);
+      me.P = P; me.Q = Q; me.path = e;
+      me.show = function (t, d) { reveal(e, t, num(d, 0.6)); return me; };
+      me.ticks = function (t, n, q) {
+        n = num(n, 1); q = q || {};
+        for (let k = 0; k < n; k++) {
+          const c = [M[0] + u[0] * (k - (n - 1) / 2) * 11, M[1] + u[1] * (k - (n - 1) / 2) * 11];
+          const tk = strokePath(g, [[c[0] - nr[0] * 14, c[1] - nr[1] * 14], [c[0] + nr[0] * 14, c[1] + nr[1] * 14]], { w: 4, cls: q.accent ? "accent-stroke" : null });
+          A.draw(tk, t + k * 0.08, 0.2);
+          me.nodes.push(tk);
+        }
+        return me;
+      };
+      me.arrows = function (t, n, q) {
+        n = num(n, 1); q = q || {};
+        for (let k = 0; k < n; k++) {
+          const c = [M[0] + u[0] * ((k - (n - 1) / 2) * 18 + 7), M[1] + u[1] * ((k - (n - 1) / 2) * 18 + 7)];
+          const pts = [[c[0] - u[0] * 14 + nr[0] * 12, c[1] - u[1] * 14 + nr[1] * 12], c, [c[0] - u[0] * 14 - nr[0] * 12, c[1] - u[1] * 14 - nr[1] * 12]];
+          const ch = strokePath(g, pts, { w: 4, cls: q.accent ? "accent-stroke" : null });
+          A.draw(ch, t + k * 0.08, 0.25);
+          me.nodes.push(ch);
+        }
+        return me;
+      };
+      me.label = function (t, s, q) {
+        q = q || {};
+        const side = num(q.side, 1), off = num(q.offset, 38);
+        const L = text(M[0] + nr[0] * off * side, M[1] + nr[1] * off * side, s, { size: num(q.size, 38), anchor: "c", accent: q.accent ? "text" : null, bg: q.bg });
+        A.rise(L, t, 0.4, 10);
+        me.nodes.push(L);
+        return me;
+      };
+      me.highlight = function (t, q) {
+        q = q || {};
+        const ov = strokePath(g, [P, Q], { w: num(p.width, 5) + 2, cls: "accent-stroke" });
+        A.draw(ov, t, num(q.d, 0.5));
+        me.nodes.push(ov);
+        return me;
+      };
+      return me;
+    }
+    function lineThrough(P, Q, p) {
+      p = p || {};
+      P = P2(P); Q = P2(Q);
+      const L0 = geo.dist(P, Q) || 1, u = [(Q[0] - P[0]) / L0, (Q[1] - P[1]) / L0], ext = num(p.ext, 200);
+      return segment([P[0] - u[0] * ext, P[1] - u[1] * ext], [Q[0] + u[0] * ext, Q[1] + u[1] * ext], p);
+    }
+    function polygon(pts, p) {
+      p = p || {};
+      pts = pts.map(P2);
+      const g = grp(), n = pts.length;
+      const fillEl = p.fill ? hidden(svgNode("path", { id: uid(), d: ptsPath(pts, true), fill: C.soft, "fill-opacity": num(p.fillOpacity, 0.28), stroke: "none",
+        class: p.fill === "accent" ? "accent-text" : null }, g)) : null;
+      const e = strokePath(g, pts, { closed: true, w: num(p.width, 5), cls: p.accent ? "accent-stroke" : null });
+      const cen = [pts.reduce((s, q) => s + q[0], 0) / n, pts.reduce((s, q) => s + q[1], 0) / n];
+      const labs = (p.labels || []).map((s, k) => {
+        if (!s || !pts[k]) return null;
+        const v = pts[k], dd = geo.dist(cen, v) || 1, off = num(p.labelGap, 40);
+        return text(v[0] + (v[0] - cen[0]) / dd * off, v[1] + (v[1] - cen[1]) / dd * off, s, { size: num(p.size, 42), anchor: "c" });
+      });
+      const me = handle([e, fillEl].concat(labs));
+      me.pts = pts;
+      me.show = function (t, d) {
+        d = num(d, 1);
+        if (fillEl) A.fade(fillEl, t + d * 0.6, 0.5);
+        A.draw(e, t, d);
+        labs.forEach((L, k) => L && A.pop(L, t + d * k / n, 0.35));
+        return me;
+      };
+      me.side = (k) => segment(pts[k], pts[(k + 1) % n], { width: num(p.width, 5) });  // for marks only: never call show()
+      me.vertex = (k) => pts[k];
+      return me;
+    }
+    function circle(O, r, p) {
+      p = p || {};
+      O = P2(O);
+      const g = grp(), a0 = -num(p.start, 90) * Math.PI / 180, n = Math.max(48, Math.ceil(2 * Math.PI * r / 8)), pts = [];
+      for (let k = 0; k <= n; k++) { const a = a0 + 2 * Math.PI * k / n; pts.push([O[0] + r * Math.cos(a), O[1] + r * Math.sin(a)]); }
+      const e = strokePath(g, pts, { w: num(p.width, 5), cls: p.accent ? "accent-stroke" : null });
+      const cd = p.center === false ? null : hidden(svgNode("circle", { id: uid(), cx: O[0], cy: O[1], r: 8, fill: C.ink }, g));
+      const cl = p.center === false ? null : text(O[0] - 16, O[1] + 10, p.center || "O", { size: 40, anchor: "tr" });
+      const me = handle([e, cd, cl]);
+      me.O = O; me.r = r;
+      me.at = (deg) => geo.polar(O, r, deg);
+      me.show = function (t, d) {
+        d = num(d, 1);
+        if (cd) { A.pop(cd, t, 0.3); A.rise(cl, t + 0.1, 0.4, 8); }
+        A.draw(e, t + 0.1, d);
+        return me;
+      };
+      me.radius = function (t, deg, q) {
+        q = q || {};
+        const s = segment(O, me.at(deg), q).show(t, num(q.d, 0.5));
+        if (q.label) s.label(t + 0.3, q.label, { side: num(q.side, 1) });
+        return s;
+      };
+      me.chord = function (t, d1, d2, q) { q = q || {}; return segment(me.at(d1), me.at(d2), q).show(t, num(q.d, 0.5)); };
+      return me;
+    }
+    function angle(V, A1, A2, p) {
+      p = p || {};
+      V = P2(V); A1 = P2(A1); A2 = P2(A2);
+      const a1 = Math.atan2(A1[1] - V[1], A1[0] - V[0]);
+      let dl = Math.atan2(A2[1] - V[1], A2[0] - V[0]) - a1;
+      while (dl <= -Math.PI) dl += 2 * Math.PI;
+      while (dl > Math.PI) dl -= 2 * Math.PI;
+      const r = num(p.r, 56), arcs = num(p.arcs, 1), g = grp(), els = [], cls = p.accent ? "accent-stroke" : null;
+      const arcPts = (rr) => {
+        const m = Math.max(8, Math.ceil(Math.abs(dl) * rr / 6)), out = [];
+        for (let j = 0; j <= m; j++) { const a = a1 + dl * j / m; out.push([V[0] + rr * Math.cos(a), V[1] + rr * Math.sin(a)]); }
+        return out;
+      };
+      let fillEl = null;
+      if (p.fill) fillEl = hidden(svgNode("path", { id: uid(), d: ptsPath([V].concat(arcPts(r)), true), fill: C.soft, "fill-opacity": 0.35, stroke: "none",
+        class: p.accent ? "accent-text" : null }, g));
+      if (p.right) {
+        const s = r * 0.5, u1 = [Math.cos(a1), Math.sin(a1)], u2 = [Math.cos(a1 + dl), Math.sin(a1 + dl)];
+        els.push(strokePath(g, [[V[0] + u1[0] * s, V[1] + u1[1] * s], [V[0] + (u1[0] + u2[0]) * s, V[1] + (u1[1] + u2[1]) * s], [V[0] + u2[0] * s, V[1] + u2[1] * s]], { w: 4, cls }));
+      } else for (let k = 0; k < arcs; k++) els.push(strokePath(g, arcPts(r + k * 11), { w: 4, cls }));
+      let L = null;
+      if (p.label) {
+        const ab = a1 + dl / 2, dist = r + num(p.labelGap, 36) + (arcs - 1) * 11;
+        L = text(V[0] + Math.cos(ab) * dist, V[1] + Math.sin(ab) * dist, p.label, { size: num(p.size, 38), anchor: "c", accent: p.accent ? "text" : null });
+      }
+      const me = handle(els.concat([L, fillEl]));
+      me.show = function (t, d) {
+        d = num(d, 0.5);
+        if (fillEl) A.fade(fillEl, t, d);
+        els.forEach((e, k) => A.draw(e, t + k * 0.1, d));
+        if (L) A.pop(L, t + d * 0.6, 0.35);
+        return me;
+      };
+      return me;
+    }
+
+    // ---------- statistics ----------
+    function barChart(o) {
+      o = o || {};
+      const x = num(o.x, 300), y = num(o.y, 160), w = num(o.width, 1300), h = num(o.height, 560), size = num(o.size, 34);
+      const hist = Array.isArray(o.edges), vals = hist ? o.counts : (o.data || []).map((d) => d.value);
+      if (hist && o.edges.length !== vals.length + 1) throw new Error("MathKit.histogram: edges needs counts.length + 1 values");
+      const n = vals.length, vmax = Math.max.apply(null, vals);
+      const stp = num(o.step, niceStep(vmax)), top = num(o.max, Math.ceil(vmax / stp - 1e-9) * stp || stp);
+      const PY = (v) => y + h - v / top * h, slot = w / n, bw = hist ? slot : slot * (1 - num(o.gap, 0.42));
+      const g = grp(), gridG = grp(g), barsG = grp(g), axG = grp(g);
+      const xAxis = strokePath(axG, [[x, y + h], [x + w + 24, y + h]], { w: 4 });
+      const yAxis = strokePath(axG, [[x, y + h], [x, y - 24]], { w: 4 });
+      let gd = "", td = "";
+      const labs = [text(x - 18, y + h, "0", { size, anchor: "r" })];
+      for (let k = 1; k * stp <= top + 1e-9; k++) {
+        const v = clean(k * stp), py = PY(v);
+        gd += "M" + x + " " + py.toFixed(1) + " H" + (x + w) + " ";
+        td += "M" + (x - 10) + " " + py.toFixed(1) + " H" + x + " ";
+        labs.push(text(x - 18, py, fmt(v), { size, anchor: "r" }));
+      }
+      const grid = o.grid === false ? null : hidden(svgNode("path", { id: uid(), d: gd.trim(), fill: "none", stroke: C.ink, "stroke-width": 2, "stroke-opacity": 0.18 }, gridG));
+      const ticks = hidden(svgNode("path", { id: uid(), d: td.trim(), fill: "none", stroke: C.ink, "stroke-width": 4 }, axG));
+      if (hist) o.edges.forEach((v, k) => labs.push(text(x + slot * k, y + h + 16, fmt(v), { size, anchor: "t" })));
+      else o.data.forEach((d, k) => labs.push(text(x + slot * (k + 0.5), y + h + 16, d.label, { size, anchor: "t" })));
+      if (o.xLabel) labs.push(text(x + w + 36, y + h, o.xLabel, { size, anchor: "l" }));
+      if (o.yLabel) labs.push(text(x, y - 40, o.yLabel, { size, anchor: "b" }));
+      const bars = vals.map((v, k) => {
+        const bx = x + slot * k + (slot - bw) / 2, by = PY(v);
+        return hidden(svgNode("rect", { id: uid(), x: bx, y: by, width: bw, height: y + h - by, fill: C.soft,
+          stroke: hist ? C.paper : null, "stroke-width": hist ? 3 : null }, barsG));
+      });
+      const vl = o.values === false ? [] : vals.map((v, k) => text(x + slot * (k + 0.5), PY(v) - 12, fmt(v) + (o.unit || ""), { size, anchor: "b" }));
+      const me = handle([xAxis, yAxis, ticks, grid].concat(labs, bars, vl));
+      me.show = function (t, q) {
+        q = q || {};
+        const st = num(q.stagger, hist ? 0.12 : 0.18), d = num(q.d, 0.6);
+        A.draw(xAxis, t, 0.6);
+        A.draw(yAxis, t, 0.6);
+        A.fade(ticks, t + 0.3, 0.3);
+        if (grid) A.fade(grid, t + 0.2, 0.5);
+        labs.forEach((e, k) => A.fade(e, t + 0.3 + k * 0.03, 0.35));
+        bars.forEach((b, k) => {
+          tw(b, { opacity: 1, scaleY: 0.001, transformOrigin: "50% 100%" },
+            { opacity: 1, scaleY: 1, transformOrigin: "50% 100%", smoothOrigin: false, duration: d, ease: enter }, t + 0.5 + k * st);
+          if (vl[k]) A.rise(vl[k], t + 0.5 + k * st + d * 0.7, 0.35, 10);
+        });
+        return me;
+      };
+      me.highlight = function (t, k) {
+        const ov = bars[k].cloneNode(false);
+        ov.id = uid();
+        ov.removeAttribute("style");
+        ov.setAttribute("class", "accent-text");
+        bars[k].parentNode.appendChild(ov);
+        hidden(ov);
+        A.fade(ov, t, 0.4);
+        me.nodes.push(ov);
+        if (vl[k]) vl[k] = accentCopy(vl[k], "text", t, me);
+        return me;
+      };
+      return me;
+    }
+    function histogram(o) { return barChart(Object.assign({}, o, { edges: o.edges, counts: o.counts })); }
+    function pieChart(o) {
+      o = o || {};
+      const cx = num(o.cx, 760), cy = num(o.cy, 470), r = num(o.r, 250), size = num(o.size, 36), data = o.data || [];
+      const total = data.reduce((s, d) => s + d.value, 0), start = num(o.start, -90);
+      const shades = o.shades || [1, 0.7, 0.48, 0.32, 0.2, 0.12];
+      const g = grp(), slicesG = grp(g), sepG = grp(g), rr = r / 2, CC = 2 * Math.PI * rr;
+      let acc = 0;
+      const sl = data.map((d, i) => {
+        const frac = d.value / total, a0 = start + acc * 360, sw = frac * 360, arc = frac * CC;
+        acc += frac;
+        const mv = svgNode("g", { id: uid() }, slicesG);
+        const c = svgNode("circle", { id: uid(), cx, cy, r: rr, fill: "none", stroke: C.ink, "stroke-opacity": shades[i % shades.length],
+          "stroke-width": r, transform: "rotate(" + a0.toFixed(3) + " " + cx + " " + cy + ")" }, mv);
+        gsap.set(c, { strokeDasharray: arc + " " + (CC + 2), strokeDashoffset: arc });
+        const am = (a0 + sw / 2) * Math.PI / 180, pct = frac * 100;
+        const ptxt = (o.decimals ? pct.toFixed(o.decimals) : Math.round(pct)) + "%";
+        const lt = o.labels === "value" ? d.label + " " + fmt(d.value) + (o.unit || "") : o.labels === "label" ? d.label : (d.label ? d.label + " " : "") + ptxt;
+        const lr = r + num(o.labelGap, 34), cs = Math.cos(am), sn = Math.sin(am);
+        const L = text(cx + lr * cs, cy + lr * sn, lt, { size, anchor: cs > 0.35 ? "l" : cs < -0.35 ? "r" : sn > 0 ? "t" : "b" });
+        return { mv, c, a0, frac, am, arc, L };
+      });
+      const seps = data.length > 1 ? sl.map((s) => {
+        const a = s.a0 * Math.PI / 180;
+        return strokePath(sepG, [[cx, cy], [cx + (r + 1) * Math.cos(a), cy + (r + 1) * Math.sin(a)]], { w: 4, color: C.paper });
+      }) : [];
+      const me = handle(sl.map((s) => s.c).concat(sl.map((s) => s.L), seps));
+      me.show = function (t, q) {
+        q = q || {};
+        const d = num(q.d, 1.4);
+        let a = 0;
+        sl.forEach((s) => {
+          tw(s.c, { strokeDashoffset: s.arc }, { strokeDashoffset: 0, duration: Math.max(0.05, d * s.frac), ease: "none" }, t + d * a);
+          A.rise(s.L, t + d * (a + s.frac) - 0.05, 0.4, 10);
+          a += s.frac;
+        });
+        seps.forEach((e) => A.draw(e, t + d, 0.25));
+        return me;
+      };
+      me.highlight = function (t, i, q) {
+        q = q || {};
+        const s = sl[i], ov = s.c.cloneNode(false);
+        ov.id = uid();
+        ov.removeAttribute("style");
+        ov.setAttribute("class", "accent-stroke");
+        ov.setAttribute("stroke-opacity", 1);
+        s.mv.appendChild(ov);
+        gsap.set(ov, { strokeDasharray: s.arc + " " + (CC + 2), strokeDashoffset: 0, opacity: 0 });
+        A.fade(ov, t, 0.4);
+        const off = num(q.offset, 26);
+        A.to(s.mv, t, { x: Math.cos(s.am) * off, y: Math.sin(s.am) * off, duration: 0.5 });
+        me.nodes.push(ov);
+        s.L = accentCopy(s.L, "text", t, me);
+        return me;
+      };
+      return me;
+    }
+
+    // ---------- probability tree ----------
+    function tree(o) {
+      o = o || {};
+      const x = num(o.x, 260), y = num(o.y, 140), w = num(o.width, 1000), h = num(o.height, 640), size = num(o.size, 40), ps = num(o.pSize, 34);
+      const gap = num(o.nodeGap, 46), root = o.root || { children: o.children || [] };
+      let depth = 0;
+      const leaves = [], all = [];
+      (function walk(nd, lv, par) {
+        nd._lv = lv; nd._par = par;
+        all.push(nd);
+        depth = Math.max(depth, lv);
+        const ch = nd.children || [];
+        if (!ch.length) leaves.push(nd);
+        ch.forEach((c) => walk(c, lv + 1, nd));
+      })(root, 0, null);
+      if (!depth) throw new Error("MathKit.tree: the root needs children");
+      leaves.forEach((lf, i) => { lf._y = y + h * (i + 0.5) / leaves.length; });
+      (function setY(nd) {
+        const ch = nd.children || [];
+        if (ch.length) { ch.forEach(setY); nd._y = ch.reduce((s, c) => s + c._y, 0) / ch.length; }
+      })(root);
+      all.forEach((nd) => { nd._x = x + nd._lv * w / depth; });
+      const g = grp(), bG = grp(g);
+      all.forEach((nd) => {
+        if (nd.label) nd._el = text(nd._x, nd._y, nd.label, { size, anchor: "c", bg: true });
+        else if (nd === root) nd._el = hidden(svgNode("circle", { id: uid(), cx: nd._x, cy: nd._y, r: 10, fill: C.ink }, g));
+        if (nd._par) {
+          const a = [nd._par._x, nd._par._y], b = [nd._x, nd._y], L0 = geo.dist(a, b), u = [(b[0] - a[0]) / L0, (b[1] - a[1]) / L0];
+          const ga = nd._par === root && !root.label ? 12 : gap;
+          nd._pa = [a[0] + u[0] * ga, a[1] + u[1] * ga];
+          nd._pb = [b[0] - u[0] * gap, b[1] - u[1] * gap];
+          nd._br = strokePath(bG, [nd._pa, nd._pb], { w: 4 });
+          if (nd.p != null) {
+            const m = geo.mid(nd._pa, nd._pb), off = num(o.pGap, /\\frac/.test(String(nd.p)) ? 46 : 30);
+            // outside the fan: above a branch that climbs (or runs level), below one that falls
+            let nn = [u[1], -u[0]];
+            if ((u[1] > 0.05) !== (nn[1] > 0)) nn = [-nn[0], -nn[1]];
+            nd._pl = text(m[0] + nn[0] * off, m[1] + nn[1] * off, nd.p, { size: ps, anchor: "c" });
+          }
+        }
+        if (nd.result != null && !(nd.children || []).length)
+          nd._res = text(x + w + num(o.resultGap, 80), nd._y, nd.result, { size: num(o.resultSize, size), anchor: "l" });
+      });
+      const me = handle([].concat.apply([], all.map((nd) => [nd._el, nd._br, nd._pl, nd._res])));
+      me.leaves = leaves;
+      me.level = function (t, lv, d) {
+        d = num(d, 0.5);
+        all.filter((nd) => nd._lv === lv).forEach((nd, k) => {
+          const tt = t + k * 0.06;
+          if (nd._br) A.draw(nd._br, tt, d);
+          if (nd._pl) A.fade(nd._pl, tt + d * 0.6, 0.35);
+          if (nd._el) A.pop(nd._el, tt + d * 0.85, 0.35);
+        });
+        return me;
+      };
+      me.results = function (t) {
+        leaves.forEach((lf, k) => { if (lf._res) A.rise(lf._res, t + k * 0.08, 0.4, 10); });
+        return me;
+      };
+      me.show = function (t, q) {
+        q = q || {};
+        const per = num(q.per, 0.9);
+        let tt = t;
+        if (root._el) { A.pop(root._el, t, 0.35); tt += 0.3; }
+        for (let lv = 1; lv <= depth; lv++) me.level(tt + (lv - 1) * per, lv);
+        if (q.results !== false) me.results(tt + depth * per);
+        return me;
+      };
+      // light up one branch path from the root: idx lists the child index taken at each level
+      me.path = function (t, idx, q) {
+        q = q || {};
+        const d = num(q.d, 0.35);
+        let nd = root, tt = t;
+        idx.forEach((k) => {
+          nd = (nd.children || [])[k];
+          if (!nd) throw new Error("MathKit.tree.path: bad index " + idx.join(","));
+          const ov = strokePath(bG, [nd._pa, nd._pb], { w: 7, cls: "accent-stroke" });
+          A.draw(ov, tt, d);
+          me.nodes.push(ov);
+          if (nd._el && nd._el.classList && nd._el.classList.contains("mk-t")) nd._el = accentCopy(nd._el, "block", tt + d * 0.8, me);
+          tt += d;
+        });
+        if (nd._res) nd._res = accentCopy(nd._res, "text", tt, me);
+        return me;
+      };
+      return me;
+    }
+
+    // ---------- table ----------
+    function table(o) {
+      o = o || {};
+      const rows = o.rows || [], nR = rows.length, nC = Math.max.apply(null, rows.map((r) => r.length));
+      const x = num(o.x, 360), y = num(o.y, 160), rh = num(o.rowHeight, 86), size = num(o.size, 38);
+      const cols = o.cols || Array(nC).fill(num(o.width, 1200) / nC), cx = [x];
+      cols.forEach((c, k) => cx.push(cx[k] + c));
+      const Wt = cx[nC] - x, Ht = nR * rh, g = grp();
+      const outline = strokePath(g, [[x, y], [x + Wt, y], [x + Wt, y + Ht], [x, y + Ht]], { closed: true, w: 4 });
+      const inner = [];
+      for (let r = 1; r < nR; r++) inner.push(strokePath(g, [[x, y + r * rh], [x + Wt, y + r * rh]], { w: r === 1 && o.header !== false ? 5 : 3 }));
+      for (let c = 1; c < nC; c++) inner.push(strokePath(g, [[cx[c], y], [cx[c], y + Ht]], { w: c === 1 && o.rowHeader ? 5 : 3 }));
+      const later = new Set((o.hidden || []).map((rc) => rc[0] + "," + rc[1]));
+      const cells = rows.map((row, r) => row.map((v, c) => (v == null || v === "" ? null :
+        text(cx[c] + cols[c] / 2, y + r * rh + rh / 2, String(v), { size, anchor: "c" }))));
+      const me = handle([outline].concat(inner, [].concat.apply([], cells)));
+      me.show = function (t, q) {
+        q = q || {};
+        const st = num(q.rowStagger, 0.22);
+        A.draw(outline, t, 0.8);
+        inner.forEach((e, k) => A.draw(e, t + 0.2 + k * 0.05, 0.4));
+        cells.forEach((row, r) => row.forEach((e, c) => { if (e && !later.has(r + "," + c)) A.rise(e, t + 0.5 + r * st, 0.4, 10); }));
+        return me;
+      };
+      me.reveal = function (t, r, c) { if (cells[r] && cells[r][c]) A.pop(cells[r][c], t, 0.4); return me; };
+      // r and c: one cell; r only (c null): the whole row; c only (r null): the whole column
+      me.highlight = function (t, r, c) {
+        const list = [];
+        if (r != null && c != null) list.push([r, c]);
+        else if (r != null) for (let k = 0; k < nC; k++) list.push([r, k]);
+        else for (let k = 0; k < nR; k++) list.push([k, c]);
+        list.forEach((rc) => {
+          const rr = rc[0], cc = rc[1], ov = document.createElement("div");
+          ov.id = uid("cell");
+          ov.className = "mk-cell accent-block";
+          ov.setAttribute("data-layout-allow-overlap", "");
+          ov.style.cssText = "left:" + (cx[cc] + 4) + "px;top:" + (y + rr * rh + 4) + "px;width:" + (cols[cc] - 8) + "px;height:" + (rh - 8) +
+            "px;font-size:" + size + "px;color:" + C.ink;
+          ov.innerHTML = "<span>" + (rows[rr][cc] == null ? "" : tex(String(rows[rr][cc]))) + "</span>";
+          ov.querySelectorAll(".mk-hl").forEach((nn) => nn.classList.remove("accent-text"));
+          layer.appendChild(ov);
+          hidden(ov);
+          A.fade(ov, t, 0.4);
+          if (cells[rr][cc]) A.to(cells[rr][cc], t, { opacity: 0, duration: 0.4 });
+          me.nodes.push(ov);
+        });
+        return me;
+      };
+      me.cellCenter = (r, c) => [cx[c] + cols[c] / 2, y + r * rh + rh / 2];
+      return me;
+    }
+
+    return {
+      id: ID, colors: C, svg, layer, tl, ease: { enter, move }, anim: A, tex,
+      text: textItem, arrow, brace: makeBrace, dot,
+      numberLine, plane, fractionBar, equationChain,
+      segment, line: lineThrough, polygon, triangle: (a, b, c, p) => polygon([a, b, c], p), circle, angle,
+      barChart, histogram, pieChart, tree, table
+    };
+  }
+
+  window.MathKit = { version: "0.1.0", NOW: -1e6, stage, tex, fmt, geo };
+})();
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_MATH_KIT_JS_9E558C1BA8
+
+# code-animation-video/assets/explainer/math_frame.example.html
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/math_frame.example.html")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/math_frame.example.html" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_MATH_FRAME_EXAMPLE_HTML_415224914A'
+<!--
+  Math frame template for mode A (code-animation-video), built on assets/explainer/math-kit.js.
+  Copy it to compositions/frames/NN-name.html, replace every FRAME_ID with this frame's composition id, set C
+  (clause starts in frame seconds, from the shot list), DUR and the bg clip's data-duration, then rewrite the
+  "scene" section. Components, parameters and which problem type uses which: references/math-visuals.md.
+  Must keep: (1) the math-kit.js <script> inside this <template>, after the two GSAP tags (the orchestrator
+  copies the library to assets/lib/math-kit.js before dispatch); (2) the empty FRAME_ID-math mount inside #root;
+  (3) PAL written here as "#rrggbb" strings from frame.md (theme.py recolours this file, never the library);
+  (4) every reveal scheduled through mk methods at frame-local times taken from C, in time order.
+  In JS strings a TeX command needs a doubled backslash: "\\frac{3}{4}", "\\hl{3}".
+  Example: solving 2x + 3 > 7 with an equation chain, then the answer x > 2 on a number line.
+-->
+<template>
+<style>
+@font-face { font-family: "GenSekiGothic"; src: url("../../assets/fonts/GenSekiGothic2TW-B.otf") format("opentype"); font-weight: 700; font-style: normal; }
+#root { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; container-type: size;
+  color: #1F2BE0; font-family: "Hanken Grotesk", "GenSekiGothic", sans-serif; font-weight: 700; }
+[id="FRAME_ID-bg"] { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background-color: #F0EBDE;
+  background-image: linear-gradient(rgba(31,43,224,0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(31,43,224,0.10) 1px, transparent 1px);
+  background-size: 38.4px 38.4px; }
+[class~="FRAME_ID-hair-top"] { top: 3cqw; position: absolute; left: 76.8px; right: 76.8px; height: 2px; background: #1F2BE0; }
+[class~="FRAME_ID-hair-bottom"] { top: 880px; position: absolute; left: 76.8px; right: 76.8px; height: 2px; background: #1F2BE0; }
+</style>
+<div id="root" data-composition-id="FRAME_ID" data-width="1920" data-height="1080">
+  <div id="FRAME_ID-bg" class="clip" data-start="0" data-duration="8" data-track-index="0"></div>
+  <div id="FRAME_ID-hair-top" class="FRAME_ID-hair-top"></div>
+  <div id="FRAME_ID-hair-bottom" class="FRAME_ID-hair-bottom"></div>
+  <div id="FRAME_ID-math"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js" integrity="sha384-sG0Hv1tP1lZCk9KQmrIbY/XNwi+OY84GQqhMscbnsoBFqAz8KNCil1kvfL3Hbbk2" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/CustomEase.min.js" integrity="sha384-Sjkr6w0fFKkxtEQY7MVGUGYK7lNjV5adCOLTzv8eBXdW2xDCLMNz5mo+iXchMXTh" crossorigin="anonymous"></script>
+<script src="assets/lib/math-kit.js"></script>
+<script>
+(function () {
+  const ID = "FRAME_ID";
+  const C = [0.0, 1.3, 2.6, 3.8, 4.8];   // clause starts (frame seconds, from the shot list / audio_meta.json)
+  const DUR = 8;                         // same as the bg clip's data-duration
+  const PAL = { ink: "#1F2BE0", soft: "#5560E5", paper: "#F0EBDE" };   // frame.md source colours (theme.py swaps them)
+  gsap.registerPlugin(CustomEase);
+  const tl = gsap.timeline({ paused: true });
+  const mk = MathKit.stage({ id: ID, tl, colors: PAL });
+
+  // ---- scene: build first, then schedule (times are frame seconds) ----
+  const eq = mk.equationChain({ eqX: 760, y: 190, size: 76, gap: 112, noteX: 1240, lines: [
+    "2x + \\hl{3} > 7",
+    { tex: "2x > 7 \\hl{- 3}", note: "兩邊同減 3" },
+    "2x > 4",
+    { tex: "x > 2", note: "兩邊同除以 2" }
+  ] });
+  const nl = mk.numberLine({ x: 200, y: 720, width: 1520, min: -2, max: 6 });
+
+  eq.step(C[0] + 0.1, 0).step(C[1], 1).step(C[2], 2).step(C[3], 3).answer(C[3] + 0.8, 3);
+  nl.show(C[4]).interval(C[4] + 0.9, 2, Infinity, { openFrom: true, accent: true, label: "x > 2" });
+  // (MathKit.NOW instead of a time shows a part already in place at t = 0: first-frame thumbnail, or a
+  //  frame that continues the previous frame's final picture and must hold still for 0.5 s)
+
+  // keep the timeline as long as the frame (final hold: no new reveals in the last second)
+  tl.to({}, { duration: DUR }, 0);
+  window.__timelines = window.__timelines || {};
+  window.__timelines[ID] = tl;
+})();
+</script>
+</template>
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_MATH_FRAME_EXAMPLE_HTML_415224914A
 
 # code-animation-video/assets/explainer/media.example.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/media.example.json")"
@@ -2404,6 +3822,7 @@ python3 "$SKILL/apply_shots.py" --project "$P"
 - `scenes` 的數字是 `audio_meta.json` 裡該句的子句序號，`apply_shots.py` 換成真實秒數，寫成 `Scene 1 (0.0–1.6s) [VO: 「…」]: …` 放回 `STORYBOARD.md`。旁白改過就重跑。
 - `blueprint` 只能是 `<id> (Adapt)`、`<id> (Reproduce)` 或 `compose`；id 要在 `$FE/../hyperframes-animation/blueprints/` 找得到。`rules` 的每個名稱都要在 `.../hyperframes-animation/rules/` 有檔案，工作包會把它們的寫法內嵌進去。
 - 內容非 3D 講不清楚（地形、分子、天體、立體圖形、物理模擬）時直接排成 three.js 格，不用先問：該格 `note` 寫 `3D`，派工時附上 [threejs-frames.md](threejs-frames.md) 與範本 `assets/explainer/three_scene.example.html`。
+- 數線、坐標平面與函數圖、分數條、算式一步步變形、幾何、統計圖、機率樹狀圖、表格這類數學畫面，用本 skill 的數學元件庫：該格 `note` 寫 `math`，做法見 [math-visuals.md](math-visuals.md)〈數學元件庫〉。
 - 命名過的效果（掃描線、粒子、閃光）先查官方元件庫，查不到才自己畫：`npx --yes hyperframes@latest catalog --query "<描述>" --json`。
 
 ## 7. 逐格製作
@@ -2416,6 +3835,7 @@ cp "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_context.
 - 填好 `_dispatch_context.md` 的每個 `<…>`：專案路徑、畫布、字幕帶上限（1080 高時 y ≤ 896；髮絲線 880 是畫出來的線，不是第二個上限）、`## Video direction` 原文、內容色、共用素材（哪些部件不能變形、哪些線段可以延長）、相鄰格要接的幾何。範本最後的〈Overrides〉一節把官方 `_role.md` 和本 skill 衝突的地方逐條講定（自己預覽、id 寫法、0.5 秒主角、可讀檔案、規則配方、字幕帶），不要刪。
 - `theme.json` 在派工前就要寫好（至少三色與 `source`）：worker 的單格預覽靠它套色。
 - 有 3D 格時，派工前由主控 Agent 把 `three.min.js` 放進 `$P/assets/lib/`（取得方式見 [threejs-frames.md](threejs-frames.md) 第 1 條）；worker 不能自己下載。少了它 `lint` 不會發現（只檢查 script 標籤有沒有寫），預覽會沒有 3D 畫面、console 報 `THREE` 未定義，所以派工前先確認：`test -f "$P/assets/lib/three.min.js"`。
+- 有數學格（`note` 寫 `math`）時，派工前由主控 Agent 把元件庫放進專案：`mkdir -p "$P/assets/lib" && cp "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/math-kit.js" "$P/assets/lib/"`。少了它，該格預覽只剩背景與髮絲線，`preview_frames.py` 卻照樣成功結束、log 不報錯（2026-11-28 實測），所以派工前先確認：`test -f "$P/assets/lib/math-kit.js"`。
 - 每格的工作者依序讀：`_role.md` → `_dispatch_context.md` → 自己的工作包 → `frame.md` → 共用素材，只寫自己的 `src` 檔。規則重點（全文在 `_role.md`，衝突時以 `_dispatch_context.md` 為準）：
   - 整個檔案只有一個 `<template>…</template>`，GSAP 與 CustomEase 的 `<script>`（照派工範本那兩行，附 SRI）、所有 `<style>`、`<script>` 都在裡面。
   - 最外層用 `div#root`，屬性帶 `data-composition-id`（填 frame_id）與寬高的 `data-width`、`data-height`；根樣式**只透過 `#root` 選擇器**寫。
@@ -2588,36 +4008,112 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/math-v
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/math-visuals.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_MATH_VISUALS_MD_C01654035F'
 # 主題含數學時的畫面（算式、圖形、函數圖）
 
-解說的主題裡有算式、幾何圖形或函數圖時，A 模式照平常做，另外照下面挑動作與交片前檢查。不是數學主題就不用讀這份。
+解說的主題裡有算式、幾何圖形、函數圖、統計圖或機率時，A 模式照平常做，另外照下面挑動作、用數學元件庫畫，交片前做數學檢查。不是數學主題就不用讀這份。
 
 ## 基本規則
 
 - 每個算式、每個數字都要和 `SOURCES.md` 裡核對過的答案一致；渲染後抽查算式畫面逐格核對，錯一個數字就重做那一鏡。
-- 數學式用程式排版（KaTeX／MathJax 或 SVG 文字），不要用生成圖片寫算式。
+- 數學式用程式排版（元件庫的算式寫法或 SVG 文字），不要用生成圖片寫算式。
 - 一鏡只講一步；同一步的「為什麼」放在旁白，不塞進畫面文字。
 - 圖形要和題目或說明的條件一致（等長記號、直角、平行）。需要靜態底圖時，有裝 `math-concept-page` 的話可以用它的 `scripts/geometry_renderer.py` 先畫。
+- 數線、坐標平面、分數條、等號鏈、幾何、統計圖、樹狀圖、表格一律先用下面的元件庫，不要每支片從零寫。
 
 ## 數學內容常用的動作
 
 選鏡頭動作時先從這張表找，每支片至少有 2 個「把數學結構建起來」的關鍵鏡頭：
 
-| 動作 | 適合的內容 | 做法提示 |
+| 動作 | 適合的內容 | 做法提示（元件庫的方法） |
 | :-- | :-- | :-- |
-| 逐項出現 | 列因數、列出解的範圍、條件一條一條加上去 | 每項延遲 0.4～0.6 秒，太快看不清 |
-| 線條畫出來 | 因數樹、樹狀圖、輔助線、作圖 | SVG 線段長度從 0 長到全長 |
-| 形狀重新排列 | 24 個人分組（2×12 → 3×8 → 4×6）、面積拼補 | 同一組物件換排列，數量不變 |
-| 數線逐點亮 | 倍數、不等式的解、絕對值距離 | 刻度依序亮起，最後框出範圍 |
-| 算式一步一步變形 | 移項、配方、因式分解 | 移動的項換顏色，等號位置固定不動 |
-| 中心向外連 | 用到的觀念總整理 | 中心概念 → 分支線 → 各觀念，三拍出現 |
+| 逐項出現 | 列因數、列出解的範圍、條件一條一條加上去 | 每項延遲 0.4～0.6 秒，太快看不清（`text().show`、`table().show`） |
+| 線條畫出來 | 因數樹、樹狀圖、輔助線、作圖 | SVG 線段長度從 0 長到全長（所有 `show` 都是這樣畫） |
+| 形狀重新排列 | 24 個人分組（2×12 → 3×8 → 4×6）、面積拼補 | 同一組物件換排列，數量不變（`fractionBar().split`） |
+| 數線逐點亮 | 倍數、不等式的解、絕對值距離 | 刻度依序亮起，最後框出範圍（`numberLine().interval`、`jump`） |
+| 算式一步一步變形 | 移項、配方、因式分解 | 移動的項換顏色，等號位置固定不動（`equationChain()`、`\hl{}`） |
+| 圖形平移 | 二次函數頂點、一次函數截距 | 原圖留成虛線，箭頭標出移動量（`plane().shift`） |
+| 中心向外連 | 用到的觀念總整理 | 中心概念 → 分支線 → 各觀念，三拍出現（`arrow`、`text`） |
 
 節奏：單一動作 0.5～1.5 秒；動作做完停 1.5 秒以上再講下一件事。每個動作都要說得出「它讓觀眾多懂了什麼」，說不出來就刪。
+
+## 數學元件庫 `math-kit.js`
+
+`assets/explainer/math-kit.js` 是一支在畫面裡跑的 JavaScript：在每一格的 GSAP 時間軸上排好數學圖形的揭示，可以跟著旁白子句一步一步出現，配色交給 `theme.py` 換成三色，1920×1080 下標籤不小於 32 px。範本 `assets/explainer/math_frame.example.html` 是一格完整的數學格（解 2x + 3 > 7，再把解畫在數線上），照抄改內容就能用。
+
+### 接上元件庫
+
+1. **主控 Agent**：派工前把元件庫放進專案，和 `three.min.js` 一樣：`mkdir -p "$P/assets/lib" && cp "<skill>/assets/explainer/math-kit.js" "$P/assets/lib/"`。用到元件庫的格在 `shots.json` 的 `note` 寫 `math`，`_dispatch_context.md` 的〈Math frames〉一節會叫那格的 worker 讀本檔與範本。
+2. **worker**：把範本複製成自己的 `compositions/frames/NN-名稱.html`，把 `FRAME_ID` 全部換成自己的 composition id，填 `C`（子句開始時間）、`DUR` 與背景 clip 的 `data-duration`，改寫 `scene` 那段。
+3. **一定要留著**：範本 `<template>` 裡、在兩個 GSAP 標籤之後的 `<script src="assets/lib/math-kit.js">`；`#root` 裡空的 `<div id="FRAME_ID-math">`；寫在框架檔裡的 `PAL`（`frame.md` 的 ink、ink-soft、paper 色碼字串，`theme.py` 只換框架檔裡的顏色，不會去換元件庫）。
+
+### 共通規則
+
+- **座標**：畫面像素，1920×1080，y 往下；所有東西放在 y ≤ 896（字幕帶以上），下髮絲線在 880。
+- **先建再排**：`mk.numberLine({...})` 只建立、全部藏著；呼叫 `.show(t)`、`.point(t, …)` 這類方法才排進時間軸。忘了呼叫 `show` 的元件就不會出現。方法都回傳自己，可以串接。
+- **時間**：`t` 是這一格自己的秒數，從 `C`（子句開始時間）取，依時間先後呼叫（`step` 的變暗、`answer` 都靠這個順序）。被交叉淡化接進來的格，第一個揭示從 0.5 秒以後開始。
+- **第 0 格就要在的東西**：時間寫 `MathKit.NOW`（或 `MathKit.NOW + 0.3` 這種），元件在建構時就是完成的樣子，不播動畫。用在全片第一格的縮圖，以及接續上一格最後畫面、前 0.5 秒要靜止的格。
+- **強調色**：元件參數 `accent: true`、算式裡的 `\hl{…}`、`highlight()`、`answer()` 會掛上 `accent-text`、`accent-stroke`、`accent-block`；`theme.json` 每一格的 `accents` 照 [theme-json.md](theme-json.md) 填四個 class 選擇器。強調色只給答案、結論與正在移動的項。
+- **共通方法**：每個元件都有 `.hide(t)`、`.dim(t, 0.35)`；`mk.text()` 另有 `.highlight(t)`（換成強調色）與 `.swap(t, 新字)`（原地換字）。
+- **算式寫法**（`MathKit.tex`，所有標籤與算式都用）：`\frac{3}{4}` 直式分數、`\sqrt{x}` 根號、`x^2`／`x^{10}` 上標、`a_1` 下標、`\hl{3}` 強調色、`\cancel{4}` 劃掉；`\pi \times \div \pm \le \ge \ne \approx \angle \triangle \parallel \perp \cong \sim \deg \cdot \infty \Rightarrow \therefore \because`。一般的 `-` 自動變成減號 −，`*` 變 ×，`<=`、`>=`、`!=` 變 ≤、≥、≠；Unicode 符號也可以直接打。在 JS 字串裡反斜線要寫兩個（`"\\frac{3}{4}"`）。
+- **字級**：標籤預設 32～44 px；上標、下標與分數的數字縮成 0.6 倍、0.8 倍，但不小於 28 px，所以帶上標的字用 48 px 以上才好看。
+
+### 元件一覽
+
+先 `const mk = MathKit.stage({ id: ID, tl, colors: PAL });`，再用下面的元件。點的座標寫 `[x, y]`。
+
+| 元件 | 建立（常用參數，括號內是預設） | 揭示與變化的方法 |
+| :-- | :-- | :-- |
+| 數線 | `mk.numberLine({ x, y, width, min, max, step(1), labelStep, size(36) })` | `show(t)`；`point(t, v, { open, label: true, accent })`；`interval(t, a, b, { openFrom, openTo, accent, label, lift })`（`a`、`b` 可用 `±Infinity`；`lift: 40` 是課本式抬高射線）；`jump(t, a, b, { label: "+4" })`；`X(v)` 換成像素 |
+| 坐標平面 | `mk.plane({ x, y, width, height, xmin, xmax, ymin, ymax, step(1), labelStep })`（每單位 x、y 一樣長，否則主控台警告） | `show(t)`；`point(t, x, y, { guides, name: "A", labelPos })`；`toPx(x, y)` |
+| 函數圖形 | `plane.line(t, m, b, { label: true })`、`plane.parabola(t, a, h, k, { label: true, vertex: true, axis: true })`、`plane.plot(t, x => …, { label })` | 由左到右畫出，回傳圖形；`plane.shift(t, 圖形, dx, dy)` 平移（原圖留虛線、箭頭標移動量、方程式與頂點標籤自動改）；`plane.guide(t, { x: 1, label: "x = 1" })` 虛線輔助線 |
+| 分數條 | `mk.fractionBar({ x, y, width, height(100), parts })` | `show(t)`；`shade(t, n, { from, accent })`；`split(t, k)` 每份再切 k 份（等值分數）；`label(t, "\\frac{3}{4}", { pos })`；`brace(t, 從第幾格, 到第幾格, { text })` |
+| 等號鏈 | `mk.equationChain({ eqX, y, size(72), gap, lines: ["2x + \\hl{3} = 7", { tex: "2x = 7 \\hl{- 3}", note: "兩邊同減 3" }] })` | `step(t, i)` 第 i 行出現、前面的行變暗（超出畫面時整串往上捲）；`answer(t, i)` 那一行變成答案方塊；每行的等號（或 < > ≤ ≥）都對齊在 `eqX` |
+| 幾何 | `mk.segment(P, Q)`、`mk.line(P, Q, { ext })`（延長的直線）、`mk.triangle(A, B, C, { labels: ["A","B","C"] })`、`mk.polygon(點列)`、`mk.circle(O, r)`、`mk.angle(頂點, 邊上一點, 邊上一點, { label: "60°", right, arcs, fill })`、`mk.dot(P, { label })` | 都用 `show(t)`；線段另有 `ticks(t, n)` 等長記號、`arrows(t, n)` 平行記號、`label(t, 字)`、`highlight(t)`；多邊形用 `side(k)` 取第 k 邊來加記號；圓有 `radius(t, 角度, { label })`、`chord(t, 角1, 角2)`、`at(角度)`；交點用 `MathKit.geo.intersect(P1, P2, Q1, Q2)` |
+| 長條圖 | `mk.barChart({ x, y, width, height, data: [{ label, value }], yLabel, unit })` | `show(t)` 長條依序長高、數值出現；`highlight(t, k)` |
+| 直方圖 | `mk.histogram({ x, y, width, height, edges: [50, 60, …], counts: […], xLabel, yLabel })` | 同長條圖；長條相連，刻度在組界 |
+| 圓形圖 | `mk.pieChart({ cx, cy, r, data: [{ label, value }], labels: "percent" })` | `show(t)` 依序掃出扇形與百分比；`highlight(t, i)` 那一塊往外推出並換成強調色 |
+| 機率樹狀圖 | `mk.tree({ x, y, width, height, root: { children: [{ label: "紅", p: "\\frac{3}{5}", children: [{ label: "紅", p: "\\frac{2}{4}", result: "\\frac{6}{20}" }] }] } })` | `show(t, { per: 0.9 })` 一層一層畫；`path(t, [0, 0])` 點亮一條路徑與它的結果 |
+| 表格 | `mk.table({ x, y, cols: [寬…], rowHeight(86), rows: [[…], …], rowHeader, hidden: [[r, c]] })` | `show(t)` 逐列出現；`reveal(t, r, c)` 揭開預先藏起的格；`highlight(t, r, c)`（`c` 給 `null` 是整列，`r` 給 `null` 是整欄） |
+| 文字、箭頭、括號 | `mk.text(x, y, 字, { size, anchor, accent })`、`mk.arrow(P, Q, { bend, soft })`、`mk.brace(x1, x2, y, { text, above })` | `show(t)`；文字另有 `highlight`、`swap` |
+
+### 題型要用哪個元件
+
+| 題型（國小高年級到國中） | 元件 |
+| :-- | :-- |
+| 整數加減、相反數、絕對值（距離） | 數線 `point`、`jump`，距離用 `brace` 標 |
+| 一元一次不等式、解集合 | 等號鏈解到答案，再用數線 `interval`（空心不含、實心含） |
+| 解方程式、移項、乘法公式、因式分解步驟 | 等號鏈，移動或抵消的項用 `\hl{}`、`\cancel{}` |
+| 分數、等值分數、約分、分數加減（含國小） | 分數條 `shade`、`split`、`label` |
+| 比與比例、應用題線段圖 | 分數條加 `brace`，或線段 `segment().label` |
+| 坐標、點的位置、對稱點 | 坐標平面 `point`（`guides: true`） |
+| 一次函數、斜率、截距、兩線交點 | `plane.line`、`point`、`guide`；截距改變用 `shift` |
+| 二次函數的頂點、對稱軸、開口、平移 | `plane.parabola`（`vertex`、`axis`）加 `shift` |
+| 三角形、等腰、全等、相似、三心 | `triangle`、`side(k).ticks`、`angle`、輔助線 `segment({ dashed: true })` |
+| 平行線與截線（同位角、內錯角） | `line` 加 `arrows`、`angle`（交點用 `geo.intersect`） |
+| 圓、半徑、弦、圓心角 | `circle`、`radius`、`chord`、`angle` |
+| 統計（次數分配、資料比較、百分率） | 長條圖、直方圖、圓形圖，重點用 `highlight` |
+| 機率（抽球、擲硬幣、兩階段） | 樹狀圖 `path`；擲兩顆骰子這類用表格枚舉加 `highlight` |
+| 數列、規律、列表找關係 | 表格 `hidden` 加 `reveal` 一格一格揭開 |
+
+### 踩過的坑
+
+- **反斜線**：JS 字串裡的 TeX 指令要兩個反斜線。用 Python 產生框架檔時，不要把含反斜線的內容當 `re.sub` 的取代字串，它會吃掉一個反斜線，畫面變成「hl3」「rac42」；改用 `lambda`（2026-11-28 實測踩過）。
+- **字型瘦身**：`subset_fonts.py` 只掃框架檔裡的字，而元件庫是在畫面裡才把 `-` 換成 −、`<=` 換成 ≤、`\angle` 換成 ∠，框架檔裡看不到這些符號。2026-11-28 起它固定保留元件庫會產生的符號；用了清單外的特殊符號時，先跑 `subset_fonts.py --check` 確認。
+- **源石黑體沒有的字**：∼ 與 ⁰₁₂ 這類上下標數字沒有。相似寫 `\sim`（輸出 ∽），上下標用 `^`、`_`。
+- **擠在一起**：坐標平面每單位至少 60 px，否則用 `labelStep: 2`；曲線經過的地方會壓到座標軸的數字，挑範圍時避開。數線上用 `jump` 時，上方留 200 px 以上；`jump` 的終點不要再放向上的點標籤（用 `labelPos: "ne"`）。
+- **字停留太短**：等號鏈的附註（`note`）在下一步變暗前至少留 1.7 秒，否則 `hyperframes check` 報 `line_unread`。
+- **交叉淡化**：`answer`、`highlight`、`swap` 是讓一份新的字淡入、原來的淡出，元件庫已在新的那份加上 `data-layout-allow-overlap`，不用自己加。
+- **強調色模式**：SVG 形狀的填色要用 `accent-text`（`theme.py` 的 `fill` 模式只改 HTML 背景，對 SVG 沒用）；元件的 `accent: true` 已經選對，不要自己替 SVG 掛 `accent-fill`。
+- `hyperframes check` 的 `text_box_overflow`（上標超出標籤底色幾 px）是資訊等級，可以保留。
+
+### 驗證紀錄
+
+2026-11-28 本機實測（當時安裝的 HyperFrames，無旁白）：用元件庫做三格 19 秒示範（數線、坐標平面拋物線平移、等號鏈），照 §8 組裝、套色、轉場，`lint` 0 個錯誤（只有數字開頭 id 的警告），`check` 通過，high 渲染 15 秒，`check_render.py --silent` PASS、0 個警告；其他元件（三角形、角、圓、平行線、分數條、長條圖、直方圖、圓形圖、樹狀圖、表格、括號、箭頭）與範本本身都用 `preview_frames.py --frame` 逐一看過。
 
 ## 交片前的數學檢查（逐鏡）
 
 - 算式語法排版正確，數字自己重算過，和核對過的答案一致。
 - 圖形符合條件：說等腰就真的等腰、說平行就真的平行，刻度間距相等。
 - 函數圖的交點、頂點、對稱軸位置正確；坐標軸刻度與標示數字對得上。
-- 刪節號用「⋯」，不要打成三個英文句點；負號用「−」不要用連字號。
+- 刪節號用「⋯」，不要打成三個英文句點；負號用「−」不要用連字號（元件庫的算式會自動換）。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_MATH_VISUALS_MD_C01654035F
 
 # code-animation-video/references/media-layers.md
@@ -7994,6 +9490,9 @@ import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 EXTRA = "".join(chr(c) for c in range(0x20, 0x7F)) + "，。、？！：；「」『』（）《》〈〉—…·・～％＋－×÷＝≈≠→←↑↓①②③④⑤⑥⑦⑧⑨⑩²³°μ"
+# symbols assets/explainer/math-kit.js writes at runtime (its tex() turns "-" into U+2212, "<=" into ≤, \angle into ∠ ...),
+# so they never appear literally in the frame files this script scans
+EXTRA += "−±≤≥∠△∥⊥≅∽√π∞⇒∴∵"
 
 
 def compositions(project):

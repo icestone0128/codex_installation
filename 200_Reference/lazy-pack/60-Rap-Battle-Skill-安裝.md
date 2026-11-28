@@ -181,7 +181,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 
 ### 圖片
 
-預設 `image_backend: qwen`，不會產生額外費用。`img25` 要付費與 OpenAI 金鑰，只在使用者明確要求、而且在本機 runtime 畫圖時才用；每張都是一次付費生圖（角色、擂台加每鏡首幀），先報張數與費用，同意才跑；金鑰放 `~/.codex/secrets/openai_api_key`，執行時設 `OPENAI_KEY_FILE` 指向這個檔（上游 `img25.py` 會自己讀，不印出來），不寫進專案。Colab 上會被擋下，金鑰不帶到雲端機器。所以營利作品只有 Colab 時，本 skill 目前沒有出圖路線（Qwen-Image 2.1 不能商用；`img25` 只打 OpenAI API，但本 skill 只寫了本機 runtime 的步驟，Mac 直接跑沒驗證過），開工就要講明，不要等花完歌與 DJ 的費用才在 `chars` 卡住。Mac 的 `film_mac.py` 遇到 `image_backend: qwen` 時改成每張依序 Codex CLI → Gemini → 本機 Qwen；營利作品在 Mac 加 `--engines codex,gemini`，不退到 Qwen（見〈跑在哪裡〉）。
+預設 `image_backend: qwen`，不會產生額外費用。`img25` 要付費與 OpenAI 金鑰，只在使用者明確要求、而且在本機 runtime 畫圖時才用；每張都是一次付費生圖（角色、擂台加每鏡首幀），先報張數與費用，同意才跑；金鑰放 `~/.codex/secrets/openai_api_key`，執行時設 `OPENAI_KEY_FILE` 指向這個檔（上游 `img25.py` 會自己讀，不印出來），不寫進專案。Colab 上會被擋下，金鑰不帶到雲端機器。所以營利作品只有 Colab 時，本 skill 目前沒有出圖路線（Qwen-Image 2.1 不能商用；`img25` 只打 OpenAI API，但本 skill 只寫了本機 runtime 的步驟，Mac 直接跑沒驗證過），開工就要講明，不要等花完歌與 DJ 的費用才在 `chars` 卡住。Mac 的 `film_mac.py` 遇到 `image_backend: qwen` 時改用 Codex CLI 畫（路線是 Codex → Gemini → 本機 Qwen，往下一個換之前先問使用者）；營利作品不換到 Qwen（見〈跑在哪裡〉）。
 
 ### 自審
 
