@@ -66075,7 +66075,7 @@ A `--json` result may carry `_meta.updateNotice`: a newer HyperFrames release is
 
 ## Snapshot privacy（本機）
 
-`snapshot` seeks in local Chrome and writes PNGs plus a contact sheet. `--describe` sends every frame to Gemini; it is off unless passed, and the CLI also loads a `.env` from the project folder, so a key there would be used. Never pass `--describe` (an explicit `--describe false` is also off) unless the person approves uploading these frames for this project, and record that approval in the project notes. Keys live in `~/.codex/secrets`, never in a project `.env`. `check`, `lint` and `render` send no frames. The `code-animation-video` skill wraps the safe form as `scripts/preview_frames.py`.
+`snapshot` seeks in local Chrome and writes PNGs plus a contact sheet. `--describe` sends every frame to Gemini; it is off unless passed, and the CLI also loads a `.env` from the project folder, so a key there would be used. Never pass `--describe` (an explicit `--describe false` is also off) unless the person approves uploading these frames for this project, and record that approval in the project notes. Keys live in `~/.codex/secrets`, never in a project `.env`. `check`, `lint` and `render` send no frames. The `code-animation-video` skill wraps the safe form as `scripts/preview_frames.py`, and its whole-film `snapshot --review` runs through `scripts/hf_cli.py`, which refuses `--describe` (本機，2026-11-29).
 
 ## Edit the timeline
 

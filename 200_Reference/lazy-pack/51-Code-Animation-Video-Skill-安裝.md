@@ -861,8 +861,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.7.0"
-  last-updated: "2026-11-28"
+  version: "0.8.0"
+  last-updated: "2026-11-29"
 ---
 
 # 程式動畫影片
@@ -875,7 +875,7 @@ metadata:
 
 | 模式 | 什麼時候用 | 結構 | 細節 |
 | :-- | :-- | :-- | :-- |
-| **A 旁白解說片**（預設） | 原理、科普、教學、說明，聲音是旁白 | 一句旁白一格，畫面跟著「子句」揭示；用官方 faceless-explainer 腳本組裝；三色主題＋單一字型；可加圖片層與 AI 影片層 | [references/explainer-workflow.md](references/explainer-workflow.md) |
+| **A 旁白解說片**（預設） | 原理、科普、教學、說明，聲音是旁白 | 一句旁白一格，畫面跟著「子句」揭示；照共用 `hyperframes` skill 的現行做法，用本 skill 的 `explainer_build.py` 組裝；三色主題＋單一字型；可加圖片層與 AI 影片層 | [references/explainer-workflow.md](references/explainer-workflow.md) |
 | **B 單一主檔短片** | 歌詞 MV、祝福片、只有配樂的短片 | 一個 `index.html`、一條時間軸；逐句時間表的字只用原稿 | [references/production-workflow.md](references/production-workflow.md)、[references/music-video-mode.md](references/music-video-mode.md) |
 
 判斷不了時：有歌曲就用 B；要用旁白把一件事講清楚就用 A；兩者都沒有、以畫面和氣氛為主的 30–60 秒短片用 B。
@@ -915,9 +915,10 @@ metadata:
 
 ## 安全與費用邊界
 
-- **不動全域 skills**：HyperFrames CLI 一律經共用 launcher（`hyperframes/scripts/plugin-cli.mjs`；本 skill 的腳本已內建，文件裡寫成 `hf`），不在專案資料夾直接跑 `npx hyperframes`，免得專案的 `package.json`／`.npmrc` 換掉 CLI；`HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1` 已由共用 loader 全域設定，指令照樣帶上也無妨。不跑 `hyperframes skills update`，`init` 只透過 `scripts/hf_official.py new`。官方 HyperFrames 文件要求的 skills（faceless-explainer 與它旁邊的 hyperframes、hyperframes-animation、hyperframes-creative、media-use）由 `hf_official.py fetch` 放在共用資料區，不放進任何 Agent 的 skills 目錄。理由與實測見 [references/pitfalls.md](references/pitfalls.md)〈隱私與全域設定〉。
-- **不直接跑 `hyperframes snapshot`**：舊版設了 `GEMINI_API_KEY` 就把畫面送去 Gemini，上游 2026-10-26 起改成加 `--describe` 才送，但各電腦的版本不一定新。看未渲染的畫面用 `preview_frames.py`（固定移除金鑰並關掉畫面分析），看成品用 `sheet.py` 與 `check_render.py`。
+- **不動全域 skills**：HyperFrames CLI 一律經 `scripts/hf_cli.py`（文件裡寫成 `hf`）：它走共用 launcher（`hyperframes/scripts/plugin-cli.mjs`），不在專案資料夾直接跑 `npx hyperframes`，免得專案的 `package.json`／`.npmrc` 換掉 CLI；帶上 `HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1`，只放行本流程用得到的子指令與旗標（允許清單，照上游的 argv 規則判斷），其餘一律拒絕；CLI 會讀的服務金鑰都設成空字串，專案有 `.env` 時停下（上游每個指令都會讀它）。A 模式開專案用 `explainer_build.py new`（`init --skip-skills`，換掉 init 產生的 AGENTS.md／CLAUDE.md）。上游 2026-10-21 已退役 faceless-explainer 工作流，不再抓任何官方副本，舊的 `hf_official.py` 已退役。理由與實測見 [references/pitfalls.md](references/pitfalls.md)〈隱私與全域設定〉。
+- **畫面不上傳**：`snapshot` 只經 `hf_cli.py` 跑，它清空所有服務金鑰，`--describe` 只收 `false`（其他值會把每一格送去 Gemini）。看整支片用 `hf snapshot --review`，單格或放大字型用 `preview_frames.py`，看成品用 `sheet.py` 與 `check_render.py`。
 - **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`，它帶 `--use narration`，引擎順序見 `knowledge/聲音生成路由.md`。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
+- **轉錄只走共用路線**：A 模式的念錯初篩 `voice_check.py` 呼叫 `video-processing-automation/scripts/transcribe_preferred.py`（Groq 優先、本機 faster-whisper 備援），機密旁白加 `--local-only`；B 模式的歌詞聽寫照 production-workflow。字幕文字一律用原稿。
 - **會上傳、花錢或佔用機器很久的先問**：H3 雲端影片（先估價，拿到同意才加 `--yes`）；Mac 本機 H3（`--runner h3local`）不上傳、不花錢，但一段要等幾分鐘，先報預估時間再加 `--yes`；在 Codex 以外的 Agent 用 `codex_images.py` 會用到 Codex 額度；私人素材上傳聽寫前要有同意，沒有就改走本機。
 - **授權**：照片只用公有領域、CC0、CC BY、CC BY-SA（`find_images.py` 會擋其他授權），畫面上標作者、授權、來源。AI 生成的畫面標「AI 生成示意圖」或「AI 生成影片」；程式自己畫的主角（共用 SVG 畫的車、機器、人物）代表真實東西時，畫面標「示意圖」。不用品牌官方照片、宣傳片與 logo，也不虛構真實人物肖像、校徽或商標。使用者指定的字型，先確認授權允許嵌進影片並公開散布（例如 SIL OFL），授權與下載來源寫進 `ASSETS.md`；確認不了就改用源石黑體或 Noto。
 - **平行派 sub-agent 很耗 token**：一格約十幾萬到二十幾萬。4 格以下由主 Agent 依序做；更多格時先告訴使用者估計用量，同意後才平行派（上游有 sub-agent 就每格派一個平行做；Arry 2026-11-28 確認維持）。撞到方案用量上限時，等額度恢復後接續原本的 worker，不要重新派工（見 workflow §7）。
@@ -931,15 +932,15 @@ metadata:
 
 ### 模式 A：旁白解說片
 
-指令、檔案格式與每一步的關卡都在 [references/explainer-workflow.md](references/explainer-workflow.md)。
+指令、檔案格式與每一步的關卡都在 [references/explainer-workflow.md](references/explainer-workflow.md)；HyperFrames 本身的規則與手藝以共用 `hyperframes` skill 的 references 為準（解說片 `types/explainer.md`、故事 `story.md`、分鏡格式 `storyboard-format.md`、動作 `motion.md`、字幕 `captions.md`、審查 `review.md`）。
 
-2. **建專案**：`hf_official.py fetch` 取得官方腳本（得到 `FE` 路徑；上游 2026-10-21 已退役這個工作流，它會自動用最後一個還有的版本），`hf_official.py new "$V/project"` 開專案。寫 `BRIEF.md` 與 `capture/extracted/`，用 `build-frame.mjs` 選一個線稿清楚的 preset（例如 `cobalt-grid`）產生 `frame.md`，接上 `assets/explainer/frame-override.zh-TW.md` 覆寫 preset 和本 skill 衝突的規則。`fetch_fonts.py` 把字型放進 `assets/fonts/`（印出的 SHA-256 抄進 `ASSETS.md`），從 `assets/explainer/theme.example.json` 起手寫 `theme.json`；它要在 `patch_captions.py` 之前寫好。
-3. **分鏡與旁白稿**：寫 `STORYBOARD.md` 與 `SCRIPT.md`（一格一句）。旁白照「子句」切，每個逗號就是一個畫面揭示點；數字在旁白寫成國字，畫面上照常寫阿拉伯數字。會在多格出現的主角先畫成一個共用 SVG（`assets/explainer/shared-asset.example.svg`）。
-4. **旁白**：`narrate_lines.py` 逐句產生 `assets/voice/raw/NN.wav`，先產前兩句。協作模式請使用者試聽，口音與情緒由人耳決定；自主模式繼續做，交付說明寫「旁白未經人耳試聽」（上游一律先請人試聽前兩句；Arry 2026-11-28 確認維持）。全片只用一個引擎，腳本看到混用或落到 macOS 本機聲音會警告。`voice_meta.py` 去頭尾靜音、用原稿子句加停頓偵測對時間（不用聽寫），再跑 `audio.mjs sync-durations`。
-5. **鏡頭**：`shots.json` 寫「第幾個子句 → 畫面出現什麼」，`apply_shots.py` 換算成秒數寫回 `STORYBOARD.md`。先用 `hyperframes catalog --query` 找現成元件。地形、分子、天體、立體圖形這類 2D 講不清楚的內容，直接排成 three.js 格（`note` 寫 `3D`），不用先問；派工前先把 `three.min.js` 放進專案。
-6. **逐格製作**：`frame-packets.mjs` 產生每格的工作包，填好 `_dispatch_context.md`（從 `assets/explainer/dispatch_context.md` 複製；它最後一節講定和官方 `_role.md` 衝突的規則）。每格只讀自己的工作包，只寫自己的 `compositions/frames/NN-*.html`，做完用 `preview_frames.py --frame <id>` 看自己套色後的畫面才交；相鄰格要接同一個畫面時，先做完的那格把精確幾何轉給下一格。做完跑 `unify_frames.py`。
-7. **組裝**：`captions.mjs build` → `assemble-index.mjs`（字幕要先建好，否則 index 沒有字幕軌）→ `patch_captions.py` → `theme.py` → `transitions.mjs inject`／`verify` → `lint` → `check`。`theme.py` 之後一定重跑轉場注入與 `place_media.py`；改了東西之後要重跑哪幾步，見 workflow 文件 §11。
-8. **媒體層（選用）**：照片當證據卡、生成圖當開場收尾的氣氛背景，每支片 3–5 張；AI 影片 2–4 段，放在開場鉤子、一個拍不到但正好對上旁白的動作、收尾情緒。一律在 `theme.py` 之後跑 `place_media.py`。規則見 [references/media-layers.md](references/media-layers.md)。
+2. **建專案**：`explainer_build.py new "$V/project"` 開專案，寫 `BRIEF.md`（原文放 Source，三條故事線選一條）。`explainer_build.py preset --name <名稱>` 從共用 `hyperframes` skill 複製一個線稿清楚的 preset（例如 `cobalt-grid`）成 `frame.md` 與字幕皮膚，接上 `assets/explainer/frame-override.zh-TW.md` 覆寫 preset 和本 skill 衝突的規則。`fetch_fonts.py` 把字型放進 `assets/fonts/`（印出的 SHA-256 抄進 `ASSETS.md`），從 `assets/explainer/theme.example.json` 起手寫 `theme.json`；它要在建字幕之前寫好。
+3. **分鏡與旁白稿**：寫 `STORYBOARD.md`（`Video direction` 照 `spec.md` 寫成數字）與 `SCRIPT.md`（一格一句）。旁白照「子句」切，每個逗號就是一個畫面揭示點；數字在旁白寫成國字，畫面上照常寫阿拉伯數字。會在多格出現的主角先畫成一個共用 SVG（`assets/explainer/shared-asset.example.svg`）。
+4. **旁白**：`narrate_lines.py` 逐句產生 `assets/voice/raw/NN.wav`，先產前兩句。協作模式請使用者試聽，口音與情緒由人耳決定；自主模式繼續做，交付說明寫「旁白未經人耳試聽」（上游一律先請人試聽前兩句；Arry 2026-11-28 確認維持）。全片只用一個引擎，腳本看到混用或落到 macOS 本機聲音會警告。`voice_meta.py` 去頭尾靜音、用原稿子句加停頓偵測對時間（字幕不用聽寫），`voice_check.py` 轉錄一次比對原稿、標出可能漏字或念錯數字名字的句子，再跑 `explainer_build.py sync-durations`。
+5. **鏡頭**：`shots.json` 寫「第幾個子句 → 畫面出現什麼」與每格的 `device`（`types/explainer.md` 的解釋裝置）、`motion`，`apply_shots.py` 換算成秒數寫回 `STORYBOARD.md`。先用 `hf catalog --query` 找現成元件。地形、分子、天體、立體圖形這類 2D 講不清楚的內容，直接排成 three.js 格（`note` 寫 `3D`），不用先問；派工前先把 `three.min.js` 放進專案。
+6. **逐格製作**：`explainer_build.py packets` 產生每格的工作包，填好 `_dispatch_context.md`（從 `assets/explainer/dispatch_context.md` 複製；它是 worker 唯一的工作契約）。每格只讀自己的工作包，只寫自己的 `compositions/frames/NN-*.html`，做完用 `preview_frames.py --frame <id>` 看自己套色後的畫面才交；相鄰格要接同一個畫面時，先做完的那格把精確幾何轉給下一格。做完跑 `unify_frames.py`。
+7. **組裝**：`explainer_build.py build` 依固定順序跑字幕 → 組裝 index → `theme.py` → 轉場注入與驗證 → `place_media.py`（有媒體層時），再 `hf lint`、`hf check --json`。改了東西之後一律重跑 `build`（轉場注入重跑結果相同，不會把格延長兩次）；要從哪一步開始，見 workflow 文件 §11。
+8. **媒體層（選用）**：照片當證據卡、生成圖當開場收尾的氣氛背景，每支片 3–5 張；AI 影片 2–4 段，放在開場鉤子、一個拍不到但正好對上旁白的動作、收尾情緒。寫好 `media.json` 後跑 `build`（最後一步就是 `place_media.py`）。規則見 [references/media-layers.md](references/media-layers.md)。
 
 ### 模式 B：單一主檔短片
 
@@ -952,15 +953,15 @@ metadata:
 
 ### 共同的收尾：審查、全片、交付
 
-9. **審查循環**（[references/review-loop.md](references/review-loop.md)）：先 `hyperframes check`，用 draft 品質算全片，`sheet.py` 在每個子句（A）或每個轉場與副歌（B）截圖拼成 contact sheet，每一張都親眼看，對照檢查表與踩坑紀錄修正，修完重算重看，直到一輪都沒有問題。B 模式超過 60 秒時，試片之外一定要算 draft 全片。畫面有算式、數字推導、幾何圖或函數圖時，同一輪逐鏡填 `checks/math_check.json`，`math_check.py stamp` 後 `verify` 要 `RESULT PASS`（必過，做法見 [references/math-visuals.md](references/math-visuals.md)〈交片前的數學檢查〉）。
-10. **全片**：A 模式最後才跑 `subset_fonts.py`（改過任何文字、字幕、配色都要重跑），再用 high 品質渲染到 `01_Final_Output/<影片名>.mp4`。渲染輸出存成 log，確認字型與 GSAP 真的有載到。跑 `check_render.py`：A 加 `--loudness`（目標 −14 LUFS、true peak ≤ −1 dBFS），B 加 `--audio <原音檔>` 與轉場、副歌時間。
+9. **審查循環**（[references/review-loop.md](references/review-loop.md)）：先 `hf check --json`，A 模式再看 `hf snapshot --review` 的三張審查圖（照共用 `hyperframes` 的 `references/review.md` 分 P0／P1／P2），用 draft 品質算全片，`sheet.py` 在每個子句（A）或每個轉場與副歌（B）截圖拼成 contact sheet，每一張都親眼看，對照檢查表與踩坑紀錄修正，修完重算重看，直到一輪都沒有問題；A 模式最後寫 `REVIEW.md`。B 模式超過 60 秒時，試片之外一定要算 draft 全片。畫面有算式、數字推導、幾何圖或函數圖時，同一輪逐鏡填 `checks/math_check.json`，`math_check.py stamp` 後 `verify` 要 `RESULT PASS`（必過，做法見 [references/math-visuals.md](references/math-visuals.md)〈交片前的數學檢查〉）。
+10. **全片**：A 模式最後才跑 `subset_fonts.py`（改過任何文字、字幕、配色都要重跑），開 `hf preview --background` 把 Studio 網址給使用者，再用 high 品質渲染到 `01_Final_Output/<影片名>.mp4`。渲染輸出存成 log；0.9 版起 log 不再印 GSAP 與字型的內嵌訊息，改看抽查畫面確認動畫在動、字形正確。跑 `check_render.py`：A 加 `--loudness`（目標 −14 LUFS、true peak ≤ −1 dBFS），B 加 `--audio <原音檔>` 與轉場、副歌時間。
 11. **唸錯字**（A）：整支片做完才發現某個字唸錯時，不要整句重錄；用 `fix_voice.py audition`／`apply` 換掉那一句並等比伸縮回原長度，見 [references/narration.md](references/narration.md)。
 12. **交付**：`01_Final_Output/` 放 MP4、SRT（A 用 `meta_srt.py` 從 `audio_meta.json` 產生；B 用 `lyrics_timeline.py srt`）與 `DELIVERY.md`。`DELIVERY.md` 分成「已渲染並檢查」與「仍需在其他環境完成」，列出實際用到的引擎與版本（含 TTS 實際引擎與 fallback 原因）、資料來源、哪些數字是宣稱或估算、和需求不一樣的地方、沒做的部分。範本在 [references/production-workflow.md](references/production-workflow.md)〈步驟 7〉。
 
 ## 停止條件
 
 - 缺少無法替代的素材，或要旁白卻不知道男聲女聲：停下來，只問那一件。
-- 渲染環境不能用（沒有 Node 22 以上、FFmpeg、git 或可啟動的 Chrome），或輸出環境放不下完整檔案：交付原始專案、能交的預覽與本機渲染步驟，`DELIVERY.md` 標「未渲染」，不可聲稱已完成。
+- 渲染環境不能用（沒有 Node 22 以上、FFmpeg 或可啟動的 Chrome），或輸出環境放不下完整檔案：交付原始專案、能交的預覽與本機渲染步驟，`DELIVERY.md` 標「未渲染」，不可聲稱已完成。
 - 讀不到音檔或無法聽寫（B）：先做動畫專案與逐鏡表，歌詞時間標為估計，不聲稱已音畫同步。
 - `check_render.py` 回報 `FAIL`、抽查畫面有錯字、AI 影片有變形或冒出文字 logo：不能交付成「完成」，修好或如實列為未完成。
 - 畫面有數學，`math_check.py verify` 卻不是 `RESULT PASS`（或根本沒做）：同上，不能交付成「完成」。
@@ -979,17 +980,17 @@ metadata:
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 跑同一組 `scripts/`（Python 3.9 以上、FFmpeg；A 模式另外要 git，`sheet.py`、`treat_images.py`、`subset_fonts.py`、`ai_video.py check` 要 Pillow 或 fontTools，用 `python-tools-python` 執行）、同一份官方腳本快取與同一條共用 launcher 渲染路線（`hyperframes/scripts/plugin-cli.mjs --cli-version latest`，Node.js 22 以上）。輸出的資料夾結構與 `DELIVERY.md` 契約相同。
-- Codex adapter：sandbox 要能連 github.com、api.github.com（`hf_official.py fetch` 找官方最後可用版）、registry.npmjs.org、cdn.jsdelivr.net、Google Fonts（B 模式）、commons.wikimedia.org（照片），並能寫入影片資料夾、`~/.npm`、`~/.cache/hyperframes`、`~/.local/share/agent-tools/` 與系統暫存資料夾（單格預覽）。抽查畫面用內建看圖工具；生圖用原生 image 工具（`image-generator`）；逐格製作有 subagent 功能時派工，沒有就依序做；中斷的 subagent 能續接就續接，不能就只重派沒做完的格。
+- 共用步驟：三個 Agent 跑同一組 `scripts/`（Python 3.9 以上、FFmpeg；`sheet.py`、`treat_images.py`、`subset_fonts.py`、`ai_video.py check` 要 Pillow 或 fontTools，用 `python-tools-python` 執行）與同一條 CLI 路線（`hf_cli.py` 呼叫共用 `hyperframes` skill 的 launcher，預設跑最新版 CLI；要 Node.js 22 以上）。preset 與字幕皮膚來自同一個本機 `hyperframes` skill。輸出的資料夾結構與 `DELIVERY.md` 契約相同。
+- Codex adapter：sandbox 要能連 github.com、api.github.com（`fetch_fonts.py` 抓源石黑體最新 release）、registry.npmjs.org、cdn.jsdelivr.net、Google Fonts（B 模式與 HyperFrames 補字型）、commons.wikimedia.org（照片），並能寫入影片資料夾、`~/.npm`、`~/.cache/hyperframes`、`~/.local/share/agent-tools/` 與系統暫存資料夾（單格預覽）。抽查畫面用內建看圖工具；生圖用原生 image 工具（`image-generator`）；逐格製作有 subagent 功能時派工，沒有就依序做；中斷的 subagent 能續接就續接，不能就只重派沒做完的格。
 - Claude adapter：用 Bash 跑腳本，渲染與旁白產生放背景執行。抽查畫面用 Read 開 PNG／JPG；查證用 WebSearch／WebFetch；逐格製作用 Agent 工具派 sub-agent（使用者同意 token 用量後），worker 撞到用量上限時用 SendMessage 接續同一個 agent。生圖走 `image-generator`；要用 `codex_images.py` 時先說會用到 Codex 額度。
 - AntiGravity adapter：用終端機工具跑腳本與渲染；抽查畫面用它的看圖或瀏覽器能力；生圖用它的原生圖像工具（`image-generator`）；平行 Agent 可用時逐格派工，否則依序做；中斷的 Agent 只重派沒做完的格。
 - Fallback：Agent 不能看圖時，`DELIVERY.md` 必須寫「抽查畫面未經目視」，並請使用者開 contact sheet。沒有 shell 時，把 workflow 文件裡的指令交給使用者在終端機執行。AI 影片沒有可用的生成器時，用 `ai_video.py prompt` 產出提示詞與首幀，請使用者在別處生成後放回 `clip.mp4`。
-- 驗證：三條路徑都要產出 `check_render.py` 的 `render_check.json` 與看過的 contact sheet；A 另有 `audio_meta.json` 與 `theme.json`，B 另有 `lyrics_timeline.py check` 的結果；畫面有數學時，三條路徑都另有 `verify` 通過的 `math_check.json`。
+- 驗證：三條路徑都要產出 `check_render.py` 的 `render_check.json` 與看過的 contact sheet；A 另有 `audio_meta.json`、`theme.json`、`voice_check.json` 與 `REVIEW.md`，B 另有 `lyrics_timeline.py check` 的結果；畫面有數學時，三條路徑都另有 `verify` 通過的 `math_check.json`。
 
 ## 檔案
 
-- 共用：`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
-- A 模式：`hf_official.py`（官方腳本快取與開專案）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`patch_captions.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`、數學元件庫 `math-kit.js` 與數學格 `math_frame.example.html`）。
+- 共用：`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令）、`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
+- A 模式：`explainer_build.py`（開專案、preset、長度同步、工作包、字幕、組裝、轉場；`build` 一次跑完組裝鏈）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`voice_check.py`（轉錄比對原稿的念錯初篩）、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；舊專案才用的 `patch_captions.py`，以及已退役、執行只會印出新路線的 `hf_official.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`、數學元件庫 `math-kit.js` 與數學格 `math_frame.example.html`）。
 - B 模式：`audio_probe.py`、`lyrics_timeline.py`、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
 - `references/`：兩種模式的流程、品味規則、審查循環、媒體層、旁白、硬體、踩坑紀錄、填空範本，以及第三方授權 [references/third-party-licenses.md](references/third-party-licenses.md)。
 - `references/local-examples/`：只在作者的 skills 主版本裡，不隨 LazyPack 發布。想看一支完整的 B 模式片實際怎麼做時，先讀它的 `INDEX.md`；資料夾不存在就略過。
@@ -1009,20 +1010,20 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_context.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_DISPATCH_CONTEXT_MD_20B2907B38'
 # Dispatch context (shared by every frame worker)
 
-> Template (adapted from mathruffian-dot/claude-motion-explainer, MIT) — copy to `<project>/.hyperframes/frame-packets/_dispatch_context.md` and fill every `<…>`.
-> Each worker reads, in order: `_role.md` → this file → its own packet → `frame.md` → shared assets.
-> **Where this file and `_role.md` disagree, this file wins** — see "Overrides" at the end.
+> Template (adapted from mathruffian-dot/claude-motion-explainer, MIT). `explainer_build.py packets` copies it to `<project>/.hyperframes/frame-packets/_dispatch_context.md`; fill every `<…>`.
+> Each worker reads, in order: this file → its own packet (`<frame_id>.md` beside it) → `frame.md` → shared assets.
+> This file is the whole worker contract (the retired workflow's `_role.md` is gone). HyperFrames' own rules: `<skills root>/hyperframes/SKILL.md` (Contract) and `<skills root>/hyperframes/references/format.md`; where they and this file disagree on a point settled under "Rules settled for this skill" at the end, this file wins.
 
 - `PROJECT_DIR`: `<absolute project path>`
 - Canvas: **<1920×1080>** (<16:9>). Display sizes in `cqw` per `frame.md` (1cqw = <19.2> px).
 - Confirmed sketch on disk: **<no / yes>**.
-- Captions: **enabled** — a root caption track owns the bottom 17%. **Keep-out:** every element stays at **y ≤ <896> px** (0.83 × height; `_role.md`'s "≈ 900" is the same rule rounded). The bottom hairline sits at **y = <880> px**, inside that limit; content may touch the hairline but never cross the keep-out. Never render the narration sentence as on-screen text.
+- Captions: **enabled** — a root caption track owns the bottom 17%. **Keep-out:** every element stays at **y ≤ <896> px** (0.83 × height; the caption band itself starts at 900). The bottom hairline sits at **y = <880> px**, inside that limit; content may touch the hairline but never cross the keep-out. Never render the narration sentence as on-screen text.
 - Read `frame.md` (palette, type, and its **Traditional Chinese override** section at the end — follow it exactly; it overrides the preset rules above it).
 - Write ONLY your own `compositions/frames/NN-*.html` (the `src` in your packet). Do not edit STORYBOARD.md, frame.md, index.html, theme.json or other frames. Do not render.
-- **Look at your own frame before you finish** (`_role.md` says you cannot; here you can):
+- **Look at your own frame before you finish**:
   `python3 <skill>/scripts/preview_frames.py <PROJECT_DIR> --frame <frame_id> --at <times> --out <PROJECT_DIR>/../checks/preview/<frame_id>`
   It mounts only your frame in a temporary project (index.html untouched, other workers unaffected), re-colors it with `theme.json` the way the final film will look, and draws the caption keep-out as a dashed line. `--at` is frame-local seconds: take 0.3 s plus the end of each Scene. Open every PNG; fix and re-run until nothing is wrong. On an 8 GB machine run one preview at a time (Chrome start can time out while another one runs).
-- Never run `hyperframes snapshot`, `render`, `skills update` or `init` yourself. Run any other HyperFrames command only through the shared launcher, never `npx hyperframes` in the project: `node <skills root>/hyperframes/scripts/plugin-cli.mjs --cli-version latest <command>` (`HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1` stay set).
+- Never run `hyperframes snapshot`, `render`, `skills update` or `init` yourself. Run any other HyperFrames command (for example `catalog`) only as `python3 <skill>/scripts/hf_cli.py <command>`, never `npx hyperframes` in the project: it uses the shared launcher, keeps skills untouched and refuses anything that uploads.
 
 ## Video direction (paste STORYBOARD.md's `## Video direction` block here verbatim)
 
@@ -1088,18 +1089,18 @@ Before writing, read `<skill>/references/math-visuals.md` (its "數學元件庫"
 - **Final hold:** the last ≥ 1 s has no new reveals and no layout movement. A slow ambient drift (≤ ~6 px over the hold) or a wave's phase drift may continue — that is not a violation.
 - Deterministic only: no `Math.random()` (seeded function instead), no `Date`, no timers, no CSS transitions/keyframes. Continuous motion = a linear tween across the frame on the same timeline.
 - `tl.set(..., 0)` never fires in the seek-driven render: set initial states with `gsap.set()` at build time or a `fromTo` at position 0; move any "switch at 0 s" to ≥ 0.05 s.
-- Fonts: only files in `assets/fonts/` (`@font-face` for each family you name; no Google Fonts `@import`). From `compositions/frames/` the path is `../../assets/fonts/<file>`. Latin face first, CJK face second in every stack; the CJK face is `GenSekiGothic` → `GenSekiGothic2TW-B.otf`. The orchestrator's `theme.py` later sets that one face for all text, so a symbol it lacks renders wrong: check unusual symbols (₂, ⁴, µ…) with `python-tools-python <skill>/scripts/subset_fonts.py --project <PROJECT_DIR> --check` and write e.g. N₂ as `N` + a smaller `2`. Files present: `<list>`.
+- Fonts: only files in `assets/fonts/` (`@font-face` for each family you name; no Google Fonts `@import`). Write the path from the project root, `assets/fonts/<file>`, as HyperFrames' contract asks of sub-compositions too. Latin face first, CJK face second in every stack; the CJK face is `GenSekiGothic` → `GenSekiGothic2TW-B.otf`. The orchestrator's `theme.py` later sets that one face for all text, so a symbol it lacks renders wrong: check unusual symbols (₂, ⁴, µ…) with `python-tools-python <skill>/scripts/subset_fonts.py --project <PROJECT_DIR> --check` and write e.g. N₂ as `N` + a smaller `2`. Files present: `<list>`.
 - Bottom hairline at **y = <880> px**, top at **<3cqw>** — same in every frame. Name them `<frame-id>-hair-top` / `<frame-id>-hair-bottom` (id or class) and position them with `top:` in a rule selected by that name, so `unify_frames.py` can align them.
 
-## Overrides of `_role.md` and the inlined recipes
+## Rules settled for this skill
 
-`_role.md` is the official, workflow-agnostic contract; these points are settled for this skill:
+Where `frame.md`, the preset or a general HyperFrames habit points elsewhere, these points win:
 
-1. **Preview** — you may and must run `preview_frames.py --frame` (above). It is the only CLI you run.
+1. **Preview** — you must run `preview_frames.py --frame` (above). Apart from a registry `catalog` search through `hf_cli.py`, it is the only CLI you run.
 2. **Ids** — keep the `<frame_id>-` prefix on every authored id. Because frame ids start with a digit, select them with `[id="…"]` / `[class~="…"]` in CSS and `document.getElementById()` (or the element itself) in JS; never pass `"#03-…"` strings to GSAP or `querySelector`. lint then reports `id_requires_css_escape` / `id_override_reduced_specificity` for every id — expected, not your error.
 3. **Hero within 0.5 s** — means the frame is never empty: at t ≤ 0.5 s its ground and anchor element (the shared subject, the axis, the previous frame's final picture) are visible. The focal element itself reveals on its narration clause, even when that is the 2nd or 3rd clause. Only the film's very first frame must show the topic at t = 0 (it is the thumbnail).
-4. **What you may read** — your packet, `frame.md`, this file, the shared asset files named above, the list of `assets/fonts/`, and a neighbor frame read-only when Continuity names it. When your packet's note says `3D`, you may also read `<skill>/references/threejs-frames.md`, `<skills root>/hyperframes/references/three.md` and `<skill>/assets/explainer/three_scene.example.html`. When it says `math`, you may also read `<skill>/references/math-visuals.md`, `<skill>/assets/explainer/math_frame.example.html` and `assets/lib/math-kit.js`. Nothing else.
-5. **Rule recipes** — an inlined recipe gives the mechanics of a motion, not the frame's end state. When your Scene lines or `roles` need the element to stay (evidence arrows, a result), keep the recipe's entrance and skip its fade-out. When the Scene lines have more phases than the blueprint or recipe, the Scene lines win.
+4. **What you may read** — your packet, `frame.md`, this file, the shared asset files named above, the list of `assets/fonts/`, a neighbor frame read-only when Continuity names it, and for HyperFrames mechanics `<skills root>/hyperframes/SKILL.md`, `references/format.md` and `references/motion.md`. When your packet's note says `3D`, you may also read `<skill>/references/threejs-frames.md`, `<skills root>/hyperframes/references/three.md` and `<skill>/assets/explainer/three_scene.example.html`. When it says `math`, you may also read `<skill>/references/math-visuals.md`, `<skill>/assets/explainer/math_frame.example.html` and `assets/lib/math-kit.js`. Nothing else.
+5. **Motion** — your Scene lines decide what appears when; `motion.md` and the timing rules below give the mechanics (eases, draw-ons, holds). An element that carries the point (evidence arrows, a result) stays on screen unless a Scene line removes it. The packet's `device` and `motion` lines name the intent; old packets may also carry `blueprint` / `rules` ids from the retired workflow: read them as plain notes, there is nothing to look up.
 6. **Keep-out** — the number in this file (y ≤ <896>) is the limit; the hairline at <880> is a drawn line, not a second limit.
 7. **Sidecars / report** — in your final message list every element that should take the accent (id or class and which mode), any geometry the next frame must continue from, and anything you could not resolve.
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_DISPATCH_CONTEXT_MD_20B2907B38
@@ -1113,7 +1114,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/frame-override
 > Appended to `frame.md` by the orchestrator (template: code-animation-video `assets/explainer/frame-override.zh-TW.md`). Fill every `<…>`; delete a line only when the preset above has no such rule.
 
 - **Language:** all on-screen text is Traditional Chinese (zh-TW), full-width punctuation. Never Simplified glyphs. Any CJK pairing the preset names (e.g. Noto Serif SC / Noto Sans SC / a Japanese face) does NOT apply.
-- **CJK face:** `GenSekiGothic` → `assets/fonts/GenSekiGothic2TW-B.otf` (weight 700); from `compositions/frames/` declare it as `url("../../assets/fonts/GenSekiGothic2TW-B.otf")`. Every font stack: the preset's Latin face first, `"GenSekiGothic"` second. `theme.py` later sets GenSekiGothic Bold for all text, so design for a bold gothic CJK look, not a light serif.
+- **CJK face:** `GenSekiGothic` → `assets/fonts/GenSekiGothic2TW-B.otf` (weight 700); declare it as `url("assets/fonts/GenSekiGothic2TW-B.otf")` (path from the project root, also inside `compositions/frames/`). Every font stack: the preset's Latin face first, `"GenSekiGothic"` second. `theme.py` later sets GenSekiGothic Bold for all text, so design for a bold gothic CJK look, not a light serif.
 - **Type sizes:** display CJK 96–120 px at 1920 wide (≈ 5–6.25cqw), ≤ ~12 characters per line, letter-spacing 0 to 0.02em (no negative tracking for CJK), line-height 1.15–1.25. Labels never below **32 px**; no reading text below 28 px (`hyperframes check` floor). A preset's smaller chrome size (page numbers, tags) is raised to these floors or dropped.
 - **Shapes:** a preset rule against circles, curves or rounded shapes applies to its cards, frames and bars only. Science and diagram subjects keep their real shape: `<the sun, molecules, planets, wheels, an eye…>`.
 - **Colors:** author in the preset palette below; the orchestrator re-colors to the three-color theme (background / main / accent). The preset's "strictly two colors / no accent / no second hue" becomes: three theme colors, plus the content colors listed in `_dispatch_context.md` when color is the subject itself (`<none / e.g. a light spectrum>`). Gradients only where they are content (a spectrum, a glow that explains something), never as decoration.
@@ -2510,7 +2511,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/math_frame.exa
 -->
 <template>
 <style>
-@font-face { font-family: "GenSekiGothic"; src: url("../../assets/fonts/GenSekiGothic2TW-B.otf") format("opentype"); font-weight: 700; font-style: normal; }
+@font-face { font-family: "GenSekiGothic"; src: url("assets/fonts/GenSekiGothic2TW-B.otf") format("opentype"); font-weight: 700; font-style: normal; }
 #root { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; container-type: size;
   color: #1F2BE0; font-family: "Hanken Grotesk", "GenSekiGothic", sans-serif; font-weight: 700; }
 [id="FRAME_ID-bg"] { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background-color: #F0EBDE;
@@ -2740,11 +2741,11 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_SHARED_ASSET_EXAMPLE_SVG_6F
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/shots.example.json")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/shots.example.json" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_SHOTS_EXAMPLE_JSON_03EAAA9C3F'
 {
-  "_comment": "Example from the Tesla Roadster explainer: per frame, [clause index, what appears] pairs. Clause indexes point into audio_meta.json voices[].words.",
+  "_comment": "Example from the Tesla Roadster explainer: per frame, [clause index, what appears] pairs. Clause indexes point into audio_meta.json voices[].words. 'device' names how the frame explains (hyperframes references/types/explainer.md), 'motion' the moves in references/motion.md terms.",
   "1": {
-    "blueprint": "kinetic-type-beats (Adapt)",
+    "device": "continuous transformation",
+    "motion": "discrete text sequence, counting dynamic scale",
     "note": "keep the full-screen statement-per-beat build onto a payoff; the payoff is a question mark instead of a spring-pop logo",
-    "rules": "discrete-text-sequence, counting-dynamic-scale",
     "focal": "三個大字事實（倒掛／飛起來／0.81 秒）與最後的問號",
     "roles": "graph-paper grid + top/bottom hairlines = background · fact words = foreground subject · 「0→60 mph ≈ 97 km/h · Tesla 宣稱」 chrome = supporting",
     "sfx": "soft whoosh on each fact, low thud on the question mark",
@@ -2768,9 +2769,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/shots.example.
     ]
   },
   "2": {
-    "blueprint": "compose",
+    "device": "the object is the explanation",
+    "motion": "svg path draw, dynamic content sequencing",
     "note": "frame-then-fill: the car silhouette draws on, then three numbered slots fill one by one",
-    "rules": "svg-path-draw, dynamic-content-sequencing",
     "focal": "跑車側面剪影（示意圖）",
     "roles": "grid = background · car line art = foreground subject (≈55% width, centered, upper half) · three numbered slots = supporting (row beneath the car) · source chrome = supporting",
     "sfx": "pen-scratch tick as the silhouette draws, three soft ticks for the slots",
@@ -2790,9 +2791,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/shots.example.
     ]
   },
   "3": {
-    "blueprint": "compose",
+    "device": "one diagram that grows",
+    "motion": "svg path draw, svg icon enrichment, dynamic content sequencing",
     "note": "cutaway diagram built layer by layer",
-    "rules": "svg-path-draw, svg-icon-enrichment, dynamic-content-sequencing",
     "focal": "車子剖面圖：車底四具風扇、裙邊、低壓區",
     "roles": "grid = background · car cutaway on a road line = foreground subject (≈60% width, asymmetric 60/40 left) · pressure arrows + 「低壓」「大氣壓」 labels = supporting (right rail labels)",
     "sfx": "fan spin-up whir under the fan clause, a soft air-seal 'thunk' on the skirts",
@@ -2824,9 +2825,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/shots.example.
     ]
   },
   "4": {
-    "blueprint": "compose",
+    "device": "the worked example",
+    "motion": "svg icon enrichment, counting dynamic scale, stat bars and fills, dynamic content sequencing",
     "note": "worked example: the same cutaway flips upside down while a formula assembles term by term",
-    "rules": "svg-icon-enrichment, counting-dynamic-scale, stat-bars-and-fills, dynamic-content-sequencing",
     "focal": "倒掛的車 + 逐行出現的估算算式",
     "roles": "grid = background · inverted car on a ceiling track = foreground subject (left 55%) · formula column = foreground secondary (right 40%) · 「估算」 tag = supporting",
     "sfx": "slow rotation whoosh as the stage flips, typewriter ticks for each formula line",
@@ -2854,9 +2855,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/shots.example.
     ]
   },
   "5": {
-    "blueprint": "compose",
+    "device": "one diagram that grows",
+    "motion": "svg path draw, svg icon enrichment, dynamic content sequencing",
     "note": "action/reaction paired arrows on the cutaway",
-    "rules": "svg-path-draw, svg-icon-enrichment, dynamic-content-sequencing",
     "focal": "四角向下推進器噴氣 + 一對大小相等、方向相反的箭頭",
     "roles": "grid = background · car cutaway (thrusters visible at the four corners) = foreground subject (centered, ≈55%) · paired arrows + labels = foreground secondary · 「高壓空氣 ≈ 10,000 psi · 不燃燒」 chip = supporting",
     "sfx": "sharp compressed-air hiss on the jet, soft rising tone as the car lifts",
@@ -2888,9 +2889,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/shots.example.
     ]
   },
   "6": {
-    "blueprint": "compose",
+    "device": "the object is the explanation",
+    "motion": "stat bars and fills, svg icon enrichment",
     "note": "a resource bar drains while the hop resolves",
-    "rules": "stat-bars-and-fills, svg-icon-enrichment",
     "focal": "氣瓶存量 pixel-stack 條從滿到空",
     "roles": "grid = background · airborne car = foreground subject (left 55%) · tank pixel-stack bar + 「幾秒」 timeline = foreground secondary (right rail) · 「跳一下 ≠ 飛行」 = payoff text",
     "sfx": "hiss that thins out as the tank drains, a soft landing thump",
@@ -2918,9 +2919,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/shots.example.
     ]
   },
   "7": {
-    "blueprint": "dataviz-countup (Adapt)",
+    "device": "a number that lands (data)",
+    "motion": "stat bars and fills, counting dynamic scale, dynamic content sequencing",
     "note": "keep numbers-as-hero with a bar that grows to land one hero metric; the surface is a horizontal g-scale of pixel-stack cells instead of a ring",
-    "rules": "stat-bars-and-fills, counting-dynamic-scale, dynamic-content-sequencing",
     "focal": "水平加速度刻度尺（g）上的兩條 pixel-stack 長條",
     "roles": "grid = background · g-scale strip = foreground subject (full-width strip, centered vertically ≈ y 450) · formula 「摩擦力 = μ × 正向力」 = supporting (top-left) · value labels = supporting",
     "sfx": "tick per scale mark, a rising tone as the 3.4 g bar overshoots the first",
@@ -2948,9 +2949,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/shots.example.
     ]
   },
   "8": {
-    "blueprint": "compose",
+    "device": "one diagram that grows",
+    "motion": "stat bars and fills, dynamic content sequencing",
     "note": "build-up on the same g-scale: two boosts stack onto the tire bar until they reach 3.4 g",
-    "rules": "stat-bars-and-fills, dynamic-content-sequencing",
     "focal": "同一條 g 刻度尺：輪胎長條 + 兩段補強",
     "roles": "grid = background · g-scale strip (same as frame 7) = foreground subject · the formula with 「正向力」 = foreground secondary (upper left) · small car icons for each boost = supporting",
     "sfx": "air-seal thunk on the suction boost, compressed-air burst on the thruster boost, a clean ding when the stack reaches 3.4 g",
@@ -2982,9 +2983,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/shots.example.
     ]
   },
   "9": {
-    "blueprint": "titlecard-reveal (Adapt)",
+    "device": "one diagram that grows",
+    "motion": "dynamic content sequencing, svg path draw",
     "note": "one restrained reveal, then a still hold; content is the three principle slots from frame 2 plus one closing line",
-    "rules": "dynamic-content-sequencing, svg-path-draw",
     "focal": "三個原理格子排成一列",
     "roles": "grid = background · three principle slots (triptych, upper half) = foreground subject · closing line = foreground secondary · source chrome = supporting",
     "sfx": "three soft ticks, then silence",
@@ -3018,7 +3019,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_SHOTS_EXAMPLE_JSON_03EAAA9C
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/theme.example.json")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/theme.example.json" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_THEME_EXAMPLE_JSON_3F00FB4F31'
 {
-  "_comment": "A theme is three colours plus a single typeface, applied the way a slide master would be. fg draws text and line art, bg paints the ground, accent is the only highlight. Under 'source' go the colours the frames were drawn with (here the cobalt-grid preset palette); theme.py swaps each of them for a theme colour. 'accents' is keyed by frame file stem and lists CSS selectors per mode: block, fill, text or stroke (details in references/theme-json.md). 'font' names the one typeface every text ends up in; the default is GenSeki Gothic Bold, which scripts/fetch_fonts.py puts in place. 'caption' is what patch_captions.py declares before theming runs, so point it at a font file already sitting in assets/fonts/. fg/bg/accent are this skill's defaults (taken from the upstream Tesla Roadster explainer, MIT); the frame ids and selectors under 'accents' are made-up placeholders.",
+  "_comment": "A theme is three colours plus a single typeface, applied the way a slide master would be. fg draws text and line art, bg paints the ground, accent is the only highlight. Under 'source' go the colours the frames were drawn with (here the cobalt-grid preset palette); theme.py swaps each of them for a theme colour. 'accents' is keyed by frame file stem and lists CSS selectors per mode: block, fill, text or stroke (details in references/theme-json.md). 'font' names the one typeface every text ends up in (explainer_build.py captions declares it for the captions too); the default is GenSeki Gothic Bold, which scripts/fetch_fonts.py puts in place. 'caption' is the fallback face for captions when 'font' is missing (and what the legacy patch_captions.py reads), so point it at a font file already sitting in assets/fonts/. fg/bg/accent are this skill's defaults (taken from the upstream Tesla Roadster explainer, MIT); the frame ids and selectors under 'accents' are made-up placeholders.",
   "fg": "#F2F0EA",
   "bg": "#121212",
   "accent": "#FF7A1A",
@@ -3592,7 +3593,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/explai
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57'
 # A 模式踩過的坑
 
-動工前讀一遍；審查時當檢查表用。第 1–32 條來自上游的第一支片（Tesla Roadster 原理解說，105 秒、9 格），編號照上游影片版的 `lessons.md`，之後比對上游更新時好對照；第 33 條起是本 skill 2026-10-18 實跑時遇到的；第 58–61 條整理自上游 2026-11-17 的兩支高中國文片，第 62–66 條整理自上游 2026-11-16 的等高線 3D 示範片。
+動工前讀一遍；審查時當檢查表用。第 1–32 條來自上游的第一支片（Tesla Roadster 原理解說，105 秒、9 格），編號照上游影片版的 `lessons.md`，之後比對上游更新時好對照；第 33 條起是本 skill 2026-10-18 實跑時遇到的；第 58–61 條整理自上游 2026-11-17 的兩支高中國文片，第 62–66 條整理自上游 2026-11-16 的等高線 3D 示範片，第 67 條起是 2026-11-29 改走共用 `hyperframes` 現行做法時實跑遇到的。提到官方 `captions.mjs`、`assemble-index.mjs`、`transitions.mjs`、`_role.md` 的舊條目保留當紀錄，現在對應的是 `explainer_build.py` 與 `_dispatch_context.md`（[explainer-workflow.md](explainer-workflow.md) 附錄）。
 
 > 出處：第 1–32 條與第 45–50 條改編自 `mathruffian-dot/claude-motion-explainer-video` 的 `references/lessons.md`（MIT；第 45–50 條是上游 2026-10-18 新增的第 34–39 條；第 58–61 條改寫自上游 2026-11-17 新增的 L1–L4，第 62–66 條改寫自 D1–D5，D6–D8 併入 narration.md 與 review-loop.md），工具名稱改成本 skill 的流程。授權見 [third-party-licenses.md](third-party-licenses.md)。
 
@@ -3613,7 +3614,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 
 ## 只有中文會遇到的
 
-10. **字幕字型**：官方 `captions.mjs` 只會處理 preset 指定的 Latin 字型，中文因此掉回系統字型，連 Latin 字型也沒有對應的 `@font-face`。每重建一次字幕，就再跑一次 `patch_captions.py`。
+10. **字幕字型**：舊的官方 `captions.mjs` 只會處理 preset 指定的 Latin 字型，中文因此掉回系統字型，連 Latin 字型也沒有對應的 `@font-face`，所以每重建一次字幕都要再跑 `patch_captions.py`。現在 `explainer_build.py captions` 直接從 `theme.json` 宣告字幕字型，`patch_captions.py` 只留給舊專案。
 11. **子句之間留空格**：這是台灣字幕常見的寫法，保留即可，不必換成逗號。
 12. **旁白稿裡的數字用國字寫**，TTS 比較不會唸錯；畫面上的數字仍用阿拉伯數字。
 13. **對旁白字幕別用 Whisper**：它會吐出簡體字，還會把數字轉成阿拉伯數字。改成拿腳本原文的子句，搭配 ffmpeg 偵測停頓（`voice_meta.py`）。
@@ -3633,7 +3634,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 ## 流程
 
 20. **片長容易超時**：需求是 90 秒，9 句旁白實際卻有 105 秒。寫稿時以每秒 4–4.5 個中文字來估算長度。
-21. **id 以數字開頭時，lint 會噴出上百個警告**（例如 `id_requires_css_escape`）：起因是官方規定 id 要以 frame_id 起頭；這些警告只是寫法建議，輸出不受影響。CSS 改用 `[id="…"]`、JS 改用 `getElementById`；交給 GSAP 的也別是 `"#03-…"` 這種字串，直接給元素物件。
+21. **id 以數字開頭時，lint 會噴出上百個警告**（例如 `id_requires_css_escape`）：起因是派工規則要 id 以 frame_id 起頭（最早是官方 `_role.md` 的規定）；這些警告只是寫法建議，輸出不受影響。CSS 改用 `[id="…"]`、JS 改用 `getElementById`；交給 GSAP 的也別是 `"#03-…"` 這種字串，直接給元素物件。
 22. **預設配色有可能讓全片只剩一種顏色**（像 cobalt-grid 就只有藍色）：開工時先決定三色，再由 `theme.py` 套上。
 23. **中文字型檔很大，收尾時要裁字**：`subset_fonts.py` 永遠是最後一步，任何文字有改動就要再跑一次。
 
@@ -3652,14 +3653,14 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 31. **重錄的句子別依停頓拆成子句再對時間**：候選版本的停頓數量和子句數量不一致，切點會落在字的中間，造成重複或漏字。做法改成整句等比例伸縮（0.95–1.05 倍），字幕時間按新錄音重新計算；套用之後再聽一遍，確認每個字都在。
 32. **字幕重建之後，舊的套色原檔會把新字幕蓋回舊版**：上游得手動刪掉 `.hyperframes/pre-theme/compositions/captions.html`；本 skill 的 `theme.py` 則會自動認出重新產生的檔案，並更新原檔（見第 36 條）。
 
-## 本 skill 實測（2026-10-18，官方 skills `deeb8d4`）
+## 本 skill 實測（2026-10-18，當時的官方 skills `deeb8d4`）
 
-33. **`hyperframes skills update` 會寫進每個 Agent 的全域 skills 目錄**，並移除上游不再發布的 skill；上游 README 與官方 faceless-explainer 都要你跑它。三個 Agent 共用同一份 skills 主版本時，這會蓋掉改過的 skill，也會讓 Codex 的 skill 清單多出約 20 筆而開始截斷描述。改用 `hf_official.py fetch` 把官方 skills 放在共用資料區。
-34. **`hyperframes init` 會在專案裡寫 `AGENTS.md`／`CLAUDE.md`，內容叫 Agent 跑 `skills update`**：`hf_official.py new` 開完專案會換成指向本 skill 的短說明。加了 `HYPERFRAMES_SKIP_SKILLS=1` 的 `init` 本身不碰 skills 目錄（跑前跑後指紋相同）。
-35. **字幕要先建好再組裝**：上游寫成同時跑；先跑 `assemble-index.mjs` 時字幕還沒產生，index 的字幕軌是空的（組裝報告顯示 `captions (track 2): no`）。
-36. **`theme.py` 的原檔會過期**：它永遠從第一次存下的原檔重套，重新組裝 index 或重建字幕後就會套回舊版本。本 skill 在套過色的檔案留標記，沒有標記的檔案視為重新產生、自動更新原檔；`theme.py` 之後要重跑 `transitions.mjs inject` 與 `place_media.py`。
-37. **全片第一句字幕沒有高亮**：官方字幕用 `tl.set(..., 子句開始)` 切換高亮，第一個子句開始在 0 秒，seek 驅動的渲染從不觸發，整句一直是灰的（第二句起正常）。`voice_meta.py` 把全片第一個子句至少設在 0.05 秒。
-38. **`patch_captions.py` 在沒有 `theme.json` 時宣告不存在的 `NotoSansTC-VF.ttf`**：先寫 `theme.json`（`caption` 指向已放好的字型）再 patch。
+33. **`hyperframes skills update` 會寫進每個 Agent 的全域 skills 目錄**，並移除上游不再發布的 skill；上游 README 與官方 faceless-explainer 都要你跑它。三個 Agent 共用同一份 skills 主版本時，這會蓋掉改過的 skill，也會讓 Codex 的 skill 清單多出約 20 筆而開始截斷描述。當時改用自己的快取腳本把官方 skills 放在共用資料區；那支 `hf_official.py` 已在 2026-11-29 隨工作流退役，現在沒有要抓的官方副本，`hf_cli.py` 直接拒絕 `skills` 與 `update`。
+34. **`hyperframes init` 會在專案裡寫 `AGENTS.md`／`CLAUDE.md`，內容叫 Agent 跑 `skills update`**：`explainer_build.py new`（當時是 `hf_official.py` 的 `new`）開完專案會換成指向本 skill 的短說明。加了 `HYPERFRAMES_SKIP_SKILLS=1` 的 `init` 本身不碰 skills 目錄（跑前跑後指紋相同）。
+35. **字幕要先建好再組裝**：上游寫成同時跑；先跑 `assemble-index.mjs` 時字幕還沒產生，index 的字幕軌是空的（組裝報告顯示 `captions (track 2): no`）。現在 `explainer_build.py build` 固定先建字幕再組裝；單獨跑 `assemble` 而沒有字幕時會提醒。
+36. **`theme.py` 的原檔會過期**：它永遠從第一次存下的原檔重套，重新組裝 index 或重建字幕後就會套回舊版本。本 skill 在套過色的檔案留標記，沒有標記的檔案視為重新產生、自動更新原檔；`theme.py` 之後要重跑轉場注入與 `place_media.py`（現在由 `explainer_build.py build` 照順序跑）。
+37. **全片第一句字幕沒有高亮**：字幕皮膚用 `tl.set(..., 子句開始)` 切換高亮，第一個子句開始在 0 秒，seek 驅動的渲染從不觸發，整句一直是灰的（第二句起正常）。`voice_meta.py` 原本把全片第一個子句至少設在 0.05 秒，2026-11-29 起照共用 `hyperframes` 的 `captions.md`（字幕正好在 0 秒出現像是本來就在）改成 0.1 秒，字幕分組也守同一個下限。
+38. **`patch_captions.py` 在沒有 `theme.json` 時宣告不存在的 `NotoSansTC-VF.ttf`**：先寫 `theme.json`（`caption` 指向已放好的字型）再 patch。新的 `explainer_build.py captions` 同樣讀 `theme.json`，沒有時警告，一樣要先寫好。
 39. **voice-reply 的 Edge 路線回 403**：它自己的環境裡 edge-tts 太舊，微軟拒絕，整組旁白落到 `say`；重跑 voice-reply 安裝器升級後恢復。同一次也發現男聲路線落到 `say` 會變女聲 Meijia、`--out` 走 Edge 仍會播出來，兩者都已在 voice-reply 修正（本機聲音改為試聽選定的 Apple 神經語音）。
 40. **`voice_meta.py --gain-db` 要在量停頓之後才加增益**：先加增益會讓 −38 dB 的停頓判斷改變，子句時間跟著動。本 skill 的版本量完才加，實測加 5.9 dB 前後 `audio_meta.json` 完全相同。
 41. **`check` 的 `clip_media_fit`**（旁白比該格短）是因為格長含句後停頓，可以保留；`text_occluded` 把背景 clip 當成遮住照片來源字樣的 info，放大截圖確認看得到即可。
@@ -3687,8 +3688,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 53. **轉場時相鄰兩格疊在一起**：交叉淡化 0.5 秒，兩格同時在畫面上。「接續上一格畫面」的那一格一開始就移動，就會出現兩個位置的殘影（驗收第一輪 draft 23.00 秒）。接續的那一格前 0.5 秒保持靜止，之後才動。
 54. **源石黑體沒有下標「₂」（U+2082）**：`theme.py` 把所有字換成源石黑體，缺字會變成別的字型或方框。畫面用到特殊符號（₂、⁴、µ…）先跑 `subset_fonts.py --check`，它列出字型沒有的字；N₂ 改寫成「N」加一個小一號的「2」（那個「2」也要 28 px 以上，否則 `check` 報 `text_below_floor`）。
 55. **顏色本身就是內容**（例如「天空為什麼是藍的」）：三色規則與照片一律雙色會抹掉重點。`theme.py` 只換色票裡的色碼，其他色碼原樣保留，所以光的顏色可以直接寫，但要列在 `_dispatch_context.md` 讓每格用同一組值；`#fff` 會被換成背景色，不要用。照片的顏色就是證據時用 `keep`，在 `DELIVERY.md` 寫理由。
-56. **派工說明和官方 `_role.md` 互相衝突**：主角 0.5 秒內出現、最後 1 秒靜止、只能讀 `frame.md`、共用 SVG 只能等比縮放、字幕帶 900／880／896 三個數字、規則配方要粒子消失。派工範本最後的〈Overrides〉逐條講定，preset 的衝突用 `frame-override.zh-TW.md` 覆寫。
-57. **官方退役了 faceless-explainer**：HyperFrames 上游 2026-10-21（`6882293`）移除了 A 模式靠的工作流 skill。舊版 `hf_official.py fetch` 會抓到沒有它的版本並蓋掉能用的快取；現在會先驗證，缺了就改用最後一個還有它的 commit。
+56. **派工說明和官方 `_role.md` 互相衝突**：主角 0.5 秒內出現、最後 1 秒靜止、只能讀 `frame.md`、共用 SVG 只能等比縮放、字幕帶 900／880／896 三個數字、規則配方要粒子消失。當時在派工範本最後逐條講定；`_role.md` 隨工作流退役後，派工範本就是 worker 唯一的契約，preset 的衝突仍用 `frame-override.zh-TW.md` 覆寫。
+57. **官方退役了 faceless-explainer**：HyperFrames 上游 2026-10-21（`6882293`）移除了 A 模式靠的工作流 skill。一開始的處理是固定用最後一個還有它的 commit（`207c8a4`）；2026-11-29 改寫成照共用 `hyperframes` 的現行做法走，機械步驟改由本 skill 的 `explainer_build.py` 做，舊快取腳本退役。
 
 ## 上游的國文片（上游 2026-11-17，2026-11-23 整理）
 
@@ -3704,6 +3705,26 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 64. **3D 的線看不見**：WebGL 線寬固定 1 px，改成細圓柱（段數多用 `InstancedMesh`）。
 65. **換主題後 3D 還是舊顏色**：顏色寫成 `0x…` 數字，`theme.py` 換不到；一律寫 `"#rrggbb"` 字串。
 66. **3D 地圖上的數字標籤擠成一團**：挑線距最寬的一側放、上下錯開；重點標籤出現時先收掉其他標籤，否則 `check` 報文字重疊。
+
+## 改走共用 hyperframes 現行做法（2026-11-29，HyperFrames 0.9.104，兩格 12 秒測試片）
+
+67. **轉場注入要能重跑**：舊的 `transitions.mjs inject` 以 index 當下的長度為基準，沒有重組就連跑兩次會把格延長兩次。`explainer_build.py transitions inject` 每次從 `STORYBOARD.md` 的長度重算、換掉自己上次寫的區塊，實測連跑三次 `index.html` 與格檔都不變。
+68. **render log 不再印 GSAP 與字型的內嵌訊息**：0.8 版的 `Inlined CDN script`、`Embedded local font file` 在 0.9.104 都沒有了，照舊 grep 會誤以為沒載到。改看抽查畫面：字幕與畫面都是源石黑體、遮罩揭示與描線都有動。
+69. **`snapshot --review` 會把轉場延長的那段結尾當成接縫**：前一格多留 0.5 秒，審查圖在 5.25 秒多出一張「→ end」的五格條；畫面沒有跳，看一眼即可，不用改。
+70. **格裡的字型路徑寫 `assets/fonts/…`**：共用 `hyperframes` 的契約要子 composition 也從專案根目錄寫路徑。實測 `assets/fonts/` 與舊範本的 `../../assets/fonts/` 在預覽裡都載得到（網址算到根目錄就停），但 lint 與上游都以根目錄為準，派工範本已改。
+71. **一個錯的數字幾乎不影響比對率**：`voice_check.py` 測「零點八一秒」被聽成「0.8 秒」，整句比對率仍有 0.96；所以差異只要碰到數字或英文名字就標 `LOOK`，不只看比對率。實跑的兩句（本機 faster-whisper）都是 1.00。
+72. **第 0 格就是縮圖**：測試片第一格的標題 0.05 秒才開始遮罩揭示，`sheet.py` 在 0 秒截的那張只有太陽沒有標題（0.3 秒已完整；畫面不是空的，所以 `hf check` 沒報 `first_frame_empty`）。正式片的第一格要在 0 秒就看得到主題，進場改用從可見狀態開始的動作，或在 0 秒先放靜態標題。
+
+## 獨立審查重現的問題（2026-11-29，依 HyperFrames 0.9.104 原始碼）
+
+73. **`hf_cli.py` 只擋第一個字**：上游把第一個不是 `-` 開頭的字當子指令，`--json cloud render`、`--foo skills update`、資料夾名稱（變成 `open`）、重複或大小寫不同的 `--describe`、短旗標 `-e heygen` 都繞得過去。改成允許清單，照上游的 argv 規則逐字判斷。
+74. **刪掉金鑰擋不住專案的 `.env`**：上游每個指令前都讀 `.env`，只補環境裡沒有的金鑰；畫面辨識還優先用 OpenRouter 與 Vertex 的金鑰。現在把所有會被讀的金鑰設成空字串，專案有 `.env` 就停下。
+75. **SCRIPT.md 用 Tab 縮排時吞掉下一節**：第 2 句消失、第 1 格念第 2 句，念錯初篩也全過。三支腳本現在共用一個解析器，格式不對就停下說是哪一節。
+76. **重產旁白清掉配樂與音效**：`voice_meta.py` 重跑時把 `bgm`、`sfx` 寫回空值；現在保留原本的欄位。
+77. **跳過字幕時舊字幕仍被掛上**：沒有旁白時 `captions` 只印「skipped」，舊的 `captions.html` 還在，組裝照樣掛上。現在跳過時改名成 `.stale`，組裝也會比對字幕是用哪一版旁白與格長建的。
+78. **旁白比格長時沒有警告**：聲音被 `data-duration` 截斷、字幕閃一下又和下一格重疊，`build` 仍回 0。現在 `captions` 與 `assemble` 都會停下，請你跑 `sync-durations`。
+79. **格檔用單引號寫 `data-duration` 時轉場延長失效**，卻印「held 1 tail clip(s)」、驗證也過。現在兩種引號都改得到，驗證會實際讀格檔確認延長了。
+80. **`apply_shots.py` 吃到 `## Notes`**：最後一格後面接別的 `##` 節時，`- device` 與 Scene 行寫到 Notes 底下；也只認一種標題寫法、會刪掉手寫的 `reads`／`sound`、用 assert 做檢查（`python -O` 下會消失）。現在用和 `explainer_build.py` 相同的分鏡讀法，錯誤一律明講。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57
 
 # code-animation-video/references/explainer-workflow.md
@@ -3711,15 +3732,17 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/explai
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-workflow.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_WORKFLOW_MD_1CD750E596'
 # 模式 A：旁白解說片的完整流程
 
-> 出處：流程骨架改編自上游三個 repo 的主 skill：基本版 `mathruffian-dot/claude-motion-explainer`，以及它的圖片版（`-images`）與影片版（`-video`），皆為 MIT。它們建立在 HeyGen 官方 HyperFrames skills 的 `faceless-explainer` 工作流上（Apache-2.0）。這裡的指令順序都在本機實跑過（2026-10-18，HyperFrames 0.8.169，官方 skills `deeb8d4`），和上游不同的地方都標了理由。授權見 [third-party-licenses.md](third-party-licenses.md)。
+> 出處：流程骨架改編自上游三個 repo 的主 skill：基本版 `mathruffian-dot/claude-motion-explainer`，以及它的圖片版（`-images`）與影片版（`-video`），皆為 MIT。它們原本建立在 HeyGen 官方 HyperFrames 的 `faceless-explainer` 工作流上（Apache-2.0）；上游 2026-10-21（commit `6882293`）把那個工作流退役、知識收進共用 `hyperframes` skill 的 references，本流程 2026-11-29 改寫成照共用 skill 的現行做法走，原本靠官方腳本的組裝步驟改由本 skill 自己的 `explainer_build.py` 完成（對照見文末附錄）。指令順序 2026-11-29 在本機實跑過，和上游不同的地方都標了理由。授權見 [third-party-licenses.md](third-party-licenses.md)。
+
+共用 `hyperframes` skill 的 references 在下文寫成 `HF/references/…`（實際位置是本 skill 旁邊的 [../../hyperframes/references/](../../hyperframes/references/)）。它們是上游的知識主版本，本檔只寫 A 模式自己的做法與差異，不重抄。
 
 ## 目錄
 
 1. 資料夾結構與變數
 2. 環境與工具評估
-3. 建專案（Setup、Brief、Design system）
+3. 建專案（開專案、Brief、preset、字型、三色）
 4. 分鏡與旁白稿
-5. 旁白與子句時間
+5. 旁白、子句時間與念錯初篩
 6. 鏡頭
 7. 逐格製作
 8. 組裝、字幕、套色、轉場
@@ -3727,6 +3750,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-workflow.m
 10. 審查與全片
 11. 改了東西之後要重跑什麼
 12. 交付
+附錄：舊工作流對照
 
 ## 1. 資料夾結構與變數
 
@@ -3736,17 +3760,17 @@ $V/                          四格專案放 100_Todo/projects/<影片名>/
 ├── planning/
 │   ├── TOOL_EVALUATION.md   共用工具評估（validator 要通過）
 │   └── SOURCES.md           查證來源；每個數字標宣稱／實測報導／估算
-├── project/                 HyperFrames 專案（hf_official.py new 建立）
+├── project/                 HyperFrames 專案（explainer_build.py new 建立）
 │   ├── BRIEF.md  STORYBOARD.md  SCRIPT.md  frame.md  theme.json  shots.json  media.json
-│   ├── capture/extracted/   visible-text.txt、tokens.json
+│   ├── .hyperframes/        caption-skin.html（preset 的字幕皮膚）、frame-packets/、pre-theme/
 │   ├── assets/fonts/        fetch_fonts.py 放的字型（含 OFL 授權檔）
 │   ├── assets/voice/raw/    narrate_lines.py 產生的逐句 WAV 與 engines.json
 │   ├── assets/images/       web/（授權照片＋CREDITS.md）、gen/（生成圖）、treated/
 │   ├── assets/videos/gen/   AI 影片：specs/<name>.json、<name>/prompt.txt、clip.mp4
 │   ├── compositions/        frames/NN-*.html、captions.html
-│   └── index.html           assemble-index.mjs 組出來的主檔
+│   └── index.html           explainer_build.py assemble 組出來的主檔
 ├── renders/                 draft 與 log（交付後可清掉）
-├── checks/                  contact sheet、check_render 報告
+├── checks/                  snapshot 審查圖、contact sheet、voice_check、check_render 報告
 ├── ASSETS.md                素材清單（含字型雜湊、照片授權、AI 生成標示）
 └── 01_Final_Output/         <影片名>.mp4、<影片名>.srt、DELIVERY.md
 ```
@@ -3754,46 +3778,42 @@ $V/                          四格專案放 100_Todo/projects/<影片名>/
 ```bash
 SKILL="{{SYNC_ROOT}}/skills/code-animation-video/scripts"
 V="<影片資料夾>"; P="$V/project"
-export HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1   # 共用 loader 已全域設定，這裡再設一次以防萬一
-hf() { node "{{SYNC_ROOT}}/skills/hyperframes/scripts/plugin-cli.mjs" --cli-version latest "$@"; }   # HyperFrames CLI：經共用 launcher，不在專案裡跑 npx
+hf() { python3 "$SKILL/hf_cli.py" "$@"; }   # HyperFrames CLI：經共用 launcher，不在專案裡跑 npx
 PY=python-tools-python      # 有 Pillow、fontTools；沒有時用任何裝了這兩個套件的 Python
 ```
 
-`hf_official.py fetch` 印出的 `FE=` 是官方 faceless-explainer 腳本的位置，下文寫成 `$FE`：
+`hf_cli.py` 從家目錄啟動共用 launcher（`hyperframes/scripts/plugin-cli.mjs`），帶上 `HYPERFRAMES_SKIP_SKILLS=1`、`HYPERFRAMES_NO_TELEMETRY=1`，而且**只放行允許清單**：本流程用得到的子指令（`init`、`lint`、`check`、`snapshot`、`preview`、`render`、只讀的 `timeline`、`catalog`、`add`、`keyframes`、`info`、`compositions`、`docs`、`doctor`），各自只收列出的旗標，加上 `--version`、`--help`。它照上游讀 argv 的方式判斷（第一個不是 `-` 開頭的字才是子指令、旗標重複時全部檢查、`--no-x`、`--x=值`、短旗標都算），所以 `--json cloud render`、資料夾名稱（上游會變成 `open`）、launcher 的 `--script` 都會被擋。敏感旗標只收安全值：`snapshot` 只接受 `--describe false`（一字不差、只能一次）或 `--no-describe`；`init` 一定補 `--skip-skills`，`--no-skip-skills` 直接拒絕。
 
-```bash
-eval "$(python3 "$SKILL/hf_official.py" path | grep '^FE=')"
-```
+金鑰：HyperFrames 每個指令開始前都會讀工作資料夾的 `.env`，只補環境裡還沒有的金鑰，上游沒有關掉它的開關（只有 `capture` 有）。所以 `hf_cli.py` 把 CLI 會讀的每一個服務金鑰（Gemini、Google、OpenRouter、Vertex、HeyGen、ElevenLabs、Figma 等）都設成空字串而不是刪掉，`.env` 就補不進去（2026-11-29 用 0.9.104 的模組實測：刪掉時 `.env` 的金鑰會被載入，設成空字串時不會）；工作資料夾或指令裡的專案資料夾有 `.env` 時，它直接停下請你移走（金鑰放 `~/.codex/secrets`）。`--dry-run` 只印指令並列出被清空的金鑰；排程等無人值守的工作用 `--cli-version <版本>` 釘住一版（見 `hyperframes-cli`〈Commands〉）。
 
 ## 2. 環境與工具評估
 
 ```bash
 node --version                  # 22 以上
 ffmpeg -version | head -1
-git --version
+hf --version
 python3 "$SKILL/hw_check.py" --project "$V"
-python3 "$SKILL/hf_official.py" fetch      # 第一次或想更新官方腳本時
 ```
 
 - `hw_check.py` 給的建議（render worker 數、sub-agent 分批、AI 影片走哪條路）照實告訴使用者，那是推估不是跑分。8 GB 記憶體用 `--workers 1`。
-- **不要**跑 `hyperframes skills update`，也不要讓 `init` 在沒有 `HYPERFRAMES_SKIP_SKILLS=1` 時執行：它會寫進每個 Agent 的全域 skills 目錄（見 [pitfalls.md](pitfalls.md)）。官方腳本一律從 `hf_official.py` 的快取用。
-- **官方已退役 faceless-explainer**：HyperFrames 上游 2026-10-21（commit `6882293`）把 `faceless-explainer`、`hyperframes-animation`、`hyperframes-creative` 這幾個工作流 skill 移除了。`hf_official.py fetch` 抓到的版本沒有它時，會自動改用最後一個還有它的 commit（實測 `207c8a4`），舊快取在新版驗證通過前不會被換掉。HyperFrames CLI 仍用 `@latest`。要重現某支片當時的腳本，用 `fetch --ref <commit>`；每次更新都會印出 GitHub 比較連結。
-- `TOOL_EVALUATION.md` 用 `video-tool-evaluation` 的五欄表格：`| route_id | tool_or_route | status | project_reason | boundary_and_fallback |`，共用 catalog 的每一個 route 都要有一列。**route_id 寫純文字，不加反引號**（加了 validator 會把所有 route 全部判成缺漏，而且不會提示原因）；`project_reason` 與 `boundary_and_fallback` 都要 12 個字以上，寫這支片自己的理由。下表是 A 模式常見的判斷，只是起點：
+- **不要**跑 `hyperframes skills update`，也不要在沒有 `HYPERFRAMES_SKIP_SKILLS=1` 時跑 `init`：它會寫進每個 Agent 的全域 skills 目錄（見 [pitfalls.md](pitfalls.md)）。`hf_cli.py` 已經擋掉。
+- 不再抓任何官方工作流：preset 與字幕皮膚隨本機 `hyperframes` skill 附帶（`hyperframes/assets/frame-presets/`），組裝步驟是本 skill 的 `explainer_build.py`。舊的 `hf_official.py` 已退役，執行只會印出改用哪條路並以非 0 結束。
+- `TOOL_EVALUATION.md` 用 `video-tool-evaluation` 的五欄表格：`| route_id | tool_or_route | status | project_reason | boundary_and_fallback |`，共用 catalog 的每一個 route 都要有一列。**route_id 寫純文字，不加反引號**（加了 validator 會把所有 route 全部判成缺漏，而且不會提示原因）；`project_reason` 與 `boundary_and_fallback` 都要 12 個字以上，寫這支片自己的理由，也不要出現「不需要」這類字樣（validator 當成沒寫）。下表是 A 模式常見的判斷，只是起點：
 
 | route | 常見狀態 | 理由要寫到的事（照這支片改寫，不要照抄） |
 | :-- | :-- | :-- |
 | route-code-animation | selected | 本 skill 的 A 模式：一句旁白一格、程式畫面配子句揭示 |
-| compose-hyperframes、motion-gsap | selected | 記錄 `hyperframes --version` 與官方腳本 commit，渲染 log 也要有版本 |
-| voice-male-route 或 voice-female-route | 依使用者回答 selected | 另一個標 not-needed；voice-edge-*、voice-elevenlabs-anna、voice-macos-say 依路線標 selected／fallback |
+| compose-hyperframes、motion-gsap | selected | CLI 經 `hf_cli.py`；記錄 `hf --version`，渲染 log 也要有版本 |
+| voice-male-route 或 voice-female-route | 依使用者回答 selected | 另一個寫明這支片不用；voice-edge-*、voice-elevenlabs-anna、voice-macos-say 依路線標 selected／fallback |
 | voice-offline | 機密文字時 selected | 文字不能上傳時走 `--engine say`，只用本機聲音 |
-| stt-* | 通常 not-needed | 旁白原稿已知，用 `voice_meta.py` 的停頓偵測對時間，不用聽寫 |
-| caption-hyperframes-dynamic | selected | 官方 `captions.mjs` 的逐子句高亮，字型由 `patch_captions.py` 補 |
+| stt-groq、stt-faster-whisper | selected（念錯初篩） | `voice_check.py` 經共用 `transcribe_preferred.py` 轉錄旁白，只用來抓漏字與念錯的數字、名字；字幕時間仍用原稿子句。機密旁白加 `--local-only`，Groq 標 excluded |
+| caption-hyperframes-dynamic | selected | `explainer_build.py captions` 用 preset 的字幕皮膚做逐子句高亮 |
 | caption-srt | selected | `meta_srt.py` 由 `audio_meta.json` 產生，時間與畫面字幕相同 |
 | motion-three-webgl | 有 3D 格時 selected，否則 not-needed | 寫出哪幾格是 3D、為什麼 2D 講不清楚；`three.min.js` 放專案 `assets/lib/`，接法照 [threejs-frames.md](threejs-frames.md) |
 | asset-image-generator | 有生成圖時 selected | 用 `image-generator` 或 `codex_images.py`，畫面標 AI 生成示意圖 |
 | asset-wikimedia-commons | 有照片證據卡時 selected | `find_images.py` 只收公有領域、CC0、CC BY、CC BY-SA；作者、授權、來源寫進 `CREDITS.md` 並上畫面；CC BY-SA 裁切或套色後仍是 CC BY-SA |
 | gen-minimax-h3-cloud、gen-colab-ai-film | 有 AI 影片時其一 selected | 先估價（雲端估錢，Mac 本機估時間），取得使用者同意才生成；Apple Silicon 64 GB 已裝 `h3local` 的 Mac 走本機（`ai_video.py run --runner h3local`），選 `gen-minimax-h3-cloud`（這一列涵蓋 `media-asset-kit` 的雲端與本機 H3），理由寫明本機 `h3local`、尺寸與每段實際秒數；Colab 要使用者自己登入 |
-| verify-hyperframes、verify-ffprobe | selected | `hyperframes check`＋`check_render.py --loudness`，抽查畫面逐張看 |
+| verify-hyperframes、verify-ffprobe | selected | `hf check --json`、`hf snapshot --review`，加 `check_render.py --loudness`，抽查畫面逐張看 |
 | exclude-hyperframes-built-in-speech、exclude-kokoro | excluded | 旁白一律走共用 voice-reply 路線，不用內建語音 |
 | exclude-vertical-short | excluded | 使用者沒有指定直式，不自動裁成 9:16 |
 
@@ -3804,14 +3824,16 @@ python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evalua
 ## 3. 建專案
 
 ```bash
-python3 "$SKILL/hf_official.py" new "$P"           # init（不碰 skills）並換掉 init 產生的 AGENTS.md／CLAUDE.md
+python3 "$SKILL/explainer_build.py" new "$P"           # 經共用 launcher 跑 init（不碰 skills），並換掉 init 產生的 AGENTS.md／CLAUDE.md
+python3 "$SKILL/explainer_build.py" preset --project "$P" --list
+python3 "$SKILL/explainer_build.py" preset --project "$P" --name cobalt-grid
 ```
 
-1. **`BRIEF.md`**（`init` 之後才能寫，它拒絕非空資料夾）。最少要有：
+1. **`BRIEF.md`**（`new` 之後才能寫，`init` 拒絕非空資料夾）。最少要有：
 
    ```markdown
    ---
-   workflow: faceless-explainer
+   workflow: code-animation-video mode A
    flow: automation
    storyboard: no            # 使用者要先看分鏡時寫 yes（協作模式）
    message: "<一句核心訊息>"
@@ -3819,52 +3841,57 @@ python3 "$SKILL/hf_official.py" new "$P"           # init（不碰 skills）並�
    language: zh-TW
    audience: <觀眾>
    length: <秒數>s
-   angle: concept
    ---
 
    ## Intent
+   ## Source                 # 使用者給的全文或主題，原樣貼上
+   ## Storylines             # 三條故事線各一句，標出選了哪條（見 §4）
    ## Notes                  # 「自行決定」的欄位與理由寫這裡
    ```
 
-2. **`capture/extracted/`**：沒有網站可抓，手寫兩個檔：`visible-text.txt`（使用者給的全文或主題，原樣）與 `tokens.json`（`{"title": "", "description": "", "colors": [], "fonts": []}`，使用者沒給品牌色就留空）。
-3. **選 preset**：`node "$FE/scripts/build-frame.mjs" --preset <名稱> --hyperframes "$P"`。優先選線稿清楚的（例如 `cobalt-grid`），它只是來源配色，最後會被三色換掉。preset 清單在 `$FE/../hyperframes-creative/frame-presets/`。
-4. **`frame.md` 加繁體中文覆寫**：把 `assets/explainer/frame-override.zh-TW.md` 接在 `frame.md` 檔尾，填好每個 `<…>`。它逐項覆寫 preset 和 A 模式衝突的規則：簡體或日文 CJK 字型、字級下限（標籤 32 px、閱讀文字 28 px）、「不准圓形」只管卡片與長條、「嚴格兩色」改成三色加內容色、漸層只給內容、常駐元素只留髮絲線（依 [motion-design.md](motion-design.md) 第 5 節）。先讀一遍 preset 的 `frame.md`，還有別的衝突就加一行。
-5. **字型**：`python3 "$SKILL/fetch_fonts.py" "$P"`。它印出源石黑體的 release 與自算 SHA-256（官方沒公布雜湊），抄進 `ASSETS.md`。要 Noto Sans／Serif TC 時加 `--noto`。
-6. **`theme.json`**：從 `assets/explainer/theme.example.json` 複製，填三色；`source` 保留 preset 的原色（`cobalt-grid` 的值範本裡已經有），`caption` 指向已經放好的字型檔，`accents` 等每格做完再填（每個欄位的意思見 [theme-json.md](theme-json.md)）。**要在 `patch_captions.py` 之前寫好**：沒有 `theme.json` 時它會宣告不存在的 `NotoSansTC-VF.ttf`。
+   舊流程要另寫 `capture/extracted/visible-text.txt` 與 `tokens.json` 給官方 `build-frame.mjs` 做品牌混色；現在配色交給 `theme.py`，原文放進 `BRIEF.md` 的 Source 就好。
+2. **選 preset**：`preset` 把 `HF/../assets/frame-presets/<名稱>/FRAME.md` 複製成 `frame.md`，字幕皮膚複製成 `.hyperframes/caption-skin.html`，並印出這個 preset 的來源色（canvas、ink、accent）。優先選線稿清楚的（例如 `cobalt-grid`），它只是來源配色，最後會被三色換掉。要先看長相時，開該 preset 資料夾的 `frame-showcase.html`；選法的通則見 `HF/references/look.md`。已經有 `frame.md` 時要加 `--force` 才會覆蓋。
+3. **`frame.md` 加繁體中文覆寫**：把 `assets/explainer/frame-override.zh-TW.md` 接在 `frame.md` 檔尾，填好每個 `<…>`。它逐項覆寫 preset 和 A 模式衝突的規則：簡體或日文 CJK 字型、字級下限（標籤 32 px、閱讀文字 28 px）、「不准圓形」只管卡片與長條、「嚴格兩色」改成三色加內容色、漸層只給內容、常駐元素只留髮絲線（依 [motion-design.md](motion-design.md) 第 5 節）。先讀一遍 preset 的 `frame.md`，還有別的衝突就加一行。
+4. **字型**：`python3 "$SKILL/fetch_fonts.py" "$P"`。它印出源石黑體的 release 與自算 SHA-256（官方沒公布雜湊），抄進 `ASSETS.md`。要 Noto Sans／Serif TC 時加 `--noto`。
+5. **`theme.json`**：從 `assets/explainer/theme.example.json` 複製，填三色；`source` 填 `preset` 印出的原色（`cobalt-grid` 的值範本裡已經有），`font` 指向已經放好的字型檔，`accents` 等每格做完再填（每個欄位的意思見 [theme-json.md](theme-json.md)）。**要在建字幕之前寫好**：`explainer_build.py captions` 從 `theme.json` 的 `font`（沒有時用 `caption`）宣告字幕字型，沒有 `theme.json` 會警告。
 
 ## 4. 分鏡與旁白稿
 
-- **`STORYBOARD.md`**：frontmatter 有 `format`、`duration`（預期秒數）、`message`、`arc`、`audience`、`mode: autonomous`（或 collaborative）、沒有配樂時 `music: none`。接著一個 `## Video direction` 區塊（配色用法、強調色給誰、字幕帶、節奏），然後每格一個 `## Frame N — 標題`，下面用 `- key: value` 寫 `type`、`beat`、`duration`、`transition_in`（第一格 `cut`，其餘多半 `crossfade`）、`status: outline`、**`src: compositions/frames/NN-<名稱>.html`**（必填，工作包靠它）、`scene`、`voiceover`，再一段敘述。
-- **`SCRIPT.md`**：每句一節 `## Line N — <標籤> (Frame N)`，`**Time:**`、`**Delivery:**` 之後，**縮排 4 格**寫要唸的句子（腳本只抓縮排那一行）。一格一句。
-- 旁白照「子句」切，每個逗號、句號、問號就是一個畫面揭示點；數字寫成國字（「零點八一秒」），畫面上照常寫阿拉伯數字。長度用每秒 4–4.5 個中文字估。
+先讀 `HF/references/types/explainer.md`（解說片的骨架：從觀眾熟悉的場景問起、一個具體例子走到底、用來解釋的裝置）與 `HF/references/story.md`。A 模式的做法：
+
+- **三條故事線**：照 `story.md` 寫三條真的不同的故事線，各一句，放進 `BRIEF.md` 的 Storylines。自主模式選自己推薦的那條、寫一句理由就往下做；協作模式請使用者挑（上游預設請人挑；自主模式不等人是 Arry 2026-11-28 確認的本機做法）。
+- **`STORYBOARD.md`**：格式照 `HF/references/storyboard-format.md`。frontmatter 有 `format`（`1920x1080` 這種寬x高，或 `16:9`、`9:16`、`1:1`、`4:5`、`landscape`、`portrait`、`square`、`landscape-4k`、`portrait-4k`、`square-4k`；寫了別的會停下，不會默默變成橫式）、`duration`（預期秒數）、`message`、`arc`、`audience`、`mode: autonomous`（或 collaborative）、沒有配樂時 `music: none`。接著一個 `## Video direction` 區塊：照 `HF/references/spec.md` 把形容詞換成數字（底色與線稿色、強調色給誰、字級、主要緩動、轉場種類），最後一行列出這支片禁止的預設樣子（BANNED）。然後每格一個 `## Frame N — 標題`，下面用 `- key: value` 寫 `type`、`duration`、`transition_in`（第一格 `cut`，其餘多半 `crossfade`；能用的種類見 §8）、`status: outline`、**`src: compositions/frames/NN-<名稱>.html`**（必填，工作包與組裝都靠它）、`scene`、`voiceover`，選填上游的 `reads`（觀眾在這格要依序看懂什麼、各在哪段時間）與 `sound`，再一段敘述。
+- **`SCRIPT.md`**：每句一節 `## Line N — <標籤> (Frame N)`，`**Time:**`、`**Delivery:**` 之後，**縮排 4 格或一個 Tab** 寫要唸的句子（腳本只抓縮排那一行）。一格一句，一節只能有一行縮排句；沒縮排、縮排不足、一節兩行或同一個號碼出現兩次，`narrate_lines.py`、`voice_meta.py`、`voice_check.py` 都會停下說是哪一節（舊版會把下一節吞掉，第 1 格念成第 2 句還全部通過）。
+- 旁白照「子句」切，每個逗號、句號、問號就是一個畫面揭示點（上游的說法是「旁白就是時鐘」，見 `HF/references/sound.md` §2）；數字寫成國字（「零點八一秒」），畫面上照常寫阿拉伯數字。長度用每秒 4–4.5 個中文字估：上游的英文數字（每格約 19 個字、每秒 2.2 個字）不適用中文。
 - 畫面上的字是短的動態文字（關鍵詞、數字、標籤），**不要把旁白整句印在畫面上**：字幕軌已經有了。
 - 反過來，旁白也不照念畫面上的字，而是補畫面講不出來的「為什麼」與「怎麼來的」。教學、科普片用第三人稱的口語講解，少用「你」；講到重點時用一句口頭提示帶出來（例如「注意」「這就是」「我們把它叫做」），觀眾知道該記哪一句。這兩條改寫自 `claude-video-specs` 教學影片規範的旁白文案（MIT）。
 - 會在多格出現的主角（車、人、儀器）先畫成一個共用 SVG，固定各部件座標（範本 `assets/explainer/shared-asset.example.svg`），每格照抄、只整體縮放。
 
-## 5. 旁白與子句時間
+## 5. 旁白、子句時間與念錯初篩
 
 ```bash
 python3 "$SKILL/narrate_lines.py" --project "$P" --voice-gender male --only 1 2   # 先產前兩句
 python3 "$SKILL/narrate_lines.py" --project "$P" --voice-gender male              # 其餘
 python3 "$SKILL/voice_meta.py" --project "$P"
-node "$FE/scripts/audio.mjs" sync-durations --audio-meta "$P/audio_meta.json" --storyboard "$P/STORYBOARD.md"
+python3 "$SKILL/voice_check.py" --project "$P"            # 機密旁白加 --local-only
+python3 "$SKILL/explainer_build.py" sync-durations --project "$P"
 ```
 
 - 男聲或女聲一定要先問（全域規則）。`--rate=-5%` 放慢一點適合國小國中。旁白路線、試聽與唸錯字見 [narration.md](narration.md)。
 - `narrate_lines.py` 印出每句實際引擎並寫進 `assets/voice/raw/engines.json`；混到不同引擎時會警告，那就整組刪掉重產，全片只用一個聲音。
-- `voice_meta.py` 去頭尾靜音、用原稿子句加 ffmpeg 停頓偵測對時間（不用聽寫，字幕不會出現簡體或錯字），寫 `audio_meta.json`。印出「N spans, N clauses」數字相同最理想；不同時它照字數比例分配再貼齊最近的停頓。
-- 全片第一個子句的開始時間會被設成 0.05 秒：官方字幕用 `tl.set` 切換高亮，排在 0 秒的切換在渲染裡不會發生（實測第一句整句沒高亮）。
-- `sync-durations` 用真實旁白長度（加句後停頓 `--pad 0.7`、最後一句 `--last-pad 1.8`）改寫每格的 `duration`，不要手改。
-- 沒有旁白的片：`STORYBOARD.md` 寫 `music: none`、不寫 `SCRIPT.md`、沒有音效，就是官方定義的無聲片；這時考慮改用 B 模式。
+- `voice_meta.py` 去頭尾靜音、用原稿子句加 ffmpeg 停頓偵測對時間，寫 `audio_meta.json`。印出「N spans, N clauses」數字相同最理想；不同時它照字數比例分配再貼齊子句開始之後最近的停頓，時間只往前走，像「對」這種很短的子句也至少有 0.2 秒。重跑時保留檔案裡原本的 `bgm`、`sfx` 與其他欄位，放好配樂或音效之後再重產旁白不會把它們清掉。全片第一個子句至少從 0.1 秒開始：字幕用 `tl.set` 切換高亮，排在 0 秒的切換在渲染裡不會發生（實測第一句整句沒高亮），`HF/references/captions.md` 也說字幕不要正好在 0 秒出現。
+- **字幕不用聽寫的時間**：上游現在的字幕做法是先轉錄、拿每個字的時間（`HF/references/captions.md`）；旁白原稿已知時，本 skill 仍用原稿子句加停頓，字幕不會出現簡體、錯字或阿拉伯數字。
+- **轉錄只當念錯初篩**：`voice_check.py` 把各句接成一個檔（每句後空 1 秒），經 `video-processing-automation/scripts/transcribe_preferred.py` 轉錄一次（Groq 優先，失敗或沒有上傳同意時用本機 faster-whisper；`--local-only` 一律本機），不帶提示詞，再逐句和原稿比對（標點拿掉、數字照原稿的唸法換成國字）。比對率低於 0.85，或差異碰到數字、否定詞（不、沒、無、非、未、別、勿、否、莫）、英文名字的句子標 `LOOK`，結束碼 1：去聽那幾句，真的念錯就用 `fix_voice.py`（漏一個「不」整句比對率仍有 0.98，所以不能只看比對率）。共用路線一路退到 MacWhisper、只產生 SRT 時，它改拿 SRT 的每一條比對。結束碼 2 是檢查本身跑不了（沒有旁白檔、`SCRIPT.md` 格式不對、ffmpeg／ffprobe 讀不了、沒有任何轉錄結果），和「有句子要聽」分開。它印出實際引擎與 Groq 失敗原因，`DELIVERY.md` 照抄。聲調錯 ASR 聽不出來，仍要人耳。
+- `sync-durations` 把 `audio_meta.json` 的 `duration_s`（真實旁白長度加句後停頓 `--pad 0.7`、最後一句 `--last-pad 1.8`）寫成每格的 `- duration:`，沒有那一行就補上；不要手改。
+- 沒有旁白的片：`STORYBOARD.md` 寫 `music: none`、不寫 `SCRIPT.md`、沒有音效，就是無聲片；這時考慮改用 B 模式。
 
 ## 6. 鏡頭
 
 `shots.json`（範本 `assets/explainer/shots.example.json`）每格寫：
 
 ```json
-{ "1": { "blueprint": "compose", "note": "一句話說明鏡頭構想",
-         "rules": "svg-path-draw, spring-pop-entrance",
-         "focal": "這一格的主角", "roles": "每個元素的角色", "sfx": "none",
+{ "1": { "device": "one diagram that grows", "motion": "path draw-on, then a count-up that lands",
+         "note": "一句話說明鏡頭構想", "focal": "這一格的主角", "roles": "每個元素的角色", "sfx": "none",
          "scenes": [[0, "第 0 個子句時畫面出現什麼、怎麼動、放哪裡"], [2, "..."]] } }
 ```
 
@@ -3872,35 +3899,35 @@ node "$FE/scripts/audio.mjs" sync-durations --audio-meta "$P/audio_meta.json" --
 python3 "$SKILL/apply_shots.py" --project "$P"
 ```
 
-- `scenes` 的數字是 `audio_meta.json` 裡該句的子句序號，`apply_shots.py` 換成真實秒數，寫成 `Scene 1 (0.0–1.6s) [VO: 「…」]: …` 放回 `STORYBOARD.md`。旁白改過就重跑。
-- `blueprint` 只能是 `<id> (Adapt)`、`<id> (Reproduce)` 或 `compose`；id 要在 `$FE/../hyperframes-animation/blueprints/` 找得到。`rules` 的每個名稱都要在 `.../hyperframes-animation/rules/` 有檔案，工作包會把它們的寫法內嵌進去。
+- `scenes` 的數字是 `audio_meta.json` 裡該句的子句序號，`apply_shots.py` 換成真實秒數，寫成 `Scene 1 (0.0–1.6s) [VO: 「…」]: …` 放回 `STORYBOARD.md`，`device`、`motion`、`focal`、`roles`、`sfx` 寫成那一格的 `- key: value`，每次重跑都整組換新。`reads`、`sound` 是分鏡自己的欄位：手寫在 `STORYBOARD.md` 的會保留，`shots.json` 有給那一格才換掉。它和 `explainer_build.py` 用同一個分鏡讀法（`## Frame 2 — 標題`、`## Frame 2: 標題`、`## Frame 2 - 標題`、`## Scene 2 …`，H2 或 H3），最後一格後面接 `## Notes` 之類的節不會被動到；找不到格、子句號碼超出範圍時明確停下。旁白改過就重跑。
+- `device` 選 `HF/references/types/explainer.md`〈Devices that explain〉裡的一種（物件本身就是解釋、一張逐步長大的圖、連續變形、一個例子走到底），`motion` 用 `HF/references/motion.md` 的詞寫動作。舊版的 `blueprint`、`rules` 指向已退役的 `hyperframes-animation` 檔案，現在只當一般註記保留，沒有東西會去讀。
 - 內容非 3D 講不清楚（地形、分子、天體、立體圖形、物理模擬）時直接排成 three.js 格，不用先問：該格 `note` 寫 `3D`，派工時附上 [threejs-frames.md](threejs-frames.md) 與範本 `assets/explainer/three_scene.example.html`。
 - 數線、坐標平面與函數圖、分數條、算式一步步變形、幾何、統計圖、機率樹狀圖、表格這類數學畫面，用本 skill 的數學元件庫：該格 `note` 寫 `math`，做法見 [math-visuals.md](math-visuals.md)〈數學元件庫〉。
-- 命名過的效果（掃描線、粒子、閃光）先查官方元件庫，查不到才自己畫：`hf catalog --query "<英文描述>" --json`。
+- 命名過的效果（掃描線、粒子、閃光、轉場、圖表）先查官方元件庫，查不到才自己畫：`hf catalog --query "<英文描述>" --json`（用法見 `hyperframes-registry`）。
 
 ## 7. 逐格製作
 
 ```bash
-node "$FE/scripts/frame-packets.mjs" --project "$P" --storyboard "$P/STORYBOARD.md"
-cp "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_context.md" "$P/.hyperframes/frame-packets/_dispatch_context.md"
+python3 "$SKILL/explainer_build.py" packets --project "$P"
 ```
 
-- 填好 `_dispatch_context.md` 的每個 `<…>`：專案路徑、畫布、字幕帶上限（1080 高時 y ≤ 896；髮絲線 880 是畫出來的線，不是第二個上限）、`## Video direction` 原文、內容色、共用素材（哪些部件不能變形、哪些線段可以延長）、相鄰格要接的幾何。範本最後的〈Overrides〉一節把官方 `_role.md` 和本 skill 衝突的地方逐條講定（自己預覽、id 寫法、0.5 秒主角、可讀檔案、規則配方、字幕帶），不要刪。
-- `theme.json` 在派工前就要寫好（至少三色與 `source`）：worker 的單格預覽靠它套色。
+- `packets` 為每格寫 `.hyperframes/frame-packets/<frame_id>.md`：要寫的檔案、composition id、長度、畫布、字幕帶上限、這一格的子句時間表，以及 `STORYBOARD.md` 裡這一格的整段原文。第一次跑會把 `assets/explainer/dispatch_context.md` 複製成同資料夾的 `_dispatch_context.md`。舊工作流的工作包還會內嵌上游的 blueprint 與動作配方，那些檔案已經刪了；現在動作照每格的 Scene 行與 `HF/references/motion.md`。
+- 填好 `_dispatch_context.md` 的每個 `<…>`：專案路徑、畫布、字幕帶上限（1080 高時 y ≤ 896；髮絲線 880 是畫出來的線，不是第二個上限）、`## Video direction` 原文、內容色、共用素材（哪些部件不能變形、哪些線段可以延長）、相鄰格要接的幾何。它是 worker 唯一的工作契約（舊版另有官方 `_role.md`，已隨工作流退役），最後一節講定 A 模式自己的規則（自己預覽、id 寫法、0.5 秒主角、可讀檔案、字幕帶、回報），不要刪。
+- `theme.json` 在派工前就要寫好（至少三色、`source` 與 `font`）：worker 的單格預覽靠它套色。
 - 有 3D 格時，派工前由主控 Agent 把 `three.min.js` 放進 `$P/assets/lib/`（取得方式見 [threejs-frames.md](threejs-frames.md) 第 1 條）；worker 不能自己下載。少了它 `lint` 不會發現（只檢查 script 標籤有沒有寫），預覽會沒有 3D 畫面、console 報 `THREE` 未定義，所以派工前先確認：`test -f "$P/assets/lib/three.min.js"`。
 - 有數學格（`note` 寫 `math`）時，派工前由主控 Agent 把元件庫放進專案：`mkdir -p "$P/assets/lib" && cp "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/math-kit.js" "$P/assets/lib/"`。少了它，該格預覽只剩背景與髮絲線，`preview_frames.py` 卻照樣成功結束、log 不報錯（2026-11-28 實測），所以派工前先確認：`test -f "$P/assets/lib/math-kit.js"`。
-- 每格的工作者依序讀：`_role.md` → `_dispatch_context.md` → 自己的工作包 → `frame.md` → 共用素材，只寫自己的 `src` 檔。規則重點（全文在 `_role.md`，衝突時以 `_dispatch_context.md` 為準）：
+- 每格的工作者依序讀：`_dispatch_context.md` → 自己的工作包 → `frame.md` → 共用素材，只寫自己的 `src` 檔。HyperFrames 本身的規則以 `HF/../SKILL.md`〈Contract〉與 `HF/references/format.md` 為準，A 模式的重點：
   - 整個檔案只有一個 `<template>…</template>`，GSAP 與 CustomEase 的 `<script>`（照派工範本那兩行，附 SRI）、所有 `<style>`、`<script>` 都在裡面。
   - 最外層用 `div#root`，屬性帶 `data-composition-id`（填 frame_id）與寬高的 `data-width`、`data-height`；根樣式**只透過 `#root` 選擇器**寫。
   - 滿版背景（底色、網格）放在一個全長的 `class="clip"` 元素上，不要畫在 `#root`。
   - 一條 paused 時間軸，註冊在 `window.__timelines["<frame_id>"]`；id 都以 `<frame_id>-` 開頭（CSS 用 `[id="…"]` 或在 JS 用 `getElementById`）。
   - 每個 Scene 是時間軸上的一段，跟著子句時間揭示；只有最後一格可以有退場。
-  - 0.5 秒內畫面不能是空的（底、共用主角或上一格的最後畫面在場）；焦點本身照子句揭示。全片第一格的第 0 格就是縮圖，要看得到主題。
+  - 0.5 秒內畫面不能是空的（底、共用主角或上一格的最後畫面在場）；焦點本身照子句揭示。全片第一格的第 0 格就是縮圖，要看得到主題（`hf check` 會報 `first_frame_empty`）。
   - 接續上一格畫面的格，前 0.5 秒（交叉淡化）保持靜止再開始動，否則兩格疊出殘影。
   - **做完先預覽自己的格**：`preview_frames.py <專案> --frame <frame_id> --at <各 Scene 結束時間>`，用 `theme.json` 套色、畫出字幕帶，逐張看過才交。
-  - 用到的每個字型在檔內都有 `@font-face`，只用 `assets/fonts/` 裡真的有的檔。
+  - 用到的每個字型在檔內都有 `@font-face`，路徑寫 `assets/fonts/<檔名>`（從專案根目錄算，子 composition 也一樣；`HF/../SKILL.md`〈Contract〉第 10 條），只用 `assets/fonts/` 裡真的有的檔。
   - 套色前用 preset 的原色寫（例如 `cobalt-grid` 的 `#1F2BE0`、`#F0EBDE`），要拿強調色的元素給固定 id，之後寫進 `theme.json` 的 `accents`（`text` 會同時設 `color` 與 SVG `fill`）。
-- **誰來做**：4 格以下由主 Agent 依序做。更多格時，先告訴使用者每格約十幾到二十幾萬 token，同意後才平行派（記憶體 16 GB 以下每批 3 格；和上游「有 sub-agent 就平行」不同，Arry 2026-11-28 確認維持）；三個 Agent 的派工方式見 SKILL.md〈三 Agent adapter〉。先做完的格把精確幾何轉給相鄰格。
+- **誰來做**：4 格以下由主 Agent 依序做。更多格時，先告訴使用者每格約十幾到二十幾萬 token，同意後才平行派（記憶體 16 GB 以下每批 3 格）。上游現在的量測是 6 格以下自己做比分給 sub-agent 快，超過才每個 worker 給兩三格同時開工（`HF/references/film.md`〈Script and pacing〉）；本機門檻維持 4 格是 Arry 2026-11-28 確認的。三個 Agent 的派工方式見 SKILL.md〈三 Agent adapter〉。先做完的格把精確幾何轉給相鄰格。
 - **撞到用量上限**（Claude 回 `You've hit your session limit`／HTTP 429）：等額度恢復後**接續原本的 worker**（Claude 用 SendMessage 傳給同一個 agent，它從中斷處繼續），不要重新派工，否則已做的部分會重做。沒有續接功能的 Agent，先讀它已寫出的檔案，只把沒做完的部分重新派出。驗收實測：一批 3 格同時跑，撞上限兩次。
 - 每格回來就把它的 `status` 改成 `animated`，全部回來後：
 
@@ -3910,76 +3937,83 @@ python3 "$SKILL/unify_frames.py" --project "$P"     # 去掉 Google Fonts @impor
 
 ## 8. 組裝、字幕、套色、轉場
 
-**順序很重要**，照這個跑：
-
 ```bash
-cd "$P"
-node "$FE/scripts/captions.mjs" build --storyboard ./STORYBOARD.md --audio-meta ./audio_meta.json --hyperframes . --out ./caption_groups.json
-node "$FE/scripts/assemble-index.mjs" --storyboard ./STORYBOARD.md --hyperframes .
-python3 "$SKILL/patch_captions.py" --project .
-python3 "$SKILL/theme.py" --project .
-node "$FE/scripts/transitions.mjs" inject --storyboard ./STORYBOARD.md --hyperframes .
-node "$FE/scripts/transitions.mjs" verify --storyboard ./STORYBOARD.md --index ./index.html
-python3 "$SKILL/place_media.py" --project .          # 有媒體層時
-hf lint .
-hf check .
+python3 "$SKILL/explainer_build.py" build --project "$P"
+cd "$P" && hf lint . && hf check --json .
 ```
 
-- **字幕要先建好再組裝**。上游寫成兩者同時跑；實測先組裝時 index 的字幕軌是空的（`captions (track 2): no`）。
-- `assemble-index.mjs` 會比對 `STORYBOARD.md` 的 `duration:` 與實際長度，差太多時提醒；片長改變是刻意的就更新預期值。
-- `theme.py` 從「配色前原檔」（`.hyperframes/pre-theme/`）重套，可以一直換顏色。本 skill 的版本會在套過色的檔案留標記：字幕或 index 重新產生後沒有標記，它會自動更新原檔，不必像上游那樣手動刪。`--restore` 回到原色。**直接手改套過色的檔案沒有用**：檔案還帶標記時，下次 `theme.py` 會從 `pre-theme/` 的原檔重新套色，手改的內容被蓋掉；要改就改 `.hyperframes/pre-theme/` 裡的同名檔，再跑 `theme.py`。
-- `theme.py` 之後一定要重跑 `transitions.mjs inject` 與 `place_media.py`：它們改的是套色後的檔案。
-- `transitions.mjs inject` 會把每一格延長：每次 `theme.py` 之後 inject 一次就好；中間沒有跑 `theme.py` 時不要連續 inject 兩次，否則長度會被延長兩次。
-- 可以保留的警告：
-  - `lint` 的 `id_requires_css_escape`／`id_override_reduced_specificity`：以數字開頭的 frame id，屬寫法建議，不影響輸出（每支片約兩百條）。
-  - `check` 的 `clip_media_fit`（旁白比格短）：格長含句後停頓。
-  - `check` 的 `text_occluded`（info）：把背景 clip 當成遮蓋，放大截圖確認看得到就好。
-- 要處理的警告：
-  - `caption_track_kind_missing`：官方組裝的字幕軌少了 `data-track-kind="captions"`，`patch_captions.py` 會補上；還看到它就是 `patch_captions.py` 沒在 `assemble-index.mjs` 之後跑。
-  - `text_below_floor`（28 px 下限）：照片圖說與來源由 `place_media.py` 預設 32／28 px，不會再報。其他字（例如手做的下標「2」）放大到 28 px 以上；真的只是紋理、不是給人讀的字，加 `data-layout-ignore` 並在 `DELIVERY.md` 寫理由。
+`build` 依固定順序跑完下面五到六步，任一步失敗就停（順序錯會出事，所以不要手動拆開跑，除非只是在查問題）：
+
+1. **`captions`**：先確認每句旁白都比它的格短（比格長時旁白會被截斷、字幕跑進下一格，直接停下請你跑 `sync-durations`），再把 `audio_meta.json` 的子句依 `HF/references/captions.md` 的原則分組：換格、停頓 0.15 秒以上、句尾的？！。、或超過 `--max-chars`（預設 18 個字）就換一組；全片第一組至少從 0.1 秒開始，每組最晚在下一組開始時收掉。寫 `caption_groups.json` 與 `compositions/captions.html`：有 `.hyperframes/caption-skin.html` 就填 preset 皮膚的保留位置（分組、長度、畫布、色票），沒有就用腳本內建的同介面皮膚。字幕字型直接從 `theme.json` 宣告（舊流程要另跑 `patch_captions.py` 補中文字型，現在不用），並寫一個空的 `caption-overrides.json`（runtime 有字幕時會讀它）。字幕檔記下它是用哪一版旁白與格長建的；這次沒有旁白而跳過時，舊的 `captions.html` 會改名成 `captions.html.stale`，不會被組裝掛上去。
+2. **`assemble`**：照 `STORYBOARD.md` 的順序與 `- duration:` 寫 `index.html`：每格一個 host（`data-track-kind="graphics"`、寬高）、每句旁白一個 `<audio>`、字幕 host（`data-track-kind="captions"`）、配樂與音效（有的話；音效共用一條軌，重疊時才開下一條，`HF/references/format.md`〈Lanes〉）。`#root` 的底色用 `frame.md` 的 paper 色，之後 `theme.py` 換成背景色。組裝前逐格檢查：檔案存在且不是空的、`data-composition-id` 和 frame_id 一致、有時間屬性的元素都帶 `class="clip"`、同一條軌的 clip 不重疊；根元素缺寬高會自動補上並列出來。總長和 frontmatter 的 `duration:` 差超過 10% 時提醒：刻意的就改預期值。字幕檔和目前的旁白或格長對不上（例如改了旁白卻沒重建字幕）、或旁白比格長時，組裝直接停下；音效的 `file` 空白或指到資料夾會被略過並列出來。
+3. **`theme.py`**（有 `theme.json` 時）：從「配色前原檔」（`.hyperframes/pre-theme/`）重套，可以一直換顏色。套過色的檔案留有標記：字幕或 index 重新產生後沒有標記，它會自動更新原檔。`--restore` 回到原色。**直接手改套過色的檔案沒有用**：下次 `theme.py` 會從 `pre-theme/` 的原檔重新套色，手改的內容被蓋掉；要改就改 `.hyperframes/pre-theme/` 裡的同名檔，再跑 `build`。
+4. **`transitions inject`**：上游現在的 `transition_in` 只是註記，要自己做（`HF/references/storyboard-format.md`）；這一步替每個不是 `cut` 的邊界讓前一格多留一段，下一格在上面淡入，兩格分到 0／1 兩條軌，並把補間寫進 `index.html` 主時間軸（含一條全長的錨點，Studio 才讀得到正確長度）。前一格的根元素與「原本撐到格尾」的 clip 一起延長，畫面才不會在轉場中途消失。能用的種類：`crossfade`（0.5 秒）、`blur-crossfade`（0.6 秒，模糊換場）、`push-slide LEFT|RIGHT|UP|DOWN`（0.5 秒），可加秒數（`crossfade 0.4s`，上限 2 秒），括號或 `#` 後面的註記不影響（`cut（硬切）` 仍是硬切）；其他名稱會警告並改用 crossfade。前一格的延長不管格檔用雙引號或單引號寫 `data-duration` 都改得到。更有戲的轉場（物件變成下一個場景、顏色淹沒、從點擊處展開）照 `HF/references/motion.md`〈Transitions with a cause〉在格裡自己做，或用 registry 的轉場元件。它每次都從 `STORYBOARD.md` 的長度重算、換掉自己上次寫的區塊，**重跑幾次結果都一樣**（舊版連跑兩次會把格延長兩次）。
+5. **`transitions verify`**：每個轉場兩格確實重疊、在不同軌、補間有寫到兩格、前一格的格檔真的延長到轉場結束；同一條軌沒有重疊；`index.html` 裡沒有任何格時直接失敗，不會回報「0 個轉場沒問題」。
+6. **`place_media.py`**（有 `media.json` 時）：照片與 AI 影片放進套過色的格。
+
+單獨的子指令（`captions`、`assemble`、`transitions inject|verify`）可以分開跑來查問題；改完一律回到 `build`。
+
+`hf lint`／`hf check --json` 可以保留的警告：
+
+- `id_requires_css_escape`／`id_override_reduced_specificity`：以數字開頭的 frame id，屬寫法建議，不影響輸出（兩格的測試片就有 40 條）。
+- `clip_media_fit`（旁白比格短）：格長含句後停頓。
+- `text_occluded`（info）：把背景 clip 當成遮蓋，放大截圖確認看得到就好。
+
+要處理的警告：
+
+- `text_below_floor`（28 px 下限）：照片圖說與來源由 `place_media.py` 預設 32／28 px，不會再報。其他字（例如手做的下標「2」）放大到 28 px 以上；真的只是紋理、不是給人讀的字，加 `data-layout-ignore` 並在 `DELIVERY.md` 寫理由。
+- `first_frame_empty`、`dead_stretch`、`line_unread`：照 `HF/references/review.md` §1 判斷，刻意的停留在 `REVIEW.md` 寫理由。
+- `caption_track_kind_missing`：新組裝的 index 已經帶 `data-track-kind="captions"`；還看到它，代表 index 是舊流程組的，重跑 `build`。
 - 其他錯誤一律修。
 
 ## 9. 媒體層
 
-照片證據卡、生成圖背景與 AI 影片的規則、授權與擺放，見 [media-layers.md](media-layers.md)。指令順序：`find_images.py` → 生圖（`image-generator` 或 `codex_images.py`）→ `ai_video.py prompt／run／check` → 寫 `media.json` → `treat_images.py` → （`theme.py` 之後）`place_media.py` → `lint`、`check`。
+照片證據卡、生成圖背景與 AI 影片的規則、授權與擺放，見 [media-layers.md](media-layers.md)。指令順序：`find_images.py` → 生圖（`image-generator` 或 `codex_images.py`）→ `ai_video.py prompt／run／check` → 寫 `media.json` → `treat_images.py` → `explainer_build.py build`（最後一步就是 `place_media.py`）→ `hf lint`、`hf check --json`。
 
 ## 10. 審查與全片
 
-完整循環與檢查表在 [review-loop.md](review-loop.md)。A 模式的指令：
+上游現在的終端機工作循環是 check → snapshot → preview → render（`HF/../SKILL.md`〈Work loop〉），審查的問法與筆記格式在 `HF/references/review.md`；本 skill 的完整循環與檢查表在 [review-loop.md](review-loop.md)。A 模式的指令：
 
 ```bash
 cd "$P"
+hf check --json . > "$V/checks/check.json"            # 有錯先修
+hf snapshot --review -o "$V/checks/review" .         # 三張審查圖，本機截圖、不上傳
 { hf --version; hf render . -q draft --workers <hw_check 建議> -o "$V/renders/draft.mp4"; } 2>&1 | tee "$V/renders/render_draft.log"
-$PY "$SKILL/sheet.py" --video "$V/renders/draft.mp4" --at "$(python3 "$SKILL/review_times.py" --project "$P")" --out "$V/checks/sheets" --name clauses --width 480
+$PY "$SKILL/sheet.py" --video "$V/renders/draft.mp4" --at "0,$(python3 "$SKILL/review_times.py" --project "$P")" --out "$V/checks/sheets" --name clauses --width 480
 ```
 
-- `review_times.py` 讀 `index.html` 裡每句旁白的 `data-start`（已含轉場）加上 `audio_meta.json` 的子句結束時間，印出每個子句結束前 0.15 秒；加 `--table` 看逐句對照。另外也要看第 0 格、每個轉場中間與最後一格。
+- `snapshot --review` 寫三張圖：每格開始後 0.3 秒與中段（`review-beats.jpg`）、每個轉場前後各 0.2 秒的五格條（`review-seam-NN.jpg`）、手機寬 360 px 的版本（`review-phone.jpg`）。三張都打開看，照 `review.md` §2 的問題逐張問，筆記寫成 `t=秒 · 位置 · 問題 → 怎麼改 · 什麼不動`，分 P0／P1／P2。轉場的前一格多留的那段結束處也會被當成一個接縫（兩格的測試片在 5.25 秒多一張「→ end」），看一眼確認沒跳就好。單格或要放大字型時用 `preview_frames.py`（`--frame`、`--zoom`）。
+- `review_times.py` 讀 `index.html` 裡每句旁白的 `data-start` 加上 `audio_meta.json` 的子句結束時間，印出每個子句結束前 0.15 秒；加 `--table` 看逐句對照。另外也要看第 0 格、每個轉場中間與最後一格。
 - 有音效時，第一次 draft 之前先跑 `python3 "$SKILL/sfx_timing.py" --project "$P"`（時機與規則見 [review-loop.md](review-loop.md)〈聲音〉）。
 - 有數學格時，這一輪的 draft 看完就照 [math-visuals.md](math-visuals.md)〈交片前的數學檢查〉填 `$V/checks/math_check.json`，`stamp` 後 `verify` 要 `RESULT PASS`，才算這一輪沒有問題。
-- 修到一輪都沒有問題，才做最後三步：
+- 修到一輪都沒有問題，寫 `$P/REVIEW.md`（`review.md` §4：做了哪些取捨、量了什麼與只看了什麼、聲音只量沒聽、最弱的一鏡、刻意保留的警告），才做最後幾步：
 
 ```bash
 $PY "$SKILL/subset_fonts.py" --project "$P"          # 最後才瘦身；改過任何字都要重跑
+hf preview --background .                             # 開 Studio 預覽，把專案網址給使用者（自主模式也開，不等回覆）；交片後 hf preview --stop .
 { hf --version; hf render . -q high --fps 30 --workers <建議> -o "$V/01_Final_Output/<影片名>.mp4"; } 2>&1 | tee "$V/renders/render_high.log"
 python3 "$SKILL/check_render.py" "$V/01_Final_Output/<影片名>.mp4" --loudness --transitions <各格開始時間> --times <要抽查的時間> --out-dir "$V/checks/final"
 ```
 
-- render log 第一行是這次實際用的 HyperFrames 版本（`@latest` 在製作期間可能換版，驗收時一支片從 0.8.170 變成 0.8.188），`DELIVERY.md` 照 high 那份 log 寫。log 要有 `Inlined CDN script`（GSAP），字型那行是 `Embedded local font file: ...subset...`。log 裡看到 HyperFrames 從 Google Fonts 抓 `EB Garamond`，是它替通用 `serif` 補的決定性字型，渲染時要連網，但不影響套色後的文字。
+- `preview --background` 預設會在本機開瀏覽器；只想確認網址回 200（例如排程或測試）時加 `--no-open`，`--status` 看狀態、`--stop` 關掉。
+- render log 第一行是這次實際用的 HyperFrames 版本（`@latest` 在製作期間可能換版，驗收時一支片從 0.8.170 變成 0.8.188），`DELIVERY.md` 照 high 那份 log 寫。`-q high` 與上游的 `delivery` 是同一級。
+- **字型與 GSAP 要看畫面確認**：0.8 版的 log 會印 `Inlined CDN script`（GSAP）與 `Embedded local font file`，0.9.104 實測已經不印這兩行。現在改看抽查畫面：動畫有沒有動（`check_render.py` 的「畫面靜止」）、字形是不是源石黑體（放大一格看）。log 裡看到 HyperFrames 從 Google Fonts 抓 `EB Garamond`，是它替通用 `serif` 補的決定性字型，渲染時要連網，但不影響套色後的文字。
 - 有數學格時，high 渲染後再跑一次 `python3 "$SKILL/math_check.py" verify "$V/checks/math_check.json" --project "$P"`（字型瘦身不影響指紋，改過字或數字才會失敗）。
 - 響度不在 −14 ±1 LUFS 時：`python3 "$SKILL/voice_meta.py" --project "$P" --gain-db <目標減實測>`，每句加同樣的增益再過 limiter。它在量停頓之後才加增益，子句時間不變，不必重建字幕；重新渲染 high 再量一次。注意它會從 `assets/voice/raw/` 重做，**用過 `fix_voice.py` 的句子會被蓋回原錄音**：那種情況改成只對修過的檔案手動加增益，或修句之前先調好響度。
-- 實測（Apple Silicon 8 GB，`--workers 1`）：17 秒、3 格的片 draft 約 24 秒、high 約 26 秒；51 秒、6 格的片 draft 1 分 12 秒、high 1 分 20 秒。
+- 實測速度：Apple Silicon 8 GB、`--workers 1`：17 秒、3 格的片 draft 約 24 秒、high 約 26 秒；51 秒、6 格的片 draft 1 分 12 秒、high 1 分 20 秒。2026-11-29 新流程的 12.1 秒、2 格測試片在本機 draft 4.9 秒算完（auto 開 8 個瀏覽器）。
 - `check_render.py` 的「畫面靜止」：只有小元素在動（例如幾顆 8 px 的點飛出）時，它會改列在 `small_motion_intervals`（INFO，附中間時間點的抽查畫面），不算警告；看一下那張抽查畫面確認真的在動就好。
 
 ## 11. 改了東西之後要重跑什麼
 
 | 改了什麼 | 從哪裡開始重跑 |
 | :-- | :-- |
-| 旁白文字 | 刪掉該句的 `raw/NN.wav` → `narrate_lines.py` → `voice_meta.py` → `sync-durations` → `apply_shots.py` → 檢查該格的程式時間常數 → §8 全部 → `subset_fonts.py` |
-| 某個字唸錯 | `fix_voice.py`（見 [narration.md](narration.md)）→ `captions.mjs build` → §8 從 `assemble-index` 開始 → `subset_fonts.py` |
-| 某一格的畫面 | 重寫那格 → `unify_frames.py` → §8 從 `patch_captions` 之後的 `theme.py` 開始 |
-| 三色或字型 | 改 `theme.json` → `theme.py` → `transitions.mjs inject` → `place_media.py` → `lint`、`check`（換字型後字寬會變，可能溢出或重疊） → `subset_fonts.py` |
-| 套色後才發現某格或字幕有小錯 | 改 `.hyperframes/pre-theme/` 裡的同名檔（不要改套色後的檔） → `theme.py` → `transitions.mjs inject` → `place_media.py` → `lint`、`check` → `subset_fonts.py` |
-| 照片或 AI 影片 | `treat_images.py` → `place_media.py` → `lint`、`check` → `subset_fonts.py` |
+| 旁白文字 | 刪掉該句的 `raw/NN.wav` → `narrate_lines.py` → `voice_meta.py` → `voice_check.py` → `explainer_build.py sync-durations` → `apply_shots.py` → `packets` → 檢查該格的程式時間常數 → `build` → `subset_fonts.py` |
+| 某個字唸錯 | `fix_voice.py`（見 [narration.md](narration.md)）→ `build` → `subset_fonts.py` |
+| 某一格的畫面 | 重寫那格 → `unify_frames.py` → `build` |
+| 三色或字型 | 改 `theme.json` → `build` → `hf lint`、`hf check`（換字型後字寬會變，可能溢出或重疊） → `subset_fonts.py` |
+| 套色後才發現某格或字幕有小錯 | 改 `.hyperframes/pre-theme/` 裡的同名檔（不要改套色後的檔） → `build` → `hf lint`、`hf check` → `subset_fonts.py` |
+| 轉場種類或秒數 | 改 `STORYBOARD.md` 的 `transition_in` → `build` |
+| 照片或 AI 影片 | `treat_images.py` → `build` → `hf lint`、`hf check` → `subset_fonts.py` |
 | 有數學的格（字、數字、圖形） | 照上面該改的那一列重跑 → 重算 draft、重看那幾鏡 → 更新 `math_check.json` → `math_check.py stamp` → `verify` |
 
 ## 12. 交付
@@ -3989,10 +4023,30 @@ python3 "$SKILL/meta_srt.py" --project "$P" --out "$V/01_Final_Output/<影片名
 ```
 
 - SRT 一句子句一條，時間和畫面字幕相同，文字是原稿。
-- `DELIVERY.md` 用 [production-workflow.md](production-workflow.md)〈步驟 7〉的範本，A 模式另外寫：旁白每句的實際引擎與 fallback 原因（`engines.json`）、有沒有經過人耳試聽、資料來源與每個數字是宣稱或估算、照片授權與 AI 生成標示、源石黑體的 release 與 SHA-256、官方腳本 commit、HyperFrames 版本（high 的 render log）、響度量測值、數學檢查結果（`math_check.py verify` 的最後一行；沒有數學格就寫「無數學內容」）、和需求不同的地方（例如片長）、沒做的部分（例如沒有配樂）。
-- 製作跨日或中途停很久時，記下每個階段實際用的本 skill 版本（`SKILL.md` 的 `metadata.version`）與官方腳本 commit：中途改版時，前後段的規則可能不同。
-- `ASSETS.md`：每個素材的檔名、來源（使用者提供／原創程式／生成／Wikimedia）、授權或使用依據、用在哪幾格。
+- `DELIVERY.md` 用 [production-workflow.md](production-workflow.md)〈步驟 7〉的範本，A 模式另外寫：旁白每句的實際引擎與 fallback 原因（`engines.json`）、有沒有經過人耳試聽、`voice_check.py` 的實際引擎與結果（標 `LOOK` 的句子怎麼處理）、資料來源與每個數字是宣稱或估算、照片授權與 AI 生成標示、源石黑體的 release 與 SHA-256、本 skill 的版本（`SKILL.md` 的 `metadata.version`）、HyperFrames 版本（high 的 render log）、響度量測值、數學檢查結果（`math_check.py verify` 的最後一行；沒有數學格就寫「無數學內容」）、`REVIEW.md` 的短版、和需求不同的地方（例如片長）、沒做的部分（例如沒有配樂）。
+- 製作跨日或中途停很久時，記下每個階段實際用的本 skill 版本：中途改版時，前後段的規則可能不同。
+- `ASSETS.md`：每個素材的檔名、來源（使用者提供／原創程式／生成／Wikimedia）、授權或使用依據、用在哪幾格；preset 的版面與字幕皮膚來自共用 `hyperframes` skill（Apache-2.0）。
 - 另附一份可以直接貼到影片說明欄的**素材來源清單**：`assets/images/web/CREDITS.md` 每張照片的作者、授權與授權網址（`find_images.py` 已寫好「已裁切、調色」）；生成圖和 AI 影片也各列一行：用的工具，以及提示詞放在哪裡（影片在 `assets/videos/gen/<名稱>/prompt.txt`，圖片在 `assets/images/gen/codex_prompt.txt`）。
+
+## 附錄：舊工作流對照
+
+上游退役的 `faceless-explainer`（最後一版 `207c8a4`）每一步，現在由誰負責（上游以 `4ea027eb2` 對照，2026-11-29）：
+
+| 舊步驟或腳本 | 上游現在 | 本 skill 現在 |
+| :-- | :-- | :-- |
+| 官方 skills 快取（`hf_official.py`） | 工作流刪除，知識在 `hyperframes` 的 references | 不需要；`hf_official.py` 退役 |
+| `init --skill=faceless-explainer`、`skills update`、`auth status`、偏好與 recipe | `init <dir> --skip-skills`；`media-use` 未安裝 | `explainer_build.py new`；帳號類指令由 `hf_cli.py` 擋下 |
+| 手寫 `capture/extracted/` 給品牌混色 | 沒有對應 | 不寫；原文放 `BRIEF.md` |
+| `build-frame.mjs --preset` | preset 移到 `hyperframes/assets/frame-presets/`，直接讀 `FRAME.md`，皮膚註明「複製後填洞」 | `explainer_build.py preset`；配色交給 `theme.py` |
+| story-spine、story-design、script-format | `story.md`、`types/explainer.md`、`storyboard-format.md`（`reads`、`sound`）、`spec.md` | §4 照這幾份寫；子句切法與國字數字是本機規則 |
+| `audio.mjs`（HeyGen／Kokoro 旁白、配樂查詢、音效下載） | `media-use`（未安裝）；本機用 `voice-reply`、`sound.md` | `narrate_lines.py`（voice-reply）；音效手放再跑 `sfx_timing.py` |
+| `audio.mjs sync-durations` | 「旁白就是時鐘」，沒有腳本 | `explainer_build.py sync-durations` |
+| 轉錄取得字的時間 | `captions.md`：共用路線轉錄後匯入 | 字幕用原稿子句（`voice_meta.py`）；轉錄只做念錯初篩（`voice_check.py` → `transcribe_preferred.py`） |
+| `hyperframes-animation` blueprint 與動作配方、`frame-packets.mjs`、`_role.md` | 檔案刪除；`motion.md`、`types/explainer.md` 的 devices；6 格以下自己做 | `shots.json` 改寫 `device`／`motion`；`explainer_build.py packets`；`_dispatch_context.md` 是唯一工作契約 |
+| `captions.mjs build`＋本機 `patch_captions.py` | `captions.md` 的分組與收尾規則；皮膚仍在 preset 裡 | `explainer_build.py captions`（一併宣告字型；`patch_captions.py` 只留給舊專案） |
+| `assemble-index.mjs` | `format.md`（host 與場景同 id、軌道、`data-track-kind`） | `explainer_build.py assemble` |
+| `transitions.mjs inject`／`verify` | `transition_in` 只是註記，自己做；`motion.md` 轉場表 | `explainer_build.py transitions`（重跑結果相同） |
+| `lint` → `check` → `snapshot --at` → `preview` → `render -q high` | `check --json` → `snapshot --review`＋`review.md`（`REVIEW.md`）→ `preview` → `render`，再用 ffprobe 與解碼畫面確認 | §8、§10：`hf_cli.py` 跑同一個循環，`sheet.py`、`check_render.py` 量成品，單格用 `preview_frames.py` |
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_WORKFLOW_MD_1CD750E596
 
 # code-animation-video/references/hardware.md
@@ -4040,13 +4094,13 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 ## 輕量：一般電腦都沒問題
 
 - ffmpeg 小工具：`voice_meta.py`、`sheet.py`、`check_render.py`、`meta_srt.py`，每次幾秒。
-- 其餘 Python 腳本都只要幾秒：`apply_shots.py`、`patch_captions.py`、`place_media.py`、`theme.py`、`treat_images.py`、`unify_frames.py`。
+- 其餘 Python 腳本都只要幾秒：`apply_shots.py`、`explainer_build.py`、`place_media.py`、`theme.py`、`treat_images.py`、`unify_frames.py`。`voice_check.py` 走本機 faster-whisper 時要載入轉錄模型（兩句、約 12 秒旁白實測 7 秒，模型已在快取）。
 - `fetch_fonts.py`：源石黑體 zip 約 48 MB，每個 release 只下載一次，之後從共用資料區複製。
 
 ## 不吃本機硬體，但有其他成本
 
 - **平行派出的逐格 sub-agent**：很耗 token（上游 9 格的片每格約 14–22 萬；2026-10-23 驗收 6 格每格 21–26 萬、合計約 139 萬）。工作者會用 `preview_frames.py --frame` 在本機開瀏覽器預覽，同時跑時記憶體會有一陣高峰：16 GB 以下每批 3 格，8 GB 時預覽一次一個；4 格以下乾脆由主 Agent 依序做。同時跑幾個 worker 也容易撞到方案的用量上限，處理方式見 [explainer-workflow.md](explainer-workflow.md) §7。
-- **需要網路的部分**：Edge／ElevenLabs 旁白、各格從 CDN 載入 GSAP、`fetch_fonts.py`、`hf_official.py fetch`、Wikimedia 照片、雲端 H3、HyperFrames 為通用 `serif` 從 Google Fonts 補字型；有 3D 格時，開工時從 registry.npmjs.org 取一次 three（之後放專案的 `assets/lib/`）。
+- **需要網路的部分**：Edge／ElevenLabs 旁白、各格從 CDN 載入 GSAP、`fetch_fonts.py`、Wikimedia 照片、雲端 H3、HyperFrames 為通用 `serif` 從 Google Fonts 補字型；有 3D 格時，開工時從 registry.npmjs.org 取一次 three（之後放專案的 `assets/lib/`）。
 
 ## 3D 格（three.js）
 
@@ -4625,8 +4679,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 
    它把每個候選的關鍵片段串成 `assets/voice/fix/audition_lineNN.wav`，第 n 個候選前面嗶 n 聲（終端機會印出對照）。請使用者用耳朵選。
 3. 套用：`python3 "$SKILL/fix_voice.py" --project "$P" apply --line N --take NN_X`。它把選中的整句**等比伸縮回原本的長度**（通常只差 ±5%，聽不出來），音量對齊原句，重算那一句的字幕時間，原檔備份成 `assets/voice/fix/NN.before-fix.wav`。每一格的長度不變。
-4. 接著依序：`captions.mjs build` → `assemble-index.mjs` → `patch_captions.py` → `theme.py` → `transitions.mjs inject` → `place_media.py` → `subset_fonts.py` → 重新輸出（[explainer-workflow.md](explainer-workflow.md) §11）。
-5. 套用之後用共用 STT（Groq 優先，失敗改本機 faster-whisper）把那一句**不帶提示詞**聽寫一次，和原稿逐字比對有沒有漏字或重複；伸縮回原長度時字可能被吃掉。自主模式沒有人聽，這一步就是驗收；有人在時再請人聽一次。
+4. 接著 `explainer_build.py build`（字幕 → 組裝 → `theme.py` → 轉場 → `place_media.py`）→ `subset_fonts.py` → 重新輸出（[explainer-workflow.md](explainer-workflow.md) §11）。
+5. 套用之後跑 `python3 "$SKILL/voice_check.py" --project "$P"`（共用 STT：Groq 優先，失敗改本機 faster-whisper；機密加 `--local-only`），它**不帶提示詞**把每一句聽寫一次、和原稿比對有沒有漏字或重複；伸縮回原長度時字可能被吃掉。自主模式沒有人聽，這一步就是驗收；有人在時再請人聽一次。
 
 - **重錄的句子整句對時間，別再依停頓切成子句**：新錄音的停頓落點和舊的不同，照舊切點切會切在字的中間，聽起來會少字或多唸一次（上游實測過）。
 - ASR 只能篩掉明顯錯的；聲調對不對，ASR 聽不出來，要人耳。
@@ -4638,15 +4692,17 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfal
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfalls.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_PITFALLS_MD_5871A3759E'
 # 踩坑紀錄
 
-每一條都是實際遇到過，或在 HyperFrames 原始碼與說明裡查證過的，附上處理方式。B 模式最後驗證：HyperFrames 0.8.143，Apple M2、8GB；A 模式與本頁新增條目：HyperFrames 0.8.169，2026-10-18。〈隱私與全域設定〉與「只算一段」兩條依 2026-11-28 讀過的上游原始碼更新（未重新渲染）。A 模式特有的坑另見 [explainer-lessons.md](explainer-lessons.md)。
+每一條都是實際遇到過，或在 HyperFrames 原始碼與說明裡查證過的，附上處理方式。B 模式最後驗證：HyperFrames 0.8.143，Apple M2、8GB；A 模式與本頁新增條目：HyperFrames 0.8.169，2026-10-18。〈隱私與全域設定〉與「只算一段」兩條依 2026-11-28 讀過的上游原始碼更新（未重新渲染）；2026-11-29 A 模式改走共用 `hyperframes` 現行做法時，用 HyperFrames 0.9.104 重新實跑了 snapshot、check 與 draft 渲染。A 模式特有的坑另見 [explainer-lessons.md](explainer-lessons.md)。
 
 ## 隱私與全域設定
 
-- **`hyperframes snapshot` 的 Gemini 畫面分析**：舊版只要設了 `GEMINI_API_KEY` 就預設把畫面送去 Gemini 分析，很多人的電腦都設了這個金鑰。上游 2026-10-26 起改成明確加 `--describe` 才送。新舊版混在不同電腦上，所以仍不直接跑 `snapshot`，一律用 `preview_frames.py`：它一定移除 `GEMINI_API_KEY`／`GOOGLE_API_KEY`，並帶 `--describe false`，兩種版本都不會上傳。`check`、`lint`、`render` 沒有這個行為。
-- **`hyperframes init`、`update` 與 `skills update` 會改到全域 skills**：`init` 沒有跳過時，會把缺的核心 skills 裝進全域 skills 位置（舊版連已裝的也更新，現在只補缺的；`--skip-skills` 現在也有效）；`hyperframes update` 升級 CLI 後順便更新所有已裝的 HyperFrames skills，`skills update` 更新核心組與所有已裝的 HyperFrames skills，兩者都會移除上游不再發布的。原始碼列出 70 多種 Agent 的全域 skills 位置，包括 Claude、Codex、AntiGravity。在三個 Agent 共用同一份 skills 主版本的環境，這會把改過的 `hyperframes` 系列 skill 蓋回上游原版，Codex 清單也會多出約 20 筆而截斷描述。任何 HyperFrames 指令都帶 `HYPERFRAMES_SKIP_SKILLS=1`（共用 loader 已全域設定；實測加了之後 `init` 不碰 skills 目錄；上游原始碼裡 `update` 與 `skills update` 看到它也會跳過 skills），永遠不跑 `update` 與 `skills update`。B 模式開專案複製 `assets/starter/`；A 模式用 `hf_official.py new`，官方 skills 用 `hf_official.py fetch` 放在共用資料區。
-- **`init` 產生的 `AGENTS.md`／`CLAUDE.md` 叫 Agent 跑 `skills update`**：`hf_official.py new` 會換成指向本 skill 的短說明；自己跑 `init` 時也要換掉。
+- **`hyperframes snapshot` 的 Gemini 畫面分析**：舊版只要設了 `GEMINI_API_KEY` 就預設把畫面送去 Gemini 分析，很多人的電腦都設了這個金鑰。上游 2026-10-26 起改成明確加 `--describe` 才送；0.9.104 的原始碼裡 `--describe false` 也算關閉（2026-11-29 讀過）。新舊版混在不同電腦上，所以 `snapshot` 一律經 `hf_cli.py` 跑：它清空金鑰，`--describe` 只放行一字不差的 `false`（`False`、重複兩次、帶問題文字都拒絕），兩種版本都不會上傳；單格與放大用 `preview_frames.py`（同樣清空金鑰並帶 `--describe false`）。
+- **專案的 `.env` 會把刪掉的金鑰補回來**：上游每個指令開始前都會讀工作資料夾的 `.env`（`loadProjectDotEnv`），只要環境裡沒有那個金鑰就填進去；除了 `capture` 沒有關掉的開關。只刪環境變數擋不住，2026-11-29 用 0.9.104 的模組實測：刪掉時 `.env` 的 `GEMINI_API_KEY` 被載入，設成空字串時不會。`hf_cli.py`、`preview_frames.py`、`make_pilot.py` 因此把 CLI 會讀的每個服務金鑰（含 OpenRouter 與 Vertex，畫面辨識優先用它們）都設成空字串；`hf_cli.py` 看到工作資料夾或專案資料夾有 `.env` 就停下。
+- **只擋第一個字擋不住**：上游把第一個不是 `-` 開頭的字當子指令、重複的旗標變成清單、`--no-x` 把布林關掉、一個資料夾名稱會變成 `open <資料夾>`，launcher 還接受 `--script` 跑任意 Node 腳本。舊版 `hf_cli.py` 只看 `args[0]`，`--json cloud render`、`-x tts`、`--describe false --describe 問題` 都穿過去了（2026-11-29 審查重現）；現在改成允許清單，照上游的規則逐字判斷。`check`、`lint`、`render` 沒有這個行為。
+- **`hyperframes init`、`update` 與 `skills update` 會改到全域 skills**：`init` 沒有跳過時，會把缺的核心 skills 裝進全域 skills 位置（舊版連已裝的也更新，現在只補缺的；`--skip-skills` 現在也有效）；`hyperframes update` 升級 CLI 後順便更新所有已裝的 HyperFrames skills，`skills update` 更新核心組與所有已裝的 HyperFrames skills，兩者都會移除上游不再發布的。原始碼列出 70 多種 Agent 的全域 skills 位置，包括 Claude、Codex、AntiGravity。在三個 Agent 共用同一份 skills 主版本的環境，這會把改過的 `hyperframes` 系列 skill 蓋回上游原版，Codex 清單也會多出約 20 筆而截斷描述。任何 HyperFrames 指令都帶 `HYPERFRAMES_SKIP_SKILLS=1`（共用 loader 已全域設定；實測加了之後 `init` 不碰 skills 目錄；上游原始碼裡 `update` 與 `skills update` 看到它也會跳過 skills），永遠不跑 `update` 與 `skills update`。B 模式開專案複製 `assets/starter/`；A 模式用 `explainer_build.py new`。上游已退役 A 模式原本依靠的工作流 skills，沒有要另外抓的官方副本。
+- **`init` 產生的 `AGENTS.md`／`CLAUDE.md` 叫 Agent 跑 `skills update`**：`explainer_build.py new` 會換成指向本 skill 的短說明；自己跑 `init` 時也要換掉。
 - **遙測**：HyperFrames 預設送匿名渲染統計；本 skill 的指令一律加 `HYPERFRAMES_NO_TELEMETRY=1`（共用 loader 也已全域設定）。
-- **在專案資料夾跑 `npx hyperframes` 會被專案換掉 CLI**：npm 從目前資料夾讀 `package.json`、`node_modules`、`.npmrc`，收到的專案或上層資料夾可以藉此指定別的 CLI 版本或 registry。本 skill 的腳本（`hf_official.py`、`make_pilot.py`、`preview_frames.py`）一律經共用 launcher `hyperframes/scripts/plugin-cli.mjs`（`scripts/hf_cli.py`），它從家目錄啟動 npm、再進專案；文件裡的指令寫成 `hf`（定義見 explainer-workflow.md 開頭）。
+- **在專案資料夾跑 `npx hyperframes` 會被專案換掉 CLI**：npm 從目前資料夾讀 `package.json`、`node_modules`、`.npmrc`，收到的專案或上層資料夾可以藉此指定別的 CLI 版本或 registry。本 skill 的腳本（`explainer_build.py`、`make_pilot.py`、`preview_frames.py`）與文件裡的 `hf` 一律經 `scripts/hf_cli.py` 走共用 launcher `hyperframes/scripts/plugin-cli.mjs`，它從家目錄啟動 npm、再進專案（`hf` 的定義見 explainer-workflow.md 開頭）。
 
 ## 渲染
 
@@ -4654,7 +4710,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfalls.md" <<'AGEN
 - **只算一段**：舊版 `render` 沒有時間範圍參數，所以 `make_pilot.py` 把 root `data-duration` 改短再算試片。上游後來加了 `--start`／`--end`（從片中某秒算到某秒，聲音跟著切）；`make_pilot.py` 還沒改用，改之前要先實際渲染比對（2026-11-28 未驗證）。
 - **Chrome 啟動逾時**：`render` 回報「Chrome cannot start ... --version (ETIMEDOUT)」，但單獨執行同一個 Chrome 只要 0.5 秒。原因是 8GB 的電腦同時有另一個渲染在跑，負載超過 20、可用記憶體不到 100MB。一次只跑一個渲染，不需要重裝 Chrome。
 - **`Runtime.evaluate timed out` 停在 25%**：曾連續出現兩次，隔幾分鐘後同一個專案又正常算完。先確認沒有別的渲染或重程式在跑，再重試一次；仍失敗時加 `--protocol-timeout 120000`，並跑 `hf doctor`（經共用 launcher）。
-- **斷網時渲染會「成功」但字型與 GSAP 是錯的**：Google Fonts 失敗只出 `no_faces` 警告、改用別的字型；GSAP CDN 下載失敗也只是警告。驗收時剛好音訊混音卡住才擋下整個輸出，否則會交出一支字型錯誤的片，而 `check_render.py` 抓不到字型。渲染時把輸出存成 log（`2>&1 | tee renders/render.log`），算完確認 log 裡有 `Fetched` 字型與 `Inlined CDN script` 兩行，沒有就重算。
+- **斷網時渲染會「成功」但字型與 GSAP 是錯的**：Google Fonts 失敗只出 `no_faces` 警告、改用別的字型；GSAP CDN 下載失敗也只是警告。驗收時剛好音訊混音卡住才擋下整個輸出，否則會交出一支字型錯誤的片，而 `check_render.py` 抓不到字型。渲染時把輸出存成 log（`2>&1 | tee renders/render.log`）。0.8 版算完要確認 log 裡有 `Fetched` 字型與 `Inlined CDN script` 兩行；0.9.104 實測（2026-11-29）已經不印 `Inlined CDN script` 與本機字型內嵌訊息（A 模式測試片的 log 只剩替通用 `serif` 抓的 `Fetched … EB Garamond`；B 模式從 Google Fonts 載入的字型是否仍各有一行沒重新實測），所以改看抽查畫面：動畫在動、字形放大看是對的字型，不對就重算。
 - **`hyperframes check --at-transitions` 很慢**：193 秒的片要 7 分鐘以上，而且會開 Chrome，不能和渲染同時跑。修改期間用 `lint` 加 `preview_frames.py`；算試片前、算 high 前各跑一次完整的 `check`。
 - **速度參考（低記憶體模式，8GB 以下自動啟用）**：12 秒片約 25–55 秒，30 秒片 standard 約 70 秒，片長變長大約等比例增加。
 
@@ -4771,7 +4827,7 @@ node --version          # 需要 22 以上
 ffmpeg -version | head -1
 ffprobe -version | head -1
 python3 --version       # 需要 3.9 以上
-hf() { node "{{SYNC_ROOT}}/skills/hyperframes/scripts/plugin-cli.mjs" --cli-version latest "$@"; }   # HyperFrames CLI：經共用 launcher，不在專案裡跑 npx
+hf() { python3 "{{SYNC_ROOT}}/skills/code-animation-video/scripts/hf_cli.py" "$@"; }   # HyperFrames CLI：經共用 launcher，擋掉上傳與改 skills 的指令，不在專案裡跑 npx
 hf doctor
 ```
 
@@ -4907,7 +4963,7 @@ python3 "$SKILL/scripts/preview_frames.py" "$V/project" --at 40 --zoom ".cue" --
 cd "$V/project" && hf check . --at-transitions
 ```
 
-- 不直接跑 `hyperframes snapshot`：舊版設了 `GEMINI_API_KEY` 就會把畫面送去 Gemini，新版要加 `--describe` 才送，各電腦的版本不一定一樣。看未渲染的畫面一律用 `preview_frames.py`（固定移除金鑰並關掉畫面分析），看成品一律用 `check_render.py`。
+- `snapshot` 只經 `hf`（`scripts/hf_cli.py`）跑：舊版設了 `GEMINI_API_KEY` 就會把畫面送去 Gemini，新版要加 `--describe` 才送，各電腦的版本不一定一樣；`hf_cli.py` 移除金鑰並拒絕 `--describe`。看未渲染的畫面用 `preview_frames.py`（指定時間點、`--zoom` 放大），看成品一律用 `check_render.py`。
 - `check` 的 error 一律修掉。會移出畫面的文字先淡出，或標 `data-layout-allow-overflow`。`rotation_pivot_drift`、`off_pivot_rotation` 在「邊走邊轉」的物件上常誤報：看過畫面確認位置正確就可以保留，並寫進交付說明。
 
 ## 8. 步驟 5：試片
@@ -4949,7 +5005,7 @@ python3 "$SKILL/scripts/check_render.py" "$V/renders/draft_full.mp4" --audio "$V
 ```bash
 cd "$V/project" && hf render . \
   -q high --fps 30 -o "$V/01_Final_Output/<影片名>.mp4" 2>&1 | tee "$V/renders/render_high.log"
-grep -E "Fetched [0-9]+ font face|Inlined CDN script" "$V/renders/render_high.log"   # 兩種都要出現
+grep -E "Fetched [0-9]+ font face|Inlined CDN script" "$V/renders/render_high.log"   # 0.8 版兩種都要出現；0.9.104 不再印 Inlined CDN script（A 模式實測），B 模式字型那行未重新實測，GSAP 改看抽查畫面有沒有動
 python3 "$SKILL/scripts/check_render.py" "$V/01_Final_Output/<影片名>.mp4" \
   --audio "$V/project/audio/track.mp3" \
   --transitions <SHOTS.md 的轉場時間> \
@@ -5000,7 +5056,7 @@ python3 "$SKILL/scripts/check_render.py" "$V/01_Final_Output/<影片名>.mp4" \
 - 例如：片長比需求多 15 秒；沒有配樂；直式版本沒做
 
 ## 實際使用的工具
-- hyperframes <版本>、FFmpeg <版本>、Node <版本>；A 模式另寫官方腳本 commit（hf_official.py path）
+- hyperframes <版本>、FFmpeg <版本>、Node <版本>；A 模式另寫本 skill 版本（SKILL.md 的 metadata.version）
 - 聽寫引擎：groq／faster-whisper／未聽寫（失敗原因）
 - 旁白引擎（A 模式）：每句實際引擎與 fallback 原因（assets/voice/raw/engines.json）；是否經過人耳試聽
 - 字型：<字型名、來源、release 與 SHA-256>
@@ -5025,10 +5081,10 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/review-loop.md" <<'A
 
 ## 循環
 
-0. **機器檢查**：在專案資料夾跑 `hf check .`（`hf` 是共用 launcher 的簡寫，定義見 [explainer-workflow.md](explainer-workflow.md) 開頭）（加 `--at-transitions` 會多看轉場前後，片長的幾分之一到數倍時間，不要和渲染同時跑）。它一次做 lint、執行期、版面溢出、動作、對比度。有錯先修。
+0. **機器檢查**：在專案資料夾跑 `hf check --json .`（`hf` 是 `scripts/hf_cli.py` 的簡寫，走共用 launcher，定義見 [explainer-workflow.md](explainer-workflow.md) 開頭）（加 `--at-transitions` 會多看轉場前後，片長的幾分之一到數倍時間，不要和渲染同時跑）。它一次做 lint、執行期、版面溢出、動作、對比度，還會提醒停太短讀不完的字（`line_unread`）、3 秒以上沒變化（`dead_stretch`）、第 0 格是空的（`first_frame_empty`）；有錯先修，警告照共用 `hyperframes` 的 `references/review.md` §1 判斷。
    - 遮罩揭示在進場途中一定會報 `container_overflow`，屬刻意設計，在遮罩容器加 `data-layout-allow-overflow`。落定之後還報 `text_box_overflow`，就是容器太矮會切到字（中文特別容易），把容器加高。
    - 會移出畫面的文字先淡出，或標 `data-layout-allow-overflow`。`rotation_pivot_drift`、`off_pivot_rotation` 在「邊走邊轉」的物件上常誤報，看過畫面確認位置正確就可以保留，寫進交付說明。
-1. **修改中的快速預覽**（不渲染、不上傳）：`python3 "$SKILL/preview_frames.py" <專案> --at <時間,...> --out <資料夾>`；放大看字型加 `--zoom "<CSS 選擇器>"`。它包住 `hyperframes snapshot`，一定移除 `GEMINI_API_KEY`／`GOOGLE_API_KEY` 並關掉畫面分析。
+1. **修改中的快速預覽**（不渲染、不上傳）：A 模式整支片先看 `hf snapshot --review -o <checks>/review .` 的三張審查圖（每格開始後與中段、每個接縫前後、手機寬），照 `review.md` §2 的問題逐張問、筆記分 P0／P1／P2；`hf_cli.py` 會移除金鑰並拒絕 `--describe`。指定時間點或放大看字型用 `python3 "$SKILL/preview_frames.py" <專案> --at <時間,...> --out <資料夾>`（加 `--zoom "<CSS 選擇器>"`；組裝前單看一格加 `--frame <id>`）。
 2. **草稿**：`hf render . -q draft --workers <hw_check 建議> -o <renders>/draft.mp4 2>&1 | tee <renders>/render_draft.log`。審查階段一律 draft，只有最後一次用 high。
 3. **Contact sheet**：
 
@@ -5107,7 +5163,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>]
 - 聲畫同步：B 模式看每段副歌第一句的字幕是否對拍；A 模式看揭示是否落在唸到那個詞的時候。AAC 會讓聲音固定晚約 20 毫秒，從頭到尾不變，不用修。
 - 中文旁白的口音和情緒請使用者用耳朵聽，不拿分數代替。
 - 成片聽寫把某個詞聽錯、但單獨聽旁白時是對的：先做「配樂開／關」各聽寫一次的 A/B，再請人用耳朵聽；常常是聽寫模型在有配樂時誤判，不是真的唸錯，不要直接重錄。
-- 音效要在下一個字開口前至少 0.3 秒響起；和旁白重疊的音效再壓低約 6 dB。A 模式用 `python3 "$SKILL/sfx_timing.py" --project <專案>` 檢查：在 `assemble-index`、`transitions.mjs inject` 與 `place_media.py` 之後、第一次 draft 之前跑一次，之後每次重新組裝，或加、改、移了音效與旁白，都要再跑。它讀 `index.html` 的音效 `<audio>`（含寫在格檔裡的）與 `audio_meta.json` 的子句時間，列出離下一個子句不到 0.3 秒、在子句中間響起，或和旁白重疊卻沒壓低的音效（一般音量預設 0.35，壓 6 dB 約 0.175，用 `--base-volume` 改）；結束碼 1 就移動或調小那幾個音效。沒有音效時它只印「沒有音效，不用檢查」。上游說它的組裝腳本會自動查這條，但公開版沒有那支腳本，所以本 skill 另寫了這支。
+- 音效要在下一個字開口前至少 0.3 秒響起；和旁白重疊的音效再壓低約 6 dB。A 模式用 `python3 "$SKILL/sfx_timing.py" --project <專案>` 檢查：在 `explainer_build.py build`（組裝、轉場注入、`place_media.py`）之後、第一次 draft 之前跑一次，之後每次重新組裝，或加、改、移了音效與旁白，都要再跑。它讀 `index.html` 的音效 `<audio>`（含寫在格檔裡的）與 `audio_meta.json` 的子句時間，列出離下一個子句不到 0.3 秒、在子句中間響起，或和旁白重疊卻沒壓低的音效（一般音量預設 0.35，壓 6 dB 約 0.175，用 `--base-volume` 改）；結束碼 1 就移動或調小那幾個音效。沒有音效時它只印「沒有音效，不用檢查」。上游說它的組裝腳本會自動查這條，但公開版沒有那支腳本，所以本 skill 另寫了這支。
 
 ## 回報
 
@@ -5121,14 +5177,15 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/theme-json.md" <<'AG
 
 > 出處：改編自 `mathruffian-dot/claude-motion-explainer` 的 `references/theme-json.md`（MIT），路徑改成本 skill 的位置。授權見 [third-party-licenses.md](third-party-licenses.md)。
 
-`theme.json` 放在專案根目錄，可以從 `assets/explainer/theme.example.json` 複製起手。會讀這個檔的腳本有四支：
+`theme.json` 放在專案根目錄，可以從 `assets/explainer/theme.example.json` 複製起手。會讀這個檔的腳本有五支：
 
-- `patch_captions.py`：字幕要宣告哪一種字型。
+- `explainer_build.py captions`（`build` 的第一步）：字幕要宣告哪一種字型（舊專案的 `patch_captions.py` 也讀同一組欄位）。
+- `preview_frames.py --frame`：worker 預覽單格時照它套色。
 - `subset_fonts.py`：哪些字型要裁字瘦身。
 - `theme.py`：三色、強調色與字型。
 - `unify_frames.py`：補在中文字型後面的 Latin 字型，以及上下兩條細線的位置。
 
-**這個檔一定要在跑 `patch_captions.py` 之前寫好。**
+**這個檔一定要在建字幕（`explainer_build.py build` 或 `captions`）之前寫好。**
 
 ## 欄位
 
@@ -5141,14 +5198,14 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/theme-json.md" <<'AG
 
 建議填：
 
-- `font`（`theme.py` 讀）：整支片唯一使用的字型；設了之後，每一格和字幕裡的文字都會改用它。寫法如 `{"family": "GenSekiGothic", "weight": 700, "file": "GenSekiGothic2TW-B.otf"}`，字型檔放進 `assets/fonts/`。
+- `font`（`theme.py` 與 `explainer_build.py captions` 讀）：整支片唯一使用的字型；設了之後，每一格和字幕裡的文字都會改用它，字幕從一開始就宣告它。寫法如 `{"family": "GenSekiGothic", "weight": 700, "file": "GenSekiGothic2TW-B.otf"}`，字型檔放進 `assets/fonts/`。
 
 選填：
 
 - `accents`（`theme.py` 讀）：指定每一格裡哪些元素套強調色，寫法見本頁最後一節。
 - `font_stacks`（`unify_frames.py` 讀）：worker 寫的中文字型後面，要接哪一個 Latin 字型，像 `{"NotoSansTC": "Hanken Grotesk"}`。
 - `hairlines`（`unify_frames.py` 讀）：每一格上、下兩條細線放在哪裡，像 `{"bottom": "880px", "top": "3cqw"}`。
-- `caption`（`patch_captions.py` 讀）：套色以前字幕先宣告的字型，像 `{"latin": "Hanken Grotesk", "cjk": "GenSekiGothic", "weight": 700, "cjk_file": "GenSekiGothic2TW-B.otf"}`；指到的字型檔必須已經放在 `assets/fonts/`。只要有設 `font`，字幕最後仍會被換成 `font`。
+- `caption`（沒有 `font` 時 `explainer_build.py captions` 用它的 `cjk`／`cjk_file`；舊專案的 `patch_captions.py` 也讀）：套色以前字幕先宣告的字型，像 `{"latin": "Hanken Grotesk", "cjk": "GenSekiGothic", "weight": 700, "cjk_file": "GenSekiGothic2TW-B.otf"}`；指到的字型檔必須已經放在 `assets/fonts/`。只要有設 `font`，字幕最後仍會被換成 `font`。
 
 ## `source`：從 frame preset 的色票抄過來
 
@@ -5262,7 +5319,8 @@ B 模式（單一主檔短片、歌詞 MV）的流程、腳本與起始專案是
 
 ## 依賴（不含在本 skill 裡，由使用者的電腦安裝或下載）
 
-- [HyperFrames](https://github.com/heygen-com/hyperframes) CLI 與官方 skills（`faceless-explainer`、`hyperframes`、`hyperframes-animation`、`hyperframes-creative`、`media-use`）：Apache-2.0，HeyGen。CLI 經共用 `hyperframes` skill 的 launcher（`scripts/plugin-cli.mjs`，同為 Apache-2.0）由 npm 下載執行；官方 skills 由 `hf_official.py fetch` 稀疏 clone 到共用資料區，不複製進本 skill 或任何 skills 目錄。上游 2026-10-21（commit `6882293`）起不再發布 `faceless-explainer`、`hyperframes-animation`、`hyperframes-creative`，`fetch` 改用最後一個仍包含它們的 commit，授權同樣是 Apache-2.0。
+- [HyperFrames](https://github.com/heygen-com/hyperframes) CLI 與共用 `hyperframes` skill：Apache-2.0，HeyGen。CLI 經共用 skill 的 launcher（`scripts/plugin-cli.mjs`，同為 Apache-2.0）由 npm 下載執行，本 skill 用 `scripts/hf_cli.py` 呼叫它。A 模式的 frame preset（`FRAME.md`）與字幕皮膚（`caption-skin.html`）來自共用 skill 的 `assets/frame-presets/`，`explainer_build.py preset` 開專案時複製進影片專案，不複製進本 skill。
+- 上游已退役的 `faceless-explainer` 工作流（Apache-2.0，最後一版 commit `207c8a4`，2026-10-21 由 `6882293` 移除）：本 skill 2026-11-29 起不再執行也不再快取它（`hf_official.py` 已退役）。`scripts/explainer_build.py` 是讀過那些腳本的行為後用自己的程式重寫的（字幕分組、組裝、轉場注入與驗證、長度同步、工作包），輸出的檔案格式與本 skill 其他腳本相容，沒有複製上游的程式碼或文字。它內建的備用字幕皮膚照 preset 皮膚的介面自己寫成（同樣的 class 名稱、保留位置與 CSS 變數，供 `theme.py` 與 runtime 辨認），轉場補間也是自己寫的。
 - [GSAP](https://gsap.com)：每個 composition 從 CDN 載入，依 GSAP 的授權。
 - 字型（SIL Open Font License 1.1，由 `fetch_fonts.py` 下載，授權檔一起放進 `assets/fonts/`）：[源石黑體 GenSeki Gothic](https://github.com/ButTaiwan/genseki-font)（ButTaiwan）；`@fontsource` 的 Newsreader、DM Mono、Hanken Grotesk；選用的 Noto Sans TC／Noto Serif TC（google/fonts）。B 模式 starter 從 Google Fonts 載入霞鶩文楷 TC 與 Noto Sans TC（OFL）。
 - 旁白：共用 `voice-reply`（其中 edge-tts 是 GPL-3.0 的 Python 套件，呼叫 Microsoft 的線上語音服務；ElevenLabs 是付費服務；macOS 本機聲音（Apple 神經語音與 `say`）是系統內建），商用前請確認各服務條款。
@@ -5704,22 +5762,34 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_AI_VIDEO_PY_F6BC462306
 # code-animation-video/scripts/apply_shots.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/apply_shots.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/apply_shots.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_APPLY_SHOTS_PY_E4A59D8FC8'
-"""Write each frame's time-coded shot sequence into STORYBOARD.md from shots.json.
+"""Turn shots.json into each frame's timed Scene lines (and metadata lines) inside STORYBOARD.md.
 
 Shots are authored per narration clause (an index into audio_meta.json voices[].words), so every
-reveal lands on the clause that names it. This turns them into real-second Scene windows and the
-metadata bullets the HyperFrames frame-packet builder reads. Re-run after any narration change.
+reveal lands on the clause that names it (the voice is the clock). This turns them into
+real-second Scene windows plus the frame's metadata lines, which explainer_build.py packets copies
+into each frame's work packet. Re-run after any narration change.
 
 shots.json:
 {
   "3": {
-    "blueprint": "compose",                      # "<id> (Adapt)" / "<id> (Reproduce)" / "compose"
-    "note": "cutaway diagram built layer by layer",
-    "rules": "svg-path-draw, svg-icon-enrichment", # hyperframes-animation rule ids
+    "device": "one diagram that grows",          # how the frame explains (hyperframes
+                                                 #   references/types/explainer.md "Devices that explain")
+    "motion": "path draw-on, then a count-up",   # the moves, in hyperframes references/motion.md terms
+    "note": "cutaway diagram built layer by layer",   # "3D" / "math" route the frame to those kits
     "focal": "...", "roles": "...", "sfx": "...",
+    "reads": "...", "sound": "...",              # optional: storyboard-format.md's two film-plan keys
     "scenes": [[0, "what is on screen / what moves"], [2, "..."], ...]   # [clause index, text]
   }, ...
 }
+"blueprint" and "rules" (ids from the retired hyperframes-animation skill) are still copied as plain
+notes when an old shots.json has them; nothing looks them up any more.
+
+Frames are found with the same reader as explainer_build.py (`## Frame N — title`, `## Frame N: title`,
+`## Frame N - title`, `## Scene N …`, at H2 or H3; a section ends at the next heading of its level or
+higher, so a `## Notes` after the last frame stays untouched). On every run the lines this script owns
+are replaced: device, motion, focal, roles, sfx, blueprint, rules, the Shot note and the Scene lines.
+`reads` and `sound` are storyboard keys (see the storyboard-format reference of the shared skill):
+a hand-written one is kept unless shots.json gives that frame its own value.
   python3 apply_shots.py --project <dir>
 
 Adapted from mathruffian-dot/claude-motion-explainer (MIT); see references/third-party-licenses.md.
@@ -5731,6 +5801,56 @@ from pathlib import Path
 import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from explainer_build import META, parse_storyboard  # noqa: E402  one storyboard reader for the whole skill
+
+KEYS = ("device", "motion", "focal", "roles", "reads", "sound", "sfx", "blueprint", "rules")
+OWNED = {"device", "motion", "focal", "roles", "sfx", "blueprint", "rules"}
+SHARED = {"reads", "sound"}
+OURS = re.compile(r"^(Shot note:|Scene \d+ \()")
+
+
+def stop(message):
+    sys.exit(f"STOP: {message}")
+
+
+def scene_lines(n, spec, voice):
+    words, dur = voice.get("words") or [], voice.get("duration_s")
+    scenes = spec.get("scenes") or []
+    if not scenes:
+        stop(f"shots.json frame {n} has no scenes")
+    if not words or dur is None:
+        stop(f"audio_meta.json has no clauses or duration_s for frame {n}; run voice_meta.py")
+    cues = [c[0] for c in scenes]
+    if any(not isinstance(c, int) or c < 0 or c >= len(words) for c in cues):
+        stop(f"frame {n}: scene cues {cues} must be clause numbers 0–{len(words) - 1}")
+    if cues != sorted(cues):
+        stop(f"frame {n}: scene cues {cues} must go forward")
+    out = []
+    for k, (i, text) in enumerate(scenes):
+        t0 = 0.0 if k == 0 else words[i]["start"]
+        t1 = words[scenes[k + 1][0]]["start"] if k + 1 < len(scenes) else dur
+        out.append(f"Scene {k + 1} ({t0:.1f}–{t1:.1f}s) [VO: 「{words[i]['text']}」]: {text}")
+    return out
+
+
+def rewrite(section, spec, scenes):
+    """The frame's lines below its heading, with this script's lines replaced."""
+    keep = []
+    for line in section:
+        meta = META.match(line)
+        key = meta.group(1).lower() if meta else None
+        if key in OWNED or (key in SHARED and spec.get(key)) or OURS.match(line):
+            continue
+        keep.append(line)
+    metas = [i for i, line in enumerate(keep) if META.match(line)]
+    at = metas[-1] + 1 if metas else 0
+    keep[at:at] = [f"- {k}: {spec[k]}" for k in KEYS if spec.get(k)]
+    while keep and not keep[-1].strip():
+        keep.pop()
+    tail = [""] + ([f"Shot note: {spec['note']}"] if spec.get("note") else []) + scenes
+    return keep + tail + [""]
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -5740,31 +5860,26 @@ def main():
     shots = {k: v for k, v in json.loads((project / "shots.json").read_text(encoding="utf-8")).items()
              if not k.startswith("_")}
     meta = json.loads((project / "audio_meta.json").read_text(encoding="utf-8"))
-    voices = {v["frame"]: v for v in meta["voices"]}
+    voices = {int(v["frame"]): v for v in meta.get("voices", [])}
     sb_path = project / "STORYBOARD.md"
-    sb = sb_path.read_text(encoding="utf-8")
+    text = sb_path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    _, frames = parse_storyboard(text)
+    by_number = {f["number"]: f for f in frames if f["number"] is not None}
+    jobs = []
     for key, spec in shots.items():
+        if not str(key).isdigit():
+            stop(f"shots.json key {key!r} is not a frame number")
         n = int(key)
-        v = voices[n]
-        words, dur = v["words"], v["duration_s"]
-        cues = [i for i, _ in spec["scenes"]]
-        assert max(cues) < len(words), f"frame {n}: cue {max(cues)} but only {len(words)} clauses"
-        lines = []
-        for k, (i, text) in enumerate(spec["scenes"]):
-            t0 = 0.0 if k == 0 else words[i]["start"]
-            t1 = words[spec["scenes"][k + 1][0]]["start"] if k + 1 < len(spec["scenes"]) else dur
-            lines.append(f"Scene {k + 1} ({t0:.1f}–{t1:.1f}s) [VO: 「{words[i]['text']}」]: {text}")
-        meta_lines = "\n".join(f"- {k}: {spec[k]}" for k in ("blueprint", "rules", "focal", "roles", "sfx") if spec.get(k))
-        sec = re.compile(rf"(## Frame {n} — [^\n]*\n)(.*?)(?=\n## Frame |\Z)", re.S)
-        m = sec.search(sb)
-        assert m, f"frame {n}: section not found"
-        body = re.sub(r"^- (blueprint|rules|focal|roles|sfx): .*\n", "", m.group(2), flags=re.M)
-        cut = list(re.finditer(r"^- [a-z_]+: .*\n", body, re.M))[-1].end()
-        body = body[:cut] + meta_lines + "\n" + body[cut:]
-        body = re.sub(r"\n(Shot note:|Scene \d+ \().*", "", body, flags=re.S).rstrip("\n")
-        note = f"Shot note: {spec['note']}\n" if spec.get("note") else ""
-        sb = sb[:m.start(2)] + body + "\n\n" + note + "\n".join(lines) + "\n" + sb[m.end(2):]
-    sb_path.write_text(sb, encoding="utf-8")
+        if n not in by_number:
+            stop(f"shots.json frame {n}: STORYBOARD.md has no `## Frame {n}` section")
+        if n not in voices:
+            stop(f"audio_meta.json has no narration for frame {n}; run voice_meta.py")
+        jobs.append((by_number[n], spec, scene_lines(n, spec, voices[n])))
+    for frame, spec, scenes in sorted(jobs, key=lambda j: j[0]["first"], reverse=True):  # bottom-up keeps indexes
+        lo, hi = frame["first"] + 1, frame["last"] + 1
+        lines[lo:hi] = rewrite(lines[lo:hi], spec, scenes)
+    sb_path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
     print("shot sequences written for frames", ", ".join(shots))
 
 
@@ -6483,6 +6598,1010 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_CODEX_IMAGES_PY_855B5936F5
 
+# code-animation-video/scripts/explainer_build.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/explainer_build.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/explainer_build.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_EXPLAINER_BUILD_PY_07E7247C52'
+#!/usr/bin/env python3
+"""Mode A (narrated explainer) project steps, in this skill's own code.
+
+HyperFrames upstream retired its `faceless-explainer` workflow skill on 2026-10-21 (commit 6882293)
+and moved the knowledge into the shared `hyperframes` skill's references. The mechanical work that
+workflow's scripts used to do is done here instead, writing the same files the rest of this skill
+reads (index.html, compositions/captions.html, caption_groups.json), so theme.py, place_media.py,
+review_times.py, sfx_timing.py and meta_srt.py keep working. Nothing is fetched from the retired
+workflow; the frame presets come from the local `hyperframes` skill (assets/frame-presets/).
+
+  new <dir> [--resolution landscape]      `hyperframes init` through the shared launcher (skills
+                                          untouched), then swap the generated AGENTS.md / CLAUDE.md
+  preset --project P --name cobalt-grid   frame preset: FRAME.md -> frame.md, caption skin ->
+                                          .hyperframes/caption-skin.html (--list prints the names)
+  sync-durations --project P              each frame's `- duration:` from audio_meta.json duration_s
+  packets --project P                     one work packet per frame in .hyperframes/frame-packets/
+  captions --project P                    caption_groups.json + compositions/captions.html
+  assemble --project P                    index.html: frame hosts, voice, captions, music, effects
+  transitions inject|verify --project P   overlap neighbouring frames for each `transition_in`
+  build --project P                       captions -> assemble -> theme.py -> transitions inject ->
+                                          transitions verify -> place_media.py (each when it applies)
+
+Storyboard: `## Frame N — title` sections with `- key: value` lines (`src`, `duration`,
+`transition_in`, `status`, ...), as in hyperframes/references/storyboard-format.md.
+transition_in: cut | crossfade | blur-crossfade | push-slide [LEFT|RIGHT|UP|DOWN], optional `0.4s`.
+`transitions inject` is idempotent: it always starts from the storyboard durations and replaces
+its own earlier block, so running it twice never stretches a frame twice.
+"""
+from __future__ import annotations
+
+import argparse
+import colorsys
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from hf_cli import cli_command, cli_env  # noqa: E402  the sibling launcher helper
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese on a non-UTF-8 console
+
+SKILL_DIR = HERE.parent
+PRESETS = SKILL_DIR.parent / "hyperframes" / "assets" / "frame-presets"
+DISPATCH_TEMPLATE = SKILL_DIR / "assets" / "explainer" / "dispatch_context.md"
+GSAP_TAG = ('<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js" '
+            'integrity="sha384-sG0Hv1tP1lZCk9KQmrIbY/XNwi+OY84GQqhMscbnsoBFqAz8KNCil1kvfL3Hbbk2" '
+            'crossorigin="anonymous"></script>')
+ANCHOR = 'window.__timelines["main"] = gsap.timeline({ paused: true });'
+TX_START, TX_END = "// transitions (explainer_build.py) start", "// transitions (explainer_build.py) end"
+BAND_FRACTION = 0.1667          # bottom share of the canvas the captions own
+PAUSE_BREAK = 0.15              # a pause this long starts a new caption group
+GROUP_TAIL = 0.12               # a group stays this long after its last clause
+FIRST_GROUP_MIN = 0.1           # the film's first caption never sits at 0 s
+SENTENCE_END = "。！？!?…"
+TRANSITIONS = {"crossfade": 0.5, "blur-crossfade": 0.6, "push-slide": 0.5}
+ALIASES = {"blur-swap": "blur-crossfade", "dissolve": "crossfade", "fade": "crossfade", "push": "push-slide"}
+MAX_TRANSITION = 2.0
+EPS = 0.011
+PROJECT_NOTE = """# HyperFrames project (code-animation-video)
+
+This video project was created by the `code-animation-video` skill (`explainer_build.py new`).
+Follow that skill's `references/explainer-workflow.md`.
+
+- Run every HyperFrames command through `python3 <skill>/scripts/hf_cli.py <command>`, never
+  `npx hyperframes` in this folder: it uses the shared launcher, keeps skills untouched, turns
+  telemetry off and refuses commands that upload or write into the skills folder.
+- Do not run `hyperframes skills update` or install HyperFrames skills.
+- `snapshot` never gets `--describe` (it would send frames to Gemini).
+"""
+
+
+class StopError(Exception):
+    """A contract break the person or worker has to fix; printed as STOP and exit 1."""
+
+
+# ---------- storyboard ----------
+
+FRAME_HEAD = re.compile(r"^(#{2,3})[ \t]+(?:frame|beat|scene)\b(.*)$", re.I)
+ANY_HEAD = re.compile(r"^(#{1,6})\s")
+META = re.compile(r"^\s*[-*]\s+([A-Za-z_][\w-]*)\s*:\s*(.+?)\s*$")
+
+
+def seconds(value) -> float | None:
+    m = re.search(r"(\d+(?:\.\d+)?)", str(value or ""))
+    return float(m.group(1)) if m else None
+
+
+def parse_storyboard(text: str) -> tuple[dict, list[dict]]:
+    """Frontmatter keys and frames (number, title, meta, src, id, duration, transition, lines)."""
+    lines = text.splitlines()
+    front, body = {}, 0
+    i = 0
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i < len(lines) and lines[i].strip() == "---":
+        for j in range(i + 1, len(lines)):
+            if lines[j].strip() == "---":
+                for raw in lines[i + 1:j]:
+                    if ":" in raw and not raw.startswith((" ", "\t")):
+                        k, v = raw.split(":", 1)
+                        front[k.strip().lower()] = v.split(" #")[0].strip().strip("\"'")
+                body = j + 1
+                break
+    frames, cur = [], None
+    for n in range(body, len(lines)):
+        line = lines[n]
+        head = FRAME_HEAD.match(line)
+        if head:
+            num = re.match(r"\s*(\d+)?[\s.:—–-]*(.*)$", head.group(2))
+            cur = {"level": len(head.group(1)), "number": int(num.group(1)) if num.group(1) else None,
+                   "title": num.group(2).strip(), "meta": {}, "first": n, "last": n}
+            frames.append(cur)
+            continue
+        other = ANY_HEAD.match(line)
+        if cur and other and len(other.group(1)) <= cur["level"]:
+            cur = None
+            continue
+        if cur:
+            cur["last"] = n
+            meta = META.match(line)
+            if meta:
+                cur["meta"].setdefault(meta.group(1).lower(), meta.group(2).strip())
+    for f in frames:
+        meta = f["meta"]
+        f["src"] = meta.get("src")
+        f["id"] = Path(f["src"]).stem if f["src"] else None
+        f["duration"] = seconds(meta.get("duration"))
+        f["transition"] = meta.get("transition_in") or meta.get("transitionin") or meta.get("transition") or ""
+        f["status"] = meta.get("status", "outline")
+        f["block"] = "\n".join(lines[f["first"]:f["last"] + 1]).rstrip()
+    return front, frames
+
+
+CANVAS_NAMES = {"landscape": (1920, 1080), "portrait": (1080, 1920), "square": (1080, 1080),
+                "landscape-4k": (3840, 2160), "portrait-4k": (2160, 3840), "square-4k": (2160, 2160),
+                "16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350)}
+
+
+def canvas(front: dict) -> tuple[int, int]:
+    """Canvas from the frontmatter `format` (or `aspect`): WxH, an init --resolution name or a ratio.
+    Missing means 1920x1080; anything unreadable stops instead of silently becoming landscape."""
+    raw = str(front.get("format") or front.get("aspect") or "").strip()
+    fmt = raw.lower().replace("：", ":").replace(" ", "")
+    if not fmt:
+        return 1920, 1080
+    if fmt in CANVAS_NAMES:
+        return CANVAS_NAMES[fmt]
+    m = re.fullmatch(r"(\d+)[x×](\d+)", fmt)
+    if m and all(240 <= int(v) <= 8192 for v in m.groups()):
+        return int(m.group(1)), int(m.group(2))
+    raise StopError(f"STORYBOARD.md format {raw!r} is not a canvas: write 1920x1080, one of "
+                    f"{', '.join(CANVAS_NAMES)}, or WxH between 240 and 8192")
+
+
+def band(height: int) -> tuple[int, int]:
+    """(top y, height) of the caption band."""
+    h = round(height * BAND_FRACTION)
+    return height - h, h
+
+
+def load_storyboard(project: Path) -> tuple[dict, list[dict]]:
+    path = project / "STORYBOARD.md"
+    if not path.exists():
+        raise StopError(f"{path} not found")
+    front, frames = parse_storyboard(path.read_text(encoding="utf-8"))
+    if not frames:
+        raise StopError("STORYBOARD.md has no `## Frame N — title` sections")
+    return front, frames
+
+
+def load_meta(project: Path) -> dict | None:
+    path = project / "audio_meta.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def schedule(frames: list[dict]) -> list[tuple[dict, float, float]]:
+    """(frame, start, duration) back to back in storyboard order; every frame needs a duration."""
+    out, t = [], 0.0
+    for f in frames:
+        if not f["duration"] or f["duration"] <= 0:
+            raise StopError(f"frame {f['number']} has no positive `- duration:`; run sync-durations")
+        out.append((f, round(t, 3), round(f["duration"], 3)))
+        t += f["duration"]
+    return out
+
+
+def caption_source(timed: list[tuple[dict, float, float]], meta: dict) -> str:
+    """Fingerprint of what the captions are built from: frame order, starts, lengths and clauses."""
+    voices = {int(v["frame"]): v.get("words", []) for v in meta.get("voices", [])}
+    data = [[f["number"], start, dur, voices.get(f["number"], [])] for f, start, dur in timed]
+    return hashlib.sha1(json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+def check_fit(timed: list[tuple[dict, float, float]], meta: dict) -> list[str]:
+    """Stop when a narration line runs past its frame (the voice would be cut and its captions would
+    spill into the next frame); return notes for frames whose length differs from audio_meta's."""
+    voices = {int(v["frame"]): v for v in meta.get("voices", [])}
+    long, notes = [], []
+    for f, _, dur in timed:
+        v = voices.get(f["number"])
+        if not v:
+            continue
+        ends = [float(w["end"]) for w in v.get("words", [])]
+        speech = max([float(v.get("speech_s") or 0)] + ends)
+        if speech > dur + 0.01:
+            long.append(f"frame {f['number']}: narration {speech:.2f}s, frame {dur:g}s")
+        elif v.get("duration_s") and abs(float(v["duration_s"]) - dur) > 0.01:
+            notes.append(f"frame {f['number']} is {dur:g}s but audio_meta.json says {float(v['duration_s']):g}s; "
+                         "run sync-durations unless the difference is intended")
+    if long:
+        raise StopError("narration is longer than its frame, so the voice would be cut and the captions would "
+                        "run into the next frame:\n" + "\n".join(f"  - {x}" for x in long)
+                        + "\nrun `explainer_build.py sync-durations` (it writes the real narration lengths)")
+    return notes
+
+
+# ---------- frame.md colours and fonts ----------
+
+def frame_colors(project: Path) -> dict[str, str]:
+    path = project / "frame.md"
+    if not path.exists():
+        return {}
+    m = re.search(r"(?m)^colors:[ \t]*\n((?:[ \t]+\S.*\n?)+)", path.read_text(encoding="utf-8"))
+    if not m:
+        return {}
+    out = {}
+    for line in m.group(1).splitlines():
+        kv = re.match(r"\s+([\w-]+):\s*[\"']?([^\"'#\s][^\"']*?|#[0-9A-Fa-f]{3,8})[\"']?\s*(?:#.*)?$", line)
+        if kv:
+            out[kv.group(1)] = kv.group(2).strip()
+    return out
+
+
+def _rgb(value: str):
+    h = value.strip().lstrip("#")
+    if not re.fullmatch(r"[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}", h):
+        return None
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+def color_roles(colors: dict[str, str]) -> dict[str, str]:
+    """canvas / ink / accent: by preset key name first, then by lightness and saturation."""
+    solid = {k: v for k, v in colors.items() if _rgb(v)}
+    names = {"canvas": ("paper", "canvas", "ground", "background", "bg", "bg-primary", "cream"),
+             "ink": ("ink", "text", "text-primary", "ink-black", "primary", "dark", "black", "text-dark"),
+             "accent": ("accent", "ink-soft", "secondary", "highlight", "fire-orange", "red", "coral")}
+    roles: dict[str, str] = {}
+    for role, keys in names.items():
+        hit = next((solid[k] for k in keys if k in solid and solid[k] not in roles.values()), None)
+        if hit:
+            roles[role] = hit
+    light = lambda v: colorsys.rgb_to_hls(*_rgb(v))[1]  # noqa: E731
+    sat = lambda v: colorsys.rgb_to_hls(*_rgb(v))[2]  # noqa: E731
+    rest = [v for v in solid.values() if v not in roles.values()]
+    if "canvas" not in roles and rest:
+        roles["canvas"] = max(rest, key=light)
+        rest.remove(roles["canvas"])
+    if "ink" not in roles and rest:
+        roles["ink"] = min(rest, key=light)
+        rest.remove(roles["ink"])
+    if "accent" not in roles and rest:
+        roles["accent"] = max(rest, key=sat)
+    return roles
+
+
+def caption_font(project: Path) -> tuple[str, str, int] | None:
+    """(family, file, weight) for the captions: theme.json "font", else its "caption" CJK face."""
+    path = project / "theme.json"
+    if not path.exists():
+        return None
+    th = json.loads(path.read_text(encoding="utf-8"))
+    if th.get("font", {}).get("family") and th["font"].get("file"):
+        fo = th["font"]
+        return fo["family"], fo["file"], int(fo.get("weight", 700))
+    cap = th.get("caption", {})
+    if cap.get("cjk") and cap.get("cjk_file"):
+        return cap["cjk"], cap["cjk_file"], int(cap.get("weight", 700))
+    return None
+
+
+# ---------- new / preset ----------
+
+def cmd_new(a) -> int:
+    target = Path(a.dir).expanduser().resolve()
+    if target.exists() and any(target.iterdir()):
+        raise StopError(f"{target} exists and is not empty (init refuses non-empty folders)")
+    cli = cli_command()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    cmd = cli + ["init", str(target), "--non-interactive", "--example=blank", "--skip-skills"]
+    if a.resolution:
+        cmd += ["--resolution", a.resolution]
+    env = cli_env()
+    r = subprocess.run(cmd, cwd=target.parent, env=env, text=True, capture_output=True)
+    if r.returncode or not (target / "index.html").is_file():
+        raise StopError(f"hyperframes init failed:\n{(r.stdout + r.stderr)[-1500:]}")
+    for name in ("AGENTS.md", "CLAUDE.md"):  # init's notes tell agents to run `skills update`
+        f = target / name
+        if f.exists():
+            f.write_text(PROJECT_NOTE if name == "AGENTS.md" else "@AGENTS.md\n", encoding="utf-8")
+    version = subprocess.run(cli + ["--version"], env=env, text=True, capture_output=True).stdout.strip().splitlines()
+    print(f"project={target}")
+    print(f"hyperframes={version[-1] if version else 'unknown'} (skills untouched: HYPERFRAMES_SKIP_SKILLS=1)")
+    print("replaced AGENTS.md / CLAUDE.md with a pointer to code-animation-video")
+    return 0
+
+
+def cmd_preset(a) -> int:
+    root = Path(a.presets).expanduser() if a.presets else PRESETS
+    names = sorted(p.name for p in root.iterdir() if (p / "FRAME.md").is_file()) if root.is_dir() else []
+    if a.list or not a.name:
+        if not names:
+            raise StopError(f"no frame presets under {root}")
+        print("\n".join(names))
+        return 0
+    src = root / a.name
+    if not (src / "FRAME.md").is_file():
+        raise StopError(f"preset {a.name!r} not found under {root}; choose one of: {', '.join(names)}")
+    project = Path(a.project).resolve()
+    if (project / "frame.md").exists() and not a.force:
+        raise StopError(f"{project / 'frame.md'} already exists (pass --force to replace it)")
+    shutil.copyfile(src / "FRAME.md", project / "frame.md")
+    print(f"frame.md <- {a.name}/FRAME.md")
+    if (src / "caption-skin.html").is_file():
+        (project / ".hyperframes").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src / "caption-skin.html", project / ".hyperframes" / "caption-skin.html")
+        print(f".hyperframes/caption-skin.html <- {a.name}/caption-skin.html")
+    roles = color_roles(frame_colors(project))
+    print("source palette: " + ", ".join(f"{k} {v}" for k, v in roles.items()))
+    print("next: append assets/explainer/frame-override.zh-TW.md to frame.md and fill it; "
+          "copy theme.example.json to theme.json with these colours under \"source\"")
+    return 0
+
+
+# ---------- sync-durations ----------
+
+def cmd_sync(a) -> int:
+    project = Path(a.project).resolve()
+    meta = load_meta(project)
+    if not meta:
+        raise StopError("audio_meta.json not found; run voice_meta.py first")
+    want = {int(v["frame"]): float(v["duration_s"]) for v in meta.get("voices", []) if v.get("duration_s")}
+    path = project / "STORYBOARD.md"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    _, frames = parse_storyboard("\n".join(lines))
+    updated, inserted = [], []
+    for f in reversed(frames):  # bottom-up so inserted lines never shift the ones still to visit
+        if f["number"] not in want:
+            continue
+        value = f"{want[f['number']]:g}s"
+        for n in range(f["first"] + 1, f["last"] + 1):
+            m = re.match(r"^(\s*[-*]\s+duration\s*:\s*).*$", lines[n], re.I)
+            if m:
+                lines[n] = m.group(1) + value
+                updated.append(f["number"])
+                break
+        else:
+            lines.insert(f["first"] + 1, f"- duration: {value}")
+            inserted.append(f["number"])
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    missing = sorted(set(want) - {f["number"] for f in frames})
+    print(f"durations synced: {len(updated)} updated, {len(inserted)} inserted"
+          + (f"; audio_meta frames with no storyboard section: {missing}" if missing else ""))
+    return 0
+
+
+# ---------- packets ----------
+
+def cmd_packets(a) -> int:
+    project = Path(a.project).resolve()
+    front, frames = load_storyboard(project)
+    w, h = canvas(front)
+    top, _ = band(h)
+    meta = load_meta(project) or {}
+    voices = {int(v["frame"]): v for v in meta.get("voices", [])}
+    out = project / ".hyperframes" / "frame-packets"
+    out.mkdir(parents=True, exist_ok=True)
+    for f in frames:
+        if not f["src"]:
+            raise StopError(f"frame {f['number']} has no `- src:` (compositions/frames/NN-name.html)")
+        clauses = voices.get(f["number"], {}).get("words", [])
+        rows = "\n".join(f"| {i} | {c['start']:.2f} | {c['end']:.2f} | {c['text']} |" for i, c in enumerate(clauses))
+        text = (f"# Work packet: {f['id']} (frame {f['number']} — {f['title']})\n\n"
+                f"- project: {project}\n- write only: {f['src']}\n- composition id: {f['id']}\n"
+                f"- duration: {f['duration'] or '?'}s\n- canvas: {w}x{h}\n"
+                f"- caption keep-out: every element stays at y <= {top - 4} px\n\n"
+                "## Narration clauses (frame seconds, from audio_meta.json)\n\n"
+                + ("| # | start | end | clause |\n| - | - | - | - |\n" + rows if rows else "(no narration yet)")
+                + "\n\n## Storyboard block (verbatim)\n\n" + f["block"] + "\n")
+        (out / f"{f['id']}.md").write_text(text, encoding="utf-8")
+        print(f"packet {f['id']}.md ({len(clauses)} clauses)")
+    ctx = out / "_dispatch_context.md"
+    if not ctx.exists():
+        shutil.copyfile(DISPATCH_TEMPLATE, ctx)
+        print("copied the dispatch template to _dispatch_context.md: fill every <…> before dispatch")
+    return 0
+
+
+# ---------- captions ----------
+
+def caption_groups(timed: list[tuple[dict, float, float]], meta: dict, max_chars: int) -> list[dict]:
+    voices = {int(v["frame"]): v for v in meta.get("voices", [])}
+    groups, cur = [], None
+    for f, start, _ in timed:
+        for w in voices.get(f["number"], {}).get("words", []):
+            text = str(w.get("text", "")).strip()
+            if not text or not re.search(r"\w", text):
+                continue
+            item = {"text": text, "start": round(start + float(w["start"]), 3),
+                    "end": round(start + float(w["end"]), 3), "frame": f["number"]}
+            size = len(re.sub(r"\s", "", text))
+            if cur and (item["frame"] != cur["frame"] or item["start"] - cur["words"][-1]["end"] >= PAUSE_BREAK
+                        or cur["chars"] + size > max_chars):
+                groups.append(cur)
+                cur = None
+            if cur is None:
+                cur = {"frame": item["frame"], "chars": 0, "words": []}
+            cur["words"].append(item)
+            cur["chars"] += size
+            if text[-1] in SENTENCE_END:
+                groups.append(cur)
+                cur = None
+    if cur:
+        groups.append(cur)
+    out = []
+    for gi, g in enumerate(groups):
+        first, last = g["words"][0], g["words"][-1]
+        start = max(first["start"], FIRST_GROUP_MIN) if gi == 0 else first["start"]
+        end = round(last["end"] + GROUP_TAIL, 3)
+        if gi + 1 < len(groups):
+            end = min(end, groups[gi + 1]["words"][0]["start"])
+        out.append({"id": f"caption-group-{gi}", "frame": g["frame"], "start": round(start, 3),
+                    "end": max(end, round(start + 0.05, 3)), "text": " ".join(w["text"] for w in g["words"]),
+                    "words": [{"id": f"caption-word-{gi}-{wi}", "text": w["text"],
+                               "start": max(w["start"], round(start, 3)), "end": w["end"]}
+                              for wi, w in enumerate(g["words"])]})
+    return out
+
+
+PLAIN_GSAP = '<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>'
+DEFAULT_SKIN = """__GSAP__
+<style data-brand-tokens></style>
+<style>
+  #captions-root { position: absolute; inset: 0; pointer-events: none; }
+  .caption-stage { position: absolute; left: 0; right: 0; top: var(--cap-band-top, 900px); height: var(--cap-band-height, 180px); }
+  .caption-group { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; }
+  .caption-pill { max-width: 80%; padding: 12px 36px 16px; background: var(--cap-canvas, #121212); }
+  .caption-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.1em 0.4em;
+    font-family: var(--font-body, sans-serif); font-size: 56px; line-height: 1.3; }
+  .caption-word { display: inline-block; padding: 0 0.08em; color: var(--cap-accent, #8a8a8a); }
+  .caption-word.is-active { color: var(--cap-canvas, #121212); background: var(--cap-ink, #f2f0ea);
+    box-shadow: 0 0 0 0.06em var(--cap-ink, #f2f0ea); }
+  .caption-word.is-spoken { color: var(--cap-ink, #f2f0ea); background: transparent; box-shadow: none; }
+</style>
+<div id="captions-root" data-composition-id="captions" data-start="0" data-duration="0" data-width="0" data-height="0">
+  <div id="caption-stage" class="caption-stage"></div>
+</div>
+<script>
+  var GROUPS = [];
+  var DURATION = 0;
+  (function () {
+    var stage = document.getElementById("caption-stage");
+    var tl = gsap.timeline({ paused: true });
+    GROUPS.forEach(function (g, gi) {
+      var box = document.createElement("div"); box.className = "caption-group"; box.id = g.id;
+      var pill = document.createElement("div"); pill.className = "caption-pill";
+      var line = document.createElement("div"); line.className = "caption-line";
+      g.words.forEach(function (w) {
+        var s = document.createElement("span"); s.className = "caption-word"; s.id = w.id;
+        s.textContent = String(w.text); line.appendChild(s);
+      });
+      pill.appendChild(line); box.appendChild(pill); stage.appendChild(box);
+      var next = GROUPS[gi + 1];
+      var end = next ? Math.min(Number(next.start), Number(g.end) + 0.3) : DURATION;
+      if (end <= g.start) end = g.start + 0.01;
+      tl.set(box, { opacity: 1 }, g.start);
+      tl.set(box, { opacity: 0 }, end);
+      g.words.forEach(function (w, i) {
+        var el = document.getElementById(w.id);
+        tl.set(el, { className: "caption-word" }, g.start);
+        tl.set(el, { className: "caption-word is-active" }, Math.max(g.start, Number(w.start)));
+        var off = i + 1 < g.words.length ? Number(g.words[i + 1].start) : Math.min(end, Number(w.end) + 0.1);
+        tl.set(el, { className: "caption-word is-spoken" }, Math.max(g.start, off));
+      });
+    });
+    tl.to({}, { duration: DURATION }, 0);
+    window.__timelines = window.__timelines || {};
+    window.__timelines["captions"] = tl;
+  })();
+</script>
+""".replace("__GSAP__", GSAP_TAG)
+
+
+def fill_skin(skin: str, groups: list[dict], total: float, w: int, h: int, head_css: str, stack: str | None) -> str:
+    out = skin
+    prev = None
+    while prev != out:  # a skin's own authoring comment can hold tag-like text the linter would read
+        prev = out
+        out = re.sub(r"<!--.*?-->", "", out, flags=re.S)
+    out = out.replace(PLAIN_GSAP, GSAP_TAG)  # preset skins load GSAP without an integrity hash
+
+    def once(pattern: str, repl: str, label: str) -> None:
+        nonlocal out
+        found = len(re.findall(pattern, out))
+        if found != 1:
+            raise StopError(f"caption skin: expected exactly one {label}, found {found}")
+        out = re.sub(pattern, lambda _m: repl, out, count=1)
+
+    once(r"<style data-brand-tokens>\s*</style>", f"<style data-brand-tokens>\n{head_css}\n</style>",
+         "<style data-brand-tokens></style>")
+    if stack:
+        out = re.sub(r"var\(\s*--font-(?:display|body)\s*(?:,\s*\"[^\"]*\"\s*)?\)", stack, out)
+    data = json.dumps(groups, ensure_ascii=False).replace("<", "\\u003c")
+    once(r"var GROUPS = \[\];", f"var GROUPS = {data};", "`var GROUPS = [];`")
+    once(r"var DURATION = 0;", f"var DURATION = {total};", "`var DURATION = 0;`")
+    once(r'data-duration="0"', f'data-duration="{total}"', 'data-duration="0"')
+    once(r'data-width="0"', f'data-width="{w}"', 'data-width="0"')
+    once(r'data-height="0"', f'data-height="{h}"', 'data-height="0"')
+    return (f'<template id="captions-template" data-composition-id="captions" data-width="{w}" '
+            f'data-height="{h}">\n{out.strip()}\n</template>\n')
+
+
+def skip_captions(project: Path, reason: str) -> int:
+    """No captions this time: move an old compositions/captions.html aside so assemble cannot mount it."""
+    old = project / "compositions" / "captions.html"
+    if old.exists():
+        old.replace(old.with_name("captions.html.stale"))
+        print(f"captions: skipped ({reason}); moved the old compositions/captions.html to captions.html.stale")
+    else:
+        print(f"captions: skipped ({reason})")
+    return 0
+
+
+def cmd_captions(a) -> int:
+    project = Path(a.project).resolve()
+    front, frames = load_storyboard(project)
+    w, h = canvas(front)
+    meta = load_meta(project)
+    if not meta or not meta.get("voices"):
+        return skip_captions(project, "no narration in audio_meta.json")
+    timed = schedule(frames)
+    for note in check_fit(timed, meta):
+        print("note:", note)
+    total = round(sum(d for _, _, d in timed), 3)
+    groups = caption_groups(timed, meta, a.max_chars)
+    if not groups:
+        return skip_captions(project, "no usable clauses")
+    (project / "caption_groups.json").write_text(json.dumps(
+        {"total_duration_s": total, "width": w, "height": h, "groups": groups}, ensure_ascii=False, indent=2),
+        encoding="utf-8")
+    roles = color_roles(frame_colors(project))
+    top, height = band(h)
+    font = caption_font(project)
+    css, stack = [], None
+    if font:
+        family, file, weight = font
+        if not (project / "assets" / "fonts" / file).exists():
+            print(f"WARN captions: assets/fonts/{file} is missing (run fetch_fonts.py)")
+        stack = f'"{family}", sans-serif'
+        css.append(f'@font-face {{ font-family: "{family}"; src: url("assets/fonts/{file}"); font-weight: 100 900; }}')
+    else:
+        print("WARN captions: no theme.json font; write theme.json before building captions")
+    tokens = [f"--cap-{k}: {roles[r]};" for k, r in (("ink", "ink"), ("canvas", "canvas"), ("accent", "accent"))
+              if r in roles]
+    if stack:
+        tokens += [f"--font-display: {stack};", f"--font-body: {stack};"]
+    tokens += [f"--cap-band-top: {top}px;", f"--cap-band-height: {height}px;"]
+    css.append(":root { " + " ".join(tokens) + " }")
+    if stack:
+        css.append(f".caption-line {{ font-family: {stack} !important; font-weight: {font[2]} !important;"
+                   " letter-spacing: 0.02em !important; line-height: 1.3 !important; }")
+    skin_path = project / ".hyperframes" / "caption-skin.html"
+    skin = skin_path.read_text(encoding="utf-8") if skin_path.exists() else DEFAULT_SKIN
+    html = fill_skin(skin, groups, total, w, h, "\n".join(css), stack)
+    html = html.replace('<template id="captions-template"',
+                        f'<template id="captions-template" data-cav-source="{caption_source(timed, meta)}"', 1)
+    (project / "compositions").mkdir(exist_ok=True)
+    (project / "compositions" / "captions.html").write_text(html, encoding="utf-8")
+    shim = project / "caption-overrides.json"  # the runtime asks for it whenever captions exist
+    if not shim.exists():
+        shim.write_text("[]\n", encoding="utf-8")
+    print(f"captions: {len(groups)} group(s), total {total}s, skin "
+          f"{'.hyperframes/caption-skin.html' if skin_path.exists() else 'built-in'}")
+    return 0
+
+
+# ---------- assemble ----------
+
+OPEN_TAG = re.compile(r"<([a-zA-Z][\w-]*)((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>")
+
+
+def attr(attrs: str, name: str) -> str | None:
+    m = re.search(rf"(?:^|\s){name}\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", attrs)
+    return (m.group(1) if m.group(1) is not None else m.group(2)) if m else None
+
+
+def check_frame(html: str, comp_id: str, w: int, h: int) -> tuple[str, list[str], list[str]]:
+    """(html with root size repaired, errors, notes) for one frame file."""
+    errors, notes = [], []
+    if not html.strip() or not re.search(r"<\w", html):
+        return html, ["the file is empty; rebuild the frame"], notes
+    if f'data-composition-id="{comp_id}"' not in html and f"data-composition-id='{comp_id}'" not in html:
+        errors.append(f'no data-composition-id="{comp_id}" (host and frame ids must match)')
+    if "<template" not in html:
+        notes.append("no <template>: styles and scripts outside it are dropped")
+    scan = re.sub(r"<!--.*?-->|<script\b.*?</script[^>]*>|<style\b.*?</style[^>]*>", " ", html, flags=re.S | re.I)
+    lanes: dict[str, list[tuple[float, float]]] = {}
+    for m in OPEN_TAG.finditer(scan):
+        attrs = m.group(2)
+        if not all(attr(attrs, k) is not None for k in ("data-start", "data-duration", "data-track-index")):
+            continue
+        if attr(attrs, "id") == "root" or attr(attrs, "data-composition-id") or attr(attrs, "data-composition-src"):
+            continue
+        if not re.search(r"\bclip\b", attr(attrs, "class") or ""):
+            errors.append(f"a timed <{m.group(1)}> has no class=\"clip\" (it would show for the whole frame)")
+        try:
+            s, d = float(attr(attrs, "data-start")), float(attr(attrs, "data-duration"))
+        except ValueError:
+            continue
+        lanes.setdefault(attr(attrs, "data-track-index"), []).append((s, s + d))
+    for lane, spans in lanes.items():
+        spans.sort()
+        if any(b[0] < a[1] - 1e-3 for a, b in zip(spans, spans[1:])):
+            errors.append(f"clips on track {lane} overlap; give one of them another data-track-index")
+    root = next((m for m in OPEN_TAG.finditer(html)
+                 if attr(m.group(2), "id") == "root" or attr(m.group(2), "data-composition-id") == comp_id), None)
+    if root and (attr(root.group(2), "data-width") is None or attr(root.group(2), "data-height") is None):
+        add = ("" if attr(root.group(2), "data-width") is not None else f' data-width="{w}"') + \
+              ("" if attr(root.group(2), "data-height") is not None else f' data-height="{h}"')
+        tag = re.sub(r"(/?>)$", add + r"\1", root.group(0))
+        html = html[:root.start()] + tag + html[root.end():]
+        notes.append(f"added{add} to the frame root")
+    return html, errors, notes
+
+
+def cmd_assemble(a) -> int:
+    project = Path(a.project).resolve()
+    front, frames = load_storyboard(project)
+    w, h = canvas(front)
+    timed = schedule(frames)
+    total = round(sum(d for _, _, d in timed), 3)
+    meta = load_meta(project) or {}
+    voices = {int(v["frame"]): v for v in meta.get("voices", [])}
+    problems, body = [], []
+    notes = check_fit(timed, meta)
+    for f, start, dur in timed:
+        label = f"frame {f['number']}"
+        if not f["src"]:
+            problems.append(f"{label}: no `- src:`")
+            continue
+        path = project / f["src"]
+        if not path.is_file():
+            problems.append(f"{label}: {f['src']} is not on disk (build it first)")
+            continue
+        html = path.read_text(encoding="utf-8")
+        fixed, errors, frame_notes = check_frame(html, f["id"], w, h)
+        if fixed != html:
+            path.write_text(fixed, encoding="utf-8")
+        problems += [f"{label} ({f['src']}): {e}" for e in errors]
+        notes += [f"{label}: {n}" for n in frame_notes]
+        body.append(f'      <div id="el-{f["id"]}" class="scene" data-composition-id="{f["id"]}" '
+                    f'data-composition-src="{f["src"]}" data-start="{start}" data-duration="{dur}" '
+                    f'data-track-index="1" data-track-kind="graphics" data-width="{w}" data-height="{h}"></div>')
+        v = voices.get(f["number"])
+        if v and v.get("path"):
+            if (project / v["path"]).exists():
+                body.append(f'      <audio id="el-{f["id"]}-voice" src="{v["path"]}" data-start="{start}" '
+                            f'data-duration="{dur}" data-track-index="10" data-volume="1"></audio>')
+            else:
+                notes.append(f"{label}: voice {v['path']} not on disk, left out")
+    if problems:
+        raise StopError("cannot assemble:\n" + "\n".join(f"  - {p}" for p in problems))
+    cap_file = project / "compositions" / "captions.html"
+    has_captions = cap_file.exists()
+    if has_captions:
+        stamp = re.search(r'data-cav-source="([0-9a-f]+)"', cap_file.read_text(encoding="utf-8"))
+        if not voices or not stamp or stamp.group(1) != caption_source(timed, meta):
+            raise StopError("compositions/captions.html does not match the current narration and frame lengths "
+                            "(or was built by an older tool): run `explainer_build.py captions`, or `build`")
+        body.append(f'      <div id="el-captions" class="scene" data-composition-id="captions" '
+                    f'data-composition-src="compositions/captions.html" data-start="0" data-duration="{total}" '
+                    f'data-track-index="2" data-track-kind="captions" data-width="{w}" data-height="{h}"></div>')
+    bgm = meta.get("bgm") or None
+    if bgm and bgm.get("path"):
+        if (project / bgm["path"]).exists():
+            vol = bgm.get("volume", 0.14 if voices else 0.5)
+            body.append(f'      <audio id="el-bgm" src="{bgm["path"]}" data-start="0" data-duration="{total}" '
+                        f'data-track-index="11" data-volume="{vol}"></audio>')
+        else:
+            notes.append(f"music {bgm['path']} not on disk, left out")
+    starts = {f["number"]: s for f, s, _ in timed}
+    lanes: list[float] = []  # end time of the last effect on each effects lane
+    for i, cue in enumerate(meta.get("sfx") or []):
+        if cue.get("frame") not in starts or not cue.get("file") or not (project / str(cue["file"])).is_file():
+            notes.append(f"effect {cue.get('file')} (frame {cue.get('frame')}) left out: frame or file missing")
+            continue
+        t = round(starts[cue["frame"]] + float(cue.get("offset_s", 0)), 3)
+        d = round(float(cue.get("duration_s", 1.0)), 3)
+        lane = next((k for k, end in enumerate(lanes) if end <= t + 1e-3), len(lanes))
+        if lane == len(lanes):
+            lanes.append(t + d)
+        else:
+            lanes[lane] = t + d
+        body.append(f'      <audio id="el-sfx-{i}" src="{cue["file"]}" data-start="{t}" data-duration="{d}" '
+                    f'data-track-index="{20 + lane}" data-volume="{cue.get("volume", 0.35)}"></audio>')
+    ground = color_roles(frame_colors(project)).get("canvas")
+    html = f"""<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={w}, height={h}" />
+    {GSAP_TAG}
+    <style>
+      * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+      html, body {{ width: {w}px; height: {h}px; overflow: hidden; background: #000; }}
+      #root {{ position: relative; width: {w}px; height: {h}px; overflow: hidden;{f" background: {ground};" if ground else ""} }}
+      .scene {{ position: absolute; inset: 0; width: 100%; height: 100%; }}
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{total}" data-width="{w}" data-height="{h}">
+{chr(10).join(body)}
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {{}};
+      {ANCHOR}
+    </script>
+  </body>
+</html>
+"""
+    (project / "index.html").write_text(html, encoding="utf-8")
+    expect = seconds(front.get("duration"))
+    print(f"index.html: {len(timed)} frame(s), {sum(1 for v in voices.values() if v.get('path'))} voice line(s), "
+          f"captions {'yes' if has_captions else 'no'}, total {total}s"
+          + (f" (storyboard expects ~{expect:g}s)" if expect else ""))
+    if expect and abs(total - expect) / expect > 0.10:
+        notes.append(f"length {total}s is {abs(total - expect) / expect:.0%} off the expected {expect:g}s: "
+                     "re-pace, or update `duration:` in the frontmatter if the new length is intended")
+    if not has_captions and voices:
+        notes.append("narration without compositions/captions.html: run `captions` first, then assemble again")
+    for n in notes:
+        print("note:", n)
+    return 0
+
+
+# ---------- transitions ----------
+
+HOST = re.compile(r"<div\b([^>]*)></div>")
+
+
+def parse_transition(raw: str) -> dict | None:
+    """`crossfade 0.4s`, `push-slide LEFT`, `cut`; a note in brackets (`cut（硬切）`) or after # is ignored."""
+    text = re.sub(r"[（(][^）)]*[）)]", " ", raw or "").split("#", 1)[0]
+    parts = text.strip().split()
+    if not parts or parts[0].lower() in ("cut", "none"):
+        return None
+    spec = {"type": ALIASES.get(parts[0].lower(), parts[0].lower()), "dur": None, "dir": None}
+    for p in parts[1:]:
+        m = re.fullmatch(r"(\d+(?:\.\d+)?)s?", p)
+        if m:
+            spec["dur"] = float(m.group(1))
+        else:
+            spec["dir"] = p.upper()
+    return spec
+
+
+def tween_lines(kind: str, old: str, new: str, t: float, d: float, direction: str | None, w: int, h: int) -> list[str]:
+    o, n = f'"#el-{old}"', f'"#el-{new}"'
+    if kind == "blur-crossfade":
+        return [f'tl.to({o}, {{ opacity: 0, filter: "blur(8px)", duration: {d}, ease: "power2.inOut" }}, {t});',
+                f'tl.fromTo({n}, {{ opacity: 0, filter: "blur(8px)" }}, '
+                f'{{ opacity: 1, filter: "blur(0px)", duration: {d}, ease: "power2.inOut" }}, {t});']
+    if kind == "push-slide":
+        axis = "y" if direction in ("UP", "DOWN") else "x"
+        span = h if axis == "y" else w
+        sign = -1 if direction in ("LEFT", "UP", None) else 1
+        return [f'tl.to({o}, {{ {axis}: {sign * span}, duration: {d}, ease: "power3.inOut" }}, {t});',
+                f'tl.fromTo({n}, {{ {axis}: {-sign * span} }}, {{ {axis}: 0, duration: {d}, ease: "power3.inOut" }}, {t});']
+    return [f'tl.to({o}, {{ opacity: 0, duration: {d}, ease: "power2.inOut" }}, {t});',
+            f'tl.fromTo({n}, {{ opacity: 0 }}, {{ opacity: 1, duration: {d}, ease: "power2.inOut" }}, {t});']
+
+
+DUR_ATTR = re.compile(r"""(\bdata-duration\s*=\s*)(["'])[^"']*\2""")
+
+
+def set_duration(tag: str, value: float) -> str:
+    """Rewrite one tag's data-duration, whichever quotes the worker used."""
+    return DUR_ATTR.sub(lambda m: f"{m.group(1)}{m.group(2)}{value}{m.group(2)}", tag, count=1)
+
+
+def root_duration(path: Path, comp_id: str) -> float | None:
+    for m in OPEN_TAG.finditer(path.read_text(encoding="utf-8")):
+        if attr(m.group(2), "data-composition-id") == comp_id:
+            return seconds(attr(m.group(2), "data-duration"))
+    return None
+
+
+def extend_frame(path: Path, comp_id: str, base: float, target: float) -> int:
+    """Hold the outgoing frame through its transition: its root and every clip that reached the old end."""
+    html = path.read_text(encoding="utf-8")
+    state = {"root": False, "clips": 0}
+
+    def fix(m: re.Match) -> str:
+        tag, name, attrs = m.group(0), m.group(1), m.group(2)
+        dur = attr(attrs, "data-duration")
+        if not state["root"] and attr(attrs, "data-composition-id") == comp_id:
+            state["root"] = True
+            if dur is None:
+                return re.sub(r"(\s*/?>)$", f' data-duration="{target}"' + r"\1", tag)
+            return set_duration(tag, target)
+        start = attr(attrs, "data-start")
+        if dur is None or start is None or name.lower() == "audio":
+            return tag
+        try:
+            s, d = float(start), float(dur)
+        except ValueError:
+            return tag
+        if base - EPS <= s + d < target - EPS:
+            new = set_duration(tag, round(target - s, 3))
+            state["clips"] += new != tag
+            return new
+        return tag
+
+    out = OPEN_TAG.sub(fix, html)
+    if not state["root"]:
+        raise StopError(f"{path.name} has no data-composition-id=\"{comp_id}\" root")
+    if out != html:
+        path.write_text(out, encoding="utf-8")
+    return state["clips"]
+
+
+def frame_hosts(html: str, ids: set[str]) -> dict[str, dict]:
+    hosts = {}
+    for m in HOST.finditer(html):
+        attrs = m.group(1)
+        hid = attr(attrs, "id") or ""
+        if hid.startswith("el-") and hid[3:] in ids:
+            hosts[hid[3:]] = {"block": m.group(0), "start": float(attr(attrs, "data-start") or 0),
+                              "duration": float(attr(attrs, "data-duration") or 0),
+                              "track": int(attr(attrs, "data-track-index") or 0)}
+    return hosts
+
+
+def cmd_inject(a) -> int:
+    project = Path(a.project).resolve()
+    front, frames = load_storyboard(project)
+    w, h = canvas(front)
+    index = project / "index.html"
+    if not index.exists():
+        raise StopError("index.html not found; run assemble first")
+    html = index.read_text(encoding="utf-8")
+    html = re.sub(r"\n[ \t]*" + re.escape(TX_START) + r".*?" + re.escape(TX_END), "", html, flags=re.S)
+    order = [f for f in frames if f["id"]]
+    hosts = frame_hosts(html, {f["id"] for f in order})
+    order = [f for f in order if f["id"] in hosts]
+    if not order:
+        raise StopError("no frame hosts found in index.html; run assemble first")
+    lines, applied = [], []
+    durations = {f["id"]: round(f["duration"] or hosts[f["id"]]["duration"], 3) for f in order}
+    for prev, cur in zip(order, order[1:]):
+        spec = parse_transition(cur["transition"])
+        if not spec:
+            continue
+        kind = spec["type"]
+        if kind not in TRANSITIONS:
+            print(f"WARN frame {cur['number']}: transition_in {kind!r} is not built here; using crossfade")
+            kind = "crossfade"
+        d = min(spec["dur"] or TRANSITIONS[kind], MAX_TRANSITION)
+        t = round(hosts[cur["id"]]["start"], 3)
+        base = durations[prev["id"]]
+        durations[prev["id"]] = round(base + d, 3)
+        clips = extend_frame(project / prev["src"], prev["id"], base, durations[prev["id"]])
+        lines += tween_lines(kind, prev["id"], cur["id"], t, d, spec["dir"], w, h)
+        applied.append(f"{prev['id']} -> {cur['id']}: {kind} {d}s at {t}s (held {clips} tail clip(s))")
+    overlap = bool(applied)
+    for k, f in enumerate(order):
+        host = hosts[f["id"]]
+        block = re.sub(r'data-duration="[\d.]+"', f'data-duration="{durations[f["id"]]}"', host["block"], count=1)
+        block = re.sub(r'data-track-index="\d+"', f'data-track-index="{k % 2 if overlap else 1}"', block, count=1)
+        html = html.replace(host["block"], block, 1)
+    if applied:
+        root = re.search(r'data-composition-id="main"[^>]*?data-duration="([\d.]+)"', html)
+        stamp = ["      " + TX_START, '      (function () { var tl = window.__timelines["main"];']
+        stamp += ["        " + line for line in lines]
+        if root:  # main.duration() must equal the film, or Studio collapses its timeline
+            stamp.append(f"        tl.to({{}}, {{ duration: {root.group(1)} }}, 0);")
+        stamp += ["      })();", "      " + TX_END]
+        if ANCHOR not in html:
+            raise StopError("the main timeline line is missing from index.html; run assemble again")
+        html = html.replace(ANCHOR, ANCHOR + "\n" + "\n".join(stamp), 1)
+    index.write_text(html, encoding="utf-8")
+    print(f"transitions: {len(applied)} injected" + ("" if applied else " (all cuts)"))
+    for line in applied:
+        print("  " + line)
+    return 0
+
+
+def cmd_verify(a) -> int:
+    project = Path(a.project).resolve()
+    _, frames = load_storyboard(project)
+    html = (project / "index.html").read_text(encoding="utf-8")
+    order = [f for f in frames if f["id"]]
+    hosts = frame_hosts(html, {f["id"] for f in order})
+    order = [f for f in order if f["id"] in hosts]
+    if not order:
+        raise StopError("index.html has no frame hosts that match STORYBOARD.md; run assemble (or build) first")
+    block = re.search(re.escape(TX_START) + r".*?" + re.escape(TX_END), html, flags=re.S)
+    block = block.group(0) if block else ""
+    fails, expected = [], 0
+    items = [(f["id"], hosts[f["id"]]) for f in order]
+    for i, (ia, ha) in enumerate(items):
+        for ib, hb in items[i + 1:]:
+            if ha["track"] == hb["track"] and ha["start"] < hb["start"] + hb["duration"] - EPS \
+                    and hb["start"] < ha["start"] + ha["duration"] - EPS:
+                fails.append(f"{ia} and {ib} overlap on track {ha['track']}")
+    for prev, cur in zip(order, order[1:]):
+        if not parse_transition(cur["transition"]):
+            continue
+        expected += 1
+        a_, b_ = hosts[prev["id"]], hosts[cur["id"]]
+        if f'"#el-{prev["id"]}"' not in block or f'"#el-{cur["id"]}"' not in block:
+            fails.append(f"{prev['id']} -> {cur['id']}: no tween names both frames")
+        if a_["start"] + a_["duration"] - b_["start"] <= 0:
+            fails.append(f"{prev['id']} -> {cur['id']}: the frames do not overlap")
+        if a_["track"] == b_["track"]:
+            fails.append(f"{prev['id']} -> {cur['id']}: both frames on track {a_['track']}")
+        held = root_duration(project / prev["src"], prev["id"]) if prev["src"] else None
+        if held is None or held < a_["duration"] - EPS:
+            fails.append(f"{prev['id']}: its file holds {held}s but the transition needs {a_['duration']}s "
+                         "(the frame would vanish mid-transition); run transitions inject")
+    if fails:
+        raise StopError("transitions verify failed:\n" + "\n".join(f"  - {x}" for x in fails))
+    print(f"transitions verify: {expected} transition(s) ok (overlap, separate tracks, tweens present)")
+    return 0
+
+
+# ---------- build ----------
+
+def cmd_build(a) -> int:
+    project = Path(a.project).resolve()
+    steps = [("captions", lambda: cmd_captions(a)), ("assemble", lambda: cmd_assemble(a))]
+    sibling = lambda name, *extra: subprocess.run([sys.executable, str(HERE / name), "--project", str(project), *extra]).returncode  # noqa: E731
+    if (project / "theme.json").exists():
+        steps.append(("theme.py", lambda: sibling("theme.py")))
+    else:
+        print("note: no theme.json, so the film keeps the preset palette (theme.py skipped)")
+    steps += [("transitions inject", lambda: cmd_inject(a)), ("transitions verify", lambda: cmd_verify(a))]
+    if (project / "media.json").exists() or (project / "images.json").exists():
+        steps.append(("place_media.py", lambda: sibling("place_media.py")))
+    for name, step in steps:
+        print(f"== {name}", flush=True)  # flush first: theme.py and place_media.py print from a child process
+        code = step()
+        sys.stdout.flush()
+        if code:
+            print(f"STOP: {name} exited {code}", file=sys.stderr)
+            return code
+    print("next: hf_cli.py lint . && hf_cli.py check --json . (then snapshot, preview, render)")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    n = sub.add_parser("new")
+    n.add_argument("dir")
+    n.add_argument("--resolution", help="hyperframes init --resolution preset (default 1920x1080)")
+    p = sub.add_parser("preset")
+    p.add_argument("--project", default=".")
+    p.add_argument("--name")
+    p.add_argument("--list", action="store_true")
+    p.add_argument("--force", action="store_true")
+    p.add_argument("--presets", help="folder of frame presets (default: the hyperframes skill's assets)")
+    for name in ("sync-durations", "packets", "assemble"):
+        sub.add_parser(name).add_argument("--project", default=".")
+    for name in ("captions", "build"):
+        c = sub.add_parser(name)
+        c.add_argument("--project", default=".")
+        c.add_argument("--max-chars", type=int, default=18, help="characters per caption group (default 18)")
+    t = sub.add_parser("transitions")
+    t.add_argument("action", choices=("inject", "verify"))
+    t.add_argument("--project", default=".")
+    a = ap.parse_args(argv)
+    handlers = {"new": cmd_new, "preset": cmd_preset, "sync-durations": cmd_sync, "packets": cmd_packets,
+                "captions": cmd_captions, "assemble": cmd_assemble, "build": cmd_build,
+                "transitions": lambda x: cmd_inject(x) if x.action == "inject" else cmd_verify(x)}
+    try:
+        return handlers[a.cmd](a)
+    except StopError as exc:
+        print(f"STOP: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_EXPLAINER_BUILD_PY_07E7247C52
+
 # code-animation-video/scripts/fetch_fonts.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/fetch_fonts.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/fetch_fonts.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_FETCH_FONTS_PY_FA20C58097'
@@ -6805,8 +7924,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/fix_voice.py" <<'AGENT_
             loudness; re-time that line's clauses in audio_meta.json for the captions. (Never cut a
             re-take into clauses by its pauses — it pauses in different places, and the cuts land
             mid-word, duplicating or dropping words.)
-            Afterwards: rebuild captions, patch_captions.py, theme.py (picks up the rebuilt captions itself),
-            transitions inject, place_media.py, render.
+            Afterwards: `explainer_build.py build` (captions, assemble, theme.py, transitions inject,
+            place_media.py), then subset_fonts.py and render.
 
 Adapted from mathruffian-dot/claude-motion-explainer (MIT): spoken edge-tts labels replaced by
 beeps so no TTS runs outside the shared voice-reply route; see references/third-party-licenses.md.
@@ -7300,21 +8419,108 @@ project folder gives up that protection, so this skill's scripts never do it.
     from hf_cli import cli_command, cli_env
     subprocess.run(cli_command() + ["render", str(project), "-o", out], env=cli_env())
 
+It is also the command line every document of this skill calls `hf`:
+
+    python3 hf_cli.py check --json .          # any HyperFrames command, through the launcher
+    python3 hf_cli.py snapshot --review .     # local only: --describe is refused
+    python3 hf_cli.py --dry-run render . -q draft -o renders/draft.mp4   # print, run nothing
+
+As a command it runs only an allowlist: the subcommands this skill's workflow uses (`init`, `lint`,
+`check`, `snapshot`, `preview`, `render`, `timeline` without its editing subcommands, `catalog`, `add`,
+`keyframes`, `info`, `compositions`, `docs`, `doctor`), each with only the flags listed below, plus
+`--version` and `--help`. The argv is read the way upstream reads it (HyperFrames 0.9.104, read
+2026-11-29): the first word that does not start with `-` is the command, so `--json cloud render` is
+`cloud`; a directory as that word becomes `open <dir>`; a repeated string flag becomes a list; `--no-x`
+turns a boolean off; `--x=v` and short aliases count too. So anything not on the list is refused
+before it reaches the launcher (uploads, accounts, billing, `skills`, `update`, telemetry, `tts`,
+the desktop app, the launcher's own `--script`). A sensitive flag passes only with its one safe
+value: `snapshot --describe false` (exactly that, once) or `--no-describe`; `init` always gets
+`--skip-skills` and refuses `--no-skip-skills`. With the person's approval, run the launcher by
+hand for that one job.
+
+Secrets: the CLI reads provider keys from the environment and, before every command, from a `.env`
+in its working folder (upstream `loadProjectDotEnv`; it only sets a key that is not already present,
+and upstream has no switch to turn it off except for `capture`). `cli_env()` therefore sets every key
+the CLI reads to an empty value instead of deleting it, so a project `.env` cannot fill it in, and
+`hf_cli.py` stops when the working folder or a project folder on the command line has a `.env`.
+
 `--cli-version latest` keeps the old `hyperframes@latest` behaviour (the newest release, never a
-version read from the project). CAV_HF_LAUNCHER overrides the launcher path (tests, or a skills
-folder in an unusual place).
+version read from the project); `--cli-version <x>` or CAV_HF_CLI_VERSION pins one for an
+unattended job. CAV_HF_LAUNCHER overrides the launcher path (tests, or a skills folder in an
+unusual place).
 """
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
+import shlex
 import shutil
+import subprocess
 import sys
 
 SAFE_ENV = {"HYPERFRAMES_SKIP_SKILLS": "1", "HYPERFRAMES_NO_TELEMETRY": "1"}
-UPLOAD_KEYS = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
-
+# Every key HyperFrames 0.9.104 reads to reach a paid or vision service (env or project .env).
+SECRET_KEYS = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "HYPERFRAMES_VERTEX_PROJECT_ID",
+               "HYPERFRAMES_VERTEX_SERVICE_ACCOUNT", "HYPERFRAMES_VERTEX_ACCESS_TOKEN", "HEYGEN_API_KEY",
+               "HEYGEN_ACCESS_TOKEN", "HYPERFRAMES_API_KEY", "HYPERFRAMES_AUDIO_API_KEY", "ELEVENLABS_API_KEY",
+               "FIGMA_TOKEN", "GOOGLE_APPLICATION_CREDENTIALS", "GCS_CREDS", "PRODUCER_AUTH_TOKEN")
+UPLOAD_KEYS = SECRET_KEYS  # older name, kept for callers
+B, S = "boolean", "string"
+HELP = {"help": B}
+# command -> long flags (type), short aliases, upstream subcommand names and the ones allowed here.
+COMMANDS: dict[str, dict] = {
+    "init": {"flags": {"example": S, "non-interactive": B, "skip-skills": B, "tailwind": B, "resolution": S},
+             "short": {"e": "example"}},
+    "lint": {"flags": {"json": B, "verbose": B, "include-unmounted": B, "lint-verbose": B}},
+    "check": {"flags": {k: B for k in ("json", "lint-verbose", "at-transitions", "collapse-static", "cache",
+                                       "contrast", "craft", "strict", "prepare-media", "proxy", "browser-gpu",
+                                       "snapshots", "include-unmounted")}
+              | {k: S for k in ("samples", "range", "components", "at", "max-transition-samples", "max-issues",
+                                "tolerance", "budget", "timeout", "caption-zone", "safe-zone", "frame-check", "layout")}},
+    "snapshot": {"flags": {"output": S, "out": S, "output-dir": S, "frames": S, "at": S, "range": S,
+                           "composition": S, "timeout": S, "angle": S, "end": B, "keep": B, "zoom": S,
+                           "zoom-scale": S, "against": S, "review": B, "json": B, "describe": S, "proxy": B,
+                           "browser-gpu": B},
+                 "short": {"o": "output"}},
+    "preview": {"flags": {"port": S, "force-new": B, "background": B, "foreground": B, "status": B, "stop": B,
+                          "list": B, "kill-all": B, "lint-verbose": B, "open": B, "selection": B, "json": B,
+                          "context": B, "context-fields": S, "context-detail": S}},
+    "render": {"flags": {k: S for k in ("composition", "output", "fps", "quality", "format", "workers", "crf",
+                                        "start", "end", "video-bitrate", "max-bitrate", "resolution",
+                                        "protocol-timeout", "browser-timeout", "player-ready-timeout")}
+               | {k: B for k in ("browser-gpu", "quiet", "lint-verbose", "debug", "best-effort", "wait", "strict",
+                                 "strict-all", "json", "low-memory-mode")},
+               "short": {"c": "composition", "o": "output", "f": "fps", "q": "quality", "w": "workers"}},
+    "timeline": {"flags": {"component": S, "at": S, "range": S, "boundary": S, "generation": S, "offset": S,
+                           "json": B},
+                 "subs": {"move", "trim", "split", "delete", "set", "duplicate", "ids", "apply", "undo"}},
+    "catalog": {"flags": {"type": S, "tag": S, "json": B, "human-friendly": B, "query": S}},
+    "add": {"flags": {"dir": S, "json": B, "vars": S, "force": B}},
+    "keyframes": {"flags": {"selector": S, "runtime": S, "json": B, "shot": S, "samples": S, "layout": S,
+                            "from": S, "to": S, "angle": S, "fit": B, "ghost": B}},
+    "info": {"flags": {"json": B, "media": B}},
+    "compositions": {"flags": {"json": B}},
+    "docs": {"flags": {}},
+    "doctor": {"flags": {"json": B}},
+}
+WHY_NOT = {
+    "skills": "writes into the shared skills master that all three Agents read",
+    "update": "upgrades the CLI and rewrites every installed HyperFrames skill",
+    "upgrade": "changes the installed CLI",
+    "events": "usage report (off in this setup)", "feedback": "usage report (off in this setup)",
+    "telemetry": "telemetry stays off in this setup", "usage": "reads the Agent's own login to query plan usage",
+    "tts": "speech goes through voice-reply (ask female or male first)",
+    "transcribe": "transcripts go through the shared Groq / faster-whisper route",
+    "cloud": "uploads the project", "lambda": "renders on the person's AWS account",
+    "cloudrun": "renders on the person's GCP account", "share": "uploads the project",
+    "publish": "uploads the project", "auth": "signs in to an account", "billing": "spends money",
+    "reverse": "uploads a video to a paid service", "media-use": "uses a HeyGen account",
+    "figma": "uses a Figma token", "capture": "needs its own approval (vision upload, website fetch)",
+    "audio": "can send audio to a paid provider", "open": "the desktop app is not part of this setup",
+    "catch-up": "the desktop app is not part of this setup", "templates": "not part of this workflow",
+}
 
 def launcher() -> Path:
     """The shared launcher: <skills root>/hyperframes/scripts/plugin-cli.mjs, or $CAV_HF_LAUNCHER."""
@@ -7338,229 +8544,189 @@ def cli_command(version: str = "latest") -> list[str]:
 
 
 def cli_env(drop_upload_keys: bool = True) -> dict[str, str]:
-    """Environment for a CLI call: skills untouched, no telemetry, and no keys that could upload frames."""
+    """Environment for a CLI call: skills untouched, no telemetry, and every provider key set to "".
+
+    Empty, not deleted: upstream's .env loader only fills a key that is absent (`key in env`), so an
+    empty value also stops a project .env from supplying one (measured against 0.9.104's module).
+    """
     env = dict(os.environ, **SAFE_ENV)
     if drop_upload_keys:
-        for key in UPLOAD_KEYS:
-            env.pop(key, None)
+        env.update({key: "" for key in SECRET_KEYS})
     return env
+
+
+def dotenv_files(args: list[str], cwd: Path | None = None) -> list[Path]:
+    """`.env` files the CLI could load: the working folder's, and any project folder named in args."""
+    cwd = cwd or Path.cwd()
+    found = [cwd / ".env"] if (cwd / ".env").is_file() else []
+    for arg in args:
+        if arg.startswith("-"):
+            continue
+        path = (cwd / arg).resolve()
+        if path.is_dir() and (path / ".env").is_file() and path / ".env" not in found:
+            found.append(path / ".env")
+    return found
+
+
+def _refuse(reason: str) -> tuple[None, str]:
+    return None, reason
+
+
+def guard(args: list[str]) -> tuple[list[str] | None, str | None]:
+    """(arguments to run, None) or (None, reason). Reads argv the way upstream does; see the module doc."""
+    args = list(args)
+    if args[:1] == ["help"]:  # upstream: `help X` -> `X --help`
+        args = args[1:] + ["--help"]
+    if "--" in args:
+        return _refuse("`--` is not used in this workflow (upstream would still find a command after it)")
+    if args and args[0] == "--script":
+        return _refuse("`--script` makes the launcher run an arbitrary Node script")
+    words = [i for i, a in enumerate(args) if not a.startswith("-")]
+    if not words:
+        if args and all(a in ("--version", "-V", "--help", "-h") for a in args):
+            return args, None
+        return _refuse("no command given; flags alone are not run here")
+    at = words[0]
+    command = args[at]
+    if command not in COMMANDS:
+        why = WHY_NOT.get(command) or ("a folder name would open the desktop app" if Path(command).is_dir()
+                                       else "not on hf_cli.py's allowlist")
+        return _refuse(f"`{command}`: {why}")
+    for pre in args[:at]:
+        if pre not in ("--json", "--help", "-h"):
+            return _refuse(f"`{pre}` before the command: put flags after `{command}`")
+    spec = COMMANDS[command]
+    flags = dict(spec["flags"], **HELP)
+    short = dict(spec.get("short", {}), h="help")
+    rest = args[at + 1:]
+    subs = spec.get("subs", set())
+    first_word = next((a for a in rest if not a.startswith("-")), None)
+    if first_word in subs:  # citty picks the subcommand from the first word, even a flag's value
+        return _refuse(f"`{command} {first_word}` edits the project; only reading `{command}` runs here")
+    seen: dict[str, list[str | None]] = {}
+    i = 0
+    while i < len(rest):
+        tok = rest[i]
+        i += 1
+        if not tok.startswith("-") or tok == "-":
+            continue  # positional (project folder, block name, docs topic)
+        if tok.startswith("--"):
+            name, eq, value = tok[2:].partition("=")
+            negated = name.startswith("no-") and name[3:] in flags
+            if negated:
+                name = name[3:]
+                if flags[name] == S and name != "describe":
+                    return _refuse(f"`{tok}`: `--no-` only applies to boolean flags")
+        else:
+            body, eq, value = tok[1:].partition("=")
+            if len(body) != 1 or body not in short:
+                return _refuse(f"`{tok}`: only these short flags run here: "
+                               + ", ".join(f"-{k}" for k in sorted(short)))
+            name, negated = short[body], False
+        if name not in flags:
+            return _refuse(f"`{tok}` is not an allowed flag for `{command}`")
+        if flags[name] == B or negated:
+            if eq:
+                return _refuse(f"`{tok}`: write boolean flags as `--{name}` or `--no-{name}`")
+            seen.setdefault(name, []).append("false" if negated else "true")
+            continue
+        if not eq:
+            value = rest[i] if i < len(rest) and not rest[i].startswith("-") else ""
+            i += 1 if value else 0
+        seen.setdefault(name, []).append(value)
+    if command == "snapshot" and "describe" in seen:
+        values = seen["describe"]
+        if len(values) != 1 or values[0] != "false":
+            return _refuse("`snapshot --describe` sends every frame to Gemini; only `--describe false` "
+                           "(exactly, once) or `--no-describe` runs here")
+    if command == "init":
+        if "false" in seen.get("skip-skills", []):
+            return _refuse("`init --no-skip-skills` would write into the shared skills master")
+        if "skip-skills" not in seen:
+            args = args + ["--skip-skills"]
+    return args, None
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    dry = version = None
+    while args and args[0] in ("--dry-run", "--cli-version"):
+        if args.pop(0) == "--dry-run":
+            dry = True
+        elif args:
+            version = args.pop(0)
+    if not args or args in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
+    version = version or os.environ.get("CAV_HF_CLI_VERSION") or "latest"
+    if not re.fullmatch(r"latest|\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?", version):
+        print(f"STOP: --cli-version takes latest or an exact version, not {version!r}", file=sys.stderr)
+        return 2
+    allowed, refused = guard(args)
+    if refused:
+        print(f"STOP: refused: {refused}", file=sys.stderr)
+        return 2
+    envs = dotenv_files(allowed)
+    if envs:
+        print("STOP: HyperFrames loads provider keys from a project .env before every command: "
+              + ", ".join(str(e) for e in envs) + ". Move it out of the project "
+              "(keys belong in ~/.codex/secrets) and run again.", file=sys.stderr)
+        return 2
+    command = cli_command(version) + allowed
+    if dry:
+        print("run=" + shlex.join(command) + "  (provider keys set empty: " + ", ".join(SECRET_KEYS)
+              + "; no project .env found)")
+        return 0
+    return subprocess.run(command, env=cli_env()).returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_HF_CLI_PY_AB0B8BDDDF
 
 # code-animation-video/scripts/hf_official.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/hf_official.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/hf_official.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_HF_OFFICIAL_PY_96D0B90233'
 #!/usr/bin/env python3
-"""Keep a private, read-only copy of the official HyperFrames workflow skills, and start
-HyperFrames projects without touching any agent's skills folder.
+"""RETIRED (2026-11-29). Kept only so an old command or schedule fails loudly instead of silently.
 
-The narrated-explainer mode drives the official `faceless-explainer` scripts (frame packets,
-captions, assembly, transitions) and the sibling skills they read (`hyperframes`,
-`hyperframes-animation`, `hyperframes-creative`, `media-use`). Installing them the official
-way (`hyperframes skills update`, or `hyperframes init` without HYPERFRAMES_SKIP_SKILLS=1)
-writes into every agent's global skills folder and removes skills upstream no longer ships.
-Where those folders share one master copy, that overwrites customised skills and lengthens
-every agent's skill list. This script keeps a sparse git checkout of the official repo's
-`skills/` folder in the shared data area instead, where no agent discovers it as a skill.
+This script used to keep a private sparse clone of the official HyperFrames workflow skills
+(`faceless-explainer` and its siblings) and start projects with `hyperframes init`. Upstream
+retired those workflow skills on 2026-10-21 (commit 6882293) and moved their knowledge into the
+shared `hyperframes` skill's references, so mode A no longer needs the official copy:
 
-  python3 hf_official.py fetch          # clone, or refresh to the upstream default branch
-  python3 hf_official.py fetch --ref 834e90a
-                                        # pin a commit / tag / branch (reproduce an earlier film)
-  python3 hf_official.py path           # print FE=..., HF_SKILLS=..., commit; no network
-  python3 hf_official.py new <dir> [--resolution landscape]
-                                        # `hyperframes init --example=blank` with skills untouched,
-                                        # then replace the generated AGENTS.md / CLAUDE.md
+  hf_official.py new <dir>   ->  python3 explainer_build.py new <dir>
+  hf_official.py fetch|path  ->  nothing to fetch; the frame presets ship with the local
+                                 `hyperframes` skill (assets/frame-presets/), and the mechanical
+                                 steps are `explainer_build.py` (preset, sync-durations, packets,
+                                 captions, assemble, transitions, build)
+  the HyperFrames CLI        ->  python3 hf_cli.py <command> (the shared launcher)
 
-`new` runs the CLI through the shared launcher (`hyperframes/scripts/plugin-cli.mjs`, see hf_cli.py),
-which starts npm in the home folder, so a package.json or .npmrc around the target cannot swap the CLI.
-
-Cache location: $CAV_HF_HOME, else $AGENT_DATA_HOME/hyperframes-official,
-else ~/.local/share/agent-tools/hyperframes-official. It is regenerable: delete it and fetch again.
-The official skills are Apache-2.0 (HeyGen); they are used from the cache, never copied into
-this skill or into any skills folder. The checkout is shallow, so `fetch` prints a GitHub compare
-link when the commit changes: open it to see what the update changed.
-
-Upstream retired the workflow skills (faceless-explainer, hyperframes-animation, hyperframes-creative)
-on 2026-10-21 (commit 6882293). `fetch` therefore checks every checkout before it replaces the cache:
-when the upstream default branch no longer ships faceless-explainer, it asks the GitHub API for the
-newest commit that touched it (the removal) and uses that commit's parent, the last one that ships
-the workflow. A checkout without the workflow never replaces a working cache.
+The old cache ($CAV_HF_HOME, else $AGENT_DATA_HOME/hyperframes-official, else
+~/.local/share/agent-tools/hyperframes-official) is regenerable data nothing reads any more;
+it can go to the trash. Every invocation prints this notice and exits 2.
 """
 from __future__ import annotations
 
-import argparse
-import json
-import os
-import shutil
-import subprocess
 import sys
-import urllib.request
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hf_cli import cli_command, cli_env  # noqa: E402  the sibling launcher helper
-sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
+sys.stdout.reconfigure(errors="replace")
 
-REPO = "https://github.com/heygen-com/hyperframes.git"
-API = "https://api.github.com/repos/heygen-com/hyperframes"
-WORKFLOW = "skills/faceless-explainer"
-PROJECT_NOTE = """# HyperFrames project (code-animation-video)
-
-This video project was created by the `code-animation-video` skill (`hf_official.py new`).
-Follow that skill's `references/explainer-workflow.md`.
-
-- Run every HyperFrames command through the shared launcher, never `npx hyperframes` in this
-  folder: `node <skills root>/hyperframes/scripts/plugin-cli.mjs <command>`, with
-  `HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1` set.
-- Do not run `hyperframes skills update` or install HyperFrames skills: the official workflow
-  scripts live in a private cache (`python3 <skill>/scripts/hf_official.py path`).
-- Do not run `hyperframes snapshot` directly; use the skill's `preview_frames.py`.
-"""
+NOTICE = (
+    "hf_official.py is retired (2026-11-29): upstream retired the faceless-explainer workflow on "
+    "2026-10-21 (6882293), and mode A now runs on this skill's own scripts.\n"
+    "  start a project:      python3 <skill>/scripts/explainer_build.py new <dir>\n"
+    "  presets and assembly: python3 <skill>/scripts/explainer_build.py --help\n"
+    "  HyperFrames CLI:      python3 <skill>/scripts/hf_cli.py <command>\n"
+    "  nothing to fetch any more: remove `hf_official.py fetch` from schedules such as "
+    "weekly-update-check.conf; the old cache (~/.local/share/agent-tools/hyperframes-official) "
+    "can be moved to the trash."
+)
 
 
-def cache_root() -> Path:
-    if os.environ.get("CAV_HF_HOME"):
-        return Path(os.environ["CAV_HF_HOME"]).expanduser()
-    data = os.environ.get("AGENT_DATA_HOME") or str(Path.home() / ".local/share/agent-tools")
-    return Path(data).expanduser() / "hyperframes-official"
-
-
-def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, text=True, capture_output=True, **kw)
-
-
-def need(tool: str) -> str:
-    path = shutil.which(tool)
-    if not path:
-        sys.exit(f"STOP: {tool} not found on PATH")
-    return path
-
-
-def describe(repo: Path) -> int:
-    fe = repo / "skills" / "faceless-explainer"
-    if not (fe / "scripts" / "frame-packets.mjs").is_file():
-        print(f"MISSING official skills at {repo} — run: python3 {Path(__file__).name} fetch")
-        return 1
-    head = run(["git", "-C", str(repo), "log", "-1", "--format=%h %cs"]).stdout.strip()
-    print(f"HF_SKILLS={repo / 'skills'}")
-    print(f"FE={fe}")
-    print(f"commit={head or 'unknown'} source={REPO} licence=Apache-2.0")
-    return 0
-
-
-def github(path: str):
-    req = urllib.request.Request(f"{API}/{path}", headers={
-        "User-Agent": "code-animation-video-hf-official", "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
-
-
-def full_sha(ref: str) -> str:
-    """A short hash, tag or branch -> the full commit hash (a shallow fetch needs the full one)."""
-    try:
-        return github(f"commits/{ref}")["sha"]
-    except Exception:
-        return ref  # offline or rate-limited: tags, branches and full hashes still fetch directly
-
-
-def checkout(fresh: Path, ref: str) -> None:
-    for cmd in (["git", "-C", str(fresh), "fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", ref],
-                ["git", "-C", str(fresh), "checkout", "--quiet", "FETCH_HEAD"]):
-        r = run(cmd)
-        if r.returncode:
-            shutil.rmtree(fresh, ignore_errors=True)
-            sys.exit(f"STOP: {' '.join(cmd[:4])} {ref} failed: {r.stderr.strip()[-400:]}")
-
-
-def has_workflow(repo: Path) -> bool:
-    return (repo / WORKFLOW / "scripts" / "frame-packets.mjs").is_file()
-
-
-def fetch(ref: str | None = None) -> int:
-    need("git")
-    root = cache_root()
-    root.mkdir(parents=True, exist_ok=True)
-    repo, fresh = root / "repo", root / "repo.new"
-    if fresh.exists():
-        shutil.rmtree(fresh)
-    steps = [
-        ["git", "clone", "--quiet", "--depth", "1", "--filter=blob:none", "--sparse", REPO, str(fresh)],
-        ["git", "-C", str(fresh), "sparse-checkout", "set", "skills"],
-    ]
-    for cmd in steps:
-        r = run(cmd)
-        if r.returncode:
-            shutil.rmtree(fresh, ignore_errors=True)
-            sys.exit(f"STOP: {' '.join(cmd[:3])} failed: {r.stderr.strip()[-400:]}")
-    if ref:
-        checkout(fresh, full_sha(ref))
-    elif not has_workflow(fresh):
-        head = run(["git", "-C", str(fresh), "rev-parse", "--short", "HEAD"]).stdout.strip()
-        try:
-            removal = github(f"commits?path={WORKFLOW}&per_page=1")[0]
-            last = removal["parents"][0]["sha"]
-        except Exception as exc:
-            shutil.rmtree(fresh, ignore_errors=True)
-            sys.exit(f"STOP: upstream {head} has no {WORKFLOW} and the GitHub API lookup failed ({exc}); "
-                     f"the cache is unchanged — retry later or pass --ref <commit>")
-        print(f"upstream {head} no longer ships {WORKFLOW} (removed in {removal['sha'][:7]}, "
-              f"{removal['commit']['committer']['date'][:10]}); using {last[:7]}, the last commit that does")
-        checkout(fresh, last)
-    if not has_workflow(fresh):
-        got = run(["git", "-C", str(fresh), "rev-parse", "--short", "HEAD"]).stdout.strip()
-        shutil.rmtree(fresh, ignore_errors=True)
-        sys.exit(f"STOP: {got} has no {WORKFLOW}; the cache is unchanged")
-    old = run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD"]).stdout.strip() if repo.exists() else ""
-    if repo.exists():
-        shutil.rmtree(repo)
-    fresh.rename(repo)
-    new = run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD"]).stdout.strip()
-    print(f"updated {old or '(none)'} -> {new}" if old != new else f"already current at {new}")
-    if old and old != new:
-        print(f"changes: {REPO.removesuffix('.git')}/compare/{old}...{new}")
-        print(f"to go back: python3 {Path(__file__).name} fetch --ref {old}")
-    return describe(repo)
-
-
-def new_project(target: Path, resolution: str | None) -> int:
-    cli = cli_command()
-    target = target.expanduser().resolve()
-    if target.exists() and any(target.iterdir()):
-        sys.exit(f"STOP: {target} exists and is not empty (init refuses non-empty folders)")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    cmd = cli + ["init", str(target), "--non-interactive", "--example=blank", "--skip-skills"]
-    if resolution:
-        cmd += ["--resolution", resolution]
-    env = cli_env()
-    r = subprocess.run(cmd, cwd=target.parent, env=env, text=True, capture_output=True)
-    if r.returncode or not (target / "index.html").is_file():
-        sys.exit(f"STOP: hyperframes init failed:\n{(r.stdout + r.stderr)[-1500:]}")
-    # init writes agent instructions that tell agents to run `hyperframes skills update`.
-    for name in ("AGENTS.md", "CLAUDE.md"):
-        f = target / name
-        if f.exists():
-            f.write_text(PROJECT_NOTE if name == "AGENTS.md" else "@AGENTS.md\n", encoding="utf-8")
-    version = run(cli + ["--version"], env=env).stdout.strip().splitlines()
-    print(f"project={target}")
-    print(f"hyperframes={version[-1] if version else 'unknown'} (skills untouched: HYPERFRAMES_SKIP_SKILLS=1)")
-    print("replaced AGENTS.md / CLAUDE.md with a pointer to code-animation-video")
-    return 0
-
-
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    f = sub.add_parser("fetch")
-    f.add_argument("--ref", help="commit, tag or branch to check out instead of the default branch")
-    sub.add_parser("path")
-    n = sub.add_parser("new")
-    n.add_argument("dir", type=Path)
-    n.add_argument("--resolution", help="hyperframes init --resolution preset (default: 1920x1080)")
-    a = ap.parse_args()
-    if a.cmd == "fetch":
-        return fetch(a.ref)
-    if a.cmd == "path":
-        return describe(cache_root() / "repo")
-    return new_project(a.dir, a.resolution)
+def main(argv: list[str] | None = None) -> int:
+    print(NOTICE, file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":
@@ -8856,9 +10022,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/meta_srt.py" <<'AGENT_L
 #!/usr/bin/env python3
 """Write an SRT subtitle file for a narrated explainer from audio_meta.json.
 
-The film's on-screen captions come from the same clause timings (captions.mjs), so the SRT
+The film's on-screen captions come from the same clause timings (explainer_build.py captions), so the SRT
 matches them: one cue per narration clause, placed at frame offset + clause start, where frames
-play back to back in audio_meta order (the same sum of duration_s that assemble-index.mjs uses).
+play back to back in audio_meta order (the same sum of duration_s that explainer_build.py assemble uses).
 Each cue lingers 0.12 s after the clause ends, never past the next cue. Text is the script's
 own wording, never a transcription.
 
@@ -8951,13 +10117,18 @@ import tempfile
 from pathlib import Path
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
-LINE = re.compile(r"^## Line (\d+).*?\n(?:.*?\n)*?    (\S.*)$", re.M)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import voice_meta  # noqa: E402  parse_script(), shared with voice_meta.py and voice_check.py
+
 AGENT_TOOLS = Path.home() / ".local/share/agent-tools/python-tools/bin/voice-reply"
 
 
 def script_lines(project: Path) -> dict[int, str]:
-    text = (project / "SCRIPT.md").read_text(encoding="utf-8")
-    return {int(n): t.strip() for n, t in LINE.findall(text)}
+    """The same parser voice_meta.py and voice_check.py use: one indented sentence per `## Line N`."""
+    try:
+        return voice_meta.parse_script((project / "SCRIPT.md").read_text(encoding="utf-8"))
+    except voice_meta.ScriptError as exc:
+        sys.exit(f"STOP: {exc}")
 
 
 def ask_hint(stderr: str) -> str:
@@ -9053,7 +10224,8 @@ def main() -> int:
                 subprocess.run([afplay, str(wav)], check=False)
 
     used = {re.sub(r"\s*output=.*$", "", v["mode"]) for v in engines.values() if v.get("mode")}
-    if any(m in v.get("mode", "") for v in engines.values() for m in ("mode=say", "mode=macos-neural")):
+    local_asked = a.engine == "say"  # an on-device voice asked for on purpose is not a fallback
+    if not local_asked and any(m in v.get("mode", "") for v in engines.values() for m in ("mode=say", "mode=macos-neural")):
         print("WARN  some lines fell back to the macOS on-device voice (the cloud engines failed; say also "
               "sounds robotic); see the fallback reasons above. Retry later or report the engine in DELIVERY.md.")
     print(f"engines: {', '.join(sorted(used)) or 'none'} -> {log_path.relative_to(project)}")
@@ -9071,13 +10243,15 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_NARRATE_LINES_PY_69A92015E1
 # code-animation-video/scripts/patch_captions.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/patch_captions.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/patch_captions.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_PATCH_CAPTIONS_PY_45FC52862A'
-"""Give the generated caption track a CJK face and weight.
+"""LEGACY: give a captions.html built by the retired captions.mjs a CJK face and weight.
 
-captions.mjs regenerates compositions/captions.html on every build and only knows the preset's
-Latin faces, so CJK glyphs would fall back to whatever the render machine has, and the Latin
-faces it names have no @font-face (a lint error). Run after every `captions.mjs build`
-(and before theme.py). It also marks the caption host in index.html with
-data-track-kind="captions" (assemble-index.mjs leaves it out; lint: caption_track_kind_missing):
+`explainer_build.py captions` (2026-11-29) already declares the caption face from theme.json and
+puts data-track-kind="captions" on the caption host, so new projects do not need this script.
+It stays for projects started before that, whose compositions/captions.html came from the official
+faceless-explainer `captions.mjs` (it only knew the preset's Latin faces, so CJK glyphs fell back
+to whatever the render machine had). Running it on a new captions.html is harmless (it adds the
+same faces again). It also marks the caption host in index.html with data-track-kind="captions"
+when that is missing (lint: caption_track_kind_missing):
 
   python3 patch_captions.py --project <dir>
 
@@ -9383,11 +10557,13 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/preview_frames.py" <<'A
 `hyperframes snapshot` seeks the composition in local Chrome and saves PNGs, so
 later scenes can be checked in seconds instead of after a full draft render.
 Older releases also sent the frames to Gemini whenever GEMINI_API_KEY was set
-(newer ones only with `--describe`). This wrapper always removes GEMINI_API_KEY
-and GOOGLE_API_KEY from the environment and passes `--describe false`, so
-nothing leaves the machine on any release. The CLI runs through the shared
+(newer ones only with `--describe`). This wrapper sets every provider key the CLI
+reads to an empty value (a deleted key would be refilled from a project .env)
+and passes `--describe false`, so nothing leaves the machine on any release. The CLI runs through the shared
 launcher (hyperframes/scripts/plugin-cli.mjs, see hf_cli.py), never `npx
-hyperframes` inside the project folder.
+hyperframes` inside the project folder. For the whole assembled film, the
+upstream review set (`hf_cli.py snapshot --review .`) is just as local now;
+this wrapper's own job is --frame, plus fixed times with --zoom.
 
     preview_frames.py project --at 0,12.5,37.2,96.5 --out checks/preview
     preview_frames.py project --at 96.5 --zoom ".cue" --out checks/zoom   # read the font
@@ -9421,9 +10597,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hf_cli import cli_command, cli_env  # noqa: E402  the sibling launcher helper
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
-GSAP = ('<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js" '
-        'integrity="sha384-sG0Hv1tP1lZCk9KQmrIbY/XNwi+OY84GQqhMscbnsoBFqAz8KNCil1kvfL3Hbbk2" '
-        'crossorigin="anonymous"></script>')
+from explainer_build import GSAP_TAG as GSAP  # noqa: E402  the same tag index.html loads
 ACCENT_CLASSES = {mode: [f'[class~="accent-{mode}"]'] for mode in ("block", "fill", "text", "stroke")}
 
 
@@ -9546,7 +10720,7 @@ def main() -> int:
     if args.zoom:
         command += ["--zoom", args.zoom]
     env = cli_env()
-    print("run=" + shlex.join(command) + "  (GEMINI_API_KEY/GOOGLE_API_KEY removed)")
+    print("run=" + shlex.join(command) + "  (provider keys set empty, see hf_cli.SECRET_KEYS)")
     if args.dry_run:
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -9578,7 +10752,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/review_times.py" <<'AGE
 
 Reads where each voice line actually starts in the assembled film (the <audio src="assets/voice/NN.wav"
 data-start=...> tags in index.html, so transitions are already accounted for) and the clause end
-times in audio_meta.json. Use it after assemble-index / transitions inject, before reviewing:
+times in audio_meta.json. Use it after explainer_build.py build (assemble, transitions inject), before reviewing:
 
   python3 review_times.py --project <dir>                 # comma list for sheet.py --at
   python3 review_times.py --project <dir> --table         # clause-by-clause table
@@ -9613,7 +10787,7 @@ def main():
     rows = []
     for v in meta["voices"]:
         if v["path"] not in starts:
-            sys.exit(f"{v['path']} is not placed in index.html — run assemble-index first")
+            sys.exit(f"{v['path']} is not placed in index.html — run explainer_build.py assemble first")
         t0 = starts[v["path"]]
         for w in v["words"]:
             rows.append((v["frame"], w["text"], round(max(t0, t0 + w["end"] - a.before), 2)))
@@ -9638,7 +10812,7 @@ Two rules from the upstream lessons (D8):
   1. an effect starts at least --lead seconds (default 0.3) before the next narration clause
      begins, so it never lands on the start of a word;
   2. an effect that plays while a clause is being spoken is about --duck-db (default 6 dB) quieter
-     than the film's normal effect level --base-volume (default 0.35, what assemble-index uses when
+     than the film's normal effect level --base-volume (default 0.35, what explainer_build.py assemble uses when
      audio_meta.json gives no volume).
 
 Reads the assembled index.html and audio_meta.json. A voice line is the <audio> whose src is one of
@@ -9648,7 +10822,7 @@ other <audio> is a sound effect, including one written inside a mounted composit
 voices[].words (relative to the voice file) plus that voice tag's data-start, so transitions are
 already accounted for. Commented-out tags and strings inside <script> are not counted.
 
-Run it after assemble-index, transitions inject and place_media, before the first draft; run it again
+Run it after explainer_build.py build (assemble, transitions inject, place_media), before the first draft; run it again
 after any re-assembly or any change to the sounds or the narration.
 
   python3 sfx_timing.py --project <dir> [--lead 0.3] [--duck-db 6] [--base-volume 0.35]
@@ -9672,7 +10846,7 @@ from pathlib import Path
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese on a non-UTF-8 console
 
 FRAMES_PREFIX = "compositions/frames/"
-DEFAULT_DURATION = 1.0  # assemble-index's default when an sfx cue has no duration_s
+DEFAULT_DURATION = 1.0  # explainer_build.py assemble's default when an sfx cue has no duration_s
 EPS = 1e-6
 
 
@@ -9721,7 +10895,7 @@ def load(project: Path):
     """
     index = project / "index.html"
     if not index.is_file():
-        raise NotReady(f"找不到 {index}：先跑 assemble-index")
+        raise NotReady(f"找不到 {index}：先跑 explainer_build.py assemble")
     page = tags_of(index.read_text(encoding="utf-8"))
     meta_path = project / "audio_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else None
@@ -9773,7 +10947,7 @@ def load(project: Path):
         if not path:
             continue
         if path not in starts:
-            raise NotReady(f"{path} 還沒放進 index.html：先跑 assemble-index")
+            raise NotReady(f"{path} 還沒放進 index.html：先跑 explainer_build.py assemble")
         for word in voice.get("words", []):
             clauses.append((round(starts[path] + float(word["start"]), 3), round(starts[path] + float(word["end"]), 3),
                             word.get("text", ""), voice.get("frame")))
@@ -9827,7 +11001,7 @@ def main() -> int:
         return 2
     if not effects:
         if listed:
-            print(f"無法檢查：audio_meta.json 列了 {listed} 個音效，index.html 一個都沒有；重跑 assemble-index，"
+            print(f"無法檢查：audio_meta.json 列了 {listed} 個音效，index.html 一個都沒有；重跑 explainer_build.py assemble，"
                   "並看它的報告有沒有寫音效檔不在磁碟上而被略過", file=sys.stderr)
             return 2
         print("沒有音效，不用檢查")
@@ -10567,9 +11741,10 @@ theme.json maps every source color onto the three theme colors, like a slide tem
 The first run keeps pristine copies in .hyperframes/pre-theme/; every later run starts from those,
 so the theme can be changed and re-applied any number of times. Also recolors index.html's ground.
 Every themed file carries a THEMED marker. A file WITHOUT the marker was regenerated since the last
-run (captions.mjs build, assemble-index.mjs, a frame worker rewrite), so its pristine copy is
+run (explainer_build.py captions / assemble, a frame worker rewrite), so its pristine copy is
 refreshed from it first; upstream had to delete stale pre-theme copies by hand. Re-run
-transitions.mjs inject and place_media.py after every theme.py run (both edit themed output).
+`explainer_build.py transitions inject` and place_media.py after every theme.py run (both edit
+themed output); `explainer_build.py build` runs them in that order.
 
   python3 theme.py --project <dir>            # apply theme.json
   python3 theme.py --project <dir> --restore  # back to the source palette
@@ -10853,20 +12028,283 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_UNIFY_FRAMES_PY_76654C2E7B
 
+# code-animation-video/scripts/voice_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/voice_check.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/voice_check.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_VOICE_CHECK_PY_1E9A36135A'
+#!/usr/bin/env python3
+"""Second opinion on the narration: transcribe it and flag lines that do not say the script.
+
+Mode A times captions from the script's own clauses (voice_meta.py), never from speech
+recognition, so captions cannot pick up simplified characters or wrong digits. Recognition is
+still useful as a check: a dropped word, a skipped clause or a misread name (lesson 30's
+"Roadster" -> "Rose Stare") shows up as text that does not match the line. A wrong tone does not;
+that still needs a human ear.
+
+  python3 voice_check.py --project <dir>                 # shared route: Groq first, faster-whisper fallback
+  python3 voice_check.py --project <dir> --local-only    # never upload: faster-whisper on this machine
+  python3 voice_check.py --project <dir> --dry-run       # print the transcription command only
+
+It joins assets/voice/NN.wav (the trimmed lines in audio_meta.json) into one file with a
+1-second gap between lines, runs video-processing-automation's transcribe_preferred.py once
+(`--language zh --traditional`, no prompt, so the script cannot bias the result), and compares
+each line's heard text with its SCRIPT.md line after removing punctuation and spelling numbers
+the way the script does (97 -> 九十七, 0.81 -> 零點八一). Writes <out>/voice_check.json and prints
+the engine actually used (and the Groq fallback reason when there is one).
+
+A line is flagged (LOOK) when its match ratio is below --threshold (default 0.85), or when any
+difference touches a number, a negation (不、沒、無、非、未、別、勿、否、莫) or a Latin word: the
+differences that change the meaning while barely moving the ratio (one dropped 「不」 in a 47-character
+line still scores 0.98). When the shared route falls back to MacWhisper, which writes only the SRT,
+the cues of that SRT are compared instead of words.
+Exit 0: nothing flagged. Exit 1: some lines are flagged; listen to them, and fix a real misreading
+with fix_voice.py. Exit 2: the check could not run (no voice files, an unreadable SCRIPT.md, ffmpeg
+or ffprobe failing, or no transcript at all).
+Groq uploads the audio; it runs only when cloud upload was approved for the shared route, and
+private narration takes --local-only.
+"""
+from __future__ import annotations
+
+import argparse
+import difflib
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import unicodedata
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import voice_meta  # noqa: E402  script_lines(), the same parser narrate_lines.py follows
+sys.stdout.reconfigure(errors="replace")
+
+TRANSCRIBER = HERE.parents[1] / "video-processing-automation" / "scripts" / "transcribe_preferred.py"
+GAP = 1.0
+DIGITS = "零一二三四五六七八九"
+NUMERALS = set(DIGITS + "十百千萬億點")
+NEGATIONS = set("不沒無非未別勿否莫")
+
+
+class CheckError(Exception):
+    """The check could not run; main() prints it as STOP and exits 2."""
+
+
+def _below_10000(n: int) -> str:
+    out, zero = "", False
+    for value, unit in ((1000, "千"), (100, "百"), (10, "十"), (1, "")):
+        d = n // value % 10
+        if d:
+            out += ("零" if zero and out else "") + DIGITS[d] + unit
+            zero = False
+        elif out:
+            zero = True
+    return out
+
+
+def spoken_int(n: int) -> str:
+    """97 -> 九十七, 10 -> 十, 2026 -> 二千零二十六, 30000 -> 三萬."""
+    if n == 0:
+        return "零"
+    parts, rest = [], n
+    for value, unit in ((10 ** 8, "億"), (10 ** 4, "萬"), (1, "")):
+        chunk, rest = divmod(rest, value)
+        if chunk:
+            text = _below_10000(chunk)
+            if parts and chunk < 1000:
+                text = "零" + text
+            parts.append(text + unit)
+    text = "".join(parts)
+    return text[1:] if text.startswith("一十") else text
+
+
+def spoken_number(token: str) -> str:
+    whole, _, frac = token.replace(",", "").partition(".")
+    text = spoken_int(int(whole)) if whole else "零"
+    return text + ("點" + "".join(DIGITS[int(c)] for c in frac) if frac else "")
+
+
+def normalise(text: str) -> str:
+    """Letters and digits only, numbers spelled out, Latin lower-cased."""
+    text = unicodedata.normalize("NFKC", text)
+    text = re.sub(r"(?<!\d)(\d{4})(?=\s*年)", lambda m: "".join(DIGITS[int(c)] for c in m.group(1)), text)
+    text = re.sub(r"(\d[\d,]*(?:\.\d+)?)\s*%", lambda m: "百分之" + spoken_number(m.group(1)), text)
+    text = re.sub(r"\d[\d,]*(?:\.\d+)?", lambda m: spoken_number(m.group(0)), text)
+    text = text.replace("兩", "二").replace("〇", "零")  # 兩千 / 二千 and 〇 / 零 are the same spoken number
+    return "".join(c for c in text.lower() if unicodedata.category(c)[0] in "LN")
+
+
+def compare(script: str, heard: str) -> dict:
+    a, b = normalise(script), normalise(heard)
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    missing = [a[i1:i2] for op, i1, i2, _, _ in sm.get_opcodes() if op in ("delete", "replace")]
+    extra = [b[j1:j2] for op, _, _, j1, j2 in sm.get_opcodes() if op in ("insert", "replace")]
+    changed = "".join(missing + extra)
+    kinds = [kind for kind, hit in (("number", any(c in NUMERALS or c.isdigit() for c in changed)),
+                                    ("negation", any(c in NEGATIONS for c in changed)),
+                                    ("name", any(c.isascii() and c.isalpha() for c in changed))) if hit]
+    return {"ratio": round(sm.ratio(), 3) if a or b else 1.0, "missing": missing, "extra": extra,
+            "key_differences": kinds}
+
+
+def heard_per_line(words: list[dict], windows: list[tuple[int, float, float]]) -> dict[int, str]:
+    """Words whose midpoint falls inside each line's window (start - 0.3 s, end + 0.5 s)."""
+    out = {n: [] for n, _, _ in windows}
+    for w in words:
+        mid = (float(w["start"]) + float(w["end"])) / 2
+        for n, s, e in windows:
+            if s - 0.3 <= mid < e + 0.5:
+                out[n].append(str(w.get("word", w.get("text", ""))))
+                break
+    return {n: "".join(parts).strip() for n, parts in out.items()}
+
+
+def probe(path: Path) -> float:
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
+                            "default=nw=1:nk=1", str(path)], capture_output=True, text=True)
+        return float(r.stdout.strip())
+    except (OSError, ValueError) as exc:
+        raise CheckError(f"ffprobe could not read {path} ({exc}); is ffprobe installed and the file a WAV?")
+
+
+def srt_words(path: Path) -> list[dict]:
+    """SRT cues as words (MacWhisper, the shared route's last option, writes only an SRT)."""
+    def secs(stamp: str) -> float:
+        h, m, s = stamp.replace(",", ".").split(":")
+        return int(h) * 3600 + int(m) * 60 + float(s)
+    words = []
+    for block in re.split(r"\n\s*\n", path.read_text(encoding="utf-8").strip()):
+        rows = block.strip().splitlines()
+        hit = next((i for i, row in enumerate(rows) if "-->" in row), None)
+        if hit is None:
+            continue
+        a, b = (x.strip() for x in rows[hit].split("-->", 1))
+        words.append({"start": secs(a), "end": secs(b.split()[0]), "word": "".join(rows[hit + 1:])})
+    return words
+
+
+def join_lines(files: list[Path], out: Path) -> list[tuple[float, float]]:
+    """One WAV with GAP seconds of silence after each line; returns each line's (start, end)."""
+    spans, t = [], 0.0
+    inputs, chain = [], []
+    for k, f in enumerate(files):
+        d = probe(f)
+        spans.append((round(t, 3), round(t + d, 3)))
+        t += d + GAP
+        inputs += ["-i", str(f)]
+        chain.append(f"[{k}:a]aresample=16000,aformat=channel_layouts=mono,apad=pad_dur={GAP}[a{k}]")
+    graph = ";".join(chain) + ";" + "".join(f"[a{k}]" for k in range(len(files))) + f"concat=n={len(files)}:v=0:a=1[out]"
+    try:
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[out]",
+                            "-c:a", "pcm_s16le", str(out)], capture_output=True, text=True)
+    except OSError as exc:
+        raise CheckError(f"ffmpeg could not start ({exc})")
+    if r.returncode:
+        raise CheckError(f"ffmpeg could not join the narration: {r.stderr.strip()[-400:]}")
+    return spans
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        return run(argv)
+    except (CheckError, voice_meta.ScriptError) as exc:
+        print(f"STOP: {exc}", file=sys.stderr)
+        return 2
+
+
+def run(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--project", default=".")
+    ap.add_argument("--out", type=Path, help="report folder (default: <project>/../checks/voice_check)")
+    ap.add_argument("--local-only", action="store_true", help="never upload: transcribe with faster-whisper here")
+    ap.add_argument("--engine", default="auto", choices=("auto", "groq", "faster-whisper"))
+    ap.add_argument("--threshold", type=float, default=0.85)
+    ap.add_argument("--transcriber", type=Path, default=Path(os.environ.get("CAV_TRANSCRIBER", TRANSCRIBER)))
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    project = Path(a.project).resolve()
+    out = (a.out or project.parent / "checks" / "voice_check").resolve()
+    lines = voice_meta.script_lines(project)
+    if not (project / "audio_meta.json").exists():
+        raise CheckError("audio_meta.json not found; run voice_meta.py first")
+    meta = json.loads((project / "audio_meta.json").read_text(encoding="utf-8"))
+    voices = sorted(meta["voices"], key=lambda v: v["frame"])
+    files = [project / v["path"] for v in voices]
+    missing = [str(f) for f in files if not f.exists()]
+    if missing:
+        print("STOP: run voice_meta.py first; missing " + ", ".join(missing), file=sys.stderr)
+        return 2
+    engine = "faster-whisper" if a.local_only else a.engine
+    joined, srt = out / "narration.wav", out / "narration.srt"
+    words_json = out / "narration.words.json"
+    cmd = [sys.executable, str(a.transcriber), str(joined), "--out", str(srt), "--raw-json", str(words_json),
+           "--engine", engine, "--language", "zh", "--traditional"]
+    print("run=" + shlex.join(cmd))
+    if a.dry_run:
+        return 0
+    out.mkdir(parents=True, exist_ok=True)
+    for stale in (srt, words_json):  # never read a transcript left by an earlier run
+        if stale.exists():
+            stale.unlink()
+    spans = join_lines(files, joined)
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    route = [ln for ln in r.stdout.splitlines() if re.match(r"(route|skip|fallback|engine_used)=", ln)]
+    for ln in route:
+        print(ln)
+    if r.returncode or not (words_json.exists() or srt.exists()):
+        raise CheckError(f"transcription failed (exit {r.returncode}):\n{(r.stdout + r.stderr)[-1200:]}")
+    if words_json.exists():
+        data = json.loads(words_json.read_text(encoding="utf-8"))
+        words = data.get("words") or [{"start": s["start"], "end": s["end"], "word": s["text"]}
+                                      for s in data.get("segments", [])]
+    else:
+        words = srt_words(srt)
+        print("note: no word JSON (the route ended at MacWhisper); compared the SRT cues")
+    heard = heard_per_line(words, [(v["frame"], s, e) for v, (s, e) in zip(voices, spans)])
+    rows, flagged = [], []
+    for v in voices:
+        n = int(v["frame"])
+        result = compare(lines.get(n, ""), heard.get(n, ""))
+        rows.append({"line": n, "script": lines.get(n, ""), "heard": heard.get(n, ""), **result})
+        mark = "ok  " if result["ratio"] >= a.threshold and not result["key_differences"] else "LOOK"
+        if mark == "LOOK":
+            flagged.append(n)
+        print(f"{mark} line {n:>2} ratio {result['ratio']:.2f}  heard: {heard.get(n, '')}"
+              + (f"  missing: {'/'.join(result['missing'])}" if result["missing"] else "")
+              + (f"  extra: {'/'.join(result['extra'])}" if result["extra"] else "")
+              + (f"  [{', '.join(result['key_differences'])}]" if result["key_differences"] else ""))
+    used = next((ln.split("=", 1)[1].split()[0] for ln in route if ln.startswith("engine_used=")), engine)
+    fallback = next((ln.split("reason=", 1)[1] for ln in route if ln.startswith("fallback=")), None)
+    report = {"engine_used": used, "groq_fallback_reason": fallback, "threshold": a.threshold,
+              "flagged": flagged, "lines": rows}
+    (out / "voice_check.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"voice_check: {len(rows) - len(flagged)}/{len(rows)} lines match (engine {used})"
+          + (f"; listen to line(s) {flagged}" if flagged else "") + f" -> {out / 'voice_check.json'}")
+    return 1 if flagged else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_VOICE_CHECK_PY_1E9A36135A
+
 # code-animation-video/scripts/voice_meta.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/voice_meta.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/voice_meta.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_VOICE_META_PY_D6BA68A50B'
-"""Narration WAVs -> trimmed WAVs + audio_meta.json for the HyperFrames faceless-explainer pipeline.
+"""Narration WAVs -> trimmed WAVs + audio_meta.json for the mode A (narrated explainer) pipeline.
 
 For each <project>/assets/voice/raw/NN.wav (NN = storyboard frame number, from any TTS engine):
   1. trim leading/trailing silence (keep 80 ms head, 150 ms tail) -> assets/voice/NN.wav
   2. find pauses with ffmpeg silencedetect and time each clause of that frame's SCRIPT.md line
      (clauses split at Chinese/Latin punctuation) onto the speech spans between pauses
   3. write audio_meta.json: voices[{frame, path, source:"host", speech_s, duration_s,
-     words:[{text,start,end}]}]
+     words:[{text,start,end}]}]; an existing file's "bgm", "sfx" and any other keys are kept, so
+     re-running after placing music or effects does not drop them
 
 Clause-level "words" keep captions in the script's own text — no ASR, so no simplified-character
-or digit/number mismatches. captions.mjs then groups clauses into caption lines.
+or digit/number mismatches. `explainer_build.py captions` then groups clauses into caption lines;
+voice_check.py transcribes the lines only to flag a dropped or misread word.
 
   python3 voice_meta.py --project <dir> [--pad 0.7] [--last-pad 1.8] [--gain-db 6]
 --gain-db applies the SAME gain to every line (then a limiter at -1.5 dBFS), keeping the lines'
@@ -10885,12 +12323,19 @@ from pathlib import Path
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 HEAD_KEEP, TAIL_KEEP = 0.08, 0.15
-# The film's very first caption cue must not sit at 0.000: captions.mjs switches the active word
+# The film's very first caption cue must not sit at 0.000: the caption skin switches the active word
 # with tl.set(..., start), and a set at position 0 never fires in a seek-driven render, so the
-# first line would stay un-highlighted for its whole duration (measured).
-FIRST_CUE_MIN = 0.05
+# first line would stay un-highlighted for its whole duration (measured with 0.05 s). 0.1 s also
+# follows hyperframes references/captions.md (a caption at exactly 0 s looks pre-existing).
+FIRST_CUE_MIN = 0.1
 NOISE, MIN_GAP = "-38dB", 0.10
 SPLIT = r"[，。？！；、：,.?!;:]"
+MIN_CLAUSE = 0.2   # a clause shorter than this (say 「對」) still gets this much time, never a negative span
+LINE_HEAD = re.compile(r"^##[ \t]+Line[ \t]+(\d+)\b.*$", re.M)
+
+
+class ScriptError(Exception):
+    """SCRIPT.md is not in the one-indented-line-per-section shape; the message says what to fix."""
 
 
 def run(args):
@@ -10947,12 +12392,14 @@ def clauses(text):
 
 def time_clauses(parts, spans):
     """Equal counts -> one span per clause. Otherwise lay clauses over speech time by
-    character share, then snap each boundary into the nearest pause."""
+    character share, then snap each boundary into the nearest pause after the clause's start.
+    Times only move forward: every clause gets at least MIN_CLAUSE and starts where the last ended."""
     if len(parts) == len(spans):
         return [(p, s, e) for p, (s, e) in zip(parts, spans)]
     total_speech = sum(e - s for s, e in spans)
-    weights = [len(re.sub(r"\s", "", p)) for p in parts]
+    weights = [max(1, len(re.sub(r"\s", "", p))) for p in parts]
     wsum = sum(weights)
+    final = spans[-1][1]
 
     def at(frac):
         target = frac * total_speech
@@ -10960,27 +12407,54 @@ def time_clauses(parts, spans):
             if target <= e - s:
                 return s + target
             target -= e - s
-        return spans[-1][1]
+        return final
 
     gaps = [(spans[i][1], spans[i + 1][0]) for i in range(len(spans) - 1)]
+    mid = lambda g: (g[0] + g[1]) / 2  # noqa: E731
     out, acc, start = [], 0, spans[0][0]
     for k, (p, w) in enumerate(zip(parts, weights)):
         acc += w
-        end = at(acc / wsum)
-        near = min(gaps, key=lambda g: abs((g[0] + g[1]) / 2 - end), default=None)
-        if near and abs((near[0] + near[1]) / 2 - end) < 0.35 and k < len(parts) - 1:
-            end, nxt = near[0], near[1]
-        else:
-            nxt = end
+        if k == len(parts) - 1:
+            out.append((p, start, max(final, start)))
+            break
+        end = nxt = at(acc / wsum)
+        usable = [g for g in gaps if g[0] >= start + MIN_CLAUSE]
+        near = min(usable, key=lambda g: abs(mid(g) - end), default=None)
+        if near and abs(mid(near) - end) < 0.35:
+            end, nxt = near
+        end = min(max(end, start + MIN_CLAUSE), max(final, start))
+        nxt = min(max(nxt, end), final)
         out.append((p, start, end))
         start = nxt
     return out
 
 
+def parse_script(text):
+    """{line number: spoken sentence} from SCRIPT.md: each `## Line N` section holds exactly one line
+    indented by 4 spaces or a tab. Anything else is a ScriptError naming the section, never a guess
+    (a lazy match used to swallow the next section, so frame 1 spoke line 2 and line 2 vanished)."""
+    heads = list(LINE_HEAD.finditer(text))
+    if not heads:
+        raise ScriptError("SCRIPT.md has no `## Line N` sections")
+    out = {}
+    for k, m in enumerate(heads):
+        n = int(m.group(1))
+        body = text[m.end():heads[k + 1].start() if k + 1 < len(heads) else len(text)]
+        body = re.split(r"(?m)^#{1,6}[ \t]", body)[0]   # another heading ends the section
+        spoken = [ln.expandtabs(4).strip() for ln in body.splitlines()
+                  if ln.strip() and ln.expandtabs(4).startswith("    ")]
+        if n in out:
+            raise ScriptError(f"SCRIPT.md has two `## Line {n}` sections")
+        if not spoken:
+            raise ScriptError(f"`## Line {n}` has no spoken sentence: indent it by 4 spaces (or one tab)")
+        if len(spoken) > 1:
+            raise ScriptError(f"`## Line {n}` has {len(spoken)} indented lines; keep the spoken sentence on one")
+        out[n] = spoken[0]
+    return out
+
+
 def script_lines(project):
-    text = (project / "SCRIPT.md").read_text(encoding="utf-8")
-    return {int(n): t.strip() for n, t in
-            re.findall(r"^## Line (\d+).*?\n(?:.*?\n)*?    (\S.*)$", text, re.M)}
+    return parse_script((Path(project) / "SCRIPT.md").read_text(encoding="utf-8"))
 
 
 def main():
@@ -10992,7 +12466,10 @@ def main():
     a = ap.parse_args()
     project = Path(a.project).resolve()
     raw, out = project / "assets/voice/raw", project / "assets/voice"
-    lines = script_lines(project)
+    try:
+        lines = script_lines(project)
+    except ScriptError as exc:
+        sys.exit(f"STOP: {exc}")
     frames = sorted(lines)
     voices = []
     for n in frames:
@@ -11018,8 +12495,14 @@ def main():
             "words": [{"text": t, "start": round(s, 3), "end": round(e, 3)} for t, s, e in timed],
         })
         print(f"frame {n}: {total:.2f}s speech, {len(spans)} spans, {len(timed)} clauses")
-    meta = {"bgm": None, "voices": voices, "sfx": []}
-    (project / "audio_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    meta_path = project / "audio_meta.json"
+    old = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+    meta = {"bgm": old.get("bgm"), "voices": voices, "sfx": old.get("sfx") or []}
+    meta.update({k: v for k, v in old.items() if k not in meta})
+    if old.get("bgm") or old.get("sfx"):
+        print(f"kept from the existing audio_meta.json: bgm {'yes' if old.get('bgm') else 'no'}, "
+              f"{len(old.get('sfx') or [])} sound effect(s)")
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     print("total", round(sum(v["duration_s"] for v in voices), 2), "s -> audio_meta.json")
 
 
@@ -11232,11 +12715,713 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_AI_VIDEO_PY_6731910931
 
+# code-animation-video/tests/test_apply_shots.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_apply_shots.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_apply_shots.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_APPLY_SHOTS_PY_1DF6BF4C17'
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+
+BOARD = """---
+format: 1920x1080
+---
+
+## Frame 1 — Hook
+
+- duration: 4.75s
+- transition_in: cut
+- src: compositions/frames/01-hook.html
+- blueprint: kinetic-type-beats (Adapt)
+
+Narrative.
+"""
+
+META = {"voices": [{"frame": 1, "duration_s": 4.75, "words": [
+    {"text": "天空為什麼是藍色的？", "start": 0.1, "end": 1.6},
+    {"text": "陽光混著顏色", "start": 1.9, "end": 4.0}]}]}
+
+
+class ApplyShotsTests(unittest.TestCase):
+    def run_shots(self, shots):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p / "STORYBOARD.md").write_text(BOARD, encoding="utf-8")
+            (p / "audio_meta.json").write_text(json.dumps(META, ensure_ascii=False), encoding="utf-8")
+            (p / "shots.json").write_text(json.dumps(shots, ensure_ascii=False), encoding="utf-8")
+            r = subprocess.run([sys.executable, str(SKILL / "scripts" / "apply_shots.py"), "--project", str(p)],
+                               capture_output=True, text=True)
+            return r, (p / "STORYBOARD.md").read_text(encoding="utf-8")
+
+    def test_writes_device_motion_and_scene_windows(self):
+        r, board = self.run_shots({"1": {"device": "one diagram that grows", "motion": "path draw-on",
+                                         "reads": "the question lands (0.1-1.9s)", "note": "math",
+                                         "scenes": [[0, "title reveals"], [1, "rays draw on"]]}})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("- device: one diagram that grows", board)
+        self.assertIn("- motion: path draw-on", board)
+        self.assertIn("- reads: the question lands (0.1-1.9s)", board)
+        self.assertNotIn("- blueprint:", board)  # replaced: the new spec has none
+        self.assertIn("Shot note: math", board)
+        self.assertIn("Scene 1 (0.0–1.9s) [VO: 「天空為什麼是藍色的？」]: title reveals", board)
+        self.assertIn("Scene 2 (1.9–4.8s) [VO: 「陽光混著顏色」]: rays draw on", board)
+
+    def test_old_blueprint_and_rules_are_kept_as_plain_notes(self):
+        r, board = self.run_shots({"1": {"blueprint": "compose", "rules": "svg-path-draw",
+                                         "scenes": [[0, "title reveals"]]}})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("- blueprint: compose", board)
+        self.assertIn("- rules: svg-path-draw", board)
+        self.assertEqual(board.count("- blueprint:"), 1)
+
+    def test_rerun_replaces_the_previous_sequence(self):
+        shots = {"1": {"device": "the worked example", "scenes": [[0, "a"], [1, "b"]]}}
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p / "STORYBOARD.md").write_text(BOARD, encoding="utf-8")
+            (p / "audio_meta.json").write_text(json.dumps(META, ensure_ascii=False), encoding="utf-8")
+            (p / "shots.json").write_text(json.dumps(shots, ensure_ascii=False), encoding="utf-8")
+            for _ in range(2):
+                subprocess.run([sys.executable, str(SKILL / "scripts" / "apply_shots.py"), "--project", str(p)], check=True,
+                               capture_output=True)
+            board = (p / "STORYBOARD.md").read_text(encoding="utf-8")
+        self.assertEqual(board.count("Scene 1 ("), 1)
+        self.assertEqual(board.count("- device:"), 1)
+
+
+class ReviewFixTests(unittest.TestCase):
+    """Bugs from the 2026-11-29 review; each test failed on the code before the fix."""
+
+    SPEC = {"1": {"device": "the worked example", "motion": "count-up", "scenes": [[0, "title"], [1, "rays"]]}}
+
+    def run_board(self, board, shots=None, optimize=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p / "STORYBOARD.md").write_text(board, encoding="utf-8")
+            (p / "audio_meta.json").write_text(json.dumps(META, ensure_ascii=False), encoding="utf-8")
+            (p / "shots.json").write_text(json.dumps(shots or self.SPEC, ensure_ascii=False), encoding="utf-8")
+            cmd = [sys.executable] + (["-O"] if optimize else []) + [str(SKILL / "scripts" / "apply_shots.py"), "--project", str(p)]
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            return r, (p / "STORYBOARD.md").read_text(encoding="utf-8")
+
+    def test_section_ends_before_a_notes_heading(self):  # A9
+        board = BOARD + "\n## Notes\n\nfree notes stay here.\n"
+        r, out = self.run_board(board)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        notes = out.split("## Notes", 1)[1]
+        self.assertEqual(notes.strip(), "free notes stay here.")
+        self.assertLess(out.index("- device:"), out.index("## Notes"))
+        self.assertLess(out.index("Scene 2 ("), out.index("## Notes"))
+
+    def test_handwritten_reads_and_sound_are_kept(self):  # B10
+        board = BOARD.replace("- blueprint: kinetic-type-beats (Adapt)",
+                              "- reads: the question lands (0.1-1.9s)\n- sound: soft tick on the title")
+        r, out = self.run_board(board)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("- reads: the question lands (0.1-1.9s)", out)
+        self.assertIn("- sound: soft tick on the title", out)
+        r2, out2 = self.run_board(board, {"1": dict(self.SPEC["1"], reads="from shots.json")})
+        self.assertIn("- reads: from shots.json", out2)
+        self.assertEqual(out2.count("- reads:"), 1)
+
+    def test_other_heading_spellings(self):  # B11
+        for heading in ("## Frame 1: Hook", "## Frame 1 - Hook", "## Scene 1 — Hook", "### Frame 1 — Hook"):
+            r, out = self.run_board(BOARD.replace("## Frame 1 — Hook", heading))
+            self.assertEqual(r.returncode, 0, (heading, r.stderr))
+            self.assertIn("- device: the worked example", out)
+
+    def test_frame_without_metadata_lines(self):  # B11
+        board = "## Frame 1 — Hook\n\nOnly a narrative.\n"
+        r, out = self.run_board(board)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("- device: the worked example", out)
+        self.assertIn("Only a narrative.", out)
+
+    def test_errors_are_explicit_even_with_python_O(self):  # B11
+        r, _ = self.run_board(BOARD, {"2": self.SPEC["1"]}, optimize=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("STOP: shots.json frame 2: STORYBOARD.md has no `## Frame 2` section", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        r2, _ = self.run_board(BOARD, {"1": {"scenes": [[0, "a"], [5, "b"]]}}, optimize=True)
+        self.assertEqual(r2.returncode, 1)
+        self.assertIn("clause numbers 0–1", r2.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_APPLY_SHOTS_PY_1DF6BF4C17
+
+# code-animation-video/tests/test_explainer_build.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_explainer_build.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_explainer_build.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_EXPLAINER_BUILD_PY_8FD559417A'
+import argparse
+import io
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import explainer_build as eb  # noqa: E402
+import preview_frames  # noqa: E402
+
+STORYBOARD = """---
+format: 1920x1080
+duration: 12s
+message: "test"
+---
+
+## Video direction
+
+Dark ground, one accent.
+
+## Frame 1 — Hook
+
+- duration: 5s
+- transition_in: cut
+- status: animated
+- src: compositions/frames/01-hook.html
+
+Narrative one.
+
+Scene 1 (0.0–2.0s) [VO: 「天空」]: something
+
+## Frame 2 — Why
+
+- duration: 7s
+- transition_in: crossfade
+- status: animated
+- src: compositions/frames/02-why.html
+
+Narrative two.
+"""
+
+META = {"bgm": None, "sfx": [], "voices": [
+    {"frame": 1, "path": "assets/voice/01.wav", "duration_s": 5.0,
+     "words": [{"text": "天空為什麼是藍色的？", "start": 0.05, "end": 1.6},
+               {"text": "陽光混著顏色", "start": 1.9, "end": 3.0}]},
+    {"frame": 2, "path": "assets/voice/02.wav", "duration_s": 7.0,
+     "words": [{"text": "藍光波長短", "start": 0.0, "end": 1.1},
+               {"text": "最容易散射", "start": 1.2, "end": 2.4},
+               {"text": "所以天空是藍色", "start": 3.0, "end": 4.6}]}]}
+
+FRAME = """<template>
+  <style>#root {{ position: absolute; inset: 0; }}</style>
+  <div id="root" data-composition-id="{id}">
+    <div id="{id}-bg" class="clip" data-start="0" data-duration="{dur}" data-track-index="0"></div>
+    <div id="{id}-mid" class="clip" data-start="1" data-duration="2" data-track-index="1"></div>
+  </div>
+  <script>window.__timelines["{id}"] = gsap.timeline({{ paused: true }});</script>
+</template>
+"""
+
+FRAME_MD = """---
+name: test preset
+colors:
+  paper: "#F0EBDE"
+  paper-2: "#E6E0CE"
+  ink: "#1F2BE0"
+  ink-soft: "#5560E5"
+  grid: "rgba(31,43,224,0.10)"
+typography:
+  body: { fontFamily: "Hanken Grotesk" }
+---
+"""
+
+THEME = {"fg": "#F2F0EA", "bg": "#121212", "accent": "#FF7A1A",
+         "source": {"paper": ["#F0EBDE", "#E6E0CE"], "ink": ["#1F2BE0"], "ink_soft": ["#5560E5"], "ink_rgb": "31,43,224"},
+         "font": {"family": "GenSekiGothic", "weight": 700, "file": "GenSekiGothic2TW-B.otf"}}
+
+
+def project(tmp, storyboard=STORYBOARD, meta=META, frames=True, theme=True):
+    p = Path(tmp) / "project"
+    (p / "compositions" / "frames").mkdir(parents=True)
+    (p / "assets" / "voice").mkdir(parents=True)
+    (p / "assets" / "fonts").mkdir(parents=True)
+    (p / "assets" / "fonts" / "GenSekiGothic2TW-B.otf").write_bytes(b"x")
+    (p / "STORYBOARD.md").write_text(storyboard, encoding="utf-8")
+    (p / "frame.md").write_text(FRAME_MD, encoding="utf-8")
+    if meta is not None:
+        (p / "audio_meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        for v in meta["voices"]:
+            (p / v["path"]).write_bytes(b"RIFF")
+    if frames:
+        for fid, dur in (("01-hook", 5), ("02-why", 7)):
+            (p / "compositions" / "frames" / f"{fid}.html").write_text(FRAME.format(id=fid, dur=dur), encoding="utf-8")
+    if theme:
+        (p / "theme.json").write_text(json.dumps(THEME), encoding="utf-8")
+    return p
+
+
+def run(*argv):
+    out = io.StringIO()
+    with redirect_stdout(out):
+        code = eb.main(list(argv))
+    return code, out.getvalue()
+
+
+class StoryboardTests(unittest.TestCase):
+    def test_parse_frames_and_frontmatter(self):
+        front, frames = eb.parse_storyboard(STORYBOARD)
+        self.assertEqual(front["format"], "1920x1080")
+        self.assertEqual(front["message"], "test")
+        self.assertEqual([f["number"] for f in frames], [1, 2])
+        self.assertEqual(frames[0]["title"], "Hook")
+        self.assertEqual(frames[1]["id"], "02-why")
+        self.assertEqual(frames[1]["duration"], 7.0)
+        self.assertEqual(frames[1]["transition"], "crossfade")
+        self.assertIn("Scene 1 (0.0–2.0s)", frames[0]["block"])
+        self.assertNotIn("Frame 2", frames[0]["block"])
+
+    def test_video_direction_heading_ends_nothing_and_is_not_a_frame(self):
+        _, frames = eb.parse_storyboard(STORYBOARD)
+        self.assertFalse(any("Dark ground" in f["block"] for f in frames))
+
+    def test_canvas(self):
+        self.assertEqual(eb.canvas({"format": "1080x1920"}), (1080, 1920))
+        self.assertEqual(eb.canvas({"format": "portrait"}), (1080, 1920))
+        self.assertEqual(eb.canvas({}), (1920, 1080))
+        self.assertEqual(eb.band(1080), (900, 180))
+
+    def test_sync_durations_updates_and_inserts(self):
+        board = STORYBOARD.replace("- duration: 7s\n", "")
+        meta = json.loads(json.dumps(META))
+        meta["voices"][0]["duration_s"] = 4.75
+        meta["voices"][1]["duration_s"] = 7.32
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp, storyboard=board, meta=meta)
+            code, out = run("sync-durations", "--project", str(p))
+            _, frames = eb.parse_storyboard((p / "STORYBOARD.md").read_text(encoding="utf-8"))
+        self.assertEqual(code, 0)
+        self.assertIn("1 updated, 1 inserted", out)
+        self.assertEqual([f["duration"] for f in frames], [4.75, 7.32])
+
+
+class ColorTests(unittest.TestCase):
+    def test_roles_by_name(self):
+        roles = eb.color_roles({"paper": "#F0EBDE", "ink": "#1F2BE0", "ink-soft": "#5560E5", "grid": "rgba(1,2,3,.1)"})
+        self.assertEqual(roles, {"canvas": "#F0EBDE", "ink": "#1F2BE0", "accent": "#5560E5"})
+
+    def test_roles_by_lightness_when_names_are_unknown(self):
+        roles = eb.color_roles({"turquoise": "#40C0B0", "butter": "#FFF6D5", "night": "#202030"})
+        self.assertEqual(roles["canvas"], "#FFF6D5")
+        self.assertEqual(roles["ink"], "#202030")
+        self.assertEqual(roles["accent"], "#40C0B0")
+
+
+class CaptionTests(unittest.TestCase):
+    def timed(self):
+        _, frames = eb.parse_storyboard(STORYBOARD)
+        return eb.schedule(frames)
+
+    def test_groups_break_on_frame_pause_and_sentence_end(self):
+        groups = eb.caption_groups(self.timed(), META, max_chars=18)
+        self.assertEqual([g["text"] for g in groups],
+                         ["天空為什麼是藍色的？", "陽光混著顏色", "藍光波長短 最容易散射", "所以天空是藍色"])
+        self.assertEqual([g["frame"] for g in groups], [1, 1, 2, 2])
+        self.assertEqual(groups[2]["start"], 5.0)  # frame 2 starts after frame 1's 5 s
+
+    def test_first_group_never_at_zero_and_ends_before_next(self):
+        groups = eb.caption_groups(self.timed(), META, max_chars=18)
+        self.assertEqual(groups[0]["start"], eb.FIRST_GROUP_MIN)
+        self.assertGreaterEqual(groups[0]["words"][0]["start"], eb.FIRST_GROUP_MIN)
+        for a, b in zip(groups, groups[1:]):
+            self.assertLessEqual(a["end"], b["start"])
+
+    def test_character_cap(self):
+        groups = eb.caption_groups(self.timed(), META, max_chars=6)
+        self.assertIn("藍光波長短", [g["text"] for g in groups])
+        self.assertIn("最容易散射", [g["text"] for g in groups])
+
+    def test_fill_skin_fills_each_hole_once(self):
+        skin = ("<!-- a <template> mention -->\n" + eb.PLAIN_GSAP +
+                '\n<style data-brand-tokens></style><style>.caption-line { font-family: var(--font-display, "Barlow"); }</style>'
+                '<div id="captions-root" data-composition-id="captions" data-duration="0" data-width="0" data-height="0"></div>'
+                "<script>var GROUPS = []; var DURATION = 0;</script>")
+        html = eb.fill_skin(skin, [{"id": "g", "words": []}], 12.5, 1920, 1080, ":root { --x: 1; }", '"GenSekiGothic", sans-serif')
+        self.assertTrue(html.startswith('<template id="captions-template" data-composition-id="captions"'))
+        self.assertNotIn("<!--", html)
+        self.assertIn('integrity="sha384-', html)
+        self.assertIn('font-family: "GenSekiGothic", sans-serif;', html)
+        self.assertIn('data-duration="12.5"', html)
+        self.assertIn("var DURATION = 12.5;", html)
+        self.assertIn(":root { --x: 1; }", html)
+
+    def test_fill_skin_rejects_a_skin_without_its_holes(self):
+        with self.assertRaises(eb.StopError):
+            eb.fill_skin("<div></div>", [], 1, 1920, 1080, "", None)
+
+    def test_captions_command_writes_composition_groups_and_shim(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp)
+            code, out = run("captions", "--project", str(p))
+            html = (p / "compositions" / "captions.html").read_text(encoding="utf-8")
+            data = json.loads((p / "caption_groups.json").read_text(encoding="utf-8"))
+            shim = (p / "caption-overrides.json").read_text(encoding="utf-8")
+        self.assertEqual(code, 0, out)
+        self.assertIn("skin built-in", out)
+        self.assertEqual(data["total_duration_s"], 12.0)
+        self.assertEqual(len(data["groups"]), 4)
+        self.assertIn('url("assets/fonts/GenSekiGothic2TW-B.otf")', html)
+        self.assertIn("--cap-canvas: #F0EBDE;", html)
+        self.assertIn("--cap-band-top: 900px;", html)
+        self.assertIn('window.__timelines["captions"]', html)
+        self.assertEqual(shim.strip(), "[]")
+
+
+class AssembleTests(unittest.TestCase):
+    def test_index_has_hosts_voice_captions_and_ground(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp)
+            run("captions", "--project", str(p))
+            code, out = run("assemble", "--project", str(p))
+            html = (p / "index.html").read_text(encoding="utf-8")
+            frame = (p / "compositions" / "frames" / "01-hook.html").read_text(encoding="utf-8")
+        self.assertEqual(code, 0, out)
+        self.assertIn('id="el-01-hook" class="scene" data-composition-id="01-hook"', html)
+        self.assertIn('data-start="5.0" data-duration="7.0" data-track-index="1" data-track-kind="graphics"', html)
+        self.assertIn('id="el-02-why-voice" src="assets/voice/02.wav" data-start="5.0"', html)
+        self.assertIn('id="el-captions" class="scene"', html)
+        self.assertIn('data-track-kind="captions"', html)
+        self.assertIn("background: #F0EBDE;", html)
+        self.assertIn('data-composition-id="main" data-start="0" data-duration="12.0"', html)
+        self.assertIn(eb.ANCHOR, html)
+        self.assertIn('data-width="1920" data-height="1080"', frame)  # repaired root size
+        self.assertIn("added", out)
+
+    def test_timed_element_without_clip_stops(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp)
+            f = p / "compositions" / "frames" / "02-why.html"
+            f.write_text(f.read_text(encoding="utf-8").replace('class="clip" data-start="1"', 'data-start="1"'), encoding="utf-8")
+            err = io.StringIO()
+            with mock.patch("sys.stderr", err):
+                code, _ = run("assemble", "--project", str(p))
+        self.assertEqual(code, 1)
+        self.assertIn('no class="clip"', err.getvalue())
+
+    def test_missing_frame_file_stops(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp, frames=False)
+            err = io.StringIO()
+            with mock.patch("sys.stderr", err):
+                code, _ = run("assemble", "--project", str(p))
+        self.assertEqual(code, 1)
+        self.assertIn("is not on disk", err.getvalue())
+
+    def test_effects_share_a_lane_unless_they_overlap(self):
+        meta = dict(META, sfx=[{"frame": 1, "file": "assets/sfx/a.wav", "offset_s": 0.5, "duration_s": 1},
+                               {"frame": 1, "file": "assets/sfx/a.wav", "offset_s": 1.0, "duration_s": 1},
+                               {"frame": 2, "file": "assets/sfx/a.wav", "offset_s": 0.5, "duration_s": 1}])
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp, meta=meta)
+            (p / "assets" / "sfx").mkdir()
+            (p / "assets" / "sfx" / "a.wav").write_bytes(b"RIFF")
+            run("assemble", "--project", str(p))
+            html = (p / "index.html").read_text(encoding="utf-8")
+        lanes = re.findall(r'id="el-sfx-\d" [^>]*data-track-index="(\d+)"', html)
+        self.assertEqual(lanes, ["20", "21", "20"])
+
+
+class TransitionTests(unittest.TestCase):
+    def built(self, tmp, storyboard=STORYBOARD):
+        p = project(tmp, storyboard=storyboard, theme=False)
+        run("captions", "--project", str(p))
+        run("assemble", "--project", str(p))
+        return p
+
+    def test_inject_overlaps_alternates_tracks_and_holds_the_outgoing_frame(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self.built(tmp)
+            code, out = run("transitions", "inject", "--project", str(p))
+            html = (p / "index.html").read_text(encoding="utf-8")
+            frame = (p / "compositions" / "frames" / "01-hook.html").read_text(encoding="utf-8")
+            vcode, vout = run("transitions", "verify", "--project", str(p))
+        self.assertEqual(code, 0, out)
+        self.assertIn('id="el-01-hook" class="scene" data-composition-id="01-hook" data-composition-src="compositions/frames/01-hook.html" data-start="0.0" data-duration="5.5" data-track-index="0"', html)
+        self.assertIn('data-start="5.0" data-duration="7.0" data-track-index="1"', html)
+        self.assertIn('tl.fromTo("#el-02-why", { opacity: 0 }', html)
+        self.assertIn("tl.to({}, { duration: 12.0 }, 0);", html)
+        self.assertRegex(frame, r'data-composition-id="01-hook"[^>]*data-duration="5.5"')
+        self.assertIn('id="01-hook-bg" class="clip" data-start="0" data-duration="5.5"', frame)
+        self.assertIn('id="01-hook-mid" class="clip" data-start="1" data-duration="2"', frame)  # ended earlier: untouched
+        self.assertEqual(vcode, 0, vout)
+
+    def test_inject_twice_changes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self.built(tmp)
+            run("transitions", "inject", "--project", str(p))
+            first = ((p / "index.html").read_text(encoding="utf-8"),
+                     (p / "compositions" / "frames" / "01-hook.html").read_text(encoding="utf-8"))
+            run("transitions", "inject", "--project", str(p))
+            second = ((p / "index.html").read_text(encoding="utf-8"),
+                      (p / "compositions" / "frames" / "01-hook.html").read_text(encoding="utf-8"))
+        self.assertEqual(first, second)
+        self.assertEqual(first[0].count(eb.TX_START), 1)
+
+    def test_all_cuts_keep_one_lane_and_no_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self.built(tmp, STORYBOARD.replace("transition_in: crossfade", "transition_in: cut"))
+            code, out = run("transitions", "inject", "--project", str(p))
+            html = (p / "index.html").read_text(encoding="utf-8")
+        self.assertIn("(all cuts)", out)
+        self.assertNotIn(eb.TX_START, html)
+        self.assertEqual(re.findall(r'id="el-0\d-\w+" class="scene"[^>]*data-track-index="(\d)"', html), ["1", "1"])
+
+    def test_push_slide_direction_and_unknown_type_fallback(self):
+        self.assertEqual(eb.parse_transition("push-slide UP 0.4s"), {"type": "push-slide", "dur": 0.4, "dir": "UP"})
+        self.assertIsNone(eb.parse_transition("cut"))
+        lines = eb.tween_lines("push-slide", "a", "b", 3.0, 0.4, "UP", 1920, 1080)
+        self.assertIn("y: -1080", lines[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self.built(tmp, STORYBOARD.replace("transition_in: crossfade", "transition_in: zoom-through"))
+            code, out = run("transitions", "inject", "--project", str(p))
+        self.assertIn("using crossfade", out)
+
+    def test_verify_catches_same_track_overlap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self.built(tmp)
+            run("transitions", "inject", "--project", str(p))
+            index = p / "index.html"
+            index.write_text(index.read_text(encoding="utf-8").replace('data-track-index="0"', 'data-track-index="1"'), encoding="utf-8")
+            err = io.StringIO()
+            with mock.patch("sys.stderr", err):
+                code, _ = run("transitions", "verify", "--project", str(p))
+        self.assertEqual(code, 1)
+        self.assertIn("overlap on track 1", err.getvalue())
+
+
+class PacketAndPresetTests(unittest.TestCase):
+    def test_packets_carry_block_clauses_and_a_duration_preview_can_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp)
+            code, out = run("packets", "--project", str(p))
+            packet = (p / ".hyperframes" / "frame-packets" / "02-why.md").read_text(encoding="utf-8")
+            ctx = (p / ".hyperframes" / "frame-packets" / "_dispatch_context.md").exists()
+            text = (p / "compositions" / "frames" / "02-why.html").read_text(encoding="utf-8")
+            dur = preview_frames.frame_duration(p, "02-why", text)
+        self.assertEqual(code, 0, out)
+        self.assertIn("| 1 | 1.20 | 2.40 | 最容易散射 |", packet)
+        self.assertIn("## Frame 2 — Why", packet)
+        self.assertIn("y <= 896 px", packet)
+        self.assertTrue(ctx)
+        self.assertEqual(dur, "7.0")
+
+    def test_preset_copies_frame_and_skin_and_refuses_to_overwrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            presets = Path(tmp) / "presets" / "demo"
+            presets.mkdir(parents=True)
+            (presets / "FRAME.md").write_text(FRAME_MD, encoding="utf-8")
+            (presets / "caption-skin.html").write_text("<style data-brand-tokens></style>", encoding="utf-8")
+            p = Path(tmp) / "project"
+            p.mkdir()
+            code, out = run("preset", "--project", str(p), "--name", "demo", "--presets", str(presets.parent))
+            with mock.patch("sys.stderr", io.StringIO()):
+                again, _ = run("preset", "--project", str(p), "--name", "demo", "--presets", str(presets.parent))
+            skin = (p / ".hyperframes" / "caption-skin.html").exists()
+        self.assertEqual(code, 0, out)
+        self.assertIn("canvas #F0EBDE", out)
+        self.assertTrue(skin)
+        self.assertEqual(again, 1)
+
+    def test_shared_hyperframes_skill_ships_the_default_preset(self):
+        self.assertTrue((eb.PRESETS / "cobalt-grid" / "FRAME.md").is_file())
+        self.assertTrue((eb.PRESETS / "cobalt-grid" / "caption-skin.html").is_file())
+
+
+class BuildTests(unittest.TestCase):
+    def test_build_runs_the_chain_in_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp)
+            out = subprocess.run([sys.executable, str(SKILL / "scripts" / "explainer_build.py"), "build", "--project", str(p)],
+                                 capture_output=True, text=True)
+            html = (p / "index.html").read_text(encoding="utf-8")
+            pristine = (p / ".hyperframes" / "pre-theme" / "compositions" / "frames" / "01-hook.html").read_text(encoding="utf-8")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        steps = re.findall(r"^== (.+)$", out.stdout, re.M)
+        self.assertEqual(steps, ["captions", "assemble", "theme.py", "transitions inject", "transitions verify"])
+        self.assertIn("/* themed by theme.py */", html)
+        self.assertIn("background: #121212;", html)  # the preset paper recoloured to the theme ground
+        self.assertIn(eb.TX_START, html)
+        self.assertNotIn('data-duration="5.5"', pristine)  # the pristine copy is taken before transitions
+
+
+class ReviewFixTests(unittest.TestCase):
+    """Bugs from the 2026-11-29 review; each test failed on the code before the fix."""
+
+    def stderr_of(self, *argv):
+        err = io.StringIO()
+        with mock.patch("sys.stderr", err):
+            code, out = run(*argv)
+        return code, out, err.getvalue()
+
+    def test_skipped_captions_are_not_mounted(self):  # A6
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp)
+            run("captions", "--project", str(p))
+            silent = dict(META, voices=[])
+            (p / "audio_meta.json").write_text(json.dumps(silent), encoding="utf-8")
+            code, out = run("captions", "--project", str(p))
+            acode, _ = run("assemble", "--project", str(p))
+            html = (p / "index.html").read_text(encoding="utf-8")
+            stale = (p / "compositions" / "captions.html.stale").exists()
+        self.assertEqual(code, 0)
+        self.assertIn("skipped", out)
+        self.assertTrue(stale)
+        self.assertEqual(acode, 0)
+        self.assertNotIn("el-captions", html)
+
+    def test_assemble_refuses_captions_built_from_other_narration(self):  # A6
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp)
+            run("captions", "--project", str(p))
+            changed = json.loads(json.dumps(META))
+            changed["voices"][1]["words"][0]["text"] = "改過的子句"
+            (p / "audio_meta.json").write_text(json.dumps(changed, ensure_ascii=False), encoding="utf-8")
+            code, _, err = self.stderr_of("assemble", "--project", str(p))
+        self.assertEqual(code, 1)
+        self.assertIn("run `explainer_build.py captions`", err)
+
+    def test_narration_longer_than_its_frame_stops(self):  # A7
+        long = json.loads(json.dumps(META))
+        long["voices"][0]["speech_s"] = 6.2
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp, meta=long)
+            ccode, _, cerr = self.stderr_of("captions", "--project", str(p))
+            acode, _, aerr = self.stderr_of("assemble", "--project", str(p))
+            bcode = subprocess.run([sys.executable, str(SKILL / "scripts" / "explainer_build.py"), "build",
+                                    "--project", str(p)], capture_output=True, text=True).returncode
+        self.assertEqual((ccode, acode, bcode), (1, 1, 1))
+        for err in (cerr, aerr):
+            self.assertIn("frame 1: narration 6.20s, frame 5s", err)
+            self.assertIn("sync-durations", err)
+
+    def test_single_quoted_durations_are_held_too(self):  # A8
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp, theme=False)
+            f = p / "compositions" / "frames" / "01-hook.html"
+            f.write_text(f.read_text(encoding="utf-8").replace('data-duration="5"', "data-duration='5'"), encoding="utf-8")
+            run("captions", "--project", str(p))
+            run("assemble", "--project", str(p))
+            code, out = run("transitions", "inject", "--project", str(p))
+            frame = f.read_text(encoding="utf-8")
+            vcode, _ = run("transitions", "verify", "--project", str(p))
+        self.assertIn("held 1 tail clip(s)", out)
+        self.assertIn("data-duration='5.5'", frame)
+        self.assertEqual(vcode, 0)
+
+    def test_verify_fails_when_the_frame_file_is_not_held(self):  # A8
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp, theme=False)
+            f = p / "compositions" / "frames" / "01-hook.html"
+            run("captions", "--project", str(p))
+            run("assemble", "--project", str(p))
+            before = f.read_text(encoding="utf-8")
+            run("transitions", "inject", "--project", str(p))
+            f.write_text(before, encoding="utf-8")  # what a theme.py run without inject leaves behind
+            code, _, err = self.stderr_of("transitions", "verify", "--project", str(p))
+        self.assertEqual(code, 1)
+        self.assertIn("would vanish mid-transition", err)
+
+    def test_verify_without_frame_hosts_fails(self):  # B13
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp)
+            (p / "index.html").write_text('<div id="root" data-composition-id="main"></div>', encoding="utf-8")
+            code, _, err = self.stderr_of("transitions", "verify", "--project", str(p))
+        self.assertEqual(code, 1)
+        self.assertIn("no frame hosts", err)
+
+    def test_canvas_names_ratios_and_unknown_values(self):  # B15
+        self.assertEqual(eb.canvas({"format": "9:16"}), (1080, 1920))
+        self.assertEqual(eb.canvas({"format": "portrait-4k"}), (2160, 3840))
+        self.assertEqual(eb.canvas({"format": "16:9"}), (1920, 1080))
+        with self.assertRaises(eb.StopError):
+            eb.canvas({"format": "vertical"})
+
+    def test_effect_file_must_be_a_real_file(self):  # B15
+        meta = dict(META, sfx=[{"frame": 1, "file": "", "offset_s": 0.5},
+                               {"frame": 1, "file": "assets/sfx", "offset_s": 1.0}])
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp, meta=meta)
+            (p / "assets" / "sfx").mkdir()
+            run("captions", "--project", str(p))
+            code, out = run("assemble", "--project", str(p))
+            html = (p / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(code, 0)
+        self.assertNotIn("el-sfx-", html)
+        self.assertEqual(out.count("left out"), 2)
+
+    def test_bracketed_note_after_a_transition_name(self):  # open question in the review
+        self.assertIsNone(eb.parse_transition("cut（硬切）"))
+        self.assertEqual(eb.parse_transition("crossfade（淡入）0.4s"), {"type": "crossfade", "dur": 0.4, "dir": None})
+        self.assertEqual(eb.parse_transition("push-slide LEFT # 往左推"), {"type": "push-slide", "dur": None, "dir": "LEFT"})
+
+
+class NewProjectTests(unittest.TestCase):
+    def test_new_inits_through_launcher_and_replaces_agent_files(self):
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append((cmd, kw))
+            if "init" in cmd:
+                target = Path(cmd[cmd.index("init") + 1])
+                target.mkdir(parents=True, exist_ok=True)
+                (target / "index.html").write_text("<html></html>", encoding="utf-8")
+                (target / "AGENTS.md").write_text("run npx hyperframes skills update", encoding="utf-8")
+                (target / "CLAUDE.md").write_text("see AGENTS.md", encoding="utf-8")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            return subprocess.CompletedProcess(cmd, 0, "9.9.9\n", "")
+
+        launcher = ["node", "plugin-cli.mjs", "--cli-version", "latest"]
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(eb, "cli_command", return_value=launcher), \
+                mock.patch.object(eb.subprocess, "run", side_effect=fake_run):
+            target = Path(tmp) / "video"
+            code, out = run("new", str(target))
+            agents = (target / "AGENTS.md").read_text(encoding="utf-8")
+            claude = (target / "CLAUDE.md").read_text(encoding="utf-8")
+        cmd, kw = calls[0]
+        self.assertEqual(code, 0)
+        self.assertEqual(cmd[:4], launcher)
+        self.assertIn("--skip-skills", cmd)
+        self.assertEqual(kw["env"]["HYPERFRAMES_SKIP_SKILLS"], "1")
+        self.assertEqual(agents, eb.PROJECT_NOTE)
+        self.assertIn("hf_cli.py", agents)
+        self.assertEqual(claude, "@AGENTS.md\n")
+        self.assertIn("hyperframes=9.9.9", out)
+
+    def test_new_refuses_a_non_empty_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "keep.txt").write_text("x", encoding="utf-8")
+            err = io.StringIO()
+            with mock.patch("sys.stderr", err):
+                code, _ = run("new", tmp)
+        self.assertEqual(code, 1)
+        self.assertIn("not empty", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_EXPLAINER_BUILD_PY_8FD559417A
+
 # code-animation-video/tests/test_hf_cli.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hf_cli.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hf_cli.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HF_CLI_PY_92D2D8B5BB'
+import glob
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11248,10 +13433,10 @@ SKILL = Path(__file__).resolve().parents[1]
 SCRIPTS = SKILL / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import hf_cli  # noqa: E402
-import hf_official  # noqa: E402
+import hf_official  # noqa: E402  retired stub
 
 LAUNCHER = SKILL.parent / "hyperframes" / "scripts" / "plugin-cli.mjs"
-CLI_SCRIPTS = ("hf_official.py", "make_pilot.py", "preview_frames.py")
+CLI_SCRIPTS = ("explainer_build.py", "hf_cli.py", "make_pilot.py", "preview_frames.py")
 
 
 class LauncherTests(unittest.TestCase):
@@ -11280,8 +13465,9 @@ class LauncherTests(unittest.TestCase):
             env = hf_cli.cli_env()
         self.assertEqual(env["HYPERFRAMES_SKIP_SKILLS"], "1")
         self.assertEqual(env["HYPERFRAMES_NO_TELEMETRY"], "1")
-        self.assertNotIn("GEMINI_API_KEY", env)
-        self.assertNotIn("GOOGLE_API_KEY", env)
+        # empty rather than deleted: a deleted key is refilled from a project .env (see SecretTests)
+        self.assertEqual(env["GEMINI_API_KEY"], "")
+        self.assertEqual(env["GOOGLE_API_KEY"], "")
 
     def test_no_script_calls_npx_directly(self):
         call = re.compile(r"""["']npx["']|npx\s+--yes\s+hyperframes""")
@@ -11324,35 +13510,151 @@ class DryRunTests(unittest.TestCase):
         self.assertNotIn("npx", line)
 
 
-class NewProjectTests(unittest.TestCase):
-    def test_new_project_inits_through_launcher_and_replaces_agent_files(self):
-        calls = []
+class CommandLineTests(unittest.TestCase):
+    """`hf_cli.py <command>` is the `hf` every document uses: launcher, safe env, and the refusals."""
 
-        def fake_run(cmd, **kw):
-            calls.append((cmd, kw))
-            target = Path(cmd[cmd.index("init") + 1])
-            target.mkdir(parents=True, exist_ok=True)
-            (target / "index.html").write_text("<html></html>", encoding="utf-8")
-            (target / "AGENTS.md").write_text("run npx hyperframes skills update", encoding="utf-8")
-            (target / "CLAUDE.md").write_text("see AGENTS.md", encoding="utf-8")
-            return subprocess.CompletedProcess(cmd, 0, "", "")
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), *args],
+                              capture_output=True, text=True, env=dict(os.environ, CAV_HF_LAUNCHER=str(LAUNCHER)))
 
-        version = subprocess.CompletedProcess([], 0, "9.9.9\n", "")
-        with tempfile.TemporaryDirectory() as tmp, \
-             mock.patch.object(hf_official, "cli_command", return_value=["node", str(LAUNCHER), "--cli-version", "latest"]), \
-             mock.patch.object(hf_official.subprocess, "run", side_effect=fake_run), \
-             mock.patch.object(hf_official, "run", return_value=version):
-            target = Path(tmp) / "video"
-            self.assertEqual(hf_official.new_project(target, None), 0)
-            agents = (target / "AGENTS.md").read_text(encoding="utf-8")
-            claude = (target / "CLAUDE.md").read_text(encoding="utf-8")
-        cmd, kw = calls[0]
-        self.assertEqual(cmd[:4], ["node", str(LAUNCHER), "--cli-version", "latest"])
-        self.assertIn("--skip-skills", cmd)
-        self.assertEqual(kw["env"]["HYPERFRAMES_SKIP_SKILLS"], "1")
-        self.assertEqual(agents, hf_official.PROJECT_NOTE)
-        self.assertIn("plugin-cli.mjs", agents)
-        self.assertEqual(claude, "@AGENTS.md\n")
+    def test_dry_run_prints_the_launcher_command(self):
+        out = self.run_cli("--dry-run", "render", ".", "-q", "draft")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("plugin-cli.mjs", out.stdout)
+        self.assertIn("--cli-version latest render . -q draft", out.stdout)
+        self.assertNotIn("npx", out.stdout)
+
+    def test_cli_version_can_be_pinned(self):
+        out = self.run_cli("--dry-run", "--cli-version", "1.2.3", "check", ".")
+        self.assertIn("--cli-version 1.2.3 check .", out.stdout)
+
+    def test_refuses_skills_updates_reports_uploads_and_speech(self):
+        for args in (["skills", "update"], ["update"], ["events"], ["feedback", "--rating", "5"], ["usage"],
+                     ["telemetry", "enable"], ["tts", "hello"], ["cloud", "render"], ["share"], ["publish"],
+                     ["auth", "login"], ["lambda", "render"], ["open"], ["upgrade"],
+                     ["snapshot", "--describe", "."], ["snapshot", "--describe=what is this", "."],
+                     ["transcribe", "a.wav", "--engine", "heygen"], ["audio", "v.mp4", "--quality", "best"]):
+            out = self.run_cli("--dry-run", *args)
+            self.assertEqual(out.returncode, 2, args)
+            self.assertIn("STOP", out.stderr)
+
+    def test_allows_local_snapshot_and_upgrade_check(self):
+        for args in (["snapshot", "--review", "."], ["snapshot", "--describe", "false", "."]):
+            out = self.run_cli("--dry-run", *args)
+            self.assertEqual(out.returncode, 0, (args, out.stderr))
+        # `upgrade` is outside the workflow's allowlist now, `--check` included (bug review 2026-11-29)
+        self.assertEqual(self.run_cli("--dry-run", "upgrade", "--check").returncode, 2)
+
+    def test_init_and_capture_get_their_local_flags(self):
+        self.assertEqual(hf_cli.guard(["init", "x"])[0], ["init", "x", "--skip-skills"])
+        self.assertEqual(hf_cli.guard(["init", "x", "--skip-skills"])[0], ["init", "x", "--skip-skills"])
+        # `capture` is not part of this workflow and is refused outright (its vision upload needs approval)
+        self.assertIsNotNone(hf_cli.guard(["capture", "https://e.com"])[1])
+
+
+class RetiredOfficialCacheTests(unittest.TestCase):
+    def test_hf_official_says_where_things_went_and_fails(self):
+        for args in ([], ["fetch"], ["path"], ["new", "/tmp/x"]):
+            out = subprocess.run([sys.executable, str(SCRIPTS / "hf_official.py"), *args], capture_output=True, text=True)
+            self.assertEqual(out.returncode, 2)
+            self.assertIn("retired", out.stderr)
+            self.assertIn("explainer_build.py new", out.stderr)
+            self.assertIn("weekly-update-check.conf", out.stderr)
+
+    def test_no_script_or_document_still_runs_the_official_cache(self):
+        hits = []
+        for path in list((SKILL / "scripts").glob("*.py")) + list((SKILL / "references").glob("*.md")) + [SKILL / "SKILL.md"]:
+            if path.name == "hf_official.py":
+                continue
+            text = path.read_text(encoding="utf-8")
+            if re.search(r"hf_official\.py\s+(fetch|path|new)\b|\$FE/|faceless-explainer/scripts", text):
+                hits.append(path.name)
+        self.assertEqual(hits, [])
+
+
+class AllowlistTests(unittest.TestCase):
+    """Review 2026-11-29 (A1, B3): argv is read the way upstream reads it, and only an allowlist runs."""
+
+    BYPASSES = (
+        ["--json", "cloud", "render"], ["--foo", "skills", "update"], ["-x", "tts", "hi"],
+        ["--cli-version=latest", "cloud", "render"], ["."], ["transcribe", "a.wav", "-e", "heygen"],
+        ["transcribe", "a.wav", "-eheygen"], ["transcribe", "a.wav", "--engine", "whisper", "--engine", "heygen"],
+        ["audio", "v.mp4", "--quality", "local", "--quality", "best"],
+        ["snapshot", "--describe", "false", "--describe", "問題", "."], ["snapshot", "--describe", "False", "."],
+        ["capture", "https://e.com", "--no-skip-vision"], ["upgrade", "--check", "--no-check", "--yes"],
+        ["--script", "x.mjs"], ["billing", "subscribe"], ["billing", "add-credits"], ["reverse", "start"],
+        ["templates"], ["timeline", "--json", "move", "#a", "3"], ["render", "--", "cloud"],
+        ["init", "x", "--no-skip-skills"], ["render", ".", "--docker"], ["snapshot", "-x", "."],
+        ["render", ".", "--json=yes"], ["preview", "--user-data-dir", "/x"], ["catalog", "--query", "x", "-y"],
+    )
+
+    def test_review_bypasses_are_refused(self):
+        for args in self.BYPASSES:
+            allowed, reason = hf_cli.guard(args)
+            self.assertIsNotNone(reason, args)
+            self.assertIsNone(allowed, args)
+
+    def test_command_line_refuses_with_exit_2(self):
+        env = dict(os.environ, CAV_HF_LAUNCHER=str(LAUNCHER))
+        for args in (["--json", "cloud", "render"], ["--cli-version=latest", "cloud"], ["--script", "x.mjs"]):
+            out = subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), "--dry-run", *args],
+                                 capture_output=True, text=True, env=env)
+            self.assertEqual(out.returncode, 2, args)
+            self.assertIn("STOP: refused", out.stderr)
+            self.assertNotIn("run=", out.stdout)
+
+    def test_workflow_commands_still_run(self):
+        for args in (["render", ".", "-q", "draft", "-o", "renders/d.mp4"], ["--json", "check", "."],
+                     ["snapshot", "--review", "-o", "checks/review", "."], ["snapshot", "--describe=false", "."],
+                     ["snapshot", "--no-describe", "--at", "1,2", "."], ["preview", "--background", "--no-open", "."],
+                     ["lint", "."], ["catalog", "--query", "scanlines", "--json"], ["timeline", "--json", "."],
+                     ["--version"], ["help", "render"], ["doctor"]):
+            allowed, reason = hf_cli.guard(args)
+            self.assertIsNone(reason, (args, reason))
+
+    def test_cli_version_must_be_latest_or_exact(self):
+        env = dict(os.environ, CAV_HF_LAUNCHER=str(LAUNCHER))
+        bad = subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), "--dry-run", "--cli-version", "../x", "lint", "."],
+                             capture_output=True, text=True, env=env)
+        self.assertEqual(bad.returncode, 2)
+
+
+class SecretTests(unittest.TestCase):
+    """Review 2026-11-29 (B2): every provider key is blanked, and a project .env stops the run."""
+
+    def test_every_provider_key_is_present_and_empty(self):
+        loaded = {k: "secret" for k in hf_cli.SECRET_KEYS}
+        with mock.patch.dict(os.environ, loaded):
+            env = hf_cli.cli_env()
+        for key in ("OPENROUTER_API_KEY", "HYPERFRAMES_VERTEX_PROJECT_ID", "HYPERFRAMES_VERTEX_SERVICE_ACCOUNT",
+                    "HYPERFRAMES_VERTEX_ACCESS_TOKEN", "GEMINI_API_KEY", "GOOGLE_API_KEY", "HEYGEN_API_KEY"):
+            self.assertIn(key, env)
+            self.assertEqual(env[key], "", key)
+
+    def test_project_dotenv_stops_the_run(self):
+        env = dict(os.environ, CAV_HF_LAUNCHER=str(LAUNCHER))
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / ".env").write_text("GEMINI_API_KEY=x\n", encoding="utf-8")
+            here = subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), "--dry-run", "snapshot", "."],
+                                  capture_output=True, text=True, env=env, cwd=tmp)
+            named = subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), "--dry-run", "render", tmp],
+                                   capture_output=True, text=True, env=env)
+        for out in (here, named):
+            self.assertEqual(out.returncode, 2, out.stdout)
+            self.assertIn(".env", out.stderr)
+
+    @unittest.skipUnless(glob.glob(os.path.expanduser("~/.npm/_npx/*/node_modules/hyperframes/dist/dotEnv-*.js"))
+                         and shutil.which("node"), "needs the cached HyperFrames CLI")
+    def test_blank_keys_beat_upstreams_dotenv_loader(self):
+        module = sorted(glob.glob(os.path.expanduser("~/.npm/_npx/*/node_modules/hyperframes/dist/dotEnv-*.js")))[-1]
+        script = ("const m = await import(process.argv[1]); m.loadProjectDotEnv(process.argv[2], process.env, () => {});"
+                  "console.log(JSON.stringify([process.env.GEMINI_API_KEY ?? null, m.visionCredential() ?? null]));")
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / ".env").write_text("GEMINI_API_KEY=from-dotenv\nOPENROUTER_API_KEY=x\n", encoding="utf-8")
+            env = {k: v for k, v in hf_cli.cli_env().items()}
+            out = subprocess.run(["node", "--input-type=module", "-e", script, module, tmp],
+                                 capture_output=True, text=True, env=env)
+        self.assertEqual(json.loads(out.stdout.strip().splitlines()[-1]), ["", None], out.stderr)
 
 
 if __name__ == "__main__":
@@ -11674,6 +13976,36 @@ class NarrateLinesExitTests(unittest.TestCase):
         self.assertIn("voice-reply failed on line 1", result.stderr)
 
 
+class NarrateLinesLocalVoiceTests(unittest.TestCase):
+    """A macOS voice is only a fallback warning when it was not asked for (--engine say)."""
+
+    def run_ok(self, *extra: str) -> subprocess.CompletedProcess:
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        (tmp / "SCRIPT.md").write_text("## Line 1\n\n    第一句。\n", encoding="utf-8")
+        fake = tmp / "fake-voice-reply"
+        fake.write_text(f"#!{sys.executable}\nimport sys\nout = sys.argv[sys.argv.index('--out') + 1]\n"
+                        "open(out, 'wb').write(b'RIFF')\nprint('mode=macos-neural voice=Shufen output=' + out)\n",
+                        encoding="utf-8")
+        fake.chmod(0o755)
+        bindir = tmp / "bin"
+        bindir.mkdir()
+        (bindir / "ffmpeg").symlink_to("/usr/bin/true")
+        env = dict(os.environ, PATH=f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}")
+        return subprocess.run([sys.executable, str(SCRIPT), "--project", str(tmp), "--voice-gender", "female",
+                               "--voice-reply", str(fake), *extra], capture_output=True, text=True, env=env)
+
+    def test_engine_say_is_not_reported_as_a_fallback(self):
+        result = self.run_ok("--engine", "say")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("fell back", result.stdout)
+
+    def test_auto_route_landing_on_macos_still_warns(self):
+        result = self.run_ok()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("fell back to the macOS on-device voice", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_NARRATE_LINES_PY_A5C08CBF32
@@ -11855,7 +14187,7 @@ class SfxTimingTests(unittest.TestCase):
         listed = dict(META, sfx=[{"frame": 1, "file": "assets/sfx/a.wav", "offset_s": 1.0}])
         unmounted = self.run_cli(self.project(meta=listed))
         self.assertEqual(unmounted.returncode, 2)
-        self.assertIn("assemble-index", unmounted.stderr)
+        self.assertIn("explainer_build.py assemble", unmounted.stderr)
         unplaced = dict(META, voices=META["voices"] + [{"frame": 3, "path": "assets/voice/03.wav", "words": []}])
         missing_voice = self.run_cli(self.project(sfx(0, 3.4, 0.5, 0.35), meta=unplaced))
         self.assertEqual(missing_voice.returncode, 2)
@@ -11868,6 +14200,286 @@ class SfxTimingTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SFX_TIMING_PY_404139CEFA
+
+# code-animation-video/tests/test_voice_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_voice_check.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_voice_check.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_VOICE_CHECK_PY_B38A147AEF'
+import io
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import voice_check as vc  # noqa: E402
+
+SCRIPT = """# SCRIPT
+
+## Line 1 — 問題 (Frame 1)
+
+**Time:** 0–5s
+
+    天空為什麼是藍色的？陽光混著顏色。
+
+## Line 2 — 原理 (Frame 2)
+
+**Time:** 5–12s
+
+    時速九十七公里，只要零點八一秒。
+"""
+
+FAKE_TRANSCRIBER = textwrap.dedent("""
+    import json, sys
+    args = sys.argv[1:]
+    raw = args[args.index("--raw-json") + 1]
+    out = args[args.index("--out") + 1]
+    assert args[args.index("--engine") + 1] == "faster-whisper", args
+    assert "--traditional" in args and args[args.index("--language") + 1] == "zh"
+    words = [{"start": 0.1, "end": 0.9, "word": "天空為什麼是藍色的"},
+             {"start": 1.0, "end": 1.4, "word": "陽光混著顏色"},
+             {"start": 2.6, "end": 3.0, "word": "時速97公里"},
+             {"start": 3.0, "end": 3.3, "word": "只要0.8秒"}]
+    json.dump({"words": words, "segments": []}, open(raw, "w"), ensure_ascii=False)
+    open(out, "w").write("")
+    print("route=faster-whisper model=large-v3-turbo")
+    print("engine_used=faster-whisper")
+""")
+
+
+class NumberTests(unittest.TestCase):
+    def test_spoken_integers(self):
+        cases = {0: "零", 7: "七", 10: "十", 12: "十二", 97: "九十七", 110: "一百一十", 2026: "二千零二十六",
+                 1005: "一千零五", 30000: "三萬", 10050: "一萬零五十", 100000: "十萬"}
+        for n, text in cases.items():
+            self.assertEqual(vc.spoken_int(n), text, n)
+
+    def test_decimals_percent_and_years(self):
+        self.assertEqual(vc.spoken_number("0.81"), "零點八一")
+        self.assertEqual(vc.normalise("4%"), "百分之四")
+        self.assertEqual(vc.normalise("2026年"), "二零二六年")
+        self.assertEqual(vc.normalise("兩千，Roadster！"), "二千roadster")
+
+    def test_compare_reports_missing_and_extra(self):
+        same = vc.compare("時速九十七公里", "時速97公里")
+        self.assertEqual(same["ratio"], 1.0)
+        diff = vc.compare("只要零點八一秒", "只要0.8秒")
+        self.assertLess(diff["ratio"], 1.0)
+        self.assertEqual(diff["missing"], ["一"])
+        self.assertIn("number", diff["key_differences"])
+        self.assertEqual(vc.compare("他跑得很快", "他跑的很快")["key_differences"], [])
+
+    def test_words_are_bucketed_by_line_window(self):
+        words = [{"start": 0.0, "end": 0.5, "word": "甲"}, {"start": 2.1, "end": 2.4, "word": "乙"},
+                 {"start": 4.9, "end": 5.2, "word": "丙"}]
+        heard = vc.heard_per_line(words, [(1, 0.0, 1.0), (2, 2.0, 4.0)])
+        self.assertEqual(heard, {1: "甲", 2: "乙"})
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+class CommandTests(unittest.TestCase):
+    def project(self, tmp):
+        p = Path(tmp) / "project"
+        (p / "assets" / "voice").mkdir(parents=True)
+        (p / "SCRIPT.md").write_text(SCRIPT, encoding="utf-8")
+        voices = []
+        for n in (1, 2):
+            wav = p / "assets" / "voice" / f"0{n}.wav"
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5",
+                            "-ar", "24000", "-ac", "1", str(wav)], check=True)
+            voices.append({"frame": n, "path": f"assets/voice/0{n}.wav", "words": []})
+        (p / "audio_meta.json").write_text(json.dumps({"voices": voices}), encoding="utf-8")
+        fake = Path(tmp) / "fake_transcriber.py"
+        fake.write_text(FAKE_TRANSCRIBER, encoding="utf-8")
+        return p, fake
+
+    def run_main(self, *argv):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = vc.main(list(argv))
+        return code, out.getvalue()
+
+    def test_flags_the_line_that_does_not_say_the_script(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p, fake = self.project(tmp)
+            code, out = self.run_main("--project", str(p), "--local-only", "--transcriber", str(fake))
+            report = json.loads((Path(tmp) / "checks" / "voice_check" / "voice_check.json").read_text(encoding="utf-8"))
+            joined = vc.probe(Path(tmp) / "checks" / "voice_check" / "narration.wav")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(report["engine_used"], "faster-whisper")
+        self.assertEqual(report["flagged"], [2])
+        self.assertEqual(report["lines"][0]["ratio"], 1.0)
+        self.assertIn("engine_used=faster-whisper", out)
+        self.assertAlmostEqual(joined, 5.0, delta=0.1)  # two 1.5 s lines, each followed by a 1 s gap
+
+    def test_dry_run_runs_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p, fake = self.project(tmp)
+            code, out = self.run_main("--project", str(p), "--local-only", "--transcriber", str(fake), "--dry-run")
+            made = (Path(tmp) / "checks").exists()
+        self.assertEqual(code, 0)
+        self.assertIn("--engine faster-whisper", out)
+        self.assertFalse(made)
+
+    def test_default_route_is_the_shared_one(self):
+        self.assertEqual(vc.TRANSCRIBER.name, "transcribe_preferred.py")
+        self.assertEqual(vc.TRANSCRIBER.parent.parent.name, "video-processing-automation")
+        self.assertTrue(vc.TRANSCRIBER.is_file())
+
+
+SRT_ONLY_TRANSCRIBER = textwrap.dedent("""
+    import sys
+    args = sys.argv[1:]
+    out = args[args.index("--out") + 1]
+    open(out, "w", encoding="utf-8").write(
+        "1\\n00:00:00,100 --> 00:00:01,400\\n天空為什麼是藍色的陽光混著顏色\\n\\n"
+        "2\\n00:00:02,600 --> 00:00:03,300\\n時速九十七公里只要零點八一秒\\n")
+    print("fallback=macwhisper reason=faster-whisper-exit-1")
+    print("engine_used=macwhisper import_path=" + out)
+""")
+
+
+class ReviewFixTests(unittest.TestCase):
+    """Bugs from the 2026-11-29 review (B14); each test failed on the code before the fix."""
+
+    def test_a_dropped_negation_is_flagged(self):
+        script = "這個實驗告訴我們，光在空氣裡其實不會走直線，而是一路被分子推來推去，最後才到達眼睛"
+        heard = script.replace("不會", "會")
+        result = vc.compare(script, heard)
+        self.assertGreater(result["ratio"], 0.95)
+        self.assertIn("negation", result["key_differences"])
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+    def test_an_unreadable_voice_file_is_exit_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "project"
+            (p / "assets" / "voice").mkdir(parents=True)
+            (p / "SCRIPT.md").write_text(SCRIPT, encoding="utf-8")
+            for n in (1, 2):
+                (p / "assets" / "voice" / f"0{n}.wav").write_text("not audio", encoding="utf-8")
+            meta = {"voices": [{"frame": n, "path": f"assets/voice/0{n}.wav", "words": []} for n in (1, 2)]}
+            (p / "audio_meta.json").write_text(json.dumps(meta), encoding="utf-8")
+            err = io.StringIO()
+            with mock.patch("sys.stderr", err), redirect_stdout(io.StringIO()):
+                code = vc.main(["--project", str(p), "--local-only", "--transcriber", sys.executable])
+        self.assertEqual(code, 2)
+        self.assertIn("STOP:", err.getvalue())
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+    def test_srt_only_fallback_is_compared(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p, _ = CommandTests.project(CommandTests(), tmp)
+            fake = Path(tmp) / "srt_only.py"
+            fake.write_text(SRT_ONLY_TRANSCRIBER, encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = vc.main(["--project", str(p), "--transcriber", str(fake)])
+            report = json.loads((Path(tmp) / "checks" / "voice_check" / "voice_check.json").read_text(encoding="utf-8"))
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertEqual(report["engine_used"], "macwhisper")
+        self.assertEqual(report["flagged"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_VOICE_CHECK_PY_B38A147AEF
+
+# code-animation-video/tests/test_voice_meta.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_voice_meta.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_voice_meta.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_VOICE_META_PY_762F3F4686'
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import narrate_lines  # noqa: E402
+import voice_meta  # noqa: E402
+
+TAB_SCRIPT = "## Line 1 — 問題 (Frame 1)\n\n**Time:** 0–5s\n\n\t天空為什麼是藍色的？\n\n## Line 2 — 原理 (Frame 2)\n\n    藍光波長短。\n"
+
+
+class ScriptParsingTests(unittest.TestCase):
+    """Review 2026-11-29 (A5): a line not indented by exactly 4 spaces used to swallow the next section."""
+
+    def test_tab_indented_line_does_not_swallow_the_next_section(self):
+        self.assertEqual(voice_meta.parse_script(TAB_SCRIPT), {1: "天空為什麼是藍色的？", 2: "藍光波長短。"})
+
+    def test_narrate_lines_reads_the_same_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "SCRIPT.md").write_text(TAB_SCRIPT, encoding="utf-8")
+            self.assertEqual(narrate_lines.script_lines(Path(tmp)), {1: "天空為什麼是藍色的？", 2: "藍光波長短。"})
+
+    def test_unindented_or_doubled_sections_are_errors(self):
+        for text, hint in (("## Line 1\n\n  只縮兩格。\n\n## Line 2\n\n    第二句。\n", "Line 1"),
+                           ("## Line 1\n\n    一。\n\n## Line 1\n\n    二。\n", "two"),
+                           ("## Line 1\n\n    一。\n    二。\n", "2 indented")):
+            with self.assertRaises(voice_meta.ScriptError) as ctx:
+                voice_meta.parse_script(text)
+            self.assertIn(hint, str(ctx.exception))
+
+    def test_voice_meta_stops_with_a_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "SCRIPT.md").write_text("## Line 1\n\n  只縮兩格。\n", encoding="utf-8")
+            out = subprocess.run([sys.executable, str(SKILL / "scripts" / "voice_meta.py"), "--project", tmp],
+                                 capture_output=True, text=True)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("STOP:", out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
+
+
+class ClauseTimingTests(unittest.TestCase):
+    """Review 2026-11-29 (B12): a short clause after a pause could end before it started."""
+
+    def test_short_clause_keeps_forward_time(self):
+        timed = voice_meta.time_clauses(["前面一句話", "對", "後面還有一句話"], [(0.0, 1.0), (1.3, 3.0)])
+        for (_, s, e), (_, s2, _) in zip(timed, timed[1:]):
+            self.assertGreaterEqual(s2, e - 1e-9)
+        for text, s, e in timed:
+            self.assertGreater(e, s, text)
+        self.assertGreaterEqual(timed[1][2] - timed[1][1], voice_meta.MIN_CLAUSE - 1e-9)
+        self.assertEqual(timed[-1][2], 3.0)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+class RerunTests(unittest.TestCase):
+    """Review 2026-11-29 (A4): re-running voice_meta.py used to reset bgm and sfx."""
+
+    def test_rerun_keeps_music_and_effects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p / "assets" / "voice" / "raw").mkdir(parents=True)
+            (p / "SCRIPT.md").write_text("## Line 1\n\n    一句話。\n", encoding="utf-8")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-f", "lavfi",
+                            "-i", "sine=frequency=300:duration=1.2:sample_rate=24000", "-filter_complex",
+                            "[0]atrim=0:0.3[a];[1]volume=0.5[b];[a][b]concat=n=2:v=0:a=1", "-ac", "1",
+                            str(p / "assets" / "voice" / "raw" / "01.wav")], check=True)
+            old = {"bgm": {"path": "assets/bgm/bed.wav", "volume": 0.12}, "voices": [],
+                   "sfx": [{"frame": 1, "file": "assets/sfx/pop.wav", "offset_s": 0.5}], "note": "keep me"}
+            (p / "audio_meta.json").write_text(json.dumps(old), encoding="utf-8")
+            out = subprocess.run([sys.executable, str(SKILL / "scripts" / "voice_meta.py"), "--project", tmp],
+                                 capture_output=True, text=True)
+            meta = json.loads((p / "audio_meta.json").read_text(encoding="utf-8"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(meta["bgm"], old["bgm"])
+        self.assertEqual(meta["sfx"], old["sfx"])
+        self.assertEqual(meta["note"], "keep me")
+        self.assertEqual(len(meta["voices"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_VOICE_META_PY_762F3F4686
 
 test -f "{{SYNC_ROOT}}/skills/code-animation-video/SKILL.md" && echo "code-animation-video installed for Codex, Claude, and AntiGravity"
 ````

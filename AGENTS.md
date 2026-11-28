@@ -34,7 +34,7 @@
 
 規則（2026-09-23 使用者決定）：
 
-- 範圍是**所有** Homebrew formula 與 cask（含 `--greedy` 才看得到的自動更新 cask）、所有 npm 全域套件、uv 工具與 uv 管理的 Python、Google Workspace MCP runtime，以及本機工具 HyperFrames（CLI 經技能的 launcher 更新到最新版、`code-animation-video` 用的官方工作流副本；2026-11-29 Arry 指示）。HyperFrames 技能的整合在同一輪接著跑 `upstream-refresh` 的 `vendor` 群組（深度核對、整合、驗收）。
+- 範圍是**所有** Homebrew formula 與 cask（含 `--greedy` 才看得到的自動更新 cask）、所有 npm 全域套件、uv 工具與 uv 管理的 Python、Google Workspace MCP runtime，以及本機工具 HyperFrames（CLI 經技能的 launcher 更新到最新版；2026-11-29 Arry 指示）。HyperFrames 技能的整合在同一輪接著跑 `upstream-refresh` 的 `vendor` 群組（深度核對、整合、驗收）。
 - **所有更新都直接安裝，包含大版本**，不事前詢問；排程任務事後讀大版本的升級說明並回報不相容變更。
 - 不執行 `sudo`。有改到 repo 檔案時照 `core-rules.md`〈commit 與 push 的現行處理〉commit 並推送（2026-11-29 Arry 決定所有排程都要 commit，取代 09-23 的不 commit）。
 - `--dry-run` 不安裝、不重啟，但不是完全唯讀：仍會跑 `brew update`、設定檔的全部檢查與 `claude mcp list`，其中 Edge-TTS 檢查會把一句固定測試文字送到微軟合成。報告與 log 在 `~/.local/share/agent-tools/weekly-update-check/`；結束代碼 0 是全部成功，1 是至少一步失敗。各步驟的實際行為見 skill 與設定檔。

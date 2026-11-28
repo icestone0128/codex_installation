@@ -81,7 +81,8 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [ ] 臺語完整路線：`voice-reply` 0.5.0 目前只會停下來問；Arry 決定會做臺語教材時，再補 `聲音生成路由.md` 的臺語路線、工具清單與能幹清單登錄、Item 35 的單詞／整句供應者與授權說明。
 - [x] chezmoi source 的 loader 改動（`HYPERFRAMES_SKIP_SKILLS`、`HYPERFRAMES_NO_TELEMETRY`）：Arry 11-29 同意，`e8e3d06` 已推送。
 - [x] 上游排程改成每次都做深度核對（Arry 11-29「那些跟上游 repo 比對的排程，可以跟你這一次執行的狀況一樣」）：`upstream-refresh` 0.3.0 新增 `references/deep-audit.md`（八類逐條清點、分類與證據、抽驗、修正、實際跑功能、獨立審查）、`references/functional-smoke.md`、`scripts/audit_ledger.py`（輪替與紀錄，`knowledge/upstream-audit-ledger.json`）、`scripts/skill_hygiene.py`（全技能衛生掃描）；三個排程的提示改成沒有新 commit 也要核對。HyperFrames 改列本機工具：週日 `weekly-update-check` 更新 CLI 與官方工作流副本，同一輪接著用 `upstream-refresh` 的 `vendor` 群組深度核對與整合技能。Arry 11-29 決定所有排程都要 commit（取代 09-23 週日不 commit 的規則）。排程沒涵蓋的項目列在 `100_Todo/drafts/上游對照清點-20261128/排程沒涵蓋的項目.md`。
-- [ ] `code-animation-video` 的旁白解說片模式依賴上游已刪掉的 `faceless-explainer`（固定在 `207c8a4`）：要決定改寫到上游現行流程，或維持固定版本。
+- [x] `code-animation-video` 的旁白解說片模式改寫到上游現行流程（Arry 11-29 決定）：0.8.0 照 hyperframes `types/explainer.md`、`film.md`、`overlays.md`、`captions.md`，新增 `explainer_build.py`、`hf_cli.py`（白名單包裝）、`voice_check.py`，`hf_official.py` 退役；本機實際渲染、獨立審查 15 個 bug 全修、123 個測試通過。週日每週更新不再抓官方工作流副本。
+- [x] 排程涵蓋補齊（Arry 11-29）：原本沒追蹤的上游併進週日（`extra` 群組 11 個 repo）；沒有上游的 23 個技能與 `media-asset-kit` 新增週六 6:00 排程 `skill-selfcheck`（`upstream-refresh/references/self-audit.md`）；`agent-dev-coach` 加進 engineering。Keynote、Colab、Kie.ai、ElevenLabs、Windows 實測、未決定的後台材料先忽略。
 - [ ] Keynote 實際點播：Arry 說之後再看。
 
 ## 上游比對提案（10-31）
