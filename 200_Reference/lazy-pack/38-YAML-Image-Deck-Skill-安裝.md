@@ -39,8 +39,12 @@
 4. 若要使用內建 Python helpers，安裝依賴：
 
 ```bash
-python -m pip install -r "{{SYNC_ROOT}}/skills/yaml-image-deck/requirements.txt"
+python3 -m pip install -r "{{SYNC_ROOT}}/skills/yaml-image-deck/requirements.txt"
 ```
+
+裝過 Item 34 共用工具包的電腦，改用 `python-tools-python -m pip install -r "{{SYNC_ROOT}}/skills/yaml-image-deck/requirements.txt"`，之後的腳本也用 `python-tools-python` 執行；Windows 用 `py -3`。
+
+打包 PPTX 用 Item 20 `soil-image-deck` 的 `scripts/pack_pptx.py`（三個 Agent 都在本機打包，不用 Codex 的 Presentations 外掛），所以要先裝 Item 20。
 
 依賴包含 `PyYAML` 與 `Pillow`，供 `validate_spec.py` 與 `verify_images.py` 使用。
 
@@ -53,8 +57,8 @@ test -f "{{SYNC_ROOT}}/skills/yaml-image-deck/SKILL.md" && echo "yaml-image-deck
 test -f "{{SYNC_ROOT}}/skills/yaml-image-deck/assets/spec-template.yaml" && echo "spec template ok"
 test -d "{{SYNC_ROOT}}/skills/yaml-image-deck/references" && echo "references ok"
 test -d "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts" && echo "scripts ok"
-python -m pip install -r "{{SYNC_ROOT}}/skills/yaml-image-deck/requirements.txt"
-python "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/validate_spec.py" --spec "{{SYNC_ROOT}}/skills/yaml-image-deck/assets/spec-template.yaml"
+python3 -m pip install -r "{{SYNC_ROOT}}/skills/yaml-image-deck/requirements.txt"
+python3 "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/validate_spec.py" --spec "{{SYNC_ROOT}}/skills/yaml-image-deck/assets/spec-template.yaml"
 ```
 
 合理結果是每一行都顯示 `ok`，且 validator 顯示 `VALID`。
@@ -118,6 +122,52 @@ set -e
 
 # ---- yaml-image-deck ----
 mkdir -p "{{SYNC_ROOT}}/skills/yaml-image-deck"
+# yaml-image-deck/LICENSE
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/LICENSE")"
+cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/LICENSE" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_LICENSE_C693279643'
+MIT License
+
+Copyright (c) 2026 三師爸 Sense Bar
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+AGENT_LAZYPACK_YAML_IMAGE_DECK_LICENSE_C693279643
+
+# yaml-image-deck/NOTICE.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/NOTICE.md")"
+cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/NOTICE.md" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_NOTICE_MD_53337BF7EA'
+# 第三方來源說明
+
+## 改寫來源
+
+本技能的工作流程與部分腳本改寫自 [mathruffian-dot/yaml-image-deck](https://github.com/mathruffian-dot/yaml-image-deck)
+（Copyright (c) 2026 三師爸 Sense Bar，MIT License）。上游授權全文見同資料夾的 `LICENSE`。
+
+## 本機和上游的差別
+
+- `SKILL.md` 與 `references/schema.md` 以繁體中文重寫：生圖改走 `image-generator`、黃金樣張要當參考圖送進引擎、
+  中途換引擎先問、收費課程不用只能非商業使用的引擎、每張 AI 圖寫紀錄；三個 Agent 都用 `soil-image-deck` 的本機
+  `pack_pptx.py` 打包、`render_check.py` 轉圖複查（需要一起安裝 `soil-image-deck`）。
+- `scripts/validate_spec.py`、`scripts/verify_images.py` 已有本機改動，檔頭逐項列出；上游更新時逐段合併，不直接覆蓋。
+- `tests/` 是本機新增；`assets/spec-template.yaml` 的字型候選加上 macOS 內建的圓體-繁。
+- 其餘 `references/`、`agents/openai.yaml` 維持上游內容。
+AGENT_LAZYPACK_YAML_IMAGE_DECK_NOTICE_MD_53337BF7EA
+
 # yaml-image-deck/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/SKILL.md" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_SKILL_MD_0E95F5A366'
@@ -128,92 +178,133 @@ description: "用結構化 YAML 設計系統與版位登錄產生一致的圖像
 
 # YAML Image Deck
 
-Turn structured content into a consistent full-image presentation. Treat YAML as a design contract and prompt compiler input, not as pixel-perfect rendering code.
+把結構化內容做成一份每頁都是整張 AI 圖、風格一致的簡報。YAML 是設計契約，也是組提示詞的材料，不是逐像素排版的程式。
 
-## Configuration Axes
+## 什麼時候用、什麼時候不用
 
-- `output_mode`: `baked` or `plate`.
-- `planning_mode`: `quick` or `yaml_spec`.
-- `generation_strategy`: `sequential` or `subagents`.
-- `style_lock`: `none` or `golden_sample`.
+- 用：YAML 圖像簡報、NotebookLM 風格的圖片式簡報、全圖 PPTX、固定視覺語法加受控版型、黃金樣張鎖風格、任何主題的批次圖片頁。
+- 不用：要 SOIL 教學節奏與六引擎 → `soil-image-deck`；以可編輯文字與物件為主 → `soil-general-deck`；
+  互動網頁 → `soil-html-deck`；單張資訊圖 → `visual-prompt-kit` 的 infographic 版位。
+- 打包與轉圖複查用 `soil-image-deck` 的腳本，兩個技能要一起安裝。
 
-Default to `yaml_spec`, `sequential`, and `golden_sample`. Use `subagents` only when the user explicitly requests parallel generation and the active environment permits it.
+## 設定軸
 
-## Hard Rules
+| 欄位（`deck.`） | 可選值 | 預設 |
+| :-- | :-- | :-- |
+| `output_mode` | `baked`、`plate` | 依需求（見〈兩種輸出〉） |
+| `planning_mode` | `quick`、`yaml_spec` | `yaml_spec` |
+| `generation_strategy` | `sequential`、`subagents` | `sequential`；使用者明確要求平行、環境也允許才用 `subagents` |
+| `style_lock` | `none`、`golden_sample` | `golden_sample` |
 
-- Use `image-generator` with the active Agent's native adapter by default. Do not require an API key unless the user explicitly selects an API/CLI workflow.
-- Generate every slide visual with image generation before packaging. Local tools may crop, validate, montage, and package; they must not replace AI-generated slide art.
-- Keep one core claim per slide and visible Chinese text short.
-- Use a 16:9 target canvas and keep critical content inside the YAML safe area.
-- Preserve each final image in the project; never leave project assets only under the built-in generated-images directory.
-- Visually inspect every slide and the full montage before delivery.
+`quick` 是本機補上的定義（上游只列名稱）：使用者已給逐頁內容，或只是 5 頁以內的試做時，不另寫溝通任務與頁面規劃的書面稿，
+直接把頁面填進 `spec.yaml`；spec 仍要過 `validate_spec.py`，仍要做黃金樣張。
 
-## Rounded Typography Policy
+## 硬性規則
 
-The default visual language must use bold rounded Traditional Chinese lettering: thick strokes, generous counters, soft terminals, low corner sharpness, and no narrow mechanical forms.
+- 每一頁的圖都經 `image-generator`：Codex 用原生生圖；Claude 沒有內建生圖工具，用 `codex_image.py`，這就是 Claude
+  的正式路線，照用不必另外問；AntiGravity 用原生生圖。不寫 API 程式、不要求 API key；換到下一個引擎前先問（見〈中途換引擎與授權〉）。
+- 每頁的圖都由 AI 生成；本機工具只負責裁切、檢查、拼總覽與打包，不拿程式畫的圖代替。
+- 一頁一個核心主張，畫面上的中文要短。
+- 畫布 16:9，重要內容放在 YAML 的 safe area 內。
+- 收下的圖存進專案 `slides/images/`，檔名照 spec 的 `output`；不要只留在生圖工具的預設資料夾。退件的版本連同紀錄移到 `slides/rejected/`。
+- 每張圖寫 AI 圖紀錄（`image-generator/references/ai-image-record.md`）。
+- 交付前逐頁看原圖，也看整份總覽。
 
-For `baked` slides, repeat this typography direction in every image prompt and prohibit angular, condensed, high-contrast, or techno-stencil Chinese type.
+## 字型
 
-For `plate` slides, use the first installed font from:
+- baked：每頁提示詞都重複 `references/prompting.md` 的粗圓繁中字體段，排除尖角、窄長、高反差與模板字。
+- plate：照全域字型規則，先用 spec `design_system.typography.plate_font_preferences` 指定的字型；都沒裝才由
+  `soil-image-deck` 的 `pack_pptx.py` 依內建候選挑本機有的粗圓字（jf open 粉圓、GenSenRounded TW、源柔ゴシック／GenJyuuGothic，
+  最後是 macOS 內建「圓體-繁」Yuanti TC），並印出實際用的字型；全都沒有就停下回報，不換成尖角字。PPTX 不內嵌字型，
+  別台電腦沒有那套字時會被換掉，交付時寫明。
 
-1. `jf open 粉圓 2.1`
-2. `GenSenRounded TW`
-3. `源柔ゴシック` / `GenJyuuGothic`
-
-If none is installed, report the missing rounded Chinese font before final packaging. Do not silently substitute an angular default. Read `references/prompting.md` for the exact prompt tokens.
-
-## Workflow
-
-1. Define the communication job, audience, central takeaway, and slide count.
-2. Create or normalize `spec.yaml` from `assets/spec-template.yaml`.
-3. Assign each slide a semantic relationship and a fixed `layout.id`. Read `references/layout-library.md`.
-4. Validate the spec:
-
-   ```powershell
-   python .\scripts\validate_spec.py --spec .\spec.yaml
-   ```
-
-5. Compile each prompt in this order: canvas and safe area, layout, page visual, exact text, global style, typography, reference image, negative constraints.
-6. Generate one representative content slide first. Review it as the golden sample and save its path into `design_system.style_reference`.
-7. Generate remaining slides one image call per slide. When explicit parallel generation is requested, read `references/subagent-batching.md` and give every worker the same YAML and golden sample.
-8. Inspect exact text, layout, subject count, safe area, rounded typography, and style consistency. Regenerate only failed pages.
-9. Run output verification:
-
-   ```powershell
-   python .\scripts\verify_images.py --spec .\spec.yaml --images-dir .\slides\images
-   ```
-
-10. Package through the active presentation workflow. In Codex, use the Presentations skill and Artifact Tool; embed one full-bleed image per slide, render the exported PPTX, inspect a montage, and run overflow checks.
-11. Report the PPTX path, mode, source-image folder, spec path, and final prompt records.
-
-## Output Modes
-
-- `baked`: text is rendered inside each image. Use for fast demos, social sharing, and visual storytelling.
-- `plate`: image generation produces a text-free designed plate with reserved zones; editable PowerPoint text is applied afterward. Use for revisions, dense Chinese, formulas, exact data, and long-lived decks.
-
-Keep formulas, precise geometry, charts, and numeric evidence native/editable whenever correctness matters.
-
-## Local Python Helpers
-
-The bundled scripts are optional validation helpers. Install the packages in
-`requirements.txt` before using them:
+## 工作流程
 
 ```bash
-python -m pip install -r "{{SYNC_ROOT}}/skills/yaml-image-deck/requirements.txt"
+S="{{SYNC_ROOT}}/skills/yaml-image-deck/scripts"
+P="{{SYNC_ROOT}}/skills/soil-image-deck/scripts"     # 打包與轉圖
+G="{{SYNC_ROOT}}/skills/image-generator/scripts"
+python-tools-python "$S/validate_spec.py" --spec spec.yaml
+python-tools-python "$S/verify_images.py" --spec spec.yaml --images-dir slides/images
+python3 "$G/ai_image_record.py" check slides/images            # 收費課程加 --commercial
+python-tools-python "$P/pack_pptx.py" --mode baked --spec spec.yaml --images-dir slides/images --output slides/deck.pptx
+python-tools-python "$P/render_check.py" --pptx slides/deck.pptx --out-dir slides/render --spec spec.yaml
 ```
 
-Required packages:
+`python-tools-python` 是三個 Agent 共用、裝好 PyYAML、Pillow、python-pptx 的 Python；沒有它時用裝了這些套件的 `python3`。
+Windows PowerShell 寫成 `$S = "<同步根目錄>\skills\yaml-image-deck\scripts"`，再用 `py -3 "$S\validate_spec.py" --spec spec.yaml`。
 
-- `PyYAML` for `scripts/validate_spec.py`
-- `Pillow` for `scripts/verify_images.py`
+1. 定下溝通任務、受眾、核心結論與頁數。
+2. 從 `assets/spec-template.yaml` 建立或整理 `spec.yaml`。
+3. 每頁指定語意關係與固定的 `layout.id`（先讀 `references/layout-library.md`）。
+4. 跑 `validate_spec.py`，要 `VALID` 才生圖。這一步與第 9 步都是必跑的檢查，不是選用。
+5. 每頁提示詞照這個順序組：畫布與 safe area、版型、畫面內容、逐字文字、共用風格、字體、參考圖、排除條件（`references/prompting.md`）。
+6. 先生一張有代表性的內容頁，驗收後當黃金樣張，路徑寫進 `design_system.style_reference`。
+7. 其餘頁一頁一次生圖，每次都把樣張當參考圖送進引擎（見〈黃金樣張〉）。使用者明確要求平行時讀 `references/subagent-batching.md`，
+   每個 worker 拿同一份 YAML 與樣張。
+8. 檢查逐字文字、版型、主體數量、safe area、粗圓字與風格一致性，只重生沒過的頁（退件條件見 `references/validation.md`）。
+9. 跑 `verify_images.py`，要 `VALID`：每頁的圖都在、資料夾裡沒有 spec 沒列的圖、比例是 16:9。再跑 `ai_image_record.py check`。
+10. 打包與轉圖複查（見〈打包〉）。
+11. 回報 PPTX、模式、圖資料夾、spec、AI 紀錄摘要（各引擎張數）與每頁最終提示詞的位置，全部寫絕對路徑。
 
-## References
+## 黃金樣張
 
-- Read `references/schema.md` when creating or changing YAML fields.
-- Read `references/layout-library.md` before routing slides.
-- Read `references/prompting.md` before image generation.
-- Read `references/subagent-batching.md` when the user requests parallel generation.
-- Read `references/validation.md` before packaging and delivery.
+只在 YAML 寫路徑不夠，每次生圖都要把樣張當成圖附上。各路線怎麼帶、提示詞怎麼寫，以 `image-generator/references/series-consistency.md`
+為準：Claude 用 `codex_image.py --ref slides/images/page_02.png --shape landscape --size 1920x1080 --record`；Codex 與 AntiGravity
+原生附圖尚未實測，第一次先試一頁比對；本機 Qwen 不能帶參考圖，換過去前要先講風格可能漂移。`--size` 會裁掉邊緣，重要內容放 safe area 內。
+
+## 中途換引擎與授權
+
+- 照 `image-generator`〈Core Rule〉每次換引擎都先問；要講的內容見 `series-consistency.md` 第 3 節。
+- 使用者不同意就停下，回報已完成與待補的頁碼與檔名。這份簡報每頁都是圖，沒有「無圖可編輯版」可交，也不自己換引擎。
+- 收費課程的簡報不用本機 Qwen 的圖；交付前跑 `ai_image_record.py check slides/images --commercial`。
+
+## 打包
+
+- 三個 Agent 都用 `soil-image-deck` 的本機 `pack_pptx.py`，不用 Codex 的 Presentations 外掛（預設放到雲端並回傳連結，圖會上傳）。
+- baked 一律給 `--spec`：只打包 spec 列出的頁，缺圖就停，資料夾裡多出來的圖列為「略過」。
+- plate：每頁在 `overlay_blocks` 寫可編輯文字，欄位見 `soil-image-deck/references/plate-overlay.md`；先跑
+  `pack_pptx.py --mode plate --spec spec.yaml --images-dir slides/images --check-only`，通過再打包。
+- 打包後跑 `render_check.py`：先查 PPTX 用到的字型都有裝，再轉成每頁 PNG 與 `montage.png`，核對頁數與空白頁；打開總覽逐頁看，
+  plate 另外看文字有沒有溢出框。
+
+## 兩種輸出
+
+- `baked`：文字直接畫進圖裡。適合快速示範、社群分享與視覺敘事。
+- `plate`：生無字底圖並留好文字區，打包時疊上可編輯文字。適合要再修改、中文多、有公式或精確數據、要長期使用的簡報。
+
+公式、精確幾何、圖表與數據要正確時保持可編輯，不交給生圖畫。
+
+## Agent 執行
+
+- 共用步驟：同一份 spec、同一張樣張、同一套提示詞順序、同一組本機腳本與驗收。
+- Codex adapter：原生生圖並附上樣張（未實測，第一次先試一頁），生完補寫紀錄；本機打包與轉圖，不用 Presentations 外掛。
+- Claude adapter：`codex_image.py --ref <樣張> --size 1920x1080 --record`；用 Bash 跑腳本，用 Read 看原圖與 `montage.png`。
+- AntiGravity adapter：原生生圖並附上樣張（未實測，第一次先試一頁），生完補寫紀錄；本機打包與轉圖。
+- Fallback：引擎不能用時先問使用者；不同意就停下回報已完成與待補頁。
+- 驗證：`validate_spec.py`、`verify_images.py` 都 `VALID`，紀錄檢查 `PASS`，`pack_pptx.py` 印 `[OK]`，`render_check.py` 為 `PASS`，看過總覽。
+
+## 常見錯誤
+
+- 重生的圖另存成 `page_02_v2.png`：`verify_images.py` 會報 `extra`。新圖改用 spec 的檔名，舊版移到 `rejected/`。
+- 生圖時沒附樣張，只寫「照樣張風格」：引擎看不到樣張，風格漂移。
+- Claude 路線沒加 `--size`：Codex 常回 3:2，不是 16:9。
+- 用沒有 python-pptx 的 `python3` 打包：改用 `python-tools-python`。
+
+## 停止條件
+
+- `validate_spec.py` 沒過不生圖；`verify_images.py` 或紀錄檢查沒過不打包；`render_check.py` 沒過不交付。
+- 使用者不同意換引擎：停下回報。
+- plate 找不到任何粗圓字型：停下回報。
+
+## 參考檔
+
+- `references/schema.md`：新增或修改 YAML 欄位時。
+- `references/layout-library.md`：分配版型前。
+- `references/prompting.md`：生圖前。
+- `references/subagent-batching.md`：使用者要求平行生成時。
+- `references/validation.md`：打包與交付前。
+- `LICENSE`、`NOTICE.md`：上游 MIT 授權與本機改動說明。
 AGENT_LAZYPACK_YAML_IMAGE_DECK_SKILL_MD_0E95F5A366
 
 # yaml-image-deck/requirements.txt
@@ -267,6 +358,7 @@ design_system:
       - "jf open 粉圓 2.1"
       - "GenSenRounded TW"
       - "GenJyuuGothic"
+      - "Yuanti TC"
   style_reference: "slides/images/page_02.png"
   negative_prompt:
     - "不要 Logo 或浮水印"
@@ -373,16 +465,16 @@ AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_PROMPTING_MD_F5263C9E0F
 # yaml-image-deck/references/schema.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/references/schema.md")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/references/schema.md" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_SCHEMA_MD_A0DB303F38'
-# YAML Schema
+# spec.yaml 的結構
 
-Use four layers:
+分四層，由上往下越來越接近單頁內容：
 
-1. `deck`: audience, purpose, mode, slide count, output.
-2. `canvas` and `design_system`: fixed ratio, safe area, palette, visual direction, rounded typography, negative prompt.
-3. `layout_router` and `layout_library`: controlled layout choices.
-4. `slides`: page-specific teaching or communication data.
+1. `deck`：受眾、目的、輸出模式、頁數與四個設定軸（`output_mode`、`planning_mode`、`generation_strategy`、`style_lock`）。
+2. `canvas` 與 `design_system`：固定比例與 safe area、色票、整體視覺方向、粗圓字型規則、排除條件、黃金樣張路徑（`style_reference`）。
+3. `layout_router`（加上 `references/layout-library.md` 的版型清單）：哪種語意關係用哪個版型。
+4. `slides`：每一頁的內容。
 
-Required top-level keys:
+頂層一定要有的鍵：
 
 ```yaml
 schema_version: "yaml_image_deck_v1"
@@ -394,7 +486,7 @@ slides: []
 validation: {}
 ```
 
-Required slide keys:
+每一頁一定要有的鍵：
 
 ```yaml
 - page: 1
@@ -407,9 +499,11 @@ Required slide keys:
   output: "slides/images/page_01.png"
 ```
 
-Use percentage zones for image prompting. Use PowerPoint coordinates only in a separate `overlay_blocks` section for `plate` mode.
-
-Keep keys and enum values in English. Content may use the audience language.
+- 頁碼從 1 連續；`output` 的檔名不可重複，打包與檢查都靠它對應頁面。
+- 生圖提示詞裡的位置一律用百分比版位。PowerPoint 英吋座標只出現在 plate 模式每頁的 `overlay_blocks`，
+  欄位定義見 `soil-image-deck/references/plate-overlay.md`；`output_mode: plate` 時每頁都要有非空的 `overlay_blocks`。
+- 選用：`speaker_only`（講稿，打包時寫進備忘稿）、`rhythm_policy.max_same_layout_in_row`（同版型連續上限，預設 2）。
+- 鍵名與列舉值用英文；內容可以用受眾的語言。
 AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_SCHEMA_MD_A0DB303F38
 
 # yaml-image-deck/references/subagent-batching.md
@@ -459,6 +553,17 @@ AGENT_LAZYPACK_YAML_IMAGE_DECK_REFERENCES_VALIDATION_MD_13ED9B90BE
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/validate_spec.py")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/validate_spec.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_VALIDATE_SPEC_PY_95CCEC28C1'
 #!/usr/bin/env python3
+"""Validate a YAML image-deck spec.yaml before any image is generated.
+
+Source: mathruffian-dot/yaml-image-deck scripts/validate_spec.py (commit 8fd0e1e, MIT License,
+Copyright (c) 2026 三師爸 Sense Bar; full text in the skill folder's LICENSE).
+Local changes (2026-11-28; no longer byte-identical, merge upstream updates by hand):
+- deck modes must be known values; style_lock golden_sample needs design_system.style_reference;
+- output file names must be unique (pack_pptx.py and verify_images.py match pages by them);
+- no layout may repeat more than twice in a row (rhythm_policy.max_same_layout_in_row overrides);
+- output_mode plate needs a non-empty overlay_blocks list on every slide
+  (soil-image-deck's pack_pptx.py --mode plate --check-only checks the blocks themselves).
+"""
 import argparse
 from pathlib import Path
 import sys
@@ -466,7 +571,7 @@ import sys
 try:
     import yaml
 except ImportError:
-    raise SystemExit("PyYAML is required: python -m pip install PyYAML")
+    raise SystemExit("PyYAML is required: run this with python-tools-python, or pip install PyYAML")
 
 
 ALLOWED_LAYOUTS = {
@@ -475,6 +580,12 @@ ALLOWED_LAYOUTS = {
     "relationship_map", "data_focus", "summary_three", "action_next_step",
     "section_divider",
 }
+DECK_ENUMS = {
+    "output_mode": {"baked", "plate"},
+    "planning_mode": {"quick", "yaml_spec"},
+    "generation_strategy": {"sequential", "subagents"},
+    "style_lock": {"none", "golden_sample"},
+}
 
 
 def require(mapping, key, where, errors):
@@ -482,10 +593,10 @@ def require(mapping, key, where, errors):
         errors.append(f"{where}: missing {key}")
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--spec", required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     path = Path(args.spec)
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     errors = []
@@ -522,6 +633,37 @@ def main():
     if not any(token in str(font_feel).lower() for token in ("圓", "round")):
         errors.append("design_system.typography.font_feel must require rounded typography")
 
+    deck = (data.get("deck") or {}) if isinstance(data, dict) else {}
+    for key, allowed in DECK_ENUMS.items():
+        if key in deck and deck[key] not in allowed:
+            errors.append(f"deck.{key} must be one of {', '.join(sorted(allowed))}")
+    design = (data.get("design_system") or {}) if isinstance(data, dict) else {}
+    if deck.get("style_lock", "golden_sample") == "golden_sample" and not str(design.get("style_reference") or "").strip():
+        errors.append("style_lock golden_sample needs design_system.style_reference (the approved sample's path)")
+
+    names = [Path(str(slide.get("output"))).name for slide in slides if isinstance(slide, dict) and slide.get("output")]
+    if len(names) != len(set(names)):
+        errors.append("slides: output file names must be unique")
+
+    rhythm = (data.get("rhythm_policy") or {}) if isinstance(data, dict) else {}
+    limit = rhythm.get("max_same_layout_in_row", 2)
+    if not isinstance(limit, int) or limit < 1:
+        errors.append("rhythm_policy.max_same_layout_in_row must be a positive integer")
+        limit = 2
+    run, previous = 0, None
+    for slide in slides:
+        layout = slide.get("layout") if isinstance(slide, dict) else None
+        layout_id = layout.get("id") if isinstance(layout, dict) else None
+        run = run + 1 if layout_id is not None and layout_id == previous else 1
+        previous = layout_id
+        if run > limit:
+            errors.append(f"page {slide.get('page')}: layout {layout_id} repeats more than {limit} times in a row")
+
+    if deck.get("output_mode") == "plate":
+        for slide in slides:
+            if isinstance(slide, dict) and (not isinstance(slide.get("overlay_blocks"), list) or not slide["overlay_blocks"]):
+                errors.append(f"page {slide.get('page')}: plate mode needs a non-empty overlay_blocks list")
+
     if errors:
         print("INVALID")
         for error in errors:
@@ -539,6 +681,15 @@ AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_VALIDATE_SPEC_PY_95CCEC28C1
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/verify_images.py")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/scripts/verify_images.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_VERIFY_IMAGES_PY_D0F52176BC'
 #!/usr/bin/env python3
+"""Check the generated slide images against spec.yaml before packaging.
+
+Source: mathruffian-dot/yaml-image-deck scripts/verify_images.py (commit 8fd0e1e, MIT License,
+Copyright (c) 2026 三師爸 Sense Bar; full text in the skill folder's LICENSE).
+Local changes (2026-11-28; no longer byte-identical, merge upstream updates by hand):
+- also reports image files in the folder that the spec does not list (for example page_02_bad.png
+  left over from a regeneration) and fails, so the folder holds exactly the planned pages;
+- reports every missing page at once; duplicate output names fail.
+"""
 import argparse
 from pathlib import Path
 import sys
@@ -547,24 +698,31 @@ try:
     import yaml
     from PIL import Image
 except ImportError:
-    raise SystemExit("PyYAML and Pillow are required: python -m pip install PyYAML Pillow")
+    raise SystemExit("PyYAML and Pillow are required: run this with python-tools-python, or pip install PyYAML Pillow")
+
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--spec", required=True)
     parser.add_argument("--images-dir", required=True)
     parser.add_argument("--ratio-tolerance", type=float, default=0.01)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     spec = yaml.safe_load(Path(args.spec).read_text(encoding="utf-8"))
     folder = Path(args.images_dir)
     target_ratio = 16 / 9
     errors = []
+    if not folder.is_dir():
+        print(f"INVALID\n- images folder not found: {folder}")
+        return 1
 
+    expected_names = []
     for slide in spec.get("slides", []):
         page = int(slide["page"])
         expected = Path(slide.get("output", f"page_{page:02d}.png")).name
+        expected_names.append(expected)
         path = folder / expected
         if not path.exists():
             errors.append(f"missing {expected}")
@@ -575,18 +733,139 @@ def main():
                 errors.append(f"{expected}: ratio {ratio:.4f} is not 16:9")
             print(f"{expected}: {image.width}x{image.height} ratio={ratio:.4f}")
 
+    if len(expected_names) != len(set(expected_names)):
+        errors.append("spec lists the same output file name more than once")
+    extra = sorted(p.name for p in folder.iterdir()
+                   if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES and p.name not in expected_names)
+    for name in extra:
+        errors.append(f"extra {name}: not in the spec; move rejected versions to a rejected/ folder")
+
     if errors:
         print("INVALID")
         for error in errors:
             print(f"- {error}")
         return 1
-    print("VALID: all expected images exist and match the target ratio")
+    print(f"VALID: exactly the {len(expected_names)} planned images exist and match the target ratio")
     return 0
 
 
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_YAML_IMAGE_DECK_SCRIPTS_VERIFY_IMAGES_PY_D0F52176BC
+
+# yaml-image-deck/tests/test_scripts.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/tests/test_scripts.py")"
+cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/tests/test_scripts.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_TESTS_TEST_SCRIPTS_PY_77D9A7B274'
+"""Tests for the yaml-image-deck scripts: python3 -m unittest discover -s tests (needs PyYAML and Pillow).
+
+Packing is soil-image-deck's pack_pptx.py; the last test checks that it accepts this skill's spec
+when soil-image-deck sits next to this skill and python-pptx is installed.
+"""
+import contextlib
+import copy
+import importlib.util
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+from PIL import Image
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+PACK_PATH = SKILL.parent / "soil-image-deck" / "scripts" / "pack_pptx.py"
+
+
+def load(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+VALIDATE = load(SCRIPTS / "validate_spec.py", "yaml_validate_spec")
+VERIFY = load(SCRIPTS / "verify_images.py", "yaml_verify_images")
+try:
+    import pptx  # noqa: F401
+    PACK = load(PACK_PATH, "soil_pack_pptx") if PACK_PATH.is_file() else None
+except ImportError:
+    PACK = None
+
+
+def quiet(function, *args, **kwargs):
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        result = function(*args, **kwargs)
+    return result, out.getvalue()
+
+
+class YamlDeckTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.images = self.root / "slides" / "images"
+        self.images.mkdir(parents=True)
+        self.spec = yaml.safe_load((SKILL / "assets" / "spec-template.yaml").read_text(encoding="utf-8"))
+        for page in (1, 2, 3):
+            image = Image.new("RGB", (192, 108), (30 * page, 90, 140))
+            image.paste((250, 250, 250), (20, 20, 120, 60))
+            image.save(self.images / f"page_{page:02d}.png")
+
+    def write(self, spec=None):
+        path = self.root / "spec.yaml"
+        path.write_text(yaml.safe_dump(spec or self.spec, allow_unicode=True), encoding="utf-8")
+        return path
+
+    def validate(self, spec):
+        return quiet(VALIDATE.main, ["--spec", str(self.write(spec))])
+
+    def test_template_is_valid(self):
+        self.assertEqual(self.validate(self.spec)[0], 0)
+
+    def test_plate_needs_overlay_blocks(self):
+        spec = copy.deepcopy(self.spec)
+        spec["deck"]["output_mode"] = "plate"
+        code, out = self.validate(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("overlay_blocks", out)
+
+    def test_repeated_layout_and_duplicate_output_fail(self):
+        spec = copy.deepcopy(self.spec)
+        for slide in spec["slides"]:
+            slide["layout"] = {"id": "cover_hero", "variant": "x"}
+        spec["slides"][1]["output"] = spec["slides"][0]["output"]
+        code, out = self.validate(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("repeats", out)
+        self.assertIn("unique", out)
+
+    def test_golden_sample_needs_reference(self):
+        spec = copy.deepcopy(self.spec)
+        spec["design_system"]["style_reference"] = ""
+        self.assertEqual(self.validate(spec)[0], 1)
+
+    def test_verify_reports_leftovers(self):
+        Image.new("RGB", (192, 108)).save(self.images / "page_01_old.png")
+        code, out = quiet(VERIFY.main, ["--spec", str(self.write()), "--images-dir", str(self.images)])
+        self.assertEqual(code, 1)
+        self.assertIn("extra page_01_old.png", out)
+        (self.images / "page_01_old.png").unlink()
+        self.assertEqual(quiet(VERIFY.main, ["--spec", str(self.write()), "--images-dir", str(self.images)])[0], 0)
+
+    @unittest.skipUnless(PACK, "needs soil-image-deck next to this skill and python-pptx (python-tools-python)")
+    def test_soil_packer_accepts_this_schema(self):
+        out = self.root / "deck.pptx"
+        Image.new("RGB", (192, 108)).save(self.images / "page_02_bad.png")
+        quiet(PACK.pack_baked, self.images, out, self.spec)
+        from pptx import Presentation
+        self.assertEqual(len(Presentation(str(out)).slides), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_YAML_IMAGE_DECK_TESTS_TEST_SCRIPTS_PY_77D9A7B274
 
 test -f "{{SYNC_ROOT}}/skills/yaml-image-deck/SKILL.md" && echo "yaml-image-deck installed for Codex, Claude, and AntiGravity"
 ````

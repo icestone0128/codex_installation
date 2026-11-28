@@ -198,6 +198,11 @@ tool is more appropriate before using image generation.
    or another editor.
 5. After generation, report the useful result and any local path or project
    placement action that was actually completed.
+6. An AI image that goes into a deliverable gets a record next to it (engine,
+   prompt, references): read `references/ai-image-record.md`. A set of images that
+   must look alike (deck pages, carousel, infographic zone plates) also follows
+   `references/series-consistency.md` for the style reference, size and engine
+   switches.
 
 ### Visual Prompt Kit｜Landing Page 圖卡
 
@@ -206,9 +211,9 @@ tool is more appropriate before using image generation.
 痛點、成果與流程圖在不同尺寸中保持同一個已確認的 Style Library DNA。
 
 - **圖面示意**：只接收最高優先區塊的已選風格示意。`style.source=library` 時，先執行
-  `validate_visual_dna.py --library <styles.yaml> visual-dna.yaml`；未 PASS、缺少完整
+  `{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_visual_dna.py --library <styles.yaml> visual-dna.yaml`；未 PASS、缺少完整
   `style.library_record` 或缺少逐字 `style.reference_prompt` 時，不得生成。
-- **正式生圖**：先執行 `validate_landing_page_approvals.py`
+- **正式生圖**：先執行 `{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_landing_page_approvals.py`
   驗證四道確認，再執行相同的 DNA 驗證。僅接收每張都完整展開的 Prompt Stack，不能接受
   「同上 DNA」或只有 YAML 路徑的交棒。
 - **每張 Prompt Stack** 必須具備：固定 Visual DNA 前綴（原始 `reference_prompt`、配色、字體、
@@ -217,7 +222,8 @@ tool is more appropriate before using image generation.
 - **驗收**：回傳實際像素尺寸，逐張檢查比例、核准文字白名單、具體視覺錨點、完整 DNA 前後綴與
   無假文字。任一張偏離時，只重生該張，不裁切、拉伸或用下一張的風格覆蓋它。
 
-此路徑沿用原生生圖工具；不因驗證需求改用 API、CLI 或新 provider。
+生圖照〈Agent Execution Notes〉各 Agent 的路線（Claude 沒有內建生圖工具時，就是下方〈Codex 與 Gemini CLI 生圖〉）；
+不因驗證需求另開 API 或新 provider，換引擎照〈Core Rule〉先問。
 
 ### Visual Prompt Kit｜圖面示意（所有圖卡共用）
 
@@ -275,17 +281,19 @@ tool is more appropriate before using image generation.
 Prompt；插畫、分隔線、箭頭與小圖示只服務於閱讀順序，不得覆蓋、擠壓或取代知識文字。
 使用 `scripts/validate_high_density_knowledge_card_plan.py` 先驗證計畫結構。接著依共同流程產出
 路徑 1／2／參考圖的 1 張、或路徑 3 的 3 張 9:16 圖面示意；使用者確認後才接受完整 Prompt。
-正式生圖前另執行 `scripts/validate_high_density_knowledge_card_approvals.py`
-`briefs/knowledge-card-approval-log.md`。示意只能放 drafts，正式圖必須重新生成。
+正式生圖前另執行 `{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_high_density_knowledge_card_approvals.py`
+`briefs/knowledge-card-approval-log.md`。計畫驗證器會擋下沒填完的範本（`{…}` 佔位、範本原句、空白欄位）。
+示意只能放 drafts，正式圖必須重新生成。
 
 生成後依序檢查：文章五類內容是否真的都被呈現、逐字文本是否可讀且無憑空增寫、只有明列的
 外語點綴文字、沒有敘事頁碼／Logo／浮水印，及實際像素是否符合目標比例。目標為 9:16 時，
 使用 `scripts/validate_image_aspect.py --ratio 9:16 <image.png>`；不通過時只重生失敗成品，
 不得裁切、拉伸或靜默交付。
 
-三個 Agent 共用同一份內容覆蓋計畫、Prompt 與驗收結果：Codex 使用原生 image tool、Claude
-使用其原生 image tool、AntiGravity 使用其原生 image tool；原生工具不可用時才依既有規則取得
-使用者同意後走 shared fallback。工具不同不改變文字覆蓋、比例與驗收契約。
+三個 Agent 共用同一份內容覆蓋計畫、Prompt 與驗收結果：Codex 使用原生 image tool；Claude
+沒有內建生圖工具，走〈Codex 與 Gemini CLI 生圖〉（`codex_image.py --shape portrait`，要剛好 9:16 再加
+`--size 1080x1920`）；AntiGravity 使用其原生 image tool。換到下一個引擎前照〈Core Rule〉先問使用者。
+工具不同不改變文字覆蓋、比例與驗收契約。
 
 ## Prompt Template
 
@@ -356,8 +364,11 @@ python3 "$G" --prompt "提示詞或文字檔路徑" --shape landscape --out cove
 python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref person.png --shape landscape --size 1344x768 --out frame.png
 ```
 
+- 這就是 Claude 生圖的正式路線，照用不必另外問；要問的是往下換引擎（Gemini、本機 Qwen）的時候。
 - 預設 `--engines codex`：只用使用者同意過的引擎。沒畫出來時印出原因和一行 `ASK：…` 並以 3 結束；Agent 照那行問使用者（等額度恢復、改用 Gemini、改用本機 Qwen，被擋就先改寫畫面），同意後才加 `--engines codex,gemini` 重跑。Gemini 由 `agy -p` 在 `--sandbox` 加 `--dangerously-skip-permissions` 的無人值守模式下、在新的暫存資料夾裡執行。
 - 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。`--shape` 選 `square`、`landscape`（16:9）、`portrait`（9:16）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg）。
+- 引擎存出來的檔要是讀得到尺寸的 PNG、JPEG 或 WebP 才算成功（擋下用程式畫的佔位文字檔）。沒加 `--size` 時，實際比例和 `--shape` 差超過 3% 會印 `WARN`（Codex 的橫圖常是 3:2）；需要剛好的比例就加 `--size`。
+- 加 `--record` 會在成功後寫 `<輸出檔>.ai.json`（引擎、提示詞、參考圖，格式見 `references/ai-image-record.md`）；預設不寫，以免影響其他技能的批次流程。要放進成品的圖都加。
 - 成功印 `RESULT ok=yes engine=<codex|gemini> path=<檔>`；全部失敗印出各引擎的原因與 log 路徑，再印 `ASK` 回 3（還有下一個引擎可問），路線走完回 1；原因從 log 讀出來，分得出額度用完（附幾點恢復）、登入失效、沒裝、逾時，其他才寫「看 log」。被擋時先改寫畫面，不靠換模型硬做。
 - 提示詞和參考圖會送到 OpenAI（Codex）或 Google（Gemini）：私人照片、學生或客戶的臉、未公開素材不送，改走下方本機路線。
 - 兩個 CLI 都沒裝或都不能用時，先問使用者；同意後 Apple Silicon Mac 走下方本機路線，其他電腦回到 Fallback。
@@ -368,7 +379,7 @@ python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref perso
 
 Apple Silicon Mac（統一記憶體 48GB 以上）裝了 `media-asset-kit` 的 `qwenimage` 元件時，可以在本機用 Qwen-Image 2.1 從文字生成新圖（2026-11-26 決定接入），提示詞不離開這台電腦。**只能非商業使用**（Qwen RESEARCH LICENSE）。
 
-什麼時候走這條：要畫新圖而內容不能上傳、使用者點名本機，或 Codex 與 Gemini 都畫不出來（沒登入、額度用完、被擋）而且使用者同意改用本機。營利用途不走這條。
+什麼時候走這條：要畫新圖而內容不能上傳、使用者點名本機，或 Codex 與 Gemini 都畫不出來（沒登入、額度用完、被擋）而且使用者同意改用本機。營利用途（含收費課程）不走這條。
 
 ```bash
 K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
@@ -377,24 +388,128 @@ python3 "$K" image --prompt "Studio photo of ..., plain light grey background. N
 
 - 預設 50 步（上游做法）；1024×1024 約 2.5 分鐘。英文、像攝影師描述畫面的長提示詞效果最好，房間裡的東西不要一樣一樣列（上游經驗，列太多畫面會亂）。
 - 只畫新圖；要沿用某張圖裡的人或物，改走上方本機改圖。交付時寫明這張是本機 Qwen-Image 2.1 畫的、不能商用。
+- 不能帶參考圖：系列圖（簡報、輪播）換到這條時風格可能和樣張不一致，問使用者時要先講（`references/series-consistency.md`）。
+- 收費課程的教材、講義、簡報也算營利用途，不用這條的圖；生出的圖照 `references/ai-image-record.md` 記 `qwen-image`，
+  收費成品跑 `ai_image_record.py check --commercial` 會擋下。
+
+### 資訊圖底圖（visual-prompt-kit infographic plate）
+
+`visual-prompt-kit` 交出單畫布資訊圖的 plate 時：
+
+- 先確認 `validate_infographic_approvals.py` 已 `PASS`（交接包會附確認紀錄）。
+- 底圖像素要等於畫布：Claude 用 `codex_image.py --size <畫布寬>x<畫布高> --record`；原生工具不能指定像素時存檔後量尺寸，不符就重生。
+- 提示詞要逐字帶上 `visual-prompt-kit/references/placements/infographic.md` 的「plate 禁項段」，並寫 AI 圖紀錄；
+  疊字前 `validate_infographic.py --plate` 會核對紀錄裡的提示詞有沒有帶到禁項段。
+- 長圖分區生成時，每一區各自一張、各自一份紀錄，尺寸用該區的像素。
 
 ## Safety And Secrets
 
 - Never ask the user to paste API keys into chat, `AGENTS.md`, Obsidian notes,
   or repo files.
-- If an API route is explicitly requested, keep secrets in local environment
-  variables or ignored local files only.
+- If an API route is explicitly requested, keep the key only in
+  `{{CODEX_HOME}}/secrets/<service>_api_key` (folder `700`, file `600`) or load it
+  from an environment variable; never in a repo, `.env`, LazyPack or notes.
 - For public LazyPack documentation, keep paths portable with placeholders such
   as `{{CODEX_HOME}}`, `{{PROJECT_ROOT}}`, and `{{OBSIDIAN_VAULT}}`.
 
 ## Reference
 
 Read `references/imagegen-codex-workflow.md` for examples, native adapter guidance,
-and common pitfalls. For full-article 9:16 knowledge cards, read
+and common pitfalls. Read `references/ai-image-record.md` for the per-image record
+format and its checker, and `references/series-consistency.md` for a set of images
+that must share one style (style reference per route, sizes, engine switches). For full-article 9:16 knowledge cards, read
 `references/high-density-knowledge-card.md` and use its content-coverage template.
 For a Concept Card with approved visual DNA, a DNA-merged proposal, and ratio from `visual-prompt-kit`, read
 `references/concept-card-generation.md`.
 AGENT_LAZYPACK_IMAGE_GENERATOR_SKILL_MD_0E95F5A366
+
+# image-generator/references/ai-image-record.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/references/ai-image-record.md")"
+cat > "{{SYNC_ROOT}}/skills/image-generator/references/ai-image-record.md" <<'AGENT_LAZYPACK_IMAGE_GENERATOR_REFERENCES_AI_IMAGE_RECORD_MD_873DA2A7BE'
+# AI 圖紀錄格式（ai-image-record-v1）
+
+每一張要交付或要放進成品的 AI 圖，都在圖旁邊放一份紀錄，記下用哪個引擎、送出的提示詞與參考圖。
+這是三個 Agent、所有會生圖的技能共用的唯一格式：`soil-image-deck`、`yaml-image-deck`、
+`visual-prompt-kit` 的資訊圖底圖，以及一般簡報裡用到的 AI 圖都沿用這一份，不另訂格式。
+
+## 為什麼要記
+
+- 事後查得到每張圖是哪個引擎畫的：本機 Qwen-Image 只能非商業使用，收費課程的教材不能用它的圖。
+- 風格漂移或要重生時，拿得到當時的提示詞與參考圖，不必猜。
+- 紀錄裡的 `sha256` 綁住圖檔本身；重生或改圖後沒重寫紀錄，檢查就會失敗，不會拿舊紀錄充數。
+
+## 檔名與位置
+
+- 圖 `<名稱>.<副檔名>` 的紀錄是同一資料夾的 `<名稱>.<副檔名>.ai.json`，例如 `page_01.png` → `page_01.png.ai.json`。
+- 紀錄跟著圖走：把退件的圖移到別的資料夾（例如 `rejected/`）時，紀錄一起移。
+- 只記 AI 生成或 AI 改過的圖。本機程式產生的圖（SVG 疊字、裁切副本、總覽圖）不記；資訊圖的成品
+  `final.png` 是底圖加原生疊字，只記底圖。
+
+## 欄位
+
+| 欄位 | 內容 |
+| :-- | :-- |
+| `schema` | 固定 `ai-image-record-v1` |
+| `image` | 圖檔名（不含資料夾） |
+| `sha256` | 圖檔內容的雜湊；圖一改就對不上 |
+| `format`、`width`、`height` | 從檔頭讀出的格式與實際像素 |
+| `engine` | 下表其中一個 |
+| `uploaded_to` | 提示詞與參考圖送去哪裡：`openai`、`google`、`none`、`unknown`（由 `engine` 決定） |
+| `license` | `provider-terms`（照該服務自己的條款）、`non-commercial`（只能非商業使用）、`unknown`（還沒確認） |
+| `route` | 怎麼生的，例如 `image-generator/scripts/codex_image.py`、`native image tool`、`media_kit.py image` |
+| `prompt` | 實際送出的完整提示詞，不是摘要 |
+| `references` | 參考圖清單，每筆 `{file, sha256}`；黃金樣張也記在這裡 |
+| `options` | 其他參數，例如 `shape`、`size` |
+| `note` | 補充；`engine: other` 時必填，寫明是哪個工具或模型 |
+| `created_at` | 寫入時間（含時區） |
+
+| `engine` | 是什麼 | 送到 | 授權類別 |
+| :-- | :-- | :-- | :-- |
+| `codex-native` | Codex 對話裡的內建生圖 | openai | provider-terms |
+| `codex-cli` | `codex_image.py` 的 codex 引擎 | openai | provider-terms |
+| `gemini-cli` | `codex_image.py` 的 gemini 引擎（AntiGravity CLI） | google | provider-terms |
+| `antigravity-native` | AntiGravity 對話裡的內建生圖 | google | provider-terms |
+| `qwen-image` | `media-asset-kit` 本機 Qwen-Image 生圖 | none | non-commercial |
+| `qwen-image-edit` | `media-asset-kit` 本機 Qwen-Image-Edit 改圖 | none | non-commercial |
+| `other` | 其他工具；`note` 要寫明 | unknown | 預設 unknown，可用 `--license` 指定 |
+
+授權類別只是分類，不是法律意見；`provider-terms` 代表要照該服務當下的條款。
+
+## 怎麼寫
+
+`codex_image.py` 加 `--record` 會在成功後自動寫好紀錄（預設不寫，避免影響其他技能的批次流程）：
+
+```bash
+G="{{SYNC_ROOT}}/skills/image-generator/scripts"
+python3 "$G/codex_image.py" --prompt prompt.txt --ref slides/images/page_02.png \
+  --shape landscape --size 1920x1080 --out slides/images/page_03.png --record
+```
+
+原生工具或本機 Qwen 生的圖，存進專案後補寫一筆：
+
+```bash
+python3 "$G/ai_image_record.py" write --image slides/images/page_01.png \
+  --engine codex-native --prompt-file prompts/page_01.txt --ref slides/images/page_02.png
+```
+
+## 怎麼查
+
+交付前對成品用到的圖跑一次；收費課程或任何營利用途加 `--commercial`：
+
+```bash
+python3 "$G/ai_image_record.py" check slides/images --commercial
+```
+
+資料夾只看第一層的 png、jpg、jpeg、webp。任何一張沒有紀錄、紀錄對不上、沒有提示詞，或（加
+`--commercial` 時）用了 `non-commercial`／`unknown` 引擎，就回 `FAIL` 並以 1 結束。最後一行列出各引擎各幾張，
+交付回報照抄這一行。
+
+## 驗收
+
+- 成品用到的每張 AI 圖都 `OK`，最後一行是 `PASS`。
+- 收費課程的成品加跑 `--commercial` 也是 `PASS`；不通過就重生那幾張，不換成沒有紀錄的圖。
+- 交付回報寫出各引擎張數；有用到 `qwen-*` 的要寫明「只能非商業使用」。
+AGENT_LAZYPACK_IMAGE_GENERATOR_REFERENCES_AI_IMAGE_RECORD_MD_873DA2A7BE
 
 # image-generator/references/concept-card-generation.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/references/concept-card-generation.md")"
@@ -471,7 +586,8 @@ Prompt 必須明示：只有白名單的台灣繁體中文文字可以出現；�
 
 ## 原生生圖與檔案落點
 
-1. 預設使用當前 Agent 的原生生圖工具；不要求 API key、模型名稱或 CLI fallback。
+1. Codex、AntiGravity 使用原生生圖工具；Claude 沒有內建生圖工具，走 `SKILL.md`〈Codex 與 Gemini CLI 生圖〉
+   的 `codex_image.py`（這是 Claude 的正式路線，不必另外問）。不要求 API key 或模型名稱；換到下一個引擎前先問。
 2. 一次只生成 1 張最終圖。正式圖是唯一一次內容生圖，沒有可轉交、封存或重用的內容示意圖。
 3. 若使用者指定存檔，或成品將被專案引用，將選定成品放到：
 
@@ -480,8 +596,8 @@ Prompt 必須明示：只有白名單的台灣繁體中文文字可以出現；�
    ```
 
    不得覆寫同名既有圖檔；重生使用版本化檔名。
-4. 若原生工具無法直接保留指定文字、比例或無人物規格，回報限制並等待使用者決定是否改用已核准
-   的 fallback；不得私自換用付費 API 或改變已確認內容。
+4. 若該路線無法保留指定文字、比例或無人物規格，回報限制並等待使用者決定是否換到下一個已核准的
+   引擎；不得私自換用付費 API 或改變已確認內容。
 
 ## 驗收與重生
 
@@ -596,7 +712,7 @@ scripts/validate_high_density_knowledge_card_plan.py briefs/knowledge-card-conte
 - 正式生成前，除了內容計畫驗證，還要執行：
 
   ```text
-  scripts/validate_high_density_knowledge_card_approvals.py briefs/knowledge-card-approval-log.md
+  {{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_high_density_knowledge_card_approvals.py briefs/knowledge-card-approval-log.md
   ```
 
   未取得 `PASS` 不得正式生成。
@@ -620,10 +736,10 @@ scripts/validate_high_density_knowledge_card_plan.py briefs/knowledge-card-conte
 
 - **Shared steps**：同一份計畫、同一份逐字文字、同一個比例、1／3 張圖面示意與同一套驗收。
 - **Codex adapter**：使用原生 image tool；輸出後保存到任務目錄並跑驗證。
-- **Claude adapter**：使用原生 image tool；輸出後保存到任務目錄並跑同一驗證。
+- **Claude adapter**：沒有內建生圖工具，走 `SKILL.md`〈Codex 與 Gemini CLI 生圖〉（`codex_image.py --shape portrait --size 1080x1920 --record`）；輸出後保存到任務目錄並跑同一驗證。
 - **AntiGravity adapter**：使用原生 image tool；輸出後保存到任務目錄並跑同一驗證。
-- **Fallback**：原生工具不可用時，保留同一份 Prompt 與驗收清單，取得使用者同意後才走已核准的
-  shared fallback。
+- **Fallback**：上述路線不可用（額度、登入、被擋）時，保留同一份 Prompt 與驗收清單，照 `SKILL.md`〈Core Rule〉
+  先問使用者，同意後才換下一個引擎。
 - **Verification**：沒有通過內容覆蓋、可讀性、文字白名單與實際比例，不得稱為正式交付。
 AGENT_LAZYPACK_IMAGE_GENERATOR_REFERENCES_HIGH_DENSITY_KNOWLEDGE_CARD_MD_1A517138D5
 
@@ -632,8 +748,8 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/references/imagegen-co
 cat > "{{SYNC_ROOT}}/skills/image-generator/references/imagegen-codex-workflow.md" <<'AGENT_LAZYPACK_IMAGE_GENERATOR_REFERENCES_IMAGEGEN_CODEX_WORKFLOW_MD_502FEBA26E'
 # Image Generator Reference: Three-Agent Image Workflow
 
-This reference adapts the user-provided guide
-`08-用Image Gen Skill在Codex生圖.md` into a workflow shared by Codex, Claude, and AntiGravity.
+This reference rewrites an external teaching guide on built-in image generation
+into a workflow shared by Codex, Claude, and AntiGravity.
 
 ## Positioning
 
@@ -718,9 +834,10 @@ Report the final path only after the file has actually been copied or created.
 
 - Keep the skill source in `{{SYNC_ROOT}}/skills/image-generator/`; each Agent
   reads it through its native skills entrypoint.
-- Use the active Codex native image tool, Claude native image tool, or
-  AntiGravity native image tool when available; use an
-  approved shared CLI/API/browser route when it is not.
+- Codex and AntiGravity use their native image tools. Claude has no native image
+  tool, so its normal route is `scripts/codex_image.py` (SKILL.md〈Codex 與 Gemini
+  CLI 生圖〉); moving to the next engine still needs the user's say. Use another
+  approved shared CLI/API/browser route only when these are unavailable.
 - Keep native metadata and commands in the corresponding adapter without forking
   the prompt, output, safety, or verification contract.
 - Do not require API keys for normal image work.
@@ -731,6 +848,68 @@ Report the final path only after the file has actually been copied or created.
   `references/concept-card-generation.md` 的三道確認、DNA 合併方案、繁中白名單、無人物、已確認比例、單次正式生圖與實際像素驗收；
   不產生內容圖面示意，也不可把最終圖改成封面或長內容資訊圖。
 AGENT_LAZYPACK_IMAGE_GENERATOR_REFERENCES_IMAGEGEN_CODEX_WORKFLOW_MD_502FEBA26E
+
+# image-generator/references/series-consistency.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/references/series-consistency.md")"
+cat > "{{SYNC_ROOT}}/skills/image-generator/references/series-consistency.md" <<'AGENT_LAZYPACK_IMAGE_GENERATOR_REFERENCES_SERIES_CONSISTENCY_MD_C854B67AE0'
+# 系列圖：風格參考圖、尺寸與中途換引擎
+
+一組要看起來是同一套的多張圖（圖像簡報每一頁、輪播、資訊圖的分區底圖），共用這份規則。
+各技能只寫自己特有的部分，這裡是主版本。
+
+## 1. 風格參考圖（黃金樣張）要真的送進引擎
+
+先做一張代表頁當樣張，使用者或 Agent 驗收後，後面每一張都要把樣張「當成圖」送進生圖引擎，
+不能只在 YAML 寫路徑、提示詞寫一句「照樣張風格」。每次生圖都是新的一次呼叫，引擎不會記得上一張。
+
+提示詞裡寫清楚樣張只管風格，不管內容（英文提示詞效果較穩定）：
+
+```text
+<image1> is the approved style reference for this series. Match its palette, materials, lighting,
+line quality and lettering feel. Do not copy its layout, objects or text.
+```
+
+| 路線 | 怎麼帶樣張 | 狀態 |
+| :-- | :-- | :-- |
+| Claude（沒有內建生圖工具） | `codex_image.py --ref <樣張>`，樣張放第一個 `--ref`，提示詞用 `<image1>` 指它 | 已實測可附參考圖（`SKILL.md`〈Codex 與 Gemini CLI 生圖〉的 2026-11-26 實測） |
+| Codex 原生生圖 | 先用看圖工具開啟樣張，讓它進入同一段對話，再要求以它為風格參考生圖 | **未實測**：原生工具會不會真的拿它當參考圖。第一次用時先畫一頁比對；不行就問使用者，同意後改用 `codex_image.py --ref`（同一個 Codex 引擎與額度，只是改從 CLI 附圖） |
+| AntiGravity 原生生圖 | 在生圖請求裡附上樣張檔並說明它是風格參考 | **未實測**：原生工具能不能附圖。第一次用時先畫一頁比對；不行就問使用者，同意後改用 `codex_image.py --engines gemini --ref`（同一個 Gemini 模型，CLI 附圖已實測） |
+| 本機 Qwen-Image（`media_kit.py image`） | **不能帶參考圖**，只能靠文字描述 | 換到這條時風格很可能漂移，問使用者時要先講 |
+
+`media_kit.py edit`（本機改圖）雖然收得下圖，但它是改那張圖本身，拿樣張去「畫新頁」會沿用樣張的構圖，不當成參考圖路線用。
+
+## 2. 尺寸
+
+- 圖像簡報要剛好 16:9：Claude 路線用 `--shape landscape --size 1920x1080`。引擎原生的橫圖多半不是 16:9
+  （Codex 常見 3:2），`--size` 會置中裁切再縮放，上下或左右會被切掉一些，重要內容要留在 YAML 的 safe area 內。
+- 資訊圖底圖要和畫布同尺寸：`--size <畫布寬>x<畫布高>`，`--shape` 選最接近的方向。
+- 原生工具不能指定像素時，存檔後量實際像素（`scripts/validate_image_aspect.py`），不符就重生，不拉伸。
+
+## 3. 一組圖做到一半要換引擎
+
+額度用完、登入失效或被擋時，照 `SKILL.md`〈Core Rule〉**每次換引擎都先問使用者**，不因為「這份簡報已經做一半」就自己換。問的時候一次講清楚：
+
+- 哪幾張已完成、哪幾張還沒畫；
+- 原因與恢復時間（`codex_image.py` 會印出來）；
+- 要換到哪個引擎、提示詞與參考圖會送到哪裡；
+- 風格風險：Gemini 仍可帶樣張；本機 Qwen 不能帶樣張，畫出來可能和前面不一致，而且**只能非商業使用**；
+- 選項：等額度恢復、換引擎只補待補的張、換引擎並把已完成的也重畫（連樣張一起重做）以求一致。
+
+使用者不同意換引擎時就停下，回報已完成與待補的張數與檔名，等使用者決定；不自己換、不交半套冒充完成。
+使用者可以事先同意「這一份」整套無人值守做完時才可以照預先同意的順序換，同意只涵蓋那一份。
+
+## 4. 授權與紀錄
+
+- 收費課程的教材、講義、簡報，以及任何營利用途，**不用本機 Qwen 的圖**（Qwen RESEARCH LICENSE，只能非商業使用）。
+- 每一張都照 `references/ai-image-record.md` 寫紀錄；交付前跑 `ai_image_record.py check`，收費課程加 `--commercial`。
+- 交付回報寫出各引擎各幾張，以及中途有沒有換過引擎、從第幾張開始換。
+
+## 驗收
+
+- 第 2 張起的每一張，紀錄的 `references` 都有樣張（原生路線補寫紀錄時用 `--ref` 記下樣張）。
+- 換過引擎的話，回報裡有使用者同意的那一次問答與換的位置。
+- 總覽圖看過一遍，風格明顯不一致的張只重生那幾張。
+AGENT_LAZYPACK_IMAGE_GENERATOR_REFERENCES_SERIES_CONSISTENCY_MD_C854B67AE0
 
 # image-generator/references/visual-prompt-kit-preview-generation.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/references/visual-prompt-kit-preview-generation.md")"
@@ -772,6 +951,256 @@ cat > "{{SYNC_ROOT}}/skills/image-generator/references/visual-prompt-kit-preview
 最終確認的 Prompt 重新生成，示意不可自動轉為正式圖。
 AGENT_LAZYPACK_IMAGE_GENERATOR_REFERENCES_VISUAL_PROMPT_KIT_PREVIEW_GENERATION_MD_23FB568095
 
+# image-generator/scripts/ai_image_record.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/scripts/ai_image_record.py")"
+cat > "{{SYNC_ROOT}}/skills/image-generator/scripts/ai_image_record.py" <<'AGENT_LAZYPACK_IMAGE_GENERATOR_SCRIPTS_AI_IMAGE_RECORD_PY_02BF7811C5'
+#!/usr/bin/env python3
+"""Write or check the record kept next to every AI-generated image (engine, prompt, references).
+
+The format is defined in references/ai-image-record.md. Each image <name>.<ext> gets a sidecar
+<name>.<ext>.ai.json; the sha256 inside ties the record to those exact bytes, so a regenerated image
+with a stale record fails the check.
+
+  write  python3 ai_image_record.py write --image page_01.png --engine codex-native --prompt-file p.txt
+                                         [--ref style.png] [--route "..."] [--note "..."]
+  check  python3 ai_image_record.py check slides/images [other.png ...] [--commercial]
+
+`check` scans folders non-recursively (png, jpg, jpeg, webp) and exits 1 when any image has no
+valid record. `--commercial` (paid courses or any money-making use) also fails images from engines
+whose licence is non-commercial or unknown. Standard library only (Python 3.9+).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import struct
+import sys
+from datetime import datetime
+from pathlib import Path
+
+SCHEMA = "ai-image-record-v1"
+SUFFIX = ".ai.json"
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+
+# engine -> (where the prompt and references were sent, licence class)
+# Licence classes: provider-terms = follow that provider's own terms; non-commercial = research licence,
+# no paid or money-making use (Qwen-Image, see image-generator SKILL.md); unknown = must be confirmed first.
+ENGINES = {
+    "codex-native": ("openai", "provider-terms"),
+    "codex-cli": ("openai", "provider-terms"),
+    "gemini-cli": ("google", "provider-terms"),
+    "antigravity-native": ("google", "provider-terms"),
+    "qwen-image": ("none", "non-commercial"),
+    "qwen-image-edit": ("none", "non-commercial"),
+    "other": ("unknown", "unknown"),
+}
+LICENCES = {"provider-terms", "non-commercial", "unknown"}
+
+
+def image_size(path: Path) -> tuple[str, int, int]:
+    """(format, width, height) read from the file header; raises ValueError when it is not a PNG, JPEG or WebP."""
+    with open(path, "rb") as fh:
+        head = fh.read(32)
+        if head.startswith(b"\x89PNG\r\n\x1a\n") and head[12:16] == b"IHDR":
+            width, height = struct.unpack(">II", head[16:24])
+            return "png", width, height
+        if head.startswith(b"RIFF") and head[8:12] == b"WEBP":
+            chunk = head[12:16]
+            if chunk == b"VP8X":
+                width = 1 + int.from_bytes(head[24:27], "little")
+                height = 1 + int.from_bytes(head[27:30], "little")
+                return "webp", width, height
+            fh.seek(0)
+            data = fh.read(64)
+            if chunk == b"VP8 ":
+                width, height = struct.unpack("<HH", data[26:30])
+                return "webp", width & 0x3FFF, height & 0x3FFF
+            if chunk == b"VP8L":
+                bits = int.from_bytes(data[21:25], "little")
+                return "webp", (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+            raise ValueError("WebP 標頭看不懂")
+        if head.startswith(b"\xff\xd8"):
+            fh.seek(2)
+            while True:
+                marker = fh.read(2)
+                if len(marker) < 2 or marker[0] != 0xFF:
+                    break
+                kind = marker[1]
+                if kind in (0xD8, 0x01) or 0xD0 <= kind <= 0xD7:
+                    continue
+                length_bytes = fh.read(2)
+                if len(length_bytes) < 2:
+                    break
+                length = struct.unpack(">H", length_bytes)[0]
+                if 0xC0 <= kind <= 0xCF and kind not in (0xC4, 0xC8, 0xCC):
+                    data = fh.read(5)
+                    height, width = struct.unpack(">HH", data[1:5])
+                    return "jpeg", width, height
+                fh.seek(length - 2, 1)
+            raise ValueError("JPEG 找不到尺寸區段")
+    raise ValueError("不是 PNG、JPEG 或 WebP 圖檔")
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def record_path(image: Path) -> Path:
+    return image.with_name(image.name + SUFFIX)
+
+
+def _ref_entry(ref: Path, image: Path) -> dict:
+    ref = ref.resolve()
+    try:
+        name = str(ref.relative_to(image.resolve().parent))
+    except ValueError:
+        name = ref.name
+    return {"file": name, "sha256": sha256(ref)}
+
+
+def write_record(image: Path, *, engine: str, prompt: str, refs: list[Path] | None = None, route: str = "",
+                 options: dict | None = None, note: str = "", licence: str | None = None) -> Path:
+    """Write <image>.ai.json for the image as it is now; returns the record path."""
+    image = Path(image)
+    if engine not in ENGINES:
+        raise ValueError(f"engine 只能是 {', '.join(ENGINES)}")
+    if not prompt or not prompt.strip():
+        raise ValueError("prompt 不能是空的：要記下實際送出的提示詞")
+    uploaded, default_licence = ENGINES[engine]
+    if licence and engine != "other":
+        raise ValueError("--license 只用在 engine=other；其他引擎的授權類別固定")
+    if engine == "other" and not note.strip():
+        raise ValueError("engine=other 要用 --note 寫明是哪個工具或模型")
+    licence = licence or default_licence
+    if licence not in LICENCES:
+        raise ValueError(f"license 只能是 {', '.join(sorted(LICENCES))}")
+    fmt, width, height = image_size(image)
+    record = {
+        "schema": SCHEMA,
+        "image": image.name,
+        "sha256": sha256(image),
+        "format": fmt,
+        "width": width,
+        "height": height,
+        "engine": engine,
+        "uploaded_to": uploaded,
+        "license": licence,
+        "route": route,
+        "prompt": prompt.strip(),
+        "references": [_ref_entry(Path(r), image) for r in (refs or [])],
+        "options": options or {},
+        "note": note,
+        "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
+    path = record_path(image)
+    path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def check_image(image: Path, commercial: bool = False) -> tuple[bool, str, dict | None]:
+    """(ok, message, record) for one image."""
+    path = record_path(image)
+    if not path.is_file():
+        return False, f"沒有紀錄檔 {path.name}", None
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        return False, f"紀錄檔讀不了：{error}", None
+    if not isinstance(record, dict) or record.get("schema") != SCHEMA:
+        return False, f"紀錄檔不是 {SCHEMA}", None
+    if record.get("image") != image.name:
+        return False, f"紀錄寫的是 {record.get('image')}，不是這張", record
+    if record.get("sha256") != sha256(image):
+        return False, "圖檔和紀錄對不上（重生或改過圖後沒重寫紀錄）", record
+    engine = record.get("engine")
+    if engine not in ENGINES:
+        return False, f"engine={engine} 不在清單內", record
+    if not str(record.get("prompt", "")).strip():
+        return False, "沒有記下提示詞", record
+    licence = record.get("license")
+    if licence not in LICENCES:
+        return False, f"license={licence} 不在清單內", record
+    if commercial and licence != "provider-terms":
+        why = "只能非商業使用" if licence == "non-commercial" else "授權未確認"
+        return False, f"engine={engine} {why}，收費課程或營利用途不能用這張", record
+    return True, f"engine={engine} license={licence}", record
+
+
+def collect(targets: list[Path]) -> list[Path]:
+    images: list[Path] = []
+    for target in targets:
+        if target.is_dir():
+            images += sorted(p for p in target.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES)
+        elif target.is_file():
+            images.append(target)
+        else:
+            raise FileNotFoundError(str(target))
+    return images
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="command", required=True)
+    w = sub.add_parser("write", help="寫入（或重寫）一張圖的紀錄")
+    w.add_argument("--image", type=Path, required=True)
+    w.add_argument("--engine", required=True, choices=list(ENGINES))
+    group = w.add_mutually_exclusive_group(required=True)
+    group.add_argument("--prompt", help="實際送出的提示詞")
+    group.add_argument("--prompt-file", type=Path, help="存著實際提示詞的 UTF-8 文字檔")
+    w.add_argument("--ref", type=Path, action="append", default=[], help="參考圖（可重複，照順序）")
+    w.add_argument("--route", default="", help="怎麼生的，例如 native image tool、media_kit.py image")
+    w.add_argument("--note", default="", help="補充；engine=other 時必填")
+    w.add_argument("--license", dest="licence", choices=sorted(LICENCES), help="只用在 engine=other")
+    c = sub.add_parser("check", help="檢查圖都有對得上的紀錄")
+    c.add_argument("targets", nargs="+", type=Path, help="圖檔或資料夾（資料夾只看第一層）")
+    c.add_argument("--commercial", action="store_true", help="收費課程或營利用途：擋下不能商用或授權未知的圖")
+    a = ap.parse_args(argv)
+
+    if a.command == "write":
+        try:
+            prompt = a.prompt if a.prompt is not None else a.prompt_file.read_text(encoding="utf-8")
+            missing = [str(r) for r in a.ref if not r.is_file()]
+            if missing:
+                raise ValueError("找不到參考圖：" + "、".join(missing))
+            replaced = record_path(a.image).exists()
+            path = write_record(a.image, engine=a.engine, prompt=prompt, refs=a.ref, route=a.route,
+                                note=a.note, licence=a.licence)
+        except (OSError, ValueError) as error:
+            print(f"FAIL：{error}")
+            return 1
+        print(f"RECORD {'replaced' if replaced else 'written'} path={path}")
+        return 0
+
+    try:
+        images = collect(a.targets)
+    except FileNotFoundError as error:
+        print(f"FAIL：找不到 {error}")
+        return 1
+    if not images:
+        print("FAIL：沒有找到任何圖檔")
+        return 1
+    failed = 0
+    engines: dict[str, int] = {}
+    for image in images:
+        ok, message, record = check_image(image, a.commercial)
+        print(f"{'OK  ' if ok else 'FAIL'} {image.name}：{message}")
+        if ok and record:
+            engines[record["engine"]] = engines.get(record["engine"], 0) + 1
+        failed += not ok
+    summary = "、".join(f"{k} {v} 張" for k, v in sorted(engines.items())) or "無"
+    print(f"{'PASS' if not failed else 'FAIL'}：{len(images)} 張，紀錄有效 {len(images) - failed} 張（{summary}）")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_IMAGE_GENERATOR_SCRIPTS_AI_IMAGE_RECORD_PY_02BF7811C5
+
 # image-generator/scripts/codex_image.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/scripts/codex_image.py")"
 cat > "{{SYNC_ROOT}}/skills/image-generator/scripts/codex_image.py" <<'AGENT_LAZYPACK_IMAGE_GENERATOR_SCRIPTS_CODEX_IMAGE_PY_1825934439'
@@ -792,9 +1221,13 @@ Neither needs an API key or an API script. The prompt and every reference image 
   python3 codex_image.py --prompt "..." --out cover.png [--ref a.png --ref b.png] [--shape landscape]
                          [--size 1344x768] [--engines codex[,gemini]]
 
---shape asks for square / landscape (16:9) / portrait (9:16); --size then centre-crops to that aspect and
-scales to exactly that many pixels with ffmpeg. Prints `RESULT ok=yes engine=<engine> path=<out>`; otherwise each
-engine's reason and log path, then `ASK …` with exit code 3 (or exit 1 after the last engine of the route). Standard library only (Python 3.9+); --size also needs ffmpeg and ffprobe.
+--shape asks for square / landscape (16:9) / portrait (9:16); engines often return another aspect (a landscape
+Codex image is usually 3:2), so without --size the script warns when the result is far from the shape. --size
+centre-crops to that aspect and scales to exactly that many pixels with ffmpeg. The engine's file only counts when
+it is a readable PNG, JPEG or WebP. --record also writes <out>.ai.json (engine, prompt, references; format in
+references/ai-image-record.md). Prints `RESULT ok=yes engine=<engine> path=<out>`; otherwise each engine's reason
+and log path, then `ASK …` with exit code 3 (or exit 1 after the last engine of the route). Standard library only
+(Python 3.9+); --size also needs ffmpeg.
 """
 from __future__ import annotations
 
@@ -806,6 +1239,9 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ai_image_record import image_size, write_record  # noqa: E402
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -829,6 +1265,9 @@ def ask_line(tried: list[str]) -> str | None:
     return (f"ASK：{'、'.join(tried)} 沒畫出來。換到 {nxt} 之前要先問使用者：等額度恢復再重跑，或{how}。"
             "被安全機制擋下時，先改寫畫面再試。")
 SHAPES = {"square": "Square image.", "landscape": "Wide landscape image (16:9).", "portrait": "Tall portrait image (9:16)."}
+SHAPE_RATIOS = {"square": 1.0, "landscape": 16 / 9, "portrait": 9 / 16}
+SHAPE_TOLERANCE = 0.03   # relative; Codex's usual 1536x1024 is about 16% off 16:9 and gets the warning
+RECORD_ENGINES = {"codex": "codex-cli", "gemini": "gemini-cli"}
 
 
 def task_text(engine: str, prompt: str, shape: str, refs: list[str]) -> str:
@@ -884,17 +1323,45 @@ def run_engine(engine: str, prompt: str, shape: str, refs: list[Path], work: Pat
     return out if out.exists() and out.stat().st_size > 0 else None
 
 
+def readable_image(path: Path | None) -> tuple[int, int] | None:
+    """(width, height) when the file really is a PNG, JPEG or WebP; None otherwise (for example a text file)."""
+    if path is None:
+        return None
+    try:
+        _, width, height = image_size(path)
+    except (OSError, ValueError):
+        return None
+    return (width, height) if width > 0 and height > 0 else None
+
+
 def fit(raw: Path, dst: Path, w: int, h: int) -> bool:
-    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
-                          "-of", "csv=p=0", str(raw)], capture_output=True, text=True).stdout.strip()
-    sw, sh = (int(x) for x in out.split(",")[:2])
+    """Centre-crop raw to w:h and scale it to exactly w x h; False (never a traceback) when that fails."""
+    size = readable_image(raw)
+    if not size:
+        return False
+    sw, sh = size
     if sw / sh > w / h:
         cw, ch = round(sh * w / h), sh
     else:
         cw, ch = sw, round(sw * h / w)
-    return subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-vf",
-                           f"crop={cw}:{ch}:{(sw - cw) // 2}:{(sh - ch) // 2},scale={w}:{h}:flags=lanczos",
-                           "-frames:v", "1", str(dst)]).returncode == 0
+    try:
+        done = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-vf",
+                               f"crop={cw}:{ch}:{(sw - cw) // 2}:{(sh - ch) // 2},scale={w}:{h}:flags=lanczos",
+                               "-frames:v", "1", str(dst)])
+    except OSError:
+        return False
+    return done.returncode == 0 and readable_image(dst) == (w, h)
+
+
+def shape_warning(size: tuple[int, int], shape: str) -> str | None:
+    """A warning when the image is far from the requested shape (no --size given)."""
+    width, height = size
+    want = SHAPE_RATIOS[shape]
+    off = abs(width / height - want) / want
+    if off <= SHAPE_TOLERANCE:
+        return None
+    return (f"WARN：實際是 {width}x{height}，和 --shape {shape} 的比例差 {off:.0%}；"
+            "需要剛好的比例時加 --size 寬x高 重跑，或交給後續流程裁切（裁切會切掉邊緣）。")
 
 
 def why(log: Path, prompt: str) -> str:
@@ -941,6 +1408,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--engines", default="codex",
                     help="engines the user agreed to, in order (codex, gemini); the next one needs the user's say")
     ap.add_argument("--effort", default="medium", help="Codex reasoning effort")
+    ap.add_argument("--record", action="store_true",
+                    help="also write <out>.ai.json with the engine, prompt and references (references/ai-image-record.md)")
     a = ap.parse_args(argv)
     p = Path(a.prompt).expanduser()
     try:   # a long prompt is not a path: the OS refuses names over 255 bytes ("File name too long")
@@ -965,8 +1434,8 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             print("STOP：--size 要寫成 寬x高，例如 1344x768。")
             return 2
-        if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
-            print("STOP：--size 需要 ffmpeg 與 ffprobe。")
+        if not shutil.which("ffmpeg"):
+            print("STOP：--size 需要 ffmpeg。")
             return 2
     out = a.out.expanduser().resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -974,13 +1443,28 @@ def main(argv: list[str] | None = None) -> int:
     for engine in engines:
         work = Path(tempfile.mkdtemp(prefix=f"{engine}_image_"))
         raw = run_engine(engine, prompt, a.shape, a.ref, work, a.effort)
-        ok = raw is not None and (fit(raw, out, *size) if size else shutil.copyfile(raw, out) is not None)
+        got = readable_image(raw)
+        ok = bool(got) and (fit(raw, out, *size) if size else shutil.copyfile(raw, out) is not None)
         if ok:
             shutil.rmtree(work, ignore_errors=True)
+            if not size:
+                warning = shape_warning(got, a.shape)
+                if warning:
+                    print(warning)
+            if a.record:
+                try:
+                    record = write_record(out, engine=RECORD_ENGINES[engine], prompt=prompt, refs=a.ref,
+                                          route="image-generator/scripts/codex_image.py",
+                                          options={"shape": a.shape, "size": a.size or ""})
+                    print(f"RECORD path={record}")
+                except (OSError, ValueError) as error:
+                    print(f"WARN：圖已存好，但紀錄沒寫成（{error}）；用 ai_image_record.py write 補寫。")
             print(f"RESULT ok=yes engine={engine} path={out}")
             return 0
         logs.append(work / f"{engine}.log")
-        print(f"{engine}：沒有生出圖（{why(logs[-1], prompt)}），log：{logs[-1]}")
+        reason = why(logs[-1], prompt) if raw is None else (
+            "存出來的不是可讀的圖檔" if not got else "裁切或縮放失敗（看 ffmpeg 訊息）")
+        print(f"{engine}：沒有生出圖（{reason}），log：{logs[-1]}")
     question = ask_line(engines)
     if question:
         print(question)
@@ -997,11 +1481,16 @@ AGENT_LAZYPACK_IMAGE_GENERATOR_SCRIPTS_CODEX_IMAGE_PY_1825934439
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/scripts/validate_high_density_knowledge_card_plan.py")"
 cat > "{{SYNC_ROOT}}/skills/image-generator/scripts/validate_high_density_knowledge_card_plan.py" <<'AGENT_LAZYPACK_IMAGE_GENERATOR_SCRIPTS_VALIDATE_HIGH_DENSITY_KNOWLEDGE_CARD_PLAN_PY_D146D4A14F'
 #!/usr/bin/env python3
-"""Validate that a full-article 9:16 knowledge-card plan has all coverage sections."""
+"""Validate that a full-article 9:16 knowledge-card plan has all coverage sections, filled in.
+
+An unfilled copy of the template in references/high-density-knowledge-card.md must fail: `{…}`
+placeholders, template sentences left as they are, and empty fields are rejected.
+"""
 
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
 
 
@@ -1022,6 +1511,17 @@ REQUIRED_TEXT_FIELDS = (
     "副標題：",
     "內文區塊：",
     "允許的外語點綴：",
+)
+
+COVERAGE_SECTIONS = REQUIRED_SECTIONS[1:6]
+NOT_IN_SOURCE = "原文無此類"
+PLACEHOLDER = re.compile(r"\{[^{}\n]*\}")
+# Sentences that only exist in the template; finding one means that part was never filled in.
+TEMPLATE_PHRASES = (
+    "從原文保留的",
+    "依五類覆蓋整理的所有正文",
+    "若無則寫「無」",
+    "由上到下的閱讀順序；每個插畫",
 )
 
 
@@ -1051,6 +1551,69 @@ def section_body(content: str, heading: str) -> str:
     return ""
 
 
+def meaningful(text: str) -> str:
+    """The text without list markers, whitespace and punctuation-only lines."""
+    return re.sub(r"[\s\-–—*•・、，。：:；;（）()「」]+", "", text)
+
+
+def field_value(card_text: str, field: str) -> str | None:
+    """The value after `- 欄位：`, or the indented lines under it when the line itself is empty."""
+    lines = card_text.splitlines()
+    for index, line in enumerate(lines):
+        stripped = line.strip().lstrip("-*•").strip()
+        if not stripped.startswith(field):
+            continue
+        value = stripped[len(field):].strip()
+        if value:
+            return value
+        nested = []
+        for follow in lines[index + 1:]:
+            if follow.strip() and not follow[:1].isspace():
+                break
+            nested.append(follow.strip())
+        return "\n".join(nested).strip()
+    return None
+
+
+def check_plan(content: str) -> list[str]:
+    errors: list[str] = []
+    for heading in REQUIRED_SECTIONS:
+        body = section_body(content, heading)
+        if not body:
+            errors.append(f"缺少或留白必要區塊：{heading}")
+
+    placeholders = sorted(set(PLACEHOLDER.findall(content)))
+    if placeholders:
+        errors.append("還有沒填的範本佔位：" + "、".join(placeholders[:6]) + ("…" if len(placeholders) > 6 else ""))
+    leftovers = [phrase for phrase in TEMPLATE_PHRASES if phrase in content]
+    if leftovers:
+        errors.append("還留著範本原句：" + "、".join(leftovers))
+
+    for heading in COVERAGE_SECTIONS:
+        body = section_body(content, heading)
+        if body and NOT_IN_SOURCE not in body and len(meaningful(PLACEHOLDER.sub("", body))) < 4:
+            errors.append(f"{heading} 要寫出原文的實際內容，或明寫「{NOT_IN_SOURCE}」")
+
+    card_text = section_body(content, "## 卡片文字（逐字）")
+    for field in REQUIRED_TEXT_FIELDS:
+        value = field_value(card_text, field)
+        if value is None:
+            errors.append(f"`## 卡片文字（逐字）` 缺少欄位：{field}")
+        elif not meaningful(PLACEHOLDER.sub("", value)):
+            errors.append(f"`## 卡片文字（逐字）` 的 {field} 後面沒有實際文字")
+
+    reading = section_body(content, "## 視覺裝飾與閱讀順序")
+    if reading and len(meaningful(PLACEHOLDER.sub("", reading))) < 6:
+        errors.append("`## 視覺裝飾與閱讀順序` 要寫出實際的閱讀順序與每個裝飾服務哪段文字")
+
+    constraints = section_body(content, "## 生成限制與驗收")
+    if "9:16" not in constraints:
+        errors.append("`## 生成限制與驗收` 必須明示目標比例 `9:16`。")
+    if "五類" not in constraints and "故事" not in constraints:
+        errors.append("`## 生成限制與驗收` 必須包含文章內容覆蓋的驗收說明。")
+    return errors
+
+
 def main() -> int:
     args = parse_args()
     path = args.plan_file.resolve()
@@ -1058,24 +1621,7 @@ def main() -> int:
         print(f"知識圖卡計畫驗證失敗：找不到檔案：{path}")
         return 1
 
-    content = path.read_text(encoding="utf-8")
-    errors: list[str] = []
-    for heading in REQUIRED_SECTIONS:
-        body = section_body(content, heading)
-        if not body:
-            errors.append(f"缺少或留白必要區塊：{heading}")
-
-    card_text = section_body(content, "## 卡片文字（逐字）")
-    for field in REQUIRED_TEXT_FIELDS:
-        if field not in card_text:
-            errors.append(f"`## 卡片文字（逐字）` 缺少欄位：{field}")
-
-    constraints = section_body(content, "## 生成限制與驗收")
-    if "9:16" not in constraints:
-        errors.append("`## 生成限制與驗收` 必須明示目標比例 `9:16`。")
-    if "五類" not in constraints and "故事" not in constraints:
-        errors.append("`## 生成限制與驗收` 必須包含文章內容覆蓋的驗收說明。")
-
+    errors = check_plan(path.read_text(encoding="utf-8"))
     if errors:
         print("知識圖卡計畫驗證失敗：")
         for error in errors:
@@ -1184,6 +1730,202 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_IMAGE_GENERATOR_SCRIPTS_VALIDATE_IMAGE_ASPECT_PY_825F866365
+
+# image-generator/tests/test_scripts.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/tests/test_scripts.py")"
+cat > "{{SYNC_ROOT}}/skills/image-generator/tests/test_scripts.py" <<'AGENT_LAZYPACK_IMAGE_GENERATOR_TESTS_TEST_SCRIPTS_PY_77D9A7B274'
+import contextlib
+import importlib.util
+import io
+import json
+import re
+import struct
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+from unittest import mock
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+RECORD = load("ai_image_record")
+CODEX = load("codex_image")
+PLAN = load("validate_high_density_knowledge_card_plan")
+
+
+def png_bytes(width, height, colour=(200, 120, 40)):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    row = b"\x00" + bytes(colour) * width
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(row * height)) + chunk(b"IEND", b""))
+
+
+class RecordTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.image = self.dir / "page_01.png"
+        self.image.write_bytes(png_bytes(32, 18))
+
+    def test_png_size(self):
+        self.assertEqual(RECORD.image_size(self.image), ("png", 32, 18))
+
+    def test_jpeg_and_webp_size(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        for fmt, suffix in (("JPEG", ".jpg"), ("WEBP", ".webp")):
+            path = self.dir / f"x{suffix}"
+            Image.new("RGB", (40, 30), (10, 20, 30)).save(path, fmt)
+            self.assertEqual(RECORD.image_size(path)[1:], (40, 30))
+
+    def test_text_file_is_not_an_image(self):
+        fake = self.dir / "image.png"
+        fake.write_text("placeholder", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            RECORD.image_size(fake)
+
+    def test_write_then_check_passes(self):
+        style = self.dir / "page_02.png"
+        style.write_bytes(png_bytes(32, 18, (1, 2, 3)))
+        path = RECORD.write_record(self.image, engine="codex-cli", prompt="A calm slide", refs=[style])
+        data = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(path.name, "page_01.png.ai.json")
+        self.assertEqual(data["references"][0]["file"], "page_02.png")
+        self.assertEqual(data["uploaded_to"], "openai")
+        ok, _, _ = RECORD.check_image(self.image)
+        self.assertTrue(ok)
+
+    def test_regenerated_image_with_old_record_fails(self):
+        RECORD.write_record(self.image, engine="codex-native", prompt="first try")
+        self.image.write_bytes(png_bytes(32, 18, (0, 0, 0)))
+        ok, message, _ = RECORD.check_image(self.image)
+        self.assertFalse(ok)
+        self.assertIn("對不上", message)
+
+    def test_missing_record_and_empty_prompt(self):
+        ok, _, _ = RECORD.check_image(self.image)
+        self.assertFalse(ok)
+        with self.assertRaises(ValueError):
+            RECORD.write_record(self.image, engine="codex-cli", prompt="   ")
+
+    def test_commercial_rejects_qwen_and_unknown(self):
+        RECORD.write_record(self.image, engine="qwen-image", prompt="local draft")
+        self.assertTrue(RECORD.check_image(self.image)[0])
+        self.assertFalse(RECORD.check_image(self.image, commercial=True)[0])
+        RECORD.write_record(self.image, engine="other", prompt="x", note="some tool")
+        self.assertFalse(RECORD.check_image(self.image, commercial=True)[0])
+        with self.assertRaises(ValueError):
+            RECORD.write_record(self.image, engine="other", prompt="x")
+
+    def test_cli_check_scans_folder(self):
+        RECORD.write_record(self.image, engine="codex-cli", prompt="ok")
+        (self.dir / "page_02.png").write_bytes(png_bytes(32, 18))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = RECORD.main(["check", str(self.dir)])
+        self.assertEqual(code, 1)
+        self.assertIn("page_02.png", out.getvalue())
+
+
+class CodexImageTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+
+    def test_shape_warning(self):
+        self.assertIsNotNone(CODEX.shape_warning((1536, 1024), "landscape"))
+        self.assertIsNone(CODEX.shape_warning((1920, 1080), "landscape"))
+        self.assertIsNone(CODEX.shape_warning((1024, 1024), "square"))
+
+    def test_fit_returns_false_for_non_image(self):
+        fake = self.dir / "image.png"
+        fake.write_text("not an image", encoding="utf-8")
+        self.assertFalse(CODEX.fit(fake, self.dir / "out.png", 16, 9))
+
+    def run_main(self, produced, extra=()):
+        def fake_engine(engine, prompt, shape, refs, work, effort):
+            target = work / "image.png"
+            target.write_bytes(produced)
+            return target
+        out = self.dir / "slide.png"
+        with mock.patch.object(CODEX, "run_engine", fake_engine), \
+                contextlib.redirect_stdout(io.StringIO()) as stdout:
+            code = CODEX.main(["--prompt", "A slide", "--out", str(out), "--shape", "landscape", *extra])
+        return code, stdout.getvalue(), out
+
+    def test_success_warns_and_records(self):
+        code, text, out = self.run_main(png_bytes(30, 20), ["--record"])
+        self.assertEqual(code, 0)
+        self.assertIn("WARN", text)
+        self.assertIn("RESULT ok=yes engine=codex", text)
+        data = json.loads((self.dir / "slide.png.ai.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["engine"], "codex-cli")
+        self.assertEqual(data["prompt"], "A slide")
+
+    def test_no_record_by_default(self):
+        code, _, _ = self.run_main(png_bytes(32, 18))
+        self.assertEqual(code, 0)
+        self.assertFalse((self.dir / "slide.png.ai.json").exists())
+
+    def test_non_image_output_is_a_failure(self):
+        code, text, out = self.run_main(b"this is text, not a picture")
+        self.assertEqual(code, CODEX.ASK)
+        self.assertIn("不是可讀的圖檔", text)
+        self.assertFalse(out.exists())
+
+
+class PlanTests(unittest.TestCase):
+    def template(self):
+        text = (SKILL / "references" / "high-density-knowledge-card.md").read_text(encoding="utf-8")
+        return re.search(r"```markdown\n(.*?)```", text, re.S).group(1)
+
+    def test_unfilled_template_fails(self):
+        errors = PLAN.check_plan(self.template())
+        self.assertTrue(any("佔位" in e for e in errors), errors)
+        self.assertTrue(any("範本原句" in e for e in errors), errors)
+
+    def test_filled_plan_passes(self):
+        filled = self.template()
+        replacements = {
+            "{從原文保留的情境、衝突或痛點}": "老師每天備課到深夜，卻覺得學生沒在聽",
+            "{從原文保留的因果、心理狀態或矛盾}": "原文無此類",
+            "{從原文保留的概念、模型、區辨或原則}": "先定學習任務，再決定畫面",
+            "{從原文保留的具體步驟、順序、資源或邊界}": "一頁只放一個主張；口說內容放講稿",
+            "{從原文保留的最終結論}": "少即是多",
+            "主標題：{台灣繁體中文}": "主標題：備課不是做投影片",
+            "副標題：{台灣繁體中文}": "副標題：先想學生要做什麼",
+            "{依五類覆蓋整理的所有正文、對比、步驟與金句}": "\n  - 情境：備課到深夜\n  - 方法：一頁一主張",
+            "{若無則寫「無」}": "無",
+            "{由上到下的閱讀順序；每個插畫／箭頭／分隔線如何協助哪一段文字}": "由上而下：情境插畫帶出標題，箭頭連到方法區",
+        }
+        for old, new in replacements.items():
+            self.assertIn(old, filled)
+            filled = filled.replace(old, new)
+        self.assertEqual(PLAN.check_plan(filled), [])
+
+    def test_empty_field_fails(self):
+        plan = self.template().replace("{台灣繁體中文}", "")
+        self.assertTrue(any("主標題" in e for e in PLAN.check_plan(plan)))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_IMAGE_GENERATOR_TESTS_TEST_SCRIPTS_PY_77D9A7B274
 
 test -f "{{SYNC_ROOT}}/skills/image-generator/SKILL.md" && echo "image-generator installed for Codex, Claude, and AntiGravity"
 ````

@@ -435,12 +435,27 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/presentation-workflow/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/presentation-workflow/SKILL.md" <<'AGENT_LAZYPACK_PRESENTATION_WORKFLOW_SKILL_MD_0E95F5A366'
 ---
 name: presentation-workflow
-description: "Use when planning, creating or revising presentations: critique, slides, layouts, prompts."
+description: "觸發：簡報、規劃或健檢簡報、NotebookLM 簡報、YAML 控制簡報風格、參考圖萃取風格；要產 .pptx／.html 時轉交 SOIL 簡報技能。"
 ---
 
 # Presentation Workflow
 
-Use this skill to analyze, plan, create, and revise presentations. When the task involves NotebookLM, treat YAML as a design specification file that tells NotebookLM how to generate the deck's visual style and page-by-page structure.
+Use this skill to analyze, plan and revise presentations, and to control NotebookLM-generated decks. When the task involves NotebookLM, treat YAML as a design specification file that tells NotebookLM how to generate the deck's visual style and page-by-page structure.
+
+## 產出格式分派（先看這裡）
+
+這個技能負責規劃、健檢、NotebookLM YAML 與風格萃取。使用者要的成品是檔案時，交給對應的技能，把已經想好的受眾、目的、頁數與逐頁大綱一起帶過去，對方不必重做：
+
+| 使用者要的成品 | 交給 |
+|---|---|
+| 可編輯 `.pptx`（教學、研習、專案說明、改既有 PPT） | `soil-general-deck` |
+| 單一 `.html` 網頁簡報、互動簡報、Reveal.js | `soil-html-deck` |
+| SOIL 教學內容、每頁都是整頁 AI 圖的 PPTX | `soil-image-deck` |
+| 非 SOIL、用 YAML 視覺語法控制的全圖 PPTX | `yaml-image-deck` |
+| 簡報嵌動畫或配套解說影片 | `soil-motion-deck` |
+| NotebookLM 生成的簡報、NotebookLM YAML 風格規格 | 留在本技能 |
+
+只要大綱、評論或風格方向、沒有指定檔案格式時，留在本技能完成；之後使用者要成品再照上表交棒。
 
 ## Optional Company Presentation Workflow
 
@@ -455,15 +470,13 @@ copies carry this lookup mechanism, never the private workflow or style library.
 
 ## Source Method
 
-This skill is based on the user's Word document: `用 YAML 精準控制 NotebookLM 的簡報風格.docx`.
-
-Core idea: do not ask NotebookLM to make a vague "good-looking" deck. Give it a structured YAML design brief with global style rules and page-level slide plans, then iterate with concrete slide-specific corrections.
+方法改寫自外部教材，核心想法：不要叫 NotebookLM 做一份模糊的「好看」簡報，而是給它一份結構化的 YAML 設計說明（全域風格規則加逐頁計畫），再用指名頁碼的具體修正迭代。
 
 ## Workflow
 
 1. Clarify the deck job:
    - Analyze an existing deck.
-   - Create a new deck from source material.
+   - Plan a new deck from source material (file output goes to the skill in the dispatch table).
    - Build a NotebookLM YAML style specification.
    - Revise a NotebookLM-generated deck.
 2. Define the presentation goal:
@@ -478,12 +491,20 @@ Core idea: do not ask NotebookLM to make a vague "good-looking" deck. Give it a 
    - Combine `global_design` and `slides`.
    - Put style values in quoted strings.
    - Use page keys such as `p1`, `p2`, `p3`.
-6. Generate or revise:
-   - For NotebookLM, add the YAML file as a source and prompt NotebookLM to follow it.
+   - Lint before handing it over: `python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml --pages <N>` (style-only files: `--style-only`). Fix every ERROR; WARN lines are usually missing quotes or hex codes.
+6. Generate or revise in NotebookLM (see 〈NotebookLM 操作路線〉):
+   - Add the YAML file as a source and prompt NotebookLM to follow it.
    - After generation, review slide by slide and update only the pages that need improvement.
 7. Preserve the best version:
    - Lock slides that already work.
    - Iterate weak slides two or three times, then assemble the best pages into the final deck.
+
+## NotebookLM 操作路線
+
+- 先唯讀確認登入：`nlm login --check`。失效時要本人同意才跑一次可視的 `nlm login`，不讀取或要求貼出 Cookie（安裝與信任邊界見 LazyPack Item 07）。
+- 有 `gemini-notebook-mcp` MCP 時：`source_add`（`source_type=file` 加入 YAML 檔）→ `studio_create`（`artifact_type=slides`，提示詞用下方範本）→ `studio_status` 等完成 → `download_artifact`。沒有 MCP 時用 `nlm` CLI 做同樣的步驟。
+- 成品放 `~/Documents/NotebookLM/slides/`。MCP 只會寫進 `NOTEBOOKLM_DOWNLOAD_DIR`，檔案跑到 `~/Downloads/gemini-notebook` 代表該 Agent 沒設這個變數，搬過去並提醒使用者補設定。
+- 會上傳到 NotebookLM 的來源先確認沒有學生個資或不能外流的內容。
 
 ## NotebookLM YAML Pattern
 
@@ -510,7 +531,7 @@ The minimum useful slide fields are:
 
 ## Visual Reference Workflow
 
-Read [style-extraction-workflow.md](references/style-extraction-workflow.md) when the user wants to turn Pinterest, posters, landing pages, screenshots, mood boards, or reference images into a presentation style.
+Read [style-extraction-workflow.md](references/style-extraction-workflow.md) when the user wants to turn Pinterest, posters, landing pages, screenshots, mood boards, or reference images into a presentation style. `soil-general-deck` reuses the same extraction categories for PPTX styles.
 
 Default process:
 
@@ -530,17 +551,19 @@ Default process:
 
 When analyzing an existing presentation:
 
-1. Identify the deck's intended audience, purpose, and narrative.
-2. Check whether slide titles communicate meaning or only label topics.
-3. Inspect page density, visual hierarchy, layout consistency, and image relevance.
-4. Identify the highest-impact fixes first.
-5. If it is a NotebookLM deck, suggest YAML changes rather than only visual comments.
+1. Read it: extract text (`markitdown` or the `doc-to-md` skill) and render pages. Before rendering a `.pptx` or `.pdf`, apply the global font rule (`core-rules.md`〈文件轉圖、截圖與列印的字型〉): use the document's own fonts when installed, otherwise the closest local font, and note substitutions.
+2. Identify the deck's intended audience, purpose, and narrative.
+3. Check whether slide titles communicate meaning or only label topics.
+4. Inspect page density, visual hierarchy, layout consistency, and image relevance.
+5. Identify the highest-impact fixes first.
+6. If it is a NotebookLM deck, suggest YAML changes rather than only visual comments.
+7. If the user wants the `.pptx` or `.html` file itself changed, hand off to `soil-general-deck` or `soil-html-deck`; they list the planned changes and wait for confirmation before editing, and never overwrite the original.
 
 Lead review output with actionable findings. Keep compliments brief and specific.
 
 ## Creation Standards
 
-For new presentations:
+For new presentation plans:
 
 - Plan slide count and slide roles before writing slide copy.
 - Use one main idea per slide.
@@ -558,7 +581,7 @@ After NotebookLM produces a first draft:
    - "p1: move title/subtitle left and image right."
    - "p2: keep the layout, but change the character expression."
    - "p3: use three horizontal columns for the three directions."
-3. Update the YAML instead of regenerating from vague comments.
+3. Update the YAML instead of regenerating from vague comments, and lint it again.
 4. Use Canva or PowerPoint for small typo or font fixes when faster than another NotebookLM generation.
 
 ## Output Formats
@@ -566,17 +589,18 @@ After NotebookLM produces a first draft:
 For a YAML request, return:
 
 - a short explanation of the design direction
-- a complete YAML block
+- a complete YAML block that passes `check_notebooklm_yaml.py`
 - a NotebookLM usage prompt
 - optional revision prompts
 
-For deck creation, return:
+For deck planning, return:
 
 - deck thesis
 - slide outline
 - slide-by-slide content
 - visual direction
 - YAML style specification when NotebookLM is involved
+- which skill will build the file, when a file is wanted
 
 For analysis, return:
 
@@ -584,6 +608,22 @@ For analysis, return:
 - prioritized fixes
 - revised structure or YAML changes
 - slide-by-slide notes when possible
+
+## Stopping Conditions And Acceptance
+
+- Stop and ask when the page count, audience or output format would change the result and is missing.
+- NotebookLM login fails twice: stop and report; do not loop logins.
+- A YAML deliverable is accepted only when `check_notebooklm_yaml.py` prints `NOTEBOOKLM YAML VALID` and the page keys match the planned count.
+- A NotebookLM deck is accepted only after slide-by-slide review of the downloaded file in `~/Documents/NotebookLM/slides/`.
+
+## Agent Execution Notes
+
+- Shared steps: the same dispatch table, YAML pattern, lint script (`python3 scripts/check_notebooklm_yaml.py`) and review checklist in all three Agents; scripts resolve relative to this skill folder.
+- Codex adapter: use the `gemini-notebook-mcp` MCP server configured for Codex (LazyPack Item 07); render decks for analysis with the in-app tools or the shared `soffice`/`pdftoppm` route.
+- Claude adapter: use the `gemini-notebook-mcp` MCP tools when connected, otherwise the `nlm` CLI; for `.pptx` analysis the `pptx` skill or the shared render route.
+- AntiGravity adapter: use its `gemini-notebook-mcp` entry in the AntiGravity MCP config, otherwise the `nlm` CLI.
+- Fallback: when no NotebookLM route works, deliver the linted YAML plus the usage prompt for the user to paste into NotebookLM themselves.
+- Verification: the same lint result, downloaded file location and slide-by-slide review in every Agent.
 AGENT_LAZYPACK_PRESENTATION_WORKFLOW_SKILL_MD_0E95F5A366
 
 # presentation-workflow/agents/openai.yaml
@@ -807,6 +847,250 @@ global_design:
 - Build a reusable inspiration library with tags and folders so style vocabulary accumulates over time.
 - Use a project template in AI workspace project or a similar AI workspace to turn long style discussions into YAML automatically.
 AGENT_LAZYPACK_PRESENTATION_WORKFLOW_REFERENCES_STYLE_EXTRACTION_WORKFLOW_MD_2331D8CD04
+
+# presentation-workflow/scripts/check_notebooklm_yaml.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/presentation-workflow/scripts/check_notebooklm_yaml.py")"
+cat > "{{SYNC_ROOT}}/skills/presentation-workflow/scripts/check_notebooklm_yaml.py" <<'AGENT_LAZYPACK_PRESENTATION_WORKFLOW_SCRIPTS_CHECK_NOTEBOOKLM_YAML_PY_C2758FF7CE'
+"""Lint a NotebookLM YAML style specification before adding it as a source.
+
+  python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml [--pages N]
+  python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml --style-only   # 只有 global_design 的風格檔
+
+檢查：YAML 能解析、global_design 必要欄位都有值（沒加引號的 #色碼 會被 YAML 當成註解而變空值）、
+slides 的頁碼 key 從 p1 連續且等於宣告頁數、每頁必要欄位齊全。ERROR 回 1；WARN 建議修正。
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import re
+import sys
+
+try:
+    import yaml
+except ImportError:
+    raise SystemExit("需要 PyYAML；請使用已配置 PyYAML 的共享 Python runtime。")
+
+GLOBAL_REQUIRED = {
+    "color_scheme": ("background", "text", "accent", "secondary"),
+    "typography": ("heading", "body"),
+    "layout_rules": ("navigation", "image_style", "layout_design", "decorative_elements"),
+}
+SLIDE_REQUIRED = ("type", "layout_style", "visual_description", "content")
+HEX = re.compile(r"#[0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?\b")
+UNQUOTED = re.compile(r"^\s*[\w-]+:\s+([^\s'\"\[{|>&*!#-][^#]*?)\s*$")
+
+
+def empty(value: object) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, str):
+        return not value.strip()
+    if isinstance(value, (list, dict)):
+        return not value
+    return False
+
+
+def check(data: object, pages: int | None, style_only: bool) -> tuple[list[str], list[str]]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not isinstance(data, dict):
+        return ["根節點必須是 mapping（global_design 與 slides）。"], []
+    design = data.get("global_design")
+    if not isinstance(design, dict):
+        errors.append("缺少 global_design mapping。")
+        design = {}
+    atmosphere = design.get("atmosphere")
+    if empty(atmosphere):
+        errors.append("global_design.atmosphere 是空的（要三個形容詞）。")
+    elif isinstance(atmosphere, str) and len([part for part in re.split(r"[,，、]", atmosphere) if part.strip()]) != 3:
+        warnings.append("global_design.atmosphere 建議剛好三個形容詞。")
+    for section, keys in GLOBAL_REQUIRED.items():
+        block = design.get(section)
+        if not isinstance(block, dict):
+            errors.append(f"缺少 global_design.{section} mapping。")
+            continue
+        for key in keys:
+            value = block.get(key)
+            if empty(value):
+                hint = "（# 開頭的色碼沒加引號會被當成註解）" if section == "color_scheme" else ""
+                errors.append(f"global_design.{section}.{key} 是空的{hint}。")
+            elif section == "color_scheme" and isinstance(value, str) and not HEX.search(value):
+                warnings.append(f"global_design.color_scheme.{key} 沒有色碼（建議寫 #RRGGBB）。")
+    if style_only:
+        return errors, warnings
+    slides = data.get("slides")
+    if not isinstance(slides, dict) or not slides:
+        errors.append("缺少 slides mapping（p1、p2…）；只有風格時加 --style-only。")
+        return errors, warnings
+    keys = list(slides)
+    numbers = []
+    for key in keys:
+        match = re.fullmatch(r"p(\d+)", str(key))
+        if not match:
+            errors.append(f"slides 的 key {key!r} 要寫成 p1、p2 這種頁碼。")
+        else:
+            numbers.append(int(match.group(1)))
+    if numbers and numbers != list(range(1, len(numbers) + 1)):
+        errors.append(f"頁碼要從 p1 依序連續，目前是 {', '.join('p' + str(n) for n in numbers)}。")
+    if pages is not None and len(keys) != pages:
+        errors.append(f"宣告 {pages} 頁，slides 有 {len(keys)} 頁。")
+    for key, slide in slides.items():
+        if not isinstance(slide, dict):
+            errors.append(f"slides.{key} 必須是 mapping。")
+            continue
+        for field in SLIDE_REQUIRED:
+            if empty(slide.get(field)):
+                errors.append(f"slides.{key}.{field} 是空的。")
+        content = slide.get("content")
+        if isinstance(content, dict) and empty(content.get("title")) and empty(content.get("generation_prompt")):
+            errors.append(f"slides.{key}.content 要有 title 或 generation_prompt。")
+    return errors, warnings
+
+
+def unquoted_lines(text: str) -> list[int]:
+    lines = []
+    for number, line in enumerate(text.splitlines(), 1):
+        match = UNQUOTED.match(line)
+        if match and not re.fullmatch(r"-?\d+(\.\d+)?|true|false|null|~", match.group(1), re.I):
+            lines.append(number)
+    return lines
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("spec", type=Path)
+    parser.add_argument("--pages", type=int, help="預定頁數；給了就檢查 slides 頁數相符")
+    parser.add_argument("--style-only", action="store_true", help="只檢查 global_design")
+    args = parser.parse_args()
+    try:
+        text = args.spec.read_text(encoding="utf-8-sig")
+        data = yaml.safe_load(text)
+    except OSError as error:
+        print(f"讀取失敗：{error}", file=sys.stderr)
+        return 2
+    except yaml.YAMLError as error:
+        print(f"ERROR：YAML 解析失敗（縮排或引號）：{error}")
+        print("NOTEBOOKLM YAML INVALID")
+        return 1
+    errors, warnings = check(data, args.pages, args.style_only)
+    loose = unquoted_lines(text)
+    if loose:
+        shown = "、".join(str(number) for number in loose[:8]) + ("…" if len(loose) > 8 else "")
+        warnings.append(f"第 {shown} 行的值沒加引號；風格值一律用雙引號包起來，避免冒號、# 或逗號被誤讀。")
+    for error in errors:
+        print(f"ERROR：{error}")
+    for warning in warnings:
+        print(f"WARN：{warning}")
+    print("NOTEBOOKLM YAML INVALID" if errors else "NOTEBOOKLM YAML VALID；仍要在 NotebookLM 生成後逐頁檢查。")
+    return int(bool(errors))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_PRESENTATION_WORKFLOW_SCRIPTS_CHECK_NOTEBOOKLM_YAML_PY_C2758FF7CE
+
+# presentation-workflow/tests/test_check_notebooklm_yaml.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/presentation-workflow/tests/test_check_notebooklm_yaml.py")"
+cat > "{{SYNC_ROOT}}/skills/presentation-workflow/tests/test_check_notebooklm_yaml.py" <<'AGENT_LAZYPACK_PRESENTATION_WORKFLOW_TESTS_TEST_CHECK_NOTEBOOKLM_YAML_PY_6047066414'
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import check_notebooklm_yaml as lint  # noqa: E402
+
+
+def yaml_blocks(name: str) -> list[str]:
+    text = (SKILL / "references" / name).read_text(encoding="utf-8")
+    return re.findall(r"```yaml\n(.*?)```", text, re.S)
+
+
+GOOD = """
+global_design:
+  atmosphere: "溫暖, 清楚, 有活力"
+  color_scheme:
+    background: "#F8F6EF"
+    text: "#17202A"
+    accent: "#D65A31"
+    secondary: "#0F766E"
+  typography:
+    heading: "思源黑體 Bold, 44-56pt"
+    body: "思源黑體 Regular, 20pt"
+  layout_rules:
+    navigation: "右下角頁碼"
+    image_style: ["扁平插畫"]
+    layout_design: ["左文右圖"]
+    decorative_elements: "細線"
+slides:
+  p1:
+    type: "封面"
+    layout_style: "左文右圖"
+    visual_description: "左側大標，右側插畫"
+    content: {title: "分數加法"}
+  p2:
+    type: "內容"
+    layout_style: "三欄"
+    visual_description: "三張卡片"
+    content: {title: "三個步驟", generation_prompt: "依來源第 2 節整理三個步驟"}
+"""
+
+
+class TemplateTests(unittest.TestCase):
+    def test_reference_template_has_no_errors(self):
+        data = yaml.safe_load(yaml_blocks("notebooklm-yaml-style.md")[0])
+        errors, _ = lint.check(data, pages=3, style_only=False)
+        self.assertEqual(errors, [])
+
+    def test_style_extraction_example_is_style_only(self):
+        data = yaml.safe_load(yaml_blocks("style-extraction-workflow.md")[0])
+        self.assertEqual(lint.check(data, None, style_only=True)[0], [])
+        errors, _ = lint.check(data, None, style_only=False)
+        self.assertTrue(any("slides" in error for error in errors), errors)
+
+
+class RuleTests(unittest.TestCase):
+    def test_good_spec(self):
+        self.assertEqual(lint.check(yaml.safe_load(GOOD), pages=2, style_only=False), ([], []))
+
+    def test_unquoted_hex_becomes_empty(self):
+        errors, _ = lint.check(yaml.safe_load(GOOD.replace('"#F8F6EF"', "#F8F6EF")), 2, False)
+        self.assertTrue(any("background" in error and "引號" in error for error in errors), errors)
+
+    def test_page_gap_and_count(self):
+        data = yaml.safe_load(GOOD.replace("  p2:", "  p3:"))
+        errors, _ = lint.check(data, pages=3, style_only=False)
+        self.assertTrue(any("連續" in error for error in errors), errors)
+        self.assertTrue(any("宣告 3 頁" in error for error in errors), errors)
+
+    def test_content_needs_title_or_prompt(self):
+        data = yaml.safe_load(GOOD.replace('content: {title: "分數加法"}', "content: {subtitle: \"x\"}"))
+        errors, _ = lint.check(data, 2, False)
+        self.assertTrue(any("p1.content" in error for error in errors), errors)
+
+    def test_cli_warns_on_unquoted_values(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "style.yaml"
+            path.write_text(GOOD.replace('"右下角頁碼"', "右下角頁碼"), encoding="utf-8")
+            result = subprocess.run([sys.executable, str(SKILL / "scripts" / "check_notebooklm_yaml.py"), str(path), "--pages", "2"],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn("沒加引號", result.stdout)
+            path.write_text("global_design: [broken", encoding="utf-8")
+            broken = subprocess.run([sys.executable, str(SKILL / "scripts" / "check_notebooklm_yaml.py"), str(path)],
+                                    capture_output=True, text=True)
+            self.assertEqual(broken.returncode, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_PRESENTATION_WORKFLOW_TESTS_TEST_CHECK_NOTEBOOKLM_YAML_PY_6047066414
 
 test -f "{{SYNC_ROOT}}/skills/presentation-workflow/SKILL.md" && echo "presentation-workflow installed for Codex, Claude, and AntiGravity"
 ````

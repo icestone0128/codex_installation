@@ -56,6 +56,13 @@ LAZYPACK = REPO / "200_Reference" / "lazy-pack"
 # large for git and is personal material, so it is never embedded in LazyPack.
 EXCLUDED_SOURCE_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", "local-examples"}
 EXCLUDED_SOURCE_FILES = {".DS_Store", ".gitkeep"}
+# Large third-party binaries the installer downloads from their official source instead of
+# embedding (keeps each Item small). Paths are relative to the skill folder; keep the same
+# table in verify-lazypack-embeds.py.
+EXCLUDED_SKILL_FILES = {
+    # Noto Sans TC (OFL), about 11.5 MB; Item 14 downloads it from notofonts/noto-cjk.
+    "social-cards": {"assets/fonts/NotoSansTC-Regular.otf", "assets/fonts/NotoSansTC-Bold.otf"},
+}
 
 # Resolved by resolve_skills_root() before any rendering happens.
 SYNC_SKILLS: Path = DEFAULT_SYNC_ROOT / "skills"
@@ -93,6 +100,7 @@ def delimiter(skill: str, relative_path: Path) -> str:
 
 def source_files(source: Path):
     """Yield package files without traversing rebuildable dependency trees."""
+    skipped = EXCLUDED_SKILL_FILES.get(source.name, set())
     for current, directories, filenames in os.walk(source):
         directories[:] = sorted(
             directory for directory in directories if directory not in EXCLUDED_SOURCE_DIRS
@@ -100,6 +108,8 @@ def source_files(source: Path):
         current_path = Path(current)
         for filename in sorted(filenames):
             if filename in EXCLUDED_SOURCE_FILES:
+                continue
+            if (current_path / filename).relative_to(source).as_posix() in skipped:
                 continue
             yield current_path / filename
 
@@ -297,11 +307,10 @@ SECTIONS = {
     "23-Visual-Note-Generator-Skill-安裝.md": ["visual-note-generator"],
     "24-Diary-Interview-Assistant-Skill-安裝.md": ["diary-interview-assistant"],
     "25-Gemini-Free-API-Skill-安裝.md": ["gemini-free-api"],
+    # 2026-11-28: rebuilt on upstream's structure; the 11 former skills now live in hyperframes/references.
     "26-HyperFrames-Skill-安裝.md": [
-        "video-tool-evaluation", "animejs", "contribute-catalog", "css-animations", "gsap", "hyperframes",
-        "hyperframes-cli", "hyperframes-media", "hyperframes-registry", "lottie",
-        "remotion-to-hyperframes", "tailwind", "three", "typegpu", "waapi",
-        "website-to-hyperframes",
+        "video-tool-evaluation", "hyperframes", "hyperframes-cli", "hyperframes-registry",
+        "remotion-to-hyperframes",
     ],
     "27-Video-Spec-Builder-Skill-安裝.md": [
         "video-tool-evaluation", "video-spec-builder",

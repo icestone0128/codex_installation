@@ -85,7 +85,8 @@ metadata:
 
 把一篇文章變成可直接生圖的**視覺設計提案**。
 
-這個 skill 負責 brief、確認關卡與交棒，不自行選擇生圖 provider，也不組版。所有圖卡版位都遵守
+這個 skill 負責 brief、確認關卡與交棒，不自行選擇生圖 provider，也不組版；唯一例外是單畫布資訊圖：
+它的精確文字與數據疊層由本 skill 的 `scripts/validate_infographic.py` 產出 SVG 再轉 PNG（只疊原生文字，不生圖）。所有圖卡版位都遵守
 一般圖卡共用主幹是：**內容／語意範圍 → 三條風格路徑 → 圖面示意 → 完整 Prompt → 正式生圖**；
 但單張 Concept Card 是例外：它以完整的 DNA 合併方案與最終 Prompt 取代內容預覽生圖，避免產出與正式圖幾乎相同的草稿。
 Cover 的人物策略、輪播的文本大綱、Landing Page 的區塊與數量、Concept Card 的無人物單一隱喻，
@@ -410,8 +411,9 @@ Netlify／Firebase／GitHub Pages 部署即公開，同意閘門必須在**部�
 
 除共同流程的 1／3 張圖面示意、輪播第四關、Cover 完成三項確認後、Landing Page 圖卡已通過
 「結構與優先順序／圖片數量／風格與圖面示意／全套 Prompt」四項確認後、Concept Card 完成
-「視覺語言與 DNA／DNA 合併圖像方案與比例／最終 Concept Card Prompt」三項確認後，以及 9:16 高密度卡完成其內容覆蓋、
-風格與圖面示意、完整 Prompt 三項確認後的正式生圖交棒外，不生圖、不組版。輪播第四關前必須通過
+「視覺語言與 DNA／DNA 合併圖像方案與比例／最終 Concept Card Prompt」三項確認後、9:16 高密度卡完成其內容覆蓋、
+風格與圖面示意、完整 Prompt 三項確認後，以及單畫布資訊圖完成「資料與文字／風格與底圖示意／最終 Prompt」三項確認後的
+正式生圖交棒外，不生圖；除資訊圖的原生疊字外不組版。輪播第四關前必須通過
 `scripts/validate_carousel_approvals.py briefs/approval-log.md`；Cover 正式生圖前必須通過
 `scripts/validate_cover_approvals.py briefs/cover-approval-log.md`。Landing Page 圖卡的確認
 記錄與驗收詳見 `references/placements/landing-page.md`。Landing Page 圖卡交棒前必須通過
@@ -419,7 +421,8 @@ Netlify／Firebase／GitHub Pages 部署即公開，同意閘門必須在**部�
 `references/handoff-contracts.md`。Concept Card 交棒前必須通過
 `scripts/validate_concept_card_approvals.py briefs/concept-card-approval-log.md`。9:16 高密度卡
 交棒前必須通過 `scripts/validate_high_density_knowledge_card_approvals.py`
-`briefs/knowledge-card-approval-log.md`。
+`briefs/knowledge-card-approval-log.md`。單畫布資訊圖交棒前必須通過
+`scripts/validate_infographic_approvals.py briefs/infographic-approval-log.md`，流程見 `references/placements/infographic.md`。
 
 `landing-page-html`（第四週）是本 skill 內部的下游，不對外交棒：它接收第三週的
 `source-copy.md`、`briefs/landing-page-image-counts.md`、正式圖檔路徑與 `visual-dna.yaml`，
@@ -576,7 +579,7 @@ Netlify／Firebase／GitHub Pages 部署即公開，同意閘門必須在**部�
   一一對應（高密度加 `--require-structured-high-density` 驗證六段提示詞）；並保留首張展示、
   文本大綱、全套提示詞三次明確確認紀錄；Cover 與 9:16 高密度卡保留內容／方案、圖面示意、最終 Prompt 的確認紀錄；
   Concept Card 保留 DNA、合併方案與比例、最終 Prompt 的確認紀錄；`landing-page-html` 保留上游繼承證據與第四週決策紀錄，
-  並在輸出第一段 HTML 前通過 `validate_landing_page_html_approvals.py`。各自的生圖前驗證器通過後才可交棒；高密度正式 PNG 另須
+  並在輸出第一段 HTML 前通過 `validate_landing_page_html_approvals.py`；單畫布資訊圖保留資料與文字、風格與底圖示意、最終 Prompt 的確認紀錄，最終 PNG 由 `validate_infographic.py --approvals` 驗收。各自的生圖前驗證器通過後才可交棒；高密度正式 PNG 另須
   通過 `validate_image_aspect.py --ratio 4:5` 才可交付。
 - **萃取風格**：三個 Agent 共用同一套模板與 `add_style.py` 呼叫方式；差異只在
   呈現填好模板的方式（見 `references/style-extraction.md` 的 Agent 執行）。
@@ -634,6 +637,9 @@ Netlify／Firebase／GitHub Pages 部署即公開，同意閘門必須在**部�
 - `scripts/validate_landing_page_html_approvals.py`：輸出第一段 HTML 前驗證上游繼承證據與第四週決策。
 - `scripts/validate_high_density_knowledge_card_workflow.py`：驗證 9:16 高密度知識圖卡的風格、圖面示意與最終 Prompt 流程。
 - `scripts/validate_high_density_knowledge_card_approvals.py`：正式生圖前驗證 9:16 高密度知識圖卡的三次確認。
+- `references/placements/infographic.md`：單畫布資訊圖版位；語意與版型配對、內容量、字數與縮圖字級、plate 禁項段、確認關卡與轉圖。
+- `scripts/validate_infographic.py`：資訊圖規格驗證、原生疊字 SVG、AI 圖紀錄與確認紀錄核對、Chrome 轉 PNG。
+- `scripts/validate_infographic_approvals.py`：正式生圖前驗證資訊圖的三次確認。
 - `scripts/validate_visual_dna.py`：驗證 library 選擇的完整來源記錄、原始 Prompt 與共用 DNA schema，避免風格在示意或正式生圖前漂移。
 - `assets/carousel-approval-log-template.md`：輪播任務的三次確認紀錄模板。
 - `assets/cover-approval-log-template.md`：Cover 任務的三次確認紀錄模板。
@@ -912,6 +918,50 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/assets/high-density-knowledge-card
 `scripts/validate_high_density_knowledge_card_approvals.py` 取得 `PASS`。示意只存 drafts，正式圖一律重新生成。
 AGENT_LAZYPACK_VISUAL_PROMPT_KIT_ASSETS_HIGH_DENSITY_KNOWLEDGE_CARD_APPROVAL_LOG_TEMPLATE_MD_BDF981183F
 
+# visual-prompt-kit/assets/infographic-approval-log-template.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/assets/infographic-approval-log-template.md")"
+cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/assets/infographic-approval-log-template.md" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_ASSETS_INFOGRAPHIC_APPROVAL_LOG_TEMPLATE_MD_09BC913B99'
+# 單畫布資訊圖確認紀錄
+
+> 每次使用者明確確認後才更新對應狀態；未確認一律維持 `pending`。
+
+- 資料與文字：pending
+- 風格與底圖示意：pending
+- 最終 Prompt：pending
+- 正式生圖：not-started
+
+## 資料與文字
+
+- 確認日期：
+- 使用者回覆：
+- 確認範圍：infographic.yaml 的畫布、區塊與 items、數據與來源、alt text、模式（plate／baked）
+
+## 風格與底圖示意
+
+- 路徑：1／2／3／沿用既有 visual-dna.yaml
+- 示意圖檔與像素尺寸：
+- 確認日期：
+- 使用者回覆：
+
+## 最終 Prompt
+
+- Prompt 檔路徑：
+- plate 已逐字帶上「plate 禁項段」；baked 已逐字列出全部可見文字：是／否
+- 確認日期：
+- 使用者回覆：
+
+## 正式生成驗收
+
+- 底圖（或 baked 成品）路徑、像素尺寸與 AI 圖紀錄：
+- 疊字 SVG 與最終 PNG：
+- 原尺寸與縮圖目視：
+
+使用規則：資料與文字確認後才做風格與底圖示意（路徑 1／2／沿用 DNA 產 1 張、路徑 3 產 3 張，只存 drafts）；示意確認後才提出
+最終 Prompt。正式生圖交棒前必須用 `scripts/validate_infographic_approvals.py` 取得 `PASS`；之後把「正式生圖」改為
+`in-progress`，完成後改為 `done`。疊字與轉點陣圖時，`validate_infographic.py --approvals` 會再核對前三項都是 `confirmed`。
+使用者要求修改時把該項改為 `revisions-requested`，修訂後再次確認才改回 `confirmed`。
+AGENT_LAZYPACK_VISUAL_PROMPT_KIT_ASSETS_INFOGRAPHIC_APPROVAL_LOG_TEMPLATE_MD_09BC913B99
+
 # visual-prompt-kit/assets/infographic-template.yaml
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/assets/infographic-template.yaml")"
 cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/assets/infographic-template.yaml" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_ASSETS_INFOGRAPHIC_TEMPLATE_YAML_DF709D697F'
@@ -920,6 +970,8 @@ canvas: {width: 1200, height: 900}
 mode: plate
 style_ref: visual-dna.yaml
 palette: {text: "1F1F1F", background: "FFFFFF"}
+# 依 visual-dna.yaml 的 typography 挑本機有裝的字型；轉點陣圖前會檢查，前面的沒裝才用後面的
+font_family: ["PingFang TC", "Noto Sans TC"]
 alt_text: "比較兩組示範次數，A為2、B為3；不是實際研究結果。"
 sources:
   - id: S1
@@ -1061,7 +1113,7 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/README.md" <<'AGENT_LAZ
 | 低密度 Carousel | `placements/carousel.md` | 1:1、8–12 張敘事輪播 |
 | 高密度 Info Carousel | `placements/carousel-info.md` | 4:5、多張知識輪播 |
 | Concept Card | `placements/concept-card.md` | 可選比例、單一視覺隱喻圖卡 |
-| 單畫布資訊圖 | `placements/infographic.md` | 多比例資料規格、精確原生SVG疊字與圖表；用 `../scripts/validate_infographic.py` 驗證 |
+| 單畫布資訊圖 | `placements/infographic.md` | 多比例資料規格、精確原生SVG疊字與圖表；用 `../scripts/validate_infographic.py` 驗證，確認紀錄用 `../scripts/validate_infographic_approvals.py` |
 | 全文章高密度知識圖卡 | `placements/high-density-knowledge-card.md` | 9:16、單張完整知識圖卡 |
 | Landing Page 圖卡（第三週） | `placements/landing-page.md` | 依既有文案分區規劃的多張圖片 |
 | Landing Page HTML 排版（第四週） | `placements/landing-page-html.md` | 文案＋圖片配置表合併成分段 CMS HTML |
@@ -1092,7 +1144,7 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/card-generation-flow.md
 # 共用圖卡生成流程
 
 本流程適用於 Visual Prompt Kit 的 Cover、低密度 Carousel、高密度 Info Carousel、Landing Page 圖卡、
-Concept Card 與全文章高密度知識圖卡。每種版位可以有不同的內容規格、比例、人物策略與確認欄位，
+Concept Card、全文章高密度知識圖卡與單畫布資訊圖。每種版位可以有不同的內容規格、比例、人物策略與確認欄位，
 但**不得跳過下列共同決策順序**。Concept Card 的「風格」必須先被寫成完整 DNA，並在選定 DNA 後才
 提出內容圖像方案；它的差異在本文件的「版位特有差異」表與 `placements/concept-card.md` 中明定。
 
@@ -1130,6 +1182,7 @@ Concept Card 與全文章高密度知識圖卡。每種版位可以有不同的�
 | Landing Page | 原文區塊、優先順序與數量 | 1／3 張最高優先區塊示意 | 全套 Prompt |
 | Concept Card | 先選視覺語言 DNA，再以 DNA 合併隱喻與比例 | 不產生內容預覽圖；以完整合併方案與最終 Prompt 核對 | DNA、合併方案與比例、最終 Concept Prompt |
 | 9:16 高密度知識圖卡 | 五類內容覆蓋與逐字文字 | 1／3 張 9:16 全文內容示意 | 完整逐字 Prompt |
+| 單畫布資訊圖 | `infographic.yaml` 的資料、來源、區塊與 items（先過 `validate_infographic.py`）；風格可沿用已鎖定的 DNA | 1／3 張底圖示意（plate 疊原生草稿字；baked 為成品示意） | 最終 Prompt（plate 含禁項段）；確認紀錄 `briefs/infographic-approval-log.md`，交棒前 `validate_infographic_approvals.py` 要 PASS |
 
 ## 驗證與交棒
 
@@ -1199,6 +1252,13 @@ visual-prompt-kit  →  image-generator   生圖
    「完整 Prompt」皆為 `confirmed`，並通過 `image-generator/scripts/validate_high_density_knowledge_card_plan.py` 與
    `scripts/validate_high_density_knowledge_card_approvals.py briefs/knowledge-card-approval-log.md` 後，
    才能正式生成。正式圖一律重生，並回傳 9:16 像素驗收。
+7. **單畫布資訊圖（infographic）**：`infographic.yaml` 先過 `scripts/validate_infographic.py`；風格與底圖示意
+   只寫入 drafts。`briefs/infographic-approval-log.md` 的「資料與文字」、「風格與底圖示意」、「最終 Prompt」皆為
+   `confirmed`，並通過 `scripts/validate_infographic_approvals.py briefs/infographic-approval-log.md` 後，才交出：
+   `visual-dna.yaml`、最終 Prompt（plate 要逐字含 `placements/infographic.md` 的「plate 禁項段」；baked 要逐字列出
+   每個區塊的 `text` 與 `items`）、畫布像素（底圖必須剛好這個尺寸）、輸出路徑，以及「寫 AI 圖紀錄」的要求。
+   下游回傳底圖路徑、實際像素與紀錄檔後，由本 skill 用 `validate_infographic.py --approvals … --plate … --render-svg …
+   --rasterize …` 疊上原生文字、轉成最終 PNG；分區生成時每一區各自交棒與回傳。
 
 所有帶有指定比例的交棒，在生成後都要由下游回傳實際像素尺寸並完成比例驗收，不能只看
 Prompt 中的比例文字。高密度 `carousel-info` 固定執行：
@@ -1213,8 +1273,9 @@ scripts/validate_image_aspect.py --ratio 4:5 assets/images/slide-*.png
 所有版位的圖面示意都不可直接當成正式成品；正式生圖一律依最終確認的 Prompt 重生。使用者只要 brief、
 不要展示圖或成品時，不進行任何圖片交棒。
 
-由 `image-generator` 決定實際使用哪個 Agent 的原生生圖能力。本 skill 不指定 provider、
-不要求 API key、不自行建立生圖腳本。
+由 `image-generator` 決定實際使用哪個 Agent 的生圖路線（Claude 沒有內建生圖工具時走它的 `codex_image.py`）。
+本 skill 不指定 provider、不要求 API key、不自行建立生圖腳本；交出的每張正式圖都要求下游照
+`image-generator/references/ai-image-record.md` 寫 AI 圖紀錄。
 
 ### Style Library DNA 交棒契約（Cover／Carousel／Landing Page 共用）
 
@@ -3290,14 +3351,68 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/placements/infographic.
 
 ## 輸入與規劃
 
-在專案草稿建立 infographic.yaml，從 assets/infographic-template.yaml 起步。先定義畫布實際寬高、唯一讀者任務、語意關係與區塊，再依同一份 visual-dna.yaml 選風格。不另引入來源預設配色或生圖provider。
+在專案草稿建立 infographic.yaml，從 assets/infographic-template.yaml 起步。先定義畫布實際寬高、唯一讀者任務、語意關係與區塊，再依同一份 visual-dna.yaml 選風格。不另引入來源預設配色或生圖provider。`font_family` 依 visual DNA 的字體描述挑本機有裝的字型（可列多個，前面的沒裝才用後面的）。
 
 每個重要主張連回有定位的來源；數據有單位、分母／樣本與日期。數字從datasets產圖，不交給AI猜。來源ID有連結只代表結構有效，仍需人工或研究流程核實內容。
 
 - plate：用image-generator產無字背景或使用者既有圖，文字與精確數據用原生SVG疊加。
 - baked：只用於沒有精確資料需求的圖像敘事；關鍵數值／可編輯文字要求改plate。
 - 精確幾何、圖表與文字屬原生資料圖層，不以AI影像替代；AI僅處理核准的底圖／視覺素材。
-- 語意欄位依閱讀任務選擇：聚焦可選focus，數值重點選metric，順序用process或timeline；比較用comparison，階層用hierarchy，分組用classification。其餘資料、關聯與清單分別使用data、relationship、list。最小renderer只提供text、metric、bar、steps、comparison；超出這些元件的圖形交既有SVG／圖表工具，不冒稱已完成所有版型。
+- 每個區塊有一行標題 `text`，步驟、清單與比較的每一項寫在 `items`（字串清單）；驗證器逐項核對 SVG 裡真的有這些字。
+
+## 語意與版型配對、內容量
+
+最小renderer有五種畫法：text（標題加「・」清單）、steps（編號步驟）、comparison（一組條列，兩個區塊並排成左右對照）、metric（大數字加數據列）、bar（數據列加長條）。超出這些畫法的圖形交既有SVG／圖表工具，不冒稱已完成所有版型。
+
+| 語意 `relation` | 可用 `layout` | 內容量 |
+| :-- | :-- | :-- |
+| focus | text、metric | text 的 items 最多 8 |
+| metric | metric | dataset 1–4 列（第一列是主數字）、items 最多 3 |
+| process | steps | items 3–7 |
+| timeline | steps | items 3–8 |
+| comparison | comparison、bar | comparison 剛好兩個區塊、每組 items 2–5；bar 見下 |
+| hierarchy | text、steps | steps 的 items 2–9 |
+| classification | text、comparison | 同上兩列 |
+| data | bar、metric | bar 要 2–12 列數據、items 最多 3 |
+| relationship | text | items 最多 8 |
+| list | text、steps | items 3–8 |
+
+內容超量時拆成兩張圖或刪減，不縮字硬塞。
+
+## 字數與縮圖可讀性
+
+- 字數上限（不含 dataset 的標籤與數值）：plate 每個區塊標題 24 字、全部可見文字 220 字；baked 分別是 18 字、80 字。
+- 縮圖字級：社群縮圖以 400px 寬估算（1600px 寬的畫布約縮到 25%），縮完任何文字至少 8px 高。原尺寸的最小字級 = ⌈8 × 畫布寬 ÷ 400⌉（畫布不到 400px 寬時就是 8px）；例如 1200 寬要 24px、1600 寬要 32px、3200 寬要 64px。驗證器回報的 `min_text_px` 就是這個值。
+- 最小renderer依這個值自動放大字級（標題 1.4 倍、metric 大數字再 2 倍），放不進 zone 就報錯；自己畫的疊字SVG，每段文字都要有明確 px 字級，小於下限就不過。
+
+## plate 底圖的禁項
+
+底圖不能自帶任何字、數字或像圖表的東西，否則疊上真資料後畫面會有真假兩套數據。交給 image-generator 的提示詞必須逐字帶上這一段（驗證器會核對）：
+
+```text
+PLATE RULES: text-free background only. No letters, numbers, words, labels, logos, watermarks, signatures, charts, graphs, axes, tick marks, tables, maps, UI elements, or screen, poster or device mockups. Keep the reserved zones calm and empty for overlay text.
+```
+
+- 底圖像素要等於畫布：Claude 用 `codex_image.py --size <寬>x<高> --record`；其他路線存檔後量尺寸，不符就重生。
+- 底圖要有 AI 圖紀錄（image-generator 的 `references/ai-image-record.md`）；疊字時 `--plate` 會核對紀錄和圖檔對得上、提示詞帶了上面那段。底圖是使用者自己的圖時加 `--user-plate`。
+- 驗收時看底圖本身：沒有任何字、數字、假長條或座標刻度；有就重生，不靠疊字蓋掉。
+- baked 成品同樣要有 AI 圖紀錄，提示詞要逐字列出每個區塊的 `text` 與 `items`。
+
+## 長圖、分區與換比例
+
+- 畫布長邊超過短邊 2 倍、或任一邊超過 4000px、或區塊很多時，不一次生整張底圖：每個 zone 各生一張（尺寸用該 zone 的像素，各自一份 AI 圖紀錄），在本機依 zone 座標貼回一張和畫布同尺寸的 plate，再疊字。
+- 換比例＝重新規劃畫布與 zone，重跑驗證與確認關卡；不把一種比例裁成另一種。
+
+## 確認關卡
+
+和其他圖卡一樣走「內容 → 風格 → 示意 → 最終 Prompt → 正式生圖」，差別寫在 `references/card-generation-flow.md` 的版位表：
+
+1. 資料與文字：infographic.yaml 過驗證後，請使用者確認區塊、items、數據與來源、alt text 與模式。
+2. 風格與底圖示意：沿用已鎖定的 visual-dna.yaml，或走三條風格路徑；示意前與正式生圖前都先跑 `scripts/validate_visual_dna.py visual-dna.yaml`（`style.source=library` 時加 `--library <風格庫>/styles.yaml`），沒過不生圖；路徑 1／2／沿用 DNA 產 1 張、路徑 3 產 3 張底圖示意，只存 drafts。plate 示意用 `--draft --plate <示意底圖> --render-svg <drafts>/preview.svg` 疊上原生草稿字給使用者看；baked 直接給成品示意。
+3. 最終 Prompt：plate 帶禁項段、baked 逐字列出全部可見文字，請使用者確認。
+4. 在 `briefs/infographic-approval-log.md`（從 `assets/infographic-approval-log-template.md` 複製）記錄三道確認；交棒正式生圖前 `scripts/validate_infographic_approvals.py` 要 `PASS`。
+
+使用者已明確指定的內容不重問。
 
 ## 指令與輸出
 
@@ -3305,19 +3420,30 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/placements/infographic.
 
 ```bash
 python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic.yaml
-python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic.yaml --plate <任務>/plate.png --render-svg <任務>/final.svg
-python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic.yaml --overlay <任務>/final.svg --artifact <任務>/final.png
+python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic.yaml --render-svg <任務>/drafts/preview.svg
+python-tools-python <skill>/scripts/validate_infographic_approvals.py <任務>/briefs/infographic-approval-log.md
+python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic.yaml --approvals <任務>/briefs/infographic-approval-log.md \
+  --plate <任務>/plate.png --render-svg <任務>/final.svg --rasterize <任務>/final.png
+python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic.yaml --approvals <任務>/briefs/infographic-approval-log.md \
+  --overlay <任務>/final.svg --artifact <任務>/final.png
 ```
 
-SVG輸出拒絕覆寫，保留可編輯文字並內嵌底圖；最小bar只支援非負值。產出final.svg、最終點陣圖、規格、visual DNA、來源／資料表、alt text與實際生成prompt。沒有核准AI底圖時可先產原生草稿，不能把它當已生成的正式AI圖。
+- 第二行沒有 `--plate`，是原生草稿，不需要確認紀錄，不能當正式成品。帶 `--plate`、`--artifact` 或 `--rasterize` 就是正式成品，一定要附 `--approvals`，三道確認都 `confirmed` 才過；只有加 `--draft`（示意稿，輸出放 drafts）時才不查確認紀錄與 AI 圖紀錄。
+- `--rasterize` 用 Chrome 無頭模式（直接讀系統字型、不連網）把疊字SVG轉成和畫布同尺寸的PNG：轉之前先查 `font_family` 有沒有裝（全域〈文件轉圖、截圖與列印的字型〉），第一個沒裝會印出改用哪一個，全部沒裝就停；不覆寫既有檔，轉完自動做成品檢查。找不到 Chrome 時設 `CHROME_PATH`，或用其他方式匯出同尺寸 PNG 再跑最後一行。
+- SVG輸出拒絕覆寫，保留可編輯文字並內嵌底圖；最小bar只支援非負值。產出final.svg、最終點陣圖、規格、visual DNA、來源／資料表、alt text、確認紀錄與底圖的AI圖紀錄（實際生成prompt就在紀錄裡）。
 
-驗證器檢查畫布、引用、有限數字、zone、指定文字／底色色票對比。SVG只接受最小renderer與靜態幾何子集，拒絕style、CSS跳脫、動畫、DTD、事件與外部資產；它不是通用SVG sanitizer。原生數據標籤使用「label: value unit」格式核對。它不核實來源數字、不測實際底圖上的對比、不保證字型或排版。文字實際落在plate上時仍需目視比對與背景對比檢查。
+驗證器檢查畫布、語意與版型配對、內容量、字數、縮圖字級、引用、有限數字、zone、指定文字／底色色票對比、確認紀錄與AI圖紀錄。SVG只接受最小renderer與靜態幾何子集，拒絕style、CSS跳脫、動畫、DTD、事件與外部資產；它不是通用SVG sanitizer。原生數據標籤使用「label: value unit」格式核對。它不核實來源數字、不測實際底圖上的對比、不判斷排版美醜。文字實際落在plate上時仍需目視比對與背景對比檢查。
 
 ## 停止與驗收
 
-未知來源、缺資料、字太多或數值無法核對時先補缺，不憑畫面漂亮交付。所有資料標籤、單位、數值、主張、中文缺字與裁切逐項對照；非色彩線索與alt text不可省。選定與樣張關卡沿用一般圖卡流程，使用者已明確指定的內容不重問。
+未知來源、缺資料、字太多或數值無法核對時先補缺，不憑畫面漂亮交付。所有資料標籤、單位、數值、主張、中文缺字與裁切逐項對照；非色彩線索與alt text不可省。最終PNG要看兩次：原尺寸一次、縮到約 400px 寬一次，縮圖上字糊成一團或重點看不出來就重排或減字，不交付。
 
-共用步驟、Codex adapter、Claude adapter、AntiGravity adapter均使用同一spec／CLI與生圖路由；原生影像能力差異依image-generator處理。驗收由同一份數據與實際畫面決定，不因Agent不同降低標準。
+- 共用步驟：同一份 spec、確認紀錄、CLI 與驗收。
+- Codex adapter：底圖用原生生圖，存檔後用 `ai_image_record.py write` 補紀錄（提示詞含禁項段）。
+- Claude adapter：底圖用 `codex_image.py --size <寬>x<高> --record`；用 Bash 跑驗證，用 Read 看底圖、原尺寸與縮圖。
+- AntiGravity adapter：底圖用原生生圖，存檔後補紀錄。
+- Fallback：引擎不能用時照 image-generator 先問使用者；沒有核准的底圖時只交原生草稿並寫明不是正式成品。
+- Verification：驗收由同一份數據與實際畫面決定，不因Agent不同降低標準。
 AGENT_LAZYPACK_VISUAL_PROMPT_KIT_REFERENCES_PLACEMENTS_INFOGRAPHIC_MD_BD76D482ED
 
 # visual-prompt-kit/references/placements/landing-page-html.md
@@ -5946,20 +6072,62 @@ AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_IMAGE_ASPECT_PY_825F866365
 # visual-prompt-kit/scripts/validate_infographic.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_infographic.py")"
 cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_infographic.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_INFOGRAPHIC_PY_4C0863CBAF'
+"""單畫布資訊圖：規格驗證、最小精確 SVG 疊字、縮圖可讀性、確認紀錄與轉點陣圖。不呼叫生圖。
+
+規格與流程見 references/placements/infographic.md。2026-11-28 補上：語意與版型配對、各版型內容量、字數上限、
+區塊 items、依畫布換算的縮圖最小字級、plate 底圖的 AI 圖紀錄與禁項段、人工確認紀錄、Chrome 無頭轉點陣圖與字型檢查。
+"""
 import argparse
 import base64
+import hashlib
 import json
 import math
-from pathlib import Path
 import re
-import xml.etree.ElementTree as ElementTree
+import shutil
+import subprocess
+import tempfile
+import sys
+import unicodedata
+import xml.etree.ElementTree as ElementTree  # 解析前已拒絕 DOCTYPE／ENTITY，不會展開外部實體
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from validate_infographic_approvals import check_approvals  # noqa: E402
 
 RELATIONS = {"focus", "metric", "process", "comparison", "timeline", "hierarchy", "classification", "data", "relationship", "list"}
 LAYOUTS = {"text", "metric", "bar", "steps", "comparison"}
+# 語意關係 → 允許的版型（最小 renderer 只有這五種畫法）
+PAIRS = {
+    "focus": {"text", "metric"},
+    "metric": {"metric"},
+    "process": {"steps"},
+    "timeline": {"steps"},
+    "comparison": {"comparison", "bar"},
+    "hierarchy": {"text", "steps"},
+    "classification": {"text", "comparison"},
+    "data": {"bar", "metric"},
+    "relationship": {"text"},
+    "list": {"text", "steps"},
+}
+STEP_BUDGET = {"process": (3, 7), "timeline": (3, 8), "list": (3, 8), "hierarchy": (2, 9)}
+# (每個區塊標題字數上限, 全部可見文字字數上限)；dataset 的標籤與數值不算
+COPY_LIMITS = {"baked": (18, 80), "plate": (24, 220)}
+THUMB_WIDTH = 400        # 常見社群縮圖寬度量級；1600 寬的畫布縮到這裡約是 25%
+MIN_THUMB_TEXT_PX = 8    # 縮成縮圖後，任何文字至少要有這麼高
+GENERIC_FONTS = {"sans-serif", "serif", "monospace", "system-ui", "cursive", "fantasy"}
+PLATE_RULES = ("PLATE RULES: text-free background only. No letters, numbers, words, labels, logos, watermarks, "
+               "signatures, charts, graphs, axes, tick marks, tables, maps, UI elements, or screen, poster or device "
+               "mockups. Keep the reserved zones calm and empty for overlay text.")
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 STATIC_ELEMENTS = {"svg", "title", "desc", "rect", "image", "g", "text", "tspan",
                    "path", "circle", "ellipse", "line", "polyline", "polygon",
                    "defs", "linearGradient", "radialGradient", "stop", "clipPath", "mask"}
+CHROME_CANDIDATES = [
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome",
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+]
 
 
 def finite_number(value):
@@ -5984,6 +6152,21 @@ def keyed(items, label):
     return indexed
 
 
+def visible_length(text):
+    return len(re.sub(r"\s+", "", text))
+
+
+def min_text_px(canvas_width):
+    """縮到 THUMB_WIDTH 寬時仍有 MIN_THUMB_TEXT_PX 高的原尺寸字級。"""
+    return math.ceil(MIN_THUMB_TEXT_PX * max(canvas_width, THUMB_WIDTH) / THUMB_WIDTH)
+
+
+def font_families(spec):
+    value = spec.get("font_family")
+    names = [value] if isinstance(value, str) else list(value or [])
+    return [name.strip() for name in names if isinstance(name, str) and name.strip()]
+
+
 def validate_spec(spec, base):
     if not isinstance(spec, dict) or spec.get("schema") != "infographic-v1":
         raise ValueError("需要 infographic-v1 規格")
@@ -6006,6 +6189,8 @@ def validate_spec(spec, base):
             raise ValueError("文字與底色必須是六碼RGB")
     if contrast(palette["text"], palette["background"]) < 4.5:
         raise ValueError("原生文字／底色對比不足4.5")
+    if "font_family" in spec and not font_families(spec):
+        raise ValueError("font_family要是字型名稱或名稱清單")
     sources = keyed(spec.get("sources", []), "sources")
     for source in sources.values():
         if not source.get("title") or not source.get("locator"):
@@ -6045,7 +6230,54 @@ def validate_spec(spec, base):
             raise ValueError("此bar renderer只支援非負值，負值需另選精確圖表工具")
         if spec["mode"] == "baked" and section.get("dataset_id"):
             raise ValueError("精確數據不可交給baked圖；改plate＋原生數值")
+        check_section_shape(section, datasets)
+    comparisons = [s for s in sections.values() if s["layout"] == "comparison"]
+    if comparisons and len(comparisons) != 2:
+        raise ValueError(f"comparison版型要剛好兩個區塊（左右兩組），目前 {len(comparisons)} 個")
+    heading_limit, total_limit = COPY_LIMITS[spec["mode"]]
+    total = 0
+    for section in sections.values():
+        if visible_length(section["text"]) > heading_limit:
+            raise ValueError(f"區塊 {section['id']} 標題超過 {heading_limit} 字（{spec['mode']}）")
+        total += visible_length(section["text"]) + sum(visible_length(item) for item in section.get("items") or [])
+    if total > total_limit:
+        raise ValueError(f"可見文字共 {total} 字，超過 {spec['mode']} 上限 {total_limit} 字；拆圖或刪減")
     return spec
+
+
+def check_section_shape(section, datasets):
+    """語意與版型配對、items 格式與各版型的內容量。"""
+    relation, layout = section["relation"], section["layout"]
+    if layout not in PAIRS[relation]:
+        allowed = "、".join(sorted(PAIRS[relation]))
+        raise ValueError(f"區塊 {section['id']}：{relation} 只能配 {allowed} 版型，不能配 {layout}")
+    items = section.get("items", [])
+    if not isinstance(items, list) or any(not isinstance(item, str) or not item.strip() for item in items):
+        raise ValueError(f"區塊 {section['id']}：items 要是非空字串清單")
+    count = len(items)
+    records = len(datasets[section["dataset_id"]]["values"]) if section.get("dataset_id") in datasets else 0
+    if layout == "steps":
+        low, high = STEP_BUDGET[relation]
+        if not low <= count <= high:
+            raise ValueError(f"區塊 {section['id']}：{relation} 要 {low}–{high} 個 items，目前 {count} 個")
+    elif layout == "text" and not (3 <= count <= 8 if relation == "list" else count <= 8):
+        raise ValueError(f"區塊 {section['id']}：text 版型的 items 太多或太少（list 要 3–8，其餘最多 8）")
+    elif layout == "comparison" and not 2 <= count <= 5:
+        raise ValueError(f"區塊 {section['id']}：comparison 每組要 2–5 個 items，目前 {count} 個")
+    elif layout == "metric" and not (1 <= records <= 4 and count <= 3):
+        raise ValueError(f"區塊 {section['id']}：metric 是 1 個主數字加最多 3 個輔助（dataset 1–4 列、items 最多 3）")
+    elif layout == "bar" and not (2 <= records <= 12 and count <= 3):
+        raise ValueError(f"區塊 {section['id']}：bar 要 2–12 列數據、items 最多 3 個")
+
+
+def text_width_px(text, size):
+    return sum((1.0 if unicodedata.east_asian_width(ch) in ("W", "F", "A") else 0.3 if ch.isspace() else 0.55)
+               for ch in text) * size
+
+
+def parse_font_size(value):
+    match = re.fullmatch(r"\s*([0-9]*\.?[0-9]+)\s*(px)?\s*", str(value))
+    return float(match.group(1)) if match else None
 
 
 def validate_svg(path, spec):
@@ -6076,10 +6308,14 @@ def validate_svg(path, spec):
                     raise ValueError("SVG含外部CSS資產")
         if element.tag.split("}")[-1] == "style" and ("@import" in (element.text or "") or "url(" in (element.text or "")):
             raise ValueError("SVG style不可另載資產")
+    check_thumbnail_scale(root, spec["canvas"]["width"])
     actual = "".join("".join(element.itertext()) for element in root.iter() if element.tag.split("}")[-1] == "text")
     for section in spec["sections"]:
         if section["text"] not in actual:
             raise ValueError("SVG缺少規格文字")
+        for item in section.get("items") or []:
+            if item not in actual:
+                raise ValueError(f"SVG缺少區塊 {section['id']} 的項目「{item}」")
     used = {section.get("dataset_id") for section in spec["sections"]}
     for dataset in (item for item in spec.get("datasets", []) if item["id"] in used):
         for record in dataset["values"]:
@@ -6087,19 +6323,45 @@ def validate_svg(path, spec):
                 raise ValueError("SVG缺少精確數值或標籤")
 
 
+def check_thumbnail_scale(root, canvas_width):
+    """每個有字的 text／tspan 都要有明確 px 字級，而且縮到社群縮圖寬時仍看得到。"""
+    parents = {child: parent for parent in root.iter() for child in parent}
+    minimum = min_text_px(canvas_width)
+    for element in root.iter():
+        if element.tag.split("}")[-1] not in {"text", "tspan"} or not (element.text or "").strip():
+            continue
+        node, size = element, None
+        while node is not None and size is None:
+            if node.get("font-size") is not None:
+                size = parse_font_size(node.get("font-size"))
+                if size is None:
+                    raise ValueError("字級要寫成 px 數字（例如 24 或 24px）")
+            node = parents.get(node)
+        if size is None:
+            raise ValueError("每段文字都要有明確字級，才能檢查縮圖可讀性")
+        if size < minimum:
+            raise ValueError(f"「{element.text.strip()[:12]}」字級 {size:g}px 太小：{canvas_width}px 寬的畫布縮成 {THUMB_WIDTH}px "
+                             f"社群縮圖後不到 {MIN_THUMB_TEXT_PX}px；至少要 {minimum}px，或減字放大")
+
+
 def render_svg(spec, output, plate=None):
     if spec["mode"] != "plate":
         raise ValueError("原生overlay renderer只用於plate模式")
+    canvas_w, canvas_h = spec["canvas"]["width"], spec["canvas"]["height"]
+    body = min_text_px(canvas_w)
+    heading = math.ceil(body * 1.4)
+    big = heading * 2
+    families = font_families(spec)
     ElementTree.register_namespace("", SVG_NAMESPACE)
     root = ElementTree.Element(f"{{{SVG_NAMESPACE}}}svg", {
-        "width": str(spec["canvas"]["width"]), "height": str(spec["canvas"]["height"]),
-        "viewBox": f'0 0 {spec["canvas"]["width"]} {spec["canvas"]["height"]}', "role": "img"})
+        "width": str(canvas_w), "height": str(canvas_h), "viewBox": f"0 0 {canvas_w} {canvas_h}", "role": "img",
+        "font-family": ", ".join([*families, "sans-serif"]) if families else "sans-serif"})
     ElementTree.SubElement(root, "title").text = spec["alt_text"]
     ElementTree.SubElement(root, "rect", {"width": "100%", "height": "100%", "fill": "#" + spec["palette"]["background"]})
     if plate:
         from PIL import Image
         with Image.open(plate) as image:
-            if image.size != (spec["canvas"]["width"], spec["canvas"]["height"]):
+            if image.size != (canvas_w, canvas_h):
                 raise ValueError("plate實際像素不符畫布")
             mime = Image.MIME.get(image.format)
             if mime not in {"image/png", "image/jpeg", "image/webp"}:
@@ -6107,61 +6369,205 @@ def render_svg(spec, output, plate=None):
         ElementTree.SubElement(root, "image", {"width": "100%", "height": "100%",
             "href": f"data:{mime};base64," + base64.b64encode(plate.read_bytes()).decode("ascii")})
     datasets = {dataset["id"]: dataset for dataset in spec.get("datasets", [])}
+    colour = "#" + spec["palette"]["text"]
     for section in spec["sections"]:
         zone = section["zone"]
-        group = ElementTree.SubElement(root, "g", {"id": section["id"], "fill": "#" + spec["palette"]["text"]})
-        ElementTree.SubElement(group, "text", {"x": str(zone["x"]), "y": str(zone["y"] + 26),
-            "font-size": "24", "font-family": "sans-serif"}).text = section["text"]
-        if section.get("dataset_id"):
-            dataset = datasets[section["dataset_id"]]
-            records = dataset["values"]
-            spacing = (zone["height"] - 48) / len(records)
-            if spacing < 32:
-                raise ValueError("數據區太小，需減資料或放大zone")
-            maximum = max(record["value"] for record in records) or 1
-            for index, record in enumerate(records):
-                baseline = zone["y"] + 52 + index * spacing
-                ElementTree.SubElement(group, "text", {"x": str(zone["x"]), "y": str(baseline),
-                    "font-size": "18"}).text = f'{record["label"]}: {record["value"]} {dataset["unit"]}'
-                if section["layout"] == "bar":
-                    ElementTree.SubElement(group, "rect", {"x": str(zone["x"]), "y": str(baseline + 5),
-                        "width": str((zone["width"] - 10) * record["value"] / maximum),
-                        "height": "8", "fill": "#" + spec["palette"]["text"]})
+        group = ElementTree.SubElement(root, "g", {"id": section["id"], "fill": colour})
+        lines = [(section["text"], heading, None)]
+        dataset = datasets.get(section.get("dataset_id"))
+        if dataset and section["layout"] == "metric":
+            first = dataset["values"][0]
+            lines.append((f'{first["value"]} {dataset["unit"]}', big, None))
+        if dataset:
+            maximum = max(record["value"] for record in dataset["values"]) or 1
+            for record in dataset["values"]:
+                ratio = record["value"] / maximum if section["layout"] == "bar" else None
+                lines.append((f'{record["label"]}: {record["value"]} {dataset["unit"]}', body, ratio))
+        for number, item in enumerate(section.get("items") or [], 1):
+            lines.append(((f"{number}. " if section["layout"] == "steps" else "・") + item, body, None))
+        cursor = zone["y"]
+        for text, size, ratio in lines:
+            if text_width_px(text, size) > zone["width"]:
+                raise ValueError(f"區塊 {section['id']}：「{text[:12]}」寬度超出 zone；減字或放大 zone 寬度")
+            baseline = cursor + size
+            ElementTree.SubElement(group, "text", {"x": str(zone["x"]), "y": f"{baseline:g}", "font-size": str(size)}).text = text
+            cursor = baseline + size * 0.45
+            if ratio is not None:
+                bar_h = max(4, round(body * 0.35))
+                ElementTree.SubElement(group, "rect", {"x": str(zone["x"]), "y": f"{cursor:g}",
+                    "width": f"{(zone['width'] - 10) * ratio:g}", "height": str(bar_h), "fill": colour})
+                cursor += bar_h + body * 0.4
+        if cursor > zone["y"] + zone["height"]:
+            raise ValueError(f"區塊 {section['id']} 放不下：需要 {cursor - zone['y']:.0f}px 高，zone 只有 {zone['height']:g}px；"
+                             "減資料或放大 zone")
     with output.open("xb") as stream:
         stream.write(ElementTree.tostring(root, encoding="utf-8", xml_declaration=True))
 
 
-def main():
+def _norm(text):
+    return re.sub(r"\s+", " ", str(text)).strip().casefold()
+
+
+def read_record(image):
+    """image-generator 的 AI 圖紀錄（<圖>.ai.json）；要存在且和這張圖的內容對得上。"""
+    record_path = image.with_name(image.name + ".ai.json")
+    if not record_path.is_file():
+        raise ValueError(f"{image.name} 沒有 AI 圖紀錄 {record_path.name}（image-generator/references/ai-image-record.md）")
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    if record.get("schema") != "ai-image-record-v1" or record.get("sha256") != hashlib.sha256(image.read_bytes()).hexdigest():
+        raise ValueError(f"{image.name} 的 AI 圖紀錄格式不對或和圖檔對不上（重生後要重寫紀錄）")
+    if not str(record.get("prompt", "")).strip():
+        raise ValueError(f"{image.name} 的 AI 圖紀錄沒有提示詞")
+    return record
+
+
+def check_plate_record(plate):
+    record = read_record(plate)
+    if _norm(PLATE_RULES) not in _norm(record["prompt"]):
+        raise ValueError("plate 的提示詞沒有逐字帶上 infographic.md 的「plate 禁項段」，底圖可能自帶假字或假圖表")
+    return record
+
+
+def check_baked_record(artifact, spec):
+    record = read_record(artifact)
+    prompt = record["prompt"]
+    missing = [text for section in spec["sections"] for text in [section["text"], *(section.get("items") or [])]
+               if text not in prompt]
+    if missing:
+        raise ValueError("baked 的提示詞沒有逐字列出這些可見文字：" + "、".join(missing[:5]))
+    return record
+
+
+def installed_families():
+    try:
+        out = subprocess.run(["fc-list", "--format=%{family}\n"], capture_output=True, text=True, check=False).stdout
+        return [[name.strip().replace("\\-", "-") for name in line.split(",") if name.strip()] for line in out.splitlines()]
+    except OSError:
+        pass
+    from PIL import ImageFont
+    names = []
+    for folder in ("/System/Library/Fonts", "/Library/Fonts", str(Path.home() / "Library/Fonts"), r"C:\Windows\Fonts"):
+        for path in Path(folder).glob("**/*") if Path(folder).is_dir() else []:
+            if path.suffix.lower() in {".ttf", ".otf", ".ttc"}:
+                try:
+                    names.append([ImageFont.truetype(str(path), 12).getname()[0]])
+                except Exception:
+                    continue
+    return names
+
+
+def resolve_svg_font(root, families=None):
+    """SVG 指定的第一個本機有裝的字型；全部沒裝就停（全域字型規則：不交給轉檔程式亂換）。"""
+    listed = [name.strip().strip("'\"") for name in (root.get("font-family") or "").split(",") if name.strip()]
+    specific = [name for name in listed if name.casefold() not in GENERIC_FONTS]
+    if not specific:
+        raise ValueError("SVG 只有通用字族；spec 要寫 font_family（依 visual DNA 的字體選本機有的字型）")
+    families = installed_families() if families is None else families
+    known = {"".join(name.casefold().split()) for names in families for name in names}
+    for name in specific:
+        if "".join(name.casefold().split()) in known:
+            if name != specific[0]:
+                print(f"[font] 指定的 {specific[0]} 沒裝，改用 spec 列的下一個：{name}")
+            return name
+    raise ValueError("spec 的 font_family 都沒裝：" + "、".join(specific))
+
+
+def find_chrome():
+    import os
+    for candidate in [os.environ.get("CHROME_PATH", ""), *CHROME_CANDIDATES]:
+        if candidate and (shutil.which(candidate) or Path(candidate).is_file()):
+            return shutil.which(candidate) or candidate
+    return None
+
+
+def rasterize(svg, output, width, height):
+    """用 Chrome 無頭模式把 SVG 轉成 PNG（直接讀系統字型、不連網）；不覆寫既有檔。"""
+    if output.exists():
+        raise FileExistsError(f"{output} 已存在，不覆寫")
+    chrome = find_chrome()
+    if not chrome:
+        raise ValueError("找不到 Chrome／Chromium；設定 CHROME_PATH，或用其他瀏覽器開 SVG 匯出同尺寸 PNG 後用 --artifact 驗收")
+    work = Path(tempfile.mkdtemp(prefix="infographic_raster_"))
+    shot = work / "shot.png"
+    command = [chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+               "--no-default-browser-check", "--disable-extensions", f"--user-data-dir={work / 'profile'}",
+               "--force-device-scale-factor=1", f"--window-size={width},{height}", f"--screenshot={shot}",
+               svg.resolve().as_uri()]
+    try:
+        subprocess.run(command, capture_output=True, timeout=180)
+    except subprocess.TimeoutExpired:
+        raise ValueError("Chrome 3 分鐘內沒轉完")
+    if not shot.is_file():
+        raise ValueError("Chrome 沒有產生截圖")
+    from PIL import Image
+    with Image.open(shot) as image:
+        if image.size != (width, height):
+            raise ValueError(f"Chrome 截圖是 {image.size[0]}x{image.size[1]}，不是畫布 {width}x{height}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(shot), str(output))
+    shutil.rmtree(work, ignore_errors=True)
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description="單畫布資訊圖規格／SVG驗證與最小精確疊字；不呼叫生圖")
     parser.add_argument("spec", type=Path)
-    parser.add_argument("--artifact", type=Path)
-    parser.add_argument("--overlay", type=Path)
-    parser.add_argument("--render-svg", type=Path)
-    parser.add_argument("--plate", type=Path)
-    args = parser.parse_args()
+    parser.add_argument("--artifact", type=Path, help="最終點陣成品（plate＋疊字，或 baked 的 AI 圖）")
+    parser.add_argument("--overlay", type=Path, help="自己畫的疊字 SVG")
+    parser.add_argument("--render-svg", type=Path, help="用最小 renderer 產出疊字 SVG（不覆寫）")
+    parser.add_argument("--plate", type=Path, help="AI 底圖；要有 AI 圖紀錄且提示詞帶禁項段")
+    parser.add_argument("--user-plate", action="store_true", help="底圖是使用者自己提供的圖，不是 AI 生成")
+    parser.add_argument("--approvals", type=Path, help="briefs/infographic-approval-log.md；正式成品必填")
+    parser.add_argument("--rasterize", type=Path, help="用 Chrome 無頭模式把疊字 SVG 轉成這個 PNG（不覆寫），再驗收")
+    parser.add_argument("--draft", action="store_true",
+                        help="示意稿：不查確認紀錄與 AI 圖紀錄；輸出只放 drafts，不能當正式成品")
+    args = parser.parse_args(argv)
     try:
         import yaml
         if args.plate and not args.render_svg:
             raise ValueError("--plate必須搭配--render-svg")
+        if args.rasterize and not (args.render_svg or args.overlay):
+            raise ValueError("--rasterize 要搭配 --render-svg 或 --overlay")
         spec = validate_spec(yaml.safe_load(args.spec.read_text(encoding="utf-8")), args.spec.parent)
+        final_step = bool(args.plate or args.artifact or args.rasterize) and not args.draft
+        if final_step:
+            if not args.approvals:
+                raise ValueError("正式成品要附 --approvals briefs/infographic-approval-log.md（三道確認都 confirmed）")
+            problems = check_approvals(args.approvals, for_handoff=False)
+            if problems:
+                raise ValueError("確認紀錄沒過：" + "；".join(problems))
+        if args.plate and not args.user_plate and not args.draft:
+            check_plate_record(args.plate)
         if args.render_svg:
             render_svg(spec, args.render_svg, args.plate)
             validate_svg(args.render_svg, spec)
         if args.overlay:
             validate_svg(args.overlay, spec)
-        if args.artifact:
+        artifact = args.artifact
+        if args.rasterize:
+            svg = args.render_svg or args.overlay
+            font = resolve_svg_font(ElementTree.fromstring(svg.read_bytes()))
+            print(f"[font] 轉圖使用 {font}")
+            rasterize(svg, args.rasterize, spec["canvas"]["width"], spec["canvas"]["height"])
+            artifact = args.rasterize
+        if artifact:
             from PIL import Image
-            with Image.open(args.artifact) as image:
+            with Image.open(artifact) as image:
                 if image.size != (spec["canvas"]["width"], spec["canvas"]["height"]):
                     raise ValueError("成品像素不符畫布")
                 image.verify()
-        print(json.dumps({"ok": True, "scope": "結構、引用連結、指定色票對比與資產檢查；不證明來源事實或實際底圖對比",
-                          "rendered_svg": str(args.render_svg) if args.render_svg else None}, ensure_ascii=False))
+            if spec["mode"] == "baked" and not args.draft:
+                check_baked_record(artifact, spec)
+        print(json.dumps({"ok": True, "scope": "結構、版型配對與內容量、字數、縮圖字級、引用連結、指定色票對比、紀錄與資產檢查；"
+                                               "不證明來源事實或實際底圖對比",
+                          "min_text_px": min_text_px(spec["canvas"]["width"]),
+                          "draft": args.draft,
+                          "rendered_svg": str(args.render_svg) if args.render_svg else None,
+                          "artifact": str(artifact) if artifact else None}, ensure_ascii=False))
         return 0
     except ImportError as error:
         print(f"FAIL: 共用Python缺少依賴：{error}")
         return 2
-    except (ValueError, OSError, TypeError, KeyError, ElementTree.ParseError, yaml.YAMLError) as error:
+    except (ValueError, OSError, TypeError, KeyError, ElementTree.ParseError, json.JSONDecodeError, yaml.YAMLError) as error:
         print(f"FAIL: {error}")
         return 1
 
@@ -6169,6 +6575,63 @@ def main():
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_INFOGRAPHIC_PY_4C0863CBAF
+
+# visual-prompt-kit/scripts/validate_infographic_approvals.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_infographic_approvals.py")"
+cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_infographic_approvals.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_INFOGRAPHIC_APPROVALS_PY_2A03BBF016'
+#!/usr/bin/env python3
+"""Block an infographic's final generation until its three approvals are recorded.
+
+Used on its own before handing the plate (or the baked image) to image-generator, and by
+validate_infographic.py before it accepts a final composite or raster.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+from pathlib import Path
+
+REQUIRED_APPROVALS = ("資料與文字", "風格與底圖示意", "最終 Prompt")
+FINAL_LABEL = "正式生圖"
+
+
+def approval_status(content: str, label: str) -> str | None:
+    match = re.search(rf"(?m)^- {re.escape(label)}：([^\s]+)\s*$", content)
+    return match.group(1) if match else None
+
+
+def check_approvals(path: Path, for_handoff: bool = True) -> list[str]:
+    """Problems found; empty means PASS. for_handoff also requires 正式生圖 to be not-started."""
+    path = Path(path)
+    if not path.is_file():
+        return [f"找不到資訊圖確認紀錄：{path}"]
+    content = path.read_text(encoding="utf-8")
+    problems = [f"「{label}」還沒有使用者明確確認" for label in REQUIRED_APPROVALS
+                if approval_status(content, label) != "confirmed"]
+    if for_handoff and not problems:
+        status = approval_status(content, FINAL_LABEL)
+        if status != "not-started":
+            problems.append(f"「{FINAL_LABEL}」目前是 {status or '缺少狀態'}，不能再啟動一次正式生圖交棒")
+    return problems
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="驗證單畫布資訊圖是否完成三道使用者確認，可交棒正式生圖。")
+    parser.add_argument("approval_log", type=Path, help="任務的 briefs/infographic-approval-log.md 路徑。")
+    problems = check_approvals(parser.parse_args().approval_log)
+    if problems:
+        print("無法正式生圖：")
+        for problem in problems:
+            print(f"- {problem}")
+        return 1
+    print("PASS：資訊圖三道確認均已完成，可交棒 image-generator 正式生成底圖（或 baked 成品）。")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_INFOGRAPHIC_APPROVALS_PY_2A03BBF016
 
 # visual-prompt-kit/scripts/validate_landing_page_approvals.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_landing_page_approvals.py")"
@@ -7082,6 +7545,260 @@ class InfographicTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_TESTS_TEST_INFOGRAPHIC_PY_3D7840365A
+
+# visual-prompt-kit/scripts/tests/test_infographic_checks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_infographic_checks.py")"
+cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_infographic_checks.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_TESTS_TEST_INFOGRAPHIC_CHECKS_PY_4E04CC99B6'
+"""2026-11-28 additions to validate_infographic.py: layout pairing, content and copy budgets, items,
+thumbnail-scale font sizes, AI image records, approvals and rasterising. The original tests stay in
+test_infographic.py unchanged."""
+import contextlib
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ElementTree
+from copy import deepcopy
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+SPEC = importlib.util.spec_from_file_location("infographic_checks", SCRIPTS / "validate_infographic.py")
+INFOGRAPHIC = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(INFOGRAPHIC)
+APPROVALS = INFOGRAPHIC.check_approvals
+
+CONFIRMED = "- 資料與文字：confirmed\n- 風格與底圖示意：confirmed\n- 最終 Prompt：confirmed\n- 正式生圖：in-progress\n"
+
+
+def quiet(function, *args):
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        code = function(*args)
+    return code, out.getvalue()
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        (self.base / "visual-dna.yaml").write_text("style: test", encoding="utf-8")
+        self.spec = {
+            "schema": "infographic-v1", "canvas": {"width": 1200, "height": 900},
+            "mode": "plate", "alt_text": "三個步驟", "style_ref": "visual-dna.yaml",
+            "palette": {"text": "1F1F1F", "background": "FFFFFF"}, "font_family": ["Helvetica"],
+            "sources": [], "datasets": [],
+            "sections": [{"id": "flow", "relation": "process", "layout": "steps", "text": "備課三步",
+                          "items": ["定任務", "選畫面", "寫講稿"],
+                          "zone": {"x": 40, "y": 40, "width": 1100, "height": 800}}]}
+
+    def write_yaml(self, spec):
+        import yaml
+        path = self.base / "infographic.yaml"
+        path.write_text(yaml.safe_dump(spec, allow_unicode=True), encoding="utf-8")
+        return path
+
+
+class ShapeAndBudgetTests(Base):
+    def test_valid_steps_render_numbered_items(self):
+        INFOGRAPHIC.validate_spec(self.spec, self.base)
+        out = self.base / "o.svg"
+        INFOGRAPHIC.render_svg(self.spec, out)
+        INFOGRAPHIC.validate_svg(out, self.spec)
+        text = out.read_text(encoding="utf-8")
+        self.assertIn("1. 定任務", text)
+        self.assertIn('font-family="Helvetica, sans-serif"', text)
+
+    def test_relation_layout_mismatch(self):
+        self.spec["sections"][0]["relation"] = "timeline"
+        self.spec["sections"][0]["layout"] = "text"
+        with self.assertRaisesRegex(ValueError, "只能配"):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+
+    def test_step_budget(self):
+        self.spec["sections"][0]["items"] = ["一", "二"]
+        with self.assertRaisesRegex(ValueError, "3–7"):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+        self.spec["sections"][0]["items"] = [f"步驟{i}" for i in range(8)]
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+
+    def test_comparison_needs_two_groups(self):
+        section = {"id": "a", "relation": "comparison", "layout": "comparison", "text": "甲方案",
+                   "items": ["快", "便宜"], "zone": {"x": 40, "y": 40, "width": 500, "height": 400}}
+        self.spec["sections"] = [section]
+        with self.assertRaisesRegex(ValueError, "剛好兩個"):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+        other = deepcopy(section)
+        other.update(id="b", text="乙方案", zone={"x": 600, "y": 40, "width": 500, "height": 400})
+        self.spec["sections"].append(other)
+        INFOGRAPHIC.validate_spec(self.spec, self.base)
+
+    def test_copy_budgets(self):
+        self.spec["sections"][0]["text"] = "這是一個超過二十四個字的區塊標題會被擋下來因為太長了真的太長"
+        with self.assertRaisesRegex(ValueError, "24"):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+        self.spec["sections"][0]["text"] = "備課三步"
+        self.spec["sections"][0]["items"] = ["很長的步驟說明" * 35, "第二步", "第三步"]
+        with self.assertRaisesRegex(ValueError, "220"):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+
+    def test_items_must_be_strings(self):
+        self.spec["sections"][0]["items"] = ["定任務", 3, "寫講稿"]
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.validate_spec(self.spec, self.base)
+
+
+class ThumbnailTests(Base):
+    def test_renderer_scales_fonts_with_canvas(self):
+        self.spec["canvas"] = {"width": 3200, "height": 2400}
+        self.spec["sections"][0]["zone"] = {"x": 80, "y": 80, "width": 3000, "height": 2200}
+        out = self.base / "big.svg"
+        INFOGRAPHIC.render_svg(self.spec, out)
+        INFOGRAPHIC.validate_svg(out, self.spec)
+        sizes = [float(e.get("font-size")) for e in ElementTree.parse(out).iter() if e.get("font-size")]
+        self.assertGreaterEqual(min(sizes), INFOGRAPHIC.min_text_px(3200))
+        self.assertEqual(INFOGRAPHIC.min_text_px(3200), 64)
+
+    def test_small_or_missing_font_size_rejected(self):
+        out = self.base / "o.svg"
+        INFOGRAPHIC.render_svg(self.spec, out)
+        root = ElementTree.fromstring(out.read_bytes())
+        texts = [e for e in root.iter() if e.tag.endswith("text")]
+        texts[1].set("font-size", "18")
+        out.write_bytes(ElementTree.tostring(root))
+        with self.assertRaisesRegex(ValueError, "太小"):
+            INFOGRAPHIC.validate_svg(out, self.spec)
+        del texts[1].attrib["font-size"]
+        out.write_bytes(ElementTree.tostring(root))
+        with self.assertRaisesRegex(ValueError, "明確字級"):
+            INFOGRAPHIC.validate_svg(out, self.spec)
+
+    def test_missing_item_rejected(self):
+        out = self.base / "o.svg"
+        INFOGRAPHIC.render_svg(self.spec, out)
+        self.spec["sections"][0]["items"][1] = "換一個"
+        with self.assertRaisesRegex(ValueError, "項目"):
+            INFOGRAPHIC.validate_svg(out, self.spec)
+
+    def test_zone_too_small_or_narrow(self):
+        self.spec["sections"][0]["zone"] = {"x": 40, "y": 40, "width": 1100, "height": 90}
+        with self.assertRaisesRegex(ValueError, "放不下"):
+            INFOGRAPHIC.render_svg(self.spec, self.base / "a.svg")
+        self.spec["sections"][0]["zone"] = {"x": 40, "y": 40, "width": 90, "height": 800}
+        with self.assertRaisesRegex(ValueError, "寬度"):
+            INFOGRAPHIC.render_svg(self.spec, self.base / "b.svg")
+
+
+class RecordAndApprovalTests(Base):
+    def make_plate(self, prompt):
+        from PIL import Image
+        plate = self.base / "plate.png"
+        Image.new("RGB", (1200, 900), (240, 240, 230)).save(plate)
+        record = {"schema": "ai-image-record-v1", "image": "plate.png",
+                  "sha256": hashlib.sha256(plate.read_bytes()).hexdigest(), "engine": "codex-cli", "prompt": prompt}
+        (self.base / "plate.png.ai.json").write_text(json.dumps(record), encoding="utf-8")
+        return plate
+
+    def approvals(self, text=CONFIRMED):
+        path = self.base / "approval.md"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def run_cli(self, *extra):
+        return quiet(INFOGRAPHIC.main, [str(self.write_yaml(self.spec)), *map(str, extra)])
+
+    def test_plate_needs_approvals_record_and_rules(self):
+        plate = self.make_plate("calm paper texture. " + INFOGRAPHIC.PLATE_RULES)
+        code, out = self.run_cli("--plate", plate, "--render-svg", self.base / "a.svg")
+        self.assertEqual(code, 1)
+        self.assertIn("--approvals", out)
+        code, out = self.run_cli("--plate", plate, "--render-svg", self.base / "b.svg",
+                                 "--approvals", self.approvals(CONFIRMED.replace("最終 Prompt：confirmed", "最終 Prompt：pending")))
+        self.assertEqual(code, 1)
+        self.assertIn("最終 Prompt", out)
+        code, out = self.run_cli("--plate", plate, "--render-svg", self.base / "c.svg", "--approvals", self.approvals())
+        self.assertEqual(code, 0, out)
+
+    def test_plate_prompt_without_rules_or_stale_record(self):
+        plate = self.make_plate("calm paper texture with a bar chart")
+        code, out = self.run_cli("--plate", plate, "--render-svg", self.base / "a.svg", "--approvals", self.approvals())
+        self.assertEqual(code, 1)
+        self.assertIn("禁項段", out)
+        plate = self.make_plate(INFOGRAPHIC.PLATE_RULES)
+        from PIL import Image
+        Image.new("RGB", (1200, 900), (0, 0, 0)).save(plate)
+        code, out = self.run_cli("--plate", plate, "--render-svg", self.base / "b.svg", "--approvals", self.approvals())
+        self.assertEqual(code, 1)
+        self.assertIn("對不上", out)
+        code, out = self.run_cli("--plate", plate, "--render-svg", self.base / "c.svg", "--approvals", self.approvals(),
+                                 "--user-plate")
+        self.assertEqual(code, 0, out)
+
+    def test_native_draft_needs_no_approvals(self):
+        code, out = self.run_cli("--render-svg", self.base / "draft.svg")
+        self.assertEqual(code, 0, out)
+
+    def test_draft_preview_with_plate_skips_gates(self):
+        plate = self.make_plate("a preview plate without the rules block")
+        code, out = self.run_cli("--plate", plate, "--render-svg", self.base / "preview.svg", "--draft")
+        self.assertEqual(code, 0, out)
+        self.assertIn('"draft": true', out)
+
+    def test_handoff_check(self):
+        log = self.approvals(CONFIRMED.replace("in-progress", "not-started"))
+        self.assertEqual(APPROVALS(log, for_handoff=True), [])
+        self.assertTrue(APPROVALS(self.approvals(), for_handoff=True))
+        self.assertEqual(APPROVALS(self.approvals(), for_handoff=False), [])
+        self.assertTrue(APPROVALS(self.base / "none.md"))
+
+    def test_baked_artifact_prompt_must_list_texts(self):
+        from PIL import Image
+        self.spec["mode"] = "baked"
+        art = self.base / "final.png"
+        Image.new("RGB", (1200, 900), (250, 250, 250)).save(art)
+        record = {"schema": "ai-image-record-v1", "sha256": hashlib.sha256(art.read_bytes()).hexdigest(),
+                  "prompt": "Render exactly: 備課三步 | 定任務 | 選畫面"}
+        (self.base / "final.png.ai.json").write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+        code, out = self.run_cli("--artifact", art, "--approvals", self.approvals())
+        self.assertEqual(code, 1)
+        self.assertIn("寫講稿", out)
+        record["prompt"] += " | 寫講稿"
+        (self.base / "final.png.ai.json").write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(self.run_cli("--artifact", art, "--approvals", self.approvals())[0], 0)
+
+
+class FontAndRasterTests(Base):
+    def test_resolve_svg_font(self):
+        root = ElementTree.fromstring('<svg xmlns="http://www.w3.org/2000/svg" font-family="Missing Font, Yuanti TC, sans-serif"/>')
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(INFOGRAPHIC.resolve_svg_font(root, [["Yuanti TC", "圓體-繁"]]), "Yuanti TC")
+        self.assertIn("Missing Font", out.getvalue())
+        with self.assertRaises(ValueError):
+            INFOGRAPHIC.resolve_svg_font(root, [["Helvetica"]])
+        generic = ElementTree.fromstring('<svg xmlns="http://www.w3.org/2000/svg" font-family="sans-serif"/>')
+        with self.assertRaisesRegex(ValueError, "font_family"):
+            INFOGRAPHIC.resolve_svg_font(generic, [["Helvetica"]])
+
+    @unittest.skipUnless(os.environ.get("RUN_CHROME_TEST") == "1", "set RUN_CHROME_TEST=1 to run Chrome headless")
+    def test_rasterize_with_chrome(self):
+        approvals = self.base / "approval.md"
+        approvals.write_text(CONFIRMED, encoding="utf-8")
+        code, out = quiet(INFOGRAPHIC.main, [str(self.write_yaml(self.spec)), "--render-svg", str(self.base / "f.svg"),
+                                             "--approvals", str(approvals), "--rasterize", str(self.base / "f.png")])
+        self.assertEqual(code, 0, out)
+        from PIL import Image
+        with Image.open(self.base / "f.png") as image:
+            self.assertEqual(image.size, (1200, 900))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_TESTS_TEST_INFOGRAPHIC_CHECKS_PY_4E04CC99B6
 
 test -f "{{SYNC_ROOT}}/skills/visual-prompt-kit/SKILL.md" && echo "visual-prompt-kit installed for Codex, Claude, and AntiGravity"
 ````

@@ -89,6 +89,8 @@ def main() -> int:
     text = item.read_text(encoding="utf-8")
     identical = differs = missing = 0
 
+    # Same table as EXCLUDED_SKILL_FILES in sync-lazypack-embeds.py: downloaded at install time.
+    skipped = {"social-cards": {"assets/fonts/NotoSansTC-Regular.otf", "assets/fonts/NotoSansTC-Bold.otf"}}.get(args.skill, set())
     for current, directories, filenames in os.walk(source):
         directories[:] = sorted(d for d in directories if d not in SKIP_DIRS)
         for filename in sorted(filenames):
@@ -96,6 +98,8 @@ def main() -> int:
                 continue
             path = Path(current) / filename
             relative = path.relative_to(source).as_posix()
+            if relative in skipped:
+                continue
             marker = delimiter(args.skill, relative)
             head = f"cat > \"{{{{SYNC_ROOT}}}}/skills/{args.skill}/{relative}\" <<'{marker}'\n"
             start = text.find(head)

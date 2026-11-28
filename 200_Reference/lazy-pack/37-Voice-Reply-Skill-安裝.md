@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.4.12"
-  last-updated: "2026-11-26"
+  version: "0.5.0"
+  last-updated: "2026-11-28"
 ---
 
 # Voice Reply
@@ -367,6 +367,28 @@ here. The flags that pick each route, and behaviour only this script defines:
 Breeze Blue's free plan grants credits only when the user claims them by hand
 each day. When the balance is empty the narration and clone routes simply move
 to the next engine; do not automate the daily claim.
+
+## Taiwanese Text (stop and ask)
+
+Every engine on every route above reads Mandarin, cloned voices and `--engine say`
+included. Taiwanese (台語／臺語) characters come out in Mandarin readings, and
+Tâi-lô text is read as letters. So Taiwanese is not voiced here at all:
+
+- When the user asks for Taiwanese, or the text is Taiwanese, do not run any route
+  and do not ask the gender question yet. Say that these engines would misread it,
+  and ask whether to use the Taiwanese tool `taigi-teaching-agent` (LazyPack Item
+  35). Tell the user before they choose: its sentence engine (iThuan) is a free demo
+  cloud service that receives the Tâi-lô text and is rate-limited; single words use
+  the Ministry of Education dictionary recordings; audio for teaching needs a
+  Taiwanese-language teacher's review. This skill does not drive that tool.
+- The script enforces the same stop: text with Tâi-lô/POJ marks, or with two or more
+  words found only in written Taiwanese (for example 啥物、按怎、今仔日), ends with
+  `stop=taigi-ask` and exit 3 before any engine runs (`--lang nan` forces the stop).
+  A Mandarin sentence that quotes one Taiwanese word still reads.
+- If the user says the text is Mandarin after all, rerun with `--lang zh` (a batch:
+  `VOICE_REPLY_LANG=zh` for that one script, never in a shell profile).
+- A Mandarin explanation of a Taiwanese lesson is ordinary Mandarin narration; only
+  the Taiwanese words and example sentences need the other tool.
 
 ## ElevenLabs Step (ask first)
 
@@ -542,6 +564,7 @@ Speaking with a consented cloned voice uses `--breeze-profile` (order in `knowle
 
 ## Operating Steps
 
+0. If the request or the text is Taiwanese, stop here: see Taiwanese Text above.
 1. Resolve the voice-gender gate:
    - if the user already requested a female or male voice, do not ask again;
    - otherwise ask one concise question: "這次要使用女聲還是男聲？";
@@ -551,6 +574,9 @@ Speaking with a consented cloned voice uses `--breeze-profile` (order in `knowle
    - Keep it concise, usually 50-250 Chinese characters for interactive reply.
    - Use natural Traditional Chinese.
    - Speak conclusions and next steps; leave long detail in text.
+   - Write numbers the way they are said, in Chinese characters (五十頁, 百分之三十,
+     零點八一秒), so no engine has to guess how to read a date, decimal or ratio. This
+     is only for the text sent to the engine; the written reply keeps its digits.
    - Avoid reading secrets, API keys, private tokens, personal IDs, or sensitive private material aloud unless the user explicitly asks and the context is safe.
 3. Run the script with the local command:
 
@@ -565,15 +591,21 @@ voice-reply --voice-gender male "這是一段男聲語音回覆測試。"
 voice-reply --voice-gender female --file script.txt
 ```
 
-5. To keep an audio file (`--out` only saves it, on every route; nothing plays):
+5. To keep an audio file (`--out` only saves it, on every route; nothing plays).
+   When the user wants to hear it and keep it ("念出來，也存起來"), add `--play`: the
+   saved take plays once, without a second synthesis or a second cloud call.
+   Batch scripts (`narrate_lines.py`, video skills) keep `--out` alone.
 
 ```bash
 voice-reply --voice-gender male --out narration.mp3 --file script.txt
+voice-reply --voice-gender female --out reply.mp3 --play "念出來並存檔"
 ```
 
 6. Report briefly:
    - mode used: `ming-file`, `breezyvoice-file`, `elevenlabs-file`, `breeze-file`, `drama3-file`, `drama3-local-file`, `voxcpm2-local-clone`, `edge-stream`, `edge-file`, `macos-neural`, or `say`
-   - output file path if `--out` was requested
+   - output file path if `--out` was requested (with `--play`, the line
+     `play=after-save file=...`; `play=skipped reason=...` means it was saved but not played)
+   - `stop=taigi-ask`: nothing was voiced; relay the question in Taiwanese Text above
    - any fallback that occurred; an Edge failure reason carries `edge-tts=<version>`,
      and a 403 adds an upgrade hint, because Microsoft rejects outdated edge-tts
      clients. Rerun the installer, then retry.
@@ -688,6 +720,8 @@ voice-reply --voice-gender female --voice zh-TW-HsiaoYuNeural "明確覆寫 Edge
 voice-reply --engine say --voice-gender male "本機男聲測試"
 voice-reply --engine say --say-voice Meijia "macOS say 測試"
 voice-reply --voice-gender female --out narration.mp3 --file script.txt
+voice-reply --voice-gender female --out reply.mp3 --play "存檔後播一次"
+voice-reply --lang zh --voice-gender female "使用者確認這段是華語"   # 略過臺語防呆
 voice-reply --list-edge-voices
 voice-reply --list-macos-voices
 ```
@@ -835,7 +869,9 @@ voice-reply --engine say --say-voice Meijia --dry-run "指定 say 聲音"  # 明
 voice-reply --engine say --voice-gender male --dry-run "男聲本機測試"    # 預期 mode=macos-neural voice=Chenghan
 voice-reply --engine say --voice-gender female --dry-run "女聲本機測試"  # 預期 mode=macos-neural voice=Shufen
 voice-reply --list-macos-voices
-python3 {{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py  # 離線單元測試：失敗原因與 --no-fallback，不呼叫任何 TTS 服務
+voice-reply --voice-gender female --dry-run "逐家好，今仔日欲學啥物？"  # 預期 stop=taigi-ask、exit 3，不合成
+voice-reply --voice-gender female --dry-run --out /tmp/play-test.mp3 --play "存檔並播放測試"  # 預期 dry-run play=after-save
+python3 {{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py  # 離線單元測試：失敗原因、--no-fallback、臺語防呆與 --play，不呼叫任何 TTS 服務
 ```
 
 For a real playback smoke test:
@@ -1017,6 +1053,21 @@ Codex/macOS changes:
 - Add Fish Audio Drama 3 (REST `POST /v1/tts` with the `model: drama-3` header, no SDK) as an opt-in route only (`--engine drama3`), because it is paid per character and its direction markup would be read aloud by other engines. There is no built-in voice: the user picks a female and a male voice by listening, and `fish-voice pick` stores them in a private config outside the skill.
 - Add a self-hosted Drama 3 backend (`--drama3-backend local`): the official fish-speech API server (same `/v1/tts` request as the cloud) or SGLang-Omni (`/v1/audio/speech` with an inline reference clip). It never falls back to a cloud engine, and `drama3_local.py` checks the hardware before anything is downloaded.
 - Keep a privacy boundary: ElevenLabs, Breeze Blue, Fish Audio, and Edge-TTS send text to cloud services; the on-device macOS voices do not, and neither does a local Drama 3 server on this machine.
+
+Closed on 2026-11-28 (upstream `af08c4f`, rewritten in our own words):
+
+- The spoken script writes numbers in Chinese characters; only the text sent to the
+  engine changes (step 2 of `SKILL.md`).
+- "Read it and keep it": upstream keeps the file and plays it. Here `--out` still only
+  saves (batch scripts depend on that), and `--play` plays the saved take once, with no
+  second synthesis.
+- Not taken: playing ordinary replies in the background while the text reply is
+  written. Arry kept the current behaviour (2026-11-28); revisit only on request.
+
+Added here, not upstream: a Taiwanese guard. The upstream Taiwanese teaching project
+(`taigi-teaching-agent`) feeds Taiwanese only to Taiwanese engines, and every engine in
+this skill reads Mandarin, so Taiwanese text stops with `stop=taigi-ask` (exit 3)
+until the user picks that tool or confirms the text is Mandarin (`--lang zh`).
 
 Ask for female or male before TTS unless the request already specifies it.
 Runtime priority: the current order of every route is in `knowledge/聲音生成路由.md`;
@@ -2166,8 +2217,11 @@ on a 48GB+ Apple Silicon Mac, media-asset-kit's MLX runner (server "mlx").
    osascript; if that voice is missing, the female route uses say (Meijia) and the
    male route stops with an error instead of changing voice.
 
-With --out every route only saves the file; without it, the audio plays.
+With --out every route only saves the file (add --play to hear the saved take); without it,
+the audio plays.
 With --no-fallback only the starting engine runs; a failure exits 1 with its reason.
+Taiwanese text (Tai-lo marks or several Taiwanese-only words) stops with exit 3 and
+stop=taigi-ask before any engine runs: every engine here reads Mandarin. --lang zh reads it anyway.
 """
 
 from __future__ import annotations
@@ -2254,6 +2308,30 @@ ELEVENLABS_MALE_VOICE_ENV = "VOICE_REPLY_ELEVENLABS_MALE_VOICE_ID"
 ELEVENLABS_MODES = ("ask", "browser", "api-default", "skip")
 ELEVENLABS_ASK_EXIT = 3
 DRAMA3_MARKUP = re.compile(r"\[[^\]\n]*\]|<\|[^|>]*\|>|</?[A-Za-z][A-Za-z-]*>")
+# Taiwanese guard (2026-11-28): every engine on every route here speaks Mandarin, so Taiwanese text
+# would come out in Mandarin readings. Such text stops with exit 3, like the other "ask the user"
+# stops, until the user picks the Taiwanese tool (LazyPack Item 35) or says the text is Mandarin.
+LANG_MODES = ("auto", "zh", "nan")
+TAIGI_ASK_EXIT = 3
+# Romanization marks Mandarin pinyin never uses: Tai-lo/POJ 8th-tone vertical line (U+030D),
+# POJ's o-dot (U+0358) and nasal superscript n (U+207F).
+TAIGI_ROMAN_MARKS = re.compile("[̍͘ⁿ]")
+_LATIN = "A-Za-zÀ-ɏ"
+TAIGI_ROMAN_PATTERNS = (
+    # tone-number Tai-lo joined by hyphens: tai5-gi2, tsiah8-png7
+    re.compile(r"(?<![A-Za-z0-9])[A-Za-z]+[1-9](?:-{1,2}[A-Za-z]+[1-9])+(?![A-Za-z0-9])"),
+    # a circumflex (Tai-lo 5th tone) inside hyphen-joined syllables: Tâi-gí
+    re.compile(f"[{_LATIN}]*[âêîôûÂÊÎÔÛ][{_LATIN}]*-+[{_LATIN}]"
+               f"|[{_LATIN}]-+[{_LATIN}]*[âêîôûÂÊÎÔÛ]"),
+)
+# Words of written Taiwanese (Ministry of Education characters) that written Mandarin does not
+# use. Mandarin look-alikes were left out on purpose: 有影(響), (勇)敢有, 會曉(得), 意猶未(盡).
+TAIGI_WORDS = (
+    "𪜶", "佮", "恁", "毋是", "毋知", "毋通", "毋過", "毋好", "毋免", "袂曉", "袂使", "袂記",
+    "啥物", "按怎", "這馬", "逐家", "今仔日", "明仔載", "昨昏", "佗位", "啥人", "囡仔", "遮爾",
+    "遐爾", "佇遮", "佇遐", "佇咧", "足濟", "真濟", "厝邊", "阮兜", "攏是",
+)
+CJK_CHAR = re.compile("[㐀-鿿\U00020000-\U0002ffff]")
 
 
 def parse_args() -> argparse.Namespace:
@@ -2268,7 +2346,24 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--out",
         "-o",
-        help="Save the audio to this file without playing it. Implies whole-file mode.",
+        help="Save the audio to this file without playing it (add --play to hear it too). Implies whole-file mode.",
+    )
+    parser.add_argument(
+        "--play",
+        action="store_true",
+        help=(
+            "With --out: also play the saved file once it is written. One synthesis, so nothing is "
+            "sent to a cloud engine twice. Without --out the audio plays anyway."
+        ),
+    )
+    parser.add_argument(
+        "--lang",
+        default=os.environ.get("VOICE_REPLY_LANG") or "auto",
+        help=(
+            "auto (default) stops with exit 3 when the text looks Taiwanese, since every engine here "
+            "reads Mandarin; zh = the user confirmed the text is Mandarin, read it; nan = the user asked "
+            "for Taiwanese, stop and ask. Env VOICE_REPLY_LANG passes one choice to a batch (per job only)."
+        ),
     )
     parser.add_argument(
         "--voice",
@@ -3109,6 +3204,67 @@ def read_text(args: argparse.Namespace) -> str:
     return ""
 
 
+def taigi_signals(text: str) -> list[str]:
+    """Why the text looks like Taiwanese; empty when it reads as Mandarin.
+
+    Romanization (Tai-lo / POJ marks) is enough on its own. Taiwanese characters need two different
+    words, or one word that makes up a third of a short text (逐家好), so a Mandarin sentence that
+    quotes a single Taiwanese word still reads.
+    """
+    signals = []
+    if TAIGI_ROMAN_MARKS.search(text) or any(p.search(text) for p in TAIGI_ROMAN_PATTERNS):
+        signals.append("romanization")
+    words = [w for w in TAIGI_WORDS if w in text]
+    cjk = len(CJK_CHAR.findall(text))
+    covered = sum(len(w) * text.count(w) for w in words)
+    if len(words) >= 2 or (words and cjk and covered * 3 >= cjk):
+        signals.append("hanzi:" + ",".join(words))
+    return signals
+
+
+def taigi_stop(text: str, args: argparse.Namespace) -> str | None:
+    """The stop line for Taiwanese text, or None when the route may speak it."""
+    if args.lang == "zh":
+        return None
+    signals = ["lang=nan"] if args.lang == "nan" else taigi_signals(text)
+    if not signals:
+        return None
+    return (
+        f"stop=taigi-ask signals={';'.join(signals)} engines=mandarin-only -> every voice-reply engine reads "
+        "Mandarin, so Taiwanese would come out in Mandarin readings. Do not synthesize. Ask the user whether "
+        "to use the Taiwanese tool taigi-teaching-agent (LazyPack Item 35: words from the Ministry of "
+        "Education dictionary recordings; whole sentences from the iThuan demo service, which receives the "
+        "Tai-lo text in the cloud; teaching audio needs a Taiwanese-language teacher's review). If the user "
+        "says the text is Mandarin, rerun with --lang zh (batches: VOICE_REPLY_LANG=zh for that script only)."
+    )
+
+
+def saved_output(out: str) -> Path | None:
+    """The file --out produced; the on-device routes may switch the suffix to .caf / .aiff."""
+    target = Path(out).expanduser()
+    for cand in (target, target.with_suffix(".caf"), target.with_suffix(".aiff")):
+        if cand.is_file():
+            return cand
+    return None
+
+
+def play_saved(args: argparse.Namespace) -> None:
+    """--out --play: play the file that was just saved; the take is never synthesized twice."""
+    player = find_file_player()
+    if args.dry_run:
+        print(f"dry-run play=after-save player={Path(player).name if player else 'none'}")
+        return
+    path = saved_output(args.out)
+    if not path:
+        print("play=skipped reason=output-missing", file=sys.stderr)
+        return
+    if not player:
+        print("play=skipped reason=no-player (afplay, ffplay or mpv)", file=sys.stderr)
+        return
+    play_file(path)
+    print(f"play=after-save file={path}")
+
+
 def find_stream_player() -> list[str] | None:
     mpv = shutil.which("mpv")
     if mpv:
@@ -3751,6 +3907,15 @@ def stop_without_fallback(msg: str) -> int:
 
 async def run() -> int:
     args = parse_args()
+    code = await speak(args)
+    listing = any((args.list_macos_voices, args.list_edge_voices, args.list_breeze_voices,
+                   args.list_ref_sets, args.save_ref_set))
+    if code == 0 and args.play and args.out and not listing:
+        play_saved(args)
+    return code
+
+
+async def speak(args: argparse.Namespace) -> int:
     if args.list_macos_voices:
         return list_macos_voices()
     if args.list_edge_voices:
@@ -3782,6 +3947,19 @@ async def run() -> int:
         print(f"--elevenlabs must be one of {', '.join(ELEVENLABS_MODES)}.", file=sys.stderr)
         return 2
 
+    if args.lang not in LANG_MODES:
+        print(f"--lang must be one of {', '.join(LANG_MODES)}.", file=sys.stderr)
+        return 2
+
+    # Taiwanese text stops before the gender question: no route here can speak it anyway.
+    # Text from stdin is only read after the usage checks below, as before.
+    early_text = read_text(args) if (args.text or args.file) else None
+    if early_text is not None:
+        stop = taigi_stop(early_text, args)
+        if stop:
+            print(stop, file=sys.stderr)
+            return TAIGI_ASK_EXIT
+
     if not args.voice_gender and not (args.engine == "say" and args.say_voice):
         print(
             "Voice gender required. Ask the user to choose female or male, "
@@ -3802,10 +3980,15 @@ async def run() -> int:
         print(problem, file=sys.stderr)
         return 2
 
-    text = read_text(args)
+    text = early_text if early_text is not None else read_text(args)
     if not text:
         print("No text provided. Use positional text, --file, or stdin.", file=sys.stderr)
         return 2
+    if early_text is None:
+        stop = taigi_stop(text, args)
+        if stop:
+            print(stop, file=sys.stderr)
+            return TAIGI_ASK_EXIT
 
     if args.engine == "say":
         ok, msg = macos_local(text, args)
@@ -4594,6 +4777,152 @@ class GenderRequiredTests(unittest.TestCase):
             code, out, _ = run_cli("--engine", "say", "--say-voice", "Meijia", "--dry-run", "測試")
         self.assertEqual(code, 0)
         self.assertIn("mode=say voice=Meijia", out)
+
+
+class FakeStdin(io.StringIO):
+    def isatty(self) -> bool:
+        return False
+
+
+class TaigiGuardTests(unittest.TestCase):
+    """2026-11-28: every engine reads Mandarin, so Taiwanese text stops (exit 3) before any engine runs."""
+
+    def assert_stops(self, *argv: str, signal: str = "") -> str:
+        with mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")), \
+                mock.patch.object(vr, "edge_file", must_not_run_async("edge_file")), \
+                mock.patch.object(vr, "macos_local", must_not_run("macos_local")), \
+                mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")):
+            code, out, err = run_cli(*argv)
+        self.assertEqual(code, vr.TAIGI_ASK_EXIT, err)
+        self.assertIn("stop=taigi-ask", err)
+        self.assertIn(signal, err)
+        self.assertIn("--lang zh", err)
+        self.assertEqual(out, "")
+        return err
+
+    def test_tailo_and_poj_romanization_stop(self) -> None:
+        for text in ("Tâi-gí", "Lán lâi tsia̍h-pn̄g", "Pe̍h-ōe-jī", "tsiah8-png7 a1", "Tâi-oân"):
+            with self.subTest(text=text):
+                self.assert_stops("--voice-gender", "female", text, signal="romanization")
+
+    def test_taiwanese_characters_stop(self) -> None:
+        for text in ("今仔日天氣真好，逐家出去行行。", "逐家好", "啥物代誌？", "你欲去佗位？毋知影。"):
+            with self.subTest(text=text):
+                self.assert_stops("--voice-gender", "male", text, signal="hanzi:")
+
+    def test_every_route_stops_including_on_device_and_narration(self) -> None:
+        for extra in (["--engine", "say"], ["--use", "narration"], ["--engine", "breeze"]):
+            with self.subTest(route=extra):
+                self.assert_stops(*extra, "--voice-gender", "female", "逐家好，今仔日欲學啥物？")
+
+    def test_stop_comes_before_the_gender_question(self) -> None:
+        self.assert_stops("--dry-run", "啥物代誌？按怎講？", signal="hanzi:啥物,按怎")
+
+    def test_text_from_stdin_is_checked_too(self) -> None:
+        with mock.patch.object(vr.sys, "stdin", FakeStdin("逐家好，這馬開始上課。")):
+            self.assert_stops("--voice-gender", "female", signal="hanzi:")
+
+    def test_lang_nan_stops_even_on_mandarin_text(self) -> None:
+        self.assert_stops("--lang", "nan", "--voice-gender", "female", "你好", signal="signals=lang=nan")
+
+    def test_mandarin_lookalikes_and_one_quoted_word_still_read(self) -> None:
+        for text in ("這有影響嗎？他很勇敢有擔當，你會曉得的。意猶未盡，毋庸置疑。",
+                     "「逐家」是臺語的大家，今天我們來認識這個詞的意思與用法。",
+                     "逐家逐戶拜訪民眾，了解大家的需求。",
+                     "Ni hao, this is pinyin nǐ hǎo and a date 2026-11-28."):
+            with self.subTest(text=text):
+                self.assertEqual(vr.taigi_signals(text), [])
+        edge = mock.AsyncMock(return_value=(True, "mode=edge-stream voice=zh-TW-HsiaoChenNeural"))
+        with mock.patch.object(vr, "edge_stream", edge):
+            code, out, _ = run_cli("--voice-gender", "female", "「逐家」是臺語的大家，今天我們來認識這個詞的意思與用法。")
+        self.assertEqual(code, 0)
+        self.assertIn("mode=edge-stream", out)
+
+    def test_lang_zh_reads_after_the_user_confirms(self) -> None:
+        edge = mock.AsyncMock(return_value=(True, "mode=edge-stream voice=zh-TW-HsiaoChenNeural"))
+        with mock.patch.object(vr, "edge_stream", edge):
+            code, out, err = run_cli("--lang", "zh", "--voice-gender", "female", "逐家好")
+        self.assertEqual(code, 0, err)
+        self.assertIn("mode=edge-stream", out)
+
+    def test_lang_from_environment_and_bad_value(self) -> None:
+        with mock.patch.object(sys, "argv", ["voice_reply.py", "--voice-gender", "female", "x"]), \
+                mock.patch.dict(os.environ, {"VOICE_REPLY_LANG": "zh"}):
+            self.assertEqual(vr.parse_args().lang, "zh")
+        code, _, err = run_cli("--lang", "tw", "--voice-gender", "female", "測試")
+        self.assertEqual(code, 2)
+        self.assertIn("--lang must be one of", err)
+
+
+class PlayAfterSaveTests(unittest.TestCase):
+    """--out --play: the take is saved, then played once; nothing is synthesized twice."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = Path(tmp.name) / "line.mp3"
+
+    def edge_writes(self, path: Path):
+        async def fake(text, args):
+            path.write_bytes(b"ID3")
+            return True, f"mode=edge-file voice={args.voice} output={args.out}"
+        return mock.AsyncMock(side_effect=fake)
+
+    def test_out_with_play_plays_the_saved_take(self) -> None:
+        player = mock.Mock()
+        with mock.patch.object(vr, "edge_file", self.edge_writes(self.out)), \
+                mock.patch.object(vr, "find_file_player", return_value="/usr/bin/afplay"), \
+                mock.patch.object(vr, "play_file", player):
+            code, out, err = run_cli("--voice-gender", "female", "--out", str(self.out), "--play", "測試")
+        self.assertEqual(code, 0, err)
+        player.assert_called_once_with(self.out)
+        self.assertIn("mode=edge-file", out)
+        self.assertIn(f"play=after-save file={self.out}", out)
+
+    def test_out_alone_stays_silent(self) -> None:
+        with mock.patch.object(vr, "edge_file", self.edge_writes(self.out)), \
+                mock.patch.object(vr, "play_file", must_not_run("play_file")):
+            code, out, _ = run_cli("--voice-gender", "female", "--out", str(self.out), "測試")
+        self.assertEqual(code, 0)
+        self.assertNotIn("play=", out)
+
+    def test_on_device_suffix_switch_is_found(self) -> None:
+        caf = self.out.with_suffix(".caf")
+
+        def neural(text, args):
+            caf.write_bytes(b"caff")
+            return True, f"mode=macos-neural voice=Shufen output={caf}"
+
+        player = mock.Mock()
+        with mock.patch.object(vr, "macos_neural_file", neural), \
+                mock.patch.object(vr, "find_file_player", return_value="/usr/bin/afplay"), \
+                mock.patch.object(vr, "play_file", player):
+            code, out, err = run_cli("--engine", "say", "--voice-gender", "female", "--out", str(self.out),
+                                     "--play", "機密測試")
+        self.assertEqual(code, 0, err)
+        player.assert_called_once_with(caf)
+
+    def test_dry_run_reports_without_playing(self) -> None:
+        dry = mock.AsyncMock(return_value=(True, "dry-run mode=edge-file voice=zh-TW-YunJheNeural output=x"))
+        with mock.patch.object(vr, "edge_file", dry), \
+                mock.patch.object(vr, "find_file_player", return_value="/usr/bin/afplay"), \
+                mock.patch.object(vr, "play_file", must_not_run("play_file")):
+            code, out, _ = run_cli("--voice-gender", "male", "--dry-run", "--out", str(self.out), "--play", "測試")
+        self.assertEqual(code, 0)
+        self.assertIn("dry-run play=after-save player=afplay", out)
+
+    def test_failed_take_or_missing_player_never_plays(self) -> None:
+        with mock.patch.object(vr, "edge_file", mock.AsyncMock(return_value=(False, "edge-file-failed:X"))), \
+                mock.patch.object(vr, "macos_local", mock.Mock(return_value=(False, "macos-neural-failed:Y"))), \
+                mock.patch.object(vr, "play_file", must_not_run("play_file")):
+            code, _, _ = run_cli("--voice-gender", "female", "--out", str(self.out), "--play", "測試")
+        self.assertEqual(code, 1)
+        with mock.patch.object(vr, "edge_file", self.edge_writes(self.out)), \
+                mock.patch.object(vr, "find_file_player", return_value=None), \
+                mock.patch.object(vr, "play_file", must_not_run("play_file")):
+            code, _, err = run_cli("--voice-gender", "female", "--out", str(self.out), "--play", "測試")
+        self.assertEqual(code, 0)
+        self.assertIn("play=skipped reason=no-player", err)
 
 
 class BreezeSpeakerBoostTests(unittest.TestCase):

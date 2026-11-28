@@ -130,7 +130,7 @@ name: soil-motion-deck
 description: 製作 SOIL 動畫教學簡報與配套解說影片；使用者要簡報嵌動畫或把教材做成簡報時使用。
 metadata:
   short-description: SOIL 教學簡報與動畫影片
-  version: 0.2.3
+  version: 0.2.4
   last-updated: 2026-11-28
 ---
 
@@ -253,6 +253,7 @@ Windows PowerShell 將兩行 export 改為 `$env:HYPERFRAMES_SKIP_SKILLS='1'` �
 - 深淺深三明治：封面、行動頁、結語是深色，內容頁是淺色
 - 強調色和影片同一色系；淺色頁上用深一階、對比至少 4.5:1 的同色
 - 簡報和影片的數字、用語一致；講者備註含片段秒數、提問停頓與預期答案；練習題答案算過一次
+- 影片有數學內容時，交付前跑 `code-animation-video` 的數學檢查（`math_check.py verify`，見它的 `references/math-visuals.md`〈交片前的數學檢查〉），必須通過
 
 依 code-animation-video 完成影片審查。若 Agent 無法目視縮圖，需在交付紀錄中明說並提供總覽圖路徑。
 

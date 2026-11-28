@@ -77,6 +77,9 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
   - Arry 11-28 決定：這場當作已經跑通，不重拍、不重做（F10 偏色、快手勢糊掉都留著）；只要把上游的動作、審核機制與踩坑補齊，下次直接執行。
 - [x] 上游的人工關卡與自審接進 `film_mac.py`（Arry 11-28「上游有的動作、審核機制以及踩坑設定內容，你這邊就應該要做到」）：`run` 照上游關卡分段、每關自動跑上游的審片工具（`film_mac_qa.py`，報告在 `out/review/qa/<關卡>.md`），要修的停下（回傳 5），`--through-gates` 只在使用者明說時用；新增 `qa <資料夾> <關卡> [--check-only]`。Mac 補：`finger_sheet` 的 YOLO 路徑修補與 `ultralytics` 併入 `install h3local`、成片 `flashcheck` 的時間軸轉換、`gap_check` 只比重唱過的歌。微積分之戰用 `--check-only` 補跑四關（片子沒動）：閃爍 L04、頓挫 9、來回抖 22、糊邊 12、疑似拼圖 3 張皆誤報。`media-asset-kit` 0.22.0、`rap-battle` 0.5.0、`local-ai-short-film` 0.25.0，測試 14 個。
 - [x] 上游流程與審核機制再清點並全部補齊（Arry 11-28「全部一起補」）：13 個影像 repo 1150 條，缺 54、只寫在文件 40、自己文件錯 11，總表 `100_Todo/drafts/上游對照清點-20261128/總表.md`。補法：片多一個參考音關（`voices`）、對決多一個定妝關（`chars scenes` 與 `frames` 分開，Colab 同步分開）；對決拍前跑 `h3_shot.py --dry-run`；`--ver` 版本留存；`resing_lines.py` 替身、`film_subs.py`、`layout_sheet.py`；`transcribe_preferred` 預設帶 `--audio`、Groq 429／5xx 結束碼 7／8 等 17 項影片處理；SOIL／解說動畫的組裝檢查與音效對時。Arry 拍板：SOIL 與解說動畫原本不跟的項目、Colab 資料中心與多帳號維持不跟；燒字幕短版與結尾字卡不做。全新子代理獨立審查自審程式抓到 22 個錯與 8 個疑點，全部修好、補 32 個測試；修完重跑時又自己抓到兩處假通過（成片閃爍看結束代碼、拍的時候沒存提示詞警告就當成沒有警告），也修好：成片亮度跳 3 以上 211 格，抽看的都是範本的押韻特效；提示詞補查 47 鏡 100 條警告，和上游範例場相同。`media-asset-kit` 0.23.0、`rap-battle` 0.6.0、`local-ai-short-film` 0.26.0、`soil-motion-deck` 0.2.3、`code-animation-video` 0.6.1。
+- [x] 第二輪：簡報、聲音、影像其他技能的上游清點與補齊（Arry 11-28「全部清點」「照建議全部補」）：367 條，缺 69、只寫在文件 16、A 級 18，自我檢查 A 級 9，另修 LazyPack 三份安裝器的預設路徑自指與一次舊批次取代吃掉的斜線。HyperFrames 照上游 `4ea027eb2` 重建成 4 個技能，舊 11 個經 Arry 確認移到垃圾桶，加進 `vendor` 週一追蹤；共用 loader 加兩個 HyperFrames 環境變數。總表 `100_Todo/drafts/上游對照清點-20261128/第二輪/總表.md`。
+- [ ] 臺語完整路線：`voice-reply` 0.5.0 目前只會停下來問；Arry 決定會做臺語教材時，再補 `聲音生成路由.md` 的臺語路線、工具清單與能幹清單登錄、Item 35 的單詞／整句供應者與授權說明。
+- [ ] chezmoi source 有一個未 commit 的改動（loader 加 `HYPERFRAMES_SKIP_SKILLS`、`HYPERFRAMES_NO_TELEMETRY`）：commit／push 要 Arry 同意；在那之前開工的 chezmoi update 會照規則跳過。
 - [ ] Keynote 實際點播：Arry 說之後再看。
 
 ## 上游比對提案（10-31）

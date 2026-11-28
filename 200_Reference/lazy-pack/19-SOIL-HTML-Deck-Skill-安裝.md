@@ -122,7 +122,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/SKILL.md" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SKILL_MD_0E95F5A366'
 ---
 name: soil-html-deck
-description: "觸發：HTML slides、web slides、互動簡報、Reveal.js、線上或直播簡報。輸出單一可攜 .html。"
+description: "觸發：HTML 簡報、網頁簡報、HTML slides、互動簡報、Reveal.js、線上或直播簡報。輸出單一可攜 .html。"
 metadata:
   short-description: SOIL HTML interactive slide deck
 ---
@@ -133,170 +133,247 @@ Use this skill to create a single `.html` presentation with SOIL teaching logic,
 responsive full-screen slides, AI-generated bitmap visuals used as page assets,
 and real HTML/CSS/JS content and interactions.
 
-This skill now also includes a cross-agent adaptation of the Reveal.js
-patterns from `external-html-slide-builder`: feature tags,
-Reveal.js component templates, optional Firebase word cloud / poll snippets, and
-an icon background-removal helper. Do not copy source-tool install paths,
-commands, or auto-deployment assumptions from that project.
+This skill also includes a cross-agent adaptation of the Reveal.js patterns from
+`external-html-slide-builder`: feature tags, Reveal.js component templates,
+optional Firebase word cloud / poll snippets, and an icon background-removal
+helper. Do not copy source-tool install paths, commands, or auto-deployment
+assumptions from that project.
 
-The target quality bar is a cross-agent 10-12 page SOIL web deck with
-full-bleed hero pages, clickable type cards, alternating split image/text pages,
-sortable comparison tables, lazy Chart.js charts, an SVG decision tree, a SOIL
-workflow page, optional Reveal.js mode, optional live interaction pages, and a
-closing CTA.
+The target quality bar is a 10-12 page SOIL web deck with a hero cover, card
+overviews that jump to detail pages, alternating split image/text pages, a
+keyboard-sortable comparison table, an inline SVG or Canvas chart with a text
+summary, a decision page whose choices are real buttons, a SOIL workflow page,
+optional Reveal.js mode, optional live interaction pages, and a closing CTA.
+Everything clickable is a `<button>` or `<a href>`.
 
-Plan with renderer-neutral SOIL Core before writing HTML. The same teaching
-plan can feed `soil-image-deck` or `soil-general-deck`; HTML-specific choices
-belong to the renderer layer. Keep `visible_text` as live DOM text, map
-`visual` to hero/supporting assets, and map `semantic_structure` to interaction
-routing or responsive components. Read `references/soil-deck-core.md` when
-converting from image/PPTX specs or when a shared SOIL plan is needed.
+Settle the teaching decisions in a SOIL plan that does not depend on the output
+format before touching HTML; the same plan can later become an image deck or an
+editable PPTX, and HTML-only choices stay in the HTML spec. The shared vocabulary
+(12 layout ids, 11 semantic structures) and the field mapping live in
+`references/soil-deck-core.md`.
 
-Use `yaml-image-deck` instead when the user wants a non-interactive
-YAML-controlled image-first PPTX rather than an HTML deck. Use `soil-image-deck`
-instead when the output is SOIL teaching content but should remain a full-image
-PPTX.
+## When Not To Use
+
+- Editable PowerPoint output: `soil-general-deck`.
+- SOIL content where every slide is a full-page image: `soil-image-deck`;
+  non-SOIL YAML image-first PPTX: `yaml-image-deck`.
+- NotebookLM-generated decks or NotebookLM YAML style specs: `presentation-workflow`.
+- Animated teaching decks with companion videos: `soil-motion-deck`.
 
 ## Output Contract
 
-- Produce one portable HTML file, usually `slides.html` or `index.html`.
-- Inline CSS and JS in the file. CDN is acceptable for Reveal.js, Chart.js,
-  wordcloud2.js, Firebase browser SDK, and fonts when the user accepts external
-  network dependencies; set `deck.portability` in the spec to match:
-  `single_file` (the default) requires every script, style and image to be
+- Produce one portable HTML file, usually `slides.html` or `index.html`, plus
+  the interactive spec (`spec.yaml`, including `content_checks`), the image
+  list (`assets.yaml`, every image and `commercial_use`) and, next to each AI
+  image, the `image-generator` record `<image>.ai.json` (engine, prompt, licence).
+- Inline CSS and JS in the file. CDN is acceptable for Reveal.js, chart
+  libraries, wordcloud2.js, Firebase browser SDK, and fonts only when the user
+  accepts external network dependencies; set `deck.portability` to match:
+  `single_file` (the default) requires every script, style, font and image to be
   embedded, so `verify_html.py` rejects CDN links; any other value, such as
   `online`, allows CDN and relative resources.
-- If images are used, embed them as `data:image/...;base64,...`; do not rely on
-  relative image paths in the final HTML unless the user explicitly asks for a
-  folder-based Reveal.js project.
-- Every visual image, background image, illustration, card image, cover image,
-  section visual, or icon sheet must be generated with the active Agent's native
-  image capability or an approved shared route first, or supplied by the user. Do not replace image
-  generation steps with local shape rendering, procedural drawing, CSS-only art,
-  or placeholder panels unless the user explicitly asks for a prototype without
-  AI images.
-- Use a browser-openable file. Do not create a React/Vue project unless the user
-  explicitly asks for an app.
-- Report the final absolute file path.
-- Do not turn the deck into an image slideshow. Except for intentional full-bleed
-  hero/closing pages, titles, paragraphs, cards, tables, charts, decision nodes,
-  labels, CTA text, word-cloud controls, and poll controls must be real HTML
-  text/elements.
+- Embed images as `data:image/...;base64,...`; do not rely on relative image
+  paths unless the user explicitly asks for a folder-based Reveal.js project.
+- Every visual image (background, illustration, card, cover, section visual,
+  icon sheet) comes from the active Agent's native image capability or an
+  approved `image-generator` route, or is supplied by the user. Do not replace
+  image generation with local shape rendering, CSS-only art, or placeholder
+  panels. If generation is unavailable and the user declines another engine,
+  deliver the deck without AI images plus a pending-image list instead.
+- Keep titles, paragraphs, cards, tables, formulas, charts, decision nodes,
+  labels, CTA text and controls as real HTML, SVG, Canvas or MathML; only
+  intentional full-bleed hero/closing pages may bake text into images.
+- Use a browser-openable file. Do not create a React/Vue project unless asked.
 - Do not auto-create GitHub repositories, publish GitHub Pages, or connect
   Firebase unless the user explicitly asks for that deployment or live classroom
   capability.
+- Report the final absolute file path.
 
 ## Workflow
 
-1. Read the user's material and choose 10-12 slides unless a page count is given.
-2. Draft a concise renderer-neutral SOIL plan first: page, SOIL phase, role,
-   learning task, core point, semantic structure, layout id, visible text,
-   speaker-only content, and visual brief. Then map it to HTML sections using
-   the reference sequence in
-   `references/html-patterns.md`: cover, question, thesis, overview cards,
-   2-3 split detail pages, comparison table, chart, decision tree, workflow, CTA.
-   If the user asks for Reveal.js or live classroom interaction, add feature
-   tags from `references/html-slide-builder-adapter.md`, such as `[BG]`,
-   `[ICON]`, `[INTERACT:wordcloud]`, `[INTERACT:poll]`, and `[VIZ]`.
-   If the user asked to proceed directly, continue without waiting.
-3. Add the interaction layer using `assets/interactive-spec-template.yaml` and
-   `references/interactive-workflow.md`; validate it before building HTML.
-   Route interaction by learning intent with `references/interaction-router.md`.
-   Review a cover, content page, and interaction page before extending the deck.
+1. Read the material and choose 10-12 slides unless a page count is given.
+2. Draft the SOIL plan page by page: number and phase, what the learner must do
+   on that page and its single claim, the role, `semantic_structure` and
+   `layout.id` (shared lists only; variations in `layout.variant`), the exact
+   on-screen text, what the presenter says, and the visual brief.
+   Map it to HTML components with `references/html-patterns.md`. For Reveal.js
+   or live classroom interaction, add feature tags from
+   `references/html-slide-builder-adapter.md` (`[BG]`, `[ICON]`,
+   `[INTERACT:wordcloud]`, `[INTERACT:poll]`, `[VIZ]`).
+3. Copy the spec template into the project as `spec.yaml`. Fill `canvas` and
+   `design_system` first (without a user style keep the starter's light palette
+   and system font stack), then each interaction's goal, trigger, initial
+   state, states and fallback. Validate before any HTML exists:
+
+   ```bash
+   python3 scripts/validate_interactive_spec.py --spec spec.yaml
+   ```
+
+4. Golden trio: make three sample pages first (the cover, an ordinary content
+   page, the most typical interactive page) and review them yourself; keep
+   going without waiting unless a teaching goal or major choice is still open.
    Choose output mode:
-   - default SOIL mode: single-file custom deck with full viewport sections;
-     `assets/starter/index.html` provides an offline native starting point;
-   - Reveal.js mode: use `references/reveal-components.md` when the user asks
-     for Reveal.js, presenter-friendly controls, or plugin compatibility.
-4. Generate every needed visual through `image-generator` and its active Agent adapter. Use
-   text-free images for card/split/table/workflow visuals; full-bleed hero images
-   may include light baked text only if the slide design calls for it.
-5. If using icon sheets, generate one dark-background icon sheet, crop the icons,
-   then optionally use `scripts/remove_bg.py` to remove dark backgrounds (it writes `<name>_nobg.png` and keeps the original unless you pass `--in-place`).
-6. Embed final images without discarding transparency or animation using
-   `scripts/embed_assets.py`; it refuses existing output files. Folder-based
-   Reveal.js output remains available when explicitly requested.
-7. Verify the HTML at desktop and smaller preview sizes. Check that text fits,
-   slide navigation works, progress/page labels update, all portable `<img>`
-   sources are base64 data URIs, and charts or interaction widgets initialize
-   only when needed. Run `scripts/verify_html.py` with the spec first; its
-   STATIC result is not browser acceptance. Test keyboard/touch controls,
-   focus, hash reload, notes, printing, reduced motion, static fallbacks and
-   offline reload in a real browser before claiming those behaviors work.
+   - default SOIL mode: start from `assets/starter/index.html`;
+   - Reveal.js mode: `references/reveal-components.md` when the user asks for
+     Reveal.js, presenter-friendly controls, or plugin compatibility.
+5. Generate every needed visual through `image-generator`; text-free images for
+   card/split/table/workflow visuals. Each AI image gets its `.ai.json` (via
+   `codex_image.py --record` or `../image-generator/scripts/ai_image_record.py
+   write`); list every image in `assets.yaml` with `source` and pages only,
+   never the prompt. Paid courses: no local Qwen or unknown-licence images.
+   Details in `references/interactive-workflow.md`.
+6. Icon sheets: generate one dark-background sheet, crop, optionally run
+   `scripts/remove_bg.py` (writes `<name>_nobg.png`; original kept unless
+   `--in-place`).
+7. Embed final images and fonts with `scripts/embed_assets.py` (keeps original
+   bytes, transparency and animation; refuses existing outputs).
+8. Content accuracy: recalculate, check formulas, geometry, units and sources,
+   and record each result in `content_checks`.
+9. Delivery gates (STATIC VALID is not browser acceptance):
+
+   ```bash
+   python3 scripts/validate_interactive_spec.py --spec spec.yaml --final
+   python3 scripts/verify_html.py --html deck.html --spec spec.yaml --strict-offline --assets assets.yaml
+   ```
+
+10. Browser acceptance at desktop and narrow sizes, per
+    `references/interactive-workflow.md` step 9, before claiming any behavior works.
+
+Revising an existing HTML deck: list the planned changes first and wait for the
+user's confirmation; save the result as a new file, never over the original.
 
 ## Design Rules
 
-- Follow the SOIL rhythm: 引起動機 -> 維持注意 -> 喚起行動.
-- Each slide has one core message.
-- Page titles should be no more than 10 Chinese characters when possible.
-- Use type hierarchy based on 55 / 34 / 21 / 13 for custom SOIL mode; in
-  Reveal.js mode, preserve readable stage-relative heading and body sizes.
-- Use only 1-2 strong accent colors.
-- Include a top progress bar, section label, and page number in custom SOIL mode;
-  in Reveal.js mode, enable Reveal progress and slide numbers.
-- Use Z-pattern alternation for repeated explanation slides.
-- Use images as designed assets: `.full-img` for cover/closing, `.card-img` for
-  overview cards, `.split-img` for detail pages, and supporting visuals beside
-  tables/workflow pages.
-- Include at least two real interactions beyond slide navigation when content
-  permits: clickable cards that jump to detail slides, sortable table columns,
-  lazy Chart.js rendering, feature buttons, clickable decision tree, word cloud,
-  poll, or a clip-path comparison slider.
-- Avoid fixed 1920x1080 stages with `transform: scale(...)`; use full viewport
-  slides with `position:absolute; inset:0` or Reveal.js native responsive layout.
+- Follow the SOIL rhythm: 引起動機 -> 維持注意 -> 喚起行動; one core message per slide.
+- Every 3-5 slides, stop the audience with a question, prediction or judgment
+  task; it can be plain text and does not have to be an interaction.
+- Page titles no more than 10 Chinese characters when possible, ideally a
+  conclusion or a question.
+- Type hierarchy 55 / 34 / 21 / 13 for custom SOIL mode; in Reveal.js mode keep
+  readable stage-relative sizes.
+- Default look is the starter's light palette; a dark theme only when the user
+  or the spec's `design_system` asks for it. Only 1-2 strong accent colors.
+- Progress, page number and section label in custom mode (the starter's
+  `#page-info`); Reveal progress and slide numbers in Reveal.js mode.
+- Z-pattern alternation for repeated explanation slides.
+- Interactions: 2-4 meaningful ones for an 8-12 page deck, set
+  `interaction_policy.minimum` from the material, never add one without a
+  learning gain. Clickable cards, sortable headers and decision choices are
+  `<button>` or `<a href>`.
+- Avoid fixed 1920x1080 stages with `transform: scale(...)`.
+
+## Stopping Conditions
+
+- A teaching goal or major design choice is unresolved after the golden trio.
+- Image generation fails: ask per `image-generator` before switching engines;
+  if declined, continue without AI images and keep the pending list.
+- Revising an existing deck: stop after the change list until confirmed.
+- `../image-generator/scripts/ai_image_record.py` is missing: stop and ask the
+  user to install `image-generator`; do not invent another AI image record.
+- A calculation, formula, geometry claim or source cannot be verified: fix it,
+  add a source or remove it; do not ship it.
+
+## Acceptance Criteria
+
+- `validate_interactive_spec.py --final` prints `SPEC VALID（含內容核對紀錄）`.
+- `verify_html.py --strict-offline --assets` prints `STATIC VALID` (or the
+  deck is declared `online` and the report says so); WARN lines are handled.
+- Browser acceptance done, or the report says 「靜態檢查完成，操作驗收待補」.
+- Report: path, page count, how to present, browser results, external
+  dependencies, content checks split into verified and unverifiable, the
+  `AI 圖紀錄` line printed by `verify_html.py --assets` (images per engine;
+  any qwen image marked non-commercial only) and any pending images.
+
+## Gotchas
+
+- `onclick` on `div`, `article` or `th` looks fine with a mouse but cannot be
+  reached by keyboard; `verify_html.py` now fails it even on `interaction: none` pages.
+- A CDN `<script>` or Google Fonts link fails `single_file`; embed or declare `online`.
+- Re-encoding images to JPEG loses transparency and animation; embed original bytes.
+- Old `semantic_structure` words (comparison, process, case, summary) and custom
+  layout ids fail validation; see `references/soil-deck-core.md`.
+- The bundled `scripts/build_type3_html_v3_soil_skill.py` and
+  `examples/AI_Agent簡報_類型3_HTML_v3_SOIL互動範例.html` are a legacy demo
+  that does not meet this contract (JPEG conversion, Chart.js CDN, `onclick`
+  cards and headers, no Home/End, hash, focus, notes or reduced motion). Read
+  them for ideas only; build from the starter.
 
 ## When To Read References
 
-- Default custom layouts are described in `references/html-patterns.md`.
-- Read `references/interactive-workflow.md` for YAML validation, lossless asset
-  embedding, static verification, and the required browser acceptance steps.
-- Read `references/interaction-router.md` when selecting or checking controls.
-- Read `references/soil-deck-core.md` before converting a SOIL YAML/image/PPTX
-  plan into HTML, or before producing a shared plan for multiple renderers.
-- Read `references/html-slide-builder-adapter.md` when importing ideas from the
-  bundled Reveal.js adaptation or planning feature tags.
-- Read `references/reveal-components.md` when the user asks for Reveal.js, a
-  presenter-style deck, or reusable section snippets.
-- Read `references/firebase-interactions.md` only when the user asks for live
-  classroom interaction, word clouds, polling, or Firebase-backed participation.
-- If the deck includes charts, tables, decision trees, or slide navigation, use
-  the implementation patterns in the relevant reference.
-- If the task resembles the AI Agent three-format deck, reuse or adapt
-  `scripts/build_type3_html_v3_soil_skill.py --images <plates> --out <project file>` (it refuses to write into the skill folder or over an existing file) instead of rebuilding the same
-  navigation, base64 embedding, table sorting, chart, and decision-tree code
-  from scratch.
+- `references/html-patterns.md`: components per layout id, keyboard-operable
+  markup, formulas, charts, images.
+- `references/interactive-workflow.md`: spec validation, content checks, image
+  record, lossless embedding, static verification, browser acceptance.
+- `references/interaction-router.md`: choosing interactions and their fields.
+- `references/soil-deck-core.md`: shared vocabulary and conversion from image/PPTX specs.
+- `references/html-slide-builder-adapter.md`: Reveal.js feature tags.
+- `references/reveal-components.md`: Reveal.js section snippets.
+- `references/firebase-interactions.md`: only for live word clouds, polls or
+  Firebase-backed participation.
+- `references/upstream-licenses.md`, `references/html-slide-builder-license.md`: MIT attributions.
 
 ## Agent Execution Notes
 
-- Shared steps: use the same SOIL plan, single-file HTML contract, generated
-  assets, interaction behavior, and browser acceptance checks.
-- Codex adapter: use the available native image tool and in-app browser when exposed.
-- Claude adapter: use the native image/browser tool when exposed, otherwise the
-  approved shared image route and shared Playwright/browser script.
-- AntiGravity adapter: use the native image/browser tool when exposed, otherwise
-  the approved shared image route and shared Playwright/browser script.
+- Shared steps: the same SOIL plan, spec, single-file HTML contract, image
+  record, scripts and browser acceptance checks in all three Agents.
+- Codex adapter: native image tool and in-app browser when exposed.
+- Claude adapter: `image-generator`'s shared route for images; the built-in
+  browser pane or Claude in Chrome when available, otherwise the shared
+  Playwright wrapper `../playwright/scripts/playwright_cli.sh` (run from this
+  skill folder; see the `playwright` skill).
+- AntiGravity adapter: native image/browser tool when exposed, otherwise the
+  shared image route and the same Playwright wrapper.
 - Fallback: open the HTML in a local browser and run the same deterministic
-  lint/interaction checks; do not skip visual verification.
-- Verification: compare desktop and small-screen rendering, navigation,
-  interactions, console errors, embedded assets, and file portability identically.
-- If generated images must be saved to local files for packaging, use a workflow
-  that preserves the actual image-generation outputs. Do not silently substitute
-  locally rendered graphics.
-- Treat Firebase as optional infrastructure. Use placeholders for client config
-  unless the user provides their own project or explicitly approves a demo setup.
-- Treat GitHub Pages deployment as a separate publish step. Confirm repo name,
-  visibility, and Pages target before creating or pushing anything.
+  checks; never skip visual verification.
+- Verification: compare desktop and small-screen rendering, keyboard paths,
+  interactions, console errors, embedded assets and portability identically.
+- If generated images must be saved locally for packaging, keep the actual
+  generation outputs; do not silently substitute locally rendered graphics.
+- Treat Firebase as optional infrastructure with placeholder client config
+  unless the user provides their own project or approves a demo setup.
+- Treat GitHub Pages deployment as a separate publish step; confirm repo name,
+  visibility and Pages target before creating or pushing anything.
 AGENT_LAZYPACK_SOIL_HTML_DECK_SKILL_MD_0E95F5A366
+
+# soil-html-deck/assets/assets-template.yaml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/assets/assets-template.yaml")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/assets/assets-template.yaml" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_ASSETS_ASSETS_TEMPLATE_YAML_3873646E7C'
+# 整份簡報的圖片清單：複製到專案資料夾成 assets.yaml，路徑相對於這個檔。
+# AI 圖的引擎、prompt 與授權不寫在這裡，寫在圖旁的 <圖>.ai.json：
+#   python3 ../image-generator/scripts/ai_image_record.py write --image <圖> --engine <引擎> --prompt-file <prompt.txt>
+#   （codex_image.py 加 --record 會自動寫）
+commercial_use: false   # 會不會用在收費課程或營利場合（必填）；true 時 AI 圖用 --commercial 檢查
+images: []
+# 例：
+# - {file: images/p03_scene.png, pages: [3], source: ai}                  # 旁邊要有 images/p03_scene.png.ai.json
+# - {file: fig/p04_triangle.png, pages: [4], source: geometry_renderer}
+# - {file: photos/class.jpg, pages: [6], source: user_provided, license_note: "使用者自己拍攝，同意用於本課"}
+# - {pages: [7], source: ai, status: pending, prompt: "待補圖：打算用的 prompt"}
+# source 可用：ai、geometry_renderer、user_provided、template、screenshot、chart
+AGENT_LAZYPACK_SOIL_HTML_DECK_ASSETS_ASSETS_TEMPLATE_YAML_3873646E7C
 
 # soil-html-deck/assets/interactive-spec-template.yaml
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/assets/interactive-spec-template.yaml")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/assets/interactive-spec-template.yaml" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_ASSETS_INTERACTIVE_SPEC_TEMPLATE_YAML_586434F9E0'
+# 複製成專案的 spec.yaml 再填。版型與頁面結構只能用 references/soil-deck-core.md 的共用清單。
 deck:
   title: "互動簡報主題"
   slide_count: 3
   portability: single_file  # or online: allows CDN scripts and relative resources
 schema_version: soil_interactive_deck_v1
-interaction_policy: {minimum: 1}
+canvas:
+  target_ratio: "16:9"
+  narrow_breakpoint_px: 600       # 這個寬度以下改單欄、允許目前頁垂直捲動
+  allow_active_slide_scroll: true
+design_system:                    # 預設沿用 starter 的淺色；使用者有指定風格就改這裡
+  palette: {background: "#f7f5ef", text: "#173042", accent: "#176b87", focus: "#b34700"}
+  typography:
+    font_stack: "system-ui, sans-serif"
+    fallback_policy: "指定的中文字型找不到時用系統字並記錄替代；單檔要用網頁字型就內嵌"
+  fixed_shell: {progress: true, page_info: true, phase_in_page_info: true, prev_next_buttons: true}
+  motion: {duration_ms: 300, reduced_motion_fallback: true}
+interaction_policy: {minimum: 1}  # 8–12 頁建議 2–4 個有教學目的的互動；沒有理解收益就不湊
+sources: {}
 slides:
   - page: 1
     soil_phase: hook
@@ -316,19 +393,21 @@ slides:
     learning_task: "觀察輸入與結果的關係"
     core_point: "改變條件會改變結果"
     semantic_structure: data
-    layout: {id: data_focus}
+    layout: {id: data_focus, variant: slider_with_summary}
     visible_text: {title: "調整並觀察"}
     speaker_only: "先預測，再操作與說明"
     visual: {mode: native}
     interaction:
       type: slider
       goal: "比較三個設定的結果"
+      trigger: input
       initial_state: "中間值"
+      states: ["低設定", "中設定", "高設定", "重設回中間值"]
       fallback: "低、中、高設定與結果同時列出"
     accessibility: {touch: true, reduced_motion: true, keyboard: true}
   - page: 3
     soil_phase: action
-    role: application
+    role: practice
     learning_task: "將概念用在一個新情境"
     core_point: "做出下一個判斷"
     semantic_structure: synthesis
@@ -338,6 +417,9 @@ slides:
     visual: {mode: native}
     interaction: {type: none}
     accessibility: {touch: true, reduced_motion: true, keyboard: true}
+# 交付前逐頁核對數值、公式、幾何、單位與出處，再跑 validate_interactive_spec.py --final。
+# 例：- {page: 2, kind: data, item: "三個設定的結果", method: "對照教材表 2", status: verified}
+content_checks: []
 AGENT_LAZYPACK_SOIL_HTML_DECK_ASSETS_INTERACTIVE_SPEC_TEMPLATE_YAML_586434F9E0
 
 # soil-html-deck/assets/starter/index.html
@@ -881,220 +963,126 @@ AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_FIREBASE_INTERACTIONS_MD_B86F8CA729
 # soil-html-deck/references/html-patterns.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/references/html-patterns.md")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/html-patterns.md" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_HTML_PATTERNS_MD_627EF3EE29'
-# HTML Deck Patterns
+# HTML 簡報版面做法
 
-## Reference Shape
+起點一律是 `assets/starter/index.html`：它已經有導覽、鍵盤、hash、焦點、講者備註、列印與 reduced motion。本檔說明怎麼在它上面排版型；導覽行為以 starter 為準，不另寫一套。
 
-Match the design behavior of the bundled SOIL HTML example and the current user material:
+## 整體樣子
 
-- 10-12 slides, not a long scrolling page.
-- SOIL sections shown by `data-section`: 引起動機, 維持注意, 喚起行動.
-- Content is real HTML text/elements. Images are visual assets, not the whole
-  deck, except intentional cover/closing full-bleed pages.
-- Use a polished dark futuristic visual system: navy background, cyan + magenta
-  accents, `Noto Sans TC`, `JetBrains Mono`, glassy panels, sparse borders.
-- Use varied page types in a coherent sequence:
-  1. full-bleed cover
-  2. big question
-  3. thesis / reframing
-  4. clickable three-card overview
-  5. split image/text detail page
-  6. split image/text detail page, flipped
-  7. split image/text detail page
-  8. visual + sortable comparison table
-  9. Chart.js radar or other interactive chart
-  10. SVG decision tree / three choices
-  11. workflow or method page, often 2x3 grid
-  12. full-bleed closing CTA
+- 10–12 頁，一頁一個全視窗段落，不做長捲動頁（窄螢幕時目前頁可以垂直捲動）。
+- 每頁 `<section class="slide" data-slide="N" data-section="引起動機|維持注意|喚起行動" data-interaction="…">`。
+- 內容是真的 HTML 文字與元素；圖片是視覺素材，不是整份簡報（刻意的封面與結尾滿版頁除外）。
+- 頁型照 SOIL 節奏變化，同一版型不連續超過兩頁。
 
-## Base Structure
+## 風格
 
-Use consistent slide sections:
+依規格的 `design_system`：使用者有指定風格或給了參考，就照它定配色、字型與材質；沒有指定時**預設沿用 starter 的淺色**（紙色背景 `#f7f5ef`、深藍文字 `#173042`、強調色 `#176b87`、焦點框 `#b34700`）。暗色未來感只是可選的風格之一，不是預設。
 
-```html
-<body>
-  <div id="progress"></div>
-  <div id="section-tag"></div>
-  <div id="pageInfo"></div>
-  <div id="hint"></div>
-  <main id="deck">
-    <section class="slide active" data-slide="1" data-section="引起動機">...</section>
-    <section class="slide" data-slide="2" data-section="維持注意">...</section>
-  </main>
-  <script>/* navigation and interactions */</script>
-</body>
-```
-
-## CSS Defaults
+字型沿用 starter 的系統字堆疊（`system-ui, sans-serif`）。要指定中文網頁字型（例如 Noto Sans TC）時寫進 `design_system.typography`：`single_file` 交付要用 `scripts/embed_assets.py` 把字型檔內嵌，否則改宣告 `portability: online`。
 
 ```css
-:root{
-  --bg:#0a0e27; --bg-2:#11163a;
-  --ink:#eef3ff; --ink-2:#b8c5e0; --ink-3:#7a8bb8;
-  --accent:#00d4ff; --accent-2:#ff006e;
-  --t1:55px; --t2:34px; --t3:21px; --t4:13px;
-  --s1:80px; --s2:48px; --s3:24px; --s4:12px;
-}
-.slide{
-  position:absolute; inset:0;
-  display:flex; align-items:center; justify-content:center;
-  padding:80px 100px;
-  opacity:0; pointer-events:none;
-  transform:translateY(16px);
-  transition:opacity .55s ease, transform .55s ease;
-  overflow:hidden;
-}
-.slide.active{ opacity:1; pointer-events:auto; transform:translateY(0); }
-.slide-inner{ width:100%; max-width:1320px; }
+:root{color-scheme:light;--paper:#f7f5ef;--ink:#173042;--accent:#176b87;--focus:#b34700}
 ```
 
-For narrow viewports, reduce padding and convert two-column grids to one column.
-Do not shrink all global font variables to fix a single overflowing slide.
+窄螢幕（`canvas.narrow_breakpoint_px` 以下）縮小留白、兩欄改一欄；不要為了救一頁溢出就把全域字級縮小，也不要用固定 1920×1080 舞台加 `transform: scale(...)`。
 
-## Required CSS Components
+## 版型對應的元件
 
-Use these class concepts consistently:
+`layout.id` 只用共用的 12 個（見 `references/soil-deck-core.md`），細分寫在 `layout.variant`。
 
-- `.full-img`: absolute full-bleed image with gradient overlay for cover and
-  closing pages.
-- `.split`: two-column layout for type/detail pages.
-- `.split-img`: square or 3:2 AI image block with rounded corners, shadow, and
-  small `.img-tag`.
-- `.three-col`: three equal cards for overview or choices.
-- `.type-card`: clickable overview card with `.card-img`, `.badge`, heading, and
-  short paragraph.
-- `table.compare`: sparse comparison table with only bottom rules; headers may
-  call `sortTable(col)`.
-- `.chart-wrap`: fixed-height Chart.js container; render charts lazily only when
-  the slide becomes active.
-- `.soil-flow` / `.soil-step`: 2x3 or 3x2 workflow grid.
-- `.closing`: centered closing text with large gradient answer and CTA.
+| `layout.id` | 元件 |
+|---|---|
+| `cover_hero` | 滿版主視覺加漸層，標題與開始按鈕是即時文字 |
+| `question_focus` | 一個大問題，可用 reveal 逐步揭示 |
+| `misconception_dual` | 兩欄「常見想法／正確理解」，可切換對照 |
+| `comparison_split` | 兩欄面板或少框線比較表；可排序時表頭放 `<button>` |
+| `process_timeline` | 步驟器：按鈕切換步驟，標出目前這一步與說明 |
+| `classification_grid` | 可篩選或可選取的卡片格 |
+| `case_scene_analysis` | 輔助圖加分頁詮釋 |
+| `relationship_map` | HTML 節點加 SVG 連線層 |
+| `data_focus` | SVG／Canvas 圖表加文字摘要，控制項明確 |
+| `summary_three` | 三張可選取的重點卡 |
+| `action_next_step` | 決策卡或 CTA，選了之後結果看得見 |
+| `section_divider` | 滿版過渡頁，一行字 |
 
-## Required Page Patterns
+## 鍵盤也能操作的寫法
 
-### Clickable Overview Cards
+能點的東西一定是 `<button>` 或 `<a href>`，不要在 `div`、`article`、`th`、`span` 上加 `onclick`。`verify_html.py` 不管規格有沒有宣告互動，都會把這種元素報成錯誤。
+
+卡片跳到詳細頁：
 
 ```html
 <div class="three-col">
-  <div class="type-card" onclick="goto(5)">
-    <div class="card-img"><img src="data:image/jpeg;base64,..."></div>
+  <a class="type-card" href="#slide-5">
+    <span class="card-img"><img alt="" src="data:image/png;base64,..."></span>
     <span class="badge">TYPE 01</span>
     <h3>純圖片 .pptx</h3>
     <p>每頁是 AI 整頁生成的圖。</p>
-  </div>
+  </a>
 </div>
 ```
 
-### Split Detail Page
+starter 會監聽 `hashchange`，所以 `href="#slide-5"` 就能換頁並保留上一頁／下一頁的焦點行為。要在同頁展開內容時改用 `<button type="button" aria-expanded="false" aria-controls="…">`。
 
-```html
-<div class="split">
-  <div class="split-img">
-    <span class="img-tag">TYPE 01 · IMAGE</span>
-    <img src="data:image/jpeg;base64,...">
-  </div>
-  <div>
-    <span class="kicker">類型 1</span>
-    <h1 class="t1">純圖片簡報</h1>
-    <p class="t3">每一頁都是 AI 整頁生成。</p>
-    <ul class="t3">
-      <li>✓ 視覺衝擊最強</li>
-      <li>✗ 文字燒在圖裡，無法後改</li>
-    </ul>
-  </div>
-</div>
-```
-
-Flip the order on alternating detail slides to create a Z-pattern.
-
-### Comparison Table
+可排序表頭：
 
 ```html
 <table class="compare">
-  <thead><tr><th onclick="sortTable(0)">能力 ⇅</th><th>傳統簡報</th><th>HTML 簡報</th></tr></thead>
-  <tbody id="compareBody">...</tbody>
+  <thead><tr>
+    <th scope="col" aria-sort="none"><button type="button" data-sort="0">能力</button></th>
+    <th scope="col">傳統簡報</th><th scope="col">HTML 簡報</th>
+  </tr></thead>
+  <tbody id="compare-body">...</tbody>
 </table>
 ```
 
-### Chart Page
+排序後更新 `aria-sort`，結果寫進 `aria-live` 狀態區。決策樹的選項也是 `<button>`，選了之後的說明是即時文字。
+
+## 圖文分割頁
 
 ```html
-<div class="chart-wrap"><canvas id="radarChart"></canvas></div>
+<div class="split">
+  <figure class="split-img">
+    <img alt="學生比較兩種簡報" src="data:image/png;base64,...">
+    <figcaption class="img-tag">TYPE 01 · IMAGE</figcaption>
+  </figure>
+  <div>
+    <p class="kicker">類型 1</p>
+    <h2>純圖片簡報</h2>
+    <ul><li>視覺衝擊最強</li><li>文字燒在圖裡，無法後改</li></ul>
+  </div>
+</div>
 ```
 
-Render the chart only when the chart slide is first opened.
+連續的講解頁左右交替圖文，形成 Z 字視線。
 
-### Decision Tree
+## 公式與數學
 
-Use an SVG line layer from the central question to three choice cards. The cards
-should be real HTML blocks, not baked into the background image.
+公式保持即時標記，不做成圖片：預設用瀏覽器原生的 MathML（不需要外部資源，單檔與離線都能用），例如 `<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>`。版面需要 KaTeX 時，把它的 CSS 與字型一起內嵌進檔案才能維持 `--strict-offline`；用 CDN 就要宣告 `portability: online`。公式數值照 `references/interactive-workflow.md` 的內容核對步驟重算。
 
-## Required Navigation
+## 圖表
 
-- ArrowRight / Space / PageDown: next slide.
-- ArrowLeft / PageUp: previous slide.
-- F: fullscreen.
-- Click right 30% of viewport: next. Click left 30%: previous.
-- Update progress width, `#section-tag`, and `#pageInfo` on every slide change.
-- Ignore click-to-navigate when the user clicks cards, table headers, buttons,
-  links, or image blocks.
-- Lazy-render Chart.js pages inside `goto(n)` after activating that slide.
-- Do not rely on browser-created global variables from element ids. Always bind
-  explicit DOM references:
+圖表優先用內嵌 SVG 或 Canvas 自己畫，另附一段文字摘要（值域、單位、來源）。真的要用圖表函式庫時，`single_file` 要把函式庫內嵌，不能只留 CDN 連結；只在那一頁第一次出現時才初始化。
 
-```js
-const progressBar = document.getElementById('progress');
-const sectionTagEl = document.getElementById('section-tag');
-const pageInfoEl = document.getElementById('pageInfo');
-```
+## 圖片
 
-Then update `progressBar.style.width`, `sectionTagEl.textContent`, and
-`pageInfoEl.textContent` inside `goto(n)`.
+每張圖都來自**目前 Agent 的原生生圖能力，或 `image-generator` 核准的共用路線**，或使用者提供的真實素材；CSS 畫的圖、用形狀拼的圖、佔位色塊都不算 AI 圖。
 
-## Common Layouts
+- 封面與結尾：滿版 AI 圖，需要時可燒少量標題字。
+- 總覽卡片：每張卡一張方形圖，不燒內文。
+- 圖文分割頁：一張方形或 3:2 圖，不燒內文。
+- 比較與流程頁：一張輔助圖放在真的表格或格狀內容旁邊。
 
-- Cover: full-bleed background image with readable overlay, or strong type-only
-  opening if no image is available.
-- Problem: large question, one support sentence, optional symbolic image.
-- Overview: three cards in a grid.
-- Explanation: two columns; alternate image/text order across consecutive pages.
-- Comparison: sparse table with bottom borders only.
-- Data: Chart.js chart rendered lazily when the slide becomes active.
-- Decision: central question plus three result cards; SVG lines are acceptable.
-- Action: one clear next step and one memorable closing sentence.
+圖太大時可以先縮小尺寸（滿版約 1280px 寬、卡片約 900px），但保留原格式與透明度，不轉成 JPEG；用 `scripts/embed_assets.py` 內嵌，它不重新壓縮。每張圖登記進圖片清單，AI 圖另有旁邊的 `.ai.json`（見 `references/interactive-workflow.md`）。搬動資料夾後成品也不能壞。
 
-## Image Embedding
+## 交付前自查
 
-All images referenced by the deck must originate from Codex built-in image
-generation or user-provided real image assets. CSS-only art, locally rendered
-shape compositions, or procedural placeholder images do not satisfy an "AI image"
-requirement.
-
-For this skill, the preferred image plan is:
-
-- cover and closing: full-bleed AI images, optionally with low baked text when
-  the image itself is intended as a poster-like hero.
-- overview cards: one square image per card, no baked body text.
-- split detail pages: one square or 3:2 image per detail page, no baked body text.
-- comparison/workflow pages: one supporting image beside real table/grid content.
-
-Use Pillow or another image library to resize and compress large images before
-base64 embedding. Aim for 1280px wide for full-bleed images and 900px wide for
-card images unless the visual needs more detail.
-
-Final HTML should not break if the folder is moved.
-
-## Validation Checklist
-
-Before delivery, inspect the file or rendered page for:
-
-- exactly the planned number of `<section class="slide">` elements
-- every `<img src="...">` starts with `data:image/...;base64,`
-- `goto(n)` updates active slide, progress bar, section tag, and page number
-- table headers call `sortTable(col)` and sorting changes real table rows
-- Chart.js is initialized lazily only when the chart slide becomes active
-- decision-tree choices are real clickable HTML cards, not baked into an image
-- no accidental references to undefined id globals such as `sectionTag`
+- `<section class="slide">` 數量等於規劃頁數。
+- 每個 `<img>` 的 `src` 都是 `data:image/...;base64,`，都有 `alt`（裝飾圖用空字串）。
+- 換頁時進度、頁碼與章節文字（starter 的 `#page-info`）都會更新，焦點移到標題。
+- 能點的元素都是 `<button>` 或 `<a href>`；排序真的改變表格列。
+- 圖表只在該頁出現時才初始化；決策選項是即時 HTML，不是燒在圖裡。
+- 不依賴瀏覽器由 id 自動產生的全域變數，DOM 參照都明確用 `getElementById`／`querySelector` 取得。
 AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_HTML_PATTERNS_MD_627EF3EE29
 
 # soil-html-deck/references/html-slide-builder-adapter.md
@@ -1112,7 +1100,9 @@ Use these ideas:
 - Reveal.js output mode for presenter-friendly browser slides.
 - Feature tags in the planning table: `[BG]`, `[ICON]`, `[INTERACT:wordcloud]`,
   `[INTERACT:poll]`, and `[VIZ]`.
-- Dark classroom-friendly visual language with strong accent colors.
+- Classroom-friendly visual language with strong accent colors. The source's
+  dark look is one option; follow the spec's `design_system`, and without a
+  user style use the light default described in `references/html-patterns.md`.
 - Optional Firebase-backed classroom participation widgets.
 - Optional icon-sheet generation plus local background removal.
 - Optional GitHub Pages publishing only after explicit user approval.
@@ -1265,21 +1255,37 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/references/interaction-
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interaction-router.md" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_INTERACTION_ROUTER_MD_5A21B46551'
 # 從理解任務選互動
 
-先問操作能讓學生看出什麼；沒有額外理解收益就選 `none`，不要湊互動數量。每頁只留一個主要操作，規格記錄 `goal`、`initial_state` 與完整靜態 `fallback`。
+先問操作能讓學生看出什麼；沒有額外理解收益就選 `none`，不湊互動數量。數量的共同說法：8–12 頁的簡報建議 2–4 個有教學目的的互動，`interaction_policy.minimum` 依教材設定（純講述的內容可以是 0 或 1）。每頁只留一個主要操作。
 
-| 理解關係 | 可用互動 | 驗收焦點 |
+| 頁面結構 | 可用互動 | 驗收焦點 |
 |---|---|---|
-| 聚焦 | reveal | 展開後仍能回到原狀，答案不只藏在 hover。 |
-| 對照 | toggle_compare、sortable_table | 比較條件固定，排序能以鍵盤操作。 |
-| 步驟 | stepper、reveal | 現在步驟、前後關係與重設明確。 |
-| 分類 | filter_cards、tabs | 選取狀態與結果數可讀。 |
-| 因果、層級 | reveal、decision_tree、tabs、hotspot | 導向的解釋完整，點位可用鍵盤到達。 |
-| 情境 | tabs、decision_tree | 選項與結果能對上情境。 |
-| 數據 | chart、slider、sortable_table | 值域／單位／來源清楚，數據另有文字摘要。 |
-| 決策、練習 | decision_tree、quiz、drag_match、slider | 有回饋、重設與不用拖曳也能作答的路線。 |
-| 收束 | reveal、tabs、none | 不靠動畫也能看懂結論。 |
+| focus（聚焦） | reveal | 展開後能回到原狀，答案不只藏在 hover。 |
+| contrast（對照） | toggle_compare、sortable_table、reveal | 比較條件固定，排序能以鍵盤操作。 |
+| sequence（步驟） | stepper、reveal | 目前步驟、前後關係與重設明確。 |
+| classification（分類） | filter_cards、tabs | 選取狀態與結果數可讀。 |
+| causality、hierarchy（因果、層級） | reveal、decision_tree、tabs、hotspot | 導向的解釋完整，點位可用鍵盤到達。 |
+| scenario（情境） | tabs、decision_tree | 選項與結果能對上情境。 |
+| data（數據） | chart、slider、sortable_table | 值域／單位／來源清楚，數據另有文字摘要。 |
+| decision、practice（決策、練習） | decision_tree、quiz、drag_match、slider | 有回饋、重設與不用拖曳也能作答的路線。 |
+| synthesis（收束） | reveal、tabs、none | 不靠動畫也能看懂結論。 |
 
-控制項用原生 button、input、select 或有明確語意與鍵盤行為的元件。slider 需要 range input 與 label，不必硬加 button；可排序表頭須是 button 或等價可聚焦控制項。每個操作都有可存取名稱，結果用適當的 aria-live，且尊重 reduced motion。
+## 每個互動要寫進規格的欄位
+
+```yaml
+interaction:
+  type: toggle_compare          # 上表允許的值
+  goal: "看出兩個方案真正的差別"  # 支援哪個理解或判斷
+  trigger: click                # click、input、drag、keyboard、auto_after_user_action
+  initial_state: "兩者並列的總覽"  # 操作前看得到什麼
+  states: [總覽, 只看方案 A, 只看方案 B]  # 有限狀態清單（或用 controls 列出控制項）
+  fallback: "兩個方案並排列出"    # JS、動畫、hover 或精細操作都不能用時的完整靜態意義
+```
+
+瀏覽器驗收時把 `states` 逐一點過，再測重設與換頁回來的狀態。
+
+## 控制項
+
+用原生 `button`、`input`、`select`，或有明確語意與鍵盤行為的元件。slider 用 range input 加 label，不必硬加 button；可排序表頭要放 `<button>`；可點的卡片用 `<a href>` 或 `<button>`。每個操作都有可存取名稱，結果寫進適當的 `aria-live`，並尊重 reduced motion。不要把必要內容藏在 hover，也不要在使用者操作前就自動播放動畫。
 AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_INTERACTION_ROUTER_MD_5A21B46551
 
 # soil-html-deck/references/interactive-workflow.md
@@ -1287,24 +1293,69 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_INTERACTIVE_WORKFLOW_MD_70B3BF53DA'
 # 互動規格、資產與驗收
 
-沿用既有 SOIL 教學 core，再用 `assets/interactive-spec-template.yaml` 記互動層。`visible_text` 保持真實 DOM，講稿另放 `speaker_only`。現有 Reveal.js 路線繼續可用；`assets/starter/index.html` 是不需要 CDN 的最小原生起始檔，示範控制項需替換成教材，不能把範本當完成品。
+沿用既有 SOIL 教學 core，再用 `assets/interactive-spec-template.yaml` 記互動層、畫布與設計系統。`visible_text` 保持真實 DOM，講稿另放 `speaker_only`。現有 Reveal.js 路線繼續可用；`assets/starter/index.html` 是不需要 CDN 的最小原生起始檔，示範控制項要換成教材內容，不能把範本當完成品。
 
-腳本以技能資料夾為相對路徑基準。兩個規格檢查工具需要 Python 與 PyYAML；優先用已配置的共享 Python runtime，不因缺依賴而直接修改系統 Python。資產嵌入器只使用標準函式庫。
+腳本以技能資料夾為相對路徑基準。規格檢查與驗證工具需要 Python 與 PyYAML；優先用已配置的共享 Python runtime，不因缺依賴而直接修改系統 Python。資產嵌入器只用標準函式庫。
 
 ## 操作順序
 
-1. 定義每頁的學習任務、核心主張、版型與互動類型；先看 `references/interaction-router.md`。
-2. 使用 `validate_interactive_spec.py` 的 `--spec <spec.yaml>` 指定規格；以 Python 執行 `scripts/` 中該檔案。它檢查型別、頁數、階段順序、語意路由、互動目的與無障礙宣告，不替你判斷教材正確性。
-3. 先做封面、一般內容、代表性互動三頁；依使用者既有授權繼續，只有教學目的或重大選擇未決才停。
-4. 單檔資產用 `python3 scripts/embed_assets.py --template <template.html> --output <new.html> --asset COVER=<image.png>`。範本 token 為 `{{ASSET_COVER}}`；CSS／JS 可用 `--text STYLE=<style.css>` 對應 `{{TEXT_STYLE}}`。來源位元直接 base64，不轉 JPEG，所以透明度與動畫幀保留。既有輸出會被拒絕，不覆寫作品。
-5. 執行 `python3 scripts/verify_html.py --html <new.html> --spec <spec.yaml> --strict-offline`。此工具只回報 **STATIC VALID**，檢查頁數、互動宣告、控制項種類、標籤、fallback、備註、id 與打包資源；不能把它當成操作測試。
-6. 在真瀏覽器測桌面與窄螢幕、首末頁、鍵盤換頁、slider／表單不誤換頁、焦點、觸控操作、hash 重載、講者備註、列印、reduced motion。關閉網路後重載，檢查 console 與資產；JavaScript 停用時也要讀得到靜態意義。
+1. 定義每頁的學習任務、核心主張、版型與互動類型；先看 `references/interaction-router.md`。`layout.id` 與 `semantic_structure` 只用 `references/soil-deck-core.md` 的共用清單。
+2. 在規格裡鎖定 `canvas`（目標比例、窄螢幕斷點）與 `design_system`（配色、字型堆疊與替代規則、固定外殼、動畫時間）。沒有指定風格時沿用 starter 的淺色。
+3. 寫 HTML 之前先驗規格。它檢查型別、頁數、階段順序、共用詞彙、語意路由、互動的 goal／trigger／states／fallback、visual.mode、畫布與設計系統、無障礙宣告；不會判斷教材對不對。
+
+   ```bash
+   python3 scripts/validate_interactive_spec.py --spec spec.yaml
+   ```
+
+4. 先做封面、一般內容、代表性互動三頁，自審後依使用者既有授權繼續；只有教學目的或重大選擇未決才停。
+5. 圖片照 `image-generator` 生成；每張 AI 圖旁邊寫好 `.ai.json`，每張圖（含非 AI 圖）登記進圖片清單 `assets.yaml`（分工見下）。收費課程不用本機 Qwen 圖與授權不明的圖。生圖不能用而使用者不同意換引擎時，先做沒有 AI 圖的版本（版面用即時文字、SVG 與原生元件完成，不放假圖），在清單裡把缺的圖標 `status: pending` 當待補清單。
+6. 單檔資產用 `python3 scripts/embed_assets.py --template <template.html> --output <new.html> --asset COVER=<image.png>`。範本 token 為 `{{ASSET_COVER}}`；CSS／JS 可用 `--text STYLE=<style.css>` 對應 `{{TEXT_STYLE}}`；字型檔（.woff2、.ttf）也可以用 `--asset` 內嵌。來源位元直接 base64，不轉 JPEG，所以透明度與動畫幀保留。既有輸出會被拒絕，不覆寫作品。
+7. **內容正確性**：逐項核對並寫進規格根層 `content_checks`，做法與欄位和 `soil-general-deck` 相同：每個例題重算、公式與記號核對、幾何圖符合宣稱的性質、圖表標軸／單位／樣本／日期、每個外部事實在根層 `sources` 有出處、不捏造引用與統計。然後加 `--final` 再驗一次規格：上版文字有兩位數以上、小數、百分比、分數或數學符號的頁，以及數據頁、幾何頁、有引用的頁，沒有核對紀錄就報錯；計算、公式、幾何、出處標 unverifiable 也報錯。
+
+   ```yaml
+   content_checks:
+     - {page: 4, kind: calculation, item: "3/4 - 1/6 = 7/12", method: "通分重算", status: verified}
+     - {page: 6, kind: source, item: "使用率統計", method: "對照原報告表 3", source_ref: S1, status: verified}
+   ```
+
+   ```bash
+   python3 scripts/validate_interactive_spec.py --spec spec.yaml --final
+   ```
+
+8. 靜態驗證成品。它只回報 **STATIC VALID**：檢查頁數、互動宣告、控制項種類、標籤、fallback、備註、id、打包資源，以及**任何用 onclick 這類屬性接點擊卻不能用鍵盤聚焦的元素**（不管規格有沒有宣告互動）；`--assets` 會比對每張內嵌圖都登記在圖片清單，再把 `source: ai` 的圖交給 `../image-generator/scripts/ai_image_record.py check`（`commercial_use: true` 時加 `--commercial`），沒有 `.ai.json`、sha256 對不上、沒記 prompt、收費用途用了 Qwen 或授權不明的圖都會報錯；印出的 `AI 圖紀錄` 那一行照抄進交付回報。用 JavaScript `addEventListener` 綁的點擊看不到，靠下一步實測。
+
+   ```bash
+   python3 scripts/verify_html.py --html deck.html --spec spec.yaml --strict-offline --assets assets.yaml
+   ```
+
+9. 在真瀏覽器測桌面與窄螢幕、首末頁、鍵盤換頁（含 Tab 走過每個可點元素、Enter／Space 能觸發）、slider／表單不誤換頁、焦點、觸控、hash 重載、講者備註、列印、reduced motion，以及規格 `states` 的每個狀態與重設。關閉網路後重載，檢查 console 與資產；JavaScript 停用時也要讀得到靜態意義。
+
+## 圖片清單與 AI 圖紀錄
+
+兩份各管各的，不重複填：
+
+- **AI 圖紀錄 `<圖>.ai.json`**：`image-generator` 定的共用格式（`../image-generator/references/ai-image-record.md`），每張 AI 圖旁邊一份，用 sha256 綁住圖檔，記引擎、實際送出的 prompt、參考圖與授權類別。`codex_image.py` 加 `--record` 會自動寫；原生工具或本機 Qwen 生的圖用 `ai_image_record.py write` 補寫。圖重生或改過就重寫。
+- **圖片清單 `assets.yaml`**：複製 `assets/assets-template.yaml`，記整份簡報每張圖的來源與頁碼（含照片、圖示、幾何圖），以及 `commercial_use`。AI 圖只寫 `source: ai`，不寫引擎與 prompt。
+
+```yaml
+commercial_use: false      # 會不會用在收費課程或營利場合（必填）
+images:
+  - {file: images/cover.png, pages: [1], source: ai}               # 旁邊要有 images/cover.png.ai.json
+  - {file: icons/step.png, pages: [4], source: user_provided, license_note: "使用者提供的圖示，可用於本課"}
+  - {pages: [5], source: ai, status: pending, prompt: "待補圖：打算用的 prompt"}
+```
+
+`source` 可用：ai、geometry_renderer、user_provided、template、screenshot、chart。找不到 `../image-generator/` 時 `verify_html.py --assets` 會停下來，請使用者先安裝它，不要另寫一套紀錄。
+
+## 改既有的 HTML 簡報
+
+先列出要改的清單（哪幾頁、改什麼、為什麼）等使用者確認才動手；改好的版本另存新檔，不覆寫原檔。
 
 ## 導覽與降級
 
-原生 starter 支援 Home／End、PageUp／PageDown、方向鍵、畫面按鈕、章節選單、hash、水平滑動及瀏覽器列印；講者備註預設隱藏。每次換頁把焦點放在標題。表單與互動控制項的鍵盤由控制項處理。窄螢幕讓內容重排／垂直捲動，不縮小整張舞台。
+原生 starter 支援 Home／End、PageUp／PageDown、方向鍵、畫面按鈕、章節選單、hash、水平滑動及瀏覽器列印；講者備註預設隱藏。每次換頁把焦點放在標題。表單與互動控制項的鍵盤由控制項處理。窄螢幕讓內容重排、垂直捲動，不縮小整張舞台。
 
-嚴格離線意味執行所需的圖片、腳本、字型與樣式全部內嵌；一般引用連結可以留著，但不得讓閱讀依賴點開它們。需要 Firebase、多人投票或外部字型時，應標明屬於連網交付，不能回報 strict-offline。沒有真瀏覽器結果時，交付紀錄列「靜態檢查完成，操作驗收待補」，不能宣稱互動已驗證。
+嚴格離線意味執行所需的圖片、腳本、字型與樣式全部內嵌；一般引用連結可以留著，但不得讓閱讀依賴點開它們。需要 Firebase、多人投票或外部字型時，標明屬於連網交付，不能回報 strict-offline。沒有真瀏覽器結果時，交付紀錄列「靜態檢查完成，操作驗收待補」，不能宣稱互動已驗證。
 AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_INTERACTIVE_WORKFLOW_MD_70B3BF53DA
 
 # soil-html-deck/references/reveal-components.md
@@ -1314,6 +1365,12 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/reveal-components.md" <<'A
 
 Use this reference only when the user asks for Reveal.js or a presenter-friendly
 HTML slide deck.
+
+The skeleton below is a dark sample (`night` theme, translucent white panels).
+Without a user-specified style, switch to a light Reveal theme such as `white`
+or `simple`, take the palette from the spec's `design_system`, and change the
+panel and line colors to translucent dark values. Clickable items in these
+snippets must stay `<button>` or `<a href>` elements.
 
 ## Minimal Skeleton
 
@@ -1417,6 +1474,7 @@ Reveal.initialize({hash:true,transition:"slide",backgroundTransition:"fade",cent
     <div id="viz-after" class="compare-after">After</div>
     <div id="viz-divider" class="compare-divider"></div>
   </div>
+  <label for="viz-slider">拖動比較前後</label>
   <input id="viz-slider" type="range" min="0" max="100" value="0">
 </section>
 <script>
@@ -1446,54 +1504,111 @@ AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_REVEAL_COMPONENTS_MD_1BB31656BC
 # soil-html-deck/references/soil-deck-core.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/references/soil-deck-core.md")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/soil-deck-core.md" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_SOIL_DECK_CORE_MD_6359B215C1'
-# SOIL Deck Core
+# SOIL 共用規格與詞彙（HTML 版）
 
-Use one renderer-neutral planning model for Image, PowerPoint, and HTML outputs.
-Do not start by writing HTML. First make the teaching decisions clear, then map
-them to the renderer.
+圖像、PowerPoint 與 HTML 共用同一份教學規格。先把教學判斷想清楚，再寫 HTML；不要一開始就寫網頁，也不要在教學規格裡寫斷點或座標，那些放在 HTML 規格的 `canvas`、`design_system` 與各頁的 `interaction`。
 
 ```yaml
 - page: 1
   soil_phase: hook
   role: question
-  learning_task: "Care about the problem"
-  core_point: "The topic matters"
+  learning_task: "說出這個主題和自己有什麼關係"
+  core_point: "這件事值得學"
   semantic_structure: focus
-  layout:
-    id: question_focus
-  visible_text:
-    title: "為什麼要學？"
-  speaker_only: "Connect the question to the audience"
-  visual: "One concrete tension or question"
+  layout: {id: question_focus, variant: single_question}
+  visible_text: {title: "為什麼要學？"}
+  speaker_only: "把問題接到學生經驗"
+  visual: {mode: native, brief: "一個具體的衝突或疑問"}
 ```
 
-## Renderer Mapping
+## 共用詞彙
 
-| Core field | Interactive HTML | Image/PPTX | Editable PPTX |
+和 `soil-general-deck`、`soil-image-deck` 用同一組值；`validate_interactive_spec.py` 遇到清單外的值會報錯，tests 會比對三個技能的清單有沒有漂移。
+
+```text
+layout.id（12 個，以 soil-image-deck 為準）
+  `cover_hero` `question_focus` `misconception_dual` `comparison_split`
+  `process_timeline` `classification_grid` `case_scene_analysis`
+  `relationship_map` `data_focus` `summary_three` `action_next_step`
+  `section_divider`
+
+semantic_structure（11 個）
+  `focus` `contrast` `sequence` `classification` `causality` `hierarchy`
+  `scenario` `data` `decision` `practice` `synthesis`
+
+role（建議值，不強制）
+  教學頁：cover question misconception comparison process classification case
+          relationship data practice summary action section_divider
+  一般簡報：concept architecture operation risk
+```
+
+- 同一版型的不同做法寫在 `layout.variant`，不另創 id；各 id 對應的 HTML 元件見 `references/html-patterns.md`。
+- 頁面結構決定可以用哪些互動（`references/interaction-router.md`）。舊規格的詞先換掉：comparison 改 contrast、process 改 sequence、case 改 scenario、summary 改 synthesis、action 改 decision 或 practice。
+- 燒字的 `visual.mode: baked` 只限封面、章節、結尾這類主視覺頁（role 為 cover、section、closing、section_divider）。
+
+## 各輸出方式怎麼用同一份規格
+
+| 規格欄位 | 互動 HTML | 圖像 PPTX | 可編輯 PPTX |
 |---|---|---|---|
-| `visible_text` | live DOM text | baked text or plate overlay | PowerPoint text boxes |
-| `visual` | hero/supporting asset | full slide image or plate | AI illustration, plate, chart, or geometry |
-| `layout.id` | responsive component | image composition | PowerPoint layout recipe |
-| `semantic_structure` | interaction routing | visual relationship | table, flow, comparison, hierarchy, or diagram |
-| `speaker_only` | optional speaker mode | notes or talk track | notes or talk track |
+| `visible_text` | 即時 DOM 文字 | 燒進圖或疊在底圖上 | PowerPoint 文字框 |
+| `visual` | 主視覺或輔助圖（`mode`：native、asset、plate、baked） | 整頁圖或底圖 | AI 插圖、底圖、圖表或幾何圖 |
+| `layout.id` | 響應式元件 | 圖面構圖 | PowerPoint 版面 |
+| `semantic_structure` | 互動路由 | 圖面上的關係 | 表格、流程、對照或關係圖 |
+| `speaker_only` | 可切換的講者備註 | 備註或講稿 | 講者備註 |
 
-## HTML Deck Use
+## 轉成 HTML 時
 
-- Keep titles, cards, tables, chart labels, decision nodes, and controls as real
-  HTML text/elements unless the page is intentionally a full-bleed poster.
-- Map `semantic_structure` to components: comparison table, process flow,
-  hierarchy map, decision tree, card router, chart, or interaction.
-- Keep image prompts text-free for supporting assets; use baked text only for
-  intentional hero/poster slides.
-- If the same teaching plan may become a `soil-image-deck` or
-  `soil-general-deck`, preserve `learning_task`, `semantic_structure`, and
-  `layout.id` instead of collapsing them into one-off HTML copy.
+- 標題、卡片、表格、圖表標籤、決策節點與控制項都是真的 HTML 文字與元素，除非那頁刻意做成滿版海報。
+- 照 `semantic_structure` 選元件：比較表、流程、層級圖、決策樹、卡片路由、圖表或互動。
+- 輔助圖的 prompt 不要文字；只有刻意的主視覺或海報頁才燒字。
+- 已有驗證過的圖像或一般簡報規格時，搬過來補 `interaction`、`accessibility`、`canvas`、`design_system` 與 static fallback，不重做概念定位；保留 `learning_task`、`semantic_structure` 與 `layout.id`。
 AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_SOIL_DECK_CORE_MD_6359B215C1
+
+# soil-html-deck/references/upstream-licenses.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/references/upstream-licenses.md")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/upstream-licenses.md" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_UPSTREAM_LICENSES_MD_58C429B6E2'
+# 上游授權（SOIL 互動簡報與原生 starter）
+
+除了 `references/html-slide-builder-license.md` 記載的 Reveal.js 改編來源，本技能的互動規格範本、驗證腳本（`scripts/validate_interactive_spec.py`、`scripts/verify_html.py`、`scripts/embed_assets.py`、`scripts/deck_checks.py`）、互動路由與原生 starter（`assets/starter/index.html`），部分改寫自 mathruffian-dot 以 MIT 授權公開的簡報技能：
+
+- `soil-deck-skills`（`soil-html-deck`、`soil-teaching-deck`）
+- `codex-presentation-skills`、`opencode-presentation-skills`（`html-slide-deck`、`soil-teaching-deck`）
+
+以上各 repo 的授權相同，著作權人與授權全文如下。
+
+```text
+MIT License
+
+Copyright (c) 2026 mathruffian-dot
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_UPSTREAM_LICENSES_MD_58C429B6E2
 
 # soil-html-deck/scripts/build_type3_html_v3_soil_skill.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/build_type3_html_v3_soil_skill.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/build_type3_html_v3_soil_skill.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_BUILD_TYPE3_HTML_V3_SOIL_SKILL_PY_CF4E278985'
 """Build the AI Agent three-format HTML deck from 12 page plates.
+
+舊版示範，不符合目前的 soil-html-deck 契約：圖片轉 JPEG、Chart.js 走 CDN、卡片與表頭用
+onclick 而無法用鍵盤操作、沒有 Home／End、hash、焦點、講者備註與 reduced motion。
+只供參考做法；新簡報從 assets/starter/index.html 開始，用 embed_assets.py 內嵌資產。
 
   python3 build_type3_html_v3_soil_skill.py --images <plate folder> [--out <file.html>] [--overwrite]
 
@@ -1762,6 +1877,267 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_BUILD_TYPE3_HTML_V3_SOIL_SKILL_PY_CF4E278985
 
+# soil-html-deck/scripts/deck_checks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/deck_checks.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/deck_checks.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_DECK_CHECKS_PY_411D85D687'
+"""SOIL 簡報共用詞彙與交付前檢查（內容正確性紀錄、圖片紀錄）。
+
+主版本在 soil-general-deck/scripts/deck_checks.py；soil-html-deck/scripts/deck_checks.py
+必須逐位元相同，兩邊的 tests 在另一個技能也裝了時會比對。LAYOUT_IDS 必須和
+soil-image-deck/scripts/validate_spec.py 的版型清單一致，tests 同樣會比對。
+
+圖片清單（assets.yaml）記整份簡報每張圖的來源；AI 圖的引擎、prompt 與授權以 image-generator
+的 <圖>.ai.json 為準，這裡直接呼叫 ../image-generator/scripts/ai_image_record.py check，不另記一套。
+
+這個模組只被同資料夾的驗證腳本 import，不單獨執行。
+"""
+from __future__ import annotations
+
+import base64
+import binascii
+import hashlib
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+# 頁面結構分類：一般、HTML、圖像三種簡報共用同一組值。
+SEMANTIC_STRUCTURES = (
+    "focus", "contrast", "sequence", "classification", "causality", "hierarchy",
+    "scenario", "data", "decision", "practice", "synthesis",
+)
+
+# 版型名稱：固定清單以 soil-image-deck 為準（只讀，不在這裡增減）。
+LAYOUT_IDS = (
+    "cover_hero", "question_focus", "misconception_dual", "comparison_split",
+    "process_timeline", "classification_grid", "case_scene_analysis",
+    "relationship_map", "data_focus", "summary_three", "action_next_step",
+    "section_divider",
+)
+
+# 建議的頁面角色（不強制，驗證器不擋）。
+ROLES = (
+    "cover", "question", "misconception", "comparison", "process", "classification",
+    "case", "relationship", "data", "practice", "summary", "action", "section_divider",
+    "concept", "architecture", "operation", "risk",
+)
+
+CHECK_KINDS = {"calculation", "formula", "geometry", "unit", "data", "source", "citation", "image_license"}
+CHECK_STATUSES = {"verified", "corrected", "unverifiable"}
+# 這幾類一定查得到答案或必須有出處；查不到就不能上版。
+MUST_RESOLVE = {"calculation", "formula", "geometry", "source", "citation"}
+
+# 看到這些就當成「有數值、公式或事實要核對」的頁。
+RISKY_TEXT = re.compile(
+    r"\d{2,}"                  # 兩位數以上：統計、金額、年份
+    r"|\d\s*[%％‰]"            # 百分比
+    r"|\d\.\d"                 # 小數
+    r"|\d\s*/\s*\d"            # 分數
+    r"|[=＝<>≤≥≠±×÷√∠△°π∑∫∞]"  # 數學符號
+)
+
+# 圖片清單的 source：ai 的細節記在 .ai.json；其餘是本機程式產生或使用者提供。
+NON_AI_SOURCES = {"geometry_renderer", "user_provided", "template", "screenshot", "chart"}
+SOURCES = NON_AI_SOURCES | {"ai"}
+# deck_checks.py 在 <skill>/scripts/，往上兩層是 skills 資料夾。
+AI_RECORD_TOOL = Path(__file__).resolve().parents[2] / "image-generator" / "scripts" / "ai_image_record.py"
+
+
+def _flatten_text(value: object) -> str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        return " ".join(_flatten_text(item) for item in value.values())
+    if isinstance(value, list):
+        return " ".join(_flatten_text(item) for item in value)
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return str(value)
+    return ""
+
+
+def risky_pages(slides: list) -> dict[int, str]:
+    """回傳需要內容核對紀錄的頁碼與原因。"""
+    found: dict[int, str] = {}
+    for slide in slides:
+        if not isinstance(slide, dict) or type(slide.get("page")) is not int:
+            continue
+        page = slide["page"]
+        if slide.get("geometry"):
+            found[page] = "有幾何圖"
+        elif slide.get("semantic_structure") == "data" or slide.get("role") == "data":
+            found[page] = "是數據頁"
+        elif slide.get("source_refs"):
+            found[page] = "引用外部來源"
+        elif RISKY_TEXT.search(_flatten_text(slide.get("visible_text"))):
+            found[page] = "上版文字有數值、公式或日期"
+    return found
+
+
+def check_content(spec: object) -> tuple[list[str], list[str]]:
+    """交付前檢查 content_checks：有風險的頁都要有紀錄，查不到的要擋或要回報。"""
+    if isinstance(spec, list):
+        spec = {"slides": spec}
+    if not isinstance(spec, dict) or not isinstance(spec.get("slides"), list):
+        return ["無法讀出 slides，不能檢查內容正確性紀錄。"], []
+    errors: list[str] = []
+    warnings: list[str] = []
+    slides = spec["slides"]
+    page_count = len(slides)
+    sources = spec.get("sources") if isinstance(spec.get("sources"), dict) else {}
+    checks = spec.get("content_checks", [])
+    if not isinstance(checks, list):
+        return ["content_checks 必須是 list。"], []
+    covered: set[int] = set()
+    for position, entry in enumerate(checks, 1):
+        label = f"content_checks 第 {position} 筆"
+        if not isinstance(entry, dict):
+            errors.append(f"{label}必須是 mapping。")
+            continue
+        page = entry.get("page")
+        if type(page) is not int or not 1 <= page <= page_count:
+            errors.append(f"{label}的 page 必須是 1 到 {page_count} 的整數。")
+        else:
+            covered.add(page)
+        kind = entry.get("kind")
+        if kind not in CHECK_KINDS:
+            errors.append(f"{label}的 kind 必須是 {'、'.join(sorted(CHECK_KINDS))} 之一。")
+        for field in ("item", "method"):
+            if not isinstance(entry.get(field), str) or not entry[field].strip():
+                errors.append(f"{label}缺少非空 {field}（核對了什麼、怎麼核對）。")
+        status = entry.get("status")
+        if status not in CHECK_STATUSES:
+            errors.append(f"{label}的 status 必須是 verified、corrected 或 unverifiable。")
+        if kind in {"source", "citation"}:
+            reference = entry.get("source_ref")
+            source = sources.get(reference) if isinstance(reference, str) else None
+            if not isinstance(source, dict) or not str(source.get("location", "")).strip():
+                errors.append(f"{label}的 source_ref 要對到根層 sources 裡有 location 的條目；沒有出處就不上版。")
+        if status == "unverifiable":
+            if kind in MUST_RESOLVE:
+                errors.append(f"{label}（第 {page} 頁 {kind}）查不到答案或出處：改正、補出處或把內容拿掉，不能照原樣上版。")
+            else:
+                warnings.append(f"{label}（第 {page} 頁 {kind}）無法核對，交付回報要列在「無法核對」。")
+    for page, reason in sorted(risky_pages(slides).items()):
+        if page not in covered:
+            errors.append(f"第 {page} 頁{reason}，content_checks 沒有這頁的核對紀錄。")
+    return errors, warnings
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def data_uri_hashes(text: str) -> tuple[dict[str, str], list[str]]:
+    """找出 HTML／CSS 內嵌的 data:image base64 圖片，回傳 {雜湊: 說明}。"""
+    hashes: dict[str, str] = {}
+    problems: list[str] = []
+    for number, match in enumerate(re.finditer(r"data:(image/[\w.+-]+)(;[^,\"')\s]*)?,([^\"')\s]*)", text), 1):
+        mime, params, payload = match.group(1), match.group(2) or "", match.group(3)
+        if ";base64" not in params:
+            problems.append(f"第 {number} 張內嵌圖（{mime}）不是 base64，無法和圖片紀錄比對。")
+            continue
+        try:
+            data = base64.b64decode(payload, validate=False)
+        except (binascii.Error, ValueError):
+            problems.append(f"第 {number} 張內嵌圖（{mime}）的 base64 解不開。")
+            continue
+        hashes.setdefault(sha256_bytes(data), f"第 {number} 張內嵌圖（{mime}）")
+    return hashes, problems
+
+
+def run_ai_record_check(images: list[Path], commercial: bool, tool: Path | None = None) -> tuple[list[str], str]:
+    """呼叫 image-generator 的 ai_image_record.py check；回傳 (錯誤, 引擎統計那一行)。"""
+    tool = tool or AI_RECORD_TOOL
+    if not tool.is_file():
+        return ["找不到 ../image-generator/scripts/ai_image_record.py：先安裝 image-generator 再驗收；不要自己另寫一套 AI 圖紀錄。"], ""
+    command = [sys.executable, str(tool), "check", *(str(image) for image in images)]
+    if commercial:
+        command.append("--commercial")
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError) as error:
+        return [f"AI 圖紀錄檢查無法執行：{error}"], ""
+    lines = result.stdout.splitlines()
+    errors = [f"AI 圖紀錄：{line[4:].strip()}" for line in lines if line.startswith("FAIL ")]
+    summary = next((line for line in reversed(lines) if line.startswith(("PASS：", "FAIL："))), "")
+    if result.returncode != 0 and not errors:
+        errors.append("AI 圖紀錄檢查失敗：" + (summary or (result.stdout + result.stderr).strip()[-300:]))
+    return errors, summary
+
+
+def check_manifest(manifest: object, base_dir: Path, embedded: dict[str, str],
+                   record_tool: Path | None = None) -> tuple[list[str], list[str], list[str]]:
+    """比對圖片清單（assets.yaml）與成品裡實際內嵌的圖片，AI 圖再交給 ai_image_record.py 檢查。
+
+    embedded 是成品內每張圖的 {sha256: 說明}；base_dir 是清單檔所在資料夾。回傳 (錯誤, 警告, 備註)。
+    """
+    errors: list[str] = []
+    warnings: list[str] = []
+    notes: list[str] = []
+    if not isinstance(manifest, dict):
+        return ["圖片清單的根節點必須是 mapping。"], [], []
+    commercial = manifest.get("commercial_use")
+    if not isinstance(commercial, bool):
+        errors.append("圖片清單缺少 commercial_use: true／false（會不會用在收費課程或營利場合）。")
+    images = manifest.get("images", [])
+    if not isinstance(images, list):
+        return errors + ["images 必須是 list。"], warnings, notes
+    recorded: set[str] = set()
+    ai_files: list[Path] = []
+    pending = 0
+    for position, entry in enumerate(images, 1):
+        label = f"images 第 {position} 筆"
+        if not isinstance(entry, dict):
+            errors.append(f"{label}必須是 mapping。")
+            continue
+        pages = entry.get("pages")
+        if not isinstance(pages, list) or not pages or any(type(page) is not int for page in pages):
+            errors.append(f"{label}的 pages 必須是非空的頁碼 list。")
+        source = entry.get("source")
+        if source not in SOURCES:
+            errors.append(f"{label}的 source 必須是 {'、'.join(sorted(SOURCES))} 之一。")
+        if entry.get("status") == "pending":
+            pending += 1
+            if source != "ai" or not str(entry.get("prompt", "")).strip():
+                errors.append(f"{label}是待補圖：source 寫 ai，並先記下打算用的 prompt。")
+            continue
+        if "engine" in entry or "prompt" in entry:
+            errors.append(f"{label}的引擎、prompt 與授權記在圖旁的 <圖>.ai.json（image-generator 的 ai_image_record.py），assets.yaml 不重複填。")
+        if source == "user_provided" and not str(entry.get("license_note", "")).strip():
+            errors.append(f"{label}是使用者提供的圖，要寫 license_note（來源與授權）。")
+        filename = entry.get("file")
+        if not isinstance(filename, str) or not filename.strip():
+            errors.append(f"{label}缺少 file。")
+            continue
+        path = (base_dir / filename).expanduser()
+        if not path.is_file():
+            errors.append(f"{label}的檔案不存在：{filename}")
+            continue
+        if source == "ai":
+            ai_files.append(path)
+        digest = sha256_bytes(path.read_bytes())
+        recorded.add(digest)
+        if digest not in embedded:
+            warnings.append(f"{label}（{filename}）登記了，但成品裡沒有用到這張圖。")
+    for digest, description in embedded.items():
+        if digest not in recorded:
+            errors.append(f"成品裡的{description}沒有登記在圖片清單；AI 圖登記 source: ai 並在圖旁寫 .ai.json，其他圖登記 user_provided、template、geometry_renderer 等。")
+    if ai_files:
+        record_errors, summary = run_ai_record_check(ai_files, commercial is True, record_tool)
+        errors += record_errors
+        if summary:
+            notes.append(f"AI 圖紀錄（交付回報照抄）：{summary}")
+    if pending:
+        warnings.append(f"還有 {pending} 張待補圖（status: pending），交付時附上待補圖清單。")
+    return errors, warnings, notes
+
+
+def load_yaml(path: Path) -> object:
+    import yaml  # 驗證腳本本來就需要 PyYAML；延後 import 讓錯誤訊息一致
+
+    return yaml.safe_load(path.read_text(encoding="utf-8-sig"))
+AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_DECK_CHECKS_PY_411D85D687
+
 # soil-html-deck/scripts/embed_assets.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/embed_assets.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/embed_assets.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_EMBED_ASSETS_PY_5000B4F1C3'
@@ -1912,7 +2288,11 @@ AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_REMOVE_BG_PY_26817CCD45
 # soil-html-deck/scripts/validate_interactive_spec.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/validate_interactive_spec.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/validate_interactive_spec.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_VALIDATE_INTERACTIVE_SPEC_PY_8757942F46'
-"""Validate an interactive deck plan before HTML production."""
+"""Validate an interactive deck plan before HTML production.
+
+  python3 scripts/validate_interactive_spec.py --spec <spec.yaml>           # 寫 HTML 之前
+  python3 scripts/validate_interactive_spec.py --spec <spec.yaml> --final   # 交付前：加查 content_checks
+"""
 from __future__ import annotations
 
 import argparse
@@ -1923,6 +2303,9 @@ try:
     import yaml
 except ImportError:
     raise SystemExit("需要 PyYAML；請使用已配置 PyYAML 的共享 Python runtime。")
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import deck_checks  # noqa: E402
 
 ROUTES = {
     "focus": {"none", "reveal"},
@@ -1938,6 +2321,30 @@ ROUTES = {
     "synthesis": {"none", "reveal", "tabs"},
 }
 PHASES = {"hook": 0, "attention": 1, "action": 2}
+VISUAL_MODES = {"native", "asset", "plate", "baked"}
+TRIGGERS = {"click", "input", "drag", "keyboard", "auto_after_user_action"}
+HERO_ROLES = {"cover", "section", "closing", "section_divider"}
+
+
+def check_shell(data: dict) -> list[str]:
+    """畫布與設計系統要先鎖在規格裡，換人接手才有得比對。"""
+    errors = []
+    canvas = data.get("canvas")
+    if not isinstance(canvas, dict):
+        errors.append("缺少 canvas mapping（target_ratio、narrow_breakpoint_px 等）。")
+    elif type(canvas.get("narrow_breakpoint_px")) is not int or canvas["narrow_breakpoint_px"] <= 0:
+        errors.append("canvas.narrow_breakpoint_px 必須是正整數（窄螢幕改排版的寬度）。")
+    design = data.get("design_system")
+    if not isinstance(design, dict):
+        errors.append("缺少 design_system mapping（palette、typography、fixed_shell）。")
+    else:
+        palette = design.get("palette")
+        if not isinstance(palette, dict) or not all(str(palette.get(key, "")).strip() for key in ("background", "text")):
+            errors.append("design_system.palette 至少要有 background 與 text。")
+        typography = design.get("typography")
+        if not isinstance(typography, dict) or not typography:
+            errors.append("design_system.typography 必須是非空 mapping（字型堆疊與替代規則）。")
+    return errors
 
 
 def validate(data: object) -> list[str]:
@@ -1952,6 +2359,7 @@ def validate(data: object) -> list[str]:
     deck = data.get("deck")
     if not isinstance(deck, dict) or type(deck.get("slide_count")) is not int or deck.get("slide_count") != len(slides):
         errors.append("deck.slide_count 必須與 slides 相符。")
+    errors += check_shell(data)
     phases = []
     interactions = 0
     pages = []
@@ -1972,12 +2380,16 @@ def validate(data: object) -> list[str]:
         layout = slide.get("layout")
         if not isinstance(layout, dict) or not isinstance(layout.get("id"), str) or not layout["id"].strip():
             errors.append(f"{label}缺少 layout.id。")
+        elif layout["id"] not in deck_checks.LAYOUT_IDS:
+            errors.append(f"{label}的 layout.id {layout['id']!r} 不在共用版型清單：{'、'.join(deck_checks.LAYOUT_IDS)}；細分做法寫在 layout.variant。")
         if not isinstance(slide.get("visible_text"), dict):
             errors.append(f"{label}的 visible_text 必須是 mapping。")
         if "speaker_only" not in slide:
             errors.append(f"{label}缺少 speaker_only。")
         visual = slide.get("visual", slide.get("visual_intent"))
-        if isinstance(visual, dict) and visual.get("mode") == "baked" and slide.get("role") not in {"cover", "section", "closing", "section_divider"}:
+        if not isinstance(visual, dict) or visual.get("mode") not in VISUAL_MODES:
+            errors.append(f"{label}的 visual 必須是 mapping，mode 只能是 native、asset、plate、baked。")
+        elif visual["mode"] == "baked" and slide.get("role") not in HERO_ROLES:
             errors.append(f"{label}的內容頁不能把必要文字燒進圖片。")
         interaction = slide.get("interaction", {"type": "none"})
         if not isinstance(interaction, dict):
@@ -1992,6 +2404,11 @@ def validate(data: object) -> list[str]:
             for field in ("goal", "initial_state", "fallback"):
                 if not isinstance(interaction.get(field), str) or not interaction[field].strip():
                     errors.append(f"{label}互動缺少 {field}。")
+            if interaction.get("trigger") not in TRIGGERS:
+                errors.append(f"{label}互動的 trigger 必須是 {'、'.join(sorted(TRIGGERS))} 之一。")
+            states = interaction.get("states") or interaction.get("controls")
+            if not isinstance(states, list) or not states:
+                errors.append(f"{label}互動要列出 states（有限狀態）或 controls，瀏覽器驗收時逐一點過。")
         accessibility = slide.get("accessibility")
         if not isinstance(accessibility, dict):
             errors.append(f"{label}缺少 accessibility mapping。")
@@ -2016,17 +2433,30 @@ def validate(data: object) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--spec", required=True, type=Path)
+    parser.add_argument("--final", action="store_true", help="交付前加查 content_checks（內容正確性紀錄）")
     args = parser.parse_args()
     try:
-        errors = validate(yaml.safe_load(args.spec.read_text(encoding="utf-8-sig")))
+        data = yaml.safe_load(args.spec.read_text(encoding="utf-8-sig"))
     except (OSError, yaml.YAMLError) as error:
         print(f"規格讀取失敗：{error}", file=sys.stderr)
         return 2
+    errors = validate(data)
+    warnings: list[str] = []
+    if args.final and not errors:
+        content_errors, warnings = deck_checks.check_content(data)
+        errors += content_errors
     for error in errors:
         print(f"ERROR：{error}")
-    print("SPEC INVALID" if errors else "SPEC VALID；互動仍需瀏覽器驗收。")
+    for warning in warnings:
+        print(f"WARN：{warning}")
+    if errors:
+        print("SPEC INVALID")
+    elif args.final:
+        print("SPEC VALID（含內容核對紀錄）；互動仍需瀏覽器驗收。")
+    else:
+        print("SPEC VALID；互動仍需瀏覽器驗收，交付前再跑 --final。")
     return int(bool(errors))
 
 
@@ -2037,7 +2467,14 @@ AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_VALIDATE_INTERACTIVE_SPEC_PY_8757942F46
 # soil-html-deck/scripts/verify_html.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/verify_html.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/verify_html.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_VERIFY_HTML_PY_75D35C2CA3'
-"""Inspect HTML structure and packaged resources; this is not a browser test."""
+"""Inspect HTML structure and packaged resources; this is not a browser test.
+
+  python3 scripts/verify_html.py --html <deck.html> --spec <spec.yaml> --strict-offline [--assets assets.yaml]
+
+不論規格有沒有宣告互動，用 onclick 這類屬性接點擊、卻無法用鍵盤聚焦的元素一律報錯。
+--assets 比對每張內嵌圖都在圖片清單；AI 圖呼叫 ../image-generator/scripts/ai_image_record.py check。
+用 JavaScript addEventListener 綁定的點擊靜態看不到，仍要在瀏覽器用鍵盤實測。
+"""
 from __future__ import annotations
 
 import argparse
@@ -2051,9 +2488,15 @@ try:
 except ImportError:
     raise SystemExit("需要 PyYAML；請使用已配置 PyYAML 的共享 Python runtime。")
 
-from validate_interactive_spec import validate
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import deck_checks  # noqa: E402
+from validate_interactive_spec import validate  # noqa: E402
 
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+POINTER_HANDLERS = ("onclick", "ondblclick", "onmousedown", "onmouseup", "onpointerdown", "onpointerup", "ontouchstart", "ontouchend")
+WIDGET_ROLES = {"button", "link", "tab", "checkbox", "radio", "switch", "menuitem", "option", "slider", "spinbutton", "treeitem", "gridcell"}
+NATIVE_CONTROLS = {"button", "select", "textarea", "summary", "iframe"}
+HANDLER_EXEMPT = {"html", "body", "label"}
 
 
 class DocumentParser(HTMLParser):
@@ -2090,7 +2533,93 @@ class DocumentParser(HTMLParser):
             node["text"] += text
 
 
-def inspect(html: str, spec: dict, strict_offline: bool) -> list[str]:
+def natively_focusable(node: dict) -> bool:
+    tag, attributes = node["tag"], node["attrs"]
+    if tag in NATIVE_CONTROLS:
+        return True
+    if tag == "input":
+        return attributes.get("type", "text").lower() != "hidden"
+    if tag in {"a", "area"}:
+        return "href" in attributes
+    if tag in {"audio", "video"}:
+        return "controls" in attributes
+    return "contenteditable" in attributes and attributes["contenteditable"].lower() in {"", "true", "plaintext-only"}
+
+
+def focusable(node: dict) -> bool:
+    if natively_focusable(node):
+        return True
+    try:
+        return int(node["attrs"].get("tabindex", "")) >= 0
+    except ValueError:
+        return False
+
+
+def describe(node: dict) -> str:
+    attributes = node["attrs"]
+    label = f"<{node['tag']}"
+    if attributes.get("id"):
+        label += f" id={attributes['id']!r}"
+    if attributes.get("class"):
+        label += f" class={attributes['class']!r}"
+    text = " ".join(node["text"].split())[:30]
+    return label + ">" + (f"「{text}」" if text else "")
+
+
+def keyboard_problems(document: DocumentParser) -> tuple[list[str], list[str]]:
+    """可以點、卻不能用鍵盤到達或沒有語意的元素。"""
+    errors, warnings = [], []
+    for node in document.nodes:
+        attributes = node["attrs"]
+        handler = next((name for name in POINTER_HANDLERS if name in attributes), None)
+        role = attributes.get("role", "").strip().lower()
+        if handler and node["tag"] not in HANDLER_EXEMPT:
+            if not focusable(node):
+                hint = "表頭改成 <th><button>" if node["tag"] in {"th", "td"} else "改用 <button> 或 <a href>"
+                errors.append(f"{describe(node)} 用 {handler} 接點擊，鍵盤卻無法聚焦；{hint}。")
+            elif not natively_focusable(node):
+                if role not in WIDGET_ROLES:
+                    errors.append(f"{describe(node)} 有 tabindex 但沒有控制項 role；建議直接改用 <button>。")
+                else:
+                    warnings.append(f"{describe(node)} 是自製 role={role} 控制項，要另寫 Enter／Space 鍵處理並在瀏覽器實測；能改 <button> 就改。")
+        elif role in WIDGET_ROLES and not focusable(node):
+            errors.append(f"{describe(node)} 宣告 role={role}，鍵盤卻無法聚焦；改用原生控制項或加 tabindex=\"0\"。")
+    return errors, warnings
+
+
+def pointer_style_warnings(document: DocumentParser, css_text: str) -> list[str]:
+    """CSS 讓元素看起來能點（cursor:pointer），但元素本身無法聚焦。"""
+    warnings = []
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css_text):
+        if not re.search(r"cursor\s*:\s*pointer", body, re.I):
+            continue
+        for selector in selectors.split(","):
+            compound = re.split(r"[\s>+~]+", selector.strip())[-1]
+            compound = re.sub(r"::?[\w-]+(\([^)]*\))?", "", compound)
+            match = re.fullmatch(r"([a-zA-Z][\w-]*)?((?:[.#][\w-]+)*)", compound)
+            if not compound or not match:
+                continue
+            tag = (match.group(1) or "").lower()
+            classes = re.findall(r"\.([\w-]+)", match.group(2))
+            identifiers = re.findall(r"#([\w-]+)", match.group(2))
+            if not tag and not classes and not identifiers:
+                continue
+            for node in document.nodes:
+                attributes = node["attrs"]
+                if tag and node["tag"] != tag:
+                    continue
+                if any(name not in attributes.get("class", "").split() for name in classes):
+                    continue
+                if identifiers and attributes.get("id") not in identifiers:
+                    continue
+                if node["tag"] in {"label", "html", "body"} or focusable(node):
+                    continue
+                warnings.append(f"CSS「{selector.strip()}」讓 {describe(node)} 看起來能點，但它無法用鍵盤聚焦。")
+                break
+    return warnings
+
+
+def inspect(html: str, spec: dict, strict_offline: bool) -> tuple[list[str], list[str]]:
     document = DocumentParser()
     document.feed(html)
     errors = []
@@ -2168,25 +2697,42 @@ def inspect(html: str, spec: dict, strict_offline: bool) -> list[str]:
         errors.append("缺少互動／頁碼 aria-live 狀態區。")
     if "prefers-reduced-motion" not in css_text:
         errors.append("未宣告 reduced-motion CSS。")
-    return list(dict.fromkeys(errors))
+    keyboard_errors, warnings = keyboard_problems(document)
+    errors += keyboard_errors
+    warnings += pointer_style_warnings(document, css_text)
+    return list(dict.fromkeys(errors)), list(dict.fromkeys(warnings))
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--html", required=True, type=Path)
     parser.add_argument("--spec", required=True, type=Path)
     parser.add_argument("--strict-offline", action="store_true")
+    parser.add_argument("--assets", type=Path, help="圖片清單 assets.yaml：比對每張內嵌圖的來歷，AI 圖再查 .ai.json")
     args = parser.parse_args()
+    warnings: list[str] = []
+    notes: list[str] = []
     try:
         spec = yaml.safe_load(args.spec.read_text(encoding="utf-8-sig"))
         errors = validate(spec)
         if not errors:
-            errors = inspect(args.html.read_text(encoding="utf-8-sig"), spec, args.strict_offline)
+            html = args.html.read_text(encoding="utf-8-sig")
+            errors, warnings = inspect(html, spec, args.strict_offline)
+            if args.assets:
+                embedded, problems = deck_checks.data_uri_hashes(html)
+                warnings += problems
+                manifest_errors, manifest_warnings, notes = deck_checks.check_manifest(deck_checks.load_yaml(args.assets), args.assets.parent, embedded)
+                errors += manifest_errors
+                warnings += manifest_warnings
     except (OSError, yaml.YAMLError) as error:
         print(f"讀取失敗：{error}", file=sys.stderr)
         return 2
     for error in errors:
         print(f"ERROR：{error}")
+    for warning in warnings:
+        print(f"WARN：{warning}")
+    for note in notes:
+        print(f"NOTE：{note}")
     print("STATIC INVALID" if errors else "STATIC VALID；尚未證明瀏覽器行為、焦點、觸控或實際離線可用。")
     return int(bool(errors))
 
@@ -2194,6 +2740,274 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_VERIFY_HTML_PY_75D35C2CA3
+
+# soil-html-deck/tests/test_validate_interactive_spec.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/tests/test_validate_interactive_spec.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/tests/test_validate_interactive_spec.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_TESTS_TEST_VALIDATE_INTERACTIVE_SPEC_PY_29E5964535'
+import ast
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+import yaml
+
+SKILL = Path(__file__).resolve().parents[1]
+SKILLS = SKILL.parent
+sys.path.insert(0, str(SKILL / "scripts"))
+import deck_checks  # noqa: E402
+import validate_interactive_spec as spec_check  # noqa: E402
+
+TEMPLATE = SKILL / "assets" / "interactive-spec-template.yaml"
+
+
+def template():
+    return yaml.safe_load(TEMPLATE.read_text(encoding="utf-8"))
+
+
+def has(errors, *needles):
+    return any(all(needle in error for needle in needles) for error in errors)
+
+
+class TemplateTests(unittest.TestCase):
+    def test_template_is_valid(self):
+        self.assertEqual(spec_check.validate(template()), [])
+
+    def test_unfilled_template_fails_final_gate(self):
+        # 範本第 2 頁是數據頁，原樣交付不能通過交付前檢查
+        errors, _ = deck_checks.check_content(template())
+        self.assertTrue(has(errors, "第 2 頁"), errors)
+
+    def test_filled_record_passes_final_gate(self):
+        spec = template()
+        spec["content_checks"] = [{"page": 2, "kind": "data", "item": "三個設定的結果", "method": "對照教材表 2", "status": "verified"}]
+        self.assertEqual(deck_checks.check_content(spec), ([], []))
+
+    def test_cli(self):
+        result = subprocess.run([sys.executable, str(SKILL / "scripts" / "validate_interactive_spec.py"), "--spec", str(TEMPLATE)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        final = subprocess.run([sys.executable, str(SKILL / "scripts" / "validate_interactive_spec.py"), "--spec", str(TEMPLATE), "--final"],
+                               capture_output=True, text=True)
+        self.assertEqual(final.returncode, 1)
+        self.assertIn("SPEC INVALID", final.stdout)
+
+
+class RuleTests(unittest.TestCase):
+    def test_unknown_layout_rejected(self):
+        spec = template()
+        spec["slides"][0]["layout"]["id"] = "big_question"
+        self.assertTrue(has(spec_check.validate(spec), "layout.id", "big_question"))
+
+    def test_visual_mode_typo_rejected(self):
+        spec = template()
+        spec["slides"][0]["visual"]["mode"] = "bake"
+        self.assertTrue(has(spec_check.validate(spec), "visual", "mode"))
+
+    def test_string_visual_rejected(self):
+        spec = template()
+        spec["slides"][0]["visual"] = "一張圖"
+        self.assertTrue(has(spec_check.validate(spec), "visual"))
+
+    def test_interaction_needs_trigger_and_states(self):
+        spec = template()
+        del spec["slides"][1]["interaction"]["trigger"]
+        del spec["slides"][1]["interaction"]["states"]
+        errors = spec_check.validate(spec)
+        self.assertTrue(has(errors, "trigger"), errors)
+        self.assertTrue(has(errors, "states"), errors)
+
+    def test_controls_can_replace_states(self):
+        spec = template()
+        del spec["slides"][1]["interaction"]["states"]
+        spec["slides"][1]["interaction"]["controls"] = ["range input", "重設按鈕"]
+        self.assertEqual(spec_check.validate(spec), [])
+
+    def test_canvas_and_design_system_required(self):
+        spec = template()
+        del spec["canvas"]
+        del spec["design_system"]
+        errors = spec_check.validate(spec)
+        self.assertTrue(has(errors, "canvas"), errors)
+        self.assertTrue(has(errors, "design_system"), errors)
+
+    def test_baked_only_on_hero_roles(self):
+        spec = template()
+        spec["slides"][1]["visual"]["mode"] = "baked"
+        self.assertTrue(has(spec_check.validate(spec), "燒進圖片"))
+
+
+class SharedVocabularyTests(unittest.TestCase):
+    def test_routes_cover_exactly_the_shared_structures(self):
+        self.assertEqual(set(spec_check.ROUTES), set(deck_checks.SEMANTIC_STRUCTURES))
+
+    def test_layouts_match_image_deck(self):
+        image_validator = SKILLS / "soil-image-deck" / "scripts" / "validate_spec.py"
+        if not image_validator.exists():
+            self.skipTest("soil-image-deck 未安裝")
+        tree = ast.parse(image_validator.read_text(encoding="utf-8"))
+        allowed = next(ast.literal_eval(node.value) for node in tree.body
+                       if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "ALLOWED_LAYOUTS" for t in node.targets))
+        self.assertEqual(set(deck_checks.LAYOUT_IDS), set(allowed))
+
+    def test_copy_matches_general_deck(self):
+        master = SKILLS / "soil-general-deck" / "scripts" / "deck_checks.py"
+        if not master.exists():
+            self.skipTest("soil-general-deck 未安裝")
+        self.assertEqual((SKILL / "scripts" / "deck_checks.py").read_bytes(), master.read_bytes(),
+                         "deck_checks.py 要和 soil-general-deck 的主版本逐位元相同")
+
+    def test_reference_lists_every_value(self):
+        text = (SKILL / "references" / "soil-deck-core.md").read_text(encoding="utf-8")
+        for value in deck_checks.LAYOUT_IDS + deck_checks.SEMANTIC_STRUCTURES:
+            self.assertIn(f"`{value}`", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_SOIL_HTML_DECK_TESTS_TEST_VALIDATE_INTERACTIVE_SPEC_PY_29E5964535
+
+# soil-html-deck/tests/test_verify_html.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/tests/test_verify_html.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-html-deck/tests/test_verify_html.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_TESTS_TEST_VERIFY_HTML_PY_E3E746DA99'
+import base64
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+import yaml
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import verify_html  # noqa: E402
+
+TEMPLATE = SKILL / "assets" / "interactive-spec-template.yaml"
+STARTER = SKILL / "assets" / "starter" / "index.html"
+
+
+def spec():
+    return yaml.safe_load(TEMPLATE.read_text(encoding="utf-8"))
+
+
+def starter():
+    return STARTER.read_text(encoding="utf-8")
+
+
+def with_extra(markup: str, css: str = "") -> str:
+    """把測試用元素塞進第 1 頁（interaction: none）。"""
+    html = starter().replace('<aside class="notes">開場提問與預期反應。</aside>', markup + '<aside class="notes">開場提問與預期反應。</aside>')
+    if css:
+        html = html.replace("</style>", css + "</style>")
+    return html
+
+
+class StarterTests(unittest.TestCase):
+    def test_starter_is_static_valid(self):
+        errors, warnings = verify_html.inspect(starter(), spec(), strict_offline=True)
+        self.assertEqual((errors, warnings), ([], []))
+
+    def test_cli_on_starter(self):
+        result = subprocess.run([sys.executable, str(SKILL / "scripts" / "verify_html.py"), "--html", str(STARTER),
+                                 "--spec", str(TEMPLATE), "--strict-offline"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class KeyboardTests(unittest.TestCase):
+    def errors_for(self, markup, css=""):
+        return verify_html.inspect(with_extra(markup, css), spec(), strict_offline=True)
+
+    def test_div_onclick_fails_even_without_declared_interaction(self):
+        errors, _ = self.errors_for('<div class="type-card" onclick="goto(2)"><h3>卡片</h3></div>')
+        self.assertTrue(any("onclick" in error and "type-card" in error for error in errors), errors)
+
+    def test_th_onclick_suggests_button(self):
+        errors, _ = self.errors_for('<table><thead><tr><th onclick="sortTable(0)">能力</th></tr></thead></table>')
+        self.assertTrue(any("<th><button>" in error for error in errors), errors)
+
+    def test_button_and_link_are_fine(self):
+        errors, warnings = self.errors_for('<button type="button" onclick="go()">前往</button><a href="#slide-2" onclick="x()">看第二頁</a>')
+        self.assertEqual((errors, warnings), ([], []))
+
+    def test_tabindex_without_role_fails(self):
+        errors, _ = self.errors_for('<div tabindex="0" onclick="go()">卡片</div>')
+        self.assertTrue(any("沒有控制項 role" in error for error in errors), errors)
+
+    def test_custom_role_button_only_warns(self):
+        errors, warnings = self.errors_for('<div role="button" tabindex="0" onclick="go()">卡片</div>')
+        self.assertEqual(errors, [])
+        self.assertTrue(any("Enter／Space" in warning for warning in warnings), warnings)
+
+    def test_role_button_without_tabindex_fails(self):
+        errors, _ = self.errors_for('<span role="button">假按鈕</span>')
+        self.assertTrue(any("role=button" in error for error in errors), errors)
+
+    def test_negative_tabindex_is_not_reachable(self):
+        errors, _ = self.errors_for('<div role="button" tabindex="-1" onclick="go()">卡片</div>')
+        self.assertTrue(any("無法聚焦" in error for error in errors), errors)
+
+    def test_cursor_pointer_on_unfocusable_element_warns(self):
+        errors, warnings = self.errors_for('<div class="choice-card">選項</div>', ".choice-card{cursor:pointer}")
+        self.assertEqual(errors, [])
+        self.assertTrue(any("choice-card" in warning for warning in warnings), warnings)
+
+
+def png_bytes(red: int) -> bytes:
+    """1×1 的真 PNG（ai_image_record.py 會讀檔頭的尺寸）。"""
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    header = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes([0, red, 0, 0]))) + chunk(b"IEND", b"")
+
+
+@unittest.skipUnless(verify_html.deck_checks.AI_RECORD_TOOL.is_file(), "image-generator 未安裝")
+class AssetRecordTests(unittest.TestCase):
+    def test_assets_flag_checks_list_and_ai_json(self):
+        payload = png_bytes(40)
+        markup = '<img alt="" src="data:image/png;base64,' + base64.b64encode(payload).decode() + '">'
+        tool = verify_html.deck_checks.AI_RECORD_TOOL
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            (base / "deck.html").write_text(with_extra(markup), encoding="utf-8")
+            (base / "spec.yaml").write_text(TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+            cover = base / "cover.png"
+            cover.write_bytes(payload)
+            manifest = base / "assets.yaml"
+            command = [sys.executable, str(SKILL / "scripts" / "verify_html.py"), "--html", str(base / "deck.html"),
+                       "--spec", str(base / "spec.yaml"), "--strict-offline", "--assets", str(manifest)]
+
+            def run(content):
+                manifest.write_text(yaml.safe_dump(content, allow_unicode=True), encoding="utf-8")
+                return subprocess.run(command, capture_output=True, text=True)
+
+            missing = run({"commercial_use": False, "images": []})
+            self.assertEqual(missing.returncode, 1)
+            self.assertIn("沒有登記", missing.stdout)
+            listed = {"commercial_use": True, "images": [{"file": "cover.png", "pages": [1], "source": "ai"}]}
+            no_record = run(listed)
+            self.assertEqual(no_record.returncode, 1)
+            self.assertIn("沒有紀錄檔", no_record.stdout)
+            subprocess.run([sys.executable, str(tool), "write", "--image", str(cover), "--engine", "qwen-image",
+                            "--prompt", "封面插畫"], check=True, capture_output=True)
+            qwen = run(listed)
+            self.assertEqual(qwen.returncode, 1)
+            self.assertIn("只能非商業使用", qwen.stdout)
+            subprocess.run([sys.executable, str(tool), "write", "--image", str(cover), "--engine", "codex-cli",
+                            "--prompt", "封面插畫"], check=True, capture_output=True)
+            ok = run(listed)
+            self.assertEqual(ok.returncode, 0, ok.stdout)
+            self.assertIn("codex-cli 1 張", ok.stdout)
+            duplicated = run({"commercial_use": True, "images": [{"file": "cover.png", "pages": [1], "source": "ai", "prompt": "封面插畫"}]})
+            self.assertEqual(duplicated.returncode, 1)
+            self.assertIn("不重複填", duplicated.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_SOIL_HTML_DECK_TESTS_TEST_VERIFY_HTML_PY_E3E746DA99
 
 test -f "{{SYNC_ROOT}}/skills/soil-html-deck/SKILL.md" && echo "soil-html-deck installed for Codex, Claude, and AntiGravity"
 ````

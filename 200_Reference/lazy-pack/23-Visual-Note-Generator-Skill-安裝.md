@@ -81,6 +81,8 @@ Create one finished raster visual note from one hand-drawn source. Keep the work
 - `references/style-profile-guide.md`: Style Profile schema, precedence, customization, and portability rules.
 - `references/default-style-profile.yaml`: bundled default style: a warm educational hand-drawn look that every LazyPack installation can reproduce without local image assets. It carries no personal name or signature.
 - `references/style-profile-template.yaml`: blank portable starting point for another user's style.
+- `scripts/visual_note_size.py`: measures real pixels. `check` (exactly 16:9 and at least 2560 × 1440), `fit` (pad to 16:9 with the paper colour, then uniform Lanczos upscale; never stretches, never crops), `orient` (bakes EXIF orientation into pixels and rotates a working copy).
+- `tests/`: `python3 -m unittest discover -s tests` (Pillow needed for `fit`/`orient`; use `python-tools-python` when the default `python3` lacks it).
 - `agents/openai.yaml`: Codex UI metadata only. Never treat it as workflow instructions, output rules, or style data.
 
 ## Mandatory Loading Order
@@ -111,11 +113,26 @@ User instructions may override style choices, but never override source-text fid
 
 ## Execution
 
-- Use the built-in image-generation/editing capability for the raster result.
+- Generate or edit the raster result through the route in〈Agent Execution Notes〉below.
 - Treat the upright source image as the sole content and composition authority.
 - Treat the selected Style Profile as rendering data only.
 - Apply the workflow and guardrails independently of which Style Profile is selected.
-- Deliver exactly 16:9 and at least 2560 × 1440 pixels; upscale with high-quality Lanczos resampling when native generation is smaller.
+- Orientation: make the upright working copy with `python3 scripts/visual_note_size.py orient <photo> --out <work>/upright.png [--clockwise 90|180|270]`, then view it before transcribing.
+- Size: deliver exactly 16:9 and at least 2560 × 1440 pixels, measured by script, never by eye:
+  1. Run `python3 scripts/visual_note_size.py check <native output>`.
+  2. Not exactly 16:9 → regenerate once with the same prompt and an explicit 16:9 landscape request.
+  3. Still not 16:9, or 16:9 but smaller than 2560 × 1440 → `python3 scripts/visual_note_size.py fit <native output> --out <final>.png`. It pads the short side with the source's own paper colour to the smallest exact 16:9 canvas, then upscales uniformly with Lanczos. Never stretch, never centre-crop (do not use `codex_image.py --size`, which crops), never resize width and height by different factors. If it warns about an uneven border, look at the result; when the seam shows, regenerate or ask the user.
+  4. Run `check` again on the exact file you will show, save, or hand off. Only `PASS` counts.
+- Output location: save working copies and the final PNG in the project's `100_Todo/projects/<task-name>/` (or the destination the user names), never only in an agent sandbox or a tool's default folder.
+
+## Agent Execution Notes
+
+- Shared steps: one upright working copy, one source specification, one prompt built per `generation-guardrails.md`, one Style Profile, the size steps above, and the same validation checklist, whichever agent runs.
+- Codex adapter: use the native image tool (`image_gen`) with the upright working copy as the source reference. The tool itself runs on OpenAI's servers. When it is limited (quota, login, safety block), stop and ask before switching to another engine.
+- Claude adapter: Claude Code has no native image tool. Use `image-generator`'s CLI route: `python3 "{{SYNC_ROOT}}/skills/image-generator/scripts/codex_image.py" --prompt <prompt.txt> --ref <work>/upright.png --shape landscape --out <work>/native.png`. **This uploads the handwritten source and the prompt to OpenAI** (and to Google if the user later agrees to the Gemini fallback). Tell the user before the first call; if the note holds private material (student or family names, personal data, unreleased work), ask first. Switching engines is the user's call: on `ASK：` / exit 3, ask before adding Gemini; switching to the local `qwenedit` route (`media-asset-kit` `media_kit.py edit`, nothing uploaded, Apple Silicon Mac only) also needs the user's yes first. `qwenedit` edits the given photo and caps the long side near 1024 px, so its output will need `fit`; check it side by side against the source because it may redraw the whole image.
+- AntiGravity adapter: use the native Gemini image tool with the upright working copy as reference (it runs on Google's servers). When it is limited, ask before switching to the Codex CLI route or local `qwenedit`.
+- Fallback: when no route is authorized, deliver the source specification and the final prompt without an image.
+- Verification: `visual_note_size.py check` prints `PASS` for the delivered file, and the validation checklist in `generation-guardrails.md` passes against the upright source.
 
 ## Portability
 
@@ -225,8 +242,8 @@ reference_guidance:
   selection_rule: "select references by one named property and do not copy unrelated content"
 
 optional_asset_routes:
-  character_assets: "{{ASSISTANT_ROOT}}/knowledge/visual-identity/"
-  visual_note_references: "{{ASSISTANT_ROOT}}/knowledge/visual-note-references/"
+  character_assets: "{{SYNC_ROOT}}/knowledge/visual-identity/"
+  visual_note_references: "{{SYNC_ROOT}}/knowledge/visual-note-references/"
   obsidian_portfolio: "{{OBSIDIAN_VAULT}}/創作庫/Visual-Note-References/"
   missing_asset_behavior: "use_text_profile"
 
@@ -269,9 +286,9 @@ When a reference is used for one property, explicitly forbid copying its unrelat
 Compare the generated image with the upright source and selected Style Profile:
 
 - orientation is correct;
-- aspect ratio is exactly 16:9;
-- dimensions are at least 2560 × 1440;
+- aspect ratio is exactly 16:9 and dimensions are at least 2560 × 1440, shown by `python3 scripts/visual_note_size.py check <file>` printing `PASS`;
 - pixel dimensions were inspected after the latest generation, edit, upscale, and save operation;
+- any padding added by `fit` blends with the paper and covers no content;
 - every string, number, punctuation mark, Latin letter, and symbol is correct;
 - title and blocks preserve relative placement and reading order;
 - diagrams and arrows preserve their relationships;
@@ -351,7 +368,11 @@ Regenerating the whole image to fix paper tone, shadow, or subtle palette can da
 
 ### False 2K Assumption
 
-Do not treat “high resolution” as proof of 2K. Inspect pixel dimensions and upscale when required.
+Do not treat “high resolution” as proof of 2K. Inspect pixel dimensions with `visual_note_size.py check` and run `fit` when required.
+
+### Stretch or Crop to Fit
+
+A native output such as 1536 × 1024 cannot become 2560 × 1440 by resizing alone without distortion, and a centre crop cuts source content. Use `visual_note_size.py fit` (pad with the paper colour, then uniform upscale); never resize width and height by different factors and never use a cropping `--size` option.
 
 The dimension check must run on the actual file being shown, saved, or handed off, not only on an earlier generated version.
 AGENT_LAZYPACK_VISUAL_NOTE_GENERATOR_REFERENCES_GENERATION_GUARDRAILS_MD_9CC057022D
@@ -394,7 +415,7 @@ Those belong in `workflow-contract.md` or `generation-guardrails.md`.
 
 To use another personal style:
 
-1. Copy `style-profile-template.yaml` to a new YAML file in this `references/` directory.
+1. Copy `style-profile-template.yaml` to `{{SYNC_ROOT}}/knowledge/` (as `visual-note-style-profile.yaml` for your personal default, or under another name for a profile you select explicitly). Do not save personal profiles inside this skill folder: LazyPack updates replace it.
 2. Give it a unique `profile_id` and `display_name`.
 3. Analyze three to eight representative works and fill only stable visual traits.
 4. Add optional local asset paths if available; keep `missing_asset_behavior: use_text_profile`.
@@ -522,7 +543,7 @@ Optional:
 - a selected Style Profile;
 - character identity references;
 - portfolio images for style fidelity;
-- a requested filename or destination.
+- a requested filename or destination (default: the project's `100_Todo/projects/<task-name>/`).
 
 ## Required Workflow
 
@@ -534,6 +555,7 @@ Optional:
 - View the working copy and confirm that text reads naturally before continuing. If the working copy renders blank, black, or otherwise invalid, remake it with another image tool before transcription.
 - Use the upright working copy for all transcription, layout, and correction checks. Do not rely on the chat preview or memory of the original orientation.
 - Never overwrite the original source image.
+- Tool: `python3 scripts/visual_note_size.py orient <photo> --out <work>/upright.png --clockwise 90` (0, 90, 180 or 270; EXIF orientation is applied first). It prints the new pixel size and refuses a blank result.
 
 ### 1. Build a Source Specification
 
@@ -584,7 +606,7 @@ Assign each image exactly one role:
 
 ### 5. Generate and Iterate
 
-- Generate an upright 16:9 image at the highest native resolution available.
+- Generate an upright 16:9 image at the highest native resolution available, through the route in `SKILL.md`〈Agent Execution Notes〉. Measure the native output with `python3 scripts/visual_note_size.py check` before judging it.
 - Preserve source text and composition; allow only small spacing adjustments.
 - Inspect the first result against the upright source, not only against the user's latest text description or a previous generated version.
 - Correct one issue at a time. Each correction must restate the relevant source placement, symbol direction, arrow/tail relationship, or character prop from the upright source.
@@ -601,9 +623,19 @@ The final image must be:
 - free of watermarks and unintended borders;
 - visually checked after any required upscaling.
 
-Inspect pixel dimensions for every generated, edited, upscaled, and saved candidate that might be shown or handed off. Do not infer resolution from display size, filename, or "high quality" wording.
+Inspect pixel dimensions with `python3 scripts/visual_note_size.py check` for every generated, edited, upscaled, and saved candidate that might be shown or handed off. Do not infer resolution from display size, filename, or "high quality" wording.
 
-If native generation is smaller, create a 2560 × 1440 Lanczos-upscaled version without changing composition or aspect ratio.
+When the native output is not exactly 16:9 or is smaller than 2560 × 1440:
+
+1. Not 16:9: regenerate once, restating the 16:9 landscape requirement.
+2. Still not 16:9, or 16:9 but small: run `python3 scripts/visual_note_size.py fit <native> --out <final>.png`. It extends the paper background on the short side to the smallest exact 16:9 canvas (source pixels untouched), then upscales uniformly with Lanczos to at least 2560 × 1440.
+3. Never stretch to 2560 × 1440, never centre-crop, and never cut content to reach 16:9. A cropping helper such as `codex_image.py --size` is not allowed here.
+4. If `fit` warns that the border colour is uneven, view the result; regenerate or ask the user when the padded seam is visible.
+5. Run `check` on the final file; only `PASS` meets the contract.
+
+### Default Output Location
+
+Save the upright working copy, intermediate generations and the final PNG under the project's `100_Todo/projects/<task-name>/` unless the user names another destination. Do not leave them only in an agent sandbox or an image tool's default folder.
 
 ### 7. Portfolio Handoff
 
@@ -627,6 +659,436 @@ Ask only when one of these affects the result materially:
 Do not ask again for details already visible in the source or already specified by the user.
 AGENT_LAZYPACK_VISUAL_NOTE_GENERATOR_REFERENCES_WORKFLOW_CONTRACT_MD_43267AFB66
 
+# visual-note-generator/scripts/visual_note_size.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-note-generator/scripts/visual_note_size.py")"
+cat > "{{SYNC_ROOT}}/skills/visual-note-generator/scripts/visual_note_size.py" <<'AGENT_LAZYPACK_VISUAL_NOTE_GENERATOR_SCRIPTS_VISUAL_NOTE_SIZE_PY_0C064BA601'
+#!/usr/bin/env python3
+"""visual-note-generator 的尺寸與方向工具：量實際像素，不靠看。
+
+  check  <圖>                    剛好 16:9（寬×9 = 高×16）且至少 2560×1440 才 PASS
+  fit    <圖> --out <新檔.png>   補成 16:9 再放大：不拉伸、不裁切
+  orient <圖> --out <新檔.png> [--clockwise 90|180|270]
+                                 先把 EXIF 方向寫進像素，再順時針轉；輸出不帶 EXIF 方向
+
+fit 的做法（交付前的最後手段；先照 SKILL.md 重生一次）：
+  1. 已是 16:9 且夠大 → 只轉存 PNG。
+  2. 不是 16:9 → 以原圖置中，四周用原圖最外圈的中位數顏色（紙張底色）補到最小的 16k×9k 畫布；
+     原圖像素一個都不動、不縮放、不裁切。
+  3. 小於 2560×1440 → 整張等比 Lanczos 放大到 2560×1440（此時已是 16:9，等比＝不變形）。
+  4. 最後用 check 的同一套規則驗收輸出檔。
+邊緣顏色不一致（例如圖案碰到邊）時補邊會看得出接縫：腳本會警告，交付前要看圖確認。
+
+check 用檔頭讀尺寸（PNG、JPEG 不需要 Pillow）；fit、orient 需要 Pillow
+（沒有時改用三 Agent 共用的 python-tools-python 執行）。結束碼：0 通過、1 不通過、2 參數或讀檔錯誤。
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import shutil
+import struct
+import sys
+from pathlib import Path
+
+RATIO_W, RATIO_H = 16, 9
+MIN_W, MIN_H = 2560, 1440
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+
+def _jpeg_size(data: bytes) -> tuple[int, int] | None:
+    i = 2
+    while i + 9 < len(data):
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        marker = data[i + 1]
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+            i += 2
+            continue
+        length = struct.unpack(">H", data[i + 2:i + 4])[0]
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            height, width = struct.unpack(">HH", data[i + 5:i + 9])
+            return width, height
+        i += 2 + length
+    return None
+
+
+def read_size(path: Path) -> tuple[int, int]:
+    """實際像素尺寸（不套 EXIF 旋轉）。PNG、JPEG 讀檔頭，其他格式用 Pillow。"""
+    data = path.read_bytes()
+    if data.startswith(PNG_SIGNATURE) and data[12:16] == b"IHDR":
+        return struct.unpack(">II", data[16:24])
+    if data[:2] == b"\xff\xd8":
+        size = _jpeg_size(data)
+        if size:
+            return size
+    try:
+        from PIL import Image
+    except ImportError as error:
+        raise ValueError("不是 PNG／JPEG，且這個 Python 沒有 Pillow；改用 python-tools-python 執行") from error
+    with Image.open(path) as image:
+        return image.size
+
+
+def check_size(width: int, height: int, min_w: int = MIN_W, min_h: int = MIN_H) -> list[str]:
+    problems = []
+    if width * RATIO_H != height * RATIO_W:
+        problems.append(f"不是剛好 16:9（{width}×{height}，寬×9={width * RATIO_H}、高×16={height * RATIO_W}）")
+    if width < min_w or height < min_h:
+        problems.append(f"小於 {min_w}×{min_h}（{width}×{height}）")
+    return problems
+
+
+def padded_canvas(width: int, height: int) -> tuple[int, int]:
+    """能完整裝下原圖的最小 16k×9k 畫布。"""
+    k = max(math.ceil(width / RATIO_W), math.ceil(height / RATIO_H))
+    return RATIO_W * k, RATIO_H * k
+
+
+def border_color(image, ring: int = 2) -> tuple[tuple[int, int, int], float]:
+    """最外圈像素的中位數顏色，以及和它相近（每色差 ≤ 24）的比例。"""
+    rgb = image.convert("RGB")
+    w, h = rgb.size
+    ring = max(1, min(ring, w // 2, h // 2))
+    pixels = []
+    for box in ((0, 0, w, ring), (0, h - ring, w, h), (0, ring, ring, h - ring), (w - ring, ring, w, h - ring)):
+        if box[2] > box[0] and box[3] > box[1]:
+            data = rgb.crop(box).tobytes()
+            pixels.extend(zip(data[0::3], data[1::3], data[2::3]))
+    channels = list(zip(*pixels))
+    median = tuple(sorted(c)[len(c) // 2] for c in channels)
+    close = sum(1 for p in pixels if all(abs(p[i] - median[i]) <= 24 for i in range(3)))
+    return median, close / len(pixels)
+
+
+def _require_pillow():
+    try:
+        from PIL import Image, ImageOps  # noqa: F401
+    except ImportError:
+        print("這個 Python 沒有 Pillow；改用 python-tools-python 執行這支腳本。", file=sys.stderr)
+        raise SystemExit(2)
+    from PIL import Image, ImageOps
+    return Image, ImageOps
+
+
+def cmd_check(args) -> int:
+    worst = 0
+    for path in args.images:
+        try:
+            width, height = read_size(path)
+        except (OSError, ValueError) as error:
+            print(f"ERROR {path}: {error}")
+            worst = max(worst, 2)
+            continue
+        problems = check_size(width, height, args.min_width, args.min_height)
+        if problems:
+            print(f"FAIL {path.name} {width}×{height}：" + "；".join(problems))
+            worst = max(worst, 1)
+        else:
+            print(f"PASS {path.name} {width}×{height}（16:9，≥ {args.min_width}×{args.min_height}）")
+    return worst
+
+
+def cmd_fit(args) -> int:
+    Image, _ = _require_pillow()
+    src, out = args.image, args.out
+    if out.resolve() == src.resolve():
+        print("輸出不能覆寫原檔；另存新檔。", file=sys.stderr)
+        return 2
+    with Image.open(src) as opened:
+        image = opened.convert("RGBA") if opened.mode in ("RGBA", "LA", "P") else opened.convert("RGB")
+    width, height = image.size
+    steps = []
+    if width * RATIO_H != height * RATIO_W:
+        canvas_w, canvas_h = padded_canvas(width, height)
+        if args.background == "auto":
+            color, uniform = border_color(image)
+            steps.append(f"補邊色＝原圖最外圈中位數 #{color[0]:02x}{color[1]:02x}{color[2]:02x}（{uniform:.0%} 的邊緣像素和它相近）")
+            if uniform < 0.8:
+                steps.append("警告：邊緣顏色不一致，補邊可能看得出接縫；交付前要看圖，必要時回頭重生")
+        else:
+            hexcode = args.background.lstrip("#")
+            color = tuple(int(hexcode[i:i + 2], 16) for i in (0, 2, 4))
+            steps.append(f"補邊色＝指定的 #{hexcode}")
+        fill = color + ((255,) if image.mode == "RGBA" else ())
+        canvas = Image.new(image.mode, (canvas_w, canvas_h), fill)
+        left, top = (canvas_w - width) // 2, (canvas_h - height) // 2
+        canvas.paste(image, (left, top))
+        steps.append(f"補成 16:9：{width}×{height} 置中放在 {canvas_w}×{canvas_h}（左右各約 {left}px、上下各約 {top}px），原圖不縮放、不裁切")
+        image, width, height = canvas, canvas_w, canvas_h
+    if width < args.min_width or height < args.min_height:
+        image = image.resize((args.min_width, args.min_height), Image.LANCZOS)
+        steps.append(f"等比 Lanczos 放大：{width}×{height} → {args.min_width}×{args.min_height}")
+        width, height = args.min_width, args.min_height
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if not steps and src.suffix.lower() == ".png":
+        shutil.copyfile(src, out)
+        steps.append("原圖已是 16:9 且夠大，直接另存")
+    else:
+        if not steps:
+            steps.append("原圖已是 16:9 且夠大，轉存成 PNG")
+        image.save(out, "PNG")
+    for step in steps:
+        print(step)
+    final_w, final_h = read_size(out)
+    problems = check_size(final_w, final_h, args.min_width, args.min_height)
+    print(("PASS" if not problems else "FAIL") + f" {out.name} {final_w}×{final_h}" + ("" if not problems else "：" + "；".join(problems)))
+    return 0 if not problems else 1
+
+
+def cmd_orient(args) -> int:
+    Image, ImageOps = _require_pillow()
+    src, out = args.image, args.out
+    if out.resolve() == src.resolve():
+        print("輸出不能覆寫原稿；另存工作複本。", file=sys.stderr)
+        return 2
+    with Image.open(src) as opened:
+        raw_size = opened.size
+        exif_orientation = opened.getexif().get(0x0112, 1)
+        image = ImageOps.exif_transpose(opened)
+        image.load()
+    turns = {0: None, 90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90}
+    if turns[args.clockwise] is not None:
+        image = image.transpose(turns[args.clockwise])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    image.save(out, "PNG")
+    lo_hi = image.convert("L").getextrema()
+    print(f"原始像素 {raw_size[0]}×{raw_size[1]}，EXIF 方向 {exif_orientation}；已寫進像素並順時針轉 {args.clockwise}°")
+    print(f"工作複本 {out.name}：{image.size[0]}×{image.size[1]}（不帶 EXIF 方向）")
+    if lo_hi[0] == lo_hi[1]:
+        print("警告：工作複本是單一顏色（空白或全黑），不能拿來轉寫；換工具重做")
+        return 1
+    print("下一步：打開工作複本確認文字是正的，再開始轉寫")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="visual-note-generator：16:9 與最小尺寸驗收、補邊放大、方向校正")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    check = sub.add_parser("check", help="驗收：剛好 16:9 且至少 2560×1440")
+    check.add_argument("images", nargs="+", type=Path)
+    fit = sub.add_parser("fit", help="補成 16:9 再等比放大，不拉伸、不裁切")
+    fit.add_argument("image", type=Path)
+    fit.add_argument("--out", type=Path, required=True)
+    fit.add_argument("--background", default="auto", help="補邊顏色：auto（原圖最外圈中位數）或 #RRGGBB")
+    orient = sub.add_parser("orient", help="方向校正：EXIF 寫進像素後順時針旋轉")
+    orient.add_argument("image", type=Path)
+    orient.add_argument("--out", type=Path, required=True)
+    orient.add_argument("--clockwise", type=int, choices=(0, 90, 180, 270), default=0)
+    for p in (check, fit):
+        p.add_argument("--min-width", type=int, default=MIN_W)
+        p.add_argument("--min-height", type=int, default=MIN_H)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.cmd == "fit" and args.background != "auto":
+        code = args.background.lstrip("#")
+        if len(code) != 6 or any(c not in "0123456789abcdefABCDEF" for c in code):
+            print("--background 要是 auto 或 #RRGGBB", file=sys.stderr)
+            return 2
+    for path in ([args.image] if hasattr(args, "image") else args.images):
+        if not path.is_file():
+            print(f"找不到圖檔：{path}", file=sys.stderr)
+            return 2
+    return {"check": cmd_check, "fit": cmd_fit, "orient": cmd_orient}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VISUAL_NOTE_GENERATOR_SCRIPTS_VISUAL_NOTE_SIZE_PY_0C064BA601
+
+# visual-note-generator/tests/test_visual_note_size.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-note-generator/tests/test_visual_note_size.py")"
+cat > "{{SYNC_ROOT}}/skills/visual-note-generator/tests/test_visual_note_size.py" <<'AGENT_LAZYPACK_VISUAL_NOTE_GENERATOR_TESTS_TEST_VISUAL_NOTE_SIZE_PY_BD08CE549F'
+"""visual_note_size.py 測試：16:9＋最小尺寸驗收、補邊放大不拉伸不裁切、方向校正。
+
+執行：python3 -m unittest discover -s tests（在 visual-note-generator 資料夾裡；fit／orient 需要 Pillow）
+"""
+from __future__ import annotations
+
+import io
+import shutil
+import struct
+import sys
+import tempfile
+import unittest
+import zlib
+from contextlib import redirect_stdout
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+
+import visual_note_size as vns  # noqa: E402
+
+try:
+    from PIL import Image
+except ImportError:  # pragma: no cover
+    Image = None
+
+
+def png_header(path: Path, width: int, height: int) -> None:
+    """只有檔頭的假 PNG：check 只讀檔頭，夠用。"""
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    chunk = struct.pack(">I", len(ihdr)) + b"IHDR" + ihdr + struct.pack(">I", zlib.crc32(b"IHDR" + ihdr))
+    path.write_bytes(vns.PNG_SIGNATURE + chunk)
+
+
+def run(*argv: str) -> tuple[int, str]:
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        code = vns.main(list(argv))
+    return code, buffer.getvalue()
+
+
+class CheckTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def test_exact_16_9_and_minimum_size(self):
+        cases = {(2560, 1440): 0, (3840, 2160): 0, (1024, 576): 1, (1536, 1024): 1, (1344, 768): 1, (2561, 1440): 1}
+        for (w, h), expected in cases.items():
+            path = self.tmp / f"{w}x{h}.png"
+            png_header(path, w, h)
+            code, out = run("check", str(path))
+            self.assertEqual(code, expected, out)
+        self.assertIn("小於 2560×1440", run("check", str(self.tmp / "1024x576.png"))[1])
+        self.assertIn("不是剛好 16:9", run("check", str(self.tmp / "1344x768.png"))[1])
+
+    def test_custom_minimum(self):
+        path = self.tmp / "small.png"
+        png_header(path, 1920, 1080)
+        self.assertEqual(run("check", str(path), "--min-width", "1920", "--min-height", "1080")[0], 0)
+
+    def test_padded_canvas_is_smallest_16_9_that_holds_the_image(self):
+        self.assertEqual(vns.padded_canvas(1536, 1024), (1824, 1026))
+        self.assertEqual(vns.padded_canvas(1024, 1536), (2736, 1539))
+        self.assertEqual(vns.padded_canvas(2560, 1440), (2560, 1440))
+
+    def test_missing_file_is_usage_error(self):
+        self.assertEqual(run("check", str(self.tmp / "none.png"))[0], 2)
+
+
+@unittest.skipIf(Image is None, "這個 Python 沒有 Pillow（改用 python-tools-python）")
+class FitAndOrientTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def make(self, name: str, size: tuple[int, int], paper=(250, 244, 230)) -> Path:
+        image = Image.new("RGB", size, paper)
+        w, h = size
+        for x in range(w // 4, 3 * w // 4):           # 一條橫線當成「內容」
+            for y in range(h // 2 - 2, h // 2 + 3):
+                image.putpixel((x, y), (20, 20, 20))
+        path = self.tmp / name
+        image.save(path)
+        return path
+
+    def test_non_16_9_is_padded_then_upscaled_without_crop_or_stretch(self):
+        src = self.make("native.png", (1536, 1024))
+        out = self.tmp / "final.png"
+        code, log = run("fit", str(src), "--out", str(out))
+        self.assertEqual(code, 0, log)
+        self.assertIn("補成 16:9", log)
+        self.assertIn("等比 Lanczos 放大", log)
+        with Image.open(out) as result:
+            self.assertEqual(result.size, (2560, 1440))
+            scale = 2560 / 1824
+            # 原圖的內容寬度等比保留：橫線長度 = 768 × scale（允許 Lanczos 邊緣 2px 誤差）
+            row = [result.getpixel((x, 720))[0] for x in range(2560)]
+            dark = [x for x, v in enumerate(row) if v < 128]
+            self.assertAlmostEqual(dark[-1] - dark[0] + 1, 768 * scale, delta=3)
+            # 補上的邊是紙色，不是黑邊
+            self.assertGreater(result.getpixel((5, 720))[0], 240)
+        self.assertEqual(vns.check_size(2560, 1440), [])
+
+    def test_small_16_9_is_only_upscaled(self):
+        src = self.make("small.png", (1024, 576))
+        out = self.tmp / "big.png"
+        code, log = run("fit", str(src), "--out", str(out))
+        self.assertEqual(code, 0, log)
+        self.assertNotIn("補成 16:9", log)
+        self.assertEqual(vns.read_size(out), (2560, 1440))
+
+    def test_large_portrait_is_padded_and_not_downscaled(self):
+        src = self.make("tall.png", (2000, 3000))
+        out = self.tmp / "wide.png"
+        self.assertEqual(run("fit", str(src), "--out", str(out))[0], 0)
+        width, height = vns.read_size(out)
+        self.assertEqual((width * 9, height), (height * 16, 3006))
+
+    def test_uneven_border_warns(self):
+        image = Image.new("RGB", (1200, 1000), (255, 255, 255))
+        for x in range(1200):
+            for y in range(0, 1000, 2):
+                image.putpixel((x, y), (0, 0, 0) if (x // 3) % 2 else (255, 0, 0))
+        src = self.tmp / "busy.png"
+        image.save(src)
+        code, log = run("fit", str(src), "--out", str(self.tmp / "busy_fit.png"))
+        self.assertEqual(code, 0)
+        self.assertIn("警告：邊緣顏色不一致", log)
+
+    def test_fit_refuses_to_overwrite_source(self):
+        src = self.make("same.png", (1000, 1000))
+        self.assertEqual(run("fit", str(src), "--out", str(src))[0], 2)
+
+    def test_orient_bakes_exif_and_rotates_pixels(self):
+        image = Image.new("RGB", (400, 200), (255, 255, 255))
+        image.putpixel((0, 0), (255, 0, 0))
+        exif = Image.Exif()
+        exif[0x0112] = 6  # 檢視時要順時針轉 90°
+        src = self.tmp / "photo.jpg"
+        image.save(src, exif=exif.tobytes(), quality=95)
+        out = self.tmp / "upright.png"
+        code, log = run("orient", str(src), "--out", str(out))
+        self.assertEqual(code, 0, log)
+        self.assertIn("EXIF 方向 6", log)
+        with Image.open(out) as result:
+            self.assertEqual(result.size, (200, 400))
+            self.assertNotIn(0x0112, result.getexif())
+        out2 = self.tmp / "turned.png"
+        self.assertEqual(run("orient", str(out), "--out", str(out2), "--clockwise", "90")[0], 0)
+        self.assertEqual(vns.read_size(out2), (400, 200))
+
+    def test_orient_flags_blank_result(self):
+        src = self.tmp / "blank.png"
+        Image.new("RGB", (100, 50), (0, 0, 0)).save(src)
+        code, log = run("orient", str(src), "--out", str(self.tmp / "blank_up.png"))
+        self.assertEqual(code, 1)
+        self.assertIn("單一顏色", log)
+
+
+class DocumentationTests(unittest.TestCase):
+    def test_docs_point_to_the_script_and_ask_before_switching_engines(self):
+        skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        contract = (SKILL / "references" / "workflow-contract.md").read_text(encoding="utf-8")
+        self.assertIn("scripts/visual_note_size.py", skill)
+        self.assertIn("codex_image.py", skill)
+        self.assertIn("qwenedit", skill)
+        self.assertIn("visual_note_size.py fit", contract)
+        self.assertNotIn("Lanczos-upscaled version without changing composition or aspect ratio", contract)
+
+    def test_profile_guide_matches_personal_profile_location(self):
+        guide = (SKILL / "references" / "style-profile-guide.md").read_text(encoding="utf-8")
+        self.assertNotIn("to a new YAML file in this `references/` directory", guide)
+        profile = (SKILL / "references" / "default-style-profile.yaml").read_text(encoding="utf-8")
+        self.assertNotIn("{{ASSISTANT_ROOT}}", profile)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VISUAL_NOTE_GENERATOR_TESTS_TEST_VISUAL_NOTE_SIZE_PY_BD08CE549F
+
 test -f "{{SYNC_ROOT}}/skills/visual-note-generator/SKILL.md" && echo "visual-note-generator installed for Codex, Claude, and AntiGravity"
 ````
 
@@ -637,16 +1099,16 @@ test -f "{{SYNC_ROOT}}/skills/visual-note-generator/SKILL.md" && echo "visual-no
 ## 驗證
 
 ```bash
-python3 "${CODEX_HOME:-${CODEX_HOME}}/skills/.system/skill-creator/scripts/quick_validate.py" \
-  "${CODEX_HOME:-${CODEX_HOME}}/skills/visual-note-generator"
+python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py" \
+  "${CODEX_HOME:-$HOME/.codex}/skills/visual-note-generator"
 
-test -f "${CODEX_HOME:-${CODEX_HOME}}/skills/visual-note-generator/SKILL.md"
-test -f "${CODEX_HOME:-${CODEX_HOME}}/skills/visual-note-generator/agents/openai.yaml"
-test -f "${CODEX_HOME:-${CODEX_HOME}}/skills/visual-note-generator/references/default-style-profile.yaml"
-test -f "${CODEX_HOME:-${CODEX_HOME}}/skills/visual-note-generator/references/generation-guardrails.md"
-test -f "${CODEX_HOME:-${CODEX_HOME}}/skills/visual-note-generator/references/style-profile-guide.md"
-test -f "${CODEX_HOME:-${CODEX_HOME}}/skills/visual-note-generator/references/style-profile-template.yaml"
-test -f "${CODEX_HOME:-${CODEX_HOME}}/skills/visual-note-generator/references/workflow-contract.md"
+test -f "${CODEX_HOME:-$HOME/.codex}/skills/visual-note-generator/SKILL.md"
+test -f "${CODEX_HOME:-$HOME/.codex}/skills/visual-note-generator/agents/openai.yaml"
+test -f "${CODEX_HOME:-$HOME/.codex}/skills/visual-note-generator/references/default-style-profile.yaml"
+test -f "${CODEX_HOME:-$HOME/.codex}/skills/visual-note-generator/references/generation-guardrails.md"
+test -f "${CODEX_HOME:-$HOME/.codex}/skills/visual-note-generator/references/style-profile-guide.md"
+test -f "${CODEX_HOME:-$HOME/.codex}/skills/visual-note-generator/references/style-profile-template.yaml"
+test -f "${CODEX_HOME:-$HOME/.codex}/skills/visual-note-generator/references/workflow-contract.md"
 ```
 
 更新全域 Skill 後，對 Codex、Claude、AntiGravity 分別開新對話或重載原生入口，讓 metadata 重新載入。

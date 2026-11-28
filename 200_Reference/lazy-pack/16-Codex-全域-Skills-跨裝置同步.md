@@ -3483,7 +3483,15 @@ export AGENT_SHARED_WORK
 # the ones whose scripts remember to set it. A project runtime overrides this
 # through: eval "$(project-venv.sh env --project-root .)"
 PYTHONPYCACHEPREFIX="${PYTHONPYCACHEPREFIX:-$AGENT_CACHE_HOME/python}"
-export PYTHONPYCACHEPREFIX'
+export PYTHONPYCACHEPREFIX
+
+# HyperFrames CLI: do not install or update its upstream skills into the agent
+# skills folders (they link to the shared master, which holds the adapted copies),
+# and send no telemetry. Set either to 0 in a shell to override for one run.
+HYPERFRAMES_SKIP_SKILLS="${HYPERFRAMES_SKIP_SKILLS:-1}"
+export HYPERFRAMES_SKIP_SKILLS
+HYPERFRAMES_NO_TELEMETRY="${HYPERFRAMES_NO_TELEMETRY:-1}"
+export HYPERFRAMES_NO_TELEMETRY'
 
 profile_modifier='#!/bin/sh
 set -eu

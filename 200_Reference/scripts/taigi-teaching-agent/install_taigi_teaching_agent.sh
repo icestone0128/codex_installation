@@ -74,21 +74,42 @@ echo "Run: $ROOT/.venv/bin/python -m taigi doctor"
 TAIGI_SETUP_MACOS
 chmod +x "$TAIGI_HOME/setup_macos.sh"
 
-cat > "$BIN_DIR/taigi-teaching-agent" <<TAIGI_WRAPPER
+# The wrapper runs from the caller's folder (no cd into the tool), turns path
+# arguments into absolute paths, and refuses generate/abtest without --output,
+# so results land in the project instead of the tool folder.
+cat > "$BIN_DIR/taigi-teaching-agent.tmp" <<'TAIGI_WRAPPER'
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="\${TAIGI_TEACHING_AGENT_ROOT:-$TAIGI_HOME}"
-PYTHON="\$ROOT/.venv/bin/python"
+ROOT="${TAIGI_TEACHING_AGENT_ROOT:-__TAIGI_HOME__}"
+PYTHON="$ROOT/.venv/bin/python"
 
-if [ ! -x "\$PYTHON" ]; then
-  echo "Taigi Teaching Agent venv is missing. Run: \$ROOT/setup_macos.sh" >&2
+if [ ! -x "$PYTHON" ]; then
+  echo "Taigi Teaching Agent venv is missing. Run: $ROOT/setup_macos.sh" >&2
   exit 1
 fi
 
-cd "\$ROOT"
-exec "\$PYTHON" -m taigi "\$@"
+abs() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
+args=(); want_path=0; has_output=0
+for a in "$@"; do
+  if [ "$want_path" = 1 ]; then args+=("$(abs "$a")"); want_path=0; continue; fi
+  case "$a" in
+    -o|--output) has_output=1; args+=("$a"); want_path=1 ;;
+    --case|--lesson|--config) args+=("$a"); want_path=1 ;;
+    --output=*) has_output=1; args+=("--output=$(abs "${a#*=}")") ;;
+    --case=*|--lesson=*|--config=*) args+=("${a%%=*}=$(abs "${a#*=}")") ;;
+    *) args+=("$a") ;;
+  esac
+done
+case "${1:-}" in
+  generate|abtest)
+    [ "$has_output" = 1 ] || { echo "$1 needs --output <project>/100_Todo/drafts/<name> (the default writes into the tool folder)." >&2; exit 2; } ;;
+esac
+export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+exec "$PYTHON" -m taigi ${args[@]+"${args[@]}"}
 TAIGI_WRAPPER
+sed "s|__TAIGI_HOME__|$TAIGI_HOME|" "$BIN_DIR/taigi-teaching-agent.tmp" > "$BIN_DIR/taigi-teaching-agent"
+rm -f "$BIN_DIR/taigi-teaching-agent.tmp"
 chmod +x "$BIN_DIR/taigi-teaching-agent"
 
 "$BIN_DIR/taigi-teaching-agent" doctor
