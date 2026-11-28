@@ -861,7 +861,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.8.0"
+  version: "0.8.1"
   last-updated: "2026-11-29"
 ---
 
@@ -954,7 +954,7 @@ metadata:
 ### 共同的收尾：審查、全片、交付
 
 9. **審查循環**（[references/review-loop.md](references/review-loop.md)）：先 `hf check --json`，A 模式再看 `hf snapshot --review` 的三張審查圖（照共用 `hyperframes` 的 `references/review.md` 分 P0／P1／P2），用 draft 品質算全片，`sheet.py` 在每個子句（A）或每個轉場與副歌（B）截圖拼成 contact sheet，每一張都親眼看，對照檢查表與踩坑紀錄修正，修完重算重看，直到一輪都沒有問題；A 模式最後寫 `REVIEW.md`。B 模式超過 60 秒時，試片之外一定要算 draft 全片。畫面有算式、數字推導、幾何圖或函數圖時，同一輪逐鏡填 `checks/math_check.json`，`math_check.py stamp` 後 `verify` 要 `RESULT PASS`（必過，做法見 [references/math-visuals.md](references/math-visuals.md)〈交片前的數學檢查〉）。
-10. **全片**：A 模式最後才跑 `subset_fonts.py`（改過任何文字、字幕、配色都要重跑），開 `hf preview --background` 把 Studio 網址給使用者，再用 high 品質渲染到 `01_Final_Output/<影片名>.mp4`。渲染輸出存成 log；0.9 版起 log 不再印 GSAP 與字型的內嵌訊息，改看抽查畫面確認動畫在動、字形正確。跑 `check_render.py`：A 加 `--loudness`（目標 −14 LUFS、true peak ≤ −1 dBFS），B 加 `--audio <原音檔>` 與轉場、副歌時間。
+10. **全片**：A 模式最後才跑 `subset_fonts.py`（改過任何文字、字幕、配色都要重跑），開 `hf preview --background` 把 Studio 網址給使用者，再用 high 品質渲染到 `01_Final_Output/<影片名>.mp4`。渲染輸出存成 log；0.9 版起 log 不再印 GSAP 與字型的內嵌訊息，改看抽查畫面確認動畫在動、字形正確。跑 `check_render.py`：A 加 `--loudness`（目標 −14 LUFS、true peak ≤ −1 dBFS），B 加 `--audio <原音檔>` 與轉場、副歌時間；有音效或配樂時加 `--beats <音效或拍點時間>`，打開 `waveform.png` 確認尖峰落在橘線上。
 11. **唸錯字**（A）：整支片做完才發現某個字唸錯時，不要整句重錄；用 `fix_voice.py audition`／`apply` 換掉那一句並等比伸縮回原長度，見 [references/narration.md](references/narration.md)。
 12. **交付**：`01_Final_Output/` 放 MP4、SRT（A 用 `meta_srt.py` 從 `audio_meta.json` 產生；B 用 `lyrics_timeline.py srt`）與 `DELIVERY.md`。`DELIVERY.md` 分成「已渲染並檢查」與「仍需在其他環境完成」，列出實際用到的引擎與版本（含 TTS 實際引擎與 fallback 原因）、資料來源、哪些數字是宣稱或估算、和需求不一樣的地方、沒做的部分。範本在 [references/production-workflow.md](references/production-workflow.md)〈步驟 7〉。
 
@@ -989,7 +989,7 @@ metadata:
 
 ## 檔案
 
-- 共用：`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令）、`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
+- 共用：`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令）、`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度；有音軌時畫 `waveform.png`，`--transitions`／`--beats` 的時間畫成橘線，看音效是否踩點）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
 - A 模式：`explainer_build.py`（開專案、preset、長度同步、工作包、字幕、組裝、轉場；`build` 一次跑完組裝鏈）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`voice_check.py`（轉錄比對原稿的念錯初篩）、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；舊專案才用的 `patch_captions.py`，以及已退役、執行只會印出新路線的 `hf_official.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`、數學元件庫 `math-kit.js` 與數學格 `math_frame.example.html`）。
 - B 模式：`audio_probe.py`、`lyrics_timeline.py`、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
 - `references/`：兩種模式的流程、品味規則、審查循環、媒體層、旁白、硬體、踩坑紀錄、填空範本，以及第三方授權 [references/third-party-licenses.md](references/third-party-licenses.md)。
@@ -4498,6 +4498,17 @@ GSAP 不做彈簧的物理模擬，以下是上游選的近似設定，渲染後
 - 第 0 格空白或全黑：在社群平台靜音自動播放時，第一格就是縮圖。
 - 把整句旁白原封不動印在畫面上（A 模式已經有字幕軌）。
 - 用 script 控制影音或 clip 的顯示、用 CSS 動畫、用沒有種子的隨機。
+
+## 10. 聲音
+
+音效是點綴，不是逐字配音（本 skill 2026-11-29 依 `whaleyxbt/claude-motion` 的 `sound-design` 以自己的話整理；原作用自己合成的音效引擎，這裡的音效來源仍是 `media_kit.py sfx` 與 `synth_score.py`，A 模式的時機另由 `sfx_timing.py` 檢查）：
+
+- 不是每個動作都要有聲音。持續不停的運動（漂移、顆粒、旋轉）保持無聲；有聲音的是「落定」「彈出」「卡進刻度」「轉場」這類有起點的事件。
+- 一支片只用一次撞擊聲，配在唯一的高潮轉場上；漸強（riser）也最多一次，結尾剛好收在撞擊那一格，不要提早或拖過去。
+- 有音高的聲音（提示音、和弦、配樂）全片同一個調；一串連續彈出的音可以一個比一個高，在答案出現時回到主音。用 `synth_score.py --key` 定了調，挑音效時就挑同調或無音高的。
+- 聲像跟著畫面位置：左邊彈出的東西聲音偏左，一排由左到右出現的項目，聲音也由左掃到右。
+- 層級：高潮那一下最響，一般點綴音明顯小一截，鋪底的配樂再小很多，並在高潮轉場時再往下壓。數字不必照抄，關鍵是三層分得出來，`waveform.png` 上高潮那根尖峰要最高。
+- 片子大多是短促音效夾著空白時，整體響度很難拉到目標而不破音；這時加一層持續的鋪底（配樂或較長的尾音），不要靠硬推音量。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_MOTION_DESIGN_MD_5CE9EFAB47
 
 # code-animation-video/references/music-video-mode.md
@@ -5102,23 +5113,20 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/review-loop.md" <<'A
    - 單格要看全解析度，或裁一塊放大：`ffmpeg -v error -y -ss <秒> -i <draft.mp4> -frames:v 1 -vf "crop=寬:高:x:y" <檔名>.png`
 6. **數學（畫面有算式、數字推導、幾何圖或函數圖時，必過）**：用這一版 draft 的截圖逐鏡填 `math_check.json`，`stamp` 後 `verify` 要 `RESULT PASS`。做法與五個欄位在 [math-visuals.md](math-visuals.md)〈交片前的數學檢查〉。
 7. **修正後回到第 0 步**。完整跑一輪都沒有發現問題，才停。
-8. **最終版**：high 品質輸出成片，跑 `check_render.py`（A 加 `--loudness`；B 加 `--audio <原音檔>`），看它的 `contact_sheet.jpg` 與每張 `spot_*.jpg`，有數學時再跑一次 `math_check.py verify`，再做聲音檢查。波形圖：片中有音效或配樂時**必做**，只有旁白時選做。輸出後打開來看重音、音效是否踩在畫面的節拍上，配樂在旁白段落有沒有退到旁白下面：
-
-   ```bash
-   ffmpeg -v error -i <成片> -filter_complex "showwavespic=s=1600x240" -frames:v 1 wave.png
-   ```
+8. **最終版**：high 品質輸出成片，跑 `check_render.py`（A 加 `--loudness`；B 加 `--audio <原音檔>`），看它的 `contact_sheet.jpg` 與每張 `spot_*.jpg`，有數學時再跑一次 `math_check.py verify`，再做聲音檢查。有音軌時 `check_render.py` 會一起畫 `waveform.png`：整條聲音、每秒一條淡格線，`--transitions` 與 `--beats` 的每個時間點各一條橘線。片中有音效或配樂時**必看**（只有旁白時選看）：`--beats` 給「聲音應該落在這裡」的時間（音效的 `data-start`、`synth_score.py` 的 `--hits`／`--whoosh`、`track.json` 或 `audio_probe.json` 的拍點與小節），打開圖確認每個尖峰落在橘線上或線後一點點；尖峰落在兩線之間，多半是手打的秒數或沒重產的舊音檔。順便看配樂在旁白段落有沒有退到旁白下面。
 
 ## 量測：`check_render.py`
 
 ```bash
 python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>] [--silent] \
-  --transitions <轉場時間,...> --times <要抽查的時間,...> --out-dir <checks>/final
+  --transitions <轉場時間,...> --times <要抽查的時間,...> [--beats <音效或拍點時間,...>] --out-dir <checks>/final
 ```
 
 - 硬性錯誤（結果 `FAIL`，不能交付）：沒有影像、尺寸／fps／編碼不對、沒有音軌（除非宣告無聲 `--silent`）、比原音檔短、聲音在原音結束前被截斷、1 秒以上的黑畫面。
 - 要處理的警告：較短的黑畫面、2 秒以上完全不動、字幕帶以上「近乎空白」（多半是轉場蓋住段落開頭）、2 秒以上靜音、破音、`--loudness` 時響度不在目標 ±1 LU 或 true peak 高於 −1 dBFS。每條要修掉，或在 `DELIVERY.md` 寫理由（例如結尾停格）。
 - 暗色設計被誤判成黑畫面時，先看畫面確認，再用 `--black-pix 0.05` 重跑並寫明原因。
 - `PASS` 只代表量測，不代表文字和設計正確；抽查畫面一定要自己看。
+- 有音軌時一定會產生 `waveform.png`（畫不出來會列成警告）；`render_check.json` 的 `waveform_marks` 是實際畫上去的橘線數（落在同一像素欄的時間只畫一條），`waveform_grid_s` 是灰格線間距（平常 1 秒，長片每秒不到 6 px 時改 5 或 10 秒）；聲音比畫面短或長時，波形會先補靜音或截到影片長度再畫，尖峰和橘線用同一把尺。0 條橘線代表沒給 `--transitions`／`--beats`，那張圖就只能看配樂有沒有退到旁白下面。
 
 ## 檢查表
 
@@ -5152,7 +5160,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>]
 
 3D 格（有 three.js 格時；接法見 [threejs-frames.md](threejs-frames.md)）
 - 每一次鏡頭轉換的中途與結尾都要截圖；只看落定畫面，會漏掉轉場時標籤亂飄、物體互相穿過。
-- 標籤看得到（沒有因為 CSS 選擇器寫錯而消失）、沒有躲到物體後面，也沒有飄在空中、對不到它指的東西。
+- 標籤看得到（沒有因為 CSS 選擇器寫錯而消失）、沒有躲到物體後面，也沒有飄在空中、對不到它指的東西；反過來，標籤也不能蓋住主角本身。
 - 貼在曲面上的線（等高線、軌跡）沒有沉進去或斷成一段一段。
 - 主體沒有被畫面邊緣切掉；比例有誇大時畫面上有註明。
 - 這一格從它自己的第 0 秒開始動，而不是從半途開始（沒有減掉 `data-start` 的典型症狀）。
@@ -5162,6 +5170,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>]
 - 響度：A 模式由 `check_render.py --loudness` 量（目標 −14 LUFS、true peak ≤ −1 dBFS）；B 模式是使用者自己的歌，不改它的響度。
 - 聲畫同步：B 模式看每段副歌第一句的字幕是否對拍；A 模式看揭示是否落在唸到那個詞的時候。AAC 會讓聲音固定晚約 20 毫秒，從頭到尾不變，不用修。
 - 中文旁白的口音和情緒請使用者用耳朵聽，不拿分數代替。
+- 音效與配樂的用法（一支片一個撞擊、同一個調、聲像跟著畫面位置）照 [motion-design.md](motion-design.md)〈10. 聲音〉；`waveform.png` 的尖峰要落在 `--beats` 的橘線上。
 - 成片聽寫把某個詞聽錯、但單獨聽旁白時是對的：先做「配樂開／關」各聽寫一次的 A/B，再請人用耳朵聽；常常是聽寫模型在有配樂時誤判，不是真的唸錯，不要直接重錄。
 - 音效要在下一個字開口前至少 0.3 秒響起；和旁白重疊的音效再壓低約 6 dB。A 模式用 `python3 "$SKILL/sfx_timing.py" --project <專案>` 檢查：在 `explainer_build.py build`（組裝、轉場注入、`place_media.py`）之後、第一次 draft 之前跑一次，之後每次重新組裝，或加、改、移了音效與旁白，都要再跑。它讀 `index.html` 的音效 `<audio>`（含寫在格檔裡的）與 `audio_meta.json` 的子句時間，列出離下一個子句不到 0.3 秒、在子句中間響起，或和旁白重疊卻沒壓低的音效（一般音量預設 0.35，壓 6 dB 約 0.175，用 `--base-volume` 改）；結束碼 1 就移動或調小那幾個音效。沒有音效時它只印「沒有音效，不用檢查」。上游說它的組裝腳本會自動查這條，但公開版沒有那支腳本，所以本 skill 另寫了這支。
 
@@ -5259,7 +5268,7 @@ A 模式的流程、品味規則、審查循環、媒體層、踩坑第 1–32 �
 - 改寫：`fetch_fonts.py`（原為 `fetch_fonts.sh`，改成不寫死版本）、`narrate_lines.py`（取代 `edge_tts_voice.py`、`breeze_voice.py`、`tts_jobs.py`，改走共用 voice-reply）。
 - 每支腳本的說明開頭寫了出處與本 skill 改了什麼。
 
-其中 `motion-design` 與 `review-loop` 的內容，上游又改編自 `whaleyxbt/claude-motion`（MIT）。兩份授權原文如下。
+其中 `motion-design` 與 `review-loop` 的內容，上游又改編自 `whaleyxbt/claude-motion`（MIT）。2026-11-29 直接比對 `whaleyxbt/claude-motion`（`6f80380`）後，另以自己的話補上 `motion-design.md`〈10. 聲音〉（取自原作 `sound-design` 的用法）、`threejs-frames.md` 第 13 條（取自原作 `web-sims` 與 `sims/README.md` 的踩坑），`check_render.py` 的 `waveform.png` 橘線參考原作 `scripts/wave.mjs` 的做法自己重寫，`place_media.py` 把圖說當純文字處理則是參考原作把字幕當純文字的修正；沒有複製原作的程式碼。兩份授權原文如下。
 
 ### mathruffian-dot/claude-motion-explainer（-images、-video 相同）
 
@@ -5375,6 +5384,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/threejs-frames.md" <
 10. **立體與平面互換**：幾何的 y 存真實數值（例如公尺），畫的時候改 `mesh.scale.y`（1 → 0）。法線會跟著縮放修正，壓平時光線變均勻，看起來就是一張地圖。高度有誇大，畫面上要寫「示意・高度放大 N 倍」。
 11. **燈光與材質**：一盞偏暖的主光（左上）、一盞偏冷的輪廓光（後方）、一盞半球光；材質用 `MeshLambertMaterial`，沒有 GPU 時比 Standard 快很多。
 12. **擠在一起的數字標籤**：放在線距最寬的那一側，上下錯開；重點標籤出現時先把其他標籤收掉，否則 `hyperframes check` 報文字重疊。
+13. **自己寫 shader 時**：`pow()` 的底數先夾在 0 以上（`max(x, 0.0)`），負底數會算出 NaN，那幾個像素變黑；有加光暈（bloom）這類後製時，一個 NaN 會擴散成整格黑畫面（上游 `whaleyxbt/claude-motion` 的 sims 紀錄）。本檔預設用 Lambert 材質、不加後製，就是為了避開這類問題與金屬反光的白色亮紋；真的要用 Standard 材質，大面積表面把 `roughness` 設 0.45 以上。
 
 ## 鏡頭
 
@@ -6163,6 +6173,12 @@ moving dots).
 (EBU R128) against a target, default -14 LUFS +/-1 LU and true peak <= -1 dBFS. Leave it
 off for a user's own song: its loudness is not ours to change.
 
+With an audio stream it also draws waveform.png: the whole soundtrack on the picture's time
+scale, a faint line every second (every 5/10 s on long films), and a coral line at every
+--transitions and --beats time (the moments a hit, a riser's end or a bar change should land
+on). A transient between lines means a hand-typed time or a stale sound file; one that sits a
+hair after its line is fine.
+
 Needs only Python 3.9+ and ffmpeg/ffprobe on PATH.
 """
 
@@ -6229,6 +6245,45 @@ def motion_step(video: Path, start: float, end: float, keep: float, stats_file: 
     return steps[len(steps) // 2]
 
 
+WAVE_W, WAVE_H = 1800, 280
+MIN_GRID_PX = 6  # grid lines closer than this blur into a grey wash
+GRID_STEPS = (1, 5, 10, 30, 60)
+
+
+def wave_layout(marks: list[float], duration: float, width: int = WAVE_W) -> tuple[list[int], list[int], int]:
+    """Pixel columns for waveform.png: (coral mark xs, grid xs, grid step in s).
+
+    Every x is round(t / duration * width), the same mapping the waveform uses once the
+    soundtrack is padded/trimmed to the picture's length, so a line never drifts from the
+    sound it marks. Marks outside the picture are dropped, and marks that land on the same
+    column draw one line (len(mark xs) is the number of coral lines actually drawn). The grid
+    is one line a second, or every 5/10/30/60 s when a second is under MIN_GRID_PX wide.
+    """
+    dur = max(duration, 0.001)
+    xs = sorted({min(round(m / dur * width), width - 2) for m in marks if 0 <= m <= dur})
+    step = next((s for s in GRID_STEPS if s * width / dur >= MIN_GRID_PX), GRID_STEPS[-1])
+    grid = sorted({min(round(s / dur * width), width - 1) for s in range(step, int(dur) + 1, step) if s < dur})
+    return xs, grid, step
+
+
+def wave_filter(marks: list[float], duration: float, width: int = WAVE_W, height: int = WAVE_H) -> str:
+    """filter_complex for waveform.png: dark strip, grey waveform, time grid, coral mark lines.
+
+    The soundtrack is padded with silence and trimmed to the picture's length before
+    showwavespic stretches it over the width; otherwise a soundtrack shorter (or longer) than
+    the picture is drawn on its own time scale and every line sits off its sound.
+    """
+    dur = max(duration, 0.001)
+    xs, grid, _ = wave_layout(marks, duration, width)
+    boxes = [f"drawbox=x={x}:y=0:w=1:h=ih:color=white@0.12:t=fill" for x in grid]
+    boxes += [f"drawbox=x={x}:y=0:w=2:h=ih:color=0xD97757@0.9:t=fill" for x in xs]
+    chain = "".join("," + b for b in boxes)
+    return (f"color=c=0x141413:s={width}x{height}:d=1[bg];"
+            f"[0:a]aformat=channel_layouts=mono,apad,atrim=end={dur:.6f},"
+            f"showwavespic=s={width}x{height}:scale=sqrt:colors=0x8A877F[w];"
+            f"[bg][w]overlay=format=auto{chain}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("video", type=Path)
@@ -6240,6 +6295,9 @@ def main() -> int:
     parser.add_argument("--silent", action="store_true", help="a silent cut was declared on purpose")
     parser.add_argument("--transitions", default="", help="comma-separated transition times (s)")
     parser.add_argument("--times", default="", help="extra comma-separated spot-check times (s)")
+    parser.add_argument("--beats", default="",
+                        help="comma-separated times a sound should land on (cue / beat / bar times); "
+                             "drawn on waveform.png with the transitions")
     parser.add_argument("--black-pix", type=float, default=0.10,
                         help="blackdetect pixel threshold; lower it for dark designs")
     parser.add_argument("--max-black", type=float, default=1.0, help="black stretch that fails (s)")
@@ -6398,6 +6456,20 @@ def main() -> int:
     def parse_times(text: str) -> list[float]:
         return [float(t) for t in text.split(",") if t.strip()]
 
+    if a:
+        wave = out_dir / "waveform.png"
+        marks = parse_times(args.transitions) + parse_times(args.beats)
+        mark_xs, _, grid_step = wave_layout(marks, duration)
+        done = subprocess.run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(args.video),
+                               "-filter_complex", wave_filter(marks, duration),
+                               "-frames:v", "1", str(wave)], capture_output=True, text=True, check=False)
+        if done.returncode == 0 and wave.is_file():
+            report["waveform"] = wave.name
+            report["waveform_marks"] = len(mark_xs)  # lines actually drawn (marks on one column merge)
+            report["waveform_grid_s"] = grid_step
+        else:
+            warnings.append("waveform.png not drawn: " + (done.stderr.strip().splitlines() or ["ffmpeg failed"])[-1])
+
     transitions = parse_times(args.transitions)
     spots = {0.2, duration * 0.25, duration * 0.5, duration * 0.75, max(0.0, duration - 0.2)}
     for t in transitions:
@@ -6439,6 +6511,8 @@ def main() -> int:
         print(f"INFO  only small elements move {s:.2f}-{e:.2f}s (step {m}); confirm on the spot frame")
     for f in frames:
         print(f"frame {f['file']} at {f['time_s']}s")
+    if report.get("waveform"):
+        print(f"waveform {report['waveform']} ({report['waveform_marks']} coral marks, grid = {report['waveform_grid_s']} s)")
     print(f"result={'FAIL' if errors else 'PASS'} errors={len(errors)} warnings={len(warnings)} "
           f"report={out_dir / 'render_check.json'}")
     print("NOTE: look at every spot frame yourself; PASS covers measurements, not wording or design.")
@@ -10357,6 +10431,7 @@ Adapted from mathruffian-dot/claude-motion-explainer-video (MIT; labels follow t
 font); see references/third-party-licenses.md.
 """
 import argparse
+import html as _html
 import json
 import re
 from pathlib import Path
@@ -10365,6 +10440,38 @@ sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or acce
 
 START, END = "<!-- PLACE:start -->", "<!-- PLACE:end -->"
 JS_START, JS_END = "<!-- PLACE-JS:start -->", "<!-- PLACE-JS:end -->"
+
+
+def safe_text(s):
+    """Label / credit text as safe HTML: shown exactly as written, never parsed as markup.
+
+    Credits copied from Wikimedia can still hold entities (find_images.py strips tags, not
+    entities), so they are decoded first and escaped once: "A &amp; B" and "A & B" both show
+    "A & B", and a label like "x<y" or "<b>" stays visible text instead of opening a tag.
+    """
+    return _html.escape(_html.unescape(str(s)), quote=False)
+
+
+def safe_attr(s):
+    """A value placed inside a double-quoted HTML attribute."""
+    return _html.escape(str(s), quote=True)
+
+
+def css_url(path):
+    """A path as the body of a CSS url('...') that itself sits in a double-quoted style attribute.
+
+    CSS escapes come first (backslash, quote, line breaks end a CSS string), then the HTML
+    attribute escape, which the browser undoes before CSS reads the value; so an image name
+    with ' " < & or a backslash still loads that file and cannot close the url() or the attribute.
+    """
+    css = (str(path).replace("\\", "\\\\").replace("'", "\\'")
+           .replace("\n", "\\a ").replace("\r", "\\d "))
+    return safe_attr(css)
+
+
+def shown_len(s):
+    """Characters a label / credit shows on screen: entities count as the one glyph they draw."""
+    return len(_html.unescape(str(s)))
 
 
 def strip_previous(t):
@@ -10385,10 +10492,10 @@ def media(p, k, extra_style=""):
         rate = f' data-playback-rate="{p["rate"]}"' if p.get("rate") else ""
         mstart = f' data-media-start="{p["media_start"]}"' if p.get("media_start") else ""
         # id is required: the renderer discovers media by id (without one the clip renders frozen)
-        return (f'<video id="{p["frame"]}-place-{k}-video" class="clip" src="{p["video"]}" muted playsinline data-start="{at}" '
+        return (f'<video id="{p["frame"]}-place-{k}-video" class="clip" src="{safe_attr(p["video"])}" muted playsinline data-start="{at}" '
                 f'data-duration="{dur}" data-track-index="{30 + k}"{rate}{mstart} '
                 f'style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;{extra_style}"></video>')
-    src = f"assets/images/treated/{p['image']}.jpg"
+    src = css_url(f"assets/images/treated/{p['image']}.jpg")
     return f'<div style="position:absolute;inset:0;background:url(\'{src}\') center/cover no-repeat;{extra_style}"></div>'
 
 
@@ -10411,13 +10518,13 @@ def element(p, k, theme, text):
         credit = ""
         if p.get("credit"):
             credit = (f'<div style="position:absolute;right:80px;top:72px;font:500 {cpx}px {mono};'
-                      f'letter-spacing:0.06em;color:{fg};opacity:0.7;">{p["credit"]}</div>')
+                      f'letter-spacing:0.06em;color:{fg};opacity:0.7;">{safe_text(p["credit"])}</div>')
         bright = f"filter:brightness({p['brightness']});" if p.get("brightness") else ""
         return pid, (f'<div id="{pid}" style="position:absolute;inset:0;z-index:0;opacity:0;">'
                      f'{media(p, k, bright)}{credit}</div>')
     x, y, w, h = p["box"]
-    label = p.get("label", "")
-    credit = p.get("credit", "")
+    label = safe_text(p.get("label", ""))
+    credit = safe_text(p.get("credit", ""))
     frame_box = (f'<div style="position:relative;flex:none;width:{w}px;height:{h}px;border:2px solid {fg};'
                  f'background:{bg};overflow:hidden;">{media(p, k)}</div>')
     if p.get("label_side") == "right":
@@ -10447,7 +10554,7 @@ def text_bottom(p, text):
         w, top = p.get("text_width", 420), y + h - 1.35 * lpx - 8 - 1.4 * cpx
     else:
         top = y + h + 10
-    lines = lambda s, px, em: max(1, -(-int(len(s) * px * em) // max(1, int(w)))) if s else 0
+    lines = lambda s, px, em: max(1, -(-int(shown_len(s) * px * em) // max(1, int(w)))) if s else 0
     label = lines(p.get("label", ""), lpx, 1.0) * 1.3 * lpx      # CJK glyphs are about 1 em wide
     credit = lines(p.get("credit", ""), cpx, 0.62) * 1.4 * cpx   # Latin / mono about 0.6 em
     return top + label + 4 + credit
@@ -11123,6 +11230,9 @@ def label_font():
 
 
 def build_sheets(tiles, out_dir, width, stem):
+    if not tiles:
+        # Stop before drop_stale: an empty run would delete every earlier page and still exit 0.
+        sys.exit(f"STOP: no frames to put on a sheet; {stem}-*.png in {out_dir} left as they were")
     out_dir.mkdir(parents=True, exist_ok=True)
     font = label_font()
     per = COLS * ROWS
@@ -11144,7 +11254,27 @@ def build_sheets(tiles, out_dir, width, stem):
         dest = out_dir / f"{stem}-{n // per + 1}.png"
         sheet.save(dest)
         written.append(dest)
+    drop_stale(out_dir, stem, len(written))
     return written
+
+
+def drop_stale(out_dir, stem, kept):
+    """Remove <stem>-N.png sheets this script wrote on an earlier, longer run (N > kept).
+
+    Otherwise a folder reviewed with "open every sheet" still holds pages of the previous
+    render, and an old frame passes for the current one. Only exact <stem>-<number>.png
+    names are touched, so other files in the folder stay.
+    """
+    pattern = re.compile(rf"^{re.escape(stem)}-(\d+)\.png$")
+    removed = []
+    for f in sorted(Path(out_dir).glob(f"{stem}-*.png")):
+        m = pattern.match(f.name)
+        if m and int(m.group(1)) > kept:
+            f.unlink()
+            removed.append(f.name)
+    if removed:
+        print(f"removed {len(removed)} sheet(s) left from an earlier run: {', '.join(removed)}")
+    return removed
 
 
 def main():
@@ -11172,13 +11302,20 @@ def main():
     else:
         if a.timeline:
             moments = timeline_beats(a.timeline, a.settle)
+            why = f"{a.timeline} holds no numeric beat times"
         elif a.at:
-            moments = [(f"{float(t):.2f}s", float(t)) for t in a.at.split(",")]
+            moments = [(f"{float(t):.2f}s", float(t)) for t in a.at.split(",") if t.strip()]
+            why = "--at gives no times"
         elif a.t0 is not None and a.t1 is not None:
+            if a.every <= 0:
+                sys.exit("STOP: --every must be above 0")
             steps = int(round((a.t1 - a.t0) / a.every)) + 1
             moments = [(f"{a.t0 + i * a.every:.2f}s", a.t0 + i * a.every) for i in range(steps)]
+            why = f"--from {a.t0:g} --to {a.t1:g} gives no times (--to is below --from)"
         else:
             sys.exit("with --video, give --timeline, --at, or --from/--to")
+        if not moments:
+            sys.exit(f"STOP: {why}; no sheet written and earlier {a.name}-*.png pages left as they were")
         tmp = Path(tempfile.mkdtemp(prefix="sheet-"))
         end = duration(a.video)
         tiles = [(lbl, grab(a.video, t, tmp / f"f{i:03d}.png", end)) for i, (lbl, t) in enumerate(moments)]
@@ -12855,6 +12992,127 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_APPLY_SHOTS_PY_1DF6BF4C17
 
+# code-animation-video/tests/test_check_render.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_check_render.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_check_render.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECK_RENDER_PY_20E2C0886E'
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import check_render  # noqa: E402
+
+
+class WaveFilterTests(unittest.TestCase):
+    def test_marks_become_coral_lines_inside_the_strip(self):
+        f = check_render.wave_filter([0.0, 1.0, 1.0, 2.0, 5.0, -1.0], 2.0, width=200, height=40)
+        self.assertEqual(f.count("0xD97757"), 3)  # duplicate merged, 5 s and -1 s dropped
+        self.assertIn("drawbox=x=0:", f)
+        self.assertIn("drawbox=x=100:", f)
+        self.assertIn("drawbox=x=198:", f)  # the end mark stays visible inside the strip
+        self.assertIn("drawbox=x=100:y=0:w=1:", f)  # 1 s grid line at the middle of a 2 s strip
+
+    def test_no_marks_still_draws_waveform_and_grid(self):
+        f = check_render.wave_filter([], 3.0)
+        self.assertNotIn("0xD97757", f)
+        self.assertEqual(f.count("color=white@0.12"), 2)  # grid at 1 s and 2 s
+        self.assertIn("showwavespic", f)
+
+    def test_short_soundtrack_is_padded_and_trimmed_to_the_picture(self):
+        # 2026-11-29 review: showwavespic stretched a 2 s track over a 4 s picture's width.
+        f = check_render.wave_filter([1.0], 4.0)
+        self.assertIn("apad,atrim=end=4.000000,showwavespic", f)
+
+    def test_grid_lines_do_not_drift_on_long_films(self):
+        # drawgrid truncated 1800/47 = 38.297 to 38 px: line 46 sat 14 px left of 46 s.
+        xs, grid, step = check_render.wave_layout([46.0], 47.0)
+        self.assertEqual(step, 1)
+        self.assertEqual(len(grid), 46)
+        self.assertEqual(grid[-1], round(46 / 47 * 1800))  # 1762
+        self.assertEqual(xs, [grid[-1]])                   # a mark at 46 s sits on the 46 s line
+        f = check_render.wave_filter([], 47.0)
+        self.assertNotIn("drawgrid", f)
+        self.assertIn("drawbox=x=1762:y=0:w=1:", f)
+
+    def test_grid_thins_out_when_a_second_is_narrow(self):
+        self.assertEqual(check_render.wave_layout([], 300.0)[2], 1)    # 6 px a second
+        _, grid, step = check_render.wave_layout([], 600.0)            # 3 px a second
+        self.assertEqual(step, 5)
+        self.assertEqual(grid[:2], [15, 30])
+        self.assertEqual(check_render.wave_layout([], 2000.0)[2], 10)  # 0.9 px a second
+
+    def test_mark_count_is_lines_drawn(self):
+        # 1.0 and 1.005 s round to one column of a 47 s strip; 1.0 and 1.0004 used to count apart.
+        xs, _, _ = check_render.wave_layout([1.0, 1.0004, 1.005, 2.0, 60.0], 47.0)
+        self.assertEqual(len(xs), 2)
+        f = check_render.wave_filter([1.0, 1.0004, 1.005, 2.0, 60.0], 47.0)
+        self.assertEqual(f.count("0xD97757"), 2)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+class WaveformRunTests(unittest.TestCase):
+    def test_waveform_written_with_marks(self):
+        with tempfile.TemporaryDirectory() as d:
+            video = Path(d) / "t.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=2",
+                            "-f", "lavfi", "-i", "sine=f=440:d=2", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                            "-c:a", "aac", "-shortest", str(video)], check=True)
+            out = Path(d) / "checks"
+            r = subprocess.run([sys.executable, str(SKILL / "scripts" / "check_render.py"), str(video),
+                                "--width", "320", "--height", "180", "--transitions", "1.0",
+                                "--beats", "0.5,1.5", "--out-dir", str(out)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            report = json.loads((out / "render_check.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["waveform"], "waveform.png")
+            self.assertEqual(report["waveform_marks"], 3)
+            self.assertTrue((out / "waveform.png").stat().st_size > 0)
+            self.assertIn("waveform waveform.png (3 coral marks", r.stdout)
+
+    def test_short_soundtrack_peak_meets_its_line(self):
+        """4 s picture, 2 s soundtrack with a click at 1.0 s, --transitions 1.0: same column."""
+        with tempfile.TemporaryDirectory() as d:
+            video = Path(d) / "short_audio.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=4",
+                            "-f", "lavfi", "-i",
+                            "aevalsrc='if(between(t,1.0,1.02),0.9*sin(2*PI*1000*t),0)':s=48000:d=2",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(video)], check=True)
+            out = Path(d) / "checks"
+            r = subprocess.run([sys.executable, str(SKILL / "scripts" / "check_render.py"), str(video),
+                                "--width", "320", "--height", "180", "--transitions", "1.0",
+                                "--beats", "1.0004", "--out-dir", str(out)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            report = json.loads((out / "render_check.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["waveform_marks"], 1)  # 1.0 and 1.0004 s share a column
+            w, h = check_render.WAVE_W, check_render.WAVE_H
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out / "waveform.png"), "-f", "rawvideo",
+                                  "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+            self.assertEqual(len(raw), w * h * 3)
+
+            def px(x, y):
+                i = (y * w + x) * 3
+                return raw[i], raw[i + 1], raw[i + 2]
+
+            coral = [x for x in range(w) if all(abs(a - b) < 40 for a, b in zip(px(x, 5), (0xD9, 0x77, 0x57)))]
+            self.assertTrue(coral, "no coral line found")
+            grey = [sum(1 for y in range(h) if px(x, y)[0] > 0x60 and abs(px(x, y)[0] - px(x, y)[2]) < 30)
+                    for x in range(w)]
+            peak = max(range(w), key=grey.__getitem__)
+            expected = round(1.0 / 4.0 * w)  # 450; before the fix the click was drawn near 900
+            self.assertLessEqual(abs(coral[0] - expected), 1, coral)
+            self.assertLessEqual(abs(peak - coral[0]), 12, (peak, coral))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECK_RENDER_PY_20E2C0886E
+
 # code-animation-video/tests/test_explainer_build.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_explainer_build.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_explainer_build.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_EXPLAINER_BUILD_PY_8FD559417A'
@@ -14013,6 +14271,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_NARRATE_LINES_PY_A5C08CBF32
 # code-animation-video/tests/test_place_media.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_place_media.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_place_media.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_PLACE_MEDIA_PY_50BA6A1294'
+import html as _html
 import json
 import re
 import sys
@@ -14055,6 +14314,68 @@ class FadeOverrunTests(unittest.TestCase):
         # The value the docstring used to show: 6.5 + 0.45 s fade ends after the 1.7 + 5.0 s clip.
         self.assertAlmostEqual(place_media.fade_overrun({"video": "clip.mp4", "at": 1.7, "duration": 5.0, "out": 6.5}), 6.7)
         self.assertIsNone(place_media.fade_overrun({"image": "still", "at": 1.7, "duration": 5.0, "out": 6.5}))
+
+
+class TextEscapingTests(unittest.TestCase):
+    """Labels and credits are shown as written, never parsed as HTML (2026-11-29)."""
+
+    THEME = {"fg": "#F2F0EA", "bg": "#121212"}
+
+    def card(self, **extra):
+        p = {"frame": "03-x", "image": "a", "mode": "card", "box": [100, 100, 400, 300], "at": 1.0}
+        p.update(extra)
+        return place_media.element(p, 0, self.THEME, {})[1]
+
+    def test_markup_in_label_stays_text(self):
+        html = self.card(label="x<y 與 <b>粗</b>", credit="<script>alert(1)</script>")
+        self.assertNotIn("<script>", html)
+        self.assertNotIn("<b>", html)
+        self.assertIn("x&lt;y", html)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
+
+    def test_entities_from_wikimedia_are_not_double_escaped(self):
+        a = self.card(credit="Photo: A &amp; B · CC BY 4.0")
+        b = self.card(credit="Photo: A & B · CC BY 4.0")
+        self.assertIn("A &amp; B", a)
+        self.assertNotIn("&amp;amp;", a)
+        self.assertEqual(a, b)
+
+    def test_background_credit_and_video_src_are_escaped(self):
+        p = {"frame": "01-hook", "video": 'clip".mp4', "mode": "background", "at": 0, "duration": 3,
+             "credit": "AI 生成 <示意>"}
+        html = place_media.element(p, 0, self.THEME, {})[1]
+        self.assertIn('src="clip&quot;.mp4"', html)
+        self.assertIn("AI 生成 &lt;示意&gt;", html)
+
+    def test_plain_chinese_label_unchanged(self):
+        self.assertIn(">真實的盈凸月<", self.card(label="真實的盈凸月"))
+
+    def test_image_name_cannot_break_out_of_url(self):
+        # 2026-11-29 review: p["image"] went into url('...') unescaped.
+        name = "o'neil \"x\" <b> & c\\d"
+        html = self.card(image=name)
+        style = re.search(r'<div style="(position:absolute;inset:0;background:url[^"]*)"', html)
+        self.assertIsNotNone(style, html)        # the attribute was not closed early
+        self.assertNotIn("<b>", html)
+        css = _html.unescape(style.group(1))     # what CSS reads after the browser undoes the attribute
+        body = re.search(r"url\('((?:\\.|[^'\\])*)'\)", css)
+        self.assertIsNotNone(body, css)          # the url() string was not closed early
+        self.assertEqual(re.sub(r"\\(.)", r"\1", body.group(1)), f"assets/images/treated/{name}.jpg")
+
+    def test_plain_image_path_unchanged(self):
+        self.assertIn("url('assets/images/treated/speirling.jpg')", self.card(image="speirling"))
+        self.assertIn("url('assets/images/treated/月相-1.jpg')", self.card(image="月相-1"))
+
+
+class TextBottomTests(unittest.TestCase):
+    """The caption-band estimate counts what is shown, not the entities in the source text."""
+
+    def test_entities_count_as_one_glyph(self):
+        base = {"frame": "03-x", "image": "a", "mode": "card", "box": [100, 500, 400, 225]}
+        raw = dict(base, credit="Photo: A &amp; B &amp; C &amp; D &amp; E &amp; F · CC BY-SA 4.0")
+        shown = dict(base, credit="Photo: A & B & C & D & E & F · CC BY-SA 4.0")
+        self.assertEqual(place_media.text_bottom(raw, {}), place_media.text_bottom(shown, {}))
+        self.assertEqual(place_media.shown_len("A &amp; B"), 5)
 
 
 if __name__ == "__main__":
@@ -14200,6 +14521,97 @@ class SfxTimingTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SFX_TIMING_PY_404139CEFA
+
+# code-animation-video/tests/test_sheet.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sheet.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sheet.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SHEET_PY_D586A17DDD'
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+try:
+    import sheet  # noqa: E402
+    from PIL import Image
+except ImportError:  # Pillow missing: run with python-tools-python
+    sheet = None
+
+
+@unittest.skipIf(sheet is None, "needs Pillow")
+class StaleSheetTests(unittest.TestCase):
+    def frames(self, d, n):
+        out = []
+        for i in range(n):
+            f = Path(d) / f"f{i}.png"
+            Image.new("RGB", (64, 36), (i * 20, 0, 0)).save(f)
+            out.append((f"{i}s", f))
+        return out
+
+    def test_shorter_rerun_removes_old_pages_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            sheets = Path(d) / "sheets"
+            self.assertEqual(len(sheet.build_sheets(self.frames(d, 20), sheets, 64, "review")), 3)
+            (sheets / "review-notes.png").write_bytes(b"x")   # not a sheet page: kept
+            (sheets / "scrub-4.png").write_bytes(b"x")        # another stem: kept
+            written = sheet.build_sheets(self.frames(d, 9), sheets, 64, "review")
+            self.assertEqual([p.name for p in written], ["review-1.png", "review-2.png"])
+            names = sorted(p.name for p in sheets.iterdir())
+            self.assertEqual(names, ["review-1.png", "review-2.png", "review-notes.png", "scrub-4.png"])
+
+    def test_empty_tiles_stop_before_deleting(self):
+        with tempfile.TemporaryDirectory() as d:
+            sheets = Path(d) / "sheets"
+            sheet.build_sheets(self.frames(d, 9), sheets, 64, "review")
+            with self.assertRaises(SystemExit) as stop:
+                sheet.build_sheets([], sheets, 64, "review")
+            self.assertIn("no frames", str(stop.exception.code))
+            self.assertEqual(sorted(p.name for p in sheets.iterdir()), ["review-1.png", "review-2.png"])
+
+
+@unittest.skipIf(sheet is None, "needs Pillow")
+class EmptyMomentsCliTests(unittest.TestCase):
+    """--from 2 --to 1 or a timeline without numbers used to delete every page and exit 0."""
+
+    def run_cli(self, d, *args):
+        sheets = Path(d) / "sheets"
+        sheets.mkdir()
+        (sheets / "beats-1.png").write_bytes(b"old")
+        (sheets / "beats-2.png").write_bytes(b"old")
+        r = subprocess.run([sys.executable, str(SKILL / "scripts" / "sheet.py"), "--video",
+                            str(Path(d) / "missing.mp4"), "--out", str(sheets), *args],
+                           capture_output=True, text=True)
+        return r, sorted(p.name for p in sheets.iterdir())
+
+    def test_reversed_range_exits_nonzero_and_keeps_pages(self):
+        with tempfile.TemporaryDirectory() as d:
+            r, names = self.run_cli(d, "--from", "2", "--to", "1")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("--to is below --from", r.stderr)
+            self.assertEqual(names, ["beats-1.png", "beats-2.png"])
+
+    def test_timeline_without_numbers_exits_nonzero_and_keeps_pages(self):
+        with tempfile.TemporaryDirectory() as d:
+            tl = Path(d) / "timeline.js"
+            tl.write_text('window.TL = { intro: "later", notes: [] };\n', encoding="utf-8")
+            r, names = self.run_cli(d, "--timeline", str(tl))
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("no numeric beat times", r.stderr)
+            self.assertEqual(names, ["beats-1.png", "beats-2.png"])
+
+    def test_zero_step_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            r, names = self.run_cli(d, "--from", "1", "--to", "2", "--every", "0")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("--every must be above 0", r.stderr)
+            self.assertEqual(names, ["beats-1.png", "beats-2.png"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SHEET_PY_D586A17DDD
 
 # code-animation-video/tests/test_voice_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_voice_check.py")"

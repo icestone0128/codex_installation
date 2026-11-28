@@ -18978,7 +18978,7 @@ python3 scripts/collect.py --days 14 --no-content --out /tmp/eval-nc
 [references/evidence-rules.md](../references/evidence-rules.md) 的紀律，
 以及使用者自己的判斷。
 
-覺得報告判錯了，[回報一次誤判](../.github/ISSUE_TEMPLATE/misjudgement.md)——
+覺得報告判錯了，[回報一次誤判](https://github.com/Raymondhou0917/ai-level-check/issues/new?template=misjudgement.md)——
 那比任何自動評測都有用。
 AGENT_LAZYPACK_AI_LEVEL_CHECK_EVALS_REPORT_CHECKLIST_MD_EFEF21FDF4
 
@@ -19210,7 +19210,7 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/prompts/chat-paste.md" <<'AGENT_LAZYP
 
 多數網頁版（含 Gemini）**看不到別串對話**。不要只說「用你以前對我的記憶」——它會停住跟你要紀錄。要評很久以前的，請貼上來。
 
-這是簡易路徑。看不到硬碟上的工具、排程、草稿信箱。完整版走本機 skill：見 [README](../README.md)。
+這是簡易路徑。看不到硬碟上的工具、排程、草稿信箱。完整版走本機 skill：見本機 `ai-level-check` 技能的 [SKILL.md](../SKILL.md)。
 
 等級上限：純網頁問答通常最多穩到 **LV3**。不是比較弱，是這條路看不到系統。
 

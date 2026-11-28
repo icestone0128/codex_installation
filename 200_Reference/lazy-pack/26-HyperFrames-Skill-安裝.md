@@ -1000,6 +1000,16 @@ from `runtimes.md`.
 - `references/mixing.md`, `references/remove-background.md`: a source header; the
   `carve.mjs` step (part of `media-use`) is replaced by a note.
 
+- 2026-11-29 deep audit (upstream `8eccfd3d3`, no `skills/` change since `4ea027eb2`):
+  `references/format.md` gets a note that `data-duration` is a plain number of seconds
+  (the released lint still passes `"2s"`; upstream `8c717a91a` fixes it after the
+  latest npm release). Legacy files: `html-in-canvas-patterns.md` detects the capture
+  marker at run time (`layoutsubtree` up to Chrome 155, `content="drawable"` plus
+  `drawable` from 157, which the render browser already is; measured locally), and
+  `gsap-transforms-and-perf.md`, `website/capabilities.md` and `transitions.md` say so;
+  `website/step-5-build.md` fetches the published `@hyperframes/shader-transitions`
+  browser build matching the CLI version instead of copying from a repo checkout.
+
 ## Merged former local skills
 
 | Former skill | Now |
@@ -52751,6 +52761,8 @@ The detail behind the contract in `SKILL.md`. Full references: `npx hyperframes 
 | `data-hidden`                                  | Hidden in preview and render; reversible                                                            |
 | `data-no-timeline`                             | On the root of a still composition: no timeline to wait for                                         |
 
+本機（2026-11-29 實測）：`data-duration` 只寫數字秒數（`"2"`），不帶單位、不寫負數；`data-track-index` 只寫整數。上游 `8c717a91a` 讓 lint 對 `"2s"` 這類值報 `invalid_data_duration`／`invalid_data_track_index` 錯誤，但這個修正晚於目前 npm 上的最新版：已發布的 lint 對 `data-duration="2s"` 仍回 0 errors，片長會和寫的不一樣，check 也不會擋。寫完自己掃一次這兩個屬性。
+
 ## Lanes
 
 `data-track-index` never changes the render; it is how the edit reads in Studio. Clips that never overlap in time share a lane:
@@ -53464,7 +53476,7 @@ tl.fromTo("#card", { x: 640, y: 0 }, { x: 0, y: 0, duration: 1 }); // ✓ x/y = 
 
 For a parent-relative `left: "100%"` sweep, use `xPercent: 100` only when the element is the full width of its container; otherwise convert to pixels (`x: containerWidth`).
 
-**The one exception:** elements drawn through the html-in-canvas API — those under a `<canvas layoutsubtree>` ancestor, e.g. the `liquid-glass-*` blocks. The canvas rasterizes from sub-pixel `getComputedStyle`, so layout props don't snap there and those elements keep `left`/`top`. Everything the browser lays out (plain DOM) follows the rule.
+**The one exception:** elements drawn through the html-in-canvas API — those under a capture-canvas ancestor (`<canvas layoutsubtree>` in Chrome 155 and earlier, `<canvas content="drawable">` from 157; 本機：標記寫法見 [html-in-canvas-patterns.md](html-in-canvas-patterns.md)), e.g. the `liquid-glass-*` blocks. The canvas rasterizes from sub-pixel `getComputedStyle`, so layout props don't snap there and those elements keep `left`/`top`. Everything the browser lays out (plain DOM) follows the rule.
 
 The `gsap_non_transform_motion` lint rule is the backstop, not the teacher — reach for transforms from the start instead of animating layout props and waiting for lint to reject them.
 
@@ -53637,11 +53649,12 @@ HyperFrames' most powerful visual capability. Capture ANY live HTML/CSS as a GPU
 
 Every HTML-in-Canvas effect shares this structure. Learn this once, adapt it for any effect.
 
+> 本機（2026-11-29 實測修正）：Chrome 把 html-in-canvas 的標記方式改了。155 以前是 canvas 加 `layoutsubtree`；157 起改成 canvas 加 `content="drawable"`、被擷取的直接子元素加 `drawable`，而且 canvas 上不再有 `layoutSubtree` 屬性。HyperFrames 的 render、snapshot、check 用的 chrome-headless-shell 已經是 157 以後的版本（用當天已發布的 CLI 實測：`drawElementImage` 存在、`"layoutSubtree" in canvas` 是 `false`）。舊範本只認 `layoutsubtree`，偵測會判成不支援，成片整段變成備援畫面，而且 lint、check 都不會報。所以標記一律由下面的偵測函式在執行時決定，不要在 HTML 裡寫死 `layoutsubtree`。上游 `packages/core/src/htmlInCanvas.ts` 用的是同一套判斷順序；上游 catalog 文件與部分 registry block 範例仍是舊寫法，照抄前先改。
+
 ```html
-<!-- 1. Source HTML — your content goes inside a layoutsubtree canvas -->
+<!-- 1. Source HTML — content goes inside the capture canvas; the script below adds the right marker -->
 <canvas
   id="hic-source"
-  layoutsubtree
   width="1920"
   height="1080"
   style="position:absolute;inset:0;opacity:0;"
@@ -53656,22 +53669,34 @@ Every HTML-in-Canvas effect shares this structure. Learn this once, adapt it for
 ```
 
 ```js
-// 3. Feature detection — always check, always provide fallback
-function isHiCSupported() {
-  var tc = document.createElement("canvas");
-  if (!("layoutSubtree" in tc)) return false;
-  tc.setAttribute("layoutsubtree", "");
-  var ctx = tc.getContext("2d");
-  return ctx && typeof ctx.drawElementImage === "function";
+// 3. Feature detection — returns "layoutsubtree" (Chrome <=155), "drawable" (157+) or null
+function hicForm() {
+  var proto = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+  if (!proto || !("drawElementImage" in proto)) return null;
+  var probe = document.createElement("canvas");
+  if (!("requestPaint" in probe)) return null;
+  if ("layoutSubtree" in probe) return "layoutsubtree"; // check this first: 155 has both
+  return "updateElementGeometry" in probe ? "drawable" : null;
 }
-var apiOk = isHiCSupported();
-
-// 4. Capture function — call this every frame in onUpdate
 var capCanvas = document.getElementById("hic-source");
+var capContent = document.getElementById("hic-content"); // must be an immediate child
+var form = hicForm();
+if (form === "layoutsubtree") capCanvas.setAttribute("layoutsubtree", "");
+if (form === "drawable") {
+  capCanvas.setAttribute("content", "drawable");
+  capContent.setAttribute("drawable", "");
+}
+
+// 4. Capture function — call this every frame in onUpdate; false means "draw the fallback"
 var capCtx = capCanvas.getContext("2d");
 function captureContent() {
-  if (apiOk) {
-    capCtx.drawElementImage(document.getElementById("hic-content"), 0, 0, 1920, 1080);
+  if (!form) return false;
+  try {
+    capCtx.drawElementImage(capContent, 0, 0, 1920, 1080);
+    return true;
+  } catch (e) {
+    // InvalidStateError until the canvas has painted once (the very first seek)
+    return false;
   }
 }
 
@@ -53691,7 +53716,9 @@ tl.to(
 );
 ```
 
-**Fallback:** When `drawElementImage` is not available (preview without Chrome flag), draw a solid-color placeholder or use Canvas 2D text. The HyperFrames renderer auto-enables the flag — the effect WILL work in the final video. See the liquid-glass block for a complete fallback example.
+**Fallback:** When `drawElementImage` is not available (preview without Chrome flag), draw a solid-color placeholder or use Canvas 2D text. The HyperFrames renderer auto-enables the flag — the effect works in the final video only when the marker matches the browser, so keep the detection above. See the liquid-glass block for a complete fallback example.
+
+本機驗收：在實測中，第一格（還沒畫過的 canvas）`drawElementImage` 會丟 `InvalidStateError`，從第二格起才擷取得到；所以效果段落不要從影片第 0 格就開始，或讓第一格本來就是備援畫面也看得過去。交付前一定要從 render 出來的 MP4 抽效果段落中間的一格來看（`ffmpeg -ss <秒> -i <mp4> -frames:v 1 <png>`），看到的是備援色塊就是標記錯了。
 
 ---
 
@@ -55867,7 +55894,7 @@ These are NOT advanced — they're standard motion design patterns that every co
 
 **Named text animation effects** (per-character, per-word, per-line, whole-element) — 24 effects with exact GSAP specs come from the separate `pixel-point/animate-text` skill. See [`text-effects.md`](text-effects.md) for the effect-name vocabulary and instructions for loading the upstream skill. Use those for all headline and label animations instead of inventing timing from scratch.
 
-**HTML-in-Canvas patterns** (live DOM as GPU texture: iPhone/MacBook mockups, liquid glass, magnetic, portal, shatter, text cursor — using `drawElementImage` + `layoutsubtree`) are in [`html-in-canvas-patterns.md`](html-in-canvas-patterns.md) — 504 lines, one shared boilerplate + ~6 effect recipes. Use for 1–3 hero beats per video, not every beat.
+**HTML-in-Canvas patterns** (live DOM as GPU texture: iPhone/MacBook mockups, liquid glass, magnetic, portal, shatter, text cursor — using `drawElementImage` with the canvas marking chosen at run time — `drawable` on Chrome 157+, `layoutsubtree` only on ≤155) are in [`html-in-canvas-patterns.md`](html-in-canvas-patterns.md) — one shared boilerplate + ~6 effect recipes. Use for 1–3 hero beats per video, not every beat.
 
 ---
 
@@ -56888,7 +56915,9 @@ HyperShader manages all scene visibility regardless of transition type. Let it c
 
 ## Shader-Compatible CSS Rules
 
-Shader transitions capture DOM scenes to WebGL textures via html2canvas. The canvas 2D rendering pipeline doesn't match CSS exactly. Follow these rules to avoid visible artifacts at transition boundaries:
+Shader transitions capture DOM scenes to WebGL textures via html2canvas. The canvas 2D rendering pipeline doesn't match CSS exactly.
+
+> 本機（2026-11-29 對照上游 `581134ea0`，查 npm 發布時間）：render 用的瀏覽器已是 Chrome 157 以後的版本，html-in-canvas 改用新標記。上游 main 已讓 `@hyperframes/shader-transitions` 在新標記下改用原生擷取、在頁面上合成，但這個修正晚於目前 npm 上的最新版；已發布版在這種瀏覽器偵測不到原生擷取，render 時也走 html2canvas（依上游 `capture.ts` 修正前後的原始碼判斷，未實跑轉場）。所以下面的規則在 preview 與 render 都要遵守；之後換成含此修正的版本，預覽與 render 可能走不同擷取路線，交付前一律從 render 出來的 MP4 抽轉場中間的格子來看，不以預覽畫面為準。
 
 1. **No `transparent` keyword in gradients.** Canvas interpolates `transparent` as `rgba(0,0,0,0)` (black at zero alpha), creating dark fringes. Always use the target color at zero alpha: `rgba(200,117,51,0)` not `transparent`.
 2. **No gradient backgrounds on elements thinner than 4px.** Canvas can't match CSS gradient rendering on 1-2px elements. Use solid `background-color` on thin accent lines.
@@ -58804,7 +58833,7 @@ HyperShader.init({
 });
 ```
 
-- Capability probe: `isHtmlInCanvasCaptureSupported()` (Chrome layoutSubtree/drawElementImage)
+- Capability probe: `isHtmlInCanvasCaptureSupported()` (drawElementImage plus either marker: `layoutsubtree` up to Chrome 155, `content="drawable"` from 157)
 - Tuning: `?__hf_shader_capture_scale=` (0.25–1), `?__hf_shader_loading=` (internal|player|none)
 - Cache: IndexedDB for PNG snapshots; max 2 textured transitions live at once
 - Fallback (`applyFallbackTransition`): smoothstep opacity tween when capture / texImage2D fails
@@ -58965,7 +58994,7 @@ Documented in skills/hyperframes/references/html-in-canvas-patterns.md (504 line
 
 ### Capability
 
-- Chrome's experimental `layoutSubtree` + `drawElementImage` rasterizes live DOM into canvas
+- Chrome's experimental `drawElementImage` rasterizes live DOM into canvas; the capture canvas is marked `layoutsubtree` up to Chrome 155 and `content="drawable"` (plus `drawable` on the child) from 157, which the render browser already is（本機：hand-written code detects the marker, see html-in-canvas-patterns.md）
 - Feature detection: `isHtmlInCanvasCaptureSupported()`
 - Used by shader-transitions for scene textures
 - Combined with Three.js: `CanvasTexture` + post-processing
@@ -60919,11 +60948,16 @@ If the storyboard says "slow" or "cinematic": build each beat as a sub-compositi
 
 For videos with sub-composition beats and scene transitions, `index.html` MUST use `HyperShader.init()`. This is the entire scene orchestration layer. Do NOT try to use registry block sub-compositions (e.g. `compositions/domain-warp-dissolve.html`) for transitions — those are standalone showcase demos, not how HyperShader works in multi-scene compositions.
 
-Copy the local shader build first:
+Put the shader build in the project first（本機：這台沒有上游 repo，原本的 `cp packages/shader-transitions/dist/index.global.js …` 找不到檔。改抓 npm 上發布的瀏覽器版，版本跟這次用的 CLI 一致，存成專案內的檔案，render 時就不用連網）:
 
 ```bash
-cp packages/shader-transitions/dist/index.global.js <project-dir>/hyper-shader-local.js
+HF_VER="$(node "{{SYNC_ROOT}}/skills/hyperframes/scripts/plugin-cli.mjs" --version 2>/dev/null | tail -n 1)"
+curl -fsSL "https://cdn.jsdelivr.net/npm/@hyperframes/shader-transitions@${HF_VER}/dist/index.global.js" \
+  -o <project-dir>/hyper-shader-local.js
+test -s <project-dir>/hyper-shader-local.js && grep -q HyperShader <project-dir>/hyper-shader-local.js
 ```
+
+If `curl` fails (that version is not on npm yet, or no network), stop and report it; do not fall back to a different version silently.
 
 Full working `index.html` pattern — every field matters:
 
@@ -66007,6 +66041,11 @@ the published release the launcher resolved on 2026-11-28.
 - `references/upgrade-info-misc.md`: telemetry note, local asset-preprocessing routes,
   `usage` not run by default.
 - `references/feedback.md`: upstream text replaced by the no-report rule.
+- 2026-11-29: `SKILL.md` notes that the released `check` still reports
+  `text_not_painted` for transparent-fill text drawn by a visible `text-shadow`
+  (fixed upstream in `34a77890d`, not yet released); `references/preview-render.md`
+  notes that `preview --context-detail` and the `--browser-path` group are now in the
+  released CLI.
 - `references/cloud.md`, `references/lambda.md`, `references/cloudrun.md`: a consent
   banner; cloud is never chosen automatically on a paid plan.
 - `references/compare-and-batch.md`, `references/unattended.md`: one-line notes.
@@ -66066,7 +66105,7 @@ A `--json` result may carry `_meta.updateNotice`: a newer HyperFrames release is
 ## The loop
 
 1. Write, then `npx hyperframes lint` after the first pass and after structural changes.
-2. `npx hyperframes check --json` and fix every error. While a lint error remains the layout and contrast audits don't run; "0 samples" means nothing was checked. Contrast failures carry a `suggestedColor`. A finding at a single sample (an entrance in flight) is info; a 3 s+ video with no visible change fails `sweep_static`.
+2. `npx hyperframes check --json` and fix every error. While a lint error remains the layout and contrast audits don't run; "0 samples" means nothing was checked. Contrast failures carry a `suggestedColor`. A finding at a single sample (an entrance in flight) is info; a 3 s+ video with no visible change fails `sweep_static`. 本機（2026-11-29 實測）：文字用透明填色、只靠看得見的 `text-shadow` 畫出字形時，目前 npm 上的已發布版 `check` 仍會報 `text_not_painted`（誤報；上游 `34a77890d` 已修，尚未發布）。先用 snapshot 確認字看得到，看得到就在交付說明記一行誤報，不要為了過關改掉設計。
 3. `npx hyperframes snapshot` and read the PNGs (under `.hyperframes/artifacts/snapshots/`, a new folder each run): that is how you see the video. With sub-compositions, snapshot a midpoint of every scene; tiny unstyled content or a missing hero is a mount defect (`../hyperframes/references/format.md`). When a workflow expects a fixed path, pass `-o <folder>`.
 4. `npx hyperframes preview --background`, check the URL answers 200, give the person the project URL and wait, unless they asked for the file or for no stops. Passing checks alone is not a reason to render.
 5. Time to render (step 4): `npx hyperframes render --quality looks -o out.mp4` (`draft` while iterating, `delivery` for the final). Confirm the file is non-empty and `ffprobe` reports the root `data-duration` and the project's `data-width`/`data-height`, then look at decoded frames.
@@ -67154,7 +67193,7 @@ npx hyperframes preview --context --json --context-fields lint
 npx hyperframes preview --context --json --context-fields selection,lint
 ```
 
-（本機：2026-11-28 查的已發布 CLI，`preview --help` 還沒有 `--context-detail`，這是上游未發布的新旗標；先跑 `npx hyperframes preview --help` 確認。）Use `--context-detail full` only when the edit genuinely needs heavy selection fields such as `computedStyles`, `inlineStyles`, `dataAttributes`, or editable text-field metadata:
+（本機：2026-11-29 查已發布的 CLI，`preview --help` 已有 `--context-detail`；11-28 那則「還沒發布」的註記作廢。）Use `--context-detail full` only when the edit genuinely needs heavy selection fields such as `computedStyles`, `inlineStyles`, `dataAttributes`, or editable text-field metadata:
 
 ```bash
 npx hyperframes preview --context --json --context-fields selection --context-detail full
@@ -67190,7 +67229,7 @@ The player's `playback-rate` attribute (preview speed control, drives the timeli
 
 Both `preview` and `play` can open inside an explicit Chromium-compatible browser instead of the OS default. Two use cases: isolated Chromium profile, or external CDP attach (DevTools / Playwright / Puppeteer / browser-MCP). **HyperFrames itself does not own CDP automation** — this only exposes the endpoint; whatever connects to it is your problem. Not to be confused with `--browser-gpu` (a `render` flag controlling Chrome GPU access during capture).
 
-本機：2026-11-28 查的已發布 CLI 只有 `play` 有 `--browser-path`、`--user-data-dir`、`--remote-debugging-port`，`preview` 還沒有（上游未發布）；對 `preview` 用之前先跑 `npx hyperframes preview --help` 確認。
+本機：2026-11-29 查已發布的 CLI，`preview --help` 已有 `--browser-path`、`--user-data-dir`、`--remote-debugging-port`（另有 `--browser-no-gpu`）；11-28 那則「`preview` 還沒有」的註記作廢。
 
 | Flag                      | Type            | Notes                                                                                                                                                                                           |
 | ------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67880,6 +67919,7 @@ Tiers, `dropped` and `unindexed`, stale indexes, offline behaviour: `references/
 - An item keeps its own variables; set them for one mount with `data-variable-values` on its host (`add --vars '{"title":"…"}'` writes that), and point its colour and font variables at your brand's.
 - Beat-synced blocks take hit times from `npx hyperframes beats --json`: the beat times minus the mount's `data-start`.
 - Install paths come from `hyperframes.json` (`references/install-locations.md`).
+- html-in-canvas 效果元件（本機，2026-11-29 查證）：`vfx-portal`、`vfx-shatter`、`vfx-magnetic` 這類 block 在上游仍寫死 canvas 的 `layoutsubtree`，並用 `"layoutSubtree" in canvas` 判斷支不支援。HyperFrames render 用的 Chrome 已是 157 以後（改成 `content="drawable"`），照原樣用會整段落到備援畫面，lint、check 都不報。`add` 之後先把標記換成 `hyperframes/references/html-in-canvas-patterns.md` 的執行時偵測寫法，再 `snapshot` 確認第 2 格起看得到擷取的內容。
 - Examples are not registry items（本機）: start one with `npx hyperframes init <dir> --skip-skills --example <name>` (`hyperframes-cli`).
 
 ## Contributing

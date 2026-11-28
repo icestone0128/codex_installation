@@ -54,13 +54,34 @@ command -v notebooklm-mcp
 
 這個第三方工具以專用瀏覽器的 Cookie session 連接 NotebookLM，不是 Google Workspace MCP 的 OAuth。兩者不能共用憑證或互相修復；本流程不提高 Google Workspace 的 permissions。
 
-1. 先唯讀檢查 `nlm --help`、`nlm login --help`、`nlm login --check` 與三個 Agent 的既有 MCP command／下載設定。不要只看 server 名稱就認定缺少安裝。
-2. 只有驗證失效且本人同意時，執行一次可視 `nlm login`，由本人選帳號及完成授權；不讀取、複製或要求貼出 Cookie、瀏覽器 profile、登入畫面中的 token。
+1. 先唯讀檢查 `nlm --help`、`nlm login --help`、`nlm login --check`、`nlm auth storage status`（目前是 plain file 還是 protected）與三個 Agent 的既有 MCP command／下載設定。不要只看 server 名稱就認定缺少安裝。
+   - `nlm login --check` 失敗要看原因：「Credentials have expired」「No saved credentials」才是登入失效；「Could not verify NotebookLM credentials」是網路或連線問題，認證可能還有效，先查網路或稍後再試，不要因此要求重新登入。
+2. 只有驗證失效且本人同意時，執行一次可視 `nlm login`，由本人選帳號及完成授權；不讀取、複製或要求貼出 Cookie、瀏覽器 profile、登入畫面中的 token。用 Chrome 系瀏覽器登入前，請本人先把該瀏覽器完全結束（macOS 按 Cmd+Q），否則會出現 remote debugging 錯誤。不使用 `nlm login --manual`／`--file` 手動匯入 Cookie，也不用 MCP 的 `save_auth_tokens` 代貼 Cookie。
 3. 登入後只再跑一次 `nlm login --check`。仍失敗就停止，回報去敏後錯誤、CLI 路徑與已嘗試階段；不以反覆重裝、刪除 profile 或新增第二個 MCP 代替診斷。
 4. CLI 通過但 Agent 工具未載入，合併原有設定並只重載受影響的 Agent；保留原下載位置與既有帳號，不另建立同義 server。
 5. 以工具可用性與本人指定的測試 notebook 做最小唯讀驗收；安裝成功不代表登入成功。
 
 儲存選項以當前 `nlm login --help` 為準，支援時優先 OS keystore 的 protected storage；不擅自搬移既有認證。無人值守的 refresh 仍受同一失敗停止邊界約束，不把它當成無限重登迴圈。
+
+### 共用契約：認證存放位置與 protected 模式
+
+- **位置**：CLI 與 MCP 的設定、登入資料與專用瀏覽器 profile 都在本機 `~/.notebooklm-mcp-cli/`（`profiles/<名稱>/` 放登入資料，`chrome-profiles/` 放已登入 Google 的專用瀏覽器）。整個資料夾不放進 Google Drive、chezmoi、Git、LazyPack、Obsidian 或雲端備份，也不複製到別台電腦。
+- **兩種模式**：plain file 模式把 Cookie 存成可讀的 JSON（權限 `0600`，預設帳號另有根目錄 `auth.json` 鏡像）；protected 模式把 Cookie 加密成 `credentials.enc`，金鑰放 macOS 鑰匙圈，磁碟上沒有明文 Cookie。新帳號第一次 `nlm login` 會問要哪一種，或用 `--storage protected` 直接指定。
+- **改模式要本人同意**：`nlm auth storage set protected|file` 會加密或解密並刪掉另一種格式的檔案，屬於改動既有認證，由本人決定後才跑。`nlm auth storage resolve`（含 `--discard-inaccessible`、`--clear-marker`）、`nlm login --clear`、`nlm login profile delete` 會刪除登入資料或瀏覽器 profile，Agent 不自行執行。
+- **protected 只能在已登入的桌面 session 用**：SSH 連線、開機後尚未登入、或沒有桌面的排程環境打不開鑰匙圈，`nlm auth refresh` 與 MCP 會失敗。要在無人值守的機器定期 refresh，先和本人確認：該帳號維持 plain file 模式（接受明文 Cookie 的風險），或只在登入桌面後才跑排程。
+- **鑰匙圈授權視窗**：`uv` 更新 Python、或 MCP 改由另一個 Python 執行檔啟動時，macOS 會跳一次鑰匙圈存取視窗，要輸入 Mac 登入密碼並按「永遠允許」。這一步只能由本人做，Agent 不代按、不輸入密碼；60 秒沒人回應會報「approve the Keychain popup and retry」。每週自動更新後，建議本人在桌面手動跑一次 `nlm login --check` 把視窗處理掉，再讓排程接手。
+- **換電腦**：protected 的金鑰綁在原本那台電腦的鑰匙圈，複製過去的資料夾會被拒絕開啟；新電腦一律重新 `nlm login`。
+- **protected 管不到的地方**：專用瀏覽器 profile 本身、手動匯出的 `cookies.txt`、寫在 shell 設定或 MCP 設定裡的 `NOTEBOOKLM_COOKIES` 環境變數、舊版留下的 `~/.notebooklm-mcp/auth.json`、舊版寫出的除錯網頁檔（例如 `debug_page.html`，新版已不再產生，但舊檔不會自動刪）。發現這類檔案時回報位置，由本人決定是否移到垃圾桶。
+- **不把 Cookie 寫進 MCP 設定**：三個 adapter 都不設 `NOTEBOOKLM_COOKIES`、`NOTEBOOKLM_CSRF_TOKEN`、`NOTEBOOKLM_SESSION_ID`。前者會蓋過 `nlm login` 存的登入，過期後 MCP 會一直報認證失效、怎麼重登都沒用；後兩者已不需要，舊值反而會擋住自動更新。
+
+### 共用契約：多帳號 profile
+
+- 每個 Google 帳號一個具名 profile：`nlm login --profile <名稱>` 建立，`nlm login profile list` 唯讀列出（會顯示帳號 email，回報時去敏）。名稱只用英數、`-`、`_`、`.`，protected 模式才收。
+- `nlm login switch <名稱>` 會改掉所有指令與 MCP 的預設帳號，只有本人明確要求換預設帳號時才跑；單次操作改用 `--profile <名稱>`。
+- MCP 的 `profile` 工具切換帳號只到 MCP server 重啟為止，而且多個對話共用同一個 server 時會一起被切到；只有本人要求時才帶 `make_default=true`。工具回報目前使用的帳號時，要轉告本人一次。
+- Firefox 登入無法證明目前是哪個 Google 帳號，對既有 profile 重新登入要先請本人確認帳號，再加 `--force`。
+- 公司的 Workspace 企業版用 `NOTEBOOKLM_BASE_URL` 等環境變數指定位址，這些變數作用在整個行程；個人帳號與企業帳號要分開的 shell 或 MCP 設定，不混在同一個 server。
+- 有些 Workspace 帳號只要專用瀏覽器 profile 被重新開啟就會被 Google 登出；遇到時設 `NOTEBOOKLM_DISABLE_HEADLESS_REFRESH=1` 關掉背景 refresh，改由本人需要時手動登入。
 
 ### 共用契約：下載資料夾
 
@@ -152,7 +173,7 @@ done
 - MCP 設定改完後，工具不一定立刻出現，通常要重載當前 Agent；共享 CLI 的 Cookie session 與各 Agent 的 MCP 載入狀態要分開驗證。
 - 不要假設 `nlm mcp` 一定能當 Codex MCP command；以 `command -v notebooklm-mcp` 或實際可執行檔為準。
 - 如果 NotebookLM 工具未載入，先檢查 `command` 是否是完整絕對路徑。
-- Google 帳號登入狀態會影響 NotebookLM 讀取；先跑 `nlm login --check`，失效時照〈登入信任邊界與有限修復〉取得本人同意後，再執行一次可視的 `nlm login`。無人值守的機器可用 `nlm auth refresh` 更新登入狀態，失敗時同樣停下來回報，不反覆重登。
+- Google 帳號登入狀態會影響 NotebookLM 讀取；先跑 `nlm login --check`，失效時照〈登入信任邊界與有限修復〉取得本人同意後，再執行一次可視的 `nlm login`。無人值守的機器可用 `nlm auth refresh` 更新登入狀態，失敗時同樣停下來回報，不反覆重登；protected 模式在 SSH 或未登入桌面時無法 refresh，見〈認證存放位置與 protected 模式〉。
 - MCP 下載的檔案跑到 `~/Downloads/gemini-notebook`：代表該 Agent 的 adapter 沒設 `NOTEBOOKLM_DOWNLOAD_DIR`，補上後重載 Agent。
 - 登入逾時或網域不符：Google 把 NotebookLM 改名為 Gemini Notebook，登入可能轉到 `notebook.google.com`；舊版 CLI 會登入逾時，更新到最新版即可。
 - MCP 名稱：上游 0.13 起建議的伺服器名稱是 `gemini-notebook-mcp`，舊名 `notebooklm`、`notebooklm-mcp` 會被 `nlm setup` 標成 old name。舊名照常可用；要改名時三個 adapter 一起改，AntiGravity 若同時有 `{{GEMINI_HOME}}/antigravity/mcp_config.json`，兩份都要改，權限清單裡的 `mcp(notebooklm/...)` 也要跟著換成新名稱。

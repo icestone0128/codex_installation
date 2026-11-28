@@ -228,8 +228,8 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Office、掃描檔、截圖或圖片轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.7.0"
-  last-updated: "2026-10-28"
+  version: "1.7.1"
+  last-updated: "2026-11-29"
 ---
 
 # doc-to-md Skill
@@ -285,8 +285,9 @@ after `vlm_prep.py` renders pages or images into `assets/`.
 
 ## Step 0 — Office Documents Go To `anydoc`
 
-Word, PowerPoint, Excel, OpenDocument, RTF and CSV are **not** handled by
-`doc_md_router.py`. Route them to `anydoc` before considering any other step.
+Word, PowerPoint, Excel (including the pre-2007 binary files), OpenDocument,
+RTF and CSV are **not** handled by `doc_md_router.py`. Route them to `anydoc`
+before considering any other step.
 
 ```bash
 command -v anydoc || npm install -g @firecrawl/anydoc
@@ -297,18 +298,32 @@ anydoc deck.pptx -o deck.md       # write to a file
 
 | Input | Route | Why |
 |-------|-------|-----|
-| `.docx` `.pptx` `.xlsx` `.odt` `.ods` `.odp` `.rtf` `.csv` | `anydoc` | Native parsers; local, free, sub-second |
+| `.docx` `.docm` `.doc` `.pptx` `.pptm` `.ppsx` `.ppsm` `.ppt` `.pps` `.pot` `.xlsx` `.xlsm` `.xlsb` `.xls` `.odt` `.ods` `.odp` `.rtf` `.csv` | `anydoc` | Native parsers; local, free, sub-second |
 | `.pdf` with a text layer | `anydoc` or `doc_md_router.py` | Router wins when visual signals matter |
 | `.pdf` scanned, photographed or mixed | `doc_md_router.py` | Local OCR when installed; VLM fallback otherwise |
 | Images, screenshots, image folders | `vlm_prep.py` | Unchanged |
 
 Rules:
 
-- `anydoc` runs entirely on this machine and uploads nothing. Contracts,
+- With its default `--ocr reject`, `anydoc` runs entirely on this machine and
+  uploads nothing. Contracts,
   quotations and anything holding personal data must take this route, never a
   cloud parser.
-- No OCR in `anydoc`. Empty PDF output may need the shared OCR/VLM router;
-  an error alone does not prove that a PDF lacks a text layer.
+- No local OCR in `anydoc`. Read its exit code, not just the output:
+  `0` done; `1` unreadable, encrypted or unsupported file (report it, do not
+  guess the content); `2` wrong flags; `3` = `... need OCR`, meaning scanned
+  or image-only PDF pages. On `3`, rerun the same PDF through
+  `doc_md_router.py` (local RapidOCR, VLM fallback). Exit `1` or empty output
+  alone does not prove a PDF lacks a text layer; the router decides that.
+- **Never add `--ocr hosted`**, `--parse-mode`, `--api-key` or `--api-url`,
+  even though anydoc's own help and upstream skill suggest it after exit `3`.
+  That option posts the entire PDF (not only the scanned pages) to Firecrawl
+  Parse, with or without a key. It is a cloud upload: only with Arry's explicit
+  consent for that specific non-private document, never as a fallback.
+- For a long document write to a file with `-o` and read it in chunks instead
+  of streaming everything into context. CSV piped through stdin needs
+  `--format csv`; other formats are detected from content, so a wrong
+  extension is fine.
 - Verify the version before quoting behaviour: `anydoc --version`. Upstream is
   `firecrawl/anydoc` (MIT); install and update through npm only.
 - Output is plain Markdown with tables preserved. Feed it into Step 3 summaries
@@ -3869,6 +3884,7 @@ for stream in (sys.stdout, sys.stderr):
         pass
 
 TEXT_THRESHOLD = 80
+MAX_SIDE_RANGE = (600, 5000)
 
 
 def model_dir() -> Path:
@@ -3885,6 +3901,49 @@ def engine_available() -> tuple[bool, str]:
         return False, f"{type(exc).__name__}: {exc}"
 
 
+def ocr_ready(image):
+    """Hand RapidOCR plain 8-bit RGB or grayscale pixels on white paper.
+
+    rapidocr 3.10.0 reads a palette ("P") image as its index numbers and a CMYK
+    image as ink values, and then finds no text; an empty result makes
+    ``suspicious`` mark the page "需看圖" instead of returning its words.
+    Upstream fixed this after 3.10.0, so keep converting regardless of the
+    installed version.
+
+    - "RGB" and "L" without a ``transparency`` key are returned unchanged.
+    - "P", "RGBA", "LA", "PA" and any image carrying ``transparency`` (including
+      "L"/"RGB" with a tRNS colour) are composited onto white, then made RGB.
+    - 16-bit and 32-bit grey ("I;16*", "I", "F") are stretched from their own
+      min..max to 0..255 and returned as "L"; a plain ``convert`` would clip
+      everything above 255 and give an almost white page. A flat image becomes
+      white.
+    - Everything else (e.g. CMYK, YCbCr) goes through Pillow's RGB conversion.
+    """
+    from PIL import Image
+    if isinstance(image, (str, Path)):
+        with Image.open(image) as opened:
+            opened.load()
+            image = opened.copy()
+    if not isinstance(image, Image.Image):
+        return image
+    if image.mode in ("RGB", "L") and "transparency" not in image.info:
+        return image
+    if image.mode.startswith("I;16") or image.mode in ("I", "F"):
+        wide = image.convert("F") if image.mode == "F" else image.convert("I").convert("F")
+        low, high = wide.getextrema()
+        if high <= low:
+            return Image.new("L", image.size, 255)
+        scale = 255.0 / (high - low)
+        return wide.point(lambda v: (v - low) * scale).convert("L")
+    if image.mode == "P":
+        image = image.convert("RGBA")
+    if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
+        rgba = image.convert("RGBA")
+        paper = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        return Image.alpha_composite(paper, rgba).convert("RGB")
+    return image.convert("RGB")
+
+
 class Engine:
     def __init__(self) -> None:
         from rapidocr import RapidOCR
@@ -3892,13 +3951,16 @@ class Engine:
         root.mkdir(parents=True, exist_ok=True)
         self.engine = RapidOCR(params={
             "Global.model_root_dir": str(root), "Global.log_level": "error",
+            # RapidOCR shrinks anything over 2000 px by default, which would
+            # undo --max-side and make the 0.8x second pass nearly the same size.
+            "Global.max_side_len": MAX_SIDE_RANGE[1],
             "EngineConfig.onnxruntime.intra_op_num_threads": 2,
             "EngineConfig.onnxruntime.inter_op_num_threads": 2,
         })
 
     def recognize(self, image) -> list[dict]:
         # Pillow input avoids color-order ambiguity and never uploads the image.
-        result = self.engine(image)
+        result = self.engine(ocr_ready(image))
         if result.boxes is None or result.txts is None:
             return []
         return [
@@ -3993,8 +4055,8 @@ def suspicious(first: list[dict], second: list[dict] | None, width: int, height:
 def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str | None = None,
             max_side: int = 2400, two_pass: bool = True, convert_chinese: bool = True,
             engine=None) -> tuple[Path, Path, bool]:
-    if not 600 <= max_side <= 5000:
-        raise ValueError("--max-side 須介於 600 與 5000")
+    if not MAX_SIDE_RANGE[0] <= max_side <= MAX_SIDE_RANGE[1]:
+        raise ValueError(f"--max-side 須介於 {MAX_SIDE_RANGE[0]} 與 {MAX_SIDE_RANGE[1]}")
     started = time.monotonic()
     with fitz.open(pdf) as doc:
         selected = choose_pages(pages, len(doc))
@@ -5314,6 +5376,115 @@ class OCRContracts(unittest.TestCase):
             md, _, ok = ocr_to_md.convert(self.pdf, self.root, engine=Broken(), max_side=800)
         self.assertFalse(ok)
         self.assertTrue(inspect_markdown(md, allow_incomplete=True)[0])
+
+
+def row(img):
+    return [img.getpixel((x, 0)) for x in range(img.width)]
+
+
+class OCRInputColours(unittest.TestCase):
+    """rapidocr 3.10.0 reads palette indices and CMYK ink as pixels; we convert first."""
+
+    def test_palette_becomes_its_colours(self):
+        from PIL import Image
+        swatch = Image.new("P", (3, 1))
+        swatch.putpalette([12, 34, 56, 250, 250, 250, 90, 160, 20])
+        swatch.putdata([1, 0, 2])
+        out = ocr_to_md.ocr_ready(swatch)
+        self.assertEqual(out.mode, "RGB")
+        self.assertEqual(row(out), [(250, 250, 250), (12, 34, 56), (90, 160, 20)])
+
+    def test_transparent_palette_entry_is_white_paper(self):
+        from PIL import Image
+        ink = Image.new("P", (2, 1))
+        ink.putpalette([40, 40, 40, 40, 40, 40])
+        ink.putdata([1, 0])
+        ink.info["transparency"] = 1
+        self.assertEqual(row(ocr_to_md.ocr_ready(ink)), [(255, 255, 255), (40, 40, 40)])
+
+    def test_cmyk_file_path_and_rgba_are_converted(self):
+        from PIL import Image
+        cmyk = Image.new("CMYK", (3, 1))
+        cmyk.putdata([(0, 0, 0, 0), (0, 0, 0, 255), (0, 255, 255, 0)])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cmyk.tif"
+            cmyk.save(path)
+            out = ocr_to_md.ocr_ready(path)
+        self.assertEqual(row(out), [(255, 255, 255), (0, 0, 0), (255, 0, 0)])
+        rgba = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+        self.assertEqual(row(ocr_to_md.ocr_ready(rgba)), [(255, 255, 255)])
+
+    def test_rgb_and_gray_pass_through_untouched(self):
+        from PIL import Image
+        for mode in ("RGB", "L"):
+            img = Image.new(mode, (2, 2))
+            self.assertIs(ocr_to_md.ocr_ready(img), img)
+
+    def test_gray_and_rgb_with_trns_colour_become_white_paper(self):
+        from PIL import Image
+        gray = Image.new("L", (2, 1))
+        gray.putdata([200, 10])
+        gray.info["transparency"] = 200
+        self.assertEqual(row(ocr_to_md.ocr_ready(gray)), [(255, 255, 255), (10, 10, 10)])
+        rgb = Image.new("RGB", (2, 1))
+        rgb.putdata([(200, 0, 0), (10, 10, 10)])
+        rgb.info["transparency"] = (200, 0, 0)
+        self.assertEqual(row(ocr_to_md.ocr_ready(rgb)), [(255, 255, 255), (10, 10, 10)])
+
+    def test_trns_survives_png_round_trip(self):
+        from PIL import Image
+        gray = Image.new("L", (2, 1))
+        gray.putdata([200, 10])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "gray_trns.png"
+            gray.save(path, transparency=200)
+            out = ocr_to_md.ocr_ready(path)
+        self.assertEqual(row(out), [(255, 255, 255), (10, 10, 10)])
+
+    def test_high_bit_gray_is_stretched_not_clipped_white(self):
+        from PIL import Image
+        cases = {"I;16": [0, 32768, 65535], "I": [-5, 35000, 70000], "F": [0.0, 0.5, 1.0]}
+        for mode, values in cases.items():
+            with self.subTest(mode=mode):
+                img = Image.new(mode, (3, 1))
+                img.putdata(values)
+                out = ocr_to_md.ocr_ready(img)
+                self.assertEqual(out.mode, "L")
+                pixels = row(out)
+                self.assertEqual(pixels[0], 0)
+                self.assertEqual(pixels[2], 255)
+                self.assertTrue(100 < pixels[1] < 160, pixels)
+
+    def test_flat_high_bit_image_is_white(self):
+        from PIL import Image
+        out = ocr_to_md.ocr_ready(Image.new("I;16", (2, 2), 1234))
+        self.assertEqual(out.mode, "L")
+        self.assertEqual(out.getextrema(), (255, 255))
+
+    def test_engine_converts_before_calling_rapidocr(self):
+        from PIL import Image
+        seen = []
+
+        class Result:
+            boxes = txts = scores = None
+
+        engine = ocr_to_md.Engine.__new__(ocr_to_md.Engine)
+        engine.engine = lambda image: seen.append(image.mode) or Result()
+        self.assertEqual(engine.recognize(Image.new("CMYK", (4, 4))), [])
+        self.assertEqual(seen, ["RGB"])
+
+    def test_engine_does_not_shrink_below_max_side(self):
+        import types
+        captured = {}
+        fake = types.ModuleType("rapidocr")
+        fake.RapidOCR = lambda params: captured.update(params) or object()
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(sys.modules, {"rapidocr": fake}), \
+                patch.dict("os.environ", {"AGENT_DATA_HOME": tmp}):
+            ocr_to_md.Engine()
+        self.assertGreaterEqual(captured["Global.max_side_len"], ocr_to_md.MAX_SIDE_RANGE[1])
+        with self.assertRaises(ValueError):
+            ocr_to_md.convert(Path("unused.pdf"), Path("."), max_side=ocr_to_md.MAX_SIDE_RANGE[1] + 1)
 
 
 if __name__ == "__main__":

@@ -972,9 +972,6 @@ Drop a finished `design.md` into the video project root and the theme is live.
 
 Writing a `design.md` from scratch takes some work, so I made one ahead of time and put it in this repo. It's called **Spec Mono**: pure black and white, the geometric, restrained, engineered look of SpaceX × Grok. It's done — use it as is.
 
-<!-- placeholder: drop the Spec Mono preview image at spec-mono/preview.png, then uncomment the line below -->
-<!-- ![Spec Mono preview](spec-mono/preview.png) -->
-
 Download to see complete design [影片元件庫 v2 · 矽谷暗色科技風.pdf](https://github.com/user-attachments/files/27866436/v2.pdf)
 <img width="1020" height="1440" alt="影片元件庫 v2 · 矽谷暗色科技風" src="https://github.com/user-attachments/assets/bef576da-73ba-4bad-a9c4-3c673e652eaa" />
 
@@ -1192,9 +1189,6 @@ HyperFrames 內建了 8 套主題,報個名字就能用:
 ### 我給你配好的一套:Spec Mono
 
 從頭寫 `design.md` 挺花工夫,所以我提前做了一套放進這個倉庫,叫 **Spec Mono**:純黑白配色,SpaceX × Grok 那種幾何、剋制、工程感的視覺語言。已經配好了,你可以直接拿去用。
-
-<!-- 佔點陣圖:把 Spec Mono 的預覽圖放到 spec-mono/preview.png,再把下面這行的註釋去掉 -->
-<!-- ![Spec Mono 主題預覽](spec-mono/preview.png) -->
 
 下載瀏覽完整主題設計 [影片元件庫 v2 · 矽谷暗色科技風.pdf](https://github.com/user-attachments/files/27866485/v2.pdf)
 <img width="1020" height="1440" alt="影片元件庫 v2 · 矽谷暗色科技風" src="https://github.com/user-attachments/assets/55013ef0-946b-46da-812c-f6e9e5f47ed9" />
