@@ -130,8 +130,8 @@ name: soil-motion-deck
 description: 製作 SOIL 動畫教學簡報與配套解說影片；使用者要簡報嵌動畫或把教材做成簡報時使用。
 metadata:
   short-description: SOIL 教學簡報與動畫影片
-  version: 0.2.2
-  last-updated: 2026-11-27
+  version: 0.2.3
+  last-updated: 2026-11-28
 ---
 
 # SOIL 動畫教學簡報
@@ -157,13 +157,13 @@ metadata:
 
 簡報的建檔工具與字型由本技能自己的 helper 決定：PptxGenJS＋`deck_helpers.js`、`LAYOUT_WIDE`、helper 選出的字型。soil-general-deck 的 python-pptx 建檔路線與微軟正黑體預設在這裡不採用，只沿用它的 SOIL 規劃與版面規則。
 
-字型：製作前用 `node -e 'console.log(require("./deck_helpers").resolveFonts({}))'` 檢查桌面字型；helper 以 `fc-list :lang=zh-tw` 或作業系統字型清單確認 family，優先源石 H／M，沒有時選實際存在的繁中 fallback，例如 PingFang TC、Noto Sans CJK TC 或 Microsoft JhengHei。完全找不到就停止，不自動安裝。源石黑體 H／B／M 是預設字型，影片畫面與字幕用的是源石 B；沒裝時 helper 印出 `genseki=no` 與 `FONT fallback` 警告，簡報改用 fallback，看起來就和影片不同。要兩邊一致，請使用者自己到源石黑體的 GitHub release（ButTaiwan/genseki-font）下載 TW 版 OTF，把 H、B、M 三個字重裝進 `~/Library/Fonts`（Windows 用右鍵「安裝」；Linux 放進 `~/.local/share/fonts` 後跑 `fc-cache -f`），重開終端機再檢查一次；Agent 不代為下載或安裝。用了 fallback 時，交付紀錄必須寫明。影片專案內的 Bold OTF 資產不等於桌面 H／M 已安裝，也不能取代簡報縮圖的中文字形檢查。
+字型：製作前用 `node -e 'console.log(require("./deck_helpers").resolveFonts({}))'` 檢查桌面字型；helper 以 `fc-list :lang=zh-tw` 或作業系統字型清單確認 family，優先源石 H／M，沒有時選實際存在的繁中 fallback，例如 PingFang TC、Noto Sans CJK TC 或 Microsoft JhengHei。完全找不到就停止，不自動安裝。源石黑體 H／B／M 是預設字型，影片畫面與字幕用的是源石 B；沒裝時 helper 印出 `genseki=no` 與 `FONT fallback` 警告，簡報改用 fallback，看起來就和影片不同。要兩邊一致，請使用者自己到源石黑體的 GitHub release（ButTaiwan/genseki-font）下載 TW 版 OTF，把 H、B、M 三個字重裝進 `~/Library/Fonts`（Windows 用右鍵「安裝」；Linux 放進 `~/.local/share/fonts` 後跑 `fc-cache -f`），重開終端機再檢查一次；Agent 不代為下載或安裝（上游由 Agent 照 SOIL 的字型步驟安裝；Arry 2026-11-28 確認維持，理由見 references/adaptation-notes.md）。用了 fallback 時，交付紀錄必須寫明。影片專案內的 Bold OTF 資產不等於桌面 H／M 已安裝，也不能取代簡報縮圖的中文字形檢查。
 
 ## 共用流程
 
 ### 1. 確認需求並選定工作區
 
-如果必要資訊還缺，集中問一輪：科目或主題、學生年級／背景、課程時間、教材來源、成品要 PPTX／MP4／兩者，以及旁白聲音。已有答案就沿用，不重問。成品預設放在專案的 100_Todo/projects/<主題>-soil-motion-deck/；路徑已存在時，改用新的唯一資料夾，不能覆寫。使用者提供的原始檔保持原樣。
+如果必要資訊還缺，集中問一輪：科目或主題、學生年級／背景、課程時間、教材來源、成品要 PPTX／MP4／兩者，以及旁白聲音。已有答案就沿用，不重問。問完這一輪就開工，不另外整理需求摘要等使用者確認（自主模式，沿用 code-animation-video；Arry 2026-11-28 確認維持）。成品預設放在專案的 100_Todo/projects/<主題>-soil-motion-deck/；路徑已存在時，改用新的唯一資料夾，不能覆寫。使用者提供的原始檔保持原樣。
 
 成品選擇會影響流程：兩者都要是預設。只要 PPTX 時照樣先做有旁白的影片，因為旁白長度決定每一格的節奏，動畫才不會忽快忽慢；只是影片不交付，也不必請使用者試聽。只要 MP4 時略過第 5、6 步。code-animation-video 開場會問的平台、片長、聲音與三色，在這一輪一併問完，進入第 4 步後不再重問。
 
@@ -184,11 +184,13 @@ metadata:
 | 3 | p03 | 02-concept | 這一頁要學生帶走的一件事 | last |
 | 9 | p09 | 06-myths | 三個誤解逐一翻正 | first |
 
-剪輯名用 p 加兩位數頁碼，影片格名稱使用英數字與連字號；只在影片裡出現的格（問題引入、總結）也列進表，封面欄標「只在影片」。封面預設 `last`，停在結論；迷思翻轉頁用 `first`，因為結尾畫面就是正確說法，拿來當封面會在老師提問前先把答案亮出來。規劃完成後直接依需求製作，不在每顆引擎後停下確認（與上游不同，理由見 references/adaptation-notes.md）；只有會改變教學目的或大幅增加工作量的選擇才先問使用者。
+剪輯名用 p 加兩位數頁碼。影片格名稱就是影片專案 `STORYBOARD.md` 裡那一格 `src` 的檔名，去掉 `compositions/frames/` 與 `.html`（`src` 是 `compositions/frames/02-concept.html` 就填 `02-concept`），只用英數字與連字號；第 4 步寫分鏡時照這一欄定 `src`，之後 index.html 的 `el-<名稱>` 與 `cut_clips.py --map` 都是同一個名字，對不上就剪不到。只在影片裡出現的格（問題引入、總結）也列進表，封面欄標「只在影片」。封面預設 `last`，停在結論；迷思翻轉頁用 `first`，因為結尾畫面就是正確說法，拿來當封面會在老師提問前先把答案亮出來。規劃完成後直接依需求製作，不在每顆引擎後停下確認（與上游不同，理由見 references/adaptation-notes.md；Arry 2026-11-28 確認維持）；只有會改變教學目的或大幅增加工作量的選擇才先問使用者。
 
 ### 4. 依 code-animation-video 製作影片
 
-此版本只接 code-animation-video 的 A 模式外掛影片格，需有 `compositions/frames/` 與各格 `data-start`／`data-duration`。在寫分鏡前確定採 A，建立初始專案後先跑 `make_silent.py --project <影片專案> --check-only`，成功才繼續素材或渲染；既有 B 模式需另行重建為 A，不能直接承諾可剪。接著依 code-animation-video 共用流程完成分鏡、畫面、旁白、字幕、三色主題與審查。片長等於旁白總長，不套用 code-animation-video A 模式 60–90 秒的建議；每個動畫格約 15–25 秒，其餘格順著簡報流程補上。三 Agent 預設依序製作，只有使用者明確要求平行才委派。
+此版本只接 code-animation-video 的 A 模式外掛影片格，需有 `compositions/frames/` 與各格 `data-start`／`data-duration`。在寫分鏡前確定採 A；既有 B 模式需另行重建為 A，不能直接承諾可剪。接著依 code-animation-video 共用流程完成分鏡、畫面、旁白、字幕、三色主題與審查。片長等於旁白總長，不套用 code-animation-video A 模式 60–90 秒的建議；每個動畫格約 15–25 秒，其餘格順著簡報流程補上。三 Agent 預設依序製作，只有使用者明確要求平行才委派（上游有 sub-agent 就平行；Arry 2026-11-28 確認維持）。旁白照 code-animation-video 的自主模式做完，不先停下來請使用者試聽前兩句，發音統一在第 7 步交付時請人聽（上游開工前先試聽；Arry 2026-11-28 確認維持）。
+
+模式檢查的時機：影片格要等 code-animation-video 組裝步驟的 `assemble-index.mjs` 跑完才會寫進 `index.html`，剛建好的專案只有 `#root`。所以 `make_silent.py --project <影片專案> --check-only` 放在 `assemble-index` 之後、第一次 draft 渲染之前跑：印出 `RESULT mode=A … ready=yes` 才渲染；結束碼 3（`mode=unassembled`）是還沒組裝，先跑完組裝再檢查，不是模式選錯；結束碼 2 才是 B 模式或時間資料有問題，要先處理。
 
 旁白稿直接取材自 SOIL 引擎一的產出：
 
@@ -269,7 +271,7 @@ macOS 可再用 Keynote 做選配的目視與播放檢查：`python3 <skill>/scr
 - Fallback：某 Agent 沒有對等原生功能時，優先使用共用 CLI 與腳本，再用該 Agent 的 MCP／plugin；仍不可用時記錄需要使用者完成的手動步驟。
 - 驗證：三條路徑都交付同一組 PPTX、MP4、來源檔與檢查結果；不得因 Agent 不同而略過影片工具評估、語音路由或防覆寫檢查。
 
-維護時可離線執行 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s <skill>/tests -v`（避免把 `__pycache__` 寫進 skill 資料夾）與 `node <skill>/tests/test_helpers.js`，驗證 HTML 註解／script、模式前檢、轉場範圍、對比、accentText、字型拒絕與 fallback 警告、PPTX 內嵌檢查與總覽圖的 Pillow 判斷。合成媒體仍需另外驗 H.264／無音軌與實際中文字形；`check_pptx_media.py` 只證明位元組有嵌進去，不代表 PowerPoint／Keynote 點播或真實 HyperFrames render 已通過。
+維護時可離線執行 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s <skill>/tests -v`（避免把 `__pycache__` 寫進 skill 資料夾）與 `node <skill>/tests/test_helpers.js`，驗證 HTML 註解／script、模式前檢（含「還沒組裝」與 B 模式分開回報）、轉場範圍、對比、accentText、字型拒絕與 fallback 警告、PPTX 內嵌檢查與總覽圖的 Pillow 判斷。合成媒體仍需另外驗 H.264／無音軌與實際中文字形；`check_pptx_media.py` 只證明位元組有嵌進去，不代表 PowerPoint／Keynote 點播或真實 HyperFrames render 已通過。
 
 ## 參考
 
@@ -312,9 +314,9 @@ PptxGenJS 由簡報專案自己的 package.json 安裝。字型由 helper 唯讀
 
 上游面向特定 Agent 的技能資料夾；此版本使用 codex_symlink 的三 Agent 共用主版本，並明列 Codex、Claude、AntiGravity adapters。上游把 Edge-TTS 列為常見直接依賴；此版本所有配音都走共用 voice-reply，不在技能內直接呼叫 provider。
 
-上游範例使用固定 PptxGenJS 版本；此版本採 npm 最新版，符合 LazyPack 不釘死軟體版本的規則。複製／剪輯／縮圖腳本遇到既有目標時停止，不會先刪除或覆寫輸出。範例投影片改為可編輯的空白起始檔，不攜帶上游示範課程內容。
+上游範例使用固定 PptxGenJS 版本；此版本採 npm 最新版，符合 LazyPack 不釘死軟體版本的規則。複製／剪輯／縮圖腳本遇到既有目標時停止，不會先刪除或覆寫輸出。範例投影片改為可編輯的空白起始檔，不攜帶上游示範課程內容：上游附一份 13 頁的畢氏定理範例簡報，本版的 `templates/starter-deck.js` 只有封面、一個動畫頁、總結三頁空白版面（Arry 2026-11-28 確認維持）。
 
-本版只接 CAV A 模式；`--check-only` 必須在製作／渲染前驗證時間節點，B 模式先停止。HTML 移除以真實節點範圍處理，保留 comments、script 與其他結構；顏色分離影片 fg 與淺底 lightText，搭配實際底色對比檢查。這些離線保護不代表已完成 HyperFrames 真實渲染、PowerPoint 點播或旁白審聽。
+本版只接 CAV A 模式；`--check-only` 在 code-animation-video 的 `assemble-index` 之後、第一次 draft 之前驗證時間節點，B 模式先停止。2026-11-28 修正：原本寫成「建立初始專案後」就跑，但那時 `index.html` 只有 `#root`，影片格要等 `assemble-index` 才寫進去，舊版會把它誤報成「B 模式需先重建」。現在 `project_html.py` 分得出兩種情況：沒有任何影片格、也沒有 B 模式特徵（`timeline.js`、`<svg>`／`<canvas>`／`<audio>`、scene 元素等）時回報「還沒組裝」，`make_silent.py --check-only` 以結束碼 3 結束；真的有 B 模式特徵才以結束碼 2 停止。HTML 移除以真實節點範圍處理，保留 comments、script 與其他結構；顏色分離影片 fg 與淺底 lightText，搭配實際底色對比檢查。這些離線保護不代表已完成 HyperFrames 真實渲染、PowerPoint 點播或旁白審聽。
 
 ## 2026-11-23 補上的上游更新
 
@@ -324,11 +326,19 @@ PptxGenJS 由簡報專案自己的 package.json 安裝。字型由 helper 唯讀
 
 ## 2026-11-27 稽核後的調整
 
-- 不逐引擎確認：上游在 SOIL 引擎一、二、三各停一次等使用者確認；本版規劃完直接製作，只在會改變教學目的或大幅增加工作量時才問。選這個較小的改動，是因為本技能的需求在第 1 步已集中問完一輪，三次停頓只會打斷流程；對照表仍列在規劃檔，使用者隨時可以回頭改。
+- 不逐引擎確認：上游在 SOIL 引擎一、二、三各停一次等使用者確認；本版規劃完直接製作，只在會改變教學目的或大幅增加工作量時才問。選這個較小的改動，是因為本技能的需求在第 1 步已集中問完一輪，三次停頓只會打斷流程；對照表仍列在規劃檔，使用者隨時可以回頭改。Arry 2026-11-28 確認維持。
 - 內嵌檢查：本版用 PptxGenJS 最新版（上游釘舊版），而常見的 Mac 沒有 PowerPoint，無法照上游用 PowerPoint 縮圖確認影片封面。因此新增 `scripts/check_pptx_media.py`，只用標準庫讀 PPTX，以 SHA-256 核對每段片段與封面是否就是該頁影片物件用的檔案。2026-11-27 以當天 npm 最新版 PptxGenJS 實際建一份小簡報驗證：有封面時通過，沒有封面時（變成預設播放鍵圖）回報不符。Keynote 只當 macOS 的選配目視與播放檢查。
-- 字型：上游要求先照 SOIL 的字型安裝步驟裝源石黑體；本版不自動下載或安裝，由使用者手動裝進使用者字型資料夾，沒裝時 helper 用實際存在的 fallback 並印出警告，交付紀錄必須寫明。建檔工具與字型以本技能的 helper 為準，不採 soil-general-deck 的 python-pptx 與微軟正黑體預設。
+- 字型：上游要求先照 SOIL 的字型安裝步驟裝源石黑體；本版不自動下載或安裝，由使用者手動裝進使用者字型資料夾，沒裝時 helper 用實際存在的 fallback 並印出警告，交付紀錄必須寫明（Arry 2026-11-28 確認維持）。建檔工具與字型以本技能的 helper 為準，不採 soil-general-deck 的 python-pptx 與微軟正黑體預設。
 - 強調色：上游舉的淺色頁深一階橘色，實測對淺底只有約 3:1，不夠當文字。本版要求 `theme.accentText` 對淺色頁與卡片底都至少 4.5:1，不足就停止；沒給時卡片標題退成內文色並印警告，不再默默換色。
 - 縮圖總覽：共用 `sheet.py` 需要 Pillow，`thumbs.py` 在目前的 Python 沒有 Pillow 時改用共用的 `python-tools-python`，兩者都沒有就只輸出逐頁圖並說明原因。
+
+## 2026-11-28 上游對照後的補充
+
+- 影片格名稱：對照表的「影片格」寫明就是 `STORYBOARD.md` 那一格 `src` 的檔名（去掉路徑與 `.html`），與上游的定義相同；`assemble-index` 用它組成 `el-<名稱>`，`cut_clips.py` 也靠它找格。
+- 下列三點和上游不同，原本只寫在 SKILL.md 的步驟裡，Arry 2026-11-28 確認維持：
+  - 影片格預設依序製作，使用者明確要求才平行派工（上游有 sub-agent 就平行）。理由同 code-animation-video：平行派工每格要十幾到二十幾萬 token，動畫頁通常只有 2–4 格。
+  - 第 1 步問完就開工，不另外整理需求摘要等確認（上游 motion-explainer 要先確認摘要）；需求已在第 1 步集中問過一輪。
+  - 不在製作途中先請使用者試聽前兩句（上游會先試聽），發音統一在第 7 步交付時請人聽；只交 PPTX 時影片不交付，就不請人聽。
 
 ## 使用者資料保護
 
@@ -991,7 +1001,11 @@ cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/make_silent.py" <<'AGENT_LA
 """Build a separate silent copy of a rendered HyperFrames project for slide clips.
 
 Usage: python3 make_silent.py --project PATH [--out PATH]
+       python3 make_silent.py --project PATH --check-only
 The source project is read only. Existing output folders are never replaced.
+--check-only runs after code-animation-video's assemble-index (frames reach index.html only then)
+and before the first draft. Exit codes: 0 ready (A mode), 3 not assembled yet (assemble first,
+then check again), 2 B mode or broken timing data.
 Adapted from mathruffian-dot/soil-motion-deck (MIT).
 """
 from __future__ import annotations
@@ -1001,7 +1015,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from project_html import a_scenes, silent_markup
+from project_html import NotAssembledError, a_scenes, silent_markup
 
 IGNORED_DIRS = ("renders", "review", "deck", "node_modules", "voice", ".git", "capture")
 
@@ -1029,7 +1043,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", required=True, help="已完成的動畫影片專案")
     parser.add_argument("--out", help="新靜音專案資料夾；預設在原專案旁加上 -silent")
-    parser.add_argument("--check-only", action="store_true", help="製作或渲染前只驗證 A 模式時間資料，不寫入")
+    parser.add_argument("--check-only", action="store_true", help="assemble-index 之後、第一次 draft 之前只驗證 A 模式時間資料，不寫入")
     args = parser.parse_args()
     source = Path(args.project).expanduser()
     destination = Path(args.out).expanduser() if args.out else source.with_name(source.name + "-silent")
@@ -1039,6 +1053,13 @@ def main() -> int:
             print(f"RESULT mode=A scenes={len(scenes)} ready=yes")
             return 0
         audio_count, caption_count = build_twin(source, destination)
+    except NotAssembledError as error:
+        print("RESULT mode=unassembled ready=no")
+        print(error, file=sys.stderr)
+        frames = sorted((source / "compositions" / "frames").glob("*.html"))
+        if frames:
+            print(f"專案裡已有 {len(frames)} 個影片格檔案（compositions/frames/），只是還沒接進 index.html。", file=sys.stderr)
+        return 3
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 2
@@ -1063,6 +1084,11 @@ import math
 from html.parser import HTMLParser
 
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+FRAMES_PREFIX = "compositions/frames/"
+
+
+class NotAssembledError(ValueError):
+    """index.html has no frame scene yet and nothing that marks a single-file (B mode) film."""
 
 
 class CompositionHTML(HTMLParser):
@@ -1088,7 +1114,7 @@ class CompositionHTML(HTMLParser):
         remove = not blocked and (tag == "audio" or attributes.get("id") == "el-captions")
         if not blocked and not remove:
             self.preserved.append((tag, tuple(attrs)))
-            if tag == "div" and attributes.get("data-composition-src", "").replace("\\", "/").startswith("compositions/frames/"):
+            if tag == "div" and attributes.get("data-composition-src", "").replace("\\", "/").startswith(FRAMES_PREFIX):
                 self.scenes.append(attributes)
         if tag not in VOID_TAGS:
             self.stack.append((tag, self.character_offset(), remove))
@@ -1133,6 +1159,32 @@ def silent_markup(page: str) -> tuple[str, int, int]:
     return output, audio_count, len(before.removals) - audio_count
 
 
+def b_mode_markers(parsed: CompositionHTML) -> list[str]:
+    """Traits of a CAV B-mode film (one index.html that draws everything itself).
+
+    An A project before assemble-index has none of these: hyperframes init leaves only #root
+    (plus a placeholder title clip), and the frames reach index.html only when assemble-index runs.
+    """
+    markers = []
+    for tag, attrs in parsed.preserved:
+        attributes = dict(attrs)
+        identifier = attributes.get("id") or ""
+        classes = (attributes.get("class") or "").split()
+        source = (attributes.get("src") or "").replace("\\", "/")
+        composition = (attributes.get("data-composition-src") or "").replace("\\", "/")
+        if tag == "script" and source.rsplit("/", 1)[-1] == "timeline.js":
+            markers.append("timeline.js")
+        elif tag in ("svg", "canvas", "video"):
+            markers.append(f"<{tag}>")
+        elif composition and not composition.startswith(FRAMES_PREFIX):
+            markers.append(f"data-composition-src={composition}")
+        elif identifier.startswith("scene") or "scene" in classes:
+            markers.append(f"#{identifier}" if identifier else ".scene")
+    if any(tag == "audio" for _, _, tag in parsed.removals):
+        markers.append("<audio>")
+    return list(dict.fromkeys(markers))
+
+
 def a_scenes(page: str) -> list[tuple[str, float, float]]:
     parsed = parse_page(page)
     result = []
@@ -1149,7 +1201,16 @@ def a_scenes(page: str) -> list[tuple[str, float, float]]:
             raise ValueError("A 模式影片格時間必須為非負起點與正數長度")
         result.append((identifier[3:], start, start + duration))
     if not result:
-        raise ValueError("目前只支援 CAV A 模式（compositions/frames 外掛影片格）；B 模式需先重建為 A，請在製作／渲染前確認")
+        markers = b_mode_markers(parsed)
+        if markers:
+            raise ValueError(
+                "目前只支援 CAV A 模式（compositions/frames 外掛影片格）；這份 index.html 是 B 模式單一主檔"
+                f"（看到 {'、'.join(markers[:4])}），需先重建為 A，請在製作／渲染前確認"
+            )
+        raise NotAssembledError(
+            "index.html 還沒有任何 compositions/frames/ 影片格，也沒有 B 模式單一主檔的特徵：看起來是還沒組裝。"
+            "先照 code-animation-video 跑完 captions.mjs build → assemble-index.mjs，再重跑 --check-only；這不代表模式選錯。"
+        )
     identifiers = [identifier for identifier, _, _ in result]
     if len(identifiers) != len(set(identifiers)):
         raise ValueError("A 模式影片格 id 重複")
@@ -1767,17 +1828,33 @@ AGENT_LAZYPACK_SOIL_MOTION_DECK_TESTS_TEST_HELPERS_JS_1066C9425A
 # soil-motion-deck/tests/test_html_and_clips.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_html_and_clips.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_html_and_clips.py" <<'AGENT_LAZYPACK_SOIL_MOTION_DECK_TESTS_TEST_HTML_AND_CLIPS_PY_B37B2577FA'
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+CAV_STARTER = Path(__file__).resolve().parents[2] / "code-animation-video" / "assets" / "starter" / "index.html"
+sys.path.insert(0, str(SCRIPTS))
 from cut_clips import isolated_span
 from make_silent import build_twin
-from project_html import a_scenes, silent_markup
+from project_html import NotAssembledError, a_scenes, silent_markup
 from thumbs import render_environment, sheet_python
+
+# A fresh A project before assemble-index: only the root composition.
+ROOT_ONLY = '<!doctype html><html><body><div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1920" data-height="1080"></div></body></html>'
+# What `hyperframes init --example=blank` leaves: the root, one placeholder title clip and an inline timeline script.
+INIT_BLANK = '''<!doctype html><html><head><script src="assets/lib/gsap.min.js"></script></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1920" data-height="1080">
+<h1 id="title" class="clip" data-start="0" data-duration="10" data-track-index="0">Title</h1></div>
+<script>const tl = gsap.timeline({ paused: true }); window.__timelines["main"] = tl;</script></body></html>'''
+# A CAV B-mode film: everything drawn inside one index.html, captions from timeline.js, its own track.
+B_FILM = '''<!doctype html><html><head><script src="timeline.js"></script></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="12"><div id="camera"><div class="scene" id="scene-book"><svg viewBox="0 0 10 10"></svg></div></div>
+<canvas id="dust"></canvas><audio id="track" src="audio/track.wav" data-start="0" data-duration="12"></audio></div></body></html>'''
 
 PROJECT = '''<!doctype html><html><head><!-- remove <audio> only -->
 <script>const example = "<audio>not an element</audio>";</script></head><body>
@@ -1807,8 +1884,58 @@ class MarkupAndClipTests(unittest.TestCase):
                     silent_markup(page)
 
     def test_comment_frame_is_not_a_real_scene(self):
-        with self.assertRaisesRegex(ValueError, "只支援"):
+        # A commented-out frame is not a scene, so the page counts as "not assembled yet", never as A.
+        with self.assertRaisesRegex(NotAssembledError, "還沒組裝"):
             a_scenes('<!-- <div id="el-fake" data-composition-src="compositions/frames/fake.html" data-start="0" data-duration="5"></div> -->')
+
+    def test_root_only_page_is_not_assembled_rather_than_b_mode(self):
+        for page in [ROOT_ONLY, INIT_BLANK]:
+            with self.subTest(page=page[:40]):
+                with self.assertRaises(NotAssembledError) as caught:
+                    a_scenes(page)
+                message = str(caught.exception)
+                self.assertIn("assemble-index", message)
+                self.assertIn("不代表模式選錯", message)
+                self.assertNotIn("需先重建為 A", message)
+
+    def test_single_file_film_is_reported_as_b_mode(self):
+        with self.assertRaises(ValueError) as caught:
+            a_scenes(B_FILM)
+        self.assertNotIsInstance(caught.exception, NotAssembledError)
+        self.assertIn("B 模式", str(caught.exception))
+        self.assertIn("timeline.js", str(caught.exception))
+
+    @unittest.skipUnless(CAV_STARTER.is_file(), "code-animation-video is not installed next to this skill")
+    def test_code_animation_video_b_starter_is_b_mode(self):
+        with self.assertRaises(ValueError) as caught:
+            a_scenes(CAV_STARTER.read_text(encoding="utf-8"))
+        self.assertNotIsInstance(caught.exception, NotAssembledError)
+        self.assertIn("B 模式", str(caught.exception))
+
+    def test_check_only_tells_unassembled_apart_from_b_mode(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            cases = {"unassembled": ROOT_ONLY, "assembled": PROJECT, "b-mode": B_FILM}
+            results = {}
+            for name, page in cases.items():
+                project = Path(temporary) / name
+                (project / "compositions" / "frames").mkdir(parents=True)
+                (project / "index.html").write_text(page, encoding="utf-8")
+                for frame in ("01-hook.html", "02-concept.html"):
+                    (project / "compositions" / "frames" / frame).write_text("<template></template>", encoding="utf-8")
+                results[name] = subprocess.run(
+                    [sys.executable, str(SCRIPTS / "make_silent.py"), "--project", str(project), "--check-only"],
+                    capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+                )
+                self.assertFalse((Path(temporary) / f"{name}-silent").exists())
+            unassembled = results["unassembled"]
+            self.assertEqual(unassembled.returncode, 3)
+            self.assertIn("RESULT mode=unassembled ready=no", unassembled.stdout)
+            self.assertIn("assemble-index", unassembled.stderr)
+            self.assertIn("已有 2 個影片格檔案", unassembled.stderr)
+            self.assertEqual(results["assembled"].returncode, 0)
+            self.assertIn("RESULT mode=A scenes=2 ready=yes", results["assembled"].stdout)
+            self.assertEqual(results["b-mode"].returncode, 2)
+            self.assertIn("B 模式", results["b-mode"].stderr)
 
     def test_b_mode_stops_before_output_is_created(self):
         with tempfile.TemporaryDirectory() as temporary:

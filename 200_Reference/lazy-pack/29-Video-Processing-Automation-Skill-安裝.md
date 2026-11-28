@@ -423,9 +423,9 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default; upstream's white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
-| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
-| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the whole film, or a rap battle, is made locally with `media-asset-kit` `film_mac.py run`, which runs upstream's `make_film.py` / `make_battle.py` unchanged and only swaps the NVIDIA-only tools for this Mac's (upstream's `h3_shot.py` on a GGUF ComfyUI, DMAD 4 steps by default; Breeze TTS 2 reference voices; Music 3; faster-whisper on the CPU), stopping at each of upstream's human gates (film: first-frame sheet, reference voices, H3 frame check, finished film) after that gate's self-checks; single upstream tools go through `film_mac.py tool`, the white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`, and `h3_local.py` only for quick prompt tests; the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; the upload pack follows upstream's upload-pack sub-skill and its `check_pack.py`, not `handoff-video-processing`, while post-production the template cannot do (still-image push-ins, dissolves, title cards, room tone) goes to `route-video-processing`; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine, or on an Apple Silicon Mac with 64 GB of unified memory where `film_mac.py check` lists no missing component for the stages to run; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, then `film` one upstream gate segment per call), or local + Colab together (`hybrid`); on a 64 GB Apple Silicon Mac only when many shots must be finished fast, otherwise that Mac uses `gen-local-ai-film` through `film_mac.py`; character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
+| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason; a whole AI short drama or rap battle on that Mac is `gen-local-ai-film` through `film_mac.py`, not this row); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
 
@@ -837,6 +837,8 @@ selection instead of guessing silently.
 - 轉錄路由因沙盒擋網路而改走本機時，照實回報 `fallback=` 那行的原因
   （例如 `groq-network-blocked-by-agent-sandbox`），不要只寫「Groq 失敗」；
 - 接續時先檢查使用者填的選擇：欄位空白或不在候選裡，就再停一次，不自己補；
+  `term-review.md` 用 `review_subtitle_terms.py --check` 判讀，勾了「全部無誤
+  （no_changes）」就算確認完成，可以直接往下；
 - 使用者明確授權「你自己選」時才代選，並把選擇寫回 `titles.md` 等檔案、標明
   「Agent 自選，未經人工確認」，結束訊息也照寫；
 - 選錯之後的收拾：標題選錯就整個交付資料夾依新標題重建（檔名都含標題），
@@ -875,8 +877,15 @@ draft and final folders and document the route before writing files.
    - if the Groq key is missing or invalid, do not block the current job:
      fallback to faster-whisper and offer Groq key setup separately.
 2. Inspect input:
-   - locate `raw/<video-id>/` or the user-provided video path;
+   - locate `raw/<video-id>/` or the user-provided video path，**先確認這次只有
+     一支輸入影片**：資料夾裡有好幾支、或使用者給了多個檔案時，停下來問要處理
+     哪一支（或要不要先合併），不自己挑；
    - create `100_Todo/drafts/<video-id>/` when `100_Todo/` exists;
+   - 用 ffprobe 量原片，向使用者回報原長（`HH:MM:SS`）、解析度、幀率、有沒有
+     音軌：`ffprobe -v error -show_entries format=duration:stream=codec_type,width,height,avg_frame_rate,r_frame_rate -of compact=p=0 "<input>"`；
+   - 沒有音軌（沒有 `codec_type=audio` 那一列）就不進第 3 步：去靜音靠聲音判斷，
+     `smart_cut.py` 也會以結束代碼 4 停下。說明原因，問使用者要改手動剪接，
+     還是換一支有聲音的檔；
    - honor an existing user/project Groq upload decision; if none exists,
      confirm once before the first cloud upload.
 3. Smart cut:
@@ -884,12 +893,19 @@ draft and final folders and document the route before writing files.
    - run `scripts/smart_cut.py` on the raw video;
    - the script checks frame timestamps and stream order, normalizing only
      when required; an unreadable probe or failed conversion stops before editing;
+     `avg_frame_rate` 與 `r_frame_rate` 用 `Fraction` 精確比對，差一點點也算可變
+     幀率（螢幕錄影常見，轉一次固定幀率會比較慢，這是刻意的）。加 `--force-cfr`
+     （或給 `--cfr-fps`）就一律先轉；
+   - 來源沒有音軌時腳本以結束代碼 4 停下，不硬跑；暫存預設在系統暫存區，
+     `--temp-dir` 只在系統碟空間不夠時指到另一顆本機磁碟，不可指到雲端同步
+     資料夾（腳本會拒絕）；
    - default threshold is `0.04`; raise toward `0.06` for noisy footage;
    - 先加 `--trial` 剪一段 45 秒樣本（預設取全片約三分之一處），請使用者試聽
      確認 `--threshold`／`--margin` 後才剪全片；使用者明說「直接跑完」才略過；
    - 腳本先寫本機暫存檔、驗證時長與串流後才複製到 `--out`，並用
-     `blackdetect` 掃黑畫面：有黑段就拒絕交付（結束代碼 3）。只有確認原片
-     本來就有黑畫面時才加 `--allow-black`；
+     `blackdetect` 掃黑畫面：有黑段就拒絕交付（結束代碼 3），先加
+     `--force-cfr` 重跑；轉了固定幀率仍有黑段，再查原片，確認原片本來就有黑
+     畫面時才加 `--allow-black`；
    - 時長一律印成 `HH:MM:SS`。
 4. Subtitle and transcript:
    - extract 16 kHz mono audio from the cut video with `ffmpeg`;
@@ -912,10 +928,13 @@ draft and final folders and document the route before writing files.
    - 有較多人名、產品名時，把名詞清單寫成短文字檔，給路由器
      `--prompt-file`；長檔案壓縮後仍超過 Groq 上限會改走本機 faster-whisper
      （較慢）；
-   - report the actual engine used and any Groq fallback reason.
+   - report the actual engine used and any Groq fallback reason（`fallback=` 那行照抄；
+     429 是額度用完或太頻繁、5xx 是 Groq 伺服器端錯誤，兩者原因字串不同）。
 5. Clean transcript:
    - both formal engines retain word JSON and use `scripts/resegment.py`;
-     optional `--audio` must use the same timeline as the transcribed input;
+     路由器預設把轉錄的那支輸入檔當 `--audio` 傳給它做靜音留白（Arry
+     2026-11-28 決定照上游每次都帶；另一支檔要用 `--audio` 指定，必須是同一條
+     時間軸；診斷時才加 `--no-silence-align`）；
      silence may trim verified display padding, never sentence-internal speech;
    - when punctuation-poor speech still splits words or phrases badly, use
      `scripts/semantic_subtitles.py` before establishing the raw SRT; it requires
@@ -925,18 +944,36 @@ draft and final folders and document the route before writing files.
      span adjacent subtitle blocks while preserving block count, numbering,
      and timecodes; then edit only subtitle text. 內建替換清單是空的，範例在
      `references/vocabulary.example.md`；跑完會列出被切在兩段之間的英文詞；
-   - 依 `references/audio-subtitle.md`〈清字規則〉整理文字：不動段數、段號與
-     時間碼，補全形標點，刪口頭禪，清完變空的段保留原文不刪；
+   - **字幕檔名流向固定**（都在 `_subtitles/`，每一步寫新檔、不覆寫上一步，
+     清字結果才不會被蓋掉）：`<video-id>.raw.srt` →詞彙表→
+     `<video-id>.vocab.srt` →清字→ `<video-id>.cleaned.srt` →專有名詞確認後
+     `apply_vocab.py --replace` 讀 cleaned 寫→ `<video-id>.clean.srt`；驗證一律
+     `validate_srt.py --raw <video-id>.vocab.srt --clean <video-id>.clean.srt`，
+     段數與時間碼以 vocab 為基準；
+   - 依 `references/audio-subtitle.md`〈清字規則〉整理文字，寫成
+     `<video-id>.cleaned.srt`：不動段數、段號與時間碼，補全形標點，刪口頭禪，
+     清完變空的段保留原文不刪；
    - **專有名詞確認是必要關卡**：逐段列出人名、產品名、數字與組織名（不只是
-     詞彙表已有的詞），寫成 `term-review.md` 交給使用者，等使用者改完才能
-     燒字幕或交付；`review_subtitle_terms.py --auto` 只能幫忙抓英文與數字；
+     詞彙表已有的詞），對 `cleaned.srt` 寫成 `term-review.md` 交給使用者，
+     等使用者改完才能燒字幕或交付；`review_subtitle_terms.py --auto` 只能幫忙
+     抓英文與數字；
+   - 確認表頂端有一格「全部無誤（no_changes）」：使用者每一列都不用改時，
+     請他把 `[ ]` 改成 `[x]` 就好，不必逐列填；有要改的就不勾，只填那幾列的
+     「確認後文字」。接續前跑 `review_subtitle_terms.py --check term-review.md`：
+     `review_decision=no_changes` 就把 `cleaned.srt` 複製成 `clean.srt` 繼續；
+     `has_changes` 照填的列用 `apply_vocab.py --replace` 產生 `clean.srt`；
+     `unfilled`、`conflict`（勾了又填修正）、`not-run` 會以結束代碼 3 結束，
+     停下來問。非互動執行時看到這格勾了（`no_changes`）就直接繼續；
    - when the narration was voiced by TTS with pronunciation swaps (recorded in
      `{{SYNC_ROOT}}/knowledge/讀音換字表.md`), fix the transcript as `voice-reply`
      〈Misread Words〉 step 5 says;
    - use `scripts/review_subtitle_terms.py` for a project-vocabulary review
      table when terms are ambiguous; an empty term list means not reviewed;
-     apply confirmed segment-specific corrections with `apply_vocab.py --replace`;
-   - validate with `scripts/validate_srt.py`;
+     apply confirmed segment-specific corrections with `apply_vocab.py --replace`
+     (input `cleaned.srt`, output `clean.srt`);
+   - 直播素材要刪抖內、喊名這類段落時，照 `references/audio-subtitle.md`
+     〈直播素材〉的順序：先驗證通過、再刪段重新編號、再以刪段後的檔當基準重驗；
+   - validate with `scripts/validate_srt.py`：基準是 vocab 那份，比對要交付的 clean 那份；
    - convert clean SRT to TXT with `scripts/srt_to_txt.py`.
 6. Title selection:
    - generate 10 long-form title candidates in Traditional Chinese unless the
@@ -951,16 +988,42 @@ draft and final folders and document the route before writing files.
      去掉開頭與結尾的空白，以及結尾的半形句點 `.`；
    - copy/rename the cut video, clean SRT, and TXT into
      `100_Todo/projects/<video-id>/` when `100_Todo/` exists.
-8. Cover:
+8. 交付自檢（逐項實際確認，不憑印象打勾；有一項不過就照實回報，不說「做完了」）：
+   影片、SRT、TXT 進交付資料夾後先勾長片清單第 2 到 4 項；封面與 metadata（第 9、10
+   步）做完再勾其餘項目與 metadata 清單；做了精華短片（第 12 步）就再跑短片清單。
+   全部勾完才回報交付，回報時附上實際量到的數字。
+   - 長片（`100_Todo/projects/<video-id>/`）：
+     - [ ] 影片、SRT、TXT、`cover.png`（或 `cover-prompt.md`）、`metadata.md` 都在，每個都打開過；
+     - [ ] 影片、SRT、TXT 的主檔名就是使用者選的標題（已照第 7 步換掉不能用的字元）；
+     - [ ] 用 ffprobe 量的影片時長和第 3 步回報的新長一致；開頭、中段、結尾各抽一個時間點看過，有畫面也有聲音；
+     - [ ] 交付的 SRT 就是最後一次 `validate_srt.py` 通過的那份 `clean.srt`，`term-review.md` 已經由使用者確認（填了修正或勾了全部無誤）；
+     - [ ] 封面實際打開看過：寬高量過、字逐字校過；有人物時和基準照一致，沒有照片就寫明是虛構人物；
+     - [ ] 資料夾裡只剩定稿的 `cover.png`，沒有落選或暫存圖；
+     - [ ] 回報寫了實際轉錄引擎，以及 Groq 改走本機時的原因。
+   - 短片（`100_Todo/projects/<video-id>/short/`）：
+     - [ ] 短片、SRT、TXT、封面（或封面提示）、`metadata.md` 都在，每個都打開過；
+     - [ ] 總長不超過 120 秒（以 60 秒為目標），開場鉤子在 5 秒內講完；
+     - [ ] 每個切點都落在字幕段落邊界，第二段之後的開頭沒有上一句的殘字；
+     - [ ] 有做 9:16 版就抽圖看過：1080×1920、畫面沒被裁、字幕沒有方框字；
+     - [ ] 短片標題 40 字以內；
+     - [ ] 不交 16:9 燒字幕版、不加結尾字卡（Arry 2026-11-28 決定）；要 9:16 時先燒的字幕版只是中間檔，留在 `short-tmp/`。
+   - metadata（長片與短片各一份）：
+     - [ ] 標題候選長片 10 個、短片 3 個，混了不同類型，使用者已經選定；
+     - [ ] 說明照「前兩行 Hook、3 個重點、CTA」三段，長片 300 字內、短片 150 字內；主要關鍵字在長片前 100 字、短片前 50 字內；
+     - [ ] 社群貼文沒有 emoji、內文沒有連結、每段不超過 3 行、長片每則 150–200 字，結尾有一個互動問題；
+     - [ ] SEO 標籤四組都有，最後一行是半形逗號的一次貼上版；短片含 `#Shorts`，一次貼上版結尾是 `Shorts,短影片`；
+     - [ ] 長片的章節時間碼和字幕對得上；短片不放章節；
+     - [ ] 每一句宣稱都能在 SRT／TXT 找到出處；影片裡說「放在說明欄」的連結都放了，或列為待補。
+9. Cover:
    - read `references/cover-style.md`;
    - use `image-generator` with the active Agent adapter or the user-provided image workflow;
    - if image generation cannot use a reference image, state the limitation and
      provide a strong `cover-prompt.md`.
-9. Metadata:
+10. Metadata:
    - read `references/metadata-template.md`;
    - create YouTube description, chapters, social posts, SEO keywords, copyable
      tag field, and upload checklist.
-10. Optional enhancement:
+11. Optional enhancement:
    - read `references/optional-tools.md`;
    - use `scripts/mix_audio.py` for BGM ducking without changing framing;
    - use `scripts/burn_subtitles_ffmpeg.py` for the preferred FFmpeg Full/libass
@@ -972,7 +1035,7 @@ draft and final folders and document the route before writing files.
      or Pexels stock media when requested;
    - the narration runs `voice-reply --use narration --voice-gender female|male`
      (engine order: `knowledge/聲音生成路由.md`).
-11. Optional short highlight:
+12. Optional short highlight:
    - read `references/short-video.md`;
    - produce 3 highlight candidates, pause for selection, then run
      `scripts/clip_cut.py`;
@@ -1011,6 +1074,8 @@ draft and final folders and document the route before writing files.
   vocabulary, and output folders belong in the project.
 - Use `image-generator` and its native Agent adapter for covers by default. Do
   not enable a paid or key-based route without user approval.
+- 封面要放人物參考照時，照片會上傳到雲端生圖服務：第一次生封面前先告訴使用者
+  這件事，同意了才送；不同意就改用不含人物照的版本或 `cover-prompt.md`。
 - Avoid copying source repo sample outputs, personal channel assets, or
   project-local handoff files into new projects.
 
@@ -1054,6 +1119,20 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py
   "100_Todo/drafts/<video-id>/_subtitles/<video-id>.raw.srt" \
   --out "100_Todo/drafts/<video-id>/_subtitles/<video-id>.vocab.srt" \
   --vocab "200_Reference/vocabulary.md"
+
+# 清字結果寫成 <video-id>.cleaned.srt（不覆寫 vocab.srt），再列專有名詞確認表
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.cleaned.srt" --auto \
+  --out "100_Todo/drafts/<video-id>/term-review.md"
+
+# 使用者填完後判讀；no_changes 就把 cleaned.srt 複製成 clean.srt，has_changes 才跑下一行
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" \
+  --check "100_Todo/drafts/<video-id>/term-review.md"
+
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py" \
+  "100_Todo/drafts/<video-id>/_subtitles/<video-id>.cleaned.srt" \
+  --replace "12:原文=>確認後文字" \
+  --out "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt"
 
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py" \
   --raw "100_Todo/drafts/<video-id>/_subtitles/<video-id>.vocab.srt" \
@@ -1102,6 +1181,8 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" 
 - `fc-list :lang=zh-tw family` 至少列出一個繁中字型（`:lang=zh` 會連簡中一起
   列），`scripts/font_check.py` 印出 `cjk_font=`。
 - 剪輯結果通過 `blackdetect`（`smart_cut.py` 沒有回報黑段）。
+- 第 8 步交付自檢的長片、短片（有做的話）與 metadata 清單逐項確認過，回報附上
+  實際量到的時長與檔案清單。
 - `GROQ_API_KEY` or `~/.codex/secrets/groq_api_key` exists before cloud STT.
 - Run the cross-agent exclusion-word audit before packaging or syncing; the scan
   should have no hits.
@@ -1186,6 +1267,11 @@ python-tools-python \
   --allow-cloud --language auto --traditional
 ```
 
+路由器預設把輸入檔當 `--audio` 傳給 `resegment.py` 做靜音留白（Arry
+2026-11-28 決定照上游每次都帶）。輸入是 16 kHz wav 時，它和剪好的影片是同一條
+時間軸，不用另外指定；要用別的檔對齊才加 `--audio <檔>`，診斷比對時才加
+`--no-silence-align` 關掉。
+
 The provider-specific sections below are for diagnostics, explicit comparison,
 or maintenance only.
 
@@ -1213,6 +1299,12 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_gro
 （較慢，長片可能要跑很久），回報原因 `groq-file-too-large-after-compression`。
 要維持 Groq，就先把音訊切段再分批上傳。
 
+Groq 回 HTTP 429（請求太頻繁或免費額度用完）時結束代碼 7，路由器回報
+`groq-rate-limit-or-quota-http-429`；回 5xx（Groq 伺服器端出錯）時結束代碼 8，
+回報 `groq-server-error-http-5xx`。兩種都照全域路由改走本機 faster-whisper；
+回報時照抄這個原因，使用者才分得出是額度問題（等額度恢復或升級方案）還是
+對方暫時故障（晚點再跑就好）。
+
 專有名詞提示：把人名、產品名寫進一個 UTF-8 純文字檔，給路由器
 `--prompt-file <檔案>`，會傳給 Groq（`prompt`）、faster-whisper
 （`initial_prompt`）與 whisper.cpp（`--prompt`）；MacWhisper 介面沒有這個
@@ -1229,20 +1321,26 @@ remains preferable when it is already known.
 ```bash
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py" \
   "100_Todo/drafts/<video-id>/_subtitles/<video-id>.groq.json" \
+  --audio "100_Todo/drafts/<video-id>/<video-id>.wav" \
   --out "100_Todo/drafts/<video-id>/_subtitles/<video-id>.raw.srt"
 ```
 
 預設常數是照中文調的（每段 15 字、3 秒）。英文內容先用
 `--max-chars 21 --soft-chars 14 --max-dur 4`（英數字一個算半字，21 約等於
-42 個字母）試切，看過再調。JSON 沒有逐字時間時，`resegment.py` 會印 WARN 並
+42 個字母）試切，看過再調。句首發語詞清單除了中文的「好、嗯、對…」，也收了
+英文的 so、well、okay、right（大寫開頭也算），後面帶逗號時當成下一句的開頭，
+不會被當成上一句的殘尾搬過去。半形句點不在標點集裡，英文斷句仍以逗號、
+問號、驚嘆號與 segment 邊界為主。JSON 沒有逐字時間時，`resegment.py` 會印 WARN 並
 照原本的 segment 輸出，段落偏長：要逐字時間就重跑聽寫。
 
 Both formal engines save compatible `words` and `segments` JSON and enter the
 same resegmentation step. The local route requests actual word timestamps;
 it does not infer character-level timing from segment duration.
 
-Silence detection is optional. `--audio` must reference the same timeline used
-for transcription, normally the cut video's extracted audio. It never cuts a
+Silence detection runs by default through the router (`--audio` = the
+transcribed input); call `resegment.py` directly with `--audio` as above.
+`--audio` must reference the same timeline used for transcription, normally the
+cut video's extracted audio. It never cuts a
 subtitle at an internal pause. Only display padding outside verified speech
 bounds may be trimmed; when the subtitle already follows its word bounds,
 timing remains unchanged. Missing media, detection errors, or insufficient
@@ -1263,6 +1361,11 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/semantic_subti
 text, including spaces and punctuation. A cut inside a multi-character word is
 rejected because that word has only one start/end pair. This operation creates
 a new raw baseline; it is never applied to an already approved clean SRT.
+
+寫出 SRT 前會補顯示時間：字幕顯示太短讀不完時，依字數給最短顯示時間（預設每秒
+7 字，英數字一個算半字，至少 0.8 秒；`--rate`、`--min-display` 可調），只延長到
+下一句開始前 0.05 秒為止，不縮短、不重疊；最後一段最多往後延 1 秒。結果列的
+`extended=` 是延長了幾段，要照 word 時間原樣輸出就加 `--no-extend`。
 
 4. Apply vocabulary:
 
@@ -1289,14 +1392,25 @@ subtitle.
    repeatedly misrecognizes a project term, add the correction to
    `200_Reference/vocabulary.md` before rerunning instead of relying on memory.
 
-For ambiguous terminology, generate a review table without altering subtitles:
+清字結果一律另存 `cleaned.srt`，不覆寫 `vocab.srt`：`vocab.srt` 要留著當驗證
+的段數與時間碼基準。確認表對 `cleaned.srt` 產生，確認後的修正讀 `cleaned.srt`、
+寫成 `clean.srt`，這樣清字結果不會被蓋掉：
 
 ```bash
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" \
-  "<draft>/vocab.srt" --vocab "200_Reference/vocabulary.md" --out "<draft>/term-review.md"
+  "<draft>/_subtitles/cleaned.srt" --vocab "200_Reference/vocabulary.md" --auto \
+  --out "<draft>/term-review.md"
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_terms.py" \
+  --check "<draft>/term-review.md"
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py" \
-  "<draft>/vocab.srt" --replace "12:original=>confirmed" --out "<draft>/clean.srt"
+  "<draft>/_subtitles/cleaned.srt" --replace "12:original=>confirmed" \
+  --out "<draft>/_subtitles/clean.srt"
 ```
+
+確認表頂端有「全部無誤（no_changes）」一格，使用者每一列都不用改時只要把
+`[ ]` 改成 `[x]`。`--check` 印 `review_decision=`：`no_changes` 時把
+`cleaned.srt` 原樣複製成 `clean.srt`；`has_changes` 時照填好的列跑上面的
+`--replace`；`unfilled`、`conflict`、`not-run` 結束代碼 3，停下來問使用者。
 
 The review table matches only the supplied project vocabulary or repeated
 `--term` inputs. No vocabulary means `not-run`, not a clean bill. Confirm each
@@ -1314,7 +1428,9 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.p
 ```
 
    驗證不過就停止交付，把差異回報給使用者。段數不符時它會先停在那一項，其他錯誤
-   會被蓋住：修好段數之後要再跑一次，直到完全通過。
+   會被蓋住：修好段數之後要再跑一次，直到完全通過。`--raw` 一律給
+   `vocab.srt`（清字前最後一份機器產生的字幕），`--clean` 給最後要交付的
+   `clean.srt`，中間的 `cleaned.srt` 不拿來當基準。
 
 7. Convert to TXT:
 
@@ -1325,6 +1441,21 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/srt_to_txt.py"
 ```
 
 Copy the clean SRT to `100_Todo/drafts/<video-id>/<video-id>.srt`.
+
+## 直播素材
+
+直播重播常有抖內、贊助、喊觀眾名字的段落，交付前要刪掉。刪段會改變段數與段號，
+所以順序固定，不能和清字混在一起做：
+
+1. 照一般流程做完 `vocab.srt` → `cleaned.srt` → `clean.srt`，先跑一次
+   `validate_srt.py --raw vocab.srt --clean clean.srt`，**通過了才往下**。
+2. 從 `clean.srt` 另存 `clean.trimmed.srt`：整段刪掉要拿掉的字幕（不改其他段的
+   時間碼與文字），再從 1 開始重新編號。影片不動，那幾秒只是沒有字幕；連畫面
+   也要剪掉時，先剪影片再重新轉錄，不要手動挪時間碼。
+3. 從此以 `clean.trimmed.srt` 當新的基準：之後任何修字都另存新檔，再跑
+   `validate_srt.py --raw clean.trimmed.srt --clean <修字後的檔>`。不要再拿刪段前的
+   `vocab.srt` 比，段數一定不同，驗證永遠過不了。
+4. 回報時列出刪了哪幾段（原段號、時間碼、內容摘要），讓使用者確認沒有刪錯。
 
 ## Vocabulary
 
@@ -1343,6 +1474,15 @@ Keep vocabulary mechanical. Do not change meaning.
 - 只認兩種寫法：`聽錯=>正確` 或 Tab 分隔；看不懂的行 `apply_vocab.py` 會印出行號並略過，指定的 `--vocab` 不存在就直接停。
 - 替換沒有詞界、照檔案由上往下執行：長詞與特定詞放前面；不要寫只有一兩個英文字母的全域規則，會誤傷其他單字。
 - 被切在兩段之間的詞會依字數比例分回兩段；新舊字數差很多時斷點會不自然，這種詞改用 `段號:原文=>新文` 只修那一段。
+- **替換分大小寫**：`github=>GitHub` 只會改到全小寫的 `github`，字幕裡的 `Github`、`GITHUB` 都不會動。聽寫常出現的大小寫錯法要各寫一條，長的、特定的放前面：
+
+  ```text
+  Git Hub=>GitHub
+  Github=>GitHub
+  github=>GitHub
+  ```
+
+  寫完拿第一份字幕實際跑一次，看結果印出的「N 段有替換」；漏網的大小寫再補一條，不要改成不分大小寫的寫法，免得誤傷其他英文字。
 
 Project vocabulary file format:
 
@@ -1540,6 +1680,9 @@ unrelated background objects.
 - **先找有沒有現成封面**：看 `100_Todo/projects/<video-id>/` 與草稿資料夾是否
   已有 `cover.png`、`cover-*.png` 或使用者給的封面；有就先問要沿用、修改還是
   重做，不直接覆蓋。
+- **人物照會送到雲端生圖服務**：要把講者照片當參考圖時，先告訴使用者照片會
+  上傳到生圖服務那一端，同意了才送；不同意就改用不放人物照的構圖，或只交
+  `cover-prompt.md`。
 
 ## Rules
 
@@ -1580,19 +1723,50 @@ Use this structure for `metadata.md`.
 - **只寫逐字稿真的講過的事**：功能、數字、步驟、承諾都要能在 SRT／TXT 找到
   出處；講者沒說的不要補，不確定就留待確認。
 - **YouTube 說明**：300 字以內，主要關鍵字放在前 100 字內（搜尋結果與摺疊前
-  只看得到開頭）。
+  只看得到開頭）。固定分三段：
+  1. **前兩行 Hook**：直接講這支影片能幫觀眾解決什麼。YouTube 摺疊前只露出
+     這兩行，要讓人想點「顯示更多」。
+  2. **3 個重點**：條列影片裡真的講到的三件事。
+  3. **CTA**：一句話請觀眾訂閱、留言，或點說明欄的連結。
+  第一段的口氣跟著使用者選定的標題走：標題打痛點，Hook 就從那個痛點講起；
+  標題是教學型，就先講學完會做什麼；標題是比較型，就先丟出比較的結論。標題
+  很衝、說明卻從功能介紹慢慢講起，點進來的人會覺得被騙。
 - **社群貼文**：每則 150–200 字，不放 emoji，內文不放連結（連結放留言或由
-  使用者自己補），語氣依平台微調但內容一致。
+  使用者自己補），語氣依平台微調但內容一致。每段不超過 3 行、段與段之間空一
+  行，手機上才讀得下去；結尾留一個跟影片內容有關的互動問題，引導留言。
+- **語氣讀專案自己的設定**：貼文與說明的口吻先找專案的頻道設定（例如
+  `200_Reference/` 下的頻道或品牌說明）；有寫「像誰對誰說話」就照著寫。專案
+  沒有設定時先問使用者一句要什麼口吻，並建議寫進專案，下次直接讀；不要只用
+  「專業」「親切」這類形容詞自己猜。
 - **SEO 標籤分四組**：主題、方法／工具、目標觀眾、相關／競品；最後再給一行
   「一次貼上」版本，用半形逗號 `,` 分隔、不加空白，可直接貼進 YouTube 標籤欄。
 - **發布或上傳每次都要使用者確認**，這份檔案只準備內容，不代替使用者按發布。
+- **英文內容的字數換算**：上面的字數都是中文字數，英文要改用單字數算，否則
+  文案會短得不自然：
+
+  | 項目 | 中文 | 英文 |
+  |---|---|---|
+  | 長片說明 | 300 字內 | 約 200 words 內 |
+  | 社群貼文 | 150–200 字 | 約 80–120 words |
+  | 短片說明 | 150 字內 | 約 90 words 內 |
+  | 標題 | 長片無硬上限、短片 40 字內 | 60 個字元內（YouTube 以字元計，太長會被截斷） |
+
+  主要關鍵字的位置規則照舊（長片前 100 字、短片前 50 字，英文改看前兩句）。
+  非中文頻道的短片標籤結尾不用 `Shorts,短影片`，改成該語言的對應詞（例如
+  `Shorts,short video`），或只留 `Shorts`。
 
 ```markdown
 # <Video Title>
 
 ## YouTube Description
 
-<300 字以內；前 100 字內出現主要關鍵字>
+<前兩行 Hook，呼應選定標題的類型；前 100 字內出現主要關鍵字>
+
+- <重點 1>
+- <重點 2>
+- <重點 3>
+
+<CTA：訂閱、留言或點連結>
 
 ## Chapters
 
@@ -1604,15 +1778,15 @@ Use this structure for `metadata.md`.
 
 ### Facebook
 
-<150–200 字，無 emoji，內文無連結>
+<150–200 字，無 emoji，內文無連結，每段不超過 3 行，結尾一個互動問題>
 
 ### Instagram
 
-<150–200 字，無 emoji，內文無連結>
+<150–200 字，無 emoji，內文無連結，每段不超過 3 行，結尾一個互動問題>
 
 ### Threads
 
-<150–200 字，無 emoji，內文無連結>
+<150–200 字，無 emoji，內文無連結，每段不超過 3 行，結尾一個互動問題>
 
 ## SEO Tags
 
@@ -2012,7 +2186,8 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.
 
 Short metadata differs from long-form metadata:
 
-- short description under 150 Chinese characters when possible;
+- short description under 150 Chinese characters when possible，主要關鍵字放在
+  前 50 字內（Shorts 畫面上看得到的只有開頭幾行）；
 - include `#Shorts` where relevant;
 - provide compact IG Reels / TikTok / Threads copy;
 - include a copyable tag list ending with `Shorts,短影片`;
@@ -2022,9 +2197,16 @@ Short metadata differs from long-form metadata:
 
 - Timecodes must align to the cut video, not the raw video.
 - Avoid cutting in the middle of a sentence.
+- **每個切點都看一下該段的第一個字**：上一句的尾字常會殘留在下一段開頭（例如
+  多出一個「上」「度」）。有殘字就把那段起點往後推約 0.3 秒，用新的
+  `--segments` 重跑 `clip_cut.py`（`short.srt` 會依新起點重算時間），再打開
+  `short.srt` 把該段開頭殘留的字刪掉，讓字幕和畫面一致；推完重新量總長。
 - Keep 3-6 segments; too many fragments feel incoherent.
 - Verify output duration with `ffprobe`.
 - 直式版要實際抽一張畫面看，確認前景完整、字幕沒有被切到。
+- 不做 16:9 燒字幕版、不加結尾字卡（Arry 2026-11-28 決定）：短片交付原比例的
+  乾淨版加外掛 SRT。要 9:16 時先燒的字幕版只是中間檔，留在 `short-tmp/`，不放進
+  交付資料夾。交付前照 SKILL.md 第 8 步的短片清單逐項確認。
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_SHORT_VIDEO_MD_D964795228
 
 # video-processing-automation/references/smart-cut.md
@@ -2044,11 +2226,31 @@ from the raw video before cutting, timestamps will no longer align.
 
 `smart_cut.py` 先用 ffprobe 檢查畫格時間戳、平均／名義幀率與視訊流索引。
 只有可變幀率或視訊不在第一個 stream 時才建立 CFR 暫存檔，避免不必要轉碼。
-目標預設取輸入有效平均幀率，不寫死 30 fps；需要指定時加 `--cfr-fps 24000/1001`。
+
+- **可變幀率怎麼判斷**：`avg_frame_rate` 與 `r_frame_rate` 用 `Fraction` 精確
+  比對，只要不相等就算可變幀率，不設容差；畫格間隔忽大忽小也算，兩者任一成立
+  就先轉固定幀率。曾有螢幕錄影的平均幀率約 29.99999、名義 30，用 0.01 的容差
+  比對就漏判，auto-editor 剪到中段開始只剩聲音、畫面全黑。螢幕錄影幾乎都會
+  觸發這條，多一次全片重編碼比較慢，這是刻意的取捨，不要為了省時間放寬。
+- **目標幀率**：兩個值相差 1% 以內取名義幀率（30.0001 對 30 就轉 30），差更多
+  取平均幀率，不寫死 30 fps；需要指定時加 `--cfr-fps 24000/1001`。
+- **`--force-cfr`**：不管偵測結果，一律先轉固定幀率再剪。給了 `--cfr-fps` 也
+  一律轉。黑畫面閘門擋下時，第一步就是加 `--force-cfr` 重跑。
+
 正規化明確先映射 video、再映射 audio，並將音訊編為 AAC 以兼容 MP4。
 
 暫存檔由系統建立唯一資料夾並於成功或失敗後清理。來源保留不動；探測、
 幀率或轉檔失敗時不啟動 auto-editor，也不把原始 VFR 當作成功的備援輸入。
+
+**暫存位置不要指到雲端同步資料夾**：預設用系統暫存區。只有系統碟空間不夠時才
+加 `--temp-dir`，而且要指到另一顆本機磁碟；指到 Google Drive、iCloud、
+Dropbox、OneDrive 這類同步資料夾，「先寫本機再複製」的保護就沒了，同步程式
+可能在寫入途中把檔案搬走或只留半個。腳本看到路徑裡有 `Library/CloudStorage`、
+`Library/Mobile Documents` 或這些同步資料夾名稱時會拒絕執行。
+
+**沒有音軌就停**：剪之前先查來源有沒有音訊串流。沒有就印出原因、以結束代碼 4
+結束，不啟動 auto-editor：去靜音是靠聲音判斷哪裡沒人講話，沒聲音的素材改用
+手動剪接。
 
 ## 先試剪再剪全片
 
@@ -2075,7 +2277,8 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" 
   曾經造成檔案不完整或消失。
 - **黑畫面檢查**：剪完用 ffmpeg `blackdetect` 掃整支輸出（預設最短 0.05 秒，
   `--black-min-duration` 可調）。有黑段就印出時間、結束代碼 3、**不寫入**
-  `--out`。先檢查原片與幀率前處理；確認原片本來就有黑畫面才加
+  `--out`。錯誤訊息會提示下一步：還沒轉固定幀率的，先加 `--force-cfr` 重跑；
+  已經轉過仍有黑段，再檢查原片那幾段，確認原片本來就有黑畫面才加
   `--allow-black`。
 - 時長以 `HH:MM:SS` 顯示，超過一小時也不會印成「78:30」這種分鐘數。
 - **檔案太大不好傳時另壓分享版**，原檔留著當母帶：
@@ -2100,7 +2303,9 @@ cockpit so future runs know the reproducible starting point.
 |---|---:|---|
 | `--threshold` | `0.04` | Audio volume threshold; higher cuts more |
 | `--margin` | `0.2s` | Keep buffer around speech |
-| `--cfr-fps` | Input average | Override the normalization rate only when needed |
+| `--cfr-fps` | 1% 內取名義幀率，否則取平均 | 指定固定幀率前處理的目標；有給就一律先轉 |
+| `--force-cfr` | 關 | 不管偵測結果一律先轉固定幀率（黑畫面閘門擋下時加這個重跑） |
+| `--temp-dir` | 系統暫存區 | 只在系統碟空間不夠時指到另一顆本機磁碟；雲端同步資料夾會被拒絕 |
 | `--trial` | 關 | 只剪一段樣本給人試聽 |
 | `--trial-seconds` | `45` | 試剪樣本長度 |
 | `--trial-start` | 全片約 1/3 | 試剪起點秒數 |
@@ -2124,9 +2329,9 @@ Tuning:
   `ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,duration <file>`.
 - Listen to the first 20-30 seconds before continuing to transcription when the
   source is noisy or has music.
-- 來源沒有音軌時不要跑去靜音（auto-editor 靠聲音判斷）；auto-editor 失敗時先查暫存資料夾所在磁碟的空間。
+- 來源沒有音軌時不要跑去靜音（auto-editor 靠聲音判斷），腳本會以結束代碼 4 停下；auto-editor 失敗時先查暫存資料夾所在磁碟的空間。
 - 片頭片尾配樂、沒有人聲的純音樂段比較小聲時，會被當成安靜段剪掉：試剪時特別聽這幾段，要留就加 `--keep 開始-結束`。
-- `smart_cut.py` 沒有回報黑段；有黑段時先查原因（原片、幀率前處理），不要直接加 `--allow-black` 重跑。
+- `smart_cut.py` 沒有回報黑段；有黑段時先加 `--force-cfr` 重跑，仍有黑段再查原片，不要直接加 `--allow-black` 重跑。
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_SMART_CUT_MD_CF9770A7B5
 
 # video-processing-automation/references/source-adaptation.md
@@ -2146,7 +2351,7 @@ upstream registry rather than the portable package.
 - Title-selection pause before final output packaging.
 - Short highlight workflow with 3 candidate hooks.
 - Cover prompt workflow and metadata structure.
-- 2026-10-23 refresh: resegment orphan sentence tails, optionally align subtitle
+- 2026-10-23 refresh: resegment orphan sentence tails, align subtitle
   boundaries with detected silence, and apply vocabulary corrections across
   adjacent subtitle blocks without changing SRT structure.
 
@@ -2163,14 +2368,25 @@ upstream registry rather than the portable package.
   改成空清單＋`references/vocabulary.example.md`）and source-specific branding.
 - 直式版不是預設步驟。上游的直式版其實不裁切內容，而是模糊背景填充；本 skill
   以 `make_vertical.py` 自行實作同一做法，只在使用者明確要求時使用。
+- 不照上游：短片的 16:9 燒字幕版與結尾字卡都不做（Arry 2026-11-28 決定）。短片
+  交付原比例乾淨版加外掛 SRT；9:16 版要先燒字幕，那份只是中間檔。
 
-The local adaptation keeps silence alignment opt-in and retains project-local
-vocabulary files; it does not import the source repository's channel terms.
+The local adaptation retains project-local vocabulary files; it does not import
+the source repository's channel terms. 靜音留白原本是選用，2026-11-28 起照上游
+每次都帶（Arry 決定）：路由器預設把轉錄的輸入檔當 `--audio` 傳給
+`resegment.py`，只有加 `--no-silence-align` 才關掉。
 
 2026-11-27 補強（依上游流程比對後以自己的寫法實作）：剪輯先寫本機再複製、
 `blackdetect` 黑畫面閘門、45 秒試剪、`HH:MM:SS` 時長、Groq 超量改走本機與
 `--prompt-file`、詞彙防重複替換與跨段英文提示、清字規則與專有名詞必要關卡、
 fontconfig 找字型與方框字檢查、封面與 metadata 規則、非互動執行停點。
+
+2026-11-28 補齊（同樣以自己的寫法實作）：可變幀率改成 `Fraction` 精確比對並加
+`--force-cfr`、沒有音軌就停、`--temp-dir` 拒絕雲端同步資料夾、短片先寫本機再
+複製、Groq 429／5xx 分開回報、轉錄預設帶 `--audio` 靜音留白、語意切段補顯示時間、
+英文發語詞、專有名詞確認表的「全部無誤」欄、清字另存 `cleaned.srt` 不被覆寫、
+第 2 步只收一支輸入並回報片長規格、交付自檢清單、短片切點殘字檢查、說明三段式與
+貼文排版、英文字數換算、詞彙替換分大小寫、直播素材刪段順序、人物照上雲端先告知。
 
 ## Codex Adaptation
 
@@ -2326,9 +2542,13 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/vocabulary.ex
 # 只針對某一段的修正寫成「段號:原文=>新文」，例如 12:蘋果=>Apple，不會影響其他段。
 # 正確寫法若包含聽錯的字（例如 Agen 改成 Agent），已經寫對的地方不會被重複替換。
 # 由上往下依序套用：長詞、特定詞放前面，短的通用詞放最後，免得短詞先把長詞改壞。
+# 替換分大小寫：github=>GitHub 不會改到 Github 或 GITHUB。大小寫錯的寫法要各寫一條，
+# 例如下面 GitHub 的三行；跑完第一份字幕看還有沒有漏網的寫法再補。
 
 # 工具與產品名（聽寫常拆字或拆成兩個詞；依你的領域增刪）
 Git Hub=>GitHub
+Github=>GitHub
+github=>GitHub
 Chat GPT=>ChatGPT
 Notebook LM=>NotebookLM
 Code X=>Codex
@@ -3059,7 +3279,9 @@ clip_cut.py — 從長片切多段 + 組片 + 重編 SRT
   --audio-fade S  每段頭尾的音訊淡入淡出秒數，避免接點爆音（預設 0.03，0＝不淡）
 
 輸出：
-  short.mp4 — ffmpeg trim+concat（重新編碼確保乾淨切點）
+  short.mp4 — ffmpeg trim+concat（重新編碼確保乾淨切點）；先寫本機暫存檔，
+              確認有內容後才 shutil.copy2 到 --out-dir 並核對大小（--out-dir 常在
+              雲端同步資料夾，讓 ffmpeg 直接寫進去可能留下不完整的檔案）
   short.srt — 依新時間軸重編
   short.txt — 純文字稿
 """
@@ -3068,6 +3290,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -3170,6 +3393,16 @@ def cut_video(input_mp4: Path, segments, out_mp4: Path, fade: float = 0.03):
     if rc != 0:
         print(f"[ERR] ffmpeg 失敗，rc={rc}", file=sys.stderr)
         sys.exit(rc)
+
+
+def deliver(temp_output: Path, destination: Path) -> None:
+    """本機暫存檔確認有內容後才複製到目的地，並核對檔案大小。"""
+    if not temp_output.is_file() or not temp_output.stat().st_size:
+        raise ValueError("ffmpeg 沒有產生有效的短片")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(temp_output, destination)
+    if destination.stat().st_size != temp_output.stat().st_size:
+        raise ValueError(f"複製到 {destination} 後大小不符，請重跑")
 
 
 # ===== SRT 處理 =====
@@ -3294,7 +3527,14 @@ def main():
     out_srt = args.out_dir / 'short.srt'
     out_txt = args.out_dir / 'short.txt'
 
-    cut_video(args.input_mp4, segments, out_mp4, fade=max(0.0, args.audio_fade))
+    with tempfile.TemporaryDirectory(prefix="clip-cut-") as temp_directory:
+        temp_mp4 = Path(temp_directory) / "short.mp4"
+        cut_video(args.input_mp4, segments, temp_mp4, fade=max(0.0, args.audio_fade))
+        try:
+            deliver(temp_mp4, out_mp4)
+        except (OSError, ValueError) as exc:
+            print(f"[ERR] 短片未交付：{exc}", file=sys.stderr)
+            sys.exit(1)
     cut_srt(args.input_srt, segments, out_srt)
     srt_to_txt(out_srt, out_txt)
 
@@ -4127,7 +4367,9 @@ SOFT_CHARS = 10
 STRONG_PUNCT = set("。！？!?…")
 WEAK_PUNCT = set("，、；：,;:")
 ALL_PUNCT = STRONG_PUNCT | WEAK_PUNCT
-FILLER_WORDS = {"好", "嗯", "欸", "誒", "對", "來", "喔", "哦", "OK", "Ok", "ok"}
+# 句首發語詞：後面帶標點時是下一句的開頭，不是上一句的殘尾（英文口播也有同樣的習慣）
+FILLER_WORDS = {"好", "嗯", "欸", "誒", "對", "來", "喔", "哦", "OK", "Ok", "ok",
+                "So", "so", "Well", "well", "Okay", "okay", "Right", "right"}
 MAX_JOIN_GAP = 0.6
 
 
@@ -4388,7 +4630,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("json_file", type=Path)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--audio", type=Path, help="原始音訊或影片，可選用於靜音留白對齊")
+    ap.add_argument("--audio", type=Path,
+                    help="送去轉錄的同一支音訊或影片，用來做靜音留白對齊（transcribe_preferred.py 預設會帶）")
     ap.add_argument("--silence-db", type=int, default=-35, help="靜音偵測音量門檻（dB）")
     ap.add_argument("--silence-dur", type=float, default=0.25, help="最短靜音區間（秒）")
     ap.add_argument("--max-chars", type=float, default=MAX_CHARS,
@@ -4457,6 +4700,10 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_
 
 加 --auto 會另外逐段列出英文字詞與數字（產品名、版本、金額、日期常在這裡出錯）。
 人名、組織名與中文產品名機器抓不準，仍要由 Agent 逐段讀過補進表格，再交給使用者確認。
+
+報表頂端有一格「全部無誤（no_changes）」：使用者看完覺得每一列都不用改時，把 [ ] 改成
+[x] 就好，不必逐列填。用 --check <報表> 讀回使用者填好的結果：no_changes 或 has_changes
+結束代碼 0（可以接續），沒填、勾了又填修正、或本次未審查結束代碼 3（要停下來問）。
 """
 
 import argparse
@@ -4465,6 +4712,10 @@ import re
 
 LATIN_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9.+#'-]*")
 NUMBER_TOKEN = re.compile(r"\d[\d,.:/%]*|[零〇一二兩三四五六七八九十百千萬億]+(?=[個年月日號點元塊分秒歲倍成次位人台張%])")
+NO_CHANGES_LABEL = "全部無誤（no_changes）"
+NO_CHANGES_LINE = re.compile(r"^\s*- \[([ xX])\] " + re.escape(NO_CHANGES_LABEL), re.MULTILINE)
+NOT_RUN_STATUS = "未載入詞表，本次未審查，不能判為沒有疑慮。"
+EXIT_STOP = 3
 
 
 def read_terms(path: Path | None, explicit: list[str]) -> list[str]:
@@ -4503,14 +4754,57 @@ def markdown_cell(text: str) -> str:
     return text.replace("|", "\\|").replace("\n", " ")
 
 
+def table_rows(report: str) -> list[list[str]]:
+    """讀回報表的資料列（略過表頭與分隔列），每列是去掉前後空白的儲存格。"""
+    rows = []
+    for line in report.splitlines():
+        if not line.startswith("|") or line.startswith("| 段號") or set(line) <= set("|- "):
+            continue
+        cells = [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", line)[1:-1]]
+        if cells:
+            rows.append(cells)
+    return rows
+
+
+def review_decision(report: str) -> tuple[str, list[list[str]]]:
+    """判讀使用者填好的報表，回傳 (狀態, 有填修正的列)。
+
+    狀態：no_changes（只勾全部無誤）、has_changes（有填確認後文字、沒勾全部無誤）、
+    conflict（勾了又填修正）、unfilled（都沒填）、not-run（沒審查也沒有任何列）。
+    """
+    rows = table_rows(report)
+    changed = [row for row in rows if len(row) >= 5 and row[4]]
+    match = NO_CHANGES_LINE.search(report)
+    checked = bool(match and match.group(1) in "xX")
+    if NOT_RUN_STATUS in report and not rows:
+        return "not-run", changed
+    if checked and changed:
+        return "conflict", changed
+    if checked:
+        return "no_changes", changed
+    if changed:
+        return "has_changes", changed
+    return "unfilled", changed
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("src", type=Path)
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("src", type=Path, nargs="?")
+    parser.add_argument("--out", type=Path)
     parser.add_argument("--vocab", type=Path)
     parser.add_argument("--term", action="append", default=[])
     parser.add_argument("--auto", action="store_true", help="另外逐段列出英文字詞與數字")
+    parser.add_argument("--check", type=Path, metavar="REPORT",
+                        help="讀回使用者填好的確認表，印出 review_decision=…（不產生新報表）")
     args = parser.parse_args()
+    if args.check:
+        status, changed = review_decision(args.check.read_text(encoding="utf-8-sig"))
+        print(f"review_decision={status} changed_rows={len(changed)}")
+        for row in changed:
+            print(f"  段 {row[0]}：{row[2]} → {row[4]}")
+        return 0 if status in {"no_changes", "has_changes"} else EXIT_STOP
+    if args.src is None or args.out is None:
+        parser.error("產生確認表時要給字幕檔與 --out")
     if args.out.resolve() in {args.src.resolve(), args.vocab.resolve() if args.vocab else None}:
         parser.error("報表不能覆寫字幕或詞表")
     terms = read_terms(args.vocab, args.term)
@@ -4520,8 +4814,11 @@ def main() -> int:
         if args.auto:
             status += "自動候選只涵蓋英文與數字，人名、組織名、中文產品名仍要逐段補列。"
     else:
-        status = "未載入詞表，本次未審查，不能判為沒有疑慮。"
-    output = ["# 字幕術語確認表", "", status, "", "| 段號 | 時間碼 | 原文 | 命中詞 | 確認後文字 |", "| --- | --- | --- | --- | --- |"]
+        status = NOT_RUN_STATUS
+    output = ["# 字幕術語確認表", "", status, "",
+              f"- [ ] {NO_CHANGES_LABEL}：每一列都不用改時，把 [ ] 改成 [x] 就好，下面的表格不必再填。",
+              "  有任何一列要改，就不要勾這格，只在那一列的「確認後文字」填正確寫法。", "",
+              "| 段號 | 時間碼 | 原文 | 命中詞 | 確認後文字 |", "| --- | --- | --- | --- | --- |"]
     for number, timecode, body, matches in rows:
         cells = [number, timecode, body, "、".join(matches), ""]
         output.append("| " + " | ".join(markdown_cell(cell) for cell in cells) + " |")
@@ -4540,14 +4837,23 @@ AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_REVIEW_SUBTITLE_TERMS_PY_FB64
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/semantic_subtitles.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/semantic_subtitles.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SEMANTIC_SUBTITLES_PY_64D9391C93'
 #!/usr/bin/env python3
-"""以逐字相同的 JSON 字串陣列指定語意切點，只接受真實 word 邊界。"""
+"""以逐字相同的 JSON 字串陣列指定語意切點，只接受真實 word 邊界。
+
+輸出前補顯示時間：太短的字幕依字數給最短顯示時間（預設每秒 7 字、至少 0.8 秒），
+只往下一句開始前的空隙延長，不縮短、不跟下一句重疊。
+"""
 
 import argparse
 import json
 import math
 from pathlib import Path
 
-from resegment import ms_tc
+from resegment import ALL_PUNCT, char_w, ms_tc
+
+READ_RATE = 7.0         # 每秒約讀幾個中文字（英數字一個算半字）
+MIN_DISPLAY = 0.8       # 每段最短顯示秒數
+NEXT_GAP = 0.05         # 延長時與下一句至少留的空隙
+LAST_MAX_EXTEND = 1.0   # 最後一段最多往後延長幾秒（後面沒有下一句可以對照）
 
 
 def word_records(data: dict) -> list[dict]:
@@ -4591,12 +4897,43 @@ def semantic_entries(words: list[dict], parts: list[str]) -> list[tuple[float, f
     return entries
 
 
+def display_width(text: str) -> float:
+    """讀字量：中文一字算 1、英數字算 0.5，空白與標點不算。"""
+    return char_w("".join(ch for ch in text if ch not in ALL_PUNCT))
+
+
+def extend_display(entries: list[tuple[float, float, str]], rate: float = READ_RATE,
+                   min_display: float = MIN_DISPLAY) -> tuple[list[tuple[float, float, str]], int]:
+    """太短的字幕往後延長到讀得完；只用到下一句開始前的空隙，絕不縮短、不重疊。回傳 (新清單, 延長段數)。"""
+    if rate <= 0 or min_display < 0:
+        raise ValueError("--rate 必須大於 0，--min-display 不能是負數")
+    result, extended = [], 0
+    for index, (start, end, text) in enumerate(entries):
+        need = max(min_display, display_width(text) / rate)
+        if index + 1 < len(entries):
+            limit = entries[index + 1][0] - NEXT_GAP
+        else:
+            limit = end + LAST_MAX_EXTEND
+        new_end = min(start + need, limit)
+        if end - start < need and new_end > end:
+            result.append((start, new_end, text))
+            extended += 1
+        else:
+            result.append((start, end, text))
+    return result, extended
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("raw_json", type=Path)
     parser.add_argument("--segments", type=Path, help="只新增切點、不改原字的 JSON 字串陣列")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--dump", action="store_true", help="輸出原文與可用字元切點，不生成 SRT")
+    parser.add_argument("--rate", type=float, default=READ_RATE,
+                        help=f"延長顯示時間的讀字速度，每秒幾字（預設 {READ_RATE:g}）")
+    parser.add_argument("--min-display", type=float, default=MIN_DISPLAY,
+                        help=f"每段最短顯示秒數（預設 {MIN_DISPLAY:g}）")
+    parser.add_argument("--no-extend", action="store_true", help="不延長顯示時間，照 word 時間原樣輸出")
     args = parser.parse_args()
     try:
         if args.out.resolve() in {args.raw_json.resolve(), args.segments.resolve() if args.segments else None}:
@@ -4615,10 +4952,13 @@ def main() -> int:
             parser.error("生成 SRT 時必須指定 --segments")
         parts = json.loads(args.segments.read_text(encoding="utf-8-sig"))
         entries = semantic_entries(words, parts)
+        extended = 0
+        if not args.no_extend:
+            entries, extended = extend_display(entries, args.rate, args.min_display)
         text = "\n\n".join(f"{index}\n{ms_tc(start)} --> {ms_tc(end)}\n{body}"
                              for index, (start, end, body) in enumerate(entries, 1)) + "\n"
         args.out.write_text(text, encoding="utf-8")
-        print(f"segments={len(entries)} exact_text=yes boundary=word output={args.out}")
+        print(f"segments={len(entries)} exact_text=yes boundary=word extended={extended} output={args.out}")
         return 0
     except (OSError, ValueError, TypeError) as exc:
         print(f"STOP：{exc}")
@@ -4645,6 +4985,12 @@ smart_cut.py — auto-editor 包裝腳本
 - 剪完用 ffmpeg blackdetect 掃一次黑畫面；有黑段就不交付，除非加
   --allow-black（只在確認原片本來就有黑畫面時使用）。
 - --trial 只剪一段樣本（預設 45 秒）給人試聽，參數確認後再剪全片。
+- 可變幀率判斷：avg_frame_rate 與 r_frame_rate 用 Fraction 精確比對，差一點點
+  也算 VFR（容差比對曾漏判約 29.99999 fps 的螢幕錄影，剪到中段整片變黑）；
+  畫格間隔不均也算。--force-cfr 或 --cfr-fps 一律先轉固定幀率。
+- 來源沒有音軌就停（結束代碼 4）：去靜音靠聲音判斷，沒有聲音剪不出東西。
+- --temp-dir 只在系統碟空間不夠時用，而且要指到本機磁碟；指到雲端同步資料夾
+  就失去「先寫本機」的保護，腳本會拒絕。
 """
 import argparse
 from fractions import Fraction
@@ -4656,6 +5002,12 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+EXIT_BLACK = 3
+EXIT_NO_AUDIO = 4
+# 雲端同步資料夾的路徑特徵（比對整段資料夾名稱，不比對子字串）；--temp-dir 指到這些地方就拒絕
+CLOUD_SYNC_PARENTS = (("Library", "CloudStorage"), ("Library", "Mobile Documents"))
+CLOUD_SYNC_FOLDERS = ("Dropbox", "OneDrive", "Google Drive", "iCloud Drive")
 
 
 def check_deps() -> list[str]:
@@ -4711,18 +5063,31 @@ def inspect_frame_timing(path: Path) -> tuple[bool, str]:
     if any(interval <= 0 or not math.isfinite(interval) for interval in intervals):
         raise ValueError("視訊時間戳未嚴格遞增")
     interval_variable = bool(intervals) and max(intervals) - min(intervals) > max(0.001, min(intervals) * 0.05)
-    rates = []
-    for key in ("avg_frame_rate", "r_frame_rate"):
-        try:
-            rate = Fraction(streams[0].get(key, "0/1"))
-        except (ValueError, ZeroDivisionError):
-            continue
-        if 0 < rate <= 240:
-            rates.append(rate)
-    if not rates:
+    average = read_rate(streams[0], "avg_frame_rate")
+    nominal = read_rate(streams[0], "r_frame_rate")
+    # 精確比對，不設容差：0.01 fps 的容差曾讓 29.99999 fps 的螢幕錄影漏判，auto-editor 剪到中段開始全黑
+    rate_variable = average is not None and nominal is not None and average != nominal
+    target = pick_target_rate(average, nominal)
+    return interval_variable or rate_variable or streams[0].get("index", 0) != 0, str(target)
+
+
+def read_rate(stream: dict, key: str) -> Fraction | None:
+    """讀 ffprobe 的幀率欄位；0/0、N/A 或非正值回傳 None（等於沒有資料）。"""
+    try:
+        rate = Fraction(str(stream.get(key, "0/1")))
+    except (ValueError, ZeroDivisionError):
+        return None
+    return rate if rate > 0 else None
+
+
+def pick_target_rate(average: Fraction | None, nominal: Fraction | None) -> Fraction:
+    """選固定幀率前處理的目標：兩者相差 1% 內取名義幀率（例如 30.0001 對 30 就用 30），否則取平均幀率。"""
+    sane = [rate for rate in (average, nominal) if rate is not None and rate <= 240]
+    if not sane:
         raise ValueError("無法取得合理的目標幀率")
-    rate_variable = len(rates) == 2 and abs(float(rates[0] - rates[1])) > 0.01
-    return interval_variable or rate_variable or streams[0].get("index", 0) != 0, str(rates[0])
+    if average in sane and nominal in sane and abs(average - nominal) <= nominal / 100:
+        return nominal.limit_denominator(1001)
+    return sane[0].limit_denominator(1001)
 
 
 def convert_to_constant_rate(source: Path, output: Path, frame_rate: str) -> None:
@@ -4841,13 +5206,50 @@ def trial_path(out: Path) -> Path:
     return out.with_name(f"{out.stem}.trial{out.suffix or '.mp4'}")
 
 
+def cloud_sync_marker(path: Path) -> str | None:
+    """路徑在雲端同步資料夾裡就回傳命中的資料夾名稱，否則回傳 None。"""
+    parts = path.parts
+    for left, right in zip(parts, parts[1:]):
+        if (left, right) in CLOUD_SYNC_PARENTS:
+            return f"{left}/{right}"
+    for part in parts:
+        for name in CLOUD_SYNC_FOLDERS:
+            if part == name or part.startswith((f"{name}-", f"{name} (", f"{name} - ")):
+                return part
+    return None
+
+
+def resolve_temp_root(temp_dir: Path | None) -> Path | None:
+    """--temp-dir 只接受本機路徑；指到雲端同步資料夾會失去「先寫本機」的保護。"""
+    if temp_dir is None:
+        return None
+    root = temp_dir.expanduser().resolve()
+    marker = cloud_sync_marker(root)
+    if marker:
+        raise ValueError(f"--temp-dir 指到雲端同步資料夾（含「{marker}」）：{root}；請改指本機磁碟，或不加讓系統決定")
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def black_hint(forced_cfr: bool) -> str:
+    """黑畫面閘門擋下時的下一步建議。"""
+    if forced_cfr:
+        return "已經先轉固定幀率仍有黑段：檢查原片那幾段是不是本來就黑；確認是原片本來的黑畫面才加 --allow-black。"
+    return ("先加 --force-cfr 重跑（一律先轉固定幀率，可變幀率漏判時常見這種黑段）；"
+            "仍有黑段再檢查原片，確認原片本來就有黑畫面才加 --allow-black。")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="智能剪口播：去除靜音片段")
     ap.add_argument("input", type=Path, help="輸入影片檔")
     ap.add_argument("--out", type=Path, required=True, help="輸出影片檔")
     ap.add_argument("--margin", default="0.2s", help="每段語音前後保留秒數，預設 0.2s")
     ap.add_argument("--threshold", default="0.04", help="音量門檻，預設 0.04")
-    ap.add_argument("--cfr-fps", help="明確指定 VFR 前處理的目標幀率，例如 24000/1001")
+    ap.add_argument("--cfr-fps", help="指定固定幀率前處理的目標幀率，例如 24000/1001；有給就一律先轉")
+    ap.add_argument("--force-cfr", action="store_true",
+                    help="不論偵測結果，一律先轉固定幀率再剪（黑畫面閘門擋下時加這個重跑）")
+    ap.add_argument("--temp-dir", type=Path,
+                    help="本機暫存根目錄，預設系統暫存區；只在系統碟空間不夠時用，不可指到雲端同步資料夾")
     ap.add_argument("--trial", action="store_true",
                     help="只剪一段樣本，寫到 <out 主檔名>.trial.mp4，給人試聽確認參數")
     ap.add_argument("--trial-seconds", type=float, default=45.0, help="試剪樣本長度，預設 45 秒")
@@ -4876,8 +5278,17 @@ def main() -> None:
     if args.input.resolve() == args.out.resolve():
         raise SystemExit("輸出不能覆寫輸入影片")
     destination = trial_path(args.out) if args.trial else args.out
-    phase = "幀率檢查"
+    force_cfr = args.force_cfr or bool(args.cfr_fps)
+    phase = "暫存資料夾檢查"
     try:
+        temp_root = resolve_temp_root(args.temp_dir)
+        phase = "音軌檢查"
+        need_audio = "audio" in stream_types(args.input)
+        if not need_audio:
+            print(f"[ERR] {args.input} 沒有音軌，停止：去靜音是靠聲音判斷哪裡沒人講話，沒有聲音就無從剪起。"
+                  "這支素材請改用手動剪接，或先確認匯出時有沒有把聲音一起輸出。", file=sys.stderr)
+            sys.exit(EXIT_NO_AUDIO)
+        phase = "幀率檢查"
         variable_rate, target_rate = inspect_frame_timing(args.input)
         if args.cfr_fps:
             chosen_rate = Fraction(args.cfr_fps)
@@ -4885,8 +5296,7 @@ def main() -> None:
                 raise ValueError("目標幀率必須介於 0 與 240")
             target_rate = str(chosen_rate)
         dur_in = get_duration(args.input)
-        need_audio = "audio" in stream_types(args.input)
-        with tempfile.TemporaryDirectory(prefix="video-cfr-") as temp_directory:
+        with tempfile.TemporaryDirectory(prefix="video-cfr-", dir=temp_root) as temp_directory:
             temp = Path(temp_directory)
             editor_input = args.input
             reference_duration = dur_in
@@ -4899,10 +5309,11 @@ def main() -> None:
                 extract_sample(args.input, editor_input, start, args.trial_seconds, target_rate)
                 reference_duration = get_duration(editor_input)
                 keep = keep_args(keep_ranges, offset=start, length=reference_duration)
-            elif variable_rate:
+            elif variable_rate or force_cfr:
                 phase = "幀率前處理"
                 editor_input = temp / "source.mp4"
-                print(f"[INFO] 可變幀率前處理：目標 {target_rate} fps")
+                reason = "可變幀率" if variable_rate else "指定一律轉固定幀率"
+                print(f"[INFO] {reason}前處理：目標 {target_rate} fps（在本機暫存區轉檔，會多花一次全片重編碼的時間）")
                 convert_to_constant_rate(args.input, editor_input, target_rate)
             phase = "auto-editor 剪輯"
             temp_output = temp / f"cut{destination.suffix or '.mp4'}"
@@ -4921,10 +5332,11 @@ def main() -> None:
             if blacks:
                 listed = "、".join(f"{fmt(start)}–{fmt(end)}" for start, end in blacks[:10])
                 if not args.allow_black:
+                    converted = args.trial or variable_rate or force_cfr
                     print(f"[ERR] 剪輯結果有 {len(blacks)} 段黑畫面（{listed}），拒絕交付，"
-                          f"未寫入 {destination}。先檢查原片與幀率；確認原片本來就有黑畫面才加 --allow-black。",
+                          f"未寫入 {destination}。{black_hint(converted)}",
                           file=sys.stderr)
-                    sys.exit(3)
+                    sys.exit(EXIT_BLACK)
                 print(f"[WARN] 有 {len(blacks)} 段黑畫面（{listed}），因 --allow-black 仍交付")
             phase = "複製到目的地"
             deliver(temp_output, destination)
@@ -5042,7 +5454,8 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_groq.
 
 結束代碼（給 transcribe_preferred.py 判斷改走本機的原因）：
   0 成功；1 其他錯誤；3 壓縮後仍超過上傳上限；4 連不到 Groq（離線或沙盒擋網路）；
-  5 找不到 API key，或 key 無效（401／403）；6 大檔壓縮失敗（沒有 ffmpeg、暫存資料夾寫不進去，或檔案壞掉／沒有音軌）。
+  5 找不到 API key，或 key 無效（401／403）；6 大檔壓縮失敗（沒有 ffmpeg、暫存資料夾寫不進去，或檔案壞掉／沒有音軌）；
+  7 HTTP 429（請求太頻繁或額度用完）；8 HTTP 5xx（Groq 伺服器端錯誤，通常稍後再試即可）。
 """
 import argparse
 import json
@@ -5062,6 +5475,21 @@ EXIT_TOO_LARGE = 3
 EXIT_NETWORK = 4
 EXIT_NO_KEY = 5
 EXIT_COMPRESS = 6   # 壓縮失敗：沒有 ffmpeg、暫存資料夾寫不進去，或來源壞掉／沒有音軌
+EXIT_RATE_LIMIT = 7   # HTTP 429：請求太頻繁或免費額度用完
+EXIT_SERVER = 8       # HTTP 5xx：Groq 伺服器端錯誤
+
+
+def http_error_exit(code: int) -> int:
+    """把 Groq 的 HTTP 錯誤碼換成結束代碼，讓路由器回報得出是額度還是伺服器問題。"""
+    if code == 413:
+        return EXIT_TOO_LARGE
+    if code in (401, 403):
+        return EXIT_NO_KEY
+    if code == 429:
+        return EXIT_RATE_LIMIT
+    if 500 <= code <= 599:
+        return EXIT_SERVER
+    return 1
 
 
 def compress_audio(src: Path) -> Path:
@@ -5232,11 +5660,7 @@ def main() -> int:
     except urllib.error.HTTPError as e:
         err_body = e.read().decode("utf-8", errors="replace")
         print(f"[ERR] Groq API 錯誤 {e.code}：{err_body}", file=sys.stderr)
-        if e.code == 413:
-            return EXIT_TOO_LARGE
-        if e.code in (401, 403):
-            return EXIT_NO_KEY
-        return 1
+        return http_error_exit(e.code)
     except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
         print(
             f"[ERR] 連不到 Groq：{e}（離線，或 Agent 沙盒擋住網路）",
@@ -5526,6 +5950,8 @@ GROQ_EXIT_REASONS = {
     3: "groq-file-too-large-after-compression",
     5: "groq-key-missing-or-invalid",
     6: "groq-compress-failed-see-log",   # no ffmpeg, temp folder not writable, or a broken/silent source
+    7: "groq-rate-limit-or-quota-http-429",   # 額度：請求太頻繁或免費額度用完
+    8: "groq-server-error-http-5xx",          # 伺服器：Groq 端暫時故障，稍後再試通常就好
 }
 
 
@@ -5542,6 +5968,14 @@ def groq_failure_reason(code: int, env: dict[str, str] | None = None) -> str:
 def prompt_args(args: argparse.Namespace) -> list[str]:
     prompt_file = getattr(args, "prompt_file", None)
     return ["--prompt-file", str(prompt_file)] if prompt_file else []
+
+
+def silence_audio_args(args: argparse.Namespace) -> list[str]:
+    """給 resegment.py 做靜音留白的 --audio：預設就是送去轉錄的那支檔案（同一條時間軸）。"""
+    if getattr(args, "no_silence_align", False):
+        return []
+    audio = getattr(args, "audio", None) or args.input
+    return ["--audio", str(audio)]
 
 
 def cloud_is_approved(args: argparse.Namespace) -> bool:
@@ -5636,6 +6070,7 @@ def resegment_route(args: argparse.Namespace) -> int:
             str(args.raw_json),
             "--out",
             str(args.out),
+            *silence_audio_args(args),
         ],
         args.dry_run,
     )
@@ -5740,6 +6175,19 @@ def build_parser() -> argparse.ArgumentParser:
             "不給就維持各引擎原本行為。"
         ),
     )
+    parser.add_argument(
+        "--audio",
+        type=Path,
+        help=(
+            "給 resegment.py 做靜音留白對齊的音訊或影片；不給就用轉錄的輸入檔。"
+            "一定要和轉錄用的是同一條時間軸（通常就是剪好那支）。"
+        ),
+    )
+    parser.add_argument(
+        "--no-silence-align",
+        action="store_true",
+        help="不做靜音留白對齊（診斷或比對用；正式流程預設會做）。",
+    )
     parser.add_argument("--dry-run", action="store_true")
     return parser
 
@@ -5752,6 +6200,9 @@ def main() -> int:
         return 2
     if args.prompt_file and not args.prompt_file.is_file() and not args.dry_run:
         print(f"Prompt file does not exist: {args.prompt_file}", file=sys.stderr)
+        return 2
+    if args.audio and not args.audio.is_file() and not args.dry_run:
+        print(f"Audio file for silence alignment does not exist: {args.audio}", file=sys.stderr)
         return 2
     if not args.dry_run:
         args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -6235,8 +6686,11 @@ chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.
 # video-processing-automation/tests/test_media_regressions.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_media_regressions.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_media_regressions.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MEDIA_REGRESSIONS_PY_E0EC8D8595'
+import contextlib
 from fractions import Fraction
+import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -6255,6 +6709,7 @@ import resegment
 import review_subtitle_terms
 import semantic_subtitles
 import smart_cut
+import transcribe_groq
 import transcribe_local
 import transcribe_preferred
 import validate_srt
@@ -6532,6 +6987,130 @@ class FrameRateHandling(unittest.TestCase):
             self.assertEqual(Fraction(target), 24)
 
 
+class GroqHttpErrorCodes(unittest.TestCase):
+    def test_quota_and_server_errors_have_their_own_exit_codes(self):
+        self.assertEqual(transcribe_groq.http_error_exit(429), transcribe_groq.EXIT_RATE_LIMIT)
+        for code in (500, 502, 503, 504):
+            self.assertEqual(transcribe_groq.http_error_exit(code), transcribe_groq.EXIT_SERVER)
+        self.assertEqual(transcribe_groq.http_error_exit(413), transcribe_groq.EXIT_TOO_LARGE)
+        self.assertEqual(transcribe_groq.http_error_exit(401), transcribe_groq.EXIT_NO_KEY)
+        self.assertEqual(transcribe_groq.http_error_exit(400), 1)
+        self.assertEqual(len({transcribe_groq.EXIT_RATE_LIMIT, transcribe_groq.EXIT_SERVER, transcribe_groq.EXIT_TOO_LARGE,
+                              transcribe_groq.EXIT_NETWORK, transcribe_groq.EXIT_NO_KEY, transcribe_groq.EXIT_COMPRESS, 1}), 7)
+
+    def run_with_http_error(self, status):
+        import urllib.error
+        with tempfile.TemporaryDirectory() as directory:
+            audio = Path(directory) / "a.wav"
+            audio.write_bytes(b"RIFF0000WAVE")
+            error = urllib.error.HTTPError(transcribe_groq.GROQ_URL, status, "error", {}, io.BytesIO(b'{"error":"x"}'))
+            argv = ["transcribe_groq", str(audio), "--out", str(Path(directory) / "a.groq.json")]
+            with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-placeholder"}), \
+                 mock.patch.object(sys, "argv", argv), \
+                 mock.patch.object(transcribe_groq.urllib.request, "urlopen", side_effect=error), \
+                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                return transcribe_groq.main()
+
+    def test_main_returns_distinct_codes_for_429_and_5xx(self):
+        self.assertEqual(self.run_with_http_error(429), 7)
+        self.assertEqual(self.run_with_http_error(503), 8)
+
+    def test_router_reason_tells_quota_from_server_error(self):
+        quota = transcribe_preferred.groq_failure_reason(7, {})
+        server = transcribe_preferred.groq_failure_reason(8, {})
+        self.assertIn("429", quota)
+        self.assertIn("quota", quota)
+        self.assertIn("5xx", server)
+        self.assertIn("server", server)
+
+
+class RouterSilenceAlignment(unittest.TestCase):
+    def resegment_command(self, **extra):
+        values = dict(input=Path("cut.wav"), out=Path("out.srt"), raw_json=Path("raw.json"), local_model="large-v3-turbo",
+                      language="zh", dry_run=True, traditional=False)
+        values.update(extra)
+        calls = []
+        with mock.patch.object(transcribe_preferred, "run_command",
+                               side_effect=lambda command, dry_run: calls.append(command) or 0):
+            self.assertEqual(transcribe_preferred.faster_whisper_route(SimpleNamespace(**values)), 0)
+        return next(command for command in calls if Path(command[1]).name == "resegment.py")
+
+    def test_transcribed_input_is_passed_as_audio_by_default(self):
+        command = self.resegment_command()
+        self.assertEqual(command[command.index("--audio") + 1], "cut.wav")
+
+    def test_explicit_audio_wins(self):
+        command = self.resegment_command(audio=Path("cut.mp4"))
+        self.assertEqual(command[command.index("--audio") + 1], "cut.mp4")
+
+    def test_alignment_can_be_switched_off(self):
+        self.assertNotIn("--audio", self.resegment_command(no_silence_align=True))
+
+    def test_cli_parses_new_options(self):
+        args = transcribe_preferred.build_parser().parse_args(["in.wav", "--out", "o.srt", "--audio", "cut.mp4"])
+        self.assertEqual(args.audio, Path("cut.mp4"))
+        self.assertFalse(args.no_silence_align)
+
+
+class EnglishFillerWords(unittest.TestCase):
+    def test_english_discourse_markers_are_not_orphan_tails(self):
+        for marker in (" So,", " Well,", " Okay,", " so,"):
+            chunks = [[word(" I", 0, 0.2), word(" think", 0.2, 0.5)], [word(marker, 0.6, 0.8), word(" next", 0.9, 1.2)]]
+            result = resegment.merge_orphan_sentence_tails([list(chunk) for chunk in chunks])
+            self.assertEqual(len(result[0]), 2, marker)
+
+    def test_real_short_tail_is_still_rescued(self):
+        # 半形句點不在標點集裡，所以對照組用逗號
+        chunks = [[word(" the", 0, 0.2), word(" next", 0.2, 0.5)], [word(" one,", 0.6, 0.8), word(" then", 0.9, 1.2)]]
+        self.assertEqual(len(resegment.merge_orphan_sentence_tails(chunks)[0]), 3)
+
+    def test_nearby_marker_does_not_block_a_cut(self):
+        words = [word(" done", 0, 0.5), word(" Right,", 0.6, 0.9)]
+        self.assertFalse(resegment.has_nearby_punctuation(words, 0))
+        self.assertTrue(resegment.has_nearby_punctuation([word(" done", 0, 0.5), word(" it,", 0.6, 0.9)], 0))
+
+
+class SemanticDisplayTime(unittest.TestCase):
+    def test_short_cue_extends_only_into_the_gap(self):
+        entries = [(0.0, 0.3, "這是七個字的句子"), (0.9, 3.0, "下一句話已經夠長了吧")]
+        result, extended = semantic_subtitles.extend_display(entries)
+        self.assertEqual(extended, 1)
+        self.assertAlmostEqual(result[0][1], 0.85)        # 需要 8/7 秒，但下一句 0.9 秒開始，留 0.05 秒
+        self.assertEqual(result[1], entries[1])
+
+    def test_cue_gets_minimum_display_when_room_allows(self):
+        result, _ = semantic_subtitles.extend_display([(0.0, 0.2, "好"), (5.0, 6.0, "下一句")])
+        self.assertAlmostEqual(result[0][1], 0.8)
+        result, _ = semantic_subtitles.extend_display([(0.0, 0.2, "這段字很多所以要比較久才能讀完喔")], rate=7.0)
+        self.assertAlmostEqual(result[0][1], 1.2)          # 最後一段最多往後延 1 秒
+
+    def test_never_shrinks_or_overlaps(self):
+        entries = [(0.0, 0.5, "很長很長很長很長很長的一句"), (0.5, 0.7, "緊接"), (2.0, 2.5, "末")]
+        result, _ = semantic_subtitles.extend_display(entries)
+        for (start, end, _), (old_start, old_end, _) in zip(result, entries):
+            self.assertEqual(start, old_start)
+            self.assertGreaterEqual(end, old_end)
+        for current, following in zip(result, result[1:]):
+            self.assertLessEqual(current[1], following[0])
+
+    def test_english_counts_as_half_width_and_punctuation_is_free(self):
+        self.assertEqual(semantic_subtitles.display_width("Hi，你好。"), 3.0)
+
+    def test_cli_writes_extended_times(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw, parts, out = root / "raw.json", root / "segments.json", root / "semantic.srt"
+            raw.write_text(json.dumps({"words": [word("好", 0, 0.2), word("下一句", 3.0, 4.0)]}), encoding="utf-8")
+            parts.write_text(json.dumps(["好", "下一句"]), encoding="utf-8")
+            argv = ["semantic", str(raw), "--segments", str(parts), "--out", str(out)]
+            with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(semantic_subtitles.main(), 0)
+            self.assertIn("00:00:00,000 --> 00:00:00,800", out.read_text(encoding="utf-8"))
+            with mock.patch.object(sys, "argv", [*argv, "--no-extend"]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(semantic_subtitles.main(), 0)
+            self.assertIn("00:00:00,000 --> 00:00:00,200", out.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MEDIA_REGRESSIONS_PY_E0EC8D8595
@@ -6539,13 +7118,18 @@ AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MEDIA_REGRESSIONS_PY_E0EC8
 # video-processing-automation/tests/test_processing_gates.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_processing_gates.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_processing_gates.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_PROCESSING_GATES_PY_74FFC5024F'
-"""交付閘門的回歸測試：本機暫存再複製、黑畫面、試剪、提示檔、詞彙防重複、字型、直式版。"""
+"""交付閘門的回歸測試：本機暫存再複製、黑畫面、試剪、提示檔、詞彙防重複、字型、直式版、
+幀率精確比對、沒有音軌就停、暫存資料夾、短片先寫本機、專有名詞確認表的全部無誤欄。"""
 
+import contextlib
+import io
+import json
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+from fractions import Fraction
 from types import SimpleNamespace
 import unittest
 from unittest import mock
@@ -6554,6 +7138,7 @@ SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
 
 import apply_vocab
+import clip_cut
 import font_check
 import make_vertical
 import review_subtitle_terms
@@ -6754,6 +7339,227 @@ class VerticalVersion(unittest.TestCase):
             width, height, duration = make_vertical.probe(output)
             self.assertEqual((width, height), (180, 320))
             self.assertAlmostEqual(duration, 1.0, delta=0.2)
+
+
+class FrameRateExactComparison(unittest.TestCase):
+    def probe(self, avg, nominal, count=8):
+        data = {"streams": [{"index": 0, "avg_frame_rate": avg, "r_frame_rate": nominal}],
+                "frames": [{"best_effort_timestamp_time": str(index / 30)} for index in range(count)]}
+        with mock.patch.object(smart_cut.subprocess, "run", return_value=SimpleNamespace(stdout=json.dumps(data))):
+            return smart_cut.inspect_frame_timing(Path("input.mp4"))
+
+    def test_tiny_rate_difference_is_vfr_and_targets_nominal_rate(self):
+        # 回歸：avg 30.0001 對 r 30，舊的 0.01 容差會判成固定幀率
+        self.assertEqual(self.probe("300001/10000", "30/1"), (True, "30"))
+
+    def test_identical_rates_stay_cfr(self):
+        self.assertEqual(self.probe("30000/1001", "30000/1001"), (False, "30000/1001"))
+
+    def test_missing_rate_fields_do_not_claim_vfr(self):
+        self.assertEqual(self.probe("0/0", "30/1"), (False, "30"))
+
+    def test_far_apart_rates_target_average(self):
+        self.assertEqual(smart_cut.pick_target_rate(Fraction(47, 2), Fraction(60)), Fraction(47, 2))
+        self.assertEqual(smart_cut.pick_target_rate(Fraction(25), Fraction(1000)), 25)
+        with self.assertRaises(ValueError):
+            smart_cut.pick_target_rate(None, None)
+
+
+def smart_cut_patches(stack, source_has_audio=True, variable=False, black=(), converted=None):
+    """共用的 smart_cut.main 假環境；converted 收集被要求轉固定幀率的目標路徑。"""
+
+    def fake_editor(command):
+        Path(command[command.index("-o") + 1]).write_bytes(b"cut")
+        return 0
+
+    def fake_convert(source, target, rate):
+        if converted is not None:
+            converted.append((target, rate))
+        target.write_bytes(b"cfr")
+
+    stack.enter_context(mock.patch.object(smart_cut, "check_deps", return_value=["auto-editor"]))
+    stack.enter_context(mock.patch.object(smart_cut, "inspect_frame_timing", return_value=(variable, "30")))
+    stack.enter_context(mock.patch.object(smart_cut, "convert_to_constant_rate", side_effect=fake_convert))
+    editor = stack.enter_context(mock.patch.object(smart_cut.subprocess, "call", side_effect=fake_editor))
+    kinds = {"video", "audio"} if source_has_audio else {"video"}
+    stack.enter_context(mock.patch.object(smart_cut, "stream_types", return_value=kinds))
+    stack.enter_context(mock.patch.object(smart_cut, "detect_black_segments", return_value=list(black)))
+    stack.enter_context(mock.patch.object(smart_cut, "get_duration", return_value=60.0))
+    return editor
+
+
+class SmartCutForceCfrAndGates(unittest.TestCase):
+    def run_main(self, extra, **options):
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory, True)
+        source, output = Path(directory) / "in.mp4", Path(directory) / "out.mp4"
+        source.write_bytes(b"source")
+        stderr = io.StringIO()
+        with contextlib.ExitStack() as stack:
+            editor = smart_cut_patches(stack, **options)
+            stack.enter_context(mock.patch.object(sys, "argv", ["smart_cut", str(source), "--out", str(output), *extra]))
+            stack.enter_context(contextlib.redirect_stderr(stderr))
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            code = 0
+            try:
+                smart_cut.main()
+            except SystemExit as stopped:
+                code = stopped.code
+        return code, output, editor, stderr.getvalue()
+
+    def test_force_cfr_converts_even_when_probe_says_constant(self):
+        converted = []
+        code, output, _, _ = self.run_main(["--force-cfr"], converted=converted)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(converted), 1)
+        self.assertTrue(output.exists())
+
+    def test_cfr_fps_alone_also_forces_conversion(self):
+        converted = []
+        self.run_main(["--cfr-fps", "24000/1001"], converted=converted)
+        self.assertEqual([rate for _, rate in converted], ["24000/1001"])
+
+    def test_constant_rate_without_flags_is_not_converted(self):
+        converted = []
+        self.run_main([], converted=converted)
+        self.assertEqual(converted, [])
+
+    def test_black_gate_suggests_force_cfr_rerun(self):
+        code, output, _, stderr = self.run_main([], black=[(4.0, 6.0)])
+        self.assertEqual(code, smart_cut.EXIT_BLACK)
+        self.assertIn("--force-cfr", stderr)
+        self.assertFalse(output.exists())
+
+    def test_black_gate_after_forced_cfr_points_at_source(self):
+        _, _, _, stderr = self.run_main(["--force-cfr"], black=[(4.0, 6.0)])
+        self.assertNotIn("先加 --force-cfr", stderr)
+        self.assertIn("原片", stderr)
+
+    def test_source_without_audio_stops_before_editing(self):
+        code, output, editor, stderr = self.run_main([], source_has_audio=False)
+        self.assertEqual(code, smart_cut.EXIT_NO_AUDIO)
+        self.assertIn("沒有音軌", stderr)
+        editor.assert_not_called()
+        self.assertFalse(output.exists())
+
+    def test_temp_dir_on_cloud_sync_folder_is_refused(self):
+        for path in ("~/Library/CloudStorage/GoogleDrive-x/temp", "/Volumes/x/Dropbox/temp",
+                     "~/Library/Mobile Documents/com~apple~CloudDocs/tmp", "~/OneDrive - Org/tmp"):
+            with self.assertRaises(ValueError):
+                smart_cut.resolve_temp_root(Path(path))
+        # 只是名字裡有這些字的本機資料夾不算
+        self.assertIsNone(smart_cut.cloud_sync_marker(Path("/private/tmp/-Users-x-Library-CloudStorage-GoogleDrive-y/scratch")))
+        self.assertIsNone(smart_cut.cloud_sync_marker(Path("/Volumes/Work/dropbox-export/tmp")))
+        code, _, editor, stderr = self.run_main(["--temp-dir", "/tmp/Dropbox/smart-cut"])
+        self.assertEqual(code, 1)
+        self.assertIn("--temp-dir", stderr)
+        editor.assert_not_called()
+
+    def test_local_temp_dir_holds_the_working_files(self):
+        with tempfile.TemporaryDirectory() as root:
+            seen = []
+            original = smart_cut.tempfile.TemporaryDirectory
+
+            def spy(*args, **kwargs):
+                seen.append(kwargs.get("dir"))
+                return original(*args, **kwargs)
+
+            with mock.patch.object(smart_cut.tempfile, "TemporaryDirectory", side_effect=spy):
+                code, output, _, _ = self.run_main(["--temp-dir", root])
+            self.assertEqual(code, 0)
+            self.assertEqual(seen, [Path(root).resolve()])
+            self.assertTrue(output.exists())
+
+
+class ClipCutLocalFirst(unittest.TestCase):
+    def test_short_is_written_to_local_temp_then_copied(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, srt, out_dir = root / "cut.mp4", root / "cut.srt", root / "drive" / "short-tmp"
+            source.write_bytes(b"video")
+            srt.write_text("1\n00:00:01,000 --> 00:00:02,000\n開頭。\n", encoding="utf-8")
+            written = []
+
+            def fake_cut(input_mp4, segments, out_mp4, fade=0.03):
+                written.append(out_mp4)
+                out_mp4.write_bytes(b"short-video")
+
+            argv = ["clip_cut", "--input-mp4", str(source), "--input-srt", str(srt),
+                    "--segments", "00:00:01-00:00:03", "--out-dir", str(out_dir)]
+            with mock.patch.object(sys, "argv", argv), \
+                 mock.patch.object(clip_cut, "check_deps"), \
+                 mock.patch.object(clip_cut, "get_duration", return_value=10.0), \
+                 mock.patch.object(clip_cut, "cut_video", side_effect=fake_cut), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                clip_cut.main()
+            self.assertNotEqual(written[0].parent, out_dir)
+            self.assertFalse(written[0].parent.exists())
+            self.assertEqual((out_dir / "short.mp4").read_bytes(), b"short-video")
+            self.assertTrue((out_dir / "short.srt").exists())
+
+    def test_empty_temp_output_is_not_delivered(self):
+        with tempfile.TemporaryDirectory() as directory:
+            empty, target = Path(directory) / "empty.mp4", Path(directory) / "out" / "short.mp4"
+            empty.write_bytes(b"")
+            with self.assertRaises(ValueError):
+                clip_cut.deliver(empty, target)
+            self.assertFalse(target.exists())
+
+
+class TermReviewNoChanges(unittest.TestCase):
+    SRT = "1\n00:00:00,000 --> 00:00:01,000\n用 Codex 跑\n\n2\n00:00:01,000 --> 00:00:02,000\n下一段\n"
+
+    def make_report(self, directory):
+        source, report = Path(directory) / "cleaned.srt", Path(directory) / "term-review.md"
+        source.write_text(self.SRT, encoding="utf-8")
+        with mock.patch.object(sys, "argv", ["review", str(source), "--out", str(report), "--auto"]), \
+             contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(review_subtitle_terms.main(), 0)
+        return report
+
+    def check(self, report):
+        with mock.patch.object(sys, "argv", ["review", "--check", str(report)]), \
+             contextlib.redirect_stdout(io.StringIO()) as out:
+            code = review_subtitle_terms.main()
+        return code, out.getvalue()
+
+    def test_report_starts_with_unchecked_no_changes_box(self):
+        with tempfile.TemporaryDirectory() as directory:
+            text = self.make_report(directory).read_text(encoding="utf-8")
+            self.assertIn("- [ ] 全部無誤（no_changes）", text)
+            self.assertLess(text.index("no_changes"), text.index("| 段號"))
+
+    def test_untouched_report_stops(self):
+        with tempfile.TemporaryDirectory() as directory:
+            code, out = self.check(self.make_report(directory))
+            self.assertEqual(code, review_subtitle_terms.EXIT_STOP)
+            self.assertIn("review_decision=unfilled", out)
+
+    def test_ticked_box_lets_the_run_continue(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = self.make_report(directory)
+            report.write_text(report.read_text(encoding="utf-8").replace("- [ ] 全部無誤", "- [x] 全部無誤"),
+                              encoding="utf-8")
+            code, out = self.check(report)
+            self.assertEqual(code, 0)
+            self.assertIn("review_decision=no_changes", out)
+
+    def test_filled_correction_and_conflict(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = self.make_report(directory)
+            filled = report.read_text(encoding="utf-8").replace("英文:Codex |  |", "英文:Codex | 用 CodeX 跑 |")
+            report.write_text(filled, encoding="utf-8")
+            code, out = self.check(report)
+            self.assertEqual(code, 0)
+            self.assertIn("review_decision=has_changes changed_rows=1", out)
+            report.write_text(filled.replace("- [ ] 全部無誤", "- [x] 全部無誤"), encoding="utf-8")
+            code, out = self.check(report)
+            self.assertEqual(code, review_subtitle_terms.EXIT_STOP)
+            self.assertIn("review_decision=conflict", out)
+
+    def test_not_run_report_cannot_be_waved_through(self):
+        report = "# 字幕術語確認表\n\n" + review_subtitle_terms.NOT_RUN_STATUS + "\n\n- [x] 全部無誤（no_changes）：…\n"
+        self.assertEqual(review_subtitle_terms.review_decision(report)[0], "not-run")
 
 
 if __name__ == "__main__":

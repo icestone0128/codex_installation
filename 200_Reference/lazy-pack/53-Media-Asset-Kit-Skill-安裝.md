@@ -497,9 +497,9 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default; upstream's white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
-| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
-| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the whole film, or a rap battle, is made locally with `media-asset-kit` `film_mac.py run`, which runs upstream's `make_film.py` / `make_battle.py` unchanged and only swaps the NVIDIA-only tools for this Mac's (upstream's `h3_shot.py` on a GGUF ComfyUI, DMAD 4 steps by default; Breeze TTS 2 reference voices; Music 3; faster-whisper on the CPU), stopping at each of upstream's human gates (film: first-frame sheet, reference voices, H3 frame check, finished film) after that gate's self-checks; single upstream tools go through `film_mac.py tool`, the white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`, and `h3_local.py` only for quick prompt tests; the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; the upload pack follows upstream's upload-pack sub-skill and its `check_pack.py`, not `handoff-video-processing`, while post-production the template cannot do (still-image push-ins, dissolves, title cards, room tone) goes to `route-video-processing`; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine, or on an Apple Silicon Mac with 64 GB of unified memory where `film_mac.py check` lists no missing component for the stages to run; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, then `film` one upstream gate segment per call), or local + Colab together (`hybrid`); on a 64 GB Apple Silicon Mac only when many shots must be finished fast, otherwise that Mac uses `gen-local-ai-film` through `film_mac.py`; character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
+| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason; a whole AI short drama or rap battle on that Mac is `gen-local-ai-film` through `film_mac.py`, not this row); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
 
@@ -842,7 +842,7 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.22.0"
+  version: "0.23.0"
   last-updated: "2026-11-27"
 ---
 
@@ -887,7 +887,7 @@ metadata:
 - 要在 Apple Silicon Mac 本機改一張圖（Agent 沒有內建改圖工具，或照片不能上傳）：由 `image-generator` 的本機改圖路線呼叫本工具箱的 `edit`。
 - 要在 Apple Silicon Mac 本機從文字畫新圖（內容不能上傳、Codex 與 Gemini 都畫不出來，或短劇補兩者沒畫出來的定妝照與場景母版；生圖路線是 Codex → Gemini → 本機 Qwen，往下一個換之前先問使用者）：本工具箱的 `image`。
 - 要把 AI 短片（H3）的鏡頭放大到 1080p，這台是 Apple Silicon Mac：本工具箱的 `upscale`（NVIDIA 電腦照上游的 RTX VSR／FlashVSR）。
-- 難拍的鏡頭先用 Blender 排位置與運鏡。
+- 難拍的鏡頭先用 Blender 排位置與運鏡（使用者說「布置圖」「鎖座位」「排鏡位」「blockout」「提示詞包」「預演」也是這一項，照上游 blender-previs 子技能做；逐鏡布置圖拼總覽用 `scripts/layout_sheet.py`）。
 
 ## 什麼時候不要用
 
@@ -953,7 +953,8 @@ python3 "$K" image --prompt "Studio photo of ..., plain light grey background. N
 python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_local.py" --first-frame first.png --prompt-file shot.txt --secs 5 --out out/h3/S1   # 本機 H3，見 references/h3-local.md
 python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_upstream.py" make_whitemodel ref.mp4 --out wm.mp4 --size 672x384   # 上游工具原封不動在 Mac 跑（h3_shot、h3_edit、face_refine 同理）
 python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json   # 台詞換字，job.json 照上游 vc_swap.py
-python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac.py" run <片或對決資料夾> [階段…] [--h3-size 672x384]   # 一個指令跑上游整支片／整場對決，每次跑到上游的下一個人工關卡、跑完那一關的自審就停（new 開新資料夾，check 看缺哪個元件，qa 重跑某一關的自審）
+python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac.py" run <片或對決資料夾> [階段…] [--h3-size 672x384] [--ver N]   # 一個指令跑上游整支片／整場對決，每次跑到上游的下一個人工關卡、跑完那一關的自審就停（new 開新資料夾，check 看缺哪個元件，qa 重跑某一關的自審）
+python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_subs.py" <片資料夾>   # 短片的上架字幕 youtube/<片名>.srt 與給 codex-review 的台詞字卡（從 out/post/edl.json）；人改過的 .srt 不覆蓋，要換加 --force
 python3 "$K" lora-dataset --ref bust.png --trigger ya_local --desc "a Taiwanese young woman of about 20 ..." --out lora/ya_ds   # Codex 畫 12 張訓練圖（改用 Gemini 先問使用者），訓練前逐張看
 python3 "$K" lora-train --dataset lora/ya_ds --name ya_local --out lora/ya --steps 800   # 512px 每步約 4 秒；之後 image --lora lora/ya/ya_local.safetensors
 python3 "$K" upscale clip.mp4 --shot near --out clip_1080.mp4    # 近景、中景：Apple 內建放大；全景、舞蹈改 --shot wide（FlashVSR+ 2 倍）；聲音原樣保留
@@ -1254,6 +1255,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json  
 - 要和 Agent 在 Blender 畫面上即時互動（排座位、調走位、截圖確認），裝 Blender MCP（LazyPack Item 02〈Blender MCP〉的安裝器；作者電腦 2026-11-27 已裝）：外掛開本機 `127.0.0.1:9876`，Agent 用 `get_scene_info`、`look`、`execute_blender_code` 操作。AntiGravity 的無人值守模式（`agy -p`）要先在它的共用允許清單放行本機工具（LazyPack Item 02 安裝器的 `--allow-antigravity-headless`；作者電腦 2026-11-27 已加，實測讀得到場景）。這台實測外掛啟動時自己開埠；上游的版本要手動按，Agent 連不上時在 3D 視窗按 N → MCP for Blender → Start MCP Server。外掛能在 Blender 裡跑任意 Python，動手前先看場景、存好檔。
 - 上游的 5.x API 踩坑表是在 5.2.1 LTS 量的，這台是 5.3.0；遇到 API 錯誤先查上游那張表。
 - 攝影機導引片接進本機 H3 的寫法見 [h3-local.md](h3-local.md)〈舞蹈與打鬥：白模動作參考〉的 `camera_video`（2026-11-27 實測可用）。版面圖當首幀參考：在 `film.json` 那一鏡加 `"layout": "<圖檔，相對片資料夾>"`，`codex_frames.py` 會把它附在最後，提示詞寫明只取機位和站位、不照抄方塊外觀（2026-11-27 試跑確認附上）。子技能還寫著舊預設（Qwen-Image 2.1、RTX VSR），以上游 `docs/` 與 `local-ai-short-film` 的對應章節為準。
+- 逐鏡布置圖算完後拼成一張總覽，檢查相鄰鏡沒有重複機位、順序讀得通（上游 blender-previs 要求這一步，它提到的 `make_sheet.py` 上游 repo 沒附）：`python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/layout_sheet.py" <布置圖資料夾> [--cols 4]`，輸出 `<資料夾>/_sheet.jpg`，每格標檔名。導引片怎麼接進 H3 與一個指令做片，見 [h3-local.md](h3-local.md)〈舞蹈與打鬥：白模動作參考〉最後兩點。
 - 授權：Blender 為 GPL，只約束程式本身；做出來的圖、影片與 `.blend` 屬於使用者。
 
 ## 本 skill 程式的授權
@@ -1366,9 +1368,10 @@ F="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac.py"
 python3 "$F" check                       # 每個階段要哪些元件、這台缺哪些（對決加 --battle）
 python3 "$F" new ~/films/作業            # 從上游範本開一支片（對決：new <資料夾> --battle）
 # 改 film.json（角色、場景、每一鏡、配樂、片尾；全景、舞蹈鏡加 "upscale": "wide"，上游沒有這個欄位）
-python3 "$F" run ~/films/作業 chars masters frames               # 第一次 → 人看首幀總覽
-python3 "$F" run ~/films/作業 voices h3                          # 第二次 → 人看 out/review/clips_*.jpg
-python3 "$F" run ~/films/作業 amb edl music ending cut review    # 第三次 → 人看完整成片
+python3 "$F" run ~/films/作業 chars masters frames               # 人工關卡 1 → 人看首幀總覽
+python3 "$F" run ~/films/作業 voices                             # 參考音關卡 → 人聽每個角色的參考音
+python3 "$F" run ~/films/作業 h3                                 # 人工關卡 2 → 人看 out/review/clips_*.jpg 與台詞聽寫
+python3 "$F" run ~/films/作業 amb edl music ending cut review    # 人工關卡 3 → codex-review、問題清單，人看完整成片
 python3 "$F" run ~/films/作業 --h3-size 672x384 --through-gates   # 試拍：使用者說這次直接做到好才加 --through-gates；H3 小尺寸快約 3.5 倍
 python3 "$F" qa ~/films/作業 h3                 # 修完、重拍完，重跑那一關的自審（見下方〈人工關卡與自審〉）
 python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一支上游工具（見下方〈跑單支上游工具〉）
@@ -1379,7 +1382,7 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 - 已經做好的 `out/` 檔案一律跳過，中斷後重跑同一個指令就會接著做；重做某一鏡照上游的做法（刪那個檔、換 seed）。
 - `run` 照上游的人工關卡分段，一次只跑到下一個關卡，跑完那一關的自審就停（2026-11-28 起；之前不給階段會一路跑完，上游的關卡與自審都被跳過）。做法見下方〈人工關卡與自審〉。
 - 沒給 `--h3-size` 時，只要有 `out/h3/<鏡>/clip.mp4` 小於 1344×768，`run` 就停下（不然試拍片段會被沿用、放大進成片）；確定要沿用才加 `--allow-preview-clips`。
-- 遠景小臉：`voices h3` 之後、放大之前，臉小於約 50px 的鏡跑 `h3_upstream.py face_refine …`（[h3-local.md](h3-local.md)〈遠景小臉修補〉），原片留底、修好的放回 `clip.mp4` 的位置，再接 `amb edl …`；`cut` 看到片段比放大檔新會重新放大。
+- 遠景小臉：`h3` 之後、放大之前，臉小於約 50px 的鏡跑 `h3_upstream.py face_refine …`（[h3-local.md](h3-local.md)〈遠景小臉修補〉），原片留底、修好的放回 `clip.mp4` 的位置，再接 `amb edl …`；`cut` 看到片段比放大檔新會重新放大。
 - `check` 另外印出實際用到的字型與上游副本的 commit。上游的子技能（`agent/`）與 `docs/` 也在同一份副本裡（`$MEDIA_KIT_HOME/h3/upstream`），在 Mac 上一律讀這份。
 
 ## 每個階段在這台怎麼跑
@@ -1407,25 +1410,43 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 
 ## 人工關卡與自審（照上游，2026-11-28）
 
-上游把一支片分成幾段，每段做完停下來給人看（範本 README 的人工關卡 1–3；rap-battle 子技能：每階段等使用者說「通過」，使用者說直接做到好才跳過，自檢照做）。給人看之前，上游要 agent 先跑完自審（`docs/04_自審清單.md`、rap-battle 的 `references/review-checklist.md`、對決範本 README 的工具表）。`make_film.py`／`make_battle.py` 自己只做其中一部分（接觸表、自己切鏡偵測、聲音檢查、DJ 句尾），其餘是上游手動跑的工具。`film_mac.py run` 現在把這些都做到：
+上游把一支片分成幾段，每段做完停下來給人看：範本 README 的人工關卡 1–3、docs/02 第 4 步「參考音聽一次，定案後不換」、rap-battle 子技能的七個階段（第 5 階段是使用者選定定妝照）；使用者說直接做到好才跳過，自檢照做。給人看之前，上游要 agent 先跑完自審（`docs/04_自審清單.md`、rap-battle 的 `references/review-checklist.md` 與 `video-spec.md`、對決範本 README 的工具表）。`make_film.py`／`make_battle.py` 自己只做其中一部分（接觸表、自己切鏡偵測、`review.py` 五遍、聲音檢查、DJ 句尾），而且失敗時多半只印出來、照樣往下；其餘是上游手動跑的工具。`film_mac.py run` 把這些都做到，並判讀上游只印不擋的結果：
 
-| 關卡（分段） | 片 | 對決 | 自動跑的上游工具 |
+| 關卡（分段） | 片 | 對決 | 自動跑的檢查 |
 | :-- | :-- | :-- | :-- |
-| 選歌 | — | `songtext yue` | 沒有工具，候選要人聽 |
-| 聽歌與 DJ | — | `songs dj audio` | `poly_check.py`（破音字，逐字查教育部辭典，字會送到辭典網站）、有 `dj_align.json` 時加 `--audio`、`lyric_audit.py A B`、`gap_check.py`（只比重唱或接過的歌）、`level_scan.py out/audio/mix.wav` |
-| 人工關卡 1 | `chars masters frames` | `chars scenes frames` | `split_frame_check.py out/first`；對決另跑 `finger_sheet.py` |
-| 人工關卡 2 | `voices h3` | `specs h3` | `clipcheck.py out`、`flashcheck.py --clips out`、`stutter.py check`（STUTTER 自動 `fix`）、`blurcheck.py --clips out`、`colordrift.py out`；對決另跑 `motion_check.py`、`finger_sheet.py --clips` |
-| 人工關卡 3 | `amb edl music ending cut review` | `cut review srt` | `preflight.py check <成片>`、`flashcheck.py <成片>`；片另跑 `framecheck.py`，對決另查手機版 ≤ 30 MB |
+| 選歌 | — | `songtext yue` | `poly_check.py` 文字模式（破音字：寫完歌詞與 DJ 口白就查，送去生歌前改；逐字查教育部辭典，字會送到辭典網站）；`voice_diff.py` 拿候選跟前幾場比聲紋 |
+| 聽歌與 DJ | — | `songs dj audio` | `poly_check.py`；新片先跑 `dj_align.py` 再跑 `poly_check.py --audio`（營利作品跳過，MMS_FA 不能商用）；`lyric_audit.py A B` 加上多唱字數比對與幻聽句；對齊被壓成 0.3 秒以下的句子；`gap_check.py`（只比用 `splice_resing.py` 接回的歌）；`level_scan.py out/audio/mix.wav`；`voice_diff.py` |
+| 參考音 | `voices` | — | 每個有台詞的角色都有 `out/voice/ref_<角色>.wav`，列出來給人聽 |
+| 定妝 | — | `chars scenes` | 沒有工具，使用者選定三人定妝照與擂台才畫首幀 |
+| 人工關卡 1 | `chars masters frames` | `frames` | `split_frame_check.py out/first`；對決另跑 `finger_sheet.py` |
+| 人工關卡 2 | `h3` | `specs h3` | 缺片檢查（有 `spec.json` 沒 `clip.mp4`，或 spec 比片新）；`h3_shot.py` 的提示詞警告；`clipcheck.py`、`flashcheck.py --clips`、`stutter.py check`（STUTTER 自動 `fix`）、`blurcheck.py`、`colordrift.py`；片另查 `voice_picks.json`（聽寫沒有一字不差的句子）；對決另跑 `motion_check.py`、嘴部量測、`finger_sheet.py --clips`。對決在 `specs` 跑完、拍之前，先用 `h3_shot.py --dry-run` 檢查每一鏡的提示詞，有上游會拒拍的錯誤就停 |
+| 人工關卡 3 | `amb edl music ending cut review` | `cut review srt` | `preflight.py check`、成片 `flashcheck.py`、手機版 ≤ 30 MB；片另判讀 `review.py` 五遍的結果、跑 `pron_guard.py --all-asr`、`framecheck.py`（每 0.5 秒一格、640 寬）；對決另把成片與手機版抽出音軌跑 `level_scan.py`，並量 A 最後一句與殺句之後 3 秒有沒有掉到無聲；最後建 `out/review/qa/issues.md`（問題清單）與 `out/review/acceptance.md`（驗收紀錄） |
 
-- 每段跑完印出 `GATE：`（要人看什麼、下一段的指令）就停，不給階段也一樣；開頭單獨的 `audio` 只重新混音，可以和 `specs h3` 或 `cut review srt` 一起跑（跟 `colab film` 的規則相同）。報告寫在 `out/review/qa/<關卡>.md`，每支工具的完整輸出在同一個資料夾。
-- 結果分三種。**要修**：上游規定要修到 0 的，有閃爍、修完還在的 STUTTER、SHAKE、BLUR、`gap_check` 的 ⚠、手機版超過 30 MB、`preflight` 不通過，以及沒跑成的工具（不能當成通過）；`run` 以 5 結束，加了 `--through-gates` 也停。**要人看**：疑似拼圖、自己切鏡、顏色漂移、動作量過低、手指放大表、聽寫與音量稽核、`preflight` 的待簽核，報告列出要開哪個檔。**通過**。
+- 每段跑完印出 `GATE：`（要人看什麼、下一段的指令；指令帶著這次用的 `--engines`、`--h3-size`、`--ver`、`--allow-…`）就停，不給階段也一樣；最後一段、加了 `--through-gates` 也會印最後那一關（人看完整成片、寫驗收紀錄才算交片）。只跑 `specs` 這種還沒做出要看的東西的，不印。開頭單獨的 `audio` 只重新混音，可以和 `specs h3` 或 `cut review srt` 一起跑（跟 `colab film` 的規則相同）。報告寫在 `out/review/qa/<關卡>.md`，每支工具的完整輸出在同一個資料夾。
+- 結果分三種。**要修**：上游規定要修到 0 的，有缺片、閃爍、修完還在的 STUTTER、SHAKE、BLUR、接歌的人聲破洞、黑畫面、定格、響度不合、台詞重疊、台詞被鏡尾切掉、A 最後一句或殺句之後掉到無聲、手機版超過 30 MB、`preflight` 不通過，以及沒跑成或沒檢查完的工具（印出 Traceback、沒印出它自己的總結行，或上游自己寫「不算通過」；這些工具出錯時常常也以 1 結束，跟「有找到問題」同一個代碼，不能只看結束代碼）；`run` 以 5 結束，加了 `--through-gates` 也停。**要人看**：疑似拼圖、提示詞警告、自己切鏡、顏色漂移、動作量過低、嘴部排名、手指放大表、聽寫與讀音稽核、音量破洞、`preflight` 的待簽核、問題清單與 codex-review，報告列出要開哪個檔。**通過**。
+- 人工關卡 3 交給人之前，Agent 先照上游的常退件清單（docs/04）或對決的 review-checklist 一張張看完、修完，至少看一張 100% 原尺寸全幀；送 codex-review（`local-ai-short-film` 的 production-flow〈外部審核〉，每支片第一次送審前先問使用者），問題寫進 `issues.md`；最後請人看完整成片，結果寫進 `acceptance.md`（沒量的寫「沒量」）。`preflight` 待簽核的項目，報告裡印出含 `--out` 的完整簽核指令；不帶 `--out` 簽，簽核會寫到別的資料夾、自審永遠讀不到。
+- 只審成片用到的鏡：對決照 `out/h3/timeline.json`，片照 `film.json` 的 `shots`；`amb` 階段的 `<鏡>_amb`（只用它的聲音）與舊的鏡資料夾不審；設了 `ONLY=`（上游重拍幾鏡的做法）就只審那幾鏡。鏡號直接交給 `clipcheck`、`flashcheck --clips`、`blurcheck`、`colordrift`、`stutter`。提示詞警告每鏡只看比它的 `spec.json` 新的那一份（拍的時候存的，沒有就看拍之前檢查的）；兩份都沒有（舊片、Colab 拍的片）就當場用 `--dry-run` 補查，查不了算要修。對決拍之前的提示詞檢查也只查這次要拍的鏡（沒有片，或 spec 比片新），`h3_shot.py --dry-run` 自己當掉也算錯誤、停下來。
+- 判讀上要注意的：成片的 `flashcheck.py` 加 `--thr 3`（上游逐鏡模式判定全圖閃的跳幅）和時間軸（剪接點前後 2 格不算），標頭的影格數大於 0 就要人看；短片的時間軸從 `out/post/edl.json` 轉，`framecheck.py` 也帶。`review.py` 的報告比成片舊就當沒跑（上游失敗只印 ⚠）；色度雜訊只算標 `WARN` 的鏡。片的 `review` 沒跑時，剪接關的自審等它跑完才做。BreezyVoice 念的台詞沒有比對分數，聽寫和原文不一樣就列出來。片有台詞卻找不到聲音檔，列要修。嘴部量測沒跑成、`voice_diff.py` 少了 `campplus.onnx` 聲紋模型，都列要人看（驗收紀錄寫「沒量」），不擋片。
 - STUTTER（每 4 格停一格）照上游用 `stutter.py fix` 修（光流補格，聲音不動）：原檔留在同一鏡的 `clip_before_stutter_fix.mp4`，修好的檔記在 `clip_stutter_fixed.json`（雜湊），之後重跑自審不會把原檔蓋掉；重拍出新的一條時，新的那條就是原檔。修完再查一次，還在的列為要修。
 - `--through-gates` 只在使用者這次明說「直接做到好」時加，同意只算那一次；每一關的自審照跑，要修的照樣停，要人看的寫在報告，交片前一定要看完。
-- 修完、重拍完用 `qa <片資料夾> <關卡>` 重跑那一關的自審（`frames`、`h3`、`cut`，對決另有 `audio`）。已經交出去、不要再動的片加 `--check-only`，不修 STUTTER、不改任何片段。
-- Mac 上的差異：`finger_sheet.py` 要 `ultralytics`（AGPL-3.0）。上游只在遠景小臉修補的安裝裡把它裝進 H3 venv，所以 `media_kit.py install h3local` 現在也會裝（只在本機審片用），自審用 H3 的 Python 跑它；舊的安裝沒有它時，自審會說要重跑 `install h3local` 補裝。它用 Windows 反斜線組模型路徑，`film_mac_site` 的啟動修補把它換成 `$MEDIA_KIT_HOME/film-mac/airoot/tools/models/yolo/yolo11x-pose.pt`，第一次執行時 ultralytics 從官方 GitHub 下載（118 MB）。`flashcheck.py` 的成片模式要 `{"shots": {鏡號: {start, dur}}}`，對決的 `out/h3/timeline.json` 是清單，自審先轉成 `out/review/qa/flash_timeline.json`（直接給清單會報錯）。`gap_check.py` 拿定案的人聲和原唱比，只在換過歌（例如 `song/A_v2.mp3`）或有接歌產生的 `song/<歌>_vocals.wav` 時才有意義，自審用 `GAP_VOCALS` 指向重唱版分出來的人聲軌；用原唱的那一位不比。
-- 已知誤報：`split_frame_check.py` 會把畫面中央的麥克風直桿、左右兩色的舞台燈當成拼圖接縫（微積分之戰 L03、N03、N06 都是單一畫面）；`clipcheck.py` 對走位多的對決鏡常標 CHECK（`review` 的切鏡偵測有扣掉走位，比較準）；`colordrift.py` 會把打光變化算進去。這些都列為要人看，逐張確認。
-- 實測（2026-11-28，微積分之戰 v1 做完後用 `qa … --check-only` 補跑，片子沒動，片段雜湊前後一樣）：人工關卡 1 疑似拼圖 3 張都是誤報、手指表 5 張。人工關卡 2 要修：L04 整個畫面閃三次、每 4 格停一格 9 鏡、來回抖 22 鏡（14 步的 D01 也有）、動作糊邊 12 鏡；要人看：自己切鏡 23 鏡、顏色漂移 12 鏡、動作量過低 1 鏡（R04，尾幀鎖首幀的反應鏡）。人工關卡 3：規格與響度通過、成片沒閃、手機版 27.1 MB，頓挫篩檢 10 段和整片實播待人簽核。照上游，人工關卡 2 的項目要在剪接前修完，這場是剪完才補跑。來回抖標得這麼多，可能和這台用 GGUF 權重有關，沒有和上游的 int8 比過（11-26 決定只留 GGUF）。人工關卡 2 的自審 47 鏡約 4 分鐘（第一次另外下載 118 MB 的姿勢模型）。
-- 聲音關卡實測（同一場）：`poly_check.py` 第一次逐字上網查約 13 分鐘（約 1300 個詞，查過的存在 `out/review/moe_cache.json`，之後重跑幾秒），標出 DJ 口白的「誰、微、擊」這類字，生成器多半照大陸讀音念，上游要求改同音字。`lyric_audit.py` 兩首約 5 分鐘；這台用 large-v3-turbo 聽寫，伴奏重的句子會冒出「請不吝點贊訂閱」「優優獨播劇場」這類幻聽字串，代表那句沒聽出來，要人聽，不是唱錯。`gap_check.py` A（重唱版 A_v2）0 處、B 用原唱不比。`level_scan.py` 列出的破洞在 0:08–0:11、1:00 換場前後、1:06、1:27 與 2:18 之後的片尾淡出，前段和 `review` 的音量檢查一致，逐處聽是不是刻意的。
+- 修完、重拍完用 `qa <片資料夾> <關卡>` 重跑那一關的自審（片：`voices`、`frames`、`h3`、`cut`；對決：`songs`、`audio`、`frames`、`h3`、`cut`）。已經交出去、不要再動的片加 `--check-only`，不修 STUTTER、不改任何片段。Colab 做好、同步回這台的片也能直接跑 `qa`（不需要顯卡的工具）。
+- 版本：`run … --ver N`。對決把 `--ver` 交給上游（成片檔名帶 `_vN`、接觸表 `fc_vN`）；短片的範本沒有版號，`film_mac` 在 `cut` 之後把成片與手機版、自審之後把 `out/review/qa/` 複製到 `out/versions/v<N>/`（沒給 `--ver` 是 v1，`--ver 0` 也算），下一版不會蓋掉上一版。`v<N>` 裡已經有另一版成片時（同一個版號重剪），這一版放 `v<N>-2`、`v<N>-3`…，舊的不覆蓋；上游剪到一半的 `*_f.mp4`、`.lock` 不算版本。
+- 其他防護：短片的台詞是 voice-reply 產生的（有 `out/voice/vr/manifest.json`）時，含 `voices` 的 `run` 會擋下，`h3` 之後的階段要先過 `film_voice_reply.py check`（跟 `colab film` 一樣）。對決的 `image_backend` 是 `img25`（OpenAI 付費生圖）時，畫圖的階段先擋下，使用者同意張數與費用才加 `--allow-img25`。短片的片尾名單會依實際紀錄補上 Ming、真人錄音、`vc_swap` 換字、H3 FaceRefine。
+- Mac 上的差異：
+  - `finger_sheet.py` 要 `ultralytics`（AGPL-3.0）。上游只在遠景小臉修補的安裝裡把它裝進 H3 venv，所以 `media_kit.py install h3local` 現在也會裝（只在本機審片用），自審用 H3 的 Python 跑它；舊的安裝沒有它時，自審會說要重跑 `install h3local` 補裝。它用 Windows 反斜線組模型路徑，`film_mac_site` 的啟動修補把它換成 `$MEDIA_KIT_HOME/film-mac/airoot/tools/models/yolo/yolo11x-pose.pt`，第一次執行時 ultralytics 從官方 GitHub 下載（118 MB）。
+  - 上游範本把 `h3_shot.py` 的輸出收起來不印，提示詞警告（動作不到 50 字、說話鏡沒分拍、超過 12 秒、尾幀＝首幀）原本看不到；`film_mac_tools/h3_shot.py` 把 `WARN`／`ERROR` 存到每一鏡的 `h3_lint.txt`，自審收進報告。
+  - `pron_guard.py` 讀它旁邊的規則檔。`film_mac` 把上游的規則加上這台自己的 `$MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json`（同樣的 `{"rules": [...]}` 格式；使用者每指出一個念錯的字就加一條）寫進 tools 資料夾，上游副本不動、`git pull` 不會卡住。
+  - `flashcheck.py` 的成片模式要 `{"shots": {鏡號: {start, dur}}}`，對決的 `out/h3/timeline.json` 是清單，自審先轉成 `out/review/qa/flash_timeline.json`（直接給清單會報錯）。
+  - `gap_check.py` 拿接回後的人聲和原唱比，只在用 `splice_resing.py` 接回時才有意義：自審找片資料夾裡 `{"base","out","windows"}` 的接歌設定，`out` 是這首歌時才比，`GAP_VOCALS` 指向接好那首分出來的人聲軌。整首換成另一個版本（例如 YuE 的第二名）不是接歌，不比。
+  - `voice_diff.py` 只認 `<BATTLE_FILMS>/*/battle/` 這種結構；自審把同層有 `battle.json` 的資料夾（加上 `BATTLE_PREV_DIRS` 列的）連結成這個結構再跑。
+  - 嘴部量測（`scripts/film_mac_qa_tools.py mouth`）上游沒有工具：用對決範本已在用的 YuNet 臉部偵測找嘴角，依鏡表的人數只取最大的那幾張臉，在實際用到的那段算嘴部逐格變化，排出唱的鏡最少動、不唱的鏡最常動的幾支給人看；它是排名，不是門檻。殺句後的音量（`… tail`）同一支。
+- 已知誤報：對決成片的 `flashcheck.py` 會列出範本 `battle_gfx.py` 自己畫的特效（韻腳字閃白、攻擊爆開、「雙押！」這類 COMBO、切進閃回的閃白），微積分之戰亮度跳 3 以上 211 格、跳 10 以上 13 格，多半在鏡尾前 0.1–0.2 秒；抽看其中 4 處（F01、R01、N04、N06）都是「押韻！」「雙押！」特效；H3 自己的閃爍要看人工關卡 2 的逐鏡 `flashcheck --clips`。`split_frame_check.py` 會把畫面中央的麥克風直桿、左右兩色的舞台燈當成拼圖接縫（微積分之戰 L03、N03、N06 都是單一畫面）；`clipcheck.py` 對走位多的對決鏡常標 CHECK（`review` 的切鏡偵測有扣掉走位，比較準）；`colordrift.py` 會把打光變化算進去。這些都列為要人看，逐張確認。
+- 實測（2026-11-28，微積分之戰 v1 做完後用 `qa … --check-only` 逐關補跑，片子沒動，片段與成片雜湊前後一樣；獨立審查的 22 個錯修好後五關重跑一次，片段、首幀、歌、混音與成片的雜湊仍然一樣，各關結果與下列相同，只有成片閃爍改判）：
+  - 選歌：`poly_check.py` 標出 16 處；第一次逐字上網查約 13 分鐘（約 1300 個詞，存在 `out/review/moe_cache.json`，之後重跑幾秒）。DJ 口白的「誰、微、擊」這類字，生成器多半照大陸讀音念，上游要求改同音字。同層沒有前幾場對決，`voice_diff.py` 沒得比。
+  - 聽歌與 DJ：新片的 `dj_align.py` 與 `poly_check.py --audio` 跑通；`lyric_audit.py` 兩首約 5 分鐘。這台用 large-v3-turbo 聽寫，伴奏重的句子會冒出「請不吝點贊訂閱」「優優獨播劇場」這類幻聽字串（7 句），代表那句沒聽出來，要人聽，不是唱錯；混音比歌詞多 2 字以上的有 15 句，rap 的聽寫本來就不準，逐句切窗聽。`A_v2` 是 YuE 的第二名整首，不是接歌，`gap_check.py` 不比。混音的音量破洞在 0:08–0:11、1:00 換場前後、1:06、1:27 與 2:18 之後的片尾。
+  - 人工關卡 1：疑似拼圖 3 張都是誤報，手指表 5 張。
+  - 人工關卡 2：要修的有 L04 整個畫面閃三次、每 4 格停一格 9 鏡、來回抖 22 鏡（14 步的 D01 也有）、動作糊邊 12 鏡；要人看的有自己切鏡 23 鏡、顏色漂移 12 鏡、動作量過低 1 鏡（R04，尾幀鎖首幀的反應鏡），嘴部最少動的是 L01（片段總覽四格幾乎一樣）。這場拍的時候還沒有存提示詞警告，被範本吞掉；事後自審對 47 鏡補跑 `h3_shot.py --dry-run`（約 3 秒）共 100 條：每鏡都有的「描述裡否定字太多」47 條（範本固定加的約束句）、動作不到 50 字 28 條、說話鏡沒分拍 16 條、尾幀＝首幀把人鎖住 9 條。這場的鏡表就是上游範例場（49 鏡，動作 16–45 字、沒有分拍），上游範例本身就是這些警告，所以列為要人看、不擋；新寫或改寫的鏡照上游寫法（動作 50–150 字、說話鏡拆成 Beat 1／Beat 2）。照上游，人工關卡 2 的項目要在剪接前修完，這場是剪完才補跑。來回抖標得這麼多，可能和這台用 GGUF 權重有關，沒有和上游的 int8 比過（11-26 決定只留 GGUF）。人工關卡 2 的自審 47 鏡約 4 分鐘（第一次另外下載 118 MB 的姿勢模型）。
+  - 人工關卡 3：規格與響度通過、手機版 27.1 MB；頓挫篩檢 10 段與整片實播待人簽核。成片閃爍第一次判讀錯了（看結束代碼，成片模式永遠以 0 結束），改讀標頭影格數後列出 211 格，抽看的都是範本的押韻特效（見上方〈已知誤報〉）。混音在殺句後無聲 1.75 秒（B 設了 `end_on_hold`，上游不做殘響），成片與手機版被觀眾歡呼補滿，3 秒內都有聲音。
 
 ## 跑單支上游工具（`tool`）
 
@@ -1569,6 +1590,7 @@ python3 "$U" h3_shot shot.json --out out/h3/S5      # spec 裡 "camera_video": {
 - 上游另一條骨架控制是 Fun ControlNet Union 2.0（spec 的 `"control"`，int8 檔 4.53GB）。Mac 上能跑（拿同一支白模影片當控制影片，DMAD 4 步 482 秒），但跟得比白模動作參考鬆：雙手頭頂合掌變張開、叉腰的手垂下來，又比較慢；和上游 10-14 的結論一樣，舞蹈用白模，`h3motion` 不下載 Fun ControlNet。
 - 參考影片的長度要跟鏡頭一樣（`--start`、`--frames`，格數 17n＋5），人站的位置盡量跟首幀一樣（`--crop`）。舞蹈、打鬥照上游一鏡到底：白模動作參考加首尾幀，一鏡最長 158 格；切成短鏡或用特寫躲開動作，上游都被退件。
 - Blender 預演輸出的攝影機導引片也能當鏡頭參考：spec 寫 `"camera_video": {"file": "…"}`，不加 `kind`，`h3_shot` 會在提示詞裡寫明 `<Video 1>` 只是鏡位與空間參考。2026-11-27 Mac 實測：Blender 無介面算 3 秒推鏡（512×288、73 格），首幀照第一格布局用 Codex 畫，`h3_upstream.py h3_shot` 在 672×384 拍 269 秒，成片照著推近（黑板越來越大、課桌靠近）。`camera_video` 不能和 `push_end` 一起用。
+- 導引片接進一個指令做片（`film_mac.py run`）：上游短片範本的 `make_film.py` 不認 `camera_video`（上游自己也是手寫 spec），所以那一鏡先在 `h3` 關卡之前手拍，再讓範本跳過它：① 照範本會寫的 spec 手寫 `out/h3/<鏡>/spec.json`（`first_frame` 指 `out/first/<鏡>.png`；`shots[0]` 的 `subjects`、`action` 照 film.json；有台詞的鏡在 `audio` 掛 `out/voice/ref_<角色>.wav`），加 `"camera_video": {"file": "<導引片>"}`；② 導引片的格數要等於這一鏡的 17n＋5 格；③ `h3_upstream.py h3_shot out/h3/<鏡>/spec.json --out out/h3/<鏡>` 拍到 `clip.mp4`；④ 再跑 `film_mac.py run <片> h3`，已有 `clip.mp4` 的鏡不重拍，照常收台詞。之後如果 film.json 改了那一鏡，範本會照新的 spec 重拍、蓋掉導引片版本，改完要再手拍一次。
 
 ## 換角色（h3_edit，h3motion）
 
@@ -1863,7 +1885,7 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 - `window.txt` 放**範圍內的每一句**（只給要改的那句，人聲會跑到別處），整段只用 Verse 類標籤（上游實測窗內放 `[Breakdown]` 這類標籤會唱慢、句子往後掉，腳本會提醒）。範圍從副歌接主歌的地方開始時，Suno 常整段不開口，標籤改寫成要它第一拍就開口的 Verse，例如 `[Rap Verse: vocals enter on beat one, no pause]`。要改的字直接寫同音常用字。`--swap 原句=新句` 同步改送去的全曲歌詞，同一句出現多次時會全部換，腳本會提醒。字幕檔照樣寫正確的字。同一個字抽了好幾版都唱錯時，換同音字沒用，改一個押同韻的詞。
 - **點數先報**：腳本不知道價格。送出前先看 kie.ai 的 Suno API 頁（`kie.ai/suno-api`）上 Replace Section 標的點數，沒有再查價目頁（`/pricing` 目前沒有這一項），把看到的數字報給使用者；兩頁都查不到就照實說價格未知。使用者同意才加 `--yes`。送出前後各跑一次 `key-check`，事後再報實際用量。
 - **挑版**：候選要在**最終混音**上逐句切窗聽寫（分軌上對了，混音裡可能還是錯；聽寫照全域 STT 路線走 Groq 優先，每句前後各多留約 0.3 秒），句與句之間的空檔也要單獨聽，Suno 可能在那裡多唱聲音。Suno 常從範圍前 6–10 秒就開始和原版不同，所以範圍前面那幾句也要一起比。
-- **接回定稿**：新版只有重唱範圍內能用，範圍外 Suno 會重生、和定稿不同，所以不能整首替換。接法是**人聲連同音樂整段換**：在範圍內挑出真正需要的那一段（不必是整個範圍），用候選的完整混音蓋回定稿，兩端各做約 25–30 毫秒的交叉淡化；接之前先比兩版的低頻包絡，把時間差對到 10 毫秒以內。第一次一律用這種接法，不要先只換人聲分軌：人聲軌裡常混著音樂底，只換人聲會在停頓處留下無聲的破洞。照下方〈交出試聽前〉檢查或人耳聽接點沒過時，才改用原專案教學的做法（2026-11-15 定案的順序）：`media_kit.py stems` 分出定稿與候選的人聲、伴奏，同一段改用「定稿原本的伴奏分軌＋候選的人聲」取代原混音，兩端一樣交叉淡化、時間差對到 10 毫秒以內，接完重跑〈交出試聽前〉，特別看停頓處有沒有破洞。這種接法沿用定稿的伴奏，只能用在長度沒變、或已照下方用 `atempo` 放回原拍子的候選；整首要少幾小節的情況只能用第一種接法。兩種接法都沒過，照下方〈接點怎麼選〉最後一句停手。本 skill 沒有接回工具，照這幾點用 ffmpeg 做。
+- **接回定稿**：饒舌對決的歌照上游一律用對決範本的 `splice_resing.py` 接回（接點自動搬到兩版都沒在唱的空隙、窗頭窗尾各自對拍子、伴奏音量補平，報告「接完拍子差」要 ≤ 3 ms、「接點還在字上」的逐一聽；Mac 用 `film_mac.py tool <對決資料夾> splice_resing.py <plan.json>`，plan.json 裡的路徑相對它自己的資料夾，2026-11-28 實跑過），接完跑 `gap_check.py` 比人聲有沒有接出空洞；候選先用 `resing_lines.py` 逐句比（Mac 是 `media-asset-kit` 的替身）。下面的 ffmpeg 手工接法給沒有對決範本的一般歌。新版只有重唱範圍內能用，範圍外 Suno 會重生、和定稿不同，所以不能整首替換。接法是**人聲連同音樂整段換**：在範圍內挑出真正需要的那一段（不必是整個範圍），用候選的完整混音蓋回定稿，兩端各做約 25–30 毫秒的交叉淡化；接之前先比兩版的低頻包絡，把時間差對到 10 毫秒以內。第一次一律用這種接法，不要先只換人聲分軌：人聲軌裡常混著音樂底，只換人聲會在停頓處留下無聲的破洞。照下方〈交出試聽前〉檢查或人耳聽接點沒過時，才改用原專案教學的做法（2026-11-15 定案的順序）：`media_kit.py stems` 分出定稿與候選的人聲、伴奏，同一段改用「定稿原本的伴奏分軌＋候選的人聲」取代原混音，兩端一樣交叉淡化、時間差對到 10 毫秒以內，接完重跑〈交出試聽前〉，特別看停頓處有沒有破洞。這種接法沿用定稿的伴奏，只能用在長度沒變、或已照下方用 `atempo` 放回原拍子的候選；整首要少幾小節的情況只能用第一種接法。兩種接法都沒過，照下方〈接點怎麼選〉最後一句停手。本 skill 沒有接回工具，照這幾點用 ffmpeg 做。
 - **長度變了怎麼處理**：候選唱得比原版快、提早進下一句時，就在原版同一句的位置接回去，整首會少那幾小節，接點之後的字幕與鏡頭要整段往前移、重新對齊。只差一點點時，也可以把那段稍微變速（±6% 以內，用 ffmpeg `atempo` 這類不改音高的變速）放回原本的拍子，時間軸就不用動。明顯唱得比原版慢的候選不要硬接，換另一版或再抽。長度沒變時，範圍外的字幕與鏡頭都不動，影片只要重拍唱到改動句的對嘴鏡。
 - **接點怎麼選**：接點要對到同一個小節，不能只看拍點一致（拍子對了、樂句錯兩拍的情況上游遇過）；比兩版同一段的和聲與人聲音高確認，再選兩版都在換氣、同時沒有人聲的位置。不要用聽寫的字時間決定切點。接點一定要人耳聽過；同一處接了兩次還是不順就停手，改用 Suno 一路唱過去的連續段，或只用原唱刪掉整小節。
 - **交出試聽前**：分句聽寫換掉的句子和前後各一句（不只看新句有沒有唱出來），掃一次全曲音量找破洞（先濾掉 300 Hz 以下、轉單聲道，每 50 毫秒量一次，找低於 −42 dB 超過 0.1 秒，或比前半秒突然掉 8 dB 以上的位置，逐一確認是不是刻意的），再給人聽完整首。
@@ -1896,7 +1918,7 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 
 ### Suno 成品檢查與修改的實測補充（上游 2026-11-02～11-08）
 
-上游的 `lyric_audit.py`、`poly_check.py`、`splice_resing.py` 都綁在饒舌對決範本，本 skill 沒有收錄；下面是做法，聽寫照全域 STT 路線，剪接用 ffmpeg。本 skill 沒有對齊、量音高或量拍差的工具：手上沒有時，那幾步改成切窗聽寫、看頻譜加人耳確認，交付時照實寫「沒量」。要用強制對齊時注意授權，常見的 MMS_FA 是 CC-BY-NC 4.0，營利作品不能用。
+上游的 `lyric_audit.py`、`poly_check.py`、`splice_resing.py` 都綁在饒舌對決範本，本 skill 沒有收錄（做對決時就用範本的，Mac 經 `film_mac.py tool`，關卡自審也會自動跑前兩支）；一般歌的做法如下，聽寫照全域 STT 路線，剪接用 ffmpeg。本 skill 沒有對齊、量音高或量拍差的工具：手上沒有時，那幾步改成切窗聽寫、看頻譜加人耳確認，交付時照實寫「沒量」。要用強制對齊時注意授權，常見的 MMS_FA 是 CC-BY-NC 4.0，營利作品不能用。
 
 - **寫完歌詞先掃讀音**：破音字和冷僻字不要等唱完才修。逐字查教育部辭典並看前後文定音；拿去唱的同音字，它自己的讀音也要對。書名或傳記裡的「傳」（ㄓㄨㄢˋ）上游就唱錯過。另外兩種字也要挑出來：辭典裡讀音、語音兩種念法並列的字，以及教育部辭典定的台灣音（例如簡編本只收一個音）和大陸預設不同的字，生成器多半照大陸念法唱。判斷時看整個詞條，不看單字：上游的「松柏」被唱成 bǎi；修訂本單字「柏」並列讀音 ㄅㄛˊ 與語音 ㄅㄞˇ，詞條「松柏」在簡編本和修訂本都標 ㄅㄛˊ（2026-11-17 查）。pypinyin 這類工具給的是大陸預設，不能當成台灣音的答案。定出來的音和大陸預設不同時，送去生成前就換成讀音明確的同音字，字幕維持原字；換字方式同上方「冷僻的專有名詞先查」，但不必先抽版試唱。
 - **字對不對，要不給提示地聽**：有跑對齊工具時，分數也只看聲音和歌詞貼不貼，上游有一句 0.85 分卻唱成別的詞。定稿前對每句的人聲分軌和混音各做一次不帶歌詞提示的聽寫，用拼音比對，兩邊都對不上的字單獨切窗再聽。對齊分數特別低（上游抓 0.3 以下）的句子一定要查，不要當成氣音聽不準。副歌第二遍也要和第一遍逐字比。
@@ -2434,6 +2456,10 @@ tools they call are swapped for what this toolkit has here.
       --through-gates               run past the human gates; only when the user said so for this run (upstream:
                                     "直接做到好"). The self-checks still run at every gate and stop the run on a
                                     must-fix finding
+      --ver N                       film version (upstream's --ver for battles; films keep a copy per version in
+                                    out/versions/v<N>/ so a new cut never overwrites the last one)
+      --allow-img25                 a battle with image_backend img25 (paid OpenAI images): only after the user agreed
+                                    to the count and the cost
   python3 film_mac.py qa <folder> <gate> [--check-only]     run upstream's self-checks for one gate again
                                                             (frames, h3, cut; a battle also audio); --check-only does not
                                                             mend STUTTER clips, so a finished film stays as it is
@@ -2451,15 +2477,18 @@ The folder's film.json or battle.json decides the template. Stages are upstream'
   film    chars masters frames voices h3 amb edl music ending cut review
   battle  songtext yue songs dj audio chars scenes frames specs h3 cut review srt
           (with no stage and no song files yet, songtext and yue run first: YuE2 on this Mac)
-Human gates (upstream's 人工關卡; the same groups `colab film` enforces):
-  film    chars masters frames | voices h3 | amb edl music ending cut review
-  battle  songtext yue | songs dj audio | chars scenes frames | specs h3 | cut review srt   (a leading audio may join
+Human gates (upstream's 人工關卡 plus docs/02's reference-voice check and rap-battle's character stage; the same
+groups `colab film` enforces):
+  film    chars masters frames | voices | h3 | amb edl music ending cut review
+  battle  songtext yue | songs dj audio | chars scenes | frames | specs h3 | cut review srt   (a leading audio may join
           specs h3 or cut review srt: it only re-mixes)
-`run` does one group, runs upstream's self-checks for that gate (film_mac_qa.py: split_frame_check, finger_sheet,
-clipcheck, flashcheck, stutter (STUTTER is mended with stutter.py fix), blurcheck, colordrift, motion_check, preflight,
-poly_check, lyric_audit, gap_check, level_scan ...), writes out/review/qa/<gate>.md, prints `GATE：` with what a person
-has to look at and the command for the next group, and stops. Exit codes: 0 done or stopped at a gate, 1 STOP,
-3 ASK (image engines), 5 a self-check found something upstream says must be fixed.
+`run` does one group, runs upstream's self-checks for that gate (film_mac_qa.py: missing takes, h3_shot's prompt
+warnings, split_frame_check, finger_sheet, clipcheck, flashcheck, stutter (STUTTER is mended with stutter.py fix),
+blurcheck, colordrift, motion_check, a mouth measure, review.py's five passes judged, pron_guard, preflight, the film's
+and phone version's levels, poly_check, dj_align, lyric_audit, gap_check, level_scan, voice_diff ...), writes
+out/review/qa/<gate>.md, prints `GATE：` with what a person has to look at and the command for the next group, and
+stops. A battle's `specs h3` group lints every spec with h3_shot.py --dry-run before shooting. Exit codes: 0 done or
+stopped at a gate, 1 STOP, 3 ASK (image engines), 5 a self-check found something upstream says must be fixed.
 What changes on this Mac:
   film chars/masters/frames  local-ai-short-film's codex_frames.py first (Codex CLI, Gemini, then local Qwen;
                              upstream's prompts and seeds); make_film.py then skips what exists
@@ -2487,6 +2516,7 @@ import argparse
 import glob
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -2559,16 +2589,45 @@ def overlay_tools(home: Path, upstream_tools: Path) -> Path:
     mine = HERE / "film_mac_tools"
     dst = home / "film-mac" / "tools"
     dst.mkdir(parents=True, exist_ok=True)
-    for old in dst.iterdir():   # everything here is a link this script made; rebuilt each run to follow upstream
-        if old.is_symlink():
+    want = {src.name: src for src in upstream_tools.iterdir()
+            if src.name != "__pycache__" and src.name != PRON_RULES and not (mine / src.name).exists()}
+    want.update({src.name: src for src in mine.glob("*.py")})
+    for old in dst.iterdir():   # every link here is this script's; one upstream no longer has goes away
+        if old.is_symlink() and old.name not in want:
             old.unlink()
-    for src in upstream_tools.iterdir():
-        if src.name == "__pycache__" or (mine / src.name).exists():
+    for name, src in want.items():   # a new link is renamed over the old one, so a tool is never missing mid-run
+        link = dst / name
+        if link.is_symlink() and os.readlink(link) == str(src):
             continue
-        (dst / src.name).symlink_to(src)
-    for src in mine.glob("*.py"):
-        (dst / src.name).symlink_to(src)
+        tmp = dst / f".{name}.{os.getpid()}.tmp"
+        tmp.unlink(missing_ok=True)
+        tmp.symlink_to(src)
+        os.replace(tmp, link)
+    merge_pron_rules(home, upstream_tools, dst)
     return dst
+
+
+PRON_RULES = "pron_guard_rules.json"
+
+
+def merge_pron_rules(home: Path, upstream_tools: Path, dst: Path) -> None:
+    """pron_guard.py reads the rules file next to it. Upstream's rules plus this Mac's own
+    ($MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json, same {"rules": [...]} shape; add one rule every time the user
+    points out a misread word) are written into the tools folder, so upstream's copy and its git pull stay untouched."""
+    up = upstream_tools / PRON_RULES
+    if not up.exists():
+        return
+    data = json.loads(up.read_text(encoding="utf-8"))
+    local = home / "film-mac" / "pron_guard_rules.local.json"
+    if local.exists():
+        try:
+            data["rules"] = list(data.get("rules", [])) + list(json.loads(local.read_text(encoding="utf-8")).get("rules", []))
+        except (OSError, ValueError, AttributeError, TypeError) as err:
+            print(f"[film_mac] {local} 讀不出來或格式不是 {{\"rules\": [...]}}（{err}），讀音規則只用上游的", flush=True)
+    target = dst / PRON_RULES
+    tmp = dst / f".{PRON_RULES}.{os.getpid()}.tmp"
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, target)   # a pron_guard run reading it meanwhile sees the old file or the new one, never half
 
 
 def voice_bin(home: Path) -> Path:
@@ -2581,6 +2640,8 @@ def voice_bin(home: Path) -> Path:
     target = home / "separator" / "venv" / "bin" / "audio-separator"
     # make_*.py look next to PY_VOICE; tools such as pick_song.py look next to the Python actually running them
     for sep in (d / "audio-separator", home / "vcswap" / "venv" / "bin" / "audio-separator"):
+        if not sep.parent.is_dir():   # vcswap not installed yet: missing_for reports it before anything runs
+            continue
         if sep.is_symlink():
             sep.unlink()
         if not sep.exists():
@@ -2640,6 +2701,26 @@ def image_credit(folder: Path) -> str | None:
     return "＋".join(names) or None
 
 
+def credit_extras(folder: Path) -> tuple[list[str], bool]:
+    """What else made the voices and pictures than the template's ending card says (upstream make_film.py: the credits
+    follow what was really used): Ming lines, a real person's recording, vc_swap fixes; face_refine on some shots."""
+    voice = []
+    try:
+        picks = json.loads((folder / "out" / "voice_picks.json").read_text(encoding="utf-8")).values()
+    except (OSError, ValueError, AttributeError):
+        picks = []
+    sources = {str(p.get("source", "")).lower() for p in picks} | {"ming" for p in picks if "/ming/" in str(p.get("file", ""))}
+    if "ming" in sources:
+        voice.append("Ming-3.0-TTS")
+    if sources & {"recorded", "record", "rec", "human", "person"}:
+        voice.append("真人錄音")
+    if any("vc_swap" in str(p.get("file", "")) or "vcswap" in str(p.get("file", "")) for p in picks) or \
+            any((folder / "out").glob("**/*vc_swap*.json")):
+        voice.append("vc_swap 換字")
+    refined = any((folder / "out" / "h3").glob("*/facerefine"))
+    return voice, refined
+
+
 def mac_json(folder: Path, kind: str, upstream: Path) -> Path:
     """The json for this Mac: points at the upstream folder; a film's ending credits name what ran here."""
     k = KINDS[kind]
@@ -2655,6 +2736,7 @@ def mac_json(folder: Path, kind: str, upstream: Path) -> Path:
             header = "本片使用的 AI 工具（" + ("影片與聲音在 Apple Silicon Mac 上生成" if cloud else "全部在 Apple Silicon Mac 上執行") + "）"
         e["header"] = header
         fixed = cfg.get("voice_mode") == "fixed" or any((s.get("line") or {}).get("voice_mode") == "fixed" for s in cfg.get("shots", []))
+        voice_extra, refined = credit_extras(folder)
         for card in e.get("cards", []):
             for row in card:
                 if images and row[0].startswith("Qwen-Image"):
@@ -2662,6 +2744,11 @@ def mac_json(folder: Path, kind: str, upstream: Path) -> Path:
                 row[0] = row[0].replace("RTX VSR", "Apple 超解析" + ("／FlashVSR+" if wide else ""))
                 if not fixed:
                     row[0] = row[0].replace("BreezyVoice＋Breeze TTS 2", "Breeze TTS 2")
+                more = [x for x in voice_extra if x not in row[0]]
+                if more and "Breeze TTS 2" in row[0]:
+                    row[0] += "＋" + "＋".join(more)
+                if refined and row[0].startswith("MiniMax H3") and "FaceRefine" not in row[0]:
+                    row[0] += "＋H3 FaceRefine"
     dst = folder / k["mac_json"]
     dst.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
     return dst
@@ -2738,6 +2825,12 @@ def cmd_run(args, home: Path) -> int:
         if any(not (folder / r.get("song", f"song/{w}.mp3")).exists() for w, r in cfg["rappers"].items()):
             stages = ["songtext", "yue"] + stages
             print("[film_mac] 還沒有歌：先 songtext、yue（本機 YuE2，不能營利；挑出來的歌一定要人聽）", flush=True)
+    if kind == "battle" and {"chars", "scenes", "frames"} & set(stages) and not args.allow_img25:
+        cfg = json.loads((folder / k["json"]).read_text(encoding="utf-8"))
+        if cfg.get("image_backend", "qwen") == "img25":
+            print("STOP：battle.json 的 image_backend 是 img25（OpenAI 付費生圖，金鑰設在 OPENAI_KEY_FILE）。每張都是一次付費生圖，"
+                  "Mac 上也沒實測過；先報張數與費用、使用者同意後加 --allow-img25，或改回 qwen（Mac 會改走 Codex，換引擎先問）。")
+            return 1
     segs = qa.segments(kind, stages)
     todo = segs if args.through_gates else segs[:1]
     rest = [s for _, group in segs[len(todo):] for s in group]
@@ -2760,6 +2853,10 @@ def cmd_run(args, home: Path) -> int:
         print(f"[film_mac] {'、'.join(bv)} 走上游的 BreezyVoice 路線：每句先送到微軟 Edge-TTS 做答案卷（文字會離開這台），"
               "BreezyVoice 在這台 CPU 上每句念 8 個候選；挑選的腔調比對用 MMS_FA（不能營利）", flush=True)
     refresh_scripts(folder, template, k["copy"])
+    why = voice_reply_error(folder, kind, stages)   # after refresh: the check hashes the make_film.py refresh may replace
+    if why:
+        print(f"STOP：{why}")
+        return 1
     cloud_warning(folder)
     if not args.h3_size and {"h3", "cut"} & set(stages) and not args.allow_preview_clips:
         small = preview_clips(folder)
@@ -2787,11 +2884,26 @@ def cmd_run(args, home: Path) -> int:
                     if code:
                         print("STOP：codex_frames 沒把圖畫齊；看上面的訊息。")
                         return code
-            print(f"[film_mac] {k['script']} {' '.join(group)}（上游程式原封不動；{cfg_path.name}）", flush=True)
-            code = subprocess.call([py, str(folder / k["script"]), *group, k["flag"], cfg_path.name], cwd=folder, env=env)
-            if code:
-                return code
-            if qa_due(gate, group):
+            ver = ["--ver", str(args.ver)] if kind == "battle" and args.ver is not None else []
+            parts = [group]
+            if kind == "battle" and "specs" in group and "h3" in group:   # lint the new specs before hours of H3
+                at = group.index("h3")
+                parts = [group[:at], group[at:]]
+            for i, part in enumerate(parts):
+                print(f"[film_mac] {k['script']} {' '.join(part)}（上游程式原封不動；{cfg_path.name}）", flush=True)
+                code = subprocess.call([py, str(folder / k["script"]), *part, k["flag"], cfg_path.name, *ver], cwd=folder, env=env)
+                if code:
+                    return code
+                if len(parts) > 1 and i == 0:
+                    errors = prelint_specs(folder, {k_: v for k_, v in env.items() if k_ != "FILM_MAC_H3_SIZE"})
+                    if errors:
+                        print("STOP：H3 提示詞有上游 h3_shot.py 會拒拍的錯誤（照 out/review/qa/h3_prelint.txt 改 battle.json，再跑 specs h3）：\n  "
+                              + "\n  ".join(errors[:20]), flush=True)
+                        return 5
+            kept = None
+            if gate == "cut" and "cut" in group:
+                kept = keep_version(folder, kind, 1 if args.ver is None else args.ver)
+            if qa_due(gate, group, kind):
                 found = qa.run_gate(folder, kind, gate, env, lambda name: find_script(folder, kind, name, env, up))
                 qa.print_summary(folder, gate, found)
                 fix = [x.name for x in found if x.verdict == "fix"]
@@ -2801,32 +2913,153 @@ def cmd_run(args, home: Path) -> int:
                     return 5
                 if args.through_gates and any(x.verdict == "look" for x in found):
                     print(f"[film_mac] {gate} 有要人看的項目（out/review/qa/{gate}.md）：--through-gates 先往下做，交片前一定要看完", flush=True)
+            if kept:
+                keep_version(folder, kind, 1 if args.ver is None else args.ver, qa_only=True, dst=kept)
             if args.through_gates and gate != todo[-1][0]:
                 print(f"[film_mac] 略過人工關卡（使用者同意）：{qa.human_note(kind, gate)}", flush=True)
     finally:
         if server and not args.keep_server:
             server.terminate()
-    last_gate = todo[-1][0]
-    if rest:
-        print(f"GATE：{qa.human_note(kind, last_gate)}。看完、修完再接著跑：python3 film_mac.py run \"{folder}\" {' '.join(rest)}",
-              flush=True)
-    elif "cut" in stages:
+    last_gate, last_group = todo[-1]
+    if rest or gate_reached(kind, last_gate, last_group):
+        nxt = (f"看完、修完再接著跑：python3 film_mac.py run {shlex.quote(str(folder))} {' '.join(rest)}{run_options(args)}"
+               if rest else "這是最後一關：人看完整成片、寫進 out/review/acceptance.md 才算交片")
+        print(f"GATE：{qa.human_note(kind, last_gate)}。{nxt}", flush=True)
+    if not rest and "cut" in stages:
         done = sorted((folder / "out" / "cut").glob("*.mp4"))
         if done:
             print(f"[film_mac] 成片在 {folder / 'out' / 'cut'}；自審結果在 out/review/ 與 out/review/qa/，最後一定要人看完整成片。")
     return 0
 
 
-def qa_due(gate: str, group: list[str]) -> bool:
-    """Run a gate's self-checks only when this group made what they look at."""
-    return {"frames": "frames", "h3": "h3", "cut": "cut", "audio": "audio"}.get(gate) in group or (gate == "cut" and "review" in group)
+def qa_due(gate: str, group: list[str], kind: str = "battle") -> bool:
+    """Run a gate's self-checks only when this group made what they look at (the character gate is a person's choice).
+    A film's cut gate judges review.py's reports, so it waits for `review`; a battle's judges the cut itself."""
+    needs = {"songs": ("songtext", "yue"), "audio": ("audio",), "voices": ("voices",), "frames": ("frames",),
+             "h3": ("h3",), "cut": ("review",) if kind == "film" else ("cut",)}.get(gate, ())
+    return any(s in group for s in needs)
+
+
+def gate_reached(kind: str, gate: str, group: list[str]) -> bool:
+    """Whether this run made what a person looks at in that gate (specs alone has not reached the H3 gate)."""
+    made = {"songs": ("songtext", "yue"), "audio": ("songs", "dj", "audio"), "voices": ("voices",), "chars": ("chars", "scenes"),
+            "frames": ("chars", "masters", "frames") if kind == "film" else ("frames",), "h3": ("h3",),
+            "cut": ("cut", "review")}.get(gate, ())
+    return any(s in group for s in made)
+
+
+def run_options(args) -> str:
+    """The options of this run that the next segment needs too."""
+    out = []
+    if getattr(args, "engines", "codex") != "codex":
+        out += ["--engines", args.engines]
+    if getattr(args, "h3_size", None):
+        out += ["--h3-size", args.h3_size]
+    if getattr(args, "ver", None) is not None:
+        out += ["--ver", str(args.ver)]
+    for flag in ("allow_img25", "allow_preview_clips", "keep_server"):
+        if getattr(args, flag, False):
+            out.append("--" + flag.replace("_", "-"))
+    return "".join(" " + shlex.quote(x) for x in out)
+
+
+def voice_reply_error(folder: Path, kind: str, stages: list[str]) -> str | None:
+    """A film whose lines came from voice-reply (local-ai-short-film's film_voice_reply.py, out/voice/vr/manifest.json):
+    upstream's `voices` would speak them again with BreezyVoice and overwrite out/voice_picks.json, and the later
+    stages need a passing `film_voice_reply.py check` (the same two guards `colab film` has)."""
+    if kind != "film" or not (folder / "out" / "voice" / "vr" / "manifest.json").is_file():
+        return None
+    if "voices" in stages:
+        return ("這支片的台詞是 voice-reply 產生的；voices 會改用 BreezyVoice 重念並蓋掉 out/voice_picks.json。"
+                "stage 要明列且不含 voices，例如 h3，或 amb edl music ending cut review")
+    if not {"h3", "amb", "edl", "music", "cut", "review"} & set(stages):
+        return None
+    sys.path.insert(0, str(FRAMES.parent))
+    try:
+        from film_voice_reply import checked_report_error
+    finally:
+        sys.path.remove(str(FRAMES.parent))
+    return checked_report_error(folder)
+
+
+def prelint_specs(folder: Path, env: dict) -> list[str]:
+    """Run upstream's h3_shot.py --dry-run on every battle spec (lint only; nothing is posted to ComfyUI) and keep its
+    WARN / ERROR lines in out/review/qa/h3_prelint.txt; ERROR lines are what h3_shot would refuse to shoot."""
+    qa_dir = folder / "out" / "review" / "qa"
+    qa_dir.mkdir(parents=True, exist_ok=True)
+    lines, errors = [], []
+    tool = Path(env["AI_TOOLS"]) / "h3_shot.py"
+    only = (env.get("ONLY") or "").replace(",", " ").split()
+    for spec in sorted((folder / "out" / "h3").glob("*/spec.json")):
+        sid, clip = spec.parent.name, spec.with_name("clip.mp4")
+        if (only and sid not in only) or (clip.exists() and spec.stat().st_mtime <= clip.stat().st_mtime + 1):
+            continue   # upstream skips a shot whose clip is current; only what h3 is about to shoot is linted
+        scratch = qa_dir / "prelint" / sid
+        scratch.mkdir(parents=True, exist_ok=True)
+        r = subprocess.run([env["PY_H3"], str(tool), str(spec), "--out", str(scratch), "--dry-run"], cwd=folder, env=env,
+                           capture_output=True, text=True)
+        text = r.stdout + r.stderr
+        found = [l for l in text.splitlines() if l.startswith(("WARN", "ERROR"))]
+        lines += [f"{sid} {l}" for l in found]
+        errors += [f"{sid}：{l[6:].strip()[:160]}" for l in found if l.startswith("ERROR")]
+        if r.returncode and not any(l.startswith("ERROR") for l in found):   # crashed before it could lint
+            tail = " ".join(text.strip().splitlines()[-2:])[-160:]
+            lines.append(f"{sid} ERROR h3_shot.py --dry-run 沒跑完（回傳 {r.returncode}）：{tail}")
+            errors.append(f"{sid}：h3_shot.py --dry-run 沒跑完（回傳 {r.returncode}）：{tail}")
+    (qa_dir / "h3_prelint.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if lines:
+        print(f"[film_mac] H3 提示詞檢查：{len(lines)} 條警告／錯誤寫在 out/review/qa/h3_prelint.txt", flush=True)
+    return errors
+
+
+def _same(a: Path, b: Path) -> bool:
+    """copy2 keeps size and mtime, so an unchanged cut matches the copy taken of it."""
+    sa, sb = a.stat(), b.stat()
+    return sa.st_size == sb.st_size and int(sa.st_mtime) == int(sb.st_mtime)
+
+
+def keep_version(folder: Path, kind: str, ver: int, qa_only: bool = False, dst: Path | None = None) -> Path | None:
+    """Upstream keeps every version (battles: --ver in the file names; the short-film example kept v0, v1, v2 by hand).
+    Copy this cut into out/versions/v<N>/ and, after the self-review, its reports. A folder that already holds a
+    different cut is never overwritten: a re-cut under the same number goes to v<N>-2, v<N>-3, …"""
+    if qa_only:
+        src = folder / "out" / "review" / "qa"
+        if dst and src.is_dir():
+            shutil.copytree(src, dst / "qa", dirs_exist_ok=True,
+                            ignore=shutil.ignore_patterns("*.wav", "prelint", "pron", "voice_diff_films", "*.lock"))
+        return dst
+    cut = folder / "out" / "cut"
+    if kind == "film":
+        names = ["film_1080p.mp4", "film_720p_phone.mp4"]
+    else:   # upstream's half-made files (*_f.mp4, *.lock) are not a version
+        names = [p.name for p in cut.glob(f"*_v{ver}_*.mp4") if not p.stem.endswith("_f") and ".lock" not in p.name]
+    names = [n for n in names if (cut / n).exists()]
+    if not names:
+        return None
+    root = folder / "out" / "versions"
+    for k in range(1, 1000):
+        dst = root / (f"v{ver}" if k == 1 else f"v{ver}-{k}")
+        held = [n for n in names if (dst / n).exists()]
+        if not held or all(_same(cut / n, dst / n) for n in held):
+            break
+    dst.mkdir(parents=True, exist_ok=True)
+    if dst.name != f"v{ver}":
+        print(f"[film_mac] out/versions/v{ver} 已經有另一版成片，這一版留在 out/versions/{dst.name}（不覆蓋舊的）", flush=True)
+    for n in names:
+        if not (dst / n).exists() or not _same(cut / n, dst / n):
+            shutil.copy2(cut / n, dst / n)
+    return dst
 
 
 def find_script(folder: Path, kind: str | None, name: str, env: dict, up: Path) -> Path | None:
-    """A script by name: a path, the film folder (the battle's own tools), this Mac's tools folder, upstream's template."""
-    cands = [Path(name).expanduser(), folder / name, Path(env["AI_TOOLS"]) / name] + \
-        ([up / "pipeline" / KINDS[kind]["template"] / name] if kind else [])
-    return next((c.resolve() for c in cands if c.is_file()), None)
+    """A script by name: a path, this toolkit's stand-in (film_mac_tools/, e.g. the battle's resing_lines.py), the film
+    folder (the battle's own tools), this Mac's tools folder, upstream's template."""
+    given = Path(name).expanduser()
+    mine = HERE / "film_mac_tools" / given.name
+    cands = [given if given.parent != Path(".") else Path("/nonexistent"), mine, folder / name, Path(env["AI_TOOLS"]) / name] + \
+        ([up / "pipeline" / KINDS[kind]["template"] / name] if kind else []) + [HERE / given.name]
+    # not resolved: a tool reached through the overlay folder reads files next to its link (pron_guard's merged rules)
+    return next((Path(os.path.abspath(c)) for c in cands if c.is_file()), None)
 
 
 def cmd_qa(args, home: Path) -> int:
@@ -2836,7 +3069,7 @@ def cmd_qa(args, home: Path) -> int:
     if not kind:
         print(f"STOP：{folder} 沒有 film.json 也沒有 battle.json。")
         return 1
-    gates = [g for g, _, _ in qa.GATES[kind] if g != "songs" and (g != "audio" or kind == "battle")]
+    gates = [g for g, _, _ in qa.GATES[kind] if g != "chars"]   # the character gate is a person's choice, no tools
     if args.gate not in gates:
         print(f"STOP：{kind} 的關卡只有 {'、'.join(gates)}。")
         return 2
@@ -2930,7 +3163,9 @@ def cmd_tool(args, home: Path) -> int:
     server = None
     if args.comfy and not h3_local.server_up():
         server = h3_local.start_server(home / "h3")
-    print(f"[film_mac] {script.name} {' '.join(args.rest)}（{args.py} 環境；上游工具原封不動）", flush=True)
+    whose = ("film_mac 的替身，命令列照上游" if script.parent == HERE / "film_mac_tools" else
+             "media-asset-kit 自己的工具" if script.parent == HERE else "上游工具原封不動")
+    print(f"[film_mac] {script.name} {' '.join(args.rest)}（{args.py} 環境；{whose}）", flush=True)
     try:
         return subprocess.call([py, str(script), *args.rest], cwd=folder, env=env)
     finally:
@@ -2950,8 +3185,10 @@ def main() -> int:
     p.add_argument("--allow-preview-clips", action="store_true", help="keep clips shot at --h3-size in a full-size run")
     p.add_argument("--through-gates", action="store_true",
                    help="run past upstream's human gates (only when the user said so for this run); self-checks still stop it")
+    p.add_argument("--ver", type=int, help="version number (battles: upstream's --ver; films: a copy in out/versions/v<N>/)")
+    p.add_argument("--allow-img25", action="store_true", help="a battle with image_backend img25, after the user agreed to the cost")
     p = sub.add_parser("qa", help="run upstream's self-checks for one gate again")
-    p.add_argument("folder"); p.add_argument("gate", help="frames, h3, cut (battle: also audio)")
+    p.add_argument("folder"); p.add_argument("gate", help="film: voices, frames, h3, cut; battle: songs, audio, frames, h3, cut")
     p.add_argument("--check-only", action="store_true", help="do not mend STUTTER clips (leave a finished film as it is)")
     p = sub.add_parser("tool", help="run one upstream tool with this Mac's environment")
     p.add_argument("folder"); p.add_argument("script")
@@ -2976,18 +3213,19 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac_qa.py" <<'AGENT_LAZ
 """Upstream's human gates and self-review for film_mac.py (media-asset-kit).
 
 Upstream makes a film in groups of stages and stops after each group for a person to look (template READMEs:
-人工關卡 1–3; rap-battle SKILL: each stage waits for "通過", skipped only when the user says to do it all, and the
-self-checks still run). Before a person looks, the agent runs upstream's checks (docs/04_自審清單.md, rap-battle
-references/review-checklist.md, the battle template's tool table). make_film.py / make_battle.py run only part of
-them themselves (contact sheets, self-cut detection, the audio checks, the DJ tail check); the rest are separate
-tools that upstream runs by hand. This module runs them at the right gate, with upstream's tools as they are, and
-writes one report per gate: out/review/qa/<gate>.md, plus each tool's own output beside it.
+人工關卡 1–3; docs/02's "listen to the reference voices once" step; rap-battle SKILL's seven stages, each waiting for
+"通過", skipped only when the user says to do it all, the self-checks still run). Before a person looks, the agent runs
+upstream's checks (docs/04_自審清單.md, rap-battle references/review-checklist.md and video-spec.md, the battle
+template's tool table). make_film.py / make_battle.py run only part of them themselves (contact sheets, self-cut
+detection, review.py, the audio checks, the DJ tail check) and print warnings without stopping; the rest are tools
+upstream runs by hand. This module runs them at the right gate, with upstream's tools as they are, judges what
+upstream's own scripts only print, and writes one report per gate: out/review/qa/<gate>.md, plus each tool's output.
 
 Verdicts:
-  fix    upstream says this must be zero before delivery (a flash, STUTTER after the fix, SHAKE, BLUR, a phone
-         version over 30 MB) or a tool did not run; film_mac.py stops here even with --through-gates
-  look   a person (or the agent, by eye) has to look: suspected split frames, self-cut, colour drift, low motion,
-         finger sheets, the audio audits, preflight's sign-offs; listed with the file to open
+  fix    upstream says this must be zero before delivery (a missing take, a flash, STUTTER after the fix, SHAKE,
+         BLUR, a broken vocal splice, black or frozen frames, loudness off, lines cut or overlapping, silence after
+         the last line, a phone version over 30 MB) or a tool did not run; film_mac.py stops even with --through-gates
+  look   a person (or the agent, by eye) has to look; listed with the file to open
   ok     nothing found
 STUTTER (one frame in four held) is mended the way upstream says, with stutter.py fix; the original is kept as
 clip_before_stutter_fix.mp4 next to the clip, and the clip is checked again.
@@ -2996,38 +3234,51 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
 
 # Upstream's groups of stages, each ending at a human review (same groups as local_film_setup.py's Colab check).
 GATES = {
     "film": [
         ("frames", ["chars", "masters", "frames"],
          "人工關卡 1：看 out/first/_sheet.jpg（臉與服裝一致、沒有多手多腳、背景沒有字、窗戶方向對）"),
-        ("h3", ["voices", "h3"],
-         "人工關卡 2：看 out/review/clips_<鏡>.jpg（換臉、多出人、鏡頭漂移、手糊）"),
+        ("voices", ["voices"],
+         "參考音關卡：聽每個角色的 out/voice/ref_<角色>.wav（性別、年齡、台灣腔、兩岸念法不同的詞），定案後不換"),
+        ("h3", ["h3"],
+         "人工關卡 2：看 out/review/clips_<鏡>.jpg（換臉、多出人、鏡頭漂移、手糊）與台詞聽寫"),
         ("cut", ["amb", "edl", "music", "ending", "cut", "review"],
-         "人工關卡 3：看 out/review/ 的自審結果，最後一定要人看完整的 out/cut/film_1080p.mp4"),
+         "人工關卡 3：Agent 先照常退件清單審完、修完，送 codex-review，寫 out/review/qa/issues.md，"
+         "再請人看完整的 out/cut/film_1080p.mp4；之後做上架包"),
     ],
     "battle": [
         ("songs", ["songtext", "yue"],
-         "聽歌：out/yue/ 的候選要人聽，定案的歌放成 song/A.mp3、song/B.mp3（上游階段 4：使用者聽過說可以）"),
+         "選歌：out/yue/ 的候選要人聽，定案的歌放成 song/A.mp3、song/B.mp3（上游階段 4：使用者聽過說可以）"),
         ("audio", ["songs", "dj", "audio"],
-         "聽 DJ 口白（out/voice/）與混音（out/audio/mix.wav），下面的聽寫與音量稽核逐條交代"),
-        ("frames", ["chars", "scenes", "frames"],
-         "人工關卡 1：看 out/chars/、out/scenes/arena.png、out/first/_sheet.jpg（三人分得出來、沒有字和旗子、首幀逐張看）"),
+         "聽 DJ 口白（out/voice/）與混音（out/audio/mix.wav），下面的聽寫、讀音與音量稽核逐條交代"),
+        ("chars", ["chars", "scenes"],
+         "定妝關卡：看 out/chars/ 三人定妝照與 out/scenes/arena.png，使用者選定才畫首幀（上游階段 5）"),
+        ("frames", ["frames"],
+         "人工關卡 1：看 out/first/_sheet.jpg（沒有字和旗子、首幀逐張看、手指數到 5 根）"),
         ("h3", ["specs", "h3"],
-         "人工關卡 2：看 out/review/clips_*.jpg（換臉、多出人、旗子、自己切鏡、手糊）"),
+         "人工關卡 2：看 out/review/clips_*.jpg（換臉、多出人、旗子、自己切鏡、手糊、嘴型）"),
         ("cut", ["cut", "review", "srt"],
-         "人工關卡 3：照 rap-battle 的 review-checklist.md 一張張看 out/review/fc_v<N>/sheet_*.jpg，最後一定要人看完整成片"),
+         "人工關卡 3：Agent 先照 rap-battle 的 review-checklist.md 一張張看 out/review/fc_v<N>/sheet_*.jpg、"
+         "送 codex-review、寫 out/review/qa/issues.md，再請人看完整成片"),
     ],
 }
 # A leading `audio` only re-mixes, so it may run with the next group (as the Colab check allows).
 AUDIO_JOINS = {"h3", "cut"}
-PHONE_LIMIT_MB = 30   # rap-battle review-checklist G: 手機版 ≤ 30 MB
+PHONE_LIMIT_MB = 30          # rap-battle review-checklist G and docs/03: 手機版 ≤ 30 MB
+SHORT_LINE_S = 0.3           # rap-battle songs.md: an alignment that squeezes a line to ~0.1 s
+FLASH_JUMP = 3.0             # flashcheck's own size for a whole-frame flash (its clip mode: a jump of 3 or more)
+HALLUCINATIONS = ("訂閱", "點贊", "劇場", "明鏡", "字幕")   # Whisper's music-only phantom strings
 
 
 def gate_of(kind: str, stage: str) -> str:
@@ -3072,12 +3323,50 @@ def _listed(tag: str, text: str) -> list[str]:
     return re.findall(r"/h3/([^/'\"]+)/clip\.mp4", m.group(1)) if m else []
 
 
+def _cjk(s: str) -> str:
+    return re.sub(r"[^一-鿿]", "", s or "")
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"[^一-鿿0-9A-Za-z]", "", s or "")
+
+
+def _crashed(code: int, text: str, marker: str) -> bool:
+    """An uncaught exception also exits 1, the code these tools use for "found something": a run only counts when
+    the tool printed its own summary line and no traceback."""
+    return (code not in (0, 1) or "Traceback (most recent call last)" in text or marker not in text
+            or "不算通過" in text or "一支影片都沒掃到" in text)   # upstream's own "some clips were not checked"
+
+
+def _empty_list(label: str, text: str) -> bool:
+    m = re.search(rf"{label}\s*(\[.*?\])\s*$", text, re.M)
+    return bool(m) and m.group(1).strip() == "[]"
+
+
+def film_timeline(folder: Path) -> Path | None:
+    """flashcheck/framecheck --tl for a short film, from out/post/edl.json (shot start and length in the film)."""
+    try:
+        e = json.loads((folder / "out" / "post" / "edl.json").read_text(encoding="utf-8"))
+        shots = {r["id"]: {"start": r["start"], "dur": r["dur"]} for r in e.get("shots", [])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    dst = folder / "out" / "review" / "qa" / "film_timeline.json"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(json.dumps({"shots": shots}, ensure_ascii=False), encoding="utf-8")
+    return dst
+
+
 def film_file(folder: Path, kind: str) -> Path | None:
     cut = folder / "out" / "cut"
     if kind == "film":
         f = cut / "film_1080p.mp4"
         return f if f.exists() else None
     files = sorted(cut.glob("*_1920x1080.mp4"), key=lambda p: p.stat().st_mtime)
+    return files[-1] if files else None
+
+
+def phone_file(folder: Path) -> Path | None:
+    files = sorted((folder / "out" / "cut").glob("*phone*.mp4"), key=lambda p: p.stat().st_mtime)
     return files[-1] if files else None
 
 
@@ -3097,15 +3386,67 @@ def battle_timeline(folder: Path) -> Path | None:
     return dst
 
 
+def splice_plans(folder: Path) -> dict[str, dict]:
+    """splice_resing.py plans ({"base", "out", "windows"}) in the folder, keyed by the song file they write."""
+    plans = {}
+    for p in list(folder.glob("*.json")) + list((folder / "song").glob("*.json")) + list((folder / "out" / "song").glob("*.json")):
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(d, dict) and {"base", "out", "windows"} <= set(d):
+            plans[str(Path(d["out"]))] = d
+    return plans
+
+
+def template(path: Path, text: str) -> bool:
+    """Write a fill-in sheet once; never overwrite what a person has written."""
+    if path.exists():
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return True
+
+
 class Runner:
     def __init__(self, folder: Path, kind: str, env: dict, tool_path):
         self.folder, self.kind, self.env, self.tool_path = folder, kind, env, tool_path
         self.qa = folder / "out" / "review" / "qa"
         self.qa.mkdir(parents=True, exist_ok=True)
+        cfg = folder / ("battle.json" if kind == "battle" else "film.json")
+        try:
+            self.cfg = json.loads(cfg.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.cfg = {}
+        self.ids = self.h3_shots()
+        self.clip_ids = [i for i in self.ids if (folder / "out" / "h3" / i / "clip.mp4").exists()]
 
-    def run(self, name: str, script: str, args: list[str], py: str = "h3", extra: dict | None = None) -> tuple[int, str, str]:
+    def h3_shots(self) -> list[str]:
+        """The shots whose H3 take is used: a battle's out/h3/timeline.json, a film's film.json shots. Leftover
+        folders and the amb stage's <shot>_amb takes (only their sound is used) are not reviewed. With ONLY= set
+        (upstream's way to reshoot a few shots), only those."""
+        h3 = self.folder / "out" / "h3"
+        ids: list[str] = []
+        if self.kind == "battle":
+            try:
+                ids = [r["id"] for r in json.loads((h3 / "timeline.json").read_text(encoding="utf-8"))]
+            except (OSError, ValueError, KeyError, TypeError):
+                ids = []
+        else:
+            ids = [s["id"] for s in self.cfg.get("shots", []) if isinstance(s, dict) and "id" in s]
+        if ids:   # every film.json shot goes through H3 (make_film's h3 loops over all of them); a battle's timeline also
+            # lists shots made another way, so there only the ones with an H3 folder count
+            ids = list(dict.fromkeys(ids)) if self.kind == "film" else [i for i in dict.fromkeys(ids) if (h3 / i).is_dir()]
+        else:
+            ids = sorted(d.name for d in h3.glob("*") if ((d / "spec.json").exists() or (d / "clip.mp4").exists())
+                         and not d.name.endswith("_amb"))
+        only = (self.env.get("ONLY") or os.environ.get("ONLY") or "").replace(",", " ").split()
+        return [i for i in ids if i in only] if only else ids
+
+    def run(self, name: str, script: str, args: list[str], py: str = "h3", extra: dict | None = None,
+            path: Path | None = None) -> tuple[int, str, str]:
         exe = self.env["PY_H3"] if py == "h3" else self.env["PY_VOICE"]
-        path = self.tool_path(script)
+        path = path or self.tool_path(script)
         cmd = f"film_mac.py tool --py {py} <片資料夾> {script} {' '.join(args)}".strip()
         if path is None:
             return 127, f"找不到 {script}", cmd
@@ -3117,12 +3458,168 @@ class Runner:
 
     def error(self, name: str, code: int, text: str, cmd: str) -> Result:
         tail = " ".join(text.strip().splitlines()[-2:])[-240:]
-        return Result(name, "fix", f"沒跑成（回傳 {code}）：{tail}", log=str(self.qa / f"{name}.txt"), cmd=cmd)
+        return Result(name, "fix", f"沒跑成或沒檢查完（回傳 {code}）：{tail}", log=str(self.qa / f"{name}.txt"), cmd=cmd)
+
+    def ours(self, name: str, sub: list[str], py: str) -> tuple[int, str, str]:
+        code, text, _ = self.run(name, "film_mac_qa_tools.py", sub, py=py, path=HERE / "film_mac_qa_tools.py")
+        return code, text, f"film_mac.py tool --py {py} <片資料夾> film_mac_qa_tools.py {' '.join(sub)}"
+
+    # ---- songs (battle)
+    def poly_text(self) -> Result:
+        code, text, cmd = self.run("poly_check", "poly_check.py", [], py="voice")
+        if code or "Traceback (most recent call last)" in text:
+            return self.error("poly_check", code, text, cmd)
+        flagged = len(re.findall(r"⚠", text))
+        return Result("poly_check", "look" if flagged else "ok",
+                      f"破音字：歌詞與 DJ 口白逐字查教育部辭典（字會送到辭典網站），標出 {flagged} 處；送去生歌、念 DJ 之前改好"
+                      "（sing／dj.tts 寫同音字，show 寫原字），看 out/review/poly_check.md", cmd=cmd)
+
+    def voice_diff(self, files: list[Path]) -> Result:
+        """Compare candidate vocals with earlier battles. upstream's voice_diff.py looks for <BATTLE_FILMS>/*/battle/,
+        so the earlier battle folders (siblings with a battle.json, plus BATTLE_PREV_DIRS) are linked into that shape."""
+        if not files:
+            return Result("voice_diff", "ok", "沒有候選人聲可比")
+        prev = [p for p in self.folder.parent.iterdir() if p.is_dir() and p != self.folder and (p / "battle.json").exists()]
+        prev += [Path(p).expanduser() for p in os.environ.get("BATTLE_PREV_DIRS", "").split(os.pathsep) if p]
+        prev = [p for p in dict.fromkeys(prev) if (p / "out" / "song").is_dir()]
+        if not prev:
+            return Result("voice_diff", "ok", "沒有前幾場對決可比（同層資料夾或 BATTLE_PREV_DIRS）；這場的聲音設定記進跨場紀錄")
+        root = self.qa / "voice_diff_films"
+        shutil.rmtree(root, ignore_errors=True)
+        for i, p in enumerate(prev):
+            (root / f"{i:02d}_{p.name}").mkdir(parents=True, exist_ok=True)
+            (root / f"{i:02d}_{p.name}" / "battle").symlink_to(p.resolve())
+        code, text, cmd = self.run("voice_diff", "voice_diff.py", [str(f) for f in files], py="voice",
+                                   extra={"BATTLE_FILMS": str(root)})
+        if code and "campplus" in text:
+            return Result("voice_diff", "look", "沒有 campplus.onnx 聲紋模型（media_kit.py install breezyvoice 會帶），人聲沒跟前幾場比；"
+                                                "這次靠人聽，驗收紀錄寫「沒量」", log=str(self.qa / "voice_diff.txt"), cmd=cmd)
+        if code or "Traceback (most recent call last)" in text:
+            return self.error("voice_diff", code, text, cmd)
+        return Result("voice_diff", "look", f"人聲跟前 {len(prev)} 場比聲紋與音高：報告寫最像誰、幾分，太像就換描述重生",
+                      [str(f.relative_to(self.folder)) for f in files][:10], cmd=cmd)
+
+    # ---- audio (battle)
+    def audio(self) -> list[Result]:
+        res = []
+        res.append(self.poly_text())
+        ming = self.folder / "out" / "voice" / "ming"
+        commercial = bool(self.cfg.get("commercial")) or os.environ.get("FILM_MAC_COMMERCIAL") == "1"
+        if (ming / "dj_open.wav").exists() or any(ming.glob("dj_*.wav")):
+            if not (ming / "dj_align.json").exists() and not (ming / "dj_align_orig.json").exists():
+                code, text, cmd = self.run("dj_align", "dj_align.py", [], py="voice")   # a fresh film: no pauses yet
+                if code:
+                    res.append(self.error("dj_align", code, text, cmd))
+            if commercial:
+                res.append(Result("poly_check_audio", "look", "營利作品：DJ 錄音的讀音比對用 MMS_FA（不能商用），沒跑；DJ 每句要人聽"))
+            elif (ming / "dj_align.json").exists():
+                code, text, cmd = self.run("poly_check_audio", "poly_check.py", ["--audio"], py="voice")
+                res.append(self.error("poly_check_audio", code, text, cmd) if code else
+                           Result("poly_check_audio", "look", "DJ 錄音比各種念法（看 out/review/poly_check.md）；"
+                                  "DJ 插入鏡的切點用 out/voice/ming/dj_align.json 的字時間", cmd=cmd))
+        code, text, cmd = self.run("lyric_audit", "lyric_audit.py", ["A", "B"], py="voice")
+        code = code or int("Traceback (most recent call last)" in text)
+        res.append(self.error("lyric_audit", code, text, cmd) if code else
+                   Result("lyric_audit", "look", "全曲逐句聽寫（拼音比），兩邊都對不上的字逐一聽：out/song/lyric_audit_A.md、_B.md", cmd=cmd))
+        if not code:
+            res.append(self.extra_words())
+        res.append(self.short_lines())
+        res += self.gap_checks()
+        if (self.folder / "out" / "audio" / "mix.wav").exists():
+            res.append(self.level("level_scan", "out/audio/mix.wav", "混音"))
+        seps = sorted((self.folder / "out" / "song" / "sep").glob("*_(Vocals)*"))
+        songs = {Path(r.get("song", f"song/{w}.mp3")).stem for w, r in self.cfg.get("rappers", {}).items()}
+        res.append(self.voice_diff([p for p in seps if p.name.split("_(Vocals)")[0] in songs]))
+        return res
+
+    def level(self, name: str, wav: str, label: str) -> Result:
+        """level_scan.py always prints its two lists (holes, drops of 8 dB); only a non-empty list is a finding."""
+        code, text, cmd = self.run(name, "level_scan.py", [wav], py="voice")
+        if code or "Traceback (most recent call last)" in text or "破洞" not in text:
+            return self.error(name, code, text, cmd)
+        hits = [l.strip() for l in text.splitlines()
+                if l.startswith(("長", "掉")) and l.rstrip().endswith("]") and not l.rstrip().endswith("[]")]
+        return Result(name, "look" if hits else "ok",
+                      f"{label}音量破洞與突然掉音（濾掉 300 Hz 以下、單聲道），每一處交代是不是刻意的" if hits else
+                      f"{label}沒有音量破洞與突然掉音", hits[:12], cmd=cmd)
+
+    def extra_words(self) -> Result:
+        """review-checklist G: a line heard with more characters than the lyric was sung extra (Suno, and YuE2, do)."""
+        items, phantom = [], []
+        for who in ("A", "B"):
+            p = self.folder / "out" / "song" / f"lyric_audit_{who}.md"
+            if not p.exists():
+                continue
+            for line in p.read_text(encoding="utf-8").splitlines():
+                cells = [c.strip() for c in line.strip().strip("|").split("|")]
+                if len(cells) < 5 or not cells[0].isdigit():
+                    continue
+                lyric, vocal, mix = cells[2], cells[3], cells[4]
+                if any(h in vocal or h in mix for h in HALLUCINATIONS):
+                    phantom.append(f"{who} 句{cells[0]}")
+                    continue
+                extra = len(_cjk(mix)) - len(_cjk(lyric))
+                if extra >= 2:
+                    items.append(f"{who} 句{cells[0]} 多 {extra} 字")
+        summary = (f"混音聽寫比歌詞多 2 字以上 {len(items)} 句（多唱的嫌疑，切窗再聽）" if items else "沒有明顯多唱的句子")
+        if phantom:
+            summary += f"；聽寫冒出「請訂閱」這類幻聽字串 {len(phantom)} 句，那句沒聽出來，一定要人聽"
+        return Result("extra_words", "look" if items or phantom else "ok", summary, items + phantom)
+
+    def short_lines(self) -> Result:
+        items = []
+        for who in ("A", "B"):
+            p = self.folder / "out" / "song" / f"align_{who}.json"
+            try:
+                rows = json.loads(p.read_text(encoding="utf-8"))["rows"]
+            except (OSError, ValueError, KeyError):
+                continue
+            items += [f"{who} 句{i} {r['end'] - r['start']:.2f} 秒" for i, r in enumerate(rows)
+                      if r["end"] - r["start"] < SHORT_LINE_S]
+        return Result("align_short", "look" if items else "ok",
+                      f"對齊後短於 {SHORT_LINE_S} 秒的句子 {len(items)} 句（整首對齊把它們壓扁了，字幕與韻腳會錯位；重對齊那幾句並更新 words）"
+                      if items else "沒有被對齊壓扁的句子", items)
+
+    def gap_checks(self) -> list[Result]:
+        """gap_check.py compares the final vocals with the original take. It only applies to a song spliced with
+        splice_resing.py (a plan whose "out" is the song in use); a whole song swapped for another take is not a splice."""
+        res = []
+        plans = splice_plans(self.folder)
+        for who in ("A", "B"):
+            song = str(Path(self.cfg.get("rappers", {}).get(who, {}).get("song", f"song/{who}.mp3")))
+            if song not in plans:
+                res.append(Result(f"gap_check_{who}", "ok", f"{who} 的歌沒有局部重唱接回（沒有 splice 設定），不用比人聲破洞"))
+                continue
+            stem = Path(song).stem
+            final = sorted((self.folder / "out" / "song" / "sep").glob(f"{stem}_(Vocals)*")) or \
+                sorted((self.folder / "out" / "song" / "sep_takes").glob(f"{Path(plans[song]['out']).stem}*Vocals*"))
+            if not final:
+                res.append(Result(f"gap_check_{who}", "fix", f"{who} 接過歌，但找不到接好那首的人聲分軌（先跑 songs）"))
+                continue
+            code, text, cmd = self.run(f"gap_check_{who}", "gap_check.py", [who], py="voice", extra={"GAP_VOCALS": str(final[0])})
+            if code or "Traceback (most recent call last)" in text:
+                res.append(self.error(f"gap_check_{who}", code, text, cmd))
+                continue
+            bad = [l.strip() for l in text.splitlines() if l.startswith("⚠ 歌曲")]   # the gaps; the last line is a count
+            res.append(Result(f"gap_check_{who}", "fix" if bad else "ok",
+                              f"{who} 人聲破洞：原唱有聲、成品沒聲 {len(bad)} 處（一定要修）" if bad else f"{who} 接回的人聲沒有接壞的空洞",
+                              bad[:20], cmd=cmd))
+        return res
+
+    # ---- voices (film)
+    def ref_voices(self) -> Result:
+        chars = self.cfg.get("chars", {})
+        speaking = sorted({(s.get("line") or {}).get("who") for s in self.cfg.get("shots", []) if s.get("line")} - {None})
+        missing = [c for c in speaking if not (self.folder / "out" / "voice" / f"ref_{c}.wav").exists()]
+        if missing:
+            return Result("ref_voices", "fix", "有台詞的角色沒有參考音：" + "、".join(missing))
+        files = [f"out/voice/ref_{c}.wav（{chars.get(c, {}).get('name', c)}）" for c in speaking]
+        return Result("ref_voices", "look", "每個角色的參考音聽一次（性別、年齡、台灣腔、兩岸念法不同的詞），使用者說可以才拍；定案後不換", files)
 
     # ---- frames
     def split(self) -> Result:
         code, text, cmd = self.run("split_frame_check", "split_frame_check.py", ["out/first"])
-        if code not in (0, 1):
+        if _crashed(code, text, "疑似拼圖"):
             return self.error("split_frame_check", code, text, cmd)
         bad = _shots(r"^疑似拼圖\s+(\S+)", text)
         return Result("split_frame_check", "look" if bad else "ok",
@@ -3131,30 +3628,115 @@ class Runner:
 
     def fingers(self, clips: bool) -> Result:
         name = "finger_sheet_clips" if clips else "finger_sheet"
+        started = time.time() - 2
         code, text, cmd = self.run(name, "finger_sheet.py", ["--clips"] if clips else [])
         if code and "No module named 'ultralytics'" in text:
             return Result(name, "fix", "沒跑成：H3 的 Python 沒有 ultralytics；重跑 media_kit.py install h3local 補裝（AGPL-3.0），"
                                        "再 film_mac.py qa 重跑這一關", log=str(self.qa / f"{name}.txt"), cmd=cmd)
-        if code:
+        if code or "Traceback (most recent call last)" in text:
             return self.error(name, code, text, cmd)
-        sheets = sorted((self.folder / "out" / "review").glob(("c" if clips else "") + "fingers_*.jpg"))
-        what = "H3 成片每鏡 25／50／75% 三格" if clips else "每鏡首幀"
+        sheets = sorted(p for p in (self.folder / "out" / "review").glob(("c" if clips else "") + "fingers_*.jpg")
+                        if p.stat().st_mtime >= started)
+        if not sheets:
+            return Result(name, "fix", "手部放大表一張都沒產生（看 log）", log=str(self.qa / f"{name}.txt"), cmd=cmd)
+        what = "H3 成片每鏡 25／50／75% 三格" if clips else "每鏡首幀（也要看每鏡完整首幀，每格 720 px 以上）"
         return Result(name, "look", f"手部放大表 {len(sheets)} 張（{what}）：張開的手逐隻數到 5 根",
                       [str(p.relative_to(self.folder)) for p in sheets], cmd=cmd)
 
     # ---- h3
+    def missing_takes(self) -> Result:
+        """make_film.py / make_battle.py print 失敗 for a shot H3 could not make and carry on; cut then puts the first
+        frame in its place. A shot with a spec and no clip (or a spec newer than its clip) is a missing take."""
+        bad = []
+        for sid in self.ids:
+            spec = self.folder / "out" / "h3" / sid / "spec.json"
+            clip = spec.with_name("clip.mp4")
+            if not spec.parent.is_dir():
+                bad.append(f"{sid}（沒有拍：沒有 out/h3/{sid}）")
+                continue
+            if not spec.exists():
+                if not clip.exists():
+                    bad.append(f"{sid}（沒有 clip.mp4）")
+                continue
+            if not clip.exists():
+                bad.append(f"{spec.parent.name}（沒有 clip.mp4）")
+            elif spec.stat().st_mtime > clip.stat().st_mtime + 1:
+                bad.append(f"{spec.parent.name}（spec 比 clip 新）")
+        return Result("missing_takes", "fix" if bad else "ok",
+                      f"H3 沒拍出來或沒照新的 spec 重拍 {len(bad)} 鏡（看 out/h3/<鏡>/run_err.txt，補拍到有片）" if bad else "每一鏡都有 H3 片段",
+                      bad)
+
+    def h3_lint(self) -> Result:
+        """h3_shot.py prints WARN lines (action under 50 words, a talking shot without beats, over 12 s, last frame =
+        first frame); the templates swallow its output, film_mac's h3_shot wrapper saves them to out/h3/<shot>/h3_lint.txt.
+        A shot with no lint newer than its spec (shot before the wrapper saved them) is linted now with --dry-run, which
+        only reads the spec and posts nothing to ComfyUI; the lint goes to out/review/qa/prelint/<shot>/."""
+        items, fresh, failed = [], [], []
+        tool = self.tool_path("h3_shot.py")
+        for sid in self.ids:
+            spec = self.folder / "out" / "h3" / sid / "spec.json"
+            if not spec.exists():
+                continue
+            current = lambda: [f for f in (self.folder / "out" / "h3" / sid / "h3_lint.txt", self.qa / "prelint" / sid / "h3_lint.txt")
+                               if f.exists() and f.stat().st_mtime >= spec.stat().st_mtime - 1]
+            lints = current()
+            if not lints and tool:
+                out = self.qa / "prelint" / sid
+                out.mkdir(parents=True, exist_ok=True)
+                r = subprocess.run([self.env["PY_H3"], str(tool), str(spec), "--out", str(out), "--dry-run"], cwd=self.folder,
+                                   env={k: v for k, v in self.env.items() if k != "FILM_MAC_H3_SIZE"}, capture_output=True, text=True)
+                lints = current()
+                if r.returncode and not any(l.startswith("ERROR") for l in (r.stdout + r.stderr).splitlines()):
+                    failed.append(sid)
+                    continue
+                fresh.append(sid)
+            if not lints:
+                failed.append(sid)
+                continue
+            newest = max(lints, key=lambda f: f.stat().st_mtime)   # the take's own lint, else the one run on the spec
+            items += [f"{sid}：{l[:160]}" for l in newest.read_text(encoding="utf-8").splitlines() if l.startswith(("WARN", "ERROR"))]
+        note = f"（{len(fresh)} 鏡拍的時候沒存警告，剛用 --dry-run 補查）" if fresh else ""
+        if failed:
+            return Result("h3_lint", "fix", f"H3 提示詞檢查沒跑成 {len(failed)} 鏡（h3_shot.py --dry-run）{note}；已查到的警告 {len(items)} 條",
+                          failed + items[:30])
+        return Result("h3_lint", "look" if items else "ok",
+                      f"H3 提示詞警告 {len(items)} 條{note}（動作太短、說話鏡沒分拍、超過 12 秒、尾幀＝首幀；照上游寫法改了要重拍）"
+                      if items else f"H3 提示詞沒有警告{note}", items[:40])
+
+    def voice_picks(self) -> Result:
+        """make_film.py stops only under 0.7; upstream's checklist wants every line that is not heard exactly looked at
+        (載 heard as 宰 still scored 0.84)."""
+        p = self.folder / "out" / "voice_picks.json"
+        try:
+            picks = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return Result("voice_picks", "fix" if any(s.get("line") for s in self.cfg.get("shots", [])) else "ok",
+                          "沒有 out/voice_picks.json（台詞沒收）" if any(s.get("line") for s in self.cfg.get("shots", [])) else "沒有台詞")
+        items, gone = [], []
+        for k, v in sorted(picks.items(), key=lambda kv: int(kv[0]) if kv[0].isdigit() else 0):
+            if v.get("file") and not Path(v["file"]).exists():
+                gone.append(f"line{k}")
+            heard_differs = bool(v.get("heard")) and v.get("match") is None and _norm(v["heard"]) != _norm(v.get("text"))
+            if v.get("needs_review") or heard_differs or (v.get("match") is not None and float(v["match"]) < 1.0):
+                items.append(f"line{k}（{v.get('shot', '')}）{v.get('text', '')} → {v.get('heard', '')}（{v.get('match')}）")
+        if gone:
+            return Result("voice_picks", "fix", "台詞檔不見了：" + "、".join(gone), gone)
+        return Result("voice_picks", "look" if items else "ok",
+                      f"聽寫沒有一字不差的台詞 {len(items)} 句：逐句聽，同音同調的不算錯，真的念錯照修法順序處理" if items else
+                      "每句台詞聽寫都一字不差", items)
+
     def clipcheck(self) -> Result:
-        code, text, cmd = self.run("clipcheck", "clipcheck.py", ["out"])
-        if code:
+        code, text, cmd = self.run("clipcheck", "clipcheck.py", ["out", *self.clip_ids])
+        if code or "Traceback (most recent call last)" in text or "min corr" not in text:
             return self.error("clipcheck", code, text, cmd)
-        bad = _shots(r"^(\S+) min corr [\d.]+ @ [\d.]+s CHECK", text)
+        bad = _shots(r"^(\S+) min corr -?[\d.]+ @ [\d.]+s CHECK", text)
         return Result("clipcheck", "look" if bad else "ok",
                       f"跟首幀相關係數 < 0.7 的鏡 {len(bad)} 鏡（H3 自己切鏡或構圖漂走；走位多的鏡會誤報，看 out/review/clipcheck.jpg）"
                       if bad else "沒有自己切鏡", bad, cmd=cmd)
 
     def flash(self) -> Result:
-        code, text, cmd = self.run("flashcheck_clips", "flashcheck.py", ["--clips", "out"])
-        if code not in (0, 1):
+        code, text, cmd = self.run("flashcheck_clips", "flashcheck.py", ["--clips", "out", *self.clip_ids])
+        if _crashed(code, text, "全圖閃"):
             return self.error("flashcheck_clips", code, text, cmd)
         bad = _shots(r"⚠\s+(\S+)\s+\[", text)
         return Result("flashcheck_clips", "fix" if bad else "ok",
@@ -3162,11 +3744,11 @@ class Runner:
                       bad, cmd=cmd)
 
     def stutter(self, fix: bool = True) -> list[Result]:
-        clips = sorted(str(p.relative_to(self.folder)) for p in (self.folder / "out" / "h3").glob("*/clip.mp4"))
+        clips = [f"out/h3/{i}/clip.mp4" for i in self.clip_ids]
         if not clips:
             return [Result("stutter", "fix", "out/h3 沒有 clip.mp4")]
         code, text, cmd = self.run("stutter", "stutter.py", ["check", *clips])
-        if code not in (0, 1):
+        if _crashed(code, text, "STUTTER:"):
             return [self.error("stutter", code, text, cmd)]
         stut, shake = _listed("STUTTER:", text), _listed("SHAKE:", text)
         fixed, failed = [], []
@@ -3192,6 +3774,8 @@ class Runner:
                 else:
                     failed.append(sid)
             code, text, cmd = self.run("stutter_recheck", "stutter.py", ["check", *clips])
+            if _crashed(code, text, "STUTTER:"):   # a mended clip that no longer decodes must not drop off both lists
+                return [self.error("stutter_recheck", code, text, cmd)]
             stut, shake = _listed("STUTTER:", text), _listed("SHAKE:", text)
         parts = []
         if fixed:
@@ -3211,8 +3795,9 @@ class Runner:
 
     def blur(self) -> Result:
         # blurcheck reads --sheet only as its first argument, then --clips
-        code, text, cmd = self.run("blurcheck", "blurcheck.py", ["--sheet", "out/review/qa/blurcheck.jpg", "--clips", "out"])
-        if code not in (0, 1):
+        code, text, cmd = self.run("blurcheck", "blurcheck.py",
+                                   ["--sheet", "out/review/qa/blurcheck.jpg", "--clips", "out", *self.clip_ids])
+        if _crashed(code, text, "BLUR（p10"):
             return self.error("blurcheck", code, text, cmd)
         bad = _shots(r"/h3/([^/\s]+)/clip\.mp4[^\n]*BLUR\s*$", text)
         return Result("blurcheck", "fix" if bad else "ok",
@@ -3221,8 +3806,8 @@ class Runner:
                       if bad else "沒有動作糊邊（群眾伸手、揮手的鏡仍要放大逐格看）", bad, cmd=cmd)
 
     def colordrift(self) -> Result:
-        code, text, cmd = self.run("colordrift", "colordrift.py", ["out"])
-        if code:
+        code, text, cmd = self.run("colordrift", "colordrift.py", ["out", *self.clip_ids])
+        if code or "Traceback (most recent call last)" in text or not re.search(r"^共 \d+ 鏡", text, re.M):
             return self.error("colordrift", code, text, cmd)
         bad = _shots(r"^(\S+) 漂移 [\d.]+", text)
         return Result("colordrift", "look" if bad else "ok",
@@ -3231,115 +3816,263 @@ class Runner:
 
     def motion(self) -> Result:
         code, text, cmd = self.run("motion_check", "motion_check.py", [], py="voice")
-        if code:
+        if code or "Traceback (most recent call last)" in text or "動作量最低" not in text:
             return self.error("motion_check", code, text, cmd)
         low = _shots(r"\('([^']+)'[^\n]*← 太低", text)   # rows (shot, kind, motion, end-frame lock, seconds)
         return Result("motion_check", "look" if low else "ok",
                       f"動作量低於 1.2 的鏡 {len(low)} 鏡（人物定住；尾幀＝首幀最常把人鎖死）" if low else
                       "沒有動作量過低的鏡（out/review/motion.json）", low, cmd=cmd)
 
+    def mouth(self) -> Result:
+        """rap-battle video-spec: measure the mouth in every singing shot (the battle is about lip sync); upstream has
+        no tool for it, film_mac_qa_tools.py mouth boxes the mouth from YuNet's mouth corners."""
+        code, text, cmd = self.ours("mouth_check", ["mouth", str(self.folder)], py="h3")
+        if code:
+            tail = " ".join(text.strip().splitlines()[-2:])[-200:]
+            return Result("mouth_check", "look", f"嘴部量測沒跑成（這是排名不是上游門檻，不擋片）：{tail}；唱的鏡嘴型要人逐鏡看",
+                          log=str(self.qa / "mouth_check.txt"), cmd=cmd)
+        rows = [json.loads(l) for l in text.splitlines() if l.startswith("{")]
+        # two-person shots: the singer is the face that moves most (the other one listens with the mouth closed)
+        sing = sorted((max(s for s in r["faces"] if s is not None), r["id"]) for r in rows
+                      if r["kind"] == "sing" and any(s is not None for s in r["faces"]))
+        quiet = sorted(((max(s for s in r["faces"] if s is not None), r["id"]) for r in rows
+                        if r["kind"] != "sing" and any(s is not None for s in r["faces"])), reverse=True)
+        items = [f"唱：{i} {s}" for s, i in sing[:5]] + [f"不唱：{i} {s}" for s, i in quiet[:5]]
+        return Result("mouth_check", "look" if items else "ok",
+                      "嘴部逐格變化（排名，不是門檻）：唱的鏡最少動的 5 鏡要看嘴有沒有跟著唱，不唱的鏡最常動的 5 鏡要看有沒有張嘴；"
+                      "明細在 out/review/qa/mouth.json", items, cmd=cmd)
+
     # ---- cut
     def preflight(self, film: Path) -> Result:
-        code, text, cmd = self.run("preflight", "preflight.py", ["check", str(film), "--out", str(self.qa / "preflight")])
-        if code not in (0, 1):
+        out = self.qa / "preflight"
+        code, text, cmd = self.run("preflight", "preflight.py", ["check", str(film), "--out", str(out)])
+        if _crashed(code, text, "## 全部項目"):
             return self.error("preflight", code, text, cmd)
         rows = re.findall(r"^\| (\S[^|]*?) \| 必跑 \| (\S+) \| ([^|]*)\|", text, re.M)
         bad = [f"{n}：{s}（{d.strip()[:120]}）" for n, s, d in rows if s not in ("通過", "已簽核通過")]
         hard = [b for b in bad if "待簽核" not in b]
+        sign = (f"人看過後簽核（--out 要跟這裡一樣，不然讀不到）：film_mac.py tool --py h3 <片資料夾> preflight.py sign "
+                f"\"{film}\" <項目> --by <誰> --result pass|reject --note \"<看了什麼>\" --out \"{out}\"")
         return Result("preflight", "fix" if hard else ("look" if bad else "ok"),
                       "成片層檢查（規格、響度、頓挫篩檢、整片實播）" + ("：" + "；".join(bad) if bad else "全部通過") +
-                      ("。待簽核的項目由人看過後用 preflight.py sign 簽" if bad else ""), bad, cmd=cmd)
+                      (f"。{sign}" if bad else ""), bad, cmd=cmd)
 
     def flash_film(self, film: Path) -> Result:
-        args = [str(film)]
-        tl = battle_timeline(self.folder) if self.kind == "battle" else None
-        if tl:
-            args += ["--tl", str(tl)]
+        tl = battle_timeline(self.folder) if self.kind == "battle" else film_timeline(self.folder)
+        # film mode always exits 0 and prints at most 60 frames; --thr FLASH_JUMP (the jump the clip mode calls a flash)
+        # keeps the count in its header to the frames worth a look, and --tl leaves 2 frames around every cut out
+        args = [str(film), "--thr", f"{FLASH_JUMP:g}", *(["--tl", str(tl)] if tl else [])]
         code, text, cmd = self.run("flashcheck_film", "flashcheck.py", args)
-        if code not in (0, 1):
+        m = re.search(r" 格 [\d.]+ fps；\|亮度差\| ≥ [\d.]+ 的影格 (\d+) 個", text)
+        if code or "Traceback (most recent call last)" in text or not m:
             return self.error("flashcheck_film", code, text, cmd)
-        hits = [l.strip() for l in text.splitlines() if re.match(r"\s*\d+(\.\d+)?s?\s", l) and "Δ" in l or "⚠" in l]
-        return Result("flashcheck_film", "look" if code else "ok",
-                      f"成片逐格亮度跳動 {len(hits)} 處（看是不是固定週期、在哪一鏡）" if code else "成片沒有閃爍", hits[:20], cmd=cmd)
+        n = int(m.group(1))
+        rows = [l.strip() for l in text.splitlines() if re.match(r"\s*[\d.]+s 第\d+格 差", l)]
+        period = [l.strip() for l in text.splitlines() if "相鄰間隔" in l or "餘數分布" in l]
+        # battle_gfx draws flashes on purpose (rhyme words, attack bursts, COMBO badges, cuts into flash_scenes)
+        ours = ("；對決範本自己的特效也會列進來（韻腳字閃白、攻擊爆開、雙押等 COMBO、切進閃回的閃白），對照時間逐一認；"
+                "H3 自己的閃爍由人工關卡 2 的逐鏡檢查負責") if self.kind == "battle" else ""
+        return Result("flashcheck_film", "look" if n else "ok",
+                      f"成片亮度跳 {FLASH_JUMP:g} 以上的影格 {n} 個（剪接點前後 2 格不算）：看是不是閃一下、是不是固定週期"
+                      f"（間隔統計在 log）、在哪一鏡{ours}" if n else f"成片沒有亮度跳 {FLASH_JUMP:g} 以上的影格（剪接點前後 2 格不算）",
+                      (rows[:20] + period) if n else [], log=str(self.qa / "flashcheck_film.txt"), cmd=cmd)
 
     def framecheck(self, film: Path) -> Result:
+        """docs/04: one frame a second, looked at sheet by sheet; shanshiba-drama's checklist: wide shots every 0.5 s
+        at 640 px or more, so the sheets are two frames a second at 640 px."""
         out = self.qa / "framecheck"
-        code, text, cmd = self.run("framecheck", "framecheck.py", [str(film), "--out", str(out)])
-        if code:
+        shutil.rmtree(out, ignore_errors=True)   # this module's own sheets: a shorter cut must not leave old ones behind
+        tl = film_timeline(self.folder)
+        code, text, cmd = self.run("framecheck", "framecheck.py", [str(film), "--out", str(out), "--fps", "2", "--w", "640",
+                                                                    *(["--tl", str(tl)] if tl else [])])
+        if code or "Traceback (most recent call last)" in text:
             return self.error("framecheck", code, text, cmd)
         sheets = sorted(out.glob("fc_*.jpg"))
-        return Result("framecheck", "look", f"每秒一格總表 {len(sheets)} 張：背景冒人、糊掉、道具不連戲、牆上旗子，一張一張看",
+        return Result("framecheck", "look", f"每 0.5 秒一格總表 {len(sheets)} 張（640 寬）：背景冒人、糊掉、道具不連戲、牆上旗子、"
+                                            "手該動卻沒動，一張一張看；另外至少看一張 100% 原尺寸全幀",
                       [str(p.relative_to(self.folder)) for p in sheets], cmd=cmd)
 
+    def review_json(self) -> list[Result]:
+        """make_film.py's review stage runs review.py's five passes and only prints; this judges them (docs/04)."""
+        rv = self.folder / "out" / "review"
+        film = self.folder / "out" / "cut" / "film_1080p.mp4"
+
+        def fresh(f: Path) -> dict | list:
+            if not f.exists() or (film.exists() and f.stat().st_mtime < film.stat().st_mtime - 1):
+                raise ValueError("missing or older than the film")
+            return json.loads(f.read_text(encoding="utf-8"))
+        try:
+            rep = fresh(rv / "film_1080p_review.json")
+        except (OSError, ValueError):
+            return [Result("review_py", "fix", "out/review/film_1080p_review.json 不在或比成片舊：這一版的 review.py 沒跑成"
+                                               "（上游失敗只印 ⚠ 不停），看 review 那段的輸出再跑 review")]
+        hard = []
+        if rep.get("pass4_black"):
+            hard.append(f"黑畫面 {rep['pass4_black']}")
+        if rep.get("pass4_freeze"):
+            hard.append(f"定格 {rep['pass4_freeze']}")
+        if not rep.get("pass4_loudness_ok"):
+            hard.append(f"響度 {rep.get('pass4_loudness_LUFS')} LUFS、峰值 {rep.get('pass4_true_peak_dBFS')}")
+        if rep.get("pass5_voice_overlaps"):
+            hard.append(f"台詞重疊 {rep['pass5_voice_overlaps']}")
+        if rep.get("pass5_lines_cut_by_shot_end"):
+            hard.append(f"台詞被鏡尾切掉 {rep['pass5_lines_cut_by_shot_end']}")
+        soft = []
+        noisy = [r[0] for r in rep.get("pass3_noise") or [] if isinstance(r, (list, tuple)) and r and r[-1] == "WARN"]
+        if noisy:
+            soft.append(f"色度雜訊 {noisy}")
+        if rep.get("pass5_brightness_jumps"):
+            soft.append(f"接點明暗跳 {rep['pass5_brightness_jumps']}")
+        out = [Result("review_py", "fix" if hard else ("look" if soft else "ok"),
+                      "review.py 五遍：" + ("；".join(hard + soft) if hard or soft else "黑畫面、定格、響度、雜訊、接點、台詞都沒問題") +
+                      "；第 1 遍總表 out/review/film_1080p_pass1.jpg、第 5 遍切點圖要逐張看", hard + soft)]
+        try:
+            asr = fresh(rv / "film_1080p_asr.json")
+        except (OSError, ValueError):
+            out.append(Result("review_asr", "fix", "out/review/film_1080p_asr.json 不在或比成片舊：這一版的 review.py --asr 沒跑成"))
+            return out
+        low = [f"{x.get('shot')}：{x.get('line')} → {x.get('heard')}（{x.get('score')}）" for x in asr if float(x.get("score", 0)) < 1.0]
+        out.append(Result("review_asr", "look" if low else "ok",
+                          f"成片逐句聽寫低於 1 的 {len(low)} 句：逐句聽，同音同調的辨識字錯不算，真的錯就回那一鏡修" if low else
+                          "成片每句台詞聽寫一字不差", low))
+        return out
+
+    def pron_guard(self) -> Result:
+        """docs/03: run pron_guard.py before delivery (tones are not checked by transcription). Lines come from film.json
+        and the voices actually used (voice_picks.json); the rules are upstream's plus this Mac's own (the overlay tools
+        folder holds the merged file, so upstream's copy stays untouched)."""
+        has_lines = any(s.get("line") for s in self.cfg.get("shots", []))
+        try:
+            picks = json.loads((self.folder / "out" / "voice_picks.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return Result("pron_guard", "fix" if has_lines else "ok",
+                          "film.json 有台詞，卻沒有 out/voice_picks.json（台詞沒收）" if has_lines else "沒有台詞")
+        lines, wav = [], self.qa / "pron" / "wav"
+        shutil.rmtree(wav, ignore_errors=True)
+        wav.mkdir(parents=True, exist_ok=True)
+        shots = [s for s in self.cfg.get("shots", []) if s.get("line")]
+        for i, s in enumerate(shots):
+            p = picks.get(str(i))
+            if not p or not Path(p.get("file", "")).exists():
+                continue
+            ln = s["line"]
+            lines.append({"id": f"line{i}", "sub": ln["text"], "tts": ln.get("tts", ln["text"])})
+            (wav / f"line{i}.wav").symlink_to(Path(p["file"]).resolve())
+        if not lines:
+            return Result("pron_guard", "fix" if has_lines else "ok",
+                          "film.json 有台詞，卻找不到任何一句的聲音檔" if has_lines else "沒有台詞")
+        lj = self.qa / "pron" / "lines.json"
+        lj.write_text(json.dumps(lines, ensure_ascii=False, indent=1), encoding="utf-8")
+        tool = Path(self.env.get("AI_TOOLS", "")) / "pron_guard.py"   # not resolved: the rules file sits next to it
+        code, text, cmd = self.run("pron_guard", "pron_guard.py", [str(lj), str(wav), "--all-asr"], py="voice",
+                                   path=tool if tool.exists() else None)
+        if code not in (0, 1) or "Traceback (most recent call last)" in text:
+            return self.error("pron_guard", code, text, cmd)
+        return Result("pron_guard", "look" if code else "ok",
+                      "讀音自審（輸入換字、聲調、不帶提示聽寫）標出的句子逐句聽，念錯就加規則、換字或重念："
+                      "out/review/qa/pron/pron_guard_report.txt" if code else "讀音自審沒有標出的句子", cmd=cmd)
+
+    def final_audio(self, film: Path) -> list[Result]:
+        """rap-battle review-checklist: measure the level on the film and the phone version (not only the mix), and
+        3 s after A's last line and after the kill line the music must not drop to silence (crowd roars and tail_ring
+        fill it; end_on_hold turns tail_ring off)."""
+        res = []
+        marks = {}
+        try:
+            marks = json.loads((self.folder / "out" / "audio" / "timeline.json").read_text(encoding="utf-8")).get("marks", {})
+        except (OSError, ValueError):
+            pass
+        times = [str(marks[k]) for k in ("a_stop", "b_last") if k in marks]
+        if len(times) < 2:
+            res.append(Result("tail", "fix", "out/audio/timeline.json 沒有 a_stop／b_last：A 最後一句與殺句之後有沒有掉到無聲，"
+                                             "沒量（先跑 audio 再跑這一關）"))
+        for label, src in (("成片", film), ("手機版", phone_file(self.folder))):
+            if not src:
+                continue
+            wav = self.qa / f"audio_{'film' if label == '成片' else 'phone'}.wav"
+            wav.unlink(missing_ok=True)   # never measure the sound left from an earlier cut
+            r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-vn", "-ac", "2", "-ar", "48000",
+                                str(wav)], check=False, capture_output=True, text=True)
+            if r.returncode or not wav.exists():
+                res.append(Result(f"level_{label}", "fix", f"{label}抽不出音軌：{(r.stderr or '').strip()[-160:]}"))
+                continue
+            res.append(self.level(f"level_scan_{label}", str(wav), label))
+            if times:
+                code, text, cmd = self.ours(f"tail_{label}", ["tail", str(wav), *times], py="voice")
+                if code or '"silent_s"' not in text:
+                    res.append(self.error(f"tail_{label}", code, text, cmd))
+                    continue
+                rows = [json.loads(l) for l in text.splitlines() if l.startswith("{")]
+                quiet = [f"{r['t']} 秒後 3 秒內無聲 {r['silent_s']} 秒" for r in rows if (r.get("silent_s") or 0) > 0]
+                res.append(Result(f"tail_{label}", "fix" if quiet else "ok",
+                                  f"{label}在 A 最後一句、殺句之後掉到無聲（觀眾聲與殘響沒接住；end_on_hold 會關掉殘響）" if quiet else
+                                  f"{label} A 最後一句、殺句之後 3 秒都有聲音", quiet))
+        return res
+
     def phone(self) -> Result:
-        files = sorted((self.folder / "out" / "cut").glob("*_phone.mp4"))
-        if not files:
+        f = phone_file(self.folder)
+        if not f:
             return Result("phone", "fix", "沒有手機版")
-        mb = files[-1].stat().st_size / 1e6
+        mb = f.stat().st_size / 1e6
         return Result("phone", "fix" if mb > PHONE_LIMIT_MB else "ok", f"手機版 {mb:.1f} MB（上限 {PHONE_LIMIT_MB} MB）")
 
-    # ---- audio (battle)
-    def audio(self) -> list[Result]:
-        res = []
-        code, text, cmd = self.run("poly_check", "poly_check.py", [], py="voice")
-        res.append(self.error("poly_check", code, text, cmd) if code else
-                   Result("poly_check", "look", "破音字：歌詞與 DJ 口白逐字查教育部辭典（字會送到辭典網站查），看 out/review/poly_check.md", cmd=cmd))
-        if (self.folder / "out" / "voice" / "ming" / "dj_align.json").exists():
-            code, text, cmd = self.run("poly_check_audio", "poly_check.py", ["--audio"], py="voice")
-            res.append(self.error("poly_check_audio", code, text, cmd) if code else
-                       Result("poly_check_audio", "look", "DJ 錄音比各種念法，看 out/review/poly_check.md", cmd=cmd))
-        code, text, cmd = self.run("lyric_audit", "lyric_audit.py", ["A", "B"], py="voice")
-        res.append(self.error("lyric_audit", code, text, cmd) if code else
-                   Result("lyric_audit", "look", "全曲逐句聽寫（拼音比），兩邊都對不上的字逐一聽：out/song/lyric_audit_A.md、_B.md", cmd=cmd))
-        cfg = json.loads((self.folder / "battle.json").read_text(encoding="utf-8"))
-        for who in ("A", "B"):
-            # gap_check compares the final vocals with the original take: it only means something once the song was
-            # re-sung or spliced (a new song file such as song/A_v2.mp3, or song/<song>_vocals.wav from a splice)
-            song = Path(cfg["rappers"][who].get("song", f"song/{who}.mp3"))
-            final = self.folder / song.with_name(song.stem + "_vocals.wav")
-            sep = sorted((self.folder / "out" / "song" / "sep").glob(f"{song.stem}_(Vocals)*"))
-            if not final.exists() and (song.stem == who or not sep):
-                res.append(Result(f"gap_check_{who}", "ok", f"{who} 用的是原唱（沒有重唱或接歌），不用比人聲破洞"))
-                continue
-            extra = {} if final.exists() else {"GAP_VOCALS": str(sep[0])}
-            code, text, cmd = self.run(f"gap_check_{who}", "gap_check.py", [who], py="voice", extra=extra)
-            if code:
-                res.append(self.error(f"gap_check_{who}", code, text, cmd))
-                continue
-            bad = [l.strip() for l in text.splitlines() if l.startswith("⚠ 歌曲")]   # the gaps; the last line is a count
-            res.append(Result(f"gap_check_{who}", "fix" if bad else "ok",
-                              f"{who} 人聲破洞：原唱有聲、成品沒聲 {len(bad)} 處（一定要修）" if bad else f"{who} 人聲沒有接壞的空洞",
-                              bad[:20], cmd=cmd))
-        mix = self.folder / "out" / "audio" / "mix.wav"
-        if mix.exists():
-            code, text, cmd = self.run("level_scan", "level_scan.py", ["out/audio/mix.wav"], py="voice")
-            hits = [l.strip() for l in text.splitlines() if l.strip() and not l.startswith("[film_mac]")]
-            res.append(self.error("level_scan", code, text, cmd) if code else
-                       Result("level_scan", "look" if hits else "ok",
-                              "混音音量破洞與突然掉音（濾掉 300 Hz 以下），每一處確認是不是刻意的" if hits else "混音沒有音量破洞",
-                              hits[:20], cmd=cmd))
-        return res
+    def deliver_sheets(self) -> Result:
+        """docs/04 and rap-battle SKILL: an issue list, the codex-review round, and the person's acceptance written
+        apart from the technical QA (what was not measured says so)."""
+        qa = self.qa
+        template(qa / "issues.md", "# 問題清單\n\nAgent 自己先審完、修完再交給人。每一條寫成一列；修完出下一版（--ver）再看一次。\n\n"
+                                   "| # | 時間（成片） | 鏡 | 問題 | 類別 | 處理 |\n|:--|:--|:--|:--|:--|:--|\n")
+        template(self.folder / "out" / "review" / "acceptance.md",
+                 "# 驗收紀錄\n\n技術自審（out/review/qa/）與使用者驗收分開記錄；沒量的項目照實寫「沒量」。\n\n"
+                 "| 關卡 | 日期 | 誰看 | 結果 | 沒量的項目 |\n|:--|:--|:--|:--|:--|\n")
+        todo = []
+        rows = [l for l in (qa / "issues.md").read_text(encoding="utf-8").splitlines() if l.startswith("| ") and not l.startswith("| #")]
+        if not rows:
+            todo.append("問題清單 out/review/qa/issues.md 還是空的")
+        codex = list((self.folder / "review" / "codex").glob("*")) + list((self.folder / "out" / "review" / "codex").glob("*"))
+        if not codex:
+            todo.append("還沒送 codex-review（local-ai-short-film 的 production-flow〈外部審核〉；每支片第一次送審前先問使用者）")
+        todo.append("人看完整成片後寫進 out/review/acceptance.md")
+        return Result("deliver", "look", "交片前：" + "；".join(todo), todo)
 
 
 def run_gate(folder: Path, kind: str, gate: str, env: dict, tool_path, fix_stutter: bool = True) -> list[Result]:
     r = Runner(folder, kind, env, tool_path)
     out: list[Result] = []
-    if gate == "frames":
+    if gate == "songs" and kind == "battle":
+        out.append(r.poly_text())
+        out.append(r.voice_diff(sorted((folder / "out" / "yue").glob("*/*.flac"))))
+    elif gate == "audio" and kind == "battle":
+        out += r.audio()
+    elif gate == "voices" and kind == "film":
+        out.append(r.ref_voices())
+    elif gate == "frames":
         out.append(r.split())
         if kind == "battle":
             out.append(r.fingers(clips=False))
     elif gate == "h3":
+        out += [r.missing_takes(), r.h3_lint()]
+        if not r.clip_ids:
+            out.append(Result("h3_clips", "fix", "out/h3 沒有任何一鏡的 clip.mp4（H3 那段沒跑成）"))
+            write_report(folder, kind, gate, out)
+            return out
+        if kind == "film":
+            out.append(r.voice_picks())
         out += [r.clipcheck(), r.flash(), *r.stutter(fix_stutter), r.blur(), r.colordrift()]
         if kind == "battle":
-            out += [r.motion(), r.fingers(clips=True)]
+            out += [r.motion(), r.mouth(), r.fingers(clips=True)]
     elif gate == "cut":
         film = film_file(folder, kind)
         if not film:
             return [Result("film", "fix", "out/cut 沒有成片")]
-        out += [r.preflight(film), r.flash_film(film)]
-        out.append(r.phone() if kind == "battle" else r.framecheck(film))
-    elif gate == "audio" and kind == "battle":
-        out += r.audio()
+        if kind == "film":
+            out += r.review_json()
+            out.append(r.pron_guard())
+        out += [r.preflight(film), r.flash_film(film), r.framecheck(film) if kind == "film" else None, r.phone()]
+        if kind == "battle":
+            out += r.final_audio(film)
+        out.append(r.deliver_sheets())
+        out = [x for x in out if x]
     write_report(folder, kind, gate, out)
     return out
 
@@ -3366,6 +4099,227 @@ def print_summary(folder: Path, gate: str, results: list[Result]) -> None:
         print(f"  {mark[x.verdict]} {x.name} {x.summary}{shots}", flush=True)
     print(f"  報告：{folder / 'out' / 'review' / 'qa' / (gate + '.md')}", flush=True)
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_QA_PY_9B0C3C3F20
+
+# media-asset-kit/scripts/film_mac_qa_tools.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac_qa_tools.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac_qa_tools.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_QA_TOOLS_PY_9865145952'
+"""Measurements film_mac_qa.py needs that upstream asks for but ships no tool for (media-asset-kit).
+
+  <voice venv python> film_mac_qa_tools.py tail <wav> <seconds> [<seconds> ...] [--span 3] [--floor -42]
+      rap-battle review-checklist: after the kill line and after A's last line the music must not drop to silence;
+      measure the 300 Hz high-passed level for `span` seconds after each time. Prints one JSON line per time:
+      {"t", "min_db", "silent_s"}; silent_s counts 50 ms windows below the floor that run 0.1 s or longer.
+  <H3 venv python> film_mac_qa_tools.py mouth <battle folder> [--model <yunet.onnx>]
+      rap-battle video-spec: measure how much the mouth moves in every shot actually used (out/h3/timeline.json),
+      so singing shots whose mouth barely moves, and reaction shots whose mouth opens, can be looked at. The mouth is
+      boxed from the two mouth-corner points of the YuNet face detector the battle template already uses. Writes
+      out/review/qa/mouth.json and prints one JSON line per shot: {"id", "kind", "faces": [score, ...]} (left to right).
+      The score is the mean frame-to-frame change inside the mouth box (0-255 grey levels); it ranks shots, it is not
+      a pass mark.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+
+def tail(argv: list[str]) -> int:
+    import numpy as np
+    import soundfile as sf
+    from scipy.signal import butter, sosfilt
+    span = float(argv[argv.index("--span") + 1]) if "--span" in argv else 3.0
+    floor = float(argv[argv.index("--floor") + 1]) if "--floor" in argv else -42.0
+    args = [a for i, a in enumerate(argv) if a not in ("--span", "--floor") and (i == 0 or argv[i - 1] not in ("--span", "--floor"))]
+    x, sr = sf.read(args[0], dtype="float32", always_2d=True)
+    y = sosfilt(butter(4, 300, "hp", fs=sr, output="sos"), x.mean(1))
+    win = int(0.05 * sr)
+    for t in (float(v) for v in args[1:]):
+        seg = y[int(t * sr):int((t + span) * sr)]
+        n = len(seg) // win
+        if n == 0:
+            print(json.dumps({"t": t, "min_db": None, "silent_s": None, "note": "beyond the end"}))
+            continue
+        db = 20 * np.log10(np.sqrt((seg[:n * win].reshape(n, win) ** 2).mean(1)) + 1e-9)
+        quiet, run, total = db < floor, 0, 0
+        for q in quiet:
+            run = run + 1 if q else 0
+            if run == 2:          # a run reaches 0.1 s: count both windows
+                total += 2
+            elif run > 2:
+                total += 1
+        print(json.dumps({"t": t, "min_db": round(float(db.min()), 1), "silent_s": round(total * 0.05, 2)}))
+    return 0
+
+
+def mouth(argv: list[str]) -> int:
+    import cv2
+    import numpy as np
+    folder = Path(argv[0]).resolve()
+    model = Path(argv[argv.index("--model") + 1]) if "--model" in argv else \
+        Path(os.environ.get("AI_ROOT", "")) / "tools" / "models" / "face_detection_yunet_2023mar.onnx"
+    if not model.is_file():
+        print(f"ERROR no YuNet model at {model} (the battle's frames stage downloads it)", file=sys.stderr)
+        return 2
+    rows = json.loads((folder / "out" / "h3" / "timeline.json").read_text(encoding="utf-8"))
+    cfg = json.loads((folder / "battle.json").read_text(encoding="utf-8")) if (folder / "battle.json").exists() else {}
+    people = {s["id"]: max(1, len(s.get("subj") or [])) for s in cfg.get("shots", [])}
+    result = []
+    for r in rows:
+        clip = folder / "out" / "h3" / r["id"] / "clip.mp4"
+        if not clip.exists():
+            continue
+        cap = cv2.VideoCapture(str(clip))
+        fps = cap.get(cv2.CAP_PROP_FPS) or 24.0
+        w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        det = cv2.FaceDetectorYN.create(str(model), "", (w, h), 0.6)
+        # timeline times are film time; the clip was generated from clip_start (film time), so the used part
+        # starts (start - clip_start) seconds into the clip
+        first = int(round(max(0.0, float(r["start"]) - float(r.get("clip_start", r["start"]))) * fps))
+        count = max(1, int(round((float(r["end"]) - float(r["start"])) * fps)))
+        cap.set(cv2.CAP_PROP_POS_FRAMES, first)
+        crops: list[list] = []
+        for _ in range(count):
+            ok, frame = cap.read()
+            if not ok:
+                break
+            _, faces = det.detect(frame)
+            if faces is None:
+                continue
+            grey = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            # the people the shot is about are the biggest faces (crowds, portraits and posters are smaller)
+            keep = sorted(faces, key=lambda f: f[2] * f[3], reverse=True)[:people.get(r["id"], 1)]
+            keep = [f for f in keep if f[2] >= 0.05 * w]
+            boxes = []
+            for f in sorted(keep, key=lambda f: f[0]):
+                (rx, ry), (lx, ly) = f[10:12], f[12:14]
+                mw = max(8.0, float(np.hypot(lx - rx, ly - ry)))
+                cx, cy = (rx + lx) / 2, (ry + ly) / 2 + 0.1 * mw
+                x0, x1 = int(max(0, cx - 0.75 * mw)), int(min(w, cx + 0.75 * mw))
+                y0, y1 = int(max(0, cy - 0.6 * mw)), int(min(h, cy + 0.6 * mw))
+                if x1 - x0 < 6 or y1 - y0 < 6:
+                    continue
+                boxes.append(cv2.resize(grey[y0:y1, x0:x1], (48, 32)).astype(np.float32))
+            crops.append(boxes)
+        cap.release()
+        nfaces = max((len(c) for c in crops), default=0)
+        scores = []
+        for k in range(nfaces):   # pair faces left to right in frames where the count is the same
+            seq = [c[k] for c in crops if len(c) == nfaces]
+            diffs = [float(np.abs(b - a).mean()) for a, b in zip(seq, seq[1:])]
+            scores.append(round(sum(diffs) / len(diffs), 2) if diffs else None)
+        item = {"id": r["id"], "kind": r.get("kind", ""), "faces": scores}
+        result.append(item)
+        print(json.dumps(item, ensure_ascii=False), flush=True)
+    dst = folder / "out" / "review" / "qa" / "mouth.json"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3 or sys.argv[1] not in ("tail", "mouth"):
+        print(__doc__)
+        sys.exit(2)
+    sys.exit({"tail": tail, "mouth": mouth}[sys.argv[1]](sys.argv[2:]))
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_QA_TOOLS_PY_9865145952
+
+# media-asset-kit/scripts/film_subs.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_subs.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_subs.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_SUBS_PY_32597534AE'
+#!/usr/bin/env python3
+"""Subtitles and a line card for a short film made with upstream's make_film.py (media-asset-kit).
+
+Upstream's short-film template burns its subtitles into the video (out/post/subs.ass) and writes no .srt, yet its
+upload-pack skill needs youtube/<film>.srt (with the display text, not the homophones used to make the voice say a
+word right), and its codex-review skill asks for a line card made from the film's own script. Both come from
+out/post/edl.json, which the template's edl stage writes and its cut stage reads:
+
+  python3 film_subs.py <film folder> [--srt <path>] [--cards <path>] [--no-names] [--force]
+
+  --srt    default youtube/<title>.srt (title: film.json "title", else the folder name); timing follows the template's
+           burned-in subtitles: from 0.05 s before the line to 0.45 s after it, never into the next line or past the
+           shot's end; each line starts with the speaker's name as the burned-in subtitles do (--no-names drops it);
+           an existing .srt that differs (hand-corrected for upload) is kept unless --force
+  --cards  default out/review/qa/line_cards.md: shot, film time, speaker, display text and, where it differs, what
+           the voice was given (the `tts` homophones), for codex-review and for checking readings
+Standard library only.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+
+def stamp(sec: float) -> str:
+    ms = max(0, int(round(sec * 1000)))
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+
+def lines_of(folder: Path) -> tuple[list[dict], dict, dict]:
+    edl = json.loads((folder / "out" / "post" / "edl.json").read_text(encoding="utf-8"))
+    cfg = json.loads((folder / "film.json").read_text(encoding="utf-8"))
+    tts = {}
+    i = 0
+    for s in cfg.get("shots", []):
+        if s.get("line"):
+            tts[f"line{i}"] = s["line"].get("tts")
+            i += 1
+    caps = sorted([(l, r) for r in edl["shots"] for l in r["lines"]], key=lambda x: x[0]["film_start"])
+    out = []
+    for k, (l, r) in enumerate(caps):
+        a = l["film_start"] - 0.05
+        b = l["film_end"] + 0.45
+        if k + 1 < len(caps):
+            b = min(b, caps[k + 1][0]["film_start"] - 0.1)
+        b = min(b, r["start"] + r["dur"] - 0.04)
+        out.append(dict(shot=r["id"], id=l["id"], who=l["who"], text=l["text"], tts=tts.get(l["id"]), a=a, b=max(b, a + 0.3)))
+    return out, cfg, edl
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("folder", type=Path)
+    ap.add_argument("--srt", type=Path)
+    ap.add_argument("--cards", type=Path)
+    ap.add_argument("--no-names", action="store_true")
+    ap.add_argument("--force", action="store_true", help="replace an existing .srt that differs")
+    a = ap.parse_args(argv)
+    folder = a.folder.expanduser().resolve()
+    if not (folder / "out" / "post" / "edl.json").exists():
+        print("STOP：沒有 out/post/edl.json：先跑到 edl（film_mac.py run <片> amb edl music ending cut review）。")
+        return 1
+    lines, cfg, _ = lines_of(folder)
+    names = {k: c.get("name", k) for k, c in cfg.get("chars", {}).items()}
+    srt = (a.srt or folder / "youtube" / f"{cfg.get('title') or folder.name}.srt").expanduser()
+    blocks = []
+    for n, x in enumerate(lines, 1):
+        who = "" if a.no_names else f"{names.get(x['who'], x['who'])}："
+        blocks.append(f"{n}\n{stamp(x['a'])} --> {stamp(x['b'])}\n{who}{x['text']}\n")
+    text = "\n".join(blocks)
+    if srt.exists() and srt.read_text(encoding="utf-8") != text and not a.force:
+        print(f"STOP：{srt} 已經有不一樣的字幕（可能人改過），沒有覆蓋；要換成這次產生的加 --force，或用 --srt 寫到別的檔名。")
+        return 1
+    srt.parent.mkdir(parents=True, exist_ok=True)
+    srt.write_text(text, encoding="utf-8")
+    cards = (a.cards or folder / "out" / "review" / "qa" / "line_cards.md").expanduser()
+    cards.parent.mkdir(parents=True, exist_ok=True)
+    rows = ["# 台詞字卡", "", f"{folder.name}，共 {len(lines)} 句。時間是成片時間；「念法」只在配音用了同音字時才寫。", "",
+            "| # | 鏡 | 時間 | 角色 | 台詞 | 念法 |", "|:--|:--|:--|:--|:--|:--|"]
+    for n, x in enumerate(lines, 1):
+        said = x["tts"] if x["tts"] and x["tts"] != x["text"] else ""
+        rows.append(f"| {n} | {x['shot']} | {stamp(x['a'])[3:8]} | {names.get(x['who'], x['who'])} | {x['text']} | {said} |")
+    cards.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    print(f"字幕 {srt}（{len(lines)} 句）\n字卡 {cards}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_SUBS_PY_32597534AE
 
 # media-asset-kit/scripts/h3_gguf_patch.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/h3_gguf_patch.py")"
@@ -4281,6 +5235,69 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_KIE_SUNO_PY_F12DD61D71
+
+# media-asset-kit/scripts/layout_sheet.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/layout_sheet.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/layout_sheet.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_LAYOUT_SHEET_PY_9FE11C9BF2'
+#!/usr/bin/env python3
+"""One contact sheet of Blender previs layout renders (media-asset-kit).
+
+Upstream's blender-previs skill renders one layout image per shot and then wants them side by side in one grid, to
+check that no two shots repeat the same camera and that the order reads; the make_sheet.py it mentions is not in the
+upstream repository. This tiles every PNG/JPG in a folder (sorted by name) with the file name on each tile:
+
+  python3 layout_sheet.py <layouts folder> [--out <sheet.jpg>] [--cols 4] [--width 480]
+
+Default output: <folder>/_sheet.jpg. Needs Pillow (the shared python-tools have it: python-tools-python layout_sheet.py …).
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("folder", type=Path)
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--cols", type=int, default=4)
+    ap.add_argument("--width", type=int, default=480)
+    a = ap.parse_args(argv)
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        print("STOP：要 Pillow（python-tools-python layout_sheet.py …）。")
+        return 2
+    out = (a.out or a.folder / "_sheet.jpg").expanduser()
+    files = sorted(p for p in a.folder.expanduser().iterdir()
+                   if p.suffix.lower() in (".png", ".jpg", ".jpeg") and p.resolve() != out.resolve() and not p.name.startswith("_"))
+    if not files:
+        print(f"STOP：{a.folder} 裡沒有布置圖（png／jpg）。")
+        return 1
+    tiles = []
+    for f in files:
+        im = Image.open(f).convert("RGB")
+        im = im.resize((a.width, max(1, round(im.height * a.width / im.width))))
+        d = ImageDraw.Draw(im)
+        d.rectangle([0, 0, a.width, 26], fill=(0, 0, 0))
+        d.text((8, 6), f.stem, fill=(255, 230, 0))
+        tiles.append(im)
+    h = max(t.height for t in tiles)
+    cols = max(1, min(a.cols, len(tiles)))
+    rows = (len(tiles) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * a.width, rows * h), (30, 30, 30))
+    for i, t in enumerate(tiles):
+        sheet.paste(t, ((i % cols) * a.width, (i // cols) * h))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out, quality=85)
+    print(f"總覽 {out}（{len(tiles)} 張）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_LAYOUT_SHEET_PY_9FE11C9BF2
 
 # media-asset-kit/scripts/media_kit.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py")"
@@ -8772,7 +9789,8 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac_tools/h3_shot.py" <
 """film_mac wrapper of upstream tools/h3_shot.py.
 
 Run as a script with FILM_MAC_H3_SIZE=WxH set (film_mac.py run --h3-size 672x384), it sets the spec's size before
-upstream's own h3_shot.py renders it, for quick previews; without it upstream's 1344x768 stays. Imported as a module
+upstream's own h3_shot.py renders it, for quick previews; without it upstream's 1344x768 stays. Either way it keeps
+h3_shot's WARN / ERROR lines in <--out>/h3_lint.txt, because the templates do not show h3_shot's output. Imported as a module
 (make_whitemodel.py, h3_edit.py and others `import h3_shot`), it is simply upstream's module.
 """
 import importlib.util
@@ -8796,7 +9814,34 @@ if __name__ == "__main__":
             print(f"[film_mac] H3 試拍尺寸 {w}×{h}（{spec_path.parent.name}）", flush=True)
     sys.path.insert(0, str(REAL.parent))
     sys.argv[0] = str(REAL)
-    runpy.run_path(str(REAL), run_name="__main__")
+    # make_film.py / make_battle.py keep h3_shot's output to themselves; its WARN / ERROR lines (action under 50 words,
+    # a talking shot without beats, over 12 s, last frame = first frame) are saved to <out>/h3_lint.txt for the self-review
+    out_dir = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv[:-1] else None
+    kept: list[str] = []
+
+    class _Tee:
+        def __init__(self, stream):
+            self.stream, self.buf = stream, ""
+
+        def write(self, s):
+            self.buf += s
+            while "\n" in self.buf:
+                line, self.buf = self.buf.split("\n", 1)
+                if line.startswith(("WARN", "ERROR")):
+                    kept.append(line)
+            return self.stream.write(s)
+
+        def __getattr__(self, name):
+            return getattr(self.stream, name)
+
+    sys.stdout = _Tee(sys.stdout)
+    try:
+        runpy.run_path(str(REAL), run_name="__main__")
+    finally:
+        sys.stdout = sys.stdout.stream
+        if out_dir is not None:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / "h3_lint.txt").write_text("".join(f"{l}\n" for l in kept), encoding="utf-8")
 else:
     _spec = importlib.util.spec_from_file_location(__name__, REAL)
     _mod = importlib.util.module_from_spec(_spec)
@@ -8850,6 +9895,144 @@ m.gen_one = gen_one
 say("DJ 口白：上游 make_ming.py，生成改用這台的 Ming（mlx）")
 m.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_MAKE_MING_PY_AAC6CF8950
+
+# media-asset-kit/scripts/film_mac_tools/resing_lines.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac_tools/resing_lines.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac_tools/resing_lines.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_RESING_LINES_PY_3C7F489E68'
+"""film_mac stand-in for the battle template's resing_lines.py: check partial re-sing takes line by line.
+
+Upstream's script compares Suno replace-section takes with the final song: inside the window every line is transcribed
+twice without a prompt (the take's separated vocal and its mix), the characters heard in neither are listed, and the
+timing difference before and after the window is measured. It is written for one battle: the song titles are fixed
+(Bravo_Mozart / Bravo_Salieri), the original is always song/<A|B>.mp3 and a take is always out/suno/<title>_<tag>.mp3.
+This keeps upstream's method and command line and only finds the files the way this toolkit names them:
+
+  film_mac.py tool <battle folder> resing_lines.py <A|B> <window start> <window end> <take> [<take> ...]
+
+  original  the song battle.json uses for that rapper (rappers.<A|B>.song)
+  take      a file path, or a tag: the newest out/suno/*<tag>*.mp3 or out/kie/**/*+<tag>_v*.mp3 (kie_suno.py names its
+            downloads <title>+<tag>_v<n>.mp3)
+Output: out/song/resing/lines_<first take>.md, as upstream. Window times are song time (the final's seconds).
+"""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import librosa
+import numpy as np
+import opencc
+from faster_whisper import WhisperModel
+from pypinyin import lazy_pinyin
+
+HERE = Path.cwd()
+sys.path.insert(0, str(HERE))
+import make_battle as mb  # noqa: E402  the template's own stem splitter
+
+SR = 16000
+CC = opencc.OpenCC("s2twp")
+KEEP = re.compile(r"[^一-鿿0-9]")
+
+
+def take_file(tag: str) -> Path:
+    p = Path(tag).expanduser()
+    if p.is_file():
+        return p.resolve()
+    found = sorted([*(HERE / "out" / "suno").glob(f"*{tag}*.mp3"), *(HERE / "out" / "kie").glob(f"**/*+{tag}_v*.mp3")],
+                   key=lambda f: f.stat().st_mtime)
+    if not found:
+        sys.exit(f"STOP：找不到候選 {tag}（給檔案路徑，或 out/suno／out/kie 裡檔名含這個標籤的 mp3）")
+    return found[-1]
+
+
+def lag_ms(y, ref, a, b) -> float | None:
+    """Timing difference of the take against the final over [a, b) seconds (positive: the take is later); None when
+    less than a second of both files lies there (a window near the song's start or end)."""
+    a, b = max(0.0, a), min(b, len(y) / SR, len(ref) / SR)
+    if b - a < 1.0:
+        return None
+    i, j = int(a * SR), int(b * SR)
+    c = np.correlate(y[i:j][::8], ref[i:j][::8], "full")
+    return (int(np.argmax(c)) - (j - i) // 8 + 1) * 8 / SR * 1000
+
+
+def cut(x, a: float, b: float):
+    return x[max(0, int(a * SR)):max(0, int(b * SR))]
+
+
+def missing(want: str, got: str) -> str:
+    """Characters of `want` whose pinyin never lines up with `got` (longest common subsequence on pinyin)."""
+    a, b = lazy_pinyin(want), lazy_pinyin(got)
+    d = np.zeros((len(a) + 1, len(b) + 1), int)
+    for i, x in enumerate(a):
+        for j, y in enumerate(b):
+            d[i + 1, j + 1] = d[i, j] + 1 if x == y else max(d[i, j + 1], d[i + 1, j])
+    i, j, out = len(a), len(b), []
+    while i and j:
+        if a[i - 1] == b[j - 1]:
+            i, j = i - 1, j - 1
+        elif d[i - 1, j] >= d[i, j - 1]:
+            i -= 1
+            out.append(want[i])
+        else:
+            j -= 1
+    out += list(want[:i])
+    return "".join(reversed(out))
+
+
+def main() -> int:
+    if len(sys.argv) < 5:
+        print(__doc__)
+        return 2
+    who, w0, w1, tags = sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), sys.argv[4:]
+    cfg = json.loads((HERE / "battle.json").read_text(encoding="utf-8"))
+    song = HERE / cfg["rappers"][who].get("song", f"song/{who}.mp3")
+    rows = [r for r in json.loads((HERE / "out" / "song" / f"align_{who}.json").read_text(encoding="utf-8"))["rows"]
+            if r["start"] >= w0 - 0.3 and r["end"] <= w1 + 0.3]
+    model = WhisperModel("large-v3", device="cpu", compute_type="int8")   # film_mac's start-up patch picks turbo here
+
+    def hear(x) -> str:
+        seg, _ = model.transcribe(x, language="zh", vad_filter=False, condition_on_previous_text=False, temperature=0.0)
+        return KEEP.sub("", CC.convert("".join(s.text for s in seg)))
+
+    ref, _ = librosa.load(str(song), sr=SR, mono=True)
+    work = HERE / "out" / "song" / "resing"
+    work.mkdir(parents=True, exist_ok=True)
+    out = [f"# {who} 窗 {w0}–{w1}（定稿 {song.name}）"]
+    for tag in tags:
+        take = take_file(tag)
+        y, _ = librosa.load(str(take), sr=SR, mono=True)
+        before, after = lag_ms(y, ref, w0 - 12, w0 - 2), lag_ms(y, ref, w1 + 2, w1 + 12)
+        c0 = max(0.0, w0 - 2)   # where the separated clip starts in song time
+        clip = work / f"{take.stem}_{w0:g}-{w1:g}_clip.wav"   # one cache per window: another window is another clip
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-ss", f"{c0}", "-to", f"{w1 + 2}", "-i", str(take),
+                        "-ar", "44100", str(clip)], check=True)
+        voc, _inst = mb.sep_stems(clip, work / "sep")
+        v, _ = librosa.load(str(voc), sr=SR, mono=True)
+        ms = lambda d: "沒量（窗外不到 1 秒）" if d is None else f"{d:.0f} ms"
+        out.append(f"\n## {take.name}  長度 {len(y) / SR:.1f} 秒  窗前差 {ms(before)}  窗後差 {ms(after)}")
+        out.append("整窗人聲：" + hear(v))
+        out.append("整窗混音：" + hear(cut(y, w0 - 0.2, w1 + 0.2)))
+        for r in rows:
+            want = KEEP.sub("", CC.convert(r["text"]))
+            s0, s1 = r["start"] - 0.3, r["end"] + 0.35
+            hv = hear(cut(v, s0 - c0, s1 - c0))
+            hm = hear(cut(y, s0, s1))
+            both = "".join(c for c in missing(want, hv) if c in missing(want, hm))
+            out.append(f"- {r['start']:.1f} {want} ｜人聲 {hv} ｜混音 {hm} ｜都缺 {both}")
+        print("\n".join(out[-len(rows) - 3:]), flush=True)
+    dst = work / f"lines_{take_file(tags[0]).stem}.md"
+    dst.write_text("\n".join(out) + "\n", encoding="utf-8")
+    print(f"→ {dst}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_RESING_LINES_PY_3C7F489E68
 
 # media-asset-kit/scripts/film_mac_tools/upscale_vsr.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/film_mac_tools/upscale_vsr.py")"
@@ -8925,6 +10108,77 @@ for s in todo:   # one call per seed, so any seed list upstream gives (not only 
         sys.exit(f"STOP：YuE2 seed {s} 失敗（media_kit.py song exit {code}）")
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_YUE_SONG_PY_15BDC27D82
 
+# media-asset-kit/tests/test_film_mac_extras.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_film_mac_extras.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_film_mac_extras.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_EXTRAS_PY_E20E5CFC69'
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import film_mac  # noqa: E402
+import film_subs  # noqa: E402
+
+
+class Guards(unittest.TestCase):
+    def test_voice_reply_lines_refuse_voices(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "film.json").write_text("{}", encoding="utf-8")
+            (folder / "out" / "voice" / "vr").mkdir(parents=True)
+            (folder / "out" / "voice" / "vr" / "manifest.json").write_text("{}", encoding="utf-8")
+            self.assertIn("voice-reply", film_mac.voice_reply_error(folder, "film", ["voices"]))
+            self.assertIsNone(film_mac.voice_reply_error(folder, "film", ["chars", "masters", "frames"]))
+            self.assertIsNone(film_mac.voice_reply_error(folder, "battle", ["voices"]))
+
+    def test_qa_runs_only_where_the_group_made_something(self):
+        self.assertTrue(film_mac.qa_due("songs", ["songtext"]))
+        self.assertFalse(film_mac.qa_due("chars", ["chars", "scenes"]))   # a person picks the characters
+        self.assertTrue(film_mac.qa_due("voices", ["voices"]))
+        self.assertFalse(film_mac.qa_due("h3", ["specs"]))
+
+    def test_versions_are_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "out" / "cut").mkdir(parents=True)
+            (folder / "out" / "cut" / "film_1080p.mp4").write_bytes(b"v1")
+            film_mac.keep_version(folder, "film", 1)
+            (folder / "out" / "cut" / "film_1080p.mp4").write_bytes(b"v2")
+            film_mac.keep_version(folder, "film", 2)
+            self.assertEqual((folder / "out" / "versions" / "v1" / "film_1080p.mp4").read_bytes(), b"v1")
+            self.assertEqual((folder / "out" / "versions" / "v2" / "film_1080p.mp4").read_bytes(), b"v2")
+
+
+class Subtitles(unittest.TestCase):
+    def test_srt_and_cards_follow_the_burned_in_timing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "out" / "post").mkdir(parents=True)
+            (folder / "film.json").write_text(json.dumps({
+                "title": "作業", "chars": {"chen": {"name": "陳老師"}},
+                "shots": [{"id": "S1", "line": {"who": "chen", "text": "重拍一次", "tts": "蟲拍一次"}},
+                          {"id": "S2", "line": {"who": "chen", "text": "好"}}]}), encoding="utf-8")
+            (folder / "out" / "post" / "edl.json").write_text(json.dumps({"shots": [
+                {"id": "S1", "start": 0.0, "dur": 3.0, "lines": [{"id": "line0", "who": "chen", "text": "重拍一次", "film_start": 0.5, "film_end": 1.5}]},
+                {"id": "S2", "start": 3.0, "dur": 2.0, "lines": [{"id": "line1", "who": "chen", "text": "好", "film_start": 1.7, "film_end": 2.2}]}]}),
+                encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(film_subs.main([str(folder)]), 0)
+            srt = (folder / "youtube" / "作業.srt").read_text(encoding="utf-8")
+            # first line ends 0.1 s before the next one starts (1.6), not at film_end + 0.45 (1.95)
+            self.assertIn("00:00:00,450 --> 00:00:01,600\n陳老師：重拍一次", srt)
+            cards = (folder / "out" / "review" / "qa" / "line_cards.md").read_text(encoding="utf-8")
+            self.assertIn("| 重拍一次 | 蟲拍一次 |", cards)   # the homophone given to the voice is shown beside the text
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_EXTRAS_PY_E20E5CFC69
+
 # media-asset-kit/tests/test_film_mac_gates.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_film_mac_gates.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_film_mac_gates.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_GATES_PY_36E219C182'
@@ -8972,7 +10226,7 @@ class RunStopsAtTheGates(unittest.TestCase):
             self.gates.append(gate)
             return [qa.Result("blurcheck", verdict, "test")]
         args = SimpleNamespace(folder=str(self.folder), stages=stages, engines="codex", h3_size=None, keep_server=False,
-                               allow_preview_clips=True, through_gates=through)
+                               allow_preview_clips=True, through_gates=through, ver=None, allow_img25=False)
         out = io.StringIO()
         with mock.patch.object(film_mac, "missing_for", return_value={}), \
                 mock.patch.object(film_mac, "refresh_scripts"), \
@@ -8996,14 +10250,17 @@ class RunStopsAtTheGates(unittest.TestCase):
     def test_through_gates_runs_every_group_and_checks_each(self):
         code, text = self.run_cmd(["chars", "scenes", "frames", "specs", "h3", "cut", "review", "srt"], through=True)
         self.assertEqual(code, 0)
-        self.assertEqual(self.calls, [["chars", "scenes", "frames"], ["specs", "h3"], ["cut", "review", "srt"]])
+        # the character gate has no tools; specs and h3 run as two calls so the specs are linted before shooting
+        self.assertEqual(self.calls, [["chars", "scenes"], ["frames"], ["specs"], ["h3"], ["cut", "review", "srt"]])
         self.assertEqual(self.gates, ["frames", "h3", "cut"])
-        self.assertNotIn("GATE：", text)
+        # the last gate is still a person's: watch the film and write the acceptance record
+        self.assertEqual(text.count("GATE："), 1)
+        self.assertIn("這是最後一關", text)
 
     def test_a_must_fix_finding_stops_even_with_through_gates(self):
         code, text = self.run_cmd(["chars", "scenes", "frames", "specs", "h3"], through=True, verdict="fix")
         self.assertEqual(code, 5)
-        self.assertEqual(self.calls, [["chars", "scenes", "frames"]])
+        self.assertEqual(self.calls, [["chars", "scenes"], ["frames"]])
         self.assertIn("STOP：自審有上游規定要修到 0 的項目", text)
 
     def test_specs_alone_runs_no_checks(self):
@@ -9019,6 +10276,7 @@ AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_GATES_PY_36E219C182
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_film_mac_qa.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_film_mac_qa.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_QA_PY_0BA832FF88'
 import json
+import os
 import sys
 import tempfile
 import textwrap
@@ -9039,8 +10297,9 @@ FAKE_TOOLS = {
         assert sys.argv[1:4] == ["--sheet", "out/review/qa/blurcheck.jpg", "--clips"], sys.argv   # upstream's order
         print("out/h3/L04/clip.mp4  p10 0.74  mean 0.98  moving 63%  frames 88  worst@1.0s  BLUR")
         print("out/h3/S1/clip.mp4  p10 1.16  mean 1.20  moving 34%  frames 86  worst@3.0s  ")
+        print("BLUR（p10 < 0.9）：1 ['out/h3/L04/clip.mp4']")
         sys.exit(1)'''),
-    "colordrift.py": 'print("F02 漂移 62.7 @ 5.5s  首幀 RGB [63, 52, 39] → [126, 113, 98]")',
+    "colordrift.py": 'print("F02 漂移 62.7 @ 5.5s  首幀 RGB [63, 52, 39] → [126, 113, 98]"); print("共 2 鏡，1 鏡超過 10.0")',
     # check: S1 stutters until it has been fixed once; L04 shakes. fix: copies the clip and marks it fixed.
     "stutter.py": textwrap.dedent('''\
         import shutil, sys
@@ -9056,18 +10315,18 @@ FAKE_TOOLS = {
 class Segments(unittest.TestCase):
     def test_battle_default_run_is_cut_at_every_human_gate(self):
         self.assertEqual(qa.segments("battle", BATTLE), [
-            ("audio", ["songs", "dj", "audio"]), ("frames", ["chars", "scenes", "frames"]),
+            ("audio", ["songs", "dj", "audio"]), ("chars", ["chars", "scenes"]), ("frames", ["frames"]),
             ("h3", ["specs", "h3"]), ("cut", ["cut", "review", "srt"])])
 
     def test_a_leading_audio_rejoins_the_next_group(self):
         self.assertEqual(qa.segments("battle", ["audio", "specs", "h3"]), [("h3", ["audio", "specs", "h3"])])
         self.assertEqual(qa.segments("battle", ["audio", "cut", "review", "srt"]), [("cut", ["audio", "cut", "review", "srt"])])
         # audio followed by the image stages is a real gate crossing: the songs and DJ have to be heard first
-        self.assertEqual([g for g, _ in qa.segments("battle", ["audio", "chars", "scenes", "frames"])], ["audio", "frames"])
+        self.assertEqual([g for g, _ in qa.segments("battle", ["audio", "chars", "scenes", "frames"])], ["audio", "chars", "frames"])
 
     def test_film_groups(self):
         stages = ["chars", "masters", "frames", "voices", "h3", "amb", "edl", "music", "ending", "cut", "review"]
-        self.assertEqual([g for g, _ in qa.segments("film", stages)], ["frames", "h3", "cut"])
+        self.assertEqual([g for g, _ in qa.segments("film", stages)], ["frames", "voices", "h3", "cut"])
 
 
 class TimelineAndPhone(unittest.TestCase):
@@ -9090,25 +10349,116 @@ class TimelineAndPhone(unittest.TestCase):
 
 
 class GateAudio(unittest.TestCase):
-    def test_gap_check_counts_the_gaps_not_its_summary_line(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            folder, tools = Path(tmp) / "battle", Path(tmp) / "tools"
-            tools.mkdir()
-            (folder / "out" / "song" / "sep").mkdir(parents=True)
-            (folder / "out" / "song" / "sep" / "A_v2_(Vocals)_x.flac").write_bytes(b"x")
-            (folder / "battle.json").write_text(json.dumps({"rappers": {"A": {"song": "song/A_v2.mp3"}, "B": {}}}),
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder, self.tools = Path(self.tmp.name) / "battle", Path(self.tmp.name) / "tools"
+        self.tools.mkdir()
+        (self.folder / "out" / "song" / "sep").mkdir(parents=True)
+        (self.folder / "out" / "song" / "sep" / "A_v2_(Vocals)_x.flac").write_bytes(b"x")
+        (self.folder / "battle.json").write_text(json.dumps({"rappers": {"A": {"song": "song/A_v2.mp3"}, "B": {}}}),
+                                                 encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def gaps(self, body: str):
+        (self.tools / "gap_check.py").write_text(body + "\n", encoding="utf-8")
+        r = qa.Runner(self.folder, "battle", {"PY_H3": sys.executable, "PY_VOICE": sys.executable}, lambda n: self.tools / n)
+        return {x.name: x for x in r.gap_checks()}
+
+    GAP = ('print("⚠ 歌曲   12.30  無聲 0.33 秒  原唱此處有聲比例 90%")\n'
+           'print("A_v2_(Vocals)_x.flac：1 段；⚠ 1 段（原唱有聲、成品沒有，要回頭聽）")')
+    CLEAN = 'print("A_v2_(Vocals)_x.flac：0 段；⚠ 0 段（原唱有聲、成品沒有，要回頭聽）")'
+
+    def test_a_whole_song_swapped_for_another_take_is_not_a_splice(self):
+        found = self.gaps(self.GAP)   # A_v2 is another take, not a splice: nothing to compare
+        self.assertEqual((found["gap_check_A"].verdict, found["gap_check_B"].verdict), ("ok", "ok"))
+
+    def test_a_spliced_song_counts_the_gaps_not_the_summary_line(self):
+        (self.folder / "song").mkdir()
+        (self.folder / "song" / "splice_A.json").write_text(json.dumps(
+            {"base": "song/A.mp3", "out": "song/A_v2.mp3", "windows": [{"take": "x.mp3", "t0": 1, "t1": 12}]}), encoding="utf-8")
+        self.assertEqual(self.gaps(self.CLEAN)["gap_check_A"].verdict, "ok")
+        self.assertEqual(self.gaps(self.GAP)["gap_check_A"].verdict, "fix")
+
+    def test_extra_words_and_phantom_lines(self):
+        (self.folder / "out" / "song" / "lyric_audit_A.md").write_text(
+            "| 句 | 秒 | 歌詞 | 人聲聽寫 | 混音聽寫 | 都沒聽到 |\n|:--|:--|:--|:--|:--|:--|\n"
+            "| 0 | 1.0 | 我回鄉下 | 我回鄉下 | 我回鄉下呀呀呀 | |\n"
+            "| 1 | 2.0 | 流數法 | 優優獨播劇場 | 流數法 | |\n"
+            "| 2 | 3.0 | 一二三 | 一二三 | 一二三 | |\n", encoding="utf-8")
+        r = qa.Runner(self.folder, "battle", {}, lambda n: None).extra_words()
+        self.assertEqual(r.verdict, "look")
+        self.assertEqual(r.items, ["A 句0 多 3 字", "A 句1"])
+
+    def test_lines_squeezed_by_alignment(self):
+        (self.folder / "out" / "song" / "align_A.json").write_text(json.dumps(
+            {"rows": [{"start": 1.0, "end": 3.0}, {"start": 3.0, "end": 3.1}]}), encoding="utf-8")
+        r = qa.Runner(self.folder, "battle", {}, lambda n: None).short_lines()
+        self.assertEqual((r.verdict, r.items), ("look", ["A 句1 0.10 秒"]))
+
+
+class FilmChecks(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name)
+        (self.folder / "out" / "review").mkdir(parents=True)
+        self.r = lambda: qa.Runner(self.folder, "film", {}, lambda n: None)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_missing_and_stale_takes_must_be_fixed(self):
+        for sid in ("S1", "S2", "S3"):
+            (self.folder / "out" / "h3" / sid).mkdir(parents=True)
+            (self.folder / "out" / "h3" / sid / "spec.json").write_text("{}", encoding="utf-8")
+        (self.folder / "out" / "h3" / "S1" / "clip.mp4").write_bytes(b"x")
+        clip = self.folder / "out" / "h3" / "S3" / "clip.mp4"
+        clip.write_bytes(b"x")
+        os.utime(clip, (1, 1))   # older than its spec: the new spec was never shot
+        r = self.r().missing_takes()
+        self.assertEqual(r.verdict, "fix")
+        self.assertEqual(r.items, ["S2（沒有 clip.mp4）", "S3（spec 比 clip 新）"])
+
+    def test_h3_lint_lines_are_collected(self):
+        (self.folder / "out" / "h3" / "S1").mkdir(parents=True)
+        (self.folder / "out" / "h3" / "S1" / "spec.json").write_text("{}", encoding="utf-8")
+        (self.folder / "out" / "h3" / "S1" / "h3_lint.txt").write_text("WARN  [Shot 1] action is short (9 words)\n", encoding="utf-8")
+        r = self.r().h3_lint()
+        self.assertEqual(r.verdict, "look")
+        self.assertIn("S1：WARN  [Shot 1] action is short", r.items[0])
+
+    def test_lines_not_heard_exactly_are_listed(self):
+        wav = self.folder / "l.wav"
+        wav.write_bytes(b"x")
+        (self.folder / "out" / "voice_picks.json").write_text(json.dumps({
+            "0": {"shot": "S1", "text": "載我", "heard": "宰我", "match": 0.84, "file": str(wav)},
+            "1": {"shot": "S2", "text": "好", "heard": "好", "match": 1.0, "file": str(wav)}}), encoding="utf-8")
+        r = self.r().voice_picks()
+        self.assertEqual((r.verdict, len(r.items)), ("look", 1))
+        self.assertIn("載我 → 宰我", r.items[0])
+
+    def test_review_json_is_judged(self):
+        rv = self.folder / "out" / "review"
+        (rv / "film_1080p_review.json").write_text(json.dumps({
+            "pass4_black": [], "pass4_freeze": ["12.3"], "pass4_loudness_ok": True, "pass5_voice_overlaps": [],
+            "pass5_lines_cut_by_shot_end": [], "pass3_noise": [], "pass5_brightness_jumps": []}), encoding="utf-8")
+        (rv / "film_1080p_asr.json").write_text(json.dumps([{"shot": "S1", "line": "好", "heard": "好", "score": 1.0}]),
                                                 encoding="utf-8")
-            body = {"clean": 'print("A_v2_(Vocals)_x.flac：0 段；⚠ 0 段（原唱有聲、成品沒有，要回頭聽）")',
-                    "gap": 'print("⚠ 歌曲   12.30  無聲 0.33 秒  原唱此處有聲比例 90%")\n'
-                           'print("A_v2_(Vocals)_x.flac：1 段；⚠ 1 段（原唱有聲、成品沒有，要回頭聽）")'}
-            for case, want in (("clean", "ok"), ("gap", "fix")):
-                for name in ("poly_check.py", "lyric_audit.py"):
-                    (tools / name).write_text("print('ok')\n", encoding="utf-8")
-                (tools / "gap_check.py").write_text(body[case] + "\n", encoding="utf-8")
-                found = {r.name: r for r in qa.Runner(folder, "battle", {"PY_H3": sys.executable, "PY_VOICE": sys.executable},
-                                                      lambda n: tools / n).audio()}
-                self.assertEqual(found["gap_check_A"].verdict, want, case)
-                self.assertEqual(found["gap_check_B"].verdict, "ok")   # B kept the original take: nothing to compare
+        found = {x.name: x for x in self.r().review_json()}
+        self.assertEqual((found["review_py"].verdict, found["review_asr"].verdict), ("fix", "ok"))
+        (rv / "film_1080p_asr.json").unlink()
+        self.assertEqual({x.name: x for x in self.r().review_json()}["review_asr"].verdict, "fix")
+
+    def test_delivery_sheets_are_written_once(self):
+        r = self.r()
+        first = r.deliver_sheets()
+        self.assertEqual(first.verdict, "look")
+        issues = self.folder / "out" / "review" / "qa" / "issues.md"
+        issues.write_text(issues.read_text(encoding="utf-8") + "| 1 | 0:12 | S3 | 手糊 | 畫面 | 重拍 |\n", encoding="utf-8")
+        r.deliver_sheets()
+        self.assertIn("手糊", issues.read_text(encoding="utf-8"))   # what a person wrote is never overwritten
+        self.assertTrue((self.folder / "out" / "review" / "acceptance.md").exists())
 
 
 class GateH3(unittest.TestCase):
@@ -9179,6 +10529,371 @@ class GateH3(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_QA_PY_0BA832FF88
+
+# media-asset-kit/tests/test_film_mac_review_fixes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_film_mac_review_fixes.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_film_mac_review_fixes.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_REVIEW_FIXES_PY_809001C764'
+"""Regression tests for the independent review of film_mac's self-checks (2026-11-28): a crashed tool never passes,
+only the shots in the film are reviewed, stale reports do not count, and nothing a person kept is overwritten."""
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import film_mac  # noqa: E402
+import film_mac_qa as qa  # noqa: E402
+import film_subs  # noqa: E402
+
+PY = {"PY_H3": sys.executable, "PY_VOICE": sys.executable}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name) / "work"
+        self.tools = Path(self.tmp.name) / "tools"
+        self.folder.mkdir()
+        self.tools.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def tool(self, name: str, body: str) -> None:
+        (self.tools / name).write_text(textwrap.dedent(body) + "\n", encoding="utf-8")
+
+    def runner(self, kind="film", env=None) -> qa.Runner:
+        return qa.Runner(self.folder, kind, {**PY, **(env or {})},
+                         lambda n: self.tools / n if (self.tools / n).exists() else None)
+
+    def shots(self, *ids, clip=True):
+        for sid in ids:
+            d = self.folder / "out" / "h3" / sid
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "spec.json").write_text("{}", encoding="utf-8")
+            if clip:
+                (d / "clip.mp4").write_bytes(b"x")
+
+
+class CrashedToolsNeverPass(Base):
+    def test_a_traceback_with_exit_1_is_not_a_finding(self):
+        self.shots("S1")
+        self.tool("blurcheck.py", """\
+            import sys
+            print("Traceback (most recent call last):"); print("ModuleNotFoundError: No module named 'cv2'")
+            sys.exit(1)""")
+        r = self.runner().blur()
+        self.assertEqual(r.verdict, "fix")
+        self.assertIn("沒跑成", r.summary)
+
+    def test_no_summary_line_means_it_did_not_run(self):
+        self.tool("split_frame_check.py", "print('')")
+        self.assertEqual(self.runner().split().verdict, "fix")
+
+    def test_upstream_not_checked_is_a_must_fix(self):
+        self.tool("split_frame_check.py", """\
+            print("3 張，疑似拼圖 0 張（⚠ 另有 1 個沒檢查到，這個數字不完整）")
+            print("ERROR（沒檢查到，不算通過）：1 ['x.png']")""")
+        self.assertEqual(self.runner().split().verdict, "fix")
+
+    def test_a_mended_clip_that_breaks_the_recheck_is_reported(self):
+        self.shots("S1")
+        self.tool("stutter.py", """\
+            import shutil, sys
+            from pathlib import Path
+            if sys.argv[1] == "fix":
+                shutil.copyfile(sys.argv[2], sys.argv[3]); Path("fixed.flag").write_text("1"); sys.exit(0)
+            if Path("fixed.flag").exists():
+                print("Traceback (most recent call last):"); sys.exit(1)
+            print("STUTTER: 1 ['out/h3/S1/clip.mp4']"); print("SHAKE: 0 []"); sys.exit(1)""")
+        found = self.runner().stutter(fix=True)
+        self.assertEqual((found[0].name, found[0].verdict), ("stutter_recheck", "fix"))
+
+    def test_clipcheck_reads_negative_correlation(self):
+        self.shots("S1", "S2")
+        self.tool("clipcheck.py", 'print("S1 min corr -0.12 @ 2.0s CHECK"); print("S2 min corr 0.91 @ 1.0s")')
+        r = self.runner().clipcheck()
+        self.assertEqual((r.verdict, r.items), ("look", ["S1"]))
+
+
+class OnlyTheShotsInTheFilm(Base):
+    def test_battle_reviews_its_timeline_and_skips_leftovers(self):
+        self.shots("K01", "K01_amb", "OLD")
+        (self.folder / "out" / "h3" / "timeline.json").write_text(json.dumps([{"id": "K01", "start": 0, "end": 3}]),
+                                                                   encoding="utf-8")
+        r = self.runner("battle")
+        self.assertEqual((r.ids, r.clip_ids), (["K01"], ["K01"]))
+        self.tool("colordrift.py", """\
+            import sys
+            print("args", sys.argv[1:]); print("共 1 鏡，0 鏡超過 10.0")""")
+        r.colordrift()
+        self.assertIn("args ['out', 'K01']", (self.folder / "out" / "review" / "qa" / "colordrift.txt").read_text(encoding="utf-8"))
+
+    def test_film_shots_come_from_film_json_and_only_narrows_them(self):
+        self.shots("S1", "S2", "S1_amb")
+        (self.folder / "film.json").write_text(json.dumps({"shots": [{"id": "S1"}, {"id": "S2"}]}), encoding="utf-8")
+        self.assertEqual(self.runner().ids, ["S1", "S2"])
+        self.assertEqual(self.runner(env={"ONLY": "S2"}).ids, ["S2"])
+
+    def test_a_film_shot_never_shot_is_missing(self):
+        self.shots("S1")
+        (self.folder / "film.json").write_text(json.dumps({"shots": [{"id": "S1"}, {"id": "S9"}]}), encoding="utf-8")
+        r = self.runner()
+        self.assertEqual(r.clip_ids, ["S1"])
+        m = r.missing_takes()
+        self.assertEqual((m.verdict, m.items), ("fix", ["S9（沒有拍：沒有 out/h3/S9）"]))
+
+    def test_missing_takes_ignore_shots_outside_the_film(self):
+        self.shots("S1")
+        self.shots("GONE", clip=False)
+        (self.folder / "film.json").write_text(json.dumps({"shots": [{"id": "S1"}]}), encoding="utf-8")
+        self.assertEqual(self.runner().missing_takes().verdict, "ok")
+
+    def test_no_clip_at_all_stops_the_h3_gate(self):
+        self.shots("S1", clip=False)
+        found = {x.name: x for x in qa.run_gate(self.folder, "film", "h3", PY, lambda n: None)}
+        self.assertEqual(found["h3_clips"].verdict, "fix")
+        self.assertNotIn("blurcheck", found)
+
+    def test_h3_lint_keeps_the_newest_lint_newer_than_the_spec(self):
+        self.shots("S1", "S2")
+        h3 = self.folder / "out" / "h3"
+        (h3 / "S1" / "h3_lint.txt").write_text("WARN old take\n", encoding="utf-8")
+        os.utime(h3 / "S1" / "h3_lint.txt", (1, 1))   # older than the spec: from a take before the spec changed
+        pre = self.folder / "out" / "review" / "qa" / "prelint" / "S2"
+        pre.mkdir(parents=True)
+        (pre / "h3_lint.txt").write_text("WARN action is short\n", encoding="utf-8")
+        # S1 has no current lint, so it is linted now (this stand-in writes what film_mac's wrapper would)
+        self.tool("h3_shot.py", """\
+            import sys
+            from pathlib import Path
+            assert "--dry-run" in sys.argv
+            out = Path(sys.argv[sys.argv.index("--out") + 1]); out.mkdir(parents=True, exist_ok=True)
+            (out / "h3_lint.txt").write_text("WARN  [Shot 1] talking shot without beats\\n")""")
+        r = self.runner().h3_lint()
+        self.assertEqual(r.verdict, "look")
+        self.assertEqual(r.items, ["S1：WARN  [Shot 1] talking shot without beats", "S2：WARN action is short"])
+        self.assertIn("1 鏡拍的時候沒存警告", r.summary)
+
+    def test_h3_lint_that_cannot_run_is_not_a_pass(self):
+        self.shots("S1")
+        self.tool("h3_shot.py", "import sys\nprint('Traceback (most recent call last):'); sys.exit(2)")
+        self.assertEqual(self.runner().h3_lint().verdict, "fix")
+
+
+class ReportsAndParsing(Base):
+    def test_film_flash_uses_upstream_threshold_and_header_count(self):
+        film = self.folder / "film.mp4"
+        film.write_bytes(b"x")
+        self.tool("flashcheck.py", """\
+            import sys
+            assert sys.argv[2:4] == ["--thr", "3"], sys.argv
+            print("film.mp4 100 格 24.000 fps；|亮度差| ≥ 3.0 的影格 2 個；最大 21.00；平均亮度跳動 1.1")
+            print("     2.12s 第51格 差+21.00 S1+0.12"); print("     4.95s 第119格 差-18.00 S2+1.00")
+            print("  相鄰間隔（格）： [(68, 1)]")""")
+        r = self.runner().flash_film(film)
+        self.assertEqual(r.verdict, "look")
+        self.assertIn("2 個", r.summary)
+        self.tool("flashcheck.py", 'print("film.mp4 100 格 24.000 fps；|亮度差| ≥ 3.0 的影格 0 個；最大 1.00；平均亮度跳動 0.3")')
+        self.assertEqual(self.runner().flash_film(film).verdict, "ok")
+
+    def test_level_scan_empty_lists_pass(self):
+        self.tool("level_scan.py", 'print("長 155.9 破洞 []"); print("掉 8 dB []")')
+        self.assertEqual(self.runner().level("level_scan", "mix.wav", "混音").verdict, "ok")
+        self.tool("level_scan.py", 'print("長 155.9 破洞 [(9.4, 9.65)]"); print("掉 8 dB []")')
+        r = self.runner().level("level_scan", "mix.wav", "混音")
+        self.assertEqual((r.verdict, len(r.items)), ("look", 1))
+
+    def test_stale_review_json_does_not_count(self):
+        rv = self.folder / "out" / "review"
+        (self.folder / "out" / "cut").mkdir(parents=True)
+        rv.mkdir(parents=True, exist_ok=True)
+        good = {"pass4_black": [], "pass4_freeze": [], "pass4_loudness_ok": True, "pass5_voice_overlaps": [],
+                "pass5_lines_cut_by_shot_end": [], "pass5_brightness_jumps": [],
+                "pass3_noise": [["S1", 0.4, 0.1, "ok"], ["S2", 2.1, 0.5, "WARN"]]}
+        (rv / "film_1080p_review.json").write_text(json.dumps(good), encoding="utf-8")
+        (rv / "film_1080p_asr.json").write_text("[]", encoding="utf-8")
+        found = {x.name: x for x in self.runner().review_json()}
+        self.assertEqual(found["review_py"].verdict, "look")
+        self.assertEqual(found["review_py"].items, ["色度雜訊 ['S2']"])   # only rows marked WARN
+        for f in rv.glob("*.json"):
+            os.utime(f, (1, 1))
+        (self.folder / "out" / "cut" / "film_1080p.mp4").write_bytes(b"new cut")
+        self.assertEqual(self.runner().review_json()[0].verdict, "fix")
+
+    def test_tail_without_marks_is_not_a_pass(self):
+        film = self.folder / "f.mp4"
+        film.write_bytes(b"x")
+        found = {x.name: x for x in self.runner("battle").final_audio(film)}
+        self.assertEqual(found["tail"].verdict, "fix")
+
+    def test_voiceprint_model_missing_is_a_look(self):
+        prev = Path(self.tmp.name) / "prev"
+        (prev / "out" / "song").mkdir(parents=True)
+        (prev / "battle.json").write_text("{}", encoding="utf-8")
+        self.tool("voice_diff.py", 'import sys\nprint("找不到 campplus.onnx"); sys.exit(1)')
+        r = self.runner("battle").voice_diff([self.folder / "a.flac"])
+        self.assertEqual(r.verdict, "look")
+
+    def test_mouth_check_failure_is_a_look(self):
+        r = self.runner("battle")
+        with mock.patch.object(r, "ours", return_value=(1, "cv2.error: model missing", "cmd")):
+            self.assertEqual(r.mouth().verdict, "look")
+
+    def test_breezyvoice_line_heard_differently_is_listed(self):
+        wav = self.folder / "l.wav"
+        wav.write_bytes(b"x")
+        (self.folder / "out").mkdir(exist_ok=True)
+        (self.folder / "out" / "voice_picks.json").write_text(json.dumps({
+            "0": {"shot": "S1", "text": "載我走", "heard": "宰我走", "file": str(wav)},
+            "1": {"shot": "S2", "text": "好。", "heard": "好", "file": str(wav)}}), encoding="utf-8")
+        r = self.runner().voice_picks()
+        self.assertEqual((r.verdict, len(r.items)), ("look", 1))
+
+    def test_pron_guard_with_lines_but_no_voices_must_be_fixed(self):
+        (self.folder / "film.json").write_text(json.dumps({"shots": [{"id": "S1", "line": {"text": "好"}}]}), encoding="utf-8")
+        self.assertEqual(self.runner().pron_guard().verdict, "fix")
+
+
+class RunAndVersions(unittest.TestCase):
+    def test_next_command_keeps_this_runs_options(self):
+        args = SimpleNamespace(engines="gemini", h3_size="672x384", ver=0, allow_img25=True, allow_preview_clips=False,
+                               keep_server=False)
+        self.assertEqual(film_mac.run_options(args), " --engines gemini --h3-size 672x384 --ver 0 --allow-img25")
+
+    def test_gate_reached_needs_the_stage_a_person_looks_at(self):
+        self.assertFalse(film_mac.gate_reached("battle", "h3", ["specs"]))
+        self.assertTrue(film_mac.gate_reached("battle", "chars", ["chars", "scenes"]))
+        self.assertTrue(film_mac.gate_reached("film", "frames", ["chars"]))
+
+    def test_film_cut_checks_wait_for_review(self):
+        self.assertFalse(film_mac.qa_due("cut", ["cut"], "film"))
+        self.assertTrue(film_mac.qa_due("cut", ["cut", "review"], "film"))
+        self.assertTrue(film_mac.qa_due("cut", ["cut"], "battle"))
+
+    def test_a_recut_under_the_same_number_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            cut = folder / "out" / "cut"
+            cut.mkdir(parents=True)
+            (cut / "film_1080p.mp4").write_bytes(b"first")
+            a = film_mac.keep_version(folder, "film", 1)
+            self.assertEqual(film_mac.keep_version(folder, "film", 1), a)   # the same cut again: same folder
+            (cut / "film_1080p.mp4").write_bytes(b"second cut")
+            with contextlib.redirect_stdout(io.StringIO()):
+                b = film_mac.keep_version(folder, "film", 1)
+            self.assertEqual((a.name, b.name), ("v1", "v1-2"))
+            self.assertEqual((a / "film_1080p.mp4").read_bytes(), b"first")
+
+    def test_battle_versions_skip_half_made_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            cut = folder / "out" / "cut"
+            cut.mkdir(parents=True)
+            for n in ("t_v0_1920x1080.mp4", "t_v0_1920x1080_f.mp4"):
+                (cut / n).write_bytes(b"x")
+            dst = film_mac.keep_version(folder, "battle", 0)
+            self.assertEqual(sorted(p.name for p in dst.iterdir()), ["t_v0_1920x1080.mp4"])
+
+    def test_scripts_are_not_resolved_and_the_kits_own_are_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tools = Path(tmp) / "tools"
+            tools.mkdir()
+            (tools / "pron_guard.py").symlink_to(Path(__file__))
+            env = {"AI_TOOLS": str(tools)}
+            got = film_mac.find_script(Path(tmp), None, "pron_guard.py", env, Path(tmp))
+            self.assertEqual(got, tools / "pron_guard.py")   # next to the merged rules, not upstream's copy
+            self.assertEqual(film_mac.find_script(Path(tmp), None, "film_mac_qa_tools.py", env, Path(tmp)),
+                             film_mac.HERE / "film_mac_qa_tools.py")
+
+    def test_bad_local_pron_rules_fall_back_to_upstream(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, up, dst = Path(tmp) / "home", Path(tmp) / "up", Path(tmp) / "dst"
+            for d in (home / "film-mac", up, dst):
+                d.mkdir(parents=True)
+            (up / film_mac.PRON_RULES).write_text(json.dumps({"rules": [{"a": 1}]}), encoding="utf-8")
+            (home / "film-mac" / "pron_guard_rules.local.json").write_text("[1, 2]", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                film_mac.merge_pron_rules(home, up, dst)
+            self.assertEqual(json.loads((dst / film_mac.PRON_RULES).read_text(encoding="utf-8")), {"rules": [{"a": 1}]})
+
+    def test_voice_bin_without_vcswap_does_not_crash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = film_mac.voice_bin(Path(tmp))
+            self.assertTrue((d / "python").exists())
+
+    def test_overlay_links_are_replaced_in_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, up = Path(tmp) / "home", Path(tmp) / "up"
+            up.mkdir()
+            (up / "clipcheck.py").write_text("", encoding="utf-8")
+            (up / "old_tool.py").write_text("", encoding="utf-8")
+            dst = film_mac.overlay_tools(home, up)
+            (up / "old_tool.py").unlink()
+            dst = film_mac.overlay_tools(home, up)
+            self.assertTrue((dst / "clipcheck.py").is_symlink())
+            self.assertFalse((dst / "old_tool.py").is_symlink())
+            self.assertTrue((dst / "h3_shot.py").is_symlink())   # this kit's stand-in
+
+    def test_credits_have_no_dangling_plus(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "out").mkdir()
+            (folder / "out" / "voice_picks.json").write_text(json.dumps({"0": {"source": "ming"}}), encoding="utf-8")
+            (folder / "film.json").write_text(json.dumps({"shots": [], "ending": {"cards": [[["Breeze TTS 2＋Ming-3.0-TTS", "x"]]]}}),
+                                              encoding="utf-8")
+            film_mac.mac_json(folder, "film", Path(tmp))
+            row = json.loads((folder / film_mac.KINDS["film"]["mac_json"]).read_text(encoding="utf-8"))["ending"]["cards"][0][0][0]
+            self.assertEqual(row, "Breeze TTS 2＋Ming-3.0-TTS")
+
+
+class PrelintOnlyWhatWillBeShot(unittest.TestCase):
+    def test_current_takes_are_skipped_and_a_crash_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder, tools = Path(tmp) / "b", Path(tmp) / "tools"
+            tools.mkdir()
+            (tools / "h3_shot.py").write_text("import sys\nprint('Traceback (most recent call last):'); sys.exit(2)\n",
+                                              encoding="utf-8")
+            for sid in ("DONE", "NEW"):
+                (folder / "out" / "h3" / sid).mkdir(parents=True)
+                (folder / "out" / "h3" / sid / "spec.json").write_text("{}", encoding="utf-8")
+            clip = folder / "out" / "h3" / "DONE" / "clip.mp4"
+            clip.write_bytes(b"x")
+            os.utime(folder / "out" / "h3" / "DONE" / "spec.json", (1, 1))
+            with contextlib.redirect_stdout(io.StringIO()):
+                errors = film_mac.prelint_specs(folder, {"AI_TOOLS": str(tools), "PY_H3": sys.executable})
+            self.assertEqual(len(errors), 1)
+            self.assertTrue(errors[0].startswith("NEW："))
+
+
+class SubtitlesKeepHandEdits(unittest.TestCase):
+    def test_a_differing_srt_is_kept_without_force(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "out" / "post").mkdir(parents=True)
+            (folder / "out" / "post" / "edl.json").write_text(json.dumps({"shots": [{"id": "S1", "start": 0, "dur": 3, "lines": [
+                {"id": "line0", "who": "a", "text": "好", "film_start": 0.5, "film_end": 1.0}]}]}), encoding="utf-8")
+            (folder / "film.json").write_text(json.dumps({"title": "t", "shots": [{"line": {"text": "好"}}]}), encoding="utf-8")
+            srt = folder / "youtube" / "t.srt"
+            srt.parent.mkdir()
+            srt.write_text("hand edited", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(film_subs.main([str(folder)]), 1)
+                self.assertEqual(srt.read_text(encoding="utf-8"), "hand edited")
+                self.assertEqual(film_subs.main([str(folder), "--force"]), 0)
+            self.assertIn("好", srt.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_REVIEW_FIXES_PY_809001C764
 
 test -f "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" && echo "media-asset-kit installed for Codex, Claude, and AntiGravity"
 ````

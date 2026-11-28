@@ -375,9 +375,9 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default; upstream's white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
-| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
-| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the whole film, or a rap battle, is made locally with `media-asset-kit` `film_mac.py run`, which runs upstream's `make_film.py` / `make_battle.py` unchanged and only swaps the NVIDIA-only tools for this Mac's (upstream's `h3_shot.py` on a GGUF ComfyUI, DMAD 4 steps by default; Breeze TTS 2 reference voices; Music 3; faster-whisper on the CPU), stopping at each of upstream's human gates (film: first-frame sheet, reference voices, H3 frame check, finished film) after that gate's self-checks; single upstream tools go through `film_mac.py tool`, the white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`, and `h3_local.py` only for quick prompt tests; the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; the upload pack follows upstream's upload-pack sub-skill and its `check_pack.py`, not `handoff-video-processing`, while post-production the template cannot do (still-image push-ins, dissolves, title cards, room tone) goes to `route-video-processing`; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine, or on an Apple Silicon Mac with 64 GB of unified memory where `film_mac.py check` lists no missing component for the stages to run; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, then `film` one upstream gate segment per call), or local + Colab together (`hybrid`); on a 64 GB Apple Silicon Mac only when many shots must be finished fast, otherwise that Mac uses `gen-local-ai-film` through `film_mac.py`; character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
+| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason; a whole AI short drama or rap battle on that Mac is `gen-local-ai-film` through `film_mac.py`, not this row); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
 
@@ -798,6 +798,11 @@ Inside the draft folder, produce or prepare:
    - preferred length and aspect ratio;
    - material state: user photos, screenshots, documents, links, generated
      images, stock photos, or no assets yet;
+   - 素材裡有沒有個資或授權受限的東西：學生或孩子的照片、看得出是誰的人臉與
+     肖像、名單、成績、學生作品，或來源不明、不確定能不能公開的圖片與音樂。
+     有的話先問清楚取得了哪些同意、可以在哪裡播（只在課堂、校內，還是公開
+     上網）；
+   - 只要可以在瀏覽器看的預覽（`index.html`），還是要算成 MP4；
    - voiceover preference: human recording or the shared TTS route;
    - for TTS, ask female or male unless the user already specified it;
    - brand or style constraints.
@@ -861,6 +866,8 @@ Inside the draft folder, produce or prepare:
      編成固定幀率的 H.264／`yuv420p`，同一頁每次錄出來都一樣）。用法、限制
      （`<video>` 與不靠計時器驅動的畫面不一定跟得上、WebGL 重的頁面很慢）見
      `references/gotchas.md`〈Playwright 擷取〉；
+   - 訪談時使用者說只要預覽的，交 `index.html` 預覽就停在這裡，不錄製也不
+     算圖；之後要 MP4 再接著做；
    - verify output duration, audio presence, subtitle readability, and first /
      last frames；另跑 Verification 的編碼與 `pix_fmt` 檢查。
 10. Package final output:
@@ -940,6 +947,11 @@ Inside the draft folder, produce or prepare:
   `codec_name=aac`。不符就重新編碼（`-c:v libx264 -pix_fmt yuv420p -c:a aac
   -movflags +faststart`），再檢查一次並用 QuickTime 實際打開。
 - 交付說明有「AI 參與」一段：旁白引擎、生成圖片／影片、音樂來源。
+- 個資與肖像授權：逐一看過畫面裡的人臉、名牌、名單、成績與學生作品。沒有取得
+  當事人同意（未成年要監護人同意）的肖像，改用場景、手部或背影畫面，或做模糊、
+  馬賽克等去識別化；檔案多、或不想讓 AI 讀到原始資料時，先用 `deid`（在本機把
+  個資換成代號）或 `data-review-bridge`（批次判斷照片影片能不能公開）處理。
+  交付說明寫明哪些畫面已確認授權、哪些做了去識別化。
 - Scan the package for old tool names or old agent-specific paths before
   syncing.
 - When optional adapters are used, verify `magick`, the selected provider SDK,
@@ -958,6 +970,22 @@ Read before implementing any generated video.
 - Always write `SCRIPT.md` first and show it to the user.
 - Always write `DESIGN.md` after script approval and show it to the user.
 - Do not generate TTS, code, assets, or renders until both are approved.
+
+給使用者看 `SCRIPT.md` 時，連同下面四題一起請他檢查（腳本審查）：
+
+- 每一幕是不是只講一件事？一幕塞了兩個主張就拆成兩幕。
+- 旁白有沒有在補畫面沒說的東西？只是把畫面上的字照念一遍就改寫。
+- 字幕每一拍有沒有壓在約 25 字內（見〈Captions〉）？
+- 數字、引用和圖片都標了出處嗎？查不到出處的先標「待確認」，不要當定論寫。
+
+給使用者看 `DESIGN.md` 與第一版預覽時，連同下面四題一起請他檢查（視覺審查）：
+
+- 圖表照實際播放的尺寸看，字、刻度和圖例都讀得清楚嗎？
+- 文字和背景的對比夠嗎？淺底淺字、深底深字就換色。
+- 每一段動畫是在幫觀眾看懂，還是只是裝飾？只為了好看就拿掉或減弱。
+- 用 16:9 投影或全螢幕播放時，最小的字在教室後排也看得到嗎？
+
+（這八題改寫自 NTCU 工作坊的課堂操作卡。）
 
 ## Captions
 
@@ -1335,6 +1363,11 @@ Excluded:
 - obsolete source compatibility tables, replaced by the current three-Agent adapter matrix;
 - old agent-specific skill packaging;
 - binary assets, downloaded fonts, media, or generated outputs.
+
+2026-11-28 補齊（以自己的話改寫）：開工訪談加「素材有沒有個資或授權受限的
+東西」與「只要預覽還是要 MP4」兩問；Verification 加個資與肖像授權檢查，沒有授權
+就改用場景、手部畫面或去識別化，必要時接 `deid` 或 `data-review-bridge`；NTCU
+工作坊課堂操作卡的腳本與視覺審查題改寫進 `gotchas.md`〈Approval Gates〉。
 
 ## Relationship To Video Processing Automation
 

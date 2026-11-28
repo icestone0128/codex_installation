@@ -477,9 +477,9 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `route-website-to-hyperframes` | Use `website-to-hyperframes` when a live website is the source of brand/product evidence and capture assets. |
 | `route-remotion-to-hyperframes` | Use `remotion-to-hyperframes` only for an explicit source-code migration from Remotion. |
 | `route-code-animation` | Use `code-animation-video` when the video itself is a code-driven SVG/Canvas/HTML animation the agent should finish autonomously: a narrated explainer (clause-cued frames, three-color theme, optional licensed-photo and AI-clip layers) or a lyric MV, teaching or greeting animation (measured audio first, verbatim lyrics or specified text, a pilot render before the full render); both end in measured spot-checks and an honest delivery report. |
-| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the film can also be made locally shot by shot (character voices with `media_kit.py voice-design`, H3 with `media-asset-kit` `h3_local.py`, DMAD 4 steps by default; upstream's white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`), and the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
-| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, `film`), or local + Colab together (`hybrid`); character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
-| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-local-ai-film` | Use `local-ai-short-film` for a generative 16:9 AI short drama (character sheets, scene masters and first frames drawn through `codex_frames.py`, each tried with the Codex CLI's built-in image_gen, then AntiGravity's Gemini, then local Qwen, with upstream's Qwen stages filling anything still missing; on an Apple Silicon Mac with 64 GB of unified memory the whole film, or a rap battle, is made locally with `media-asset-kit` `film_mac.py run`, which runs upstream's `make_film.py` / `make_battle.py` unchanged and only swaps the NVIDIA-only tools for this Mac's (upstream's `h3_shot.py` on a GGUF ComfyUI, DMAD 4 steps by default; Breeze TTS 2 reference voices; Music 3; faster-whisper on the CPU), stopping at each of upstream's human gates (film: first-frame sheet, reference voices, H3 frame check, finished film) after that gate's self-checks; single upstream tools go through `film_mac.py tool`, the white-model dance reference, character swap and small-face refine through `h3_upstream.py`, line fixes through `vc_swap_mac.py`, and `h3_local.py` only for quick prompt tests; the 1080p upscale runs through `media_kit.py upscale` (Apple's built-in scaler for near and medium shots, FlashVSR+ 2x for wide shots and dance) instead of RTX VSR; upstream dialogue defaults: a Breeze TTS 2 or rights-cleared reference voice, MiniMax H3 speaking the lines from it, misread lines on Ming-3.0-TTS then BreezyVoice; MiniMax H3 video, Music 3 score; the upload pack follows upstream's upload-pack sub-skill and its `check_pack.py`, not `handoff-video-processing`, while post-production the template cannot do (still-image push-ins, dissolves, title cards, room tone) goes to `route-video-processing`; record the dialogue route and engines in this row's reason) only when `local_film_setup.py status` reports an installed runtime on a qualifying Windows + NVIDIA machine, or on an Apple Silicon Mac with 64 GB of unified memory where `film_mac.py check` lists no missing component for the stages to run; assess its non-commercial components, the H3 licence region exclusions, and the required AI-generated disclosure. |
+| `gen-colab-ai-film` | Use `local-ai-short-film` in Colab mode (`local_film_setup.py colab`) to run the same 16:9 AI short-drama workflow on a rented Google Colab G4 GPU when no qualifying local GPU exists: H3 shots only (`start --h3-only` then `batch`), the whole film in the cloud (`start`, `smoke`, then `film` one upstream gate segment per call), or local + Colab together (`hybrid`); on a 64 GB Apple Silicon Mac only when many shots must be finished fast, otherwise that Mac uses `gen-local-ai-film` through `film_mac.py`; character sheets, scene masters and first frames are drawn from the local machine with the Codex CLI first and Gemini second (`codex_frames.py`), and upstream's Qwen in the cloud only fills what both could not make; assess the user's Google AI plan or Colab compute units and the cost printed before each `--yes`, the recorded user acceptance that Colab G4 machines run in the US/EU (MiniMax H3 licence-excluded regions), that the film folder must live inside the upstream copy with deliverables copied back to the project, the non-commercial components, and the required AI-generated disclosure. |
+| `gen-minimax-h3-cloud` | Use `media-asset-kit` `minimax_h3.py` to generate 4-15 s MiniMax H3 shots in the cloud (text, first frame, first+last frame, or reference images/video/audio) when no qualifying local GPU exists or only a few generated shots are needed; on an Apple Silicon Mac with 64 GB of unified memory where `media_kit.py status` shows `h3local` installed, the same row also covers local, offline first-frame H3 clips through `media-asset-kit` `h3_local.py` (DMAD 4 steps by default, 4-12 s per clip; `code-animation-video` calls it with `ai_video.py run --runner h3local`; measured on an M5 Pro 64 GB: 672x384 about 4 min per 3 s clip, 1344x768 about 3.5x; record "local h3local" in the reason; a whole AI short drama or rap battle on that Mac is `gen-local-ai-film` through `film_mac.py`, not this row); assess the per-second price shown by its estimate (cloud) or the time estimate (local) and get explicit user approval before `--yes`, the upload of prompt and inputs (cloud only), the first-frame versus reference-audio exclusivity, the H3 licence region exclusions, and the required AI-generated disclosure. |
 
 ### Assets and titles
 
@@ -822,7 +822,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.6.0"
+  version: "0.6.1"
   last-updated: "2026-11-28"
 ---
 
@@ -865,7 +865,7 @@ metadata:
 - 片長：A 60–90 秒（旁白每秒約 4–4.5 個中文字，寫稿時就照這個估）；B 30–60 秒，有歌曲時等於歌長。
 - 畫面：16:9、1920×1080、30 fps、H.264 MP4、`yuv420p`。
 - 三色（A）：背景 `#121212`、主色 `#F2F0EA`（文字與線稿）、強調 `#FF7A1A`（只給答案、結論、關鍵數字、章節卡）。字型：全片一種，源石黑體粗體（GenSeki Gothic Bold，OFL）。
-- 互動：自主。使用者說要先看分鏡或先試聽時，改成協作模式，在分鏡與試聽兩處停下來等確認。
+- 互動：自主。需求摘要寫進 `BRIEF.md` 就開工，不等使用者確認（上游要先確認摘要；Arry 2026-11-28 確認維持）。使用者說要先看分鏡或先試聽時，改成協作模式，在分鏡與試聽兩處停下來等確認。
 
 **一定要問的只有兩種情況**：
 
@@ -881,7 +881,7 @@ metadata:
 - **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`，它帶 `--use narration`，引擎順序見 `knowledge/聲音生成路由.md`。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
 - **會上傳、花錢或佔用機器很久的先問**：H3 雲端影片（先估價，拿到同意才加 `--yes`）；Mac 本機 H3（`--runner h3local`）不上傳、不花錢，但一段要等幾分鐘，先報預估時間再加 `--yes`；在 Codex 以外的 Agent 用 `codex_images.py` 會用到 Codex 額度；私人素材上傳聽寫前要有同意，沒有就改走本機。
 - **授權**：照片只用公有領域、CC0、CC BY、CC BY-SA（`find_images.py` 會擋其他授權），畫面上標作者、授權、來源。AI 生成的畫面標「AI 生成示意圖」或「AI 生成影片」；程式自己畫的主角（共用 SVG 畫的車、機器、人物）代表真實東西時，畫面標「示意圖」。不用品牌官方照片、宣傳片與 logo，也不虛構真實人物肖像、校徽或商標。使用者指定的字型，先確認授權允許嵌進影片並公開散布（例如 SIL OFL），授權與下載來源寫進 `ASSETS.md`；確認不了就改用源石黑體或 Noto。
-- **平行派 sub-agent 很耗 token**：一格約十幾萬到二十幾萬。4 格以下由主 Agent 依序做；更多格時先告訴使用者估計用量，同意後才平行派。撞到方案用量上限時，等額度恢復後接續原本的 worker，不要重新派工（見 workflow §7）。
+- **平行派 sub-agent 很耗 token**：一格約十幾萬到二十幾萬。4 格以下由主 Agent 依序做；更多格時先告訴使用者估計用量，同意後才平行派（上游有 sub-agent 就每格派一個平行做；Arry 2026-11-28 確認維持）。撞到方案用量上限時，等額度恢復後接續原本的 worker，不要重新派工（見 workflow §7）。
 
 ## 工作流程
 
@@ -896,7 +896,7 @@ metadata:
 
 2. **建專案**：`hf_official.py fetch` 取得官方腳本（得到 `FE` 路徑；上游 2026-10-21 已退役這個工作流，它會自動用最後一個還有的版本），`hf_official.py new "$V/project"` 開專案。寫 `BRIEF.md` 與 `capture/extracted/`，用 `build-frame.mjs` 選一個線稿清楚的 preset（例如 `cobalt-grid`）產生 `frame.md`，接上 `assets/explainer/frame-override.zh-TW.md` 覆寫 preset 和本 skill 衝突的規則。`fetch_fonts.py` 把字型放進 `assets/fonts/`（印出的 SHA-256 抄進 `ASSETS.md`），從 `assets/explainer/theme.example.json` 起手寫 `theme.json`；它要在 `patch_captions.py` 之前寫好。
 3. **分鏡與旁白稿**：寫 `STORYBOARD.md` 與 `SCRIPT.md`（一格一句）。旁白照「子句」切，每個逗號就是一個畫面揭示點；數字在旁白寫成國字，畫面上照常寫阿拉伯數字。會在多格出現的主角先畫成一個共用 SVG（`assets/explainer/shared-asset.example.svg`）。
-4. **旁白**：`narrate_lines.py` 逐句產生 `assets/voice/raw/NN.wav`，先產前兩句。協作模式請使用者試聽，口音與情緒由人耳決定；自主模式繼續做，交付說明寫「旁白未經人耳試聽」。全片只用一個引擎，腳本看到混用或落到 macOS 本機聲音會警告。`voice_meta.py` 去頭尾靜音、用原稿子句加停頓偵測對時間（不用聽寫），再跑 `audio.mjs sync-durations`。
+4. **旁白**：`narrate_lines.py` 逐句產生 `assets/voice/raw/NN.wav`，先產前兩句。協作模式請使用者試聽，口音與情緒由人耳決定；自主模式繼續做，交付說明寫「旁白未經人耳試聽」（上游一律先請人試聽前兩句；Arry 2026-11-28 確認維持）。全片只用一個引擎，腳本看到混用或落到 macOS 本機聲音會警告。`voice_meta.py` 去頭尾靜音、用原稿子句加停頓偵測對時間（不用聽寫），再跑 `audio.mjs sync-durations`。
 5. **鏡頭**：`shots.json` 寫「第幾個子句 → 畫面出現什麼」，`apply_shots.py` 換算成秒數寫回 `STORYBOARD.md`。先用 `hyperframes catalog --query` 找現成元件。地形、分子、天體、立體圖形這類 2D 講不清楚的內容，直接排成 three.js 格（`note` 寫 `3D`），不用先問；派工前先把 `three.min.js` 放進專案。
 6. **逐格製作**：`frame-packets.mjs` 產生每格的工作包，填好 `_dispatch_context.md`（從 `assets/explainer/dispatch_context.md` 複製；它最後一節講定和官方 `_role.md` 衝突的規則）。每格只讀自己的工作包，只寫自己的 `compositions/frames/NN-*.html`，做完用 `preview_frames.py --frame <id>` 看自己套色後的畫面才交；相鄰格要接同一個畫面時，先做完的那格把精確幾何轉給下一格。做完跑 `unify_frames.py`。
 7. **組裝**：`captions.mjs build` → `assemble-index.mjs`（字幕要先建好，否則 index 沒有字幕軌）→ `patch_captions.py` → `theme.py` → `transitions.mjs inject`／`verify` → `lint` → `check`。`theme.py` 之後一定重跑轉場注入與 `place_media.py`；改了東西之後要重跑哪幾步，見 workflow 文件 §11。
@@ -947,7 +947,7 @@ metadata:
 
 ## 檔案
 
-- 共用：`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
+- 共用：`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
 - A 模式：`hf_official.py`（官方腳本快取與開專案）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`patch_captions.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`、數學元件庫 `math-kit.js` 與數學格 `math_frame.example.html`）。
 - B 模式：`audio_probe.py`、`lyrics_timeline.py`、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
 - `references/`：兩種模式的流程、品味規則、審查循環、媒體層、旁白、硬體、踩坑紀錄、填空範本，以及第三方授權 [references/third-party-licenses.md](references/third-party-licenses.md)。
@@ -1039,6 +1039,10 @@ Before writing, read `<skill>/references/math-visuals.md` (its "數學元件庫"
 - Staggers: Chinese per-character ~0.045 s, per phrase ~0.09 s, list items ~0.2 s, dots/arrows ~0.06 s.
 - Mask reveal ≈ 0.8 s: `overflow:hidden` wrapper with `data-layout-allow-overflow`, inner starts at **`yPercent: 135, rotation: 3`** (100 leaks a glyph corner when rotated). CJK line boxes `line-height` 1.15–1.25.
 - A bar that grows alongside a counter: place each cell at the **inverse of the counter's ease** (power2.out → `1 - Math.sqrt(1 - y)`), never a stagger with its own ease.
+- **A counter has landed before its number is spoken.** When a value counts up or down to the number a clause says, the count finishes no later than 0.5 s after that clause starts — otherwise the narration says "sixteen" while the screen still shows 17. Make one element per value and switch between them at fixed timeline positions; do not rewrite the text inside `onUpdate`, because a seek-driven render jumps straight to a time and can show the wrong value.
+- **Paths drawn with a dash animation use `stroke-linecap: butt`.** At dash length 0 a `square` (or `round`) cap is still painted, so a small dot sits at the start point before the stroke begins.
+- **Flip cards:** the front and back faces occupy the same spot, which `hyperframes check` reports as overlapping text (an error). Mark the container of each face with `data-layout-allow-overlap`; putting it on the frame's root does nothing.
+- **Tilted boxes** (e.g. a square standing on a hypotenuse): rotate one wrapper element once, statically, and tween only the elements inside it. Tweening the rotated wrapper itself makes GSAP write a new transform that drops the rotation.
 - Exits ≈ half the entrance. Reading holds: a short phrase holds ≥ 1 s after it settles.
 - **Final hold:** the last ≥ 1 s has no new reveals and no layout movement. A slow ambient drift (≤ ~6 px over the hold) or a wave's phase drift may continue — that is not a violation.
 - Deterministic only: no `Math.random()` (seeded function instead), no `Date`, no timers, no CSS transitions/keyframes. Continuous motion = a linear tween across the frame on the same timeline.
@@ -3577,7 +3581,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 
 17. **全片只用一個聲音**（本 skill 的 `narrate_lines.py` 發現混用不同引擎時會發出警告）。
 18. **響度**：成片目標約 −14 LUFS。上游第一次量出來只有 −20 LUFS，做法是每一句都加 +6.2 dB，再經過 limiter（本 skill 對應 `voice_meta.py --gain-db`）。
-19. 產出完整版以前，先請使用者試聽開頭兩句。
+19. 產出完整版以前，先請使用者試聽開頭兩句。（本 skill 只在協作模式這樣做；自主模式不等試聽、交付說明照實寫，見 [narration.md](narration.md)〈寫稿與試聽〉，Arry 2026-11-28 確認維持。）
 
 ## 流程
 
@@ -3618,7 +3622,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 
 ## 上游第二支片與 H3 參考 runner（上游 2026-10-18 新增）
 
-上游的第二支片是畢氏定理（7 格、110 秒）；「字幕要先建好再組裝」那條本 skill 已經是第 35 條，這裡不重複。
+上游的第二支片是畢氏定理（7 格、110 秒）；「字幕要先建好再組裝」那條本 skill 已經是第 35 條，這裡不重複。第 45–48 條是做格的人才會踩到的坑，2026-11-28 起也寫進派工範本 `assets/explainer/dispatch_context.md`〈Timing and motion rules〉：worker 讀不到本檔，只讀得到派工範本。
 
 45. **數字要在旁白唸到之前數完**：上游「等於十六」那句，倒數到 16 的動畫比子句晚結束，子句唸完時畫面還停在 17。數字動畫要在那個子句開始後 0.5 秒內結束；而且每個數值做成一個元素、在時間軸上切換，不要在 `onUpdate` 裡改文字，跳著播放時才不會錯。
 46. **描線動畫的路徑一律 `stroke-linecap: butt`**：用 dash 從 0 開始畫時，`square` 的方頭在長度 0 也畫得出來，線還沒開始畫就先露出一個小方塊。
@@ -3847,7 +3851,7 @@ cp "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_context.
   - **做完先預覽自己的格**：`preview_frames.py <專案> --frame <frame_id> --at <各 Scene 結束時間>`，用 `theme.json` 套色、畫出字幕帶，逐張看過才交。
   - 用到的每個字型在檔內都有 `@font-face`，只用 `assets/fonts/` 裡真的有的檔。
   - 套色前用 preset 的原色寫（例如 `cobalt-grid` 的 `#1F2BE0`、`#F0EBDE`），要拿強調色的元素給固定 id，之後寫進 `theme.json` 的 `accents`（`text` 會同時設 `color` 與 SVG `fill`）。
-- **誰來做**：4 格以下由主 Agent 依序做。更多格時，先告訴使用者每格約十幾到二十幾萬 token，同意後才平行派（記憶體 16 GB 以下每批 3 格）；三個 Agent 的派工方式見 SKILL.md〈三 Agent adapter〉。先做完的格把精確幾何轉給相鄰格。
+- **誰來做**：4 格以下由主 Agent 依序做。更多格時，先告訴使用者每格約十幾到二十幾萬 token，同意後才平行派（記憶體 16 GB 以下每批 3 格；和上游「有 sub-agent 就平行」不同，Arry 2026-11-28 確認維持）；三個 Agent 的派工方式見 SKILL.md〈三 Agent adapter〉。先做完的格把精確幾何轉給相鄰格。
 - **撞到用量上限**（Claude 回 `You've hit your session limit`／HTTP 429）：等額度恢復後**接續原本的 worker**（Claude 用 SendMessage 傳給同一個 agent，它從中斷處繼續），不要重新派工，否則已做的部分會重做。沒有續接功能的 Agent，先讀它已寫出的檔案，只把沒做完的部分重新派出。驗收實測：一批 3 格同時跑，撞上限兩次。
 - 每格回來就把它的 `status` 改成 `animated`，全部回來後：
 
@@ -3901,6 +3905,7 @@ $PY "$SKILL/sheet.py" --video "$V/renders/draft.mp4" --at "$(python3 "$SKILL/rev
 ```
 
 - `review_times.py` 讀 `index.html` 裡每句旁白的 `data-start`（已含轉場）加上 `audio_meta.json` 的子句結束時間，印出每個子句結束前 0.15 秒；加 `--table` 看逐句對照。另外也要看第 0 格、每個轉場中間與最後一格。
+- 有音效時，第一次 draft 之前先跑 `python3 "$SKILL/sfx_timing.py" --project "$P"`（時機與規則見 [review-loop.md](review-loop.md)〈聲音〉）。
 - 修到一輪都沒有問題，才做最後三步：
 
 ```bash
@@ -4527,7 +4532,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
 - 數字寫成國字（「零點八一秒」「一千七百公斤」），兩種引擎都比較不會唸錯；畫面上的數字照常寫阿拉伯數字。
 - 英文專有名詞、破音字一定要聽一次。
 - 破音字在開工前就知道會唸錯時（例如某個聲音把「凸」唸成一聲），配音輸入改用同音同調的字，字幕和畫面保留原字；整個詞容易被聽成別的詞時，改寫句子避開它。用音高判斷聲調時，單字的時間窗可能切到前一個字，比較整段音高曲線或幾個候選的唸法比較可靠。
-- 先產前一兩句（`--only 1 2`）。協作模式請使用者試聽，口音和情緒由人耳決定，不拿 ASR 或相似度分數代替；不滿意就換聲音或改語速（`--rate=-5%`、`--pitch=-2Hz`），刪掉舊 WAV 重產。自主模式不等試聽，但交付說明寫「旁白未經人耳試聽」。
+- 先產前一兩句（`--only 1 2`）。協作模式請使用者試聽，口音和情緒由人耳決定，不拿 ASR 或相似度分數代替；不滿意就換聲音或改語速（`--rate=-5%`、`--pitch=-2Hz`），刪掉舊 WAV 重產。自主模式不等試聽，但交付說明寫「旁白未經人耳試聽」（上游開工前一定先請人試聽；Arry 2026-11-28 確認維持）。
 
 ## 響度
 
@@ -4963,7 +4968,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/review-loop.md" <<'A
    - 鎖定某幾個時間點：`sheet.py --video … --at 3.7,3.75,3.8 --name exact`
    - 單格要看全解析度，或裁一塊放大：`ffmpeg -v error -y -ss <秒> -i <draft.mp4> -frames:v 1 -vf "crop=寬:高:x:y" <檔名>.png`
 6. **修正後回到第 0 步**。完整跑一輪都沒有發現問題，才停。
-7. **最終版**：high 品質輸出成片，跑 `check_render.py`（A 加 `--loudness`；B 加 `--audio <原音檔>`），看它的 `contact_sheet.jpg` 與每張 `spot_*.jpg`，再做聲音檢查。若要確認重音或音效是否踩在畫面的節拍上，可以輸出一張波形圖打開來看：
+7. **最終版**：high 品質輸出成片，跑 `check_render.py`（A 加 `--loudness`；B 加 `--audio <原音檔>`），看它的 `contact_sheet.jpg` 與每張 `spot_*.jpg`，再做聲音檢查。波形圖：片中有音效或配樂時**必做**，只有旁白時選做。輸出後打開來看重音、音效是否踩在畫面的節拍上，配樂在旁白段落有沒有退到旁白下面：
 
    ```bash
    ffmpeg -v error -i <成片> -filter_complex "showwavespic=s=1600x240" -frames:v 1 wave.png
@@ -5020,7 +5025,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>]
 - 聲畫同步：B 模式看每段副歌第一句的字幕是否對拍；A 模式看揭示是否落在唸到那個詞的時候。AAC 會讓聲音固定晚約 20 毫秒，從頭到尾不變，不用修。
 - 中文旁白的口音和情緒請使用者用耳朵聽，不拿分數代替。
 - 成片聽寫把某個詞聽錯、但單獨聽旁白時是對的：先做「配樂開／關」各聽寫一次的 A/B，再請人用耳朵聽；常常是聽寫模型在有配樂時誤判，不是真的唸錯，不要直接重錄。
-- 音效要在下一個字開口前至少 0.3 秒響起；和旁白重疊的音效再壓低約 6 dB。
+- 音效要在下一個字開口前至少 0.3 秒響起；和旁白重疊的音效再壓低約 6 dB。A 模式用 `python3 "$SKILL/sfx_timing.py" --project <專案>` 檢查：在 `assemble-index`、`transitions.mjs inject` 與 `place_media.py` 之後、第一次 draft 之前跑一次，之後每次重新組裝，或加、改、移了音效與旁白，都要再跑。它讀 `index.html` 的音效 `<audio>`（含寫在格檔裡的）與 `audio_meta.json` 的子句時間，列出離下一個子句不到 0.3 秒、在子句中間響起，或和旁白重疊卻沒壓低的音效（一般音量預設 0.35，壓 6 dB 約 0.175，用 `--base-volume` 改）；結束碼 1 就移動或調小那幾個音效。沒有音效時它只印「沒有音效，不用檢查」。上游說它的組裝腳本會自動查這條，但公開版沒有那支腳本，所以本 skill 另寫了這支。
 
 ## 回報
 
@@ -7571,7 +7576,8 @@ def main():
     if system_is_mac():
         print("  Apple Silicon      no NVIDIA path; renders use the CPU and the shared memory above")
     if free < 10:
-        print(f"  Disk               only {free:.0f} GB free — renders, frame caches and (for Breeze) ~7 GB of model need room")
+        print(f"  Disk               only {free:.0f} GB free — renders and frame caches need room "
+              "(narration always goes through voice-reply, which keeps its own engines and models)")
     print("\n  Measured reference: 24 cores / 95 GB RAM / RTX 5090 -> 105 s film, draft render ~75-80 s,")
     print("  high-quality ~85-90 s, 3 render workers chosen by 'auto'. Slower machines take proportionally longer.")
 
@@ -8682,7 +8688,7 @@ media.json "placements": [
   {"frame": "01-hook", "image": "hook-loop", "mode": "background", "after": "01-hook-bg",
    "opacity": 0.42, "at": 0.0, "credit": "AI 生成示意圖"},
   {"frame": "06-limits", "video": "assets/videos/gen/v-landing/clip.mp4", "mode": "card",
-   "box": [90, 90, 560, 315], "at": 1.7, "duration": 5.0, "out": 6.5, "label": "…", "credit": "AI 生成影片"}
+   "box": [90, 90, 560, 315], "at": 1.7, "duration": 5.0, "out": 6.2, "label": "…", "credit": "AI 生成影片"}
 ]
 video placements: "duration" (s on screen), optional "rate", "media_start", "brightness"; "out" fades the
 whole placement before the clip ends (a finished clip is hidden and would leave an empty frame).
@@ -8794,6 +8800,15 @@ def text_bottom(p, text):
     return top + label + 4 + credit
 
 
+def fade_overrun(p):
+    """The clip's end (s) when "out" + the 0.45 s fade would finish after a video clip ends, else None."""
+    if p.get("video") and p.get("out") is not None and p.get("duration"):
+        end = float(p.get("at", 0)) + float(p["duration"])
+        if float(p["out"]) + 0.45 > end + 1e-6:
+            return end
+    return None
+
+
 def tween(p, pid):
     at = float(p.get("at", 0))
     # "hide": ids of drawn elements the image replaces (e.g. a line-art car under a photo of a car)
@@ -8834,11 +8849,10 @@ def main():
             if bottom > band:
                 print(f'warning: {p["frame"]} placement {k}: label + credit end near y={bottom:.0f} px, inside the '
                       f'caption band (y > {band:.0f}); move the box up, use "label_side": "right", or shorten the credit')
-        if p.get("video") and p.get("out") is not None and p.get("duration"):
-            end = float(p.get("at", 0)) + float(p["duration"])
-            if float(p["out"]) + 0.45 > end + 1e-6:
-                print(f'warning: {p["frame"]} {p["video"]}: "out" {p["out"]} + 0.45 s fade ends after the clip '
-                      f'({end:.2f} s) — the card shows an empty box; use "out" <= {end - 0.5:.2f}')
+        end = fade_overrun(p)
+        if end is not None:
+            print(f'warning: {p["frame"]} {p["video"]}: "out" {p["out"]} + 0.45 s fade ends after the clip '
+                  f'({end:.2f} s) — the card shows an empty box; use "out" <= {end - 0.5:.2f}')
         by_frame.setdefault(p["frame"], []).append((k, p))
     for f in sorted((project / "compositions" / "frames").glob("*.html")):
         t = strip_previous(f.read_text(encoding="utf-8"))
@@ -9125,6 +9139,235 @@ def main():
 if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_REVIEW_TIMES_PY_8C07A6CED4
+
+# code-animation-video/scripts/sfx_timing.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_timing.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_timing.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_TIMING_PY_029F0D1903'
+#!/usr/bin/env python3
+"""Check sound-effect timing against the narration (A mode).
+
+Two rules from the upstream lessons (D8):
+  1. an effect starts at least --lead seconds (default 0.3) before the next narration clause
+     begins, so it never lands on the start of a word;
+  2. an effect that plays while a clause is being spoken is about --duck-db (default 6 dB) quieter
+     than the film's normal effect level --base-volume (default 0.35, what assemble-index uses when
+     audio_meta.json gives no volume).
+
+Reads the assembled index.html and audio_meta.json. A voice line is the <audio> whose src is one of
+audio_meta.json's voices[].path, the music bed is #el-bgm or audio_meta.json's bgm path, and every
+other <audio> is a sound effect, including one written inside a mounted compositions/frames/ file
+(its data-start is frame-local, so the frame's start is added). Clause times come from
+voices[].words (relative to the voice file) plus that voice tag's data-start, so transitions are
+already accounted for. Commented-out tags and strings inside <script> are not counted.
+
+Run it after assemble-index, transitions inject and place_media, before the first draft; run it again
+after any re-assembly or any change to the sounds or the narration.
+
+  python3 sfx_timing.py --project <dir> [--lead 0.3] [--duck-db 6] [--base-volume 0.35]
+
+Exit 0: no sound effects (prints 沒有音效，不用檢查) or every effect passes. Exit 1: at least one
+effect is too close to a clause or too loud over narration. Exit 2: inputs are not ready.
+
+The rule comes from the lessons of mathruffian-dot's claude-motion-explainer-video (MIT). Upstream
+says its assembly script checks it, but that script is not in the public repo, so this checker was
+written for this skill.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+
+sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese on a non-UTF-8 console
+
+FRAMES_PREFIX = "compositions/frames/"
+DEFAULT_DURATION = 1.0  # assemble-index's default when an sfx cue has no duration_s
+EPS = 1e-6
+
+
+class NotReady(Exception):
+    """The project is missing something this check needs (exit 2)."""
+
+
+class Tags(HTMLParser):
+    """Collect real <audio> tags and frame host divs; comments and script text are skipped by HTMLParser."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.audio = []
+        self.hosts = []
+
+    def handle_starttag(self, tag, attrs):
+        attributes = {name: value or "" for name, value in attrs}
+        if tag == "audio":
+            self.audio.append(attributes)
+        elif attributes.get("data-composition-src", "").replace("\\", "/").startswith(FRAMES_PREFIX):
+            self.hosts.append(attributes)
+
+    handle_startendtag = handle_starttag
+
+
+def tags_of(text: str) -> Tags:
+    parsed = Tags()
+    parsed.feed(text)
+    parsed.close()
+    return parsed
+
+
+def number(value, default=None):
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return default
+    return result if math.isfinite(result) else default
+
+
+def load(project: Path):
+    """Return (clauses, effects, listed_in_meta).
+
+    clauses: [(start, end, text, frame)] in film seconds, sorted.
+    effects: [{"id", "src", "start", "end", "volume", "where", "guessed_length"}], sorted by start.
+    """
+    index = project / "index.html"
+    if not index.is_file():
+        raise NotReady(f"找不到 {index}：先跑 assemble-index")
+    page = tags_of(index.read_text(encoding="utf-8"))
+    meta_path = project / "audio_meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else None
+
+    voice_paths = {v.get("path") for v in (meta or {}).get("voices", []) if v.get("path")}
+    bgm = ((meta or {}).get("bgm") or {}).get("path")
+    starts = {}
+    candidates = []
+    for attributes in page.audio:
+        src = attributes.get("src", "")
+        start = number(attributes.get("data-start"))
+        if src in voice_paths:
+            if start is not None:
+                starts[src] = start
+            continue
+        if attributes.get("id") == "el-bgm" or (bgm and src == bgm):
+            continue
+        candidates.append((attributes, 0.0, "index.html"))
+    for host in page.hosts:
+        offset = number(host.get("data-start"), 0.0)
+        frame_file = project / host["data-composition-src"].replace("\\", "/")
+        if frame_file.is_file():
+            for attributes in tags_of(frame_file.read_text(encoding="utf-8")).audio:
+                candidates.append((attributes, offset, frame_file.name))
+
+    effects = []
+    for attributes, offset, where in candidates:
+        local = number(attributes.get("data-start"))
+        if local is None:
+            continue  # untimed audio never plays in a seek-driven render
+        length = number(attributes.get("data-duration"))
+        effects.append({
+            "id": attributes.get("id") or attributes.get("src", "?"),
+            "src": attributes.get("src", ""),
+            "start": round(offset + local, 3),
+            "end": round(offset + local + (length if length is not None else DEFAULT_DURATION), 3),
+            "volume": number(attributes.get("data-volume"), 1.0),
+            "where": where,
+            "guessed_length": length is None,
+        })
+    effects.sort(key=lambda effect: effect["start"])
+    listed = len((meta or {}).get("sfx") or [])
+
+    if effects and meta is None:
+        raise NotReady("index.html 有音訊元素，但找不到 audio_meta.json：這支檢查只用在 A 模式，旁白子句時間要從 audio_meta.json 讀")
+    clauses = []
+    for voice in (meta or {}).get("voices", []):
+        path = voice.get("path")
+        if not path:
+            continue
+        if path not in starts:
+            raise NotReady(f"{path} 還沒放進 index.html：先跑 assemble-index")
+        for word in voice.get("words", []):
+            clauses.append((round(starts[path] + float(word["start"]), 3), round(starts[path] + float(word["end"]), 3),
+                            word.get("text", ""), voice.get("frame")))
+    clauses.sort()
+    return clauses, effects, listed
+
+
+def evaluate(clauses, effects, lead=0.3, duck_db=6.0, base_volume=0.35):
+    """One finding per effect: {"effect", "problems": [str], "notes": [str]}."""
+    limit = base_volume * 10 ** (-duck_db / 20)
+    findings = []
+    for effect in effects:
+        t, end = effect["start"], effect["end"]
+        problems, notes = [], []
+        speaking = next((c for c in clauses if c[0] + EPS < t < c[1] - EPS), None)
+        if speaking:
+            problems.append(f"在子句「{speaking[2]}」（{speaking[0]:.2f}–{speaking[1]:.2f} 秒）唸到一半時響起；"
+                            f"移到子句之間的停頓，至少比下一個子句早 {lead:.1f} 秒")
+        else:
+            following = next((c for c in clauses if c[0] >= t - EPS), None)
+            if following:
+                gap = following[0] - t
+                if gap < lead - EPS:
+                    problems.append(f"離下一個子句「{following[2]}」（{following[0]:.2f} 秒開口）只有 {gap:.2f} 秒，"
+                                    f"至少要 {lead:.1f} 秒：提前到 {following[0] - lead:.2f} 秒以前")
+        overlapped = [c for c in clauses if c[0] < end - EPS and c[1] > t + EPS]
+        if overlapped:
+            if effect["volume"] > limit + EPS:
+                problems.append(f"和旁白「{overlapped[0][2]}」重疊，data-volume {effect['volume']:g} 太大："
+                                f"要比一般音效 {base_volume:g} 低 {duck_db:g} dB，即 {limit:.3f} 以下")
+            else:
+                notes.append(f"和旁白重疊，音量 {effect['volume']:g} 已壓到 {limit:.3f} 以下")
+        if effect["guessed_length"]:
+            notes.append(f"沒有 data-duration，長度以 {DEFAULT_DURATION:g} 秒估")
+        findings.append({"effect": effect, "problems": problems, "notes": notes})
+    return findings
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--project", default=".")
+    ap.add_argument("--lead", type=float, default=0.3, help="seconds an effect must lead the next clause (default 0.3)")
+    ap.add_argument("--duck-db", type=float, default=6.0, help="how much quieter an effect over narration is (default 6)")
+    ap.add_argument("--base-volume", type=float, default=0.35, help="the film's normal effect data-volume (default 0.35)")
+    a = ap.parse_args()
+    project = Path(a.project).resolve()
+    try:
+        clauses, effects, listed = load(project)
+    except (NotReady, OSError, ValueError, KeyError) as error:
+        print(f"無法檢查：{error}", file=sys.stderr)
+        return 2
+    if not effects:
+        if listed:
+            print(f"無法檢查：audio_meta.json 列了 {listed} 個音效，index.html 一個都沒有；重跑 assemble-index，"
+                  "並看它的報告有沒有寫音效檔不在磁碟上而被略過", file=sys.stderr)
+            return 2
+        print("沒有音效，不用檢查")
+        print("RESULT sfx=0")
+        return 0
+    if not clauses:
+        print("沒有旁白子句，音效不會蓋到字；只列出音效位置：")
+    findings = evaluate(clauses, effects, a.lead, a.duck_db, a.base_volume)
+    bad = 0
+    for finding in findings:
+        effect = finding["effect"]
+        label = f"{effect['start']:7.2f}s  {effect['id']}（{effect['where']}，音量 {effect['volume']:g}）"
+        if finding["problems"]:
+            bad += 1
+            print(f"太近或太大聲  {label}")
+            for problem in finding["problems"]:
+                print(f"    - {problem}")
+        else:
+            print(f"OK            {label}")
+        for note in finding["notes"]:
+            print(f"    · {note}")
+    print(f"RESULT sfx={len(findings)} ok={len(findings) - bad} problems={bad}")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_TIMING_PY_029F0D1903
 
 # code-animation-video/scripts/sheet.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sheet.py")"
@@ -10501,6 +10744,41 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_AI_VIDEO_PY_6731910931
 
+# code-animation-video/tests/test_hw_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hw_check.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hw_check.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HW_CHECK_PY_637811D7E6'
+import contextlib
+import io
+import sys
+import unittest
+from collections import namedtuple
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import hw_check  # noqa: E402
+
+Usage = namedtuple("Usage", "total used free")
+
+
+class LowDiskHintTests(unittest.TestCase):
+    def test_low_disk_hint_follows_the_voice_reply_route(self):
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["hw_check.py", "--project", "."]), \
+                patch("hw_check.shutil.disk_usage", return_value=Usage(100 * 2**30, 95 * 2**30, 5 * 2**30)), \
+                patch("hw_check.ram_gb", return_value=(16.0, 8.0)), patch("hw_check.gpus", return_value=[]), \
+                contextlib.redirect_stdout(output):
+            hw_check.main()
+        disk = [line for line in output.getvalue().splitlines() if line.strip().startswith("Disk") and "only" in line]
+        self.assertEqual(len(disk), 1, output.getvalue())
+        self.assertIn("voice-reply", disk[0])
+        self.assertNotIn("Breeze", output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HW_CHECK_PY_637811D7E6
+
 # code-animation-video/tests/test_narrate_lines.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_narrate_lines.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_narrate_lines.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_NARRATE_LINES_PY_A5C08CBF32'
@@ -10548,6 +10826,197 @@ class NarrateLinesExitTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_NARRATE_LINES_PY_A5C08CBF32
+
+# code-animation-video/tests/test_place_media.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_place_media.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_place_media.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_PLACE_MEDIA_PY_50BA6A1294'
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import place_media  # noqa: E402
+
+TRIPLE = re.compile(r'"at":\s*([\d.]+),\s*"duration":\s*([\d.]+),\s*"out":\s*([\d.]+)')
+
+
+class FadeOverrunTests(unittest.TestCase):
+    """The documented examples must not trigger place_media.py's own "out" warning."""
+
+    def examples(self, text):
+        found = [{"video": "clip.mp4", "at": float(a), "duration": float(d), "out": float(o)}
+                 for a, d, o in TRIPLE.findall(text)]
+        self.assertTrue(found, "no at/duration/out example found")
+        return found
+
+    def test_docstring_example_passes_its_own_check(self):
+        for placement in self.examples(place_media.__doc__):
+            self.assertIsNone(place_media.fade_overrun(placement), placement)
+
+    def test_reference_example_passes(self):
+        text = (SKILL / "references" / "media-layers.md").read_text(encoding="utf-8")
+        for placement in self.examples(text):
+            self.assertIsNone(place_media.fade_overrun(placement), placement)
+
+    def test_media_example_json_passes(self):
+        spec = json.loads((SKILL / "assets" / "explainer" / "media.example.json").read_text(encoding="utf-8"))
+        videos = [p for p in spec["placements"] if p.get("video")]
+        self.assertTrue(videos)
+        for placement in videos:
+            self.assertIsNone(place_media.fade_overrun(placement), placement)
+
+    def test_late_fade_is_reported(self):
+        # The value the docstring used to show: 6.5 + 0.45 s fade ends after the 1.7 + 5.0 s clip.
+        self.assertAlmostEqual(place_media.fade_overrun({"video": "clip.mp4", "at": 1.7, "duration": 5.0, "out": 6.5}), 6.7)
+        self.assertIsNone(place_media.fade_overrun({"image": "still", "at": 1.7, "duration": 5.0, "out": 6.5}))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_PLACE_MEDIA_PY_50BA6A1294
+
+# code-animation-video/tests/test_sfx_timing.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sfx_timing.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sfx_timing.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SFX_TIMING_PY_404139CEFA'
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+from sfx_timing import evaluate, load  # noqa: E402
+
+# Two frames; frame 02 starts at 7.5 s (0.5 s crossfade). Clauses in film seconds:
+#   第一句 0.05-1.50, 第二段 2.00-3.20, 然後 8.10-9.50, 結論 10.00-11.50
+INDEX = '''<!doctype html><html><body><div id="root" data-composition-id="main" data-start="0" data-duration="20">
+<div id="el-01-hook" class="scene" data-composition-id="01-hook" data-composition-src="compositions/frames/01-hook.html" data-start="0" data-duration="8" data-track-index="1"></div>
+<audio id="el-01-hook-voice" src="assets/voice/01.wav" data-start="0" data-duration="8" data-track-index="10" data-volume="1"></audio>
+<div id="el-02-proof" class="scene" data-composition-id="02-proof" data-composition-src="compositions/frames/02-proof.html" data-start="7.5" data-duration="8" data-track-index="1"></div>
+<audio id="el-02-proof-voice" src="assets/voice/02.wav" data-start="7.5" data-duration="8" data-track-index="10" data-volume="1"></audio>
+<audio id="el-bgm" src="assets/bgm/bed.wav" data-start="0" data-duration="20" data-track-index="11" data-volume="0.12"></audio>
+<!-- <audio id="el-sfx-9" src="assets/sfx/old.wav" data-start="2.5" data-duration="1"></audio> -->
+{sfx}
+</div><script>const note = "<audio src='assets/sfx/x.wav' data-start='2.5'></audio>";</script></body></html>'''
+
+META = {
+    "bgm": {"path": "assets/bgm/bed.wav"},
+    "voices": [
+        {"frame": 1, "path": "assets/voice/01.wav", "words": [
+            {"text": "第一句", "start": 0.05, "end": 1.5}, {"text": "第二段", "start": 2.0, "end": 3.2}]},
+        {"frame": 2, "path": "assets/voice/02.wav", "words": [
+            {"text": "然後", "start": 0.6, "end": 2.0}, {"text": "結論", "start": 2.5, "end": 4.0}]},
+    ],
+    "sfx": [],
+}
+
+
+def sfx(i, start, duration, volume):
+    return (f'<audio id="el-sfx-{i}" src="assets/sfx/{i}.wav" data-start="{start}" data-duration="{duration}" '
+            f'data-track-index="{20 + i}" data-volume="{volume}"></audio>')
+
+
+class SfxTimingTests(unittest.TestCase):
+    def project(self, effects="", meta=META, frame_02="<template><div id=\"root\"></div></template>"):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        (root / "compositions" / "frames").mkdir(parents=True)
+        (root / "index.html").write_text(INDEX.format(sfx=effects), encoding="utf-8")
+        (root / "compositions" / "frames" / "01-hook.html").write_text("<template><div id=\"root\"></div></template>", encoding="utf-8")
+        (root / "compositions" / "frames" / "02-proof.html").write_text(frame_02, encoding="utf-8")
+        if meta is not None:
+            (root / "audio_meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        return root
+
+    def run_cli(self, root):
+        return subprocess.run([sys.executable, str(SCRIPTS / "sfx_timing.py"), "--project", str(root)],
+                              capture_output=True, text=True, encoding="utf-8",
+                              env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+
+    def findings(self, root):
+        clauses, effects, _ = load(root)
+        return {f["effect"]["id"]: f for f in evaluate(clauses, effects)}
+
+    def test_no_effects_needs_no_check(self):
+        for meta in (META, None):
+            with self.subTest(meta=bool(meta)):
+                root = self.project(meta=meta)
+                if meta is None:  # a silent film: no audio_meta.json and no <audio> at all
+                    (root / "index.html").write_text('<html><body><div id="root"></div></body></html>', encoding="utf-8")
+                result = self.run_cli(root)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("沒有音效，不用檢查", result.stdout)
+
+    def test_clause_times_include_the_frame_offset(self):
+        clauses, effects, _ = load(self.project())
+        self.assertEqual([c[:3] for c in clauses], [
+            (0.05, 1.5, "第一句"), (2.0, 3.2, "第二段"), (8.1, 9.5, "然後"), (10.0, 11.5, "結論")])
+        self.assertEqual(effects, [])  # voice, bgm, comment and script string are not effects
+
+    def test_effect_too_close_to_next_clause(self):
+        found = self.findings(self.project(sfx(0, 1.8, 0.15, 0.35)))
+        problem = " ".join(found["el-sfx-0"]["problems"])
+        self.assertIn("只有 0.20 秒", problem)
+        self.assertIn("1.70", problem)
+
+    def test_effect_with_enough_lead_in_a_pause_passes(self):
+        found = self.findings(self.project(sfx(0, 3.4, 0.5, 0.35) + sfx(1, 1.7, 0.2, 0.35)))
+        self.assertEqual(found["el-sfx-0"]["problems"], [])
+        self.assertEqual(found["el-sfx-1"]["problems"], [])  # exactly 0.3 s ahead is allowed
+
+    def test_effect_inside_a_clause_is_flagged(self):
+        found = self.findings(self.project(sfx(0, 2.5, 0.2, 0.1)))
+        self.assertIn("唸到一半", " ".join(found["el-sfx-0"]["problems"]))
+
+    def test_overlap_needs_six_db_less(self):
+        loud = self.findings(self.project(sfx(0, 7.6, 1.0, 0.35)))["el-sfx-0"]
+        self.assertEqual(len(loud["problems"]), 1)
+        self.assertIn("0.175", loud["problems"][0])
+        ducked = self.findings(self.project(sfx(0, 7.6, 1.0, 0.17)))["el-sfx-0"]
+        self.assertEqual(ducked["problems"], [])
+        self.assertTrue(any("重疊" in note for note in ducked["notes"]))
+
+    def test_effect_inside_a_frame_file_counts_with_the_frame_start(self):
+        frame = ('<template><div id="root"><audio id="02-proof-tick" src="assets/sfx/tick.wav" '
+                 'data-start="2.3" data-duration="0.1" data-volume="0.3"></audio></div></template>')
+        found = self.findings(self.project(frame_02=frame))
+        tick = found["02-proof-tick"]
+        self.assertEqual(tick["effect"]["start"], 9.8)
+        self.assertEqual(tick["effect"]["where"], "02-proof.html")
+        self.assertIn("只有 0.20 秒", " ".join(tick["problems"]))
+
+    def test_cli_exit_codes(self):
+        bad = self.run_cli(self.project(sfx(0, 1.8, 0.15, 0.35) + sfx(1, 3.4, 0.5, 0.35)))
+        self.assertEqual(bad.returncode, 1, bad.stderr)
+        self.assertIn("RESULT sfx=2 ok=1 problems=1", bad.stdout)
+        good = self.run_cli(self.project(sfx(0, 3.4, 0.5, 0.35)))
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertIn("RESULT sfx=1 ok=1 problems=0", good.stdout)
+
+    def test_inputs_not_ready(self):
+        listed = dict(META, sfx=[{"frame": 1, "file": "assets/sfx/a.wav", "offset_s": 1.0}])
+        unmounted = self.run_cli(self.project(meta=listed))
+        self.assertEqual(unmounted.returncode, 2)
+        self.assertIn("assemble-index", unmounted.stderr)
+        unplaced = dict(META, voices=META["voices"] + [{"frame": 3, "path": "assets/voice/03.wav", "words": []}])
+        missing_voice = self.run_cli(self.project(sfx(0, 3.4, 0.5, 0.35), meta=unplaced))
+        self.assertEqual(missing_voice.returncode, 2)
+        self.assertIn("03.wav", missing_voice.stderr)
+        no_meta = self.run_cli(self.project(sfx(0, 3.4, 0.5, 0.35), meta=None))
+        self.assertEqual(no_meta.returncode, 2)
+        self.assertIn("A 模式", no_meta.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SFX_TIMING_PY_404139CEFA
 
 test -f "{{SYNC_ROOT}}/skills/code-animation-video/SKILL.md" && echo "code-animation-video installed for Codex, Claude, and AntiGravity"
 ````
