@@ -822,8 +822,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.5.3"
-  last-updated: "2026-11-27"
+  version: "0.5.6"
+  last-updated: "2026-11-28"
 ---
 
 # 程式動畫影片
@@ -841,7 +841,7 @@ metadata:
 
 判斷不了時：有歌曲就用 B；要用旁白把一件事講清楚就用 A；兩者都沒有、以畫面和氣氛為主的 30–60 秒短片用 B。
 
-兩種模式共用：品味規則 [references/motion-design.md](references/motion-design.md)、審查循環 [references/review-loop.md](references/review-loop.md)、量測腳本 `check_render.py`、不上傳的畫面預覽 `preview_frames.py`、交付說明契約。踩過的坑：A 讀 [references/explainer-lessons.md](references/explainer-lessons.md)，兩種模式都要讀 [references/pitfalls.md](references/pitfalls.md)，開工前各掃一遍。A 模式的旁白路線與唸錯字修法在 [references/narration.md](references/narration.md)，硬體建議在 [references/hardware.md](references/hardware.md)，需要 3D 的格（three.js）照 [references/threejs-frames.md](references/threejs-frames.md)。
+兩種模式共用：品味規則 [references/motion-design.md](references/motion-design.md)、審查循環 [references/review-loop.md](references/review-loop.md)、量測腳本 `check_render.py`、不上傳的畫面預覽 `preview_frames.py`、交付說明契約。踩過的坑：A 讀 [references/explainer-lessons.md](references/explainer-lessons.md)，兩種模式都要讀 [references/pitfalls.md](references/pitfalls.md)，開工前各掃一遍。A 模式的旁白路線與唸錯字修法在 [references/narration.md](references/narration.md)，硬體建議在 [references/hardware.md](references/hardware.md)，需要 3D 的格（three.js）照 [references/threejs-frames.md](references/threejs-frames.md)；主題含算式、幾何圖形或函數圖時，畫面動作與交片前檢查看 [references/math-visuals.md](references/math-visuals.md)。
 
 ## 什麼時候用
 
@@ -2583,6 +2583,43 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 `hyperframes doctor` 列出的選配元件（Kokoro、MusicGen、Whisper）這裡都不用：旁白對時間用原稿加停頓偵測（不用 Whisper），旁白走 `voice-reply`（不用 Kokoro 或 HeyGen TTS），沒有音訊的 B 模式短片配樂 MiniMax Music 3 優先、不能用時用 `synth_score.py`（不用 MusicGen）。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_HARDWARE_MD_A049D36BD1
 
+# code-animation-video/references/math-visuals.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/math-visuals.md")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/math-visuals.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_MATH_VISUALS_MD_C01654035F'
+# 主題含數學時的畫面（算式、圖形、函數圖）
+
+解說的主題裡有算式、幾何圖形或函數圖時，A 模式照平常做，另外照下面挑動作與交片前檢查。不是數學主題就不用讀這份。
+
+## 基本規則
+
+- 每個算式、每個數字都要和 `SOURCES.md` 裡核對過的答案一致；渲染後抽查算式畫面逐格核對，錯一個數字就重做那一鏡。
+- 數學式用程式排版（KaTeX／MathJax 或 SVG 文字），不要用生成圖片寫算式。
+- 一鏡只講一步；同一步的「為什麼」放在旁白，不塞進畫面文字。
+- 圖形要和題目或說明的條件一致（等長記號、直角、平行）。需要靜態底圖時，有裝 `math-concept-page` 的話可以用它的 `scripts/geometry_renderer.py` 先畫。
+
+## 數學內容常用的動作
+
+選鏡頭動作時先從這張表找，每支片至少有 2 個「把數學結構建起來」的關鍵鏡頭：
+
+| 動作 | 適合的內容 | 做法提示 |
+| :-- | :-- | :-- |
+| 逐項出現 | 列因數、列出解的範圍、條件一條一條加上去 | 每項延遲 0.4～0.6 秒，太快看不清 |
+| 線條畫出來 | 因數樹、樹狀圖、輔助線、作圖 | SVG 線段長度從 0 長到全長 |
+| 形狀重新排列 | 24 個人分組（2×12 → 3×8 → 4×6）、面積拼補 | 同一組物件換排列，數量不變 |
+| 數線逐點亮 | 倍數、不等式的解、絕對值距離 | 刻度依序亮起，最後框出範圍 |
+| 算式一步一步變形 | 移項、配方、因式分解 | 移動的項換顏色，等號位置固定不動 |
+| 中心向外連 | 用到的觀念總整理 | 中心概念 → 分支線 → 各觀念，三拍出現 |
+
+節奏：單一動作 0.5～1.5 秒；動作做完停 1.5 秒以上再講下一件事。每個動作都要說得出「它讓觀眾多懂了什麼」，說不出來就刪。
+
+## 交片前的數學檢查（逐鏡）
+
+- 算式語法排版正確，數字自己重算過，和核對過的答案一致。
+- 圖形符合條件：說等腰就真的等腰、說平行就真的平行，刻度間距相等。
+- 函數圖的交點、頂點、對稱軸位置正確；坐標軸刻度與標示數字對得上。
+- 刪節號用「⋯」，不要打成三個英文句點；負號用「−」不要用連字號。
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_MATH_VISUALS_MD_C01654035F
+
 # code-animation-video/references/media-layers.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/media-layers.md")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/media-layers.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_MEDIA_LAYERS_MD_9D7E52256A'
@@ -3637,6 +3674,8 @@ SOFTWARE.
 ```
 
 B 模式（單一主檔短片、歌詞 MV）的流程、腳本與起始專案是作者自己寫的。
+
+`references/math-visuals.md` 的〈數學內容常用的動作〉與〈交片前的數學檢查〉參考 `mathruffian-dot/claude-video-specs`（MIT，Copyright (c) 2026 mathruffian-dot）的教學影片規範第 5、6 節，以自己的話改寫，沒有複製程式或原文；授權條款與上方 `mathruffian-dot/claude-motion-explainer` 那份 MIT 原文相同（Copyright (c) 2026 mathruffian-dot）。
 
 ## 依賴（不含在本 skill 裡，由使用者的電腦安裝或下載）
 

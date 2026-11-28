@@ -33,8 +33,8 @@ install_macos_system_tools() {
     exit 1
   fi
 
-  log "installing macOS system tools: tesseract, language data, ghostscript, poppler, ffmpeg-full, ImageMagick"
-  brew install tesseract tesseract-lang ghostscript poppler ffmpeg-full imagemagick
+  log "installing macOS system tools: tesseract, language data, ghostscript, poppler, ffmpeg-full, ImageMagick, cairo"
+  brew install tesseract tesseract-lang ghostscript poppler ffmpeg-full imagemagick cairo
 
   if [ "$INSTALL_OFFICE_TOOLS" = "1" ]; then
     log "installing LibreOffice for soffice/docx conversion support"
@@ -160,7 +160,7 @@ esac
   python-docx docxcompose openpyxl xlsxwriter pandas python-pptx \
   pypdf PyMuPDF pdfplumber pdf2image reportlab fpdf2 pillow matplotlib \
   qrcode 'markitdown[pdf,docx,pptx,xlsx]' ocrmypdf docx2pdf edge-tts 'yt-dlp[default]' youtube-transcript-api \
-  groq elevenlabs opencc-python-reimplemented opencv-python-headless playwright \
+  groq elevenlabs opencc-python-reimplemented opencv-python-headless playwright cairosvg sympy \
   ${EXTRA_PIP_PACKAGES[@]+"${EXTRA_PIP_PACKAGES[@]}"}
 
 if [ "$INSTALL_PLAYWRIGHT_BROWSER" = "1" ]; then

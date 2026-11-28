@@ -372,6 +372,9 @@ SECTIONS = {
     "58-Weekly-Update-Check-Skill-安裝.md": ["weekly-update-check"],
     "59-SOIL-Motion-Deck-Skill-安裝.md": ["soil-motion-deck"],
     "60-Rap-Battle-Skill-安裝.md": ["rap-battle"],
+    "61-Math-Concept-Page-Skill-安裝.md": ["math-concept-page"],
+    "62-Math-Practice-Kit-Skill-安裝.md": ["math-practice-kit"],
+    "63-AI-Study-Commander-Skill-安裝.md": ["ai-study-commander"],
 }
 
 SINGLE_BLOCKS = {

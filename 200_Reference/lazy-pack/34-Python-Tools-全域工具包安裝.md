@@ -138,7 +138,7 @@ INSTALL_SYSTEM_TOOLS=0 bash "{{SETUP_REPO}}/200_Reference/scripts/python-tools/i
 INSTALL_OFFICE_TOOLS=1 bash "{{SETUP_REPO}}/200_Reference/scripts/python-tools/install_python_tools.sh"
 ```
 
-Python 套件清單裡也有 `opencv-python-headless`（影片處理的 OpenCV 備援燒字幕）與 `playwright`（影片製作的網頁逐格錄成 MP4）。Playwright 的無頭 Chromium 約 90 MB，預設不下載；要用錄網頁時加旗標重跑一次：
+Python 套件清單裡也有 `opencv-python-headless`（影片處理的 OpenCV 備援燒字幕）、`playwright`（影片製作的網頁逐格錄成 MP4）、`sympy`（Item 62 出題腳本自動驗答案）與 `cairosvg`（Item 61 幾何配圖把 SVG 轉 PNG；它需要 Homebrew 的 `cairo`，系統工具清單已包含。macOS 上 Python 預設找不到 Homebrew 的函式庫，直接 `import cairosvg` 會報 `cannot load library 'libcairo.2.dylib'`，Item 61 的 `svg_to_image.py` 會自己補上搜尋路徑）。Playwright 的無頭 Chromium 約 90 MB，預設不下載；要用錄網頁時加旗標重跑一次：
 
 ```bash
 INSTALL_PLAYWRIGHT_BROWSER=1 bash "{{SETUP_REPO}}/200_Reference/scripts/python-tools/install_python_tools.sh"
@@ -209,9 +209,10 @@ Python 套件之外，部分功能需要系統工具：
 | Poppler / `pdftoppm` | `pdf2image` PDF 轉圖 | `brew install poppler` |
 | FFmpeg Full | `yt-dlp` 合併影音、libass 字幕、`drawtext`、影片混音 | `brew install ffmpeg-full` |
 | ImageMagick | 本機標題卡與圖片前處理 | `brew install imagemagick` |
+| cairo | `cairosvg` 把 SVG 轉 PNG（Item 61 幾何配圖） | `brew install cairo` |
 | Microsoft Word 或 LibreOffice | `docx2pdf` / Office 轉 PDF | 安裝 Office 或 LibreOffice |
 
-安裝腳本預設會在 macOS + Homebrew 上安裝 `tesseract`、`tesseract-lang`、`ghostscript`、`poppler`、`ffmpeg-full` 與 `imagemagick`，並把 keg-only 的 FFmpeg Full 經共用 wrapper 放到三 Agent 的中立命令入口。LibreOffice / Microsoft Office 屬大型 GUI app 或商業軟體，預設不安裝；需要 `soffice` 時用 `INSTALL_OFFICE_TOOLS=1` 跑腳本，或自行安裝 Microsoft Office / LibreOffice。安裝完系統工具後，通常要重開終端，並對 Codex、Claude、AntiGravity 分別開新對話或重載環境，PATH 才會刷新。
+安裝腳本預設會在 macOS + Homebrew 上安裝 `tesseract`、`tesseract-lang`、`ghostscript`、`poppler`、`ffmpeg-full`、`imagemagick` 與 `cairo`，並把 keg-only 的 FFmpeg Full 經共用 wrapper 放到三 Agent 的中立命令入口。LibreOffice / Microsoft Office 屬大型 GUI app 或商業軟體，預設不安裝；需要 `soffice` 時用 `INSTALL_OFFICE_TOOLS=1` 跑腳本，或自行安裝 Microsoft Office / LibreOffice。安裝完系統工具後，通常要重開終端，並對 Codex、Claude、AntiGravity 分別開新對話或重載環境，PATH 才會刷新。
 
 ### Tesseract 安裝與 Homebrew 權限修復
 
@@ -414,8 +415,8 @@ install_macos_system_tools() {
     exit 1
   fi
 
-  log "installing macOS system tools: tesseract, language data, ghostscript, poppler, ffmpeg-full, ImageMagick"
-  brew install tesseract tesseract-lang ghostscript poppler ffmpeg-full imagemagick
+  log "installing macOS system tools: tesseract, language data, ghostscript, poppler, ffmpeg-full, ImageMagick, cairo"
+  brew install tesseract tesseract-lang ghostscript poppler ffmpeg-full imagemagick cairo
 
   if [ "$INSTALL_OFFICE_TOOLS" = "1" ]; then
     log "installing LibreOffice for soffice/docx conversion support"
@@ -541,7 +542,7 @@ esac
   python-docx docxcompose openpyxl xlsxwriter pandas python-pptx \
   pypdf PyMuPDF pdfplumber pdf2image reportlab fpdf2 pillow matplotlib \
   qrcode 'markitdown[pdf,docx,pptx,xlsx]' ocrmypdf docx2pdf edge-tts 'yt-dlp[default]' youtube-transcript-api \
-  groq elevenlabs opencc-python-reimplemented opencv-python-headless playwright \
+  groq elevenlabs opencc-python-reimplemented opencv-python-headless playwright cairosvg sympy \
   ${EXTRA_PIP_PACKAGES[@]+"${EXTRA_PIP_PACKAGES[@]}"}
 
 if [ "$INSTALL_PLAYWRIGHT_BROWSER" = "1" ]; then
