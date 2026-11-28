@@ -904,7 +904,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.24.1"
+  version: "0.25.0"
   last-updated: "2026-11-27"
 ---
 
@@ -1404,7 +1404,7 @@ python3 "$F" <片資料夾> --engines qwen       # 全部本機 Qwen（參考圖
 
 上游的自動做片程式寫死 Windows 路徑，直接在 Mac 上跑會把 H3 送去 Colab。統一記憶體 64GB 的 Apple Silicon Mac 有兩種做法：
 
-- **一個指令**（2026-11-26 起，建議）：`media-asset-kit` 的 `scripts/film_mac.py run <片資料夾>` 原封不動地跑上游 `make_film.py` 的全部階段，只把只能在 NVIDIA 上跑的工具換成這台的元件；饒舌對決同一支指令跑 `make_battle.py`。用法、每個階段的對應與實測見 `media-asset-kit` 的 `references/film-mac.md`。不給階段會一路跑完，不會停在上游的人工關卡（上游 `make_film.py` 只印出「人工檢查」），所以建議分三次跑：`run <片> chars masters frames` → 人看首幀總覽 → `run <片> voices h3` → 人看 `out/review/clips_*.jpg`（臉小於約 50px 的鏡這時跑下方第 5 步的 `face_refine`）→ `run <片> amb edl music ending cut review` → 人看完整成片。上游其他工具（審片、`pron_guard.py`、`assemble_read.py`、`make_ming.py`…）用 `film_mac.py tool`，環境和 `run` 相同。
+- **一個指令**（2026-11-26 起，建議）：`media-asset-kit` 的 `scripts/film_mac.py run <片資料夾>` 原封不動地跑上游 `make_film.py` 的全部階段，只把只能在 NVIDIA 上跑的工具換成這台的元件；饒舌對決同一支指令跑 `make_battle.py`。用法、每個階段的對應與實測見 `media-asset-kit` 的 `references/film-mac.md`。`run` 照上游的人工關卡分段（2026-11-28 起；上游 `make_film.py` 自己只印出「人工檢查」、不會停）：一次只跑到下一個關卡，跑那一關上游規定的自審（首幀拼圖、自己切鏡、閃爍、頓挫與來回抖、動作糊邊、顏色漂移、成片規格與響度、每秒一格總表），結果寫在 `out/review/qa/<關卡>.md`，印出 `GATE：` 就停；不給階段也一樣。三段是 `run <片> chars masters frames` → 人看首幀總覽 → `run <片> voices h3` → 人看 `out/review/clips_*.jpg`（臉小於約 50px 的鏡這時跑下方第 5 步的 `face_refine`）→ `run <片> amb edl music ending cut review` → 人看完整成片。上游規定要修到 0 的項目沒修好，`run` 以 5 結束；修完用 `film_mac.py qa <片> <關卡>` 重跑那一關的自審。使用者說這次直接做到好才加 `--through-gates`，自審照跑、有要修的照樣停。上游其他工具（審片、`pron_guard.py`、`assemble_read.py`、`make_ming.py`…）用 `film_mac.py tool`，環境和 `run` 相同。
 - **一個階段一個階段**（要自己控制某一段時）：每一步都照上游的設定：
 
 1. **首幀**：`scripts/codex_frames.py`（上方〈首幀生圖：Codex → Gemini → Qwen〉）。要讓本機 Qwen 生圖時角色更穩，可照上游練角色 LoRA：`media_kit.py lora-dataset`（Codex 畫訓練圖）＋`lora-train`（AI Toolkit），見 `media-asset-kit` 的 `references/components.md`〈角色 LoRA 訓練〉。
