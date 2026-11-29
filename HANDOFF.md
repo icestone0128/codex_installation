@@ -29,7 +29,7 @@
 
 ## Next action
 
-- **需要 Arry 動手（11-29 deid 讀檔防護 hook）**：① 在 Codex 裡開 `/hooks`，信任 `deid_guard_hook.py`（信任前 Codex 不會擋，信任後請 Agent 用假檔實測一次）；② 重開一次 AntiGravity 桌面版載入 hook（`agy -p` CLI 已生效）。做完把這一項刪掉。
+- **需要 Arry 動手（11-29 deid 讀檔防護 hook）**：在 Codex 裡開 `/hooks`，信任 `deid_guard_hook.py`（信任前 Codex 不會擋，信任後請 Agent 用假檔實測一次）；AntiGravity 桌面版與 CLI（`read_file`／`run_command`）已補齊 matcher 並實測通過。做完 Codex 端把這一項刪掉。
 
 - **deid 讀檔防護改走 Agent 原生權限（11-29 Arry 同意，Claude 已完成）**：`cross-device-sync/assets/agent-guardrails.json` 新增 `forbidden_claude_paths`（5 條全機 Read 拒讀規則，擋對照表與還原版，報告照常可讀），`apply-agent-guardrails.py` 改成原樣寫入、保留使用者自訂規則、備份不保留舊修改時間，已套用（備份 `codex_symlink/backups/settings.json.bak.20261129-105252`），用假檔實測 Read 工具被權限擋下。限制：萬用字元拼出檔名的 Bash 指令擋不到；原檔沒有固定檔名，仍靠 hook。**待 Arry 決定**：Codex 0.172 有權限設定檔可以拒讀路徑，但只在有沙盒時生效，本機 Codex 是 `danger-full-access`，要生效得改成有沙盒的設定檔（會限制 Codex 平常能寫的位置，可能要補 writable roots）；AntiGravity 沒有這種機制，維持 hook。
 
@@ -56,4 +56,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-29 09:46，Claude（Opus 5.5），device=Mac-mini；`brainstorm` 35、`code-animation-video` 179、`hyperframes` plugin-cli 41 個測試通過，`speak-human-tw` 42 條雙模型評測 SF 26／27、SNF 0；衛生掃描 96 技能 0 錯誤；LazyPack 0 version pin、knowledge 12 embeds 一致；懶人包 Item 13／26／42／51 與 Arry 助手鏡像一致；核對紀錄 43 單位 A／B 皆 0。
+- 2026-11-29 11:30，AntiGravity（Gemini 4 Hydrogen），device=Mac-mini；`deid` 0.4.1 單元測試 47／47 通過、`agy -p` 與 AntiGravity 桌面版 `read_file`／`run_command` 實測攔截通過；`package_claude_skill.py`、`quick_validate.py`、`audit-agent-compatibility.py` 0 findings、`check_skill_budget.py` 96 技能 0 錯誤；LazyPack 0 version pin、`sync` 0 to change、Obsidian 懶人包鏡像一致。
