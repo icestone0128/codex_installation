@@ -3,7 +3,7 @@
 ## Current state
 
 - 開工部署檢查（11-30）：`startup-sync` 第 10–12 步改成讀專案 `AGENTS.md` 的部署宣告加標記檔，逐項唯讀檢查（對照表 `startup-sync/references/deployment-checks.md`：Pages、Firebase、Netlify、Cloudflare Pages／Workers／D1、Apps Script、Supabase、Railway）；`project-init-sync` 與 LazyPack 10 號同步改成每項服務都問、都記。19 個專案的 AGENTS.md 已補齊部署宣告並 commit（codex_installation `c08ef35`），實測線上狀態與宣告一致。
-- doc-to-md 1.8.0（11-30，上游安裝包 1.6.1／ocr-to-md 1.0.3 改寫整合）：`.docx` 走 router（python-docx，依標題樣式切章節、表格與清單保留），資料夾批次輸出到 `<資料夾>_md/<相對路徑>/<檔名>_<副檔名>/`；繁體原文不再被 s2twp 改詞；OCR 需看圖頁超過三成會說明原因。36 項測試通過，本機已重跑安裝器；LazyPack 18 號已重建。上游內附 OCR 核心（標示 1.1.0）尚未逐項比對。
+- doc-to-md 1.8.1（11-30，上游安裝包 1.6.1／ocr-to-md 1.0.3／內附 OCR 核心 1.1.0 改寫整合）：`.docx` 走 router（python-docx，依標題樣式切章節、表格與清單保留），資料夾批次輸出到 `<資料夾>_md/<相對路徑>/<檔名>_<副檔名>/`；繁體原文不再被 s2twp 改詞；OCR 補上混合頁只辨識影像區、原生字保留、亂碼文字層改送 OCR、零正文判失敗、模型雜湊檢查與 `--max-side`。51 項測試通過，本機已重跑安裝器；LazyPack 18 號已重建。
 - deid 讀檔防護（11-29 完成）：hook `deid/scripts/deid_guard_hook.py` 在三個 Agent 都已註冊並用假檔實測（Codex 已在 `/hooks` 信任）；Claude 另有 `agent-guardrails.json` 的 `forbidden_claude_paths` 原生拒讀。限制：萬用字元拼出檔名的指令擋不到、hook 不是完整 shell 解析器、Windows 要替換上游 `gen_voice.py` 才能完全擋（未做）；細節在駕駛艙 11-29 各段。
 - 台灣腔聲音收藏（11-29）：`codex_symlink/knowledge/arry-voice-profiles/tw-refs/`，總目錄 `README.md`。ElevenLabs 80、Breeze Blue 25、Fish 官方 4、Google 6 收原始試聽檔；Apple 14、Edge 3 用統一字稿生成（字稿在 `盤查紀錄/統一字稿.txt`）。每站一張表，D 欄音檔類型、E 欄 Arry 的取用註記；用途是自己聽、留檔、非營利，不拿去餵 AI。Narakeet 不追蹤、Fish 社群聲音與本機模型音檔不收。
 
@@ -42,7 +42,6 @@
 - **Mac 本機路線（11-26 完成）**：這台不必開 Colab，短片與饒舌對決都能用 `film_mac.py run` 一個指令跑完；逐項結果在 `100_Todo/backlog.md`〈Mac 本機路線全面接進 skill（11-26）〉〈Mac 一個指令做片、饒舌對決、多人白模（11-26 晚）〉。要人聽看的：換字成品（對決迷你場第一版「分」被切短，Ming 分段照上游改成 50 字後重念，Arry 11-26 23:00 聽過新版可以）。整場 49 鏡原尺寸 11-27～28 已跑過，11-29 Arry 決定不再重跑。BreezyVoice（片 `fixed`、對決 `DJ_TTS=breezyvoice`）11-26 深夜已接上：短片跑通；對決 DJ 有兩句沒過上游的聽寫關卡，Mac 的 DJ 仍先用 Ming。
 - 其他 Mac 開工時（11-24 Drive 重建資料庫的後續）：hook 由 startup-sync 第 8 步自動抓；skill 腳本的執行權限要先跑 `sync-lazypack-embeds.py --dry-run`，若出現只差 `chmod +x` 的 Item，照 `codex_symlink/memories/archive/2026-11-24-skills執行權限恢復清單.tsv` 第一欄逐檔 `chmod u+x`，不要直接同步（會把 LazyPack 的 `chmod` 行刪掉）。
 - 11-23 mathruffian 上游：Arry 決定在 AGENTS.md 加第五類版本例外（舊載入格式的相容上限），3D 格（three.js）同日修好驗收問題後整合進 `code-animation-video` 0.4.7；版本檢查腳本日後可補 `npm pack` 規則與「相容上限」允許寫法（選做）；舊草稿 `100_Todo/drafts/threejs-frames/` Arry 11-29 同意後已移到垃圾桶（Git 歷史仍有）。
-- doc-to-md：比對上游 1.6.1 內附的 OCR 核心（標示 ocr-to-md 1.1.0）並補缺口，已開任務卡等 Arry 啟動；來源副本與出處見 `codex_symlink/knowledge/upstream-sources.md` 檔尾。
 - 聲音路由後續：ElevenLabs `api-default`：11-29 Arry 決定等 Default 聲音 2026-12-31 停用後再決定怎麼處理，到時再提、Kie key 實測、GPU runner 實測（含繁轉簡確認）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - Colab：請 Arry 到 one.google.com〈福利〉確認有沒有 Colab；之後才做 Colab 測試短片與審核橋接假資料測試：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 10-31 上游提案三項（Colab 單首唱詞歌、Colab 一般短片叫 Ming、多帳號同跑）仍要等上游支援或花 Colab 單元（11-17 重查），以及其他選做：`100_Todo/backlog.md`〈上游比對提案（10-31）〉〈其他選做〉。
@@ -58,4 +57,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-30 00:30，Claude（Opus 5.5），device=Mac-mini；開工部署檢查改版並實測 straight-a（Cloudflare Pages、Apps Script）等 7 個專案的部署，19 個 repo 部署宣告 commit／push 核對無誤；doc-to-md 36 項測試全過、真實 Word 檔標題 9／9 與 anydoc 一致、來源重疊 0；LazyPack 技能內嵌 57 份 0 待改、0 version pin。
+- 2026-11-30 00:50，Claude（Opus 5.5），device=Mac-mini；開工部署檢查改版並實測 straight-a（Cloudflare Pages、Apps Script）等 7 個專案的部署，19 個 repo 部署宣告 commit／push 核對無誤；doc-to-md 1.8.1 51 項測試全過、真實 Word 檔標題 9／9 與 anydoc 一致、資料夾批次實跑成功；LazyPack 技能內嵌 57 份 0 待改、Item 18 0 差異、0 version pin。

@@ -218,6 +218,16 @@ doc-to-md "scan.pdf" -o "<out>" --ocr off
 - 簡轉繁只在原文確實是簡體時才做；繁體原文不再被改詞（例如「項目」變「專案」）。
 - OCR 結束時「需看圖」頁超過三成，會說明比較像掃描太差（建議重掃）還是表格、圖片頁多（正常）。
 
+### 2026-11-30 更新：OCR 只補文字層沒有的部分（doc-to-md 1.8.1）
+
+- 文字層頁上若有文字層沒涵蓋的圖片，只把圖片區交給 OCR（先把原生文字塗白），方法記為 `mixed`、狀態 `需看圖`；圖中文字接在原生文字後面，位置要看圖調整。
+- 掃描頁上看得見的數位文字（頁碼、戳記、頁首）照原樣保留、不經 OCR，避免 I／l／1、O／0 被猜錯；manifest 的 `native_lines` 列出保留的行。轉向的頁面座標也已換算。
+- 文字層兩成以上是 U+FFFD、私用區或控制字元時視為亂碼，路由改送 OCR、整頁重新辨識。
+- 所有選取頁都抽不到文字時整份失敗（結束代碼 1、manifest 記錄原因、不能確認或打包），改走 `--ocr off` 的看圖流程；只有一頁讀不到字則照常產生草稿並在報告標出。
+- 引擎載入後用已安裝 RapidOCR 自帶的模型表核對模型 SHA-256（不鎖版本），`--doctor` 也會檢查；結果寫進 manifest 與報告。
+- `doc-to-md` 新增 `--max-side`（頁圖長邊，預設 2400），和 `--pages` 一樣要搭配 `--ocr force`。
+- 既有安裝要重跑一次 `install.sh --with-ocr`（Windows：`install.bat --with-ocr`）才會換上新腳本。
+
 <!-- BEGIN EMBEDDED_SKILLS -->
 
 ## 內建 Skill 完整安裝內容
@@ -238,7 +248,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.8.0"
+  version: "1.8.1"
   last-updated: "2026-11-30"
 ---
 
@@ -360,7 +370,9 @@ Use `scripts/doc_md_router.py` first for normal user requests. It decides:
 
 - EPUB/TXT/DOCX: run `doc_to_md.py` only.
 - PDF with scanned pages: use local OCR when available, retaining native text
-  on other pages; otherwise use the existing VLM route.
+  on other pages and visible digital text (page numbers, stamps) on scanned
+  pages; otherwise use the existing VLM route. A text layer that is mostly
+  U+FFFD/private-use characters counts as a scan.
 - Text PDF with charts/images/vector exhibits: run `doc_to_md.py`, then
   `vlm_prep.py --mode figures`.
 - Text PDF without visual signals: run `doc_to_md.py` only.
@@ -455,7 +467,9 @@ For local OCR, `[ROUTE] Local OCR selected` prints the candidate page numbers.
 Each `[OCR]` line records the page, method, and review status. When more than
 30% of pages need visual review, a final `[OCR]` line (also in `報告.txt`) says
 whether that looks like a poor scan worth rescanning or simply pages full of
-tables, columns and pictures. Read
+tables, columns and pictures. If no selected page yields any text, the run exits
+1 with `[ERROR]` and cannot be approved or packaged; send photos and handwriting
+through `--ocr off` instead. Read
 `references/ocr-workflow.md` before editing an OCR draft: this output has
 protected body ranges and a separate review ledger. It must not be edited
 using the VLM placeholder workflow below.
@@ -489,6 +503,7 @@ what happened:
 | `--ocr auto\|force\|off` | Auto-select local OCR, require OCR, or keep existing VLM behavior |
 | `--pages 1-5,8` | OCR page subset; requires `--ocr force` |
 | `--single-pass` | Skip the scale-comparison pass; requires `--ocr force` |
+| `--max-side 3200` | OCR page-image long side (default 2400, 600–5000) for small print; requires `--ocr force` |
 | `--overwrite` | Folder batch: redo files that already have output |
 
 **Supported formats:** `.pdf` `.epub` `.txt` `.docx` plus images
@@ -650,7 +665,8 @@ box placement. Fill all summary and visual placeholders before strict packaging.
 | `No module named 'fitz'` with system or generic shared Python | Use `doc-to-md`, or run the bundled router with the dependency-complete `~/.codex/doc-to-md/venv/bin/python3`; do not assume `python-tools-python` contains document dependencies |
 | Fixed text converter missing | Re-run the `doc-to-md` Terminal installer |
 | Fixed VLM converter missing | Re-run the `vlm-to-md` Terminal installer |
-| Garbled characters | Try `--no-convert-chinese`; if still garbled, file may need OCR |
+| Garbled characters | Try `--no-convert-chinese`. A layer of mostly U+FFFD/private-use characters already goes to OCR. Normal-looking but wrong characters are not detected; a scan with such an old text layer shows as `需看圖`, so correct it from the page image |
+| `MODEL_SHA256=mismatch` from `--doctor` | Delete the named model file, then rerun `ocr_to_md.py --doctor --warmup` to download it again |
 | `.docx` says python-docx is missing | Re-run the installer (`scripts/install.sh` or `install.bat`), or use `anydoc` for plain Markdown |
 | `.docx` output lacks pictures or text-box text | Expected; the `[WARN]` line counts them. Check them visually or with `anydoc` |
 | Word sections look wrong | The file has no heading styles; output falls back to text patterns. Ask the author for a styled copy or fix headings after conversion |
@@ -1253,9 +1269,14 @@ doc-to-md "scan.pdf" -o "100_Todo/projects/doc-to-md/scan/"
 doc-to-md "scan.pdf" -o "<out>" --ocr force --pages 1-5
 doc-to-md "mixed.pdf" -o "<out>" --output-mode combined
 doc-to-md "scan.pdf" -o "<out>" --ocr off
+doc-to-md "small-print.pdf" -o "<out>" --ocr force --max-side 3200
 ```
 
 依賴採安裝當下最新相容版本。首次暖機會下載公開模型到本機 `$AGENT_DATA_HOME/doc-to-md/ocr-models/`（未設定時位於 `~/.local/share/agent-tools/`）；文件不會傳給 OCR 服務。暖機完成後可離線辨識。
+
+模型檔每次載入引擎後都會核對 SHA-256，對照的是已安裝 RapidOCR 自帶的模型表，所以升級後跟著新表走，不在這裡寫死某一版。RapidOCR 只檢查已存在的快取檔，重新下載的檔案它不檢查，這一步補上；雜湊不符就停止並說明要刪哪個檔重抓。核對結果寫進 manifest 的 `engine_models` 和 `報告.txt`。
+
+頁圖長邊預設 2400 px，可設 600～5000。小字、密集表格可以調高（例如 3200）；經 `doc-to-md` 時和 `--pages`、`--single-pass` 一樣要加 `--ocr force`，避免在非 OCR 路線被默默忽略。引擎設定已關掉 RapidOCR 自己縮到 2000 px 的預設，雙尺寸比對才有意義。
 
 Mac／Linux 的腳本 Python 為 `~/.codex/doc-to-md/venv/bin/python3`；Windows 為 `%USERPROFILE%\.codex\doc-to-md\venv\Scripts\python.exe`。下列 `<python>` 和 `<scripts>` 分別指這個固定 Python 和同層的已安裝腳本目錄。
 
@@ -1264,22 +1285,30 @@ Mac／Linux 的腳本 Python 為 `~/.codex/doc-to-md/venv/bin/python3`；Windows
 <python> <scripts>/ocr_to_md.py --doctor --warmup
 ```
 
-`--doctor` 查依賴，`--warmup` 才預載模型並測試辨識。沒有 OCR 依賴時，自動模式保留既有 VLM 路線；強制 OCR 模式報錯。明確視覺覆寫優先於自動 OCR，與強制 OCR 同時指定則拒絕，避免默默忽略參數。
+`--doctor` 查依賴並核對已下載模型的 SHA-256（`MODEL_SHA256=ok`；還沒暖機時是 `not-checked`，不符時結束代碼 2），`--warmup` 才預載模型並測試辨識。沒有 OCR 依賴時，自動模式保留既有 VLM 路線；強制 OCR 模式報錯。明確視覺覆寫優先於自動 OCR，與強制 OCR 同時指定則拒絕，避免默默忽略參數。
 
 ## 轉換與檔案契約
 
 每次執行建立獨立的 `<文件名>_ocr_<時間>_<識別碼>/`，保留以前的校對成果。
 
 - `*_知識庫.md` 或 `*_完整知識庫.md`：依來源頁排列的草稿，圖像相鄰而非精確依 PDF 座標放置。
-- `*_manifest.json`：來源雜湊、引擎版本、頁碼、處理方法、原始 OCR 行、信心分數與可疑行；產生後不改寫。
+- `*_manifest.json`：來源雜湊、引擎與 onnxruntime 版本、模型雜湊、頁碼、處理方法、原始 OCR 行、保留的原生行、信心分數與可疑行；整份失敗時 `error` 寫明原因。產生後不改寫。
 - `review/original.md`：原始比較副本，不可修改。
 - `review/review.json`：助手透過校對 CLI 更新的確認紀錄；與 manifest 分開。
 - `assets/ocr/`：各頁來源影像，讓需要複查的頁有依據；保存影像不代表已讓 AI 看過。
-- `報告.txt`：每頁結果與錯誤。
+- `報告.txt`：每頁結果、保留幾行原生文字、圖片區辨識、讀不到字的頁、模型核對與錯誤。
 
 原始 OCR 保留在 manifest；預設正文僅用 OpenCC `s2t` 轉換字形，不套用台灣詞彙替換，避免把原稿的「文件」「保存」改成其他詞。需逐字保留辨識字形時加 `--no-convert-chinese`。轉換字形不表示已校對正確。
 
-原生文字頁直接擷取；掃描頁以兩種尺寸做 OCR，使用行級信心、辨識差異與版面線索分流。`未見疑點`、`文字層`、`空白頁`的正文先鎖定；`請檢查`與`需看圖`需要對照來源影像。這是啟發式分流，沒有疑點仍可能有錯。
+每頁分開判斷，原則是「文字層有的字照原樣用，只把它沒有的部分交給 OCR」：
+
+- **文字層頁**（方法 `text`）直接擷取。若頁上有文字層沒涵蓋的圖片（面積至少佔頁面 2%，圖內的文字層少於 40 字），只把那幾塊圖交給 OCR，送進去前先把原生文字塗白，避免重讀；方法記為 `mixed`。圖中文字接在原生文字後面，實際位置要看圖調整，所以這種頁一律 `需看圖`。
+- **掃描頁**（方法 `ocr`；大圖蓋住半頁以上而文字層不到 80 字，或完全沒有文字層）以兩種尺寸辨識。頁上看得見的數位文字（頁碼、戳記、頁首）原樣保留、不經 OCR，否則 I／l／1、O／0 這類字會被猜錯；這些行列在 manifest 的 `native_lines`，依高度插進 OCR 行之間。看不見的舊 OCR 文字層不保留，整頁重新辨識。
+- **亂碼文字層**：兩成以上是替代字元（U+FFFD）、私用區或控制字元時，路由會把整份 PDF 送進 OCR，該頁丟掉文字層、整頁辨識（`signals.unusable_text_layer`）。字形正常但內容錯的舊文字層偵測不到，靠 `需看圖` 頁的看圖校對把關。
+
+掃描與圖片區都用行級信心、雙尺寸差異與版面線索分流。`未見疑點`、`文字層`、`空白頁`的正文先鎖定；`請檢查`與`需看圖`需要對照來源影像。這是啟發式分流，沒有疑點仍可能有錯。
+
+**失敗政策**：頁碼格式錯、0、範圍反向或超出頁數，在建立輸出前就報錯。所有選取頁都抽不到文字（照片、手寫、太淡或全是空白頁）時整份失敗：結束代碼 1，manifest 的 `error` 寫明原因，`ocr_review.py` 不能確認，驗證與打包（含 `--allow-incomplete`）都拒絕；這類檔案改走 `--ocr off` 的看圖流程。只有某一頁讀不到字（例如文件裡的照片頁）不會讓整份失敗，報告標出「沒有辨識出任何文字」，看圖後在註記區說明該頁是什麼。
 
 手寫、直排、表格、公式、印章遮字、低解析影像和複雜多欄內容不能靠這個 OCR 保證正確。表格與閱讀順序要由助手看圖確認；遇到無法辨識的內容，在註記區保留 `<!-- 待確認：原因 -->`，並停止最終交付。
 
@@ -2206,6 +2235,7 @@ same routing); a folder holding only images keeps the visual route.
 
 from __future__ import annotations
 
+# Converters run as subprocesses, so only the standard library is needed here.
 import argparse
 import os
 import re
@@ -2404,7 +2434,7 @@ def run_batch(args: argparse.Namespace, folder: Path, out_dir: Path,
     for other in others:
         print(f"[SKIP] 不支援的格式（{other.suffix.lower() or '無副檔名'}）：{other.relative_to(folder)}", flush=True)
     if any(o.suffix.lower() in ANYDOC_EXTS for o in others):
-        print("[HINT] 舊版 Word、PowerPoint、Excel 等 Office 檔請改用 anydoc。", flush=True)
+        print("[HINT] 舊版 Word（.doc）、PowerPoint、Excel 等 Office 檔請改用 anydoc。", flush=True)
     print(f"[BATCH] 完成：成功 {done}、已轉過略過 {skipped}、失敗 {failed}、"
           f"影像另處理 {len(images)}、不支援 {len(others)}", flush=True)
     return 1 if failed else 0
@@ -2415,12 +2445,11 @@ def main() -> int:
         description="Auto-route PDF/EPUB/TXT/DOCX/images (or a whole folder) to doc_to_md.py and/or vlm_prep.py."
     )
     parser.add_argument("input", help="PDF, EPUB, TXT, DOCX, image file, image folder, or a folder of documents")
-    parser.add_argument("--overwrite", action="store_true",
-                        help="資料夾批次：已轉過的檔案預設略過，加這個才重轉（文字知識庫會先備份舊檔）")
     parser.add_argument("--ocr", choices=["auto", "force", "off"], default="auto",
                         help="掃描／混合 PDF 優先本機 OCR；force 缺引擎時報錯；off 沿用 VLM")
     parser.add_argument("--pages", help="OCR 選頁，例如 1-5,8；須搭配 --ocr force")
-    parser.add_argument("--single-pass", action="store_true", help="OCR 只辨識一次；須搭配 --ocr force")
+    parser.add_argument("--max-side", help="OCR 頁圖長邊像素（預設 2400，可用 600–5000）；須搭配 --ocr force", type=int)
+    parser.add_argument("--single-pass", help="OCR 只辨識一次；須搭配 --ocr force", action="store_true")
     parser.add_argument("-o", "--output", default=None, help="Output directory")
     parser.add_argument(
         "--visual",
@@ -2437,8 +2466,8 @@ def main() -> int:
     parser.add_argument("--dpi", type=int, default=150, help="VLM page render DPI")
     parser.add_argument(
         "--no-convert-chinese",
-        action="store_true",
         help="Pass through to doc_to_md.py",
+        action="store_true",
     )
     parser.add_argument(
         "--bundled-only",
@@ -2451,12 +2480,15 @@ def main() -> int:
         default="separate",
         help="separate=preserve text/VLM outputs; combined=one page-adjacent PDF Markdown plus manifest",
     )
+    parser.add_argument("--overwrite",
+                        help="資料夾批次：已轉過的檔案預設略過，加這個才重轉（文字知識庫會先備份舊檔）",
+                        action="store_true")
     args = parser.parse_args()
 
     if args.ocr == "force" and (args.visual != "auto" or args.vlm_mode is not None):
         parser.error("--ocr force 不可與明確視覺覆寫同時使用")
-    if (args.pages or args.single_pass) and args.ocr != "force":
-        parser.error("--pages／--single-pass 須搭配 --ocr force，避免在其他路線被忽略")
+    if (args.pages or args.single_pass or args.max_side) and args.ocr != "force":
+        parser.error("--pages／--single-pass／--max-side 須搭配 --ocr force，避免在其他路線被忽略")
 
     input_path = Path(args.input).expanduser().resolve()
     if not input_path.exists():
@@ -2470,8 +2502,8 @@ def main() -> int:
         )
         documents, images, others = scan_folder(input_path, batch_out)
         if documents:
-            if args.pages or args.single_pass:
-                parser.error("資料夾批次不支援 --pages／--single-pass；請對單一 PDF 使用")
+            if args.pages or args.single_pass or args.max_side:
+                parser.error("資料夾批次不支援 --pages／--single-pass／--max-side；請對單一 PDF 使用")
             batch_out.mkdir(parents=True, exist_ok=True)
             return run_batch(args, input_path, batch_out, documents, images, others)
         if not images:
@@ -2549,6 +2581,8 @@ def main() -> int:
                     cmd.extend(["--pages", args.pages])
                 if args.single_pass:
                     cmd.append("--single-pass")
+                if args.max_side:
+                    cmd.extend(["--max-side", str(args.max_side)])
                 if args.no_convert_chinese:
                     cmd.append("--no-convert-chinese")
                 print(f"[ROUTE] Local OCR selected; scan pages={candidates}", flush=True)
@@ -4092,6 +4126,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/ocr_review.py" <<'AGENT_LAZYPACK_D
 """Validate page-preserving OCR edits and record image-based review decisions."""
 from __future__ import annotations
 
+# Standard library only: the review gate must run without the OCR extras.
 import argparse
 import hashlib
 import json
@@ -4206,6 +4241,9 @@ def inspect_ocr(md: Path, allow_incomplete: bool = False) -> tuple[list[str], li
     try:
         manifest, pages, state, artifacts = load_bundle(md)
         issues = []
+        if manifest.get("error"):
+            # Checked even for drafts, like a failed page: there is nothing to review.
+            issues.append(f"整份轉換失敗：{manifest['error']}；不可交付")
         for page, record in zip(pages, manifest["page_results"]):
             n = page["page"]
             if record.get("error"):
@@ -4247,6 +4285,8 @@ def main() -> int:
             issues, _ = inspect_ocr(a.md, a.allow_incomplete)
         else:
             manifest, pages, state, _ = load_bundle(a.md)
+            if manifest.get("error") and a.action != "finish":
+                raise ValueError(f"整份轉換失敗，不能確認：{manifest['error']}")
             if a.action in ("approve", "reopen"):
                 if not a.note or not a.note.strip() or a.page not in [p["page"] for p in pages]:
                     raise ValueError("approve 需要有效的 --page 與非空白 --note")
@@ -4305,16 +4345,19 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/ocr_to_md.py" <<'AGENT_LAZYPACK_DO
 """Local CPU OCR for scanned/mixed PDFs, with a portable review audit trail."""
 from __future__ import annotations
 
+# Pillow, rapidocr and onnxruntime are imported lazily so --doctor runs without them.
 import argparse
 import datetime
-from importlib.metadata import version
 import json
+import math
 import os
-from pathlib import Path
 import re
 import sys
-import time
+import unicodedata
 import uuid
+from importlib.metadata import version
+from pathlib import Path
+from time import monotonic
 
 import pymupdf as fitz
 
@@ -4322,12 +4365,16 @@ from ocr_review import sha
 
 for stream in (sys.stdout, sys.stderr):
     try:
-        stream.reconfigure(encoding="utf-8", errors="replace")
+        stream.reconfigure(errors="replace", encoding="utf-8")
     except (AttributeError, ValueError):
         pass
 
 TEXT_THRESHOLD = 80
 MAX_SIDE_RANGE = (600, 5000)
+ORT = "EngineConfig.onnxruntime."  # RapidOCR parameter prefix
+JUNK_SHARE = 0.2          # replacement/private-use share that makes a text layer noise
+MIN_PICTURE_SHARE = 0.02  # smaller pictures are logos and icons, not text to read
+READ_ALREADY = 40         # text-layer characters inside a picture meaning it was transcribed
 
 
 def model_dir() -> Path:
@@ -4335,13 +4382,62 @@ def model_dir() -> Path:
     return root / "doc-to-md" / "ocr-models"
 
 
-def engine_available() -> tuple[bool, str]:
+def model_table() -> dict[str, set[str]]:
+    """File name -> SHA-256 values that the installed RapidOCR publishes for it.
+
+    The table ships with whichever RapidOCR the installer fetched, so the check
+    follows upgrades instead of pinning one model release here.
+    """
     try:
-        import rapidocr  # noqa: F401
-        import onnxruntime  # noqa: F401
-        return True, ""
-    except Exception as exc:
-        return False, f"{type(exc).__name__}: {exc}"
+        import rapidocr
+        import yaml
+        listing = Path(rapidocr.__file__).with_name("default_models.yaml")
+        data = yaml.safe_load(listing.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    table: dict[str, set[str]] = {}
+    pending = [data]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, dict):
+            url, digest = node.get("model_dir"), node.get("SHA256")
+            if isinstance(url, str) and isinstance(digest, str):
+                table.setdefault(url.rsplit("/", 1)[-1], set()).add(digest.lower())
+            pending.extend(node.values())
+        elif isinstance(node, list):
+            pending.extend(node)
+    return table
+
+
+def verify_models(root: Path) -> list[dict]:
+    """Hash every cached model RapidOCR knows; refuse one that differs.
+
+    RapidOCR re-downloads a cached file whose hash is wrong but never hashes the
+    new download, so the check runs after the engine has loaded. Files the
+    table does not name are leftovers it would not load and are skipped.
+    """
+    table = model_table()
+    checked = []
+    for path in sorted(Path(root).glob("*.onnx")):
+        expected = table.get(path.name)
+        if not expected:
+            continue
+        actual = sha(path.read_bytes())
+        if actual not in expected:
+            raise RuntimeError(f"OCR 模型 {path.name} 的 SHA-256 和 RapidOCR 公布的不同；"
+                               f"刪除 {path} 後重跑 --doctor --warmup 重新下載")
+        checked.append({"file": path.name, "sha256": actual})
+    return checked
+
+
+def engine_available() -> tuple[bool, str]:
+    """Report whether the optional OCR packages import, and why not."""
+    for package in ("rapidocr", "onnxruntime"):
+        try:
+            __import__(package)
+        except Exception as exc:
+            return False, f"{type(exc).__name__}: {exc}"
+    return True, ""
 
 
 def ocr_ready(image):
@@ -4397,9 +4493,10 @@ class Engine:
             # RapidOCR shrinks anything over 2000 px by default, which would
             # undo --max-side and make the 0.8x second pass nearly the same size.
             "Global.max_side_len": MAX_SIDE_RANGE[1],
-            "EngineConfig.onnxruntime.intra_op_num_threads": 2,
-            "EngineConfig.onnxruntime.inter_op_num_threads": 2,
+            # Two threads each keep a laptop usable while a long scan runs.
+            f"{ORT}intra_op_num_threads": 2, f"{ORT}inter_op_num_threads": 2,
         })
+        self.models = verify_models(root)
 
     def recognize(self, image) -> list[dict]:
         # Pillow input avoids color-order ambiguity and never uploads the image.
@@ -4414,22 +4511,163 @@ class Engine:
 
 
 def render(page, max_side: int):
+    """Rasterise the page so its longer side is ``max_side`` pixels."""
     from PIL import Image
-    scale = max_side / max(page.rect.width, page.rect.height)
-    pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False, colorspace=fitz.csRGB)
-    return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    longest = max(page.rect.width, page.rect.height)
+    zoom = max_side / longest
+    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csRGB, alpha=False)
+    size = (pix.width, pix.height)
+    return Image.frombytes("RGB", size, pix.samples)
+
+
+def layer_usable(text: str) -> bool:
+    """False when the text layer is mostly U+FFFD, private-use or control characters.
+
+    Broken font encodings extract that way, and such a layer is noise rather than
+    the author's words. A layer of valid but wrong characters looks normal and
+    cannot be caught here; visual review of the page image is the safeguard.
+    """
+    marks = [c for c in text if not c.isspace()]
+    if not marks:
+        return True
+    junk = sum(c == "�" or unicodedata.category(c) in ("Co", "Cc") for c in marks)
+    return junk / len(marks) < JUNK_SHARE
+
+
+def page_bounds(page):
+    """Text and image positions are reported on the unrotated page."""
+    return page.rect * page.derotation_matrix
+
+
+def text_lines(page, visible_only: bool = False) -> list[tuple[str, "fitz.Rect"]]:
+    """Text-layer lines with their boxes; ``visible_only`` drops invisible (OCR-layer) spans."""
+    found = []
+    layout = page.get_text("dict")
+    for block in layout["blocks"]:
+        for line in block.get("lines") or ():
+            spans = [s for s in line.get("spans", [])
+                     if not visible_only or s.get("alpha", 255) > 0]
+            text = "".join(s["text"] for s in spans)
+            if not text.strip():
+                continue
+            box = fitz.Rect(spans[0]["bbox"])
+            for span in spans[1:]:
+                box |= fitz.Rect(span["bbox"])
+            found.append((text, box))
+    return found
 
 
 def page_has_scan(page) -> bool:
     """A small header is not a usable text layer over a full-page scan."""
     text = page.get_text("text").strip()
-    area = page.rect.get_area()
+    if not layer_usable(text):
+        return True
+    bounds = page_bounds(page)
+    area = bounds.get_area()
     for image in page.get_image_info():
-        box = fitz.Rect(image["bbox"]) & page.rect
+        box = fitz.Rect(image["bbox"]) & bounds
         if box.get_area() >= area * 0.5:
             # A complete hidden OCR layer should still go through text extraction.
             return len(text) < TEXT_THRESHOLD
     return not text
+
+
+def uncovered_pictures(page) -> list:
+    """Pictures on a text page whose words the text layer does not already hold."""
+    bounds = page_bounds(page)
+    area = bounds.get_area()
+    lines = text_lines(page)
+    found = []
+    for info in page.get_image_info():
+        box = fitz.Rect(info["bbox"]) & bounds
+        if box.is_empty or box.get_area() < area * MIN_PICTURE_SHARE:
+            continue
+        # The same picture placed twice (e.g. a mask and its image) is read once.
+        if any((box & seen).get_area() > 0.9 * min(box.get_area(), seen.get_area()) for seen in found):
+            continue
+        inside = sum(len(t.strip()) for t, r in lines if box.contains((r.tl + r.br) / 2))
+        if inside < READ_ALREADY:
+            found.append(box)
+    return found
+
+
+def pixel_box(page, rect, scale: float) -> tuple[int, int, int, int]:
+    """Map a text/image position to pixels of the rendered (rotated) page image."""
+    shown = fitz.Rect(rect) * page.rotation_matrix
+    return (math.floor(shown.x0 * scale), math.floor(shown.y0 * scale),
+            math.ceil(shown.x1 * scale), math.ceil(shown.y1 * scale))
+
+
+def blank_out(image, page, rects, scale: float):
+    """Paint text-layer lines white so OCR never re-reads (and mis-reads) exact text."""
+    from PIL import ImageDraw
+    masked = image.copy()
+    draw = ImageDraw.Draw(masked)
+    for rect in rects:
+        x0, y0, x1, y1 = pixel_box(page, rect, scale)
+        draw.rectangle((x0 - 2, y0 - 2, x1 + 2, y1 + 2), fill="white")
+    return masked
+
+
+def read_twice(engine, image, two_pass: bool):
+    first = engine.recognize(image)
+    second = None
+    if two_pass:
+        from PIL import Image
+        small = image.resize((max(1, round(image.width * 0.8)), max(1, round(image.height * 0.8))),
+                             Image.Resampling.LANCZOS)
+        second = engine.recognize(small)
+    return first, second
+
+
+def read_pictures(engine, masked, page, boxes, scale: float, two_pass: bool):
+    """OCR each uncovered picture; line boxes are returned in page-image pixels."""
+    lines, flagged, texts, empty = [], [], [], 0
+    for box in boxes:
+        x0, y0, x1, y1 = pixel_box(page, box, scale)
+        x0, y0 = max(0, x0), max(0, y0)
+        x1, y1 = min(masked.width, x1), min(masked.height, y1)
+        if x1 - x0 < 8 or y1 - y0 < 8:
+            continue
+        crop = masked.crop((x0, y0, x1, y1))
+        first, second = read_twice(engine, crop, two_pass)
+        _, marks, _ = suspicious(first, second, crop.width, crop.height)
+        flagged.extend(dict(m, line=m["line"] + len(lines)) for m in marks)
+        lines.extend(dict(line, box=[[x + x0, y + y0] for x, y in line["box"]]) for line in first)
+        if first:
+            texts.append("\n".join(line["text"] for line in first))
+        else:
+            empty += 1
+    return lines, flagged, texts, empty
+
+
+def interleave(ocr_lines: list[dict], kept: list, page, scale: float) -> list[str]:
+    """Slot kept text-layer lines among OCR lines by height; OCR order is untouched."""
+    waiting = sorted(((sum(pixel_box(page, rect, scale)[1::2]) / 2, text) for text, rect in kept),
+                     key=lambda item: item[0])
+    ordered = []
+    for line in ocr_lines:
+        middle = sum(p[1] for p in line["box"]) / len(line["box"])
+        while waiting and waiting[0][0] < middle:
+            ordered.append(waiting.pop(0)[1])
+        ordered.append(line["text"])
+    ordered.extend(text for _, text in waiting)
+    return ordered
+
+
+def page_notes(record: dict) -> list[str]:
+    signals, notes = record["signals"], []
+    if signals.get("unusable_text_layer"):
+        notes.append("文字層是亂碼，已改用 OCR")
+    if signals.get("native_lines"):
+        notes.append(f"保留 {signals['native_lines']} 行原生文字，不經 OCR")
+    if record["method"] == "mixed":
+        notes.append(f"另辨識 {signals['image_regions']} 個圖片區，圖中文字接在原生文字後面，位置要看圖調整")
+    if signals.get("regions_without_text"):
+        notes.append(f"{signals['regions_without_text']} 個圖片區沒有辨識出文字")
+    if signals.get("no_text_found"):
+        notes.append("沒有辨識出任何文字，可能是照片、手寫或字太淡，要看圖")
+    return notes
 
 
 def scan_pages(path: Path) -> list[int]:
@@ -4523,10 +4761,10 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
             engine=None) -> tuple[Path, Path, bool]:
     if not MAX_SIDE_RANGE[0] <= max_side <= MAX_SIDE_RANGE[1]:
         raise ValueError(f"--max-side 須介於 {MAX_SIDE_RANGE[0]} 與 {MAX_SIDE_RANGE[1]}")
-    started = time.monotonic()
+    started = monotonic()
     with fitz.open(pdf) as doc:
         selected = choose_pages(pages, len(doc))
-        needs_ocr = any(page_has_scan(doc[n - 1]) for n in selected)
+        needs_ocr = any(page_has_scan(doc[n - 1]) or uncovered_pictures(doc[n - 1]) for n in selected)
         if needs_ocr and engine is None:
             engine = Engine()
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -4547,12 +4785,14 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
             page = doc[n - 1]
             error = ""
             raw_lines, flags, signals = [], [], {}
+            kept = []
             method = "text"
             raw = ""
             image_path = run_dir / f"assets/ocr/page_{n:04d}.jpg"
             try:
                 image = render(page, max_side)
                 image.save(image_path, quality=90)
+                scale = image.width / page.rect.width
                 native_text = page.get_text("text").strip()
                 # A tiny page number or decimal is still content. Never use an
                 # area ratio/downsampled preview to classify a page as empty.
@@ -4561,19 +4801,36 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
                     status, method = "空白頁", "blank"
                 elif not page_has_scan(page):
                     status, method, raw = "文字層", "text", native_text
+                    pictures = uncovered_pictures(page)
+                    if pictures:
+                        # Text-layer words stay exact; only the pictures go to OCR.
+                        method = "mixed"
+                        masked = blank_out(image, page, [r for _, r in text_lines(page)], scale)
+                        raw_lines, flags, texts, empty = read_pictures(engine, masked, page, pictures, scale, two_pass)
+                        if texts:
+                            raw = "\n\n".join([native_text, *texts])
+                        signals = {"image_regions": len(pictures), "regions_without_text": empty,
+                                   "two_pass": two_pass}
                     # Text pages with illustrations still need native visual interpretation.
                     if page.get_images() or len(page.get_drawings()) >= 25 or len(page.find_tables().tables):
                         status = "需看圖"
                 else:
                     method = "ocr"
-                    raw_lines = engine.recognize(image)
-                    second = None
-                    if two_pass:
-                        from PIL import Image
-                        small = image.resize((round(image.width * 0.8), round(image.height * 0.8)), Image.Resampling.LANCZOS)
-                        second = engine.recognize(small)
-                    status, flags, signals = suspicious(raw_lines, second, image.width, image.height)
-                    raw = "\n".join(line["text"] for line in raw_lines)
+                    usable = layer_usable(native_text)
+                    # Visible digital text on a scan (stamp, header, page number) is exact:
+                    # keep it and hide it from OCR, which would read I/l/1 or O/0 at random.
+                    # Invisible spans are an older OCR guess and are re-read instead.
+                    kept = text_lines(page, visible_only=True) if usable else []
+                    target = blank_out(image, page, [r for _, r in kept], scale) if kept else image
+                    raw_lines, second = read_twice(engine, target, two_pass)
+                    status, flags, signals = suspicious(raw_lines, second, target.width, target.height)
+                    raw = "\n".join(interleave(raw_lines, kept, page, scale))
+                    if kept:
+                        signals["native_lines"] = len(kept)
+                    if not usable:
+                        signals["unusable_text_layer"] = True
+                    if not raw.strip():
+                        signals["no_text_found"] = True
                     # Preserve a potentially missed illustration rather than declaring it text-only.
                     if len(page.find_tables().tables) or len(page.get_drawings()) >= 25:
                         status = "需看圖"
@@ -4587,15 +4844,25 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
                      f"<!-- doc-md-body: {n} -->\n{body}<!-- /doc-md-body: {n} -->\n\n"
                      f"<!-- doc-md-notes: {n} -->\n{notes}<!-- /doc-md-notes: {n} -->\n")
             page_blocks.append(block)
-            records.append({
+            record = {
                 "page": n, "method": method, "status": status,
                 "locked": status in ("未見疑點", "文字層", "空白頁"),
                 "raw_text": raw, "raw_lines": raw_lines, "flagged_lines": flags,
                 "signals": signals, "error": error, "body_sha256": sha(body.encode()),
                 "image": image_path.relative_to(run_dir).as_posix(),
                 "image_sha256": sha(image_path.read_bytes()) if image_path.is_file() else "",
-            })
+            }
+            if kept:
+                record["native_lines"] = [text for text, _ in kept]
+            records.append(record)
             print(f"[OCR] page={n} method={method} status={status}", flush=True)
+        # Nothing to proofread is not a draft: photos, handwriting or blank pages
+        # belong to the visual route, so the run fails instead of handing over an empty file.
+        run_error = "" if any(r["raw_text"].strip() for r in records) else (
+            "選取頁都沒有抽到文字（可能是照片、手寫、太淡或空白頁）；不適合當 OCR 草稿，"
+            "請改走看圖流程（doc-to-md 加 --ocr off）")
+        models = getattr(engine, "models", None)
+        used = needs_ocr and engine is not None
         title = json.dumps(pdf.stem, ensure_ascii=False)
         suffix = "完整知識庫" if output_mode == "combined" else "知識庫"
         md = run_dir / f"{stem}_{suffix}.md"
@@ -4607,11 +4874,13 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
             "schema": "doc-md-ocr/1", "source": pdf.name, "source_sha256": sha(pdf.read_bytes()),
             "markdown": md.name, "pages": len(doc), "converted": selected,
             "output_mode": output_mode, "layout": "page-adjacent", "engine": "RapidOCR/ONNX Runtime CPU",
-            "engine_version": version("rapidocr") if needs_ocr and engine is not None else "not-used",
+            "engine_version": version("rapidocr") if used else "not-used",
+            "onnxruntime_version": version("onnxruntime") if used else "not-used",
+            "engine_models": models or [], "error": run_error,
             "converted_to_tc": convert_chinese, "original": "review/original.md",
             "original_sha256": sha((run_dir / "review/original.md").read_bytes()),
             "review_state": "review/review.json", "page_results": records,
-            "seconds": round(time.monotonic() - started, 3),
+            "seconds": round(monotonic() - started, 3),
         }
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         frontmatter = (f"---\ntitle: {title}\nocr_pipeline: true\nocr_manifest: {manifest_path.name}\n"
@@ -4619,13 +4888,21 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
         md.write_text(frontmatter + "\n".join(page_blocks), encoding="utf-8", newline="\n")
         report = ["OCR 草稿與校對紀錄", f"來源：{pdf.name}", f"選取頁碼：{selected}",
                   "未見疑點不保證辨識正確；看不清的文字不可猜測。"]
-        report.extend(f"第 {r['page']} 頁：{r['method']}／{r['status']}" + (f"／{r['error']}" if r["error"] else "") for r in records)
-        advice = review_load_advice(records)
+        for r in records:
+            extra = page_notes(r) + ([r["error"]] if r["error"] else [])
+            report.append(f"第 {r['page']} 頁：{r['method']}／{r['status']}" + "".join(f"／{x}" for x in extra))
+        if models is not None:
+            report.append(f"OCR 模型 SHA-256：已和 RapidOCR 公布值核對 {len(models)} 個檔案" if models
+                          else "OCR 模型 SHA-256：沒有核對到（讀不到 RapidOCR 的模型雜湊表）")
+        advice = "" if run_error else review_load_advice(records)
         if advice:
             print(f"[OCR] {advice}", flush=True)
             report.append(advice)
+        if run_error:
+            print(f"[ERROR] {run_error}", file=sys.stderr, flush=True)
+            report.append(f"整份失敗：{run_error}")
         (run_dir / "報告.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
-    return md, manifest_path, not any(r["error"] for r in records)
+    return md, manifest_path, not any(r["error"] for r in records) and not run_error
 
 
 def doctor(warmup: bool = False) -> int:
@@ -4634,6 +4911,15 @@ def doctor(warmup: bool = False) -> int:
     print(f"MODEL_CACHE={model_dir()}")
     if reason:
         print(reason)
+    if ok:
+        try:
+            checked = verify_models(model_dir())
+        except RuntimeError as exc:
+            print("MODEL_SHA256=mismatch")
+            print(exc)
+            return 2
+        # Nothing checked before the first warm-up download, or if the table is unreadable.
+        print(f"MODEL_SHA256={'ok' if checked else 'not-checked'} files={len(checked)}")
     if ok and warmup:
         from PIL import Image, ImageDraw
         image = Image.new("RGB", (600, 120), "white")
@@ -4646,13 +4932,14 @@ def doctor(warmup: bool = False) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="掃描或混合 PDF → 本機 OCR 草稿與逐頁校對紀錄")
+    ap = argparse.ArgumentParser(description="把掃描或混合 PDF 交給本機 OCR，產生草稿與逐頁校對紀錄")
     ap.add_argument("input", nargs="?", type=Path)
     ap.add_argument("-o", "--output", type=Path)
     ap.add_argument("--pages")
-    ap.add_argument("--max-side", type=int, default=2400)
-    ap.add_argument("--single-pass", action="store_true")
-    ap.add_argument("--no-convert-chinese", action="store_true")
+    ap.add_argument("--max-side", help=f"頁圖長邊像素，{MAX_SIDE_RANGE[0]}–{MAX_SIDE_RANGE[1]}",
+                    type=int, default=2400)
+    ap.add_argument("--single-pass", help="只辨識一次，不做縮小比對", action="store_true")
+    ap.add_argument("--no-convert-chinese", help="正文保留辨識字形，不轉繁體字形", action="store_true")
     ap.add_argument("--output-mode", choices=["separate", "combined"], default="separate")
     ap.add_argument("--doctor", action="store_true")
     ap.add_argument("--warmup", action="store_true", help="預先載入模型；首次可能下載公開模型，無文件上傳")
@@ -4665,8 +4952,12 @@ def main() -> int:
         md, manifest, ok = convert(a.input.resolve(), (a.output or a.input.parent).resolve(),
                                    output_mode=a.output_mode, pages=a.pages, max_side=a.max_side,
                                    two_pass=not a.single_pass, convert_chinese=not a.no_convert_chinese)
-        print(f"[DONE] OCR Markdown: {md}\n[DONE] Manifest: {manifest}")
-        return 0 if ok else 1
+        if ok:
+            print(f"[DONE] OCR Markdown: {md}\n[DONE] Manifest: {manifest}")
+            return 0
+        # Files stay for inspection, but a failed run must not read as finished.
+        print(f"[FAIL] 未完成、不可交付；檔案留著供檢查：{md}\n[FAIL] Manifest: {manifest}")
+        return 1
     except Exception as exc:
         print(f"[ERROR] OCR 失敗：{type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
@@ -5794,10 +6085,10 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/tests/test_ocr_workflow.py" <<'AGE
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import subprocess
 import sys
-import tempfile
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -5835,7 +6126,7 @@ def fixture(path: Path):
 
 class OCRContracts(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.pdf = self.root / "mixed.pdf"
@@ -6007,7 +6298,7 @@ class OCRInputColours(unittest.TestCase):
         from PIL import Image
         cmyk = Image.new("CMYK", (3, 1))
         cmyk.putdata([(0, 0, 0, 0), (0, 0, 0, 255), (0, 255, 255, 0)])
-        with tempfile.TemporaryDirectory() as tmp:
+        with TemporaryDirectory() as tmp:
             path = Path(tmp) / "cmyk.tif"
             cmyk.save(path)
             out = ocr_to_md.ocr_ready(path)
@@ -6036,7 +6327,7 @@ class OCRInputColours(unittest.TestCase):
         from PIL import Image
         gray = Image.new("L", (2, 1))
         gray.putdata([200, 10])
-        with tempfile.TemporaryDirectory() as tmp:
+        with TemporaryDirectory() as tmp:
             path = Path(tmp) / "gray_trns.png"
             gray.save(path, transparency=200)
             out = ocr_to_md.ocr_ready(path)
@@ -6079,13 +6370,317 @@ class OCRInputColours(unittest.TestCase):
         captured = {}
         fake = types.ModuleType("rapidocr")
         fake.RapidOCR = lambda params: captured.update(params) or object()
-        with tempfile.TemporaryDirectory() as tmp, \
+        with TemporaryDirectory() as tmp, \
                 patch.dict(sys.modules, {"rapidocr": fake}), \
                 patch.dict("os.environ", {"AGENT_DATA_HOME": tmp}):
             ocr_to_md.Engine()
         self.assertGreaterEqual(captured["Global.max_side_len"], ocr_to_md.MAX_SIDE_RANGE[1])
         with self.assertRaises(ValueError):
             ocr_to_md.convert(Path("unused.pdf"), Path("."), max_side=ocr_to_md.MAX_SIDE_RANGE[1] + 1)
+
+
+def scan_raster(lines, size=(600, 840)) -> bytes:
+    """A page picture of real glyphs, as a scanner would hand it over."""
+    with fitz.open() as source:
+        page = source.new_page(width=size[0], height=size[1])
+        y = 60
+        for text in lines:
+            page.insert_text((40, y), text, fontname="china-t", fontsize=28)
+            y += 50
+        return page.get_pixmap(matrix=fitz.Matrix(2, 2)).tobytes("png")
+
+
+def private_use_layer():
+    """A one-page PDF whose hidden text extracts as Private Use characters.
+
+    Glyph names such as /uniE000 are what broken or symbol font encodings
+    leave behind; PyMuPDF reports them as U+E000... instead of words.
+    """
+    doc = fitz.open()
+    page = doc.new_page()
+    font = doc.get_new_xref()
+    names = " ".join(f"/uniE0{i:02X}" for i in range(10))
+    doc.update_object(font, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica "
+                            f"/Encoding << /Type /Encoding /Differences [65 {names}] >> >>")
+    doc.xref_set_key(page.xref, "Resources", f"<< /Font << /FX {font} 0 R >> >>")
+    content = doc.get_new_xref()
+    doc.update_object(content, "<< >>")
+    codes = "".join(chr(65 + i % 10) for i in range(120))
+    doc.update_stream(content, f"BT /FX 8 Tf 3 Tr 30 760 Td ({codes}) Tj ET".encode())
+    doc.xref_set_key(page.xref, "Contents", f"{content} 0 R")
+    return doc
+
+
+class RecordingEngine:
+    """Remembers every picture it is given and answers with fixed lines."""
+
+    def __init__(self, text="掃描正文第一行", top=0.08):
+        self.text, self.top, self.seen = text, top, []
+
+    def recognize(self, image):
+        self.seen.append(image.copy())
+        w, h = image.size
+        y = h * self.top
+        return [{"text": self.text, "score": 1.0,
+                 "box": [[w * .1, y], [w * .6, y], [w * .6, y + 20], [w * .1, y + 20]]}]
+
+
+class SilentEngine:
+    def recognize(self, image):
+        return []
+
+
+class NoCallEngine:
+    def recognize(self, image):
+        raise AssertionError("OCR should not run on this page")
+
+
+PARAGRAPH = ("本研究調查國中學生的閱讀習慣，資料蒐集期間為二〇二六年九月至十一月，"
+             "共發出問卷三百份，回收有效問卷二百八十份，回收率約百分之九十三。")
+
+
+class OCRPageRoutes(unittest.TestCase):
+    """Native text stays exact; only what the text layer lacks goes to OCR."""
+
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def convert(self, pdf, engine, **kw):
+        with patch.object(ocr_to_md, "version", return_value="test-engine"):
+            return ocr_to_md.convert(pdf, self.root, engine=engine, max_side=800, **kw)
+
+    @staticmethod
+    def results(manifest):
+        return json.loads(manifest.read_text(encoding="utf-8"))
+
+    def test_text_page_keeps_native_text_and_reads_an_uncovered_picture(self):
+        pdf = self.root / "same_page.pdf"
+        with fitz.open() as doc:
+            page = doc.new_page()
+            page.insert_textbox(fitz.Rect(72, 60, 520, 200), PARAGRAPH, fontname="china-t", fontsize=14)
+            page.insert_image(fitz.Rect(72, 260, 520, 480), stream=scan_raster(["樣本數 280 人"], (600, 300)))
+            native = page.get_text("text").strip()
+            doc.save(pdf)
+        engine = RecordingEngine("樣本數 280 人", top=0.2)
+        _, manifest, ok = self.convert(pdf, engine, two_pass=False)
+        self.assertTrue(ok)
+        record = self.results(manifest)["page_results"][0]
+        self.assertEqual(record["method"], "mixed")
+        self.assertEqual(record["status"], "需看圖")
+        self.assertTrue(record["raw_text"].startswith(native), record["raw_text"])
+        self.assertTrue(record["raw_text"].endswith("樣本數 280 人"))
+        self.assertEqual(record["signals"]["image_regions"], 1)
+        # Only the picture is read, not the whole page with its exact text.
+        self.assertEqual(len(engine.seen), 1)
+        page_px = ocr_to_md.render(fitz.open(pdf)[0], 800).size
+        self.assertLess(engine.seen[0].width * engine.seen[0].height, page_px[0] * page_px[1] * 0.4)
+        report = (manifest.parent / "報告.txt").read_text(encoding="utf-8")
+        self.assertIn("圖中文字接在原生文字後面", report)
+
+    def test_picture_whose_words_are_already_in_the_text_layer_is_not_reread(self):
+        pdf = self.root / "covered.pdf"
+        with fitz.open() as doc:
+            page = doc.new_page()
+            page.insert_image(page.rect, stream=scan_raster(["舊掃描"]))
+            page.insert_textbox(fitz.Rect(60, 100, 540, 400), PARAGRAPH * 2, fontname="china-t",
+                                fontsize=12, render_mode=3)
+            doc.save(pdf)
+        _, manifest, ok = self.convert(pdf, NoCallEngine())
+        self.assertTrue(ok)
+        record = self.results(manifest)["page_results"][0]
+        self.assertEqual(record["method"], "text")
+
+    def test_scan_page_keeps_visible_digital_text_exactly_and_hides_it_from_ocr(self):
+        for rotation in (0, 90):
+            with self.subTest(rotation=rotation):
+                pdf = self.root / f"stamp_{rotation}.pdf"
+                with fitz.open() as doc:
+                    page = doc.new_page()
+                    page.insert_image(page.rect, stream=scan_raster(["第一章 資料整理", "每週閱讀時數"]))
+                    page.insert_text((380, 820), "Il1O0 p.3", fontsize=14)
+                    stamp = page.search_for("Il1O0 p.3")[0]
+                    page.set_rotation(rotation)
+                    doc.save(pdf)
+                engine = RecordingEngine()
+                _, manifest, ok = self.convert(pdf, engine, two_pass=False)
+                self.assertTrue(ok)
+                record = self.results(manifest)["page_results"][0]
+                self.assertEqual(record["method"], "ocr")
+                self.assertEqual(record["native_lines"], ["Il1O0 p.3"])
+                lines = record["raw_text"].split("\n")
+                self.assertIn("Il1O0 p.3", lines)
+                self.assertIn("掃描正文第一行", lines)
+                if rotation == 0:
+                    self.assertEqual(lines, ["掃描正文第一行", "Il1O0 p.3"])
+                with fitz.open(pdf) as doc:
+                    page = doc[0]
+                    scale = engine.seen[0].width / page.rect.width
+                    area = stamp * page.rotation_matrix
+                    box = tuple(round(v * scale) for v in (area.x0, area.y0, area.x1, area.y1))
+                saved = ocr_to_md.ocr_ready(manifest.parent / record["image"]).convert("L")
+                self.assertLess(saved.crop(box).getextrema()[0], 128, "the stamp is visible in the page image")
+                self.assertEqual(engine.seen[0].convert("L").crop(box).getextrema(), (255, 255),
+                                 "the stamp is masked before OCR")
+
+    def test_layer_usable_spots_broken_encodings_only(self):
+        self.assertTrue(ocr_to_md.layer_usable(""))
+        self.assertTrue(ocr_to_md.layer_usable(PARAGRAPH))
+        self.assertTrue(ocr_to_md.layer_usable(" " + PARAGRAPH))  # one symbol-font bullet
+        self.assertFalse(ocr_to_md.layer_usable("" * 20 + "abc"))
+        self.assertFalse(ocr_to_md.layer_usable("�" * 30 + "正常"))
+
+    def test_unusable_text_layer_is_routed_to_ocr_and_dropped(self):
+        pdf = self.root / "garbled.pdf"
+        with fitz.open() as doc:
+            page = doc.new_page()
+            page.insert_image(page.rect, stream=scan_raster(["期末報告摘要"]))
+            page.show_pdf_page(page.rect, private_use_layer(), 0)
+            doc.save(pdf)
+        self.assertEqual(ocr_to_md.scan_pages(pdf), [1])
+        _, manifest, ok = self.convert(pdf, RecordingEngine("期末報告摘要"), two_pass=False)
+        self.assertTrue(ok)
+        record = self.results(manifest)["page_results"][0]
+        self.assertEqual(record["method"], "ocr")
+        self.assertTrue(record["signals"]["unusable_text_layer"])
+        self.assertEqual(record["raw_text"], "期末報告摘要")
+        self.assertNotIn("native_lines", record)
+
+    def photo_pdf(self, name, extra_text_page=False):
+        from PIL import Image
+        noise = Image.effect_noise((200, 200), 40).convert("RGB")
+        png = self.root / f"{name}.png"
+        noise.save(png)
+        pdf = self.root / f"{name}.pdf"
+        with fitz.open() as doc:
+            if extra_text_page:
+                doc.new_page().insert_text((72, 72), "Native text page 2026.")
+            doc.new_page().insert_image(fitz.Rect(0, 0, 595, 842), filename=str(png))
+            doc.save(pdf)
+        return pdf
+
+    def test_run_without_any_text_fails_and_cannot_be_approved_or_packaged(self):
+        md, manifest, ok = self.convert(self.photo_pdf("photo"), SilentEngine())
+        self.assertFalse(ok)
+        data = self.results(manifest)
+        self.assertTrue(data["error"])
+        self.assertTrue(data["page_results"][0]["signals"]["no_text_found"])
+        self.assertTrue(inspect_markdown(md, allow_incomplete=True)[0])
+        result = subprocess.run([sys.executable, str(SCRIPTS / "ocr_review.py"), "approve", str(md),
+                                 "--page", "1", "--image-viewed", "--note", "looked"], capture_output=True)
+        self.assertEqual(result.returncode, 2)
+        report = (manifest.parent / "報告.txt").read_text(encoding="utf-8")
+        self.assertIn("沒有抽到文字", report)
+        self.assertNotIn("頁面要看圖", report)  # no rescan advice for a run that failed outright
+
+    def test_failed_run_is_not_announced_as_done(self):
+        import io
+        from contextlib import redirect_stdout
+        pdf = self.photo_pdf("cli")
+        out = io.StringIO()
+        with patch.object(sys, "argv", ["ocr_to_md.py", str(pdf), "-o", str(self.root)]), \
+                patch.object(ocr_to_md, "convert", return_value=(pdf, pdf, False)), redirect_stdout(out):
+            self.assertEqual(ocr_to_md.main(), 1)
+        self.assertNotIn("[DONE]", out.getvalue())
+        self.assertIn("[FAIL]", out.getvalue())
+
+    def test_blank_only_selection_also_fails(self):
+        pdf = self.root / "blank.pdf"
+        with fitz.open() as doc:
+            doc.new_page()
+            doc.save(pdf)
+        _, manifest, ok = self.convert(pdf, NoCallEngine())
+        self.assertFalse(ok)
+        self.assertTrue(self.results(manifest)["error"])
+
+    def test_one_photo_page_in_a_text_document_is_flagged_not_failed(self):
+        md, manifest, ok = self.convert(self.photo_pdf("album", extra_text_page=True), SilentEngine())
+        self.assertTrue(ok)
+        data = self.results(manifest)
+        self.assertFalse(data["error"])
+        photo = data["page_results"][1]
+        self.assertEqual(photo["status"], "需看圖")
+        self.assertTrue(photo["signals"]["no_text_found"])
+        self.assertIn("沒有辨識出任何文字", (manifest.parent / "報告.txt").read_text(encoding="utf-8"))
+        self.assertEqual(inspect_markdown(md, allow_incomplete=True)[0], [])
+
+
+class ModelIntegrity(unittest.TestCase):
+    """RapidOCR checks a cached model before reuse but not a fresh download."""
+
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / "det.onnx").write_bytes(b"detector weights")
+        (self.root / "old_unused.onnx").write_bytes(b"left over from an older release")
+        self.table = {"det.onnx": {ocr_review.sha(b"detector weights")}}
+
+    def test_known_model_is_checked_and_unknown_file_ignored(self):
+        with patch.object(ocr_to_md, "model_table", return_value=self.table):
+            checked = ocr_to_md.verify_models(self.root)
+        self.assertEqual(checked, [{"file": "det.onnx", "sha256": ocr_review.sha(b"detector weights")}])
+
+    def test_changed_model_is_refused(self):
+        (self.root / "det.onnx").write_bytes(b"tampered weights")
+        with patch.object(ocr_to_md, "model_table", return_value=self.table), \
+                self.assertRaises(RuntimeError):
+            ocr_to_md.verify_models(self.root)
+
+    def test_missing_table_checks_nothing(self):
+        with patch.object(ocr_to_md, "model_table", return_value={}):
+            self.assertEqual(ocr_to_md.verify_models(self.root), [])
+
+    def test_installed_rapidocr_table_is_readable(self):
+        try:
+            import rapidocr  # noqa: F401
+        except ImportError:
+            self.skipTest("rapidocr not installed")
+        table = ocr_to_md.model_table()
+        self.assertTrue(table)
+        for digests in table.values():
+            self.assertTrue(all(len(d) == 64 for d in digests))
+
+    def test_engine_records_verified_models_and_doctor_reports_mismatch(self):
+        import io
+        import types
+        from contextlib import redirect_stdout
+        fake = types.ModuleType("rapidocr")
+        fake.RapidOCR = lambda params: object()
+        models = self.root / "doc-to-md" / "ocr-models"
+        models.mkdir(parents=True)
+        (models / "det.onnx").write_bytes(b"detector weights")
+        with patch.dict(sys.modules, {"rapidocr": fake}), \
+                patch.dict("os.environ", {"AGENT_DATA_HOME": str(self.root)}), \
+                patch.object(ocr_to_md, "model_table", return_value=self.table):
+            engine = ocr_to_md.Engine()
+            self.assertEqual([m["file"] for m in engine.models], ["det.onnx"])
+            (models / "det.onnx").write_bytes(b"tampered weights")
+            out = io.StringIO()
+            with patch.object(ocr_to_md, "engine_available", return_value=(True, "")), redirect_stdout(out):
+                code = ocr_to_md.doctor()
+        self.assertEqual(code, 2)
+        self.assertIn("MODEL_SHA256=mismatch", out.getvalue())
+
+
+class RouterMaxSide(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.pdf = Path(self.tmp.name) / "scan.pdf"
+        fixture(self.pdf)
+
+    def test_max_side_reaches_ocr_only_with_force(self):
+        with patch.object(sys, "argv", ["doc-to-md", str(self.pdf), "--ocr", "force", "--max-side", "3200", "--bundled-only"]), \
+                patch.object(ocr_to_md, "engine_available", return_value=(True, "")), \
+                patch.object(doc_md_router, "run", return_value=0) as run:
+            self.assertEqual(doc_md_router.main(), 0)
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[cmd.index("--max-side") + 1], "3200")
+        result = subprocess.run([sys.executable, str(SCRIPTS / "doc_md_router.py"), str(self.pdf),
+                                 "--max-side", "3200"], capture_output=True)
+        self.assertEqual(result.returncode, 2)
 
 
 class ReviewLoadAdvice(unittest.TestCase):
