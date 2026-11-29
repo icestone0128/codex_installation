@@ -960,7 +960,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardra
 cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_ASSETS_AGENT_GUARDRAILS_JSON_3CA8879092'
 {
   "_comment": "跨 Agent 危險指令防護的可攜主版本。零本機絕對路徑，可直接跨機器套用。本檔隨 cross-device-sync skill 發布（assets/），LazyPack Item 16 會完整內嵌。修改後三個 Agent 必須一起同步並雙向實測（見 knowledge/prompt-defense-baseline.md §4.2）。",
-  "_updated": "2026-10-25",
+  "_updated": "2026-11-29",
   "forbidden": {
     "_comment": "絕對不執行。Claude 寫入 permissions.deny；Codex 寫入 rules/default.rules 的 arry-dangerous-rules 區塊。",
     "sudo": [
@@ -1013,6 +1013,16 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
       "git commit * -n *"
     ]
   },
+  "forbidden_claude_paths": {
+    "_comment": "只套用到 Claude：完整規則字串原樣寫入 permissions.deny（Read 規則同時擋同一路徑的 Edit／Write，在所有權限模式都生效，含 bypass）。`//**/` 是從檔案系統根目錄起任何深度。deid_outputs 擋去識別化工具產生的對照表與還原版；`_還原_報告.txt` 不符合這些樣式，照常可讀。原檔沒有固定檔名，仍靠 deid 技能的讀檔防護 hook 與判斷層。Codex 的路徑拒讀要在有沙盒的權限設定檔才生效，AntiGravity 沒有 deny 機制，兩者見 known_gaps。2026-11-29 加入。",
+    "deid_outputs": [
+      "Read(//**/*勿上傳AI*)",
+      "Read(//**/*勿上傳AI*/**)",
+      "Read(//**/*_還原.*)",
+      "Read(//**/*_還原 *)",
+      "Read(//**/*_還原(*)"
+    ]
+  },
   "ask": {
     "_comment": "執行前詢問使用者。Claude 寫入 permissions.ask；Codex 寫成 decision=\"prompt\"。2026-08-26 起 git_publish 清空，commit/push 不再詢問，理由見 excluded。",
     "git_publish": []
@@ -1027,10 +1037,13 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
   "known_gaps": {
     "_comment": "已知且目前無法修補，需人工留意。",
     "git push origin main --force": "Claude 已由 forbidden_claude_wildcard 補上（2026-09-17 實測）。Codex 仍是前綴比對，--force 不在開頭就抓不到；在 Codex 裡 force push 前需人工確認。",
-    "antigravity": "AntiGravity 無指令 deny 機制（globalPermissionGrants 只有 allow）。其防線是 enableTerminalSandbox 與 core-rules.md 判斷層。"
+    "antigravity": "AntiGravity 無指令 deny 機制（globalPermissionGrants 只有 allow）。其防線是 enableTerminalSandbox 與 core-rules.md 判斷層。",
+    "claude_paths_shell_globs": "forbidden_claude_paths 擋 Claude 內建讀寫工具與直接寫出檔名的 cat／head 這類指令；用萬用字元拼出檔名、或腳本自己開檔的 Bash 指令擋不到（官方文件寫明，2026-11-29 實測 `cat ./b_*` 照樣讀到）。要連 Bash 一起擋得開 Claude 沙盒，屬另一層級的改動；目前由 deid 讀檔防護 hook 與判斷層補。",
+    "codex_paths": "Codex 0.172 的權限設定檔（[permissions.<名>.filesystem] 的 \"**/…\" = \"deny\"）可以拒讀路徑，但只在有沙盒的設定下生效；本機 Codex 是 sandbox_mode = danger-full-access，加了也不會擋。要生效得把 Codex 改成有沙盒的權限設定檔，會影響它平常能寫的位置，需使用者決定。",
+    "antigravity_paths": "AntiGravity 沒有路徑拒讀機制；deid 輸出的保護只有 deid 讀檔防護 hook 與判斷層。"
   },
   "apply": {
-    "claude": "~/.claude/settings.json → permissions.deny 用 \"Bash(<cmd>:*)\" 格式逐條列；permissions.ask 同格式。",
+    "claude": "~/.claude/settings.json → permissions.deny 用 \"Bash(<cmd>:*)\" 格式逐條列，forbidden_claude_wildcard 寫成 \"Bash(<cmd>)\"，forbidden_claude_paths 的完整規則字串原樣寫入；permissions.ask 用 \"Bash(<cmd>:*)\"。--apply 只補主檔的規則，settings.json 裡其他已有的 deny／ask 規則保留；主檔拿掉的規則要手動從 settings.json 刪。",
     "codex": "~/.codex/rules/default.rules → prefix_rule(pattern=[...], decision=\"forbidden\"|\"prompt\")，包在 # >>> arry-dangerous-rules >>> 區塊內。注意值是 forbidden 不是 deny。",
     "antigravity": "無對應機制，不套用。",
     "verify_claude": "在拋棄式目錄實際執行該指令，看是否回 permission denied。",
@@ -1224,6 +1237,8 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 2026-08-26 就因為只改一邊而產生三個不一致：Claude 漏擋 `git clean -fd` 與
 `git push --force-with-lease`；Codex 的 `["chmod", ["777","-R"]]` 把 `-R` 當獨立條件，
 誤擋了合法的 `chmod -R 755`。列舉變體時**逐一實測**，不要憑語法直覺。
+
+**路徑規則（只有 Claude）**：主檔的 `forbidden_claude_paths` 是完整的 Claude 規則字串（例如 `Read(//**/…)`），套用腳本原樣寫進 `permissions.deny`；Read 規則同時擋同一路徑的 Edit／Write（Write 要 Claude Code v2.1.228 以上，NotebookEdit 不在涵蓋範圍），Grep／Glob 只是盡力而為，所有權限模式都生效。`--apply` 只補主檔的規則，settings.json 裡使用者自己加的 deny／ask 規則會保留（2026-11-29 起；先前會整份覆寫），主檔拿掉的規則要手動刪。目前用來擋 deid 的對照表與還原版（2026-11-29，用假檔實測 Read 工具被權限擋下、報告照常可讀）。限制：萬用字元拼出檔名的 Bash 指令擋不到。Codex 0.172 的權限設定檔有 `"**/…" = "deny"` 可拒讀，但只在有沙盒的設定才生效，本機是 `danger-full-access` 所以沒有套用；AntiGravity 沒有對應機制。細節記在主檔 `known_gaps`。
 
 **旗標不在開頭的寫法**：`git push origin main --force` 是 force push 最常見的寫法，`--force` 不在固定位置。
 
@@ -2708,9 +2723,12 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/apply-agent-guardrails.py"
 """Apply or verify the portable cross-agent guardrails.
 
 Master: <SYNC_ROOT>/skills/cross-device-sync/assets/agent-guardrails.json (no machine-specific paths; ships inside the skill so LazyPack embeds it).
-Targets: ~/.claude/settings.json (permissions.deny / permissions.ask; forbidden_claude_wildcard is Claude-only)
+Targets: ~/.claude/settings.json (permissions.deny / permissions.ask; forbidden_claude_wildcard and
+         forbidden_claude_paths are Claude-only, the latter written as full rule strings such as Read(//**/...))
          ~/.codex/rules/default.rules (arry-dangerous-rules block)
 
+--apply adds every master rule and keeps any other deny/ask rule already in settings.json (rules the user
+added, e.g. Read(./.env)); a rule dropped from the master has to be removed from settings.json by hand.
 AntiGravity has no command-deny mechanism and is intentionally skipped.
 Default is --verify (read-only). Use --apply to write, which backs up first.
 """
@@ -2732,18 +2750,22 @@ def load_master(sync_root: Path) -> dict:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def wanted(master: dict) -> tuple[list[str], list[str], list[str]]:
-    forbidden: list[str] = []
-    for key, val in master["forbidden"].items():
+def _section(master: dict, name: str) -> list[str]:
+    out: list[str] = []
+    for key, val in master.get(name, {}).items():
         if key != "_comment":
-            forbidden.extend(val)
+            out.extend(val)
+    return out
+
+
+def wanted(master: dict) -> tuple[list[str], list[str], list[str], list[str]]:
+    forbidden = _section(master, "forbidden")
     # Claude supports * anywhere; Codex prefix_rule cannot express these, so they stay Claude-only.
-    wildcard: list[str] = []
-    for key, val in master.get("forbidden_claude_wildcard", {}).items():
-        if key != "_comment":
-            wildcard.extend(val)
+    wildcard = _section(master, "forbidden_claude_wildcard")
+    # Full Claude rule strings (e.g. Read(//**/...)) written verbatim; Claude-only.
+    paths = _section(master, "forbidden_claude_paths")
     ask = list(master["ask"]["git_publish"])
-    return forbidden, wildcard, ask
+    return forbidden, wildcard, paths, ask
 
 
 def backup(path: Path, backups: Path) -> Path | None:
@@ -2752,23 +2774,47 @@ def backup(path: Path, backups: Path) -> Path | None:
     backups.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     dest = backups / f"{path.name}.bak.{stamp}"
-    shutil.copy2(path, dest)
+    # copy, not copy2: the backup must carry today's mtime, or the retention cleanup
+    # (which goes by mtime) would delete it as an old file.
+    shutil.copy(path, dest)
     return dest
 
 
-def claude_state(path: Path) -> tuple[set[str], set[str]]:
+def master_rules(forbidden: list[str], wildcard: list[str], ask: list[str],
+                 paths: list[str] | None = None) -> tuple[list[str], list[str]]:
+    """Deny and ask rules exactly as written into settings.json (full strings, so Bash(sudo) and
+    Bash(sudo:*) stay different rules)."""
+    deny = [f"Bash({c}:*)" for c in forbidden] + [f"Bash({c})" for c in wildcard] + list(paths or [])
+    return deny, [f"Bash({c}:*)" for c in ask]
+
+
+def claude_state(path: Path) -> tuple[list[str], list[str]]:
+    """Deny and ask rules currently in settings.json, as full strings."""
     if not path.is_file():
-        return set(), set()
+        return [], []
     perms = json.loads(path.read_text(encoding="utf-8")).get("permissions", {})
-    strip = lambda x: re.sub(r"^Bash\(|(:\*)?\)$", "", x)
-    return {strip(x) for x in perms.get("deny", [])}, {strip(x) for x in perms.get("ask", [])}
+    return list(perms.get("deny", [])), list(perms.get("ask", []))
 
 
-def apply_claude(path: Path, forbidden: list[str], wildcard: list[str], ask: list[str]) -> None:
+def drift(want: list[str], have: list[str]) -> tuple[list[str], list[str]]:
+    """(missing master rules, rules in settings that the master does not have)."""
+    return sorted(set(want) - set(have)), sorted(set(have) - set(want))
+
+
+def _merge(want: list[str], have: list[str]) -> list[str]:
+    """Master rules first, then the other rules already present, in their order, without duplicates."""
+    out = list(dict.fromkeys(want))
+    out += [r for r in dict.fromkeys(have) if r not in out]
+    return out
+
+
+def apply_claude(path: Path, forbidden: list[str], wildcard: list[str], ask: list[str],
+                 paths: list[str] | None = None) -> None:
     data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     perms = data.setdefault("permissions", {})
-    perms["deny"] = [f"Bash({c}:*)" for c in forbidden] + [f"Bash({c})" for c in wildcard]
-    perms["ask"] = [f"Bash({c}:*)" for c in ask]
+    want_deny, want_ask = master_rules(forbidden, wildcard, ask, paths)
+    perms["deny"] = _merge(want_deny, list(perms.get("deny", [])))
+    perms["ask"] = _merge(want_ask, list(perms.get("ask", [])))
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -2817,26 +2863,33 @@ def main() -> None:
 
     sync_root = Path(args.sync_root).expanduser()
     master = load_master(sync_root)
-    forbidden, wildcard, ask = wanted(master)
+    forbidden, wildcard, paths, ask = wanted(master)
     claude = Path.home() / ".claude" / "settings.json"
     codex = Path.home() / ".codex" / "rules" / "default.rules"
     backups = sync_root / "backups"
 
-    print(f"MASTER forbidden={len(forbidden)} claude_wildcard={len(wildcard)} ask={len(ask)}")
+    print(f"MASTER forbidden={len(forbidden)} claude_wildcard={len(wildcard)} "
+          f"claude_paths={len(paths)} ask={len(ask)}")
 
     have_deny, have_ask = claude_state(claude)
-    drift = sorted(set(forbidden + wildcard) ^ have_deny) + sorted(set(ask) ^ have_ask)
+    want_deny, want_ask = master_rules(forbidden, wildcard, ask, paths)
+    missing_deny, extra_deny = drift(want_deny, have_deny)
+    missing_ask, extra_ask = drift(want_ask, have_ask)
 
     if args.apply:
         b1 = backup(claude, backups)
-        apply_claude(claude, forbidden, wildcard, ask)
+        apply_claude(claude, forbidden, wildcard, ask, paths)
         print(f"APPLIED claude: {claude}  BACKUP={b1}")
         b2 = backup(codex, backups)
         apply_codex(codex, render_codex_block(master, ask))
         print(f"APPLIED codex:  {codex}  BACKUP={b2}")
         print("VERIFY codex with: codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- <cmd>")
     else:
-        print("CLAUDE drift:", drift or "none")
+        missing = missing_deny + missing_ask
+        print("CLAUDE drift:", missing or "none")
+        extra = extra_deny + extra_ask
+        if extra:
+            print("CLAUDE extra rules (not in master; --apply keeps them):", extra)
         has_block = codex.is_file() and BLOCK_START in codex.read_text(encoding="utf-8")
         print("CODEX block:", "present" if has_block else "MISSING")
         print("MODE verify-only; rerun with --apply to write")
@@ -5110,6 +5163,135 @@ fi
 run_agent_parity
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_SCRIPTS_SESSION_SYNC_CHECKPOINT_SH_29BFBFC51C
 chmod +x "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/session-sync-checkpoint.sh"
+
+# cross-device-sync/tests/test_apply_agent_guardrails.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_apply_agent_guardrails.py")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_apply_agent_guardrails.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_APPLY_AGENT_GUARDRAILS_PY_3359F05531'
+"""Tests for scripts/apply-agent-guardrails.py (path rules and backups)."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "apply-agent-guardrails.py"
+spec = importlib.util.spec_from_file_location("apply_agent_guardrails", SCRIPT)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+MASTER = {
+    "forbidden": {"_comment": "x", "sudo": ["sudo"]},
+    "forbidden_claude_wildcard": {"_comment": "x", "git": ["git push * --force*"]},
+    "forbidden_claude_paths": {"_comment": "x", "demo": ["Read(//**/*secret-map*)", "Read(//**/*_restored.*)"]},
+    "ask": {"_comment": "x", "git_publish": []},
+}
+
+
+class WantedTests(unittest.TestCase):
+    def test_paths_section_is_read_verbatim(self):
+        forbidden, wildcard, paths, ask = mod.wanted(MASTER)
+        self.assertEqual(forbidden, ["sudo"])
+        self.assertEqual(wildcard, ["git push * --force*"])
+        self.assertEqual(paths, ["Read(//**/*secret-map*)", "Read(//**/*_restored.*)"])
+        self.assertEqual(ask, [])
+
+    def test_missing_paths_section_is_empty(self):
+        master = {k: v for k, v in MASTER.items() if k != "forbidden_claude_paths"}
+        self.assertEqual(mod.wanted(master)[2], [])
+
+
+class ApplyClaudeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.settings = self.tmp / "settings.json"
+        self.settings.write_text(json.dumps({"hooks": {"keep": True},
+                                             "permissions": {"deny": ["Bash(old:*)"], "allow": ["Read"]}}),
+                                 encoding="utf-8")
+
+    def test_path_rules_written_and_other_keys_kept(self):
+        forbidden, wildcard, paths, ask = mod.wanted(MASTER)
+        mod.apply_claude(self.settings, forbidden, wildcard, ask, paths)
+        data = json.loads(self.settings.read_text(encoding="utf-8"))
+        self.assertEqual(data["permissions"]["deny"],
+                         ["Bash(sudo:*)", "Bash(git push * --force*)",
+                          "Read(//**/*secret-map*)", "Read(//**/*_restored.*)", "Bash(old:*)"])
+        self.assertEqual(data["hooks"], {"keep": True})
+        self.assertEqual(data["permissions"]["allow"], ["Read"])
+
+    def test_user_rules_are_kept(self):
+        self.settings.write_text(json.dumps({"permissions": {
+            "deny": ["Read(./.env)", "WebFetch(domain:x.example)", "Bash(sudo:*)"],
+            "ask": ["Bash(npm publish:*)"]}}), encoding="utf-8")
+        forbidden, wildcard, paths, ask = mod.wanted(MASTER)
+        mod.apply_claude(self.settings, forbidden, wildcard, ask, paths)
+        perms = json.loads(self.settings.read_text(encoding="utf-8"))["permissions"]
+        for rule in ("Read(./.env)", "WebFetch(domain:x.example)"):
+            self.assertIn(rule, perms["deny"])
+        self.assertEqual(perms["deny"].count("Bash(sudo:*)"), 1)
+        self.assertEqual(perms["ask"], ["Bash(npm publish:*)"])
+
+    def test_no_drift_after_apply_and_extras_reported(self):
+        forbidden, wildcard, paths, ask = mod.wanted(MASTER)
+        mod.apply_claude(self.settings, forbidden, wildcard, ask, paths)
+        have_deny, have_ask = mod.claude_state(self.settings)
+        want_deny, want_ask = mod.master_rules(forbidden, wildcard, ask, paths)
+        self.assertEqual(mod.drift(want_deny, have_deny), ([], ["Bash(old:*)"]))
+        self.assertEqual(mod.drift(want_ask, have_ask), ([], []))
+
+    def test_missing_path_rule_shows_as_drift(self):
+        forbidden, wildcard, paths, ask = mod.wanted(MASTER)
+        mod.apply_claude(self.settings, forbidden, wildcard, ask, [])
+        have_deny, _ = mod.claude_state(self.settings)
+        want_deny, _ = mod.master_rules(forbidden, wildcard, ask, paths)
+        self.assertEqual(mod.drift(want_deny, have_deny)[0], sorted(paths))
+
+    def test_bare_bash_rule_is_not_the_same_as_prefix_rule(self):
+        self.settings.write_text(json.dumps({"permissions": {"deny": ["Bash(sudo)"]}}), encoding="utf-8")
+        have_deny, _ = mod.claude_state(self.settings)
+        want_deny, _ = mod.master_rules(["sudo"], [], [], [])
+        self.assertEqual(mod.drift(want_deny, have_deny), (["Bash(sudo:*)"], ["Bash(sudo)"]))
+
+    def test_old_call_without_paths_still_works(self):
+        forbidden, wildcard, _, ask = mod.wanted(MASTER)
+        mod.apply_claude(self.settings, forbidden, wildcard, ask)
+        data = json.loads(self.settings.read_text(encoding="utf-8"))
+        self.assertEqual(data["permissions"]["deny"],
+                         ["Bash(sudo:*)", "Bash(git push * --force*)", "Bash(old:*)"])
+
+
+class BackupTests(unittest.TestCase):
+    def test_backup_gets_a_fresh_mtime(self):
+        tmp = Path(tempfile.mkdtemp())
+        src = tmp / "settings.json"
+        src.write_text("{}", encoding="utf-8")
+        old = time.time() - 90 * 86400
+        os.utime(src, (old, old))
+        dest = mod.backup(src, tmp / "backups")
+        self.assertIsNotNone(dest)
+        self.assertGreater(dest.stat().st_mtime, time.time() - 60)
+        self.assertEqual(dest.read_text(encoding="utf-8"), "{}")
+
+    def test_missing_file_has_no_backup(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.assertIsNone(mod.backup(tmp / "nope.json", tmp / "backups"))
+
+
+class MasterFileTests(unittest.TestCase):
+    def test_shipped_master_parses_and_path_rules_are_read_rules(self):
+        master = json.loads((SCRIPT.parent.parent / "assets" / "agent-guardrails.json").read_text(encoding="utf-8"))
+        paths = mod.wanted(master)[2]
+        self.assertTrue(paths)
+        for rule in paths:
+            self.assertTrue(rule.startswith("Read(//**/") and rule.endswith(")"), rule)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_APPLY_AGENT_GUARDRAILS_PY_3359F05531
 
 test -f "{{SYNC_ROOT}}/skills/cross-device-sync/SKILL.md" && echo "cross-device-sync installed for Codex, Claude, and AntiGravity"
 ````

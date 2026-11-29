@@ -258,6 +258,8 @@ metadata:
 
 ## 讀檔防護 hook
 
+**第一道是 Agent 原生權限（2026-11-29 起）**：Claude 的 `permissions.deny` 有一組路徑規則（主版本在 `cross-device-sync/assets/agent-guardrails.json` 的 `forbidden_claude_paths`，用 `cross-device-sync/scripts/apply-agent-guardrails.py --apply` 套用），擋任何位置的對照表（檔名含「勿上傳AI」，不限副檔名，也含那個資料夾）與還原版（`_還原.*`、`_還原 2.txt`、`_還原 copy.txt`、`_還原(2).txt`）；`_還原_報告.txt` 照常可讀。它在所有權限模式都生效，涵蓋 Read 與寫入工具（不含 NotebookEdit），以及直接寫出檔名的 `cat`、`head` 這類指令；Grep、Glob 是盡力而為，搜整個上層資料夾時擋不到；用萬用字元拼出檔名或腳本自己開檔也擋不到（2026-11-29 實測：Read 工具讀還原版、csv 對照表、小寫 `ai` 的對照表都被擋，`_還原_報告.txt` 照常可讀）。原檔沒有固定檔名，不在這一層。Codex 的路徑拒讀只在有沙盒的權限設定檔才生效（本機目前是完全存取，沒有套用），AntiGravity 沒有這種機制，兩者靠下面的 hook。
+
 `scripts/deid_guard_hook.py` 是三個 Agent 共用的 PreToolUse hook，把「不讀對照表、還原版、原檔」從文字要求變成程式擋下（只比對路徑與檔名，不呼叫模型，每次約 0.03 秒）。
 
 - 擋：讀 `對照表_勿上傳AI_*.xlsx`（副檔名不分大小寫）或 `對照表_勿上傳AI` 資料夾裡的檔案、`*_還原.<副檔名>` 與編號複本（`_還原(2).txt`、`_還原 2.txt`；`_還原_報告.txt` 不擋）、原檔（同資料夾有 `原檔名_去識別化.*` 的那個檔，檔名的 NFC／NFD 寫法都認得）。涵蓋讀檔工具（Claude 的 Read、AntiGravity 的 view_file 等）、搜尋單一檔案或用檔名樣式搜尋（Grep 的 path／glob），以及終端機指令（盡力而為）：含空白的路徑、拼出這些檔名的萬用字元與變數（`對照表_勿上傳AI_*`、`*還原.txt`、`./對照*`、`f=對照表_勿上傳AI; cat ${f}_….xlsx`）、`$(…)`／反引號／`<(…)` 裡的指令、`bash -lc "…"` 裡的指令（Codex 每個指令都這樣包）、`python -c "…"` 裡提到的檔名或原檔路徑。寫入這些路徑（`echo … > 對照表…`）也一起擋。
