@@ -602,7 +602,7 @@ Do not symlink `000_Agent/skills` into `{{SYNC_ROOT}}/skills`.
 
 Choose the branch before writing files:
 
-- Source-adapter mode: external or third-party skill material needs conversion into shared instructions and three native adapters. Read `references/codex-bootstrap-adapter.md`. Follow the global rule on third-party material: rewrite in your own words, then prove it. Keep a local copy of the source outside any repo (for a private GitHub source, fetch it with `gh api`), run `scripts/check_source_overlap.py --source <source copy> <adapted files>`, and rewrite every run it reports at 40 or more characters until it exits 0. Commands, paths and API names inside code fences are ignored because they are facts. Record the source, path and compared commit in the private upstream registry, never in the skill or any repo.
+- Source-adapter mode: external or third-party skill material needs conversion into shared instructions and three native adapters. Read `references/codex-bootstrap-adapter.md`. Follow the global rule on third-party material: rewrite in your own words, then prove it. Keep a local copy of the source outside any repo (for a private GitHub source, fetch it with `gh api`), run `scripts/check_source_overlap.py --source <source copy> <adapted files>`, and rewrite every run it reports at 40 or more characters until it exits 0. Commands, paths and API names inside code fences of Markdown targets are ignored because they are facts; code files (`.py`, `.sh`, `.bat`, `.ps1`, `.js`) are compared in full on both sides. Read its `sources:` line: archives, images and Office files are listed as skipped and are not compared, so extract or convert them first; exit 2 means no source was readable, never a clean result. Record the source, path and compared commit in the private upstream registry, never in the skill or any repo.
 - Third-party installers: commands such as `npx skills add <owner>/<repo>`, a vendor's `skills install` or `setup agent`, and marketplace "install skill" buttons write straight into the agents' skills folders. In this setup those folders are links to the shared master, so an unreviewed skill would land in it for all three agents. Do not run these installers at all in this setup, not even into a project's own skills folder, since that bypasses the skill path allowlist: fetch the source into a scratch folder instead, read it as data, and bring it in through source-adapter mode. Then test it on a real task, not a quiz about what it knows.
 - Gem source adapter: when the supplied source is a Gem export, first read `references/gem-source-adapter.md`; this refines source-adapter mode without adding another skill root or reading the user's Drive by default.
 - Conversation-extraction mode: the user wants to turn a successful conversation, prompt, output style, debugging pattern, or repeated workflow into a reusable skill. Read `references/conversation-to-skill.md`.
@@ -1512,22 +1512,44 @@ cat > "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/check_source_overlap.py"
 #!/usr/bin/env python3
 """Check how much adapted text still matches its external source verbatim.
 
-Use after converting third-party material (course guides, other people's skills or prompts)
-into your own skill, rules or LazyPack text. It finds runs of identical wording between the
-source files and the adapted files so they can be rewritten before publishing.
+Use after converting third-party material (course guides, other people's skills, prompts or
+scripts) into your own skill, rules, code or LazyPack text. It finds runs of identical wording
+between the source files and the adapted files so they can be rewritten before publishing.
 
 Method: both sides are normalised (Unicode NFKC, lower case, whitespace and punctuation
-removed), fenced code blocks in the adapted files are ignored because commands and paths are
-facts rather than prose, and shared character n-grams are merged into runs.
+removed) and shared character n-grams are merged into runs. Fenced code blocks inside Markdown
+targets are ignored because commands and paths are facts rather than prose; every other target,
+including .py, .sh, .bat, .ps1 and .js files, is compared in full.
 
-Exit code 1 when any run reaches --max-run characters, otherwise 0.
+Sources: every text file under the given paths is read, whatever its suffix (code included).
+Binary files (archives, images, Office documents, compiled files) and cache or VCS folders are
+not compared; they are listed under "skipped" so a 0% result is never silent. Extract archives
+or convert documents to text first if they hold source wording.
+
+Exit codes: 0 no run reaches --max-run; 1 at least one does; 2 a source path is missing or no
+source file could be read.
 
 Example:
-  python3 check_source_overlap.py --source ./upstream-copy --max-run 40 SKILL.md references/*.md
+  python3 check_source_overlap.py --source ./upstream-copy --max-run 40 SKILL.md scripts/*.py
 """
 from __future__ import annotations
-import argparse, re, sys, unicodedata
+import argparse, codecs, os, re, sys, unicodedata
 from pathlib import Path
+
+SKIP_DIRS = {".git", ".hg", ".svn", "__pycache__", "node_modules", ".venv", "venv",
+             ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+QUIET_FILES = {".DS_Store", "Thumbs.db", "desktop.ini"}
+BINARY_SUFFIXES = {
+    ".zip", ".gz", ".tgz", ".bz2", ".xz", ".7z", ".rar", ".tar", ".whl", ".jar",
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".ico", ".icns", ".heic",
+    ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".epub", ".odt",
+    ".mp3", ".mp4", ".wav", ".m4a", ".mov", ".webm", ".flac", ".ogg",
+    ".pyc", ".pyo", ".so", ".dylib", ".dll", ".exe", ".bin", ".onnx", ".pt", ".safetensors",
+    ".woff", ".woff2", ".ttf", ".otf", ".ttc", ".sqlite", ".db",
+}
+MARKDOWN_SUFFIXES = {".md", ".markdown", ".mdx"}
+UTF16_BOMS = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
+SHOW_SKIPPED = 10
 
 
 def normalise(text: str) -> tuple[str, list[int]]:
@@ -1545,11 +1567,63 @@ def strip_fences(text: str) -> str:
     return re.sub(r"```.*?```", lambda m: " " * len(m.group(0)), text, flags=re.S)
 
 
-def source_files(paths: list[str]) -> list[Path]:
-    files: list[Path] = []
-    for p in map(Path, paths):
-        files += sorted(f for f in p.rglob("*") if f.is_file()) if p.is_dir() else [p]
-    return [f for f in files if f.suffix.lower() in {".md", ".txt", ".yaml", ".yml", ".json", ".html"}]
+def read_text(path: Path) -> str:
+    data = path.read_bytes()
+    if data.startswith(UTF16_BOMS):  # Windows editors often save .ps1/.bat as UTF-16
+        return data.decode("utf-16", errors="ignore")
+    return data.decode("utf-8", errors="ignore")
+
+
+def binary_reason(path: Path) -> str | None:
+    if path.suffix.lower() in BINARY_SUFFIXES:
+        return "binary"
+    try:
+        with path.open("rb") as fh:
+            head = fh.read(8192)
+    except OSError as exc:
+        return f"unreadable ({exc.strerror or exc})"
+    if b"\0" in head and not head.startswith(UTF16_BOMS):
+        return "binary"
+    return None
+
+
+def collect_sources(paths: list[str]) -> tuple[list[Path], list[tuple[str, str]]]:
+    """Return (text files to compare, [(shown path, reason)] for everything left out)."""
+    read: list[Path] = []
+    skipped: list[tuple[str, str]] = []
+    for given in map(Path, paths):
+        if given.is_file():
+            candidates = [(given, str(given))]
+        else:
+            candidates = []
+            for dirpath, dirnames, filenames in os.walk(given):
+                here = Path(dirpath)
+                kept = []
+                for d in sorted(dirnames):
+                    if d in SKIP_DIRS:
+                        skipped.append((f"{(here / d).relative_to(given)}/", "cache or VCS folder"))
+                    else:
+                        kept.append(d)
+                dirnames[:] = kept
+                candidates += [(here / f, str((here / f).relative_to(given)))
+                               for f in sorted(filenames) if f not in QUIET_FILES]
+        for path, shown in candidates:
+            reason = binary_reason(path)
+            if reason:
+                skipped.append((shown, reason))
+            else:
+                read.append(path)
+    return read, skipped
+
+
+def report_skipped(skipped: list[tuple[str, str]], stream) -> None:
+    for shown, reason in skipped[:SHOW_SKIPPED]:
+        print(f"  skipped  {shown}  [{reason}]", file=stream)
+    if len(skipped) > SHOW_SKIPPED:
+        print(f"  ... and {len(skipped) - SHOW_SKIPPED} more skipped", file=stream)
+    if skipped:
+        print("  hint: skipped files are NOT compared; extract archives or convert documents "
+              "to text first if they hold source wording", file=stream)
 
 
 def main() -> int:
@@ -1561,18 +1635,30 @@ def main() -> int:
     ap.add_argument("targets", nargs="+", help="adapted files to check")
     args = ap.parse_args()
 
+    missing = [p for p in args.source if not Path(p).exists()]
+    if missing:
+        print(f"ERROR source path not found: {', '.join(missing)}", file=sys.stderr)
+        return 2
+    sources, skipped = collect_sources(args.source)
+    if not sources:
+        print("ERROR no readable source files: nothing to compare against, so no overlap figure "
+              "can be reported", file=sys.stderr)
+        report_skipped(skipped, sys.stderr)
+        return 2
+    print(f"sources: {len(sources)} read, {len(skipped)} skipped")
+    report_skipped(skipped, sys.stdout)
+
     k = args.ngram
     shingles: set[str] = set()
-    sources = source_files(args.source)
-    if not sources:
-        sys.exit("ERROR no readable source files")
     for f in sources:
-        t, _ = normalise(f.read_text(encoding="utf-8", errors="ignore"))
+        t, _ = normalise(read_text(f))
         shingles.update(t[i:i + k] for i in range(len(t) - k + 1))
 
     failed = False
     for target in map(Path, args.targets):
-        raw = strip_fences(target.read_text(encoding="utf-8", errors="ignore"))
+        raw = read_text(target)
+        if target.suffix.lower() in MARKDOWN_SUFFIXES:
+            raw = strip_fences(raw)
         t, index = normalise(raw)
         hits = [t[i:i + k] in shingles for i in range(max(0, len(t) - k + 1))]
         runs, i = [], 0
@@ -1829,6 +1915,275 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SCRIPTS_PACKAGE_CLAUDE_SKILL_PY_26DB4AC9F2
 chmod +x "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/package_claude_skill.py"
+
+# codex-skill-creator/scripts/tests/test_check_source_overlap.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/tests/test_check_source_overlap.py")"
+cat > "{{SYNC_ROOT}}/skills/codex-skill-creator/scripts/tests/test_check_source_overlap.py" <<'AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SCRIPTS_TESTS_TEST_CHECK_SOURCE_OVERLAP_PY_99E3E839B6'
+"""Tests for check_source_overlap.py.
+
+Run: python3 -m unittest discover -s scripts/tests -v   (from the skill folder)
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "check_source_overlap.py"
+
+UPSTREAM_PY = '''\
+import argparse
+import sys
+from pathlib import Path
+
+
+def iter_blocks(document):
+    """Walk the body in order so tables stay next to the paragraphs around them."""
+    for child in document.element.body.iterchildren():
+        if child.tag.endswith("}p"):
+            yield "paragraph", child
+        elif child.tag.endswith("}tbl"):
+            yield "table", child
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Convert a document into Markdown.")
+    parser.add_argument("input", help="path to the source document")
+    parser.add_argument("--output", help="where to write the Markdown file")
+    args = parser.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    print(Path(args.input).read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    main()
+'''
+
+UPSTREAM_SH = '''\
+#!/usr/bin/env bash
+set -euo pipefail
+INSTALL_DIR="$HOME/.example-tool"
+echo "Creating a virtual environment for the converter in $INSTALL_DIR"
+python3 -m venv "$INSTALL_DIR/venv" && "$INSTALL_DIR/venv/bin/pip" install --upgrade pip
+'''
+
+UPSTREAM_BAT = '''\
+@echo off
+setlocal enabledelayedexpansion
+set INSTALL_DIR=%USERPROFILE%\\.example-tool
+echo Creating a virtual environment for the converter in %INSTALL_DIR%
+python -m venv "%INSTALL_DIR%\\venv" || goto :fail
+'''
+
+UPSTREAM_PS1 = '''\
+$ErrorActionPreference = "Stop"
+$Desktop = [Environment]::GetFolderPath("Desktop")
+Write-Host "Placing the launcher shortcut on the desktop folder at $Desktop"
+Copy-Item -Path "$PSScriptRoot\\launcher.bat" -Destination $Desktop -Force
+'''
+
+UPSTREAM_JS = '''\
+export function renderSlides(container, slides) {
+  for (const [index, slide] of slides.entries()) {
+    const section = document.createElement("section");
+    section.dataset.index = String(index);
+    section.innerHTML = slide.html;
+    container.appendChild(section);
+  }
+}
+'''
+
+REWRITTEN_PY = '''\
+from pathlib import Path
+
+
+def blocks_in_order(doc):
+    body = doc.element.body
+    for node in body:
+        kind = node.tag.rsplit("}", 1)[-1]
+        if kind in {"p", "tbl"}:
+            yield ("text" if kind == "p" else "grid"), node
+
+
+if __name__ == "__main__":
+    print(sum(1 for _ in Path(".").iterdir()))
+'''
+
+
+def run(source_args: list[str], targets: list[Path]) -> subprocess.CompletedProcess:
+    cmd = [sys.executable, str(SCRIPT)]
+    for s in source_args:
+        cmd += ["--source", s]
+    cmd += [str(t) for t in targets]
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+
+
+class CodeSourcesAreCompared(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.src = self.root / "upstream"
+        self.src.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_verbatim_python_copy_is_caught(self):
+        """Positive control: a .py copied unchanged must not pass as 0 overlap.
+
+        The README sits next to it on purpose: that is the layout where the old
+        suffix filter read the Markdown, dropped the code and reported 0%.
+        """
+        (self.src / "README.md").write_text("# Upstream tool\n\nUsage notes.\n", encoding="utf-8")
+        (self.src / "backend.py").write_text(UPSTREAM_PY, encoding="utf-8")
+        target = self.root / "mine.py"
+        target.write_text(UPSTREAM_PY, encoding="utf-8")
+        result = run([str(self.src)], [target])
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertNotIn("runs>=40=0", result.stdout)
+        self.assertIn("len=", result.stdout)
+
+    def test_other_code_suffixes_are_read(self):
+        cases = {
+            "install.sh": UPSTREAM_SH,
+            "install.bat": UPSTREAM_BAT,
+            "place_launcher.ps1": UPSTREAM_PS1,
+            "slides.js": UPSTREAM_JS,
+            "Makefile": UPSTREAM_SH,  # no suffix at all
+            "launcher.command": UPSTREAM_SH,
+        }
+        for name, body in cases.items():
+            with self.subTest(source=name):
+                src = self.root / f"src-{name}"
+                src.mkdir()
+                (src / name).write_text(body, encoding="utf-8")
+                target = self.root / f"copy-of-{name}.txt"
+                target.write_text(body, encoding="utf-8")
+                result = run([str(src)], [target])
+                self.assertEqual(result.returncode, 1, f"{name}: {result.stdout}{result.stderr}")
+                self.assertIn("len=", result.stdout, name)
+
+    def test_explicit_source_file_with_unusual_suffix_is_read(self):
+        source = self.root / "backend.py.orig"
+        source.write_text(UPSTREAM_PY, encoding="utf-8")
+        target = self.root / "mine.py"
+        target.write_text(UPSTREAM_PY, encoding="utf-8")
+        result = run([str(source)], [target])
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("len=", result.stdout)
+
+    def test_rewritten_code_passes(self):
+        """Negative control: genuinely rewritten code still exits 0."""
+        (self.src / "backend.py").write_text(UPSTREAM_PY, encoding="utf-8")
+        target = self.root / "mine.py"
+        target.write_text(REWRITTEN_PY, encoding="utf-8")
+        result = run([str(self.src)], [target])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("runs>=40=0", result.stdout)
+
+
+class SkippedSourcesAreAnnounced(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.src = self.root / "upstream"
+        self.src.mkdir()
+        self.target = self.root / "mine.md"
+        self.target.write_text("Completely unrelated prose written from scratch.\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_binary_source_is_named_not_silently_dropped(self):
+        (self.src / "backend.py").write_text(UPSTREAM_PY, encoding="utf-8")
+        (self.src / "skill.zip").write_bytes(b"PK\x03\x04\x00\x00binary\x00payload")
+        result = run([str(self.src)], [self.target])
+        out = result.stdout + result.stderr
+        self.assertIn("skill.zip", out)
+        self.assertIn("skipped", out.lower())
+        self.assertIn("1 read", out)
+
+    def test_cache_directories_are_announced(self):
+        (self.src / "backend.py").write_text(UPSTREAM_PY, encoding="utf-8")
+        cache = self.src / "__pycache__"
+        cache.mkdir()
+        (cache / "backend.cpython-312.pyc").write_bytes(b"\x00\x01compiled")
+        result = run([str(self.src)], [self.target])
+        out = result.stdout + result.stderr
+        self.assertIn("__pycache__", out)
+
+    def test_no_readable_source_is_an_error_not_zero(self):
+        (self.src / "skill.zip").write_bytes(b"PK\x03\x04\x00\x00binary\x00payload")
+        result = run([str(self.src)], [self.target])
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        out = result.stdout + result.stderr
+        self.assertIn("no readable source", out.lower())
+        self.assertIn("skill.zip", out)
+        self.assertNotIn("runs>=40=0", out)
+
+    def test_missing_source_path_is_an_error(self):
+        result = run([str(self.root / "does-not-exist")], [self.target])
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("does-not-exist", result.stdout + result.stderr)
+
+
+class CodeTargetsAreComparedInFull(unittest.TestCase):
+    def test_backticks_inside_python_target_do_not_hide_copied_code(self):
+        """A script that emits Markdown may contain ``` strings; they are not fences there."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "upstream"
+            src.mkdir()
+            (src / "backend.py").write_text(UPSTREAM_PY, encoding="utf-8")
+            target = root / "mine.py"
+            target.write_text('OPEN = "```"\n' + UPSTREAM_PY + 'CLOSE = "```"\n', encoding="utf-8")
+            result = run([str(src)], [target])
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+
+    def test_utf16_powershell_source_is_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "upstream"
+            src.mkdir()
+            (src / "place_launcher.ps1").write_bytes(UPSTREAM_PS1.encode("utf-16"))
+            target = root / "mine.ps1"
+            target.write_text(UPSTREAM_PS1, encoding="utf-8")
+            result = run([str(src)], [target])
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("1 read, 0 skipped", result.stdout)
+
+
+class MarkdownBehaviourUnchanged(unittest.TestCase):
+    def test_fenced_code_in_markdown_target_is_still_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "upstream"
+            src.mkdir()
+            (src / "backend.py").write_text(UPSTREAM_PY, encoding="utf-8")
+            target = root / "notes.md"
+            target.write_text("Usage notes in my own words.\n\n```python\n" + UPSTREAM_PY + "```\n",
+                              encoding="utf-8")
+            result = run([str(src)], [target])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_markdown_prose_copy_is_caught(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            prose = ("Walk the document body in order so that every table stays next to the "
+                     "paragraphs that introduce it, then emit headings from the outline level.\n")
+            (root / "guide.md").write_text(prose, encoding="utf-8")
+            target = root / "mine.md"
+            target.write_text(prose, encoding="utf-8")
+            result = run([str(root / "guide.md")], [target])
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SCRIPTS_TESTS_TEST_CHECK_SOURCE_OVERLAP_PY_99E3E839B6
 
 test -f "{{SYNC_ROOT}}/skills/codex-skill-creator/SKILL.md" && echo "codex-skill-creator installed for Codex, Claude, and AntiGravity"
 ````

@@ -3,7 +3,7 @@
 ## Current state
 
 - 開工部署檢查（11-30）：`startup-sync` 第 10–12 步改成讀專案 `AGENTS.md` 的部署宣告加標記檔，逐項唯讀檢查（對照表 `startup-sync/references/deployment-checks.md`：Pages、Firebase、Netlify、Cloudflare Pages／Workers／D1、Apps Script、Supabase、Railway）；`project-init-sync` 與 LazyPack 10 號同步改成每項服務都問、都記。19 個專案的 AGENTS.md 已補齊部署宣告並 commit（codex_installation `c08ef35`），實測線上狀態與宣告一致。
-- doc-to-md 1.8.1（11-30，上游安裝包 1.6.1／ocr-to-md 1.0.3／內附 OCR 核心 1.1.0 改寫整合）：`.docx` 走 router（python-docx，依標題樣式切章節、表格與清單保留），資料夾批次輸出到 `<資料夾>_md/<相對路徑>/<檔名>_<副檔名>/`；繁體原文不再被 s2twp 改詞；OCR 補上混合頁只辨識影像區、原生字保留、亂碼文字層改送 OCR、零正文判失敗、模型雜湊檢查與 `--max-side`。51 項測試通過，本機已重跑安裝器；LazyPack 18 號已重建。
+- doc-to-md 1.8.1（11-30，上游安裝包 1.6.1／ocr-to-md 1.0.3／內附 OCR 核心 1.1.0 改寫整合）：`.docx` 走 router（python-docx，依標題樣式切章節、表格與清單保留），資料夾批次輸出到 `<資料夾>_md/<相對路徑>/<檔名>_<副檔名>/`；繁體原文不再被 s2twp 改詞；OCR 補上混合頁只辨識影像區、原生字保留、亂碼文字層改送 OCR、零正文判失敗、模型雜湊檢查與 `--max-side`。53 項測試通過，本機已重跑安裝器；LazyPack 18 號已重建。`codex-skill-creator` 的 `check_source_overlap.py` 11-30 修正（原本漏讀 .py 來源，1.8.0 的「重疊 0」不成立），doc-to-md 整包 22 檔重量後已全部改到 0；`install.bat` 的改寫沒在 Windows 實跑。
 - deid 讀檔防護（11-29 完成）：hook `deid/scripts/deid_guard_hook.py` 在三個 Agent 都已註冊並用假檔實測（Codex 已在 `/hooks` 信任）；Claude 另有 `agent-guardrails.json` 的 `forbidden_claude_paths` 原生拒讀。限制：萬用字元拼出檔名的指令擋不到、hook 不是完整 shell 解析器、Windows 要替換上游 `gen_voice.py` 才能完全擋（未做）；細節在駕駛艙 11-29 各段。
 - 台灣腔聲音收藏（11-29）：`codex_symlink/knowledge/arry-voice-profiles/tw-refs/`，總目錄 `README.md`。ElevenLabs 80、Breeze Blue 25、Fish 官方 4、Google 6 收原始試聽檔；Apple 14、Edge 3 用統一字稿生成（字稿在 `盤查紀錄/統一字稿.txt`）。每站一張表，D 欄音檔類型、E 欄 Arry 的取用註記；用途是自己聽、留檔、非營利，不拿去餵 AI。Narakeet 不追蹤、Fish 社群聲音與本機模型音檔不收。
 
@@ -57,4 +57,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-30 00:50，Claude（Opus 5.5），device=Mac-mini；開工部署檢查改版並實測 straight-a（Cloudflare Pages、Apps Script）等 7 個專案的部署，19 個 repo 部署宣告 commit／push 核對無誤；doc-to-md 1.8.1 51 項測試全過、真實 Word 檔標題 9／9 與 anydoc 一致、資料夾批次實跑成功；LazyPack 技能內嵌 57 份 0 待改、Item 18 0 差異、0 version pin。
+- 2026-11-30 06:22，Claude（Opus 5.5），device=Mac-mini；doc-to-md 整包 22 檔來源重疊 exit 0（含兩個 skill.zip 內容）、53 項測試、4 支腳本 `--help`、`install.sh --with-ocr` 重新部署與 Python 偵測迴圈實跑；LazyPack 技能內嵌 57 份 0 待改、知識內嵌 12 份 0 待改、0 version pin，Item 11／18 逐檔一致。

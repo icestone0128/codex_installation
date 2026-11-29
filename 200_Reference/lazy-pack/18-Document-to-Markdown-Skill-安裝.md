@@ -1248,8 +1248,8 @@ Remove-Item -Recurse -Force "$env:USERPROFILE\.codex\doc-to-md"
 | 虛擬環境 | `~/.codex/doc-to-md/venv/` | `%USERPROFILE%\.codex\doc-to-md\venv\` |
 | 啟動器 | `~/.codex/doc-to-md/doc-to-md`（bash） | `%USERPROFILE%\.codex\doc-to-md\doc-to-md.bat` |
 | Python 需求 | 3.10 以上（有 uv 時自動用 3.12） | 3.10 以上 |
-| 套件依賴 | PyMuPDF, ebooklib, beautifulsoup4, chardet, opencc-python-reimplemented, lxml | 同左 |
-| 支援格式 | PDF, EPUB, TXT, 圖片與圖片資料夾 | 同左 |
+| 套件依賴 | 以 `scripts/requirements.txt` 為準：PDF 解析、EPUB、HTML 解析、編碼偵測、簡繁轉換、Word、影像處理 | 同左 |
+| 支援格式 | PDF、EPUB、TXT、Word（.docx）、圖片與圖片資料夾 | 同左 |
 | 輸出格式 | 分離圖文或 PDF 單一 page-adjacent Markdown + manifest + assets | 同左 |
 AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_INSTALLER_README_MD_B3AEC3B4EC
 
@@ -1957,7 +1957,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/combined_kb.py" <<'AGENT_LAZYPACK_
 #!/usr/bin/env python3
 """Build one PDF knowledge-base Markdown with visuals placed after source-page text."""
 
-from __future__ import annotations
+from __future__ import annotations  # "X | None" hints on Python 3.9 tooling
 
 import argparse
 import datetime
@@ -1971,11 +1971,18 @@ import doc_to_md
 import vlm_prep
 
 
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+def _console_to_utf8() -> None:
+    """Print Chinese safely even when Windows or a pipe starts in a legacy code page."""
+    for out in (sys.stdout, sys.stderr):
+        if not hasattr(out, "reconfigure"):
+            continue
+        try:
+            out.reconfigure(errors="replace", encoding="utf-8")
+        except Exception:  # keep the stream's own encoding
+            continue
+
+
+_console_to_utf8()
 
 
 def _atomic_write(path: Path, content: str) -> None:
@@ -2174,8 +2181,9 @@ def main() -> int:
     parser.add_argument("--dpi", type=int, default=150, help="視覺頁面渲染 DPI")
     parser.add_argument("--visual", choices=["auto", "force", "off"], default="auto")
     parser.add_argument("--vlm-mode", choices=["auto", "pages", "figures", "both"], default=None)
-    parser.add_argument("--no-convert-chinese", action="store_true")
-    parser.add_argument("--ocr", choices=["auto", "force", "off"], default="off",
+    parser.add_argument("--no-convert-chinese", help="不做簡轉繁，保留原文用字",
+                        action="store_true")
+    parser.add_argument("--ocr", default="off", choices=["auto", "force", "off"],
                         help="直接呼叫 combined 時預設沿用舊流程；一般使用 doc-to-md 自動分流")
     args = parser.parse_args()
 
@@ -2677,12 +2685,23 @@ import datetime
 from pathlib import Path
 from collections import Counter
 
-# Windows and redirected shells may default to cp1252. Keep all CLI output UTF-8.
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding='utf-8', errors='replace')
-    except Exception:
-        pass
+def _utf8_console():
+    """Windows and redirected shells may start in cp1252; switch stdout/stderr to UTF-8.
+
+    A stream that cannot be switched (no reconfigure, already detached) keeps its
+    default rather than stopping the conversion.
+    """
+    for console in (sys.stdout, sys.stderr):
+        switch = getattr(console, 'reconfigure', None)
+        if switch is None:
+            continue
+        try:
+            switch(errors='replace', encoding='utf-8')
+        except Exception:  # noqa: BLE001 - any failure leaves the old encoding
+            continue
+
+
+_utf8_console()
 
 # ── Dependency checks ──────────────────────────────────────────────────────────
 
@@ -2712,9 +2731,9 @@ try:
     import pymupdf as fitz  # PyMuPDF
 except ImportError:
     import fitz  # legacy name, deprecated since PyMuPDF 1.28
-import ebooklib
-from ebooklib import epub
 from bs4 import BeautifulSoup
+import ebooklib
+import ebooklib.epub as epub
 
 try:
     import opencc
@@ -2938,6 +2957,9 @@ def pdf_meta_to_dict(raw_meta: dict, path: str) -> dict:
 
 # ── EPUB extraction ────────────────────────────────────────────────────────────
 
+EPUB_NON_TEXT_TAGS = ['head', 'nav', 'script', 'style']
+
+
 def extract_epub(path: str) -> tuple[dict, list[str]]:
     """Returns (metadata, chapters_text_list)."""
     book = epub.read_epub(path)
@@ -2953,9 +2975,9 @@ def extract_epub(path: str) -> tuple[dict, list[str]]:
         try:
             content = item.get_content()
             soup = BeautifulSoup(content, 'lxml')
-            # Remove script, style, nav
-            for tag in soup(['script', 'style', 'nav', 'head']):
-                tag.decompose()
+            # Page chrome and code are not chapter text.
+            for unwanted in soup.find_all(EPUB_NON_TEXT_TAGS):
+                unwanted.decompose()
             text = soup.get_text(separator='\n')
             text = re.sub(r'\n{3,}', '\n\n', text)
             if text.strip():
@@ -3092,23 +3114,27 @@ def iter_docx_blocks(document):
     Content controls (w:sdt) are opened, except a generated table of contents,
     which would only repeat the headings as body text.
     """
+    import docx.table
+    import docx.text.paragraph
     from docx.oxml.ns import qn
-    from docx.table import Table
-    from docx.text.paragraph import Paragraph
+
+    wrap_as = {qn('w:p'): docx.text.paragraph.Paragraph, qn('w:tbl'): docx.table.Table}
+    control_tag, inner_tag = qn('w:sdt'), qn('w:sdtContent')
+    gallery_path, value_attr = './/' + qn('w:docPartGallery'), qn('w:val')
+
+    def is_generated_toc(control) -> bool:
+        gallery = control.find(gallery_path)
+        return gallery is not None and 'contents' in (gallery.get(value_attr) or '').lower()
 
     def walk(container):
-        for child in container.iterchildren():
-            if child.tag == qn('w:p'):
-                yield Paragraph(child, document)
-            elif child.tag == qn('w:tbl'):
-                yield Table(child, document)
-            elif child.tag == qn('w:sdt'):
-                gallery = child.find('.//' + qn('w:docPartGallery'))
-                if gallery is not None and 'contents' in (gallery.get(qn('w:val')) or '').lower():
-                    continue
-                content = child.find(qn('w:sdtContent'))
-                if content is not None:
-                    yield from walk(content)
+        for node in container.iterchildren():
+            wrapper = wrap_as.get(node.tag)
+            if wrapper is not None:
+                yield wrapper(node, document)
+            elif node.tag == control_tag and not is_generated_toc(node):
+                inner = node.find(inner_tag)
+                if inner is not None:
+                    yield from walk(inner)
 
     yield from walk(document.element.body)
 
@@ -3497,29 +3523,35 @@ def process_file(input_path: str, output_dir: str, convert_chinese: bool,
 
 # ── CLI ────────────────────────────────────────────────────────────────────────
 
-def main():
-    parser = argparse.ArgumentParser(
-        description='Convert PDF/EPUB/TXT/DOCX to clean Markdown with section anchors',
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
+CLI_EXAMPLES = """
 Examples:
   python3 doc_to_md.py book.pdf
   python3 doc_to_md.py --auto lecture.txt -o ./100_Todo/projects/doc-to-md/lecture/
   python3 doc_to_md.py report.docx -o ./100_Todo/projects/doc-to-md/report/
   python3 doc_to_md.py --no-convert-chinese ebook.epub -o ./100_Todo/projects/doc-to-md/ebook/
         """
-    )
-    parser.add_argument('input', help='Input file (PDF, EPUB, TXT, or DOCX)')
-    parser.add_argument('--auto', action='store_true',
-                        help='Auto-detect format (default behavior, kept for compatibility)')
-    parser.add_argument('--no-convert-chinese', action='store_true',
-                        help='Skip Simplified → Traditional Chinese conversion')
-    parser.add_argument('--force-convert-chinese', action='store_true',
-                        help='Convert even when the text is already mostly Traditional')
-    parser.add_argument('-o', '--output-dir', default=None,
-                        help='Output directory (default: same directory as input file)')
 
-    args = parser.parse_args()
+# On/off switches, in the order --help lists them.
+CLI_SWITCHES = (
+    ('--auto', 'Auto-detect format (default behavior, kept for compatibility)'),
+    ('--no-convert-chinese', 'Skip Simplified → Traditional Chinese conversion'),
+    ('--force-convert-chinese', 'Convert even when the text is already mostly Traditional'),
+)
+
+
+def main():
+    cli = argparse.ArgumentParser(
+        epilog=CLI_EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description='Convert PDF/EPUB/TXT/DOCX to clean Markdown with section anchors',
+    )
+    cli.add_argument('input', help='Input file (PDF, EPUB, TXT, or DOCX)')
+    for switch, explanation in CLI_SWITCHES:
+        cli.add_argument(switch, help=explanation, action='store_true')
+    cli.add_argument('-o', '--output-dir', default=None,
+                     help='Output directory (default: same directory as input file)')
+
+    args = cli.parse_args()
 
     # Resolve paths
     input_path = os.path.expanduser(args.input)
@@ -3538,7 +3570,7 @@ Examples:
         convert_chinese = False
 
     if args.no_convert_chinese and args.force_convert_chinese:
-        parser.error('--no-convert-chinese 與 --force-convert-chinese 不能同時使用')
+        cli.error('--no-convert-chinese 與 --force-convert-chinese 不能同時使用')
 
     # Run pipeline
     out_path = process_file(input_path, output_dir, convert_chinese, args.force_convert_chinese)
@@ -3553,13 +3585,14 @@ AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_DOC_TO_MD_PY_66D9C3786D
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.bat")"
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.bat" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819'
 @echo off
+setlocal EnableDelayedExpansion EnableExtensions
+rem Switch the console to UTF-8 so the Chinese messages below display correctly.
 chcp 65001 >nul 2>nul
-setlocal EnableExtensions EnableDelayedExpansion
-title doc-to-md 安裝程式 v1.6.0
+title doc-to-md 安裝程式
 
 echo.
 echo ============================================================
-echo   doc-to-md 安裝程式 v1.6.0
+echo   doc-to-md 安裝程式
 echo ============================================================
 echo.
 
@@ -3594,7 +3627,7 @@ if not exist "%SKILL_SRC%\scripts\requirements.txt" (
     set "DOC_TO_MD_EXTRACT_DIR=!EXTRACT_DIR!"
 
     echo [準備] 解壓縮技能檔...
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath $env:DOC_TO_MD_SKILL_ZIP -DestinationPath $env:DOC_TO_MD_EXTRACT_DIR -Force" >nul
+    powershell -ExecutionPolicy Bypass -NoProfile -Command "Expand-Archive -LiteralPath $env:DOC_TO_MD_SKILL_ZIP -DestinationPath $env:DOC_TO_MD_EXTRACT_DIR -Force" >nul
     if errorlevel 1 (
         echo 解壓縮 skill.zip 失敗，請先將整個安裝包解壓縮後再執行 install.bat。
         pause
@@ -3615,14 +3648,10 @@ echo [Step 1/3] 檢查 Python 版本...
 set "PY_CMD="
 set "PY_VER="
 
-call :try_python py -3.14
-call :try_python py -3.13
-call :try_python py -3.12
-call :try_python py -3.11
-call :try_python py -3.10
-call :try_python py -3
-call :try_python python
-call :try_python python3
+rem Newest launcher versions first; the first real 3.10+ interpreter wins.
+for %%C in ("py -3.14" "py -3.13" "py -3.12" "py -3.11" "py -3.10" "py -3" "python" "python3") do (
+    if not defined PY_CMD call :probe_python %%~C
+)
 
 if "%PY_CMD%"=="" (
     echo.
@@ -3634,7 +3663,8 @@ if "%PY_CMD%"=="" (
     echo 3. Windows 安裝時務必勾選 Add Python to PATH
     echo 4. 安裝完成後，關閉此視窗重新執行 install.bat
     echo.
-    start https://www.python.org/downloads/
+    start "" https://www.python.org/downloads/
+    echo 已在瀏覽器開啟 Python 下載頁。
     pause
     exit /b 1
 )
@@ -3645,10 +3675,11 @@ echo    找到 Python %PY_VER%：%PY_CMD%
 echo.
 echo [Step 2/3] 建立虛擬環境...
 
-if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
+if not exist "%INSTALL_DIR%" md "%INSTALL_DIR%"
 
 if exist "%VENV_PY%" (
-    "%VENV_PY%" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>nul
+    rem Exit code 1 means the venv interpreter is older than 3.10 or broken.
+    "%VENV_PY%" -c "import sys; sys.exit(sys.version_info < (3, 10))" >nul 2>nul
     if errorlevel 1 (
         echo    偵測到舊的虛擬環境已失效，重新建立...
         rmdir /S /Q "%INSTALL_DIR%\venv" >nul 2>nul
@@ -3671,8 +3702,8 @@ if not exist "%VENV_PY%" (
 echo.
 echo [Step 3/3] 安裝 Python 套件（可能需要 1-2 分鐘）...
 
-"%VENV_PY%" -m pip install --upgrade pip --quiet
-"%VENV_PY%" -m pip install --upgrade -r "%SKILL_SRC%\scripts\requirements.txt" --quiet
+"%VENV_PY%" -m pip install --quiet --upgrade pip
+"%VENV_PY%" -m pip install --quiet --upgrade -r "%SKILL_SRC%\scripts\requirements.txt"
 
 if errorlevel 1 (
     echo    安裝失敗，請截圖錯誤訊息回報老師。
@@ -3863,11 +3894,12 @@ echo.
 pause
 exit /b 0
 
-:try_python
+:probe_python
 if defined PY_CMD exit /b 0
-for /f "usebackq tokens=1,2 delims=|" %%v in (`%* -c "import sys; exe=sys.executable; ok=sys.version_info >= (3, 10) and 'WindowsApps' not in exe; print(f'{sys.version_info.major}.{sys.version_info.minor}|{exe}' if ok else '')" 2^>nul`) do (
+rem The arguments form one launcher command such as "py -3.12". Skip the Microsoft Store alias in WindowsApps.
+for /f "usebackq tokens=1,2 delims=|" %%a in (`%* -c "import sys; v=sys.version_info; p=sys.executable; print(f'{v[0]}.{v[1]}|{p}' if v >= (3, 10) and 'WindowsApps' not in p else '')" 2^>nul`) do (
+    set "PY_VER=%%a"
     set "PY_CMD=%*"
-    set "PY_VER=%%v"
 )
 exit /b 0
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819
@@ -3922,7 +3954,7 @@ fi
 
 echo ""
 echo "╔════════════════════════════════════════════╗"
-echo "║   doc-to-md 安裝程式 v1.6.0                ║"
+echo "║   doc-to-md 安裝程式                       ║"
 echo "╚════════════════════════════════════════════╝"
 echo ""
 
@@ -3943,19 +3975,18 @@ if command -v uv &>/dev/null; then
     fi
 fi
 if [ -z "$PY" ]; then
-    for cmd in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
-        if command -v "$cmd" &>/dev/null; then
-            ver=$("$cmd" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>/dev/null)
-            major=$(echo "$ver" | cut -d. -f1)
-            minor=$(echo "$ver" | cut -d. -f2)
-            if [ "$major" -eq 3 ] 2>/dev/null && [ "$minor" -ge "$MIN_MINOR" ] 2>/dev/null; then
-                PY="$cmd"
-                echo "   ✅ 找到 $cmd (Python $ver)"
-                break
-            else
-                echo "   ⏭️  $cmd 版本 $ver 太舊，跳過"
-            fi
+    for candidate in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
+        # 沒裝的就換下一個；裝了就問它自己的主、次版本號
+        command -v "$candidate" >/dev/null 2>&1 || continue
+        ver=$("$candidate" -c 'import sys; v = sys.version_info; print("%d.%d" % (v[0], v[1]))' 2>/dev/null || true)
+        major=${ver%%.*}
+        minor=${ver#*.}
+        if [ "$major" -eq 3 ] 2>/dev/null && [ "$minor" -ge "$MIN_MINOR" ] 2>/dev/null; then
+            PY="$candidate"
+            echo "   ✅ 找到 $candidate (Python $ver)"
+            break
         fi
+        echo "   ⏭️  $candidate 版本 $ver 太舊，跳過"
     done
 fi
 
@@ -3968,7 +3999,7 @@ if [ -z "$PY" ]; then
     echo "   或前往 https://www.python.org/downloads/ 下載最新版 Python"
     echo "   安裝完成後，關閉 Terminal 重新開啟，再次拖入此檔案執行"
     echo ""
-    open "https://www.python.org/downloads/" 2>/dev/null || true
+    if [ "$(uname -s)" = "Darwin" ]; then open "https://www.python.org/downloads/" || true; fi
     exit 1
 fi
 
@@ -4995,16 +5026,24 @@ from pathlib import Path
 
 from validate_kb import inspect_markdown
 
-for _s in (sys.stdout, sys.stderr):
-    try:
-        _s.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+def _console_to_utf8() -> None:
+    """Print Chinese safely even when Windows or a pipe starts in a legacy code page."""
+    for out in (sys.stdout, sys.stderr):
+        if not hasattr(out, "reconfigure"):
+            continue
+        try:
+            out.reconfigure(errors="replace", encoding="utf-8")
+        except Exception:  # keep the stream's own encoding
+            continue
+
+
+_console_to_utf8()
 
 SUFFIX = re.compile(r"(_完整知識庫|_視覺知識庫|_知識庫)?\.md$")
 
 
 def main():
+    """CLI entry: check the Markdown first, then zip it with the images it links."""
     ap = argparse.ArgumentParser(description="把知識庫 md + assets 打包成可攜 zip（縮圖自動連結）")
     ap.add_argument("md", help="最終知識庫 md 路徑")
     ap.add_argument("--assets", default=None, help="assets 目錄（預設：md 同層 assets/）")
@@ -5094,7 +5133,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/validate_kb.py" <<'AGENT_LAZYPACK_
 #!/usr/bin/env python3
 """Validate a final knowledge-base Markdown file before portable packaging."""
 
-from __future__ import annotations
+from __future__ import annotations  # "X | None" hints on Python 3.9 tooling
 
 import argparse
 import re
@@ -5103,11 +5142,18 @@ from pathlib import Path
 from urllib.parse import unquote
 
 
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+def _console_to_utf8() -> None:
+    """Print Chinese safely even when Windows or a pipe starts in a legacy code page."""
+    for out in (sys.stdout, sys.stderr):
+        if not hasattr(out, "reconfigure"):
+            continue
+        try:
+            out.reconfigure(errors="replace", encoding="utf-8")
+        except Exception:  # keep the stream's own encoding
+            continue
+
+
+_console_to_utf8()
 
 
 IMAGE_LINK = re.compile(r"!\[[^]]*\]\(([^)]+)\)")
@@ -5270,11 +5316,18 @@ import sys
 # === Windows 中文輸出修正（v: cp1252 fix）===
 # Windows 預設 stdout 編碼為 cp1252，輸出中文（argparse --help / log 進度）會 UnicodeEncodeError。
 # 強制 stdout/stderr 改 UTF-8（被導向 >/dev/null 或檔案時尤其重要）。
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+def _console_to_utf8() -> None:
+    """Print Chinese safely even when Windows or a pipe starts in a legacy code page."""
+    for out in (sys.stdout, sys.stderr):
+        if not hasattr(out, "reconfigure"):
+            continue
+        try:
+            out.reconfigure(errors="replace", encoding="utf-8")
+        except Exception:  # keep the stream's own encoding
+            continue
+
+
+_console_to_utf8()
 
 # ── PyMuPDF（PDF 渲染與圖片提取）──────────────────────────────────────────────
 try:
@@ -5723,9 +5776,9 @@ def process(input_path: str, out_dir: str, mode: str, dpi: int,
         "md_file": md_name,
         "items": [{k: v for k, v in it.items() if k != "img_path"} for it in items],
     }
-    with open(os.path.join(out_dir, f"{stem}_manifest.json"), "w",
-              encoding="utf-8") as f:
-        json.dump(manifest, f, ensure_ascii=False, indent=2)
+    manifest_text = json.dumps(manifest, indent=2, ensure_ascii=False)
+    with open(os.path.join(out_dir, f"{stem}_manifest.json"), "w", encoding="utf-8") as handle:
+        handle.write(manifest_text)
 
     log("")
     log("✅ Phase 1 完成（本地、0 token）")
@@ -5740,6 +5793,7 @@ def process(input_path: str, out_dir: str, mode: str, dpi: int,
 
 
 def main():
+    """CLI entry: parse flags, then hand off to the scaffold builder."""
     ap = argparse.ArgumentParser(
         description="VLM-to-MD Phase 1：把 PDF／圖片轉成圖檔 + Markdown 骨架（本地、免費、0 token）"
     )
@@ -5791,7 +5845,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
+import subprocess  # each script runs as a separate CLI process
 import sys
 import tempfile
 import unittest
@@ -5810,12 +5864,12 @@ PACKAGER = SCRIPTS_DIR / "package_kb.py"
 def run_script(script: Path, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, str(script), *args],
+        env=env,
         check=False,
         capture_output=True,
-        text=True,
         encoding="utf-8",
         errors="replace",
-        env=env,
+        text=True,
     )
 
 
@@ -6042,6 +6096,28 @@ class DocxAndBatchTests(unittest.TestCase):
             text = next((root / "out").glob("*_知識庫.md")).read_text(encoding="utf-8")
             self.assertIn("^ch-01", text)
 
+    def test_docx_opens_content_controls_but_drops_generated_toc(self) -> None:
+        from docx.oxml import parse_xml
+        from docx.oxml.ns import nsdecls
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            document = docx.Document()
+            document.add_heading("第一章 開始", level=1)
+            body = document.element.body
+            for gallery, words in (("Table of Contents", "目錄行不該出現"), ("", "控制項裡的段落要保留")):
+                props = f'<w:docPartObj><w:docPartGallery w:val="{gallery}"/></w:docPartObj>' if gallery else ""
+                body.insert(len(body) - 1, parse_xml(  # before the trailing sectPr
+                    f'<w:sdt {nsdecls("w")}><w:sdtPr>{props}</w:sdtPr><w:sdtContent>'
+                    f'<w:p><w:r><w:t>{words}</w:t></w:r></w:p></w:sdtContent></w:sdt>'))
+            source = root / "controls.docx"
+            document.save(source)
+            result = run_script(TEXT_CONVERTER, str(source), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            text = next((root / "out").glob("*_知識庫.md")).read_text(encoding="utf-8")
+            self.assertIn("控制項裡的段落要保留", text)
+            self.assertNotIn("目錄行不該出現", text)
+
     def test_router_batch_converts_documents_and_skips_the_rest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -6072,6 +6148,34 @@ class DocxAndBatchTests(unittest.TestCase):
 
             rerun = run_script(ROUTER, str(folder), "--bundled-only")
             self.assertIn("已轉過略過 3", rerun.stdout + rerun.stderr)
+
+
+class EpubTests(unittest.TestCase):
+    def test_epub_keeps_chapter_text_and_drops_page_chrome(self) -> None:
+        import ebooklib.epub as epub
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            book = epub.EpubBook()
+            book.set_identifier("chrome-test")
+            book.set_title("Chrome Test")
+            book.set_language("zh-Hant")
+            chapter = epub.EpubHtml(title="一", file_name="one.xhtml", lang="zh-Hant")
+            chapter.content = (
+                "<html><head><title>標頭文字</title><style>p{color:red}</style></head><body>"
+                "<nav>導覽文字</nav><script>var leak = '腳本文字';</script>"
+                "<h1>第一章 開始</h1><p>正文段落留下來。</p></body></html>")
+            book.add_item(chapter)
+            book.spine = [chapter]
+            book.add_item(epub.EpubNcx())
+            source = root / "chrome.epub"
+            epub.write_epub(str(source), book)
+            result = run_script(TEXT_CONVERTER, str(source), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            text = next((root / "out").glob("*_知識庫.md")).read_text(encoding="utf-8")
+            self.assertIn("正文段落留下來", text)
+            for chrome in ("標頭文字", "導覽文字", "腳本文字", "color:red"):
+                self.assertNotIn(chrome, text)
 
 
 if __name__ == "__main__":
