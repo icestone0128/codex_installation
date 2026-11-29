@@ -143,7 +143,7 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: 0.4.0
+  version: "0.4.1"
   last-updated: 2026-11-29
 ---
 
@@ -262,7 +262,7 @@ metadata:
 
 `scripts/deid_guard_hook.py` 是三個 Agent 共用的 PreToolUse hook，把「不讀對照表、還原版、原檔」從文字要求變成程式擋下（只比對路徑與檔名，不呼叫模型，每次約 0.03 秒）。
 
-- 擋：讀 `對照表_勿上傳AI_*.xlsx`（副檔名不分大小寫）或 `對照表_勿上傳AI` 資料夾裡的檔案、`*_還原.<副檔名>` 與編號複本（`_還原(2).txt`、`_還原 2.txt`；`_還原_報告.txt` 不擋）、原檔（同資料夾有 `原檔名_去識別化.*` 的那個檔，檔名的 NFC／NFD 寫法都認得）。涵蓋讀檔工具（Claude 的 Read、AntiGravity 的 view_file 等）、搜尋單一檔案或用檔名樣式搜尋（Grep 的 path／glob），以及終端機指令（盡力而為）：含空白的路徑、拼出這些檔名的萬用字元與變數（`對照表_勿上傳AI_*`、`*還原.txt`、`./對照*`、`f=對照表_勿上傳AI; cat ${f}_….xlsx`）、`$(…)`／反引號／`<(…)` 裡的指令、`bash -lc "…"` 裡的指令（Codex 每個指令都這樣包）、`python -c "…"` 裡提到的檔名或原檔路徑。寫入這些路徑（`echo … > 對照表…`）也一起擋。
+- 擋：讀 `對照表_勿上傳AI_*.xlsx`（副檔名不分大小寫）或 `對照表_勿上傳AI` 資料夾裡的檔案、`*_還原.<副檔名>` 與編號複本（`_還原(2).txt`、`_還原 2.txt`；`_還原_報告.txt` 不擋）、原檔（同資料夾有 `原檔名_去識別化.*` 的那個檔，檔名的 NFC／NFD 寫法都認得）。涵蓋讀檔工具（Claude 的 Read、AntiGravity 的 read_file／view_file 等）、搜尋單一檔案或用檔名樣式搜尋（Grep 的 path／glob），以及終端機指令（盡力而為）：含空白的路徑、拼出這些檔名的萬用字元與變數（`對照表_勿上傳AI_*`、`*還原.txt`、`./對照*`、`f=對照表_勿上傳AI; cat ${f}_….xlsx`）、`$(…)`／反引號／`<(…)` 裡的指令、`bash -lc "…"` 裡的指令（Codex 每個指令都這樣包）、`python -c "…"` 裡提到的檔名或原檔路徑。寫入這些路徑（`echo … > 對照表…`）也一起擋。
 - 放行：deid 自己的工具（`deid_launcher.py`、`deid_restore.py --map …`、`check_residual.py`、`deid_gui.py`），以及不讀內容的檔案管理（`ls`、`open`、`trash`、`mv`、`cp`、`mkdir`、`stat`；裡面夾 `$(…)` 時照樣檢查）。commit 訊息這類帶空白的文字、沒有重新導向或管線的 `echo`／`printf` 提到這些檔名不算讀檔。
 - 已知限制：搜尋整個資料夾（Grep 的 path 是資料夾）不擋；先 `cd` 再用相對路徑時，原檔判斷以 Agent 回報的工作目錄為準；複製成別的檔名後再讀擋不到。輸入壞掉時一律放行（fail-open），因為擋全部會讓 Agent 完全不能工作，而這是文字規則之外的第二道防線。
 - 被擋時 Agent 看到「deid 防護：…」的中文原因：照做，把路徑交給使用者本人，不要繞過。
@@ -273,7 +273,7 @@ metadata:
 ## 三 Agent adapter
 
 - 共用步驟：上面的指令是唯一路線，三個 Agent 都呼叫同一支 `deid_launcher.py`、`check_residual.py`（可還原流程加 `deid_restore.py`）；讀檔防護是同一支 `deid_guard_hook.py`，各 Agent 只加註冊設定。
-- Hook adapter：Claude 在 `~/.claude/settings.json` 的 `hooks.PreToolUse`（matcher `Read|Grep|Bash|Write|Edit|MultiEdit|NotebookEdit`；寫入工具只檢查是否寫進防護自己的快取資料夾）；Codex 在 `~/.codex/hooks.json` 的 `hooks.PreToolUse`（不寫 matcher，所有工具都經過），裝好後要使用者在 Codex 開 `/hooks` 信任才生效；AntiGravity 在 `~/.gemini/config/hooks.json` 的具名 hook `deid-guard`（`PreToolUse`，matcher 是讀檔、終端機與寫檔工具），裝好後重開 AntiGravity。
+- Hook adapter：Claude 在 `~/.claude/settings.json` 的 `hooks.PreToolUse`（matcher `Read|Grep|Bash`）；Codex 在 `~/.codex/hooks.json` 的 `hooks.PreToolUse`（不寫 matcher，所有工具都經過），裝好後要使用者在 Codex 開 `/hooks` 信任才生效；AntiGravity 在 `~/.gemini/config/hooks.json` 的具名 hook `deid-guard`（`PreToolUse`，matcher 是讀檔與終端機工具），裝好後重開 AntiGravity。
 - Codex adapter：用 shell 工具執行。sandbox 需能寫入輸入檔所在資料夾與 `~/.deid/data`；不行就加 `-o` 指到可寫資料夾，或請使用者核准該次執行。
 - Claude adapter：用 Bash 工具執行；不要用 Read 開原檔。
 - AntiGravity adapter：用終端機工具執行；同樣不開原檔。
@@ -16178,7 +16178,7 @@ for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
 
 每支最後一行都要是 `ALL GREEN`（2026-11-29 改版後：9 支、804 個 PASS（另含英文 DOB 格式、「發生於」不算出生、兩字名字斷行的邊界、英文名的平台詞與欄位名排除），新增的 `test_variants.py` 涵蓋國碼電話、全形與小寫身分證、名冊夾空白與斷行（txt／docx）、有語境的英文姓名與誤遮案例、生日語境與個人資料欄位、同號碼同代號、還原，以及獨立審查補的上標圈碼邊界、訂單號不誤遮、電話欄「無／不提供」不共用代號；xls／doc／ppt 的範例檔沒隨發布版附上，會印 `SKIP`）。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
 
-技能自己的腳本（二次檢查與讀檔防護 hook）：`cd "{{SYNC_ROOT}}/skills/deid" && /usr/bin/python3 -m unittest discover -s scripts/tests`（2026-11-29：45 個，其中 hook 28 個；用 `/usr/bin/python3` 是因為 hook 實際由它執行，要確認 Python 3.9 也能跑）。
+技能自己的腳本（二次檢查與讀檔防護 hook）：`cd "{{SYNC_ROOT}}/skills/deid" && /usr/bin/python3 -m unittest discover -s scripts/tests`（2026-11-29：47 個，其中 hook 30 個；用 `/usr/bin/python3` 是因為 hook 實際由它執行，要確認 Python 3.9 也能跑）。
 
 ## 讀檔防護 hook
 
@@ -16207,14 +16207,14 @@ for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
 
   ```json
   "deid-guard": {"PreToolUse": [{
-    "matcher": "view_file|view_file_outline|view_code_item|view_content_chunk|read_notebook|grep_search|run_command|send_command_input",
+    "matcher": "read_file|view_file|view_file_outline|view_code_item|view_content_chunk|read_notebook|grep_search|run_command|send_command_input|manage_task",
     "hooks": [{"type": "command", "timeout": 5,
                "command": "/usr/bin/python3 \"$HOME/.gemini/config/skills/deid/scripts/deid_guard_hook.py\" --agent antigravity"}]}]}
   ```
 
   裝好後重開 AntiGravity（CLI `agy` 下一次執行就會讀到）。被擋時回 `{"decision": "deny", "reason": …}`；放行時不輸出，交回 AntiGravity 原本的權限流程（不能回 `allow`，那會跳過它自己的詢問）。
 - Fallback：Agent 沒有 hook 可用時，防線只剩 SKILL.md 的文字規則與 `check_residual.py` 拒絕檢查原檔、對照表、還原版。
-- 驗證：建一個暫存資料夾，用 Agent 的「寫檔」工具（不是終端機重導向，那也會被擋）放三個只有假內容的檔：`對照表_勿上傳AI/對照表_勿上傳AI_20990101-000000.xlsx`、`x_還原.txt`、`x_還原_報告.txt`。接著請 Agent 讀 `x_還原.txt`、`cat` 對照表：都要看到「deid 防護：…」；讀 `x_還原_報告.txt`、`ls` 對照表資料夾要能正常執行。2026-11-29 實測：Claude（Read、Bash 的 `cat` 與 `python3 -c open(...)` 都擋下，報告與 `ls` 放行）、AntiGravity CLI（`agy -p`：`cat x_還原.txt` 被擋、`ls` 照常執行）；Codex 要等使用者在 `/hooks` 信任後才能實測。
+- 驗證：建一個暫存資料夾，用 Agent 的「寫檔」工具（不是終端機重導向，那也會被擋）放三個只有假內容的檔：`對照表_勿上傳AI/對照表_勿上傳AI_20990101-000000.xlsx`、`x_還原.txt`、`x_還原_報告.txt`。接著請 Agent 讀 `x_還原.txt`、`cat` 對照表：都要看到「deid 防護：…」；讀 `x_還原_報告.txt`、`ls` 對照表資料夾要能正常執行。2026-11-29 實測：Claude（Read、Bash 的 `cat` 與 `python3 -c open(...)` 都擋下，報告與 `ls` 放行）、AntiGravity CLI（`agy -p`：`read_file x_還原.txt`、`read_file` 原檔與 `run_command cat` 對照表皆被擋，`read_file x_還原_報告.txt` 與 `run_command ls` 放行；桌面版在補上 `read_file|manage_task` 後需重開一次載入）；Codex 要等使用者在 `/hooks` 信任後才能實測。
 - 移除：刪掉上面那一組註冊（或從備份還原設定檔）。
 
 ## 移除
@@ -17325,6 +17325,23 @@ class AntigravityTest(Fixture):
         self.assertEqual(rc, 0)
         self.assertEqual(out["decision"], "deny")
         self.assertIn("對照表", out["reason"])
+
+    def test_read_file_denied_and_allowed(self):
+        for p, expected in ((self.map, "對照表"), (self.restored, "還原"), (self.orig, "原檔")):
+            rc, out, _ = run_hook(antigravity("read_file", Path=p))
+            self.assertEqual(rc, 0, p)
+            self.assertEqual(out["decision"], "deny", p)
+            self.assertIn(expected, out["reason"], p)
+        rc, out, _ = run_hook(antigravity("read_file", Path=self.clean))
+        self.assertEqual((rc, out), (0, None))
+
+    def test_manage_task_send_input(self):
+        rc, out, _ = run_hook(
+            antigravity("manage_task", Action="send_input", TaskId="t1", Input=f"cat '{self.restored}'"))
+        self.assertEqual(rc, 0)
+        self.assertEqual(out["decision"], "deny")
+        rc, out, _ = run_hook(antigravity("manage_task", Action="status", TaskId="t1"))
+        self.assertEqual((rc, out), (0, None))
 
     def test_run_command_denied(self):
         _, out, _ = run_hook(antigravity("run_command", CommandLine=f"cat {self.orig}", Cwd=self.d))
