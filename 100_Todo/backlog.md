@@ -166,7 +166,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [x] (a) Google Cloud 6 個 cmn-TW 範例 WAV 已下載（Arry 11-29 14:59 同意；文件頁 CC BY 4.0），表格 `tw-refs/google/GoogleCloud台灣腔聲音清單.xlsx`。Narakeet 依 Arry 11-29 決定不再追蹤，相關紀錄已移除。
 - 本機模型（Ming、Drama 3、Breeze TTS 2、BreezyVoice）都沒有內建台灣腔聲音；硬碟上已有的台灣腔音檔清單在 `盤查結果.md`〈本機模型〉，Arry 11-29 決定先不複製進收藏。
 - 存放：`codex_symlink/knowledge/arry-voice-profiles/tw-refs/<來源網站>/`（已排除在 Obsidian 鏡像外），每個來源一張表（ElevenLabs 已建），`個人資產索引.md` 已加一列（11-29）。
-- [ ] 順手修：`個人資產索引.md` 還寫著已經不存在的 `ming-narration-tw/`；`~/.codex/voice-reply/engines.json` 的 `_note` 也還提到它。改之前先給 Arry 看 diff。
+- [x] 順手修（Arry 11-29 19:43 指示直接改）：`個人資產索引.md` 的 `arry-voice-profiles/` 一列改成現況（`Arry/`、`haidao-chenyu-tw/`，註明 `ming-narration-tw/` 已停用且不存在）；`~/.codex/voice-reply/engines.json` 的 `_note` 改寫成現況，其他設定欄位比對一致。備份在 `codex_symlink/backups/*.bak.20261129-194320`。
 
 ## 外部教材整合後續（11-17）
 
