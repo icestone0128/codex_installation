@@ -90,6 +90,11 @@ audio-to-md "/path/to/audio-or-video.mp4" --local-only
 - 舊版啟動器的 `--model`（等於 `--local-model`，只影響本機路線）和 `--auto` 照樣接受。
 - Windows 安裝完成的說明改成「把影音檔拖到 `transcribe.bat` 上放開」，SKILL.md 補〈解除安裝〉。
 
+### 2026-11-30 改寫：與上游逐字相同的段落清零
+
+- 06 月建立時沿用的腳本、啟動器與說明全部用自己的寫法重寫，旗標、輸出格式、骨架內容與 `check_proofread.py` 判斷都不變；本機路線實跑的骨架和改寫前一字不差。兩條路線共用的工具集中到 `audio_to_md_split.py`。
+- `place_desktop_launcher.ps1` 補上 BOM，Windows PowerShell 5.1 才會用 UTF-8 讀出「🎤 拖檔轉逐字稿」這個檔名。
+
 ## 注意事項
 
 - Phase 1 正式轉錄預設 Groq；沒有既有雲端上傳決定時先確認一次，Groq 無法使用或素材要求 local-only 時改用 faster-whisper。
@@ -123,138 +128,152 @@ name: audio-to-md
 description: "要把錄音、podcast、會議、訪談、演講或課程錄影轉成帶時間戳的逐字稿 Markdown 時使用。"
 ---
 
-# audio-to-md Skill
+# audio-to-md
 
-把「影音的聲音」變成「可檢索、整理好的文字知識庫」。
-**核心理念（指揮 AI 的分工）**：聽打＝機械活 → 正式轉錄優先用 **Groq Whisper**；只有 Groq 無法使用或素材要求 local-only 時，才改用 **本機 faster-whisper**；
-校稿、理解、抓重點＝判斷活 → 交給 **當前 Agent（Phase 2，花少量 token）**。把對的工序派給對的工具。
+這個技能處理影音裡的「聲音」：把錄音或影片變成有時間戳、能搜尋、整理過的文字知識庫。
 
-**和家族的分工：**
-- `doc-to-md` → 文字檔的文字 ｜ `vlm-to-md` → 圖的視覺 ｜ **`audio-to-md` → 影音的聲音**
+分工原則很簡單——逐字聽寫不需要判斷，交給語音模型；校對、理解內容、挑重點需要判斷，交給當前 Agent。
 
-**兩階段架構（與家族一致）：**
-- **Phase 1 auto router**：正式入口固定使用 `audio_to_md_auto.py`。它先呼叫 `audio_to_md_groq.py`；Groq 無法使用時，自動呼叫 `audio_to_md.py`，不再由人工挑錯入口。
-- **Phase 1A（Groq 優先）**：`audio_to_md_groq.py` 使用 Groq `whisper-large-v3-turbo` 產生 Markdown 骨架、原始 JSON 與 manifest，長稿分檔與 🔸 低信心標記和本機路線相同。只要使用者／專案已有雲端上傳同意，且 `GROQ_API_KEY` 或 `~/.codex/secrets/groq_api_key` 可用，就直接使用，不必每次重問。**素材不能上傳時一律加 `--local-only`**（見下節）。
-- **Phase 1B（本機 fallback）**：Groq 缺少／無效 key，發生 API、網路、額度、模型或上傳失敗，或加了 `--local-only` 時，`audio_to_md.py` 使用 faster-whisper `large-v3-turbo` 產生同樣的帶時間戳逐字稿骨架。優點是免費、0 token、0 API key、不上傳。
-- **Phase 2（當前 Agent、花少量 token）**：校稿（簡繁→繁中、錯字、標點、斷句）＋填段落摘要＋抓全篇重點／待辦／金句。Codex、Claude、AntiGravity 都使用同一套驗收契約；**不需要付費 ASR、不需要 API key。**
+- **聽寫（Phase 1）**：正式轉錄先用 **Groq Whisper**。Groq 不能用，或素材規定只能留在本機時，才改用 **本機 faster-whisper**。
+- **整理（Phase 2）**：由 **當前 Agent** 校稿、寫每段摘要與全篇重點，只花少量 token。
 
-> **⚠️ 比 doc-to-md 多一步：要先下載 Whisper turbo 模型（約 1.5GB）。** 安裝程式會幫忙預先下載。
-> **中文一律用 `large-v3-turbo`，不要降級成 small/base**——小模型中文會糙到連校稿都救不回（這是品質底線）。弱機只是慢一點，照樣用 turbo。
-> **安裝建議使用 Python 3.12。** Mac 舊系統上 Python 3.13+ 可能遇到 onnxruntime / faster-whisper wheel 相容性問題；安裝器會自動避開。
+同系列三支工具各管一種來源：`doc-to-md` 處理文件裡的文字，`vlm-to-md` 處理圖片畫面，**`audio-to-md` 處理影音裡的聲音**。
 
-## 引擎優先序：Groq → faster-whisper
+## 架構總覽
 
-正式 Phase 1 固定依下列順序執行：
+| 階段 | 由誰執行 | 做什麼 |
+|------|----------|--------|
+| Phase 1 入口 | `audio_to_md_auto.py`（auto router） | 正式入口只有這一支。先呼叫 Groq 路線，失敗就自動改跑本機路線，不必由人挑腳本。 |
+| Phase 1A：Groq（優先） | `audio_to_md_groq.py` | 用 Groq `whisper-large-v3-turbo` 產出 Markdown 骨架、原始 JSON 與 manifest；長稿分檔與 🔸 低信心標記跟本機路線一模一樣。使用者或專案已經同意雲端上傳，而且 `GROQ_API_KEY` 或 `~/.codex/secrets/groq_api_key` 可用時，直接使用，不必每次再問。 |
+| Phase 1B：本機（備援） | `audio_to_md.py` | 用 faster-whisper `large-v3-turbo` 產出同樣格式的骨架。Groq 沒有金鑰或金鑰無效、API／網路／額度／模型／上傳出錯，或加了 `--local-only` 時走這條。完全免費、不花 token、不需要任何 API key、不上傳。 |
+| Phase 2 | 當前 Agent | 校稿（簡體轉繁體、錯字、標點、斷句），填每段摘要，再寫全篇重點／待辦／金句。Codex、Claude、AntiGravity 照同一套驗收規則做；**不需要付費語音辨識，也不需要 API key。** |
 
-1. **Groq Whisper**：使用者／專案已接受雲端上傳，且 key 可用時，直接使用 `whisper-large-v3-turbo`。
-2. **faster-whisper**：Groq 無法使用時，自動 fallback 到本機 `large-v3-turbo`，不必為 fallback 再次詢問。素材不能上傳不是 fallback：要一開始就加 `--local-only`，router 不會自己判斷素材能不能上傳。
+**素材不能上傳時，一律加 `--local-only`**（說明見〈不能上傳的素材〉）。
 
-Groq 無法使用包含：
+> **⚠️ 跟 doc-to-md 相比多了一步：本機路線要先下載 Whisper turbo 模型（約 1.5GB）**，安裝器會先替你下載。
+> **中文固定用 `large-v3-turbo`，絕不換成 small 或 base。** 小模型的中文錯字多到校稿也救不回來，turbo 就是品質底線；電腦慢只是跑得久一點，一樣用 turbo。
+> **安裝時建議用 Python 3.12。** 舊版 macOS 搭配 Python 3.13 以上，onnxruntime／faster-whisper 的 wheel 可能裝不起來，安裝器會自動避開這些版本。
 
-- `GROQ_API_KEY` 與 `~/.codex/secrets/groq_api_key` 都不存在，或 key 驗證失敗。
-- Groq API、網路、額度、模型或服務暫時不可用。
-- 音訊壓縮後仍超過上傳限制，或上傳／轉錄失敗。
-- 使用者明確要求本機、離線、0 API key，或素材被標記為不可上傳（這時要加 `--local-only`，見下節）。
+## 引擎順序：先 Groq，再 faster-whisper
 
-若使用者／專案從未同意雲端上傳，在第一次使用 Groq 前只確認一次；拒絕或無法確認時直接使用 faster-whisper。不要為同一次 Groq 失敗反覆重試或阻塞任務；fallback 後回報實際使用的引擎與失敗原因（router 會印 `fallback=faster-whisper reason=groq-exit-N: <Groq 的錯誤訊息>`，照抄這行的原因）。
+Phase 1 正式轉錄固定照這個順序：
+
+1. **Groq Whisper**：已經取得雲端上傳同意、金鑰也可用時，直接用 `whisper-large-v3-turbo`。
+2. **faster-whisper**：Groq 用不了時，router 自動改跑本機 `large-v3-turbo`，不用為了這次備援再問使用者。
+
+注意「不能上傳」不算備援情境：router 不會替你判斷素材能不能上傳，這種素材要從一開始就加 `--local-only`。
+
+「Groq 用不了」指的是下列任一種：
+
+- 環境變數 `GROQ_API_KEY` 和檔案 `~/.codex/secrets/groq_api_key` 都沒有，或金鑰驗證失敗。
+- Groq API、網路、額度、模型或服務本身暫時出問題。
+- 音訊壓縮過後還是超過上傳上限，或上傳、轉錄途中失敗。
+- 使用者明講要本機、離線、不用 API key，或素材被標成不能上傳（這種要加 `--local-only`，見下節）。
+
+使用者或專案從沒同意過雲端上傳時，第一次要用 Groq 之前問一次就好；對方拒絕或沒辦法確認，就直接用 faster-whisper。同一次 Groq 失敗不要一再重試，也不要卡住整個任務。改用本機之後，要回報實際用了哪個引擎、Groq 為什麼失敗：router 會印出 `fallback=faster-whisper reason=groq-exit-N: <Groq 的錯誤訊息>`，原因直接照抄這一行。
 
 ### 不能上傳的素材：一律加 `--local-only`
 
-- 安裝時同意過雲端上傳的電腦，會有常駐同意檔 `~/.codex/audio-to-md/cloud-upload-approved`（Windows：`%USERPROFILE%\.audio-to-md\cloud-upload-approved`）。有這個檔時，**不加任何旗標，auto 也會直接上傳到 Groq**；拖檔啟動器同樣照這個檔走。
-- 學生、家人、客戶的錄音、未公開會議、使用者說「不要上傳／只用本機」，或專案規則標成不可上傳的素材：改用指令並加 `--local-only`，不要用拖檔。`--local-only` 只跑本機 faster-whisper，會無視 `--allow-cloud`、`AUDIO_TO_MD_ALLOW_CLOUD` 與常駐同意檔；跑起來第一行印 `local-only=yes upload=no`。
-- 既有的 `--engine faster-whisper` 也只走本機；`--local-only` 多一層保護：和 `--engine groq` 一起用會直接報錯，不會誤傳。
-- 常駐同意檔保留，不要替使用者刪；要停用預設上傳，由使用者自己移除那個檔。
+- 安裝時答應過雲端上傳的電腦，會留下常駐同意檔 `~/.codex/audio-to-md/cloud-upload-approved`（Windows 是 `%USERPROFILE%\.audio-to-md\cloud-upload-approved`）。只要這個檔在，**什麼旗標都不加，auto 也會直接上傳到 Groq**；拖檔啟動器一樣照這個檔決定。
+- 學生、家人或客戶的錄音、還沒公開的會議、使用者說「別上傳」「只用本機」，或專案規則標明不能上傳的素材：改用指令並加上 `--local-only`，不要用拖檔。`--local-only` 只跑本機 faster-whisper，`--allow-cloud`、`AUDIO_TO_MD_ALLOW_CLOUD` 和常駐同意檔通通不理；執行後第一行一定印 `local-only=yes upload=no`。
+- 原本的 `--engine faster-whisper` 也只走本機；`--local-only` 再多一道保險：跟 `--engine groq` 一起用會直接報錯，不會誤傳出去。
+- 常駐同意檔要留著，不要替使用者刪。想停用預設上傳，由使用者自己把那個檔移走。
 
-兩種引擎只影響 Phase 1 的「文字從哪裡來」。一旦產生 Markdown 骨架，Phase 2 的所有後續流程完全相同：逐字主體保留、簡繁/錯字/標點/斷句、段落摘要、全篇重點、自檢、另存 `_校稿.md`，不可因為來源是 Groq 就改成字幕工作流或影片上架工作流。
+### 引擎只決定文字從哪裡來
 
-實測參考（一段 14 秒本人參考錄音 `ref_voice.wav`）：本機 Whisper 產生 4 個 segments，內容完整但簡體，且把「清楚發音」誤聽成「清除發音」；Groq 產生 1 個 segment / 55 words，直接繁中且正確輸出「清楚發音」。這段短中文乾淨錄音與後續固定語料測試都支持 Groq 作為速度優先的正式路線；faster-whisper 保留為可靠的本機 fallback。
+兩個引擎的差別只在 Phase 1。骨架一產生，後面的 Phase 2 全部一樣：逐字內容完整保留、簡繁／錯字／標點／斷句、每段摘要、全篇重點、自檢、另存 `_校稿.md`。不能因為文字來自 Groq，就改走字幕或影片上架的工作流程。
 
-## 可攜化與踩坑紀錄
+實測紀錄（本人 14 秒參考錄音 `ref_voice.wav`）：本機 Whisper 切出 4 個 segments，內容沒漏但輸出簡體，還把「清楚發音」聽成「清除發音」；Groq 回傳 1 個 segment／55 個 words，直接是繁體，而且「清楚發音」正確。這段乾淨的中文短錄音和之後的固定語料測試，都支持讓 Groq 當速度優先的正式路線，faster-whisper 留作可靠的本機備援。
 
-維護、安裝、同步 LazyPack，或需要重現本次本機 Whisper / Groq 比較時，先讀：
+## 維護資料：可攜化與踩坑紀錄
 
-- `references/execution-notes.md`
+要維護、安裝、同步 LazyPack，或想重做本機 Whisper 與 Groq 的比較時，先讀 `references/execution-notes.md`。裡面有：
 
-這份文件保存：
-
-- 目前 `install.sh`（v1.4.0）的安裝結果，以及舊版 v1.2.0 安裝包的歷史紀錄。
-- `audio_to_md_auto.py`、`audio_to_md.py`、`audio_to_md_groq.py`、`audio_to_md_split.py`、`check_proofread.py` 的 LazyPack 內嵌方式。
-- 本人參考錄音 `ref_voice.wav` 的本機 Whisper / Groq 實測輸出與比較。
-- Groq-first、faster-whisper fallback 的優先序與失敗條件。
-- Groq API key、雲端上傳、segments 顆粒度、Python heredoc 內嵌等踩坑。
+- 目前 `install.sh`（v1.4.0）的安裝結果，以及舊版 v1.2.0 安裝包的歷史。
+- `audio_to_md_auto.py`、`audio_to_md.py`、`audio_to_md_groq.py`、`audio_to_md_split.py`、`check_proofread.py` 怎麼內嵌進 LazyPack。
+- 參考錄音 `ref_voice.wav` 在本機 Whisper 與 Groq 的實際輸出與對照。
+- 先 Groq、再 faster-whisper 的順序與各種失敗條件。
+- Groq API key、雲端上傳、segments 切分粗細、用 Python heredoc 內嵌等踩過的坑。
 
 ---
 
-## Agent Execution Notes：Phase 1 必須在可執行本機 runtime 的環境跑
+## Phase 1 要在跑得動本機程式的地方執行
 
-> **鐵則**：Phase 1 必須能讀取本機素材並執行 launcher；只有 Groq
-> fallback 才需要本地 Whisper turbo 模型（約 1.5GB）。任一 Agent 如果
-> 不能讀取本機路徑或不能執行 Terminal，就改用使用者電腦上的已安裝
-> launcher。上傳到對話不等於沙箱可執行 Phase 1。
+> **基本原則**：Phase 1 必須讀得到使用者電腦上的素材，也要能執行啟動器；需要本機 Whisper turbo 模型（約 1.5GB）的只有 Groq 失敗後的備援。任何 Agent 只要讀不到本機路徑、或不能開終端機，就請使用者用他電腦上已經裝好的啟動器。檔案上傳到對話裡，不代表沙箱就能跑 Phase 1。
 
-**絕對禁止的行為（會讓工具看起來壞掉、白繞一圈，正是 v1.0.3／v1.0.5 學員的鬼打牆）：**
-- ❌ 不要在沙箱裡 `pip install faster-whisper` ＋ 跑轉錄 ＋ 下載模型——**幾乎必然卡在 HuggingFace 被封、模型載不下來**。
-- ❌ 不要因為「使用者把檔案上傳了」就以為可以在沙箱轉。**上傳到對話 ≠ 能在沙箱做 Phase 1**，模型一樣下載不了。
-- ❌ 不要說「我幫你產生 audio_to_md.py」「我重寫一個腳本」——本機已用安裝包裝好引擎，別重造。
+**這幾件事絕對不要做**（做了只會讓工具看起來壞掉、白繞一大圈；v1.0.3、v1.0.5 的學員就是這樣一直鬼打牆）：
 
-**可直接執行的條件**：當前 Codex、Claude Code 或 AntiGravity 環境可使用本機終端、可讀取素材路徑，且有充足網路與磁碟空間時，可直接跑下方 bundled 腳本。否則使用專案或全域技能 `scripts/` 裡的 launcher，不因 Agent 不同改變產出格式。
+- ❌ 在沙箱裡 `pip install faster-whisper`、下載模型、硬跑轉錄——HuggingFace 多半被擋，模型根本載不下來。
+- ❌ 看到使用者上傳了影音檔，就以為沙箱可以轉。**檔案進了對話，沙箱還是做不了 Phase 1**，模型照樣下載不了。
+- ❌ 主動說要「幫你產生 audio_to_md.py」或「重寫一支腳本」——使用者電腦上的安裝包早就把引擎裝好了，不要重造。
 
-### 該回給使用者什麼（Windows，最重要）
+**什麼時候可以直接跑**：當前的 Codex、Claude Code 或 AntiGravity 能用本機終端機、讀得到素材路徑，網路與磁碟空間也夠，才直接執行下方的 bundled 腳本。不符合就改用專案或全域技能 `scripts/` 裡的啟動器；不論用哪個 Agent，產出格式都一樣。
 
-學員多半非技術背景，**首選「拖檔」、不要叫他打指令**。若正在標準四盒專案中工作，且專案已放置 `200_Reference/scripts/轉逐字稿.command` 或 `200_Reference/scripts/transcribe.command`，優先請使用者用專案內啟動器；否則用全域技能 `audio-to-md/scripts/` 裡的拖檔啟動器（Windows `transcribe.bat`、Mac `transcribe.command`）。安裝器不會自動在桌面放圖示；Windows 想放桌面可另跑 `scripts/place_desktop_launcher.ps1`。**素材不能上傳時不要用拖檔**，改用下方〈不能上傳的素材〉的 `--local-only` 指令。
+### 怎麼回覆使用者：Windows（最常見）
 
-例如使用者說：
-> 幫我把這段影片轉成逐字稿知識庫：C:\Users\USER\OneDrive\Desktop\meeting.mp4
-> （或：直接上傳了影片檔）
+學員大多不是技術背景，**優先教他拖檔，不要叫他打指令**。
 
-應回覆（**繁中、步驟化、首選拖檔**）：
-```text
-這段轉錄要在你自己的電腦上跑（免費、不花 token），我這邊的沙箱載不到語音模型。最簡單的做法：
+- 正在標準四盒專案裡工作，而且專案已經放了 `200_Reference/scripts/轉逐字稿.command` 或 `200_Reference/scripts/transcribe.command`：先請使用者用專案裡的啟動器。
+- 否則用全域技能 `audio-to-md/scripts/` 裡的拖檔啟動器：Windows 是 `transcribe.bat`，Mac 是 `transcribe.command`。
+- 安裝器不會自己在桌面放圖示；Windows 想放到桌面，可以另外執行 `scripts/place_desktop_launcher.ps1`。
+- **素材不能上傳時不要用拖檔**，改用〈不能上傳的素材〉那節的 `--local-only` 指令。
 
-【方法一 · 拖檔（推薦，不用打字）】
-1. 如果這是專案素材，先到專案的 `200_Reference/scripts/` 找啟動器；找不到時，打開安裝包（全域技能 audio-to-md）的 scripts 資料夾，用 transcribe.bat（或桌面上的「🎤 拖檔轉逐字稿」，如果你放過）。
-2. 把你的影片（meeting.mp4）直接拖到這個圖示上放開。
-3. 等它跑完（第一次會久一點），它會自動打開輸出資料夾。
-4. 把資料夾裡的「*_逐字稿知識庫.md」拖回來給我，我接著做校稿、段落摘要、全篇重點。
+假設使用者這樣說：
 
-【方法二 · 貼指令（如果找不到圖示）】
-開「命令提示字元」貼這行（路徑換成你的影片）：
-"%USERPROFILE%\.audio-to-md\audio-to-md.bat" "C:\Users\USER\OneDrive\Desktop\meeting.mp4"
+> 請把這支影片整理成逐字稿：C:\Users\USER\OneDrive\Desktop\meeting.mp4
+> （也可能是直接把影片檔上傳上來）
 
-這段錄音不能上傳到雲端（例如學生或客戶的錄音）時，不要拖檔，改貼：
-"%USERPROFILE%\.audio-to-md\audio-to-md.bat" --local-only "C:\Users\USER\OneDrive\Desktop\meeting.mp4"
-
-找不到 audio-to-md.bat，代表本機引擎還沒裝 → 先去你下載的安裝包資料夾，雙擊 install.bat 裝一次（只需一次），再回到方法一。
-```
-
-### Mac
+回覆要用繁體中文、分步驟、拖檔優先，例如：
 
 ```text
-這段轉錄要在你自己的 Mac 上跑（免費、不花 token）。
-最簡單：如果專案有 `200_Reference/scripts/轉逐字稿.command` 或 `200_Reference/scripts/transcribe.command`，先雙擊專案內啟動器，把影片拖進視窗按 Enter；否則雙擊全域技能 audio-to-md/scripts/ 裡的 transcribe.command。
-或開 Terminal 貼：audio-to-md "/Users/你/Desktop/meeting.m4a"
-（找不到 audio-to-md 指令時改貼：~/.codex/audio-to-md/audio-to-md "/Users/你/Desktop/meeting.m4a"）
-錄音不能上傳到雲端時，不要拖檔，改貼：audio-to-md --local-only "/Users/你/Desktop/meeting.m4a"
-跑完把輸出的「*_逐字稿知識庫.md」傳回來給我做 Phase 2。
-兩個指令都找不到 → 先到全域技能 audio-to-md/scripts/ 跑一次 install.sh。
+這段轉錄要在你自己的電腦上跑（免費，也不花 token）；我這邊的沙箱下載不了語音模型。最簡單的做法如下：
+
+【做法一：拖檔（推薦，完全不用打字）】
+1. 如果是專案素材，先看專案的 `200_Reference/scripts/` 裡有沒有啟動器；沒有的話，打開全域技能 audio-to-md 的 scripts 資料夾，找到 transcribe.bat（如果你放過桌面圖示，也可以用桌面上的「🎤 拖檔轉逐字稿」）。
+2. 把影片（meeting.mp4）直接拖到這個圖示上放開。
+3. 等它跑完（第一次會比較久），它會自動打開輸出資料夾。
+4. 把資料夾裡的「*_逐字稿知識庫.md」傳回來給我，我接著校稿、寫段落摘要和全篇重點。
+
+【做法二：貼一行指令（找不到圖示時）】
+打開「命令提示字元」，把下面這行貼進去，引號裡面換成你的檔案位置：
+"%USERPROFILE%\.audio-to-md\audio-to-md.bat" "C:\Users\你的名字\Desktop\週會錄音.mp4"
+
+如果這段錄音不能上傳到雲端（例如學生或客戶的錄音），不要拖檔，改貼：
+"%USERPROFILE%\.audio-to-md\audio-to-md.bat" --local-only "C:\Users\你的名字\Desktop\週會錄音.mp4"
+
+找不到 audio-to-md.bat，表示本機引擎還沒裝：到你下載的安裝包資料夾，雙擊 install.bat 裝一次（只要一次），再回到做法一。
 ```
 
-> 拿到使用者傳回的 `*_逐字稿知識庫.md` 後，直接進 Phase 2（校稿、段落摘要、全篇重點），**不需要原始音訊／影片**。
+### 怎麼回覆使用者：Mac
+
+```text
+這段轉錄要在你自己的 Mac 上跑（免費，也不花 token）。
+最簡單：專案裡如果有 `200_Reference/scripts/轉逐字稿.command` 或 `200_Reference/scripts/transcribe.command`，先雙擊專案裡的啟動器，把影片拖進視窗按 Enter；沒有的話，雙擊全域技能 audio-to-md/scripts/ 裡的 transcribe.command。
+也可以打開 Terminal 貼：audio-to-md "/Users/你的名字/Desktop/週會錄音.m4a"
+（系統說找不到 audio-to-md 時改貼：~/.codex/audio-to-md/audio-to-md "/Users/你的名字/Desktop/週會錄音.m4a"）
+錄音不能上傳到雲端時，不要拖檔，改貼：audio-to-md --local-only "/Users/你的名字/Desktop/週會錄音.m4a"
+跑完後把產生的「*_逐字稿知識庫.md」傳回來，我接著做 Phase 2。
+兩個指令都找不到的話，先到全域技能 audio-to-md/scripts/ 執行一次 install.sh。
+```
+
+> 使用者把 `*_逐字稿知識庫.md` 傳回來之後，直接開始 Phase 2（校稿、段落摘要、全篇重點），**用不到原本的錄音或影片**。
 
 ---
 
-## Step 1 — 找到本機啟動器（無 Terminal 權限時的共用 fallback）
+## Step 1：找到本機啟動器（Agent 沒有終端機時的共同做法）
 
-### 本機啟動器（安裝包 install.bat / install.sh 已裝好）
-- **專案內 Mac 拖檔**：標準四盒專案可優先使用 `200_Reference/scripts/轉逐字稿.command` 或 `200_Reference/scripts/transcribe.command`（專案裡的複本會改用下面的指令啟動器）
-- **Windows 拖檔**：全域技能 `scripts\transcribe.bat`（安裝器另存一份在 `%USERPROFILE%\.audio-to-md\transcribe.bat`；`place_desktop_launcher.ps1` 可把它放到桌面成「🎤 拖檔轉逐字稿.bat」）
-- **Windows 指令啟動器**：`%USERPROFILE%\.audio-to-md\audio-to-md.bat`
-- **Mac 拖檔**：全域技能 `scripts/transcribe.command`（雙擊；和 router 在同一個資料夾，直接用主版本）
-- **Mac 指令**：三 Agent 共用指令 `audio-to-md`（在 `~/.local/share/agent-tools/python-tools/bin/`；shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`），背後是 `~/.codex/audio-to-md/audio-to-md`。從技能資料夾安裝時，這個啟動器直接指向主版本 `scripts/audio_to_md_auto.py`，主版本更新後不必重裝
+安裝包的 `install.bat`／`install.sh` 會準備好下列啟動器：
 
-都不存在 → 請使用者先跑安裝包的 `install.bat` / `install.sh`（只需一次），**不要在沙箱重新產生腳本**。
+- **Mac 拖檔（專案內）**：標準四盒專案可以優先用 `200_Reference/scripts/轉逐字稿.command` 或 `200_Reference/scripts/transcribe.command`；專案裡的複本會改呼叫下面的指令啟動器。
+- **Mac 拖檔**：全域技能的 `scripts/transcribe.command`（雙擊使用；它和 router 在同一個資料夾，用的就是主版本）。
+- **Mac 指令**：三個 Agent 共用的 `audio-to-md` 指令，放在 `~/.local/share/agent-tools/python-tools/bin/`（shell 還沒載入時先 `source ~/.config/agent-tools/python-tools.env`），背後呼叫 `~/.codex/audio-to-md/audio-to-md`。從技能資料夾安裝時，這個啟動器直接指向主版本的 `scripts/audio_to_md_auto.py`，主版本更新後不必重裝。
+- **Windows 拖檔**：全域技能的 `scripts\transcribe.bat`。安裝器還會在 `%USERPROFILE%\.audio-to-md\transcribe.bat` 留一份；執行 `place_desktop_launcher.ps1` 可以把它放到桌面，名稱是「🎤 拖檔轉逐字稿.bat」。
+- **Windows 用指令**：`%USERPROFILE%\.audio-to-md\audio-to-md.bat`。
 
-### 進階：bundled 腳本（Codex／Claude／AntiGravity 任一可用本機終端的環境）
+上面一個都沒有，就請使用者先跑一次安裝包的 `install.bat`／`install.sh`（只需要一次）。**不要在沙箱裡重新產生腳本。**
+
+### 進階：直接跑 bundled 腳本（Codex、Claude、AntiGravity 任何能用本機終端機的環境）
+
 ```bash
 # 先確認本機已有 faster-whisper 執行環境：~/.codex/audio-to-md/venv（沒有就跑一次 scripts/install.sh，
 # 不要直接 pip install 到系統 Python）。router 走本機路線時會用共用指令 audio-to-md-python 的 venv。
@@ -263,28 +282,32 @@ python3 scripts/audio_to_md_auto.py "<音訊或影片>" -o "<輸出資料夾>"
 # 素材不能上傳：只用本機 faster-whisper
 python3 scripts/audio_to_md_auto.py "<音訊或影片>" -o "<輸出資料夾>" --local-only
 ```
-`--allow-cloud` 只在「沒有常駐同意檔、使用者這次明確說這段可以上傳」時才加，不當預設。
-> ⚠️ 第一次會下載 turbo 模型（~1.5GB）。**只要在 Desktop／網頁沙箱，這條一定失敗，不要嘗試——改回上面的本機啟動器。**
+
+`--allow-cloud` 只在「沒有常駐同意檔，但使用者這次明確說這段可以上傳」時才加，平常不要預設帶上。
+
+> ⚠️ 第一次執行會下載 turbo 模型（約 1.5GB）。**在 Desktop 或網頁版的沙箱裡，這條一定失敗，別試——回頭用上面的本機啟動器。**
 
 ---
 
-## Step 2 — 執行 Phase 1（Groq-first，失敗自動本機備援）
+## Step 2：執行 Phase 1（先 Groq，失敗自動改本機）
 
-學員端最簡單就是**拖檔啟動器**：標準四盒專案優先用 `200_Reference/scripts/` 內的專案啟動器；沒有專案啟動器時，用全域技能 `scripts/` 裡的 `transcribe.bat`（Windows）或 `transcribe.command`（Mac）。拖檔會照常駐同意檔決定是否上傳，**不能上傳的素材改用下面加 `--local-only` 的指令**。
-要手動下指令時（本機啟動器，**不是沙箱**）：
+對學員來說最簡單的仍是**拖檔啟動器**：標準四盒專案先用 `200_Reference/scripts/` 裡的專案啟動器，沒有的話用全域技能 `scripts/` 的 `transcribe.bat`（Windows）或 `transcribe.command`（Mac）。拖檔會照常駐同意檔決定要不要上傳，**不能上傳的素材請改用下面加了 `--local-only` 的指令**。
+
+需要自己下指令時（在使用者電腦的本機啟動器上執行，**不是在沙箱**）：
 
 ```bat
-:: Windows（路徑換成自己的檔；不加 -o 時輸出在影片旁）
+:: Windows：<音訊或影片> 換成檔案位置；沒給 -o 時，輸出放在原檔同一個資料夾
 "%USERPROFILE%\.audio-to-md\audio-to-md.bat" "<音訊或影片>"
 "%USERPROFILE%\.audio-to-md\audio-to-md.bat" --local-only "<音訊或影片>"
 ```
+
 ```bash
 # Mac（三 Agent 共用指令；找不到時用 ~/.codex/audio-to-md/audio-to-md）
 audio-to-md "<音訊或影片>"
 audio-to-md --local-only "<音訊或影片>"     # 素材不能上傳
 ```
 
-共用 auto router（第一次使用且尚無既有雲端上傳同意時，先確認一次；同意了才加 `--allow-cloud`）：
+直接呼叫共用的 auto router（第一次使用、而且還沒有任何雲端上傳同意時，先問一次；對方同意了才加 `--allow-cloud`）：
 
 ```bash
 python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_auto.py" \
@@ -293,148 +316,153 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_auto.py" \
   --language auto
 ```
 
-Groq 只收 flac、mp3、mp4、mpeg、mpga、m4a、ogg、wav、webm；其他格式（mov、mkv、mts、aiff、wma、aac、opus…）和超過 24 MB 的檔，會先用 ffmpeg 轉成 16kHz mono mp3 再上傳，暫存檔用完即刪。找不到 ffmpeg 時不上傳，直接改走本機。
+**Groq 收哪些檔**：只收 flac、mp3、mp4、mpeg、mpga、m4a、ogg、wav、webm。其他格式（mov、mkv、mts、aiff、wma、aac、opus 等）或超過 24 MB 的檔案，會先用 ffmpeg 轉成 16kHz 單聲道 mp3 再上傳，暫存檔用完就刪。電腦上沒有 ffmpeg 時不會上傳，直接改走本機。
 
-成功時會輸出 `engine_used=groq` 或 `engine_used=faster-whisper`。Groq
-成功的附加輸出包括：
+**跑完會看到什麼**：成功時印出 `engine_used=groq` 或 `engine_used=faster-whisper`。Groq 成功時另外會有：
 
-- `*_groq_逐字稿知識庫.md`（長稿是 `*_groq_逐字稿知識庫_part1ofN.md`… 加 `*_groq_長稿校稿說明.txt`）
+- `*_groq_逐字稿知識庫.md`（長稿則是 `*_groq_逐字稿知識庫_part1ofN.md` 等多個檔，再加一份 `*_groq_長稿校稿說明.txt`）
 - `*_groq.json`
 - `*_groq_manifest.json`
 
-要先看會走哪條路線、傳了哪些參數、不實際上傳或轉錄，加 `--dry-run`。
+想先確認會走哪條路線、帶了哪些參數，又不要真的上傳或轉錄，就加 `--dry-run`。
 
-若使用者要求比較兩個引擎，對同一個音檔各跑一次本機 Whisper 與 Groq，再對照：
+使用者想比較兩個引擎時，同一個音檔各用本機 Whisper 和 Groq 跑一次，再逐項對照：
 
-- 是否有漏字或多字。
-- 簡繁、標點與錯字數量。
-- 時間戳顆粒度是否適合後續校稿。
-- 是否可接受雲端上傳與 API 成本。
+- 有沒有漏字或多字。
+- 簡繁、標點與錯字各有多少。
+- 時間戳切得夠不夠細，適不適合之後逐段校稿。
+- 能不能接受上傳到雲端，以及 API 的費用。
 
-**輸入**：音訊（mp3/m4a/wav/flac/aac…）或影片（mp4/mov/mts/mkv/webm…，自動抽音軌）。
+**可以餵什麼檔**：音訊（mp3、m4a、wav、flac、aac 等）或影片（mp4、mov、mts、mkv、webm 等，音軌會自動取出）。
 
-| 旗標 | 效果 |
+| 旗標 | 作用 |
 |------|------|
-| `--local-only` | **素材不能上傳時必加**：只用本機 faster-whisper，無視 `--allow-cloud`、環境變數與常駐同意檔 |
-| `--engine faster-whisper` | 只走本機（`auto` 是 Groq 優先、失敗改本機；`groq` 只走 Groq） |
-| `--allow-cloud` | 這次確認可以上傳到 Groq（沒有常駐同意檔時才需要） |
-| `--local-model large-v3-turbo` | 本機模型，**預設、且建議固定用這個**（約 1.5GB，中文品質底線）。不要降級成 small/base |
-| `--groq-model whisper-large-v3-turbo` | Groq 模型（預設） |
-| `--language zh` | 指定語言（預設 `auto` 自動偵測） |
-| `--beam-size 1` | 本機更快（預設 5 品質較好） |
-| `--chunk-min 6` | 逐字稿每段約 N 分鐘（每段一個摘要空格） |
-| `--split-min 35` | 超過 N 分鐘自動分檔（兩條路線都適用；`0` 關閉） |
-| `--part-min 18` | 分檔時每檔約 N 分鐘 |
-| `--device cpu` | 預設 cpu（跨平台）；有 NVIDIA 可 `cuda` |
-| `--dry-run` | 只印路線與指令，不上傳、不轉錄 |
-| `--model`、`--auto` | 舊版啟動器的寫法照樣接受：`--model` 等於 `--local-model`（只影響本機路線），`--auto` 不改變行為 |
+| `--local-only` | **素材不能上傳時一定要加**：只跑本機 faster-whisper，`--allow-cloud`、環境變數和常駐同意檔都不理 |
+| `--engine faster-whisper` | 只走本機（預設 `auto` 是先 Groq、失敗改本機；`groq` 是只走 Groq） |
+| `--allow-cloud` | 確認這次可以上傳到 Groq（沒有常駐同意檔時才需要） |
+| `--local-model large-v3-turbo` | 本機模型；**這是預設值，也建議一直用它**（約 1.5GB，中文品質底線），不要換成 small 或 base |
+| `--groq-model whisper-large-v3-turbo` | Groq 模型（預設值） |
+| `--language zh` | 指定語言（預設 `auto`，由模型自己判斷） |
+| `--beam-size 1` | 讓本機跑快一點（預設 5，品質較好） |
+| `--chunk-min 6` | 逐字稿每隔幾分鐘開一個時間段（每段配一格摘要） |
+| `--split-min 35` | 錄音長於幾分鐘就自動拆檔（兩條路線都適用；設 `0` 關閉） |
+| `--part-min 18` | 拆檔時每個小檔約幾分鐘 |
+| `--device cpu` | 預設 cpu，各平台都能用；有 NVIDIA 顯示卡可以設 `cuda` |
+| `--dry-run` | 只印出路線和指令，不上傳也不轉錄 |
+| `--model`、`--auto` | 舊版啟動器的寫法照樣接受：`--model` 就是 `--local-model`（只影響本機路線），`--auto` 不會改變任何行為 |
 
-得到一份 `*_逐字稿知識庫.md`（＋ `*_manifest.json`）。
-
----
-
-## 長稿自動分檔（v1.2 — 治本「太長被 AI 摘要」）
-
-**為什麼**：長稿一次貼進一則回覆會撞輸出上限，AI 會偷偷改用「摘要」交差（時間戳掉、內文被壓縮）。這是**架構問題、不是提示詞能解**——解法是把「隔離」放在 Phase 1 的輸出。
-
-**行為**：轉錄時長**超過 35 分鐘**（`--split-min`）時，Phase 1 會自動把骨架切成多個 **約 18 分鐘**（`--part-min`）的短檔：`*_逐字稿知識庫_part1ofN.md`、`part2ofN.md`…＋一份 `*_長稿校稿說明.txt`（Groq 路線檔名多一段 `_groq`）。Groq 與本機兩條路線用同一支 `scripts/audio_to_md_split.py`，router 會把 `--split-min`／`--part-min` 傳給兩邊（`--dry-run` 可以看到）。短稿（≤35 分鐘）維持單檔、流程不變。關閉分檔：`--split-min 0`。
-
-**Phase 2 怎麼校（重點：一檔一次）**：
-- 一個 part 檔一次交給當前 Agent 校稿（校稿鐵律仍適用），校完跑 `check_proofread.py <part 原稿> <part 校稿> --final`，PASS 才**換下一個 part**；**不要一次貼多個 part**。
-- 每個 part 都短到能在一則回覆裡完整吐完 → 結構上不會被摘要。
-- 全部校完後，依 part 順序首尾相接＝完整逐字稿（時間戳連續，直接接）。
-
-> 這對任何缺少 subagent 或檔案分段寫入能力的 Agent UI 尤其重要：物理隔離由 Phase 1 把長稿切成短檔，不依賴某一 Agent 的 context 上限。
-
-## Step 3 — 當前 Agent 做 Phase 2（校稿＋摘要＋重點）
-
-> [!danger] 校稿鐵律（最重要，違反就是學員回報的「太長被 AI 摘要、掉時間戳、內文被改寫」）
-> 1. **逐字主體 100% 保留**：每個 `**[時間戳]**` 行都要留，內容一字不刪、不合併、不改寫、不潤飾。能動的只有：簡繁、確證錯字、補標點、合理斷句、（多人時）句首標講者。
-> 2. **斷句的硬邊界（可機械驗證）**：「合理斷句」＝只能在原句插入標點或換行，**不得增、刪、換任何一個字**。語助詞與口頭禪（嗯、然後、就是、那個、對對對）、重複、口吃、語病一律原樣保留。判準：把校稿後該行的標點與換行全部移除，必須與原稿該行去標點後**逐字相同**（僅簡繁、確證錯字、查證專名例外）。不同＝你刪改字了＝違規。
-> 3. **錯字的硬定義**：只限 Whisper 同音／形近誤聽（如 在/再、的/得、企業重心→勤業眾信）。說話者本人的重複、口吃、冗詞**不是錯字**，不得以「修錯字」名義刪改。
-> 4. **禁跨行搬移**：斷句／標點只能在同一 `**[時間戳]**` 行內進行，不得把某行的文字移到別的時間戳行底下。
-> 5. **🔸 不是刪改許可**：🔸 只代表該行可能有聽寫錯誤、要優先複核用字，處理權限與一般行完全相同——不得因「信心低」而刪除、濃縮或改寫整行；真的聽不清才標「（聽不清）」，不得自行補寫。
-> 6. **必須分段、且一次只輸出一段**：用 Edit 逐段填，**一次 Edit／一次回覆只能涵蓋一個 `## ⏱ 時間段`**。嚴禁在同一次輸出裡塞兩個以上時間段的逐字主體（即使你覺得「一次做完比較快」）——一次多段＝撞長度上限＝被截斷成摘要，這就是 bug 根因本身。處理完一段就停下等下一輪。某段單次放不下時，明說「本段過長，拆 a/b 續做」，嚴禁靜默縮寫帶過。
-> 7. **完工自檢（用腳本，不自己數）**：跑 `scripts/check_proofread.py <原稿> <_校稿.md>`。它檢查 (a) 校稿 `**[` 行數 **≥ 原稿**、**≥ 原稿開頭 YAML 的 `segments`**（分檔時就是該 part 的段數；不要拿 manifest.json 的全片總數比 part 檔），且每個時間戳都還在；(b) 逐字主體中文字數 **≥ 原稿 ×0.95**，任一 `## ⏱ 時間段` 掉 >10% 就判 FAIL，重做該段。講者標示、查證留痕、`⚠️ 專名待查證` 不計入字數。結果是 `RESULT=PASS` 才算通過。有共用 `python-tools-python` 時用它跑（內含 OpenCC，簡繁統一後才列逐字差異），否則用 `python3`。
-> 8. **逐段四數字回報**：每做完一段就跑一次腳本，把該段那一行「原稿行數／校稿行數／原稿字數／校稿字數」回報給使用者，該段是 OK 才進下一段。腳本列出的 `DIFF`（增字、刪字、長度不同的換字）逐一確認是確證錯字或查證專名（要有留痕），不是就改回原字。
-> 9. **交付順序鎖**：驗收唯一基準是「逐字主體」，不是摘要欄。必須先逐段完成全部時間段的逐字校稿並通過上述自檢，**最後**才填段落摘要與全篇重點，然後加 `--final` 再跑一次（佔位都換掉才會 PASS）。逐字未全段通過前就填摘要欄＝視為以摘要代替逐字＝未完成。
-
-先把 `*_逐字稿知識庫.md` 複製成 `*_逐字稿知識庫_校稿.md`（原檔不動），在校稿檔上依裡面提示完成：
-
-1. **校稿（兩層）**
-   - **Layer 1 語感校稿（鐵律不變）**：簡體→繁體（台灣用語）、修錯字、加標點、合理斷句、多人時標講者。**禁止**憑空改寫或新增講者沒說的內容；聽不清標「（聽不清）」，**不要編**。
-   - **Layer 2 專名查證（新增）**：語感層抓不到「自信地把生僻專名聽成同音常見詞」——替換後通順但事實錯（如 企業重心→勤業眾信、串上閒絲→川上賢司、Tina Selig→Seelig）。改用**語法角色**而非信心分數篩候選：
-     - 句子主語且後接需要行為者的動詞（「XX 觀察到…」）
-     - 後接稱謂／類別詞（XX 教授・公司・遊戲・書）
-     - 前有「叫做」「就是」等引介
-     - 你對其真實性沒高把握的人名/地名/品牌/書名/機構
-     - 標了 🔸（Phase 1 低信心）的片段優先複核
-     篩出候選（通常 5-20 個）→ 逐一 **WebSearch 查證**：
-     - 查到更可信版本 → 修正並**留痕**：`（查證：原聽寫「企業重心」→「勤業眾信」）`
-     - 查不到 → 保留原字 + 標 `⚠️ 專名待查證`，交使用者判斷
-     - **無 WebSearch 可用 → 全部標 `⚠️ 專名待查證`，不要憑空猜改**
-     > 關鍵：修正**必須有外部查證依據＋全程留痕**——不違背「禁止憑空編造」，只是補上「可查證後修正」這一塊。篩選用語法角色避免每個詞都搜尋浪費 token。
-2. **段落摘要**：每個 `## ⏱ 時間段` 下的 `段落摘要` 空格，填 2-3 句重點 ＋ 4-8 關鍵字。
-3. **全篇重點**：最後的 `重點 / 待辦 / 金句` 空格填好；沒有待辦就寫「無」，不要留著「（若有）」。`--final` 會擋下沒填或被整欄刪掉的摘要、關鍵字、重點、待辦、金句欄。
-
-只替換 placeholder 內容；時間戳、段落標題不動。**長逐字稿一律分段處理（見上方鐵律），禁止單趟全文重寫。**
-🔸 標記 = Phase 1 模型對該片段信心較低，請優先複核（含可能的聽寫錯誤）。
-低信心**不是**刪除或精簡的理由——🔸 行同樣適用「逐字主體 100% 保留」，只能改同音錯字／查證專名（留痕），內容一字不可少。
+產出是一份 `*_逐字稿知識庫.md`，外加 `*_manifest.json`。
 
 ---
 
-## Step 4 — 存檔（不覆寫原檔，保留 ground truth）
+## 長稿自動拆檔（v1.2 起，從結構上解決「太長就被 AI 摘要」）
 
-校稿輸出到**新檔** `{主題}_逐字稿知識庫_校稿.md`，**不要覆寫 Phase 1 原檔**。原檔（含全部原始時間戳與字數）是自檢的唯一可信對照源——一旦覆寫，「逐字有沒有變少」就永遠驗不出來（`check_proofread.py` 遇到原稿和校稿是同一個檔會直接拒絕）。交付前跑：
+**為什麼要拆**：整份長稿塞進一次回覆，會碰到輸出長度上限，AI 就可能偷偷改交摘要——時間戳不見、內容被壓短。這是架構上的問題，靠提示詞擋不住；解法是在 Phase 1 輸出時就把稿子隔開。
+
+**怎麼拆**：錄音**長於 35 分鐘**（`--split-min`）時，Phase 1 會把骨架拆成好幾個 **約 18 分鐘**（`--part-min`）的小檔：`*_逐字稿知識庫_part1ofN.md`、`part2ofN.md`……，另附一份 `*_長稿校稿說明.txt`（Groq 路線的檔名中間多一段 `_groq`）。兩條路線共用同一支 `scripts/audio_to_md_split.py`，router 會把 `--split-min`／`--part-min` 同時傳給兩邊（加 `--dry-run` 就看得到）。35 分鐘以內的短稿照舊只有一個檔，流程不變。不想拆就設 `--split-min 0`。
+
+**Phase 2 怎麼校這些小檔（一次一個）**：
+
+- 一個 part 檔交給當前 Agent 校一次（下方的校稿規則照樣適用）。校完執行 `check_proofread.py <part 原稿> <part 校稿> --final`，結果 PASS 才**換下一個 part**；**不要把幾個 part 一起貼上去**。
+- 每個 part 都短到能在一次回覆裡完整輸出，結構上就不會被摘要。
+- 全部校完後，照 part 編號順序頭尾相連，就是整份逐字稿（時間戳本來就連續，直接接上即可）。
+
+> 對沒有 subagent、也不能分段寫檔的 Agent 介面來說，這點特別重要：隔離靠的是 Phase 1 先把長稿拆成小檔，不必依賴哪個 Agent 的 context 上限。
+
+## Step 3：當前 Agent 做 Phase 2（校稿、摘要、重點）
+
+> [!danger] 校稿規則（最重要；違反了就會發生學員回報的「太長被 AI 摘要、時間戳不見、原話被改寫」）
+> 1. **逐字內容一字不少**：每一行 `**[時間戳]**` 都要留著，行內的話不刪、不併到別行、不改寫、不修飾成書面語。可以動的只有：簡體轉繁體、確定的錯字、補標點、合理斷句，以及多人對話時在句首標出講者。
+> 2. **斷句有明確界線，可以用機器檢查**：「合理斷句」只能在原句裡插入標點或換行，**一個字都不能增加、刪除或替換**。語助詞和口頭禪（嗯、然後、就是、那個、對對對）、重複、口吃、說錯的地方都原樣保留。檢查方法：把校稿後那一行的標點和換行全部拿掉，必須跟原稿那一行拿掉標點後**逐字相同**（只有簡繁、確定的錯字、查證過的專有名詞例外）。不一樣，就表示你增刪了字，違規。
+> 3. **錯字的定義很窄**：只算 Whisper 把同音或字形相近的字聽錯（例如 在／再、的／得、企業重心→勤業眾信）。講者自己的重複、口吃、贅詞**不是錯字**，不能拿「修錯字」當理由刪掉或改掉。
+> 4. **不准跨行搬字**：斷句和加標點都只能在同一行 `**[時間戳]**` 裡進行，不能把一行的字搬到另一個時間戳下面。
+> 5. **🔸 不是可以刪改的許可**：🔸 只表示這一行可能有聽錯的字，要先檢查用字，處理權限跟一般行完全一樣——不能因為「把握低」就刪掉、縮短或改寫整行。真的聽不清楚才標「（聽不清）」，不能自己補寫。
+> 6. **一段一段處理，一次只輸出一段**：用 Edit 逐段填，**一次 Edit、一次回覆只能涵蓋一個 `## ⏱ 時間段`**。就算覺得一次做完比較快，也絕不在同一次輸出裡放兩個以上時間段的逐字內容——放多段就會撞到長度上限、被截成摘要，這正是這個問題的根源。做完一段就停，等下一輪再繼續。某一段一次放不下時，直接說「本段過長，拆 a/b 續做」，絕不默默縮短帶過。
+> 7. **用腳本自檢，不要自己數**：執行 `scripts/check_proofread.py <原稿> <_校稿.md>`。它會檢查：(a) 校稿裡 `**[` 開頭的行數**不少於原稿**，也**不少於原稿開頭 YAML 的 `segments`**（拆檔時就是那個 part 的段數，不要拿 manifest.json 裡整支錄音的總數去比 part 檔），而且每個時間戳都還在；(b) 逐字內容的中文字數**至少是原稿的 0.95 倍**，任何一個 `## ⏱ 時間段` 少了一成以上（超過 10%）就判 FAIL，那一段要重做。講者標示、查證紀錄和 `⚠️ 專名待查證` 不算進字數。看到 `RESULT=PASS` 才算過關。有共用的 `python-tools-python` 就用它跑（內含 OpenCC，會先統一簡繁再列逐字差異），沒有就用 `python3`。
+> 8. **每段回報四個數字**：每做完一段就跑一次腳本，把那一段的「原稿行數／校稿行數／原稿字數／校稿字數」回報給使用者，那段 OK 才進下一段。腳本列出的每一個 `DIFF`（多出來的字、少掉的字、長度不同的替換）都要確認是確定的錯字或查證過的專名，而且留有紀錄；不是的話就改回原字。
+> 9. **交付順序鎖死**：驗收只看「逐字內容」，不看摘要欄。一定要先把所有時間段的逐字校稿做完並通過上面的自檢，**最後**才填段落摘要和全篇重點，再加 `--final` 跑一次（佔位文字全部換掉才會 PASS）。逐字內容還沒全部通過就先填摘要欄，一律視為拿摘要頂替逐字，等於沒完成。
+
+先把 `*_逐字稿知識庫.md` 複製成 `*_逐字稿知識庫_校稿.md`（原檔不動），之後都在校稿檔上照檔內提示完成：
+
+1. **校稿分兩層**
+   - **第一層：語句**（上面的規則不變）。簡體轉繁體（台灣用語）、改錯字、補標點、合理斷句，多人對話時標講者。**不准**憑空改寫，也不准加上講者沒說的話；聽不清楚就標「（聽不清）」，**絕不自己編**。
+   - **第二層：專有名詞查證**。語句層抓不到一種錯：模型很有把握地把少見的專有名詞寫成發音相近的常見詞，讀起來通順、事實卻錯了（例如 企業重心→勤業眾信、串上閒絲→川上賢司、Tina Selig→Seelig）。挑候選時看這個詞在句子裡扮演什麼角色，而不是看信心分數：
+     - 當主詞，後面接的是要有人去做的動作（「XX 觀察到…」）
+     - 後面跟著身分或類別詞（XX 教授・公司・遊戲・書）
+     - 前面有「叫做」「就是」這類帶出名稱的詞
+     - 你自己也沒把握真的存在的人名、地名、品牌、書名、機構
+     - 標了 🔸（Phase 1 把握低）的片段，優先檢查
+
+     候選通常有 5 到 20 個，逐一用 **WebSearch 查證**：
+     - 查到更可信的寫法：改正，並**留下紀錄**，例如 `（查證：原聽寫「企業重心」→「勤業眾信」）`
+     - 查不到：保留原字，加註 `⚠️ 專名待查證`，交給使用者判斷
+     - **沒有 WebSearch 可以用：全部加註 `⚠️ 專名待查證`，不要憑感覺猜改**
+
+     > 重點：每一處修改都**要有外部查證依據，而且全程留下紀錄**。這沒有違反「不准憑空編造」，只是補上「查證過才能改」這一塊；用句中角色篩選候選，則是為了不必每個詞都去搜尋、浪費 token。
+2. **段落摘要**：每個 `## ⏱ 時間段` 底下的「段落摘要」欄，寫 2 到 3 句重點，加上 4 到 8 個關鍵字。
+3. **全篇重點**：文末的「重點 / 待辦 / 金句」欄要填好；沒有待辦就寫「無」，不要留著「（若有）」。`--final` 會擋下沒填或被整欄刪掉的摘要、關鍵字、重點、待辦、金句欄。
+
+只替換佔位文字；時間戳和時間段標題都不動。**長逐字稿一定分段處理（見上面的規則），不准一次把全文重寫。**
+
+🔸 表示 Phase 1 的模型對這一句比較沒把握，請先檢查（可能有聽錯的字）。但把握低**不是**刪減的理由：🔸 行一樣要逐字保留，只能改同音錯字或查證過的專名（並留紀錄），內容一個字都不能少。
+
+---
+
+## Step 4：另存新檔（原檔不覆寫，留作對照基準）
+
+校好的內容存成**新檔** `{主題}_逐字稿知識庫_校稿.md`，**不要覆寫 Phase 1 的原檔**。原檔保留了所有原始時間戳和字數，是自檢唯一可信的對照；一旦覆寫，「逐字有沒有變少」就再也驗不出來（`check_proofread.py` 發現原稿和校稿是同一個檔，會直接拒絕執行）。交付前執行：
 
 ```bash
 python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/check_proofread.py" "<原稿.md>" "<原稿>_校稿.md" --final
 ```
 
-`RESULT=PASS` 才算完成；回報時附上腳本的段落四數字與 RESULT 行。全部通過後，才可由使用者決定是否刪除原檔。
+看到 `RESULT=PASS` 才算完成；回報時附上腳本輸出的每段四個數字和 RESULT 那一行。全部通過之後，原檔要不要刪由使用者決定。
 
-- **自適應專案收納 (Adaptive Project Path Routing)**: 當在標準四盒專案（含有 `100_Todo/`）下執行時：
-  - **過程素材與臨時檔** 應置於相對路徑 `100_Todo/drafts/<任務名>/`。
-  - **產出逐字稿與校稿成品** 應直接置於 `100_Todo/projects/<任務名>/` 底下，**不得建立額外的 `output/` 中間層**。
-  - 執行 Phase 1 轉錄時，應指定輸出路徑旗標為 `-o 100_Todo/projects/<任務名>/`。
+**放在專案裡時的存放位置**：在標準四盒專案（有 `100_Todo/`）裡執行時——
+
+- 過程中的素材與暫存檔放 `100_Todo/drafts/<任務名>/`。
+- 逐字稿與校稿成品直接放 `100_Todo/projects/<任務名>/`，**不要再多開一層 `output/`**。
+- 執行 Phase 1 時，用 `-o 100_Todo/projects/<任務名>/` 指定輸出位置。
 
 ---
 
-## 和家族串接（完整 RAG 進料）
-一場「有投影片＋有講解」的課程錄影：
-1. `audio-to-md` → 講解的逐字稿知識庫
-2. `vlm-to-md`（投影片截圖的視覺）／`doc-to-md`（PDF、簡報檔、文件的文字）
-3. 合併 → 聲音＋圖＋文字都進得了 RAG
+## 跟同系列工具一起用（完整的 RAG 素材）
+
+一堂有投影片也有講解的課程錄影，可以這樣拆：
+
+1. `audio-to-md` → 講解內容的逐字稿知識庫
+2. `vlm-to-md` 處理投影片截圖的畫面，`doc-to-md` 處理 PDF、簡報檔與文件裡的文字
+3. 三份合在一起，聲音、圖片、文字就都能進 RAG
 
 ---
 
 ## 疑難排解
 
-| 問題 | 解法 |
-|------|------|
-| 沙箱裡 `pip install` / 下載模型失敗（HuggingFace 被封） | **預期內，別重試**。Desktop／網頁本來就轉不了。改請使用者在自己電腦用專案 `200_Reference/scripts/` 啟動器、全域技能 `scripts/` 的拖檔啟動器或指令啟動器跑 Phase 1 |
-| 使用者貼了 `C:\...` 或 `/Users/...` 本機路徑，或直接上傳了影音檔 | 兩種都一樣：請他優先用專案 `200_Reference/scripts/` 啟動器；沒有專案啟動器時，再用全域技能 `scripts/` 的 `transcribe.bat`／`transcribe.command` 或指令啟動器產生 `*_逐字稿知識庫.md`，再傳回來做 Phase 2。**不要在沙箱嘗試轉錄** |
-| 素材不能上傳到雲端 | 不要拖檔；改用指令加 `--local-only`（Mac `audio-to-md --local-only "<檔>"`，Windows `audio-to-md.bat --local-only "<檔>"`）。第一行要印出 `local-only=yes upload=no` |
-| 拖檔啟動器說「找不到本機引擎」 | 本機 venv 或 router 不在。到全域技能 `audio-to-md/scripts/` 跑一次 `install.sh`（Windows `install.bat`）；新版啟動器會先找同資料夾的 router，再找 `~/.codex/audio-to-md/audio-to-md` |
-| 安裝時提示 Python 不相容 | 請安裝 Python 3.12，關閉 Terminal/視窗後重跑 `install.sh` / `install.bat` |
-| 第一次很久 | 在下載 turbo 模型（~1.5GB）；之後就快。請耐心等，不要因此改用小模型 |
-| 轉錄字有點糙 | 正常，turbo 已是品質底線；剩下交由當前 Agent 依 Phase 2 契約校稿修正 |
-| 本機 Whisper 與 Groq 哪個比較好 | 正式轉錄預設 Groq；它通常更快，繁中與標點也較接近可讀狀態。Groq 無法使用或素材要求 local-only 時，改用 faster-whisper |
-| Groq 找不到 API key | 檢查 `GROQ_API_KEY` 或 `~/.codex/secrets/groq_api_key`；不要把 key 寫進 repo、Obsidian 或聊天 |
-| Groq 不能用於這段音訊 | 立即 fallback 到本機 faster-whisper，並回報 router 印出的 `reason=groq-exit-N: …`（key／API／網路／額度／模型／上傳的實際原因）；素材是 local-only 時一開始就該加 `--local-only` |
-| 機器很慢/記憶體小 | 用 `--beam-size 1` 加速；`--compute-type int8` 已是預設。**仍維持 turbo 模型** |
-| 影片轉不出聲音 | 確認影片有音軌；faster-whisper 內含 PyAV 可直接抽，不需系統 ffmpeg |
-| 多人對話分不出講者 | Whisper 不做語者分離；Phase 2 由當前 Agent 依語氣／內容標講者 |
-| 轉錄出的 MD 檔太短、只有十幾分鐘（或少於實際長度） | **檢查音訊下載的完整性**。這通常不是 Groq/Whisper 限制，而是下載腳本（如使用 `curl`）在下載大檔案時遇到網路中斷。但轉碼工具（如 `ffmpeg`）仍會成功將截斷後的檔案轉成 MP3 且不報錯。解法：在下載腳本中比對 `Content-Length` Headers 以確保檔案大小完全一致，或使用自動重試機制。 |
+| 狀況 | 怎麼處理 |
+|------|----------|
+| 在沙箱裡 `pip install` 或下載模型失敗（HuggingFace 被擋） | **這是預期中的，不要重試**。Desktop 和網頁版本來就轉不了；請使用者在自己的電腦上，用專案 `200_Reference/scripts/` 的啟動器、全域技能 `scripts/` 的拖檔啟動器或指令啟動器跑 Phase 1 |
+| 使用者貼了 `C:\...` 或 `/Users/...` 這類本機路徑，或直接上傳了影音檔 | 兩種情況處理方式相同：先請他用專案 `200_Reference/scripts/` 的啟動器；專案沒有啟動器時，再用全域技能 `scripts/` 的 `transcribe.bat`／`transcribe.command` 或指令啟動器產生 `*_逐字稿知識庫.md`，傳回來做 Phase 2。**不要在沙箱裡嘗試轉錄** |
+| 素材不能上傳到雲端 | 不要用拖檔；改用指令並加 `--local-only`（Mac：`audio-to-md --local-only "<檔>"`，Windows：`audio-to-md.bat --local-only "<檔>"`）。第一行必須印出 `local-only=yes upload=no` |
+| 拖檔啟動器顯示「找不到本機引擎」 | 本機 venv 或 router 不在。到全域技能 `audio-to-md/scripts/` 執行一次 `install.sh`（Windows 是 `install.bat`）；新版啟動器會先找同一資料夾的 router，再找 `~/.codex/audio-to-md/audio-to-md` |
+| 安裝時說 Python 版本不相容 | 安裝 Python 3.12，關掉 Terminal 或視窗後重新執行 `install.sh`／`install.bat` |
+| 第一次跑很久 | 正在下載 turbo 模型（約 1.5GB），之後就會變快。請耐心等，不要因此改用小模型 |
+| 轉出來的字有點粗糙 | 正常；turbo 已經是品質底線，其餘交給當前 Agent 照 Phase 2 的規則校正 |
+| 本機 Whisper 和 Groq 哪個好 | 正式轉錄預設用 Groq，通常比較快，繁體與標點也比較接近能直接讀的樣子。Groq 不能用或素材規定只能本機時，改用 faster-whisper |
+| Groq 找不到 API key | 檢查 `GROQ_API_KEY` 或 `~/.codex/secrets/groq_api_key`；金鑰不要寫進 repo、Obsidian 或對話裡 |
+| Groq 不能處理這段音訊 | 立刻改用本機 faster-whisper，並回報 router 印出的 `reason=groq-exit-N: …`（金鑰／API／網路／額度／模型／上傳的實際原因）；如果素材本來就只能本機，一開始就該加 `--local-only` |
+| 電腦很慢或記憶體不大 | 加 `--beam-size 1` 加速；`--compute-type int8` 本來就是預設。**模型仍然用 turbo** |
+| 影片轉不出聲音 | 先確認影片有音軌；faster-whisper 內建 PyAV，可以直接取出音軌，不需要系統的 ffmpeg |
+| 多人對話分不出誰在說話 | Whisper 不會區分講者；Phase 2 由當前 Agent 依語氣和內容標出講者 |
+| 產生的 MD 太短，只有十幾分鐘（比實際長度短） | **先檢查音訊檔有沒有下載完整**。這通常不是 Groq 或 Whisper 的限制，而是下載腳本（例如用 `curl`）抓大檔時網路中斷；轉碼工具（例如 `ffmpeg`）照樣能把截斷的檔轉成 MP3 而且不報錯。解法：下載腳本比對 `Content-Length` 標頭，確認檔案大小完全一致，或加上自動重試 |
 
 ## 解除安裝
 
-本機引擎可以整個移除，技能本身（共用主版本）不受影響，之後重跑安裝器就能裝回來。
+本機引擎可以整個移除，技能本身（共用主版本）不受影響，之後再跑一次安裝器就能裝回來。
 
-- Mac：把 `~/.codex/audio-to-md/` 整個移到垃圾桶（裡面有 venv、啟動器與雲端上傳同意檔）。若安裝時在 `~/.zshrc`（或 `~/.bash_profile`、`~/.bashrc`）加過 `# audio-to-md` 那兩行 PATH，一併刪掉；有共用 loader 的電腦不會加這兩行。
-- Windows：刪掉 `%USERPROFILE%\.audio-to-md\` 資料夾；桌面若有放 `transcribe.bat` 也一起刪。
-- 本機模型（約 1.5 GB）在 HuggingFace 快取：`~/.cache/huggingface/hub/` 底下名稱含 `faster-whisper-large-v3-turbo` 的資料夾（Windows 在 `%USERPROFILE%\.cache\huggingface\hub\`）。其他工具也可能共用這個快取，確定沒在用再刪。
-- Groq 的 API key 存在 `~/.codex/secrets/`，其他技能也會用到，解除安裝時不要刪。
+- **Mac**：把 `~/.codex/audio-to-md/` 整個資料夾移到垃圾桶（裡面有 venv、指令啟動器和雲端上傳同意檔）。如果安裝時在 `~/.zshrc`（或 `~/.bash_profile`、`~/.bashrc`）加過 `# audio-to-md` 那兩行 PATH 設定，也一併刪掉；有共用 loader 的電腦不會加這兩行。
+- **Windows**：刪除 `%USERPROFILE%\.audio-to-md\` 資料夾；桌面上如果放過 `transcribe.bat`，也一起刪。
+- **本機模型**（約 1.5GB）在 HuggingFace 的快取裡：`~/.cache/huggingface/hub/` 底下名稱含 `faster-whisper-large-v3-turbo` 的資料夾（Windows 在 `%USERPROFILE%\.cache\huggingface\hub\`）。其他工具可能也共用這個快取，確定沒在用再刪。
+- **Groq 的 API key** 存在 `~/.codex/secrets/`，其他技能也會用到，解除安裝時不要刪。
 AGENT_LAZYPACK_AUDIO_TO_MD_SKILL_MD_0E95F5A366
 
 # audio-to-md/references/execution-notes.md
@@ -778,317 +806,250 @@ AGENT_LAZYPACK_AUDIO_TO_MD_REFERENCES_EXECUTION_NOTES_MD_F65D5054D2
 # audio-to-md/references/usage-guide.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/references/usage-guide.md")"
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/references/usage-guide.md" <<'AGENT_LAZYPACK_AUDIO_TO_MD_REFERENCES_USAGE_GUIDE_MD_08E0917ECC'
-# audio-to-md 參考：三 Agent 共用 Phase 2 指引
+# audio-to-md 參考：Phase 2 做法（Codex、Claude、AntiGravity 共用）
 
-逐字稿骨架 `*_逐字稿知識庫.md` 可由 Groq Whisper 或本機 faster-whisper 產生（帶時間戳）。正式 Phase 1 固定 Groq-first；Groq 缺 key、驗證失敗、API／網路／額度／模型／上傳失敗時，立即 fallback 到 faster-whisper。Groq 會上傳音檔；若使用者／專案尚未同意，只在第一次使用前確認一次。素材不能上傳時，Phase 1 一律加 `--local-only`（只跑本機，無視常駐同意檔）。
+## 骨架從哪裡來
 
-不論 Phase 1 來源是哪一個，輸出 Markdown 後的 Phase 2 完全相同。當前 Codex、Claude 或 AntiGravity 在 Phase 2 都做三件事：
+帶時間戳的骨架 `*_逐字稿知識庫.md` 可能出自 Groq Whisper，也可能出自本機 faster-whisper。
 
-## 1. 校稿（兩層；最重要）
-### Layer 1 — 語感校稿（鐵律不變）
-對每段時間戳逐字做：
-- 簡體 → 繁體（台灣用語）。
-- 修 Whisper 錯字、加標點、合理斷句。斷句只能在同一個 `**[時間戳]**` 行內加標點或換行：每個時間戳行都要留，不合併、不跨行搬字（鐵律全文見 `SKILL.md`〈Step 3〉）。
-- 多人對話：依語氣／內容標講者（如 **講者A：** / **講者B：**），Whisper 不做語者分離。
-- **鐵律**：只做上述。**禁止**憑空改寫語意或新增講者沒說的話；聽不清標「（聽不清）」，**絕不編造**。
+- 正式的 Phase 1 固定先試 Groq。Groq 沒有金鑰、金鑰驗證不過，或是 API、網路、額度、模型、上傳任何一環出錯，就馬上改用 faster-whisper。
+- 用 Groq 代表音檔會上傳。使用者或專案還沒同意過的話，第一次用之前問一次。
+- 素材不能上傳時，Phase 1 一定要加 `--local-only`：只跑本機，常駐同意檔也不看。
 
-### Layer 2 — 專名查證（新增；解決「自信地把生僻專名聽成同音常見詞」）
-語感層抓不到「替換後通順但事實錯」的專名（企業重心→勤業眾信、串上閒絲→川上賢司、鬼舞者→鬼武者、Tina Selig→Seelig）。
-這是 ASR 機率特性：生僻人名/機構/譯名在模型候選裡沒有正確答案，機率集中到常見同音詞，信心反而很高（avg_logprob 看起來健康）——**不是不確定，是自信地選錯**，所以靠語感與信心分數都抓不到。
-做法：用**語法角色**篩候選（與信心分數無關）——
-- 句子主語且後接需要行為者的動詞；後接稱謂/類別詞（XX 教授・公司・遊戲・書）；前有「叫做」「就是」引介；你對其真實性沒高把握的人名/地名/品牌/書名/機構；標 🔸 的片段優先。
-篩出候選（通常 5-20 個）→ 逐一 **WebSearch 查證**：查到更可信版本→修正並留痕 `（查證：原「企業重心」→「勤業眾信」）`；查不到→保留原字＋標 `⚠️ 專名待查證`；無 WebSearch→全部標 `⚠️ 專名待查證`，不憑空猜改。
-**修正必須有外部依據＋留痕**（精細化鐵律而非放寬：使用者隨時看得到「改了什麼、為什麼」）。
-🔸 = Phase 1 低信心片段（avg_logprob 偏低），優先複核。
+不管骨架是哪個引擎產生的，拿到 Markdown 之後的 Phase 2 都一樣。當前的 Codex、Claude 或 AntiGravity 要做下面三件事。
 
-## 2. 段落摘要
-每個 `## ⏱ 時間段` 下的 `段落摘要` 空格：填 2-3 句該段重點 ＋ 4-8 個檢索關鍵字。
+## 一、校稿（分兩層，最重要）
 
-## 3. 全篇重點
-最後 `重點 / 待辦 / 金句` 空格：3-5 個重點、待辦／行動項（沒有就寫「無」）、1-3 句可摘金句。`check_proofread.py --final` 會擋下留著佔位或被刪掉的欄位。
+### 第一層：把語句校順
 
-## 規則
-- 引擎路由只影響 Phase 1；文字輸出後不要切換成 video-processing 的字幕工作流。
-- 正式轉錄優先 Groq；Groq 無法使用或素材要求 local-only 時，自動改用 faster-whisper。只有缺少既有雲端上傳同意時才在第一次使用前確認。
-- 只替換 placeholder 內容；時間戳、段落標題、frontmatter 不動。
-- 長逐字稿分段處理、可多輪；每段做完跑 `scripts/check_proofread.py <原稿> <校稿>` 回報該段四個數字，交付前加 `--final` 再跑一次，`RESULT=PASS` 才算完成。
-- 繁中（台灣用語）。
-- 校稿是「花少量 token 的判斷活」——轉錄（重活）已由 Groq-first
-  auto router 完成；Groq 無法使用時才由本機 faster-whisper 接手。
+每一行時間戳都逐字處理：
 
-## 引擎比較基準
+- 簡體換成繁體（台灣用語）。
+- 改掉 Whisper 聽錯的字、補標點、合理斷句。斷句只能在同一行 `**[時間戳]**` 裡加標點或換行：每一行時間戳都要留著，不合併，也不把字搬到別行（完整規則在 `SKILL.md`〈Step 3〉）。
+- 多人對話時，依語氣和內容標出講者（例如 **講者A：**、**講者B：**）；Whisper 本身不會分辨講者。
+- 能做的就只有上面這些。**不准**改動原意，也不准替講者加話；聽不清楚就標「（聽不清）」，**絕對不要自己編**。
 
-同一份音檔若需要比較本機 Whisper 與 Groq，依序看：
+### 第二層：查證專有名詞
 
-- 完整性：是否漏字、多字、吞掉語助詞或時間戳行。
-- 正確性：是否有同音錯字、簡繁錯誤、專名錯誤。
-- 可讀性：標點、斷句、繁中輸出是否接近可校稿狀態。
-- 時間戳：segments 是否足夠細，是否適合後續逐段校稿。
-- 隱私與成本：是否可接受雲端上傳、API key 與服務成本。
+第一層抓不到一種錯：讀起來很通順，事實卻不對的專有名詞，例如 企業重心→勤業眾信、串上閒絲→川上賢司、鬼舞者→鬼武者、Tina Selig→Seelig。
 
-本人參考錄音 `ref_voice.wav`（14 秒）實測：本機 Whisper 完整但輸出簡體，且將「清楚發音」聽成「清除發音」；Groq 直接輸出繁中並正確辨識「清楚發音」。因此目前正式路由以 Groq 優先，faster-whisper 作為本機 fallback。
+會這樣是語音辨識的機率特性造成的：少見的人名、機構或譯名，根本不在模型的候選字裡，機率就集中到發音相近的常見詞上，而且模型對它很有把握（avg_logprob 看起來很正常）。換句話說，**模型不是猶豫，而是很有自信地選錯**，所以光靠語感或信心分數都抓不出來。
+
+挑候選時看這個詞在句子裡扮演的角色，跟信心分數無關：
+
+- 當主詞，而且後面接的是要有人去做的動作；
+- 後面跟著身分或類別詞（XX 教授・公司・遊戲・書）；
+- 前面有「叫做」「就是」把它帶出來；
+- 你自己也不確定真的存在的人名、地名、品牌、書名、機構；
+- 標了 🔸 的片段，優先看。
+
+候選通常有 5 到 20 個，逐一用 **WebSearch 查**：
+
+- 查到更可信的寫法就改，並留下紀錄，例如 `（查證：原「企業重心」→「勤業眾信」）`；
+- 查不到就保留原字，加註 `⚠️ 專名待查證`；
+- 沒有 WebSearch 可用，就全部加註 `⚠️ 專名待查證`，不要憑感覺改。
+
+**每一處修改都要有外部依據，而且留下紀錄。** 這是把規則講得更精確，不是放寬：使用者隨時看得到改了什麼、為什麼改。
+
+🔸 代表 Phase 1 對這一段比較沒把握（avg_logprob 偏低），請先檢查。
+
+## 二、段落摘要
+
+每個 `## ⏱ 時間段` 底下的「段落摘要」欄：寫 2 到 3 句這一段的重點，再列 4 到 8 個方便搜尋的關鍵字。
+
+## 三、全篇重點
+
+文末的「重點 / 待辦 / 金句」欄：3 到 5 個重點、待辦或行動項目（沒有就寫「無」），以及 1 到 3 句值得摘錄的話。`check_proofread.py --final` 會擋下還留著佔位文字、或被整欄刪掉的欄位。
+
+## 共同規則
+
+- 引擎怎麼選只影響 Phase 1；文字產出之後，不要轉去用 video-processing 的字幕流程。
+- 正式轉錄先用 Groq；Groq 不能用，或素材規定只能留在本機，就自動改用 faster-whisper。只有在還沒取得雲端上傳同意時，才需要在第一次使用前確認。
+- 只替換佔位文字；時間戳、時間段標題和 frontmatter 都不動。
+- 長逐字稿分段處理，可以分好幾輪；每做完一段就跑 `scripts/check_proofread.py <原稿> <校稿>`，回報那一段的四個數字。交付前加 `--final` 再跑一次，看到 `RESULT=PASS` 才算完成。
+- 一律用繁體中文（台灣用語）。
+- 校稿是需要判斷、但只花少量 token 的工作；最耗時的轉錄已經由先試 Groq 的 auto router 做完，Groq 不能用時才由本機 faster-whisper 接手。
+
+## 比較兩個引擎時看什麼
+
+同一個音檔要比較本機 Whisper 和 Groq 時，依序看：
+
+- **完整**：有沒有漏字、多字，或吃掉語助詞、時間戳行。
+- **正確**：有沒有同音錯字、簡繁錯誤、專有名詞寫錯。
+- **好讀**：標點、斷句、繁體輸出是不是已經接近可以直接校稿。
+- **時間戳**：segments 切得夠不夠細，適不適合之後逐段校稿。
+- **隱私與費用**：能不能接受上傳到雲端、API key 的管理與服務費用。
+
+本人 14 秒的參考錄音 `ref_voice.wav` 實測：本機 Whisper 沒有漏字，但輸出簡體，還把「清楚發音」聽成「清除發音」；Groq 直接輸出繁體，「清楚發音」也辨識正確。所以目前的正式路線是先 Groq，faster-whisper 當本機備援。
 AGENT_LAZYPACK_AUDIO_TO_MD_REFERENCES_USAGE_GUIDE_MD_08E0917ECC
 
 # audio-to-md/scripts/audio_to_md.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md.py")"
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_TO_MD_PY_2FE9C8C130'
 #!/usr/bin/env python3
-"""
-audio_to_md.py  v1.3.0 ── audio-to-md｜Phase 1：本地把「影音的聲音」轉成逐字稿骨架
-─────────────────────────────────────────────────────────────────────────────
-把音訊或影片（直接讀，自動抽音軌）用**本地 Whisper** 轉成一份帶時間戳的
-Markdown 逐字稿骨架——留好「校稿、段落摘要、重點」空格，交給當前 Codex、Claude 或 AntiGravity（Phase 2）填。
+"""audio_to_md.py（v1.3.0）：audio-to-md 的本機 Phase 1。
 
-設計哲學（沿襲 doc-to-md / vlm-to-md 家族）＋ 指揮 AI 的分工：
-  • 「聽打」這種機械重活 → 本地 Whisper（免費、離線、0 token、0 API key）
-  • 「校稿、理解、抓重點、寫摘要」→ 交給當前 Agent（Phase 2，花少量 token）
-  把對的工序派給對的工具，就是最省 token 的 AI 指揮。
+用這台電腦上的 faster-whisper，把錄音或影片裡的聲音（影片會自動取出音軌）轉成帶時間戳的 Markdown 骨架。
+骨架預留了校稿、每段摘要與全篇重點的位置，之後交給當前 Codex、Claude 或 AntiGravity 做 Phase 2。
 
-引擎：faster-whisper（跨平台、CPU 友善、內含 PyAV 解碼，不需系統 ffmpeg）。
-與家族分工：
-  • doc-to-md → 文字檔的文字 ｜ vlm-to-md → 圖的視覺 ｜ audio-to-md → 影音的聲音
-─────────────────────────────────────────────────────────────────────────────
+為什麼這樣分工：逐字聽寫耗時但不需要判斷，交給本機模型做（離線、不花 token、不用任何金鑰）；
+校對、理解內容、整理重點才需要判斷，留給 Agent，只花少量 token。
+
+faster-whisper 跨平台、只用 CPU 也能跑，內建 PyAV 解碼，不必另外安裝系統的 ffmpeg。
+同系列的三支工具：doc-to-md 處理文件文字、vlm-to-md 處理圖片畫面、audio-to-md 處理影音裡的聲音。
 """
+from __future__ import annotations
+
 import argparse
-import datetime
 import json
 import os
-import re
 import sys
+from datetime import datetime
+from typing import Sequence
 
-from audio_to_md_split import DEFAULT_PART_MIN, DEFAULT_SPLIT_MIN, proofread_header, write_transcripts
+from audio_to_md_split import (DEFAULT_PART_MIN, DEFAULT_SPLIT_MIN, LOW_LOGPROB, MEDIA_AUDIO, MEDIA_VIDEO,
+                               SEGMENT_MINUTES, announce_done, fmt_ts, is_shaky, log, render_scaffold,
+                               safe_stem, utf8_console, write_transcripts)
 
-# === Windows 中文輸出修正（v: cp1252 fix）===
-# Windows 預設 stdout 編碼為 cp1252，輸出中文（argparse --help / log 進度）會 UnicodeEncodeError。
-# 強制 stdout/stderr 改 UTF-8（被導向 >/dev/null 或檔案時尤其重要）。
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+utf8_console()
 
 try:
     from faster_whisper import WhisperModel
-    HAS_FW = True
 except ImportError:
-    HAS_FW = False
+    WhisperModel = None
+HAS_FW = WhisperModel is not None
 
-AUDIO_EXTS = {".mp3", ".m4a", ".wav", ".flac", ".aac", ".ogg", ".opus", ".wma", ".aiff"}
-VIDEO_EXTS = {".mp4", ".mov", ".mts", ".m2ts", ".mkv", ".webm", ".avi", ".flv", ".wmv", ".m4v"}
-
-DEFAULT_MODEL = "large-v3-turbo"   # 中文品質底線；弱機也維持 turbo（改 --beam-size 1 加速），不要降級成 small / base
-DEFAULT_CHUNK_MIN = 6              # 逐字稿依時間切段，每段約 N 分鐘 + 一個段落摘要空格
-LOWCONF_THRESHOLD = -0.8          # 片段 avg_logprob 低於此值 → 標 🔸（模型較不確定，Phase 2 優先複核）
-# 長稿分檔的門檻（DEFAULT_SPLIT_MIN、DEFAULT_PART_MIN）在 audio_to_md_split.py，Groq 路線用同一份。
-
-
-def log(msg: str):
-    print(msg, flush=True)
+AUDIO_EXTS = MEDIA_AUDIO
+VIDEO_EXTS = MEDIA_VIDEO
+# 中文的品質底線就是 turbo。電腦慢就用 --beam-size 1 加速，模型本身不換成 small 或 base。
+DEFAULT_MODEL = "large-v3-turbo"
+DEFAULT_CHUNK_MIN = SEGMENT_MINUTES
+LOWCONF_THRESHOLD = LOW_LOGPROB
+# 拆檔門檻（DEFAULT_SPLIT_MIN、DEFAULT_PART_MIN）放在 audio_to_md_split.py，和 Groq 路線共用。
+_TOO_SMALL = ("tiny", "base", "small")
 
 
-def safe_stem(path: str) -> str:
-    stem = os.path.splitext(os.path.basename(path))[0]
-    stem = re.sub(r"[^\w一-鿿\-]+", "_", stem).strip("_")
-    return stem or "audio"
+def build_scaffold(stem, source, model, language, duration, segments: Sequence[dict], chunk_min,
+                   lowconf_threshold=LOW_LOGPROB, part_info=None) -> str:
+    """本機路線的骨架：frontmatter 的 model 寫 faster-whisper，逐字行會去掉頭尾空白。"""
+    return render_scaffold("local", stem, source, model, language, duration, segments,
+                           chunk_min, shaky_below=lowconf_threshold, part=part_info)
 
 
-def fmt_ts(sec: float, with_hour: bool) -> str:
-    sec = int(sec)
-    h, m, s = sec // 3600, (sec % 3600) // 60, sec % 60
-    return f"{h:02d}:{m:02d}:{s:02d}" if with_hour else f"{m:02d}:{s:02d}"
+def transcribe(media, *, model_name, lang, device, compute, beam):
+    """執行 faster-whisper，回傳 (片段清單, info)；真正的轉錄發生在逐一讀取片段的時候。"""
+    log(f"🎧 載入 faster-whisper 的 {model_name}（{device}／{compute}）")
+    log("   （第一次用會先下載模型，turbo 大約 1.5GB，要等幾分鐘）")
+    if any(tag in model_name.lower() for tag in _TOO_SMALL):
+        log("⚠ 這是比較小的模型：中文錯字會多到校稿也補不回來。"
+            "請改回 large-v3-turbo，這是本工具的品質底線。")
+    whisper = WhisperModel(model_name, compute_type=compute, device=device)
+    log(f"🗣️  轉錄開始：{os.path.basename(media)}")
+    pick = None if lang in ("auto", "", None) else lang
+    stream, info = whisper.transcribe(media, beam_size=beam, vad_filter=True, language=pick)
+    found = []
+    for seg in stream:
+        score = getattr(seg, "avg_logprob", None)
+        found.append({"text": seg.text, "start": seg.start, "end": seg.end, "avg_logprob": score})
+        if len(found) % 25 == 0:
+            log(f"   …目前轉到 {fmt_ts(seg.end, info.duration >= 3600)}")
+    return found, info
 
 
-PLACEHOLDER_SUMMARY = (
-    "> [!note] 段落摘要\n"
-    "> **摘要**：（當前 Agent 將填入這段的 2-3 句重點）\n"
-    "> **關鍵字**：（當前 Agent 將填入 4-8 個檢索關鍵字）"
-)
-
-
-def build_scaffold(stem: str, source: str, model: str, language: str,
-                   duration: float, segments: list, chunk_min: int,
-                   lowconf_threshold: float = LOWCONF_THRESHOLD,
-                   part_info: dict = None) -> str:
-    now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    with_hour = duration >= 3600
-    dur_str = fmt_ts(duration, duration >= 3600)
-    n_words = sum(len(s["text"]) for s in segments)
-
-    yaml = (
-        "---\n"
-        f'title: "{stem.replace("_", " ")}"\n'
-        f'source: "{source}"\n'
-        "type: AV-transcript-pending\n"
-        f"model: faster-whisper / {model}\n"
-        f"language: {language}\n"
-        f"duration: \"{dur_str}\"\n"
-        f"segments: {len(segments)}\n"
-        f'generated_at: "{now}"\n'
-        "lang_out: zh-TW\n"
-        "---\n\n"
+def process(input_path, out_dir, model, language, device, compute_type, beam_size, chunk_min,
+            lowconf_threshold=LOWCONF_THRESHOLD, split_min=DEFAULT_SPLIT_MIN, part_min=DEFAULT_PART_MIN) -> int:
+    """跑完本機 Phase 1，回傳結束碼：0 成功，1 失敗。"""
+    suffix = os.path.splitext(input_path)[1].lower()
+    gates = (
+        (not os.path.exists(input_path), f"❌ 輸入檔不存在：{input_path}"),
+        (suffix not in AUDIO_EXTS | VIDEO_EXTS,
+         f"❌ 不支援 {suffix} 這種格式。可用的音訊有 {sorted(AUDIO_EXTS)}，影片有 {sorted(VIDEO_EXTS)}"),
+        (not HAS_FW, "❌ 還沒安裝 faster-whisper，請先執行：pip install -r scripts/requirements.txt"),
     )
-
-    head = f"# {stem.replace('_', ' ')}｜影音逐字稿知識庫\n\n"
-    if part_info:
-        head += (
-            f"> [!important] 📄 長稿分檔：第 {part_info['idx']} / {part_info['total']} 部分"
-            f"（{part_info['start']}–{part_info['end']}）\n"
-            f"> **只校「這一個檔」**，校完換下一個 part；最後依 part 順序首尾相接＝完整稿。"
-            f"做法見 `{part_info['guide']}`。\n\n"
-        )
-    head += proofread_header("local")
-
-    # 依時間切段
-    body = ""
-    chunk_sec = max(1, int(chunk_min)) * 60
-    cur_chunk = -1
-    for s in segments:
-        idx = int(s["start"] // chunk_sec)
-        if idx != cur_chunk:
-            cur_chunk = idx
-            cstart = fmt_ts(idx * chunk_sec, with_hour)
-            cend = fmt_ts(min((idx + 1) * chunk_sec, duration), with_hour)
-            body += f"\n## ⏱ {cstart}–{cend}\n\n"
-            body += PLACEHOLDER_SUMMARY + "\n\n"
-            body += "<!-- 原始逐字：逐行校稿，禁止跨行合併、禁止刪句、禁止跨時間戳搬移文字；每個 **[時間戳]** 行獨立保留 -->\n\n"
-        lp = s.get("avg_logprob")
-        mark = "🔸" if (lp is not None and lp < lowconf_threshold) else ""
-        body += f"**[{fmt_ts(s['start'], with_hour)}]** {mark}{s['text'].strip()}\n\n"
-
-    tail = (
-        "\n---\n\n"
-        "## 📌 全篇重點（當前 Agent 填）\n\n"
-        "> [!note] 重點 / 待辦 / 金句\n"
-        "> **3-5 個重點**：（當前 Agent 將填入）\n"
-        "> **待辦或行動項**：（若有）\n"
-        "> **可摘金句**：（1-3 句）\n"
-    )
-    return yaml + head + body + tail
-
-
-def transcribe(input_path: str, model: str, language: str, device: str,
-               compute_type: str, beam_size: int) -> tuple:
-    log(f"🎧 載入 Whisper 模型：{model}（device={device}, compute={compute_type}）")
-    log("   （第一次使用會自動下載模型，turbo 約 1.5GB，需幾分鐘）")
-    if any(m in model.lower() for m in ("tiny", "base", "small")):
-        log("⚠ 你指定了較小的模型——中文品質會明顯變差、連校稿都難救回。"
-            "強烈建議改用 large-v3-turbo（本工具品質底線）。")
-    wm = WhisperModel(model, device=device, compute_type=compute_type)
-    log(f"🗣️  開始轉錄：{os.path.basename(input_path)}")
-    seg_iter, info = wm.transcribe(
-        input_path,
-        language=(None if language in ("auto", "", None) else language),
-        vad_filter=True,
-        beam_size=beam_size,
-    )
-    segments = []
-    for seg in seg_iter:   # 這個迴圈才真正執行轉錄
-        segments.append({"start": seg.start, "end": seg.end, "text": seg.text,
-                         "avg_logprob": getattr(seg, "avg_logprob", None)})
-        if len(segments) % 25 == 0:
-            log(f"   …已轉錄到 {fmt_ts(seg.end, info.duration >= 3600)}")
-    return segments, info
-
-
-def process(input_path: str, out_dir: str, model: str, language: str,
-            device: str, compute_type: str, beam_size: int, chunk_min: int,
-            lowconf_threshold: float = LOWCONF_THRESHOLD,
-            split_min: int = DEFAULT_SPLIT_MIN, part_min: int = DEFAULT_PART_MIN) -> int:
-    if not os.path.exists(input_path):
-        log(f"❌ 找不到輸入：{input_path}")
-        return 1
-    ext = os.path.splitext(input_path)[1].lower()
-    if ext not in AUDIO_EXTS and ext not in VIDEO_EXTS:
-        log(f"❌ 不支援的格式：{ext}。支援音訊 {sorted(AUDIO_EXTS)} / 影片 {sorted(VIDEO_EXTS)}")
-        return 1
-    if not HAS_FW:
-        log("❌ 需要 faster-whisper：pip install -r scripts/requirements.txt")
-        return 1
+    for blocked, reason in gates:
+        if blocked:
+            log(reason)
+            return 1
 
     os.makedirs(out_dir, exist_ok=True)
-    kind = "影片" if ext in VIDEO_EXTS else "音訊"
-    log(f"🎬 輸入：{os.path.basename(input_path)}（{kind}；影片會自動抽音軌）")
+    media_kind = "影片" if suffix in VIDEO_EXTS else "音訊"
+    log(f"🎬 處理 {os.path.basename(input_path)}（{media_kind}；影片會自動取出音軌）")
 
-    segments, info = transcribe(input_path, model, language, device, compute_type, beam_size)
-    if not segments:
-        log("❌ 沒有轉錄出任何內容（檔案可能沒有語音或全是靜音）。")
+    pieces, info = transcribe(input_path, device=device, compute=compute_type, beam=beam_size,
+                              model_name=model, lang=language)
+    if not pieces:
+        log("❌ 一句也沒有轉出來（檔案裡可能沒有人聲，或整段都是靜音）。")
         return 1
 
-    stem = safe_stem(input_path)
-    lang = getattr(info, "language", language) or "auto"
-    duration = float(getattr(info, "duration", segments[-1]["end"]))
-    n_low = sum(1 for s in segments if (s.get("avg_logprob") is not None and s["avg_logprob"] < lowconf_threshold))
-    with_hour = duration >= 3600
-    src = os.path.basename(input_path)
+    slug = safe_stem(input_path)
+    lang_code = getattr(info, "language", language) or "auto"
+    total = float(getattr(info, "duration", pieces[-1]["end"]))
+    shaky = sum(1 for seg in pieces if is_shaky(seg, lowconf_threshold))
+    hourly = total >= 3600
+    shown_source = os.path.basename(input_path)
 
-    # 長稿自動分檔：把「隔離」放在 Phase 1 輸出。每個短檔都能在一次校稿裡完整吐完，
-    # 不會撞輸出上限而被摘要；分檔規則與 Groq 路線共用 audio_to_md_split.py。
-    def _render(pseg: list, part_info: dict = None) -> str:
-        return build_scaffold(stem, src, model, lang, duration, pseg, chunk_min,
-                              lowconf_threshold, part_info)
+    # 長稿在 Phase 1 就拆成小檔：每個小檔都能在一次校稿裡完整輸出，不會碰到輸出上限而被縮成摘要。
+    # 拆檔規則在 audio_to_md_split.py，Groq 路線用的是同一份。
+    def render(part_segments: list, part_meta: dict | None = None) -> str:
+        return build_scaffold(slug, shown_source, model, lang_code, total, part_segments,
+                              chunk_min, lowconf_threshold, part_meta)
 
-    result = write_transcripts(
-        out_dir, f"{stem}_逐字稿知識庫", f"{stem}_長稿校稿說明.txt", segments, duration,
-        chunk_min, split_min, part_min, _render, lambda sec: fmt_ts(sec, with_hour))
-    do_split = result["split"]
-    written = result["written"]
+    outcome = write_transcripts(
+        out_dir, f"{slug}_逐字稿知識庫", f"{slug}_長稿校稿說明.txt", pieces, total,
+        chunk_min, split_min, part_min, render, lambda sec: fmt_ts(sec, hourly))
 
     manifest = {
-        "source": input_path, "kind": kind, "engine": "faster-whisper", "model": model, "language": lang,
-        "duration_sec": round(duration, 1), "segments": len(segments),
-        "split": do_split, "parts": [w[0] for w in written],
-        "generated_at": datetime.datetime.now().isoformat(),
+        "source": input_path,
+        "kind": media_kind,
+        "engine": "faster-whisper",
+        "model": model,
+        "language": lang_code,
+        "duration_sec": round(total, 1),
+        "segments": len(pieces),
+        "split": outcome["split"],
+        "parts": [row[0] for row in outcome["written"]],
+        "generated_at": datetime.now().isoformat(),
     }
-    with open(os.path.join(out_dir, f"{stem}_manifest.json"), "w", encoding="utf-8") as f:
-        json.dump(manifest, f, ensure_ascii=False, indent=2)
+    manifest_path = os.path.join(out_dir, f"{slug}_manifest.json")
+    with open(manifest_path, "w", encoding="utf-8") as fh:
+        json.dump(manifest, fh, ensure_ascii=False, indent=2)
 
-    log("")
-    log("✅ Phase 1 完成（本地、0 token）")
-    log(f"   • 時長：{fmt_ts(duration, with_hour)}　語言：{lang}　段落：{len(segments)}　🔸低信心：{n_low}")
-    if do_split:
-        log(f"   • 長稿已自動切成 {len(written)} 個短檔（每檔約 {result['part_minutes']} 分鐘），避免被 AI 摘要：")
-        for name, ns, ps, pe in written:
-            log(f"     - {name}（{ps}–{pe}，{ns} 段）")
-        log(f"   • 校稿說明：{stem}_長稿校稿說明.txt")
-        log("")
-        log("👉 下一步（Phase 2）：一個 part 檔交給當前 Agent 校稿一次，校完換下一個，最後依序接起來。")
-        log('   對每個檔說：「幫我校稿這份逐字稿，逐字不要摘要、保留每個時間戳：<part 路徑>」')
-    else:
-        out_path = os.path.join(out_dir, written[0][0])
-        log(f"   • 逐字稿骨架：{out_path}")
-        log("")
-        log("👉 下一步（Phase 2，花少量 token）：在當前 Codex、Claude 或 AntiGravity 裡說")
-        log(f'   「幫我校稿並完成這份逐字稿知識庫（逐字不要摘要、保留時間戳）：{out_path}」')
-    log(f"[DONE] Phase 1 done. output dir: {out_dir}")
+    announce_done("✅ 本機 Phase 1 做完了（沒有上傳、沒花 token）", fmt_ts(total, hourly), lang_code,
+                  len(pieces), shaky, outcome, out_dir)
     return 0
 
 
-def main():
-    ap = argparse.ArgumentParser(
-        description="audio-to-md Phase 1：本地 Whisper 把影音轉成逐字稿 Markdown 骨架（免費、0 token、0 API key）")
-    ap.add_argument("input", help="音訊或影片檔（mp3/m4a/wav/mp4/mov/mts… 影片會自動抽音軌）")
-    ap.add_argument("-o", "--output", default=None, help="輸出資料夾（預設：輸入檔所在目錄）")
-    ap.add_argument("--auto", action="store_true", help="便捷旗標（與家族一致）")
-    ap.add_argument("--model", default=DEFAULT_MODEL,
-                    help=f"Whisper 模型（建議固定用預設 {DEFAULT_MODEL}＝中文品質底線；不建議降級成 small/base）")
-    ap.add_argument("--language", default="auto", help="語言代碼（預設 auto 自動偵測；中文可指定 zh）")
-    ap.add_argument("--device", default="cpu", help="cpu（預設、跨平台）或 cuda")
-    ap.add_argument("--compute-type", default="int8", help="int8（預設、省記憶體）/ int8_float16 / float16")
-    ap.add_argument("--beam-size", type=int, default=5, help="beam size（預設 5；想更快可設 1）")
-    ap.add_argument("--chunk-min", type=int, default=DEFAULT_CHUNK_MIN,
-                    help=f"逐字稿依時間切段，每段約 N 分鐘（預設 {DEFAULT_CHUNK_MIN}）")
-    ap.add_argument("--lowconf-threshold", type=float, default=LOWCONF_THRESHOLD,
-                    help=f"avg_logprob 低於此值的片段標 🔸 供 Phase 2 優先複核（預設 {LOWCONF_THRESHOLD}）")
-    ap.add_argument("--split-min", type=int, default=DEFAULT_SPLIT_MIN,
-                    help=f"時長超過 N 分鐘 → 自動切成多個短檔避免長稿被 AI 摘要（預設 {DEFAULT_SPLIT_MIN}；0=不分檔）")
-    ap.add_argument("--part-min", type=int, default=DEFAULT_PART_MIN,
-                    help=f"分檔時每檔約 N 分鐘（會對齊到 chunk-min 倍數；預設 {DEFAULT_PART_MIN}）")
-    args = ap.parse_args()
+_CLI_SUMMARY = ("本機 Phase 1（audio-to-md）：用 faster-whisper 把錄音或影片轉成帶時間戳的逐字稿 Markdown 骨架，"
+                "不上傳、不花 token、不需要金鑰。")
 
-    out_dir = args.output or os.path.dirname(os.path.abspath(args.input))
-    sys.exit(process(args.input, out_dir, args.model, args.language,
-                     args.device, args.compute_type, args.beam_size, args.chunk_min,
-                     args.lowconf_threshold, args.split_min, args.part_min))
+
+def main():
+    cli = argparse.ArgumentParser(description=_CLI_SUMMARY)
+    cli.add_argument("input", help="錄音或影片檔（mp3、m4a、wav、mp4、mov、mts 等；影片會自動取出音軌）")
+    cli.add_argument("-o", "--output", help="輸出到哪個資料夾（不填就放在輸入檔旁邊）", default=None)
+    cli.add_argument("--auto", help="舊啟動器會帶的旗標，接受但不改變行為", action="store_true")
+    cli.add_argument("--model", help=f"faster-whisper 模型；請維持預設 {DEFAULT_MODEL}（中文品質底線），"
+                                     "不要換成 small 或 base", default=DEFAULT_MODEL)
+    cli.add_argument("--language", help="語言代碼；預設 auto 由模型判斷，中文可以指定 zh", default="auto")
+    cli.add_argument("--device", help="cpu（預設，各平台都能用）或 cuda", default="cpu")
+    cli.add_argument("--compute-type", help="int8（預設，最省記憶體）、int8_float16 或 float16", default="int8")
+    cli.add_argument("--beam-size", help="搜尋寬度，預設 5；想快一點可以設 1", type=int, default=5)
+    cli.add_argument("--chunk-min", help=f"每隔幾分鐘開一個時間段（預設 {DEFAULT_CHUNK_MIN}）",
+                     default=DEFAULT_CHUNK_MIN, type=int)
+    cli.add_argument("--lowconf-threshold",
+                     help=f"avg_logprob 比這個值低的片段加 🔸，提醒 Phase 2 先看（預設 {LOWCONF_THRESHOLD}）",
+                     default=LOWCONF_THRESHOLD, type=float)
+    cli.add_argument("--split-min",
+                     help=f"錄音長於幾分鐘就拆成多個小檔，避免長稿被縮成摘要（預設 {DEFAULT_SPLIT_MIN}；0 代表不拆）",
+                     default=DEFAULT_SPLIT_MIN, type=int)
+    cli.add_argument("--part-min",
+                     help=f"拆檔時每個小檔約幾分鐘，會湊成 chunk-min 的倍數（預設 {DEFAULT_PART_MIN}）",
+                     default=DEFAULT_PART_MIN, type=int)
+    opts = cli.parse_args()
+
+    target = opts.output or os.path.dirname(os.path.abspath(opts.input))
+    sys.exit(process(opts.input, target, opts.model, opts.language, opts.device, opts.compute_type,
+                     opts.beam_size, opts.chunk_min, opts.lowconf_threshold, opts.split_min, opts.part_min))
 
 
 if __name__ == "__main__":
@@ -1122,11 +1083,11 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 GROQ_SCRIPT = SCRIPT_DIR / "audio_to_md_groq.py"
 LOCAL_SCRIPT = SCRIPT_DIR / "audio_to_md.py"
 
-for _stream in (sys.stdout, sys.stderr):
+for _console in (sys.stdout, sys.stderr):
     try:
-        # line_buffering：router 自己印的 local-only／route／fallback 行要排在子程序輸出之前，
-        # 被 Agent 擷取（管線）時也一樣，不然「第一行是 local-only=yes upload=no」會跑到最後。
-        _stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+        # 逐行送出：router 自己的 local-only／route／fallback 行必須早於子程序的輸出，
+        # 就算 Agent 用管線擷取也一樣；否則應該在第一行的 local-only=yes upload=no 會被擠到最後。
+        _console.reconfigure(line_buffering=True, errors="replace", encoding="utf-8")
     except Exception:
         pass
 
@@ -1256,8 +1217,8 @@ def local_command(args: argparse.Namespace) -> list[str]:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "audio-to-md preferred route: Groq whisper-large-v3-turbo first, "
-            "then local faster-whisper large-v3-turbo. --local-only never uploads."
+            "Phase 1 router for audio-to-md: try Groq whisper-large-v3-turbo, fall back to "
+            "local faster-whisper large-v3-turbo. With --local-only nothing is ever uploaded."
         )
     )
     parser.add_argument("input", type=Path, help="Audio or video input")
@@ -1298,7 +1259,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--compute-type", default="int8")
     parser.add_argument("--beam-size", type=positive_int, default=5)
-    parser.add_argument("--lowconf-threshold", type=float, default=-0.8)
+    parser.add_argument("--lowconf-threshold", default=-0.8, type=float)
     parser.add_argument("--split-min", type=non_negative_int, default=35)
     parser.add_argument("--part-min", type=positive_int, default=18)
     parser.add_argument("--dry-run", action="store_true")
@@ -1363,64 +1324,44 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_groq.p
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_groq.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_TO_MD_GROQ_PY_F42408E099'
 #!/usr/bin/env python3
 """
-audio_to_md_groq.py -- Groq cloud STT route for audio-to-md.
+audio_to_md_groq.py -- the Groq cloud route of audio-to-md Phase 1.
 
-This script uploads an audio/video file to Groq's OpenAI-compatible
-transcription endpoint and writes the same Markdown knowledge-base scaffold as
-the local Whisper route, including the same long-transcript splitting
-(audio_to_md_split.py) and the same 🔸 low-confidence marks. Use it only when
-the user accepts cloud transcription; never for material marked local-only.
+Sends one audio or video file to Groq's OpenAI-compatible transcription endpoint and turns the reply
+into the very same Markdown scaffold the local faster-whisper route writes: identical long-recording
+split (audio_to_md_split.py), identical 🔸 marks for low-confidence segments. Run it only when the user
+has agreed to cloud transcription, and never for material that must stay on this machine.
 """
 from __future__ import annotations
 
 import argparse
-import datetime
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import urllib.error
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
-from audio_to_md_split import DEFAULT_PART_MIN, DEFAULT_SPLIT_MIN, proofread_header, write_transcripts
+from audio_to_md_split import (DEFAULT_PART_MIN, DEFAULT_SPLIT_MIN, LOW_LOGPROB, MEDIA_AUDIO, MEDIA_VIDEO,
+                               SEGMENT_MINUTES, announce_done, fmt_ts, is_shaky, log, render_scaffold,
+                               safe_stem, utf8_console, write_transcripts)
 
 GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 DEFAULT_MODEL = "whisper-large-v3-turbo"
-DEFAULT_CHUNK_MIN = 6
+DEFAULT_CHUNK_MIN = SEGMENT_MINUTES
 SIZE_LIMIT_MB = 24.0
-LOWCONF_THRESHOLD = -0.8   # 和本機路線同一個門檻：avg_logprob 低於此值標 🔸
+LOWCONF_THRESHOLD = LOW_LOGPROB   # 與本機路線共用門檻：avg_logprob 低於它就標 🔸
 
-AUDIO_EXTS = {".mp3", ".m4a", ".wav", ".flac", ".aac", ".ogg", ".opus", ".wma", ".aiff"}
-VIDEO_EXTS = {".mp4", ".mov", ".mts", ".m2ts", ".mkv", ".webm", ".avi", ".flv", ".wmv", ".m4v"}
-# Groq 轉錄端點接受的格式（官方文件：flac mp3 mp4 mpeg mpga m4a ogg wav webm）。其他格式
-# （mov、mkv、mts、aiff、wma、aac、opus…）原樣上傳只會被拒絕、白傳一次，所以先用 ffmpeg 轉成 mp3。
+AUDIO_EXTS = MEDIA_AUDIO
+VIDEO_EXTS = MEDIA_VIDEO
+# Groq 轉錄端點只收這幾種（官方文件：flac mp3 mp4 mpeg mpga m4a ogg wav webm）。其餘格式
+# （mov、mkv、mts、aiff、wma、aac、opus…）直接送只會被退回、白白上傳一次，所以先用 ffmpeg 轉成 mp3。
 GROQ_NATIVE_EXTS = {".flac", ".mp3", ".mp4", ".mpeg", ".mpga", ".m4a", ".ogg", ".wav", ".webm"}
 
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
-
-
-def log(msg: str) -> None:
-    print(msg, flush=True)
-
-
-def safe_stem(path: str) -> str:
-    stem = os.path.splitext(os.path.basename(path))[0]
-    stem = re.sub(r"[^\w一-鿿\-]+", "_", stem).strip("_")
-    return stem or "audio"
-
-
-def fmt_ts(sec: float, with_hour: bool) -> str:
-    sec = int(sec)
-    h, m, s = sec // 3600, (sec % 3600) // 60, sec % 60
-    return f"{h:02d}:{m:02d}:{s:02d}" if with_hour else f"{m:02d}:{s:02d}"
+utf8_console()
 
 
 def load_api_key() -> str:
@@ -1567,173 +1508,99 @@ def normalize_segments(data: dict) -> list[dict]:
     return [{"start": 0.0, "end": duration, "text": text, "avg_logprob": None}] if text else []
 
 
-def is_low_confidence(segment: dict, threshold: float) -> bool:
-    logprob = segment.get("avg_logprob")
-    return logprob is not None and logprob < threshold
+is_low_confidence = is_shaky   # 舊名稱，保留給外部呼叫
 
 
-def build_scaffold(
-    stem: str,
-    source: str,
-    model: str,
-    language: str,
-    duration: float,
-    segments: list[dict],
-    chunk_min: int,
-    lowconf_threshold: float = LOWCONF_THRESHOLD,
-    part_info: dict | None = None,
-) -> str:
-    now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    with_hour = duration >= 3600
-    dur_str = fmt_ts(duration, with_hour)
-    yaml = (
-        "---\n"
-        f'title: "{stem.replace("_", " ")}"\n'
-        f'source: "{source}"\n'
-        "type: AV-transcript-pending\n"
-        f"model: groq / {model}\n"
-        f"language: {language}\n"
-        f"duration: \"{dur_str}\"\n"
-        f"segments: {len(segments)}\n"
-        f'generated_at: "{now}"\n'
-        "lang_out: zh-TW\n"
-        "---\n\n"
-    )
-    head = f"# {stem.replace('_', ' ')}｜影音逐字稿知識庫\n\n"
-    if part_info:
-        head += (
-            f"> [!important] 📄 長稿分檔：第 {part_info['idx']} / {part_info['total']} 部分"
-            f"（{part_info['start']}–{part_info['end']}）\n"
-            f"> **只校「這一個檔」**，校完換下一個 part；最後依 part 順序首尾相接＝完整稿。"
-            f"做法見 `{part_info['guide']}`。\n\n"
-        )
-    head += proofread_header("groq")
-    body = ""
-    chunk_sec = max(1, int(chunk_min)) * 60
-    cur_chunk = -1
-    placeholder = (
-        "> [!note] 段落摘要\n"
-        "> **摘要**：（當前 Agent 將填入這段的 2-3 句重點）\n"
-        "> **關鍵字**：（當前 Agent 將填入 4-8 個檢索關鍵字）"
-    )
-    for s in segments:
-        idx = int(s["start"] // chunk_sec)
-        if idx != cur_chunk:
-            cur_chunk = idx
-            cstart = fmt_ts(idx * chunk_sec, with_hour)
-            cend = fmt_ts(min((idx + 1) * chunk_sec, duration), with_hour)
-            body += f"\n## ⏱ {cstart}–{cend}\n\n{placeholder}\n\n"
-            body += "<!-- 原始逐字：逐行校稿，禁止刪句或跨時間戳搬移文字 -->\n\n"
-        mark = "🔸" if is_low_confidence(s, lowconf_threshold) else ""
-        body += f"**[{fmt_ts(s['start'], with_hour)}]** {mark}{s['text']}\n\n"
-    tail = (
-        "\n---\n\n"
-        "## 📌 全篇重點（當前 Agent 填）\n\n"
-        "> [!note] 重點 / 待辦 / 金句\n"
-        "> **3-5 個重點**：（當前 Agent 將填入）\n"
-        "> **待辦或行動項**：（若有）\n"
-        "> **可摘金句**：（1-3 句）\n"
-    )
-    return yaml + head + body + tail
+def build_scaffold(stem, source, model, language, duration, segments: list[dict], chunk_min,
+                   lowconf_threshold=LOW_LOGPROB, part_info=None) -> str:
+    """Groq 路線的骨架：frontmatter 的 model 寫 groq，逐字行照 Groq 回傳的文字原樣放。"""
+    return render_scaffold("groq", stem, source, model, language, duration, segments,
+                           chunk_min, shaky_below=lowconf_threshold, part=part_info)
 
 
 def process(args: argparse.Namespace) -> int:
-    input_path = Path(args.input).expanduser()
-    if not input_path.exists():
-        sys.exit(f"[ERR] 找不到輸入檔：{input_path}")
-    ext = input_path.suffix.lower()
-    if ext not in AUDIO_EXTS and ext not in VIDEO_EXTS:
-        sys.exit(f"[ERR] 不支援的格式：{ext}")
-    out_dir = Path(args.output).expanduser() if args.output else input_path.parent
-    out_dir.mkdir(parents=True, exist_ok=True)
+    media = Path(args.input).expanduser()
+    if not media.exists():
+        sys.exit(f"[ERR] 找不到輸入檔：{media}")
+    suffix = media.suffix.lower()
+    if suffix not in AUDIO_EXTS | VIDEO_EXTS:
+        sys.exit(f"[ERR] 不支援的格式：{suffix}")
+    target = Path(args.output).expanduser() if args.output else media.parent
+    target.mkdir(parents=True, exist_ok=True)
 
-    data = transcribe_groq(input_path, args.model, args.language, args.prompt)
-    stem = safe_stem(str(input_path))
-    segments = normalize_segments(data)
-    if not segments:
+    reply = transcribe_groq(media, args.model, args.language, args.prompt)
+    slug = safe_stem(str(media))
+    pieces = normalize_segments(reply)
+    if not pieces:
         sys.exit("[ERR] Groq 沒有回傳可用轉錄內容。")
-    duration = float(data.get("duration") or max(s["end"] for s in segments))
-    lang = args.language if args.language != "auto" else data.get("language", "auto")
-    with_hour = duration >= 3600
-    n_low = sum(1 for s in segments if is_low_confidence(s, args.lowconf_threshold))
+    total = float(reply.get("duration") or max(seg["end"] for seg in pieces))
+    lang_code = reply.get("language", "auto") if args.language == "auto" else args.language
+    hourly = total >= 3600
+    shaky = sum(1 for seg in pieces if is_shaky(seg, args.lowconf_threshold))
 
-    def _render(pseg: list, part_info: dict | None) -> str:
-        return build_scaffold(stem, input_path.name, args.model, lang, duration, pseg,
-                              args.chunk_min, args.lowconf_threshold, part_info)
+    def render(part_segments: list, part_meta: dict | None) -> str:
+        return build_scaffold(slug, media.name, args.model, lang_code, total, part_segments,
+                              args.chunk_min, args.lowconf_threshold, part_meta)
 
-    result = write_transcripts(
-        str(out_dir), f"{stem}_groq_逐字稿知識庫", f"{stem}_groq_長稿校稿說明.txt",
-        segments, duration, args.chunk_min, args.split_min, args.part_min,
-        _render, lambda sec: fmt_ts(sec, with_hour))
-    written = result["written"]
+    outcome = write_transcripts(
+        str(target), f"{slug}_groq_逐字稿知識庫", f"{slug}_groq_長稿校稿說明.txt",
+        pieces, total, args.chunk_min, args.split_min, args.part_min,
+        render, lambda sec: fmt_ts(sec, hourly))
+    part_names = [row[0] for row in outcome["written"]]
 
-    json_path = out_dir / f"{stem}_groq.json"
-    manifest_path = out_dir / f"{stem}_groq_manifest.json"
-    json_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    outputs = [w[0] for w in written] + ([result["guide"]] if result["guide"] else []) + [json_path.name]
+    raw_json = target / f"{slug}_groq.json"
+    raw_json.write_text(json.dumps(reply, ensure_ascii=False, indent=2), encoding="utf-8")
+    produced = part_names + ([outcome["guide"]] if outcome["guide"] else []) + [raw_json.name]
     manifest = {
-        "source": str(input_path),
-        "kind": "影片" if ext in VIDEO_EXTS else "音訊",
+        "source": str(media),
+        "kind": "影片" if suffix in VIDEO_EXTS else "音訊",
         "engine": "groq",
         "model": args.model,
-        "language": lang,
-        "duration_sec": round(duration, 1),
-        "segments": len(segments),
-        "lowconf_segments": n_low,
-        "words": len(data.get("words") or []),
-        "split": result["split"],
-        "parts": [w[0] for w in written],
-        "generated_at": datetime.datetime.now().isoformat(),
-        "outputs": outputs,
+        "language": lang_code,
+        "duration_sec": round(total, 1),
+        "segments": len(pieces),
+        "lowconf_segments": shaky,
+        "words": len(reply.get("words") or []),
+        "split": outcome["split"],
+        "parts": part_names,
+        "generated_at": datetime.now().isoformat(),
+        "outputs": produced,
     }
-    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    log("")
-    log("✅ Phase 1 完成（Groq 雲端 STT）")
-    log(f"   • 時長：{fmt_ts(duration, with_hour)}　語言：{lang}　段落：{len(segments)}　🔸低信心：{n_low}")
-    if result["split"]:
-        log(f"   • 長稿已自動切成 {len(written)} 個短檔（每檔約 {result['part_minutes']} 分鐘），避免被 AI 摘要：")
-        for name, count, start, end in written:
-            log(f"     - {name}（{start}–{end}，{count} 段）")
-        log(f"   • 校稿說明：{result['guide']}")
-    else:
-        log(f"   • 逐字稿骨架：{out_dir / written[0][0]}")
-    log(f"   • Groq JSON：{json_path}")
-    log("")
-    if result["split"]:
-        log("👉 接著做 Phase 2：part 檔一份一份交給當前 Agent 校稿，全部校完再依序接起來。")
-        log('   每份都說：「幫我校稿這份逐字稿，逐字保留、不要摘要、每個時間戳都留著：<part 路徑>」')
-    else:
-        log("👉 接著做 Phase 2：在當前 Codex、Claude 或 AntiGravity 裡說")
-        log(f'   「幫我校稿並完成這份逐字稿知識庫（逐字保留、不要摘要、時間戳都留著）：{out_dir / written[0][0]}」')
-    log(f"[DONE] Phase 1 done. output dir: {out_dir}")
+    (target / f"{slug}_groq_manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    announce_done("✅ Groq 雲端轉錄的 Phase 1 做完了", fmt_ts(total, hourly), lang_code,
+                  len(pieces), shaky, outcome, target, extras=(f"   • Groq 原始 JSON：{raw_json}",))
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(
-        description="audio-to-md Phase 1：Groq 雲端 STT 把影音轉成 Markdown 逐字稿骨架。"
-    )
-    ap.add_argument("input", help="音訊或影片檔")
-    ap.add_argument("-o", "--output", default=None, help="輸出資料夾（預設：輸入檔所在目錄）")
-    ap.add_argument("--model", default=DEFAULT_MODEL, help=f"Groq STT 模型（預設 {DEFAULT_MODEL}）")
-    ap.add_argument("--language", default="zh", help="語言代碼（中文建議 zh；也可 auto）")
-    ap.add_argument("--chunk-min", type=int, default=DEFAULT_CHUNK_MIN, help="每段約 N 分鐘")
-    ap.add_argument("--split-min", type=int, default=DEFAULT_SPLIT_MIN,
-                    help=f"時長超過 N 分鐘 → 自動切成多個短檔（預設 {DEFAULT_SPLIT_MIN}；0=不分檔）")
-    ap.add_argument("--part-min", type=int, default=DEFAULT_PART_MIN,
-                    help=f"分檔時每檔約 N 分鐘（對齊到 chunk-min 倍數；預設 {DEFAULT_PART_MIN}）")
-    ap.add_argument("--lowconf-threshold", type=float, default=LOWCONF_THRESHOLD,
-                    help=f"avg_logprob 低於此值的片段標 🔸（預設 {LOWCONF_THRESHOLD}）")
-    ap.add_argument(
+    cli = argparse.ArgumentParser(
+        description="Groq 雲端路線（audio-to-md Phase 1）：把錄音或影片上傳到 Groq 轉成 Markdown 逐字稿骨架。")
+    cli.add_argument("input", help="要轉的錄音或影片檔")
+    cli.add_argument("-o", "--output", help="輸出到哪個資料夾（不填就放在輸入檔旁邊）", default=None)
+    cli.add_argument("--model", help=f"Groq 的語音轉文字模型（預設 {DEFAULT_MODEL}）", default=DEFAULT_MODEL)
+    cli.add_argument("--language", help="語言代碼；中文建議 zh，也可以填 auto", default="zh")
+    cli.add_argument("--chunk-min", help="每隔幾分鐘開一個時間段", default=DEFAULT_CHUNK_MIN, type=int)
+    cli.add_argument("--split-min",
+                     help=f"錄音長於幾分鐘就拆成多個小檔（預設 {DEFAULT_SPLIT_MIN}；0 代表不拆）",
+                     default=DEFAULT_SPLIT_MIN, type=int)
+    cli.add_argument("--part-min",
+                     help=f"拆檔時每個小檔約幾分鐘，會湊成 chunk-min 的倍數（預設 {DEFAULT_PART_MIN}）",
+                     default=DEFAULT_PART_MIN, type=int)
+    cli.add_argument("--lowconf-threshold",
+                     help=f"avg_logprob 比這個值低的片段加 🔸（預設 {LOWCONF_THRESHOLD}）",
+                     default=LOWCONF_THRESHOLD, type=float)
+    cli.add_argument(
         "--prompt",
+        help="給 Groq Whisper 參考的詞彙提示。",
         default=(
             "以下為繁體中文口語內容。專有名詞：Codex、ChatGPT、OpenAI、"
             "NotebookLM、Gemini、Groq、Whisper、GitHub、Obsidian、"
             "Firebase、Netlify、Python、JavaScript。"
         ),
-        help="傳給 Groq Whisper 的詞彙提示。",
     )
-    return ap
+    return cli
 
 
 def main() -> None:
@@ -1748,71 +1615,116 @@ AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_TO_MD_GROQ_PY_F42408E099
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_split.py")"
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_split.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_TO_MD_SPLIT_PY_8E40B69ABA'
 #!/usr/bin/env python3
-"""audio-to-md 長稿分檔：本機 faster-whisper 與 Groq 兩條路線共用同一套規則。
+"""audio-to-md 的共用模組：兩條 Phase 1 路線（本機 faster-whisper、Groq 雲端）都從這裡取同一套規則。
 
-只用標準函式庫，兩支 Phase 1 腳本都 import 這個檔，所以安裝時要和它們放在同一個資料夾。
+內容分四塊：
+  1. 小工具：主控台改用 UTF-8、印訊息、檔名清理、時間戳格式、支援的副檔名。
+  2. 長稿分檔：錄音超過 split_min 分鐘就照 part_min 拆成幾個小檔（part_min 會湊成 chunk_min 的整數倍），
+     另外寫一份給人看的「長稿校稿說明」；split_min 設 0 代表永遠不拆。
+  3. 骨架開頭的校稿規則（proofread_header）：兩條路線共用，只有「Phase 1 的文字從哪裡來」那幾句看引擎而定。
+  4. 骨架本體（render_scaffold）：frontmatter、時間段標題、逐字行與文末重點欄的格式。
 
-規則：轉錄時長超過 split_min 分鐘時，依 part_min（對齊到 chunk_min 的倍數）切成多個短檔，
-另寫一份給人看的「長稿校稿說明」；split_min 為 0 時不分檔。
-
-這裡也放兩條路線共用的骨架開頭（校稿規則與兩層校稿），只有「Phase 1 文字從哪來」那幾句依引擎不同，
-避免一條路線的規則改了、另一條沒跟上。
+只依賴標準函式庫。audio_to_md.py 與 audio_to_md_groq.py 都會 import 這個檔，安裝時三個檔要放在同一個資料夾。
+規則集中在這裡，就不會發生一條路線改了、另一條忘了跟上。
 """
 from __future__ import annotations
 
 import os
+import re
+import sys
+from collections import defaultdict
+from datetime import datetime
+from itertools import groupby
 from typing import Callable
 
-DEFAULT_SPLIT_MIN = 35   # 時長超過 N 分鐘 → 自動切成多個短檔；0 = 不分檔
-DEFAULT_PART_MIN = 18    # 分檔時每檔約 N 分鐘（會對齊到 chunk-min 的倍數）
+# ── 1. 小工具 ──────────────────────────────────────────────────────────────
+
+MEDIA_AUDIO = frozenset({".mp3", ".m4a", ".wav", ".flac", ".aac", ".ogg", ".opus", ".wma", ".aiff"})
+MEDIA_VIDEO = frozenset({".mp4", ".mov", ".mts", ".m2ts", ".mkv", ".webm", ".avi", ".flv", ".wmv", ".m4v"})
+SEGMENT_MINUTES = 6        # 逐字稿每隔幾分鐘開一個時間段（每段配一格段落摘要）
+LOW_LOGPROB = -0.8         # 片段的 avg_logprob 比這個低就加 🔸，請 Phase 2 先看
+
+_NOT_FILENAME_SAFE = re.compile(r"[^\w一-鿿\-]+")
+
+
+def utf8_console() -> None:
+    """Windows 主控台預設 cp1252，印中文會丟 UnicodeEncodeError；輸出被導到檔案時也一樣，所以一律改成 UTF-8。"""
+    for handle in (sys.stdout, sys.stderr):
+        try:
+            handle.reconfigure(errors="replace", encoding="utf-8")
+        except Exception:
+            pass
+
+
+def log(message: str) -> None:
+    print(message, flush=True)
+
+
+def safe_stem(path: str) -> str:
+    """取輸入檔的主檔名當輸出檔名的開頭；中英數字、底線與連字號以外的字元都換成底線。"""
+    name, _suffix = os.path.splitext(os.path.basename(path))
+    slug = _NOT_FILENAME_SAFE.sub("_", name).strip("_")
+    return slug if slug else "audio"
+
+
+def fmt_ts(sec: float, with_hour: bool) -> str:
+    """秒數轉成 mm:ss；with_hour 為真時是 hh:mm:ss。"""
+    hours, rest = divmod(int(sec), 3600)
+    minutes, seconds = divmod(rest, 60)
+    if with_hour:
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+    return f"{minutes:02d}:{seconds:02d}"
+
+
+# ── 2. 長稿分檔 ────────────────────────────────────────────────────────────
+
+DEFAULT_SPLIT_MIN = 35   # 錄音長於這麼多分鐘才拆檔；0 表示不拆
+DEFAULT_PART_MIN = 18    # 拆檔時每個小檔的目標長度（分鐘），實際會湊成時間段長度的倍數
 
 
 def plan_parts(segments: list, duration: float, chunk_min: int,
                split_min: int, part_min: int) -> tuple[bool, int, list[list]]:
-    """回傳 (是否分檔, 每檔分鐘數, 各檔的 segments)。不分檔時只有一份，就是全部 segments。"""
-    chunk_min = max(1, int(chunk_min))
-    part_chunks = max(1, round(part_min / chunk_min)) if part_min > 0 else 1
-    part_minutes = part_chunks * chunk_min
-    do_split = split_min > 0 and duration > split_min * 60
-    if not do_split:
-        return False, part_minutes, [list(segments)]
-    part_sec = part_minutes * 60
-    buckets: dict[int, list] = {}
+    """決定要不要拆，回傳 (拆不拆, 每檔幾分鐘, 每個小檔各自的 segments)；不拆時清單裡只有一份完整的 segments。"""
+    step = max(1, int(chunk_min))
+    blocks = 1 if part_min <= 0 else max(1, round(part_min / step))
+    minutes_per_part = blocks * step
+    if split_min <= 0 or duration <= split_min * 60:
+        return False, minutes_per_part, [list(segments)]
+    width = minutes_per_part * 60
+    groups: dict[int, list] = defaultdict(list)
     for seg in segments:
-        buckets.setdefault(int(seg["start"] // part_sec), []).append(seg)
-    return True, part_minutes, [buckets[key] for key in sorted(buckets)]
+        groups[int(seg["start"] // width)].append(seg)
+    return True, minutes_per_part, [groups[slot] for slot in sorted(groups)]
 
 
 def build_guide(duration: float, written: list) -> str:
-    """長稿分檔後給使用者的純文字說明（一檔一次、校完自檢、最後依序串接）。"""
-    dur_min = int(round(duration / 60))
+    """拆檔後附上的純文字說明：一次只校一個檔、每檔校完先自檢、最後照順序接起來。"""
     lines = [
-        "【長稿分檔校稿說明】",
+        "【長稿分檔：怎麼校這幾個檔】",
         "",
-        f"你的錄音較長（約 {dur_min} 分鐘），已自動切成 {len(written)} 個短檔，",
-        "目的是避免「太長 → AI 自行摘要、掉時間戳、內文被改寫」。",
+        f"這段錄音約 {int(round(duration / 60))} 分鐘，篇幅較長，Phase 1 已經把它拆成 {len(written)} 個小檔。",
+        "拆開是為了不讓 AI 因為稿子太長，就自己縮寫成摘要、弄丟時間戳或改掉原話。",
         "",
-        "檔案清單（依順序）：",
+        "照順序排好的檔案：",
     ]
-    for name, _count, start, end in written:
-        lines.append(f"  {name}　（{start}–{end}）")
-    lines += [
+    lines.extend(f"  {fname}　（{first}–{last}）" for fname, _count, first, last in written)
+    lines.extend([
         "",
-        "怎麼做（重點：一個檔一次，不要一次貼多個 part）：",
-        "  1. 把 part1 檔交給當前 Agent，說：",
-        "     「幫我校稿這份逐字稿，逐字不要摘要、保留每個時間戳：<part1 路徑>」",
-        "  2. 校好後存成 part1 的 _校稿.md，並跑完工自檢：",
+        "步驟（一次只交一個檔，不要把幾個 part 一起貼）：",
+        "  1. 先把 part1 交給當前 Agent，對它說：",
+        "     「請校對這份逐字稿：一字不漏、不要改寫成摘要、每個時間戳都留著。<part1 路徑>」",
+        "  2. 校好的版本存成 part1 的 _校稿.md，接著跑完工自檢：",
         "     python3 <audio-to-md>/scripts/check_proofread.py <part1 原稿> <part1 _校稿.md> --final",
-        "     結果是 RESULT=PASS 才算這個 part 完成。",
-        "  3. 換 part2，重複步驟 1–2……直到所有 part 都校完。",
-        "  4. 最後把各 part 的校稿版「依 part 順序」首尾接起來＝完整逐字稿。",
-        "     （時間戳是連續的，直接相接即可。）",
+        "     看到 RESULT=PASS，這個 part 才算完成。",
+        "  3. 換 part2，照第 1、2 步再做一次，直到每個 part 都校完。",
+        "  4. 把各 part 的校稿版照 part 編號順序頭尾相連，就是整份逐字稿。",
+        "     （各 part 的時間戳本來就是連續的，直接接上即可。）",
         "",
-        "為什麼要分檔：",
-        "  長稿一次塞進一則回覆會超過長度上限，AI 會偷偷改用「摘要」交差，",
-        "  於是時間戳掉了、整段被壓縮。切成短檔後，每檔都短到能一次完整校完，",
-        "  逐字稿就不會被壓縮——這是架構上的解法，不是靠提示詞硬撐。",
-    ]
+        "為什麼要拆：",
+        "  整份長稿塞進一次回覆會超過輸出長度上限，AI 可能悄悄改交摘要，",
+        "  時間戳跟著不見、內容也被壓短。拆成小檔後，每一檔都能在一次回覆裡完整校完，",
+        "  逐字稿就不會縮水；這是靠檔案結構解決，不是靠提示詞拜託 AI。",
+    ])
     return "\n".join(lines) + "\n"
 
 
@@ -1828,33 +1740,33 @@ def write_transcripts(
     render: Callable[[list, dict | None], str],
     fmt: Callable[[float], str],
 ) -> dict:
-    """寫出逐字稿骨架（短稿一檔、長稿多檔＋說明），回傳寫了哪些檔。
+    """把骨架寫進 out_dir：短稿一個檔；長稿拆成多個 part 檔，再加一份說明。回傳寫了哪些檔。
 
     md_base：不含副檔名的檔名主體，例如 `<stem>_逐字稿知識庫` 或 `<stem>_groq_逐字稿知識庫`。
-    render(該檔的 segments, part_info 或 None)：回傳該檔的 Markdown。
-    fmt(秒數)：時間戳字串。
+    render(這個檔的 segments, part_info 或 None)：產生這個檔的 Markdown。
+    fmt(秒數)：產生時間戳字串。
     """
     os.makedirs(out_dir, exist_ok=True)
     do_split, part_minutes, parts = plan_parts(segments, duration, chunk_min, split_min, part_min)
-    written = []
+    written: list[tuple] = []
 
-    def _write(text: str, name: str) -> None:
-        with open(os.path.join(out_dir, name), "w", encoding="utf-8") as handle:
-            handle.write(text)
+    def save(text: str, filename: str) -> None:
+        with open(os.path.join(out_dir, filename), "w", encoding="utf-8") as fh:
+            fh.write(text)
 
-    if do_split:
-        total = len(parts)
-        for idx, part in enumerate(parts, 1):
-            start, end = fmt(part[0]["start"]), fmt(part[-1]["end"])
-            info = {"idx": idx, "total": total, "start": start, "end": end, "guide": guide_name}
-            name = f"{md_base}_part{idx}of{total}.md"
-            _write(render(part, info), name)
-            written.append((name, len(part), start, end))
-        _write(build_guide(duration, written), guide_name)
+    if not do_split:
+        filename = f"{md_base}.md"
+        save(render(list(segments), None), filename)
+        written.append((filename, len(segments), fmt(0), fmt(duration)))
     else:
-        name = f"{md_base}.md"
-        _write(render(list(segments), None), name)
-        written.append((name, len(segments), fmt(0), fmt(duration)))
+        count = len(parts)
+        for number, chunk in enumerate(parts, 1):
+            first, last = fmt(chunk[0]["start"]), fmt(chunk[-1]["end"])
+            filename = f"{md_base}_part{number}of{count}.md"
+            meta = {"idx": number, "total": count, "start": first, "end": last, "guide": guide_name}
+            save(render(chunk, meta), filename)
+            written.append((filename, len(chunk), first, last))
+        save(build_guide(duration, written), guide_name)
 
     return {
         "split": do_split,
@@ -1864,7 +1776,34 @@ def write_transcripts(
     }
 
 
-# ── 兩條路線共用的骨架開頭 ─────────────────────────────────────────────
+def announce_done(headline: str, length_text: str, lang: str, count: int, shaky: int,
+                  outcome: dict, out_dir, extras: tuple = ()) -> None:
+    """Phase 1 結束時的報告：寫了哪些檔、下一步怎麼做；最後一行固定是 [DONE] 行，給啟動器與 Agent 辨識。"""
+    files = outcome["written"]
+    log("")
+    log(headline)
+    log(f"   • 長度 {length_text}｜語言 {lang}｜片段 {count} 個｜🔸 低信心 {shaky} 個")
+    if outcome["split"]:
+        log(f"   • 稿子較長，已拆成 {len(files)} 個小檔（每檔約 {outcome['part_minutes']} 分鐘），免得被 AI 縮成摘要：")
+        for fname, n_seg, first, last in files:
+            log(f"     - {fname}（{first}–{last}，{n_seg} 段）")
+        log(f"   • 怎麼校這些檔：{outcome['guide']}")
+    else:
+        log(f"   • 逐字稿骨架：{os.path.join(str(out_dir), files[0][0])}")
+    for line in extras:
+        log(line)
+    log("")
+    if outcome["split"]:
+        log("👉 下一步是 Phase 2：part 檔一次交一個給當前 Agent 校稿，校完再換下一個，最後照順序接回整份。")
+        log("   每個檔都這樣說：「請校對這份逐字稿：一字不漏、不要改寫成摘要、每個時間戳都留著。<part 路徑>」")
+    else:
+        log("👉 下一步是 Phase 2（只花少量 token）：在當前 Codex、Claude 或 AntiGravity 裡說")
+        log(f"   「請校對並完成這份逐字稿知識庫：一字不漏、不要改寫成摘要、時間戳都留著。"
+            f"{os.path.join(str(out_dir), files[0][0])}」")
+    log(f"[DONE] Phase 1 done. output dir: {out_dir}")
+
+
+# ── 3. 兩條路線共用的骨架開頭 ─────────────────────────────────────────────
 # 骨架裡的佔位字「（當前 Agent 將填入」與留痕格式「（查證：原「…」→「…」）」是
 # check_proofread.py 判斷的依據，改字前先改那支檢查器。
 
@@ -1928,6 +1867,87 @@ def proofread_header(engine: str) -> str:
     if engine not in _SOURCE:
         raise ValueError(f"unknown engine: {engine}")
     return _RULES + _SOURCE[engine] + _TODO + _TWO_LAYERS + _LOWCONF[engine]
+
+
+# ── 4. 骨架本體 ────────────────────────────────────────────────────────────
+# 下面幾段字串是 Phase 2 與 check_proofread.py 共同依賴的格式：時間戳行 `**[mm:ss]**`、
+# 時間段標題 `## ⏱ 起–迄`、佔位字「（當前 Agent 將填入」、欄位（若有）（1-3 句）。改動前先看檢查器。
+
+FILL_IN = "當前 Agent 將填入"
+
+_SECTION_BOX = (
+    "> [!note] 段落摘要\n"
+    f"> **摘要**：（{FILL_IN}這段的 2-3 句重點）\n"
+    f"> **關鍵字**：（{FILL_IN} 4-8 個檢索關鍵字）"
+)
+
+_PART_BANNER = (
+    "> [!important] 📄 長稿分檔：第 {idx} / {total} 部分（{start}–{end}）\n"
+    "> **只校「這一個檔」**，校完換下一個 part；最後依 part 順序首尾相接＝完整稿。做法見 `{guide}`。\n\n"
+)
+
+_CLOSING_BOX = (
+    "\n---\n\n"
+    "## 📌 全篇重點（當前 Agent 填）\n\n"
+    "> [!note] 重點 / 待辦 / 金句\n"
+    f"> **3-5 個重點**：（{FILL_IN}）\n"
+    "> **待辦或行動項**：（若有）\n"
+    "> **可摘金句**：（1-3 句）\n"
+)
+
+# 每條路線在骨架裡的差異：frontmatter 的 model 前綴、時間段下方的 HTML 註解、逐字行要不要去頭尾空白。
+_ROUTE_STYLE = {
+    "local": ("faster-whisper",
+              "原始逐字：逐行校稿，禁止跨行合併、禁止刪句、禁止跨時間戳搬移文字；每個 **[時間戳]** 行獨立保留",
+              True),
+    "groq": ("groq", "原始逐字：逐行校稿，禁止刪句或跨時間戳搬移文字", False),
+}
+
+
+def is_shaky(seg: dict, cutoff: float) -> bool:
+    """Phase 1 對這個片段沒把握（avg_logprob 有值且低於 cutoff）時為真。"""
+    score = seg.get("avg_logprob")
+    return score is not None and score < cutoff
+
+
+def render_scaffold(route: str, slug: str, origin: str, asr_model: str, lang: str,
+                    total_sec: float, pieces: list, section_min: int,
+                    shaky_below: float = LOW_LOGPROB, part: dict | None = None) -> str:
+    """組出一份逐字稿骨架。route 是 "local" 或 "groq"；part 有值時代表這是長稿的其中一個小檔。"""
+    prefix, html_note, trim = _ROUTE_STYLE[route]
+    hourly = total_sec >= 3600
+    window = max(1, int(section_min)) * 60
+    shown_name = slug.replace("_", " ")
+    stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    meta = (
+        ("title", f'"{shown_name}"'),
+        ("source", f'"{origin}"'),
+        ("type", "AV-transcript-pending"),
+        ("model", f"{prefix} / {asr_model}"),
+        ("language", lang),
+        ("duration", f'"{fmt_ts(total_sec, hourly)}"'),
+        ("segments", len(pieces)),
+        ("generated_at", f'"{stamp}"'),
+        ("lang_out", "zh-TW"),
+    )
+    out = ["---\n", *(f"{key}: {value}\n" for key, value in meta), "---\n\n",
+           f"# {shown_name}｜影音逐字稿知識庫\n\n"]
+    if part:
+        out.append(_PART_BANNER.format(**part))
+    out.append(proofread_header(route))
+
+    for slot, members in groupby(pieces, key=lambda seg: int(seg["start"] // window)):
+        opens = fmt_ts(slot * window, hourly)
+        closes = fmt_ts(min((slot + 1) * window, total_sec), hourly)
+        out.append(f"\n## ⏱ {opens}–{closes}\n\n{_SECTION_BOX}\n\n<!-- {html_note} -->\n\n")
+        for seg in members:
+            said = seg["text"].strip() if trim else seg["text"]
+            badge = "🔸" if is_shaky(seg, shaky_below) else ""
+            out.append(f"**[{fmt_ts(seg['start'], hourly)}]** {badge}{said}\n\n")
+
+    out.append(_CLOSING_BOX)
+    return "".join(out)
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_TO_MD_SPLIT_PY_8E40B69ABA
 
 # audio-to-md/scripts/check_proofread.py
@@ -1964,9 +1984,9 @@ import unicodedata
 from collections import Counter, OrderedDict
 from pathlib import Path
 
-for _stream in (sys.stdout, sys.stderr):
+for _console in (sys.stdout, sys.stderr):
     try:
-        _stream.reconfigure(encoding="utf-8", errors="replace")
+        _console.reconfigure(errors="replace", encoding="utf-8")  # Windows 主控台預設不是 UTF-8
     except Exception:
         pass
 
@@ -2222,7 +2242,7 @@ def check(raw_text: str, proof_text: str, final: bool = False, strict: bool = Fa
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="audio-to-md Phase 2 完工自檢（原稿 vs 校稿）")
+    parser = argparse.ArgumentParser(description="Phase 2 交付前自檢（audio-to-md）：拿 Phase 1 原稿比對校稿")
     parser.add_argument("raw", type=Path, help="Phase 1 產生的原始逐字稿骨架（或某個 part 檔）")
     parser.add_argument("proofread", type=Path, help="校稿後另存的 _校稿.md")
     parser.add_argument("--final", action="store_true", help="交付前：摘要欄與重點欄的佔位都要填完")
@@ -2252,162 +2272,154 @@ AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_CHECK_PROOFREAD_PY_48CF31CCB4
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/install.bat")"
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/install.bat" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819'
 @echo off
-chcp 65001 >nul 2>nul
-setlocal EnableExtensions EnableDelayedExpansion
-rem ASCII-ONLY: a .bat with Chinese bytes mis-parses on Big5/zh-TW (DBCS) consoles.
-rem PYTHONUTF8 so embedded python -c Chinese output won't UnicodeEncodeError on cp1252.
-set "PYTHONUTF8=1"
+chcp 65001 >nul 2>&1
+setlocal EnableDelayedExpansion EnableExtensions
+rem Pure ASCII on purpose: a zh-TW (Big5, DBCS) console misreads Chinese bytes inside a .bat file.
+rem PYTHONUTF8 and PYTHONIOENCODING keep the python -c calls below from crashing on cp1252 when they print Chinese.
 set "PYTHONIOENCODING=utf-8"
+set "PYTHONUTF8=1"
 title audio-to-md installer v1.4.0
 
 echo.
 echo ============================================================
 echo   audio-to-md installer v1.4.0
-echo   audio/video -^> transcript knowledge base (Groq-first)
+echo   recordings and videos -^> transcript knowledge base
+echo   (tries Groq first, falls back to local faster-whisper)
 echo ============================================================
 echo.
 
-set "INSTALL_DIR=%USERPROFILE%\.audio-to-md"
-set "SCRIPT_DIR=%~dp0"
-set "EXTRACT_DIR="
-set "VENV_PY=%INSTALL_DIR%\venv\Scripts\python.exe"
-set "WHISPER_MODEL=large-v3-turbo"
+set "ATM_HOME=%USERPROFILE%\.audio-to-md"
+set "ATM_PY=%ATM_HOME%\venv\Scripts\python.exe"
+set "ATM_MODEL=large-v3-turbo"
+set "ATM_HERE=%~dp0"
+set "ATM_TMP="
 
-rem Self-contained install: detect whether we run inside the skill folder.
-set "SKILL_SRC=%SCRIPT_DIR%.."
-if not exist "%SKILL_SRC%\SKILL.md" (
-    if exist "%SCRIPT_DIR%audio_to_md.py" (
-        set "SKILL_SRC=%SCRIPT_DIR%"
+rem Locate the skill root. Normally this file sits in the skill's scripts folder; an older package is
+rem either an unpacked scripts folder or a folder holding skill.zip.
+set "ATM_SKILL=%ATM_HERE%.."
+if not exist "%ATM_SKILL%\SKILL.md" (
+    if exist "%ATM_HERE%audio_to_md.py" (
+        set "ATM_SKILL=%ATM_HERE%"
     ) else (
-        if not exist "%SCRIPT_DIR%skill.zip" (
-            echo skill.zip not found. Please extract the whole installer package first.
+        if not exist "%ATM_HERE%skill.zip" (
+            echo There is no skill.zip next to this installer. Unpack the complete package and try again.
             pause & exit /b 1
         )
-        set "EXTRACT_DIR=%TEMP%\audio-to-md-skill-%RANDOM%%RANDOM%"
-        set "ATM_ZIP=%SCRIPT_DIR%skill.zip"
-        set "ATM_EXTRACT=!EXTRACT_DIR!"
-        echo [prep] extracting skill files...
-        powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath $env:ATM_ZIP -DestinationPath $env:ATM_EXTRACT -Force" >nul
-        if errorlevel 1 ( echo Failed to extract skill.zip. Extract the whole package first. & pause & exit /b 1 )
-        set "SKILL_SRC=!EXTRACT_DIR!\skill"
+        set "ATM_TMP=%TEMP%\audio-to-md-unpack-%RANDOM%%RANDOM%"
+        set "ATM_ZIPFILE=%ATM_HERE%skill.zip"
+        set "ATM_UNPACK=!ATM_TMP!"
+        echo [prep] unpacking skill.zip...
+        powershell -ExecutionPolicy Bypass -NoProfile -Command "Expand-Archive -Force -DestinationPath $env:ATM_UNPACK -LiteralPath $env:ATM_ZIPFILE" >nul
+        if errorlevel 1 ( echo Could not unpack skill.zip. Unpack the complete package by hand first. & pause & exit /b 1 )
+        set "ATM_SKILL=!ATM_TMP!\skill"
     )
 )
-if not exist "%SKILL_SRC%\scripts\requirements.txt" (
-    echo Not found: %SKILL_SRC%\scripts\requirements.txt . Package incomplete.
+if not exist "%ATM_SKILL%\scripts\requirements.txt" (
+    echo The package is incomplete: %ATM_SKILL%\scripts\requirements.txt is missing.
     pause & exit /b 1
 )
 
-echo [Step 1/4] Checking Python...
-set "PY_CMD="
-set "PY_VER="
-call :try_python py -3.12
-call :try_python py -3.11
-call :try_python py -3.10
-call :try_python py -3.9
-call :try_python py -3.14
-call :try_python py -3.13
-call :try_python py -3
-call :try_python python
-call :try_python python3
-if "%PY_CMD%"=="" (
-    echo No compatible Python found. Install Python 3.12 from https://www.python.org/downloads/
-    echo Tick "Add Python to PATH", reopen this window, then run again.
-    start https://www.python.org/downloads/
+echo [1/4] Looking for a usable Python...
+set "ATM_BASEPY="
+set "ATM_BASEVER="
+set "ATM_PYURL=https://www.python.org/downloads/"
+rem Try the steadiest 3.12 first, then down to 3.9, then the newer 3.14 and 3.13, and plain names last.
+for %%C in ("py -3.12" "py -3.11" "py -3.10" "py -3.9" "py -3.14" "py -3.13" "py -3" "python" "python3") do call :probe_python %%~C
+if "%ATM_BASEPY%"=="" (
+    echo No usable Python was found. Install Python 3.12 from %ATM_PYURL%
+    echo During setup, tick "Add Python to PATH"; then open a new window and run this installer again.
+    start %ATM_PYURL%
     pause & exit /b 1
 )
-echo    Found Python %PY_VER%: %PY_CMD%
+echo    Using Python %ATM_BASEVER%: %ATM_BASEPY%
 
 echo.
-echo [Step 2/4] Creating virtual environment...
-if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
-if exist "%VENV_PY%" (
-    "%VENV_PY%" -c "import sys; raise SystemExit(0 if (3,9) <= sys.version_info[:2] <= (3,14) else 1)" >nul 2>nul
-    if errorlevel 1 ( echo    old env invalid, rebuilding... & rmdir /S /Q "%INSTALL_DIR%\venv" >nul 2>nul ) else ( echo    exists, skip )
+echo [2/4] Preparing the virtual environment...
+if not exist "%ATM_HOME%" mkdir "%ATM_HOME%"
+if exist "%ATM_PY%" (
+    "%ATM_PY%" -c "import sys; sys.exit(not (3,9) <= sys.version_info[:2] <= (3,14))" >nul 2>nul
+    if errorlevel 1 ( echo    existing environment is unusable, rebuilding... & rmdir /S /Q "%ATM_HOME%\venv" >nul 2>nul ) else ( echo    existing environment kept )
 )
-if not exist "%VENV_PY%" (
-    %PY_CMD% -m venv "%INSTALL_DIR%\venv"
-    if errorlevel 1 ( echo    venv creation failed, screenshot for teacher. & pause & exit /b 1 )
+if not exist "%ATM_PY%" (
+    %ATM_BASEPY% -m venv "%ATM_HOME%\venv"
+    if errorlevel 1 ( echo    could not create the virtual environment - take a screenshot for your teacher. & pause & exit /b 1 )
 )
 
 echo.
-echo [Step 3/4] Installing faster-whisper (may take 1-3 min)...
-"%VENV_PY%" -m pip install --upgrade pip --quiet
-"%VENV_PY%" -m pip install --upgrade -r "%SKILL_SRC%\scripts\requirements.txt" --quiet
-if errorlevel 1 ( echo    install failed, screenshot for teacher. & pause & exit /b 1 )
-echo    packages installed
+echo [3/4] Installing faster-whisper and its decoders (about 1-3 minutes)...
+"%ATM_PY%" -m pip install --upgrade pip -q
+"%ATM_PY%" -m pip install --upgrade -r "%ATM_SKILL%\scripts\requirements.txt" -q
+if errorlevel 1 ( echo    package install failed - take a screenshot for your teacher. & pause & exit /b 1 )
+echo    packages are in place
 
-copy /Y "%SKILL_SRC%\scripts\audio_to_md.py" "%INSTALL_DIR%\" >nul
-if errorlevel 1 ( echo    copy audio_to_md.py failed, screenshot for teacher. & pause & exit /b 1 )
-copy /Y "%SKILL_SRC%\scripts\audio_to_md_groq.py" "%INSTALL_DIR%\" >nul
-if errorlevel 1 ( echo    copy audio_to_md_groq.py failed, screenshot for teacher. & pause & exit /b 1 )
-copy /Y "%SKILL_SRC%\scripts\audio_to_md_auto.py" "%INSTALL_DIR%\" >nul
-if errorlevel 1 ( echo    copy audio_to_md_auto.py failed, screenshot for teacher. & pause & exit /b 1 )
-rem audio_to_md.py and audio_to_md_groq.py import audio_to_md_split.py, so it must sit next to them.
-copy /Y "%SKILL_SRC%\scripts\audio_to_md_split.py" "%INSTALL_DIR%\" >nul
-if errorlevel 1 ( echo    copy audio_to_md_split.py failed, screenshot for teacher. & pause & exit /b 1 )
-copy /Y "%SKILL_SRC%\scripts\check_proofread.py" "%INSTALL_DIR%\" >nul
-if errorlevel 1 ( echo    copy check_proofread.py failed, screenshot for teacher. & pause & exit /b 1 )
-copy /Y "%SKILL_SRC%\scripts\requirements.txt" "%INSTALL_DIR%\" >nul
-if errorlevel 1 ( echo    copy requirements.txt failed, screenshot for teacher. & pause & exit /b 1 )
-if not exist "%INSTALL_DIR%\audio_to_md_auto.py" ( echo    installed audio_to_md_auto.py missing, screenshot for teacher. & pause & exit /b 1 )
+rem Windows keeps copies of the scripts next to the engine. audio_to_md.py and audio_to_md_groq.py both
+rem import audio_to_md_split.py, so it has to be copied as well.
+for %%F in (audio_to_md.py audio_to_md_groq.py audio_to_md_auto.py audio_to_md_split.py check_proofread.py requirements.txt) do (
+    copy /Y "%ATM_SKILL%\scripts\%%F" "%ATM_HOME%\" >nul
+    if errorlevel 1 ( echo    could not copy %%F - take a screenshot for your teacher. & pause & exit /b 1 )
+)
+if not exist "%ATM_HOME%\audio_to_md_auto.py" ( echo    the installed audio_to_md_auto.py is missing - take a screenshot for your teacher. & pause & exit /b 1 )
 (
 echo @echo off
-echo "%VENV_PY%" "%INSTALL_DIR%\audio_to_md_auto.py" %%*
-) > "%INSTALL_DIR%\audio-to-md.bat"
+echo "%ATM_PY%" "%ATM_HOME%\audio_to_md_auto.py" %%*
+) > "%ATM_HOME%\audio-to-md.bat"
 
-if not exist "%INSTALL_DIR%\cloud-upload-approved" (
-    set "CLOUD_REPLY="
-    set /P "CLOUD_REPLY=Allow Groq-first cloud STT, with local fallback? [y/N] "
-    if /I "!CLOUD_REPLY!"=="Y" >"%INSTALL_DIR%\cloud-upload-approved" echo approved
-    if /I "!CLOUD_REPLY!"=="YES" >"%INSTALL_DIR%\cloud-upload-approved" echo approved
+rem Standing cloud consent: asked once, only while no consent file exists yet.
+if not exist "%ATM_HOME%\cloud-upload-approved" (
+    set "ATM_REPLY="
+    set /P "ATM_REPLY=May normal transcriptions upload to Groq first and fall back to local faster-whisper? [y/N] "
+    if /I "!ATM_REPLY!"=="Y" >"%ATM_HOME%\cloud-upload-approved" echo approved
+    if /I "!ATM_REPLY!"=="YES" >"%ATM_HOME%\cloud-upload-approved" echo approved
 )
 
-rem Windows: keep a copy of transcribe.bat next to the engine; do not force it onto the desktop or a project.
-if exist "%SKILL_SRC%\scripts\transcribe.bat" (
-    copy /Y "%SKILL_SRC%\scripts\transcribe.bat" "%INSTALL_DIR%\" >nul
+rem Keep a copy of the drop launcher beside the engine; nothing is placed on the desktop or in a project.
+if exist "%ATM_SKILL%\scripts\transcribe.bat" (
+    copy /Y "%ATM_SKILL%\scripts\transcribe.bat" "%ATM_HOME%\" >nul
 )
 
 echo.
-echo [Step 4/4] Downloading Whisper turbo model (large-v3-turbo, ~1.5GB)...
-echo    First time takes a few minutes, please wait.
-"%VENV_PY%" -c "from faster_whisper import WhisperModel; WhisperModel('%WHISPER_MODEL%', device='cpu', compute_type='int8'); print('   model ready: %WHISPER_MODEL%')"
-if errorlevel 1 ( echo    model download failed - network issue? will auto-download on first use. )
+echo [4/4] Fetching the Whisper turbo speech model now (large-v3-turbo, roughly 1.5GB)...
+echo    This only happens once and takes a few minutes.
+"%ATM_PY%" -c "import faster_whisper as fw; fw.WhisperModel('%ATM_MODEL%', compute_type='int8', device='cpu'); print('   speech model is ready: %ATM_MODEL%')"
+if errorlevel 1 ( echo    the model did not finish downloading - probably the network; it will be fetched on first use. )
 
 echo.
-echo Verifying...
-"%VENV_PY%" -c "import faster_whisper, av, ctranslate2; print('   core packages OK')"
-if errorlevel 1 ( echo    package import failed, screenshot for teacher. & pause & exit /b 1 )
-"%VENV_PY%" "%INSTALL_DIR%\audio_to_md_auto.py" --help >nul
-if errorlevel 1 ( echo    audio_to_md_auto.py verify failed, screenshot for teacher. & pause & exit /b 1 )
-if defined EXTRACT_DIR rmdir /S /Q "%EXTRACT_DIR%" >nul 2>nul
+echo Checking the installation...
+"%ATM_PY%" -c "import av, ctranslate2, faster_whisper; print('   av, ctranslate2 and faster_whisper all import')"
+if errorlevel 1 ( echo    a core package does not import - take a screenshot for your teacher. & pause & exit /b 1 )
+"%ATM_PY%" "%ATM_HOME%\audio_to_md_auto.py" --help >nul
+if errorlevel 1 ( echo    audio_to_md_auto.py --help failed - take a screenshot for your teacher. & pause & exit /b 1 )
+if defined ATM_TMP rmdir /S /Q "%ATM_TMP%" >nul 2>nul
 
-echo    Verified!
+echo    All checks passed.
 echo.
 echo ============================================================
-echo   Installation complete!
+echo   Done.
 echo ============================================================
 echo.
-echo This install has TWO parts (both needed):
+echo Two pieces make up the full setup, and you need both:
 echo.
-echo [Part 1 - local engine] Done (this is what install.bat did).
-echo    Easiest use: drag a video/audio file ONTO the launcher and release:
+echo [1 - local engine] Finished just now by install.bat.
+echo    Easiest way to use it: drag an audio or video file ONTO this launcher and let go:
 echo    --^> scripts\transcribe.bat
-echo    Double-clicking the launcher alone does not pick a file.
-echo    Material that must not be uploaded: run audio-to-md.bat --local-only "file" instead.
+echo    Double-clicking the launcher by itself does not choose any file.
+echo    For material that must not be uploaded, run audio-to-md.bat --local-only "file" instead.
 echo.
-echo [Part 2 - three-agent shared skill]
-echo    1. Run LazyPack Item 16 to prepare Codex, Claude, and AntiGravity entrypoints.
-echo    2. Reload each installed Agent.
-echo    3. Confirm "audio-to-md" appears in each Agent's Skills list.
+echo [2 - skill shared by the three agents]
+echo    1. Follow LazyPack Item 16 to set up the Codex, Claude and AntiGravity entry points.
+echo    2. Reload every agent you have installed.
+echo    3. Check that "audio-to-md" shows up in each agent's skill list.
 echo.
 pause
 exit /b 0
 
-:try_python
-if defined PY_CMD exit /b 0
-for /f "usebackq tokens=1,2 delims=|" %%v in (`%* -c "import sys; exe=sys.executable; ok=(3,9) <= sys.version_info[:2] <= (3,14) and 'WindowsApps' not in exe; print(f'{sys.version_info.major}.{sys.version_info.minor}|{exe}' if ok else '')" 2^>nul`) do (
-    set "PY_CMD=%*"
-    set "PY_VER=%%v"
+rem Sets ATM_BASEPY and ATM_BASEVER the first time a candidate runs Python 3.9-3.14 that is not the
+rem Microsoft Store stub under WindowsApps. Empty output lines are skipped by for /f.
+:probe_python
+if defined ATM_BASEPY exit /b 0
+for /f "usebackq tokens=1 delims=|" %%v in (`%* -c "import sys; v=sys.version_info[:2]; p=sys.executable; good=(3,9) <= v <= (3,14) and 'WindowsApps' not in p; print('.'.join(map(str, v)) + '|' + p if good else '')" 2^>nul`) do (
+    set "ATM_BASEPY=%*"
+    set "ATM_BASEVER=%%v"
 )
 exit /b 0
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819
@@ -2416,128 +2428,147 @@ AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/install.sh")"
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/install.sh" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_INSTALL_SH_E076E43CB8'
 #!/bin/bash
-# ╔════════════════════════════════════════════════╗
-# ║   audio-to-md 一鍵安裝器（Mac / Linux）          ║
-# ║   Groq-first：把影音的聲音轉成 Markdown 逐字稿  ║
-# ╚════════════════════════════════════════════════╝
+# audio-to-md 安裝器（macOS／Linux）
+# 把錄音或影片轉成 Markdown 逐字稿：先試 Groq，不能用時改走本機 faster-whisper。
 #
-# 使用方式：打開 Terminal → 輸入 bash 加空格 → 拖入此檔案 → 按 Enter
+# 用法：打開 Terminal，打「bash」再空一格，把這個檔案拖進視窗，按 Enter。
 
 set -e
-trap 'if [ -n "${EXTRACT_DIR:-}" ]; then rm -rf "$EXTRACT_DIR"; fi' EXIT
+
+UNPACKED=""
+cleanup_unpacked() {
+    if [ -n "${UNPACKED:-}" ]; then
+        rm -rf "$UNPACKED"
+    fi
+}
+trap cleanup_unpacked EXIT
 
 INSTALL_DIR="$HOME/.codex/audio-to-md"
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-EXTRACT_DIR=""
-WHISPER_MODEL="large-v3-turbo"
+VENV_PY="$INSTALL_DIR/venv/bin/python3"
+HERE_DIR="$(cd "$(dirname "$0")" && pwd)"
+MODEL_NAME="large-v3-turbo"
 
-# 支援自足安裝：偵測是否在技能資料夾中執行
-if [ -f "$(dirname "$SCRIPT_DIR")/SKILL.md" ]; then
-    SKILL_SRC="$(cd "$SCRIPT_DIR/.." && pwd)"
+# 找技能的根目錄：通常本檔就在技能的 scripts/ 裡；舊安裝包則是已解壓的腳本資料夾，或旁邊放著 skill.zip。
+if [ -f "$(dirname "$HERE_DIR")/SKILL.md" ]; then
+    SKILL_SRC="$(cd "$HERE_DIR/.." && pwd)"
+elif [ ! -f "$HERE_DIR/skill.zip" ] && [ -f "$HERE_DIR/audio_to_md.py" ]; then
+    SKILL_SRC="$HERE_DIR"
+elif [ -f "$HERE_DIR/skill.zip" ]; then
+    echo "📦 正在解開 skill.zip..."
+    UNPACKED="$(mktemp -d "${TMPDIR:-/tmp}/audio-to-md-unpack.XXXXXX")"
+    unzip -q "$HERE_DIR/skill.zip" -d "$UNPACKED"
+    SKILL_SRC="$UNPACKED/skill"
 else
-    # Fallback 舊安裝包或解壓縮模式
-    if [ ! -f "$SCRIPT_DIR/skill.zip" ] && [ -f "$SCRIPT_DIR/audio_to_md.py" ]; then
-        SKILL_SRC="$SCRIPT_DIR"
-    else
-        if [ ! -f "$SCRIPT_DIR/skill.zip" ]; then
-            echo "找不到 skill.zip，請確認安裝包已完整解壓縮。"; exit 1
-        fi
-        EXTRACT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/audio-to-md-skill.XXXXXX")"
-        echo "📦 解壓縮技能檔..."
-        unzip -q "$SCRIPT_DIR/skill.zip" -d "$EXTRACT_DIR"
-        SKILL_SRC="$EXTRACT_DIR/skill"
-    fi
+    echo "這裡沒有 skill.zip：請先把整個安裝包完整解壓縮，再執行一次。"
+    exit 1
 fi
 
-if [ ! -f "$SKILL_SRC/scripts/requirements.txt" ]; then
-    echo "找不到 $SKILL_SRC/scripts/requirements.txt，請確認安裝包完整。"; exit 1
-fi
-
-echo ""
-echo "╔════════════════════════════════════════════╗"
-echo "║   audio-to-md 安裝程式 v1.4.0              ║"
-echo "║   影音 → 逐字稿知識庫（Groq → 本機備援）     ║"
-echo "╚════════════════════════════════════════════╝"
-echo ""
-
-# ── Step 1/4：Python ───────────────────────────────────────────────────────
-echo "🔍 Step 1/4：檢查 Python 版本..."
-PY=""
-
-OS_NAME="$(uname -s 2>/dev/null || echo unknown)"
-MAC_MAJOR=0
-if [ "$OS_NAME" = "Darwin" ] && command -v sw_vers >/dev/null 2>&1; then
-    MAC_MAJOR="$(sw_vers -productVersion 2>/dev/null | cut -d. -f1)"
-fi
-MAX_PY_MINOR=14
-if [ "$OS_NAME" = "Darwin" ] && [ "${MAC_MAJOR:-0}" -lt 14 ] 2>/dev/null; then
-    # onnxruntime/faster-whisper wheels are most reliable on older macOS with Python 3.9-3.12.
-    MAX_PY_MINOR=12
-fi
-
-supports_python_version() {
-    major="$1"
-    minor="$2"
-    [ "$major" -eq 3 ] 2>/dev/null && [ "$minor" -ge 9 ] 2>/dev/null && [ "$minor" -le "$MAX_PY_MINOR" ] 2>/dev/null
+test -f "$SKILL_SRC/scripts/requirements.txt" || {
+    echo "安裝包缺檔：沒有 $SKILL_SRC/scripts/requirements.txt，請重新下載完整的安裝包。"
+    exit 1
 }
 
-for cmd in python3.12 python3.11 python3.10 python3.9 python3.14 python3.13 python3; do
-    if command -v "$cmd" &>/dev/null; then
-        ver=$("$cmd" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>/dev/null)
-        major=$(echo "$ver" | cut -d. -f1); minor=$(echo "$ver" | cut -d. -f2)
-        if supports_python_version "$major" "$minor"; then
-            PY="$cmd"; echo "   ✅ 找到 $cmd (Python $ver)"; break
-        else
-            echo "   ⏭️  $cmd 版本 $ver 不在本工具支援範圍，跳過"
-        fi
-    fi
-done
-if [ -z "$PY" ]; then
-    echo "   ❌ 找不到相容的 Python"
-    echo "   👉 前往 https://www.python.org/downloads/ 下載 Python 3.12，裝完重開 Terminal 再執行"
-    if [ "$OS_NAME" = "Darwin" ] && [ "${MAC_MAJOR:-0}" -lt 14 ] 2>/dev/null; then
-        echo "   ℹ️  你的 macOS 較舊，請使用 Python 3.12，避免 3.13+ 的 onnxruntime 相容性問題。"
-    fi
-    open "https://www.python.org/downloads/" 2>/dev/null || true; exit 1
+echo ""
+echo "  ──────────────────────────────────────────────"
+echo "    audio-to-md 安裝程式 v1.4.0"
+echo "    錄音／影片 → 逐字稿知識庫（先試 Groq，本機備援）"
+echo "  ──────────────────────────────────────────────"
+echo ""
+
+# ── 第 1/4 步：Python ────────────────────────────────────────────────────
+echo "🔍 第 1/4 步：尋找可用的 Python..."
+KERNEL="$(uname -s 2>/dev/null || echo unknown)"
+mac_release=0
+if [ "$KERNEL" = "Darwin" ] && command -v sw_vers >/dev/null 2>&1; then
+    mac_release="$(sw_vers -productVersion 2>/dev/null | cut -d. -f1)"
 fi
 
-# ── Step 2/4：venv ─────────────────────────────────────────────────────────
+older_mac() {
+    [ "$KERNEL" = "Darwin" ] && [ "${mac_release:-0}" -lt 14 ] 2>/dev/null
+}
+
+PY_MINOR_CAP=14
+if older_mac; then
+    # macOS 14 以前的系統，onnxruntime 與 faster-whisper 的 wheel 只有 Python 3.9–3.12 比較可靠。
+    PY_MINOR_CAP=12
+fi
+
+# 參數是「主版號.次版號」字串；只接受 3.9 到 PY_MINOR_CAP。
+python_ok() {
+    local v_major v_minor
+    v_major="$(echo "$1" | cut -d. -f1)"
+    v_minor="$(echo "$1" | cut -d. -f2)"
+    [ "$v_major" -eq 3 ] 2>/dev/null || return 1
+    [ "$v_minor" -ge 9 ] 2>/dev/null || return 1
+    [ "$v_minor" -le "$PY_MINOR_CAP" ] 2>/dev/null
+}
+
+VERSION_PROBE='import sys; v = sys.version_info; print(f"{v.major}.{v.minor}")'
+PY_DOWNLOAD_URL="https://www.python.org/downloads/"
+# 先找最穩的 3.12，往下試到 3.9，再試較新的 3.14、3.13，最後才用沒有標版本的 python3。
+PY_CANDIDATES="python3.12 python3.11 python3.10 python3.9"
+PY_CANDIDATES="$PY_CANDIDATES python3.14 python3.13 python3"
+PY=""
+for candidate in $PY_CANDIDATES; do
+    command -v "$candidate" >/dev/null 2>&1 || continue
+    found_ver="$("$candidate" -c "$VERSION_PROBE" 2>/dev/null)"
+    if python_ok "$found_ver"; then
+        PY="$candidate"
+        echo "   ✅ 使用 $candidate（Python $found_ver）"
+        break
+    fi
+    echo "   ⏭️  $candidate 是 Python $found_ver，不在本工具支援的範圍，略過"
+done
+
+if [ -z "$PY" ]; then
+    echo "   ❌ 這台電腦沒有可用的 Python"
+    echo "   👉 請到 $PY_DOWNLOAD_URL 安裝 Python 3.12，裝好後重開 Terminal 再執行一次"
+    if older_mac; then
+        echo "   ℹ️  這台 Mac 的系統比較舊，請裝 Python 3.12；3.13 以上的 onnxruntime 在舊系統上容易裝不起來。"
+    fi
+    open "$PY_DOWNLOAD_URL" 2>/dev/null || true
+    exit 1
+fi
+
+# ── 第 2/4 步：虛擬環境 ──────────────────────────────────────────────────
 echo ""
-echo "📦 Step 2/4：建立虛擬環境..."
+echo "📦 第 2/4 步：準備虛擬環境..."
 mkdir -p "$INSTALL_DIR"
-if [ -x "$INSTALL_DIR/venv/bin/python3" ]; then
-    venv_ver=$("$INSTALL_DIR/venv/bin/python3" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>/dev/null || echo "0.0")
-    venv_major=$(echo "$venv_ver" | cut -d. -f1); venv_minor=$(echo "$venv_ver" | cut -d. -f2)
-    if supports_python_version "$venv_major" "$venv_minor"; then
-        echo "   ⏭️  虛擬環境已存在，跳過"
+stale_reason=""
+if [ -x "$VENV_PY" ]; then
+    have_ver="$("$VENV_PY" -c "$VERSION_PROBE" 2>/dev/null || echo "0.0")"
+    if python_ok "$have_ver"; then
+        echo "   ⏭️  虛擬環境已經存在，沿用"
     else
-        echo "   ⚠ 舊虛擬環境 Python $venv_ver 不相容，重新建立..."
-        rm -rf "$INSTALL_DIR/venv"
+        stale_reason="現有虛擬環境是 Python $have_ver，版本不合"
     fi
 elif [ -d "$INSTALL_DIR/venv" ]; then
-    echo "   ⚠ 舊虛擬環境不完整，重新建立..."
+    stale_reason="現有虛擬環境缺檔"
+fi
+if [ -n "$stale_reason" ]; then
+    echo "   ⚠ ${stale_reason}，重新建立..."
     rm -rf "$INSTALL_DIR/venv"
 fi
-if [ ! -x "$INSTALL_DIR/venv/bin/python3" ]; then
+if [ ! -x "$VENV_PY" ]; then
     "$PY" -m venv "$INSTALL_DIR/venv"
-    echo "   ✅ $INSTALL_DIR/venv"
+    echo "   ✅ 已建立 $INSTALL_DIR/venv"
 fi
 
-# ── Step 3/4：套件（faster-whisper，內含 PyAV 可直接解影音）──────────────────
+# ── 第 3/4 步：套件（faster-whisper 內建 PyAV，可以直接讀影音）────────────
 echo ""
-echo "📥 Step 3/4：安裝 faster-whisper（含影音解碼，可能 1-3 分鐘）..."
-# 用 python3 -m pip，不直接叫 bin/pip：venv 搬過位置時 bin/pip 的 shebang 會指到舊路徑而無法執行（2026-11-29 實測）。
-"$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade pip --quiet 2>/dev/null || true
-if ! "$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade -r "$SKILL_SRC/scripts/requirements.txt" --quiet; then
-    echo "   ❌ 套件安裝失敗。請確認 Python 版本為 3.12，或截圖回報老師。"
+echo "📥 第 3/4 步：安裝 faster-whisper 與影音解碼套件（大約 1–3 分鐘）..."
+# pip 一律經由 python3 -m pip 執行：venv 搬過位置後，bin/pip 的 shebang 仍指向舊路徑，直接呼叫會失敗（2026-11-29 實測）。
+"$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade pip -q 2>/dev/null || true
+if ! "$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade -r "$SKILL_SRC/scripts/requirements.txt" -q; then
+    echo "   ❌ 套件沒有裝起來。請確認用的是 Python 3.12；還是失敗就截圖給老師。"
     exit 1
 fi
 echo "   ✅ 套件安裝完成"
 
-# 啟動器：從技能資料夾安裝時直接指向主版本 scripts/，主版本更新後不必重裝、不會版本分岔。
-# 只有從 skill.zip 暫時解壓安裝（暫存資料夾結束後會刪掉）時，才把腳本複製到安裝資料夾。
+# 指令啟動器：從技能資料夾安裝時直接指向主版本的 scripts/，主版本更新後不必重裝，也不會出現兩個版本。
+# 只有從 skill.zip 臨時解開安裝時（暫存資料夾最後會刪掉），才把需要的腳本複製進安裝資料夾。
 ROUTER_FILES="audio_to_md_auto.py audio_to_md_groq.py audio_to_md.py audio_to_md_split.py check_proofread.py requirements.txt"
-if [ -n "$EXTRACT_DIR" ]; then
+if [ -n "$UNPACKED" ]; then
     for name in $ROUTER_FILES; do
         cp "$SKILL_SRC/scripts/$name" "$INSTALL_DIR/"
     done
@@ -2556,79 +2587,86 @@ fi
     echo 'exec "$DIR/venv/bin/python3" "$ROUTER" "$@"'
 } > "$INSTALL_DIR/audio-to-md"
 chmod +x "$INSTALL_DIR/audio-to-md"
-echo "   ✅ 啟動器 $INSTALL_DIR/audio-to-md → $ROUTER_PATH"
+echo "   ✅ 指令啟動器 $INSTALL_DIR/audio-to-md → $ROUTER_PATH"
 
-if [ ! -f "$INSTALL_DIR/cloud-upload-approved" ] && [ -t 0 ]; then
-    printf "正式轉錄是否允許先上傳到 Groq，再於失敗時改用本機 faster-whisper？[y/N] "
+# 常駐雲端同意：只在互動終端、而且還沒有同意檔時問一次。
+APPROVAL_FILE="$INSTALL_DIR/cloud-upload-approved"
+if [ ! -f "$APPROVAL_FILE" ] && [ -t 0 ]; then
+    printf "之後的正式轉錄，可以先上傳到 Groq、失敗才改用本機 faster-whisper 嗎？[y/N] "
     read -r AUDIO_TO_MD_CLOUD_REPLY
     case "$AUDIO_TO_MD_CLOUD_REPLY" in
         y|Y|yes|YES)
-            printf "approved\n" > "$INSTALL_DIR/cloud-upload-approved"
-            chmod 600 "$INSTALL_DIR/cloud-upload-approved"
+            printf "approved\n" > "$APPROVAL_FILE"
+            chmod 600 "$APPROVAL_FILE"
             ;;
     esac
 fi
 
-# 確保技能目錄 scripts/ 下的 transcribe.command 擁有可執行權限
+# 技能 scripts/ 裡的 Mac 拖檔啟動器要有執行權限，雙擊才打得開。
 if [ -f "$SKILL_SRC/scripts/transcribe.command" ]; then
     chmod +x "$SKILL_SRC/scripts/transcribe.command"
 fi
 
-# 已有三 Agent 共用的 Python 工具 loader（chezmoi 管理）時，不改 shell profile：
-# 共用指令 audio-to-md 由 python-tools 的 bin/ 提供，PATH 由 loader 負責。
+# 這台電腦已有三 Agent 共用的 Python 工具 loader（chezmoi 管理）時，不碰 shell profile：
+# 共用指令 audio-to-md 由 python-tools 的 bin/ 提供，PATH 交給 loader 處理。
 SHARED_LOADER="$HOME/.config/agent-tools/python-tools.env"
 if [ -f "$SHARED_LOADER" ]; then
-    echo "   ⏭️  偵測到共用 loader（${SHARED_LOADER}），不修改 shell profile；請用共用指令 audio-to-md。"
+    echo "   ⏭️  已有共用 loader（${SHARED_LOADER}），不修改 shell profile；請直接用共用指令 audio-to-md。"
 else
-    SHELL_RC=""
-    if [ -f "$HOME/.zshrc" ]; then SHELL_RC="$HOME/.zshrc"
-    elif [ -f "$HOME/.bash_profile" ]; then SHELL_RC="$HOME/.bash_profile"
-    elif [ -f "$HOME/.bashrc" ]; then SHELL_RC="$HOME/.bashrc"; fi
-    if [ -n "$SHELL_RC" ] && ! grep -q "audio-to-md" "$SHELL_RC" 2>/dev/null; then
-        { echo ""; echo '# audio-to-md'; echo 'export PATH="$HOME/.codex/audio-to-md:$PATH"'; } >> "$SHELL_RC"
+    profile_file=""
+    for rc_candidate in "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.bashrc"; do
+        if [ -f "$rc_candidate" ]; then
+            profile_file="$rc_candidate"
+            break
+        fi
+    done
+    if [ -n "$profile_file" ] && ! grep -q "audio-to-md" "$profile_file" 2>/dev/null; then
+        printf '\n# audio-to-md\nexport PATH="$HOME/.codex/audio-to-md:$PATH"\n' >> "$profile_file"
     fi
 fi
 
-# ── Step 4/4：預先下載 Whisper turbo 模型（約 1.5GB）─────────────────────────
+# ── 第 4/4 步：先把 Whisper turbo 模型下載好（約 1.5GB）──────────────────
 echo ""
-echo "🧠 Step 4/4：下載 Whisper turbo 模型（large-v3-turbo，約 1.5GB）..."
-echo "   ⏳ 這是 audio-to-md 比文字工具多的一步，第一次需要幾分鐘，請耐心等。"
-echo "      （中文一律用 turbo＝品質底線，不降級成小模型）"
-set +e   # 模型下載失敗（網路中斷）不應中止整個安裝；第一次使用時會自動補下載
-"$INSTALL_DIR/venv/bin/python3" - "$WHISPER_MODEL" << 'PYDL'
+echo "🧠 第 4/4 步：預先下載 Whisper 的 turbo 模型（large-v3-turbo，約 1.5GB）..."
+echo "   ⏳ 這一步是 audio-to-md 才有的，第一次要等幾分鐘。"
+echo "      （中文固定用 turbo 當品質底線，不會換成較小的模型）"
+set +e   # 下載失敗（通常是網路斷了）不讓整個安裝停下來；第一次轉錄時會自動補下載
+"$VENV_PY" - "$MODEL_NAME" <<'FETCH_MODEL'
 import sys
-from faster_whisper import WhisperModel
-WhisperModel(sys.argv[1], device="cpu", compute_type="int8")
-print("   ✅ 模型已就緒：" + sys.argv[1])
-PYDL
-DL_RC=$?
+
+import faster_whisper
+
+name = sys.argv[1]
+faster_whisper.WhisperModel(name, compute_type="int8", device="cpu")
+print("   ✅ 模型準備好了：" + name)
+FETCH_MODEL
+fetch_status=$?
 set -e
-if [ "$DL_RC" -ne 0 ]; then
-    echo "   ⚠ 模型這次沒下載完（多半是網路）——不影響安裝，第一次轉檔時會自動補下載，或重跑本安裝程式。"
+if [ "$fetch_status" -ne 0 ]; then
+    echo "   ⚠ 模型這次沒有下載完（多半是網路問題），安裝還是算完成；第一次轉錄時會自動補下載，也可以再跑一次本安裝器。"
 fi
 
-# ── 驗證 ────────────────────────────────────────────────────────────────────
+# ── 最後檢查 ─────────────────────────────────────────────────────────────
 echo ""
-echo "🧪 驗證安裝..."
-"$INSTALL_DIR/venv/bin/python3" -c "import faster_whisper, av, ctranslate2; print('   核心套件 OK')"
-"$INSTALL_DIR/audio-to-md" --help >/dev/null 2>&1 && echo "   ✅ 驗證通過！"
+echo "🧪 檢查安裝結果..."
+"$VENV_PY" -c "import av, ctranslate2, faster_whisper; print('   核心套件都能載入')"
+"$INSTALL_DIR/audio-to-md" --help >/dev/null 2>&1 && echo "   ✅ 指令啟動器可以正常執行"
 
 echo ""
-echo "╔══════════════════════════════════════════════════════════════╗"
-echo "║                      🎉 安裝完成！                          ║"
-echo "╠══════════════════════════════════════════════════════════════╣"
-echo "║  三 Agent 共用 Skill 已安裝到共用主版本。                 ║"
-echo "║  請依 LazyPack Item 16 確認 Codex / Claude / AntiGravity 入口。 ║"
-echo "║  各 Agent 重載後用同一份 Markdown 做 Phase 2。             ║"
-echo "║                                                            ║"
-echo "║  最簡單用法：                                               ║"
-echo "║  直接在全域技能的 scripts/ 目錄下雙擊執行：                 ║"
-echo "║  👉 transcribe.command (轉逐字稿.command)                   ║"
-echo "║  把影音拖進視窗按 Enter 即可，成品會直接生成於原始檔旁。      ║"
-echo "╚══════════════════════════════════════════════════════════════╝"
+echo "  ──────────────────────────────────────────────"
+echo "    🎉 安裝完成"
+echo "  ──────────────────────────────────────────────"
+echo "    技能本身就在三 Agent 共用的主版本裡。"
+echo "    Codex／Claude／AntiGravity 的入口請照 LazyPack Item 16 確認，"
+echo "    重新載入後，三個 Agent 都用同一份 Markdown 做 Phase 2。"
 echo ""
-echo "  拿到 .md 後交給當前 Codex、Claude 或 AntiGravity，說「幫我校稿並完成這份逐字稿知識庫」。"
-echo "  🔧 也可手動：$INSTALL_DIR/audio-to-md ~/Desktop/錄音.m4a"
+echo "    最簡單的用法：到全域技能的 scripts/ 資料夾，"
+echo "    雙擊 👉 transcribe.command（轉逐字稿.command），"
+echo "    把錄音或影片拖進視窗按 Enter，成品會出現在原始檔旁邊。"
+echo "  ──────────────────────────────────────────────"
+echo ""
+echo "  拿到 .md 之後交給當前 Codex、Claude 或 AntiGravity，說「請校對並完成這份逐字稿知識庫」。"
+echo "  🔧 想自己下指令：$INSTALL_DIR/audio-to-md ~/Desktop/錄音.m4a"
 echo "  🔒 素材不能上傳時：$INSTALL_DIR/audio-to-md --local-only ~/Desktop/錄音.m4a"
 echo ""
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_INSTALL_SH_E076E43CB8
@@ -2636,30 +2674,34 @@ AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_INSTALL_SH_E076E43CB8
 # audio-to-md/scripts/place_desktop_launcher.ps1
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/place_desktop_launcher.ps1")"
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/place_desktop_launcher.ps1" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_PLACE_DESKTOP_LAUNCHER_PS1_AEB4369737'
-# 把拖檔啟動器「直接放到桌面」成一個可拖放的 .bat（不用捷徑 .lnk）。
-# 為什麼不用捷徑：把檔案拖到「.bat 本體」上，Windows 才會可靠地把它當 %1 參數傳入；
-# 拖到「指向 .bat 的捷徑」在實機上不一定會傳參數（學員回報：視窗一閃就關、沒輸出）。
-# 本檔以 UTF-8 (含 BOM) 儲存，讓 Windows PowerShell 5.1 也能正確讀中文/emoji。
-# 用 GetFolderPath('Desktop') 取正確桌面（含 OneDrive 重新導向）；Copy-Item 為 Unicode-safe。
+﻿# 把 transcribe.bat 複製到桌面，變成可以直接把檔案拖上去的「🎤 拖檔轉逐字稿.bat」。
+# 刻意放 .bat 本體、不建 .lnk 捷徑：檔案拖到 .bat 上，Windows 才會穩定地把路徑當成 %1 傳進去；
+# 拖到指向 .bat 的捷徑時，實機上常常沒帶參數（學員回報過視窗一閃就關、什麼都沒輸出）。
+# 編碼提醒：Windows PowerShell 5.1 要看到 BOM 才會用 UTF-8 讀這個檔，否則下面的中文與 emoji 會變成亂碼。
+# 桌面位置用 GetFolderPath('Desktop') 取得，被 OneDrive 重新導向的桌面也找得到；Copy-Item 處理 Unicode 檔名沒問題。
 $ErrorActionPreference = 'Stop'
-$installDir = Join-Path $env:USERPROFILE '.audio-to-md'
-$src        = Join-Path $installDir 'transcribe.bat'
+$engineDir = Join-Path $env:USERPROFILE '.audio-to-md'
+$launcher  = Join-Path $engineDir 'transcribe.bat'
+$iconName  = '🎤 拖檔轉逐字稿'
 try {
-    if (-not (Test-Path $src)) {
-        Write-Host "   找不到 $src，略過放桌面啟動器。"
+    if (-not (Test-Path $launcher)) {
+        Write-Host "   沒有 $launcher，這次不放桌面啟動器。"
         exit 0
     }
-    $desktop = [Environment]::GetFolderPath('Desktop')
-    if ([string]::IsNullOrEmpty($desktop)) { $desktop = Join-Path $env:USERPROFILE 'Desktop' }
-    # 清掉舊版留下的壞捷徑(.lnk)：否則桌面會同時有 .lnk 和 .bat，隱藏副檔名時看起來一樣、學員會點到壞的那個。
-    $oldLnk = Join-Path $desktop '🎤 拖檔轉逐字稿.lnk'
-    if (Test-Path -LiteralPath $oldLnk) { Remove-Item -LiteralPath $oldLnk -Force -ErrorAction SilentlyContinue; Write-Host "   （已移除舊版桌面捷徑 .lnk）" }
-    $dest = Join-Path $desktop '🎤 拖檔轉逐字稿.bat'
-    Copy-Item -LiteralPath $src -Destination $dest -Force
-    Write-Host "   ✅ 桌面已放可拖放啟動器：🎤 拖檔轉逐字稿.bat"
+    $desk = [Environment]::GetFolderPath('Desktop')
+    if (-not $desk) { $desk = Join-Path $env:USERPROFILE 'Desktop' }   # 空字串或 $null 時退回家目錄的 Desktop
+    # 舊版放過不能用的 .lnk 捷徑。不清掉的話桌面會同時有 .lnk 和 .bat，隱藏副檔名時看起來一模一樣，學員容易點錯。
+    $staleLink = Join-Path $desk ($iconName + '.lnk')
+    if (Test-Path -LiteralPath $staleLink) {
+        Remove-Item -ErrorAction SilentlyContinue -Force -LiteralPath $staleLink
+        Write-Host "   （舊版的桌面捷徑 .lnk 已移除）"
+    }
+    $target = Join-Path $desk ($iconName + '.bat')
+    Copy-Item -LiteralPath $launcher -Destination $target -Force
+    Write-Host "   ✅ 桌面上已經有可以拖檔的啟動器：$iconName.bat"
 } catch {
-    Write-Host "   （桌面啟動器沒放成功，不影響使用：$($_.Exception.Message)）"
-    Write-Host "   你仍可用：$src（把檔案拖上去）"
+    Write-Host "   （桌面啟動器沒放成功，但不影響使用：$($_.Exception.Message)）"
+    Write-Host "   一樣可以把檔案拖到：$launcher"
     exit 0
 }
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_PLACE_DESKTOP_LAUNCHER_PS1_AEB4369737
@@ -2674,98 +2716,98 @@ AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_REQUIREMENTS_TXT_7A3CE58E94
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/transcribe.bat")"
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/transcribe.bat" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_TRANSCRIBE_BAT_5D0AEA4413'
 @echo off
-chcp 65001 >nul 2>nul
+chcp 65001 >nul 2>&1
+rem This launcher has to stay pure ASCII. A zh-TW console (Big5, a DBCS codepage) decodes the
+rem .bat with the system codepage, the multibyte sequences then desync line parsing and commands
+rem come out chopped (setlocal turns into "tlocal", echo into "ho" and so on). The Chinese
+rem guidance is printed by the Python scripts in UTF-8 instead; the chcp 65001 line above exists
+rem only so that their output shows correctly. Do not add any non-ASCII text to this file.
 setlocal EnableExtensions
-title Drag-to-Transcribe (audio-to-md)
+title audio-to-md drop launcher
 
-rem ASCII-ONLY on purpose. A .bat that contains Chinese bytes mis-parses on Big5/zh-TW
-rem (DBCS codepage) consoles: cmd reads the file under the system codepage and the
-rem multibyte sequences desync line parsing (setlocal -> "tlocal", echo -> "ho", etc).
-rem Rich Chinese guidance is printed by audio_to_md.py (UTF-8 safe). chcp 65001 here is
-rem only so Python's Chinese OUTPUT displays correctly; this .bat itself stays ASCII.
+set "ATM_HOME=%USERPROFILE%\.audio-to-md"
+set "ATM_PY=%ATM_HOME%\venv\Scripts\python.exe"
+set "ATM_LOG=%ATM_HOME%\last_run.log"
+>"%ATM_LOG%" echo [start] %DATE% %TIME% first="%~1" 2>nul
+set "N_OK=0"
+set "N_BAD=0"
 
-set "DIR=%USERPROFILE%\.audio-to-md"
-set "PY=%DIR%\venv\Scripts\python.exe"
-set "LOG=%DIR%\last_run.log"
-set "FAIL=0"
-set "DONE=0"
->"%LOG%" echo [start] %DATE% %TIME% first="%~1" 2>nul
-
-if not exist "%PY%" (
-    call :logf "[error] engine-missing" "%PY%"
+if not exist "%ATM_PY%" (
+    call :note "[error] engine-missing" "%ATM_PY%"
     echo.
-    echo Engine not found at: %DIR%
-    echo Please run install.bat once first, then use this launcher.
+    echo The local engine is missing: %ATM_HOME%
+    echo Run install.bat once, then drop your files on this launcher again.
     echo.
     pause
     exit /b 1
 )
 
 if "%~1"=="" (
-    >>"%LOG%" echo [info] no file dropped 2>nul
+    >>"%ATM_LOG%" echo [info] no file dropped 2>nul
     echo.
-    echo HOW TO USE: drag a video/audio file ONTO this file and release.
-    echo Use drag-and-drop. Double-click does NOT pass a file.
+    echo Usage: drop one or more audio or video files onto this .bat icon and let go.
+    echo Opening it with a double-click hands it no file to work on.
     echo.
     pause
     exit /b 0
 )
 
-:loop
-if "%~1"=="" goto done
-call :logf "[file]" "%~nx1"
+:next_file
+if "%~1"=="" goto summary
+call :note "[file]" "%~nx1"
 echo.
 echo ============================================================
-call :show "Transcribing" "%~nx1"
-echo (First run downloads the speech model ~1.5GB; please wait.)
+call :say "Now transcribing" "%~nx1"
+echo (The first local run downloads a speech model of about 1.5GB, so it takes a while.)
 echo ============================================================
-rem Strip trailing backslash from %~dp1: otherwise -o "C:\folder\" makes \" an escaped
-rem quote and Python gets an invalid path (Windows C-runtime quoting trap).
-set "ODIR=%~dp1"
-if "%ODIR:~-1%"=="\" set "ODIR=%ODIR:~0,-1%"
-"%PY%" "%DIR%\audio_to_md_auto.py" "%~1" -o "%ODIR%"
+rem The folder from %~dp1 always ends in a backslash. Given as -o "C:\dir\" the final \" counts
+rem as an escaped quote under the Windows C runtime rules and Python gets a broken path, so the
+rem last character is removed first.
+set "OUTDIR=%~dp1"
+if "%OUTDIR:~-1%"=="\" set "OUTDIR=%OUTDIR:~0,-1%"
+"%ATM_PY%" "%ATM_HOME%\audio_to_md_auto.py" "%~1" -o "%OUTDIR%"
 if errorlevel 1 (
-    call :logf "[fail]" "%~nx1"
-    call :show "[X] FAILED" "%~nx1"
-    set /a FAIL+=1
+    call :note "[fail]" "%~nx1"
+    call :say "[X] FAILED" "%~nx1"
+    set /a N_BAD+=1
 ) else (
-    call :logf "[ok]" "%~nx1"
-    call :show "[OK] done" "%~nx1"
-    set /a DONE+=1
-    start "" "%ODIR%"
+    call :note "[ok]" "%~nx1"
+    call :say "[OK] finished" "%~nx1"
+    set /a N_OK+=1
+    start "" "%OUTDIR%"
 )
 shift
-goto loop
+goto next_file
 
-:done
->>"%LOG%" echo [done] DONE=%DONE% FAIL=%FAIL% 2>nul
+:summary
+>>"%ATM_LOG%" echo [done] DONE=%N_OK% FAIL=%N_BAD% 2>nul
 echo.
 echo ------------------------------------------------------------
-if %FAIL% gtr 0 (
-    echo Done %DONE%, failed %FAIL%. Please screenshot this window for your teacher.
-    echo Details: %LOG%
+if %N_BAD% gtr 0 (
+    echo Finished %N_OK%, failed %N_BAD%. Take a screenshot of this window for your teacher.
+    echo Log file: %ATM_LOG%
 ) else (
-    echo All done ^(%DONE% file^(s^)^).
+    echo Everything finished ^(%N_OK% file^(s^)^).
 )
-echo The transcript .md is saved NEXT TO your original file.
-echo Next step: give that .md to the current Codex, Claude, or AntiGravity Agent for Phase 2.
+echo Each transcript .md is written beside its original file.
+echo Next: hand that .md to the current Codex, Claude or AntiGravity agent for Phase 2.
 echo ------------------------------------------------------------
 echo.
 pause
 exit /b 0
 
-rem -- safe display of "label: name" (name may contain & ^| ^< ^>) --
-:show
+rem -- print a label and a file name; delayed expansion keeps names with shell metacharacters intact --
+:say
 setlocal EnableDelayedExpansion
-set "label=%~1"
-set "name=%~2"
-echo !label!: !name!
+set "say_label=%~1"
+set "say_name=%~2"
+echo !say_label!: !say_name!
 endlocal
 goto :eof
 
-rem -- safe log append (caller quotes the name; safe even inside () blocks / names with ) ) --
-:logf
->>"%LOG%" echo %~1 %~2 2>nul
+rem -- add one line to last_run.log; callers quote the name, so this also works inside parenthesised blocks --
+:note
+>>"%ATM_LOG%" echo %~1 %~2 2>nul
 goto :eof
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_TRANSCRIBE_BAT_5D0AEA4413
 
@@ -2773,76 +2815,83 @@ AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_TRANSCRIBE_BAT_5D0AEA4413
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/transcribe.command")"
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/transcribe.command" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_TRANSCRIBE_COMMAND_738AE21A9D'
 #!/bin/bash
-# audio-to-md｜雙擊我，把影片/錄音檔拖進視窗按 Enter，就會轉成逐字稿知識庫。
-# 素材不能上傳到雲端時，不要用拖檔；改在 Terminal 跑：audio-to-md --local-only "<檔案>"
-# 或直接帶參數執行本檔：transcribe.command --local-only（其餘參數會原樣交給 router）。
+# audio-to-md 的 Mac 拖檔啟動器：雙擊打開，把錄音或影片拖進視窗再按 Enter，就會產生逐字稿知識庫。
+# 拖檔會照常駐同意檔決定要不要先上傳 Groq；不能上傳的素材別用拖檔，改在 Terminal 執行
+#   audio-to-md --local-only "<檔案>"
+# 也可以帶參數執行本檔（例如 transcribe.command --local-only），多出來的參數會原封不動交給 router。
 #
-# 找 router 的順序（不再假設安裝資料夾裡有一份複本）：
-#   1. 和本檔同一個資料夾的 audio_to_md_auto.py（在全域技能 scripts/ 裡雙擊時，就是主版本）
-#   2. install.sh 建的啟動器 ~/.codex/audio-to-md/audio-to-md（指向主版本或安裝時的複本）
+# 依下列順序找 router，不假設安裝資料夾裡一定有複本：
+#   1. 本檔所在資料夾的 audio_to_md_auto.py（在全域技能 scripts/ 裡雙擊時，用的就是主版本）
+#   2. install.sh 建立的指令啟動器 ~/.codex/audio-to-md/audio-to-md（指向主版本，或解壓安裝時留下的複本）
 #   3. 舊版安裝留下的 ~/.codex/audio-to-md/audio_to_md_auto.py
-DIR="$HOME/.codex/audio-to-md"
-SELF_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
-PY="$DIR/venv/bin/python3"
-RUN=()
+ENGINE_HOME="$HOME/.codex/audio-to-md"
+VENV_PY="$ENGINE_HOME/venv/bin/python3"
+HERE="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+LAUNCH=()
 
-if [ -x "$PY" ] && [ -n "$SELF_DIR" ] && [ -f "$SELF_DIR/audio_to_md_auto.py" ]; then
-    RUN=("$PY" "$SELF_DIR/audio_to_md_auto.py")
-elif [ -x "$DIR/audio-to-md" ]; then
-    RUN=("$DIR/audio-to-md")
-elif [ -x "$PY" ] && [ -f "$DIR/audio_to_md_auto.py" ]; then
-    RUN=("$PY" "$DIR/audio_to_md_auto.py")
+pause_window() {
+    read -r -p "按 Enter 關閉視窗..." _
+}
+
+if [ -x "$VENV_PY" ] && [ -n "$HERE" ] && [ -f "$HERE/audio_to_md_auto.py" ]; then
+    LAUNCH=("$VENV_PY" "$HERE/audio_to_md_auto.py")
+elif [ -x "$ENGINE_HOME/audio-to-md" ]; then
+    LAUNCH=("$ENGINE_HOME/audio-to-md")
+elif [ -x "$VENV_PY" ] && [ -f "$ENGINE_HOME/audio_to_md_auto.py" ]; then
+    LAUNCH=("$VENV_PY" "$ENGINE_HOME/audio_to_md_auto.py")
 fi
 
-if [ "${#RUN[@]}" -eq 0 ]; then
-    echo "找不到本機引擎：沒有 ${PY}，或找不到 audio_to_md_auto.py。"
-    echo "請先在全域技能 audio-to-md/scripts/ 跑一次 install.sh，再用這個檔。"
-    read -r -p "按 Enter 關閉..." _
+if [ "${#LAUNCH[@]}" -eq 0 ]; then
+    echo "找不到本機引擎：${VENV_PY} 不存在，或是旁邊沒有 audio_to_md_auto.py。"
+    echo "請先到全域技能 audio-to-md/scripts/ 執行一次 install.sh，再回來用這個啟動器。"
+    pause_window
     exit 1
 fi
 
-echo "============================================================"
-echo " audio-to-md 拖檔轉逐字稿"
-echo "============================================================"
-echo "把影片或錄音檔『拖進這個視窗』，然後按 Enter："
-read -r -e f
+echo "=================================================="
+echo "  audio-to-md｜拖進檔案，轉成逐字稿"
+echo "=================================================="
+echo "請把錄音或影片拖進這個視窗，再按 Enter："
+read -r -e dropped
 
-# 去掉拖檔可能帶上的外層引號；否則把反斜線跳脫（空格/括號/&/'…）還原
-f="${f# }"; f="${f% }"
-if [ "${f#\"}" != "$f" ] && [ "${f%\"}" != "$f" ]; then
-    f="${f#\"}"; f="${f%\"}"
-elif [ "${f#\'}" != "$f" ] && [ "${f%\'}" != "$f" ]; then
-    f="${f#\'}"; f="${f%\'}"
+# Terminal 拖檔時，路徑可能被一對引號包住，也可能把空格、括號、&、單引號用反斜線跳脫；兩種都還原成原本的路徑。
+dropped="${dropped# }"
+dropped="${dropped% }"
+first_ch="${dropped:0:1}"
+last_ch="${dropped: -1}"
+if [ "$first_ch" = '"' ] && [ "$last_ch" = '"' ]; then
+    dropped="${dropped#\"}"
+    dropped="${dropped%\"}"
+elif [ "$first_ch" = "'" ] && [ "$last_ch" = "'" ]; then
+    dropped="${dropped#\'}"
+    dropped="${dropped%\'}"
 else
-    # Terminal 拖檔會把空格、括號、&、單引號等用反斜線跳脫 → 一律還原
-    f="$(printf '%s' "$f" | sed -E 's/\\(.)/\1/g')"
+    dropped="$(printf '%s' "$dropped" | sed -E 's/\\(.)/\1/g')"
 fi
 
-if [ -z "$f" ] || [ ! -f "$f" ]; then
-    echo "沒有收到有效的檔案路徑。"
-    read -r -p "按 Enter 關閉..." _
+if [ -z "$dropped" ] || [ ! -f "$dropped" ]; then
+    echo "收到的不是一個存在的檔案路徑。"
+    pause_window
     exit 1
 fi
 
-outdir="$(dirname "$f")"
+dest_dir="$(dirname "$dropped")"
 echo ""
-echo "轉錄中：$(basename "$f")"
-echo "（Groq 優先；本機備援第一次會下載語音模型約 1.5GB，需幾分鐘）"
-"${RUN[@]}" "$f" -o "$outdir" "$@"
-rc=$?
+echo "正在轉錄：$(basename "$dropped")"
+echo "（先試 Groq；改走本機時，第一次要下載約 1.5GB 的語音模型，會等上幾分鐘）"
+"${LAUNCH[@]}" "$dropped" -o "$dest_dir" "$@"
+code=$?
 echo ""
-if [ "$rc" -eq 0 ]; then
-    if [ -z "${AUDIO_TO_MD_NO_OPEN:-}" ]; then
-        open "$outdir" 2>/dev/null
-    fi
-    echo "✅ 完成。輸出的『*_逐字稿知識庫.md』就在原始檔旁邊。"
-    echo "下一步：把那個 .md 交給當前 Codex、Claude 或 AntiGravity，說"
-    echo "「幫我校稿並完成這份逐字稿知識庫（簡繁/錯字/斷句＋段落摘要＋重點）」"
+if [ "$code" -ne 0 ]; then
+    echo "⚠ 這次沒有轉成功，請把這個視窗截圖給老師。"
 else
-    echo "⚠ 轉檔沒成功，請截圖這個視窗回報老師。"
+    [ -n "${AUDIO_TO_MD_NO_OPEN:-}" ] || open "$dest_dir" 2>/dev/null
+    echo "✅ 好了。產生的「*_逐字稿知識庫.md」就放在原始檔旁邊。"
+    echo "接著把那個 .md 交給當前 Codex、Claude 或 AntiGravity，對它說："
+    echo "「請校對並完成這份逐字稿知識庫（簡繁、錯字、斷句，再加上段落摘要與重點）」"
 fi
 echo ""
-read -r -p "按 Enter 關閉..." _
+pause_window
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_TRANSCRIBE_COMMAND_738AE21A9D
 chmod +x "{{SYNC_ROOT}}/skills/audio-to-md/scripts/transcribe.command"
 
@@ -3494,6 +3543,203 @@ class InstallerPipTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("DONE", out.stdout)
         self.assertIn("-m pip install --upgrade -r", log.read_text(encoding="utf-8"))
+
+
+
+class ScaffoldContractTests(unittest.TestCase):
+    """骨架格式是 Phase 2 與 check_proofread.py 的介面：欄位、標題與佔位字一個都不能走樣。"""
+
+    SEGS = [{"start": 0.4, "end": 2.0, "text": " 開場白 ", "avg_logprob": -1.2},
+            {"start": 400.0, "end": 402.0, "text": "第二段", "avg_logprob": None}]
+
+    def _local(self):
+        try:
+            import audio_to_md as local
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"audio_to_md 匯入失敗：{exc}")
+        return local
+
+    def test_frontmatter_keys_and_model_prefix(self):
+        for module, prefix in ((self._local(), "faster-whisper"), (groq, "groq")):
+            md = module.build_scaffold("my_talk", "my talk.m4a", "M1", "zh", 402.0, self.SEGS, 6)
+            head = md.split("\n---\n\n", 1)[0].splitlines()
+            keys = [line.split(":", 1)[0] for line in head[1:]]
+            self.assertEqual(keys, ["title", "source", "type", "model", "language", "duration",
+                                    "segments", "generated_at", "lang_out"])
+            self.assertIn('title: "my talk"', head)
+            self.assertIn(f"model: {prefix} / M1", head)
+            self.assertIn('duration: "06:42"', head)
+            self.assertIn("segments: 2", head)
+            self.assertIn("# my talk｜影音逐字稿知識庫", md)
+
+    def test_sections_placeholders_and_closing_fields(self):
+        md = groq.build_scaffold("d", "d.m4a", "m", "zh", 402.0, self.SEGS, 6)
+        self.assertEqual(md.count("\n## ⏱ "), 2)
+        self.assertIn("## ⏱ 00:00–06:00", md)
+        self.assertIn("## ⏱ 06:00–06:42", md)
+        self.assertEqual(md.count("> **摘要**：（當前 Agent 將填入這段的 2-3 句重點）"), 2)
+        self.assertEqual(md.count("> **關鍵字**：（當前 Agent 將填入 4-8 個檢索關鍵字）"), 2)
+        self.assertTrue(md.endswith("> **3-5 個重點**：（當前 Agent 將填入）\n> **待辦或行動項**：（若有）\n"
+                                    "> **可摘金句**：（1-3 句）\n"))
+        self.assertIn("**[00:00]** 🔸 開場白 \n", md, "Groq 路線不去頭尾空白")
+        self.assertIn("**[06:40]** 第二段\n", md, "沒有分數的片段不加 🔸")
+
+    def test_local_route_trims_text_and_uses_its_own_comment(self):
+        md = self._local().build_scaffold("d", "d.m4a", "m", "zh", 402.0, self.SEGS, 6)
+        self.assertIn("**[00:00]** 🔸開場白\n", md)
+        self.assertIn("每個 **[時間戳]** 行獨立保留 -->", md)
+        self.assertIn("禁止刪句或跨時間戳搬移文字 -->", groq.build_scaffold("d", "d.m4a", "m", "zh", 402.0,
+                                                                     self.SEGS, 6))
+
+    def test_hour_long_recordings_use_hh_mm_ss(self):
+        segs = [{"start": 3725.0, "end": 3730.0, "text": "後段", "avg_logprob": -0.1}]
+        md = groq.build_scaffold("d", "d.m4a", "m", "zh", 3730.0, segs, 6)
+        self.assertIn("**[01:02:05]** 後段", md)
+        self.assertIn("## ⏱ 01:00:00–01:02:10", md)
+
+    def test_part_banner(self):
+        info = {"idx": 2, "total": 3, "start": "18:00", "end": "35:59", "guide": "x_長稿校稿說明.txt"}
+        md = groq.build_scaffold("d", "d.m4a", "m", "zh", 3000.0, self.SEGS, 6, part_info=info)
+        self.assertIn("長稿分檔：第 2 / 3 部分（18:00–35:59）", md)
+        self.assertIn("做法見 `x_長稿校稿說明.txt`", md)
+
+    def test_low_confidence_threshold_is_strict(self):
+        segs = [{"start": 0.0, "end": 1.0, "text": "剛好門檻", "avg_logprob": -0.8},
+                {"start": 1.0, "end": 2.0, "text": "低一點", "avg_logprob": -0.81}]
+        md = groq.build_scaffold("d", "d.m4a", "m", "zh", 2.0, segs, 6)
+        self.assertIn("**[00:00]** 剛好門檻\n", md)
+        self.assertIn("**[00:01]** 🔸低一點\n", md)
+
+
+class SharedHelperTests(unittest.TestCase):
+    def test_fmt_ts(self):
+        self.assertEqual(split.fmt_ts(3725.9, False), "02:05")
+        self.assertEqual(split.fmt_ts(3725.9, True), "01:02:05")
+        self.assertEqual(split.fmt_ts(59.99, False), "00:59")
+
+    def test_safe_stem(self):
+        self.assertEqual(split.safe_stem("/a/My Talk (final).m4a"), "My_Talk_final")
+        self.assertEqual(split.safe_stem("/a/會議 2026-11-30.mp4"), "會議_2026-11-30")
+        self.assertEqual(split.safe_stem("/a/###.m4a"), "audio")
+
+    def test_part_length_rounds_to_section_multiples(self):
+        segs = make_segments(60)
+        self.assertEqual(split.plan_parts(segs, 3600, 7, 35, 20)[1], 21)
+        self.assertEqual(split.plan_parts(segs, 3600, 6, 35, 0)[1], 6)
+        self.assertEqual(split.plan_parts(segs, 3600, 0, 35, 18)[1], 18)
+
+    def test_guide_lists_parts_in_order_with_steps(self):
+        guide = split.build_guide(2995.0, [("a_part1of2.md", 10, "00:00", "17:59"),
+                                           ("a_part2of2.md", 8, "18:00", "49:55")])
+        self.assertIn("約 50 分鐘", guide)
+        self.assertLess(guide.index("a_part1of2.md　（00:00–17:59）"), guide.index("a_part2of2.md　（18:00–49:55）"))
+        self.assertIn("RESULT=PASS", guide)
+        self.assertIn("--final", guide)
+        self.assertTrue(guide.endswith("\n"))
+
+    def test_announce_done_ends_with_done_line(self):
+        buf = io.StringIO()
+        outcome = {"split": False, "part_minutes": 18, "written": [("x.md", 3, "00:00", "01:00")], "guide": None}
+        with redirect_stdout(buf):
+            split.announce_done("headline", "01:00", "zh", 3, 0, outcome, "/tmp/out", extras=("extra line",))
+        lines = buf.getvalue().splitlines()
+        self.assertEqual(lines[-1], "[DONE] Phase 1 done. output dir: /tmp/out")
+        self.assertIn("extra line", lines)
+        self.assertTrue(any("/tmp/out/x.md" in line for line in lines))
+
+
+class LocalProcessTests(unittest.TestCase):
+    def test_process_with_fake_engine_writes_scaffold_and_manifest(self):
+        try:
+            import audio_to_md as local
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"audio_to_md 匯入失敗：{exc}")
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        media = tmp / "Talk One.mp4"
+        media.write_bytes(b"x")
+        info = SimpleNamespace(language="zh", duration=40 * 60.0)
+        buf = io.StringIO()
+        with mock.patch.object(local, "HAS_FW", True), \
+                mock.patch.object(local, "transcribe", return_value=(make_segments(40), info)), \
+                redirect_stdout(buf):
+            self.assertEqual(local.process(str(media), str(tmp / "out"), "large-v3-turbo", "auto",
+                                           "cpu", "int8", 5, 6), 0)
+        manifest = json.loads((tmp / "out" / "Talk_One_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(list(manifest), ["source", "kind", "engine", "model", "language", "duration_sec",
+                                          "segments", "split", "parts", "generated_at"])
+        self.assertEqual((manifest["kind"], manifest["engine"], manifest["split"]), ("影片", "faster-whisper", True))
+        self.assertTrue((tmp / "out" / "Talk_One_長稿校稿說明.txt").is_file())
+        self.assertTrue(buf.getvalue().strip().splitlines()[-1].startswith("[DONE] Phase 1 done. output dir:"))
+
+    def test_process_rejects_unsupported_input(self):
+        try:
+            import audio_to_md as local
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"audio_to_md 匯入失敗：{exc}")
+        with tempfile.TemporaryDirectory() as tmp:
+            note = Path(tmp, "a.txt")
+            note.write_text("x")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(local.process(str(note), tmp, "m", "auto", "cpu", "int8", 5, 6), 1)
+                self.assertEqual(local.process(str(Path(tmp, "none.m4a")), tmp, "m", "auto", "cpu", "int8", 5, 6), 1)
+
+
+class LauncherPathTests(LauncherTests):
+    """拖檔路徑可能帶引號或反斜線跳脫，啟動器要還原成真正的檔名。"""
+
+    def _argv_for(self, typed: str, media: Path, home: Path, command: Path) -> list[str]:
+        env = {**os.environ, "HOME": str(home), "AUDIO_TO_MD_NO_OPEN": "1"}
+        result = subprocess.run(["/bin/bash", str(command)], input=f"{typed}\n\n", capture_output=True,
+                                text=True, env=env, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return (home / "argv.log").read_text().splitlines()
+
+    def test_quoted_and_escaped_paths(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        home = self._home_with_fake_python(tmp)
+        scripts = tmp / "skill" / "scripts"
+        scripts.mkdir(parents=True)
+        shutil.copy(SCRIPTS / "transcribe.command", scripts / "transcribe.command")
+        (scripts / "audio_to_md_auto.py").write_text("# router\n")
+        media = tmp / "my talk (1).m4a"
+        media.write_bytes(b"x")
+        escaped = str(media).replace(" ", "\\ ").replace("(", "\\(").replace(")", "\\)")
+        for typed in (f'"{media}"', f"'{media}'", escaped, f" {media} "):
+            argv = self._argv_for(typed, media, home, scripts / "transcribe.command")
+            self.assertEqual(argv[1], str(media), typed)
+            self.assertEqual(argv[2:4], ["-o", str(tmp)], typed)
+
+    def test_missing_file_is_reported(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        home = self._home_with_fake_python(tmp)
+        scripts = tmp / "skill" / "scripts"
+        scripts.mkdir(parents=True)
+        shutil.copy(SCRIPTS / "transcribe.command", scripts / "transcribe.command")
+        (scripts / "audio_to_md_auto.py").write_text("# router\n")
+        result = self._run(scripts / "transcribe.command", home, tmp / "nope.m4a")
+        self.assertEqual(result.returncode, 1)
+        self.assertFalse((home / "argv.log").exists())
+
+
+class WindowsScriptTests(unittest.TestCase):
+    def test_batch_files_stay_pure_ascii(self):
+        for name in ("install.bat", "transcribe.bat"):
+            data = (SCRIPTS / name).read_bytes()
+            self.assertTrue(all(byte < 128 for byte in data), f"{name} 含有非 ASCII 位元組")
+
+    def test_drop_launcher_keeps_its_contract(self):
+        text = (SCRIPTS / "transcribe.bat").read_text(encoding="ascii")
+        for needle in ("last_run.log", "audio_to_md_auto.py", "%~dp1", ":~0,-1%", "shift", "EnableDelayedExpansion"):
+            self.assertIn(needle, text)
+
+    def test_installer_copies_every_runtime_script(self):
+        text = (SCRIPTS / "install.bat").read_text(encoding="ascii")
+        for name in ("audio_to_md.py", "audio_to_md_groq.py", "audio_to_md_auto.py", "audio_to_md_split.py",
+                     "check_proofread.py", "requirements.txt", "transcribe.bat"):
+            self.assertIn(name, text)
 
 
 if __name__ == "__main__":

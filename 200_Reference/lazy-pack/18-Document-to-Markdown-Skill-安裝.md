@@ -68,7 +68,7 @@ bash "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh" --with-ocr
 - 使用 Python 3.10 以上版本；優先選 uv 管理的 Python 3.12 相容系列，再尋找系統可用的 Python。
 - 若找不到相容 Python，提示安裝 uv 或支援的 Python；不使用 macOS 內建的舊 Python。
 - 建立固定的 `{{CODEX_HOME}}/doc-to-md/venv/`。
-- 用 pip 安裝 `PyMuPDF`、`ebooklib`、`beautifulsoup4`、`chardet`、`opencc-python-reimplemented`、`lxml`、`Pillow`。
+- 用 pip 安裝 `scripts/requirements.txt` 列出的套件（負責 PDF、EPUB、HTML 解析、編碼偵測、簡繁轉換、影像與 Word）。
 - 複製 `doc_md_router.py`、`doc_to_md.py`、`combined_kb.py`、`vlm_prep.py`、`validate_kb.py`、`package_kb.py` 與 `requirements.txt` 到 `{{CODEX_HOME}}/doc-to-md/`。
 - 複製 OCR 轉換／校對腳本與 `requirements-ocr.txt`；`--with-ocr` 會安裝 RapidOCR／ONNX Runtime 並暖機下載公開模型。
 - 建立 router、text、VLM、validator 與 packager 啟動器；router 呼叫內層 `doc-to-md-text`，避免遞迴呼叫自己。
@@ -248,7 +248,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.8.2"
+  version: "1.8.3"
   last-updated: "2026-11-30"
 ---
 
@@ -1048,18 +1048,18 @@ converted_at: "2026-04-25"  ← 轉換日期
 
 ## 常見問題
 
-| 問題 | 原因 | 解法 |
-|------|------|------|
-| 「Python 3.10+ required」 | Python 太舊 | Mac 先 `brew install uv` 再重跑安裝器；或到 python.org 下載最新版 |
-| Windows 顯示「已保護您的電腦」 | Windows SmartScreen | 點「其他資訊」→「仍要執行」 |
-| 「No module named fitz」 | 沒裝好依賴 | 重跑安裝程式 |
-| 轉出來是亂碼 | OpenCC 轉換問題 | 加 `--no-convert-chinese` |
-| 「0 sections detected」 | 書的標題格式特殊 | 仍可使用，只是沒有章節分割 |
-| AI 助手說檔案太大 | 超過 context 限制 | 分段處理（見上方說明） |
-| EPUB 章節是空的 | DRM 保護 | 需先移除 DRM |
-| PDF 只有圖片沒有文字 | 掃描版 PDF | 使用 router 的 OCR／VLM 路線；詳見 [OCR 工作流](ocr-workflow.md) |
-| AI 助手沒有自動執行 | Skill 入口或本機 runtime 沒裝好 | 確認 `{{SYNC_ROOT}}/skills/doc-to-md`、當前 Agent 原生入口與 `~/.codex/doc-to-md/doc-to-md --help` |
-| Windows 找不到 Python | 安裝時沒勾 PATH | 重新安裝 Python，勾選「Add Python to PATH」 |
+| 碰到的情形 | 背後原因 | 怎麼解決 |
+| :-- | :-- | :-- |
+| 出現「Python 3.10+ required」 | 電腦上的 Python 版本太舊 | Mac 先執行 `brew install uv` 再重跑安裝器；也可以到 python.org 裝最新版 |
+| Windows 跳出「已保護您的電腦」 | 被 Windows SmartScreen 攔下 | 先按「其他資訊」，再按「仍要執行」 |
+| 出現「No module named fitz」 | 相依套件沒裝完整 | 把安裝程式重跑一次 |
+| 轉出來的字是亂碼 | OpenCC 簡繁轉換出錯 | 加上 `--no-convert-chinese` |
+| 顯示「0 sections detected」 | 這本書的標題格式比較特殊 | 照樣能用，只是不會切出章節 |
+| AI 助手說檔案太大 | 超出 context 上限 | 拆段處理，做法見上方說明 |
+| EPUB 的章節是空的 | 有 DRM 保護 | 要先解除 DRM |
+| PDF 裡只有圖片、沒有文字 | 這是掃描版 PDF | 改走 router 的 OCR／VLM 路線，細節見 [OCR 工作流](ocr-workflow.md) |
+| AI 助手沒有自己開始轉 | skill 入口或本機 runtime 沒裝好 | 檢查 `{{SYNC_ROOT}}/skills/doc-to-md`、當前 Agent 的原生入口，以及 `~/.codex/doc-to-md/doc-to-md --help` 能否執行 |
+| Windows 找不到 Python | 安裝 Python 時沒勾 PATH | 重新安裝 Python，並勾選「Add Python to PATH」 |
 
 ---
 
@@ -1091,65 +1091,66 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/references/installer-readme.
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/references/installer-readme.md" <<'AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_INSTALLER_README_MD_B3AEC3B4EC'
 # doc-to-md 安裝與使用說明
 
-> 把 PDF / EPUB / TXT 檔案轉成乾淨的 Markdown 知識庫，搭配 AI 助手自動寫章節摘要
+> 把 PDF、EPUB、TXT 整理成乾淨的 Markdown 知識庫，章節摘要再交給 AI 助手自動補上。
 
 ---
 
-## 安裝（只需做一次，約 2 分鐘）
+## 安裝：整台電腦只要做一次，大約兩分鐘
 
-### Step 1：解壓縮
+### 第一步：解開安裝包
 
-雙擊下載的 `doc-to-md-安裝包.zip`，解壓縮到任意資料夾。
+找到下載好的 `doc-to-md-安裝包.zip`，雙擊解壓縮，放在哪個資料夾都可以。
 
-### Step 2：執行安裝程式
+### 第二步：跑安裝程式
 
-#### Mac 用戶
+**Mac**
 
-按 `⌘ + 空白鍵` → 輸入 `Terminal` → 按 Enter。
-
-在 Terminal 中輸入 `bash `（注意 bash 後面有一個空格），然後**把 `install.sh` 檔案拖進 Terminal 視窗**，按 Enter：
+1. 按 `⌘ + 空白鍵` 叫出搜尋框，輸入 `Terminal` 後按 Enter，打開終端機。
+2. 先打 `bash` 再補一個空格（空格不能少），接著從 Finder 把 `install.sh` 拖進終端機視窗，路徑會自動填好，最後按 Enter：
 
 ```
 bash {{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh
 ```
 
-> 不用手動打路徑！直接從 Finder 拖檔案進 Terminal 就好。
+> 路徑不必自己打，用拖的最不容易出錯。
 
-#### Windows 用戶
+**Windows**
 
-在解壓縮的資料夾中，**雙擊 `install.bat`** 即可自動安裝。
+打開剛解壓出來的資料夾，**雙擊 `install.bat`**，它就會自己開始安裝。
 
-> 如果出現「Windows 已保護您的電腦」提示，點「其他資訊」→「仍要執行」。
+> 如果畫面跳出「Windows 已保護您的電腦」，先按「其他資訊」，再按「仍要執行」。
 
-安裝程式會自動：
-- 檢查你的 Python 版本
-- 建立獨立的虛擬環境（不影響你電腦其他程式）
-- 安裝所有需要的套件
-- 驗證安裝是否成功
+安裝程式會依序替你做完這幾件事：
 
-**如果出現「找不到 Python 3.10+」**：
+- 確認電腦上的 Python 版本夠新
+- 另外建一個獨立的虛擬環境，不會動到電腦裡其他程式
+- 裝好需要的全部套件
+- 最後檢查安裝結果是否正常
 
-Mac 最簡單的做法是先 `brew install uv`，安裝器會自動取用 uv 管理的 Python 3.12。或者：
-1. 安裝程式會自動打開 Python 下載頁面
-2. 下載安裝最新版 Python（點網頁上的大黃色按鈕）
-3. **Windows 用戶：安裝時務必勾選「Add Python to PATH」**
-4. 安裝完成後，**關閉 Terminal / 命令提示字元 重新開啟**
-5. 再次執行安裝程式
+**畫面顯示「找不到 Python 3.10+」時**
 
-### Step 3：讓三個 Agent 共用 skill
+Mac 上最省事的做法是先執行 `brew install uv`，安裝程式會自動改用 uv 管理的 Python 3.12。不想裝 uv 的話，照下面做：
 
-1. LazyPack 安裝版會把完整 package 放到 `{{SYNC_ROOT}}/skills/doc-to-md`。
-2. 執行 Item 16 的 chezmoi bootstrap，建立 Codex、Claude、AntiGravity 的原生 skills 入口。
-3. 重新開啟三個 Agent，確認它們都能讀到 `doc-to-md`。
-4. 若是單獨下載的 `skill.zip`，先解壓到共享主版本，再套用 Item 16；不要分別維護三份 package。
+1. 安裝程式會自己幫你打開 Python 的下載網頁。
+2. 下載並安裝最新版 Python（網頁上那顆大大的黃色按鈕）。
+3. **Windows 使用者安裝時一定要勾選「Add Python to PATH」。**
+4. 裝完以後，**把 Terminal 或命令提示字元整個關掉再重新打開**。
+5. 重新執行一次安裝程式。
+
+### 第三步：讓三個 Agent 共用同一份 skill
+
+1. 用 LazyPack 安裝時，完整的 package 會放在 `{{SYNC_ROOT}}/skills/doc-to-md`。
+2. 執行 Item 16 的 chezmoi bootstrap，替 Codex、Claude、AntiGravity 建好各自的原生 skills 入口。
+3. 三個 Agent 都重新開啟，確認每一個都讀得到 `doc-to-md`。
+4. 如果手上是單獨下載的 `skill.zip`，先解壓到共享主版本的位置，再套用 Item 16；不要三個 Agent 各自維護一份 package。
 
 ---
 
-## 使用方式
+## 怎麼使用
 
-### 方式 A：直接跟 AI 助手說（推薦）
+### 做法 A：直接請 AI 助手轉（建議）
 
-在 Codex、Claude 或 AntiGravity 的對話框中輸入：
+在 Codex、Claude 或 AntiGravity 的對話框輸入：
 
 **Mac：**
 ```
@@ -1161,13 +1162,14 @@ Mac 最簡單的做法是先 `brew install uv`，安裝器會自動取用 uv 管
 幫我把這個 PDF 轉成 Markdown：C:\Users\你的名字\Desktop\書名.pdf
 ```
 
-AI 助手會自動：
-1. 執行轉換腳本
-2. 讀取輸出的 Markdown
-3. 為每個章節填寫摘要和關鍵字
-4. 儲存完成的知識庫
+接下來 AI 助手會自己依序：
 
-### 方式 B：手動在 Terminal 執行
+1. 呼叫轉換腳本
+2. 讀進轉好的 Markdown
+3. 替每一章補上摘要與關鍵字
+4. 把完成的知識庫存檔
+
+### 做法 B：自己在終端機下指令
 
 **Mac：**
 ```bash
@@ -1175,18 +1177,18 @@ doc-to-md ~/Desktop/書名.pdf -o ~/Desktop/
 doc-to-md ~/Desktop/書名.pdf -o ~/Desktop/ --output-mode combined
 ```
 
-**Windows（PowerShell 或命令提示字元）：**
+**Windows（PowerShell 或命令提示字元都可以）：**
 ```
 %USERPROFILE%\.codex\doc-to-md\doc-to-md.bat --auto C:\Users\你的名字\Desktop\書名.pdf -o C:\Users\你的名字\Desktop\
 ```
 
-轉換完成後，把輸出的 `.md` 檔案丟給 AI 助手填寫摘要。
+轉好之後，把產生的 `.md` 檔交給 AI 助手，請它把摘要補齊。
 
 ---
 
-## 輸出範例
+## 轉出來長什麼樣子
 
-轉換後的 Markdown 長這樣：
+下面是一份轉換結果的開頭：
 
 ```markdown
 ---
@@ -1210,18 +1212,18 @@ converted_at: "2026-04-25 17:00"
 
 ---
 
-## 常見問題
+## 常見狀況
 
-| 問題 | 解法 |
-|------|------|
-| 安裝時說「Python 版本太舊」 | Mac 先 `brew install uv`，或到 python.org 下載最新版 Python，安裝後重開 Terminal 再試。既有的舊版 venv 會在重跑安裝器時自動重建 |
-| Windows 顯示「已保護您的電腦」 | 點「其他資訊」→「仍要執行」 |
-| AI 助手說找不到轉換器 | 確認有執行過安裝程式，Mac 試 `~/.codex/doc-to-md/doc-to-md --help`，Windows 試 `%USERPROFILE%\.codex\doc-to-md\doc-to-md.bat --help` |
-| 轉出來是亂碼 | 加上 `--no-convert-chinese` 參數再試一次 |
-| PDF 內容是掃描圖片 | 使用 doc-to-md 自動分流；本機 OCR 安裝與校對見 [OCR 工作流](ocr-workflow.md) |
-| EPUB 章節是空的 | 可能有 DRM 保護，需先移除 |
-| Windows 安裝 Python 後仍找不到 | 確認安裝時有勾選「Add Python to PATH」，若沒勾要重新安裝 |
-| 打包時顯示知識庫未完成 | 先補完章節摘要與圖像解讀；只有草稿交付才用 `--allow-incomplete` |
+| 遇到的狀況 | 處理方式 |
+| :-- | :-- |
+| 安裝時提示「Python 版本太舊」 | Mac 先執行 `brew install uv`，或到 python.org 裝最新版 Python，裝好後重開 Terminal 再試。原本那個舊版 venv 會在重跑安裝程式時自動重建 |
+| Windows 跳出「已保護您的電腦」 | 先按「其他資訊」，再按「仍要執行」 |
+| AI 助手說找不到轉換器 | 先確認安裝程式真的跑過；Mac 試 `~/.codex/doc-to-md/doc-to-md --help`，Windows 試 `%USERPROFILE%\.codex\doc-to-md\doc-to-md.bat --help` |
+| 轉出來的字是亂碼 | 加上 `--no-convert-chinese` 重轉一次 |
+| PDF 其實是掃描的圖片 | 交給 doc-to-md 的自動分流處理；本機 OCR 的安裝與校對請看 [OCR 工作流](ocr-workflow.md) |
+| EPUB 的章節內容是空的 | 檔案可能有 DRM 保護，要先解除 |
+| Windows 裝了 Python 卻還是找不到 | 檢查安裝時有沒有勾「Add Python to PATH」，沒勾就重新安裝一次 |
+| 打包時提示知識庫還沒完成 | 先把章節摘要和圖像解讀補完；只有交付草稿時才加 `--allow-incomplete` |
 
 ---
 
@@ -1237,28 +1239,28 @@ rm -rf ~/.codex/doc-to-md
 Remove-Item -Recurse -Force "$env:USERPROFILE\.codex\doc-to-md"
 ```
 
-若還要移除共享 skill，刪除 `{{SYNC_ROOT}}/skills/doc-to-md` 後用 Item 16 重建三個 Agent 入口；本機 converter runtime 可獨立保留或移除。
+共享 skill 也要一起拿掉的話，刪除 `{{SYNC_ROOT}}/skills/doc-to-md` 之後，用 Item 16 重建三個 Agent 的入口；本機的 converter runtime 則可以另外決定要留還是要刪。
 
 ## Agent Execution Notes
 
-- **Codex**：從 `{{CODEX_HOME}}/skills` 原生入口載入；sandbox 需授權來源檔與輸出資料夾。
-- **Claude**：從 `{{CLAUDE_HOME}}/skills` 原生入口載入；有 terminal 時直接呼叫固定 converter，否則先由共享 launcher 產生 Markdown。
-- **AntiGravity**：從 `{{GEMINI_CONFIG}}/skills` 原生入口載入；通常可由本機 shell 呼叫相同 converter。
-- **共同驗證**：三個入口解析到 `{{SYNC_ROOT}}/skills`，`doc-to-md --help` 含 `--output-mode`，且 `~/.codex/doc-to-md/doc-to-md-validate --help` 成功。`~/.codex` 只是既有共享 runtime 實體路徑，不代表限定 Codex。
+- **Codex**：經 `{{CODEX_HOME}}/skills` 這個原生入口載入；sandbox 必須授權來源檔與輸出資料夾。
+- **Claude**：經 `{{CLAUDE_HOME}}/skills` 這個原生入口載入；有 terminal 就直接呼叫固定的 converter，沒有的話先由共享 launcher 產出 Markdown。
+- **AntiGravity**：經 `{{GEMINI_CONFIG}}/skills` 這個原生入口載入；一般可以透過本機 shell 呼叫同一個 converter。
+- **共同驗證**：三個入口都要解析到 `{{SYNC_ROOT}}/skills`，`doc-to-md --help` 的輸出裡要有 `--output-mode`，而且 `~/.codex/doc-to-md/doc-to-md-validate --help` 能成功執行。`~/.codex` 只是沿用下來的共享 runtime 實體路徑，並不表示只限 Codex 使用。
 
 ---
 
-## 技術資訊（給老師看的）
+## 技術資訊（老師參考用）
 
 | 項目 | Mac | Windows |
-|------|-----|---------|
+| :-- | :-- | :-- |
 | 安裝位置 | `~/.codex/doc-to-md/` | `%USERPROFILE%\.codex\doc-to-md\` |
 | 虛擬環境 | `~/.codex/doc-to-md/venv/` | `%USERPROFILE%\.codex\doc-to-md\venv\` |
 | 啟動器 | `~/.codex/doc-to-md/doc-to-md`（bash） | `%USERPROFILE%\.codex\doc-to-md\doc-to-md.bat` |
 | Python 需求 | 3.10 以上（有 uv 時自動用 3.12） | 3.10 以上 |
-| 套件依賴 | 以 `scripts/requirements.txt` 為準：PDF 解析、EPUB、HTML 解析、編碼偵測、簡繁轉換、Word、影像處理 | 同左 |
+| 套件依賴 | 一律以 `scripts/requirements.txt` 為準，涵蓋 PDF 解析、EPUB、HTML 解析、編碼偵測、簡繁轉換、Word 與影像處理 | 同左 |
 | 支援格式 | PDF、EPUB、TXT、Word（.docx）、圖片與圖片資料夾 | 同左 |
-| 輸出格式 | 分離圖文或 PDF 單一 page-adjacent Markdown + manifest + assets | 同左 |
+| 輸出格式 | 圖文分離，或 PDF 專用的單一 page-adjacent Markdown，外加 manifest 與 assets | 同左 |
 AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_INSTALLER_README_MD_B3AEC3B4EC
 
 # doc-to-md/references/ocr-workflow.md
@@ -1703,92 +1705,92 @@ AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_USAGE_GUIDE_MD_08E0917ECC
 # doc-to-md/references/vlm-design-notes.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/references/vlm-design-notes.md")"
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/references/vlm-design-notes.md" <<'AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_VLM_DESIGN_NOTES_MD_03EE9EF755'
-# vlm-to-md 設計思考筆記
+# vlm-to-md 的設計取捨
 
-> 這份筆記不是教你「怎麼用」，而是記錄「我是怎麼想的」。
-> 每一個設計決策，背後都先問了一個對的問題。這也是社群直播要帶大家練的事。
+> 操作步驟請看使用說明；這裡記下的是每個設計選擇背後的思路。
+> 每做一個決定之前，都先停下來確認自己問的是不是對的問題——這也是社群直播時要和大家一起練的功夫。
 
-來源思考習慣：密涅瓦 76 個 Habits of Mind，本案主用 #問對問題（#rightproblem）。
-
----
-
-## 決策 1：先問「真正的問題是什麼？」而不是「VLM 怎麼接？」
-
-**直覺答案**：要做 VLM，就去接 GPT-4o / Gemini 的視覺 API。
-**問對問題**：使用者真正卡住的是什麼？
-
-退一步用 5 Whys：
-- 為什麼要 VLM？→ 因為 doc-to-md 處理不了掃描 PDF 和圖表。
-- 為什麼處理不了？→ 因為那些內容是「圖」，抽不出文字。
-- 為什麼一定要外部 VLM？→ ……其實不一定。**AI 助手本身就看得懂圖。**
-
-**根本洞察**：問題不是「去哪找 VLM」，而是「怎麼把圖餵到一個我們已經有的 VLM 面前」。
-那個 VLM 就是當前 Codex、Claude 或 AntiGravity 已提供的原生視覺能力。
-
-→ 對應思考題：**你是在解決問題，還是在重複別人的解法？**
+本篇套用的思考習慣，出自密涅瓦（Minerva）整理的 76 個 Habits of Mind，主軸是 #問對問題（#rightproblem）。
 
 ---
 
-## 決策 2：限制 vs 障礙——分清楚才不會做白工
+## 取捨一：先找出使用者卡在哪，再談要接哪一個 VLM
 
-用「100 倍資源測試」拆解：
+第一個閃過的念頭通常是：要做 VLM 功能，就去串 GPT-4o 或 Gemini 的視覺 API。比這更早該問的是：使用者到底被什麼擋住？
 
-| 項目 | 100 倍資源能解決嗎？ | 結論 |
-|------|---------------------|------|
-| 新手不會設定 API key | 能（給錢請人代設） | 障礙 → 可繞過 |
-| 新手不想付費 | 不能（這是前提） | **限制 → 必須遵守** |
-| 沒有顯卡跑本地模型 | 能（買硬體） | 障礙，但對新手＝限制 |
+借用 5 Whys 的做法，往下追三層：
 
-「免費」是**限制**，不是障礙。所以不能用付費 API、也不能要新手裝 Ollama。
-同時滿足「不另裝模型 + 視覺」的路線，是優先使用當前 Agent 已包含的視覺能力；若某個 Agent 沒有此能力，改用其 plugin、經核准 API 或另一個已啟用視覺 adapter 的 Agent，但產出契約不變。
+1. 為何需要 VLM？因為掃描 PDF 和圖表，doc-to-md 都轉不出來。
+2. 為何轉不出來？這類內容本質上是影像，裡面沒有可抽取的文字。
+3. 非得另外找一個外部 VLM 嗎？未必——**AI 助手自己就讀得懂圖片。**
 
-→ 對應思考題：**這條路上，哪些是搬得動的石頭，哪些是搬不動的牆？**
+想通之後，題目就從「上哪找一個 VLM」換成「怎麼把圖片送到手邊現成的 VLM 眼前」。這個現成的 VLM，就是 Codex、Claude 或 AntiGravity 目前內建的原生看圖能力。
 
----
-
-## 決策 3：沿用「兩階段」而不是重新發明
-
-doc-to-md 已經驗證過一個好用的分工：本地做粗活（免費、0 token），AI 助手做細活。
-VLM 直接套同一個骨架——本地渲染圖，AI 助手看圖。
-
-好處：學過 doc-to-md 的人，心智模型直接遷移，學習成本接近零。
-
-→ 對應思考題：**新東西能不能掛在大家已經懂的舊東西上？**
+自問題：**我是在處理眼前這個問題，還是在照搬別人的答案？**
 
 ---
 
-## 決策 4：保留 v7.0 已驗證的細節，丟掉用不到的
+## 取捨二：分辨「限制」與「障礙」，免得白費力氣
 
-v7.0 經 14 個 HBS/Ivey/IMD/INSEAD 案例實測過。哪些值得留？
+判斷方式是假設資源多出一百倍，再看這件事還擋不擋得住：
 
-留下（已被驗證有效）：
-- 圖片篩選門檻（250x200px、80K area、aspect<8）→ 濾掉 logo 與裝飾條
-- blockquote 描述格式（類型 + 2-3 句內容）→ 對 RAG 檢索友善
+| 狀況 | 資源多 100 倍能擺平嗎？ | 歸類 |
+| :-- | :-- | :-- |
+| 新手不會設定 API key | 可以，花錢請人代設就好 | 障礙，可以繞開 |
+| 新手不打算花錢 | 不行，這是整件事的前提 | **限制，只能遵守** |
+| 電腦沒有顯卡、跑不動本地模型 | 可以，買硬體即可 | 本質是障礙，但對新手而言等同限制 |
 
-丟掉（這次的限制下用不到）：
-- OpenRouter / Kimi / Qwen fallback → 要 API key，違反「免費」限制
-- 拒絕重試機制 → AI 助手自己不會拒絕描述自己看的圖
+「免費」屬於限制而不是障礙，所以付費 API 不能用，也不能叫新手另外安裝 Ollama。既不多裝模型、又要有看圖能力，最合適的路線就是優先用當前 Agent 本身附帶的視覺能力。某個 Agent 若缺這項能力，就改走它的 plugin、經核准的 API，或換另一個已啟用視覺 adapter 的 Agent；無論走哪條路，產出契約都維持不變。
 
-→ 對應思考題：**哪些是「驗證過的資產」值得繼承，哪些是「為了舊限制」該放掉？**
-
----
-
-## 決策 5：怎麼知道「做對了」？——先想驗證，再寫程式
-
-動手前先定義成功標準（可量測，不是「效果好」）：
-- 掃描 PDF：每頁都渲染成圖、骨架頁數 = PDF 頁數
-- 文字 PDF：只抽出符合尺寸的圖表，不混入 logo
-- 圖片資料夾：每張都進 assets、骨架條目數 = 圖片數
-- 全程不需要任何 API key 或網路
-
-→ 對應思考題：**在你動手之前，你能說出「怎樣才算成功」嗎？**
+自問題：**這一路上，哪些石頭推得動，哪些是推不倒的牆？**
 
 ---
 
-## 一句話總結
+## 取捨三：延用兩階段分工，不另起爐灶
 
-> 最好的 VLM 工具，可能不是「再接一個 VLM」，
-> 而是「想清楚你手上已經有一個，只是還沒把圖餵給它」。
+doc-to-md 早就證明一種分工很好用：機械性的粗重工作在本機跑（不花錢，token 用量是 0），需要判斷的細部留給 AI 助手。VLM 套用同一個架構：本機負責把圖渲染出來，AI 助手負責看圖。
+
+這樣一來，用過 doc-to-md 的人可以直接沿用原本的理解，幾乎不必重新學。
+
+自問題：**新功能能不能掛在大家已經熟悉的東西上？**
+
+---
+
+## 取捨四：v7.0 證實有用的細節留下，派不上用場的拿掉
+
+v7.0 曾拿 14 份 HBS、Ivey、IMD、INSEAD 的個案實際跑過。從中挑出值得延續的部分：
+
+保留，因為實測有效：
+
+- 圖片過濾門檻：250x200px、面積 80K（area）、長寬比 aspect<8，用來排除 logo 與裝飾線條。
+- 描述用 blockquote 寫：先標類型，再寫 2-3 句內容，方便 RAG 檢索。
+
+捨棄，因為在這次的限制下用不到：
+
+- OpenRouter、Kimi、Qwen 的 fallback：全都要 API key，牴觸「免費」這條限制。
+- 被拒絕後自動重試：AI 助手描述自己看到的圖，本來就不會拒絕。
+
+自問題：**哪些是驗證過、值得傳下去的資產，哪些只是為了舊限制才存在、可以放手？**
+
+---
+
+## 取捨五：先講好怎樣算成功，才開始寫程式
+
+動工前先寫下可以量測的成功條件，「效果不錯」這種說法不算數：
+
+- 掃描型 PDF：每一頁都轉成圖片，骨架的頁數與 PDF 頁數相同。
+- 文字型 PDF：只抽出尺寸合格的圖表，logo 不會混進來。
+- 圖片資料夾：每張圖都放進 assets，骨架條目數與圖片張數相同。
+- 整個流程既不需要任何 API key，也不需要連網。
+
+自問題：**還沒動手之前，說得出「做到什麼程度才算成功」嗎？**
+
+---
+
+## 濃縮成一句
+
+> 好用的 VLM 工具，未必是再多串一個 VLM；
+> 更可能是發現手邊早就有一個，只差把圖交給它看。
 AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_VLM_DESIGN_NOTES_MD_03EE9EF755
 
 # doc-to-md/references/vlm-usage-guide.md
@@ -1796,75 +1798,67 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/references/vlm-usage-guide.m
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/references/vlm-usage-guide.md" <<'AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_VLM_USAGE_GUIDE_MD_25FB40AE57'
 # vlm-to-md 使用說明
 
-> 用 AI 助手自己的眼睛，把「看得到、抽不出文字」的內容變成知識庫。
+> 有些內容肉眼看得到、程式卻抽不出文字；這個工具借用 AI 助手本身的看圖能力，把它們整理成知識庫。
 
 ---
 
-## 運作原理：AI 助手就是那個 VLM
+## 怎麼運作：負責看圖的，就是 AI 助手
 
-很多人以為「VLM（視覺語言模型）」一定要另外接付費 API。
-其實 **當前 Agent 只要有原生視覺能力就能完成 Phase 2**。Codex、Claude、AntiGravity 共用同一份待解讀檔，差別只在視覺工具入口：
+常聽到的誤解是：要用 VLM（視覺語言模型），就得另外申請付費 API。實際上，**只要當前 Agent 內建看圖能力，Phase 2 就能完成**。Codex、Claude、AntiGravity 讀寫的是同一份待解讀檔，三者唯一的差別是呼叫視覺工具的入口不同。
 
-```
-┌─────────────────────────────┐     ┌─────────────────────────────┐
-│  Phase 1：本地渲染（免費）    │     │  Phase 2：AI 助手看圖填字     │
-│  ─────────────────────────  │     │  ─────────────────────────  │
-│  你的電腦上執行              │ ──→ │  當前 Agent 執行              │
-│  不花任何 token              │     │  用 AI 助手內建視覺          │
-│  不需要網路、不需 API key     │     │  不需要 API key              │
-│                             │     │                             │
-│  • PDF 整頁渲染成 PNG        │     │  • 逐張開圖                  │
-│  • 智能提取嵌入圖表          │     │  • 判斷類型（表格/圖表…）     │
-│  • 圖片資料夾整理            │     │  • 寫 2-3 句內容描述         │
-│  • 產出 Markdown 骨架        │     │  • 補可檢索關鍵字            │
-│  • 掃描 PDF 偵測             │     │  • 掃描頁→逐字謄寫           │
-└─────────────────────────────┘     └─────────────────────────────┘
-      Python（本地）                      Codex／Claude／AntiGravity
-```
+| | Phase 1：在你的電腦上把圖準備好 | Phase 2：由 Agent 看圖寫字 |
+| :-- | :-- | :-- |
+| 誰來跑 | Python，本機執行 | 當前的 Codex、Claude 或 AntiGravity |
+| 成本 | 0 token、不用連網、不用金鑰 | 用 Agent 本身的看圖能力，不另外申請 API |
+| 做什麼 | 把 PDF 每頁轉成 PNG、挑出內嵌的圖表、整理圖片資料夾、判斷是不是掃描檔、寫好 Markdown 骨架 | 一張一張打開圖、分辨是表格還是圖表、用兩三句話描述內容、補上方便搜尋的關鍵字、掃描頁逐字抄成文字 |
 
-**重點：Phase 1 只是「把圖準備好」，完全不做 AI 判讀。** 真正的「看圖說話」是 AI 助手在 Phase 2 做的，用的是你現有的 AI 助手（免費版也能用）。
+**要記住的是：Phase 1 只負責把圖片備妥，本身不做任何 AI 判讀。** 讀圖、描述這些工作都在 Phase 2 由 AI 助手完成，用的就是你手上已有的 AI 助手，免費方案也可以。
 
 ---
 
-## 哪些在本地、哪些用 AI 助手
+## 分工一覽：本機做什麼、AI 助手做什麼
 
-| 功能 | 在哪裡 | 花 token 嗎 |
-|------|--------|------------|
-| PDF 整頁渲染 PNG | 本地（PyMuPDF） | 不花 |
-| 嵌入圖表提取 + 篩選 | 本地（PyMuPDF） | 不花 |
-| 掃描 PDF 偵測 | 本地（文字密度） | 不花 |
-| 圖片資料夾整理 | 本地（Pillow） | 不花 |
-| Markdown 骨架生成 | 本地 | 不花 |
-| **看圖、寫描述** | **AI 助手視覺** | **花 token** |
-| **掃描頁逐字謄寫** | **AI 助手視覺** | **花 token** |
+| 工作 | 執行位置 | 會用掉 token 嗎 |
+| :-- | :-- | :-- |
+| 把 PDF 每一頁渲染成 PNG | 本機，靠 PyMuPDF | 不會 |
+| 抽出內嵌圖表並過濾 | 本機，靠 PyMuPDF | 不會 |
+| 判斷是不是掃描 PDF | 本機，看文字密度 | 不會 |
+| 整理圖片資料夾 | 本機，靠 Pillow | 不會 |
+| 產生 Markdown 骨架 | 本機 | 不會 |
+| **讀圖並寫描述** | **AI 助手的視覺能力** | **會** |
+| **把掃描頁逐字抄成文字** | **AI 助手的視覺能力** | **會** |
 
 ---
 
-## 三種典型情境
+## 三種常見用途
 
-### 情境 1：掃描版 PDF（doc-to-md 處理不了的那種）
+### 用途一：掃描版 PDF，也就是 doc-to-md 轉不動的那種
 
-doc-to-md 的 README 寫得很清楚：掃描版 PDF「需要先 OCR」。vlm-to-md 就是來補這個洞。
+doc-to-md 的 README 已經講明，掃描版 PDF「需要先 OCR」；vlm-to-md 正是用來填這個缺口。
 
 ```
 auto 模式會偵測到「抽不出文字」→ 自動整頁渲染 → AI 助手逐頁謄寫
 ```
 
-跟 AI 助手說：「幫我把這份掃描 PDF 轉成文字知識庫：/path/scan.pdf」
+對 AI 助手這樣說就可以：
 
-### 情境 2：文字型 PDF 裡的圖表
+```
+把這份掃描 PDF 轉成文字知識庫：/path/scan.pdf
+```
 
-文字交給 doc-to-md，圖表交給這裡：
+### 用途二：文字型 PDF 裡夾帶的圖表
+
+內文讓 doc-to-md 處理，圖表則交給 vlm-to-md：
 
 ```bash
 vlm-to-md --mode figures /path/report.pdf -o /path/out/
 ```
 
-AI 助手會把每張圖表寫成「類型 + 內容 + 關鍵字」，貼回知識庫對應位置。
+AI 助手會替每張圖表寫出「類型、內容、關鍵字」三項，再貼回知識庫裡相對應的位置。
 
-### 情境 3：一疊截圖／照片／手寫筆記
+### 用途三：一堆截圖、照片或手寫筆記
 
-把它們丟進一個資料夾，指向那個資料夾即可：
+先全部放進同一個資料夾，再把那個資料夾當成輸入：
 
 ```bash
 vlm-to-md /path/screenshots_folder/ -o /path/out/
@@ -1872,19 +1866,19 @@ vlm-to-md /path/screenshots_folder/ -o /path/out/
 
 ---
 
-## 使用方式
+## 三種用法
 
-### 方式 A：跟 AI 助手說（最簡單）
+### 用法 A：直接請 AI 助手處理（最省事）
 
-打開 Codex、Claude 或 AntiGravity：
+在 Codex、Claude 或 AntiGravity 裡輸入：
 
 ```
-幫我把這個 PDF 用視覺轉成 Markdown：/Users/你的名字/Desktop/掃描檔.pdf
+請用看圖的方式，把這份 PDF 整理成 Markdown：/Users/你的名字/Desktop/掃描的講義.pdf
 ```
 
-AI 助手會自動跑 Phase 1 + Phase 2。
+Phase 1 和 Phase 2 都會由 AI 助手自動接著跑完。
 
-### 方式 B：自己跑 Phase 1，AI 助手跑 Phase 2（省 token / 大檔）
+### 用法 B：Phase 1 自己跑，Phase 2 交給 AI 助手（適合想省 token 或檔案很大時）
 
 ```bash
 # Mac
@@ -1893,49 +1887,49 @@ AI 助手會自動跑 Phase 1 + Phase 2。
 %USERPROFILE%\.codex\vlm-to-md\vlm-to-md.bat --auto C:\Users\你\Desktop\掃描檔.pdf -o C:\Users\你\Desktop\
 ```
 
-然後把 `*_VLM待解讀.md` 路徑給 AI 助手：「幫我用視覺完成這份待解讀檔」。
+跑完後，把產生的 `*_VLM待解讀.md` 路徑貼給 AI 助手，請它「用看圖能力把這份待解讀檔補完」。
 
-### 方式 C：純本地（完全不花 token）
+### 用法 C：只在本機跑，一個 token 都不花
 
-只跑 Phase 1，得到圖檔 + 骨架。骨架的 placeholder 留著空，之後有空再讓 AI 助手補，或自己手填。
+只執行 Phase 1，拿到圖檔和骨架就停。骨架裡的 placeholder 先空著，日後再請 AI 助手補上，或自己動手填寫。
 
 ---
 
 ## 常用參數
 
-| 參數 | 效果 | 什麼時候用 |
-|------|------|-----------|
-| `--auto` | 自動判定掃描/文字 | 預設、最省事 |
-| `--mode pages` | 每頁渲染成圖 | 掃描版、投影片、資訊圖 |
-| `--mode figures` | 只抽嵌入圖表 | 文字 PDF（搭 doc-to-md） |
-| `--mode both` | 整頁 + 圖表 | 要最完整視覺備份 |
-| `--dpi 200` | 提高渲染解析度 | 圖太糊、字看不清 |
-| `-o 目錄` | 指定輸出位置 | 想存到特定資料夾 |
+| 參數 | 作用 | 適合的時機 |
+| :-- | :-- | :-- |
+| `--auto` | 自己判斷是掃描檔還是文字檔 | 預設值，什麼都不想調時用 |
+| `--mode pages` | 每一頁都渲染成一張圖 | 掃描版、投影片、資訊圖表 |
+| `--mode figures` | 只抽出內嵌的圖表 | 文字型 PDF，內文另外交給 doc-to-md |
+| `--mode both` | 整頁圖與圖表都要 | 想留下最完整的視覺備份 |
+| `--dpi 200` | 把渲染解析度調高 | 圖片模糊、字看不清楚 |
+| `-o 目錄` | 指定輸出放在哪裡 | 想存進某個特定資料夾 |
 
 ---
 
-## 支援格式
+## 可以處理的輸入
 
-| 輸入 | 說明 |
-|------|------|
-| PDF | 掃描版、圖文混排、純文字皆可（auto 自動分流） |
-| 圖片 | png, jpg, jpeg, webp, bmp, tif, gif |
-| 圖片資料夾 | 整個資料夾批次處理 |
+| 輸入類型 | 說明 |
+| :-- | :-- |
+| PDF | 掃描版、圖文混排或純文字都行，auto 會自動分流 |
+| 單張圖片 | `.png`、`.jpg`／`.jpeg`、`.webp`、`.gif`、`.bmp`、`.tif` |
+| 圖片資料夾 | 整個資料夾一次批次處理 |
 
 ---
 
-## 常見問題
+## 疑難排解
 
-| 問題 | 原因 | 解法 |
-|------|------|------|
-| 「Python 3.10+ required」 | Python 太舊 | Mac 先 `brew install uv` 再重跑安裝器；或到 python.org 下載最新版 |
-| Windows「已保護您的電腦」 | SmartScreen | 點「其他資訊」→「仍要執行」 |
-| 「No module named fitz」 | 沒裝好依賴 | 重跑安裝程式 |
-| 文字 PDF 抽不到圖 | 本來沒嵌圖／圖被濾掉 | 文字改用 doc-to-md |
-| 渲染出來糊 | DPI 太低 | 加 `--dpi 200` |
-| 圖太多很慢 | 一次太多 | Phase 2 分批，每次 5-10 張 |
-| AI 助手說不能看圖 | 原生視覺工具未啟用 | 依下方 Agent adapter 使用 image／vision tool，或把同一待解讀檔交給已啟用視覺能力的 Agent |
-| 當前 Agent 沒有視覺工具 | 原生能力或權限未提供 | 改用該 Agent 的 image／vision plugin、經核准 API，或把同一份待解讀檔交給另一個已啟用視覺 adapter 的 Agent |
+| 狀況 | 怎麼處理 | 原因 |
+| :-- | :-- | :-- |
+| 出現「Python 3.10+ required」 | Mac 先執行 `brew install uv` 再重跑安裝器；也可以到 python.org 裝最新版 | 電腦上的 Python 版本太舊 |
+| Windows 跳出「已保護您的電腦」 | 先按「其他資訊」，再按「仍要執行」 | SmartScreen 攔下了不認得的程式 |
+| 出現「No module named fitz」 | 把安裝程式重跑一次 | 相依套件沒有裝完整 |
+| 文字型 PDF 一張圖都沒抽到 | 內文改交給 doc-to-md 處理 | 檔案原本就沒有內嵌圖片，或圖片被過濾門檻排除 |
+| 渲染出來的圖很模糊 | 加上 `--dpi 200` | 解析度設得太低 |
+| 圖片太多、跑得很慢 | Phase 2 拆成幾批，一批 5-10 張 | 一次塞進太多張 |
+| AI 助手說它看不了圖 | 照下方各 Agent adapter 改用 image／vision tool，或把同一份待解讀檔轉給已開啟視覺能力的 Agent | 原生視覺工具沒有啟用 |
+| 當前 Agent 根本沒有視覺工具 | 改用這個 Agent 的 image／vision plugin、經核准的 API，或把同一份待解讀檔交給另一個已啟用視覺 adapter 的 Agent | 原生能力或權限沒有開放 |
 
 ---
 
@@ -1948,15 +1942,15 @@ rm -rf ~/.codex/vlm-to-md
 Remove-Item -Recurse -Force "$env:USERPROFILE\.vlm-to-md"
 ```
 
-若還要移除 skill，刪除共享來源 `{{SYNC_ROOT}}/skills/doc-to-md` 後，用 Item 16 重新套用三個 Agent 入口；不要只在單一 Agent UI 移除入口而留下漂移狀態。
+如果連 skill 也要移除：先刪掉共享來源 `{{SYNC_ROOT}}/skills/doc-to-md`，再用 Item 16 重新套用三個 Agent 的入口。不要只在某一個 Agent 的介面裡拿掉入口，否則三邊狀態會不一致。
 
 ## Agent Execution Notes
 
-- **Shared steps**：三個 Agent 都先跑相同 Phase 1，讀取相同 PNG 與 `*_VLM待解讀.md`，並回寫同一格式。
-- **Codex adapter**：使用可用的 native image tool／Read image 能力；受 sandbox 限制時把輸出放在已授權 workspace。
-- **Claude adapter**：使用 Claude 當前環境提供的 vision／image tool；無本機 shell 時由使用者或共享 launcher 先跑 Phase 1。
-- **AntiGravity adapter**：使用 Gemini／AntiGravity 的 image input 能力；本機 shell 可直接呼叫固定 converter。
-- **Verification**：確認每個 placeholder 都被取代、引用的圖檔存在、掃描頁文字未遺漏，並保留原始 Markdown 結構。
+- **Shared steps**：三個 Agent 都先跑同一套 Phase 1，讀同樣的 PNG 與 `*_VLM待解讀.md`，寫回時也用同一種格式。
+- **Codex adapter**：用手邊可用的 native image tool 或 Read image 能力；被 sandbox 限制時，把輸出放進已授權的 workspace。
+- **Claude adapter**：用 Claude 目前環境提供的 vision／image tool；沒有本機 shell 時，由使用者或共享 launcher 先把 Phase 1 跑完。
+- **AntiGravity adapter**：用 Gemini／AntiGravity 的 image input 能力；本機 shell 可以直接呼叫固定的 converter。
+- **Verification**：確認每個 placeholder 都已替換、引用到的圖檔確實存在、掃描頁的文字沒有漏掉，而且原本的 Markdown 結構保持不變。
 AGENT_LAZYPACK_DOC_TO_MD_REFERENCES_VLM_USAGE_GUIDE_MD_25FB40AE57
 
 # doc-to-md/scripts/combined_kb.py
@@ -2729,19 +2723,24 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_to_md.py")"
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_to_md.py" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_DOC_TO_MD_PY_66D9C3786D'
 #!/usr/bin/env python3
 """
-doc_to_md.py — Student-friendly document to Markdown converter
-Supports: PDF, EPUB, TXT, DOCX (Word; needs python-docx)
-Output: Clean Markdown with YAML frontmatter + section anchors for AI 助手 to annotate
+doc_to_md.py：把 PDF、EPUB、TXT 與 Word（.docx）轉成乾淨的 Markdown 知識庫。
+
+輸出帶 YAML frontmatter，章節變成 Markdown 標題並加上 Obsidian 區塊錨點
+（^ch-01、^h-02 這類），主要章節下方各留一個「章節摘要」callout，等 AI
+助手回頭填寫。Word 檔的章節直接取自標題樣式；其他格式用「第一章」
+「Chapter 1」「1. 標題」「12:30」這類文字樣式判斷。簡體中文用 OpenCC
+轉成台灣繁體；原文本來就是繁體時不轉，免得用詞被改掉。
 """
 
-import sys
+import argparse
+import importlib
 import os
 import re
 import shutil
-import argparse
-import datetime
-from pathlib import Path
+import sys
 from collections import Counter
+from datetime import datetime
+from pathlib import Path
 
 def _utf8_console():
     """Windows and redirected shells may start in cp1252; switch stdout/stderr to UTF-8.
@@ -2761,117 +2760,142 @@ def _utf8_console():
 
 _utf8_console()
 
-# ── Dependency checks ──────────────────────────────────────────────────────────
+# ── Required packages ─────────────────────────────────────────────────────────
+
+# import name -> package to install when it is missing
+REQUIRED_MODULES = {
+    'pymupdf': 'PyMuPDF',
+    'ebooklib': 'ebooklib',
+    'bs4': 'beautifulsoup4',
+    'chardet': 'chardet',
+    'opencc': 'opencc-python-reimplemented',
+}
+
 
 def check_deps():
-    missing = []
-    for pkg, import_name in [
-        ("PyMuPDF", "pymupdf"),
-        ("ebooklib", "ebooklib"),
-        ("beautifulsoup4", "bs4"),
-        ("chardet", "chardet"),
-        ("opencc-python-reimplemented", "opencc"),
-    ]:
+    """Exit with an install hint when any required package cannot be imported."""
+    absent = []
+    for module_name, package in REQUIRED_MODULES.items():
         try:
-            __import__(import_name)
+            importlib.import_module(module_name)
         except ImportError:
-            missing.append(pkg)
-    if missing:
-        print(f"[ERROR] Missing packages: {', '.join(missing)}")
-        print("Install with:")
-        print(f"  pip install {' '.join(missing)} --break-system-packages")
-        sys.exit(1)
+            absent.append(package)
+    if not absent:
+        return
+    print(f"[ERROR] Missing packages: {', '.join(absent)}")
+    print("Install them first, for example:")
+    print(f"  pip install {' '.join(absent)} --break-system-packages")
+    raise SystemExit(1)
+
 
 check_deps()
 
-import chardet
-try:
-    import pymupdf as fitz  # PyMuPDF
-except ImportError:
-    import fitz  # legacy name, deprecated since PyMuPDF 1.28
 from bs4 import BeautifulSoup
-import ebooklib
-import ebooklib.epub as epub
+import chardet
+from ebooklib import ITEM_DOCUMENT, epub
+
+try:
+    import pymupdf as fitz
+except ImportError:
+    import fitz  # module name used by PyMuPDF releases before the rename
 
 try:
     import opencc
-    OPENCC_AVAILABLE = True
 except ImportError:
-    OPENCC_AVAILABLE = False
+    opencc = None
+OPENCC_AVAILABLE = opencc is not None
 
-# ── Section detection patterns ─────────────────────────────────────────────────
+# ── Heading patterns ──────────────────────────────────────────────────────────
+# The *_SECTION_PATTERNS lists hold (regex, level); in every regex group 1 is the
+# number and group 2 the title text.
 
-BOOK_SECTION_PATTERNS = [
-    # Chinese book chapters (both Traditional 節 and Simplified 节 forms)
-    (r'^第\s*([零一二三四五六七八九十百千\d]+)\s*章\s*(.{0,60})', 'chapter'),
-    (r'^第\s*([零一二三四五六七八九十百千\d]+)\s*部\s*(.{0,60})', 'part'),
-    (r'^第\s*([零一二三四五六七八九十百千\d]+)\s*[節节]\s*(.{0,60})', 'section'),
-    # English book chapters
-    (r'^Chapter\s+(\d+|[IVXLCDM]+)[:\.\s]\s*(.{0,60})', 'chapter'),
-    (r'^Part\s+(\d+|[IVXLCDM]+)[:\.\s]\s*(.{0,60})', 'part'),
-    (r'^Section\s+(\d+\.?\d*)[:\.\s]\s*(.{0,60})', 'section'),
-    # Numbered headings like "1. Introduction" or "1.1 Overview"
-    (r'^(\d+)\.\s+([A-Z\u4e00-\u9fff].{0,60})', 'numbered'),
-]
+_HAN_NUMBER = r'[零一二三四五六七八九十百千\d]+'
+_ROMAN_OR_DIGITS = r'(\d+|[IVXLCDM]+)'
+_TITLE_REST = r'(.{0,60})'
 
-TRANSCRIPT_SECTION_PATTERNS = [
-    # Chinese lecture/course (both Traditional 講/課 and Simplified 讲/课 forms)
-    (r'^第\s*([零一二三四五六七八九十百千\d]+)\s*[講讲]\s*(.{0,60})', 'lecture'),
-    (r'^第\s*([零一二三四五六七八九十百千\d]+)\s*[課课]\s*(.{0,60})', 'lesson'),
-    (r'^第\s*([零一二三四五六七八九十百千\d]+)\s*單元\s*(.{0,60})', 'unit'),
-    (r'^第\s*([零一二三四五六七八九十百千\d]+)\s*单元\s*(.{0,60})', 'unit'),
-    # English lecture
-    (r'^Lecture\s+(\d+)[:\.\s]\s*(.{0,60})', 'lecture'),
-    (r'^Lesson\s+(\d+)[:\.\s]\s*(.{0,60})', 'lesson'),
-    (r'^Module\s+(\d+)[:\.\s]\s*(.{0,60})', 'module'),
-    # Timestamps (transcript style)
-    (r'^(\d{1,2}:\d{2}(?::\d{2})?)\s+(.{0,80})', 'timestamp'),
-]
 
-ALL_SECTION_PATTERNS = BOOK_SECTION_PATTERNS + TRANSCRIPT_SECTION_PATTERNS
+def _han_heading(marker: str) -> str:
+    """Pattern for '第 <number> <marker> <title>', number in Chinese numerals or digits."""
+    return rf'^第\s*({_HAN_NUMBER})\s*{marker}\s*{_TITLE_REST}'
 
-# ── Chinese number conversion ──────────────────────────────────────────────────
 
-ZH_DIGITS = {'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'百':100,'千':1000}
+def _word_heading(word: str, number: str) -> str:
+    """Pattern for '<word> <number>' followed by ':', '.' or a space, then the title."""
+    return rf'^{word}\s+{number}[:\.\s]\s*{_TITLE_REST}'
+
+
+# (family, regex, level). Book headings come first, transcript markers after.
+_SECTION_TABLE = (
+    ('book', _han_heading('章'), 'chapter'),
+    ('book', _han_heading('部'), 'part'),
+    ('book', _han_heading('[節节]'), 'section'),        # Traditional and Simplified forms
+    ('book', _word_heading('Chapter', _ROMAN_OR_DIGITS), 'chapter'),
+    ('book', _word_heading('Part', _ROMAN_OR_DIGITS), 'part'),
+    ('book', _word_heading('Section', r'(\d+\.?\d*)'), 'section'),
+    ('book', r'^(\d+)\.\s+([A-Z\u4e00-\u9fff].{0,60})', 'numbered'),   # "1. Introduction"
+    ('transcript', _han_heading('[講讲]'), 'lecture'),
+    ('transcript', _han_heading('[課课]'), 'lesson'),
+    ('transcript', _han_heading('單元'), 'unit'),
+    ('transcript', _han_heading('单元'), 'unit'),
+    ('transcript', _word_heading('Lecture', r'(\d+)'), 'lecture'),
+    ('transcript', _word_heading('Lesson', r'(\d+)'), 'lesson'),
+    ('transcript', _word_heading('Module', r'(\d+)'), 'module'),
+    ('transcript', r'^(\d{1,2}:\d{2}(?::\d{2})?)\s+(.{0,80})', 'timestamp'),   # time marks
+)
+BOOK_SECTION_PATTERNS = [(rx, level) for family, rx, level in _SECTION_TABLE if family == 'book']
+TRANSCRIPT_SECTION_PATTERNS = [(rx, level) for family, rx, level in _SECTION_TABLE
+                               if family == 'transcript']
+ALL_SECTION_PATTERNS = [(rx, level) for _family, rx, level in _SECTION_TABLE]
+# First match wins, so the order above is also the priority order.
+_HEADING_RULES = [(re.compile(rx, re.IGNORECASE), level) for rx, level in ALL_SECTION_PATTERNS]
+
+# ── Chinese numerals ──────────────────────────────────────────────────────────
+
+ZH_DIGITS = {**dict(zip('零一二三四五六七八九', range(10))), '十': 10, '百': 100, '千': 1000}
+
 
 def zh_num_to_int(s):
-    """Convert Chinese number string to integer (best-effort)."""
+    """Best-effort value of a numeral such as 十二 or 一百零五; digit strings pass through."""
     if s.isdigit():
         return int(s)
-    result, current = 0, 0
-    for ch in s:
-        if ch in ZH_DIGITS:
-            val = ZH_DIGITS[ch]
-            if val >= 10:
-                if current == 0:
-                    current = 1
-                result += current * val
-                current = 0
-            else:
-                current = val
-    return result + current
+    total = pending = 0
+    for char in s:
+        value = ZH_DIGITS.get(char)
+        if value is None:
+            continue
+        if value < 10:
+            pending = value
+        else:
+            total += (pending or 1) * value  # a bare 十 means ten
+            pending = 0
+    return total + pending
 
-# ── OpenCC conversion ──────────────────────────────────────────────────────────
+# ── Simplified -> Traditional (OpenCC) ────────────────────────────────────────
 
-_converter = None
+_opencc_cache = {}
+
 
 def get_converter():
-    global _converter
-    if _converter is None and OPENCC_AVAILABLE:
+    """Shared OpenCC 's2twp' converter, or None when OpenCC is missing or fails to load."""
+    if not OPENCC_AVAILABLE:
+        return None
+    if 's2twp' not in _opencc_cache:
         try:
-            _converter = opencc.OpenCC('s2twp')
+            _opencc_cache['s2twp'] = opencc.OpenCC('s2twp')
         except Exception:
-            _converter = None
-    return _converter
+            return None
+    return _opencc_cache['s2twp']
+
 
 def convert_to_tw(text: str) -> str:
-    conv = get_converter()
-    if conv is None:
-        return text
-    try:
-        return conv.convert(text)
-    except Exception:
-        return text
+    """Taiwan Traditional wording for text; text unchanged when conversion is unavailable."""
+    engine = get_converter()
+    if engine is not None:
+        try:
+            return engine.convert(text)
+        except Exception:
+            pass
+    return text
 
 
 SIMPLIFIED_SHARE = 0.02  # share of Han characters that only exist in Simplified form
@@ -2898,184 +2922,186 @@ def simplified_share(text: str) -> float:
     changed = sum(1 for a, b in zip(sample, converted) if a != b)
     return changed / len(sample)
 
-# ── Text cleaning utilities ────────────────────────────────────────────────────
+# ── Text clean-up ─────────────────────────────────────────────────────────────
+
+# chardet names whose wider superset decodes more real-world files
+_ENCODING_ALIASES = {'gb2312': 'gb18030', 'gbk': 'gb18030', 'big5hkscs': 'big5'}
+
 
 def detect_encoding(raw: bytes) -> str:
-    result = chardet.detect(raw)
-    enc = result.get('encoding') or 'utf-8'
-    # Normalize common aliases
-    enc = enc.lower().replace('-', '').replace('_', '')
-    mapping = {'big5hkscs': 'big5', 'gb2312': 'gb18030', 'gbk': 'gb18030', 'gb18030': 'gb18030'}
-    return mapping.get(enc, enc)
+    """Codec name guessed by chardet, folded to lower case without '-' or '_'."""
+    guess = chardet.detect(raw).get('encoding') or 'utf-8'
+    folded = re.sub(r'[-_]', '', guess.lower())
+    return _ENCODING_ALIASES.get(folded, folded)
+
+
+# Lines made only of these marks are rules and bullets left over from the layout.
+_DECORATION = frozenset('─━—–-=~·•◆▪□■○●※★☆†‡§¶')
+
+
+def _is_layout_debris(line: str) -> bool:
+    if not line:
+        return False
+    if len(line) <= 4 and re.fullmatch(r'\d+', line):  # a bare page number
+        return True
+    return set(line) <= _DECORATION
+
 
 def clean_text_block(text: str) -> str:
-    """Remove common PDF artifacts and normalize whitespace."""
-    lines = text.splitlines()
-    cleaned = []
-    for line in lines:
-        # Strip leading/trailing whitespace
-        line = line.strip()
-        # Skip very short lines that are likely page numbers or artifacts
-        if re.match(r'^\d+$', line) and len(line) <= 4:
-            continue
-        # Skip lines that are only punctuation/symbols (common PDF artifacts)
-        if line and all(c in '─━—–-=~·•◆▪□■○●※★☆†‡§¶' for c in line):
-            continue
-        cleaned.append(line)
-    return '\n'.join(cleaned)
+    """Strip every line and drop page numbers and decoration-only lines; blank lines stay."""
+    stripped = (row.strip() for row in text.splitlines())
+    return '\n'.join(row for row in stripped if not _is_layout_debris(row))
+
+
+_ENDS_SENTENCE = re.compile(r'[。！？!?\.…]\s*$')
+_STARTS_FRESH = re.compile(r'^[A-Z一-鿿#\-\*]')
+
+
+def _joins_next(current: str, following: str) -> bool:
+    """True when a PDF soft line break separates current from following."""
+    return (len(current) > 40                     # short lines are headings or list items
+            and following.strip() != ''
+            and not _ENDS_SENTENCE.search(current)
+            and not _STARTS_FRESH.match(following))
+
 
 def merge_broken_paragraphs(text: str) -> str:
-    """
-    Merge lines that were broken mid-sentence (soft line breaks in PDFs).
-    Heuristic: if a line does NOT end with sentence-ending punctuation
-    and the next line does NOT start with a capital letter or Chinese char at start of sentence,
-    merge them.
-    """
-    lines = text.splitlines()
-    result = []
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        # Check if this line should be merged with next
-        while (i + 1 < len(lines)
-               and line
-               and lines[i + 1]
-               and not re.search(r'[。！？!?\.…]\s*$', line)
-               and not re.match(r'^[A-Z\u4e00-\u9fff#\-\*]', lines[i + 1])
-               and not re.match(r'^\s*$', lines[i + 1])
-               and len(line) > 40):  # Only merge reasonably long lines
-            i += 1
-            line = line.rstrip() + ' ' + lines[i].lstrip()
-        result.append(line)
-        i += 1
-    return '\n'.join(result)
+    """Re-join lines a PDF broke in mid-sentence.
 
-def strip_repeated_headers_footers(pages_text: list[str]) -> list[str]:
+    A line longer than 40 characters that does not end a sentence absorbs the
+    next line, unless that one is blank or starts with a capital letter, a
+    Han character, '#', '-' or '*'. Joining repeats while the rule holds.
     """
-    Detect lines appearing on >50% of pages and remove them
-    (these are likely headers/footers).
+    rows = text.splitlines()
+    joined = []
+    cursor = 0
+    while cursor < len(rows):
+        line = rows[cursor]
+        cursor += 1
+        while cursor < len(rows) and _joins_next(line, rows[cursor]):
+            line = f"{line.rstrip()} {rows[cursor].lstrip()}"
+            cursor += 1
+        joined.append(line)
+    return '\n'.join(joined)
+
+
+# ── Running heads and footers ─────────────────────────────────────────────────
+
+def strip_repeated_headers_footers(pages_text):
+    """Remove running heads and footers from a list of page texts; returns a list.
+
+    The first and last three non-blank lines of each page are tallied; a line
+    longer than three characters seen at least max(3, half the page count) times
+    is dropped from every page. Fewer than four pages are returned unchanged.
     """
     if len(pages_text) < 4:
         return pages_text
-
-    # Count line frequency across pages
-    all_lines = []
+    tally = Counter()
     for page in pages_text:
-        # Only check first 3 and last 3 lines of each page
-        lines = [l.strip() for l in page.splitlines() if l.strip()]
-        all_lines.extend(lines[:3] + lines[-3:])
-
-    line_counts = Counter(all_lines)
-    threshold = max(3, len(pages_text) * 0.5)
-    repeated = {line for line, count in line_counts.items() if count >= threshold and len(line) > 3}
-
-    if not repeated:
+        visible = [row.strip() for row in page.splitlines() if row.strip()]
+        tally.update(visible[:3])
+        tally.update(visible[-3:])
+    needed = max(3, len(pages_text) * 0.5)
+    chrome = {row for row, seen in tally.items() if seen >= needed and len(row) > 3}
+    if not chrome:
         return pages_text
+    return ['\n'.join(row for row in page.splitlines() if row.strip() not in chrome)
+            for page in pages_text]
 
-    cleaned = []
-    for page in pages_text:
-        lines = page.splitlines()
-        filtered = [l for l in lines if l.strip() not in repeated]
-        cleaned.append('\n'.join(filtered))
-    return cleaned
+# ── Metadata records ──────────────────────────────────────────────────────────
 
-# ── PDF extraction ─────────────────────────────────────────────────────────────
+
+def _meta_record(heading: str, creator: str, path: str, kind: str, pages: int = 0) -> dict:
+    """Metadata in the shape every converter returns; process_file fills pages later."""
+    return dict(title=heading.strip(), author=creator.strip(), source=Path(path).name,
+                pages=pages, format=kind)
+
+# ── PDF ───────────────────────────────────────────────────────────────────────
+
+LOW_TEXT_PER_PAGE = 80  # average characters per page below which a PDF is probably scanned
+
 
 def extract_pdf(path: str) -> tuple[dict, list[str]]:
-    """Returns (metadata, pages_text_list)."""
-    doc = fitz.open(path)
-    meta = doc.metadata or {}
+    """(metadata, text of each page) for a PDF."""
+    with fitz.open(path) as pdf:
+        info = pdf.metadata or {}
+        texts = [page.get_text("text") for page in pdf]
+    density = sum(len(t) for t in texts) / max(len(texts), 1)
+    if density < LOW_TEXT_PER_PAGE:
+        print(f"[WARN] Only about {density:.0f} characters per page; this PDF may be a scan.")
+        print("[WARN] This converter has no OCR. Run the doc-to-md router instead so scanned "
+              "pages go to local OCR or the visual pipeline.")
+    return info, texts
 
-    # Check for image-only PDF
-    total_chars = sum(len(page.get_text()) for page in doc)
-    avg_chars = total_chars / max(len(doc), 1)
-    if avg_chars < 80:
-        print(f"[WARN] Low text density ({avg_chars:.0f} chars/page avg). This may be a scanned PDF.")
-        print("[WARN] OCR not included — consider using Adobe Acrobat, tesseract, or MinerU first.")
 
-    pages = []
-    for page in doc:
-        text = page.get_text("text")
-        pages.append(text)
+def pdf_meta_to_dict(raw_meta, path):
+    """Title and author from the PDF info dictionary, else the file name and 'Unknown'."""
+    return _meta_record(raw_meta.get('title') or Path(path).stem,
+                        raw_meta.get('author') or 'Unknown',
+                        path, 'PDF', raw_meta.get('page_count') or 0)
 
-    doc.close()
-    return meta, pages
-
-def pdf_meta_to_dict(raw_meta: dict, path: str) -> dict:
-    title = raw_meta.get('title') or Path(path).stem
-    author = raw_meta.get('author') or 'Unknown'
-    total_pages = raw_meta.get('page_count') or 0
-    return {
-        'title': title.strip(),
-        'author': author.strip(),
-        'source': Path(path).name,
-        'pages': total_pages,
-        'format': 'PDF',
-    }
-
-# ── EPUB extraction ────────────────────────────────────────────────────────────
+# ── EPUB ──────────────────────────────────────────────────────────────────────
 
 EPUB_NON_TEXT_TAGS = ['head', 'nav', 'script', 'style']
+EPUB_META_KEYS = ('title', 'creator', 'language', 'identifier')
+
+
+def _dc_text(entry) -> str:
+    """ebooklib returns (value, attributes) pairs; older builds return bare values."""
+    return entry[0] if isinstance(entry, tuple) else str(entry)
+
+
+def _epub_document_text(item) -> str:
+    """Visible text of one EPUB document; page chrome, scripts and styles removed."""
+    soup = BeautifulSoup(item.get_content(), 'lxml')
+    for node in soup.find_all(EPUB_NON_TEXT_TAGS):
+        node.decompose()
+    flat = soup.get_text(separator='\n')
+    return re.sub(r'\n{3,}', '\n\n', flat).strip()
 
 
 def extract_epub(path: str) -> tuple[dict, list[str]]:
-    """Returns (metadata, chapters_text_list)."""
+    """(Dublin Core metadata, text of each non-empty spine document)."""
     book = epub.read_epub(path)
-
     meta = {}
-    for key in ['title', 'creator', 'language', 'identifier']:
-        items = book.get_metadata('DC', key)
-        if items:
-            meta[key] = items[0][0] if isinstance(items[0], tuple) else str(items[0])
-
-    chapters = []
-    for item in book.get_items_of_type(ebooklib.ITEM_DOCUMENT):
+    for key in EPUB_META_KEYS:
+        values = book.get_metadata('DC', key)
+        if values:
+            meta[key] = _dc_text(values[0])
+    texts = []
+    for document in book.get_items_of_type(ITEM_DOCUMENT):
         try:
-            content = item.get_content()
-            soup = BeautifulSoup(content, 'lxml')
-            # Page chrome and code are not chapter text.
-            for unwanted in soup.find_all(EPUB_NON_TEXT_TAGS):
-                unwanted.decompose()
-            text = soup.get_text(separator='\n')
-            text = re.sub(r'\n{3,}', '\n\n', text)
-            if text.strip():
-                chapters.append(text.strip())
+            body = _epub_document_text(document)
         except Exception:
-            continue
+            continue  # one unreadable document should not sink the book
+        if body:
+            texts.append(body)
+    return meta, texts
 
-    return meta, chapters
 
-def epub_meta_to_dict(raw_meta: dict, path: str) -> dict:
-    return {
-        'title': (raw_meta.get('title') or Path(path).stem).strip(),
-        'author': (raw_meta.get('creator') or 'Unknown').strip(),
-        'source': Path(path).name,
-        'pages': len([]),  # Will be updated later
-        'format': 'EPUB',
-    }
+def epub_meta_to_dict(raw_meta, path):
+    """Dublin Core title and creator; process_file sets pages to the chapter count."""
+    return _meta_record(raw_meta.get('title') or Path(path).stem,
+                        raw_meta.get('creator') or 'Unknown', path, 'EPUB')
 
-# ── TXT extraction ─────────────────────────────────────────────────────────────
+# ── TXT ───────────────────────────────────────────────────────────────────────
+
 
 def extract_txt(path: str) -> tuple[dict, list[str]]:
-    """Returns (metadata, [full_text])."""
-    raw = Path(path).read_bytes()
-    enc = detect_encoding(raw)
+    """(metadata, [whole text]) with the encoding guessed by chardet."""
+    data = Path(path).read_bytes()
+    codec = detect_encoding(data)
     try:
-        text = raw.decode(enc, errors='replace')
-    except (LookupError, UnicodeDecodeError):
-        text = raw.decode('utf-8', errors='replace')
+        text = data.decode(codec, errors='replace')
+    except (UnicodeDecodeError, LookupError):  # unknown codec name: fall back to UTF-8
+        text = data.decode('utf-8', errors='replace')
+    return {'title': Path(path).stem, 'author': 'Unknown', 'format': 'TXT'}, [text]
 
-    meta = {'title': Path(path).stem, 'author': 'Unknown', 'format': 'TXT'}
-    return meta, [text]
 
-def txt_meta_to_dict(raw_meta: dict, path: str) -> dict:
-    return {
-        'title': raw_meta.get('title', Path(path).stem).strip(),
-        'author': raw_meta.get('author', 'Unknown').strip(),
-        'source': Path(path).name,
-        'pages': 0,
-        'format': 'TXT',
-    }
+def txt_meta_to_dict(raw_meta, path):
+    """Plain text has no metadata, so title and author come from extract_txt()."""
+    return _meta_record(raw_meta.get('title', Path(path).stem),
+                        raw_meta.get('author', 'Unknown'), path, 'TXT')
 
 # ── DOCX extraction ────────────────────────────────────────────────────────────
 # Word already knows its structure, so headings come from paragraph styles and
@@ -3282,226 +3308,257 @@ def extract_docx(path: str) -> tuple[dict, str, list[dict], list[str]]:
     }
     return meta, '\n'.join(lines), sections, warnings
 
-# ── Section detection ──────────────────────────────────────────────────────────
+
+# ── Sections and anchors ──────────────────────────────────────────────────────
+
+_TITLE_TRAILER = re.compile(r'[：:。\s]+$')
+
+
+def _first_rule_hit(line: str):
+    for rule, level in _HEADING_RULES:
+        hit = rule.match(line)
+        if hit:
+            return hit, level
+    return None, None
+
 
 def detect_sections(text: str) -> list[dict]:
-    """
-    Detect section boundaries. Returns list of:
-    {'index': int, 'level': 'chapter'|'part'|..., 'num': str, 'title': str, 'line': str}
-    """
-    sections = []
-    lines = text.splitlines()
+    """Heading lines found by the patterns above, in reading order.
 
-    for i, line in enumerate(lines):
-        stripped = line.strip()
-        if not stripped or len(stripped) < 2:
+    Each record holds line_index, level ('chapter', 'part', 'timestamp' ...),
+    num, title (trailing colons and full stops removed) and original_line.
+    """
+    found = []
+    for index, raw in enumerate(text.splitlines()):
+        line = raw.strip()
+        if len(line) < 2:
             continue
-        for pattern, level in ALL_SECTION_PATTERNS:
-            m = re.match(pattern, stripped, re.IGNORECASE)
-            if m:
-                num_raw = m.group(1)
-                title_raw = m.group(2).strip() if len(m.groups()) >= 2 else ''
-                # Clean title (remove trailing punctuation)
-                title_raw = re.sub(r'[：:。\s]+$', '', title_raw)
-                sections.append({
-                    'line_index': i,
-                    'level': level,
-                    'num': num_raw,
-                    'title': title_raw,
-                    'original_line': stripped,
-                })
-                break  # Only match first pattern per line
+        hit, level = _first_rule_hit(line)
+        if hit is None:
+            continue
+        title = hit.group(2).strip() if len(hit.groups()) >= 2 else ''
+        found.append({
+            'line_index': index,
+            'level': level,
+            'num': hit.group(1),
+            'title': _TITLE_TRAILER.sub('', title),
+            'original_line': line,
+        })
+    return found
 
-    return sections
 
-def assign_anchors(sections: list[dict]) -> list[dict]:
-    """Assign Obsidian-compatible anchor IDs to each section."""
-    chapter_count = 0
-    heading_count = 0
+# Levels numbered in one running ch-NN series; Word headings get their own h-NN series.
+_CHAPTER_LIKE = frozenset({'chapter', 'lecture', 'lesson', 'unit', 'module', 'numbered'})
+
+
+def assign_anchors(sections):
+    """Give every section an Obsidian block id such as ch-03, h-01, part-2 or ts-12-30."""
+    running = Counter()
     for sec in sections:
-        level = sec['level']
-        if level == 'heading':
-            heading_count += 1
-            sec['anchor'] = f"h-{heading_count:02d}"
-        elif level in ('chapter', 'lecture', 'lesson', 'unit', 'module', 'numbered'):
-            chapter_count += 1
-            sec['anchor'] = f"ch-{chapter_count:02d}"
+        level, num = sec['level'], sec['num']
+        if level == 'heading' or level in _CHAPTER_LIKE:
+            series = 'h' if level == 'heading' else 'ch'
+            running[series] += 1
+            sec['anchor'] = f"{series}-{running[series]:02d}"
         elif level == 'part':
-            sec['anchor'] = f"part-{sec['num']}"
+            sec['anchor'] = f"part-{num}"
         elif level == 'timestamp':
-            sec['anchor'] = f"ts-{sec['num'].replace(':', '-')}"
+            sec['anchor'] = "ts-" + num.replace(':', '-')
         else:
-            sec['anchor'] = f"sec-{sec['num']}"
+            sec['anchor'] = f"sec-{num}"
     return sections
 
-# ── Markdown assembly ──────────────────────────────────────────────────────────
+# ── Markdown output ───────────────────────────────────────────────────────────
+
+
+def _yaml_quoted(value: str) -> str:
+    return '"' + value.replace('"', "'") + '"'
+
 
 def make_yaml_frontmatter(meta: dict) -> str:
-    now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
-    lines = [
-        '---',
-        f"title: \"{meta.get('title', 'Unknown').replace(chr(34), chr(39))}\"",
-        f"author: \"{meta.get('author', 'Unknown').replace(chr(34), chr(39))}\"",
-        f"source: \"{meta.get('source', '')}\"",
-        f"format: {meta.get('format', 'Unknown')}",
-        f"pages: {meta.get('pages', 0)}",
-        f"converted_at: \"{now}\"",
-        '---',
-    ]
-    return '\n'.join(lines)
+    stamp = datetime.now().strftime('%Y-%m-%d %H:%M')
+    fields = (
+        ('title', _yaml_quoted(meta.get('title', 'Unknown'))),
+        ('author', _yaml_quoted(meta.get('author', 'Unknown'))),
+        ('source', f'"{meta.get("source", "")}"'),
+        ('format', meta.get('format', 'Unknown')),
+        ('pages', meta.get('pages', 0)),
+        ('converted_at', f'"{stamp}"'),
+    )
+    return '\n'.join(['---', *(f"{key}: {value}" for key, value in fields), '---'])
+
+
+# level -> (heading marks, label); the label shows the number the way the book prints it.
+_LABELLED_LEVELS = {
+    'chapter': ('##', '第{}章'),
+    'part': ('#', '第{}部'),
+    'lecture': ('##', '第{}講'),
+    'lesson': ('##', '第{}課'),
+    'unit': ('##', '第{}單元'),
+}
+
 
 def make_section_heading(sec: dict) -> str:
-    """Generate heading with anchor for a detected section."""
-    level = sec['level']
-    num = sec['num']
-    title = sec['title']
-    anchor = sec.get('anchor', '')
-
-    if level in ('chapter',):
-        prefix = f"第{num}章"
-        if title:
-            heading = f"## {prefix} {title}"
-        else:
-            heading = f"## {prefix}"
-    elif level == 'part':
-        prefix = f"第{num}部"
-        heading = f"# {prefix} {title}" if title else f"# {prefix}"
-    elif level in ('lecture',):
-        prefix = f"第{num}講"
-        heading = f"## {prefix} {title}" if title else f"## {prefix}"
-    elif level in ('lesson',):
-        prefix = f"第{num}課"
-        heading = f"## {prefix} {title}" if title else f"## {prefix}"
-    elif level == 'unit':
-        prefix = f"第{num}單元"
-        heading = f"## {prefix} {title}" if title else f"## {prefix}"
+    """Markdown heading line for one section, ending in its ^anchor when it has one."""
+    level, num, title = sec['level'], sec['num'], sec['title']
+    suffix = f" {title}" if title else ''
+    if level in _LABELLED_LEVELS:
+        marks, label = _LABELLED_LEVELS[level]
+        line = f"{marks} {label.format(num)}{suffix}"
     elif level == 'timestamp':
-        heading = f"### {num} {title}" if title else f"### {num}"
+        line = f"### {num}{suffix}"
     elif level == 'numbered':
-        heading = f"## {num}. {title}"
+        line = f"## {num}. {title}"
     elif level == 'heading':
-        # H1 is the document title, so Word heading 1 becomes ##.
-        heading = f"{'#' * min(sec.get('depth', 1) + 1, 6)} {title}"
+        # The document title takes H1, so Word heading 1 starts at ##.
+        line = '#' * min(sec.get('depth', 1) + 1, 6) + ' ' + title
     else:
-        # Fallback: use original line as heading
-        heading = f"## {sec['original_line']}"
+        line = f"## {sec['original_line']}"  # no label for this level: reuse the source line
+    anchor = sec.get('anchor', '')
+    return f"{line} ^{anchor}" if anchor else line
 
-    if anchor:
-        heading += f" ^{anchor}"
-    return heading
+
+# validate_kb.py treats this wording as an unfinished summary.
+_FILL_IN = "（AI 助手將在此填入{}）"
+
 
 def section_placeholder(anchor: str) -> str:
-    """Generate the placeholder callout block the AI assistant will fill in."""
-    return (
-        f"> [!note] 章節摘要\n"
-        f"> **摘要**：（AI 助手將在此填入本節摘要）\n"
-        f"> **關鍵字**：（AI 助手將在此填入關鍵字）"
-    )
+    """Summary callout the AI assistant fills in later; the same text for every section."""
+    return "\n".join((
+        "> [!note] 章節摘要",
+        f"> **摘要**：{_FILL_IN.format('本節摘要')}",
+        f"> **關鍵字**：{_FILL_IN.format('關鍵字')}",
+    ))
 
-def build_markdown(meta: dict, full_text: str, sections: list[dict], convert_chinese: bool) -> str:
-    """Assemble the final Markdown document."""
-    if convert_chinese and OPENCC_AVAILABLE:
-        full_text = convert_to_tw(full_text)
-        for sec in sections:
-            sec['title'] = convert_to_tw(sec['title'])
 
-    frontmatter = make_yaml_frontmatter(meta)
-    lines = full_text.splitlines()
-
-    # Build a map: line_index → section
-    sec_map = {sec['line_index']: sec for sec in sections}
-
-    output_parts = [frontmatter, '']
-
-    # If no sections detected, add a single placeholder
-    if not sections:
-        # Add a generic document intro callout
-        output_parts.append(f"# {meta.get('title', 'Document')}")
-        output_parts.append('')
-        output_parts.append(section_placeholder('doc-main'))
-        output_parts.append('')
-        output_parts.append(full_text)
-        return '\n'.join(output_parts)
-
-    # Add document title
-    output_parts.append(f"# {meta.get('title', 'Document')}")
-    output_parts.append('')
-
-    current_section_lines = []
-    current_anchor = None
-    in_section = False
-
-    for i, line in enumerate(lines):
-        if i in sec_map:
-            # Flush previous section content
-            if in_section and current_section_lines:
-                content = '\n'.join(current_section_lines).strip()
-                if content:
-                    output_parts.append(content)
-                output_parts.append('')
-
-            # Emit new section heading
-            sec = sec_map[i]
-            output_parts.append(make_section_heading(sec))
-            output_parts.append('')
-            if sec.get('callout', True):
-                output_parts.append(section_placeholder(sec.get('anchor', '')))
-                output_parts.append('')
-
-            current_section_lines = []
-            current_anchor = sec.get('anchor')
-            in_section = True
+def _split_at_headings(rows: list[str], by_line: dict) -> tuple[list[str], list]:
+    """(lines before the first heading, [(section, its body lines), ...])."""
+    preamble, chunks = [], []
+    for index, row in enumerate(rows):
+        sec = by_line.get(index)
+        if sec is not None:
+            chunks.append((sec, []))
+        elif chunks:
+            chunks[-1][1].append(row)
         else:
-            if in_section:
-                current_section_lines.append(line)
-            else:
-                # Pre-section content (intro, preface, etc.)
-                output_parts.append(line)
+            preamble.append(row)
+    return preamble, chunks
 
-    # Flush last section
-    if in_section and current_section_lines:
-        content = '\n'.join(current_section_lines).strip()
-        if content:
-            output_parts.append(content)
 
-    return '\n'.join(output_parts)
+def build_markdown(meta: dict[str, object], full_text: str, sections: list[dict[str, object]],
+                   convert_chinese: bool) -> str:
+    """Frontmatter, H1 title, then every section heading with its callout and body.
 
-# ── Main pipeline ──────────────────────────────────────────────────────────────
+    sections come from detect_sections() or the Word outline and must already
+    carry anchors; convert_chinese turns body text and section titles into
+    Taiwan Traditional first (the title in meta is handled by process_file).
+    """
+    if OPENCC_AVAILABLE and convert_chinese:
+        for entry in sections:
+            entry['title'] = convert_to_tw(entry['title'])
+        full_text = convert_to_tw(full_text)
 
-def process_file(input_path: str, output_dir: str, convert_chinese: bool,
-                 force_convert: bool = False) -> str:
-    """Full pipeline. Returns path to output Markdown file."""
-    path = Path(input_path)
-    ext = path.suffix.lower()
+    out = [make_yaml_frontmatter(meta), '', f"# {meta.get('title', 'Document')}", '']
+    if not sections:
+        # Nothing looked like a heading: one callout for the whole document.
+        out += [section_placeholder('doc-main'), '', full_text]
+        return '\n'.join(out)
 
-    print(f"[INFO] Processing: {path.name} ({ext.upper()[1:]})")
+    preamble, chunks = _split_at_headings(full_text.splitlines(),
+                                          {sec['line_index']: sec for sec in sections})
+    out.extend(preamble)
+    last = len(chunks) - 1
+    for position, (sec, body) in enumerate(chunks):
+        out += [make_section_heading(sec), '']
+        if sec.get('callout', True):
+            out += [section_placeholder(sec.get('anchor', '')), '']
+        if body:
+            content = '\n'.join(body).strip()
+            if content:
+                out.append(content)
+            if position < last:
+                out.append('')
+    return '\n'.join(out)
 
-    # 1. Extract text and metadata
-    style_sections = None
-    if ext == '.docx':
-        meta, full_text, style_sections, notes = extract_docx(input_path)
-        for note in notes:
-            print(f"[WARN] {note}")
-    elif ext == '.pdf':
-        raw_meta, pages = extract_pdf(input_path)
-        meta = pdf_meta_to_dict(raw_meta, input_path)
-        meta['pages'] = len(pages)
-        pages = strip_repeated_headers_footers(pages)
-        full_text = '\n'.join(pages)
-    elif ext == '.epub':
-        raw_meta, chapters = extract_epub(input_path)
-        meta = epub_meta_to_dict(raw_meta, input_path)
-        meta['pages'] = len(chapters)
-        full_text = '\n\n'.join(chapters)
-    elif ext == '.txt':
-        raw_meta, parts = extract_txt(input_path)
-        meta = txt_meta_to_dict(raw_meta, input_path)
-        full_text = parts[0]
-    else:
-        print(f"[ERROR] Unsupported format: {ext}")
+# ── Conversion pipeline ───────────────────────────────────────────────────────
+
+
+def _load_docx(path: str):
+    meta, text, sections, notes = extract_docx(path)
+    for note in notes:
+        print(f"[WARN] {note}")
+    return meta, text, sections
+
+
+def _load_pdf(path: str):
+    raw_meta, pages = extract_pdf(path)
+    meta = pdf_meta_to_dict(raw_meta, path)
+    meta['pages'] = len(pages)
+    return meta, '\n'.join(strip_repeated_headers_footers(pages)), None
+
+
+def _load_epub(path: str):
+    raw_meta, chapters = extract_epub(path)
+    meta = epub_meta_to_dict(raw_meta, path)
+    meta['pages'] = len(chapters)
+    return meta, '\n\n'.join(chapters), None
+
+
+def _load_txt(path: str):
+    raw_meta, parts = extract_txt(path)
+    return txt_meta_to_dict(raw_meta, path), parts[0], None
+
+
+# suffix -> loader returning (meta, full text, Word style sections or None)
+LOADERS = {'.docx': _load_docx, '.pdf': _load_pdf, '.epub': _load_epub, '.txt': _load_txt}
+
+
+def _word_outline(sections: list[dict]) -> list[dict]:
+    """Shift Word heading depths so the shallowest becomes 1 and mark which get a callout."""
+    top = min(sec['depth'] for sec in sections)
+    for sec in sections:
+        # A file whose outline starts at heading 2 still starts at ## here.
+        sec['depth'] = sec['depth'] - top + 1
+        # Summaries for the top two heading levels; deeper ones stay plain headings.
+        sec['callout'] = sec['depth'] <= 2
+    return sections
+
+
+def _retitle(markdown: str, meta: dict, title: str, author: str) -> str:
+    """Put the converted title and author into the frontmatter and the H1 (first hit each)."""
+    swaps = (
+        (f'title: "{meta.get("title", "")}"', f'title: "{title}"'),
+        (f'author: "{meta.get("author", "")}"', f'author: "{author}"'),
+        (f'# {meta.get("title", "")}', f'# {title}'),
+    )
+    for before, after in swaps:
+        markdown = markdown.replace(before, after, 1)
+    return markdown
+
+
+def _name_part(text: str, limit: int) -> str:
+    """File-name-safe version of a title or author, spaces turned into underscores."""
+    kept = re.sub(r'[^\w\s一-鿿-]', '', text)
+    return re.sub(r'\s+', '_', kept.strip())[:limit]
+
+
+def process_file(source_path, out_dir, convert_chinese, force_convert=False):
+    """Convert one file and return the path of the Markdown it wrote.
+
+    out_dir is created when missing; convert_chinese asks for Simplified ->
+    Traditional conversion, which is skipped for text that is already
+    Traditional unless force_convert is set.
+    """
+    source = Path(source_path)
+    suffix = source.suffix.lower()
+    print(f"[INFO] Processing: {source.name} ({suffix.upper()[1:]})")
+
+    loader = LOADERS.get(suffix)
+    if loader is None:
+        print(f"[ERROR] Unsupported format: {suffix}")
         sys.exit(1)
-
-    print(f"[INFO] Extracted ~{len(full_text):,} characters")
+    meta, full_text, style_sections = loader(source_path)
+    print(f"[INFO] Text extracted: {len(full_text):,} characters")
 
     if convert_chinese and not force_convert:
         share = simplified_share(full_text)
@@ -3510,130 +3567,103 @@ def process_file(input_path: str, output_dir: str, convert_chinese: bool,
             print(f"[INFO] 原文已是繁體（簡體字 {share:.1%}），不做簡轉繁，避免改到用詞；"
                   "夾雜的簡體段落維持原樣，要轉加 --force-convert-chinese。")
 
-    # 2. Clean text. Word paragraphs are already whole, and the PDF clean-up
-    #    would strip list indentation and drop short numeric paragraphs.
-    if ext != '.docx':
-        full_text = clean_text_block(full_text)
-        full_text = merge_broken_paragraphs(full_text)
+    # Word paragraphs are already whole; the PDF clean-up would strip list
+    # indentation and drop short numeric paragraphs.
+    if suffix != '.docx':
+        full_text = merge_broken_paragraphs(clean_text_block(full_text))
 
-    # 3. Detect sections: Word heading styles first, text patterns otherwise
     if style_sections:
-        sections = style_sections
-        top = min(sec['depth'] for sec in sections)
-        for sec in sections:
-            # A file whose outline starts at heading 2 still starts at ## here.
-            sec['depth'] = sec['depth'] - top + 1
-            # Summaries for the top two heading levels; deeper ones stay plain headings.
-            sec['callout'] = sec['depth'] <= 2
+        outline = _word_outline(style_sections)
         print("[INFO] Sections taken from Word heading styles")
     else:
-        if ext == '.docx':
+        if suffix == '.docx':
             print("[WARN] Word 檔沒有用標題樣式，改用文字樣式（第一章、1. 等）判斷章節。")
-        sections = detect_sections(full_text)
-    sections = assign_anchors(sections)
-    print(f"[INFO] Detected {len(sections)} sections")
+        outline = detect_sections(full_text)
+    outline = assign_anchors(outline)
+    print(f"[INFO] Found {len(outline)} sections")
 
-    # 4. Build Markdown
-    md_content = build_markdown(meta, full_text, sections, convert_chinese)
+    markdown = build_markdown(meta, full_text, outline, convert_chinese)
 
-    # 5. Determine output filename (also apply opencc to title/author)
-    raw_title = meta.get('title', path.stem)
-    raw_author = meta.get('author', 'Unknown')
-    if convert_chinese and OPENCC_AVAILABLE:
-        raw_title = convert_to_tw(raw_title)
-        raw_author = convert_to_tw(raw_author)
-        # Also fix YAML frontmatter inside md_content
-        md_content = md_content.replace(
-            f'title: "{meta.get("title", "")}"',
-            f'title: "{raw_title}"', 1)
-        md_content = md_content.replace(
-            f'author: "{meta.get("author", "")}"',
-            f'author: "{raw_author}"', 1)
-        # Fix H1 line
-        md_content = md_content.replace(
-            f'# {meta.get("title", "")}',
-            f'# {raw_title}', 1)
-    title = re.sub(r'[^\w\s\u4e00-\u9fff-]', '', raw_title)
-    title = re.sub(r'\s+', '_', title.strip())[:50]
-    author = re.sub(r'[^\w\s\u4e00-\u9fff-]', '', raw_author)
-    author = re.sub(r'\s+', '_', author.strip())[:20]
-
-    if author and author != 'Unknown':
-        out_name = f"{author}_{title}_知識庫.md"
+    # The file name and the frontmatter use the converted title and author too.
+    shown_title = meta.get('title', source.stem)
+    shown_author = meta.get('author', 'Unknown')
+    if OPENCC_AVAILABLE and convert_chinese:
+        shown_title, shown_author = convert_to_tw(shown_title), convert_to_tw(shown_author)
+        markdown = _retitle(markdown, meta, shown_title, shown_author)
+    title_part = _name_part(shown_title, 50)
+    author_part = _name_part(shown_author, 20)
+    if author_part and author_part != 'Unknown':
+        file_name = f"{author_part}_{title_part}_知識庫.md"
     else:
-        out_name = f"{title}_知識庫.md"
+        file_name = f"{title_part}_知識庫.md"
 
-    out_path = Path(output_dir) / out_name
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    if out_path.exists():
+    target = Path(out_dir) / file_name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
         # A rerun must not silently replace summaries someone already filled in.
-        stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
-        backup = out_path.with_name(f"{out_path.name}.bak-{stamp}")
-        shutil.copyfile(out_path, backup)
+        backup = target.with_name(f"{target.name}.bak-{datetime.now():%Y%m%d-%H%M%S}")
+        shutil.copyfile(target, backup)
         print(f"[WARN] 已有同名知識庫，舊檔先備份到：{backup}")
-    out_path.write_text(md_content, encoding='utf-8')
+    target.write_text(markdown, encoding='utf-8')
 
-    print(f"[INFO] Output: {out_path}")
-    print(f"[INFO] Size: {out_path.stat().st_size:,} bytes")
-    print(f"[INFO] Sections with placeholders: {sum(1 for s in sections if s.get('callout', True))}")
+    to_fill = sum(1 for sec in outline if sec.get('callout', True))
+    print(f"[INFO] Wrote {target} ({target.stat().st_size:,} bytes)")
+    print(f"[INFO] Summary callouts to fill: {to_fill}")
+    return str(target)
 
-    return str(out_path)
-
-# ── CLI ────────────────────────────────────────────────────────────────────────
+# ── Command line ──────────────────────────────────────────────────────────────
 
 CLI_EXAMPLES = """
 Examples:
-  python3 doc_to_md.py book.pdf
-  python3 doc_to_md.py --auto lecture.txt -o ./100_Todo/projects/doc-to-md/lecture/
-  python3 doc_to_md.py report.docx -o ./100_Todo/projects/doc-to-md/report/
-  python3 doc_to_md.py --no-convert-chinese ebook.epub -o ./100_Todo/projects/doc-to-md/ebook/
-        """
+  python3 doc_to_md.py notes.pdf
+  python3 doc_to_md.py --auto class-recording.txt -o ./100_Todo/projects/doc-to-md/class/
+  python3 doc_to_md.py handbook.docx -o ./100_Todo/projects/doc-to-md/handbook/
+  python3 doc_to_md.py --no-convert-chinese novel.epub -o ./100_Todo/projects/doc-to-md/novel/
+"""
 
 # On/off switches, in the order --help lists them.
 CLI_SWITCHES = (
-    ('--auto', 'Auto-detect format (default behavior, kept for compatibility)'),
-    ('--no-convert-chinese', 'Skip Simplified → Traditional Chinese conversion'),
-    ('--force-convert-chinese', 'Convert even when the text is already mostly Traditional'),
+    ('--auto', 'Detect the format from the file name (always on; accepted for older scripts)'),
+    ('--no-convert-chinese', 'Keep Simplified Chinese as written instead of converting to Traditional'),
+    ('--force-convert-chinese', 'Convert to Traditional even when the text already looks Traditional'),
 )
+
+
+_EXAMPLES_AS_WRITTEN = argparse.RawDescriptionHelpFormatter  # keeps the epilog's line breaks
 
 
 def main():
     cli = argparse.ArgumentParser(
+        description='Turn a PDF, EPUB, TXT or DOCX file into clean Markdown with section anchors '
+                    'and summary callouts',
         epilog=CLI_EXAMPLES,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        description='Convert PDF/EPUB/TXT/DOCX to clean Markdown with section anchors',
+        formatter_class=_EXAMPLES_AS_WRITTEN,
     )
-    cli.add_argument('input', help='Input file (PDF, EPUB, TXT, or DOCX)')
-    for switch, explanation in CLI_SWITCHES:
-        cli.add_argument(switch, help=explanation, action='store_true')
-    cli.add_argument('-o', '--output-dir', default=None,
-                     help='Output directory (default: same directory as input file)')
+    cli.add_argument('input', help='File to convert: PDF, EPUB, TXT or DOCX')
+    for flag, explanation in CLI_SWITCHES:
+        cli.add_argument(flag, help=explanation, action='store_true')
+    cli.add_argument('-o', '--output-dir',
+                     help='Folder for the Markdown (default: the folder holding the input)')
+    opts = cli.parse_args()
 
-    args = cli.parse_args()
-
-    # Resolve paths
-    input_path = os.path.expanduser(args.input)
-    if not os.path.isfile(input_path):
-        print(f"[ERROR] File not found: {input_path}")
+    source = os.path.expanduser(opts.input)
+    if not os.path.isfile(source):
+        print(f"[ERROR] Input file does not exist: {source}")
         sys.exit(1)
+    target_dir = os.path.expanduser(opts.output_dir) if opts.output_dir else str(Path(source).parent)
 
-    if args.output_dir:
-        output_dir = os.path.expanduser(args.output_dir)
-    else:
-        output_dir = str(Path(input_path).parent)
-
-    convert_chinese = not args.no_convert_chinese
-    if convert_chinese and not OPENCC_AVAILABLE:
-        print("[WARN] opencc not available, skipping Chinese conversion")
-        convert_chinese = False
-
-    if args.no_convert_chinese and args.force_convert_chinese:
+    convert = not opts.no_convert_chinese
+    if convert and not OPENCC_AVAILABLE:
+        print("[WARN] OpenCC is not installed; Chinese text is kept as written")
+        convert = False
+    if opts.no_convert_chinese and opts.force_convert_chinese:
         cli.error('--no-convert-chinese 與 --force-convert-chinese 不能同時使用')
 
-    # Run pipeline
-    out_path = process_file(input_path, output_dir, convert_chinese, args.force_convert_chinese)
-    print(f"\n[DONE] Markdown saved to:\n  {out_path}")
-    print("\nNext step: Ask AI 助手 to read this file and fill in the 章節摘要 callouts.")
+    written = process_file(source, target_dir, convert, opts.force_convert_chinese)
+    for line in ("", "[DONE] Markdown saved to:", f"  {written}", "",
+                 "Next: ask the AI assistant to open this file and fill every 章節摘要 callout."):
+        print(line)
+
 
 if __name__ == '__main__':
     main()
@@ -3644,321 +3674,223 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.bat")"
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.bat" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819'
 @echo off
 setlocal EnableDelayedExpansion EnableExtensions
-rem Switch the console to UTF-8 so the Chinese messages below display correctly.
+rem Keep every line above chcp pure ASCII: before the switch, cmd reads this file in the
+rem local code page, where UTF-8 bytes can swallow a line break.
 chcp 65001 >nul 2>nul
-title doc-to-md 安裝程式
+title doc-to-md 本機環境安裝
 
 echo.
-echo ============================================================
-echo   doc-to-md 安裝程式
-echo ============================================================
+echo =============================================
+echo   doc-to-md 本機環境安裝（Windows）
+echo =============================================
 echo.
 
-set "INSTALL_DIR=%USERPROFILE%\.codex\doc-to-md"
-set "SCRIPT_DIR=%~dp0"
-set "SKILL_SRC=%SCRIPT_DIR%skill"
-set "EXTRACT_DIR="
-set "VENV_PY=%INSTALL_DIR%\venv\Scripts\python.exe"
-set "WITH_OCR=0"
-if "%~1"=="--with-ocr" set "WITH_OCR=1"
-if not "%~1"=="" if not "%~1"=="--with-ocr" (
-    echo Usage: install.bat [--with-ocr]
-    exit /b 2
+set "DEST=%USERPROFILE%\.codex\doc-to-md"
+set "HERE=%~dp0"
+set "PKG=%HERE%skill"
+set "UNPACKED="
+set "VPY=%DEST%\venv\Scripts\python.exe"
+set "OCR_EXTRA=0"
+
+rem 參數只有兩種寫法：不帶參數，或只帶 --with-ocr
+if "%~1"=="" goto :args_ok
+if "%~1"=="--with-ocr" (
+    set "OCR_EXTRA=1"
+    goto :args_ok
 )
+echo 只接受一個選用參數：install.bat [--with-ocr]
+exit /b 2
+:args_ok
 
-:: This installer supports both the original outer installer folder
-:: and the LazyPack embedded location: skills\doc-to-md\scripts\install.bat.
-if not exist "%SKILL_SRC%\scripts\requirements.txt" (
-    for %%I in ("%SCRIPT_DIR%..") do set "SKILL_SRC=%%~fI"
+rem 技能來源依序找三個地方：
+rem   1. 安裝包旁邊的 skill 資料夾，也就是原始外層安裝包
+rem   2. 本檔所在 scripts 的上一層，也就是 LazyPack 內嵌的 skills\doc-to-md\scripts\install.bat
+rem   3. 安裝包裡還沒解開的 skill.zip，先解到暫存資料夾
+if not exist "%PKG%\scripts\requirements.txt" for %%D in ("%HERE%..") do set "PKG=%%~fD"
+if exist "%PKG%\scripts\requirements.txt" goto :pkg_check
+if exist "%HERE%skill.zip" goto :unpack_zip
+echo requirements.txt 和 skill.zip 都不在預期位置：請確認安裝包有整包解壓，或三 Agent 共用的 doc-to-md skill 已經裝好。
+goto :abort
+
+:unpack_zip
+set "UNPACKED=%TEMP%\doc-to-md-skill-%RANDOM%%RANDOM%"
+set "D2M_ZIP_FILE=%HERE%skill.zip"
+set "D2M_UNZIP_TO=%UNPACKED%"
+echo [準備] 先把 skill.zip 解到暫存資料夾...
+powershell -ExecutionPolicy Bypass -NoLogo -NoProfile -Command "Expand-Archive -DestinationPath $env:D2M_UNZIP_TO -LiteralPath $env:D2M_ZIP_FILE -Force" >nul
+if errorlevel 1 (
+    echo skill.zip 解不開。請先把整個安裝包解壓縮，再執行 install.bat。
+    goto :abort
 )
+set "PKG=%UNPACKED%\skill"
 
-:: If the original package only contains skill.zip, extract it first.
-if not exist "%SKILL_SRC%\scripts\requirements.txt" (
-    if not exist "%SCRIPT_DIR%skill.zip" (
-        echo 找不到 requirements.txt 或 skill.zip，請確認安裝包已完整解壓縮，或已先安裝三 Agent 共用 skill。
-        pause
-        exit /b 1
-    )
+:pkg_check
+if exist "%PKG%\scripts\requirements.txt" goto :pkg_ok
+echo 缺少 %PKG%\scripts\requirements.txt
+echo 安裝包可能不完整，請重新下載後再試一次。
+goto :abort
+:pkg_ok
 
-    set "EXTRACT_DIR=%TEMP%\doc-to-md-skill-%RANDOM%%RANDOM%"
-    set "DOC_TO_MD_SKILL_ZIP=%SCRIPT_DIR%skill.zip"
-    set "DOC_TO_MD_EXTRACT_DIR=!EXTRACT_DIR!"
-
-    echo [準備] 解壓縮技能檔...
-    powershell -ExecutionPolicy Bypass -NoProfile -Command "Expand-Archive -LiteralPath $env:DOC_TO_MD_SKILL_ZIP -DestinationPath $env:DOC_TO_MD_EXTRACT_DIR -Force" >nul
-    if errorlevel 1 (
-        echo 解壓縮 skill.zip 失敗，請先將整個安裝包解壓縮後再執行 install.bat。
-        pause
-        exit /b 1
-    )
-    set "SKILL_SRC=!EXTRACT_DIR!\skill"
-)
-
-if not exist "%SKILL_SRC%\scripts\requirements.txt" (
-    echo 找不到 %SKILL_SRC%\scripts\requirements.txt
-    echo 請確認安裝包內容完整，或重新下載安裝包。
-    pause
-    exit /b 1
-)
-
-:: Step 1: Find a real Python 3.10+ (3.9 is end-of-life and unsupported by current PyMuPDF). Avoid the Microsoft Store WindowsApps alias.
-echo [Step 1/3] 檢查 Python 版本...
+rem ---- 1/3 挑選 Python ----
+rem 需要真正的 Python 3.10 以上：3.9 已停止維護，新版 PyMuPDF 也不再支援。
+rem 先由新到舊試 py 啟動器，再試 python 與 python3；Microsoft Store 放在 WindowsApps 的假捷徑一律跳過。
+echo [1/3] 尋找 Python 3.10 以上的直譯器...
 set "PY_CMD="
 set "PY_VER="
-
-rem Newest launcher versions first; the first real 3.10+ interpreter wins.
-for %%C in ("py -3.14" "py -3.13" "py -3.12" "py -3.11" "py -3.10" "py -3" "python" "python3") do (
-    if not defined PY_CMD call :probe_python %%~C
-)
-
-if "%PY_CMD%"=="" (
-    echo.
-    echo 找不到可用的 Python 3.10 以上版本。
-    echo.
-    echo 請先安裝 Python：
-    echo 1. 前往 https://www.python.org/downloads/
-    echo 2. 下載安裝 Python 3.12 或更新版本
-    echo 3. Windows 安裝時務必勾選 Add Python to PATH
-    echo 4. 安裝完成後，關閉此視窗重新執行 install.bat
-    echo.
-    start "" https://www.python.org/downloads/
-    echo 已在瀏覽器開啟 Python 下載頁。
-    pause
-    exit /b 1
-)
-
-echo    找到 Python %PY_VER%：%PY_CMD%
-
-:: Step 2: Create or repair venv.
+for %%M in (14 13 12 11 10) do if not defined PY_CMD call :try_python py -3.%%M
+for %%C in ("py -3" "python" "python3") do if not defined PY_CMD call :try_python %%~C
+if defined PY_CMD goto :python_ok
 echo.
-echo [Step 2/3] 建立虛擬環境...
-
-if not exist "%INSTALL_DIR%" md "%INSTALL_DIR%"
-
-if exist "%VENV_PY%" (
-    rem Exit code 1 means the venv interpreter is older than 3.10 or broken.
-    "%VENV_PY%" -c "import sys; sys.exit(sys.version_info < (3, 10))" >nul 2>nul
-    if errorlevel 1 (
-        echo    偵測到舊的虛擬環境已失效，重新建立...
-        rmdir /S /Q "%INSTALL_DIR%\venv" >nul 2>nul
-    ) else (
-        echo    虛擬環境已存在，跳過建立
-    )
-)
-
-if not exist "%VENV_PY%" (
-    %PY_CMD% -m venv "%INSTALL_DIR%\venv"
-    if errorlevel 1 (
-        echo    建立虛擬環境失敗，請截圖回報老師。
-        pause
-        exit /b 1
-    )
-    echo    虛擬環境建立在 %INSTALL_DIR%\venv
-)
-
-:: Step 3: Install dependencies and copy scripts.
+echo 這台電腦上找不到可用的 Python 3.10 或更新版本。
 echo.
-echo [Step 3/3] 安裝 Python 套件（可能需要 1-2 分鐘）...
+echo 請照下面步驟先把 Python 裝好：
+echo   1. 打開 https://www.python.org/downloads/
+echo   2. 下載並安裝 Python 3.12 或更新的版本
+echo   3. Windows 安裝畫面上一定要勾選 Add Python to PATH
+echo   4. 裝完後關掉這個視窗，重新執行 install.bat
+echo.
+echo 正在用瀏覽器打開 Python 下載頁...
+start "" https://www.python.org/downloads/
+goto :abort
+:python_ok
+echo    採用 Python %PY_VER%：%PY_CMD%
 
-"%VENV_PY%" -m pip install --quiet --upgrade pip
-"%VENV_PY%" -m pip install --quiet --upgrade -r "%SKILL_SRC%\scripts\requirements.txt"
-
+rem ---- 2/3 虛擬環境：沒有就建立，壞了或太舊就重建 ----
+echo.
+echo [2/3] 準備虛擬環境...
+if not exist "%DEST%" md "%DEST%"
+if not exist "%VPY%" goto :venv_create
+rem venv 裡的 Python 低於 3.10 或根本跑不動時，下一行會回傳結束代碼 1
+"%VPY%" -c "import sys; raise SystemExit(sys.version_info < (3, 10))" >nul 2>nul
+if not errorlevel 1 (
+    echo    沿用現有的虛擬環境
+    goto :venv_ready
+)
+echo    現有虛擬環境已經不能用，刪掉重建...
+rmdir /S /Q "%DEST%\venv" >nul 2>nul
+if exist "%VPY%" goto :venv_ready
+:venv_create
+%PY_CMD% -m venv "%DEST%\venv"
 if errorlevel 1 (
-    echo    安裝失敗，請截圖錯誤訊息回報老師。
-    pause
-    exit /b 1
+    echo    虛擬環境建立失敗，請截圖給老師。
+    goto :abort
 )
-echo    所有套件安裝完成
+echo    虛擬環境建在 %DEST%\venv
+:venv_ready
 
+rem ---- 3/3 套件、腳本與啟動器 ----
+echo.
+echo [3/3] 安裝或升級 Python 套件，大約要一兩分鐘...
+"%VPY%" -m pip install --upgrade --quiet pip
+"%VPY%" -m pip install --upgrade --quiet -r "%PKG%\scripts\requirements.txt"
+if errorlevel 1 (
+    echo    套件沒有裝成功，請把上面的錯誤訊息截圖給老師。
+    goto :abort
+)
+echo    套件都裝好了
+
+rem OCR 相關檔案一律先放進去；有帶 --with-ocr 才安裝 OCR 套件並預熱模型
 for %%F in (ocr_to_md.py ocr_review.py requirements-ocr.txt) do (
-    copy /Y "%SKILL_SRC%\scripts\%%F" "%INSTALL_DIR%\" >nul
+    copy /Y "%PKG%\scripts\%%F" "%DEST%\" >nul
     if errorlevel 1 exit /b 1
 )
-if "%WITH_OCR%"=="1" (
-    "%VENV_PY%" -m pip install --upgrade -r "%INSTALL_DIR%\requirements-ocr.txt"
-    if errorlevel 1 exit /b 1
-    "%VENV_PY%" "%INSTALL_DIR%\ocr_to_md.py" --doctor --warmup
-    if errorlevel 1 exit /b 1
+if not "%OCR_EXTRA%"=="1" goto :ocr_done
+"%VPY%" -m pip install --upgrade -r "%DEST%\requirements-ocr.txt"
+if errorlevel 1 exit /b 1
+"%VPY%" "%DEST%\ocr_to_md.py" --doctor --warmup
+if errorlevel 1 exit /b 1
+:ocr_done
+
+rem 其餘轉換腳本與需求檔；任何一個複製失敗就印出來源與目的地後停下
+for %%F in (doc_to_md.py doc_md_router.py combined_kb.py vlm_prep.py validate_kb.py package_kb.py requirements.txt) do (
+    copy /Y "%PKG%\scripts\%%F" "%DEST%\" >nul
+    if errorlevel 1 (
+        set "BAD_COPY=%%F"
+        goto :copy_failed
+    )
+)
+for %%F in (doc_to_md.py doc_md_router.py) do (
+    if not exist "%DEST%\%%F" (
+        echo    安裝資料夾裡找不到 %%F，請截圖給老師。
+        goto :abort
+    )
 )
 
-copy /Y "%SKILL_SRC%\scripts\doc_to_md.py" "%INSTALL_DIR%\" >nul
-if errorlevel 1 (
-    echo    複製 doc_to_md.py 失敗。
-    echo    來源：%SKILL_SRC%\scripts\doc_to_md.py
-    echo    目的：%INSTALL_DIR%\
-    pause
-    exit /b 1
-)
-copy /Y "%SKILL_SRC%\scripts\doc_md_router.py" "%INSTALL_DIR%\" >nul
-if errorlevel 1 (
-    echo    複製 doc_md_router.py 失敗。
-    echo    來源：%SKILL_SRC%\scripts\doc_md_router.py
-    echo    目的：%INSTALL_DIR%\
-    pause
-    exit /b 1
-)
-copy /Y "%SKILL_SRC%\scripts\combined_kb.py" "%INSTALL_DIR%\" >nul
-if errorlevel 1 (
-    echo    複製 combined_kb.py 失敗。
-    pause
-    exit /b 1
-)
-copy /Y "%SKILL_SRC%\scripts\vlm_prep.py" "%INSTALL_DIR%\" >nul
-if errorlevel 1 (
-    echo    複製 vlm_prep.py 失敗。
-    echo    來源：%SKILL_SRC%\scripts\vlm_prep.py
-    echo    目的：%INSTALL_DIR%\
-    pause
-    exit /b 1
-)
-copy /Y "%SKILL_SRC%\scripts\validate_kb.py" "%INSTALL_DIR%\" >nul
-if errorlevel 1 (
-    echo    複製 validate_kb.py 失敗。
-    pause
-    exit /b 1
-)
-copy /Y "%SKILL_SRC%\scripts\package_kb.py" "%INSTALL_DIR%\" >nul
-if errorlevel 1 (
-    echo    複製 package_kb.py 失敗。
-    echo    來源：%SKILL_SRC%\scripts\package_kb.py
-    echo    目的：%INSTALL_DIR%\
-    pause
-    exit /b 1
-)
-copy /Y "%SKILL_SRC%\scripts\requirements.txt" "%INSTALL_DIR%\" >nul
-if errorlevel 1 (
-    echo    複製 requirements.txt 失敗。
-    echo    來源：%SKILL_SRC%\scripts\requirements.txt
-    echo    目的：%INSTALL_DIR%\
-    pause
-    exit /b 1
-)
+rem 每個啟動器只做一件事：用 venv 的 Python 執行對應腳本，參數原封不動往下傳
+call :write_launcher doc-to-md doc_md_router.py
+call :write_launcher doc-to-md-text doc_to_md.py
+call :write_launcher vlm-to-md vlm_prep.py
+call :write_launcher doc-to-md-package package_kb.py
+call :write_launcher doc-to-md-validate validate_kb.py
 
-if not exist "%INSTALL_DIR%\doc_to_md.py" (
-    echo    找不到已安裝的 doc_to_md.py，請截圖回報老師。
-    pause
-    exit /b 1
-)
-if not exist "%INSTALL_DIR%\doc_md_router.py" (
-    echo    找不到已安裝的 doc_md_router.py，請截圖回報老師。
-    pause
-    exit /b 1
-)
-
-(
-echo @echo off
-echo "%VENV_PY%" "%INSTALL_DIR%\doc_md_router.py" %%*
-) > "%INSTALL_DIR%\doc-to-md.bat"
-
-(
-echo @echo off
-echo "%VENV_PY%" "%INSTALL_DIR%\doc_to_md.py" %%*
-) > "%INSTALL_DIR%\doc-to-md-text.bat"
-
-(
-echo @echo off
-echo "%VENV_PY%" "%INSTALL_DIR%\vlm_prep.py" %%*
-) > "%INSTALL_DIR%\vlm-to-md.bat"
-
-(
-echo @echo off
-echo "%VENV_PY%" "%INSTALL_DIR%\package_kb.py" %%*
-) > "%INSTALL_DIR%\doc-to-md-package.bat"
-
-(
-echo @echo off
-echo "%VENV_PY%" "%INSTALL_DIR%\validate_kb.py" %%*
-) > "%INSTALL_DIR%\doc-to-md-validate.bat"
-
+rem ---- 收尾檢查 ----
 echo.
-echo 驗證安裝...
-"%VENV_PY%" -c "import sys; print('Python OK:', sys.version.split()[0])"
+echo 收尾檢查：確認環境與每支腳本都能啟動...
+"%VPY%" -c "import sys; print('venv Python 可以執行：', sys.version.split()[0])"
 if errorlevel 1 (
-    echo    Python 執行失敗，請截圖回報老師。
-    pause
-    exit /b 1
+    echo    venv 裡的 Python 跑不起來，請截圖給老師。
+    goto :abort
 )
-
-"%VENV_PY%" -c "import fitz, ebooklib, bs4, chardet, opencc, lxml; print('套件匯入 OK')"
+"%VPY%" -c "import fitz, lxml, opencc, ebooklib, bs4, chardet; print('必要套件都能匯入')"
 if errorlevel 1 (
     echo.
-    echo    套件匯入失敗。上方會顯示真正錯誤原因，請截圖回報老師。
-    echo    常見原因：Python 版本/架構不相容，或 Windows 缺少必要執行環境。
-    pause
-    exit /b 1
+    echo    有套件匯入失敗，真正的錯誤原因印在上面，請截圖給老師。
+    echo    最常見的原因是 Python 版本或架構不相容，或 Windows 少了必要的執行環境。
+    goto :abort
+)
+for %%S in (doc_md_router.py combined_kb.py doc_to_md.py validate_kb.py vlm_prep.py package_kb.py) do (
+    "%VPY%" "%DEST%\%%S" --help
+    if errorlevel 1 (
+        echo.
+        echo    %%S --help 沒有通過，真正的錯誤原因印在上面，請截圖給老師。
+        goto :abort
+    )
 )
 
-"%VENV_PY%" "%INSTALL_DIR%\doc_md_router.py" --help
-if errorlevel 1 (
-    echo.
-    echo    doc_md_router.py 驗證失敗。上方會顯示真正錯誤原因，請截圖回報老師。
-    pause
-    exit /b 1
-)
+if defined UNPACKED rmdir /S /Q "%UNPACKED%" >nul 2>nul
 
-"%VENV_PY%" "%INSTALL_DIR%\combined_kb.py" --help
-if errorlevel 1 (
-    echo    combined_kb.py 驗證失敗。
-    pause
-    exit /b 1
-)
-
-"%VENV_PY%" "%INSTALL_DIR%\doc_to_md.py" --help
-
-if errorlevel 1 (
-    echo.
-    echo    doc_to_md.py 驗證失敗。上方會顯示真正錯誤原因，請截圖回報老師。
-    pause
-    exit /b 1
-)
-
-"%VENV_PY%" "%INSTALL_DIR%\validate_kb.py" --help
-if errorlevel 1 (
-    echo    validate_kb.py 驗證失敗。
-    pause
-    exit /b 1
-)
-
-"%VENV_PY%" "%INSTALL_DIR%\vlm_prep.py" --help
-if errorlevel 1 (
-    echo    vlm_prep.py 驗證失敗。
-    pause
-    exit /b 1
-)
-
-"%VENV_PY%" "%INSTALL_DIR%\package_kb.py" --help
-if errorlevel 1 (
-    echo    package_kb.py 驗證失敗。
-    pause
-    exit /b 1
-)
-
-if defined EXTRACT_DIR rmdir /S /Q "%EXTRACT_DIR%" >nul 2>nul
-
-echo    驗證通過！
+echo    全部通過
 echo.
-echo ============================================================
-echo   安裝完成！
-echo ============================================================
+echo =============================================
+echo   doc-to-md 安裝完成
+echo =============================================
 echo.
-echo 本機 Python 轉換器已安裝完成。
-echo 若你是照 LazyPack 文件操作，共用 skill 應已位於：
-echo %SKILL_SRC%
-echo 請重新開啟 Codex、Claude 與 AntiGravity，讓 skill metadata 重新載入。
+echo 轉換器的 Python 環境已經放在：%DEST%
+echo 如果你是照 LazyPack 文件一步步做，共用 skill 的位置是：
+echo %PKG%
+echo 接著把 Codex、Claude、AntiGravity 都重新開啟一次，讓 skill 的 metadata 重新載入。
 echo.
-echo 手動使用：
-echo "%INSTALL_DIR%\doc-to-md.bat" C:\Users\你的名字\Desktop\mybook.pdf -o C:\Users\你的名字\Desktop\
+echo 想直接在命令列轉檔：
+echo "%DEST%\doc-to-md.bat" C:\Users\你的名字\Desktop\mybook.pdf -o C:\Users\你的名字\Desktop\
 echo.
 pause
 exit /b 0
 
-:probe_python
+:copy_failed
+echo    %BAD_COPY% 複製失敗。
+echo    從：%PKG%\scripts\%BAD_COPY%
+echo    到：%DEST%\
+goto :abort
+
+:abort
+pause
+exit /b 1
+
+:try_python
 if defined PY_CMD exit /b 0
-rem The arguments form one launcher command such as "py -3.12". Skip the Microsoft Store alias in WindowsApps.
-for /f "usebackq tokens=1,2 delims=|" %%a in (`%* -c "import sys; v=sys.version_info; p=sys.executable; print(f'{v[0]}.{v[1]}|{p}' if v >= (3, 10) and 'WindowsApps' not in p else '')" 2^>nul`) do (
+rem 收到的參數合起來就是一個啟動指令，例如 py -3.12；只接受真正的 3.10 以上直譯器，WindowsApps 捷徑不算
+for /f "usebackq tokens=1,2 delims=|" %%a in (`%* -c "import sys; exe=sys.executable; good=sys.version_info >= (3, 10) and 'WindowsApps' not in exe; good and print('.'.join(map(str, sys.version_info[:2])), exe, sep='|')" 2^>nul`) do (
     set "PY_VER=%%a"
     set "PY_CMD=%*"
 )
+exit /b 0
+
+:write_launcher
+rem 第一個參數是啟動器名稱，不含副檔名；第二個參數是它要轉呼叫的 Python 腳本
+(
+echo @echo off
+echo "%VPY%" "%DEST%\%~2" %%*
+) > "%DEST%\%~1.bat"
 exit /b 0
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819
 
@@ -3966,245 +3898,212 @@ AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh")"
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_INSTALL_SH_E076E43CB8'
 #!/bin/bash
-# ╔════════════════════════════════════════════╗
-# ║   doc-to-md 一鍵安裝器（Mac / Linux）      ║
-# ║   把 PDF/EPUB/TXT 轉成 Markdown 知識庫     ║
-# ╚════════════════════════════════════════════╝
+# doc-to-md 本機執行環境安裝（macOS / Linux）
+# 在 ~/.codex/doc-to-md 建立虛擬環境、裝好套件，再放進轉換腳本與幾個啟動器，
+# 之後就能把 PDF、EPUB、TXT 等文件轉成 Markdown 知識庫。
 #
-# 使用方式：打開 Terminal → 拖入此檔案 → 按 Enter
+# 執行方式：開 Terminal，把這個檔案拖進視窗，按 Enter。
+#   bash install.sh             只裝文字與 VLM 轉換
+#   bash install.sh --with-ocr  另外裝本機 OCR 套件並預熱模型
 
 set -e
-WITH_OCR=0
+
+ocr_extra=0
 case "${1:-}" in
-    --with-ocr) WITH_OCR=1 ;;
     "") ;;
-    *) echo "用法：bash install.sh [--with-ocr]"; exit 2 ;;
+    --with-ocr) ocr_extra=1 ;;
+    *) echo "只接受一個選用參數：bash install.sh [--with-ocr]"; exit 2 ;;
 esac
-trap 'if [ -n "${EXTRACT_DIR:-}" ]; then rm -rf "$EXTRACT_DIR"; fi' EXIT
 
-INSTALL_DIR="$HOME/.codex/doc-to-md"
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SKILL_SRC="$SCRIPT_DIR/skill"
-EXTRACT_DIR=""
+RT_HOME="$HOME/.codex/doc-to-md"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+UNPACKED=""
 
-# This installer supports both the original outer installer folder
-# and the LazyPack embedded location: skills/doc-to-md/scripts/install.sh.
-if [ ! -f "$SKILL_SRC/scripts/requirements.txt" ]; then
-    SKILL_SRC="$(cd "$SCRIPT_DIR/.." && pwd)"
-fi
+drop_unpacked() {
+    if [ -n "${UNPACKED:-}" ]; then rm -rf "$UNPACKED"; fi
+}
+trap drop_unpacked EXIT
 
-if [ ! -f "$SKILL_SRC/scripts/requirements.txt" ]; then
-    if [ ! -f "$SCRIPT_DIR/skill.zip" ]; then
-        echo "找不到 requirements.txt 或 skill.zip，請確認安裝包已完整解壓縮，或已先安裝三 Agent 共用 skill。"
+has_reqs() { [ -f "$1/scripts/requirements.txt" ]; }
+
+# 技能來源依序找三個地方：
+#   1. 安裝包旁邊的 skill/ 資料夾（原始外層安裝包）
+#   2. 本檔所在 scripts/ 的上一層（LazyPack 內嵌的 skills/doc-to-md/scripts/install.sh）
+#   3. 安裝包裡還沒解開的 skill.zip，先解到暫存資料夾
+PKG="$HERE/skill"
+has_reqs "$PKG" || PKG="$(cd "$HERE/.." && pwd)"
+
+if ! has_reqs "$PKG"; then
+    if [ ! -f "$HERE/skill.zip" ]; then
+        echo "requirements.txt 和 skill.zip 都不在預期位置：請確認安裝包有整包解壓，或三 Agent 共用的 doc-to-md skill 已經裝好。"
         exit 1
     fi
-    EXTRACT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/doc-to-md-skill.XXXXXX")"
-    echo "📦 解壓縮技能檔..."
-    unzip -q "$SCRIPT_DIR/skill.zip" -d "$EXTRACT_DIR"
-    SKILL_SRC="$EXTRACT_DIR/skill"
+    UNPACKED="$(mktemp -d "${TMPDIR:-/tmp}/doc-to-md-skill.XXXXXX")"
+    echo "📦 先把 skill.zip 解到暫存資料夾..."
+    unzip -q "$HERE/skill.zip" -d "$UNPACKED"
+    PKG="$UNPACKED/skill"
 fi
 
-if [ ! -f "$SKILL_SRC/scripts/requirements.txt" ]; then
-    echo "找不到 $SKILL_SRC/scripts/requirements.txt"
-    echo "請確認安裝包內容完整，或重新下載安裝包。"
+if ! has_reqs "$PKG"; then
+    echo "缺少 $PKG/scripts/requirements.txt"
+    echo "安裝包可能不完整，請重新下載後再試一次。"
     exit 1
 fi
 
-echo ""
-echo "╔════════════════════════════════════════════╗"
-echo "║   doc-to-md 安裝程式                       ║"
-echo "╚════════════════════════════════════════════╝"
-echo ""
+printf '\n=============================================\n'
+printf '  doc-to-md 本機環境安裝\n'
+printf '=============================================\n\n'
 
-# ── Step 1: 找到可用的 Python 3.10+ ─────────────────────────────────────────
-# 優先用 uv 管理的 Python 3.12（與三 Agent 共用 Python 工具包同一個直譯器系列）；
-# 3.12 是相容上限而非版本鎖定，沒有 uv 時才依序找系統上較新的 Python。
-# macOS 內建的 /usr/bin/python3（3.9）已停止維護，最新版 PyMuPDF 也不再支援，故最低需求為 3.10。
-
-MIN_MINOR=10
-echo "🔍 Step 1/3：檢查 Python 版本..."
+# ---- 1/3 挑選 Python -------------------------------------------------------
+# 最低 3.10：macOS 內建的 /usr/bin/python3 是 3.9，官方已停止維護，新版 PyMuPDF 也不再支援。
+# 第一順位是 uv 管理的 3.12，和三 Agent 共用 Python 工具包屬於同一系列；
+# 3.12 只是相容上限，不是鎖定版本。沒有 uv 才改找 PATH 上由新到舊的 python3.x。
+NEED_MINOR=10
 PY=""
-if command -v uv &>/dev/null; then
+echo "🔍 [1/3] 尋找 Python 3.$NEED_MINOR 以上的直譯器..."
+
+if command -v uv >/dev/null 2>&1; then
     uv python install 3.12 --quiet 2>/dev/null || true
-    UV_PY="$(uv python find 3.12 2>/dev/null || true)"
-    if [ -n "$UV_PY" ] && [ -x "$UV_PY" ]; then
-        PY="$UV_PY"
-        echo "   ✅ 使用 uv 管理的 Python：$UV_PY"
+    uv_py="$(uv python find 3.12 2>/dev/null || true)"
+    if [ -n "$uv_py" ] && [ -x "$uv_py" ]; then
+        PY="$uv_py"
+        echo "   ✅ 採用 uv 提供的 Python：$uv_py"
     fi
 fi
+
 if [ -z "$PY" ]; then
-    for candidate in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
-        # 沒裝的就換下一個；裝了就問它自己的主、次版本號
-        command -v "$candidate" >/dev/null 2>&1 || continue
-        ver=$("$candidate" -c 'import sys; v = sys.version_info; print("%d.%d" % (v[0], v[1]))' 2>/dev/null || true)
-        major=${ver%%.*}
-        minor=${ver#*.}
-        if [ "$major" -eq 3 ] 2>/dev/null && [ "$minor" -ge "$MIN_MINOR" ] 2>/dev/null; then
-            PY="$candidate"
-            echo "   ✅ 找到 $candidate (Python $ver)"
+    # 依序試 python3.14、3.13 … 3.10，最後才是不帶次版本的 python3
+    for n in 14 13 12 11 10 ""; do
+        exe="python3${n:+.$n}"
+        # 找不到這個名字就試下一個；找得到就請它回報自己的「主.次」版本
+        command -v "$exe" >/dev/null 2>&1 || continue
+        mm=$("$exe" -c 'import sys; print(*sys.version_info[:2], sep=".")' 2>/dev/null || true)
+        if [ "${mm%%.*}" = 3 ] && [ "${mm#*.}" -ge "$NEED_MINOR" ] 2>/dev/null; then
+            PY="$exe"
+            echo "   ✅ 採用 $exe（Python $mm）"
             break
         fi
-        echo "   ⏭️  $candidate 版本 $ver 太舊，跳過"
+        echo "   ⏭️  $exe 是 $mm，低於 3.$NEED_MINOR，略過"
     done
 fi
 
 if [ -z "$PY" ]; then
-    echo ""
-    echo "   ❌ 找不到 Python 3.10 以上版本"
-    echo ""
-    echo "   建議先安裝 uv（會自動下載合適的 Python）："
-    echo "   👉 brew install uv"
-    echo "   或前往 https://www.python.org/downloads/ 下載最新版 Python"
-    echo "   安裝完成後，關閉 Terminal 重新開啟，再次拖入此檔案執行"
-    echo ""
-    if [ "$(uname -s)" = "Darwin" ]; then open "https://www.python.org/downloads/" || true; fi
+    cat <<'NO_PYTHON'
+
+   ❌ 這台電腦上沒有 Python 3.10 或更新的版本
+
+   最省事的做法是先裝 uv，它會自己抓合適的 Python：
+   👉 brew install uv
+   也可以到 https://www.python.org/downloads/ 下載最新版 Python
+   裝好之後把 Terminal 整個關掉重開，再拖一次這個檔案進來執行
+
+NO_PYTHON
+    case "$(uname -s)" in
+        Darwin) open "https://www.python.org/downloads/" || true ;;
+    esac
     exit 1
 fi
 
-# ── Step 2: 建立安裝目錄和 venv ─────────────────────────────────────────────
+# ---- 2/3 虛擬環境 ----------------------------------------------------------
+VENV="$RT_HOME/venv"
+VPY="$VENV/bin/python3"
 
 echo ""
-echo "📦 Step 2/3：建立虛擬環境..."
+echo "📦 [2/3] 準備虛擬環境..."
+mkdir -p "$RT_HOME"
 
-mkdir -p "$INSTALL_DIR"
-
-if [ -d "$INSTALL_DIR/venv" ]; then
-    # 既有 venv 若壞掉或低於最低需求，就重建；否則沿用並在 Step 3 升級套件。
-    if "$INSTALL_DIR/venv/bin/python3" -c "import sys; sys.exit(0 if sys.version_info >= (3, $MIN_MINOR) else 1)" 2>/dev/null; then
-        echo "   ⏭️  虛擬環境已存在（$("$INSTALL_DIR/venv/bin/python3" -V 2>&1)），沿用"
-    else
-        echo "   ♻️  既有虛擬環境太舊或無法執行，重建中..."
-        rm -rf "$INSTALL_DIR/venv"
-        "$PY" -m venv "$INSTALL_DIR/venv"
-        echo "   ✅ 虛擬環境重建在 $INSTALL_DIR/venv（$("$INSTALL_DIR/venv/bin/python3" -V 2>&1)）"
-    fi
+if [ ! -d "$VENV" ]; then
+    "$PY" -m venv "$VENV"
+    echo "   ✅ 已在 $VENV 建好虛擬環境"
+elif "$VPY" -c "import sys; raise SystemExit(sys.version_info < (3, $NEED_MINOR))" 2>/dev/null; then
+    # 能跑而且夠新：直接沿用，套件留到下一步升級
+    echo "   ⏭️  沿用現有虛擬環境（$("$VPY" -V 2>&1)）"
 else
-    "$PY" -m venv "$INSTALL_DIR/venv"
-    echo "   ✅ 虛擬環境建立在 $INSTALL_DIR/venv"
+    echo "   ♻️  現有虛擬環境版本太舊或已經壞掉，刪掉重建..."
+    rm -rf "$VENV"
+    "$PY" -m venv "$VENV"
+    echo "   ✅ 已重建 $VENV（$("$VPY" -V 2>&1)）"
 fi
 
-# ── Step 3: 安裝 Python 依賴 + 複製腳本 ─────────────────────────────────────
-
+# ---- 3/3 套件、腳本與啟動器 ------------------------------------------------
 echo ""
-echo "📥 Step 3/3：安裝 Python 套件（可能需要 1-2 分鐘）..."
+echo "📥 [3/3] 安裝或升級 Python 套件，大約要一兩分鐘..."
 
-"$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade pip --quiet 2>/dev/null
-"$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade -r "$SKILL_SRC/scripts/requirements.txt" --quiet
-
-if [ $? -eq 0 ]; then
-    echo "   ✅ 所有套件安裝完成"
-else
-    echo "   ❌ 安裝失敗，請截圖錯誤訊息回報老師"
+"$VPY" -m pip install --upgrade pip --quiet 2>/dev/null
+if ! "$VPY" -m pip install --upgrade -r "$PKG/scripts/requirements.txt" --quiet; then
+    echo "   ❌ 套件沒有裝成功，請把上面的錯誤訊息截圖給老師"
     exit 1
 fi
+echo "   ✅ 套件都裝好了"
 
-# 複製轉換腳本到安裝目錄
-cp "$SKILL_SRC/scripts/doc_to_md.py" "$INSTALL_DIR/"
-cp "$SKILL_SRC/scripts/doc_md_router.py" "$INSTALL_DIR/"
-cp "$SKILL_SRC/scripts/combined_kb.py" "$INSTALL_DIR/"
-cp "$SKILL_SRC/scripts/vlm_prep.py" "$INSTALL_DIR/"
-cp "$SKILL_SRC/scripts/validate_kb.py" "$INSTALL_DIR/"
-cp "$SKILL_SRC/scripts/package_kb.py" "$INSTALL_DIR/"
-cp "$SKILL_SRC/scripts/requirements.txt" "$INSTALL_DIR/"
-cp "$SKILL_SRC/scripts/ocr_to_md.py" "$INSTALL_DIR/"
-cp "$SKILL_SRC/scripts/ocr_review.py" "$INSTALL_DIR/"
-cp "$SKILL_SRC/scripts/requirements-ocr.txt" "$INSTALL_DIR/"
-if [ "$WITH_OCR" -eq 1 ]; then
-    "$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade -r "$INSTALL_DIR/requirements-ocr.txt"
-    "$INSTALL_DIR/venv/bin/python3" "$INSTALL_DIR/ocr_to_md.py" --doctor --warmup
-fi
-
-# 建立全域啟動器
-cat > "$INSTALL_DIR/doc-to-md" << 'LAUNCHER'
-#!/bin/bash
-DIR="$HOME/.codex/doc-to-md"
-"$DIR/venv/bin/python3" "$DIR/doc_md_router.py" "$@"
-LAUNCHER
-chmod +x "$INSTALL_DIR/doc-to-md"
-
-cat > "$INSTALL_DIR/doc-to-md-text" << 'LAUNCHER'
-#!/bin/bash
-DIR="$HOME/.codex/doc-to-md"
-"$DIR/venv/bin/python3" "$DIR/doc_to_md.py" "$@"
-LAUNCHER
-chmod +x "$INSTALL_DIR/doc-to-md-text"
-
-cat > "$INSTALL_DIR/vlm-to-md" << 'LAUNCHER'
-#!/bin/bash
-DIR="$HOME/.codex/doc-to-md"
-"$DIR/venv/bin/python3" "$DIR/vlm_prep.py" "$@"
-LAUNCHER
-chmod +x "$INSTALL_DIR/vlm-to-md"
-
-cat > "$INSTALL_DIR/doc-to-md-package" << 'LAUNCHER'
-#!/bin/bash
-DIR="$HOME/.codex/doc-to-md"
-"$DIR/venv/bin/python3" "$DIR/package_kb.py" "$@"
-LAUNCHER
-chmod +x "$INSTALL_DIR/doc-to-md-package"
-
-cat > "$INSTALL_DIR/doc-to-md-validate" << 'LAUNCHER'
-#!/bin/bash
-DIR="$HOME/.codex/doc-to-md"
-"$DIR/venv/bin/python3" "$DIR/validate_kb.py" "$@"
-LAUNCHER
-chmod +x "$INSTALL_DIR/doc-to-md-validate"
-
-# 加入 PATH
-SHELL_RC=""
-if [ -f "$HOME/.zshrc" ]; then
-    SHELL_RC="$HOME/.zshrc"
-elif [ -f "$HOME/.bash_profile" ]; then
-    SHELL_RC="$HOME/.bash_profile"
-elif [ -f "$HOME/.bashrc" ]; then
-    SHELL_RC="$HOME/.bashrc"
-fi
-
-if [ -n "$SHELL_RC" ]; then
-    if ! grep -q "doc-to-md" "$SHELL_RC" 2>/dev/null; then
-        echo "" >> "$SHELL_RC"
-        echo '# doc-to-md converter' >> "$SHELL_RC"
-        echo 'export PATH="$HOME/.codex/doc-to-md:$PATH"' >> "$SHELL_RC"
-    fi
-fi
-
-# ── 驗證 ────────────────────────────────────────────────────────────────────
-
-echo ""
-echo "🧪 驗證安裝..."
-VERIFY_OK=1
-for verify_script in doc_md_router.py combined_kb.py doc_to_md.py vlm_prep.py validate_kb.py package_kb.py ocr_to_md.py ocr_review.py; do
-    if ! "$INSTALL_DIR/venv/bin/python3" "$INSTALL_DIR/$verify_script" --help >/dev/null 2>&1; then
-        echo "   ❌ $verify_script --help 驗證失敗"
-        VERIFY_OK=0
-    fi
+# 轉換腳本與需求檔全部放進執行環境；任何一個複製失敗，set -e 會讓安裝停下
+for item in doc_to_md.py doc_md_router.py combined_kb.py vlm_prep.py validate_kb.py \
+            package_kb.py requirements.txt ocr_to_md.py ocr_review.py requirements-ocr.txt; do
+    cp "$PKG/scripts/$item" "$RT_HOME/"
 done
 
-if [ "$VERIFY_OK" -eq 1 ]; then
-    echo "   ✅ 驗證通過！"
-    echo ""
-    echo "╔══════════════════════════════════════════════════════════════╗"
-    echo "║                      🎉 安裝完成！                          ║"
-    echo "╠══════════════════════════════════════════════════════════════╣"
-    echo "║                                                            ║"
-    echo "║  本機 Python 轉換器已安裝完成。                              ║"
-    echo "║  若你是照 LazyPack 文件操作，共用 skill 應已位於：            ║"
-    echo "║  $SKILL_SRC"
-    echo "║  請重新開啟 Codex、Claude 與 AntiGravity。                   ║"
-    echo "║                                                            ║"
-    echo "╚══════════════════════════════════════════════════════════════╝"
-    echo ""
-    echo "  🔧 也可以手動在 Terminal 使用自動路由："
-    echo "     $INSTALL_DIR/doc-to-md ~/Desktop/mybook.pdf -o ~/Desktop/"
-    echo "     $INSTALL_DIR/doc-to-md ~/Desktop/report.pdf -o ~/Desktop/"
-    echo ""
-    echo "  ℹ️  重新開啟 Terminal 後也可以直接輸入："
-    echo "     doc-to-md ~/Desktop/report.pdf -o ~/Desktop/"
-    echo ""
-else
-    echo "   ❌ 驗證失敗，請截圖回報老師"
+if [ "$ocr_extra" = 1 ]; then
+    "$VPY" -m pip install --upgrade -r "$RT_HOME/requirements-ocr.txt"
+    "$VPY" "$RT_HOME/ocr_to_md.py" --doctor --warmup
+fi
+
+# 每個啟動器只做一件事：用 venv 裡的 Python 執行對應腳本，參數原封不動往下傳
+write_launcher() {
+    cat > "$RT_HOME/$1" <<WRAPPER
+#!/bin/bash
+RT="\$HOME/.codex/doc-to-md"
+"\$RT/venv/bin/python3" "\$RT/$2" "\$@"
+WRAPPER
+    chmod +x "$RT_HOME/$1"
+}
+write_launcher doc-to-md          doc_md_router.py
+write_launcher doc-to-md-text     doc_to_md.py
+write_launcher vlm-to-md          vlm_prep.py
+write_launcher doc-to-md-package  package_kb.py
+write_launcher doc-to-md-validate validate_kb.py
+
+# 讓新開的 Terminal 找得到啟動器：寫進第一個存在的 shell 設定檔，已寫過就不重複
+rc_file=""
+for cand in "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.bashrc"; do
+    if [ -f "$cand" ]; then rc_file="$cand"; break; fi
+done
+if [ -n "$rc_file" ] && ! grep -q "doc-to-md" "$rc_file" 2>/dev/null; then
+    printf '\n%s\n%s\n' '# doc-to-md launchers' 'export PATH="$HOME/.codex/doc-to-md:$PATH"' >> "$rc_file"
+fi
+
+# ---- 收尾檢查 --------------------------------------------------------------
+echo ""
+echo "🧪 逐一確認每支腳本都能啟動..."
+broken=""
+for s in doc_md_router.py combined_kb.py doc_to_md.py vlm_prep.py validate_kb.py \
+         package_kb.py ocr_to_md.py ocr_review.py; do
+    "$VPY" "$RT_HOME/$s" --help >/dev/null 2>&1 || { echo "   ❌ $s --help 跑不起來"; broken=1; }
+done
+
+if [ -n "$broken" ]; then
+    echo "   ❌ 有腳本沒通過檢查，請截圖給老師"
     exit 1
 fi
+
+echo "   ✅ 全部通過"
+cat <<DONE
+
+---------------------------------------------
+  🎉 doc-to-md 安裝完成
+---------------------------------------------
+  轉換器的 Python 環境已經放在：$RT_HOME
+  如果你是照 LazyPack 文件一步步做，共用 skill 的位置是：
+  $PKG
+  接著把 Codex、Claude、AntiGravity 都重新開啟一次。
+
+  🔧 想直接在 Terminal 轉檔（會自動判斷走哪條轉換路線）：
+     $RT_HOME/doc-to-md ~/Desktop/mybook.pdf -o ~/Desktop/
+     $RT_HOME/doc-to-md ~/Desktop/report.pdf -o ~/Desktop/
+
+  ℹ️  重開 Terminal 之後，也可以只打：
+     doc-to-md ~/Desktop/report.pdf -o ~/Desktop/
+
+DONE
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_INSTALL_SH_E076E43CB8
 chmod +x "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.sh"
 
@@ -4436,9 +4335,9 @@ from __future__ import annotations
 
 # Pillow, rapidocr and onnxruntime are imported lazily so --doctor runs without them.
 import argparse
-import datetime
 import json
 import math
+import datetime
 import os
 import re
 import sys
@@ -4452,11 +4351,20 @@ import pymupdf as fitz
 
 from ocr_review import sha
 
-for stream in (sys.stdout, sys.stderr):
-    try:
-        stream.reconfigure(errors="replace", encoding="utf-8")
-    except (AttributeError, ValueError):
-        pass
+
+def _utf8_streams() -> None:
+    """Switch stdout/stderr to UTF-8 so Chinese progress lines survive a cp1252 console."""
+    for handle in (sys.stdout, sys.stderr):
+        switch = getattr(handle, "reconfigure", None)
+        if switch is None:
+            continue
+        try:
+            switch(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):  # detached or closed: keep its encoding
+            continue
+
+
+_utf8_streams()
 
 TEXT_THRESHOLD = 80
 MAX_SIDE_RANGE = (600, 5000)
@@ -5061,24 +4969,24 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/package_kb.py")"
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/package_kb.py" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_PACKAGE_KB_PY_3F28BCD803'
 #!/usr/bin/env python3
 """
-package_kb.py — 把「最終知識庫 md + assets/」打包成單一 zip，內含一個資料夾。
-解壓後打開資料夾裡的 md（如 Typora），縮圖會用標準相對連結自動顯示。
+package_kb.py：把定稿的知識庫 Markdown 與它引用到的檔案裝進同一個 zip。
 
-解決「只交付一個 md → 縮圖全斷、學員以為壞掉」的問題：交付這個 zip 即可。
+zip 裡只有一層資料夾，Markdown 與 assets/ 的相對位置維持不變；收到的人
+解壓後用 Typora 之類的編輯器打開，圖片就會顯示，不必再自己搬圖。
 
 用法：
-    python3 package_kb.py <最終.md> [--assets <assets目錄>] [-o <輸出.zip>] [--allow-incomplete]
+    python3 package_kb.py <定稿.md> [--assets <圖片資料夾>] [-o <輸出.zip>] [--allow-incomplete]
 
-行為：
-    - 只打包 md 實際引用到的圖（![](...) 相對連結），順便當「斷鏈檢查」。
-    - 任一連結找不到圖檔 → 非 0 退出並列出，提醒你「補圖」或「移除該圖片行」。
+打包前先交給 validate_kb 檢查：Markdown 裡還留著占位符，或圖片連結指不到
+檔案，就停下來並列出原因，不產生缺圖的 zip。--allow-incomplete 只放行占位
+符，斷掉的圖片連結照樣失敗。zip 先寫到暫存檔，成功才換上正式檔名。
 """
 import argparse
+import tempfile
+import zipfile
 import os
 import re
 import sys
-import tempfile
-import zipfile
 
 from pathlib import Path
 
@@ -5097,66 +5005,73 @@ def _console_to_utf8() -> None:
 
 _console_to_utf8()
 
+# Trailing parts of a final file name that are dropped to get the archive's base name.
 SUFFIX = re.compile(r"(_完整知識庫|_視覺知識庫|_知識庫)?\.md$")
 
 
-def main():
-    """CLI entry: check the Markdown first, then zip it with the images it links."""
-    ap = argparse.ArgumentParser(description="把知識庫 md + assets 打包成可攜 zip（縮圖自動連結）")
-    ap.add_argument("md", help="最終知識庫 md 路徑")
-    ap.add_argument("--assets", default=None, help="assets 目錄（預設：md 同層 assets/）")
-    ap.add_argument("-o", "--output", default=None, help="輸出 zip（預設：md 同層 {stem}_知識庫.zip）")
-    ap.add_argument(
-        "--allow-incomplete",
-        action="store_true",
-        help="允許摘要或圖像占位符；圖片斷鏈仍會失敗",
+def _cli_options(argv=None) -> argparse.Namespace:
+    cli = argparse.ArgumentParser(
+        description="先驗證知識庫 Markdown，再連同引用的圖片打包成一個可攜 zip",
     )
-    args = ap.parse_args()
+    cli.add_argument("md", help="定稿的知識庫 Markdown")
+    cli.add_argument("-o", "--output",
+                     help="zip 輸出位置（預設放在 Markdown 旁，檔名為 {主名}_知識庫.zip）")
+    cli.add_argument("--assets", help="圖片根資料夾（預設是 Markdown 同層的 assets/）")
+    cli.add_argument("--allow-incomplete", action="store_true",
+                     help="交付草稿用：放行摘要與圖像占位符，圖片斷鏈依然算失敗")
+    return cli.parse_args(argv)
 
-    md = os.path.abspath(args.md)
-    if not os.path.isfile(md):
-        print(f"❌ 找不到 md：{md}", file=sys.stderr)
-        sys.exit(1)
-    base = os.path.dirname(md)
-    md_name = os.path.basename(md)
-    stem = SUFFIX.sub("", md_name)
-    folder = f"{stem}_知識庫"
-    out_zip = args.output or os.path.join(base, f"{folder}.zip")
 
-    assets_dir = Path(args.assets).expanduser().resolve() if args.assets else None
-    issues, images = inspect_markdown(Path(md), assets_dir, args.allow_incomplete)
-    if issues:
-        print(f"❌ 知識庫尚未完成或不可安全打包，共 {len(issues)} 項：", file=sys.stderr)
-        for issue in issues:
-            print(f"   - {issue}", file=sys.stderr)
-        print("   → 請先補完摘要／圖像解讀與斷鏈；只有草稿交付才使用 --allow-incomplete。", file=sys.stderr)
-        sys.exit(2)
+def _fail(code: int, *lines: str) -> None:
+    for line in lines:
+        print(line, file=sys.stderr)
+    sys.exit(code)
 
-    packed = 0
-    out_zip = os.path.abspath(out_zip)
-    os.makedirs(os.path.dirname(out_zip), exist_ok=True)
-    temp_handle = tempfile.NamedTemporaryFile(
-        dir=os.path.dirname(out_zip),
-        prefix=f".{os.path.basename(out_zip)}.",
-        suffix=".tmp",
-        delete=False,
-    )
-    temp_zip = temp_handle.name
-    temp_handle.close()
+
+def _zip_atomically(target: str, members: list[tuple[str, str]]) -> None:
+    """Write (source, name-in-zip) pairs to a scratch file beside target, then rename it."""
+    parent = os.path.dirname(target)
+    os.makedirs(parent, exist_ok=True)
+    handle, scratch = tempfile.mkstemp(dir=parent, suffix=".tmp", prefix=f".{os.path.basename(target)}.")
+    os.close(handle)
     try:
-        with zipfile.ZipFile(temp_zip, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.write(md, f"{folder}/{md_name}")
-            for rel, src in images:
-                zf.write(src, f"{folder}/{rel}")
-                packed += 1
-        os.replace(temp_zip, out_zip)
+        with zipfile.ZipFile(scratch, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+            for source, arcname in members:
+                bundle.write(source, arcname)
+        os.replace(scratch, target)
     finally:
-        if os.path.exists(temp_zip):
-            os.remove(temp_zip)
+        if os.path.exists(scratch):
+            os.remove(scratch)
 
-    print(f"✅ 已打包：{out_zip}")
-    print(f"   結構：{folder}/{md_name} ＋ {packed} 個隨附檔（圖片與校對紀錄）")
-    print(f"   📂 解壓後打開 {folder}/{md_name}（Typora 等）縮圖會自動顯示，0 斷鏈。")
+
+def main():
+    """CLI entry: validate the Markdown, then bundle it with every file it links."""
+    opts = _cli_options()
+    source_md = os.path.abspath(opts.md)
+    if not os.path.isfile(source_md):
+        _fail(1, f"❌ 找不到要打包的 Markdown：{source_md}")
+
+    md_dir, md_name = os.path.split(source_md)
+    folder = SUFFIX.sub("", md_name) + "_知識庫"
+    target = os.path.abspath(opts.output or os.path.join(md_dir, folder + ".zip"))
+    asset_root = Path(opts.assets).expanduser().resolve() if opts.assets else None
+
+    problems, attachments = inspect_markdown(Path(source_md), asset_root, opts.allow_incomplete)
+    if problems:
+        _fail(
+            2,
+            f"❌ 知識庫尚未完成，或有不能安全打包的地方（{len(problems)} 項）：",
+            *(f"   - {problem}" for problem in problems),
+            "   → 先補完摘要、圖像解讀與斷掉的圖片連結；只有交付草稿時才加 --allow-incomplete。",
+        )
+
+    members = [(source_md, f"{folder}/{md_name}")]
+    members += [(str(path), f"{folder}/{rel}") for rel, path in attachments]
+    _zip_atomically(target, members)
+
+    print(f"✅ zip 已完成：{target}")
+    print(f"   內容：{folder}/{md_name}，另附 {len(attachments)} 個檔案（圖片與校對紀錄）")
+    print(f"   📂 解壓後打開 {folder}/{md_name}，圖片靠相對路徑就會顯示，沒有斷鏈。")
 
 
 if __name__ == "__main__":
@@ -5332,48 +5247,40 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/vlm_prep.py")"
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/vlm_prep.py" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_VLM_PREP_PY_DD87F2EB0F'
 #!/usr/bin/env python3
 """
-vlm_prep.py  v1.0.3
-─────────────────────────────────────────────────────────────────────────────
-VLM-to-MD｜Phase 1：本地視覺前處理（免費、離線、0 token）
+vlm_prep.py：doc-to-md 的視覺前處理（第一階段，全部在本機跑，不呼叫任何模型）
 
-這支腳本「不做 AI 判讀」。它只負責一件事：
-把任何視覺輸入（掃描 PDF / 圖表 PDF / 一疊圖片 / 單張截圖）
-變成「AI 助手看得懂的圖檔」＋「一份留好空格的 Markdown 骨架」。
+吃進掃描 PDF、圖表 PDF、單張圖片或一整個圖片資料夾，產出三樣東西：
+  * assets/<主名>/ 底下的圖檔（PDF 轉出的 PNG，或圖片原檔的副本）
+  * <主名>_VLM待解讀.md：每張圖一節，下面留好「圖像解讀」待填區塊
+  * <主名>_manifest.json：圖檔清單，方便程式追蹤
 
-真正的「看圖說話」交給當前 Codex、Claude 或 AntiGravity 的視覺 adapter（Phase 2）。
+看圖與填寫是第二階段，由 Codex、Claude 或 AntiGravity 的視覺工具完成。
 
-設計沿襲使用者 v7.0 RAG 流程的兩個核心：
-  1. 智能圖片篩選（MIN 250x200px, 80K area, aspect<8）— 濾掉 logo / 裝飾條
-  2. blockquote 圖表描述格式（類型 + 2-3 句內容）
+PDF 怎麼取圖：
+  * 抽樣頁平均字數太少就當成掃描檔，每一頁整頁存圖。
+  * 文字型 PDF 只取內嵌點陣圖，太小、太扁或太長的（logo、分隔線）略過。
+    預設把圖所在的頁面範圍連同白底重新渲染，透明 PNG 才不會變成黑底；
+    要原始點陣資料時加 --raw-figures。
+  * 用線條與色塊畫成的向量圖表沒有內嵌圖，改數頁面上的繪圖物件，
+    到門檻就整頁存圖；--no-vector-pages 關閉這一步。
+  * 內文有 Exhibit／Figure／圖表 標題、卻還沒取到圖的頁面，也整頁補存。
 
-v1.0.1 變更（重要）：
-  修正「向量圖表被漏掉」的破口。get_images() 只抓得到「嵌入的點陣圖」，
-  但麥肯錫／顧問報告的 Exhibit 多是「用向量畫出來」的圖表，會被靜默漏掉。
-  新增 extract_vector_chart_pages()：用 get_drawings() 的向量物件數偵測「圖表頁」，
-  整頁渲染補回。figures / auto(文字型) 模式預設啟用；--no-vector-pages 可關閉。
-
-v1.0.2 變更（重要）：
-  修正「圖變黑底」的破口。透明 PNG 被 PDF flatten 成黑底，舊的 extract_image() 照單全收。
-  extract_figures() 預設改用 page.get_image_rects(xref)+get_pixmap(clip=rect) 白底渲染
-  （模擬 PDF viewer，黑底/alpha 問題消失，解析度可調）；需原始 bitmap 用 --raw-figures。
-
-與 doc-to-md 的分工：
-  • doc-to-md  → 文字型 PDF/EPUB/TXT 的「文字」
-  • vlm-to-md  → 掃描 PDF / 圖片 / 圖表 的「視覺」
-  兩者合起來＝完整的 RAG 知識庫進料管線。
-─────────────────────────────────────────────────────────────────────────────
+文字部分交給 doc_to_md.py，兩邊的輸出可再合併成完整知識庫。
 """
 
+from __future__ import annotations  # PEP 604 hints on Python 3.9, fitz types without importing
+
 import argparse
-import datetime
 import json
 import os
 import re
+import shutil
 import sys
+from collections.abc import Container, Iterable
+from contextlib import suppress
+from datetime import datetime
 
-# === Windows 中文輸出修正（v: cp1252 fix）===
-# Windows 預設 stdout 編碼為 cp1252，輸出中文（argparse --help / log 進度）會 UnicodeEncodeError。
-# 強制 stdout/stderr 改 UTF-8（被導向 >/dev/null 或檔案時尤其重要）。
+
 def _console_to_utf8() -> None:
     """Print Chinese safely even when Windows or a pipe starts in a legacy code page."""
     for out in (sys.stdout, sys.stderr):
@@ -5387,505 +5294,498 @@ def _console_to_utf8() -> None:
 
 _console_to_utf8()
 
-# ── PyMuPDF（PDF 渲染與圖片提取）──────────────────────────────────────────────
+# PyMuPDF renders pages and reads embedded pictures; Pillow only reports the
+# pixel size of loose image files. Both are optional at import time so --help
+# still works on a half-finished install.
 try:
-    import pymupdf as fitz  # PyMuPDF
-    HAS_FITZ = True
+    import pymupdf as fitz
 except ImportError:
     try:
-        import fitz  # legacy name, deprecated since PyMuPDF 1.28
-        HAS_FITZ = True
+        import fitz  # module name used by PyMuPDF releases before the rename
     except ImportError:
-        HAS_FITZ = False
+        fitz = None
+HAS_FITZ = fitz is not None
 
-# ── Pillow（讀取獨立圖片尺寸，選用）────────────────────────────────────────────
 try:
     from PIL import Image
-    HAS_PIL = True
 except ImportError:
-    HAS_PIL = False
+    Image = None
+HAS_PIL = Image is not None
 
 
-# ════════════════════════════════════════════════════════════════════════════
-#  常數（沿襲 v7.0 圖片篩選門檻）
-# ════════════════════════════════════════════════════════════════════════════
-MIN_IMG_WIDTH = 250
-MIN_IMG_HEIGHT = 200
-MIN_IMG_AREA = 80000
-MAX_ASPECT_RATIO = 8          # 過濾極端長寬比（橫幅 / 分隔線 / logo）
+PAGE_RENDER_DPI = 150          # whole-page renders: scans, slides, chart pages
+SCANNED_CHARS_PER_PAGE = 60    # sampled average below this marks a scanned / image PDF
+VECTOR_DRAW_THRESHOLD = 25     # drawing objects on one page that make it a chart page
 
-PAGE_RENDER_DPI = 150         # 整頁渲染解析度（掃描頁 / 投影片 / 資訊圖）
-SCANNED_CHARS_PER_PAGE = 60   # 平均每頁可抽取文字 < 此值 → 判定為掃描/圖像 PDF
-VECTOR_DRAW_THRESHOLD = 25    # v1.2.0：40→25，補回較簡單的向量圖表（實測麥肯錫漏抽 6 張靠 25 補回）
+# Embedded pictures under these limits are logos, rules and icons, not figures.
+MIN_IMG_WIDTH, MIN_IMG_HEIGHT = 250, 200
+MIN_IMG_AREA = 80_000
+MAX_ASPECT_RATIO = 8
 
-IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
+IMG_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff"}
 
-
-# ════════════════════════════════════════════════════════════════════════════
-#  小工具
-# ════════════════════════════════════════════════════════════════════════════
-def safe_stem(path: str) -> str:
-    """檔名 → 檔案系統安全字串（給 assets 子資料夾用）"""
-    stem = os.path.splitext(os.path.basename(path))[0]
-    stem = re.sub(r"[^\w一-鿿\-]+", "_", stem).strip("_")
-    return stem or "vlm"
+_UNSAFE_NAME = re.compile(r"[^\w一-鿿\-]+")
+# A caption line opens with one of these words followed by a number or name.
+_CAPTION_START = re.compile(r"^(?:figure|exhibit|表|圖表?)\s*\w", re.I)
 
 
 def log(msg: str):
     print(msg, flush=True)
 
 
-# ════════════════════════════════════════════════════════════════════════════
-#  PDF：判斷掃描 vs 文字
-# ════════════════════════════════════════════════════════════════════════════
-def is_scanned_pdf(doc) -> tuple:
-    """回傳 (是否掃描, 平均每頁字數)。
-    掃描/圖像 PDF 抽不出文字 → 走整頁渲染；文字 PDF → 只抽圖表。"""
-    total_chars = 0
-    sample = min(len(doc), 10)
-    for i in range(sample):
-        total_chars += len(doc[i].get_text("text").strip())
-    avg = total_chars / max(sample, 1)
-    return avg < SCANNED_CHARS_PER_PAGE, avg
+def safe_stem(path: str) -> str:
+    """Input name without extension, reduced to characters safe for a folder name."""
+    base = os.path.splitext(os.path.basename(path))[0]
+    return _UNSAFE_NAME.sub("_", base).strip("_") or "vlm"
 
 
-# ════════════════════════════════════════════════════════════════════════════
-#  PDF：整頁渲染成 PNG（掃描頁 / 投影片 / 資訊圖）
-# ════════════════════════════════════════════════════════════════════════════
-def render_pages(doc, stem: str, assets_dir: str, dpi: int) -> list:
-    out_dir = os.path.join(assets_dir, stem)
-    os.makedirs(out_dir, exist_ok=True)
-    items = []
-    zoom = dpi / 72.0
-    matrix = fitz.Matrix(zoom, zoom)
-    for i in range(len(doc)):
-        pix = doc[i].get_pixmap(matrix=matrix)
-        fn = f"page_{i + 1:03d}.png"
-        fp = os.path.join(out_dir, fn)
-        pix.save(fp)
-        items.append({
-            "kind": "page",
-            "page": i + 1,
-            "filename": fn,
-            "img_path": fp,
-            "rel_path": f"assets/{stem}/{fn}",
-            "size": f"{pix.width}x{pix.height}",
-        })
-        log(f"   🖼️  渲染第 {i + 1}/{len(doc)} 頁 → {fn}")
-    return items
+def _asset_folder(assets_dir: str, stem: str) -> str:
+    folder = os.path.join(assets_dir, stem)
+    os.makedirs(folder, exist_ok=True)
+    return folder
 
 
-# ════════════════════════════════════════════════════════════════════════════
-#  PDF：智能提取嵌入圖表（沿襲 v7.0 extract_figures）
-# ════════════════════════════════════════════════════════════════════════════
-def extract_figures(doc, stem: str, assets_dir: str,
-                    raw: bool = False, render_scale: float = 2.0) -> list:
-    """抽嵌入圖表。
-    預設（raw=False，v1.0.2 新做法）：用 page.get_image_rects(xref) 找到圖在頁面上的位置，
-      再 page.get_pixmap(clip=rect) **渲染該區域**——頁面白底會一起合成，修正
-      「透明 PNG 被 PDF flatten 成黑底（alpha 損壞）」的問題，呈現與 Preview/Adobe Reader 一致；
-      解析度可由 render_scale 調（如 2x）。
-    raw=True（舊做法）：直接取原始內嵌 bitmap（可能黑底），用於需要原始圖檔時。
-    篩選一律用內嵌圖的原始尺寸（濾掉 logo / 裝飾條）。"""
-    out_dir = os.path.join(assets_dir, stem)
-    os.makedirs(out_dir, exist_ok=True)
-    figures = []
-    count = 0
-    for page_num in range(len(doc)):
-        page = doc[page_num]
-        for img_info in page.get_images(full=True):
-            xref = img_info[0]
+def _zoom(factor: float):
+    return fitz.Matrix(factor, factor)
+
+
+def _dims(pixmap) -> str:
+    return f"{pixmap.width}x{pixmap.height}"
+
+
+def _entry(kind: str, page_no: int, name: str, stem: str, folder: str, size: str, **extra) -> dict:
+    """One output record; manifest.json keeps this key order, minus img_path."""
+    record = {
+        "kind": kind,
+        "page": page_no,
+        "filename": name,
+        "img_path": os.path.join(folder, name),
+        "rel_path": f"assets/{stem}/{name}",
+        "size": size,
+    }
+    record.update(extra)
+    return record
+
+
+# ── PDF ──────────────────────────────────────────────────────────────────────
+
+def is_scanned_pdf(doc: fitz.Document) -> tuple[bool, float]:
+    """(looks scanned, average extractable characters) over at most the first 10 pages.
+
+    A scanned or image-only PDF yields almost no text, so every page is rendered;
+    a text PDF only needs its figures.
+    """
+    probe = range(min(len(doc), 10))
+    letters = sum(len(doc[n].get_text("text").strip()) for n in probe)
+    average = letters / max(len(probe), 1)
+    return average < SCANNED_CHARS_PER_PAGE, average
+
+
+def render_pages(doc: fitz.Document, stem: str, assets_dir: str | os.PathLike, dpi: int) -> list[dict]:
+    """Save every page as page_NNN.png (scans, slide decks, infographics)."""
+    folder = _asset_folder(assets_dir, stem)
+    matrix = _zoom(dpi / 72.0)
+    total = len(doc)
+    saved = []
+    for number, page in enumerate(doc, 1):
+        name = f"page_{number:03d}.png"
+        pixmap = page.get_pixmap(matrix=matrix)
+        pixmap.save(os.path.join(folder, name))
+        saved.append(_entry("page", number, name, stem, folder, _dims(pixmap)))
+        log(f"   🖼️  第 {number}/{total} 頁存成 {name}")
+    return saved
+
+
+def _is_figure_sized(width: int, height: int) -> bool:
+    """False for pictures too small or too elongated to carry content."""
+    if width < MIN_IMG_WIDTH or height < MIN_IMG_HEIGHT:
+        return False
+    if width * height < MIN_IMG_AREA:
+        return False
+    long_side, short_side = max(width, height), max(min(width, height), 1)
+    return long_side / short_side <= MAX_ASPECT_RATIO
+
+
+def _picture_pixmap(doc, page, xref: int, raw: bool, scale: float):
+    """Pixmap for one embedded picture plus a note for the progress line."""
+    spots = [] if raw else page.get_image_rects(xref)
+    if spots:
+        # Draw the page area the picture covers: transparent pixels land on the
+        # white page exactly as a PDF viewer shows them.
+        return page.get_pixmap(clip=spots[0], matrix=_zoom(scale)), "，白底渲染"
+    pixmap = fitz.Pixmap(doc, xref)  # the stored bitmap, alpha damage included
+    if pixmap.colorspace and pixmap.colorspace.n > 3:  # CMYK cannot go straight to PNG
+        pixmap = fitz.Pixmap(fitz.csRGB, pixmap)
+    return pixmap, ""
+
+
+def extract_figures(doc: fitz.Document, stem: str, assets_dir: str | os.PathLike,
+                    raw: bool = False, render_scale: float = 2.0) -> list[dict]:
+    """Save embedded pictures that pass the size filter as fig_NN_pP.png.
+
+    The filter always looks at the stored picture size. By default a kept picture
+    is re-rendered from its spot on the page at render_scale, which fixes PNGs
+    whose transparency was flattened to black; raw=True, or a picture whose spot
+    cannot be found, saves the stored bitmap instead.
+    """
+    folder = _asset_folder(assets_dir, stem)
+    kept = []
+    serial = 0
+    for page_index, page in enumerate(doc):
+        for info in page.get_images(full=True):
             try:
-                # 用內嵌圖原始尺寸做篩選（get_images full=True：index 2,3 = width,height）
-                w0, h0 = int(img_info[2]), int(img_info[3])
-                if w0 < MIN_IMG_WIDTH or h0 < MIN_IMG_HEIGHT or w0 * h0 < MIN_IMG_AREA:
+                if not _is_figure_sized(int(info[2]), int(info[3])):
                     continue
-                if max(w0, h0) / max(min(w0, h0), 1) > MAX_ASPECT_RATIO:
-                    continue
-                count += 1
-                fn = f"fig_{count:02d}_p{page_num + 1}.png"
-                fp = os.path.join(out_dir, fn)
-
-                rects = [] if raw else page.get_image_rects(xref)
-                if rects:
-                    # 白底渲染：模擬 PDF viewer，透明/alpha 損壞的黑底問題消失
-                    pix = page.get_pixmap(matrix=fitz.Matrix(render_scale, render_scale),
-                                          clip=rects[0])
-                    note = "，白底渲染"
-                else:
-                    # raw 或找不到圖在頁面的位置 → 退回直接取內嵌 bitmap
-                    pix = fitz.Pixmap(doc, xref)
-                    if pix.colorspace and pix.colorspace.n > 3:   # CMYK → RGB
-                        pix = fitz.Pixmap(fitz.csRGB, pix)
-                    note = ""
-                pix.save(fp)
-                size = f"{pix.width}x{pix.height}"
-                figures.append({
-                    "kind": "figure",
-                    "page": page_num + 1,
-                    "filename": fn,
-                    "img_path": fp,
-                    "rel_path": f"assets/{stem}/{fn}",
-                    "size": size,
-                })
-                log(f"   📊 提取圖表 {fn}（{size}{note}）")
+                serial += 1  # numbering also advances for a picture that then fails
+                name = f"fig_{serial:02d}_p{page_index + 1}.png"
+                pixmap, note = _picture_pixmap(doc, page, info[0], raw, render_scale)
+                pixmap.save(os.path.join(folder, name))
+                dims = _dims(pixmap)
+                kept.append(_entry("figure", page_index + 1, name, stem, folder, dims))
+                log(f"   📊 存下內嵌圖 {name}（{dims}{note}）")
             except Exception:
-                pass
-    if not figures:
-        try:
-            os.rmdir(out_dir)
-        except OSError:
-            pass
-    return figures
+                continue
+    if not kept:
+        with suppress(OSError):
+            os.rmdir(folder)
+    return kept
 
 
-# ════════════════════════════════════════════════════════════════════════════
-#  PDF：偵測「向量圖表頁」並整頁渲染（v1.0.1 新增）
-#  ── get_images() 只抓得到「嵌入的點陣圖」；像麥肯錫 Exhibit 這種「用向量畫出來」
-#     的圖表（線、面積、長條…）會被漏掉。這裡用 get_drawings() 的向量物件數偵測
-#     「圖表頁」，把整頁渲染補回，讓真正的數據圖表不會在 figures 模式下消失。
-# ════════════════════════════════════════════════════════════════════════════
-def extract_vector_chart_pages(doc, stem: str, assets_dir: str, dpi: int,
-                               threshold: int, skip_pages: set) -> list:
-    out_dir = os.path.join(assets_dir, stem)
-    os.makedirs(out_dir, exist_ok=True)
-    items = []
-    zoom = dpi / 72.0
-    matrix = fitz.Matrix(zoom, zoom)
-    for i in range(len(doc)):
-        if i in skip_pages:               # 已被 extract_figures 以點陣圖抓走的頁，不重複
+def _drawing_count(doc, index: int) -> int:
+    try:
+        return len(doc[index].get_drawings())
+    except Exception:
+        return 0
+
+
+def _save_chart_page(doc, index: int, matrix, folder: str, stem: str, **extra):
+    """Render page index as chart_pNNN.png; None when the page cannot be drawn."""
+    try:
+        pixmap = doc[index].get_pixmap(matrix=matrix)
+    except Exception:
+        return None
+    name = f"chart_p{index + 1:03d}.png"
+    pixmap.save(os.path.join(folder, name))
+    return _entry("chart_page", index + 1, name, stem, folder, _dims(pixmap), **extra)
+
+
+def extract_vector_chart_pages(doc: fitz.Document, stem: str, assets_dir: str | os.PathLike, dpi: int,
+                               threshold: int, skip_pages: Container[int]) -> list[dict]:
+    """Render whole pages holding at least threshold drawing objects.
+
+    get_images() only sees embedded bitmaps, so a chart drawn from vector bars,
+    lines and areas would be lost; counting get_drawings() finds those pages.
+    Pages in skip_pages (0-based) already produced a figure and are left out.
+    """
+    folder = _asset_folder(assets_dir, stem)
+    matrix = _zoom(dpi / 72.0)
+    charts = []
+    for index in range(len(doc)):
+        if index in skip_pages:
             continue
-        try:
-            n_draw = len(doc[i].get_drawings())
-        except Exception:
-            n_draw = 0
-        if n_draw < threshold:            # 向量物件太少 → 多半是純文字頁，跳過
+        strokes = _drawing_count(doc, index)
+        if strokes < threshold:  # few drawings: almost always a plain text page
             continue
-        try:
-            pix = doc[i].get_pixmap(matrix=matrix)
-        except Exception:
+        entry = _save_chart_page(doc, index, matrix, folder, stem, drawings=strokes)
+        if entry is None:
             continue
-        fn = f"chart_p{i + 1:03d}.png"
-        fp = os.path.join(out_dir, fn)
-        pix.save(fp)
-        items.append({
-            "kind": "chart_page",
-            "page": i + 1,
-            "filename": fn,
-            "img_path": fp,
-            "rel_path": f"assets/{stem}/{fn}",
-            "size": f"{pix.width}x{pix.height}",
-            "drawings": n_draw,
-        })
-        log(f"   📈 偵測到向量圖表頁 第 {i + 1} 頁（向量物件 {n_draw}）→ {fn}")
-    return items
+        charts.append(entry)
+        log(f"   📈 第 {index + 1} 頁有 {strokes} 個向量物件，當成圖表頁存成 {entry['filename']}")
+    return charts
 
 
-# ════════════════════════════════════════════════════════════════════════════
-#  v1.2.0：caption 驅動補抓 — 確保每個「Exhibit／Figure／圖表」標題頁都有圖
-#  （向量物件數低於門檻、但內文有 Exhibit 標題的頁，也整頁渲染，避免「有描述沒圖」）
-# ════════════════════════════════════════════════════════════════════════════
-_EXHIBIT_HEAD = re.compile(r"^(exhibit|figure|圖表?|表)\s*\w", re.IGNORECASE)
-
-
-def exhibit_caption_pages(doc) -> set:
-    """回傳『文字含 Exhibit/Figure/圖表 標題行』的頁索引（0-based）。"""
-    pages = set()
-    for i in range(len(doc)):
+def exhibit_caption_pages(doc: fitz.Document) -> set[int]:
+    """0-based indexes of pages with a line that starts like an Exhibit / Figure / 圖表 caption."""
+    hits = set()
+    for index in range(len(doc)):
         try:
-            for line in doc[i].get_text("text").splitlines():
-                if _EXHIBIT_HEAD.match(line.strip()):
-                    pages.add(i)
-                    break
-        except Exception:
-            pass
-    return pages
-
-
-def render_caption_pages(doc, stem: str, assets_dir: str, dpi: int,
-                         pages: set, skip_pages: set) -> list:
-    """把『有 Exhibit 標題但尚未被抽到圖』的頁整頁渲染補回。"""
-    out_dir = os.path.join(assets_dir, stem)
-    os.makedirs(out_dir, exist_ok=True)
-    items = []
-    zoom = dpi / 72.0
-    matrix = fitz.Matrix(zoom, zoom)
-    for i in sorted(pages):
-        if i in skip_pages:
-            continue
-        try:
-            pix = doc[i].get_pixmap(matrix=matrix)
+            rows = doc[index].get_text("text").splitlines()
         except Exception:
             continue
-        fn = f"chart_p{i + 1:03d}.png"
-        fp = os.path.join(out_dir, fn)
-        pix.save(fp)
-        items.append({
-            "kind": "chart_page",
-            "page": i + 1,
-            "filename": fn,
-            "img_path": fp,
-            "rel_path": f"assets/{stem}/{fn}",
-            "size": f"{pix.width}x{pix.height}",
-            "via": "caption",
-        })
-        log(f"   📑 caption 補抓 Exhibit 頁 第 {i + 1} 頁 → {fn}")
-    return items
+        if any(_CAPTION_START.match(row.strip()) for row in rows):
+            hits.add(index)
+    return hits
 
 
-# ════════════════════════════════════════════════════════════════════════════
-#  圖片資料夾 / 單張圖片
-# ════════════════════════════════════════════════════════════════════════════
-def collect_images(input_path: str, stem: str, assets_dir: str) -> list:
-    """把一張圖或一個資料夾的圖整理進 assets，回傳清單。"""
-    import shutil
-    out_dir = os.path.join(assets_dir, stem)
-    os.makedirs(out_dir, exist_ok=True)
-
-    srcs = []
-    if os.path.isdir(input_path):
-        for name in sorted(os.listdir(input_path)):
-            if os.path.splitext(name)[1].lower() in IMG_EXTS:
-                srcs.append(os.path.join(input_path, name))
-    else:
-        srcs = [input_path]
-
-    items = []
-    for idx, src in enumerate(srcs, 1):
-        ext = os.path.splitext(src)[1].lower()
-        fn = f"img_{idx:03d}{ext}"
-        fp = os.path.join(out_dir, fn)
-        shutil.copy2(src, fp)
-        size = "?"
-        if HAS_PIL:
-            try:
-                with Image.open(fp) as im:
-                    size = f"{im.width}x{im.height}"
-            except Exception:
-                pass
-        items.append({
-            "kind": "image",
-            "page": idx,
-            "filename": fn,
-            "img_path": fp,
-            "rel_path": f"assets/{stem}/{fn}",
-            "size": size,
-            "orig_name": os.path.basename(src),
-        })
-        log(f"   🖼️  收錄圖片 {os.path.basename(src)} → {fn}")
-    return items
+def render_caption_pages(doc: fitz.Document, stem: str, assets_dir: str | os.PathLike, dpi: int,
+                         pages: Iterable[int], skip_pages: Container[int]) -> list[dict]:
+    """Render captioned pages that still have no picture, so no caption lacks its image."""
+    folder = _asset_folder(assets_dir, stem)
+    matrix = _zoom(dpi / 72.0)
+    added = []
+    for index in sorted(pages):
+        if index in skip_pages:
+            continue
+        entry = _save_chart_page(doc, index, matrix, folder, stem, via="caption")
+        if entry is None:
+            continue
+        added.append(entry)
+        log(f"   📑 第 {index + 1} 頁有圖表標題卻沒取到圖，整頁補存成 {entry['filename']}")
+    return added
 
 
-# ════════════════════════════════════════════════════════════════════════════
-#  產出 Markdown 骨架（留好 placeholder，給 AI 助手視覺填寫）
-# ════════════════════════════════════════════════════════════════════════════
-PLACEHOLDER = (
-    "> **🖼 圖像解讀**　｜　檢視狀態：⬜ 未檢視（實際開圖看過後改成 ✅ 已檢視）\n"
-    "> - **類型**：（表格／圖表／流程圖／框架圖／截圖／照片／文字頁）\n"
-    "> - **內容**：（2-3 句：顯示什麼、關鍵數據、主要結論。數字一律從圖上讀，勿憑印象）\n"
-    "> - **原文出處（逐字）**：（把圖上印的標題與 Source／來源 行逐字抄下；看不清寫「圖中未能辨識」，**禁止杜撰來源或數據**）\n"
-    "> - **可檢索關鍵字**：（4-8 個詞，逗號分隔）"
+# ── Loose images ─────────────────────────────────────────────────────────────
+
+def _image_sources(input_path: str) -> list:
+    if not os.path.isdir(input_path):
+        return [input_path]
+    names = sorted(os.listdir(input_path))
+    return [os.path.join(input_path, n) for n in names if os.path.splitext(n)[1].lower() in IMG_EXTS]
+
+
+def _pixel_size(path: str) -> str:
+    if not HAS_PIL:
+        return "?"
+    try:
+        with Image.open(path) as picture:
+            return f"{picture.width}x{picture.height}"
+    except Exception:
+        return "?"
+
+
+def collect_images(input_path: str | os.PathLike, stem: str, assets_dir: str | os.PathLike) -> list[dict]:
+    """Copy one image, or every image directly inside a folder, into assets as img_NNN.<ext>."""
+    folder = _asset_folder(assets_dir, stem)
+    copied = []
+    for number, source in enumerate(_image_sources(input_path), 1):
+        original = os.path.basename(source)
+        name = f"img_{number:03d}{os.path.splitext(source)[1].lower()}"
+        target = os.path.join(folder, name)
+        shutil.copy2(source, target)
+        copied.append(_entry("image", number, name, stem, folder, _pixel_size(target), orig_name=original))
+        log(f"   🖼️  圖片 {original} 複製為 {name}")
+    return copied
+
+
+# ── Markdown scaffold ────────────────────────────────────────────────────────
+# validate_kb.py looks for the pending marker and the field hints below, and the
+# agent workflow flips the marker to the done one after opening each image.
+
+REVIEW_PENDING = "⬜ 未檢視"
+REVIEW_DONE = "✅ 已檢視"
+UNREADABLE = "圖中未能辨識"
+_REVIEW_FIELDS = (
+    ("類型", "（表格／圖表／流程圖／框架圖／截圖／照片／文字頁）"),
+    ("內容", "（2-3 句：顯示什麼、關鍵數據、主要結論。數字一律從圖上讀，勿憑印象）"),
+    ("原文出處（逐字）",
+     f"（把圖上印的標題與 Source／來源 行逐字抄下；看不清寫「{UNREADABLE}」，**禁止杜撰來源或數據**）"),
+    ("可檢索關鍵字", "（4-8 個詞，逗號分隔）"),
+)
+PLACEHOLDER = "\n".join(
+    [f"> **🖼 圖像解讀**　｜　檢視狀態：{REVIEW_PENDING}（實際開圖看過後改成 {REVIEW_DONE}）"]
+    + [f"> - **{label}**：{hint}" for label, hint in _REVIEW_FIELDS]
 )
 
+_FIGURE_TAG = "🖼 圖片（開圖判斷：是圖表就細看、是裝飾照可簡述）"
+# kind -> (location template, tag); loose images use their file name instead.
+_SECTION_LABELS = {
+    "chart_page": ("第 {page} 頁（向量圖表）", "📊 數據圖表（必須開圖細看、抄出處）"),
+    "page": ("第 {page} 頁", _FIGURE_TAG),
+    "figure": ("第 {page} 頁", _FIGURE_TAG),
+}
 
-def build_scaffold(title: str, source: str, kind_label: str,
-                   items: list, scanned: bool) -> str:
-    now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    yaml = (
-        "---\n"
-        f'title: "{title}"\n'
-        f'source: "{source}"\n'
-        "type: VLM-pending\n"
-        f"items: {len(items)}\n"
-        f"mode: {kind_label}\n"
-        f'generated_at: "{now}"\n'
-        "language: zh-TW\n"
-        "---\n\n"
-    )
 
-    head = f"# {title}｜視覺知識庫\n\n"
-    head += (
-        "> **ℹ️ 這份檔案還沒完成——它在等 AI 助手的眼睛**\n"
-        "> 以下每張圖下方都有「圖像解讀」空格。請讓當前 Codex、Claude 或 AntiGravity 使用可用的視覺 adapter\n"
-        "> **逐張開圖**填寫（📊 數據圖表務必細看、抄出處；🖼 裝飾照可簡述）。完全免費、不需 API key。\n\n"
+def _callout(*rows: str) -> str:
+    return "".join(f"> {row}\n" for row in rows) + "\n"
+
+
+def _section_title(entry: dict):
+    label = _SECTION_LABELS.get(entry["kind"])
+    if label is None:
+        return entry.get("orig_name", f"圖片 {entry['page']}"), "🖼 圖片"
+    where, tag = label
+    return where.format(page=entry["page"]), tag
+
+
+def build_scaffold(title, source, kind_label, items, scanned):
+    """Markdown with one pending 圖像解讀 block per image, for the vision pass to fill.
+
+    title and source go into the frontmatter, kind_label is the mode actually
+    used, items are the records made above, and scanned adds the transcription note.
+    """
+    fields = (
+        ("title", f'"{title}"'),
+        ("source", f'"{source}"'),
+        ("type", "VLM-pending"),
+        ("items", len(items)),
+        ("mode", kind_label),
+        ("generated_at", f'"{datetime.now().strftime("%Y-%m-%d %H:%M")}"'),
+        ("language", "zh-TW"),
     )
+    pieces = ["---\n", *(f"{key}: {value}\n" for key, value in fields), "---\n\n"]
+    pieces.append(f"# {title}｜視覺知識庫\n\n")
+    pieces.append(_callout(
+        "**ℹ️ 這份檔案還沒完成——它在等 AI 助手的眼睛**",
+        "以下每張圖下方都有「圖像解讀」空格。請讓當前 Codex、Claude 或 AntiGravity 使用可用的視覺 adapter",
+        "**逐張開圖**填寫（📊 數據圖表務必細看、抄出處；🖼 裝飾照可簡述）。完全免費、不需 API key。",
+    ))
     if scanned:
-        head += (
-            "> **⚠️ 偵測到掃描／圖像型 PDF**\n"
-            "> 這份 PDF 抽不出文字（內容是圖片）。每一頁都已渲染成圖檔，\n"
-            "> 請 AI 助手不只描述、還要把整頁的**文字內容逐字謄寫**成 Markdown。\n\n"
-        )
-
-    body = ""
-    for i, it in enumerate(items, 1):
-        if it["kind"] == "chart_page":
-            loc = f"第 {it['page']} 頁（向量圖表）"; tag = "📊 數據圖表（必須開圖細看、抄出處）"
-        elif it["kind"] in ("page", "figure"):
-            loc = f"第 {it['page']} 頁"; tag = "🖼 圖片（開圖判斷：是圖表就細看、是裝飾照可簡述）"
-        else:
-            loc = it.get("orig_name", f"圖片 {it['page']}"); tag = "🖼 圖片"
-        body += f"## 圖像 {i:02d} — {loc}（{it['size']}）｜{tag}\n\n"
-        body += f"![圖像 {i:02d}]({it['rel_path']})\n\n"
-        body += PLACEHOLDER + "\n\n"
-
-    return yaml + head + body
+        pieces.append(_callout(
+            "**⚠️ 偵測到掃描／圖像型 PDF**",
+            "這份 PDF 抽不出文字（內容是圖片）。每一頁都已渲染成圖檔，",
+            "請 AI 助手不只描述、還要把整頁的**文字內容逐字謄寫**成 Markdown。",
+        ))
+    for number, entry in enumerate(items, 1):
+        where, tag = _section_title(entry)
+        pieces.append(f"## 圖像 {number:02d} — {where}（{entry['size']}）｜{tag}\n\n")
+        pieces.append(f"![圖像 {number:02d}]({entry['rel_path']})\n\n")
+        pieces.append(f"{PLACEHOLDER}\n\n")
+    return "".join(pieces)
 
 
-# ════════════════════════════════════════════════════════════════════════════
-#  主流程
-# ════════════════════════════════════════════════════════════════════════════
-def process(input_path: str, out_dir: str, mode: str, dpi: int,
-            detect_vector_pages: bool = True,
-            vector_threshold: int = VECTOR_DRAW_THRESHOLD,
-            raw_figures: bool = False) -> int:
+# ── Pipeline ─────────────────────────────────────────────────────────────────
+
+def _backfill_charts(doc, stem, assets, dpi, threshold, found, embedded):
+    """Append vector chart pages, then captioned pages still without a picture.
+
+    Returns True when any vector chart page was added.
+    """
+    drawn = extract_vector_chart_pages(doc, stem, assets, dpi, threshold,
+                                       {fig["page"] - 1 for fig in embedded})
+    found.extend(drawn)
+    if drawn:
+        log(f"   ✅ 另外補了 {len(drawn)} 個向量圖表頁（沒有內嵌點陣圖的數據圖表）")
+    titled = exhibit_caption_pages(doc)
+    covered = {entry["page"] - 1 for entry in found}
+    captioned = render_caption_pages(doc, stem, assets, dpi, titled, covered)
+    found.extend(captioned)
+    if captioned:
+        log(f"   ✅ 依圖表標題補存 {len(captioned)} 頁")
+    return bool(drawn)
+
+
+def _pdf_visuals(source, stem, assets, mode, dpi, vector_pages, threshold, raw_figures):
+    """Collect the images one PDF needs; returns (items, scanned, mode label)."""
+    doc = fitz.open(source)
+    log(f"📄 讀取 PDF：{os.path.basename(source)}，共 {len(doc)} 頁")
+    scanned, average = is_scanned_pdf(doc)
+    kind = "掃描／圖像型 PDF" if scanned else "文字型 PDF"
+    log(f"🔍 抽樣頁平均 {average:.0f} 字，判定為{kind}")
+
+    label = mode
+    if mode == "auto":
+        mode = label = "pages" if scanned else "figures"
+        log(f"🧭 auto 模式改用「{mode}」")
+
+    found = []
+    if mode in ("pages", "both"):
+        found.extend(render_pages(doc, stem, assets, dpi))
+    if mode in ("figures", "both"):
+        embedded = extract_figures(doc, stem, assets, render_scale=dpi / 72.0, raw=raw_figures)
+        found.extend(embedded)
+        if mode == "figures" and vector_pages and not scanned:
+            if _backfill_charts(doc, stem, assets, dpi, threshold, found, embedded):
+                label = "figures+charts"
+        if mode == "figures" and not found:
+            log("   ⚠ 找不到夠大的內嵌圖，也沒有向量圖表頁；如果其實是掃描檔，改用 --mode pages")
+    if mode == "figures" and not scanned:
+        log("   💡 這份是文字型 PDF：文字請交給 doc-to-md，這裡只處理圖表（含向量 Exhibit）。")
+    doc.close()
+    return found, scanned, label
+
+
+def _write_text(target, text):
+    with open(target, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+def process(input_path, out_dir, mode, dpi, detect_vector_pages=True,
+            vector_threshold=VECTOR_DRAW_THRESHOLD, raw_figures=False):
+    """Run phase 1 for one input and return the exit code.
+
+    input_path is a PDF, an image or a folder of images; out_dir receives
+    assets/, the scaffold and the manifest; mode is auto, pages, figures or
+    both; dpi applies to whole-page renders. The keyword switches mirror the
+    --no-vector-pages, --vector-threshold and --raw-figures flags. Returns 0 on
+    success and 1 when the input is missing, unsupported or yields no image.
+    """
     if not os.path.exists(input_path):
-        log(f"❌ 找不到輸入：{input_path}")
+        log(f"❌ 輸入不存在：{input_path}")
         return 1
 
-    os.makedirs(out_dir, exist_ok=True)
-    assets_dir = os.path.join(out_dir, "assets")
     stem = safe_stem(input_path)
+    suffix = os.path.splitext(input_path)[1].lower()
+    assets = os.path.join(out_dir, "assets")
+    os.makedirs(out_dir, exist_ok=True)
 
-    ext = os.path.splitext(input_path)[1].lower()
-    is_pdf = ext == ".pdf"
-    is_img = ext in IMG_EXTS
-    is_dir = os.path.isdir(input_path)
-
-    items = []
     scanned = False
-    kind_label = mode
-
-    if is_pdf:
+    if suffix == ".pdf":
         if not HAS_FITZ:
-            log("❌ 需要 PyMuPDF。請使用固定安裝的 VLM 轉換器：~/.codex/vlm-to-md/vlm-to-md")
+            log("❌ 缺少 PyMuPDF，請改用安裝好的 VLM 轉換器：~/.codex/vlm-to-md/vlm-to-md")
             return 1
-        doc = fitz.open(input_path)
-        log(f"📄 開啟 PDF：{os.path.basename(input_path)}（{len(doc)} 頁）")
-
-        scanned, avg = is_scanned_pdf(doc)
-        log(f"🔍 平均每頁可抽取文字：{avg:.0f} 字 → "
-            f"{'掃描／圖像型 PDF' if scanned else '文字型 PDF'}")
-
-        use_mode = mode
-        if mode == "auto":
-            use_mode = "pages" if scanned else "figures"
-            kind_label = use_mode
-            log(f"🧭 auto 模式判定：採用「{use_mode}」")
-
-        if use_mode in ("pages", "both"):
-            items += render_pages(doc, stem, assets_dir, dpi)
-        if use_mode in ("figures", "both"):
-            figs = extract_figures(doc, stem, assets_dir,
-                                    raw=raw_figures, render_scale=dpi / 72.0)
-            items += figs
-            # v1.0.1：補抓「向量圖表頁」（get_images 漏掉的那種，如麥肯錫 Exhibit）
-            if use_mode == "figures" and detect_vector_pages and not scanned:
-                skip = {it["page"] - 1 for it in figs}
-                vpages = extract_vector_chart_pages(
-                    doc, stem, assets_dir, dpi, vector_threshold, skip)
-                items += vpages
-                if vpages:
-                    kind_label = "figures+charts"
-                    log(f"   ✅ v1.0.1 補抓向量圖表頁 {len(vpages)} 頁"
-                        f"（嵌入點陣圖抽不到的數據圖表）")
-                # v1.2.0：caption 驅動補抓——確保每個 Exhibit 標題頁都有圖
-                captured = {it["page"] - 1 for it in items}
-                cpages = render_caption_pages(
-                    doc, stem, assets_dir, dpi, exhibit_caption_pages(doc), captured)
-                items += cpages
-                if cpages:
-                    log(f"   ✅ v1.2.0 caption 補抓 Exhibit 頁 {len(cpages)} 頁")
-            if not items and use_mode == "figures":
-                log("   ⚠ 沒有符合條件的嵌入圖表或向量圖表頁。"
-                    "若這是掃描 PDF，請改用 --mode pages")
-
-        if use_mode == "figures" and not scanned:
-            log("   💡 這是文字型 PDF：文字部分建議交給 doc-to-md，"
-                "本工具只負責其中的圖表視覺解讀（含向量 Exhibit）。")
-        doc.close()
-
-    elif is_img or is_dir:
-        items = collect_images(input_path, stem, assets_dir)
-        kind_label = "images"
+        items, scanned, label = _pdf_visuals(input_path, stem, assets, mode, dpi,
+                                             detect_vector_pages, vector_threshold, raw_figures)
+    elif suffix in IMG_EXTS or os.path.isdir(input_path):
+        items, label = collect_images(input_path, stem, assets), "images"
     else:
-        log(f"❌ 不支援的輸入格式：{ext or '(資料夾?)'}。"
-            f"支援：PDF、圖片（{', '.join(sorted(IMG_EXTS))}）、圖片資料夾。")
+        accepted = ", ".join(sorted(IMG_EXTS))
+        log(f"❌ 不支援這種輸入：{suffix or '(資料夾?)'}。可用的有 PDF、圖片（{accepted}）與圖片資料夾。")
         return 1
 
     if not items:
-        log("❌ 沒有產生任何圖像，請檢查輸入內容。")
+        log("❌ 一張圖都沒產生，請確認輸入內容。")
         return 1
 
+    scaffold_name = stem + "_VLM待解讀.md"
+    scaffold_path = os.path.join(out_dir, scaffold_name)
+    shown_source = os.path.basename(input_path.rstrip("/"))
     title = stem.replace("_", " ")
-    md = build_scaffold(title, os.path.basename(input_path.rstrip("/")),
-                        kind_label, items, scanned)
+    _write_text(scaffold_path, build_scaffold(title, shown_source, label, items, scanned))
+    public_items = [{key: value for key, value in entry.items() if key != "img_path"} for entry in items]
+    listing = dict(source=input_path, mode=label, scanned=scanned, item_count=len(public_items),
+                   md_file=scaffold_name, items=public_items)
+    _write_text(os.path.join(out_dir, stem + "_manifest.json"),
+                json.dumps(listing, ensure_ascii=False, indent=2))
 
-    md_name = f"{stem}_VLM待解讀.md"
-    md_path = os.path.join(out_dir, md_name)
-    with open(md_path, "w", encoding="utf-8") as f:
-        f.write(md)
-
-    # manifest 方便程式化追蹤
-    manifest = {
-        "source": input_path,
-        "mode": kind_label,
-        "scanned": scanned,
-        "item_count": len(items),
-        "md_file": md_name,
-        "items": [{k: v for k, v in it.items() if k != "img_path"} for it in items],
-    }
-    manifest_text = json.dumps(manifest, indent=2, ensure_ascii=False)
-    with open(os.path.join(out_dir, f"{stem}_manifest.json"), "w", encoding="utf-8") as handle:
-        handle.write(manifest_text)
-
-    log("")
-    log("✅ Phase 1 完成（本地、0 token）")
-    log(f"   • 圖像數量：{len(items)}")
-    log(f"   • 圖檔位置：{os.path.join(assets_dir, stem)}/")
-    log(f"   • 待解讀檔：{md_path}")
-    log("")
-    log("👉 下一步（Phase 2）：在 Codex、Claude 或 AntiGravity 中說")
-    log(f'   「幫我用視覺能力完成這份 VLM 待解讀檔：{md_path}」')
-    log(f"[DONE] scaffold saved to: {md_path}")
+    for line in (
+        "",
+        "✅ 第一階段完成（本機處理，沒有用到 token）",
+        f"   • 圖像：{len(items)} 張",
+        f"   • 圖檔資料夾：{os.path.join(assets, stem)}/",
+        f"   • 待解讀檔：{scaffold_path}",
+        "",
+        "👉 第二階段：在 Codex、Claude 或 AntiGravity 裡說",
+        f"   「請用視覺能力完成這份 VLM 待解讀檔：{scaffold_path}」",
+        f"[DONE] scaffold saved to: {scaffold_path}",
+    ):
+        log(line)
     return 0
+
+
+MODES = ("auto", "pages", "figures", "both")
 
 
 def main():
     """CLI entry: parse flags, then hand off to the scaffold builder."""
-    ap = argparse.ArgumentParser(
-        description="VLM-to-MD Phase 1：把 PDF／圖片轉成圖檔 + Markdown 骨架（本地、免費、0 token）"
+    cli = argparse.ArgumentParser(
+        description="視覺第一階段（doc-to-md）：把 PDF 或圖片整理成圖檔與待填的 Markdown 骨架，本機執行、不花 token",
     )
-    ap.add_argument("input", help="PDF 檔、單張圖片，或圖片資料夾")
-    ap.add_argument("-o", "--output", default=None,
-                    help="輸出資料夾（預設：輸入檔所在目錄）")
-    ap.add_argument("--mode", choices=["auto", "pages", "figures", "both"],
-                    default="auto",
-                    help="auto=自動判定；pages=整頁渲染；figures=只抽圖表；both=兩者")
-    ap.add_argument("--auto", action="store_true",
-                    help="等同 --mode auto（與 doc-to-md 一致的便捷旗標）")
-    ap.add_argument("--dpi", type=int, default=PAGE_RENDER_DPI,
-                    help=f"整頁渲染解析度（預設 {PAGE_RENDER_DPI}）")
-    ap.add_argument("--vector-threshold", type=int, default=VECTOR_DRAW_THRESHOLD,
-                    help=f"向量圖表頁偵測門檻：單頁向量物件數 ≥ 此值即整頁渲染"
-                         f"（預設 {VECTOR_DRAW_THRESHOLD}，v1.0.1）")
-    ap.add_argument("--no-vector-pages", action="store_true",
-                    help="關閉向量圖表頁偵測（只抽嵌入點陣圖，回到 v1.0.0 行為）")
-    ap.add_argument("--raw-figures", action="store_true",
-                    help="圖表用『直接取原始內嵌 bitmap』舊法（可能黑底）；"
-                         "預設用白底渲染修正透明 PNG 黑底問題（v1.0.2）")
-    args = ap.parse_args()
+    cli.add_argument("input", help="PDF、單張圖片，或放圖片的資料夾")
+    cli.add_argument("-o", "--output", help="輸出資料夾（預設：輸入檔所在的資料夾）")
+    cli.add_argument("--mode", default="auto", choices=MODES,
+                     help="auto 自動判斷；pages 每頁整頁存圖；figures 只取圖表；both 兩種都做")
+    cli.add_argument("--auto", help="同 --mode auto，和 doc-to-md 的旗標一致", action="store_true")
+    cli.add_argument("--dpi", default=PAGE_RENDER_DPI, type=int,
+                     help=f"整頁存圖的解析度（預設 {PAGE_RENDER_DPI}）")
+    cli.add_argument("--vector-threshold", default=VECTOR_DRAW_THRESHOLD, type=int,
+                     help=f"一頁的向量物件數達到這個值就整頁存圖（預設 {VECTOR_DRAW_THRESHOLD}）")
+    cli.add_argument("--no-vector-pages", help="不偵測向量圖表頁，也不依圖表標題補存，只取內嵌點陣圖",
+                     action="store_true")
+    cli.add_argument("--raw-figures", help="內嵌圖直接存原始點陣資料（透明處可能變黑）；預設用白底重新渲染",
+                     action="store_true")
+    opts = cli.parse_args()
 
-    if args.auto:
-        args.mode = "auto"
-
-    out_dir = args.output or (
-        os.path.dirname(os.path.abspath(args.input))
-        if not os.path.isdir(args.input) else args.input
-    )
-    sys.exit(process(args.input, out_dir, args.mode, args.dpi,
-                     detect_vector_pages=not args.no_vector_pages,
-                     vector_threshold=args.vector_threshold,
-                     raw_figures=args.raw_figures))
+    mode = "auto" if opts.auto else opts.mode
+    if opts.output:
+        out_dir = opts.output
+    elif os.path.isdir(opts.input):
+        out_dir = opts.input
+    else:
+        out_dir = os.path.dirname(os.path.abspath(opts.input))
+    sys.exit(process(opts.input, out_dir, mode, opts.dpi,
+                     detect_vector_pages=not opts.no_vector_pages,
+                     vector_threshold=opts.vector_threshold,
+                     raw_figures=opts.raw_figures))
 
 
 if __name__ == "__main__":
@@ -6282,6 +6182,73 @@ class ChartSwitchTests(unittest.TestCase):
             self.assertEqual([item.get("via") for item in default["items"]], ["caption"])
             self.assertEqual(len(lowered["items"]), 1)
             self.assertNotEqual(lowered["items"][0].get("via"), "caption")
+
+
+VISUAL = SCRIPTS_DIR / "vlm_prep.py"
+
+
+class VisualScaffoldTests(unittest.TestCase):
+    """vlm_prep.py output contract: file names, manifest records and the markers agents edit."""
+
+    def test_drawn_chart_and_caption_pages_become_chart_items(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pdf = root / "deck.pdf"
+            doc = fitz.open()
+            drawn = doc.new_page()
+            drawn.insert_text((72, 60), "Drawn chart page " + "G" * 120)
+            for index in range(30):
+                drawn.draw_line((72, 120 + index * 4), (300, 120 + index * 4))
+            captioned = doc.new_page()
+            captioned.insert_text((72, 60), "Caption page " + "H" * 120)
+            captioned.insert_text((72, 90), "Exhibit 7: Costs")
+            doc.save(pdf)
+            doc.close()
+
+            result = run_script(VISUAL, str(pdf), "--mode", "figures", "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            scaffold = root / "out" / "deck_VLM待解讀.md"
+            self.assertIn(f"[DONE] scaffold saved to: {scaffold}", result.stdout)
+            manifest = json.loads((root / "out" / "deck_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["mode"], "figures+charts")
+            self.assertEqual(manifest["md_file"], scaffold.name)
+            first, second = manifest["items"]
+            self.assertEqual(list(first), ["kind", "page", "filename", "rel_path", "size", "drawings"])
+            self.assertEqual((first["filename"], first["drawings"]), ("chart_p001.png", 30))
+            self.assertEqual((second["filename"], second["via"]), ("chart_p002.png", "caption"))
+            text = scaffold.read_text(encoding="utf-8")
+            self.assertEqual(text.count("⬜ 未檢視"), 2)
+            self.assertIn("圖中未能辨識", text)
+            self.assertIn("## 圖像 01 — 第 1 頁（向量圖表）", text)
+            self.assertIn("![圖像 02](assets/deck/chart_p002.png)", text)
+
+    def test_image_folder_is_copied_in_name_order(self) -> None:
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "shots"
+            folder.mkdir()
+            Image.new("RGB", (40, 30), "red").save(folder / "b.png")
+            Image.new("RGB", (20, 10), "blue").save(folder / "a.png")
+            (folder / "readme.txt").write_text("skip me", encoding="utf-8")
+
+            result = run_script(VISUAL, str(folder), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            manifest = json.loads((root / "out" / "shots_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["mode"], "images")
+            self.assertEqual([(i["filename"], i["orig_name"], i["size"]) for i in manifest["items"]],
+                             [("img_001.png", "a.png", "20x10"), ("img_002.png", "b.png", "40x30")])
+            text = (root / "out" / "shots_VLM待解讀.md").read_text(encoding="utf-8")
+            self.assertIn("## 圖像 01 — a.png（20x10）｜🖼 圖片\n", text)
+
+    def test_packager_refuses_broken_image_link_even_for_drafts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            markdown = Path(tmp) / "gap_知識庫.md"
+            markdown.write_text("# Gap\n\n![lost](assets/gap/none.png)\n", encoding="utf-8")
+            result = run_script(PACKAGER, str(markdown), "--allow-incomplete")
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertFalse((Path(tmp) / "gap_知識庫.zip").exists())
 
 
 if __name__ == "__main__":
