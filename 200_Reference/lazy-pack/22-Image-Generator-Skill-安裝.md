@@ -373,6 +373,7 @@ python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref perso
 - 預設 `--engines codex`：只用使用者同意過的引擎。沒畫出來時印出原因和一行 `ASK：…` 並以 3 結束；Agent 照那行問使用者（等額度恢復、改用 Gemini、改用本機 Qwen，被擋就先改寫畫面），同意後才加 `--engines codex,gemini` 重跑。Gemini 由 `agy -p` 在 `--sandbox` 加 `--dangerously-skip-permissions` 的無人值守模式下、在新的暫存資料夾裡執行。
 - 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。`--shape` 選 `square`、`landscape`（16:9）、`portrait`（9:16）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg）。
 - 引擎存出來的檔要是讀得到尺寸的 PNG、JPEG 或 WebP 才算成功（擋下用程式畫的佔位文字檔）；格式和 `--out` 副檔名不同時（例如 JPEG 存成 image.png）用 ffmpeg 轉成副檔名的格式。`--no-overwrite` 會在 `--out` 已存在時停下（回 2），要求「不得覆寫同名檔」的流程加這個並用版本化檔名。沒加 `--size` 時，實際比例和 `--shape` 差超過 3% 會印 `WARN`（Codex 的橫圖常是 3:2）；需要剛好的比例就加 `--size`。
+- Codex 只負責畫，不叫它存檔或搬檔；腳本從這次執行自己的 session 資料夾（`$CODEX_HOME/generated_images/<session id>/`，id 印在 log 開頭）取圖。原因（2026-11-30 實測）：叫 Codex 自己把圖存成 `image.png` 時，它會去翻所有 session 的資料夾找最新的圖，好幾張同時跑時會搬到別張剛畫好的圖（媽媽的圖存成了女兒那張），也曾卡在找檔案 6 分鐘。改成只畫之後，一張約 20～25 秒。那個資料夾沒有圖時，失敗原因會寫明；工作資料夾裡若有 `image.png` 才退回用它。並行跑完後仍要比對檔案雜湊有沒有重複，並逐張看過人物有沒有放錯。
 - **核准閘門**：visual-prompt-kit 交來的正式圖（不含圖面示意）一律加 `--approval <類型>:<確認紀錄>`，類型是
   `concept-card`、`landing-page`、`high-density-knowledge-card`、`infographic`、`cover`、`carousel`。腳本在呼叫引擎前，
   於同一行程跑完這個版位生圖前必跑的全部驗證器：
@@ -1270,6 +1271,10 @@ the quota, or allow the next engine) and runs it again. It never moves on by its
           headless in --sandbox with --dangerously-skip-permissions inside a fresh scratch folder
 Neither needs an API key or an API script. The prompt and every reference image are uploaded to OpenAI
 (codex) or Google (gemini): only attach images the user may upload.
+Codex is asked only to draw; the script takes the image from that run's own session folder
+($CODEX_HOME/generated_images/<session id>/, the id is in the log header). Asking Codex to save the file itself made it
+search other sessions' folders for the newest image: it could take minutes and, with parallel runs, return another
+run's image (both seen 2026-11-30). An image.png in the work folder is still used when that folder has none.
 
   python3 codex_image.py --prompt "..." --out cover.png [--ref a.png --ref b.png] [--shape landscape]
                          [--size 1344x768] [--engines codex[,gemini]] [--record] [--no-overwrite]
@@ -1299,6 +1304,7 @@ import argparse
 import contextlib
 import importlib.util
 import inspect
+import os
 import re
 import shutil
 import subprocess
@@ -1459,9 +1465,17 @@ def task_text(engine: str, prompt: str, shape: str, refs: list[str]) -> str:
         note = ("The reference images are these files in the current working directory, in order: "
                 + ", ".join(f"image{i} = {name}" for i, name in enumerate(refs, 1))
                 + ". In the prompt, <imageN> or Image N means that file.\n\n")
-    return (f"Use {tool}. Generate exactly one image with one call, then save the final PNG in the current working "
-            "directory as image.png. Do not edit or create any other file.\n\n"
-            f"{SHAPES[shape]}\n\n{note}Prompt:\n{prompt}\n\nFinally print the saved file path.")
+    if engine == "codex":
+        # The script takes the image from this session's own folder (codex_session_image). Asking Codex to save it
+        # made it search every session's folder for the newest file: minutes lost, and sometimes another run's image.
+        finish = ("Generate exactly one image with one call, then stop. Do not save, copy, move, convert or search "
+                  "for any file, and do not run shell commands: the image is collected automatically from this session.")
+        tail = ""
+    else:
+        finish = ("Generate exactly one image with one call, then save the final PNG in the current working "
+                  "directory as image.png. Do not edit or create any other file.")
+        tail = "\n\nFinally print the saved file path."
+    return f"Use {tool}. {finish}\n\n{SHAPES[shape]}\n\n{note}Prompt:\n{prompt}{tail}"
 
 
 def run_engine(engine: str, prompt: str, shape: str, refs: list[Path], work: Path, effort: str) -> Path | None:
@@ -1495,8 +1509,31 @@ def run_engine(engine: str, prompt: str, shape: str, refs: list[Path], work: Pat
             subprocess.run(cwd=work, stdout=fh, stderr=subprocess.STDOUT, timeout=900, **run)
         except subprocess.TimeoutExpired:
             fh.write("\n[timeout]")
+    if engine == "codex":
+        own = codex_session_image(log)
+        if own is not None:
+            return own
     out = work / "image.png"
     return out if out.exists() and out.stat().st_size > 0 else None
+
+
+def codex_session_image(log: Path) -> Path | None:
+    """The newest image Codex saved in this run's own session folder; None when the log or the folder has none.
+
+    Codex keeps each session's images in $CODEX_HOME/generated_images/<session id>/ and prints the id in the log
+    header. The agent's own copy (image.png) is not trusted: when several runs finish within seconds of each other it
+    may copy another session's newer image (2026-11-30, a mother's portrait came back as her daughter's)."""
+    try:
+        found = re.search(r"^session id:\s*([0-9a-fA-F-]{36})\s*$", log.read_text(encoding="utf-8", errors="replace"),
+                          re.M)
+    except OSError:
+        return None
+    if not found:
+        return None
+    folder = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser() / "generated_images" / found.group(1)
+    images = [p for p in folder.glob("*") if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
+    images = [p for p in images if p.stat().st_size > 0]
+    return max(images, key=lambda p: p.stat().st_mtime) if images else None
 
 
 def readable_image(path: Path | None) -> tuple[int, int] | None:
@@ -1599,6 +1636,9 @@ def why(log: Path, prompt: str) -> str:
         return "登入失效，要重新登入（Codex 在終端機跑 codex login；AntiGravity 開 App 登入）"
     if text.rstrip().endswith("[timeout]"):
         return "15 分鐘內沒畫完"
+    if re.search(r"^session id:", text, re.M):   # a Codex CLI log header line; that session's folder holds the image
+        return ("Codex 有執行，但這次 session 的資料夾裡沒有圖：可能被安全機制擋下或沒畫成功，"
+                "也可能 Codex 改了存圖位置（查 $CODEX_HOME/generated_images/<session id>/），細節看 log")
     return "沒裝、沒登入、額度用完或被安全機制擋下，細節看 log"
 
 
@@ -1976,6 +2016,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import re
 import struct
 import sys
@@ -2229,6 +2270,56 @@ class CodexImageTests(unittest.TestCase):
         raw = self.dir / "image.png"
         raw.write_text("text", encoding="utf-8")
         self.assertFalse(CODEX.place(raw, self.dir / "out.png"))
+
+    def run_codex_engine(self, header):
+        """run_engine with a fake codex whose agent copies session B's image while its own session is A."""
+        home = self.dir / "codex_home"
+        own, other = "01a22900-0000-7000-8000-00000000000a", "01a22900-0000-7000-8000-00000000000b"
+        for sid, colour in ((own, (255, 0, 0)), (other, (0, 0, 255))):
+            folder = home / "generated_images" / sid
+            folder.mkdir(parents=True)
+            (folder / "exec-1.png").write_bytes(png_bytes(4, 4, colour))
+
+        def fake_run(cwd, stdout, **kwargs):
+            stdout.write(header.format(own=own))
+            (Path(cwd) / "image.png").write_bytes((home / "generated_images" / other / "exec-1.png").read_bytes())
+
+        work = self.dir / "work"
+        work.mkdir()
+        with mock.patch.object(CODEX.shutil, "which", lambda name: name), \
+                mock.patch.object(CODEX.subprocess, "run", fake_run), \
+                mock.patch.dict(os.environ, {"CODEX_HOME": str(home)}):
+            raw = CODEX.run_engine("codex", "x", "square", [], work, "low")
+        return raw, home / "generated_images" / own, work
+
+    def test_codex_image_comes_from_its_own_session(self):
+        # 2026-11-30: two parallel runs finished seconds apart and one saved the other's picture as image.png
+        raw, own_folder, _ = self.run_codex_engine("OpenAI Codex\n--------\nsession id: {own}\n--------\n")
+        self.assertEqual(raw.parent, own_folder)
+        self.assertEqual(raw.read_bytes(), png_bytes(4, 4, (255, 0, 0)))
+
+    def test_codex_without_session_id_uses_agent_copy(self):
+        raw, _, work = self.run_codex_engine("OpenAI Codex\n(no session line)\n")
+        self.assertEqual(raw, work / "image.png")
+
+    def test_codex_is_asked_only_to_draw(self):
+        # 2026-11-30: told to save image.png, Codex spent minutes searching other sessions' folders for its picture
+        codex = CODEX.task_text("codex", "A red apple", "square", ["a.png"])
+        self.assertIn("then stop", codex)
+        self.assertNotIn("image.png", codex)
+        self.assertIn("A red apple", codex)
+        self.assertIn("image1", codex)
+        gemini = CODEX.task_text("gemini", "A red apple", "square", ["ref1.png"])
+        self.assertIn("image.png", gemini)
+
+    def test_why_names_a_codex_session_without_image(self):
+        log = self.dir / "codex.log"
+        log.write_text("OpenAI Codex\n--------\nsession id: 01a22900-0000-7000-8000-00000000000a\n--------\n"
+                       "user\nA red apple\ncodex\nDone.\n", encoding="utf-8")
+        self.assertIn("session 的資料夾裡沒有圖", CODEX.why(log, "A red apple"))
+        log.write_text("session id: 01a22900-0000-7000-8000-00000000000a\nYou've hit your usage limit. "
+                       "Try again at 10:28 PM.\n", encoding="utf-8")
+        self.assertTrue(CODEX.why(log, "x").startswith("額度用完"))
 
 
 class AspectTests(unittest.TestCase):
