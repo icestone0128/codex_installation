@@ -10,6 +10,11 @@
 - GitHub：`icestone0128/codex_installation`（Private，2026-10-03 起），預設 branch `main`，remote `origin https://github.com/icestone0128/codex_installation.git`
 - Obsidian：vault `{{OBSIDIAN_VAULT}}`，專案駕駛艙 `專案庫/codex_installation/專案工作流程.md`（vault 內的筆記，不是工作資料夾的檔案）
 - Firebase：既有 project `codex-4e80b`；本 repo 只有 Firestore rules（`.firebaserc`、`firebase.json`、`firestore.rules`），沒有 Hosting。
+- Netlify：未使用
+- Cloudflare：未使用（根目錄 `.wrangler/` 只是 Wrangler 帳號快取，不代表部署在 Cloudflare）
+- Apps Script：未使用
+- Supabase：未使用
+- Railway：未使用
 - 部署：未啟用。GitHub Pages 已關閉；`200_Reference/past-work/docs/index.html` 只保留為本地過往入口檔。
 
 ## 開工與收工
