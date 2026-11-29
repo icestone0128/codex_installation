@@ -248,7 +248,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.8.1"
+  version: "1.8.2"
   last-updated: "2026-11-30"
 ---
 
@@ -495,6 +495,9 @@ what happened:
 | `--vlm-mode figures` | Extract figures/charts |
 | `--vlm-mode both` | Full pages plus figures |
 | `--dpi 200` | Increase visual render quality |
+| `--vector-threshold 20` | A page with at least this many drawn vector objects is rendered as a chart page (default 25); lower it when vector charts are missed |
+| `--no-vector-pages` | Embedded images only: skip drawn-chart pages and the Exhibit/Figure caption backfill |
+| `--raw-figures` | Take embedded images as stored (transparent ones may turn black); default re-renders on white |
 | `--no-convert-chinese` | Skip Simplified→Traditional conversion |
 | `--output-mode separate` | Preserve separate text and visual outputs; default behavior |
 | `--output-mode combined` | PDF only: create one page-adjacent Markdown plus manifest |
@@ -584,7 +587,9 @@ Replace with real content based on the section text below each heading, e.g.:
 The VLM scaffold file is named `*_VLM待解讀.md` and contains `assets/.../*.png`
 links. For each image item:
 
-- Open the referenced PNG before writing any description.
+- Open the referenced PNG before writing any description. Change `⬜ 未檢視` to
+  `✅ 已檢視` only after that image was actually opened in this session; text from
+  the PDF body or memory does not count, and no chart may be left at `⬜`.
 - For charts, tables, framework diagrams, and vector exhibits, read title,
   labels, axes, numbers, and source lines from the image. If unreadable, write
   `圖中未能辨識`; do not invent values or sources.
@@ -627,7 +632,10 @@ When both pipelines run on the same PDF in the default `separate` mode:
 When the user wants one file, use `--output-mode combined`. The resulting
 `*_完整知識庫.md` places each extracted visual after the text from its
 source page and records `layout: page-adjacent`; it does not infer exact bounding
-box placement. Fill all summary and visual placeholders before strict packaging.
+box placement. A short line that starts with a numbered label such as
+`Exhibit 3`, `Figure 2.1`, `Table 4`, `圖 3` or `表二` becomes a `###` heading, so
+English reports without 第X章 markers still get an outline. Fill all summary and
+visual placeholders before strict packaging.
 
 **Text final filename format:** `{Author}_{Title}_知識庫.md`
 
@@ -673,7 +681,7 @@ box placement. Fill all summary and visual placeholders before strict packaging.
 | Folder batch skipped everything | Every file already had output; add `--overwrite`, or pick a new `-o` |
 | Batch output names all look alike | Each file has its own `<stem>_<extension>` folder; do not flatten them into one folder |
 | Scanned PDF warning | Use the router; enable optional OCR with `scripts/install.sh --with-ocr` or `scripts/install.bat --with-ocr`, or keep VLM fallback |
-| Text PDF has charts not in Markdown | Use the router default or `--visual force --vlm-mode figures` |
+| Text PDF has charts not in Markdown | Use the router default or `--visual force --vlm-mode figures`; vector charts still missed → `--vector-threshold 20`, blurry → `--dpi 200` |
 | VLM scaffold has many images | Fill in batches of 5-10 images |
 | Image links break after moving Markdown | Run `package_kb.py` and move the resulting zip |
 | Packaging says knowledge base is incomplete | Fill all summary/visual placeholders; use `--allow-incomplete` only for an explicitly requested draft |
@@ -1959,11 +1967,12 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/combined_kb.py" <<'AGENT_LAZYPACK_
 
 from __future__ import annotations  # "X | None" hints on Python 3.9 tooling
 
+import sys
+import os
+import re
+import json
 import argparse
 import datetime
-import json
-import os
-import sys
 import tempfile
 from pathlib import Path
 
@@ -2010,6 +2019,9 @@ def _collect_visual_items(
     dpi: int,
     visual: str,
     vlm_mode: str | None,
+    vector_threshold: int = vlm_prep.VECTOR_DRAW_THRESHOLD,
+    vector_pages: bool = True,
+    raw_figures: bool = False,
 ) -> tuple[list[dict], bool, float]:
     doc = vlm_prep.fitz.open(str(pdf_path))
     try:
@@ -2021,27 +2033,19 @@ def _collect_visual_items(
         if scanned or vlm_mode == "pages" or (visual == "force" and vlm_mode is None):
             return vlm_prep.render_pages(doc, stem, str(assets_dir), dpi), scanned, avg_chars
 
-        items = vlm_prep.extract_figures(doc, stem, str(assets_dir))
-        captured_pages = {item["page"] - 1 for item in items}
-        vector_items = vlm_prep.extract_vector_chart_pages(
-            doc,
-            stem,
-            str(assets_dir),
-            dpi,
-            vlm_prep.VECTOR_DRAW_THRESHOLD,
-            captured_pages,
-        )
-        items.extend(vector_items)
-        captured_pages.update(item["page"] - 1 for item in vector_items)
-        caption_items = vlm_prep.render_caption_pages(
-            doc,
-            stem,
-            str(assets_dir),
-            dpi,
-            vlm_prep.exhibit_caption_pages(doc),
-            captured_pages,
-        )
-        items.extend(caption_items)
+        assets = str(assets_dir)
+        items = vlm_prep.extract_figures(doc, stem, assets, raw=raw_figures)
+        if vector_pages:
+            # Charts drawn as vectors have no embedded image; render those pages, then
+            # any page whose text carries an Exhibit/Figure caption but still has no image.
+            find_drawn = vlm_prep.extract_vector_chart_pages
+            backfill = vlm_prep.render_caption_pages
+            seen = {item["page"] - 1 for item in items}
+            drawn = find_drawn(doc, stem, assets, dpi, vector_threshold, seen)
+            items.extend(drawn)
+            seen.update(item["page"] - 1 for item in drawn)
+            captioned = vlm_prep.exhibit_caption_pages(doc)
+            items.extend(backfill(doc, stem, assets, dpi, captioned, seen))
 
         if vlm_mode == "both":
             items.extend(vlm_prep.render_pages(doc, stem, str(assets_dir), dpi))
@@ -2058,6 +2062,22 @@ def _frontmatter(meta: dict, visual_items: int) -> str:
         f"visual_items: {visual_items}",
     ]
     return "\n".join(lines)
+
+
+# A short line that opens with a numbered exhibit/figure label is a caption: promote it to a
+# heading so English reports (which have no 第X章 markers) still get a navigable outline.
+CAPTION_LINE = re.compile(
+    r"^(?:exhibit|figure|fig\.|box|table|chart)\s*\d+(?:\.\d+)*[a-z]?(?!\w)"
+    r"|^(?:圖表|圖|表)\s*[0-9０-９一二三四五六七八九十]+(?![0-9０-９])",
+    re.IGNORECASE,
+)
+
+
+def _is_caption(line: str) -> bool:
+    text = line.strip()
+    if not text or len(text) > 60 or text.endswith(("。", ".", "？", "?")):
+        return False
+    return bool(CAPTION_LINE.match(text)) and not any(q in text for q in '"“”')
 
 
 def _page_markdown(page_text: str, page_number: int, convert_chinese: bool) -> list[str]:
@@ -2089,6 +2109,8 @@ def _page_markdown(page_text: str, page_number: int, convert_chinese: bool) -> l
                     "",
                 ]
             )
+        elif _is_caption(line):
+            output.extend([f"### {line.strip()}", ""])
         else:
             output.append(line)
     return output
@@ -2101,9 +2123,12 @@ def build_combined(
     visual: str,
     vlm_mode: str | None,
     convert_chinese: bool,
+    vector_threshold: int = vlm_prep.VECTOR_DRAW_THRESHOLD,
+    vector_pages: bool = True,
+    raw_figures: bool = False,
 ) -> tuple[Path, Path]:
     raw_meta, pages = doc_to_md.extract_pdf(str(pdf_path))
-    pages = doc_to_md.strip_repeated_headers_footers(pages)
+    pages = doc_to_md.strip_repeated_headers_footers(list(pages))  # drop running heads and page numbers
     meta = doc_to_md.pdf_meta_to_dict(raw_meta, str(pdf_path))
     meta["pages"] = len(pages)
     if convert_chinese and doc_to_md.simplified_share("\n".join(pages)) < doc_to_md.SIMPLIFIED_SHARE:
@@ -2120,6 +2145,9 @@ def build_combined(
         dpi,
         visual,
         vlm_mode,
+        vector_threshold=vector_threshold,
+        vector_pages=vector_pages,
+        raw_figures=raw_figures,
     )
     by_page: dict[int, list[dict]] = {}
     for item in visual_items:
@@ -2177,10 +2205,17 @@ def build_combined(
 def main() -> int:
     parser = argparse.ArgumentParser(description="產生圖文依來源頁相鄰的單一 PDF 知識庫 Markdown")
     parser.add_argument("input", help="PDF 路徑")
-    parser.add_argument("-o", "--output", default=None, help="輸出資料夾")
+    parser.add_argument("-o", "--output", help="輸出資料夾", default=None)
     parser.add_argument("--dpi", type=int, default=150, help="視覺頁面渲染 DPI")
     parser.add_argument("--visual", choices=["auto", "force", "off"], default="auto")
     parser.add_argument("--vlm-mode", choices=["auto", "pages", "figures", "both"], default=None)
+    gate = vlm_prep.VECTOR_DRAW_THRESHOLD
+    parser.add_argument("--vector-threshold", metavar="N", type=int, default=gate,
+                        help=f"一頁向量線條數到 N 就當圖表頁整頁存圖（預設 {gate}）")
+    parser.add_argument("--no-vector-pages", help="只抽內嵌圖片，不偵測向量圖表頁、不依圖表標題補抓",
+                        action="store_true")
+    parser.add_argument("--raw-figures", help="內嵌圖片直接取原檔（透明背景可能變黑）",
+                        action="store_true")
     parser.add_argument("--no-convert-chinese", help="不做簡轉繁，保留原文用字",
                         action="store_true")
     parser.add_argument("--ocr", default="off", choices=["auto", "force", "off"],
@@ -2214,6 +2249,9 @@ def main() -> int:
         args.visual,
         args.vlm_mode,
         not args.no_convert_chinese,
+        vector_threshold=args.vector_threshold,
+        vector_pages=not args.no_vector_pages,
+        raw_figures=args.raw_figures,
     )
     print(f"[DONE] Combined Markdown: {md_path}")
     print(f"[DONE] Manifest: {manifest_path}")
@@ -2262,8 +2300,8 @@ ANYDOC_EXTS = {
 }
 SCANNED_CHARS_PER_PAGE = 80
 VECTOR_DRAW_THRESHOLD = 25
-MIN_IMG_WIDTH = 250
-MIN_IMG_HEIGHT = 200
+# An embedded image smaller than this, or stretched thinner than 1:8, is treated as decoration.
+MIN_IMG_WIDTH, MIN_IMG_HEIGHT = 250, 200
 MIN_IMG_AREA = 80000
 MAX_ASPECT_RATIO = 8
 INSTALLED_DOC_TO_MD = Path.home() / ".codex" / "doc-to-md" / "doc-to-md-text"
@@ -2278,6 +2316,18 @@ def script_dir() -> Path:
 def run(cmd: list[str]) -> int:
     print("[RUN] " + " ".join(str(x) for x in cmd), flush=True)
     return subprocess.call(cmd)
+
+
+def vision_flags(args: argparse.Namespace) -> list[str]:
+    """Chart-detection switches shared by vlm_prep.py and combined_kb.py."""
+    flags: list[str] = []
+    if args.vector_threshold is not None:
+        flags += ["--vector-threshold", str(args.vector_threshold)]
+    if args.no_vector_pages:
+        flags.append("--no-vector-pages")
+    if args.raw_figures:
+        flags.append("--raw-figures")
+    return flags
 
 
 def installed_or_script(installed: tuple[Path, ...], script: Path) -> Optional[list[str]]:
@@ -2319,7 +2369,7 @@ def pdf_signals(path: Path) -> dict:
     embedded_figures = 0
     vector_pages = 0
     caption_pages = 0
-    caption_re = re.compile(r"^(exhibit|figure|圖表?|表)\s*\w", re.IGNORECASE)
+    caption_re = re.compile(r"^(?:exhibit|figure|圖表?|表)\s*\w", re.I)
 
     for i in range(sample):
         page = doc[i]
@@ -2424,6 +2474,7 @@ def run_batch(args: argparse.Namespace, folder: Path, out_dir: Path,
                 cmd += ["--output-mode", "combined"]
             if args.vlm_mode:
                 cmd += ["--vlm-mode", args.vlm_mode]
+            cmd += vision_flags(args)
         if args.no_convert_chinese:
             cmd.append("--no-convert-chinese")
         if args.bundled_only:
@@ -2472,6 +2523,12 @@ def main() -> int:
         help="Override VLM mode when VLM is used",
     )
     parser.add_argument("--dpi", type=int, default=150, help="VLM page render DPI")
+    parser.add_argument("--vector-threshold", metavar="N", type=int, default=None,
+                        help="圖表頁判定門檻：一頁的向量線條數到 N 就整頁存圖（預設 25；漏抓圖表時調低到 20）")
+    parser.add_argument("--no-vector-pages", help="不偵測向量畫成的圖表頁，也不依 Exhibit／Figure 標題補抓，只抽內嵌圖片",
+                        action="store_true")
+    parser.add_argument("--raw-figures", help="內嵌圖片直接取原檔（透明背景可能變黑）；預設改用白底重繪",
+                        action="store_true")
     parser.add_argument(
         "--no-convert-chinese",
         help="Pass through to doc_to_md.py",
@@ -2552,7 +2609,7 @@ def main() -> int:
             print(f"[ERROR] Missing VLM converter. Checked {INSTALLED_VLM_TO_MD} and {vlm_script}", file=sys.stderr)
             return 1
         mode = args.vlm_mode or "auto"
-        exit_codes.append(run(vlm_base + ["--mode", mode, "--dpi", str(args.dpi), str(input_path), "-o", str(out_dir)]))
+        exit_codes.append(run(vlm_base + ["--mode", mode, "--dpi", str(args.dpi), *vision_flags(args), str(input_path), "-o", str(out_dir)]))
         return max(exit_codes)
 
     if is_text_doc:
@@ -2626,6 +2683,7 @@ def main() -> int:
         ]
         if args.vlm_mode:
             combined_cmd.extend(["--vlm-mode", args.vlm_mode])
+        combined_cmd.extend(vision_flags(args))
         if args.no_convert_chinese:
             combined_cmd.append("--no-convert-chinese")
         return run(combined_cmd)
@@ -2636,7 +2694,7 @@ def main() -> int:
             print(f"[ERROR] Missing VLM converter. Checked {INSTALLED_VLM_TO_MD} and {vlm_script}", file=sys.stderr)
             return 1
         mode = args.vlm_mode or "pages"
-        exit_codes.append(run(vlm_base + ["--mode", mode, "--dpi", str(args.dpi), str(input_path), "-o", str(out_dir)]))
+        exit_codes.append(run(vlm_base + ["--mode", mode, "--dpi", str(args.dpi), *vision_flags(args), str(input_path), "-o", str(out_dir)]))
         return max(exit_codes)
 
     if not doc_base:
@@ -2654,7 +2712,7 @@ def main() -> int:
             return 1
         mode = args.vlm_mode or "figures"
         print(f"[ROUTE] Visual/chart signals detected: running vlm_prep.py --mode {mode}.", flush=True)
-        exit_codes.append(run(vlm_base + ["--mode", mode, "--dpi", str(args.dpi), str(input_path), "-o", str(out_dir)]))
+        exit_codes.append(run(vlm_base + ["--mode", mode, "--dpi", str(args.dpi), *vision_flags(args), str(input_path), "-o", str(out_dir)]))
     else:
         print("[ROUTE] No visual/chart signals detected: VLM skipped.", flush=True)
 
@@ -6176,6 +6234,54 @@ class EpubTests(unittest.TestCase):
             self.assertIn("正文段落留下來", text)
             for chrome in ("標頭文字", "導覽文字", "腳本文字", "color:red"):
                 self.assertNotIn(chrome, text)
+
+
+
+class ChartSwitchTests(unittest.TestCase):
+    """Chart-detection switches reach combined mode through the router; captions become headings."""
+
+    def _pdf(self, root: Path, lines: int) -> Path:
+        pdf = root / "report.pdf"
+        doc = fitz.open()
+        page = doc.new_page()
+        page.insert_text((72, 60), "Quarterly review PAGE_TEXT " + "C" * 120)
+        page.insert_text((72, 90), "Exhibit 3: Revenue by region")
+        for index in range(lines):
+            y = 130 + index * 3
+            page.draw_line((72, y), (300, y))
+        doc.save(pdf)
+        doc.close()
+        return pdf
+
+    def _combined(self, pdf: Path, out: Path, *flags: str) -> tuple[str, dict]:
+        result = run_script(ROUTER, "--bundled-only", "--output-mode", "combined", *flags,
+                            str(pdf), "-o", str(out))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        markdown = next(out.glob("*_\u5b8c\u6574\u77e5\u8b58\u5eab.md")).read_text(encoding="utf-8")
+        manifest = json.loads(next(out.glob("*_manifest.json")).read_text(encoding="utf-8"))
+        return markdown, manifest
+
+    def test_caption_line_becomes_heading(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            markdown, manifest = self._combined(self._pdf(Path(tmp), 30), Path(tmp) / "out")
+            self.assertIn("### Exhibit 3: Revenue by region", markdown)
+            self.assertGreaterEqual(manifest["visual_items"], 1)
+
+    def test_no_vector_pages_skips_drawn_charts_and_caption_backfill(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _, manifest = self._combined(self._pdf(Path(tmp), 30), Path(tmp) / "out", "--no-vector-pages")
+            self.assertEqual(manifest["visual_items"], 0)
+
+    def test_vector_threshold_is_forwarded(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pdf = self._pdf(root, 10)  # 10 drawn lines: under the default 25
+            _, default = self._combined(pdf, root / "a")
+            _, lowered = self._combined(pdf, root / "b", "--vector-threshold", "5")
+            # Default: only the Exhibit caption pulls the page in. Lowered: the drawing itself does.
+            self.assertEqual([item.get("via") for item in default["items"]], ["caption"])
+            self.assertEqual(len(lowered["items"]), 1)
+            self.assertNotEqual(lowered["items"][0].get("via"), "caption")
 
 
 if __name__ == "__main__":

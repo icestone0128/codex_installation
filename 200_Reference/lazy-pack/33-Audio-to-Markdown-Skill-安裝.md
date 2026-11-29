@@ -83,6 +83,13 @@ audio-to-md "/path/to/audio-or-video.mp4" --local-only
 - `audio_to_md.py`、`audio_to_md_groq.py` 的 Python 內嵌方式。
 - Groq API key、雲端上傳、segments 差異、LazyPack 內嵌與 Groq-first fallback 等踩坑紀錄。
 
+### 2026-11-30 更新：兩條路線的校稿規則統一
+
+- Groq 路線產生的逐字稿骨架，以前附的校稿規則比本機路線少（缺「一次回覆只交一段」、依句中角色挑專有名詞、沒有上網查的工具時全部標記、修改紀錄格式）。現在兩條路線共用 `audio_to_md_split.py` 的同一段規則，只有「文字從哪來」那幾句不同。
+- Groq 路線跑完也會印下一步提示和 `[DONE]` 行。
+- 舊版啟動器的 `--model`（等於 `--local-model`，只影響本機路線）和 `--auto` 照樣接受。
+- Windows 安裝完成的說明改成「把影音檔拖到 `transcribe.bat` 上放開」，SKILL.md 補〈解除安裝〉。
+
 ## 注意事項
 
 - Phase 1 正式轉錄預設 Groq；沒有既有雲端上傳決定時先確認一次，Groq 無法使用或素材要求 local-only 時改用 faster-whisper。
@@ -320,6 +327,7 @@ Groq 只收 flac、mp3、mp4、mpeg、mpga、m4a、ogg、wav、webm；其他格�
 | `--part-min 18` | 分檔時每檔約 N 分鐘 |
 | `--device cpu` | 預設 cpu（跨平台）；有 NVIDIA 可 `cuda` |
 | `--dry-run` | 只印路線與指令，不上傳、不轉錄 |
+| `--model`、`--auto` | 舊版啟動器的寫法照樣接受：`--model` 等於 `--local-model`（只影響本機路線），`--auto` 不改變行為 |
 
 得到一份 `*_逐字稿知識庫.md`（＋ `*_manifest.json`）。
 
@@ -418,6 +426,15 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/check_proofread.py" "<原稿.m
 | 影片轉不出聲音 | 確認影片有音軌；faster-whisper 內含 PyAV 可直接抽，不需系統 ffmpeg |
 | 多人對話分不出講者 | Whisper 不做語者分離；Phase 2 由當前 Agent 依語氣／內容標講者 |
 | 轉錄出的 MD 檔太短、只有十幾分鐘（或少於實際長度） | **檢查音訊下載的完整性**。這通常不是 Groq/Whisper 限制，而是下載腳本（如使用 `curl`）在下載大檔案時遇到網路中斷。但轉碼工具（如 `ffmpeg`）仍會成功將截斷後的檔案轉成 MP3 且不報錯。解法：在下載腳本中比對 `Content-Length` Headers 以確保檔案大小完全一致，或使用自動重試機制。 |
+
+## 解除安裝
+
+本機引擎可以整個移除，技能本身（共用主版本）不受影響，之後重跑安裝器就能裝回來。
+
+- Mac：把 `~/.codex/audio-to-md/` 整個移到垃圾桶（裡面有 venv、啟動器與雲端上傳同意檔）。若安裝時在 `~/.zshrc`（或 `~/.bash_profile`、`~/.bashrc`）加過 `# audio-to-md` 那兩行 PATH，一併刪掉；有共用 loader 的電腦不會加這兩行。
+- Windows：刪掉 `%USERPROFILE%\.audio-to-md\` 資料夾；桌面若有放 `transcribe.bat` 也一起刪。
+- 本機模型（約 1.5 GB）在 HuggingFace 快取：`~/.cache/huggingface/hub/` 底下名稱含 `faster-whisper-large-v3-turbo` 的資料夾（Windows 在 `%USERPROFILE%\.cache\huggingface\hub\`）。其他工具也可能共用這個快取，確定沒在用再刪。
+- Groq 的 API key 存在 `~/.codex/secrets/`，其他技能也會用到，解除安裝時不要刪。
 AGENT_LAZYPACK_AUDIO_TO_MD_SKILL_MD_0E95F5A366
 
 # audio-to-md/references/execution-notes.md
@@ -839,7 +856,7 @@ import os
 import re
 import sys
 
-from audio_to_md_split import DEFAULT_PART_MIN, DEFAULT_SPLIT_MIN, write_transcripts
+from audio_to_md_split import DEFAULT_PART_MIN, DEFAULT_SPLIT_MIN, proofread_header, write_transcripts
 
 # === Windows 中文輸出修正（v: cp1252 fix）===
 # Windows 預設 stdout 編碼為 cp1252，輸出中文（argparse --help / log 進度）會 UnicodeEncodeError。
@@ -919,31 +936,7 @@ def build_scaffold(stem: str, source: str, model: str, language: str,
             f"> **只校「這一個檔」**，校完換下一個 part；最後依 part 順序首尾相接＝完整稿。"
             f"做法見 `{part_info['guide']}`。\n\n"
         )
-    head += (
-        "> [!danger] 校稿鐵律：逐字主體零刪改、禁摘要（最重要，先讀）\n"
-        "> 這份逐字稿可能很長。Phase 2 **只做校稿、不做摘要**——\n"
-        "> 1. **逐字主體 100% 保留**：每一個 `**[時間戳]**` 行都必須留著，內容一字不刪、不合併、不改寫、不潤飾成書面語。校稿能動的只有：簡體→繁體、錯字、標點、合理斷句、（多人時）句首標講者。\n"
-        "> 2. **禁止用摘要代替逐字**：不可以把一段話濃縮成幾句「代替」原文。摘要只能**額外**寫進每段的「段落摘要」欄，原始逐字照樣全留。\n"
-        "> 3. **必須分段處理（否則會自動截斷成摘要）**：一次只處理一個 `## ⏱ 時間段`、用 Edit 逐段填，**禁止一次重寫全文**——長稿單趟輸出會撞長度上限，AI 就會偷偷改用摘要、掉時間戳。\n"
-        "> 4. **完工自檢（雙指標）**：(a) 校稿後 `**[` 行數必須 **≥ 原稿、且 ≥ 本檔開頭 YAML 的 `segments` 值**（只會因斷句變多、不該變少）；(b) 校稿後中文字元數必須 **≥ 原稿 ×0.95**（簡繁／標點只增不減）。任一段字數掉 >10%＝摘要了，重做該段。用 `scripts/check_proofread.py <原稿> <校稿> --final` 檢查，RESULT=PASS 才算完成。\n"
-        "> 5. **一次只輸出一段**：用 Edit 逐段填，同一次回覆只能涵蓋一個 `## ⏱ 時間段`；嚴禁同次塞多段（多段＝撞上限＝被截成摘要）。斷句＝只加標點換行、不增刪換任何一字（語助詞、重複、口頭禪全留）。\n"
-        "> 6. **不覆寫原檔**：校稿存到新檔 `_校稿.md`，保留原始骨架供自檢對拍。\n\n"
-    )
-    head += (
-        "> [!info] 這份還沒完成——本地 Whisper 已把「聲音」轉成字，等當前 Agent 來「理解」\n"
-        "> Phase 1（本地、0 token）已完成轉錄。請在 Codex、Claude 或 AntiGravity 任一當前 Agent 裡做 Phase 2：\n"
-        "> 1) **校稿**：簡體→繁體（台灣用語）、修錯字、加標點、合理斷句（**不要改變語意**）。\n"
-        "> 2) 把每段的 `段落摘要` 空格填好。3) 最後補「全篇重點 / 待辦 / 金句」。\n"
-        "> 這一步花的 token 很少——重活（聽打）本地免費做掉了。\n\n"
-    )
-    head += (
-        "> [!tip] 兩層校稿（語感層 + 專名查證層）\n"
-        "> **Layer 1 語感校稿（鐵律不變）**：簡繁轉換、錯字、標點、斷句、（多人時）標講者。**禁止**憑空改寫或新增講者沒說的內容；聽不清標「（聽不清）」。\n"
-        "> **Layer 2 專名查證（解決「自信地把生僻專名聽成同音常見詞」，如 企業重心→勤業眾信、Tina Selig→Seelig）**：\n"
-        "> 用**語法角色**而非信心分數篩候選——句子主語且後接需行為者的動詞／後接稱謂類別詞（XX 教授・公司・遊戲・書）／前有「叫做」「就是」引介／你對其真實性沒高把握的人名地名品牌書名機構／標了 🔸 的片段。\n"
-        "> 篩出候選（通常 5-20 個）逐一 **WebSearch 查證**：查到更可信版本→修正並**留痕**`（查證：原「企業重心」→「勤業眾信」）`；查不到→保留原字並標 `⚠️ 專名待查證`；無 WebSearch 可用→全部標 `⚠️ 專名待查證`，**不要憑空猜改**。修正必須有外部依據＋留痕。\n"
-        "> 🔸 = Phase 1 模型對該片段信心較低（avg_logprob 偏低），請**優先複核**。\n\n"
-    )
+    head += proofread_header("local")
 
     # 依時間切段
     body = ""
@@ -1290,7 +1283,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--language", default="auto")
     parser.add_argument("--groq-model", default="whisper-large-v3-turbo")
-    parser.add_argument("--local-model", default="large-v3-turbo")
+    parser.add_argument("--local-model", "--model", dest="local_model", default="large-v3-turbo",
+                        help="Local faster-whisper model; --model is the older name and only affects the local route.")
     parser.add_argument("--chunk-min", type=positive_int, default=6)
     parser.add_argument(
         "--prompt",
@@ -1308,6 +1302,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--split-min", type=non_negative_int, default=35)
     parser.add_argument("--part-min", type=positive_int, default=18)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--auto", action="store_true",
+                        help="Accepted for older launchers; routing is automatic either way.")
     return parser
 
 
@@ -1390,7 +1386,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from audio_to_md_split import DEFAULT_PART_MIN, DEFAULT_SPLIT_MIN, write_transcripts
+from audio_to_md_split import DEFAULT_PART_MIN, DEFAULT_SPLIT_MIN, proofread_header, write_transcripts
 
 GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 DEFAULT_MODEL = "whisper-large-v3-turbo"
@@ -1611,25 +1607,7 @@ def build_scaffold(
             f"> **只校「這一個檔」**，校完換下一個 part；最後依 part 順序首尾相接＝完整稿。"
             f"做法見 `{part_info['guide']}`。\n\n"
         )
-    head += (
-        "> [!danger] 校稿鐵律：逐字主體零刪改、禁摘要（最重要，先讀）\n"
-        "> Groq 已完成 Phase 1 雲端 STT。從這一刻開始，後續流程與本機 Whisper 產出的骨架完全相同：Phase 2 只做校稿、摘要欄與重點欄；不得用摘要取代時間戳逐字主體。\n"
-        "> 1. **逐字主體 100% 保留**：每一個 `**[時間戳]**` 行都必須留著，內容一字不刪、不合併、不改寫、不潤飾成書面語。校稿能動的只有：簡繁、確證錯字、標點、合理斷句、（多人時）句首標講者。\n"
-        "> 2. **禁止用摘要代替逐字**：摘要只能額外寫進每段的「段落摘要」欄，原始逐字照樣全留。\n"
-        "> 3. **分段處理**：一次只處理一個 `## ⏱ 時間段`，禁止一次重寫長稿全文。\n"
-        "> 4. **完工自檢**：校稿後 `**[` 行數必須 >= 原稿、且 >= YAML `segments`；校稿後中文字元數應 >= 原稿 ×0.95；任一段字數掉 >10% 重做該段。用 `scripts/check_proofread.py <原稿> <校稿> --final` 檢查，RESULT=PASS 才算完成。\n"
-        "> 5. **不覆寫原檔**：校稿存到新檔 `_校稿.md`，保留原始骨架供自檢對拍。\n\n"
-        "> [!warning] 雲端 STT 邊界\n"
-        "> 這一路線會把音訊/影片上傳到 Groq。只有在使用者接受雲端轉錄時使用；"
-        "不適合雲端處理的內容需改走本機轉錄流程。\n\n"
-        "> [!info] 這份還沒完成——Groq 已把「聲音」轉成字，等當前 Agent 來「理解」\n"
-        "> 1) **校稿**：簡繁、修錯字、加標點、合理斷句（不要改變語意）。\n"
-        "> 2) 把每段的 `段落摘要` 空格填好。3) 最後補「全篇重點 / 待辦 / 金句」。\n\n"
-        "> [!tip] 兩層校稿（語感層 + 專名查證層）\n"
-        "> **Layer 1 語感校稿**：簡繁轉換、錯字、標點、斷句、（多人時）標講者。**禁止**憑空改寫或新增講者沒說的內容；聽不清標「（聽不清）」。\n"
-        "> **Layer 2 專名查證**：人名、地名、品牌、書名、機構、技術名詞等，若不確定就查證；查到更可信版本才修正並留痕，查不到就標 `⚠️ 專名待查證`。\n"
-        "> 🔸 = Groq 回傳的 avg_logprob 偏低的片段，請**優先複核**；低信心不是刪改許可。\n\n"
-    )
+    head += proofread_header("groq")
     body = ""
     chunk_sec = max(1, int(chunk_min)) * 60
     cur_chunk = -1
@@ -1720,6 +1698,14 @@ def process(args: argparse.Namespace) -> int:
     else:
         log(f"   • 逐字稿骨架：{out_dir / written[0][0]}")
     log(f"   • Groq JSON：{json_path}")
+    log("")
+    if result["split"]:
+        log("👉 接著做 Phase 2：part 檔一份一份交給當前 Agent 校稿，全部校完再依序接起來。")
+        log('   每份都說：「幫我校稿這份逐字稿，逐字保留、不要摘要、每個時間戳都留著：<part 路徑>」')
+    else:
+        log("👉 接著做 Phase 2：在當前 Codex、Claude 或 AntiGravity 裡說")
+        log(f'   「幫我校稿並完成這份逐字稿知識庫（逐字保留、不要摘要、時間戳都留著）：{out_dir / written[0][0]}」')
+    log(f"[DONE] Phase 1 done. output dir: {out_dir}")
     return 0
 
 
@@ -1768,6 +1754,9 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_split.py" <<'AGENT_L
 
 規則：轉錄時長超過 split_min 分鐘時，依 part_min（對齊到 chunk_min 的倍數）切成多個短檔，
 另寫一份給人看的「長稿校稿說明」；split_min 為 0 時不分檔。
+
+這裡也放兩條路線共用的骨架開頭（校稿規則與兩層校稿），只有「Phase 1 文字從哪來」那幾句依引擎不同，
+避免一條路線的規則改了、另一條沒跟上。
 """
 from __future__ import annotations
 
@@ -1873,6 +1862,72 @@ def write_transcripts(
         "written": written,
         "guide": guide_name if do_split else None,
     }
+
+
+# ── 兩條路線共用的骨架開頭 ─────────────────────────────────────────────
+# 骨架裡的佔位字「（當前 Agent 將填入」與留痕格式「（查證：原「…」→「…」）」是
+# check_proofread.py 判斷的依據，改字前先改那支檢查器。
+
+_RULES = (
+    "> [!danger] 先讀這一段：逐字稿只校不縮\n"
+    "> 稿子可能很長，Phase 2 的工作是**校對**，不是寫摘要。\n"
+    "> 1. **每一行時間戳都留著**：`**[時間戳]**` 開頭的行一行都不能少，行內的話不刪、不併到別行、"
+    "不改寫成書面語。能改的只有五件事：簡體轉繁體、確定是錯的字、標點、斷句、多人對話時在句首標講者。\n"
+    "> 2. **摘要是加上去的，不是換上去的**：重點只寫在每段的「段落摘要」欄，原本的逐字一句都不拿掉。\n"
+    "> 3. **一段一段改**：每次只動一個 `## ⏱ 時間段`，用 Edit 逐段處理；不要整份重寫——"
+    "長稿一次輸出會碰到長度上限，模型就會悄悄改成摘要、時間戳也跟著掉。\n"
+    "> 4. **一次回覆只交一段**：同一次回覆不塞兩段以上。斷句只加標點和換行，不增、不減、不換任何字，"
+    "語助詞、重複、口頭禪都照留。\n"
+    "> 5. **收尾自檢兩個數字**：校稿後 `**[` 開頭的行數不能少於原稿，也不能少於開頭 YAML 的 `segments`；"
+    "中文字數至少是原稿的 0.95 倍，任何一段少了一成以上就是被縮寫了，那段重做。"
+    "跑 `scripts/check_proofread.py <原稿> <校稿> --final`，看到 RESULT=PASS 才算完成。\n"
+    "> 6. **另存新檔**：校好的版本存成 `_校稿.md`，原始骨架留著給自檢比對。\n\n"
+)
+
+_SOURCE = {
+    "local": (
+        "> [!info] Phase 1 已在本機做完，接下來交給當前 Agent\n"
+        "> 本機 faster-whisper 已把聲音轉成文字（沒有上傳、不花 token）。"
+        "接著在 Codex、Claude 或 AntiGravity 裡做 Phase 2：\n"
+    ),
+    "groq": (
+        "> [!warning] 這份是雲端轉錄的\n"
+        "> 音訊或影片已上傳到 Groq 轉成文字。只在使用者同意雲端轉錄時走這條路；"
+        "不能上傳的素材請改用本機轉錄（`--local-only`）。\n\n"
+        "> [!info] Phase 1 已由 Groq 做完，接下來交給當前 Agent\n"
+        "> 之後的步驟和本機轉錄出來的骨架完全一樣，在 Codex、Claude 或 AntiGravity 裡做 Phase 2：\n"
+    ),
+}
+
+_TODO = (
+    "> 1) 校對：簡轉繁（台灣用語）、改錯字、補標點、斷句，意思不能變。\n"
+    "> 2) 填好每段的「段落摘要」。3) 最後寫「全篇重點／待辦／金句」。\n\n"
+)
+
+_TWO_LAYERS = (
+    "> [!tip] 兩層校對：先順語句，再查專有名詞\n"
+    "> **第一層（語句）**：簡繁、錯字、標點、斷句、講者。不替講者補話、不改寫他沒說的內容；"
+    "聽不清楚就標「（聽不清）」。\n"
+    "> **第二層（專有名詞）**：轉錄最常出錯的是把少見的名字自信地寫成發音相近的常見詞。"
+    "挑候選時看這個詞在句子裡扮演什麼角色，不是看信心分數："
+    "當主詞而且後面接的是要人去做的動作、後面跟著「教授／公司／遊戲／書」這類身分或類別、"
+    "前面有「叫做」「就是」帶出來、你自己也不確定真的存在的人名地名品牌書名機構，以及標了 🔸 的片段。\n"
+    "> 候選通常有 5 到 20 個，逐一上網查：查到更可信的寫法才改，並留下紀錄，"
+    "例如 `（查證：原「蒙特梭力」→「蒙特梭利」）`；查不到就保留原字，標 `⚠️ 專名待查證`；"
+    "沒有上網查的工具就全部標 `⚠️ 專名待查證`，不要憑感覺改。每一處修改都要有外部依據和紀錄。\n"
+)
+
+_LOWCONF = {
+    "local": "> 🔸 表示 Whisper 對這一句把握較低（avg_logprob 偏低），先看這些句子。\n\n",
+    "groq": "> 🔸 表示 Groq 回傳的 avg_logprob 偏低，先看這些句子；把握低不代表可以刪改。\n\n",
+}
+
+
+def proofread_header(engine: str) -> str:
+    """骨架開頭的校稿規則；engine 是 "local"（faster-whisper）或 "groq"。"""
+    if engine not in _SOURCE:
+        raise ValueError(f"unknown engine: {engine}")
+    return _RULES + _SOURCE[engine] + _TODO + _TWO_LAYERS + _LOWCONF[engine]
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_TO_MD_SPLIT_PY_8E40B69ABA
 
 # audio-to-md/scripts/check_proofread.py
@@ -2335,10 +2390,9 @@ echo.
 echo This install has TWO parts (both needed):
 echo.
 echo [Part 1 - local engine] Done (this is what install.bat did).
-echo    Easiest use:
-echo    Directly double click the batch launcher in the skill directory:
+echo    Easiest use: drag a video/audio file ONTO the launcher and release:
 echo    --^> scripts\transcribe.bat
-echo    Then drag your video/audio file onto it and press Enter.
+echo    Double-clicking the launcher alone does not pick a file.
 echo    Material that must not be uploaded: run audio-to-md.bat --local-only "file" instead.
 echo.
 echo [Part 2 - three-agent shared skill]
@@ -3263,6 +3317,58 @@ class LocalScaffoldTests(unittest.TestCase):
         source = (SCRIPTS / "audio_to_md.py").read_text(encoding="utf-8")
         self.assertIn('"engine": "faster-whisper"', source)
         self.assertNotIn("弱機可改 small", source)
+
+
+
+class ScaffoldParityTests(unittest.TestCase):
+    """兩條路線的骨架要帶同一套校稿規則；以前 Groq 版少了好幾條。"""
+
+    KEY_RULES = ("一次回覆只交一段", "（查證：原「", "⚠️ 專名待查證", "沒有上網查的工具",
+                 "check_proofread.py", "_校稿.md", "看這個詞在句子裡扮演什麼角色")
+
+    def test_both_engines_share_every_rule(self):
+        for engine in ("local", "groq"):
+            header = split.proofread_header(engine)
+            for rule in self.KEY_RULES:
+                self.assertIn(rule, header, f"{engine} 少了：{rule}")
+        self.assertIn("Groq", split.proofread_header("groq"))
+        self.assertNotIn("上傳到 Groq", split.proofread_header("local"))
+        with self.assertRaises(ValueError):
+            split.proofread_header("other")
+
+    def test_groq_scaffold_uses_shared_header(self):
+        segs = [{"start": 0.0, "end": 2.0, "text": "一句", "avg_logprob": -0.1}]
+        md = groq.build_scaffold("d", "d.m4a", "m", "zh", 2.0, segs, 6)
+        self.assertIn(split.proofread_header("groq"), md)
+
+    def test_local_scaffold_uses_shared_header(self):
+        try:
+            import audio_to_md as local
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"audio_to_md 匯入失敗：{exc}")
+        segs = [{"start": 0.0, "end": 2.0, "text": "一句", "avg_logprob": -0.1}]
+        md = local.build_scaffold("d", "d.m4a", "m", "zh", 2.0, segs, 6)
+        self.assertIn(split.proofread_header("local"), md)
+
+    def test_groq_run_ends_with_next_step_and_done_line(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        audio = tmp / "talk.m4a"
+        audio.write_bytes(b"fake")
+        data = {"duration": 120.0, "language": "zh", "segments": make_segments(2)}
+        args = groq.build_parser().parse_args([str(audio), "-o", str(tmp / "out")])
+        buf = io.StringIO()
+        with mock.patch.object(groq, "transcribe_groq", return_value=data), redirect_stdout(buf):
+            self.assertEqual(groq.process(args), 0)
+        out = buf.getvalue()
+        self.assertIn("Phase 2", out)
+        self.assertIn("[DONE] Phase 1 done.", out.strip().splitlines()[-1])
+
+    def test_router_accepts_older_flags(self):
+        result = run_router(["talk.m4a", "--local-only", "--dry-run", "--auto", "--model", "large-v3"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        local_line = next(l for l in result.stdout.splitlines() if "audio_to_md.py" in l)
+        self.assertIn("--model large-v3", local_line)
 
 
 class LauncherTests(unittest.TestCase):
