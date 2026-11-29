@@ -1809,9 +1809,9 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <片資
 上游子技能 `agent/skills/codex-review/`：請 Codex CLI 當外部唯讀審核者。2026-11-27 作者決定採用，模型用全域預設，不用上游指定的 `gpt-6.2-astra`。怎麼寫提問檔、意見回來怎麼處理，照子技能與它的 `references/prompt-templates.md`；本 skill 另外固定：
 
 - **什麼時候送**：每支片交給人看完整成片之前（人工關卡 3 之前，附台詞字卡、每秒一格總表與自審結果）；劇本定稿前可以先送一輪；改共用工具、要推送公開內容（例如 LazyPack）之前也送。台詞字卡用 `media-asset-kit` 的 `film_subs.py --cards` 從 `out/post/edl.json` 產生（鏡號、角色、台詞，同音字已換回正字）；Mac 的每秒一格總表在 `out/review/qa/framecheck/`，其他電腦照〈自審與拍攝的實測補充〉跑 `framecheck.py`。
-- **怎麼送**（Claude、AntiGravity 是主 Agent 時）：上游 `tools/codex_review.py` 只用標準函式庫，一律帶 `--model gpt-6.1-terra`：
+- **怎麼送**（Claude、AntiGravity 是主 Agent 時）：上游 `tools/codex_review.py` 只用標準函式庫，一律帶 `--model gpt-6.1-sol`：
   ```bash
-  python3 "$MEDIA_KIT_HOME/h3/upstream/tools/codex_review.py" --model gpt-6.1-terra \
+  python3 "$MEDIA_KIT_HOME/h3/upstream/tools/codex_review.py" --model gpt-6.1-sol \
     --ask <提問檔.md> --attach <檔案1> <檔案2> … --image <總表1.jpg> <總表2.jpg> … --name <主題> --outdir <片資料夾>/review/codex
   ```
   `--attach`、`--image` 各寫一次、後面接全部檔案：重複寫只會留下最後一組（2026-11-27 實測，Codex 回報少看了附件）；總表分好幾張就全附。第二輪起加 `--with-prev`，Codex 才知道上一輪說過什麼；思考強度預設 medium，要更深才加 `--effort high`（一輪約 3–6 分鐘，背景執行）。Windows 的 `codex_review.cmd` 在 Mac 不用。
