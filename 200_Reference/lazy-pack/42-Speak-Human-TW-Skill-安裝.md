@@ -823,9 +823,9 @@ cat > "{{SYNC_ROOT}}/skills/speak-human-tw/evals/benchmark.md" <<'AGENT_LAZYPACK
 | 人工戲劇（罐頭式反應鏡頭、戲劇性短句） | 27 | 12, 15 |
 AGENT_LAZYPACK_SPEAK_HUMAN_TW_EVALS_BENCHMARK_MD_FCA768D63F
 
-# speak-human-tw/evals/results-v1.4.0-local.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/speak-human-tw/evals/results-v1.4.0-local.md")"
-cat > "{{SYNC_ROOT}}/skills/speak-human-tw/evals/results-v1.4.0-local.md" <<'AGENT_LAZYPACK_SPEAK_HUMAN_TW_EVALS_RESULTS_V1_4_0_LOCAL_MD_A3D8223C55'
+# speak-human-tw/evals/results-v1.4.0-local-20261129.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/speak-human-tw/evals/results-v1.4.0-local-20261129.md")"
+cat > "{{SYNC_ROOT}}/skills/speak-human-tw/evals/results-v1.4.0-local-20261129.md" <<'AGENT_LAZYPACK_SPEAK_HUMAN_TW_EVALS_RESULTS_V1_4_0_LOCAL_20261129_MD_F33E02784B'
 # 評測結果：v1.4.0 加本機改寫（2026-11-29）
 
 - 日期：2026-11-29
@@ -857,7 +857,7 @@ cat > "{{SYNC_ROOT}}/skills/speak-human-tw/evals/results-v1.4.0-local.md" <<'AGE
 - SF-23：照互動模式把兩句空話列進「建議整句刪除」清單，正文與數據句逐字保留。
 
 原始輸出與逐條判分表留在專案草稿區（不進技能）：`codex_installation/100_Todo/drafts/speak-human-tw-eval-20261129/`。
-AGENT_LAZYPACK_SPEAK_HUMAN_TW_EVALS_RESULTS_V1_4_0_LOCAL_MD_A3D8223C55
+AGENT_LAZYPACK_SPEAK_HUMAN_TW_EVALS_RESULTS_V1_4_0_LOCAL_20261129_MD_F33E02784B
 
 # speak-human-tw/evals/run-eval.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/speak-human-tw/evals/run-eval.md")"
@@ -884,6 +884,8 @@ cat > "{{SYNC_ROOT}}/skills/speak-human-tw/evals/run-eval.md" <<'AGENT_LAZYPACK_
 ## 快速自查（單模型）
 
 改規則後的最小回歸。開一個乾淨 session（不要帶入本 repo 以外的寫作規則）：
+
+> 本機規定：改了詞表或規則就必跑，結果存檔的檔名與通過門檻見 [../references/agent-adapters.md](../references/agent-adapters.md)〈更新上游版本的做法〉第 2 步。
 
 ```
 讀取 SKILL.md 與 references/ 全部檔案，然後逐條處理 evals/benchmark.md 的用例：
@@ -968,7 +970,12 @@ git clone --depth 1 https://github.com/Raymondhou0917/speak-human-tw.git /tmp/sp
 diff -r /tmp/speak-human-tw-upstream/references "$HOME/.claude/skills/speak-human-tw/references"
 ```
 
-比對後只覆蓋 `SKILL.md`、`references/`、`evals/benchmark.md`、`evals/run-eval.md`，覆蓋完重新補上「參考導航」的本檔連結，並更新上表的版本與 commit。更新屬於全域 skill 異動，仍須依 `AGENTS.md` 同步 LazyPack 與 Obsidian 全域 Skills 索引。
+比對範圍只有 `SKILL.md`、`references/`、`evals/benchmark.md`、`evals/run-eval.md`。照下面的順序做：
+
+1. **逐段合併，不整份覆蓋**：上一段列的本機改寫處保留本機版本；上游新增或改動的段落用自己的話併進來，再重新確認「參考導航」仍有本檔連結，並更新上表的版本與 commit。
+2. **改了詞表或規則就必跑評測**（2026-11-29 Arry 決定）：只要這次動到 `SKILL.md` 的規則、`references/patterns.md`、`references/taiwan-localization.md` 或其他會改變改寫結果的檔，提交前一定照 [../evals/run-eval.md](../evals/run-eval.md)〈快速自查〉在乾淨 session 跑完 42 條。結果存成 `evals/results-v<上游版本>-local-<YYYYMMDD>.md`，寫明改寫端模型、SF 通過率（目標 ≥ 90%）、SNF 誤殺（目標 0）與非綠用例的處置；有爭議的用例請使用者終判。達不到目標就先修規則再跑，不提交。只改錯字、連結或排版、不影響改寫結果的，可以不跑，但要在提交說明寫「未改規則，未跑評測」。
+3. 動到安全邊界或工具使用規則時，同一輪加跑〈提示注入自查〉。
+4. 更新屬於全域 skill 異動，仍須依 `AGENTS.md` 同步 LazyPack 與 Obsidian 全域 Skills 索引。
 
 ## 三 Agent 執行契約
 
