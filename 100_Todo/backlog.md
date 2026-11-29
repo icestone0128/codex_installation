@@ -150,6 +150,24 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [ ] ElevenLabs `api-default` 備用：要用時先讓 Arry 試聽選 Default 女聲／男聲，寫進 `engines.json` 的 `elevenlabs_default_voice_ids`（Default 聲音 2026-12-31 停用；11-29 Arry 決定等停用後再決定怎麼處理，2027-01 開工時提醒）。瀏覽器路線已實測可用（男 Juin `7Sk22fdUzAroSHJkVoXB`）。
 - [ ] Ming／BreezyVoice runner 只用假指令測過；有 GPU 電腦或 Colab 時實測 `engines.json` 的 `command` 與 `narration_refs`。實測時一併確認 runner 有先把台詞轉成簡體再送 Ming（上游 `make_ming.py` 有做，`voice-reply` 的 runner 要自己做；原專案團隊 11 月的教學影片裡，簡體訓練的配音模型 27 句繁體輸入只有 3 句至少念對一次，轉簡體後 22 句），畫面字幕仍用繁體（11-14）。
 
+## 台灣腔參考音收集（11-29 Arry 要求）
+
+範圍：全部非營利、不給 Ming 用、ElevenLabs 優先（Arry 11-29）。各網站的盤查結果、條款與來源在 `codex_symlink/knowledge/arry-voice-profiles/tw-refs/盤查紀錄/盤查結果.md`。
+
+- 用途：自己聽、留檔（Arry 11-29 12:24 決定），不拿去餵其他 AI 模型。
+- [x] (a) ElevenLabs 排查紀錄（11-29 12:40 完成）：聲音庫篩「中文＋Mandarin (Taiwan)」共 79 個，全部是真人聲音的克隆；免費方案能生成的有 51 個。逐筆紀錄在 `codex_symlink/knowledge/arry-voice-profiles/tw-refs/盤查紀錄/elevenlabs-台灣腔聲音-原始.tsv`。19:3x 聲音庫多了當天新上架的 Joy，現為 80 個（免費可用 52 個）。
+- [x] (a) ElevenLabs 下載：80 個試聽檔全部到齊（11-29 下午 61 個；19:35 Arry 在 Chrome 允許多檔下載後補齊 18 個，並補進當天新上架的 Joy），長度都和網頁播放器一致；表格 `tw-refs/elevenlabs/ElevenLabs台灣腔聲音清單.xlsx`。
+- [x] (a) 其他網站排查紀錄（11-29 14:50）：Breeze Blue 25、Fish Audio 官方 4、Apple 本機 12、Edge 3、Google Cloud 6；結果在 `盤查結果.md`〈其他網站排查〉。
+- [x] (a) Breeze Blue 25 個、Fish Audio 官方 4 個試聽檔已下載（Arry 11-29 14:38 同意），長度核對一致；表格 `tw-refs/breezeblue/BreezeBlue台灣腔聲音清單.xlsx`、`tw-refs/fish/FishAudio台灣腔聲音清單.xlsx`，用 `build_other_tables.py` 產生。Fish 社群上傳的台灣腔聲音約 600 個，多半克隆別人的聲音、無法確認同意，沒收錄。
+- [x] (a) 統一字稿定案（Arry 11-29 15:22）：Breeze Blue「Arry－自信之聲」試聽的 17 秒字稿，存在 `codex_symlink/knowledge/arry-voice-profiles/tw-refs/盤查紀錄/統一字稿.txt`。Apple 14 個、Edge 3 個已生成並聽寫核對，表格在 `tw-refs/apple/`、`tw-refs/edge/`。
+- [x] (a) Apple 美佳高音質（premium）與增強音質（enhanced）：Arry 11-29 19:26 回到電腦前核准後，從系統設定〉閱讀與朗讀〉系統聲音〉聲音 下載（背景點擊無效，改用全螢幕控制點雲朵圖示；系統聲音維持婷婷沒動），用統一字稿生成，聽寫一字不差，Apple 表共 14 個。
+- [x] (a) Edge 雲哲：微軟服務對部分聲音不穩（edge-tts issue #512），11-29 16:13 起背景每 3 分鐘重試，16:43 第 11 次成功，聽寫和統一字稿一字不差，Edge 表已更新。
+- [ ] (a) 有試聽檔的網站（ElevenLabs 免費可用 52 個、Breeze Blue 25 個、Fish／Drama 3 官方 4 個）要不要也用統一字稿再生成一版，等 Arry 決定；ElevenLabs 約 3,200 字額度（Chrome 已允許多檔下載），Fish API 額度 0 只能在網頁生成。
+- [x] (a) Google Cloud 6 個 cmn-TW 範例 WAV 已下載（Arry 11-29 14:59 同意；文件頁 CC BY 4.0），表格 `tw-refs/google/GoogleCloud台灣腔聲音清單.xlsx`。Narakeet 依 Arry 11-29 決定不再追蹤，相關紀錄已移除。
+- 本機模型（Ming、Drama 3、Breeze TTS 2、BreezyVoice）都沒有內建台灣腔聲音；硬碟上已有的台灣腔音檔清單在 `盤查結果.md`〈本機模型〉，Arry 11-29 決定先不複製進收藏。
+- 存放：`codex_symlink/knowledge/arry-voice-profiles/tw-refs/<來源網站>/`（已排除在 Obsidian 鏡像外），每個來源一張表（ElevenLabs 已建），`個人資產索引.md` 已加一列（11-29）。
+- [ ] 順手修：`個人資產索引.md` 還寫著已經不存在的 `ming-narration-tw/`；`~/.codex/voice-reply/engines.json` 的 `_note` 也還提到它。改之前先給 Arry 看 diff。
+
 ## 外部教材整合後續（11-17）
 
 - **其他長流程 skill 的第 0 步**：`weekly-update-check`、`agent-weekly-review`、`upstream-refresh` 還沒加「先列步驟清單」。規則在 `codex-skill-creator`〈Design Quality Rules〉，下次修改那個 skill 時順便補，不必專程改。

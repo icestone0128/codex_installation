@@ -2,6 +2,9 @@
 
 ## Current state
 
+- deid 讀檔防護（11-29 完成）：hook `deid/scripts/deid_guard_hook.py` 在三個 Agent 都已註冊並用假檔實測（Codex 已在 `/hooks` 信任）；Claude 另有 `agent-guardrails.json` 的 `forbidden_claude_paths` 原生拒讀。限制：萬用字元拼出檔名的指令擋不到、hook 不是完整 shell 解析器、Windows 要替換上游 `gen_voice.py` 才能完全擋（未做）；細節在駕駛艙 11-29 各段。
+- 台灣腔聲音收藏（11-29）：`codex_symlink/knowledge/arry-voice-profiles/tw-refs/`，總目錄 `README.md`。ElevenLabs 80、Breeze Blue 25、Fish 官方 4、Google 6 收原始試聽檔；Apple 14、Edge 3 用統一字稿生成（字稿在 `盤查紀錄/統一字稿.txt`）。每站一張表，D 欄音檔類型、E 欄 Arry 的取用註記；用途是自己聽、留檔、非營利，不拿去餵 AI。Narakeet 不追蹤、Fish 社群聲音與本機模型音檔不收。
+
 - Repo：main，GitHub Private，遠端只剩 main。10-31 改寫過歷史，87d4d6b 之後的 SHA 全部換新，舊 clone 要重新 clone 或 reset 對齊。Pages 未啟用，無 Firebase Hosting 或 Netlify。
 - 資料層：每個主題一個主版本（`knowledge/agent-execution-strategy.md`〈主題主版本表〉），`check_context_budget.py` 只把關 HANDOFF 形狀與跨檔重複（11-01 拿掉所有檔案大小預算）；16 個專案三層去重已完成。Claude 自動記憶已關閉（`autoMemoryEnabled: false`），5 則已分流回共享層與 readmoo 專案。11-15 `core-rules.md` 新增〈zsh 指令寫法〉（Arry 同意升級，LazyPack Item 09 內嵌已重建）。
 - 三 Agent 契約：`core-rules.md` 定案三 Agent 終端機互調規格（`codex exec`、`claude -p`、`agy -p`）。本機已安裝 `antigravity-cli`（11-08 每週更新後為 1.5.3），實測指令通訊正常，納入每週更新排程。
@@ -31,18 +34,13 @@
 
 ## Next action
 
-- **需要 Arry 動手（11-29 deid 讀檔防護 hook）**：在 Codex 裡開 `/hooks`，信任 `deid_guard_hook.py`（信任前 Codex 不會擋，信任後請 Agent 用假檔實測一次）；AntiGravity 桌面版與 CLI（`read_file`／`run_command`）已補齊 matcher 並實測通過。做完 Codex 端把這一項刪掉。
-
-- **deid 讀檔防護改走 Agent 原生權限（11-29 Arry 同意，Claude 已完成）**：`cross-device-sync/assets/agent-guardrails.json` 新增 `forbidden_claude_paths`（5 條全機 Read 拒讀規則，擋對照表與還原版，報告照常可讀），`apply-agent-guardrails.py` 改成原樣寫入、保留使用者自訂規則、備份不保留舊修改時間，已套用（備份 `codex_symlink/backups/settings.json.bak.20261129-105252`），用假檔實測 Read 工具被權限擋下。限制：萬用字元拼出檔名的 Bash 指令擋不到；原檔沒有固定檔名，仍靠 hook。Codex：權限設定檔的拒讀只在有沙盒時生效，Arry 11-29 決定 Codex 維持 `danger-full-access`，所以 Codex 不加拒讀規則，靠 hook（要先在 `/hooks` 信任）與判斷層；AntiGravity 沒有這種機制，同樣靠 hook。
-
-- **11-29 `skill-selfcheck` 後續七項（Arry 08:23 全部同意，已完成）**：deid 偵測根治並發布快照（`deid_program` `551ca73`，本機 `~/.deid` 已重裝）、讀檔防護 hook `deid/scripts/deid_guard_hook.py` 註冊到三個 Agent（設定備份 `codex_symlink/backups/*hooks*.bak.20261129-084108`、`claude_settings.json.bak.20261129-084108`）；image-generator `--approval` 生圖前核准閘門、visual-prompt-kit 比例驗證器改呼叫 image-generator 版；media-asset-kit 付費 `--yes` 前查 `TOOL_EVALUATION.md`、BreezyVoice 路線要 `--allow-edge-tts`（Mac `film_mac.py` 與 `colab film`；Windows 本機 runtime 直接跑上游，只寫文件）、`film_mac.py tool` 先複製範本再跑；audio-to-md 安裝器改 `python3 -m pip` 並重裝；productivity_coach mirror `7b7d0e6`；排程模型 Arry 已設。 09:20 起依 Arry 指示把剩下的 A／B 也修完：deid 引擎補跨行名冊名（3 字以上，2 字要在邊界）、人物語境後的英文名、英文與「出生於」生日並避免誤遮（`deid_program` `6e4def1`，`~/.deid` 已重裝）；hook 試做加強版（複製後再讀、資料夾搜尋與掃描快取、`cd` 後相對路徑、萬用字元與 xargs），但獨立複審修過一輪後仍有 17 條中等以上（方括號與大括號萬用字元、拆開的變數、`$PWD/檔名`、`~+`、`$(ls)`、續行、`eval`／`| sh`、大小寫、快取資料夾保護可繞過、大括號展開可讓 hook 超過 5 秒逾時而被放行等），照 skill 規定退回 09:21 已驗收的版本，Claude 與 AntiGravity 的 matcher 也還原（退回前備份 `codex_symlink/backups/deid-hook-before-revert.bak.20261129-102935`）；image-generator `--approval` 改成跑完各版位生圖前必跑的驗證器（visual DNA、方案、計畫、資訊圖規格）；Windows 本機 runtime 新增 `local_film_setup.py runtime-preflight`（對決要明確寫 `DJ_TTS`），`groq_pick.py` 第二道防線。剩下的限制只有設計取捨（無語境日期不遮、hook 不是完整 shell 解析器）與 Windows 要替換上游 `gen_voice.py` 才能完全擋（未做）。
-
 - **YuE 流程改用 ACE-Step 跑通（11-27 上午）**：照上游 Plan C（`ace_song.py`→`pick_song.py`→`song/`），對決迷你場與單首歌都在 Mac 跑通；新增 `film_mac_tools/ace_song.py`、`film_mac.py tool` 可在單首歌資料夾跑生歌挑歌工具。坑與實測在 `rap-battle`〈歌〉與 `100_Todo/backlog.md`。
 - **上游踩坑逐條對照與剩餘實測（11-27 早上完成）**：12 個上游影像 repo 的踩坑紀錄 516 條逐條對照，部分 66、缺 12 全部補進 skill（`media-asset-kit` 0.20.2、`local-ai-short-film` 0.23.2、`code-animation-video` 0.5.2、`rap-battle` 0.4.3、影片處理與製作）；可在 Mac 跑的實測全部跑完（原尺寸 H3 一鏡 1903 秒、聽寫 A/B 判定一致、借字可行要人聽等），明細在 `100_Todo/backlog.md`〈上游踩坑紀錄逐條對照與剩餘實測〉。49 鏡原尺寸已在 11-27～28 整場跑過一次（約 24 小時，見 backlog），11-29 Arry 決定不再重跑；Keynote 點播之後再看。
 - **影像類上游全面核對（11-27 完成）**：12 個上游影像 repo 逐項核對並整合，Mac 都有解法；逐項結果、沒實跑的項目與待決定事項在 `100_Todo/backlog.md`〈影像類上游全面核對（11-27 凌晨）〉。上游 `codex-review` 11-27 決定採用（預設模型 `gpt-6.1-sol`，交片前送一輪）；Blender MCP 11-27 已裝（三個 Agent，Item 02 安裝器）；cv2、Playwright 已進共用 python-tools；先前沒實跑的項目除了 Keynote／PowerPoint 點播都跑過了（Keynote 開檔與匯出已用 `soil-motion-deck` 0.2.2 的 `keynote_check.py` 驗過，要新版 Keynote；點播仍要人）。終端機 Claude CLI 11-27 已重新登入，`claude -p` 經 Blender MCP 驗過；MCP 變 13 個，超過門檻 12。
 - **Mac 本機路線（11-26 完成）**：這台不必開 Colab，短片與饒舌對決都能用 `film_mac.py run` 一個指令跑完；逐項結果在 `100_Todo/backlog.md`〈Mac 本機路線全面接進 skill（11-26）〉〈Mac 一個指令做片、饒舌對決、多人白模（11-26 晚）〉。要人聽看的：換字成品（對決迷你場第一版「分」被切短，Ming 分段照上游改成 50 字後重念，Arry 11-26 23:00 聽過新版可以）。整場 49 鏡原尺寸 11-27～28 已跑過，11-29 Arry 決定不再重跑。BreezyVoice（片 `fixed`、對決 `DJ_TTS=breezyvoice`）11-26 深夜已接上：短片跑通；對決 DJ 有兩句沒過上游的聽寫關卡，Mac 的 DJ 仍先用 Ming。
 - 其他 Mac 開工時（11-24 Drive 重建資料庫的後續）：hook 由 startup-sync 第 8 步自動抓；skill 腳本的執行權限要先跑 `sync-lazypack-embeds.py --dry-run`，若出現只差 `chmod +x` 的 Item，照 `codex_symlink/memories/archive/2026-11-24-skills執行權限恢復清單.tsv` 第一欄逐檔 `chmod u+x`，不要直接同步（會把 LazyPack 的 `chmod` 行刪掉）。
 - 11-23 mathruffian 上游：Arry 決定在 AGENTS.md 加第五類版本例外（舊載入格式的相容上限），3D 格（three.js）同日修好驗收問題後整合進 `code-animation-video` 0.4.7；版本檢查腳本日後可補 `npm pack` 規則與「相容上限」允許寫法（選做）；舊草稿 `100_Todo/drafts/threejs-frames/` Arry 11-29 同意後已移到垃圾桶（Git 歷史仍有）。
+- 台灣腔聲音收藏：有試聽檔的網站（ElevenLabs 免費可用 52、Breeze Blue 25、Fish 官方 4）要不要也用統一字稿再生成一版，等 Arry 決定：`100_Todo/backlog.md`〈台灣腔參考音收集〉。
 - 聲音路由後續：ElevenLabs `api-default`：11-29 Arry 決定等 Default 聲音 2026-12-31 停用後再決定怎麼處理，到時再提、Kie key 實測、GPU runner 實測（含繁轉簡確認）：`100_Todo/backlog.md`〈聲音路由後續〉。
 - Colab：請 Arry 到 one.google.com〈福利〉確認有沒有 Colab；之後才做 Colab 測試短片與審核橋接假資料測試：`100_Todo/backlog.md`〈Colab 運算單元規則〉〈Colab 測試短片〉〈審核橋接假資料測試〉。
 - 10-31 上游提案三項（Colab 單首唱詞歌、Colab 一般短片叫 Ming、多帳號同跑）仍要等上游支援或花 Colab 單元（11-17 重查），以及其他選做：`100_Todo/backlog.md`〈上游比對提案（10-31）〉〈其他選做〉。
@@ -50,7 +48,7 @@
 - 11-09 上游提案的 Colab 實跑驗證（等免費單元；剩下的已知限制 Arry 決定不再修）：`100_Todo/backlog.md`〈上游比對提案（11-09）〉。
 - 11-12 清理保留的三類中繼資料，11-22 已逐項查過：Readmoo `runs` 與工作筆記 runtime 仍在使用，留著；Readmoo `archive_validation`（約 627 MB，4 本書 11-02～03 的舊驗證輸出）程式沒用到，11-22 Arry 同意後已移到垃圾桶。細節：`100_Todo/archive/cleanup/20261112-全專案清理/清理清單.md`〈暫時保留〉。
 - 外部教材整合後續（選做）：其他長流程 skill 的第 0 步、沒實測的項目：`100_Todo/backlog.md`〈外部教材整合後續（11-17）〉。
-- 每週復盤（vault 重整 → 協作週報）11-01、11-08、11-15 都還沒跑；11-15 開工時已提醒，Arry 還沒回覆，建議下次一次跑完、涵蓋 11-01 起。
+- 每週復盤（vault 重整 → 協作週報）11-01 起都還沒跑；11-29 週日開工提醒，Arry 決定當天不跑，下次週日再提醒，建議一次跑完、涵蓋 11-01 起。
 
 ## Blockers
 
@@ -58,4 +56,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-29 12:30，Claude（Opus 5.5），device=Mac-mini；五個專案測試全過（sensebar 37、learn_from_meetings 36、tech_job 16、straight-a 16、readmoo verify_project 通過），各專案 agy 真實執行 1 次皆結束碼 0 且無 auto-denied；LazyPack 0 version pin、knowledge 12 embeds 一致；`codex_symlink/backups/` 已清空。
+- 2026-11-29 19:45，Claude（Opus 5.5），device=Mac-mini；台灣腔收藏 132 個音檔（試聽檔長度與網頁一致、統一字稿生成的 17 個本機聽寫核對），6 張表重算公式 0 錯誤、連結 0 斷、取用註記重跑保留實測；LazyPack 知識內嵌 12 份與技能內嵌 57 份都 0 變更、0 version pin。
