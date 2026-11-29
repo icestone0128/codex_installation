@@ -216,7 +216,8 @@ tool is more appropriate before using image generation.
 - **正式生圖**：先執行 `{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_landing_page_approvals.py briefs/landing-page-approval-log.md`
   驗證四道確認，再執行相同的 DNA 驗證。僅接收每張都完整展開的 Prompt Stack，不能接受
   「同上 DNA」或只有 YAML 路徑的交棒。Claude 走 `codex_image.py` 時每張都加
-  `--approval landing-page:briefs/landing-page-approval-log.md`（見〈Codex 與 Gemini CLI 生圖〉的核准閘門）。
+  `--approval landing-page:briefs/landing-page-approval-log.md --style-library <styles.yaml>`，確認紀錄與 DNA 驗證都由腳本在
+  呼叫引擎前跑（見〈Codex 與 Gemini CLI 生圖〉的核准閘門）。
 - **每張 Prompt Stack** 必須具備：固定 Visual DNA 前綴（原始 `reference_prompt`、配色、字體、
   構圖與人物策略）／本張內容與佈局／固定風格與否定後綴（來源 `chars`、語言否定提示與共用禁項）。
   前綴與後綴必須逐張完全一致；中段才可隨區塊功能、比例和具體視覺錨點改變。
@@ -248,7 +249,8 @@ tool is more appropriate before using image generation.
 
 只有 `PASS` 才能啟動原生生圖；缺少交接包、三道確認未完成，或 `person.mode` 不是 `none` 時，
 停止並回到上游確認流程。Claude 走 `codex_image.py` 時一律加
-`--approval concept-card:briefs/concept-card-approval-log.md`，腳本會在呼叫引擎前再跑一次這個驗證器。不得用未確認的提案或其他 Concept Card 的內容代替。
+`--approval concept-card:briefs/concept-card-approval-log.md`，腳本會在呼叫引擎前再跑一次這個驗證器，連同 DNA 驗證
+（`--placement concept-card`）與方案驗證。不得用未確認的提案或其他 Concept Card 的內容代替。
 
 交接包必須包含 `visual-dna.yaml`、已確認的 `briefs/concept-card-proposals.md`、唯一的
 `briefs/concept-card-final.md`、圖中文字白名單、目標比例和指定輸出路徑。最終 Prompt 必須依同一份 DNA、
@@ -285,7 +287,7 @@ Prompt；插畫、分隔線、箭頭與小圖示只服務於閱讀順序，不�
 路徑 1／2／參考圖的 1 張、或路徑 3 的 3 張 9:16 圖面示意；使用者確認後才接受完整 Prompt。
 正式生圖前另執行 `{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_high_density_knowledge_card_approvals.py`
 `briefs/knowledge-card-approval-log.md`（Claude 走 `codex_image.py` 時加
-`--approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md`）。計畫驗證器會擋下沒填完的範本（`{…}` 佔位、範本原句、空白欄位）。
+`--approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md`，計畫、DNA 與確認紀錄會一起驗）。計畫驗證器會擋下沒填完的範本（`{…}` 佔位、範本原句、空白欄位）。
 示意只能放 drafts，正式圖必須重新生成。
 
 生成後依序檢查：文章五類內容是否真的都被呈現、逐字文本是否可讀且無憑空增寫、只有明列的
@@ -372,10 +374,20 @@ python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref perso
 - 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。`--shape` 選 `square`、`landscape`（16:9）、`portrait`（9:16）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg）。
 - 引擎存出來的檔要是讀得到尺寸的 PNG、JPEG 或 WebP 才算成功（擋下用程式畫的佔位文字檔）；格式和 `--out` 副檔名不同時（例如 JPEG 存成 image.png）用 ffmpeg 轉成副檔名的格式。`--no-overwrite` 會在 `--out` 已存在時停下（回 2），要求「不得覆寫同名檔」的流程加這個並用版本化檔名。沒加 `--size` 時，實際比例和 `--shape` 差超過 3% 會印 `WARN`（Codex 的橫圖常是 3:2）；需要剛好的比例就加 `--size`。
 - **核准閘門**：visual-prompt-kit 交來的正式圖（不含圖面示意）一律加 `--approval <類型>:<確認紀錄>`，類型是
-  `concept-card`、`landing-page`、`high-density-knowledge-card`、`infographic`、`cover`、`carousel`。腳本先在同一行程跑
-  旁邊 visual-prompt-kit 的對應驗證器（加 `--during-generation`：「正式生圖」是 `not-started` 或 `in-progress` 都算通過，
-  `done` 擋下），沒 PASS、找不到驗證器或驗證器出錯都回 4，不呼叫任何引擎；加 `--record` 時紀錄的 `options.approval`
-  會寫上類型。一般生圖不用加，行為不變。
+  `concept-card`、`landing-page`、`high-density-knowledge-card`、`infographic`、`cover`、`carousel`。腳本在呼叫引擎前，
+  於同一行程跑完這個版位生圖前必跑的全部驗證器：
+  - 確認紀錄：旁邊 visual-prompt-kit 的 `validate_<版位>_approvals.py --during-generation`（「正式生圖」是 `not-started`
+    或 `in-progress` 都算通過，`done` 擋下）。
+  - 所有類型：`validate_visual_dna.py <任務>/visual-dna.yaml`（Concept Card 加 `--placement concept-card`；
+    `style.source=library` 時要帶 `--style-library <風格庫>/styles.yaml`，沒帶就不會過）。
+  - Concept Card 另跑 `validate_concept_card_proposals.py <任務>/briefs/concept-card-proposals.md`；高密度知識圖卡另跑本 skill 的
+    `validate_high_density_knowledge_card_plan.py <任務>/briefs/knowledge-card-content.md`；資訊圖另跑
+    `validate_infographic.py <任務>/infographic.yaml`。
+  - `<任務>` 是確認紀錄所在 `briefs/` 的上一層（visual-prompt-kit 的輸出結構）；檔案放在別處時加
+    `--approval-input <鍵>=<路徑>`（鍵：`visual-dna`、`proposals`、`plan`、`spec`）。
+  - 缺任何一個輸入、任何一支沒 PASS、找不到驗證器或驗證器出錯，都回 4，不呼叫任何引擎；所有問題一次列出。
+    DNA 和資訊圖驗證要 PyYAML，用 `python-tools-python` 執行 `codex_image.py`（缺套件時會擋下並提示）。
+  - 加 `--record` 時紀錄的 `options.approval` 會寫上類型。一般生圖不用加，行為不變。
 - 加 `--record` 會在成功後寫 `<輸出檔>.ai.json`（引擎、提示詞、參考圖，格式見 `references/ai-image-record.md`）；預設不寫，以免影響其他技能的批次流程。要放進成品的圖都加。
 - 成功印 `RESULT ok=yes engine=<codex|gemini> path=<檔>`；全部失敗印出各引擎的原因與 log 路徑，再印 `ASK` 回 3（Gemini 也失敗時，問的是改用本機 Qwen，這支腳本不會自己跑它）；參數錯誤回 2；核准閘門沒過回 4；原因從 log 讀出來，分得出額度用完（附幾點恢復）、登入失效、沒裝、逾時，其他才寫「看 log」。被擋時先改寫畫面，不靠換模型硬做。
 - 提示詞和參考圖會送到 OpenAI（Codex）或 Google（Gemini）：私人照片、學生或客戶的臉、未公開素材不送，改走下方本機路線。
@@ -606,7 +618,8 @@ Prompt 必須明示：只有白名單的台灣繁體中文文字可以出現；�
    ```
 
    不得覆寫同名既有圖檔；重生使用版本化檔名。Claude 走 `codex_image.py` 時加 `--no-overwrite`，檔名已存在會停下（回 2）；
-   並加 `--approval concept-card:briefs/concept-card-approval-log.md`，確認紀錄沒 PASS 時不呼叫引擎（回 4）。
+   並加 `--approval concept-card:briefs/concept-card-approval-log.md`（選了 Style Library 再加 `--style-library <styles.yaml>`）：
+   確認紀錄、`validate_visual_dna.py --placement concept-card` 與 `validate_concept_card_proposals.py` 任一沒 PASS 或缺檔時不呼叫引擎（回 4）。
 4. 若該路線無法保留指定文字、比例或無人物規格，回報限制並等待使用者決定是否換到下一個已核准的
    引擎；不得私自換用付費 API 或改變已確認內容。
 
@@ -727,7 +740,8 @@ scripts/validate_high_density_knowledge_card_plan.py briefs/knowledge-card-conte
   ```
 
   未取得 `PASS` 不得正式生成。Claude 走 `codex_image.py` 時加
-  `--approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md`，腳本在呼叫引擎前會再驗一次（沒過回 4）。
+  `--approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md`，腳本在呼叫引擎前會再驗一次確認紀錄，
+  並一起跑 `briefs/knowledge-card-content.md` 的計畫驗證與 `visual-dna.yaml` 的 DNA 驗證（任一沒過或缺檔就回 4）。
 
 ## 生成後驗收與修正
 
@@ -1268,9 +1282,12 @@ it is a readable PNG, JPEG or WebP; when its format differs from the --out suffi
 --record also writes <out>.ai.json (engine, prompt, references; format in references/ai-image-record.md).
 --no-overwrite stops instead of replacing an existing --out.
 --approval <type>:<approval log> is for the final image of a visual-prompt-kit placement that needs the user's
-approvals first (types in APPROVAL_VALIDATORS). The script runs that placement's approval validator from the
-sibling visual-prompt-kit skill in this process, with --during-generation (正式生圖 may be not-started or
-in-progress, never done), before any engine; anything short of PASS exits 4 and no engine runs. Ordinary images and
+approvals first (types in APPROVAL_VALIDATORS). Before any engine, the script runs in this process that
+placement's approval validator from the sibling visual-prompt-kit skill, with --during-generation (正式生圖 may be
+not-started or in-progress, never done), plus the other pre-generation checks in TYPE_INPUTS: validate_visual_dna.py
+on <task>/visual-dna.yaml for every type (--style-library adds --library), the Concept Card proposals, the
+high-density card plan, the infographic spec. <task> is the folder above briefs/; --approval-input KEY=PATH points
+at a file kept elsewhere. A missing input or anything short of PASS exits 4 and no engine runs. Ordinary images and
 the preview images (圖面示意) leave it out. Prints `RESULT ok=yes engine=<engine> path=<out>`;
 otherwise each engine's reason and log path, then `ASK …` with exit code 3 (after gemini the question is about
 local Qwen, which this script does not run). Exit 2 is a bad argument, exit 4 a failed --approval gate. Standard library only (Python 3.9+);
@@ -1281,6 +1298,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import importlib.util
+import inspect
 import re
 import shutil
 import subprocess
@@ -1312,7 +1330,24 @@ APPROVAL_VALIDATORS = {
     "cover": "validate_cover_approvals.py",
     "carousel": "validate_carousel_approvals.py",
 }
+# The other checks visual-prompt-kit and this skill require before a final image, per input:
+# key -> (default path inside the task folder, where the validator lives, validator script)
+APPROVAL_INPUTS = {
+    "visual-dna": ("visual-dna.yaml", "vpk", "validate_visual_dna.py"),
+    "proposals": ("briefs/concept-card-proposals.md", "vpk", "validate_concept_card_proposals.py"),
+    "plan": ("briefs/knowledge-card-content.md", "local", "validate_high_density_knowledge_card_plan.py"),
+    "spec": ("infographic.yaml", "vpk", "validate_infographic.py"),
+}
+TYPE_INPUTS = {   # every placement locks one visual-dna.yaml before its final images (visual-prompt-kit rule)
+    "concept-card": ("visual-dna", "proposals"),
+    "landing-page": ("visual-dna",),
+    "high-density-knowledge-card": ("visual-dna", "plan"),
+    "infographic": ("visual-dna", "spec"),
+    "cover": ("visual-dna",),
+    "carousel": ("visual-dna",),
+}
 VALIDATOR_DIR = Path(__file__).resolve().parents[2] / "visual-prompt-kit" / "scripts"
+LOCAL_DIR = Path(__file__).resolve().parent
 
 
 def parse_approval(spec: str) -> tuple[str, Path] | None:
@@ -1324,30 +1359,75 @@ def parse_approval(spec: str) -> tuple[str, Path] | None:
     return kind, Path(log).expanduser()
 
 
-def approval_gate(kind: str, log: Path, validator_dir: Path | None = None) -> bool:
-    """Run the placement's approval validator in this process; True only on its PASS (exit 0).
+def task_folder(log: Path) -> Path:
+    """The visual-prompt-kit task folder: approval logs live in <task>/briefs/, visual-dna.yaml in <task>/."""
+    log = log.resolve()
+    return log.parent.parent if log.parent.name == "briefs" else log.parent
 
-    Fails closed: a missing visual-prompt-kit, a validator that cannot load, an argparse exit or an exception
-    all count as not approved."""
-    script = (validator_dir or VALIDATOR_DIR) / APPROVAL_VALIDATORS[kind]
+
+def run_validator(script: Path, args: list[str]) -> bool:
+    """Run one validator's main() in this process; True only when it returns or exits with the int 0.
+
+    Fails closed: a missing script, a failed import (for example no PyYAML), an argparse exit, a non-int result
+    (None, False) or any exception all count as not passed. The validator's folder is put first on sys.path while
+    it runs, so it can import its sibling modules; sys.path is restored afterwards and those modules are dropped from sys.modules afterwards, so a
+    same-named module from another skill's folder never answers for them."""
     if not script.is_file():
-        print(f"STOP：找不到核准驗證器 {script}；{kind} 的正式生圖要先裝 visual-prompt-kit 並通過核准驗證。")
+        print(f"STOP：找不到驗證器 {script}。")
         return False
+    folder = str(script.parent.resolve())
+    saved_argv, saved_path, saved_modules = sys.argv[:], sys.path[:], set(sys.modules)
+    sys.path.insert(0, folder)
     try:
-        spec = importlib.util.spec_from_file_location(f"approval_{kind.replace('-', '_')}", script)
+        sys.argv = [str(script), *args]   # validators whose main() takes no argv read sys.argv
+        spec = importlib.util.spec_from_file_location(f"gate_{script.stem}", script)
         module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
         with contextlib.redirect_stderr(sys.stdout):   # argparse errors land next to the STOP line
-            code = module.main([str(log), "--during-generation"])
+            spec.loader.exec_module(module)
+            code = module.main(args) if inspect.signature(module.main).parameters else module.main()
     except SystemExit as error:
-        code = error.code if isinstance(error.code, int) else 1
+        code = error.code
+    except ModuleNotFoundError as error:
+        print(f"STOP：{script.name} 需要 {error.name}；改用 python-tools-python 執行 codex_image.py。")
+        return False
     except Exception as error:   # a broken validator must not open the gate
-        print(f"STOP：核准驗證器執行失敗（{type(error).__name__}: {error}）。")
+        print(f"STOP：{script.name} 執行失敗（{type(error).__name__}: {error}）。")
         return False
-    if code != 0:
-        print(f"STOP：{kind} 的核准驗證沒有 PASS（{log}），沒有呼叫任何引擎；回到 visual-prompt-kit 補完確認再重跑。")
-        return False
-    return True
+    finally:
+        sys.argv = saved_argv
+        sys.path[:] = saved_path   # also drops any sys.path.insert the validator made itself
+        for name in set(sys.modules) - saved_modules:
+            origin = getattr(sys.modules.get(name), "__file__", None) or ""
+            if origin and str(Path(origin).resolve().parent) == folder:
+                del sys.modules[name]
+    return type(code) is int and code == 0   # False, None or a string never opens the gate
+
+
+def approval_gate(kind: str, log: Path, inputs: dict[str, Path] | None = None, library: Path | None = None) -> bool:
+    """Every check the placement needs before its final image; True only when all of them PASS.
+
+    The approval validator runs with --during-generation; the other inputs default to fixed names in the task
+    folder (APPROVAL_INPUTS) and a missing one blocks. All checks run so the user sees every problem at once."""
+    folders = {"vpk": VALIDATOR_DIR, "local": LOCAL_DIR}
+    ok = run_validator(VALIDATOR_DIR / APPROVAL_VALIDATORS[kind], [str(log), "--during-generation"])
+    task = task_folder(log)
+    for key in TYPE_INPUTS[kind]:
+        default, where, script = APPROVAL_INPUTS[key]
+        path = (inputs or {}).get(key) or task / default
+        if not path.is_file():
+            print(f"STOP：{kind} 的正式生圖要有 {key}（{path}）；檔案放在別處時加 --approval-input {key}=<路徑>。")
+            ok = False
+            continue
+        args = [str(path)]
+        if key == "visual-dna":
+            if kind == "concept-card":
+                args += ["--placement", "concept-card"]
+            if library:
+                args += ["--library", str(library)]
+        ok = run_validator(folders[where] / script, args) and ok
+    if not ok:
+        print(f"STOP：{kind} 的生圖前驗證沒有全部 PASS（{log}），沒有呼叫任何引擎；回到 visual-prompt-kit 補完再重跑。")
+    return ok
 
 
 def ask_line(tried: list[str]) -> str | None:
@@ -1536,6 +1616,11 @@ def main(argv: list[str] | None = None) -> int:
                     help="also write <out>.ai.json with the engine, prompt and references (references/ai-image-record.md)")
     ap.add_argument("--no-overwrite", action="store_true",
                     help="stop (exit 2) instead of replacing an existing --out file; use a versioned name to redo")
+    ap.add_argument("--approval-input", action="append", default=[], metavar="KEY=PATH",
+                    help="with --approval: a check input outside its default place in the task folder "
+                         f"(keys: {', '.join(APPROVAL_INPUTS)})")
+    ap.add_argument("--style-library", type=Path,
+                    help="with --approval: the Style Library styles.yaml (needed when visual-dna.yaml has style.source=library)")
     ap.add_argument("--approval", metavar="TYPE:LOG",
                     help="final image of a placement that needs approvals: run its visual-prompt-kit validator first "
                          f"and stop (exit 4) unless PASS; TYPE is one of {', '.join(APPROVAL_VALIDATORS)}")
@@ -1576,8 +1661,19 @@ def main(argv: list[str] | None = None) -> int:
         if approval is None:
             print(f"STOP：--approval 要寫成 類型:核准紀錄檔，類型只能是 {', '.join(APPROVAL_VALIDATORS)}。")
             return 2
-        if not approval_gate(*approval):
+        inputs = {}
+        for item in a.approval_input:
+            key, sep, value = item.partition("=")
+            if not sep or key.strip() not in TYPE_INPUTS[approval[0]] or not value.strip():
+                print(f"STOP：--approval-input 要寫成 鍵=路徑；{approval[0]} 可用的鍵：{', '.join(TYPE_INPUTS[approval[0]])}。")
+                return 2
+            inputs[key.strip()] = Path(value.strip()).expanduser()
+        library = a.style_library.expanduser() if a.style_library else None
+        if not approval_gate(*approval, inputs=inputs, library=library):
             return BLOCKED
+    elif a.approval_input or a.style_library:
+        print("STOP：--approval-input 和 --style-library 只能搭配 --approval 使用。")
+        return 2
     out.parent.mkdir(parents=True, exist_ok=True)
     logs = []
     for engine in engines:
@@ -2190,6 +2286,33 @@ class AspectTests(unittest.TestCase):
         self.assertEqual(self.run_cli("--ratio", "9:16", *paths)[0], 0)
 
 
+PLAN_FILL = {
+    "{從原文保留的情境、衝突或痛點}": "老師每天備課到深夜，卻覺得學生沒在聽",
+    "{從原文保留的因果、心理狀態或矛盾}": "原文無此類",
+    "{從原文保留的概念、模型、區辨或原則}": "先定學習任務，再決定畫面",
+    "{從原文保留的具體步驟、順序、資源或邊界}": "一頁只放一個主張；口說內容放講稿",
+    "{從原文保留的最終結論}": "少即是多",
+    "主標題：{台灣繁體中文}": "主標題：備課不是做投影片",
+    "副標題：{台灣繁體中文}": "副標題：先想學生要做什麼",
+    "{依五類覆蓋整理的所有正文、對比、步驟與金句}": "\n  - 情境：備課到深夜\n  - 方法：一頁一主張",
+    "{若無則寫「無」}": "無",
+    "{由上到下的閱讀順序；每個插畫／箭頭／分隔線如何協助哪一段文字}": "由上而下：情境插畫帶出標題，箭頭連到方法區",
+}
+
+
+def plan_template():
+    text = (SKILL / "references" / "high-density-knowledge-card.md").read_text(encoding="utf-8")
+    return re.search(r"```markdown\n(.*?)```", text, re.S).group(1)
+
+
+def filled_plan():
+    filled = plan_template()
+    for old, new in PLAN_FILL.items():
+        assert old in filled, old
+        filled = filled.replace(old, new)
+    return filled
+
+
 class PlanTests(unittest.TestCase):
     def template(self):
         text = (SKILL / "references" / "high-density-knowledge-card.md").read_text(encoding="utf-8")
@@ -2201,23 +2324,7 @@ class PlanTests(unittest.TestCase):
         self.assertTrue(any("範本原句" in e for e in errors), errors)
 
     def test_filled_plan_passes(self):
-        filled = self.template()
-        replacements = {
-            "{從原文保留的情境、衝突或痛點}": "老師每天備課到深夜，卻覺得學生沒在聽",
-            "{從原文保留的因果、心理狀態或矛盾}": "原文無此類",
-            "{從原文保留的概念、模型、區辨或原則}": "先定學習任務，再決定畫面",
-            "{從原文保留的具體步驟、順序、資源或邊界}": "一頁只放一個主張；口說內容放講稿",
-            "{從原文保留的最終結論}": "少即是多",
-            "主標題：{台灣繁體中文}": "主標題：備課不是做投影片",
-            "副標題：{台灣繁體中文}": "副標題：先想學生要做什麼",
-            "{依五類覆蓋整理的所有正文、對比、步驟與金句}": "\n  - 情境：備課到深夜\n  - 方法：一頁一主張",
-            "{若無則寫「無」}": "無",
-            "{由上到下的閱讀順序；每個插畫／箭頭／分隔線如何協助哪一段文字}": "由上而下：情境插畫帶出標題，箭頭連到方法區",
-        }
-        for old, new in replacements.items():
-            self.assertIn(old, filled)
-            filled = filled.replace(old, new)
-        self.assertEqual(PLAN.check_plan(filled), [])
+        self.assertEqual(PLAN.check_plan(filled_plan()), [])
 
     def test_empty_field_fails(self):
         plan = self.template().replace("{台灣繁體中文}", "")
@@ -2236,12 +2343,14 @@ TEMPLATES = {   # each approval type's log template in visual-prompt-kit/assets
 
 
 class ApprovalGateTests(unittest.TestCase):
-    """--approval runs the placement's visual-prompt-kit validator before any engine."""
+    """--approval runs every pre-generation check of the placement before any engine."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
+        self.task = self.dir / "task"
+        (self.task / "briefs").mkdir(parents=True)
         self.calls = []
 
     def fake_engine(self, engine, prompt, shape, refs, work, effort):
@@ -2252,28 +2361,30 @@ class ApprovalGateTests(unittest.TestCase):
 
     def run_main(self, extra, validator_dir=None):
         out = self.dir / "card.png"
-        patches = [mock.patch.object(CODEX, "run_engine", self.fake_engine)]
-        if validator_dir is not None:
-            patches.append(mock.patch.object(CODEX, "VALIDATOR_DIR", validator_dir))
         with contextlib.ExitStack() as stack:
-            for patch in patches:
-                stack.enter_context(patch)
+            stack.enter_context(mock.patch.object(CODEX, "run_engine", self.fake_engine))
+            if validator_dir is not None:
+                stack.enter_context(mock.patch.object(CODEX, "VALIDATOR_DIR", validator_dir))
+                stack.enter_context(mock.patch.object(CODEX, "LOCAL_DIR", validator_dir))
             stdout = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
             code = CODEX.main(["--prompt", "A card", "--out", str(out), *extra])
         return code, stdout.getvalue(), out
 
-    def fake_validators(self, body):
+    def fake_validators(self, body, **special):
+        """Every validator the gate can run, as one fake body (special: script name -> its own body)."""
         folder = self.dir / "validators"
         folder.mkdir(exist_ok=True)
-        for script in CODEX.APPROVAL_VALIDATORS.values():
-            (folder / script).write_text(body, encoding="utf-8")
+        names = list(CODEX.APPROVAL_VALIDATORS.values()) + [v[2] for v in CODEX.APPROVAL_INPUTS.values()]
+        for script in names:
+            (folder / script).write_text(special.get(script, body), encoding="utf-8")
         return folder
 
-    def write_log(self, kind, status="confirmed", final="not-started"):
-        text = (VPK / "assets" / TEMPLATES[kind]).read_text(encoding="utf-8")
-        text = text.replace("：pending", f"：{status}").replace("正式生圖：not-started", f"正式生圖：{final}")
-        log = self.dir / f"{kind}-approval-log.md"
-        log.write_text(text, encoding="utf-8")
+    def touch_inputs(self, kind):
+        for key in CODEX.TYPE_INPUTS[kind]:
+            path = self.task / CODEX.APPROVAL_INPUTS[key][0]
+            path.write_text("x", encoding="utf-8")
+        log = self.task / "briefs" / "log.md"
+        log.write_text("x", encoding="utf-8")
         return log
 
     def test_without_approval_nothing_changes(self):
@@ -2284,50 +2395,193 @@ class ApprovalGateTests(unittest.TestCase):
         self.assertTrue(out.exists())
 
     def test_pass_runs_engine_and_records_type(self):
-        folder = self.fake_validators("def main(argv):\n    assert argv[1] == '--during-generation'\n    return 0\n")
-        log = self.dir / "log.md"
-        log.write_text("x", encoding="utf-8")
+        folder = self.fake_validators("def main(argv):\n    return 0\n",
+                                      **{"validate_cover_approvals.py":
+                                         "def main(argv):\n    assert argv[1] == '--during-generation'\n    return 0\n"})
+        log = self.touch_inputs("cover")
         code, text, out = self.run_main(["--approval", f"cover:{log}", "--record"], folder)
         self.assertEqual(code, 0, text)
         self.assertEqual(self.calls, ["codex"])
         data = json.loads((self.dir / "card.png.ai.json").read_text(encoding="utf-8"))
         self.assertEqual(data["options"]["approval"], "cover")
 
+    def test_each_type_runs_its_extra_checks(self):
+        seen = self.dir / "seen.txt"
+        body = ("import sys\ndef main():\n    with open(%r, 'a') as fh:\n        fh.write(' '.join(sys.argv) + '\\n')\n"
+                "    return 0\n" % str(seen))
+        folder = self.fake_validators(body)
+        library = self.dir / "styles.yaml"
+        for kind, inputs in CODEX.TYPE_INPUTS.items():
+            with self.subTest(kind=kind):
+                seen.write_text("", encoding="utf-8")
+                log = self.touch_inputs(kind)
+                code, text, _ = self.run_main(["--approval", f"{kind}:{log}", "--style-library", str(library)], folder)
+                self.assertEqual(code, 0, text)
+                lines = seen.read_text(encoding="utf-8").splitlines()
+                self.assertEqual(len(lines), 1 + len(inputs))
+                self.assertIn(CODEX.APPROVAL_VALIDATORS[kind], lines[0])
+                self.assertIn("--during-generation", lines[0])
+                dna = next(line for line in lines if "validate_visual_dna.py" in line)
+                self.assertIn(str(self.task / "visual-dna.yaml"), dna)
+                self.assertIn(f"--library {library}", dna)
+                self.assertEqual("--placement concept-card" in dna, kind == "concept-card")
+                for key in inputs:
+                    self.assertTrue(any(CODEX.APPROVAL_INPUTS[key][2] in line
+                                        and str(self.task / CODEX.APPROVAL_INPUTS[key][0]) in line for line in lines))
+        self.assertNotIn("validate_visual_dna.py", " ".join(CODEX.sys.argv))   # sys.argv is restored
+
+    def test_missing_input_blocks_and_override_finds_it(self):
+        folder = self.fake_validators("def main(argv):\n    return 0\n")
+        log = self.touch_inputs("high-density-knowledge-card")
+        (self.task / "briefs" / "knowledge-card-content.md").unlink()
+        code, text, _ = self.run_main(["--approval", f"high-density-knowledge-card:{log}"], folder)
+        self.assertEqual(code, CODEX.BLOCKED)
+        self.assertIn("plan", text)
+        self.assertEqual(self.calls, [])
+        elsewhere = self.dir / "my-plan.md"
+        elsewhere.write_text("x", encoding="utf-8")
+        code, text, _ = self.run_main(["--approval", f"high-density-knowledge-card:{log}",
+                                       "--approval-input", f"plan={elsewhere}"], folder)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.calls, ["codex"])
+
+    def test_one_failing_extra_check_blocks(self):
+        for script in ("validate_visual_dna.py", "validate_concept_card_proposals.py"):
+            folder = self.fake_validators("def main(argv):\n    return 0\n",
+                                          **{script: "def main():\n    print('EXTRA FAIL')\n    return 1\n"})
+            log = self.touch_inputs("concept-card")
+            code, text, out = self.run_main(["--approval", f"concept-card:{log}"], folder)
+            self.assertEqual(code, CODEX.BLOCKED, script)
+            self.assertIn("EXTRA FAIL", text)
+        self.assertEqual(self.calls, [])
+
     def test_fail_blocks_every_engine(self):
         folder = self.fake_validators("def main(argv):\n    print('NOT YET')\n    return 1\n")
-        code, text, out = self.run_main(["--approval", "concept-card:log.md", "--engines", "codex,gemini"], folder)
+        log = self.touch_inputs("concept-card")
+        code, text, out = self.run_main(["--approval", f"concept-card:{log}", "--engines", "codex,gemini"], folder)
         self.assertEqual(code, CODEX.BLOCKED)
-        self.assertNotEqual(code, 0)
         self.assertEqual(self.calls, [])
         self.assertFalse(out.exists())
         self.assertIn("NOT YET", text)
 
     def test_broken_or_missing_validator_fails_closed(self):
+        log = self.touch_inputs("infographic")
         for body in ("raise RuntimeError('boom')\n", "def main(argv):\n    raise SystemExit(2)\n",
-                     "def main(argv):\n    return None\n"):
+                     "def main(argv):\n    return None\n", "import no_such_module_xyz\n"):
             folder = self.fake_validators(body)
-            code, _, _ = self.run_main(["--approval", "infographic:log.md"], folder)
+            code, _, _ = self.run_main(["--approval", f"infographic:{log}"], folder)
             self.assertEqual(code, CODEX.BLOCKED, body)
-        code, text, _ = self.run_main(["--approval", "infographic:log.md"], self.dir / "no-such-skill")
+        code, text, _ = self.run_main(["--approval", f"infographic:{log}"], self.dir / "no-such-skill")
         self.assertEqual(code, CODEX.BLOCKED)
-        self.assertIn("找不到核准驗證器", text)
+        self.assertIn("找不到驗證器", text)
         self.assertEqual(self.calls, [])
 
-    def test_malformed_spec_is_a_bad_argument(self):
-        for spec in ("concept-card", "poster:log.md", "cover:", ":log.md"):
-            code, _, _ = self.run_main(["--approval", spec])
-            self.assertEqual(code, 2, spec)
+    def test_only_the_int_zero_passes(self):
+        script = self.dir / "v.py"
+        for body, expected in (("def main(argv):\n    return 0\n", True),
+                               ("def main(argv):\n    return False\n", False),
+                               ("def main(argv):\n    return None\n", False),
+                               ("def main(argv):\n    return '0'\n", False),
+                               ("def main(argv):\n    raise SystemExit(0)\n", True),
+                               ("def main(argv):\n    raise SystemExit(False)\n", False),
+                               ("def main(argv):\n    raise SystemExit(None)\n", False),
+                               ("def main(argv):\n    raise SystemExit(1)\n", False)):
+            script.write_text(body, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertIs(CODEX.run_validator(script, []), expected, body)
+
+    def test_validator_imports_its_sibling_and_leaves_no_trace(self):
+        before_path, names = sys.path[:], []
+        for folder_name, answer in (("one", 0), ("two", 1)):   # same module name, different folders
+            folder = self.dir / folder_name
+            folder.mkdir()
+            (folder / "gate_helper_mod.py").write_text(f"ANSWER = {answer}\n", encoding="utf-8")
+            (folder / "v.py").write_text("import sys\nsys.path.insert(0, 'junk-entry')\n"
+                                         "from gate_helper_mod import ANSWER\ndef main(argv):\n    return ANSWER\n",
+                                         encoding="utf-8")
+            names.append(folder / "v.py")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertTrue(CODEX.run_validator(names[0], []))
+            self.assertFalse(CODEX.run_validator(names[1], []))   # not the cached module from folder one
+        self.assertNotIn("需要", out.getvalue())
+        self.assertNotIn("gate_helper_mod", sys.modules)
+        self.assertEqual(sys.path, before_path)
+
+    def test_bad_arguments(self):
+        for extra in (["--approval", "concept-card"], ["--approval", "poster:log.md"], ["--approval", "cover:"],
+                      ["--approval", ":log.md"], ["--approval", "cover:log.md", "--approval-input", "plan=x.md"],
+                      ["--approval", "cover:log.md", "--approval-input", "visual-dna"],
+                      ["--approval-input", "visual-dna=x.yaml"], ["--style-library", "styles.yaml"]):
+            code, _, _ = self.run_main(extra)
+            self.assertEqual(code, 2, extra)
         self.assertEqual(self.calls, [])
 
     def test_windows_path_keeps_its_drive_colon(self):
         self.assertEqual(CODEX.parse_approval(r"cover:C:\work\log.md"), ("cover", Path(r"C:\work\log.md")))
 
+    def test_task_folder(self):
+        self.assertEqual(CODEX.task_folder(self.task / "briefs" / "log.md"), self.task.resolve())
+        self.assertEqual(CODEX.task_folder(self.dir / "log.md"), self.dir.resolve())
+
+    def write_log(self, kind, status="confirmed", final="not-started"):
+        text = (VPK / "assets" / TEMPLATES[kind]).read_text(encoding="utf-8")
+        text = text.replace("：pending", f"：{status}").replace("正式生圖：not-started", f"正式生圖：{final}")
+        log = self.task / "briefs" / f"{kind}-approval-log.md"
+        log.write_text(text, encoding="utf-8")
+        return log
+
+    def write_real_inputs(self, kind):
+        import yaml
+        dna = {"topic": "t", "slug": "t", "created": "2026-11-29", "style": {"source": "builtin"},
+               "language": {"primary": "zh-TW", "accent": "none", "forbidden": ["en", "ja"]},
+               "palette": {"main": "#222222"}, "typography": {"title": "sans"}, "person": {"mode": "none"},
+               "composition": {"aspect_ratio": "16:9", "blocks_max": 1, "ashirai_max": 0, "decoration_max": 1},
+               "forbidden": ["watermark"]}
+        if kind == "concept-card":
+            dna["style"]["resolved_design"] = {
+                "placement": "concept-card", "source_record_usage": "n/a", "active_reference_prompt": "hand drawn",
+                "precedence": ["concept-card-hard-constraints", "user-confirmed-design-anchor",
+                               "library-compatible-traits", "generic-visual-rules"],
+                "retained_traits": ["thin ink lines"], "excluded_traits": []}
+        (self.task / "visual-dna.yaml").write_text(yaml.safe_dump(dna, allow_unicode=True), encoding="utf-8")
+        if kind == "concept-card":
+            sections = "\n".join(["### 0. 設計定位", "### 1. 圖中文字腳本", "### 2. 視覺隱喻與語意",
+                                  "### 3. 已合併的 Visual DNA", "### 4. 比例適配", "### 5. 修改風險"])
+            fields = "\n".join(f"- {f}：內容" for f in (
+                "核心命題", "閱讀任務", "原文依據", "主標題", "副標題", "必要標籤", "主要物體", "動作／變化", "遮字語意",
+                "色彩、線條、字體與留白", "構圖策略", "適合比例", "可能誤解", "若要修改文字，會影響"))
+            text = "\n\n".join(f"## 方案 {x}｜方案\n\n{sections}\n\n{fields}" for x in "ABC")
+            (self.task / "briefs" / "concept-card-proposals.md").write_text(text, encoding="utf-8")
+        if kind == "high-density-knowledge-card":
+            (self.task / "briefs" / "knowledge-card-content.md").write_text(filled_plan(), encoding="utf-8")
+        if kind == "infographic":
+            spec = {"schema": "infographic-v1", "canvas": {"width": 1200, "height": 900}, "mode": "plate",
+                    "alt_text": "A two, B three", "style_ref": "visual-dna.yaml",
+                    "palette": {"text": "1F1F1F", "background": "FFFFFF"},
+                    "sources": [{"id": "source", "title": "test input", "locator": "test.csv rows 1-2"}],
+                    "datasets": [{"id": "data", "source_id": "source", "unit": "items",
+                                  "values": [{"label": "A", "value": 2}, {"label": "B", "value": 3}]}],
+                    "sections": [{"id": "comparison", "relation": "data", "layout": "bar", "text": "Comparison",
+                                  "dataset_id": "data", "zone": {"x": 20, "y": 20, "width": 1000, "height": 800}}]}
+            (self.task / "infographic.yaml").write_text(yaml.safe_dump(spec, allow_unicode=True), encoding="utf-8")
+
     @unittest.skipUnless(VPK.is_dir(), "visual-prompt-kit is not installed next to image-generator")
     def test_real_validators_for_every_type(self):
+        try:
+            import yaml  # noqa: F401
+        except ImportError:
+            self.skipTest("PyYAML not installed")
         self.assertEqual(set(TEMPLATES), set(CODEX.APPROVAL_VALIDATORS))
         for kind in TEMPLATES:
             with self.subTest(kind=kind):
+                for path in [self.task / "visual-dna.yaml", self.task / "infographic.yaml",
+                             *(self.task / "briefs").iterdir()]:
+                    if path.exists():
+                        path.unlink()
                 self.calls.clear()
+                ok = self.write_log(kind)
+                self.assertEqual(self.run_main(["--approval", f"{kind}:{ok}"])[0], CODEX.BLOCKED)   # no inputs yet
+                self.write_real_inputs(kind)
                 pending = self.write_log(kind, status="pending")
                 self.assertEqual(self.run_main(["--approval", f"{kind}:{pending}"])[0], CODEX.BLOCKED)
                 self.assertEqual(self.calls, [])
@@ -2338,9 +2592,10 @@ class ApprovalGateTests(unittest.TestCase):
                 self.assertEqual(self.calls, ["codex", "codex"])
                 done = self.write_log(kind, final="done")
                 self.assertEqual(self.run_main(["--approval", f"{kind}:{done}"])[0], CODEX.BLOCKED)
-                self.assertEqual(self.run_main(["--approval", f"{kind}:{self.dir / 'missing.md'}"])[0], CODEX.BLOCKED)
+                ok = self.write_log(kind)
+                (self.task / "visual-dna.yaml").write_text("style: [broken", encoding="utf-8")
+                self.assertEqual(self.run_main(["--approval", f"{kind}:{ok}"])[0], CODEX.BLOCKED)
                 self.assertEqual(self.calls, ["codex", "codex"])
-
 
 if __name__ == "__main__":
     unittest.main()

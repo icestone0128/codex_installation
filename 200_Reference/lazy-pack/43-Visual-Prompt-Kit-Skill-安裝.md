@@ -1277,7 +1277,10 @@ scripts/validate_image_aspect.py --ratio 4:5 assets/images/slide-*.png
 由 `image-generator` 決定實際使用哪個 Agent 的生圖路線（Claude 沒有內建生圖工具時走它的 `codex_image.py`）。
 走 `codex_image.py` 的正式圖一律帶 `--approval <類型>:<確認紀錄>`（`cover`、`carousel`、`concept-card`、
 `high-density-knowledge-card`、`landing-page`、`infographic`），它會用本 skill 的 `validate_*_approvals.py --during-generation`
-再驗一次，沒 PASS 就不呼叫引擎；交棒時「正式生圖」改成 `in-progress` 仍可逐張生成，改成 `done` 後就會擋下。圖面示意不帶。
+再驗一次，並一起跑 `validate_visual_dna.py`（任務根目錄的 `visual-dna.yaml`；Concept Card 加 `--placement concept-card`，
+library 來源要帶 `--style-library`）、Concept Card 的 `validate_concept_card_proposals.py`、高密度卡的計畫驗證器與資訊圖的
+`validate_infographic.py <任務>/infographic.yaml`；所以交棒資料夾要維持〈輸出位置〉的結構（確認紀錄在 `briefs/`），放在別處的檔案
+用 `--approval-input 鍵=路徑` 指定。缺檔或任一支沒 PASS 就不呼叫引擎；交棒時「正式生圖」改成 `in-progress` 仍可逐張生成，改成 `done` 後就會擋下。圖面示意不帶。
 確認紀錄每個關卡只能有一行狀態：要改狀態就改那一行，不要在後面追加新的一行；同一關卡出現兩行以上時，6 支 `validate_*_approvals.py` 一律擋下並列出是哪一關（避免後面追加的 `revoked`、`done` 被前一行蓋過）。紀錄檔開頭有 UTF-8 BOM 也讀得到。
 本 skill 不指定 provider、不要求 API key、不自行建立生圖腳本；交出的每張正式圖都要求下游照
 `image-generator/references/ai-image-record.md` 寫 AI 圖紀錄。

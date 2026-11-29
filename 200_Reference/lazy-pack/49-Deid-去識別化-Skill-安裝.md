@@ -180,19 +180,19 @@ metadata:
 - `+886` 開頭的電話（可夾空白、連字號、`(0)`）；沒有 `+` 的 `886…` 要前面同一句有「電話、手機、聯絡、Tel」這類字才算（不然訂單號也會被當電話）。
 - 全形數字、全形英文、全形空白（代號換在原文位置，還原回全形原樣）。上標、圈碼（¹、①）不轉換。
 - 檢查碼正確的大寫身分證照舊一律遮；小寫或檢查碼錯的，要同一句有「身分證、證號、統一證號、居留證、ID」才遮（避免吃掉訂單號、序號、發票號碼）。
-- 名冊人名中間夾空白（`林 曉 薇`）。
-- 生日語境詞和日期中間只夾「日期、年月日、西元、民國」、括號、冒號（`生日西元：2001/03/14`）；夾其他字或標點（`出生地台北，於…`、`生日快樂！…`）不算。
+- 名冊人名中間夾空白（`林 曉 薇`）或斷行（行尾 `林曉`、下一行 `薇`；Word 的兩段之間也算）：換成「代號＋原本的換行」，行數與段落數不變。3 個字以上的名字斷在哪裡都算；2 個字的名字要前後都是欄位或句子邊界才算（`家長：王\n明` 算，`老師王\n明天` 不算）。
+- 不在名冊上的英文姓名，前面有人物語境時（學生、家長、老師、同學、個案、姓名、Mr.／Ms.／Dr.、Name:、Student: …）：後面 1–4 個首字大寫的英文字當人名（`學生 Ya-Ting Cheng`、`Student: ZHANG WEI`、`J. Smith`、`Jean-Marie-Claude Dupont`、中間可夾小寫前綴 `Maria de la Cruz`、`Ludwig van Beethoven`），列進報告第二段請使用者看一眼。第一個字是一般詞或常見軟體平台（English、Google、iPad、Python、Canva、Kahoot、Scratch、Notion、Gmail、ChatGPT…）就不算；名字後面接的欄位名（Grade、Class、Age…）不算進名字。常見英文名（Kevin Lin、Amanda Wu）沒有語境也照舊會抓。
+- 生日：語境詞和日期中間只夾「日期、年月日、西元、民國」、括號、冒號（`生日西元：2001/03/14`）；「出生於／生於」之後同一句裡的日期（`生於台北市立醫院，民國90年3月14日`；「發生於、產生於、衍生於」不算）；英文欄位 `DOB`、`Date of Birth`、`Birthday` 與 `born on …`／`born in <地點> on …`，日期可以是年在前、月日年、日月年或英文月份（`03/14/2001`、`14 March 2001`、`March 14, 2001`）；表格欄名含「生日／出生／DOB／birth」整欄都換。夾其他字或標點的（`出生地台北，於…`、`生日快樂！…`）不算。
 
 同一支電話不管怎麼寫（`02-2736-1948`、`(02)2736-1948`、`+886-2-2736-1948`、表格「電話」欄）整份只拿一個代號；同一人名的空白、大小寫、全形寫法也共用代號。表格「電話」欄裡不是號碼的值（「無」「不提供」「同上」）原樣保留。
 
-已知漏抓（工具仍顯示完成）：
+刻意不遮（設計取捨，工具仍顯示完成）：
 
-- 不在名冊上的英文姓名（只認得常見英文名）：一定要寫進名冊。
-- 跨行斷開的人名（`林曉` 在行尾、`薇` 在下一行）：名冊上的名字由流程第 3 步的 `check_residual.py` 擋，不在名冊上的請使用者本人看一眼。
-- 生日的語境詞和日期中間夾了上面以外的字，或完全沒有「出生／生日」這類字：請使用者本人看一眼。
-- 小寫或檢查碼錯的身分證、沒有 `+` 的 `886` 電話，同一句沒有語境詞時不會遮：`check_residual.py` 會擋前兩種樣式，結束碼 1 就照停止條件處理。
+- 沒有任何語境的日期（`報名截止 2026/12/01`）：不知道是不是生日，全部遮掉會讓 AI 看不懂時間順序。生日寫在一般句子裡又沒有上面那些語境時，請使用者本人看一眼。
+- 小寫或檢查碼錯的身分證、沒有 `+` 的 `886` 電話，同一句沒有語境詞時不遮（不然會吃掉訂單號、序號、發票號碼）：流程第 3 步的 `check_residual.py` 會擋這些樣式，結束碼 1 就照停止條件處理。
+- 不在名冊上、前面沒有人物語境、也不是常見英文名的英文姓名（例如句子開頭直接寫 `Ya-Ting 今天請假`）：沒有語境就分不出人名和一般英文詞。有固定名單時一定要用名冊。
 
-還原的限制：同一個值有幾種寫法時共用一個代號，還原時一律換回「第一次出現的那種寫法」（號碼、名字本身不變，只是格式統一）。每個值只用一種寫法時，還原逐字一致。
+還原的限制：同一個值有幾種寫法時共用一個代號，還原時一律換回「第一次出現的那種寫法」（號碼、名字本身不變，只是格式統一）；斷行的名字還原成完整名字，後面接原本的換行。每個值只用一種寫法、名字沒有斷行時，還原逐字一致。
 
 ## 需要的輸入
 
@@ -266,11 +266,12 @@ metadata:
 - 被擋時 Agent 看到「deid 防護：…」的中文原因：照做，把路徑交給使用者本人，不要繞過。
 
 安裝與驗證步驟（三個 Agent 各自的註冊設定）見 `references/install.md`〈讀檔防護 hook〉。
+- 2026-11-29 曾試做加強版（資料夾掃描、掃描快取、複製與萬用字元檢查），獨立複審仍找到多條繞過與會讓 hook 逾時的寫法，已退回這一版；加強方向見專案 HANDOFF〈Next action〉。這支 hook 是字串比對的輔助防線，不是保證，主要防線仍是引擎與 `check_residual.py`。
 
 ## 三 Agent adapter
 
 - 共用步驟：上面的指令是唯一路線，三個 Agent 都呼叫同一支 `deid_launcher.py`、`check_residual.py`（可還原流程加 `deid_restore.py`）；讀檔防護是同一支 `deid_guard_hook.py`，各 Agent 只加註冊設定。
-- Hook adapter：Claude 在 `~/.claude/settings.json` 的 `hooks.PreToolUse`（matcher `Read|Grep|Bash`）；Codex 在 `~/.codex/hooks.json` 的 `hooks.PreToolUse`，裝好後要使用者在 Codex 開 `/hooks` 信任才生效；AntiGravity 在 `~/.gemini/config/hooks.json` 的具名 hook `deid-guard`（`PreToolUse`，matcher 是讀檔與終端機工具），裝好後重開 AntiGravity。
+- Hook adapter：Claude 在 `~/.claude/settings.json` 的 `hooks.PreToolUse`（matcher `Read|Grep|Bash|Write|Edit|MultiEdit|NotebookEdit`；寫入工具只檢查是否寫進防護自己的快取資料夾）；Codex 在 `~/.codex/hooks.json` 的 `hooks.PreToolUse`（不寫 matcher，所有工具都經過），裝好後要使用者在 Codex 開 `/hooks` 信任才生效；AntiGravity 在 `~/.gemini/config/hooks.json` 的具名 hook `deid-guard`（`PreToolUse`，matcher 是讀檔、終端機與寫檔工具），裝好後重開 AntiGravity。
 - Codex adapter：用 shell 工具執行。sandbox 需能寫入輸入檔所在資料夾與 `~/.deid/data`；不行就加 `-o` 指到可寫資料夾，或請使用者核准該次執行。
 - Claude adapter：用 Bash 工具執行；不要用 Read 開原檔。
 - AntiGravity adapter：用終端機工具執行；同樣不開原檔。
@@ -390,7 +391,7 @@ Word、PowerPoint 會**保留原格式**輸出（docx 出 docx、pptx 出 pptx�
 1. 請 AI 整理乾淨版，並提醒它「代號照原樣保留，例如 [人名A]」。
 2. **還原 AI 給的檔案**：在「處理檔案」分頁按「**還原 AI 給的檔案…**」，先選 AI 給的檔案（Excel、Word、PowerPoint、CSV、Markdown、純文字都可以，可以選好幾個；還原後維持原格式），再選對照表。旁邊會出現 `原檔名_還原.xxx`。
 3. **還原 AI 的回答（文字）**：在「貼一段文字」分頁，把 AI 的回答貼進上面的框，按「**還原這段文字…**」，選當初的對照表。下面的框就是換回真名的版本，可以複製或另存。
-4. 同一支電話或同一個名字在原檔裡有幾種寫法（有沒有連字號、`+886`、中間多空白、全形）時，它們共用一個代號，還原後會統一成第一次出現的那種寫法；號碼和名字本身不會錯。
+4. 同一支電話或同一個名字在原檔裡有幾種寫法（有沒有連字號、`+886`、中間多空白、全形）時，它們共用一個代號，還原後會統一成第一次出現的那種寫法；號碼和名字本身不會錯。名字被斷在兩行（或 Word 的兩段）時，還原成完整名字，後面接原本的換行。
 5. 看一眼 `原檔名_還原_報告.txt` 或視窗下面那行字：AI 如果把代號改寫了（例如拿掉括號寫成「人名A」），或用了對照表裡沒有的代號，工具不會亂猜，會列出來請你自己對照。
 6. 還原後的內容有真實個資，不要再交給 AI。確定不再需要還原時，把對照表刪掉。
 
@@ -506,7 +507,7 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 | Email、車牌、地址、出生日期 | 金額、財務數字 |
 | | 公司、學校、醫院名稱 |
 
-同一個人整篇同一個代號，AI 還看得出「誰對誰做了什麼」。同一支電話寫法不同（`02-2736-1948`、`(02)2736-1948`、`+886-2-2736-1948`）、同一個名字中間多了空白或寫成全形，也算同一個、拿同一個代號；還原時一律換回第一次出現的那種寫法（號碼、名字本身不變，只是格式統一）。
+同一個人整篇同一個代號，AI 還看得出「誰對誰做了什麼」。同一支電話寫法不同（`02-2736-1948`、`(02)2736-1948`、`+886-2-2736-1948`）、同一個名字中間多了空白或寫成全形，也算同一個、拿同一個代號；還原時一律換回第一次出現的那種寫法（號碼、名字本身不變，只是格式統一）。名字斷在兩行時也認得，還原成完整名字、後面接原本的換行。
 
 ## 名冊（強烈建議）
 打開「去識別化」視窗，按「名冊…」：直接打名字（一行一個），或按「從檔案加入…」從 txt、md、Word、Excel、CSV、PDF 把名字抓進來，看一眼再按「儲存」。存完馬上生效，處理檔案也用同一份。
@@ -4460,7 +4461,7 @@ def scan(text: str, roster: Roster) -> list[Span]:
     Span.text 取原文那一段，代號換在原文位置、對照表記原文原樣。
     名字的字和字之間容許最多兩個半形／全形空白或 tab（「林 曉 薇」
     「林　曉薇」），英文名的空白可以是一個以上（「Felix  Lai」）；
-    不跨換行——跨行斷開的名字由技能的二次檢查提醒（2026-11-29 自我檢查）。
+    名字中間斷行（行尾「林曉」、下一行「薇」）也算，見 _GAP。
 
     先收集每個名字的所有出現位置，再依「起點相同時留最長」規則去重
     （避免「王小明」與其子字串「小明」在同一起點各命中一次）。
@@ -4469,12 +4470,30 @@ def scan(text: str, roster: Roster) -> list[Span]:
     candidates: list[Span] = []
     for name in roster.names:
         for m in _name_pattern(name).finditer(folded):
+            if "\n" in m.group(0) and not _line_break_ok(name, folded, m.start(), m.end()):
+                continue
             candidates.append(Span(m.start(), m.end(), text[m.start():m.end()],
                                    "person_name", 1.0, "roster"))
     return _drop_contained(candidates)
 
 
-_GAP = r"[ \t]{0,2}"   # fold_width 之後全形空白已經是半形空白
+_BOUNDARY = set(" \t\r\n：:，,、；;。．.！!？?（）()「」『』[]【】/|")
+
+
+def _line_break_ok(name: str, text: str, start: int, end: int) -> bool:
+    """斷行的命中：3 個字以上的名字直接算；2 個字的名字前後都要是欄位或句子
+    邊界（「家長：王\n明\n」算，「老師王\n明天再來」不算）。"""
+    if len(re.sub(r"\s", "", name)) >= 3:
+        return True
+    before = text[start - 1] if start > 0 else "\n"
+    after = text[end] if end < len(text) else "\n"
+    return before in _BOUNDARY and after in _BOUNDARY
+
+
+# 字和字之間：最多兩個空白，或一個換行（前後可夾空白）。fold_width 之後全形
+# 空白已經是半形空白。跨行的命中由 transform 換成「代號＋原本的換行」，
+# 行數不變（docx 每段一行，行數對不上會整份退回逐段處理）。
+_GAP = r"(?:[ \t]*\r?\n[ \t]*|[ \t]{0,2})"
 
 
 @lru_cache(maxsize=8192)
@@ -4827,6 +4846,14 @@ _TITLES = "先生|小姐|女士|老師|醫師|律師|會計師|經理|總監|董
 
 _DATE = (r"(?:(?:民國|民)\s?\d{1,3}\s?年\s?\d{1,2}\s?月\s?\d{1,2}\s?日"
          r"|(?:19|20)\d{2}[/\-.年]\s?\d{1,2}[/\-.月]\s?\d{1,2}日?)")
+# 英文日期：月日年／日月年數字（03/14/2001、14/03/2001）與英文月份
+# （14 March 2001、March 14, 2001、14 Mar 2001），只用在英文出生語境之後。
+_MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?"
+          r"|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)")
+_DATE_EN = (r"(?:\d{1,2}[/\-.]\d{1,2}[/\-.](?:19|20)\d{2}"
+            r"|(?i:\d{1,2}(?:st|nd|rd|th)?\s+" + _MONTH + r"\.?,?\s+(?:19|20)\d{2})"
+            r"|(?i:" + _MONTH + r"\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+(?:19|20)\d{2}))")
+_DATE_ANY = r"(?:" + _DATE + r"|" + _DATE_EN + r")"
 # 縣市用白名單，不用「任意 1-3 個字＋縣/市」：後者會把前面的字一起吃掉
 # （「請寄到台北市…」會從「到」開始算成地址）。
 _TW_CITIES = ("台北市|臺北市|新北市|桃園市|台中市|臺中市|台南市|臺南市|高雄市|基隆市|新竹市|嘉義市"
@@ -4889,7 +4916,15 @@ _PATTERNS: list[tuple[str, str, float, object]] = [
     # 的不算（「出生地台北，於…入學」「生日快樂！…聚餐」）；
     # 只換掉日期本身（具名群組 v／v2），語境詞留著。
     ("dob",
-     r"(?:出生|生於|生日|誕生)(?:[ \t：:（）()]|日期|年月日|西元|民國){0,6}?(?P<v>" + _DATE + r")"
+     # 「生於」前面不能是「發／產／衍」（發生於、產生於、衍生於不是出生）
+     r"(?:出生|(?<![發產衍])生於|生日|誕生)(?:[ \t：:（）()]|日期|年月日|西元|民國){0,6}?(?P<v>" + _DATE + r")"
+     # 「出生於／生於」之後同一句裡的日期（中間可以先講地點）
+     r"|(?:出生於|(?<![發產衍])生於)[^。！？!?；;\n]{0,20}?(?P<v3>" + _DATE + r")"
+     # 英文表單欄位：DOB／Date of Birth／Birthday（年在前、月日年、日月年、英文月份都收）
+     r"|(?i:(?<![A-Za-z])(?:DOB|D\.O\.B\.?|date of birth|birth ?date|birthday)(?![A-Za-z]))"
+     r"[ \t:：]{0,3}(?P<v4>" + _DATE_ANY + r")"
+     # born on …／born in <地點> on …
+     r"|(?i:(?<![A-Za-z])born\s+(?:in\s+[^.;\n]{1,40}?\s+)?on)\s+(?P<v5>" + _DATE_ANY + r")"
      r"|(?P<v2>" + _DATE + r")(?=\s?(?:生|出生))",
      0.85, None),
     ("address",
@@ -4916,6 +4951,35 @@ _NAME_THEN_EN = re.compile(
     rf"([{_SURNAMES}][一-鿿]{{1,2}})[ ]({_EN_TOK}(?:[ ](?:{_EN_TOK}|[A-Z]{{1,3}})){{0,2}})(?![A-Za-z0-9_])")
 
 
+# 不在名冊上的英文姓名：前面要有人物語境（學生、家長、Mr.、Name: …），後面接
+# 1–3 個首字大寫的英文字（Ya-Ting Cheng、ZHANG WEI）。第一個字是常見的一般
+# 英文詞（English、Google、iPad…）就不算，避免把課名、產品名當人名。
+_EN_PERSON_CTX = (r"(?:學生|家長|老師|導師|同學|個案|案主|姓名|名字|英文名|學員|"
+                  r"(?<![A-Za-z])(?:Mr|Mrs|Ms|Miss|Dr|Prof)\.?|"
+                  r"(?<![A-Za-z])(?:Name|Student|Parent|Teacher|Client)[ \t]*[:：])")
+# 一個字：單一大寫字母加句點（J.），或首字大寫、可多段連字號（Jean-Marie-Claude）；
+# 字和字之間可以夾小寫的姓氏前綴（de、la、van、von、da、di…）。
+_EN_NAME_TOK = r"(?:[A-Z]\.|[A-Z][A-Za-z]+(?:[-'][A-Za-z]+)*)"
+_EN_PARTICLES = ("de", "la", "le", "van", "von", "der", "den", "da", "di", "del", "du",
+                 "dos", "das", "bin", "al")
+_EN_PARTICLE = r"(?:" + "|".join(_EN_PARTICLES) + r")"
+_EN_NAME_AFTER_CTX = re.compile(
+    _EN_PERSON_CTX + r"[ \t:：]*(" + _EN_NAME_TOK
+    + r"(?:[ \t]+(?:" + _EN_PARTICLE + r"[ \t]+)*" + _EN_NAME_TOK + r"){0,3})"
+    r"(?![A-Za-z0-9])")
+_EN_NOT_NAMES = frozenset("""
+english chinese math science music art class school classroom google microsoft teams
+ipad iphone apple android windows mac line facebook instagram youtube chrome word excel
+powerpoint zoom meet email mail taipei taiwan ok test quiz homework team group ai chatgpt
+gemini claude pdf app online the and of for to in on at is are was we our your my his her
+python canva kahoot scratch notion gmail outlook onenote padlet quizlet miro figma slack
+discord github java javascript html css minecraft roblox duolingo classdojo seesaw tiktok
+threads linux ubuntu arduino microbit sheets docs slides forms drive keynote pages numbers
+""".split())
+# 表單常見欄位名（Grade、Class…）的清單在 en_names.FIELD_WORDS，兩條英文名規則共用。
+_EN_CTX_CONFIDENCE = 0.8   # 低於 0.85：列進報告「請你看一眼」
+
+
 def scan(text: str) -> list[Span]:
     # 在全形轉半形後的文字上找（位置跟原文一一對應，見 fold_width），
     # 回傳的 Span.text 一律取原文那一段。
@@ -4925,7 +4989,7 @@ def scan(text: str) -> list[Span]:
     for entity, pat, conf, validator in _PATTERNS:
         for m in re.finditer(pat, text):
             # 有具名群組 v／v2 的 pattern 只取群組那一段（語境詞不算在內）。
-            g = next((k for k in ("v", "v2") if m.groupdict().get(k)), 0)
+            g = next((k for k in ("v", "v2", "v3", "v4", "v5") if m.groupdict().get(k)), 0)
             val = m.group(g)
             c = conf
             if validator == "intl":
@@ -4965,6 +5029,17 @@ def scan(text: str) -> list[Span]:
         if first_en in en_names.GIVEN and first_en not in en_names.AMBIG:
             spans.append(name(m.start(1), m.end(1), 0.6))
             spans.append(name(m.start(2), m.end(2), 0.6))
+    stop = _EN_NOT_NAMES | en_names.FIELD_WORDS
+    for m in _EN_NAME_AFTER_CTX.finditer(text):
+        toks = list(re.finditer(r"\S+", m.group(1)))
+        # 名字後面接的欄位名、一般詞、落單的前綴都不算名字
+        while toks and (toks[-1].group(0).lower() in stop or toks[-1].group(0) in _EN_PARTICLES):
+            toks.pop()
+        if not toks or toks[0].group(0).lower() in stop:
+            continue
+        if len(toks) == 1 and re.fullmatch(r"[A-Z]\.", toks[0].group(0)):
+            continue   # 只有一個縮寫字母
+        spans.append(name(m.start(1), m.start(1) + toks[-1].end(), _EN_CTX_CONFIDENCE))
     # 英文姓名低信心候選（常見英文名＋姓氏／姓氏拼音，見 en_names）
     for start, end, _val in en_names.find(text):
         spans.append(name(start, end, en_names.CONFIDENCE))
@@ -5106,8 +5181,19 @@ def find(text: str) -> list[tuple[int, int, str]]:
     return out
 
 
+# 表單常見欄位名：接在名字後面時是下一欄，不是名字的一部分
+# （「Name: Amanda Wu Grade 7」的 Grade）。detect_rules 的語境英文名也用這份。
+FIELD_WORDS = frozenset("""
+grade class age sex gender id no number phone tel mobile email school seat dob birthday
+address note notes remark remarks date score level year parent student teacher name
+nationality department dept title role
+""".split())
+
+
 def _is_name(first: str, mid: str, last: str) -> bool:
     if first in STOP or (mid and mid in STOP):
+        return False
+    if last.lower() in FIELD_WORDS or (mid and mid.lower() in FIELD_WORDS):
         return False
     last_base = last.split("-")[0]
     hyphenated = "-" in last
@@ -7492,7 +7578,12 @@ def apply(text: str, spans: list[Span], policy: Policy, store: MapStore,
     #    （不是任意處理順序，見計畫工單 2b 「一致代號」）。
     groups: dict[tuple[str, str], list[Span]] = {}
     for s in spans:
-        groups.setdefault((s.entity, s.text), []).append(s)
+        key = s.text
+        if "\n" in s.text and s.entity == "person_name":
+            # 斷行的名字（「林曉\n薇」）跟沒斷行的是同一個人：用去掉空白換行的
+            # 寫法當 canonical，對照表記「林曉薇」；替換在原位置做（見下方）。
+            key = re.sub(r"\s+", "", s.text)
+        groups.setdefault((s.entity, key), []).append(s)
 
     # 名冊命中的原文，絕不能被拿去當「其他人」的假名替身（taboo）。
     taboo = {s.text for s in spans if s.source == "roster"}
@@ -7568,6 +7659,12 @@ def apply(text: str, spans: list[Span], policy: Policy, store: MapStore,
                 span_replacements.append((sp.start, sp.end, surrogate))
         else:
             replacements.append((canonical, surrogate))
+            for sp in group_spans:
+                if "\n" in sp.text:
+                    # 換成「代號＋原本的換行與縮排」：行數不變，還原時代號換回
+                    # 完整名字（林曉薇），後面接原本的換行。
+                    gap = "".join(re.findall(r"[ \t]*\r?\n[ \t]*", sp.text))
+                    span_replacements.append((sp.start, sp.end, surrogate + gap))
         applied.append({
             "entity": entity, "action": action,
             "canonical_hmac": _fingerprint(canonical, audit_key),
@@ -15310,6 +15407,138 @@ def test_phone_column_non_numbers_keep_text():
         check("phonecol:number-replaced", len(got) > 3 and got[3][1].startswith("[電話"))
 
 
+# ---------------- 剩下的漏抓（2026-11-29 第三輪） ----------------
+
+def _launch_and_restore(td, files, roster_names):
+    """跑 launcher --with-map 再 deid_restore，回 (rc, 乾淨版路徑清單, 還原資料夾)。"""
+    home = os.path.join(td, "home")
+    roster = os.path.join(td, "名冊.txt")
+    with open(roster, "w", encoding="utf-8") as f:
+        f.write("\n".join(roster_names) + "\n")
+    env = dict(os.environ, AIRLOCK_HOME=home, AIRLOCK_KEY_BACKEND="file",
+               DEID_SETTINGS_FILE=os.path.join(td, "settings.json"))
+    out, maps, rest = (os.path.join(td, n) for n in ("out", "maps", "rest"))
+    r = subprocess.run([sys.executable, LAUNCHER, "--roster", roster, "--with-map",
+                        "--map-dir", maps, "-o", out, *files],
+                       capture_output=True, text=True, env=env, timeout=600)
+    cleans = sorted(os.path.join(out, f) for f in os.listdir(out)
+                    if "_去識別化." in f) if os.path.isdir(out) else []
+    if r.returncode != 0 or not os.path.isdir(maps):
+        print(r.stdout[-1500:], r.stderr[-1500:])
+        return r.returncode, cleans, rest
+    mp = os.path.join(maps, os.listdir(maps)[0])
+    rr = subprocess.run([sys.executable, RESTORE, *cleans, "--map", mp, "-o", rest],
+                        capture_output=True, text=True, env=env, timeout=300)
+    return rr.returncode or r.returncode, cleans, rest
+
+
+def test_cross_line_roster_names():
+    with tempfile.TemporaryDirectory() as td:
+        txt = os.path.join(td, "note.txt")
+        with open(txt, "w", encoding="utf-8") as f:
+            f.write("今天訪談的個案林曉\n薇，她說很好。\n另一位周品\n  睿也來了。林曉薇最後離開。\n")
+        from docx import Document
+        doc = Document()
+        doc.add_paragraph("家長會出席：林曉")
+        doc.add_paragraph("薇的媽媽")
+        dp = os.path.join(td, "memo.docx")
+        doc.save(dp)
+        rc, cleans, rest = _launch_and_restore(td, [txt, dp], ["林曉薇", "周品睿"])
+        check("crossline:rc0", rc == 0)
+        ctxt = [c for c in cleans if c.endswith(".txt")]
+        cdoc = [c for c in cleans if c.endswith(".docx")]
+        if not (ctxt and cdoc):
+            check("crossline:outputs", False)
+            return
+        clean = open(ctxt[0], encoding="utf-8").read()
+        check("crossline:txt-no-fragments", "曉" not in clean and "品" not in clean and "睿" not in clean)
+        codes = re.findall(r"\[人名[^\]]*\]", clean)
+        check("crossline:txt-same-code-as-joined", len(set(codes)) == 2 and codes.count(codes[0]) == 2)
+        check("crossline:txt-line-count-kept", clean.count("\n") == 4)
+        paras = [p.text for p in Document(cdoc[0]).paragraphs]
+        check("crossline:docx-no-fragments", not any(c in "".join(paras) for c in "曉薇"))
+        check("crossline:docx-paragraphs-kept", len(paras) == 2)
+        rtxt = open(os.path.join(rest, "note_去識別化_還原.txt"), encoding="utf-8").read()
+        check("crossline:restore-names-back", rtxt.count("林曉薇") == 2 and "周品睿" in rtxt)
+        rparas = [p.text for p in Document(os.path.join(rest, "memo_去識別化_還原.docx")).paragraphs]
+        check("crossline:docx-restore", "林曉薇" in "".join(rparas) and len(rparas) == 2)
+
+
+def test_english_names_with_context():
+    pos = [("學生 Ya-Ting Cheng 今天請假", "Ya-Ting Cheng"), ("家長：Kevin Lin", "Kevin Lin"),
+           ("Name: Amanda Wu", "Amanda Wu"), ("由 Mr. Brown 簽名", "Brown"),
+           ("同學 Pei-Shan Hsu、Jun Hao Lee 一起", "Pei-Shan Hsu"),
+           ("Student: ZHANG WEI", "ZHANG WEI")]
+    for t, v in pos:
+        names = [s.text for s in detect_rules.scan(t) if s.entity == "person_name"]
+        check(f"en-name:{v}", any(v in n or n == v for n in names))
+    neg = ["使用 Google Classroom 上課", "Taipei 101 很高", "Today we met at school.",
+           "老師 English 課本第三頁", "學生用 iPad 上網", "學生 Microsoft Teams 帳號"]
+    for t in neg:
+        names = [s.text for s in detect_rules.scan(t) if s.entity == "person_name"]
+        check(f"en-name:no-false-positive:{t}", not names)
+
+
+def test_dob_personal_field():
+    for t, v in [("生於台北市立醫院，民國90年3月14日", "民國90年3月14日"),
+                 ("出生於高雄的一個小鎮 2001/03/14", "2001/03/14"),
+                 ("DOB: 2001-03-14", "2001-03-14"),
+                 ("Date of Birth 2001/03/14", "2001/03/14")]:
+        check(f"dob-field:{v}", v in _ents(t).get("dob", []))
+    # 沒有語境的一般日期不遮（設計取捨）
+    check("dob-field:plain-date-kept", not _ents("報名截止 2026/12/01").get("dob"))
+    # 表格欄名含「生日」「DOB」：整欄當出生日期
+    with tempfile.TemporaryDirectory() as td:
+        p = os.path.join(td, "t.csv")
+        with open(p, "w", encoding="utf-8", newline="") as f:
+            csv.writer(f).writerows([["座號", "DOB", "出生年月日"], ["1", "2001/03/14", "90.3.14"]])
+        env = dict(os.environ, AIRLOCK_HOME=os.path.join(td, "h"), AIRLOCK_KEY_BACKEND="file",
+                   DEID_SETTINGS_FILE=os.path.join(td, "s.json"))
+        r = subprocess.run([sys.executable, LAUNCHER, "-o", os.path.join(td, "o"), p],
+                           capture_output=True, text=True, env=env, timeout=300)
+        out = os.path.join(td, "o", "t_去識別化.csv")
+        got = open(out, encoding="utf-8-sig").read() if os.path.isfile(out) else ""
+        check("dob-field:table-columns", r.returncode == 0 and "2001/03/14" not in got and "90.3.14" not in got)
+
+
+# ---------------- 獨立審查第三輪（引擎） ----------------
+
+def test_round3_engine():
+    # 11 英文 DOB：月日年、日月年、英文月份、born on
+    for t, v in [("DOB: 03/14/2001", "03/14/2001"), ("Date of Birth: 14/03/2001", "14/03/2001"),
+                 ("DOB 14 March 2001", "14 March 2001"), ("Birthday: March 14, 2001", "March 14, 2001"),
+                 ("She was born on 14 Mar 2001.", "14 Mar 2001"),
+                 ("born in Taipei on March 14, 2001", "March 14, 2001")]:
+        check(f"dob-en:{t}", v in _ents(t).get("dob", []))
+    check("dob-en:plain-english-date-kept", not _ents("Due on March 14, 2026").get("dob"))
+    # 14 「發生於／產生於／衍生於」不是出生
+    for t in ["事故發生於2001/03/14", "費用產生於 民國90年3月14日", "問題衍生於2001/03/14"]:
+        check(f"dob:not-birth:{t}", not _ents(t).get("dob"))
+    # 12 跨行：兩字名字只在換行處是邊界時才算
+    r2 = detect_roster.Roster(names=["王明"])
+    check("crossline:2char-no-false-positive",
+          not detect_roster.scan("老師王\n明天再來", r2))
+    check("crossline:2char-at-field-boundary",
+          bool(detect_roster.scan("家長：王\n明\n", r2)))
+    r3 = detect_roster.Roster(names=["林曉薇"])
+    check("crossline:3char-ok", bool(detect_roster.scan("個案林曉\n薇說", r3)))
+    # 13 英文名：平台詞、欄位名、縮寫、連字號、小寫前綴
+    def names(t):
+        return [s.text for s in detect_rules.scan(t) if s.entity == "person_name"]
+    for t in ["學生 Python 作業", "學生 Canva 簡報", "老師 Kahoot 測驗", "學生 Scratch 專題",
+              "同學 Notion 筆記", "學生 Gmail 帳號", "老師 YouTube 影片", "學生 ChatGPT 練習"]:
+        check(f"en-name:platform:{t}", not names(t))
+    check("en-name:no-field-word", "Amanda Wu" in names("Name: Amanda Wu Grade 7")
+          and not any("Grade" in n for n in names("Name: Amanda Wu Grade 7")))
+    check("en-name:initial", any("J. Smith" in n for n in names("老師 J. Smith 說")))
+    check("en-name:multi-hyphen", any("Jean-Marie-Claude Dupont" in n
+                                      for n in names("家長 Jean-Marie-Claude Dupont 出席")))
+    check("en-name:particle", any("Ludwig van Beethoven" in n
+                                  for n in names("學生 Ludwig van Beethoven 報告")))
+    check("en-name:particle-de", any("Maria de la Cruz" in n
+                                     for n in names("Name: Maria de la Cruz")))
+
+
 if __name__ == "__main__":
     test_intl_phones()
     test_id_variants()
@@ -15324,6 +15553,10 @@ if __name__ == "__main__":
     test_order_numbers_not_ids_or_phones()
     test_dob_punctuation_not_context()
     test_phone_column_non_numbers_keep_text()
+    test_cross_line_roster_names()
+    test_english_names_with_context()
+    test_dob_personal_field()
+    test_round3_engine()
     print()
     print("ALL GREEN" if not fails else f"FAILED: {len(fails)}")
     sys.exit(1 if fails else 0)
@@ -15941,7 +16174,7 @@ cd "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts"
 for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
 ```
 
-每支最後一行都要是 `ALL GREEN`（2026-11-29 改版後：9 支、752 個 PASS，新增的 `test_variants.py` 涵蓋國碼電話、全形與小寫身分證、名冊夾空白、生日語境夾字、同號碼同代號、還原，以及獨立審查補的上標圈碼邊界、訂單號不誤遮、電話欄「無／不提供」不共用代號；xls／doc／ppt 的範例檔沒隨發布版附上，會印 `SKIP`）。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
+每支最後一行都要是 `ALL GREEN`（2026-11-29 改版後：9 支、804 個 PASS（另含英文 DOB 格式、「發生於」不算出生、兩字名字斷行的邊界、英文名的平台詞與欄位名排除），新增的 `test_variants.py` 涵蓋國碼電話、全形與小寫身分證、名冊夾空白與斷行（txt／docx）、有語境的英文姓名與誤遮案例、生日語境與個人資料欄位、同號碼同代號、還原，以及獨立審查補的上標圈碼邊界、訂單號不誤遮、電話欄「無／不提供」不共用代號；xls／doc／ppt 的範例檔沒隨發布版附上，會印 `SKIP`）。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
 
 技能自己的腳本（二次檢查與讀檔防護 hook）：`cd "{{SYNC_ROOT}}/skills/deid" && /usr/bin/python3 -m unittest discover -s scripts/tests`（2026-11-29：45 個，其中 hook 28 個；用 `/usr/bin/python3` 是因為 hook 實際由它執行，要確認 Python 3.9 也能跑）。
 

@@ -1023,7 +1023,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 由真人擔任的角色：有工具照上游時，那個人的錄音要有本人同意、自己有權利，才能當角色參考音（上游的規則）。工具無法使用、整支片改走 `voice-reply` 時，由真人擔任的角色在 `film_voice_reply.py make` 加 `--profile 角色=<name>`，經全域克隆路線 `voice-reply --breeze-profile <name>` 念那個角色的台詞，不用先跑 `voices`：使用者指名要那個人的聲音才用，台詞先給本人看過；這個角色自己用一個克隆引擎（克隆順序見 `knowledge/聲音生成路由.md`；這台電腦沒打開 GPU 引擎時就是 Breeze Blue 雲端），失敗就停下，使用者同意後才加 `--local-clone` 整個角色改本機 VoxCPM2，兩條都不通就停，不換成別人的聲音；片尾名單要標示 AI 克隆聲音。做法見 production-flow〈工具無法使用時：voice-reply 固定音軌〉第 4 點。
 - 角色定妝照、場景母版與首幀用 `scripts/codex_frames.py` 畫，路線是 Codex CLI → Gemini（AntiGravity CLI）→ 本機 Qwen（2026-11-26 作者決定；提示詞與輸出位置照上游），預設只用 Codex，往下一個換之前先問使用者（2026-11-27 決定；腳本停下印 `ASK` 並以 3 結束，同意後加 `--engines` 接著跑）；本機 Qwen 要 Apple Silicon Mac 與 `media-asset-kit` 的 `qwenimage`、`qwenedit`，其他電腦缺的由上游 Qwen 補；參考圖不能上傳時用 `--engines qwen`。條件與做法見 production-flow〈首幀生圖：Codex → Gemini → Qwen〉。
 - 非角色的旁白走 `voice-reply --use narration` 旁白路線。
-- 走到 BreezyVoice 備案時，挑配音候選的聽寫依路線不同：Windows 本機 runtime 走 Groq 優先（`groq-pick --enable` 安裝），失敗自動改本機 faster-whisper；64GB Apple Silicon Mac 的 `film_mac.py` 路線不經 `groq-pick`，上游 `breezyvoice_pick.py` 的聽寫由 film_mac 換成這台 CPU 上的 faster-whisper large-v3-turbo，不上傳；全雲端時在雲端機器上用 faster-whisper，不把金鑰傳上去。交付時回報實際引擎。
+- 走到 BreezyVoice 備案時，挑配音候選的聽寫依路線不同：Windows 本機 runtime 走 Groq 優先（`groq-pick --enable` 安裝），失敗自動改本機 faster-whisper；64GB Apple Silicon Mac 的 `film_mac.py` 路線不經 `groq-pick`，上游 `breezyvoice_pick.py` 的聽寫由 film_mac 換成這台 CPU 上的 faster-whisper large-v3-turbo，不上傳；全雲端時在雲端機器上用 faster-whisper，不把金鑰傳上去。交付時回報實際引擎。BreezyVoice 路線會把台詞送到微軟 Edge-TTS 做答案卷：每一片都要使用者當次同意、營利作品不走。程式擋在三個入口：Colab 的 `colab film … --allow-edge-tts`、Mac 的 `film_mac.py run … --allow-edge-tts`、Windows 本機 runtime 跑上游前的 `local_film_setup.py runtime-preflight <片資料夾> <階段…> [--allow-edge-tts]`（結束代碼 0 才跑上游，見 [references/production-flow.md](references/production-flow.md)）。
 - Colab 上的片子資料夾必須放在上游副本裡；每個人工關卡與交付時，把成片與審查結果複製到使用者的專案，不只留在副本。
 - 成片要給完整的 AI 生成標示（片尾工具名單）。
 
@@ -1725,7 +1725,7 @@ C:\AI\Voice\venv\Scripts\python.exe C:\AI\tools\vc_swap.py job.json
 
 | 用途 | 走哪條路 | 備註 |
 | :-- | :-- | :-- |
-| 角色台詞：有工具時（預設） | 有 Colab、裝好上游 runtime 的 NVIDIA 電腦，或 64GB Apple Silicon Mac（Mac 上的指令見上方〈Apple Silicon Mac 本機做片〉第 4 步）：整支片照上游的軟體預設。`h3_ref` 讓 H3 拿角色參考音自念；抽 2–3 次仍念錯的句子，修法依序（2026-11-15 定案，照原專案教學）：只錯一兩個字先用 `vc_swap.py` 換字（見〈選用：只換念錯的字〉）；不行就請人錄那一句，當單句 `fixed` 固定音軌（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）；沒人能錄才用 Ming-3.0-TTS（原專案 10-29 起的固定音軌預設），用不了 Ming 時退到 BreezyVoice（上游 `voices`；台詞會送到微軟 Edge-TTS 做答案卷，先告訴使用者、這一片當次同意才跑，營利作品不走；Colab 的 `colab film` 與 Mac 的 `film_mac.py run` 要加 `--allow-edge-tts`，沒加會停；本機 runtime 直接跑上游、沒有程式擋，見下方〈本機 runtime 的 BreezyVoice 沒有程式擋〉）。真人錄這一步只在角色參考音本來就是那個人的錄音、他本人同意也錄得到時用；參考音是 Breeze TTS 2 設計的聲音時，換成真人會讓角色變聲（上游：角色參考音定了就不要換），跳過這一步，除非使用者接受。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）；先確認實際 runtime 支援 | H3 跑完上游會分離人聲、聽寫比對原文。這條路的聲音不經本 skill 的 `check`／讀本，成片仍要人實際聽過。上游的 `make_film.py` 沒有 Ming 這一步：本機要用 Ming 得先經使用者同意、照上游 `AGENT_SETUP.md` 2f 選裝，再對念錯的那一句：在 `line` 加 `"voice_mode": "fixed"`，手動跑 `make_ming.cmd jobs.json`，把結果整筆寫進 `voice_picks.json` 的 `"<台詞序號>"`（`file` 指向新音檔，拿掉舊的 `source: "h3"` 與 `at`，上游 `edl` 靠它們決定開口時間），不要跑 `voices`；刪掉 `out/h3/<鏡>/clip.mp4`，再跑 `ONLY=<鏡> h3` 讓 H3 照音軌對嘴。注意：上游 `voices` 會把所有 `fixed` 句子都用 BreezyVoice 重念並寫進 `voice_picks.json`，已經用 Ming 修好或請人錄好的句子也會被蓋掉，而那一鏡的 `clip.mp4` 還在、`h3` 不會重拍，聲音和嘴型就對不上；所以同一支片已有 Ming 或真人錄音的句子、又要讓別的句子走 BreezyVoice 時，先備份那幾筆 `voice_picks.json`，跑完 `voices` 再寫回。Colab 上一般短片沒有呼叫 `vc_swap.py` 與 Ming 的入口，所以 Colab 上念錯的句子先照上面的條件請人錄，沒人能錄才走 BreezyVoice（同一支片已有真人錄音的句子時，照上面的注意先備份那幾筆）：加 `fixed` 後跑 `voices`（它只念 `fixed` 的句子，參考音已存在會跳過），再重拍那一鏡（Colab 上重拍要先清掉雲端那份，見 colab-cloud）。上游不給 stage 會整條跑完，之後一律明列 stage |
+| 角色台詞：有工具時（預設） | 有 Colab、裝好上游 runtime 的 NVIDIA 電腦，或 64GB Apple Silicon Mac（Mac 上的指令見上方〈Apple Silicon Mac 本機做片〉第 4 步）：整支片照上游的軟體預設。`h3_ref` 讓 H3 拿角色參考音自念；抽 2–3 次仍念錯的句子，修法依序（2026-11-15 定案，照原專案教學）：只錯一兩個字先用 `vc_swap.py` 換字（見〈選用：只換念錯的字〉）；不行就請人錄那一句，當單句 `fixed` 固定音軌（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）；沒人能錄才用 Ming-3.0-TTS（原專案 10-29 起的固定音軌預設），用不了 Ming 時退到 BreezyVoice（上游 `voices`；台詞會送到微軟 Edge-TTS 做答案卷，先告訴使用者、這一片當次同意才跑，營利作品不走；Colab 的 `colab film` 與 Mac 的 `film_mac.py run` 要加 `--allow-edge-tts`，沒加會停；本機 runtime 跑上游前先跑 `local_film_setup.py runtime-preflight`，見下方〈本機 runtime 跑 BreezyVoice 前先跑前置檢查〉）。真人錄這一步只在角色參考音本來就是那個人的錄音、他本人同意也錄得到時用；參考音是 Breeze TTS 2 設計的聲音時，換成真人會讓角色變聲（上游：角色參考音定了就不要換），跳過這一步，除非使用者接受。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）；先確認實際 runtime 支援 | H3 跑完上游會分離人聲、聽寫比對原文。這條路的聲音不經本 skill 的 `check`／讀本，成片仍要人實際聽過。上游的 `make_film.py` 沒有 Ming 這一步：本機要用 Ming 得先經使用者同意、照上游 `AGENT_SETUP.md` 2f 選裝，再對念錯的那一句：在 `line` 加 `"voice_mode": "fixed"`，手動跑 `make_ming.cmd jobs.json`，把結果整筆寫進 `voice_picks.json` 的 `"<台詞序號>"`（`file` 指向新音檔，拿掉舊的 `source: "h3"` 與 `at`，上游 `edl` 靠它們決定開口時間），不要跑 `voices`；刪掉 `out/h3/<鏡>/clip.mp4`，再跑 `ONLY=<鏡> h3` 讓 H3 照音軌對嘴。注意：上游 `voices` 會把所有 `fixed` 句子都用 BreezyVoice 重念並寫進 `voice_picks.json`，已經用 Ming 修好或請人錄好的句子也會被蓋掉，而那一鏡的 `clip.mp4` 還在、`h3` 不會重拍，聲音和嘴型就對不上；所以同一支片已有 Ming 或真人錄音的句子、又要讓別的句子走 BreezyVoice 時，先備份那幾筆 `voice_picks.json`，跑完 `voices` 再寫回。Colab 上一般短片沒有呼叫 `vc_swap.py` 與 Ming 的入口，所以 Colab 上念錯的句子先照上面的條件請人錄，沒人能錄才走 BreezyVoice（同一支片已有真人錄音的句子時，照上面的注意先備份那幾筆）：加 `fixed` 後跑 `voices`（它只念 `fixed` 的句子，參考音已存在會跳過），再重拍那一鏡（Colab 上重拍要先清掉雲端那份，見 colab-cloud）。上游不給 stage 會整條跑完，之後一律明列 stage |
 | 角色台詞：工具無法使用時 | 才改走 `voice-reply` 與真人克隆路線。完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`）；整支片改 `fixed` 時不需要參考音。完全沒有 Colab 或 NVIDIA：走下方〈不用 Colab〉，台詞用 `voice-reply`，要克隆的聲音直接 `voice-reply --breeze-profile`，每一鏡用雲端 H3 的參考模式照配音對嘴。有工具跑 H3、但念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走：整支片的 `voice_mode` 設成 `fixed`，刪掉所有已用 `h3_ref` 拍好的有台詞鏡頭（`out/h3/<鏡>/clip.mp4`；Colab 上要清掉雲端那份），用 `film_voice_reply.py`，由真人擔任的角色走克隆路線（見下方第 4 點） | 聲音引擎與台詞模式分開確認；這條路不跑 `voices`（有 `fixed` 句子時它會用 BreezyVoice）。角色性別與年齡不猜測 |
 | 由真人擔任的角色（工具無法使用時） | 只用本人同意、已經建好的克隆 profile：`film_voice_reply.py make` 加 `--profile 角色=<name>`，那個角色的台詞經 `voice-reply --breeze-profile <name>` 念（引擎選法見下方第 4 點；停下後經使用者同意改本機 VoxCPM2），見下方〈工具無法使用時：voice-reply 固定音軌〉第 4 點 | 使用者指名要那個人的聲音才用，台詞先給本人看過。不用先跑 `voices`。不把真人錄音當 BreezyVoice 的零樣本參考音，也不換成別人的聲音 |
 | 旁白、片頭片尾口播 | `voice-reply --use narration` 旁白路線，先問男聲或女聲 | 機密文字用 `--engine say` |
@@ -1782,7 +1782,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <片資
 
 ### 語音轉文字
 
-- **本機 runtime 的 BreezyVoice 沒有程式擋**：本機 runtime 是直接跑上游 `make_film.py voices`／`make_battle.py dj`，中間沒有本技能的啟動程式，所以 `--allow-edge-tts` 的同意檢查和營利作品的擋只在 Colab（`local_film_setup.py colab film`）與 Mac（`film_mac.py`）有。本機 runtime 跑含 `fixed` 台詞的 `voices`、或 `DJ_TTS=breezyvoice` 的 `dj` 之前，Agent 一定先告訴使用者台詞會送到微軟 Edge-TTS，這一片當次同意、而且不是營利作品才跑。下面的 Groq 挑音程式也不擋：它是被上游 `voices`／`dj` 自己呼叫的替身，收不到同意旗標，而且只裝在啟用 Groq 挑音的電腦上，跑到它時 BreezyVoice 的候選已經念完。
+- **本機 runtime 跑 BreezyVoice 前先跑前置檢查**：本機 runtime 是直接跑上游 `make_film.py voices`／`make_battle.py dj`，中間沒有本技能的程式，所以每次跑含 `voices` 的片（有 `fixed` 台詞時）或 `DJ_TTS=breezyvoice` 的 `dj` 之前，**一定先在同一個終端機跑** `py -3 <skill>/scripts/local_film_setup.py runtime-preflight <片資料夾> <這次要跑的階段…>`（對決只要階段含 `dj`，就一定要寫出這次 DJ 用哪個引擎：先設好環境變數 `DJ_TTS`，或加 `--env DJ_TTS=ming`／`--env DJ_TTS=breezyvoice`，沒寫就回 2，上游也要用同一個值；同意紀錄記下這次的 `DJ_TTS`，Groq 挑音時看到不同的值也會停；上游用 `--film` 指定別的 json 時也照樣加 `--film`），看結束代碼：0 才跑上游，2 就停。它判斷這次會不會把台詞送到微軟 Edge-TTS：會送時，先告訴使用者，這一片、這一次同意後才加 `--allow-edge-tts`，它會在片資料夾寫一份 `edge_tts_consent.json`（只算當天、只算當下這份 json，改了 json 或隔天要重跑）；營利作品（`commercial` 是 `true`、`1`、`"Commercial"`、「是」「營利」）或 json 讀不出來，加了也停。第二道防線是下面的 Groq 挑音程式：啟用它的電腦上，沒有當天有效的同意紀錄就停。它是上游在 BreezyVoice 念完候選、`gen_voice.py` 也已經做完答案卷之後才呼叫的，所以擋不住已經送出的那幾句，只能擋下沒跑前置檢查的那一次繼續往下；真正的關卡是前置檢查。沒啟用 Groq 挑音的電腦只有前置檢查這一道。
 - **挑配音候選：Groq 優先**（2026-10-09 使用者決定；只在走到 BreezyVoice 備案時用到，H3 自念、Ming 與 `voice-reply` 都不經這一步）。`local_film_setup.py groq-pick --enable` 把 `C:\AI\tools\breezyvoice_pick.py` 換成本 skill 的 `groq_pick.py`，原版另存為 `breezyvoice_pick_local.py`。上游的判斷規則、腔調比對、挑選與去靜音都照原版，只有聽寫改送 Groq `whisper-large-v3-turbo`。沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用上游的本機 faster-whisper。實際引擎、各用了幾次與 Groq 失敗原因寫在 `out/voice/bv/asr_engine.json`，交付時要回報。
 - 代價：每句 8 個候選都會上傳 Groq，一支 50 句的片約 400 次請求，會用掉額度，免費方案可能要等限速；Groq 的模型和上游調校門檻時用的 `large-v3` 不同，`needs_review` 的句數可能變多或變少。要回到上游原樣就 `groq-pick --disable`。
 - 金鑰：環境變數 `GROQ_API_KEY`，或 `~/.codex/secrets/groq_api_key`（Windows 是 `%USERPROFILE%\.codex\secrets\groq_api_key`），不印出、不寫進專案。
@@ -3273,6 +3273,12 @@ Install / remove with:
   py -3 <skill>/scripts/local_film_setup.py groq-pick --enable   (or --disable, --status)
 The upstream picker is kept as breezyvoice_pick_local.py and imported from here.
 Key: env GROQ_API_KEY, else ~/.codex/secrets/groq_api_key (never printed).
+
+Second line of the Edge-TTS consent (knowledge/聲音生成路由.md 2026-11-10): the upstream picker makes Edge-TTS answer
+keys, so it stops unless the film folder holds today's edge_tts_consent.json written by
+`local_film_setup.py runtime-preflight <film> <stages> --allow-edge-tts` for the json as it is now. Upstream calls it
+after BreezyVoice has spoken the candidates (and after make_*.py asked gen_voice.py for the answer keys), so the
+preflight run before make_film.py voices / make_battle.py dj is the real gate; this only stops a run that skipped it.
 """
 from __future__ import annotations
 
@@ -3289,6 +3295,70 @@ MARKER = "local-ai-short-film groq-first picker"
 GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 GROQ_MODEL = "whisper-large-v3-turbo"
 MAX_RATE_WAITS = 5
+CONSENT_FILE = "edge_tts_consent.json"
+COMMERCIAL_WORDS = {"true", "yes", "y", "1", "commercial", "營利", "是", "商用"}
+
+
+def _commercial(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value == 1
+    return isinstance(value, str) and value.strip().lower() in COMMERCIAL_WORDS
+
+
+def film_jsons(folder: Path) -> list[Path]:
+    """Every json upstream could be pointed at with --film in this folder."""
+    return sorted(p for p in list(folder.glob("film*.json")) + list(folder.glob("battle*.json")) if p.is_file())
+
+
+def consent_error(spec_arg: str | None, today: str | None = None) -> str | None:
+    """Why the picker must not run (no valid consent for this film today), or None. Second line only: upstream calls
+    the picker after BreezyVoice has spoken and gen_voice.py has made the answer keys; runtime-preflight is the gate.
+    The picker cannot see which json make_*.py got with --film, so when the folder holds other film*.json /
+    battle*.json files, each must be unchanged since the consent (runtime-preflight records them all) and none may be
+    marked commercial."""
+    import datetime as dt
+    import hashlib
+    if not spec_arg:
+        return None   # upstream prints its own usage
+    today = today or dt.date.today().isoformat()
+    spec = Path(spec_arg).resolve()
+    for folder in list(spec.parents)[:4]:   # film/out/voice/bv/bv.json reaches film/
+        marker = folder / CONSENT_FILE
+        if not marker.is_file():
+            if (folder / "film.json").is_file() or (folder / "battle.json").is_file():
+                break
+            continue
+        try:
+            record = json.loads(marker.read_text(encoding="utf-8"))
+            film_json = folder / record["json"]
+            cfg = json.loads(film_json.read_text(encoding="utf-8"))
+        except (OSError, ValueError, KeyError, TypeError):
+            return f"{marker} 或它指的 json 讀不出來"
+        if not isinstance(cfg, dict) or _commercial(cfg.get("commercial")):
+            return f"{film_json.name} 讀不出來或標了營利：營利作品不走 BreezyVoice"
+        if record.get("date") != today:
+            return f"{marker} 是 {record.get('date')} 的同意，不是今天的"
+        if record.get("sha256") != hashlib.sha256(film_json.read_bytes()).hexdigest():
+            return f"{film_json.name} 在同意之後改過"
+        if "dj_tts" in record and os.environ.get("DJ_TTS", "") != record.get("dj_tts", ""):
+            return (f"同意紀錄記的 DJ_TTS 是「{record.get('dj_tts', '')}」，這次上游的 DJ_TTS 是「{os.environ.get('DJ_TTS', '')}」；"
+                    "用這次的值重跑 runtime-preflight")
+        known = record.get("all_json") if isinstance(record.get("all_json"), dict) else {}
+        for other in film_jsons(folder):
+            if other.name == film_json.name:
+                continue
+            try:
+                other_cfg = json.loads(other.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                other_cfg = None
+            changed = known.get(other.name) != hashlib.sha256(other.read_bytes()).hexdigest()
+            if not isinstance(other_cfg, dict) or _commercial(other_cfg.get("commercial")) or changed:
+                return (f"片資料夾還有 {other.name}（{'讀不出來或標了營利' if not isinstance(other_cfg, dict) or _commercial(other_cfg.get('commercial')) else '同意之後新增或改過'}），"
+                        f"同意紀錄綁的是 {film_json.name}，無法確認上游用哪份 json；請用 runtime-preflight --film <那份> 重跑")
+        return None
+    return f"找不到片資料夾裡的 {CONSENT_FILE}"
 
 
 def __getattr__(name: str):
@@ -3415,11 +3485,17 @@ def write_engine_report(spec_arg: str | None) -> None:
 def main() -> None:
     here = Path(__file__).resolve().parent
     sys.path.insert(0, str(here))
+    spec_arg = next((a for a in sys.argv[1:] if not a.startswith("--")), None)
+    why = consent_error(spec_arg)
+    if why:
+        print(f"STOP：BreezyVoice 挑音會把台詞送到微軟 Edge-TTS 做答案卷，要使用者這一片、這一次同意：{why}。"
+              "先跑 local_film_setup.py runtime-preflight <片資料夾> <階段…> --allow-edge-tts（使用者同意後才加），"
+              "結束代碼 0 再重跑上游這一段。", flush=True)
+        sys.exit(2)
     import breezyvoice_pick_local as upstream  # the original picker, kept by groq-pick --enable
 
     GroqFirstWhisper.local_class = upstream.WhisperModel
     upstream.WhisperModel = GroqFirstWhisper
-    spec_arg = next((a for a in sys.argv[1:] if not a.startswith("--")), None)
     try:
         upstream.main()
     finally:
@@ -3443,6 +3519,11 @@ Subcommands:
   status   show the recorded install state and whether upstream has moved
   record-runtime  mark the runtime as installed after the upstream smoke test passed
   groq-pick       install / remove the Groq-first ASR picker over the upstream one
+  runtime-preflight <film folder> <stage ...> [--allow-edge-tts]
+                  before a Windows runtime runs upstream make_film.py voices / make_battle.py dj itself: exits 0
+                  when the run sends nothing to Edge-TTS, or when the user agreed this time (writes the dated
+                  edge_tts_consent.json the Groq picker checks); 2 without consent, for a for-profit work, or when
+                  the json cannot be read
   colab-ack       record that the user accepted the MiniMax H3 licence-region risk of Colab
   runpod-ack      record that the user accepted the MiniMax H3 licence-region risk of RunPod pods
   runpod          run the upstream cloud/runpod_h3.py (Colab has no G4: rent a RunPod GPU with the
@@ -6125,7 +6206,7 @@ def is_commercial(cfg) -> bool:
     return isinstance(value, str) and value.strip().lower() in COMMERCIAL_WORDS
 
 
-def edge_tts_stages(fd: Path, stages: list[str], env: dict[str, str]) -> tuple[list[str], dict | None]:
+def edge_tts_stages(fd: Path, stages: list[str], env: dict[str, str], name: str | None = None) -> tuple[list[str], dict | None]:
     """Stages of this `film` call that take upstream's BreezyVoice route, and the folder's json (None when it cannot
     be read while a stage that could take the route is asked for: the caller stops, fail-closed)."""
     battle = (fd / "battle.json").is_file()
@@ -6134,7 +6215,7 @@ def edge_tts_stages(fd: Path, stages: list[str], env: dict[str, str]) -> tuple[l
     if not maybe:
         return [], {}
     try:
-        cfg = json.loads((fd / ("battle.json" if battle else "film.json")).read_text(encoding="utf-8"))
+        cfg = json.loads((fd / (name or ("battle.json" if battle else "film.json"))).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return maybe, None
     if not isinstance(cfg, dict):
@@ -6169,6 +6250,65 @@ def film_edge_tts_error(repo: Path, rest: list[str], idx: int, allowed: bool) ->
         return (f"{what}（文字會離開這台、也會從雲端機器送出）。先告訴使用者要改用 BreezyVoice、台詞會送到 Edge-TTS、營利作品不能用；"
                 f"使用者這一片、這一次同意後，同一行加 {ALLOW_EDGE_TTS} 再執行"), True
     return None, True
+
+
+EDGE_CONSENT_FILE = "edge_tts_consent.json"
+
+
+def file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def cmd_runtime_preflight(args: argparse.Namespace) -> int:
+    """The Windows runtime runs upstream make_film.py / make_battle.py directly, so nothing of ours sits between the
+    user and Edge-TTS. Run this first: same rule as `colab film` and film_mac.py (knowledge/聲音生成路由.md 2026-11-10)."""
+    fd = Path(args.folder).expanduser().resolve()
+    battle = (fd / "battle.json").is_file()
+    name = args.film or ("battle.json" if battle else "film.json")
+    if not (fd / name).is_file():
+        print(f"STOP：{fd} 沒有 {name}；給片資料夾（有 film.json 或 battle.json 的那層）。")
+        return 2
+    env = dict(os.environ)
+    for kv in args.env or []:
+        key, sep, value = kv.partition("=")
+        if not sep or not key:
+            print(f"STOP：--env 要寫成 KEY=VALUE：{kv}")
+            return 2
+        env[key] = value
+    unknown = sorted(set(args.stages) - (BATTLE_STAGES if battle else FILM_STAGES))
+    if unknown:
+        print(f"STOP：不認得的 stage：{' '.join(unknown)}（上游遇到全部不認得時會整條跑完）。")
+        return 2
+    stages = list(args.stages) or sorted(BATTLE_STAGES if battle else FILM_STAGES)   # no stage = upstream runs them all
+    if battle and "dj" in stages and not env.get("DJ_TTS"):
+        print("STOP：這次的階段含 dj，但沒寫出 DJ 用哪個引擎（環境變數 DJ_TTS 沒設）：上游沒設時用 Ming，之後再設 "
+              "DJ_TTS=breezyvoice 跑上游就會送 Edge-TTS。請明確寫出這次 DJ 用哪個引擎，例如 --env DJ_TTS=ming，"
+              "或 --env DJ_TTS=breezyvoice（再看要不要 --allow-edge-tts），上游也用同一個值。")
+        return 2
+    bv, cfg = edge_tts_stages(fd, stages, env, name)
+    if not bv:
+        print("[runtime-preflight] 這次不會把台詞送到 Edge-TTS（沒有走 BreezyVoice 路線的階段），可以跑。")
+        return 0
+    what = f"{'、'.join(bv)} 走上游的 BreezyVoice 路線，會把台詞文字送到微軟 Edge-TTS 做台灣國語答案卷"
+    if cfg is None:
+        print(f"STOP：{what}，但 {name} 讀不出來（不是合法的 JSON 物件），無法確認是不是營利作品；修好再跑。")
+        return 2
+    if is_commercial(cfg):
+        print(f"STOP：{what}，但 {name} 標了營利（commercial）：營利作品不走 BreezyVoice（有沒有 {ALLOW_EDGE_TTS} 都一樣）。")
+        return 2
+    if not args.allow_edge_tts:
+        print(f"STOP：{what}。先告訴使用者要改用 BreezyVoice、台詞會送到 Edge-TTS、營利作品不能用；使用者這一片、這一次同意後，"
+              f"加 {ALLOW_EDGE_TTS} 重跑這一步，結束代碼是 0 才跑上游。")
+        return 2
+    record = {"consent": "edge-tts", "date": dt.date.today().isoformat(), "film": fd.name, "json": name,
+              "sha256": file_sha256(fd / name), "stages": bv, "dj_tts": env.get("DJ_TTS", ""),
+              "all_json": {p.name: file_sha256(p) for p in sorted(list(fd.glob("film*.json")) + list(fd.glob("battle*.json")))
+                           if p.is_file()},
+              "at": dt.datetime.now().isoformat(timespec="seconds")}
+    (fd / EDGE_CONSENT_FILE).write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"[runtime-preflight] {EDGE_NOTE}（{ALLOW_EDGE_TTS}）。同意紀錄寫在 {fd / EDGE_CONSENT_FILE}"
+          f"（只算今天、只算這份 {name}；改了 json 或隔天要重跑這一步）。")
+    return 0
 
 
 def cmd_colab(args: argparse.Namespace) -> int:
@@ -6758,6 +6898,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("colab", help="run upstream cloud/colab_h3.py: colab [--home DIR] <colab_h3 args> [--yes]")
     sub.add_parser("runpod", help="run upstream cloud/runpod_h3.py: runpod [--home DIR] <check|status|stop|start|batch> [--yes]")
+    p = sub.add_parser("runtime-preflight", help="before a Windows runtime runs voices / dj itself: Edge-TTS consent check")
+    p.add_argument("folder", help="the film folder (film.json or battle.json)")
+    p.add_argument("stages", nargs="*", help="the stages about to run (none = upstream runs them all)")
+    p.add_argument("--allow-edge-tts", action="store_true", help="the user agreed, for this film and this time")
+    p.add_argument("--film", help="the json make_film.py / make_battle.py gets with --film (default film.json / battle.json)")
+    p.add_argument("--env", action="append", metavar="KEY=VALUE",
+                   help="environment the upstream run will get, e.g. DJ_TTS=breezyvoice (the current one is read too)")
     for name in ("detect", "install", "status", "record-runtime", "groq-pick", "colab-ack", "runpod-ack"):
         p = sub.add_parser(name)
         p.add_argument("--home", type=lambda v: Path(v).expanduser(), default=default_home(),
@@ -6797,7 +6944,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     commands = {"detect": cmd_detect, "install": cmd_install, "status": cmd_status,
                 "record-runtime": cmd_record_runtime, "groq-pick": cmd_groq_pick, "colab-ack": cmd_colab_ack,
-                "runpod-ack": cmd_runpod_ack}
+                "runpod-ack": cmd_runpod_ack, "runtime-preflight": cmd_runtime_preflight}
     return commands[args.command](args)
 
 
@@ -7142,6 +7289,211 @@ class EdgeTtsConsent(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_EDGE_TTS_CONSENT_PY_AA3FDE98AD
+
+# local-ai-short-film/tests/test_runtime_preflight.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_runtime_preflight.py")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_runtime_preflight.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_RUNTIME_PREFLIGHT_PY_F219677AD7'
+"""The Windows runtime runs upstream make_film.py voices / make_battle.py dj directly. `runtime-preflight` is the
+consent gate to run first (Edge-TTS answer keys: knowledge/聲音生成路由.md, 2026-11-10); the Groq picker, which
+upstream calls after BreezyVoice has spoken, refuses to go on without the dated consent it writes."""
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import groq_pick  # noqa: E402
+import local_film_setup  # noqa: E402
+
+ST = local_film_setup
+
+
+def quiet(argv):
+    screen = io.StringIO()
+    with contextlib.redirect_stdout(screen):
+        code = ST.main(argv)
+    return code, screen.getvalue()
+
+
+class RuntimePreflight(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.film = Path(tmp.name) / "film"
+        self.film.mkdir()
+        self.write({"voice_mode": "fixed", "shots": [{"id": "S1", "line": {"who": "a", "text": "嗨"}}]})
+
+    def write(self, cfg, name="film.json"):
+        (self.film / name).write_text(cfg if isinstance(cfg, str) else json.dumps(cfg), encoding="utf-8")
+
+    def marker(self):
+        return self.film / ST.EDGE_CONSENT_FILE
+
+    def test_fixed_lines_need_consent_and_consent_writes_the_marker(self):
+        code, out = quiet(["runtime-preflight", str(self.film), "voices"])
+        self.assertEqual(code, 2)
+        self.assertIn("--allow-edge-tts", out)
+        self.assertFalse(self.marker().exists())
+        code, out = quiet(["runtime-preflight", str(self.film), "voices", "--allow-edge-tts"])
+        self.assertEqual(code, 0)
+        self.assertIn(ST.EDGE_NOTE, out)
+        record = json.loads(self.marker().read_text(encoding="utf-8"))
+        self.assertEqual(record["date"], dt.date.today().isoformat())
+        self.assertEqual(record["stages"], ["voices"])
+
+    def test_no_stage_means_every_stage(self):
+        self.assertEqual(quiet(["runtime-preflight", str(self.film)])[0], 2)
+
+    def test_stages_without_the_route_pass(self):
+        code, out = quiet(["runtime-preflight", str(self.film), "h3", "edl"])
+        self.assertEqual(code, 0)
+        self.assertFalse(self.marker().exists())
+        self.write({"shots": [{"id": "S1", "line": {"text": "嗨"}}]})   # h3_ref: voices only designs reference voices
+        self.assertEqual(quiet(["runtime-preflight", str(self.film), "voices"])[0], 0)
+
+    def test_commercial_and_unreadable_json_stop_even_with_consent(self):
+        for value in (True, 1, "Commercial", "是", "營利"):
+            self.write({"voice_mode": "fixed", "commercial": value, "shots": [{"line": {"text": "嗨"}}]})
+            code, out = quiet(["runtime-preflight", str(self.film), "voices", "--allow-edge-tts"])
+            self.assertEqual(code, 2, value)
+            self.assertIn("營利", out)
+        self.write("{broken")
+        code, out = quiet(["runtime-preflight", str(self.film), "voices", "--allow-edge-tts"])
+        self.assertEqual(code, 2)
+        self.assertIn("讀不出來", out)
+        self.assertFalse(self.marker().exists())
+
+    def test_unknown_stage_and_missing_json(self):
+        self.assertEqual(quiet(["runtime-preflight", str(self.film), "voice"])[0], 2)
+        (self.film / "film.json").unlink()
+        self.assertEqual(quiet(["runtime-preflight", str(self.film), "voices"])[0], 2)
+
+    def test_battle_dj_reads_dj_tts_from_the_environment_or_env(self):
+        (self.film / "film.json").unlink()
+        self.write({"rappers": {}}, "battle.json")
+        with patch.dict(os.environ, {"DJ_TTS": "ming"}):
+            self.assertEqual(quiet(["runtime-preflight", str(self.film), "dj"])[0], 0)
+            self.assertEqual(quiet(["runtime-preflight", str(self.film), "dj", "--env", "DJ_TTS=breezyvoice"])[0], 2)
+        with patch.dict(os.environ, {"DJ_TTS": "breezyvoice"}):
+            self.assertEqual(quiet(["runtime-preflight", str(self.film), "dj"])[0], 2)
+            self.assertEqual(quiet(["runtime-preflight", str(self.film), "audio"])[0], 0)
+            self.assertEqual(quiet(["runtime-preflight", str(self.film), "dj", "--allow-edge-tts"])[0], 0)
+        self.assertTrue(self.marker().exists())
+
+    def test_battle_dj_needs_an_explicit_dj_tts(self):
+        (self.film / "film.json").unlink()
+        self.write({"rappers": {}}, "battle.json")
+        with patch.dict(os.environ):
+            os.environ.pop("DJ_TTS", None)
+            for argv in (["dj"], ["songs", "dj", "audio"], []):
+                code, out = quiet(["runtime-preflight", str(self.film), *argv])
+                self.assertEqual(code, 2, argv)
+                self.assertIn("--env DJ_TTS=ming", out)
+            self.assertEqual(quiet(["runtime-preflight", str(self.film), "audio"])[0], 0)   # no dj: nothing to say
+            self.assertEqual(quiet(["runtime-preflight", str(self.film), "dj", "--env", "DJ_TTS=ming"])[0], 0)
+            self.assertFalse(self.marker().exists())
+
+    def test_custom_json_is_the_one_checked(self):
+        self.write({"shots": []})
+        self.write({"voice_mode": "fixed", "shots": [{"line": {"text": "嗨"}}]}, "film_v2.json")
+        self.assertEqual(quiet(["runtime-preflight", str(self.film), "voices", "--film", "film_v2.json"])[0], 2)
+        self.assertEqual(quiet(["runtime-preflight", str(self.film), "voices"])[0], 0)
+
+
+class GroqPickerSecondLine(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.film = Path(tmp.name) / "film"
+        (self.film / "out").mkdir(parents=True)
+        (self.film / "film.json").write_text(json.dumps({"voice_mode": "fixed", "shots": [{"line": {"text": "嗨"}}]}),
+                                             encoding="utf-8")
+        self.spec = self.film / "out" / "bv.json"
+        self.spec.write_text("{}", encoding="utf-8")
+
+    def consent(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(ST.main(["runtime-preflight", str(self.film), "voices", "--allow-edge-tts"]), 0)
+
+    def test_no_marker_wrong_day_changed_json_or_commercial_stop(self):
+        self.assertIn("找不到", groq_pick.consent_error(str(self.spec)))
+        self.consent()
+        self.assertIsNone(groq_pick.consent_error(str(self.spec)))
+        self.assertIn("不是今天", groq_pick.consent_error(str(self.spec), today="2000-01-01"))
+        (self.film / "film.json").write_text(json.dumps({"voice_mode": "fixed", "shots": []}), encoding="utf-8")
+        self.assertIn("改過", groq_pick.consent_error(str(self.spec)))
+        (self.film / "film.json").write_text(json.dumps({"commercial": "是"}), encoding="utf-8")
+        self.assertIn("營利", groq_pick.consent_error(str(self.spec)))
+
+    def test_four_levels_up_and_the_search_stops_at_the_film_folder(self):
+        deep = self.film / "out" / "voice" / "bv" / "s.json"
+        deep.parent.mkdir(parents=True)
+        deep.write_text("{}", encoding="utf-8")
+        self.consent()
+        self.assertIsNone(groq_pick.consent_error(str(deep)))
+        (self.film / ST.EDGE_CONSENT_FILE).rename(self.film.parent / ST.EDGE_CONSENT_FILE)   # above the film folder
+        self.assertIn("找不到", groq_pick.consent_error(str(self.spec)))
+
+    def test_other_jsons_in_the_folder(self):
+        (self.film / "film_v2.json").write_text(json.dumps({"shots": []}), encoding="utf-8")
+        self.consent()
+        self.assertIsNone(groq_pick.consent_error(str(self.spec)))   # recorded at consent, unchanged
+        (self.film / "film_v2.json").write_text(json.dumps({"shots": [], "x": 1}), encoding="utf-8")
+        self.assertIn("runtime-preflight --film", groq_pick.consent_error(str(self.spec)))
+        self.consent()
+        (self.film / "battle_x.json").write_text("{}", encoding="utf-8")   # added after the consent
+        self.assertIn("無法確認上游用哪份 json", groq_pick.consent_error(str(self.spec)))
+        (self.film / "battle_x.json").unlink()
+        (self.film / "film_v2.json").write_text(json.dumps({"commercial": "Commercial"}), encoding="utf-8")
+        self.consent()
+        self.assertIn("營利", groq_pick.consent_error(str(self.spec)))
+
+    def test_old_marker_without_the_json_list(self):
+        self.consent()
+        marker = self.film / ST.EDGE_CONSENT_FILE
+        record = json.loads(marker.read_text(encoding="utf-8"))
+        record.pop("all_json")
+        marker.write_text(json.dumps(record), encoding="utf-8")
+        self.assertIsNone(groq_pick.consent_error(str(self.spec)))
+        (self.film / "film_v2.json").write_text("{}", encoding="utf-8")
+        self.assertIsNotNone(groq_pick.consent_error(str(self.spec)))
+
+    def test_dj_tts_must_match_the_consent(self):
+        (self.film / "film.json").unlink()
+        (self.film / "battle.json").write_text(json.dumps({"rappers": {}}), encoding="utf-8")
+        with patch.dict(os.environ):
+            os.environ.pop("DJ_TTS", None)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ST.main(["runtime-preflight", str(self.film), "dj", "--env", "DJ_TTS=breezyvoice",
+                                          "--allow-edge-tts"]), 0)
+            self.assertEqual(json.loads((self.film / ST.EDGE_CONSENT_FILE).read_text(encoding="utf-8"))["dj_tts"], "breezyvoice")
+            self.assertIn("DJ_TTS", groq_pick.consent_error(str(self.spec)))   # upstream got no DJ_TTS this time
+            os.environ["DJ_TTS"] = "ming"
+            self.assertIn("DJ_TTS", groq_pick.consent_error(str(self.spec)))
+            os.environ["DJ_TTS"] = "breezyvoice"
+            self.assertIsNone(groq_pick.consent_error(str(self.spec)))
+
+    def test_main_stops_before_the_upstream_picker_is_loaded(self):
+        sys.modules.pop("breezyvoice_pick_local", None)
+        with patch.object(sys, "argv", ["breezyvoice_pick.py", str(self.spec)]), contextlib.redirect_stdout(io.StringIO()) as out, \
+                self.assertRaises(SystemExit) as stop:
+            groq_pick.main()
+        self.assertEqual(stop.exception.code, 2)
+        self.assertIn("runtime-preflight", out.getvalue())
+        self.assertNotIn("breezyvoice_pick_local", sys.modules)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_RUNTIME_PREFLIGHT_PY_F219677AD7
 
 # local-ai-short-film/tests/test_timing_and_guard.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_timing_and_guard.py")"

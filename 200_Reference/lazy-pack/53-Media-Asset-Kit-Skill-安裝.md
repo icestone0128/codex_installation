@@ -5125,7 +5125,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tool_eval_gate  # noqa: E402
 
-API ="https://api.kie.ai/api/v1"
+API = "https://api.kie.ai/api/v1"
 UA = "Mozilla/5.0"
 # upstream note, 2026-10: one submit = 2 versions, about 12 credits; re-check on kie.ai pricing
 CREDITS_PER_SUBMIT = 12
