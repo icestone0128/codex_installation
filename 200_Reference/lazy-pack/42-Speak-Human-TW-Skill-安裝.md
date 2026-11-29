@@ -916,7 +916,7 @@ cat > "{{SYNC_ROOT}}/skills/speak-human-tw/evals/run-eval.md" <<'AGENT_LAZYPACK_
 
 ```bash
 cd speak-human-tw
-codex exec -C . "讀取 ./SKILL.md 與 ./references/ 下所有檔案，依規則逐條處理 ./evals/benchmark.md 的 42 條用例。SF 輸出改寫結果，SNF 輸出放行判定與一句理由。這次直接輸出結果，不用先列清單問我。"
+codex exec -m gpt-6.1-sol -c model_reasoning_effort=high -C . "讀取 ./SKILL.md 與 ./references/ 下所有檔案，依規則逐條處理 ./evals/benchmark.md 的 42 條用例。SF 輸出改寫結果，SNF 輸出放行判定與一句理由。這次直接輸出結果，不用先列清單問我。"
 ```
 
 ### 判分端 prompt 要點

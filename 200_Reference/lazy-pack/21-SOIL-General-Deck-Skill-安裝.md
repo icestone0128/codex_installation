@@ -199,7 +199,7 @@ metadata:
 ## Agent Execution Notes
 
 - Shared steps：三個 Agent 都用 `{{SYNC_ROOT}}/skills/soil-general-deck/` 的同一份 SOIL 規格、PPTX 契約、圖片清單、`image-generator` 的 AI 圖紀錄工具、驗證腳本與驗收清單。腳本用 `python3`（規格驗證）與 `python-tools-python`（`check_pptx.py`，需要 python-pptx）。
-- Codex adapter：用原生生圖與 Presentations；新鮮眼光審查用 `codex exec -i <頁圖…> "<審查清單>"` 開一個新的非互動執行。
+- Codex adapter：用原生生圖與 Presentations；新鮮眼光審查用 `codex exec -m gpt-6.1-sol -c model_reasoning_effort=high -i <頁圖…> "<審查清單>"` 開一個新的非互動執行。
 - Claude adapter：生圖走 `image-generator` 的共用路線；建檔照 `pptx` 技能，沒有時用 python-pptx；新鮮眼光審查用子代理，只給頁圖路徑與清單。
 - AntiGravity adapter：用原生生圖與簡報工具（有的話），否則走共用生圖路線與 python-pptx；新鮮眼光審查用新的 `agy -p` 執行，提示裡給頁圖路徑與清單。
 - Fallback：只有精確數學與幾何圖用確定性的 SVG／Python；點陣插圖照 `image-generator`。沒有子代理能力時照 `references/validation.md` 第 4 節。
