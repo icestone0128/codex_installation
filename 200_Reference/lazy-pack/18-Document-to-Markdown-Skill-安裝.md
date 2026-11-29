@@ -1,7 +1,7 @@
 # 18-Document-to-Markdown-Skill-安裝
 
 > 版本：2026-10-28 三 Agent 共用版
-> 用途：把 doc-to-md 文件轉 Markdown 流程安裝成 Codex、Claude、AntiGravity 共用全域 Skill，用於 PDF、EPUB、TXT、掃描 PDF、圖片型 PDF、圖表、截圖與圖片資料夾轉換；支援自動 Doc/OCR/VLM 分流、逐頁校對與原文保護、PDF 單一 page-adjacent 圖文 Markdown、manifest、完成度驗證與安全打包。
+> 用途：把 doc-to-md 文件轉 Markdown 流程安裝成 Codex、Claude、AntiGravity 共用全域 Skill，用於 PDF、EPUB、TXT、Word（.docx）、掃描 PDF、圖片型 PDF、圖表、截圖、圖片資料夾與整個文件資料夾轉換；支援自動 Doc/OCR/VLM 分流、逐頁校對與原文保護、PDF 單一 page-adjacent 圖文 Markdown、manifest、完成度驗證與安全打包。
 > 成品：下載者可直接使用本文文末「內建 Skill 完整安裝內容」建立 `{{SYNC_ROOT}}/skills/doc-to-md/`，不需要額外的 `skills/` 子目錄。
 
 ## 來源與歷史紀錄
@@ -128,14 +128,16 @@ test -f "{{SYNC_ROOT}}/skills/doc-to-md/references/full-usage.md" && echo "full 
 - 「把 PDF 裡面的圖表也解讀成文字」
 - 「這份文件請自動判斷需不需要 VLM」
 - 「把 TXT 整理成帶 YAML frontmatter 的 Markdown」
+- 「把這份 Word 報告轉成知識庫」
+- 「把這個資料夾裡的文件全部轉成 Markdown」
 - 「轉成繁體中文 Markdown 並加章節摘要」
 - 「圖文合併成一個 Markdown，並附 manifest」
 
 ## 預設工作流程
 
-1. 確認來源格式是 PDF、EPUB、TXT、圖片檔或圖片資料夾。
+1. 確認來源格式是 PDF、EPUB、TXT、Word（.docx）、圖片檔、圖片資料夾或文件資料夾；舊版 .doc、PowerPoint、Excel 等其他 Office 檔改用 anydoc。
 2. 優先使用 `scripts/doc_md_router.py` 做自動路由。
-3. EPUB/TXT 或純文字 PDF：使用 `doc_to_md.py` 轉出文字 Markdown。
+3. EPUB/TXT/DOCX 或純文字 PDF：使用 `doc_to_md.py` 轉出文字 Markdown。Word 依標題樣式切章節、表格轉 Markdown 表格；圖片與文字方塊不轉入，會印出數量提醒。
 4. 掃描或混合 PDF：有選用 OCR 時先本機辨識並保留原生文字頁；缺 OCR 時沿用 VLM。圖片與圖片資料夾維持 `vlm_prep.py`。
 5. 文字 PDF 但含嵌入圖表、向量圖表頁或 Exhibit/Figure caption：先跑 `doc_to_md.py`，再跑 `vlm_prep.py --mode figures`。
 6. 使用者要單一 PDF 圖文檔時，加 `--output-mode combined`；這是 page-adjacent，不宣稱依 PDF 座標精準定位。
@@ -208,6 +210,14 @@ doc-to-md "scan.pdf" -o "<out>" --ocr off
 - 完整指令、三 Agent adapter、模型快取與資料處理界線見內嵌 `references/ocr-workflow.md`。
 - 新增檔案：`scripts/ocr_to_md.py`、`scripts/ocr_review.py`、`scripts/requirements-ocr.txt`、`scripts/tests/test_ocr_workflow.py`、`references/ocr-workflow.md`。已更新 router、combined、驗證／打包、Mac／Windows 安裝器與使用說明。
 
+### 2026-11-30 更新：Word 與資料夾批次（doc-to-md 1.8.0）
+
+- `doc-to-md "<報告>.docx" -o "<out>"`：用 python-docx 讀 Word，依標題樣式（或有大綱層級的自訂樣式）切章節，前兩層加摘要 callout；清單、表格（含合併儲存格）保留，自動目錄略過。安裝器會裝上 `python-docx`，既有安裝要重跑一次 `install.sh`／`install.bat`。
+- `doc-to-md "<資料夾>"`：遞迴轉換底下所有 PDF、EPUB、TXT、DOCX，每個檔案各自走原本的分流，輸出到 `<資料夾>_md/<相對路徑>/<檔名>_<副檔名>/`；重跑會略過已轉過的檔案，加 `--overwrite` 才重轉。影像、其他 Office 檔與不支援的格式列出略過，`~$` 鎖定檔與隱藏檔忽略。
+- 重新轉檔時，舊的知識庫會先備份成 `.bak-<時間>`。
+- 簡轉繁只在原文確實是簡體時才做；繁體原文不再被改詞（例如「項目」變「專案」）。
+- OCR 結束時「需看圖」頁超過三成，會說明比較像掃描太差（建議重掃）還是表格、圖片頁多（正常）。
+
 <!-- BEGIN EMBEDDED_SKILLS -->
 
 ## 內建 Skill 完整安裝內容
@@ -226,21 +236,25 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKILL_MD_0E95F5A366'
 ---
 name: doc-to-md
-description: "要把 PDF、EPUB、Office、掃描檔、截圖或圖片轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
+description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.7.1"
-  last-updated: "2026-11-29"
+  version: "1.8.0"
+  last-updated: "2026-11-30"
 ---
 
 # doc-to-md Skill
 
-Convert PDF / TXT / EPUB / Office documents / scanned PDFs / image-heavy PDFs /
-images to clean Markdown. The skill combines the original text-first `doc-to-md`
-workflow with the VLM-to-MD visual workflow, plus an `anydoc` route for Office
-formats.
+Convert PDF / TXT / EPUB / Word (.docx) / other Office documents / scanned
+PDFs / image-heavy PDFs / images, one file or a whole folder, to clean
+Markdown. The skill combines the original text-first `doc-to-md` workflow with
+the VLM-to-MD visual workflow, plus an `anydoc` route for the Office formats it
+does not read itself.
 
 **Routing model:**
-- `doc_to_md.py` handles text-first PDFs, EPUB, and TXT.
+- `doc_to_md.py` handles text-first PDFs, EPUB, TXT, and Word `.docx` (Word
+  heading styles become the sections; tables become Markdown tables).
+- `doc_md_router.py` given a folder converts every document in it, each through
+  the same routing, into one output folder per file.
 - `ocr_to_md.py` handles scanned/mixed PDFs with optional local RapidOCR;
   `ocr_review.py` protects original text and verifies page-level review.
 - `vlm_prep.py` handles the scanned-PDF fallback, screenshots/photos, and visual content
@@ -283,22 +297,26 @@ after `vlm_prep.py` renders pages or images into `assets/`.
 
 ---
 
-## Step 0 — Office Documents Go To `anydoc`
+## Step 0 — Word `.docx` Uses the Router; Other Office Files Go To `anydoc`
 
-Word, PowerPoint, Excel (including the pre-2007 binary files), OpenDocument,
-RTF and CSV are **not** handled by `doc_md_router.py`. Route them to `anydoc`
-before considering any other step.
+Word `.docx` goes through `doc_md_router.py` like a PDF, so it gets the same
+knowledge-base file (frontmatter, sections, summary placeholders) that Step 3
+fills. PowerPoint, Excel (including the pre-2007 binary files), old `.doc`,
+macro `.docm`, templates `.dotx`, OpenDocument, RTF and CSV are **not** read by
+the router. Route them to `anydoc`.
 
 ```bash
 command -v anydoc || npm install -g @firecrawl/anydoc
 
-anydoc report.docx                # print Markdown to stdout
 anydoc deck.pptx -o deck.md       # write to a file
+anydoc old-report.doc             # print Markdown to stdout
 ```
 
 | Input | Route | Why |
 |-------|-------|-----|
-| `.docx` `.docm` `.doc` `.pptx` `.pptm` `.ppsx` `.ppsm` `.ppt` `.pps` `.pot` `.xlsx` `.xlsm` `.xlsb` `.xls` `.odt` `.ods` `.odp` `.rtf` `.csv` | `anydoc` | Native parsers; local, free, sub-second |
+| `.docx` | `doc_md_router.py` (`doc_to_md.py`, python-docx) | Word heading styles become sections with summary placeholders; tables and lists kept |
+| `.docm` `.doc` `.dotx` `.pptx` `.pptm` `.ppsx` `.ppsm` `.ppt` `.pps` `.pot` `.xlsx` `.xlsm` `.xlsb` `.xls` `.odt` `.ods` `.odp` `.rtf` `.csv` | `anydoc` | Native parsers; local, free, sub-second |
+| A folder of documents | `doc_md_router.py` | Each file routed separately; see Step 1 |
 | `.pdf` with a text layer | `anydoc` or `doc_md_router.py` | Router wins when visual signals matter |
 | `.pdf` scanned, photographed or mixed | `doc_md_router.py` | Local OCR when installed; VLM fallback otherwise |
 | Images, screenshots, image folders | `vlm_prep.py` | Unchanged |
@@ -328,6 +346,9 @@ Rules:
   `firecrawl/anydoc` (MIT); install and update through npm only.
 - Output is plain Markdown with tables preserved. Feed it into Step 3 summaries
   the same way as text output from `doc_to_md.py`.
+- `anydoc` also reads `.docx`. Use it instead of the router only when the user
+  wants plain Markdown without the knowledge-base scaffold, or when the router
+  reports that python-docx is missing.
 
 ---
 
@@ -337,13 +358,22 @@ Rules:
 
 Use `scripts/doc_md_router.py` first for normal user requests. It decides:
 
-- EPUB/TXT: run `doc_to_md.py` only.
+- EPUB/TXT/DOCX: run `doc_to_md.py` only.
 - PDF with scanned pages: use local OCR when available, retaining native text
   on other pages; otherwise use the existing VLM route.
 - Text PDF with charts/images/vector exhibits: run `doc_to_md.py`, then
   `vlm_prep.py --mode figures`.
 - Text PDF without visual signals: run `doc_to_md.py` only.
-- Image file or image folder: run `vlm_prep.py`.
+- Image file, or a folder holding only images: run `vlm_prep.py`.
+- Folder holding documents: batch. Every PDF/EPUB/TXT/DOCX underneath is routed
+  on its own into `<output>/<relative folder>/<file stem>_<extension>/`. Without
+  `-o` the output is a sibling folder `<folder>_md`, so a rerun never reads its
+  own results. A file whose output folder already has content is skipped; add
+  `--overwrite` to redo it (the text converter backs up the old knowledge base
+  first). Images in a document folder, other Office files and unknown formats
+  are listed as skipped; hidden files and `~$` Office lock files are ignored.
+  `--pages`/`--single-pass` are single-PDF options and stop a batch. The last
+  `[BATCH] 完成：…` line has the counts; exit 1 means at least one file failed.
 
 ```bash
 # 1. Prefer the shared neutral entrypoints when available
@@ -355,6 +385,10 @@ doc-to-md "/mnt/user-data/uploads/<file>.pdf" -o "100_Todo/projects/doc-to-md/<d
 
 # 3. Optional: one page-adjacent PDF Markdown plus manifest
 doc-to-md "/mnt/user-data/uploads/<file>.pdf" -o "<out>" --output-mode combined
+
+# 4. Word file, or a whole folder of documents
+doc-to-md "<report>.docx" -o "100_Todo/projects/doc-to-md/<document-slug>/"
+doc-to-md "<project folder>" -o "100_Todo/projects/doc-to-md/<batch-slug>/"
 ```
 
 If the current system `python3` cannot import PyMuPDF for PDF routing, run the
@@ -418,7 +452,10 @@ copy all Python scripts, and create command-line launchers.
 ## Step 2 — Interpret the Routing Result
 
 For local OCR, `[ROUTE] Local OCR selected` prints the candidate page numbers.
-Each `[OCR]` line records the page, method, and review status. Read
+Each `[OCR]` line records the page, method, and review status. When more than
+30% of pages need visual review, a final `[OCR]` line (also in `報告.txt`) says
+whether that looks like a poor scan worth rescanning or simply pages full of
+tables, columns and pictures. Read
 `references/ocr-workflow.md` before editing an OCR draft: this output has
 protected body ranges and a separate review ledger. It must not be edited
 using the VLM placeholder workflow below.
@@ -452,10 +489,31 @@ what happened:
 | `--ocr auto\|force\|off` | Auto-select local OCR, require OCR, or keep existing VLM behavior |
 | `--pages 1-5,8` | OCR page subset; requires `--ocr force` |
 | `--single-pass` | Skip the scale-comparison pass; requires `--ocr force` |
+| `--overwrite` | Folder batch: redo files that already have output |
 
-**Supported formats:** `.pdf` `.epub` `.txt` plus images
-(`.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.tif`, `.tiff`, `.gif`) and image
-folders.
+**Supported formats:** `.pdf` `.epub` `.txt` `.docx` plus images
+(`.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.tif`, `.tiff`, `.gif`), image
+folders, and folders of documents.
+
+**Simplified → Traditional:** the text converter converts only when the text is
+actually Simplified (2% or more of its Han characters exist only in Simplified
+form). Word-level conversion would otherwise rewrite a Traditional document
+(項目 → 專案, 信息 → 訊息). A Traditional file that quotes Simplified passages
+keeps them as written; `doc_to_md.py --force-convert-chinese` converts anyway.
+OCR output stays character-level (`s2t`) as before.
+
+**Word specifics:** sections come from Word heading styles (Heading 1–9, or any
+style with an outline level), renumbered so the top level is `##`; the top two
+levels get summary placeholders, deeper headings stay plain. A file without
+heading styles falls back to the text patterns used for TXT. The Title-style
+paragraph, else the file name, is the document title; the file's stored title
+property is ignored because it is often a template leftover such as
+`Word Document`. A generated table of contents is skipped. Images, text boxes,
+headers, footers, footnotes and comments are **not** converted: the run prints
+`[WARN]` with the number of images and text boxes, and their content must be
+checked visually or through `anydoc` before the knowledge base is called
+complete. Encrypted or damaged files stop with an error instead of an empty
+result.
 
 After running:
 
@@ -593,6 +651,11 @@ box placement. Fill all summary and visual placeholders before strict packaging.
 | Fixed text converter missing | Re-run the `doc-to-md` Terminal installer |
 | Fixed VLM converter missing | Re-run the `vlm-to-md` Terminal installer |
 | Garbled characters | Try `--no-convert-chinese`; if still garbled, file may need OCR |
+| `.docx` says python-docx is missing | Re-run the installer (`scripts/install.sh` or `install.bat`), or use `anydoc` for plain Markdown |
+| `.docx` output lacks pictures or text-box text | Expected; the `[WARN]` line counts them. Check them visually or with `anydoc` |
+| Word sections look wrong | The file has no heading styles; output falls back to text patterns. Ask the author for a styled copy or fix headings after conversion |
+| Folder batch skipped everything | Every file already had output; add `--overwrite`, or pick a new `-o` |
+| Batch output names all look alike | Each file has its own `<stem>_<extension>` folder; do not flatten them into one folder |
 | Scanned PDF warning | Use the router; enable optional OCR with `scripts/install.sh --with-ocr` or `scripts/install.bat --with-ocr`, or keep VLM fallback |
 | Text PDF has charts not in Markdown | Use the router default or `--visual force --vlm-mode figures` |
 | VLM scaffold has many images | Fill in batches of 5-10 images |
@@ -2007,6 +2070,9 @@ def build_combined(
     pages = doc_to_md.strip_repeated_headers_footers(pages)
     meta = doc_to_md.pdf_meta_to_dict(raw_meta, str(pdf_path))
     meta["pages"] = len(pages)
+    if convert_chinese and doc_to_md.simplified_share("\n".join(pages)) < doc_to_md.SIMPLIFIED_SHARE:
+        convert_chinese = False  # already Traditional: s2twp would rewrite wording
+        print("[INFO] 原文已是繁體，不做簡轉繁。", flush=True)
     if convert_chinese and doc_to_md.OPENCC_AVAILABLE:
         meta["title"] = doc_to_md.convert_to_tw(meta["title"])
         meta["author"] = doc_to_md.convert_to_tw(meta["author"])
@@ -2131,8 +2197,11 @@ doc_md_router.py — unified Doc/VLM to Markdown router.
 This script does not replace doc_to_md.py or vlm_prep.py. It decides which
 pipeline is appropriate for an input file and calls the bundled scripts:
 
-- doc_to_md.py for text-first PDF / EPUB / TXT conversion.
+- doc_to_md.py for text-first PDF / EPUB / TXT / DOCX conversion.
 - vlm_prep.py for scanned PDFs, visual PDFs, images, and chart extraction.
+
+A folder that contains documents is converted file by file (each through the
+same routing); a folder holding only images keeps the visual route.
 """
 
 from __future__ import annotations
@@ -2147,6 +2216,12 @@ from typing import Optional
 
 
 IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
+DOC_EXTS = {".pdf", ".epub", ".txt", ".docx"}
+# Office formats this router does not read; anydoc handles them (SKILL.md Step 0).
+ANYDOC_EXTS = {
+    ".doc", ".docm", ".dotx", ".pptx", ".pptm", ".ppsx", ".ppsm", ".ppt", ".pps", ".pot",
+    ".xlsx", ".xlsm", ".xlsb", ".xls", ".odt", ".ods", ".odp", ".rtf", ".csv",
+}
 SCANNED_CHARS_PER_PAGE = 80
 VECTOR_DRAW_THRESHOLD = 25
 MIN_IMG_WIDTH = 250
@@ -2261,11 +2336,87 @@ def print_signals(signals: dict) -> None:
         print(f"  - {key}: {value}", flush=True)
 
 
+def scan_folder(folder: Path, exclude: Optional[Path]) -> tuple[list[Path], list[Path], list[Path]]:
+    """Split a folder's files into documents, images and everything else."""
+    documents: list[Path] = []
+    images: list[Path] = []
+    others: list[Path] = []
+    for path in sorted(folder.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(folder)
+        if any(part.startswith(".") for part in rel.parts):
+            continue  # hidden files and folders such as .git or .DS_Store
+        if path.name.startswith("~$"):
+            continue  # Office lock file left while the document is open
+        if exclude is not None and (path == exclude or exclude in path.parents):
+            continue  # never feed earlier output back in
+        ext = path.suffix.lower()
+        if ext in DOC_EXTS:
+            documents.append(path)
+        elif ext in IMG_EXTS:
+            images.append(path)
+        else:
+            others.append(path)
+    return documents, images, others
+
+
+def run_batch(args: argparse.Namespace, folder: Path, out_dir: Path,
+              documents: list[Path], images: list[Path], others: list[Path]) -> int:
+    """Route every document in a folder separately; one output folder per file."""
+    print(f"[BATCH] {folder} -> {out_dir}", flush=True)
+    print(f"[BATCH] 文件 {len(documents)}、影像 {len(images)}、其他 {len(others)}", flush=True)
+    router = Path(__file__).resolve()
+    done = skipped = failed = 0
+    for doc in documents:
+        rel = doc.relative_to(folder)
+        ext = doc.suffix.lower()
+        # Per-file folder keeps report.pdf and report.docx apart, and lets a rerun
+        # tell which files are already done.
+        dest = out_dir / rel.parent / f"{rel.stem}_{ext[1:]}"
+        if dest.is_dir() and any(dest.iterdir()) and not args.overwrite:
+            skipped += 1
+            print(f"[SKIP] 已轉過（要重轉加 --overwrite）：{rel}", flush=True)
+            continue
+        cmd = [sys.executable, str(router), str(doc), "-o", str(dest),
+               "--visual", args.visual, "--dpi", str(args.dpi)]
+        if ext == ".pdf":
+            cmd += ["--ocr", args.ocr]
+            if args.output_mode == "combined":
+                cmd += ["--output-mode", "combined"]
+            if args.vlm_mode:
+                cmd += ["--vlm-mode", args.vlm_mode]
+        if args.no_convert_chinese:
+            cmd.append("--no-convert-chinese")
+        if args.bundled_only:
+            cmd.append("--bundled-only")
+        print(f"[BATCH] {rel}", flush=True)
+        code = run(cmd)
+        if code == 0:
+            done += 1
+        else:
+            failed += 1
+            print(f"[FAIL] {rel}（結束代碼 {code}）", file=sys.stderr, flush=True)
+    for img in images:
+        print(f"[SKIP] 影像不在批次裡處理：{img.relative_to(folder)}", flush=True)
+    if images:
+        print("[HINT] 影像要對所在資料夾另跑一次（視覺流程，要看圖）。", flush=True)
+    for other in others:
+        print(f"[SKIP] 不支援的格式（{other.suffix.lower() or '無副檔名'}）：{other.relative_to(folder)}", flush=True)
+    if any(o.suffix.lower() in ANYDOC_EXTS for o in others):
+        print("[HINT] 舊版 Word、PowerPoint、Excel 等 Office 檔請改用 anydoc。", flush=True)
+    print(f"[BATCH] 完成：成功 {done}、已轉過略過 {skipped}、失敗 {failed}、"
+          f"影像另處理 {len(images)}、不支援 {len(others)}", flush=True)
+    return 1 if failed else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Auto-route PDF/EPUB/TXT/images to doc_to_md.py and/or vlm_prep.py."
+        description="Auto-route PDF/EPUB/TXT/DOCX/images (or a whole folder) to doc_to_md.py and/or vlm_prep.py."
     )
-    parser.add_argument("input", help="PDF, EPUB, TXT, image file, or image folder")
+    parser.add_argument("input", help="PDF, EPUB, TXT, DOCX, image file, image folder, or a folder of documents")
+    parser.add_argument("--overwrite", action="store_true",
+                        help="資料夾批次：已轉過的檔案預設略過，加這個才重轉（文字知識庫會先備份舊檔）")
     parser.add_argument("--ocr", choices=["auto", "force", "off"], default="auto",
                         help="掃描／混合 PDF 優先本機 OCR；force 缺引擎時報錯；off 沿用 VLM")
     parser.add_argument("--pages", help="OCR 選頁，例如 1-5,8；須搭配 --ocr force")
@@ -2312,6 +2463,22 @@ def main() -> int:
         print(f"[ERROR] Input not found: {input_path}", file=sys.stderr)
         return 1
 
+    if input_path.is_dir():
+        # Default output sits beside the folder, so a rerun never reads its own results.
+        batch_out = Path(args.output).expanduser().resolve() if args.output else (
+            input_path.parent / f"{input_path.name}_md"
+        )
+        documents, images, others = scan_folder(input_path, batch_out)
+        if documents:
+            if args.pages or args.single_pass:
+                parser.error("資料夾批次不支援 --pages／--single-pass；請對單一 PDF 使用")
+            batch_out.mkdir(parents=True, exist_ok=True)
+            return run_batch(args, input_path, batch_out, documents, images, others)
+        if not images:
+            print(f"[ERROR] 資料夾裡沒有可轉的文件或影像：{input_path}", file=sys.stderr)
+            return 2
+        # Images only: fall through to the existing image-folder visual route.
+
     out_dir = Path(args.output).expanduser().resolve() if args.output else (
         input_path if input_path.is_dir() else input_path.parent
     )
@@ -2326,7 +2493,7 @@ def main() -> int:
     ext = input_path.suffix.lower()
     is_image_input = input_path.is_dir() or ext in IMG_EXTS
     is_pdf = ext == ".pdf"
-    is_text_doc = ext in {".epub", ".txt"}
+    is_text_doc = ext in {".epub", ".txt", ".docx"}
 
     if args.ocr == "force" and not is_pdf:
         parser.error("--ocr force 僅支援 PDF")
@@ -2360,6 +2527,8 @@ def main() -> int:
 
     if not is_pdf:
         print(f"[ERROR] Unsupported input format: {ext or '(none)'}", file=sys.stderr)
+        if ext in ANYDOC_EXTS:
+            print("[HINT] 這類 Office 檔請改用 anydoc（SKILL.md Step 0）。", file=sys.stderr)
         return 2
 
     signals = pdf_signals(input_path)
@@ -2461,13 +2630,14 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_to_md.py" <<'AGENT_LAZYPACK_DO
 #!/usr/bin/env python3
 """
 doc_to_md.py — Student-friendly document to Markdown converter
-Supports: PDF, EPUB, TXT
+Supports: PDF, EPUB, TXT, DOCX (Word; needs python-docx)
 Output: Clean Markdown with YAML frontmatter + section anchors for AI 助手 to annotate
 """
 
 import sys
 import os
 import re
+import shutil
 import argparse
 import datetime
 from pathlib import Path
@@ -2591,6 +2761,31 @@ def convert_to_tw(text: str) -> str:
         return conv.convert(text)
     except Exception:
         return text
+
+
+SIMPLIFIED_SHARE = 0.02  # share of Han characters that only exist in Simplified form
+
+
+def simplified_share(text: str) -> float:
+    """Share of Han characters a character-level s2t conversion would change.
+
+    s2twp also swaps whole words (項目 -> 專案, 信息 -> 訊息), which rewrites a
+    document that is already Traditional, so conversion only runs when the
+    text is actually Simplified.
+    """
+    if not OPENCC_AVAILABLE:
+        return 0.0
+    han = re.findall(r'[一-鿿]', text)
+    if not han:
+        return 0.0
+    try:
+        chars_only = opencc.OpenCC('s2t')
+    except Exception:
+        return 1.0  # cannot measure: keep the old behaviour
+    sample = ''.join(han[:20000])
+    converted = chars_only.convert(sample)
+    changed = sum(1 for a, b in zip(sample, converted) if a != b)
+    return changed / len(sample)
 
 # ── Text cleaning utilities ────────────────────────────────────────────────────
 
@@ -2768,6 +2963,207 @@ def txt_meta_to_dict(raw_meta: dict, path: str) -> dict:
         'format': 'TXT',
     }
 
+# ── DOCX extraction ────────────────────────────────────────────────────────────
+# Word already knows its structure, so headings come from paragraph styles and
+# outline levels instead of the text patterns used for PDF/EPUB/TXT.
+
+DOCX_HEADING_NAME = re.compile(r'^(?:heading|標題|标题)\s*([1-9])$', re.IGNORECASE)
+# Author values written by tools or shared accounts rather than a person.
+GENERIC_DOCX_AUTHORS = {'python-docx', 'unknown', 'author', 'user', 'admin', 'administrator',
+                        'windows user', 'microsoft office user', 'microsoft office 使用者'}
+# str.splitlines() also breaks on these; keep one Word line on one Markdown line.
+LINE_SEPARATORS = re.compile(r'[\r\x0b\x0c\x1c-\x1e\x85  ]')
+
+
+def _single_line(text: str) -> str:
+    return ' '.join(LINE_SEPARATORS.sub(' ', text).split())
+
+
+def _outline_level(p_pr):
+    """0-based outline level stored in a w:pPr element; None for body text."""
+    if p_pr is None:
+        return None
+    from docx.oxml.ns import qn
+    node = p_pr.find(qn('w:outlineLvl'))
+    if node is None:
+        return None
+    try:
+        value = int(node.get(qn('w:val')))
+    except (TypeError, ValueError):
+        return None
+    return value if 0 <= value <= 8 else None  # 9 marks body text
+
+
+def docx_heading_depth(paragraph):
+    """1-based heading depth, 'title' for the Title style, or None.
+
+    Built-in heading styles keep English names such as "Heading 1" even when
+    Word runs in Chinese; the outline level catches custom heading styles.
+    """
+    style = paragraph.style
+    name = (style.name or '').strip() if style is not None else ''
+    if name.lower() == 'title':
+        return 'title'
+    match = DOCX_HEADING_NAME.match(name)
+    if match:
+        return int(match.group(1))
+    level = _outline_level(paragraph._p.pPr)
+    hops = 0
+    while level is None and style is not None and hops < 10:
+        level = _outline_level(style.element.pPr)
+        style = style.base_style
+        hops += 1
+    return level + 1 if level is not None else None
+
+
+def docx_list_level(paragraph):
+    """Indent level for a bulleted or numbered paragraph, else None."""
+    p_pr = paragraph._p.pPr
+    if p_pr is not None and p_pr.numPr is not None:
+        ilvl = p_pr.numPr.ilvl
+        try:
+            return int(ilvl.val) if ilvl is not None and ilvl.val is not None else 0
+        except (TypeError, ValueError):
+            return 0
+    name = paragraph.style.name if paragraph.style is not None else ''
+    return 0 if name and name.lower().startswith('list') else None
+
+
+def docx_table_lines(table) -> list[str]:
+    """Render a Word table as a Markdown table; the first row is the header."""
+    rows = []
+    for row in table.rows:
+        cells, previous = [], None
+        for cell in row.cells:
+            if previous is not None and cell._tc is previous:
+                cells.append('')  # merged cell: text once, keep the other columns aligned
+                continue
+            previous = cell._tc
+            parts = [_single_line(p) for p in cell.text.split('\n')]
+            cells.append('<br>'.join(p for p in parts if p).replace('|', '\\|'))
+        if any(cells):
+            rows.append(cells)
+    if not rows:
+        return []
+    width = max(len(r) for r in rows)
+    rows = [r + [''] * (width - len(r)) for r in rows]
+    lines = ['| ' + ' | '.join(rows[0]) + ' |', '|' + ' --- |' * width]
+    lines.extend('| ' + ' | '.join(r) + ' |' for r in rows[1:])
+    return lines
+
+
+def iter_docx_blocks(document):
+    """Yield body paragraphs and tables in reading order.
+
+    Content controls (w:sdt) are opened, except a generated table of contents,
+    which would only repeat the headings as body text.
+    """
+    from docx.oxml.ns import qn
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+
+    def walk(container):
+        for child in container.iterchildren():
+            if child.tag == qn('w:p'):
+                yield Paragraph(child, document)
+            elif child.tag == qn('w:tbl'):
+                yield Table(child, document)
+            elif child.tag == qn('w:sdt'):
+                gallery = child.find('.//' + qn('w:docPartGallery'))
+                if gallery is not None and 'contents' in (gallery.get(qn('w:val')) or '').lower():
+                    continue
+                content = child.find(qn('w:sdtContent'))
+                if content is not None:
+                    yield from walk(content)
+
+    yield from walk(document.element.body)
+
+
+def extract_docx(path: str) -> tuple[dict, str, list[dict], list[str]]:
+    """Returns (metadata, full_text, style-based sections, warnings)."""
+    try:
+        import docx  # python-docx
+        from docx.table import Table
+    except ImportError:
+        print("[ERROR] Word (.docx) 需要 python-docx：重跑 doc-to-md 安裝程式，或改用 anydoc。")
+        sys.exit(1)
+    try:
+        document = docx.Document(path)
+    except Exception as exc:  # encrypted, damaged, or not a .docx package
+        print(f"[ERROR] 無法開啟這個 Word 檔：{exc}")
+        print("[ERROR] 加密或損壞的檔案要先處理；舊版 .doc、.docm 與範本 .dotx 請改用 anydoc。")
+        sys.exit(1)
+
+    # The file's stored title is often a template leftover ("Word Document"),
+    # which would give every converted file the same name; use the Title-style
+    # paragraph, else the file name.
+    title = ''
+    author = _single_line(document.core_properties.author or '')
+    if author.lower() in GENERIC_DOCX_AUTHORS:
+        author = ''
+    lines: list[str] = []
+    sections: list[dict] = []
+    last_kind = None
+
+    def add(block_lines: list[str], kind: str) -> None:
+        nonlocal last_kind
+        if lines and not (kind == 'list' and last_kind == 'list'):
+            lines.append('')  # blank line between blocks; list items stay together
+        lines.extend(block_lines)
+        last_kind = kind
+
+    for block in iter_docx_blocks(document):
+        if isinstance(block, Table):
+            table_lines = docx_table_lines(block)
+            if table_lines:
+                add(table_lines, 'table')
+            continue
+        parts = [_single_line(p) for p in block.text.split('\n')]
+        parts = [p for p in parts if p]
+        if not parts:
+            continue
+        depth = docx_heading_depth(block)
+        if depth == 'title':
+            if not title:
+                title = ' '.join(parts)
+                continue
+            depth = 1
+        if depth:
+            heading = ' '.join(parts)
+            add([heading], 'heading')
+            sections.append({
+                'line_index': len(lines) - 1,
+                'level': 'heading',
+                'depth': depth,
+                'num': '',
+                'title': heading,
+                'original_line': heading,
+            })
+            continue
+        list_level = docx_list_level(block)
+        if list_level is not None:
+            add(['  ' * min(list_level, 8) + '- ' + ' '.join(parts)], 'list')
+        else:
+            add(parts, 'paragraph')
+
+    warnings = []
+    body_xml = document.element.body.xml
+    pictures = body_xml.count('<pic:pic')
+    text_boxes = body_xml.count('<w:txbxContent')
+    if pictures:
+        warnings.append(f"Word 檔有 {pictures} 張圖片沒有轉入 Markdown。")
+    if text_boxes:
+        warnings.append(f"Word 檔有 {text_boxes} 個文字方塊沒有轉入 Markdown，裡面的字要另外核對。")
+
+    meta = {
+        'title': title or Path(path).stem,
+        'author': author or 'Unknown',
+        'source': Path(path).name,
+        'pages': 0,
+        'format': 'DOCX',
+    }
+    return meta, '\n'.join(lines), sections, warnings
+
 # ── Section detection ──────────────────────────────────────────────────────────
 
 def detect_sections(text: str) -> list[dict]:
@@ -2803,9 +3199,13 @@ def detect_sections(text: str) -> list[dict]:
 def assign_anchors(sections: list[dict]) -> list[dict]:
     """Assign Obsidian-compatible anchor IDs to each section."""
     chapter_count = 0
+    heading_count = 0
     for sec in sections:
         level = sec['level']
-        if level in ('chapter', 'lecture', 'lesson', 'unit', 'module', 'numbered'):
+        if level == 'heading':
+            heading_count += 1
+            sec['anchor'] = f"h-{heading_count:02d}"
+        elif level in ('chapter', 'lecture', 'lesson', 'unit', 'module', 'numbered'):
             chapter_count += 1
             sec['anchor'] = f"ch-{chapter_count:02d}"
         elif level == 'part':
@@ -2861,6 +3261,9 @@ def make_section_heading(sec: dict) -> str:
         heading = f"### {num} {title}" if title else f"### {num}"
     elif level == 'numbered':
         heading = f"## {num}. {title}"
+    elif level == 'heading':
+        # H1 is the document title, so Word heading 1 becomes ##.
+        heading = f"{'#' * min(sec.get('depth', 1) + 1, 6)} {title}"
     else:
         # Fallback: use original line as heading
         heading = f"## {sec['original_line']}"
@@ -2923,8 +3326,9 @@ def build_markdown(meta: dict, full_text: str, sections: list[dict], convert_chi
             sec = sec_map[i]
             output_parts.append(make_section_heading(sec))
             output_parts.append('')
-            output_parts.append(section_placeholder(sec.get('anchor', '')))
-            output_parts.append('')
+            if sec.get('callout', True):
+                output_parts.append(section_placeholder(sec.get('anchor', '')))
+                output_parts.append('')
 
             current_section_lines = []
             current_anchor = sec.get('anchor')
@@ -2946,7 +3350,8 @@ def build_markdown(meta: dict, full_text: str, sections: list[dict], convert_chi
 
 # ── Main pipeline ──────────────────────────────────────────────────────────────
 
-def process_file(input_path: str, output_dir: str, convert_chinese: bool) -> str:
+def process_file(input_path: str, output_dir: str, convert_chinese: bool,
+                 force_convert: bool = False) -> str:
     """Full pipeline. Returns path to output Markdown file."""
     path = Path(input_path)
     ext = path.suffix.lower()
@@ -2954,7 +3359,12 @@ def process_file(input_path: str, output_dir: str, convert_chinese: bool) -> str
     print(f"[INFO] Processing: {path.name} ({ext.upper()[1:]})")
 
     # 1. Extract text and metadata
-    if ext == '.pdf':
+    style_sections = None
+    if ext == '.docx':
+        meta, full_text, style_sections, notes = extract_docx(input_path)
+        for note in notes:
+            print(f"[WARN] {note}")
+    elif ext == '.pdf':
         raw_meta, pages = extract_pdf(input_path)
         meta = pdf_meta_to_dict(raw_meta, input_path)
         meta['pages'] = len(pages)
@@ -2975,12 +3385,33 @@ def process_file(input_path: str, output_dir: str, convert_chinese: bool) -> str
 
     print(f"[INFO] Extracted ~{len(full_text):,} characters")
 
-    # 2. Clean text
-    full_text = clean_text_block(full_text)
-    full_text = merge_broken_paragraphs(full_text)
+    if convert_chinese and not force_convert:
+        share = simplified_share(full_text)
+        if share < SIMPLIFIED_SHARE:
+            convert_chinese = False
+            print(f"[INFO] 原文已是繁體（簡體字 {share:.1%}），不做簡轉繁，避免改到用詞；"
+                  "夾雜的簡體段落維持原樣，要轉加 --force-convert-chinese。")
 
-    # 3. Detect sections
-    sections = detect_sections(full_text)
+    # 2. Clean text. Word paragraphs are already whole, and the PDF clean-up
+    #    would strip list indentation and drop short numeric paragraphs.
+    if ext != '.docx':
+        full_text = clean_text_block(full_text)
+        full_text = merge_broken_paragraphs(full_text)
+
+    # 3. Detect sections: Word heading styles first, text patterns otherwise
+    if style_sections:
+        sections = style_sections
+        top = min(sec['depth'] for sec in sections)
+        for sec in sections:
+            # A file whose outline starts at heading 2 still starts at ## here.
+            sec['depth'] = sec['depth'] - top + 1
+            # Summaries for the top two heading levels; deeper ones stay plain headings.
+            sec['callout'] = sec['depth'] <= 2
+        print("[INFO] Sections taken from Word heading styles")
+    else:
+        if ext == '.docx':
+            print("[WARN] Word 檔沒有用標題樣式，改用文字樣式（第一章、1. 等）判斷章節。")
+        sections = detect_sections(full_text)
     sections = assign_anchors(sections)
     print(f"[INFO] Detected {len(sections)} sections")
 
@@ -3016,11 +3447,17 @@ def process_file(input_path: str, output_dir: str, convert_chinese: bool) -> str
 
     out_path = Path(output_dir) / out_name
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    if out_path.exists():
+        # A rerun must not silently replace summaries someone already filled in.
+        stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+        backup = out_path.with_name(f"{out_path.name}.bak-{stamp}")
+        shutil.copyfile(out_path, backup)
+        print(f"[WARN] 已有同名知識庫，舊檔先備份到：{backup}")
     out_path.write_text(md_content, encoding='utf-8')
 
     print(f"[INFO] Output: {out_path}")
     print(f"[INFO] Size: {out_path.stat().st_size:,} bytes")
-    print(f"[INFO] Sections with placeholders: {len(sections)}")
+    print(f"[INFO] Sections with placeholders: {sum(1 for s in sections if s.get('callout', True))}")
 
     return str(out_path)
 
@@ -3028,20 +3465,23 @@ def process_file(input_path: str, output_dir: str, convert_chinese: bool) -> str
 
 def main():
     parser = argparse.ArgumentParser(
-        description='Convert PDF/EPUB/TXT to clean Markdown with section anchors',
+        description='Convert PDF/EPUB/TXT/DOCX to clean Markdown with section anchors',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
   python3 doc_to_md.py book.pdf
   python3 doc_to_md.py --auto lecture.txt -o ./100_Todo/projects/doc-to-md/lecture/
+  python3 doc_to_md.py report.docx -o ./100_Todo/projects/doc-to-md/report/
   python3 doc_to_md.py --no-convert-chinese ebook.epub -o ./100_Todo/projects/doc-to-md/ebook/
         """
     )
-    parser.add_argument('input', help='Input file (PDF, EPUB, or TXT)')
+    parser.add_argument('input', help='Input file (PDF, EPUB, TXT, or DOCX)')
     parser.add_argument('--auto', action='store_true',
                         help='Auto-detect format (default behavior, kept for compatibility)')
     parser.add_argument('--no-convert-chinese', action='store_true',
                         help='Skip Simplified → Traditional Chinese conversion')
+    parser.add_argument('--force-convert-chinese', action='store_true',
+                        help='Convert even when the text is already mostly Traditional')
     parser.add_argument('-o', '--output-dir', default=None,
                         help='Output directory (default: same directory as input file)')
 
@@ -3063,8 +3503,11 @@ Examples:
         print("[WARN] opencc not available, skipping Chinese conversion")
         convert_chinese = False
 
+    if args.no_convert_chinese and args.force_convert_chinese:
+        parser.error('--no-convert-chinese 與 --force-convert-chinese 不能同時使用')
+
     # Run pipeline
-    out_path = process_file(input_path, output_dir, convert_chinese)
+    out_path = process_file(input_path, output_dir, convert_chinese, args.force_convert_chinese)
     print(f"\n[DONE] Markdown saved to:\n  {out_path}")
     print("\nNext step: Ask AI 助手 to read this file and fill in the 章節摘要 callouts.")
 
@@ -4052,6 +4495,29 @@ def suspicious(first: list[dict], second: list[dict] | None, width: int, height:
                             "columns_hint": columns, "two_pass": second is not None}
 
 
+REVIEW_LOAD_LIMIT = 0.30  # share of 需看圖 pages that is worth a remark
+
+
+def review_load_advice(records: list[dict]) -> str:
+    """Explain a high share of 需看圖 pages: a poor scan, or pages that are mostly visuals.
+
+    Rescanning only helps the first kind; tables, columns and illustrations
+    need visual review however clean the scan is.
+    """
+    look = [r for r in records if r["status"] == "需看圖"]
+    if not records or len(look) / len(records) <= REVIEW_LOAD_LIMIT:
+        return ""
+    unclear = [r for r in look if r["method"] == "ocr"
+               and r["signals"].get("flagged_ratio", 0) >= 0.25
+               and not r["signals"].get("grid_hint") and not r["signals"].get("columns_hint")]
+    share = len(look) / len(records)
+    if len(unclear) * 2 >= len(look):
+        return (f"有 {share:.0%} 的頁面要看圖，多半是辨識信心低或兩次辨識不一致，"
+                "通常代表掃描太模糊、歪斜或有陰影；用掃描器 300 DPI 重掃會省下很多校對時間。")
+    return (f"有 {share:.0%} 的頁面要看圖，多半是表格、分欄或插圖頁，不是掃描品質問題；"
+            "圖文書、簡報與報表常見這種比例，照常逐頁看圖即可。")
+
+
 def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str | None = None,
             max_side: int = 2400, two_pass: bool = True, convert_chinese: bool = True,
             engine=None) -> tuple[Path, Path, bool]:
@@ -4154,6 +4620,10 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
         report = ["OCR 草稿與校對紀錄", f"來源：{pdf.name}", f"選取頁碼：{selected}",
                   "未見疑點不保證辨識正確；看不清的文字不可猜測。"]
         report.extend(f"第 {r['page']} 頁：{r['method']}／{r['status']}" + (f"／{r['error']}" if r["error"] else "") for r in records)
+        advice = review_load_advice(records)
+        if advice:
+            print(f"[OCR] {advice}", flush=True)
+            report.append(advice)
         (run_dir / "報告.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
     return md, manifest_path, not any(r["error"] for r in records)
 
@@ -4324,6 +4794,7 @@ chardet>=5.0.0
 opencc-python-reimplemented>=0.1.7
 lxml>=4.9.0
 Pillow>=10.0.0
+python-docx>=1.1.0
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_REQUIREMENTS_TXT_7A3CE58E94
 
 # doc-to-md/scripts/validate_kb.py
@@ -5181,6 +5652,136 @@ class DocToMdContractTests(unittest.TestCase):
         self.assertNotIn("--ocr-classify", skill_text)
         self.assertNotIn("--no-ocr-classify", skill_text)
 
+    def test_rerun_backs_up_existing_knowledge_base(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "note.txt"
+            source.write_text("第一章 開始\n內容。\n", encoding="utf-8")
+            for _ in range(2):
+                result = run_script(TEXT_CONVERTER, str(source), "-o", str(root / "out"))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(len(list((root / "out").glob("note_知識庫.md.bak-*"))), 1)
+
+
+try:
+    import docx  # python-docx, installed by requirements.txt
+except ImportError:  # pragma: no cover - reported as skipped
+    docx = None
+
+
+def make_docx(path: Path, *, headings: bool = True, traditional_only: bool = False) -> None:
+    from docx.enum.style import WD_STYLE_TYPE
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    document = docx.Document()
+    if traditional_only:
+        document.add_heading("第一章 專案項目管理", level=1)
+        document.add_paragraph("本章說明項目清單與資訊流程。")
+        document.save(path)
+        return
+    if not headings:
+        document.add_paragraph("第一章 開始")
+        document.add_paragraph("沒有用標題樣式的正文。")
+        document.save(path)
+        return
+    document.add_paragraph("測試手冊", style="Title")
+    document.add_heading("第一章 緒論", level=1)
+    document.add_paragraph("2024")
+    document.add_heading("1.1 背景", level=2)
+    document.add_paragraph("甲", style="List Bullet")
+    document.add_paragraph("乙", style="List Bullet")
+    document.add_heading("細節", level=3)
+    table = document.add_table(rows=2, cols=3)
+    table.cell(0, 0).merge(table.cell(0, 1))
+    table.cell(0, 0).text = "合併標題"
+    table.cell(0, 2).text = "欄C"
+    table.cell(1, 0).text = "a|b"
+    table.cell(1, 1).text = "第一行\n第二行"
+    table.cell(1, 2).text = "3"
+    style = document.styles.add_style("自訂標題", WD_STYLE_TYPE.PARAGRAPH)
+    outline = OxmlElement("w:outlineLvl")
+    outline.set(qn("w:val"), "0")
+    style.element.get_or_add_pPr().append(outline)
+    document.add_paragraph("第二章 自訂樣式", style="自訂標題")
+    document.save(path)
+
+
+@unittest.skipIf(docx is None, "python-docx is not installed in this Python")
+class DocxAndBatchTests(unittest.TestCase):
+    def test_docx_keeps_heading_styles_tables_and_lists(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "manual.docx"
+            make_docx(source)
+            result = run_script(TEXT_CONVERTER, str(source), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            text = next((root / "out").glob("*_知識庫.md")).read_text(encoding="utf-8")
+            self.assertIn("format: DOCX", text)
+            self.assertIn("# 測試手冊", text)
+            self.assertIn("## 第一章 緒論 ^h-01", text)
+            self.assertIn("### 1.1 背景 ^h-02", text)
+            self.assertIn("#### 細節 ^h-03", text)
+            self.assertIn("## 第二章 自訂樣式 ^h-04", text)
+            self.assertEqual(text.count("> [!note] 章節摘要"), 3)  # heading 3 gets no summary
+            self.assertIn("| 合併標題 |  | 欄C |", text)
+            self.assertIn("| a\\|b | 第一行<br>第二行 | 3 |", text)
+            self.assertIn("- 甲\n- 乙", text)
+            self.assertIn("\n2024\n", text)
+
+    def test_traditional_text_is_not_rewritten(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "trad.docx"
+            make_docx(source, traditional_only=True)
+            result = run_script(TEXT_CONVERTER, str(source), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            text = next((root / "out").glob("*_知識庫.md")).read_text(encoding="utf-8")
+            self.assertIn("專案項目管理", text)
+            self.assertIn("項目清單與資訊流程", text)
+            self.assertIn("原文已是繁體", result.stdout)
+
+    def test_docx_without_heading_styles_falls_back_to_text_patterns(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "plain.docx"
+            make_docx(source, headings=False)
+            result = run_script(TEXT_CONVERTER, str(source), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            text = next((root / "out").glob("*_知識庫.md")).read_text(encoding="utf-8")
+            self.assertIn("^ch-01", text)
+
+    def test_router_batch_converts_documents_and_skips_the_rest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "project"
+            (folder / "sub").mkdir(parents=True)
+            make_docx(folder / "manual.docx")
+            (folder / "sub" / "note.txt").write_text("第一章 開始\n內容。\n", encoding="utf-8")
+            pdf = fitz.open()
+            pdf.new_page().insert_text((72, 72), "Chapter 1 Intro " * 10)
+            pdf.save(folder / "paper.pdf")
+            pdf.close()
+            (folder / "~$manual.docx").write_bytes(b"lock")
+            (folder / "broken.docx").write_bytes(b"not a zip")
+            (folder / "data.json").write_text("{}", encoding="utf-8")
+            (folder / "old.doc").write_bytes(b"binary")
+
+            result = run_script(ROUTER, str(folder), "--bundled-only")
+            output = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 1, output)  # broken.docx fails
+            self.assertIn("成功 3、已轉過略過 0、失敗 1", output)
+            self.assertIn("不支援 2", output)
+            self.assertIn("anydoc", output)
+            self.assertNotIn("~$manual", output)
+            out = root / "project_md"
+            self.assertTrue(list((out / "manual_docx").glob("*_知識庫.md")))
+            self.assertTrue(list((out / "sub" / "note_txt").glob("*_知識庫.md")))
+            self.assertTrue(list((out / "paper_pdf").glob("*_知識庫.md")))
+
+            rerun = run_script(ROUTER, str(folder), "--bundled-only")
+            self.assertIn("已轉過略過 3", rerun.stdout + rerun.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -5485,6 +6086,27 @@ class OCRInputColours(unittest.TestCase):
         self.assertGreaterEqual(captured["Global.max_side_len"], ocr_to_md.MAX_SIDE_RANGE[1])
         with self.assertRaises(ValueError):
             ocr_to_md.convert(Path("unused.pdf"), Path("."), max_side=ocr_to_md.MAX_SIDE_RANGE[1] + 1)
+
+
+class ReviewLoadAdvice(unittest.TestCase):
+    @staticmethod
+    def page(status: str, method: str = "ocr", **signals) -> dict:
+        return {"status": status, "method": method, "signals": signals}
+
+    def test_low_share_gives_no_advice(self) -> None:
+        records = [self.page("未見疑點")] * 8 + [self.page("需看圖", flagged_ratio=0.6)] * 2
+        self.assertEqual(ocr_to_md.review_load_advice(records), "")
+
+    def test_unclear_scan_suggests_rescanning(self) -> None:
+        records = [self.page("未見疑點")] * 4 + [self.page("需看圖", flagged_ratio=0.6)] * 6
+        self.assertIn("重掃", ocr_to_md.review_load_advice(records))
+
+    def test_tables_and_columns_are_not_blamed_on_the_scan(self) -> None:
+        records = ([self.page("未見疑點")] * 4 + [self.page("需看圖", grid_hint=True)] * 4
+                   + [self.page("需看圖", "text")] * 2)
+        advice = ocr_to_md.review_load_advice(records)
+        self.assertIn("不是掃描品質問題", advice)
+        self.assertNotIn("重掃", advice)
 
 
 if __name__ == "__main__":

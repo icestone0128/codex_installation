@@ -162,7 +162,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [x] (a) 統一字稿定案（Arry 11-29 15:22）：Breeze Blue「Arry－自信之聲」試聽的 17 秒字稿，存在 `codex_symlink/knowledge/arry-voice-profiles/tw-refs/盤查紀錄/統一字稿.txt`。Apple 14 個、Edge 3 個已生成並聽寫核對，表格在 `tw-refs/apple/`、`tw-refs/edge/`。
 - [x] (a) Apple 美佳高音質（premium）與增強音質（enhanced）：Arry 11-29 19:26 回到電腦前核准後，從系統設定〉閱讀與朗讀〉系統聲音〉聲音 下載（背景點擊無效，改用全螢幕控制點雲朵圖示；系統聲音維持婷婷沒動），用統一字稿生成，聽寫一字不差，Apple 表共 14 個。
 - [x] (a) Edge 雲哲：微軟服務對部分聲音不穩（edge-tts issue #512），11-29 16:13 起背景每 3 分鐘重試，16:43 第 11 次成功，聽寫和統一字稿一字不差，Edge 表已更新。
-- [ ] (a) 有試聽檔的網站（ElevenLabs 免費可用 52 個、Breeze Blue 25 個、Fish／Drama 3 官方 4 個）要不要也用統一字稿再生成一版，等 Arry 決定；ElevenLabs 約 3,200 字額度（Chrome 已允許多檔下載），Fish API 額度 0 只能在網頁生成。
+- [x] (a) 有試聽檔的網站（ElevenLabs 免費可用 52 個、Breeze Blue 25 個、Fish／Drama 3 官方 4 個）要不要也用統一字稿再生成一版：Arry 11-29 23:53 決定先不用，維持原始試聽檔；ElevenLabs 約 3,200 字額度（Chrome 已允許多檔下載），Fish API 額度 0 只能在網頁生成。
 - [x] (a) Google Cloud 6 個 cmn-TW 範例 WAV 已下載（Arry 11-29 14:59 同意；文件頁 CC BY 4.0），表格 `tw-refs/google/GoogleCloud台灣腔聲音清單.xlsx`。Narakeet 依 Arry 11-29 決定不再追蹤，相關紀錄已移除。
 - 本機模型（Ming、Drama 3、Breeze TTS 2、BreezyVoice）都沒有內建台灣腔聲音；硬碟上已有的台灣腔音檔清單在 `盤查結果.md`〈本機模型〉，Arry 11-29 決定先不複製進收藏。
 - 存放：`codex_symlink/knowledge/arry-voice-profiles/tw-refs/<來源網站>/`（已排除在 Obsidian 鏡像外），每個來源一張表（ElevenLabs 已建），`個人資產索引.md` 已加一列（11-29）。
