@@ -24,6 +24,8 @@
 - 11-28～29 技能補齊：film_mac 自審 22 個 bug、簡報／聲音／影像第二輪 18 項、`code-animation-video` 0.8.0 改照 HyperFrames 現行解說片流程、`voice-coach` 2.5.2 同學姓名不另外排除（不公開，Arry 決定）。逐項紀錄在 Obsidian〈全域 Skills 同步〉與駕駛艙。
 - 11-29 週日排程與後續：每週更新 0 失敗；上游 vendor／extra 9 個單位深度核對，A 12 條、B 全部修完，核對紀錄 43 個單位 A／B 都是 0 待修；提案 ①～⑧ 都已處理（doc-to-md 重裝、工具清單、nlm 鑰匙圈提醒、NotebookLM 維持 protected、`brainstorm` 0.2.0 本機視覺輔助、`code-animation-video` 0.9.0 本機音效與強拍、HyperFrames 舊參考檔改短頁、`speak-human-tw` 評測 SF 26／27、SNF 0 並規定改規則必跑評測）。報告在 `100_Todo/drafts/上游深度核對/20261129-*`，出處在 `knowledge/upstream-sources.md` 檔尾兩段。
 
+- 11-29 模型規則與專案對齊：core-rules 第 4 點定案（互動預設 Codex terra xhigh、AntiGravity gemini-4-hydrogen-xhigh、Claude opus 5.5；命令列 Codex sol high、agy gemini-4-neon-high、Claude opus 5.5 xhigh；生圖用預設）。五個專案（sensebar、tech_job、readmoo、learn_from_meetings、straight-a）的 CLI 呼叫已對齊並真實跑過 agy；AntiGravity 路線從 Google `gemini` CLI 改成 `agy`。straight-a 的 Claude 依 Arry 維持 Sonnet／Haiku＋中。agy 實測：`--mode plan` 加 `--disable-slash-commands` 會取消唯讀；accept-edits 下終端機指令會被自動拒絕且結束碼仍是 0，各專案已偵測並用 `--settings` 白名單放行需要的指令。
+- 11-29 12:25 Arry 指示清除全部備份：`codex_symlink/backups/` 的 101 份移到 `~/.Trash/codex-backups-cleanup-20261129-122526/`（45 份走 `trash`、56 份 513 後改 `mv`），本檔與 backlog 提到的 `backups/*.bak.*` 路徑已不在原處。
 - Mac mini 本機模型（11-25～26）：十四個 Mac 本機元件全部接進 `media-asset-kit` 0.20.0 與 `local-ai-short-film` 0.23.0（Ming、Drama 3、Breeze TTS 2、Music 3、YuE2、ACE-Step、Qwen 生圖改圖、放大、H3 GGUF＋DMAD、`h3motion` 白模與動作／換角色 LoRA、`h3facerefine`、`vcswap`、`loratrain`）；上游 H3 工具經 `h3_upstream.py`、換字經 `vc_swap_mac.py` 原封不動地跑，ComfyUI 的 MPS 問題由 `comfy_mac_compat.py` 修補。11-26 晚加 `film_mac.py`：一個指令原封不動跑上游 `make_film.py`／`make_battle.py`（三鏡短片、對決迷你場、兩人白模都實測過；`rap-battle` 0.3.0 加 Mac 本機路線）。LazyPack 53 號新增〈Apple Silicon Mac 本機元件〉、50 號補 Mac 本機做片、60 號補 Mac 本機對決。踩坑：ad_hoc note `20261126-184200-Mac跑NVIDIA寫的AI工具的五個坑.md`；實測紀錄 `100_Todo/drafts/mac-mini-local-models/`（不進 Git）。
 - 本機整合：Excalidraw 官方遠端 MCP 已接三 Agent；Heptabase Explainer Studio CLI 已安裝，LazyPack Item 02 含兩者安裝步驟與安裝器。使用限制、實測與跨機待驗事項見專案駕駛艙。
 
@@ -56,4 +58,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-29 11:30，AntiGravity（Gemini 4 Hydrogen），device=Mac-mini；`deid` 0.4.1 單元測試 47／47 通過、`agy -p` 與 AntiGravity 桌面版 `read_file`／`run_command` 實測攔截通過；`package_claude_skill.py`、`quick_validate.py`、`audit-agent-compatibility.py` 0 findings、`check_skill_budget.py` 96 技能 0 錯誤；LazyPack 0 version pin、`sync` 0 to change、Obsidian 懶人包鏡像一致。
+- 2026-11-29 12:30，Claude（Opus 5.5），device=Mac-mini；五個專案測試全過（sensebar 37、learn_from_meetings 36、tech_job 16、straight-a 16、readmoo verify_project 通過），各專案 agy 真實執行 1 次皆結束碼 0 且無 auto-denied；LazyPack 0 version pin、knowledge 12 embeds 一致；`codex_symlink/backups/` 已清空。
