@@ -249,7 +249,8 @@ Groq 無法使用包含：
 
 ### 進階：bundled 腳本（Codex／Claude／AntiGravity 任一可用本機終端的環境）
 ```bash
-pip install -r scripts/requirements.txt          # 裝 faster-whisper
+# 先確認本機已有 faster-whisper 執行環境：~/.codex/audio-to-md/venv（沒有就跑一次 scripts/install.sh，
+# 不要直接 pip install 到系統 Python）。router 走本機路線時會用共用指令 audio-to-md-python 的 venv。
 # 已有雲端上傳同意（常駐同意檔或使用者這次說可以）：Groq 優先，失敗改本機
 python3 scripts/audio_to_md_auto.py "<音訊或影片>" -o "<輸出資料夾>"
 # 素材不能上傳：只用本機 faster-whisper
@@ -284,6 +285,8 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_auto.py" \
   -o "<輸出資料夾>" \
   --language auto
 ```
+
+Groq 只收 flac、mp3、mp4、mpeg、mpga、m4a、ogg、wav、webm；其他格式（mov、mkv、mts、aiff、wma、aac、opus…）和超過 24 MB 的檔，會先用 ffmpeg 轉成 16kHz mono mp3 再上傳，暫存檔用完即刪。找不到 ffmpeg 時不上傳，直接改走本機。
 
 成功時會輸出 `engine_used=groq` 或 `engine_used=faster-whisper`。Groq
 成功的附加輸出包括：
@@ -364,7 +367,7 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_auto.py" \
      - **無 WebSearch 可用 → 全部標 `⚠️ 專名待查證`，不要憑空猜改**
      > 關鍵：修正**必須有外部查證依據＋全程留痕**——不違背「禁止憑空編造」，只是補上「可查證後修正」這一塊。篩選用語法角色避免每個詞都搜尋浪費 token。
 2. **段落摘要**：每個 `## ⏱ 時間段` 下的 `段落摘要` 空格，填 2-3 句重點 ＋ 4-8 關鍵字。
-3. **全篇重點**：最後的 `重點 / 待辦 / 金句` 空格填好。
+3. **全篇重點**：最後的 `重點 / 待辦 / 金句` 空格填好；沒有待辦就寫「無」，不要留著「（若有）」。`--final` 會擋下沒填或被整欄刪掉的摘要、關鍵字、重點、待辦、金句欄。
 
 只替換 placeholder 內容；時間戳、段落標題不動。**長逐字稿一律分段處理（見上方鐵律），禁止單趟全文重寫。**
 🔸 標記 = Phase 1 模型對該片段信心較低，請優先複核（含可能的聽寫錯誤）。
@@ -654,7 +657,7 @@ Groq 原始逐字：
    - 校稿後時間戳行數 >= 原稿行數，也 >= 原稿 YAML `segments`（分檔時是該 part 的段數，不是 manifest 的全片總數）
    - 每個時間戳都還在、每個時間段都還在
    - 逐字主體中文字數 >= 原稿 x 0.95，任一時間段掉超過 10% 就 FAIL
-   - `--final` 時摘要與重點的佔位都已換掉
+   - `--final` 時摘要與重點的佔位都已換掉，原稿每個要填的欄位（摘要、關鍵字、3-5 個重點、待辦或行動項、可摘金句）都還在且有內容；沒有待辦寫「無」
 7. `RESULT=PASS` 才算完成；`DIFF` 列出的增刪字要逐一確認是確證錯字或查證專名。
 
 本次 Phase 2 測試另存：
@@ -713,7 +716,7 @@ Groq 缺 key、驗證失敗、API／網路／額度／模型／上傳失敗，�
 
 ### 5. Groq 大檔案需要壓縮或切段
 
-Groq 上傳有大小限制。`audio_to_md_groq.py` 會在超過安全大小時嘗試用 ffmpeg 壓成 16kHz mono 32kbps；壓縮後仍太大時，要手動切段。
+Groq 上傳有大小限制，也只收 flac、mp3、mp4、mpeg、mpga、m4a、ogg、wav、webm。`audio_to_md_groq.py` 在超過安全大小（24 MB）或格式不在清單時，先用 ffmpeg 轉成 16kHz mono 32kbps mp3 再上傳（2026-11-29 起；之前 mov、aiff 這類會原樣上傳、被拒絕後才改走本機，等於白傳一次）；暫存 mp3 不論成功失敗都會刪。壓縮後仍太大時，要手動切段。key 檔是空的時不上傳，直接改走本機。
 
 ### 6. Groq segments 可能比本機少
 
@@ -785,7 +788,7 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/references/usage-guide.md" <<'AGENT_LAZY
 每個 `## ⏱ 時間段` 下的 `段落摘要` 空格：填 2-3 句該段重點 ＋ 4-8 個檢索關鍵字。
 
 ## 3. 全篇重點
-最後 `重點 / 待辦 / 金句` 空格：3-5 個重點、（若有）待辦／行動項、1-3 句可摘金句。
+最後 `重點 / 待辦 / 金句` 空格：3-5 個重點、待辦／行動項（沒有就寫「無」）、1-3 句可摘金句。`check_proofread.py --final` 會擋下留著佔位或被刪掉的欄位。
 
 ## 規則
 - 引擎路由只影響 Phase 1；文字輸出後不要切換成 video-processing 的字幕工作流。
@@ -856,7 +859,7 @@ except ImportError:
 AUDIO_EXTS = {".mp3", ".m4a", ".wav", ".flac", ".aac", ".ogg", ".opus", ".wma", ".aiff"}
 VIDEO_EXTS = {".mp4", ".mov", ".mts", ".m2ts", ".mkv", ".webm", ".avi", ".flv", ".wmv", ".m4v"}
 
-DEFAULT_MODEL = "large-v3-turbo"   # 對應使用者要的 turbo；弱機可改 small / base
+DEFAULT_MODEL = "large-v3-turbo"   # 中文品質底線；弱機也維持 turbo（改 --beam-size 1 加速），不要降級成 small / base
 DEFAULT_CHUNK_MIN = 6              # 逐字稿依時間切段，每段約 N 分鐘 + 一個段落摘要空格
 LOWCONF_THRESHOLD = -0.8          # 片段 avg_logprob 低於此值 → 標 🔸（模型較不確定，Phase 2 優先複核）
 # 長稿分檔的門檻（DEFAULT_SPLIT_MIN、DEFAULT_PART_MIN）在 audio_to_md_split.py，Groq 路線用同一份。
@@ -944,7 +947,7 @@ def build_scaffold(stem: str, source: str, model: str, language: str,
 
     # 依時間切段
     body = ""
-    chunk_sec = chunk_min * 60
+    chunk_sec = max(1, int(chunk_min)) * 60
     cur_chunk = -1
     for s in segments:
         idx = int(s["start"] // chunk_sec)
@@ -1038,7 +1041,7 @@ def process(input_path: str, out_dir: str, model: str, language: str,
     written = result["written"]
 
     manifest = {
-        "source": input_path, "kind": kind, "model": model, "language": lang,
+        "source": input_path, "kind": kind, "engine": "faster-whisper", "model": model, "language": lang,
         "duration_sec": round(duration, 1), "segments": len(segments),
         "split": do_split, "parts": [w[0] for w in written],
         "generated_at": datetime.datetime.now().isoformat(),
@@ -1128,9 +1131,25 @@ LOCAL_SCRIPT = SCRIPT_DIR / "audio_to_md.py"
 
 for _stream in (sys.stdout, sys.stderr):
     try:
-        _stream.reconfigure(encoding="utf-8", errors="replace")
+        # line_buffering：router 自己印的 local-only／route／fallback 行要排在子程序輸出之前，
+        # 被 Agent 擷取（管線）時也一樣，不然「第一行是 local-only=yes upload=no」會跑到最後。
+        _stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     except Exception:
         pass
+
+
+def positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return value
+
+
+def non_negative_int(text: str) -> int:
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError("must be 0 or more")
+    return value
 
 
 def cloud_is_approved(args: argparse.Namespace) -> bool:
@@ -1272,7 +1291,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--language", default="auto")
     parser.add_argument("--groq-model", default="whisper-large-v3-turbo")
     parser.add_argument("--local-model", default="large-v3-turbo")
-    parser.add_argument("--chunk-min", type=int, default=6)
+    parser.add_argument("--chunk-min", type=positive_int, default=6)
     parser.add_argument(
         "--prompt",
         default=(
@@ -1284,10 +1303,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--compute-type", default="int8")
-    parser.add_argument("--beam-size", type=int, default=5)
+    parser.add_argument("--beam-size", type=positive_int, default=5)
     parser.add_argument("--lowconf-threshold", type=float, default=-0.8)
-    parser.add_argument("--split-min", type=int, default=35)
-    parser.add_argument("--part-min", type=int, default=18)
+    parser.add_argument("--split-min", type=non_negative_int, default=35)
+    parser.add_argument("--part-min", type=positive_int, default=18)
     parser.add_argument("--dry-run", action="store_true")
     return parser
 
@@ -1302,9 +1321,11 @@ def main(argv: list[str] | None = None) -> int:
         ignored = " (ignored --allow-cloud)" if args.allow_cloud else ""
         print(f"local-only=yes upload=no{ignored}")
 
-    if not args.input.is_file() and not args.dry_run:
-        print(f"Input file does not exist: {args.input}", file=sys.stderr)
-        return 2
+    if not args.input.is_file():
+        if not args.dry_run:
+            print(f"Input file does not exist: {args.input}", file=sys.stderr)
+            return 2
+        print(f"warning=input-missing path={args.input}")
 
     if args.engine in {"auto", "groq"} and not cloud_is_approved(args):
         if args.engine == "groq":
@@ -1379,6 +1400,9 @@ LOWCONF_THRESHOLD = -0.8   # 和本機路線同一個門檻：avg_logprob 低於
 
 AUDIO_EXTS = {".mp3", ".m4a", ".wav", ".flac", ".aac", ".ogg", ".opus", ".wma", ".aiff"}
 VIDEO_EXTS = {".mp4", ".mov", ".mts", ".m2ts", ".mkv", ".webm", ".avi", ".flv", ".wmv", ".m4v"}
+# Groq 轉錄端點接受的格式（官方文件：flac mp3 mp4 mpeg mpga m4a ogg wav webm）。其他格式
+# （mov、mkv、mts、aiff、wma、aac、opus…）原樣上傳只會被拒絕、白傳一次，所以先用 ffmpeg 轉成 mp3。
+GROQ_NATIVE_EXTS = {".flac", ".mp3", ".mp4", ".mpeg", ".mpga", ".m4a", ".ogg", ".wav", ".webm"}
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -1405,27 +1429,36 @@ def fmt_ts(sec: float, with_hour: bool) -> str:
 
 def load_api_key() -> str:
     env_key = os.environ.get("GROQ_API_KEY")
-    if env_key:
-        return env_key.strip()
+    if env_key is not None and env_key != "":
+        if env_key.strip():
+            return env_key.strip()
+        sys.exit("[ERR] GROQ_API_KEY 只有空白：不上傳，改走本機。")
     key_file = Path.home() / ".codex" / "secrets" / "groq_api_key"
     if key_file.exists():
-        return key_file.read_text(encoding="utf-8").strip()
+        key = key_file.read_text(encoding="utf-8").strip()
+        if key:
+            return key
+        sys.exit("[ERR] ~/.codex/secrets/groq_api_key 是空的：不上傳，改走本機。")
     sys.exit(
         "[ERR] 找不到 Groq 憑證：請設定 Groq 轉錄憑證，或存到 "
         "~/.codex/secrets/groq_api_key 並設為 600 權限。"
     )
 
 
-def compress_audio(src: Path) -> Path:
+def needs_transcode(path: Path, size_mb: float) -> bool:
+    return size_mb > SIZE_LIMIT_MB or path.suffix.lower() not in GROQ_NATIVE_EXTS
+
+
+def compress_audio(src: Path, tmp: Path) -> Path:
+    """壓成 16kHz mono 32kbps mp3 寫到 tmp（呼叫端負責刪）。"""
     if not shutil.which("ffmpeg"):
-        sys.exit("[ERR] 檔案超過 Groq 上傳大小，需要 ffmpeg 壓縮，但找不到 ffmpeg。")
-    tmp = Path(tempfile.gettempdir()) / f"audio-to-md-groq-{os.getpid()}.mp3"
+        sys.exit("[ERR] 檔案超過 Groq 上傳大小或格式 Groq 不收，需要 ffmpeg 轉檔，但找不到 ffmpeg。")
     cmd = [
         "ffmpeg", "-i", str(src),
         "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k",
         "-y", str(tmp),
     ]
-    log("[INFO] 檔案較大，先壓成 16kHz mono 32kbps...")
+    log("[INFO] 先轉成 16kHz mono 32kbps mp3（檔案較大或格式 Groq 不收）...")
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         sys.exit(f"[ERR] ffmpeg 壓縮失敗：\n{result.stderr[-800:]}")
@@ -1471,18 +1504,29 @@ def build_multipart(audio_path: Path, model: str, language: str, prompt: str) ->
     return crlf.join(parts), f"multipart/form-data; boundary={boundary}"
 
 
-def transcribe_groq(input_path: Path, model: str, language: str, prompt: str) -> tuple[dict, Path | None]:
+def transcribe_groq(input_path: Path, model: str, language: str, prompt: str) -> dict:
+    """上傳並回傳 Groq JSON。轉檔產生的暫存 mp3 不論成功、失敗或中途結束都會刪掉。"""
     api_key = load_api_key()
     size_mb = input_path.stat().st_size / 1024 / 1024
-    upload_path = input_path
-    tmp_path = None
     log(f"[INFO] Groq STT：{input_path.name}，{size_mb:.1f} MB，模型 {model}")
-    if size_mb > SIZE_LIMIT_MB:
-        tmp_path = compress_audio(input_path)
-        upload_path = tmp_path
+    if not needs_transcode(input_path, size_mb):
+        return _post(input_path, api_key, model, language, prompt)
+    fd, name = tempfile.mkstemp(prefix="audio-to-md-groq-", suffix=".mp3")
+    os.close(fd)
+    tmp_path = Path(name)
+    try:
+        compress_audio(input_path, tmp_path)
         if tmp_path.stat().st_size / 1024 / 1024 > SIZE_LIMIT_MB:
             sys.exit("[ERR] 壓縮後仍超過上傳上限，請先手動切段。")
+        return _post(tmp_path, api_key, model, language, prompt)
+    finally:
+        try:
+            tmp_path.unlink()
+        except OSError:
+            pass
 
+
+def _post(upload_path: Path, api_key: str, model: str, language: str, prompt: str) -> dict:
     body, content_type = build_multipart(upload_path, model, language, prompt)
     req = urllib.request.Request(
         GROQ_URL,
@@ -1498,7 +1542,7 @@ def transcribe_groq(input_path: Path, model: str, language: str, prompt: str) ->
     log("[INFO] 上傳到 Groq 轉錄中...")
     try:
         with urllib.request.urlopen(req, timeout=600) as resp:
-            return json.loads(resp.read().decode("utf-8")), tmp_path
+            return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         err_body = e.read().decode("utf-8", errors="replace")
         sys.exit(f"[ERR] Groq API 錯誤 {e.code}：{err_body}")
@@ -1587,7 +1631,7 @@ def build_scaffold(
         "> 🔸 = Groq 回傳的 avg_logprob 偏低的片段，請**優先複核**；低信心不是刪改許可。\n\n"
     )
     body = ""
-    chunk_sec = chunk_min * 60
+    chunk_sec = max(1, int(chunk_min)) * 60
     cur_chunk = -1
     placeholder = (
         "> [!note] 段落摘要\n"
@@ -1625,65 +1669,58 @@ def process(args: argparse.Namespace) -> int:
     out_dir = Path(args.output).expanduser() if args.output else input_path.parent
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    data, tmp_path = transcribe_groq(input_path, args.model, args.language, args.prompt)
-    try:
-        stem = safe_stem(str(input_path))
-        segments = normalize_segments(data)
-        if not segments:
-            sys.exit("[ERR] Groq 沒有回傳可用轉錄內容。")
-        duration = float(data.get("duration") or max(s["end"] for s in segments))
-        lang = args.language if args.language != "auto" else data.get("language", "auto")
-        with_hour = duration >= 3600
-        n_low = sum(1 for s in segments if is_low_confidence(s, args.lowconf_threshold))
+    data = transcribe_groq(input_path, args.model, args.language, args.prompt)
+    stem = safe_stem(str(input_path))
+    segments = normalize_segments(data)
+    if not segments:
+        sys.exit("[ERR] Groq 沒有回傳可用轉錄內容。")
+    duration = float(data.get("duration") or max(s["end"] for s in segments))
+    lang = args.language if args.language != "auto" else data.get("language", "auto")
+    with_hour = duration >= 3600
+    n_low = sum(1 for s in segments if is_low_confidence(s, args.lowconf_threshold))
 
-        def _render(pseg: list, part_info: dict | None) -> str:
-            return build_scaffold(stem, input_path.name, args.model, lang, duration, pseg,
-                                  args.chunk_min, args.lowconf_threshold, part_info)
+    def _render(pseg: list, part_info: dict | None) -> str:
+        return build_scaffold(stem, input_path.name, args.model, lang, duration, pseg,
+                              args.chunk_min, args.lowconf_threshold, part_info)
 
-        result = write_transcripts(
-            str(out_dir), f"{stem}_groq_逐字稿知識庫", f"{stem}_groq_長稿校稿說明.txt",
-            segments, duration, args.chunk_min, args.split_min, args.part_min,
-            _render, lambda sec: fmt_ts(sec, with_hour))
-        written = result["written"]
+    result = write_transcripts(
+        str(out_dir), f"{stem}_groq_逐字稿知識庫", f"{stem}_groq_長稿校稿說明.txt",
+        segments, duration, args.chunk_min, args.split_min, args.part_min,
+        _render, lambda sec: fmt_ts(sec, with_hour))
+    written = result["written"]
 
-        json_path = out_dir / f"{stem}_groq.json"
-        manifest_path = out_dir / f"{stem}_groq_manifest.json"
-        json_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        outputs = [w[0] for w in written] + ([result["guide"]] if result["guide"] else []) + [json_path.name]
-        manifest = {
-            "source": str(input_path),
-            "kind": "影片" if ext in VIDEO_EXTS else "音訊",
-            "engine": "groq",
-            "model": args.model,
-            "language": lang,
-            "duration_sec": round(duration, 1),
-            "segments": len(segments),
-            "lowconf_segments": n_low,
-            "words": len(data.get("words") or []),
-            "split": result["split"],
-            "parts": [w[0] for w in written],
-            "generated_at": datetime.datetime.now().isoformat(),
-            "outputs": outputs,
-        }
-        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-        log("")
-        log("✅ Phase 1 完成（Groq 雲端 STT）")
-        log(f"   • 時長：{fmt_ts(duration, with_hour)}　語言：{lang}　段落：{len(segments)}　🔸低信心：{n_low}")
-        if result["split"]:
-            log(f"   • 長稿已自動切成 {len(written)} 個短檔（每檔約 {result['part_minutes']} 分鐘），避免被 AI 摘要：")
-            for name, count, start, end in written:
-                log(f"     - {name}（{start}–{end}，{count} 段）")
-            log(f"   • 校稿說明：{result['guide']}")
-        else:
-            log(f"   • 逐字稿骨架：{out_dir / written[0][0]}")
-        log(f"   • Groq JSON：{json_path}")
-        return 0
-    finally:
-        if tmp_path is not None and tmp_path.exists():
-            try:
-                tmp_path.unlink()
-            except OSError:
-                pass
+    json_path = out_dir / f"{stem}_groq.json"
+    manifest_path = out_dir / f"{stem}_groq_manifest.json"
+    json_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    outputs = [w[0] for w in written] + ([result["guide"]] if result["guide"] else []) + [json_path.name]
+    manifest = {
+        "source": str(input_path),
+        "kind": "影片" if ext in VIDEO_EXTS else "音訊",
+        "engine": "groq",
+        "model": args.model,
+        "language": lang,
+        "duration_sec": round(duration, 1),
+        "segments": len(segments),
+        "lowconf_segments": n_low,
+        "words": len(data.get("words") or []),
+        "split": result["split"],
+        "parts": [w[0] for w in written],
+        "generated_at": datetime.datetime.now().isoformat(),
+        "outputs": outputs,
+    }
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    log("")
+    log("✅ Phase 1 完成（Groq 雲端 STT）")
+    log(f"   • 時長：{fmt_ts(duration, with_hour)}　語言：{lang}　段落：{len(segments)}　🔸低信心：{n_low}")
+    if result["split"]:
+        log(f"   • 長稿已自動切成 {len(written)} 個短檔（每檔約 {result['part_minutes']} 分鐘），避免被 AI 摘要：")
+        for name, count, start, end in written:
+            log(f"     - {name}（{start}–{end}，{count} 段）")
+        log(f"   • 校稿說明：{result['guide']}")
+    else:
+        log(f"   • 逐字稿骨架：{out_dir / written[0][0]}")
+    log(f"   • Groq JSON：{json_path}")
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1852,7 +1889,9 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/check_proofread.py" <<'AGENT_LAZ
   - 原稿的每個時間戳在校稿裡都還在（同一時間戳出現幾次就要留幾次）。
   - 原稿的每個 `## ⏱ 時間段` 在校稿裡都還在，而且該段時間戳行數 ≥ 原稿。
   - 逐字主體的中文字元數：全文 ≥ 原稿 ×0.95；任一時間段 ≥ 原稿 ×0.90（掉超過 10% 要重做該段）。
-  - `--final`：摘要欄與重點欄的「（當前 Agent 將填入…）」都要換掉。
+  - `--final`：摘要欄與重點欄的「（當前 Agent 將填入…）」都要換掉；原稿每個要填的欄位
+    （摘要、關鍵字、3-5 個重點、待辦或行動項、可摘金句）在校稿裡都要還在、而且有內容，
+    留著（若有）（1-3 句）或整欄刪掉都算沒填完。沒有待辦就寫「無」。
   - `--strict`：逐字差異（增字、刪字、長度不同的換字）也算失敗。
 
 字數只算時間戳行（含同一行內斷句換行）的文字，不算摘要欄；校稿加上的講者標示、
@@ -1866,6 +1905,7 @@ import argparse
 import difflib
 import re
 import sys
+import unicodedata
 from collections import Counter, OrderedDict
 from pathlib import Path
 
@@ -1881,6 +1921,10 @@ OTHER_HEADING = re.compile(r"^#{1,6}\s")
 CJK = re.compile(r"[㐀-䶿一-鿿豈-﫿\U00020000-\U0002ebef]")
 SEGMENTS_YAML = re.compile(r"^segments:\s*(\d+)\s*$", re.M)
 PLACEHOLDER = "（當前 Agent 將填入"
+# 骨架裡要 Phase 2 填的欄位：`> **欄名**：（佔位）`。全篇重點的「待辦」「金句」佔位是（若有）（1-3 句），
+# 不含 PLACEHOLDER 字串，所以另外列；沒有待辦就寫「無」。
+FIELD_LINE = re.compile(r"^>\s*\*\*([^*\n]{1,20})\*\*[:：]\s*(.*?)\s*$")
+FIELD_PLACEHOLDERS = ("（若有）", "（1-3 句）")
 ANNOTATIONS = (
     re.compile(r"[（(]\s*查證[:：][^）)]*[）)]"),
     re.compile(r"⚠️?\s*專名待查證"),
@@ -1917,6 +1961,57 @@ def split_frontmatter(text: str) -> tuple[str, str]:
     return "", text
 
 
+def _squash(text: str) -> str:
+    """NFKC＋去空白：半形 (若有)、少空格的（1-3句）都和骨架的佔位比得起來。"""
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
+
+
+_PLACEHOLDER_KEY = _squash(PLACEHOLDER)
+_FIELD_PLACEHOLDER_KEYS = {_squash(p) for p in FIELD_PLACEHOLDERS}
+
+
+def is_placeholder_value(value: str) -> bool:
+    key = _squash(value)
+    return not key or key.startswith(_PLACEHOLDER_KEY) or key in _FIELD_PLACEHOLDER_KEYS
+
+
+def field_values(body: str) -> list[tuple[str, str]]:
+    """回傳 (欄名, 內容)。欄名後同一行是空的時，把接下來連續、非空、不是新欄位或新區塊的 `>` 行
+    （例如 `> - 重點一` 條列）算進內容。"""
+    lines = [line.strip() for line in body.splitlines()]
+    out = []
+    for i, line in enumerate(lines):
+        field = FIELD_LINE.match(line)
+        if not field:
+            continue
+        value = field.group(2)
+        if not value.strip():
+            extra = []
+            for nxt in lines[i + 1:]:
+                if not nxt.startswith(">") or FIELD_LINE.match(nxt):
+                    break
+                inner = nxt[1:].strip()
+                if not inner or inner.startswith("[!"):
+                    break
+                extra.append(inner)
+            value = " ".join(extra)
+        out.append((field.group(1).strip(), value))
+    return out
+
+
+def unfilled_fields(raw: "Doc", proof: "Doc") -> list[str]:
+    """原稿每個要填的欄位，校稿都要有同樣多個、而且填了內容（刪掉欄位不算填完）。"""
+    problems = []
+    for name, (raw_placeholders, raw_filled) in raw.fields.items():
+        need = raw_placeholders + raw_filled
+        if not raw_placeholders:
+            continue
+        filled = proof.fields.get(name, [0, 0])[1]
+        if filled < need:
+            problems.append(f"「{name}」要填 {need} 個，只填了 {filled} 個")
+    return problems
+
+
 class Doc:
     """時間段 → 時間戳條目 (ts, 文字) 的有序結構，加上全文時間戳行數與佔位數。"""
 
@@ -1925,6 +2020,14 @@ class Doc:
         match = SEGMENTS_YAML.search(front)
         self.yaml_segments = int(match.group(1)) if match else None
         self.placeholders = body.count(PLACEHOLDER)
+        # 欄名 → [佔位欄數, 已填欄數]
+        self.fields: "dict[str, list[int]]" = {}
+        for name, value in field_values(body):
+            counts = self.fields.setdefault(name, [0, 0])
+            if is_placeholder_value(value):
+                counts[0] += 1
+            else:
+                counts[1] += 1
         self.sections: "OrderedDict[str, list[list[str]]]" = OrderedDict()
         self.ts_lines = 0
         current = None
@@ -2039,9 +2142,14 @@ def check(raw_text: str, proof_text: str, final: bool = False, strict: bool = Fa
             failures.append(f"時間段「{label}」少了時間戳：{', '.join(sorted(missing.elements()))}")
         diffs.extend(diff_entries(label, raw_entries, proof_entries, converter, show_replacements))
 
+    missing_fields = unfilled_fields(raw, proof)
     if final and proof.placeholders:
         failures.append(f"還有 {proof.placeholders} 個「（當前 Agent 將填入…）」沒換掉（段落摘要或全篇重點）")
-    out.append(f"摘要／重點佔位剩 {proof.placeholders} 個" + ("" if final else "（加 --final 時必須是 0）"))
+    if final and missing_fields:
+        failures.append("摘要／重點欄沒填完或被刪掉：" + "；".join(missing_fields)
+                        + "（待辦沒有就寫「無」，不要留（若有））")
+    out.append(f"摘要／重點佔位剩 {proof.placeholders} 個，未填欄位 {len(missing_fields)} 種"
+               + ("" if final else "（加 --final 時都必須是 0）"))
 
     shown = diffs[:60]
     if diffs:
@@ -2786,7 +2894,7 @@ class GroqRouteTests(unittest.TestCase):
         data = {"duration": minutes * 60.0, "language": "zh",
                 "segments": make_segments(minutes, logprob=-0.2)}
         args = groq.build_parser().parse_args([str(audio), "-o", str(tmp / "out"), *extra])
-        with mock.patch.object(groq, "transcribe_groq", return_value=(data, None)), \
+        with mock.patch.object(groq, "transcribe_groq", return_value=data), \
                 redirect_stdout(io.StringIO()):
             self.assertEqual(groq.process(args), 0)
         manifest = json.loads((tmp / "out" / "lecture_groq_manifest.json").read_text(encoding="utf-8"))
@@ -2809,6 +2917,73 @@ class GroqRouteTests(unittest.TestCase):
     def test_groq_split_can_be_disabled(self):
         _, manifest = self._run_process(60, ["--split-min", "0"])
         self.assertFalse(manifest["split"])
+
+
+    def test_unsupported_format_is_transcoded_and_temp_removed_on_failure(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        audio = tmp / "memo.aiff"
+        audio.write_bytes(b"fake")
+        self.assertTrue(groq.needs_transcode(audio, 0.1))
+        self.assertFalse(groq.needs_transcode(tmp / "memo.m4a", 0.1))
+        self.assertTrue(groq.needs_transcode(tmp / "memo.m4a", groq.SIZE_LIMIT_MB + 1))
+        made: list[Path] = []
+        uploaded: list[Path] = []
+
+        def fake_compress(src, dst):
+            made.append(dst)
+            dst.write_bytes(b"mp3")
+            return dst
+
+        def fake_post(path, *rest):
+            uploaded.append(path)
+            raise SystemExit("[ERR] Groq API 錯誤 401：bad key")
+
+        with mock.patch.object(groq, "load_api_key", return_value="k"), \
+                mock.patch.object(groq, "compress_audio", side_effect=fake_compress), \
+                mock.patch.object(groq, "_post", side_effect=fake_post), \
+                redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                groq.transcribe_groq(audio, "m", "zh", "")
+        self.assertEqual(uploaded, made, "aiff 要先轉檔，上傳的是轉好的 mp3，不是原檔")
+        self.assertFalse(made[0].exists(), "上傳失敗也要刪掉暫存 mp3")
+
+    def test_native_format_is_uploaded_as_is(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        audio = tmp / "memo.m4a"
+        audio.write_bytes(b"fake")
+        with mock.patch.object(groq, "load_api_key", return_value="k"), \
+                mock.patch.object(groq, "compress_audio") as compress, \
+                mock.patch.object(groq, "_post", return_value={"text": "x"}) as post, \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(groq.transcribe_groq(audio, "m", "zh", ""), {"text": "x"})
+        compress.assert_not_called()
+        self.assertEqual(post.call_args[0][0], audio)
+
+    def test_blank_env_key_stops_before_upload(self):
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "   \n"}):
+            with self.assertRaises(SystemExit) as ctx:
+                groq.load_api_key()
+        self.assertIn("[ERR]", str(ctx.exception.code))
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": " k1 "}):
+            self.assertEqual(groq.load_api_key(), "k1")
+
+    def test_empty_key_file_stops_before_upload(self):
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        (home / ".codex" / "secrets").mkdir(parents=True)
+        (home / ".codex" / "secrets" / "groq_api_key").write_text("\n")
+        env = {k: v for k, v in os.environ.items() if k != "GROQ_API_KEY"}
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(groq.Path, "home", return_value=home):
+            with self.assertRaises(SystemExit) as ctx:
+                groq.load_api_key()
+        self.assertIn("[ERR]", str(ctx.exception.code))
+
+    def test_zero_chunk_min_does_not_crash_scaffold(self):
+        segs = [{"start": 0.0, "end": 2.0, "text": "一句", "avg_logprob": -0.1}]
+        self.assertIn("**[00:00]** 一句", groq.build_scaffold("d", "d.m4a", "m", "zh", 2.0, segs, 0))
 
 
 def run_router(args: list[str], env_extra: dict | None = None) -> subprocess.CompletedProcess:
@@ -2863,6 +3038,34 @@ class RouterTests(unittest.TestCase):
         self.assertNotIn("route=groq", result.stdout)
         local_line = next(l for l in result.stdout.splitlines() if "audio_to_md.py" in l)
         self.assertIn("--split-min 35", local_line)
+
+    def test_router_lines_come_before_child_output_when_piped(self):
+        # 子程序（本機路線）會因為格式不支援而失敗，但 router 的第一行一定要是 local-only=yes upload=no。
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        bad = tmp / "notes.txt"
+        bad.write_text("x")
+        env = {k: v for k, v in os.environ.items() if k != "AUDIO_TO_MD_ALLOW_CLOUD"}
+        env["HOME"] = str(tmp)
+        env["PATH"] = "/usr/bin:/bin"   # 不要找到真的 audio-to-md-python
+        result = subprocess.run([sys.executable, str(SCRIPTS / "audio_to_md_auto.py"), str(bad), "--local-only",
+                                 "-o", str(tmp / "out")], capture_output=True, text=True, env=env, timeout=60)
+        self.assertNotEqual(result.returncode, 0)
+        lines = result.stdout.splitlines()
+        self.assertEqual(lines[0], "local-only=yes upload=no", result.stdout)
+        self.assertEqual(lines[1], "route=faster-whisper model=large-v3-turbo", result.stdout)
+        self.assertNotIn("engine_used", result.stdout)
+
+    def test_invalid_numbers_are_rejected(self):
+        for flags in (["--chunk-min", "0"], ["--part-min", "0"], ["--split-min", "-1"], ["--beam-size", "0"]):
+            result = run_router(["talk.m4a", "--local-only", "--dry-run", *flags])
+            self.assertEqual(result.returncode, 2, flags)
+        self.assertEqual(run_router(["talk.m4a", "--local-only", "--dry-run", "--split-min", "0"]).returncode, 0)
+
+    def test_dry_run_warns_about_missing_input(self):
+        result = run_router(["no-such-file.m4a", "--local-only", "--dry-run"])
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("warning=input-missing", result.stdout)
 
     def test_failure_reason_uses_last_err_line(self):
         stderr = "[INFO] x\n[ERR] Groq API 錯誤 429：{\"error\": {\"message\": \"rate   limit\"}}\n"
@@ -2992,11 +3195,73 @@ class ProofreadCheckTests(unittest.TestCase):
         strict_ok, _ = proof.check(raw, trimmed, strict=True)
         self.assertFalse(strict_ok)
 
+    def test_final_requires_todo_and_quote_fields(self):
+        raw = RAW.replace("> **3-5 個重點**：（當前 Agent 將填入）\n",
+                          "> **3-5 個重點**：（當前 Agent 將填入）\n> **待辦或行動項**：（若有）\n> **可摘金句**：（1-3 句）\n")
+        left = GOOD.replace("> **3-5 個重點**：先想聽眾、先講結論。\n",
+                            "> **3-5 個重點**：先想聽眾、先講結論。\n> **待辦或行動項**：（若有）\n> **可摘金句**：（1-3 句）\n")
+        ok, lines = proof.check(raw, left, final=True)
+        self.assertFalse(ok, "\n".join(lines))
+        self.assertTrue(any("待辦或行動項" in l and "可摘金句" in l for l in lines if l.startswith("FAIL")))
+        self.assertTrue(proof.check(raw, left)[0], "沒加 --final 時不擋")
+        filled = left.replace("**待辦或行動項**：（若有）", "**待辦或行動項**：無").replace(
+            "**可摘金句**：（1-3 句）", "**可摘金句**：先講結論再講理由。")
+        self.assertTrue(proof.check(raw, filled, final=True)[0])
+
+    def _raw_with_todo(self):
+        return RAW.replace("> **3-5 個重點**：（當前 Agent 將填入）\n",
+                           "> **3-5 個重點**：（當前 Agent 將填入）\n> **待辦或行動項**：（若有）\n> **可摘金句**：（1-3 句）\n")
+
+    def test_final_accepts_bulleted_values_on_following_lines(self):
+        bulleted = GOOD.replace("> **3-5 個重點**：先想聽眾、先講結論。\n",
+                                "> **3-5 個重點**：\n> - 先想聽眾\n> - 先講結論\n"
+                                "> **待辦或行動項**：\n> - 每天練十分鐘\n> **可摘金句**：先講結論再講理由。\n")
+        ok, lines = proof.check(self._raw_with_todo(), bulleted, final=True)
+        self.assertTrue(ok, "\n".join(lines))
+
+    def test_final_empty_field_followed_by_next_field_is_unfilled(self):
+        empty = GOOD.replace("> **3-5 個重點**：先想聽眾、先講結論。\n",
+                             "> **3-5 個重點**：先想聽眾。\n> **待辦或行動項**：\n> **可摘金句**：\n\n> 不相干的引言\n")
+        ok, lines = proof.check(self._raw_with_todo(), empty, final=True)
+        self.assertFalse(ok, "\n".join(lines))
+
+    def test_final_catches_halfwidth_and_unspaced_placeholders(self):
+        sloppy = GOOD.replace("> **3-5 個重點**：先想聽眾、先講結論。\n",
+                              "> **3-5 個重點**：先想聽眾。\n> **待辦或行動項**：(若有)\n> **可摘金句**：（1-3句）\n")
+        ok, lines = proof.check(self._raw_with_todo(), sloppy, final=True)
+        self.assertFalse(ok, "\n".join(lines))
+        self.assertTrue(any("待辦或行動項" in l and "可摘金句" in l for l in lines if l.startswith("FAIL")))
+        halfwidth = GOOD.replace("**摘要**：準備報告先想聽眾。", "**摘要**：(當前Agent將填入這段的2-3句重點)")
+        self.assertFalse(proof.check(RAW, halfwidth, final=True)[0])
+
+    def test_final_fails_when_summary_fields_are_deleted(self):
+        no_summary = GOOD.replace("> **摘要**：聲音要注意停頓。\n", "")
+        ok, lines = proof.check(RAW, no_summary, final=True)
+        self.assertFalse(ok, "\n".join(lines))
+        self.assertTrue(any("「摘要」要填 2 個，只填了 1 個" in l for l in lines))
+        no_points = GOOD.split("## 📌 全篇重點")[0]
+        self.assertFalse(proof.check(RAW, no_points, final=True)[0])
+
     def test_cli_refuses_same_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp, "a.md")
             path.write_text(RAW, encoding="utf-8")
             self.assertEqual(proof.main([str(path), str(path)]), 2)
+
+
+class LocalScaffoldTests(unittest.TestCase):
+    def test_local_scaffold_survives_zero_chunk_min(self):
+        try:
+            import audio_to_md as local
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"audio_to_md 匯入失敗：{exc}")
+        segs = [{"start": 0.0, "end": 2.0, "text": "一句", "avg_logprob": -0.1}]
+        self.assertIn("**[00:00]** 一句", local.build_scaffold("d", "d.m4a", "m", "zh", 2.0, segs, 0))
+
+    def test_local_manifest_names_engine(self):
+        source = (SCRIPTS / "audio_to_md.py").read_text(encoding="utf-8")
+        self.assertIn('"engine": "faster-whisper"', source)
+        self.assertNotIn("弱機可改 small", source)
 
 
 class LauncherTests(unittest.TestCase):

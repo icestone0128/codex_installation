@@ -168,7 +168,7 @@ Use this skill when the user asks about:
 - Google AI Studio API keys;
 - Gemini Free Tier or API billing;
 - `GEMINI_API_KEY`;
-- Gemini API defaults in a Codex-built tool;
+- Gemini API defaults in a tool built with Codex, Claude, or AntiGravity;
 - checking whether an API call may cost money;
 - moving a frontend Gemini call behind a backend or serverless proxy.
 
@@ -203,17 +203,29 @@ billing status, rate limits, and spend-cap behavior of its project.
 1. Clarify whether the user wants to create a key, verify an existing key, check
    billing, or integrate Gemini into a project.
 2. If current billing, free-tier status, or default availability matters,
-   inspect Google AI Studio directly or ask the user to confirm the project's
-   Billing Tier.
+   check the project's Billing Tier in Google AI Studio (see
+   〈Three-Agent Adapters〉) or ask the user to confirm it.
 3. If creating a key, have the user create it in Google AI Studio under the
    correct project. Prefer a separate project for free-tier experiments.
-4. Store the key locally:
+4. In AI Studio / Google Cloud console, restrict the key to the Gemini API
+   (Generative Language API) and, where possible, to the calling app, IP, or
+   site. An unrestricted key that leaks can be used for any enabled API.
+5. Store the key locally:
    - macOS / Linux / WSL: `{{CODEX_HOME}}/secrets/gemini_api_key`, permission
      `600`, loaded into `GEMINI_API_KEY`.
    - Windows: user-level environment variable or a local secret manager.
-5. Verify `GEMINI_API_KEY` is present without printing its value.
-6. Make a minimal `generateContent` request.
-7. If integrating into an app, read the key only on the backend, CLI, or
+6. Run the offline check (no network, never prints the key) and stop on any
+   `ERROR` line:
+   `python3 "{{SYNC_ROOT}}/skills/gemini-free-api/scripts/check_gemini_setup.py"`
+   (add `--project <dir>` before integrating into a project; on Windows, where the
+   key lives in an environment variable, add `--skip-secret`). It also fails when
+   `GOOGLE_API_KEY` is set, because Google's SDKs use `GOOGLE_API_KEY` before
+   `GEMINI_API_KEY`; a key from another, possibly paid, project would then be
+   used without any visible error.
+7. Make the minimal verification request in 〈Verification〉 (lists models,
+   uses no generation quota). Send a real `generateContent` call only when the
+   user wants an end-to-end test; it counts against quota.
+8. If integrating into an app, read the key only on the backend, CLI, or
    serverless side.
 
 ## Recommended Local Secret Pattern
@@ -224,9 +236,16 @@ environment:
 ```bash
 mkdir -p "$HOME/.codex/secrets"
 chmod 700 "$HOME/.codex/secrets"
-printf "%s" "<paste-key-locally-not-in-chat>" > "$HOME/.codex/secrets/gemini_api_key"
+# Hidden prompt: the key never appears on screen or in shell history.
+# zsh (macOS default); in bash use: read -rsp "Gemini API key: " GEMINI_KEY_INPUT
+read -rs "GEMINI_KEY_INPUT?Gemini API key: "; echo
+( umask 077; printf "%s" "$GEMINI_KEY_INPUT" > "$HOME/.codex/secrets/gemini_api_key" )
+unset GEMINI_KEY_INPUT
 chmod 600 "$HOME/.codex/secrets/gemini_api_key"
 ```
+
+The user runs this in their own terminal. Do not put the key itself on a
+command line (`printf "AIza..." > file`): it is saved to shell history.
 
 Then add this to the user's shell startup file if it is appropriate for their
 environment:
@@ -248,16 +267,36 @@ First verify the variable exists without printing it:
 test -n "$GEMINI_API_KEY" && echo "GEMINI_API_KEY is set"
 ```
 
-Verify the key without hardcoding any model:
+Verify the key without hardcoding any model (prints only the HTTP status; the
+model list uses no generation quota):
 
 ```bash
-curl -sS "https://generativelanguage.googleapis.com/v1beta/models" \
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  "https://generativelanguage.googleapis.com/v1beta/models" \
   -H "x-goog-api-key: $GEMINI_API_KEY"
 ```
 
-Expected result: JSON response. If the response is 401, check the key. If it is
-403, check project/API permissions or billing state. If it is 429, wait or check
-rate limits.
+Expected result: `200`. `400` with reason `API_KEY_INVALID` means a wrong,
+truncated, or revoked key (the Gemini API answers a bad key with 400, not 401;
+confirmed 2026-11-29 with a fake key). `403` means project/API restriction or
+billing state; `429` means rate limit. Drop `-o /dev/null -w ...` to see the
+error body. A `200` proves the key works; it does not prove the project is on
+the Free Tier, so still check the Billing Tier (〈Billing Principles〉).
+
+## Three-Agent Adapters
+
+- **Shared steps**: everything above is plain shell and the offline checker;
+  results are the same in every Agent. Billing Tier is read from the AI Studio
+  Projects page (column *Billing Tier*), which needs the user's Google login.
+- **Codex adapter**: run the shell steps in the sandbox terminal; ask the user to
+  open AI Studio and report the Billing Tier.
+- **Claude adapter**: run the shell steps with Bash; if a browser tool is
+  connected and the user is already signed in, it may read the Projects page;
+  otherwise ask the user. Never type the key or a password into a page.
+- **AntiGravity adapter**: run the shell steps in its terminal; same browser rule
+  as Claude, else ask the user.
+- **Verification**: `check_gemini_setup.py` exits 0, the curl check prints `200`,
+  and the user (or a signed-in page read) confirms the Billing Tier.
 
 ## Project Integration Rules
 
@@ -293,6 +332,9 @@ firm statement.
 
 Read `references/setup-and-billing.md` when the user asks for detailed setup,
 cost, billing-tier, or troubleshooting guidance.
+
+Script: `scripts/check_gemini_setup.py` (offline checker; `--help`). Tests:
+`cd "{{SYNC_ROOT}}/skills/gemini-free-api" && python3 -m unittest discover -s tests`.
 AGENT_LAZYPACK_GEMINI_FREE_API_SKILL_MD_0E95F5A366
 
 # gemini-free-api/agents/openai.yaml
@@ -314,13 +356,14 @@ cat > "{{SYNC_ROOT}}/skills/gemini-free-api/references/setup-and-billing.md" <<'
 
 ## Purpose
 
-Use this reference to help a Codex user create, store, verify, and use a Gemini
-API key without leaking secrets or making incorrect billing promises.
+Use this reference to help a Codex, Claude, or AntiGravity user create, store,
+verify, and use a Gemini API key without leaking secrets or making incorrect
+billing promises.
 
 ## Recommended Project Pattern
 
-For experiments, create a separate Google AI Studio project dedicated to Codex or
-the current tool. This keeps usage and billing easier to inspect.
+For experiments, create a separate Google AI Studio project dedicated to the
+current tool. This keeps usage and billing easier to inspect.
 
 Suggested project naming:
 
@@ -342,6 +385,12 @@ possible:
   paid usage.
 - The intended API capability is available in that tier.
 - The user's intended traffic fits within rate limits.
+- `GOOGLE_API_KEY` is not also set in the environment. Google's SDKs read
+  `GOOGLE_API_KEY` first when both exist, so a key from another project (maybe
+  a paid one) would be used silently. `scripts/check_gemini_setup.py` fails on
+  this.
+- The key is restricted to the Gemini API (and to the app, IP, or site where
+  possible).
 
 Avoid absolute claims such as "this can never charge you." Use precise wording:
 
@@ -378,12 +427,16 @@ Bad places:
 
 ## macOS / Linux / WSL Local Setup
 
-Store:
+Store (the user types the key at a hidden prompt; it never reaches the screen
+or shell history):
 
 ```bash
 mkdir -p "$HOME/.codex/secrets"
 chmod 700 "$HOME/.codex/secrets"
-printf "%s" "<paste-key-locally-not-in-chat>" > "$HOME/.codex/secrets/gemini_api_key"
+# zsh; in bash use: read -rsp "Gemini API key: " GEMINI_KEY_INPUT
+read -rs "GEMINI_KEY_INPUT?Gemini API key: "; echo
+( umask 077; printf "%s" "$GEMINI_KEY_INPUT" > "$HOME/.codex/secrets/gemini_api_key" )
+unset GEMINI_KEY_INPUT
 chmod 600 "$HOME/.codex/secrets/gemini_api_key"
 ```
 
@@ -399,14 +452,19 @@ Verify without printing:
 
 ```bash
 test -n "$GEMINI_API_KEY" && echo "GEMINI_API_KEY is set"
+python3 "{{SYNC_ROOT}}/skills/gemini-free-api/scripts/check_gemini_setup.py"
 ```
 
 ## Windows PowerShell Local Setup
 
-Use a user-level environment variable:
+Use a user-level environment variable. Read the key at a hidden prompt so it
+is not saved in PowerShell history:
 
 ```powershell
-[Environment]::SetEnvironmentVariable("GEMINI_API_KEY", "<paste-key-locally-not-in-chat>", "User")
+$k = Read-Host "Gemini API key" -AsSecureString
+$plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($k))
+[Environment]::SetEnvironmentVariable("GEMINI_API_KEY", $plain, "User")
+Remove-Variable k, plain
 ```
 
 Open a new terminal, then verify:
@@ -420,19 +478,24 @@ if ($env:GEMINI_API_KEY) { "GEMINI_API_KEY is set" }
 Verify the key without hardcoding any model:
 
 ```bash
-curl -sS "https://generativelanguage.googleapis.com/v1beta/models" \
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  "https://generativelanguage.googleapis.com/v1beta/models" \
   -H "x-goog-api-key: $GEMINI_API_KEY"
 ```
+
+`200` means the key works (not that the project is free). Remove
+`-o /dev/null -w ...` to read the error body.
 
 ## Troubleshooting
 
 | Symptom | Likely Cause | Action |
 |---|---|---|
-| 401 | Invalid or revoked key | Create a new key in the intended project |
+| 400 `API_KEY_INVALID` ("API key not valid") | Wrong, truncated, or revoked key (the Gemini API uses 400 here, not 401) | Re-save the full key, or create a new key in the intended project |
 | 403 | API/project/billing restriction | Check project, permissions, and billing tier |
 | 404 endpoint not found | Wrong endpoint or API version | Verify the endpoint and API version |
 | 429 | Rate limit exceeded | Wait, reduce request volume, or inspect rate limits |
 | Environment variable empty | Shell did not load secret | Open a new shell or check startup file |
+| Works in curl but SDK uses another project | `GOOGLE_API_KEY` also set and preferred by the SDK | Unset `GOOGLE_API_KEY` or pass the key explicitly |
 | Unexpected charge risk | Project linked to billing | Check AI Studio Billing and Spend pages |
 
 ## Backend Integration Examples
@@ -472,10 +535,402 @@ secrets/
 
 ## Official References
 
-- Gemini Developer API pricing: https://ai.google.dev/gemini-api/docs/pricing
-- Gemini API billing: https://ai.google.dev/gemini-api/docs/billing
-- Google AI Studio API keys: https://aistudio.google.com/apikey
+Checked 2026-11-29: the `ai.google.dev/gemini-api/docs/...` pages now redirect
+to `aistudio.google.com/docs/...`.
+
+- Gemini Developer API pricing: https://aistudio.google.com/docs/pricing
+- Gemini API billing (tiers, Prepay/Postpay, spend caps): https://aistudio.google.com/docs/billing
+- Rate limits: https://aistudio.google.com/docs/rate-limits
+- API keys (env var precedence, key restrictions): https://aistudio.google.com/docs/api-key
+- Google AI Studio API key page (needs login): https://aistudio.google.com/api-keys
 AGENT_LAZYPACK_GEMINI_FREE_API_REFERENCES_SETUP_AND_BILLING_MD_147DC57118
+
+# gemini-free-api/scripts/check_gemini_setup.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/gemini-free-api/scripts/check_gemini_setup.py")"
+cat > "{{SYNC_ROOT}}/skills/gemini-free-api/scripts/check_gemini_setup.py" <<'AGENT_LAZYPACK_GEMINI_FREE_API_SCRIPTS_CHECK_GEMINI_SETUP_PY_9FB19ADB85'
+#!/usr/bin/env python3
+"""Local, offline checks for a Gemini API key setup. Never prints the key.
+
+Checks (no network, no API call):
+  - secret folder is 700 and the key file is a non-empty regular file with 600
+  - the key file is not inside a Git working tree
+  - GEMINI_API_KEY is set; GOOGLE_API_KEY is NOT set (Google's SDKs prefer
+    GOOGLE_API_KEY when both exist, so another project's key would be used)
+  - optional --project DIR: .gitignore covers .env, no tracked .env files,
+    no AIza-style key strings in text files (reports path:line only)
+  - optional --check-format: key looks like a Google API key, no trailing
+    whitespace (reads the file in-process, never prints it)
+
+Exit code 0 = no ERROR lines, 1 = at least one ERROR.
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import os
+import re
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+KEY_RE = re.compile(r"AIza[0-9A-Za-z_\-]{35}")
+SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build"}
+MAX_SCAN_BYTES = 1_000_000
+
+
+def default_secret_file() -> Path:
+    codex_home = os.environ.get("CODEX_HOME") or str(Path.home() / ".codex")
+    return Path(codex_home).expanduser() / "secrets" / "gemini_api_key"
+
+
+def mode_of(p: Path) -> int:
+    return stat.S_IMODE(p.stat().st_mode)
+
+
+def inside_git_tree(p: Path) -> Path | None:
+    p = p.resolve()  # relative paths must be anchored before walking up
+    for parent in [p.parent, *p.parent.parents]:
+        if (parent / ".git").exists():
+            return parent
+    return None
+
+
+def check_secret(secret: Path, check_format: bool, out: list[tuple[str, str]]) -> None:
+    folder = secret.parent
+    if not folder.is_dir():
+        out.append(("ERROR", f"secret folder missing: {folder}"))
+        return
+    if mode_of(folder) & 0o077:
+        out.append(("ERROR", f"secret folder mode is {oct(mode_of(folder))}, expected 0o700: {folder}"))
+    else:
+        out.append(("OK", f"secret folder mode 0o700: {folder}"))
+    if not secret.exists():
+        out.append(("ERROR", f"key file missing: {secret}"))
+        return
+    if not secret.is_file() or secret.is_symlink():
+        out.append(("ERROR", f"key file is not a regular file: {secret}"))
+        return
+    if mode_of(secret) & 0o077:
+        out.append(("ERROR", f"key file mode is {oct(mode_of(secret))}, expected 0o600: {secret}"))
+    else:
+        out.append(("OK", f"key file mode 0o600: {secret}"))
+    size = secret.stat().st_size
+    if size == 0:
+        out.append(("ERROR", "key file is empty"))
+    else:
+        out.append(("OK", f"key file is non-empty ({size} bytes)"))
+    repo = inside_git_tree(secret)
+    if repo:
+        out.append(("ERROR", f"key file sits inside a Git working tree: {repo}"))
+    if check_format and size:
+        raw = secret.read_bytes().decode("utf-8", "replace")
+        if raw != raw.strip():
+            out.append(("ERROR", "key file has leading/trailing whitespace or newline"))
+        elif KEY_RE.fullmatch(raw):
+            out.append(("OK", "key format looks like a Google API key"))
+        else:
+            out.append(("WARN", "key format does not look like AIza... (39 chars); check it was pasted fully"))
+        del raw
+
+
+def check_env(allow_google: bool, out: list[tuple[str, str]]) -> None:
+    if os.environ.get("GEMINI_API_KEY"):
+        out.append(("OK", "GEMINI_API_KEY is set (value not shown)"))
+    else:
+        out.append(("WARN", "GEMINI_API_KEY is not set in this shell; load it from the secret file"))
+    if os.environ.get("GOOGLE_API_KEY"):
+        level = "WARN" if allow_google else "ERROR"
+        out.append((level, "GOOGLE_API_KEY is also set; Google's SDKs use it before GEMINI_API_KEY, "
+                    "so requests may bill another project. Unset it or pass the key explicitly."))
+
+
+def tracked_env_files(project: Path) -> list[str]:
+    try:
+        # -z: raw NUL-separated paths; without it core.quotepath quotes non-ASCII names.
+        res = subprocess.run(["git", "-C", str(project), "ls-files", "-z"], capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if res.returncode != 0:
+        return []
+    bad = []
+    for name in res.stdout.decode("utf-8", "surrogateescape").split("\0"):
+        if not name:
+            continue
+        base = name.rsplit("/", 1)[-1]
+        if base == ".env" or (base.startswith(".env.") and base not in {".env.example", ".env.sample", ".env.template"}):
+            bad.append(name)
+    return bad
+
+
+def env_is_ignored(project: Path) -> bool:
+    """Ask Git when the project is a Git tree (handles *.env, nested rules,
+    global excludes); otherwise match .gitignore lines with fnmatch."""
+    try:
+        res = subprocess.run(["git", "-C", str(project), "check-ignore", "-q", "--no-index", ".env"],
+                             capture_output=True, timeout=30)
+        if res.returncode in (0, 1):  # 0 ignored, 1 not ignored, 128 not a repo / error
+            return res.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    gi = project / ".gitignore"
+    lines = gi.read_text(encoding="utf-8", errors="replace").splitlines() if gi.exists() else []
+    for line in lines:
+        pat = line.strip()
+        if not pat or pat.startswith(("#", "!")):
+            continue
+        pat = pat.lstrip("/").rstrip("/")
+        if fnmatch.fnmatchcase(".env", pat):
+            return True
+    return False
+
+
+def check_project(project: Path, out: list[tuple[str, str]]) -> None:
+    if not project.is_dir():
+        out.append(("ERROR", f"project folder missing: {project}"))
+        return
+    if env_is_ignored(project):
+        out.append(("OK", ".gitignore covers .env"))
+    else:
+        out.append(("ERROR", ".gitignore does not list .env"))
+    for name in tracked_env_files(project):
+        out.append(("ERROR", f"tracked env file in Git: {name}"))
+    hits = 0
+    for root, dirs, files in os.walk(project):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for fn in files:
+            fp = Path(root) / fn
+            try:
+                if fp.is_symlink() or fp.stat().st_size > MAX_SCAN_BYTES:
+                    continue
+                text = fp.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            for no, line in enumerate(text.splitlines(), 1):
+                if KEY_RE.search(line):
+                    hits += 1
+                    out.append(("ERROR", f"key-like string at {fp.relative_to(project)}:{no} (value not shown)"))
+    if not hits:
+        out.append(("OK", "no AIza-style key strings found in project text files"))
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Offline checks for a Gemini API key setup; never prints the key.")
+    ap.add_argument("--secret-file", type=Path, default=None,
+                    help="key file (default: $CODEX_HOME/secrets/gemini_api_key or ~/.codex/secrets/gemini_api_key)")
+    ap.add_argument("--project", type=Path, help="project folder to scan for leaked keys and .env handling")
+    ap.add_argument("--check-format", action="store_true",
+                    help="read the key in-process to check its shape (never printed)")
+    ap.add_argument("--allow-google-api-key", action="store_true",
+                    help="downgrade the GOOGLE_API_KEY-also-set error to a warning")
+    ap.add_argument("--skip-secret", action="store_true", help="skip the key file checks (e.g. Windows setups)")
+    args = ap.parse_args(argv)
+
+    out: list[tuple[str, str]] = []
+    if not args.skip_secret:
+        check_secret((args.secret_file or default_secret_file()).expanduser(), args.check_format, out)
+    check_env(args.allow_google_api_key, out)
+    if args.project:
+        check_project(args.project.expanduser(), out)
+    for level, msg in out:
+        print(f"{level} {msg}")
+    errors = sum(1 for level, _ in out if level == "ERROR")
+    print(f"summary errors={errors} warnings={sum(1 for level, _ in out if level == 'WARN')}")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_GEMINI_FREE_API_SCRIPTS_CHECK_GEMINI_SETUP_PY_9FB19ADB85
+
+# gemini-free-api/tests/test_check_gemini_setup.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/gemini-free-api/tests/test_check_gemini_setup.py")"
+cat > "{{SYNC_ROOT}}/skills/gemini-free-api/tests/test_check_gemini_setup.py" <<'AGENT_LAZYPACK_GEMINI_FREE_API_TESTS_TEST_CHECK_GEMINI_SETUP_PY_0024BA1A9D'
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_gemini_setup.py"
+# Built at runtime so no key-shaped literal sits in the repo.
+FAKE_KEY = "AIza" + "x" * 35
+
+
+def run(args, env_extra=None, drop=("GEMINI_API_KEY", "GOOGLE_API_KEY", "CODEX_HOME"), cwd=None):
+    env = {k: v for k, v in os.environ.items() if k not in drop}
+    env.update(env_extra or {})
+    return subprocess.run([sys.executable, "-I", str(SCRIPT), *args], capture_output=True, text=True,
+                          env=env, cwd=cwd)
+
+
+def git_init(path):
+    git = ["git", "-C", str(path)]
+    if subprocess.run(git + ["init", "-q"], capture_output=True).returncode != 0:
+        raise unittest.SkipTest("git not available")
+    return git
+
+
+class CheckGeminiSetupTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.secrets = self.root / "home" / "secrets"
+        self.secrets.mkdir(parents=True)
+        os.chmod(self.secrets, 0o700)
+        self.key = self.secrets / "gemini_api_key"
+        self.key.write_text(FAKE_KEY)
+        os.chmod(self.key, 0o600)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_good_setup_passes_and_never_prints_key(self):
+        r = run(["--secret-file", str(self.key), "--check-format"], {"GEMINI_API_KEY": FAKE_KEY})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("key format looks like", r.stdout)
+        self.assertNotIn(FAKE_KEY, r.stdout + r.stderr)
+
+    def test_loose_permissions_fail(self):
+        os.chmod(self.key, 0o644)
+        r = run(["--secret-file", str(self.key)], {"GEMINI_API_KEY": "set"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("expected 0o600", r.stdout)
+
+    def test_loose_folder_fails(self):
+        os.chmod(self.secrets, 0o755)
+        r = run(["--secret-file", str(self.key)], {"GEMINI_API_KEY": "set"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("expected 0o700", r.stdout)
+
+    def test_missing_and_empty_file_fail(self):
+        r = run(["--secret-file", str(self.secrets / "nope")])
+        self.assertEqual(r.returncode, 1)
+        self.key.write_text("")
+        r = run(["--secret-file", str(self.key)])
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("empty", r.stdout)
+
+    def test_trailing_newline_fails_format(self):
+        self.key.write_text(FAKE_KEY + "\n")
+        r = run(["--secret-file", str(self.key), "--check-format"], {"GEMINI_API_KEY": "set"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("whitespace", r.stdout)
+
+    def test_google_api_key_precedence_is_error_unless_allowed(self):
+        env = {"GEMINI_API_KEY": "set", "GOOGLE_API_KEY": "other"}
+        r = run(["--secret-file", str(self.key)], env)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("GOOGLE_API_KEY is also set", r.stdout)
+        r = run(["--secret-file", str(self.key), "--allow-google-api-key"], env)
+        self.assertEqual(r.returncode, 0)
+
+    def test_key_inside_git_tree_fails(self):
+        repo = self.root / "repo"
+        (repo / ".git").mkdir(parents=True)
+        inner = repo / "secrets"
+        inner.mkdir()
+        os.chmod(inner, 0o700)
+        k = inner / "gemini_api_key"
+        k.write_text(FAKE_KEY)
+        os.chmod(k, 0o600)
+        r = run(["--secret-file", str(k)], {"GEMINI_API_KEY": "set"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("inside a Git working tree", r.stdout)
+
+    def test_default_path_follows_codex_home(self):
+        r = run([], {"CODEX_HOME": str(self.root / "home"), "GEMINI_API_KEY": "set"})
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn(str(self.key), r.stdout)
+
+    def test_project_scan_reports_location_not_value(self):
+        proj = self.root / "proj"
+        proj.mkdir()
+        (proj / "app.js").write_text("const k = '%s';\n" % FAKE_KEY)
+        r = run(["--skip-secret", "--project", str(proj)], {"GEMINI_API_KEY": "set"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("app.js:1", r.stdout)
+        self.assertIn(".gitignore does not list .env", r.stdout)
+        self.assertNotIn(FAKE_KEY, r.stdout)
+
+    def test_clean_project_passes(self):
+        proj = self.root / "proj"
+        proj.mkdir()
+        (proj / ".gitignore").write_text(".env\n.env.local\n")
+        (proj / "server.js").write_text("const k = process.env.GEMINI_API_KEY;\n")
+        r = run(["--skip-secret", "--project", str(proj)], {"GEMINI_API_KEY": "set"})
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_tracked_env_file_fails(self):
+        proj = self.root / "proj"
+        proj.mkdir()
+        (proj / ".gitignore").write_text(".env\n")
+        (proj / ".env").write_text("GEMINI_API_KEY=<load-from-local-secret>\n")
+        git = ["git", "-C", str(proj)]
+        if subprocess.run(git + ["init", "-q"], capture_output=True).returncode != 0:
+            self.skipTest("git not available")
+        subprocess.run(git + ["add", "-f", ".env"], capture_output=True)
+        r = run(["--skip-secret", "--project", str(proj)], {"GEMINI_API_KEY": "set"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("tracked env file in Git: .env", r.stdout)
+
+        self.assertNotIn(".gitignore does not list .env", r.stdout)
+
+    def test_tracked_env_under_non_ascii_folder_fails(self):
+        proj = self.root / "proj"
+        (proj / "中文").mkdir(parents=True)
+        (proj / ".gitignore").write_text(".env\n")
+        (proj / "中文" / ".env").write_text("X=1\n")
+        git = git_init(proj)
+        subprocess.run(git + ["config", "core.quotepath", "true"], capture_output=True)
+        subprocess.run(git + ["add", "-f", "中文/.env"], capture_output=True)
+        r = run(["--skip-secret", "--project", str(proj)], {"GEMINI_API_KEY": "set"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("tracked env file in Git: 中文/.env", r.stdout)
+
+    def test_relative_secret_path_inside_repo_fails(self):
+        repo = self.root / "repo"
+        sub = repo / "sub"
+        (repo / ".git").mkdir(parents=True)
+        (sub / "secrets").mkdir(parents=True)
+        os.chmod(sub / "secrets", 0o700)
+        k = sub / "secrets" / "gemini_api_key"
+        k.write_text(FAKE_KEY)
+        os.chmod(k, 0o600)
+        r = run(["--secret-file", "secrets/gemini_api_key"], {"GEMINI_API_KEY": "set"}, cwd=str(sub))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("inside a Git working tree", r.stdout)
+
+    def test_glob_gitignore_counts_without_git(self):
+        proj = self.root / "proj"
+        proj.mkdir()
+        (proj / ".gitignore").write_text("# secrets\n*.env\n")
+        r = run(["--skip-secret", "--project", str(proj)], {"GEMINI_API_KEY": "set"})
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn(".gitignore covers .env", r.stdout)
+
+    def test_glob_gitignore_counts_in_git_repo(self):
+        proj = self.root / "proj"
+        proj.mkdir()
+        (proj / ".gitignore").write_text("*.env\n")
+        git_init(proj)
+        r = run(["--skip-secret", "--project", str(proj)], {"GEMINI_API_KEY": "set"})
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn(".gitignore covers .env", r.stdout)
+
+    def test_negated_or_unrelated_gitignore_still_fails(self):
+        proj = self.root / "proj"
+        proj.mkdir()
+        (proj / ".gitignore").write_text("node_modules/\n!.env\n")
+        r = run(["--skip-secret", "--project", str(proj)], {"GEMINI_API_KEY": "set"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(".gitignore does not list .env", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_GEMINI_FREE_API_TESTS_TEST_CHECK_GEMINI_SETUP_PY_0024BA1A9D
 
 test -f "{{SYNC_ROOT}}/skills/gemini-free-api/SKILL.md" && echo "gemini-free-api installed for Codex, Claude, and AntiGravity"
 ````

@@ -213,7 +213,7 @@ tool is more appropriate before using image generation.
 - **圖面示意**：只接收最高優先區塊的已選風格示意。`style.source=library` 時，先執行
   `{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_visual_dna.py --library <styles.yaml> visual-dna.yaml`；未 PASS、缺少完整
   `style.library_record` 或缺少逐字 `style.reference_prompt` 時，不得生成。
-- **正式生圖**：先執行 `{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_landing_page_approvals.py`
+- **正式生圖**：先執行 `{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_landing_page_approvals.py briefs/landing-page-approval-log.md`
   驗證四道確認，再執行相同的 DNA 驗證。僅接收每張都完整展開的 Prompt Stack，不能接受
   「同上 DNA」或只有 YAML 路徑的交棒。
 - **每張 Prompt Stack** 必須具備：固定 Visual DNA 前綴（原始 `reference_prompt`、配色、字體、
@@ -291,8 +291,8 @@ Prompt；插畫、分隔線、箭頭與小圖示只服務於閱讀順序，不�
 不得裁切、拉伸或靜默交付。
 
 三個 Agent 共用同一份內容覆蓋計畫、Prompt 與驗收結果：Codex 使用原生 image tool；Claude
-沒有內建生圖工具，走〈Codex 與 Gemini CLI 生圖〉（`codex_image.py --shape portrait`，要剛好 9:16 再加
-`--size 1080x1920`）；AntiGravity 使用其原生 image tool。換到下一個引擎前照〈Core Rule〉先問使用者。
+沒有內建生圖工具，走〈Codex 與 Gemini CLI 生圖〉（`codex_image.py --shape portrait --size 1080x1920 --record`；
+不加 `--size` 時 Codex 直圖常是 2:3，過不了上面的 9:16 驗證）；AntiGravity 使用其原生 image tool。換到下一個引擎前照〈Core Rule〉先問使用者。
 工具不同不改變文字覆蓋、比例與驗收契約。
 
 ## Prompt Template
@@ -367,9 +367,9 @@ python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref perso
 - 這就是 Claude 生圖的正式路線，照用不必另外問；要問的是往下換引擎（Gemini、本機 Qwen）的時候。
 - 預設 `--engines codex`：只用使用者同意過的引擎。沒畫出來時印出原因和一行 `ASK：…` 並以 3 結束；Agent 照那行問使用者（等額度恢復、改用 Gemini、改用本機 Qwen，被擋就先改寫畫面），同意後才加 `--engines codex,gemini` 重跑。Gemini 由 `agy -p` 在 `--sandbox` 加 `--dangerously-skip-permissions` 的無人值守模式下、在新的暫存資料夾裡執行。
 - 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。`--shape` 選 `square`、`landscape`（16:9）、`portrait`（9:16）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg）。
-- 引擎存出來的檔要是讀得到尺寸的 PNG、JPEG 或 WebP 才算成功（擋下用程式畫的佔位文字檔）。沒加 `--size` 時，實際比例和 `--shape` 差超過 3% 會印 `WARN`（Codex 的橫圖常是 3:2）；需要剛好的比例就加 `--size`。
+- 引擎存出來的檔要是讀得到尺寸的 PNG、JPEG 或 WebP 才算成功（擋下用程式畫的佔位文字檔）；格式和 `--out` 副檔名不同時（例如 JPEG 存成 image.png）用 ffmpeg 轉成副檔名的格式。`--no-overwrite` 會在 `--out` 已存在時停下（回 2），要求「不得覆寫同名檔」的流程加這個並用版本化檔名。沒加 `--size` 時，實際比例和 `--shape` 差超過 3% 會印 `WARN`（Codex 的橫圖常是 3:2）；需要剛好的比例就加 `--size`。
 - 加 `--record` 會在成功後寫 `<輸出檔>.ai.json`（引擎、提示詞、參考圖，格式見 `references/ai-image-record.md`）；預設不寫，以免影響其他技能的批次流程。要放進成品的圖都加。
-- 成功印 `RESULT ok=yes engine=<codex|gemini> path=<檔>`；全部失敗印出各引擎的原因與 log 路徑，再印 `ASK` 回 3（還有下一個引擎可問），路線走完回 1；原因從 log 讀出來，分得出額度用完（附幾點恢復）、登入失效、沒裝、逾時，其他才寫「看 log」。被擋時先改寫畫面，不靠換模型硬做。
+- 成功印 `RESULT ok=yes engine=<codex|gemini> path=<檔>`；全部失敗印出各引擎的原因與 log 路徑，再印 `ASK` 回 3（Gemini 也失敗時，問的是改用本機 Qwen，這支腳本不會自己跑它）；參數錯誤回 2；原因從 log 讀出來，分得出額度用完（附幾點恢復）、登入失效、沒裝、逾時，其他才寫「看 log」。被擋時先改寫畫面，不靠換模型硬做。
 - 提示詞和參考圖會送到 OpenAI（Codex）或 Google（Gemini）：私人照片、學生或客戶的臉、未公開素材不送，改走下方本機路線。
 - 兩個 CLI 都沒裝或都不能用時，先問使用者；同意後 Apple Silicon Mac 走下方本機路線，其他電腦回到 Fallback。
 - 驗收照〈Agent Execution Notes〉的 Verification，比例用 `scripts/validate_image_aspect.py` 量實際像素（`--size 1344x768` 是 7:4，用 `--ratio 7:4`）。
@@ -390,7 +390,7 @@ python3 "$K" image --prompt "Studio photo of ..., plain light grey background. N
 - 只畫新圖；要沿用某張圖裡的人或物，改走上方本機改圖。交付時寫明這張是本機 Qwen-Image 2.1 畫的、不能商用。
 - 不能帶參考圖：系列圖（簡報、輪播）換到這條時風格可能和樣張不一致，問使用者時要先講（`references/series-consistency.md`）。
 - 收費課程的教材、講義、簡報也算營利用途，不用這條的圖；生出的圖照 `references/ai-image-record.md` 記 `qwen-image`，
-  收費成品跑 `ai_image_record.py check --commercial` 會擋下。
+  收費成品跑 `ai_image_record.py check --commercial` 會擋下；`engine=other` 的圖在 `--commercial` 也一律擋下（授權是手填的，要人工確認條款後另行處理）。
 
 ### 資訊圖底圖（visual-prompt-kit infographic plate）
 
@@ -471,7 +471,7 @@ cat > "{{SYNC_ROOT}}/skills/image-generator/references/ai-image-record.md" <<'AG
 | `antigravity-native` | AntiGravity 對話裡的內建生圖 | google | provider-terms |
 | `qwen-image` | `media-asset-kit` 本機 Qwen-Image 生圖 | none | non-commercial |
 | `qwen-image-edit` | `media-asset-kit` 本機 Qwen-Image-Edit 改圖 | none | non-commercial |
-| `other` | 其他工具；`note` 要寫明 | unknown | 預設 unknown，可用 `--license` 指定 |
+| `other` | 其他工具；`note` 要寫明 | unknown | 預設 unknown，可用 `--license` 記下；但 `--commercial` 一律擋下 `other` |
 
 授權類別只是分類，不是法律意見；`provider-terms` 代表要照該服務當下的條款。
 
@@ -501,7 +501,9 @@ python3 "$G/ai_image_record.py" check slides/images --commercial
 ```
 
 資料夾只看第一層的 png、jpg、jpeg、webp。任何一張沒有紀錄、紀錄對不上、沒有提示詞，或（加
-`--commercial` 時）用了 `non-commercial`／`unknown` 引擎，就回 `FAIL` 並以 1 結束。最後一行列出各引擎各幾張，
+`--commercial` 時）用了 `non-commercial`／`unknown` 引擎或任何 `engine: other` 的圖，就回 `FAIL` 並以 1 結束。
+`other` 的授權是手填的，紀錄改得動，所以收費成品不靠它放行：先人工確認該工具的條款，再決定要不要改用清單內的引擎重生。
+已知引擎的 `license`、`uploaded_to` 由引擎決定，手改紀錄會被擋下。最後一行列出各引擎各幾張，
 交付回報照抄這一行。
 
 ## 驗收
@@ -595,7 +597,7 @@ Prompt 必須明示：只有白名單的台灣繁體中文文字可以出現；�
    100_Todo/projects/visual-prompt-kit/YYYY-MM-DD-{topic-slug}/assets/images/
    ```
 
-   不得覆寫同名既有圖檔；重生使用版本化檔名。
+   不得覆寫同名既有圖檔；重生使用版本化檔名。Claude 走 `codex_image.py` 時加 `--no-overwrite`，檔名已存在會停下（回 2）。
 4. 若該路線無法保留指定文字、比例或無人物規格，回報限制並等待使用者決定是否換到下一個已核准的
    引擎；不得私自換用付費 API 或改變已確認內容。
 
@@ -809,7 +811,7 @@ Use these fields when the user needs help writing a prompt:
 | User is unsure which quota is used | built-in image generation and API billing are separate systems | Use built-in image generation by default; API is only for explicit automation |
 | Image contains poor text | image models may render text inaccurately | 一般圖片可改為無文字後製；但高密度知識圖卡或已確認的 Concept Card，必須保留逐字文字、逐區檢視並重生有缺字／錯字的成品，不可未經同意把文字改交外部排版 |
 | 完整文章被做成少量摘要 | 先想畫面、沒有逐段盤點文章論點 | 建立五類內容覆蓋與逐字文本計畫；缺少故事、原因、框架、行動、結論任一類即重生 |
-| Prompt 寫了比例但成品不對 | 只相信模型理解，沒有讀檔驗證 | 生成後以 `scripts/validate_image_aspect.py --ratio <比例>` 驗證實際 PNG 像素 |
+| Prompt 寫了比例但成品不對 | 只相信模型理解，沒有讀檔驗證 | 生成後以 `scripts/validate_image_aspect.py --ratio <比例>` 驗證實際像素（PNG、JPEG、WebP） |
 | 出現未要求的英文／日文招牌 | 插畫場景自行補出環境文字 | 在 Prompt 建立外語白名單；生成後逐一檢視，未核准文字不可交付 |
 | Transparent edges look messy | hair, smoke, glass, or semi-transparent objects are hard | Use a clean isolated subject and simple edges |
 | Asset is hard to reuse | image stays only in generated output location | Copy it into the project or Obsidian attachment folder when requested |
@@ -967,7 +969,7 @@ with a stale record fails the check.
 
 `check` scans folders non-recursively (png, jpg, jpeg, webp) and exits 1 when any image has no
 valid record. `--commercial` (paid courses or any money-making use) also fails images from engines
-whose licence is non-commercial or unknown. Standard library only (Python 3.9+).
+whose licence is non-commercial or unknown, and every engine=other image (its licence is only typed in). Standard library only (Python 3.9+).
 """
 from __future__ import annotations
 
@@ -999,7 +1001,15 @@ LICENCES = {"provider-terms", "non-commercial", "unknown"}
 
 
 def image_size(path: Path) -> tuple[str, int, int]:
-    """(format, width, height) read from the file header; raises ValueError when it is not a PNG, JPEG or WebP."""
+    """(format, width, height) read from the file header; raises ValueError when it is not a PNG, JPEG or WebP
+    (a truncated header too, so callers only need to catch OSError and ValueError)."""
+    try:
+        return _image_size(path)
+    except struct.error as error:
+        raise ValueError(f"圖檔標頭不完整（檔案可能被截斷）：{error}") from error
+
+
+def _image_size(path: Path) -> tuple[str, int, int]:
     with open(path, "rb") as fh:
         head = fh.read(32)
         if head.startswith(b"\x89PNG\r\n\x1a\n") and head[12:16] == b"IHDR":
@@ -1118,13 +1128,27 @@ def check_image(image: Path, commercial: bool = False) -> tuple[bool, str, dict 
     if record.get("sha256") != sha256(image):
         return False, "圖檔和紀錄對不上（重生或改過圖後沒重寫紀錄）", record
     engine = record.get("engine")
-    if engine not in ENGINES:
+    if not isinstance(engine, str) or engine not in ENGINES:
         return False, f"engine={engine} 不在清單內", record
     if not str(record.get("prompt", "")).strip():
         return False, "沒有記下提示詞", record
     licence = record.get("license")
-    if licence not in LICENCES:
+    if not isinstance(licence, str) or licence not in LICENCES:
         return False, f"license={licence} 不在清單內", record
+    # The licence and upload target of a known engine are fixed; a hand-edited record must not turn a
+    # non-commercial engine into a commercial one (that would slip past --commercial).
+    uploaded, default_licence = ENGINES[engine]
+    if engine != "other":
+        if licence != default_licence:
+            return False, f"engine={engine} 的 license 固定是 {default_licence}，紀錄卻寫 {licence}", record
+        if record.get("uploaded_to") != uploaded:
+            return False, f"engine={engine} 的 uploaded_to 固定是 {uploaded}，紀錄卻寫 {record.get('uploaded_to')}", record
+    elif not str(record.get("note", "")).strip():
+        return False, "engine=other 沒有用 note 寫明是哪個工具或模型", record
+    if commercial and engine == "other":
+        # The licence of an "other" engine is only what someone typed; a paid product needs a person to
+        # confirm that tool's terms and handle the image outside this check.
+        return False, "engine=other 的授權只是手填的，收費課程或營利用途一律擋下；先人工確認該工具條款再另行處理", record
     if commercial and licence != "provider-terms":
         why = "只能非商業使用" if licence == "non-commercial" else "授權未確認"
         return False, f"engine={engine} {why}，收費課程或營利用途不能用這張", record
@@ -1219,15 +1243,17 @@ Neither needs an API key or an API script. The prompt and every reference image 
 (codex) or Google (gemini): only attach images the user may upload.
 
   python3 codex_image.py --prompt "..." --out cover.png [--ref a.png --ref b.png] [--shape landscape]
-                         [--size 1344x768] [--engines codex[,gemini]]
+                         [--size 1344x768] [--engines codex[,gemini]] [--record] [--no-overwrite]
 
 --shape asks for square / landscape (16:9) / portrait (9:16); engines often return another aspect (a landscape
 Codex image is usually 3:2), so without --size the script warns when the result is far from the shape. --size
 centre-crops to that aspect and scales to exactly that many pixels with ffmpeg. The engine's file only counts when
-it is a readable PNG, JPEG or WebP. --record also writes <out>.ai.json (engine, prompt, references; format in
-references/ai-image-record.md). Prints `RESULT ok=yes engine=<engine> path=<out>`; otherwise each engine's reason
-and log path, then `ASK …` with exit code 3 (or exit 1 after the last engine of the route). Standard library only
-(Python 3.9+); --size also needs ffmpeg.
+it is a readable PNG, JPEG or WebP; when its format differs from the --out suffix it is converted with ffmpeg.
+--record also writes <out>.ai.json (engine, prompt, references; format in references/ai-image-record.md).
+--no-overwrite stops instead of replacing an existing --out. Prints `RESULT ok=yes engine=<engine> path=<out>`;
+otherwise each engine's reason and log path, then `ASK …` with exit code 3 (after gemini the question is about
+local Qwen, which this script does not run). Exit 2 is a bad argument. Standard library only (Python 3.9+);
+--size and format conversion also need ffmpeg.
 """
 from __future__ import annotations
 
@@ -1353,6 +1379,34 @@ def fit(raw: Path, dst: Path, w: int, h: int) -> bool:
     return done.returncode == 0 and readable_image(dst) == (w, h)
 
 
+SUFFIX_FORMATS = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp"}
+
+
+def place(raw: Path, dst: Path) -> bool:
+    """Copy raw to dst; when the bytes are another format than dst's suffix (an engine may save a JPEG as
+    image.png), convert with ffmpeg so out.png really is a PNG. False when that cannot be done."""
+    try:
+        fmt = image_size(raw)[0]
+    except (OSError, ValueError):
+        return False
+    want = SUFFIX_FORMATS.get(dst.suffix.lower())
+    if want is None or want == fmt:
+        shutil.copyfile(raw, dst)
+        return True
+    try:
+        done = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-frames:v", "1", str(dst)])
+    except OSError:
+        print(f"WARN：引擎存的是 {fmt}，要轉成 {dst.suffix} 需要 ffmpeg。")
+        return False
+    try:
+        ok = done.returncode == 0 and image_size(dst)[0] == want
+    except (OSError, ValueError):
+        ok = False
+    if ok:
+        print(f"NOTE：引擎存的是 {fmt}，已轉成 {want} 存到 {dst.name}。")
+    return ok
+
+
 def shape_warning(size: tuple[int, int], shape: str) -> str | None:
     """A warning when the image is far from the requested shape (no --size given)."""
     width, height = size
@@ -1410,6 +1464,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--effort", default="medium", help="Codex reasoning effort")
     ap.add_argument("--record", action="store_true",
                     help="also write <out>.ai.json with the engine, prompt and references (references/ai-image-record.md)")
+    ap.add_argument("--no-overwrite", action="store_true",
+                    help="stop (exit 2) instead of replacing an existing --out file; use a versioned name to redo")
     a = ap.parse_args(argv)
     p = Path(a.prompt).expanduser()
     try:   # a long prompt is not a path: the OS refuses names over 255 bytes ("File name too long")
@@ -1438,13 +1494,16 @@ def main(argv: list[str] | None = None) -> int:
             print("STOP：--size 需要 ffmpeg。")
             return 2
     out = a.out.expanduser().resolve()
+    if a.no_overwrite and out.exists():
+        print(f"STOP：{out.name} 已存在，--no-overwrite 不覆寫；重生請用版本化檔名（例如加 _v2）。")
+        return 2
     out.parent.mkdir(parents=True, exist_ok=True)
     logs = []
     for engine in engines:
         work = Path(tempfile.mkdtemp(prefix=f"{engine}_image_"))
         raw = run_engine(engine, prompt, a.shape, a.ref, work, a.effort)
         got = readable_image(raw)
-        ok = bool(got) and (fit(raw, out, *size) if size else shutil.copyfile(raw, out) is not None)
+        ok = bool(got) and (fit(raw, out, *size) if size else place(raw, out))
         if ok:
             shutil.rmtree(work, ignore_errors=True)
             if not size:
@@ -1640,16 +1699,17 @@ AGENT_LAZYPACK_IMAGE_GENERATOR_SCRIPTS_VALIDATE_HIGH_DENSITY_KNOWLEDGE_CARD_PLAN
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/scripts/validate_image_aspect.py")"
 cat > "{{SYNC_ROOT}}/skills/image-generator/scripts/validate_image_aspect.py" <<'AGENT_LAZYPACK_IMAGE_GENERATOR_SCRIPTS_VALIDATE_IMAGE_ASPECT_PY_825F866365'
 #!/usr/bin/env python3
-"""Validate PNG image dimensions against a requested aspect ratio."""
+"""Validate image dimensions (PNG, JPEG or WebP) against a requested aspect ratio."""
 
 from __future__ import annotations
 
 import argparse
-import struct
+import math
+import sys
 from pathlib import Path
 
-
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ai_image_record import image_size  # noqa: E402
 
 
 def parse_ratio(value: str) -> tuple[int, int]:
@@ -1664,19 +1724,19 @@ def parse_ratio(value: str) -> tuple[int, int]:
     return numerator, denominator
 
 
-def read_png_dimensions(path: Path) -> tuple[int, int]:
-    with path.open("rb") as image_file:
-        header = image_file.read(24)
-    if len(header) < 24 or not header.startswith(PNG_SIGNATURE) or header[12:16] != b"IHDR":
-        raise ValueError("只支援可讀取 IHDR 的 PNG 檔案。")
-    return struct.unpack(">II", header[16:24])
+def read_dimensions(path: Path) -> tuple[int, int]:
+    """(width, height) from the file header; ValueError when it is not a readable PNG, JPEG or WebP."""
+    _, width, height = image_size(path)
+    if width <= 0 or height <= 0:
+        raise ValueError("檔頭的尺寸是 0。")
+    return width, height
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="以實際 PNG 像素尺寸驗證圖片比例；容許原生工具整數像素四捨五入。"
+        description="以實際像素尺寸（PNG、JPEG、WebP）驗證圖片比例；容許原生工具整數像素四捨五入。"
     )
-    parser.add_argument("images", nargs="+", type=Path, help="待驗證的 PNG 圖片。")
+    parser.add_argument("images", nargs="+", type=Path, help="待驗證的圖片（PNG、JPEG、WebP）。")
     parser.add_argument("--ratio", type=parse_ratio, required=True, help="目標比例，例如 9:16。")
     parser.add_argument(
         "--tolerance-pixels",
@@ -1684,14 +1744,14 @@ def parse_args() -> argparse.Namespace:
         default=1.0,
         help="容許相對於目標寬度的像素誤差；預設 1.0。",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
-def main() -> int:
-    args = parse_args()
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
     numerator, denominator = args.ratio
-    if args.tolerance_pixels < 0:
-        print("比例驗證失敗：`--tolerance-pixels` 不得小於 0。")
+    if not math.isfinite(args.tolerance_pixels) or args.tolerance_pixels < 0:
+        print("比例驗證失敗：`--tolerance-pixels` 必須是 0 以上的有限數字。")
         return 1
 
     errors: list[str] = []
@@ -1701,7 +1761,7 @@ def main() -> int:
             errors.append(f"找不到圖片：{path}")
             continue
         try:
-            width, height = read_png_dimensions(path)
+            width, height = read_dimensions(path)
         except (OSError, ValueError) as error:
             errors.append(f"無法讀取 {path.name}：{error}")
             continue
@@ -1721,7 +1781,7 @@ def main() -> int:
         return 1
 
     print(
-        f"PASS：{len(args.images)} 張 PNG 均符合 {numerator}:{denominator}，"
+        f"PASS：{len(args.images)} 張圖均符合 {numerator}:{denominator}，"
         f"容許整數像素誤差 {args.tolerance_pixels:.2f}px。"
     )
     return 0
@@ -1762,6 +1822,7 @@ def load(name):
 RECORD = load("ai_image_record")
 CODEX = load("codex_image")
 PLAN = load("validate_high_density_knowledge_card_plan")
+ASPECT = load("validate_image_aspect")
 
 
 def png_bytes(width, height, colour=(200, 120, 40)):
@@ -1832,6 +1893,62 @@ class RecordTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             RECORD.write_record(self.image, engine="other", prompt="x")
 
+    def tamper(self, **fields):
+        path = RECORD.record_path(self.image)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data.update(fields)
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    def test_hand_edited_licence_cannot_pass_commercial(self):
+        RECORD.write_record(self.image, engine="qwen-image", prompt="local draft")
+        self.tamper(license="provider-terms", uploaded_to="openai")
+        ok, message, _ = RECORD.check_image(self.image, commercial=True)
+        self.assertFalse(ok)
+        self.assertIn("固定是 non-commercial", message)
+
+    def test_hand_edited_upload_target_fails(self):
+        RECORD.write_record(self.image, engine="codex-cli", prompt="x")
+        self.tamper(uploaded_to="none")
+        self.assertFalse(RECORD.check_image(self.image)[0])
+
+    def test_other_engine_record_without_note_fails(self):
+        RECORD.write_record(self.image, engine="other", prompt="x", note="some tool")
+        self.tamper(note="")
+        self.assertFalse(RECORD.check_image(self.image)[0])
+
+    def test_other_engine_never_passes_commercial(self):
+        RECORD.write_record(self.image, engine="qwen-image", prompt="local draft")
+        self.tamper(engine="other", license="provider-terms", uploaded_to="unknown", note="some tool")
+        self.assertTrue(RECORD.check_image(self.image)[0])
+        ok, message, _ = RECORD.check_image(self.image, commercial=True)
+        self.assertFalse(ok)
+        self.assertIn("engine=other", message)
+        RECORD.write_record(self.image, engine="other", prompt="x", note="tool", licence="provider-terms")
+        self.assertFalse(RECORD.check_image(self.image, commercial=True)[0])
+
+    def test_non_string_engine_or_licence_fails_without_crash(self):
+        RECORD.write_record(self.image, engine="codex-cli", prompt="x")
+        self.tamper(engine=["codex-cli"])
+        self.assertFalse(RECORD.check_image(self.image)[0])
+        RECORD.write_record(self.image, engine="codex-cli", prompt="x")
+        self.tamper(license={"a": 1})
+        self.assertFalse(RECORD.check_image(self.image)[0])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(RECORD.main(["check", str(self.image)]), 1)
+        self.assertIn("FAIL", out.getvalue())
+
+    def test_truncated_headers_raise_value_error(self):
+        full = png_bytes(32, 18)
+        samples = {"cut.png": full[:20], "cut.webp": b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"\x00" * 4,
+                   "cut.jpg": b"\xff\xd8\xff\xc0\x00\x11\x08"}
+        for name, data in samples.items():
+            path = self.dir / name
+            path.write_bytes(data)
+            with self.assertRaises(ValueError, msg=name):
+                RECORD.image_size(path)
+        self.assertIsNone(CODEX.readable_image(self.dir / "cut.png"))
+        self.assertFalse(CODEX.place(self.dir / "cut.jpg", self.dir / "o.png"))
+
     def test_cli_check_scans_folder(self):
         RECORD.write_record(self.image, engine="codex-cli", prompt="ok")
         (self.dir / "page_02.png").write_bytes(png_bytes(32, 18))
@@ -1887,6 +2004,99 @@ class CodexImageTests(unittest.TestCase):
         self.assertEqual(code, CODEX.ASK)
         self.assertIn("不是可讀的圖檔", text)
         self.assertFalse(out.exists())
+
+    def test_no_overwrite_stops_before_any_engine(self):
+        out = self.dir / "slide.png"
+        out.write_bytes(png_bytes(4, 4))
+        called = []
+        with mock.patch.object(CODEX, "run_engine", lambda *a: called.append(a)), \
+                contextlib.redirect_stdout(io.StringIO()) as stdout:
+            code = CODEX.main(["--prompt", "x", "--out", str(out), "--no-overwrite"])
+        self.assertEqual(code, 2)
+        self.assertEqual(called, [])
+        self.assertIn("已存在", stdout.getvalue())
+        self.assertEqual(RECORD.image_size(out)[1:], (4, 4))
+
+    def test_place_copies_matching_format(self):
+        raw = self.dir / "image.png"
+        raw.write_bytes(png_bytes(8, 6))
+        dst = self.dir / "out.png"
+        self.assertTrue(CODEX.place(raw, dst))
+        self.assertEqual(dst.read_bytes(), raw.read_bytes())
+
+    def test_place_converts_jpeg_saved_as_png(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        if not CODEX.shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")
+        raw = self.dir / "image.png"
+        Image.new("RGB", (40, 30), (10, 20, 30)).save(raw, "JPEG")
+        dst = self.dir / "out.png"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(CODEX.place(raw, dst))
+        self.assertEqual(RECORD.image_size(dst), ("png", 40, 30))
+
+    def test_place_rejects_non_image(self):
+        raw = self.dir / "image.png"
+        raw.write_text("text", encoding="utf-8")
+        self.assertFalse(CODEX.place(raw, self.dir / "out.png"))
+
+
+class AspectTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+
+    def run_cli(self, *args):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = ASPECT.main(list(args))
+        return code, out.getvalue()
+
+    def test_exact_ratio_passes_and_wrong_ratio_fails(self):
+        good = self.dir / "card.png"
+        good.write_bytes(png_bytes(90, 160))
+        bad = self.dir / "bad.png"
+        bad.write_bytes(png_bytes(100, 160))
+        self.assertEqual(self.run_cli("--ratio", "9:16", str(good))[0], 0)
+        code, text = self.run_cli("--ratio", "9:16", str(good), str(bad))
+        self.assertEqual(code, 1)
+        self.assertIn("bad.png", text)
+
+    def test_missing_and_non_image_fail(self):
+        fake = self.dir / "fake.png"
+        fake.write_text("x", encoding="utf-8")
+        self.assertEqual(self.run_cli("--ratio", "1:1", str(fake))[0], 1)
+        self.assertEqual(self.run_cli("--ratio", "1:1", str(self.dir / "nope.png"))[0], 1)
+
+    def test_nan_or_infinite_tolerance_is_rejected(self):
+        bad = self.dir / "bad.png"
+        bad.write_bytes(png_bytes(100, 160))
+        for value in ("nan", "inf"):
+            code, text = self.run_cli("--ratio", "9:16", "--tolerance-pixels", value, str(bad))
+            self.assertEqual(code, 1, value)
+            self.assertIn("有限數字", text)
+
+    def test_truncated_png_reports_instead_of_traceback(self):
+        cut = self.dir / "cut.png"
+        cut.write_bytes(png_bytes(90, 160)[:20])
+        code, text = self.run_cli("--ratio", "9:16", str(cut))
+        self.assertEqual(code, 1)
+        self.assertIn("cut.png", text)
+
+    def test_jpeg_and_webp_are_measured(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        paths = []
+        for fmt, suffix in (("JPEG", ".jpg"), ("WEBP", ".webp")):
+            path = self.dir / f"x{suffix}"
+            Image.new("RGB", (90, 160), (10, 20, 30)).save(path, fmt)
+            paths.append(str(path))
+        self.assertEqual(self.run_cli("--ratio", "9:16", *paths)[0], 0)
 
 
 class PlanTests(unittest.TestCase):

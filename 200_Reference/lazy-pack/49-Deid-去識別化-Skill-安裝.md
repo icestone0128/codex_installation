@@ -142,8 +142,8 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: 0.2.0
-  last-updated: 2026-10-03
+  version: 0.3.0
+  last-updated: 2026-11-29
 ---
 
 # 本機去識別化（deid）
@@ -152,7 +152,7 @@ metadata:
 例如 `[人名A]`、`[電話①]`，再把乾淨版交給 AI。同一個人整篇用同一個代號；健康、家庭互動、事件、
 金額、機構名稱刻意不動。預設不可逆、不留對照表；使用者明確要「整理完換回真名」時，改走可還原流程（另存一份對照表 Excel，留在本機）。
 
-工具本體是 `assets/deid-installer/`（初版，作者會另開專案持續改版），安裝在 `~/.deid`。
+工具本體是 `assets/deid-installer/`，安裝在 `~/.deid`。這份是發布快照：工具原始碼的主版本在作者另一個專案，改工具程式要回那裡改再發布，不要直接改這個資料夾裡的 `assets/`（下次發布會被蓋掉）。
 
 ## 最重要的一條
 
@@ -170,7 +170,10 @@ metadata:
 不用：
 
 - 內容本來就不含個資，或使用者明確說是公開資料。
-- 要遮的是靠描述就能認出的句子（「里長家隔壁那位」）、手寫字、檔名——工具做不到，要人工判斷。
+- 要遮的是靠描述就能認出的句子（「里長家隔壁那位」）、手寫字、檔名、照片裡的人臉——工具做不到，要人工判斷。
+- 要判斷照片影片能不能公開、批次審核學生資料：用 `data-review-bridge`。
+
+已知漏抓（2026-11-29 實測，工具仍顯示完成）：`+886`／`886` 開頭的電話、全形或小寫的身分證、檢查碼錯的身分證、名冊人名中間夾空白、不在名冊上的英文姓名、「生日西元：2001/03/14」這種語境詞和日期中間夾字的生日、跨行斷開的人名（可能只遮一半）。前四種由流程第 3 步的 `check_residual.py` 擋；英文姓名要寫進名冊；生日與跨行人名請使用者本人看一眼。
 
 ## 需要的輸入
 
@@ -187,21 +190,28 @@ metadata:
    ~/.deid/venv/bin/python ~/.deid/app/scripts/deid_launcher.py [--roster 名冊.txt] [-o 輸出資料夾] 檔案1 [檔案2 ...]
    ```
 
-   乾淨版預設寫在原檔旁：`原檔名_去識別化.<副檔名>` 與 `原檔名_去識別化_報告.txt`。使用者在 `~/.deid/settings.json` 設了輸出位置時，會放在 `<輸出位置>/去識別化/<日期時間>/`；一律以工具印出的「乾淨版：」路徑為準。輸出最後一行 `DONE=n` 代表成功。
-3. 讀報告第二段「請你看一眼的地方」，把列出的代號與行號轉告使用者，請他本人確認（那是工具猜的人名）。
-4. 之後只用乾淨版做後續分析。
+   乾淨版預設寫在原檔旁：`原檔名_去識別化.<副檔名>` 與 `原檔名_去識別化_報告.txt`。使用者在 `~/.deid/settings.json` 設了輸出位置（`output_root`）而且沒加 `-o` 時，會放在 `<輸出位置>/去識別化/<日期時間>/`；一律以工具印出的「乾淨版：」路徑為準。`DONE=n` 是成功的檔案數（倒數第二行，最後一行是中文總結）；結束碼 0 才是全部成功，非 0 或有 `REFUSED=` 行就照停止條件處理。
+3. 讀乾淨版之前，先跑二次檢查（只印檔名、行號、種類，不印內容）：
+
+   ```bash
+   python3 <deid 技能資料夾>/scripts/check_residual.py [--roster 名冊.txt] 乾淨版1 [乾淨版2 ...]
+   ```
+
+   結束碼 0（每個檔都檢查過、沒命中）才往下；1 代表還有工具漏抓的個資，照停止條件處理；3 代表檢查過的沒命中，但有檔案沒檢查（圖片、PDF、rtf、doc、xls 等，印 `SKIPPED` 與 `UNCHECKED=n`）：那幾份不算通過，先請使用者本人看過，確認沒問題才讀。html、xml 會去掉標籤後檢查。同時有多種情況時，結束碼依 2、1、3、0 的順序取最前面的。
+4. 讀報告第二段「請你看一眼的地方」，把列出的代號與行號轉告使用者，請他本人確認（那是工具猜的人名）。表格的報告最後有一行「表格提醒」（部門、職稱、年齡、地區這類欄位沒動），也要轉告。
+5. 之後只用乾淨版做後續分析。
 
 ## 可還原流程（整理完要換回真名）
 
-使用者要 AI 重排名單、合併表格、寫個別摘要，最後要真名版本時使用。要先跟使用者確認：對照表是明文 Excel，會留在原檔旁的「對照表_勿上傳AI」資料夾；原檔若在雲端同步資料夾，對照表也會被同步。
+使用者要 AI 重排名單、合併表格、寫個別摘要，最後要真名版本時使用。要先跟使用者確認：對照表是明文 Excel，放在哪裡依序看：`--map-dir` → 環境變數 `DEID_MAP_DIR` → 沒加 `-o` 且 `~/.deid/settings.json` 有 `output_root` 時，放在那一批乾淨版資料夾裡的「對照表_勿上傳AI」子資料夾 → 其餘情況放在第一個輸入檔旁的「對照表_勿上傳AI」資料夾。先看 `settings.json` 的 `output_root`（這個檔沒有個資）再告訴使用者實際位置；那個位置在雲端同步資料夾時，對照表也會被同步，使用者不要的話加 `--map-dir` 指到本機不同步的資料夾。對照表和乾淨版可能在同一個資料夾底下，不要用萬用字元一次讀整個輸出資料夾。
 
-1. 去識別化並留對照表（要一起整理的檔案一次給，代號才會一致）：
+1. 去識別化並留對照表（要一起整理的檔案一次給，代號才會一致；同一支電話在表格「電話」欄和內文裡可能拿到兩個代號，還原時都會換回同一個號碼）：
 
    ```bash
    ~/.deid/venv/bin/python ~/.deid/app/scripts/deid_launcher.py --with-map [--map-dir 對照表資料夾] [--roster 名冊.txt] 檔案1 [檔案2 ...]
    ```
 
-   輸出 `對照表：<路徑>` 一行；只記住路徑，不打開。
+   輸出 `對照表：<路徑>` 一行；只記住路徑，不打開。接著照上面流程第 3、4 步跑 `check_residual.py` 並轉告報告。
 2. 只用乾淨版工作。產出新檔時，代號一律原樣保留（`[人名A]`、`[電話①]`），不要拿掉括號、不要自己編新代號。Excel 輸出用 xlsx。
 3. 在本機還原，輸出 `原檔名_還原.<副檔名>`（支援 xlsx、docx、pptx、doc、ppt、csv、md、txt；Word／PowerPoint 維持原格式）：
 
@@ -214,26 +224,27 @@ metadata:
 
 ## 停止條件
 
-- 輸出出現 `REFUSED=`（例如表格靠其他欄位仍認得出是誰、驗證後仍有殘留）：不要繞過、不要改用原檔。把畫面上的原因轉告使用者，常見解法是補名冊或刪掉過細的欄位後再跑。
+- 輸出出現 `REFUSED=`（例如 `RESIDUAL` 驗證後仍有殘留、`UNSUPPORTED` 格式不支援、`FILE_NOT_FOUND`、`ENCODING` 編碼認不出、`NEED_CONVERTER` 缺 LibreOffice）：不要繞過、不要改用原檔。把畫面上的原因轉告使用者，常見解法是補名冊、另存成支援的格式後再跑。表格靠其他欄位仍認得出是誰時，這支工具不會拒絕，只在報告最後寫「表格提醒」，所以流程第 4 步一定要轉告。
+- `check_residual.py` 結束碼 1：不要讀那份乾淨版，把印出的檔名、行號（Office 檔是 `para=` 段落序號）、種類轉告使用者，請他本人在乾淨版改掉（或補名冊後重跑），改完再跑一次檢查。結束碼 3：沒檢查到的檔案（`SKIPPED`）要使用者本人看過才讀，不要當成通過。結束碼 2：檔名不是 `_去識別化` 乾淨版（可能拿到原檔、對照表或還原版）或名冊路徑錯，改用正確的檔案，不要改成直接讀。
 - 工具沒安裝且使用者不同意安裝：停下來說明，不要改用 Agent 自己遮（那等於先把原文送出去）。
 - 報告第二段有項目：交付前必須讓使用者本人看過。
 - `deid_restore.py` 結束碼 2（對照表格式不對、拖了兩份對照表）：停下來請使用者指定正確的對照表，不要自己打開對照表檢查。
 
 ## 驗收
 
-- 乾淨版存在，報告第一段有換掉的數量。
+- 乾淨版存在，報告第一段有換掉的數量；`check_residual.py` 結束碼 0；結束碼 3 時，`SKIPPED` 的檔案已請使用者本人看過。
 - Agent 在整個過程沒有讀過原檔內容。
-- 報告第二段的待確認項目已轉告使用者。
+- 報告第二段的待確認項目與「表格提醒」已轉告使用者。
 - 可還原流程：Agent 沒有讀過對照表與還原版；還原報告第二段已轉告使用者。
 
 ## 三 Agent adapter
 
-- 共用步驟：上面的指令是唯一路線，三個 Agent 都呼叫同一支 `deid_launcher.py`（可還原流程加 `deid_restore.py`）。
+- 共用步驟：上面的指令是唯一路線，三個 Agent 都呼叫同一支 `deid_launcher.py`、`check_residual.py`（可還原流程加 `deid_restore.py`）。
 - Codex adapter：用 shell 工具執行。sandbox 需能寫入輸入檔所在資料夾與 `~/.deid/data`；不行就加 `-o` 指到可寫資料夾，或請使用者核准該次執行。
 - Claude adapter：用 Bash 工具執行；不要用 Read 開原檔。
 - AntiGravity adapter：用終端機工具執行；同樣不開原檔。
 - Fallback：Agent 無法執行 shell 時，請使用者自己打開桌面「去識別化」視窗處理（要換回真名就勾「留對照表」，事後用「還原 AI 給的檔案…」或「還原這段文字…」），再只把乾淨版交給 Agent。
-- 驗證：`~/.deid/tier.txt` 的 `TIER=`、`NER=`、`OCR=` 標示目前能力；實測方法見 `references/install.md`。
+- 驗證：`~/.deid/tier.txt` 的 `TIER=`、`NER=`、`OCR=` 標示目前能力；實測方法與測試指令見 `references/install.md`。
 
 macOS 第一次執行可能跳出鑰匙圈存取視窗，請使用者按「永遠允許」。
 AGENT_LAZYPACK_DEID_SKILL_MD_0E95F5A366
@@ -15304,7 +15315,7 @@ SETUP_REPO="<codex_installation repo 的路徑>" bash "{{SYNC_ROOT}}/skills/deid
 - `install_deid.sh` 會把 `assets/deid-installer/` 複製到暫存資料夾、放入 NER 模型，再執行原本的 `install.sh`。
 - 模型找法：`--model-dir` → `$DEID_MODEL_DIR` → `$SETUP_REPO/200_Reference/lazy-pack/49-assets/ckip-albert-tiny-ner` → 上一次安裝留在 `~/.deid` 的模型。都找不到時照樣安裝，只是少了「人名補抓」。
 - 需要 Python 3.11–3.13（3.14 以上 onnxruntime／rapidocr 尚未全面支援；macOS 13 以下只到 3.12）。套件不鎖版本，每次重裝都會升到當下最新。
-- 安裝結果：`~/.deid/`（程式、venv、`tier.txt`），桌面多出 `拖檔去識別化.command`，有 tkinter 時再多一個 `去識別化.command`。
+- 安裝結果：`~/.deid/`（程式、venv、`tier.txt`）。桌面多出一個 `去識別化.command`（有 tkinter 時是視窗版，內含「留對照表」與還原按鈕；沒有 tkinter 時是拖檔版，另外多一個 `還原.command`）。舊版留下的 `拖檔去識別化.command`、`可還原去識別化.command` 會被安裝器移除。
 
 Windows：把 `49-assets/ckip-albert-tiny-ner/` 整個資料夾複製到 `assets/deid-installer/app/assets/models/`，再雙擊 `assets/deid-installer/install.bat`。
 
@@ -15313,21 +15324,261 @@ Windows：把 `49-assets/ckip-albert-tiny-ner/` 整個資料夾複製到 `assets
 ```bash
 grep -E '^(TIER|OCR|NER|KEYRING|TK|PY)=' ~/.deid/tier.txt
 T="$(mktemp -d)"; cp ~/.deid/app/scripts/tests/fixtures/sample_zh.txt ~/.deid/app/scripts/tests/fixtures/roster.txt "$T/"
-~/.deid/venv/bin/python ~/.deid/app/scripts/deid_launcher.py --roster "$T/roster.txt" "$T/sample_zh.txt"
+~/.deid/venv/bin/python ~/.deid/app/scripts/deid_launcher.py --roster "$T/roster.txt" -o "$T" "$T/sample_zh.txt"
+python3 "{{SYNC_ROOT}}/skills/deid/scripts/check_residual.py" --roster "$T/roster.txt" "$T/sample_zh_去識別化.txt"
 cat "$T/sample_zh_去識別化.txt"
 ```
 
-通過標準：最後一行 `DONE=1`；乾淨版裡的人名、手機、Email、身分證都變成代號，血壓、家屬探視、醫院名稱原樣保留。
+- 一定要加 `-o "$T"`：`~/.deid/settings.json` 設了輸出位置時，不加 `-o` 的乾淨版會寫到那個位置，`$T` 裡找不到。
+- 通過標準：輸出有 `DONE=1`、結束碼 0；`check_residual.py` 印 `RESIDUAL_TOTAL=0`；乾淨版裡的人名、手機、Email、身分證都變成代號，血壓、家屬探視、醫院名稱原樣保留（這份範例是工具自帶的假資料，可以讀）。
+
+## 測試
+
+工具測試是各自獨立的腳本，用安裝好的 venv 一支一支跑；先把資料、金鑰與設定指到暫存資料夾，不碰 `~/.deid/data`、系統鑰匙圈與使用者的輸出位置：
+
+```bash
+T="$(mktemp -d)"
+export AIRLOCK_HOME="$T/home" AIRLOCK_KEY_BACKEND=file DEID_SETTINGS_FILE="$T/settings.json"
+export AIRLOCK_NER_DIR="$HOME/.deid/app/assets/models/ckip-albert-tiny-ner"
+cd "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts"
+for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
+```
+
+每支最後一行都要是 `ALL GREEN`（2026-11-29：8 支、676 個 PASS；xls／doc／ppt 的範例檔沒隨發布版附上，會印 `SKIP`）。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
+
+技能自己的二次檢查腳本：`cd "{{SYNC_ROOT}}/skills/deid" && python3 -m unittest discover -s scripts/tests`（2026-11-29：17 個）。
 
 ## 移除
 
-刪掉桌面兩個 `.command` 圖示與 `~/.deid` 資料夾（用垃圾桶，不用 `rm`）。
+把桌面的 `去識別化.command`（沒有 tkinter 時還有 `還原.command`）與 `~/.deid` 資料夾移到垃圾桶（不用 `rm`）。
 
 ## 授權
 
 - 工具程式：作者自有，初版。
 - NER 模型：CKIP Lab `ckiplab/albert-tiny-chinese-ner`（GPL-3.0），已轉成 ONNX；授權與出處放在 LazyPack `49-assets/ckip-albert-tiny-ner/`。
 AGENT_LAZYPACK_DEID_REFERENCES_INSTALL_MD_8011108AAD
+
+# deid/scripts/check_residual.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/check_residual.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/scripts/check_residual.py" <<'AGENT_LAZYPACK_DEID_SCRIPTS_CHECK_RESIDUAL_PY_60A8BF3C9C'
+#!/usr/bin/env python3
+"""Second-pass check of deid clean outputs for formats the engine is known to miss.
+
+Run it on the `_去識別化` files BEFORE the Agent reads them. It prints only the
+file name, line number and kind of each hit, never the matched text, so the
+Agent learns that something leaked without seeing the value.
+
+Formats checked (all found leaking through deid_launcher.py on 2026-11-29):
+  - Taiwan ID / ARC shapes in any case or full-width digits, checksum ignored
+  - phones written with the +886 / 886 country code, and plain 09xx mobiles
+  - Email addresses
+  - roster names, also with spaces or line breaks between the characters
+    (only with --roster)
+
+Usage:
+  python3 check_residual.py [--roster 名冊.txt] CLEAN_FILE [CLEAN_FILE ...]
+
+Output: `RESIDUAL file=<name> line=<n> kind=<kind>` (Office files use `para=`,
+a paragraph/row count across all XML parts, including headers and metadata).
+Exit codes: 0 every file checked and no hits; 1 at least one hit; 2 refused or
+unreadable input; 3 no hits in what was checked, but some files were SKIPPED
+(images, PDF, other formats) and printed as UNCHECKED=n, so they are NOT
+verified. Priority when several apply: 2 > 1 > 3 > 0.
+Only stdlib; reads txt/md/csv/json/srt/log/html/xml/docx/xlsx/pptx.
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import os
+import re
+import sys
+import unicodedata
+import zipfile
+
+CLEAN_MARK = "_去識別化"
+MAP_PREFIX = "對照表_勿上傳AI"
+RESTORED_MARK = "_還原"
+TEXT_EXTS = {".txt", ".md", ".csv", ".tsv", ".json", ".srt", ".vtt", ".log"}
+MARKUP_EXTS = {".html", ".htm", ".xml"}
+OOXML_EXTS = {".docx", ".xlsx", ".pptx"}
+SKIP_EXTS = {".png", ".jpg", ".jpeg", ".pdf"}
+
+_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("身分證或居留證樣式", re.compile(r"(?<![A-Za-z0-9])[A-Za-z][1289]\d{8}(?!\d)")),
+    ("舊式居留證樣式", re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{2}\d{8}(?!\d)")),
+    ("國碼電話", re.compile(
+        r"(?<!\d)\+?886[\s-]?\(?0?\)?[2-9](?:[\s-]?\d){7,8}(?!\d)")),
+    ("手機", re.compile(r"(?<!\d)09\d{2}[\s-]?\d{3}[\s-]?\d{3}(?!\d)")),
+    ("Email", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
+]
+
+
+def refuse_reason(path: str) -> str | None:
+    name = os.path.basename(path)
+    if name.startswith(MAP_PREFIX):
+        return "這是對照表（有真實個資），不檢查也不讀"
+    stem = os.path.splitext(name)[0]
+    if RESTORED_MARK in stem:
+        return "這是還原後的檔案（有真實個資），不檢查也不讀"
+    if CLEAN_MARK not in stem:
+        return "檔名沒有「_去識別化」，可能是原檔；只檢查工具產生的乾淨版"
+    return None
+
+
+def _ooxml_text(path: str) -> str:
+    parts: list[str] = []
+    with zipfile.ZipFile(path) as z:
+        for n in z.namelist():
+            if not n.endswith(".xml"):
+                continue
+            xml = z.read(n).decode("utf-8", "ignore")
+            # paragraph / row ends become line breaks so line numbers mean something
+            xml = re.sub(r"</(?:w:p|a:p|row)>", "\n", xml)
+            xml = re.sub(r"<(?:w:tab|w:br)[^>]*/>", " ", xml)
+            parts.append(re.sub(r"<[^>]+>", "", xml))
+    # html.unescape also decodes numeric entities such as &#64; (@)
+    return html.unescape("\n".join(parts))
+
+
+def _tag_to_attrs(m: re.Match[str]) -> str:
+    # keep attribute values (href="mailto:...", title=...): they can hold PII
+    vals = re.findall(r"=\s*(?:\"([^\"]*)\"|'([^']*)')", m.group(0))
+    return " " + " ".join(a or b for a, b in vals) + " "
+
+
+def _markup_text(path: str) -> str:
+    text = read_text_file(path)
+    text = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", text)
+    text = re.sub(r"(?i)<br\s*/?>|</(?:p|div|li|tr|h[1-6])>", "\n", text)
+    text = re.sub(r"<[^>]+>", _tag_to_attrs, text)
+    return html.unescape(text)
+
+
+def read_text(path: str) -> str | None:
+    ext = os.path.splitext(path)[1].lower()
+    if ext in OOXML_EXTS:
+        return _ooxml_text(path)
+    if ext in MARKUP_EXTS:
+        return _markup_text(path)
+    if ext in TEXT_EXTS:
+        return read_text_file(path)
+    return None
+
+
+def load_roster(path: str) -> list[str]:
+    names = []
+    for line in read_text_file(path).splitlines():
+        n = unicodedata.normalize("NFKC", line).strip()
+        if len(re.sub(r"\s", "", n)) >= 2 and not n.startswith("#"):
+            names.append(n)
+    return names
+
+
+def read_text_file(path: str) -> str:
+    with open(path, "rb") as f:
+        raw = f.read()
+    for enc in ("utf-8-sig", "cp950", "utf-16"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", "replace")
+
+
+def roster_patterns(names: list[str]) -> list[re.Pattern[str]]:
+    pats = []
+    for n in names:
+        chars = [c for c in n if not c.isspace()]
+        pats.append(re.compile(r"\s*".join(re.escape(c) for c in chars), re.IGNORECASE))
+    return pats
+
+
+def find_hits(text: str, roster_pats: list[re.Pattern[str]]) -> list[tuple[int, str]]:
+    norm = unicodedata.normalize("NFKC", text)
+    hits: list[tuple[int, str]] = []
+    seen: set[tuple[int, int]] = set()
+
+    def add(m: re.Match[str], kind: str) -> None:
+        key = (m.start(), m.end())
+        if key in seen:
+            return
+        seen.add(key)
+        hits.append((norm.count("\n", 0, m.start()) + 1, kind))
+
+    for kind, pat in _PATTERNS:
+        for m in pat.finditer(norm):
+            add(m, kind)
+    for pat in roster_pats:
+        for m in pat.finditer(norm):
+            add(m, "名冊上的名字")
+    return sorted(hits)
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(
+        prog="check_residual",
+        description="Second-pass leak check on deid clean outputs; prints line numbers and kinds only.")
+    p.add_argument("--roster", metavar="PATH", help="名冊.txt (one full name per line)")
+    p.add_argument("files", nargs="+")
+    args = p.parse_args(argv)
+
+    roster_pats: list[re.Pattern[str]] = []
+    if args.roster:
+        if not os.path.isfile(args.roster):
+            print(f"REFUSED=ROSTER_NOT_FOUND {os.path.basename(args.roster)}")
+            return 2
+        roster_pats = roster_patterns(load_roster(args.roster))
+
+    total = 0
+    refused = 0
+    skipped = 0
+    for fp in args.files:
+        name = os.path.basename(fp)
+        reason = refuse_reason(fp)
+        if reason:
+            print(f"REFUSED=NOT_CLEAN_OUTPUT {name}：{reason}")
+            refused += 1
+            continue
+        if not os.path.isfile(fp):
+            print(f"REFUSED=FILE_NOT_FOUND {name}")
+            refused += 1
+            continue
+        ext = os.path.splitext(fp)[1].lower()
+        try:
+            text = read_text(fp)
+        except (OSError, zipfile.BadZipFile) as exc:
+            print(f"REFUSED=UNREADABLE {name}：{type(exc).__name__}")
+            refused += 1
+            continue
+        if text is None:
+            note = "圖片或 PDF，請本人目視" if ext in SKIP_EXTS else "不支援的格式"
+            print(f"SKIPPED {name}：{note}")
+            skipped += 1
+            continue
+        hits = find_hits(text, roster_pats)
+        # Office files: the number counts paragraphs/rows across all XML parts
+        # (body, headers, metadata), so it is a pointer, not an exact line.
+        unit = "para" if ext in OOXML_EXTS else "line"
+        for line, kind in hits:
+            print(f"RESIDUAL file={name} {unit}={line} kind={kind}")
+        print(f"CHECKED {name} hits={len(hits)}")
+        total += len(hits)
+
+    print(f"RESIDUAL_TOTAL={total}")
+    if skipped:
+        # skipped files were not verified: never report them as a pass
+        print(f"UNCHECKED={skipped}")
+    if refused:
+        return 2
+    if total:
+        return 1
+    return 3 if skipped else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_SCRIPTS_CHECK_RESIDUAL_PY_60A8BF3C9C
 
 # deid/scripts/install_deid.sh
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/install_deid.sh")"
@@ -15402,6 +15653,205 @@ fi
 bash "$WORK/deid-installer/install.sh"
 AGENT_LAZYPACK_DEID_SCRIPTS_INSTALL_DEID_SH_CA9541B273
 chmod +x "{{SYNC_ROOT}}/skills/deid/scripts/install_deid.sh"
+
+# deid/scripts/tests/test_check_residual.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_check_residual.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_check_residual.py" <<'AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_CHECK_RESIDUAL_PY_1C9A6D16E5'
+"""check_residual.py 的測試。全部用合成假資料（虛構姓名、格式正確但虛構的號碼）。
+
+執行：python3 -m unittest discover -s scripts/tests（在 deid 技能資料夾）
+"""
+import contextlib
+import io
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import check_residual as cr  # noqa: E402
+
+FAKE_ID = "F129045678"
+FAKE_NAME = "林曉薇"
+
+
+def run(argv):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = cr.main(argv)
+    return rc, buf.getvalue()
+
+
+class CheckResidualTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, text):
+        p = os.path.join(self.d, name)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(text)
+        return p
+
+    def test_clean_file_passes(self):
+        p = self.write("a_去識別化.txt", "[人名A]的手機[電話①]，身分證[身分證①]。\n血壓 132/85。")
+        rc, out = run([p])
+        self.assertEqual(rc, 0)
+        self.assertIn("RESIDUAL_TOTAL=0", out)
+
+    def test_engine_misses_are_caught(self):
+        text = "\n".join([
+            "全形：Ｆ１２９０４５６７８",
+            "小寫：f129045678",
+            "錯誤檢查碼：F129045670",
+            "國碼：+886 937 216 485",
+            "國碼無加號：886937216485",
+            "國碼市話：+886-2-2736-1948",
+            "信箱：A.B@example.com",
+        ])
+        p = self.write("b_去識別化.md", text)
+        rc, out = run([p])
+        self.assertEqual(rc, 1)
+        lines = [ln for ln in out.splitlines() if ln.startswith("RESIDUAL file=")]
+        self.assertEqual(len(lines), 7)
+        self.assertEqual({int(ln.split("line=")[1].split()[0]) for ln in lines},
+                         {1, 2, 3, 4, 5, 6, 7})
+
+    def test_output_never_contains_values(self):
+        p = self.write("c_去識別化.txt", f"{FAKE_ID} +886 937 216 485 林 曉 薇")
+        r = self.write("roster.txt", FAKE_NAME + "\n")
+        rc, out = run(["--roster", r, p])
+        self.assertEqual(rc, 1)
+        for v in (FAKE_ID, "937 216 485", "林", "曉薇"):
+            self.assertNotIn(v, out)
+
+    def test_roster_name_with_space_or_newline(self):
+        p = self.write("d_去識別化.txt", "甲：林 曉 薇\n乙：林曉\n薇\n丙：[人名A]")
+        r = self.write("roster.txt", f"{FAKE_NAME}\nYa-Ting Cheng\n")
+        rc, out = run(["--roster", r, p])
+        self.assertEqual(rc, 1)
+        self.assertEqual(out.count("名冊上的名字"), 2)
+
+    def test_plain_roster_name_is_caught(self):
+        p = self.write("d2_去識別化.txt", f"受訪者{FAKE_NAME}今天來了")
+        r = self.write("roster.txt", FAKE_NAME + "\n")
+        rc, out = run(["--roster", r, p])
+        self.assertEqual(rc, 1)
+        self.assertIn("kind=名冊上的名字", out)
+
+    def test_roster_english_name_case_insensitive(self):
+        p = self.write("e_去識別化.txt", "contact YA-TING CHENG today")
+        r = self.write("roster.txt", "Ya-Ting Cheng\n")
+        rc, _ = run(["--roster", r, p])
+        self.assertEqual(rc, 1)
+
+    def test_refuses_original_map_and_restored(self):
+        for name in ("原檔.txt", "對照表_勿上傳AI_20261129.xlsx", "a_去識別化_還原.txt"):
+            p = self.write(name, FAKE_ID)
+            rc, out = run([p])
+            self.assertEqual(rc, 2, name)
+            self.assertIn("REFUSED=NOT_CLEAN_OUTPUT", out)
+            self.assertNotIn(FAKE_ID, out)
+
+    def test_missing_roster_and_missing_file(self):
+        p = self.write("f_去識別化.txt", "ok")
+        rc, out = run(["--roster", os.path.join(self.d, "nope.txt"), p])
+        self.assertEqual(rc, 2)
+        self.assertIn("REFUSED=ROSTER_NOT_FOUND", out)
+        rc, out = run([os.path.join(self.d, "gone_去識別化.txt")])
+        self.assertEqual(rc, 2)
+        self.assertIn("REFUSED=FILE_NOT_FOUND", out)
+
+    def test_docx_text_is_scanned(self):
+        p = os.path.join(self.d, "g_去識別化.docx")
+        body = ('<w:document xmlns:w="w"><w:body>'
+                '<w:p><w:r><w:t>[人名A]</w:t></w:r></w:p>'
+                '<w:p><w:r><w:t>+886-918-</w:t></w:r><w:r><w:t>552-731</w:t></w:r></w:p>'
+                '</w:body></w:document>')
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr("word/document.xml", body)
+        rc, out = run([p])
+        self.assertEqual(rc, 1)
+        self.assertIn("para=2 kind=國碼電話", out)
+
+    def test_image_is_skipped_not_passed_silently(self):
+        p = os.path.join(self.d, "h_去識別化.png")
+        with open(p, "wb") as f:
+            f.write(b"\x89PNG")
+        rc, out = run([p])
+        self.assertEqual(rc, 3)
+        self.assertIn("SKIPPED", out)
+        self.assertIn("UNCHECKED=1", out)
+
+    def test_unsupported_formats_are_unchecked_not_pass(self):
+        for name in ("j_去識別化.pdf", "j_去識別化.rtf", "j_去識別化.doc", "j_去識別化.xls"):
+            p = self.write(name, "x")
+            rc, out = run([p])
+            self.assertEqual(rc, 3, name)
+            self.assertIn("UNCHECKED=1", out)
+
+    def test_skipped_plus_clean_is_still_unchecked(self):
+        a = self.write("k_去識別化.txt", "[人名A]")
+        b = self.write("k_去識別化.rtf", "x")
+        rc, out = run([a, b])
+        self.assertEqual(rc, 3)
+        self.assertIn("RESIDUAL_TOTAL=0", out)
+        self.assertIn("UNCHECKED=1", out)
+
+    def test_hit_wins_over_skipped(self):
+        a = self.write("l_去識別化.txt", FAKE_ID)
+        b = self.write("l_去識別化.rtf", "x")
+        rc, out = run([a, b])
+        self.assertEqual(rc, 1)
+        self.assertIn("UNCHECKED=1", out)
+
+    def test_refused_wins_over_hit(self):
+        a = self.write("m_去識別化.txt", FAKE_ID)
+        rc, _ = run([a, os.path.join(self.d, "原檔.txt")])
+        self.assertEqual(rc, 2)
+
+    def test_html_and_xml_are_checked(self):
+        h = self.write("n_去識別化.html",
+                       '<html><body><p>[人名A]</p><a href="mailto:x.y@example.com">寄信</a>'
+                       "<p>F&#49;29045678</p><script>var a='0912345678'</script></body></html>")
+        rc, out = run([h])
+        self.assertEqual(rc, 1, out)
+        kinds = [ln.split("kind=")[1] for ln in out.splitlines() if ln.startswith("RESIDUAL file=")]
+        self.assertIn("Email", kinds)
+        self.assertIn("身分證或居留證樣式", kinds)
+        self.assertNotIn("手機", kinds)  # script content is ignored
+        x = self.write("n_去識別化.xml", "<r><v>+886-937-216-485</v></r>")
+        rc, out = run([x])
+        self.assertEqual(rc, 1)
+        self.assertIn("kind=國碼電話", out)
+
+    def test_docx_numeric_entity_email_is_caught(self):
+        p = os.path.join(self.d, "o_去識別化.docx")
+        body = ('<w:document xmlns:w="w"><w:body>'
+                '<w:p><w:r><w:t>a&#64;b.com &#x46;129045678</w:t></w:r></w:p>'
+                '</w:body></w:document>')
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr("word/document.xml", body)
+        rc, out = run([p])
+        self.assertEqual(rc, 1)
+        self.assertIn("kind=Email", out)
+        self.assertIn("kind=身分證或居留證樣式", out)
+
+    def test_codes_and_dates_are_not_flagged(self):
+        p = self.write("i_去識別化.csv",
+                       "姓名,電話,日期,金額\n[人名A],[電話④],2026/11/29,12345678\n")
+        rc, out = run([p])
+        self.assertEqual(rc, 0, out)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_CHECK_RESIDUAL_PY_1C9A6D16E5
 
 test -f "{{SYNC_ROOT}}/skills/deid/SKILL.md" && echo "deid installed for Codex, Claude, and AntiGravity"
 ````

@@ -881,8 +881,8 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.23.0"
-  last-updated: "2026-11-27"
+  version: "0.23.1"
+  last-updated: "2026-11-29"
 ---
 
 # 影音素材工具箱
@@ -1025,7 +1025,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
 - 去人聲一律這樣做（2026-11-13 作者指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
 - 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）；不營利但這台跑不了 YuE2（例如使用者不同意下載）而 ACE-Step 能跑時，改用 ACE-Step 並在回報寫明原因。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。Apple Silicon Mac 用 `media_kit.py song --engine` 指定模型，不指定就停：`yue2` 是社群 MLX 移植版 mlx-Yue（2026-11-26 接上，Mac 不再算跑不了 YuE2），參數照上游 14 版；`acestep` 的伺服器自己開、做完自己關，固定用本機已有的 LM，不會再偷偷下載模型。MiniMax Music 3 不用在唱詞歌（2026-11-26 決定照上游）。細節見 [references/song-vocals.md](references/song-vocals.md)。
-- Breeze TTS 2 只用在短劇的角色參考音（照上游 `voices` 階段：句子是角色的 `voice_sample`、描述是 `voice_design`、seed 用 `voice_<角色>`、預設 7，cfg 4）。`voice_design` 要寫明性別與年齡，沒寫就停下來問。設計出來的聲音由使用者試聽決定，不替使用者挑；不拿它當 Ming、Drama 3 或 `voice-reply` 旁白的參考音（2026-11-26 決定）。這段錄音之後若要當 BreezyVoice 的參考，內容要和 `voice_sample` 一字不差，聽寫念歪就換 seed（film.json `seeds` 加 `voice_<角色>`）刪檔重做。授權：權重與產出都只限研究與非商業使用，也不能拿產出訓練其他模型；營利作品改用本人同意、自己有權利的錄音。
+- Breeze TTS 2 只用在短劇的角色參考音（照上游 `voices` 階段：句子是角色的 `voice_sample`、描述是 `voice_design`、seed 用 `voice_<角色>`、預設 7，cfg 4）。`voice_design` 要寫明性別與年齡，沒寫就停下來問（`voice-design` 與 `film_mac.py` 的參考音階段都會以 `STOP：` 擋下）。設計出來的聲音由使用者試聽決定，不替使用者挑；不拿它當 Ming、Drama 3 或 `voice-reply` 旁白的參考音（2026-11-26 決定）。這段錄音之後若要當 BreezyVoice 的參考，內容要和 `voice_sample` 一字不差，聽寫念歪就換 seed（film.json `seeds` 加 `voice_<角色>`）刪檔重做。授權：權重與產出都只限研究與非商業使用，也不能拿產出訓練其他模型；營利作品改用本人同意、自己有權利的錄音。
 - MiniMax Music 3 只做純器樂配樂（照上游 `music_scenes.py`）：`media_kit.py score` 的歌詞欄放約 14 個 `[Instrumental]` 標籤、caption 寫明不要人聲，做 3 版後用人聲分離挑人聲殘留最低的那版（夾著像人聲的長音會蓋過台詞）；比需要的短時由後製循環接上。`code-animation-video` 沒有音訊時優先用它，不能用（不是 Apple Silicon Mac 又沒有上游 runtime、沒裝且使用者不同意下載、記憶體不夠）才用自己的 `synth_score.py`（2026-11-26 決定）；其他場合照 `knowledge/music-generation-options.md` 的方案表讓使用者選。授權：公開發布要清楚標示是 AI 生成，不論營利與否；營利作品另要在畫面或片尾標示「MiniMax-Music3」。
 - 本機生圖用 Qwen-Image 2.1（官方權重，載入時量化成 8-bit），預設 50 步照上游；只能非商業使用，營利用途不用，交付寫明。要角色長相穩定時照上游練角色 LoRA（`lora-dataset`＋`lora-train`，生圖加 `--lora`，不烘進模型），見 [references/components.md](references/components.md)〈角色 LoRA 訓練〉。`image` 只畫新圖，要沿用某張圖裡的人或物改用 `edit`。ACE-Step 伺服器開著時會停下來。
 - 本機 H3（Apple Silicon、64GB）：節點圖照上游 `h3_shot.py`，預設 DMAD 4 步，只有骨架舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿才加 `--full14`（2026-11-26 決定照上游，這台實測 4 步和 14 步畫面幾乎一樣、快約 45%）。寬高要是 32 的倍數。提示詞用上游官方六段格式，範本、編號規則、實測與踩坑都在 [references/h3-local.md](references/h3-local.md)。上游其他 H3 工具一律經 `h3_upstream.py` 跑（送出前把 NVIDIA 權重與注意力節點換成 Mac 可用的），不自己重寫節點圖；舞蹈與打鬥用白模動作參考，換角色用 `h3_edit`，遠景小臉在放大前用 `face_refine`。授權排除美國、歐盟、英國、南韓，公開要標示 AI 生成。
@@ -1231,7 +1231,7 @@ media-asset-kit/
 - 來源：官方權重 `Qwen/Qwen-Image-2.1`（約 33GB），放在 `mflux/models/qwen-image-2.1`，由 mflux 的 `mflux-generate-qwen-2.1` 載入時量化成 8-bit；和本機改圖共用 `mflux/venv`。
 - 參數：預設 50 步（上游 `tools/gen_image.py` 的做法：50 步加上像攝影師描述的長提示詞，最接近雲端 Image 2.5）；寬高自動取 16 的倍數；不把提示詞寫進 PNG；離線執行。
 - 實測（2026-11-26，Mac mini M5 Pro 64GB）：1024×1024、40 步約 2 分鐘、峰值 MLX 記憶體 24GB；512×512、20 步 18 秒。
-- 用途：`image-generator` 的本機生圖路線，以及短劇 `codex_frames.py --engine qwen`／`--fallback qwen` 補畫定妝照與場景母版（首幀用本機改圖）。上游提醒：不要直接拿 Qwen-Image 2.1 附參考圖做首幀，人物會都變成正面置中；附參考圖的首幀用 Qwen-Image-Edit。
+- 用途：`image-generator` 的本機生圖路線，以及短劇 `codex_frames.py --engines …,qwen`（使用者同意換到本機 Qwen 才加；`--engine`／`--fallback` 是舊參數）補畫定妝照與場景母版（首幀用本機改圖）。上游提醒：不要直接拿 Qwen-Image 2.1 附參考圖做首幀，人物會都變成正面置中；附參考圖的首幀用 Qwen-Image-Edit。
 - 授權：mflux MIT；Qwen-Image 2.1 是 Qwen RESEARCH LICENSE，只限研究與非商業使用。
 
 ## 角色 LoRA 訓練（Apple Silicon）
@@ -1468,7 +1468,7 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 - 判讀上要注意的：成片的 `flashcheck.py` 加 `--thr 3`（上游逐鏡模式判定全圖閃的跳幅）和時間軸（剪接點前後 2 格不算），標頭的影格數大於 0 就要人看；短片的時間軸從 `out/post/edl.json` 轉，`framecheck.py` 也帶。`review.py` 的報告比成片舊就當沒跑（上游失敗只印 ⚠）；色度雜訊只算標 `WARN` 的鏡。片的 `review` 沒跑時，剪接關的自審等它跑完才做。BreezyVoice 念的台詞沒有比對分數，聽寫和原文不一樣就列出來。片有台詞卻找不到聲音檔，列要修。嘴部量測沒跑成、`voice_diff.py` 少了 `campplus.onnx` 聲紋模型，都列要人看（驗收紀錄寫「沒量」），不擋片。
 - STUTTER（每 4 格停一格）照上游用 `stutter.py fix` 修（光流補格，聲音不動）：原檔留在同一鏡的 `clip_before_stutter_fix.mp4`，修好的檔記在 `clip_stutter_fixed.json`（雜湊），之後重跑自審不會把原檔蓋掉；重拍出新的一條時，新的那條就是原檔。修完再查一次，還在的列為要修。
 - `--through-gates` 只在使用者這次明說「直接做到好」時加，同意只算那一次；每一關的自審照跑，要修的照樣停，要人看的寫在報告，交片前一定要看完。
-- 修完、重拍完用 `qa <片資料夾> <關卡>` 重跑那一關的自審（片：`voices`、`frames`、`h3`、`cut`；對決：`songs`、`audio`、`frames`、`h3`、`cut`）。已經交出去、不要再動的片加 `--check-only`，不修 STUTTER、不改任何片段。Colab 做好、同步回這台的片也能直接跑 `qa`（不需要顯卡的工具）。
+- 修完、重拍完用 `qa <片資料夾> <關卡>` 重跑那一關的自審（片：`voices`、`frames`、`h3`、`cut`；對決：`songs`、`audio`、`frames`、`h3`、`cut`）。已經交出去、不要再動的片加 `--check-only`，不修 STUTTER、不改任何片段；但報告照樣重寫（`out/review/qa/` 與各工具自己的輸出，例如 `out/review/clipcheck.json`，數字可能在小數點後差一點），所以要證明片沒被動過時，在 APFS 複本（`cp -cR <片> <暫存>/`，幾乎不佔空間）上跑，原資料夾前後算雜湊比對（2026-11-29 實測：h3 關卡重寫 5 個報告檔，片段一個都沒變）。Colab 做好、同步回這台的片也能直接跑 `qa`（不需要顯卡的工具）；片資料夾裡要有範本程式（`finger_sheet.py`、`poly_check.py` 等），缺的那支算沒跑成，`qa` 不拿上游範本裡那份來跑（那份會審、也會寫進上游資料夾的 `out/`，2026-11-29 修正）。
 - 版本：`run … --ver N`。對決把 `--ver` 交給上游（成片檔名帶 `_vN`、接觸表 `fc_vN`）；短片的範本沒有版號，`film_mac` 在 `cut` 之後把成片與手機版、自審之後把 `out/review/qa/` 複製到 `out/versions/v<N>/`（沒給 `--ver` 是 v1，`--ver 0` 也算），下一版不會蓋掉上一版。`v<N>` 裡已經有另一版成片時（同一個版號重剪），這一版放 `v<N>-2`、`v<N>-3`…，舊的不覆蓋；上游剪到一半的 `*_f.mp4`、`.lock` 不算版本。
 - 其他防護：短片的台詞是 voice-reply 產生的（有 `out/voice/vr/manifest.json`）時，含 `voices` 的 `run` 會擋下，`h3` 之後的階段要先過 `film_voice_reply.py check`（跟 `colab film` 一樣）。對決的 `image_backend` 是 `img25`（OpenAI 付費生圖）時，畫圖的階段先擋下，使用者同意張數與費用才加 `--allow-img25`。短片的片尾名單會依實際紀錄補上 Ming、真人錄音、`vc_swap` 換字、H3 FaceRefine。
 - Mac 上的差異：
@@ -1546,7 +1546,7 @@ python3 "$F" tool [--py voice|h3] [--comfy] <片資料夾> <腳本> [參數…]
 ## 踩坑
 
 - **`push_end`（尾幀推）中途被打斷**：上游換檔的那一兩秒被強制結束、又剛好碰上雲端同步搬檔，下次開跑可能判斷不出狀態而停下。這時先別刪 `.old_*`、`push_pass2_*`、`push_fixed_new_*`，逐檔確認哪一份是新片；macOS 上換名做到一半，同一份檔會留下兩個名字，下次開跑會停下等人確認。不要手改 `push_dryrun/` 裡的檔（試跑會重寫）；同一個輸出資料夾一次只跑一個工作；`push_end` 只用在只有首幀的單鏡。
-- **首幀突然變得很慢**：看 `<片>/out/codex/gen_image.jsonl`，`engine` 變成 `qwen-edit`／`qwen-image` 就是雲端兩條都失敗、退到本機（2026-11-27 起 `cloud_fail` 欄寫原因，執行記錄也會印）。同一天晚上改成：`--engines` 預設只有 `codex`，雲端失敗時整場停下、最後一行 `ASK：…`，問過使用者才往 Gemini、本機 Qwen 換，不會再自己退到本機。那晚遇到的三種：Codex 的登入被撤銷（`token_revoked`，要在 Mac 重新 `codex login`，Agent 不代登）、Codex 方案的用量上限（重新登入後又畫了 11 張就到頂，log 寫幾點恢復）、Gemini 當天的生圖額度用完（429，幾小時後自動恢復）。原因現在由 `codex_image.py` 從 log 讀出來，連恢復時間一起寫進 `cloud_fail`。49 鏡的長片光首幀就可能用完一天的雲端額度：分兩天跑，或等額度恢復。本機畫的首幀那晚 11 張裡有 9 張要重畫（錯亂拼貼、鏡距不對、沒有擂台），所以不要直接接著做 H3：先停在 `frames` 看總覽圖，換圖做法見 rap-battle〈整場一次排到底，首幀那一關會被跳過〉。本機 Qwen 的首幀有 3 張參考圖時每張約 29 分鐘、沒參考圖約 4 分鐘；流程每張都會先試雲端，恢復後自動改回，不必重跑。開長片之前先各試畫一張確認兩條雲端都通。
+- **首幀突然變得很慢**：看 `<片>/out/codex/gen_image.jsonl`，`engine` 變成 `qwen-edit`／`qwen-image` 就是雲端兩條都失敗、退到本機（2026-11-27 起 `cloud_fail` 欄寫原因，執行記錄也會印）。同一天晚上改成：`--engines` 預設只有 `codex`，雲端失敗時整場停下、最後一行 `ASK：…`，問過使用者才往 Gemini、本機 Qwen 換，不會再自己退到本機。那晚遇到的三種：Codex 的登入被撤銷（`token_revoked`，要在 Mac 重新 `codex login`，Agent 不代登）、Codex 方案的用量上限（重新登入後又畫了 11 張就到頂，log 寫幾點恢復）、Gemini 當天的生圖額度用完（429，幾小時後自動恢復）。原因現在由 `codex_image.py` 從 log 讀出來，連恢復時間一起寫進 `cloud_fail`。49 鏡的長片光首幀就可能用完一天的雲端額度：分兩天跑，或等額度恢復。本機畫的首幀那晚 11 張裡有 9 張要重畫（錯亂拼貼、鏡距不對、沒有擂台），所以不要直接接著做 H3：先停在 `frames` 看總覽圖，換圖做法見 rap-battle〈歌〉的「整場一次排到底，人工關卡和自審都被跳過」。本機 Qwen 的首幀有 3 張參考圖時每張約 29 分鐘、沒參考圖約 4 分鐘；流程每張都會先試雲端，恢復後自動改回，不必重跑。開長片之前先各試畫一張確認兩條雲端都通。
 - **ffmpeg 9 拿掉了 `-filter_complex_script`**（這台是 ffmpeg 9.0.2）：自己寫指令時改用 `-/filter_complex <檔>`。
 - **H3 一次只跑一件**：同時跑本機 Qwen、Drama 3、Music 3、YuE2、LoRA 訓練或另一支 H3 會搶記憶體，見 [h3-local.md](h3-local.md)〈實測〉。
 - **mlx-Yue 遇到 `PYTORCH_ENABLE_MPS_FALLBACK=1` 或 `PYTORCH_MPS_FAST_MATH=1` 會拒絕執行**（不是它驗證過的執行方式）；H3 需要前者，所以 `media_kit.py song --engine yue2` 啟動 YuE2 前一律拿掉這兩個與做片的修補設定。
@@ -2040,9 +2040,40 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
+
+# A designed voice must say who is speaking (the skill's rule: gender and age written out, never guessed).
+_PERSON = r"(?:man|woman|men|women|lady|ladies|gentleman|gentlemen|guy|person|people|voice|narrator|speaker|grandpa|grandma)"
+GENDER = re.compile(
+    r"\b(?:male|female|man|woman|men|women|boys?|girls?|guys?|lady|ladies|gentleman|gentlemen|masculine|feminine|"
+    r"he|she|his|her|him|mother|father|mom|dad|grandma|grandpa|grandmother|grandfather|aunt|uncle)\b|"
+    r"[男女他她]|阿姨|叔叔|伯伯|阿伯|爸爸|媽媽|爺爺|奶奶|阿公|阿嬤|外婆|外公|哥哥|姐姐|姊姊|弟弟|妹妹|先生|小姐|太太",
+    re.IGNORECASE)
+AGE = re.compile(
+    r"\d+\s*-?\s*(?:year|yr)s?[- ]old|\baged \d+|"
+    r"\b(?:early |mid |late |mid-)?(?:teens|twenties|thirties|forties|fifties|sixties|seventies|eighties|\d0s)\b|"
+    r"\b(?:teen(?:age|ager)?s?|young|younger|elderly|middle-aged|child|children|kids?|adults?|toddler|infant)\b|"
+    rf"\b(?:old|older|senior) {_PERSON}\b|"
+    r"(?:\d+|[一二三四五六七八九十]+)\s*(?:多|來)?歲|年輕|中年|老年|年長|少年|少女|小孩|孩子|兒童|孩童|童聲|"
+    r"青年|小朋友|成年|成人|老人|老先生|老太太|老婦|老伯",
+    re.IGNORECASE)
+
+
+def design_gaps(jobs: list[dict], only_refs: bool = False) -> list[str]:
+    """Names of designed-voice jobs whose description leaves out the gender or the age. only_refs: check just the
+    character reference voices (ref_*), as upstream's offline answer key (tw_*) is a neutral reading voice."""
+    gaps = []
+    for job in jobs:
+        text = job.get("instruction") or ""
+        if not text or job.get("ref_audio") or (only_refs and not str(job.get("name", "")).startswith("ref_")):
+            continue
+        lack = [w for w, rx in (("性別", GENDER), ("年齡", AGE)) if not rx.search(text)]
+        if lack:
+            gaps.append(f"{job.get('name')}（缺{'、'.join(lack)}）")
+    return gaps
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -2057,6 +2088,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--jobs", type=Path, required=True)
     args = p.parse_args(argv)
     spec = json.loads(args.jobs.read_text(encoding="utf-8-sig"))
+    gaps = design_gaps(spec["jobs"], only_refs=True)
+    if gaps:
+        print(f"STOP：角色聲音描述沒寫明性別或年齡：{'、'.join(gaps)}。照 film.json／battle.json 的 voice_design 補上再跑，不猜。",
+              flush=True)
+        return 2
     out = (args.jobs.parent / spec["out_dir"]).resolve()
     out.mkdir(parents=True, exist_ok=True)
 
@@ -2500,7 +2536,8 @@ tools they call are swapped for what this toolkit has here.
       --allow-img25                 a battle with image_backend img25 (paid OpenAI images): only after the user agreed
                                     to the count and the cost
   python3 film_mac.py qa <folder> <gate> [--check-only]     run upstream's self-checks for one gate again
-                                                            (frames, h3, cut; a battle also audio); --check-only does not
+                                                            (film: frames voices h3 cut; battle: songs audio frames h3
+                                                            cut); --check-only does not
                                                             mend STUTTER clips, so a finished film stays as it is
   python3 film_mac.py tool [--py voice|h3] [--comfy] <folder> <script> [args ...]
                                                             (film_mac's own options go BEFORE the folder; everything
@@ -3090,6 +3127,20 @@ def keep_version(folder: Path, kind: str, ver: int, qa_only: bool = False, dst: 
     return dst
 
 
+def qa_script(folder: Path, kind: str, name: str, env: dict, up: Path) -> Path | None:
+    """find_script for `qa`, minus upstream's template folder: a template tool (finger_sheet.py, poly_check.py ...)
+    works on the out/ next to itself, so run from there it would review, and write into, upstream's copy instead of
+    this film. `run` copies the template's scripts into the folder first; `qa` must not change the folder, so a
+    missing one is reported as not run (the gate then says it must be fixed)."""
+    path = find_script(folder, kind, name, env, up)
+    template = (up / "pipeline" / KINDS[kind]["template"]).resolve()
+    if path and path.resolve().parent == template:
+        print(f"[film_mac] 片資料夾沒有範本程式 {name}：上游範本裡那份會審上游資料夾的 out/，不拿來跑"
+              f"（先 film_mac.py run <片> 的任一階段，會把範本程式複製進來）", flush=True)
+        return None
+    return path
+
+
 def find_script(folder: Path, kind: str | None, name: str, env: dict, up: Path) -> Path | None:
     """A script by name: a path, this toolkit's stand-in (film_mac_tools/, e.g. the battle's resing_lines.py), the film
     folder (the battle's own tools), this Mac's tools folder, upstream's template."""
@@ -3114,7 +3165,7 @@ def cmd_qa(args, home: Path) -> int:
         return 2
     up = home / "h3" / "upstream"
     env = build_env(home, up, mac_json(folder, kind, up), "codex", None, edge=False)
-    found = qa.run_gate(folder, kind, args.gate, env, lambda name: find_script(folder, kind, name, env, up),
+    found = qa.run_gate(folder, kind, args.gate, env, lambda name: qa_script(folder, kind, name, env, up),
                         fix_stutter=not args.check_only)
     qa.print_summary(folder, args.gate, found)
     return 5 if any(x.verdict == "fix" for x in found) else 0
@@ -4103,7 +4154,9 @@ def run_gate(folder: Path, kind: str, gate: str, env: dict, tool_path, fix_stutt
     elif gate == "cut":
         film = film_file(folder, kind)
         if not film:
-            return [Result("film", "fix", "out/cut 沒有成片")]
+            out = [Result("film", "fix", "out/cut 沒有成片")]
+            write_report(folder, kind, gate, out)   # replace an older cut.md that may still say it passed
+            return out
         if kind == "film":
             out += r.review_json()
             out.append(r.pron_guard())
@@ -4415,6 +4468,9 @@ PATCHES = [
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
     if len(argv) != 1:
         print(__doc__.strip().splitlines()[-1].strip())
         return 2
@@ -6796,7 +6852,7 @@ def cmd_install(args: argparse.Namespace) -> int:
     home = args.home
     names = [c for c in COMPONENTS if c not in BIG_COMPONENTS] if "all" in args.components else args.components
     if "all" in args.components:
-        print("（drama3、breezetts、music3、yue2、acestep、qwenedit、qwenimage、upscale、h3local、h3motion、h3facerefine、vcswap、loratrain 要下載 1–42GB，不含在 all 裡；要裝就另外指名。）")
+        print("（drama3、breezetts、music3、yue2、acestep、qwenedit、qwenimage、upscale、h3local、h3motion、h3facerefine、vcswap、loratrain 要下載約 1–47GB，不含在 all 裡；要裝就另外指名。）")
     folders = {"drama3": home / "drama3", "breezetts": home / "breeze-tts2", "music3": home / "music3", "yue2": home / "yue2", "acestep": home / "ace-step",
                "qwenedit": qwen_model_dir(home), "qwenimage": qwen_image_dir(home), "upscale": home / "flashvsr",
                "h3local": home / "h3", "h3motion": home / "h3" / "models", "h3facerefine": home / "h3" / "models",
@@ -7023,6 +7079,13 @@ def voice_design(home: Path, *, description: str | None = None, text: str | None
         dst = Path(out).expanduser().resolve()
         jobs = [{"name": dst.stem, "text": text, "instruction": description, "seed": seed, "cfg": cfg}]
         out_dir = dst.parent
+    sys.path.insert(0, str(HERE))
+    from breeze_tts import design_gaps
+    gaps = design_gaps(jobs)
+    if gaps:
+        shutil.rmtree(work, ignore_errors=True)
+        print(f"STOP：聲音描述沒寫明性別或年齡：{'、'.join(gaps)}（先問使用者，不猜）。")
+        return 2
     out_dir.mkdir(parents=True, exist_ok=True)
     spec = work / "jobs.json"
     spec.write_text(json.dumps({"out_dir": str(out_dir), "jobs": jobs}, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -10933,6 +10996,188 @@ class SubtitlesKeepHandEdits(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_REVIEW_FIXES_PY_809001C764
+
+# media-asset-kit/tests/test_small_fixes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_small_fixes.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_small_fixes.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SMALL_FIXES_PY_A7F9328179'
+"""Regression tests for the 2026-11-29 self-check: the cut gate never leaves an older passing report behind when the
+film is missing, h3_gguf_patch.py answers --help instead of treating it as a folder, and film_mac's help lists the
+gates `qa` really accepts; a designed reference voice without gender or age stops before synthesis."""
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import film_mac  # noqa: E402
+import film_mac_qa as qa  # noqa: E402
+import h3_gguf_patch  # noqa: E402
+
+
+class CutGateWithoutFilm(unittest.TestCase):
+    def test_stale_passing_report_is_replaced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "battle.json").write_text("{}", encoding="utf-8")
+            report = folder / "out" / "review" / "qa" / "cut.md"
+            report.parent.mkdir(parents=True)
+            report.write_text("| preflight | 通過 | old run |  |\n", encoding="utf-8")
+            found = qa.run_gate(folder, "battle", "cut", {}, lambda n: None)
+            self.assertEqual([(x.name, x.verdict) for x in found], [("film", "fix")])
+            text = report.read_text(encoding="utf-8")
+            self.assertIn("要修", text)
+            self.assertNotIn("old run", text)
+
+
+class GgufPatchHelp(unittest.TestCase):
+    def test_help_prints_usage_and_succeeds(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = h3_gguf_patch.main(["--help"])
+        self.assertEqual(code, 0)
+        self.assertIn("h3_gguf_patch.py <ComfyUI-GGUF folder>", buf.getvalue())
+        self.assertNotIn("STOP", buf.getvalue())
+
+    def test_missing_folder_still_stops(self):
+        buf = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(buf):
+            code = h3_gguf_patch.main([str(Path(tmp) / "nope")])
+        self.assertEqual(code, 1)
+        self.assertIn("STOP", buf.getvalue())
+
+
+class HelpListsRealGates(unittest.TestCase):
+    def test_every_qa_gate_is_named_in_the_help(self):
+        doc = " ".join(film_mac.__doc__.split())
+        for kind in ("film", "battle"):
+            gates = [g for g, _, _ in qa.GATES[kind] if g != "chars"]
+            self.assertIn(f"{kind}: {' '.join(gates)}", doc)
+
+
+class InstallAllRangeCoversBiggest(unittest.TestCase):
+    def test_upper_bound_not_below_h3local(self):
+        """`install all` names the big components it leaves out with a download range; h3local is about 47 GB."""
+        import re
+        script = Path(__file__).resolve().parents[1] / "scripts" / "media_kit.py"
+        src = script.read_text(encoding="utf-8")
+        m = re.search(r"要下載約? ?1–(\d+)GB，不含在 all 裡", src)
+        self.assertIsNotNone(m)
+        self.assertGreaterEqual(int(m.group(1)), 47)
+        doc = (script.parents[1] / "SKILL.md").read_text(encoding="utf-8")
+        sizes = [int(x) for x in re.findall(r"約 (\d+)GB", doc)]
+        self.assertGreaterEqual(int(m.group(1)), max(sizes))
+
+
+class DesignedVoiceNeedsGenderAndAge(unittest.TestCase):
+    """SKILL.md: a Breeze TTS 2 voice_design has to say gender and age; without them it stops and asks."""
+
+    def test_upstream_examples_pass(self):
+        import breeze_tts
+        jobs = [{"name": "ref_zhe", "instruction": "A lively 11-year-old Taiwanese boy with a bright, unbroken child's voice."},
+                {"name": "ref_chen", "instruction": "A calm, composed Taiwanese woman in her early forties, a patient teacher."},
+                {"name": "ref_K", "instruction": "一位三十多歲的女性擔任嘻哈擂台主持人，聲音明亮有力，台灣口音。"}]
+        self.assertEqual(breeze_tts.design_gaps(jobs), [])
+
+    def test_missing_gender_or_age_is_listed(self):
+        import breeze_tts
+        jobs = [{"name": "ref_a", "instruction": "A warm, calm Taiwanese voice, slow and clear."},
+                {"name": "ref_b", "instruction": "A Taiwanese woman with a soft voice."},
+                {"name": "ref_c", "instruction": "一位溫柔的中年老師，台灣口音。"}]
+        gaps = breeze_tts.design_gaps(jobs)
+        self.assertEqual(len(gaps), 3)
+        self.assertIn("ref_a（缺性別、年齡）", gaps)
+        self.assertIn("ref_b（缺年齡）", gaps)
+        self.assertIn("ref_c（缺性別）", gaps)
+
+    def test_words_that_only_look_like_an_age_do_not_count(self):
+        import breeze_tts
+        for text in ("warm voice, old-fashioned radio announcer, male", "女聲，童話故事旁白",
+                     "A senior engineer, female", "aged whiskey tone, male"):
+            self.assertEqual(breeze_tts.design_gaps([{"name": "ref_x", "instruction": text}]), ["ref_x（缺年齡）"], text)
+
+    def test_kinship_pronouns_and_adults_count(self):
+        import breeze_tts
+        for text in ("溫柔的阿姨，五十歲", "Female narrator for adults", "爸爸，四十多歲，台灣口音", "她是一位年輕的老師",
+                     "an old man with a gravelly voice", "爺爺，七十歲", "A woman aged 60, warm"):
+            self.assertEqual(breeze_tts.design_gaps([{"name": "ref_x", "instruction": text}]), [], text)
+
+    def test_answer_key_and_cloned_jobs_are_not_checked_in_film_runs(self):
+        import breeze_tts
+        jobs = [{"name": "tw_3", "instruction": "A clear, neutral standard Taiwanese Mandarin news-reading voice."},
+                {"name": "line2", "text": "x", "ref_audio": "voice/ref_a.wav", "ref_text": "y"}]
+        self.assertEqual(breeze_tts.design_gaps(jobs, only_refs=True), [])
+
+    def test_runner_stops_before_loading_the_model(self):
+        import breeze_tts
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = Path(tmp) / "breeze.json"
+            spec.write_text(json.dumps({"out_dir": "voice", "jobs": [
+                {"name": "ref_a", "text": "你好", "instruction": "A warm calm voice."}]}), encoding="utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = breeze_tts.main(["--home", tmp, "--jobs", str(spec)])
+            self.assertEqual(code, 2)
+            self.assertIn("STOP", buf.getvalue())
+            self.assertFalse((Path(tmp) / "voice").exists())
+
+    def test_voice_design_command_stops_for_a_film(self):
+        import media_kit
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            home, film = Path(tmp) / "home", Path(tmp) / "film"
+            py = media_kit.venv_python(home / "mlx-audio" / "venv")
+            py.parent.mkdir(parents=True)
+            py.write_text("", encoding="utf-8")
+            (home / "breeze-tts2" / "model").mkdir(parents=True)
+            (home / "breeze-tts2" / "model" / "config.json").write_text("{}", encoding="utf-8")
+            film.mkdir()
+            (film / "film.json").write_text(json.dumps({"chars": {"a": {"voice_design": "A warm voice.",
+                                                                          "voice_sample": "你好。"}}}), encoding="utf-8")
+            buf = io.StringIO()
+            with mock.patch.object(media_kit, "apple_silicon", return_value=True), \
+                    mock.patch.object(media_kit, "ace_health", return_value=None), \
+                    mock.patch.object(media_kit.subprocess, "run") as run, contextlib.redirect_stdout(buf):
+                code = media_kit.voice_design(home, film=str(film))
+            self.assertEqual(code, 2)
+            run.assert_not_called()
+            self.assertIn("ref_a（缺性別、年齡）", buf.getvalue())
+
+
+class QaNeverRunsTemplateCopies(unittest.TestCase):
+    """A template tool run from upstream's template folder reviews (and writes into) upstream's out/, not the film."""
+
+    def test_template_copy_is_refused_but_folder_copy_is_used(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            up, folder, tools = Path(tmp) / "up", Path(tmp) / "film", Path(tmp) / "tools"
+            template = up / "pipeline" / "template_battle"
+            for d in (template, folder, tools):
+                d.mkdir(parents=True)
+            (template / "finger_sheet.py").write_text("", encoding="utf-8")
+            env = {"AI_TOOLS": str(tools)}
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertIsNone(film_mac.qa_script(folder, "battle", "finger_sheet.py", env, up))
+            self.assertIn("finger_sheet.py", buf.getvalue())
+            (folder / "finger_sheet.py").write_text("", encoding="utf-8")
+            self.assertEqual(film_mac.qa_script(folder, "battle", "finger_sheet.py", env, up).resolve(),
+                             (folder / "finger_sheet.py").resolve())
+
+    def test_tools_folder_scripts_are_still_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            up, folder, tools = Path(tmp) / "up", Path(tmp) / "film", Path(tmp) / "tools"
+            for d in (up / "pipeline" / "template_local", folder, tools):
+                d.mkdir(parents=True)
+            (tools / "clipcheck.py").write_text("", encoding="utf-8")
+            self.assertEqual(film_mac.qa_script(folder, "film", "clipcheck.py", {"AI_TOOLS": str(tools)}, up).resolve(),
+                             (tools / "clipcheck.py").resolve())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SMALL_FIXES_PY_A7F9328179
 
 test -f "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" && echo "media-asset-kit installed for Codex, Claude, and AntiGravity"
 ````

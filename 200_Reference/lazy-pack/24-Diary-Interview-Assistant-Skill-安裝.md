@@ -139,6 +139,13 @@ The user's material may come from any life, work, study, or creative context. Do
 not assume a fixed identity such as office worker, founder, freelancer, parent,
 teacher, or student unless the diary or user says so.
 
+Boundary with other skills: if the user names this skill or asks for a diary
+interview or writing material, use this skill even when the diary contains
+personal worries. If the user is sharing a difficulty and wants companionship or
+advice rather than writing material, hand off to a personal coaching skill if
+one is installed, or to `productivity-coach` for work blockers; ask once which
+they want only when it is genuinely unclear.
+
 ## Scenario Selection
 
 Before asking questions, decide which scenario applies:
@@ -190,6 +197,20 @@ Cover these five directions, adapting wording to the user's context:
 The empty-start questions should feel conversational, not like a form. Keep the
 same one-question-per-message rhythm. After the fifth answer, synthesize the
 answers into the same 3-highlight final output used for diary interviews.
+
+### Non-Interactive Runs
+
+When answers cannot be awaited (single-shot `claude -p`, `codex exec`,
+`agy -p`, a scheduled task, or the user asks for the result in one go):
+
+- Never invent the user's answers or fill gaps with imagined events.
+- `Diary Provided`: output the 3 to 5 interview questions you would have asked
+  (one per line, each a single question), then the final synthesis built only
+  from the diary text, and mark it `（未經訪談，僅依日記）`.
+- `Empty Start` with no material: output only the five empty-start questions as
+  a list the user can answer later; do not produce highlights.
+- If the material cannot support 3 distinct highlights, write as many as it
+  supports and say what is missing, instead of padding.
 
 ## Question Style
 
@@ -264,7 +285,8 @@ Repeat the same structure for three highlights.
 
 - Interview phase: one question per message only.
 - Total interview questions: 3 to 5.
-- Final synthesis: exactly 3 key highlights.
+- Final synthesis: exactly 3 key highlights (fewer only under the thin-material
+  rule in 〈Non-Interactive Runs〉, stated explicitly).
 - Draft prompts are directions, not complete articles.
 - If the diary is missing but the user wants to proceed, use the empty-start
   interview instead of fabricating diary content.
