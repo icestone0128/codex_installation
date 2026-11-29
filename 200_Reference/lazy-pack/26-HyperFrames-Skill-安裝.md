@@ -1025,12 +1025,34 @@ from `runtimes.md`.
 ## Local files without an upstream counterpart
 
 `references/media-local.md`, `references/local-workflows.md`, and the website workflow's
-local edits. Legacy references deleted upstream but kept for the website workflow
-(`techniques.md`, `html-in-canvas-patterns.md`, `text-effects.md`, `transitions.md`,
-`transitions/`, `css-patterns.md`, `audio-reactive.md`, `typography.md`,
-`motion-principles.md`, `dynamic-techniques.md`, `video-composition.md`, `visual-styles.md`)
-come from upstream `3c7e2f364` with local fixes (slashes restored, no third-party skill
-installer, current script paths).
+local edits. Legacy references deleted upstream (`techniques.md`, `html-in-canvas-patterns.md`,
+`text-effects.md`, `transitions.md`, `transitions/`, `css-patterns.md`, `audio-reactive.md`,
+`typography.md`, `motion-principles.md`, `dynamic-techniques.md`, `video-composition.md`,
+`visual-styles.md`) came from upstream `3c7e2f364`. Upstream moved them out of
+`skills/hyperframes/` in `211e0adbe` (2026-06-14; `transitions.md` and
+`dynamic-techniques.md` were dropped there) and deleted the moved copies in `688229314`
+(2026-10-21).
+
+2026-11-29 (local, approved by the maintainer): no one upstream maintains these files any
+more, and both A-level errors of that day's audit came from them, so they were rewritten:
+
+| File | Now | Where upstream keeps it |
+| --- | --- | --- |
+| `techniques.md` | short page: 13 techniques, each mapped to registry items and local references; the text-mask padding note | registry components and blocks, `motion.md`, `runtimes.md` |
+| `text-effects.md` | short page: the 24 effect IDs as storyboard vocabulary, 13 marked as registry components; no third-party installer | registry components (`typewriter`, `soft-blur-in`, …) |
+| `css-patterns.md` | short page: marker modes mapped to registry items | registry `marker-highlight`, `hw-*`, `strikethrough-replace` |
+| `typography.md` | short page: video type sizes, pairing, dark-ground compensation, OpenType for data; the Google Fonts query script dropped (still in upstream `3c7e2f364`) | `look.md`, `spec.md` BANNED line, `format.md`, `types/data.md` |
+| `transitions/catalog.md`, `transitions/css-*.md` | short pages: category to registry `transitions-*` showcase block, porting gotchas; each `css-*.md` is a pointer | registry `transitions-*` blocks |
+| `html-in-canvas-patterns.md` | kept sections: run-time capture-marker detection, capture with `try/catch`, MP4 frame check, the WebGL upload fix for blocks that call `gl.texElementImage2D` (absent in Chrome 158; measured with `vfx-magnetic`); effect catalog replaced by a registry block table | registry `html-in-canvas` blocks, `docs/guides/html-in-canvas.mdx`, `docs/guides/vfx-chain.mdx` |
+| `transitions.md` | kept sections: multi-scene animation rules, CSS and shader mixing, shader capture CSS rules with the html2canvas note | `motion.md`, `docs/packages/shader-transitions.mdx` |
+| `audio-reactive.md`, `dynamic-techniques.md` | kept sections, condensed: data format, sampling, gotchas; caption energy table and music captions | upstream `media-use` (not installed), registry `beat-*` and `caption-*` |
+| `motion-principles.md` | kept sections: a short checklist plus the measured "Load-Bearing GSAP Rules" unchanged | `motion.md` |
+| `video-composition.md` | kept sections: density, colour, scale, motion intensity, frame composition (Step 3 reads it first) | `look.md`, `review.md` |
+| `visual-styles.md` | kept whole with a local header (`video-spec-builder` picks one of its 8 styles) | `look.md` presets (different set) |
+
+References in `SKILL.md`, `references/website/` (`workflow.md`, `beat-builder-guide.md`,
+`capabilities.md`, `step-3-storyboard.md`, `step-5-build.md`) were updated to match. Every
+registry name used was checked with the released CLI's `catalog --json` that day.
 
 ## Referenced, not bundled
 
@@ -1146,7 +1168,7 @@ Upstream retired its seven-step `website-to-hyperframes` workflow; today it hand
 
 ## Legacy references（本機保留，上游已刪）
 
-Kept because the website workflow (and `video-spec-builder`'s theme step) still read them; upstream no longer maintains them, so the contract above wins on any conflict: `references/techniques.md`, `html-in-canvas-patterns.md`, `text-effects.md`, `transitions.md` and `transitions/`, `css-patterns.md`, `audio-reactive.md`, `typography.md`, `motion-principles.md`, `dynamic-techniques.md`, `video-composition.md`, and `visual-styles.md`.
+Upstream deleted these; on 2026-11-29 most became short pages that say where the content lives now (registry items, `motion.md`, `look.md`, upstream docs) plus the local notes still needed, and only the parts the website workflow or `video-spec-builder` actually read were kept. The contract above wins on any conflict. Short pages: `references/techniques.md`, `text-effects.md`, `css-patterns.md`, `typography.md`, `transitions/` (`catalog.md` maps CSS transitions to registry `transitions-*` blocks). Kept sections: `html-in-canvas-patterns.md` (run-time capture-marker detection, MP4 frame check), `transitions.md` (multi-scene rules, shader capture CSS rules), `audio-reactive.md`, `dynamic-techniques.md`, `motion-principles.md` (measured GSAP rules), `video-composition.md`. Kept whole: `visual-styles.md` (`video-spec-builder`'s theme step).
 
 ## 本機改編與授權
 
@@ -1353,6 +1375,8 @@ AGENT_LAZYPACK_HYPERFRAMES_PATTERNS_MD_E2A72C06EE
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/visual-styles.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/visual-styles.md" <<'AGENT_LAZYPACK_HYPERFRAMES_VISUAL_STYLES_MD_8D3FA723EB'
 # Visual Style Library
+
+> 本機保留（2026-11-29）：這份來自上游 `3c7e2f364`，上游在 `688229314`（2026-10-21）刪掉它，改用 `references/look.md`〈Presets〉與 `assets/frame-presets/` 的簡報風格（名稱不同，也不是給影片當預設用）。`video-spec-builder` 的主題階段讓使用者從這 8 個風格挑一個，選定後字型、顏色、動態全部照該風格的 token 定下來，所以整份原樣保留，不改成短頁。風格裡出現的 Inter 等字型屬於 `look.md` 說的生成式預設字，只在使用者選了該風格時照用；中文內容另照 `references/format.md` 的本機中文字型規則放字型檔。轉場欄寫的 shader 名稱對照 `references/website/capabilities.md` 第 3 節。
 
 Named visual identities for HyperFrames videos. Each style is grounded in a real graphic design tradition and expressed as a DESIGN.md-compatible token block. Use them as starters — copy the YAML into your project's `design.md` front matter, then customize.
 
@@ -51847,11 +51871,13 @@ AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_ANIMEJS_MD_D1B92450EF
 # hyperframes/references/audio-reactive.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/audio-reactive.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/audio-reactive.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_AUDIO_REACTIVE_MD_AB432B3678'
-# Audio-Reactive Animation
+# 聲音驅動動畫（本機精簡版）
 
-Drive visuals from music, voice, or sound. Any GSAP-animatable property can respond to pre-extracted audio data.
+> 本機精簡版（2026-11-29 改寫）：這份原本是上游 `3c7e2f364` 的 audio-reactive 參考。上游在 `688229314`（2026-10-21）刪掉它，現在由上游 `media-use` 技能的混音與字幕動態文件、registry 的節拍類 component（`beat-pulse-background`、`beat-accent`、`beat-timeline`）和 `npx hyperframes beats --json` 維護；本機對應的是 `mixing.md`、`gsap-effects.md` 與 `scripts/extract-audio-data.py`（指令見 [media-local.md](media-local.md)〈Audio-reactive data〉）。這裡只留網站工作流與字幕會用到的資料格式、取樣寫法與踩坑。
 
-## Audio Data Format
+## 資料格式
+
+`extract-audio-data.py` 事先把音檔算成每格的頻段強度：
 
 ```js
 var AUDIO_DATA = {
@@ -51861,34 +51887,19 @@ var AUDIO_DATA = {
 };
 ```
 
-- `frames[i].bands[]` — frequency band amplitudes, 0-1. Index 0 = bass, higher = treble.
-- Each band normalized independently across the full track.
+`bands[0]` 是低音，索引越大越高音；每個頻段各自在整首歌裡正規化到 0–1。只要節拍時間點（不需要頻段）時，改用 `npx hyperframes beats --json`，命中時間要減掉掛載點的 `data-start`。
 
-## Mapping Audio to Visuals
+## 對應方式
 
-| Audio signal           | Visual property                   | Effect                     |
-| ---------------------- | --------------------------------- | -------------------------- |
-| Bass (bands[0])        | `scale`                           | Pulse on beat              |
-| Treble (bands[12-14])  | `textShadow`, `boxShadow`         | Glow intensity             |
-| Overall amplitude      | `opacity`, `y`, `backgroundColor` | Breathe, lift, color shift |
-| Mid-range (bands[4-8]) | `borderRadius`, `width`           | Shape morphing             |
+低音推動縮放（隨拍子脈動）、高音推動光暈（`textShadow`／`boxShadow`）、整體音量推動透明度或位移、中頻推動形狀（圓角、寬度）。任何 GSAP 能補間的屬性都可以，包括 `clipPath`、`filter`、SVG 屬性與 CSS 變數。
 
-Any GSAP-tweenable property works — `clipPath`, `filter`, SVG attributes, CSS custom properties.
+聲音只決定時間點與強度，畫面內容由主題決定：不要加等化器長條、頻譜、波形、音符圖、通用粒子、彩虹循環、跟拍閃白或抽象脈動球。
 
-## Content, Not Medium
+## 取樣寫法
 
-Audio provides **timing and intensity**. The visual vocabulary comes from the narrative.
-
-**Never add:** equalizer bars, spectrum analyzers, waveform displays, musical notes clip art, generic particle systems, rainbow color cycling, strobing white on beats, abstract pulsing orbs.
-
-**Instead:** Let content guide the visual and audio drive its behavior. Bass makes warmth _swell_. Treble sharpens _contrast_. The visual choice comes from "what does this piece feel like?"
-
-## Sampling Pattern
-
-Audio reactivity requires per-frame sampling via a `for` loop with `tl.call()`, not a single tween:
+每一格都要取樣，用迴圈加 `tl.call()`，不是一個橫跨全片的補間：
 
 ```js
-// ✅ Correct — sample every frame
 for (var f = 0; f < AUDIO_DATA.totalFrames; f++) {
   tl.call(
     (function (frame) {
@@ -51900,29 +51911,15 @@ for (var f = 0; f < AUDIO_DATA.totalFrames; f++) {
     f / AUDIO_DATA.fps,
   );
 }
-
-// ❌ Wrong — single tween, doesn't react to audio
-gsap.to(".el", { scale: 1.2, duration: totalDuration });
 ```
 
-Without per-frame sampling, the composition doesn't actually react to audio.
+字幕群組改在建時間軸時讀該群組時間範圍內的峰值來調整進場幅度，寫法見 `dynamic-techniques.md`。
 
-## textShadow Gotcha
+## 踩坑與分寸
 
-`textShadow` on a parent container with semi-transparent children (e.g., inactive caption words at `rgba(255,255,255,0.3)`) renders a visible glow rectangle behind all children. Fix: apply `scale` to the container for beat pulse, but apply `textShadow` to individual active words only.
-
-## Guidelines
-
-- **Subtlety for text** — 3-6% scale variation, soft glow. Heavy pulsing makes text unreadable.
-- **Go bigger on non-text** — backgrounds and shapes can handle 10-30% swings.
-- **Match the energy** — corporate = subtle; music video = dramatic.
-- **Deterministic** — pre-extracted data, no Web Audio API, no runtime analysis.
-
-## Constraints
-
-- All audio data must be pre-extracted (use this skill's `scripts/extract-audio-data.py`; command in [media-local.md](media-local.md)〈Audio-reactive data〉)
-- No `Math.random()` or `Date.now()`
-- Audio reactivity runs on the same GSAP timeline as everything else
+- `textShadow` 加在含半透明子元素的父容器上（例如還沒輪到的字幕字），整塊後面會出現一個發光的矩形。脈動用父容器的 `scale`，光暈只加在當下那個字上。
+- 文字的縮放變化控制在 3–6%、光暈要淡；背景與形狀可以到 10–30%。企業片收斂，MV 可以誇張。
+- 資料一律事先算好：不用 Web Audio、不在播放時分析、不用 `Math.random()` 或 `Date.now()`，而且和其他動畫在同一條 GSAP 時間軸上。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_AUDIO_REACTIVE_MD_AB432B3678
 
 # hyperframes/references/captions.md
@@ -52135,421 +52132,54 @@ AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_CSS_ANIMATIONS_MD_551720148F
 # hyperframes/references/css-patterns.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/css-patterns.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/css-patterns.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_CSS_PATTERNS_MD_4D1CE697F1'
-# CSS Patterns for Marker Highlighting
+# 文字標記效果（本機短頁）
 
-Pure CSS + GSAP implementations of all five MarkerHighlight.js drawing modes. Use these for deterministic rendering in HyperFrames compositions — no external library dependency, full GSAP timeline control.
+> 本機短頁（2026-11-29 改寫）：這份原本是上游 `3c7e2f364` 的 `css-patterns.md`，用純 CSS 加 GSAP 實作五種螢光筆式標記（highlight、circle、burst、scribble、sketchout）。上游在 `211e0adbe`（2026-06-14）把它改名搬走，`688229314`（2026-10-21）刪除。現在這些標記是 registry 的手繪類 component，裝了就有可 seek 的實作；上游字幕技能 `media-use` 的字幕動態文件也有同一套模式名稱，但那個技能本機沒裝。
 
-## Table of Contents
+## 模式對照（2026-11-29 用已發布 CLI 的 `catalog --json` 查過）
 
-- [1. Highlight Mode](#1-highlight-mode) — Yellow marker sweep behind text
-- [2. Circle Mode](#2-circle-mode) — Hand-drawn ellipse around text
-- [3. Burst Mode](#3-burst-mode) — Radiating lines from text
-- [4. Scribble Mode](#4-scribble-mode) — Chaotic scribble over text
-- [5. Sketchout Mode](#5-sketchout-mode) — Rough rectangle outline
+| 模式 | 用途 | registry item（`npx hyperframes add <名稱>`） |
+| --- | --- | --- |
+| highlight | 字後面掃過一道螢光筆 | `marker-highlight`、`inline-highlight`；逐字字幕版 `caption-highlight` |
+| circle | 手繪橢圓圈住重點詞 | `hw-callout-circle`、`marker-highlight`（circle 筆觸） |
+| underline／strikethrough | 手繪底線、刪除線、括號 | `hw-underline`、`strikethrough-replace`（劃掉舊字再換新字） |
+| scribble | 亂塗遮住或強調 | `marker-highlight`（scribble 筆觸）；整個畫面被塗滿再切換用 `hw-scribble-transition` |
+| sketchout | 交叉斜線劃掉不重要的字（例如舊價格） | `hw-underline` 的刪除線加一條反向斜線，或 `strikethrough-replace` |
+| burst | 從字的中心往外放射短線，用在最嗨的詞 | 沒有對應 item：用幾條旋轉角度不同的細條，從中心往外 `scaleX` 長出來再淡掉；粒子版可參考 `caption-particle-burst` |
 
-## 1. Highlight Mode
+## 用法提醒
 
-Yellow marker sweep behind text. The most common mode.
-
-```html
-<span class="mh-highlight-wrap">
-  <span class="mh-highlight-bar" id="hl-1"></span>
-  <span class="mh-highlight-text">highlighted text</span>
-</span>
-```
-
-```css
-.mh-highlight-wrap {
-  position: relative;
-  display: inline;
-}
-.mh-highlight-bar {
-  position: absolute;
-  top: 0;
-  left: -6px;
-  right: -6px;
-  bottom: 0;
-  background: #fdd835;
-  opacity: 0.35;
-  transform: scaleX(0);
-  transform-origin: left center;
-  border-radius: 3px;
-  z-index: 0;
-}
-.mh-highlight-text {
-  position: relative;
-  z-index: 1;
-}
-```
-
-```js
-// Sweep in from left
-tl.to("#hl-1", { scaleX: 1, duration: 0.5, ease: "power2.out" }, 0.6);
-
-// Optional: skew for hand-drawn feel
-// gsap.set("#hl-1", { skewX: -2 });
-```
-
-### Multi-line Highlight
-
-Stagger bars across multiple lines:
-
-```js
-tl.to(
-  ".mh-highlight-bar",
-  {
-    scaleX: 1,
-    duration: 0.5,
-    ease: "power2.out",
-    stagger: 0.3,
-  },
-  0.6,
-);
-```
-
-## 2. Circle Mode
-
-Hand-drawn circle around text. Use `border-radius: 50%` with a slight rotation for organic feel.
-
-```html
-<span class="mh-circle-wrap">
-  <span class="mh-circle-text" id="circle-word">IMPORTANT</span>
-  <span class="mh-circle-ring" id="circle-1"></span>
-</span>
-```
-
-```css
-.mh-circle-wrap {
-  position: relative;
-  display: inline;
-}
-.mh-circle-text {
-  position: relative;
-  z-index: 1;
-}
-.mh-circle-ring {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 130%;
-  height: 160%;
-  transform: translate(-50%, -50%) rotate(-3deg) scale(0);
-  border: 3px solid #e53935;
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 0;
-}
-```
-
-```js
-// Circle scales in with a wobble
-tl.to(
-  "#circle-1",
-  {
-    scale: 1,
-    rotation: -3,
-    duration: 0.6,
-    ease: "back.out(1.7)",
-    transformOrigin: "center center",
-  },
-  0.7,
-);
-```
-
-### Variations
-
-```css
-/* Tighter circle (for short words) */
-.mh-circle-ring.tight {
-  width: 150%;
-  height: 180%;
-}
-
-/* Squared circle (rounded rectangle) */
-.mh-circle-ring.rounded {
-  border-radius: 30%;
-  width: 120%;
-  height: 140%;
-}
-
-/* Ellipse (wider than tall) */
-.mh-circle-ring.ellipse {
-  width: 150%;
-  height: 130%;
-  border-radius: 50%;
-}
-```
-
-## 3. Burst Mode
-
-Radiating lines from text center. Each line is a positioned div rotated to its angle.
-
-```html
-<span class="mh-burst-wrap">
-  <span class="mh-burst-text">WOW</span>
-  <span class="mh-burst-container" id="burst-1">
-    <span class="mh-burst-line" style="--angle: 0deg; --len: 70px;"></span>
-    <span class="mh-burst-line" style="--angle: 30deg; --len: 55px;"></span>
-    <span class="mh-burst-line" style="--angle: 60deg; --len: 80px;"></span>
-    <span class="mh-burst-line" style="--angle: 90deg; --len: 45px;"></span>
-    <span class="mh-burst-line" style="--angle: 120deg; --len: 65px;"></span>
-    <span class="mh-burst-line" style="--angle: 150deg; --len: 75px;"></span>
-    <span class="mh-burst-line" style="--angle: 180deg; --len: 50px;"></span>
-    <span class="mh-burst-line" style="--angle: 210deg; --len: 60px;"></span>
-    <span class="mh-burst-line" style="--angle: 240deg; --len: 80px;"></span>
-    <span class="mh-burst-line" style="--angle: 270deg; --len: 40px;"></span>
-    <span class="mh-burst-line" style="--angle: 300deg; --len: 70px;"></span>
-    <span class="mh-burst-line" style="--angle: 330deg; --len: 55px;"></span>
-  </span>
-</span>
-```
-
-```css
-.mh-burst-wrap {
-  position: relative;
-  display: inline;
-}
-.mh-burst-text {
-  position: relative;
-  z-index: 2;
-}
-.mh-burst-container {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  z-index: 1;
-}
-.mh-burst-line {
-  position: absolute;
-  display: block;
-  width: 3px;
-  height: var(--len);
-  background: #1e88e5;
-  left: -1.5px;
-  top: calc(-1 * var(--len));
-  transform: rotate(var(--angle));
-  transform-origin: bottom center;
-  opacity: 0;
-}
-```
-
-```js
-// All lines burst outward simultaneously with slight stagger
-tl.fromTo(
-  "#burst-1 .mh-burst-line",
-  { scaleY: 0, opacity: 0 },
-  { scaleY: 1, opacity: 1, duration: 0.4, ease: "power2.out", stagger: 0.03 },
-  0.7,
-);
-```
-
-**Vary line lengths** (40-80px range) for an organic, hand-drawn feel. Equal lengths look mechanical.
-
-## 4. Scribble Mode
-
-Wavy SVG underlines and strikethroughs that draw themselves via `stroke-dashoffset`.
-
-```html
-<span class="mh-scribble-wrap">
-  <span class="mh-scribble-text">underlined text</span>
-  <svg class="mh-scribble-svg" viewBox="0 0 500 24" preserveAspectRatio="none">
-    <path
-      id="scribble-1"
-      d="M0,12 Q31,0 62,12 Q93,24 125,12 Q156,0 187,12 Q218,24 250,12 Q281,0 312,12 Q343,24 375,12 Q406,0 437,12 Q468,24 500,12"
-      fill="none"
-      stroke="#FDD835"
-      stroke-width="3"
-      stroke-linecap="round"
-    />
-  </svg>
-</div>
-```
-
-```css
-.mh-scribble-wrap {
-  position: relative;
-  display: inline;
-}
-.mh-scribble-text {
-  position: relative;
-  z-index: 1;
-}
-.mh-scribble-svg {
-  position: absolute;
-  left: 0;
-  bottom: -6px;
-  width: 100%;
-  height: 24px;
-  z-index: 0;
-}
-```
-
-```js
-// Measure path length and set initial dash state
-var path = document.querySelector("#scribble-1");
-var len = path.getTotalLength();
-gsap.set(path, { strokeDasharray: len, strokeDashoffset: len });
-
-// Draw the line
-tl.to(
-  "#scribble-1",
-  {
-    strokeDashoffset: 0,
-    duration: 0.8,
-    ease: "power1.inOut",
-  },
-  0.7,
-);
-```
-
-### Strikethrough Variant
-
-Position the SVG at `top: 50%; transform: translateY(-50%)` instead of `bottom: -6px`.
-
-### Wavy Path Generator
-
-Scale the path's viewBox width to match text width. The wave pattern `Q x1,y1 x2,y2` alternates between `y=0` and `y=24` for a natural wobble. Adjust the control points for tighter or looser waves:
-
-- **Tight waves**: smaller x-increments (25px per half-wave)
-- **Loose waves**: larger x-increments (50px per half-wave)
-- **Amplitude**: change the y range (0-24 for standard, 0-16 for subtle)
-
-## 5. Sketchout Mode
-
-Cross-hatch lines over de-emphasized text. Multiple angled lines create a "crossed out" effect.
-
-```html
-<span class="mh-sketchout-wrap">
-  <span class="mh-sketchout-text">old price</span>
-  <span class="mh-sketchout-lines" id="sketchout-1">
-    <span class="mh-sketchout-line mh-sketchout-fwd"></span>
-    <span class="mh-sketchout-line mh-sketchout-bwd"></span>
-  </span>
-</span>
-```
-
-```css
-.mh-sketchout-wrap {
-  position: relative;
-  display: inline;
-}
-.mh-sketchout-text {
-  position: relative;
-  z-index: 0;
-}
-.mh-sketchout-lines {
-  position: absolute;
-  top: 0;
-  left: -4px;
-  right: -4px;
-  bottom: 0;
-  overflow: hidden;
-  z-index: 1;
-}
-.mh-sketchout-line {
-  position: absolute;
-  display: block;
-  top: 50%;
-  left: 0;
-  width: 100%;
-  height: 2px;
-  background: #e53935;
-  transform-origin: left center;
-  transform: scaleX(0);
-}
-.mh-sketchout-fwd {
-  transform: scaleX(0) rotate(-12deg);
-}
-.mh-sketchout-bwd {
-  transform: scaleX(0) rotate(12deg);
-}
-```
-
-```js
-// Forward slash draws first
-tl.to(
-  "#sketchout-1 .mh-sketchout-fwd",
-  {
-    scaleX: 1,
-    duration: 0.3,
-    ease: "power2.out",
-  },
-  1.0,
-);
-
-// Backward slash follows
-tl.to(
-  "#sketchout-1 .mh-sketchout-bwd",
-  {
-    scaleX: 1,
-    duration: 0.3,
-    ease: "power2.out",
-  },
-  1.15,
-);
-```
-
-## Combining Modes in Captions
-
-Use mode cycling for visual variety across caption groups:
-
-```js
-var MODES = ["highlight", "circle", "burst", "scribble"];
-
-GROUPS.forEach(function (group, gi) {
-  var mode = MODES[gi % MODES.length];
-  // Apply the mode's CSS pattern to emphasis words in this group
-  group.emphasisWords.forEach(function (word) {
-    applyMode(word.el, mode, tl, word.start);
-  });
-});
-```
-
-Cycle every 2-3 groups for high energy, every 3-4 for medium, every 4-5 for low.
+- 標記只加在重點詞上，疊在逐字高亮之上；不要每個詞都畫。
+- 依能量選模式：burst 給高潮、circle 給關鍵名詞、highlight 是一般強調、scribble 最低調。字幕群組之間輪流換模式，能量高時每 2–3 組換一次、低時 4–5 組才換。
+- 線條長度用 `getTotalLength()` 量好再做 stroke dash 位移；所有動畫放在 seek 得到的 `tl` 上（`runtimes.md`）。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_CSS_PATTERNS_MD_4D1CE697F1
 
 # hyperframes/references/dynamic-techniques.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/dynamic-techniques.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/dynamic-techniques.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_DYNAMIC_TECHNIQUES_MD_6B5AF63E51'
-# Dynamic Caption Techniques
+# 字幕動態技巧（本機精簡版）
 
-You are here because SKILL.md told you to read this file before writing animation code. Pick your technique combination from the table below based on the energy level you detected from the transcript, then implement using standard GSAP patterns.
+> 本機精簡版（2026-11-29 改寫）：這份原本是上游 `3c7e2f364` 的 dynamic-techniques（依講話能量挑字幕高亮與退場方式，加上音樂片的聲音驅動字幕）。上游在 `211e0adbe`（2026-06-14）刪掉它；字幕的結構、分組、擺位與硬關閉現在在 [captions.md](captions.md)，現成字幕樣式是 registry 的 `caption-*` component（例如 `caption-pill-karaoke`、`caption-kinetic-slam`、`caption-neon-glow`、`caption-weight-shift`），文字量測工具 `fitTextFontSize`／`pretext` 見 `runtimes.md`。這裡只留能量對照與音樂字幕的寫法。DESIGN.md 或分鏡已指定字幕樣式時，以它為準。
 
-## Technique Selection by Energy
+## 依能量調整字幕
 
-Captions are a constrained surface — the highlight and exit technique is closely tied to how much intensity the spoken content carries. The table below is a calibration reference. If DESIGN.md or the storyboard specifies a caption style, that overrides anything here.
+所有能量都以逐字高亮（karaoke）為基礎，差別在幅度：
 
-The core principle: **all energy levels use karaoke highlight as the baseline.** The difference is intensity — not the technique type.
+| 能量 | 當下字的高亮 | 退場 | 換樣式的頻率 |
+| --- | --- | --- | --- |
+| 高 | 強調色＋光暈＋約 15% 放大 | 散開或掉落 | 每 2 組 |
+| 中高 | 換色，不加光暈 | 散開或收合 | 每 3 組 |
+| 中 | 只轉白 | 淡出加滑動 | 每 3 組 |
+| 中低 | 極小的縮放 | 淡出 | 固定一種 |
+| 低 | 暖色、慢轉換 | 收合 | 固定一種 |
 
-**What changes with energy:**
+- 強調詞（情緒關鍵字、全大寫、品牌名）一定要比旁邊的字更強：更大、強調色、有回彈的緩動。
+- 需要比換色更強的強調時，在重點詞上疊手繪標記，模式對照見 [css-patterns.md](css-patterns.md)。
+- 同一個字、同一時間點不要疊兩個互相搶的動畫；群組之間輪流換樣式。
 
-- **Highlight intensity:** high energy gets accent color + glow + 15% scale pop on active words. Low energy gets a gentle white shift with 3% scale. The karaoke behavior is the same; the amplitude is different.
-- **Exit style:** high energy exits scatter or drop (the word leaves with motion). Low energy exits collapse (the word simply fades or shrinks). The exit should express the same energy as the content.
-- **Cycle variation:** high energy alternates highlight styles every 2 groups for variety. Low energy uses a single consistent style, varying only the ease. Variation itself creates energy; consistency creates calm.
+## 音樂片：聲音驅動字幕（必做）
 
-Calibration reference (starting points, not rules):
-
-| Energy level | Highlight amplitude                 | Exit                | Cycle variation |
-| ------------ | ----------------------------------- | ------------------- | --------------- |
-| High         | Accent color + glow + 15% scale pop | Scatter or drop     | Every 2 groups  |
-| Medium-high  | Color pop, no glow                  | Scatter or collapse | Every 3 groups  |
-| Medium       | White shift only                    | Fade + slide        | Every 3 groups  |
-| Medium-low   | Minimal scale change                | Fade                | Single style    |
-| Low          | Warm tones, slow transition         | Collapse            | Single style    |
-
-**All energy levels use karaoke highlight as the baseline.** The difference is intensity — high energy gets accent color + glow + 15% scale pop on active words, low energy gets a gentle white shift with 3% scale.
-
-**Emphasis words always break the pattern.** When a word is flagged as emphasis (emotional keyword, ALL CAPS, brand name), give it a stronger animation than surrounding words (larger scale, accent color, overshoot ease). This creates contrast.
-
-**Marker highlight modes add a visual layer on top of karaoke.** For emphasis words that need more than color/scale, add a marker-style effect — highlight sweep, circle, burst, or scribble — using the patterns in [css-patterns.md](css-patterns.md) (there is no separate `marker-highlight` skill here). Match mode to energy: burst for hype, circle for key terms, highlight for standard, scribble for subtle.
-
-## Audio-Reactive Captions (Mandatory for Music)
-
-**If the source audio is music (vocals over instrumentation, beats, any musical content), you MUST extract audio data and add audio-reactive animations.** This is not optional — music without audio reactivity looks disconnected. Even low-energy ballads get subtle bass pulse and treble glow.
-
-No special wiring is needed. The group loop already iterates over every caption group to build entrance, karaoke, and exit tweens. At that point, read the audio data for each group's time range and use it to modulate the group's animation intensity with regular GSAP tweens.
+來源是音樂（人聲加伴奏、有節拍）時，一定要抽聲音資料並讓字幕隨之起伏，連慢歌也要有輕微的低音脈動與高音光暈。做法是在建字幕群組的迴圈裡，讀該群組時間範圍的峰值，調整那一組的進場幅度：
 
 ```js
 // Load audio data inline (same pattern as TRANSCRIPT)
@@ -52589,32 +52219,13 @@ GROUPS.forEach(function (group, gi) {
 });
 ```
 
-This shapes the animation at build time, not playback time — no per-frame callbacks, no `tl.call()` loops, no async fetch timing issues. Loud groups come in with more weight and glow; quiet groups come in soft. The audio data modulates _how much_, the content determines _what_.
+這是建時間軸時就決定好的，不需要每格回呼。幅度一樣守 3–6% 縮放與淡光暈，太重字會看不清楚。
 
-Keep audio reactivity subtle — 3-6% scale variation and soft glow. Heavy pulsing makes text unreadable.
-
-To generate the audio data file:
+產生聲音資料：
 
 ```bash
 python-tools-python "{{SYNC_ROOT}}/skills/hyperframes/scripts/extract-audio-data.py" audio.mp3 --fps 30 --bands 8 -o audio-data.json
 ```
-
-## Combining Techniques
-
-Don't use the same highlight animation on every group — cycle through styles using the group index. Don't combine multiple competing animations on the same word at the same timestamp. Vary techniques across groups to match the content's pace changes.
-
-**Marker highlight effects** (from [css-patterns.md](css-patterns.md)) layer well with karaoke — use karaoke for the word-by-word reveal, then add a marker effect on emphasis words only. For example: karaoke highlights each word in white, but brand names get a yellow highlight sweep and stats get a red circle. Cycle marker modes across groups for visual variety (see the mode-to-energy mapping in css-patterns.md).
-
-## Available Tools
-
-These tools are available in the HyperFrames runtime. Use them when they solve a real problem — not every composition needs all of them.
-
-| Tool                | What it does                                                              | Access                                                                                         | When it's useful                                                             |
-| ------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| **pretext**         | Pure-arithmetic text measurement without DOM reflow. 0.0002ms per call.   | `window.__hyperframes.pretext.prepare(text, font)` / `.layout(prepared, maxWidth, lineHeight)` | Per-frame text reflow, shrinkwrap containers, computing layout before render |
-| **fitTextFontSize** | Finds the largest font size that fits text on one line. Built on pretext. | `window.__hyperframes.fitTextFontSize(text, { maxWidth, fontFamily, fontWeight })`             | Overflow prevention for long phrases, portrait mode, large base sizes        |
-| **audio data**      | Pre-extracted per-frame RMS energy and frequency bands.                   | Extract with `extract-audio-data.py`, load inline or via `fetch("audio-data.json")`            | Audio-reactive visuals — modulate intensity based on the music               |
-| **GSAP**            | Animation timeline with tweens and callbacks.                             | `gsap.to()`, `gsap.set()`, `tl.to()`, `tl.set()`                                               | All caption animation                                                        |
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_DYNAMIC_TECHNIQUES_MD_6B5AF63E51
 
 # hyperframes/references/film.md
@@ -53637,17 +53248,13 @@ AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_GSAP_MD_27AC37FB73
 # hyperframes/references/html-in-canvas-patterns.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/html-in-canvas-patterns.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/html-in-canvas-patterns.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_HTML_IN_CANVAS_PATTERNS_MD_E205D77F97'
-# HTML-in-Canvas Patterns
+# HTML-in-Canvas（本機短頁）
 
-HyperFrames' most powerful visual capability. Capture ANY live HTML/CSS as a GPU texture, then render it through WebGL shaders, Three.js 3D scenes, or post-processing effects — at 60fps, pixel-perfect, with every CSS feature supported.
+> 本機短頁（2026-11-29 改寫）：這份原本是上游 `3c7e2f364` 的 html-in-canvas 長篇範本（共用骨架加十種特效的 Three.js／GLSL 程式）。上游在 `688229314`（2026-10-21）刪掉它，現在由三處維護：registry 的 html-in-canvas block（下表）、上游文件 `docs/guides/html-in-canvas.mdx`（入門與限制）和 `docs/guides/vfx-chain.mdx`（`data-vfx-chain` 逐像素特效）。本機只留兩樣上游文件還沒跟上的東西：執行時決定擷取標記的骨架，以及從 MP4 抽格驗收。特效本體從 registry 裝，不再照這裡的舊程式抄。
 
-**Read this file when a beat deserves cinematic treatment beyond flat GSAP animations.** Use for 1-3 hero beats per video, not every beat. The rest can use standard GSAP — the contrast between flat beats and HTML-in-Canvas beats IS part of the visual storytelling.
+這是什麼：用 Chrome 的實驗性 `drawElementImage()` 把一段真的 HTML 畫進 canvas，再當成 Three.js 貼圖或 shader 的輸入。一支片挑 1–3 個主角段落用就好，其餘段落用一般 GSAP，反差本身就是節奏。
 
----
-
-## Core Boilerplate (same in every HTML-in-Canvas composition)
-
-Every HTML-in-Canvas effect shares this structure. Learn this once, adapt it for any effect.
+## 共用骨架（手寫時一律照這段）
 
 > 本機（2026-11-29 實測修正）：Chrome 把 html-in-canvas 的標記方式改了。155 以前是 canvas 加 `layoutsubtree`；157 起改成 canvas 加 `content="drawable"`、被擷取的直接子元素加 `drawable`，而且 canvas 上不再有 `layoutSubtree` 屬性。HyperFrames 的 render、snapshot、check 用的 chrome-headless-shell 已經是 157 以後的版本（用當天已發布的 CLI 實測：`drawElementImage` 存在、`"layoutSubtree" in canvas` 是 `false`）。舊範本只認 `layoutsubtree`，偵測會判成不支援，成片整段變成備援畫面，而且 lint、check 都不會報。所以標記一律由下面的偵測函式在執行時決定，不要在 HTML 裡寫死 `layoutsubtree`。上游 `packages/core/src/htmlInCanvas.ts` 用的是同一套判斷順序；上游 catalog 文件與部分 registry block 範例仍是舊寫法，照抄前先改。
 
@@ -53722,443 +53329,32 @@ tl.to(
 
 ---
 
-## Effect Catalog
-
-### 1. 3D Rotation with Bloom (Three.js)
-
-**What it looks like:** Content floats in 3D space, slowly rotating with cinematic glow around bright edges. Like a product screenshot displayed in a dark theater.
-
-**When to use:** Hero product showcase, feature reveal, CTA with premium feel.
-
-**Key Three.js components:** `PlaneGeometry` + `CanvasTexture` + `EffectComposer` + `UnrealBloomPass`
-
-```js
-// After the boilerplate above, add:
-var scene3d = new THREE.Scene();
-var camera = new THREE.PerspectiveCamera(45, 1920 / 1080, 0.1, 100);
-camera.position.set(0, 0, 4);
-
-var renderer = new THREE.WebGLRenderer({
-  canvas: document.getElementById("hic-output"),
-  antialias: true,
-  alpha: true,
-});
-renderer.setSize(1920, 1080);
-
-var texture = new THREE.CanvasTexture(capCanvas);
-var mesh = new THREE.Mesh(
-  new THREE.PlaneGeometry(3.6, 2.2),
-  new THREE.MeshBasicMaterial({ map: texture }),
-);
-scene3d.add(mesh);
-
-// Post-processing: bloom for cinematic glow.
-// EffectComposer / RenderPass / UnrealBloomPass are ES-module named imports
-// (see the import block below) — they're NOT properties of THREE in modern
-// versions. Three.js r150+ removed the UMD `examples/js/` globals.
-var composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene3d, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(1920, 1080), 0.3, 0.4, 0.85));
-
-var proxy = { rotY: -0.12, zoom: 4.2 };
-tl.to(
-  proxy,
-  {
-    rotY: 0.12,
-    zoom: 3.6,
-    duration: BEAT_DURATION,
-    ease: "sine.inOut",
-    onUpdate: function () {
-      captureContent();
-      texture.needsUpdate = true;
-      mesh.rotation.y = proxy.rotY;
-      camera.position.z = proxy.zoom;
-      composer.render();
-    },
-  },
-  0,
-);
-```
-
-**Load Three.js and post-processing via ESM (use a `type="module"` script):**
-
-```html
-<script type="module">
-  import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.181.2/+esm";
-  import { EffectComposer } from "https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/postprocessing/EffectComposer.js";
-  import { RenderPass } from "https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/postprocessing/RenderPass.js";
-  import { ShaderPass } from "https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/postprocessing/ShaderPass.js";
-  import { UnrealBloomPass } from "https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/postprocessing/UnrealBloomPass.js";
-  // ... rest of composition code using these imports
-</script>
-```
-
-The `examples/js/` path was removed in Three.js r152. Use `examples/jsm/` (ES modules) with `three@0.181.2` — the version used by the HyperFrames Three.js adapter.
-
----
-
-### 2. Magnetic Cursor Distortion (Raw WebGL2)
-
-**What it looks like:** Content warps and bends toward a moving point, like a magnet pulling on pixels. Chromatic aberration splits RGB channels at the distortion site.
-
-**When to use:** Interactive feel, product demo with cursor, "look at THIS feature" moment.
-
-**Key technique:** Custom fragment shader with Gaussian warp + chromatic split. No Three.js needed — just raw WebGL2.
-
-```js
-// WebGL2 setup
-var gl = document.getElementById("hic-output").getContext("webgl2", {
-  alpha: false,
-  preserveDrawingBuffer: true,
-});
-
-// Vertex shader — full-screen quad
-var VS = `#version 300 es
-in vec2 a_pos;
-out vec2 v_uv;
-void main() {
-  v_uv = a_pos * 0.5 + 0.5;
-  gl_Position = vec4(a_pos, 0.0, 1.0);
-}`;
-
-// Fragment shader — magnetic warp + chromatic aberration
-var FS = `#version 300 es
-precision highp float;
-in vec2 v_uv;
-out vec4 fragColor;
-uniform sampler2D u_tex;
-uniform vec2 u_cursor;   // cursor position (0-1)
-uniform float u_strength; // warp strength (0-1)
-
-void main() {
-  vec2 uv = v_uv;
-  vec2 delta = uv - u_cursor;
-  float dist = length(delta);
-  float warp = u_strength * exp(-dist * dist * 8.0);
-  vec2 warped = uv - delta * warp * 0.3;
-
-  // Chromatic aberration at distortion site
-  float aberration = warp * 0.008;
-  float r = texture(u_tex, warped + vec2(aberration, 0.0)).r;
-  float g = texture(u_tex, warped).g;
-  float b = texture(u_tex, warped - vec2(aberration, 0.0)).b;
-  fragColor = vec4(r, g, b, 1.0);
-}`;
-
-// Compile, link, setup quad geometry, upload texture...
-// (See registry/blocks/vfx-magnetic/vfx-magnetic.html for complete implementation)
-
-// Drive cursor position from GSAP
-var proxy = { cx: 0.2, cy: 0.5, strength: 0.0 };
-tl.to(
-  proxy,
-  {
-    cx: 0.8,
-    cy: 0.4,
-    strength: 1.0,
-    duration: BEAT_DURATION,
-    ease: "power2.inOut",
-    onUpdate: function () {
-      captureContent();
-      // Upload texture, set uniforms, draw
-      gl.uniform2f(cursorLoc, proxy.cx, proxy.cy);
-      gl.uniform1f(strengthLoc, proxy.strength);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    },
-  },
-  0,
-);
-```
-
----
-
-### 3. Shatter / Fragment Explosion (Three.js)
-
-**What it looks like:** Content breaks into geometric fragments that fly apart, revealing what's behind.
-
-**When to use:** Dramatic transition, "breaking free" moment, tension release.
-
-**Key technique:** Subdivide the source texture into triangle mesh fragments using BufferGeometry, then animate each fragment's position/rotation with GSAP.
-
-Study `registry/blocks/vfx-shatter/vfx-shatter.html` for the complete 1156-line implementation. The core idea:
-
-```js
-// 1. Capture content to texture (same boilerplate)
-// Seeded PRNG for determinism — Math.random() is banned
-function mulberry32(seed) {
-  return function () {
-    seed |= 0;
-    seed = (seed + 0x6d2b79f5) | 0;
-    var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-var rng = mulberry32(42);
-
-// 2. Create N triangle fragments from the texture
-var fragments = [];
-for (var i = 0; i < NUM_FRAGMENTS; i++) {
-  var geom = new THREE.BufferGeometry();
-  var mesh = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ map: texture }));
-  scene3d.add(mesh);
-  fragments.push({ mesh: mesh, targetPos: randomExplosionVector(rng), delay: rng() * 0.5 });
-}
-
-// 3. Animate: first hold still, then EXPLODE
-tl.to({}, { duration: holdTime }, 0);
-fragments.forEach(function (frag) {
-  tl.to(
-    frag.mesh.position,
-    {
-      x: frag.targetPos.x,
-      y: frag.targetPos.y,
-      z: frag.targetPos.z,
-      duration: 0.8,
-      ease: "power3.in",
-    },
-    holdTime + frag.delay,
-  );
-  tl.to(
-    frag.mesh.rotation,
-    { x: rng() * 4, y: rng() * 4, duration: 0.8, ease: "power2.in" },
-    holdTime + frag.delay,
-  );
-});
-```
-
----
-
-### 4. Liquid / Fluid Surface (Three.js)
-
-**What it looks like:** Content floats above a rippling liquid surface with real-time wave dynamics. Or content IS the surface, undulating like water.
-
-**When to use:** Organic/premium feel, ambient background, "living" product showcase.
-
-**Key technique:** Subdivided PlaneGeometry with vertex displacement driven by noise functions in a vertex shader.
-
-Study `registry/blocks/vfx-liquid-background/vfx-liquid-background.html` for the 1244-line implementation. Core idea:
-
-```js
-// Custom vertex shader with wave displacement
-var vertexShader = `
-  varying vec2 vUv;
-  uniform float u_time;
-  void main() {
-    vUv = uv;
-    vec3 pos = position;
-    // Sine wave displacement
-    pos.z += sin(pos.x * 3.0 + u_time * 2.0) * 0.15;
-    pos.z += cos(pos.y * 2.5 + u_time * 1.5) * 0.1;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
-  }
-`;
-
-var mesh = new THREE.Mesh(
-  new THREE.PlaneGeometry(4, 3, 64, 64), // heavily subdivided for smooth waves
-  new THREE.ShaderMaterial({
-    vertexShader: vertexShader,
-    fragmentShader: `varying vec2 vUv; uniform sampler2D u_tex;
-      void main() { gl_FragColor = texture2D(u_tex, vUv); }`,
-    uniforms: {
-      u_tex: { value: texture },
-      u_time: { value: 0 },
-    },
-  }),
-);
-```
-
----
-
-### 5. Portal / Dimensional Reveal (Three.js)
-
-**What it looks like:** A glowing circular portal opens and content emerges through it from another dimension.
-
-**When to use:** Product reveal, "entering the app" moment, hero feature introduction.
-
-Study `registry/blocks/vfx-portal/vfx-portal.html` for the complete 863-line implementation.
-
----
-
-## When to Use HTML-in-Canvas vs Standard GSAP
-
-| Scenario                         | Use                                  | Why                                  |
-| -------------------------------- | ------------------------------------ | ------------------------------------ |
-| Hero product screenshot showcase | HTML-in-Canvas (3D rotation + bloom) | Makes flat UI feel cinematic         |
-| Feature list / stats             | Standard GSAP                        | Content-focused, doesn't need 3D     |
-| CTA / brand reveal               | HTML-in-Canvas (portal or magnetic)  | Makes the moment memorable           |
-| Social proof / logos             | Standard GSAP                        | Orderly cascade, trust is steady     |
-| Transition between acts          | HTML-in-Canvas (shatter)             | Dramatic act break                   |
-| Background atmosphere            | HTML-in-Canvas (liquid surface)      | Premium ambient feel                 |
-| Quick feature cards              | Standard GSAP                        | Speed matters, 3D would slow it down |
-
----
-
-## More Effects You Can Build
-
-These aren't in the VFX blocks — build them yourself from the core boilerplate + a custom fragment shader. Each effect is a single GLSL function applied to the captured texture.
-
-### 6. Noise Dissolve
-
-Content dissolves into noise particles, revealing what's behind. Great for transitions.
-
-```glsl
-// Fragment shader — noise-based dissolve
-uniform float u_progress; // 0.0 = fully visible, 1.0 = fully dissolved
-uniform sampler2D u_tex;
-
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-void main() {
-  vec2 uv = v_uv;
-  float noise = hash(uv * 50.0);
-  float threshold = u_progress;
-  if (noise < threshold) {
-    // Edge glow at the dissolve boundary
-    float edge = smoothstep(threshold - 0.05, threshold, noise);
-    fragColor = vec4(1.0, 0.6, 0.2, 1.0) * (1.0 - edge); // orange edge glow
-  } else {
-    fragColor = texture(u_tex, uv);
-  }
-}
-```
-
-### 7. Holographic / Iridescent
-
-Content gets a rainbow-shifting holographic sheen that moves with time. Premium, futuristic feel.
-
-```glsl
-uniform float u_time;
-uniform sampler2D u_tex;
-
-void main() {
-  vec4 color = texture(u_tex, v_uv);
-  // Iridescent color shift based on position + time
-  float angle = v_uv.x * 6.28 + v_uv.y * 3.14 + u_time * 0.5;
-  vec3 holo = vec3(
-    sin(angle) * 0.5 + 0.5,
-    sin(angle + 2.094) * 0.5 + 0.5,
-    sin(angle + 4.189) * 0.5 + 0.5
-  );
-  // Blend holographic over content (subtle overlay)
-  fragColor = vec4(mix(color.rgb, holo, 0.15 + 0.1 * sin(u_time)), color.a);
-}
-```
-
-### 8. Scan Lines + CRT
-
-Retro CRT monitor look — scan lines, slight curvature, phosphor glow. Great for "code" or "terminal" beats.
-
-```glsl
-uniform sampler2D u_tex;
-uniform float u_time;
-
-void main() {
-  vec2 uv = v_uv;
-  // Barrel distortion (CRT curvature)
-  vec2 centered = uv - 0.5;
-  float dist = dot(centered, centered);
-  uv = uv + centered * dist * 0.15;
-
-  vec4 color = texture(u_tex, uv);
-  // Scan lines
-  float scanline = sin(uv.y * 800.0) * 0.04;
-  color.rgb -= scanline;
-  // Slight RGB offset (phosphor)
-  color.r = texture(u_tex, uv + vec2(0.001, 0.0)).r;
-  color.b = texture(u_tex, uv - vec2(0.001, 0.0)).b;
-  // Vignette
-  float vignette = 1.0 - dist * 2.0;
-  fragColor = vec4(color.rgb * vignette, 1.0);
-}
-```
-
-### 9. Frosted Glass Blur
-
-Content behind frosted glass — visible but softened, with subtle light refraction. Good for "behind the scenes" or "coming soon" moments.
-
-```glsl
-uniform sampler2D u_tex;
-uniform float u_blur; // 0.0 = clear, 1.0 = full frost
-
-void main() {
-  vec2 uv = v_uv;
-  vec4 color = vec4(0.0);
-  // Box blur with offset
-  float radius = u_blur * 0.015;
-  for (float x = -2.0; x <= 2.0; x += 1.0) {
-    for (float y = -2.0; y <= 2.0; y += 1.0) {
-      color += texture(u_tex, uv + vec2(x, y) * radius);
-    }
-  }
-  color /= 25.0;
-  // Add frost noise texture
-  float frost = fract(sin(dot(uv * 200.0, vec2(12.9898, 78.233))) * 43758.5453);
-  color.rgb += frost * 0.03 * u_blur;
-  fragColor = color;
-}
-```
-
-### 10. Pixel Sort / Glitch Art
-
-Pixels rearrange themselves in vertical or horizontal strips — digital art aesthetic. Great for tech/creative brands.
-
-```glsl
-uniform sampler2D u_tex;
-uniform float u_intensity; // 0-1
-
-void main() {
-  vec2 uv = v_uv;
-  // Random horizontal displacement per row
-  float row = floor(uv.y * 80.0);
-  float noise = fract(sin(row * 127.1) * 43758.5);
-  float displace = step(0.7, noise) * u_intensity * 0.1;
-  // Shift UV with RGB split
-  float r = texture(u_tex, uv + vec2(displace, 0.0)).r;
-  float g = texture(u_tex, uv).g;
-  float b = texture(u_tex, uv - vec2(displace * 0.5, 0.0)).b;
-  fragColor = vec4(r, g, b, 1.0);
-}
-```
-
----
-
-## Creating ANY Custom Effect
-
-The fragment shaders above are templates. The pattern is always:
-
-1. **Capture your HTML content** with `drawElementImage` (the boilerplate at the top)
-2. **Upload the captured canvas as a WebGL texture**
-3. **Write a fragment shader** that reads from the texture and outputs modified colors
-4. **Drive shader uniforms from GSAP** via `onUpdate`
-
-Any GLSL effect from ShaderToy, The Book of Shaders, CodePen, or anywhere else can be adapted:
-
-1. Find an effect you like (search "GLSL [effect name]" or browse shadertoy.com)
-2. Copy the fragment shader
-3. Replace `iResolution` with `vec2(1920.0, 1080.0)`, `iTime` with your `u_time` uniform
-4. Add `uniform sampler2D u_tex;` for the captured content texture
-5. Wire the uniforms to GSAP proxy values
-
-**Geometry ideas beyond flat planes:**
-
-- `SphereGeometry` — content mapped onto a globe (world map, global reach)
-- `CylinderGeometry` — content on a rotating cylinder (carousel/scroll feel)
-- `TorusGeometry` — content wrapped around a ring (infinity, cycle)
-- `BoxGeometry` — content on a 3D box (product packaging, dice)
-- GLTF models — content mapped as screen texture on phone, laptop, monitor (see `vfx-iphone-device`)
-
-**Post-processing stacking** (Three.js EffectComposer):
-
-- Bloom + film grain = cinematic
-- Bloom + chromatic aberration = lens effect
-- Depth of field + vignette = focused attention
-- Film grain + scan lines = retro
-- Multiple passes stack — add as many as you want
-
-**You are not limited to the effects listed here.** If you can imagine a visual treatment, you can build it. The HTML-in-Canvas API gives you the source material (any HTML rendered as a texture), and WebGL/Three.js gives you unlimited creative control over how that material is presented.
+## 先從 registry 找現成的 block
+
+| 想要的效果 | registry item（`npx hyperframes add <名稱>`） |
+| --- | --- |
+| 介面放進 3D 手機／筆電 | `vfx-iphone-device`、`macos-tahoe-liquid-glass` |
+| 傳送門、從另一個空間冒出來 | `vfx-portal` |
+| 碎裂、炸開當段落分界 | `vfx-shatter` |
+| 游標靠近時畫面被吸過去變形 | `vfx-magnetic` |
+| 液態、流體的背景或表面 | `vfx-liquid-background`、`vfx-liquid-glass` |
+| 液態玻璃通知與小工具（WebGPU，見 `typegpu.md`） | `liquid-glass-notification`、`liquid-glass-widgets`、`ios26-liquid-glass` |
+| 打字游標加色散 | `vfx-text-cursor` |
+
+- 想一次比較全部：`npx hyperframes catalog --tag html-in-canvas --json` 先看清單，再挑一個 `add`；不要整批裝進專案。
+- 這些 block 在上游仍寫死 `layoutsubtree` 並用 `"layoutSubtree" in canvas` 判斷（2026-11-29 查證），`add` 之後照上面的骨架換成執行時偵測，再 `snapshot` 確認第 2 格起有擷取到內容（同一提醒也在 `hyperframes-registry` 技能）。
+- 直接把元素傳給 WebGL 的 block（`vfx-magnetic` 呼叫 `gl.texElementImage2D`）光換標記不夠：2026-11-29 實測 render 用的 Chrome 158 在 WebGL 上只剩 `texElementSubImage2D`，換完標記後 check 報 `page_error: gl.texElementImage2D is not a function`；不換則 lint、check 全過、畫面整段黑。可行的改法是照上面的骨架另放一張 2D 擷取 canvas 包住內容，每格 `drawElementImage` 後用 `gl.texImage2D(..., capCanvas)` 上傳，上傳前設 `gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)`（不設的話半透明的卡片會變成實心白）。這樣改過的 `vfx-magnetic` 實際 render，畫面有擷取內容與扭曲。
+- 用 runtime 的 `data-vfx-chain`（`.hf-vfx-src` 擷取 canvas）時不用手改：runtime 會自己換成新標記（上游 `packages/core/src/runtime/vfx.ts` 的 `adoptCaptureForm`）。`.hf-vfx-in` 要給明確的寬高，用 `inset:0` 會縮成 0×0、擷取成功卻什麼都沒畫。
+
+## registry 沒有的效果
+
+自己寫時的順序不變：用骨架把 HTML 擷取進 canvas → 把那張 canvas 當 WebGL 貼圖（Three.js 用 `CanvasTexture`，內容變了設 `texture.needsUpdate = true`）→ fragment shader 讀貼圖輸出新顏色 → shader 的 uniform 由 GSAP proxy 在 `onUpdate` 推動。從 ShaderToy 之類改來的 shader，把解析度與時間換成自己的 uniform，畫面一樣要只由時間決定。
+
+## 什麼時候不用
+
+- 內容本身就是重點（功能清單、數字、logo 牆、快節奏卡片）：一般 GSAP 比較清楚也比較快。
+- 擷取路徑不支援所有合成效果：filter、backdrop-filter、部分 3D transform、mask、blend mode 會讓 HyperFrames 退回一般擷取路線（上游 `docs/guides/html-in-canvas.mdx`〈Know the limits〉）。所以結果一律以 render 出來的 MP4 為準，不以預覽為準。
+- 一般瀏覽器預覽要開 `chrome://flags/#canvas-draw-element` 才看得到；沒開時畫面是備援，這不代表成片也是備援，反過來也一樣，所以才要抽格。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_HTML_IN_CANVAS_PATTERNS_MD_E205D77F97
 
 # hyperframes/references/local-workflows.md
@@ -54616,93 +53812,20 @@ AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_MIXING_MD_82D120AC82
 # hyperframes/references/motion-principles.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/motion-principles.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/motion-principles.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_MOTION_PRINCIPLES_MD_719593464E'
-# Motion Principles
+# 動態原則（本機精簡版）
 
-## Common defaults that produce monoculture
+> 本機精簡版（2026-11-29 改寫）：這份原本是上游 `3c7e2f364` 的 motion-principles（避免千篇一律的預設、緩動即情緒、速度表達重量、場景三段式、編排即層級、畫面構圖、圖片動態處理，以及兩次網站建置實測出來的 GSAP 規則）。上游在 `688229314`（2026-10-21）刪掉它；前面幾段的現行版本在 [motion.md](motion.md)〈Motion craft〉〈Transitions with a cause〉〈Common faults〉，畫面構圖在 [video-composition.md](video-composition.md) 與 `look.md`。這裡只留網站工作流建置時要照做、而且 lint 抓不到的部分。
 
-These are the patterns LLMs reach for without thinking. None of them are wrong in isolation — they're wrong as defaults. If every scene of every video lands on the same easing, the same speed, and the same entrance direction, the compositions blur into one another no matter what the brand is.
+## 快速檢查（細節見 `motion.md`）
 
-- **Same ease on every tween.** `power2.out` is the most common default. Aim for variety: no more than two independent tweens sharing an ease within a scene. Eases are like font weights — vary them deliberately.
-- **Same speed on every tween.** 0.4–0.5s is a common default that flattens rhythm. The slowest motion in a scene should be roughly 3× slower than the fastest. Vary duration so the eye can tell what's important.
-- **Same entrance direction.** `y: 30, opacity: 0` is the universal LLM entrance. The same scene can use entrances from left, from right, from scale, from blur, opacity-only, letter-spacing — each one says something different about the element.
-- **Same stagger across scenes.** Each scene should have its own rhythm. A 0.08s stagger in beat 1 and a 0.15s stagger in beat 2 makes the two beats feel like different moments.
-- **Ambient zoom on every scene.** Slow-scale-up is the default ambient motion and it telegraphs "LLM-generated video." Vary the ambient motion per scene: slow pan, subtle rotation, color temperature shift, gentle drift — and sometimes nothing. Stillness after motion has real weight.
-- **First animation at t=0.** Zero-delay feels like a jump cut. Offset the opening 0.1–0.3s so the scene reads as composed rather than thrown together.
+- 同一個場景裡不要所有補間都用同一個緩動、同一個長度、同一個進場方向；最慢的動作大約是最快的三倍長。
+- 每個場景的錯開節奏不同；環境動態不要每場都是緩慢放大，有時候靜止更有份量；第一個動作不要放在 0 秒，延後 0.1–0.3 秒。
+- 場景分三段：進場（約前 30%）、停留讓人讀（30–70%，只留一種環境動態）、收尾（70% 以後，退場比進場短）。
+- 最重要的元素最先動，依重要性而不是 DOM 順序錯開，整串錯開控制在 0.5 秒內。
 
-## Easing is emotion, not technique
+## 圖片的動態處理
 
-The motion is the verb. The easing is the adverb. A slide-in with `expo.out` feels confident. With `sine.inOut`, dreamy. With `elastic.out`, playful. Same motion, three different meanings. Choose the adverb deliberately.
-
-**Direction rules:**
-
-- `.out` for elements entering. Starts fast, decelerates. Feels responsive. This is the default for entrances.
-- `.in` for elements leaving. Starts slow, accelerates away. Sends them off with momentum.
-- `.inOut` for elements moving between positions, neither entering nor leaving the scene.
-
-Ease-in on an entrance feels sluggish. Ease-out on an exit feels reluctant. These are the most common reversals and they're worth checking your work against.
-
-## Speed expresses weight
-
-Duration is one of the most direct ways a composition communicates what it values. Faster motion reads as confident, urgent, kinetic — it gives the viewer less time to study what's happening, which means the work has to land in fewer frames. Slower motion reads as deliberate, considered, weighty — the viewer has time to take in the element, which means each element has to earn that attention.
-
-Useful calibration ranges (not prescriptions — what a duration _expresses_ depends on what surrounds it):
-
-- **0.15–0.3s** — quick, percussive, kinetic. The motion reads as something happening _to_ the frame.
-- **0.3–0.5s** — comfortable, professional. The motion reads as composed and reliable.
-- **0.5–0.8s** — deliberate. The motion has visible weight and asks for attention.
-- **0.8s+** — atmospheric. The motion becomes part of what the scene _is_, not something happening within it.
-
-A composition that uses only one of these ranges feels one-note. Mix them — a scene where the headline takes 0.7s to settle and the supporting details land in 0.25s creates contrast that reinforces hierarchy without needing different colors or sizes.
-
-## Scene structure: build, breathe, resolve
-
-Every scene has three phases. The most common failure is dumping everything into the build and leaving nothing for the other two.
-
-- **Build (0–30%)** — elements enter, staggered. Not all at once.
-- **Breathe (30–70%)** — content visible, alive with one ambient motion. The viewer reads, registers, settles.
-- **Resolve (70–100%)** — exit or decisive end. Exits are faster than entrances (see Asymmetry below).
-
-A scene that's all build feels like a slideshow. A scene with no breathe phase doesn't let the content land.
-
-## Transitions carry meaning
-
-The transition type tells the viewer how two scenes relate:
-
-- **Crossfade** — "this continues." Connective tissue between related ideas.
-- **Hard cut** — "wake up" or a register shift. Disruption, surprise, percussive emphasis.
-- **Slow dissolve** — "drift with me." Atmospheric, meditative, between-thoughts.
-
-Crossfade is the default and it's defensible most of the time. The thing to watch for is using it for everything — when every transition is a crossfade, the viewer stops registering scene changes as meaningful. Hard cuts and slow dissolves are tools for the moments where the change in scene _is_ the message.
-
-## Choreography is hierarchy
-
-The element that moves first is perceived as most important. Stagger in order of importance, not DOM order. Don't wait for one entrance to complete before starting the next — overlap entries. Total stagger sequence under 500ms regardless of item count keeps the scene from feeling like a slow drip.
-
-## Asymmetry between entrances and exits
-
-Entrances need longer than exits. A card might take 0.4s to appear but 0.25s to disappear — entrances build presence, exits remove it, and remove takes less time than build.
-
-## Visual composition
-
-Video frames are not web pages. Web layout patterns that work on a scrollable page often look broken in a fixed-frame composition.
-
-- **Two focal points minimum per scene.** The eye needs somewhere to travel. A single text block floating in empty space reads as unfinished.
-- **Fill the frame.** Hero text typically wants 60–80% of frame width. Web type sizes — 16px body, 32px headlines — disappear at video distance.
-- **Three layers minimum.** Background treatment (glow, oversized faded type, color panel), foreground content, accent elements (dividers, labels, data bars). A scene with only one layer reads flat.
-- **Background is not empty.** Radial glows, oversized faded type bleeding off-frame, subtle border panels, hairline rules. Pure solid `#000` reads as "nothing loaded."
-- **Anchor to edges.** Pin content to left/top or right/bottom. Centered-and-floating is a web pattern that looks lost on a 16:9 canvas.
-- **Split frames.** Data panel on the left, content on the right. Top bar with metadata, full-width below. Zone-based layouts beat centered stacks.
-- **Use structural elements.** Rules, dividers, border panels. They create paths for the eye and animate well (`scaleX` from 0).
-
-## Image motion treatment
-
-Embedded images shouldn't sit flat — every image earns some motion treatment:
-
-- **Perspective tilt** — `gsap.set(el, { transformPerspective: 1200, rotationY: -8 })` plus a `box-shadow` creates depth. Do NOT use CSS `transform: perspective(...)`; GSAP will overwrite it.
-- **Slow zoom (Ken Burns)** — GSAP `scale: 1` → `1.04` over beat duration. Makes photos feel cinematic rather than pasted in.
-- **Device frame** — wrap in a laptop or phone shape using `border-radius` and `box-shadow`.
-- **Floating UI** — extract a key element and animate it at a different z-depth for parallax.
-- **Scroll reveal** — clip the image to a viewport window and animate `y` position.
+嵌入的圖片不要平放不動：透視傾斜用 `gsap.set(el, { transformPerspective: 1200, rotationY: -8 })` 加陰影（不要寫 CSS `transform: perspective(...)`，會被 GSAP 蓋掉）；照片可以在整個 beat 裡從 `scale: 1` 慢慢放大到約 `1.04`；也可以包進手機或筆電外框、把某個介面元素抽出來做視差、或用裁切窗口捲動。同一個元素同時要進場又要慢放大時，照下一節拆成父子兩層。
 
 ## Load-Bearing GSAP Rules
 
@@ -55882,581 +55005,62 @@ AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_STORYBOARD_MD_1A5C572317
 # hyperframes/references/techniques.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/techniques.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/techniques.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TECHNIQUES_MD_D9D1D36D4F'
-# Visual Techniques Reference
+# 動畫技巧清單（本機短頁）
 
-13 primitive animation techniques from production HyperFrames videos — SVG drawing, kinetic typography, variable fonts, WebGL shaders, motion-path, etc. Compose these into beats; they are the building blocks, not finished recipes. Each entry includes a minimal code pattern you can adapt.
+> 本機短頁（2026-11-29 改寫）：這份原本是上游 `3c7e2f364` 的 13 種動畫技巧長篇（每種附一段範例程式）。上游在 `688229314`（2026-10-21）刪掉它，技巧本身改由 registry 的 component／block 提供可直接裝的實作，原則併進 `motion.md`、`runtimes.md` 與本技能的 GSAP 參考。網站工作流 Step 3 用這張表挑每個 beat 的技巧、Step 5 照「從哪裡開始」去找做法；表裡的名稱都是 2026-11-29 用已發布 CLI 的 `catalog --json` 查過存在的 registry item。
 
-These are NOT advanced — they're standard motion design patterns that every composition should use at least 2-3 of. For pre-built UI templates (terminal chrome, device mockups, moodboard layouts), look in the `registry/blocks/` directory instead — those are recipes, not techniques.
+用法：每個 beat 先想清楚它要讓觀眾感覺到什麼，再從表裡挑 2–3 種性格對得上的技巧組合，不要每個 beat 都只用淡入、放大。裝 registry item 用 `npx hyperframes add <名稱>`，裝完讀它的 HTML 改成自己的內容；找不到合適的再自己寫。
 
-**These are starting points, not copy-paste templates.** Every code pattern below is a minimal working example from a real production video. Adapt them to your needs — change colors, sizes, timings, easings, element counts, layout. Combine techniques, mix parts from different patterns, invent variations. The goal is to understand the PRINCIPLE behind each technique so you can build something original, not to reproduce these examples exactly.
+| # | 技巧 | 一句話 | 從哪裡開始 |
+| --- | --- | --- | --- |
+| 1 | SVG Path Drawing | logo、圖示、連線一筆一筆畫出來（`getTotalLength()` 配 stroke dash 位移） | `svg-stroke-trace`、`svg-line-draw-loader`、`outline-draw` |
+| 2 | Canvas 2D Procedural Art | 雜訊、粒子、生成式背景，每格由時間算出來 | `grain-field`、`constellation-hub`、`particle-text-dissolve`；亂數用固定種子（`runtimes.md`） |
+| 3 | CSS 3D Transforms | 翻牌、透視格線、摺疊面板 | `tilt-card`、`split-tilt-cards`、`three-orbiting-cards`；透視用 GSAP 的 `transformPerspective`，不寫 CSS `perspective()` |
+| 4 | Per-Word Kinetic Typography | 一個字一個字有節奏地進場 | `per-word-rise`、`text-stagger`、`kinetic-type-swap`；命名效果見 `text-effects.md` |
+| 5 | Lottie Animation | 擷取到或外部的 Lottie 當疊加層或背景 | `lottie.md`、`runtimes.md`〈dotLottie browser setup〉、`lottie-character-walk` |
+| 6 | Video Compositing | 產品影片內嵌、遮罩、疊加 | `format.md` 的影片規則、`filmed-screen`、`device-frame-stage` |
+| 7 | Character-by-Character Typing | 終端機、搜尋框逐字打出 | `typewriter`；逐字跳格用 `steps(1)`，不要內插 |
+| 8 | Variable Font Axis Animation | 字重、字寬、斜度隨時間變化 | `variable-font-flex`、`variable-axis-type`；字型要真的有那條軸 |
+| 9 | GSAP MotionPathPlugin | 沿 SVG 曲線、軌道、螺旋移動 | `offset-path-traveler`、`arc-motion-path` |
+| 10 | Velocity-Matched Transitions | 出場與入場的速度、模糊方向接得上，切換看不出接縫 | `motion.md`〈Transitions with a cause〉、`whip-pan-cut` |
+| 11 | Audio-Reactive Animation | 元素隨旁白或音樂頻段起伏 | `audio-reactive.md`、`beat-pulse-background`、`beat-accent` |
+| 12 | Clip-Path Reveal Masks | 固定的窗口，內容從一側滑進來被裁切 | `svg-mask-reveal`、`iris-reveal`、`curtain-reveal`；文字遮罩注意事項見下 |
+| 13 | WebGL Fragment Shader Art | GPU 生成式背景（FBM 扭曲、餘弦調色） | `plasma`、`nebula`、`mesh-gradient`、`fractal-noise`；`three.md`、`typegpu.md` |
 
-## Table of Contents
+HTML 擷取成貼圖的效果（手機筆電模型、液態玻璃、傳送門、碎裂）另見 `html-in-canvas-patterns.md`。
 
-**Named text animation effects** (per-character, per-word, per-line, whole-element) — 24 effects with exact GSAP specs come from the separate `pixel-point/animate-text` skill. See [`text-effects.md`](text-effects.md) for the effect-name vocabulary and instructions for loading the upstream skill. Use those for all headline and label animations instead of inventing timing from scratch.
+## 文字遮罩的注意事項（技巧 12、`text-effects.md` 的行遮罩效果）
 
-**HTML-in-Canvas patterns** (live DOM as GPU texture: iPhone/MacBook mockups, liquid glass, magnetic, portal, shatter, text cursor — using `drawElementImage` with the canvas marking chosen at run time — `drawable` on Chrome 157+, `layoutsubtree` only on ≤155) are in [`html-in-canvas-patterns.md`](html-in-canvas-patterns.md) — one shared boilerplate + ~6 effect recipes. Use for 1–3 hero beats per video, not every beat.
+行高很緊又加了 `overflow: hidden` 時，進場結束後字的下伸部與重音符號會被裁掉。給遮罩容器上下各約 `0.2em`（以該段文字的字級計）的內距並用負邊距抵銷，或在進場結束後把裁切拿掉。用實際字型與文字拍一張靜止後的 snapshot 檢查；`data-layout-allow-overflow` 也會讓 check 放過靜止狀態的溢出。
 
----
+## 緩動
 
-| #   | Technique                         | What it does                                                               | Best for                                       |
-| --- | --------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------- |
-| 1   | **SVG Path Drawing**              | Logos/icons draw themselves stroke by stroke                               | Logo reveals, diagram builds, connector lines  |
-| 2   | **Canvas 2D Procedural Art**      | Animated noise, particles, data viz — frame-by-frame via GSAP proxy        | Generative backgrounds, ambient texture        |
-| 3   | **CSS 3D Transforms**             | Card flips, perspective grids, folding panels                              | Product reveals, comparison scenes             |
-| 4   | **Per-Word Kinetic Typography**   | Text animates word-by-word with stagger timing                             | Thesis statements, key messages, quotes        |
-| 5   | **Lottie Animation**              | Captured or external Lottie plays as overlay/background                    | Brand animations, micro-interactions           |
-| 6   | **Video Compositing**             | Product videos play inline, masked, overlaid                               | Demo footage, screen recordings                |
-| 7   | **Character-by-Character Typing** | Terminal-style code reveals, search bar interactions                       | Developer tools, CLI demos                     |
-| 8   | **Variable Font Axis Animation**  | Weight, width, slant, optical size morph over time                         | Premium typography, brand wordmarks            |
-| 9   | **GSAP MotionPathPlugin**         | Elements follow SVG curves, orbital motion, spirals                        | Dynamic entrances, connector animations        |
-| 10  | **Velocity-Matched Transitions**  | Outgoing blur/translate matches incoming for seamless cuts                 | Beat transitions, scene changes                |
-| 11  | **Audio-Reactive Animation**      | Elements pulse to narration frequency bands                                | Background textures, text glow, ambient motion |
-| 12  | **Clip-Path Reveal Masks**        | Fixed window that content slides through (text/images enter from one side) | Headline intros, image reveals, wipe effects   |
-| 13  | **WebGL Fragment Shader Art**     | Full GPU generative backgrounds — FBM domain warp, cosine palettes         | Hero backgrounds, atmospheric scenes           |
-
----
-
-## 1. SVG Path Drawing
-
-A path draws itself in real-time, like someone tracing with a pen. Use for revealing diagrams, arrows, connector lines, or brand marks.
-
-```html
-<svg viewBox="0 0 400 200">
-  <path
-    class="draw-path"
-    d="M 50 100 L 200 50 L 350 100"
-    stroke="#c84f1c"
-    stroke-width="4"
-    fill="none"
-    stroke-linecap="round"
-  />
-</svg>
-<style>
-  .draw-path {
-    stroke-dasharray: 280;
-    stroke-dashoffset: 280;
-  }
-</style>
-<script>
-  tl.to(".draw-path", { strokeDashoffset: 0, duration: 0.7, ease: "power2.out" }, 0.5);
-</script>
-```
-
-Use `path.getTotalLength()` to calculate the dasharray value dynamically.
-
----
-
-## 2. Canvas 2D Procedural Art
-
-Animated noise, particle fields, data visualizations — anything that evolves frame-by-frame. Drive it with a GSAP proxy.
-
-```html
-<canvas id="proc-canvas" width="1920" height="1080"></canvas>
-<script>
-  var canvas = document.getElementById("proc-canvas");
-  var ctx = canvas.getContext("2d");
-
-  function hash(x, y) {
-    var n = x * 374761393 + y * 668265263;
-    n = (n ^ (n >> 13)) * 1274126177;
-    return ((n ^ (n >> 16)) & 0x7fffffff) / 0x7fffffff;
-  }
-
-  function drawFrame(t) {
-    ctx.fillStyle = "#0a0a0a";
-    ctx.fillRect(0, 0, 1920, 1080);
-    for (var i = 0; i < 200; i++) {
-      var x = hash(i, 0) * 1920;
-      var y = hash(i, 1) * 1080;
-      var brightness = hash(i, Math.floor(t * 10)) * 255;
-      ctx.fillStyle = "rgba(255, 255, 255, " + brightness / 255 + ")";
-      ctx.beginPath();
-      ctx.arc(x, y, 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  var proxy = { time: 0 };
-  tl.to(
-    proxy,
-    {
-      time: 5,
-      duration: 5,
-      ease: "none",
-      onUpdate: function () {
-        drawFrame(proxy.time);
-      },
-    },
-    0,
-  );
-</script>
-```
-
-The `hash()` function is deterministic — same frame renders identically every time.
-
----
-
-## 3. CSS 3D Transforms
-
-Perspective rotations create depth. Use for product showcases, card flips, architectural reveals.
-
-```html
-<div class="stage" style="perspective: 900px;">
-  <div class="card-3d" style="transform-style: preserve-3d;">
-    <div class="face front">Product</div>
-    <div class="face back" style="transform: rotateY(180deg);">Details</div>
-  </div>
-</div>
-<script>
-  tl.to(".card-3d", { rotationY: 360, rotationX: 15, duration: 1.2, ease: "sine.inOut" }, 0);
-</script>
-```
-
-Always set `perspective` on the parent, `transform-style: preserve-3d` on the animated element.
-
----
-
-## 4. Per-Word Kinetic Typography
-
-Words appear one-by-one, synced to transcript.json timestamps. The core technique for narration-driven videos.
-
-```html
-<div class="headline">
-  <span class="word w-0">Anything</span>
-  <span class="word w-1">a</span>
-  <span class="word w-2">browser</span>
-  <span class="word w-3">can</span>
-  <span class="word w-4">render</span>
-</div>
-<style>
-  .word {
-    display: inline-block;
-    opacity: 0;
-    margin: 0 0.12em;
-  }
-</style>
-<script>
-  // Word onset times from transcript.json (seconds relative to beat start)
-  var timings = [0.0, 0.23, 0.28, 0.63, 0.78];
-  var slides = [80, 60, 50, 25, 12]; // horizontal slide decay (px)
-
-  document.querySelectorAll(".word").forEach(function (word, i) {
-    tl.from(
-      word,
-      {
-        x: slides[i],
-        y: 14,
-        opacity: 0,
-        duration: 0.35,
-        ease: "power2.out",
-      },
-      timings[i],
-    );
-  });
-</script>
-```
-
-The slide distance DECAYS per word (80→12px) — mimics a camera settling.
-
----
-
-## 5. Lottie Animation
-
-Vector animations that play inside a composition. Use for logos, character animations, icons.
-
-```html
-<div id="anim" class="lottie"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js"></script>
-<script>
-  window.__hfLottie = window.__hfLottie || [];
-
-  const anim = lottie.loadAnimation({
-    container: document.getElementById("anim"),
-    renderer: "svg",
-    loop: false,
-    autoplay: false,
-    path: "capture/assets/lottie/animation-0.json",
-  });
-  window.__hfLottie.push(anim);
-
-  gsap.set("#anim", { scale: 0.3, opacity: 0 });
-  tl.to("#anim", { scale: 1, opacity: 1, duration: 0.35, ease: "back.out(1.6)" }, 0.2);
-</script>
-```
-
----
-
-## 6. Video Compositing
-
-Embed real video footage inside compositions. Videos must be `muted` with `playsinline`.
-
-```html
-<div class="video-frame" style="width:680px;height:840px;border-radius:16px;overflow:hidden;">
-  <video
-    id="footage"
-    src="capture/assets/videos/clip.mp4"
-    muted
-    playsinline
-    style="width:100%;height:100%;object-fit:cover;"
-  ></video>
-</div>
-<script>
-  // Video playback is controlled by the framework — don't call play() manually
-  tl.from(".video-frame", { scale: 0.9, opacity: 0, duration: 0.3, ease: "power2.out" }, 0);
-</script>
-```
-
-The HyperFrames runtime handles video seeking and playback.
-
----
-
-## 7. Character-by-Character Typing
-
-Terminal typing effect using `tl.call()` to update text content character by character.
-
-```html
-<div class="terminal-line">
-  <span class="prompt">❯</span>
-  <span class="typed" id="typed-text"></span>
-  <span class="cursor" style="width:11px;height:22px;background:#333;display:inline-block;"></span>
-</div>
-<script>
-  var CMD = "npx hyperframes init";
-  var typed = document.getElementById("typed-text");
-
-  // Cursor blinks
-  tl.to(".cursor", { opacity: 0, duration: 0.12, yoyo: true, repeat: 20, ease: "steps(1)" }, 0);
-
-  // Type each character
-  for (var i = 0; i < CMD.length; i++) {
-    (function (idx) {
-      tl.call(
-        function () {
-          typed.textContent = CMD.substring(0, idx + 1);
-        },
-        null,
-        (idx / CMD.length) * 0.9,
-      );
-    })(i);
-  }
-</script>
-```
-
-Use `ease: "steps(1)"` for cursor blink — creates discrete on/off.
-
----
-
-## 8. Variable Font Axis Animation
-
-Animate font-variation-settings to reshape glyphs in real-time. Works with variable fonts that have axes like optical size (opsz), weight (wght), softness (SOFT).
-
-```html
-<style>
-  /* Load the captured local variable font — do NOT use Google Fonts @import.
-     Replace this placeholder with an @font-face pointing to capture/assets/fonts/. */
-  @font-face {
-    font-family: "Fraunces";
-    src: url("capture/assets/fonts/Fraunces-Variable.woff2") format("woff2");
-    font-weight: 100 900;
-    font-style: normal;
-    font-display: block;
-  }
-  .wordmark {
-    --opsz: 144;
-    --wght: 440;
-    font-family: "Fraunces", serif;
-    font-variation-settings:
-      "opsz" var(--opsz),
-      "wght" var(--wght);
-    font-size: 200px;
-  }
-</style>
-<script>
-  tl.to(".wordmark", { "--opsz": 72, "--wght": 300, duration: 0.45, ease: "power2.out" }, 0);
-</script>
-```
-
-The glyph subtly reshapes as axes animate — optical size adjusts detail, weight changes thickness.
-
----
-
-## 9. GSAP MotionPathPlugin
-
-Animate an element along an arbitrary SVG path. Use for sliders following curves, particles along trajectories, guided reveals.
-
-```html
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/MotionPathPlugin.min.js"></script>
-<div class="dot" style="width:20px;height:20px;background:#2a8a7c;border-radius:50%;"></div>
-<script>
-  gsap.registerPlugin(MotionPathPlugin);
-  tl.to(
-    ".dot",
-    {
-      motionPath: { path: "M 12 300 C 280 280 520 80 820 50 S 1200 48 1308 38" },
-      duration: 1.5,
-      ease: "power2.out",
-    },
-    0,
-  );
-</script>
-```
-
----
-
-## 10. Velocity-Matched Transitions
-
-Exit one beat and enter the next with matched velocities — creates perceived continuous motion.
-
-```javascript
-// EXIT (in outgoing composition): accelerating with blur
-tl.to(
-  ".content",
-  {
-    y: -150,
-    filter: "blur(30px)",
-    opacity: 0,
-    duration: 0.33,
-    ease: "power2.in", // accelerates
-  },
-  parseFloat(root.dataset.duration) - 0.33, // start exit 0.33s before beat ends
-);
-
-// ENTRY (in incoming composition): decelerating from blur
-gsap.set(".content", { y: 150, filter: "blur(30px)" });
-tl.to(
-  ".content",
-  {
-    y: 0,
-    filter: "blur(0px)",
-    duration: 1.0,
-    ease: "power2.out", // decelerates
-  },
-  0,
-);
-```
-
-The fastest point of both curves meets at the cut — the viewer perceives smooth camera motion. Match ease families: `.in` for exits, `.out` for entries.
-
----
-
-## 11. Audio-Reactive Animation
-
-Drive any GSAP-tweenable property from the playing audio. Bass pulses a logo on kick drums. Treble glows a CTA on cymbals. Amplitude breathes a background during quiet phrases. The result: motion that feels locked to the track in a way pre-authored tweens never can.
-
-**When to use:** Any video with music or dramatic narration — brand reels, product launches, hype edits. Skip for calm/tutorial pacing.
-
-**How it works:** Pre-extract audio frequency bands into a JSON file, then sample per-frame via `tl.call()`:
-
-```js
-// audio-data.json: { fps: 30, totalFrames: 900, frames: [{ bands: [0.82, 0.45, 0.31, ...] }, ...] }
-for (var f = 0; f < AUDIO_DATA.totalFrames; f++) {
-  tl.call(
-    (function (frame) {
-      return function () {
-        var bass = frame.bands[0]; // 0–1
-        var treble = frame.bands[13];
-        gsap.set(".logo", { scale: 1 + bass * 0.04 }); // 3–4% pulse on bass
-        gsap.set(".cta", { filter: `drop-shadow(0 0 ${treble * 24}px #00C3FF)` });
-      };
-    })(AUDIO_DATA.frames[f]),
-    [],
-    f / AUDIO_DATA.fps,
-  );
-}
-```
-
-Per-frame sampling is required — a single tween will not react. Use the extract script:
-
-```bash
-python-tools-python "{{SYNC_ROOT}}/skills/hyperframes/scripts/extract-audio-data.py" narration.wav --fps 30 --bands 16 -o audio-data.json
-```
-
-Keep text/logo intensity subtle (≤5% scale, ≤30% glow) — audio-reactive motion on tiny elements reads as jitter. Bigger backgrounds can push to 10–30%.
-
-**Never do:** equalizer bars, spectrum analyzers, waveform displays, strobing, rainbow color cycling. The audio provides _timing and intensity_; the visual vocabulary still comes from the brand. See [audio-reactive.md](audio-reactive.md) for the full API and anti-patterns.
-
----
-
-## 12. Clip-Path Reveal Masks
-
-A fixed window that content slides through — text or images enter from one side and are clipped by an invisible boundary. Different from SVG path drawing: the mask is static, the content moves.
-
-```html
-<div id="reveal-mask">
-  <div id="reveal-content">Your headline text here</div>
-</div>
-<style>
-  #reveal-mask {
-    position: absolute;
-    inset: 0;
-    clip-path: inset(0 200px 0 0); /* clips 200px from right */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  #reveal-content {
-    font-size: 108px;
-    white-space: nowrap;
-  }
-</style>
-<script>
-  // Content starts offscreen right, slides left through the mask window
-  gsap.set("#reveal-content", { x: 400, opacity: 0 });
-  tl.to("#reveal-content", { x: 0, opacity: 1, duration: 1, ease: "power2.out" }, 0);
-</script>
-```
-
-Variations: `clip-path: circle(0% at 50% 50%)` → `circle(100%)` for iris reveals. `clip-path: polygon(...)` for custom shapes.
-
----
-
-## 13. WebGL Fragment Shader Art
-
-Full GPU generative backgrounds — domain-warped FBM noise, cosine palette coloring, iridescent organic patterns. Far richer than Canvas 2D.
-
-```html
-<canvas id="shader-bg" width="1920" height="1080"></canvas>
-<script>
-  var canvas = document.getElementById("shader-bg");
-  var gl = canvas.getContext("webgl");
-  if (!gl) {
-    /* fallback to gradient */
-  }
-
-  var fsrc = `
-    precision mediump float;
-    varying vec2 v_uv;
-    uniform float u_time;
-    uniform vec2 u_res;
-
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 p) {
-      vec2 i = floor(p), f = fract(p);
-      f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
-                 mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
-    }
-    float fbm(vec2 p) {
-      float v = 0.0, a = 0.5;
-      mat2 R = mat2(0.8, 0.6, -0.6, 0.8);
-      for (int i = 0; i < 5; i++) { v += a*noise(p); p = R*p*2.02; a *= 0.5; }
-      return v;
-    }
-    vec3 palette(float t) {
-      return vec3(0.5)+vec3(0.5)*cos(6.28318*(vec3(1)*t+vec3(0.0,0.33,0.67)));
-    }
-    void main() {
-      vec2 uv = v_uv; uv.x *= u_res.x/u_res.y;
-      float t = u_time * 0.4;
-      vec2 q = vec2(fbm(uv*3.0+t*0.3), fbm(uv*3.0+vec2(5.2,1.3)+t*0.2));
-      vec2 r = vec2(fbm(uv*3.0+q*4.0+vec2(1.7,9.2)+t*0.15), fbm(uv*3.0+q*4.0+vec2(8.3,2.8)+t*0.1));
-      float n = fbm(uv*3.0+r*2.0);
-      vec3 col = palette(n*2.0+t*0.2);
-      col = mix(col, palette(length(q)*3.0+t*0.1), 0.4);
-      col *= 0.7+0.3*n;
-      float vig = 1.0-0.4*length(v_uv-0.5);
-      gl_FragColor = vec4(col*vig, 1.0);
-    }
-  `;
-
-  // Compile, link, set up fullscreen quad, then render via GSAP proxy:
-  var proxy = { time: 0.5 };
-  tl.to(
-    proxy,
-    {
-      time: 5,
-      duration: BEAT_DUR,
-      ease: "none",
-      onUpdate: function () {
-        gl.uniform1f(uTime, proxy.time);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      },
-    },
-    0,
-  );
-</script>
-```
-
-Always include a Canvas 2D gradient fallback for environments without WebGL.
-
----
-
-## Easing Vocabulary
-
-GSAP offers a deep easing library. Every composition should use at least 3 different easings — using `power2.out` for everything produces flat, monotonous motion. Think of easings as tone of voice: a video that only whispers is boring; one that varies between whisper, normal, and punch is engaging.
-
-**The full palette** (each family has `.in`, `.out`, `.inOut` variants):
-
-| Family               | Character                                                                    | Typical use                                                                                        |
-| -------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `power1`–`power4`    | Gentle (1) to aggressive (4) acceleration curves                             | General purpose. power2 is the workhorse, power4 for dramatic snaps                                |
-| `back(N)`            | Overshoot then settle. N controls how far past the target (1=subtle, 4=wild) | Logo reveals, badge pops, card entrances. `back.out(2.5)` for playful, `back.out(1.2)` for elegant |
-| `elastic(amp, freq)` | Spring bounce. amp=magnitude, freq=oscillation speed                         | Panel scatter, energetic drops, fun reveals                                                        |
-| `bounce`             | Ball-drop bouncing                                                           | Physical interactions, icons landing, score counters                                               |
-| `expo`               | Extreme acceleration curve (much steeper than power4)                        | Premium/luxury reveals, dramatic entrances                                                         |
-| `sine`               | Smooth, organic, no hard edges                                               | Ambient float, breathing, Ken Burns, anything that loops. `.inOut` for yoyo motion                 |
-| `circ`               | Circular acceleration (starts very fast, ends very gentle or vice versa)     | Camera moves, scene transitions, orbital motion                                                    |
-| `steps(N)`           | Discrete N-step jumps, no interpolation                                      | Typing effects, cursor blink, counter ticks, retro/digital aesthetics                              |
-
-**Mood mapping:** Match easing character to the beat's emotional content. Smooth/organic easings (`sine`, `power1`) feel contemplative and drifting. Aggressive deceleration (`power4.out`, `expo.out`) feels snappy and confident. Spring overshoot (`back.out`) feels bouncy and physical. The storyboard's mood description should guide which character fits — not a formula.
-
----
-
-## Choosing techniques
-
-Don't match techniques to video type on autopilot — match them to the **concept of the specific beat**. Ask: what visual treatment makes this exact idea land? A beat about speed needs motion that communicates speed; a beat about precision needs geometry and structure; a beat about warmth needs texture and organic drift.
-
-Read the storyboard beat's concept and mood, then scan this list for techniques whose _visual character_ serves that concept. Any technique can appear in any video type — the question is whether it earns its place in this beat.
+至少混用三種緩動，角色怎麼配見 `motion.md`〈Motion craft〉，各家族的寫法見 `gsap-easing-and-stagger.md`。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TECHNIQUES_MD_D9D1D36D4F
 
 # hyperframes/references/text-effects.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/text-effects.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/text-effects.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TEXT_EFFECTS_MD_E1AF2F5645'
-# Text Effects — Reference
+# 文字效果名稱（本機短頁）
 
-For deterministic text-animation specs (e.g., `typewriter` at exact `240ms / 46ms stagger / steps(1, end) easing`), this skill defers to the separate **`animate-text`** skill maintained by Pixel Point at [github.com/pixel-point/animate-text](https://github.com/pixel-point/animate-text). It provides a catalog of 24 named text effects with portable contracts and per-library implementation recipes (GSAP, Anime.js, WAAPI).
+> 本機短頁（2026-11-29 改寫）：這份原本是上游 `3c7e2f364` 的文字效果參考，列出第三方 `pixel-point/animate-text` 技能的 24 個效果 ID，並教人另外安裝那個技能。上游在 `211e0adbe`（2026-06-14）把它搬走、`688229314`（2026-10-21）刪除。現在其中 13 個效果已是 HyperFrames registry 的 component，可以直接 `npx hyperframes add <ID>`；其餘 11 個沒有對應 item，照名稱描述的動作自己用 GSAP 寫。
 
-**We do NOT ship the catalog inside this repo.** Pixel Point's `animate-text` is the source of truth; vendoring its files here would violate the upstream's licensing (no explicit license declared upstream as of this writing). Loading the skill separately keeps the legal picture clean while giving you the same catalog.
+本機規則：不要執行 `npx skills add pixel-point/animate-text`（第三方安裝器在這套環境禁用，會繞過 skills 白名單；該 repo 也沒宣告授權）。只用它的效果名稱當分鏡用語，不收它的檔案。
 
-## How to use it
+## 效果 ID（分鏡用語）
 
-When a beat needs a deterministic text animation, load the upstream skill alongside this one:
+網站工作流的分鏡要求每段文字都寫一個效果 ID，讓 Step 5 照名稱實作。粗體是 registry 有的 component（2026-11-29 用已發布 CLI 的 `catalog --json` 查過）。
 
-本機：不要執行上游建議的 `npx skills add pixel-point/animate-text`（第三方安裝器在這套環境禁用，會繞過 skills 白名單；上游也沒宣告授權）。需要它時，由維護者從上游取得後評估整合。沒有整合前，一律走下面〈If the upstream skill isn't available〉的做法：依效果 ID 與描述自己實作。
+- 逐字元：**soft-blur-in**、per-character-rise、**typewriter**、**bottom-up-letters**、**top-down-letters**、stagger-from-center、stagger-from-edges
+- 逐詞：**per-word-crossfade**、spring-scale-in、**shared-axis-y**、**blur-out-up**、**kinetic-center-build**、short-slide-right、short-slide-down、depth-parallax-words
+- 逐行：mask-reveal-up、**line-by-line-slide**
+- 整個元素：micro-scale-fade、**shimmer-sweep**、**fade-through**、**shared-axis-z**、scale-down-fade、**focus-blur-resolve**、shared-axis-x
 
-If a maintainer integrates it, its specs live at:
+registry 有的：`add` 後讀它的 HTML，把文字、字型、時間換成自己的。沒有的：名稱就是動作描述（例如 stagger-from-center 是從中間往兩側依序出現、mask-reveal-up 是每行從遮罩下方升上來），用 GSAP 寫，時間與緩動照 `motion.md`。
 
-```
-{{SYNC_ROOT}}/skills/animate-text/assets/effects/<id>.json   # per-library implementation recipe
-{{SYNC_ROOT}}/skills/animate-text/assets/specs/<id>.json     # portable motion contract
-```
+行遮罩類效果（mask-reveal-up 等）會裁到字的下伸部，處理方式見 `techniques.md`〈文字遮罩的注意事項〉。
 
-Parallel build passes reading those files get exact GSAP timings, easing strings, DOM split rules, and stagger algorithms — no creative invention needed.
-
-## When you don't need the upstream skill
-
-If a beat's text animation is simple enough to describe in prose ("headline fades up word-by-word, 80ms stagger"), implement it inline using the GSAP knowledge already in this skill ([motion-principles.md](motion-principles.md), [motion.md](motion.md), [techniques.md](techniques.md) — see entry #4 "Per-Word Kinetic Typography"). The upstream catalog is most valuable when:
-
-- You want a specific NAMED effect across multiple beats (so they feel like one design system, not one-offs)
-- You're choosing between several similar effects (typewriter vs per-character-rise vs bottom-up-letters) and want to see all 24 in one place
-- You need layout-aware effects (`kinetic-center-build`, `short-slide-right`, `short-slide-down`) where parameters alone aren't enough — those ship with custom layout algorithms
-
-## Effect names — vocabulary (do NOT use this as the implementation source)
-
-For convenience while writing storyboards: the upstream skill provides 24 effects. Their IDs are listed here so you can name them in `STORYBOARD.md` even before loading the upstream skill. **The implementation specs are in the upstream skill, not here.**
-
-- **Per-character (7):** soft-blur-in, per-character-rise, typewriter, bottom-up-letters, top-down-letters, stagger-from-center, stagger-from-edges
-- **Per-word (8):** per-word-crossfade, spring-scale-in, shared-axis-y, blur-out-up, kinetic-center-build, short-slide-right, short-slide-down, depth-parallax-words
-- **Per-line (2):** mask-reveal-up, line-by-line-slide
-- **Whole element (7):** micro-scale-fade, shimmer-sweep, fade-through, shared-axis-z, scale-down-fade, focus-blur-resolve, shared-axis-x
-
-For descriptions, durations, easing curves, and the per-library recipes: load `animate-text` and read its own catalog page.
-
-For `mask-reveal-up` and other line-mask effects, leave room for the font's painted glyphs at rest. Tight line-height plus `overflow: hidden` can cut descenders and accents after the reveal finishes. Follow the [text mask guidance](techniques.md#12-clip-path-reveal-masks): start with block padding of `0.2em` at the text's font size and a compensating negative margin, or release the clip on the timeline once the entrance settles. Inspect a settled snapshot using the actual font and text; `data-layout-allow-overflow` also waives checks in the resting state. (upstream addition, 2026-10)
-
-## In the storyboard
-
-Every text element in every beat can name an effect by ID, e.g.:
+## 分鏡寫法
 
 ```markdown
 **Text Animations:**
@@ -56466,9 +55070,7 @@ Every text element in every beat can name an effect by ID, e.g.:
 - Body copy 3 lines: `mask-reveal-up`
 ```
 
-Parallel build passes implementing the beat will load `animate-text` if it's not already loaded, then read the spec for each named effect from the upstream skill's files.
-
-If the upstream skill isn't available (offline build, network restrictions, agent runtime that doesn't support skill loading), parallel build passes fall back to implementing the effect from the description alone — using GSAP knowledge plus the effect ID as a description of intent (e.g., "typewriter" = per-character stepped reveal with no interpolation).
+同一支片的各個 beat 不要都用同一個效果。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TEXT_EFFECTS_MD_E1AF2F5645
 
 # hyperframes/references/three.md
@@ -56791,11 +55393,13 @@ AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSCRIPT_GUIDE_MD_7B8E89F08C
 # hyperframes/references/transitions.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_MD_53E39E8A21'
-# Scene Transitions
+# 場景轉場（本機精簡版）
 
-A transition tells the viewer how two scenes relate. A crossfade says "this continues." A push slide says "next point." A blur crossfade says "drift with me." Choose transitions that match what the content is doing emotionally, not just technically.
+> 本機精簡版（2026-11-29 改寫）：這份原本是上游 `3c7e2f364` 的轉場長篇（情緒、能量、敘事位置對應轉場性格的表格，加上 preset 與分類總表）。上游在 `211e0adbe`（2026-06-14）刪掉它。現在各部分的維護位置：轉場要有理由、怎麼挑，見 `motion.md`〈Transitions with a cause〉；CSS 轉場的實作是 registry 的 `transitions-*` 展示 block（對照表在 `transitions/catalog.md`）；shader 轉場的 API 是上游 `docs/packages/shader-transitions.mdx`，14 個 shader 的名稱與外觀整理在 `website/capabilities.md` 第 3 節；`init` 的實際寫法與下載方式在 `website/step-5-build.md`。這裡只留網站工作流建置時一定要遵守的規則。
 
-## Animation Rules for Multi-Scene Compositions
+一句話原則：轉場告訴觀眾兩個場景的關係（延續、下一點、換話題、高潮），先決定關係，再挑性格對的轉場；整支片定一種主要轉場性格，再留 1–2 個刻意的對比點。
+
+## 多場景片的動畫規則
 
 These are non-negotiable for every multi-scene composition:
 
@@ -56804,114 +55408,25 @@ These are non-negotiable for every multi-scene composition:
 3. **Exit animations are BANNED** except on the final scene. Do NOT use `gsap.to()` to animate elements out before a transition fires. The transition IS the exit. Outgoing scene content must be fully visible when the transition starts — the transition handles the visual handoff.
 4. **Final scene exception:** The last scene MAY fade elements out (e.g., fade to black at the end of the composition). This is the only scene where exit animations are allowed.
 
-## Energy → Transition Character
-
-The energy of a beat tells you what motion character the transition should have — not which specific transition to use. The motion character is a quality you derive from the brand and content, then find a transition that has that quality.
-
-**Soft/organic character:** transitions that breathe, dissolve, or drift. Nothing sharp, mechanical, or percussive. Duration 0.5–0.8s, smooth easing curves.
-
-**Directional/purposeful character:** transitions that move content decisively. Clear direction, readable momentum. Duration 0.3–0.5s, clean deceleration.
-
-**Percussive/instant character:** transitions that hit like a cut. Immediate, almost hard-cut energy. Duration 0.15–0.3s, aggressive or near-instant easing.
-
-These are calibration ranges, not recipes. A brand that treats its "high energy" section with restraint might use 0.4s for a moment that another brand transitions in 0.2s — both are correct for their brand. Pick ONE character that defines the video's primary transitions, then use 1–2 contrasting moments as intentional accents. See the **Mood → Motion Quality** section below to find transitions with the right character for a given mood.
-
-## Mood → Motion Quality
-
-Think about what the transition _communicates_, not what it looks like. The question is: **what motion quality serves this mood?** Then find transitions that have that quality in the catalog (`transitions/catalog.md`).
-
-| Mood                     | Motion quality that fits                                                                    | Why                                                                                 |
-| ------------------------ | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| **Warm / inviting**      | Soft edges, dissolving, color-temperature washes — nothing sharp, mechanical, or percussive | Warmth reads as continuity and flow; hard cuts or compression feel cold             |
-| **Cold / clinical**      | Mechanical transformation — compression, slicing, gridding, precision                       | The content appears to be processed or structured, reinforcing a systematic quality |
-| **Editorial / magazine** | Clean directional movement — like turning a page                                            | Feels like content is being browsed or curated, not revealed                        |
-| **Tech / futuristic**    | Data-like fragmentation, digital displacement, scan artifacts                               | Transition feels computational rather than physical                                 |
-| **Tense / edgy**         | Instability, distortion, displacement — something slightly wrong about the image            | Introduces friction where smooth transitions would release tension                  |
-| **Playful / fun**        | Overshoot, expansion, rotation — motion with personality and bounce                         | Transitions that feel like objects rather than effects                              |
-| **Dramatic / cinematic** | Scale, weight, light extremes — the cut is an event, not a bridge                           | Every shader and every hard cut carries narrative gravity                           |
-| **Premium / luxury**     | Restraint — transitions that are barely visible, or invisible                               | Luxury communicates through what it withholds                                       |
-| **Retro / analog**       | Organic imperfection — light bleed, scan lines, color wash                                  | Physical film artifacts; imperfection as authenticity                               |
-
-Use this table to derive what **quality** the transition should have, then look at the specific options in `transitions/catalog.md` to find one that has that quality for this brand. The transitions listed in the catalog are all available; none are reserved for a specific mood.
-
-## Narrative Position
-
-Each position in the video has a different job to do. What transition you pick for each should come from the brand's motion character and the storyboard's intent — not from a rule about "climax = boldest."
-
-- **Opening** — establishes the motion language for the entire video. Make a deliberate choice; whatever you pick here sets the viewer's expectation for everything that follows.
-- **Between related points** — should be almost invisible. The content is continuing; the transition shouldn't draw attention to itself. Consistency matters more than distinctiveness here.
-- **Topic change** — needs enough contrast from your primary that it signals "something different is starting." The contrast is in motion character, not just duration.
-- **Climax / hero reveal** — this is the moment the video has been building to. The transition should feel earned by what came before. "Use your boldest transition here" is a default, not a rule — the climax of a restrained editorial piece might be a hard cut.
-- **Wind-down** — returns to a motion character that allows the viewer to exhale. Matches the opening in tone, not necessarily in technique.
-- **Outro** — no new energy. Slowest and simplest in the video. Closure.
-
-## Blur and Motion Intensity
-
-Blur and duration should express the energy of the content, not match a lookup table. The ranges below are calibration references — starting points to adjust from based on what the brand and storyboard call for.
-
-Higher-energy transitions: shorter duration, less blur, no hold at peak. The motion is immediate.
-Lower-energy transitions: longer duration, more blur, longer hold at peak. The motion has weight.
-
-Calibration ranges (not prescriptions):
-
-- Soft/organic: blur 20–30px, duration 0.8–1.2s, hold 0.3–0.5s
-- Directional/purposeful: blur 8–15px, duration 0.4–0.6s, hold 0.1–0.2s
-- Percussive/instant: blur 3–6px, duration 0.2–0.3s, no hold
-
-A brand that uses these as a formula will produce transitions that feel the same across every video. A brand-derived choice asks: what blur and duration expresses the weight this transition should have?
-
-## Presets
-
-| Preset     | Duration | Easing            |
-| ---------- | -------- | ----------------- |
-| `snappy`   | 0.2s     | `power4.inOut`    |
-| `smooth`   | 0.4s     | `power2.inOut`    |
-| `gentle`   | 0.6s     | `sine.inOut`      |
-| `dramatic` | 0.5s     | `power3.in` → out |
-| `instant`  | 0.15s    | `expo.inOut`      |
-| `luxe`     | 0.7s     | `power1.inOut`    |
-
-## Implementation
-
-Read [transitions/catalog.md](transitions/catalog.md) for GSAP code and hard rules for every transition type.
-
-| Category    | CSS                                                            | Shader (WebGL)                                                            |
-| ----------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Push/slide  | Push slide, vertical push, elastic push, squeeze               | Whip pan                                                                  |
-| Scale/zoom  | Zoom through, zoom out, gravity drop, 3D flip                  | Cinematic zoom, gravitational lens                                        |
-| Reveal/mask | Circle iris, diamond iris, diagonal split, clock wipe, shutter | SDF iris                                                                  |
-| Dissolve    | Crossfade, blur crossfade, focus pull, color dip               | Cross-warp morph, domain warp                                             |
-| Cover       | Staggered blocks, horizontal blinds, vertical blinds           | —                                                                         |
-| Light       | Light leak, overexposure burn, film burn                       | Light leak (shader), thermal distortion                                   |
-| Distortion  | Glitch, chromatic aberration, ripple, VHS tape                 | Glitch (shader), chromatic split, ridged burn, ripple waves, swirl vortex |
-| Pattern     | Grid dissolve, morph circle                                    | —                                                                         |
-
-## Transitions That Don't Work in CSS
-
-Avoid: star iris, tilt-shift, lens flare, hinge/door. See catalog.md for why.
-
-## CSS vs Shader
+## CSS 與 shader 混用
 
 CSS transitions animate scene containers with opacity, transforms, clip-path, and filters. Shader transitions composite both scene textures per-pixel on a WebGL canvas — they can warp, dissolve, and morph in ways CSS cannot.
 
 **Both are first-class options.** Shaders are provided by the `@hyperframes/shader-transitions` package — import from the package instead of writing raw GLSL. CSS transitions are simpler to set up. Choose based on the effect you want, not based on which is easier.
 
-**Mixing is supported.** You can have some transitions use WebGL shaders and others use a CSS crossfade in the same composition. Omit the `shader` field on any `TransitionConfig` entry to get a smooth opacity crossfade instead of a WebGL effect:
-
 ```js
 var tl = HyperShader.init({
   bgColor: "#000",
   accentColor: "#6366f1",
-  scenes: ["s1", "s2", "s3", "s4"],
+  scenes: ["s1", "s2", "s3"],
   transitions: [
     { time: 4.0, shader: "sdf-iris", duration: 0.7 }, // WebGL shader
-    { time: 8.5, duration: 0.8 }, // no shader → CSS crossfade
-    { time: 13.0, shader: "domain-warp", duration: 0.6 }, // WebGL shader
+    { time: 8.5, duration: 0.8 }, // 不寫 shader → CSS 淡入淡出
   ],
 });
 ```
 
-HyperShader manages all scene visibility regardless of transition type. Let it create the timeline (don't pass `timeline:` into `init()`) and add your beat animations to the returned `tl` after the call.
+讓 HyperShader 自己建立 timeline（`init()` 不傳 `timeline:`），beat 動畫加在它回傳的 `tl` 上。`HyperShader` 的瀏覽器版怎麼放進專案（從 jsDelivr 抓與 CLI 同版、render 時不連網）見 `website/step-5-build.md`；registry 的 shader block 名稱不一定等於 shader 名稱（`domain-warp-dissolve` 的 shader 叫 `domain-warp`），見 `website/step-3-storyboard.md`。
 
 ## Shader-Compatible CSS Rules
 
@@ -57133,197 +55648,38 @@ AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TYPEGPU_MD_BD98847B71
 # hyperframes/references/typography.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/typography.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/typography.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TYPOGRAPHY_MD_4A5E609848'
-# Typography
+# 字體排印（本機短頁）
 
-The compiler embeds supported fonts — just write `font-family` in CSS.
+> 本機短頁（2026-11-29 改寫）：這份原本是上游 `3c7e2f364` 的 typography（禁用字型清單、配對守則、從 Google Fonts 中繼資料找字的腳本、深色底補償與資料用 OpenType 功能）。上游在 `688229314`（2026-10-21）刪掉它。現在的維護位置：字型怎麼選、哪些是生成式設計的預設字要避開，見 `look.md`〈The LOOK line〉與 `spec.md` 的 BANNED 行；字型怎麼嵌入、內建了哪些，見 `format.md`；數字要等寬見 `types/data.md`。舊版附的找字腳本（下載 Google Fonts 中繼資料、隨機列出各類熱門字型）不再保留：現行做法是從品牌、參考或主題本身定字型，真的要找新字時直接查 Google Fonts，舊腳本仍可在上游 `3c7e2f364` 的 `skills/hyperframes/references/typography.md` 看到。
 
-## Banned
+## 本機仍要知道的
 
-Training-data defaults that every LLM reaches for. These produce monoculture across compositions.
+- 中文字型：內建字型沒有繁體中文，一律把字型檔放進 `assets/fonts/` 並寫 `@font-face`，先查文件指定的字型在不在本機（`format.md` 的本機中文字型規則）。
+- 影片字級比網頁大得多：內文至少 20px、標題 60px 以上，標籤不要小於 16px；字重對比要拉大（例如 300 對 900），動起來才看得出差別。大字的字距收緊約 -0.03em 到 -0.05em。
+- 一個場景只讓一個有個性的字型表演，另一個退後；兩個長得很像但不一樣的字型（兩種幾何無襯線、兩種過渡襯線）不要配在一起，要嘛同一家族不同字重，要嘛在多個面向上對比（襯線配無襯線、窄配寬）。
+- 停留 3 秒的字要 2 秒內讀得完：字少、字大。在影片裡出場順序就是層級。
+- 深色底上的淺色字看起來比較粗、比較擠：內文字重降一點（例如 400 改 350），行高加 0.05–0.1，大字的字距加約 0.01em。
 
-Inter, Roboto, Open Sans, Noto Sans, Arimo, Lato, Source Sans, PT Sans, Nunito, Poppins, Outfit, Sora, Playfair Display, Cormorant Garamond, Bodoni Moda, EB Garamond, Cinzel, Prata, Syne
-
-**Syne in particular** is the most overused "distinctive" display font. It is an instant AI design tell.
-
-## Guardrails
-
-You know these rules but you violate them. Stop.
-
-- **Don't pair two sans-serifs.** You do this constantly — one for headlines, one for body. Cross the boundary: serif + sans, or sans + mono.
-- **One expressive font per scene.** You pick two interesting fonts trying to make it "better." One performs, one recedes.
-- **Weight contrast must be extreme.** You default to 400 vs 700. Video needs 300 vs 900. The difference must be visible in motion at a glance.
-- **Video sizes, not web sizes.** Body: 20px minimum. Headlines: 60px+. Data labels: 16px. You will try to use 14px. Don't.
-
-## What You Don't Do Without Being Told
-
-- **Tension should mean something.** Don't pattern-match pairings. Ask WHY these two fonts disagree. The pairing should embody the content's contradiction — mechanical vs human, public vs private, institutional vs personal. If you can't articulate the tension, it's arbitrary.
-- **Register switching.** Assign different fonts to different communicative modes — one voice for statements, another for data, another for attribution. Not hierarchy on a page. Voices in a conversation.
-- **Tension can live inside a single font.** A font that looks familiar but is secretly strange creates tension with the viewer's expectations, not with another font.
-- **One variable changed = dramatic contrast.** Same letterforms, monospaced vs proportional. Same family at different optical sizes. Changing only rhythm while everything else stays constant.
-- **Double personality works.** Two expressive fonts can coexist if they share an attitude (both irreverent, both precise) even when their forms are completely different.
-- **Time is hierarchy.** The first element to appear is the most important. In video, sequence replaces position.
-- **Motion is typography.** How a word enters carries as much meaning as the font. A 0.1s slam vs a 2s fade — same font, completely different message.
-- **Fixed reading time.** 3 seconds on screen = must be readable in 2. Fewer words, larger type.
-- **Tracking tighter than web.** -0.03em to -0.05em on display sizes. Video encoding compresses letter detail.
-
-## Finding Fonts
-
-Don't default to what you know. If the content is luxury, a grotesque sans might create more tension than the expected Didone serif. Decide the register first, then search.
-
-Save this script to `/tmp/fontquery.py` and run with `curl -s 'https://fonts.google.com/metadata/fonts' > /tmp/gfonts.json && python3 /tmp/fontquery.py /tmp/gfonts.json`:
-
-```python
-import json, sys, random
-from collections import OrderedDict
-
-random.seed()  # true random each run
-
-with open(sys.argv[1]) as f:
-    data = json.load(f)
-fonts = data.get("familyMetadataList", [])
-
-ban = {"Inter","Roboto","Open Sans","Noto Sans","Lato","Poppins","Source Sans 3",
-       "PT Sans","Nunito","Outfit","Sora","Playfair Display","Cormorant Garamond",
-       "Bodoni Moda","EB Garamond","Cinzel","Prata","Arimo","Source Sans Pro","Syne"}
-skip_pfx = ("Roboto","Noto ","Google Sans","Bpmf","Playwrite","Anek","BIZ ",
-            "Nanum","Shippori","Sawarabi","Zen ","Kaisei","Kiwi ","Yuji ","Radio ")
-
-def ok(f):
-    if f["family"] in ban: return False
-    if any(f["family"].startswith(b) for b in skip_pfx): return False
-    if "latin" not in (f.get("subsets") or []): return False
-    return True
-
-seen = set()
-R = OrderedDict()
-
-# Trending Sans — recent (2022+), popular (<300)
-R["Trending Sans"] = []
-for f in fonts:
-    if not ok(f) or f["family"] in seen: continue
-    if f.get("category") in ("Sans Serif","Display") and f.get("dateAdded","") >= "2022-01-01" and f.get("popularity",9999) < 300:
-        R["Trending Sans"].append(f); seen.add(f["family"])
-
-# Trending Serif — recent (2018+), popular (<600)
-R["Trending Serif"] = []
-for f in fonts:
-    if not ok(f) or f["family"] in seen: continue
-    if f.get("category") == "Serif" and f.get("dateAdded","") >= "2018-01-01" and f.get("popularity",9999) < 600:
-        R["Trending Serif"].append(f); seen.add(f["family"])
-
-# Monospace — recent (2018+), popular (<600)
-R["Monospace"] = []
-for f in fonts:
-    if not ok(f) or f["family"] in seen: continue
-    if f.get("category") == "Monospace" and f.get("dateAdded","") >= "2018-01-01" and f.get("popularity",9999) < 600:
-        R["Monospace"].append(f); seen.add(f["family"])
-
-# Impact & Condensed — heavy display fonts with 800+ weight
-R["Impact & Condensed"] = []
-for f in fonts:
-    if not ok(f) or f["family"] in seen: continue
-    has_heavy = any(k in list(f.get("fonts",{}).keys()) for k in ("800","900"))
-    is_display = f.get("category") in ("Sans Serif","Display")
-    if has_heavy and is_display and f.get("popularity",9999) < 400:
-        R["Impact & Condensed"].append(f); seen.add(f["family"])
-
-# Script & Handwriting — popular (<300)
-R["Script & Handwriting"] = []
-for f in fonts:
-    if not ok(f) or f["family"] in seen: continue
-    if f.get("category") == "Handwriting" and f.get("popularity",9999) < 300:
-        R["Script & Handwriting"].append(f); seen.add(f["family"])
-
-
-# Randomize the top 5 in each category so the LLM doesn't always pick the same first result
-for cat in R:
-    R[cat].sort(key=lambda x: x.get("popularity",9999))
-    top5 = R[cat][:5]
-    rest = R[cat][5:]
-    random.shuffle(top5)
-    R[cat] = top5 + rest
-limits = {"Trending Sans":15,"Trending Serif":12,"Monospace":8,
-          "Impact & Condensed":12,"Script & Handwriting":10}
-for cat in R:
-    items = R[cat][:limits.get(cat,10)]
-    if not items: continue
-    print(f"--- {cat} ({len(items)}) ---")
-    for ff in items:
-        var = "VAR" if ff.get("axes") else "   "
-        print(f'  {ff.get("popularity"):4d} | {var} | {ff["family"]}')
-    print()
-```
-
-Five categories: trending sans, trending serif, monospace, impact/condensed, script/handwriting. All dynamically filtered from Google Fonts metadata — no hardcoded font names. Cross classification boundaries when pairing.
-
-## Selection Thinking
-
-Don't pick fonts by category reflex (editorial → serif, tech → mono, modern → geometric sans). That's pattern matching, not design.
-
-1. **Name the register.** What voice is the content speaking in? Institutional authority? Personal confession? Technical precision? Casual irreverence? The register narrows the field more than the category.
-2. **Think physically.** Imagine the font as a physical object the brand could ship — a museum exhibit caption, a hand-painted shop sign, a 1970s mainframe terminal manual, a fabric label inside a coat, a children's book printed on cheap newsprint, a tax form. Whichever physical object fits the register is pointing at the right _kind_ of typeface.
-3. **Reject your first instinct.** The first font that feels right is usually your training-data default for that register. If you picked it last time too, find something else.
-4. **Cross-check the assumption.** An editorial brief does NOT need a serif. A technical brief does NOT need a sans. A children's product does NOT need a rounded display font. The most distinctive choice often contradicts the category expectation.
-
-## Similar-Font Pairing
-
-Never pair two fonts that are similar but not identical — two geometric sans-serifs, two transitional serifs, two humanist sans. They create visual friction without clear hierarchy. The viewer senses something is "off" but can't articulate it. Either use one font at two weights, or pair fonts that contrast on multiple axes: serif + sans, condensed + wide, geometric + humanist.
-
-## Dark Backgrounds
-
-Light text on dark backgrounds creates two optical illusions you need to compensate for:
-
-- **Increased apparent weight.** Light-on-dark reads heavier than dark-on-light at the same `font-weight`. Use 350 instead of 400 for body text. Headlines are less affected because size compensates.
-- **Tighter apparent spacing.** Light halos around letterforms reduce perceived gaps. Increase `line-height` by 0.05-0.1 beyond your light-background value. For display sizes, add 0.01em `letter-spacing` to counteract.
-
-## OpenType Features for Data
-
-Most fonts ship with OpenType features that are off by default. Turn them on for data compositions:
+## 資料畫面用的 OpenType 功能
 
 ```css
-/* Tabular numbers — digits align vertically in columns */
-.stat-value,
-.timer,
-.data-column {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Diagonal fractions — renders 1/2 as ½ */
-.recipe-amount,
-.ratio {
-  font-variant-numeric: diagonal-fractions;
-}
-
-/* Small caps for abbreviations — less visual shouting */
-.abbreviation,
-.unit {
-  font-variant-caps: all-small-caps;
-}
-
-/* Disable ligatures in code — fi, fl, ffi should stay separate */
-code,
-.code {
-  font-variant-ligatures: none;
-}
+.stat-value, .timer, .data-column { font-variant-numeric: tabular-nums; }
+.ratio { font-variant-numeric: diagonal-fractions; }
+.unit, .abbreviation { font-variant-caps: all-small-caps; }
+code, .code { font-variant-ligatures: none; }
 ```
 
-`tabular-nums` is essential any time numbers are stacked vertically — stat callouts, timers, scoreboards, data tables. Without it, digits have proportional widths and columns don't align.
+數字上下堆疊（計數器、計時器、計分板、表格）時一定要開 `tabular-nums`，不然每個數字寬度不同、會跳動。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TYPOGRAPHY_MD_4A5E609848
 
 # hyperframes/references/video-composition.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/video-composition.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/video-composition.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_VIDEO_COMPOSITION_MD_5F56D2B1E9'
-# Video Composition
+# Video Composition（本機保留段落）
+
+> 本機保留（2026-11-29 改寫）：這份來自上游 `3c7e2f364`，上游在 `688229314`（2026-10-21）刪掉它，同類規則現在在 `look.md`（〈The project's design spec〉的「Brand, not layout」）、`review.md`〈What to look for〉與 `motion.md`。網站工作流 Step 3 規定先讀這份當畫面守則，所以保留密度、色彩、尺度、動態強度與構圖五段；「design.md 是品牌不是版面」那段改看 `look.md`，兩處衝突時以 `look.md` 與 `SKILL.md` 的 contract 為準。
 
 Video frames are not web pages. These rules apply to every composition regardless of brand, style, or design.md.
-
-## design.md Is Brand, Not Layout
-
-design.md defines what the brand looks like: colors, fonts, personality, constraints. It does NOT define how to compose a video frame. Use brand colors at video-appropriate intensity — not at web-UI opacity.
-
-**Strict from design.md:** hex values (including background color), font families, weight relationships, Do's and Don'ts. If the user chose a light canvas, use a light canvas. If they chose dark, use dark. Do not override their palette.
-
-**Adapt for video:** type sizes, spacing, decorative opacity, border weight, component treatments. A web UI card at `border: 1px solid #e2e3e6` with `box-shadow: 0 2px 4px rgba(0,0,0,0.06)` is invisible on video. The brand color is sacred; the application is yours.
 
 ## Density
 
@@ -57494,716 +55850,145 @@ AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_WAAPI_MD_877809A99D
 # hyperframes/references/transitions/catalog.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/catalog.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/catalog.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CATALOG_MD_8B3D648A44'
-# Transition Catalog
+# CSS 轉場對照（本機短頁）
 
-Hard rules, scene template, and routing to implementation code. Read the reference file for the transition type you need — don't load all of them.
+> 本機短頁（2026-11-29 改寫）：這份與同資料夾的 13 個 `css-*.md` 原本是上游 `3c7e2f364` 的 CSS 轉場範例集（每一類附 GSAP 程式）。上游在 `211e0adbe`（2026-06-14）搬走、`688229314`（2026-10-21）刪除；同一批轉場現在是 registry 的 13 個 `transitions-*` 展示 block，每個 block 是一支示範片，裡面就是可用的程式。何時用哪種轉場見 `../motion.md`〈Transitions with a cause〉，shader 轉場與建置規則見 [../transitions.md](../transitions.md)。
 
-## Hard Rules (CSS)
+## 類別對照
 
-These cause real bugs if violated.
+| 類別 | 包含 | registry block |
+| --- | --- | --- |
+| Push | push slide、vertical push、elastic push、squeeze | `transitions-push` |
+| Radial / Shape | circle iris、diamond iris、diagonal split | `transitions-radial` |
+| 3D | 3D card flip | `transitions-3d` |
+| Scale / Zoom | zoom through、zoom out | `transitions-scale` |
+| Dissolve | crossfade、blur crossfade、focus pull、color dip | `transitions-dissolve` |
+| Cover | staggered blocks、horizontal／vertical blinds | `transitions-cover` |
+| Light | light leak、overexposure burn、film burn | `transitions-light` |
+| Distortion | glitch、chromatic aberration、ripple、VHS tape | `transitions-distortion` |
+| Mechanical | shutter、clock wipe | `transitions-mechanical` |
+| Grid | grid dissolve | `transitions-grid` |
+| Other | gravity drop、morph circle | `transitions-other` |
+| Blur | blur through、directional blur | `transitions-blur` |
+| Destruction | page burn | `transitions-destruction` |
 
-**Scene visibility:** Scene 1 visible by default (no `opacity: 0`). Scenes 2+ have `opacity: 0` on the CONTAINER div. GSAP reveals them. No visibility shim (`timedEls`).
+用法：`npx hyperframes catalog --tag transition --json` 看全部轉場類 item（還有 `whip-pan-cut`、`iris-reveal`、`match-cut` 等單一轉場 component），挑一類 `npx hyperframes add transitions-<類別>`，打開裝進來的 `compositions/transitions-<類別>.html` 找需要的那一段 tween，搬進自己的場景後把示範檔移到垃圾桶（它是整支示範片，不要掛進主片；2026-11-29 實測沒掛載時 lint 不報，但留著容易被誤掛）。
 
-**Fonts:** Just write the `font-family` you want — the compiler embeds supported fonts automatically via `@font-face` with inline data URIs. No need for `<link>` tags or `@import`. Works in all contexts including sandboxed iframes.
+## 搬程式時要守的事（本機整理自舊範例的踩坑）
 
-**Element structure:** No `class="clip"` on scene divs in standalone compositions. Only the root div gets `data-composition-id`/`data-start`/`data-duration`.
-
-**Overlay elements:** Staggered blocks = full-screen 1920x1080, NOT thin strips. Glitch RGB overlays = normal blending at 35% opacity, NOT `mix-blend-mode: multiply` (invisible on dark backgrounds). Light leak overlays = larger than the frame (2400px+), never a visible shape. Overexposure = use `filter: brightness()` on the scene, not just a white overlay.
-
-**VHS tape:** Clone actual scene content with `cloneNode(true)`, NOT colored bars. Each strip: wider than frame (2020px at left:-50px). Red+blue chromatic copies at z-index above main strip. Seeded PRNG for deterministic random offsets.
-
-**Z-index:** Gravity drop, zoom out, diagonal split need outgoing scene ON TOP (`zIndex: 10`) so it exits while revealing the new scene behind (`zIndex: 1`).
-
-**Page burn:** Content burns with the page — no falling debris. Hide scene1 via `tl.set` at burn end, NEVER `onComplete` (not reversible). `onUpdate` must restore `clipPath: "none"` when `wp <= 0` for rewind support. Incoming scene fades from black at 90% through burn.
-
-**Clock wipe:** 9-point polygon with intermediate edge positions. Step through 4 quadrants with separate tweens.
-
-**Grid dissolve:** Cycle 5 palette colors per cell, not monochrome.
-
-**Blinds count by energy:** Calm: 4h/6v. Medium: 6-8h/8v. High: 12-16h/16v.
-
-**Don't use:** Star iris (polygon interpolation broken), tilt-shift (no selective CSS blur), lens flare (visible shape, not optical), hinge/door (distorts too fast).
-
-## Shader Transitions
-
-Shader setup, WebGL init, capture, and fragment shaders are handled by `@hyperframes/shader-transitions` (`packages/shader-transitions/`). Read the package source for API details. Compositions using shaders must follow the CSS rules in [transitions.md](../transitions.md) § "Shader-Compatible CSS Rules".
-
-## Scene Template
-
-```html
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
-    <style>
-      body {
-        margin: 0;
-        width: 1920px;
-        height: 1080px;
-        overflow: hidden;
-        background: #000;
-        font-family: "YOUR FONT", sans-serif; /* compiler embeds supported fonts automatically */
-      }
-      .scene {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 1920px;
-        height: 1080px;
-        overflow: hidden;
-      }
-      #scene1 {
-        z-index: 1;
-        background: #color;
-      }
-      #scene2 {
-        z-index: 2;
-        background: #color;
-        opacity: 0;
-      }
-    </style>
-  </head>
-  <body>
-    <div
-      id="root"
-      data-composition-id="main"
-      data-width="1920"
-      data-height="1080"
-      data-start="0"
-      data-duration="TOTAL"
-    >
-      <div id="scene1" class="scene"><!-- visible --></div>
-      <div id="scene2" class="scene"><!-- hidden --></div>
-    </div>
-    <script>
-      window.__timelines = window.__timelines || {};
-      var tl = gsap.timeline({ paused: true });
-      // Transition code here
-      window.__timelines["main"] = tl;
-    </script>
-  </body>
-</html>
-```
-
-Every transition follows: position new scene → animate outgoing → swap → animate incoming → clean up overlays.
-
-## CSS Transitions
-
-All code examples use `old` for the outgoing scene-inner selector and `new` for the incoming, with `T` as the transition start time. Read the reference file for the type you need.
-
-| Type           | Transitions                                          | Reference                                  |
-| -------------- | ---------------------------------------------------- | ------------------------------------------ |
-| Push           | Push slide, vertical push, elastic push, squeeze     | [css-push.md](./css-push.md)               |
-| Radial / Shape | Circle iris, diamond iris, diagonal split            | [css-radial.md](./css-radial.md)           |
-| 3D             | 3D card flip                                         | [css-3d.md](./css-3d.md)                   |
-| Scale / Zoom   | Zoom through, zoom out                               | [css-scale.md](./css-scale.md)             |
-| Dissolve       | Crossfade, blur crossfade, focus pull, color dip     | [css-dissolve.md](./css-dissolve.md)       |
-| Cover          | Staggered blocks, horizontal blinds, vertical blinds | [css-cover.md](./css-cover.md)             |
-| Light          | Light leak, overexposure burn, film burn             | [css-light.md](./css-light.md)             |
-| Distortion     | Glitch, chromatic aberration, ripple, VHS tape       | [css-distortion.md](./css-distortion.md)   |
-| Mechanical     | Shutter, clock wipe                                  | [css-mechanical.md](./css-mechanical.md)   |
-| Grid           | Grid dissolve                                        | [css-grid.md](./css-grid.md)               |
-| Other          | Gravity drop, morph circle                           | [css-other.md](./css-other.md)             |
-| Blur           | Blur through, directional blur                       | [css-blur.md](./css-blur.md)               |
-| Destruction    | Page burn                                            | [css-destruction.md](./css-destruction.md) |
-
-## Shader Transitions
-
-WebGL shader transitions are provided by `@hyperframes/shader-transitions` (`packages/shader-transitions/`). The package handles setup, capture, WebGL init, render loop, and GSAP integration. Read the package source for available shaders and API — do not copy raw GLSL manually.
+- 第一個場景預設可見，之後的場景把容器設成透明，再由 GSAP 顯示；不另外寫顯示切換的程式。
+- 讓舊場景蓋在新場景上面離開的轉場（gravity drop、zoom out、diagonal split），舊場景的 z-index 要比新場景高。
+- 覆蓋層要蓋滿整個畫面：staggered blocks 是滿版色塊，不是細條；light leak 的光要比畫面大很多，看不出形狀；overexposure 要對場景本身調亮度，不是只疊一層白。
+- glitch 的 RGB 疊層用一般混合、約三成多的不透明度；`mix-blend-mode: multiply` 在深色底上看不見。
+- VHS tape 要複製真的場景內容做條紋，不是畫色條；偏移量用固定種子的亂數。
+- page burn：場景切換用 `tl.set` 在燒完那一刻做，不用 `onComplete`（倒帶不會還原）；倒回起點時要把 `clipPath` 清回 `none`。
+- blinds 的條數跟著能量走：平靜少、激昂多。grid dissolve 的格子輪流用幾個調色盤顏色，不要單色。
+- 不要做：star iris（多邊形內插會壞）、tilt-shift（CSS 做不到局部模糊）、CSS 畫的 lens flare（看得出是一個形狀）、hinge／door（變形太快）。
+- 重複的幾何圖樣（整齊的磚格、蜂巢、均勻點陣）看起來廉價；不規則的雜訊比較好。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CATALOG_MD_8B3D648A44
 
 # hyperframes/references/transitions/css-3d.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-3d.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-3d.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_3D_MD_41737C4220'
-## 3D
+# 3D 轉場（本機短頁）
 
-### 3D Card Flip
-
-180° Y-axis rotation. Requires CSS: `backface-visibility: hidden; transform-style: preserve-3d;` on both scene-inners. Parent needs `perspective: 1200px`.
-
-```js
-tl.set(new, { rotationY: -180, opacity: 1 }, T);
-tl.to(old, { rotationY: 180, duration: 0.6, ease: "power2.inOut" }, T);
-tl.to(new, { rotationY: 0, duration: 0.6, ease: "power2.inOut" }, T);
-tl.set(old, { opacity: 0 }, T + 0.6);
-```
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 3D 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-3d`：`npx hyperframes add transitions-3d`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_3D_MD_41737C4220
 
 # hyperframes/references/transitions/css-blur.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-blur.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-blur.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_BLUR_MD_9CC6FDDE5B'
-## Blur
+# Blur 轉場（本機短頁）
 
-All blur transitions scale with energy. See SKILL.md "Blur Intensity by Energy" for the full table.
-
-### Blur Through
-
-Content becomes fully abstract before resolving. The heaviest blur transition.
-
-**Calm (default for this type — it's inherently heavy):**
-
-```js
-tl.to(old, { filter: "blur(30px)", scale: 1.08, duration: 0.5, ease: "power1.in" }, T);
-tl.to(old, { opacity: 0, duration: 0.3, ease: "power1.in" }, T + 0.3);
-// Hold: both scenes in abstract blur state
-tl.fromTo(new,
-  { filter: "blur(30px)", scale: 0.92, opacity: 0 },
-  { filter: "blur(30px)", scale: 0.92, opacity: 1, duration: 0.2, ease: "none" }, T + 0.5);
-// Slow resolve
-tl.to(new, { filter: "blur(0px)", scale: 1, duration: 0.7, ease: "power1.out" }, T + 0.7);
-```
-
-**Medium:**
-
-```js
-tl.to(old, { filter: "blur(15px)", scale: 1.05, opacity: 0, duration: 0.4, ease: "power2.in" }, T);
-tl.fromTo(new,
-  { filter: "blur(15px)", scale: 0.95, opacity: 0 },
-  { filter: "blur(0px)", scale: 1, opacity: 1, duration: 0.4, ease: "power2.out" }, T + 0.2);
-```
-
-### Directional Blur
-
-Blur + skew simulating motion in one direction. Scale blur and skew with energy.
-
-**Medium (default):**
-
-```js
-tl.to(old, { filter: "blur(12px)", skewX: -8, x: -200, opacity: 0, duration: 0.4, ease: "power3.in" }, T);
-tl.fromTo(new,
-  { filter: "blur(12px)", skewX: 8, x: 200, opacity: 0 },
-  { filter: "blur(0px)", skewX: 0, x: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, T + 0.15);
-```
-
-**Calm (heavier blur, gentler motion):**
-
-```js
-tl.to(old, { filter: "blur(20px)", skewX: -4, x: -100, opacity: 0, duration: 0.6, ease: "power1.in" }, T);
-tl.fromTo(new,
-  { filter: "blur(20px)", skewX: 4, x: 100, opacity: 0 },
-  { filter: "blur(0px)", skewX: 0, x: 0, opacity: 1, duration: 0.6, ease: "power1.out" }, T + 0.3);
-```
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Blur 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-blur`：`npx hyperframes add transitions-blur`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_BLUR_MD_9CC6FDDE5B
 
 # hyperframes/references/transitions/css-cover.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-cover.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-cover.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_COVER_MD_BDB8A4DDAA'
-## Cover
+# Cover 轉場（本機短頁）
 
-### Staggered Color Blocks
-
-Full-screen (1920x1080) colored divs slide across staggered. Scene swaps while covered.
-
-**2-block** (standard):
-
-```js
-tl.set("#wipe-a", { x: -1920 }, T - 0.01);
-tl.set("#wipe-b", { x: -1920 }, T - 0.01);
-tl.to("#wipe-a", { x: 0, duration: 0.25, ease: "power3.inOut" }, T);
-tl.to("#wipe-b", { x: 0, duration: 0.25, ease: "power3.inOut" }, T + 0.06);
-tl.set(old, { opacity: 0 }, T + 0.2);
-tl.set(new, { opacity: 1 }, T + 0.2);
-tl.to("#wipe-a", { x: 1920, duration: 0.25, ease: "power3.inOut" }, T + 0.28);
-tl.to("#wipe-b", { x: 1920, duration: 0.25, ease: "power3.inOut" }, T + 0.34);
-```
-
-**5-block** (dense variant): same pattern with 5 blocks at 0.04s stagger. Use composition palette colors.
-
-### Horizontal Blinds
-
-Full-width strips slide across staggered. Each strip: `width: 1920px; height: Xpx`.
-
-**6 strips** (180px each): `0.03s` stagger
-**12 strips** (90px each): `0.018s` stagger
-
-```js
-for (var i = 0; i < N; i++) {
-  tl.set("#blind-h-" + i, { x: -1920 }, T - 0.01);
-  tl.fromTo("#blind-h-" + i, { x: -1920 }, { x: 0, duration: 0.2, ease: "power3.inOut" }, T + i * stagger);
-}
-tl.set(old, { opacity: 0 }, T + coverTime);
-tl.set(new, { opacity: 1 }, T + coverTime);
-for (var i = 0; i < N; i++) {
-  tl.to("#blind-h-" + i, { x: 1920, duration: 0.2, ease: "power3.inOut" }, T + exitStart + i * stagger);
-}
-```
-
-### Vertical Blinds
-
-Same as horizontal but strips are tall and narrow, moving on Y axis.
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Cover 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-cover`：`npx hyperframes add transitions-cover`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_COVER_MD_BDB8A4DDAA
 
 # hyperframes/references/transitions/css-destruction.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-destruction.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-destruction.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_DESTRUCTION_MD_D813343A78'
-## Destruction
+# Destruction 轉場（本機短頁）
 
-### Page Burn
-
-The outgoing scene literally burns away from a corner. A fire front expands with noise-based irregular edges, a canvas draws the scorched char line at the burn boundary, and individual text characters/elements chip off and fall with gravity as the fire reaches them. The incoming scene reveals behind the burn.
-
-This transition has three systems working together:
-
-1. **Fire geometry** — a radial front expanding from a corner (e.g., bottom-right) with noise-based irregularity for organic edges
-2. **Scene clipping** — the outgoing scene uses an SVG clip-path (with `fill-rule: evenodd`) that cuts a hole matching the fire front. As the fire expands, more of the scene is clipped away. All content (text, images, lines) burns with the page — no separate debris.
-3. **Scorched edge** — a `<canvas>` overlay draws a radial gradient fringe at the fire boundary to simulate charring
-
-**When to use:** Dramatic reveals, edgy/destructive mood, gaming, cyberpunk. This is the most dramatic transition in the catalog — reserve it for hero moments.
-
-**Requirements:**
-
-- A `<canvas>` element for the burn edge overlay
-- A noise function for organic fire edge geometry
-- SVG clip-path with evenodd fill-rule for the inverted clip
-
-**Fire geometry (deterministic noise):**
-
-```js
-function noise(x) {
-  var ix = Math.floor(x),
-    fx = x - ix;
-  var a = Math.sin(ix * 127.1 + 311.7) * 43758.5453;
-  var b = Math.sin((ix + 1) * 127.1 + 311.7) * 43758.5453;
-  var t = fx * fx * (3 - 2 * fx);
-  return a - Math.floor(a) + (b - Math.floor(b) - (a - Math.floor(a))) * t;
-}
-
-function fireRadiusAtAngle(angle, progress) {
-  var base = progress * maxRadius;
-  return (
-    base +
-    noise(angle * 3 + progress * 4) * 50 +
-    noise(angle * 8 + progress * 9) * 20 +
-    noise(angle * 15 + progress * 15) * 8
-  );
-}
-```
-
-**Incoming scene timing:** The incoming scene should NOT be visible during the burn. As the fire consumes the outgoing scene, **black shows through the holes** — this is the dramatic part. The viewer watches content being destroyed against blackness.
-
-At ~90% through the burn, the incoming scene fades in SLOWLY from black — the background first, then content staggered. Use long, gentle fades (`power1.out`, 0.8-1.2s durations) so it feels like the new scene materializes from darkness, not a hard swap.
-
-```js
-// Scene 2 stays at opacity: 0 during the burn — black behind the fire
-tl.set("#s2-title", { opacity: 0 }, T);
-tl.set("#s2-subtitle", { opacity: 0 }, T);
-
-// At 90% through, scene bg fades in slowly from black
-var contentReveal = T + BURN_DURATION * 0.9;
-tl.to("#scene2", { opacity: 1, duration: 1.2, ease: "power1.out" }, contentReveal);
-
-// Content fades in staggered on top, even slower
-tl.to("#s2-title", { opacity: 1, duration: 1.0, ease: "power1.out" }, contentReveal + 0.5);
-tl.to("#s2-subtitle", { opacity: 1, duration: 0.8, ease: "power1.out" }, contentReveal + 0.7);
-```
-
-**Content burns with the page — no falling debris.** The clip-path on scene1 IS the effect — as the fire shape expands, everything behind the fire edge (text, images, lines) disappears naturally. Don't clone elements, don't create falling debris. The content is part of the page being consumed. The scorched canvas edge provides the visual char line at the burn boundary.
-
-**Hide scene1 via `tl.set` at burn end — NEVER in `onComplete`.** Using `onComplete` to hide scene1 is not reversible when scrubbing. Instead, use a `tl.set` at the exact burn end time:
-
-```js
-tl.to(
-  burnState,
-  {
-    progress: 1,
-    duration: BURN_DURATION,
-    ease: "none",
-    onUpdate: function () {
-      var wp = burnState.progress;
-      var scene1 = document.getElementById("scene1");
-      if (wp <= 0) {
-        scene1.style.clipPath = "none"; // fully visible when rewound
-      } else if (wp < 1) {
-        scene1.style.clipPath = buildClipPath(wp);
-      }
-      drawEdge(wp);
-    },
-    // NO onComplete — use tl.set instead
-  },
-  T,
-);
-
-// Hide scene1 at exact burn end — reversible via timeline
-tl.set("#scene1", { opacity: 0 }, T + BURN_DURATION);
-tl.set("#scene1", { clipPath: "none" }, T + BURN_DURATION);
-```
-
-The `onUpdate` handles clip-path and canvas edge per-frame. The `tl.set` handles the final hide — and GSAP automatically reverses it when scrubbing backward, restoring scene1 to `opacity: 1`.
-
-The `onUpdate` callback is the key — it runs every frame to advance the clip-path and canvas edge in sync with the timeline.
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Destruction 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-destruction`：`npx hyperframes add transitions-destruction`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_DESTRUCTION_MD_D813343A78
 
 # hyperframes/references/transitions/css-dissolve.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-dissolve.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-dissolve.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_DISSOLVE_MD_E36B4B8C36'
-## Dissolve
+# Dissolve 轉場（本機短頁）
 
-### Crossfade
-
-Simple opacity swap. The baseline.
-
-```js
-tl.to(old, { opacity: 0, duration: 0.5, ease: "power2.inOut" }, T);
-tl.fromTo(new, { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power2.inOut" }, T);
-```
-
-### Blur Crossfade
-
-Dissolve with blur + scale shift. **Scale blur amount by energy** — see SKILL.md "Blur Intensity by Energy" section. The examples below show the medium (default) version. For calm compositions, increase to 20-30px with a 0.3-0.5s hold at peak blur. For high-energy, decrease to 3-6px with no hold.
-
-**Medium (default):**
-
-```js
-tl.to(old, { filter: "blur(10px)", scale: 1.03, opacity: 0, duration: 0.5, ease: "power2.inOut" }, T);
-tl.fromTo(new,
-  { filter: "blur(10px)", scale: 0.97, opacity: 0 },
-  { filter: "blur(0px)", scale: 1, opacity: 1, duration: 0.5, ease: "power2.inOut" }, T + 0.1);
-```
-
-**Calm (wellness, luxury) — heavy blur, holds at abstract color:**
-
-```js
-tl.to(old, { filter: "blur(25px)", scale: 1.05, duration: 0.6, ease: "power1.in" }, T);
-tl.to(old, { opacity: 0, duration: 0.4, ease: "power1.in" }, T + 0.4);
-tl.fromTo(new,
-  { filter: "blur(25px)", scale: 0.95, opacity: 0 },
-  { filter: "blur(25px)", scale: 0.95, opacity: 1, duration: 0.3, ease: "power1.inOut" }, T + 0.5);
-tl.to(new, { filter: "blur(0px)", scale: 1, duration: 0.6, ease: "power1.out" }, T + 0.8);
-```
-
-### Focus Pull
-
-Outgoing slowly blurs while incoming fades in sharp. Depth-of-field feel. **Scale blur amount and hold duration by energy.**
-
-**Medium:**
-
-```js
-tl.to(old, { filter: "blur(15px)", duration: 0.5, ease: "power1.in" }, T);
-tl.to(old, { opacity: 0, duration: 0.3, ease: "power2.in" }, T + 0.25);
-tl.fromTo(new, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, T + 0.25);
-```
-
-**Calm — slow rack focus with long hold at peak defocus:**
-
-```js
-tl.to(old, { filter: "blur(30px)", duration: 0.8, ease: "power1.in" }, T);
-tl.to(old, { opacity: 0, duration: 0.5, ease: "power1.in" }, T + 0.6);
-tl.fromTo(new, { opacity: 0, filter: "blur(20px)" },
-  { opacity: 1, filter: "blur(20px)", duration: 0.3, ease: "power1.inOut" }, T + 0.7);
-tl.to(new, { filter: "blur(0px)", duration: 0.6, ease: "power1.out" }, T + 1.0);
-```
-
-### Color Dip
-
-Fade to solid color, hold, fade up new scene.
-
-```js
-tl.to(old, { opacity: 0, duration: 0.2, ease: "power2.in" }, T);
-// Background color shows through
-tl.fromTo(new, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power2.out" }, T + 0.25);
-```
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Dissolve 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-dissolve`：`npx hyperframes add transitions-dissolve`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_DISSOLVE_MD_E36B4B8C36
 
 # hyperframes/references/transitions/css-distortion.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-distortion.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-distortion.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_DISTORTION_MD_9ABF7EAF59'
-## Distortion
+# Distortion 轉場（本機短頁）
 
-### Glitch
-
-RGB-tinted overlays (NOT multiply blend — use normal blending at 35% opacity) jitter with large offsets. Scene itself also jitters.
-
-```js
-tl.set("#glitch-r", { opacity: 1, x: 40, y: -8 }, T);
-tl.set("#glitch-g", { opacity: 1, x: -30, y: 12 }, T);
-tl.set("#glitch-b", { opacity: 1, x: 15, y: -20 }, T);
-tl.set(old, { x: -15 }, T);
-// 6 jitter frames at 0.03s intervals with big offsets (±30-60px)
-// ... swap and clear at T + 0.2
-```
-
-### Chromatic Aberration
-
-RGB overlays start aligned then spread apart (±80px), scene fades, converge on new scene.
-
-```js
-tl.set("#glitch-r", { opacity: 0.6, x: 0 }, T);
-tl.set("#glitch-g", { opacity: 0.6, x: 0 }, T);
-tl.set("#glitch-b", { opacity: 0.6, x: 0 }, T);
-tl.to("#glitch-r", { x: -80, opacity: 0.8, duration: 0.3, ease: "power2.in" }, T);
-tl.to("#glitch-b", { x: 80, opacity: 0.8, duration: 0.3, ease: "power2.in" }, T);
-tl.to("#glitch-g", { y: 30, duration: 0.3, ease: "power2.in" }, T);
-// Swap at T + 0.3, converge back at T + 0.3
-```
-
-### Ripple
-
-Rapid oscillation (±30px) + scale distortion (0.97-1.03) + increasing blur. Swap at peak distortion.
-
-```js
-tl.to(old, { x: 30, scale: 1.02, duration: 0.04, ease: "none" }, T);
-tl.to(old, { x: -25, scale: 0.98, filter: "blur(4px)", duration: 0.04, ease: "none" }, T + 0.04);
-// ... more oscillations with increasing blur
-// Swap at peak, incoming stabilizes with decreasing wobble
-```
-
-### VHS Tape
-
-Clone scene into 20 horizontal strips (each 54px, clip-path'd). Each strip shifts x independently with seeded pseudo-random offsets at per-bar random intervals. Add red+blue chromatic offset copies on each strip (z-index above main, 35% opacity). Make strips wider than frame (2020px at left:-50px) so edges never show.
-
-See SKILL.md for clone-based implementation pattern.
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Distortion 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-distortion`：`npx hyperframes add transitions-distortion`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_DISTORTION_MD_9ABF7EAF59
 
 # hyperframes/references/transitions/css-grid.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-grid.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-grid.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_GRID_MD_59594DE626'
-## Grid
+# Grid 轉場（本機短頁）
 
-### Grid Dissolve
-
-Grid of colored cells covers the frame in a ripple from center. Scene swaps at 50% coverage. Cells fade out in ripple.
-
-**12-cell** (4x3, each 480x270): standard
-**120-cell** (12x10, each 160x108): dense variant — lower opacity (0.75), tighter ripple
-
-Cells are created dynamically in JS, sorted by distance from center for ripple stagger.
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Grid 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-grid`：`npx hyperframes add transitions-grid`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_GRID_MD_59594DE626
 
 # hyperframes/references/transitions/css-light.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-light.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-light.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_LIGHT_MD_3B508B0EAC'
-## Light
+# Light 轉場（本機短頁）
 
-### Light Leak
-
-Multiple warm-colored overlays wash across frame. Needs: a flat warm tint layer + 2-3 bright radial gradient divs, all larger than the frame so edges are never visible.
-
-```js
-// Warm tint washes over entire frame
-tl.to("#leak-warm", { opacity: 0.4, duration: 0.3, ease: "power1.in" }, T);
-// Bright leak elements drift in
-tl.to("#leak-1", { opacity: 0.9, x: 300, duration: 0.5, ease: "sine.inOut" }, T + 0.05);
-tl.to("#leak-2", { opacity: 0.8, x: 200, duration: 0.6, ease: "sine.inOut" }, T + 0.1);
-// Peak warmth then swap
-tl.to("#leak-warm", { opacity: 0.6, duration: 0.15, ease: "power2.in" }, T + 0.35);
-tl.set(old, { opacity: 0 }, T + 0.45);
-tl.set(new, { opacity: 1 }, T + 0.45);
-// Leak fades
-tl.to("#leak-warm", { opacity: 0, duration: 0.4, ease: "power2.out" }, T + 0.5);
-tl.to("#leak-1", { opacity: 0, x: 600, duration: 0.35, ease: "power1.out" }, T + 0.5);
-```
-
-### Overexposure Burn
-
-Scene progressively blows out to white using CSS `filter: brightness()`, then white overlay fades in. Swap at peak white. White recedes to reveal new scene.
-
-```js
-tl.to(old, { filter: "brightness(1.5)", scale: 1.03, duration: 0.2, ease: "power1.in" }, T);
-tl.to(old, { filter: "brightness(3)", scale: 1.06, duration: 0.2, ease: "power2.in" }, T + 0.2);
-tl.to("#flash-overlay", { opacity: 0.5, duration: 0.25, ease: "power1.in" }, T + 0.15);
-tl.to("#flash-overlay", { opacity: 1, duration: 0.15, ease: "power2.in" }, T + 0.4);
-tl.set(old, { opacity: 0, filter: "brightness(1)", scale: 1 }, T + 0.55);
-tl.set(new, { opacity: 1 }, T + 0.55);
-tl.to("#flash-overlay", { opacity: 0, duration: 0.35, ease: "power2.out" }, T + 0.55);
-```
-
-### Film Burn
-
-Staggered warm overlays (amber, orange, red) bleed from one edge. Each overlay is a large radial gradient div at high z-index.
-
-```js
-tl.to("#burn-a", { opacity: 1, x: -300, duration: 0.4, ease: "power1.in" }, T);
-tl.to("#burn-b", { opacity: 1, x: -500, duration: 0.5, ease: "power1.in" }, T + 0.05);
-tl.to("#burn-c", { opacity: 1, x: -200, duration: 0.45, ease: "power1.in" }, T + 0.1);
-tl.set(old, { opacity: 0 }, T + 0.35);
-tl.set(new, { opacity: 1 }, T + 0.35);
-tl.to("#burn-a", { opacity: 0, duration: 0.3, ease: "power2.out" }, T + 0.45);
-tl.to("#burn-b", { opacity: 0, duration: 0.3, ease: "power2.out" }, T + 0.5);
-tl.to("#burn-c", { opacity: 0, duration: 0.3, ease: "power2.out" }, T + 0.55);
-```
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Light 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-light`：`npx hyperframes add transitions-light`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_LIGHT_MD_3B508B0EAC
 
 # hyperframes/references/transitions/css-mechanical.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-mechanical.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-mechanical.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_MECHANICAL_MD_743C8A3B8B'
-## Mechanical
+# Mechanical 轉場（本機短頁）
 
-### Shutter
-
-Two full-screen halves close from top and bottom, meet in the middle. Swap while closed. Open again.
-
-```js
-tl.to("#shutter-top", { y: 0, duration: 0.25, ease: "power3.in" }, T);
-tl.to("#shutter-bot", { y: 0, duration: 0.25, ease: "power3.in" }, T);
-tl.set(old, { opacity: 0 }, T + 0.25);
-tl.set(new, { opacity: 1 }, T + 0.25);
-tl.to("#shutter-top", { y: -540, duration: 0.25, ease: "power3.out" }, T + 0.3);
-tl.to("#shutter-bot", { y: 540, duration: 0.25, ease: "power3.out" }, T + 0.3);
-```
-
-### Clock Wipe
-
-Radial polygon sweep stepping through quadrants. Use 9-point polygon with intermediate edge positions for smooth sweep.
-
-```js
-tl.set(new, { opacity: 1, zIndex: 10 }, T);
-var d = 0.1; // duration per quadrant
-tl.set(new, { clipPath: "polygon(50% 50%, 50% 0%, 50% 0%, 50% 0%, 50% 0%, 50% 0%, 50% 0%, 50% 0%, 50% 0%)" }, T);
-tl.to(new, { clipPath: "polygon(50% 50%, 50% 0%, 100% 0%, 100% 50%, 100% 50%, 100% 50%, 100% 50%, 100% 50%, 100% 50%)", duration: d, ease: "none" }, T);
-tl.to(new, { clipPath: "polygon(50% 50%, 50% 0%, 100% 0%, 100% 50%, 100% 100%, 50% 100%, 50% 100%, 50% 100%, 50% 100%)", duration: d, ease: "none" }, T + d);
-tl.to(new, { clipPath: "polygon(50% 50%, 50% 0%, 100% 0%, 100% 50%, 100% 100%, 50% 100%, 0% 100%, 0% 50%, 0% 50%)", duration: d, ease: "none" }, T + d*2);
-tl.to(new, { clipPath: "polygon(50% 50%, 50% 0%, 100% 0%, 100% 50%, 100% 100%, 50% 100%, 0% 100%, 0% 50%, 0% 0%)", duration: d, ease: "none" }, T + d*3);
-tl.set(new, { clipPath: "none", zIndex: "auto" }, T + d*4 + 0.02);
-tl.set(old, { opacity: 0, zIndex: "auto" }, T + d*4 + 0.02);
-```
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Mechanical 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-mechanical`：`npx hyperframes add transitions-mechanical`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_MECHANICAL_MD_743C8A3B8B
 
 # hyperframes/references/transitions/css-other.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-other.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-other.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_OTHER_MD_E249EF0235'
-## Other
+# Other 轉場（本機短頁）
 
-### Gravity Drop
-
-Old scene falls down with slight rotation. New scene was behind it. Needs z-index.
-
-```js
-tl.set(new, { opacity: 1, zIndex: 1 }, T);
-tl.set(old, { zIndex: 10 }, T);
-tl.to(old, { y: 1200, rotation: 4, duration: 0.5, ease: "power3.in" }, T);
-tl.set(old, { opacity: 0, zIndex: "auto" }, T + 0.5);
-tl.set(new, { zIndex: "auto" }, T + 0.5);
-```
-
-### Morph Circle
-
-A circle scales up from center to fill frame (becoming the new scene's background color). New scene content fades in on top.
-
-```js
-tl.set("#morph-circle", { background: newBgColor, opacity: 1, scale: 0 }, T);
-tl.to("#morph-circle", { scale: 30, duration: 0.5, ease: "power3.in" }, T);
-tl.set(old, { opacity: 0 }, T + 0.4);
-tl.set(new, { opacity: 1 }, T + 0.4);
-tl.to("#morph-circle", { opacity: 0, duration: 0.15, ease: "power2.out" }, T + 0.5);
-```
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Other 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-other`：`npx hyperframes add transitions-other`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_OTHER_MD_E249EF0235
 
 # hyperframes/references/transitions/css-push.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-push.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-push.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_PUSH_MD_37773B4069'
-## Linear / Push
+# Push 轉場（本機短頁）
 
-### Push Slide
-
-Both scenes move together — new pushes old out.
-
-```js
-tl.to(old, { x: -1920, duration: 0.5, ease: "power3.inOut" }, T);
-tl.fromTo(new, { x: 1920, opacity: 1 }, { x: 0, duration: 0.5, ease: "power3.inOut" }, T);
-```
-
-### Vertical Push
-
-Same as push slide but vertical.
-
-```js
-tl.to(old, { y: -1080, duration: 0.5, ease: "power3.inOut" }, T);
-tl.fromTo(new, { y: 1080, opacity: 1 }, { y: 0, duration: 0.5, ease: "power3.inOut" }, T);
-```
-
-### Elastic Push
-
-Push with overshoot bounce on the incoming scene.
-
-```js
-tl.to(old, { x: -1920, duration: 0.5, ease: "power3.in" }, T);
-tl.fromTo(new, { x: 1920, opacity: 1 }, { x: 30, duration: 0.4, ease: "power4.out" }, T + 0.1);
-tl.to(new, { x: -15, duration: 0.15, ease: "sine.inOut" }, T + 0.5);
-tl.to(new, { x: 0, duration: 0.1, ease: "sine.out" }, T + 0.65);
-```
-
-### Squeeze
-
-Old compresses, new expands from opposite side.
-
-```js
-tl.to(old, { scaleX: 0, transformOrigin: "left center", duration: 0.4, ease: "power3.inOut" }, T);
-tl.fromTo(new, { scaleX: 0, transformOrigin: "right center", opacity: 1 },
-  { scaleX: 1, duration: 0.4, ease: "power3.inOut" }, T + 0.1);
-tl.set(old, { opacity: 0 }, T + 0.5);
-```
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Push 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-push`：`npx hyperframes add transitions-push`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_PUSH_MD_37773B4069
 
 # hyperframes/references/transitions/css-radial.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-radial.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-radial.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_RADIAL_MD_C6A75ECE32'
-## Radial / Shape
+# Radial / Shape 轉場（本機短頁）
 
-### Circle Iris
-
-Expanding circle from center reveals new scene.
-
-```js
-tl.set(new, { opacity: 1 }, T);
-tl.fromTo(new,
-  { clipPath: "circle(0% at 50% 50%)" },
-  { clipPath: "circle(75% at 50% 50%)", duration: 0.5, ease: "power2.out" }, T);
-tl.set(old, { opacity: 0 }, T + 0.5);
-```
-
-### Diamond Iris
-
-Expanding diamond shape from center.
-
-```js
-tl.set(new, { opacity: 1 }, T);
-tl.fromTo(new,
-  { clipPath: "polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%)" },
-  { clipPath: "polygon(50% -20%, 120% 50%, 50% 120%, -20% 50%)", duration: 0.5, ease: "power2.out" }, T);
-tl.set(old, { opacity: 0 }, T + 0.5);
-```
-
-### Diagonal Split
-
-Old scene shrinks to a triangle in one corner.
-
-```js
-tl.set(new, { opacity: 1, zIndex: 1 }, T);
-tl.set(old, { zIndex: 10, clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)" }, T);
-tl.to(old, { clipPath: "polygon(60% 0%, 100% 0%, 100% 40%, 60% 0%)", duration: 0.5, ease: "power3.inOut" }, T);
-tl.set(old, { opacity: 0, zIndex: "auto", clipPath: "none" }, T + 0.5);
-tl.set(new, { zIndex: "auto" }, T + 0.5);
-```
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Radial / Shape 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-radial`：`npx hyperframes add transitions-radial`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_RADIAL_MD_C6A75ECE32
 
 # hyperframes/references/transitions/css-scale.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-scale.md")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-scale.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_SCALE_MD_86811B8F9D'
-## Scale / Zoom
+# Scale / Zoom 轉場（本機短頁）
 
-### Zoom Through
-
-Old zooms past camera + blurs, new zooms in from behind.
-
-```js
-tl.to(old, { scale: 2.5, opacity: 0, filter: "blur(8px)", duration: 0.4, ease: "power3.in" }, T);
-tl.fromTo(new,
-  { scale: 0.5, opacity: 0, filter: "blur(8px)" },
-  { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.4, ease: "power3.out" }, T + 0.15);
-```
-
-### Zoom Out
-
-Old shrinks away, new was behind it. Needs z-index management.
-
-```js
-tl.set(new, { opacity: 1, zIndex: 1 }, T);
-tl.set(old, { zIndex: 10, transformOrigin: "50% 50%" }, T);
-tl.to(old, { scale: 0.3, opacity: 0, duration: 0.4, ease: "power3.in" }, T);
-tl.set(old, { zIndex: "auto" }, T + 0.4);
-tl.set(new, { zIndex: "auto" }, T + 0.4);
-```
+> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Scale / Zoom 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-scale`：`npx hyperframes add transitions-scale`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_SCALE_MD_86811B8F9D
 
 # hyperframes/references/types/3d.md
@@ -58446,18 +56231,18 @@ You are building ONE beat of a multi-beat video composition. This file tells you
 
 | Resource                                                                              | What it covers                                                                                                                | Read when                                         |
 | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| [techniques.md](../techniques.md)                           | 13 primitive animation techniques: SVG path drawing, Canvas 2D, CSS 3D, kinetic type, variable fonts, MotionPath, etc.        | Beat uses any of these techniques                 |
-| [text-effects.md](../text-effects.md)                       | 24 named text animation IDs from `pixel-point/animate-text` (not installed here — implement from the ID and description)                | Beat has text animation                           |
-| [html-in-canvas-patterns.md](../html-in-canvas-patterns.md) | HTML-in-Canvas: iPhone/MacBook mockups, liquid glass, magnetic, portal, shatter, text cursor                                  | Beat uses device mockups or WebGL effects on HTML |
-| [transitions.md](../transitions.md)                         | Shader transition API, HyperShader.init() pattern, all 14 WebGL shaders                                                       | Beat has shader transitions                       |
-| [transitions/](../transitions/)                             | 14 CSS transition category files: push, scale, dissolve, blur, 3D flip, light leak, distortion, grid, mechanical, destruction | Beat uses CSS transitions                         |
-| [css-patterns.md](../css-patterns.md)                       | Text markers: highlight sweeps, hand-drawn circles, burst lines, scribble, sketchout                                          | Beat uses text emphasis/markers                   |
-| [audio-reactive.md](../audio-reactive.md)                   | Bass→scale, mid→shape, treble→glow mappings                                                                                   | Beat reacts to music/audio                        |
+| [techniques.md](../techniques.md) | 13 種技巧（SVG 描線、Canvas 2D、CSS 3D、逐詞動態字、可變字型、MotionPath…）各自對應的 registry item 與參考檔（本機短頁） | Beat uses any of these techniques |
+| [text-effects.md](../text-effects.md) | 24 個文字效果 ID；13 個是 registry component 可直接 `add`，其餘照名稱自己寫 | Beat has text animation |
+| [html-in-canvas-patterns.md](../html-in-canvas-patterns.md) | 執行時決定擷取標記的骨架、MP4 抽格驗收；手機筆電模型、液態玻璃、磁吸、傳送門、碎裂、打字游標都從 registry block 裝 | Beat uses device mockups or WebGL effects on HTML |
+| [transitions.md](../transitions.md) | 多場景動畫規則、CSS 與 shader 混用、shader 擷取時的 CSS 規則（`init` 寫法在 `step-5-build.md`，14 個 shader 在 `capabilities.md` 第 3 節） | Beat has shader transitions |
+| [transitions/catalog.md](../transitions/catalog.md) | 13 類 CSS 轉場對照 registry `transitions-*` 展示 block，加搬程式的踩坑 | Beat uses CSS transitions |
+| [css-patterns.md](../css-patterns.md) | 手繪標記模式（highlight、circle、burst、scribble、sketchout）對照 registry item | Beat uses text emphasis/markers |
+| [audio-reactive.md](../audio-reactive.md) | 聲音資料格式、低音→縮放／高音→光暈的對應、取樣寫法 | Beat reacts to music/audio |
 | [captions.md](../captions.md)                               | Per-word karaoke, tone-adaptive styling, positioning                                                                          | Beat includes captions                            |
-| [typography.md](../typography.md)                           | Font hierarchy, variable fonts, responsive type scaling                                                                       | Beat has complex typography                       |
-| [motion-principles.md](../motion-principles.md)             | Velocity matching, easing philosophy, motion continuity                                                                       | Beat needs polished motion design                 |
-| [dynamic-techniques.md](../dynamic-techniques.md)           | Counter animations, data-driven visuals, dynamic content                                                                      | Beat has counters or data visualization           |
-| [video-composition.md](../video-composition.md)             | Frame composition, color presence, scale, density rules                                                                       | General composition quality                       |
+| [typography.md](../typography.md) | 影片字級、配對、深色底補償、資料用 OpenType（選字見 `look.md`） | Beat has complex typography |
+| [motion-principles.md](../motion-principles.md) | 動態快速檢查與實測的 GSAP 規則（原則本體在 `motion.md`） | Beat needs polished motion design |
+| [dynamic-techniques.md](../dynamic-techniques.md) | 依能量調整字幕、音樂片的聲音驅動字幕 | Beat has dynamic captions |
+| [video-composition.md](../video-composition.md) | Frame composition, color presence, scale, density rules | General composition quality |
 
 **Other references and skills you can load if needed:**
 
@@ -58709,7 +56494,7 @@ Everything possible in HyperFrames as of today's workspace, synthesized from dir
 
 You are NOT limited to what was captured from the website. You can create shaders from scratch, search for and download registry blocks, build Three.js scenes, write custom WebGL effects, use any web API — anything a browser can render.
 
-For implementation patterns (working code), see `techniques.md`. This file is the WHAT; techniques.md is the HOW.
+For implementation patterns, see `../techniques.md`（本機短頁：13 種技巧各自對應的 registry item 與參考檔；裝了 registry item 就有可用的程式）. This file is the WHAT; techniques.md tells you where the HOW lives now.
 
 ## Essential Rules
 
@@ -58789,7 +56574,7 @@ The runtime registers these adapters in order; each implements `discover()` / `s
 ### GSAP plugins (documented patterns)
 
 - **TextPlugin** — text mutation in `tl.call` (`../gsap-effects.md`)
-- **MotionPathPlugin** — curve-constrained tweens (`../techniques.md`)
+- **MotionPathPlugin** — curve-constrained tweens (`../techniques.md` #9：registry `offset-path-traveler`、`arc-motion-path`)
 - **CustomEase** — bezier eases imported from Remotion-style timing
 - **ScrollTrigger / Flip / SplitText / Draggable / Inertia / Observer / ScrambleText / CustomWiggle / CustomBounce / ScrollSmoother / GSDevTools** — work natively if loaded and tweens are on the registered paused timeline, but no special HyperFrames adapter
 - Producer injects ScrollTrigger CDN automatically when needed (packages/producer/src/services/htmlCompiler.ts)
@@ -58845,7 +56630,7 @@ You can also **write custom GLSL shaders from scratch** — any fragment shader 
 
 ## 4. CSS scene transitions (30+ named patterns)
 
-Documented in skills/hyperframes/references/transitions/ across 14 category files. All GSAP-driven, none mixable with shader transitions in same composition.
+本機：code for each category is now the registry showcase block `transitions-<category>` (`npx hyperframes add transitions-push` etc.); `../transitions/catalog.md` maps categories to blocks and keeps the porting gotchas. All GSAP-driven, none mixable with shader transitions in same composition.
 
 ### By category
 
@@ -58881,7 +56666,7 @@ Documented in skills/hyperframes/references/transitions/ across 14 category file
 
 ## 5. Visual effects + textures
 
-### Marker/emphasis patterns (css-patterns.md)
+### Marker/emphasis patterns (css-patterns.md — 本機短頁，對應 registry 的 `marker-highlight`、`hw-callout-circle`、`hw-underline` 等)
 
 | Mode      | What it does                      | Implementation                            |
 | --------- | --------------------------------- | ----------------------------------------- |
@@ -58990,11 +56775,11 @@ EQ bars, spectrum UI, generic waveforms, note clip-art, generic particles, rainb
 
 ## 8. HTML-in-canvas
 
-Documented in skills/hyperframes/references/html-in-canvas-patterns.md (504 lines).
+本機：`../html-in-canvas-patterns.md` keeps the run-time marker detection and MP4 frame check; the effects themselves are registry blocks tagged `html-in-canvas` (`npx hyperframes catalog --tag html-in-canvas --json`), upstream guides `docs/guides/html-in-canvas.mdx` and `docs/guides/vfx-chain.mdx`.
 
 ### Capability
 
-- Chrome's experimental `drawElementImage` rasterizes live DOM into canvas; the capture canvas is marked `layoutsubtree` up to Chrome 155 and `content="drawable"` (plus `drawable` on the child) from 157, which the render browser already is（本機：hand-written code detects the marker, see html-in-canvas-patterns.md）
+- Chrome's experimental `drawElementImage` rasterizes live DOM into canvas; the capture canvas is marked `layoutsubtree` up to Chrome 155 and `content="drawable"` (plus `drawable` on the child) from 157, which the render browser already is（本機：hand-written code, and registry blocks after `add`, detect the marker, see `../html-in-canvas-patterns.md`）
 - Feature detection: `isHtmlInCanvasCaptureSupported()`
 - Used by shader-transitions for scene textures
 - Combined with Three.js: `CanvasTexture` + post-processing
@@ -59038,7 +56823,7 @@ window.addEventListener("hf-seek", (e) => {
 
 ## 10. SVG / canvas / variable fonts (other authored techniques)
 
-(From skills/hyperframes/references/techniques.md)
+(本機：each technique's registry item and reference file are listed in `../techniques.md`)
 
 | Technique                | Mechanism                                                                            |
 | ------------------------ | ------------------------------------------------------------------------------------ |
@@ -59379,20 +57164,21 @@ Control bridge actions: play, pause, seek, set-muted, set-playback-rate, enable-
 
 ## 23. References inventory (skills/hyperframes/references/)
 
-16 reference docs covering:
+本機（2026-11-29）：上游已刪的舊參考檔大多改成短頁，指向現在維護它的 registry item 與上游文件；網站工作流真的會讀的段落才留下來。
 
-- text-effects.md — 24 named text animation effects (per-character, per-word, per-line, whole) — vocabulary reference for the separate `pixel-point/animate-text` skill, which is not installed here (third-party installers are not used; a maintainer would integrate it from upstream). Without it, implement each effect from its ID and description.
-- transitions.md + transitions/catalog.md + 14 category subfiles
-- css-patterns.md (marker patterns)
-- dynamic-techniques.md (caption animation)
-- motion-principles.md (easing as emotion, choreography)
-- typography.md (banned-font list, pairing rules, variable fonts)
+- text-effects.md — 24 個文字效果 ID（分鏡用語）；13 個是 registry component，可直接 `add`，其餘照名稱自己寫。不安裝第三方 `pixel-point/animate-text`。
+- transitions.md — 多場景動畫規則、CSS 與 shader 混用、shader 擷取時的 CSS 規則（保留段落）；transitions/catalog.md — 13 類 CSS 轉場對照 registry `transitions-*` block 與搬程式的踩坑（13 個 `css-*.md` 只剩指標）
+- css-patterns.md — 手繪標記模式對照 registry（`marker-highlight` 等）
+- dynamic-techniques.md — 依能量調整字幕、音樂片的聲音驅動字幕
+- motion-principles.md — 快速檢查加網站建置實測的 GSAP 規則（原則本體在 `motion.md`）
+- typography.md — 影片字級、配對與深色底補償、資料用 OpenType 功能（選字在 `look.md`）
 - captions.md (caption authoring contract)
-- audio-reactive.md (band mappings + extraction)
+- audio-reactive.md — 資料格式、取樣寫法、踩坑
 - media-local.md (local voice-reply narration, Groq-first transcripts, cutouts, grades, loudness)
-- techniques.md (the big technique catalog — SVG, canvas 2D, 3D, kinetic, lottie, variable fonts, MotionPath, audio-reactive)
-- video-composition.md (beat-direction, design-picker and prompt-expansion were retired upstream; their current form is `story.md`, `spec.md` and `look.md`)
-- visual-styles.md (8 named visual styles: Swiss Pulse, Velvet Standard, Deconstructed, Maximalist Type, Data Drift, Soft Signal, Folk Frequency, Shadow Cut — in `../../visual-styles.md`)
+- techniques.md — 13 種技巧對應的 registry item 與參考檔
+- html-in-canvas-patterns.md — 執行時決定擷取標記的骨架、MP4 抽格驗收、registry block 對照
+- video-composition.md — 密度、色彩、尺度、動態強度、構圖（保留段落；beat-direction、design-picker、prompt-expansion 上游已退役，現行版本是 `story.md`、`spec.md`、`look.md`）
+- visual-styles.md (8 named visual styles: Swiss Pulse, Velvet Standard, Deconstructed, Maximalist Type, Data Drift, Soft Signal, Folk Frequency, Shadow Cut — in `../../visual-styles.md`; kept whole for `video-spec-builder`)
 
 ---
 
@@ -60054,7 +57840,7 @@ If the user said "dark cinematic feel" — that's SLOW, not fast. If they said "
 
 For every beat you plan, name **2–4 techniques** it will use. A beat with one technique is a slideshow frame — if you can't name two, redesign that beat.
 
-Pick from the inventory in [capabilities.md](capabilities.md) and implementation patterns in [techniques.md](../techniques.md). Examples of composable beats:
+Pick from the inventory in [capabilities.md](capabilities.md) and the technique list in [techniques.md](../techniques.md)（本機短頁：每種技巧對應的 registry item 與參考檔）. Examples of composable beats:
 
 ```
 Beat 3: composed kanban (4 cards-as-divs per column) + counter chip on In-Progress + back.out entrance stagger
@@ -60071,8 +57857,8 @@ Beat 3: composed kanban (4 cards-as-divs per column) + counter chip on In-Progre
 
 - **DESIGN.md** — your color palette, font rules, components, Do's/Don'ts. Every visual must be grounded in this brand identity. If it says "white backgrounds with purple accent" — plan light scenes, not dark moody ones.
 - **Asset discovery — view the contact sheets carefully, every cell.** Open `capture/assets/contact-sheet-*.jpg` and `capture/assets/svgs/contact-sheet-*.jpg`. Both are paginated — view every page (`contact-sheet-1.jpg`, `contact-sheet-2.jpg`, etc.). **For each page, name 5 specific assets you can see before moving on.** Past agents have reported "viewed the contact sheet" after one glance and then wrote beats referencing assets that didn't exist or missed the brand logo entirely. Don't be that agent. When you find an asset that earns its place in a beat, note the filename from the label and reference it as `capture/assets/<filename>`. If a thumbnail is too small to judge resolution / fine detail, open the individual file. Also read `capture/extracted/asset-descriptions.md` for one-line summaries. **Never use contact sheets or scroll screenshots in the video itself** — contact sheets have grid labels baked in; scroll screenshots are raw browser captures. Both are for AI to BROWSE and understand the site, not to place in compositions.
-- **[techniques.md](../techniques.md)** — 13 primitive animation techniques with code patterns. Pick for beats, these are starting points to adapt, not templates to copy.
-- **[text-effects.md](../text-effects.md)** — 24 named text animation effects from the separate `pixel-point/animate-text` skill. The reference page tells you how to load the upstream skill; the IDs are listed inline. Assign a specific effect ID to every headline, label, and copy element in every beat — not generic "fades in" descriptions.
+- **[techniques.md](../techniques.md)** — 13 primitive animation techniques, each pointing to the registry item or reference that implements it now. Pick for beats; adapt what you install, don't copy it unchanged.
+- **[text-effects.md](../text-effects.md)** — 24 named text animation effect IDs (本機：13 are registry components you can `add`; the rest are built from the name; the third-party `pixel-point/animate-text` skill is not installed). Assign a specific effect ID to every headline, label, and copy element in every beat — not generic "fades in" descriptions.
 
 The storyboard is the creative north star. It tells the engineer exactly what to build for each beat — mood, camera, animations, transitions, assets, appearance, sound. Write it as if you're briefing a motion designer who's never seen the website.
 
@@ -60117,7 +57903,7 @@ Apple keynote register — economy of words, silence between sentences is a feat
 **Style basis:** DESIGN.md (brand colors, fonts, components from the captured site)
 ```
 
-**Global guardrails** — read [video-composition.md](../video-composition.md) first. It defines the medium rules: density, color presence, scale, frame composition, and how design.md is brand truth not layout spec. Then apply these capture-specific additions:
+**Global guardrails** — read [video-composition.md](../video-composition.md) first. It defines the medium rules: density, color presence, scale, frame composition; how design.md is brand truth not layout spec is in [look.md](../look.md). Then apply these capture-specific additions:
 
 - Captured assets are accents on composed beats, not the beats themselves — see Asset Audit below for which assets earn a place (typically 2-4 across the whole video).
 - Use different techniques from techniques.md — not across the whole video, per beat. Don't default to basic fade/scale/opacity — mix in SVG path drawing, HTML-in-canvas, shaders, scrolling effects or movement effect, CSS 3D transforms, typing effects, counter animations, canvas procedural art. Each beat should feel like its own visual world. Use as many as makes sense for the storyboard.
@@ -60194,7 +57980,7 @@ The `drawElementImage` Chrome API captures any live HTML/CSS as a GPU-accelerate
 - **WebGL shaders** — liquid glass refraction, shatter into fragments, portal reveal, noise distortion
 - **Post-processing** — bloom, depth-of-field, film grain, color grading
 
-When planning beats, decide which ones deserve an HTML-in-Canvas treatment vs. a standard GSAP animation. If you want it, name it in the storyboard — Step 5 will read [`../html-in-canvas-patterns.md`](../html-in-canvas-patterns.md) for implementation. You don't need to specify the API details here.
+When planning beats, decide which ones deserve an HTML-in-Canvas treatment vs. a standard GSAP animation. If you want it, name it in the storyboard — Step 5 will install the matching registry block (or hand-write it) and apply the run-time marker detection in [`../html-in-canvas-patterns.md`](../html-in-canvas-patterns.md). You don't need to specify the API details here.
 
 ### SFX assignment — happens here, not in Step 5
 
@@ -60365,14 +58151,14 @@ Write this section for THIS project's actual brand and the assets audited above 
 
 ### Text Animations
 
-Every text element in this beat must name a specific effect from the catalog. The reference page is at [`../text-effects.md`](../text-effects.md). It lists 24 effect IDs (from the separate `pixel-point/animate-text` skill); pick what fits the brand and this beat's mood — don't default to the same effect every beat.
+Every text element in this beat must name a specific effect from the catalog. The reference page is at [`../text-effects.md`](../text-effects.md). It lists 24 effect IDs (13 are registry components); pick what fits the brand and this beat's mood — don't default to the same effect every beat.
 
 Format (FORMAT EXAMPLES of structure, not prescriptions — pick based on brand/mood/context):
 
 - `[element — e.g. "main headline"]`: `[effect-id]`
 - `[element — e.g. "eyebrow label"]`: `[effect-id]`
 
-At build time the build pass implements each named effect. 本機：Pixel Point 的 `animate-text` 技能沒有安裝（第三方安裝器在這套環境禁用，上游也沒宣告授權），所以照 [text-effects.md](../text-effects.md)〈fallback〉從效果 ID 與描述實作；維護者日後若整合了它，才改讀它的 spec 檔。
+At build time the build pass implements each named effect. 本機：Pixel Point 的 `animate-text` 技能沒有安裝（第三方安裝器在這套環境禁用，上游也沒宣告授權），所以 registry 有的效果直接 `npx hyperframes add <ID>` 再改內容，沒有的照 [text-effects.md](../text-effects.md) 從效果 ID 與描述用 GSAP 實作。
 
 ### Beat Timing
 
@@ -60772,7 +58558,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes/references/website/step-5-build.md" <<'A
 
 Load the `hyperframes` skill — it has the rules for data attributes, timeline contracts, deterministic rendering, and layout. Read it now if you haven't already this session.
 
-**For capabilities.md and techniques.md:** read the Table of Contents to orient yourself, then go deep only on the sections your storyboard actually calls for. You don't need to re-read sections for animation engines, registry blocks, or techniques that none of your beats use.
+**For capabilities.md and techniques.md:** read the Table of Contents of capabilities.md and the technique table in techniques.md, then go deep only on the sections and registry items your storyboard actually calls for. You don't need to re-read sections for animation engines, registry blocks, or techniques that none of your beats use.
 
 ---
 
@@ -61759,8 +59545,8 @@ Beat count is not in this table intentionally — it should come from the storyb
 | [step-4-vo.md](step-4-vo.md)                                            | Step 4 — `voice-reply --use narration`, Groq-first transcript, timing                                                                                          |
 | [step-5-build.md](step-5-build.md)                                      | Step 5 — build index.html + compositions                                                                                                       |
 | [step-6-validate.md](step-6-validate.md)                                | Step 6 — lint, check, snapshots (scaled to video length), preview                                                                              |
-| [techniques.md](../techniques.md)                           | Steps 3 & 5 — 13 primitive animation techniques with code patterns (adapt, don't copy-paste)                                                   |
-| [html-in-canvas-patterns.md](../html-in-canvas-patterns.md) | Step 5 — complete code patterns for HTML-in-Canvas effects (lives in the hyperframes skill)                                                    |
+| [techniques.md](../techniques.md) | Steps 3 & 5 — 13 primitive animation techniques and the registry item or reference that implements each (本機短頁) |
+| [html-in-canvas-patterns.md](../html-in-canvas-patterns.md) | Step 5 — run-time capture-marker detection, MP4 frame check, and which registry block to install (lives in the hyperframes skill) |
 | [../film.md](../film.md), [../types/launch.md](../types/launch.md) | Upstream's current website facts and launch-film shape; read before Step 2 |
 | [../review.md](../review.md) | Step 6 — upstream's review pass (`snapshot --review`, P0–P2, `REVIEW.md`) |
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_WEBSITE_WORKFLOW_MD_1B523E4D69
@@ -67851,6 +65637,11 @@ Source checked: upstream commit `4ea027eb2` (2026-11-28).
   `init --skip-skills --example`; an upstream PR needs the person's go-ahead.
 - `references/search.md`: the two `feedback --search-miss` instructions are
   replaced with the delivery-note rule above.
+- 2026-11-29 (local): `SKILL.md` notes that html-in-canvas blocks need the run-time
+  capture-marker detection from `hyperframes/references/html-in-canvas-patterns.md` after
+  `add`, and that `vfx-magnetic` also calls `gl.texElementImage2D`, which the render
+  browser (Chrome 158) no longer has; the reference shows the 2D-capture-canvas fix
+  (measured with the released CLI the same day).
 
 ## Merged local skill
 
@@ -67919,7 +65710,7 @@ Tiers, `dropped` and `unindexed`, stale indexes, offline behaviour: `references/
 - An item keeps its own variables; set them for one mount with `data-variable-values` on its host (`add --vars '{"title":"…"}'` writes that), and point its colour and font variables at your brand's.
 - Beat-synced blocks take hit times from `npx hyperframes beats --json`: the beat times minus the mount's `data-start`.
 - Install paths come from `hyperframes.json` (`references/install-locations.md`).
-- html-in-canvas 效果元件（本機，2026-11-29 查證）：`vfx-portal`、`vfx-shatter`、`vfx-magnetic` 這類 block 在上游仍寫死 canvas 的 `layoutsubtree`，並用 `"layoutSubtree" in canvas` 判斷支不支援。HyperFrames render 用的 Chrome 已是 157 以後（改成 `content="drawable"`），照原樣用會整段落到備援畫面，lint、check 都不報。`add` 之後先把標記換成 `hyperframes/references/html-in-canvas-patterns.md` 的執行時偵測寫法，再 `snapshot` 確認第 2 格起看得到擷取的內容。
+- html-in-canvas 效果元件（本機，2026-11-29 查證）：`vfx-portal`、`vfx-shatter`、`vfx-magnetic` 這類 block 在上游仍寫死 canvas 的 `layoutsubtree`，並用 `"layoutSubtree" in canvas` 判斷支不支援。HyperFrames render 用的 Chrome 已是 157 以後（改成 `content="drawable"`），照原樣用會整段落到備援畫面，lint、check 都不報。`add` 之後先把標記換成 `hyperframes/references/html-in-canvas-patterns.md` 的執行時偵測寫法，再 `snapshot` 確認第 2 格起看得到擷取的內容。`vfx-magnetic` 另外用了 Chrome 158 已沒有的 `gl.texElementImage2D`，要改成 2D 擷取 canvas 再上傳貼圖，做法在同一份參考檔。
 - Examples are not registry items（本機）: start one with `npx hyperframes init <dir> --skip-skills --example <name>` (`hyperframes-cli`).
 
 ## Contributing

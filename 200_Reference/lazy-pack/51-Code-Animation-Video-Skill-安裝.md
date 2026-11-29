@@ -861,7 +861,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.8.1"
+  version: "0.9.0"
   last-updated: "2026-11-29"
 ---
 
@@ -947,14 +947,14 @@ metadata:
 完整細節在 [references/production-workflow.md](references/production-workflow.md)，歌詞 MV 另讀 [references/music-video-mode.md](references/music-video-mode.md)。
 
 2. **核心訊息與逐鏡表**：`planning/SCRIPT.md` 寫一句核心訊息，`planning/SHOTS.md` 每一鏡都寫「正在發生的動作」和「怎麼帶到下一鏡」。不准有只換靜態圖的鏡頭。
-3. **聲音先行**：有歌或旁白錄音時，`audio_probe.py` 量長度，片長就是音檔長度；歌詞用 `lyrics_timeline.py` 建逐句時間表，聽寫跑主要結果（共用正式路線）加本機整首第二意見（`stt_words.py`），只取時間、字永遠用原稿。沒有音訊時配樂 MiniMax Music 3 優先（Apple Silicon Mac 用 `media-asset-kit` 的 `media_kit.py score`，NVIDIA 電腦用 `local-ai-short-film` 上游 runtime），不能用時才用 `synth_score.py` 生成原創配樂（2026-11-26 決定），做法見 production-workflow.md〈沒有任何音訊〉。不改原曲速度、音高與演唱。
+3. **聲音先行**：有歌或旁白錄音時，`audio_probe.py` 量長度，片長就是音檔長度；要對拍時看它估的強拍（每小節第一拍）與 drop（能量突然拉高並維持的那一小節），大轉場放在 drop；歌詞用 `lyrics_timeline.py` 建逐句時間表，聽寫跑主要結果（共用正式路線）加本機整首第二意見（`stt_words.py`），只取時間、字永遠用原稿。沒有音訊時配樂 MiniMax Music 3 優先（Apple Silicon Mac 用 `media-asset-kit` 的 `media_kit.py score`，NVIDIA 電腦用 `local-ai-short-film` 上游 runtime），不能用時才用 `synth_score.py` 生成原創配樂（2026-11-26 決定），做法見 production-workflow.md〈沒有任何音訊〉。不改原曲速度、音高與演唱。
 4. **做動畫**：複製 `assets/starter/` 成 `project/`，所有動作、鏡頭、Canvas、字幕掛在同一條 seek 驅動的時間軸上。字幕只從 `timeline.js` 產生，指定文字逐字照抄 `BRIEF.md`。
 5. **試片**：`make_pilot.py` 算 10–15 秒試片（有歌詞時延到第一句之後），跑 `check_render.py`，逐張看抽查畫面。
 
 ### 共同的收尾：審查、全片、交付
 
 9. **審查循環**（[references/review-loop.md](references/review-loop.md)）：先 `hf check --json`，A 模式再看 `hf snapshot --review` 的三張審查圖（照共用 `hyperframes` 的 `references/review.md` 分 P0／P1／P2），用 draft 品質算全片，`sheet.py` 在每個子句（A）或每個轉場與副歌（B）截圖拼成 contact sheet，每一張都親眼看，對照檢查表與踩坑紀錄修正，修完重算重看，直到一輪都沒有問題；A 模式最後寫 `REVIEW.md`。B 模式超過 60 秒時，試片之外一定要算 draft 全片。畫面有算式、數字推導、幾何圖或函數圖時，同一輪逐鏡填 `checks/math_check.json`，`math_check.py stamp` 後 `verify` 要 `RESULT PASS`（必過，做法見 [references/math-visuals.md](references/math-visuals.md)〈交片前的數學檢查〉）。
-10. **全片**：A 模式最後才跑 `subset_fonts.py`（改過任何文字、字幕、配色都要重跑），開 `hf preview --background` 把 Studio 網址給使用者，再用 high 品質渲染到 `01_Final_Output/<影片名>.mp4`。渲染輸出存成 log；0.9 版起 log 不再印 GSAP 與字型的內嵌訊息，改看抽查畫面確認動畫在動、字形正確。跑 `check_render.py`：A 加 `--loudness`（目標 −14 LUFS、true peak ≤ −1 dBFS），B 加 `--audio <原音檔>` 與轉場、副歌時間；有音效或配樂時加 `--beats <音效或拍點時間>`，打開 `waveform.png` 確認尖峰落在橘線上。
+10. **全片**：A 模式最後才跑 `subset_fonts.py`（改過任何文字、字幕、配色都要重跑），開 `hf preview --background` 把 Studio 網址給使用者，再用 high 品質渲染到 `01_Final_Output/<影片名>.mp4`。渲染輸出存成 log；0.9 版起 log 不再印 GSAP 與字型的內嵌訊息，改看抽查畫面確認動畫在動、字形正確。跑 `check_render.py`：A 加 `--loudness`（目標 −14 LUFS、true peak ≤ −1 dBFS），B 加 `--audio <原音檔>` 與轉場、副歌時間；有音效或配樂時加 `--beats <音效或拍點時間>`（`sfx_synth.py cues` 與 `audio_probe.py` 都會印 `check_render_beats=`），打開 `waveform.png` 確認尖峰落在橘線上。音效從哪裡來、先用哪個，見 [references/motion-design.md](references/motion-design.md)〈10. 聲音〉：點擊、彈出、轉場 whoosh 這類簡單音效先用本機合成的 `sfx_synth.py`。
 11. **唸錯字**（A）：整支片做完才發現某個字唸錯時，不要整句重錄；用 `fix_voice.py audition`／`apply` 換掉那一句並等比伸縮回原長度，見 [references/narration.md](references/narration.md)。
 12. **交付**：`01_Final_Output/` 放 MP4、SRT（A 用 `meta_srt.py` 從 `audio_meta.json` 產生；B 用 `lyrics_timeline.py srt`）與 `DELIVERY.md`。`DELIVERY.md` 分成「已渲染並檢查」與「仍需在其他環境完成」，列出實際用到的引擎與版本（含 TTS 實際引擎與 fallback 原因）、資料來源、哪些數字是宣稱或估算、和需求不一樣的地方、沒做的部分。範本在 [references/production-workflow.md](references/production-workflow.md)〈步驟 7〉。
 
@@ -989,9 +989,9 @@ metadata:
 
 ## 檔案
 
-- 共用：`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令）、`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度；有音軌時畫 `waveform.png`，`--transitions`／`--beats` 的時間畫成橘線，看音效是否踩點）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
+- 共用：`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令）、`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度；有音軌時畫 `waveform.png`，`--transitions`／`--beats` 的時間畫成橘線，看音效是否踩點）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`sfx_synth.py`（離線合成點擊、彈出、whoosh、漸強與撞擊音效，單一音效或 JSON cue sheet，引擎在 `scripts/sfx_engine/`）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
 - A 模式：`explainer_build.py`（開專案、preset、長度同步、工作包、字幕、組裝、轉場；`build` 一次跑完組裝鏈）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`voice_check.py`（轉錄比對原稿的念錯初篩）、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；舊專案才用的 `patch_captions.py`，以及已退役、執行只會印出新路線的 `hf_official.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`、數學元件庫 `math-kit.js` 與數學格 `math_frame.example.html`）。
-- B 模式：`audio_probe.py`、`lyrics_timeline.py`、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
+- B 模式：`audio_probe.py`（長度、靜音、能量段、拍點，以及強拍與 drop；`--print-beats` 直接產出 `--beats` 用的時間）、`lyrics_timeline.py`、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
 - `references/`：兩種模式的流程、品味規則、審查循環、媒體層、旁白、硬體、踩坑紀錄、填空範本，以及第三方授權 [references/third-party-licenses.md](references/third-party-licenses.md)。
 - `references/local-examples/`：只在作者的 skills 主版本裡，不隨 LazyPack 發布。想看一支完整的 B 模式片實際怎麼做時，先讀它的 `INDEX.md`；資料夾不存在就略過。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SKILL_MD_0E95F5A366
@@ -4501,7 +4501,15 @@ GSAP 不做彈簧的物理模擬，以下是上游選的近似設定，渲染後
 
 ## 10. 聲音
 
-音效是點綴，不是逐字配音（本 skill 2026-11-29 依 `whaleyxbt/claude-motion` 的 `sound-design` 以自己的話整理；原作用自己合成的音效引擎，這裡的音效來源仍是 `media_kit.py sfx` 與 `synth_score.py`，A 模式的時機另由 `sfx_timing.py` 檢查）：
+音效是點綴，不是逐字配音（本 skill 2026-11-29 依 `whaleyxbt/claude-motion` 的 `sound-design` 以自己的話整理；A 模式的時機另由 `sfx_timing.py` 檢查）。
+
+**音效從哪裡來**（都在本機、免費、不上傳；依序選）：
+
+1. `scripts/sfx_synth.py`：程式當場合成，同樣的指令永遠產生同一個檔。介面點擊（`click`）、按鍵（`key`，一串打字用 cue sheet 的 `typing`）、彈出（`pop`）、短提示音（`blip`）、和弦鈴聲（`chime`）、轉場呼嘯（`whoosh`）、漸強（`riser`）與高潮撞擊（`impact`）都先用它。`sfx_synth.py list` 看每個音效的參數；`one <名稱> 參數=值 --out x.wav` 做一個；整支片的音效寫成 JSON cue sheet 用 `cues` 一次合成並把響度拉到 −14 LUFS，它印出的 `check_render_beats=` 直接交給 `check_render.py --beats`。有音高的音效（`blip`、`pop`、`chime`）頻率從片子的調裡挑。
+2. `media-asset-kit` 的 `media_kit.py sfx`：真實世界錄下來的聲音（關門、腳步、人群、雨聲），合成做不像的才用它。
+3. 配樂鋪底照舊：MiniMax Music 3 優先，不能用時 `synth_score.py`（見 production-workflow.md〈沒有任何音訊〉）。合成引擎也有 `pad`，只適合幾秒的和弦墊底，不當整支片的配樂。
+
+用法規則：
 
 - 不是每個動作都要有聲音。持續不停的運動（漂移、顆粒、旋轉）保持無聲；有聲音的是「落定」「彈出」「卡進刻度」「轉場」這類有起點的事件。
 - 一支片只用一次撞擊聲，配在唯一的高潮轉場上；漸強（riser）也最多一次，結尾剛好收在撞擊那一格，不要提早或拖過去。
@@ -4614,6 +4622,11 @@ $LT "$SKILL/lyrics_timeline.py" srt "$V/planning/timeline.json" --out "$V/01_Fin
 - 段落：`lyrics_timeline.py sections timeline.json` 列出每段的種類與起訖時間，逐鏡表的段落欄照填。副歌通常更亮、動作更大；間奏用純畫面推進，不放字。
 - **轉場要在段落第一句之前做完**。副歌第一句出現的那一格，畫面必須已經是新場景；白光、翻紙這種全畫面轉場最晚在第一句前 0.5 秒結束。實測：三段副歌的第一句全都落在一張空白紙上，`check_render.py` 會以「近乎空白」警告抓出來。
 - 拍點：`audio_probe.json` 的 `tempo.beat_times` 是估計值（常差一倍或一半），只拿來對齊轉場或強調動作。
+- 強拍與 drop：`tempo.downbeat_times` 是推測的每小節第一拍（假設四拍一小節，綜合三條線索：每拍平均的低頻大鼓能量、第 2、4 拍的小鼓與鈸能量、換段時整體能量往上跳落在哪一拍），換段、換鏡的候選點；`tempo.drop_s` 是能量比前四小節明顯拉高、而且撐住兩小節的那一小節開頭，是整支片唯一高潮轉場的候選點。兩者都要**先聽過、確認後再放**：在 `drop_s` 與前後各兩拍聽一次，確認那一下就是「一」。整首都一樣響時 `drop_s` 是 `null`，就照副歌開頭排。
+- 看 `tempo.downbeat_confidence`（`downbeat_cue` 寫出靠哪條線索判斷）：
+  - `high`：大鼓或小鼓的重音分得出第一拍，或兩次以上換段都落在同一拍。仍照上一條試聽確認。
+  - `medium`：鼓型每半小節重複（大鼓 1、3 拍＋小鼓 2、4 拍）或每拍都有大鼓，只靠一次能量上升（通常就是 drop 本身）決定第一拍。drop 等於自己證明自己，可能整排偏兩拍；一定要聽，或對照歌詞 STT 時間戳（一句歌詞通常從小節第一拍附近開始）。
+  - `low`：線索分不出來（例如每拍同樣的大鼓、整首一樣響）或互相矛盾，`note` 開頭會有 `WARNING`，指令列也會在 stderr 警告。這時不要直接用 `downbeat_times`／`drop_s` 切畫面：用耳朵找出第一拍與 drop 的實際秒數，手寫進 `check_render.py --beats`，或退回只對齊 `beat_times`（每一拍都可以切）。審查時用 `check_render.py --beats "$(audio_probe.py <歌> --print-beats downbeats+drop)"`，在 `waveform.png` 上看大鼓與畫面切點是否對齊。
 - 字幕出現在人聲之前約 0.15 秒（`align` 已處理）；下一句很近時會一直留到下一句出現，避免閃爍。
 - 音效：使用者說「必要時才加」時，預設不加，並在交付說明寫一句理由。
 
@@ -4893,7 +4906,7 @@ python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evalua
 - 第 0 格就是縮圖：片子一開始就要看得到主題或主視覺，不從空畫面淡入。
 - 說明文字的停留時間至少「字數 × 0.3 秒 + 1 秒」；同一時間只讓一個地方有變化，觀眾才知道要看哪裡。歌詞依歌曲時間，不套這條。
 - 銜接優先用「上一鏡最後看到的東西變成下一鏡的起點」：物件變形、鏡頭跟著物件移動、遮擋轉場。不要每鏡都硬切或淡入淡出。
-- 有聲音時，鏡頭切點對到段落邊界或拍點（`audio_probe.json` 的 `beat_times`，或 `score.json` 的精確拍點）。
+- 有聲音時，鏡頭切點對到段落邊界或拍點（`audio_probe.json` 的 `beat_times`、強拍 `downbeat_times`，或 `score.json` 的精確拍點）；最大的轉場放在 `drop_s`。強拍與 drop 是推測值，先看 `downbeat_confidence` 並試聽確認（見 music-video-mode.md 講強拍與 drop 信心的那一條）。
 - 轉場時間另外列一行 `轉場時間：6.0, 12.4, …`，給 `check_render.py --transitions` 用。
 - 全畫面轉場（白光、翻紙、淡到單色）要在下一段第一句之前做完，不要蓋住段落開頭；轉場中的單色畫面不超過 0.3 秒。
 
@@ -4926,7 +4939,7 @@ python3 "$K" score --style "warm gentle classroom underscore. Arrangement: piano
 - `--secs` 等於片長；`--style` 寫曲風、情緒走向與配器（英文較穩），不必寫「不要人聲」，`score` 會自己加。它照上游做 3 版、挑人聲殘留最低的那版（印在 `PICK` 那行，`bed_meta.json` 也有），連挑版約 13 分鐘，用背景執行。
 - 還沒裝時 `media_kit.py install music3` 先列下載量（約 14GB），使用者同意才加 `--yes`。
 - 挑中的那版剪成片長、結尾約 2 秒淡出，存成 `$V/project/audio/track.wav`：`ffmpeg -i <PICK 的檔> -t <片長> -af "afade=t=out:st=<片長−2>:d=2" "$V/project/audio/track.wav"`。比片長短時照 `PICK` 的提示循環接上（交叉淡化約 3 秒），不要放慢。
-- 拍點用 `audio_probe.py track.wav` 的 `beat_times`（Music 3 沒有 `track.json`）。轉場音、強調音另用 `media_kit.py sfx` 找音效，不需要就不加。
+- 拍點用 `audio_probe.py track.wav` 的 `beat_times`、強拍 `downbeat_times` 與 `drop_s`（Music 3 沒有 `track.json`）。轉場音、強調音先用 `sfx_synth.py` 合成，真實世界的聲音才用 `media_kit.py sfx` 找（順位見 motion-design.md〈10. 聲音〉），不需要就不加。
 - 先給使用者聽過再往下做。`ASSETS.md` 記「MiniMax Music 3 生成（`mlx-community/MiniMax-Music3-mxfp8`），seed 與參數見 `bed_meta.json`」。授權：公開發布要在片中或說明欄清楚標示配樂是 AI 生成，不論營利與否；營利作品另在片尾標示「MiniMax-Music3」。這兩點寫進 `DELIVERY.md`。
 - Windows＋NVIDIA 已照 `local-ai-short-film` 裝好上游 runtime 時，改在 ComfyUI 開著的情況下用上游 `tools/gen_music3.py`（`--caption-file`、`--lyrics-file`、`--seconds`、`--seed`、`--out`）：歌詞檔只放約 14 個 `[Instrumental]` 標籤、caption 寫明不要人聲，做 seed 61–63 三版，用 `media_kit.py stems` 分出人聲軌比殘留，再給人聽。
 
@@ -5268,7 +5281,9 @@ A 模式的流程、品味規則、審查循環、媒體層、踩坑第 1–32 �
 - 改寫：`fetch_fonts.py`（原為 `fetch_fonts.sh`，改成不寫死版本）、`narrate_lines.py`（取代 `edge_tts_voice.py`、`breeze_voice.py`、`tts_jobs.py`，改走共用 voice-reply）。
 - 每支腳本的說明開頭寫了出處與本 skill 改了什麼。
 
-其中 `motion-design` 與 `review-loop` 的內容，上游又改編自 `whaleyxbt/claude-motion`（MIT）。2026-11-29 直接比對 `whaleyxbt/claude-motion`（`6f80380`）後，另以自己的話補上 `motion-design.md`〈10. 聲音〉（取自原作 `sound-design` 的用法）、`threejs-frames.md` 第 13 條（取自原作 `web-sims` 與 `sims/README.md` 的踩坑），`check_render.py` 的 `waveform.png` 橘線參考原作 `scripts/wave.mjs` 的做法自己重寫，`place_media.py` 把圖說當純文字處理則是參考原作把字幕當純文字的修正；沒有複製原作的程式碼。兩份授權原文如下。
+其中 `motion-design` 與 `review-loop` 的內容，上游又改編自 `whaleyxbt/claude-motion`（MIT）。2026-11-29 直接比對 `whaleyxbt/claude-motion`（`6f80380`）後，另以自己的話補上 `motion-design.md`〈10. 聲音〉（取自原作 `sound-design` 的用法）、`threejs-frames.md` 第 13 條（取自原作 `web-sims` 與 `sims/README.md` 的踩坑），`check_render.py` 的 `waveform.png` 橘線參考原作 `scripts/wave.mjs` 的做法自己重寫，`place_media.py` 把圖說當純文字處理則是參考原作把字幕當純文字的修正；以上都沒有複製原作的程式碼。
+
+2026-11-29（0.9.0）另外**照原樣複製**了原作的合成音效引擎：`scripts/sfx_engine/` 的 `__init__.py`、`synth.py`、`mix.py`、`loudness.py` 取自 `whaleyxbt/claude-motion` 的 `sfx/`（commit `6f80380`），程式內容沒有改，每個檔開頭加了註明出處的註解，原作的 `LICENSE` 一起放在同一個資料夾。原作的 cue sheet 執行器（`__main__.py`，會執行 Python 檔）與只給模擬用的 `dsp.py` 沒有收；命令列 `scripts/sfx_synth.py` 是本 skill 自己寫的，cue sheet 改用 JSON。`scripts/audio_probe.py` 的強拍與 drop 偵測參考原作 `sims/beats.py` 的思路（挑低頻起音最重的拍當小節起點、拿每小節能量和前四小節比），程式是配合本腳本既有的 100 格／秒包絡自己寫的，沒有複製。兩份授權原文如下。
 
 ### mathruffian-dot/claude-motion-explainer（-images、-video 相同）
 
@@ -5296,7 +5311,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### whaleyxbt/claude-motion（motion-design、review-loop 的原作）
+### whaleyxbt/claude-motion（motion-design、review-loop 的原作；`scripts/sfx_engine/` 的來源）
 
 ```text
 MIT License
@@ -5904,9 +5919,24 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/audio_probe.py" <<'AGEN
 """Measure an audio file before any picture is timed to it.
 
 Reports the real duration, stream format, leading/trailing silence, a coarse
-loudness curve, low/high energy blocks, and a tempo estimate with beat times.
-Everything except the duration is an estimate: confirm section boundaries by
-listening or against STT timestamps before treating them as facts.
+loudness curve, low/high energy blocks, and a tempo estimate with beat times,
+downbeats (the first beat of each bar) and the drop (the bar where the energy
+jumps up and stays up). Everything except the duration is an estimate: confirm
+section boundaries by listening or against STT timestamps before treating them
+as facts.
+
+The downbeat and drop step starts from the idea of whaleyxbt/claude-motion
+`sims/beats.py` (MIT): pick the beat phase with the most low-band attack, then
+compare each bar's energy with the four bars before it. The code here is
+written for this script's own 100 frames/s envelope, not copied, and adds two
+more cues (backbeat snare/hat energy on beats 2 and 4, and sustained energy
+step-ups at section starts) plus a `downbeat_confidence` that says when the
+cues cannot tell the bar phase apart (for example a kick on every beat).
+
+Feed the result to the render check (B mode, cut on the music):
+
+    check_render.py final.mp4 --audio song.wav \
+        --beats "$(audio_probe.py song.wav --print-beats downbeats+drop)"
 
 Needs only Python 3.9+ and ffmpeg/ffprobe on PATH.
 """
@@ -5924,6 +5954,14 @@ import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 ANALYSIS_RATE = 8000  # Hz, mono; plenty for loudness and onset envelopes
+LOW_CUTOFF_HZ = 140.0  # kick drum and bass live below this
+BEATS_PER_BAR = 4
+DROP_MIN_JUMP = 0.12  # bar energy (0..1 of the loudest bar) must rise at least this much
+HIGH_CUTOFF_HZ = 1500.0  # snare and hats: what is left above this after removing the low part
+RHYTHM_MIN_MARGIN = 0.15  # relative kick/backbeat difference that counts as a real bar accent
+RISE_MIN = math.log(1.5)  # a sustained step-up of at least 1.5x beat energy counts as a section start
+ATTACK_FRAMES = 10  # 100 ms after a beat: where its kick or snare energy is measured
+PRINT_CHOICES = ("beats", "downbeats", "drop", "downbeats+drop")
 
 
 def require(tool: str) -> str:
@@ -6025,26 +6063,212 @@ def energy_blocks(curve: list[float], window: float, smooth_s: float, min_block_
     return result
 
 
-def tempo_and_beats(samples: array, duration: float) -> dict:
+def lowpass(samples, cutoff: float = LOW_CUTOFF_HZ, passes: int = 2) -> list[float]:
+    """One-pole low-pass run `passes` times (about 6 dB/octave each): keeps kick and bass."""
+    alpha = 1 - math.exp(-2 * math.pi * cutoff / ANALYSIS_RATE)
+    out = [float(v) for v in samples]
+    for _ in range(passes):
+        state = 0.0
+        for i, v in enumerate(out):
+            state += alpha * (v - state)
+            out[i] = state
+    return out
+
+
+def highpass(samples, cutoff: float = HIGH_CUTOFF_HZ) -> list[float]:
+    """Signal minus its low-passed copy: keeps snare and hats, drops kick and bass."""
+    low = lowpass(samples, cutoff=cutoff, passes=1)
+    return [float(v) - w for v, w in zip(samples, low)]
+
+
+def onset_envelope(samples) -> tuple[list[float], list[float]]:
+    """(onset, energy) at 100 frames/s: rise of log energy between frames, and mean energy per frame."""
+    hop = ANALYSIS_RATE // 100
+    win = 2 * hop
+    onset: list[float] = []
+    energy: list[float] = []
+    prev = None
+    for i in range(0, len(samples) - win, hop):
+        acc = 0.0
+        for j in range(i, i + win):
+            v = samples[j]
+            acc += v * v
+        energy.append(acc / win)
+        level = math.log(acc / win + 1e-3)
+        onset.append(max(0.0, level - prev) if prev is not None else 0.0)
+        prev = level
+    return onset, energy
+
+
+def _mean(values) -> float:
+    values = list(values)
+    return sum(values) / len(values) if values else 0.0
+
+
+def _relative(per_phase: list[float]) -> list[float]:
+    """Each phase's value minus the mean of all phases, as a share of that mean."""
+    centre = _mean(per_phase)
+    if centre <= 1e-9:
+        return [0.0] * len(per_phase)
+    return [(v - centre) / centre for v in per_phase]
+
+
+def downbeat_phase(beats: list[int], low_onset: list[float], energy: list[float],
+                   high_onset: list[float] | None = None, low_energy: list[float] | None = None,
+                   high_energy: list[float] | None = None) -> dict:
+    """Choose which of the four beat phases starts the bar, and say how sure that is.
+
+    Three cues, each averaged per phase so a phase with one beat more is not favoured:
+    - kick: mean low-band energy in the first 100 ms of the phase's beats (or, without
+      `low_energy`, the low-band onset peak);
+    - backbeat: mean high-band (snare/hat) energy on beats 2 and 4 minus beats 1 and 3
+      (or, without `high_energy`, the high-band onset peak);
+    - rise: the largest sustained energy step-up landing on the phase (section starts
+      such as a drop begin on beat 1). Step-up = the lower of the two beats from here
+      over the higher of the two beats before, in log energy, after dividing each beat
+      by the track's median accent for its grid slot so groove accents cancel.
+    Kick and backbeat repeat every half bar in a "kick 1 and 3, snare 2 and 4" groove
+    and are flat when every beat has the same kick; only a rise can then pick the bar.
+    Confidence: high when the kick/backbeat cues separate the chosen phase from the
+    runner-up, or two or more step-ups all agree; medium when one step-up alone decides
+    (the drop then places the downbeats, so it cannot also confirm them); low otherwise
+    or when the cues disagree.
+    """
+    n = BEATS_PER_BAR
+
+    def peak(env: list[float], frame: int) -> float:
+        return max(env[max(0, frame - 2): frame + 3] or [0.0])
+
+    def hit(env: list[float], frame: int) -> float:
+        return _mean(env[frame: frame + ATTACK_FRAMES])
+
+    def per_phase(env: list[float], measure) -> list[float]:
+        return [_mean(measure(env, b) for b in beats[p::n]) for p in range(n)]
+
+    low = per_phase(low_energy, hit) if low_energy else per_phase(low_onset, peak)
+    kick = _relative(low)
+    if high_energy or high_onset:
+        high = per_phase(high_energy, hit) if high_energy else per_phase(high_onset, peak)
+        level = _mean(high)
+        back = [((high[(p + 1) % n] + high[(p + 3) % n]) - (high[p] + high[(p + 2) % n])) / 2 / level
+                if level > 1e-9 else 0.0 for p in range(n)]
+    else:
+        back = [0.0] * n
+    rhythm = [k + b for k, b in zip(kick, back)]
+
+    period = (beats[-1] - beats[0]) // max(1, len(beats) - 1)
+    spans = list(zip(beats, beats[1:] + [beats[-1] + period]))
+    # stop one frame short of the next beat: that frame's window already reaches into its attack
+    beat_energy = [_mean(energy[a:max(a + 1, b - 1)]) for a, b in spans]
+    # divide out the groove (kick beats are louder than snare beats) so only section changes step up;
+    # the profile is per grid slot i % 4, which does not depend on which slot is beat 1
+    groove = []
+    for slot in range(n):
+        shares = []
+        for i in range(slot, len(beat_energy), n):
+            block = beat_energy[i - slot: i - slot + n]
+            if len(block) == n and _mean(block) > 0:
+                shares.append(beat_energy[i] / _mean(block))
+        groove.append(sorted(shares)[len(shares) // 2] if shares else 1.0)
+    beat_energy = [v / (groove[i % n] or 1.0) for i, v in enumerate(beat_energy)]
+    rise = [0.0] * n
+    events: list[tuple[int, float]] = []  # (beat index, step-up) at or above RISE_MIN
+    for i in range(2, len(beats) - 1):
+        before = max(beat_energy[i - 2], beat_energy[i - 1])
+        after = min(beat_energy[i], beat_energy[i + 1])
+        step = math.log((after + 1e-6) / (before + 1e-6))
+        rise[i % n] = max(rise[i % n], step)
+        if step >= RISE_MIN:
+            events.append((i, step))
+    rise = [max(0.0, v) for v in rise]
+
+    score = [r + e for r, e in zip(rhythm, rise)]
+    order = sorted(range(n), key=lambda p: score[p], reverse=True)
+    best, runner = order[0], order[1]
+    margin_rhythm = rhythm[best] - rhythm[runner]
+    margin_rise = rise[best] - rise[runner]
+    on_best = [i for i, _ in events if i % n == best]
+    elsewhere = [i for i, _ in events if i % n != best]
+    if margin_rhythm <= -RHYTHM_MIN_MARGIN or margin_rise <= -RISE_MIN:
+        confidence, cue = "low", "cues disagree"
+    elif margin_rhythm >= RHYTHM_MIN_MARGIN:
+        confidence, cue = "high", "kick/backbeat accent"
+    elif margin_rise >= RISE_MIN and len(on_best) >= 2 and not elsewhere:
+        confidence, cue = "high", f"{len(on_best)} energy step-ups"
+    elif margin_rise >= RISE_MIN:
+        confidence, cue = "medium", "one energy step-up only"
+    else:
+        confidence, cue = "low", "no cue tells the bar phase apart"
+    return {
+        "phase": best,
+        "confidence": confidence,
+        "cue": cue,
+        "scores": [round(v, 3) for v in score],
+        "margin": round(score[best] - score[runner], 3),
+    }
+
+
+def downbeats_and_drop(beats: list[int], low_onset: list[float], energy: list[float],
+                       high_onset: list[float] | None = None, low_energy: list[float] | None = None,
+                       high_energy: list[float] | None = None) -> dict:
+    """Downbeat frames, per-bar energy (0..1) and the drop frame from a beat grid in frames.
+
+    Downbeat: the bar phase from `downbeat_phase` (kick, backbeat and energy step-ups,
+    with a confidence). Drop: the bar whose energy, held for two bars, rises most above
+    the mean of the four bars before it; ignored below DROP_MIN_JUMP.
+    """
+    result = {"downbeats": [], "bar_energy": [], "drop": None, "drop_jump": 0.0,
+              "downbeat_confidence": None, "downbeat_cue": None, "downbeat_margin": 0.0}
+    if len(beats) < 2 * BEATS_PER_BAR:
+        return result
+
+    choice = downbeat_phase(beats, low_onset, energy, high_onset, low_energy, high_energy)
+    downs = beats[choice["phase"]::BEATS_PER_BAR]
+    result.update(downbeats=downs, downbeat_confidence=choice["confidence"],
+                  downbeat_cue=choice["cue"], downbeat_margin=choice["margin"])
+    bars = []
+    for a, b in zip(downs, downs[1:]):
+        part = energy[a:b]
+        bars.append(math.sqrt(sum(part) / len(part)) if part else 0.0)
+    loudest = max(bars or [0.0]) or 1.0
+    bars = [v / loudest for v in bars]
+    result["bar_energy"] = bars
+    best_bar, best_jump = None, 0.0
+    for b in range(4, len(bars) - 1):
+        jump = min(bars[b:b + 2]) - sum(bars[b - 4:b]) / 4
+        if jump > best_jump:
+            best_bar, best_jump = b, jump
+    result["drop_jump"] = best_jump
+    if best_bar is not None and best_jump >= DROP_MIN_JUMP:
+        result["drop"] = downs[best_bar]
+    return result
+
+
+def beats_csv(tempo: dict, which: str) -> str:
+    """Comma-separated times for check_render.py --beats."""
+    times: list[float] = []
+    if which == "beats":
+        times = tempo.get("beat_times", [])
+    if which in ("downbeats", "downbeats+drop"):
+        times = list(tempo.get("downbeat_times", []))
+    if which in ("drop", "downbeats+drop") and tempo.get("drop_s") is not None:
+        times = sorted(set(times) | {tempo["drop_s"]})
+    return ",".join(f"{v:g}" for v in times)
+
+
+def tempo_and_beats(samples, duration: float, low_band=None, high_band=None) -> dict:
     """Autocorrelate a log-energy onset envelope (100 frames/s), 60-180 BPM.
 
     Each candidate period also scores its 2x and 3x multiples, and a broad
     prior centred on 110 BPM breaks ties between half and double tempo.
+    `low_band` (the samples through `lowpass`) and `high_band` (through
+    `highpass`) find downbeats and the drop; they are computed here when not given.
     """
-    hop = ANALYSIS_RATE // 100
-    win = 2 * hop
-    env: list[float] = []
-    prev = None
-    for i in range(0, len(samples) - win, hop):
-        acc = 0
-        for j in range(i, i + win):
-            v = samples[j]
-            acc += v * v
-        level = math.log(acc / win + 1e-3)
-        env.append(max(0.0, level - prev) if prev is not None else 0.0)
-        prev = level
+    env, energy = onset_envelope(samples)
     if len(env) < 400:
-        return {"tempo_bpm_estimate": None, "beat_times": [], "note": "too short for a tempo estimate"}
+        return {"tempo_bpm_estimate": None, "beat_times": [], "downbeat_times": [], "drop_s": None,
+                "note": "too short for a tempo estimate"}
+    raw_onset = env
     mean = sum(env) / len(env)
     env = [v - mean for v in env]
     size = len(env)
@@ -6064,18 +6288,36 @@ def tempo_and_beats(samples: array, duration: float) -> dict:
         if score > best_score:
             best_lag, best_score = lag, score
     if not best_lag:
-        return {"tempo_bpm_estimate": None, "beat_times": [], "note": "no periodicity found"}
+        return {"tempo_bpm_estimate": None, "beat_times": [], "downbeat_times": [], "drop_s": None,
+                "note": "no periodicity found"}
     best_phase, phase_score = 0, -1e30
     for phase in range(best_lag):
         score = sum(env[i] for i in range(phase, len(env), best_lag))
         if score > phase_score:
             best_phase, phase_score = phase, score
-    beats = [round(i / 100, 2) for i in range(best_phase, len(env), best_lag) if i / 100 <= duration]
+    beat_frames = [i for i in range(best_phase, len(env), best_lag) if i / 100 <= duration]
+    low_onset, low_energy = onset_envelope(lowpass(samples) if low_band is None else low_band)
+    high_onset, high_energy = onset_envelope(highpass(samples) if high_band is None else high_band)
+    bars = downbeats_and_drop(beat_frames, low_onset or raw_onset, energy, high_onset or None,
+                              low_energy or None, high_energy or None)
+    note = ("estimate from an energy-onset envelope; half or double tempo is common; downbeats "
+            "assume 4 beats a bar; drop is null when no bar rises clearly above the four before it")
+    if bars["downbeat_confidence"] in ("low", "medium"):
+        note = (f"WARNING: downbeat_confidence is {bars['downbeat_confidence']} ({bars['downbeat_cue']}); "
+                "the downbeats and drop may be off by one to three beats. Listen and confirm beat 1 "
+                "before cutting on downbeat_times or drop_s. ") + note
     return {
         "tempo_bpm_estimate": round(6000 / best_lag, 1),
         "beat_period_s": round(best_lag / 100, 2),
-        "beat_times": beats,
-        "note": "estimate from an energy-onset envelope; half or double tempo is common",
+        "beat_times": [round(i / 100, 2) for i in beat_frames],
+        "downbeat_times": [round(i / 100, 2) for i in bars["downbeats"]],
+        "bar_energy": [round(v, 3) for v in bars["bar_energy"]],
+        "drop_s": round(bars["drop"] / 100, 2) if bars["drop"] is not None else None,
+        "drop_jump": round(bars["drop_jump"], 3),
+        "downbeat_confidence": bars["downbeat_confidence"],
+        "downbeat_cue": bars["downbeat_cue"],
+        "downbeat_margin": bars["downbeat_margin"],
+        "note": note,
     }
 
 
@@ -6087,7 +6329,11 @@ def main() -> int:
     parser.add_argument("--silence-db", type=float, default=-45.0)
     parser.add_argument("--min-silence", type=float, default=0.4)
     parser.add_argument("--no-tempo", action="store_true", help="skip the tempo estimate")
+    parser.add_argument("--print-beats", choices=PRINT_CHOICES,
+                        help="print only comma-separated times (for check_render.py --beats) and exit")
     args = parser.parse_args()
+    if args.print_beats and args.no_tempo:
+        sys.exit("STOP: --print-beats needs the tempo step; drop --no-tempo")
     if not args.audio.is_file():
         sys.exit(f"STOP: audio file not found: {args.audio}")
 
@@ -6122,10 +6368,14 @@ def main() -> int:
     }
     if not args.no_tempo:
         report["tempo"] = tempo_and_beats(samples, duration)
+        report["check_render_beats"] = beats_csv(report["tempo"], "downbeats+drop")
 
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    if args.print_beats:
+        print(beats_csv(report["tempo"], args.print_beats))
+        return 0
 
     print(f"duration_s={report['duration_s']} codec={report['codec']} "
           f"sample_rate={report['sample_rate']} channels={report['channels']}")
@@ -6137,6 +6387,12 @@ def main() -> int:
     tempo = report.get("tempo")
     if tempo:
         print(f"tempo_bpm_estimate={tempo.get('tempo_bpm_estimate')} beats={len(tempo.get('beat_times', []))}")
+        print(f"downbeats={len(tempo.get('downbeat_times', []))} drop_s={tempo.get('drop_s')} "
+              f"downbeat_confidence={tempo.get('downbeat_confidence')} ({tempo.get('downbeat_cue')})")
+        if tempo.get("downbeat_confidence") in ("low", "medium"):
+            print(f"WARNING: downbeat_confidence={tempo['downbeat_confidence']}: listen and confirm beat 1 "
+                  "before cutting on the downbeats or the drop", file=sys.stderr)
+        print(f"check_render_beats={report['check_render_beats']}")
     print("NOTE: only duration is measured exactly; sections and tempo are estimates to confirm.")
     if args.out:
         print(f"report={args.out}")
@@ -8518,6 +8774,16 @@ and upstream has no switch to turn it off except for `capture`). `cli_env()` the
 the CLI reads to an empty value instead of deleting it, so a project `.env` cannot fill it in, and
 `hf_cli.py` stops when the working folder or a project folder on the command line has a `.env`.
 
+Timing attributes (temporary guard): before `lint`, `check` and `render`, this script reads the
+project's `index.html` and `compositions/**/*.html` (or the one `.html` file named) and stops with
+exit code 1 when a `data-duration` is not a plain, non-negative number of seconds (`2s`, empty, `-3`,
+`abc`) or a `data-track-index` (or legacy `data-layer`) is not a whole number. HyperFrames' parser
+already treats those values as invalid and silently gives the clip another duration or track 0, but
+its lint only reports them from upstream commit 8c717a91a (PR #9036, `invalid_data_duration` /
+`invalid_data_track_index`); the CLI release read on 2026-11-29 (0.9.104) does not have that rule
+yet. Once `hf lint` reports those two codes itself, delete this guard (`timing_errors()` and its call
+in `main()`, plus the tests in `TimingGuardTests`).
+
 `--cli-version latest` keeps the old `hyperframes@latest` behaviour (the newest release, never a
 version read from the project); `--cli-version <x>` or CAV_HF_CLI_VERSION pins one for an
 unattended job. CAV_HF_LAUNCHER overrides the launcher path (tests, or a skills folder in an
@@ -8526,6 +8792,8 @@ unusual place).
 
 from __future__ import annotations
 
+from html.parser import HTMLParser
+import math
 import os
 from pathlib import Path
 import re
@@ -8595,6 +8863,103 @@ WHY_NOT = {
     "audio": "can send audio to a paid provider", "open": "the desktop app is not part of this setup",
     "catch-up": "the desktop app is not part of this setup", "templates": "not part of this workflow",
 }
+
+# --- temporary timing guard: remove once the CLI's lint has upstream 8c717a91a (see module doc) ---
+TIMING_COMMANDS = {"lint", "check", "render"}
+# ASCII digits only: Python's \d and float() also take full-width "２" or Arabic-Indic "٣", JavaScript does not
+_JS_DECIMAL = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+# what JavaScript's Number() trims (WhiteSpace + LineTerminator); str.strip() also drops \x1c-\x1f and \x85
+_JS_SPACE = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a" \
+            "\u2028\u2029\u202f\u205f\u3000\ufeff"
+_JS_RADIX = re.compile(r"0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+")
+
+
+def js_number(text: str | None) -> float | None:
+    """What HyperFrames' `parseNumeric` accepts: JavaScript `Number(value)`, finite, not blank."""
+    body = None if text is None else text.strip(_JS_SPACE)
+    if not body:
+        return None
+    if _JS_RADIX.fullmatch(body):
+        return float(int(body, 0))
+    if not _JS_DECIMAL.fullmatch(body):  # also refuses "2s", "1_000", "inf", "nan" that float() takes
+        return None
+    value = float(body)
+    return value if math.isfinite(value) else None
+
+
+class _TagTimings(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.found: list[tuple[int, str, dict]] = []
+
+    def handle_starttag(self, tag, attrs):
+        names = dict(attrs)
+        if {"data-duration", "data-track-index", "data-layer"} & names.keys():
+            self.found.append((self.getpos()[0], tag, names))
+
+    handle_startendtag = handle_starttag
+
+
+def timing_problems(html: str, label: str = "<html>") -> list[str]:
+    """One line per `data-duration` / track-index value HyperFrames' parser would reject."""
+    scan = _TagTimings()
+    scan.feed(html)
+    scan.close()
+    problems = []
+    for line, tag, attrs in scan.found:
+        element = f"<{tag}" + (f' id="{attrs["id"]}"' if attrs.get("id") else "") + ">"
+        where = f"{label}:{line} {element}"
+        if "data-duration" in attrs:
+            raw = attrs["data-duration"] or ""
+            value = js_number(raw)
+            if value is None or value < 0:
+                problems.append(f'invalid_data_duration {where} data-duration="{raw}": use a plain number of '
+                                'seconds, e.g. data-duration="2" (otherwise the clip gets another duration)')
+        track_attr = "data-track-index" if "data-track-index" in attrs else "data-layer"
+        if track_attr in attrs:
+            raw = attrs[track_attr] or ""
+            value = js_number(raw)
+            if value is None or not value.is_integer():
+                problems.append(f'invalid_data_track_index {where} {track_attr}="{raw}": use a whole number, '
+                                'e.g. data-track-index="1" (otherwise the clip lands on track 0)')
+    return problems
+
+
+def timing_targets(args: list[str], cwd: Path | None = None) -> list[Path]:
+    """HTML files the CLI command will read: the named project's index + compositions, or one .html."""
+    cwd = cwd or Path.cwd()
+    named = []
+    for arg in args[1:]:
+        if arg.startswith("-"):
+            continue
+        path = (cwd / arg)
+        if path.is_dir() or (path.is_file() and path.suffix.lower() == ".html"):
+            named.append(path)
+    files: list[Path] = []
+    for root in named or [cwd]:
+        if root.is_file():
+            files.append(root)
+            continue
+        if (root / "index.html").is_file():
+            files.append(root / "index.html")
+        if (root / "compositions").is_dir():
+            files.extend(sorted((root / "compositions").rglob("*.html")))
+    return files
+
+
+def timing_errors(args: list[str], cwd: Path | None = None) -> list[str]:
+    if not args or args[0] not in TIMING_COMMANDS:
+        return []
+    problems = []
+    for path in timing_targets(args, cwd):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        problems.extend(timing_problems(text, str(path)))
+    return problems
+# --- end of temporary timing guard ---
+
 
 def launcher() -> Path:
     """The shared launcher: <skills root>/hyperframes/scripts/plugin-cli.mjs, or $CAV_HF_LAUNCHER."""
@@ -8746,6 +9111,15 @@ def main(argv: list[str] | None = None) -> int:
               + ", ".join(str(e) for e in envs) + ". Move it out of the project "
               "(keys belong in ~/.codex/secrets) and run again.", file=sys.stderr)
         return 2
+    words = [a for a in allowed if not a.startswith("-")]
+    asks_help = any(a in ("-h", "--help") for a in allowed)  # help prints usage and reads no project
+    problems = [] if asks_help else timing_errors(allowed[allowed.index(words[0]):] if words else [])
+    if problems:
+        for line in problems:
+            print(f"ERROR {line}", file=sys.stderr)
+        print(f"STOP: {len(problems)} timing attribute(s) HyperFrames would misread; fix them and run again "
+              "(hf_cli.py guard until the CLI's own lint reports these)", file=sys.stderr)
+        return 1
     command = cli_command(version) + allowed
     if dry:
         print("run=" + shlex.join(command) + "  (provider keys set empty: " + ", ".join(SECRET_KEYS)
@@ -10909,6 +11283,258 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_REVIEW_TIMES_PY_8C07A6CED4
 
+# code-animation-video/scripts/sfx_synth.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_synth.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_synth.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_SYNTH_PY_709AAC0832'
+#!/usr/bin/env python3
+"""Synthesize UI sounds, whooshes and hits offline, from code (no download, no upload, no key).
+
+The generators live in `scripts/sfx_engine/`, copied from whaleyxbt/claude-motion `sfx/` (MIT,
+licence in that folder). They are pure Python standard library, 48 kHz, and seeded, so the same
+command always writes the same file. This script is the skill's command line for them:
+
+    sfx_synth.py list                                   # every generator and what it is for
+    sfx_synth.py one click --out click.wav              # one sound, peak-normalized
+    sfx_synth.py one whoosh dur=0.6 f0=300 f1=3200 --out whoosh.wav
+    sfx_synth.py one chime "freqs=[523.25,659.25,783.99]" --out chime.wav
+    sfx_synth.py cues cues.json --out sfx.wav           # a whole cue sheet, mastered to -14 LUFS
+
+`one` arguments are NAME=VALUE; a value is read as JSON (numbers, lists), otherwise as text.
+A cue sheet is JSON:
+
+    {"duration": 12, "seed": 11, "target_lufs": -14,
+     "cues": [{"t": 1.2, "sound": "whoosh", "args": {"dur": 0.5, "f0": 400, "f1": 2400},
+               "gain": 0.2, "pan": -0.3},
+              {"t": 3.0, "sound": "pop", "args": {"f0": 900, "f1": 380}, "gain": 0.3},
+              {"sound": "typing", "start": 4, "end": 5.5, "chars": 12},
+              {"t": 0, "sound": "pad", "args": {"duration": 12, "chords": [[0, [220, 277.18, 329.63]]]},
+               "volume": [[0, 0], [1, 1], [11, 1], [12, 0]], "gain": 0.03}]}
+
+`gain` defaults to 0.25 and `pan` to 0 (-1 left, +1 right; a pan beyond that is held at the edge
+with a WARN). `pad` is placed as stereo and takes an optional `volume` curve of [time, level]
+points. A cue whose `t` is outside 0..duration is skipped with a WARN; a sheet with nothing left to
+mix, or a `one` sound of 0 samples, stops with exit code 2. `cues` prints `check_render_beats=` with
+every placed one-shot cue time, ready for `check_render.py --beats`. The engine has no cue-sheet runner for
+Python files here: cue sheets are data, never code.
+
+Order of sound sources in this skill: this engine first for UI clicks, pops, blips, chimes,
+whooshes, risers and the one impact; `media-asset-kit` `media_kit.py sfx` for recorded real-world
+sounds (doors, footsteps, crowds); `synth_score.py` or MiniMax Music 3 for a music bed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import inspect
+import json
+import math
+from pathlib import Path
+import random
+import struct
+import sys
+import wave
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sfx_engine import synth  # noqa: E402
+from sfx_engine.mix import Mix  # noqa: E402
+
+SR = synth.SR
+HELPERS = {"bandnoise", "envelope"}  # building blocks, not sounds you place on their own
+SPECIAL = {"typing"}  # cue-sheet only: Mix.typing
+
+
+def generators() -> dict:
+    """name -> function for every sound generator in the engine."""
+    return {name: fn for name, fn in inspect.getmembers(synth, inspect.isfunction)
+            if fn.__module__ == synth.__name__ and not name.startswith("_") and name not in HELPERS}
+
+
+def describe() -> list[dict]:
+    rows = []
+    for name, fn in sorted(generators().items()):
+        doc = (fn.__doc__ or "").strip().splitlines()
+        rows.append({"name": name, "signature": f"{name}{inspect.signature(fn)}", "use": doc[0] if doc else ""})
+    return rows
+
+
+def parse_value(text: str):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return text
+
+
+def parse_pairs(pairs: list[str]) -> dict:
+    out = {}
+    for pair in pairs:
+        name, eq, value = pair.partition("=")
+        if not eq or not name:
+            raise ValueError(f"argument {pair!r} is not NAME=VALUE")
+        out[name] = parse_value(value)
+    return out
+
+
+def call(name: str, args: dict):
+    """Run one generator with checked arguments; raises ValueError with a readable reason."""
+    table = generators()
+    if name not in table:
+        raise ValueError(f"unknown sound {name!r}; choose one of: {', '.join(sorted(table))}")
+    fn = table[name]
+    try:
+        inspect.signature(fn).bind(**args)
+    except TypeError as exc:
+        raise ValueError(f"{name}{inspect.signature(fn)}: {exc}") from None
+    return fn(**args)
+
+
+def write_stereo(path: Path, left: list[float], right: list[float]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    frames = bytearray()
+    for a, b in zip(left, right):
+        frames += struct.pack("<hh", round(max(-1.0, min(1.0, a)) * 32767),
+                              round(max(-1.0, min(1.0, b)) * 32767))
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(SR)
+        wf.writeframes(bytes(frames))
+
+
+def clamp_pan(pan: float, label: str) -> tuple[float, str | None]:
+    """Pan held to -1..+1 (beyond that the equal-power law flips one channel's sign), with a warning."""
+    if -1.0 <= pan <= 1.0:
+        return pan, None
+    held = max(-1.0, min(1.0, pan))
+    return held, f"{label}: pan {pan:g} is outside -1..+1 and is held at {held:g}"
+
+
+def render_one(name: str, args: dict, peak_db: float = -3.0, pan: float = 0.0, seed: int = 11):
+    """(left, right) for one sound, panned with equal power and scaled so its peak sits at peak_db."""
+    random.seed(seed)
+    result = call(name, args)
+    left, right = result if name == "pad" else (None, None)
+    if not len(left if left is not None else result):
+        raise ValueError(f"{name} with {args} produced 0 samples; give it a length above 0")
+    if left is None:
+        ang = (clamp_pan(pan, name)[0] + 1) * math.pi / 4
+        left = [s * math.cos(ang) for s in result]
+        right = [s * math.sin(ang) for s in result]
+    peak = max([abs(v) for v in left + right] or [0.0])
+    if peak > 0:
+        scale = 10 ** (peak_db / 20) / peak
+        left = [v * scale for v in left]
+        right = [v * scale for v in right]
+    return left, right
+
+
+def load_cues(path: Path) -> dict:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("cues"), list):
+        raise ValueError("a cue sheet is a JSON object with a \"cues\" list")
+    if not isinstance(data.get("duration"), (int, float)) or data["duration"] <= 0:
+        raise ValueError("the cue sheet needs \"duration\" in seconds (> 0)")
+    return data
+
+
+def render_cues(data: dict) -> tuple[Mix, list[float], list[str]]:
+    """Place every cue on a Mix (not yet mastered). Returns the mix, one-shot times and warnings."""
+    duration = float(data["duration"])
+    mix = Mix(duration, seed=int(data.get("seed", 11)))
+    times, warnings = [], []
+    for i, cue in enumerate(data["cues"]):
+        if not isinstance(cue, dict) or "sound" not in cue:
+            raise ValueError(f"cue {i}: needs a \"sound\"")
+        sound = cue["sound"]
+        gain = float(cue.get("gain", 0.25))
+        if sound == "typing":
+            start, end, chars = float(cue["start"]), float(cue["end"]), int(cue["chars"])
+            if end <= start or chars < 1:
+                raise ValueError(f"cue {i}: typing needs end > start and chars >= 1")
+            if start >= duration:
+                warnings.append(f"cue {i} (typing) starts at {start}s, past the {duration}s sheet, and is skipped")
+                continue
+            mix.typing(start, end, chars)
+            continue
+        t = float(cue.get("t", 0))
+        if not 0 <= t < duration:  # not placed, not counted, not handed to check_render as a beat
+            warnings.append(f"cue {i} ({sound}) at {t}s is outside 0-{duration}s and is skipped")
+            continue
+        args = dict(cue.get("args", {}))
+        if sound == "pad":
+            if "volume" in cue:
+                args["volume"] = synth.envelope([tuple(p) for p in cue["volume"]])
+            left, right = call("pad", args)
+            mix.put_stereo(t, left, right, gain)
+            continue
+        pan, warning = clamp_pan(float(cue.get("pan", 0.0)), f"cue {i} ({sound})")
+        if warning:
+            warnings.append(warning)
+        mix.put(t, call(sound, args), gain, pan)
+        times.append(round(t, 3))
+    return mix, sorted(set(times)), warnings
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], epilog="See the module doc "
+                                     "(head of this file) for the cue-sheet format.")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p_list = sub.add_parser("list", help="list the generators")
+    p_list.add_argument("--json", action="store_true")
+    p_one = sub.add_parser("one", help="render one sound to a WAV")
+    p_one.add_argument("sound")
+    p_one.add_argument("args", nargs="*", help="NAME=VALUE generator arguments (VALUE read as JSON)")
+    p_one.add_argument("--out", type=Path, required=True)
+    p_one.add_argument("--peak-db", type=float, default=-3.0, help="peak level of the file (dBFS)")
+    p_one.add_argument("--pan", type=float, default=0.0)
+    p_one.add_argument("--seed", type=int, default=11)
+    p_cues = sub.add_parser("cues", help="render a JSON cue sheet, mastered")
+    p_cues.add_argument("sheet", type=Path)
+    p_cues.add_argument("--out", type=Path, required=True)
+    p_cues.add_argument("--lufs", type=float, help="loudness target (default: the sheet's target_lufs, else -14)")
+    args = parser.parse_args(argv)
+
+    if args.cmd == "list":
+        rows = describe()
+        if args.json:
+            print(json.dumps(rows, ensure_ascii=False, indent=2))
+        else:
+            for row in rows:
+                print(f"{row['signature']}\n    {row['use']}")
+        return 0
+    try:
+        if args.cmd == "one":
+            warning = clamp_pan(args.pan, "--pan")[1]
+            if warning:
+                print(f"WARN: {warning}")
+            left, right = render_one(args.sound, parse_pairs(args.args), args.peak_db, args.pan, args.seed)
+            write_stereo(args.out, left, right)
+            print(f"wrote {args.out}: {args.sound}, {len(left) / SR:.3f}s, {SR} Hz stereo, peak {args.peak_db} dBFS")
+            return 0
+        data = load_cues(args.sheet)
+        mix, times, warnings = render_cues(data)
+    except (ValueError, KeyError, TypeError, OSError) as exc:
+        print(f"STOP: {exc}", file=sys.stderr)
+        return 2
+    for line in warnings:
+        print(f"WARN: {line}")
+    if not any(mix.left) and not any(mix.right):
+        print("STOP: nothing to mix: the cue sheet has no sound inside 0-"
+              f"{data['duration']}s (empty, or every cue is outside it)", file=sys.stderr)
+        return 2
+    target = args.lufs if args.lufs is not None else float(data.get("target_lufs", -14.0))
+    stats = mix.master(target_lufs=target)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    mix.write(str(args.out))
+    print(f"wrote {args.out}: {data['duration']}s, {mix.count} sounds, {stats['lufs']:.1f} LUFS, "
+          f"true peak {stats['peak_db']:.1f} dBFS")
+    print("check_render_beats=" + ",".join(f"{t:g}" for t in times))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_SYNTH_PY_709AAC0832
+
 # code-animation-video/scripts/sfx_timing.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_timing.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_timing.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_TIMING_PY_029F0D1903'
@@ -12647,6 +13273,459 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_VOICE_META_PY_D6BA68A50B
 
+# code-animation-video/scripts/sfx_engine/LICENSE
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_engine/LICENSE")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_engine/LICENSE" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_ENGINE_LICENSE_8A3B10EE61'
+MIT License
+
+Copyright (c) 2026 whaleyxbt
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_ENGINE_LICENSE_8A3B10EE61
+
+# code-animation-video/scripts/sfx_engine/__init__.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_engine/__init__.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_engine/__init__.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_ENGINE_INIT_PY_519712E6B7'
+# Copied unchanged from whaleyxbt/claude-motion `sfx/__init__.py` at commit 6f80380
+# (MIT License, Copyright (c) 2026 whaleyxbt; full text in LICENSE beside this file).
+# code-animation-video drives it through scripts/sfx_synth.py; the `python3 -m sfx` usage in the
+# docstring below is upstream's layout (its cue-sheet runner is not included here).
+"""Procedural sound design for motion graphics. Pure Python stdlib, 48 kHz stereo.
+
+    python3 -m sfx sfx/cues/effort.py      render a cue sheet to WAV
+    python3 -m sfx --list                  list the sound generators
+"""
+
+import sys
+
+# Windows consoles and pipes default to cp1252, which cannot print the arrows and
+# minus signs these scripts use. Any script that imports sfx gets UTF-8 output.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure") and (_stream.encoding or "").lower() != "utf-8":
+        _stream.reconfigure(encoding="utf-8")
+
+from .mix import Mix
+from .synth import SR
+
+__all__ = ["Mix", "SR"]
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_ENGINE_INIT_PY_519712E6B7
+
+# code-animation-video/scripts/sfx_engine/loudness.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_engine/loudness.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_engine/loudness.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_ENGINE_LOUDNESS_PY_A4A66EBD28'
+# Copied unchanged from whaleyxbt/claude-motion `sfx/loudness.py` at commit 6f80380
+# (MIT License, Copyright (c) 2026 whaleyxbt; full text in LICENSE beside this file).
+# code-animation-video drives it through scripts/sfx_synth.py.
+"""Integrated loudness (ITU-R BS.1770-4, EBU R128 gating) for 48 kHz stereo."""
+
+import math
+
+# K-weighting at 48 kHz: high shelf, then high-pass (coefficients from BS.1770).
+_SHELF = ((1.53512485958697, -2.69169618940638, 1.19839281085285), (-1.69065929318241, 0.73248077421585))
+_HIGHPASS = ((1.0, -2.0, 1.0), (-1.99004745483398, 0.99007225036621))
+
+
+def _biquad(x, coeffs):
+    (b0, b1, b2), (a1, a2) = coeffs
+    y = [0.0] * len(x)
+    x1 = x2 = y1 = y2 = 0.0
+    for i, xi in enumerate(x):
+        yi = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x2, x1, y2, y1 = x1, xi, y1, yi
+        y[i] = yi
+    return y
+
+
+def _kernels(taps=8):
+    out = []
+    for frac in (0.25, 0.5, 0.75):
+        k = []
+        for j in range(-taps + 1, taps + 1):
+            d = j - frac
+            k.append((j, math.sin(math.pi * d) / (math.pi * d) * 0.5 * (1 + math.cos(math.pi * d / taps))))
+        out.append(k)
+    return out
+
+
+_TP_KERNELS = _kernels()
+
+
+def true_peak(x, near=0.7):
+    """Linear true peak: 4x windowed-sinc interpolation around samples above near × sample peak."""
+    peak = max(map(abs, x)) or 0.0
+    lim = near * peak
+    tp = peak
+    for i in range(8, len(x) - 8):
+        if abs(x[i]) < lim and abs(x[i + 1]) < lim:
+            continue
+        for kernel in _TP_KERNELS:
+            v = abs(sum(c * x[i + j] for j, c in kernel))
+            if v > tp:
+                tp = v
+    return tp
+
+
+def integrated_lufs(left, right, sr=48000):
+    """Integrated loudness in LUFS; -inf for silence."""
+    if sr != 48000:
+        raise ValueError("K-weighting coefficients here are for 48 kHz")
+    kl = _biquad(_biquad(left, _SHELF), _HIGHPASS)
+    kr = _biquad(_biquad(right, _SHELF), _HIGHPASS)
+
+    cs = [0.0]
+    acc = 0.0
+    for a, b in zip(kl, kr):
+        acc += a * a + b * b
+        cs.append(acc)
+
+    block, hop = int(0.4 * sr), int(0.1 * sr)
+    z = [(cs[i + block] - cs[i]) / block for i in range(0, len(kl) - block + 1, hop)]
+    lufs = lambda power: -0.691 + 10 * math.log10(power)
+
+    above_abs = [p for p in z if p > 0 and lufs(p) > -70]
+    if not above_abs:
+        return float("-inf")
+    relative = lufs(sum(above_abs) / len(above_abs)) - 10
+    gated = [p for p in above_abs if lufs(p) > relative]
+    return lufs(sum(gated) / len(gated))
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_ENGINE_LOUDNESS_PY_A4A66EBD28
+
+# code-animation-video/scripts/sfx_engine/mix.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_engine/mix.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_engine/mix.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_ENGINE_MIX_PY_D400D93EAF'
+# Copied unchanged from whaleyxbt/claude-motion `sfx/mix.py` at commit 6f80380
+# (MIT License, Copyright (c) 2026 whaleyxbt; full text in LICENSE beside this file).
+# code-animation-video drives it through scripts/sfx_synth.py.
+"""Mixer: place sounds in time, master to a loudness target, write a WAV."""
+
+import math
+import os
+import random
+import struct
+import wave
+
+from .loudness import integrated_lufs, true_peak
+from .synth import SR, key
+
+DRIVES = (1.2, 1.5, 1.8, 2.0, 2.2, 2.5, 3.0, 4.0)
+
+
+class Mix:
+    def __init__(self, duration, seed=11):
+        random.seed(seed)
+        self.duration = duration
+        self.n = int(SR * duration)
+        self.left = [0.0] * self.n
+        self.right = [0.0] * self.n
+        self.count = 0
+        self._out = None
+
+    def put(self, t, samples, gain=1.0, pan=0.0):
+        """Place mono samples at t seconds. pan: -1 left, 0 centre, +1 right (equal power)."""
+        ang = (pan + 1) * math.pi / 4
+        gl, gr = gain * math.cos(ang), gain * math.sin(ang)
+        i0 = int(t * SR)
+        for k, s in enumerate(samples):
+            i = i0 + k
+            if 0 <= i < self.n:
+                self.left[i] += s * gl
+                self.right[i] += s * gr
+        self.count += 1
+
+    def put_stereo(self, t, left, right, gain=1.0):
+        """Place a stereo pair (e.g. from synth.pad) at t seconds."""
+        i0 = int(t * SR)
+        for k, (a, b) in enumerate(zip(left, right)):
+            i = i0 + k
+            if 0 <= i < self.n:
+                self.left[i] += a * gain
+                self.right[i] += b * gain
+        self.count += 1
+
+    def typing(self, start, end, chars, gain=(0.16, 0.26), jitter=0.006, spread=0.3):
+        """One keystroke per character, evenly spaced from start to end, humanized."""
+        for k in range(chars):
+            tk = start + (end - start) * k / chars
+            self.put(tk + random.uniform(-jitter, jitter), key(), random.uniform(*gain), random.uniform(-spread, spread))
+
+    def master(self, target_lufs=-14.0, ceiling_db=-2.0, fade_out=0.25):
+        """Soft-clip and set gain so the mix hits target_lufs with true peak <= ceiling_db.
+
+        Drive only rises when the ceiling would otherwise be crossed. The ceiling
+        leaves room for AAC overshoot, so the muxed MP4 stays under -1 dBTP. If no
+        drive reaches the target within the ceiling, the mix comes out quieter
+        rather than crushed.
+        """
+        peak = max(max(map(abs, self.left)), max(map(abs, self.right))) or 1.0
+        fade_n = int(fade_out * SR)
+        fade = [1.0 if i < self.n - fade_n else (self.n - i) / fade_n for i in range(self.n)]
+        ceiling = 10 ** (ceiling_db / 20)
+
+        best = None
+        for drive in DRIVES:
+            norm = math.tanh(drive)
+            left = [math.tanh(drive * x / peak) / norm * f for x, f in zip(self.left, fade)]
+            right = [math.tanh(drive * x / peak) / norm * f for x, f in zip(self.right, fade)]
+            gain = 10 ** ((target_lufs - integrated_lufs(left, right)) / 20)
+            if gain > ceiling:
+                continue
+            tp = max(true_peak(left), true_peak(right))
+            fit = min(gain, ceiling / tp)
+            if best is None or fit / gain > best[0]:
+                best = (fit / gain, drive, left, right, fit, tp)
+            if gain * tp <= ceiling:
+                break
+        if best is None:
+            drive = DRIVES[0]
+            norm = math.tanh(drive)
+            left = [math.tanh(drive * x / peak) / norm * f for x, f in zip(self.left, fade)]
+            right = [math.tanh(drive * x / peak) / norm * f for x, f in zip(self.right, fade)]
+            tp = max(true_peak(left), true_peak(right))
+            best = (0, drive, left, right, ceiling / tp, tp)
+        _, drive, left, right, gain, tp = best
+
+        self._out = ([x * gain for x in left], [x * gain for x in right])
+        lufs = integrated_lufs(*self._out)
+        if lufs < target_lufs - 0.5:
+            print(
+                f"warning: {lufs:.1f} LUFS, short of {target_lufs}: the mix is too sparse to get louder "
+                "without clipping. Add sustained sound (a pad, longer tails) or accept it quieter."
+            )
+        return {"lufs": lufs, "peak_db": 20 * math.log10(gain * tp), "drive": drive}
+
+    def write(self, path):
+        """Write 16-bit stereo WAV; masters with defaults first if master() wasn't called."""
+        if self._out is None:
+            self.master()
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        left, right = self._out
+        with wave.open(path, "wb") as wf:
+            wf.setnchannels(2)
+            wf.setsampwidth(2)
+            wf.setframerate(SR)
+            frames = bytearray()
+            for a, b in zip(left, right):
+                frames += struct.pack("<hh", int(a * 32767), int(b * 32767))
+            wf.writeframes(bytes(frames))
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_ENGINE_MIX_PY_D400D93EAF
+
+# code-animation-video/scripts/sfx_engine/synth.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_engine/synth.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sfx_engine/synth.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_ENGINE_SYNTH_PY_931E0F7846'
+# Copied unchanged from whaleyxbt/claude-motion `sfx/synth.py` at commit 6f80380
+# (MIT License, Copyright (c) 2026 whaleyxbt; full text in LICENSE beside this file).
+# code-animation-video drives it through scripts/sfx_synth.py.
+"""Sound generators.
+
+Every generator returns mono samples (a list of floats, roughly -1..1) at SR.
+The first line of each docstring says what it's for; `python3 -m sfx --list`
+prints them. To add a sound, write a function here in the same shape.
+Use the module-level `random` for noise so renders stay reproducible.
+"""
+
+import bisect
+import math
+import random
+
+SR = 48000
+
+
+def bandnoise(n, fc_at, q=0.8):
+    """Building block: white noise through a band-pass, fc_at(k) is the cutoff in Hz at sample k."""
+    low = band = 0.0
+    out = []
+    for k in range(n):
+        f = 2 * math.sin(math.pi * min(fc_at(k), SR / 6) / SR)
+        x = random.uniform(-1, 1)
+        low += f * band
+        high = x - low - q * band
+        band += f * high
+        out.append(band)
+    return out
+
+
+def click(freq=1800, dur=0.05):
+    """UI click: a control snapping to a step, a toggle, a tick. Higher freq sounds smaller."""
+    n = int(dur * SR)
+    out = []
+    for k in range(n):
+        tt = k / SR
+        s = math.sin(2 * math.pi * freq * tt) * math.exp(-tt / 0.012)
+        s += random.uniform(-1, 1) * math.exp(-tt / 0.0015) * 0.6
+        out.append(s)
+    return out
+
+
+def key():
+    """One keystroke; every call is slightly different. For typing use Mix.typing()."""
+    n = int(0.018 * SR)
+    fc = random.uniform(2400, 4200)
+    noise = bandnoise(n, lambda k: fc, q=0.5)
+    thock = random.uniform(160, 220)
+    return [
+        noise[k] * math.exp(-k / (0.0025 * SR)) * 2.2
+        + math.sin(2 * math.pi * thock * k / SR) * math.exp(-k / (0.006 * SR)) * 0.5
+        for k in range(n)
+    ]
+
+
+def blip(freq, dur=0.35, tau=0.12):
+    """Soft tonal blip: a word or element landing, one note of a sequence. Keep freq in key."""
+    n = int(dur * SR)
+    out = []
+    ph = 0.0
+    for k in range(n):
+        tt = k / SR
+        ph += 2 * math.pi * freq / SR
+        a = min(1, tt / 0.003) * math.exp(-tt / tau)
+        out.append(a * (math.sin(ph) + 0.25 * math.sin(2 * ph) + 0.08 * math.sin(3 * ph)))
+    return out
+
+
+def pop(f0, f1, dur=0.16):
+    """Pitched pop: a badge, chip or callout popping in. Sweeps f0 to f1; raise f0 across a sequence."""
+    n = int(dur * SR)
+    out = []
+    ph = 0.0
+    for k in range(n):
+        tt = k / SR
+        f = f0 * (f1 / f0) ** min(1, tt / 0.06)
+        ph += 2 * math.pi * f / SR
+        a = min(1, tt / 0.002) * math.exp(-tt / 0.045)
+        out.append(a * math.sin(ph))
+    return out
+
+
+def chime(freqs, dur=1.8, tau=0.7):
+    """Bell chord: success, arrival, a payoff. Pass freqs from the video's key."""
+    n = int(dur * SR)
+    out = [0.0] * n
+    for j, f in enumerate(freqs):
+        ph1 = ph2 = 0.0
+        g = 1.0 / (1 + j * 0.35)
+        for k in range(n):
+            tt = k / SR
+            ph1 += 2 * math.pi * f / SR
+            ph2 += 2 * math.pi * f * 2.76 / SR
+            a = min(1, tt / 0.004) * math.exp(-tt / tau)
+            out[k] += g * a * (math.sin(ph1) + 0.18 * math.sin(ph2) * math.exp(-tt / 0.15))
+    return out
+
+
+def whoosh(dur, f0, f1, peak=0.6, q=0.9):
+    """Air whoosh: movement, reveals, transitions. f0 to f1 sets direction, peak (0..1) where it's loudest."""
+    n = int(dur * SR)
+    p = math.log(0.5) / math.log(peak)
+    noise = bandnoise(n, lambda k: f0 * (f1 / f0) ** (k / n), q=q)
+    return [noise[k] * math.sin(math.pi * (k / n) ** p) ** 2 * 1.6 for k in range(n)]
+
+
+def riser(dur, f0=260, f1=5200):
+    """Build-up into a payoff. End it exactly on the hit; one big riser per video."""
+    n = int(dur * SR)
+    noise = bandnoise(n, lambda k: f0 * (f1 / f0) ** (k / n), q=0.6)
+    out = []
+    ph = 0.0
+    for k in range(n):
+        x = k / n
+        ph += 2 * math.pi * (180 * (4.0 ** x)) / SR
+        tail = min(1, (n - k) / (0.02 * SR))
+        out.append((noise[k] * 1.3 + 0.35 * math.sin(ph)) * x ** 2.2 * tail)
+    return out
+
+
+def impact(dur=1.2):
+    """Low impact for the hero moment. One per video."""
+    n = int(dur * SR)
+    out = []
+    ph = 0.0
+    lp = 0.0
+    for k in range(n):
+        tt = k / SR
+        f = 38 + 60 * math.exp(-tt / 0.07)
+        ph += 2 * math.pi * f / SR
+        lp += 0.08 * (random.uniform(-1, 1) - lp)
+        s = math.sin(ph) * math.exp(-tt / 0.38)
+        s += lp * math.exp(-tt / 0.05) * 3.0
+        out.append(math.tanh(1.6 * s))
+    return out
+
+
+def scratch(dur):
+    """Pencil on paper: a sketch or line drawing itself on."""
+    n = int(dur * SR)
+    noise = bandnoise(n, lambda k: 3800 + 1400 * math.sin(k / SR * 23), q=0.35)
+    out = []
+    for k in range(n):
+        tt = k / SR
+        stroke = max(0.0, math.sin(tt * 2 * math.pi * 7.5)) ** 3
+        env = math.sin(math.pi * k / n)
+        out.append(noise[k] * stroke * env * 1.4)
+    return out
+
+
+def envelope(points):
+    """Helper: piecewise-linear gain curve from [(t, value), ...], for pad volume and ducking."""
+    pts = sorted(points)
+    ts = [p[0] for p in pts]
+
+    def at(t):
+        i = bisect.bisect_right(ts, t)
+        if i == 0:
+            return pts[0][1]
+        if i == len(pts):
+            return pts[-1][1]
+        (t0, v0), (t1, v1) = pts[i - 1], pts[i]
+        return v0 + (v1 - v0) * (t - t0) / (t1 - t0)
+
+    return at
+
+
+def pad(duration, chords, volume=None, detune=0.6, tremolo=0.23, xfade=0.35):
+    """Music bed under everything; returns (left, right) for Mix.put_stereo. chords = [(start_s, [freqs]), ...]."""
+    n = int(duration * SR)
+    left = [0.0] * n
+    right = [0.0] * n
+    for ci, (t0, freqs) in enumerate(chords):
+        t_next = chords[ci + 1][0] if ci + 1 < len(chords) else None
+        i0 = int(t0 * SR)
+        i1 = n if t_next is None else min(n, int((t_next + xfade) * SR))
+        phl = [0.0] * len(freqs)
+        phr = [0.0] * len(freqs)
+        for i in range(i0, i1):
+            t = i / SR
+            w = 1.0 if ci == 0 else min(1.0, (t - t0) / xfade)
+            if t_next is not None and t > t_next:
+                w *= max(0.0, 1 - (t - t_next) / xfade)
+            v = w * (volume(t) if volume else 1.0) * (0.85 + 0.15 * math.sin(2 * math.pi * tremolo * t))
+            sl = sr = 0.0
+            for j, f in enumerate(freqs):
+                phl[j] += 2 * math.pi * (f - detune) / SR
+                phr[j] += 2 * math.pi * (f + detune) / SR
+                g = 1 / (1 + j * 0.5)
+                sl += g * math.sin(phl[j])
+                sr += g * math.sin(phr[j])
+            left[i] += sl * v
+            right[i] += sr * v
+    return left, right
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_ENGINE_SYNTH_PY_931E0F7846
+
 # code-animation-video/tests/test_ai_video.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_ai_video.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_ai_video.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_AI_VIDEO_PY_6731910931'
@@ -12991,6 +14070,212 @@ class ReviewFixTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_APPLY_SHOTS_PY_1DF6BF4C17
+
+# code-animation-video/tests/test_audio_probe.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_audio_probe.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_audio_probe.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_AUDIO_PROBE_PY_3496D4977D'
+import math
+import random
+import subprocess
+import sys
+import tempfile
+import unittest
+import wave
+from array import array
+from pathlib import Path
+import shutil
+import struct
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import audio_probe  # noqa: E402
+
+RATE = audio_probe.ANALYSIS_RATE
+
+
+def drum_loop(rate=RATE, bpm=120, first=0.25, bars=16, quiet_bars=8):
+    """Kick on beat 1 of every bar, a hat on every beat; the second half is louder (the drop)."""
+    period = 60 / bpm
+    out = [0.0] * int((first + bars * 4 * period + 1.0) * rate)
+    rng = random.Random(3)
+    for b in range(bars * 4):
+        i0 = int((first + b * period) * rate)
+        amp = 0.15 if b < quiet_bars * 4 else 0.8
+        for k in range(int(0.35 * rate)):
+            x = k / rate
+            if b % 4 == 0 and i0 + k < len(out):
+                out[i0 + k] += amp * math.sin(2 * math.pi * (50 + 80 * math.exp(-x / 0.03)) * x) * math.exp(-x / 0.12)
+            if k < 0.08 * rate and i0 + k < len(out):
+                out[i0 + k] += amp * 0.35 * rng.uniform(-1, 1) * math.exp(-x / 0.02)
+    peak = max(map(abs, out))
+    return array("h", (int(v / peak * 0.9 * 32767) for v in out)), first + quiet_bars * 4 * period
+
+
+def pattern_loop(hits, levels=None, bpm=120, first=0.25, bars=16, quiet_bars=8):
+    """`hits(beat_in_bar) -> (kick, snare)`, a hat on every beat; true downbeats 0.25, 2.25, ...
+
+    `levels(bar) -> amplitude` overrides the default quiet first half / loud second half (drop at
+    bar `quiet_bars`, 16.25 s by default). The shape of the reviewer's repro (2026-11-29).
+    """
+    period = 60 / bpm
+    out = [0.0] * int((first + bars * 4 * period + 1.0) * RATE)
+    rng = random.Random(3)
+    level = levels or (lambda bar: 0.15 if bar < quiet_bars else 0.8)
+    for b in range(bars * 4):
+        i0 = int((first + b * period) * RATE)
+        amp = level(b // 4)
+        kick, snare = hits(b % 4)
+        for k in range(int(0.35 * RATE)):
+            if i0 + k >= len(out):
+                break
+            x = k / RATE
+            if kick:
+                out[i0 + k] += amp * kick * math.sin(2 * math.pi * (50 + 80 * math.exp(-x / 0.03)) * x) * math.exp(-x / 0.12)
+            if snare and k < 0.15 * RATE:
+                out[i0 + k] += amp * 0.6 * rng.uniform(-1, 1) * math.exp(-x / 0.04)
+            if k < 0.08 * RATE:
+                out[i0 + k] += amp * 0.35 * rng.uniform(-1, 1) * math.exp(-x / 0.02)
+    peak = max(map(abs, out))
+    return array("h", (int(v / peak * 0.9 * 32767) for v in out)), first + quiet_bars * 4 * period
+
+
+POP = lambda p: (1.0 if p in (0, 2) else 0.0, p in (1, 3))  # kick on 1 and 3, snare on 2 and 4
+FOUR_ON_FLOOR = lambda p: (1.0, False)  # the same kick on every beat (EDM)
+
+
+class DownbeatPhaseTests(unittest.TestCase):
+    """Bar phase from kick, backbeat and energy step-ups, with an honest confidence (review 2026-11-29)."""
+
+    def probe(self, hits, **kw):
+        samples, drop = pattern_loop(hits, **kw)
+        return audio_probe.tempo_and_beats(samples, len(samples) / RATE), drop
+
+    def assert_bars_from(self, tempo, first=0.25):
+        downs = tempo["downbeat_times"]
+        self.assertGreaterEqual(len(downs), 15)
+        for i, t in enumerate(downs[:16]):
+            self.assertAlmostEqual(t, first + 2 * i, delta=0.05, msg=downs[:6])
+
+    def test_pop_kick_1_3_snare_2_4_is_not_half_a_bar_late(self):
+        tempo, drop = self.probe(POP)
+        self.assert_bars_from(tempo)
+        self.assertAlmostEqual(tempo["drop_s"], 16.25, delta=0.05)
+        self.assertAlmostEqual(drop, 16.25)
+        # kick and snare repeat every half bar; only the one step-up (the drop) picks beat 1
+        self.assertEqual(tempo["downbeat_confidence"], "medium")
+        self.assertIn("WARNING", tempo["note"])
+
+    def test_four_on_the_floor_with_a_drop_is_not_half_a_bar_late(self):
+        tempo, _ = self.probe(FOUR_ON_FLOOR)
+        self.assert_bars_from(tempo)
+        self.assertAlmostEqual(tempo["drop_s"], 16.25, delta=0.05)
+        self.assertEqual(tempo["downbeat_confidence"], "medium")
+
+    def test_same_kick_every_beat_and_no_other_cue_reports_low_confidence(self):
+        for hits in (FOUR_ON_FLOOR, POP):  # flat level: nothing tells beat 1 from beat 3 (or any beat)
+            tempo, _ = self.probe(hits, quiet_bars=0)
+            self.assertEqual(tempo["downbeat_confidence"], "low", tempo["downbeat_cue"])
+            self.assertIsNone(tempo["drop_s"])
+            self.assertTrue(tempo["note"].startswith("WARNING: downbeat_confidence is low"), tempo["note"])
+
+    def test_kick_on_beat_one_is_high_confidence(self):
+        for hits in ((lambda p: (1.0 if p == 0 else 0.0, False)), (lambda p: (1.0 if p == 0 else 0.0, p in (1, 3)))):
+            tempo, _ = self.probe(hits, quiet_bars=0)
+            self.assert_bars_from(tempo)
+            self.assertEqual(tempo["downbeat_confidence"], "high")
+            self.assertFalse(tempo["note"].startswith("WARNING"))
+
+    def test_two_section_step_ups_on_the_same_beat_are_high_confidence(self):
+        tempo, _ = self.probe(POP, levels=lambda bar: 0.1 if bar < 4 else 0.3 if bar < 8 else 0.9)
+        self.assert_bars_from(tempo)
+        self.assertEqual(tempo["downbeat_confidence"], "high", tempo["downbeat_cue"])
+
+    def test_phase_score_is_a_mean_so_an_extra_beat_does_not_win(self):
+        beats = list(range(0, 900, 100))  # 9 beats; the real downbeats are beats 3 and 7
+        low = [0.0] * 1000
+        for i, b in enumerate(beats):
+            low[b] = 1.0 if i % 4 == 3 else 0.7
+        result = audio_probe.downbeats_and_drop(beats, low, [1.0] * 1000)
+        self.assertEqual(result["downbeats"], [300, 700])
+        self.assertEqual(result["downbeat_confidence"], "high")
+
+    def test_flat_grid_with_no_cue_is_low(self):
+        beats = list(range(0, 1600, 100))
+        result = audio_probe.downbeats_and_drop(beats, [1.0] * 1700, [1.0] * 1700, [1.0] * 1700)
+        self.assertEqual(result["downbeat_confidence"], "low")
+
+
+class DownbeatDropTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.samples, cls.drop = drum_loop()
+        cls.tempo = audio_probe.tempo_and_beats(cls.samples, len(cls.samples) / RATE)
+
+    def test_tempo_and_downbeats_land_on_the_kicks(self):
+        self.assertAlmostEqual(self.tempo["tempo_bpm_estimate"], 120, delta=2)
+        downs = self.tempo["downbeat_times"]
+        self.assertGreaterEqual(len(downs), 15)
+        for i, t in enumerate(downs[:16]):
+            self.assertAlmostEqual(t, 0.25 + 2 * i, delta=0.05)
+
+    def test_drop_is_the_bar_where_energy_jumps(self):
+        self.assertEqual(self.tempo["downbeat_confidence"], "high")
+        self.assertIsNotNone(self.tempo["drop_s"])
+        self.assertAlmostEqual(self.tempo["drop_s"], self.drop, delta=0.05)
+        self.assertGreater(self.tempo["drop_jump"], audio_probe.DROP_MIN_JUMP)
+
+    def test_flat_track_has_no_drop(self):
+        samples, _ = drum_loop(quiet_bars=0)
+        tempo = audio_probe.tempo_and_beats(samples, len(samples) / RATE)
+        self.assertIsNone(tempo["drop_s"])
+        self.assertTrue(tempo["downbeat_times"])
+
+    def test_short_grid_gives_no_bars(self):
+        result = audio_probe.downbeats_and_drop([0, 50, 100], [0.0] * 200, [1.0] * 200)
+        self.assertEqual((result["downbeats"], result["drop"]), ([], None))
+
+    def test_beats_csv_feeds_check_render(self):
+        tempo = {"beat_times": [0.5, 1.0], "downbeat_times": [0.25, 2.25], "drop_s": 16.25}
+        self.assertEqual(audio_probe.beats_csv(tempo, "downbeats+drop"), "0.25,2.25,16.25")
+        self.assertEqual(audio_probe.beats_csv(tempo, "drop"), "16.25")
+        self.assertEqual(audio_probe.beats_csv(dict(tempo, drop_s=None), "drop"), "")
+        self.assertEqual(audio_probe.beats_csv(tempo, "beats"), "0.5,1")
+        times = [float(t) for t in audio_probe.beats_csv(tempo, "downbeats+drop").split(",") if t.strip()]
+        self.assertEqual(times, [0.25, 2.25, 16.25])  # the way check_render.py parses --beats
+
+    def test_lowpass_keeps_bass_and_cuts_treble(self):
+        def tone(freq):
+            return [math.sin(2 * math.pi * freq * k / RATE) * 10000 for k in range(RATE)]
+        def level(x):
+            return max(map(abs, x[RATE // 2:]))
+        self.assertGreater(level(audio_probe.lowpass(tone(60))), 7000)
+        self.assertLess(level(audio_probe.lowpass(tone(3000))), 300)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+class CommandLineTests(unittest.TestCase):
+    def test_print_beats_outputs_only_times(self):
+        samples, drop = drum_loop(rate=16000)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "loop.wav"
+            with wave.open(str(path), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(16000)
+                wf.writeframes(b"".join(struct.pack("<h", v) for v in samples))
+            done = subprocess.run([sys.executable, str(SCRIPTS / "audio_probe.py"), str(path), "--print-beats", "drop"],
+                                  capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertAlmostEqual(float(done.stdout.strip()), drop, delta=0.05)
+            refused = subprocess.run([sys.executable, str(SCRIPTS / "audio_probe.py"), str(path), "--print-beats",
+                                      "drop", "--no-tempo"], capture_output=True, text=True)
+            self.assertNotEqual(refused.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_AUDIO_PROBE_PY_3496D4977D
 
 # code-animation-video/tests/test_check_render.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_check_render.py")"
@@ -13915,6 +15200,93 @@ class SecretTests(unittest.TestCase):
         self.assertEqual(json.loads(out.stdout.strip().splitlines()[-1]), ["", None], out.stderr)
 
 
+class TimingGuardTests(unittest.TestCase):
+    """Temporary: stand-in for upstream lint 8c717a91a; delete with the guard once `hf lint` has it."""
+
+    PAGE = ('<!doctype html><html><body><div id="root" data-composition-id="main" data-start="0" '
+            'data-duration="5">{clips}</div><script>var s = \'<i data-duration="2s">\';</script></body></html>')
+
+    def clips(self, *pairs):
+        return "".join(f'<div id="c{i}" class="clip" data-start="0" {attrs}></div>' for i, attrs in enumerate(pairs))
+
+    def test_rejects_what_the_parser_rejects(self):
+        html = self.PAGE.format(clips=self.clips('data-duration="2s"', 'data-duration=""', 'data-duration="-3"',
+                                                 'data-duration="abc"', 'data-duration', 'data-duration="1_000"',
+                                                 'data-duration="Infinity"'))
+        found = hf_cli.timing_problems(html, "index.html")
+        self.assertEqual(len(found), 7, found)
+        self.assertTrue(all(line.startswith("invalid_data_duration index.html:1 <div id=\"c") for line in found))
+        self.assertIn('data-duration="2s"', found[0])
+
+    def test_accepts_plain_numbers_including_decimals(self):
+        html = self.PAGE.format(clips=self.clips('data-duration="2"', 'data-duration="2.5"', 'data-duration=" 0.75 "',
+                                                 'data-duration=".5"', 'data-duration="0"', 'data-duration="1e1"',
+                                                 'data-duration="2" data-track-index="3"', 'data-track-index="-1"'))
+        self.assertEqual(hf_cli.timing_problems(html), [])
+
+    def test_track_index_must_be_whole(self):
+        html = self.PAGE.format(clips=self.clips('data-track-index="1.5"', 'data-track-index="one"',
+                                                 'data-layer="2.5"', 'data-track-index="2" data-layer="x"'))
+        found = hf_cli.timing_problems(html)
+        self.assertEqual([line.split()[0] for line in found], ["invalid_data_track_index"] * 3, found)
+        self.assertIn('data-track-index="1.5"', found[0])
+        self.assertIn('data-layer="2.5"', found[2])
+
+    def test_js_number_matches_javascript_number(self):
+        for text, want in (("2", 2.0), (" 2 ", 2.0), ("2.", 2.0), ("+3", 3.0), ("0x10", 16.0), ("1e2", 100.0),
+                           ("2s", None), ("", None), ("  ", None), ("nan", None), ("inf", None), ("1e999", None),
+                           ("-0x10", None), (None, None),
+                           # Python's \d / float() take these, JavaScript Number() gives NaN (review 2026-11-29)
+                           ("\uff12", None), ("\u0663", None), ("1\uff10", None), ("\u0661.5", None),
+                           ("\x1c2", None),  # str.strip() drops \x1c, Number() does not trim it
+                           ("\u00a02\u3000", 2.0)):  # both trim no-break and ideographic spaces
+            self.assertEqual(hf_cli.js_number(text), want, text)
+
+    def test_fullwidth_and_arabic_digits_are_flagged_in_pages(self):
+        html = self.PAGE.format(clips=self.clips('data-duration="\uff12"', 'data-duration="\u0663"',
+                                                 'data-track-index="\uff11"'))
+        found = hf_cli.timing_problems(html)
+        self.assertEqual([line.split()[0] for line in found],
+                         ["invalid_data_duration", "invalid_data_duration", "invalid_data_track_index"], found)
+
+    def run_cli(self, *args, cwd=None):
+        return subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), *args], capture_output=True, text=True,
+                              env=dict(os.environ, CAV_HF_LAUNCHER=str(LAUNCHER)), cwd=cwd)
+
+    def test_lint_check_render_stop_with_exit_1_and_fixed_value_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            frames = Path(tmp) / "compositions" / "frames"
+            frames.mkdir(parents=True)
+            (Path(tmp) / "index.html").write_text(self.PAGE.format(clips=self.clips('data-duration="5"')), encoding="utf-8")
+            bad = frames / "01-a.html"
+            bad.write_text(self.PAGE.format(clips=self.clips('data-duration="2s"')), encoding="utf-8")
+            for command in (["lint", tmp], ["check", "--json", tmp], ["render", tmp, "-q", "draft"]):
+                out = self.run_cli("--dry-run", *command)
+                self.assertEqual(out.returncode, 1, (command, out.stdout))
+                self.assertIn("01-a.html:1", out.stderr)
+                self.assertIn('data-duration="2s"', out.stderr)
+            here = self.run_cli("--dry-run", "lint", cwd=tmp)  # no folder named: the working folder is the project
+            self.assertEqual(here.returncode, 1, here.stdout)
+            snap = self.run_cli("--dry-run", "snapshot", tmp)  # only lint / check / render are guarded
+            self.assertEqual(snap.returncode, 0, snap.stderr)
+            bad.write_text(self.PAGE.format(clips=self.clips('data-duration="2"')), encoding="utf-8")
+            fixed = self.run_cli("--dry-run", "lint", tmp)
+            self.assertEqual(fixed.returncode, 0, fixed.stderr)
+            self.assertIn("run=", fixed.stdout)
+
+    def test_help_skips_the_timing_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "index.html").write_text(self.PAGE.format(clips=self.clips('data-duration="2s"')),
+                                                  encoding="utf-8")
+            self.assertEqual(self.run_cli("--dry-run", "lint", tmp).returncode, 1)  # guarded without help
+            for flag in ("--help", "-h"):
+                for command in (["lint", tmp, flag], ["render", flag, tmp], ["check", flag]):
+                    out = self.run_cli("--dry-run", *command)
+                    self.assertEqual(out.returncode, 0, (command, out.stderr))
+                    self.assertNotIn("timing attribute", out.stderr)
+                    self.assertIn("run=", out.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HF_CLI_PY_92D2D8B5BB
@@ -14381,6 +15753,188 @@ class TextBottomTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_PLACE_MEDIA_PY_50BA6A1294
+
+# code-animation-video/tests/test_sfx_synth.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sfx_synth.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sfx_synth.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SFX_SYNTH_PY_35B2522503'
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import sfx_synth  # noqa: E402
+
+
+def read_wav(path: Path):
+    with wave.open(str(path), "rb") as wf:
+        return wf.getnchannels(), wf.getframerate(), wf.getnframes(), wf.readframes(wf.getnframes())
+
+
+class EngineTests(unittest.TestCase):
+    """The copied claude-motion engine: stdlib only, MIT text kept, generators reachable."""
+
+    def test_licence_and_attribution_travel_with_the_code(self):
+        engine = SCRIPTS / "sfx_engine"
+        self.assertIn("Copyright (c) 2026 whaleyxbt", (engine / "LICENSE").read_text(encoding="utf-8"))
+        for name in ("__init__.py", "synth.py", "mix.py", "loudness.py"):
+            self.assertIn("whaleyxbt/claude-motion", (engine / name).read_text(encoding="utf-8").splitlines()[0])
+
+    def test_engine_imports_only_the_standard_library(self):
+        allowed = {"bisect", "math", "random", "os", "struct", "wave", "sys"}
+        for path in (SCRIPTS / "sfx_engine").glob("*.py"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.startswith("import "):
+                    self.assertIn(line.split()[1], allowed, path.name)
+                if line.startswith("from ") and not line.startswith("from ."):
+                    self.fail(f"{path.name}: {line}")
+
+    def test_list_names_the_sounds_but_not_the_helpers(self):
+        names = {row["name"] for row in sfx_synth.describe()}
+        self.assertTrue({"click", "whoosh", "pop", "chime", "riser", "impact", "blip"} <= names)
+        self.assertFalse({"bandnoise", "envelope"} & names)
+
+
+class OneShotTests(unittest.TestCase):
+    def test_one_sound_has_the_generator_length_and_peak(self):
+        left, right = sfx_synth.render_one("whoosh", {"dur": 0.5, "f0": 300, "f1": 3000}, peak_db=-6)
+        self.assertEqual(len(left), int(0.5 * sfx_synth.SR))
+        peak = max(max(map(abs, left)), max(map(abs, right)))
+        self.assertAlmostEqual(peak, 10 ** (-6 / 20), places=4)
+
+    def test_same_seed_same_sound_and_pan_moves_it(self):
+        a = sfx_synth.render_one("click", {}, seed=4)
+        b = sfx_synth.render_one("click", {}, seed=4)
+        self.assertEqual(a, b)
+        left, right = sfx_synth.render_one("click", {}, pan=-1.0)
+        self.assertLess(max(map(abs, right)), 1e-9)
+
+    def test_bad_name_or_arguments_explain_themselves(self):
+        with self.assertRaisesRegex(ValueError, "unknown sound"):
+            sfx_synth.call("door", {})
+        with self.assertRaisesRegex(ValueError, "missing a required argument: 'dur'"):
+            sfx_synth.call("whoosh", {})
+        with self.assertRaisesRegex(ValueError, "NAME=VALUE"):
+            sfx_synth.parse_pairs(["dur"])
+        self.assertEqual(sfx_synth.parse_pairs(["freqs=[1,2]", "x=a"]), {"freqs": [1, 2], "x": "a"})
+
+    def test_zero_or_negative_length_stops_instead_of_writing_an_empty_wav(self):
+        for dur in (0, -0.5):
+            with self.assertRaisesRegex(ValueError, "0 samples"):
+                sfx_synth.render_one("whoosh", {"dur": dur, "f0": 300, "f1": 2000})
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "neg.wav"
+            done = subprocess.run([sys.executable, str(SCRIPTS / "sfx_synth.py"), "one", "whoosh", "dur=-0.5",
+                                   "f0=300", "f1=2000", "--out", str(out)], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 2, done.stdout)
+            self.assertIn("STOP", done.stderr)
+            self.assertFalse(out.exists())
+
+    def test_one_pan_beyond_edges_is_held_and_warned(self):
+        self.assertEqual(sfx_synth.render_one("click", {}, pan=3.0), sfx_synth.render_one("click", {}, pan=1.0))
+        with tempfile.TemporaryDirectory() as tmp:
+            done = subprocess.run([sys.executable, str(SCRIPTS / "sfx_synth.py"), "one", "click", "--pan", "3",
+                                   "--out", str(Path(tmp) / "c.wav")], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("WARN: --pan: pan 3 is outside -1..+1", done.stdout)
+
+    def test_command_line_writes_a_48k_stereo_wav(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "pop.wav"
+            done = subprocess.run([sys.executable, str(SCRIPTS / "sfx_synth.py"), "one", "pop", "f0=900", "f1=380",
+                                   "--out", str(out)], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            channels, rate, frames, _ = read_wav(out)
+            self.assertEqual((channels, rate, frames), (2, 48000, int(0.16 * 48000)))
+            bad = subprocess.run([sys.executable, str(SCRIPTS / "sfx_synth.py"), "one", "nope", "--out", str(out)],
+                                 capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn("unknown sound", bad.stderr)
+
+
+class CueSheetTests(unittest.TestCase):
+    SHEET = {"duration": 3, "seed": 5, "target_lufs": -18, "cues": [
+        {"t": 0.5, "sound": "whoosh", "args": {"dur": 0.4, "f0": 400, "f1": 2400}, "gain": 0.2, "pan": -0.3},
+        {"t": 1.5, "sound": "pop", "args": {"f0": 900, "f1": 380}, "gain": 0.3},
+        {"sound": "typing", "start": 2.0, "end": 2.4, "chars": 4},
+        {"t": 0, "sound": "pad", "args": {"duration": 3, "chords": [[0, [220, 277.18, 329.63]]]},
+         "volume": [[0, 0], [1, 1], [3, 0]], "gain": 0.03},
+        {"t": 9, "sound": "click"}]}
+
+    def test_cues_place_sounds_and_report_their_times(self):
+        mix, times, warnings = sfx_synth.render_cues(self.SHEET)
+        # the click at 9 s is past the 3 s sheet: not placed, not counted, not a beat (review 2026-11-29)
+        self.assertEqual(times, [0.5, 1.5])
+        self.assertEqual(mix.count, 1 + 1 + 4 + 1)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("outside", warnings[0])
+        self.assertIn("skipped", warnings[0])
+
+    def test_out_of_range_cues_are_left_out_of_beats_and_count(self):
+        sheet = {"duration": 2, "cues": [{"t": 5, "sound": "click"}, {"t": -1, "sound": "click"},
+                                         {"t": 0.5, "sound": "click"}, {"t": 2, "sound": "pop", "args": {}}]}
+        mix, times, warnings = sfx_synth.render_cues(sheet)
+        self.assertEqual((times, mix.count, len(warnings)), ([0.5], 1, 3))
+
+    def test_cue_pan_beyond_edges_is_held_and_warned(self):
+        def placed(pan):
+            sheet = {"duration": 2, "cues": [{"t": 0.5, "sound": "whoosh", "pan": pan,
+                                              "args": {"dur": 0.4, "f0": 300, "f1": 2000}}]}
+            return sfx_synth.render_cues(sheet)
+        for pan, edge in ((3, 1.0), (1.5, 1.0), (-2, -1.0)):
+            mix, _, warnings = placed(pan)
+            ref, _, none = placed(edge)
+            self.assertEqual(none, [])
+            self.assertEqual(len(warnings), 1, warnings)
+            self.assertIn("outside -1..+1", warnings[0])
+            self.assertEqual((mix.left, mix.right), (ref.left, ref.right))
+            quiet = mix.left if edge > 0 else mix.right  # the far channel stays silent, never sign-flipped
+            self.assertLess(max(map(abs, quiet)), 1e-9)
+
+    def test_empty_or_all_outside_sheet_stops_with_exit_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, sheet in (("empty", {"duration": 1, "cues": []}),
+                                ("outside", {"duration": 1, "cues": [{"t": 4, "sound": "click"},
+                                                                     {"sound": "typing", "start": 2, "end": 3,
+                                                                      "chars": 3}]})):
+                path = Path(tmp) / f"{name}.json"
+                path.write_text(json.dumps(sheet), encoding="utf-8")
+                out = Path(tmp) / f"{name}.wav"
+                done = subprocess.run([sys.executable, str(SCRIPTS / "sfx_synth.py"), "cues", str(path),
+                                       "--out", str(out)], capture_output=True, text=True)
+                self.assertEqual(done.returncode, 2, (name, done.stdout, done.stderr))
+                self.assertIn("STOP: nothing to mix", done.stderr)
+                self.assertNotIn("Traceback", done.stderr)
+                self.assertFalse(out.exists())
+
+    def test_sheet_must_have_duration_and_cues(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "c.json"
+            path.write_text(json.dumps({"cues": []}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duration"):
+                sfx_synth.load_cues(path)
+
+    def test_command_line_masters_and_prints_beats_for_check_render(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / "cues.json"
+            sheet.write_text(json.dumps(self.SHEET), encoding="utf-8")
+            out = Path(tmp) / "sfx.wav"
+            done = subprocess.run([sys.executable, str(SCRIPTS / "sfx_synth.py"), "cues", str(sheet), "--out", str(out)],
+                                  capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("check_render_beats=0.5,1.5\n", done.stdout)
+            channels, rate, frames, _ = read_wav(out)
+            self.assertEqual((channels, rate, frames), (2, 48000, 3 * 48000))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SFX_SYNTH_PY_35B2522503
 
 # code-animation-video/tests/test_sfx_timing.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_sfx_timing.py")"

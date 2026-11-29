@@ -247,6 +247,7 @@ name: brainstorm
 description: "觸發：brainstorm、$brainstorm、規劃模式、先訪談我、先想清楚再動手。先選 Quick 或 RDQ 再實作。"
 metadata:
   short-description: 先選 Quick 或 RDQ，再確認需求與計劃
+  version: "0.2.0"
 ---
 
 # Brainstorm：Quick／RDQ 規劃模式
@@ -328,7 +329,7 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 
 - 分清楚來源：使用者說過的照他的話寫；你自己補的標成「我的提議」並附一句理由。
 - 涉及「怎麼做出來」的選擇（平台、程式語言、函式庫、媒材、工具）時，一定要列進假設。使用者主動談做法或取捨，就把選項與你的推薦攤開；只談成果的，代表把做法交給你，由你決定並各用一行說出來。已有作品時沿用它現在用的東西。
-- 回顯內容描述的是使用者會看到的東西（畫面、頁面、表格、版面、流程）時，旁邊附幾行文字草圖，讓他看得到再修正。
+- 回顯內容描述的是使用者會看到的東西（畫面、頁面、表格、版面、流程）時，旁邊附幾行文字草圖，讓他看得到再修正。外觀要由使用者決定、文字草圖不夠時，可以問他要不要開〈視覺輔助〉。
 
 ### Q4. 關鍵釐清
 
@@ -350,6 +351,8 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 - 推薦方案與理由。
 
 方案比較單獨成一則訊息：先想出幾個真的不同的做法，刪掉違背使用者動機或被既有作品排除的，剩下的寫到看得出樣子。結尾請使用者選一個，選定後才寫 Q6 計劃；使用者已把做法交給你時，直接說會用你推薦的那個。真的只有一種合理做法時，就說只有一種，並說明其他做法為什麼不適合。
+
+方案本身是看得到的東西（版面、配色、畫面結構）時，可以用〈視覺輔助〉把方案並排給使用者點選與留言；用文字就能比清楚的做法比較不要開。
 
 確定方案後用白話說這件事有多大（使用者可以推翻）。規劃途中發現範圍變大，停下來說明，並建議改用 RDQ；如果其實是幾個彼此獨立的專案，說出來、和使用者排好順序，一次只規劃一個。
 
@@ -408,6 +411,16 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 
 在 Codex 規劃模式裡，計劃就是最終方案：請使用者直接按「是，執行此計劃」，不用另外切換模式；只有沒出現按鈕時才請他手動切回一般模式。收到執行訊息後，先照交接紀錄重讀原檔再動手。
 
+## 視覺輔助（選用）
+
+`scripts/visual_companion.py` 在本機 `127.0.0.1` 開一頁瀏覽器畫面：Agent 推方案並排或版面草圖，使用者點「選這個」並留言，結果存成 JSON 給 Agent 讀。只用 Python 標準函式庫、不連外網。
+
+- 用：Q3 回顯畫面類內容、Q5 比較看得到的方案。一題一題判斷，判準是「用看的會不會比讀文字更快懂」；第一次開之前先問使用者。
+- 不用：範圍、動機、技術選型、優缺點表這類答案是文字的問題。
+- 對話裡打的字永遠是主要回饋，頁面的選擇是補充；推畫面不等於使用者核准，閘門照舊。
+- 沒有瀏覽器、伺服器起不來或使用者不想開時，退回對話裡的文字草圖，流程不變。
+- 指令、三個 Agent 的開法與安全設計見 `references/visual-companion.md`。
+
 ## RDQ 模式
 
 RDQ 是需求探索層，適合中大型、高成本或不可逆任務。選定 RDQ 後必須直接讀取：
@@ -459,6 +472,7 @@ RDQ 原始來源中的 `lesson` 教材領域已移除，替換為 `mechanical` �
 - Codex adapter: 有結構化提問 UI 時可用；沒有時使用純文字編號選項。訪談與計劃在規劃模式進行、不寫檔；確認閘門依 Q7 交給「是，執行此計劃」按鈕，執行端先讀交接紀錄。`agents/openai.yaml` 只提供 Codex／ChatGPT UI metadata，不改變共用流程。
 - Claude adapter: 可使用原生結構化單選／多選提問能力；不可把該工具名稱寫成共用流程的必要依賴。使用 Claude Code 規劃模式且使用者選了會清除上下文的核准選項時，同樣先照交接紀錄重讀原檔。專案狀態以 `AGENTS.md` 與薄 `CLAUDE.md` adapter 為準。
 - AntiGravity adapter: 使用可用的原生選項介面；沒有時使用相同的純文字編號格式。專案狀態以 `AGENTS.md` 與 `GEMINI.md` 入口為準。
+- 視覺輔助: 三個 Agent 共用 `scripts/visual_companion.py`；Claude 直接 `start`（自己丟到背景），Codex 與 AntiGravity 遇到背景行程被回收時改用 `start --foreground` 搭配可長駐的終端機或背景執行機制；都不行就退回文字草圖。細節見 `references/visual-companion.md`〈三個 Agent 怎麼開〉。
 - Fallback: 任一 Agent 缺少結構化 UI 或本機檔案權限時，仍在同一則訊息提供簡潔編號選項，並把規格卡與計劃完整貼在對話中。
 - Verification: 三個 Agent 都必須先取得 Quick／RDQ 選擇；RDQ 輸出相同欄位的規格卡；確認前不得修改狀態；已確認內容不得被下游重問。
 
@@ -478,7 +492,8 @@ RDQ 原始來源中的 `lesson` 教材領域已移除，替換為 `mechanical` �
 - 方案比較是單獨一則訊息，使用者選定（或把做法交給你）之後才寫計劃。
 - 較大的計劃已做 Q6.5 接手者檢查，或說明為什麼跳過。
 - 機構工程任務使用 `mechanical`，沒有套用原始 `lesson` 教材題庫。
-- 使用者確認前沒有寫檔或執行會改變狀態的動作。
+- 使用者確認前沒有寫檔或執行會改變狀態的動作（視覺輔助的工作階段資料夾是規劃用暫存，不算）。
+- 開過視覺輔助的話，結束時已 `stop` 並確認回報 `server-stopped`、`port_released: true`（`not-found` 或 `stop-failed` 都不算停好）。
 
 ## 來源
 
@@ -921,7 +936,20 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/source-adaptation.md" <<'AGENT
 - 授權紀錄：原始說明標示雷小蒙版本為 CC BY-NC-SA 4.0；`obra/superpowers` 為 MIT。現行檔案只保存三 Agent 共用的改編流程與摘要，不複製原始安裝全文。
 - `obra/superpowers` 深度核對：2026-11-29 對 `skills/brainstorming/`（`SKILL.md`、`builder-check-prompt.md`、`visual-companion.md`）核對 commit `22f0b463e7a5e579904dd6211a520321035526f7`（v7.0.2）。以自己的話補進：自動觸發時的一行「直接做」提示與直接做前說出關鍵做法、拋棄式試作例外、「聽起來不錯」不等於核准、讀到能說出現況再開口、先開放式問動機、可列選項時附代價與推薦、流程決定自己做、分段回放、方案比較單獨一則並等使用者選、範圍變大或拆成獨立專案、計劃分開「已確認」與「我替你決定的」、接手者檢查（Q6.5，提示為改寫）。
 - 不跟：上游「需求很清楚就直接做、不問模式」（本 skill 固定先問 Quick／RDQ，見下方〈使用者專屬調整〉）；設計文件固定寫進 `docs/superpowers/specs/` 並 commit（本 skill 只在使用者要求時保存到 `100_Todo/projects/brainstorm/`）；交棒給上游 `writing-plans`（本 skill 的 Q6 計劃即為對等產出）。
-- 尚未採用：視覺輔助瀏覽器（visual companion，需執行上游 Node 伺服器），列為提案，不在本 skill 內啟動。
+- 視覺輔助（visual companion）：2026-11-29 Arry 核准後**參考上游概念自製**本機輕量版 `scripts/visual_companion.py`（Python 標準函式庫，測試在 `tests/test_visual_companion.py`），未沿用上游 `server.cjs`、`helper.js`、`frame-template.html`、`start-server.sh`／`stop-server.sh` 的程式碼，上游腳本只讀不執行，因此不需附上游 MIT 授權檔。用法見 `visual-companion.md`。和上游刻意不同的地方：只綁 `127.0.0.1`、不提供 `--host`；用輪詢取代 WebSocket；畫面依檔名序號（`NNNN-名稱.html`）而不是修改時間決定最新（Google Drive 的 mtime 不可靠）；回饋改成「點選＋留言＋送出」並依畫面分開保存在 `state/feedback.json`，推新畫面不刪舊回饋；外部網路由 CSP 擋下（上游範例用 Unsplash 圖片，本版改放 `files/`）。
+- 視覺輔助對上游踩坑的處理（對應核對報告 B 級 10 條）：
+  - 1-1 金鑰：每個工作階段一把隨機金鑰，網址 `?key=` 或 HttpOnly＋SameSite=Strict cookie 才放行，常數時間比對；另加 Host 檢查（擋 DNS rebinding）與 POST 的 Origin、JSON 型別、64 KB 上限。金鑰與 `server.json` 權限 600。
+  - 1-2 外框：`push` 的片段自動套進外框頁（主題、連線狀態、留言框、選這個）；完整 HTML 只取 `<body>`。
+  - 1-3 回饋：上游寫 `events` 並在推新畫面時清空；本版依畫面保存全部送出，`read` 預設只回目前畫面，效果同樣不會讀到舊畫面的選擇。
+  - 1-4 閒置與重連：預設 240 分鐘閒置自動停（`--idle-minutes`），停止時保留埠與金鑰；同一個 `--dir` 再 `start` 沿用同一個埠，頁面顯示中斷遮罩並自動接回。
+  - 2-1 手動啟停與各 Agent 背景執行：`start`（預設背景）、`start --foreground`、`status`、`stop`；三個 Agent 的開法寫在 `visual-companion.md`。
+  - 6-9 相對路徑：`--dir` 一律先轉絕對路徑，背景行程拿到的是絕對路徑（有測試）。
+  - 6-10 macOS resource fork：只認 `NNNN-名稱.html`，點檔（含 `._`）、暫存檔與符號連結都忽略；檔案服務也拒絕點檔、符號連結與路徑穿越（有測試）。
+  - 6-11 Node 22 ESM：不適用，本版是 Python。
+  - 6-13 EPERM 誤判：`pid_alive` 把 EPERM 當成行程仍在（有測試）；`--owner-pid` 為選用，預設只靠閒置計時。
+  - 7-1 上游 Node 伺服器：以本機 Python 版取代，不執行上游程式。
+  - 另外照上游 release notes 補上：停止時確認真的停了（關機請求 → SIGTERM → SIGKILL，回報 `port_released`）、`no-store` 與禁止被嵌入框架的標頭。
+  - 6-12 Windows／MSYS：不適用（本機 macOS）。
 - 來源凍結：CC 側內容取自 2026-07-18 授權變更（上游 commit `ec7b3b8`）之前的版本，之後的上游內容不再取用。凡實際沿用 CC BY-NC-SA 內容的部分，本檔同以 CC BY-NC-SA 4.0 釋出（ShareAlike）。
 
 ### RDQ ChatGPT／Codex 版
@@ -954,6 +982,1626 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/source-adaptation.md" <<'AGENT
 - mechanical 題庫涵蓋產品階段、設計目標、介面、材料製程、載荷環境、基準公差、驗收、DFM／DFA、DFMEA 與量產風險。
 - 規格卡與計劃只有在使用者要求保存時才寫入 `100_Todo/projects/brainstorm/`，不在專案根目錄建立 `rdq/` 或 `plans/`。
 AGENT_LAZYPACK_BRAINSTORM_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40
+
+# brainstorm/references/visual-companion.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/references/visual-companion.md")"
+cat > "{{SYNC_ROOT}}/skills/brainstorm/references/visual-companion.md" <<'AGENT_LAZYPACK_BRAINSTORM_REFERENCES_VISUAL_COMPANION_MD_0D90938CB0'
+# 視覺輔助（瀏覽器並排比較）
+
+`scripts/visual_companion.py` 是本機的小伺服器：Agent 推一頁畫面，使用者在瀏覽器看方案並排、點「選這個」、留言，結果存成 JSON 讓 Agent 下一輪讀。只用 Python 標準函式庫，不用安裝任何東西。
+
+## 什麼時候開
+
+一題一題判斷，不是整場都開。判準：**這一題用看的會比讀文字更快懂嗎？**
+
+開：
+
+- 版面、畫面、導覽結構的草圖（Q3 回顯「使用者會看到的東西」、Q5 方案比較）。
+- 兩三種外觀方向並排（配色、排版、卡片樣式）。
+- 流程圖、狀態轉換、元件關係這類空間關係。
+
+不開，留在對話用文字：
+
+- 範圍、需求、動機這類答案是文字的問題。
+- 用文字就能說清楚的 A／B／C 做法、優缺點表、技術選型。
+- 「主題跟畫面有關」不等於「這題要用看的」：問「要哪種精靈流程」是概念題；問「這三個精靈版面哪個順眼」才是視覺題。
+
+第一次要開之前先問使用者一句「這題用瀏覽器並排給你看比較清楚，要開嗎？」，同意才啟動。
+
+## 流程
+
+`V={{SYNC_ROOT}}/skills/brainstorm/scripts/visual_companion.py`。工作階段資料夾放專案的 `100_Todo/drafts/brainstorm-visual/<時間>/`（在專案根目錄執行 `start` 不帶 `--dir` 就是這裡）或使用者指定的位置，不放 Agent 私有沙盒。
+
+1. 啟動：`python3 "$V" start [--dir <資料夾>] [--open]`，印出 JSON，記下 `dir` 與 `url`。網址帶 `?key=`，一定給使用者**完整網址**，不要刪掉問號後面。
+2. 推畫面（每次都是新檔，不覆寫）：
+   - 方案並排：`python3 "$V" push --dir <dir> --title "報名頁版面比較" --options 方案.json`
+   - 文字與草圖：`--markdown 檔案.md`（``` 區塊會變成等寬的文字草圖）
+   - 自己寫的 HTML 片段：`--html 片段.html`；帶 `data-choice="x"` 的元素都能點選，外層加 `data-multiselect` 可複選
+   - 圖片放 `<dir>/files/`，頁面用 `/files/<檔名>` 引用（只接受 png、jpg、gif、svg、webp、css）
+3. 告訴使用者畫面上有什麼（一兩句）、再貼一次網址，請他看完「點選＋留言，或直接在對話打字」，然後結束這一輪。
+4. 下一輪：`python3 "$V" read --dir <dir>` 讀目前畫面的回饋；`latest` 是最後一次送出，`clicks` 是點選過程（來回點代表猶豫，值得問）。**對話裡打的字是主要回饋**，JSON 是補充；`count` 是 0 就只看對話。可加 `--wait 秒數` 等**新的**送出：開始時記下該頁已有幾筆（`count_before_wait`），筆數增加才返回；已有舊回饋也會繼續等。逾時照樣回傳現況，`new_submission: false` 代表這段時間沒有新送出。
+5. 回饋改變了這一頁就推新版（`--name layout-v2`），確認了才往下一題。
+6. 下一題不需要看圖時推等待頁：`python3 "$V" push --dir <dir> --waiting`，避免使用者盯著已經決定的舊畫面。
+7. 結束：`python3 "$V" stop --dir <dir>`，成功是 `type: server-stopped`、`port_released: true`、結束代碼 0。`not-found`（結束代碼 1）代表該資料夾沒有 `state/server.json`，多半是 `--dir` 打錯，不算停好；`stop-failed` 代表埠上的行程不是這個工作階段的伺服器或沒停下來，此時不會送金鑰、也不會結束任何行程，要回報使用者。畫面與 `feedback.json` 留在資料夾當紀錄。
+
+每一步之前先 `python3 "$V" status --dir <dir>`（活著結束代碼 0）。伺服器閒置 4 小時自動停（`--idle-minutes` 可改）。只有 push 新畫面、使用者送出回饋、載入或重新整理頁面算活動；分頁每 1.5 秒的輪詢與 `status` 的 health 檢查不算，所以分頁一直開著也會照時間停。停了就用同一個 `--dir` 再 `start`，會沿用同一個埠與金鑰，已開的分頁會自己接回，不用給新網址。
+
+`--options` JSON 格式：
+
+```json
+{"question": "哪個版面比較好？", "multiselect": false,
+ "options": [
+  {"id": "a", "title": "單欄", "summary": "一句話", "sketch": "+----+\n|    |\n+----+",
+   "markdown": "補充說明", "pros": ["優點"], "cons": ["代價"]}
+ ]}
+```
+
+一頁 2～4 個方案；每頁標題寫清楚要使用者決定什麼。
+
+## 三個 Agent 怎麼開
+
+- 共用步驟：上面的流程、資料夾位置、JSON 格式、`read` 的判讀與 fallback 都一樣。
+- Claude adapter：直接 `start`（預設自己丟到背景，Bash 工具返回後仍在跑）。有內建瀏覽器或 Claude in Chrome 時可以幫忙開網址檢查畫面，但使用者看的是他自己的瀏覽器。
+- Codex adapter：Codex 會回收背景行程。先試 `start`，下一輪 `status` 不是 0 就改成在可長駐的終端機分頁跑 `start --foreground`（或請使用者在自己的終端機貼上同一行），Agent 只用 `push`／`read`／`stop`。
+- AntiGravity adapter：`start` 通常可用；環境會回收背景行程時，用 `start --foreground` 搭配該環境的背景執行選項。
+- Fallback：沒有瀏覽器、遠端／容器環境連不到 127.0.0.1、伺服器起不來，或使用者不想開，就退回對話裡的文字草圖（Q3 的幾行版面圖、Q5 的方案表），流程照常，不卡住。本工具不提供綁其他網路介面的選項；遠端環境一律用文字草圖。
+- 驗證：`cd {{SYNC_ROOT}}/skills/brainstorm && python3 -m unittest discover -s tests`。
+
+## 安全與隱私
+
+- 只綁 `127.0.0.1`；每個工作階段一把隨機金鑰，沒帶金鑰（網址或 HttpOnly cookie）的請求一律 403，唯一例外是 `/api/health`（只回 pid 與埠，讓 `stop`／`status` 送金鑰前先確認埠上是自己）；金鑰或 cookie 含非 ASCII 字元也是 403；`Host` 不是本機名稱也拒絕（擋 DNS rebinding）。POST：請求帶 `Origin` 時必須同源（`127.0.0.1` 或 `localhost` 加目前埠）；沒帶 `Origin` 時靠金鑰、`SameSite=Strict` cookie 與 JSON 型別把關；`Content-Type` 的媒體型別必須正好是 `application/json`（可帶 `; charset=` 之類參數），內容上限 64 KB。
+- 頁面的 Content-Security-Policy 只允許同源，頁面不會向外網發請求（外部圖片也載不到，要用就放 `files/`）；不收集遙測、不寫存取紀錄；背景執行時的啟動與錯誤訊息寫在 `state/server.log`，裡面可能有含金鑰的網址，所以和金鑰檔一樣權限 600，`stop` 後保留供排錯，不要分享或 commit。
+- 金鑰與 `server.json` 權限 600，`state/` 權限 700 並自帶 `.gitignore`；`stop` 確認停好後才清掉金鑰與 `server.json`；閒置停止則保留，方便同資料夾再 `start` 接回。`stop` 只對確認是本工具的行程（命令列含 `visual_companion.py`，且 health 回報的 pid 相符）送 SIGTERM／SIGKILL。
+- 只服務白名單檔名；點檔、macOS `._` resource fork、符號連結與跳出資料夾的路徑一律 404。
+AGENT_LAZYPACK_BRAINSTORM_REFERENCES_VISUAL_COMPANION_MD_0D90938CB0
+
+# brainstorm/scripts/visual_companion.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/scripts/visual_companion.py")"
+cat > "{{SYNC_ROOT}}/skills/brainstorm/scripts/visual_companion.py" <<'AGENT_LAZYPACK_BRAINSTORM_SCRIPTS_VISUAL_COMPANION_PY_429D814C5A'
+#!/usr/bin/env python3
+"""Brainstorm 視覺輔助：本機輕量瀏覽器頁，給 Agent 推畫面、讓使用者點選與留言。
+
+只用 Python 標準函式庫；只綁 127.0.0.1；不連外網、不收集遙測。
+參考 obra/superpowers brainstorming 的 visual companion 概念自行撰寫，未沿用其程式碼。
+
+子指令：
+  start   啟動伺服器（預設丟到背景），印出含金鑰的網址 JSON
+  push    推一頁新畫面（HTML 片段、Markdown、方案比較 JSON 或等待頁）
+  read    讀使用者在頁面上的選擇與留言（JSON）
+  status  看伺服器是否還活著
+  stop    停止伺服器並確認埠已釋放
+  serve   前景執行伺服器（start --foreground 等同）
+
+每個子指令都可加 --help 看完整參數。
+"""
+from __future__ import annotations
+
+import argparse
+import errno
+import hmac
+import html
+import json
+import os
+import re
+import secrets
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+HOST = "127.0.0.1"  # 刻意寫死：不提供綁其他介面的選項
+SCREEN_RE = re.compile(r"^(\d{4})-[a-z0-9][a-z0-9-]{0,59}\.html$")
+ASSET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,80}\.(png|jpe?g|gif|svg|webp|css)$")
+ASSET_TYPES = {  # 素材副檔名 → Content-Type
+    "css": "text/css; charset=utf-8", "webp": "image/webp", "svg": "image/svg+xml",
+    "gif": "image/gif", "png": "image/png", "jpeg": "image/jpeg", "jpg": "image/jpeg",
+}
+MAX_BODY = 64 * 1024
+MAX_COMMENT = 4000
+DEFAULT_IDLE_MINUTES = 240
+CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+       "script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; "
+       "form-action 'none'; base-uri 'none'")
+
+
+# ---------------------------------------------------------------- 路徑與狀態
+
+class Session:
+    """一個工作階段資料夾：screens/ 放畫面、files/ 放圖片素材、state/ 放狀態。"""
+
+    def __init__(self, root: str | os.PathLike):
+        # 一律先轉絕對路徑（上游踩過相對路徑讓伺服器起不來的坑）
+        self.root = Path(os.path.abspath(os.path.expanduser(str(root))))
+        self.screens = self.root / "screens"
+        self.files = self.root / "files"
+        self.state = self.root / "state"
+        self.info_file = self.state / "server.json"
+        self.key_file = self.state / "key"
+        self.feedback_file = self.state / "feedback.json"
+        self.stopped_file = self.state / "stopped.json"
+        self.log_file = self.state / "server.log"
+
+    def ensure(self) -> None:
+        for d in (self.screens, self.files, self.state):
+            d.mkdir(parents=True, exist_ok=True)
+        os.chmod(self.state, 0o700)
+        gi = self.state / ".gitignore"
+        if not gi.exists():
+            gi.write_text("# 本機金鑰與執行狀態，不進 Git\nkey\nserver.json\nserver.log\n", encoding="utf-8")
+
+    def load_or_create_key(self) -> str:
+        if self.key_file.exists():
+            key = self.key_file.read_text(encoding="utf-8").strip()
+            if len(key) >= 20:
+                return key
+        key = secrets.token_urlsafe(24)
+        write_private(self.key_file, key + "\n")
+        return key
+
+    def read_info(self) -> dict | None:
+        try:
+            return json.loads(self.info_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    def list_screens(self) -> list[Path]:
+        """只認 NNNN-名稱.html；點檔（含 macOS ._ resource fork）與符號連結一律忽略。"""
+        if not self.screens.is_dir():
+            return []
+        out = []
+        for p in self.screens.iterdir():
+            if p.name.startswith(".") or not SCREEN_RE.match(p.name):
+                continue
+            if p.is_symlink() or not p.is_file():
+                continue
+            out.append(p)
+        return sorted(out, key=lambda p: p.name)
+
+    def current_screen(self) -> Path | None:
+        screens = self.list_screens()
+        return screens[-1] if screens else None
+
+
+def write_private(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.chmod(path, 0o600)
+
+
+def write_json_atomic(path: Path, data, private: bool = False) -> None:
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    if private:
+        write_private(tmp, text)
+    else:
+        tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def pid_alive(pid: int | None) -> bool:
+    """EPERM 代表行程存在但屬於別人，算活著（上游踩過把 EPERM 當死掉而誤關的坑）。"""
+    if not pid:
+        return False
+    try:
+        os.kill(int(pid), 0)
+    except OSError as e:
+        return e.errno == errno.EPERM
+    return True
+
+
+def port_open(port: int, timeout: float = 0.3) -> bool:
+    try:
+        with socket.create_connection((HOST, int(port)), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def slugify(text: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return (s or "screen")[:40].strip("-") or "screen"
+
+
+# ---------------------------------------------------------------- 畫面產生
+
+def md_inline(text: str) -> str:
+    t = html.escape(text)
+    t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
+    t = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", t)
+    return t
+
+
+def markdown_to_html(md: str) -> str:
+    """極簡 Markdown：標題、清單、段落、``` 區塊（文字草圖用）、行內 code 與粗體。一律跳脫 HTML。"""
+    out: list[str] = []
+    para: list[str] = []
+    items: list[str] = []
+    code: list[str] | None = None
+
+    def flush():
+        if para:
+            out.append("<p>" + md_inline(" ".join(para)) + "</p>")
+            para.clear()
+        if items:
+            out.append("<ul>" + "".join(f"<li>{md_inline(i)}</li>" for i in items) + "</ul>")
+            items.clear()
+
+    for line in md.splitlines():
+        if code is not None:
+            if line.strip().startswith("```"):
+                out.append('<pre class="sketch">' + html.escape("\n".join(code)) + "</pre>")
+                code = None
+            else:
+                code.append(line)
+            continue
+        s = line.strip()
+        if s.startswith("```"):
+            flush()
+            code = []
+        elif not s:
+            flush()
+        elif m := re.match(r"^(#{1,3})\s+(.*)$", s):
+            flush()
+            level = len(m.group(1)) + 1  # h2～h4，h1 留給頁首
+            out.append(f"<h{level}>{md_inline(m.group(2))}</h{level}>")
+        elif m := re.match(r"^[-*]\s+(.*)$", s):
+            if para:
+                out.append("<p>" + md_inline(" ".join(para)) + "</p>")
+                para.clear()
+            items.append(m.group(1))
+        else:
+            if items:
+                flush()
+            para.append(s)
+    if code is not None:
+        out.append('<pre class="sketch">' + html.escape("\n".join(code)) + "</pre>")
+    flush()
+    return "\n".join(out)
+
+
+def options_to_html(spec: dict) -> str:
+    """方案比較 JSON → 並排卡片。spec: {question, multiselect?, options:[{id,title,summary?,markdown?,sketch?,pros?,cons?}]}"""
+    opts = spec.get("options") or []
+    if not isinstance(opts, list) or not (1 <= len(opts) <= 6):
+        raise ValueError("options 需要 1～6 個方案（建議 2～4 個）")
+    seen = set()
+    cards = []
+    for i, o in enumerate(opts):
+        if not isinstance(o, dict) or not o.get("title"):
+            raise ValueError(f"第 {i + 1} 個方案缺 title")
+        oid = str(o.get("id") or chr(ord("a") + i))
+        if not re.match(r"^[A-Za-z0-9_-]{1,32}$", oid) or oid in seen:
+            raise ValueError(f"方案 id 不合法或重複：{oid!r}")
+        seen.add(oid)
+        parts = [f'<div class="letter">{html.escape(oid.upper())}</div>',
+                 f"<h3>{html.escape(str(o['title']))}</h3>"]
+        if o.get("summary"):
+            parts.append(f'<p class="summary">{md_inline(str(o["summary"]))}</p>')
+        if o.get("sketch"):
+            parts.append('<pre class="sketch">' + html.escape(str(o["sketch"])) + "</pre>")
+        if o.get("markdown"):
+            parts.append(markdown_to_html(str(o["markdown"])))
+        for key, label, cls in (("pros", "優點", "pros"), ("cons", "代價", "cons")):
+            vals = o.get(key) or []
+            if vals:
+                lis = "".join(f"<li>{md_inline(str(v))}</li>" for v in vals)
+                parts.append(f'<div class="{cls}"><h4>{label}</h4><ul>{lis}</ul></div>')
+        parts.append('<button type="button" class="pick">選這個</button>')
+        cards.append(f'<div class="option" data-choice="{html.escape(oid)}">' + "".join(parts) + "</div>")
+    multi = " data-multiselect" if spec.get("multiselect") else ""
+    head = ""
+    if spec.get("question"):
+        head = f'<p class="question">{md_inline(str(spec["question"]))}</p>'
+    return head + f'<div class="options"{multi}>' + "".join(cards) + "</div>"
+
+
+def extract_fragment(text: str) -> str:
+    """完整 HTML 文件只取 <body> 內容；片段原樣使用。"""
+    if re.match(r"^\s*(<!doctype|<html)", text, re.I):
+        m = re.search(r"<body[^>]*>(.*)</body>", text, re.S | re.I)
+        return m.group(1) if m else text
+    return text
+
+
+WAITING_HTML = '<div class="waiting"><p>回到對話中繼續……</p><p class="hint">這一頁已經處理完，有新畫面會自動出現。</p></div>'
+
+
+def build_screen(title: str, body_html: str, ask_comment: bool = True) -> str:
+    meta = json.dumps({"title": title, "comment": ask_comment}, ensure_ascii=False)
+    return f"<!-- bvc-meta {html.escape(meta, quote=False)} -->\n{body_html}\n"
+
+
+def screen_meta(path: Path) -> dict:
+    try:
+        first = path.read_text(encoding="utf-8").split("\n", 1)[0]
+        m = re.match(r"^<!-- bvc-meta (.*) -->$", first)
+        if m:
+            return json.loads(html.unescape(m.group(1)))
+    except (OSError, ValueError):
+        pass
+    return {"title": path.stem, "comment": True}
+
+
+# ---------------------------------------------------------------- 外框頁
+
+PAGE = r"""<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brainstorm 視覺輔助</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--line:#d9d9d4;--text:#1f2328;--muted:#6b6f76;--accent:#2563eb;--sel:#e8f0fe;--ok:#15803d;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#18191b;--card:#232427;--line:#3a3b3f;--text:#ececec;--muted:#a0a3a8;--accent:#60a5fa;--sel:#1e2a3d;--ok:#4ade80;--warn:#fbbf24}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2}
+header h1{font-size:16px;margin:0}#status{font-size:13px;color:var(--muted)}#status.ok::before{content:"● ";color:var(--ok)}#status.down::before{content:"● ";color:var(--warn)}
+main{max-width:1200px;margin:0 auto;padding:16px}
+h2,h3,h4{line-height:1.3}.question{font-size:18px;font-weight:600}
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:12px 0}
+.option{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.option.selected{border-color:var(--accent);background:var(--sel)}
+.option .letter{font-weight:700;color:var(--accent)}.option h3{margin:0}
+.pick{margin-top:auto;padding:8px 12px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:15px;cursor:pointer}
+.option.selected .pick{background:var(--accent);color:#fff}
+.pros h4{color:var(--ok);margin:6px 0 0}.cons h4{color:var(--warn);margin:6px 0 0}ul{margin:4px 0;padding-left:20px}
+pre.sketch{background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:10px;overflow:auto;font:13px/1.35 ui-monospace,Menlo,monospace}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.mockup{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+#feedback{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+#feedback textarea{width:100%;min-height:80px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+#send{margin-top:8px;padding:9px 18px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-size:15px;cursor:pointer}
+#sent{margin-left:10px;color:var(--ok)}#picked{color:var(--muted);font-size:14px}
+.waiting{min-height:50vh;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted)}.hint{font-size:14px}
+#overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);color:#fff;align-items:center;justify-content:center;font-size:18px;z-index:5}
+@media (max-width:600px){main{padding:12px}}
+</style></head><body>
+<header><h1 id="title">Brainstorm 視覺輔助</h1><span id="status">連線中</span></header>
+<main><div id="screen"><div class="waiting"><p>等待 Agent 推第一頁畫面……</p></div></div>
+<section id="feedback" hidden>
+<div id="picked">還沒選方案（可以只留言）</div>
+<label for="comment">想補充或修改的地方：</label>
+<textarea id="comment" maxlength="4000" placeholder="例如：B 的版面比較好，但標題要大一點"></textarea>
+<button id="send" type="button">送出給 Agent</button><span id="sent"></span>
+</section></main>
+<div id="overlay">伺服器已停止或連不上；重新啟動後這頁會自動接回。</div>
+<script>
+(function(){
+  var current=null, choices=[], clicks=[];
+  var $=function(id){return document.getElementById(id)};
+  function setStatus(ok){var s=$("status");s.className=ok?"ok":"down";s.textContent=ok?"已連線":"連線中斷";$("overlay").style.display=ok?"none":"flex";}
+  function renderPicked(){$("picked").textContent=choices.length?("已選："+choices.join("、")):"還沒選方案（可以只留言）";}
+  function wire(){
+    var box=document.querySelector("#screen [data-multiselect]");
+    document.querySelectorAll("#screen [data-choice]").forEach(function(el){
+      el.addEventListener("click",function(){
+        var c=el.getAttribute("data-choice"); clicks.push({choice:c,at:Date.now()});
+        if(box&&box.contains(el)){var i=choices.indexOf(c); if(i>=0)choices.splice(i,1); else choices.push(c); el.classList.toggle("selected");}
+        else{choices=[c];document.querySelectorAll("#screen [data-choice]").forEach(function(o){o.classList.toggle("selected",o===el);});}
+        renderPicked();
+      });
+    });
+  }
+  function load(info){
+    fetch("/screen/"+encodeURIComponent(info.id),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
+      current=info.id; choices=[]; clicks=[]; $("screen").innerHTML=t; $("title").textContent=info.title||"Brainstorm 視覺輔助";
+      document.title=(info.title||"Brainstorm")+"｜視覺輔助"; $("comment").value=""; $("sent").textContent="";
+      $("feedback").hidden=!info.comment; renderPicked(); wire(); window.scrollTo(0,0);
+    }).catch(function(){});
+  }
+  function poll(){
+    fetch("/api/current",{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(info){
+      setStatus(true); if(info.id&&info.id!==current)load(info);
+    }).catch(function(){setStatus(false);}).finally(function(){setTimeout(poll,1500);});
+  }
+  $("send").addEventListener("click",function(){
+    if(!current)return;
+    var body={screen:current,choices:choices,comment:$("comment").value,clicks:clicks};
+    fetch("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+      .then(function(r){$("sent").textContent=r.ok?"已送出，回到對話跟 Agent 說一聲就好":"送出失敗，請改在對話裡打字";})
+      .catch(function(){$("sent").textContent="送出失敗，請改在對話裡打字";});
+  });
+  poll();
+})();
+</script></body></html>
+"""
+
+
+# ---------------------------------------------------------------- 伺服器
+
+class CompanionServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, session: Session, key: str, port: int, idle_seconds: float,
+                 owner_pid: int | None = None):
+        self.session = session
+        self.key = key
+        self.idle_seconds = idle_seconds
+        self.owner_pid = owner_pid if pid_alive(owner_pid) else None
+        self.last_activity = time.time()
+        self.lock = threading.Lock()
+        self.stop_reason = None
+        super().__init__((HOST, port), Handler)
+        self.port = self.server_address[1]
+        self.cookie_name = f"bvc-{self.port}"
+
+    def url(self) -> str:
+        return f"http://{HOST}:{self.port}/?key={self.key}"
+
+    def touch(self) -> None:
+        self.last_activity = time.time()
+
+    def record_feedback(self, entry: dict) -> None:
+        with self.lock:
+            data = {"screens": {}}
+            if self.session.feedback_file.exists():
+                try:
+                    data = json.loads(self.session.feedback_file.read_text(encoding="utf-8"))
+                except ValueError:
+                    data = {"screens": {}}
+            data.setdefault("screens", {}).setdefault(entry["screen"], []).append(entry)
+            write_json_atomic(self.session.feedback_file, data)
+
+    def watchdog(self) -> None:
+        while self.stop_reason is None:
+            time.sleep(min(5.0, max(0.2, self.idle_seconds / 4)))
+            cur = self.session.current_screen()
+            if cur is not None:  # push 也算活動
+                try:
+                    self.last_activity = max(self.last_activity, cur.stat().st_mtime)
+                except OSError:
+                    pass
+            if self.owner_pid and not pid_alive(self.owner_pid):
+                self.request_stop("owner process exited")
+            elif time.time() - self.last_activity > self.idle_seconds:
+                self.request_stop("idle timeout")
+
+    def request_stop(self, reason: str) -> None:
+        if self.stop_reason is None:
+            self.stop_reason = reason
+            threading.Thread(target=self.shutdown, daemon=True).start()
+
+
+class Handler(BaseHTTPRequestHandler):
+    server: CompanionServer
+    server_version = "bvc"
+    sys_version = ""
+
+    def log_message(self, fmt, *args):  # 不輸出存取紀錄（避免金鑰進 log）
+        pass
+
+    # ---- 共用
+    def _headers(self, status: int, ctype: str, length: int, extra: dict | None = None):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(length))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", CSP)
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+
+    def _send(self, status: int, body: bytes | str, ctype="text/plain; charset=utf-8", extra=None):
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        self._headers(status, ctype, len(body), extra)
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self, status: int, data) -> None:
+        self._send(status, json.dumps(data, ensure_ascii=False), "application/json; charset=utf-8")
+
+    def _host_ok(self) -> bool:
+        # 擋 DNS rebinding：Host 只接受本機名稱與目前埠
+        host = (self.headers.get("Host") or "").lower()
+        return host in (f"127.0.0.1:{self.server.port}", f"localhost:{self.server.port}")
+
+    def _key_from_query(self) -> str | None:
+        q = parse_qs(urlsplit(self.path).query)
+        return (q.get("key") or [None])[0]
+
+    def _authorized(self) -> bool:
+        # 用 bytes 比較：str 版 compare_digest 遇到非 ASCII 會拋 TypeError、連線直接被切
+        k = self.server.key.encode("utf-8")
+        for cand in (self._key_from_query(), self.headers.get("X-Companion-Key"), self._cookie()):
+            if cand and hmac.compare_digest(str(cand).encode("utf-8", "surrogateescape"), k):
+                return True
+        return False
+
+    def _cookie(self) -> str | None:
+        raw = self.headers.get("Cookie") or ""
+        for part in raw.split(";"):
+            name, _, val = part.strip().partition("=")
+            if name == self.server.cookie_name:
+                return val
+        return None
+
+    def _gate(self, need_key: bool = True) -> bool:
+        # 這裡不算活動：分頁每 1.5 秒輪詢 /api/current、status 打 /api/health 都會經過，
+        # 算進去的話分頁開著就永遠不會閒置停止。活動只算 push、POST 回饋與載入 /。
+        if not self._host_ok():
+            self._send(403, "Host 不符")
+            return False
+        if need_key and not self._authorized():
+            self._send(403, "需要完整網址（含 ?key=）才能開啟這一頁。請回到對話複製完整網址。")
+            return False
+        return True
+
+    # ---- GET
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if path == "/api/health":
+            # 不需金鑰：stop／status 先用它確認埠上真的是這個伺服器（比對 pid）才送金鑰。
+            # 只回 pid 與埠；瀏覽器跨源讀不到（沒有 CORS），Host 檢查照樣擋 DNS rebinding。
+            if self._gate(need_key=False):
+                self._json(200, {"ok": True, "app": "bvc", "port": self.server.port, "pid": os.getpid()})
+            return
+        if not self._gate():
+            return
+        s = self.server.session
+        if path == "/":
+            self.server.touch()  # 載入／重新整理頁面算活動
+            cookie = f"{self.server.cookie_name}={self.server.key}; HttpOnly; SameSite=Strict; Path=/"
+            self._send(200, PAGE, "text/html; charset=utf-8", {"Set-Cookie": cookie})
+        elif path == "/api/current":
+            cur = s.current_screen()
+            if cur is None:
+                self._json(200, {"id": None})
+            else:
+                meta = screen_meta(cur)
+                self._json(200, {"id": cur.name, "title": meta.get("title"), "comment": meta.get("comment", True)})
+        elif path.startswith("/screen/"):
+            self._serve_file(s.screens, path[len("/screen/"):], SCREEN_RE, "text/html; charset=utf-8", strip_meta=True)
+        elif path.startswith("/files/"):
+            name = path[len("/files/"):]
+            m = ASSET_RE.match(name)
+            ctype = ASSET_TYPES.get(m.group(1).lower()) if m else None
+            self._serve_file(s.files, name, ASSET_RE, ctype or "application/octet-stream")
+        else:
+            self._send(404, "not found")
+
+    def _serve_file(self, base: Path, name: str, pattern: re.Pattern, ctype: str, strip_meta=False):
+        # 只接受白名單檔名；拒絕點檔、符號連結與任何跳出資料夾的路徑
+        if not name or name.startswith(".") or "/" in name or "\\" in name or not pattern.match(name):
+            self._send(404, "not found")
+            return
+        fp = base / name
+        try:
+            if fp.is_symlink() or not fp.is_file():
+                raise FileNotFoundError
+            real_base = os.path.realpath(base)
+            if os.path.commonpath([real_base, os.path.realpath(fp)]) != real_base:
+                raise FileNotFoundError
+            data = fp.read_bytes()
+        except OSError:
+            self._send(404, "not found")
+            return
+        if strip_meta and data.startswith(b"<!-- bvc-meta "):
+            data = data.split(b"\n", 1)[1] if b"\n" in data else b""
+        self._send(200, data, ctype)
+
+    # ---- POST
+    def do_POST(self):
+        if not self._gate():
+            return
+        origin = self.headers.get("Origin")
+        if origin and origin not in (f"http://127.0.0.1:{self.server.port}", f"http://localhost:{self.server.port}"):
+            self._send(403, "Origin 不符")
+            return
+        path = urlsplit(self.path).path
+        if path == "/api/shutdown":
+            self._json(200, {"ok": True})
+            self.server.request_stop("stop command")
+            return
+        if path != "/api/feedback":
+            self._send(404, "not found")
+            return
+        media_type = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if media_type != "application/json":
+            self._send(415, "需要 application/json")
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length <= 0 or length > MAX_BODY:
+            self._send(413, "內容太大或空白")
+            return
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            self._send(400, "JSON 格式錯誤")
+            return
+        screen = body.get("screen") if isinstance(body, dict) else None
+        if not isinstance(screen, str) or not SCREEN_RE.match(screen) or not (self.server.session.screens / screen).is_file():
+            self._send(400, "畫面不存在")
+            return
+        choices = body.get("choices") or []
+        if not isinstance(choices, list):
+            choices = []
+        choices = [str(c)[:32] for c in choices][:10]
+        comment = str(body.get("comment") or "")[:MAX_COMMENT]
+        clicks = body.get("clicks") if isinstance(body.get("clicks"), list) else []
+        clicks = [{"choice": str(c.get("choice", ""))[:32], "at": c.get("at")} for c in clicks[:50] if isinstance(c, dict)]
+        entry = {"screen": screen, "choices": choices, "comment": comment, "clicks": clicks,
+                 "submitted_at": datetime.now().astimezone().isoformat(timespec="seconds")}
+        self.server.record_feedback(entry)
+        self.server.touch()  # 使用者送出回饋算活動
+        self._json(200, {"ok": True})
+
+
+def serve(session: Session, port: int, idle_minutes: float, owner_pid: int | None = None,
+          ready_stream=None) -> int:
+    session.ensure()
+    key = session.load_or_create_key()
+    try:
+        srv = CompanionServer(session, key, port, idle_minutes * 60, owner_pid)
+    except OSError as e:
+        if port and e.errno == errno.EADDRINUSE:
+            srv = CompanionServer(session, key, 0, idle_minutes * 60, owner_pid)
+        else:
+            raise
+    if session.stopped_file.exists():
+        session.stopped_file.unlink()
+    info = {"type": "server-started", "url": srv.url(), "port": srv.port, "pid": os.getpid(),
+            "dir": str(session.root), "screens": str(session.screens), "files": str(session.files),
+            "feedback": str(session.feedback_file), "idle_minutes": idle_minutes}
+    write_json_atomic(session.info_file, info, private=True)
+    if ready_stream is not None:
+        print(json.dumps(info, ensure_ascii=False), file=ready_stream, flush=True)
+
+    def on_signal(signum, _frame):
+        srv.request_stop(f"signal {signum}")
+    signal.signal(signal.SIGTERM, on_signal)
+    signal.signal(signal.SIGINT, on_signal)
+
+    threading.Thread(target=srv.watchdog, daemon=True).start()
+    try:
+        srv.serve_forever(poll_interval=0.25)
+    finally:
+        srv.server_close()
+        reason = srv.stop_reason or "exited"
+        write_json_atomic(session.stopped_file, {"type": "server-stopped", "reason": reason,
+                                                  "at": datetime.now().astimezone().isoformat(timespec="seconds")})
+        info_now = session.read_info()
+        if info_now and info_now.get("pid") == os.getpid():
+            # 閒置停止時保留 port 與金鑰，下次 start 沿用同埠、已開的分頁會自動接回
+            info_now["type"] = "server-stopped"
+            write_json_atomic(session.info_file, info_now, private=True)
+    return 0
+
+
+# ---------------------------------------------------------------- CLI 動作
+
+def default_dir() -> Path:
+    cwd = Path.cwd()
+    if (cwd / "100_Todo").is_dir():
+        return cwd / "100_Todo" / "drafts" / "brainstorm-visual" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    raise SystemExit("找不到 100_Todo/；請用 --dir 指定工作階段資料夾（專案暫存區或使用者指定位置）。")
+
+
+def resolve_dir(arg: str | None, create: bool) -> Session:
+    if arg:
+        return Session(arg)
+    if create:
+        return Session(default_dir())
+    raise SystemExit("請用 --dir 指定 start 時印出的工作階段資料夾。")
+
+
+def health_pid(port) -> int | None:
+    """不帶金鑰問 /api/health，回傳埠上伺服器自報的 pid；不是本工具或連不上回 None。"""
+    try:
+        req = urllib.request.Request(f"http://{HOST}:{int(port)}/api/health")
+        with urllib.request.urlopen(req, timeout=1.5) as r:
+            data = json.loads(r.read())
+    except (OSError, ValueError, TypeError, urllib.error.URLError):
+        return None
+    if not isinstance(data, dict) or data.get("app") != "bvc":
+        return None
+    pid = data.get("pid")
+    return pid if isinstance(pid, int) else None
+
+
+def alive_info(session: Session) -> dict | None:
+    info = session.read_info()
+    if not info or info.get("type") != "server-started":
+        return None
+    if not pid_alive(info.get("pid")) or not port_open(info.get("port", 0)):
+        return None
+    return info if health_pid(info["port"]) == info.get("pid") else None
+
+
+def cmd_start(a) -> int:
+    session = resolve_dir(a.dir, create=True)
+    session.ensure()
+    running = alive_info(session)
+    if running:
+        running = dict(running, reused=True)
+        print(json.dumps(running, ensure_ascii=False))
+        return 0
+    port = a.port
+    if port == 0:  # 沒指定時沿用上次的埠，讓已開的分頁自動接回
+        prev = session.read_info()
+        if prev and prev.get("port") and not port_open(prev["port"]):
+            port = int(prev["port"])
+    if a.foreground:
+        return serve(session, port, a.idle_minutes, a.owner_pid, ready_stream=sys.stdout)
+    cmd = [sys.executable, os.path.abspath(__file__), "serve", "--dir", str(session.root),
+           "--port", str(port), "--idle-minutes", str(a.idle_minutes)]
+    if a.owner_pid:
+        cmd += ["--owner-pid", str(a.owner_pid)]
+    # The log can hold the keyed URL the server prints, so keep it owner-only like the key file.
+    log = os.fdopen(os.open(session.log_file, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "ab")
+    os.chmod(session.log_file, 0o600)
+    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                            start_new_session=True, close_fds=True)
+    deadline = time.time() + 10
+    while time.time() < deadline:
+        info = session.read_info()
+        if info and info.get("pid") == proc.pid and info.get("type") == "server-started" and port_open(info["port"]):
+            print(json.dumps(info, ensure_ascii=False))
+            if a.open:
+                open_browser(info["url"])
+            return 0
+        if proc.poll() is not None:
+            break
+        time.sleep(0.1)
+    print(json.dumps({"type": "start-failed", "log": str(session.log_file)}, ensure_ascii=False))
+    return 1
+
+
+def open_browser(url: str) -> None:
+    opener = "open" if sys.platform == "darwin" else ("xdg-open" if sys.platform.startswith("linux") else None)
+    if opener:
+        try:
+            subprocess.Popen([opener, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+
+
+def cmd_serve(a) -> int:
+    return serve(resolve_dir(a.dir, create=False), a.port, a.idle_minutes, a.owner_pid,
+                 ready_stream=sys.stdout)
+
+
+def cmd_push(a) -> int:
+    session = resolve_dir(a.dir, create=False)
+    session.ensure()
+    title = a.title
+    if a.waiting:
+        body, title, comment = WAITING_HTML, title or "回到對話", False
+    else:
+        if not title:
+            raise SystemExit("push 需要 --title（一句話說這頁要使用者看什麼）")
+        if a.options:
+            spec = json.loads(read_input(a.options))
+            body = options_to_html(spec)
+        elif a.markdown:
+            body = markdown_to_html(read_input(a.markdown))
+        elif a.html:
+            body = extract_fragment(read_input(a.html))
+        else:
+            raise SystemExit("請給 --html、--markdown、--options 或 --waiting 其中一個")
+        comment = not a.no_comment
+    screens = session.list_screens()
+    seq = int(SCREEN_RE.match(screens[-1].name).group(1)) + 1 if screens else 1
+    name = f"{seq:04d}-{slugify(a.name or title)}.html"
+    tmp = session.screens / f".{name}.tmp"
+    tmp.write_text(build_screen(title, body, comment), encoding="utf-8")
+    os.replace(tmp, session.screens / name)  # 先寫點檔再改名，伺服器不會讀到半份
+    info = alive_info(session)
+    print(json.dumps({"type": "screen-pushed", "screen": name, "title": title,
+                      "server_running": bool(info), "url": info["url"] if info else None},
+                     ensure_ascii=False))
+    return 0
+
+
+def read_input(src: str) -> str:
+    if src == "-":
+        return sys.stdin.read()
+    return Path(src).read_text(encoding="utf-8")
+
+
+def cmd_read(a) -> int:
+    session = resolve_dir(a.dir, create=False)
+
+    def snapshot():
+        try:
+            data = json.loads(session.feedback_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {"screens": {}}
+        return data.get("screens", {})
+
+    cur = session.current_screen()
+    target = a.screen or (cur.name if cur else None)
+    screens = snapshot()
+    # --wait 等的是「開始等之後的新送出」：先記下開始時的筆數，筆數增加才返回；
+    # 該頁已有舊回饋時不會立刻返回（否則永遠讀到上一輪的答案）。
+    baseline = len(screens.get(target, [])) if target else 0
+    deadline = time.time() + max(0.0, a.wait)
+    while not (a.all or target is None) and time.time() < deadline:
+        if len(screens.get(target, [])) > baseline:
+            break
+        time.sleep(0.5)
+        screens = snapshot()
+    if a.all:
+        out = {"current": cur.name if cur else None, "screens": screens}
+    else:
+        subs = screens.get(target, []) if target else []
+        out = {"screen": target, "count": len(subs), "latest": subs[-1] if subs else None,
+               "submissions": subs}
+        if a.wait > 0:
+            out["new_submission"] = len(subs) > baseline  # false＝等到逾時都沒有新送出
+            out["count_before_wait"] = baseline
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_status(a) -> int:
+    session = resolve_dir(a.dir, create=False)
+    info = alive_info(session)
+    if info:
+        print(json.dumps(dict(info, running=True), ensure_ascii=False))
+        return 0
+    stopped = None
+    try:
+        stopped = json.loads(session.stopped_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    print(json.dumps({"running": False, "dir": str(session.root), "last_stop": stopped}, ensure_ascii=False))
+    return 1
+
+
+def cmd_stop(a) -> int:
+    session = resolve_dir(a.dir, create=False)
+    info = session.read_info()
+    if not info:
+        # 沒有 server.json＝這個資料夾沒有本工具啟動過的伺服器（多半是 --dir 打錯）。
+        # 不能回報 port_released，否則看起來像「已停止」的假通過。
+        print(json.dumps({"type": "not-found", "dir": str(session.root),
+                          "reason": "找不到 state/server.json；請確認 --dir 是 start 印出的資料夾"},
+                         ensure_ascii=False))
+        return 1
+    port, pid = info.get("port"), info.get("pid")
+
+    def fail(reason: str) -> int:
+        print(json.dumps({"type": "stop-failed", "port": port, "pid": pid, "port_released": False,
+                          "reason": reason, "dir": str(session.root)}, ensure_ascii=False))
+        return 1
+
+    ours = bool(pid) and pid_alive(pid) and is_our_server(pid)
+    if port and port_open(port):
+        # 送金鑰前先確認埠上的是自己：不帶金鑰問 health，pid 要相符且行程確實是本工具
+        if health_pid(port) != pid or not ours:
+            return fail("埠上的行程不是這個工作階段的伺服器；沒有送金鑰、沒有結束任何行程")
+        try:
+            key = session.key_file.read_text(encoding="utf-8").strip()
+            req = urllib.request.Request(f"http://{HOST}:{port}/api/shutdown", data=b"{}", method="POST",
+                                         headers={"X-Companion-Key": key, "Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=2).read()
+        except (OSError, urllib.error.URLError):
+            pass
+    # 確認真的停了：等 3 秒 → SIGTERM → 再等 2 秒 → SIGKILL；只對確認是本工具的 pid 送訊號
+    for sig, wait in ((None, 3.0), (signal.SIGTERM, 2.0), (signal.SIGKILL, 1.0)):
+        if sig and ours and pid_alive(pid) and is_our_server(pid):
+            try:
+                os.kill(int(pid), sig)
+            except OSError:
+                pass
+        end = time.time() + wait
+        while time.time() < end and ((ours and port and port_open(port)) or (ours and pid_alive(pid) and is_our_server(pid))):
+            time.sleep(0.1)
+        if not (ours and pid_alive(pid) and is_our_server(pid)) and not (port and port_open(port)):
+            break
+    if ours and pid_alive(pid) and is_our_server(pid):
+        return fail("伺服器行程沒有結束")
+    released = not (port and port_open(port))
+    if not released:
+        return fail("伺服器已結束，但埠被其他行程佔用")
+    for f in (session.key_file, session.info_file):
+        if f.exists():
+            f.unlink()  # 本工具自己產生的執行狀態，不是使用者檔案
+    print(json.dumps({"type": "server-stopped", "port": port, "port_released": True,
+                      "already_stopped": info.get("type") != "server-started" or not ours,
+                      "dir": str(session.root)}, ensure_ascii=False))
+    return 0
+
+
+def is_our_server(pid) -> bool:
+    try:
+        out = subprocess.run(["ps", "-o", "command=", "-p", str(int(pid))], capture_output=True, text=True, timeout=2)
+        return "visual_companion.py" in out.stdout
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+# ---------------------------------------------------------------- 參數
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="visual_companion.py",
+        description="Brainstorm 視覺輔助：本機 127.0.0.1 小伺服器，讓 Agent 推畫面（方案並排、版面草圖），"
+                    "使用者在瀏覽器點「選這個」並留言，結果存成 JSON 給 Agent 讀。只用 Python 標準函式庫，不連外網。",
+        epilog="典型流程：start → push --options 方案.json → 使用者點選留言 → read → stop。"
+               "工作階段資料夾內：screens/ 畫面、files/ 圖片素材（頁面用 /files/<檔名> 引用）、"
+               "state/feedback.json 使用者回饋、state/server.json 網址與埠（含金鑰，權限 600）。",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def common(sp, required_dir: bool):
+        sp.add_argument("--dir", required=required_dir,
+                        help="工作階段資料夾（會轉成絕對路徑）。start 省略時用目前專案的 "
+                             "100_Todo/drafts/brainstorm-visual/<時間>/" if not required_dir else
+                        "start 印出的工作階段資料夾")
+
+    s = sub.add_parser("start", help="啟動伺服器並印出網址 JSON（預設丟到背景）",
+                       description="啟動伺服器。已在跑就直接回報同一個網址（reused=true）。"
+                                   "沒指定埠時沿用上次的埠，讓已開的分頁自動接回。")
+    common(s, False)
+    s.add_argument("--port", type=int, default=0, help="指定埠；0（預設）＝沿用上次或隨機")
+    s.add_argument("--idle-minutes", type=float, default=DEFAULT_IDLE_MINUTES,
+                   help=f"閒置多久自動停止（分鐘，預設 {DEFAULT_IDLE_MINUTES}）")
+    s.add_argument("--owner-pid", type=int, help="這個行程結束時伺服器跟著停（選用）")
+    s.add_argument("--foreground", action="store_true",
+                   help="前景執行（會佔住指令；給會回收背景行程的環境，搭配該環境的背景執行機制）")
+    s.add_argument("--open", action="store_true", help="啟動後用系統預設瀏覽器開網址（macOS open）")
+    s.set_defaults(func=cmd_start)
+
+    sv = sub.add_parser("serve", help="前景執行伺服器（內部用；等同 start --foreground）")
+    common(sv, True)
+    sv.add_argument("--port", type=int, default=0)
+    sv.add_argument("--idle-minutes", type=float, default=DEFAULT_IDLE_MINUTES)
+    sv.add_argument("--owner-pid", type=int)
+    sv.set_defaults(func=cmd_serve)
+
+    pu = sub.add_parser("push", help="推一頁新畫面（每次都是新檔，不覆寫舊頁）",
+                        description="推新畫面。四選一：--options（方案比較 JSON，並排卡片＋選這個）、"
+                                    "--markdown（文字與 ``` 文字草圖）、--html（HTML 片段；完整文件只取 body）、"
+                                    "--waiting（回到對話時清掉舊畫面）。來源給 - 代表從 stdin 讀。",
+                        epilog='--options JSON 格式：{"question":"哪個版面比較好？","multiselect":false,'
+                               '"options":[{"id":"a","title":"單欄","summary":"...","sketch":"+----+\\n|    |",'
+                               '"markdown":"...","pros":["..."],"cons":["..."]}]}。'
+                               'HTML 片段裡任何帶 data-choice="x" 的元素都可點選；外層加 data-multiselect 可複選。',
+                        formatter_class=argparse.RawDescriptionHelpFormatter)
+    common(pu, True)
+    pu.add_argument("--title", help="頁首標題：一句話說這頁要使用者看什麼、決定什麼")
+    pu.add_argument("--name", help="檔名用的英文短名（預設由標題產生）")
+    g = pu.add_mutually_exclusive_group()
+    g.add_argument("--options", metavar="JSON檔", help="方案比較 JSON")
+    g.add_argument("--markdown", metavar="MD檔", help="Markdown 檔")
+    g.add_argument("--html", metavar="HTML檔", help="HTML 片段檔")
+    g.add_argument("--waiting", action="store_true", help="推「回到對話中繼續」等待頁")
+    pu.add_argument("--no-comment", action="store_true", help="這頁不顯示留言框")
+    pu.set_defaults(func=cmd_push)
+
+    r = sub.add_parser("read", help="讀使用者的選擇與留言（JSON）",
+                       description="預設讀目前畫面的回饋；latest 是最後一次送出。沒有送出時 count=0，"
+                                   "以使用者在對話裡打的字為準。")
+    common(r, True)
+    r.add_argument("--screen", help="指定畫面檔名（預設目前畫面）")
+    r.add_argument("--all", action="store_true", help="列出所有畫面的回饋")
+    r.add_argument("--wait", type=float, default=0, help="最多等幾秒直到有新送出（預設不等）")
+    r.set_defaults(func=cmd_read)
+
+    st = sub.add_parser("status", help="伺服器是否還活著（活著結束代碼 0，否則 1）")
+    common(st, True)
+    st.set_defaults(func=cmd_status)
+
+    sp = sub.add_parser("stop", help="停止伺服器並確認埠已釋放")
+    common(sp, True)
+    sp.set_defaults(func=cmd_stop)
+    return p
+
+
+def main(argv=None) -> int:
+    a = build_parser().parse_args(argv)
+    return a.func(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_BRAINSTORM_SCRIPTS_VISUAL_COMPANION_PY_429D814C5A
+
+# brainstorm/tests/test_visual_companion.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/tests/test_visual_companion.py")"
+cat > "{{SYNC_ROOT}}/skills/brainstorm/tests/test_visual_companion.py" <<'AGENT_LAZYPACK_BRAINSTORM_TESTS_TEST_VISUAL_COMPANION_PY_9B4E03AE02'
+"""visual_companion.py 的測試。執行：cd skills/brainstorm && python3 -m unittest discover -s tests"""
+import errno
+import json
+import os
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+SCRIPT = HERE.parent / "scripts" / "visual_companion.py"
+sys.path.insert(0, str(SCRIPT.parent))
+import visual_companion as vc  # noqa: E402
+
+
+def run_cli(*args, stdin=None, check=True):
+    p = subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True,
+                       input=stdin, timeout=30)
+    if check and p.returncode != 0:
+        raise AssertionError(f"exit {p.returncode}: {p.stdout}\n{p.stderr}")
+    return p
+
+
+def http(method, url, headers=None, data=None):
+    req = urllib.request.Request(url, method=method, headers=headers or {}, data=data)
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, dict(r.headers), r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        with e:
+            return e.code, dict(e.headers), e.read().decode("utf-8", "replace")
+
+
+def raw_request(port, request_bytes):
+    """送原始位元組請求；連線被切時回 (None, b"")。"""
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+        s.sendall(request_bytes)
+        buf = b""
+        try:
+            while chunk := s.recv(65536):
+                buf += chunk
+        except ConnectionResetError:
+            pass
+    if not buf:
+        return None, buf
+    return int(buf.split(b" ", 2)[1]), buf
+
+
+def raw_get(port, path, host=None, cookie=None):
+    """不經 urllib 正規化路徑，直接送原始請求列（測路徑穿越）。"""
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+        lines = [f"GET {path} HTTP/1.1", f"Host: {host or f'127.0.0.1:{port}'}", "Connection: close"]
+        if cookie:
+            lines.append(f"Cookie: {cookie}")
+        s.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
+        buf = b""
+        while chunk := s.recv(65536):
+            buf += chunk
+    return int(buf.split(b" ", 2)[1]), buf
+
+
+class PureFunctionTests(unittest.TestCase):
+    def test_markdown_escapes_html_and_keeps_sketch(self):
+        out = vc.markdown_to_html("# 標題\n\n<script>x</script>\n\n```\n+--+\n|<>|\n```\n- **重點** `code`")
+        self.assertIn("<h2>標題</h2>", out)
+        self.assertNotIn("<script>", out)
+        self.assertIn("&lt;script&gt;", out)
+        self.assertIn('<pre class="sketch">+--+\n|&lt;&gt;|</pre>', out)
+        self.assertIn("<li><strong>重點</strong> <code>code</code></li>", out)
+
+    def test_options_render_side_by_side_with_pick_buttons(self):
+        out = vc.options_to_html({"question": "哪個好？", "options": [
+            {"id": "a", "title": "單欄", "pros": ["好讀"], "cons": ["空白多"]},
+            {"id": "b", "title": "<b>雙欄</b>", "sketch": "|a|b|"}]})
+        self.assertEqual(out.count('class="option"'), 2)
+        self.assertEqual(out.count("選這個"), 2)
+        self.assertIn('data-choice="b"', out)
+        self.assertIn("&lt;b&gt;雙欄&lt;/b&gt;", out)
+        self.assertIn("代價", out)
+
+    def test_options_validation(self):
+        with self.assertRaises(ValueError):
+            vc.options_to_html({"options": []})
+        with self.assertRaises(ValueError):
+            vc.options_to_html({"options": [{"id": "a", "title": "x"}, {"id": "a", "title": "y"}]})
+        with self.assertRaises(ValueError):
+            vc.options_to_html({"options": [{"id": "a b\"", "title": "x"}]})
+        with self.assertRaises(ValueError):
+            vc.options_to_html({"options": [{"id": "a"}]})
+
+    def test_full_document_reduced_to_body(self):
+        self.assertEqual(vc.extract_fragment("<!DOCTYPE html><html><body><p>x</p></body></html>"), "<p>x</p>")
+        self.assertEqual(vc.extract_fragment("<p>y</p>"), "<p>y</p>")
+
+    def test_slugify(self):
+        self.assertEqual(vc.slugify("Layout Options!"), "layout-options")
+        self.assertEqual(vc.slugify("版面比較"), "screen")
+
+    def test_pid_alive_treats_eperm_as_alive(self):
+        with mock.patch("os.kill", side_effect=PermissionError(errno.EPERM, "denied")):
+            self.assertTrue(vc.pid_alive(1))
+        with mock.patch("os.kill", side_effect=ProcessLookupError(errno.ESRCH, "gone")):
+            self.assertFalse(vc.pid_alive(999999))
+        self.assertFalse(vc.pid_alive(None))
+        self.assertTrue(vc.pid_alive(os.getpid()))
+
+
+class SessionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="bvc-test-"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)  # 測試自己建立的暫存
+
+    def test_relative_dir_becomes_absolute(self):
+        old = os.getcwd()
+        try:
+            os.chdir(self.tmp)
+            s = vc.Session("rel/session")
+            self.assertTrue(s.root.is_absolute())
+            self.assertEqual(os.path.realpath(s.root), os.path.realpath(self.tmp / "rel" / "session"))
+        finally:
+            os.chdir(old)
+
+    def test_list_screens_ignores_dotfiles_resource_forks_and_symlinks(self):
+        s = vc.Session(self.tmp / "s")
+        s.ensure()
+        (s.screens / "0001-a.html").write_text("a")
+        (s.screens / "._0002-b.html").write_text("fork")
+        (s.screens / ".0003-c.html.tmp").write_text("tmp")
+        (s.screens / "notes.html").write_text("x")
+        (s.screens / "0004-link.html").symlink_to(s.screens / "0001-a.html")
+        self.assertEqual([p.name for p in s.list_screens()], ["0001-a.html"])
+
+    def test_key_and_state_are_owner_only_and_gitignored(self):
+        s = vc.Session(self.tmp / "s")
+        s.ensure()
+        key = s.load_or_create_key()
+        self.assertGreaterEqual(len(key), 20)
+        self.assertEqual(stat.S_IMODE(s.key_file.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(s.state.stat().st_mode), 0o700)
+        self.assertIn("key", (s.state / ".gitignore").read_text())
+        self.assertEqual(s.load_or_create_key(), key)  # 重啟沿用同一把
+
+    def test_server_binds_loopback_only(self):
+        s = vc.Session(self.tmp / "s")
+        s.ensure()
+        srv = vc.CompanionServer(s, "k" * 24, 0, 60)
+        try:
+            self.assertEqual(srv.server_address[0], "127.0.0.1")
+            self.assertTrue(srv.url().startswith(f"http://127.0.0.1:{srv.port}/?key="))
+        finally:
+            srv.server_close()
+
+
+class ActivityTests(unittest.TestCase):
+    """哪些請求算活動（重設閒置計時）：只有 push、POST 回饋、載入 /；輪詢與 health 不算。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="bvc-act-"))
+        self.s = vc.Session(self.tmp / "s")
+        self.s.ensure()
+        (self.s.screens / "0001-a.html").write_text("x")
+        self.key = "k" * 24
+        self.srv = vc.CompanionServer(self.s, self.key, 0, 3600)
+        self.t = threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        self.t.start()
+        self.base = f"http://127.0.0.1:{self.srv.port}"
+        self.k = {"X-Companion-Key": self.key}
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_polling_and_health_do_not_reset_idle_timer(self):
+        self.srv.last_activity = 1.0
+        for _ in range(3):
+            self.assertEqual(http("GET", self.base + "/api/current", self.k)[0], 200)
+            self.assertEqual(http("GET", self.base + "/api/health")[0], 200)
+            self.assertEqual(http("GET", self.base + "/screen/0001-a.html", self.k)[0], 200)
+        self.assertEqual(self.srv.last_activity, 1.0)
+
+    def test_page_load_and_feedback_reset_idle_timer(self):
+        self.srv.last_activity = 1.0
+        self.assertEqual(http("GET", self.base + "/?key=" + self.key)[0], 200)
+        self.assertGreater(self.srv.last_activity, 1.0)
+        self.srv.last_activity = 1.0
+        st, _, _ = http("POST", self.base + "/api/feedback", {**self.k, "Content-Type": "application/json"},
+                        json.dumps({"screen": "0001-a.html", "choices": ["a"]}).encode())
+        self.assertEqual(st, 200)
+        self.assertGreater(self.srv.last_activity, 1.0)
+
+    def test_open_tab_polling_still_idles_out(self):
+        """重現：分頁每 1.5 秒輪詢時，舊版永遠不會閒置停止。"""
+        srv = vc.CompanionServer(self.s, self.key, 0, 0.6)
+        t = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        t.start()
+        threading.Thread(target=srv.watchdog, daemon=True).start()
+        base = f"http://127.0.0.1:{srv.port}"
+        os.utime(self.s.screens / "0001-a.html", (1, 1))  # 讓 push 的 mtime 不影響
+        deadline = time.time() + 8
+        try:
+            while time.time() < deadline and srv.stop_reason is None:
+                try:
+                    http("GET", base + "/api/current", self.k)
+                    http("GET", base + "/api/health")
+                except OSError:
+                    pass
+                time.sleep(0.1)
+            self.assertEqual(srv.stop_reason, "idle timeout")
+        finally:
+            t.join(timeout=5)
+            srv.server_close()
+
+    def test_non_ascii_key_or_cookie_gets_403_not_reset(self):
+        port = self.srv.port
+        for extra in ("X-Companion-Key: \u00e9\u00e9".encode("latin-1"),
+                      f"Cookie: bvc-{port}=\u00e9t\u00e9".encode("latin-1"),
+                      "X-Companion-Key: 中文".encode("utf-8")):
+            req = (f"GET /api/current HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n").encode() \
+                + extra + b"\r\n\r\n"
+            st, _ = raw_request(port, req)
+            self.assertEqual(st, 403, extra)
+        st, _ = raw_request(port, (f"GET /api/current?key=%E4%B8%AD%E6%96%87 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                                   "Connection: close\r\n\r\n").encode())
+        self.assertEqual(st, 403)
+
+    def test_content_type_must_be_json_media_type(self):
+        body = json.dumps({"screen": "0001-a.html"}).encode()
+        for ctype in ("text/plain; x=application/json", "application/jsonx", "text/application/json", ""):
+            st, _, _ = http("POST", self.base + "/api/feedback", {**self.k, "Content-Type": ctype}, body)
+            self.assertEqual(st, 415, ctype)
+        for ctype in ("application/json", "Application/JSON; charset=utf-8"):
+            st, _, _ = http("POST", self.base + "/api/feedback", {**self.k, "Content-Type": ctype}, body)
+            self.assertEqual(st, 200, ctype)
+
+    def test_health_needs_no_key_but_checks_host(self):
+        st, _, body = http("GET", self.base + "/api/health")
+        self.assertEqual(st, 200)
+        self.assertEqual(json.loads(body)["pid"], os.getpid())
+        self.assertNotIn(self.key, body)
+        st, _ = raw_get(self.srv.port, "/api/health", host="evil.example:80")
+        self.assertEqual(st, 403)
+
+
+class _FakeHandler(vc.BaseHTTPRequestHandler):
+    """假冒的埠佔用者：health 回別的 pid，並記下收到的標頭。"""
+    seen: list = []
+    health_pid = 1
+
+    def log_message(self, *a):
+        pass
+
+    def _reply(self):
+        type(self).seen.append((self.command, self.path, dict(self.headers)))
+        body = json.dumps({"ok": True, "app": "bvc", "pid": type(self).health_pid}).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    do_GET = do_POST = _reply
+
+
+class StopSafetyTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="bvc-stop-"))
+        self.s = vc.Session(self.tmp / "s")
+        self.s.ensure()
+        self.key = self.s.load_or_create_key()
+        self.victim = subprocess.Popen(["sleep", "60"])  # 不是本工具的行程
+
+    def tearDown(self):
+        self.victim.kill()
+        self.victim.wait()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write_info(self, port, pid):
+        vc.write_json_atomic(self.s.info_file, {"type": "server-started", "port": port, "pid": pid}, private=True)
+
+    def test_stop_missing_server_json_reports_not_found(self):
+        p = run_cli("stop", "--dir", str(self.tmp / "no-such-dir"), check=False)
+        self.assertEqual(p.returncode, 1)
+        out = json.loads(p.stdout)
+        self.assertEqual(out["type"], "not-found")
+        self.assertNotIn("port_released", out)
+        p = run_cli("stop", "--dir", str(self.s.root), check=False)  # 資料夾在但沒 server.json
+        self.assertEqual((p.returncode, json.loads(p.stdout)["type"]), (1, "not-found"))
+
+    def test_stop_refuses_impostor_on_port(self):
+        _FakeHandler.seen = []
+        for health_pid in (self.victim.pid, 1):  # health pid 相符但行程不是本工具／pid 不符
+            _FakeHandler.health_pid = health_pid
+            fake = vc.ThreadingHTTPServer(("127.0.0.1", 0), _FakeHandler)
+            threading.Thread(target=fake.serve_forever, daemon=True).start()
+            try:
+                self.write_info(fake.server_address[1], self.victim.pid)
+                p = run_cli("stop", "--dir", str(self.s.root), check=False)
+                out = json.loads(p.stdout)
+                self.assertEqual((p.returncode, out["type"]), (1, "stop-failed"), health_pid)
+                self.assertIsNone(self.victim.poll(), "不得結束別人的行程")
+                self.assertTrue(self.s.key_file.exists())
+            finally:
+                fake.shutdown()
+                fake.server_close()
+        for method, path, headers in _FakeHandler.seen:
+            self.assertNotIn("X-Companion-Key", headers)
+            self.assertNotIn(self.key, json.dumps(headers))
+            self.assertNotEqual(path, "/api/shutdown")
+
+    def test_stop_does_not_signal_foreign_pid_when_port_closed(self):
+        with socket.socket() as so:
+            so.bind(("127.0.0.1", 0))
+            closed_port = so.getsockname()[1]
+        self.write_info(closed_port, self.victim.pid)
+        p = run_cli("stop", "--dir", str(self.s.root), check=False)
+        self.assertEqual(p.returncode, 0)
+        self.assertTrue(json.loads(p.stdout)["already_stopped"])
+        self.assertIsNone(self.victim.poll(), "不得對非本工具的 pid 送 SIGTERM／SIGKILL")
+
+
+class CliIntegrationTests(unittest.TestCase):
+    """真的啟動背景伺服器，走完 start → push → 回饋 → read → stop。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="bvc-int-"))
+        self.dir = str(self.tmp / "session")
+        self.info = json.loads(run_cli("start", "--dir", self.dir).stdout)
+        self.port = self.info["port"]
+        self.key = Path(self.dir, "state", "key").read_text().strip()
+        self.base = f"http://127.0.0.1:{self.port}"
+        self.k = {"X-Companion-Key": self.key}
+
+    def tearDown(self):
+        run_cli("stop", "--dir", self.dir, check=False)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def push_options(self):
+        spec = {"question": "哪個版面？", "options": [
+            {"id": "a", "title": "單欄", "pros": ["好讀"]},
+            {"id": "b", "title": "雙欄", "sketch": "+--+--+\n|  |  |"}]}
+        return json.loads(run_cli("push", "--dir", self.dir, "--title", "版面比較", "--name", "layout",
+                                  "--options", "-", stdin=json.dumps(spec)).stdout)
+
+    def post_feedback(self, body, headers=None):
+        h = {"Content-Type": "application/json", **self.k, **(headers or {})}
+        return http("POST", self.base + "/api/feedback", h, json.dumps(body).encode())
+
+    def test_start_prints_loopback_url_and_private_state(self):
+        self.assertEqual(self.info["type"], "server-started")
+        self.assertTrue(self.info["url"].startswith(f"http://127.0.0.1:{self.port}/?key={self.key}"))
+        self.assertTrue(os.path.isabs(self.info["dir"]))
+        self.assertEqual(stat.S_IMODE(Path(self.dir, "state", "server.json").stat().st_mode), 0o600)
+        log_file = Path(self.dir, "state", "server.log")
+        if log_file.exists():
+            self.assertEqual(stat.S_IMODE(log_file.stat().st_mode), 0o600)
+        lsof = shutil.which("lsof")
+        if lsof:
+            out = subprocess.run([lsof, "-nP", f"-iTCP:{self.port}", "-sTCP:LISTEN"],
+                                 capture_output=True, text=True).stdout
+            self.assertIn(f"127.0.0.1:{self.port}", out)
+            self.assertNotIn(f"*:{self.port}", out)
+
+    def test_start_again_reuses_running_server(self):
+        again = json.loads(run_cli("start", "--dir", self.dir).stdout)
+        self.assertTrue(again.get("reused"))
+        self.assertEqual(again["port"], self.port)
+
+    def test_key_required_and_cookie_issued(self):
+        st, _, _ = http("GET", self.base + "/")
+        self.assertEqual(st, 403)
+        st, _, _ = http("GET", self.base + "/?key=wrong")
+        self.assertEqual(st, 403)
+        st, headers, body = http("GET", self.info["url"])
+        self.assertEqual(st, 200)
+        self.assertIn("送出給 Agent", body)
+        self.assertIn("HttpOnly", headers.get("Set-Cookie", ""))
+        self.assertIn("SameSite=Strict", headers.get("Set-Cookie", ""))
+        self.assertEqual(headers.get("X-Frame-Options"), "DENY")
+        self.assertIn("connect-src 'self'", headers.get("Content-Security-Policy", ""))
+        cookie = headers["Set-Cookie"].split(";")[0]
+        st, _, _ = http("GET", self.base + "/api/current", {"Cookie": cookie})
+        self.assertEqual(st, 200)
+
+    def test_bad_host_header_rejected(self):
+        st, _ = raw_get(self.port, f"/api/current?key={self.key}", host="evil.example:80")
+        self.assertEqual(st, 403)
+
+    def test_push_then_current_and_screen_content(self):
+        pushed = self.push_options()
+        self.assertEqual(pushed["screen"], "0001-layout.html")
+        self.assertTrue(pushed["server_running"])
+        st, _, body = http("GET", self.base + "/api/current", self.k)
+        cur = json.loads(body)
+        self.assertEqual((cur["id"], cur["title"], cur["comment"]), ("0001-layout.html", "版面比較", True))
+        st, _, body = http("GET", self.base + "/screen/0001-layout.html", self.k)
+        self.assertEqual(st, 200)
+        self.assertNotIn("bvc-meta", body)
+        self.assertEqual(body.count("選這個"), 2)
+        second = json.loads(run_cli("push", "--dir", self.dir, "--waiting").stdout)
+        self.assertEqual(second["screen"], "0002-screen.html")
+        cur = json.loads(http("GET", self.base + "/api/current", self.k)[2])
+        self.assertFalse(cur["comment"])
+
+    def test_path_traversal_and_dotfiles_blocked(self):
+        self.push_options()
+        files = Path(self.dir, "files")
+        (files / "ok.png").write_bytes(b"\x89PNG")
+        (files / ".hidden.png").write_bytes(b"x")
+        outside = self.tmp / "secret.png"
+        outside.write_bytes(b"secret")
+        (files / "link.png").symlink_to(outside)
+        st, _, _ = http("GET", self.base + "/files/ok.png", self.k)
+        self.assertEqual(st, 200)
+        cookie = f"bvc-{self.port}={self.key}"
+        for path in ("/screen/../state/key", "/screen/..%2Fstate%2Fkey", "/files/../state/key",
+                     "/files/..%2F..%2Fsecret.png", "/files/.hidden.png", "/files/link.png",
+                     "/screen/%2E%2E/state/server.json", "/files/", "/screen/"):
+            st, buf = raw_get(self.port, path, cookie=cookie)
+            self.assertEqual(st, 404, path)
+            self.assertNotIn(self.key.encode(), buf, path)
+
+    def test_feedback_roundtrip_and_read(self):
+        self.push_options()
+        empty = json.loads(run_cli("read", "--dir", self.dir).stdout)
+        self.assertEqual(empty["count"], 0)
+        st, _, _ = self.post_feedback({"screen": "0001-layout.html", "choices": ["b"],
+                                       "comment": "B 好，但標題大一點", "clicks": [{"choice": "a", "at": 1}, {"choice": "b", "at": 2}]})
+        self.assertEqual(st, 200)
+        got = json.loads(run_cli("read", "--dir", self.dir).stdout)
+        self.assertEqual(got["count"], 1)
+        self.assertEqual(got["latest"]["choices"], ["b"])
+        self.assertEqual(got["latest"]["comment"], "B 好，但標題大一點")
+        self.assertEqual([c["choice"] for c in got["latest"]["clicks"]], ["a", "b"])
+        data = json.loads(Path(self.dir, "state", "feedback.json").read_text())
+        self.assertIn("0001-layout.html", data["screens"])
+        run_cli("push", "--dir", self.dir, "--title", "下一題", "--markdown", "-", stdin="# 下一題\n內容")
+        self.assertEqual(json.loads(run_cli("read", "--dir", self.dir).stdout)["count"], 0)
+        allfb = json.loads(run_cli("read", "--dir", self.dir, "--all").stdout)
+        self.assertEqual(allfb["current"], "0002-screen.html")
+        self.assertEqual(len(allfb["screens"]["0001-layout.html"]), 1)
+
+    def test_read_wait_returns_when_feedback_arrives(self):
+        self.push_options()
+        proc = subprocess.Popen([sys.executable, str(SCRIPT), "read", "--dir", self.dir, "--wait", "10"],
+                                stdout=subprocess.PIPE, text=True)
+        time.sleep(0.8)
+        self.post_feedback({"screen": "0001-layout.html", "choices": ["a"], "comment": ""})
+        out, _ = proc.communicate(timeout=15)
+        self.assertEqual(json.loads(out)["latest"]["choices"], ["a"])
+
+    def test_read_wait_ignores_old_feedback_and_waits_for_new(self):
+        self.push_options()
+        self.post_feedback({"screen": "0001-layout.html", "choices": ["a"], "comment": "舊的"})
+        proc = subprocess.Popen([sys.executable, str(SCRIPT), "read", "--dir", self.dir, "--wait", "15"],
+                                stdout=subprocess.PIPE, text=True)
+        try:
+            time.sleep(1.5)
+            self.assertIsNone(proc.poll(), "已有舊回饋時不該立刻返回")
+            self.post_feedback({"screen": "0001-layout.html", "choices": ["b"], "comment": "新的"})
+            out, _ = proc.communicate(timeout=15)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+        got = json.loads(out)
+        self.assertEqual((got["count"], got["count_before_wait"], got["new_submission"]), (2, 1, True))
+        self.assertEqual(got["latest"]["comment"], "新的")
+
+    def test_read_wait_timeout_marks_no_new_submission(self):
+        self.push_options()
+        self.post_feedback({"screen": "0001-layout.html", "choices": ["a"]})
+        t0 = time.time()
+        got = json.loads(run_cli("read", "--dir", self.dir, "--wait", "1.2").stdout)
+        self.assertGreaterEqual(time.time() - t0, 1.0)
+        self.assertEqual((got["count"], got["new_submission"]), (1, False))
+
+    def test_feedback_rejections(self):
+        self.push_options()
+        st, _, _ = self.post_feedback({"screen": "0009-nope.html"})
+        self.assertEqual(st, 400)
+        st, _, _ = self.post_feedback({"screen": "../state/key"})
+        self.assertEqual(st, 400)
+        st, _, _ = self.post_feedback({"screen": "0001-layout.html"}, {"Origin": "http://evil.example"})
+        self.assertEqual(st, 403)
+        st, _, _ = http("POST", self.base + "/api/feedback", {**self.k, "Content-Type": "text/plain"}, b"{}")
+        self.assertEqual(st, 415)
+        st, _, _ = http("POST", self.base + "/api/feedback", {"Content-Type": "application/json"},
+                        json.dumps({"screen": "0001-layout.html"}).encode())
+        self.assertEqual(st, 403)
+        big = json.dumps({"screen": "0001-layout.html", "comment": "x" * 70000}).encode()
+        st, _, _ = http("POST", self.base + "/api/feedback", {**self.k, "Content-Type": "application/json"}, big)
+        self.assertEqual(st, 413)
+
+    def test_status_stop_releases_port_and_restart_reuses_port(self):
+        self.assertEqual(run_cli("status", "--dir", self.dir).returncode, 0)
+        stopped = json.loads(run_cli("stop", "--dir", self.dir).stdout)
+        self.assertTrue(stopped["port_released"])
+        self.assertFalse(vc.port_open(self.port))
+        self.assertEqual(run_cli("status", "--dir", self.dir, check=False).returncode, 1)
+        self.assertFalse(Path(self.dir, "state", "key").exists())
+        again = json.loads(run_cli("start", "--dir", self.dir, "--port", str(self.port)).stdout)
+        self.assertEqual(again["port"], self.port)
+        self.key = Path(self.dir, "state", "key").read_text().strip()
+
+
+class IdleTimeoutTests(unittest.TestCase):
+    def test_idle_timeout_stops_and_keeps_port_for_restart(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bvc-idle-"))
+        d = str(tmp / "s")
+        try:
+            info = json.loads(run_cli("start", "--dir", d, "--idle-minutes", "0.01").stdout)
+            deadline = time.time() + 10
+            while time.time() < deadline and vc.port_open(info["port"]):
+                time.sleep(0.2)
+            self.assertFalse(vc.port_open(info["port"]))
+            time.sleep(0.3)
+            stopped = json.loads(Path(d, "state", "stopped.json").read_text())
+            self.assertEqual(stopped["reason"], "idle timeout")
+            again = json.loads(run_cli("start", "--dir", d).stdout)  # 沒指定埠 → 沿用上次
+            self.assertEqual(again["port"], info["port"])
+        finally:
+            run_cli("stop", "--dir", d, check=False)
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_idle_restart_keeps_key_and_old_cookie_reconnects(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bvc-idle2-"))
+        d = str(tmp / "s")
+        try:
+            info = json.loads(run_cli("start", "--dir", d, "--idle-minutes", "0.01").stdout)
+            key = Path(d, "state", "key").read_text().strip()
+            port = info["port"]
+            st, headers, _ = http("GET", info["url"])  # 使用者先打開過分頁，拿到 cookie
+            self.assertEqual(st, 200)
+            cookie = headers["Set-Cookie"].split(";")[0]
+            deadline = time.time() + 10
+            while time.time() < deadline and vc.port_open(port):
+                time.sleep(0.2)
+            self.assertFalse(vc.port_open(port))
+            time.sleep(0.3)
+            self.assertTrue(Path(d, "state", "key").exists(), "閒置停止不該刪金鑰")
+            again = json.loads(run_cli("start", "--dir", d).stdout)
+            self.assertEqual(again["port"], port)
+            self.assertEqual(Path(d, "state", "key").read_text().strip(), key)
+            self.assertEqual(again["url"], info["url"])
+            st, _, body = http("GET", f"http://127.0.0.1:{port}/api/current", {"Cookie": cookie})
+            self.assertEqual(st, 200, "舊分頁的 cookie 應能接回")
+            self.assertIn("id", json.loads(body))
+        finally:
+            run_cli("stop", "--dir", d, check=False)
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class HelpTests(unittest.TestCase):
+    def test_help_for_every_subcommand(self):
+        self.assertIn("127.0.0.1", run_cli("--help").stdout)
+        for sub in ("start", "serve", "push", "read", "status", "stop"):
+            self.assertEqual(run_cli(sub, "--help").returncode, 0, sub)
+
+    def test_push_requires_title_and_source(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bvc-push-"))
+        try:
+            p = run_cli("push", "--dir", str(tmp), "--markdown", "-", stdin="x", check=False)
+            self.assertNotEqual(p.returncode, 0)
+            p = run_cli("push", "--dir", str(tmp), "--title", "t", check=False)
+            self.assertNotEqual(p.returncode, 0)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_BRAINSTORM_TESTS_TEST_VISUAL_COMPANION_PY_9B4E03AE02
 
 test -f "{{SYNC_ROOT}}/skills/brainstorm/SKILL.md" && echo "brainstorm installed for Codex, Claude, and AntiGravity"
 ````
