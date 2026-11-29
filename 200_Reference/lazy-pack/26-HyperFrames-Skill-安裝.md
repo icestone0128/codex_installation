@@ -1042,7 +1042,7 @@ more, and both A-level errors of that day's audit came from them, so they were r
 | `text-effects.md` | short page: the 24 effect IDs as storyboard vocabulary, 13 marked as registry components; no third-party installer | registry components (`typewriter`, `soft-blur-in`, …) |
 | `css-patterns.md` | short page: marker modes mapped to registry items | registry `marker-highlight`, `hw-*`, `strikethrough-replace` |
 | `typography.md` | short page: video type sizes, pairing, dark-ground compensation, OpenType for data; the Google Fonts query script dropped (still in upstream `3c7e2f364`) | `look.md`, `spec.md` BANNED line, `format.md`, `types/data.md` |
-| `transitions/catalog.md`, `transitions/css-*.md` | short pages: category to registry `transitions-*` showcase block, porting gotchas; each `css-*.md` is a pointer | registry `transitions-*` blocks |
+| `transitions/catalog.md` (the 13 `transitions/css-*.md` pointers were moved to the Trash on 2026-11-29, Arry) | short page: category to registry `transitions-*` showcase block, porting gotchas | registry `transitions-*` blocks |
 | `html-in-canvas-patterns.md` | kept sections: run-time capture-marker detection, capture with `try/catch`, MP4 frame check, the WebGL upload fix for blocks that call `gl.texElementImage2D` (absent in Chrome 158; measured with `vfx-magnetic`); effect catalog replaced by a registry block table | registry `html-in-canvas` blocks, `docs/guides/html-in-canvas.mdx`, `docs/guides/vfx-chain.mdx` |
 | `transitions.md` | kept sections: multi-scene animation rules, CSS and shader mixing, shader capture CSS rules with the html2canvas note | `motion.md`, `docs/packages/shader-transitions.mdx` |
 | `audio-reactive.md`, `dynamic-techniques.md` | kept sections, condensed: data format, sampling, gotchas; caption energy table and music captions | upstream `media-use` (not installed), registry `beat-*` and `caption-*` |
@@ -55852,7 +55852,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/cat
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/catalog.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CATALOG_MD_8B3D648A44'
 # CSS 轉場對照（本機短頁）
 
-> 本機短頁（2026-11-29 改寫）：這份與同資料夾的 13 個 `css-*.md` 原本是上游 `3c7e2f364` 的 CSS 轉場範例集（每一類附 GSAP 程式）。上游在 `211e0adbe`（2026-06-14）搬走、`688229314`（2026-10-21）刪除；同一批轉場現在是 registry 的 13 個 `transitions-*` 展示 block，每個 block 是一支示範片，裡面就是可用的程式。何時用哪種轉場見 `../motion.md`〈Transitions with a cause〉，shader 轉場與建置規則見 [../transitions.md](../transitions.md)。
+> 本機短頁（2026-11-29 改寫）：這份原本與同資料夾的 13 個 `css-*.md`（2026-11-29 只剩指標後已移到垃圾桶，對照都在下表）是上游 `3c7e2f364` 的 CSS 轉場範例集（每一類附 GSAP 程式）。上游在 `211e0adbe`（2026-06-14）搬走、`688229314`（2026-10-21）刪除；同一批轉場現在是 registry 的 13 個 `transitions-*` 展示 block，每個 block 是一支示範片，裡面就是可用的程式。何時用哪種轉場見 `../motion.md`〈Transitions with a cause〉，shader 轉場與建置規則見 [../transitions.md](../transitions.md)。
 
 ## 類別對照
 
@@ -55886,110 +55886,6 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/catalog.md" <<'AG
 - 不要做：star iris（多邊形內插會壞）、tilt-shift（CSS 做不到局部模糊）、CSS 畫的 lens flare（看得出是一個形狀）、hinge／door（變形太快）。
 - 重複的幾何圖樣（整齊的磚格、蜂巢、均勻點陣）看起來廉價；不規則的雜訊比較好。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CATALOG_MD_8B3D648A44
-
-# hyperframes/references/transitions/css-3d.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-3d.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-3d.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_3D_MD_41737C4220'
-# 3D 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 3D 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-3d`：`npx hyperframes add transitions-3d`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_3D_MD_41737C4220
-
-# hyperframes/references/transitions/css-blur.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-blur.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-blur.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_BLUR_MD_9CC6FDDE5B'
-# Blur 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Blur 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-blur`：`npx hyperframes add transitions-blur`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_BLUR_MD_9CC6FDDE5B
-
-# hyperframes/references/transitions/css-cover.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-cover.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-cover.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_COVER_MD_BDB8A4DDAA'
-# Cover 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Cover 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-cover`：`npx hyperframes add transitions-cover`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_COVER_MD_BDB8A4DDAA
-
-# hyperframes/references/transitions/css-destruction.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-destruction.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-destruction.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_DESTRUCTION_MD_D813343A78'
-# Destruction 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Destruction 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-destruction`：`npx hyperframes add transitions-destruction`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_DESTRUCTION_MD_D813343A78
-
-# hyperframes/references/transitions/css-dissolve.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-dissolve.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-dissolve.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_DISSOLVE_MD_E36B4B8C36'
-# Dissolve 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Dissolve 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-dissolve`：`npx hyperframes add transitions-dissolve`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_DISSOLVE_MD_E36B4B8C36
-
-# hyperframes/references/transitions/css-distortion.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-distortion.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-distortion.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_DISTORTION_MD_9ABF7EAF59'
-# Distortion 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Distortion 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-distortion`：`npx hyperframes add transitions-distortion`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_DISTORTION_MD_9ABF7EAF59
-
-# hyperframes/references/transitions/css-grid.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-grid.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-grid.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_GRID_MD_59594DE626'
-# Grid 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Grid 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-grid`：`npx hyperframes add transitions-grid`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_GRID_MD_59594DE626
-
-# hyperframes/references/transitions/css-light.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-light.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-light.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_LIGHT_MD_3B508B0EAC'
-# Light 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Light 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-light`：`npx hyperframes add transitions-light`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_LIGHT_MD_3B508B0EAC
-
-# hyperframes/references/transitions/css-mechanical.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-mechanical.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-mechanical.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_MECHANICAL_MD_743C8A3B8B'
-# Mechanical 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Mechanical 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-mechanical`：`npx hyperframes add transitions-mechanical`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_MECHANICAL_MD_743C8A3B8B
-
-# hyperframes/references/transitions/css-other.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-other.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-other.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_OTHER_MD_E249EF0235'
-# Other 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Other 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-other`：`npx hyperframes add transitions-other`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_OTHER_MD_E249EF0235
-
-# hyperframes/references/transitions/css-push.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-push.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-push.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_PUSH_MD_37773B4069'
-# Push 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Push 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-push`：`npx hyperframes add transitions-push`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_PUSH_MD_37773B4069
-
-# hyperframes/references/transitions/css-radial.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-radial.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-radial.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_RADIAL_MD_C6A75ECE32'
-# Radial / Shape 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Radial / Shape 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-radial`：`npx hyperframes add transitions-radial`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_RADIAL_MD_C6A75ECE32
-
-# hyperframes/references/transitions/css-scale.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-scale.md")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/css-scale.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_SCALE_MD_86811B8F9D'
-# Scale / Zoom 轉場（本機短頁）
-
-> 本機短頁（2026-11-29）：原本是上游 `3c7e2f364` 的 Scale / Zoom 類 CSS 轉場範例，上游已刪除。現在的實作在 registry 展示 block `transitions-scale`：`npx hyperframes add transitions-scale`，讀它的 HTML 找需要的 tween。類別總表與搬程式時要守的事見 [catalog.md](catalog.md)。
-AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSITIONS_CSS_SCALE_MD_86811B8F9D
 
 # hyperframes/references/types/3d.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/types/3d.md")"
@@ -56636,19 +56532,19 @@ You can also **write custom GLSL shaders from scratch** — any fragment shader 
 
 | Category                         | Patterns                                                                                         |
 | -------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Push / slide (css-push.md)       | Push slide, vertical push, elastic push, squeeze                                                 |
-| Scale / zoom (css-scale.md)      | Zoom through, zoom out, scale-up swap                                                            |
-| Radial / clip (css-radial.md)    | Circle iris, diamond iris, diagonal split                                                        |
-| 3D (css-3d.md)                   | 3D card flip, hinge door                                                                         |
-| Blur (css-blur.md)               | Crossfade, blur crossfade, focus pull                                                            |
-| Dissolve (css-dissolve.md)       | Color dip (gap-to-black), staggered color blocks (2-block, 5-block)                              |
-| Cover (css-cover.md)             | Horizontal blinds, vertical blinds (variable strip counts: 6 / 12 / 20)                          |
-| Light (css-light.md)             | Light leak overlays, overexposure burn, film burn                                                |
-| Distortion (css-distortion.md)   | Glitch (CSS — RGB layer jitter), chromatic aberration, ripple                                    |
-| Mechanical (css-mechanical.md)   | Shutter (two-half), clock wipe (9-point rotating wedge)                                          |
-| Grid (css-grid.md)               | Grid dissolve (12 or 120 cells), grid pixelate wipe                                              |
-| Destruction (css-destruction.md) | Page burn (SVG clip-path + canvas char rim)                                                      |
-| Other (css-other.md)             | VHS tape (strip-based seeded jitter), gravity drop, morph circle, blur through, directional blur |
+| Push / slide (`transitions-push`)       | Push slide, vertical push, elastic push, squeeze                                                 |
+| Scale / zoom (`transitions-scale`)      | Zoom through, zoom out, scale-up swap                                                            |
+| Radial / clip (`transitions-radial`)    | Circle iris, diamond iris, diagonal split                                                        |
+| 3D (`transitions-3d`)                   | 3D card flip, hinge door                                                                         |
+| Blur (`transitions-blur`)               | Crossfade, blur crossfade, focus pull                                                            |
+| Dissolve (`transitions-dissolve`)       | Color dip (gap-to-black), staggered color blocks (2-block, 5-block)                              |
+| Cover (`transitions-cover`)             | Horizontal blinds, vertical blinds (variable strip counts: 6 / 12 / 20)                          |
+| Light (`transitions-light`)             | Light leak overlays, overexposure burn, film burn                                                |
+| Distortion (`transitions-distortion`)   | Glitch (CSS — RGB layer jitter), chromatic aberration, ripple                                    |
+| Mechanical (`transitions-mechanical`)   | Shutter (two-half), clock wipe (9-point rotating wedge)                                          |
+| Grid (`transitions-grid`)               | Grid dissolve (12 or 120 cells), grid pixelate wipe                                              |
+| Destruction (`transitions-destruction`) | Page burn (SVG clip-path + canvas char rim)                                                      |
+| Other (`transitions-other`)             | VHS tape (strip-based seeded jitter), gravity drop, morph circle, blur through, directional blur |
 | Rejected                         | Star iris, tilt-shift, lens flare (don't use — non-CSS-realistic)                                |
 
 ### Timing presets
