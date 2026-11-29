@@ -8,7 +8,7 @@
 - 外部教材整合（11-17，commit bba92da）：`parallelization-strategy.md` 補三層隔離（子代理／組隊／worktree）與 worktree 陷阱，`subagent-strategy.md` 補委派交代清單，`coding-standards.md` 補〈先講假設，再動手〉，`agent-guardrails.md` 補〈Hook design principles〉，`codex-skill-creator` 補三條寫作規則，`startup-sync`／`shutdown-sync` 加第 0 步先列清單；LazyPack 09／10／11／16 已重建。實測：`.worktreeinclude` 會把未追蹤檔帶進 `claude --worktree`（2.1.311）、Codex `spawn_agent` 預設帶整段主線（0.169.0）。教材建議子代理改用較便宜的模型，Arry 決定維持 Opus（11-17）。
 - 資安（10-31）：全部 commit 與資料層複核完成，報告在 `100_Todo/archive/security-audit/`（不進 Git）；機密掃描器第十三輪（11-01）補三段點號密碼、10–19 字元亂碼 key、純字母 key，1 MB 分隔符長行 15 秒→0.7 秒；回歸 411／411，16 個 repo 實檔新舊比對 0 增 0 減，共用 hook。11-25 `status` 加 hook 執行權限檢查（`not-executable` 會 exit 1），回歸 415／415。
 - Drive 上的 git（11-24～25）：`startup-sync/scripts/git_index_guard.py` 會把 Drive 停在 `.lock` 檔名的 git 檔改名回去（`GIT_LOCK`），startup／shutdown-sync 也會跑 `commit_secret_scan.py status`。18 個 repo 的 22 個 lock 已修好，89 個 skill 腳本、54 個 hook 的執行權限已補回。比較報告 `codex_symlink/memories/archive/2026-11-24-drive-git-lock-殘留比較報告.md`。
-- 全域 skills 103 個、Codex 可見 98 項；LazyPack 60 項，0 version pin。
+- 全域 skills 96 個、Codex 可見 91 項（11-29，description 都沒被截斷）；LazyPack 64 份序號文件，0 version pin。
 - LazyPack 去識別化（11-12，commit 3ff409c）：`Arry` 從 167 處降到 33 處，只剩 Item 09 的範例名稱「Arry 助手」；skill 主版本改成中性說法，視覺筆記的個人風格（簽名、作品集）移到私有的 `knowledge/visual-note-style-profile.yaml`，skill 會優先讀它。
 - 聲音路由（11-01 定案）：三條路線與引擎順序只寫在 `knowledge/聲音生成路由.md`。`voice-reply` 0.4.8：性別必填、克隆輸出不印私人 voice ID、機密克隆只跑標記本機的 runner、走到 ElevenLabs 先 exit 3 問 Arry；11-13 加 `--breeze-speaker-boost`；11-14 加〈Misread Words〉念錯字的讀音換字（只改送給引擎的文字、字幕留原字、依引擎記進 `knowledge/讀音換字表.md`），短劇與影片處理都指向它；11-15 補不帶提示詞聽寫與交付前專門聽換字表記過的字；11-17 定案交付前專門聽與先查表都只算〈本機紀錄〉，其他團隊的紀錄只當候選。11-17 也依 11-16 提案補 `media-asset-kit` 0.6.2（歌詞讀音看整個詞條、辭典台灣音和大陸預設不同就先換同音字）、讀音換字表收上游四筆、路由檔第 3 行改指向 skill。
 - AI 影片新手課第 1–5 集都已改寫整合（11-14 第 1–3 集 commit 3f94c68、a371799；11-15 第 4–5 集 commit 9fbdf02、fd28b2e、adc810a）：`local-ai-short-film` 0.16.1（〈審片與發布前的補充〉、`licenses-and-limits.md`〈公開前逐項查核〉）、`media-asset-kit` 0.6.1（〈教材歌與修字的補充〉）；和現行規則衝突的四項 11-15 都由 Arry 決定並寫入（剪鏡尾條件、念錯修法真人錄排在 Ming 前、道具字首幀畫、局部重唱先整段換再只換人聲）。全新 Agent 驗收六輪加總複查，1 高 5 中 10 低全部修正。
@@ -17,10 +17,11 @@
 - 去人聲對白底軌（`media-asset-kit` 0.5.0 起，11-13）：`scripts/vocal_bed.py` 預設高品質分離、整段共用一條伴奏、要留的人聲依時間窗疊回並補償廣播式壓低；說明在 `references/dialogue-bed.md`。
 - 唱詞歌（`media-asset-kit`）：先要有付費 Suno（免費方案等於沒有，11-01 定案）；有 Kie.ai key 走 `kie_suno.py`（11-06 起可 `replace` 局部重唱；11-17 修好 4 個低級，下載檔名改成 `<歌名>+<tag>_vN`），沒有 key 才代操作網頁；沒有付費 Suno 依營利選 YuE2／ACE-Step。尚無 Kie key。YuE2 在 Windows 標準 runtime 要另外下載約 3.96 GB，先問（11-11）。
 - 短劇（`local-ai-short-film` 0.16.2，11-16 上游比對補混音 loudnorm、讀音檢查盲點與句首 AI；`rap-battle` 0.2.2）：Mac 上的上游副本 11-15 fetch 到 `82022cf`，工作目錄仍停在舊版 `0bd9a71`（runtime 不自動追 head，讀新文件用 `git show origin/HEAD:<路徑>`）。DJ 重念工具第九版（`rap-battle` 的 `scripts/dj_redo.py`）11-13 納入正式版，Arry 決定修到這版為止，剩 2 個低級為選做；草稿與驗收在 `100_Todo/drafts/dj-align-refresh/v9/`。換角色／換頭除了 Windows＋NVIDIA 本機 runtime，Mac mini 也能經 `media-asset-kit` 的 `h3_upstream.py h3_edit` 跑（11-26）；Colab 開機前估算、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab 都已納入；片資料夾有 `battle.json` 時走 `rap-battle`（Item 60）。
-- 清理（11-12、11-13、11-14）：三次清單都在 `100_Todo/archive/cleanup/`（不進 Git，要從垃圾桶還原時查這裡）。垃圾桶還沒清空（約 2 GiB 加 11-14 的 26 項），要永久刪由 Arry 自己清。11-15 這次工作的備份 24 項（`.bak.20261115-204343`／`-210412`／`-211657`／`-213016`／`-213212`／`-215835`／`-220019`）在 `backups/`，7 天後自動清；11-17 一整天的備份（`.bak.20261117-*`，含外部教材整合、11-16 提案、kie_suno 修正與 vault 鏡像）也都在 `backups/`。
+- 清理：11-12～14 的清單在 `100_Todo/archive/cleanup/`（不進 Git，要從垃圾桶還原時查這裡）。11-29 Arry 指示刪掉全部備份：`codex_symlink/backups` 760 項移到雲端硬碟垃圾桶（30 天內可救回；週六排程正在用的 1 份保留），對話暫存與 `__pycache__` 一併清掉。`codex_symlink` 不在 Git，這之前的技能改動已沒有備份可退，只能從 LazyPack 的 Git 紀錄找公開技能的舊版。
 - Colab：11-14 `colab check` 仍是 0.00 單元（10-24 也是 0），免費單元可能沒推送到帳號；本機 Colab CLI 0.7.5，有 0.8.0 可更新（每週更新會處理）。
 - Firestore：`codex-4e80b` deny-all；本 repo `firebase use codex-4e80b`。`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
-- 排程：上游追蹤週一／三／五 06:00、每週日工具更新（11-08 跑完 0 失敗）。chezmoi 與 Python bridge 正常；MCP 設定 13 個（11-27 加 Blender；含需要登入、沒在用的 claude.ai Microsoft 365，Arry 11-27 決定不移除、需要時自己操作；門檻 12 個是建議值）。
+- 排程（11-29 改）：週一 mathruffian、週三外部教材、週五 Engineering Methods，每次都做深度核對（`upstream-refresh` 0.3.0，輪替紀錄在 `knowledge/upstream-audit-ledger.json`）；週六 06:00 `skill-selfcheck` 檢查沒有上游的技能＋`media-asset-kit`；週日 06:00 每週更新（含本機工具 HyperFrames CLI）接著跑 `vendor`、`extra` 上游核對。所有排程有變更就 commit 並推送（Arry 11-29）。chezmoi 與 Python bridge 正常；MCP 13 個（含需要登入、沒在用的 claude.ai Microsoft 365，Arry 11-27 決定不移除；門檻 12 個是建議值）。
+- 11-28～29 技能補齊：film_mac 自審 22 個 bug、簡報／聲音／影像第二輪 18 項、`code-animation-video` 0.8.0 改照 HyperFrames 現行解說片流程、`voice-coach` 2.5.2 同學姓名不另外排除（不公開，Arry 決定）。逐項紀錄在 Obsidian〈全域 Skills 同步〉與駕駛艙。
 
 - Mac mini 本機模型（11-25～26）：十四個 Mac 本機元件全部接進 `media-asset-kit` 0.20.0 與 `local-ai-short-film` 0.23.0（Ming、Drama 3、Breeze TTS 2、Music 3、YuE2、ACE-Step、Qwen 生圖改圖、放大、H3 GGUF＋DMAD、`h3motion` 白模與動作／換角色 LoRA、`h3facerefine`、`vcswap`、`loratrain`）；上游 H3 工具經 `h3_upstream.py`、換字經 `vc_swap_mac.py` 原封不動地跑，ComfyUI 的 MPS 問題由 `comfy_mac_compat.py` 修補。11-26 晚加 `film_mac.py`：一個指令原封不動跑上游 `make_film.py`／`make_battle.py`（三鏡短片、對決迷你場、兩人白模都實測過；`rap-battle` 0.3.0 加 Mac 本機路線）。LazyPack 53 號新增〈Apple Silicon Mac 本機元件〉、50 號補 Mac 本機做片、60 號補 Mac 本機對決。踩坑：ad_hoc note `20261126-184200-Mac跑NVIDIA寫的AI工具的五個坑.md`；實測紀錄 `100_Todo/drafts/mac-mini-local-models/`（不進 Git）。
 - 本機整合：Excalidraw 官方遠端 MCP 已接三 Agent；Heptabase Explainer Studio CLI 已安裝，LazyPack Item 02 含兩者安裝步驟與安裝器。使用限制、實測與跨機待驗事項見專案駕駛艙。
@@ -28,6 +29,8 @@
 ## Next action
 
 - **11-29 週日排程（每週更新＋上游 vendor／extra 深度核對）待 Arry 決定**：① 已完成（11-29 07:52 Arry 同意後重跑 `doc-to-md` 的 `install.sh`，正式指令的腳本與主版本一致，palette／CMYK 掃描 PDF 經 `doc-to-md` 實測兩頁都辨識正確）；② `knowledge/我的工具清單.md` 拿掉 anydoc「已安裝 v0.2.4」並補「`--ocr hosted` 會上傳整份 PDF」；③ NotebookLM 預設帳號是 protected 模式，排程 refresh 要改 file 模式或限桌面登入後跑；④ `weekly-update-check` 報告加一行提醒 uv 升級後跑一次 `nlm login --check`；⑤ brainstorm 的 visual companion 改寫本機輕量版或改用 `report-page`；⑥ `code-animation-video` 收上游純 Python 音效引擎、`audio_probe.py` 加強拍偵測、`hf_cli.py` 先擋 `data-duration="2s"`；⑦ HyperFrames 12 個上游已刪的舊參考檔改短頁；⑧ speak-human-tw 改規則後跑 42 條評測、回報上游 4 處寫錯（對外發布要同意）。HyperFrames CLI 下一版若含 #8364／#9036／#9035，下次 vendor 排程收掉三則暫時註記。報告在 `100_Todo/drafts/上游深度核對/20261129-vendor/`、`20261129-extra/`。
+
+- **週六 `skill-selfcheck` 第一次執行（11-29 07:45 手動起跑，進行中）**：跑完後確認它把 `image-generator`、`gemini-free-api`、`audio-to-md` 的改動同步到 LazyPack 並 commit；報告在 `100_Todo/drafts/技能自我檢查/20261129/`。這個排程沒有指定模型，要在 app 設成 `claude-opus-5-5`（工具改不了）。
 
 - **YuE 流程改用 ACE-Step 跑通（11-27 上午）**：照上游 Plan C（`ace_song.py`→`pick_song.py`→`song/`），對決迷你場與單首歌都在 Mac 跑通；新增 `film_mac_tools/ace_song.py`、`film_mac.py tool` 可在單首歌資料夾跑生歌挑歌工具。坑與實測在 `rap-battle`〈歌〉與 `100_Todo/backlog.md`。
 - **上游踩坑逐條對照與剩餘實測（11-27 早上完成）**：12 個上游影像 repo 的踩坑紀錄 516 條逐條對照，部分 66、缺 12 全部補進 skill（`media-asset-kit` 0.20.2、`local-ai-short-film` 0.23.2、`code-animation-video` 0.5.2、`rap-battle` 0.4.3、影片處理與製作）；可在 Mac 跑的實測全部跑完（原尺寸 H3 一鏡 1903 秒、聽寫 A/B 判定一致、借字可行要人聽等），明細在 `100_Todo/backlog.md`〈上游踩坑紀錄逐條對照與剩餘實測〉。等 Arry 決定：49 鏡原尺寸要不要整晚跑（估 14–26 小時）；Keynote 點播之後再看。
@@ -50,4 +53,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-27 08:35，Claude（Opus 5.5），device=Mac-mini；影片相關 skill 測試全過（短片 211、影片處理 53、對決 87、解說動畫 13），quick_validate 6 個通過；LazyPack 內嵌同步與驗證見本次 commit；上游字面比對只剩授權署名。
+- 2026-11-29 08:05，Claude（Opus 5.5），device=Mac-mini；`code-animation-video` 123、`upstream-refresh` 10、`voice-coach` 5 個測試通過，`voice-coach` check OK；全技能衛生掃描 0 錯誤；Codex 技能清單 91 項無截斷；LazyPack Item 26、51 逐技能比對一致、0 version pin；懶人包與 Arry 助手鏡像 `diff -qr` 一致（11-29 01:58）。
