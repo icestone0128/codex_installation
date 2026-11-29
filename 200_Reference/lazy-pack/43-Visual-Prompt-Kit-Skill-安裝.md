@@ -623,7 +623,8 @@ Netlify／Firebase／GitHub Pages 部署即公開，同意閘門必須在**部�
 - `scripts/validate_carousel_outline.py`：驗證第 2 關逐張文本大綱的共同五欄位；低密度
   另驗證六段結構中的 `### 1. 文本內容`。
 - `scripts/validate_carousel_prompt_plan.py`：驗證內部提示詞計畫與文本大綱的張次完全對應。
-- `scripts/validate_image_aspect.py`：驗證正式圖片的實際像素比例；高密度輪播固定 4:5。
+- `scripts/validate_image_aspect.py`：驗證正式圖片的實際像素比例（PNG、JPEG、WebP）；高密度輪播固定 4:5。旁邊裝了
+  `image-generator` 時直接交給它的同名腳本（唯一實作），沒裝時用內建的同等版本。
 - `scripts/validate_carousel_approvals.py`：正式生圖前驗證任務的前三次使用者確認。
 - `scripts/validate_cover_workflow.py`：驗證 Cover 封面保有風格、圖面示意與最終 Prompt 三道確認關卡。
 - `scripts/validate_cover_approvals.py`：正式生圖前驗證 Cover 的三次使用者確認。
@@ -1274,6 +1275,10 @@ scripts/validate_image_aspect.py --ratio 4:5 assets/images/slide-*.png
 不要展示圖或成品時，不進行任何圖片交棒。
 
 由 `image-generator` 決定實際使用哪個 Agent 的生圖路線（Claude 沒有內建生圖工具時走它的 `codex_image.py`）。
+走 `codex_image.py` 的正式圖一律帶 `--approval <類型>:<確認紀錄>`（`cover`、`carousel`、`concept-card`、
+`high-density-knowledge-card`、`landing-page`、`infographic`），它會用本 skill 的 `validate_*_approvals.py --during-generation`
+再驗一次，沒 PASS 就不呼叫引擎；交棒時「正式生圖」改成 `in-progress` 仍可逐張生成，改成 `done` 後就會擋下。圖面示意不帶。
+確認紀錄每個關卡只能有一行狀態：要改狀態就改那一行，不要在後面追加新的一行；同一關卡出現兩行以上時，6 支 `validate_*_approvals.py` 一律擋下並列出是哪一關（避免後面追加的 `revoked`、`done` 被前一行蓋過）。紀錄檔開頭有 UTF-8 BOM 也讀得到。
 本 skill 不指定 provider、不要求 API key、不自行建立生圖腳本；交出的每張正式圖都要求下游照
 `image-generator/references/ai-image-record.md` 寫 AI 圖紀錄。
 
@@ -3393,7 +3398,7 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/placements/infographic.
 PLATE RULES: text-free background only. No letters, numbers, words, labels, logos, watermarks, signatures, charts, graphs, axes, tick marks, tables, maps, UI elements, or screen, poster or device mockups. Keep the reserved zones calm and empty for overlay text.
 ```
 
-- 底圖像素要等於畫布：Claude 用 `codex_image.py --size <寬>x<高> --record`；其他路線存檔後量尺寸，不符就重生。
+- 底圖像素要等於畫布：Claude 用 `codex_image.py --size <寬>x<高> --record --approval infographic:briefs/infographic-approval-log.md`；其他路線存檔後量尺寸，不符就重生。
 - 底圖要有 AI 圖紀錄（image-generator 的 `references/ai-image-record.md`）；疊字時 `--plate` 會核對紀錄和圖檔對得上、提示詞帶了上面那段。底圖是使用者自己的圖時加 `--user-plate`。
 - 驗收時看底圖本身：沒有任何字、數字、假長條或座標刻度；有就重生，不靠疊字蓋掉。
 - baked 成品同樣要有 AI 圖紀錄，提示詞要逐字列出每個區塊的 `text` 與 `items`。
@@ -3440,7 +3445,7 @@ python-tools-python <skill>/scripts/validate_infographic.py <任務>/infographic
 
 - 共用步驟：同一份 spec、確認紀錄、CLI 與驗收。
 - Codex adapter：底圖用原生生圖，存檔後用 `ai_image_record.py write` 補紀錄（提示詞含禁項段）。
-- Claude adapter：底圖用 `codex_image.py --size <寬>x<高> --record`；用 Bash 跑驗證，用 Read 看底圖、原尺寸與縮圖。
+- Claude adapter：底圖用 `codex_image.py --size <寬>x<高> --record --approval infographic:briefs/infographic-approval-log.md`（確認紀錄沒 PASS 時不生圖）；用 Bash 跑驗證，用 Read 看底圖、原尺寸與縮圖。
 - AntiGravity adapter：底圖用原生生圖，存檔後補紀錄。
 - Fallback：引擎不能用時照 image-generator 先問使用者；沒有核准的底圖時只交原生草稿並寫明不是正式成品。
 - Verification：驗收由同一份數據與實際畫面決定，不因Agent不同降低標準。
@@ -4946,7 +4951,7 @@ from pathlib import Path
 REQUIRED_APPROVALS = ("首張展示提案", "文本大綱", "全套提示詞")
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="驗證輪播圖卡是否已完成前三道使用者確認，可進入正式生圖。"
     )
@@ -4955,7 +4960,13 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help="任務的 briefs/approval-log.md 路徑。",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--during-generation",
+        action="store_true",
+        help="正式生圖進行中再核對一次（image-generator 的 codex_image.py --approval 用）："
+        "「正式生圖」是 not-started 或 in-progress 都算通過，done 仍擋下。",
+    )
+    return parser.parse_args(argv)
 
 
 def approval_status(content: str, label: str) -> str | None:
@@ -4963,13 +4974,26 @@ def approval_status(content: str, label: str) -> str | None:
     return match.group(1) if match else None
 
 
-def main() -> int:
-    approval_log = parse_args().approval_log
+def duplicated_labels(content: str, labels) -> list[str]:
+    """Labels written on more than one '- label：' line. An appended second line (for example a later
+    revoked or done) would otherwise be ignored by approval_status, so the log must hold exactly one."""
+    return [label for label in labels if len(re.findall(rf"(?m)^- {re.escape(label)}：", content)) > 1]
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    approval_log = args.approval_log
     if not approval_log.is_file():
         print(f"無法正式生圖：找不到確認紀錄：{approval_log}")
         return 1
 
-    content = approval_log.read_text(encoding="utf-8")
+    content = approval_log.read_text(encoding="utf-8-sig")   # a BOM must not hide the first label
+    duplicated = duplicated_labels(content, (*REQUIRED_APPROVALS, "正式生圖"))
+    if duplicated:
+        print("無法正式生圖：確認紀錄裡以下關卡出現不只一行，請只保留一行目前狀態：")
+        for label in duplicated:
+            print(f"- {label}")
+        return 1
     incomplete = [
         label
         for label in REQUIRED_APPROVALS
@@ -4982,7 +5006,8 @@ def main() -> int:
         return 1
 
     final_status = approval_status(content, "正式生圖")
-    if final_status != "not-started":
+    allowed = ("not-started", "in-progress") if args.during_generation else ("not-started",)
+    if final_status not in allowed:
         print(
             "無法啟動新的正式生圖交棒："
             f"「正式生圖」目前狀態為 {final_status or '缺少狀態'}。"
@@ -5416,7 +5441,7 @@ V2_REQUIRED_APPROVALS = ("視覺隱喻方案", "風格與圖面示意", "最終 
 LEGACY_REQUIRED_APPROVALS = ("風格錨點", "視覺隱喻方案", "最終 Concept Card Prompt")
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="驗證 Concept Card 是否完成必要確認，可進入正式生圖。"
     )
@@ -5425,7 +5450,13 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help="任務的 briefs/concept-card-approval-log.md 路徑。",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--during-generation",
+        action="store_true",
+        help="正式生圖進行中再核對一次（image-generator 的 codex_image.py --approval 用）："
+        "「正式生圖」是 not-started 或 in-progress 都算通過，done 仍擋下。",
+    )
+    return parser.parse_args(argv)
 
 
 def approval_status(content: str, label: str) -> str | None:
@@ -5433,13 +5464,20 @@ def approval_status(content: str, label: str) -> str | None:
     return match.group(1) if match else None
 
 
-def main() -> int:
-    approval_log = parse_args().approval_log
+def duplicated_labels(content: str, labels) -> list[str]:
+    """Labels written on more than one '- label：' line. An appended second line (for example a later
+    revoked or done) would otherwise be ignored by approval_status, so the log must hold exactly one."""
+    return [label for label in labels if len(re.findall(rf"(?m)^- {re.escape(label)}：", content)) > 1]
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    approval_log = args.approval_log
     if not approval_log.is_file():
         print(f"無法正式生圖：找不到確認紀錄：{approval_log}")
         return 1
 
-    content = approval_log.read_text(encoding="utf-8")
+    content = approval_log.read_text(encoding="utf-8-sig")   # a BOM must not hide the first label
     if "流程版本：v4" in content:
         required_approvals = V4_REQUIRED_APPROVALS
     elif "流程版本：v3" in content:
@@ -5448,6 +5486,12 @@ def main() -> int:
         required_approvals = V2_REQUIRED_APPROVALS
     else:
         required_approvals = LEGACY_REQUIRED_APPROVALS
+    duplicated = duplicated_labels(content, (*required_approvals, "正式生圖"))
+    if duplicated:
+        print("無法正式生圖：確認紀錄裡以下關卡出現不只一行，請只保留一行目前狀態：")
+        for label in duplicated:
+            print(f"- {label}")
+        return 1
     incomplete = [
         label
         for label in required_approvals
@@ -5460,7 +5504,8 @@ def main() -> int:
         return 1
 
     final_status = approval_status(content, "正式生圖")
-    if final_status != "not-started":
+    allowed = ("not-started", "in-progress") if args.during_generation else ("not-started",)
+    if final_status not in allowed:
         print(
             "無法啟動新的正式生圖交棒："
             f"「正式生圖」目前狀態為 {final_status or '缺少狀態'}。"
@@ -5712,7 +5757,7 @@ from pathlib import Path
 REQUIRED_APPROVALS = ("視覺方向與人物", "風格與圖面示意", "最終 Cover 提案與提示詞")
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="驗證 Cover 封面是否已完成三道使用者確認，可進入正式生圖。"
     )
@@ -5721,7 +5766,13 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help="任務的 briefs/cover-approval-log.md 路徑。",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--during-generation",
+        action="store_true",
+        help="正式生圖進行中再核對一次（image-generator 的 codex_image.py --approval 用）："
+        "「正式生圖」是 not-started 或 in-progress 都算通過，done 仍擋下。",
+    )
+    return parser.parse_args(argv)
 
 
 def approval_status(content: str, label: str) -> str | None:
@@ -5729,13 +5780,26 @@ def approval_status(content: str, label: str) -> str | None:
     return match.group(1) if match else None
 
 
-def main() -> int:
-    approval_log = parse_args().approval_log
+def duplicated_labels(content: str, labels) -> list[str]:
+    """Labels written on more than one '- label：' line. An appended second line (for example a later
+    revoked or done) would otherwise be ignored by approval_status, so the log must hold exactly one."""
+    return [label for label in labels if len(re.findall(rf"(?m)^- {re.escape(label)}：", content)) > 1]
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    approval_log = args.approval_log
     if not approval_log.is_file():
         print(f"無法正式生圖：找不到 Cover 確認紀錄：{approval_log}")
         return 1
 
-    content = approval_log.read_text(encoding="utf-8")
+    content = approval_log.read_text(encoding="utf-8-sig")   # a BOM must not hide the first label
+    duplicated = duplicated_labels(content, (*REQUIRED_APPROVALS, "正式生圖"))
+    if duplicated:
+        print("無法正式生圖：確認紀錄裡以下關卡出現不只一行，請只保留一行目前狀態：")
+        for label in duplicated:
+            print(f"- {label}")
+        return 1
     incomplete = [
         label
         for label in REQUIRED_APPROVALS
@@ -5748,7 +5812,8 @@ def main() -> int:
         return 1
 
     final_status = approval_status(content, "正式生圖")
-    if final_status != "not-started":
+    allowed = ("not-started", "in-progress") if args.during_generation else ("not-started",)
+    if final_status not in allowed:
         print(
             "無法啟動新的 Cover 正式生圖交棒："
             f"「正式生圖」目前狀態為 {final_status or '缺少狀態'}。"
@@ -5861,12 +5926,18 @@ from pathlib import Path
 REQUIRED_APPROVALS = ("內容覆蓋與逐字文字", "風格與圖面示意", "完整 Prompt")
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="驗證 9:16 高密度知識圖卡是否完成三道確認，可進入正式生圖。"
     )
     parser.add_argument("approval_log", type=Path, help="任務的 briefs/knowledge-card-approval-log.md 路徑。")
-    return parser.parse_args()
+    parser.add_argument(
+        "--during-generation",
+        action="store_true",
+        help="正式生圖進行中再核對一次（image-generator 的 codex_image.py --approval 用）："
+        "「正式生圖」是 not-started 或 in-progress 都算通過，done 仍擋下。",
+    )
+    return parser.parse_args(argv)
 
 
 def approval_status(content: str, label: str) -> str | None:
@@ -5874,13 +5945,26 @@ def approval_status(content: str, label: str) -> str | None:
     return match.group(1) if match else None
 
 
-def main() -> int:
-    approval_log = parse_args().approval_log
+def duplicated_labels(content: str, labels) -> list[str]:
+    """Labels written on more than one '- label：' line. An appended second line (for example a later
+    revoked or done) would otherwise be ignored by approval_status, so the log must hold exactly one."""
+    return [label for label in labels if len(re.findall(rf"(?m)^- {re.escape(label)}：", content)) > 1]
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    approval_log = args.approval_log
     if not approval_log.is_file():
         print(f"無法正式生圖：找不到確認紀錄：{approval_log}")
         return 1
 
-    content = approval_log.read_text(encoding="utf-8")
+    content = approval_log.read_text(encoding="utf-8-sig")   # a BOM must not hide the first label
+    duplicated = duplicated_labels(content, (*REQUIRED_APPROVALS, "正式生圖"))
+    if duplicated:
+        print("無法正式生圖：確認紀錄裡以下關卡出現不只一行，請只保留一行目前狀態：")
+        for label in duplicated:
+            print(f"- {label}")
+        return 1
     incomplete = [label for label in REQUIRED_APPROVALS if approval_status(content, label) != "confirmed"]
     if incomplete:
         print("無法正式生圖：以下高密度知識圖卡關卡尚未獲使用者明確確認：")
@@ -5889,7 +5973,8 @@ def main() -> int:
         return 1
 
     final_status = approval_status(content, "正式生圖")
-    if final_status != "not-started":
+    allowed = ("not-started", "in-progress") if args.during_generation else ("not-started",)
+    if final_status not in allowed:
         print(f"無法啟動新的正式生圖交棒：「正式生圖」目前狀態為 {final_status or '缺少狀態'}。")
         return 1
 
@@ -5974,16 +6059,24 @@ AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_HIGH_DENSITY_KNOWLEDGE_CARD_WO
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_image_aspect.py")"
 cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_image_aspect.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_IMAGE_ASPECT_PY_825F866365'
 #!/usr/bin/env python3
-"""Validate PNG image dimensions against a requested aspect ratio."""
+"""Validate image dimensions (PNG, JPEG or WebP) against a requested aspect ratio.
+
+The one real implementation is image-generator's scripts/validate_image_aspect.py. When that skill is installed
+next to this one (the normal case) this script hands every call to it, so a fix there applies here too. The
+LazyPack installs visual-prompt-kit on its own (image-generator is optional), so without it the built-in copy below
+runs; it mirrors image-generator's checks and scripts/tests/test_image_aspect.py runs both on the same files to keep
+them in step. Change image-generator's version first, then this copy.
+"""
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import math
 import struct
 from pathlib import Path
 
-
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PRIMARY = Path(__file__).resolve().parents[2] / "image-generator" / "scripts" / "validate_image_aspect.py"
 
 
 def parse_ratio(value: str) -> tuple[int, int]:
@@ -5992,64 +6085,110 @@ def parse_ratio(value: str) -> tuple[int, int]:
         numerator = int(numerator_text)
         denominator = int(denominator_text)
     except (ValueError, TypeError) as error:
-        raise argparse.ArgumentTypeError("比例必須是 `4:5` 形式的正整數比。") from error
+        raise argparse.ArgumentTypeError("比例必須是 `9:16` 形式的正整數比。") from error
     if numerator <= 0 or denominator <= 0:
         raise argparse.ArgumentTypeError("比例的兩個數字都必須大於 0。")
     return numerator, denominator
 
 
-def read_png_dimensions(path: Path) -> tuple[int, int]:
-    with path.open("rb") as image_file:
-        header = image_file.read(24)
-    if len(header) < 24 or not header.startswith(PNG_SIGNATURE) or header[12:16] != b"IHDR":
-        raise ValueError("只支援可讀取 IHDR 的 PNG 檔案。")
-    return struct.unpack(">II", header[16:24])
+def _image_size(path: Path) -> tuple[int, int]:
+    """Same header reading as image-generator's ai_image_record.image_size (PNG, JPEG, WebP)."""
+    with open(path, "rb") as fh:
+        head = fh.read(32)
+        if head.startswith(b"\x89PNG\r\n\x1a\n") and head[12:16] == b"IHDR":
+            return struct.unpack(">II", head[16:24])
+        if head.startswith(b"RIFF") and head[8:12] == b"WEBP":
+            chunk = head[12:16]
+            if chunk == b"VP8X":
+                return 1 + int.from_bytes(head[24:27], "little"), 1 + int.from_bytes(head[27:30], "little")
+            fh.seek(0)
+            data = fh.read(64)
+            if chunk == b"VP8 ":
+                width, height = struct.unpack("<HH", data[26:30])
+                return width & 0x3FFF, height & 0x3FFF
+            if chunk == b"VP8L":
+                bits = int.from_bytes(data[21:25], "little")
+                return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+            raise ValueError("WebP 標頭看不懂")
+        if head.startswith(b"\xff\xd8"):
+            fh.seek(2)
+            while True:
+                marker = fh.read(2)
+                if len(marker) < 2 or marker[0] != 0xFF:
+                    break
+                kind = marker[1]
+                while kind == 0xFF:   # fill bytes may pad a marker (JPEG spec B.1.1.2)
+                    nxt = fh.read(1)
+                    if not nxt:
+                        break
+                    kind = nxt[0]
+                if kind in (0xD8, 0x01) or 0xD0 <= kind <= 0xD7:
+                    continue
+                length_bytes = fh.read(2)
+                if len(length_bytes) < 2:
+                    break
+                length = struct.unpack(">H", length_bytes)[0]
+                if 0xC0 <= kind <= 0xCF and kind not in (0xC4, 0xC8, 0xCC):
+                    data = fh.read(5)
+                    height, width = struct.unpack(">HH", data[1:5])
+                    return width, height
+                fh.seek(length - 2, 1)
+            raise ValueError("JPEG 找不到尺寸區段")
+    raise ValueError("不是 PNG、JPEG 或 WebP 圖檔")
 
 
-def parse_args() -> argparse.Namespace:
+def read_dimensions(path: Path) -> tuple[int, int]:
+    """(width, height) from the file header; ValueError when it is not a readable PNG, JPEG or WebP."""
+    try:
+        width, height = _image_size(path)
+    except struct.error as error:
+        raise ValueError(f"圖檔標頭不完整（檔案可能被截斷）：{error}") from error
+    if width <= 0 or height <= 0:
+        raise ValueError("檔頭的尺寸是 0。")
+    return width, height
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="以實際 PNG 像素尺寸驗證圖片比例；容許原生工具整數像素四捨五入。"
+        description="以實際像素尺寸（PNG、JPEG、WebP）驗證圖片比例；容許原生工具整數像素四捨五入。"
     )
-    parser.add_argument("images", nargs="+", type=Path, help="待驗證的 PNG 圖片。")
-    parser.add_argument("--ratio", type=parse_ratio, required=True, help="目標比例，例如 4:5。")
+    parser.add_argument("images", nargs="+", type=Path, help="待驗證的圖片（PNG、JPEG、WebP）。")
+    parser.add_argument("--ratio", type=parse_ratio, required=True, help="目標比例，例如 9:16。")
     parser.add_argument(
         "--tolerance-pixels",
         type=float,
         default=1.0,
         help="容許相對於目標寬度的像素誤差；預設 1.0。",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
-def main() -> int:
-    args = parse_args()
+def builtin_main(argv: list[str] | None = None) -> int:
+    """The copy used when image-generator is not installed; same checks and messages as its main()."""
+    args = parse_args(argv)
     numerator, denominator = args.ratio
-    if args.tolerance_pixels < 0:
-        print("比例驗證失敗：`--tolerance-pixels` 不得小於 0。")
+    if not math.isfinite(args.tolerance_pixels) or args.tolerance_pixels < 0:
+        print("比例驗證失敗：`--tolerance-pixels` 必須是 0 以上的有限數字。")
         return 1
 
     errors: list[str] = []
-    passed: list[str] = []
     for image_path in args.images:
         path = image_path.resolve()
         if not path.is_file():
             errors.append(f"找不到圖片：{path}")
             continue
         try:
-            width, height = read_png_dimensions(path)
+            width, height = read_dimensions(path)
         except (OSError, ValueError) as error:
             errors.append(f"無法讀取 {path.name}：{error}")
             continue
 
         expected_width = height * numerator / denominator
         delta = abs(width - expected_width)
-        if delta <= args.tolerance_pixels:
-            passed.append(f"{path.name}（{width}×{height}，誤差 {delta:.2f}px）")
-        else:
+        if delta > args.tolerance_pixels:
             errors.append(
-                f"{path.name} 為 {width}×{height}；目標 {numerator}:{denominator} "
-                f"應為寬 {expected_width:.2f}px，誤差 {delta:.2f}px 超過 "
-                f"{args.tolerance_pixels:.2f}px。"
+                f"{path.name} 為 {width}×{height}；目標 {numerator}:{denominator} 應為寬 "
+                f"{expected_width:.2f}px，誤差 {delta:.2f}px 超過 {args.tolerance_pixels:.2f}px。"
             )
 
     if errors:
@@ -6059,10 +6198,30 @@ def main() -> int:
         return 1
 
     print(
-        f"PASS：{len(passed)} 張 PNG 均符合 {numerator}:{denominator}，"
+        f"PASS：{len(args.images)} 張圖均符合 {numerator}:{denominator}，"
         f"容許整數像素誤差 {args.tolerance_pixels:.2f}px。"
     )
     return 0
+
+
+def load_primary(path: Path = PRIMARY):
+    """image-generator's main(argv), or None when that skill is not installed next to this one (or will not load,
+    for example a partial install without its ai_image_record.py)."""
+    if not path.is_file():
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("image_generator_validate_image_aspect", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.main
+    except Exception as error:   # fall back to the built-in copy rather than fail the check outright
+        print(f"NOTE：image-generator 的比例驗證器載入失敗（{type(error).__name__}），改用內建版本。")
+        return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    primary = load_primary()
+    return primary(argv) if primary else builtin_main(argv)
 
 
 if __name__ == "__main__":
@@ -6601,25 +6760,40 @@ def approval_status(content: str, label: str) -> str | None:
     return match.group(1) if match else None
 
 
-def check_approvals(path: Path, for_handoff: bool = True) -> list[str]:
-    """Problems found; empty means PASS. for_handoff also requires 正式生圖 to be not-started."""
+def duplicated_labels(content: str, labels) -> list[str]:
+    """Labels written on more than one '- label：' line. An appended second line (for example a later
+    revoked or done) would otherwise be ignored by approval_status, so the log must hold exactly one."""
+    return [label for label in labels if len(re.findall(rf"(?m)^- {re.escape(label)}：", content)) > 1]
+
+
+def check_approvals(path: Path, for_handoff: bool = True, during_generation: bool = False) -> list[str]:
+    """Problems found; empty means PASS. for_handoff also requires 正式生圖 to be not-started
+    (during_generation also accepts in-progress: codex_image.py --approval checks again before each plate)."""
     path = Path(path)
     if not path.is_file():
         return [f"找不到資訊圖確認紀錄：{path}"]
-    content = path.read_text(encoding="utf-8")
+    content = path.read_text(encoding="utf-8-sig")   # a BOM must not hide the first label
+    duplicated = duplicated_labels(content, (*REQUIRED_APPROVALS, FINAL_LABEL))
+    if duplicated:
+        return [f"「{label}」在確認紀錄裡出現不只一行，請只保留一行目前狀態" for label in duplicated]
     problems = [f"「{label}」還沒有使用者明確確認" for label in REQUIRED_APPROVALS
                 if approval_status(content, label) != "confirmed"]
     if for_handoff and not problems:
         status = approval_status(content, FINAL_LABEL)
-        if status != "not-started":
+        allowed = ("not-started", "in-progress") if during_generation else ("not-started",)
+        if status not in allowed:
             problems.append(f"「{FINAL_LABEL}」目前是 {status or '缺少狀態'}，不能再啟動一次正式生圖交棒")
     return problems
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="驗證單畫布資訊圖是否完成三道使用者確認，可交棒正式生圖。")
     parser.add_argument("approval_log", type=Path, help="任務的 briefs/infographic-approval-log.md 路徑。")
-    problems = check_approvals(parser.parse_args().approval_log)
+    parser.add_argument("--during-generation", action="store_true",
+                        help="正式生圖進行中再核對一次（image-generator 的 codex_image.py --approval 用）："
+                        "「正式生圖」是 not-started 或 in-progress 都算通過，done 仍擋下。")
+    args = parser.parse_args(argv)
+    problems = check_approvals(args.approval_log, during_generation=args.during_generation)
     if problems:
         print("無法正式生圖：")
         for problem in problems:
@@ -6649,7 +6823,7 @@ from pathlib import Path
 REQUIRED_APPROVALS = ("結構與優先順序", "圖片數量", "風格與圖面示意", "全套 Prompt")
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="驗證 Landing Page 圖卡是否完成四道確認，可進入逐張正式生圖。"
     )
@@ -6658,7 +6832,13 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help="任務的 briefs/landing-page-approval-log.md 路徑。",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--during-generation",
+        action="store_true",
+        help="正式生圖進行中再核對一次（image-generator 的 codex_image.py --approval 用）："
+        "「正式生圖」是 not-started 或 in-progress 都算通過，done 仍擋下。",
+    )
+    return parser.parse_args(argv)
 
 
 def approval_status(content: str, label: str) -> str | None:
@@ -6666,13 +6846,26 @@ def approval_status(content: str, label: str) -> str | None:
     return match.group(1) if match else None
 
 
-def main() -> int:
-    approval_log = parse_args().approval_log
+def duplicated_labels(content: str, labels) -> list[str]:
+    """Labels written on more than one '- label：' line. An appended second line (for example a later
+    revoked or done) would otherwise be ignored by approval_status, so the log must hold exactly one."""
+    return [label for label in labels if len(re.findall(rf"(?m)^- {re.escape(label)}：", content)) > 1]
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    approval_log = args.approval_log
     if not approval_log.is_file():
         print(f"無法正式生圖：找不到確認紀錄：{approval_log}")
         return 1
 
-    content = approval_log.read_text(encoding="utf-8")
+    content = approval_log.read_text(encoding="utf-8-sig")   # a BOM must not hide the first label
+    duplicated = duplicated_labels(content, (*REQUIRED_APPROVALS, "正式生圖"))
+    if duplicated:
+        print("無法正式生圖：確認紀錄裡以下關卡出現不只一行，請只保留一行目前狀態：")
+        for label in duplicated:
+            print(f"- {label}")
+        return 1
     incomplete = [
         label
         for label in REQUIRED_APPROVALS
@@ -6685,7 +6878,8 @@ def main() -> int:
         return 1
 
     final_status = approval_status(content, "正式生圖")
-    if final_status != "not-started":
+    allowed = ("not-started", "in-progress") if args.during_generation else ("not-started",)
+    if final_status not in allowed:
         print(
             "無法啟動新的正式生圖交棒："
             f"「正式生圖」目前狀態為 {final_status or '缺少狀態'}。"
@@ -7406,6 +7600,201 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_VALIDATE_VISUAL_DNA_PY_39432C00D7
+
+# visual-prompt-kit/scripts/tests/test_approvals.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_approvals.py")"
+cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_approvals.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_TESTS_TEST_APPROVALS_PY_9465EA7385'
+import contextlib
+import importlib.util
+import io
+from pathlib import Path
+import tempfile
+import unittest
+
+SKILL = Path(__file__).resolve().parents[2]
+SCRIPTS = SKILL / "scripts"
+TEMPLATES = {   # validator -> its approval log template
+    "validate_concept_card_approvals": "concept-card-approval-log-template.md",
+    "validate_landing_page_approvals": "landing-page-approval-log-template.md",
+    "validate_high_density_knowledge_card_approvals": "high-density-knowledge-card-approval-log-template.md",
+    "validate_infographic_approvals": "infographic-approval-log-template.md",
+    "validate_cover_approvals": "cover-approval-log-template.md",
+    "validate_carousel_approvals": "carousel-approval-log-template.md",
+}
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ApprovalValidatorTests(unittest.TestCase):
+    """Handoff mode needs 正式生圖 not-started; --during-generation (codex_image.py --approval) also takes in-progress."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+
+    def run_validator(self, module, log, *extra):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = module.main([str(log), *extra])
+        return code, out.getvalue()
+
+    def log(self, template, status, final):
+        text = (SKILL / "assets" / template).read_text(encoding="utf-8")
+        text = text.replace("：pending", f"：{status}").replace("正式生圖：not-started", f"正式生圖：{final}")
+        path = self.dir / template
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_every_validator(self):
+        for name, template in TEMPLATES.items():
+            module = load(name)
+            with self.subTest(validator=name):
+                pending = self.log(template, "pending", "not-started")
+                self.assertEqual(self.run_validator(module, pending)[0], 1)
+                self.assertEqual(self.run_validator(module, pending, "--during-generation")[0], 1)
+                ready = self.log(template, "confirmed", "not-started")
+                self.assertEqual(self.run_validator(module, ready)[0], 0)
+                self.assertEqual(self.run_validator(module, ready, "--during-generation")[0], 0)
+                running = self.log(template, "confirmed", "in-progress")
+                self.assertEqual(self.run_validator(module, running)[0], 1)
+                self.assertEqual(self.run_validator(module, running, "--during-generation")[0], 0)
+                done = self.log(template, "confirmed", "done")
+                self.assertEqual(self.run_validator(module, done, "--during-generation")[0], 1)
+                appended = self.log(template, "confirmed", "in-progress")
+                with appended.open("a", encoding="utf-8") as fh:
+                    fh.write("\n- 正式生圖：done\n")
+                code, text = self.run_validator(module, appended, "--during-generation")
+                self.assertEqual(code, 1, text)
+                self.assertIn("正式生圖", text)
+                revoked = self.log(template, "confirmed", "not-started")
+                first_label = next(line[2:].split("：")[0] for line in revoked.read_text(encoding="utf-8").splitlines()
+                                   if line.startswith("- ") and line.endswith("：confirmed"))
+                with revoked.open("a", encoding="utf-8") as fh:
+                    fh.write(f"\n- {first_label}：revoked\n")
+                self.assertEqual(self.run_validator(module, revoked)[0], 1)
+                self.assertEqual(self.run_validator(module, revoked, "--during-generation")[0], 1)
+                bom = self.log(template, "confirmed", "not-started")
+                lines = bom.read_text(encoding="utf-8").splitlines()
+                start = next(i for i, line in enumerate(lines) if line.startswith("- "))   # a label is the first line
+                bom.write_bytes(b"\xef\xbb\xbf" + "\n".join(lines[start:]).encode("utf-8") + b"\n")
+                self.assertEqual(self.run_validator(module, bom)[0], 0)
+                missing = self.dir / "missing.md"
+                self.assertEqual(self.run_validator(module, missing, "--during-generation")[0], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_TESTS_TEST_APPROVALS_PY_9465EA7385
+
+# visual-prompt-kit/scripts/tests/test_image_aspect.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_image_aspect.py")"
+cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_image_aspect.py" <<'AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_TESTS_TEST_IMAGE_ASPECT_PY_C7E0D8CED7'
+import contextlib
+import importlib.util
+import io
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+from unittest import mock
+import zlib
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("vpk_validate_image_aspect", SCRIPTS / "validate_image_aspect.py")
+ASPECT = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(ASPECT)
+
+
+def png_bytes(width, height):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    row = b"\x00" + b"\x10\x20\x30" * width
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(row * height)) + chunk(b"IEND", b""))
+
+
+def jpeg_with_fill_bytes(width, height):
+    """A JPEG header whose SOF0 marker is padded with 0xFF fill bytes (allowed by the JPEG spec)."""
+    app0 = b"\xff\xe0" + struct.pack(">H", 16) + b"JFIF\x00" + b"\x00" * 9
+    sof0 = b"\xff\xff\xff\xc0" + struct.pack(">HBHH", 17, 8, height, width) + b"\x00" * 12
+    return b"\xff\xd8" + app0 + sof0 + b"\xff\xd9"
+
+
+class ImageAspectTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        (self.dir / "ok.png").write_bytes(png_bytes(1080, 1350))
+        (self.dir / "wide.png").write_bytes(png_bytes(1080, 1080))
+        (self.dir / "cut.png").write_bytes(png_bytes(8, 10)[:20])
+        (self.dir / "note.png").write_text("not an image", encoding="utf-8")
+        (self.dir / "fill.jpg").write_bytes(jpeg_with_fill_bytes(1080, 1350))
+        self.cases = [
+            ["ok.png", "--ratio", "4:5"],
+            ["wide.png", "--ratio", "4:5"],
+            ["cut.png", "--ratio", "4:5"],
+            ["note.png", "--ratio", "4:5"],
+            ["missing.png", "--ratio", "4:5"],
+            ["ok.png", "--ratio", "4:5", "--tolerance-pixels", "nan"],
+            ["ok.png", "--ratio", "4:5", "--tolerance-pixels", "inf"],
+            ["ok.png", "wide.png", "--ratio", "1:1"],
+            ["fill.jpg", "--ratio", "4:5"],
+        ]
+        self.expected = [0, 1, 1, 1, 1, 1, 1, 1, 0]
+        try:
+            from PIL import Image
+        except ImportError:
+            return
+        Image.new("RGB", (1080, 1350)).save(self.dir / "ok.jpg", "JPEG")
+        Image.new("RGB", (1080, 1350)).save(self.dir / "ok.webp", "WEBP")
+        self.cases += [["ok.jpg", "--ratio", "4:5"], ["ok.webp", "--ratio", "4:5"], ["ok.webp", "--ratio", "1:1"]]
+        self.expected += [0, 0, 1]
+
+    def run_case(self, fn, case):
+        argv = [str(self.dir / a) if a.endswith((".png", ".jpg", ".webp")) else a for a in case]
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = fn(argv)
+        return code, out.getvalue()
+
+    def test_builtin_copy(self):
+        self.assertEqual(len(self.cases), len(self.expected))
+        for case, expected in zip(self.cases, self.expected):
+            with self.subTest(case=case):
+                code, text = self.run_case(ASPECT.builtin_main, case)
+                self.assertEqual(code, expected, text)
+                self.assertNotIn("Traceback", text)
+
+    def test_jpeg_fill_bytes_before_sof(self):
+        self.assertEqual(ASPECT.read_dimensions(self.dir / "fill.jpg"), (1080, 1350))
+
+    def test_falls_back_without_image_generator(self):
+        with mock.patch.object(ASPECT, "PRIMARY", self.dir / "nowhere.py"):
+            self.assertIsNone(ASPECT.load_primary(ASPECT.PRIMARY))
+        broken = self.dir / "broken.py"
+        broken.write_text("import no_such_module_here\n", encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertIsNone(ASPECT.load_primary(broken))
+
+    @unittest.skipUnless(ASPECT.PRIMARY.is_file(), "image-generator is not installed next to visual-prompt-kit")
+    def test_delegates_to_image_generator_and_matches_it(self):
+        primary = ASPECT.load_primary()
+        self.assertIsNotNone(primary)
+        for case in self.cases:
+            with self.subTest(case=case):
+                self.assertEqual(self.run_case(ASPECT.builtin_main, case), self.run_case(primary, case))
+        with mock.patch.object(ASPECT, "builtin_main", side_effect=AssertionError("built-in copy ran")):
+            self.assertEqual(self.run_case(ASPECT.main, self.cases[0])[0], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VISUAL_PROMPT_KIT_SCRIPTS_TESTS_TEST_IMAGE_ASPECT_PY_C7E0D8CED7
 
 # visual-prompt-kit/scripts/tests/test_infographic.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/tests/test_infographic.py")"

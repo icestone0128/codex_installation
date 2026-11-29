@@ -215,7 +215,8 @@ tool is more appropriate before using image generation.
   `style.library_record` 或缺少逐字 `style.reference_prompt` 時，不得生成。
 - **正式生圖**：先執行 `{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_landing_page_approvals.py briefs/landing-page-approval-log.md`
   驗證四道確認，再執行相同的 DNA 驗證。僅接收每張都完整展開的 Prompt Stack，不能接受
-  「同上 DNA」或只有 YAML 路徑的交棒。
+  「同上 DNA」或只有 YAML 路徑的交棒。Claude 走 `codex_image.py` 時每張都加
+  `--approval landing-page:briefs/landing-page-approval-log.md`（見〈Codex 與 Gemini CLI 生圖〉的核准閘門）。
 - **每張 Prompt Stack** 必須具備：固定 Visual DNA 前綴（原始 `reference_prompt`、配色、字體、
   構圖與人物策略）／本張內容與佈局／固定風格與否定後綴（來源 `chars`、語言否定提示與共用禁項）。
   前綴與後綴必須逐張完全一致；中段才可隨區塊功能、比例和具體視覺錨點改變。
@@ -246,7 +247,8 @@ tool is more appropriate before using image generation.
 ```
 
 只有 `PASS` 才能啟動原生生圖；缺少交接包、三道確認未完成，或 `person.mode` 不是 `none` 時，
-停止並回到上游確認流程。不得用未確認的提案或其他 Concept Card 的內容代替。
+停止並回到上游確認流程。Claude 走 `codex_image.py` 時一律加
+`--approval concept-card:briefs/concept-card-approval-log.md`，腳本會在呼叫引擎前再跑一次這個驗證器。不得用未確認的提案或其他 Concept Card 的內容代替。
 
 交接包必須包含 `visual-dna.yaml`、已確認的 `briefs/concept-card-proposals.md`、唯一的
 `briefs/concept-card-final.md`、圖中文字白名單、目標比例和指定輸出路徑。最終 Prompt 必須依同一份 DNA、
@@ -282,7 +284,8 @@ Prompt；插畫、分隔線、箭頭與小圖示只服務於閱讀順序，不�
 使用 `scripts/validate_high_density_knowledge_card_plan.py` 先驗證計畫結構。接著依共同流程產出
 路徑 1／2／參考圖的 1 張、或路徑 3 的 3 張 9:16 圖面示意；使用者確認後才接受完整 Prompt。
 正式生圖前另執行 `{{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_high_density_knowledge_card_approvals.py`
-`briefs/knowledge-card-approval-log.md`。計畫驗證器會擋下沒填完的範本（`{…}` 佔位、範本原句、空白欄位）。
+`briefs/knowledge-card-approval-log.md`（Claude 走 `codex_image.py` 時加
+`--approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md`）。計畫驗證器會擋下沒填完的範本（`{…}` 佔位、範本原句、空白欄位）。
 示意只能放 drafts，正式圖必須重新生成。
 
 生成後依序檢查：文章五類內容是否真的都被呈現、逐字文本是否可讀且無憑空增寫、只有明列的
@@ -368,8 +371,13 @@ python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref perso
 - 預設 `--engines codex`：只用使用者同意過的引擎。沒畫出來時印出原因和一行 `ASK：…` 並以 3 結束；Agent 照那行問使用者（等額度恢復、改用 Gemini、改用本機 Qwen，被擋就先改寫畫面），同意後才加 `--engines codex,gemini` 重跑。Gemini 由 `agy -p` 在 `--sandbox` 加 `--dangerously-skip-permissions` 的無人值守模式下、在新的暫存資料夾裡執行。
 - 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。`--shape` 選 `square`、`landscape`（16:9）、`portrait`（9:16）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg）。
 - 引擎存出來的檔要是讀得到尺寸的 PNG、JPEG 或 WebP 才算成功（擋下用程式畫的佔位文字檔）；格式和 `--out` 副檔名不同時（例如 JPEG 存成 image.png）用 ffmpeg 轉成副檔名的格式。`--no-overwrite` 會在 `--out` 已存在時停下（回 2），要求「不得覆寫同名檔」的流程加這個並用版本化檔名。沒加 `--size` 時，實際比例和 `--shape` 差超過 3% 會印 `WARN`（Codex 的橫圖常是 3:2）；需要剛好的比例就加 `--size`。
+- **核准閘門**：visual-prompt-kit 交來的正式圖（不含圖面示意）一律加 `--approval <類型>:<確認紀錄>`，類型是
+  `concept-card`、`landing-page`、`high-density-knowledge-card`、`infographic`、`cover`、`carousel`。腳本先在同一行程跑
+  旁邊 visual-prompt-kit 的對應驗證器（加 `--during-generation`：「正式生圖」是 `not-started` 或 `in-progress` 都算通過，
+  `done` 擋下），沒 PASS、找不到驗證器或驗證器出錯都回 4，不呼叫任何引擎；加 `--record` 時紀錄的 `options.approval`
+  會寫上類型。一般生圖不用加，行為不變。
 - 加 `--record` 會在成功後寫 `<輸出檔>.ai.json`（引擎、提示詞、參考圖，格式見 `references/ai-image-record.md`）；預設不寫，以免影響其他技能的批次流程。要放進成品的圖都加。
-- 成功印 `RESULT ok=yes engine=<codex|gemini> path=<檔>`；全部失敗印出各引擎的原因與 log 路徑，再印 `ASK` 回 3（Gemini 也失敗時，問的是改用本機 Qwen，這支腳本不會自己跑它）；參數錯誤回 2；原因從 log 讀出來，分得出額度用完（附幾點恢復）、登入失效、沒裝、逾時，其他才寫「看 log」。被擋時先改寫畫面，不靠換模型硬做。
+- 成功印 `RESULT ok=yes engine=<codex|gemini> path=<檔>`；全部失敗印出各引擎的原因與 log 路徑，再印 `ASK` 回 3（Gemini 也失敗時，問的是改用本機 Qwen，這支腳本不會自己跑它）；參數錯誤回 2；核准閘門沒過回 4；原因從 log 讀出來，分得出額度用完（附幾點恢復）、登入失效、沒裝、逾時，其他才寫「看 log」。被擋時先改寫畫面，不靠換模型硬做。
 - 提示詞和參考圖會送到 OpenAI（Codex）或 Google（Gemini）：私人照片、學生或客戶的臉、未公開素材不送，改走下方本機路線。
 - 兩個 CLI 都沒裝或都不能用時，先問使用者；同意後 Apple Silicon Mac 走下方本機路線，其他電腦回到 Fallback。
 - 驗收照〈Agent Execution Notes〉的 Verification，比例用 `scripts/validate_image_aspect.py` 量實際像素（`--size 1344x768` 是 7:4，用 `--ratio 7:4`）。
@@ -397,7 +405,7 @@ python3 "$K" image --prompt "Studio photo of ..., plain light grey background. N
 `visual-prompt-kit` 交出單畫布資訊圖的 plate 時：
 
 - 先確認 `validate_infographic_approvals.py` 已 `PASS`（交接包會附確認紀錄）。
-- 底圖像素要等於畫布：Claude 用 `codex_image.py --size <畫布寬>x<畫布高> --record`；原生工具不能指定像素時存檔後量尺寸，不符就重生。
+- 底圖像素要等於畫布：Claude 用 `codex_image.py --size <畫布寬>x<畫布高> --record --approval infographic:briefs/infographic-approval-log.md`；原生工具不能指定像素時存檔後量尺寸，不符就重生。
 - 提示詞要逐字帶上 `visual-prompt-kit/references/placements/infographic.md` 的「plate 禁項段」，並寫 AI 圖紀錄；
   疊字前 `validate_infographic.py --plate` 會核對紀錄裡的提示詞有沒有帶到禁項段。
 - 長圖分區生成時，每一區各自一張、各自一份紀錄，尺寸用該區的像素。
@@ -597,7 +605,8 @@ Prompt 必須明示：只有白名單的台灣繁體中文文字可以出現；�
    100_Todo/projects/visual-prompt-kit/YYYY-MM-DD-{topic-slug}/assets/images/
    ```
 
-   不得覆寫同名既有圖檔；重生使用版本化檔名。Claude 走 `codex_image.py` 時加 `--no-overwrite`，檔名已存在會停下（回 2）。
+   不得覆寫同名既有圖檔；重生使用版本化檔名。Claude 走 `codex_image.py` 時加 `--no-overwrite`，檔名已存在會停下（回 2）；
+   並加 `--approval concept-card:briefs/concept-card-approval-log.md`，確認紀錄沒 PASS 時不呼叫引擎（回 4）。
 4. 若該路線無法保留指定文字、比例或無人物規格，回報限制並等待使用者決定是否換到下一個已核准的
    引擎；不得私自換用付費 API 或改變已確認內容。
 
@@ -717,7 +726,8 @@ scripts/validate_high_density_knowledge_card_plan.py briefs/knowledge-card-conte
   {{SYNC_ROOT}}/skills/visual-prompt-kit/scripts/validate_high_density_knowledge_card_approvals.py briefs/knowledge-card-approval-log.md
   ```
 
-  未取得 `PASS` 不得正式生成。
+  未取得 `PASS` 不得正式生成。Claude 走 `codex_image.py` 時加
+  `--approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md`，腳本在呼叫引擎前會再驗一次（沒過回 4）。
 
 ## 生成後驗收與修正
 
@@ -738,7 +748,7 @@ scripts/validate_high_density_knowledge_card_plan.py briefs/knowledge-card-conte
 
 - **Shared steps**：同一份計畫、同一份逐字文字、同一個比例、1／3 張圖面示意與同一套驗收。
 - **Codex adapter**：使用原生 image tool；輸出後保存到任務目錄並跑驗證。
-- **Claude adapter**：沒有內建生圖工具，走 `SKILL.md`〈Codex 與 Gemini CLI 生圖〉（`codex_image.py --shape portrait --size 1080x1920 --record`）；輸出後保存到任務目錄並跑同一驗證。
+- **Claude adapter**：沒有內建生圖工具，走 `SKILL.md`〈Codex 與 Gemini CLI 生圖〉（`codex_image.py --shape portrait --size 1080x1920 --record --approval high-density-knowledge-card:briefs/knowledge-card-approval-log.md`）；輸出後保存到任務目錄並跑同一驗證。
 - **AntiGravity adapter**：使用原生 image tool；輸出後保存到任務目錄並跑同一驗證。
 - **Fallback**：上述路線不可用（額度、登入、被擋）時，保留同一份 Prompt 與驗收清單，照 `SKILL.md`〈Core Rule〉
   先問使用者，同意後才換下一個引擎。
@@ -1037,6 +1047,11 @@ def _image_size(path: Path) -> tuple[str, int, int]:
                 if len(marker) < 2 or marker[0] != 0xFF:
                     break
                 kind = marker[1]
+                while kind == 0xFF:   # fill bytes may pad a marker (JPEG spec B.1.1.2)
+                    nxt = fh.read(1)
+                    if not nxt:
+                        break
+                    kind = nxt[0]
                 if kind in (0xD8, 0x01) or 0xD0 <= kind <= 0xD7:
                     continue
                 length_bytes = fh.read(2)
@@ -1244,20 +1259,28 @@ Neither needs an API key or an API script. The prompt and every reference image 
 
   python3 codex_image.py --prompt "..." --out cover.png [--ref a.png --ref b.png] [--shape landscape]
                          [--size 1344x768] [--engines codex[,gemini]] [--record] [--no-overwrite]
+                         [--approval concept-card:briefs/concept-card-approval-log.md]
 
 --shape asks for square / landscape (16:9) / portrait (9:16); engines often return another aspect (a landscape
 Codex image is usually 3:2), so without --size the script warns when the result is far from the shape. --size
 centre-crops to that aspect and scales to exactly that many pixels with ffmpeg. The engine's file only counts when
 it is a readable PNG, JPEG or WebP; when its format differs from the --out suffix it is converted with ffmpeg.
 --record also writes <out>.ai.json (engine, prompt, references; format in references/ai-image-record.md).
---no-overwrite stops instead of replacing an existing --out. Prints `RESULT ok=yes engine=<engine> path=<out>`;
+--no-overwrite stops instead of replacing an existing --out.
+--approval <type>:<approval log> is for the final image of a visual-prompt-kit placement that needs the user's
+approvals first (types in APPROVAL_VALIDATORS). The script runs that placement's approval validator from the
+sibling visual-prompt-kit skill in this process, with --during-generation (正式生圖 may be not-started or
+in-progress, never done), before any engine; anything short of PASS exits 4 and no engine runs. Ordinary images and
+the preview images (圖面示意) leave it out. Prints `RESULT ok=yes engine=<engine> path=<out>`;
 otherwise each engine's reason and log path, then `ASK …` with exit code 3 (after gemini the question is about
-local Qwen, which this script does not run). Exit 2 is a bad argument. Standard library only (Python 3.9+);
+local Qwen, which this script does not run). Exit 2 is a bad argument, exit 4 a failed --approval gate. Standard library only (Python 3.9+);
 --size and format conversion also need ffmpeg.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
+import importlib.util
 import re
 import shutil
 import subprocess
@@ -1278,6 +1301,53 @@ for _stream in (sys.stdout, sys.stderr):
 ENGINES = ("codex", "gemini")
 ROUTE = ("codex", "gemini", "qwen")   # qwen is media-asset-kit's local image route, not run from here
 ASK = 3                               # exit code: the user has to choose before another engine is used
+BLOCKED = 4                           # exit code: the --approval gate did not PASS, no engine was run
+
+# placement -> visual-prompt-kit approval validator; only these final images need --approval
+APPROVAL_VALIDATORS = {
+    "concept-card": "validate_concept_card_approvals.py",
+    "landing-page": "validate_landing_page_approvals.py",
+    "high-density-knowledge-card": "validate_high_density_knowledge_card_approvals.py",
+    "infographic": "validate_infographic_approvals.py",
+    "cover": "validate_cover_approvals.py",
+    "carousel": "validate_carousel_approvals.py",
+}
+VALIDATOR_DIR = Path(__file__).resolve().parents[2] / "visual-prompt-kit" / "scripts"
+
+
+def parse_approval(spec: str) -> tuple[str, Path] | None:
+    """'<type>:<log>' split at the first colon (a Windows path keeps its drive colon); None when malformed."""
+    kind, sep, log = spec.partition(":")
+    kind, log = kind.strip(), log.strip()
+    if not sep or kind not in APPROVAL_VALIDATORS or not log:
+        return None
+    return kind, Path(log).expanduser()
+
+
+def approval_gate(kind: str, log: Path, validator_dir: Path | None = None) -> bool:
+    """Run the placement's approval validator in this process; True only on its PASS (exit 0).
+
+    Fails closed: a missing visual-prompt-kit, a validator that cannot load, an argparse exit or an exception
+    all count as not approved."""
+    script = (validator_dir or VALIDATOR_DIR) / APPROVAL_VALIDATORS[kind]
+    if not script.is_file():
+        print(f"STOP：找不到核准驗證器 {script}；{kind} 的正式生圖要先裝 visual-prompt-kit 並通過核准驗證。")
+        return False
+    try:
+        spec = importlib.util.spec_from_file_location(f"approval_{kind.replace('-', '_')}", script)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with contextlib.redirect_stderr(sys.stdout):   # argparse errors land next to the STOP line
+            code = module.main([str(log), "--during-generation"])
+    except SystemExit as error:
+        code = error.code if isinstance(error.code, int) else 1
+    except Exception as error:   # a broken validator must not open the gate
+        print(f"STOP：核准驗證器執行失敗（{type(error).__name__}: {error}）。")
+        return False
+    if code != 0:
+        print(f"STOP：{kind} 的核准驗證沒有 PASS（{log}），沒有呼叫任何引擎；回到 visual-prompt-kit 補完確認再重跑。")
+        return False
+    return True
 
 
 def ask_line(tried: list[str]) -> str | None:
@@ -1466,6 +1536,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="also write <out>.ai.json with the engine, prompt and references (references/ai-image-record.md)")
     ap.add_argument("--no-overwrite", action="store_true",
                     help="stop (exit 2) instead of replacing an existing --out file; use a versioned name to redo")
+    ap.add_argument("--approval", metavar="TYPE:LOG",
+                    help="final image of a placement that needs approvals: run its visual-prompt-kit validator first "
+                         f"and stop (exit 4) unless PASS; TYPE is one of {', '.join(APPROVAL_VALIDATORS)}")
     a = ap.parse_args(argv)
     p = Path(a.prompt).expanduser()
     try:   # a long prompt is not a path: the OS refuses names over 255 bytes ("File name too long")
@@ -1497,6 +1570,14 @@ def main(argv: list[str] | None = None) -> int:
     if a.no_overwrite and out.exists():
         print(f"STOP：{out.name} 已存在，--no-overwrite 不覆寫；重生請用版本化檔名（例如加 _v2）。")
         return 2
+    approval = None
+    if a.approval is not None:
+        approval = parse_approval(a.approval)
+        if approval is None:
+            print(f"STOP：--approval 要寫成 類型:核准紀錄檔，類型只能是 {', '.join(APPROVAL_VALIDATORS)}。")
+            return 2
+        if not approval_gate(*approval):
+            return BLOCKED
     out.parent.mkdir(parents=True, exist_ok=True)
     logs = []
     for engine in engines:
@@ -1514,7 +1595,8 @@ def main(argv: list[str] | None = None) -> int:
                 try:
                     record = write_record(out, engine=RECORD_ENGINES[engine], prompt=prompt, refs=a.ref,
                                           route="image-generator/scripts/codex_image.py",
-                                          options={"shape": a.shape, "size": a.size or ""})
+                                          options={"shape": a.shape, "size": a.size or "",
+                                                   **({"approval": approval[0]} if approval else {})})
                     print(f"RECORD path={record}")
                 except (OSError, ValueError) as error:
                     print(f"WARN：圖已存好，但紀錄沒寫成（{error}）；用 ai_image_record.py write 補寫。")
@@ -1854,6 +1936,15 @@ class RecordTests(unittest.TestCase):
             Image.new("RGB", (40, 30), (10, 20, 30)).save(path, fmt)
             self.assertEqual(RECORD.image_size(path)[1:], (40, 30))
 
+    def test_jpeg_fill_bytes_before_sof(self):
+        app0 = b"\xff\xe0" + struct.pack(">H", 16) + b"JFIF\x00" + b"\x00" * 9
+        sof0 = b"\xff\xff\xff\xc0" + struct.pack(">HBHH", 17, 8, 1350, 1080) + b"\x00" * 12
+        path = self.dir / "fill.jpg"
+        path.write_bytes(b"\xff\xd8" + app0 + sof0 + b"\xff\xd9")
+        self.assertEqual(RECORD.image_size(path), ("jpeg", 1080, 1350))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(ASPECT.main([str(path), "--ratio", "4:5"]), 0)
+
     def test_text_file_is_not_an_image(self):
         fake = self.dir / "image.png"
         fake.write_text("placeholder", encoding="utf-8")
@@ -2131,6 +2222,124 @@ class PlanTests(unittest.TestCase):
     def test_empty_field_fails(self):
         plan = self.template().replace("{台灣繁體中文}", "")
         self.assertTrue(any("主標題" in e for e in PLAN.check_plan(plan)))
+
+
+VPK = SKILL.parent / "visual-prompt-kit"
+TEMPLATES = {   # each approval type's log template in visual-prompt-kit/assets
+    "concept-card": "concept-card-approval-log-template.md",
+    "landing-page": "landing-page-approval-log-template.md",
+    "high-density-knowledge-card": "high-density-knowledge-card-approval-log-template.md",
+    "infographic": "infographic-approval-log-template.md",
+    "cover": "cover-approval-log-template.md",
+    "carousel": "carousel-approval-log-template.md",
+}
+
+
+class ApprovalGateTests(unittest.TestCase):
+    """--approval runs the placement's visual-prompt-kit validator before any engine."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.calls = []
+
+    def fake_engine(self, engine, prompt, shape, refs, work, effort):
+        self.calls.append(engine)
+        target = work / "image.png"
+        target.write_bytes(png_bytes(32, 18))
+        return target
+
+    def run_main(self, extra, validator_dir=None):
+        out = self.dir / "card.png"
+        patches = [mock.patch.object(CODEX, "run_engine", self.fake_engine)]
+        if validator_dir is not None:
+            patches.append(mock.patch.object(CODEX, "VALIDATOR_DIR", validator_dir))
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            stdout = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            code = CODEX.main(["--prompt", "A card", "--out", str(out), *extra])
+        return code, stdout.getvalue(), out
+
+    def fake_validators(self, body):
+        folder = self.dir / "validators"
+        folder.mkdir(exist_ok=True)
+        for script in CODEX.APPROVAL_VALIDATORS.values():
+            (folder / script).write_text(body, encoding="utf-8")
+        return folder
+
+    def write_log(self, kind, status="confirmed", final="not-started"):
+        text = (VPK / "assets" / TEMPLATES[kind]).read_text(encoding="utf-8")
+        text = text.replace("：pending", f"：{status}").replace("正式生圖：not-started", f"正式生圖：{final}")
+        log = self.dir / f"{kind}-approval-log.md"
+        log.write_text(text, encoding="utf-8")
+        return log
+
+    def test_without_approval_nothing_changes(self):
+        with mock.patch.object(CODEX, "approval_gate", side_effect=AssertionError("gate ran")):
+            code, text, out = self.run_main([])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.calls, ["codex"])
+        self.assertTrue(out.exists())
+
+    def test_pass_runs_engine_and_records_type(self):
+        folder = self.fake_validators("def main(argv):\n    assert argv[1] == '--during-generation'\n    return 0\n")
+        log = self.dir / "log.md"
+        log.write_text("x", encoding="utf-8")
+        code, text, out = self.run_main(["--approval", f"cover:{log}", "--record"], folder)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.calls, ["codex"])
+        data = json.loads((self.dir / "card.png.ai.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["options"]["approval"], "cover")
+
+    def test_fail_blocks_every_engine(self):
+        folder = self.fake_validators("def main(argv):\n    print('NOT YET')\n    return 1\n")
+        code, text, out = self.run_main(["--approval", "concept-card:log.md", "--engines", "codex,gemini"], folder)
+        self.assertEqual(code, CODEX.BLOCKED)
+        self.assertNotEqual(code, 0)
+        self.assertEqual(self.calls, [])
+        self.assertFalse(out.exists())
+        self.assertIn("NOT YET", text)
+
+    def test_broken_or_missing_validator_fails_closed(self):
+        for body in ("raise RuntimeError('boom')\n", "def main(argv):\n    raise SystemExit(2)\n",
+                     "def main(argv):\n    return None\n"):
+            folder = self.fake_validators(body)
+            code, _, _ = self.run_main(["--approval", "infographic:log.md"], folder)
+            self.assertEqual(code, CODEX.BLOCKED, body)
+        code, text, _ = self.run_main(["--approval", "infographic:log.md"], self.dir / "no-such-skill")
+        self.assertEqual(code, CODEX.BLOCKED)
+        self.assertIn("找不到核准驗證器", text)
+        self.assertEqual(self.calls, [])
+
+    def test_malformed_spec_is_a_bad_argument(self):
+        for spec in ("concept-card", "poster:log.md", "cover:", ":log.md"):
+            code, _, _ = self.run_main(["--approval", spec])
+            self.assertEqual(code, 2, spec)
+        self.assertEqual(self.calls, [])
+
+    def test_windows_path_keeps_its_drive_colon(self):
+        self.assertEqual(CODEX.parse_approval(r"cover:C:\work\log.md"), ("cover", Path(r"C:\work\log.md")))
+
+    @unittest.skipUnless(VPK.is_dir(), "visual-prompt-kit is not installed next to image-generator")
+    def test_real_validators_for_every_type(self):
+        self.assertEqual(set(TEMPLATES), set(CODEX.APPROVAL_VALIDATORS))
+        for kind in TEMPLATES:
+            with self.subTest(kind=kind):
+                self.calls.clear()
+                pending = self.write_log(kind, status="pending")
+                self.assertEqual(self.run_main(["--approval", f"{kind}:{pending}"])[0], CODEX.BLOCKED)
+                self.assertEqual(self.calls, [])
+                for final in ("not-started", "in-progress"):
+                    ok = self.write_log(kind, final=final)
+                    code, text, _ = self.run_main(["--approval", f"{kind}:{ok}"])
+                    self.assertEqual(code, 0, text)
+                self.assertEqual(self.calls, ["codex", "codex"])
+                done = self.write_log(kind, final="done")
+                self.assertEqual(self.run_main(["--approval", f"{kind}:{done}"])[0], CODEX.BLOCKED)
+                self.assertEqual(self.run_main(["--approval", f"{kind}:{self.dir / 'missing.md'}"])[0], CODEX.BLOCKED)
+                self.assertEqual(self.calls, ["codex", "codex"])
 
 
 if __name__ == "__main__":

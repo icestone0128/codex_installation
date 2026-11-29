@@ -2472,8 +2472,9 @@ fi
 # ── Step 3/4：套件（faster-whisper，內含 PyAV 可直接解影音）──────────────────
 echo ""
 echo "📥 Step 3/4：安裝 faster-whisper（含影音解碼，可能 1-3 分鐘）..."
-"$INSTALL_DIR/venv/bin/pip" install --upgrade pip --quiet 2>/dev/null
-if ! "$INSTALL_DIR/venv/bin/pip" install --upgrade -r "$SKILL_SRC/scripts/requirements.txt" --quiet; then
+# 用 python3 -m pip，不直接叫 bin/pip：venv 搬過位置時 bin/pip 的 shebang 會指到舊路徑而無法執行（2026-11-29 實測）。
+"$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade pip --quiet 2>/dev/null || true
+if ! "$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade -r "$SKILL_SRC/scripts/requirements.txt" --quiet; then
     echo "   ❌ 套件安裝失敗。請確認 Python 版本為 3.12，或截圖回報老師。"
     exit 1
 fi
@@ -3356,6 +3357,37 @@ class DocumentationTests(unittest.TestCase):
 
     def test_no_dangling_doc_vlm_pointer(self):
         self.assertNotIn("doc-vlm-to-md", self.skill)
+
+
+class InstallerPipTests(unittest.TestCase):
+    """A moved venv keeps a working python3 but bin/pip's shebang points at the old place (exit 126)."""
+
+    def test_installer_runs_pip_through_python(self):
+        text = (SCRIPTS / "install.sh").read_text(encoding="utf-8")
+        self.assertNotRegex(text, r'venv/bin/pip"\s')
+        self.assertIn('venv/bin/python3" -m pip install --upgrade -r', text)
+
+    def test_installer_runs_with_moved_venv(self):
+        """Run the pip step of install.sh against a venv whose bin/pip has a dead shebang."""
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        venv_bin = tmp / "venv" / "bin"
+        venv_bin.mkdir(parents=True)
+        (venv_bin / "pip").write_text("#!/nonexistent/python3\n", encoding="utf-8")
+        (venv_bin / "pip").chmod(0o755)
+        log = tmp / "calls.txt"
+        fake = venv_bin / "python3"
+        fake.write_text(f'#!/bin/bash\necho "$@" >> "{log}"\n', encoding="utf-8")
+        fake.chmod(0o755)
+        text = (SCRIPTS / "install.sh").read_text(encoding="utf-8")
+        start = text.index('"$INSTALL_DIR/venv/bin/python3" -m pip install --upgrade pip')
+        end = text.index("fi", text.index("if ! ", start)) + 2
+        snippet = "set -e\n" + text[start:end] + "\necho DONE\n"
+        out = subprocess.run(["bash", "-c", snippet], capture_output=True, text=True,
+                             env={**os.environ, "INSTALL_DIR": str(tmp), "SKILL_SRC": str(SKILL)})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("DONE", out.stdout)
+        self.assertIn("-m pip install --upgrade -r", log.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

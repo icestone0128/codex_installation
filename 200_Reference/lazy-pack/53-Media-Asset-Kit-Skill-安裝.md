@@ -881,7 +881,7 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.23.1"
+  version: "0.24.0"
   last-updated: "2026-11-29"
 ---
 
@@ -1004,7 +1004,7 @@ python3 "$K" score --style "light playful school underscore. Arrangement: pizzic
 H="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/minimax_h3.py"
 python3 "$H" estimate --duration 6 --count 40            # 估整支片
 python3 "$H" run --prompt "..." --first-frame kf.png --duration 6 --out shot01   # 先印估價，不送出
-python3 "$H" run ... --yes                               # 使用者確認金額後才加
+python3 "$H" run ... --yes                               # 使用者確認金額後才加；專案的 TOOL_EVALUATION.md 在別的資料夾時加 --tool-evaluation <路徑>
 python3 "$H" run --shot spec.json --out S01 --yes        # local-ai-short-film 的鏡頭規格
 python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py" key-check   # 唱詞歌：有沒有 Kie.ai key（不扣點）；submit 生歌、replace 局部重唱都先估價
 python3 "$H" regen --base-video shot01/clip.mp4 --prompt-file shot01/prompt.txt --first-frame kf.png --out shot01 --yes
@@ -1015,9 +1015,9 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 ## 判斷與規則
 
 - **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停。整支片先用 `estimate --count` 給總數，重抽要算進去（見 [references/minimax-h3.md](references/minimax-h3.md)〈費用〉）。
-- **工具評估**：MiniMax 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。
+- **工具評估**：MiniMax 與 Kie.ai 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。程式會擋（`tool_eval_gate.py`）：`minimax_h3.py run／regen` 與 `kie_suno.py submit／replace` 加 `--yes` 時，從 `--out`（與 `--shot`、歌詞檔、任務檔）往上找這份檔案（找到專案根，也就是有 `AGENTS.md`、`.git` 或 `HANDOFF.md` 的那層就停，不撿上層別專案的），或用 `--tool-evaluation <檔案或資料夾>` 指定，跑共用驗證腳本，並要求 `gen-minimax-h3-cloud`（MiniMax）或 `audio-song-generation`（Kie.ai）那一列是 `selected` 或 `fallback`；不通過就 `STOP：` 並以 6 結束，不送出。用過的評估記在 `meta.json`／任務檔，`regen`、`replace` 自動沿用。不是影片工作的單首歌，`kie_suno.py` 加 `--not-for-video`。
 - 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。首幀模式的鏡頭有台詞時先告知並詢問：那段聲音由 H3 生成，不受男聲／女聲路線控制。拿不定時先各做一鏡給使用者看。
-- BreezyVoice 用在兩種情況：`voice-reply` 旁白與克隆路線在 `engines.json` 打開它的電腦上自動呼叫（使用者點名 BreezyVoice 時，在那台電腦用 `voice-reply --use narration --engine breezyvoice` 從它起跑）；`local-ai-short-film` 照上游時，H3 念錯、Ming 用不了或仍念錯的那幾句（通常由上游 runtime 或 Colab 自己跑）。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
+- BreezyVoice 用在兩種情況：`voice-reply` 旁白與克隆路線在 `engines.json` 打開它的電腦上自動呼叫（使用者點名 BreezyVoice 時，在那台電腦用 `voice-reply --use narration --engine breezyvoice` 從它起跑）；`local-ai-short-film` 照上游時，H3 念錯、Ming 用不了或仍念錯的那幾句（通常由上游 runtime 或 Colab 自己跑；這條會把台詞送到微軟 Edge-TTS 做答案卷，Mac 的 `film_mac.py run` 要使用者這一片當次同意後加 `--allow-edge-tts`，營利作品一律擋，見 [references/film-mac.md](references/film-mac.md)）。參考聲音必須是有權使用的聲音；真人聲音要有本人同意。預設做 2 個版本讓人挑（Mac 上每個約 5 分鐘，先試一句再批次）。
 - Ming 3.0 只在 Apple Silicon Mac 由本工具箱執行；`voice-reply` 在 `engines.json` 打開 `ming` 又沒填 `command` 時自動呼叫 `media_kit.py ming`。繁體字會念錯，`ming_tts.py` 送進模型前自動逐字轉簡體並把數字轉國字，字幕與原稿不動（細節見 [references/components.md](references/components.md)〈Ming 3.0〉）。內建聲音是中國口音，旁白要用哪一個由使用者試聽後挑選，寫進 `engines.json` 的 `ming.voices`；不替使用者決定。Ming 沒有台灣腔的內建聲音，所以 `voice-reply` 在 `engines.json` 設 `ask_ref: true` 的電腦上，每次用 Ming 生成前都會停下來（`stop=ref-ask`），先問使用者這次用哪一段台灣腔參考音（2026-11-26 決定）。`--instruct` 描述出來的聲音（聲音設計）只給 Ming 自己用：不當作其他模型（Drama 3、BreezyVoice）的參考音，也不存下來當預設，有需要時再重新生成，並且要使用者當次選它才用。
 - Fish Audio Drama 3 只在 Apple Silicon Mac（統一記憶體 48GB 以上）由本工具箱執行；`voice-reply` 的本機 Drama 3 在 `drama3_voices.json` 設成 `mlx` 時呼叫 `media_kit.py drama3`，點名才用，不進預設路線。Drama 3 沒有台灣腔的內建聲音：`ask_ref: true` 的電腦每次生成前先問使用者用哪一段台灣腔參考音（`voice-reply --ref-set` 或 `--ref-audio`），不用固定的預設；參考聲音只用本人或已同意者的錄音，Ming 設計出來的聲音不能拿來當 Drama 3 的參考音（2026-11-26 決定）。繁體直接念、不轉簡體；裝好後離線執行；ACE-Step 伺服器開著時會停下來。授權是 Fish Audio Community License（年營收 50 萬美元以下可商用、要保留浮水印）。細節見 [references/components.md](references/components.md)〈Fish Audio Drama 3〉。
 - 音效當提示音、和台詞放在一起時（原專案團隊公開教學影片的做法，當起點用）：短促的提示音比台詞早約 0.35 秒響起；尾音拖長的（例如「叮」）響起後至少等約 0.8 秒再開口。兩者疊在一起會蓋掉台詞的第一個音，片中 Boarding 就被聽成 Warding。調完要聽混好的版本。
@@ -1445,7 +1445,7 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 
 - 片：在那句的 `line` 加 `"voice_mode": "fixed"`（整支片就在 `film.json` 最外層設），那一鏡已經拍過就先把舊的 `out/h3/<鏡>/clip.mp4` 移到垃圾桶，再 `run <片資料夾> voices h3 edl cut review`。上游剪接時看到片段比放大檔新，會自己重新放大。
 - 對決：每次含 `dj` 或 `audio` 的 `run` 都在指令前加 `DJ_TTS=breezyvoice`（`audio` 也靠它找口白檔，沒加會去讀 Ming 的資料夾）。已經拍過 DJ 鏡就照 `rap-battle`〈聲音〉的規則重拍。
-- 這兩條路都會把那幾句文字送到微軟 Edge-TTS 做台灣國語答案卷（`film_mac.py` 開跑前會印出來），BreezyVoice 本身在這台 CPU 上跑，每個候選約 13–64 秒（句子越長越久）、一句 8 個。`check` 最後一行列出這條路還缺什麼（`breezyvoice`、`vcswap`、`edge-tts`）。
+- 這兩條路都會把那幾句文字送到微軟 Edge-TTS 做台灣國語答案卷（`knowledge/聲音生成路由.md` 2026-11-10 的核准條件）：改用前先告訴使用者，這一片、這一次同意後，含片 `voices` 或對決 `dj` 的 `run` 才加 `--allow-edge-tts`，沒加就 `STOP：`；`film.json`／`battle.json` 標 `"commercial": true` 的營利作品加了也擋。加了會印出「已取得當次同意，台詞會送到微軟 Edge-TTS；營利作品不可用」。`commercial` 寫成 `true`、`1`、`"Commercial"`、「是」「營利」都算營利；json 讀不出來就停（不當成非營利）。沒加旗標時，film_mac 啟動的程式拿不到 Edge-TTS：PATH 最前面放一個只會 `STOP` 的 `edge-tts`（蓋過 python-tools 裡原本那個），`film_mac_site` 也擋掉 Python 的 `edge_tts` 模組（`python -m edge_tts`、`import edge_tts`）。BreezyVoice 本身在這台 CPU 上跑，每個候選約 13–64 秒（句子越長越久）、一句 8 個。`check` 最後一行列出這條路還缺什麼（`breezyvoice`、`vcswap`、`edge-tts`）。
 
 ## 人工關卡與自審（照上游，2026-11-28）
 
@@ -1490,11 +1490,13 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 ## 跑單支上游工具（`tool`）
 
 ```bash
-python3 "$F" tool [--py voice|h3] [--comfy] <片資料夾> <腳本> [參數…]
+python3 "$F" tool [--py voice|h3] [--comfy] [--allow-edge-tts] <片資料夾> <腳本> [參數…]
 ```
 
 - 腳本依序在這幾處找：給的路徑、片資料夾、上游 `tools/`、上游範本資料夾。環境和 `run` 一樣（字型 `FONT_*`、`AI_ROOT`、`PY_VOICE`、CPU 上的 faster-whisper turbo、torchaudio／torch／glob 修補），工作資料夾是片資料夾。`--py` 預設 Voice 環境（有 Pillow），`h3` 換 H3 的 venv；`--comfy` 先開 ComfyUI（會送節點圖的工具用）。
-- **`--py`、`--comfy` 要寫在片資料夾前面**：寫在腳本後面會被當成上游工具自己的參數（`argparse.REMAINDER`），film_mac 不會看到。
+- **`--py`、`--comfy`、`--allow-edge-tts` 要寫在片資料夾前面**：寫在腳本後面會被當成上游工具自己的參數（`argparse.REMAINDER`），film_mac 不會看到（寫錯位置會 `STOP：`）。
+- 腳本只在上游範本資料夾找到時（片資料夾缺那支範本程式），先把範本程式複製進片資料夾再跑那份（片資料夾已有的不換），不在上游副本跑：範本程式會讀寫自己旁邊的 `out/`，在上游跑會改到上游副本、審錯資料夾（和 `qa` 同一個風險；`qa` 不能改片資料夾，所以改成不跑）。`run` 每次都會把範本程式換成上游目前的版本。
+- 會把台詞送到 Edge-TTS 的工具（`breezyvoice_pick.py`、`make_narration.py`、`gen_voice.py --engine edge`；檔名不分大小寫、連結到這些檔也算，`--eng edge` 這類縮寫也算）要加 `--allow-edge-tts`，條件同上方 BreezyVoice 路線。`make_film.py`／`make_battle.py` 一律用 `run`；上游範本的付費工具 `kie_suno.py`、`suno_replace.py`、`img25.py` 不給跑，改用本技能的 `kie_suno.py`（先估價、查工具評估）或 `run --allow-img25`。
 - 2026-11-27 在測試片實跑過：`clipcheck.py <資料夾>`、`stutter.py check <mp4…>`、`blurcheck.py <mp4…>`、`preflight.py check <成片.mp4>`（報告在 `out/cut/preflight/`）、`flashcheck.py --clips <片資料夾>/out/post/vsr`（給放著 `<鏡號>.mp4` 的資料夾；給 `out/h3` 會數到 0 鏡）、`framecheck.py <成片>`（23 格兩張總表，1 秒）、`colordrift.py <片資料夾>/out`（4 鏡 0 鏡超標）、`split_frame_check.py <片資料夾>/out/first`（見 production-flow 的工具表）、`pron_guard.py <lines.json> <wav 資料夾> --all-asr`（18 秒）。`tool` 的資料夾參數一定要是有 `film.json` 或 `battle.json` 的片資料夾，檢查別處的檔案也一樣（給檔案的完整路徑）。
 - 試拍片段別信門檻：672×384 的片段 `stutter` 報 SHAKE、`blurcheck` 報 BLUR（p10 0.84 < 0.9）。上游的門檻是在 1344×768 上定的，試拍片段用眼睛判斷。
 - 其他用法（指令寫在 `local-ai-short-film` 的 `references/production-flow.md`）：`pron_guard.py`、`assemble_read.py`（加 `--py h3`）、Ming 單句固定音軌的 `make_ming.py <jobs.json>`（film_mac 版，`jobs.json` 照上游格式）、上架包的 `check_pack.py`。
@@ -1767,7 +1769,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 
 1. `run` 或 `regen` 先印計畫：模型、解析度、長度、每個輸入檔、估計費用、注意事項。
 2. 沒有 `--yes`：寫好 `prompt.txt`，exit 3，不送出。把估價告訴使用者。
-3. 使用者同意後加 `--yes`。估價超過 `--max-usd`（預設 2）會 exit 4。
+3. 使用者同意後加 `--yes`。估價超過 `--max-usd`（預設 2）會 exit 4。專案還沒有通過驗證的 `TOOL_EVALUATION.md`（從 `--out`、`--shot` 往上找，或 `--tool-evaluation <路徑>`），或 `gen-minimax-h3-cloud` 列不是 `selected`／`fallback`，會 exit 6、不送出；同一個專案已核准的評估直接沿用，`regen` 沿用該資料夾 `meta.json` 記的那份。
 4. 送出後每 10 秒查一次狀態；完成就下載成 `clip.mp4`（重製為 `clip_2k.mp4`），`meta.json` 記錄 task_id、估價、實際用量。
 5. 等太久（預設 30 分鐘）會留下 task_id 並 exit 5，之後用 `status <task_id> --download --out <資料夾>` 接回來。排隊中的任務可以 `cancel`（不扣款）。
 
@@ -1903,7 +1905,7 @@ python3 "$K" song --engine acestep --lyrics 歌詞.txt --style 標籤.txt --secs
 S="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/kie_suno.py"
 python3 "$S" key-check                                   # KEY_OK 才走這條；不扣點
 python3 "$S" submit --lyrics 歌詞.txt --style 曲風.txt --title 歌名 --gender f --out song   # 先印估價，exit 3
-python3 "$S" submit ... --yes                             # 使用者同意點數後才加
+python3 "$S" submit ... --yes                             # 使用者同意點數後才加；要有通過的 TOOL_EVALUATION.md（見〈共用步驟〉0）
 python3 "$S" poll song/kie_task_a1.json                   # 下載 2 版 MP3
 ```
 
@@ -1981,7 +1983,7 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 
 ## 共用步驟
 
-0. **工具評估**：生歌是影片工作的一步時，第一次下載模型或生成之前，`TOOL_EVALUATION.md` 要先通過 `validate_tool_evaluation.py`，並在 `audio-song-generation` 列寫明選哪個模型、營利與否與授權；同一個專案已有核准過的就沿用。
+0. **工具評估**：生歌是影片工作的一步時，第一次下載模型或生成之前，`TOOL_EVALUATION.md` 要先通過 `validate_tool_evaluation.py`，並在 `audio-song-generation` 列寫明選哪個模型、營利與否與授權；同一個專案已有核准過的就沿用。`kie_suno.py submit／replace --yes` 會用程式檢查：從 `--out`、歌詞檔或任務檔往上找，評估放在別的資料夾（例如對決的專案規劃檔）時加 `--tool-evaluation <路徑>`；`replace` 沿用來源任務檔記的那份。不是影片工作的單首歌加 `--not-for-video`（會記在任務檔），是影片的一步就不能加。
 1. **寫歌詞與風格**。歌詞照 `code-animation-video/references/music-video-mode.md`〈0〉的寫法：方括號段落標籤，一行就是一個字幕單位。風格寫成英文逗號關鍵字，語言放第一個（越前面影響越大），接著寫曲風、配器、人聲描述、氣氛。YuE2 把 BPM 寫在標籤最後；ACE-Step 的 BPM 和調性改用參數給，標籤裡不寫。從 Suno 用的曲風描述沿用過來時，照這條重排。先給使用者看過歌詞。
 2. **生成**（在上游副本裡、ComfyUI 開著時執行，路徑照上游）：
    - YuE2：`python tools/yue_song.py <名稱> <角色> --style 風格.txt --lyrics 歌詞.txt --out <資料夾>`。上游配方在 `templates/song_yue2_v14/README.md`，每首抽 10–12 個 seed。
@@ -2535,17 +2537,27 @@ tools they call are swapped for what this toolkit has here.
                                     out/versions/v<N>/ so a new cut never overwrites the last one)
       --allow-img25                 a battle with image_backend img25 (paid OpenAI images): only after the user agreed
                                     to the count and the cost
+      --allow-edge-tts              a run that takes a BreezyVoice route (see below) sends those lines to Microsoft
+                                    Edge-TTS for the answer key: only after the user agreed for this film, this time
+                                    (knowledge/聲音生成路由.md, 2026-11-10). Without it the run stops; a json with
+                                    "commercial": true always stops (a for-profit work never takes this route)
   python3 film_mac.py qa <folder> <gate> [--check-only]     run upstream's self-checks for one gate again
                                                             (film: frames voices h3 cut; battle: songs audio frames h3
                                                             cut); --check-only does not
                                                             mend STUTTER clips, so a finished film stays as it is
-  python3 film_mac.py tool [--py voice|h3] [--comfy] <folder> <script> [args ...]
+  python3 film_mac.py tool [--py voice|h3] [--comfy] [--allow-edge-tts] <folder> <script> [args ...]
                                                             (film_mac's own options go BEFORE the folder; everything
                                                             after the script name is passed to the tool unchanged)
                                                             run one upstream tool (tools/, the template, or a path) with
                                                             this environment: framecheck, clipcheck, flashcheck, stutter,
                                                             blurcheck, preflight, pron_guard, assemble_read, lyric_audit,
                                                             poly_check, dj_align, make_ming.py, rap-battle's dj_redo.py ...
+                                                            A template script the folder lacks is copied in from
+                                                            upstream's template first (never run from there: it would
+                                                            work on upstream's out/). Tools that send lines to Edge-TTS
+                                                            (breezyvoice_pick, make_narration, gen_voice --engine edge)
+                                                            need --allow-edge-tts; make_film/make_battle go through
+                                                            `run`, upstream's paid kie_suno/suno_replace/img25 are refused
   python3 film_mac.py check [--battle]                      which components each stage needs, and which are missing;
                                                             fonts in use and the upstream copy's commit
 
@@ -2765,6 +2777,106 @@ def breezyvoice_stages(kind: str, folder: Path) -> list[str]:
     return ["dj"] if os.environ.get("DJ_TTS") == "breezyvoice" else []
 
 
+EDGE_NOTE = "已取得當次同意，台詞會送到微軟 Edge-TTS；營利作品不可用"
+
+
+COMMERCIAL_WORDS = {"true", "yes", "y", "1", "commercial", "營利", "是", "商用"}
+
+
+def commercial_value(value) -> bool:
+    """A "commercial" value that marks a for-profit work: true, 1, or a word such as "Commercial", 「是」, 「營利」."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value == 1
+    return isinstance(value, str) and value.strip().lower() in COMMERCIAL_WORDS
+
+
+def is_commercial(folder: Path, kind: str | None) -> bool | None:
+    """film.json / battle.json "commercial" marks a for-profit work (no BreezyVoice route: knowledge/聲音生成路由.md).
+    None when the json cannot be read: the caller stops (fail-closed), it never guesses "not for profit"."""
+    if not kind:
+        return False
+    try:
+        cfg = json.loads((folder / KINDS[kind]["json"]).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(cfg, dict):
+        return None
+    return commercial_value(cfg.get("commercial"))
+
+
+def edge_tts_consent_error(folder: Path, kind: str | None, what: str, allowed: bool) -> str | None:
+    """The 2026-11-10 approval for the BreezyVoice routes (knowledge/聲音生成路由.md line 4): their lines go to Microsoft
+    Edge-TTS for the answer key, so each film needs the user's consent this time (--allow-edge-tts), the user is told
+    before BreezyVoice is used, and a for-profit work never takes it."""
+    commercial = is_commercial(folder, kind)
+    if commercial is None:
+        return (f"{what}會把台詞送到微軟 Edge-TTS，但 {KINDS[kind]['json']} 讀不出來（不是合法的 JSON 物件），"
+                "無法確認是不是營利作品；修好再跑")
+    if commercial:
+        return (f"{what}會把台詞送到微軟 Edge-TTS 做答案卷，但 {KINDS[kind]['json']} 標了 \"commercial\": true："
+                "營利作品不走 BreezyVoice（有沒有 --allow-edge-tts 都一樣）。改用 Ming、本人同意的錄音，或回到上游預設路線")
+    if not allowed:
+        return (f"{what}會把台詞文字送到微軟 Edge-TTS 做台灣國語答案卷（文字會離開這台）。先告訴使用者要改用 BreezyVoice、"
+                "台詞會送到 Edge-TTS，而且營利作品不能用；使用者這一片、這一次同意後才加 --allow-edge-tts 重跑")
+    return None
+
+
+EDGE_TOOLS = {"breezyvoice_pick.py", "make_narration.py", "make_breezyvoice.cmd"}   # call edge-tts for the answer key
+PAID_TEMPLATE_TOOLS = {"kie_suno.py": "media-asset-kit 的 scripts/kie_suno.py（先估價、--yes 前查工具評估）",
+                       "suno_replace.py": "media-asset-kit 的 scripts/kie_suno.py replace",
+                       "img25.py": "film_mac.py run 的 --allow-img25（先報張數與費用）"}
+
+
+def tool_sends_to_edge(script: str, rest: list[str]) -> bool:
+    """Case-insensitive (macOS finds BreezyVoice_Pick.py too); gen_voice.py counts any --e… option argparse would take
+    as --engine (--eng edge, --e=edge) whose value is edge."""
+    name = Path(script).name.lower()
+    if name in EDGE_TOOLS:
+        return True
+    if name == "gen_voice.py":
+        for i, tok in enumerate(rest):
+            if not tok.startswith("--e"):
+                continue
+            value = tok.split("=", 1)[1] if "=" in tok else (rest[i + 1] if i + 1 < len(rest) else "")
+            if value.strip().lower() == "edge":
+                return True
+    return False
+
+
+def tool_refusal(kind: str | None, names: set[str]) -> str | None:
+    """STOP reason for a tool `tool` never runs (names compared lower-case: the file system ignores case)."""
+    low = {n.lower() for n in names}
+    if kind and KINDS[kind]["script"] in low:
+        return f"{KINDS[kind]['script']} 用 film_mac.py run <資料夾> <階段…> 跑（人工關卡、BreezyVoice 同意與付費檢查都在 run 裡）"
+    paid = next((n for n in PAID_TEMPLATE_TOOLS if n in low), None)
+    if paid:
+        return f"{paid} 會付費送出、又不先估價；改用 {PAID_TEMPLATE_TOOLS[paid]}"
+    return None
+
+
+def adopt_template_script(folder: Path, kind: str, name: str, up: Path) -> Path:
+    """`tool` found a script only in upstream's template folder. A template script works on the out/ next to itself, so
+    run from there it would read and write upstream's copy (the same risk `qa_script` refuses). `run` copies the
+    template's scripts into the folder on every run; do the same here, but only for files the folder lacks (a copy
+    already in the folder is never replaced), then run the folder's copy."""
+    k = KINDS[kind]
+    template = up / "pipeline" / k["template"]
+    want = list(k["copy"] or [p.name for p in sorted(template.glob("*.py"))])
+    if Path(name).name not in want:
+        want.append(Path(name).name)
+    copied = []
+    for n in want:
+        src, dst = template / n, folder / n
+        if src.is_file() and not dst.exists():
+            shutil.copyfile(src, dst)
+            copied.append(n)
+    print(f"[film_mac] {Path(name).name} 只在上游範本裡：範本程式會讀寫自己旁邊的 out/，不在上游副本跑；"
+          f"先複製進片資料夾（{'、'.join(copied) or '沒有缺的'}，已有的不換；film_mac.py run 會換成上游目前的版本）", flush=True)
+    return folder / Path(name).name
+
+
 def image_credit(folder: Path) -> str | None:
     rec = folder / "out" / "codex" / "codex_frames.json"
     try:
@@ -2866,7 +2978,8 @@ def cmd_check(args, home: Path) -> int:
     bv_stage = "dj" if kind == "battle" else "voices"
     bv_miss = missing_for([bv_stage], kind, home, [bv_stage]).get(bv_stage, []) + ([] if edge_tts() else ["edge-tts"])
     route = "DJ_TTS=breezyvoice" if kind == "battle" else "台詞 voice_mode \"fixed\""
-    print(f"BreezyVoice 路線（{route}）：" + ("缺 " + "、".join(bv_miss) if bv_miss else "可以"))
+    print(f"BreezyVoice 路線（{route}）：" + ("缺 " + "、".join(bv_miss) if bv_miss else "可以") +
+          "；台詞會送到微軟 Edge-TTS 做答案卷，run 要加 --allow-edge-tts（每一片都要使用者當次同意，營利作品不可用）")
     f = fonts()
     noto = "Noto" in f["SUB_FONT_NAME"]
     print(f"字型：字幕 {f['SUB_FONT_NAME']}、片尾 {Path(f['FONT_KAI']).name}" +
@@ -2917,6 +3030,12 @@ def cmd_run(args, home: Path) -> int:
     elif args.through_gates and len(segs) > 1:
         print("[film_mac] --through-gates：使用者同意這次不停在人工關卡；每個關卡的自審照跑，有要修的就停", flush=True)
     bv = [s for s in breezyvoice_stages(kind, folder) if s in stages]
+    if bv:
+        why = edge_tts_consent_error(folder, kind, f"{'、'.join(bv)} 走上游的 BreezyVoice 路線，", args.allow_edge_tts)
+        if why:
+            print(f"STOP：{why}。")
+            return 1
+        print(f"[film_mac] {EDGE_NOTE}（--allow-edge-tts）", flush=True)
     miss = missing_for(stages, kind, home, bv)
     if miss:
         for s, lack in miss.items():
@@ -3171,13 +3290,40 @@ def cmd_qa(args, home: Path) -> int:
     return 5 if any(x.verdict == "fix" for x in found) else 0
 
 
+EDGE_SHIM = """#!/bin/sh
+echo "STOP：film_mac 這次沒有 --allow-edge-tts（使用者當次同意），不把文字送到微軟 Edge-TTS。" >&2
+exit 3
+"""
+
+
+def edge_path_dir(home: Path, edge: bool) -> Path:
+    """The folder put first on PATH. With consent: a link to the real edge-tts. Without: an edge-tts that only stops,
+    so a copy already on the user's PATH (python-tools/bin) is never reached; the Python side (`python -m edge_tts`,
+    `import edge_tts`, which breezyvoice_pick.py uses) is refused by film_mac_site while FILM_MAC_ALLOW_EDGE_TTS is
+    not 1. Two folders, so a run with consent and one without never change each other's."""
+    if edge:
+        d = home / "film-mac" / "path"
+        if edge_tts():
+            link = d / "edge-tts"
+            if link.exists() and not link.is_symlink():
+                link.unlink()
+            _link(link, Path(edge_tts()))
+        return d
+    d = home / "film-mac" / "path-noedge"
+    d.mkdir(parents=True, exist_ok=True)
+    shim = d / "edge-tts"
+    if not shim.is_file() or shim.is_symlink() or shim.read_text(encoding="utf-8") != EDGE_SHIM:
+        shim.unlink(missing_ok=True)
+        shim.write_text(EDGE_SHIM, encoding="utf-8")
+    shim.chmod(0o755)
+    return d
+
+
 def build_env(home: Path, up: Path, cfg_path: Path, engines: str, h3_size: str | None, edge: bool) -> dict:
     """The environment upstream's scripts and tools get here (same for `run` and `tool`)."""
     root = home / "h3"
     vb = voice_bin(home)
-    path_dir = home / "film-mac" / "path"   # only edge-tts: voice-bin holds a "python" that must not shadow others
-    if edge and edge_tts():
-        _link(path_dir / "edge-tts", Path(edge_tts()))
+    path_dir = edge_path_dir(home, edge)   # only edge-tts: voice-bin holds a "python" that must not shadow others
     env = {**os.environ, **fonts(), "PATH": os.pathsep.join([str(path_dir), os.environ.get("PATH", "")]),
            "AI_TOOLS": str(overlay_tools(home, up / "tools")), "FILM_MAC_UPSTREAM_TOOLS": str(up / "tools"),
            "PY_H3": str(root / "venv" / "bin" / "python"), "PY_VOICE": str(vb / "python"),
@@ -3186,7 +3332,8 @@ def build_env(home: Path, up: Path, cfg_path: Path, engines: str, h3_size: str |
            "H3_BACKEND": "local", "UPSCALE": "rtxvsr", "H3_UNET": h3_upstream.GGUF_UNET["ref2va"], "H3_CLIP": h3_upstream.GGUF_CLIP,
            "H3_ATTENTION": "pytorch", "PYTORCH_ENABLE_MPS_FALLBACK": "1", "PYTHONUTF8": "1", "FILM_MAC_ENGINES": engines,
            "PYTHONPATH": os.pathsep.join([str(HERE / "film_mac_site")] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])),
-           "MEDIA_KIT_FILM_MAC": "1", "MEDIA_KIT_SCRIPTS": str(HERE), "MEDIA_KIT_HOME": str(home), "FILM_MAC_FILM": str(cfg_path)}
+           "MEDIA_KIT_FILM_MAC": "1", "MEDIA_KIT_SCRIPTS": str(HERE), "MEDIA_KIT_HOME": str(home), "FILM_MAC_FILM": str(cfg_path),
+           "FILM_MAC_ALLOW_EDGE_TTS": "1" if edge else "0"}
     if h3_size:
         env["FILM_MAC_H3_SIZE"] = h3_size
     return env
@@ -3236,19 +3383,37 @@ def cmd_tool(args, home: Path) -> int:
         return 1
     if song_only:
         folder.mkdir(parents=True, exist_ok=True)
-    misplaced = [a for a in args.rest if a in ("--py", "--comfy")]
+    misplaced = [a for a in args.rest if a in ("--py", "--comfy", "--allow-edge-tts")]
     if misplaced:
         print(f"STOP：{'、'.join(misplaced)} 是 film_mac 的選項，要寫在資料夾前面："
               f"film_mac.py tool {' '.join(misplaced)} … <資料夾> <腳本> …（寫在腳本後面會原樣傳給工具）。")
         return 2
+    name = args.script
+    why = tool_refusal(kind, {Path(name).name})
+    if why:
+        print(f"STOP：{why}。")
+        return 2
     up = home / "h3" / "upstream"
     cfg_path = mac_json(folder, kind, up) if kind else Path("")
-    env = build_env(home, up, cfg_path, args.engines, None, edge=True)
-    name = args.script
+    env = build_env(home, up, cfg_path, args.engines, None, edge=False)
     script = find_script(folder, kind, name, env, up)
     if not script:
         print(f"STOP：找不到 {name}（找過：片資料夾、上游 tools{('、上游範本 ' + KINDS[kind]['template']) if kind else ''}）。")
         return 1
+    names = {Path(name).name, script.name, script.resolve().name}   # a link or another spelling of the same file
+    why = tool_refusal(kind, names)
+    if why:
+        print(f"STOP：{why}。")
+        return 2
+    if any(tool_sends_to_edge(n, args.rest) for n in names):
+        why = edge_tts_consent_error(folder, kind, f"{script.name} ", args.allow_edge_tts)
+        if why:
+            print(f"STOP：{why}。")
+            return 1
+        print(f"[film_mac] {EDGE_NOTE}（--allow-edge-tts）", flush=True)
+        env = build_env(home, up, cfg_path, args.engines, None, edge=True)
+    if kind and script.resolve().parent == (up / "pipeline" / KINDS[kind]["template"]).resolve():
+        script = adopt_template_script(folder, kind, name, up)
     py = env["PY_H3"] if args.py == "h3" else env["PY_VOICE"]
     server = None
     if args.comfy and not h3_local.server_up():
@@ -3277,6 +3442,8 @@ def main() -> int:
                    help="run past upstream's human gates (only when the user said so for this run); self-checks still stop it")
     p.add_argument("--ver", type=int, help="version number (battles: upstream's --ver; films: a copy in out/versions/v<N>/)")
     p.add_argument("--allow-img25", action="store_true", help="a battle with image_backend img25, after the user agreed to the cost")
+    p.add_argument("--allow-edge-tts", action="store_true",
+                   help="a BreezyVoice route sends its lines to Microsoft Edge-TTS: only after the user agreed for this film, this time")
     p = sub.add_parser("qa", help="run upstream's self-checks for one gate again")
     p.add_argument("folder"); p.add_argument("gate", help="film: voices, frames, h3, cut; battle: songs, audio, frames, h3, cut")
     p.add_argument("--check-only", action="store_true", help="do not mend STUTTER clips (leave a finished film as it is)")
@@ -3285,6 +3452,8 @@ def main() -> int:
     p.add_argument("--py", choices=["voice", "h3"], default="voice", help="interpreter: voice (default) or the H3 venv")
     p.add_argument("--comfy", action="store_true", help="start ComfyUI first (tools that post graphs)")
     p.add_argument("--engines", default="codex")
+    p.add_argument("--allow-edge-tts", action="store_true",
+                   help="tools that send lines to Microsoft Edge-TTS (breezyvoice_pick, make_narration, gen_voice --engine edge)")
     p.add_argument("rest", nargs=argparse.REMAINDER, help="arguments for the tool (put them after the script name)")
     args = ap.parse_args()
     if args.cmd != "check" and sys.platform != "darwin":
@@ -4924,6 +5093,11 @@ Subcommands:
 Standard library only, Python 3.9+, macOS / Linux / Windows.
 Nothing is sent and nothing is charged unless --yes is given: submit and replace first print the
 estimate and exit 3, and the agent must show it to the user before re-running.
+With --yes they also need the project's TOOL_EVALUATION.md (--tool-evaluation <path>, else found above --out / the
+lyrics / the task file; replace reuses the one its source task recorded) to pass video-tool-evaluation's validator
+with `audio-song-generation` selected or fallback (tool_eval_gate.py), or they exit 6 before anything is sent.
+A song that is no step of any video says so with --not-for-video (references/song-vocals.md: the evaluation is for
+video work).
 
 Request shape follows shanshiba-workflow's pipeline/template_battle/kie_suno.py and
 suno_replace.py (MIT, (c) 2026 mathruffian-dot); rewritten for any single song instead of battle.json.
@@ -4948,12 +5122,17 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-API = "https://api.kie.ai/api/v1"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tool_eval_gate  # noqa: E402
+
+API ="https://api.kie.ai/api/v1"
 UA = "Mozilla/5.0"
 # upstream note, 2026-10: one submit = 2 versions, about 12 credits; re-check on kie.ai pricing
 CREDITS_PER_SUBMIT = 12
 STYLE_LIMIT = 1000
 EXIT_NEEDS_YES = 3
+ROUTE = "audio-song-generation"
+NOT_FOR_VIDEO = "not-for-video"
 TAG_CHARS = re.compile(r"[A-Za-z0-9_-]+")
 # File names are "<title>+<tag>_v<n>.mp3": a tag never holds "+", so the last "+" always splits title from tag.
 # Not ".": Windows reserves a name like CON.<anything>, and a song may be titled that.
@@ -5133,6 +5312,22 @@ def file_safe(text: str) -> str:
     return name or "song"
 
 
+def evaluation_gate(args: argparse.Namespace, starts: list[Path], what: str,
+                    recorded: str = "") -> tuple[int | None, str]:
+    """Before a --yes send: the project's TOOL_EVALUATION.md must pass, unless the song is no step of a video.
+    `recorded` is what the source task saved (replace reuses it)."""
+    explicit = args.tool_evaluation
+    not_for_video = args.not_for_video or (not explicit and recorded == NOT_FOR_VIDEO)
+    if not_for_video:
+        if explicit:
+            print("STOP：--not-for-video 和 --tool-evaluation 不能一起給；這首歌是影片的一步就拿掉 --not-for-video。")
+            return 2, ""
+        print("[kie_suno] 不是影片工作的一步（--not-for-video）：不查 TOOL_EVALUATION.md；是影片的一步就不能這樣送", flush=True)
+        return None, NOT_FOR_VIDEO
+    stop, path = tool_eval_gate.gate(explicit or recorded or None, starts, ROUTE, what)
+    return stop, str(path) if path else ""
+
+
 def cmd_submit(args: argparse.Namespace) -> int:
     tag = checked_tag(args.tag)
     task_file = Path(args.out) / f"kie_task_{tag}.json"
@@ -5154,11 +5349,15 @@ def cmd_submit(args: argparse.Namespace) -> int:
         print(f"ESTIMATE 一次送出生 2 版，約 {CREDITS_PER_SUBMIT} 點（上游 2026-10 數字，實際以 kie.ai 為準）。"
               f"歌名「{args.title}」、{args.gender}、{args.duration} 秒、模型 {args.model}。使用者同意後加 --yes。")
         return EXIT_NEEDS_YES
+    stop, evaluation = evaluation_gate(args, [Path(args.out), Path(args.lyrics)], "Kie.ai Suno 生歌")
+    if stop:
+        return stop
     task_file.parent.mkdir(parents=True, exist_ok=True)
     res = call(require_key(), "/jobs/createTask", {"model": "ai-music-api/generate", "input": task_input})
     if res.get("code") != 200:
         raise SystemExit(f"送出失敗：{res.get('code')} {res.get('msg')}")
-    save_task(task_file, res["data"]["taskId"], {"input": task_input, "submitted": time.time()})
+    save_task(task_file, res["data"]["taskId"],
+              {"input": task_input, "submitted": time.time(), "tool_evaluation": evaluation})
     return 0
 
 
@@ -5237,11 +5436,14 @@ def cmd_replace(args: argparse.Namespace) -> int:
               f"來源 {source_file.name} 第 {args.version} 版、歌曲時間 {task_input['infill_start_s']}–{task_input['infill_end_s']} 秒"
               f"（不是影片時間）。只有重唱範圍內那段能接回定稿。使用者同意後加 --yes。")
         return EXIT_NEEDS_YES
+    stop, evaluation = evaluation_gate(args, [source_file], "Kie.ai Suno 局部重唱", str(source.get("tool_evaluation") or ""))
+    if stop:
+        return stop
     res = call(require_key(), "/jobs/createTask", {"model": "ai-music-api/replace-section", "input": task_input})
     if res.get("code") != 200:
         raise SystemExit(f"送出失敗：{res.get('code')} {res.get('msg')}")
     save_task(task_file, res["data"]["taskId"],
-              {"input": task_input, "source": source_file.name, "submitted": time.time()})
+              {"input": task_input, "source": source_file.name, "submitted": time.time(), "tool_evaluation": evaluation})
     return 0
 
 
@@ -5279,7 +5481,12 @@ def cmd_poll(args: argparse.Namespace) -> int:
     return 0 if state == "success" else 1
 
 
-def main() -> int:
+def add_evaluation_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--tool-evaluation", help="專案的 TOOL_EVALUATION.md（或它所在的資料夾）；沒給就往上找。只在 --yes 時檢查")
+    p.add_argument("--not-for-video", action="store_true", help="這首歌不是任何影片的一步：不查 TOOL_EVALUATION.md")
+
+
+def main(argv: list[str] | None = None) -> int:
     safe_console()
     parser = argparse.ArgumentParser(description="Kie.ai Suno 生歌（media-asset-kit）")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -5302,6 +5509,7 @@ def main() -> int:
     p.add_argument("--out", required=True, help="輸出資料夾")
     p.add_argument("--tag", default="a1", help="同一首重抽時換標籤，例如 a2")
     p.add_argument("--yes", action="store_true", help="使用者確認點數後才加")
+    add_evaluation_args(p)
     p.set_defaults(func=cmd_submit)
 
     p = sub.add_parser("replace", help="只重唱定稿的一段（至少 10 秒；沒有 --yes 只估價）")
@@ -5315,6 +5523,7 @@ def main() -> int:
     p.add_argument("--prompt", default=REPLACE_PROMPT, help="重唱段的演唱描述（英文；預設寫的是國語歌，其他語言要改）")
     p.add_argument("--tag", required=True, help="這次重唱的標籤，例如 r1")
     p.add_argument("--yes", action="store_true", help="使用者確認點數後才加")
+    add_evaluation_args(p)
     p.set_defaults(func=cmd_replace)
 
     p = sub.add_parser("poll", help="等待任務完成並下載 MP3")
@@ -5323,7 +5532,7 @@ def main() -> int:
     p.add_argument("--timeout", type=int, default=900)
     p.set_defaults(func=cmd_poll)
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     return args.func(args)
 
 
@@ -8042,6 +8251,9 @@ the shots in the cloud.
 
 Nothing is sent and nothing is charged unless --yes is given; the estimate is printed
 first and the agent must show it to the user before re-running with --yes.
+With --yes, run / regen also need the project's TOOL_EVALUATION.md (found above --out / --shot, or
+--tool-evaluation <path>) to pass video-tool-evaluation's validator with `gen-minimax-h3-cloud` selected or
+fallback (tool_eval_gate.py); otherwise they stop with exit 6 before anything is sent.
 """
 from __future__ import annotations
 
@@ -8063,6 +8275,9 @@ import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tool_eval_gate  # noqa: E402
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -8094,6 +8309,8 @@ DEFAULT_MAX_USD = 2.0
 EXIT_NEEDS_CONFIRM = 3
 EXIT_OVER_BUDGET = 4
 EXIT_PENDING = 5
+EXIT_NO_EVALUATION = tool_eval_gate.EXIT_NO_EVALUATION
+ROUTE = "gen-minimax-h3-cloud"
 
 
 # ---------------------------------------------------------------- key handling
@@ -8653,14 +8870,27 @@ def cmd_run(args: argparse.Namespace) -> int:
     if cost["usd"] > args.max_usd:
         print(f"估計 US${cost['usd']:.2f} 超過上限 {args.max_usd:.2f}，沒有送出。確認後用 --max-usd 調高。")
         return EXIT_OVER_BUDGET
+    stop, evaluation = tool_eval_gate.gate(args.tool_evaluation, [out] + ([Path(args.shot)] if args.shot else []),
+                                           ROUTE, "MiniMax H3 雲端生成")
+    if stop:
+        return stop
     payload = {"model": args.model, "content": [{"type": "text", "text": text}],
                "resolution": args.resolution, "duration": duration}
     if not any(m.role in ("first_frame", "last_frame") for m in media):
         payload["ratio"] = args.ratio
     meta = {"kind": "generation", "model": args.model, "resolution": args.resolution, "duration": duration,
             "ratio": payload.get("ratio", "adaptive"), "media": [m.describe() for m in media],
-            "estimate": cost, "notes": notes, "shot": args.shot}
+            "estimate": cost, "notes": notes, "shot": args.shot, "tool_evaluation": str(evaluation)}
     return submit("影片生成", "/v2/video_generation", payload, media, out, meta, args, "clip.mp4")
+
+
+def recorded_evaluation(out: Path) -> str | None:
+    """The TOOL_EVALUATION.md the generation in this folder was sent with (meta.json), so regen reuses it."""
+    try:
+        value = json.loads((out / "meta.json").read_text(encoding="utf-8")).get("tool_evaluation")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return value if value and value != "None" and Path(value).is_file() else None
 
 
 def cmd_regen(args: argparse.Namespace) -> int:
@@ -8702,8 +8932,11 @@ def cmd_regen(args: argparse.Namespace) -> int:
     if cost["usd"] > args.max_usd:
         print(f"估計 US${cost['usd']:.2f} 超過上限 {args.max_usd:.2f}，沒有送出。")
         return EXIT_OVER_BUDGET
+    stop, evaluation = tool_eval_gate.gate(args.tool_evaluation or recorded_evaluation(out), [out], ROUTE, "MiniMax H3 2K 重製")
+    if stop:
+        return stop
     meta = {"kind": "regeneration", "media": [m.describe() for m in media], "estimate": cost,
-            "source_task": args.source_task, "notes": notes}
+            "source_task": args.source_task, "notes": notes, "tool_evaluation": str(evaluation)}
     return submit("768P→2K 重製", "/v2/video_regeneration", payload, media, out, meta, args, "clip_2k.mp4")
 
 
@@ -8757,6 +8990,8 @@ def add_generation_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--duration", type=int, help="秒數，整數（H3 4–15，H3-Max 5–15；預設 5）")
     p.add_argument("--yes", action="store_true", help="確認費用後才加：真的送出並扣款")
     p.add_argument("--dry-run", action="store_true", help="只檢查與估價，不送出")
+    p.add_argument("--tool-evaluation", help="專案的 TOOL_EVALUATION.md（或它所在的資料夾）；沒給就從 --out、--shot 往上找。"
+                                             "只在 --yes 時檢查")
     p.add_argument("--max-usd", type=float, default=DEFAULT_MAX_USD, help=f"單次花費上限（預設 {DEFAULT_MAX_USD}）")
     p.add_argument("--poll", type=int, default=10, help="查詢間隔秒數（官方建議 10）")
     p.add_argument("--timeout", type=int, default=1800, help="最多等幾秒，超過就留 task_id 之後再查")
@@ -8904,6 +9139,118 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MUSIC3_SONG_PY_6443566F2F
+
+# media-asset-kit/scripts/tool_eval_gate.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/tool_eval_gate.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/tool_eval_gate.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_TOOL_EVAL_GATE_PY_F0466A79A1'
+#!/usr/bin/env python3
+"""TOOL_EVALUATION.md gate for paid / upload commands (media-asset-kit).
+
+Global rule (core-rules "影片工具規劃共用評估"): before the first step that spends money or uploads material, the
+project needs a TOOL_EVALUATION.md that passes video-tool-evaluation's validate_tool_evaluation.py. A single step with
+an already named tool may reuse the project's approved evaluation, so this does not ask for a new one each time: it
+looks for the project's file (or takes --tool-evaluation), validates it with the shared validator, and checks that the
+row for the route about to be used is `selected` or `fallback`.
+
+Used by minimax_h3.py (run / regen with --yes) and kie_suno.py (submit / replace with --yes). Estimates and dry runs
+are not gated. Standard library only.
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+NAME = "TOOL_EVALUATION.md"
+USABLE = ("selected", "fallback")
+MAX_UP = 8            # folders walked up from each starting point
+PROJECT_MARKERS = ("AGENTS.md", ".git", "HANDOFF.md")   # a project root: never look above it
+EXIT_NO_EVALUATION = 6
+
+
+def validator_path() -> Path:
+    given = os.environ.get("VIDEO_TOOL_EVALUATION_VALIDATOR")
+    if given:
+        return Path(given).expanduser()
+    return HERE.parents[1] / "video-tool-evaluation" / "scripts" / "validate_tool_evaluation.py"
+
+
+def _load_validator():
+    path = validator_path()
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("validate_tool_evaluation", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def find(starts: list[Path]) -> tuple[Path | None, list[Path]]:
+    """The nearest TOOL_EVALUATION.md above any starting point (a file counts from its folder). Stops at the project
+    root (a folder with AGENTS.md, .git or HANDOFF.md), so a shared parent folder's evaluation of another project is
+    never picked up; never looks in the home folder itself or above it. Returns the file (or None) and the folders
+    looked in."""
+    home = Path.home().resolve()
+    seen: list[Path] = []
+    for start in starts:
+        if not start:
+            continue
+        p = Path(start).expanduser().resolve()
+        d = p if p.is_dir() or not p.suffix else p.parent
+        for folder in [d, *d.parents][:MAX_UP]:
+            if folder == home or folder in home.parents:
+                break
+            if folder in seen:
+                continue
+            seen.append(folder)
+            if (folder / NAME).is_file():
+                return folder / NAME, seen
+            if any((folder / m).exists() for m in PROJECT_MARKERS):
+                break
+    return None, seen
+
+
+def check(explicit: str | None, starts: list[Path], route: str) -> tuple[Path | None, str | None]:
+    """(file, None) when the evaluation passes and `route` is usable, else (file or None, why not)."""
+    if explicit:
+        path = Path(explicit).expanduser().resolve()
+        if path.is_dir():
+            path = path / NAME
+        if not path.is_file():
+            return None, f"--tool-evaluation 指的檔案不存在：{path}"
+    else:
+        path, seen = find(starts)
+        if not path:
+            where = "、".join(str(s) for s in seen[:6]) or "（沒有可找的資料夾）"
+            return None, (f"找不到 {NAME}（往上找過：{where}）。專案規劃檔在別的資料夾時，用 --tool-evaluation <路徑> 指定")
+    mod = _load_validator()
+    if mod is None:
+        return path, f"找不到共用驗證腳本 {validator_path()}，無法確認工具評估"
+    try:
+        rows = mod.parse_rows(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError) as err:
+        return path, f"{path} 驗證沒過：{err}"
+    errors = mod.validate_rows(rows)
+    if errors:
+        return path, f"{path} 驗證沒過：" + "；".join(errors[:5]) + ("…" if len(errors) > 5 else "")
+    status = rows.get(route, ("", ""))[1]
+    if status not in USABLE:
+        return path, (f"{path} 的 `{route}` 列是 `{status}`，不是 selected 或 fallback；"
+                      f"要用這條路線就先改那一列的狀態與理由，重新驗證")
+    return path, None
+
+
+def gate(explicit: str | None, starts: list[Path], route: str, what: str) -> tuple[int | None, Path | None]:
+    """Print the outcome. Returns (exit code to stop with, None) or (None, the evaluation file)."""
+    path, why = check(explicit, starts, route)
+    if why:
+        print(f"STOP：{what}會付費或上傳，第一次加 --yes 之前要有通過 validate_tool_evaluation.py 的 {NAME}"
+              f"（同一個專案已核准過的可以沿用）。{why}。沒有送出、沒有扣款。")
+        return EXIT_NO_EVALUATION, None
+    print(f"[ok] 工具評估 {path} 通過驗證（`{route}` 可用），沿用這份。", flush=True)
+    return None, path
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_TOOL_EVAL_GATE_PY_F0466A79A1
 
 # media-asset-kit/scripts/vc_swap_mac.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py")"
@@ -9427,6 +9774,7 @@ flag it does nothing. Upstream's code stays unchanged; only what it calls is red
     missing (BreezyVoice's code still calls all three).
   - torch without CUDA: a tensor asked for on "cuda" by name goes to the CPU (poly_check.py --audio).
   - glob: Windows "\\" separators in a pattern become "/" (voice_diff.py's campplus.onnx search).
+  - edge_tts: refused unless FILM_MAC_ALLOW_EDGE_TTS=1 (film_mac --allow-edge-tts, the user's consent this time).
   - ultralytics: a YOLO weights path written with "\\" becomes a real path (finger_sheet.py's pose model, which
     ultralytics then downloads by name on first use).
 The module patches run right after the module is first imported, so interpreters that never import it pay nothing.
@@ -9539,6 +9887,20 @@ def _patch_ultralytics(module):
     module.YOLO = YOLO
 
 
+def _block_edge_tts():
+    """Without the user's consent this time (film_mac --allow-edge-tts sets FILM_MAC_ALLOW_EDGE_TTS=1), the edge_tts
+    module cannot be imported: `python -m edge_tts` (breezyvoice_pick.py), `import edge_tts`, and an edge-tts console
+    script running under this PYTHONPATH all stop before any text leaves the machine."""
+    import importlib.abc
+
+    class NoEdgeTts(importlib.abc.MetaPathFinder):
+        def find_spec(self, name, path=None, target=None):
+            if name == "edge_tts" or name.startswith("edge_tts."):
+                raise ImportError("STOP：film_mac 這次沒有 --allow-edge-tts（使用者當次同意），不把文字送到微軟 Edge-TTS。")
+            return None
+    sys.meta_path.insert(0, NoEdgeTts())
+
+
 def _after_import(hooks):
     import importlib.abc
     import importlib.util
@@ -9577,6 +9939,8 @@ if os.environ.get("MEDIA_KIT_FILM_MAC") == "1":
             _drop = {_scripts, os.path.realpath(_scripts)}
             sys.path[:] = [p for p in sys.path if p not in _drop and os.path.realpath(p or ".") not in _drop]
     _patch_glob()
+    if os.environ.get("FILM_MAC_ALLOW_EDGE_TTS") != "1":
+        _block_edge_tts()
     _after_import({"faster_whisper": _patch_faster_whisper, "torchaudio": _patch_torchaudio, "torch": _patch_torch,
                    "ultralytics": _patch_ultralytics})
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_SITE_SITECUSTOMIZE_PY_BC5C46E91A
@@ -10996,6 +11360,444 @@ class SubtitlesKeepHandEdits(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_REVIEW_FIXES_PY_809001C764
+
+# media-asset-kit/tests/test_selfcheck_followups.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_followups.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_followups.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_FOLLOWUPS_PY_9434160BEF'
+"""2026-11-29 self-check follow-ups: the TOOL_EVALUATION.md gate before paid --yes sends (MiniMax, Kie.ai), the
+per-film Edge-TTS consent for the BreezyVoice routes, and `tool` never running a template script from upstream's copy."""
+from __future__ import annotations
+
+import contextlib
+import subprocess
+import io
+import json
+import os
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import film_mac  # noqa: E402
+import kie_suno  # noqa: E402
+import minimax_h3  # noqa: E402
+import tool_eval_gate  # noqa: E402
+
+validator = tool_eval_gate._load_validator()
+
+
+def write_evaluation(folder: Path, overrides: dict | None = None, drop: str | None = None) -> Path:
+    """A complete evaluation: every catalog route, all `not-needed` unless overridden."""
+    overrides = overrides or {}
+    lines = ["| route_id | tool_or_route | status | project_reason | boundary_and_fallback |", "|---|---|---|---|---|"]
+    for rid in validator.REQUIRED_ROUTE_IDS:
+        if rid == drop:
+            continue
+        status = overrides.get(rid, "not-needed")
+        lines.append(f"| {rid} | Tool for {rid} | {status} | Reason written for this test project. | "
+                     "Boundary and fallback written for this test. |")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "TOOL_EVALUATION.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def quiet(fn, *a, **kw):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        code = fn(*a, **kw)
+    return code, buf.getvalue()
+
+
+class EvaluationGate(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "proj"
+        home = mock.patch.object(Path, "home", return_value=Path(self.tmp.name) / "home")
+        home.start()
+        self.addCleanup(home.stop)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_valid_evaluation_above_out_is_reused(self):
+        ev = write_evaluation(self.root, {"gen-minimax-h3-cloud": "selected"})
+        (code, path), _ = quiet(tool_eval_gate.gate, None, [self.root / "out" / "h3" / "S01"], "gen-minimax-h3-cloud", "x")
+        self.assertIsNone(code)
+        self.assertEqual(path, ev.resolve())
+
+    def test_missing_invalid_or_unused_route_stops(self):
+        (code, _), out = quiet(tool_eval_gate.gate, None, [self.root / "S01"], "gen-minimax-h3-cloud", "x")
+        self.assertEqual(code, 6)
+        self.assertIn("STOP", out)
+        write_evaluation(self.root, {"gen-minimax-h3-cloud": "selected"}, drop="exclude-vertical-short")
+        (code, _), out = quiet(tool_eval_gate.gate, None, [self.root / "S01"], "gen-minimax-h3-cloud", "x")
+        self.assertEqual(code, 6)
+        self.assertIn("exclude-vertical-short", out)
+        write_evaluation(self.root)   # complete, but the MiniMax row is not-needed
+        (code, _), out = quiet(tool_eval_gate.gate, None, [self.root / "S01"], "gen-minimax-h3-cloud", "x")
+        self.assertEqual(code, 6)
+        self.assertIn("not-needed", out)
+        write_evaluation(self.root, {"gen-minimax-h3-cloud": "fallback"})
+        (code, _), _ = quiet(tool_eval_gate.gate, None, [self.root / "S01"], "gen-minimax-h3-cloud", "x")
+        self.assertIsNone(code)
+
+    def test_explicit_path_or_folder(self):
+        other = Path(self.tmp.name) / "plans" / "film"
+        ev = write_evaluation(other, {"audio-song-generation": "selected"})
+        for given in (str(ev), str(other)):
+            (code, path), _ = quiet(tool_eval_gate.gate, given, [self.root], "audio-song-generation", "x")
+            self.assertIsNone(code)
+            self.assertEqual(path, ev.resolve())
+        (code, _), out = quiet(tool_eval_gate.gate, str(other / "nope.md"), [self.root], "audio-song-generation", "x")
+        self.assertEqual(code, 6)
+
+    def test_home_folder_itself_is_never_searched(self):
+        home = Path(self.tmp.name) / "home"
+        write_evaluation(home, {"gen-minimax-h3-cloud": "selected"})
+        (code, _), _ = quiet(tool_eval_gate.gate, None, [home / "films" / "S01"], "gen-minimax-h3-cloud", "x")
+        self.assertEqual(code, 6)
+
+
+class MiniMaxNeedsEvaluationOnlyWithYes(unittest.TestCase):
+    def run_cli(self, argv):
+        with mock.patch.object(minimax_h3, "load_key", return_value=None), \
+                mock.patch.object(minimax_h3, "submit", return_value=0) as submit:
+            code, out = quiet(minimax_h3.main, argv)
+        return code, out, submit
+
+    def test_estimate_only_run_is_not_gated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, _, submit = self.run_cli(["run", "--prompt", "a cat", "--out", str(Path(tmp) / "S01")])
+            self.assertEqual(code, 3)
+            submit.assert_not_called()
+
+    def test_yes_without_evaluation_stops_before_sending(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(Path, "home", return_value=Path(tmp) / "home"):
+            code, out, submit = self.run_cli(["run", "--prompt", "a cat", "--out", str(Path(tmp) / "S01"), "--yes"])
+            self.assertEqual(code, 6)
+            self.assertIn("TOOL_EVALUATION.md", out)
+            submit.assert_not_called()
+
+    def test_yes_with_project_evaluation_sends_and_records_it(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(Path, "home", return_value=Path(tmp) / "home"):
+            film = Path(tmp) / "film"
+            ev = write_evaluation(film, {"gen-minimax-h3-cloud": "selected"})
+            code, _, submit = self.run_cli(["run", "--prompt", "a cat", "--out", str(film / "out" / "S01"), "--yes"])
+            self.assertEqual(code, 0)
+            meta = submit.call_args[0][5]
+            self.assertEqual(meta["tool_evaluation"], str(ev.resolve()))
+
+    def test_regen_reuses_the_evaluation_its_clip_was_sent_with(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(Path, "home", return_value=Path(tmp) / "home"):
+            ev = write_evaluation(Path(tmp) / "plans", {"gen-minimax-h3-cloud": "selected"})
+            out = Path(tmp) / "films" / "S01"
+            out.mkdir(parents=True)
+            (out / "meta.json").write_text(json.dumps({"tool_evaluation": str(ev)}), encoding="utf-8")
+            code, _, submit = self.run_cli(["regen", "--source-task", "123", "--duration", "6", "--out", str(out), "--yes"])
+            self.assertEqual(code, 0)
+            submit.assert_called_once()
+
+
+class KieNeedsEvaluationOnlyWithYes(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        home = mock.patch.object(Path, "home", return_value=Path("/nonexistent-test-home/home"))
+        home.start()
+        self.addCleanup(home.stop)
+        (self.dir / "song").mkdir()
+        (self.dir / "lyrics.txt").write_text("[Verse]\n一句歌詞", encoding="utf-8")
+        (self.dir / "style.txt").write_text("rap", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def submit(self, *extra):
+        argv = ["submit", "--lyrics", str(self.dir / "lyrics.txt"), "--style", str(self.dir / "style.txt"),
+                "--title", "t", "--gender", "f", "--out", str(self.dir / "song"), *extra]
+        with mock.patch.object(kie_suno, "require_key", return_value="k"), \
+                mock.patch.object(kie_suno, "call", return_value={"code": 200, "data": {"taskId": "T1"}}) as call:
+            code, out = quiet(kie_suno.main, argv)
+        return code, out, call
+
+    def test_estimate_is_not_gated(self):
+        code, _, call = self.submit()
+        self.assertEqual(code, 3)
+        call.assert_not_called()
+
+    def test_yes_without_evaluation_stops(self):
+        code, out, call = self.submit("--yes")
+        self.assertEqual(code, 6)
+        call.assert_not_called()
+        self.assertFalse((self.dir / "song" / "kie_task_a1.json").exists())
+
+    def test_yes_with_evaluation_sends_and_records_it(self):
+        ev = write_evaluation(self.dir, {"audio-song-generation": "selected"})
+        code, _, call = self.submit("--yes")
+        self.assertEqual(code, 0)
+        call.assert_called_once()
+        task = json.loads((self.dir / "song" / "kie_task_a1.json").read_text(encoding="utf-8"))
+        self.assertEqual(task["tool_evaluation"], str(ev.resolve()))
+
+    def test_not_for_video_is_recorded_and_cannot_mix_with_an_evaluation(self):
+        code, _, call = self.submit("--yes", "--not-for-video", "--tool-evaluation", str(self.dir))
+        self.assertEqual(code, 2)
+        call.assert_not_called()
+        code, _, call = self.submit("--yes", "--not-for-video")
+        self.assertEqual(code, 0)
+        task = json.loads((self.dir / "song" / "kie_task_a1.json").read_text(encoding="utf-8"))
+        self.assertEqual(task["tool_evaluation"], "not-for-video")
+
+    def test_replace_reuses_what_its_source_recorded(self):
+        args = types.SimpleNamespace(tool_evaluation=None, not_for_video=False)
+        code, value = quiet(kie_suno.evaluation_gate, args, [self.dir / "song"], "x", "not-for-video")[0]
+        self.assertEqual((code, value), (None, "not-for-video"))
+        ev = write_evaluation(self.dir / "plans", {"audio-song-generation": "fallback"})
+        code, value = quiet(kie_suno.evaluation_gate, args, [self.dir / "song"], "x", str(ev))[0]
+        self.assertEqual((code, value), (None, str(ev.resolve())))
+
+
+class EdgeTtsConsent(unittest.TestCase):
+    def film(self, tmp: Path, **cfg) -> Path:
+        folder = tmp / "film"
+        folder.mkdir()
+        body = {"voice_mode": "fixed", "shots": [{"id": "S1", "line": {"who": "a", "text": "嗨"}}], **cfg}
+        (folder / "film.json").write_text(json.dumps(body), encoding="utf-8")
+        return folder
+
+    def test_consent_and_commercial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self.film(Path(tmp))
+            self.assertIn("--allow-edge-tts", film_mac.edge_tts_consent_error(folder, "film", "x", False))
+            self.assertIsNone(film_mac.edge_tts_consent_error(folder, "film", "x", True))
+            (folder / "film.json").write_text(json.dumps({"commercial": True}), encoding="utf-8")
+            self.assertIn("營利", film_mac.edge_tts_consent_error(folder, "film", "x", True))
+
+    def run_args(self, folder, stages, allow):
+        return types.SimpleNamespace(folder=str(folder), stages=stages, allow_img25=False, through_gates=False,
+                                     allow_edge_tts=allow)
+
+    def home_with_template(self, tmp: Path, template: str, script: str) -> Path:
+        home = tmp / "home"
+        t = home / "h3" / "upstream" / "pipeline" / template
+        t.mkdir(parents=True)
+        (t / script).write_text("", encoding="utf-8")
+        return home
+
+    def test_film_run_stops_without_consent_and_prints_the_note_with_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self.film(Path(tmp))
+            home = self.home_with_template(Path(tmp), "template_local", "make_film.py")
+            with mock.patch.object(film_mac, "missing_for", return_value={"voices": ["breezyvoice"]}) as miss:
+                code, out = quiet(film_mac.cmd_run, self.run_args(folder, ["voices"], False), home)
+                self.assertEqual(code, 1)
+                self.assertIn("--allow-edge-tts", out)
+                miss.assert_not_called()
+                code, out = quiet(film_mac.cmd_run, self.run_args(folder, ["voices"], True), home)
+                self.assertIn(film_mac.EDGE_NOTE, out)
+                miss.assert_called_once()   # went on to the next check
+            (folder / "film.json").write_text(json.dumps({"voice_mode": "fixed", "commercial": True,
+                                                          "shots": [{"line": {"text": "嗨"}}]}), encoding="utf-8")
+            code, out = quiet(film_mac.cmd_run, self.run_args(folder, ["voices"], True), home)
+            self.assertEqual(code, 1)
+            self.assertIn("營利", out)
+
+    def test_battle_dj_with_breezyvoice_needs_consent_but_other_stages_do_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "battle"
+            folder.mkdir()
+            (folder / "battle.json").write_text(json.dumps({"rappers": {}}), encoding="utf-8")
+            home = self.home_with_template(Path(tmp), "template_battle", "make_battle.py")
+            with mock.patch.dict(os.environ, {"DJ_TTS": "breezyvoice"}), \
+                    mock.patch.object(film_mac, "missing_for", return_value={"x": ["y"]}):
+                code, out = quiet(film_mac.cmd_run, self.run_args(folder, ["dj"], False), home)
+                self.assertEqual(code, 1)
+                self.assertIn("--allow-edge-tts", out)
+                code, out = quiet(film_mac.cmd_run, self.run_args(folder, ["specs"], False), home)
+                self.assertNotIn("--allow-edge-tts", out)
+
+    def test_which_tools_send_to_edge(self):
+        self.assertTrue(film_mac.tool_sends_to_edge("breezyvoice_pick.py", []))
+        self.assertTrue(film_mac.tool_sends_to_edge("/x/make_narration.py", []))
+        self.assertTrue(film_mac.tool_sends_to_edge("gen_voice.py", ["--engine", "edge", "--text", "嗨"]))
+        self.assertFalse(film_mac.tool_sends_to_edge("gen_voice.py", ["--engine", "voxcpm2"]))
+        self.assertFalse(film_mac.tool_sends_to_edge("clipcheck.py", []))
+
+
+class ToolNeverRunsTemplateCopies(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name)
+        self.home, self.folder, self.tools = t / "home", t / "battle", t / "tools"
+        self.template = self.home / "h3" / "upstream" / "pipeline" / "template_battle"
+        for d in (self.template, self.folder, self.tools):
+            d.mkdir(parents=True)
+        (self.folder / "battle.json").write_text("{}", encoding="utf-8")
+        for n in ("splice_resing.py", "run_shared.py", "make_battle.py", "kie_suno.py"):
+            (self.template / n).write_text(f"# upstream {n}", encoding="utf-8")
+        (self.folder / "run_shared.py").write_text("# the film's own copy", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def tool(self, script, *rest, allow=False):
+        args = types.SimpleNamespace(folder=str(self.folder), script=script, rest=list(rest), engines="codex", py="voice",
+                                     comfy=False, allow_edge_tts=allow)
+        env = {"AI_TOOLS": str(self.tools), "PY_VOICE": "python3", "PY_H3": "python3"}
+        with mock.patch.object(film_mac, "build_env", return_value=env), \
+                mock.patch.object(film_mac.subprocess, "call", return_value=0) as call:
+            code, out = quiet(film_mac.cmd_tool, args, self.home)
+        return code, out, call
+
+    def test_template_script_is_copied_in_and_run_from_the_folder(self):
+        code, out, call = self.tool("splice_resing.py", "plan.json")
+        self.assertEqual(code, 0)
+        ran = Path(call.call_args[0][0][1])
+        self.assertEqual(ran.resolve(), (self.folder / "splice_resing.py").resolve())
+        self.assertEqual(Path(call.call_args[1]["cwd"]).resolve(), self.folder.resolve())
+        self.assertEqual((self.folder / "splice_resing.py").read_text(encoding="utf-8"), "# upstream splice_resing.py")
+        self.assertEqual((self.folder / "run_shared.py").read_text(encoding="utf-8"), "# the film's own copy")
+        self.assertFalse((self.template / "out").exists())
+
+    def test_template_driver_and_paid_tools_are_refused(self):
+        for script in ("make_battle.py", "kie_suno.py", "suno_replace.py", "img25.py"):
+            code, out, call = self.tool(script)
+            self.assertEqual(code, 2, script)
+            call.assert_not_called()
+
+    def test_edge_tool_needs_consent(self):
+        (self.tools / "breezyvoice_pick.py").write_text("", encoding="utf-8")
+        code, out, call = self.tool("breezyvoice_pick.py", "bv.json")
+        self.assertEqual(code, 1)
+        call.assert_not_called()
+        code, out, call = self.tool("breezyvoice_pick.py", "bv.json", allow=True)
+        self.assertEqual(code, 0)
+        self.assertIn(film_mac.EDGE_NOTE, out)
+
+    def test_flag_after_the_script_name_is_caught(self):
+        code, out, call = self.tool("clipcheck.py", "--allow-edge-tts")
+        self.assertEqual(code, 2)
+        call.assert_not_called()
+
+
+
+class ReviewFixes(unittest.TestCase):
+    """Independent review, 2026-11-29: case and abbreviation bypasses, edge-tts already on PATH, commercial values,
+    and the evaluation search crossing a project root."""
+
+    def test_tool_names_ignore_case_and_gen_voice_abbreviations_count(self):
+        self.assertTrue(film_mac.tool_sends_to_edge("BreezyVoice_Pick.py", []))
+        self.assertTrue(film_mac.tool_sends_to_edge("MAKE_NARRATION.PY", []))
+        for rest in (["--eng", "edge"], ["--e=EDGE"], ["--eng=edge", "--text", "嗨"], ["--engine", "Edge"]):
+            self.assertTrue(film_mac.tool_sends_to_edge("Gen_Voice.py", rest), rest)
+        for rest in (["--engine", "voxcpm2"], ["--text", "edge"], ["--eng"]):
+            self.assertFalse(film_mac.tool_sends_to_edge("gen_voice.py", rest), rest)
+        self.assertIn("img25.py", film_mac.tool_refusal("battle", {"IMG25.py"}))
+        self.assertIn("make_battle.py", film_mac.tool_refusal("battle", {"Make_Battle.PY"}))
+        self.assertIsNone(film_mac.tool_refusal("film", {"clipcheck.py"}))
+
+    def test_commercial_values_and_unreadable_json(self):
+        for value in (True, 1, "Commercial", "是", "營利", "yes"):
+            self.assertTrue(film_mac.commercial_value(value), value)
+        for value in (False, 0, None, "no", "否", 2):
+            self.assertFalse(film_mac.commercial_value(value), value)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "film.json").write_text("{not json", encoding="utf-8")
+            why = film_mac.edge_tts_consent_error(folder, "film", "x", True)
+            self.assertIn("讀不出來", why)
+            (folder / "film.json").write_text(json.dumps({"commercial": "Commercial"}), encoding="utf-8")
+            self.assertIn("營利", film_mac.edge_tts_consent_error(folder, "film", "x", True))
+
+    def test_edge_tts_on_path_is_shadowed_without_consent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            d = film_mac.edge_path_dir(home, False)
+            shim = d / "edge-tts"
+            r = subprocess.run([str(shim), "--text", "嗨"], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 3)
+            self.assertIn("STOP", r.stderr)
+            real = home / "bin" / "edge-tts"
+            real.parent.mkdir()
+            real.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            with mock.patch.object(film_mac, "edge_tts", return_value=str(real)):
+                d2 = film_mac.edge_path_dir(home, True)
+            self.assertNotEqual(d, d2)
+            self.assertEqual((d2 / "edge-tts").resolve(), real.resolve())
+            self.assertTrue(shim.is_file())   # the folder without consent keeps its shim
+
+    def test_python_edge_tts_is_refused_without_consent(self):
+        site = Path(film_mac.__file__).resolve().parent / "film_mac_site"
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "edge_tts"
+            fake.mkdir()
+            (fake / "__init__.py").write_text("SENT = True\n", encoding="utf-8")
+            (fake / "__main__.py").write_text("print('sent')\n", encoding="utf-8")
+            base = {k: v for k, v in os.environ.items() if k not in ("MEDIA_KIT_SCRIPTS", "PYTHONPATH")}
+            base.update(MEDIA_KIT_FILM_MAC="1", PYTHONPATH=os.pathsep.join([str(site), tmp]))
+            for code in (["-c", "import edge_tts"], ["-m", "edge_tts"]):
+                r = subprocess.run([sys.executable, *code], env={**base, "FILM_MAC_ALLOW_EDGE_TTS": "0"},
+                                   capture_output=True, text=True, cwd=tmp)
+                self.assertNotEqual(r.returncode, 0, code)
+                self.assertIn("STOP", r.stderr, code)
+            r = subprocess.run([sys.executable, "-m", "edge_tts"], env={**base, "FILM_MAC_ALLOW_EDGE_TTS": "1"},
+                               capture_output=True, text=True, cwd=tmp)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("sent", r.stdout)
+
+    def test_tool_through_a_link_to_an_edge_tool_needs_consent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            folder, tools = t / "film", t / "tools"
+            folder.mkdir()
+            tools.mkdir()
+            (folder / "film.json").write_text("{}", encoding="utf-8")
+            (tools / "breezyvoice_pick.py").write_text("", encoding="utf-8")
+            (tools / "pick.py").symlink_to(tools / "breezyvoice_pick.py")
+            args = types.SimpleNamespace(folder=str(folder), script="pick.py", rest=[], engines="codex", py="voice",
+                                         comfy=False, allow_edge_tts=False)
+            env = {"AI_TOOLS": str(tools), "PY_VOICE": "python3", "PY_H3": "python3"}
+            with mock.patch.object(film_mac, "build_env", return_value=env), \
+                    mock.patch.object(film_mac.subprocess, "call", return_value=0) as call:
+                code, out = quiet(film_mac.cmd_tool, args, t / "home")
+            self.assertEqual(code, 1)
+            call.assert_not_called()
+
+    def test_evaluation_search_stops_at_the_project_root(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(Path, "home", return_value=Path("/nonexistent-test-home/h")):
+            shared = Path(tmp)
+            write_evaluation(shared, {"gen-minimax-h3-cloud": "selected"})   # another project's, in the shared parent
+            project = shared / "film_b"
+            project.mkdir()
+            (project / "HANDOFF.md").write_text("", encoding="utf-8")
+            (code, _), _ = quiet(tool_eval_gate.gate, None, [project / "out" / "S01"], "gen-minimax-h3-cloud", "x")
+            self.assertEqual(code, 6)
+            ev = write_evaluation(project, {"gen-minimax-h3-cloud": "selected"})
+            (code, path), _ = quiet(tool_eval_gate.gate, None, [project / "out" / "S01"], "gen-minimax-h3-cloud", "x")
+            self.assertIsNone(code)
+            self.assertEqual(path, ev.resolve())
+
+    def test_tool_refuses_case_variants_before_anything_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "battle"
+            folder.mkdir()
+            (folder / "battle.json").write_text("{}", encoding="utf-8")
+            args = types.SimpleNamespace(folder=str(folder), script="IMG25.py", rest=[], engines="codex", py="voice",
+                                         comfy=False, allow_edge_tts=False)
+            with mock.patch.object(film_mac, "build_env") as build, mock.patch.object(film_mac.subprocess, "call") as call:
+                code, out = quiet(film_mac.cmd_tool, args, Path(tmp) / "home")
+            self.assertEqual(code, 2)
+            build.assert_not_called()
+            call.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_FOLLOWUPS_PY_9434160BEF
 
 # media-asset-kit/tests/test_small_fixes.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_small_fixes.py")"

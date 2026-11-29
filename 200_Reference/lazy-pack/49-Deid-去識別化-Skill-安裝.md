@@ -102,6 +102,7 @@ cat "$T/sample_zh_去識別化.txt"
 - Claude adapter：用 Bash 執行；skill 規定不用 Read 開原檔。
 - AntiGravity adapter：用終端機工具執行，同樣不開原檔。
 - Fallback：Agent 不能跑 shell 時，自己打開桌面「去識別化」處理，再只把乾淨版交給 Agent。
+- 選裝的讀檔防護：`deid/scripts/deid_guard_hook.py` 是三個 Agent 共用的 `PreToolUse` hook，擋 Agent 讀對照表、還原版與原檔。安裝器不會自動註冊，要照內嵌的 `deid/references/install.md` 自己加到各 Agent 的 hook 設定；Codex 加完要在 `/hooks` 信任才生效，AntiGravity 桌面版要重開一次。
 - 驗證：見〈安裝後的第一次試跑〉。
 
 ## 授權
@@ -142,7 +143,7 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: 0.3.0
+  version: 0.4.0
   last-updated: 2026-11-29
 ---
 
@@ -162,6 +163,7 @@ metadata:
 - 只讀 `_去識別化` 乾淨版與 `_報告.txt`，不讀原檔。
 - **永遠不讀對照表**（`對照表_勿上傳AI_*.xlsx`）與**還原後的檔案**（`*_還原.*`），只讀 `_還原_報告.txt`。這兩種檔案都有真實個資。
 - 使用者已經把原文貼進對話：資料已經離開本機，照實告訴使用者，建議下次先用桌面「去識別化」視窗貼文字，再把乾淨版貼進來；不要假裝現在遮還來得及。
+- 裝了讀檔防護 hook（見〈讀檔防護 hook〉）時，讀這幾種檔案會被擋下並顯示「deid 防護：…」。被擋就照訊息做：把路徑交給使用者本人開，不要換別的工具或指令繞過。
 
 ## 什麼時候用／不用
 
@@ -173,7 +175,24 @@ metadata:
 - 要遮的是靠描述就能認出的句子（「里長家隔壁那位」）、手寫字、檔名、照片裡的人臉——工具做不到，要人工判斷。
 - 要判斷照片影片能不能公開、批次審核學生資料：用 `data-review-bridge`。
 
-已知漏抓（2026-11-29 實測，工具仍顯示完成）：`+886`／`886` 開頭的電話、全形或小寫的身分證、檢查碼錯的身分證、名冊人名中間夾空白、不在名冊上的英文姓名、「生日西元：2001/03/14」這種語境詞和日期中間夾字的生日、跨行斷開的人名（可能只遮一半）。前四種由流程第 3 步的 `check_residual.py` 擋；英文姓名要寫進名冊；生日與跨行人名請使用者本人看一眼。
+工具會抓的寫法（2026-11-29 起）：
+
+- `+886` 開頭的電話（可夾空白、連字號、`(0)`）；沒有 `+` 的 `886…` 要前面同一句有「電話、手機、聯絡、Tel」這類字才算（不然訂單號也會被當電話）。
+- 全形數字、全形英文、全形空白（代號換在原文位置，還原回全形原樣）。上標、圈碼（¹、①）不轉換。
+- 檢查碼正確的大寫身分證照舊一律遮；小寫或檢查碼錯的，要同一句有「身分證、證號、統一證號、居留證、ID」才遮（避免吃掉訂單號、序號、發票號碼）。
+- 名冊人名中間夾空白（`林 曉 薇`）。
+- 生日語境詞和日期中間只夾「日期、年月日、西元、民國」、括號、冒號（`生日西元：2001/03/14`）；夾其他字或標點（`出生地台北，於…`、`生日快樂！…`）不算。
+
+同一支電話不管怎麼寫（`02-2736-1948`、`(02)2736-1948`、`+886-2-2736-1948`、表格「電話」欄）整份只拿一個代號；同一人名的空白、大小寫、全形寫法也共用代號。表格「電話」欄裡不是號碼的值（「無」「不提供」「同上」）原樣保留。
+
+已知漏抓（工具仍顯示完成）：
+
+- 不在名冊上的英文姓名（只認得常見英文名）：一定要寫進名冊。
+- 跨行斷開的人名（`林曉` 在行尾、`薇` 在下一行）：名冊上的名字由流程第 3 步的 `check_residual.py` 擋，不在名冊上的請使用者本人看一眼。
+- 生日的語境詞和日期中間夾了上面以外的字，或完全沒有「出生／生日」這類字：請使用者本人看一眼。
+- 小寫或檢查碼錯的身分證、沒有 `+` 的 `886` 電話，同一句沒有語境詞時不會遮：`check_residual.py` 會擋前兩種樣式，結束碼 1 就照停止條件處理。
+
+還原的限制：同一個值有幾種寫法時共用一個代號，還原時一律換回「第一次出現的那種寫法」（號碼、名字本身不變，只是格式統一）。每個值只用一種寫法時，還原逐字一致。
 
 ## 需要的輸入
 
@@ -205,7 +224,7 @@ metadata:
 
 使用者要 AI 重排名單、合併表格、寫個別摘要，最後要真名版本時使用。要先跟使用者確認：對照表是明文 Excel，放在哪裡依序看：`--map-dir` → 環境變數 `DEID_MAP_DIR` → 沒加 `-o` 且 `~/.deid/settings.json` 有 `output_root` 時，放在那一批乾淨版資料夾裡的「對照表_勿上傳AI」子資料夾 → 其餘情況放在第一個輸入檔旁的「對照表_勿上傳AI」資料夾。先看 `settings.json` 的 `output_root`（這個檔沒有個資）再告訴使用者實際位置；那個位置在雲端同步資料夾時，對照表也會被同步，使用者不要的話加 `--map-dir` 指到本機不同步的資料夾。對照表和乾淨版可能在同一個資料夾底下，不要用萬用字元一次讀整個輸出資料夾。
 
-1. 去識別化並留對照表（要一起整理的檔案一次給，代號才會一致；同一支電話在表格「電話」欄和內文裡可能拿到兩個代號，還原時都會換回同一個號碼）：
+1. 去識別化並留對照表（要一起整理的檔案一次給，代號才會一致；同一支電話在表格「電話」欄和內文裡拿同一個代號）：
 
    ```bash
    ~/.deid/venv/bin/python ~/.deid/app/scripts/deid_launcher.py --with-map [--map-dir 對照表資料夾] [--roster 名冊.txt] 檔案1 [檔案2 ...]
@@ -237,9 +256,21 @@ metadata:
 - 報告第二段的待確認項目與「表格提醒」已轉告使用者。
 - 可還原流程：Agent 沒有讀過對照表與還原版；還原報告第二段已轉告使用者。
 
+## 讀檔防護 hook
+
+`scripts/deid_guard_hook.py` 是三個 Agent 共用的 PreToolUse hook，把「不讀對照表、還原版、原檔」從文字要求變成程式擋下（只比對路徑與檔名，不呼叫模型，每次約 0.03 秒）。
+
+- 擋：讀 `對照表_勿上傳AI_*.xlsx`（副檔名不分大小寫）或 `對照表_勿上傳AI` 資料夾裡的檔案、`*_還原.<副檔名>` 與編號複本（`_還原(2).txt`、`_還原 2.txt`；`_還原_報告.txt` 不擋）、原檔（同資料夾有 `原檔名_去識別化.*` 的那個檔，檔名的 NFC／NFD 寫法都認得）。涵蓋讀檔工具（Claude 的 Read、AntiGravity 的 view_file 等）、搜尋單一檔案或用檔名樣式搜尋（Grep 的 path／glob），以及終端機指令（盡力而為）：含空白的路徑、拼出這些檔名的萬用字元與變數（`對照表_勿上傳AI_*`、`*還原.txt`、`./對照*`、`f=對照表_勿上傳AI; cat ${f}_….xlsx`）、`$(…)`／反引號／`<(…)` 裡的指令、`bash -lc "…"` 裡的指令（Codex 每個指令都這樣包）、`python -c "…"` 裡提到的檔名或原檔路徑。寫入這些路徑（`echo … > 對照表…`）也一起擋。
+- 放行：deid 自己的工具（`deid_launcher.py`、`deid_restore.py --map …`、`check_residual.py`、`deid_gui.py`），以及不讀內容的檔案管理（`ls`、`open`、`trash`、`mv`、`cp`、`mkdir`、`stat`；裡面夾 `$(…)` 時照樣檢查）。commit 訊息這類帶空白的文字、沒有重新導向或管線的 `echo`／`printf` 提到這些檔名不算讀檔。
+- 已知限制：搜尋整個資料夾（Grep 的 path 是資料夾）不擋；先 `cd` 再用相對路徑時，原檔判斷以 Agent 回報的工作目錄為準；複製成別的檔名後再讀擋不到。輸入壞掉時一律放行（fail-open），因為擋全部會讓 Agent 完全不能工作，而這是文字規則之外的第二道防線。
+- 被擋時 Agent 看到「deid 防護：…」的中文原因：照做，把路徑交給使用者本人，不要繞過。
+
+安裝與驗證步驟（三個 Agent 各自的註冊設定）見 `references/install.md`〈讀檔防護 hook〉。
+
 ## 三 Agent adapter
 
-- 共用步驟：上面的指令是唯一路線，三個 Agent 都呼叫同一支 `deid_launcher.py`、`check_residual.py`（可還原流程加 `deid_restore.py`）。
+- 共用步驟：上面的指令是唯一路線，三個 Agent 都呼叫同一支 `deid_launcher.py`、`check_residual.py`（可還原流程加 `deid_restore.py`）；讀檔防護是同一支 `deid_guard_hook.py`，各 Agent 只加註冊設定。
+- Hook adapter：Claude 在 `~/.claude/settings.json` 的 `hooks.PreToolUse`（matcher `Read|Grep|Bash`）；Codex 在 `~/.codex/hooks.json` 的 `hooks.PreToolUse`，裝好後要使用者在 Codex 開 `/hooks` 信任才生效；AntiGravity 在 `~/.gemini/config/hooks.json` 的具名 hook `deid-guard`（`PreToolUse`，matcher 是讀檔與終端機工具），裝好後重開 AntiGravity。
 - Codex adapter：用 shell 工具執行。sandbox 需能寫入輸入檔所在資料夾與 `~/.deid/data`；不行就加 `-o` 指到可寫資料夾，或請使用者核准該次執行。
 - Claude adapter：用 Bash 工具執行；不要用 Read 開原檔。
 - AntiGravity adapter：用終端機工具執行；同樣不開原檔。
@@ -359,8 +390,9 @@ Word、PowerPoint 會**保留原格式**輸出（docx 出 docx、pptx 出 pptx�
 1. 請 AI 整理乾淨版，並提醒它「代號照原樣保留，例如 [人名A]」。
 2. **還原 AI 給的檔案**：在「處理檔案」分頁按「**還原 AI 給的檔案…**」，先選 AI 給的檔案（Excel、Word、PowerPoint、CSV、Markdown、純文字都可以，可以選好幾個；還原後維持原格式），再選對照表。旁邊會出現 `原檔名_還原.xxx`。
 3. **還原 AI 的回答（文字）**：在「貼一段文字」分頁，把 AI 的回答貼進上面的框，按「**還原這段文字…**」，選當初的對照表。下面的框就是換回真名的版本，可以複製或另存。
-4. 看一眼 `原檔名_還原_報告.txt` 或視窗下面那行字：AI 如果把代號改寫了（例如拿掉括號寫成「人名A」），或用了對照表裡沒有的代號，工具不會亂猜，會列出來請你自己對照。
-5. 還原後的內容有真實個資，不要再交給 AI。確定不再需要還原時，把對照表刪掉。
+4. 同一支電話或同一個名字在原檔裡有幾種寫法（有沒有連字號、`+886`、中間多空白、全形）時，它們共用一個代號，還原後會統一成第一次出現的那種寫法；號碼和名字本身不會錯。
+5. 看一眼 `原檔名_還原_報告.txt` 或視窗下面那行字：AI 如果把代號改寫了（例如拿掉括號寫成「人名A」），或用了對照表裡沒有的代號，工具不會亂猜，會列出來請你自己對照。
+6. 還原後的內容有真實個資，不要再交給 AI。確定不再需要還原時，把對照表刪掉。
 
 小提醒：處理檔案時，對照表放在原檔旁邊。如果原檔在 Google 雲端硬碟、OneDrive 這類會自動同步的資料夾，對照表也會被同步上去；介意的話，先把檔案移到「下載」或桌面再處理。
 
@@ -474,7 +506,7 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 | Email、車牌、地址、出生日期 | 金額、財務數字 |
 | | 公司、學校、醫院名稱 |
 
-同一個人整篇同一個代號，AI 還看得出「誰對誰做了什麼」。
+同一個人整篇同一個代號，AI 還看得出「誰對誰做了什麼」。同一支電話寫法不同（`02-2736-1948`、`(02)2736-1948`、`+886-2-2736-1948`）、同一個名字中間多了空白或寫成全形，也算同一個、拿同一個代號；還原時一律換回第一次出現的那種寫法（號碼、名字本身不變，只是格式統一）。
 
 ## 名冊（強烈建議）
 打開「去識別化」視窗，按「名冊…」：直接打名字（一行一個），或按「從檔案加入…」從 txt、md、Word、Excel、CSV、PDF 把名字抓進來，看一眼再按「儲存」。存完馬上生效，處理檔案也用同一份。
@@ -3207,7 +3239,13 @@ def _run_with_timeout(fn, timeout_s: float) -> str:
     return result[0]
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    argparse.ArgumentParser(
+        prog="deid_warmup",
+        description="安裝後先把 OCR／NER 模型載入一次，讓第一次處理檔案不用乾等。"
+                    "印 WARMUP_OCR= 與 WARMUP_NER=（ok／skip），結束代碼永遠是 0。",
+    ).parse_args(argv)
     deadline_each = _TIMEOUT_S / 2
     ocr_status = _run_with_timeout(_warmup_ocr, deadline_each)
     ner_status = _run_with_timeout(_warmup_ner, deadline_each)
@@ -3650,8 +3688,9 @@ def _entity_counts(applied: list[dict]) -> dict[str, int]:
     seen: set[tuple[str, str]] = set()
     for a in applied:
         if a.get("action") == "label":
-            # 同一個代號只算一次（英文名大小寫別名共用代號）。
-            key = (a["entity"], a["surrogate"])
+            # 同一個代號只算一次（英文名大小寫別名、同一支電話的手機／市話
+            # 寫法共用代號），算在第一次出現的那一種。
+            key = ("label", a["surrogate"])
             if key in seen:
                 continue
             seen.add(key)
@@ -4353,10 +4392,12 @@ from __future__ import annotations
 import csv
 import hashlib
 import os
+import re
 import unicodedata
 from dataclasses import dataclass, field
+from functools import lru_cache
 
-from .detect_rules import Span, ascii_boundary_pattern
+from .detect_rules import ASCII_L, ASCII_R, Span, fold_width
 from .readers._encoding import read_text_any
 
 
@@ -4415,28 +4456,38 @@ def load(path: str) -> Roster:
 def scan(text: str, roster: Roster) -> list[Span]:
     """回傳名冊比對到的 Span（confidence 恆為 1.0、source="roster"）。
 
+    比對在全形轉半形後的文字上做（`detect_rules.fold_width`，長度不變），
+    Span.text 取原文那一段，代號換在原文位置、對照表記原文原樣。
+    名字的字和字之間容許最多兩個半形／全形空白或 tab（「林 曉 薇」
+    「林　曉薇」），英文名的空白可以是一個以上（「Felix  Lai」）；
+    不跨換行——跨行斷開的名字由技能的二次檢查提醒（2026-11-29 自我檢查）。
+
     先收集每個名字的所有出現位置，再依「起點相同時留最長」規則去重
     （避免「王小明」與其子字串「小明」在同一起點各命中一次）。
     """
-    import re
-
+    folded = fold_width(text)
     candidates: list[Span] = []
     for name in roster.names:
-        if name.isascii():
-            # 不分大小寫：名單常寫成全大寫（FELIX LAI），文件裡寫 Felix Lai。
-            # span 的文字用「文件裡實際出現的寫法」，後面的取代才對得上。
-            for m in re.finditer(ascii_boundary_pattern(name), text, re.I):
-                candidates.append(Span(m.start(), m.end(), m.group(0), "person_name", 1.0, "roster"))
-        else:
-            start = 0
-            while True:
-                idx = text.find(name, start)
-                if idx < 0:
-                    break
-                candidates.append(
-                    Span(idx, idx + len(name), name, "person_name", 1.0, "roster"))
-                start = idx + len(name)
+        for m in _name_pattern(name).finditer(folded):
+            candidates.append(Span(m.start(), m.end(), text[m.start():m.end()],
+                                   "person_name", 1.0, "roster"))
     return _drop_contained(candidates)
+
+
+_GAP = r"[ \t]{0,2}"   # fold_width 之後全形空白已經是半形空白
+
+
+@lru_cache(maxsize=8192)
+def _name_pattern(name: str) -> "re.Pattern[str]":
+    name = fold_width(name)
+    if name.isascii():
+        # 不分大小寫：名單常寫成全大寫（FELIX LAI），文件裡寫 Felix Lai。
+        # ascii_boundary_pattern 的邊界（不是 \b）：緊貼中文字也要比對得到。
+        toks = name.split()
+        body = r"[ \t]+".join(re.escape(t) for t in toks)
+        return re.compile(ASCII_L + body + ASCII_R, re.I)
+    chars = [c for c in name if not c.isspace()]
+    return re.compile(_GAP.join(re.escape(c) for c in chars))
 
 
 def _drop_contained(spans: list[Span]) -> list[Span]:
@@ -4679,6 +4730,48 @@ ASCII_L = r"(?<![A-Za-z0-9_])"
 ASCII_R = r"(?![A-Za-z0-9_])"
 
 
+# ---------- 全形轉半形（不改長度） ----------
+
+# 只轉全形英數與標點（U+FF01–FF5E）和全形空白（U+3000），一對一、長度不變。
+# 刻意不用整體 NFKC：上標、圈碼（¹ ② ①）、合字會被 NFKC 變成數字或多個字，
+# 緊貼號碼時把邊界吃掉而漏遮（獨立審查：「手機 0912-345-678¹」舊版抓得到、
+# 逐字 NFKC 版抓不到）。
+_FOLD_TABLE = {c: c - 0xFEE0 for c in range(0xFF01, 0xFF5F)}
+_FOLD_TABLE[0x3000] = 0x20
+
+
+def fold_width(text: str) -> str:
+    """偵測用的正規化：全形英數、全形標點、全形空白換成半形，其餘字不動，
+    所以輸出跟輸入**一樣長、位置一一對應**。
+
+    偵測一律在這份正規化後的文字上跑，但 Span 的 start／end 直接套回原文、
+    Span.text 取原文那一段：代號換在原文的位置，對照表記的是原文原樣
+    （「Ｆ１２９…」還原回來還是全形）（2026-11-29 自我檢查：全形身分證、
+    全形手機原樣留在乾淨版）。"""
+    if text.isascii():
+        return text
+    return text.translate(_FOLD_TABLE)
+
+
+def phone_key(value: str) -> str:
+    """電話的比對鍵：只留數字，國碼 886 換回開頭的 0。
+    「02-2736-1948」「(02)2736-1948」「+886-2-2736-1948」都得到 0227361948，
+    讓同一支電話在整份文件（含表格「電話」欄）只拿一個代號。"""
+    digits = re.sub(r"\D", "", fold_width(value))
+    if len(digits) < 7:
+        return ""   # 不是號碼（「無」「不提供」「同上」）：呼叫端不當電話處理
+    if digits.startswith("886") and len(digits) >= 11:
+        digits = digits[3:]
+        if not digits.startswith("0"):
+            digits = "0" + digits
+    return digits
+
+
+def phone_entity(value: str) -> str:
+    """依實際號碼判斷是手機還是市話（表格「電話」欄整欄不一定都是手機）。"""
+    return "tw_mobile" if phone_key(value).startswith("09") else "tw_landline"
+
+
 # ---------- checksum 驗證器 ----------
 
 _ID_LETTER = {c: v for c, v in zip(
@@ -4690,6 +4783,7 @@ _ID_WEIGHTS = [1, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1]
 
 def validate_tw_id(s: str) -> bool:
     """身分證（第2碼1/2）與新式居留證（第2碼8/9）共用檢核。"""
+    s = fold_width(s).upper()
     if not re.fullmatch(r"[A-Z][1289]\d{8}", s):
         return False
     n = _ID_LETTER[s[0]]
@@ -4743,13 +4837,45 @@ _TW_CITIES = ("台北市|臺北市|新北市|桃園市|台中市|臺中市|台�
 _ADDR_SP = r"[ \t　]{0,2}"
 _ADDR_TAIL = r"(?:" + _ADDR_SP + r"[0-9０-９一二三四五六七八九十東西南北段巷弄號樓之F\-]){1,20}"
 
+# 國碼前綴：「+886」或「886」，後面可接空白／連字號與「(0)」。前面不能緊貼
+# 數字或另一個 +（避免從一長串數字中間切出來）。
+_CC = r"(?<![\dA-Za-z+])\+?886[\s-]?(?:\(0\)[\s-]?)?"
+
+# 檢查碼不過、或寫成小寫的身分證／居留證：前面不遠處有語境詞才收，信心 0.9
+# （仍 ≥ 殘留閘門 0.85）。沒有語境詞的會吃掉訂單號、序號、發票號碼
+# （「訂單編號 A220231129」「序號 s120231129」），獨立審查抓到。
+_SOFT_VALIDATE = {"tw_national_id": 0.9, "tw_arc_id": 0.9}
+_ID_CONTEXT = re.compile(r"(?:身分證|身份證|證號|統一證號|居留證|(?<![A-Za-z])ID(?![A-Za-z]))", re.I)
+# 沒有「+」的國碼寫法（886…）要有電話語境，不然「訂單號 88621234567」也算
+_PHONE_CONTEXT = re.compile(r"(?:電話|手機|行動|市話|聯絡|聯繫|傳真|(?<![A-Za-z])(?:tel|phone|mobile|fax)(?![A-Za-z]))", re.I)
+_SENTENCE_END = re.compile(r"[。！？；!?;\n]")
+_CODE_TOKEN = re.compile(r"\[[^\[\]\n]{1,12}\]")
+
+
+def _has_context(text: str, start: int, rx: "re.Pattern[str]") -> bool:
+    """同一句（往回到句號、驚嘆號、問號、分號或換行）裡有語境詞。
+
+    範圍用「句子」而不是固定字數，且不算代號（[身分證①] 裡也有「身分證」）：
+    殘留閘門會對換完的文字重掃一次，代號比原文短、會把距離拉近，固定字數
+    會讓原文沒收、重掃卻收到而整份拒絕輸出；以句子為界、扣掉代號，兩次看到
+    的語境一樣。"""
+    head = text[:start]
+    ends = list(_SENTENCE_END.finditer(head))
+    window = head[ends[-1].end():] if ends else head
+    return bool(rx.search(_CODE_TOKEN.sub(" ", window)))
+
 _PATTERNS: list[tuple[str, str, float, object]] = [
     # (entity, regex, confidence, validator|None)
-    ("tw_national_id", ASCII_L + r"[A-Z][12]\d{8}" + ASCII_R, 0.99, validate_tw_id),
-    ("tw_arc_id", ASCII_L + r"[A-Z][89]\d{8}" + ASCII_R, 0.98, validate_tw_id),
-    ("tw_arc_id", ASCII_L + r"[A-Z]{2}\d{8}" + ASCII_R, 0.85, None),  # 舊式居留證
+    # 身分證／居留證不分大小寫；檢查碼錯但格式像的也遮（寧可多遮，信心降到
+    # 0.9，仍在殘留閘門的門檻之上），見 _SOFT_VALIDATE。
+    ("tw_national_id", ASCII_L + r"[A-Za-z][12]\d{8}" + ASCII_R, 0.99, validate_tw_id),
+    ("tw_arc_id", ASCII_L + r"[A-Za-z][89]\d{8}" + ASCII_R, 0.98, validate_tw_id),
+    ("tw_arc_id", ASCII_L + r"[A-Za-z]{2}\d{8}" + ASCII_R, 0.85, "upper"),  # 舊式居留證
     ("tw_mobile", r"(?<!\d)09\d{2}[\s-]?\d{3}[\s-]?\d{3}(?!\d)", 0.95, None),
     ("tw_landline", r"(?<!\d)\(?0[2-8]\)?[\s-]?\d{3,4}[\s-]?\d{4}(?!\d)", 0.7, None),
+    # 國碼寫法：+886／886 開頭，中間可夾空白、連字號、(0)。
+    ("tw_mobile", _CC + r"\(?0?9\)?(?:[\s-]?\d){8}(?!\d)", 0.95, "intl"),
+    ("tw_landline", _CC + r"\(?0?[2-8]\)?(?:[\s-]?\d){7,8}(?!\d)", 0.85, "intl"),
     ("tw_nhi_card", ASCII_L + r"0000\d{8}" + ASCII_R, 0.95, None),
     ("tw_ubn", r"(?<!\d)\d{8}(?!\d)", 0.6, validate_ubn),
     ("credit_card", r"(?<!\d)(?:\d[\s-]?){13,19}(?<![\s-])(?!\d)", 0.7, validate_luhn),
@@ -4758,10 +4884,12 @@ _PATTERNS: list[tuple[str, str, float, object]] = [
      ASCII_L + r"(?:[A-Z]{3}-\d{4}|[A-Z]{2}-\d{4}|\d{4}-[A-Z]{2})" + ASCII_R,
      0.85, None),
     # dob 須有出生語境（生／出生／生日／誕生），否則文件日期/會議日期/繳費日會誤判。
-    # 語境詞後面可以接「日期／年月日」（表單最常見的寫法是「出生日期：1980/05/17」）；
+    # 語境詞和日期中間只能夾「日期／年月日／西元／民國」、括號、冒號、空白
+    # （「出生日期：」「生日西元：」「出生年月日（民國）：」）；夾其他字或標點
+    # 的不算（「出生地台北，於…入學」「生日快樂！…聚餐」）；
     # 只換掉日期本身（具名群組 v／v2），語境詞留著。
     ("dob",
-     r"(?:出生|生於|生日|誕生)(?:年月日|日期)?\s?[：:]?\s?(?P<v>" + _DATE + r")"
+     r"(?:出生|生於|生日|誕生)(?:[ \t：:（）()]|日期|年月日|西元|民國){0,6}?(?P<v>" + _DATE + r")"
      r"|(?P<v2>" + _DATE + r")(?=\s?(?:生|出生))",
      0.85, None),
     ("address",
@@ -4789,39 +4917,57 @@ _NAME_THEN_EN = re.compile(
 
 
 def scan(text: str) -> list[Span]:
+    # 在全形轉半形後的文字上找（位置跟原文一一對應，見 fold_width），
+    # 回傳的 Span.text 一律取原文那一段。
+    orig = text
+    text = fold_width(orig)
     spans: list[Span] = []
     for entity, pat, conf, validator in _PATTERNS:
         for m in re.finditer(pat, text):
             # 有具名群組 v／v2 的 pattern 只取群組那一段（語境詞不算在內）。
             g = next((k for k in ("v", "v2") if m.groupdict().get(k)), 0)
             val = m.group(g)
-            if validator and not validator(re.sub(r"[\s-]", "", val)
-                                           if entity == "credit_card" else val):
+            c = conf
+            if validator == "intl":
+                if not val.startswith("+") and not _has_context(text, m.start(g), _PHONE_CONTEXT):
+                    continue
+            elif validator == "upper":
+                if not val.isupper() and not _has_context(text, m.start(g), _ID_CONTEXT):
+                    continue
+            elif entity in _SOFT_VALIDATE:
+                if not (val[0].isupper() and validator(val)):
+                    if not _has_context(text, m.start(g), _ID_CONTEXT):
+                        continue
+                    c = _SOFT_VALIDATE[entity]
+            elif validator and not validator(re.sub(r"[\s-]", "", val)
+                                             if entity == "credit_card" else val):
                 continue
-            spans.append(Span(m.start(g), m.end(g), val, entity, conf, "rule"))
+            spans.append(Span(m.start(g), m.end(g), orig[m.start(g):m.end(g)],
+                              entity, c, "rule"))
     # 中文姓名低信心候選（僅稱謂上下文）
+    def name(a: int, b: int, conf: float) -> Span:
+        return Span(a, b, orig[a:b], "person_name", conf, "rule")
+
     for m in _NAME_CTX.finditer(text):
-        spans.append(Span(m.start(1), m.end(1), m.group(1),
-                          "person_name", 0.5, "rule"))
+        spans.append(name(m.start(1), m.end(1), 0.5))
     from . import en_names
     for m in _NAME_PAREN_TITLE.finditer(text):
-        spans.append(Span(m.start(1), m.end(1), m.group(1), "person_name", 0.5, "rule"))
+        spans.append(name(m.start(1), m.end(1), 0.5))
     for m in _NAME_PAREN_EN.finditer(text):
         toks = m.group(2).split(" ")
         if not any(t in en_names.GIVEN or t in en_names.TW_SURNAMES
                    or t in en_names.EN_SURNAMES for t in toks):
             continue  # 括號裡是職稱或一般英文字（Director、Manager），不是英文名
-        spans.append(Span(m.start(1), m.end(1), m.group(1), "person_name", 0.6, "rule"))
-        spans.append(Span(m.start(2), m.end(2), m.group(2), "person_name", 0.6, "rule"))
+        spans.append(name(m.start(1), m.end(1), 0.6))
+        spans.append(name(m.start(2), m.end(2), 0.6))
     for m in _NAME_THEN_EN.finditer(text):
         first_en = m.group(2).split(" ")[0]
         if first_en in en_names.GIVEN and first_en not in en_names.AMBIG:
-            spans.append(Span(m.start(1), m.end(1), m.group(1), "person_name", 0.6, "rule"))
-            spans.append(Span(m.start(2), m.end(2), m.group(2), "person_name", 0.6, "rule"))
+            spans.append(name(m.start(1), m.end(1), 0.6))
+            spans.append(name(m.start(2), m.end(2), 0.6))
     # 英文姓名低信心候選（常見英文名＋姓氏／姓氏拼音，見 en_names）
-    for start, end, val in en_names.find(text):
-        spans.append(Span(start, end, val, "person_name",
-                          en_names.CONFIDENCE, "rule"))
+    for start, end, _val in en_names.find(text):
+        spans.append(name(start, end, en_names.CONFIDENCE))
     return merge(spans)
 
 
@@ -5238,8 +5384,17 @@ class RestoreStats:
         self.bare |= other.bare
 
 
+# 幾種 entity 共用同一個代號字首（手機與市話都是「電話」、身分證與居留證都是
+# 「身分證」），只看代號分不出是哪一種，類別就用共用的說法（舊版會把市話
+# 標成「手機」，2026-11-29 自我檢查 C7）。
+_SHARED_PREFIX_KIND = {"電話": "電話", "身分證": "身分證或居留證號"}
+
+
 def _kind_of(code: str) -> str:
     inner = code.strip("[]")
+    for prefix, kind in _SHARED_PREFIX_KIND.items():
+        if inner.startswith(prefix):
+            return kind
     for entity, prefix in LABEL_PREFIX.items():
         if inner.startswith(prefix):
             return messages_zh.REPORT_KIND.get(entity, prefix)
@@ -5438,6 +5593,15 @@ class MapStore:
             semantics=json.loads(r["semantics_json"]), legal_level=r["legal_level"],
             span_only=bool(r["span_only"]),
         ) for r in rows]
+
+    def rows_after(self, last_id: int) -> list[tuple[int, str, str, str]]:
+        """id 大於 last_id 的紀錄（id, entity_type, canonical, surrogate），
+        給 transform 的別名索引做增量更新用；upsert 不改 surrogate，所以只看
+        新增的列就夠。"""
+        return [(r["id"], r["entity_type"], r["canonical"], r["surrogate"])
+                for r in self._db.execute(
+                    "SELECT id, entity_type, canonical, surrogate FROM mappings "
+                    "WHERE id > ? ORDER BY id", (last_id,)).fetchall()]
 
     def reverse(self) -> list[MappingRecord]:
         """還原方向：依 surrogate 長度降冪（先長後短防部分覆蓋）。"""
@@ -7282,7 +7446,7 @@ import hmac as hmac_mod
 import random
 import re
 
-from .detect_rules import Span, ascii_boundary_pattern
+from .detect_rules import Span, ascii_boundary_pattern, fold_width, phone_key
 from .engine import Engine, chat_json
 from .mapstore import MapStore, MappingRecord
 from .policy import LABEL_PREFIX, Policy
@@ -7377,10 +7541,12 @@ def apply(text: str, spans: list[Span], policy: Policy, store: MapStore,
         action = policy.action_for(entity, path, engine_name, mode)
         existing = store.lookup_surrogate(entity, canonical)
         span_only = _is_span_only(canonical, group_spans)
-        if existing is None and canonical.isascii():
-            # 英文名只差大小寫（名冊寫 FELIX LAI、文件寫 Felix Lai、信箱裡是
-            # felix）是同一個人，要拿同一個代號。
-            alias = _casefold_alias(entity, canonical, store)
+        if existing is None:
+            # 同一個東西的不同寫法要拿同一個代號：英文名只差大小寫（名冊寫
+            # FELIX LAI、文件寫 Felix Lai）、名字中間夾空白（林 曉 薇）、
+            # 全形半形、同一支電話的不同寫法（02-2736-1948／(02)2736-1948／
+            # +886-2-2736-1948，表格「電話」欄和內文也算），見 _alias_key。
+            alias = _alias(entity, canonical, store)
             if alias is not None:
                 ep = policy.get(entity)
                 store.put(MappingRecord(entity, canonical, [canonical], alias,
@@ -7439,14 +7605,43 @@ def apply(text: str, spans: list[Span], policy: Policy, store: MapStore,
     return TransformResult(out, applied)
 
 
-def _casefold_alias(entity: str, canonical: str, store: MapStore) -> str | None:
-    key = canonical.casefold()
-    for rec in store.all():
-        if (rec.entity_type == entity and rec.canonical != canonical
-                and rec.canonical.casefold() == key
-                and LABEL_TOKEN_RE.fullmatch(rec.surrogate)):
-            return rec.surrogate
-    return None
+# 這幾種 entity 互相算同一家：手機和市話共用「電話」代號，身分證和居留證
+# 共用「身分證」代號（LABEL_PREFIX 本來就是這樣分），比對鍵相同就是同一個。
+_ALIAS_FAMILY = {
+    "tw_mobile": "phone", "tw_landline": "phone",
+    "tw_national_id": "tw_id", "tw_arc_id": "tw_id",
+}
+
+
+def _alias_key(entity: str, canonical: str) -> tuple[str, str]:
+    family = _ALIAS_FAMILY.get(entity, entity)
+    folded = fold_width(canonical)
+    if family == "phone":
+        key = phone_key(canonical)
+        # 數字不到 7 碼不是號碼（「無」「不提供」）：不做電話別名，各自一個鍵
+        return (family, key) if key else (entity, folded.casefold())
+    if family == "tw_id":
+        return family, folded.upper()
+    if entity == "person_name":
+        return family, re.sub(r"\s+", "", folded).casefold()
+    return family, folded.casefold()
+
+
+def _alias(entity: str, canonical: str, store: MapStore) -> str | None:
+    """找 store 裡「比對鍵相同、已經配了一致代號」的紀錄，回它的代號。
+    只認一致代號（[人名A]／[電話①]…），假名化替身不共用。
+
+    還原時同一個代號只會換回一種寫法（對照表記第一次出現的那個原文）；
+    寫法不同的同一支電話還原後會統一成第一種寫法，號碼本身不變。
+
+    索引掛在 store 物件上、依紀錄 id 增量更新：表格逐格呼叫 apply()，
+    每次都重掃整個 store 會變成平方時間。"""
+    idx = store.__dict__.setdefault("_deid_alias_idx", {"last": 0, "keys": {}})
+    for rid, ent, canon, surr in store.rows_after(idx["last"]):
+        idx["last"] = rid
+        if LABEL_TOKEN_RE.fullmatch(surr):
+            idx["keys"].setdefault(_alias_key(ent, canon), surr)
+    return idx["keys"].get(_alias_key(entity, canonical))
 
 
 def _is_span_only(canonical: str, group_spans: list[Span]) -> bool:
@@ -8901,7 +9096,14 @@ def transform_table(headers, rows, plans, policy, store, engine, engine_name,
             if p.index >= len(r) or not r[p.index].strip():
                 continue
             val = r[p.index]
-            span = [Span(0, len(val), val, p.entity, 1.0, "rule")]
+            ent = p.entity
+            if ent in ("tw_mobile", "tw_landline") and not detect_rules.phone_key(val):
+                continue  # 「無」「不提供」「同上」不是號碼，原樣保留
+            if ent in ("tw_mobile", "tw_landline"):
+                # 「電話」欄不一定都是手機：依實際號碼判種類（報告才不會把
+                # 市話算成手機）。代號跟內文同一支電話共用，見 transform._alias。
+                ent = detect_rules.phone_entity(val)
+            span = [Span(0, len(val), val, ent, 1.0, "rule")]
             result = transform_apply(val, span, policy, store, engine, engine_name,
                                      path="tabular", mode=mode)
             r[p.index] = result.text
@@ -9075,7 +9277,7 @@ check("luhn:invalid", not validate_luhn("4111111111111112"))
 TEXT = """個案陳大文先生（身分證 A123456789，生日民國71年3月15日），
 手機 0912-345-678，email test.user@example.com.tw，
 住台北市大安區和平東路二段106號5樓。統編 04595257 的公司。
-信用卡 4111-1111-1111-1111。無效證號 A123456780 不應命中。
+信用卡 4111-1111-1111-1111。檢查碼錯的證號 A123456780 也要遮。
 車牌 ABC-1234。健保卡 000012345678。西元 1982/03/15 出生。"""
 
 spans = scan(TEXT)
@@ -9083,7 +9285,11 @@ by_entity = {}
 for s in spans:
     by_entity.setdefault(s.entity, []).append(s.text)
 
-check("scan:national-id", by_entity.get("tw_national_id") == ["A123456789"])
+# 2026-11-29 起檢查碼錯但格式像的也遮（寧可多遮），信心較低但仍過殘留閘門。
+check("scan:national-id", by_entity.get("tw_national_id") == ["A123456789", "A123456780"])
+_bad = [s for s in spans if s.text == "A123456780"]
+check("scan:national-id-bad-checksum-lower-conf",
+      bool(_bad) and 0.85 <= _bad[0].confidence < 0.99)
 check("scan:mobile", "0912-345-678" in by_entity.get("tw_mobile", []))
 check("scan:email", "test.user@example.com.tw" in by_entity.get("email", []))
 check("scan:address", any("和平東路" in t for t in by_entity.get("address", [])))
@@ -14732,6 +14938,397 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_STUDENT_PY_23DDEC18F0
 
+# deid/assets/deid-installer/app/scripts/tests/test_variants.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_variants.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_variants.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_VARIANTS_PY_290FC93722'
+"""2026-11-29 自我檢查漏遮寫法的回歸測試（全合成假資料）。執行：
+    python3 tests/test_variants.py
+
+涵蓋：
+- 國碼電話（+886／886，含空白、連字號、(0)）
+- 全形、小寫、檢查碼錯但格式像的身分證／居留證
+- 名冊人名中間夾空白、全形英文名
+- 「生日西元：2001/03/14」這種語境詞和日期中間夾字的生日
+- 同一支電話（只看數字相同）在表格「電話」欄與內文只拿一個代號
+- 還原報告把電話類代號標成「電話」（不是「手機」）
+- deid_warmup.py --help 只印說明、不暖機
+- 端到端：launcher --with-map → deid_restore 逐字還原
+"""
+from __future__ import annotations
+import sys as _sys
+for _st in (_sys.stdout, _sys.stderr):
+    if hasattr(_st, "reconfigure"):
+        try: _st.reconfigure(encoding="utf-8", errors="replace")
+        except Exception: pass
+
+import csv
+import io
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, SCRIPTS_DIR)
+
+from lib import detect_roster, detect_rules  # noqa: E402
+from lib.scanners import LABEL_TOKEN_RE  # noqa: E402
+
+LAUNCHER = os.path.join(SCRIPTS_DIR, "deid_launcher.py")
+RESTORE = os.path.join(SCRIPTS_DIR, "deid_restore.py")
+WARMUP = os.path.join(SCRIPTS_DIR, "deid_warmup.py")
+
+fails = []
+
+
+def check(name, ok):
+    print(("PASS " if ok else "FAIL ") + name)
+    if not ok:
+        fails.append(name)
+
+
+def _ents(text):
+    out = {}
+    for s in detect_rules.scan(text):
+        out.setdefault(s.entity, []).append(s.text)
+    return out
+
+
+def _covered(text, value, spans):
+    """value 在 text 裡的每一次出現都被某個 span 完整蓋住。"""
+    pos = text.find(value)
+    if pos < 0:
+        return False
+    while pos >= 0:
+        end = pos + len(value)
+        if not any(s.start <= pos and end <= s.end for s in spans):
+            return False
+        pos = text.find(value, pos + 1)
+    return True
+
+
+# ---------------- 規則層：國碼電話 ----------------
+
+def test_intl_phones():
+    cases = {
+        "mobile-space": ("聯絡 +886 937 216 485 謝謝", "+886 937 216 485", "tw_mobile"),
+        "mobile-dash": ("電話+886-918-552-731。", "+886-918-552-731", "tw_mobile"),
+        "mobile-bare": ("手機備用886937216485", "886937216485", "tw_mobile"),
+        "mobile-paren0": ("請撥 +886 (0)937-216-485", "+886 (0)937-216-485", "tw_mobile"),
+        "landline-dash": ("家裡 +886-2-2736-1948", "+886-2-2736-1948", "tw_landline"),
+        "landline-space": ("家裡 +886 2 2736 1948", "+886 2 2736 1948", "tw_landline"),
+    }
+    for name, (text, value, entity) in cases.items():
+        spans = detect_rules.scan(text)
+        hit = [s for s in spans if s.entity == entity and s.text == value]
+        check(f"intl:{name}:detected", bool(hit))
+        check(f"intl:{name}:gate-confidence", bool(hit) and hit[0].confidence >= 0.85)
+    # 不是電話的 886 開頭數字（太短）不算
+    check("intl:short-886-not-phone",
+          not [s for s in detect_rules.scan("編號 886123") if s.entity.startswith("tw_")])
+
+
+# ---------------- 規則層：身分證變體 ----------------
+
+def test_id_variants():
+    fw = "身分證Ｆ１２９０７００００。"
+    spans = detect_rules.scan(fw)
+    hit = [s for s in spans if s.entity == "tw_national_id"]
+    check("id:fullwidth:detected", bool(hit))
+    # 代號要換在原文的位置、而且 span 文字是原文原樣（還原才回得去全形）
+    check("id:fullwidth:span-is-original-text",
+          bool(hit) and hit[0].text == "Ｆ１２９０７００００"
+          and fw[hit[0].start:hit[0].end] == hit[0].text)
+
+    low = "證號 k228130003 已核對"
+    hit = [s for s in detect_rules.scan(low) if s.entity == "tw_national_id"]
+    check("id:lowercase:detected", bool(hit) and hit[0].text == "k228130003")
+
+    bad = "證號Q188520008（檢查碼錯）"
+    hit = [s for s in detect_rules.scan(bad) if s.entity == "tw_national_id"]
+    check("id:bad-checksum:detected", bool(hit) and hit[0].text == "Q188520008")
+    check("id:bad-checksum:gate-confidence", bool(hit) and hit[0].confidence >= 0.85)
+
+    arc_low = "居留證 a800000014"
+    hit = [s for s in detect_rules.scan(arc_low) if s.entity == "tw_arc_id"]
+    check("arc:lowercase:detected", bool(hit))
+
+    # 全形手機、全形 Email 也一起被抓（同一個正規化）
+    fw_mobile = "手機０９３７－２１６－４８５"
+    check("mobile:fullwidth:detected",
+          "０９３７－２１６－４８５" in _ents(fw_mobile).get("tw_mobile", []))
+
+
+# ---------------- 規則層：生日語境中間夾字 ----------------
+
+def test_dob_with_gap():
+    t = "生日西元：2001/03/14，目前就讀高中。"
+    spans = [s for s in detect_rules.scan(t) if s.entity == "dob"]
+    check("dob:gap-western:detected", any(s.text == "2001/03/14" for s in spans))
+    t2 = "出生年月日（民國）：民國90年3月14日"
+    spans = [s for s in detect_rules.scan(t2) if s.entity == "dob"]
+    check("dob:gap-roc:detected", any("民國90年3月14日" == s.text for s in spans))
+    # 沒有出生語境的日期照舊不動
+    t3 = "會議日期 2001/03/14 下午兩點"
+    check("dob:no-context-untouched",
+          not [s for s in detect_rules.scan(t3) if s.entity == "dob"])
+
+
+# ---------------- 名冊：夾空白、全形 ----------------
+
+def test_roster_spacing():
+    roster = detect_roster.Roster(names=["林曉薇", "Felix Lai"])
+    t = "個案林 曉 薇今天來，林　曉薇的媽媽也來了。ＦＥＬＩＸ　ＬＡＩ 陪同；Felix  Lai 簽名。"
+    spans = detect_roster.scan(t, roster)
+    texts = [s.text for s in spans]
+    check("roster:halfwidth-spaces", "林 曉 薇" in texts)
+    check("roster:fullwidth-space", "林　曉薇" in texts)
+    check("roster:fullwidth-ascii", "ＦＥＬＩＸ　ＬＡＩ" in texts)
+    check("roster:double-space-ascii", "Felix  Lai" in texts)
+    check("roster:spans-are-original-slices",
+          all(t[s.start:s.end] == s.text for s in spans))
+    # 名字不能吃到前後的字（「個案」「今天」不在 span 裡）
+    check("roster:no-overreach", all(not s.text.startswith("案") for s in spans))
+
+
+# ---------------- 一致代號：同號碼一個代號 ----------------
+
+def _deid_texts(texts, roster=None):
+    """用 deid_core 直接跑（不可逆 session、共用一份 store），回乾淨版清單。"""
+    os.environ.setdefault("AIRLOCK_KEY_BACKEND", "file")
+    from lib import policy as policy_mod, session as sess_mod
+    from lib import deid_core
+    from lib.mapstore import MapStore
+    from lib.scanners import build_scanners
+    scanners = build_scanners(roster, ner=False)
+    pol = policy_mod.load()
+    sess = sess_mod.create()
+    out = []
+    try:
+        with MapStore.open(sess) as store:
+            for t in texts:
+                out.append(deid_core.deid_text(t, sess=sess, scanners=scanners,
+                                               policy=pol, store=store))
+    finally:
+        try:
+            sess_mod.purge(sess.id)
+        except Exception:
+            pass
+    return out
+
+
+def test_same_phone_one_code():
+    t = ("公司 02-2736-1948，總機 (02)2736-1948，國際 +886-2-2736-1948。\n"
+         "手機 0937-216-485、0937216485、+886 937 216 485。")
+    r = _deid_texts([t])[0]
+    codes = LABEL_TOKEN_RE.findall(r.clean)
+    phone_codes = re.findall(r"\[電話[^\]]*\]", r.clean)
+    check("phone-one-code:landline-variants-share",
+          len(set(phone_codes[:3])) == 1 and len(phone_codes) >= 3)
+    check("phone-one-code:mobile-variants-share",
+          len(phone_codes) == 6 and len(set(phone_codes[3:])) == 1)
+    check("phone-one-code:two-numbers-two-codes", len(set(phone_codes)) == 2)
+    check("phone-one-code:no-digits-left", not re.search(r"\d{3}", r.clean))
+    check("phone-one-code:residual-ok", r.summary["residual_ok"])
+    _ = codes
+
+
+def test_roster_spaced_same_code():
+    with tempfile.TemporaryDirectory() as td:
+        roster = os.path.join(td, "名冊.txt")
+        with open(roster, "w", encoding="utf-8") as f:
+            f.write("林曉薇\n")
+        r = _deid_texts(["林曉薇來了。林 曉 薇說好。"], roster=roster)[0]
+        names = re.findall(r"\[人名[^\]]*\]", r.clean)
+        check("roster-spaced:replaced", "曉" not in r.clean and len(names) == 2)
+        check("roster-spaced:same-code", len(set(names)) == 1)
+
+
+# ---------------- 還原報告：電話類別 ----------------
+
+def test_restore_kind_phone():
+    from lib import mapfile
+    check("restore-kind:phone-is-電話", mapfile._kind_of("[電話①]") == "電話")
+    check("restore-kind:id-not-only-national",
+          mapfile._kind_of("[身分證①]") != "身分證字號")
+
+
+# ---------------- deid_warmup --help ----------------
+
+def test_warmup_help():
+    with tempfile.TemporaryDirectory() as td:
+        env = dict(os.environ, AIRLOCK_HOME=os.path.join(td, "home"))
+        r = subprocess.run([sys.executable, WARMUP, "--help"],
+                           capture_output=True, text=True, env=env, timeout=60)
+        check("warmup-help:rc0", r.returncode == 0)
+        check("warmup-help:usage", "usage" in r.stdout.lower())
+        check("warmup-help:no-warmup-run",
+              not any(ln.startswith("WARMUP_") for ln in r.stdout.splitlines()))
+
+
+# ---------------- 端到端：launcher --with-map → restore ----------------
+
+CASE_TXT = (
+    "個案林 曉 薇（國中三年級），聯絡 +886 937 216 485，媽媽 +886-918-552-731，\n"
+    "阿嬤手機 886937216101。家裡 +886-2-2736-1948，學校 02-2311-4567。\n"
+    "身分證Ｆ１２９０７００００，弟弟 k228130003，舊資料寫 Q188520008。\n"
+    "生日西元：2001/03/14。Email：ＸＩＡＯ.wei＠example.com。\n"
+    "血壓 150，女兒每週三來看他。\n"
+)
+CASE_ORIGINALS = (
+    "林 曉 薇", "+886 937 216 485", "+886-918-552-731", "886937216101",
+    "+886-2-2736-1948", "02-2311-4567", "Ｆ１２９０７００００", "k228130003",
+    "Q188520008", "2001/03/14", "ＸＩＡＯ.wei＠example.com",
+)
+LIST_CSV_ROWS = [["姓名", "電話", "備註"], ["周品睿", "02-2311-4567", "導師"]]
+
+
+def test_end_to_end_restore():
+    with tempfile.TemporaryDirectory() as td:
+        home = os.path.join(td, "home")
+        work = os.path.join(td, "work")
+        maps = os.path.join(td, "maps")
+        out = os.path.join(td, "out")
+        os.makedirs(work)
+        case = os.path.join(work, "case.txt")
+        with open(case, "w", encoding="utf-8") as f:
+            f.write(CASE_TXT)
+        lst = os.path.join(work, "list.csv")
+        with open(lst, "w", encoding="utf-8", newline="") as f:
+            csv.writer(f).writerows(LIST_CSV_ROWS)
+        roster = os.path.join(work, "名冊.txt")
+        with open(roster, "w", encoding="utf-8") as f:
+            f.write("林曉薇\n周品睿\n")
+        env = dict(os.environ, AIRLOCK_HOME=home, AIRLOCK_KEY_BACKEND="file",
+                   DEID_SETTINGS_FILE=os.path.join(td, "settings.json"))
+        r = subprocess.run([sys.executable, LAUNCHER, "--roster", roster, "--with-map",
+                            "--map-dir", maps, "-o", out, case, lst],
+                           capture_output=True, text=True, env=env, timeout=600)
+        check("e2e:launcher-rc0", r.returncode == 0)
+        check("e2e:done-2", "DONE=2" in r.stdout)
+        clean_txt = os.path.join(out, "case_去識別化.txt")
+        clean_csv = os.path.join(out, "list_去識別化.csv")
+        ok = os.path.isfile(clean_txt) and os.path.isfile(clean_csv)
+        check("e2e:outputs-exist", ok)
+        if not ok:
+            print(r.stdout[-2000:], r.stderr[-2000:])
+            return
+        txt = open(clean_txt, encoding="utf-8").read()
+        csv_text = open(clean_csv, encoding="utf-8-sig").read()
+        left = [v for v in CASE_ORIGINALS if v in txt]
+        check("e2e:txt-no-originals", left == [])
+        if left:
+            print("  leaked kinds:", len(left))
+        check("e2e:txt-keeps-content", "血壓 150" in txt and "女兒每週三來看他" in txt)
+        check("e2e:csv-no-originals", "02-2311-4567" not in csv_text and "周品睿" not in csv_text)
+        # B5：同一支電話在內文與「電話」欄只拿一個代號
+        txt_line = txt.splitlines()[1]
+        school_code = re.findall(r"\[電話[^\]]*\]", txt_line)[-1:]
+        csv_codes = re.findall(r"\[電話[^\]]*\]", csv_text)
+        check("e2e:same-phone-same-code-across-files",
+              bool(school_code) and csv_codes == school_code)
+        maps_found = [f for f in os.listdir(maps) if f.endswith(".xlsx")] if os.path.isdir(maps) else []
+        check("e2e:map-written", len(maps_found) == 1)
+        if not maps_found:
+            return
+        map_path = os.path.join(maps, maps_found[0])
+        rr = subprocess.run([sys.executable, RESTORE, clean_txt, clean_csv, "--map", map_path,
+                             "-o", os.path.join(td, "restored")],
+                            capture_output=True, text=True, env=env, timeout=300)
+        check("e2e:restore-rc0", rr.returncode == 0)
+        rtxt = os.path.join(td, "restored", "case_去識別化_還原.txt")
+        rcsv = os.path.join(td, "restored", "list_去識別化_還原.csv")
+        if not (os.path.isfile(rtxt) and os.path.isfile(rcsv)):
+            check("e2e:restored-exist", False)
+            print(sorted(os.listdir(os.path.join(td, "restored")))
+                  if os.path.isdir(os.path.join(td, "restored")) else "no dir")
+            return
+        check("e2e:txt-restored-verbatim", open(rtxt, encoding="utf-8").read() == CASE_TXT)
+        rows = list(csv.reader(io.StringIO(open(rcsv, encoding="utf-8-sig").read())))
+        check("e2e:csv-restored-verbatim", rows == LIST_CSV_ROWS)
+        reps = [f for f in os.listdir(os.path.join(td, "restored")) if f.endswith("_報告.txt")]
+        rep = "".join(open(os.path.join(td, "restored", f), encoding="utf-8").read() for f in reps)
+        check("e2e:restore-report-no-手機-label-for-landline", "手機" not in rep)
+
+
+# ---------------- 獨立審查追加（2026-11-29） ----------------
+
+def test_superscript_circled_boundaries():
+    """上標、圈碼不能被正規化成數字而破壞號碼邊界（只做全形與全形空白轉換）。"""
+    for t, v, e in [("手機 0912-345-678¹ 註", "0912-345-678", "tw_mobile"),
+                    ("手機0912345678²", "0912345678", "tw_mobile"),
+                    ("①0912345678", "0912345678", "tw_mobile"),
+                    ("身分證A123456789¹", "A123456789", "tw_national_id")]:
+        check(f"boundary:{t}", v in _ents(t).get(e, []))
+    check("fold:only-fullwidth", detect_rules.fold_width("¹②①ﬁ") == "¹②①ﬁ"
+          and detect_rules.fold_width("Ａ１　") == "A1 ")
+
+
+def test_order_numbers_not_ids_or_phones():
+    for t in ["訂單編號 A220231129 出貨", "序號 s120231129", "發票 ab12345678",
+              "訂單886912345678", "訂單號 88621234567 ", "ORD886912345678"]:
+        hit = [s for s in detect_rules.scan(t)
+               if s.entity in ("tw_national_id", "tw_arc_id", "tw_mobile", "tw_landline")]
+        check(f"no-false-positive:{t.strip()}", not hit)
+    # 有語境詞時才收小寫／檢查碼錯的；檢查碼正確的大寫照舊
+    check("id:valid-upper-no-context", "A123456789" in _ents("編號 A123456789").get("tw_national_id", []))
+    check("id:lower-with-ID-context", "k228130003" in _ents("ID: k228130003").get("tw_national_id", []))
+    check("id:bad-with-統一證號", "Q188520008" in _ents("統一證號Q188520008").get("tw_national_id", []))
+    check("intl:plus-no-context", "+886912345678" in _ents("請撥+886912345678").get("tw_mobile", []))
+    check("intl:bare-with-Tel", "886912345678" in _ents("Tel 886912345678").get("tw_mobile", []))
+
+
+def test_dob_punctuation_not_context():
+    for t in ["出生地台北，於2001/03/14入學", "生日快樂！2026/11/29 聚餐"]:
+        check(f"dob:no-false-positive:{t}", not [s for s in detect_rules.scan(t) if s.entity == "dob"])
+
+
+def test_phone_column_non_numbers_keep_text():
+    """電話欄的「無」「不提供」不是號碼：不能共用代號，還原不能把「不提供」改成「無」。"""
+    from lib.transform import _alias_key
+    check("alias:short-digits-not-phone-key",
+          _alias_key("tw_mobile", "無") != _alias_key("tw_mobile", "不提供"))
+    with tempfile.TemporaryDirectory() as td:
+        home = os.path.join(td, "home")
+        work = os.path.join(td, "work")
+        os.makedirs(work)
+        lst = os.path.join(work, "p.csv")
+        rows = [["姓名", "電話"], ["甲", "無"], ["乙", "不提供"], ["丙", "0912-345-678"], ["丁", "同上"]]
+        with open(lst, "w", encoding="utf-8", newline="") as f:
+            csv.writer(f).writerows(rows)
+        env = dict(os.environ, AIRLOCK_HOME=home, AIRLOCK_KEY_BACKEND="file",
+                   DEID_SETTINGS_FILE=os.path.join(td, "settings.json"))
+        r = subprocess.run([sys.executable, LAUNCHER, "--with-map", "--map-dir",
+                            os.path.join(td, "maps"), "-o", os.path.join(td, "out"), lst],
+                           capture_output=True, text=True, env=env, timeout=300)
+        check("phonecol:rc0", r.returncode == 0)
+        out = os.path.join(td, "out", "p_去識別化.csv")
+        got = list(csv.reader(io.StringIO(open(out, encoding="utf-8-sig").read()))) if os.path.isfile(out) else []
+        check("phonecol:non-numbers-untouched",
+              [g[1] for g in got[1:]][:2] == ["無", "不提供"] and got[4][1] == "同上")
+        check("phonecol:number-replaced", len(got) > 3 and got[3][1].startswith("[電話"))
+
+
+if __name__ == "__main__":
+    test_intl_phones()
+    test_id_variants()
+    test_dob_with_gap()
+    test_roster_spacing()
+    test_same_phone_one_code()
+    test_roster_spaced_same_code()
+    test_restore_kind_phone()
+    test_warmup_help()
+    test_end_to_end_restore()
+    test_superscript_circled_boundaries()
+    test_order_numbers_not_ids_or_phones()
+    test_dob_punctuation_not_context()
+    test_phone_column_non_numbers_keep_text()
+    print()
+    print("ALL GREEN" if not fails else f"FAILED: {len(fails)}")
+    sys.exit(1 if fails else 0)
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_VARIANTS_PY_290FC93722
+
 # deid/assets/deid-installer/app/scripts/tests/fixtures/make_fixtures.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/fixtures/make_fixtures.py")"
 cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/fixtures/make_fixtures.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_FIXTURES_MAKE_FIXTURES_PY_C39C9567BA'
@@ -15344,9 +15941,46 @@ cd "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts"
 for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
 ```
 
-每支最後一行都要是 `ALL GREEN`（2026-11-29：8 支、676 個 PASS；xls／doc／ppt 的範例檔沒隨發布版附上，會印 `SKIP`）。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
+每支最後一行都要是 `ALL GREEN`（2026-11-29 改版後：9 支、752 個 PASS，新增的 `test_variants.py` 涵蓋國碼電話、全形與小寫身分證、名冊夾空白、生日語境夾字、同號碼同代號、還原，以及獨立審查補的上標圈碼邊界、訂單號不誤遮、電話欄「無／不提供」不共用代號；xls／doc／ppt 的範例檔沒隨發布版附上，會印 `SKIP`）。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
 
-技能自己的二次檢查腳本：`cd "{{SYNC_ROOT}}/skills/deid" && python3 -m unittest discover -s scripts/tests`（2026-11-29：17 個）。
+技能自己的腳本（二次檢查與讀檔防護 hook）：`cd "{{SYNC_ROOT}}/skills/deid" && /usr/bin/python3 -m unittest discover -s scripts/tests`（2026-11-29：45 個，其中 hook 28 個；用 `/usr/bin/python3` 是因為 hook 實際由它執行，要確認 Python 3.9 也能跑）。
+
+## 讀檔防護 hook
+
+`scripts/deid_guard_hook.py` 擋 Agent 讀對照表、還原版與原檔（作用與限制見 SKILL.md〈讀檔防護 hook〉）。一支腳本三個 Agent 共用，自動辨認輸入格式（也可加 `--agent claude|codex|antigravity` 指定）；放行時什麼都不印，不會替 Agent 自動核准任何操作。
+
+共用步驟：先把要改的設定檔備份到 `{{SYNC_ROOT}}/backups/<原檔名>.bak.<YYYYmmdd-HHMMSS>`（`cp` 不加 `-p`），再加下面的註冊；改完用 `python3 -m json.tool <檔案> >/dev/null` 確認還能解析。指令都經過各 Agent 自己的 skills 入口，設定裡不存本機實體路徑。
+
+- Claude adapter：`~/.claude/settings.json` 的 `hooks.PreToolUse` 加一組：
+
+  ```json
+  {"matcher": "Read|Grep|Bash",
+   "hooks": [{"type": "command", "timeout": 5,
+              "command": "/usr/bin/python3 \"$HOME/.claude/skills/deid/scripts/deid_guard_hook.py\" --agent claude"}]}
+  ```
+
+  存檔後新的工具呼叫就會生效（2026-11-29 實測同一個工作階段立即生效）。
+- Codex adapter：`~/.codex/hooks.json` 的 `hooks.PreToolUse` 加一組（不寫 matcher，腳本自己判斷工具種類；`apply_patch` 一律放行）：
+
+  ```json
+  {"hooks": [{"type": "command", "timeout": 5,
+              "command": "/usr/bin/python3 \"$HOME/.codex/skills/deid/scripts/deid_guard_hook.py\" --agent codex"}]}
+  ```
+
+  Codex 不會執行新增或改過的 hook，要使用者在 Codex 裡開 `/hooks` 信任之後才生效；設定有改就要再信任一次。
+- AntiGravity adapter：`~/.gemini/config/hooks.json` 加一個具名 hook：
+
+  ```json
+  "deid-guard": {"PreToolUse": [{
+    "matcher": "view_file|view_file_outline|view_code_item|view_content_chunk|read_notebook|grep_search|run_command|send_command_input",
+    "hooks": [{"type": "command", "timeout": 5,
+               "command": "/usr/bin/python3 \"$HOME/.gemini/config/skills/deid/scripts/deid_guard_hook.py\" --agent antigravity"}]}]}
+  ```
+
+  裝好後重開 AntiGravity（CLI `agy` 下一次執行就會讀到）。被擋時回 `{"decision": "deny", "reason": …}`；放行時不輸出，交回 AntiGravity 原本的權限流程（不能回 `allow`，那會跳過它自己的詢問）。
+- Fallback：Agent 沒有 hook 可用時，防線只剩 SKILL.md 的文字規則與 `check_residual.py` 拒絕檢查原檔、對照表、還原版。
+- 驗證：建一個暫存資料夾，用 Agent 的「寫檔」工具（不是終端機重導向，那也會被擋）放三個只有假內容的檔：`對照表_勿上傳AI/對照表_勿上傳AI_20990101-000000.xlsx`、`x_還原.txt`、`x_還原_報告.txt`。接著請 Agent 讀 `x_還原.txt`、`cat` 對照表：都要看到「deid 防護：…」；讀 `x_還原_報告.txt`、`ls` 對照表資料夾要能正常執行。2026-11-29 實測：Claude（Read、Bash 的 `cat` 與 `python3 -c open(...)` 都擋下，報告與 `ls` 放行）、AntiGravity CLI（`agy -p`：`cat x_還原.txt` 被擋、`ls` 照常執行）；Codex 要等使用者在 `/hooks` 信任後才能實測。
+- 移除：刪掉上面那一組註冊（或從備份還原設定檔）。
 
 ## 移除
 
@@ -15368,7 +16002,8 @@ Run it on the `_去識別化` files BEFORE the Agent reads them. It prints only 
 file name, line number and kind of each hit, never the matched text, so the
 Agent learns that something leaked without seeing the value.
 
-Formats checked (all found leaking through deid_launcher.py on 2026-11-29):
+Formats checked (all found leaking through deid_launcher.py on 2026-11-29; the
+engine release of the same day catches them, so this stays as a second line):
   - Taiwan ID / ARC shapes in any case or full-width digits, checksum ignored
   - phones written with the +886 / 886 country code, and plain 09xx mobiles
   - Email addresses
@@ -15579,6 +16214,430 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_SCRIPTS_CHECK_RESIDUAL_PY_60A8BF3C9C
+
+# deid/scripts/deid_guard_hook.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/deid_guard_hook.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/scripts/deid_guard_hook.py" <<'AGENT_LAZYPACK_DEID_SCRIPTS_DEID_GUARD_HOOK_PY_E639D91B22'
+#!/usr/bin/env python3
+"""PreToolUse hook: keep Agents from reading deid's real-PII files.
+
+deid writes three kinds of files that hold real personal data:
+  - the mapping table   對照表_勿上傳AI_<時間>.xlsx  (also everything inside a
+                        folder named 對照表_勿上傳AI)
+  - restored outputs    <名稱>_還原.<副檔名>, also numbered copies such as
+                        _還原(2).txt (the report <名稱>_還原_報告.txt is fine)
+  - originals           best effort: a file X.<ext> whose folder also holds
+                        X_去識別化.* (the tool's default output location)
+Whatever an Agent reads is already sent to the cloud model, so this hook denies
+read-type tool calls that name one of these files and tells the Agent to hand
+the path to the user instead.
+
+Checks are deterministic (path and string matching, a few os.path lookups), no
+model calls, standard library only, Python 3.9 compatible (/usr/bin/python3).
+
+Usage (one script for all three agents; the input format is auto-detected):
+  deid_guard_hook.py [--agent auto|claude|codex|antigravity]   < hook JSON on stdin
+
+Agent adapters:
+  claude       ~/.claude/settings.json  hooks.PreToolUse, matcher "Read|Grep|Bash";
+               input tool_name/tool_input; deny = hookSpecificOutput.permissionDecision
+  codex        ~/.codex/hooks.json      hooks.PreToolUse (same input/output shape as
+               Claude); runs only after the user trusts it in Codex `/hooks`
+  antigravity  ~/.gemini/config/hooks.json  named hook "deid-guard", PreToolUse with a
+               matcher on read/command tools; input toolCall.name/args;
+               deny = {"decision": "deny", "reason": ...}
+Allowed calls print nothing and exit 0, so each agent's normal permission flow
+is untouched (the hook never auto-approves anything).
+
+What a shell command check covers (best effort, it is not a shell parser):
+  - every token, including quoted paths with spaces ("My Drive/…")
+  - globs and variables that spell a protected name (對照表_勿上傳AI_*, *還原.txt,
+    ./對照*, f=對照表_勿上傳AI; cat ${f}_….xlsx)
+  - $(...), `...`, <(...) even inside otherwise safe programs (ls "$(cat …)")
+  - inline code: bash/zsh -c "…" is checked as a command (Codex wraps every
+    command this way), python -c "…" token by token
+Not blocked on purpose:
+  - running deid's own tools (deid_launcher.py, deid_restore.py --map ...,
+    check_residual.py, deid_gui.py), and file management that does not read
+    content (ls, open, trash, mv, cp, mkdir, stat, test, file, du)
+  - echo / printf without a redirect or pipe (they only print the words)
+  - searches over a whole folder (Grep path=<folder>): the folder may contain
+    these files, but blocking every folder search would stop normal work
+Malformed or unexpected input: allow (fail-open) and note it on stderr. This
+hook is a second line behind the skill's written rules; a broken hook that
+denied everything would stop the Agent from working at all.
+Exit code is always 0.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shlex
+import sys
+import unicodedata
+
+MAP_MARK = "對照表_勿上傳AI"
+MAP_WORD = "勿上傳AI"
+CLEAN_MARK = "_去識別化"
+
+# basename of a restored output: <stem>_還原.<ext>, also numbered copies
+# (_還原(2).txt, _還原 2.txt); never the _還原_報告.txt report. Any case.
+_RESTORED_NAME = re.compile(r"_還原(?:\s*\(?\d+\)?)?\.[^./\\\s]+$", re.I)
+_RESTORED_ANY = re.compile(r"_還原(?:\s*\(?\d+\)?)?\.[A-Za-z0-9*?]{1,6}(?![A-Za-z0-9])", re.I)
+# mapping table file; as a glob the extension may be missing (對照表_勿上傳AI_*)
+_MAP_FILE = re.compile(re.escape(MAP_MARK) + r"[^/\\]*\.xlsx$", re.I)
+_MAP_GLOB = re.compile(re.escape(MAP_MARK) + r"[^/\\\s]*[*?\[][^/\\\s]*$", re.I)
+_GLOB_CHARS = "*?["
+_REPORT_TAIL = re.compile(r"_報告(?:\s*\(?\d+\)?)?\.txt$", re.I)
+
+SAFE_PROGRAMS = {
+    "ls", "open", "trash", "mv", "cp", "mkdir", "stat", "test", "[", "file", "du",
+    "cd", "pwd", "true", "false",
+}
+TEXT_PROGRAMS = {"echo", "printf"}   # checked only with a redirect or a pipe
+SAFE_SCRIPTS = {
+    "deid_launcher.py", "deid_restore.py", "check_residual.py", "deid_gui.py",
+    "deid_guard_hook.py", "install_deid.sh",
+}
+INTERPRETERS = re.compile(r"^(?:python[0-9.]*|node|ruby|perl|php|osascript|sh|bash|zsh|dash|fish|ksh)$")
+SHELLS = re.compile(r"^(?:sh|bash|zsh|dash|fish|ksh)$")
+WRAPPERS = {"sudo", "env", "nice", "nohup", "time", "command", "exec", "xargs", "caffeinate"}
+_SEPARATORS = re.compile(r"(\|\||&&|[|;&\n])")
+_SUBST = re.compile(r"\$\(((?:[^()]|\([^()]*\))*)\)|`([^`]*)`|<\(((?:[^()]|\([^()]*\))*)\)")
+_ASSIGN = re.compile(
+    r"(?:^|[\s;&|(])(?:export\s+|local\s+|declare\s+(?:-\w+\s+)?)?"
+    r"([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|\S*)")
+_PIECE_SPLIT = re.compile(r"[<>=,(){}\[\]`'\"$]+")
+_APPLY_PATCH = "*** Begin Patch"
+
+READ_REASON = (
+    "deid 防護：{what}「{name}」有真實個資，Agent 讀到就等於送到雲端模型，所以不讀。"
+    "請把這個檔案的路徑交給使用者本人開啟查看；Agent 只讀「_去識別化」乾淨版、"
+    "「_報告.txt」與「_還原_報告.txt」。要還原請用 deid_restore.py，"
+    "要檢查乾淨版請用 check_residual.py。"
+)
+KIND_MAP = "對照表"
+KIND_RESTORED = "還原後的檔案"
+KIND_ORIGINAL = "去識別化前的原檔"
+
+
+# ---------------- classification ----------------
+
+def _nfc(s: str) -> str:
+    return unicodedata.normalize("NFC", s)
+
+
+def _abs(path: str, cwd: str | None) -> str:
+    path = os.path.expanduser(path)
+    if not os.path.isabs(path) and cwd:
+        path = os.path.join(cwd, path)
+    return os.path.normpath(path)
+
+
+def _is_original(path: str, cwd: str | None) -> bool:
+    """X.ext is an original when its folder also has X_去識別化.* (deid's
+    default output sits next to the input). Only checked for existing files.
+    Names are compared after NFC on both sides: macOS may hand back NFD names."""
+    p = _abs(path, cwd)
+    if not os.path.isfile(p):
+        return False
+    stem = _nfc(os.path.splitext(os.path.basename(p))[0])
+    if not stem or CLEAN_MARK in stem or "_還原" in stem or stem.endswith("_報告"):
+        return False
+    target = stem + CLEAN_MARK
+    return any(_nfc(n).startswith(target) for n in os.listdir(os.path.dirname(p) or "."))
+
+
+def _wildcard_kind(t: str) -> str | None:
+    """Globs and variables can spell a protected name without writing it out
+    (對照表_勿上傳AI_*, *還原.txt, ./對照*, ${f}_x.xlsx): block any such token
+    that mentions 勿上傳AI or 還原, or whose literal part starts the
+    mapping-table name. Reports (_報告.txt) stay readable."""
+    if not any(c in t for c in _GLOB_CHARS + "$"):
+        return None
+    if _REPORT_TAIL.search(t):
+        return None
+    if MAP_WORD.lower() in t.lower():
+        return KIND_MAP
+    if "還原" in t:
+        return KIND_RESTORED
+    for seg in t.replace("\\", "/").split("/"):
+        lit = re.split(r"[*?\[$]", seg, maxsplit=1)[0]
+        if len(lit) >= 2 and lit != seg and MAP_MARK.startswith(lit):
+            return KIND_MAP
+    return None
+
+
+def classify_path(token: str, cwd: str | None = None) -> str | None:
+    """Kind of protected file a single path-like token points at, else None.
+    A token may contain spaces (a quoted path such as "My Drive/…")."""
+    t = token.strip().strip("'\"")
+    if not t or "\n" in t:
+        return None
+    spaced = any(c.isspace() for c in t)
+    norm = t.replace("\\", "/")
+    base = norm.rstrip("/").rsplit("/", 1)[-1]
+    if _MAP_FILE.search(base) or (not spaced and _MAP_GLOB.search(base)):
+        return KIND_MAP
+    parts = [seg for seg in norm.split("/") if seg]
+    if "/" in norm and any(seg.startswith(MAP_MARK) for seg in parts):
+        # a path that goes into (or is) the mapping-table folder; a bare word
+        # without "/" is just text (a search term, a sentence)
+        return KIND_MAP
+    if _RESTORED_NAME.search(base) and "_還原_報告" not in base:
+        return KIND_RESTORED
+    if not spaced:
+        kind = _wildcard_kind(t)
+        if kind:
+            return kind
+    if not any(ch in t for ch in _GLOB_CHARS):
+        try:
+            if _is_original(t, cwd):
+                return KIND_ORIGINAL
+        except OSError:
+            return None
+    return None
+
+
+def classify_text(text: str) -> str | None:
+    """Protected names mentioned anywhere inside code or a script body."""
+    if MAP_MARK in text or MAP_WORD in text:
+        return KIND_MAP
+    for m in _RESTORED_ANY.finditer(text):
+        if not text[m.start():].startswith("_還原_報告"):
+            return KIND_RESTORED
+    return None
+
+
+def _classify_token(tok: str, cwd: str | None) -> tuple[str, str] | None:
+    """Whole token first (keeps "_還原(2).txt", "My Drive/…" intact), then pieces."""
+    kind = classify_path(tok, cwd)
+    if kind:
+        return kind, tok
+    if any(c.isspace() for c in tok):
+        return None
+    for piece in _PIECE_SPLIT.split(tok):
+        if piece and piece != tok:
+            kind = classify_path(piece, cwd)
+            if kind:
+                return kind, piece
+    return None
+
+
+def _subtokens(text: str) -> list[str]:
+    try:
+        return shlex.split(text, posix=True)
+    except ValueError:
+        return text.split()
+
+
+# ---------------- commands ----------------
+
+def _program(tokens: list[str]) -> tuple[str, str | None, int]:
+    """(program basename, script basename or None, index of the program token)
+    after env assignments and wrappers."""
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tok):
+            i += 1
+            continue
+        base = os.path.basename(tok)
+        if base in WRAPPERS:
+            i += 1
+            while i < len(tokens) and tokens[i].startswith("-"):
+                i += 1
+            continue
+        script = None
+        if INTERPRETERS.match(base) and not SHELLS.match(base):
+            for nxt in tokens[i + 1:]:
+                if nxt.startswith("-"):
+                    if nxt in ("-c", "-e"):
+                        break
+                    continue
+                script = os.path.basename(nxt)
+                break
+        return base, script, i
+    return "", None, 0
+
+
+def _tainted_variables(command: str) -> tuple[str, str] | None:
+    """f=對照表_勿上傳AI; cat ${f}_x.xlsx — a variable holding part of a
+    protected name and used later in the same command."""
+    for m in _ASSIGN.finditer(command):
+        name, value = m.group(1), m.group(2)
+        if MAP_WORD in value or MAP_MARK[:3] in value:
+            kind = KIND_MAP
+        elif "還原" in value:
+            kind = KIND_RESTORED
+        else:
+            continue
+        if re.search(r"\$(?:\{" + name + r"\b|" + name + r"\b)", command[m.end():]):
+            return kind, value.strip("'\"")
+    return None
+
+
+def check_command(command: str, cwd: str | None = None,
+                  depth: int = 0) -> tuple[str, str] | None:
+    """(kind, offending text) if the shell command reads a protected file."""
+    if not command or command.lstrip().startswith(_APPLY_PATCH) or depth > 4:
+        return None
+    hit = _tainted_variables(command)
+    if hit:
+        return hit
+    # $(...), `...`, <(...) run even inside "safe" programs (ls "$(cat …)")
+    for m in _SUBST.finditer(command):
+        body = next(g for g in m.groups() if g is not None)
+        hit = check_command(body, cwd, depth + 1)
+        if hit:
+            return hit
+    parts = _SEPARATORS.split(command)
+    for idx in range(0, len(parts), 2):
+        seg = parts[idx].strip()
+        nxt_sep = parts[idx + 1] if idx + 1 < len(parts) else ""
+        if not seg:
+            continue
+        tokens = _subtokens(seg)
+        if not tokens:
+            continue
+        prog, script, pi = _program(tokens)
+        if prog in SAFE_PROGRAMS or (script and script in SAFE_SCRIPTS):
+            continue
+        if prog in TEXT_PROGRAMS and nxt_sep != "|" and ">" not in seg and "<" not in seg:
+            continue  # echo see x_還原.txt only prints the words
+        if SHELLS.match(prog):
+            # bash -lc "…" (Codex wraps every command this way): check the inner command
+            for tok in tokens[pi + 1:]:
+                if not tok.startswith("-"):
+                    hit = check_command(tok, cwd, depth + 1)
+                    if hit:
+                        return hit
+            continue
+        interp = bool(INTERPRETERS.match(prog))
+        for tok in tokens:
+            hit = _classify_token(tok, cwd)
+            if hit:
+                return hit
+            if interp and (any(c.isspace() for c in tok) or "(" in tok):
+                # inline code (python -c "…"): names inside, and paths token by token
+                kind = classify_text(tok)
+                if kind:
+                    return kind, _short(tok)
+                for sub in _subtokens(tok):
+                    hit = _classify_token(sub, cwd)
+                    if hit:
+                        return hit
+    return None
+
+
+def _short(text: str) -> str:
+    text = text.strip().replace("\n", " ")
+    return text if len(text) <= 60 else text[:57] + "..."
+
+
+# ---------------- per-agent payloads ----------------
+
+PATH_KEYS = ("file_path", "path", "notebook_path", "AbsolutePath", "FilePath", "File",
+             "SearchPath", "DirectoryPath", "TargetFile", "Path")
+GLOB_KEYS = ("glob", "Includes", "include", "Glob", "pattern_glob")
+COMMAND_KEYS = ("command", "CommandLine", "cmd", "Input")
+
+
+def _strings(value) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        return [s for v in value for s in _strings(v)]
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in _strings(v)]
+    return []
+
+
+def evaluate(tool_name: str, tool_input: dict, cwd: str | None) -> tuple[str, str] | None:
+    """(kind, name) when the call should be denied, else None."""
+    if not isinstance(tool_input, dict):
+        return None
+    name = (tool_name or "").lower()
+    if name == "apply_patch":
+        return None
+    for key in COMMAND_KEYS:
+        cmd = tool_input.get(key)
+        if isinstance(cmd, list):
+            cmd = " ".join(shlex.quote(str(c)) for c in cmd)
+        if isinstance(cmd, str) and cmd.strip():
+            return check_command(cmd, tool_input.get("workdir") or tool_input.get("Cwd") or cwd)
+    for key in PATH_KEYS:
+        for val in _strings(tool_input.get(key)):
+            kind = classify_path(val, cwd)
+            if kind:
+                return kind, val
+    for key in GLOB_KEYS:
+        for val in _strings(tool_input.get(key)):
+            for piece in re.split(r"[,{}\s]+", val):
+                kind = classify_path(piece, None) if piece else None
+                if kind in (KIND_MAP, KIND_RESTORED):
+                    return kind, val
+    return None
+
+
+def detect_agent(payload: dict) -> str:
+    if "toolCall" in payload:
+        return "antigravity"
+    if "turn_id" in payload or str(payload.get("model", "")).startswith(("gpt", "o3", "o4")):
+        return "codex"
+    return "claude"
+
+
+def decide(payload: dict, agent: str = "auto") -> tuple[str, dict | None]:
+    """Returns (agent, output JSON or None for allow)."""
+    if agent == "auto":
+        agent = detect_agent(payload)
+    if agent == "antigravity":
+        call = payload.get("toolCall") or {}
+        tool_name, tool_input = call.get("name", ""), call.get("args") or {}
+    else:
+        tool_name, tool_input = payload.get("tool_name", ""), payload.get("tool_input") or {}
+    hit = evaluate(tool_name, tool_input, payload.get("cwd"))
+    if not hit:
+        return agent, None
+    kind, offending = hit
+    reason = READ_REASON.format(what=kind, name=os.path.basename(offending.rstrip("/")) or offending)
+    if agent == "antigravity":
+        return agent, {"decision": "deny", "reason": reason}
+    return agent, {"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": reason,
+    }}
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(
+        prog="deid_guard_hook",
+        description="PreToolUse hook：擋 Agent 讀 deid 的對照表、還原版與原檔（讀 stdin 的 hook JSON）。")
+    p.add_argument("--agent", choices=("auto", "claude", "codex", "antigravity"), default="auto")
+    args = p.parse_args(argv)
+    try:
+        raw = sys.stdin.read()
+        payload = json.loads(raw) if raw.strip() else {}
+        if not isinstance(payload, dict):
+            raise ValueError("payload is not a JSON object")
+        _agent, out = decide(payload, args.agent)
+    except Exception as exc:  # noqa: BLE001 - fail-open, see module docstring
+        print(f"deid_guard_hook: ignored unreadable hook input ({type(exc).__name__})",
+              file=sys.stderr)
+        return 0
+    if out is not None:
+        sys.stdout.write(json.dumps(out, ensure_ascii=False))
+        sys.stdout.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DEID_SCRIPTS_DEID_GUARD_HOOK_PY_E639D91B22
 
 # deid/scripts/install_deid.sh
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/install_deid.sh")"
@@ -15852,6 +16911,305 @@ class CheckResidualTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_CHECK_RESIDUAL_PY_1C9A6D16E5
+
+# deid/scripts/tests/test_deid_guard_hook.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_deid_guard_hook.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_deid_guard_hook.py" <<'AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_DEID_GUARD_HOOK_PY_CD6AF763ED'
+"""deid_guard_hook.py 的測試：餵三種 Agent 的假 hook JSON，該擋的擋、該放的放。
+檔案都是暫存資料夾裡的空檔或假內容，不含任何真實個資。
+
+執行：python3 -m unittest discover -s scripts/tests（在 deid 技能資料夾）
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = os.path.join(os.path.dirname(HERE), "deid_guard_hook.py")
+sys.path.insert(0, os.path.dirname(HERE))
+
+import deid_guard_hook as g  # noqa: E402
+
+MAP = "對照表_勿上傳AI_20261129-083323.xlsx"
+
+
+def run_hook(payload, agent=None, raw=None):
+    args = [sys.executable, SCRIPT] + (["--agent", agent] if agent else [])
+    data = raw if raw is not None else json.dumps(payload, ensure_ascii=False)
+    r = subprocess.run(args, input=data, capture_output=True, text=True, timeout=30)
+    out = json.loads(r.stdout) if r.stdout.strip() else None
+    return r.returncode, out, r.stderr
+
+
+def claude(tool, **inp):
+    return {"session_id": "s", "hook_event_name": "PreToolUse", "tool_name": tool,
+            "tool_input": inp, "cwd": inp.pop("_cwd", "/tmp")}
+
+
+def codex(command, cwd="/tmp"):
+    return {"session_id": "s", "turn_id": "t1", "hook_event_name": "PreToolUse",
+            "model": "gpt-6.1-sol", "tool_name": "Bash", "tool_input": {"command": command},
+            "cwd": cwd, "permission_mode": "default", "tool_use_id": "u", "transcript_path": None}
+
+
+def antigravity(tool, cwd="/tmp", **args):
+    return {"conversationId": "c", "hookEventName": "PreToolUse", "cwd": cwd,
+            "toolCall": {"id": "toolu_01", "name": tool, "args": args}, "stepIdx": 3}
+
+
+def denied_claude(out):
+    return bool(out) and out["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = self.tmp.name
+        self.mapdir = os.path.join(self.d, "對照表_勿上傳AI")
+        os.makedirs(self.mapdir)
+        self.map = self.touch(os.path.join(self.mapdir, MAP))
+        self.orig = self.touch(os.path.join(self.d, "case.txt"))
+        self.clean = self.touch(os.path.join(self.d, "case_去識別化.txt"))
+        self.report = self.touch(os.path.join(self.d, "case_去識別化_報告.txt"))
+        self.restored = self.touch(os.path.join(self.d, "summary_還原.docx"))
+        self.rreport = self.touch(os.path.join(self.d, "summary_還原_報告.txt"))
+        self.plain = self.touch(os.path.join(self.d, "notes.md"))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    @staticmethod
+    def touch(p):
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("假內容\n")
+        return p
+
+
+class ClaudeTest(Fixture):
+    def test_read_map_denied_with_chinese_reason(self):
+        rc, out, _ = run_hook(claude("Read", file_path=self.map))
+        self.assertEqual(rc, 0)
+        self.assertTrue(denied_claude(out))
+        reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("對照表", reason)
+        self.assertIn("使用者本人", reason)
+
+    def test_read_restored_denied(self):
+        _, out, _ = run_hook(claude("Read", file_path=self.restored))
+        self.assertTrue(denied_claude(out))
+
+    def test_read_original_next_to_clean_denied(self):
+        _, out, _ = run_hook(claude("Read", file_path=self.orig))
+        self.assertTrue(denied_claude(out))
+        self.assertIn("原檔", out["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_read_relative_original_uses_cwd(self):
+        _, out, _ = run_hook(claude("Read", file_path="case.txt", _cwd=self.d))
+        self.assertTrue(denied_claude(out))
+
+    def test_allowed_reads(self):
+        for p in (self.clean, self.report, self.rreport, self.plain):
+            rc, out, _ = run_hook(claude("Read", file_path=p))
+            self.assertEqual((rc, out), (0, None), p)
+
+    def test_grep_on_map_file_denied_folder_allowed(self):
+        _, out, _ = run_hook(claude("Grep", pattern="王", path=self.map))
+        self.assertTrue(denied_claude(out))
+        _, out, _ = run_hook(claude("Grep", pattern="王", path=self.d, glob="*_還原.*"))
+        self.assertTrue(denied_claude(out))
+        _, out, _ = run_hook(claude("Grep", pattern="王", path=self.d))
+        self.assertIsNone(out)  # 整個資料夾搜尋不擋（已知限制）
+
+    def test_bash_readers_denied(self):
+        cmds = [
+            f'cat "{self.map}"',
+            f"head -5 '{self.restored}'",
+            f'less {self.orig}',
+            f"python3 -c \"import openpyxl; openpyxl.load_workbook('{self.map}')\"",
+            f"python3 - < '{self.restored}'",
+            f"ls {self.d} && cat {self.d}/對照表_勿上傳AI/*.xlsx",
+            f"grep -n x {self.d}/*_還原.*",
+            f"unzip -p '{self.map}' xl/sharedStrings.xml",
+        ]
+        for c in cmds:
+            _, out, _ = run_hook(claude("Bash", command=c))
+            self.assertTrue(denied_claude(out), c)
+
+    def test_bash_allowed(self):
+        cmds = [
+            f"~/.deid/venv/bin/python ~/.deid/app/scripts/deid_launcher.py --roster r.txt {self.orig}",
+            f"~/.deid/venv/bin/python ~/.deid/app/scripts/deid_restore.py out.docx --map '{self.map}'",
+            f"python3 scripts/check_residual.py {self.clean}",
+            f"ls -la '{self.mapdir}'",
+            f"trash '{self.map}'",
+            f"open '{self.restored}'",
+            f"cat '{self.clean}' '{self.report}' '{self.rreport}'",
+            'git commit -m "docs: 不讀 對照表_勿上傳AI_*.xlsx 與 *_還原.* 檔"',
+            "echo hello",
+            "*** Begin Patch\n*** Update File: SKILL.md\n+對照表_勿上傳AI_*.xlsx\n*** End Patch",
+        ]
+        for c in cmds:
+            rc, out, _ = run_hook(claude("Bash", command=c))
+            self.assertEqual((rc, out), (0, None), c)
+
+    def test_other_tools_and_plain_search_terms_allowed(self):
+        _, out, _ = run_hook(claude("Grep", pattern="對照表_勿上傳AI", path=self.plain))
+        self.assertIsNone(out)
+
+
+class CodexTest(Fixture):
+    def test_codex_shell_denied_same_shape(self):
+        rc, out, _ = run_hook(codex(f"sed -n 1,20p '{self.restored}'"))
+        self.assertEqual(rc, 0)
+        self.assertTrue(denied_claude(out))
+
+    def test_codex_list_command_and_workdir(self):
+        p = codex("ignored")
+        p["tool_input"] = {"command": ["cat", "case.txt"], "workdir": self.d}
+        _, out, _ = run_hook(p)
+        self.assertTrue(denied_claude(out))
+
+    def test_codex_allowed(self):
+        rc, out, _ = run_hook(codex(f"python3 check_residual.py '{self.clean}'"))
+        self.assertEqual((rc, out), (0, None))
+
+    def test_codex_apply_patch_allowed(self):
+        p = codex("x")
+        p["tool_name"] = "apply_patch"
+        p["tool_input"] = {"command": "*** Begin Patch\n+對照表_勿上傳AI_x.xlsx\n*** End Patch"}
+        self.assertEqual(run_hook(p)[1], None)
+
+
+class AntigravityTest(Fixture):
+    def test_view_file_denied(self):
+        rc, out, _ = run_hook(antigravity("view_file", AbsolutePath=self.map))
+        self.assertEqual(rc, 0)
+        self.assertEqual(out["decision"], "deny")
+        self.assertIn("對照表", out["reason"])
+
+    def test_run_command_denied(self):
+        _, out, _ = run_hook(antigravity("run_command", CommandLine=f"cat {self.orig}", Cwd=self.d))
+        self.assertEqual(out["decision"], "deny")
+
+    def test_allowed_prints_nothing(self):
+        # 不能回 "allow"：那會跳過 AntiGravity 自己的權限詢問
+        rc, out, _ = run_hook(antigravity("view_file", AbsolutePath=self.clean))
+        self.assertEqual((rc, out), (0, None))
+        rc, out, _ = run_hook(antigravity("run_command", CommandLine="ls -la"))
+        self.assertEqual((rc, out), (0, None))
+
+    def test_forced_agent_flag(self):
+        _, out, _ = run_hook(antigravity("view_file", AbsolutePath=self.restored),
+                             agent="antigravity")
+        self.assertEqual(out["decision"], "deny")
+
+
+class RobustnessTest(unittest.TestCase):
+    def test_bad_inputs_fail_open(self):
+        for raw in ("", "not json", "[1,2]", '{"tool_name": 5, "tool_input": "x"}',
+                    '{"toolCall": null}', '{"tool_input": {"command": "cat \\"unterminated"}}'):
+            rc, out, err = run_hook(None, raw=raw)
+            self.assertEqual(rc, 0, raw)
+            self.assertIsNone(out, raw)
+
+    def test_help(self):
+        r = subprocess.run([sys.executable, SCRIPT, "--help"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("usage", r.stdout.lower())
+
+    def test_fast_enough(self):
+        payload = json.dumps(claude("Bash", command="ls -la && git status"))
+        t0 = time.monotonic()
+        for _ in range(5):
+            subprocess.run(["/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable,
+                            SCRIPT], input=payload, capture_output=True, text=True)
+        self.assertLess((time.monotonic() - t0) / 5, 0.5)
+
+    def test_unit_classifiers(self):
+        self.assertEqual(g.classify_path("x/對照表_勿上傳AI/a.xlsx"), g.KIND_MAP)
+        self.assertEqual(g.classify_path(MAP), g.KIND_MAP)
+        self.assertEqual(g.classify_path("a_還原.txt"), g.KIND_RESTORED)
+        self.assertIsNone(g.classify_path("a_還原_報告.txt"))
+        self.assertIsNone(g.classify_path("對照表_勿上傳AI"))  # 沒有路徑分隔就是一般文字
+
+
+class ReviewFindingsTest(Fixture):
+    """獨立審查（2026-11-29）找到的繞過與誤擋。"""
+
+    def setUp(self):
+        super().setUp()
+        self.spaced = os.path.join(self.d, "My Drive")
+        os.makedirs(self.spaced)
+        self.spaced_map = self.touch(os.path.join(self.spaced, MAP))
+        self.spaced_orig = self.touch(os.path.join(self.d, "my case.txt"))
+        self.touch(os.path.join(self.d, "my case_去識別化.txt"))
+
+    def denied(self, cmd, cwd=None):
+        _, out, _ = run_hook(claude("Bash", command=cmd, _cwd=cwd or self.d))
+        return denied_claude(out)
+
+    def test_paths_with_spaces(self):  # 6
+        self.assertTrue(self.denied(f'cat "{self.spaced_map}"'))
+        self.assertTrue(self.denied(f"cat {self.d}/My\\ Drive/{MAP}"))
+        self.assertTrue(self.denied('cat "my case.txt"'))
+        _, out, _ = run_hook(claude("Read", file_path=self.spaced_orig))
+        self.assertTrue(denied_claude(out))
+
+    def test_substitution_inside_safe_programs(self):  # 7
+        self.assertTrue(self.denied(f'ls "$(cat {self.map})"'))
+        self.assertTrue(self.denied(f"ls `cat {self.restored}`"))
+        self.assertTrue(self.denied(f"diff <(cat {self.restored}) x"))
+        self.assertTrue(self.denied(f"test -f x && ls $(head -1 {self.orig})"))
+
+    def test_wildcards_and_variables(self):  # 8
+        for c in ["cat 對照表_勿上傳AI_*", "cat *還原.txt", "cat ./對照*",
+                  "cat 對照表_勿上傳AI/*", "cat 對照表_勿上傳AI_*.XLSX",
+                  "f=對照表_勿上傳AI; cat ${f}_x.xlsx", "export r=_還原; cat summary$r.docx"]:
+            self.assertTrue(self.denied(c), c)
+        _, out, _ = run_hook(claude("Grep", pattern="x", path=self.d, glob="對照表_勿上傳AI_*"))
+        self.assertTrue(denied_claude(out))
+        _, out, _ = run_hook(claude("Grep", pattern="x", path=self.d, glob="**/*還原*"))
+        self.assertTrue(denied_claude(out))
+
+    def test_interpreter_inline_strings(self):  # 9
+        self.assertTrue(self.denied('bash -lc "cat case.txt"'))
+        self.assertTrue(self.denied("zsh -lc 'head -3 my\\ case.txt'"))
+        _, out, _ = run_hook(codex("/bin/zsh -lc 'sed -n 1,5p case.txt'", cwd=self.d))
+        self.assertTrue(denied_claude(out))
+        self.assertTrue(self.denied("python3 -c \"print(open('case.txt').read())\""))
+        self.assertFalse(self.denied('bash -lc "ls -la && git status"'))
+
+    def test_numbered_and_uppercase_names(self):  # 10
+        for n in ("case_去識別化_還原(2).txt", "x_還原 2.txt", "x_還原 (3).docx", "x_還原.TXT"):
+            self.touch(os.path.join(self.d, n))
+            _, out, _ = run_hook(claude("Read", file_path=os.path.join(self.d, n)))
+            self.assertTrue(denied_claude(out), n)
+        _, out, _ = run_hook(claude("Read", file_path=os.path.join(self.mapdir, "對照表_勿上傳AI_1.XLSX")))
+        self.assertTrue(denied_claude(out))
+        self.assertIsNone(g.classify_path("x_還原_報告 (2).txt"))
+
+    def test_nfd_filenames(self):  # 11
+        import unicodedata
+        stem = unicodedata.normalize("NFD", "café筆記")
+        self.touch(os.path.join(self.d, stem + ".txt"))
+        self.touch(os.path.join(self.d, stem + "_去識別化.txt"))
+        nfc = os.path.join(self.d, unicodedata.normalize("NFC", "café筆記") + ".txt")
+        self.assertEqual(g.classify_path(nfc), g.KIND_ORIGINAL)
+
+    def test_echo_printf_only_with_redirect_or_pipe(self):  # 12
+        self.assertFalse(self.denied("echo see x_還原.txt"))
+        self.assertFalse(self.denied("printf '%s\\n' 對照表_勿上傳AI_1.xlsx"))
+        self.assertTrue(self.denied(f"echo x > {self.map}"))
+        self.assertTrue(self.denied("echo x_還原.txt | xargs cat"))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_DEID_GUARD_HOOK_PY_CD6AF763ED
 
 test -f "{{SYNC_ROOT}}/skills/deid/SKILL.md" && echo "deid installed for Codex, Claude, and AntiGravity"
 ````

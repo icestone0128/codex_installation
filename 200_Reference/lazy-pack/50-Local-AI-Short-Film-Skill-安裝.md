@@ -943,8 +943,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.26.1"
-  last-updated: "2026-11-27"
+  version: "0.26.2"
+  last-updated: "2026-11-29"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -1122,7 +1122,7 @@ cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/references/colab-cloud.md" <<'AG
 - 完整安裝有步驟印 `FAILED` 時，上游的 `start` 通常看到第一個就停（安裝剛好在同一輪查詢內結束時會照常回成功），安裝腳本卻在背景照樣跑完，最後把機器標成裝好；之後重跑 `start` 只會沿用這個環境，不會補裝。經 `local_film_setup.py` 跑 `start` 時，上游結束後腳本會再查一次：安裝還在背景跑，就說明直接重跑同一個指令（腳本會先等它跑完，不會重裝）；已經裝完而有失敗，就列出失敗的步驟並回非 0。之後的子指令遇到這種機器也會停下，由使用者決定：`stop` 再 `start`（新機器整套重裝，再付一次開機與安裝的單元，先報價），或確認失敗的部分這次用不到（例如用 Suno 時的 YuE2）時，同一行加 `--accept-setup-failures`。腳本會印出接受的清單並在那台機器記下，之後不再為這些失敗停下。只裝 H3（`--h3-only`）時，上游的安裝程式遇到失敗就整個結束，重跑會再付一次安裝費、還可能跳過失敗的那一步；可靠的做法是 `stop` 再 `start --h3-only`。完整安裝時，腳本也在背景每 5 分鐘看一次：安裝程式死了（紀錄沒有 `FULL_DONE`）或機器不在，就結束上游最多 2 小時的空等，並說明重跑會整套重裝（約 1.5 單元），要先報價；重跑 `start` 時，等先前那份安裝的過程中它死了，也會停下重新報價。
 - `batch` 上傳後，腳本在工具資料夾的 `batch-pending/` 留紀錄，直到成果放回各 spec 旁邊。中途斷掉（關掉視窗、Ctrl+C、Agent 的背景工作停了、下載失敗）時**不要重跑 `batch`**：上游會用新的批次名稱整批重拍，雲端還在跑時兩批搶同一組 ComfyUI。改跑 `colab batch-pull`，它只等和下載，不上傳也不開機，所以不另外問花費：等雲端那批跑完（從上傳算起合計約 2 小時，已經超過就只看一次，使用者要繼續等就加 `--wait <分鐘>`），把拍好的鏡放回各 spec 旁邊，列出沒拍出來的鏡；除了下面 `--stop-after` 的情況，它不會關機。紀錄還在時，下一次 `batch` 和同一台的 `stop` 都會擋下。機器被收回時，上游會每 15 秒重查、永遠不停；腳本看到機器不在的字樣，或連續約 5 分鐘查不到進度時自己確認機器不在，就結束上游並回報成果沒了。上游等這批跑完也沒有時間上限，所以腳本每 5 分鐘自己看一次雲端：上傳完成後 10 分鐘雲端都沒有解開這一批（解壓或開跑失敗）、批次程式停了、或從上傳算起超過 2 小時還沒寫下完成，就結束上游並說明。後兩種要馬上跑 `batch-pull`（機器閒置約 20 分鐘會被收回）：批次程式停了，它拿回已經拍好的鏡；雲端還在跑，它等到時間到，也會先把已經拍好的鏡拿回來、紀錄留著。它只拿上游已經記錄完成的鏡，不會拿到寫到一半的片段。`batch-pull` 找不到那一批時，會看雲端機器的開機時間與 `/content/jobs` 在不在，多半分得出是上傳完成前就停了，還是機器已經換過一台（那樣成果就沒了）。上游印出重試字樣、重傳上傳檔的期間，不會被當成「沒解開」（不印字樣的自動重試看不到）。加 `--stop-after` 時，同一台機器上還有片沒拿回就先擋下；中途斷掉後由 `batch-pull` 拿回時，只有雲端那批正常跑完才照 `--stop-after` 關機（沒跑完的先不關，方便用同一台重拍；同一台還有片沒拿回時也不關，並說明）。
 - 上游的 `film` 會把本機環境裡的 `OPENAI_API_KEY` 自動帶到雲端機器（給它新加的饒舌對決範本畫圖用）。經 `local_film_setup.py colab` 呼叫上游時，這個變數會先被拿掉，`--env` 也擋下名稱像金鑰的變數（見上一條；只看名稱，值本身不檢查，所以不要把金鑰換個名字帶上去）。不經這支腳本、自己直接跑上游 `colab_h3.py` 就沒有這兩道防護，所以一律走 `local_film_setup.py`。片子資料夾裡有 `battle.json` 時，上游會改跑饒舌對決的 `make_battle.py`，流程見全域 skill `rap-battle`；`film` 要明列 stage，`image_backend` 是 `img25` 時畫圖階段會停下，因為金鑰不帶上去。
-- 台詞照上游方法時，參考音（`voices`）與 H3 自念都在雲端完成，不經本 skill 的腳本。雲端機器雖然裝了 Ming，上游沒有讓一般短片在雲端呼叫它的指令，所以念錯的句子照上游退到 BreezyVoice：在那一句加 `fixed`，`film … voices --yes` 只念 `fixed` 的句子，再重拍那一鏡（雲端那份 `clip.mp4` 要先清掉，見上一條的重做順序）。BreezyVoice 也不行時，才停下問使用者要不要整支片改走 `voice-reply`。
+- 台詞照上游方法時，參考音（`voices`）與 H3 自念都在雲端完成，不經本 skill 的腳本。雲端機器雖然裝了 Ming，上游沒有讓一般短片在雲端呼叫它的指令，所以念錯的句子照上游退到 BreezyVoice：在那一句加 `fixed`，`film … voices --allow-edge-tts --yes` 只念 `fixed` 的句子（台詞會送到微軟 Edge-TTS 做答案卷：先告訴使用者，這一片當次同意才加 `--allow-edge-tts`，沒加腳本會停；`film.json` 標 `"commercial": true` 的營利作品加了也擋），再重拍那一鏡（雲端那份 `clip.mp4` 要先清掉，見上一條的重做順序）。BreezyVoice 也不行時，才停下問使用者要不要整支片改走 `voice-reply`。
 - 使用者同意整支片改走 `voice-reply` 時，先刪掉已用 `h3_ref` 拍好的有台詞鏡頭（雲端那份也要清），在本機先跑 `film_voice_reply.py make` 與 `check`，音檔會跟著片子資料夾上傳。`film` 會擋沒給 stage 或含 `voices` 的呼叫（`voices` 會改用 BreezyVoice 重念），`h3`、`amb`、`edl`、`music`、`cut`、`review` 要有通過且之後沒改過的 `check` 才放行。做法見 [production-flow.md](production-flow.md)〈工具無法使用時：voice-reply 固定音軌〉。
 - `colab hybrid` 只吃已經有 `spec.json` 的鏡頭，也就是手寫 spec 或重拍。一般範本第一次拍時 spec 在 `h3` 階段才產生，要本機＋雲端一起拍，是在本機 runtime 設 `H3_BACKEND=both` 跑 `make_film.py h3`（一台，前提見下面多帳號那條）。開機前腳本會擋下這幾種情況，都不花單元：路徑或 `spec.json` 找不到、spec 裡的素材不在、本機 ComfyUI 連不上（本機那一半沒有它會很快全部失敗，雲端卻照開）、清單裡的鏡已經有 `clip.mp4`（上游會跳過它，但要不要開雲端是照接力鏡以外的鏡數算；重拍先把舊檔改名），以及上面 `batch` 那條的同 seed 與多人 `voice_refs`。
 - 本機＋雲端：上游 2026-10-27 起（10-25 決定），一開跑就照兩邊的速度替雲端預留一份鏡頭（起始估計本機每支約 62 秒、雲端約 30 秒，算出來約三分之二給雲端），從佇列尾巴取；本機只能先做自己那份。原因是舊做法共用一個佇列，雲端第一批還在載模型時本機一直拿，結果本機反而做得比雲端多。
@@ -1725,7 +1725,7 @@ C:\AI\Voice\venv\Scripts\python.exe C:\AI\tools\vc_swap.py job.json
 
 | 用途 | 走哪條路 | 備註 |
 | :-- | :-- | :-- |
-| 角色台詞：有工具時（預設） | 有 Colab、裝好上游 runtime 的 NVIDIA 電腦，或 64GB Apple Silicon Mac（Mac 上的指令見上方〈Apple Silicon Mac 本機做片〉第 4 步）：整支片照上游的軟體預設。`h3_ref` 讓 H3 拿角色參考音自念；抽 2–3 次仍念錯的句子，修法依序（2026-11-15 定案，照原專案教學）：只錯一兩個字先用 `vc_swap.py` 換字（見〈選用：只換念錯的字〉）；不行就請人錄那一句，當單句 `fixed` 固定音軌（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）；沒人能錄才用 Ming-3.0-TTS（原專案 10-29 起的固定音軌預設），用不了 Ming 時退到 BreezyVoice（上游 `voices`）。真人錄這一步只在角色參考音本來就是那個人的錄音、他本人同意也錄得到時用；參考音是 Breeze TTS 2 設計的聲音時，換成真人會讓角色變聲（上游：角色參考音定了就不要換），跳過這一步，除非使用者接受。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）；先確認實際 runtime 支援 | H3 跑完上游會分離人聲、聽寫比對原文。這條路的聲音不經本 skill 的 `check`／讀本，成片仍要人實際聽過。上游的 `make_film.py` 沒有 Ming 這一步：本機要用 Ming 得先經使用者同意、照上游 `AGENT_SETUP.md` 2f 選裝，再對念錯的那一句：在 `line` 加 `"voice_mode": "fixed"`，手動跑 `make_ming.cmd jobs.json`，把結果整筆寫進 `voice_picks.json` 的 `"<台詞序號>"`（`file` 指向新音檔，拿掉舊的 `source: "h3"` 與 `at`，上游 `edl` 靠它們決定開口時間），不要跑 `voices`；刪掉 `out/h3/<鏡>/clip.mp4`，再跑 `ONLY=<鏡> h3` 讓 H3 照音軌對嘴。注意：上游 `voices` 會把所有 `fixed` 句子都用 BreezyVoice 重念並寫進 `voice_picks.json`，已經用 Ming 修好或請人錄好的句子也會被蓋掉，而那一鏡的 `clip.mp4` 還在、`h3` 不會重拍，聲音和嘴型就對不上；所以同一支片已有 Ming 或真人錄音的句子、又要讓別的句子走 BreezyVoice 時，先備份那幾筆 `voice_picks.json`，跑完 `voices` 再寫回。Colab 上一般短片沒有呼叫 `vc_swap.py` 與 Ming 的入口，所以 Colab 上念錯的句子先照上面的條件請人錄，沒人能錄才走 BreezyVoice（同一支片已有真人錄音的句子時，照上面的注意先備份那幾筆）：加 `fixed` 後跑 `voices`（它只念 `fixed` 的句子，參考音已存在會跳過），再重拍那一鏡（Colab 上重拍要先清掉雲端那份，見 colab-cloud）。上游不給 stage 會整條跑完，之後一律明列 stage |
+| 角色台詞：有工具時（預設） | 有 Colab、裝好上游 runtime 的 NVIDIA 電腦，或 64GB Apple Silicon Mac（Mac 上的指令見上方〈Apple Silicon Mac 本機做片〉第 4 步）：整支片照上游的軟體預設。`h3_ref` 讓 H3 拿角色參考音自念；抽 2–3 次仍念錯的句子，修法依序（2026-11-15 定案，照原專案教學）：只錯一兩個字先用 `vc_swap.py` 換字（見〈選用：只換念錯的字〉）；不行就請人錄那一句，當單句 `fixed` 固定音軌（錄好的音檔和 Ming 一樣，手動整筆寫進 `voice_picks.json` 再重拍那一鏡）；沒人能錄才用 Ming-3.0-TTS（原專案 10-29 起的固定音軌預設），用不了 Ming 時退到 BreezyVoice（上游 `voices`；台詞會送到微軟 Edge-TTS 做答案卷，先告訴使用者、這一片當次同意才跑，營利作品不走；Colab 的 `colab film` 與 Mac 的 `film_mac.py run` 要加 `--allow-edge-tts`，沒加會停；本機 runtime 直接跑上游、沒有程式擋，見下方〈本機 runtime 的 BreezyVoice 沒有程式擋〉）。真人錄這一步只在角色參考音本來就是那個人的錄音、他本人同意也錄得到時用；參考音是 Breeze TTS 2 設計的聲音時，換成真人會讓角色變聲（上游：角色參考音定了就不要換），跳過這一步，除非使用者接受。參考音照上游：全部台詞都是 `h3_ref` 時跑 `voices`，用 Breeze TTS 2 設計（非商用授權），或改用本人同意、自己有權利的錄音（放成 `out/voice/ref_<角色>.wav`，錄音內容要和 `film.json` 該角色的 `voice_sample` 一字不差，上游會跳過已存在的檔）；先確認實際 runtime 支援 | H3 跑完上游會分離人聲、聽寫比對原文。這條路的聲音不經本 skill 的 `check`／讀本，成片仍要人實際聽過。上游的 `make_film.py` 沒有 Ming 這一步：本機要用 Ming 得先經使用者同意、照上游 `AGENT_SETUP.md` 2f 選裝，再對念錯的那一句：在 `line` 加 `"voice_mode": "fixed"`，手動跑 `make_ming.cmd jobs.json`，把結果整筆寫進 `voice_picks.json` 的 `"<台詞序號>"`（`file` 指向新音檔，拿掉舊的 `source: "h3"` 與 `at`，上游 `edl` 靠它們決定開口時間），不要跑 `voices`；刪掉 `out/h3/<鏡>/clip.mp4`，再跑 `ONLY=<鏡> h3` 讓 H3 照音軌對嘴。注意：上游 `voices` 會把所有 `fixed` 句子都用 BreezyVoice 重念並寫進 `voice_picks.json`，已經用 Ming 修好或請人錄好的句子也會被蓋掉，而那一鏡的 `clip.mp4` 還在、`h3` 不會重拍，聲音和嘴型就對不上；所以同一支片已有 Ming 或真人錄音的句子、又要讓別的句子走 BreezyVoice 時，先備份那幾筆 `voice_picks.json`，跑完 `voices` 再寫回。Colab 上一般短片沒有呼叫 `vc_swap.py` 與 Ming 的入口，所以 Colab 上念錯的句子先照上面的條件請人錄，沒人能錄才走 BreezyVoice（同一支片已有真人錄音的句子時，照上面的注意先備份那幾筆）：加 `fixed` 後跑 `voices`（它只念 `fixed` 的句子，參考音已存在會跳過），再重拍那一鏡（Colab 上重拍要先清掉雲端那份，見 colab-cloud）。上游不給 stage 會整條跑完，之後一律明列 stage |
 | 角色台詞：工具無法使用時 | 才改走 `voice-reply` 與真人克隆路線。完全沒有工具、走雲端 H3 參考模式時，需要的角色聲音改用 `voice-reply` 產生（每個角色先問男聲或女聲），要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`）；整支片改 `fixed` 時不需要參考音。完全沒有 Colab 或 NVIDIA：走下方〈不用 Colab〉，台詞用 `voice-reply`，要克隆的聲音直接 `voice-reply --breeze-profile`，每一鏡用雲端 H3 的參考模式照配音對嘴。有工具跑 H3、但念錯的句子 Ming、BreezyVoice 都救不回來、也沒人能錄，且使用者同意整支片改走：整支片的 `voice_mode` 設成 `fixed`，刪掉所有已用 `h3_ref` 拍好的有台詞鏡頭（`out/h3/<鏡>/clip.mp4`；Colab 上要清掉雲端那份），用 `film_voice_reply.py`，由真人擔任的角色走克隆路線（見下方第 4 點） | 聲音引擎與台詞模式分開確認；這條路不跑 `voices`（有 `fixed` 句子時它會用 BreezyVoice）。角色性別與年齡不猜測 |
 | 由真人擔任的角色（工具無法使用時） | 只用本人同意、已經建好的克隆 profile：`film_voice_reply.py make` 加 `--profile 角色=<name>`，那個角色的台詞經 `voice-reply --breeze-profile <name>` 念（引擎選法見下方第 4 點；停下後經使用者同意改本機 VoxCPM2），見下方〈工具無法使用時：voice-reply 固定音軌〉第 4 點 | 使用者指名要那個人的聲音才用，台詞先給本人看過。不用先跑 `voices`。不把真人錄音當 BreezyVoice 的零樣本參考音，也不換成別人的聲音 |
 | 旁白、片頭片尾口播 | `voice-reply --use narration` 旁白路線，先問男聲或女聲 | 機密文字用 `--engine say` |
@@ -1782,6 +1782,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <片資
 
 ### 語音轉文字
 
+- **本機 runtime 的 BreezyVoice 沒有程式擋**：本機 runtime 是直接跑上游 `make_film.py voices`／`make_battle.py dj`，中間沒有本技能的啟動程式，所以 `--allow-edge-tts` 的同意檢查和營利作品的擋只在 Colab（`local_film_setup.py colab film`）與 Mac（`film_mac.py`）有。本機 runtime 跑含 `fixed` 台詞的 `voices`、或 `DJ_TTS=breezyvoice` 的 `dj` 之前，Agent 一定先告訴使用者台詞會送到微軟 Edge-TTS，這一片當次同意、而且不是營利作品才跑。下面的 Groq 挑音程式也不擋：它是被上游 `voices`／`dj` 自己呼叫的替身，收不到同意旗標，而且只裝在啟用 Groq 挑音的電腦上，跑到它時 BreezyVoice 的候選已經念完。
 - **挑配音候選：Groq 優先**（2026-10-09 使用者決定；只在走到 BreezyVoice 備案時用到，H3 自念、Ming 與 `voice-reply` 都不經這一步）。`local_film_setup.py groq-pick --enable` 把 `C:\AI\tools\breezyvoice_pick.py` 換成本 skill 的 `groq_pick.py`，原版另存為 `breezyvoice_pick_local.py`。上游的判斷規則、腔調比對、挑選與去靜音都照原版，只有聽寫改送 Groq `whisper-large-v3-turbo`。沒有金鑰、金鑰被拒、一直被限速或網路失敗時，剩下的候選自動改用上游的本機 faster-whisper。實際引擎、各用了幾次與 Groq 失敗原因寫在 `out/voice/bv/asr_engine.json`，交付時要回報。
 - 代價：每句 8 個候選都會上傳 Groq，一支 50 句的片約 400 次請求，會用掉額度，免費方案可能要等限速；Groq 的模型和上游調校門檻時用的 `large-v3` 不同，`needs_review` 的句數可能變多或變少。要回到上游原樣就 `groq-pick --disable`。
 - 金鑰：環境變數 `GROQ_API_KEY`，或 `~/.codex/secrets/groq_api_key`（Windows 是 `%USERPROFILE%\.codex\secrets\groq_api_key`），不印出、不寫進專案。
@@ -1849,7 +1850,7 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <片資
 | 劇本、鏡表 | 上游 `shanshiba-drama` 子技能 | 和原流程相同 |
 | 角色定妝照、首幀 | 有 `film.json` 時用 `codex_frames.py`（Codex CLI → Gemini，Apple Silicon Mac 再加本機 Qwen；往下換之前先問使用者）；沒有時用 Agent 內建生圖（`image-generator`） | 上游 Qwen 補缺要 NVIDIA 或 Colab；換生圖路線後同一角色的長相要人工把關 |
 | 台詞配音 | `voice-reply`（每個角色先問男聲或女聲）；要克隆的聲音走 `voice-reply --breeze-profile`（克隆順序見 `knowledge/聲音生成路由.md`） | 參考聲音規則同上方〈語音〉 |
-| 每一鏡影片 | `minimax_h3.py run --shot <鏡頭 JSON>` | 按秒計費；整支片先 `estimate --count` 給使用者看總價，重抽要算進去（見 `media-asset-kit` 的 `references/minimax-h3.md`〈費用〉）。有台詞的鏡頭用參考模式照 `voice-reply` 配音對嘴；首幀模式會讓 H3 自己念台詞，聲音不受男聲／女聲路線控制，只在使用者被告知後同意時才用 |
+| 每一鏡影片 | `minimax_h3.py run --shot <鏡頭 JSON>` | 按秒計費；加 `--yes` 時程式會從 `--out`、`--shot` 往上找片資料夾的 `TOOL_EVALUATION.md` 並驗證（`gen-minimax-h3-cloud` 要 `selected`；評估放在別處時加 `--tool-evaluation <路徑>`），沒過就 exit 6 不送出；整支片先 `estimate --count` 給使用者看總價，重抽要算進去（見 `media-asset-kit` 的 `references/minimax-h3.md`〈費用〉）。有台詞的鏡頭用參考模式照 `voice-reply` 配音對嘴；首幀模式會讓 H3 自己念台詞，聲音不受男聲／女聲路線控制，只在使用者被告知後同意時才用 |
 | 2K | `minimax_h3.py regen`（768P→2K） | 取代原流程的 NVIDIA 放大 |
 | 音效、拆配樂人聲 | `media_kit.py sfx`、`media_kit.py stems` | 音效庫與原流程同一份 |
 | 配樂、剪接、字幕 | `code-animation-video` 的原創配樂、`video-processing-automation` | Music 3 雲端 API 已不開放新用戶 |
@@ -3600,6 +3601,11 @@ FAILS_OK_FILE = "/content/setup_fails_ok"
 # that shell lives exactly as long as the run, so its command line tells a running film from one that was killed.
 FILM_PROC = "echo FILM_EXIT"
 ACCEPT_FAILS = "--accept-setup-failures"
+# The BreezyVoice routes (a film's voice_mode "fixed" lines at `voices`, a battle's `dj` with DJ_TTS=breezyvoice) send
+# their lines to Microsoft Edge-TTS for the answer key. knowledge/聲音生成路由.md (2026-11-10): the user agrees for each
+# film, this time; a for-profit work never takes this route. Kept here, never passed to upstream.
+ALLOW_EDGE_TTS = "--allow-edge-tts"
+EDGE_NOTE = "已取得當次同意，台詞會送到微軟 Edge-TTS；營利作品不可用"
 BATCH_UPLOAD_LINE = re.compile(r"\[batch\] \d+ 鏡，上傳 ")
 BATCH_DONE_LINE = "[batch] 完成 "
 BATCH_POLL_MISS = "[batch] 查進度沒拿到回應"
@@ -4544,7 +4550,7 @@ def battle_film_error(fd: Path, stages: list[str], env: dict[str, str] | None = 
     bv_used = ((fd / "out" / "bv.json").is_file() or (fd / "out" / "voice" / "bv" / "picks.json").is_file()
                or any((fd / "out" / "voice" / "bv").glob("dj_*.wav")))
     if {"dj", "audio"} & set(stages) and "DJ_TTS" not in env and bv_used:
-        return ("這支片用過 BreezyVoice 念 DJ 口白（有 out/bv.json 或 out/voice/bv/）：含 dj 或 audio 的 film 都要帶 --env DJ_TTS=breezyvoice，"
+        return ("這支片用過 BreezyVoice 念 DJ 口白（有 out/bv.json 或 out/voice/bv/）：含 dj 或 audio 的 film 都要帶 --env DJ_TTS=breezyvoice（含 dj 時另加 --allow-edge-tts，要使用者這一片當次同意），"
                 "否則 dj 會改用 Ming、audio 會去讀 out/voice/ming；確定改回 Ming 就帶 --env DJ_TTS=ming")
     dj_lines = config.get("dj", {}).get("lines", {}) if isinstance(config.get("dj"), dict) else {}
     # upstream dj designs a new reference when out/voice/ref_K.wav is missing and skips every line that has a take: those
@@ -6086,6 +6092,85 @@ def film_voice_guard(repo: Path, rest: list[str], idx: int) -> str | None:
     return checked_report_error(fd)
 
 
+def film_args(args: list[str]) -> tuple[list[str], dict[str, str]]:
+    """Positional arguments and --env KEY=VALUE pairs of `film` (film_voice_guard has already refused anything odd)."""
+    pos, env, i = [], {}, 0
+    while i < len(args):
+        tok = args[i]
+        if tok == "--":
+            pos.extend(args[i + 1:])
+            break
+        if tok == "--env" or tok.startswith("--env="):
+            kv = args[i + 1] if tok == "--env" and i + 1 < len(args) else tok.removeprefix("--env=")
+            name, _, value = kv.partition("=")
+            env[name] = value
+            i += 2 if tok == "--env" else 1
+            continue
+        if not tok.startswith("-"):
+            pos.append(tok)
+        i += 1
+    return pos, env
+
+
+COMMERCIAL_WORDS = {"true", "yes", "y", "1", "commercial", "營利", "是", "商用"}
+
+
+def is_commercial(cfg) -> bool:
+    """film.json / battle.json "commercial" marks a for-profit work: true, 1, or a word such as "Commercial", 「是」, 「營利」."""
+    value = cfg.get("commercial") if isinstance(cfg, dict) else None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value == 1
+    return isinstance(value, str) and value.strip().lower() in COMMERCIAL_WORDS
+
+
+def edge_tts_stages(fd: Path, stages: list[str], env: dict[str, str]) -> tuple[list[str], dict | None]:
+    """Stages of this `film` call that take upstream's BreezyVoice route, and the folder's json (None when it cannot
+    be read while a stage that could take the route is asked for: the caller stops, fail-closed)."""
+    battle = (fd / "battle.json").is_file()
+    maybe = (["dj"] if "dj" in stages and env.get("DJ_TTS") == "breezyvoice" else []) if battle else \
+        (["voices"] if "voices" in stages else [])
+    if not maybe:
+        return [], {}
+    try:
+        cfg = json.loads((fd / ("battle.json" if battle else "film.json")).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return maybe, None
+    if not isinstance(cfg, dict):
+        return maybe, None
+    if battle:
+        return (["dj"] if "dj" in stages and env.get("DJ_TTS") == "breezyvoice" else []), cfg
+    mode = cfg.get("voice_mode", "h3_ref")
+    fixed = any(isinstance(s, dict) and isinstance(s.get("line"), dict) and s["line"].get("voice_mode", mode) == "fixed"
+                for s in cfg.get("shots", []) if isinstance(cfg.get("shots"), list))
+    return (["voices"] if fixed and "voices" in stages else []), cfg
+
+
+def film_edge_tts_error(repo: Path, rest: list[str], idx: int, allowed: bool) -> tuple[str | None, bool]:
+    """(STOP reason, whether this call sends lines to Edge-TTS) for `colab film`."""
+    pos, env = film_args(rest[idx + 1:])
+    if not pos:
+        return None, False
+    fd = Path(pos[0]).expanduser()
+    fd = fd if fd.is_absolute() else repo / fd
+    bv, cfg = edge_tts_stages(fd, pos[1:], env)
+    if not bv:
+        return None, False
+    name = "battle.json" if (fd / "battle.json").is_file() else "film.json"
+    if cfg is None:
+        return (f"{'、'.join(bv)} 可能走上游的 BreezyVoice 路線（台詞會送到微軟 Edge-TTS），但 {name} 讀不出來（不是合法的 JSON 物件），"
+                "無法確認有沒有 fixed 台詞、是不是營利作品；修好再跑"), True
+    what = f"{'、'.join(bv)} 走上游的 BreezyVoice 路線，會把台詞文字送到微軟 Edge-TTS 做台灣國語答案卷"
+    if is_commercial(cfg):
+        return (f"{what}，但 {'battle.json' if (fd / 'battle.json').is_file() else 'film.json'} 標了 \"commercial\": true："
+                f"營利作品不走 BreezyVoice（有沒有 {ALLOW_EDGE_TTS} 都一樣）"), True
+    if not allowed:
+        return (f"{what}（文字會離開這台、也會從雲端機器送出）。先告訴使用者要改用 BreezyVoice、台詞會送到 Edge-TTS、營利作品不能用；"
+                f"使用者這一片、這一次同意後，同一行加 {ALLOW_EDGE_TTS} 再執行"), True
+    return None, True
+
+
 def cmd_colab(args: argparse.Namespace) -> int:
     global HOME_OPTION
     saved = HOME_OPTION
@@ -6098,8 +6183,9 @@ def cmd_colab(args: argparse.Namespace) -> int:
 
 def colab_main(args: argparse.Namespace) -> int:
     accept_fails = ACCEPT_FAILS in args.colab_args
-    rest = [t for t in args.colab_args if t not in ("--yes", ACCEPT_FAILS)]
+    rest = [t for t in args.colab_args if t not in ("--yes", ACCEPT_FAILS, ALLOW_EDGE_TTS)]
     approved = "--yes" in args.colab_args
+    allow_edge = ALLOW_EDGE_TTS in args.colab_args
     if rest[:1] == ["--"]:
         rest = rest[1:]
     idx, refused = colab_subcommand(rest)
@@ -6143,6 +6229,15 @@ def colab_main(args: argparse.Namespace) -> int:
         if why:
             print(f"STOP：{why}。")
             return 2
+        why, edge = film_edge_tts_error(repo, rest, idx, allow_edge)
+        if why:
+            print(f"STOP：{why}。")
+            return 2
+        if edge:
+            print(f"[local-ai-short-film] {EDGE_NOTE}（{ALLOW_EDGE_TTS}）", flush=True)
+    elif allow_edge:
+        print(f"STOP：{ALLOW_EDGE_TTS} 只用在 film（片的 voices 有 fixed 台詞、對決的 dj 帶 --env DJ_TTS=breezyvoice）。")
+        return 2
     if sub == "stop":
         why = stop_pending_error(args.home, colab_session_name(rest, idx))
         if why:
@@ -6919,6 +7014,134 @@ class LayoutReference(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_CODEX_FRAMES_LAYOUT_PY_B7C931CEFA
+
+# local-ai-short-film/tests/test_edge_tts_consent.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_edge_tts_consent.py")"
+cat > "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_edge_tts_consent.py" <<'AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_EDGE_TTS_CONSENT_PY_AA3FDE98AD'
+"""`colab film` on a BreezyVoice route (a film's voice_mode "fixed" lines at `voices`, a battle's `dj` with
+--env DJ_TTS=breezyvoice) sends lines to Microsoft Edge-TTS: it needs --allow-edge-tts each time, and a for-profit
+work ("commercial": true) is always refused (knowledge/聲音生成路由.md, 2026-11-10)."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import local_film_setup  # noqa: E402
+
+ST = local_film_setup
+
+
+class EdgeTtsConsent(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name) / "home"
+        self.repo = Path(tmp.name) / "copy"
+        (self.repo / "cloud").mkdir(parents=True)
+        (self.repo / "cloud" / "colab_h3.py").write_text("", encoding="utf-8")
+        self.home.mkdir()
+        (self.home / ST.STATE_FILE).write_text(json.dumps({"upstream": {"path": str(self.repo)}, "colab_h3_region_ack": True}),
+                                               encoding="utf-8")
+        self.film = self.repo / "pipeline" / "x"
+        self.film.mkdir(parents=True)
+        self.write_film()
+
+    def write_film(self, **extra):
+        cfg = {"shots": [{"id": "S1", "line": {"who": "a", "text": "嗨", "voice_mode": "fixed"}},
+                         {"id": "S2", "line": {"who": "a", "text": "好"}}], **extra}
+        (self.film / "film.json").write_text(json.dumps(cfg), encoding="utf-8")
+
+    def colab(self, *args):
+        screen = io.StringIO()
+        with patch.object(ST, "find_colab_cli", return_value="colab"), patch.object(ST, "colab_logged_in", return_value=True), \
+                patch.object(ST, "python_312", return_value=["python3"]), patch.object(ST, "setup_guard", return_value=None), \
+                patch.object(ST, "run_film", return_value=0) as run_film, contextlib.redirect_stdout(screen):
+            code = ST.main(["colab", "--home", str(self.home), *args])
+        return code, screen.getvalue(), run_film
+
+    def test_fixed_lines_at_voices_need_consent(self):
+        code, out, run_film = self.colab("film", "pipeline/x", "voices", "--yes")
+        self.assertEqual(code, 2)
+        self.assertIn("--allow-edge-tts", out)
+        run_film.assert_not_called()
+
+    def test_consent_prints_the_note_and_is_not_passed_upstream(self):
+        code, out, _ = self.colab("film", "pipeline/x", "voices", "--allow-edge-tts")
+        self.assertEqual(code, 3)   # went on to the cost gate
+        self.assertIn(ST.EDGE_NOTE, out)
+        code, out, run_film = self.colab("film", "pipeline/x", "voices", "--allow-edge-tts", "--yes")
+        self.assertEqual(code, 0)
+        cmd = run_film.call_args[0][1]
+        self.assertNotIn("--allow-edge-tts", cmd)
+        self.assertIn("voices", cmd)
+
+    def test_commercial_is_refused_even_with_consent(self):
+        self.write_film(commercial=True)
+        code, out, run_film = self.colab("film", "pipeline/x", "voices", "--allow-edge-tts", "--yes")
+        self.assertEqual(code, 2)
+        self.assertIn("營利", out)
+        run_film.assert_not_called()
+
+    def test_other_stages_and_other_subcommands(self):
+        code, out, _ = self.colab("film", "pipeline/x", "h3")
+        self.assertEqual(code, 3)
+        self.assertNotIn("--allow-edge-tts", out)
+        code, out, _ = self.colab("keepalive", "--allow-edge-tts")
+        self.assertEqual(code, 2)
+        self.assertIn("只用在 film", out)
+
+    def test_film_without_fixed_lines_needs_nothing(self):
+        (self.film / "film.json").write_text(json.dumps({"shots": [{"id": "S1", "line": {"text": "嗨"}}]}), encoding="utf-8")
+        self.assertEqual(ST.film_edge_tts_error(self.repo, ["film", "pipeline/x", "voices"], 0, False), (None, False))
+        (self.film / "film.json").write_text(json.dumps({"voice_mode": "fixed", "shots": [{"id": "S1", "line": {"text": "嗨"}}]}),
+                                             encoding="utf-8")
+        why, edge = ST.film_edge_tts_error(self.repo, ["film", "pipeline/x", "voices"], 0, False)
+        self.assertTrue(edge)
+        self.assertIn("--allow-edge-tts", why)
+
+    def test_battle_dj_with_breezyvoice(self):
+        (self.film / "film.json").unlink()
+        (self.film / "battle.json").write_text(json.dumps({"rappers": {}}), encoding="utf-8")
+        rest = ["film", "pipeline/x", "dj", "audio", "--env", "DJ_TTS=breezyvoice"]
+        why, edge = ST.film_edge_tts_error(self.repo, rest, 0, False)
+        self.assertTrue(edge)
+        self.assertIn("dj", why)
+        self.assertEqual(ST.film_edge_tts_error(self.repo, rest, 0, True), (None, True))
+        self.assertEqual(ST.film_edge_tts_error(self.repo, ["film", "pipeline/x", "audio", "--env=DJ_TTS=breezyvoice"], 0, False),
+                         (None, False))   # audio only mixes the takes already made
+        self.assertEqual(ST.film_edge_tts_error(self.repo, ["film", "pipeline/x", "dj"], 0, False), (None, False))   # Ming
+        (self.film / "battle.json").write_text(json.dumps({"rappers": {}, "commercial": True}), encoding="utf-8")
+        why, edge = ST.film_edge_tts_error(self.repo, rest, 0, True)
+        self.assertIn("營利", why)
+
+
+    def test_commercial_values(self):
+        for value in (True, 1, "Commercial", "是", "營利"):
+            self.assertTrue(ST.is_commercial({"commercial": value}), value)
+        for value in (False, 0, None, "no", 2):
+            self.assertFalse(ST.is_commercial({"commercial": value}), value)
+        self.write_film(commercial="是")
+        why, edge = ST.film_edge_tts_error(self.repo, ["film", "pipeline/x", "voices"], 0, True)
+        self.assertIn("營利", why)
+
+    def test_unreadable_json_stops_when_the_route_is_possible(self):
+        (self.film / "film.json").write_text("{not json", encoding="utf-8")
+        why, edge = ST.film_edge_tts_error(self.repo, ["film", "pipeline/x", "voices"], 0, True)
+        self.assertTrue(edge)
+        self.assertIn("讀不出來", why)
+        self.assertEqual(ST.film_edge_tts_error(self.repo, ["film", "pipeline/x", "h3"], 0, False), (None, False))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_LOCAL_AI_SHORT_FILM_TESTS_TEST_EDGE_TTS_CONSENT_PY_AA3FDE98AD
 
 # local-ai-short-film/tests/test_timing_and_guard.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/local-ai-short-film/tests/test_timing_and_guard.py")"

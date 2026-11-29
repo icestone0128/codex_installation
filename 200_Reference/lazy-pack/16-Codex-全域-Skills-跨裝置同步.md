@@ -1270,6 +1270,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 - Claude adapter：`~/.claude/settings.json` 的 `hooks`；有 `permissions.deny` 當關卡。
 - Codex adapter：`~/.codex/hooks.json`；新增或改過的 hook 要使用者在 Codex 裡開 `/hooks` 信任後才會生效，裝好後的實測要在信任之後做。關卡是 `default.rules` 的 `forbidden`。
 - AntiGravity adapter：`~/.gemini/config/hooks.json`。`PreInvocation` 在每次呼叫模型前都會跑，延遲要求和每次工具呼叫的 hook 一樣嚴。它沒有 deny 關卡（見上方），能不能用 hook 擋下操作未查證，所以它的防線仍以判斷層為主。
+- 目前擋人的 `PreToolUse` hook：`deid` 技能的 `scripts/deid_guard_hook.py`（擋讀去識別化的對照表、還原版與原檔，三個 Agent 共用一支；作用、限制與註冊位置見 `deid/SKILL.md`〈讀檔防護 hook〉，2026-11-29）。
 - Fallback：沒有 hook 能用的地方，把檢查寫成腳本，由 skill 步驟明確呼叫並看結束代碼。
 - 驗證：照上面「擋人的 hook 裝好就實際觸發一次」。
 
