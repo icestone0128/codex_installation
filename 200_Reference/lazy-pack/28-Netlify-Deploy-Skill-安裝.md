@@ -93,8 +93,8 @@ name: netlify-deploy
 description: "Use to install Netlify MCP or CLI, or deploy static and frontend projects to Netlify."
 metadata:
   short-description: Netlify deploy workflow
-  version: "0.2.0"
-  last-updated: "2026-11-30"
+  version: "0.3.0"
+  last-updated: "2026-12-01"
 ---
 
 # Netlify Deploy
@@ -164,7 +164,8 @@ Behavior that the tool descriptions do not make obvious:
   Netlify from that upload. Its parameter hint asks for the
   repository root; ignore that when the root also holds an Apps Script
   folder, `.clasp.json`, `.env.*` files, keys, or backend code, and pass the
-  confirmed frontend folder after checking its contents. Afterwards it writes
+  confirmed frontend folder after checking its contents
+  (`scripts/check_deploy_folder.py <folder> --route mcp`). Afterwards it writes
   `.netlify/state.json` with the site ID into that folder; keep `.netlify/`
   out of Git.
 - Without a `siteId` it reads `<deployDirectory>/.netlify/state.json`; when
@@ -216,6 +217,61 @@ about whether a check changed account state. For checks that need no account
 (`--version`, `--help`), point the CLI at a throwaway home:
 `HOME="<temp-dir>" netlify --version`.
 
+### Agent shells are non-interactive
+
+An Agent's shell has no TTY, so the CLI never shows its prompts there and
+takes a default instead (checked against the netlify-cli source and a
+throwaway-`HOME` run on 2026-12-01):
+
+- `netlify deploy` in a folder with no `.netlify/state.json` does not ask
+  which site to use. With one team it creates a new site with a random name
+  and deploys to it (to production when `--prod` is given); with several
+  teams it stops with "Multiple teams available". Every rerun in another
+  unlinked folder makes yet another site. So in an Agent shell always run
+  `netlify status --json` first (`loggedIn`, `linked`), and deploy with
+  `--site <site-id-or-name>` or after `netlify link --id <site-id>`.
+- Create a site only on purpose, after the user confirmed name and team:
+  `netlify deploy --site-name <name> --team <team-slug> --dir <folder>` or
+  `netlify sites:create --name <name> --account-slug <team-slug>` (this one
+  also links the current folder). A taken name is not an error: the CLI
+  appends a random suffix and carries on, so read the returned name and
+  site ID back to the user. Look first with `netlify sites:list --json`.
+- When not logged in, the error suggests `--allow-anonymous`. Do not use it
+  unless the user asks: it publishes the folder as a public site outside the
+  user's account that has to be claimed within 60 minutes.
+- To log in from an Agent, run `netlify login --request "<what it is for>"`,
+  give the printed URL to the user, then poll `netlify login --check <ticket-id>`.
+  Plain `netlify login` waits for a browser flow; ask the user to run it in
+  their own terminal instead.
+- `netlify deploy` runs the project's build first. For a folder that is
+  already built or is plain HTML, add `--no-build`. Add `--json` to get the
+  site ID, deploy URL and logs URL in a form you can parse.
+- `netlify open` opens the Netlify admin page; `netlify open --site` opens
+  the live site.
+- Newer CLI versions may keep the login token in the macOS keychain, while
+  older `@netlify/mcp` releases read only `config.json`. If the CLI says it is
+  logged in but MCP says it is not, update `@netlify/mcp` and restart the Agent.
+
+What the CLI uploads from `--dir`: everything except names starting with `.`
+(`.well-known` is kept), `__MACOSX`, and `node_modules` when the folder is the
+project root; `_redirects` and `_headers` are read as configuration. So `.env`
+stays local, but `Code.gs`, `appsscript.json`, `credentials.json` or `*.key`
+in that folder are published. MCP `deploy-site` follows different rules (see
+Netlify MCP Tools). Check the folder with
+`python3 {{SYNC_ROOT}}/skills/netlify-deploy/scripts/check_deploy_folder.py <folder> --route cli|mcp`
+before every deploy (see Use Workflow).
+
+### Plan credits
+
+Netlify accounts created on or after 2025-09-04 use credit-based plans. On
+Free, 300 credits per month are a hard limit; a production deploy costs 15
+credits and bandwidth 20 credits per GB, and when the credits run out every
+project on the account shows "Site not available" until the next cycle.
+Deploy Previews are free. Older accounts stay on legacy plans with their own
+limits. (Netlify pricing page and billing docs, read 2026-12-01.) So iterate
+with draft deploys and make one production deploy at the end; tell the user
+when a task needs many production deploys.
+
 Use `NPM_CONFIG_CACHE=/private/tmp/npm-cache` if npm cache permissions are
 broken or the current Codex sandbox has not been granted `~/.npm` write access.
 In Codex sandboxed runs, `netlify --version` and `netlify status` may fail when
@@ -249,19 +305,33 @@ because it writes outside these narrow tool folders.
 Common CLI fallback commands:
 
 ```bash
-netlify link
-netlify deploy --dir <output-folder>
-netlify deploy --dir <output-folder> --prod
+netlify status --json
+netlify sites:list --json
+netlify link --id <site-id>
+netlify deploy --site <site-id> --dir <output-folder> --no-build --json
+netlify deploy --site <site-id> --dir <output-folder> --no-build --prod --json
 netlify env:list
 ```
 
-Use CLI production deploys only after the user has confirmed `--prod`. For secrets, prefer Netlify's environment-variable or secrets controls rather than committing values to files.
+Drop `--no-build` only when the CLI should run the project's build. Use CLI
+production deploys only after the user has confirmed `--prod`. For secrets, prefer Netlify's environment-variable or secrets controls rather than committing values to files.
 
 ## Use Workflow
 
 1. Check the project deployment target and output folder.
 2. Confirm there is no secret in frontend code, `.env`, build output, or config examples.
-3. Check whether Netlify CLI login is healthy when auth state is unknown or MCP auth is unstable: `netlify status` or `netlify login`.
+   Then run the read-only folder check for the route you will use:
+   `python3 {{SYNC_ROOT}}/skills/netlify-deploy/scripts/check_deploy_folder.py <folder> --route mcp`
+   (or `--route cli`; add `--project-root <root>` when the folder is a
+   subfolder, `--list` to see every file). It fails (exit 1) when
+   `index.html` is not at the top of the folder, when a file that would be
+   uploaded looks like a secret or backend code, or when a page links to a
+   file that will not be published (missing, skipped by the upload rules, or
+   spelled with different letter case: macOS ignores case, Netlify does not),
+   a path outside the folder, `file://`, or a local disk path.
+   Do not deploy until it prints `RESULT ok`, or the user has accepted each
+   remaining line.
+3. Check whether Netlify CLI login is healthy when auth state is unknown or MCP auth is unstable: `netlify status --json` (in an Agent shell; `netlify status` in a terminal), and log in as described in Agent shells are non-interactive.
 4. If Netlify MCP tools are available in the session, use the smallest safe action
    (tool names in Netlify MCP Tools):
    - read account / team status first;
@@ -271,9 +341,14 @@ Use CLI production deploys only after the user has confirmed `--prod`. For secre
    - deploy only the intended public output folder, and only after production
      confirmation, because MCP `deploy-site` always publishes live.
 5. If MCP tools are not yet available, restart or open a fresh session in the active Agent after its native config edit.
-6. Use CLI fallback only when MCP tools are unavailable, when the user explicitly asks for terminal deployment, or when troubleshooting requires a direct CLI check.
+6. Use CLI fallback only when MCP tools are unavailable, when the user explicitly asks for terminal deployment, or when troubleshooting requires a direct CLI check. From an Agent shell always pass `--site <site-id>` (or link first with `netlify link --id`), never a bare `netlify deploy`, which silently creates a new site.
 7. For static projects, deploy the built output folder such as `dist/`, `build/`, `public/`, or a confirmed frontend folder.
 8. Wait until the deploy reports `ready` (`get-deploy`, or the CLI output). Then verify the live home page, intended assets and browser console before reporting the URL and production or draft/preview context. For a client-side history-routing SPA, also open a deep route directly and reload it. Add an appropriate rewrite only when that app needs one; preserve API/functions and real 404 routes. Do not impose a catch-all on ordinary multi-page sites. Redeploying after adding a rewrite is another production deploy: ask for the same `--prod` confirmation again. Read the console with the agent's browser tool: Claude uses its built-in browser pane or Claude in Chrome, Codex and AntiGravity use their own browser or the shared `playwright` skill; with none available, ask the user to open the browser's developer tools and report errors.
+9. Optional, for classroom handouts: when the user wants a QR code for the
+   verified URL, make it locally with the shared Python tools (`qrcode` is in
+   LazyPack Item 34), for example
+   `python-tools-python -c "import qrcode,sys; qrcode.make(sys.argv[1]).save(sys.argv[2])" <url> <out.png>`,
+   and save the PNG in the project, not in the deployed folder.
 
 ## Compatibility and Availability Check
 
@@ -287,6 +362,7 @@ When auditing this skill, verify these surfaces without creating or deploying a 
 | Netlify CLI | `netlify --version` and `netlify status` | CLI is installed; login status is readable outside the Codex sandbox |
 | Codex sandbox npm / Netlify CLI writes | `{{CODEX_CONFIG}}` writable roots include `~/.npm` and `~/Library/Preferences/netlify` when sandboxed checks should run directly | npm / npx and Netlify CLI can avoid temporary or external workarounds after a new Codex session |
 | Netlify API through CLI | `netlify api getCurrentUser` | Read-only API call returns current user metadata |
+| Pre-deploy folder check | `cd {{SYNC_ROOT}}/skills/netlify-deploy && python3 -m unittest discover -s tests`, then `scripts/check_deploy_folder.py <temp folder>` | Tests pass; a folder with `index.html` and no risky files prints `RESULT ok` |
 | Apps Script handoff | `clasp-setup` has returned a verified Web App URL and HTTP contract | Netlify receives no clasp credential, script ID, or unverified endpoint |
 
 If the Netlify MCP server is configured but no Netlify MCP tools are exposed in the current Agent session, open a fresh session or restart that Agent before declaring MCP unavailable.
@@ -368,9 +444,16 @@ The detailed separation, HTTP, and verification checklist remains in
 - If the frontend still sees old backend behavior after an Apps Script fix,
   the Web App deployment was probably not updated after the push; return to
   `clasp-setup` (Deploy A Web App) instead of changing the frontend.
-- If `netlify deploy --site <site-name>` returns `Project not found`, run
-  `netlify sites:create --name <site-name>` or `netlify link` first, then deploy
-  with the generated local `.netlify/state.json`.
+- If `netlify deploy --site <site-name>` returns
+  `Project with name "<site-name>" not found`, check the name with
+  `netlify sites:list --json`; create the site only after confirming name and
+  team (`netlify sites:create --name <site-name> --account-slug <team-slug>`,
+  which links the current folder), or link an existing one with
+  `netlify link --id <site-id>`, then deploy with `--site <site-id>`.
+- If a CLI deploy printed "No project linked. Auto-creating a new project",
+  the folder was not linked and the CLI made a new site. Tell the user the
+  new site's name and ID, ask whether to keep or delete it, and redeploy to
+  the intended site with `--site`.
 - If frontend requests to Apps Script fail in a browser with multiple Google accounts, test in an incognito or clean browser session.
 
 ## References
@@ -379,6 +462,8 @@ The detailed separation, HTTP, and verification checklist remains in
 - `references/source-original-readme.md`: source README provenance and extracted original checklist.
 - `references/clasp-netlify-pattern.md`: external Netlify frontend boundary for
   a backend prepared by `clasp-setup`.
+- `scripts/check_deploy_folder.py`: read-only pre-deploy check (exit 0 ok,
+  1 problems, 2 usage error); tests in `tests/`.
 AGENT_LAZYPACK_NETLIFY_DEPLOY_SKILL_MD_0E95F5A366
 
 # netlify-deploy/references/clasp-netlify-pattern.md
@@ -567,6 +652,29 @@ Official Netlify docs currently list Node.js 22+, a Netlify account, and an MCP 
   login link relay, `ANYONE_ANONYMOUS` for external frontends) is handled in
   `clasp-setup`.
 
+## Second Source: mathruffian-dot/netlify-deploy
+
+Source repo: `https://github.com/mathruffian-dot/netlify-deploy`, audited in
+full at `3fef8c8c01d06ff74c936cb14853694a382a7c88` on 2026-12-01 (one
+commit, MIT license; only ideas were taken and the text is our own, so no
+license file is copied).
+
+- Kept: CLI install, login and status; the three CLI routes (deploy a
+  folder, link then deploy, create a site then deploy); draft first, then
+  `--prod` after the user checks it; `index.html` at the top of the folder;
+  relative asset paths; SPA rewrite only for history-routing apps (already
+  added on 2026-10-24); report the URL; optional QR code for students.
+- Made executable: `scripts/check_deploy_folder.py` checks `index.html`,
+  broken or local asset links, and risky files for the CLI or MCP upload
+  rules before any deploy (Use Workflow step 2, with tests).
+- Corrected from the netlify-cli source instead of following the guide: a
+  bare `netlify deploy` in an Agent shell does not ask for a site, it
+  creates one; `netlify open` opens the admin page, not the site; the
+  guide's "100GB bandwidth / 300 build minutes" applies only to legacy
+  accounts, new accounts use 300 monthly credits.
+- Not taken: the PowerShell `Copy-Item` install step and `--dir=.` from an
+  arbitrary folder (we deploy only the confirmed output folder).
+
 ## 2026-06-03 Compatibility Audit
 
 Audited surfaces:
@@ -619,6 +727,465 @@ The source repo contains one main `README.md`. This reference preserves the sour
 - Do not commit OAuth secrets or Google account credentials.
 - Do not hard-code deployment secrets into frontend code.
 AGENT_LAZYPACK_NETLIFY_DEPLOY_REFERENCES_SOURCE_ORIGINAL_README_MD_7EF24CE131
+
+# netlify-deploy/scripts/check_deploy_folder.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/netlify-deploy/scripts/check_deploy_folder.py")"
+cat > "{{SYNC_ROOT}}/skills/netlify-deploy/scripts/check_deploy_folder.py" <<'AGENT_LAZYPACK_NETLIFY_DEPLOY_SCRIPTS_CHECK_DEPLOY_FOLDER_PY_E0D7ED5427'
+#!/usr/bin/env python3
+"""Read-only pre-deploy check for a folder that is about to go to Netlify.
+
+It answers three questions before any upload:
+  1. Is there an index.html at the top of the folder?
+  2. Which files would actually be uploaded (CLI and MCP routes skip
+     different things), and do any of them look like secrets or backend code?
+  3. Do the HTML pages point at local files that will not exist on the site
+     (missing files, paths outside the folder, file:// or local disk paths)?
+
+Exit codes: 0 = no problems, 1 = problems found, 2 = usage error.
+Nothing is uploaded, written, or contacted over the network.
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import json
+import posixpath
+import re
+import sys
+from html.parser import HTMLParser
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote, urlsplit
+
+# What `netlify deploy --dir` leaves out (netlify-cli getDeployFilesFilter):
+# any name starting with "." except .well-known, __MACOSX, _redirects and
+# _headers (those two are read as config, not served), and node_modules
+# when the deploy folder is the project root.
+CLI_CONFIG_FILES = {"_redirects", "_headers"}
+
+# What local @netlify/mcp deploy-site leaves out of its zip (archiver glob
+# ignore list, top level only, dot: true).
+MCP_SKIP_DIRS = {"node_modules", ".git", ".netlify", "coverage", "tmp"}
+MCP_SKIP_NAMES = {".DS_Store"}
+
+RISKY_PATTERNS = [
+    ("*.gs", "Apps Script server code"),
+    ("appsscript.json", "Apps Script manifest"),
+    (".clasp.json", "clasp project file"),
+    (".clasprc.json", "clasp login token"),
+    (".env", "environment file"),
+    (".env.*", "environment file"),
+    ("*.pem", "private key or certificate"),
+    ("*.key", "private key"),
+    ("*.p12", "key store"),
+    ("id_rsa*", "SSH key"),
+    ("credentials*.json", "credential file"),
+    ("client_secret*.json", "OAuth client secret"),
+    ("service-account*.json", "service account key"),
+    ("token*.json", "token file"),
+    ("secrets*.json", "secrets file"),
+    (".npmrc", "npm config (may hold a registry token)"),
+    (".netrc", "login credentials"),
+    ("*.sqlite", "database file"),
+    ("*.db", "database file"),
+]
+
+LOCAL_PATH_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|/Users/|/home/|\\\\)")
+
+
+def would_upload(rel: PurePosixPath, route: str, folder_is_root: bool) -> bool:
+    parts = rel.parts
+    if route == "cli":
+        for part in parts:
+            if part.startswith(".") and part != ".well-known":
+                return False
+            if part.startswith("__MACOSX"):
+                return False
+        if folder_is_root and "node_modules" in parts:
+            return False
+        if rel.name in CLI_CONFIG_FILES:
+            return False
+        return True
+    # mcp: its ignore globs are relative to the folder top, so they match
+    # only there (a nested node_modules/ or sub/.env is zipped).
+    if len(parts) > 1 and parts[0] in MCP_SKIP_DIRS:
+        return False
+    if len(parts) == 1 and (rel.name in MCP_SKIP_NAMES or rel.name == ".env"
+                            or fnmatch.fnmatch(rel.name, "deploy-*.zip")):
+        return False
+    return True
+
+
+def risky_reason(name: str) -> str | None:
+    # fnmatch.fnmatch follows the OS case rule; compare lower-cased names
+    # with fnmatchcase so Credentials.JSON and SERVER.KEY match everywhere.
+    lowered = name.lower()
+    for pattern, reason in RISKY_PATTERNS:
+        if fnmatch.fnmatchcase(lowered, pattern):
+            return reason
+    return None
+
+
+class _RefCollector(HTMLParser):
+    ATTRS = {"src", "href", "poster", "data"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.refs: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if not value:
+                continue
+            if key in self.ATTRS:
+                self.refs.append(value.strip())
+            elif key == "srcset":
+                for item in value.split(","):
+                    words = item.split()
+                    if words:
+                        self.refs.append(words[0])
+
+
+def check_refs(folder: Path, html_rel: str, uploads: set[str],
+               on_disk: dict[str, str]) -> list[str]:
+    """Check links against the upload set, with Netlify's exact-case paths.
+
+    uploads: posix paths that will be published (exact case).
+    on_disk: lower-cased path -> actual path for every file in the folder,
+             used only to explain why a link fails.
+    """
+    problems: list[str] = []
+    parser = _RefCollector()
+    html_file = folder / html_rel
+    try:
+        parser.feed(html_file.read_text(encoding="utf-8", errors="replace"))
+    except Exception as exc:  # pragma: no cover - defensive
+        return [f"{html_rel}: cannot parse ({exc})"]
+    base_dir = posixpath.dirname(html_rel)
+    for ref in parser.refs:
+        if ref.startswith(("#", "mailto:", "tel:", "data:", "javascript:")):
+            continue
+        if LOCAL_PATH_RE.match(ref):
+            problems.append(f"{html_rel}: local disk path {ref!r}")
+            continue
+        parts = urlsplit(ref)
+        if parts.scheme == "file":
+            problems.append(f"{html_rel}: file:// link {ref!r}")
+            continue
+        if parts.scheme or parts.netloc:
+            continue  # remote URL
+        path = unquote(parts.path)
+        if not path:
+            continue
+        joined = path.lstrip("/") if path.startswith("/") else posixpath.join(base_dir, path)
+        norm = posixpath.normpath(joined) if joined else "."
+        if norm == ".." or norm.startswith("../"):
+            problems.append(f"{html_rel}: {ref!r} points outside the deploy folder")
+            continue
+        norm = "" if norm == "." else norm
+        if path.endswith("/") or not norm:
+            candidates = [posixpath.join(norm, "index.html")]
+        else:
+            candidates = [norm]
+            if not posixpath.splitext(norm)[1]:
+                candidates += [norm + ".html", posixpath.join(norm, "index.html")]
+        if any(c in uploads for c in candidates):
+            continue
+        actual = next((on_disk[c.lower()] for c in candidates if c.lower() in on_disk), None)
+        if actual is None:
+            problems.append(f"{html_rel}: {ref!r} not found in the deploy folder")
+        elif actual in uploads:
+            problems.append(f"{html_rel}: {ref!r} differs in case from {actual!r} "
+                            "(Netlify paths are case-sensitive)")
+        else:
+            problems.append(f"{html_rel}: {ref!r} points to {actual!r}, which would not be uploaded")
+    return problems
+
+
+def run(folder: Path, route: str, project_root: Path | None) -> dict:
+    folder = folder.resolve()
+    folder_is_root = project_root is None or project_root.resolve() == folder
+    uploads: list[str] = []
+    risky: list[str] = []
+    on_disk: dict[str, str] = {}
+    for path in sorted(folder.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = PurePosixPath(path.relative_to(folder).as_posix())
+        on_disk.setdefault(rel.as_posix().lower(), rel.as_posix())
+        if not would_upload(rel, route, folder_is_root):
+            continue
+        uploads.append(rel.as_posix())
+        reason = risky_reason(rel.name)
+        if reason:
+            risky.append(f"{rel.as_posix()} ({reason})")
+    problems: list[str] = []
+    upload_set = set(uploads)
+    if "index.html" not in upload_set:
+        problems.append("index.html is missing at the top of the deploy folder")
+    for item in risky:
+        problems.append(f"would upload {item}")
+    for rel in uploads:
+        if rel.lower().endswith((".html", ".htm")):
+            problems.extend(check_refs(folder, rel, upload_set, on_disk))
+    if not uploads:
+        problems.append("no files would be uploaded")
+    return {"folder": str(folder), "route": route, "upload_count": len(uploads),
+            "uploads": uploads, "problems": problems}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description="Read-only check of a folder before deploying it to Netlify.")
+    ap.add_argument("folder", help="the folder you will pass to --dir or deployDirectory")
+    ap.add_argument("--route", choices=["cli", "mcp"], default="cli",
+                    help="cli = netlify deploy --dir (skips dotfiles); "
+                         "mcp = @netlify/mcp deploy-site (uploads dotfiles)")
+    ap.add_argument("--project-root",
+                    help="project root, when the deploy folder is a subfolder (affects node_modules)")
+    ap.add_argument("--json", action="store_true", help="print the result as JSON")
+    ap.add_argument("--list", action="store_true", help="also print every file that would upload")
+    args = ap.parse_args(argv)
+    folder = Path(args.folder)
+    if not folder.is_dir():
+        print(f"error: not a folder: {folder}", file=sys.stderr)
+        return 2
+    root = Path(args.project_root) if args.project_root else None
+    result = run(folder, args.route, root)
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(f"folder={result['folder']} route={result['route']} files={result['upload_count']}")
+        if args.list:
+            for rel in result["uploads"]:
+                print(f"  upload {rel}")
+        for problem in result["problems"]:
+            print(f"PROBLEM {problem}")
+        print("RESULT ok" if not result["problems"] else f"RESULT problems={len(result['problems'])}")
+    return 0 if not result["problems"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_NETLIFY_DEPLOY_SCRIPTS_CHECK_DEPLOY_FOLDER_PY_E0D7ED5427
+
+# netlify-deploy/tests/test_check_deploy_folder.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/netlify-deploy/tests/test_check_deploy_folder.py")"
+cat > "{{SYNC_ROOT}}/skills/netlify-deploy/tests/test_check_deploy_folder.py" <<'AGENT_LAZYPACK_NETLIFY_DEPLOY_TESTS_TEST_CHECK_DEPLOY_FOLDER_PY_7EDAAFA9B6'
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout, redirect_stderr
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import check_deploy_folder as cdf  # noqa: E402
+
+
+def write(root: Path, rel: str, text: str = "x") -> None:
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+def run_main(*args):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = cdf.main(list(args))
+    return code, out.getvalue(), err.getvalue()
+
+
+class CheckDeployFolderTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_clean_static_site_passes(self):
+        write(self.root, "index.html",
+              '<link href="css/a.css"><img src="/img/b.png" srcset="img/b.png 1x, img/c.png 2x">'
+              '<a href="about">x</a><a href="https://example.com">y</a><a href="#top">z</a>')
+        write(self.root, "css/a.css")
+        write(self.root, "img/b.png")
+        write(self.root, "img/c.png")
+        write(self.root, "about.html")
+        code, out, _ = run_main(str(self.root))
+        self.assertEqual(code, 0, out)
+        self.assertIn("RESULT ok", out)
+
+    def test_missing_index_is_a_problem(self):
+        write(self.root, "page.html")
+        code, out, _ = run_main(str(self.root))
+        self.assertEqual(code, 1)
+        self.assertIn("index.html is missing", out)
+
+    def test_cli_route_skips_dotfiles_but_uploads_backend_files(self):
+        write(self.root, "index.html")
+        write(self.root, ".env", "SECRET=1")
+        write(self.root, "sub/.env.local", "SECRET=1")
+        write(self.root, "apps-script/Code.gs")
+        write(self.root, "credentials.json")
+        write(self.root, "server.key")
+        write(self.root, "_redirects", "/* /index.html 200")
+        write(self.root, "node_modules/x/a.js")
+        result = cdf.run(self.root, "cli", None)
+        self.assertEqual(sorted(result["uploads"]),
+                         ["apps-script/Code.gs", "credentials.json", "index.html", "server.key"])
+        joined = "\n".join(result["problems"])
+        self.assertIn("Code.gs", joined)
+        self.assertIn("credentials.json", joined)
+        self.assertIn("server.key", joined)
+        self.assertNotIn(".env", joined)
+
+    def test_cli_keeps_node_modules_when_folder_is_not_project_root(self):
+        write(self.root, "dist/index.html")
+        write(self.root, "dist/node_modules/x/a.js")
+        result = cdf.run(self.root / "dist", "cli", self.root)
+        self.assertIn("node_modules/x/a.js", result["uploads"])
+
+    def test_cli_keeps_well_known(self):
+        write(self.root, "index.html")
+        write(self.root, ".well-known/security.txt")
+        result = cdf.run(self.root, "cli", None)
+        self.assertIn(".well-known/security.txt", result["uploads"])
+
+    def test_mcp_route_uploads_dotfiles_except_top_level_env(self):
+        write(self.root, "index.html")
+        write(self.root, ".env", "SECRET=1")
+        write(self.root, ".env.local", "SECRET=1")
+        write(self.root, "sub/.env", "SECRET=1")
+        write(self.root, ".clasp.json", "{}")
+        write(self.root, "node_modules/x/a.js")
+        write(self.root, "sub/node_modules/y/b.js")
+        write(self.root, ".netlify/state.json", "{}")
+        write(self.root, "deploy-123.zip")
+        result = cdf.run(self.root, "mcp", None)
+        ups = result["uploads"]
+        self.assertNotIn(".env", ups)
+        self.assertIn(".env.local", ups)
+        self.assertIn("sub/.env", ups)
+        self.assertIn(".clasp.json", ups)
+        self.assertNotIn("node_modules/x/a.js", ups)
+        self.assertIn("sub/node_modules/y/b.js", ups)
+        self.assertNotIn(".netlify/state.json", ups)
+        self.assertNotIn("deploy-123.zip", ups)
+        joined = "\n".join(result["problems"])
+        self.assertIn(".env.local", joined)
+        self.assertIn(".clasp.json", joined)
+
+    def test_broken_and_local_references(self):
+        write(self.root, "index.html",
+              '<script src="js/missing.js"></script>'
+              '<img src="../outside.png">'
+              '<img src="file:///Users/me/pic.png">'
+              '<img src="C:\\Users\\me\\pic.png">'
+              '<img src="/Users/me/pic.png">')
+        code, out, _ = run_main(str(self.root))
+        self.assertEqual(code, 1)
+        self.assertIn("js/missing.js", out)
+        self.assertIn("outside the deploy folder", out)
+        self.assertIn("file://", out)
+        self.assertEqual(out.count("local disk path"), 2)
+
+    def test_directory_reference_needs_index(self):
+        write(self.root, "index.html", '<a href="lesson/">x</a><a href="empty/">y</a>')
+        write(self.root, "lesson/index.html")
+        (self.root / "empty").mkdir()
+        result = cdf.run(self.root, "cli", None)
+        joined = "\n".join(result["problems"])
+        self.assertNotIn("lesson/", joined)
+        self.assertIn("empty/", joined)
+
+    def test_links_to_files_that_will_not_upload_fail(self):
+        write(self.root, "index.html",
+              '<link href=".hidden/a.css"><script src="node_modules/x/a.js"></script>'
+              '<a href="_headers">h</a>')
+        write(self.root, ".hidden/a.css")
+        write(self.root, "node_modules/x/a.js")
+        write(self.root, "_headers")
+        code, out, _ = run_main(str(self.root))
+        self.assertEqual(code, 1, out)
+        self.assertEqual(out.count("which would not be uploaded"), 3, out)
+
+    def test_mcp_route_accepts_link_to_dotfolder_it_uploads(self):
+        write(self.root, "index.html", '<link href=".hidden/a.css">')
+        write(self.root, ".hidden/a.css")
+        result = cdf.run(self.root, "mcp", None)
+        self.assertEqual(result["problems"], [])
+
+    def test_case_mismatch_fails(self):
+        write(self.root, "index.html", '<img src="img/Pic.PNG"><img src="img/ok.png">')
+        write(self.root, "Img/pic.png")
+        result = cdf.run(self.root, "cli", None)
+        joined = "\n".join(result["problems"])
+        self.assertIn("img/Pic.PNG", joined)
+        self.assertIn("case", joined)
+        self.assertIn("img/ok.png", joined)
+
+    def test_index_html_case_matters(self):
+        write(self.root, "Index.html")
+        result = cdf.run(self.root, "cli", None)
+        self.assertIn("index.html is missing at the top of the deploy folder",
+                      result["problems"])
+
+    def test_risky_names_any_case_and_extra_patterns(self):
+        write(self.root, "index.html")
+        for name in ["Credentials.JSON", "SERVER.KEY", "secrets.json", ".npmrc"]:
+            write(self.root, name)
+        joined = "\n".join(cdf.run(self.root, "mcp", None)["problems"])
+        for name in ["Credentials.JSON", "SERVER.KEY", "secrets.json", ".npmrc"]:
+            self.assertIn(name, joined)
+        cli = "\n".join(cdf.run(self.root, "cli", None)["problems"])
+        self.assertNotIn(".npmrc", cli)  # dotfile: the CLI does not upload it
+        self.assertIn("SERVER.KEY", cli)
+
+    def test_srcset_with_tabs_and_newlines(self):
+        write(self.root, "index.html", '<img srcset="a.png\t1x,\nb.png\t2x">')
+        write(self.root, "a.png")
+        write(self.root, "b.png")
+        result = cdf.run(self.root, "cli", None)
+        self.assertEqual(result["problems"], [])
+
+    def test_root_and_parent_references(self):
+        write(self.root, "index.html")
+        write(self.root, "lesson/page.html", '<a href="/">home</a><a href="../index.html">up</a>'
+              '<a href="../../x.html">out</a>')
+        joined = "\n".join(cdf.run(self.root, "cli", None)["problems"])
+        self.assertNotIn("'/'", joined)
+        self.assertNotIn("../index.html", joined)
+        self.assertIn("../../x.html", joined)
+        self.assertIn("outside", joined)
+
+    def test_json_output_and_usage_error(self):
+        write(self.root, "index.html")
+        code, out, _ = run_main(str(self.root), "--json", "--route", "mcp")
+        self.assertEqual(code, 0)
+        data = json.loads(out)
+        self.assertEqual(data["route"], "mcp")
+        self.assertEqual(data["uploads"], ["index.html"])
+        code, _, err = run_main(str(self.root / "nope"))
+        self.assertEqual(code, 2)
+        self.assertIn("not a folder", err)
+
+    def test_empty_folder(self):
+        code, out, _ = run_main(str(self.root))
+        self.assertEqual(code, 1)
+        self.assertIn("no files would be uploaded", out)
+
+    def test_read_only(self):
+        write(self.root, "index.html", '<img src="a.png">')
+        before = sorted((p.as_posix(), p.stat().st_mtime_ns) for p in self.root.rglob("*"))
+        run_main(str(self.root), "--list")
+        after = sorted((p.as_posix(), p.stat().st_mtime_ns) for p in self.root.rglob("*"))
+        self.assertEqual(before, after)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_NETLIFY_DEPLOY_TESTS_TEST_CHECK_DEPLOY_FOLDER_PY_7EDAAFA9B6
 
 test -f "{{SYNC_ROOT}}/skills/netlify-deploy/SKILL.md" && echo "netlify-deploy installed for Codex, Claude, and AntiGravity"
 ````

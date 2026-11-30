@@ -135,7 +135,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/NOTICE.md" <<'AGENT_LAZYPACK_MATH_
 
 Both sources are Copyright (c) 2026 mathruffian-dot and licensed under the MIT License; the license text is included as `LICENSE`.
 
-- `mathruffian-dot/math-review-deck` — `assets/deck/engine.js`, `style.css`, `svg.js`, `index.template.html`, `scripts/new_deck.py`, `scripts/verify_deck.js` and `examples/ch-example.js` are taken from this repository. Local changes: the asset folder moved to `assets/deck/`; `new_deck.py` copies the two new components, refuses to overwrite an existing deck without `--force`, and can bundle MathJax with `--mathjax-local`; `index.template.html` loads the two new components; `verify_deck.js` sweeps `SV.plot` parameters and `SV.lens` lenses, sweeps sliders that have no id, resets the other sliders to their declared values while sweeping one, spreads up to 240 sample points over wide ranges, and checks that the component files are loaded; `new_deck.py` adds `--ch-start` and `--start-label`; `style.css` stops the formula box from collapsing when a worked example is opened; the `svg.js` header comment now states the coordinate convention correctly; `svg.js` sets the large-arc flag of a filled angle from the swept angle and adds `SV.angleAt` (three points, interior angle unless `reflex`); `engine.js` lets a shrunk visual column show its whole content (scaled from the top, no clipping); `style.css` stacks the two columns at their natural height between 641 and 1080 px wide and caps figure height there; `index.template.html` marks the slide as a polite live region; `verify_deck.js` warns when an `SV.angle` arc sweeps past 180° during a sweep and runs the optional `check` of each `SV.lens` lens over every combination of toggle states and slider values (capped, with a note), reads each slider's declared starting value on the first draw, and reports a deck whose `svg.js` copy lacks functions of the current `assets/deck/svg.js`; `svg.js` wraps sweeps past 360° and draws a full 360° fill, and `SV.angleAt` draws a straight angle on a fixed side whichever order the sides are given. The workflow text and references are rewritten for the shared Codex, Claude and AntiGravity setup.
+- `mathruffian-dot/math-review-deck` — `assets/deck/engine.js`, `style.css`, `svg.js`, `index.template.html`, `scripts/new_deck.py`, `scripts/verify_deck.js` and `examples/ch-example.js` are taken from this repository. Local changes: the asset folder moved to `assets/deck/`; `new_deck.py` copies the two new components, refuses to overwrite an existing deck without `--force`, and can bundle MathJax with `--mathjax-local`; `index.template.html` loads the two new components; `verify_deck.js` sweeps `SV.plot` parameters and `SV.lens` lenses, sweeps sliders that have no id, resets the other sliders to their declared values while sweeping one, spreads up to 240 sample points over wide ranges, and checks that the component files are loaded; `new_deck.py` adds `--ch-start` and `--start-label`; `style.css` stops the formula box from collapsing when a worked example is opened; the `svg.js` header comment now states the coordinate convention correctly; `svg.js` sets the large-arc flag of a filled angle from the swept angle and adds `SV.angleAt` (three points, interior angle unless `reflex`); `engine.js` lets a shrunk visual column show its whole content (scaled from the top, no clipping); `style.css` stacks the two columns at their natural height between 641 and 1080 px wide and caps figure height there; `index.template.html` marks the slide as a polite live region; `verify_deck.js` warns when an `SV.angle` arc sweeps past 180° during a sweep and runs the optional `check` of each `SV.lens` lens over every combination of toggle states and slider values (capped, with a note), reads each slider's declared starting value on the first draw, and reports a deck whose `svg.js` copy lacks functions of the current `assets/deck/svg.js`; `svg.js` wraps sweeps past 360° and draws a full 360° fill, and `SV.angleAt` draws a straight angle on a fixed side whichever order the sides are given; `new_deck.py` escapes quotes and backslashes in chapter and section names and keeps colons inside section names; `verify_deck.js` warns when a chapter with six or more content slides has fewer than three interactive ones, and when a chapter or shared file is newer than `index.html` (the `?v=` string was probably not changed), when a deck copy of a shared file carries an older `deck-version` header than `assets/deck/` (every shared file now starts with that header), and when slide or figure text uses glyphs that Microsoft JhengHei lacks; `style.css` keeps a lane free for the floating tool dock between 641 and 1080 px and moves the visual zoom button to the left on phones; `geometry_renderer.py` counts a failed PNG conversion as a failed figure (exit code 1), accepts the format name in any case and removes a stale PNG before converting; `new_deck.py` splits chapters on `::` or `:#rrggbb:` so chapter titles may contain a colon, rejects section entries that do not start with a section code, keeps `*/` from closing the header comment and HTML-escapes the cover texts, and records file hashes in `.deck-stamp.json`, which `verify_deck.js` compares to spot edits made after the last `?v=` change; on phones `style.css` shrinks the tool dock and keeps a lane for it; `verify_deck.js` counts button-only slides as interactive and decodes HTML entities before the glyph check. The workflow text and references are rewritten for the shared Codex, Claude and AntiGravity setup.
 - `mathruffian-dot/teaching-exam-skills` — `scripts/geometry_renderer.py`, `insert_to_docx.py` and `insert_to_pptx.py` come from its `jh-math-geometry` skill. Local changes: PNG output now goes through the rewritten `scripts/svg_to_image.py`, which finds the Homebrew cairo library on macOS and falls back to rsvg-convert, Playwright Chromium or LibreOffice; `geometry_renderer.py` exits 0 on `-h`/`--help`, `angle_arc` can draw the reflex side, and quadrilaterals accept `vertices`, `angle_arcs` and `reflex_angles`.
 
 ## Adapted source with a different copyright holder (MIT)
@@ -150,7 +150,7 @@ Both sources are Copyright (c) 2026 mathruffian-dot and licensed under the MIT L
 
 ## New in this package
 
-`assets/deck/plot.js`, `assets/deck/lens.js`, `scripts/content_repo.py`, `scripts/check_in_browser.py`, `scripts/svg_to_image.py`, and `tests/`. The thirteen templates numbered 8–20 in `assets/deck/templates.js` (number line, statistics charts, probability tree, outcome grid, two-column proof, compass-and-straightedge steps, solid nets, three views, bar model, fraction bars) and the eight figure types added to `scripts/geometry_renderer.py` (`number_line`, `bar_chart`, `histogram`, `pie_chart`, `box_plot`, `prob_tree`, `three_view`, `net`) are also new code, not adapted from any upstream. The files under `references/` are written in our own words: some rewrite upstream guidance (listed above), and `lesson-flow.md`, `one-problem.md`, `content-sources.md`, `elementary.md` and `geometry.md`'s gotchas are new.
+`assets/deck/plot.js`, `assets/deck/lens.js`, `scripts/content_repo.py`, `scripts/check_in_browser.py`, `scripts/svg_to_image.py`, `scripts/bump_version.py`, and `tests/`. The thirteen templates numbered 8–20 in `assets/deck/templates.js` (number line, statistics charts, probability tree, outcome grid, two-column proof, compass-and-straightedge steps, solid nets, three views, bar model, fraction bars) and the eight figure types added to `scripts/geometry_renderer.py` (`number_line`, `bar_chart`, `histogram`, `pie_chart`, `box_plot`, `prob_tree`, `three_view`, `net`) are also new code, not adapted from any upstream. The files under `references/` are written in our own words: some rewrite upstream guidance (listed above), and `lesson-flow.md`, `one-problem.md`, `content-sources.md`, `elementary.md` and `geometry.md`'s gotchas are new.
 
 ## Referenced, not bundled
 
@@ -180,8 +180,8 @@ name: math-concept-page
 description: "觸發：國中數學觀念教學頁、把單元做成互動網頁、可拖滑桿的教學頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
 metadata:
   short-description: "國中數學觀念做成一頁一重點、可操作的離線教學網頁；一題教學；幾何與統計配圖"
-  version: "0.2.0"
-  last-updated: "2026-11-30"
+  version: "0.2.1"
+  last-updated: "2026-12-01"
 ---
 
 # 國中數學觀念教學頁（math-concept-page）
@@ -214,13 +214,14 @@ metadata:
 | `scripts/content_repo.py` | 查使用者的教材 repo：既有複習簡報、題庫、觀念與常見錯誤、108 課綱代碼，`prereq` 回推先備知識鏈（標出哪些是推測）；`--extra` 併上國小代碼表（`references/content-sources.md`） |
 | `scripts/classroom_kit.py` | 選用的第二來源：`math-classroom-kit` 的逐節上課教材（八上 1-1、2-2、2-3、3-1、3-2，九上 1-4、2-1、2-2）：投影片文字、選項與正解、各小題、教學備註、選擇題、作業（含附圖與課綱敘述）、評分規準（投影片與規準檔）、暖身、魔王戰題庫、步驟格鬥；課本原題只列標題（`references/content-sources.md`〈第二來源〉） |
 | `scripts/new_deck.py` | 產生教學頁骨架；`--ch-start 4` 指定章號、`--start-label 開始學習` 改封面按鈕、`--theme chalk` 黑板主題、`--mathjax-local` 讓數學式離線也能排版；目的地已有章節檔時拒絕覆寫 |
+| `scripts/bump_version.py` | 把 `index.html` 裡所有 `?v=` 一起換成新的版本字串（macOS 的 sed 不吃 GNU 寫法，不用 sed），並在 `.deck-stamp.json` 記下每個章節檔、共用檔的 SHA-256（`new_deck.py` 建立時也寫）；`verify_deck.js` 比雜湊判斷換版後有沒有再改，touch 檔案騙不過；`--dry-run` 只印不寫 |
 | `assets/deck/templates.js` | 二十個常用樣板：代數磚、直式除法、十字交乘、和的平方、平方差、根式切正方形、影子相似；數線、長條圖、直方圖、圓形圖、盒狀圖、機率樹狀圖、枚舉表、兩欄證明、尺規作圖、展開圖、三視圖、線段圖、國小分數條（`references/toolkit.md`〈常用樣板〉） |
-| `scripts/verify_deck.js` | 不開瀏覽器的全面檢查：欄位、`\( \)` 成對、每個滑桿每個值、`SV.plot` 每個參數值、`SV.lens` 每個鏡頭（有 `check` 就在開關 × 滑桿值的每種組合核對讀數）、資料夾裡的 `svg.js` 是不是缺函式的舊副本、角弧翻成外側大弧、樣板、`animation` 影片、總結頁連結、老師備忘 `teacherNote`、版面與 `?v=`，並逐段驗算範例裡的等號鏈（`--show-chains` 列出明細） |
-| `scripts/check_in_browser.py` | 用無頭 Chromium 逐頁截圖（預設 1280×760 再加 1024×768），抓 console 錯誤、空白右欄、右欄被裁切；鏡頭頁每個鏡頭與每個開關翻轉各截一張；實測抽籤、倒數計時面板與老師備忘（`tools-*.png`、`-note.png`） |
+| `scripts/verify_deck.js` | 不開瀏覽器的全面檢查：欄位、`\( \)` 成對、每個滑桿每個值、`SV.plot` 每個參數值、`SV.lens` 每個鏡頭（有 `check` 就在開關 × 滑桿值的每種組合核對讀數）、資料夾裡的共用檔是不是落後技能版本（檔頭 `deck-version`）、`svg.js` 是不是缺函式的舊副本、微軟正黑體缺字（只提醒）、角弧翻成外側大弧、樣板、`animation` 影片、總結頁連結、老師備忘 `teacherNote`、版面與 `?v=`，並逐段驗算範例裡的等號鏈（`--show-chains` 列出明細） |
+| `scripts/check_in_browser.py` | 用無頭 Chromium 逐頁截圖（預設 1280×760 再加 1024×768），抓 console 錯誤、空白右欄、右欄只剩控制列（忘了先 `draw()`）、右欄被裁切、工具列蓋住「放大」鈕；鏡頭頁每個鏡頭與每個開關翻轉各截一張；實測抽籤、倒數計時面板與老師備忘（`tools-*.png`、`-note.png`） |
 | `scripts/geometry_renderer.py` 等 | 幾何配圖，加上數線、統計圖、機率樹狀圖、三視圖、展開圖八種靜態圖；轉 PNG、插入 Word／PPT（`references/geometry.md`） |
 | `assets/deck/` | 引擎、樣式、`SV` 繪圖工具，以及新增的 `plot.js`（給算式就畫圖、參數變滑桿）、`lens.js`（一張圖多個重點鏡頭） |
 
-Python 一律用三個 Agent 共用的 `python-tools-python`（shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`）。`content_repo.py`、`new_deck.py` 用一般 `python3` 也可以。
+Python 一律用三個 Agent 共用的 `python-tools-python`（shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`）。`content_repo.py`、`new_deck.py`、`bump_version.py` 用一般 `python3` 也可以。
 
 ## 流程（A、B 模式）
 
@@ -231,7 +232,7 @@ Python 一律用三個 Agent 共用的 `python-tools-python`（shell 沒載入�
 4. **寫章節檔**：格式照 `references/page-spec.md`；圖形工具見 `references/toolkit.md`；每頁挑互動時看 `references/interaction-patterns.md`。第一次教的新觀念照 `references/lesson-flow.md` 的十階段排頁並在每頁標 `phase`，考前複習用其中五段；B 模式照 `references/one-problem.md` 排 3～6 頁。有 `code-animation-video` 做的解說影片時，用投影片的 `animation` 欄位嵌入（預設看完解答才解鎖）。要給上課老師的提醒寫進選填的 `teacherNote`（按 N 才顯示，不是保密）；工具列內建抽籤與倒數計時（`page-spec.md`〈老師備忘與課堂工具〉）。
 5. **驗算內容**：每個範例、每個圖上的數字都要自己算過；可計算的用 Python 或第二種方法再驗一次。圖上的讀數（角度、交點）一律從實際畫出來的線的座標算，`SV.lens` 有「保持平行」這類破壞條件開關時，給鏡頭寫 `check`（`references/toolkit.md`）。
 6. **檢查**：`node scripts/verify_deck.js <資料夾>` 必須全綠；再跑 `check_in_browser.py` 截圖，並**親自打開截圖看**每一頁（字有沒有擠、圖有沒有被裁、讀數是否正確）。
-7. **交付**：說清楚資料夾在哪、怎麼打開（`references/deploy.md`）、有幾頁、哪些頁有互動。要上網分享屬於對外發布，先問使用者。
+7. **交付**：交付或部署前，改過內容就跑 `python3 scripts/bump_version.py <資料夾>` 再跑一次 `verify_deck.js`（章節檔比 `index.html` 新時它會提醒）。說清楚資料夾在哪、怎麼打開（`references/deploy.md`）、有幾頁、哪些頁有互動。要上網分享屬於對外發布，先問使用者。
 
 C 模式直接照 `references/geometry.md`：寫規格 → 產生 → 打開 PNG 確認 → 交付或插入文件。
 
@@ -254,21 +255,21 @@ C 模式直接照 `references/geometry.md`：寫規格 → 產生 → 打開 PNG
 
 ## Gotchas
 
-- **改了任何 `chN.js` 就換掉 `index.html` 裡所有的 `?v=`**，否則瀏覽器讀到快取的舊檔，看起來像沒改到。
+- **改了任何 `chN.js` 或共用檔就換掉 `index.html` 裡所有的 `?v=`**（`scripts/bump_version.py`），否則瀏覽器讀到快取的舊檔，看起來像沒改到；`verify_deck.js` 發現章節檔或共用檔在上次換版後改過（比 `.deck-stamp.json` 的雜湊；沒有這個檔或 `?v=` 是手動換的才退回比檔案時間）會提醒。
 - `visual` 裡只能用 `h.querySelector`；用 `document.getElementById` 會跟其他頁同名的 id 打架。
 - `formula.tex` 裡不寫 `$$`；行內數學在 JS 字串裡寫 `\\( … \\)`（兩個反斜線）。
-- 右欄 `viewBox` 太高（超過 330，有控制列時超過 300）會被縮到看不清楚；寬高比低於 1.35 同樣會縮。
+- 右欄 `viewBox` 太高（超過 320，有控制列時超過 300）會被縮到看不清楚；寬高比低於 1.35 同樣會縮。
 - **學生端可以直接雙擊 `index.html`**（一般 Chrome、Edge、Safari 實測可用，加 `--mathjax-local` 後斷網也正常）。但 **Agent 自己驗證時一律起本機伺服器**：部分 Agent 的預覽面板在 `file://` 下只顯示靜態快照、不執行腳本，會誤判成壞掉。只改網址的 `#p=` 不會重新載入，要重新整理。
 - 有圓、垂直、全等這類幾何意義的 `SV.plot` 圖要等比例座標（有隱函數時預設已開）；否則圓會變成橢圓。
 - 幾何腳本的 `vertices` 是 y 往下的螢幕座標，照數學座標給會上下顛倒；圓上點的角度卻是逆時針為正。
-- 微軟正黑體沒有 ⁴～⁹ 上標、`∼`、`≈`，會變方框；這類符號用 MathJax 寫。
-- 版面是為筆電與投影（寬 1100px 以上）設計的。641～1080px（平板橫放、1024×768 投影機）改成上下排：兩欄各照內容高度排、整頁往下捲，圖限高到視窗的一半左右，所以右欄要往下捲才看得到；修正前這個寬度會把整張圖和控制列裁掉，`check_in_browser.py` 預設就會跑 1024×768 並抓「右欄內容被裁切」。手機（640px 以下）連兩個滑桿都可能被裁：要給學生用手機看，該頁只放一個滑桿或改用 `SV.stepper`，並用 `check_in_browser.py --mobile` 截圖確認。
+- 微軟正黑體沒有 ⁴～⁹ 上標、`∼`、`≈`、`⅔`，會變方框；這類符號用 MathJax 寫（`verify_deck.js` 會提醒，HTML 實體寫法也算，寫在 `\\( \\)` 裡的不算）。數學負號 `−` 在網頁上沒問題，不提醒（`references/toolkit.md`〈字型缺字〉）。
+- 版面是為筆電與投影（寬 1081px 以上，兩欄並排）設計的。641～1080px（平板橫放、1024×768 投影機）改成上下排：兩欄各照內容高度排、整頁往下捲，圖限高到視窗的一半左右，所以右欄要往下捲才看得到；修正前這個寬度會把整張圖和控制列裁掉，`check_in_browser.py` 預設就會跑 1024×768 並抓「右欄內容被裁切」。手機（640px 以下）工具列縮小靠右，投影片右側留一條工具列車道（`check_in_browser.py` 會抓工具列和放大鈕、控制列、圖、左欄左右重疊）；連兩個滑桿都可能被裁：要給學生用手機看，該頁只放一個滑桿或改用 `SV.stepper`，並用 `check_in_browser.py --mobile` 截圖確認。
 - 頂點會隨滑桿或拖曳移動的角，用 `SV.angleAt(頂點, 一邊上的點, 另一邊上的點, …)`；`SV.angle` 照給的順序逆時針畫，頂點一翻面就變成外側的大弧（`verify_deck.js` 會提醒）。真的要標優角時加 `{ reflex: true }`。
 - 控制列的 `<label>` 是 flex 排版：標籤文字裡放 `<sub>`、`<b>` 會被拆開（L₂ 變成「L 2」），把文字整段包進 `<span>`；會變寬的讀數（例如 90° → 120°）給 `.ival` 固定寬度，否則拖曳時控制列會左右跳。
-- 右欄右上角有引擎的「放大」浮動按鈕，自訂內容不要放在右上角。
+- 右欄右上角有引擎的「放大」浮動按鈕（手機寬度改在左上角，避開工具列），自訂內容不要放在這兩個角落。
 - `--mathjax-local` 只處理數學式；介面字型仍會嘗試連 Google Fonts，斷網時自動改用系統字型（console 會多一筆 `ERR_FAILED`，不影響使用）。
 - 照搬既有簡報頁時，記得把它用到的檔頭輔助函式（例如 `numline()`、`svg()`）一起搬，否則驗證器會報「未定義」。
-- 引擎、樣式、繪圖工具（`assets/deck/`）是所有教學頁共用的；要改就改這裡，再重新複製到各教學頁資料夾，不要只改某一份。改了 `verify_deck.js`、`svg.js` 或 `templates.js` 就跑 `node tests/run_verify_tests.js`；改了 Python 腳本或版面就跑 `python-tools-python -m unittest discover -s tests`（含實際開瀏覽器的版面測試）。
+- 引擎、樣式、繪圖工具（`assets/deck/`）是所有教學頁共用的；要改就改這裡，再重新複製到各教學頁資料夾，不要只改某一份。改了 `assets/deck/` 任何一個檔，就把那個檔第一行的 `deck-version` 換成當天日期，`verify_deck.js` 才認得出教學頁資料夾裡的舊副本。改了 `verify_deck.js`、`svg.js` 或 `templates.js` 就跑 `node tests/run_verify_tests.js`；改了 Python 腳本或版面就跑 `python-tools-python -m unittest discover -s tests`（含實際開瀏覽器的版面測試）。
 - 標題不放 `\\( \\)`：目錄與頂端麵包屑不排版數學式，標題裡的次方、根號用 Unicode（²、√）。
 - 解說影片放在教學頁資料夾內、用相對路徑、H.264 MP4、一律靜音（教學頁自己有文字）；預測頁不要放影片，免得先看到答案。
 - 驗證器對含 x 的展開、因式分解只代頁面上出現過的 x 值核對，可能放過錯的展開式；這類範例另外用 Python（sympy）驗一次。
@@ -286,7 +287,7 @@ C 模式直接照 `references/geometry.md`：寫規格 → 產生 → 打開 PNG
 ## 驗收
 
 - 資料夾可以用本機伺服器打開；`verify_deck.js` 全綠；`BROWSER_CHECK errors=0`（含 1024×768），截圖逐張看過。
-- 每頁都有 `sec`、`secName`、`title`、`points`、`visual`；每章至少 3～5 頁有互動，每個互動都回答一個問題。
+- 每頁都有 `sec`、`secName`、`title`、`points`、`visual`；每章至少 3～5 頁有互動（一章有 6 張以上內容頁卻不到 3 頁互動時 `verify_deck.js` 會提醒），每個互動都回答一個問題。
 - 範例與圖上的數字全部驗算過；課綱代碼來自 `curriculum_108.json`。
 - 沒有超出範圍的內容；「最常錯的幾件事」有具體錯誤來源。
 - 回報寫明：資料夾位置、開啟方式、頁數與互動頁數、引用了哪些題號或既有頁、還沒驗證到的部分。
@@ -308,6 +309,7 @@ AGENT_LAZYPACK_MATH_CONCEPT_PAGE_AGENTS_OPENAI_YAML_DEB9755D27
 # math-concept-page/assets/deck/engine.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/engine.js")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/engine.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_ENGINE_JS_CE442013B8'
+/* deck-version: 20261201（math-concept-page 共用檔版本；改了這個檔就換成當天日期，verify_deck.js 用它找出落後的副本） */
 /* ============================================================
    engine.js — 簡報導覽與渲染引擎
    讀取 window.DECK（各章 push 進來），攤平成投影片序列。
@@ -1278,6 +1280,7 @@ AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_INDEX_TEMPLATE_HTML_0FB0D3DC17
 # math-concept-page/assets/deck/lens.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/lens.js")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/lens.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_LENS_JS_D00F018769'
+/* deck-version: 20261201（math-concept-page 共用檔版本；改了這個檔就換成當天日期，verify_deck.js 用它找出落後的副本） */
 /* lens.js — 「同一張圖、多個重點鏡頭」元件（math-concept-page）
  *
  * 一張可以操作的圖（例如兩條平行線加一條截線），配上幾個重點鏡頭（同位角、內錯角、同側內角…）。
@@ -1382,6 +1385,7 @@ AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_LENS_JS_D00F018769
 # math-concept-page/assets/deck/plot.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/plot.js")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/plot.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_PLOT_JS_ABF94A14EA'
+/* deck-version: 20261201（math-concept-page 共用檔版本；改了這個檔就換成當天日期，verify_deck.js 用它找出落後的副本） */
 /* plot.js — 函數繪圖元件（math-concept-page）
  *
  * 寫法：visual: (h) => SV.plot(h, { exprs: ['y=a(x-h)^2+k'], params: { a: { min: -3, max: 3, value: 1 } } })
@@ -1424,6 +1428,12 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/plot.js" <<'AGENT_LAZY
       }
       if (/[A-Za-z]/.test(c)) {
         const rest = s.slice(i).toLowerCase();
+        // 別的繪圖工具（mathjs、Desmos）認得、這裡沒有的函數名：不擋就會被一個字母一個字母讀成參數相乘，畫出別的圖
+        const amb = rest.match(/^(asin|acos|atan)/);
+        if (amb) throw new Error('「' + amb[1] + '」意思不明：要 a 乘 ' + amb[1].slice(1) + ' 請寫 a*' + amb[1].slice(1) + '(…)；反三角函數不支援');
+        const uns = rest.match(/^(arcsin|arccos|arctan|sinh|cosh|tanh|sign|sgn|sec|csc|cot|cbrt|ceil|pow|min|max|log\d+)/);
+        if (uns) throw new Error('不支援 ' + uns[1] + '：可用的函數只有 ' + Object.keys(FUNCS).join('、') +
+          '（log 以 10 為底、ln 是自然對數）；次方寫 ^，取整數用 floor 或 round，最大最小值改寫成分段或 |x|');
         const name = NAMES.find((n) => rest.startsWith(n));      // 函數名優先（sin、sqrt），其餘字母一個一個讀
         if (name) { out.push({ t: FUNCS[name] ? 'fn' : 'const', v: name }); i += name.length; continue; }
         out.push({ t: 'id', v: c }); i++; continue;   // 單一字母＝變數或參數（ax 讀成 a·x）
@@ -1704,6 +1714,7 @@ AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_PLOT_JS_ABF94A14EA
 # math-concept-page/assets/deck/style.css
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/style.css")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/style.css" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_STYLE_CSS_290054A099'
+/* deck-version: 20261201（math-concept-page 共用檔版本；改了這個檔就換成當天日期，verify_deck.js 用它找出落後的副本） */
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 
 :root {
@@ -2242,18 +2253,27 @@ svg .dim { fill: var(--muted); }
   .body { grid-template-columns: 1fr; }
   .toc { position: fixed; inset: 62px 0 0 0; z-index: 30; width: min(320px, 86vw); border-right: 1px solid var(--line); transform: translateX(-105%); transition: transform 0.25s ease; background: var(--toc-solid, #fff); }
   .toc.open { transform: none; box-shadow: var(--shadow); }
-  .slide { grid-template-columns: 1fr; overflow-y: auto; }
+  .slide { grid-template-columns: minmax(0, 1fr); overflow-y: auto; min-width: 0; max-width: 100%; }   /* minmax(0,…)：很寬的表格或公式卡不會把整頁撐出畫面、鑽到工具列底下 */
+  .slide-visual, .visual-host { min-width: 0; max-width: 100%; }
+  .visual-host { overflow-x: auto; }
   .slide-info { overflow: visible; }
   .slide-visual { overflow: visible; }
 }
 /* 641～1080 寬（平板橫放、1024×768 投影機）上下排：兩列各取內容高度、整頁往下捲，
    不再把右欄擠成剩下的一小條；圖限高，讓「圖＋鏡頭鈕＋控制列」不必縮小就放得下 */
 @media (min-width: 641px) and (max-width: 1080px) {
+  .stage { padding-right: 86px; }   /* 這個寬度整頁往下捲，右欄「放大」鈕會捲到工具列下方：同樣留出工具列車道 */
   .slide { grid-template-rows: max-content max-content; align-content: start; }
   .visual-host svg, .slide-visual:has(.ictrl) .visual-host svg { max-height: 52vh; }
 }
 @media (max-width: 640px) {
   .stage { padding: 12px 12px 0; }
+  .vis-zoom { right: auto; left: 10px; }   /* 放大鈕放左上角，離工具列遠一點 */
+  /* 手機：工具列縮小並靠右貼邊，投影片右側留出一條工具列車道，要點、圖與控制列都不會被蓋住 */
+  .stage { padding-right: 58px; }
+  .dock { right: 4px; padding: 6px 4px; gap: 4px; border-radius: 14px; }
+  .dbtn { width: 36px; height: 36px; border-radius: 10px; }
+  .dbtn svg { width: 19px; height: 19px; }
   .slide { padding: 20px; gap: 18px; }
   .nav-btn { padding: 10px 14px; font-size: 14px; }
 }
@@ -2401,6 +2421,7 @@ AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_STYLE_CSS_290054A099
 # math-concept-page/assets/deck/svg.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/svg.js")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/svg.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_SVG_JS_A30F30CD60'
+/* deck-version: 20261201（math-concept-page 共用檔版本；改了這個檔就換成當天日期，verify_deck.js 用它找出落後的副本） */
 /* ============================================================
    SV：共用 SVG 幾何工具（皆回傳 SVG 字串片段）
    座標：一般繪圖與 SV.plane 用螢幕座標（y 向下）；只有 angle／pt／rightAngle 的角度用數學慣例（0° 朝右、逆時針為正），helper 內部自動翻轉。
@@ -2610,6 +2631,7 @@ AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_SVG_JS_A30F30CD60
 # math-concept-page/assets/deck/templates.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_TEMPLATES_JS_33BE72D047'
+/* deck-version: 20261201（math-concept-page 共用檔版本；改了這個檔就換成當天日期，verify_deck.js 用它找出落後的副本） */
 /* templates.js — 常用數學視覺化樣板（math-concept-page 新增）
  *
  * 每個樣板都是 SV 上的一個函式，寫法和 SV.plot 一樣：visual: (h) => SV.algebraTiles(h, { … })
@@ -3442,7 +3464,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js" <<'AGENT
       } else if (k >= 0) {
         const range = `${fmt(edges[k])}～${fmt(edges[k + 1])}`;
         read = view === 'histogram'
-          ? `第 ${k + 1} 組 ${range}（含 ${fmt(edges[k])}、不含 ${fmt(edges[k + 1])}）：次數 ${counts[k]}${unit}、相對次數 ${frH(counts[k], tot)} ≈ ${pctS(counts[k], tot)}、累積次數 ${cum[k]}${unit}`
+          ? `第 ${k + 1} 組 ${range}（含 ${fmt(edges[k])}、不含 ${fmt(edges[k + 1])}）：次數 ${counts[k]}${unit}、相對次數 ${frH(counts[k], tot)} 約 ${pctS(counts[k], tot)}、累積次數 ${cum[k]}${unit}`
           : `未滿 ${fmt(edges[k + 1])} 的有 ${cum[k]}${unit}（累積次數），占全部 ${tot}${unit} 的 ${pctS(cum[k], tot)}（累積相對次數）`;
       } else read = `共 ${tot}${unit}`;
       paint(h, id, defs, st, wrap(vb, g), read);
@@ -3499,7 +3521,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js" <<'AGENT
         g += txt(lx + 20, y, `${cats[i]} ${fmt(val)}${unit} ${pctS(val, tot)} ${tot ? fmt(val / tot * 360, 1) : 0}°`, { fs: 11.5, a: 'start', c: on ? C.red : C.ink, fw: on ? 900 : 700 });
       });
       const read = ei >= 0 && tot
-        ? `${cats[ei]}：${fmt(st.v)} ÷ ${fmt(tot)} ≈ ${pctS(st.v, tot)}，圓心角 ＝ ${frH(fmt(st.v), fmt(tot))} × 360° ≈ ${fmt(st.v / tot * 360, 1)}°（全部的圓心角加起來是 360°）`
+        ? `${cats[ei]}：${fmt(st.v)} ÷ ${fmt(tot)} 約 ${pctS(st.v, tot)}，圓心角 ＝ ${frH(fmt(st.v), fmt(tot))} × 360° 約 ${fmt(st.v / tot * 360, 1)}°（全部的圓心角加起來是 360°）`
         : '每一類的圓心角 ＝ 它占全部的比例 × 360°';
       paint(h, id, defs, st, wrap(vb, g), read);
     }
@@ -4040,7 +4062,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js" <<'AGENT
         { pts: [[0, H], [s1, H], [top[0], H + top[1]]], parent: 0, hinge: [[0, H], [s1, H]], fold: 90 },
         { pts: [[0, 0], [s1, 0], [top[0], -top[1]]], parent: 0, hinge: [[0, 0], [s1, 0]], fold: 90 },
       ], dims: [[[s1 + s3, 0], [s1 + s3, H], fmt(H)]],
-      area: `表面積 ＝ 2 × 底面積 ＋ 底面周長 × 高 ＝ 2 × ${fmt(tri)} ＋ ${fmt(pr)} × ${fmt(H)} ${Number.isInteger(+(2 * tri + pr * H).toFixed(6)) ? '＝' : '≈'} ${fmt(2 * tri + pr * H)}` };
+      area: `表面積 ＝ 2 × 底面積 ＋ 底面周長 × 高 ＝ 2 × ${fmt(tri)} ＋ ${fmt(pr)} × ${fmt(H)} ${Number.isInteger(+(2 * tri + pr * H).toFixed(6)) ? '＝' : '約'} ${fmt(2 * tri + pr * H)}` };
     }
     if (o.solid === 'squarePyramid') {
       const a = pos(o.a ?? 4, 'a'), s = pos(o.s ?? 4, 's（斜高）');
@@ -4063,7 +4085,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js" <<'AGENT
         { pts: [B, Cc, reflect2(A, B, Cc)], parent: 0, hinge: [B, Cc], fold },
         { pts: [Cc, A, reflect2(B, Cc, A)], parent: 0, hinge: [Cc, A], fold },
       ], dims: [[A, B, fmt(a)]],
-      area: `表面積 ＝ 4 個正三角形 ＝ 4 × (√3 ÷ 4) × ${fmt(a)}² ≈ ${fmt(Math.sqrt(3) * a * a)}` };
+      area: `表面積 ＝ 4 個正三角形 ＝ 4 × (√3 ÷ 4) × ${fmt(a)}² 約 ${fmt(Math.sqrt(3) * a * a)}` };
     }
     throw new Error(`solidNet：solid「${o.solid}」不支援（cube、cuboid、triPrism、squarePyramid、tetrahedron、cylinder、cone）`);
   }
@@ -4177,7 +4199,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js" <<'AGENT
       const ex = pA[0] - cx, ey = pA[1] - cy, eL = Math.hypot(ex, ey) || 1;
       let lnx = ey / eL, lny = -ex / eL; if (lny > 0) { lnx = -lnx; lny = -lny; }   // 母線左邊那條邊的外側
       g += txt((cx + pA[0]) / 2 + lnx * 13, (cy + pA[1]) / 2 + lny * 13 + 4, `l＝${fmt(l)}`, { fs: 12.5, c: C.blue }) + txt(cx + r * sc + 6, cy + R + r * sc + 5, `r＝${fmt(r)}`, { fs: 12.5, c: '#9a3412', a: 'start' });
-      const read = `扇形的弧長 ＝ 底圓周長，所以圓心角 ＝ 360° × r ÷ l ＝ 360° × ${fmt(r)} ÷ ${fmt(l)} ${Number.isInteger(+th.toFixed(6)) ? '＝' : '≈'} ${fmt(th, 1)}°｜側面積 πrl ＝ ${pi(r * l)}，表面積 ＝ ${pi(r * r)} ＋ ${pi(r * l)} ＝ ${pi(r * r + r * l)}`;
+      const read = `扇形的弧長 ＝ 底圓周長，所以圓心角 ＝ 360° × r ÷ l ＝ 360° × ${fmt(r)} ÷ ${fmt(l)} ${Number.isInteger(+th.toFixed(6)) ? '＝' : '約'} ${fmt(th, 1)}°｜側面積 πrl ＝ ${pi(r * l)}，表面積 ＝ ${pi(r * r)} ＋ ${pi(r * l)} ＝ ${pi(r * r + r * l)}`;
       return [g, read];
     });
     function finish(make) {
@@ -4775,13 +4797,13 @@ python3 -m http.server 8890 --directory <教學頁資料夾>     # 再開 http:/
 上線等於公開內容，照全域規則屬於 C 級：先跟使用者確認站名與要放的內容，才執行。
 
 - 這個環境的標準路線是 `netlify-deploy` skill（它負責登入、建站、部署與驗收）。教學頁是純靜態資料夾，直接把資料夾交給它。
-- 其他靜態主機（Cloudflare Pages、GitHub Pages）也可以，但要使用者指定，並確認帳號與權限。
+- 其他靜態主機（Cloudflare Pages、GitHub Pages）也可以，但要使用者指定，並確認帳號與權限。GitHub Pages 用私人 repo 要付費方案，免費帳號只能從公開 repo 發布，等於教材原始檔也公開。
 
 部署時的坑：
 - Netlify 的 `--prod` 在部分帳號會回 403；改用「先部署草稿、再把那次部署設為正式版」的兩段式。
 - 環境變數裡的 `NETLIFY_AUTH_TOKEN` 或 `CLOUDFLARE_API_TOKEN` 會蓋過 CLI 自己的登入身分，出現 Project not found 時先查這兩個變數。
 - Cloudflare Pages 第一次部署後幾十秒內可能回 522，等一下再看，不要重複部署。
-- 每次改內容都要換 `index.html` 的 `?v=`，否則學生的瀏覽器會繼續用舊檔。
+- 每次改內容都要換 `index.html` 的 `?v=`（`python3 scripts/bump_version.py <資料夾>`），否則學生的瀏覽器會繼續用舊檔。部署完用 `curl -s <網址> | grep -o 'engine.js?v=[0-9A-Za-z]*'` 看線上版本字串是不是剛換的那個。
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_DEPLOY_MD_C715860B3D
 
 # math-concept-page/references/elementary.md
@@ -4863,6 +4885,8 @@ python-tools-python scripts/insert_to_docx.py out/fig/manifest.json 講義.docx 
 python-tools-python scripts/insert_to_pptx.py out/fig/manifest.json 簡報.pptx --output 簡報_有圖.pptx
 ```
 
+要 PNG 時，任何一張圖四種轉檔方式都失敗就算失敗（結束碼 1，`manifest.json` 那張標 `error`），SVG 仍會留著。
+
 規格檔的外層：
 
 ```json
@@ -4871,6 +4895,8 @@ python-tools-python scripts/insert_to_pptx.py out/fig/manifest.json 簡報.pptx 
 ```
 
 `svg_to_image.py` 依序試 cairosvg → rsvg-convert → playwright（Chromium）→ LibreOffice，第一個成功就用，並印出用了哪一個。dpi 192 會輸出兩倍大的 PNG，印刷比較清楚。
+
+`canvas` 尺寸：試卷、講義的小附圖照題目需要給（例如 280×220）；要放進簡報的圖，`canvas` 給 360×280 左右，投影時線條和標籤才夠大，插進 16:9 投影片也留得下標題。
 
 ## 八種圖與主要參數
 
@@ -5252,8 +5278,8 @@ visual: (h) => {
 
 ## 版面上限
 
-- 右欄 `viewBox` 寬 400～460、高 260～330，寬高比至少 1.35（超過 1.6 也可以，只是圖會比較扁）；有控制列的頁高度 300 以內。
-- 右欄右上角約 90×40 像素是引擎的「放大」按鈕，圖的重點不要放在那裡；`SV.plot` 可以給 `pad: { t: 44 }` 讓出空間。
+- 右欄 `viewBox` 寬 400～460、高 260～320（驗證器超過 320 就提醒），寬高比至少 1.35（超過 1.6 也可以，只是圖會比較扁）；有控制列的頁高度 300 以內。
+- 右欄右上角約 90×40 像素是引擎的「放大」按鈕（手機寬度在左上角），圖的重點不要放在那裡；`SV.plot` 可以給 `pad: { t: 44 }` 讓出空間。
 - 左欄舒服的量：標題兩行內（約 20 字）、公式一行、要點三條、範例題目兩行。標題寫成一句可以背的話，太長就把細節移到要點。
 - 同一個 `phase` 可以連用兩頁（例如「關鍵觀念」拆成兩頁）。
 - 節次編號：知道學生用哪個版本的課本就照課本；不知道就照教材 repo 的版本，並在回報寫明。
@@ -5264,7 +5290,7 @@ visual: (h) => {
 - 一頁對應課綱的一個概念或一種題型。整章做時每節 4～8 頁、一章 12～20 頁；只做一節（例如只做 4-1）時 6～12 頁，不必湊滿一章的頁數。
 - 章內順序：定義 → 性質或公式 → 反過來用（判別）→ 常見題型 → 最常錯的幾件事（✗／✓ 對照）。
 - **第一次教的新觀念**（上課投影、學生自學）改用 `lesson-flow.md` 的十階段：提取練習 → 預測 → 具體操作 → 圖式連結 → 工作範例 → 半完成範例 → 隨堂練習 → 錯誤分析 → 交錯練習 → 出場券，最後一頁放本節總結。**考前複習**只用其中五段（提取練習、工作範例、錯誤分析、交錯練習、本節總結）；**一題教學**用 `one-problem.md` 的精簡 5 頁。
-- 每章至少 3～5 頁有互動（`ictrl`、`stepper`、`plot` 或 `lens`）。
+- 每章至少 3～5 頁有互動（`ictrl`、`stepper`、`plot` 或 `lens`）；一章 6 張內容頁以上卻不到 3 頁互動時驗證器會提醒。
 
 ## 範例的等號鏈會被驗算
 
@@ -5351,7 +5377,7 @@ node scripts/verify_deck.js <資料夾> --forbid "判別式,斜率"
 
 ## 改完必做
 
-1. `index.html` 裡所有 `?v=` 一起換成新的版本字串，不然瀏覽器會讀到舊檔。
+1. `index.html` 裡所有 `?v=` 一起換成新的版本字串，不然瀏覽器會讀到舊檔：`python3 scripts/bump_version.py <資料夾>`。它會在 `.deck-stamp.json` 記下檔案雜湊，驗證器看到換版後又改過的檔就提醒（沒有這個檔時退回比檔案時間）。`.deck-stamp.json` 跟著資料夾一起帶走、部署都沒關係。
 2. `node scripts/verify_deck.js <資料夾>` 全綠：它會執行每一頁的 `visual()`、把每個滑桿從最小拖到最大、掃過 `SV.plot` 每個參數值與 `SV.lens` 每個鏡頭。
 3. 範例題親手算過；數字題用第二種方法或 Python 驗算。驗證器的等號鏈驗算只是第二道保險，抓不到「寫對的算式解錯的題目」。
 4. 有 `animation` 或總結頁時，跑 `check_in_browser.py`：它會確認影片載得到、按「顯示解答」會解鎖、總結頁的卡片點得過去。它也會實測課堂工具（面板開關、在畫面內、抽籤不重複、計時時間到有提示）與老師備忘（沒按 N 不出現、按 N 出現），手機版加 `--mobile` 再跑一次。
@@ -5430,7 +5456,7 @@ visual: (h) => SV.plot(h, {
 ```
 
 - 支援 `y=f(x)`、`x=g(y)`、隱函數（`x^2+y^2=r^2`、`2x+3y=6`）；沒有等號就當成 `y=…`。
-- 可用 `+ - * / ^`、括號、`|x|`、`sqrt()`／`√`、`sin cos tan abs log ln exp floor round`、`pi`／`π`、`²`、`³`。
+- 可用 `+ - * / ^`、括號、`|x|`、`sqrt()`／`√`、`sin cos tan abs log ln exp floor round`、`pi`／`π`、`²`、`³`。和 mathjs、Desmos 不同的地方：`log` 是以 10 為底（自然對數寫 `ln`）；`e` 當成參數、不是常數；`asin`、`acos`、`atan` 會被擋下（要 a 乘 sin 寫 `a*sin(x)`）；`arcsin`、`arccos`、`arctan`、`sinh`、`cosh`、`tanh`、`sign`、`sgn`、`sec`、`csc`、`cot`、`cbrt`、`ceil`、`pow`、`min`、`max`、`log2`、`log10` 這類名稱（有沒有括號都一樣）不支援，`verify_deck.js` 會直接報算式無法解析，不會默默拆成參數相乘。
 - `nonzero: true` 讓拖到 0 時自動跳開（例如二次項係數）。
 - 斷點（`1/x`）會自動分段，不會連出一條假直線。
 
@@ -5655,8 +5681,122 @@ SV.barModel(h, { bars: [{ label: '妹妹', parts: [{ u: 1 }] }, { label: '姊姊
 
 ## 字型缺字
 
-微軟正黑體沒有 ⁴～⁹ 上標、`∼`、`≈`、`⅔`，會變方框。可以放心用的有 `²` `³` `°` `∠` `△` `≦` `≧` `√` `×`。其他次方一律寫成 MathJax，或寫「10 的 7 次方」。
+微軟正黑體沒有 ⁴～⁹ 上標、`∼`、`≈`、`⅔`，會變方框。可以放心用的有 `²` `³` `°` `∠` `△` `≦` `≧` `√` `×`。其他次方一律寫成 MathJax，或寫「10 的 7 次方」。`verify_deck.js` 掃要點、標題、範例與圖裡的文字，用到這些字會提醒（寫在 `\\( \\)` 或公式卡 `tex` 裡的交給 MathJax，不算）；樣板的讀數用「約」不用 `≈`。HTML 實體寫法（`&asymp;`、`&#8308;`）也會被抓到。數學負號 `−` 不提醒：網頁上瀏覽器會自動找別的字型補上，`SV.plot` 的讀數也用它；只有 `geometry_renderer.py` 轉 PNG 時沒有補字，程式會自動換成 `-`（`geometry.md`）。
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_TOOLKIT_MD_CC4C241CC2
+
+# math-concept-page/scripts/bump_version.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/scripts/bump_version.py")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/bump_version.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_SCRIPTS_BUMP_VERSION_PY_0084AC8D45'
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""bump_version.py — 把教學頁 index.html 裡所有 ?v= 換成同一個新版本字串。
+
+改了 chN.js 或共用檔（engine.js、style.css…）卻沒換 ?v=，學生的瀏覽器會繼續用快取的舊檔。
+用法：
+  python3 scripts/bump_version.py <教學頁資料夾>              # 換成現在時間 YYYYmmddHHMMSS
+  python3 scripts/bump_version.py <教學頁資料夾> --version 20261201b
+  python3 scripts/bump_version.py <教學頁資料夾> --dry-run    # 只印出會怎麼換，不寫檔
+
+換完會寫 <教學頁資料夾>/.deck-stamp.json：這次的版本字串與每個章節檔、共用檔的 SHA-256。
+verify_deck.js 用它判斷「換過 ?v= 之後內容有沒有再改」，不靠檔案時間（touch 一下 index.html 騙不過）。
+
+結束碼：0 已換（或 --dry-run 印完）；1 index.html 裡沒有任何 ?v=，或 --version 和現在的一樣；
+2 用法錯、找不到 index.html 或版本字串不合法。
+macOS 內建的 sed 不吃 GNU 的 `sed -i "s/…/"` 寫法，所以用這支腳本，不用 sed。
+"""
+import re
+import sys
+import json
+import hashlib
+import argparse
+from datetime import datetime
+from os import path, replace, listdir
+
+PATTERN = re.compile(r'\?v=([0-9A-Za-z]+)')
+STAMP = '.deck-stamp.json'
+SHARED = ('engine.js', 'style.css', 'svg.js', 'plot.js', 'lens.js', 'templates.js')
+
+
+def tracked_files(deck):
+    """要記雜湊的檔：chN.js 與共用檔（verify_deck.js 用同一份清單）。"""
+    chs = sorted(f for f in listdir(deck) if re.fullmatch(r'ch\d+\.js', f))
+    return [f for f in chs + list(SHARED) if path.isfile(path.join(deck, f))]
+
+
+def file_hashes(deck):
+    out = {}
+    for f in tracked_files(deck):
+        with open(path.join(deck, f), 'rb') as fh:
+            out[f] = hashlib.sha256(fh.read()).hexdigest()
+    return out
+
+
+def write_stamp(deck, version):
+    tmp = path.join(deck, STAMP + '.tmp')
+    with open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump({'v': version, 'files': file_hashes(deck)}, fh, ensure_ascii=False, indent=1, sort_keys=True)
+    replace(tmp, path.join(deck, STAMP))
+
+
+def new_version(old_versions, given=None, now=None):
+    if given is not None:
+        return given
+    base = (now or datetime.now()).strftime('%Y%m%d%H%M%S')
+    # 同一秒內連跑：接在這一秒用過的最大字尾之後（a、b、c…），不會繞回更早用過、瀏覽器可能還快取著的字串
+    used = [o[len(base):] for o in old_versions if o.startswith(base)]
+    if not used:
+        return base
+    last = max(used, key=lambda s: (len(s), s))
+    if not last:
+        return base + 'a'
+    if last[-1] == 'z':
+        return base + last + 'a'
+    return base + last[:-1] + chr(ord(last[-1]) + 1)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description='把教學頁 index.html 的 ?v= 一起換成新的版本字串')
+    p.add_argument('deck', help='教學頁資料夾（裡面有 index.html）')
+    p.add_argument('--version', help='指定新版本字串（只能用英文字母與數字）；預設用現在時間')
+    p.add_argument('--dry-run', action='store_true', help='只印出會怎麼換，不寫檔')
+    a = p.parse_args(argv)
+
+    idx = path.join(a.deck, 'index.html')
+    if not path.isfile(idx):
+        print('找不到 %s' % idx, file=sys.stderr)
+        return 2
+    if a.version is not None and not re.fullmatch(r'[0-9A-Za-z]+', a.version):
+        print('--version 只能用英文字母與數字（verify_deck.js 也只認這種）：%r' % a.version, file=sys.stderr)
+        return 2
+
+    with open(idx, encoding='utf-8', newline='') as fh:
+        html = fh.read()
+    olds = sorted(set(PATTERN.findall(html)))
+    if not olds:
+        print('%s 裡沒有任何 ?v=，沒有東西可換（用 new_deck.py 產生的 index.html 都有）' % idx, file=sys.stderr)
+        return 1
+    if a.version is not None and set(olds) == {a.version}:
+        print('--version %s 和現在的 ?v= 一樣，等於沒換；給一個新的字串，或不給 --version 用現在時間' % a.version,
+              file=sys.stderr)
+        return 1
+    v = new_version(set(olds), a.version)
+    count = len(PATTERN.findall(html))
+    if a.dry_run:
+        print('DRY-RUN %s：%d 處 ?v=%s → ?v=%s' % (idx, count, ','.join(olds), v))
+        return 0
+    out = PATTERN.sub('?v=' + v, html)
+    tmp = idx + '.tmp'
+    with open(tmp, 'w', encoding='utf-8', newline='') as fh:
+        fh.write(out)
+    replace(tmp, idx)
+    write_stamp(a.deck, v)
+    print('BUMPED %s：%d 處 ?v=%s → ?v=%s（雜湊記在 %s）' % (idx, count, ','.join(olds), v, STAMP))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_SCRIPTS_BUMP_VERSION_PY_0084AC8D45
 
 # math-concept-page/scripts/check_in_browser.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/scripts/check_in_browser.py")"
@@ -5670,9 +5810,11 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/check_in_browser.py" <<'AG
                                                  [--viewport 1024x768 ...]
 
 做的事：
-  1. 在 127.0.0.1 隨機埠起一個靜態伺服器（結束時一定關掉）
+  1. 在 127.0.0.1 隨機埠起一個靜態伺服器（本程序內、連線佇列 128，機器忙也不會重設連線；結束時一定關掉）
   2. 逐頁開 index.html#p=<i>（重新載入），等 MathJax 與互動畫完後截圖 page-<i>.png
-  3. 收集 console error、未捕捉例外、「視覺載入失敗」字樣、右欄是空的頁
+  3. 收集 console error、未捕捉例外、「視覺載入失敗」字樣、右欄是空的頁；
+     （math-concept-page 新增）右欄只有控制列、沒有任何看得見的圖或文字（visual() 忘了先 draw()）；
+     右側浮動工具列和「放大」鈕、控制列、右欄的圖、左欄左右重疊（捲動時會被蓋住）
   4. （math-concept-page 新增）有 animation 的頁：影片元素存在、能載入、靜音、封面圖載得到；
      按「顯示解答」會解鎖，解鎖後實際顯示影片並另存 page-<i>-anim.png。
      重點總結頁：每張卡片連得到，點第一張會跳到對應的頁。
@@ -5694,19 +5836,32 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/check_in_browser.py" <<'AG
 截圖要自己打開看：這支腳本只抓「壞掉」，抓不到「醜」或「講錯」。
 """
 import argparse
-import socket
-import subprocess
 import sys
-import time
 from pathlib import Path
 
 
-def free_port():
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    port = s.getsockname()[1]
-    s.close()
-    return port
+def start_server(deck):
+    """在本程序裡起靜態伺服器（127.0.0.1、隨機埠），回傳 (server, port)。
+
+    不用 `python -m http.server`：它的連線佇列只有 5，機器很忙時 Chromium 同時開好幾條連線，
+    多出來的被作業系統重設（ERR_CONNECTION_RESET），章節檔或 engine.js 沒載到，整頁停在封面，
+    課堂工具的按鈕就「看不到」（2026-12-01 八份同時跑重現）。這裡把佇列開到 128，綁好埠才回傳，也不用固定等 0.8 秒。
+    """
+    import functools
+    import threading
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    class Server(ThreadingHTTPServer):
+        request_queue_size = 128
+        daemon_threads = True
+
+    srv = Server(("127.0.0.1", 0), functools.partial(Quiet, directory=str(deck)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, srv.server_address[1]
 
 
 # ---------- math-concept-page 新增：解說影片與重點總結頁 ----------
@@ -5850,6 +6005,43 @@ def inside(b):
     return b and b["l"] >= -1 and b["t"] >= -1 and b["r"] <= b["w"] + 1 and b["b"] <= b["h"] + 1 and b["sw"] <= b["w"] + 1
 
 
+# math-concept-page 新增：按鈕看不到時說清楚當下的狀態（教學頁有沒有進入簡報、按鈕與工具列的樣式），方便查原因
+BTN_STATE_JS = """(sel) => {
+  const st = (e) => { if (!e) return '不存在'; const c = getComputedStyle(e), r = e.getBoundingClientRect();
+    return `display=${c.display} visibility=${c.visibility} 尺寸=${Math.round(r.width)}×${Math.round(r.height)}`; };
+  const app = document.getElementById('app');
+  return `按鈕 ${st(document.querySelector(sel))}；工具列 ${st(document.getElementById('dock'))}；` +
+    `簡報畫面${app && !app.classList.contains('hidden') ? '已顯示' : '還沒顯示（停在封面）'}；DECK ${(window.DECK || []).length} 章`;
+}"""
+
+
+def wait_ready(page, timeout=15000):
+    """等教學頁真的進入簡報（#app 顯示、工具列有尺寸）。機器很忙時 a.wait 的固定等待可能不夠。"""
+    try:
+        page.wait_for_function(
+            "() => { const a = document.getElementById('app'), d = document.getElementById('dock');"
+            " return a && !a.classList.contains('hidden') && d && d.getBoundingClientRect().width > 0; }",
+            timeout=timeout)
+        return True
+    except Exception:
+        return False
+
+
+def click_visible(page, sel, what, label, problems, timeout=10000):
+    """等按鈕可見再點；逾時或點不到就寫進問題清單並回傳 False，不讓整支腳本 traceback。"""
+    try:
+        page.wait_for_selector(sel, state="visible", timeout=timeout)
+        page.click(sel, timeout=timeout)
+        return True
+    except Exception as e:
+        try:
+            state = page.evaluate(BTN_STATE_JS, sel)
+        except Exception:
+            state = "讀不到頁面狀態"
+        problems.append(f"[{label}] {what}看不到或點不到（等了 {timeout // 1000} 秒；{state}；{type(e).__name__}）")
+        return False
+
+
 def check_tools(page, label, suffix, out, problems, notes, shots):
     """課堂工具：面板開關、在畫面內、不推動投影片；抽籤不重複；計時時間到有提示。"""
     if not page.evaluate("() => !!(document.querySelector('#dkDraw') || document.querySelector('#dkTimer'))"):
@@ -5860,7 +6052,8 @@ def check_tools(page, label, suffix, out, problems, notes, shots):
             continue
         if visible_box(page, sel):
             problems.append(f"[{label}] {name}面板沒按按鈕就顯示")
-        page.click(btn)
+        if not click_visible(page, btn, f"工具列的{name}按鈕", label, problems):
+            continue
         page.wait_for_timeout(250)
         b = visible_box(page, sel)
         if not b:
@@ -6029,6 +6222,56 @@ def viewports(a):
     return [(390, 844)] if a.mobile else [(1280, 760), (1024, 768)]
 
 
+# math-concept-page 新增：右欄有控制列，控制列以外卻沒有任何看得見的東西（忘了先 draw()）。
+# 看實際畫出來的元素：svg／img／canvas／video／table、有底色或邊框或背景圖的方塊（div 色塊圖也算圖）、或直接寫的文字。
+CTRL_ONLY_JS = """(() => [...document.querySelectorAll('#slide .visual-host')].filter((h) => h.offsetParent).some((h) => {
+  if (!h.querySelector('.ictrl')) return false;
+  const seen = (e) => {
+    if (e.closest('.ictrl') || e.querySelector('.ictrl')) return false;
+    const r = e.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return false;
+    if (/^(svg|img|canvas|video|table)$/i.test(e.tagName)) return true;
+    const cs = getComputedStyle(e);
+    if (cs.visibility === 'hidden' || cs.opacity === '0') return false;
+    if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none' || parseFloat(cs.borderTopWidth) > 0) return true;
+    return [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+  };
+  const hostText = [...h.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+  return !hostText && ![...h.querySelectorAll('*')].some(seen);
+}))()"""
+
+# math-concept-page 新增：工具列是 fixed，只要和投影片裡的東西左右重疊，整頁往下捲時總會在某個位置蓋住它。
+# 看「放大」鈕、控制列、右欄的圖與左欄（標題、要點、範例）；回傳 [[名稱, 重疊像素], …]
+DOCK_COVER_JS = """(() => {
+  const d = document.getElementById('dock');
+  if (!d || getComputedStyle(d).display === 'none') return [];
+  const a = d.getBoundingClientRect();
+  if (!a.width) return [];
+  const groups = [['「放大」按鈕', '#slide .vis-zoom'], ['控制列', '#slide .ictrl'], ['右欄的圖', '#slide .visual-host svg'],
+                  ['左欄（標題、要點、範例）', '#slide .slide-info']];
+  const out = [];
+  for (const [name, sel] of groups) {
+    let worst = 0;
+    document.querySelectorAll(sel).forEach((e) => {
+      if (!e.getClientRects().length) return;
+      const b = e.getBoundingClientRect();
+      if (!b.width || !b.height) return;
+      // 只算看得到的部分：被右欄或整頁的捲動框裁掉的地方不會被工具列蓋住
+      let left = b.left, right = b.right;
+      for (const box of [e.closest('.visual-host'), document.getElementById('slide')]) {
+        if (!box || box === e) continue;
+        const c = box.getBoundingClientRect();
+        left = Math.max(left, c.left); right = Math.min(right, c.right);
+      }
+      if (right <= left) return;
+      worst = Math.max(worst, Math.min(a.right, right) - Math.max(a.left, left));
+    });
+    if (worst > 1) out.push([name, Math.round(worst)]);
+  }
+  return out;
+})()"""
+
+
 def check_clip(page, i, label, problems):
     info = page.evaluate(CLIP_JS)
     if info and info["clipped"]:
@@ -6081,12 +6324,9 @@ def main():
 
     from playwright.sync_api import sync_playwright
 
-    port = free_port()
-    srv = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1",
-                            "--directory", str(deck)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    srv, port = start_server(deck)
     problems, shots, notes = [], [], []
     try:
-        time.sleep(0.8)
         base = f"http://127.0.0.1:{port}/index.html"
         with sync_playwright() as p:
             browser = p.chromium.launch()
@@ -6117,6 +6357,11 @@ def main():
                         " return hs.length && hs.every(h=>!h.innerHTML.trim()); })()")
                     if empty:
                         problems.append(f"p={i} [{label}] 右欄是空的")
+                    elif page.evaluate(CTRL_ONLY_JS):                          # math-concept-page 新增
+                        problems.append(f"p={i} [{label}] 右欄只有控制列、沒有圖：visual() 裡最後要先呼叫一次 draw()（或圖的容器沒有寫進內容）")
+                    for name, px in page.evaluate(DOCK_COVER_JS):                # math-concept-page 新增
+                        problems.append(f"p={i} [{label}] 右側工具列和{name}左右重疊 {px}px，捲動時會蓋住："
+                                        "教學頁資料夾的 style.css 是舊版就從技能 assets/deck/ 複製新版")
                     wide = page.evaluate(
                         "(() => [...document.querySelectorAll('.formula, .fbox, mjx-container[display=\"true\"]')]"
                         ".filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 4).length)()")
@@ -6147,15 +6392,19 @@ def main():
                 page.goto(f"{base}#p={min(1, total - 1)}")
                 page.reload()
                 page.wait_for_timeout(a.wait)
-                check_tools(page, label, suffix, out, problems, notes, shots)
+                if not wait_ready(page):
+                    notes.append(f"[{label}] 課堂工具：重新載入後 15 秒還沒進入簡報畫面，再載入一次")
+                    page.reload()
+                    wait_ready(page)
+                try:
+                    check_tools(page, label, suffix, out, problems, notes, shots)
+                except Exception as e:   # 任何一步逾時都寫進問題清單，照常印 BROWSER_CHECK 與結束碼 1
+                    problems.append(f"[{label}] 課堂工具檢查中斷：{type(e).__name__}：{str(e).splitlines()[0][:160]}")
                 page.close()
             browser.close()
     finally:
-        srv.terminate()
-        try:
-            srv.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            srv.kill()
+        srv.shutdown()
+        srv.server_close()
 
     for m in notes:
         print("NOTE ", m)
@@ -9113,7 +9362,7 @@ def main():
 
     figures = batch.get('figures', [batch])   # 支援單圖或批次
     options = batch.get('options', {})
-    fmt = options.get('format', 'svg')
+    fmt = str(options.get('format', 'svg')).strip().lower()   # "PNG"、"Png" 也算要 PNG
     dpi = options.get('dpi', 150)
 
     results = []
@@ -9131,11 +9380,15 @@ def main():
                     sys.path.insert(0, str(Path(__file__).resolve().parent))
                     from svg_to_image import svg_to_png
                     png_path = out_dir / f"{fig_id}.png"
+                    if png_path.exists():   # 先刪掉上一次的 PNG：這次轉檔失敗時才不會留著舊圖被當成新圖插進文件
+                        png_path.unlink()
                     _, engine = svg_to_png(svg_path, png_path, dpi)
                     entry['png'] = str(png_path)
                     print(f"✅ {fig_id} → {png_path}（{engine}）")
                 except RuntimeError as conv_err:
-                    print(f"⚠️  PNG 轉換失敗，僅輸出 SVG: {svg_path}（{conv_err}）")
+                    # 規格要 PNG 卻沒有 PNG：算失敗（結束碼 1），插圖腳本才不會拿到缺檔的 manifest 還以為成功
+                    print(f"❌ {fig_id}：PNG 轉換失敗，只輸出 SVG: {svg_path}（{conv_err}）")
+                    entry['error'] = f'PNG 轉換失敗：{conv_err}'
             else:
                 print(f"✅ {fig_id} → {svg_path}")
             results.append(entry)
@@ -9421,11 +9674,13 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/new_deck.py" <<'AGENT_LAZY
       --chapters "整數的運算::1-1 負數與數線,1-2 整數的加減" \
                  "分數的運算::2-1 因數與倍數,2-2 最大公因數"
 
-每個 --chapters 項目格式： 章名:色碼:節1,節2,節3
+每個 --chapters 項目格式： 章名::節1,節2,節3  或  章名:#六位色碼:節1,節2（章名、節名可以含單一冒號）
 （色碼留空會依章序自動套用內建配色）
 """
 import argparse
 import datetime
+import html as htmllib
+import re
 import os
 import shutil
 import sys
@@ -9441,7 +9696,7 @@ MATHJAX_CDN = 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js'
 # 章色順序（與參考實作一致，最多 6 章不重複）
 PALETTE = ['#2563eb', '#7c3aed', '#059669', '#d97706', '#e11d48', '#0891b2']
 
-CH_TEMPLATE = '''/* ============ 第 %(ch)d 章　%(title)s ============
+CH_TEMPLATE = '''/* ============ 第 %(ch)d 章　%(title_c)s ============
    節次：%(seclist)s
    對應課綱代碼：（請填）
    課綱邊界：（請填「本章刻意不放」的內容，避免超綱）
@@ -9526,16 +9781,38 @@ SLIDE_SLIDER = '''{
       }'''
 
 
+def js_str(s):
+    """放進單引號 JS 字串前跳脫：章名或節名有 ' 或 \\ 時，原本產生的 chN.js 會語法錯誤。"""
+    return s.replace('\\', '\\\\').replace("'", "\\'").replace('\n', ' ').replace('\r', ' ')
+
+
+def comment_str(s):
+    """放進 /* */ 檔頭註解前處理：名稱裡的 */ 會提早結束註解，後面的字變成程式碼。"""
+    return s.replace('*/', '* /').replace('\n', ' ').replace('\r', ' ')
+
+
+# 章名和節次之間的分隔是「::」或「:#六位色碼:」；章名、節名裡的單一冒號（比例:線段、a:b=c:d）不會被當成分隔
+CHAPTER_SEP = re.compile(r':(#[0-9A-Fa-f]{6})?:')
+SEC_CODE = re.compile(r'^[0-9A-Za-z]+(?:[-.][0-9A-Za-z]+)*$')
+
+
 def parse_chapter(spec, idx):
-    parts = spec.split(':')
-    if len(parts) < 3:
-        sys.exit('--chapters 格式錯誤：%s\n  應為  章名:色碼:節1,節2（色碼可留空）' % spec)
-    title, color, secs = parts[0].strip(), parts[1].strip(), parts[2]
-    if not color.startswith('#'):
+    m = CHAPTER_SEP.search(spec)
+    if not m:
+        sys.exit('--chapters 格式錯誤：%s\n  應為  章名::節1,節2  或  章名:#六位色碼:節1,節2' % spec)
+    title, color, secs = spec[:m.start()].strip(), m.group(1), spec[m.end():]
+    if not title:
+        sys.exit('--chapters「%s」沒有章名' % spec)
+    if not color:
         color = PALETTE[idx % len(PALETTE)]
     sections = [s.strip() for s in secs.split(',') if s.strip()]
     if not sections:
         sys.exit('--chapters「%s」沒有列出任何節次' % title)
+    for s in sections:
+        code = s.split()[0]
+        if not SEC_CODE.match(code):
+            sys.exit('--chapters「%s」的節次「%s」開頭不是節代碼（例如 4-1）：節代碼只能有英數字、- 與 .，'
+                     '後面空一格再寫節名' % (title, s))
     return title, color, sections
 
 
@@ -9572,7 +9849,7 @@ def main():
     p.add_argument('--home', default='複習', help='左上角回封面按鈕文字')
     p.add_argument('--description', default='', help='meta description')
     p.add_argument('--chapters', nargs='+', required=True,
-                   help='章名:色碼:節1,節2 （可給多個）')
+                   help="章名::節1,節2 或 章名:#2563eb:節1,節2（可給多個）")
     p.add_argument('--slides-per-section', type=int, default=2,
                    help='每節先產生幾張骨架（預設 2，靜態／互動交替）')
     p.add_argument('--ch-start', type=int, default=1, help='第一章的章號（例如只做第 4 章就給 4，檔名會是 ch4.js）')
@@ -9606,12 +9883,12 @@ def main():
             name = sec[len(code):].strip() or code
             for k in range(a.slides_per_section):
                 tpl = SLIDE_SLIDER if k % 2 == 1 else SLIDE_STATIC
-                slides.append(tpl % {'sec': code, 'secname': name})
-        sections_js = '[' + ', '.join("'%s'" % s for s in sections) + ']'
+                slides.append(tpl % {'sec': js_str(code), 'secname': js_str(name)})
+        sections_js = '[' + ', '.join("'%s'" % js_str(s) for s in sections) + ']'
         src = CH_TEMPLATE % {
-            'ch': i, 'title': title, 'color': color,
+            'ch': i, 'title': js_str(title), 'title_c': comment_str(title), 'color': color,
             'sections': sections_js,
-            'seclist': '、'.join(sections),
+            'seclist': comment_str('、'.join(sections)),
             'slides': ',\n\n      '.join(slides),
         }
         with open(os.path.join(out, 'ch%d.js' % i), 'w', encoding='utf-8', newline='\n') as fh:
@@ -9620,13 +9897,14 @@ def main():
     tpl = open(os.path.join(ASSETS, 'index.template.html'), encoding='utf-8').read()
     scripts = '\n'.join('  <script src="ch%d.js?v=%s"></script>' % (i, version)
                         for i in range(a.ch_start, a.ch_start + len(chapters)))
-    html = (tpl.replace('{{TITLE}}', a.title)
-               .replace('{{DESCRIPTION}}', a.description or a.title)
-               .replace('{{EYEBROW}}', a.eyebrow)
-               .replace('{{COVER_TITLE}}', a.cover_title or a.title)
-               .replace('{{COVER_SUB}}', a.sub)
-               .replace('{{HOME_LABEL}}', a.home)
-               .replace('{{START_LABEL}}', a.start_label)
+    e = lambda s: htmllib.escape(s, quote=True)   # 標題裡的 < & " 不會弄壞 index.html
+    html = (tpl.replace('{{TITLE}}', e(a.title))
+               .replace('{{DESCRIPTION}}', e(a.description or a.title))
+               .replace('{{EYEBROW}}', e(a.eyebrow))
+               .replace('{{COVER_TITLE}}', e(a.cover_title or a.title))
+               .replace('{{COVER_SUB}}', e(a.sub))
+               .replace('{{HOME_LABEL}}', e(a.home))
+               .replace('{{START_LABEL}}', e(a.start_label))
                .replace('{{THEME_ATTR}}', '' if a.theme == 'default' else ' data-theme="%s"' % a.theme)
                .replace('{{VERSION}}', version)
                .replace('{{CHAPTER_SCRIPTS}}', scripts))
@@ -9635,6 +9913,10 @@ def main():
         vendor_mathjax(out)
     with open(os.path.join(out, 'index.html'), 'w', encoding='utf-8', newline='\n') as fh:
         fh.write(html)
+    # 記下這個 ?v= 對應的檔案雜湊：之後改了章節檔卻沒換 ?v=，verify_deck.js 會比對出來
+    sys.path.insert(0, HERE)
+    from bump_version import write_stamp
+    write_stamp(out, version)
 
     total = sum(len(s) for _, _, s in chapters) * a.slides_per_section
     print('✅ 已建立 %s' % out)
@@ -9817,7 +10099,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/verify_deck.js" <<'AGENT_L
  *   [版面]   SVG viewBox 寬高比 ≥1.35、高度 ≤320（含滑桿 ≤300）
  *   [文字]   points 條數 ≤4、單條長度、\( \) 是否成對、formula.tex 內誤寫 $$
  *   [規範]   visual 內禁用 document.getElementById（跨頁 id 會打架）
- *   [載入]   index.html 的 chN.js 標籤與實際檔案是否一致、?v= 版本號是否一致
+ *   [載入]   index.html 的 chN.js 標籤與實際檔案是否一致、?v= 版本號是否一致、章節檔比 index.html 新（?v= 沒換）
  *   [超綱]   --forbid 指定的詞若出現在投影片文字中就報警
  *   以下為 math-concept-page 新增：
  *   [樣板]   templates.js 的 20 個樣板（SV.algebraTiles、SV.numberLine 等）實際執行並掃過每個滑桿
@@ -9883,7 +10165,7 @@ function makeEl() {
     setAttribute() {},
     getAttribute() { return null; },
     appendChild() {},
-    addEventListener() {},
+    addEventListener() { el._ev = true; },   // math-concept-page：記下有掛事件（按鈕互動頁也算互動）
     dispatchEvent() { return true; },
     querySelector(sel) { return el._kids[sel] || (el._kids[sel] = makeEl()); },
     querySelectorAll() { return []; },
@@ -9961,7 +10243,7 @@ const SVstub = {
     const sx = w / (xmax - xmin), sy = h / (ymax - ymin);
     return { svg: '<g></g>', defs: '<defs></defs>', X: (m) => x0 + (m - xmin) * sx, Y: (m) => y0 + (ymax - m) * sy };
   },
-  fbox: (rows) => `<div>${(rows || []).map((r) => `<div>${r.label || ''} ${r.tex || ''} ${r.note || ''}</div>`).join('')}</div>`,
+  fbox: (rows) => `<div>${(rows || []).map((r) => `<div>${r.label || ''} ${r.tex ? '\\(' + r.tex + '\\)' : ''} ${r.note || ''}</div>`).join('')}</div>`,   // tex 包進 \( \)：缺字檢查不看 MathJax 的內容
   // stepper：實際呼叫每一步的 d(k)，讓步驟裡的錯誤浮現
   stepper: (h, vb, steps, opt) => {
     h.innerHTML = `<div><svg viewBox="${vb}"><g class="stepg"></g></svg><div class="ictrl"><input type="range"></div></div>`;
@@ -10462,6 +10744,40 @@ if (!DECK.length) err('window.DECK 是空的——章節檔沒有成功 push');
 const readIf = (f) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), 'utf8') : '');
 const engineSrc = readIf('engine.js'), styleSrc = readIf('style.css'), indexSrc = readIf('index.html');
 
+/* ---------- 字型缺字（math-concept-page 新增） ----------
+   微軟正黑體沒有這些字，Windows 上可能變方框；只提醒、不判失敗。\( \) 裡交給 MathJax 排版，不算。 */
+const GLYPH_RE = /[⁴⁵⁶⁷⁸⁹∼≈⅔]/g;
+const glyphSeen = new Set();
+const GLYPH_ENT = { asymp: '≈', sim: '∼', frac23: '⅔', thkap: '≈', approx: '≈' };
+function decodeEntities(s) {
+  return s.replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
+    .replace(/&([a-z0-9]+);/gi, (m, n) => GLYPH_ENT[n] || m);
+}
+function missingGlyphs(tag, text) {
+  const plain = decodeEntities(String(text || '')).replace(/\\\([\s\S]*?\\\)/g, ' ').replace(/\$\$[\s\S]*?\$\$/g, ' ');
+  const found = [...new Set(plain.match(GLYPH_RE) || [])].filter((c) => !glyphSeen.has(tag + c));
+  if (!found.length) return;
+  found.forEach((c) => glyphSeen.add(tag + c));
+  warn(`${tag}：用了微軟正黑體沒有的字「${found.join('')}」，Windows 上可能變方框；改用 MathJax（例如 \\(10^{4}\\)、\\(\\approx\\)）或寫成文字`);
+}
+
+/* ---------- 共用檔版本（math-concept-page 新增） ----------
+   assets/deck/ 每個檔頭有 deck-version: YYYYMMDD；教學頁資料夾的副本比技能裡的舊（或沒有標記）就提醒重新複製 */
+const DECK_VER_RE = /deck-version:\s*(\d{8})/;
+const SKILL_DECK = path.join(__dirname, '..', 'assets', 'deck');
+const behind = [];
+['engine.js', 'style.css', 'svg.js', 'plot.js', 'lens.js', 'templates.js'].forEach((f) => {
+  const mine = path.join(dir, f), ref = path.join(SKILL_DECK, f);
+  if (!fs.existsSync(mine) || !fs.existsSync(ref) || path.resolve(mine) === path.resolve(ref)) return;
+  const want = (fs.readFileSync(ref, 'utf8').match(DECK_VER_RE) || [])[1];
+  if (!want) return;
+  const have = (fs.readFileSync(mine, 'utf8').slice(0, 2000).match(DECK_VER_RE) || [])[1];
+  if (!have) behind.push(`${f}（沒有版本標記，早於 ${want}）`);
+  else if (have < want) behind.push(`${f}（${have}，技能裡是 ${want}）`);
+});
+if (behind.length) warn(`共用檔落後技能版本：${behind.join('、')}。把技能 assets/deck/ 的檔案複製過來覆蓋，再跑 bump_version.py 換 ?v=`);
+
 /* ---------- 逐章逐頁檢查 ---------- */
 let slideCount = 0, interactive = 0, withExample = 0;
 const seenColors = new Map();
@@ -10480,7 +10796,9 @@ DECK.forEach((chap, ci) => {
   if (!Array.isArray(chap.slides) || !chap.slides.length) { err(`${where}：slides 缺少或為空`); return; }
 
   const secsInChapter = new Set();
+  let chapInteractive = 0, chapContent = 0;   // math-concept-page：每章互動頁下限
   chap.slides.forEach((s, si) => {
+    if (!s.summary) chapContent++;
     slideCount++;
     const tag = `${where} 第 ${si + 1} 頁「${String(s.title || '(無標題)').replace(/<[^>]*>/g, '').slice(0, 22)}」`;
 
@@ -10526,6 +10844,7 @@ DECK.forEach((chap, ci) => {
     const close = (joined.match(/\\\)/g) || []).length;
     if (open !== close) err(`${tag}：行內數學 \\( 有 ${open} 個、\\) 有 ${close} 個，不成對`);
 
+    missingGlyphs(tag, joined + ' ' + (s.formula ? s.formula.label || '' : ''));   // math-concept-page：缺字
     // 超綱字詞
     forbidArg.forEach((w) => {
       if (joined.includes(w)) err(`${tag}：出現禁用詞「${w}」（超出指定範圍）`);
@@ -10609,11 +10928,15 @@ DECK.forEach((chap, ci) => {
         err(`${tag}：visual() 執行錯誤 → ${firstErr}`);
       }
 
-      if (hasCtrl || sliderKeys.length) interactive++;
+      // 只用按鈕、選單（onclick／addEventListener）的頁也算互動；querySelectorAll 在 stub 裡是空的，所以另看原始碼
+      const clickKeys = Object.keys(h._kids || {}).filter((k) => h._kids[k] && (h._kids[k].onclick || h._kids[k].onchange || h._kids[k]._ev));
+      const handlerInSrc = /<(button|select|input)\b/.test(html) && /\.(onclick|onchange|oninput)\s*=|addEventListener\s*\(/.test(String(s.visual));
+      if (hasCtrl || sliderKeys.length || clickKeys.length || h._ev || handlerInSrc) { interactive++; chapInteractive++; }
       if (inputs.length > 2) warn(`${tag}：有 ${inputs.length} 個滑桿（建議最多 2 個）`);
 
       // viewBox 版面（同一頁重複繪製多次，只檢查不重複的尺寸）
       const all = h._all.join('');
+      missingGlyphs(tag, all.replace(/<[^>]*>/g, ' '));   // math-concept-page：圖裡的文字也看缺字
       const vbSet = new Set([...all.matchAll(/viewBox="0 0 ([\d.]+) ([\d.]+)"/g)].map((m) => m[1] + 'x' + m[2]));
       vbSet.forEach((vb) => {
         const [W, H] = vb.split('x').map(parseFloat);
@@ -10624,6 +10947,11 @@ DECK.forEach((chap, ci) => {
       });
     }
   });
+
+  // 每章至少 3 頁有互動（SKILL 驗收）；一題教學、只有幾頁的章不算
+  if (chapContent >= 6 && chapInteractive < 3) {
+    warn(`${where}：${chapContent} 張內容頁只有 ${chapInteractive} 頁有互動（每章至少 3 頁；可用滑桿、SV.stepper、SV.plot、SV.lens 或樣板）`);
+  }
 
   // sections 與實際使用的 sec 是否對得起來
   const declared = new Set((chap.sections || []).map((x) => String(x).split(/\s+/)[0]));
@@ -10687,6 +11015,29 @@ if (fs.existsSync(idxPath)) {
   ['engine.js', 'style.css', 'svg.js'].forEach((f) => {
     if (!idx.includes(f)) err(`index.html 沒有載入 ${f}`);
   });
+  // math-concept-page：改了內容卻沒換 ?v=（學生的瀏覽器會繼續用快取的舊檔）。
+  // 有 .deck-stamp.json（bump_version.py／new_deck.py 寫的）而且版本字串和 index.html 相同：比 SHA-256，touch 騙不過；
+  // 沒有雜湊紀錄、或 ?v= 是手動換的（和紀錄不同）：退回比檔案時間。
+  let stamp = null;
+  try { stamp = JSON.parse(fs.readFileSync(path.join(dir, '.deck-stamp.json'), 'utf8')); } catch (e) { stamp = null; }
+  const tracked = chFiles.concat(['engine.js', 'style.css', 'svg.js', 'plot.js', 'lens.js', 'templates.js'])
+    .filter((f) => fs.existsSync(path.join(dir, f)));
+  if (vers.length === 1 && stamp && stamp.v === vers[0] && stamp.files && typeof stamp.files === 'object') {
+    const crypto = require('crypto');
+    const changed = tracked.filter((f) => stamp.files[f] !== crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex'));
+    if (changed.length) {
+      warn(`${changed.join('、')} 在 ?v=${vers[0]} 之後改過（和 .deck-stamp.json 的雜湊不同）：學生的瀏覽器可能繼續用舊檔；` +
+        `交付或部署前跑 python3 scripts/bump_version.py ${dir}`);
+    }
+  } else if (vers.length) {
+    const idxTime = fs.statSync(idxPath).mtimeMs;
+    const newer = chFiles.concat(['engine.js', 'style.css', 'svg.js', 'plot.js', 'lens.js', 'templates.js'])
+      .filter((f) => fs.existsSync(path.join(dir, f)) && fs.statSync(path.join(dir, f)).mtimeMs > idxTime + 2000);
+    if (newer.length) {
+      warn(`${newer.join('、')} 比 index.html 新：改了內容卻沒換 ?v=，學生的瀏覽器可能繼續用舊檔；` +
+        `交付或部署前跑 python3 scripts/bump_version.py ${dir}`);
+    }
+  }
   const allSrc = Object.values(srcByFile).join('\n');
   [['SV.plot', 'plot.js'], ['SV.lens', 'lens.js'], ...TEMPLATE_APIS.map((n) => ['SV.' + n, 'templates.js'])].forEach(([api, f]) => {
     if (allSrc.includes(api + '(')) {
@@ -10724,6 +11075,56 @@ if (errors.length) {
 console.log('✅ 檢查通過，沒有錯誤。');
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_SCRIPTS_VERIFY_DECK_JS_2ED444F9E5
 
+# math-concept-page/tests/plot_parse_test.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/plot_parse_test.js")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/plot_parse_test.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_PLOT_PARSE_TEST_JS_FBFACD8563'
+#!/usr/bin/env node
+/* plot_parse_test.js — plot.js 算式解析的邊界（math-concept-page）
+ * 別的繪圖工具認得、plot.js 沒有的函數名要直接報錯，不能默默讀成參數相乘。
+ * 由 tests/run_verify_tests.js 呼叫；全部符合時印 PLOT_PARSE ok、exit 0。 */
+'use strict';
+const path = require('path');
+const P = require(path.join(__dirname, '..', 'assets', 'deck', 'plot.js'));
+const fails = [];
+const throwsLike = (src, re) => {
+  try { P.compile(src); fails.push(`${src} 應該報錯卻通過`); } catch (e) { if (!re.test(e.message)) fails.push(`${src} 報錯訊息不對：${e.message}`); }
+};
+const kindParams = (src, kind, params) => {
+  try {
+    const c = P.compile(src);
+    if (c.kind !== kind || JSON.stringify(c.params) !== JSON.stringify(params)) fails.push(`${src} → ${c.kind} ${JSON.stringify(c.params)}，應為 ${kind} ${JSON.stringify(params)}`);
+  } catch (e) { fails.push(`${src} 不該報錯：${e.message}`); }
+};
+throwsLike('y=atan(x)', /意思不明.*a\*tan/);
+throwsLike('y=asin(x)', /意思不明/);
+throwsLike('y=ACOS(x)', /意思不明/);
+throwsLike('y=ceil(x)', /不支援 ceil/);
+throwsLike('y=max(x,2)', /不支援 max/);
+throwsLike('y=pow(x, 2)', /不支援 pow/);
+throwsLike('y=min (x,1)', /不支援 min/);
+// 別的工具常見、這裡沒有的名稱：有沒有括號都要擋（不可以拆成參數相乘）
+for (const [src, name] of [['y=arcsin(x)', 'arcsin'], ['y=arccos(x)', 'arccos'], ['y=arctan(x)', 'arctan'], ['y=sinh(x)', 'sinh'],
+  ['y=cosh x', 'cosh'], ['y=tanh(x)', 'tanh'], ['y=sign(x)', 'sign'], ['y=sgn(x)', 'sgn'], ['y=sec x', 'sec'], ['y=csc(x)', 'csc'],
+  ['y=cot(x)', 'cot'], ['y=cbrt(x)', 'cbrt'], ['y=log2(x)', 'log2'], ['y=log10(x)', 'log10'], ['y=max x', 'max'], ['y=ceil x', 'ceil'], ['y=2amin', 'min']]) {
+  throwsLike(src, new RegExp('不支援 ' + name));
+}
+kindParams('y=a*tan(x)', 'y', ['a']);
+kindParams('y=a tan(x)', 'y', ['a']);
+kindParams('y=a sin(x)+b', 'y', ['a', 'b']);
+kindParams('y=ax(x-2)', 'y', ['a']);
+kindParams('y=log(x)+ln(x)', 'y', []);
+kindParams('x^2+y^2=r^2', 'implicit', ['r']);
+kindParams('y=m(x-a)', 'y', ['a', 'm']);
+kindParams('y=|x-h|+k', 'y', ['h', 'k']);
+kindParams('y=exp(x)+sqrt(x)', 'y', []);
+// log 是以 10 為底、ln 是自然對數（toolkit.md 有寫）
+const lg = P.compile('y=log(x)').f({ x: 100 }), ln = P.compile('y=ln(x)').f({ x: Math.E });
+if (Math.abs(lg - 2) > 1e-9) fails.push('log(100) 應為 2，實得 ' + lg);
+if (Math.abs(ln - 1) > 1e-9) fails.push('ln(e) 應為 1，實得 ' + ln);
+if (fails.length) { fails.forEach((m) => console.log('FAIL ' + m)); process.exit(1); }
+console.log('PLOT_PARSE ok');
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_PLOT_PARSE_TEST_JS_FBFACD8563
+
 # math-concept-page/tests/run_verify_tests.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/run_verify_tests.js")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/run_verify_tests.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_RUN_VERIFY_TESTS_JS_5E28AA0FA4'
@@ -10733,18 +11134,23 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/run_verify_tests.js" <<'AGEN
  *
  *   node tests/run_verify_tests.js
  *
- * 在系統暫存資料夾組出四份小教學頁，跑 verify_deck.js 檢查結果：
- *   1. chains-pass    容易被讀錯的等號鏈：必須 0 個錯誤（不誤報）
- *   2. features-pass  二十個樣板、解說影片、重點總結頁：必須 0 個錯誤
- *   3. chains-fail    每頁一條算錯的鏈：每頁都要報出「等號鏈」錯誤
- *   4. features-fail  樣板參數、影片、總結頁寫錯：每頁代號都要出現在錯誤裡
- *   5. geometry-pass  頂點翻面用 SV.angleAt、標優角、鏡頭 check 寫對：0 錯誤，也沒有角弧與 check 提醒
- *   6. geometry-fail  角弧翻成大弧、鏡頭讀數用加常數、沒有 check、check 丟錯、開關 × 滑桿組合才錯：各自被抓到
- *   7. flow-fail      完整流程缺提取練習、出場券，預測頁標題寫出答案：提醒；精簡排法不提醒
- *   8. old-svg        資料夾裡的 svg.js 是沒有 angleAt 的舊版：報錯並提示更新
- *   9. old-engine     章節檔用了老師備忘 teacherNote，資料夾裡的 engine.js 卻是舊版：報錯；
- *                     style.css 沒有備忘樣式、index.html 有工具按鈕但 engine.js／style.css 是舊版：各自報錯
- * 另外跑 tests/svg_angle_test.js（svg.js 的角弧在瀏覽器以外直接算）。
+ * 在系統暫存資料夾組出 14 份小教學頁（第 1 份 pass 含三章），跑 verify_deck.js 檢查結果（照執行順序）：
+ *   1. pass           第 1 章 chains-pass（容易讀錯的等號鏈不誤報）、第 2 章 features-pass（二十個樣板、解說影片、
+ *                     重點總結頁、老師備忘）、第 3 章 geometry-pass（SV.angleAt、優角、鏡頭 check 寫對）：0 個錯誤
+ *   2. chains-fail    每頁一條算錯的鏈：每頁都要報出「等號鏈」錯誤
+ *   3. features-fail  樣板參數、影片、總結頁、老師備忘寫錯：每頁代號都要出現在錯誤裡
+ *   4. geometry-fail  角弧翻成大弧、鏡頭讀數用加常數、沒有 check、check 丟錯、開關 × 滑桿組合才錯：各自被抓到
+ *   5. flow-fail      完整流程缺提取練習、出場券，預測頁標題寫出答案：提醒；精簡排法不提醒
+ *   6. old-svg        資料夾裡的 svg.js 是沒有 angleAt 的舊版：報錯並提示更新
+ *   7. old-engine     章節檔用了 teacherNote，資料夾裡的 engine.js 卻是舊版：報錯
+ *   8. old-style-note style.css 沒有備忘樣式：報錯
+ *   9. dock-old-engine、10. dock-old-style  index.html 有課堂工具按鈕，但 engine.js／style.css 是舊版：各自報錯
+ *  11. interactive-count  一章 8 頁只有 2 頁互動：提醒；6 頁 3 頁互動（兩頁只有按鈕）：不提醒
+ *  12. glyphs         要點、圖裡、HTML 實體的 ⁴、≈：提醒；MathJax 裡與數學負號 −：不提醒
+ *  13. behind         engine.js 版本較舊、style.css 沒有 deck-version：提醒；pass 和技能同版：不提醒
+ *  14. stale-version  沒有 .deck-stamp.json 時章節檔比 index.html 新：提醒；index.html 較新：不提醒
+ *                     （有雜湊紀錄時比 SHA-256，由 tests/test_new_deck_bump.py 測）
+ * 另外跑 tests/svg_angle_test.js（svg.js 的角弧在瀏覽器以外直接算）與 tests/plot_parse_test.js（算式解析的邊界）。
  * 全部符合時印出 VERIFY_TESTS ok 並 exit 0。改了 verify_deck.js、svg.js 或 templates.js 之後跑一次。
  */
 'use strict';
@@ -10855,6 +11261,42 @@ expect(ff.errors.some((l) => l.includes('「G19 ') && /teacherNote 要是字串/
 
 const svgTest = spawnSync(process.execPath, [path.join(__dirname, 'svg_angle_test.js')], { encoding: 'utf8' });
 expect(svgTest.status === 0, 'svg_angle_test.js 沒有通過', svgTest.stdout + svgTest.stderr);
+const plotTest = spawnSync(process.execPath, [path.join(__dirname, 'plot_parse_test.js')], { encoding: 'utf8' });
+expect(plotTest.status === 0, 'plot_parse_test.js 沒有通過', plotTest.stdout + plotTest.stderr);
+
+// 每章互動頁下限：第 1 章 8 頁只有 2 頁互動要提醒，第 2 章 6 頁 3 頁互動不提醒
+const ic = run(makeDeck('interactive-count', ['interactive-count.js']));
+expect(ic.code === 0, 'interactive-count 不該有錯誤', ic.out);
+expect(ic.warns.some((l) => /第 1 章「互動太少」：8 張內容頁只有 2 頁有互動/.test(l)), 'interactive-count：互動太少的章沒有提醒', ic.out);
+expect(!ic.warns.some((l) => /互動夠.*頁有互動/.test(l)), 'interactive-count：互動夠的章不該提醒', ic.out);
+expect(!ic.warns.some((l) => /比 index\.html 新/.test(l)), '剛建好的教學頁不該有 ?v= 沒換的提醒', ic.out);
+
+// 字型缺字：要點與圖裡的文字要提醒，\( \) 與公式卡 tex 裡不提醒；只提醒不判失敗
+const gl = run(makeDeck('glyphs', ['glyphs.js']));
+expect(gl.code === 0, 'glyphs 不該有錯誤（缺字只提醒）', gl.out);
+expect(gl.warns.some((l) => /「K1 要點」：用了微軟正黑體沒有的字「⁴」/.test(l)), 'glyphs：要點的 ⁴ 沒有提醒', gl.out);
+expect(gl.warns.some((l) => /「K2 圖裡」：用了微軟正黑體沒有的字「≈」/.test(l)), 'glyphs：圖裡的 ≈ 沒有提醒', gl.out);
+expect(!gl.warns.some((l) => /K3/.test(l) && /沒有的字/.test(l)), 'glyphs：寫在 MathJax 裡的不該提醒', gl.out);
+expect(gl.warns.some((l) => /「K4 實體」：用了微軟正黑體沒有的字「≈⁴」/.test(l)), 'glyphs：HTML 實體 &asymp; &#8308; 沒有解碼', gl.out);
+expect(!gl.warns.some((l) => /沒有的字「[^」]*−/.test(l)), 'glyphs：數學負號 − 不該提醒', gl.out);
+expect(!pass.warns.some((l) => /沒有的字/.test(l)), 'pass 教學頁不該有缺字提醒', pass.out);
+
+// 共用檔版本：教學頁資料夾的 engine.js 版本較舊、style.css 沒有標記要提醒；和技能同版不提醒
+const ob = run(makeDeck('behind', ['chains-pass.js'], null, (src) => src.replace(/deck-version:\s*\d{8}/, 'deck-version: 20200101'),
+  { patchStyle: (src) => src.replace(/deck-version:\s*\d{8}/, '') }));
+expect(ob.warns.some((l) => /共用檔落後技能版本：.*engine\.js（20200101，技能裡是 \d{8}）.*style\.css（沒有版本標記/.test(l)), 'behind：落後的 engine.js、沒有標記的 style.css 沒有提醒', ob.out);
+expect(!pass.warns.some((l) => /共用檔落後/.test(l)), 'pass 教學頁和技能同版，不該提醒落後', pass.out);
+
+// ?v= 沒換：章節檔比 index.html 新要提醒；index.html 再寫過（換了 ?v=）就不提醒
+const stale = makeDeck('stale-version', ['chains-pass.js']);
+const later = new Date(Date.now() + 60 * 1000);
+fs.utimesSync(path.join(stale, 'ch1.js'), later, later);
+const st1 = run(stale);
+expect(st1.warns.some((l) => /ch1\.js 比 index\.html 新.*bump_version\.py/.test(l)), 'stale-version：章節檔比 index.html 新沒有提醒', st1.out);
+const later2 = new Date(Date.now() + 120 * 1000);
+fs.utimesSync(path.join(stale, 'index.html'), later2, later2);
+const st2 = run(stale);
+expect(!st2.warns.some((l) => /比 index\.html 新/.test(l)), 'stale-version：index.html 較新時不該提醒', st2.out);
 
 if (process.env.KEEP_TEST_DECKS) console.log('測試教學頁保留在 ' + work);   // 除錯用：保留資料夾
 else fs.rmSync(work, { recursive: true, force: true });
@@ -10863,7 +11305,7 @@ if (fails.length) {
   console.log(`VERIFY_TESTS failed=${fails.length}`);
   process.exit(1);
 }
-console.log('VERIFY_TESTS ok（12 份測試教學頁：不誤報、新功能通過、算錯的鏈、寫錯的設定、翻面的角弧、對不上的讀數（含開關 × 滑桿組合）、排頁流程、舊版 svg.js、老師備忘寫錯、舊版 engine.js／style.css 都抓到；svg.js 角弧測試通過）');
+console.log('VERIFY_TESTS ok（14 份測試教學頁：每章互動頁下限、?v= 沒換、字型缺字、共用檔落後、不誤報、新功能通過、算錯的鏈、寫錯的設定、翻面的角弧、對不上的讀數（含開關 × 滑桿組合）、排頁流程、舊版 svg.js、老師備忘寫錯、舊版 engine.js／style.css 都抓到；svg.js 角弧與 plot.js 解析測試通過）');
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_RUN_VERIFY_TESTS_JS_5E28AA0FA4
 
 # math-concept-page/tests/svg_angle_test.js
@@ -10982,6 +11424,9 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_check_in_browser.py" <<
 3. --viewport 只跑指定尺寸
 4. 課堂工具與老師備忘（tools-note.js）：預設尺寸與 --mobile 都 0 錯誤，抽籤、計時中、時間到、
    備忘顯示的截圖都有；面板被撐出畫面、備忘預設就顯示、時間到沒有提示，各自一定要報
+5. 互動頁忘了先 draw()（右欄只剩控制列）一定要報；有先畫的頁不報
+7. 工具列按鈕看不到：寫進問題清單、結束碼 1，不 traceback，其他工具照測
+6. 1024×768 與手機：工具列不可和放大鈕、控制列、右欄的圖、左欄左右重疊；把修正拿掉一定要報；div 色塊圖不誤報成只剩控制列
 """
 import shutil
 import subprocess
@@ -11001,6 +11446,18 @@ OLD_TABLET_LAYOUT = """
   .slide { grid-template-rows: none; align-content: normal; }
   .visual-host svg { max-height: 100%; }
   .slide-visual:has(.ictrl) .visual-host svg { max-height: none; }
+}
+"""
+
+
+# 修正前：641～1080 寬沒有工具列車道、手機的放大鈕在右上角（會被工具列蓋住）
+OLD_DOCK_LANE = """
+@media (min-width: 641px) and (max-width: 1080px) { .stage { padding-right: 24px; } }
+@media (max-width: 640px) {
+  .vis-zoom { left: auto; right: 12px; }
+  .stage { padding-right: 12px; }
+  .dock { right: 14px; padding: 10px 8px; }
+  .dbtn { width: 42px; height: 42px; }
 }
 """
 
@@ -11054,6 +11511,28 @@ class CheckInBrowserTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("p=1 [1024x768] 右欄內容被裁切", out)
 
+    def test_controls_without_figure_is_reported(self):
+        deck = make_deck(self.tmp / "ctrl", "ctrl-only.js")
+        code, out = run(deck, self.tmp / "ctrl-shots", "--viewport", "1280x760")
+        self.assertEqual(code, 1, out)
+        self.assertIn("p=1 [1280x760] 右欄只有控制列", out)
+        self.assertNotIn("p=2 [1280x760] 右欄只有控制列", out)
+        self.assertNotIn("p=3 [1280x760] 右欄只有控制列", out)          # div 色塊圖不誤報
+
+    def test_dock_covering_zoom_button(self):
+        """641～1080 寬與手機：工具列不可和放大鈕、控制列、圖、左欄左右重疊；把修正拿掉就一定要報。"""
+        new = make_deck(self.tmp / "dock-new", "geometry-pass.js")
+        code, out = run(new, self.tmp / "dock-new-shots", "--viewport", "1024x768", "--viewport", "390x844", "--pages", "1,3")
+        self.assertNotIn("右側工具列和", out)
+        old = make_deck(self.tmp / "dock-old", "geometry-pass.js")
+        with open(old / "style.css", "a", encoding="utf-8") as fh:
+            fh.write(OLD_DOCK_LANE)
+        code, out = run(old, self.tmp / "dock-old-shots", "--viewport", "1024x768", "--viewport", "390x844", "--pages", "1")
+        self.assertEqual(code, 1, out)
+        self.assertIn("p=1 [1024x768] 右側工具列和「放大」按鈕左右重疊", out)
+        for part in ("右欄的圖", "左欄（標題、要點、範例）"):
+            self.assertIn(f"p=1 [390x844] 右側工具列和{part}左右重疊", out)
+
     def test_normal_deck_two_sizes_and_lens_shots(self):
         deck = make_deck(self.tmp / "geo", "geometry-pass.js")
         shots = self.tmp / "geo-shots"
@@ -11101,6 +11580,17 @@ class CheckInBrowserTest(unittest.TestCase):
         code, out = run(shown, self.tmp / "shown-shots", "--viewport", "1280x760")
         self.assertEqual(code, 1, out)
         self.assertIn("老師備忘沒按 N 就顯示", out)
+
+        # 按鈕看不到時要寫進問題清單、照常印 BROWSER_CHECK 並結束碼 1，不可以 traceback
+        hidden = make_deck(self.tmp / "hidden", "tools-note.js")
+        with open(hidden / "style.css", "a", encoding="utf-8") as fh:
+            fh.write("\n#dkDraw { display: none !important; }\n")
+        code, out = run(hidden, self.tmp / "hidden-shots", "--viewport", "1280x760")
+        self.assertEqual(code, 1, out)
+        self.assertIn("工具列的抽籤按鈕看不到或點不到", out)
+        self.assertIn("BROWSER_CHECK", out)
+        self.assertNotIn("Traceback", out)
+        self.assertIn("計時：開始後", out)          # 抽籤按鈕壞了，計時照樣測完
 
         mute = make_deck(self.tmp / "mute", "tools-note.js")
         patch(mute / "engine.js", "alertBar.classList.remove('hidden'); p.classList.add('timeup');", "")
@@ -11418,6 +11908,29 @@ class GeometryRendererTest(unittest.TestCase):
             self.assertEqual([("error" in m) for m in man], [False, True, True])
             self.assertTrue((Path(d) / "out" / "ok.svg").exists())
 
+    def test_png_conversion_failure_exits_one(self):
+        # 所有 PNG 引擎都失敗時（這裡把 svg_to_png 換成一定失敗），要結束碼 1，manifest 標 error，SVG 仍保留
+        with tempfile.TemporaryDirectory() as d:
+            spec = Path(d) / "spec.json"
+            spec.write_text(json.dumps({"figures": [{"id": "p", "type": "quadrilateral"}],
+                                        "options": {"format": "PNG"}}), encoding="utf-8")   # 大寫也要算 PNG
+            (Path(d) / "out").mkdir()
+            (Path(d) / "out" / "p.png").write_bytes(b"old png")                                   # 上一次留下的舊圖
+            code = (
+                "import sys, runpy; sys.path.insert(0, sys.argv[1]); import svg_to_image\n"
+                "def boom(*a, **k): raise RuntimeError('全部引擎都失敗（測試）')\n"
+                "svg_to_image.svg_to_png = boom\n"
+                "sys.argv = [sys.argv[2], sys.argv[3], sys.argv[4]]\n"
+                "runpy.run_path(sys.argv[0], run_name='__main__')\n")
+            r = subprocess.run([sys.executable, "-c", code, str(SCRIPT.parent), str(SCRIPT), str(spec), str(Path(d) / "out")],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("PNG 轉換失敗", r.stdout)
+            man = json.loads((Path(d) / "out" / "manifest.json").read_text(encoding="utf-8"))
+            self.assertIn("error", man[0])
+            self.assertTrue((Path(d) / "out" / "p.svg").exists())
+            self.assertFalse((Path(d) / "out" / "p.png").exists(), "轉檔失敗時舊的 PNG 要刪掉")
+
     def test_angle_arc_small_side_by_default(self):
         svg = render({"vertex_labels": ["A", "B", "C", "D"], "vertices": CONCAVE, "angle_arcs": {"C": 1}})
         self.assertEqual(arc_flags(svg), [0])
@@ -11434,6 +11947,170 @@ class GeometryRendererTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_GEOMETRY_RENDERER_PY_1F8923BD77
+
+# math-concept-page/tests/test_new_deck_bump.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_new_deck_bump.py")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_new_deck_bump.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_NEW_DECK_BUMP_PY_E0465536B9'
+"""new_deck.py 與 bump_version.py 的回歸測試（標準函式庫＋node 即可跑）。
+
+  python3 -m unittest discover -s tests -p 'test_new_deck*.py'
+
+1. 章名有單引號、節名有冒號：產生的章節檔語法正確、節名完整，verify_deck.js 沒有錯誤
+2. bump_version.py：所有 ?v= 換成同一個新字串；--dry-run 不寫檔；指定 --version；
+   沒有 ?v= 結束碼 1；找不到 index.html、版本字串不合法結束碼 2
+3. 沒有雜湊紀錄時：章節檔比 index.html 新要提醒；bump 後 index 較新、?v= 真的換了、不再提醒
+4. 有 .deck-stamp.json：改了章節檔就算 touch index.html 也要提醒；bump 後不提醒
+5. --version 和現在一樣結束碼 1；同一秒連跑不會繞回用過的字串
+6. 章名含冒號、節名含 */、標題含 < & "：照樣正確；色碼不是六位、節次開頭不是代碼、沒有分隔、沒有章名：報錯且不產生檔案
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+NEW_DECK = ROOT / "scripts" / "new_deck.py"
+BUMP = ROOT / "scripts" / "bump_version.py"
+VERIFY = ROOT / "scripts" / "verify_deck.js"
+NODE = shutil.which("node")
+
+
+def run(*args):
+    return subprocess.run([str(a) for a in args], capture_output=True, text=True)
+
+
+def versions(deck):
+    return re.findall(r"\?v=([0-9A-Za-z]+)", (Path(deck) / "index.html").read_text(encoding="utf-8"))
+
+
+class NewDeckBumpTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="mcp-newdeck-"))
+        self.deck = self.tmp / "deck"
+        r = run(sys.executable, NEW_DECK, "--out", self.deck, "--title", "測試",
+                "--chapters", "Pythagoras' 定理::1-1 比例式 a:b=c:d,1-2 反斜線\\測試")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_quote_and_colon_survive(self):
+        src = (self.deck / "ch1.js").read_text(encoding="utf-8")
+        self.assertIn("'1-1 比例式 a:b=c:d'", src)
+        self.assertIn("title: 'Pythagoras\\' 定理'", src)
+        if not NODE:
+            self.skipTest("沒有 node")
+        self.assertEqual(run(NODE, "--check", self.deck / "ch1.js").returncode, 0)
+        r = run(NODE, VERIFY, self.deck)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("sections 宣告了", r.stdout)
+
+    def test_bump_replaces_every_version(self):
+        old = versions(self.deck)
+        self.assertGreater(len(old), 5)
+        r = run(sys.executable, BUMP, self.deck, "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("DRY-RUN", r.stdout)
+        self.assertEqual(versions(self.deck), old)
+        r = run(sys.executable, BUMP, self.deck)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        new = set(versions(self.deck))
+        self.assertEqual(len(new), 1)
+        self.assertNotIn(old[0], new)
+        self.assertEqual(len(versions(self.deck)), len(old))
+        r = run(sys.executable, BUMP, self.deck, "--version", "20261201b")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(set(versions(self.deck)), {"20261201b"})
+
+    def test_bump_errors(self):
+        self.assertEqual(run(sys.executable, BUMP, self.tmp / "nope").returncode, 2)
+        self.assertEqual(run(sys.executable, BUMP, self.deck, "--version", "v-1").returncode, 2)
+        bare = self.tmp / "bare"
+        bare.mkdir()
+        (bare / "index.html").write_text("<html></html>", encoding="utf-8")
+        self.assertEqual(run(sys.executable, BUMP, bare).returncode, 1)
+
+    def test_stale_version_warning_then_bump(self):
+        """沒有雜湊紀錄時退回比檔案時間：章節檔較新要提醒；bump 後 index 較新、?v= 真的換了、不再提醒。"""
+        if not NODE:
+            self.skipTest("沒有 node")
+        (self.deck / ".deck-stamp.json").unlink()
+        old = set(versions(self.deck))
+        past = time.time() - 600
+        os.utime(self.deck / "index.html", (past, past))
+        r = run(NODE, VERIFY, self.deck)
+        self.assertRegex(r.stdout, r"ch1\.js[^\n]*比 index\.html 新")
+        self.assertEqual(run(sys.executable, BUMP, self.deck).returncode, 0)
+        self.assertGreater((self.deck / "index.html").stat().st_mtime, (self.deck / "ch1.js").stat().st_mtime)
+        self.assertTrue(set(versions(self.deck)).isdisjoint(old))
+        r = run(NODE, VERIFY, self.deck)
+        self.assertNotIn("比 index.html 新", r.stdout)
+        self.assertNotIn("之後改過", r.stdout)
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_stamp_hash_catches_edit_even_after_touch(self):
+        """有 .deck-stamp.json：改了章節檔，就算 touch index.html 讓它最新，也要提醒；bump 之後不提醒。"""
+        if not NODE:
+            self.skipTest("沒有 node")
+        self.assertTrue((self.deck / ".deck-stamp.json").exists(), "new_deck.py 應該寫雜湊紀錄")
+        r = run(NODE, VERIFY, self.deck)
+        self.assertNotIn("之後改過", r.stdout)
+        ch = self.deck / "ch1.js"
+        ch.write_text(ch.read_text(encoding="utf-8") + "\n// 改了一行\n", encoding="utf-8")
+        later = time.time() + 600
+        os.utime(self.deck / "index.html", (later, later))
+        r = run(NODE, VERIFY, self.deck)
+        self.assertIn("ch1.js 在 ?v=", r.stdout)
+        self.assertEqual(run(sys.executable, BUMP, self.deck).returncode, 0)
+        r = run(NODE, VERIFY, self.deck)
+        self.assertNotIn("之後改過", r.stdout)
+
+    def test_bump_same_version_and_same_second(self):
+        r = run(sys.executable, BUMP, self.deck, "--version", "x1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = run(sys.executable, BUMP, self.deck, "--version", "x1")
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("BUMPED", r.stdout)
+        sys.path.insert(0, str(BUMP.parent))
+        from bump_version import new_version
+        from datetime import datetime
+        now = datetime(2026, 12, 1, 6, 0, 0)
+        v1 = new_version({"old"}, now=now)
+        v2 = new_version({v1}, now=now)
+        v3 = new_version({v2}, now=now)
+        v4 = new_version({v3}, now=now)
+        self.assertEqual([v1, v2, v3, v4], ["20261201060000", "20261201060000a", "20261201060000b", "20261201060000c"])
+
+    def test_chapter_title_with_colon_and_bad_specs(self):
+        d = self.tmp / "colon"
+        r = run(sys.executable, NEW_DECK, "--out", d, "--title", 'a<b>&"c',
+                "--chapters", "比例:線段::1-1 比例,1-2 註解*/結束", "章:#7c3aed:2-1 a:b")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        ch1 = (d / "ch1.js").read_text(encoding="utf-8")
+        self.assertIn("title: '比例:線段'", ch1)
+        self.assertIn("sections: ['1-1 比例', '1-2 註解*/結束']", ch1)
+        self.assertNotIn("註解*/結束\n", ch1.split("*/", 1)[0] + "*/")   # 檔頭註解沒有被提早結束
+        self.assertIn("'2-1 a:b'", (d / "ch2.js").read_text(encoding="utf-8"))
+        self.assertIn("#7c3aed", (d / "ch2.js").read_text(encoding="utf-8"))
+        self.assertIn("<title>a&lt;b&gt;&amp;&quot;c</title>", (d / "index.html").read_text(encoding="utf-8"))
+        if NODE:
+            self.assertEqual(run(NODE, "--check", d / "ch1.js").returncode, 0)
+            r = run(NODE, VERIFY, d)
+            self.assertEqual(r.returncode, 0, r.stdout)
+        for bad in ("章:#abc:1-1 a", "章::比例 1-1", "沒有分隔 1-1 a", "::1-1 a"):
+            r = run(sys.executable, NEW_DECK, "--out", self.tmp / "bad", "--title", "t", "--chapters", bad)
+            self.assertNotEqual(r.returncode, 0, bad)
+            self.assertFalse((self.tmp / "bad" / "ch1.js").exists(), bad)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_NEW_DECK_BUMP_PY_E0465536B9
 
 # math-concept-page/tests/fixtures/chains-fail.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/chains-fail.js")"
@@ -11511,6 +12188,46 @@ window.DECK = window.DECK || [];
   });
 })();
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_CHAINS_PASS_JS_3425605120
+
+# math-concept-page/tests/fixtures/ctrl-only.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/ctrl-only.js")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/ctrl-only.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_CTRL_ONLY_JS_DDEDC402DE'
+/* 回歸測試：互動頁忘了先呼叫 draw()，右欄只剩控制列。
+   check_in_browser.py 一定要報「右欄只有控制列」；第 2 頁有先 draw()、第 3 頁的圖是 div 色塊：都不報。 */
+window.DECK = window.DECK || [];
+(function () {
+  const page = (title, callFirst) => ({
+    sec: '1-1', secName: '控制列', title, points: ['回歸測試頁。'],
+    visual: (h) => {
+      h.innerHTML = '<div style="width:100%"><div class="fig"></div>' +
+        '<div class="ictrl"><label><span>a ＝</span><span class="ival">2</span></label>' +
+        '<input type="range" id="a" min="1" max="4" step="1" value="2"></div></div>';
+      const draw = () => {
+        h.querySelector('.ival').textContent = h.querySelector('#a').value;
+        h.querySelector('.fig').innerHTML = '<div style="text-align:center"><svg viewBox="0 0 440 280" style="max-width:100%"><rect x="40" y="40" width="' + 60 * h.querySelector('#a').value + '" height="120" fill="#bfdbfe"/></svg></div>';
+      };
+      h.querySelector('#a').oninput = draw;
+      if (callFirst) draw();
+    },
+  });
+  window.DECK.push({ ch: 1, title: '控制列', color: '#2563eb', sections: ['1-1 控制列'],
+    slides: [page('忘了先畫', false), page('有先畫', true), {
+      // 第 3 頁：圖是 div 色塊（沒有 svg、沒有文字），不可以誤報成只剩控制列
+      sec: '1-1', secName: '控制列', title: '色塊圖', points: ['回歸測試頁。'],
+      visual: (h) => {
+        h.innerHTML = '<div style="width:100%"><div class="bars" style="display:flex;gap:6px;height:120px;align-items:flex-end"></div>' +
+          '<div class="ictrl"><label><span>n ＝</span><span class="ival">3</span></label>' +
+          '<input type="range" id="n" min="1" max="5" step="1" value="3"></div></div>';
+        const draw = () => {
+          const n = +h.querySelector('#n').value;
+          h.querySelector('.ival').textContent = n;
+          h.querySelector('.bars').innerHTML = Array.from({ length: n }, (_, k) => '<div style="width:30px;height:' + (20 + 20 * k) + 'px;background:#93c5fd"></div>').join('');
+        };
+        h.querySelector('#n').oninput = draw; draw();
+      },
+    }] });
+})();
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_CTRL_ONLY_JS_DDEDC402DE
 
 # math-concept-page/tests/fixtures/features-fail.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/features-fail.js")"
@@ -11801,6 +12518,64 @@ window.DECK = window.DECK || [];
   });
 })();
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_GEOMETRY_PASS_JS_4F59F10ADE
+
+# math-concept-page/tests/fixtures/glyphs.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/glyphs.js")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/glyphs.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_GLYPHS_JS_A8133F2AFC'
+/* 回歸測試：字型缺字提醒（只提醒，不判失敗）。
+   K1 要點寫 10⁴、K2 圖裡的 SVG 文字寫 ≈：都要提醒；K3 寫在 \( \) 與公式卡 tex 裡：不提醒；K4 HTML 實體 &asymp; &#8308; 要提醒，數學負號 − 不提醒。 */
+window.DECK = window.DECK || [];
+(function () {
+  const card = (h) => { h.innerHTML = SV.fbox([{ label: '測試', tex: 'x' }]); };
+  window.DECK.push({
+    ch: 1, title: '缺字', color: '#2563eb', sections: ['1-1 缺字'],
+    slides: [
+      { sec: '1-1', secName: '缺字', title: 'K1 要點', points: ['一萬是 10⁴。'], visual: card },
+      { sec: '1-1', secName: '缺字', title: 'K2 圖裡', points: ['看圖。'],
+        visual: (h) => { h.innerHTML = '<div><svg viewBox="0 0 440 300"><text x="20" y="40">π ≈ 3.14</text></svg></div>'; } },
+      { sec: '1-1', secName: '缺字', title: 'K3 用 MathJax', points: ['一萬是 \\(10^{4}\\)，π \\(≈\\) 3.14。'],
+        visual: (h) => { h.innerHTML = SV.fbox([{ label: '近似', tex: '\\pi≈3.14' }]); } },
+      { sec: '1-1', secName: '缺字', title: 'K4 實體', points: ['π &asymp; 3.14，一萬是 10&#8308;，負號 −3 不提醒。'], visual: card },
+    ],
+  });
+})();
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_GLYPHS_JS_A8133F2AFC
+
+# math-concept-page/tests/fixtures/interactive-count.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/interactive-count.js")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/interactive-count.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_INTERACTIVE_COUNT_JS_ED2B66489A'
+/* 回歸測試：每章互動頁下限（6 張內容頁以上卻不到 3 頁互動要提醒）。
+   第 1 章 8 張內容頁只有 2 頁互動 → 提醒；第 2 章 6 張有 3 頁互動（其中兩頁只有按鈕）→ 不提醒。 */
+window.DECK = window.DECK || [];
+(function () {
+  const still = (sec, title) => ({ sec, secName: '測試', title, points: ['回歸測試頁。'],
+    visual: (h) => { h.innerHTML = SV.fbox([{ label: '靜態', tex: 'x' }]); } });
+  const slide = (sec, title) => ({ sec, secName: '測試', title, points: ['回歸測試頁。'],
+    visual: (h) => SV.plot(h, { exprs: ['y=ax'], params: { a: { min: 1, max: 3, step: 1, value: 2 } } }) });
+  // 只用按鈕切換的互動頁（沒有滑桿）：querySelectorAll 掛 onclick、querySelector 掛 addEventListener 都要算互動
+  const buttons = (sec, title) => ({ sec, secName: '測試', title, points: ['回歸測試頁。'],
+    visual: (h) => {
+      h.innerHTML = '<div class="out"></div><button class="pick" data-k="1">一</button><button class="pick" data-k="2">二</button>';
+      const show = (k) => { h.querySelector('.out').innerHTML = '<svg viewBox="0 0 440 300"><text x="20" y="40">' + k + '</text></svg>'; };
+      h.querySelectorAll('.pick').forEach((b) => { b.onclick = () => show(b.dataset.k); });
+      show(1);
+    } });
+  const listener = (sec, title) => ({ sec, secName: '測試', title, points: ['回歸測試頁。'],
+    visual: (h) => {
+      h.innerHTML = '<div class="out"></div><button class="go">換</button>';
+      h.querySelector('.go').addEventListener('click', () => {});
+      h.querySelector('.out').innerHTML = '<svg viewBox="0 0 440 300"></svg>';
+    } });
+  window.DECK.push({ ch: 1, title: '互動太少', color: '#2563eb', sections: ['1-1 測試'], slides: [
+    still('1-1', 'S1'), still('1-1', 'S2'), still('1-1', 'S3'), still('1-1', 'S4'), still('1-1', 'S5'), still('1-1', 'S6'),
+    slide('1-1', 'I1'), slide('1-1', 'I2'),
+  ] });
+  window.DECK.push({ ch: 2, title: '互動夠', color: '#7c3aed', sections: ['2-1 測試'], slides: [
+    still('2-1', 'T1'), still('2-1', 'T2'), still('2-1', 'T3'),
+    slide('2-1', 'J1'), buttons('2-1', 'J2'), listener('2-1', 'J3'),
+  ] });
+})();
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_INTERACTIVE_COUNT_JS_ED2B66489A
 
 # math-concept-page/tests/fixtures/layout-clip.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/layout-clip.js")"

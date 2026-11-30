@@ -28,8 +28,11 @@ IMPORTS = [
     "markitdown",
     "mammoth",
     "ocrmypdf",
+    "docx2pdf",
     "edge_tts",
     "yt_dlp",
+    # The EJS challenge solver that yt-dlp[default] installs; YouTube needs it (plus a JS runtime).
+    "yt_dlp_ejs",
     "youtube_transcript_api",
     "groq",
     "elevenlabs",
@@ -349,6 +352,11 @@ def main() -> int:
     else:
         print(f"  OK all core imports ({len(IMPORTS)}/{len(IMPORTS)})")
 
+    # cairosvg is installed by pip but loads Homebrew's cairo at import time, so it is reported
+    # separately in both modes and does not decide the exit code.
+    print("\nSystem-library packages (informational):")
+    print(f"  {cairosvg_status()}")
+
     wrapper_failures = []
     system_failures = []
     if not args.packages_only:
@@ -383,9 +391,6 @@ def main() -> int:
             print(f"  {'OK' if path else 'INFO not on PATH'} {tool}: {path or '-'}")
         soffice = shutil.which("soffice")
         print(f"  {'OK' if soffice else 'OPTIONAL'} soffice: {soffice or '-（INSTALL_OFFICE_TOOLS=1 才安裝）'}")
-
-        print("\nSystem-library packages (informational):")
-        print(f"  {cairosvg_status()}")
 
         print("\nOptional video wrappers:")
         for tool in [

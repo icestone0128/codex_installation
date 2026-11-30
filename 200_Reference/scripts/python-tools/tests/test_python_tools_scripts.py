@@ -177,14 +177,29 @@ class InstallerTests(unittest.TestCase):
                 box.log.write_text("", encoding="utf-8")
                 box.write_pyvenv(cfg_line)
                 result = box.run(INSTALL_SYSTEM_TOOLS="0", INSTALL_AUTO_EDITOR="0", UV_BIN=str(box.stub_dir / "uv"))
-                # The stub uv fails `pip install`, so set -e stops right after it.
+                # The stub uv fails `pip install`, so set -e stops right after it; the EXIT trap
+                # keeps exit code 7 and says the run was cut short.
                 self.assertEqual(result.returncode, 7, result.stderr)
+                self.assertIn("Stopped: a step failed with exit code 7", result.stderr)
+                self.assertNotIn("failed and were skipped", result.stderr)
                 calls = box.calls()
                 self.assertEqual(calls[0], f"uv venv --allow-existing --python 3.12 {box.venv}")
                 self.assertTrue(calls[1].startswith(f"uv pip install --upgrade --python {box.venv}/bin/python "))
                 for package in ("python-docx", "PyMuPDF", "markitdown[pdf,docx,pptx,xlsx]", "yt-dlp[default]", "cairosvg", "sympy"):
                     self.assertIn(f" {package}", calls[1])
                 self.assertFalse(any(call.startswith(("brew", "curl")) for call in box.changing_calls()))
+
+    @unittest.skipUnless(sys.platform == "darwin", "the Homebrew step only runs on macOS")
+    def test_failed_uv_pip_after_skipped_brew_lists_skipped_steps(self):
+        # Review item 16: a set -e stop after a skipped step used to end with an empty stderr.
+        box = InstallerSandbox(uv_tail='case "$1" in pip) exit 7 ;; esac\nexit 0')
+        self.addCleanup(box.cleanup)
+        box.write_stub("brew", 'if [ "$1" = install ]; then exit 3; fi\nexit 0')
+        result = box.run(INSTALL_SYSTEM_TOOLS="1", INSTALL_AUTO_EDITOR="0", UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 7, result.stderr)
+        self.assertIn("Stopped: a step failed with exit code 7", result.stderr)
+        self.assertIn("  - Homebrew: brew install", result.stderr)
+        self.assertNotIn("Python tools installed at:", result.stdout)
 
     def _installer_with_fake_venv_python(self, python_exit: int) -> InstallerSandbox:
         # The stub uv creates a venv whose `python` only logs its arguments, so the run reaches
@@ -243,8 +258,89 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(f"venvpython {INSTALLER.parent / 'verify_python_tools.py'} --packages-only --smoke", calls)
         self.assertIn("Auto-Editor skipped", result.stdout)
         self.assertIn("Python tools installed at:", result.stdout)
-        self.assertIn("Done, except Auto-Editor", result.stderr)
+        self.assertIn("Done, except for the skipped steps", result.stderr)
+        self.assertIn("  - Auto-Editor: not installed or updated", result.stderr)
+        self.assertNotIn("Homebrew:", result.stderr)
         self.assertFalse((box.runtime / "bin" / "auto-editor").exists())
+
+    def test_failed_playwright_download_keeps_exit_code_and_lists_steps(self):
+        # Review item 16: Playwright's own failure stopped the run with nothing on stderr.
+        box = self._installer_with_fake_venv_python(5)
+        result = box.run(INSTALL_SYSTEM_TOOLS="0", INSTALL_AUTO_EDITOR="1", INSTALL_PLAYWRIGHT_BROWSER="1",
+                         UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 5, result.stderr)
+        self.assertIn("venvpython -m playwright install chromium-headless-shell", box.calls())
+        self.assertIn("Stopped: a step failed with exit code 5", result.stderr)
+        self.assertIn("  - Auto-Editor: not installed or updated", result.stderr)
+        self.assertFalse(any(call.startswith("venvpython ") and "--smoke" in call for call in box.calls()))
+
+    def _assert_packages_installed_and_verified(self, box: InstallerSandbox, result: subprocess.CompletedProcess) -> list[str]:
+        calls = box.calls()
+        self.assertIn(f"uv venv --allow-existing --python 3.12 {box.venv}", calls)
+        self.assertTrue(any(call.startswith("uv pip install --upgrade") for call in calls))
+        self.assertIn(f"venvpython {INSTALLER.parent / 'verify_python_tools.py'} --packages-only --smoke", calls)
+        self.assertTrue(os.access(box.runtime / "bin" / "python-tools-python", os.X_OK))
+        self.assertIn("Python tools installed at:", result.stdout)
+        return calls
+
+    @unittest.skipUnless(sys.platform == "darwin", "the Homebrew step only runs on macOS")
+    def test_failed_brew_install_skips_homebrew_but_installs_packages(self):
+        # 2026-12-01 audit: a failed `brew install` used to stop the run before `uv pip install`.
+        box = self._installer_with_fake_venv_python(0)
+        box.write_stub("brew", 'if [ "$1" = install ]; then exit 3; fi\nexit 0')
+        result = box.run(INSTALL_SYSTEM_TOOLS="1", INSTALL_AUTO_EDITOR="0", UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        calls = self._assert_packages_installed_and_verified(box, result)
+        brew_call = "brew install tesseract tesseract-lang ghostscript poppler ffmpeg-full imagemagick cairo"
+        self.assertLess(calls.index(brew_call), calls.index(f"uv venv --allow-existing --python 3.12 {box.venv}"))
+        self.assertIn("Homebrew skipped: brew install failed", result.stdout)
+        self.assertIn("Done, except for the skipped steps", result.stderr)
+        self.assertIn(f"  - Homebrew: {brew_call} failed.", result.stderr)
+        self.assertNotIn("Auto-Editor:", result.stderr)
+
+    @unittest.skipUnless(sys.platform == "darwin", "the Homebrew step only runs on macOS")
+    def test_missing_brew_skips_homebrew_but_installs_packages(self):
+        box = self._installer_with_fake_venv_python(0)
+        (box.stub_dir / "brew").unlink()
+        if shutil.which("brew", path="/usr/bin:/bin"):
+            self.skipTest("a real brew sits in /usr/bin or /bin")
+        result = box.run(INSTALL_SYSTEM_TOOLS="1", INSTALL_AUTO_EDITOR="0", UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self._assert_packages_installed_and_verified(box, result)
+        self.assertIn("Homebrew skipped: brew was not found", result.stdout)
+        self.assertIn("  - Homebrew: brew not found", result.stderr)
+
+    @unittest.skipUnless(sys.platform == "darwin", "the Homebrew step only runs on macOS")
+    def test_every_skipped_step_is_listed(self):
+        # Formulae install fine; the LibreOffice cask and the Auto-Editor lookup (stub curl) fail.
+        box = self._installer_with_fake_venv_python(0)
+        box.write_stub("brew", 'if [ "$1" = install ] && [ "$2" = --cask ]; then exit 4; fi\nexit 0')
+        result = box.run(INSTALL_SYSTEM_TOOLS="1", INSTALL_OFFICE_TOOLS="1", INSTALL_AUTO_EDITOR="1",
+                         UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self._assert_packages_installed_and_verified(box, result)
+        self.assertIn("brew install --cask libreoffice", box.calls())
+        self.assertNotIn("  - Homebrew:", result.stderr)
+        self.assertIn("  - LibreOffice: brew install --cask libreoffice failed.", result.stderr)
+        self.assertIn("  - Auto-Editor: not installed or updated", result.stderr)
+
+    @unittest.skipUnless(sys.platform == "darwin", "the Homebrew step only runs on macOS")
+    def test_failed_verification_still_lists_skipped_homebrew(self):
+        box = self._installer_with_fake_venv_python(1)
+        box.write_stub("brew", 'if [ "$1" = install ]; then exit 3; fi\nexit 0')
+        result = box.run(INSTALL_SYSTEM_TOOLS="1", INSTALL_AUTO_EDITOR="0", UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Verification failed", result.stderr)
+        self.assertNotIn("Stopped:", result.stderr)
+        self.assertIn("  - Homebrew: brew install", result.stderr)
+        self.assertNotIn("Python tools installed at:", result.stdout)
+
+    def test_successful_run_lists_no_skipped_steps(self):
+        box = self._installer_with_fake_venv_python(0)
+        result = box.run(INSTALL_SYSTEM_TOOLS="1", INSTALL_AUTO_EDITOR="0", UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("failed and were skipped", result.stderr)
+        self.assertNotIn("Stopped:", result.stderr)
 
     def _fake_ffmpeg_prefix(self, box: InstallerSandbox) -> Path:
         prefix = box.root / "cellar" / "ffmpeg-full"
@@ -326,6 +422,23 @@ class InstallerTests(unittest.TestCase):
                 names.update(part.strip() for part in statement[len("import "):].split(","))
         self.assertEqual(names, set(verify.IMPORTS))
 
+    def test_ejs_solver_is_checked(self):
+        # 2026-12-01 audit: yt-dlp[default] is installed for its EJS solver, so both checks import it.
+        self.assertIn("yt_dlp_ejs", verify.IMPORTS)
+
+    def test_every_pip_package_has_an_import_check(self):
+        # Review item 17: docx2pdf was installed but never imported. cairosvg is checked on its
+        # own (cairosvg_status) because it needs Homebrew's cairo; pywin32 is Windows-only.
+        text = INSTALLER.read_text(encoding="utf-8")
+        block = re.search(r"PIP_PACKAGES=\(\n(.*?)\n\)", text, re.S).group(1)
+        packages = {re.sub(r"\[.*", "", name.strip("'")) for name in block.split()}
+        import_names = {"python-docx": "docx", "python-pptx": "pptx", "PyMuPDF": "pymupdf", "fpdf2": "fpdf",
+                        "pillow": "PIL", "opencc-python-reimplemented": "opencc",
+                        "opencv-python-headless": "cv2", "yt-dlp": "yt_dlp"}
+        missing = {pkg for pkg in packages
+                   if pkg != "cairosvg" and import_names.get(pkg, pkg.replace("-", "_")) not in verify.IMPORTS}
+        self.assertEqual(missing, set())
+
 
 class VerifierCliTests(unittest.TestCase):
     def setUp(self):
@@ -346,8 +459,12 @@ class VerifierCliTests(unittest.TestCase):
 
     def test_packages_only_skips_wrapper_and_system_sections(self):
         result = self.run_verifier("--packages-only")
-        self.assertIn(result.returncode, (0, 1))
+        # The temporary runtime home has no venv, so the runtime check must fail the run.
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("FAIL runtime:", result.stdout)
         self.assertIn("Runtime: Python", result.stdout)
+        self.assertIn("System-library packages (informational):", result.stdout)
+        self.assertRegex(result.stdout, r"(OK|MISSING) cairosvg")
         self.assertIn("Python packages:", result.stdout)
         self.assertNotIn("Core wrappers:", result.stdout)
         self.assertNotIn("Installed distributions", result.stdout)

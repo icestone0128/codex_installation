@@ -247,10 +247,10 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/brainstorm/SKILL.md" <<'AGENT_LAZYPACK_BRAINSTORM_SKILL_MD_0E95F5A366'
 ---
 name: brainstorm
-description: "觸發：brainstorm、$brainstorm、規劃模式、先訪談我、先想清楚再動手。先選 Quick 或 RDQ 再實作。"
+description: "觸發：brainstorm、$brainstorm、規劃模式、用 RDQ、需求訪談、先訪談我、先想清楚再動手。先選 Quick 或 RDQ 再實作。"
 metadata:
   short-description: 先選 Quick 或 RDQ，再確認需求與計劃
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # Brainstorm：Quick／RDQ 規劃模式
@@ -275,6 +275,8 @@ metadata:
 - 本 skill 是自己判斷觸發的（使用者沒有點名 brainstorm、規劃模式或要求先訪談）時，在選擇題後多加一行：「不需要規劃的話，說『直接做』就好。」使用者點名要規劃時不加這行。
 - 使用者選擇直接做時，先用一行說出你替他決定的關鍵做法（平台、語言、媒材或工具），再開始做；這一行讓他還有機會在開工前改。
 - 溝通深度預設為半技術模式；使用者指定小白或工程師模式時再切換，不另外增加一次開場選擇。
+- 同一段對話裡使用者已經回絕過一次規劃，之後不要再自己觸發本 skill；他再點名才進來。
+- 下列情況不自己觸發，照一般流程做：要做的是介紹 RDQ 或規劃方法本身的簡報、文章、影片（講方法不是跑方法）；需求已經完整、「照上次那樣做」；小修改、除錯、純查詢；正在執行的任務追加調整；開工、收工、專案初始化；另一個自帶訪談的技能（例如 `agent-dev-coach`、`rightproblem-coach`、影片技能的訪談）正在進行中。
 
 ## 共用硬性閘門
 
@@ -438,7 +440,7 @@ RDQ 流程：
 
 1. 靜默選擇內部 `RDQ Lite` 或 `RDQ Full`；不要再詢問使用者。
 2. 用四象限擷取已知、解答疑問、訪談隱藏需求、提出未知風險與選項。
-3. 產出一頁 `draft` 需求規格卡並等待確認。
+3. 產出一頁 `draft` 需求規格卡，用 `scripts/check_rdq_spec.py` 檢查格式後貼出，等待確認。
 4. 規格卡確認後改為 `confirmed`。
 5. 把 confirmed 規格卡當成 Quick 的已確認輸入，不重問，直接比較必要方案並產出執行計劃。
 6. RDQ Full 的執行計劃在交出前做 Q6.5 接手者檢查。
@@ -495,6 +497,7 @@ RDQ 原始來源中的 `lesson` 教材領域已移除，替換為 `mechanical` �
 - 方案比較是單獨一則訊息，使用者選定（或把做法交給你）之後才寫計劃。
 - 較大的計劃已做 Q6.5 接手者檢查，或說明為什麼跳過。
 - 機構工程任務使用 `mechanical`，沒有套用原始 `lesson` 教材題庫。
+- RDQ 規格卡貼出前跑過 `python3 "{{SYNC_ROOT}}/skills/brainstorm/scripts/check_rdq_spec.py" -`（從標準輸入餵卡片全文），結果是 `RESULT ok`；交棒或產出計劃前對存檔的卡片加 `--expect-status confirmed`。
 - 使用者確認前沒有寫檔或執行會改變狀態的動作（視覺輔助的工作階段資料夾是規劃用暫存，不算）。
 - 開過視覺輔助的話，結束時已 `stop` 並確認回報 `server-stopped`、`port_released: true`（`not-found` 或 `stop-failed` 都不算停好）。
 
@@ -522,9 +525,11 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-method-positioning.md" <<'
 
 ## 對外表述
 
-RDQ Method 並非宣稱創造 Known／Unknown 四象限或需求工程理論，而是將既有的知識分類、Unknown Knowns 討論及 Requirements Elicitation 整合、重新詮釋並流程化，用於 AI Agent、AI Skill 與專案前期的需求建構。
+對外介紹 RDQ 時要講清楚：Known／Unknown 的四格分類與需求工程都不是 RDQ 發明的。RDQ 做的是把既有的知識分類、後來學界對 Unknown Knowns 的討論，以及需求工程裡的需求擷取（Requirements Elicitation）串起來，改寫成 AI Agent、AI Skill 與專案前期可以照著跑的需求探索流程，目前仍在實驗。
 
-The RDQ Method does not claim authorship of the known–unknown knowledge model or requirements engineering. It is an integrative and experimental method that adapts established concepts into a structured requirement-discovery workflow for AI agents, skills, and projects.
+英文場合可以說：RDQ is an experimental workflow that combines the known–unknown framing with requirements-elicitation practice for AI agent and skill projects; it does not originate either idea.
+
+需要逐字引用原作者的中英文聲明時，引用上游 README〈原創性與來源聲明〉並標出處（`mathruffian-dot/rdq-skill`，MIT）。
 
 ## 目前定位
 
@@ -573,6 +578,8 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-method.md" <<'AGENT_LAZYPA
 | RDQ Lite | 單一成品、半天內可完成 | 1 輪，最多 3 題 | 同輪 3–5 項 | 1 次規格卡確認 |
 | RDQ Full | 多產出、跨天、公開、花錢或不可逆 | 最多 2 輪，每輪最多 4 題 | 可獨立 1 輪 | 1 次規格卡確認 |
 
+- 打擾使用者的次數（不算 Brainstorm 開頭的模式選擇與後面的計劃確認）：Lite 共 2 次（訪談連同建議 1 次＋規格卡確認 1 次）；Full 共 3 次（訪談、建議、確認各 1 次），第一輪開出新分支要加第二輪時，把象限Ⅳ建議併進第二輪，總數仍是 3 次。
+- 判斷不出 Lite 還是 Full 時用 Lite，把拿不準的那個面向多出一題放進第一輪。
 - Full 第二輪只在第一輪答案開啟新分支時使用。
 - 一輪內過半答案為「都可以／你決定」時停止追加訪談。
 - 使用者說「直接做」「不用問了」「先給我初版」時，停止訪談，以現有資訊產出規格卡。
@@ -611,7 +618,23 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-method.md" <<'AGENT_LAZYPA
 2. 依紅黃綠燈篩題，先問最可能導致返工的問題。
 3. 已知資訊不可重問。
 4. 選項必須具體到可以直接寫入規格，涵蓋光譜兩端與「不確定／其他」。
-5. RDQ Lite 最多 3 題；第 4 個紅燈題改列為待確認假設。
+5. 題目本身只問事實，不偷渡你的推薦；推薦留到象限Ⅳ。
+6. 環境或對話已經有答案、只是不確定還算不算數的，改成一句「我理解是 X，對嗎？」的確認題，或乾脆不問。
+7. 每輪最後一題附「先這樣，直接開始」；使用者在自由填答寫「你決定」「夠了」也算選了它。
+8. 回答「不知道」「都可以」的題目，寫進待確認假設並附你的預設值，不再追問同一題。
+9. RDQ Lite 最多 3 題；第 4 個紅燈題改列為待確認假設。
+
+#### 題庫沒有這個領域時
+
+題庫只涵蓋六個領域。遇到法律、醫護、電商、行銷、非營利這類沒有段落的領域，不要硬套不相干的段，也不要只靠通用段幾題帶過，改成現場出題：
+
+1. 用通用段的八個面向當骨架（交給誰、絕對不能發生什麼、在哪裡用、何時要、能不能花錢、怎樣算成功、一次性或重複、現在的起點）。
+2. 用紅黃綠燈篩：在這一行，哪些答案不同會讓成品整份重做？只問這些。
+3. 用「當場答得出來嗎」分流：答得出來的進象限Ⅲ問；要先有資訊才能判斷的，做成象限Ⅳ的建議讓他勾。
+4. 象限Ⅳ的材料從這一行的不可逆決定、法規與資安紅線、最常見的失敗原因去找。
+5. 選項一樣要具體到能寫進規格，並附「不確定／其他」與「先這樣，直接開始」。
+
+同一個領域之後還會再遇到時，規格卡確認後建議使用者把這次好用的題目補成題庫新段落（寫法見 `rdq-question-bank.md`〈補一個新領域〉），不自動改題庫。
 
 ### 4. 象限Ⅳ：主動提供建議
 
@@ -621,7 +644,8 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-method.md" <<'AGENT_LAZYPA
 建議 — 代價或影響
 ```
 
-- 不預設採納。
+- 用多選讓使用者勾要納入的：有原生多選介面就用（Claude 的結構化提問可開多選），沒有就列編號請他回覆要採納的編號。
+- 不預設採納，選項一開始全部不勾。
 - 全部不採納也能繼續。
 - 未採納的項目列為「本次不納入」，不解讀為永久反對。
 - RDQ Lite 必須與象限Ⅲ放在同一則訊息中。
@@ -630,6 +654,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-method.md" <<'AGENT_LAZYPA
 
 依 `rdq-spec-template.md` 產出一頁 `draft` 規格卡：
 
+- 貼出前把全文餵給 `python3 "{{SYNC_ROOT}}/skills/brainstorm/scripts/check_rdq_spec.py" -` 檢查格式（frontmatter 欄位、domain、驗收條件 2–4 項、行數、一段式規格不依賴上文），有 `ERROR` 先修好。
 - 一律先完整貼在對話中。
 - 未問到但會影響成果的內容列為待確認假設。
 - 使用者要求保存時，才寫入專案規劃資料夾。
@@ -642,7 +667,11 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-method.md" <<'AGENT_LAZYPA
 2. 有地方要改。
 3. RDQ Full 才可選擇再問一輪。
 
-需要修改時只改規格卡並再次確認，不重跑整套訪談。確認後改為 `status: confirmed`。
+請使用者確認時，點名請他特別看三處：待確認假設（你替他猜的預設值）、本次不納入、粗體的人名日期數字檔名（語音輸入的同音錯字最後在這裡被抓到）。
+
+需要修改時只改規格卡並再次確認，不重跑整套訪談。確認後改為 `status: confirmed`。規格卡有存檔時，確認之後使用者每要求一次修改，`telemetry.revisions` 加 1。
+
+在之後的對話、換了 Agent 或換了模型時讀到既有的 `draft` 規格卡，不能當成已確認需求：先貼出來請使用者確認，再往下規劃。
 
 `status` 是可攜式流程契約，不宣稱是跨所有產品自動執行的機器鎖。
 
@@ -654,6 +683,9 @@ confirmed 規格卡是後續計劃的唯一需求輸入：
 - 只在不同做法會實質改變成本、風險或成果時比較方案。
 - 產出執行計劃並等待第二個確認閘門。
 - 只有計劃也獲得確認，才開始實作或交給下游技能。
+- 要交給的下游技能必須是目前環境真的裝著的（看可用技能清單）；沒有就由計劃自己執行，不假設某個技能存在。
+- 規格卡存在檔案裡時，產出計劃或交棒前跑 `python3 "{{SYNC_ROOT}}/skills/brainstorm/scripts/check_rdq_spec.py" <檔> --expect-status confirmed`，不是 `RESULT ok` 就停下來找使用者確認。
+- 專案 `HANDOFF.md` 不在這一步寫；規格卡路徑與下一步由收工流程記錄。
 
 交棒聲明：
 
@@ -694,6 +726,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-question-bank.md" <<'AGENT
 - 選項附「不確定／其他」；每輪提供「先這樣，直接開始」。
 - 象限Ⅳ每次選 3–5 項，每項附代價，不預設採納。
 - 題庫是選題來源，不是每次全部詢問的清單。
+- 題庫會長大：實際任務裡問出的好題或新踩到的坑，經使用者同意後補進對應段落並註記日期。
 
 ## 領域判定
 
@@ -839,6 +872,17 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-question-bank.md" <<'AGENT
 - 交付前檢查個資、機密、授權素材與公開範圍 — 多一道掃描，避免難以回收的外洩。
 - 明確列出本次不做的功能 — 本次範圍較小，但更容易準時完成。
 - 盤點既有檔案、模板、技能或專案後再決定是否重做 — 增加短暫盤點時間，可能大幅減少重工。
+
+## 補一個新領域
+
+沒有對應段落時，訪談當下照 `rdq-method.md`〈題庫沒有這個領域時〉現場出題。同一個領域反覆出現，再經使用者同意補成新段落：
+
+- 象限Ⅲ只收「答案不同就得重做」的題目；寫不出「不問的風險」那一欄，這題多半不夠重要。
+- 題目口語、短（約 25 字內），不夾帶推薦；選項 2–4 個，寫到能直接抄進規格，兩端都要有。
+- 象限Ⅳ收對方可能真的沒想過的：不可逆決定、法規與資安紅線、這類事常見的失敗原因、他不知道有的替代做法；每條標代價，大家都知道的常識不收。
+- 補完到〈領域判定〉表加一列（主要成品、`domain` 小寫英文值、段落名），並同步更新 `rdq-spec-template.md` 的 `domain` 清單與 `scripts/check_rdq_spec.py` 的 `DOMAINS`（測試會比對兩者一致）。
+
+段落格式照本檔現有領域段：`## 領域名`，底下 `### 象限Ⅲ訪談題`（題目／具體選項方向／不問的風險三欄表）與 `### 象限Ⅳ建議`（`- 建議 — 代價`）。
 AGENT_LAZYPACK_BRAINSTORM_REFERENCES_RDQ_QUESTION_BANK_MD_1DAA75CC7D
 
 # brainstorm/references/rdq-spec-template.md
@@ -846,7 +890,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-spec-templat
 cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-spec-template.md" <<'AGENT_LAZYPACK_BRAINSTORM_REFERENCES_RDQ_SPEC_TEMPLATE_MD_44F6FA8BE8'
 # RDQ 需求規格卡模板
 
-將規格卡控制在約 40 行內，讓使用者能在一個螢幕掃完。
+本文（frontmatter 之後、不算空行）最多 40 行，讓使用者能在一個螢幕掃完；`check_rdq_spec.py` 超過 40 行判錯。
 
 ## 交付與儲存
 
@@ -855,6 +899,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-spec-template.md" <<'AGENT
 - 若專案已有規劃目錄或使用者指定位置，沿用該位置。
 - 沒有檔案系統時，只使用對話內 Markdown。
 - `status` 是工作流程契約，不是跨所有產品自動執行的機器鎖。
+- 貼出或存檔前用 `python3 "{{SYNC_ROOT}}/skills/brainstorm/scripts/check_rdq_spec.py" -`（標準輸入）或 `<檔>` 檢查格式；交棒前加 `--expect-status confirmed`。
 
 ## 模板
 
@@ -881,7 +926,7 @@ downstream: brainstorm
 <一句能單獨看懂的任務描述>
 
 ## 已確認
-- <使用者明說、環境掃描或訪談確認的需求>
+- <使用者明說、環境掃描或訪談確認的需求>（Ⅰ）
 
 ## 待確認假設
 - <未詢問或跳過的項目> → 預設採 <值>
@@ -904,7 +949,8 @@ downstream: brainstorm
 - `draft`：尚未取得使用者明確確認，不得產出執行計劃或製作成品。
 - `confirmed`：使用者已確認，可交回 Brainstorm 產出執行計劃。
 - `telemetry`：只作描述性紀錄，不作為效果因果證據；沒有持久檔案時可省略。
-- `revisions`：只有規格卡持久保存且能更新時才維護。
+- `revisions`：只有規格卡持久保存且能更新時才維護；確認之後使用者每要求一次修改加 1。
+- 「已確認」每條行尾標來源：（Ⅰ）使用者明說或環境讀到、（Ⅱ）回答他的疑問後定案、（Ⅲ）訪談問出來的。讓使用者一眼看出哪些是他自己說的。
 - 「本次不納入」代表本次範圍決定，不代表永久反對。
 
 ## 寫作要求
@@ -965,9 +1011,12 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/source-adaptation.md" <<'AGENT
 ### RDQ Claude 版
 
 - Repo：`https://github.com/mathruffian-dot/rdq-skill`
-- 參考 commit：`c8ea601faed67ae3c502b21663f4670112ef0270`
-- 授權：MIT。
+- 參考 commit：`4d5785bd575d2b41a6d09ccb594edb7d8d6b7b80`（2026-12-01 深度核對；原整合時為 `c8ea601`）
+- 授權：MIT。現行檔案是自己的改寫（`check_source_overlap.py` 對上游 0 段 ≥40 字），未照搬原文，因此不附上游授權檔；逐字引用原作者聲明時標出處。
 - 採用：象限動詞鎖定、紅黃綠燈、互動預算、停止條件、跨領域補題方法與 confirmed spec 交棒契約。
+- 2026-12-01 逐條核對後補進（全部自己的話）：description 加「用 RDQ」「需求訪談」觸發詞；同一對話回絕過就不再自行觸發與不觸發情境；判斷不出 Lite／Full 時用 Lite；打擾次數上限；題目不偷渡推薦、已知事項改確認題、自由填答「你決定」算逃生、「都可以」轉假設；題庫沒有的領域現場出題五步與〈補一個新領域〉；象限Ⅳ用多選勾、預設全不勾；確認時點名看三處；讀到舊 `draft` 不當已確認；`revisions` 何時加 1；「已確認」標來源象限；下游技能要真的裝著才交棒；規格卡格式檢查程式 `scripts/check_rdq_spec.py`（測試 `tests/test_check_rdq_spec.py`）。
+- 不跟：上游把專案 `handoff.md` 在交棒時立即補記（本機規則是收工才更新 `HANDOFF.md`）；不在專案資料夾時主動問「要存檔嗎」（本 skill 只在使用者要求時保存）；安裝到 `~/.claude/skills/rdq` 與 Windows PowerShell 安裝段（本機只有 `brainstorm` 單一入口）；引用原作者個人全域設定與專案模板庫踩坑表的句子；教學專屬 `lesson` 領域與教育類下游技能清單；Lite／Full 不再問使用者之外的上游 `AskUserQuestion` 工具名綁定（改為三 Agent adapter）。
+- 上游自相矛盾：Full 模式寫「打擾總次數 3 次」又允許第二輪訪談＋獨立一輪建議＋確認（可達 4 次）；本 skill 規定加第二輪時把建議併進第二輪，總數維持 3 次。
 
 ## 三 Agent 轉換
 
@@ -1057,6 +1106,202 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/visual-companion.md" <<'AGENT_
 - 金鑰與 `server.json` 權限 600，`state/` 權限 700 並自帶 `.gitignore`；`stop` 確認停好後才清掉金鑰與 `server.json`；閒置停止則保留，方便同資料夾再 `start` 接回。`stop` 只對確認是本工具的行程（命令列含 `visual_companion.py`，且 health 回報的 pid 相符）送 SIGTERM／SIGKILL。
 - 只服務白名單檔名；點檔、macOS `._` resource fork、符號連結與跳出資料夾的路徑一律 404。
 AGENT_LAZYPACK_BRAINSTORM_REFERENCES_VISUAL_COMPANION_MD_0D90938CB0
+
+# brainstorm/scripts/check_rdq_spec.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/scripts/check_rdq_spec.py")"
+cat > "{{SYNC_ROOT}}/skills/brainstorm/scripts/check_rdq_spec.py" <<'AGENT_LAZYPACK_BRAINSTORM_SCRIPTS_CHECK_RDQ_SPEC_PY_885DFAC1E3'
+#!/usr/bin/env python3
+"""檢查 RDQ 需求規格卡是否符合 references/rdq-spec-template.md 的格式。
+
+用法：
+  python3 check_rdq_spec.py <規格卡.md>
+  python3 check_rdq_spec.py - < 規格卡.md        # 還沒存檔時從標準輸入讀
+  python3 check_rdq_spec.py <檔> --expect-status confirmed   # 交棒前確認不是 draft
+
+結束代碼：0 通過（可能有 WARN）、1 有 ERROR、2 用法或讀檔錯誤。
+只用 Python 標準函式庫，不連網、不改檔。
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+DOMAINS = ("workshop", "slides", "mechanical", "video", "dev", "general")
+STATUSES = ("draft", "confirmed")
+REQUIRED_KEYS = ("rdq_version", "task", "domain", "date", "status", "downstream")
+REQUIRED_SECTIONS = ("一句話任務", "已確認", "一段式需求規格", "驗收條件")
+MAX_TASK_CHARS = 30
+MAX_BODY_LINES = 40
+BANNED_BACKREFS = ("如上", "同前", "同上", "如前所述")
+PLACEHOLDER = re.compile(r"<[^<>\n]{1,200}>")
+HTML_TAG = re.compile(r"^</?([a-zA-Z][a-zA-Z0-9]*)(\s[^<>]*)?/?>$")
+HTML_TAGS = {"a", "b", "br", "code", "del", "div", "em", "i", "img", "ins", "kbd", "mark",
+             "p", "s", "small", "span", "strong", "sub", "sup", "u"}
+CHECKBOX = re.compile(r"^\s*[-*]\s+\[[ xX]\]\s+\S")
+SOURCE_TAG = re.compile(r"[（(]\s*(Ⅰ|Ⅱ|Ⅲ|I{1,3})\s*[)）]\s*$")
+
+
+def is_html_tag(s: str) -> bool:
+    m = HTML_TAG.match(s)
+    return bool(m) and m.group(1).lower() in HTML_TAGS
+
+
+def split_frontmatter(text: str):
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return None, lines
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            return lines[1:i], lines[i + 1:]
+    return None, lines
+
+
+def parse_frontmatter(fm_lines):
+    """只解析本模板用到的簡單 YAML：頂層 key: value 與一層縮排的子欄位。"""
+    data: dict = {}
+    parent = None
+    for raw in fm_lines:
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        line = re.sub(r"\s+#(\s.*)?$", "", raw.rstrip())  # 只去掉「空白＋#＋空白」開頭的行尾註解
+        indent = len(line) - len(line.lstrip())
+        if ":" not in line:
+            continue
+        key, _, value = line.strip().partition(":")
+        value = value.strip().strip('"').strip("'")
+        if indent and parent is not None:
+            data[parent][key] = value
+            continue
+        if value == "":
+            data[key] = {}
+            parent = key
+        else:
+            data[key] = value
+            parent = None
+    return data
+
+
+def split_sections(body_lines):
+    sections: dict = {}
+    current = None
+    for line in body_lines:
+        m = re.match(r"^##\s+(.+?)\s*$", line)
+        if m:
+            current = m.group(1)
+            sections[current] = []
+        elif current is not None:
+            sections[current].append(line)
+    return sections
+
+
+def find_section(sections, name):
+    for title, content in sections.items():
+        # 去掉標題前的符號（例如上游的 ✅），其餘必須完全相同
+        if re.sub(r"^[^\w]+", "", title) == name:
+            return content
+    return None
+
+
+def check(text: str, expect_status: str | None = None):
+    errors: list[str] = []
+    warnings: list[str] = []
+    text = text.lstrip("\ufeff")
+    fm_lines, body = split_frontmatter(text)
+    if fm_lines is None:
+        errors.append("缺少開頭的 --- frontmatter 區塊")
+        return errors, warnings
+    fm = parse_frontmatter(fm_lines)
+    for key in REQUIRED_KEYS:
+        if not isinstance(fm.get(key), str) or not fm.get(key):
+            errors.append(f"frontmatter 缺 `{key}`")
+    domain = fm.get("domain")
+    if isinstance(domain, str) and domain:
+        if domain == "lesson":
+            errors.append("domain 不可用 lesson（已改為 mechanical 等領域，見 rdq-question-bank.md）")
+        elif domain not in DOMAINS:
+            errors.append(f"domain `{domain}` 不在 {'|'.join(DOMAINS)} 之內")
+    status = fm.get("status")
+    if isinstance(status, str) and status and status not in STATUSES:
+        errors.append(f"status `{status}` 只能是 draft 或 confirmed")
+    if expect_status and status != expect_status:
+        errors.append(f"status 是 `{status}`，不是 `{expect_status}`：draft 規格卡不得產出執行計劃或交棒，先請使用者確認")
+    d = fm.get("date")
+    if isinstance(d, str) and d:
+        try:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
+                raise ValueError
+            date.fromisoformat(d)
+        except ValueError:
+            errors.append(f"date `{d}` 不是 YYYY-MM-DD")
+    task = fm.get("task")
+    if isinstance(task, str) and len(task) > MAX_TASK_CHARS:
+        errors.append(f"task 有 {len(task)} 字，超過 {MAX_TASK_CHARS} 字")
+
+    holders = sorted({m.group(0) for m in PLACEHOLDER.finditer(text)
+                      if not is_html_tag(m.group(0))})
+    if holders:
+        errors.append("還有沒填的模板佔位：" + "、".join(holders[:5]))
+
+    content_lines = [ln for ln in body if ln.strip()]
+    if len(content_lines) > MAX_BODY_LINES:
+        errors.append(f"本文有 {len(content_lines)} 行（不含空行與 frontmatter），超過 {MAX_BODY_LINES} 行，不能一個螢幕掃完")
+
+    sections = split_sections(body)
+    for name in REQUIRED_SECTIONS:
+        content = find_section(sections, name)
+        if content is None or not any(ln.strip() for ln in content):
+            errors.append(f"缺少或空白的段落：## {name}")
+
+    acceptance = find_section(sections, "驗收條件") or []
+    boxes = [ln for ln in acceptance if CHECKBOX.match(ln)]
+    if acceptance and not 2 <= len(boxes) <= 4:
+        errors.append(f"驗收條件有 {len(boxes)} 項核取方塊，應為 2–4 項 `- [ ] …`")
+
+    para = find_section(sections, "一段式需求規格") or []
+    para_text = "\n".join(para)
+    hits = [w for w in BANNED_BACKREFS if w in para_text]
+    if hits:
+        errors.append("一段式需求規格不能依賴上文：出現 " + "、".join(hits))
+    if para_text.strip() and "**" not in para_text:
+        warnings.append("一段式需求規格沒有粗體關鍵詞（人名、日期、數字、檔名、路徑要用 **粗體**）")
+
+    confirmed = find_section(sections, "已確認") or []
+    untagged = [ln.strip() for ln in confirmed
+                if re.match(r"^\s*[-*]\s+\S", ln) and not SOURCE_TAG.search(ln.strip())]
+    if untagged:
+        warnings.append(f"已確認有 {len(untagged)} 條沒標來源象限（行尾加（Ⅰ）／（Ⅱ）／（Ⅲ））")
+    return errors, warnings
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="檢查 RDQ 需求規格卡格式（rdq-spec-template.md）。")
+    ap.add_argument("path", help="規格卡 Markdown 檔；用 - 從標準輸入讀")
+    ap.add_argument("--expect-status", choices=STATUSES,
+                    help="要求 status 必須是這個值（交棒或產出計劃前用 confirmed）")
+    args = ap.parse_args(argv)
+    try:
+        if args.path == "-":
+            text = sys.stdin.read()
+        else:
+            text = Path(args.path).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"ERROR: 讀不到規格卡：{exc}", file=sys.stderr)
+        return 2
+    errors, warnings = check(text, args.expect_status)
+    for e in errors:
+        print(f"ERROR: {e}")
+    for w in warnings:
+        print(f"WARN: {w}")
+    print(f"RESULT {'fail' if errors else 'ok'} errors={len(errors)} warnings={len(warnings)}")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_BRAINSTORM_SCRIPTS_CHECK_RDQ_SPEC_PY_885DFAC1E3
 
 # brainstorm/scripts/visual_companion.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/scripts/visual_companion.py")"
@@ -2019,6 +2264,240 @@ def main(argv=None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_BRAINSTORM_SCRIPTS_VISUAL_COMPANION_PY_429D814C5A
+
+# brainstorm/tests/test_check_rdq_spec.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/tests/test_check_rdq_spec.py")"
+cat > "{{SYNC_ROOT}}/skills/brainstorm/tests/test_check_rdq_spec.py" <<'AGENT_LAZYPACK_BRAINSTORM_TESTS_TEST_CHECK_RDQ_SPEC_PY_48D45C3564'
+"""check_rdq_spec.py 的測試。執行：cd skills/brainstorm && python3 -m unittest discover -s tests"""
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SKILL = HERE.parent
+SCRIPT = SKILL / "scripts" / "check_rdq_spec.py"
+TEMPLATE = SKILL / "references" / "rdq-spec-template.md"
+sys.path.insert(0, str(SCRIPT.parent))
+import check_rdq_spec as crs  # noqa: E402
+
+GOOD = """---
+rdq_version: 1
+edition: cross-agent-brainstorm
+task: 社區讀書會報名表單
+domain: dev
+date: 2026-12-01
+status: draft
+telemetry:
+  mode: lite
+  rounds: 1
+  questions: 3
+  q4_adopted: 1
+  revisions: 0
+downstream: brainstorm
+---
+
+# RDQ 需求規格：社區讀書會報名表單
+
+## 一句話任務
+做一個讓社區居民報名每月讀書會的單頁表單。
+
+## 已確認
+- 每月一場，名額 **20** 人（Ⅰ）
+- 只收姓名與手機末三碼（Ⅲ）
+
+## 待確認假設
+- 額滿後是否候補 → 預設採不候補
+
+## 本次不納入
+- 付費與金流
+
+## 一段式需求規格
+為社區讀書會做一個單頁報名表單，每月一場、名額 **20** 人，只收姓名與手機末三碼，額滿即關閉報名，不做候補與金流。
+
+## 驗收條件
+- [ ] 第 21 位報名時看到額滿訊息
+- [ ] 表單只出現姓名與手機末三碼兩欄
+"""
+
+
+def run_cli(*args, stdin=None):
+    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True,
+                          text=True, input=stdin, timeout=30)
+
+
+def template_block():
+    text = TEMPLATE.read_text(encoding="utf-8")
+    return re.search(r"```markdown\n(.*?)```", text, re.S).group(1)
+
+
+class CheckTests(unittest.TestCase):
+    def test_good_card_passes_without_warnings(self):
+        errors, warnings = crs.check(GOOD)
+        self.assertEqual(errors, [])
+        self.assertEqual(warnings, [])
+
+    def test_unfilled_template_fails_on_placeholders(self):
+        errors, _ = crs.check(template_block())
+        self.assertTrue(any("佔位" in e for e in errors), errors)
+
+    def test_template_matches_checker_sections_and_domains(self):
+        block = template_block()
+        for name in crs.REQUIRED_SECTIONS:
+            self.assertIn(f"## {name}", block)
+        for key in crs.REQUIRED_KEYS:
+            self.assertIn(f"{key}:", block)
+        self.assertIn("|".join(crs.DOMAINS), block)
+
+    def test_question_bank_domains_match_checker(self):
+        bank = (SKILL / "references" / "rdq-question-bank.md").read_text(encoding="utf-8")
+        table = bank.split("## 領域判定", 1)[1].split("\n## ", 1)[0]
+        found = tuple(re.findall(r"^\|[^|]+\|\s*`([a-z]+)`\s*\|", table, re.M))
+        self.assertEqual(found, crs.DOMAINS)
+
+    def test_missing_frontmatter(self):
+        errors, _ = crs.check("# 只有標題\n")
+        self.assertEqual(errors, ["缺少開頭的 --- frontmatter 區塊"])
+
+    def test_lesson_domain_rejected(self):
+        errors, _ = crs.check(GOOD.replace("domain: dev", "domain: lesson"))
+        self.assertTrue(any("lesson" in e for e in errors), errors)
+
+    def test_unknown_domain_and_status(self):
+        errors, _ = crs.check(GOOD.replace("domain: dev", "domain: legal").replace("status: draft", "status: done"))
+        self.assertTrue(any("legal" in e for e in errors))
+        self.assertTrue(any("done" in e for e in errors))
+
+    def test_bad_date(self):
+        for bad in ("2026-13-01", "2026/12/01", "2026-2-1"):
+            errors, _ = crs.check(GOOD.replace("2026-12-01", bad))
+            self.assertTrue(any("YYYY-MM-DD" in e for e in errors), bad)
+
+    def test_task_too_long(self):
+        errors, _ = crs.check(GOOD.replace("社區讀書會報名表單\n", "長" * 31 + "\n", 1))
+        self.assertTrue(any("超過 30 字" in e for e in errors), errors)
+
+    def test_missing_required_key(self):
+        errors, _ = crs.check(GOOD.replace("downstream: brainstorm\n", ""))
+        self.assertIn("frontmatter 缺 `downstream`", errors)
+
+    def test_inline_comment_stripped(self):
+        errors, _ = crs.check(GOOD.replace("status: draft", "status: draft          # 確認後改 confirmed"))
+        self.assertEqual(errors, [])
+
+    def test_missing_section(self):
+        errors, _ = crs.check(GOOD.replace("## 驗收條件", "## 其他"))
+        self.assertTrue(any("驗收條件" in e for e in errors), errors)
+
+    def test_acceptance_count(self):
+        one = GOOD.replace("- [ ] 表單只出現姓名與手機末三碼兩欄\n", "")
+        errors, _ = crs.check(one)
+        self.assertTrue(any("1 項" in e for e in errors), errors)
+        five = GOOD + "".join(f"- [ ] 條件 {i}\n" for i in range(3))
+        errors, _ = crs.check(five)
+        self.assertTrue(any("5 項" in e for e in errors), errors)
+        done = GOOD.replace("- [ ] 第 21", "- [x] 第 21")
+        self.assertEqual(crs.check(done)[0], [])
+
+    def test_too_long_body(self):
+        long_card = GOOD.replace("## 本次不納入\n", "## 本次不納入\n" + "".join(f"- 項目 {i}\n" for i in range(30)))
+        errors, _ = crs.check(long_card)
+        self.assertTrue(any("一個螢幕" in e for e in errors), errors)
+
+    def test_backreference_in_paragraph(self):
+        errors, _ = crs.check(GOOD.replace("不做候補與金流。", "其餘如上。"))
+        self.assertTrue(any("如上" in e for e in errors), errors)
+
+    def test_warnings_for_bold_and_source_tag(self):
+        text = GOOD.replace("名額 **20** 人，只收", "名額 20 人，只收").replace("（Ⅲ）", "")
+        errors, warnings = crs.check(text)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(warnings), 2, warnings)
+
+    def test_every_template_placeholder_is_caught(self):
+        # 審查 5：模板最長的佔位超過 40 字，留在卡片裡也要被抓到
+        holders = set(crs.PLACEHOLDER.findall(template_block()))
+        self.assertTrue(any(len(h) > 40 for h in holders))
+        for h in holders:
+            if h.startswith("<workshop") or h == "<YYYY-MM-DD>":
+                continue  # 這兩個放進 frontmatter 會先觸發 domain／date 錯誤
+            text = GOOD.replace("為社區讀書會做", h + "為社區讀書會做")
+            errors, _ = crs.check(text)
+            self.assertTrue(any("佔位" in e for e in errors), h)
+
+    def test_utf8_bom(self):
+        # 審查 6
+        self.assertEqual(crs.check("﻿" + GOOD)[0], [])
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "bom.md"
+            f.write_bytes(GOOD.encode("utf-8-sig"))
+            self.assertEqual(run_cli(str(f)).returncode, 0)
+
+    def test_hash_inside_value_kept(self):
+        # 審查 7
+        fm = crs.parse_frontmatter(["task: 第 #3 場讀書會", "status: draft # 註解"])
+        self.assertEqual(fm["task"], "第 #3 場讀書會")
+        self.assertEqual(fm["status"], "draft")
+
+    def test_html_tags_not_placeholders(self):
+        # 審查 8
+        text = GOOD.replace("不做候補與金流。", "不做候補<br>與<span class=\"x\">金流</span>。")
+        self.assertEqual(crs.check(text)[0], [])
+        errors, _ = crs.check(GOOD.replace("不做候補與金流。", "<lite|full>"))
+        self.assertTrue(any("佔位" in e for e in errors))
+
+    def test_section_name_exact(self):
+        # 審查 9
+        errors, _ = crs.check(GOOD.replace("## 已確認", "## 尚未已確認"))
+        self.assertIn("缺少或空白的段落：## 已確認", errors)
+        emoji = GOOD.replace("## 已確認", "## ✅ 已確認")
+        self.assertEqual(crs.check(emoji)[0], [])
+
+    def test_body_limit_documented(self):
+        # 審查 10：文件與程式的上限一致
+        doc = TEMPLATE.read_text(encoding="utf-8")
+        self.assertIn(f"最多 {crs.MAX_BODY_LINES} 行", doc)
+
+    def test_expect_status(self):
+        errors, _ = crs.check(GOOD, expect_status="confirmed")
+        self.assertTrue(any("draft" in e for e in errors), errors)
+        confirmed = GOOD.replace("status: draft", "status: confirmed")
+        self.assertEqual(crs.check(confirmed, expect_status="confirmed")[0], [])
+
+
+class CliTests(unittest.TestCase):
+    def test_help(self):
+        p = run_cli("--help")
+        self.assertEqual(p.returncode, 0)
+        self.assertIn("--expect-status", p.stdout)
+
+    def test_file_and_stdin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "RDQ-spec-test-20261201.md"
+            f.write_text(GOOD, encoding="utf-8")
+            p = run_cli(str(f))
+            self.assertEqual(p.returncode, 0, p.stdout)
+            self.assertIn("RESULT ok errors=0 warnings=0", p.stdout)
+            p = run_cli(str(f), "--expect-status", "confirmed")
+            self.assertEqual(p.returncode, 1)
+            self.assertIn("RESULT fail", p.stdout)
+        p = run_cli("-", stdin=GOOD)
+        self.assertEqual(p.returncode, 0, p.stdout)
+
+    def test_missing_file_exit_2(self):
+        p = run_cli("/nonexistent/card.md")
+        self.assertEqual(p.returncode, 2)
+
+    def test_template_cli_fails(self):
+        p = run_cli("-", stdin=template_block())
+        self.assertEqual(p.returncode, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_BRAINSTORM_TESTS_TEST_CHECK_RDQ_SPEC_PY_48D45C3564
 
 # brainstorm/tests/test_visual_companion.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/tests/test_visual_companion.py")"

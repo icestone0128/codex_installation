@@ -149,10 +149,10 @@ Use this skill when a task involves YouTube videos, `yt-dlp`, subtitle downloads
 
 Default sequence:
 
-1. Verify `yt-dlp` using the intended Python runtime, then run `scripts/check_youtube_runtime.py` with that same interpreter. It reports EJS solver and Deno/Node availability without downloading, installing or reading cookies; `ready-for-trial` is not proof of successful YouTube access. A missing solver/runtime is a diagnostic, not proof that subtitles do not exist. If repair is needed, use the current official yt-dlp EJS instructions and the shared runtime installer only after the installation is authorized; prefer an already-installed supported runtime instead of automatically installing Deno. Every later yt-dlp call must use what the preflight checked: the same interpreter (its `execution` list, e.g. `python-tools-python -m yt_dlp`) plus its `node_option` when `selected_runtime` is `node`. yt-dlp turns on only Deno by itself, so without `--js-runtimes node` a Node-only machine reports `JS runtimes: none` and the EJS solver is never used. `scripts/fetch_zh_tw_subtitles.py` applies both automatically (`--js-runtime auto`). Exit code 2 from that script means yt-dlp rejected the command itself (an unknown option or a bad value such as a missing cookies file): it is an environment problem, the row is not marked as failed, and the full output is in `yt-dlp-usage-error.log` next to `總表.md`. Fix the setup and rerun; exit 1 is a problem with that video.
+1. Verify `yt-dlp` using the intended Python runtime, then run `scripts/check_youtube_runtime.py` with that same interpreter. It reports EJS solver and Deno/Node availability without downloading, installing or reading cookies; `ready-for-trial` is not proof of successful YouTube access. A missing solver/runtime is a diagnostic, not proof that subtitles do not exist. If repair is needed, use the current official yt-dlp EJS instructions and the shared runtime installer only after the installation is authorized; prefer an already-installed supported runtime instead of automatically installing Deno. Every later yt-dlp call must use what the preflight checked: the same interpreter (its `execution` list, e.g. `python-tools-python -m yt_dlp`) plus its `node_option` when `selected_runtime` is `node`. yt-dlp turns on only Deno by itself, so without `--js-runtimes node` a Node-only machine reports `JS runtimes: none` and the EJS solver is never used. `scripts/fetch_zh_tw_subtitles.py` applies both automatically (`--js-runtime auto`). Exit code 2 from that script means yt-dlp rejected the command itself (an unknown option or a bad value such as a missing cookies file): it is an environment problem, the row is not marked as failed, and the full output is in `yt-dlp-usage-error.log` next to `總表.md`. Fix the setup and rerun. Exit 1 is a problem with that video (a failed download or an inconclusive probe; the row status and a log say which); exit 0 means the download or the probe itself succeeded.
 2. Search or collect the requested YouTube videos, then import the complete result set into `總表.md` before downloading subtitles. For channel-level jobs, collect both the channel `/videos` and `/streams` tabs, merge by video ID, and deduplicate before filtering keywords.
 3. Use `總表.md` as the source of truth for processing order, video titles, filenames, and row status.
-4. Identify livestreams or livestream replays before subtitle downloads. If `yt-dlp --dump-single-json` reports `live_status=was_live`, `is_live=true`, or `was_live=true`, mark the row as `直播影片` and do not download subtitles.
+4. Identify livestreams or livestream replays before subtitle downloads. If `yt-dlp --dump-single-json` reports `live_status=was_live`, `is_live=true`, or `was_live=true`, mark the row as `直播影片` and do not download subtitles. `scripts/fetch_zh_tw_subtitles.py --probe` does steps 4 and 5 for one row in a single request and writes only `字幕狀態` (see Probe Chinese Subtitle Availability).
 5. Probe Chinese subtitle availability before downloading. Prefer non-cookie metadata/subtitle probes first; use browser cookies only when the user agrees and the non-cookie route cannot determine availability or access the needed subtitles. If the normal YouTube web client cannot see subtitles or reports PO-token related subtitle warnings, retry the probe with `--extractor-args "youtube:player_client=android"` before deciding that a non-live video has no subtitles.
 6. Fetch only Chinese subtitles (`zh-TW` first, `zh-Hant` when available) unless the user explicitly asks otherwise.
 7. Process videos one by one; do not run subtitle downloads in parallel.
@@ -177,7 +177,7 @@ Use the shared runtime for installation rather than creating another user-site c
 bash "{{SETUP_REPO}}/200_Reference/scripts/python-tools/install_python_tools.sh"
 ```
 
-Only run installation after it is authorized; routine upgrades follow `weekly-update-check`. Item 34 installs `yt-dlp[default]` so the resolver selects a matching EJS solver. Source the shared env loader or call `python-tools-python -m yt_dlp` when PATH points at another installation. Do not silently edit yt-dlp config or enable remote component downloads. The diagnostic minimums and explicit Node option follow the official EJS setup guide: https://github.com/yt-dlp/yt-dlp/wiki/EJS .
+Only run installation after it is authorized; routine upgrades follow `weekly-update-check`. Do not use `yt-dlp -U`: this yt-dlp was installed with pip into the shared runtime, and `-U` only answers that pip installs must be updated with pip (the `--help` text of this build says so). When YouTube downloads that worked yesterday suddenly fail with extractor errors, compare `python-tools-python -m yt_dlp --version` with the newest release and, once the user agrees, rerun the Item 34 installer above, which upgrades every package to the latest release. Item 34 installs `yt-dlp[default]` so the resolver selects a matching EJS solver. Source the shared env loader or call `python-tools-python -m yt_dlp` when PATH points at another installation. Do not silently edit yt-dlp config or enable remote component downloads. The diagnostic minimums and explicit Node option follow the official EJS setup guide: https://github.com/yt-dlp/yt-dlp/wiki/EJS .
 
 ## yt-dlp Capabilities
 
@@ -222,7 +222,8 @@ python-tools-python -m yt_dlp --js-runtimes node --flat-playlist --dump-json "ht
 - Keep the list stable in `總表.md`; use it as the source of truth for titles and processing order.
 - Keep `字幕 MD` empty until an actual Markdown subtitle file exists.
 - Put status text only in `字幕狀態`, never in `字幕 MD`.
-- When a subtitle MD exists, `字幕 MD` must be a Markdown link to the file under `md/`, and `字幕狀態` should be `已下載`.
+- When a subtitle MD exists, `字幕 MD` must be a Markdown link to the file under `md/`, and `字幕狀態` should be `已下載`. Paths with spaces or parentheses go inside angle brackets (`[名稱.md](<md/名稱 含空白.md>)`), otherwise the link breaks in Markdown viewers; the helper writes links this way.
+- YouTube titles often contain `|`. Write it as `\|` inside `總表.md` so the row keeps its six cells; the helper reads `\|` back as `|` for the Markdown title and file name.
 
 When building file outputs, use this folder shape:
 
@@ -261,33 +262,47 @@ Rules:
 
 Probe before downloading, so rows without usable Chinese subtitles are documented instead of producing avoidable failed downloads.
 
-Preferred non-cookie probe:
+Preferred: let the helper probe one row. It asks yt-dlp once for the livestream state, the Chinese subtitle tracks, and the names (not contents) of all manual and automatic tracks, applies the status mapping below, writes only `字幕狀態` and a `probes` entry in `status.json`, and downloads nothing:
 
 ```bash
-python-tools-python -m yt_dlp --js-runtimes node --skip-download --write-auto-subs --write-subs --sub-langs "zh-TW,zh-Hant" --sub-format vtt --print "%(requested_subtitles)j" "<youtube-url>"
+python-tools-python <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --index 34 --probe --sleep-after 30
+python-tools-python <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --index 34 --probe --player-client android --sleep-after 30
+```
+
+The same probe by hand (non-cookie first):
+
+```bash
+python-tools-python -m yt_dlp --js-runtimes node --skip-download --write-auto-subs --write-subs --sub-langs "zh-TW,zh-Hant,zh-HK,zh" --sub-format vtt --print "%(requested_subtitles)j" --print "%(subtitles)l" "<youtube-url>"
 ```
 
 Android player-client fallback for PO-token or missing-subtitle cases:
 
 ```bash
-python-tools-python -m yt_dlp --js-runtimes node --extractor-args "youtube:player_client=android" --skip-download --write-auto-subs --write-subs --sub-langs "zh-TW,zh-Hant" --sub-format vtt --print "%(requested_subtitles)j" "<youtube-url>"
+python-tools-python -m yt_dlp --js-runtimes node --extractor-args "youtube:player_client=android" --skip-download --write-auto-subs --write-subs --sub-langs "zh-TW,zh-Hant,zh-HK,zh" --sub-format vtt --print "%(requested_subtitles)j" --print "%(subtitles)l" "<youtube-url>"
 ```
 
 Cookie fallback, only with user agreement:
 
 ```bash
-python-tools-python -m yt_dlp --js-runtimes node --cookies-from-browser "chrome:Profile 1" --skip-download --write-auto-subs --write-subs --sub-langs "zh-TW,zh-Hant" --sub-format vtt --print "%(requested_subtitles)j" "<youtube-url>"
+python-tools-python -m yt_dlp --js-runtimes node --cookies-from-browser "chrome:Profile 1" --skip-download --write-auto-subs --write-subs --sub-langs "zh-TW,zh-Hant,zh-HK,zh" --sub-format vtt --print "%(requested_subtitles)j" --print "%(subtitles)l" "<youtube-url>"
 ```
 
-Status mapping:
+`--print` makes yt-dlp simulate: it prints and saves nothing. That is right for a probe, and it is also the classic way to lose a whole batch: a download command that carries `--print` writes no subtitle files, and every video then looks as if it had no subtitles. Download commands never include `--print` unless `--no-simulate` is added too; when an entire batch comes back empty, check for this first. `%(subtitles)l` prints only the manual track codes (`NA` when there are none); `%(automatic_captions)l` lists every translation target, so the helper keeps only its count.
 
+Status mapping (the helper applies it; use the same words by hand):
+
+- `直播影片`: `live_status` is `is_live`, `was_live`, `post_live` or `is_upcoming`, or `was_live`/`is_live` is true. Checked first.
 - `zh-TW` exists: `有 zh-TW 字幕／待下載` or `有 zh-TW 字幕／限流待下載` after a 429.
 - `zh-Hant` exists: `有 zh-Hant 中文字幕／待下載`.
-- Other subtitles exist but no Chinese subtitle exists: `有其他語言字幕／無中文字幕`.
-- No automatic captions and no subtitles: `影片本身無字幕`.
-- Probe inconclusive: `字幕探測失敗`.
+- Only `zh-HK` or a bare `zh` track exists: `有 zh-HK 中文字幕／待確認繁簡` or `有 zh 中文字幕／待確認繁簡`. These are Chinese subtitles whose script is not labelled; never record them as "no Chinese". Ask the user (or look at a few lines after fetching with `--lang zh`) before treating them as Traditional Chinese.
+- Normal web client sees no Chinese track: `未見中文字幕／待 android 重試`; rerun the probe with `--player-client android`.
+- After the Android probe, other subtitles exist but no Chinese subtitle exists: `有其他語言字幕／無中文字幕`.
+- After the Android probe, no automatic captions and no subtitles: `影片本身無字幕`.
+- Probe rate-limited: `字幕探測限流／稍後重試`. Any other inconclusive probe: `字幕探測失敗` (the helper keeps yt-dlp's output in `raw_subtitles/<nn>-<id>.probe-error.log`).
 
-Avoid broad `--sub-langs all` probes by default because they can return huge translated subtitle maps. Use it only when distinguishing "no Chinese subtitles" from "no subtitles at all" matters for the task.
+Avoid broad `--sub-langs all` probes because they return huge translated subtitle maps; the track-name prints above already separate "no Chinese subtitles" from "no subtitles at all".
+
+When a row ends as `影片本身無字幕` (or the user rejects the available track) and the user still wants a transcript, offer the speech-to-text route instead of stopping: download only the audio (`python-tools-python -m yt_dlp --js-runtimes node -x --audio-format mp3 -o "<task-folder>/audio/<nn>-<id>.%(ext)s" "<youtube-url>"`, which needs the shared `ffmpeg`) after the user agrees, then hand the file to `audio-to-md`, which follows the global STT order. Do not start audio downloads on your own.
 
 ## Android Player Client Fallback
 
@@ -322,6 +337,8 @@ Do not mark a non-live row as `影片本身無字幕` until the normal route and
 
 Use the bundled helper when the task already has a `總表.md` in the expected table format. The helper supports both the legacy 5-column table and the preferred 6-column table with `字幕狀態`.
 
+Without `--lang`, the helper fetches the code the probe wrote into `字幕狀態` (`有 zh-Hant …` fetches `zh-Hant`), else `zh-TW`. `--next` skips rows that are `已下載`, `直播影片`, `影片本身無字幕`, `有其他語言字幕／無中文字幕`, `…／待確認繁簡`, or still waiting for another probe (`未見中文字幕／待 android 重試`, `字幕探測限流／稍後重試`, `字幕探測失敗`). A failed download is recorded as `字幕下載失敗（<lang>）`, so the rerun fetches the same language; the helper also falls back to the last probe result in `status.json`. URLs may be `watch?v=`, `youtu.be/`, `/live/`, `/shorts/` or `/embed/`. A row marked `直播影片` is refused (exit 1) unless the user explicitly asked and `--force` is given.
+
 ```bash
 python-tools-python <skill-dir>/scripts/fetch_zh_tw_subtitles.py --table <task-folder>/總表.md --next --cookies
 ```
@@ -352,7 +369,7 @@ Rate-limit rule:
 ## Table Update Rules
 
 - `字幕 MD` contains only a Markdown link to an existing subtitle MD, or is blank.
-- `字幕狀態` contains status text such as `已下載`, `直播影片`, `有 zh-TW 字幕／限流待下載`, `有 zh-Hant 中文字幕／待下載`, `有其他語言字幕／無中文字幕`, or `影片本身無字幕`.
+- `字幕狀態` contains status text such as `已下載`, `直播影片`, `有 zh-TW 字幕／限流待下載`, `有 zh-Hant 中文字幕／待下載`, `有 zh 中文字幕／待確認繁簡`, `未見中文字幕／待 android 重試`, `有其他語言字幕／無中文字幕`, `影片本身無字幕`, `字幕探測限流／稍後重試`, `字幕探測失敗`, or `字幕下載失敗（zh-TW）`.
 - Do not put status text in `字幕 MD`.
 - When a subtitle MD is deleted, clear `字幕 MD` and update `字幕狀態`.
 
@@ -500,6 +517,29 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 # yt-dlp exits 2 when it rejects the command line itself (for example an option
 # an old release does not know); problems with a video exit 1.
 USAGE_ERROR = 2
+# Probe order: zh-TW and zh-Hant are fetched directly; zh-HK and a bare zh track are
+# Chinese too, but which script they use has to be confirmed before fetching.
+PROBE_LANGS = ("zh-TW", "zh-Hant", "zh-HK", "zh")
+LIVE_STATES = {"is_live", "was_live", "post_live", "is_upcoming"}
+LIVE_STATUS = "直播影片"
+# Rows --next never picks: finished, livestream, nothing Chinese to fetch, or waiting for the user.
+NEEDS_CONFIRM_SUFFIX = "／待確認繁簡"
+ANDROID_RETRY = "未見中文字幕／待 android 重試"
+PROBE_RATE_LIMITED = "字幕探測限流／稍後重試"
+PROBE_FAILED = "字幕探測失敗"
+# Probe outcomes that need another probe (Android client, or later) before anything is downloaded.
+SKIP_STATUSES = {"已下載", LIVE_STATUS, "影片本身無字幕", "有其他語言字幕／無中文字幕",
+                 ANDROID_RETRY, PROBE_RATE_LIMITED, PROBE_FAILED}
+STATUS_LANG_RE = re.compile(r"^有 (zh(?:-[A-Za-z]+)?) ")
+# A failed download keeps its language: 字幕下載失敗（zh-Hant）.
+FAILED_LANG_RE = re.compile(r"^字幕下載失敗（(zh(?:-[A-Za-z]+)?)）$")
+VIDEO_PATH_RE = re.compile(r"^/(?:live|shorts|embed|v)/([A-Za-z0-9_-]{6,})")
+# A video ID or timestamp can contain "429", so only the HTTP status wording counts.
+RATE_LIMIT_RE = re.compile(r"HTTP Error 429|Too Many Requests|status code 429|\b429 Client Error")
+
+
+def is_rate_limited(output: str) -> bool:
+    return bool(RATE_LIMIT_RE.search(output))
 
 
 def load_runtime_check():
@@ -561,10 +601,15 @@ def yt_dlp_command(js_runtime="auto", *, module_available=None, which=shutil.whi
 def video_id_from_url(url: str) -> str:
     parsed = urlparse(url)
     if parsed.hostname == "youtu.be":
-        return parsed.path.strip("/")
+        video_id = parsed.path.strip("/").split("/")[0]
+        if video_id:
+            return video_id
     query = parse_qs(parsed.query)
     if "v" in query:
         return query["v"][0]
+    match = VIDEO_PATH_RE.match(parsed.path)
+    if match:
+        return match.group(1)
     raise ValueError(f"Cannot parse video id from URL: {url}")
 
 
@@ -575,12 +620,31 @@ def safe_filename_from_title(title: str) -> str:
     return title or "untitled"
 
 
+CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
+
+
+def split_cells(line: str) -> list[str]:
+    """Table cells; a title may contain an escaped pipe (\\|), which stays inside its cell."""
+    body = line.strip()
+    body = body[1:] if body.startswith("|") else body
+    body = body[:-1] if body.endswith("|") and not body.endswith("\\|") else body
+    return [cell.strip().replace("\\|", "|") for cell in CELL_SPLIT_RE.split(body)]
+
+
+def md_link(name: str, rel_path: str) -> str:
+    """Markdown link to the subtitle file; angle brackets keep paths with spaces or parentheses intact."""
+    label = name.replace("[", "\\[").replace("]", "\\]")
+    target = rel_path if not re.search(r"[\s()<>]", rel_path) else f"<{rel_path}>"
+    return f"[{label}]({target})"
+
+
 def parse_table(table_path: Path) -> list[dict]:
     rows: list[dict] = []
     for line in table_path.read_text(encoding="utf-8").splitlines():
-        if not line.startswith("|") or "YouTube URL" in line or "---" in line:
+        # Header and separator rows fail the numeric-index check below; a title may contain "---".
+        if not line.startswith("|"):
             continue
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        cells = split_cells(line)
         if len(cells) not in {5, 6} or not cells[0].isdigit() or not cells[3].startswith(("http://", "https://")):
             continue
         rows.append(
@@ -607,12 +671,108 @@ def save_status(path: Path, status: dict) -> None:
     path.write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def row_status(row: dict) -> str:
+    """Status text of a row; the legacy 5-column table keeps it in the 字幕 MD cell when no link is there."""
+    if row.get("status"):
+        return row["status"]
+    subtitle = row.get("subtitle", "")
+    return "" if subtitle.startswith("[") else subtitle
+
+
+def is_skipped(status_text: str) -> bool:
+    return status_text in SKIP_STATUSES or status_text.endswith(NEEDS_CONFIRM_SUFFIX)
+
+
 def next_index(rows: list[dict], status: dict) -> int:
     done = {int(k) for k in status.get("successes", {})}
     for row in rows:
-        if row["index"] not in done:
+        if row["index"] not in done and not is_skipped(row_status(row)):
             return row["index"]
     return 0
+
+
+def lang_for_row(row: dict, requested: str | None, status: dict | None = None) -> str:
+    """--lang, else the code in 字幕狀態 (有 zh-Hant … or 字幕下載失敗（zh-Hant）),
+    else the code the last probe recorded in status.json, else zh-TW."""
+    if requested:
+        return requested
+    text = row_status(row)
+    for pattern in (STATUS_LANG_RE, FAILED_LANG_RE):
+        match = pattern.match(text)
+        if match:
+            return match.group(1)
+    probe_result = ((status or {}).get("probes", {}).get(str(row.get("index")), {}) or {}).get("result", "")
+    match = STATUS_LANG_RE.match(probe_result)
+    return match.group(1) if match else DEFAULT_LANG
+
+
+def probe_options(row: dict, cookies: str | None, player_client: str | None) -> list[str]:
+    # --print implies --simulate: yt-dlp prints and writes nothing, which is what a probe wants.
+    # Never reuse these options to download; add --no-simulate or drop --print for that.
+    options = [
+        "--write-auto-subs", "--write-subs", "--skip-download",
+        "--sub-langs", ",".join(PROBE_LANGS), "--sub-format", "vtt",
+        "--sleep-requests", "8",
+        "--print", "YTC-LIVE\t%(live_status)s\t%(was_live)s\t%(is_live)s",
+        "--print", "YTC-REQ\t%(requested_subtitles)j",
+        "--print", "YTC-SUBS\t%(subtitles)l",
+        "--print", "YTC-AUTO\t%(automatic_captions)l",
+        row["url"],
+    ]
+    if cookies:
+        options[0:0] = ["--cookies-from-browser", cookies]
+    if player_client:
+        options[0:0] = ["--extractor-args", f"youtube:player_client={player_client}"]
+    return options
+
+
+def _key_list(value: str) -> list[str]:
+    value = value.strip()
+    return [] if value in {"", "NA"} else [key.strip() for key in value.split(",") if key.strip()]
+
+
+def parse_probe(stdout: str) -> dict | None:
+    """The four YTC- lines yt-dlp printed, or None when they are missing (the probe did not get that far)."""
+    found: dict = {}
+    for line in stdout.splitlines():
+        tag, _, rest = line.partition("\t")
+        if tag == "YTC-LIVE":
+            parts = rest.split("\t")
+            found["live_status"] = parts[0] if parts and parts[0] != "NA" else None
+            found["was_live"] = len(parts) > 1 and parts[1] == "True"
+            found["is_live"] = len(parts) > 2 and parts[2] == "True"
+        elif tag == "YTC-REQ":
+            rest = rest.strip()
+            try:
+                requested = {} if rest in {"", "NA"} else json.loads(rest)
+            except json.JSONDecodeError:
+                return None
+            found["requested"] = sorted(requested) if isinstance(requested, dict) else []
+        elif tag == "YTC-SUBS":
+            found["manual"] = _key_list(rest)
+        elif tag == "YTC-AUTO":
+            found["auto"] = _key_list(rest)
+    needed = {"live_status", "requested", "manual", "auto"}
+    return found if needed <= found.keys() else None
+
+
+def probe_status(probe: dict, player_client: str | None) -> str:
+    if probe["live_status"] in LIVE_STATES or probe["was_live"] or probe["is_live"]:
+        return LIVE_STATUS
+    requested = probe["requested"]
+    if "zh-TW" in requested:
+        return "有 zh-TW 字幕／待下載"
+    if "zh-Hant" in requested:
+        return "有 zh-Hant 中文字幕／待下載"
+    for code in ("zh-HK", "zh"):
+        if code in requested:
+            return f"有 {code} 中文字幕{NEEDS_CONFIRM_SUFFIX}"
+    if player_client != "android":
+        # The skill only settles "no Chinese" after the Android player client was tried too.
+        return ANDROID_RETRY
+    if probe["manual"] or probe["auto"]:
+        return "有其他語言字幕／無中文字幕"
+    return "影片本身無字幕"
 
 
 def subtitle_label(path: Path, base: str) -> str:
@@ -623,39 +783,40 @@ def subtitle_label(path: Path, base: str) -> str:
     return stem
 
 
+TIMESTAMP_RE = re.compile(r"^(\d{2}:\d{2}:\d{2})\.\d{3} --> ")
+INLINE_TIME_RE = re.compile(r"<\d{2}:\d{2}:\d{2}\.\d{3}>")
+TAG_RE = re.compile(r"<[^>]+>")
+# NOTE, STYLE and REGION blocks carry no captions; the keyword must stand alone or be followed by whitespace.
+NON_CUE_BLOCK_RE = re.compile(r"^(?:NOTE|STYLE|REGION)(?:\s|$)")
+
+
 def strip_vtt(path: Path) -> list[tuple[str, str]]:
+    """(HH:MM:SS, text) per cue, read block by block so caption text such as "2024" or
+    "NOTEBOOK …" is kept: only the optional identifier line before the timing line is dropped."""
     rows: list[tuple[str, str]] = []
-    current_time: str | None = None
-    current_text: list[str] = []
-    timestamp_re = re.compile(r"^(\d{2}:\d{2}:\d{2}\.\d{3}) --> .*$")
-    tag_re = re.compile(r"<[^>]+>")
-
-    for raw_line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = raw_line.strip()
-        if not line or line == "WEBVTT" or line.startswith(("Kind:", "Language:", "NOTE")):
+    text = path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").lstrip("\ufeff")
+    blocks = [block.split("\n") for block in re.split(r"\n[ \t]*\n", text) if block.strip()]
+    for number, block in enumerate(blocks):
+        lines = [line.strip() for line in block]
+        if number == 0 and lines[0].startswith("WEBVTT"):
+            continue  # header block: WEBVTT, Kind:, Language:
+        if NON_CUE_BLOCK_RE.match(lines[0]):
             continue
-        match = timestamp_re.match(line)
-        if match:
-            if current_time and current_text:
-                text = " ".join(current_text)
-                if not rows or rows[-1][1] != text:
-                    rows.append((current_time, text))
-            current_time = match.group(1).split(".")[0]
-            current_text = []
+        timing = next((i for i, line in enumerate(lines) if TIMESTAMP_RE.match(line)), None)
+        if timing is None:
             continue
-        if "-->" in line or line.isdigit():
+        stamp = TIMESTAMP_RE.match(lines[timing]).group(1)
+        parts = []
+        for line in lines[timing + 1:]:
+            cleaned = TAG_RE.sub("", INLINE_TIME_RE.sub("", line))
+            cleaned = " ".join(html.unescape(cleaned).split())
+            if cleaned:
+                parts.append(cleaned)
+        if not parts:
             continue
-        cleaned = re.sub(r"<\d{2}:\d{2}:\d{2}\.\d{3}>", "", line)
-        cleaned = tag_re.sub("", cleaned)
-        cleaned = html.unescape(cleaned)
-        cleaned = " ".join(cleaned.split())
-        if cleaned:
-            current_text.append(cleaned)
-
-    if current_time and current_text:
-        text = " ".join(current_text)
-        if not rows or rows[-1][1] != text:
-            rows.append((current_time, text))
+        caption = " ".join(parts)
+        if not rows or rows[-1][1] != caption:
+            rows.append((stamp, caption))
     return rows
 
 
@@ -673,9 +834,9 @@ def run_yt_dlp(
     output = str(raw_dir / f"{base}.%(ext)s")
     options = [
         "--ignore-errors",
-        "--skip-download",
-        "--write-subs",
         "--write-auto-subs",
+        "--write-subs",
+        "--skip-download",
         "--sub-langs",
         lang,
         "--sub-format",
@@ -730,7 +891,7 @@ def update_table(table_path: Path, index: int, md_value: str | None = None, stat
         if not line.startswith("|"):
             out.append(line)
             continue
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        cells = split_cells(line)
         if len(cells) not in {5, 6} or not cells[0].isdigit() or int(cells[0]) != index:
             out.append(line)
             continue
@@ -738,20 +899,79 @@ def update_table(table_path: Path, index: int, md_value: str | None = None, stat
             cells[4] = md_value
         if len(cells) == 6 and status_value is not None:
             cells[5] = status_value
-        elif len(cells) == 5 and status_value is not None and md_value is None:
+        elif len(cells) == 5 and status_value is not None and md_value is None and not cells[4].startswith("["):
+            # Legacy table: status shares the 字幕 MD cell, so never overwrite an existing link with text.
             cells[4] = status_value
-        out.append("| " + " | ".join(cells) + " |")
+        out.append("| " + " | ".join(cell.replace("|", "\\|") for cell in cells) + " |")
     table_path.write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
+def report_usage_error(root: Path, started: str, command: list[str], output: str) -> int:
+    lines = output.strip().splitlines()
+    log = root / "yt-dlp-usage-error.log"
+    log.write_text(f"{started}\n{' '.join(command)}\n\n{output}", encoding="utf-8")
+    print(lines[-1] if lines else "yt-dlp rejected the command line")
+    print("yt-dlp rejected the command itself (exit 2): an option this yt-dlp does not know, or a bad value "
+          "such as a missing --cookies file. That is a setup problem, not this video, so 總表.md and "
+          f"status.json were left unchanged. Full output: {log}. If the option is unknown, run with the "
+          "interpreter check_youtube_runtime.py checked, e.g. python-tools-python.")
+    return USAGE_ERROR
+
+
+def run_probe(row: dict, root: Path, table_path: Path, status: dict, args, started: str) -> int:
+    """Probe one row (livestream state and Chinese subtitle list) and write only 字幕狀態."""
+    command = yt_dlp_command(args.js_runtime)
+    print(f"yt-dlp command: {' '.join(command)}")
+    proc = subprocess.run([*command, *probe_options(row, args.cookies, args.player_client)],
+                          text=True, capture_output=True, timeout=args.timeout)
+    output = proc.stdout + "\n" + proc.stderr
+    if proc.returncode == USAGE_ERROR:
+        return report_usage_error(root, started, command, output)
+    probe = parse_probe(proc.stdout)
+    if probe is None:
+        new_status = PROBE_RATE_LIMITED if is_rate_limited(output) else PROBE_FAILED
+        log_path = root / "raw_subtitles" / f"{row['index']:02d}-{video_id_from_url(row['url'])}.probe-error.log"
+        log_path.write_text(output, encoding="utf-8")
+        print(f"PROBE FAILED ({new_status}): see {log_path}")
+    else:
+        new_status = probe_status(probe, args.player_client)
+        print(f"PROBE: {new_status} requested={probe['requested']} live_status={probe['live_status']}")
+    status.setdefault("probes", {})[str(row["index"])] = {
+        "url": row["url"],
+        "player_client": args.player_client or "default",
+        "result": new_status,
+        # Automatic captions list every translation target (150+ codes); keep the count and the Chinese ones.
+        "probe": None if probe is None else {
+            **{key: value for key, value in probe.items() if key != "auto"},
+            "auto_count": len(probe["auto"]),
+            "auto_chinese": [key for key in probe["auto"] if key.startswith("zh")],
+        },
+        "returncode": proc.returncode,
+        "checked": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    update_table(table_path, row["index"], None, new_status)
+    if new_status == LIVE_STATUS and row.get("subtitle", "").startswith("["):
+        print("WARNING: this livestream row still links a subtitle MD; remove that MD and its raw subtitle files, "
+              "then clear 字幕 MD, as the skill's livestream rules say.")
+    if new_status == ANDROID_RETRY:
+        print("Next: rerun this probe with --player-client android before deciding the video has no Chinese subtitles.")
+    return 1 if probe is None else 0
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Fetch one zh-TW YouTube subtitle from a 總表.md table.")
+    parser = argparse.ArgumentParser(description="Probe or fetch one Chinese YouTube subtitle from a 總表.md table.")
     parser.add_argument("--table", required=True, type=Path, help="Path to 總表.md")
     parser.add_argument("--index", type=int, help="1-based table index to process")
-    parser.add_argument("--next", action="store_true", help="Process the first unfinished table row")
+    parser.add_argument("--next", action="store_true",
+                        help="Process the first unfinished table row; skips 已下載, 直播影片, rows with no Chinese "
+                             "subtitles and rows waiting for 繁簡 confirmation")
+    parser.add_argument("--probe", action="store_true",
+                        help="Only probe: write livestream / Chinese-subtitle status into 字幕狀態, download nothing")
+    parser.add_argument("--force", action="store_true", help="Fetch even when the row is marked 直播影片")
     parser.add_argument("--cookies", nargs="?", const="chrome:Profile 1", help="Use browser cookies, default chrome:Profile 1")
     parser.add_argument("--from-existing", action="store_true", help="Use existing VTT files without contacting YouTube")
-    parser.add_argument("--lang", default=DEFAULT_LANG, help="Subtitle language to fetch, default zh-TW; use zh-Hant when the table probe found that code")
+    parser.add_argument("--lang", help="Subtitle language to fetch; default is the code a probe wrote into 字幕狀態 "
+                                       "(有 zh-Hant …), else zh-TW")
     parser.add_argument("--player-client", help="Optional yt-dlp YouTube player client, e.g. android, for PO-token or missing-subtitle fallback")
     parser.add_argument("--sleep-after", type=int, default=120, help="Seconds to sleep after one attempt")
     parser.add_argument("--timeout", type=int, default=180, help="yt-dlp timeout in seconds")
@@ -760,6 +980,8 @@ def main() -> int:
                              "deno and none add no --js-runtimes flag (yt-dlp then uses its default, Deno); "
                              "node adds --js-runtimes node")
     args = parser.parse_args()
+    if args.probe and args.from_existing:
+        parser.error("--probe and --from-existing cannot be combined")
 
     table_path = args.table.resolve()
     root = table_path.parent
@@ -777,32 +999,46 @@ def main() -> int:
         print("No valid table row to process.")
         return 1
 
-    video_id = video_id_from_url(row["url"])
+    try:
+        video_id = video_id_from_url(row["url"])
+    except ValueError as error:
+        print(f"#{index}: {error}. Use a watch?v=, youtu.be, /live/, /shorts/ or /embed/ URL in 總表.md.")
+        return 1
     base = f"{index:02d}-{video_id}"
     started = time.strftime("%Y-%m-%d %H:%M:%S")
     print(f"Processing #{index}: {row['url']}")
 
+    if args.probe:
+        code = run_probe(row, root, table_path, status, args, started)
+        if code == USAGE_ERROR:
+            return code
+        status["last_run"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        save_status(status_path, status)
+        if args.sleep_after > 0:
+            print(f"Sleeping {args.sleep_after}s to avoid rate limits.")
+            time.sleep(args.sleep_after)
+        return code
+
+    if row_status(row) == LIVE_STATUS and not args.force and not args.from_existing:
+        print(f"#{index} is marked {LIVE_STATUS}; livestream rows get no subtitles. Use --force only if the user asked.")
+        return 1
+
+    lang = lang_for_row(row, args.lang, status)
+    print(f"Language: {lang}")
     if args.from_existing:
         returncode = 0
         output = "Used existing subtitle files.\n"
     else:
         command = yt_dlp_command(args.js_runtime)
         print(f"yt-dlp command: {' '.join(command)}")
-        proc = run_yt_dlp(row, raw_dir, args.cookies, args.timeout, args.lang, args.player_client, command)
+        proc = run_yt_dlp(row, raw_dir, args.cookies, args.timeout, lang, args.player_client, command)
         returncode = proc.returncode
         output = proc.stdout + "\n" + proc.stderr
         if returncode == USAGE_ERROR:
-            lines = output.strip().splitlines()
-            log = root / "yt-dlp-usage-error.log"
-            log.write_text(f"{started}\n{' '.join(command)}\n\n{output}", encoding="utf-8")
-            print(lines[-1] if lines else "yt-dlp rejected the command line")
-            print("yt-dlp rejected the command itself (exit 2): an option this yt-dlp does not know, or a bad value "
-                  "such as a missing --cookies file. That is a setup problem, not this video, so 總表.md and "
-                  f"status.json were left unchanged. Full output: {log}. If the option is unknown, run with the "
-                  "interpreter check_youtube_runtime.py checked, e.g. python-tools-python.")
-            return USAGE_ERROR
+            return report_usage_error(root, started, command, output)
 
-    candidates = sorted(raw_dir.glob(f"{base}.{args.lang}.vtt"))
+    candidates = sorted(raw_dir.glob(f"{base}.{lang}.vtt"))
+    exit_code = 0
     if returncode == 0 and candidates:
         old_md = status.get("successes", {}).get(str(index), {}).get("md")
         if old_md and (root / old_md).exists():
@@ -819,7 +1055,7 @@ def main() -> int:
             "finished": time.strftime("%Y-%m-%d %H:%M:%S"),
         }
         status.get("failures", {}).pop(str(index), None)
-        update_table(table_path, index, f"[{md.name}]({rel_md})", "已下載")
+        update_table(table_path, index, md_link(md.name, rel_md), "已下載")
         print(f"OK: {md}")
     else:
         log_path = raw_dir / f"{base}.error.log"
@@ -833,9 +1069,10 @@ def main() -> int:
             "started": started,
             "finished": time.strftime("%Y-%m-%d %H:%M:%S"),
         }
-        failure_status = f"有 {args.lang} 字幕／限流待下載" if "429" in output or "Too Many Requests" in output else "字幕下載失敗"
+        failure_status = f"有 {lang} 字幕／限流待下載" if is_rate_limited(output) else f"字幕下載失敗（{lang}）"
         update_table(table_path, index, None, failure_status)
         print(f"FAILED: see {log_path}")
+        exit_code = 1
 
     status["last_run"] = time.strftime("%Y-%m-%d %H:%M:%S")
     save_status(status_path, status)
@@ -843,7 +1080,8 @@ def main() -> int:
     if args.sleep_after > 0:
         print(f"Sleeping {args.sleep_after}s to avoid rate limits.")
         time.sleep(args.sleep_after)
-    return 0
+    # Exit 1 means this video failed (see the log); exit 2 is reserved for a rejected command line.
+    return exit_code
 
 
 if __name__ == "__main__":
@@ -968,6 +1206,295 @@ class FetchCommandTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_SCRIPTS_TESTS_TEST_FETCH_COMMAND_PY_7E28CB4F41
+
+# youtube-transcript-collector/scripts/tests/test_probe_and_rows.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/tests/test_probe_and_rows.py")"
+cat > "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/tests/test_probe_and_rows.py" <<'AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_SCRIPTS_TESTS_TEST_PROBE_AND_ROWS_PY_830508A29E'
+import importlib.util
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+MODULE = Path(__file__).resolve().parents[1] / "fetch_zh_tw_subtitles.py"
+SPEC = importlib.util.spec_from_file_location("fetch_subtitles_probe", MODULE)
+FETCH = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(FETCH)
+
+HEADER = "| # | 分類 | 影片標題 | YouTube URL | 字幕 MD | 字幕狀態 |\n|---:|---|---|---|---|---|\n"
+
+
+def probe_stdout(live="not_live", was="False", is_live="False", requested="NA", manual="NA", auto="NA"):
+    return (f"YTC-LIVE\t{live}\t{was}\t{is_live}\nYTC-REQ\t{requested}\n"
+            f"YTC-SUBS\t{manual}\nYTC-AUTO\t{auto}\n")
+
+
+def fake_yt_dlp(root: Path, body: str) -> Path:
+    """A stand-in yt-dlp: body is Python that sees `args` (argv after the program name)."""
+    fake = root / "fake-yt-dlp"
+    fake.write_text(f"#!{sys.executable}\nimport sys, pathlib\nargs = sys.argv[1:]\n{body}\n", encoding="utf-8")
+    fake.chmod(0o755)
+    return fake
+
+
+def run_main(table: Path, fake: Path, *extra: str) -> int:
+    original_command, original_argv = FETCH.yt_dlp_command, sys.argv
+    FETCH.yt_dlp_command = lambda js_runtime: [str(fake)]
+    sys.argv = ["fetch", "--table", str(table), "--sleep-after", "0", *extra]
+    try:
+        return FETCH.main()
+    finally:
+        FETCH.yt_dlp_command, sys.argv = original_command, original_argv
+
+
+class RateLimitTests(unittest.TestCase):
+    def test_video_id_containing_429_is_not_a_rate_limit(self):
+        output = "[youtube] Extracting URL: https://www.youtube.com/watch?v=ab429cdEFgh\nERROR: Video unavailable"
+        self.assertFalse(FETCH.is_rate_limited(output))
+
+    def test_http_429_wording_is_a_rate_limit(self):
+        self.assertTrue(FETCH.is_rate_limited("ERROR: Unable to download: HTTP Error 429: Too Many Requests"))
+        self.assertTrue(FETCH.is_rate_limited("WARNING: Too Many Requests"))
+
+
+class ProbeParsingTests(unittest.TestCase):
+    def test_parses_all_four_lines(self):
+        probe = FETCH.parse_probe(probe_stdout(requested='{"zh-Hant": {"ext": "vtt"}}', manual="zh-Hant",
+                                               auto="zh-Hant, ab-zh-Hant"))
+        self.assertEqual(probe["requested"], ["zh-Hant"])
+        self.assertEqual(probe["manual"], ["zh-Hant"])
+        self.assertEqual(probe["auto"], ["zh-Hant", "ab-zh-Hant"])
+        self.assertEqual(probe["live_status"], "not_live")
+
+    def test_missing_line_means_probe_did_not_finish(self):
+        self.assertIsNone(FETCH.parse_probe("YTC-LIVE\tnot_live\tFalse\tFalse\n"))
+        self.assertIsNone(FETCH.parse_probe(""))
+
+    def test_na_values_are_empty(self):
+        probe = FETCH.parse_probe(probe_stdout(live="NA"))
+        self.assertEqual((probe["requested"], probe["manual"], probe["auto"]), ([], [], []))
+        self.assertIsNone(probe["live_status"])
+
+    def test_probe_options_print_and_never_download(self):
+        options = FETCH.probe_options({"url": "https://www.youtube.com/watch?v=abc"}, None, "android")
+        self.assertIn("--skip-download", options)
+        self.assertNotIn("--no-simulate", options)
+        self.assertEqual(options[:2], ["--extractor-args", "youtube:player_client=android"])
+        self.assertEqual(options[options.index("--sub-langs") + 1], "zh-TW,zh-Hant,zh-HK,zh")
+
+
+class ProbeStatusTests(unittest.TestCase):
+    def status(self, player_client=None, **kwargs):
+        return FETCH.probe_status(FETCH.parse_probe(probe_stdout(**kwargs)), player_client)
+
+    def test_livestream_wins(self):
+        self.assertEqual(self.status(live="was_live", requested='{"zh-TW": {}}'), "直播影片")
+        self.assertEqual(self.status(live="post_live"), "直播影片")
+        self.assertEqual(self.status(live="NA", was="True"), "直播影片")
+
+    def test_language_priority(self):
+        self.assertEqual(self.status(requested='{"zh-Hant": {}, "zh-TW": {}}'), "有 zh-TW 字幕／待下載")
+        self.assertEqual(self.status(requested='{"zh-Hant": {}, "zh": {}}'), "有 zh-Hant 中文字幕／待下載")
+
+    def test_bare_zh_is_chinese_but_needs_confirmation(self):
+        self.assertEqual(self.status(requested='{"zh": {}}', manual="zh, en"), "有 zh 中文字幕／待確認繁簡")
+        self.assertEqual(self.status(requested='{"zh-HK": {}}'), "有 zh-HK 中文字幕／待確認繁簡")
+
+    def test_no_chinese_on_web_client_asks_for_android_retry(self):
+        self.assertEqual(self.status(manual="en"), FETCH.ANDROID_RETRY)
+        self.assertEqual(self.status(), FETCH.ANDROID_RETRY)
+
+    def test_android_settles_the_final_status(self):
+        self.assertEqual(self.status("android", manual="en"), "有其他語言字幕／無中文字幕")
+        self.assertEqual(self.status("android", auto="en"), "有其他語言字幕／無中文字幕")
+        self.assertEqual(self.status("android"), "影片本身無字幕")
+
+
+class RowTests(unittest.TestCase):
+    def test_next_skips_finished_live_and_blocked_rows(self):
+        rows = [
+            {"index": 1, "subtitle": "", "status": "直播影片"},
+            {"index": 2, "subtitle": "", "status": "影片本身無字幕"},
+            {"index": 3, "subtitle": "", "status": "有 zh 中文字幕／待確認繁簡"},
+            {"index": 4, "subtitle": "直播影片", "status": ""},
+            {"index": 5, "subtitle": "", "status": "有 zh-Hant 中文字幕／待下載"},
+        ]
+        self.assertEqual(FETCH.next_index(rows, {"successes": {}}), 5)
+        self.assertEqual(FETCH.next_index(rows, {"successes": {"5": {}}}), 0)
+
+    def test_lang_comes_from_probe_status(self):
+        self.assertEqual(FETCH.lang_for_row({"status": "有 zh-Hant 中文字幕／待下載"}, None), "zh-Hant")
+        self.assertEqual(FETCH.lang_for_row({"status": "有 zh-Hant 中文字幕／待下載"}, "zh-TW"), "zh-TW")
+        self.assertEqual(FETCH.lang_for_row({"status": "待下載"}, None), "zh-TW")
+
+    def test_escaped_pipe_and_dashes_in_title(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            table = Path(tmp) / "總表.md"
+            table.write_text(HEADER + "| 1 | 教學 | EP1 \\| 開場 --- 介紹 | https://www.youtube.com/watch?v=abc |  | 待探測 |\n",
+                             encoding="utf-8")
+            rows = FETCH.parse_table(table)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["title"], "EP1 | 開場 --- 介紹")
+            FETCH.update_table(table, 1, FETCH.md_link("EP1 | 開場.md", "md/EP1 | 開場.md"), "已下載")
+            text = table.read_text(encoding="utf-8")
+            self.assertIn("EP1 \\| 開場 --- 介紹", text)
+            self.assertIn("[EP1 \\| 開場.md](<md/EP1 \\| 開場.md>) | 已下載 |", text)
+            self.assertEqual(FETCH.parse_table(table)[0]["subtitle"], "[EP1 | 開場.md](<md/EP1 | 開場.md>)")
+
+    def test_link_without_spaces_stays_plain(self):
+        self.assertEqual(FETCH.md_link("a.md", "md/a.md"), "[a.md](md/a.md)")
+        self.assertEqual(FETCH.md_link("a b.md", "md/a b.md"), "[a b.md](<md/a b.md>)")
+
+    def test_legacy_table_keeps_existing_link(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            table = Path(tmp) / "總表.md"
+            table.write_text("| 1 | 測試 | 影片 | https://www.youtube.com/watch?v=abc | [影片.md](md/影片.md) |\n",
+                             encoding="utf-8")
+            FETCH.update_table(table, 1, None, "字幕下載失敗")
+            self.assertIn("[影片.md](md/影片.md)", table.read_text(encoding="utf-8"))
+
+
+class MainTests(unittest.TestCase):
+    def make_table(self, root: Path, status_text: str, video_id: str = "abc123") -> Path:
+        table = root / "總表.md"
+        table.write_text(HEADER + f"| 1 | 測試 | 測試影片 | https://www.youtube.com/watch?v={video_id} |  | {status_text} |\n",
+                         encoding="utf-8")
+        return table
+
+    def test_probe_writes_status_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            table = self.make_table(root, "待探測")
+            out = probe_stdout(requested='{"zh-Hant": {"ext": "vtt"}}', manual="zh-Hant", auto="zh-Hant, en-zh-Hant, ja")
+            fake = fake_yt_dlp(root, f"assert '--print' in args and '--skip-download' in args\nprint({out!r}, end='')")
+            self.assertEqual(run_main(table, fake, "--index", "1", "--probe"), 0)
+            text = table.read_text(encoding="utf-8")
+            self.assertIn("|  | 有 zh-Hant 中文字幕／待下載 |", text)
+            status = json.loads((root / "status.json").read_text(encoding="utf-8"))
+            self.assertEqual(status["probes"]["1"]["result"], "有 zh-Hant 中文字幕／待下載")
+            self.assertEqual(status["probes"]["1"]["probe"]["auto_count"], 3)
+            self.assertEqual(status["probes"]["1"]["probe"]["auto_chinese"], ["zh-Hant"])
+            self.assertNotIn("auto", status["probes"]["1"]["probe"])
+            self.assertEqual(list((root / "md").iterdir()), [])
+            self.assertEqual(list((root / "raw_subtitles").iterdir()), [])
+
+    def test_probe_rate_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            table = self.make_table(root, "待探測")
+            fake = fake_yt_dlp(root, "sys.stderr.write('ERROR: HTTP Error 429: Too Many Requests\\n'); sys.exit(1)")
+            self.assertEqual(run_main(table, fake, "--index", "1", "--probe"), 1)
+            self.assertIn("字幕探測限流／稍後重試", table.read_text(encoding="utf-8"))
+
+    def test_probe_usage_error_leaves_table(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            table = self.make_table(root, "待探測")
+            before = table.read_text(encoding="utf-8")
+            fake = fake_yt_dlp(root, "sys.stderr.write('yt-dlp: error: no such option\\n'); sys.exit(2)")
+            self.assertEqual(run_main(table, fake, "--index", "1", "--probe"), FETCH.USAGE_ERROR)
+            self.assertEqual(table.read_text(encoding="utf-8"), before)
+
+    def test_livestream_row_is_not_fetched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            table = self.make_table(root, "直播影片")
+            fake = fake_yt_dlp(root, "raise SystemExit('must not be called')")
+            self.assertEqual(run_main(table, fake, "--index", "1"), 1)
+            self.assertIn("| 直播影片 |", table.read_text(encoding="utf-8"))
+
+    def test_fetch_uses_probed_language(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            table = self.make_table(root, "有 zh-Hant 中文字幕／待下載")
+            body = ("langs = args[args.index('--sub-langs') + 1]\n"
+                    "out = args[args.index('-o') + 1].replace('%(ext)s', langs + '.vtt')\n"
+                    "pathlib.Path(out).write_text('WEBVTT\\n\\n00:00:01.000 --> 00:00:02.000\\n你好\\n', encoding='utf-8')")
+            fake = fake_yt_dlp(root, body)
+            self.assertEqual(run_main(table, fake, "--index", "1"), 0)
+            self.assertTrue((root / "raw_subtitles" / "01-abc123.zh-Hant.vtt").exists())
+            self.assertIn("[測試影片.md](md/測試影片.md) | 已下載", table.read_text(encoding="utf-8"))
+            self.assertTrue((root / "md" / "測試影片.md").exists())
+
+    def test_failure_with_429_in_video_id_is_not_rate_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            table = self.make_table(root, "有 zh-TW 字幕／待下載", video_id="ab429cdEFgh")
+            fake = fake_yt_dlp(root, "print('[youtube] ab429cdEFgh: Downloading webpage'); "
+                                     "sys.stderr.write('ERROR: Video unavailable\\n'); sys.exit(1)")
+            self.assertEqual(run_main(table, fake, "--index", "1"), 1)
+            self.assertIn("| 字幕下載失敗（zh-TW） |", table.read_text(encoding="utf-8"))
+
+
+class ReviewFixTests(unittest.TestCase):
+    def make_table(self, root: Path, status_text: str, url: str = "https://www.youtube.com/watch?v=abc123") -> Path:
+        table = root / "總表.md"
+        table.write_text(HEADER + f"| 1 | 測試 | 測試影片 | {url} |  | {status_text} |\n", encoding="utf-8")
+        return table
+
+    def test_failed_download_keeps_language_for_the_rerun(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            table = self.make_table(root, "有 zh-Hant 中文字幕／待下載")
+            failing = fake_yt_dlp(root, "sys.stderr.write('ERROR: Unable to download\\n'); sys.exit(1)")
+            self.assertEqual(run_main(table, failing, "--index", "1"), 1)
+            self.assertIn("| 字幕下載失敗（zh-Hant） |", table.read_text(encoding="utf-8"))
+            seen = root / "langs.txt"
+            recorder = fake_yt_dlp(root, f"pathlib.Path({str(seen)!r}).write_text(args[args.index('--sub-langs') + 1])")
+            run_main(table, recorder, "--index", "1")
+            self.assertEqual(seen.read_text(), "zh-Hant")
+
+    def test_language_falls_back_to_recorded_probe(self):
+        row = {"index": 3, "status": "字幕下載失敗"}
+        status = {"probes": {"3": {"result": "有 zh-Hant 中文字幕／待下載"}}}
+        self.assertEqual(FETCH.lang_for_row(row, None, status), "zh-Hant")
+        self.assertEqual(FETCH.lang_for_row(row, None, {}), "zh-TW")
+
+    def test_next_waits_for_another_probe(self):
+        rows = [{"index": i, "subtitle": "", "status": s} for i, s in
+                enumerate([FETCH.ANDROID_RETRY, "字幕探測限流／稍後重試", "字幕探測失敗", "有 zh-TW 字幕／待下載"], 1)]
+        self.assertEqual(FETCH.next_index(rows, {}), 4)
+
+    def test_probe_success_exits_zero_and_failure_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            table = self.make_table(root, "待探測")
+            broken = fake_yt_dlp(root, "print('garbage'); sys.exit(1)")
+            self.assertEqual(run_main(table, broken, "--index", "1", "--probe"), 1)
+            self.assertIn("| 字幕探測失敗 |", table.read_text(encoding="utf-8"))
+
+    def test_live_shorts_embed_urls(self):
+        for url in ("https://www.youtube.com/live/abcdefghijk", "https://www.youtube.com/shorts/abcdefghijk?feature=share",
+                    "https://www.youtube.com/embed/abcdefghijk", "https://m.youtube.com/watch?v=abcdefghijk",
+                    "https://youtu.be/abcdefghijk?t=3"):
+            self.assertEqual(FETCH.video_id_from_url(url), "abcdefghijk", url)
+        with self.assertRaises(ValueError):
+            FETCH.video_id_from_url("https://www.youtube.com/@channel/videos")
+
+    def test_unparseable_url_exits_one_without_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            table = self.make_table(root, "待下載", url="https://www.youtube.com/@channel")
+            fake = fake_yt_dlp(root, "raise SystemExit('must not be called')")
+            self.assertEqual(run_main(table, fake, "--index", "1"), 1)
+
+    def test_vtt_keeps_numeric_and_note_like_captions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            vtt = Path(tmp) / "a.vtt"
+            vtt.write_text("WEBVTT\nKind: captions\nLanguage: zh-Hant\n\nNOTE 這是註解\n不是字幕\n\n"
+                           "1\n00:00:01.000 --> 00:00:02.000\n2024\n\n"
+                           "intro\n00:00:02.000 --> 00:00:03.000 align:start\n１００\n\n"
+                           "00:00:03.000 --> 00:00:04.000\nNOTEBOOK 很好用\n\n"
+                           "00:00:04.000 --> 00:00:05.000\nNOTEBOOK 很好用\n\n"
+                           "00:00:05.000 --> 00:00:06.000\n<c>大家</c>好 &amp; <00:00:05.500>歡迎\n", encoding="utf-8")
+            self.assertEqual(FETCH.strip_vtt(vtt), [("00:00:01", "2024"), ("00:00:02", "１００"),
+                                                    ("00:00:03", "NOTEBOOK 很好用"), ("00:00:05", "大家好 & 歡迎")])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_YOUTUBE_TRANSCRIPT_COLLECTOR_SCRIPTS_TESTS_TEST_PROBE_AND_ROWS_PY_830508A29E
 
 # youtube-transcript-collector/scripts/tests/test_youtube_runtime.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/youtube-transcript-collector/scripts/tests/test_youtube_runtime.py")"

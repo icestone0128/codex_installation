@@ -24,6 +24,8 @@ Environment (defaults in brackets):
   INSTALL_PLAYWRIGHT_BROWSER=0  download Playwright's headless Chromium (about 200 MB on disk)
 
 An existing venv built for another Python minor version stops the run before anything changes.
+A failed Homebrew or Auto-Editor step is skipped: the Python packages are still installed and
+verified, then the run lists the skipped steps and exits with code 1.
 USAGE
 }
 
@@ -272,22 +274,62 @@ if [ "$DRY_RUN" = "1" ]; then
   exit 0
 fi
 
+# Steps that failed but did not stop the run, one "  - ..." line each; printed before exit 1.
+# A plain string, not an array: macOS /bin/bash 3.2 with set -u rejects "${empty[@]}".
+FAILED_STEPS=""
+
+record_failed_step() {
+  FAILED_STEPS="$FAILED_STEPS  - $1
+"
+}
+
+report_failed_steps() {
+  if [ -n "$FAILED_STEPS" ]; then
+    printf 'These steps failed and were skipped (see the log above); fix them and rerun this installer:\n%s' "$FAILED_STEPS" >&2
+  fi
+}
+
+# set -e ends the run at the first unhandled failure (uv venv, uv pip install, brew install uv,
+# Playwright, the import check). The EXIT trap still prints the steps skipped before that point,
+# and says the run was cut short, while keeping the original exit code (works in bash 3.2).
+# Deliberate exits set RUN_EXIT_HANDLED=1 first, after printing their own message.
+RUN_EXIT_HANDLED=0
+on_installer_exit() {
+  code=$?
+  if [ "$code" -ne 0 ] && [ "$RUN_EXIT_HANDLED" != "1" ]; then
+    printf 'Stopped: a step failed with exit code %s (see the output above); the steps after it did not run.\n' "$code" >&2
+  fi
+  if [ "$code" -ne 0 ]; then
+    report_failed_steps
+  fi
+}
+trap on_installer_exit EXIT
+
+# A missing brew or a failed brew install must not stop the Python packages from installing:
+# each failure is recorded and the run ends with exit code 1, like Auto-Editor below.
 install_macos_system_tools() {
   if ! is_macos; then
     log "INSTALL_SYSTEM_TOOLS=1 is currently implemented for macOS/Homebrew only; skipping OS packages."
-    return
+    return 0
   fi
   if ! command -v brew >/dev/null 2>&1; then
-    printf 'Homebrew is required for macOS system tools. Install Homebrew, then rerun this script.\n' >&2
-    exit 1
+    log "Homebrew skipped: brew was not found; continuing with the Python packages"
+    record_failed_step "Homebrew: brew not found, so ${BREW_FORMULAE[*]} were not installed. Install Homebrew first."
+    return 0
   fi
 
   log "installing macOS system tools: ${BREW_FORMULAE[*]}"
-  brew install "${BREW_FORMULAE[@]}"
+  if ! brew install "${BREW_FORMULAE[@]}"; then
+    log "Homebrew skipped: brew install failed; continuing with the Python packages"
+    record_failed_step "Homebrew: brew install ${BREW_FORMULAE[*]} failed."
+  fi
 
   if [ "$INSTALL_OFFICE_TOOLS" = "1" ]; then
     log "installing LibreOffice for soffice/docx conversion support"
-    brew install --cask libreoffice
+    if ! brew install --cask libreoffice; then
+      log "LibreOffice skipped: brew install --cask libreoffice failed; continuing with the Python packages"
+      record_failed_step "LibreOffice: brew install --cask libreoffice failed."
+    fi
   fi
 }
 
@@ -306,10 +348,12 @@ if [ -z "$UV_BIN" ]; then
     fi
     if [ -z "$UV_BIN" ]; then
       echo "uv was installed, but this shell cannot find it. Open a new terminal or Agent conversation, then rerun." >&2
+      RUN_EXIT_HANDLED=1
       exit 1
     fi
   else
     echo "uv is required. Install uv first, then rerun this script." >&2
+    RUN_EXIT_HANDLED=1
     exit 1
   fi
 fi
@@ -412,10 +456,9 @@ sha256_of() {
 
 # A GitHub API limit or network hiccup must not stop the Python packages from installing;
 # the run carries on and ends with exit code 1 so the skipped Auto-Editor is not missed.
-AUTO_EDITOR_FAILED=0
 if [ "$INSTALL_AUTO_EDITOR" = "1" ]; then
   if ! install_auto_editor; then
-    AUTO_EDITOR_FAILED=1
+    record_failed_step "Auto-Editor: not installed or updated; an older auto-editor, if present, was kept."
     log "Auto-Editor skipped: the GitHub release lookup, download or SHA-256 check failed; continuing with the Python packages"
   fi
 fi
@@ -540,11 +583,12 @@ if [ -f "$VERIFY_SCRIPT" ]; then
   if ! PYTHON_TOOLS_HOME="$PYTHON_TOOLS_HOME" "$PYTHON_TOOLS_HOME/bin/python-tools-python" \
       "$VERIFY_SCRIPT" --packages-only --smoke; then
     printf 'Verification failed (see the FAIL lines above). The runtime and wrappers are in place.\nRerun this installer once to pick up fixed dependency releases; if it still fails, report the original error instead of trying other installs.\n' >&2
+    RUN_EXIT_HANDLED=1
     exit 1
   fi
 else
   log "verify_python_tools.py is not next to this installer; checking imports only (keep both scripts in one folder to also run the document smoke test)"
-  "$PYTHON_TOOLS_HOME/bin/python-tools-python" -c "import docx, docxcompose, openpyxl, xlsxwriter, pandas, pptx, pypdf, pymupdf, pdfplumber, pdf2image, reportlab, fpdf, PIL, matplotlib, qrcode, markitdown, mammoth, ocrmypdf; import edge_tts, yt_dlp, youtube_transcript_api, groq, elevenlabs, opencc, cv2, playwright, sympy; print('python teaching and video adapter tools ok')"
+  "$PYTHON_TOOLS_HOME/bin/python-tools-python" -c "import docx, docxcompose, openpyxl, xlsxwriter, pandas, pptx, pypdf, pymupdf, pdfplumber, pdf2image, reportlab, fpdf, PIL, matplotlib, qrcode, markitdown, mammoth, ocrmypdf; import docx2pdf, edge_tts, yt_dlp, yt_dlp_ejs, youtube_transcript_api, groq, elevenlabs, opencc, cv2, playwright, sympy; print('python teaching and video adapter tools ok')"
 fi
 
 echo "Python tools installed at: $PYTHON_TOOLS_HOME"
@@ -555,7 +599,8 @@ if [ -L "$HOME/.local/share/agent-tools/python-tools" ]; then
 else
   echo "Next: run LazyPack Item 16 to create the Codex/Claude/AntiGravity bridge and shell loader."
 fi
-if [ "$AUTO_EDITOR_FAILED" = "1" ]; then
-  printf 'Done, except Auto-Editor: it was not installed or updated (see the log above). Rerun later; an older auto-editor, if present, was kept.\n' >&2
+if [ -n "$FAILED_STEPS" ]; then
+  printf 'Done, except for the skipped steps below.\n' >&2
+  RUN_EXIT_HANDLED=1
   exit 1
 fi

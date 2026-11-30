@@ -172,8 +172,8 @@ name: math-practice-kit
 description: "觸發：國中數學段考或小考出題、雙向細目表、證明題、生活情境題、計算熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "國中數學出題（Word 題目卷＋答案卷＋雙向細目表、證明題）、熟練練習與單人練習／理解小遊戲"
-  version: "0.2.3"
-  last-updated: "2026-11-30"
+  version: "0.2.4"
+  last-updated: "2026-12-01"
 ---
 
 # 國中數學出題與單人練習遊戲（math-practice-kit）
@@ -188,7 +188,7 @@ metadata:
 | D 理解型單人遊戲 | 「做一個一步一步拖卡片解方程式的遊戲」「應用題列式練習」「做比例式連線消除」「坐標平面描點、畫直線的遊戲」「二次函數頂點、平移的遊戲」「十字交乘練習」「把方程式分類進框」「做一個單人闖關解謎」 | `references/game-design.md`，再看 `step-board.md`（T3 拖拉解題板，`?mode=rule` 先選規則再填下一行，`?content=word-problem` 應用題列式）／`chain-match.md`（T7 連線消除）／`coord-plane.md`（坐標平面 15 關，第一關是數對座位；另有九下二次函數 4 關）／`sort-bins.md`（分類進框：卡片放進互斥的類別框）／`cross-factor.md`（八上十字交乘）／`solo-puzzle.md`（T5 闖關，範例 `radical-make.md` 根式湊數、`cipher-quest.md` 數學密碼關） | `assets/games/`（本機模式，不連任何後端）、`scripts/new_game.py`、`scripts/check_game.py`、`scripts/bundle_single.py` |
 | E 熟練練習 | 「整數四則算太慢，做大量練習」「分數、解方程式、乘法公式計時練習，會自己升級」 | `references/fluency-drill.md` | `new_game.py fluency-drill`：一回合 10 題隨機題、數字鍵作答、計時，又對又快升級、錯太多退一級；內建整數、分數、一元一次方程式、乘法公式 |
 
-`python3 scripts/new_game.py --list` 列出所有範本；`new_game.py <範本> <目的地> --slug <代碼>` 複製一份新的（目的地已存在就停，不覆寫）；同一個網站再加遊戲用 `--add`，共用同一份 `my-log.html`。
+`python3 scripts/new_game.py --list` 列出所有範本；`new_game.py <範本> <目的地> --slug <代碼>` 複製一份新的（目的地已存在就停，不覆寫）；同一個網站再加遊戲用 `--add`，共用同一份 `my-log.html`。網站根目錄的入口頁 `index.html`（每個遊戲、打包的單檔版與 `my-log.html` 的連結）建網站與 `--add` 後自動重做；一個資料夾放好幾個小遊戲時，用 `new_game.py --index <資料夾>` 做入口頁。已有自己寫的 `index.html` 就不動。
 
 - 需求和內建題型一致時（例如七上一元一次方程式用拖拉解題板內建的 `linear-equation`），從內建內容改，不要重寫。
 - 無法問使用者「要練習還是理解」時，照需求判斷，並在回報寫明判斷與理由（`references/game-design.md` 第 1 節）。
@@ -1697,8 +1697,9 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/my-log.html" <<'
         <button type="button" id="refresh">重新整理</button>
         <button type="button" class="primary" id="download">下載 JSON</button>
       </div>
-      <p class="muted">分群只看誤解代碼；「第一次就對」是每一題的每一步第一次作答就成立的比例。</p>
+      <p class="muted">分群只看誤解代碼；「第一次就對」是每一題的每一步第一次作答就成立的比例，「沒看提示」再扣掉作答前看過提示的。</p>
     </section>
+    <p class="panel" id="next" hidden></p>
     <div class="games" id="games"></div>
   </main>
   <script src="shared/mylog.js"></script>
@@ -1740,7 +1741,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/my-log.html" <<'
 
       async function load() {
         const events = MyLog.readEvents(localStorage);
-        const players = [...new Set(events.map((e) => e.player).filter(Boolean))].sort();
+        const players = [...new Set(events.map((e) => e.player).filter((x) => typeof x === 'string' && x))].sort();
         const sel = $('#player');
         const keep = sel.value;
         sel.innerHTML = '<option value="">全部</option>' + players.map((p) => `<option>${esc(p)}</option>`).join('');
@@ -1758,9 +1759,19 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/my-log.html" <<'
         if (!s.games.length) {
           box.innerHTML = '<section class="panel empty"><p>還沒有作答紀錄。先去玩遊戲，再回來看。</p></section>';
           $('#download').disabled = true;
+          $('#next').hidden = true;
           return;
         }
         $('#download').disabled = false;
+        // 最上面一句話：下一輪先補哪一個誤解（全部遊戲裡次數最多的），以及第一次就對比例最低的步驟
+        const top = s.games.flatMap((g) => g.mistakes.map((m) => ({ g: g.game, m }))).sort((a, b) => b.m.count - a.m.count)[0];
+        const weak = s.games.flatMap((g) => g.steps.filter((st) => st.step != null && st.items >= 2).map((st) => ({ g: g.game, st })))
+          .sort((a, b) => (a.st.independentRate ?? a.st.rate) - (b.st.independentRate ?? b.st.rate))[0];
+        const parts = [];
+        if (top) parts.push(`先補「${esc(top.m.label || top.m.code)}」（${esc(top.g)}，${top.m.count} 次）`);
+        if (weak && (weak.st.independentRate ?? weak.st.rate) < 1) parts.push(`再練 ${esc(weak.g)} 的「${esc(weak.st.step)}」這一步（沒看提示第一次就對 ${pct(weak.st.independentRate ?? weak.st.rate)}）`);
+        $('#next').innerHTML = parts.length ? `<b>下一輪建議：</b>${parts.join('；')}。次數只有 1～2 次的先觀察，不急著下結論。` : '<b>下一輪建議：</b>目前沒有錯誤紀錄，可以換下一個單元或提高難度。';
+        $('#next').hidden = false;
         box.innerHTML = s.games.map((g) => `
           <section class="panel">
             <h2>${esc(g.game)}</h2>
@@ -1768,6 +1779,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/my-log.html" <<'
               <span class="kpi">作答 <b>${g.attempts}</b> 次</span>
               <span class="kpi">答對 <b>${g.correct}</b></span>
               <span class="kpi">第一次就對 <b>${pct(g.firstTry.rate)}</b>（${g.firstTry.correct}/${g.firstTry.items}）</span>
+              ${g.firstTry.independent != null && g.firstTry.independent < g.firstTry.correct ? `<span class="kpi">其中沒看提示 <b>${pct(g.firstTry.independentRate)}</b>（${g.firstTry.independent}/${g.firstTry.items}）</span>` : ''}
               <span class="kpi">${esc(when(g.range.from))} ～ ${esc(when(g.range.to))}</span>
             </div>
             ${g.mistakes.length ? `<div class="scroll"><table>
@@ -1775,8 +1787,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/my-log.html" <<'
               <tbody>${g.mistakes.map((m) => `<tr><td>${esc(m.label || m.code)}<br><code>${esc(m.code)}</code></td><td class="n">${m.count}</td><td>${esc(when(m.last))}</td></tr>`).join('')}</tbody>
             </table></div>` : '<p class="muted">這個遊戲目前沒有錯誤紀錄。</p>'}
             ${g.steps.length > 1 ? `<div class="scroll"><table>
-              <thead><tr><th>步驟</th><th class="n">題數</th><th class="n">第一次就對</th></tr></thead>
-              <tbody>${g.steps.map((st) => `<tr><td>${esc(st.step ?? '（不分步驟）')}</td><td class="n">${st.items}</td><td class="n">${pct(st.rate)}</td></tr>`).join('')}</tbody>
+              <thead><tr><th>步驟</th><th class="n">題數</th><th class="n">第一次就對</th><th class="n">沒看提示</th></tr></thead>
+              <tbody>${g.steps.map((st) => `<tr><td>${esc(st.step ?? '（不分步驟）')}</td><td class="n">${st.items}</td><td class="n">${pct(st.rate)}</td><td class="n">${pct(st.independentRate ?? st.rate)}</td></tr>`).join('')}</tbody>
             </table></div>` : ''}
           </section>`).join('');
       }
@@ -2133,14 +2145,15 @@ function submit() {
   const noCombo = S.noCombo && res.ok;
   const { stats, points, mult } = applyResult(S.stats, res, { noCombo });
   S.stats = stats;
+  const usedHint = S.hintLevel;   // 這條鏈之前用到第幾層提示（成功後歸零前先記）
   if (res.ok) {
     S.noCombo = false; S.hintLevel = 0; S.hintPath = null;
-    log('chain_ok', { tiles: texts, len: path.length, gain: res.gain ?? path.length - 2, points, combo: stats.combo, score: stats.score, summary: res.summary, ms });
+    log('chain_ok', { tiles: texts, len: path.length, hint: usedHint, gain: res.gain ?? path.length - 2, points, combo: stats.combo, score: stats.score, summary: res.summary, ms });
     const comboTxt = stats.combo >= 2 ? `　連擊 ${stats.combo}${mult > 1 ? `（×${mult.toFixed(1)}）` : ''}` : '';
     setFeedback({ type: 'ok', html: `✓ ${esc(res.summary)}　<b>+${points}</b>${comboTxt}${noCombo ? '<span class="muted">（用了示範提示，這次不加倍率）</span>' : ''}` });
     celebrate(path, points);
   } else {
-    log('chain_fail', { tiles: texts, len: path.length, kind: res.kind, counted: !!res.counted, score: stats.score, ms, errLabel: S.pack.misconceptions?.[res.kind] || null });
+    log('chain_fail', { tiles: texts, len: path.length, hint: usedHint, kind: res.kind, counted: !!res.counted, score: stats.score, ms, errLabel: S.pack.misconceptions?.[res.kind] || null });
     S.failPath = path;
     const cost = res.counted ? (points < 0 ? '（−1 分，連擊歸零）' : '（連擊歸零）') : '（這次不扣分）';
     setFeedback({ type: 'err', html: `✗ ${esc(res.reason)}<span class="muted">${cost}</span>` });
@@ -3285,7 +3298,7 @@ const ns = queryParam('ns') === 'class' ? 'class' : 'demo'; // 自己在家玩�
 const S = {
   be: null, player: null, progress: { unlocked: 1, best: {}, attempts: 0 },
   room: 1, seed: 0, P: null, answers: [], solved: [], results: [], active: 0,
-  errors: 0, hints: 0, hintTexts: [], glow: null, drawLine: null, typedNum: '', typedWord: '', start: 0, step: 0, feedback: null,
+  errors: 0, hints: 0, rowHint: {}, hintTexts: [], glow: null, drawLine: null, typedNum: '', typedWord: '', start: 0, step: 0, feedback: null,
 };
 
 // ---------- 小工具 ----------
@@ -3374,7 +3387,7 @@ function startRoom(id, seed = newSeed()) {
   S.P = makeRoom(id, S.seed);
   const n = S.P.rows.length;
   Object.assign(S, { answers: Array(n).fill(null), solved: Array(n).fill(false), results: Array(n).fill(null), active: 0,
-    errors: 0, hints: 0, hintTexts: [], glow: null, drawLine: null, typedNum: '', typedWord: '', start: Date.now(), step: 0, feedback: null });
+    errors: 0, hints: 0, rowHint: {}, hintTexts: [], glow: null, drawLine: null, typedNum: '', typedWord: '', start: Date.now(), step: 0, feedback: null });
   log('level_start', { seed: S.seed, params: S.P.key === 'shift' ? { eq: S.P.eq.text, cipher: S.P.cipher } : { rows: S.P.rows.map((r) => r.text || r.nums) } });
   render();
   show('screen-room');
@@ -3407,7 +3420,7 @@ function check() {
     else if (r.kind === 'incomplete') incomplete++;
     else { S.errors++; errs.push({ i, ...r }); }
     // 每一列各記一筆（my-log 用 correct 與單一的 err 統計誤解）
-    if (r.kind !== 'incomplete') log('check', { step: i, row: i, answer: S.answers[i], correct: r.ok, ...(r.ok ? {} : { err: r.kind }), diff: r.ok ? 0 : 1 });
+    if (r.kind !== 'incomplete') log('check', { step: i, row: i, answer: S.answers[i], correct: r.ok, hint: S.rowHint[i] || 0, ...(r.ok ? {} : { err: r.kind }), diff: r.ok ? 0 : 1 });
   }
   S.glow = null;
   S.drawLine = null;
@@ -3425,6 +3438,8 @@ function useHint() {
   const tier = Math.min(S.hints + 1, 3);
   const h = hintFor(S.P, S.solved, tier);
   S.hints++;
+  // 提示記在它指到的那一列（沒指定列就算給所有還沒解開的列），作答事件只帶那一列看過的最高層
+  for (const r of (h.row >= 0 ? [h.row] : S.P.rows.map((_, k) => k).filter((k) => !S.solved[k]))) S.rowHint[r] = Math.max(S.rowHint[r] || 0, tier);
   S.hintTexts.push(h.text);
   S.glow = h.glow !== undefined ? { row: h.row, value: h.glow } : null;
   S.drawLine = h.drawLine ? { row: h.row, line: h.drawLine } : null;
@@ -4340,7 +4355,7 @@ const errHtml = (r) => `<span class="tag">${esc(kindLabel(r.err))}</span>${esc(r
 
 // 記一次作答（my-log.html 依 payload.ok／err／item／step 統計）
 function record(r, item, answer) {
-  log('answer', { item, step: S.level.id, ok: r.ok, err: r.ok ? null : r.err, errLabel: r.ok ? null : kindLabel(r.err), answer });
+  log('answer', { item, step: S.level.id, ok: r.ok, hint: S.hintLevel, err: r.ok ? null : r.err, errLabel: r.ok ? null : kindLabel(r.err), answer });
   if (!r.ok) { S.errors++; S.tally[r.err] = (S.tally[r.err] || 0) + 1; }
 }
 
@@ -8029,7 +8044,7 @@ const S = {
   be: null, player: null, progress: { unlocked: 1, best: {}, attempts: 0 },
   level: 1, seed: 0, puzzle: null, st: null, steps: [],
   sel: { a: null, op: null, b: null }, pending: null,
-  errors: 0, deadEnds: 0, hints: 0, hintTexts: [], glow: new Set(), glowOp: null, start: 0, feedback: null,
+  errors: 0, deadEnds: 0, hints: 0, stepHint: {}, hintTexts: [], glow: new Set(), glowOp: null, start: 0, feedback: null,
 };
 
 // ---------- 小工具 ----------
@@ -8092,7 +8107,7 @@ function startLevel(id, seed = newSeed()) {
   S.puzzle = makePuzzle(id, S.seed);
   S.st = newState(S.puzzle);
   S.steps = [];
-  Object.assign(S, { errors: 0, deadEnds: 0, hints: 0, hintTexts: [], pending: null, feedback: null, start: Date.now() });
+  Object.assign(S, { errors: 0, deadEnds: 0, hints: 0, stepHint: {}, hintTexts: [], pending: null, feedback: null, start: Date.now() });
   clearSel();
   log('level_start', { seed: S.seed, params: { cards: S.puzzle.cards, target: S.puzzle.target } });
   render();
@@ -8137,7 +8152,7 @@ function pick(i) {
   const o = P.options[i];
   if (!o || P.tried.includes(i)) return;
   const A = item(P.a), B = item(P.b);
-  log('move', { step: S.st.step + 1, op: 'pick', arg: { a: A.text, opr: P.op, b: B.text, choice: o.text }, valid: o.kind === 'ok', correct: o.kind === 'ok', ...(o.kind === 'ok' ? {} : { err: o.kind }) });
+  log('move', { step: S.st.step + 1, op: 'pick', arg: { a: A.text, opr: P.op, b: B.text, choice: o.text }, valid: o.kind === 'ok', correct: o.kind === 'ok', hint: S.stepHint[S.st.step + 1] || 0, ...(o.kind === 'ok' ? {} : { err: o.kind }) });
   if (o.kind !== 'ok') {
     S.errors++;
     P.tried.push(i);
@@ -8192,6 +8207,8 @@ function useHint() {
   const tier = Math.min(S.hints + 1, 3);
   const h = hintFor(S.st, tier);
   S.hints++;
+  // 提示是給「下一步」的：記在那一步，作答事件只帶這一步看過的最高層（退一步再回來仍算看過）
+  S.stepHint[S.st.step + 1] = Math.max(S.stepHint[S.st.step + 1] || 0, tier);
   S.hintTexts.push(h.text);
   S.pending = null;
   clearSel();
@@ -8204,7 +8221,8 @@ function finish() {
   const fc = finalCheck(S.st);
   const sc = score();
   const firstTry = S.errors === 0 && S.deadEnds === 0 && S.hints === 0;
-  log('check', { correct: fc.ok, err: fc.ok ? null : fc.error || 'mismatch', diff: fc.ok ? 0 : 1, step: S.st.step });
+  // 過關檢查不是孩子的一次作答：步驟記成 final，成立時 counted: false（不進首次正確率）；不成立才是真的錯
+  log('check', { correct: fc.ok, err: fc.ok ? null : fc.error || 'mismatch', diff: fc.ok ? 0 : 1, step: 'final', steps: S.st.step, ...(fc.ok ? { counted: false } : {}) });
   log('level_done', { score: sc, errors: S.errors, hints: S.hints, deadEnds: S.deadEnds, steps: S.st.step, firstTry, ms: Date.now() - S.start, seed: S.seed });
   const p = S.progress;
   p.best[S.level] = Math.max(p.best[S.level] ?? 0, sc);
@@ -9113,7 +9131,7 @@ function place(cardId, binId) {
   const c = cardOf(cardId);
   if (!c || S.placed[cardId]) return;
   const r = judge(S.pack, c, binId);
-  log('answer', { item: item(c), step: c.bin, ok: r.ok, err: r.ok ? null : r.err, errLabel: r.ok ? null : label(r.err), answer: binId, card: c.text });
+  log('answer', { item: item(c), step: c.bin, ok: r.ok, hint: S.hintLvl[cardId] || 0, err: r.ok ? null : r.err, errLabel: r.ok ? null : label(r.err), answer: binId, card: c.text });
   S.sel = null;
   S.wrongBin = null;
   if (r.ok) {
@@ -11943,7 +11961,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/shared/mylog.js"
   const MYLOG_VERSION = 1;
   // 一筆本機事件 → 一次作答；不是作答（加入、提示、移動卡片…）就回傳 null
   function mylogAttempt(e) {
-    const p = (e && e.payload) || {};
+    if (!e || typeof e !== 'object') return null;   // 壞掉的一筆（null、字串）略過，不讓整頁停掉
+    const p = (e.payload && typeof e.payload === 'object') ? e.payload : {};
     let ok = null;
     if (typeof p.ok === 'boolean') ok = p.ok;
     else if (typeof p.correct === 'boolean') ok = p.correct;
@@ -11953,6 +11972,10 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/shared/mylog.js"
     const code = ok ? null : String(p.err || (p.kind && p.kind !== 'ok' ? p.kind : '') || 'other');
     const item = p.problemId ?? p.item ?? p.puzzle ?? (p.level != null ? 'level:' + p.level : null) ?? p.content ?? null;
     const step = p.stepKey ?? p.step ?? (p.stepIndex != null ? p.stepIndex : null);
+    // 作答前用了第幾層提示（0＝沒用）。看過提示才答對不算「自己第一次就對」
+    // hint／hintLevel 是層數，hinted 是有沒有看；兩種都寫時取較大的
+    const lvl = Number(p.hint ?? p.hintLevel ?? 0);
+    const hint = Math.max(p.hinted === true ? 1 : 0, Number.isFinite(lvl) && lvl > 0 ? Math.floor(lvl) : 0);
     const detail = {};
     for (const k of ['placement', 'tiles', 'answer', 'expected', 'pick', 'content', 'question']) if (p[k] !== undefined) detail[k] = p[k];
     return {
@@ -11961,28 +11984,39 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/shared/mylog.js"
       item: item == null ? null : String(item),
       step: step == null ? null : String(step),
       ok,
+      hint,
       code,
       label: p.errLabel || null,
-      at: e.created_at || (p.t ? new Date(p.t).toISOString() : null),
+      at: mylogTime(e.created_at) || mylogTime(p.t),
       detail: Object.keys(detail).length ? detail : null,
     };
   }
   const mylogRate = (n, d) => (d ? Math.round((n / d) * 1000) / 1000 : null);
+  // 時間 → ISO 字串；讀不懂就是 null（不丟錯）
+  function mylogTime(v) {
+    if (v == null || v === '') return null;
+    const d = new Date(typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  const mylogKey = (a) => JSON.stringify([a.item, a.step]);
   // 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
   function mylogSummarize(attempts, opts) {
     const o = opts || {};
     const labels = o.labels || {};
     const byGame = new Map();
     for (const a of attempts) {
+      if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
       if (!byGame.has(a.game)) byGame.set(a.game, []);
       byGame.get(a.game).push(a);
     }
     const all = [];
     const games = [...byGame.keys()].sort().map((game) => {
-      const list = byGame.get(game).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
+      // 依真正的時間排（字串比較在毫秒位數不同時會排錯）；沒有時間的排最後
+      const ms = (a) => { const t = Date.parse(a.at); return Number.isNaN(t) ? Infinity : t; };
+      const list = byGame.get(game).slice().sort((x, y) => ms(x) - ms(y));
       all.push(...list);
       const firsts = new Map();
-      for (const a of list) { const k = a.item + '|' + a.step; if (!firsts.has(k)) firsts.set(k, a); }
+      for (const a of list) { const k = mylogKey(a); if (!firsts.has(k)) firsts.set(k, a); }
       const mistakes = new Map();
       for (const a of list) {
         if (a.ok) continue;
@@ -11990,31 +12024,34 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/shared/mylog.js"
         if (!m) { m = { code: a.code, label: a.label || (labels[game] && labels[game][a.code]) || null, count: 0, first: a.at, last: a.at, items: new Map() }; mistakes.set(a.code, m); }
         m.count++; m.last = a.at;
         if (!m.label && a.label) m.label = a.label;
-        const ik = a.item + '|' + a.step;
+        const ik = mylogKey(a);
         if (!m.items.has(ik)) m.items.set(ik, { item: a.item, step: a.step, count: 0, example: a.detail });
         m.items.get(ik).count++;
       }
       const steps = new Map();
       for (const a of firsts.values()) {
         const k = a.step == null ? '' : a.step;
-        if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0 });
-        const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++;
+        if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0, firstTryIndependent: 0 });
+        const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++; if (a.ok && !a.hint) s.firstTryIndependent++;
       }
       const f = [...firsts.values()];
+      const indep = f.filter((a) => a.ok && !a.hint).length;
       return {
         game,
         players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
         range: { from: list[0].at, to: list[list.length - 1].at },
         attempts: list.length,
         correct: list.filter((a) => a.ok).length,
-        firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length) },
+        firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length),
+          independent: indep, independentRate: mylogRate(indep, f.length) },
         mistakes: [...mistakes.values()]
           .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code))
           .map((m) => ({ code: m.code, label: m.label, count: m.count, first: m.first, last: m.last,
             items: [...m.items.values()].sort((a, b) => b.count - a.count).slice(0, 20) })),
         steps: [...steps.values()]
           .sort((a, b) => String(a.step).localeCompare(String(b.step), 'en', { numeric: true }))
-          .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items) })),
+          .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items),
+            firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
       };
     });
     const ats = all.map((a) => a.at).filter(Boolean).sort();
@@ -12038,7 +12075,10 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/shared/mylog.js"
 
   const DB_KEY = 'mg-local-db-v1';
   function readEvents(storage) {
-    try { return (JSON.parse(storage.getItem(DB_KEY)) || {}).events || []; } catch (e) { return []; }
+    try {
+      const ev = (JSON.parse(storage.getItem(DB_KEY)) || {}).events;
+      return Array.isArray(ev) ? ev.filter((e) => e && typeof e === 'object') : [];   // 壞資料不讓整頁停掉
+    } catch (e) { return []; }
   }
   // 從 localStorage 收集作答；filter：{ game, player, since(ISO) }
   function collect(storage, filter) {
@@ -13633,7 +13673,7 @@ test('匯出格式：遊戲 × 誤解代碼、次數、首次正確率、時間�
   const lin = out.games[1];
   assert.equal(lin.attempts, 5);
   assert.equal(lin.correct, 2);
-  assert.deepEqual(lin.firstTry, { items: 3, correct: 0, rate: 0 });   // 7:move 先錯、7:combine 先選錯規則、9:move 錯
+  assert.deepEqual(lin.firstTry, { items: 3, correct: 0, rate: 0, independent: 0, independentRate: 0 });   // 7:move 先錯、7:combine 先選錯規則、9:move 錯
   assert.equal(lin.mistakes[0].code, 'sign_not_flipped');
   assert.equal(lin.mistakes[0].count, 2);
   assert.equal(lin.mistakes[0].items.length, 2);
@@ -13657,6 +13697,84 @@ test('六型以上的小遊戲內嵌的核心和 shared/mylog.js 一字不差', 
   const files = readdirSync(dir).filter((f) => f.endsWith('.html'));
   assert.ok(files.length >= 8, `小遊戲只有 ${files.length} 個`);
   for (const f of files) assert.equal(core(readFileSync(dir + f, 'utf8')), want, `${f} 的 MYLOG-CORE 和 shared/mylog.js 不一致`);
+});
+
+test('看過提示才第一次答對：算進 correct，但不算進 independent（data-and-report 的「提示後完成」與「首次獨立完成」分開）', () => {
+  const M = load();
+  const evs = [
+    // 第 1 題：按了兩層提示後第一次檢查就對（step-board 的 hintLevel）
+    ev('lin-board', 'step_check', { problemId: 'p:1', stepKey: 'move', ok: true, kind: 'ok', hintLevel: 2 }, '2026-11-05T01:00:00.000Z'),
+    // 第 2 題：沒用提示，第一次就對
+    ev('lin-board', 'step_check', { problemId: 'p:2', stepKey: 'move', ok: true, kind: 'ok', hintLevel: 0 }, '2026-11-05T01:01:00.000Z'),
+    // 坐標平面、分類進框、根式湊數用 hint 欄位；小遊戲用 hinted
+    ev('coord', 'answer', { item: 'plot:1', step: 'plot', ok: true, hint: 3 }, '2026-11-05T01:02:00.000Z'),
+    ev('coord', 'answer', { item: 'plot:2', step: 'plot', ok: true, hint: 0 }, '2026-11-05T01:03:00.000Z'),
+    ev('quiz', 'answer', { item: 'q1', ok: true, hinted: true }, '2026-11-05T01:04:00.000Z'),
+    ev('quiz', 'answer', { item: 'q2', ok: true, hint: 'x' }, '2026-11-05T01:05:00.000Z'),   // 非數字當沒用
+  ];
+  const atts = evs.map(M.attemptOf);
+  assert.deepEqual(atts.map((a) => a.hint), [2, 0, 3, 0, 1, 0]);
+  const out = JSON.parse(JSON.stringify(M.summarize(atts, { now: new Date('2026-11-28T00:00:00Z') })));
+  const by = Object.fromEntries(out.games.map((g) => [g.game, g]));
+  assert.deepEqual(by['lin-board'].firstTry, { items: 2, correct: 2, rate: 1, independent: 1, independentRate: 0.5 });
+  assert.deepEqual(by['lin-board'].steps, [{ step: 'move', items: 2, firstTryCorrect: 2, rate: 1, firstTryIndependent: 1, independentRate: 0.5 }]);
+  assert.equal(by.coord.firstTry.independent, 1);
+  assert.equal(by.quiz.firstTry.independent, 1);
+  // 小遊戲直接組的作答物件沒有 hint 欄位時，照舊當作沒用提示
+  const raw = JSON.parse(JSON.stringify(M.summarize([{ game: 'g', player: null, item: 'q1', step: null, ok: true, code: null, label: null, at: '2026-11-05T00:00:00.000Z', detail: null }])));
+  assert.equal(raw.games[0].firstTry.independent, 1);
+});
+
+test('壞資料不讓整頁停掉：null 事件、events 不是陣列、讀不懂的時間', () => {
+  const M = load();
+  const st = (v) => ({ getItem: () => JSON.stringify(v) });
+  const good = { game: 'g', kind: 'answer', payload: { ok: true, item: 'q1' }, created_at: '2026-11-01T00:00:00.000Z' };
+  assert.equal(M.collect(st({ events: [null, 'x', 3, good] })).length, 1);
+  assert.equal(M.collect(st({ events: { a: 1 } })).length, 0);
+  assert.equal(M.collect(st([good])).length, 0);
+  assert.equal(M.collect({ getItem: () => '{壞掉' }).length, 0);
+  const a = M.attemptOf({ game: 'g', kind: 'answer', payload: { ok: true, t: 'abc' } });
+  assert.equal(a.at, null);
+  assert.equal(M.attemptOf({ game: 'g', payload: { ok: true, t: 1764547200000 } }).at, '2025-12-01T00:00:00.000Z');
+  assert.equal(M.attemptOf(null), null);
+  assert.equal(M.attemptOf({ game: 'g', payload: 'x' }), null);
+  // 沒有時間的作答也能匯出
+  const out = JSON.parse(JSON.stringify(M.summarize([a])));
+  assert.equal(out.games[0].attempts, 1);
+});
+
+test('提示：hint 與 hinted 同時寫取較大的；非有限數當沒用；時間依真正先後排（毫秒位數不同）；題號含 | 不會撞', () => {
+  const M = load();
+  assert.equal(M.attemptOf({ game: 'g', payload: { ok: true, hinted: true, hint: 3 } }).hint, 3);
+  assert.equal(M.attemptOf({ game: 'g', payload: { ok: true, hinted: true, hint: 0 } }).hint, 1);
+  assert.equal(M.attemptOf({ game: 'g', payload: { ok: true, hint: 1e999 } }).hint, 0);
+  assert.equal(M.attemptOf({ game: 'g', payload: { ok: true, hint: -2 } }).hint, 0);
+  const o = [{ game: 'g', payload: { ok: true, item: 'q' }, created_at: '2026-11-01T00:00:03.500Z' },
+    { game: 'g', payload: { ok: false, item: 'q', err: 'e' }, created_at: '2026-11-01T00:00:03Z' }];
+  const s = JSON.parse(JSON.stringify(M.summarize(o.map(M.attemptOf))));
+  assert.equal(s.games[0].firstTry.correct, 0, '03Z 比 03.500Z 早，第一次是錯的');
+  const c = [{ game: 'g', payload: { ok: false, item: 'a|b', err: 'x' }, created_at: '2026-11-01T00:00:00.000Z' },
+    { game: 'g', payload: { ok: true, item: 'a', step: 'b' }, created_at: '2026-11-02T00:00:00.000Z' }];
+  assert.equal(JSON.parse(JSON.stringify(M.summarize(c.map(M.attemptOf)))).games[0].firstTry.items, 2);
+});
+
+test('沒有對錯的作答（counted: false，哪一個不一樣）不算進匯出', () => {
+  const M = load();
+  const atts = [{ game: 'odd', player: null, item: 'r1', step: null, ok: true, hint: 0, code: null, label: null, at: '2026-11-01T00:00:00.000Z', detail: null, counted: false }];
+  assert.deepEqual(JSON.parse(JSON.stringify(M.summarize(atts))).games, []);
+  assert.equal(M.attemptOf({ game: 'odd', kind: 'answer', payload: { ok: true, counted: false } }), null);
+});
+
+test('八個小遊戲的整段紀錄程式（recordAttempt、downloadLog）彼此一字不差；哪一個不一樣標 counted: false', () => {
+  const dir = here('../../../minigames/');
+  if (!existsSync(dir)) return;
+  const files = readdirSync(dir).filter((f) => f.endsWith('.html'));
+  const block = (t) => { const m = t.match(/\/\* MYLOG-CORE END \*\/([\s\S]*?)\nfunction init\(/); return m && m[1]; };
+  const ref = block(readFileSync(dir + files[0], 'utf8'));
+  assert.ok(ref && ref.includes('function recordAttempt') && ref.includes('function downloadLog'));
+  assert.ok(ref.includes('counted') && ref.includes('Array.isArray(db.events)'));
+  for (const f of files) assert.equal(block(readFileSync(dir + f, 'utf8')), ref, `${f} 的紀錄程式和 ${files[0]} 不一致`);
+  assert.match(readFileSync(dir + 'odd.html', 'utf8'), /recordAttempt\(\{ item: `r\$\{ri \+ 1\}`, ok: true, counted: false,/);
 });
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_MYLOG_MYLOG_TEST_MJS_4C510FD5ED
 
@@ -14837,7 +14955,8 @@ const MYLOG_FORMAT = 'math-practice-kit/mistake-log';
 const MYLOG_VERSION = 1;
 // 一筆本機事件 → 一次作答；不是作答（加入、提示、移動卡片…）就回傳 null
 function mylogAttempt(e) {
-  const p = (e && e.payload) || {};
+  if (!e || typeof e !== 'object') return null;   // 壞掉的一筆（null、字串）略過，不讓整頁停掉
+  const p = (e.payload && typeof e.payload === 'object') ? e.payload : {};
   let ok = null;
   if (typeof p.ok === 'boolean') ok = p.ok;
   else if (typeof p.correct === 'boolean') ok = p.correct;
@@ -14847,6 +14966,10 @@ function mylogAttempt(e) {
   const code = ok ? null : String(p.err || (p.kind && p.kind !== 'ok' ? p.kind : '') || 'other');
   const item = p.problemId ?? p.item ?? p.puzzle ?? (p.level != null ? 'level:' + p.level : null) ?? p.content ?? null;
   const step = p.stepKey ?? p.step ?? (p.stepIndex != null ? p.stepIndex : null);
+  // 作答前用了第幾層提示（0＝沒用）。看過提示才答對不算「自己第一次就對」
+  // hint／hintLevel 是層數，hinted 是有沒有看；兩種都寫時取較大的
+  const lvl = Number(p.hint ?? p.hintLevel ?? 0);
+  const hint = Math.max(p.hinted === true ? 1 : 0, Number.isFinite(lvl) && lvl > 0 ? Math.floor(lvl) : 0);
   const detail = {};
   for (const k of ['placement', 'tiles', 'answer', 'expected', 'pick', 'content', 'question']) if (p[k] !== undefined) detail[k] = p[k];
   return {
@@ -14855,28 +14978,39 @@ function mylogAttempt(e) {
     item: item == null ? null : String(item),
     step: step == null ? null : String(step),
     ok,
+    hint,
     code,
     label: p.errLabel || null,
-    at: e.created_at || (p.t ? new Date(p.t).toISOString() : null),
+    at: mylogTime(e.created_at) || mylogTime(p.t),
     detail: Object.keys(detail).length ? detail : null,
   };
 }
 const mylogRate = (n, d) => (d ? Math.round((n / d) * 1000) / 1000 : null);
+// 時間 → ISO 字串；讀不懂就是 null（不丟錯）
+function mylogTime(v) {
+  if (v == null || v === '') return null;
+  const d = new Date(typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+const mylogKey = (a) => JSON.stringify([a.item, a.step]);
 // 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
   const byGame = new Map();
   for (const a of attempts) {
+    if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
     if (!byGame.has(a.game)) byGame.set(a.game, []);
     byGame.get(a.game).push(a);
   }
   const all = [];
   const games = [...byGame.keys()].sort().map((game) => {
-    const list = byGame.get(game).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    // 依真正的時間排（字串比較在毫秒位數不同時會排錯）；沒有時間的排最後
+    const ms = (a) => { const t = Date.parse(a.at); return Number.isNaN(t) ? Infinity : t; };
+    const list = byGame.get(game).slice().sort((x, y) => ms(x) - ms(y));
     all.push(...list);
     const firsts = new Map();
-    for (const a of list) { const k = a.item + '|' + a.step; if (!firsts.has(k)) firsts.set(k, a); }
+    for (const a of list) { const k = mylogKey(a); if (!firsts.has(k)) firsts.set(k, a); }
     const mistakes = new Map();
     for (const a of list) {
       if (a.ok) continue;
@@ -14884,31 +15018,34 @@ function mylogSummarize(attempts, opts) {
       if (!m) { m = { code: a.code, label: a.label || (labels[game] && labels[game][a.code]) || null, count: 0, first: a.at, last: a.at, items: new Map() }; mistakes.set(a.code, m); }
       m.count++; m.last = a.at;
       if (!m.label && a.label) m.label = a.label;
-      const ik = a.item + '|' + a.step;
+      const ik = mylogKey(a);
       if (!m.items.has(ik)) m.items.set(ik, { item: a.item, step: a.step, count: 0, example: a.detail });
       m.items.get(ik).count++;
     }
     const steps = new Map();
     for (const a of firsts.values()) {
       const k = a.step == null ? '' : a.step;
-      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0 });
-      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++;
+      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0, firstTryIndependent: 0 });
+      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++; if (a.ok && !a.hint) s.firstTryIndependent++;
     }
     const f = [...firsts.values()];
+    const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
       correct: list.filter((a) => a.ok).length,
-      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length) },
+      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length),
+        independent: indep, independentRate: mylogRate(indep, f.length) },
       mistakes: [...mistakes.values()]
         .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code))
         .map((m) => ({ code: m.code, label: m.label, count: m.count, first: m.first, last: m.last,
           items: [...m.items.values()].sort((a, b) => b.count - a.count).slice(0, 20) })),
       steps: [...steps.values()]
         .sort((a, b) => String(a.step).localeCompare(String(b.step), 'en', { numeric: true }))
-        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items) })),
+        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items),
+          firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
   const ats = all.map((a) => a.at).filter(Boolean).sort();
@@ -14931,16 +15068,17 @@ function mylogFileName(d) {
 /* MYLOG-CORE END */
 const attempts = [];
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
-function recordAttempt({ item, step = null, ok, err = null, detail = {} }) {
+function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
   const code = ok ? null : (err || 'other');
   const label = code && GAME.misconceptions?.[code] ? GAME.misconceptions[code] : null;
-  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, code, label, at, detail });
+  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, hint, code, label, at, detail, ...(counted ? {} : { counted: false }) });
   try {
     const KEY = 'mg-local-db-v1';
-    const db = JSON.parse(localStorage.getItem(KEY)) || { events: [], scores: [] };
-    const payload = { item: String(item), step, ok, err: code, errLabel: label, ...detail, t: Date.now() };
-    db.events = (db.events || []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    const payload = { item: String(item), step, ok, hint, err: code, errLabel: label, ...(counted ? {} : { counted: false }), ...detail, t: Date.now() };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
     localStorage.setItem(KEY, JSON.stringify(db));
   } catch {}
 }
@@ -15289,7 +15427,8 @@ const MYLOG_FORMAT = 'math-practice-kit/mistake-log';
 const MYLOG_VERSION = 1;
 // 一筆本機事件 → 一次作答；不是作答（加入、提示、移動卡片…）就回傳 null
 function mylogAttempt(e) {
-  const p = (e && e.payload) || {};
+  if (!e || typeof e !== 'object') return null;   // 壞掉的一筆（null、字串）略過，不讓整頁停掉
+  const p = (e.payload && typeof e.payload === 'object') ? e.payload : {};
   let ok = null;
   if (typeof p.ok === 'boolean') ok = p.ok;
   else if (typeof p.correct === 'boolean') ok = p.correct;
@@ -15299,6 +15438,10 @@ function mylogAttempt(e) {
   const code = ok ? null : String(p.err || (p.kind && p.kind !== 'ok' ? p.kind : '') || 'other');
   const item = p.problemId ?? p.item ?? p.puzzle ?? (p.level != null ? 'level:' + p.level : null) ?? p.content ?? null;
   const step = p.stepKey ?? p.step ?? (p.stepIndex != null ? p.stepIndex : null);
+  // 作答前用了第幾層提示（0＝沒用）。看過提示才答對不算「自己第一次就對」
+  // hint／hintLevel 是層數，hinted 是有沒有看；兩種都寫時取較大的
+  const lvl = Number(p.hint ?? p.hintLevel ?? 0);
+  const hint = Math.max(p.hinted === true ? 1 : 0, Number.isFinite(lvl) && lvl > 0 ? Math.floor(lvl) : 0);
   const detail = {};
   for (const k of ['placement', 'tiles', 'answer', 'expected', 'pick', 'content', 'question']) if (p[k] !== undefined) detail[k] = p[k];
   return {
@@ -15307,28 +15450,39 @@ function mylogAttempt(e) {
     item: item == null ? null : String(item),
     step: step == null ? null : String(step),
     ok,
+    hint,
     code,
     label: p.errLabel || null,
-    at: e.created_at || (p.t ? new Date(p.t).toISOString() : null),
+    at: mylogTime(e.created_at) || mylogTime(p.t),
     detail: Object.keys(detail).length ? detail : null,
   };
 }
 const mylogRate = (n, d) => (d ? Math.round((n / d) * 1000) / 1000 : null);
+// 時間 → ISO 字串；讀不懂就是 null（不丟錯）
+function mylogTime(v) {
+  if (v == null || v === '') return null;
+  const d = new Date(typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+const mylogKey = (a) => JSON.stringify([a.item, a.step]);
 // 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
   const byGame = new Map();
   for (const a of attempts) {
+    if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
     if (!byGame.has(a.game)) byGame.set(a.game, []);
     byGame.get(a.game).push(a);
   }
   const all = [];
   const games = [...byGame.keys()].sort().map((game) => {
-    const list = byGame.get(game).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    // 依真正的時間排（字串比較在毫秒位數不同時會排錯）；沒有時間的排最後
+    const ms = (a) => { const t = Date.parse(a.at); return Number.isNaN(t) ? Infinity : t; };
+    const list = byGame.get(game).slice().sort((x, y) => ms(x) - ms(y));
     all.push(...list);
     const firsts = new Map();
-    for (const a of list) { const k = a.item + '|' + a.step; if (!firsts.has(k)) firsts.set(k, a); }
+    for (const a of list) { const k = mylogKey(a); if (!firsts.has(k)) firsts.set(k, a); }
     const mistakes = new Map();
     for (const a of list) {
       if (a.ok) continue;
@@ -15336,31 +15490,34 @@ function mylogSummarize(attempts, opts) {
       if (!m) { m = { code: a.code, label: a.label || (labels[game] && labels[game][a.code]) || null, count: 0, first: a.at, last: a.at, items: new Map() }; mistakes.set(a.code, m); }
       m.count++; m.last = a.at;
       if (!m.label && a.label) m.label = a.label;
-      const ik = a.item + '|' + a.step;
+      const ik = mylogKey(a);
       if (!m.items.has(ik)) m.items.set(ik, { item: a.item, step: a.step, count: 0, example: a.detail });
       m.items.get(ik).count++;
     }
     const steps = new Map();
     for (const a of firsts.values()) {
       const k = a.step == null ? '' : a.step;
-      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0 });
-      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++;
+      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0, firstTryIndependent: 0 });
+      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++; if (a.ok && !a.hint) s.firstTryIndependent++;
     }
     const f = [...firsts.values()];
+    const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
       correct: list.filter((a) => a.ok).length,
-      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length) },
+      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length),
+        independent: indep, independentRate: mylogRate(indep, f.length) },
       mistakes: [...mistakes.values()]
         .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code))
         .map((m) => ({ code: m.code, label: m.label, count: m.count, first: m.first, last: m.last,
           items: [...m.items.values()].sort((a, b) => b.count - a.count).slice(0, 20) })),
       steps: [...steps.values()]
         .sort((a, b) => String(a.step).localeCompare(String(b.step), 'en', { numeric: true }))
-        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items) })),
+        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items),
+          firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
   const ats = all.map((a) => a.at).filter(Boolean).sort();
@@ -15383,16 +15540,17 @@ function mylogFileName(d) {
 /* MYLOG-CORE END */
 const attempts = [];
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
-function recordAttempt({ item, step = null, ok, err = null, detail = {} }) {
+function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
   const code = ok ? null : (err || 'other');
   const label = code && GAME.misconceptions?.[code] ? GAME.misconceptions[code] : null;
-  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, code, label, at, detail });
+  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, hint, code, label, at, detail, ...(counted ? {} : { counted: false }) });
   try {
     const KEY = 'mg-local-db-v1';
-    const db = JSON.parse(localStorage.getItem(KEY)) || { events: [], scores: [] };
-    const payload = { item: String(item), step, ok, err: code, errLabel: label, ...detail, t: Date.now() };
-    db.events = (db.events || []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    const payload = { item: String(item), step, ok, hint, err: code, errLabel: label, ...(counted ? {} : { counted: false }), ...detail, t: Date.now() };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
     localStorage.setItem(KEY, JSON.stringify(db));
   } catch {}
 }
@@ -15488,7 +15646,7 @@ $('#form').addEventListener('submit', (e) => {
   const fb = $('#feedback');
   const right = q.answers.some((a) => same(q, raw, a));
   const w0 = right ? null : (q.wrong || []).find((x) => same(q, raw, x.match));
-  recordAttempt({ item: `q${GAME.questions.indexOf(q) + 1}`, ok: right, err: w0?.err, detail: { question: q.q, answer: raw, expected: q.answers[0] } });
+  recordAttempt({ item: `q${GAME.questions.indexOf(q) + 1}`, ok: right, err: w0?.err, hint: hinted ? 1 : 0, detail: { question: q.q, answer: raw, expected: q.answers[0] } });
   if (right) {
     const got = hinted ? 1 : 2;
     score += got;
@@ -15702,7 +15860,8 @@ const MYLOG_FORMAT = 'math-practice-kit/mistake-log';
 const MYLOG_VERSION = 1;
 // 一筆本機事件 → 一次作答；不是作答（加入、提示、移動卡片…）就回傳 null
 function mylogAttempt(e) {
-  const p = (e && e.payload) || {};
+  if (!e || typeof e !== 'object') return null;   // 壞掉的一筆（null、字串）略過，不讓整頁停掉
+  const p = (e.payload && typeof e.payload === 'object') ? e.payload : {};
   let ok = null;
   if (typeof p.ok === 'boolean') ok = p.ok;
   else if (typeof p.correct === 'boolean') ok = p.correct;
@@ -15712,6 +15871,10 @@ function mylogAttempt(e) {
   const code = ok ? null : String(p.err || (p.kind && p.kind !== 'ok' ? p.kind : '') || 'other');
   const item = p.problemId ?? p.item ?? p.puzzle ?? (p.level != null ? 'level:' + p.level : null) ?? p.content ?? null;
   const step = p.stepKey ?? p.step ?? (p.stepIndex != null ? p.stepIndex : null);
+  // 作答前用了第幾層提示（0＝沒用）。看過提示才答對不算「自己第一次就對」
+  // hint／hintLevel 是層數，hinted 是有沒有看；兩種都寫時取較大的
+  const lvl = Number(p.hint ?? p.hintLevel ?? 0);
+  const hint = Math.max(p.hinted === true ? 1 : 0, Number.isFinite(lvl) && lvl > 0 ? Math.floor(lvl) : 0);
   const detail = {};
   for (const k of ['placement', 'tiles', 'answer', 'expected', 'pick', 'content', 'question']) if (p[k] !== undefined) detail[k] = p[k];
   return {
@@ -15720,28 +15883,39 @@ function mylogAttempt(e) {
     item: item == null ? null : String(item),
     step: step == null ? null : String(step),
     ok,
+    hint,
     code,
     label: p.errLabel || null,
-    at: e.created_at || (p.t ? new Date(p.t).toISOString() : null),
+    at: mylogTime(e.created_at) || mylogTime(p.t),
     detail: Object.keys(detail).length ? detail : null,
   };
 }
 const mylogRate = (n, d) => (d ? Math.round((n / d) * 1000) / 1000 : null);
+// 時間 → ISO 字串；讀不懂就是 null（不丟錯）
+function mylogTime(v) {
+  if (v == null || v === '') return null;
+  const d = new Date(typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+const mylogKey = (a) => JSON.stringify([a.item, a.step]);
 // 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
   const byGame = new Map();
   for (const a of attempts) {
+    if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
     if (!byGame.has(a.game)) byGame.set(a.game, []);
     byGame.get(a.game).push(a);
   }
   const all = [];
   const games = [...byGame.keys()].sort().map((game) => {
-    const list = byGame.get(game).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    // 依真正的時間排（字串比較在毫秒位數不同時會排錯）；沒有時間的排最後
+    const ms = (a) => { const t = Date.parse(a.at); return Number.isNaN(t) ? Infinity : t; };
+    const list = byGame.get(game).slice().sort((x, y) => ms(x) - ms(y));
     all.push(...list);
     const firsts = new Map();
-    for (const a of list) { const k = a.item + '|' + a.step; if (!firsts.has(k)) firsts.set(k, a); }
+    for (const a of list) { const k = mylogKey(a); if (!firsts.has(k)) firsts.set(k, a); }
     const mistakes = new Map();
     for (const a of list) {
       if (a.ok) continue;
@@ -15749,31 +15923,34 @@ function mylogSummarize(attempts, opts) {
       if (!m) { m = { code: a.code, label: a.label || (labels[game] && labels[game][a.code]) || null, count: 0, first: a.at, last: a.at, items: new Map() }; mistakes.set(a.code, m); }
       m.count++; m.last = a.at;
       if (!m.label && a.label) m.label = a.label;
-      const ik = a.item + '|' + a.step;
+      const ik = mylogKey(a);
       if (!m.items.has(ik)) m.items.set(ik, { item: a.item, step: a.step, count: 0, example: a.detail });
       m.items.get(ik).count++;
     }
     const steps = new Map();
     for (const a of firsts.values()) {
       const k = a.step == null ? '' : a.step;
-      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0 });
-      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++;
+      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0, firstTryIndependent: 0 });
+      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++; if (a.ok && !a.hint) s.firstTryIndependent++;
     }
     const f = [...firsts.values()];
+    const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
       correct: list.filter((a) => a.ok).length,
-      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length) },
+      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length),
+        independent: indep, independentRate: mylogRate(indep, f.length) },
       mistakes: [...mistakes.values()]
         .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code))
         .map((m) => ({ code: m.code, label: m.label, count: m.count, first: m.first, last: m.last,
           items: [...m.items.values()].sort((a, b) => b.count - a.count).slice(0, 20) })),
       steps: [...steps.values()]
         .sort((a, b) => String(a.step).localeCompare(String(b.step), 'en', { numeric: true }))
-        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items) })),
+        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items),
+          firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
   const ats = all.map((a) => a.at).filter(Boolean).sort();
@@ -15796,16 +15973,17 @@ function mylogFileName(d) {
 /* MYLOG-CORE END */
 const attempts = [];
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
-function recordAttempt({ item, step = null, ok, err = null, detail = {} }) {
+function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
   const code = ok ? null : (err || 'other');
   const label = code && GAME.misconceptions?.[code] ? GAME.misconceptions[code] : null;
-  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, code, label, at, detail });
+  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, hint, code, label, at, detail, ...(counted ? {} : { counted: false }) });
   try {
     const KEY = 'mg-local-db-v1';
-    const db = JSON.parse(localStorage.getItem(KEY)) || { events: [], scores: [] };
-    const payload = { item: String(item), step, ok, err: code, errLabel: label, ...detail, t: Date.now() };
-    db.events = (db.events || []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    const payload = { item: String(item), step, ok, hint, err: code, errLabel: label, ...(counted ? {} : { counted: false }), ...detail, t: Date.now() };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
     localStorage.setItem(KEY, JSON.stringify(db));
   } catch {}
 }
@@ -16099,7 +16277,8 @@ const MYLOG_FORMAT = 'math-practice-kit/mistake-log';
 const MYLOG_VERSION = 1;
 // 一筆本機事件 → 一次作答；不是作答（加入、提示、移動卡片…）就回傳 null
 function mylogAttempt(e) {
-  const p = (e && e.payload) || {};
+  if (!e || typeof e !== 'object') return null;   // 壞掉的一筆（null、字串）略過，不讓整頁停掉
+  const p = (e.payload && typeof e.payload === 'object') ? e.payload : {};
   let ok = null;
   if (typeof p.ok === 'boolean') ok = p.ok;
   else if (typeof p.correct === 'boolean') ok = p.correct;
@@ -16109,6 +16288,10 @@ function mylogAttempt(e) {
   const code = ok ? null : String(p.err || (p.kind && p.kind !== 'ok' ? p.kind : '') || 'other');
   const item = p.problemId ?? p.item ?? p.puzzle ?? (p.level != null ? 'level:' + p.level : null) ?? p.content ?? null;
   const step = p.stepKey ?? p.step ?? (p.stepIndex != null ? p.stepIndex : null);
+  // 作答前用了第幾層提示（0＝沒用）。看過提示才答對不算「自己第一次就對」
+  // hint／hintLevel 是層數，hinted 是有沒有看；兩種都寫時取較大的
+  const lvl = Number(p.hint ?? p.hintLevel ?? 0);
+  const hint = Math.max(p.hinted === true ? 1 : 0, Number.isFinite(lvl) && lvl > 0 ? Math.floor(lvl) : 0);
   const detail = {};
   for (const k of ['placement', 'tiles', 'answer', 'expected', 'pick', 'content', 'question']) if (p[k] !== undefined) detail[k] = p[k];
   return {
@@ -16117,28 +16300,39 @@ function mylogAttempt(e) {
     item: item == null ? null : String(item),
     step: step == null ? null : String(step),
     ok,
+    hint,
     code,
     label: p.errLabel || null,
-    at: e.created_at || (p.t ? new Date(p.t).toISOString() : null),
+    at: mylogTime(e.created_at) || mylogTime(p.t),
     detail: Object.keys(detail).length ? detail : null,
   };
 }
 const mylogRate = (n, d) => (d ? Math.round((n / d) * 1000) / 1000 : null);
+// 時間 → ISO 字串；讀不懂就是 null（不丟錯）
+function mylogTime(v) {
+  if (v == null || v === '') return null;
+  const d = new Date(typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+const mylogKey = (a) => JSON.stringify([a.item, a.step]);
 // 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
   const byGame = new Map();
   for (const a of attempts) {
+    if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
     if (!byGame.has(a.game)) byGame.set(a.game, []);
     byGame.get(a.game).push(a);
   }
   const all = [];
   const games = [...byGame.keys()].sort().map((game) => {
-    const list = byGame.get(game).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    // 依真正的時間排（字串比較在毫秒位數不同時會排錯）；沒有時間的排最後
+    const ms = (a) => { const t = Date.parse(a.at); return Number.isNaN(t) ? Infinity : t; };
+    const list = byGame.get(game).slice().sort((x, y) => ms(x) - ms(y));
     all.push(...list);
     const firsts = new Map();
-    for (const a of list) { const k = a.item + '|' + a.step; if (!firsts.has(k)) firsts.set(k, a); }
+    for (const a of list) { const k = mylogKey(a); if (!firsts.has(k)) firsts.set(k, a); }
     const mistakes = new Map();
     for (const a of list) {
       if (a.ok) continue;
@@ -16146,31 +16340,34 @@ function mylogSummarize(attempts, opts) {
       if (!m) { m = { code: a.code, label: a.label || (labels[game] && labels[game][a.code]) || null, count: 0, first: a.at, last: a.at, items: new Map() }; mistakes.set(a.code, m); }
       m.count++; m.last = a.at;
       if (!m.label && a.label) m.label = a.label;
-      const ik = a.item + '|' + a.step;
+      const ik = mylogKey(a);
       if (!m.items.has(ik)) m.items.set(ik, { item: a.item, step: a.step, count: 0, example: a.detail });
       m.items.get(ik).count++;
     }
     const steps = new Map();
     for (const a of firsts.values()) {
       const k = a.step == null ? '' : a.step;
-      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0 });
-      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++;
+      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0, firstTryIndependent: 0 });
+      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++; if (a.ok && !a.hint) s.firstTryIndependent++;
     }
     const f = [...firsts.values()];
+    const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
       correct: list.filter((a) => a.ok).length,
-      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length) },
+      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length),
+        independent: indep, independentRate: mylogRate(indep, f.length) },
       mistakes: [...mistakes.values()]
         .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code))
         .map((m) => ({ code: m.code, label: m.label, count: m.count, first: m.first, last: m.last,
           items: [...m.items.values()].sort((a, b) => b.count - a.count).slice(0, 20) })),
       steps: [...steps.values()]
         .sort((a, b) => String(a.step).localeCompare(String(b.step), 'en', { numeric: true }))
-        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items) })),
+        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items),
+          firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
   const ats = all.map((a) => a.at).filter(Boolean).sort();
@@ -16193,16 +16390,17 @@ function mylogFileName(d) {
 /* MYLOG-CORE END */
 const attempts = [];
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
-function recordAttempt({ item, step = null, ok, err = null, detail = {} }) {
+function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
   const code = ok ? null : (err || 'other');
   const label = code && GAME.misconceptions?.[code] ? GAME.misconceptions[code] : null;
-  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, code, label, at, detail });
+  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, hint, code, label, at, detail, ...(counted ? {} : { counted: false }) });
   try {
     const KEY = 'mg-local-db-v1';
-    const db = JSON.parse(localStorage.getItem(KEY)) || { events: [], scores: [] };
-    const payload = { item: String(item), step, ok, err: code, errLabel: label, ...detail, t: Date.now() };
-    db.events = (db.events || []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    const payload = { item: String(item), step, ok, hint, err: code, errLabel: label, ...(counted ? {} : { counted: false }), ...detail, t: Date.now() };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
     localStorage.setItem(KEY, JSON.stringify(db));
   } catch {}
 }
@@ -16464,7 +16662,8 @@ const MYLOG_FORMAT = 'math-practice-kit/mistake-log';
 const MYLOG_VERSION = 1;
 // 一筆本機事件 → 一次作答；不是作答（加入、提示、移動卡片…）就回傳 null
 function mylogAttempt(e) {
-  const p = (e && e.payload) || {};
+  if (!e || typeof e !== 'object') return null;   // 壞掉的一筆（null、字串）略過，不讓整頁停掉
+  const p = (e.payload && typeof e.payload === 'object') ? e.payload : {};
   let ok = null;
   if (typeof p.ok === 'boolean') ok = p.ok;
   else if (typeof p.correct === 'boolean') ok = p.correct;
@@ -16474,6 +16673,10 @@ function mylogAttempt(e) {
   const code = ok ? null : String(p.err || (p.kind && p.kind !== 'ok' ? p.kind : '') || 'other');
   const item = p.problemId ?? p.item ?? p.puzzle ?? (p.level != null ? 'level:' + p.level : null) ?? p.content ?? null;
   const step = p.stepKey ?? p.step ?? (p.stepIndex != null ? p.stepIndex : null);
+  // 作答前用了第幾層提示（0＝沒用）。看過提示才答對不算「自己第一次就對」
+  // hint／hintLevel 是層數，hinted 是有沒有看；兩種都寫時取較大的
+  const lvl = Number(p.hint ?? p.hintLevel ?? 0);
+  const hint = Math.max(p.hinted === true ? 1 : 0, Number.isFinite(lvl) && lvl > 0 ? Math.floor(lvl) : 0);
   const detail = {};
   for (const k of ['placement', 'tiles', 'answer', 'expected', 'pick', 'content', 'question']) if (p[k] !== undefined) detail[k] = p[k];
   return {
@@ -16482,28 +16685,39 @@ function mylogAttempt(e) {
     item: item == null ? null : String(item),
     step: step == null ? null : String(step),
     ok,
+    hint,
     code,
     label: p.errLabel || null,
-    at: e.created_at || (p.t ? new Date(p.t).toISOString() : null),
+    at: mylogTime(e.created_at) || mylogTime(p.t),
     detail: Object.keys(detail).length ? detail : null,
   };
 }
 const mylogRate = (n, d) => (d ? Math.round((n / d) * 1000) / 1000 : null);
+// 時間 → ISO 字串；讀不懂就是 null（不丟錯）
+function mylogTime(v) {
+  if (v == null || v === '') return null;
+  const d = new Date(typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+const mylogKey = (a) => JSON.stringify([a.item, a.step]);
 // 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
   const byGame = new Map();
   for (const a of attempts) {
+    if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
     if (!byGame.has(a.game)) byGame.set(a.game, []);
     byGame.get(a.game).push(a);
   }
   const all = [];
   const games = [...byGame.keys()].sort().map((game) => {
-    const list = byGame.get(game).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    // 依真正的時間排（字串比較在毫秒位數不同時會排錯）；沒有時間的排最後
+    const ms = (a) => { const t = Date.parse(a.at); return Number.isNaN(t) ? Infinity : t; };
+    const list = byGame.get(game).slice().sort((x, y) => ms(x) - ms(y));
     all.push(...list);
     const firsts = new Map();
-    for (const a of list) { const k = a.item + '|' + a.step; if (!firsts.has(k)) firsts.set(k, a); }
+    for (const a of list) { const k = mylogKey(a); if (!firsts.has(k)) firsts.set(k, a); }
     const mistakes = new Map();
     for (const a of list) {
       if (a.ok) continue;
@@ -16511,31 +16725,34 @@ function mylogSummarize(attempts, opts) {
       if (!m) { m = { code: a.code, label: a.label || (labels[game] && labels[game][a.code]) || null, count: 0, first: a.at, last: a.at, items: new Map() }; mistakes.set(a.code, m); }
       m.count++; m.last = a.at;
       if (!m.label && a.label) m.label = a.label;
-      const ik = a.item + '|' + a.step;
+      const ik = mylogKey(a);
       if (!m.items.has(ik)) m.items.set(ik, { item: a.item, step: a.step, count: 0, example: a.detail });
       m.items.get(ik).count++;
     }
     const steps = new Map();
     for (const a of firsts.values()) {
       const k = a.step == null ? '' : a.step;
-      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0 });
-      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++;
+      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0, firstTryIndependent: 0 });
+      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++; if (a.ok && !a.hint) s.firstTryIndependent++;
     }
     const f = [...firsts.values()];
+    const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
       correct: list.filter((a) => a.ok).length,
-      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length) },
+      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length),
+        independent: indep, independentRate: mylogRate(indep, f.length) },
       mistakes: [...mistakes.values()]
         .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code))
         .map((m) => ({ code: m.code, label: m.label, count: m.count, first: m.first, last: m.last,
           items: [...m.items.values()].sort((a, b) => b.count - a.count).slice(0, 20) })),
       steps: [...steps.values()]
         .sort((a, b) => String(a.step).localeCompare(String(b.step), 'en', { numeric: true }))
-        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items) })),
+        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items),
+          firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
   const ats = all.map((a) => a.at).filter(Boolean).sort();
@@ -16558,16 +16775,17 @@ function mylogFileName(d) {
 /* MYLOG-CORE END */
 const attempts = [];
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
-function recordAttempt({ item, step = null, ok, err = null, detail = {} }) {
+function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
   const code = ok ? null : (err || 'other');
   const label = code && GAME.misconceptions?.[code] ? GAME.misconceptions[code] : null;
-  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, code, label, at, detail });
+  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, hint, code, label, at, detail, ...(counted ? {} : { counted: false }) });
   try {
     const KEY = 'mg-local-db-v1';
-    const db = JSON.parse(localStorage.getItem(KEY)) || { events: [], scores: [] };
-    const payload = { item: String(item), step, ok, err: code, errLabel: label, ...detail, t: Date.now() };
-    db.events = (db.events || []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    const payload = { item: String(item), step, ok, hint, err: code, errLabel: label, ...(counted ? {} : { counted: false }), ...detail, t: Date.now() };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
     localStorage.setItem(KEY, JSON.stringify(db));
   } catch {}
 }
@@ -16860,7 +17078,8 @@ const MYLOG_FORMAT = 'math-practice-kit/mistake-log';
 const MYLOG_VERSION = 1;
 // 一筆本機事件 → 一次作答；不是作答（加入、提示、移動卡片…）就回傳 null
 function mylogAttempt(e) {
-  const p = (e && e.payload) || {};
+  if (!e || typeof e !== 'object') return null;   // 壞掉的一筆（null、字串）略過，不讓整頁停掉
+  const p = (e.payload && typeof e.payload === 'object') ? e.payload : {};
   let ok = null;
   if (typeof p.ok === 'boolean') ok = p.ok;
   else if (typeof p.correct === 'boolean') ok = p.correct;
@@ -16870,6 +17089,10 @@ function mylogAttempt(e) {
   const code = ok ? null : String(p.err || (p.kind && p.kind !== 'ok' ? p.kind : '') || 'other');
   const item = p.problemId ?? p.item ?? p.puzzle ?? (p.level != null ? 'level:' + p.level : null) ?? p.content ?? null;
   const step = p.stepKey ?? p.step ?? (p.stepIndex != null ? p.stepIndex : null);
+  // 作答前用了第幾層提示（0＝沒用）。看過提示才答對不算「自己第一次就對」
+  // hint／hintLevel 是層數，hinted 是有沒有看；兩種都寫時取較大的
+  const lvl = Number(p.hint ?? p.hintLevel ?? 0);
+  const hint = Math.max(p.hinted === true ? 1 : 0, Number.isFinite(lvl) && lvl > 0 ? Math.floor(lvl) : 0);
   const detail = {};
   for (const k of ['placement', 'tiles', 'answer', 'expected', 'pick', 'content', 'question']) if (p[k] !== undefined) detail[k] = p[k];
   return {
@@ -16878,28 +17101,39 @@ function mylogAttempt(e) {
     item: item == null ? null : String(item),
     step: step == null ? null : String(step),
     ok,
+    hint,
     code,
     label: p.errLabel || null,
-    at: e.created_at || (p.t ? new Date(p.t).toISOString() : null),
+    at: mylogTime(e.created_at) || mylogTime(p.t),
     detail: Object.keys(detail).length ? detail : null,
   };
 }
 const mylogRate = (n, d) => (d ? Math.round((n / d) * 1000) / 1000 : null);
+// 時間 → ISO 字串；讀不懂就是 null（不丟錯）
+function mylogTime(v) {
+  if (v == null || v === '') return null;
+  const d = new Date(typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+const mylogKey = (a) => JSON.stringify([a.item, a.step]);
 // 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
   const byGame = new Map();
   for (const a of attempts) {
+    if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
     if (!byGame.has(a.game)) byGame.set(a.game, []);
     byGame.get(a.game).push(a);
   }
   const all = [];
   const games = [...byGame.keys()].sort().map((game) => {
-    const list = byGame.get(game).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    // 依真正的時間排（字串比較在毫秒位數不同時會排錯）；沒有時間的排最後
+    const ms = (a) => { const t = Date.parse(a.at); return Number.isNaN(t) ? Infinity : t; };
+    const list = byGame.get(game).slice().sort((x, y) => ms(x) - ms(y));
     all.push(...list);
     const firsts = new Map();
-    for (const a of list) { const k = a.item + '|' + a.step; if (!firsts.has(k)) firsts.set(k, a); }
+    for (const a of list) { const k = mylogKey(a); if (!firsts.has(k)) firsts.set(k, a); }
     const mistakes = new Map();
     for (const a of list) {
       if (a.ok) continue;
@@ -16907,31 +17141,34 @@ function mylogSummarize(attempts, opts) {
       if (!m) { m = { code: a.code, label: a.label || (labels[game] && labels[game][a.code]) || null, count: 0, first: a.at, last: a.at, items: new Map() }; mistakes.set(a.code, m); }
       m.count++; m.last = a.at;
       if (!m.label && a.label) m.label = a.label;
-      const ik = a.item + '|' + a.step;
+      const ik = mylogKey(a);
       if (!m.items.has(ik)) m.items.set(ik, { item: a.item, step: a.step, count: 0, example: a.detail });
       m.items.get(ik).count++;
     }
     const steps = new Map();
     for (const a of firsts.values()) {
       const k = a.step == null ? '' : a.step;
-      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0 });
-      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++;
+      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0, firstTryIndependent: 0 });
+      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++; if (a.ok && !a.hint) s.firstTryIndependent++;
     }
     const f = [...firsts.values()];
+    const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
       correct: list.filter((a) => a.ok).length,
-      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length) },
+      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length),
+        independent: indep, independentRate: mylogRate(indep, f.length) },
       mistakes: [...mistakes.values()]
         .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code))
         .map((m) => ({ code: m.code, label: m.label, count: m.count, first: m.first, last: m.last,
           items: [...m.items.values()].sort((a, b) => b.count - a.count).slice(0, 20) })),
       steps: [...steps.values()]
         .sort((a, b) => String(a.step).localeCompare(String(b.step), 'en', { numeric: true }))
-        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items) })),
+        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items),
+          firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
   const ats = all.map((a) => a.at).filter(Boolean).sort();
@@ -16954,16 +17191,17 @@ function mylogFileName(d) {
 /* MYLOG-CORE END */
 const attempts = [];
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
-function recordAttempt({ item, step = null, ok, err = null, detail = {} }) {
+function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
   const code = ok ? null : (err || 'other');
   const label = code && GAME.misconceptions?.[code] ? GAME.misconceptions[code] : null;
-  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, code, label, at, detail });
+  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, hint, code, label, at, detail, ...(counted ? {} : { counted: false }) });
   try {
     const KEY = 'mg-local-db-v1';
-    const db = JSON.parse(localStorage.getItem(KEY)) || { events: [], scores: [] };
-    const payload = { item: String(item), step, ok, err: code, errLabel: label, ...detail, t: Date.now() };
-    db.events = (db.events || []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    const payload = { item: String(item), step, ok, hint, err: code, errLabel: label, ...(counted ? {} : { counted: false }), ...detail, t: Date.now() };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
     localStorage.setItem(KEY, JSON.stringify(db));
   } catch {}
 }
@@ -17015,7 +17253,7 @@ $('#cards').addEventListener('click', (e) => {
   btn.classList.add('mine');
   $('#cards').classList.add('revealed');
   $('#reason').disabled = true;
-  recordAttempt({ item: `r${ri + 1}`, ok: true, detail: { question: r.prompt, pick: r.cards[i].text, answer: reason || null } });
+  recordAttempt({ item: `r${ri + 1}`, ok: true, counted: false, detail: { question: r.prompt, pick: r.cards[i].text, answer: reason || null } });
   picks.push(`${m(r.prompt)}<br><span class="muted">你選 ${m(r.cards[i].text)}${reason ? `：${esc(reason)}` : ''}</span>`);
   const fb = $('#feedback');
   fb.innerHTML = `每一張都可以是答案。比比看：你的理由和卡片下面寫的一樣嗎？還有沒有別的理由？`;
@@ -17228,7 +17466,8 @@ const MYLOG_FORMAT = 'math-practice-kit/mistake-log';
 const MYLOG_VERSION = 1;
 // 一筆本機事件 → 一次作答；不是作答（加入、提示、移動卡片…）就回傳 null
 function mylogAttempt(e) {
-  const p = (e && e.payload) || {};
+  if (!e || typeof e !== 'object') return null;   // 壞掉的一筆（null、字串）略過，不讓整頁停掉
+  const p = (e.payload && typeof e.payload === 'object') ? e.payload : {};
   let ok = null;
   if (typeof p.ok === 'boolean') ok = p.ok;
   else if (typeof p.correct === 'boolean') ok = p.correct;
@@ -17238,6 +17477,10 @@ function mylogAttempt(e) {
   const code = ok ? null : String(p.err || (p.kind && p.kind !== 'ok' ? p.kind : '') || 'other');
   const item = p.problemId ?? p.item ?? p.puzzle ?? (p.level != null ? 'level:' + p.level : null) ?? p.content ?? null;
   const step = p.stepKey ?? p.step ?? (p.stepIndex != null ? p.stepIndex : null);
+  // 作答前用了第幾層提示（0＝沒用）。看過提示才答對不算「自己第一次就對」
+  // hint／hintLevel 是層數，hinted 是有沒有看；兩種都寫時取較大的
+  const lvl = Number(p.hint ?? p.hintLevel ?? 0);
+  const hint = Math.max(p.hinted === true ? 1 : 0, Number.isFinite(lvl) && lvl > 0 ? Math.floor(lvl) : 0);
   const detail = {};
   for (const k of ['placement', 'tiles', 'answer', 'expected', 'pick', 'content', 'question']) if (p[k] !== undefined) detail[k] = p[k];
   return {
@@ -17246,28 +17489,39 @@ function mylogAttempt(e) {
     item: item == null ? null : String(item),
     step: step == null ? null : String(step),
     ok,
+    hint,
     code,
     label: p.errLabel || null,
-    at: e.created_at || (p.t ? new Date(p.t).toISOString() : null),
+    at: mylogTime(e.created_at) || mylogTime(p.t),
     detail: Object.keys(detail).length ? detail : null,
   };
 }
 const mylogRate = (n, d) => (d ? Math.round((n / d) * 1000) / 1000 : null);
+// 時間 → ISO 字串；讀不懂就是 null（不丟錯）
+function mylogTime(v) {
+  if (v == null || v === '') return null;
+  const d = new Date(typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+const mylogKey = (a) => JSON.stringify([a.item, a.step]);
 // 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
   const byGame = new Map();
   for (const a of attempts) {
+    if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
     if (!byGame.has(a.game)) byGame.set(a.game, []);
     byGame.get(a.game).push(a);
   }
   const all = [];
   const games = [...byGame.keys()].sort().map((game) => {
-    const list = byGame.get(game).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    // 依真正的時間排（字串比較在毫秒位數不同時會排錯）；沒有時間的排最後
+    const ms = (a) => { const t = Date.parse(a.at); return Number.isNaN(t) ? Infinity : t; };
+    const list = byGame.get(game).slice().sort((x, y) => ms(x) - ms(y));
     all.push(...list);
     const firsts = new Map();
-    for (const a of list) { const k = a.item + '|' + a.step; if (!firsts.has(k)) firsts.set(k, a); }
+    for (const a of list) { const k = mylogKey(a); if (!firsts.has(k)) firsts.set(k, a); }
     const mistakes = new Map();
     for (const a of list) {
       if (a.ok) continue;
@@ -17275,31 +17529,34 @@ function mylogSummarize(attempts, opts) {
       if (!m) { m = { code: a.code, label: a.label || (labels[game] && labels[game][a.code]) || null, count: 0, first: a.at, last: a.at, items: new Map() }; mistakes.set(a.code, m); }
       m.count++; m.last = a.at;
       if (!m.label && a.label) m.label = a.label;
-      const ik = a.item + '|' + a.step;
+      const ik = mylogKey(a);
       if (!m.items.has(ik)) m.items.set(ik, { item: a.item, step: a.step, count: 0, example: a.detail });
       m.items.get(ik).count++;
     }
     const steps = new Map();
     for (const a of firsts.values()) {
       const k = a.step == null ? '' : a.step;
-      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0 });
-      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++;
+      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0, firstTryIndependent: 0 });
+      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++; if (a.ok && !a.hint) s.firstTryIndependent++;
     }
     const f = [...firsts.values()];
+    const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
       correct: list.filter((a) => a.ok).length,
-      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length) },
+      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length),
+        independent: indep, independentRate: mylogRate(indep, f.length) },
       mistakes: [...mistakes.values()]
         .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code))
         .map((m) => ({ code: m.code, label: m.label, count: m.count, first: m.first, last: m.last,
           items: [...m.items.values()].sort((a, b) => b.count - a.count).slice(0, 20) })),
       steps: [...steps.values()]
         .sort((a, b) => String(a.step).localeCompare(String(b.step), 'en', { numeric: true }))
-        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items) })),
+        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items),
+          firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
   const ats = all.map((a) => a.at).filter(Boolean).sort();
@@ -17322,16 +17579,17 @@ function mylogFileName(d) {
 /* MYLOG-CORE END */
 const attempts = [];
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
-function recordAttempt({ item, step = null, ok, err = null, detail = {} }) {
+function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
   const code = ok ? null : (err || 'other');
   const label = code && GAME.misconceptions?.[code] ? GAME.misconceptions[code] : null;
-  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, code, label, at, detail });
+  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, hint, code, label, at, detail, ...(counted ? {} : { counted: false }) });
   try {
     const KEY = 'mg-local-db-v1';
-    const db = JSON.parse(localStorage.getItem(KEY)) || { events: [], scores: [] };
-    const payload = { item: String(item), step, ok, err: code, errLabel: label, ...detail, t: Date.now() };
-    db.events = (db.events || []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    const payload = { item: String(item), step, ok, hint, err: code, errLabel: label, ...(counted ? {} : { counted: false }), ...detail, t: Date.now() };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
     localStorage.setItem(KEY, JSON.stringify(db));
   } catch {}
 }
@@ -17623,7 +17881,8 @@ const MYLOG_FORMAT = 'math-practice-kit/mistake-log';
 const MYLOG_VERSION = 1;
 // 一筆本機事件 → 一次作答；不是作答（加入、提示、移動卡片…）就回傳 null
 function mylogAttempt(e) {
-  const p = (e && e.payload) || {};
+  if (!e || typeof e !== 'object') return null;   // 壞掉的一筆（null、字串）略過，不讓整頁停掉
+  const p = (e.payload && typeof e.payload === 'object') ? e.payload : {};
   let ok = null;
   if (typeof p.ok === 'boolean') ok = p.ok;
   else if (typeof p.correct === 'boolean') ok = p.correct;
@@ -17633,6 +17892,10 @@ function mylogAttempt(e) {
   const code = ok ? null : String(p.err || (p.kind && p.kind !== 'ok' ? p.kind : '') || 'other');
   const item = p.problemId ?? p.item ?? p.puzzle ?? (p.level != null ? 'level:' + p.level : null) ?? p.content ?? null;
   const step = p.stepKey ?? p.step ?? (p.stepIndex != null ? p.stepIndex : null);
+  // 作答前用了第幾層提示（0＝沒用）。看過提示才答對不算「自己第一次就對」
+  // hint／hintLevel 是層數，hinted 是有沒有看；兩種都寫時取較大的
+  const lvl = Number(p.hint ?? p.hintLevel ?? 0);
+  const hint = Math.max(p.hinted === true ? 1 : 0, Number.isFinite(lvl) && lvl > 0 ? Math.floor(lvl) : 0);
   const detail = {};
   for (const k of ['placement', 'tiles', 'answer', 'expected', 'pick', 'content', 'question']) if (p[k] !== undefined) detail[k] = p[k];
   return {
@@ -17641,28 +17904,39 @@ function mylogAttempt(e) {
     item: item == null ? null : String(item),
     step: step == null ? null : String(step),
     ok,
+    hint,
     code,
     label: p.errLabel || null,
-    at: e.created_at || (p.t ? new Date(p.t).toISOString() : null),
+    at: mylogTime(e.created_at) || mylogTime(p.t),
     detail: Object.keys(detail).length ? detail : null,
   };
 }
 const mylogRate = (n, d) => (d ? Math.round((n / d) * 1000) / 1000 : null);
+// 時間 → ISO 字串；讀不懂就是 null（不丟錯）
+function mylogTime(v) {
+  if (v == null || v === '') return null;
+  const d = new Date(typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+const mylogKey = (a) => JSON.stringify([a.item, a.step]);
 // 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
   const byGame = new Map();
   for (const a of attempts) {
+    if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
     if (!byGame.has(a.game)) byGame.set(a.game, []);
     byGame.get(a.game).push(a);
   }
   const all = [];
   const games = [...byGame.keys()].sort().map((game) => {
-    const list = byGame.get(game).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    // 依真正的時間排（字串比較在毫秒位數不同時會排錯）；沒有時間的排最後
+    const ms = (a) => { const t = Date.parse(a.at); return Number.isNaN(t) ? Infinity : t; };
+    const list = byGame.get(game).slice().sort((x, y) => ms(x) - ms(y));
     all.push(...list);
     const firsts = new Map();
-    for (const a of list) { const k = a.item + '|' + a.step; if (!firsts.has(k)) firsts.set(k, a); }
+    for (const a of list) { const k = mylogKey(a); if (!firsts.has(k)) firsts.set(k, a); }
     const mistakes = new Map();
     for (const a of list) {
       if (a.ok) continue;
@@ -17670,31 +17944,34 @@ function mylogSummarize(attempts, opts) {
       if (!m) { m = { code: a.code, label: a.label || (labels[game] && labels[game][a.code]) || null, count: 0, first: a.at, last: a.at, items: new Map() }; mistakes.set(a.code, m); }
       m.count++; m.last = a.at;
       if (!m.label && a.label) m.label = a.label;
-      const ik = a.item + '|' + a.step;
+      const ik = mylogKey(a);
       if (!m.items.has(ik)) m.items.set(ik, { item: a.item, step: a.step, count: 0, example: a.detail });
       m.items.get(ik).count++;
     }
     const steps = new Map();
     for (const a of firsts.values()) {
       const k = a.step == null ? '' : a.step;
-      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0 });
-      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++;
+      if (!steps.has(k)) steps.set(k, { step: a.step, items: 0, firstTryCorrect: 0, firstTryIndependent: 0 });
+      const s = steps.get(k); s.items++; if (a.ok) s.firstTryCorrect++; if (a.ok && !a.hint) s.firstTryIndependent++;
     }
     const f = [...firsts.values()];
+    const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
       correct: list.filter((a) => a.ok).length,
-      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length) },
+      firstTry: { items: f.length, correct: f.filter((a) => a.ok).length, rate: mylogRate(f.filter((a) => a.ok).length, f.length),
+        independent: indep, independentRate: mylogRate(indep, f.length) },
       mistakes: [...mistakes.values()]
         .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code))
         .map((m) => ({ code: m.code, label: m.label, count: m.count, first: m.first, last: m.last,
           items: [...m.items.values()].sort((a, b) => b.count - a.count).slice(0, 20) })),
       steps: [...steps.values()]
         .sort((a, b) => String(a.step).localeCompare(String(b.step), 'en', { numeric: true }))
-        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items) })),
+        .map((s) => ({ step: s.step, items: s.items, firstTryCorrect: s.firstTryCorrect, rate: mylogRate(s.firstTryCorrect, s.items),
+          firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
   const ats = all.map((a) => a.at).filter(Boolean).sort();
@@ -17717,16 +17994,17 @@ function mylogFileName(d) {
 /* MYLOG-CORE END */
 const attempts = [];
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
-function recordAttempt({ item, step = null, ok, err = null, detail = {} }) {
+function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
   const code = ok ? null : (err || 'other');
   const label = code && GAME.misconceptions?.[code] ? GAME.misconceptions[code] : null;
-  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, code, label, at, detail });
+  attempts.push({ game: GAME.id, player: null, item: String(item), step: step == null ? null : String(step), ok, hint, code, label, at, detail, ...(counted ? {} : { counted: false }) });
   try {
     const KEY = 'mg-local-db-v1';
-    const db = JSON.parse(localStorage.getItem(KEY)) || { events: [], scores: [] };
-    const payload = { item: String(item), step, ok, err: code, errLabel: label, ...detail, t: Date.now() };
-    db.events = (db.events || []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    const payload = { item: String(item), step, ok, hint, err: code, errLabel: label, ...(counted ? {} : { counted: false }), ...detail, t: Date.now() };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat({ id: Date.now() * 100 + (attempts.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind: 'answer', payload }).slice(-3000);
     localStorage.setItem(KEY, JSON.stringify(db));
   } catch {}
 }
@@ -18119,22 +18397,24 @@ repo 位置由 `content_repo.py path` 取得。下列檔案值得先翻（只看
 AI 常常「步驟描述對、最後數字錯」，所以每一小題都要實算。把題目的已知數據寫成變數，算出答案，再和 `answer` 比對；有不一致就先改題目或答案，再進下一步。驗算稿和 JSON、產出的 Word 一起放在專案的 `100_Todo/projects/<任務名>/`。
 
 ```python
-# verify_context.py：每題一個函式，回傳 (算出的值, JSON 裡寫的答案)
+# verify_context.py：每題一個函式，回傳 (算出的值, JSON 裡寫的答案)；有一題不一致就以結束碼 1 停下
 from fractions import Fraction as F
-import math
+import math, sys
 
 def q1():
-    big, mid = 50, 35                       # (2) 的答案
+    big, mid = 50, 35                       # 由情境條件解出來的值
     assert 2 * big + 3 * mid == 205 and 3 * big + mid == 185   # 情境條件
-    return big, mid
+    return (big, mid), (50, 35)              # JSON 第 1 題 (2) 的 answer
 
 def q2():
-    side = math.sqrt(98)
-    diag = side * math.sqrt(2)
-    return round(diag, 6), F(29, 2) >= diag  # 對角線 14、彩帶夠長
+    diag = math.sqrt(98) * math.sqrt(2)
+    return (round(diag, 6), F(29, 2) >= diag), (14.0, True)    # 對角線 14、彩帶夠長
 
+bad = [fn.__name__ for fn in (q1, q2) if fn()[0] != fn()[1]]
 for fn in (q1, q2):
     print(fn.__name__, fn())
+if bad:
+    sys.exit(f"驗算不一致：{bad}，先改題目或答案，不要往下做")
 ```
 
 常用的核對方式：比例式交叉相乘相等；按比例分配的各份加總等於總量；速率題逐段算時間再加總；畢氏定理檢查三邊平方關係；弧長與扇形面積用圓心角比例；預算題把數量乘單價和預算比；「至少／最多」題把臨界值前後各代一個整數確認。
@@ -18170,7 +18450,7 @@ for fn in (q1, q2):
 - 只出非選題時，`sections` 只放這一個 section；總分寫在 `meta.total_points`，作答時間寫在 `meta.time_minutes`。
 - 兩個小題考的學習內容不同時（例如 (1) 列式、(2) 求解），在小題裡各自寫 `codes`，雙向細目表會照小題歸列；細目表要用學習內容當列時設 `meta.blueprint_rows: "codes"`。
 - 情境裡的數據若是表格，用 `table`（第一列當表頭），不要做成圖。
-- 非選題不走 `check` 自動驗答案（那是選擇題用的），所以第 6 步的 Python 驗算一定要做；同一情境要出換數字版本時，用 `variants` 的 `parts` 覆蓋各小題文字（見 `exam-paper.md`〈一個題位、三題同型換數字〉）。
+- 答案是一個數或一個最簡根式的小題，在那一小題寫 `check`（`value` 或 `form`，寫法見 `exam-paper.md`〈自動驗答案〉的非選題段），`make_exam_docx.py` 每次執行都會驗，驗不過就不出檔；答案有單位或中文時另寫 `check.answer`。「判斷＋理由」、有好幾個答案的小題寫不出 `check`，靠第 6 步的 Python 驗算，所以第 6 步不管有沒有 `check` 都要做。同一情境要出換數字版本時，用 `variants` 的 `parts` 覆蓋各小題文字（見 `exam-paper.md`〈一個題位、三題同型換數字〉）。
 
 ### 8. 圖
 
@@ -18326,7 +18606,7 @@ python3 scripts/bundle_single.py <目的地>/games/<代碼> <目的地>/<代碼>
 
 ## 踩坑
 
-- 手機 390px 寬時格點間距大約 28px，比 48px 小。所以點擊會吸到最近的格點，並且一定要按「確定」才送出；選取的圈圈畫得比格點大。不要改成點一下就送出。
+- 手機 390px 寬時格點間距大約 28px，數對座位圖的座位格也只有 28×28px（2026-12-01 實測），都比 48px 小。所以點擊會吸到最近的格點，並且一定要按「確定」才送出；選取的圈圈畫得比格點大。不要改成點一下就送出。
 - 不要在選取的圈圈旁顯示坐標，否則描點、找解都變成試到對為止。
 - 坐標軸數字只標整數；範圍固定 −5～5（`RANGE`），改大會讓手機上的格點更擠。
 - 拋物線是取樣畫的折線，用 `clip-path` 裁在盤面裡；不要拿掉 `<defs>` 裡的 `plane-clip`，否則曲線會畫出盤面、在手機上撐出橫向捲動。
@@ -18568,7 +18848,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/exam-paper.md" <<'AGENT
 
 ## 命題流程
 
-1. **問清楚需求**（缺什麼就問，已講過的不重問）：年級、第幾次段考或用途、範圍（冊別與章節）、題型與題數、配分、總分、作答時間、難度或 Bloom 比例要不要自訂、用四級還是六級（見〈修訂版 Bloom 判準〉）。
+1. **問清楚需求**（缺什麼就問，已講過的不重問）：年級、第幾次段考或用途、範圍（冊別與章節；學校用的教科書版本選填，例如翰林、康軒、南一，章節名稱和順序各版不同，細目表的列名照學校的版本寫）、題型與題數、配分、總分、作答時間、難度或 Bloom 比例要不要自訂、用四級還是六級（見〈修訂版 Bloom 判準〉）。
 2. **查課綱代碼與教材**，不憑記憶寫代碼（見〈查課綱與題庫〉）。
 3. **排雙向細目表**：先決定每個章節（或學習內容）× 每個認知層次各放多少分，再開始寫題目。
 4. **逐題命題**：每題同時寫好答案、詳解、單元、層次、課綱代碼。
@@ -18991,6 +19271,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/game-design.md" <<'AGEN
 
 依序回答八題，寫成一頁設計說明（放專案工作資料夾，例如 `100_Todo/drafts/<任務名>/DESIGN.md`）。前四題決定遊戲對不對，後四題才是實作。
 
+**寫程式前先停一次**：把目標、證據、誤解代碼（3～5 個）和選的模板用幾行給使用者看，等他說可以或改完再動手；這四項錯了，後面做得再好也是白做。不能互動的排程或批次裡，照第 1 節自己判斷，並把這幾行原樣放進回報，讓使用者事後核對。
+
 | 步 | 要回答 | 寫下來的內容 |
 |---|---|---|
 | 1 目標 | 孩子玩完要會什麼？ | 一句「學生將能…」；課綱代碼不確定就寫「待查」 |
@@ -19107,7 +19389,7 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 
 ## 8. 練習 → 診斷閉環
 
-1. 遊戲用 `shared/backend.js` 的 `logEvent` 寫本機事件；作答事件帶 `ok`（或 `correct`）、`err`（或 `kind`）、`item`、`step`、`errLabel`。
+1. 遊戲用 `shared/backend.js` 的 `logEvent` 寫本機事件；作答事件帶 `ok`（或 `correct`）、`err`（或 `kind`）、`item`、`step`、`errLabel`，以及作答前用到第幾層提示 `hint`（`my-log` 靠它把「看了提示才對」和「自己第一次就對」分開）。
 2. 網站根目錄的 `my-log.html` 讀同一個網址來源底下所有遊戲的事件，依「遊戲 × 誤解代碼」統計次數與首次正確率，按鈕匯出 `我的誤解紀錄-<日期>.json`。
 3. 八型小遊戲是單檔，結算畫面有「下載本次誤解紀錄（JSON）」，格式相同；和遊戲放在同一個網站時，my-log 也看得到它們。
 4. 匯出的 JSON 交給診斷流程，決定下一輪要補的觀念與要出的題。格式與欄位定義在 `references/mistake-log.md`。
@@ -19133,6 +19415,8 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 | 哪一個不一樣 | 沒有對錯：每輪選完要看到每張卡的理由 | — |
 
 加 `--then my-log.html`：玩過之後紀錄頁的下載鈕要可以按，匯出的 `mistakes[].code` 要包含剛剛觸發的誤解。
+- **觸控尺寸**：設計目標 48px；`check_game.py` 的下限是 44px，而且只在密碼關、十字交乘、根式湊數、分類進框量 390 寬的按鈕與放卡片的格子，其他範本與八型小遊戲只查橫向捲動。2026-12-01 實測（390×844，開始畫面與開始後畫面，單選鈕量整個 label）：八款範本與八型小遊戲的 HTML 按鈕、格子、輸入框全部 ≥ 48px；唯一例外是坐標平面「數對座位」的 SVG 座位格，390 寬只有 28×28px（8 欄座位圖放大到 48px 會塞不下畫面），所以門檻維持 44px，座位關靠「點了先框起來、按確定才送出」補償（`coord-plane.md`〈踩坑〉）。新增或改範本時照 48px 做，介於 44 與 48 之間要看截圖判斷。
+- 手動補一項 `check_game.py` 沒驗的：玩到一半重新整理頁面，分數、做到第幾題和暱稱要還在（範本用 `shared/identity.js` 的 `remember` 存進度）；自己改過存進度的程式就一定要試。
 - `check_game.py` 用 Chromium 模擬手機寬，模擬不出 Safari 的觸控、輸入框放大與橫直切換。要給 iPad、iPhone 用的，交付前請使用者用實機開一次、玩一題，回報寫明有沒有實機測過。
 - 數的是人、碗、張這類一個一個算的量，或題目寫了「最多完整」「至少要」時，答案先照問法取整，誤答也照同一個問法設計；內容包測試要檢查答案是正整數（`word-problem` 的測試就是這樣寫）。題目問「最多能完整供應幾位」卻給「2 又 1/2 位」，是看過的遊戲裡真的出現過的錯。
 - step-board、chain-match、coord-plane 是 ES modules，雙擊 `file://` 開會整頁空白；用 `python3 -m http.server` 開，或用 `scripts/bundle_single.py` 打包成單一 HTML 給孩子雙擊。伺服器版改了要重新打包，打包檔不要手改。小遊戲本來就是單檔。
@@ -19207,7 +19491,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/minigames.md" <<'AGENT_
 
 路徑相對於 skill 資料夾。前六型的題型概念參考 teaching-minigames（MIT, mathruffian-dot），兩型暖身的想法參考 math-classroom-kit 的暖身活動（MIT, Health Classroom Kit / Math Classroom Kit contributors）；範本程式與範例題目都是重寫的，原本的 GitHub 發佈流程與線上 QR Code 服務都拿掉了。
 
-範本在 `assets/minigames/`：`mcq.html`、`fill.html`、`match.html`、`tf.html`、`order.html`、`memory.html`，暖身 `odd.html`、`estimate.html`。每個都是單一檔案、CSS／JS 內嵌、不連外部網址，可以直接雙擊用 `file://` 開。手機直拿可用，按鈕至少 48px，支援深色模式。
+範本在 `assets/minigames/`：`mcq.html`、`fill.html`、`match.html`、`tf.html`、`order.html`、`memory.html`，暖身 `odd.html`、`estimate.html`。每個都是單一檔案、CSS／JS 內嵌、不連外部網址，可以直接雙擊用 `file://` 開。手機直拿可用，按鈕實測都至少 48px（觸控尺寸的目標與檢查門檻見 `game-design.md`〈9. 驗證與共通踩坑〉），支援深色模式。
 
 要把一堆卡片分進幾個類別（例如方程式的圖形、點在哪個象限）時，不在這八型裡做，用遊戲範本 `sort-bins`（`references/sort-bins.md`）：類別一定互斥、開局前程式檢查，打包後一樣是單檔。
 
@@ -19224,6 +19508,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/minigames.md" <<'AGENT_
 4. 複製範本：`python3 scripts/new_game.py <型> <目的地>/<檔名>.html`（`--slug` 省略時用檔名當代碼）。
 5. 只改檔案裡「題目資料區」的 `GAME` 物件。
 6. 照驗收清單檢查，並跑 `python-tools-python scripts/check_game.py <檔名>.html`。
+7. 一份教材做了好幾個小遊戲時，放在同一個資料夾（每個用自己的檔名，不要用資料夾當目的地，那樣小遊戲本身就叫 `index.html`），再跑 `python3 scripts/new_game.py --index <資料夾>` 產生入口頁，列出每個小遊戲的連結，給學生或家長一個網址就能找到全部。
 
 ## 怎麼挑類型
 
@@ -19261,7 +19546,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/minigames.md" <<'AGENT_
 
 ## 誤解紀錄
 
-每次作答都記一筆（作答的題目、對錯、誤解代碼、孩子的答案與正解）。結算畫面的「下載本次誤解紀錄（JSON）」匯出這一輪，格式和 my-log 完全相同（`references/mistake-log.md`）；同時寫進這個網址來源的本機紀錄，所以小遊戲和其他遊戲放在同一個網站時，`my-log.html` 也統計得到。記憶翻牌只記「配對成功」與「翻到陷阱組」，一般翻錯是記憶問題，不算誤解；哪一個不一樣只記選了哪張與理由，沒有錯。統計核心和 `assets/games/site/shared/mylog.js` 一字不差，`tests/mylog/mylog.test.mjs` 會比對；改統計方式要兩邊一起改。
+每次作答都記一筆（作答的題目、對錯、誤解代碼、孩子的答案與正解）。結算畫面的「下載本次誤解紀錄（JSON）」匯出這一輪，格式和 my-log 完全相同（`references/mistake-log.md`）；同時寫進這個網址來源的本機紀錄，所以小遊戲和其他遊戲放在同一個網站時，`my-log.html` 也統計得到。記憶翻牌只記「配對成功」與「翻到陷阱組」，一般翻錯是記憶問題，不算誤解；哪一個不一樣只記選了哪張與理由，沒有對錯，事件標 `counted: false`，不進誤解統計與首次正確率（下載的紀錄是 0 個遊戲）。統計核心和 `assets/games/site/shared/mylog.js` 一字不差，`tests/mylog/mylog.test.mjs` 會比對；改統計方式要兩邊一起改。
 
 ## 數學式怎麼排
 
@@ -19325,16 +19610,17 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/mistake-log.md" <<'AGEN
 | 判斷 | 規則 |
 |---|---|
 | 對錯 | `payload.ok` 是布林就用它；否則看 `payload.correct`；再不然事件名稱結尾 `_ok` 算對、`_fail` 算錯 |
-| 略過 | `payload.counted === false`（太短、可能手滑）、`payload.kind === 'incomplete'`（空格沒填） |
+| 略過 | `payload.counted === false`（太短、可能手滑、沒有對錯的選擇、過關檢查）、`payload.kind === 'incomplete'`（空格沒填）；壞掉的事件（`null`、不是物件、`events` 不是陣列）直接略過，時間讀不懂記成 `null` |
 | 誤解代碼 | 錯的時候依序取 `payload.err` → `payload.kind`（不是 `ok`）→ `other` |
 | 中文名稱 | `payload.errLabel`；沒有時，my-log 用 http 開會試著呼叫 `games/<遊戲>/content/index.js` 的 `kindLabel(代碼, 內容id)` |
 | 題目 | 依序取 `payload.problemId` → `item` → `puzzle` → `level:<level>` → `content` |
 | 步驟 | 依序取 `payload.stepKey` → `step` → `stepIndex` |
 | 例子 | `placement`、`tiles`、`answer`、`expected`、`pick`、`content`、`question` 有哪個就帶哪個 |
+| 提示 | 作答前用到第幾層提示：`payload.hint`（沒有就看 `hintLevel`）是層數，`payload.hinted === true` 至少算 1，兩種都寫取較大的；不是正的有限數當成 0。提示要記在它指到的那一題、那一步（密碼關依列、根式湊數依步驟），不是整關累計 |
 
-**新遊戲（包括之後新增的任何遊戲）照這樣記，就不用改 my-log**：每次作答呼叫 `logEvent({ game: GAME_ID, room: null, player, kind: 'answer', payload: { item, step, ok, err, errLabel, answer } })`。`item` 用可以重現題目的寫法（例如 `內容id:種子`），`err` 用穩定的英文代碼。
+**新遊戲（包括之後新增的任何遊戲）照這樣記，就不用改 my-log**：每次作答呼叫 `logEvent({ game: GAME_ID, room: null, player, kind: 'answer', payload: { item, step, ok, hint, err, errLabel, answer } })`。`item` 用可以重現題目的寫法（例如 `內容id:種子`），`err` 用穩定的英文代碼，`hint` 寫這一題作答前用到第幾層提示（沒有提示功能就寫 0 或省略）。
 
-「第一次就對」：同一題（`item`）的同一步（`step`）第一次作答就成立，才算一次首次正確。
+「第一次就對」：同一題（`item`）的同一步（`step`）第一次作答就成立，才算一次首次正確。其中作答前沒有看提示的另外算「沒看提示也對」（`independent`）：看了第三層提示才答對，和自己想出來的不能混在一起（2026-12-01 補，八款遊戲範本與填充題小遊戲都已把提示層數寫進作答事件）。
 
 ## 匯出格式（version 1）
 
@@ -19353,7 +19639,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/mistake-log.md" <<'AGEN
       "range": { "from": "2026-11-28T10:00:05.000Z", "to": "2026-11-28T10:00:40.000Z" },
       "attempts": 3,
       "correct": 2,
-      "firstTry": { "items": 2, "correct": 1, "rate": 0.5 },
+      "firstTry": { "items": 2, "correct": 1, "rate": 0.5, "independent": 1, "independentRate": 0.5 },
       "mistakes": [
         {
           "code": "sign_not_flipped",
@@ -19368,8 +19654,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/mistake-log.md" <<'AGEN
         }
       ],
       "steps": [
-        { "step": "combine", "items": 1, "firstTryCorrect": 1, "rate": 1 },
-        { "step": "move", "items": 1, "firstTryCorrect": 0, "rate": 0 }
+        { "step": "combine", "items": 1, "firstTryCorrect": 1, "rate": 1, "firstTryIndependent": 1, "independentRate": 1 },
+        { "step": "move", "items": 1, "firstTryCorrect": 0, "rate": 0, "firstTryIndependent": 0, "independentRate": 0 }
       ]
     }
   ]
@@ -19386,16 +19672,16 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/mistake-log.md" <<'AGEN
 | `games[].game` | 遊戲代碼（`GAME_ID` 或小遊戲的 `GAME.id`） |
 | `games[].players` | 這個遊戲出現過的暱稱 |
 | `games[].attempts`、`correct` | 作答次數、答對次數 |
-| `games[].firstTry` | `items` 題步數、`correct` 第一次就對的數量、`rate` 比例（三位小數；沒有資料是 `null`） |
+| `games[].firstTry` | `items` 題步數、`correct` 第一次就對的數量、`rate` 比例（三位小數；沒有資料是 `null`）；`independent`、`independentRate` 是其中作答前沒看提示的數量與比例（2026-12-01 起才有，舊檔沒有這兩欄時當作沒用提示） |
 | `games[].mistakes[]` | 依次數由多到少：`code` 代碼、`label` 中文（可能是 `null`）、`count` 次數、`first`／`last` 時間、`items` 最多 20 筆「哪一題哪一步錯了幾次」與一個例子 |
-| `games[].steps[]` | 各步驟的首次正確率；`step` 是 `null` 代表不分步驟 |
+| `games[].steps[]` | 各步驟的首次正確率；`step` 是 `null` 代表不分步驟；`firstTryIndependent`、`independentRate` 同上 |
 
 格式規則：欄位只增加不改名、不改意思；要改意思就把 `version` 加 1。讀的一方遇到不認得的欄位直接忽略。
 
 ## 拿去診斷
 
 - 先看每個遊戲 `mistakes` 前一、兩名的 `code`，回到那個單元的觀念說明與題庫（`../math-concept-page/scripts/content_repo.py`）找對應的觀念與題目。
-- `steps` 裡首次正確率最低的那一步，是下一輪要先補的步驟。
+- `steps` 裡首次正確率最低的那一步，是下一輪要先補的步驟；`independentRate` 比 `rate` 低很多的步驟，代表孩子要靠提示才做得出來，也算還沒學會。
 - `items[].example` 是孩子實際的答案，可以直接拿來當講解的例子。
 - 次數很少（1～2 次）的代碼先觀察，不要急著下結論。
 
@@ -19406,7 +19692,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/mistake-log.md" <<'AGEN
 - 本機資料只在那台裝置、那個瀏覽器、那個網址來源。`localhost:8000` 和 `127.0.0.1:8000` 是不同來源，換連接埠也是；遊戲和 my-log 要用同一個網址開。清除網站資料、無痕視窗都會讓紀錄消失，重要的紀錄要匯出保存。
 - Chrome 的 `file://` 頁面共用一份儲存區；其他瀏覽器的 `file://` 行為不一定相同，請實際開一次確認。
 - chain-match 的作答沒有題號，`item` 是內容包代碼，所以它的「第一次就對」只代表那個內容包的第一條鏈。
-- 記憶翻牌只記配對成功與翻到陷阱組；哪一個不一樣沒有對錯，只記選了哪張。
+- 記憶翻牌只記配對成功與翻到陷阱組；哪一個不一樣沒有對錯，選了哪張記成 `counted: false`，不進統計，下載的紀錄是 0 個遊戲（2026-12-01 前的舊紀錄會把它算成答對，診斷時略過那個遊戲）。
+- 根式湊數過關時的整體檢查記 `step: 'final'`、成立時 `counted: false`，不算一次作答。
 - 統計核心在 `shared/mylog.js` 的 `MYLOG-CORE` 區塊，八個小遊戲裡各有一份一模一樣的；`tests/mylog/mylog.test.mjs` 會比對，改的時候要一起改。
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_MISTAKE_LOG_MD_A575E4E412
 
@@ -19597,7 +19884,7 @@ cp assets/games/site/my-log.html assets/games/LICENSE <目的地>/
  {"click": "#check-btn"}, {"expectText": ["#feedback", "對稱軸"]}, {"eval": "window.__puzzle.S.solved", "expect": true}]
 ```
 
-3. `python-tools-python scripts/check_game.py <目的地> --game <代碼> --actions 步驟.json --then my-log.html --out <目的地>/check-output`：會檢查 console／page error、404、外部請求，截圖 1280 寬與 390 寬並確認沒有橫向捲動。觸控目標 ≥ 48px 要看截圖確認。新遊戲不給 `--actions` 會判未通過（自動操作不認得它），不會只截圖就放行。步驟檔是空的、或沒有任何 `expectText`／帶 `expect` 的 `eval` 也判未通過；`expectText` 要那個元素看得見，只在 DOM 裡有字不算。
+3. `python-tools-python scripts/check_game.py <目的地> --game <代碼> --actions 步驟.json --then my-log.html --out <目的地>/check-output`：會檢查 console／page error、404、外部請求，截圖 1280 寬與 390 寬並確認沒有橫向捲動。觸控目標 ≥ 48px 要看截圖確認（檢查程式只量四款範本、下限 44px，見 `game-design.md`〈9. 驗證與共通踩坑〉）。新遊戲不給 `--actions` 會判未通過（自動操作不認得它），不會只截圖就放行。步驟檔是空的、或沒有任何 `expectText`／帶 `expect` 的 `eval` 也判未通過；`expectText` 要那個元素看得見，只在 DOM 裡有字不算。
 4. 要給孩子雙擊玩，用 `scripts/bundle_single.py` 打包後再對單檔跑一次 `check_game.py`。
 
 ## 踩坑
@@ -20343,6 +20630,10 @@ def auto_coord_plane(page, c: Check, levels: list[str] | None):
         plan = page.evaluate('() => window.__coordPlane.S.plan') or []
         keys = [json.dumps(v, sort_keys=True) for v in plan]
         hint_t = next((i for i, k in enumerate(keys) if keys.count(k) > 1), 0)
+        # 數對座位關的 plan 混了「坐下（點座位）」與「讀座位（選擇題）」：選擇題的第三層只劃掉選項，
+        # 驗不到框出的排；排到讀座位在前時，框錯排的錯誤會時有時無（2026-12-01 連續重現）。固定在第一個「坐下」題驗。
+        if '"sit"' in keys:
+            hint_t = keys.index('"sit"')
         triggered = []
         hint_ok = ''
         auto_hint = None  # 同一題錯兩次要自動給第一層提示：None＝這關沒機會測、True＝測到而且有給
@@ -21429,8 +21720,8 @@ def auto_minigame(page, c: Check):
             if not page.evaluate("() => document.querySelector('#cards').classList.contains('revealed')"):
                 c.fail(f'第 {i + 1} 輪選完沒有顯示每張卡的理由')
             last = page.evaluate(MG_LAST)
-            if not last or not last.get('ok'):
-                c.fail(f'第 {i + 1} 輪選完沒有記下這次作答')
+            if not last or last.get('counted') is not False:
+                c.fail(f'第 {i + 1} 輪選完沒有記下這次選擇（要標 counted: false：沒有對錯，不算作答）')
             page.click('#next')
     page.wait_for_selector('#result:not([hidden])', timeout=8000)
     c.note('結算：' + page.inner_text('#final') + '；' + page.inner_text('#errs').replace('\n', ' ')[:80] if page.is_visible('#errs') else '結算：' + page.inner_text('#final'))
@@ -24565,6 +24856,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/new_game.py" <<'AGENT_LAZY
   python3 new_game.py step-board <新的網站資料夾> [--slug my-game]
   python3 new_game.py coord-plane <已有的網站資料夾> --add [--slug my-coord]   # 加進同一個網站，共用 shared/ 與 my-log.html
   python3 new_game.py mcq <新檔名.html 或新資料夾> [--slug my-quiz]
+  python3 new_game.py --index <資料夾>        # 重做入口頁 index.html：列出 games/*/ 與資料夾裡的 .html
   python3 new_game.py --list
 
 規則：
@@ -24575,6 +24867,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/new_game.py" <<'AGENT_LAZY
     附帶的測試也會改成指向新資料夾。小遊戲會把資料區的 GAME.id 改成 slug。
   - slug 省略時用目的地的資料夾名或檔名；不合規則就請用 --slug 指定。mylog 是保留字（網站的 tests/mylog/ 已有用途）。
   - 八個遊戲範本的目的地要是資料夾，給 .html 檔名會停下來；要單一 HTML 請建好後用 bundle_single.py 打包。
+  - 網站根目錄的 index.html 是入口頁（每個遊戲、單檔版與 my-log.html 的連結），建網站與 --add 後自動重做；
+    已有不是本腳本產生的 index.html（沒有 math-practice-kit:index 標記）就不動它，只印提醒。
 只用 Python 標準函式庫。
 """
 from __future__ import annotations
@@ -24614,6 +24908,81 @@ MINI_TEMPLATES = {
 SLUG_RE = re.compile(r"^[a-z0-9-]{2,40}$")
 # 網站裡已經有固定用途的名字：tests/mylog/ 是誤解紀錄的測試，遊戲用這個代碼會佔掉它、讓那份測試被靜默略過
 RESERVED_SLUGS = {"mylog"}
+
+
+INDEX_MARK = "<!-- math-practice-kit:index -->"
+_TITLE_RE = re.compile(r"<title>(.*?)</title>", re.S | re.I)
+
+
+def _page_title(path: Path, fallback: str) -> str:
+    import html as _html
+    try:
+        m = _TITLE_RE.search(path.read_text(encoding="utf-8", errors="replace")[:20000])
+    except OSError:
+        return fallback
+    title = _html.unescape(re.sub(r"\s+", " ", m.group(1))).strip() if m else ""
+    return title or fallback
+
+
+def write_index(root: Path) -> str:
+    """在 root 寫入口頁 index.html，連到 games/<slug>/、root 底下其他 .html（小遊戲、打包的單檔版）與 my-log.html。
+    root/index.html 已存在但不是本腳本產生的（沒有 INDEX_MARK），不覆寫。回傳一行說明。"""
+    import html as _html
+    target = root / "index.html"
+    if target.is_symlink() or (target.exists() and INDEX_MARK not in target.read_text(encoding="utf-8", errors="replace")):
+        return f"入口頁：{target} 已存在而且不是本腳本產生的，沒有改；要列出新遊戲請自己加連結。"
+    rows = []
+    games = root / "games"
+    if games.is_dir():
+        for d in sorted(games.iterdir()):
+            if d.is_dir() and not d.is_symlink() and (d / "index.html").is_file():
+                rows.append((f"games/{d.name}/", _page_title(d / "index.html", d.name), f"games/{d.name}/・要用本機伺服器開"))
+    # 副檔名不分大小寫；macOS 的 ._ 檔與其他點開頭的隱藏檔不列
+    for f in sorted(root.iterdir(), key=lambda x: x.name):
+        if (f.suffix.lower() != ".html" or f.name.startswith(".") or f.name.lower() in ("index.html", "my-log.html")
+                or not f.is_file() or f.is_symlink()):
+            continue
+        rows.append((f.name, _page_title(f, f.stem), f"{f.name}・單一檔案，可直接雙擊"))
+    has_log = (root / "my-log.html").is_file()
+    if not rows and not has_log:
+        return "入口頁：資料夾裡沒有遊戲，沒有寫 index.html。"
+    esc = lambda s: _html.escape(s, quote=True)
+    from urllib.parse import quote
+    # 檔名裡的 #、?、% 先做網址編碼（否則 a#1.html 會被當成 a 加錨點），再做 HTML 跳脫；同範本的多份遊戲標題相同，靠小字的檔名分辨
+    items = "\n".join(f'    <li><a href="{esc(quote(h))}">{esc(t)}</a><small>{esc(n)}</small></li>' for h, t, n in rows)
+    log_li = '\n    <li class="log"><a href="my-log.html">我的誤解紀錄</a><small>統計這個網址底下所有遊戲的錯誤，可匯出</small></li>' if has_log else ""
+    page = f"""<!DOCTYPE html>
+{INDEX_MARK}
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>練習遊戲入口</title>
+<style>
+  :root {{ color-scheme: light dark; --bg: #f7f7f5; --fg: #1d1d1f; --card: #fff; --line: #d8d8d4; --link: #1a5fb4; }}
+  @media (prefers-color-scheme: dark) {{ :root {{ --bg: #17181a; --fg: #ececec; --card: #232427; --line: #3a3b3f; --link: #8ab4f8; }} }}
+  body {{ margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 18px/1.5 system-ui, "PingFang TC", "Noto Sans TC", sans-serif; }}
+  main {{ max-width: 720px; margin: 0 auto; }}
+  ul {{ list-style: none; padding: 0; }}
+  li {{ background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 10px 0; padding: 0 16px; min-height: 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }}
+  li a {{ color: var(--link); font-weight: 600; min-height: 48px; display: inline-flex; align-items: center; }}
+  li small {{ opacity: .7; }}
+  li.log {{ border-style: dashed; }}
+</style>
+</head>
+<body>
+<main>
+  <h1>練習遊戲入口</h1>
+  <ul>
+{items}{log_li}
+  </ul>
+  <p><small>這一頁由 new_game.py 產生；加新遊戲後會自動更新，手改的內容會被蓋掉。</small></p>
+</main>
+</body>
+</html>
+"""
+    target.write_text(page, encoding="utf-8")
+    return f"入口頁：{target}（{len(rows)} 個遊戲{'、我的誤解紀錄' if has_log else ''}）"
 
 
 def fail(msg: str) -> None:
@@ -24791,15 +25160,18 @@ def copy_board(template: str, dest: Path, slug: str, add: bool) -> None:
                  f"{'：' + '、'.join(str(Path(r).relative_to(dest)) for r in removed) if removed else ''}；"
                  "網站原有的檔案沒有動，修好原因後可以重跑。")
         report_board(template, dest.resolve(), slug, added)
+        print(write_index(dest))
         return
     tmp = staging_dir(dest)
     try:
         added = build_game(tmp, template, slug, only_missing=False)
+        write_index(tmp)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
     finalize(tmp, dest)
     report_board(template, dest.resolve(), slug, added)
+    print(f"入口頁：{dest.resolve() / 'index.html'}（之後 --add 的遊戲會自動加進來）")
 
 
 def copy_mini(template: str, dest: Path, slug: str) -> None:
@@ -24843,7 +25215,22 @@ def main() -> None:
     ap.add_argument("--slug", help="遊戲代碼（小寫英數與連字號，2～40 字）；省略時取目的地名稱")
     ap.add_argument("--add", action="store_true", help="把遊戲加進既有的網站資料夾（共用 shared/ 與 my-log.html）")
     ap.add_argument("--list", action="store_true", help="列出所有範本")
+    ap.add_argument("--index", metavar="資料夾", help="只重做該資料夾的入口頁 index.html（例如放了好幾個小遊戲 .html 的資料夾）")
     args = ap.parse_args()
+
+    if args.index:
+        if args.template or args.dest:
+            ap.error("--index 只要給一個資料夾，不和範本一起用")
+        root = Path(args.index).expanduser()
+        if not root.is_dir():
+            fail(f"找不到資料夾：{root}")
+        if inside_skill(root):
+            fail("不要在 skill 資料夾裡面產生入口頁。")
+        msg = write_index(root)
+        print(msg)
+        if "沒有改" in msg or "沒有寫" in msg:
+            sys.exit(1)
+        return
 
     if args.list:
         for k, v in all_templates.items():
@@ -25110,7 +25497,7 @@ class CoordPlaneAuto(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             site = make_site(Path(d), 'coord-plane', 'cp-badseat')
             patch(site / 'games/cp-badseat/app.js', "return { seatRow: S.level.solve(t).r };",
-                  "return { seatRow: S.level.solve(t).c };")
+                  "return { seatRow: S.level.solve(t).r % SEAT.rows + 1 };")   # 一定框到別排（原本用 .c，排數等於位數時抓不到）
             p = run_check(site, 'cp-badseat', '--levels', 'seat')
             self.assertEqual(p.returncode, 1, p.stdout)
             self.assertIn('第三層提示沒有指到正解', p.stdout)
@@ -25694,6 +26081,121 @@ if __name__ == '__main__':
     unittest.main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_PROOF_RULES_PY_9490C2627D
 
+# math-practice-kit/scripts/tests/test_hint_logging.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_hint_logging.py")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_hint_logging.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_HINT_LOGGING_PY_B3CA8CDB56'
+"""作答事件的提示層數要記在「那一題、那一步」：密碼關依列、根式湊數依步驟；根式湊數的過關檢查不算一次作答。
+用真的瀏覽器跑範本（需要 Python 的 playwright 與 Chromium，沒有就略過）。"""
+from __future__ import annotations
+
+import functools
+import http.server
+import socketserver
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+NEW_GAME = Path(__file__).resolve().parents[1] / 'new_game.py'
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:  # pragma: no cover
+    sync_playwright = None
+
+EVENTS = "(g) => JSON.parse(localStorage.getItem('mg-local-db-v1') || '{\"events\":[]}').events.filter((e) => e.game === g)"
+
+
+@unittest.skipIf(sync_playwright is None, '沒有 playwright')
+class HintIsPerItem(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        site = Path(cls.tmp.name) / 'site'
+        for i, (tpl, slug) in enumerate((('cipher-quest', 'cq-h'), ('radical-make', 'rm-h'))):
+            args = [sys.executable, str(NEW_GAME), tpl, str(site), '--slug', slug] + (['--add'] if i else [])
+            subprocess.run(args, check=True, capture_output=True, timeout=60)
+
+        class Q(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+        cls.srv = socketserver.TCPServer(('127.0.0.1', 0), functools.partial(Q, directory=str(site)))
+        cls.port = cls.srv.server_address[1]
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.srv.shutdown()
+        cls.srv.server_close()
+        cls.tmp.cleanup()
+
+    def open(self, slug):
+        pg = self.browser.new_page()
+        pg.goto(f'http://127.0.0.1:{self.port}/games/{slug}/?debug=1')
+        return pg
+
+    def test_cipher_quest_hint_only_on_the_hinted_row(self):
+        pg = self.open('cq-h')
+        pg.wait_for_function('window.__cipherQuest')
+        seen = 0
+        for room in range(1, 5):
+            r = pg.evaluate("""async ([room, ev]) => { const C = window.__cipherQuest, S = C.S; localStorage.clear(); S.player = 't'; C.startRoom(room);
+              if (S.P.key === 'shift' || S.P.rows.length < 2) return null;
+              C.useHint(); S.P.rows.forEach((row, i) => C.setAnswer(i, row.answer)); C.check();
+              await new Promise((ok) => setTimeout(ok, 300));   // logEvent 是非同步寫入
+              const evs = (eval(ev))('cq-h');
+              return { hintRow: evs.filter((e) => e.kind === 'hint').map((e) => e.payload.row)[0],
+                       checks: evs.filter((e) => e.kind === 'check').map((e) => [e.payload.row, e.payload.correct, e.payload.hint]) }; }""",
+                            [room, EVENTS])
+            if not r or r['hintRow'] is None or r['hintRow'] < 0:
+                continue
+            seen += 1
+            self.assertTrue(r['checks'], r)
+            for row, ok, hint in r['checks']:
+                self.assertTrue(ok, r)
+                self.assertEqual(hint, 1 if row == r['hintRow'] else 0, r)
+        self.assertGreater(seen, 0, '沒有任何一道鎖的第一層提示指到某一列')
+        pg.close()
+
+    def test_radical_make_hint_on_its_step_and_final_check_not_counted(self):
+        pg = self.open('rm-h')
+        pg.wait_for_function('window.__radicalMake')
+        checked = 0
+        for lv in range(1, 9):
+            r = pg.evaluate("""async ([lv, ev]) => { const R = window.__radicalMake, S = R.S; localStorage.clear(); S.player = 't';
+              try { R.startLevel(lv); } catch (e) { return null; }
+              R.useHint(); S.pending = null;
+              for (let k = 0; k < 8 && !S.st.done; k++) {
+                const m = R.firstMove(S.st.items.map((x) => ({ id: x.id, v: R.Rad.toNumber(x.value) })), R.Rad.toNumber(S.st.puzzle.targetValue));
+                if (!m) break; R.tapItem(m.a); R.tapOp(m.op); R.tapItem(m.b);
+                if (S.pending) R.pick(S.pending.options.findIndex((o) => o.kind === 'ok')); }
+              await new Promise((ok) => setTimeout(ok, 300));
+              const evs = (eval(ev))('rm-h');
+              return { done: S.st.done,
+                picks: evs.filter((e) => e.kind === 'move' && typeof e.payload.correct === 'boolean').map((e) => [e.payload.step, e.payload.hint]),
+                checks: evs.filter((e) => e.kind === 'check').map((e) => e.payload) }; }""", [lv, EVENTS])
+            if not r or not r['done']:
+                continue
+            checked += 1
+            for step, hint in r['picks']:
+                self.assertEqual(hint, 1 if step == 1 else 0, r)
+            self.assertEqual(len(r['checks']), 1, r)
+            self.assertEqual(r['checks'][0]['step'], 'final')
+            self.assertIs(r['checks'][0]['counted'], False)
+            self.assertNotIn('hint', r['checks'][0])
+        self.assertGreater(checked, 0, '沒有任何一關照提示走完')
+        pg.close()
+
+
+if __name__ == '__main__':
+    unittest.main()
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_HINT_LOGGING_PY_B3CA8CDB56
+
 # math-practice-kit/scripts/tests/test_make_exam_figure.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_make_exam_figure.py")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_make_exam_figure.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_MAKE_EXAM_FIGURE_PY_D46C13AAC1'
@@ -25896,6 +26398,84 @@ class AddRollsBackOnFailure(unittest.TestCase):
             self.assertEqual(after, before)
             # 重跑（權限修好之後）要能成功，不會被殘留的資料夾擋住
             self.assertEqual(run('coord-plane', str(site), '--add', '--slug', 'cp-two').returncode, 0)
+
+
+class SiteIndex(unittest.TestCase):
+    """入口頁 index.html：建網站就有、--add 會加進新遊戲、單檔版與 my-log 也列出；別人寫的 index.html 不覆寫。"""
+
+    def test_index_lists_games_and_updates_on_add(self):
+        with tempfile.TemporaryDirectory() as d:
+            site = Path(d) / 'site'
+            self.assertEqual(run('step-board', str(site), '--slug', 'sb-one').returncode, 0)
+            idx = (site / 'index.html').read_text(encoding='utf-8')
+            self.assertIn('math-practice-kit:index', idx)
+            self.assertIn('href="games/sb-one/"', idx)
+            self.assertIn('href="my-log.html"', idx)
+            p = run('coord-plane', str(site), '--add', '--slug', 'cp-one')
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertIn('入口頁', p.stdout)
+            idx = (site / 'index.html').read_text(encoding='utf-8')
+            self.assertIn('href="games/cp-one/"', idx)
+            self.assertIn('href="games/sb-one/"', idx)
+            # 打包的單檔版放在網站根目錄，--index 重做後也列出；標題裡的 <、& 要跳脫
+            (site / 'sb-one.html').write_text('<title>A &lt;b&gt; &amp; c</title>', encoding='utf-8')
+            p = run('--index', str(site))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            idx = (site / 'index.html').read_text(encoding='utf-8')
+            self.assertIn('href="sb-one.html"', idx)
+            self.assertIn('A &lt;b&gt; &amp; c', idx)
+            self.assertNotIn('<b>', idx)
+
+    def test_hand_written_index_is_left_alone(self):
+        with tempfile.TemporaryDirectory() as d:
+            site = Path(d) / 'site'
+            self.assertEqual(run('step-board', str(site), '--slug', 'sb-two').returncode, 0)
+            (site / 'index.html').write_text('<p>老師自己寫的入口</p>', encoding='utf-8')
+            p = run('coord-plane', str(site), '--add', '--slug', 'cp-two')
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertIn('沒有改', p.stdout)
+            self.assertEqual((site / 'index.html').read_text(encoding='utf-8'), '<p>老師自己寫的入口</p>')
+            p = run('--index', str(site))
+            self.assertEqual(p.returncode, 1)
+
+    def test_index_for_a_folder_of_minigames(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / 'quizzes'
+            folder.mkdir()
+            self.assertEqual(run('mcq', str(folder / 'q1.html')).returncode, 0)
+            self.assertEqual(run('tf', str(folder / 'q2.html')).returncode, 0)
+            p = run('--index', str(folder))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            idx = (folder / 'index.html').read_text(encoding='utf-8')
+            self.assertIn('href="q1.html"', idx)
+            self.assertIn('href="q2.html"', idx)
+            self.assertNotIn('my-log.html', idx)
+            self.assertEqual(run('--index', str(Path(d) / 'nope')).returncode, 1)
+            empty = Path(d) / 'empty'
+            empty.mkdir()
+            self.assertEqual(run('--index', str(empty)).returncode, 1)
+            self.assertFalse((empty / 'index.html').exists())
+            self.assertNotEqual(run('--index', str(folder), 'mcq').returncode, 0)
+
+    def test_index_urls_names_and_hidden_files(self):
+        """檔名有 #、?、% 要網址編碼；同範本多份靠檔名分辨；副檔名大寫要列、._ 隱藏檔不列。"""
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / 'q'
+            folder.mkdir()
+            for k, name in enumerate(('a#1.html', 'what?.html', '50%.html')):
+                p = run('mcq', str(folder / name), '--slug', f'quiz-{k}')
+                self.assertEqual(p.returncode, 0, name + p.stderr)
+            shutil.copy(folder / 'a#1.html', folder / 'Upper.HTML')   # new_game 只收小寫 .html；別處來的檔案可能是大寫
+            (folder / '._junk.html').write_bytes(b'\x00\x05')
+            self.assertEqual(run('--index', str(folder)).returncode, 0)
+            idx = (folder / 'index.html').read_text(encoding='utf-8')
+            for href in ('a%231.html', 'what%3F.html', '50%25.html', 'Upper.HTML'):
+                self.assertIn(f'href="{href}"', idx)
+            self.assertNotIn('href="a#1.html"', idx)
+            self.assertNotIn('_junk', idx)
+            # 四份標題一樣（都是選擇題範本），小字要帶各自的檔名
+            for name in ('a#1.html', 'what?.html', '50%.html', 'Upper.HTML'):
+                self.assertIn(f'<small>{name}・', idx)
 
 
 @unittest.skipUnless(shutil.which('node'), '沒有 node')
