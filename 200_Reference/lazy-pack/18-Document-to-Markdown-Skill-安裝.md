@@ -2302,38 +2302,28 @@ AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_COMBINED_KB_PY_753200849B
 
 # doc-to-md/scripts/doc_md_gui.bat
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_gui.bat")"
-cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_gui.bat" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_DOC_MD_GUI_BAT_95F451D188'
-@echo off
-rem doc-to-md file-picker window (Windows). Double-click to open it.
-rem Pure ASCII on purpose: a zh-TW console reads .bat files as Big5, and
-rem multibyte text would desync the line parsing. The window shows the Chinese.
-setlocal EnableExtensions
-set "GUI=%~dp0doc_md_gui.py"
-set "PYW=%USERPROFILE%\.codex\doc-to-md\venv\Scripts\pythonw.exe"
-
-if not exist "%GUI%" goto no_gui
-if not exist "%PYW%" goto try_launcher
-start "" "%PYW%" "%GUI%"
-exit /b 0
-
-:try_launcher
-rem No converter venv yet: any Python from python.org has Tk, so the window can
-rem still open and tell the user to run install.bat.
-where pyw >nul 2>nul
-if errorlevel 1 goto no_python
-start "" pyw -3 "%GUI%"
-exit /b 0
-
-:no_python
-echo The doc-to-md engine is not installed yet.
-echo Run install.bat in this folder once, then open this file again.
-pause
-exit /b 1
-
-:no_gui
-echo doc_md_gui.py is missing next to this file: %~dp0
-pause
-exit /b 1
+python3 - "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_gui.bat" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_DOC_MD_GUI_BAT_95F451D188'
+import base64
+from pathlib import Path
+import sys
+payload = """QGVjaG8gb2ZmDQpyZW0gZG9jLXRvLW1kIGZpbGUtcGlja2VyIHdpbmRvdyAoV2luZG93cykuIERv
+dWJsZS1jbGljayB0byBvcGVuIGl0Lg0KcmVtIFB1cmUgQVNDSUkgb24gcHVycG9zZTogYSB6aC1U
+VyBjb25zb2xlIHJlYWRzIC5iYXQgZmlsZXMgYXMgQmlnNSwgYW5kDQpyZW0gbXVsdGlieXRlIHRl
+eHQgd291bGQgZGVzeW5jIHRoZSBsaW5lIHBhcnNpbmcuIFRoZSB3aW5kb3cgc2hvd3MgdGhlIENo
+aW5lc2UuDQpzZXRsb2NhbCBFbmFibGVFeHRlbnNpb25zDQpzZXQgIkdVST0lfmRwMGRvY19tZF9n
+dWkucHkiDQpzZXQgIlBZVz0lVVNFUlBST0ZJTEUlXC5jb2RleFxkb2MtdG8tbWRcdmVudlxTY3Jp
+cHRzXHB5dGhvbncuZXhlIg0KDQppZiBub3QgZXhpc3QgIiVHVUklIiBnb3RvIG5vX2d1aQ0KaWYg
+bm90IGV4aXN0ICIlUFlXJSIgZ290byB0cnlfbGF1bmNoZXINCnN0YXJ0ICIiICIlUFlXJSIgIiVH
+VUklIg0KZXhpdCAvYiAwDQoNCjp0cnlfbGF1bmNoZXINCnJlbSBObyBjb252ZXJ0ZXIgdmVudiB5
+ZXQ6IGFueSBQeXRob24gZnJvbSBweXRob24ub3JnIGhhcyBUaywgc28gdGhlIHdpbmRvdyBjYW4N
+CnJlbSBzdGlsbCBvcGVuIGFuZCB0ZWxsIHRoZSB1c2VyIHRvIHJ1biBpbnN0YWxsLmJhdC4NCndo
+ZXJlIHB5dyA+bnVsIDI+bnVsDQppZiBlcnJvcmxldmVsIDEgZ290byBub19weXRob24NCnN0YXJ0
+ICIiIHB5dyAtMyAiJUdVSSUiDQpleGl0IC9iIDANCg0KOm5vX3B5dGhvbg0KZWNobyBUaGUgZG9j
+LXRvLW1kIGVuZ2luZSBpcyBub3QgaW5zdGFsbGVkIHlldC4NCmVjaG8gUnVuIGluc3RhbGwuYmF0
+IGluIHRoaXMgZm9sZGVyIG9uY2UsIHRoZW4gb3BlbiB0aGlzIGZpbGUgYWdhaW4uDQpwYXVzZQ0K
+ZXhpdCAvYiAxDQoNCjpub19ndWkNCmVjaG8gZG9jX21kX2d1aS5weSBpcyBtaXNzaW5nIG5leHQg
+dG8gdGhpcyBmaWxlOiAlfmRwMA0KcGF1c2UNCmV4aXQgL2IgMQ0K"""
+Path(sys.argv[1]).write_bytes(base64.b64decode(payload))
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_DOC_MD_GUI_BAT_95F451D188
 
 # doc-to-md/scripts/doc_md_gui.command
@@ -4248,231 +4238,165 @@ AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_DOC_TO_MD_PY_66D9C3786D
 
 # doc-to-md/scripts/install.bat
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.bat")"
-cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.bat" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819'
-@echo off
-setlocal EnableDelayedExpansion EnableExtensions
-rem Keep every line above chcp pure ASCII: before the switch, cmd reads this file in the
-rem local code page, where UTF-8 bytes can swallow a line break.
-chcp 65001 >nul 2>nul
-title doc-to-md 本機環境安裝
-
-echo.
-echo =============================================
-echo   doc-to-md 本機環境安裝（Windows）
-echo =============================================
-echo.
-
-set "DEST=%USERPROFILE%\.codex\doc-to-md"
-set "HERE=%~dp0"
-set "PKG=%HERE%skill"
-set "UNPACKED="
-set "VPY=%DEST%\venv\Scripts\python.exe"
-set "OCR_EXTRA=0"
-
-rem 參數只有兩種寫法：不帶參數，或只帶 --with-ocr
-if "%~1"=="" goto :args_ok
-if "%~1"=="--with-ocr" (
-    set "OCR_EXTRA=1"
-    goto :args_ok
-)
-echo 只接受一個選用參數：install.bat [--with-ocr]
-exit /b 2
-:args_ok
-
-rem 技能來源依序找三個地方：
-rem   1. 安裝包旁邊的 skill 資料夾，也就是原始外層安裝包
-rem   2. 本檔所在 scripts 的上一層，也就是 LazyPack 內嵌的 skills\doc-to-md\scripts\install.bat
-rem   3. 安裝包裡還沒解開的 skill.zip，先解到暫存資料夾
-if not exist "%PKG%\scripts\requirements.txt" for %%D in ("%HERE%..") do set "PKG=%%~fD"
-if exist "%PKG%\scripts\requirements.txt" goto :pkg_check
-if exist "%HERE%skill.zip" goto :unpack_zip
-echo requirements.txt 和 skill.zip 都不在預期位置：請確認安裝包有整包解壓，或三 Agent 共用的 doc-to-md skill 已經裝好。
-goto :abort
-
-:unpack_zip
-set "UNPACKED=%TEMP%\doc-to-md-skill-%RANDOM%%RANDOM%"
-set "D2M_ZIP_FILE=%HERE%skill.zip"
-set "D2M_UNZIP_TO=%UNPACKED%"
-echo [準備] 先把 skill.zip 解到暫存資料夾...
-powershell -ExecutionPolicy Bypass -NoLogo -NoProfile -Command "Expand-Archive -DestinationPath $env:D2M_UNZIP_TO -LiteralPath $env:D2M_ZIP_FILE -Force" >nul
-if errorlevel 1 (
-    echo skill.zip 解不開。請先把整個安裝包解壓縮，再執行 install.bat。
-    goto :abort
-)
-set "PKG=%UNPACKED%\skill"
-
-:pkg_check
-if exist "%PKG%\scripts\requirements.txt" goto :pkg_ok
-echo 缺少 %PKG%\scripts\requirements.txt
-echo 安裝包可能不完整，請重新下載後再試一次。
-goto :abort
-:pkg_ok
-
-rem ---- 1/3 挑選 Python ----
-rem 需要真正的 Python 3.10 以上：3.9 已停止維護，新版 PyMuPDF 也不再支援。
-rem 先由新到舊試 py 啟動器，再試 python 與 python3；Microsoft Store 放在 WindowsApps 的假捷徑一律跳過。
-echo [1/3] 尋找 Python 3.10 以上的直譯器...
-set "PY_CMD="
-set "PY_VER="
-for %%M in (14 13 12 11 10) do if not defined PY_CMD call :try_python py -3.%%M
-for %%C in ("py -3" "python" "python3") do if not defined PY_CMD call :try_python %%~C
-if defined PY_CMD goto :python_ok
-echo.
-echo 這台電腦上找不到可用的 Python 3.10 或更新版本。
-echo.
-echo 請照下面步驟先把 Python 裝好：
-echo   1. 打開 https://www.python.org/downloads/
-echo   2. 下載並安裝 Python 3.12 或更新的版本
-echo   3. Windows 安裝畫面上一定要勾選 Add Python to PATH
-echo   4. 裝完後關掉這個視窗，重新執行 install.bat
-echo.
-echo 正在用瀏覽器打開 Python 下載頁...
-start "" https://www.python.org/downloads/
-goto :abort
-:python_ok
-echo    採用 Python %PY_VER%：%PY_CMD%
-
-rem ---- 2/3 虛擬環境：沒有就建立，壞了或太舊就重建 ----
-echo.
-echo [2/3] 準備虛擬環境...
-if not exist "%DEST%" md "%DEST%"
-if not exist "%VPY%" goto :venv_create
-rem venv 裡的 Python 低於 3.10 或根本跑不動時，下一行會回傳結束代碼 1
-"%VPY%" -c "import sys; raise SystemExit(sys.version_info < (3, 10))" >nul 2>nul
-if not errorlevel 1 (
-    echo    沿用現有的虛擬環境
-    goto :venv_ready
-)
-echo    現有虛擬環境已經不能用，刪掉重建...
-rmdir /S /Q "%DEST%\venv" >nul 2>nul
-if exist "%VPY%" goto :venv_ready
-:venv_create
-%PY_CMD% -m venv "%DEST%\venv"
-if errorlevel 1 (
-    echo    虛擬環境建立失敗，請截圖給老師。
-    goto :abort
-)
-echo    虛擬環境建在 %DEST%\venv
-:venv_ready
-
-rem ---- 3/3 套件、腳本與啟動器 ----
-echo.
-echo [3/3] 安裝或升級 Python 套件，大約要一兩分鐘...
-"%VPY%" -m pip install --upgrade --quiet pip
-"%VPY%" -m pip install --upgrade --quiet -r "%PKG%\scripts\requirements.txt"
-if errorlevel 1 (
-    echo    套件沒有裝成功，請把上面的錯誤訊息截圖給老師。
-    goto :abort
-)
-echo    套件都裝好了
-rem 選配：選檔視窗的拖拉功能；裝不起來只會少了拖拉，按鈕選檔照常可用
-if exist "%PKG%\scripts\requirements-dnd.txt" "%VPY%" -m pip install --upgrade --quiet -r "%PKG%\scripts\requirements-dnd.txt"
-if errorlevel 1 echo    拖拉套件 tkinterdnd2 沒裝成功，選檔視窗照樣能用按鈕選檔。
-ver >nul
-
-rem OCR 相關檔案一律先放進去；有帶 --with-ocr 才安裝 OCR 套件並預熱模型
-for %%F in (ocr_to_md.py ocr_review.py requirements-ocr.txt) do (
-    copy /Y "%PKG%\scripts\%%F" "%DEST%\" >nul
-    if errorlevel 1 exit /b 1
-)
-if not "%OCR_EXTRA%"=="1" goto :ocr_done
-"%VPY%" -m pip install --upgrade -r "%DEST%\requirements-ocr.txt"
-if errorlevel 1 exit /b 1
-"%VPY%" "%DEST%\ocr_to_md.py" --doctor --warmup
-if errorlevel 1 exit /b 1
-:ocr_done
-
-rem 其餘轉換腳本與需求檔；任何一個複製失敗就印出來源與目的地後停下
-for %%F in (doc_to_md.py doc_md_router.py combined_kb.py vlm_prep.py validate_kb.py package_kb.py requirements.txt) do (
-    copy /Y "%PKG%\scripts\%%F" "%DEST%\" >nul
-    if errorlevel 1 (
-        set "BAD_COPY=%%F"
-        goto :copy_failed
-    )
-)
-for %%F in (doc_to_md.py doc_md_router.py) do (
-    if not exist "%DEST%\%%F" (
-        echo    安裝資料夾裡找不到 %%F，請截圖給老師。
-        goto :abort
-    )
-)
-
-rem 每個啟動器只做一件事：用 venv 的 Python 執行對應腳本，參數原封不動往下傳
-call :write_launcher doc-to-md doc_md_router.py
-call :write_launcher doc-to-md-text doc_to_md.py
-call :write_launcher vlm-to-md vlm_prep.py
-call :write_launcher doc-to-md-package package_kb.py
-call :write_launcher doc-to-md-validate validate_kb.py
-
-rem ---- 收尾檢查 ----
-echo.
-echo 收尾檢查：確認環境與每支腳本都能啟動...
-"%VPY%" -c "import sys; print('venv Python 可以執行：', sys.version.split()[0])"
-if errorlevel 1 (
-    echo    venv 裡的 Python 跑不起來，請截圖給老師。
-    goto :abort
-)
-"%VPY%" -c "import fitz, lxml, opencc, ebooklib, bs4, chardet; print('必要套件都能匯入')"
-if errorlevel 1 (
-    echo.
-    echo    有套件匯入失敗，真正的錯誤原因印在上面，請截圖給老師。
-    echo    最常見的原因是 Python 版本或架構不相容，或 Windows 少了必要的執行環境。
-    goto :abort
-)
-for %%S in (doc_md_router.py combined_kb.py doc_to_md.py validate_kb.py vlm_prep.py package_kb.py) do (
-    "%VPY%" "%DEST%\%%S" --help
-    if errorlevel 1 (
-        echo.
-        echo    %%S --help 沒有通過，真正的錯誤原因印在上面，請截圖給老師。
-        goto :abort
-    )
-)
-
-if defined UNPACKED rmdir /S /Q "%UNPACKED%" >nul 2>nul
-
-echo    全部通過
-echo.
-echo =============================================
-echo   doc-to-md 安裝完成
-echo =============================================
-echo.
-echo 轉換器的 Python 環境已經放在：%DEST%
-echo 如果你是照 LazyPack 文件一步步做，共用 skill 的位置是：
-echo %PKG%
-echo 接著把 Codex、Claude、AntiGravity 都重新開啟一次，讓 skill 的 metadata 重新載入。
-echo.
-echo 想直接在命令列轉檔：
-echo "%DEST%\doc-to-md.bat" C:\Users\你的名字\Desktop\mybook.pdf -o C:\Users\你的名字\Desktop\
-echo.
-pause
-exit /b 0
-
-:copy_failed
-echo    %BAD_COPY% 複製失敗。
-echo    從：%PKG%\scripts\%BAD_COPY%
-echo    到：%DEST%\
-goto :abort
-
-:abort
-pause
-exit /b 1
-
-:try_python
-if defined PY_CMD exit /b 0
-rem 收到的參數合起來就是一個啟動指令，例如 py -3.12；只接受真正的 3.10 以上直譯器，WindowsApps 捷徑不算
-for /f "usebackq tokens=1,2 delims=|" %%a in (`%* -c "import sys; exe=sys.executable; good=sys.version_info >= (3, 10) and 'WindowsApps' not in exe; good and print('.'.join(map(str, sys.version_info[:2])), exe, sep='|')" 2^>nul`) do (
-    set "PY_VER=%%a"
-    set "PY_CMD=%*"
-)
-exit /b 0
-
-:write_launcher
-rem 第一個參數是啟動器名稱，不含副檔名；第二個參數是它要轉呼叫的 Python 腳本
-(
-echo @echo off
-echo "%VPY%" "%DEST%\%~2" %%*
-) > "%DEST%\%~1.bat"
-exit /b 0
+python3 - "{{SYNC_ROOT}}/skills/doc-to-md/scripts/install.bat" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819'
+import base64
+from pathlib import Path
+import sys
+payload = """QGVjaG8gb2ZmDQpzZXRsb2NhbCBFbmFibGVEZWxheWVkRXhwYW5zaW9uIEVuYWJsZUV4dGVuc2lv
+bnMNCnJlbSBLZWVwIGV2ZXJ5IGxpbmUgYWJvdmUgY2hjcCBwdXJlIEFTQ0lJOiBiZWZvcmUgdGhl
+IHN3aXRjaCwgY21kIHJlYWRzIHRoaXMgZmlsZSBpbiB0aGUNCnJlbSBsb2NhbCBjb2RlIHBhZ2Us
+IHdoZXJlIFVURi04IGJ5dGVzIGNhbiBzd2FsbG93IGEgbGluZSBicmVhay4NCmNoY3AgNjUwMDEg
+Pm51bCAyPm51bA0KdGl0bGUgZG9jLXRvLW1kIOacrOapn+eSsOWig+WuieijnQ0KDQplY2hvLg0K
+ZWNobyA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0NCmVjaG8g
+ICBkb2MtdG8tbWQg5pys5qmf55Kw5aKD5a6J6KOd77yIV2luZG93c++8iQ0KZWNobyA9PT09PT09
+PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0NCmVjaG8uDQoNCnNldCAiREVT
+VD0lVVNFUlBST0ZJTEUlXC5jb2RleFxkb2MtdG8tbWQiDQpzZXQgIkhFUkU9JX5kcDAiDQpzZXQg
+IlBLRz0lSEVSRSVza2lsbCINCnNldCAiVU5QQUNLRUQ9Ig0Kc2V0ICJWUFk9JURFU1QlXHZlbnZc
+U2NyaXB0c1xweXRob24uZXhlIg0Kc2V0ICJPQ1JfRVhUUkE9MCINCg0KcmVtIOWPg+aVuOWPquac
+ieWFqeeoruWvq+azle+8muS4jeW4tuWPg+aVuO+8jOaIluWPquW4tiAtLXdpdGgtb2NyDQppZiAi
+JX4xIj09IiIgZ290byA6YXJnc19vaw0KaWYgIiV+MSI9PSItLXdpdGgtb2NyIiAoDQogICAgc2V0
+ICJPQ1JfRVhUUkE9MSINCiAgICBnb3RvIDphcmdzX29rDQopDQplY2hvIOWPquaOpeWPl+S4gOWA
+i+mBuOeUqOWPg+aVuO+8mmluc3RhbGwuYmF0IFstLXdpdGgtb2NyXQ0KZXhpdCAvYiAyDQo6YXJn
+c19vaw0KDQpyZW0g5oqA6IO95L6G5rqQ5L6d5bqP5om+5LiJ5YCL5Zyw5pa577yaDQpyZW0gICAx
+LiDlronoo53ljIXml4HpgornmoQgc2tpbGwg6LOH5paZ5aS+77yM5Lmf5bCx5piv5Y6f5aeL5aSW
+5bGk5a6J6KOd5YyFDQpyZW0gICAyLiDmnKzmqpTmiYDlnKggc2NyaXB0cyDnmoTkuIrkuIDlsaTv
+vIzkuZ/lsLHmmK8gTGF6eVBhY2sg5YWn5bWM55qEIHNraWxsc1xkb2MtdG8tbWRcc2NyaXB0c1xp
+bnN0YWxsLmJhdA0KcmVtICAgMy4g5a6J6KOd5YyF6KOh6YKE5rKS6Kej6ZaL55qEIHNraWxsLnpp
+cO+8jOWFiOino+WIsOaaq+WtmOizh+aWmeWkvg0KaWYgbm90IGV4aXN0ICIlUEtHJVxzY3JpcHRz
+XHJlcXVpcmVtZW50cy50eHQiIGZvciAlJUQgaW4gKCIlSEVSRSUuLiIpIGRvIHNldCAiUEtHPSUl
+fmZEIg0KaWYgZXhpc3QgIiVQS0clXHNjcmlwdHNccmVxdWlyZW1lbnRzLnR4dCIgZ290byA6cGtn
+X2NoZWNrDQppZiBleGlzdCAiJUhFUkUlc2tpbGwuemlwIiBnb3RvIDp1bnBhY2tfemlwDQplY2hv
+IHJlcXVpcmVtZW50cy50eHQg5ZKMIHNraWxsLnppcCDpg73kuI3lnKjpoJDmnJ/kvY3nva7vvJro
+q4vnorroqo3lronoo53ljIXmnInmlbTljIXop6Plo5PvvIzmiJbkuIkgQWdlbnQg5YWx55So55qE
+IGRvYy10by1tZCBza2lsbCDlt7LntpPoo53lpb3jgIINCmdvdG8gOmFib3J0DQoNCjp1bnBhY2tf
+emlwDQpzZXQgIlVOUEFDS0VEPSVURU1QJVxkb2MtdG8tbWQtc2tpbGwtJVJBTkRPTSUlUkFORE9N
+JSINCnNldCAiRDJNX1pJUF9GSUxFPSVIRVJFJXNraWxsLnppcCINCnNldCAiRDJNX1VOWklQX1RP
+PSVVTlBBQ0tFRCUiDQplY2hvIFvmupblgpldIOWFiOaKiiBza2lsbC56aXAg6Kej5Yiw5pqr5a2Y
+6LOH5paZ5aS+Li4uDQpwb3dlcnNoZWxsIC1FeGVjdXRpb25Qb2xpY3kgQnlwYXNzIC1Ob0xvZ28g
+LU5vUHJvZmlsZSAtQ29tbWFuZCAiRXhwYW5kLUFyY2hpdmUgLURlc3RpbmF0aW9uUGF0aCAkZW52
+OkQyTV9VTlpJUF9UTyAtTGl0ZXJhbFBhdGggJGVudjpEMk1fWklQX0ZJTEUgLUZvcmNlIiA+bnVs
+DQppZiBlcnJvcmxldmVsIDEgKA0KICAgIGVjaG8gc2tpbGwuemlwIOino+S4jemWi+OAguiri+WF
+iOaKiuaVtOWAi+WuieijneWMheino+Wjk+e4ru+8jOWGjeWft+ihjCBpbnN0YWxsLmJhdOOAgg0K
+ICAgIGdvdG8gOmFib3J0DQopDQpzZXQgIlBLRz0lVU5QQUNLRUQlXHNraWxsIg0KDQo6cGtnX2No
+ZWNrDQppZiBleGlzdCAiJVBLRyVcc2NyaXB0c1xyZXF1aXJlbWVudHMudHh0IiBnb3RvIDpwa2df
+b2sNCmVjaG8g57y65bCRICVQS0clXHNjcmlwdHNccmVxdWlyZW1lbnRzLnR4dA0KZWNobyDlrono
+o53ljIXlj6/og73kuI3lrozmlbTvvIzoq4vph43mlrDkuIvovInlvozlho3oqabkuIDmrKHjgIIN
+CmdvdG8gOmFib3J0DQo6cGtnX29rDQoNCnJlbSAtLS0tIDEvMyDmjJHpgbggUHl0aG9uIC0tLS0N
+CnJlbSDpnIDopoHnnJ/mraPnmoQgUHl0aG9uIDMuMTAg5Lul5LiK77yaMy45IOW3suWBnOatoue2
+reitt++8jOaWsOeJiCBQeU11UERGIOS5n+S4jeWGjeaUr+aPtOOAgg0KcmVtIOWFiOeUseaWsOWI
+sOiIiuippiBweSDllZ/li5XlmajvvIzlho3oqaYgcHl0aG9uIOiIhyBweXRob24z77ybTWljcm9z
+b2Z0IFN0b3JlIOaUvuWcqCBXaW5kb3dzQXBwcyDnmoTlgYfmjbflvpHkuIDlvovot7PpgY7jgIIN
+CmVjaG8gWzEvM10g5bCL5om+IFB5dGhvbiAzLjEwIOS7peS4iueahOebtOitr+WZqC4uLg0Kc2V0
+ICJQWV9DTUQ9Ig0Kc2V0ICJQWV9WRVI9Ig0KZm9yICUlTSBpbiAoMTQgMTMgMTIgMTEgMTApIGRv
+IGlmIG5vdCBkZWZpbmVkIFBZX0NNRCBjYWxsIDp0cnlfcHl0aG9uIHB5IC0zLiUlTQ0KZm9yICUl
+QyBpbiAoInB5IC0zIiAicHl0aG9uIiAicHl0aG9uMyIpIGRvIGlmIG5vdCBkZWZpbmVkIFBZX0NN
+RCBjYWxsIDp0cnlfcHl0aG9uICUlfkMNCmlmIGRlZmluZWQgUFlfQ01EIGdvdG8gOnB5dGhvbl9v
+aw0KZWNoby4NCmVjaG8g6YCZ5Y+w6Zu76IWm5LiK5om+5LiN5Yiw5Y+v55So55qEIFB5dGhvbiAz
+LjEwIOaIluabtOaWsOeJiOacrOOAgg0KZWNoby4NCmVjaG8g6KuL54Wn5LiL6Z2i5q2l6amf5YWI
+5oqKIFB5dGhvbiDoo53lpb3vvJoNCmVjaG8gICAxLiDmiZPplosgaHR0cHM6Ly93d3cucHl0aG9u
+Lm9yZy9kb3dubG9hZHMvDQplY2hvICAgMi4g5LiL6LyJ5Lim5a6J6KOdIFB5dGhvbiAzLjEyIOaI
+luabtOaWsOeahOeJiOacrA0KZWNobyAgIDMuIFdpbmRvd3Mg5a6J6KOd55Wr6Z2i5LiK5LiA5a6a
+6KaB5Yu+6YG4IEFkZCBQeXRob24gdG8gUEFUSA0KZWNobyAgIDQuIOijneWujOW+jOmXnOaOiemA
+meWAi+imlueql++8jOmHjeaWsOWft+ihjCBpbnN0YWxsLmJhdA0KZWNoby4NCmVjaG8g5q2j5Zyo
+55So54CP6Ka95Zmo5omT6ZaLIFB5dGhvbiDkuIvovInpoIEuLi4NCnN0YXJ0ICIiIGh0dHBzOi8v
+d3d3LnB5dGhvbi5vcmcvZG93bmxvYWRzLw0KZ290byA6YWJvcnQNCjpweXRob25fb2sNCmVjaG8g
+ICAg5o6h55SoIFB5dGhvbiAlUFlfVkVSJe+8miVQWV9DTUQlDQoNCnJlbSAtLS0tIDIvMyDomZvm
+k6znkrDlooPvvJrmspLmnInlsLHlu7rnq4vvvIzlo57kuobmiJblpKroiIrlsLHph43lu7ogLS0t
+LQ0KZWNoby4NCmVjaG8gWzIvM10g5rqW5YKZ6Jmb5pOs55Kw5aKDLi4uDQppZiBub3QgZXhpc3Qg
+IiVERVNUJSIgbWQgIiVERVNUJSINCmlmIG5vdCBleGlzdCAiJVZQWSUiIGdvdG8gOnZlbnZfY3Jl
+YXRlDQpyZW0gdmVudiDoo6HnmoQgUHl0aG9uIOS9juaWvCAzLjEwIOaIluagueacrOi3keS4jeWL
+leaZgu+8jOS4i+S4gOihjOacg+WbnuWCs+e1kOadn+S7o+eivCAxDQoiJVZQWSUiIC1jICJpbXBv
+cnQgc3lzOyByYWlzZSBTeXN0ZW1FeGl0KHN5cy52ZXJzaW9uX2luZm8gPCAoMywgMTApKSIgPm51
+bCAyPm51bA0KaWYgbm90IGVycm9ybGV2ZWwgMSAoDQogICAgZWNobyAgICDmsr/nlKjnj77mnInn
+moTomZvmk6znkrDlooMNCiAgICBnb3RvIDp2ZW52X3JlYWR5DQopDQplY2hvICAgIOePvuacieiZ
+m+aTrOeSsOWig+W3sue2k+S4jeiDveeUqO+8jOWIquaOiemHjeW7ui4uLg0Kcm1kaXIgL1MgL1Eg
+IiVERVNUJVx2ZW52IiA+bnVsIDI+bnVsDQppZiBleGlzdCAiJVZQWSUiIGdvdG8gOnZlbnZfcmVh
+ZHkNCjp2ZW52X2NyZWF0ZQ0KJVBZX0NNRCUgLW0gdmVudiAiJURFU1QlXHZlbnYiDQppZiBlcnJv
+cmxldmVsIDEgKA0KICAgIGVjaG8gICAg6Jmb5pOs55Kw5aKD5bu656uL5aSx5pWX77yM6KuL5oiq
+5ZyW57Wm6ICB5bir44CCDQogICAgZ290byA6YWJvcnQNCikNCmVjaG8gICAg6Jmb5pOs55Kw5aKD
+5bu65ZyoICVERVNUJVx2ZW52DQo6dmVudl9yZWFkeQ0KDQpyZW0gLS0tLSAzLzMg5aWX5Lu244CB
+6IWz5pys6IiH5ZWf5YuV5ZmoIC0tLS0NCmVjaG8uDQplY2hvIFszLzNdIOWuieijneaIluWNh+e0
+miBQeXRob24g5aWX5Lu277yM5aSn57SE6KaB5LiA5YWp5YiG6ZCYLi4uDQoiJVZQWSUiIC1tIHBp
+cCBpbnN0YWxsIC0tdXBncmFkZSAtLXF1aWV0IHBpcA0KIiVWUFklIiAtbSBwaXAgaW5zdGFsbCAt
+LXVwZ3JhZGUgLS1xdWlldCAtciAiJVBLRyVcc2NyaXB0c1xyZXF1aXJlbWVudHMudHh0Ig0KaWYg
+ZXJyb3JsZXZlbCAxICgNCiAgICBlY2hvICAgIOWll+S7tuaykuacieijneaIkOWKn++8jOiri+aK
+iuS4iumdoueahOmMr+iqpOioiuaBr+aIquWclue1puiAgeW4q+OAgg0KICAgIGdvdG8gOmFib3J0
+DQopDQplY2hvICAgIOWll+S7tumDveijneWlveS6hg0KcmVtIOmBuOmFje+8mumBuOaqlOimlueq
+l+eahOaLluaLieWKn+iDve+8m+ijneS4jei1t+S+huWPquacg+WwkeS6huaLluaLie+8jOaMiemI
+lemBuOaqlOeFp+W4uOWPr+eUqA0KaWYgZXhpc3QgIiVQS0clXHNjcmlwdHNccmVxdWlyZW1lbnRz
+LWRuZC50eHQiICIlVlBZJSIgLW0gcGlwIGluc3RhbGwgLS11cGdyYWRlIC0tcXVpZXQgLXIgIiVQ
+S0clXHNjcmlwdHNccmVxdWlyZW1lbnRzLWRuZC50eHQiDQppZiBlcnJvcmxldmVsIDEgZWNobyAg
+ICDmi5bmi4nlpZfku7YgdGtpbnRlcmRuZDIg5rKS6KOd5oiQ5Yqf77yM6YG45qqU6KaW56qX54Wn
+5qij6IO955So5oyJ6YiV6YG45qqU44CCDQp2ZXIgPm51bA0KDQpyZW0gT0NSIOebuOmXnOaqlOah
+iOS4gOW+i+WFiOaUvumAsuWOu++8m+acieW4tiAtLXdpdGgtb2NyIOaJjeWuieijnSBPQ1Ig5aWX
+5Lu25Lim6aCQ54ax5qih5Z6LDQpmb3IgJSVGIGluIChvY3JfdG9fbWQucHkgb2NyX3Jldmlldy5w
+eSByZXF1aXJlbWVudHMtb2NyLnR4dCkgZG8gKA0KICAgIGNvcHkgL1kgIiVQS0clXHNjcmlwdHNc
+JSVGIiAiJURFU1QlXCIgPm51bA0KICAgIGlmIGVycm9ybGV2ZWwgMSBleGl0IC9iIDENCikNCmlm
+IG5vdCAiJU9DUl9FWFRSQSUiPT0iMSIgZ290byA6b2NyX2RvbmUNCiIlVlBZJSIgLW0gcGlwIGlu
+c3RhbGwgLS11cGdyYWRlIC1yICIlREVTVCVccmVxdWlyZW1lbnRzLW9jci50eHQiDQppZiBlcnJv
+cmxldmVsIDEgZXhpdCAvYiAxDQoiJVZQWSUiICIlREVTVCVcb2NyX3RvX21kLnB5IiAtLWRvY3Rv
+ciAtLXdhcm11cA0KaWYgZXJyb3JsZXZlbCAxIGV4aXQgL2IgMQ0KOm9jcl9kb25lDQoNCnJlbSDl
+hbbppJjovYnmj5vohbPmnKzoiIfpnIDmsYLmqpTvvJvku7vkvZXkuIDlgIvopIfoo73lpLHmlZfl
+sLHljbDlh7rkvobmupDoiIfnm67nmoTlnLDlvozlgZzkuIsNCmZvciAlJUYgaW4gKGRvY190b19t
+ZC5weSBkb2NfbWRfcm91dGVyLnB5IGNvbWJpbmVkX2tiLnB5IHZsbV9wcmVwLnB5IHZhbGlkYXRl
+X2tiLnB5IHBhY2thZ2Vfa2IucHkgcmVxdWlyZW1lbnRzLnR4dCkgZG8gKA0KICAgIGNvcHkgL1kg
+IiVQS0clXHNjcmlwdHNcJSVGIiAiJURFU1QlXCIgPm51bA0KICAgIGlmIGVycm9ybGV2ZWwgMSAo
+DQogICAgICAgIHNldCAiQkFEX0NPUFk9JSVGIg0KICAgICAgICBnb3RvIDpjb3B5X2ZhaWxlZA0K
+ICAgICkNCikNCmZvciAlJUYgaW4gKGRvY190b19tZC5weSBkb2NfbWRfcm91dGVyLnB5KSBkbyAo
+DQogICAgaWYgbm90IGV4aXN0ICIlREVTVCVcJSVGIiAoDQogICAgICAgIGVjaG8gICAg5a6J6KOd
+6LOH5paZ5aS+6KOh5om+5LiN5YiwICUlRu+8jOiri+aIquWclue1puiAgeW4q+OAgg0KICAgICAg
+ICBnb3RvIDphYm9ydA0KICAgICkNCikNCg0KcmVtIOavj+WAi+WVn+WLleWZqOWPquWBmuS4gOS7
+tuS6i++8mueUqCB2ZW52IOeahCBQeXRob24g5Z+36KGM5bCN5oeJ6IWz5pys77yM5Y+D5pW45Y6f
+5bCB5LiN5YuV5b6A5LiL5YKzDQpjYWxsIDp3cml0ZV9sYXVuY2hlciBkb2MtdG8tbWQgZG9jX21k
+X3JvdXRlci5weQ0KY2FsbCA6d3JpdGVfbGF1bmNoZXIgZG9jLXRvLW1kLXRleHQgZG9jX3RvX21k
+LnB5DQpjYWxsIDp3cml0ZV9sYXVuY2hlciB2bG0tdG8tbWQgdmxtX3ByZXAucHkNCmNhbGwgOndy
+aXRlX2xhdW5jaGVyIGRvYy10by1tZC1wYWNrYWdlIHBhY2thZ2Vfa2IucHkNCmNhbGwgOndyaXRl
+X2xhdW5jaGVyIGRvYy10by1tZC12YWxpZGF0ZSB2YWxpZGF0ZV9rYi5weQ0KDQpyZW0gLS0tLSDm
+lLblsL7mqqLmn6UgLS0tLQ0KZWNoby4NCmVjaG8g5pS25bC+5qqi5p+l77ya56K66KqN55Kw5aKD
+6IiH5q+P5pSv6IWz5pys6YO96IO95ZWf5YuVLi4uDQoiJVZQWSUiIC1jICJpbXBvcnQgc3lzOyBw
+cmludCgndmVudiBQeXRob24g5Y+v5Lul5Z+36KGM77yaJywgc3lzLnZlcnNpb24uc3BsaXQoKVsw
+XSkiDQppZiBlcnJvcmxldmVsIDEgKA0KICAgIGVjaG8gICAgdmVudiDoo6HnmoQgUHl0aG9uIOi3
+keS4jei1t+S+hu+8jOiri+aIquWclue1puiAgeW4q+OAgg0KICAgIGdvdG8gOmFib3J0DQopDQoi
+JVZQWSUiIC1jICJpbXBvcnQgZml0eiwgbHhtbCwgb3BlbmNjLCBlYm9va2xpYiwgYnM0LCBjaGFy
+ZGV0OyBwcmludCgn5b+F6KaB5aWX5Lu26YO96IO95Yyv5YWlJykiDQppZiBlcnJvcmxldmVsIDEg
+KA0KICAgIGVjaG8uDQogICAgZWNobyAgICDmnInlpZfku7bljK/lhaXlpLHmlZfvvIznnJ/mraPn
+moTpjK/oqqTljp/lm6DljbDlnKjkuIrpnaLvvIzoq4vmiKrlnJbntabogIHluKvjgIINCiAgICBl
+Y2hvICAgIOacgOW4uOimi+eahOWOn+WboOaYryBQeXRob24g54mI5pys5oiW5p625qeL5LiN55u4
+5a6577yM5oiWIFdpbmRvd3Mg5bCR5LqG5b+F6KaB55qE5Z+36KGM55Kw5aKD44CCDQogICAgZ290
+byA6YWJvcnQNCikNCmZvciAlJVMgaW4gKGRvY19tZF9yb3V0ZXIucHkgY29tYmluZWRfa2IucHkg
+ZG9jX3RvX21kLnB5IHZhbGlkYXRlX2tiLnB5IHZsbV9wcmVwLnB5IHBhY2thZ2Vfa2IucHkpIGRv
+ICgNCiAgICAiJVZQWSUiICIlREVTVCVcJSVTIiAtLWhlbHANCiAgICBpZiBlcnJvcmxldmVsIDEg
+KA0KICAgICAgICBlY2hvLg0KICAgICAgICBlY2hvICAgICUlUyAtLWhlbHAg5rKS5pyJ6YCa6YGO
+77yM55yf5q2j55qE6Yyv6Kqk5Y6f5Zug5Y2w5Zyo5LiK6Z2i77yM6KuL5oiq5ZyW57Wm6ICB5bir
+44CCDQogICAgICAgIGdvdG8gOmFib3J0DQogICAgKQ0KKQ0KDQppZiBkZWZpbmVkIFVOUEFDS0VE
+IHJtZGlyIC9TIC9RICIlVU5QQUNLRUQlIiA+bnVsIDI+bnVsDQoNCmVjaG8gICAg5YWo6YOo6YCa
+6YGODQplY2hvLg0KZWNobyA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09
+PT09PT0NCmVjaG8gICBkb2MtdG8tbWQg5a6J6KOd5a6M5oiQDQplY2hvID09PT09PT09PT09PT09
+PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQ0KZWNoby4NCmVjaG8g6L2J5o+b5Zmo55qE
+IFB5dGhvbiDnkrDlooPlt7LntpPmlL7lnKjvvJolREVTVCUNCmVjaG8g5aaC5p6c5L2g5piv54Wn
+IExhenlQYWNrIOaWh+S7tuS4gOatpeatpeWBmu+8jOWFseeUqCBza2lsbCDnmoTkvY3nva7mmK/v
+vJoNCmVjaG8gJVBLRyUNCmVjaG8g5o6l6JGX5oqKIENvZGV444CBQ2xhdWRl44CBQW50aUdyYXZp
+dHkg6YO96YeN5paw6ZaL5ZWf5LiA5qyh77yM6K6TIHNraWxsIOeahCBtZXRhZGF0YSDph43mlrDo
+vInlhaXjgIINCmVjaG8uDQplY2hvIOaDs+ebtOaOpeWcqOWRveS7pOWIl+i9ieaqlO+8mg0KZWNo
+byAiJURFU1QlXGRvYy10by1tZC5iYXQiIEM6XFVzZXJzXOS9oOeahOWQjeWtl1xEZXNrdG9wXG15
+Ym9vay5wZGYgLW8gQzpcVXNlcnNc5L2g55qE5ZCN5a2XXERlc2t0b3BcDQplY2hvLg0KcGF1c2UN
+CmV4aXQgL2IgMA0KDQo6Y29weV9mYWlsZWQNCmVjaG8gICAgJUJBRF9DT1BZJSDopIfoo73lpLHm
+lZfjgIINCmVjaG8gICAg5b6e77yaJVBLRyVcc2NyaXB0c1wlQkFEX0NPUFklDQplY2hvICAgIOWI
+sO+8miVERVNUJVwNCmdvdG8gOmFib3J0DQoNCjphYm9ydA0KcGF1c2UNCmV4aXQgL2IgMQ0KDQo6
+dHJ5X3B5dGhvbg0KaWYgZGVmaW5lZCBQWV9DTUQgZXhpdCAvYiAwDQpyZW0g5pS25Yiw55qE5Y+D
+5pW45ZCI6LW35L6G5bCx5piv5LiA5YCL5ZWf5YuV5oyH5Luk77yM5L6L5aaCIHB5IC0zLjEy77yb
+5Y+q5o6l5Y+X55yf5q2j55qEIDMuMTAg5Lul5LiK55u06K2v5Zmo77yMV2luZG93c0FwcHMg5o23
+5b6R5LiN566XDQpmb3IgL2YgInVzZWJhY2txIHRva2Vucz0xLDIgZGVsaW1zPXwiICUlYSBpbiAo
+YCUqIC1jICJpbXBvcnQgc3lzOyBleGU9c3lzLmV4ZWN1dGFibGU7IGdvb2Q9c3lzLnZlcnNpb25f
+aW5mbyA+PSAoMywgMTApIGFuZCAnV2luZG93c0FwcHMnIG5vdCBpbiBleGU7IGdvb2QgYW5kIHBy
+aW50KCcuJy5qb2luKG1hcChzdHIsIHN5cy52ZXJzaW9uX2luZm9bOjJdKSksIGV4ZSwgc2VwPSd8
+JykiIDJePm51bGApIGRvICgNCiAgICBzZXQgIlBZX1ZFUj0lJWEiDQogICAgc2V0ICJQWV9DTUQ9
+JSoiDQopDQpleGl0IC9iIDANCg0KOndyaXRlX2xhdW5jaGVyDQpyZW0g56ys5LiA5YCL5Y+D5pW4
+5piv5ZWf5YuV5Zmo5ZCN56ix77yM5LiN5ZCr5Ymv5qqU5ZCN77yb56ys5LqM5YCL5Y+D5pW45piv
+5a6D6KaB6L2J5ZG85Y+r55qEIFB5dGhvbiDohbPmnKwNCigNCmVjaG8gQGVjaG8gb2ZmDQplY2hv
+ICIlVlBZJSIgIiVERVNUJVwlfjIiICUlKg0KKSA+ICIlREVTVCVcJX4xLmJhdCINCmV4aXQgL2Ig
+MA0K"""
+Path(sys.argv[1]).write_bytes(base64.b64decode(payload))
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819
 
 # doc-to-md/scripts/install.sh

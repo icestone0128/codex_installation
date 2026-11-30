@@ -899,38 +899,28 @@ AGENT_LAZYPACK_AUDIO_TO_MD_REFERENCES_USAGE_GUIDE_MD_08E0917ECC
 
 # audio-to-md/scripts/audio_md_gui.bat
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_md_gui.bat")"
-cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_md_gui.bat" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_MD_GUI_BAT_F53D68997F'
-@echo off
-rem audio-to-md file-picker window (Windows). Double-click to open it.
-rem Pure ASCII on purpose: a zh-TW console reads .bat files as Big5, and
-rem multibyte text would desync the line parsing. The window shows the Chinese.
-setlocal EnableExtensions
-set "GUI=%~dp0audio_md_gui.py"
-set "PYW=%USERPROFILE%\.audio-to-md\venv\Scripts\pythonw.exe"
-
-if not exist "%GUI%" goto no_gui
-if not exist "%PYW%" goto try_launcher
-start "" "%PYW%" "%GUI%"
-exit /b 0
-
-:try_launcher
-rem No engine venv yet: any Python from python.org has Tk, so the window can
-rem still open and tell the user to run install.bat.
-where pyw >nul 2>nul
-if errorlevel 1 goto no_python
-start "" pyw -3 "%GUI%"
-exit /b 0
-
-:no_python
-echo The audio-to-md engine is not installed yet.
-echo Run install.bat in this folder once, then open this file again.
-pause
-exit /b 1
-
-:no_gui
-echo audio_md_gui.py is missing next to this file: %~dp0
-pause
-exit /b 1
+python3 - "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_md_gui.bat" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_MD_GUI_BAT_F53D68997F'
+import base64
+from pathlib import Path
+import sys
+payload = """QGVjaG8gb2ZmDQpyZW0gYXVkaW8tdG8tbWQgZmlsZS1waWNrZXIgd2luZG93IChXaW5kb3dzKS4g
+RG91YmxlLWNsaWNrIHRvIG9wZW4gaXQuDQpyZW0gUHVyZSBBU0NJSSBvbiBwdXJwb3NlOiBhIHpo
+LVRXIGNvbnNvbGUgcmVhZHMgLmJhdCBmaWxlcyBhcyBCaWc1LCBhbmQNCnJlbSBtdWx0aWJ5dGUg
+dGV4dCB3b3VsZCBkZXN5bmMgdGhlIGxpbmUgcGFyc2luZy4gVGhlIHdpbmRvdyBzaG93cyB0aGUg
+Q2hpbmVzZS4NCnNldGxvY2FsIEVuYWJsZUV4dGVuc2lvbnMNCnNldCAiR1VJPSV+ZHAwYXVkaW9f
+bWRfZ3VpLnB5Ig0Kc2V0ICJQWVc9JVVTRVJQUk9GSUxFJVwuYXVkaW8tdG8tbWRcdmVudlxTY3Jp
+cHRzXHB5dGhvbncuZXhlIg0KDQppZiBub3QgZXhpc3QgIiVHVUklIiBnb3RvIG5vX2d1aQ0KaWYg
+bm90IGV4aXN0ICIlUFlXJSIgZ290byB0cnlfbGF1bmNoZXINCnN0YXJ0ICIiICIlUFlXJSIgIiVH
+VUklIg0KZXhpdCAvYiAwDQoNCjp0cnlfbGF1bmNoZXINCnJlbSBObyBlbmdpbmUgdmVudiB5ZXQ6
+IGFueSBQeXRob24gZnJvbSBweXRob24ub3JnIGhhcyBUaywgc28gdGhlIHdpbmRvdyBjYW4NCnJl
+bSBzdGlsbCBvcGVuIGFuZCB0ZWxsIHRoZSB1c2VyIHRvIHJ1biBpbnN0YWxsLmJhdC4NCndoZXJl
+IHB5dyA+bnVsIDI+bnVsDQppZiBlcnJvcmxldmVsIDEgZ290byBub19weXRob24NCnN0YXJ0ICIi
+IHB5dyAtMyAiJUdVSSUiDQpleGl0IC9iIDANCg0KOm5vX3B5dGhvbg0KZWNobyBUaGUgYXVkaW8t
+dG8tbWQgZW5naW5lIGlzIG5vdCBpbnN0YWxsZWQgeWV0Lg0KZWNobyBSdW4gaW5zdGFsbC5iYXQg
+aW4gdGhpcyBmb2xkZXIgb25jZSwgdGhlbiBvcGVuIHRoaXMgZmlsZSBhZ2Fpbi4NCnBhdXNlDQpl
+eGl0IC9iIDENCg0KOm5vX2d1aQ0KZWNobyBhdWRpb19tZF9ndWkucHkgaXMgbWlzc2luZyBuZXh0
+IHRvIHRoaXMgZmlsZTogJX5kcDANCnBhdXNlDQpleGl0IC9iIDENCg=="""
+Path(sys.argv[1]).write_bytes(base64.b64decode(payload))
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_MD_GUI_BAT_F53D68997F
 
 # audio-to-md/scripts/audio_md_gui.command
@@ -2823,162 +2813,150 @@ AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_CHECK_PROOFREAD_PY_48CF31CCB4
 
 # audio-to-md/scripts/install.bat
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/install.bat")"
-cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/install.bat" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819'
-@echo off
-chcp 65001 >nul 2>&1
-setlocal EnableDelayedExpansion EnableExtensions
-rem Pure ASCII on purpose: a zh-TW (Big5, DBCS) console misreads Chinese bytes inside a .bat file.
-rem PYTHONUTF8 and PYTHONIOENCODING keep the python -c calls below from crashing on cp1252 when they print Chinese.
-set "PYTHONIOENCODING=utf-8"
-set "PYTHONUTF8=1"
-title audio-to-md installer v1.4.0
-
-echo.
-echo ============================================================
-echo   audio-to-md installer v1.4.0
-echo   recordings and videos -^> transcript knowledge base
-echo   (tries Groq first, falls back to local faster-whisper)
-echo ============================================================
-echo.
-
-set "ATM_HOME=%USERPROFILE%\.audio-to-md"
-set "ATM_PY=%ATM_HOME%\venv\Scripts\python.exe"
-set "ATM_MODEL=large-v3-turbo"
-set "ATM_HERE=%~dp0"
-set "ATM_TMP="
-
-rem Locate the skill root. Normally this file sits in the skill's scripts folder; an older package is
-rem either an unpacked scripts folder or a folder holding skill.zip.
-set "ATM_SKILL=%ATM_HERE%.."
-if not exist "%ATM_SKILL%\SKILL.md" (
-    if exist "%ATM_HERE%audio_to_md.py" (
-        set "ATM_SKILL=%ATM_HERE%"
-    ) else (
-        if not exist "%ATM_HERE%skill.zip" (
-            echo There is no skill.zip next to this installer. Unpack the complete package and try again.
-            pause & exit /b 1
-        )
-        set "ATM_TMP=%TEMP%\audio-to-md-unpack-%RANDOM%%RANDOM%"
-        set "ATM_ZIPFILE=%ATM_HERE%skill.zip"
-        set "ATM_UNPACK=!ATM_TMP!"
-        echo [prep] unpacking skill.zip...
-        powershell -ExecutionPolicy Bypass -NoProfile -Command "Expand-Archive -Force -DestinationPath $env:ATM_UNPACK -LiteralPath $env:ATM_ZIPFILE" >nul
-        if errorlevel 1 ( echo Could not unpack skill.zip. Unpack the complete package by hand first. & pause & exit /b 1 )
-        set "ATM_SKILL=!ATM_TMP!\skill"
-    )
-)
-if not exist "%ATM_SKILL%\scripts\requirements.txt" (
-    echo The package is incomplete: %ATM_SKILL%\scripts\requirements.txt is missing.
-    pause & exit /b 1
-)
-
-echo [1/4] Looking for a usable Python...
-set "ATM_BASEPY="
-set "ATM_BASEVER="
-set "ATM_PYURL=https://www.python.org/downloads/"
-rem Try the steadiest 3.12 first, then down to 3.9, then the newer 3.14 and 3.13, and plain names last.
-for %%C in ("py -3.12" "py -3.11" "py -3.10" "py -3.9" "py -3.14" "py -3.13" "py -3" "python" "python3") do call :probe_python %%~C
-if "%ATM_BASEPY%"=="" (
-    echo No usable Python was found. Install Python 3.12 from %ATM_PYURL%
-    echo During setup, tick "Add Python to PATH"; then open a new window and run this installer again.
-    start %ATM_PYURL%
-    pause & exit /b 1
-)
-echo    Using Python %ATM_BASEVER%: %ATM_BASEPY%
-
-echo.
-echo [2/4] Preparing the virtual environment...
-if not exist "%ATM_HOME%" mkdir "%ATM_HOME%"
-if exist "%ATM_PY%" (
-    "%ATM_PY%" -c "import sys; sys.exit(not (3,9) <= sys.version_info[:2] <= (3,14))" >nul 2>nul
-    if errorlevel 1 ( echo    existing environment is unusable, rebuilding... & rmdir /S /Q "%ATM_HOME%\venv" >nul 2>nul ) else ( echo    existing environment kept )
-)
-if not exist "%ATM_PY%" (
-    %ATM_BASEPY% -m venv "%ATM_HOME%\venv"
-    if errorlevel 1 ( echo    could not create the virtual environment - take a screenshot for your teacher. & pause & exit /b 1 )
-)
-
-echo.
-echo [3/4] Installing faster-whisper and its decoders (about 1-3 minutes)...
-"%ATM_PY%" -m pip install --upgrade pip -q
-"%ATM_PY%" -m pip install --upgrade -r "%ATM_SKILL%\scripts\requirements.txt" -q
-if errorlevel 1 ( echo    package install failed - take a screenshot for your teacher. & pause & exit /b 1 )
-echo    packages are in place
-rem Optional: drag-and-drop for the picker window. A failure only loses dragging; the buttons still work.
-if exist "%ATM_SKILL%\scripts\requirements-dnd.txt" "%ATM_PY%" -m pip install --upgrade -q -r "%ATM_SKILL%\scripts\requirements-dnd.txt"
-if errorlevel 1 echo    the optional drag-and-drop package did not install; the picker buttons still work.
-ver >nul
-
-rem Windows keeps copies of the scripts next to the engine. audio_to_md.py and audio_to_md_groq.py both
-rem import audio_to_md_split.py, so it has to be copied as well.
-for %%F in (audio_to_md.py audio_to_md_groq.py audio_to_md_auto.py audio_to_md_split.py check_proofread.py requirements.txt) do (
-    copy /Y "%ATM_SKILL%\scripts\%%F" "%ATM_HOME%\" >nul
-    if errorlevel 1 ( echo    could not copy %%F - take a screenshot for your teacher. & pause & exit /b 1 )
-)
-if not exist "%ATM_HOME%\audio_to_md_auto.py" ( echo    the installed audio_to_md_auto.py is missing - take a screenshot for your teacher. & pause & exit /b 1 )
-(
-echo @echo off
-echo "%ATM_PY%" "%ATM_HOME%\audio_to_md_auto.py" %%*
-) > "%ATM_HOME%\audio-to-md.bat"
-
-rem Standing cloud consent: asked once, only while no consent file exists yet.
-if not exist "%ATM_HOME%\cloud-upload-approved" (
-    set "ATM_REPLY="
-    set /P "ATM_REPLY=May normal transcriptions upload to Groq first and fall back to local faster-whisper? [y/N] "
-    if /I "!ATM_REPLY!"=="Y" >"%ATM_HOME%\cloud-upload-approved" echo approved
-    if /I "!ATM_REPLY!"=="YES" >"%ATM_HOME%\cloud-upload-approved" echo approved
-)
-
-rem Keep a copy of the drop launcher beside the engine; nothing is placed on the desktop or in a project.
-if exist "%ATM_SKILL%\scripts\transcribe.bat" (
-    copy /Y "%ATM_SKILL%\scripts\transcribe.bat" "%ATM_HOME%\" >nul
-)
-
-echo.
-echo [4/4] Fetching the Whisper turbo speech model now (large-v3-turbo, roughly 1.5GB)...
-echo    This only happens once and takes a few minutes.
-"%ATM_PY%" -c "import faster_whisper as fw; fw.WhisperModel('%ATM_MODEL%', compute_type='int8', device='cpu'); print('   speech model is ready: %ATM_MODEL%')"
-if errorlevel 1 ( echo    the model did not finish downloading - probably the network; it will be fetched on first use. )
-
-echo.
-echo Checking the installation...
-"%ATM_PY%" -c "import av, ctranslate2, faster_whisper; print('   av, ctranslate2 and faster_whisper all import')"
-if errorlevel 1 ( echo    a core package does not import - take a screenshot for your teacher. & pause & exit /b 1 )
-"%ATM_PY%" "%ATM_HOME%\audio_to_md_auto.py" --help >nul
-if errorlevel 1 ( echo    audio_to_md_auto.py --help failed - take a screenshot for your teacher. & pause & exit /b 1 )
-if defined ATM_TMP rmdir /S /Q "%ATM_TMP%" >nul 2>nul
-
-echo    All checks passed.
-echo.
-echo ============================================================
-echo   Done.
-echo ============================================================
-echo.
-echo Two pieces make up the full setup, and you need both:
-echo.
-echo [1 - local engine] Finished just now by install.bat.
-echo    Easiest way to use it: drag an audio or video file ONTO this launcher and let go:
-echo    --^> scripts\transcribe.bat
-echo    Double-clicking the launcher by itself does not choose any file.
-echo    For material that must not be uploaded, run audio-to-md.bat --local-only "file" instead.
-echo.
-echo [2 - skill shared by the three agents]
-echo    1. Follow LazyPack Item 16 to set up the Codex, Claude and AntiGravity entry points.
-echo    2. Reload every agent you have installed.
-echo    3. Check that "audio-to-md" shows up in each agent's skill list.
-echo.
-pause
-exit /b 0
-
-rem Sets ATM_BASEPY and ATM_BASEVER the first time a candidate runs Python 3.9-3.14 that is not the
-rem Microsoft Store stub under WindowsApps. Empty output lines are skipped by for /f.
-:probe_python
-if defined ATM_BASEPY exit /b 0
-for /f "usebackq tokens=1 delims=|" %%v in (`%* -c "import sys; v=sys.version_info[:2]; p=sys.executable; good=(3,9) <= v <= (3,14) and 'WindowsApps' not in p; print('.'.join(map(str, v)) + '|' + p if good else '')" 2^>nul`) do (
-    set "ATM_BASEPY=%*"
-    set "ATM_BASEVER=%%v"
-)
-exit /b 0
+python3 - "{{SYNC_ROOT}}/skills/audio-to-md/scripts/install.bat" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819'
+import base64
+from pathlib import Path
+import sys
+payload = """QGVjaG8gb2ZmDQpjaGNwIDY1MDAxID5udWwgMj4mMQ0Kc2V0bG9jYWwgRW5hYmxlRGVsYXllZEV4
+cGFuc2lvbiBFbmFibGVFeHRlbnNpb25zDQpyZW0gUHVyZSBBU0NJSSBvbiBwdXJwb3NlOiBhIHpo
+LVRXIChCaWc1LCBEQkNTKSBjb25zb2xlIG1pc3JlYWRzIENoaW5lc2UgYnl0ZXMgaW5zaWRlIGEg
+LmJhdCBmaWxlLg0KcmVtIFBZVEhPTlVURjggYW5kIFBZVEhPTklPRU5DT0RJTkcga2VlcCB0aGUg
+cHl0aG9uIC1jIGNhbGxzIGJlbG93IGZyb20gY3Jhc2hpbmcgb24gY3AxMjUyIHdoZW4gdGhleSBw
+cmludCBDaGluZXNlLg0Kc2V0ICJQWVRIT05JT0VOQ09ESU5HPXV0Zi04Ig0Kc2V0ICJQWVRIT05V
+VEY4PTEiDQp0aXRsZSBhdWRpby10by1tZCBpbnN0YWxsZXIgdjEuNC4wDQoNCmVjaG8uDQplY2hv
+ID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09
+PT09PQ0KZWNobyAgIGF1ZGlvLXRvLW1kIGluc3RhbGxlciB2MS40LjANCmVjaG8gICByZWNvcmRp
+bmdzIGFuZCB2aWRlb3MgLV4+IHRyYW5zY3JpcHQga25vd2xlZGdlIGJhc2UNCmVjaG8gICAodHJp
+ZXMgR3JvcSBmaXJzdCwgZmFsbHMgYmFjayB0byBsb2NhbCBmYXN0ZXItd2hpc3BlcikNCmVjaG8g
+PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09
+PT09DQplY2hvLg0KDQpzZXQgIkFUTV9IT01FPSVVU0VSUFJPRklMRSVcLmF1ZGlvLXRvLW1kIg0K
+c2V0ICJBVE1fUFk9JUFUTV9IT01FJVx2ZW52XFNjcmlwdHNccHl0aG9uLmV4ZSINCnNldCAiQVRN
+X01PREVMPWxhcmdlLXYzLXR1cmJvIg0Kc2V0ICJBVE1fSEVSRT0lfmRwMCINCnNldCAiQVRNX1RN
+UD0iDQoNCnJlbSBMb2NhdGUgdGhlIHNraWxsIHJvb3QuIE5vcm1hbGx5IHRoaXMgZmlsZSBzaXRz
+IGluIHRoZSBza2lsbCdzIHNjcmlwdHMgZm9sZGVyOyBhbiBvbGRlciBwYWNrYWdlIGlzDQpyZW0g
+ZWl0aGVyIGFuIHVucGFja2VkIHNjcmlwdHMgZm9sZGVyIG9yIGEgZm9sZGVyIGhvbGRpbmcgc2tp
+bGwuemlwLg0Kc2V0ICJBVE1fU0tJTEw9JUFUTV9IRVJFJS4uIg0KaWYgbm90IGV4aXN0ICIlQVRN
+X1NLSUxMJVxTS0lMTC5tZCIgKA0KICAgIGlmIGV4aXN0ICIlQVRNX0hFUkUlYXVkaW9fdG9fbWQu
+cHkiICgNCiAgICAgICAgc2V0ICJBVE1fU0tJTEw9JUFUTV9IRVJFJSINCiAgICApIGVsc2UgKA0K
+ICAgICAgICBpZiBub3QgZXhpc3QgIiVBVE1fSEVSRSVza2lsbC56aXAiICgNCiAgICAgICAgICAg
+IGVjaG8gVGhlcmUgaXMgbm8gc2tpbGwuemlwIG5leHQgdG8gdGhpcyBpbnN0YWxsZXIuIFVucGFj
+ayB0aGUgY29tcGxldGUgcGFja2FnZSBhbmQgdHJ5IGFnYWluLg0KICAgICAgICAgICAgcGF1c2Ug
+JiBleGl0IC9iIDENCiAgICAgICAgKQ0KICAgICAgICBzZXQgIkFUTV9UTVA9JVRFTVAlXGF1ZGlv
+LXRvLW1kLXVucGFjay0lUkFORE9NJSVSQU5ET00lIg0KICAgICAgICBzZXQgIkFUTV9aSVBGSUxF
+PSVBVE1fSEVSRSVza2lsbC56aXAiDQogICAgICAgIHNldCAiQVRNX1VOUEFDSz0hQVRNX1RNUCEi
+DQogICAgICAgIGVjaG8gW3ByZXBdIHVucGFja2luZyBza2lsbC56aXAuLi4NCiAgICAgICAgcG93
+ZXJzaGVsbCAtRXhlY3V0aW9uUG9saWN5IEJ5cGFzcyAtTm9Qcm9maWxlIC1Db21tYW5kICJFeHBh
+bmQtQXJjaGl2ZSAtRm9yY2UgLURlc3RpbmF0aW9uUGF0aCAkZW52OkFUTV9VTlBBQ0sgLUxpdGVy
+YWxQYXRoICRlbnY6QVRNX1pJUEZJTEUiID5udWwNCiAgICAgICAgaWYgZXJyb3JsZXZlbCAxICgg
+ZWNobyBDb3VsZCBub3QgdW5wYWNrIHNraWxsLnppcC4gVW5wYWNrIHRoZSBjb21wbGV0ZSBwYWNr
+YWdlIGJ5IGhhbmQgZmlyc3QuICYgcGF1c2UgJiBleGl0IC9iIDEgKQ0KICAgICAgICBzZXQgIkFU
+TV9TS0lMTD0hQVRNX1RNUCFcc2tpbGwiDQogICAgKQ0KKQ0KaWYgbm90IGV4aXN0ICIlQVRNX1NL
+SUxMJVxzY3JpcHRzXHJlcXVpcmVtZW50cy50eHQiICgNCiAgICBlY2hvIFRoZSBwYWNrYWdlIGlz
+IGluY29tcGxldGU6ICIlQVRNX1NLSUxMJVxzY3JpcHRzXHJlcXVpcmVtZW50cy50eHQiIGlzIG1p
+c3NpbmcuDQogICAgcGF1c2UgJiBleGl0IC9iIDENCikNCg0KZWNobyBbMS80XSBMb29raW5nIGZv
+ciBhIHVzYWJsZSBQeXRob24uLi4NCnNldCAiQVRNX0JBU0VQWT0iDQpzZXQgIkFUTV9CQVNFVkVS
+PSINCnNldCAiQVRNX1BZVVJMPWh0dHBzOi8vd3d3LnB5dGhvbi5vcmcvZG93bmxvYWRzLyINCnJl
+bSBUcnkgdGhlIHN0ZWFkaWVzdCAzLjEyIGZpcnN0LCB0aGVuIGRvd24gdG8gMy45LCB0aGVuIHRo
+ZSBuZXdlciAzLjE0IGFuZCAzLjEzLCBhbmQgcGxhaW4gbmFtZXMgbGFzdC4NCmZvciAlJUMgaW4g
+KCJweSAtMy4xMiIgInB5IC0zLjExIiAicHkgLTMuMTAiICJweSAtMy45IiAicHkgLTMuMTQiICJw
+eSAtMy4xMyIgInB5IC0zIiAicHl0aG9uIiAicHl0aG9uMyIpIGRvIGNhbGwgOnByb2JlX3B5dGhv
+biAlJX5DDQppZiAiJUFUTV9CQVNFUFklIj09IiIgKA0KICAgIGVjaG8gTm8gdXNhYmxlIFB5dGhv
+biB3YXMgZm91bmQuIEluc3RhbGwgUHl0aG9uIDMuMTIgZnJvbSAlQVRNX1BZVVJMJQ0KICAgIGVj
+aG8gRHVyaW5nIHNldHVwLCB0aWNrICJBZGQgUHl0aG9uIHRvIFBBVEgiOyB0aGVuIG9wZW4gYSBu
+ZXcgd2luZG93IGFuZCBydW4gdGhpcyBpbnN0YWxsZXIgYWdhaW4uDQogICAgc3RhcnQgJUFUTV9Q
+WVVSTCUNCiAgICBwYXVzZSAmIGV4aXQgL2IgMQ0KKQ0KZWNobyAgICBVc2luZyBQeXRob24gJUFU
+TV9CQVNFVkVSJTogJUFUTV9CQVNFUFklDQoNCmVjaG8uDQplY2hvIFsyLzRdIFByZXBhcmluZyB0
+aGUgdmlydHVhbCBlbnZpcm9ubWVudC4uLg0KaWYgbm90IGV4aXN0ICIlQVRNX0hPTUUlIiBta2Rp
+ciAiJUFUTV9IT01FJSINCmlmIGV4aXN0ICIlQVRNX1BZJSIgKA0KICAgICIlQVRNX1BZJSIgLWMg
+ImltcG9ydCBzeXM7IHN5cy5leGl0KG5vdCAoMyw5KSA8PSBzeXMudmVyc2lvbl9pbmZvWzoyXSA8
+PSAoMywxNCkpIiA+bnVsIDI+bnVsDQogICAgaWYgZXJyb3JsZXZlbCAxICggZWNobyAgICBleGlz
+dGluZyBlbnZpcm9ubWVudCBpcyB1bnVzYWJsZSwgcmVidWlsZGluZy4uLiAmIHJtZGlyIC9TIC9R
+ICIlQVRNX0hPTUUlXHZlbnYiID5udWwgMj5udWwgKSBlbHNlICggZWNobyAgICBleGlzdGluZyBl
+bnZpcm9ubWVudCBrZXB0ICkNCikNCmlmIG5vdCBleGlzdCAiJUFUTV9QWSUiICgNCiAgICAlQVRN
+X0JBU0VQWSUgLW0gdmVudiAiJUFUTV9IT01FJVx2ZW52Ig0KICAgIGlmIGVycm9ybGV2ZWwgMSAo
+IGVjaG8gICAgY291bGQgbm90IGNyZWF0ZSB0aGUgdmlydHVhbCBlbnZpcm9ubWVudCAtIHRha2Ug
+YSBzY3JlZW5zaG90IGZvciB5b3VyIHRlYWNoZXIuICYgcGF1c2UgJiBleGl0IC9iIDEgKQ0KKQ0K
+DQplY2hvLg0KZWNobyBbMy80XSBJbnN0YWxsaW5nIGZhc3Rlci13aGlzcGVyIGFuZCBpdHMgZGVj
+b2RlcnMgKGFib3V0IDEtMyBtaW51dGVzKS4uLg0KIiVBVE1fUFklIiAtbSBwaXAgaW5zdGFsbCAt
+LXVwZ3JhZGUgcGlwIC1xDQoiJUFUTV9QWSUiIC1tIHBpcCBpbnN0YWxsIC0tdXBncmFkZSAtciAi
+JUFUTV9TS0lMTCVcc2NyaXB0c1xyZXF1aXJlbWVudHMudHh0IiAtcQ0KaWYgZXJyb3JsZXZlbCAx
+ICggZWNobyAgICBwYWNrYWdlIGluc3RhbGwgZmFpbGVkIC0gdGFrZSBhIHNjcmVlbnNob3QgZm9y
+IHlvdXIgdGVhY2hlci4gJiBwYXVzZSAmIGV4aXQgL2IgMSApDQplY2hvICAgIHBhY2thZ2VzIGFy
+ZSBpbiBwbGFjZQ0KcmVtIE9wdGlvbmFsOiBkcmFnLWFuZC1kcm9wIGZvciB0aGUgcGlja2VyIHdp
+bmRvdy4gQSBmYWlsdXJlIG9ubHkgbG9zZXMgZHJhZ2dpbmc7IHRoZSBidXR0b25zIHN0aWxsIHdv
+cmsuDQppZiBleGlzdCAiJUFUTV9TS0lMTCVcc2NyaXB0c1xyZXF1aXJlbWVudHMtZG5kLnR4dCIg
+IiVBVE1fUFklIiAtbSBwaXAgaW5zdGFsbCAtLXVwZ3JhZGUgLXEgLXIgIiVBVE1fU0tJTEwlXHNj
+cmlwdHNccmVxdWlyZW1lbnRzLWRuZC50eHQiDQppZiBlcnJvcmxldmVsIDEgZWNobyAgICB0aGUg
+b3B0aW9uYWwgZHJhZy1hbmQtZHJvcCBwYWNrYWdlIGRpZCBub3QgaW5zdGFsbDsgdGhlIHBpY2tl
+ciBidXR0b25zIHN0aWxsIHdvcmsuDQp2ZXIgPm51bA0KDQpyZW0gV2luZG93cyBrZWVwcyBjb3Bp
+ZXMgb2YgdGhlIHNjcmlwdHMgbmV4dCB0byB0aGUgZW5naW5lLiBhdWRpb190b19tZC5weSBhbmQg
+YXVkaW9fdG9fbWRfZ3JvcS5weSBib3RoDQpyZW0gaW1wb3J0IGF1ZGlvX3RvX21kX3NwbGl0LnB5
+LCBzbyBpdCBoYXMgdG8gYmUgY29waWVkIGFzIHdlbGwuDQpmb3IgJSVGIGluIChhdWRpb190b19t
+ZC5weSBhdWRpb190b19tZF9ncm9xLnB5IGF1ZGlvX3RvX21kX2F1dG8ucHkgYXVkaW9fdG9fbWRf
+c3BsaXQucHkgY2hlY2tfcHJvb2ZyZWFkLnB5IHJlcXVpcmVtZW50cy50eHQpIGRvICgNCiAgICBj
+b3B5IC9ZICIlQVRNX1NLSUxMJVxzY3JpcHRzXCUlRiIgIiVBVE1fSE9NRSVcIiA+bnVsDQogICAg
+aWYgZXJyb3JsZXZlbCAxICggZWNobyAgICBjb3VsZCBub3QgY29weSAlJUYgLSB0YWtlIGEgc2Ny
+ZWVuc2hvdCBmb3IgeW91ciB0ZWFjaGVyLiAmIHBhdXNlICYgZXhpdCAvYiAxICkNCikNCmlmIG5v
+dCBleGlzdCAiJUFUTV9IT01FJVxhdWRpb190b19tZF9hdXRvLnB5IiAoIGVjaG8gICAgdGhlIGlu
+c3RhbGxlZCBhdWRpb190b19tZF9hdXRvLnB5IGlzIG1pc3NpbmcgLSB0YWtlIGEgc2NyZWVuc2hv
+dCBmb3IgeW91ciB0ZWFjaGVyLiAmIHBhdXNlICYgZXhpdCAvYiAxICkNCigNCmVjaG8gQGVjaG8g
+b2ZmDQplY2hvICIlQVRNX1BZJSIgIiVBVE1fSE9NRSVcYXVkaW9fdG9fbWRfYXV0by5weSIgJSUq
+DQopID4gIiVBVE1fSE9NRSVcYXVkaW8tdG8tbWQuYmF0Ig0KDQpyZW0gU3RhbmRpbmcgY2xvdWQg
+Y29uc2VudDogYXNrZWQgb25jZSwgb25seSB3aGlsZSBubyBjb25zZW50IGZpbGUgZXhpc3RzIHll
+dC4NCmlmIG5vdCBleGlzdCAiJUFUTV9IT01FJVxjbG91ZC11cGxvYWQtYXBwcm92ZWQiICgNCiAg
+ICBzZXQgIkFUTV9SRVBMWT0iDQogICAgc2V0IC9QICJBVE1fUkVQTFk9TWF5IG5vcm1hbCB0cmFu
+c2NyaXB0aW9ucyB1cGxvYWQgdG8gR3JvcSBmaXJzdCBhbmQgZmFsbCBiYWNrIHRvIGxvY2FsIGZh
+c3Rlci13aGlzcGVyPyBbeS9OXSAiDQogICAgaWYgL0kgIiFBVE1fUkVQTFkhIj09IlkiID4iJUFU
+TV9IT01FJVxjbG91ZC11cGxvYWQtYXBwcm92ZWQiIGVjaG8gYXBwcm92ZWQNCiAgICBpZiAvSSAi
+IUFUTV9SRVBMWSEiPT0iWUVTIiA+IiVBVE1fSE9NRSVcY2xvdWQtdXBsb2FkLWFwcHJvdmVkIiBl
+Y2hvIGFwcHJvdmVkDQopDQoNCnJlbSBLZWVwIGEgY29weSBvZiB0aGUgZHJvcCBsYXVuY2hlciBi
+ZXNpZGUgdGhlIGVuZ2luZTsgbm90aGluZyBpcyBwbGFjZWQgb24gdGhlIGRlc2t0b3Agb3IgaW4g
+YSBwcm9qZWN0Lg0KaWYgZXhpc3QgIiVBVE1fU0tJTEwlXHNjcmlwdHNcdHJhbnNjcmliZS5iYXQi
+ICgNCiAgICBjb3B5IC9ZICIlQVRNX1NLSUxMJVxzY3JpcHRzXHRyYW5zY3JpYmUuYmF0IiAiJUFU
+TV9IT01FJVwiID5udWwNCikNCg0KZWNoby4NCmVjaG8gWzQvNF0gRmV0Y2hpbmcgdGhlIFdoaXNw
+ZXIgdHVyYm8gc3BlZWNoIG1vZGVsIG5vdyAobGFyZ2UtdjMtdHVyYm8sIHJvdWdobHkgMS41R0Ip
+Li4uDQplY2hvICAgIFRoaXMgb25seSBoYXBwZW5zIG9uY2UgYW5kIHRha2VzIGEgZmV3IG1pbnV0
+ZXMuDQoiJUFUTV9QWSUiIC1jICJpbXBvcnQgZmFzdGVyX3doaXNwZXIgYXMgZnc7IGZ3LldoaXNw
+ZXJNb2RlbCgnJUFUTV9NT0RFTCUnLCBjb21wdXRlX3R5cGU9J2ludDgnLCBkZXZpY2U9J2NwdScp
+OyBwcmludCgnICAgc3BlZWNoIG1vZGVsIGlzIHJlYWR5OiAlQVRNX01PREVMJScpIg0KaWYgZXJy
+b3JsZXZlbCAxICggZWNobyAgICB0aGUgbW9kZWwgZGlkIG5vdCBmaW5pc2ggZG93bmxvYWRpbmcg
+LSBwcm9iYWJseSB0aGUgbmV0d29yazsgaXQgd2lsbCBiZSBmZXRjaGVkIG9uIGZpcnN0IHVzZS4g
+KQ0KDQplY2hvLg0KZWNobyBDaGVja2luZyB0aGUgaW5zdGFsbGF0aW9uLi4uDQoiJUFUTV9QWSUi
+IC1jICJpbXBvcnQgYXYsIGN0cmFuc2xhdGUyLCBmYXN0ZXJfd2hpc3BlcjsgcHJpbnQoJyAgIGF2
+LCBjdHJhbnNsYXRlMiBhbmQgZmFzdGVyX3doaXNwZXIgYWxsIGltcG9ydCcpIg0KaWYgZXJyb3Js
+ZXZlbCAxICggZWNobyAgICBhIGNvcmUgcGFja2FnZSBkb2VzIG5vdCBpbXBvcnQgLSB0YWtlIGEg
+c2NyZWVuc2hvdCBmb3IgeW91ciB0ZWFjaGVyLiAmIHBhdXNlICYgZXhpdCAvYiAxICkNCiIlQVRN
+X1BZJSIgIiVBVE1fSE9NRSVcYXVkaW9fdG9fbWRfYXV0by5weSIgLS1oZWxwID5udWwNCmlmIGVy
+cm9ybGV2ZWwgMSAoIGVjaG8gICAgYXVkaW9fdG9fbWRfYXV0by5weSAtLWhlbHAgZmFpbGVkIC0g
+dGFrZSBhIHNjcmVlbnNob3QgZm9yIHlvdXIgdGVhY2hlci4gJiBwYXVzZSAmIGV4aXQgL2IgMSAp
+DQppZiBkZWZpbmVkIEFUTV9UTVAgcm1kaXIgL1MgL1EgIiVBVE1fVE1QJSIgPm51bCAyPm51bA0K
+DQplY2hvICAgIEFsbCBjaGVja3MgcGFzc2VkLg0KZWNoby4NCmVjaG8gPT09PT09PT09PT09PT09
+PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09DQplY2hvICAgRG9u
+ZS4NCmVjaG8gPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09
+PT09PT09PT09PT09DQplY2hvLg0KZWNobyBUd28gcGllY2VzIG1ha2UgdXAgdGhlIGZ1bGwgc2V0
+dXAsIGFuZCB5b3UgbmVlZCBib3RoOg0KZWNoby4NCmVjaG8gWzEgLSBsb2NhbCBlbmdpbmVdIEZp
+bmlzaGVkIGp1c3Qgbm93IGJ5IGluc3RhbGwuYmF0Lg0KZWNobyAgICBFYXNpZXN0IHdheSB0byB1
+c2UgaXQ6IGRyYWcgYW4gYXVkaW8gb3IgdmlkZW8gZmlsZSBPTlRPIHRoaXMgbGF1bmNoZXIgYW5k
+IGxldCBnbzoNCmVjaG8gICAgLS1ePiBzY3JpcHRzXHRyYW5zY3JpYmUuYmF0DQplY2hvICAgIERv
+dWJsZS1jbGlja2luZyB0aGUgbGF1bmNoZXIgYnkgaXRzZWxmIGRvZXMgbm90IGNob29zZSBhbnkg
+ZmlsZS4NCmVjaG8gICAgRm9yIG1hdGVyaWFsIHRoYXQgbXVzdCBub3QgYmUgdXBsb2FkZWQsIHJ1
+biBhdWRpby10by1tZC5iYXQgLS1sb2NhbC1vbmx5ICJmaWxlIiBpbnN0ZWFkLg0KZWNoby4NCmVj
+aG8gWzIgLSBza2lsbCBzaGFyZWQgYnkgdGhlIHRocmVlIGFnZW50c10NCmVjaG8gICAgMS4gRm9s
+bG93IExhenlQYWNrIEl0ZW0gMTYgdG8gc2V0IHVwIHRoZSBDb2RleCwgQ2xhdWRlIGFuZCBBbnRp
+R3Jhdml0eSBlbnRyeSBwb2ludHMuDQplY2hvICAgIDIuIFJlbG9hZCBldmVyeSBhZ2VudCB5b3Ug
+aGF2ZSBpbnN0YWxsZWQuDQplY2hvICAgIDMuIENoZWNrIHRoYXQgImF1ZGlvLXRvLW1kIiBzaG93
+cyB1cCBpbiBlYWNoIGFnZW50J3Mgc2tpbGwgbGlzdC4NCmVjaG8uDQpwYXVzZQ0KZXhpdCAvYiAw
+DQoNCnJlbSBTZXRzIEFUTV9CQVNFUFkgYW5kIEFUTV9CQVNFVkVSIHRoZSBmaXJzdCB0aW1lIGEg
+Y2FuZGlkYXRlIHJ1bnMgUHl0aG9uIDMuOS0zLjE0IHRoYXQgaXMgbm90IHRoZQ0KcmVtIE1pY3Jv
+c29mdCBTdG9yZSBzdHViIHVuZGVyIFdpbmRvd3NBcHBzLiBFbXB0eSBvdXRwdXQgbGluZXMgYXJl
+IHNraXBwZWQgYnkgZm9yIC9mLg0KOnByb2JlX3B5dGhvbg0KaWYgZGVmaW5lZCBBVE1fQkFTRVBZ
+IGV4aXQgL2IgMA0KZm9yIC9mICJ1c2ViYWNrcSB0b2tlbnM9MSBkZWxpbXM9fCIgJSV2IGluIChg
+JSogLWMgImltcG9ydCBzeXM7IHY9c3lzLnZlcnNpb25faW5mb1s6Ml07IHA9c3lzLmV4ZWN1dGFi
+bGU7IGdvb2Q9KDMsOSkgPD0gdiA8PSAoMywxNCkgYW5kICdXaW5kb3dzQXBwcycgbm90IGluIHA7
+IHByaW50KCcuJy5qb2luKG1hcChzdHIsIHYpKSArICd8JyArIHAgaWYgZ29vZCBlbHNlICcnKSIg
+Ml4+bnVsYCkgZG8gKA0KICAgIHNldCAiQVRNX0JBU0VQWT0lKiINCiAgICBzZXQgIkFUTV9CQVNF
+VkVSPSUldiINCikNCmV4aXQgL2IgMA0K"""
+Path(sys.argv[1]).write_bytes(base64.b64decode(payload))
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_INSTALL_BAT_63EC789819
 
 # audio-to-md/scripts/install.sh
@@ -3314,101 +3292,69 @@ AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_REQUIREMENTS_TXT_7A3CE58E94
 
 # audio-to-md/scripts/transcribe.bat
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/transcribe.bat")"
-cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/transcribe.bat" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_TRANSCRIBE_BAT_5D0AEA4413'
-@echo off
-chcp 65001 >nul 2>&1
-rem This launcher has to stay pure ASCII. A zh-TW console (Big5, a DBCS codepage) decodes the
-rem .bat with the system codepage, the multibyte sequences then desync line parsing and commands
-rem come out chopped (setlocal turns into "tlocal", echo into "ho" and so on). The Chinese
-rem guidance is printed by the Python scripts in UTF-8 instead; the chcp 65001 line above exists
-rem only so that their output shows correctly. Do not add any non-ASCII text to this file.
-setlocal EnableExtensions
-title audio-to-md drop launcher
-
-set "ATM_HOME=%USERPROFILE%\.audio-to-md"
-set "ATM_PY=%ATM_HOME%\venv\Scripts\python.exe"
-set "ATM_LOG=%ATM_HOME%\last_run.log"
->"%ATM_LOG%" echo [start] %DATE% %TIME% first="%~1" 2>nul
-set "N_OK=0"
-set "N_BAD=0"
-
-if not exist "%ATM_PY%" (
-    call :note "[error] engine-missing" "%ATM_PY%"
-    echo.
-    echo The local engine is missing: %ATM_HOME%
-    echo Run install.bat once, then drop your files on this launcher again.
-    echo.
-    pause
-    exit /b 1
-)
-
-if "%~1"=="" (
-    >>"%ATM_LOG%" echo [info] no file dropped 2>nul
-    echo.
-    echo Usage: drop one or more audio or video files onto this .bat icon and let go.
-    echo Opening it with a double-click hands it no file to work on.
-    echo.
-    pause
-    exit /b 0
-)
-
-:next_file
-if "%~1"=="" goto summary
-call :note "[file]" "%~nx1"
-echo.
-echo ============================================================
-call :say "Now transcribing" "%~nx1"
-echo (The first local run downloads a speech model of about 1.5GB, so it takes a while.)
-echo ============================================================
-rem The folder from %~dp1 always ends in a backslash. Given as -o "C:\dir\" the final \" counts
-rem as an escaped quote under the Windows C runtime rules and Python gets a broken path, so the
-rem last character is removed first.
-set "OUTDIR=%~dp1"
-if "%OUTDIR:~-1%"=="\" set "OUTDIR=%OUTDIR:~0,-1%"
-"%ATM_PY%" "%ATM_HOME%\audio_to_md_auto.py" "%~1" -o "%OUTDIR%"
-if errorlevel 1 (
-    call :note "[fail]" "%~nx1"
-    call :say "[X] FAILED" "%~nx1"
-    set /a N_BAD+=1
-) else (
-    call :note "[ok]" "%~nx1"
-    call :say "[OK] finished" "%~nx1"
-    set /a N_OK+=1
-    start "" "%OUTDIR%"
-)
-shift
-goto next_file
-
-:summary
->>"%ATM_LOG%" echo [done] DONE=%N_OK% FAIL=%N_BAD% 2>nul
-echo.
-echo ------------------------------------------------------------
-if %N_BAD% gtr 0 (
-    echo Finished %N_OK%, failed %N_BAD%. Take a screenshot of this window for your teacher.
-    echo Log file: %ATM_LOG%
-) else (
-    echo Everything finished ^(%N_OK% file^(s^)^).
-)
-echo Each transcript .md is written beside its original file.
-echo Next: hand that .md to the current Codex, Claude or AntiGravity agent for Phase 2.
-echo ------------------------------------------------------------
-echo.
-pause
-exit /b 0
-
-rem -- print a label and a file name; delayed expansion keeps names with shell metacharacters intact --
-:say
-setlocal EnableDelayedExpansion
-set "say_label=%~1"
-set "say_name=%~2"
-echo !say_label!: !say_name!
-endlocal
-goto :eof
-
-rem -- add one line to last_run.log; callers quote the name, so this also works inside parenthesised blocks --
-:note
->>"%ATM_LOG%" echo %~1 %~2 2>nul
-goto :eof
+python3 - "{{SYNC_ROOT}}/skills/audio-to-md/scripts/transcribe.bat" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_TRANSCRIBE_BAT_5D0AEA4413'
+import base64
+from pathlib import Path
+import sys
+payload = """QGVjaG8gb2ZmDQpjaGNwIDY1MDAxID5udWwgMj4mMQ0KcmVtIFRoaXMgbGF1bmNoZXIgaGFzIHRv
+IHN0YXkgcHVyZSBBU0NJSS4gQSB6aC1UVyBjb25zb2xlIChCaWc1LCBhIERCQ1MgY29kZXBhZ2Up
+IGRlY29kZXMgdGhlDQpyZW0gLmJhdCB3aXRoIHRoZSBzeXN0ZW0gY29kZXBhZ2UsIHRoZSBtdWx0
+aWJ5dGUgc2VxdWVuY2VzIHRoZW4gZGVzeW5jIGxpbmUgcGFyc2luZyBhbmQgY29tbWFuZHMNCnJl
+bSBjb21lIG91dCBjaG9wcGVkIChzZXRsb2NhbCB0dXJucyBpbnRvICJ0bG9jYWwiLCBlY2hvIGlu
+dG8gImhvIiBhbmQgc28gb24pLiBUaGUgQ2hpbmVzZQ0KcmVtIGd1aWRhbmNlIGlzIHByaW50ZWQg
+YnkgdGhlIFB5dGhvbiBzY3JpcHRzIGluIFVURi04IGluc3RlYWQ7IHRoZSBjaGNwIDY1MDAxIGxp
+bmUgYWJvdmUgZXhpc3RzDQpyZW0gb25seSBzbyB0aGF0IHRoZWlyIG91dHB1dCBzaG93cyBjb3Jy
+ZWN0bHkuIERvIG5vdCBhZGQgYW55IG5vbi1BU0NJSSB0ZXh0IHRvIHRoaXMgZmlsZS4NCnNldGxv
+Y2FsIEVuYWJsZUV4dGVuc2lvbnMNCnRpdGxlIGF1ZGlvLXRvLW1kIGRyb3AgbGF1bmNoZXINCg0K
+c2V0ICJBVE1fSE9NRT0lVVNFUlBST0ZJTEUlXC5hdWRpby10by1tZCINCnNldCAiQVRNX1BZPSVB
+VE1fSE9NRSVcdmVudlxTY3JpcHRzXHB5dGhvbi5leGUiDQpzZXQgIkFUTV9MT0c9JUFUTV9IT01F
+JVxsYXN0X3J1bi5sb2ciDQo+IiVBVE1fTE9HJSIgZWNobyBbc3RhcnRdICVEQVRFJSAlVElNRSUg
+Zmlyc3Q9IiV+MSIgMj5udWwNCnNldCAiTl9PSz0wIg0Kc2V0ICJOX0JBRD0wIg0KDQppZiBub3Qg
+ZXhpc3QgIiVBVE1fUFklIiAoDQogICAgY2FsbCA6bm90ZSAiW2Vycm9yXSBlbmdpbmUtbWlzc2lu
+ZyIgIiVBVE1fUFklIg0KICAgIGVjaG8uDQogICAgZWNobyBUaGUgbG9jYWwgZW5naW5lIGlzIG1p
+c3Npbmc6ICIlQVRNX0hPTUUlIg0KICAgIGVjaG8gUnVuIGluc3RhbGwuYmF0IG9uY2UsIHRoZW4g
+ZHJvcCB5b3VyIGZpbGVzIG9uIHRoaXMgbGF1bmNoZXIgYWdhaW4uDQogICAgZWNoby4NCiAgICBw
+YXVzZQ0KICAgIGV4aXQgL2IgMQ0KKQ0KDQppZiAiJX4xIj09IiIgKA0KICAgID4+IiVBVE1fTE9H
+JSIgZWNobyBbaW5mb10gbm8gZmlsZSBkcm9wcGVkIDI+bnVsDQogICAgZWNoby4NCiAgICBlY2hv
+IFVzYWdlOiBkcm9wIG9uZSBvciBtb3JlIGF1ZGlvIG9yIHZpZGVvIGZpbGVzIG9udG8gdGhpcyAu
+YmF0IGljb24gYW5kIGxldCBnby4NCiAgICBlY2hvIE9wZW5pbmcgaXQgd2l0aCBhIGRvdWJsZS1j
+bGljayBoYW5kcyBpdCBubyBmaWxlIHRvIHdvcmsgb24uDQogICAgZWNoby4NCiAgICBwYXVzZQ0K
+ICAgIGV4aXQgL2IgMA0KKQ0KDQo6bmV4dF9maWxlDQppZiAiJX4xIj09IiIgZ290byBzdW1tYXJ5
+DQpjYWxsIDpub3RlICJbZmlsZV0iICIlfm54MSINCmVjaG8uDQplY2hvID09PT09PT09PT09PT09
+PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQ0KY2FsbCA6c2F5
+ICJOb3cgdHJhbnNjcmliaW5nIiAiJX5ueDEiDQplY2hvIChUaGUgZmlyc3QgbG9jYWwgcnVuIGRv
+d25sb2FkcyBhIHNwZWVjaCBtb2RlbCBvZiBhYm91dCAxLjVHQiwgc28gaXQgdGFrZXMgYSB3aGls
+ZS4pDQplY2hvID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09
+PT09PT09PT09PT09PQ0KcmVtIFRoZSBmb2xkZXIgZnJvbSAlfmRwMSBhbHdheXMgZW5kcyBpbiBh
+IGJhY2tzbGFzaC4gR2l2ZW4gYXMgLW8gIkM6XGRpclwiIHRoZSBmaW5hbCBcIiBjb3VudHMNCnJl
+bSBhcyBhbiBlc2NhcGVkIHF1b3RlIHVuZGVyIHRoZSBXaW5kb3dzIEMgcnVudGltZSBydWxlcyBh
+bmQgUHl0aG9uIGdldHMgYSBicm9rZW4gcGF0aCwgc28gdGhlDQpyZW0gbGFzdCBjaGFyYWN0ZXIg
+aXMgcmVtb3ZlZCBmaXJzdC4NCnNldCAiT1VURElSPSV+ZHAxIg0KaWYgIiVPVVRESVI6fi0xJSI9
+PSJcIiBzZXQgIk9VVERJUj0lT1VURElSOn4wLC0xJSINCiIlQVRNX1BZJSIgIiVBVE1fSE9NRSVc
+YXVkaW9fdG9fbWRfYXV0by5weSIgIiV+MSIgLW8gIiVPVVRESVIlIg0KaWYgZXJyb3JsZXZlbCAx
+ICgNCiAgICBjYWxsIDpub3RlICJbZmFpbF0iICIlfm54MSINCiAgICBjYWxsIDpzYXkgIltYXSBG
+QUlMRUQiICIlfm54MSINCiAgICBzZXQgL2EgTl9CQUQrPTENCikgZWxzZSAoDQogICAgY2FsbCA6
+bm90ZSAiW29rXSIgIiV+bngxIg0KICAgIGNhbGwgOnNheSAiW09LXSBmaW5pc2hlZCIgIiV+bngx
+Ig0KICAgIHNldCAvYSBOX09LKz0xDQogICAgc3RhcnQgIiIgIiVPVVRESVIlIg0KKQ0Kc2hpZnQN
+CmdvdG8gbmV4dF9maWxlDQoNCjpzdW1tYXJ5DQo+PiIlQVRNX0xPRyUiIGVjaG8gW2RvbmVdIERP
+TkU9JU5fT0slIEZBSUw9JU5fQkFEJSAyPm51bA0KZWNoby4NCmVjaG8gLS0tLS0tLS0tLS0tLS0t
+LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tDQppZiAlTl9CQUQl
+IGd0ciAwICgNCiAgICBlY2hvIEZpbmlzaGVkICVOX09LJSwgZmFpbGVkICVOX0JBRCUuIFRha2Ug
+YSBzY3JlZW5zaG90IG9mIHRoaXMgd2luZG93IGZvciB5b3VyIHRlYWNoZXIuDQogICAgZWNobyBM
+b2cgZmlsZTogIiVBVE1fTE9HJSINCikgZWxzZSAoDQogICAgZWNobyBFdmVyeXRoaW5nIGZpbmlz
+aGVkIF4oJU5fT0slIGZpbGVeKHNeKV4pLg0KKQ0KZWNobyBFYWNoIHRyYW5zY3JpcHQgLm1kIGlz
+IHdyaXR0ZW4gYmVzaWRlIGl0cyBvcmlnaW5hbCBmaWxlLg0KZWNobyBOZXh0OiBoYW5kIHRoYXQg
+Lm1kIHRvIHRoZSBjdXJyZW50IENvZGV4LCBDbGF1ZGUgb3IgQW50aUdyYXZpdHkgYWdlbnQgZm9y
+IFBoYXNlIDIuDQplY2hvIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t
+LS0tLS0tLS0tLS0tLS0tLS0tLQ0KZWNoby4NCnBhdXNlDQpleGl0IC9iIDANCg0KcmVtIC0tIHBy
+aW50IGEgbGFiZWwgYW5kIGEgZmlsZSBuYW1lOyBkZWxheWVkIGV4cGFuc2lvbiBrZWVwcyBuYW1l
+cyB3aXRoIHNoZWxsIG1ldGFjaGFyYWN0ZXJzIGludGFjdCAtLQ0KOnNheQ0Kc2V0bG9jYWwgRW5h
+YmxlRGVsYXllZEV4cGFuc2lvbg0Kc2V0ICJzYXlfbGFiZWw9JX4xIg0Kc2V0ICJzYXlfbmFtZT0l
+fjIiDQplY2hvICFzYXlfbGFiZWwhOiAhc2F5X25hbWUhDQplbmRsb2NhbA0KZ290byA6ZW9mDQoN
+CnJlbSAtLSBhZGQgb25lIGxpbmUgdG8gbGFzdF9ydW4ubG9nOyBjYWxsZXJzIHF1b3RlIHRoZSBu
+YW1lLCBzbyB0aGlzIGFsc28gd29ya3MgaW5zaWRlIHBhcmVudGhlc2lzZWQgYmxvY2tzIC0tDQo6
+bm90ZQ0KPj4iJUFUTV9MT0clIiBlY2hvICV+MSAlfjIgMj5udWwNCmdvdG8gOmVvZg0K"""
+Path(sys.argv[1]).write_bytes(base64.b64decode(payload))
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_TRANSCRIBE_BAT_5D0AEA4413
 
 # audio-to-md/scripts/transcribe.command

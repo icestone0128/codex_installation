@@ -1293,7 +1293,8 @@ def html_problems(page: str) -> list[str]:
     if not body.endswith("</html>"):
         problems.append("HTML 最後應以 </html> 收尾")
     for opener in ("<html", "<head", "<body"):
-        seen = page.count(opener)
+        # 只算真正的這個標籤：後面要接空白、> 或 /，否則 <header> 也會被當成 <head
+        seen = len(re.findall(re.escape(opener) + r"(?=[\s>/])", page))
         if seen != 1:
             problems.append(f"{opener}> 應該剛好出現一次，實際 {seen} 次")
     if 'charset="UTF-8"' not in page and "charset=UTF-8" not in page:
