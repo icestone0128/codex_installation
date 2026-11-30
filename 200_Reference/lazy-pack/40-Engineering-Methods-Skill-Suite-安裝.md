@@ -460,7 +460,7 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. |
 | `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. |
 | `prototype` | `skills/engineering/prototype` | engineering | model | Moves `LOGIC.md` (single-file HTML state prototype) and `UI.md` under `references/`; gates throwaway branch/commit creation. |
-| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference (literature workflow from another upstream, see `knowledge/upstream-sources.md`) and its local citation checker `scripts/check_citations.py` with `tests/`; adds three-Agent delegation fallback. Upstream refreshes keep these local files. |
+| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference (literature workflow from another upstream, see `knowledge/upstream-sources.md`) and its local citation checker `scripts/check_citations.py` with `tests/`; adds three-Agent delegation fallback. The description also triggers on scholarly-paper searches (找文獻、查論文, Arry 2026-11-30) so literature requests reach the citation workflow. Upstream refreshes keep these local files and the description. |
 | `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. Follows upstream's method: read the session's primary sources (adapter paths for all three agents), check the repo's existing guardrails first, push mechanical rules into checks, look for hidden dependencies between files, reviewer rules to remove or clarify and `AGENTS.md` instructions that belong in standards or checks, and present candidates most severe first. Codex sessions stored as `.jsonl.zst` are read through `zstd -dc`. Local addition: each candidate carries one recommended fix, and only the ones the user approves are applied, with backup and diff for rule-file edits. |
 | `tdd` | `skills/engineering/tdd` | engineering | model | Moves `tests.md` and `mocking.md` under `references/`; notes what each proposed seam catches and misses. |
 | `to-spec` | `skills/engineering/to-spec` | engineering | user | Routes setup to `$setup-engineering-methods`; confirms external tracker write targets. |
@@ -2873,7 +2873,7 @@ metadata:
   upstream-path: "skills/engineering/research/SKILL.md"
   upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
   adaptation: "Codex-Claude-AntiGravity shared package"
-description: "Use when researching an engineering question against primary sources, with cited findings."
+description: "Use to find scholarly papers (找文獻、查論文) or research engineering questions, all cited."
 ---
 
 Use a read-only background research agent when the active Agent supports it and
@@ -2881,6 +2881,16 @@ the task is large enough to benefit. Otherwise perform the same steps serially.
 Do not delegate merely to avoid reading the relevant sources. A delegated
 researcher starts with a clean context of its own, not a copy of this
 conversation.
+
+Scholarly literature requests (找文獻, 查論文, 文獻回顧, "find papers on …") use the
+same job, run end to end through `references/academic-evidence.md`: ask what is
+unclear first, search the sources it lists for the field, verify each record,
+and run `scripts/check_citations.py <note>` before delivering (add `--online`
+when network use is allowed, to catch retractions and wrong DOIs). Do not hand
+over a reference table that the checker has not passed. A narrative overview
+across many web sources fits `deep-research`; turning notes into an Obsidian
+digest fits `secondbrain-research-digest`; both can call this skill when the
+answer needs verified citations.
 
 Its job:
 
