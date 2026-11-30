@@ -248,7 +248,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.8.3"
+  version: "1.9.0"
   last-updated: "2026-11-30"
 ---
 
@@ -418,6 +418,29 @@ Skill folder:
 ```bash
 find . -name doc_md_router.py 2>/dev/null | head -3
 ```
+
+### Picker window for people who do not use a terminal
+
+`scripts/doc_md_gui.command` (macOS) and `scripts/doc_md_gui.bat` (Windows) open
+a small window instead of a command line. The user picks files or a whole
+folder, chooses OCR (自動判斷／一定要 OCR／不用 OCR), whether PDFs become one
+page-adjacent file, whether to keep the original wording, whether already
+converted files in a folder are redone, and where output goes, then presses
+「開始轉檔」. The window calls `doc_md_router.py` with the same flags the command
+line uses, streams its log, and offers 「打開輸出資料夾」 at the end; Phase 2 still
+belongs to the agent.
+
+- It needs a Python with Tk. The macOS launcher tries the converter venv, the
+  uv-managed 3.12, `python-tools-python`, then `/usr/bin/python3`; Windows uses
+  the venv's `pythonw.exe` (python.org builds include Tk).
+- Dragging files onto the list works only when `tkinterdnd2` is installed in
+  that Python; without it the buttons still work.
+- Agent adapters (Codex, Claude, AntiGravity alike): when the user asks for a
+  window, open it for them on macOS with `open "<skill>/scripts/doc_md_gui.command"`;
+  on Windows ask them to double-click `doc_md_gui.bat`. For your own runs keep
+  using the router. `python3 scripts/doc_md_gui.py --plan [options] <paths>`
+  prints the exact commands the window would run, and `--check` reports Tk,
+  drag-and-drop and runtime status.
 
 ### Manual override
 
@@ -2255,6 +2278,516 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_COMBINED_KB_PY_753200849B
+
+# doc-to-md/scripts/doc_md_gui.bat
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_gui.bat")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_gui.bat" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_DOC_MD_GUI_BAT_95F451D188'
+@echo off
+rem doc-to-md file-picker window (Windows). Double-click to open it.
+rem Pure ASCII on purpose: a zh-TW console reads .bat files as Big5, and
+rem multibyte text would desync the line parsing. The window shows the Chinese.
+setlocal EnableExtensions
+set "GUI=%~dp0doc_md_gui.py"
+set "PYW=%USERPROFILE%\.codex\doc-to-md\venv\Scripts\pythonw.exe"
+
+if not exist "%GUI%" goto no_gui
+if not exist "%PYW%" goto try_launcher
+start "" "%PYW%" "%GUI%"
+exit /b 0
+
+:try_launcher
+rem No converter venv yet: any Python from python.org has Tk, so the window can
+rem still open and tell the user to run install.bat.
+where pyw >nul 2>nul
+if errorlevel 1 goto no_python
+start "" pyw -3 "%GUI%"
+exit /b 0
+
+:no_python
+echo The doc-to-md engine is not installed yet.
+echo Run install.bat in this folder once, then open this file again.
+pause
+exit /b 1
+
+:no_gui
+echo doc_md_gui.py is missing next to this file: %~dp0
+pause
+exit /b 1
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_DOC_MD_GUI_BAT_95F451D188
+
+# doc-to-md/scripts/doc_md_gui.command
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_gui.command")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_gui.command" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_DOC_MD_GUI_COMMAND_D06A5060B7'
+#!/bin/bash
+# doc-to-md file-picker window (macOS). Double-click to open it.
+#
+# ASCII-only on purpose; the window itself shows the Chinese text. The window
+# needs a Python that ships Tk: the converter's own venv first, then the
+# uv-managed 3.12, the shared python-tools, and finally the system Python.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+GUI="$HERE/doc_md_gui.py"
+
+pick_python() {
+    local candidates=("$HOME/.codex/doc-to-md/venv/bin/python3")
+    if command -v uv >/dev/null 2>&1; then
+        candidates+=("$(uv python find 3.12 2>/dev/null)")
+    fi
+    candidates+=("$HOME/.local/share/agent-tools/python-tools/bin/python-tools-python" "/usr/bin/python3")
+    local py
+    for py in "${candidates[@]}"; do
+        if [ -n "$py" ] && [ -x "$py" ] && "$py" -c 'import tkinter' >/dev/null 2>&1; then
+            echo "$py"
+            return 0
+        fi
+    done
+    return 1
+}
+
+if [ ! -f "$GUI" ]; then
+    echo "doc_md_gui.py is missing next to this launcher: $HERE"
+    read -r -p "Press Enter to close..." _
+    exit 1
+fi
+if ! PY="$(pick_python)"; then
+    echo "No Python with Tk was found. Run install.sh in this folder once, then try again."
+    read -r -p "Press Enter to close..." _
+    exit 1
+fi
+
+# The window runs on its own; this Terminal window can be closed.
+"$PY" "$GUI" >/dev/null 2>&1 &
+disown
+exit 0
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_DOC_MD_GUI_COMMAND_D06A5060B7
+chmod +x "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_gui.command"
+
+# doc-to-md/scripts/doc_md_gui.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_gui.py")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_gui.py" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_DOC_MD_GUI_PY_4981CDF58D'
+#!/usr/bin/env python3
+"""doc-to-md 選檔視窗：不用打指令，選好檔案或資料夾就能跑第一階段轉檔。
+
+視窗只負責「選什麼、怎麼轉、放哪裡」，真正的轉檔一律交給同資料夾的
+doc_md_router.py（和命令列 `doc-to-md` 同一條路），所以兩邊結果不會分岔。
+寫章節摘要、看圖描述這些第二階段工作，仍然交給 Codex、Claude 或 AntiGravity。
+
+只用標準函式庫（tkinter）；有裝 tkinterdnd2 時，也能把檔案拖進清單。
+
+不開視窗的用法（給 Agent 與測試）：
+  doc_md_gui.py --check                 印出直譯器、Tk 與本機環境狀態
+  doc_md_gui.py --plan [選項] 路徑…      只印出會執行的指令，不轉檔
+"""
+from __future__ import annotations  # lets 3.9 (the macOS system Python) read the hints
+
+import os
+import sys
+import queue
+import shlex
+import argparse
+import threading
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROUTER = HERE / "doc_md_router.py"
+sys.path.insert(0, str(HERE))
+
+try:  # the router is standard-library only, so any Python can read its lists
+    from doc_md_router import ANYDOC_EXTS, DOC_EXTS, IMG_EXTS
+except Exception:  # pragma: no cover - keeps the window usable if the router moved
+    DOC_EXTS = {".pdf", ".epub", ".txt", ".docx"}
+    IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
+    ANYDOC_EXTS = {".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".rtf", ".odt"}
+
+OCR_CHOICES = (("auto", "自動判斷"), ("force", "一定要 OCR（掃描 PDF）"), ("off", "不用 OCR"))
+NEXT_STEP = ("第一階段完成。下一步：把產生的 *_知識庫.md（或 *_VLM待解讀.md）交給 Codex、Claude "
+             "或 AntiGravity，請它補上章節摘要與圖像解讀。")
+
+
+def runtime_python() -> str:
+    """The Python that has the converter's packages; falls back to this interpreter."""
+    venv = Path.home() / ".codex" / "doc-to-md" / "venv"
+    for candidate in (venv / "bin" / "python3", venv / "Scripts" / "python.exe"):
+        if candidate.is_file():
+            return str(candidate)
+    return sys.executable
+
+
+@dataclass
+class Options:
+    ocr: str = "auto"
+    combined: bool = False
+    keep_wording: bool = False
+    overwrite: bool = False
+    out_dir: str = ""            # empty: write beside each source
+    bundled_only: bool = False   # tests: skip the fixed installs
+
+
+@dataclass
+class Job:
+    source: Path
+    argv: list
+    result_dir: Path
+
+
+def kind_of(path: Path) -> str:
+    if path.is_dir():
+        return "folder"
+    ext = path.suffix.lower()
+    if ext in DOC_EXTS or ext in IMG_EXTS:
+        return "file"
+    return "anydoc" if ext in ANYDOC_EXTS else "unsupported"
+
+
+def plan_jobs(sources: list, opts: Options, python: str | None = None) -> tuple[list, list]:
+    """Turn the chosen paths into router commands; returns (jobs, skipped messages)."""
+    python = python or runtime_python()
+    jobs: list[Job] = []
+    skipped: list[str] = []
+    files = [Path(s) for s in sources if Path(s).is_file()]
+    for raw in sources:
+        src = Path(raw).expanduser()
+        kind = kind_of(src) if src.exists() else "missing"
+        if kind == "missing":
+            skipped.append(f"找不到：{src}")
+            continue
+        if kind == "anydoc":
+            skipped.append(f"略過 {src.name}：舊版 Word（.doc）、PowerPoint、Excel 等請改用 anydoc")
+            continue
+        if kind == "unsupported":
+            skipped.append(f"略過 {src.name}：不是可轉的文件或圖片")
+            continue
+        argv = [python, str(ROUTER), str(src)]
+        is_pdf = src.suffix.lower() == ".pdf"
+        if kind == "folder":
+            base = Path(opts.out_dir) if opts.out_dir else src.parent
+            result = base / f"{src.name}_md"
+            if opts.overwrite:
+                argv.append("--overwrite")
+        elif opts.out_dir:
+            # several files into one chosen folder: one subfolder each, like the folder batch
+            result = Path(opts.out_dir)
+            if len(files) > 1:
+                result = result / f"{src.stem}_{src.suffix[1:].lower()}"
+        else:
+            result = src.parent
+        argv += ["-o", str(result)]
+        if (kind == "folder" or is_pdf) and opts.ocr != "auto":
+            argv += ["--ocr", opts.ocr]
+        if (kind == "folder" or is_pdf) and opts.combined:
+            argv += ["--output-mode", "combined"]
+        if opts.keep_wording:
+            argv.append("--no-convert-chinese")
+        if opts.bundled_only:
+            argv.append("--bundled-only")
+        jobs.append(Job(src, argv, result))
+    return jobs, skipped
+
+
+def run_jobs(jobs: list, emit, stop: threading.Event | None = None) -> list:
+    """Run each job in turn, sending every output line to emit(text). Returns (job, exit code) pairs."""
+    stop = stop or threading.Event()
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    hidden = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # no console flashes under pythonw
+    outcome = []
+    for number, job in enumerate(jobs, 1):
+        if stop.is_set():
+            break
+        emit(f"\n▶ ({number}/{len(jobs)}) {job.source.name}\n")
+        proc = subprocess.Popen(job.argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                encoding="utf-8", errors="replace", env=env, creationflags=hidden)
+        run_jobs.current = proc
+        for line in proc.stdout:
+            emit(line)
+            if stop.is_set():
+                proc.terminate()
+                break
+        code = proc.wait()
+        outcome.append((job, code))
+        emit("   ✅ 完成\n" if code == 0 else f"   ❌ 沒有成功（結束代碼 {code}）\n")
+    run_jobs.current = None
+    return outcome
+
+
+run_jobs.current = None
+
+
+def open_folder(folder: Path) -> None:
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", str(folder)])
+    elif os.name == "nt":
+        os.startfile(str(folder))  # type: ignore[attr-defined]
+    else:
+        subprocess.Popen(["xdg-open", str(folder)])
+
+
+# ── window ──────────────────────────────────────────────────────────────────
+
+def launch_window(preset: list | None = None, auto_close_after_run: bool = False) -> int:
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+    from tkinter.scrolledtext import ScrolledText
+
+    try:
+        from tkinterdnd2 import DND_FILES, TkinterDnD  # optional extra
+        root = TkinterDnD.Tk()
+    except Exception:
+        DND_FILES = None
+        root = tk.Tk()
+    root.title("doc-to-md｜文件轉 Markdown")
+    root.minsize(640, 560)
+
+    chosen: list[Path] = []
+    lines: queue.Queue = queue.Queue()
+    stop = threading.Event()
+    state = {"results": [], "exit": 0, "skipped": 0}
+
+    ocr = tk.StringVar(value="auto")
+    combined = tk.BooleanVar(value=False)
+    keep = tk.BooleanVar(value=False)
+    overwrite = tk.BooleanVar(value=False)
+    where = tk.StringVar(value="beside")
+    target = tk.StringVar(value="")
+    status = tk.StringVar(value="選好要轉的檔案或資料夾，再按「開始轉檔」。")
+
+    frame = ttk.Frame(root, padding=12)
+    frame.pack(fill="both", expand=True)
+
+    box = ttk.LabelFrame(frame, text="1. 要轉的檔案", padding=8)
+    box.pack(fill="x")
+    listing = tk.Listbox(box, height=6, selectmode="extended")
+    listing.pack(fill="x")
+    hint = "支援 PDF、EPUB、TXT、Word（.docx）、圖片，也可以選整個資料夾。"
+    if DND_FILES:
+        hint += "也可以直接把檔案或資料夾拖進上面的框。"
+    ttk.Label(box, text=hint, foreground="#555").pack(anchor="w", pady=(4, 0))
+    row = ttk.Frame(box)
+    row.pack(fill="x", pady=(6, 0))
+
+    def refresh():
+        listing.delete(0, "end")
+        for item in chosen:
+            mark = "📁 " if item.is_dir() else ""
+            listing.insert("end", f"{mark}{item.name}　—　{item.parent}")
+
+    def add(paths):
+        for p in paths:
+            p = Path(p)
+            if p not in chosen:
+                chosen.append(p)
+        refresh()
+
+    def pick_files():
+        names = filedialog.askopenfilenames(title="選要轉的檔案", filetypes=[
+            ("文件與圖片", "*.pdf *.epub *.txt *.docx *.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif"),
+            ("所有檔案", "*")])
+        add(names)
+
+    def pick_folder():
+        name = filedialog.askdirectory(title="選要整批轉的資料夾")
+        if name:
+            add([name])
+
+    def remove_selected():
+        for index in reversed(listing.curselection()):
+            del chosen[index]
+        refresh()
+
+    ttk.Button(row, text="選檔案…", command=pick_files).pack(side="left")
+    ttk.Button(row, text="選資料夾…", command=pick_folder).pack(side="left", padx=6)
+    ttk.Button(row, text="移除選取的", command=remove_selected).pack(side="left")
+
+    if DND_FILES:
+        listing.drop_target_register(DND_FILES)
+        listing.dnd_bind("<<Drop>>", lambda event: add(root.tk.splitlist(event.data)))
+
+    opts_box = ttk.LabelFrame(frame, text="2. 選項", padding=8)
+    opts_box.pack(fill="x", pady=(10, 0))
+    ocr_row = ttk.Frame(opts_box)
+    ocr_row.pack(fill="x")
+    ttk.Label(ocr_row, text="掃描檔 OCR：").pack(side="left")
+    for value, label in OCR_CHOICES:
+        ttk.Radiobutton(ocr_row, text=label, value=value, variable=ocr).pack(side="left", padx=(0, 8))
+    ttk.Checkbutton(opts_box, text="PDF 輸出成單一圖文檔（圖片排在該頁文字後面）", variable=combined).pack(anchor="w")
+    ttk.Checkbutton(opts_box, text="保留原文用字，不做簡轉繁", variable=keep).pack(anchor="w")
+    ttk.Checkbutton(opts_box, text="資料夾裡已經轉過的檔案也重新轉一次", variable=overwrite).pack(anchor="w")
+
+    out_box = ttk.LabelFrame(frame, text="3. 輸出位置", padding=8)
+    out_box.pack(fill="x", pady=(10, 0))
+    ttk.Radiobutton(out_box, text="放在原檔旁邊（資料夾會放在旁邊的「資料夾名_md」）",
+                    value="beside", variable=where).pack(anchor="w")
+    pick_row = ttk.Frame(out_box)
+    pick_row.pack(fill="x")
+    ttk.Radiobutton(pick_row, text="放到指定資料夾：", value="chosen", variable=where).pack(side="left")
+    ttk.Label(pick_row, textvariable=target, foreground="#555").pack(side="left", fill="x", expand=True)
+
+    def pick_target():
+        name = filedialog.askdirectory(title="輸出要放在哪個資料夾")
+        if name:
+            target.set(name)
+            where.set("chosen")
+
+    ttk.Button(pick_row, text="選擇…", command=pick_target).pack(side="right")
+
+    actions = ttk.Frame(frame)
+    actions.pack(fill="x", pady=(10, 0))
+    start_btn = ttk.Button(actions, text="開始轉檔")
+    stop_btn = ttk.Button(actions, text="停止", state="disabled")
+    open_btn = ttk.Button(actions, text="打開輸出資料夾", state="disabled")
+    start_btn.pack(side="left")
+    stop_btn.pack(side="left", padx=6)
+    open_btn.pack(side="right")
+    ttk.Label(frame, textvariable=status, wraplength=600).pack(anchor="w", pady=(8, 4))
+    log = ScrolledText(frame, height=12, wrap="word", state="disabled")
+    log.pack(fill="both", expand=True)
+
+    def write(text):
+        log.configure(state="normal")
+        log.insert("end", text)
+        log.see("end")
+        log.configure(state="disabled")
+
+    def pump():
+        try:
+            while True:
+                item = lines.get_nowait()
+                if isinstance(item, tuple):  # ("done", results)
+                    finish(item[1])
+                else:
+                    if item.startswith("[SKIP]"):
+                        state["skipped"] += 1
+                    write(item)
+        except queue.Empty:
+            pass
+        root.after(100, pump)
+
+    def current_options() -> Options:
+        out_dir = target.get() if where.get() == "chosen" else ""
+        return Options(ocr=ocr.get(), combined=combined.get(), keep_wording=keep.get(),
+                       overwrite=overwrite.get(), out_dir=out_dir)
+
+    def start():
+        if not chosen:
+            messagebox.showinfo("doc-to-md", "還沒有選檔案或資料夾。")
+            return
+        if where.get() == "chosen" and not target.get():
+            messagebox.showinfo("doc-to-md", "選了「放到指定資料夾」，請先按「選擇…」挑資料夾。")
+            return
+        jobs, skipped = plan_jobs(list(chosen), current_options())
+        for message in skipped:
+            write(f"⚠️ {message}\n")
+        if not jobs:
+            status.set("沒有可以轉的項目。")
+            return
+        stop.clear()
+        state["skipped"] = 0
+        start_btn.configure(state="disabled")
+        stop_btn.configure(state="normal")
+        open_btn.configure(state="disabled")
+        status.set(f"轉檔中…（共 {len(jobs)} 項，過程顯示在下方）")
+        threading.Thread(target=lambda: lines.put(("done", run_jobs(jobs, lines.put, stop))),
+                         daemon=True).start()
+
+    def halt():
+        stop.set()
+        proc = run_jobs.current
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+        status.set("已要求停止，等目前這一項結束…")
+
+    def finish(results):
+        state["results"] = results
+        ok = sum(1 for _, code in results if code == 0)
+        bad = len(results) - ok
+        state["exit"] = 1 if bad else 0
+        start_btn.configure(state="normal")
+        stop_btn.configure(state="disabled")
+        if results:
+            open_btn.configure(state="normal")
+        if stop.is_set():
+            status.set(f"已停止：完成 {ok} 項、沒成功 {bad} 項。")
+        elif bad:
+            status.set(f"完成 {ok} 項、沒成功 {bad} 項；沒成功的原因在下方紀錄裡。")
+        elif state["skipped"]:
+            status.set(f"有 {state['skipped']} 個檔案之前轉過，這次略過；要重轉請勾「已經轉過的檔案也重新轉一次」。"
+                       + ("" if state["skipped"] >= ok else NEXT_STEP))
+        else:
+            status.set(NEXT_STEP)
+        write(f"\n— 結束：完成 {ok} 項、沒成功 {bad} 項 —\n")
+        if auto_close_after_run:
+            root.after(300, root.destroy)
+
+    def open_results():
+        seen = []
+        for job, _ in state["results"]:
+            if job.result_dir not in seen and job.result_dir.is_dir():
+                seen.append(job.result_dir)
+        for folder in seen[:3]:
+            open_folder(folder)
+
+    start_btn.configure(command=start)
+    stop_btn.configure(command=halt)
+    open_btn.configure(command=open_results)
+    root.after(100, pump)
+
+    if preset:  # used by --demo: fill the list and press start without clicks
+        add(preset)
+        root.after(300, start)
+    root.mainloop()
+    return state["exit"]
+
+
+# ── command line ────────────────────────────────────────────────────────────
+
+def check() -> int:
+    print(f"gui_python={sys.executable}")
+    try:
+        import tkinter
+        print(f"tk={tkinter.TkVersion}")
+    except Exception as exc:  # noqa: BLE001
+        print(f"tk=missing ({exc})")
+    try:
+        import tkinterdnd2  # noqa: F401
+        print("drag_and_drop=yes")
+    except Exception:
+        print("drag_and_drop=no (pip install tkinterdnd2 to enable)")
+    runtime = runtime_python()
+    print(f"runtime_python={runtime}{' (fallback: this interpreter)' if runtime == sys.executable else ''}")
+    print(f"router={ROUTER} exists={ROUTER.is_file()}")
+    return 0
+
+
+def main(argv: list | None = None) -> int:
+    cli = argparse.ArgumentParser(description="不帶參數就直接開 doc-to-md 的選檔視窗。")
+    cli.add_argument("paths", nargs="*", help="和 --plan 或 --demo 一起用的檔案或資料夾")
+    cli.add_argument("--check", action="store_true", help="印出 Tk 與本機環境狀態後結束")
+    cli.add_argument("--plan", action="store_true", help="只印出會執行的指令，不轉檔、不開視窗")
+    cli.add_argument("--demo", action="store_true", help="開視窗、填好清單後自動開始，跑完自動關閉")
+    cli.add_argument("--ocr", choices=[c for c, _ in OCR_CHOICES], default="auto")
+    cli.add_argument("--combined", action="store_true", help="PDF 輸出成單一圖文檔")
+    cli.add_argument("--keep-wording", action="store_true", help="不做簡轉繁")
+    cli.add_argument("--overwrite", action="store_true", help="資料夾批次重轉已轉過的檔案")
+    cli.add_argument("-o", "--out-dir", default="", help="輸出資料夾（預設放在原檔旁）")
+    cli.add_argument("--bundled-only", action="store_true", help=argparse.SUPPRESS)
+    args = cli.parse_args(argv)
+    if args.check:
+        return check()
+    if args.plan:
+        opts = Options(args.ocr, args.combined, args.keep_wording, args.overwrite, args.out_dir, args.bundled_only)
+        jobs, skipped = plan_jobs(args.paths, opts)
+        for message in skipped:
+            print(f"skip: {message}")
+        for job in jobs:
+            print(f"run: {shlex.join(job.argv)}")
+            print(f"result_dir: {job.result_dir}")
+        return 0 if jobs else 2
+    return launch_window(args.paths if args.demo else None, auto_close_after_run=args.demo)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_DOC_MD_GUI_PY_4981CDF58D
 
 # doc-to-md/scripts/doc_md_router.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_router.py")"
@@ -6249,6 +6782,70 @@ class VisualScaffoldTests(unittest.TestCase):
             result = run_script(PACKAGER, str(markdown), "--allow-incomplete")
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
             self.assertFalse((Path(tmp) / "gap_知識庫.zip").exists())
+
+
+
+class PickerWindowTests(unittest.TestCase):
+    """doc_md_gui.py: the window only plans router commands; check those plans and the launchers."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+        import doc_md_gui
+        self.gui = doc_md_gui
+
+    def test_plan_matches_each_kind_of_choice(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pdf, docx, deck = root / "a.pdf", root / "b.docx", root / "c.pptx"
+            for path in (pdf, docx, deck):
+                path.write_bytes(b"x")
+            folder = root / "batch"
+            folder.mkdir()
+            opts = self.gui.Options(ocr="force", combined=True, overwrite=True)
+            jobs, skipped = self.gui.plan_jobs([pdf, docx, folder, deck, root / "gone.pdf"], opts, python="PY")
+            by_name = {job.source.name: job for job in jobs}
+            self.assertEqual(set(by_name), {"a.pdf", "b.docx", "batch"})
+            self.assertIn("--output-mode", by_name["a.pdf"].argv)
+            self.assertEqual(by_name["a.pdf"].argv[by_name["a.pdf"].argv.index("--ocr") + 1], "force")
+            self.assertNotIn("--output-mode", by_name["b.docx"].argv)  # combined is PDF only
+            self.assertNotIn("--ocr", by_name["b.docx"].argv)
+            self.assertEqual(by_name["batch"].result_dir, root / "batch_md")
+            self.assertIn("--overwrite", by_name["batch"].argv)
+            self.assertEqual(by_name["a.pdf"].result_dir, root)
+            self.assertEqual(len(skipped), 2)
+            self.assertTrue(any("anydoc" in message for message in skipped))
+
+    def test_several_files_into_one_folder_get_a_subfolder_each(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first, second = root / "x.pdf", root / "x.txt"
+            first.write_bytes(b"x")
+            second.write_text("x", encoding="utf-8")
+            jobs, _ = self.gui.plan_jobs([first, second], self.gui.Options(out_dir=str(root / "out")), python="PY")
+            self.assertEqual({job.result_dir for job in jobs}, {root / "out" / "x_pdf", root / "out" / "x_txt"})
+            single, _ = self.gui.plan_jobs([first], self.gui.Options(out_dir=str(root / "out")), python="PY")
+            self.assertEqual(single[0].result_dir, root / "out")
+
+    def test_run_jobs_converts_and_reports_each_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "note.txt"
+            source.write_text("第一章 開始\n內容。\n", encoding="utf-8")
+            jobs, _ = self.gui.plan_jobs([source], self.gui.Options(bundled_only=True), python=sys.executable)
+            seen: list[str] = []
+            outcome = self.gui.run_jobs(jobs, seen.append)
+            self.assertEqual([code for _, code in outcome], [0])
+            self.assertTrue(list(Path(tmp).glob("*_知識庫.md")))
+            self.assertTrue(any("[DONE] Markdown saved to:" in line for line in seen))
+
+    def test_plan_cli_and_launchers(self) -> None:
+        result = run_script(SCRIPTS_DIR / "doc_md_gui.py", "--plan", str(SKILL_DIR / "nothing-here.pdf"))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("skip:", result.stdout)
+        bat = (SCRIPTS_DIR / "doc_md_gui.bat").read_bytes()
+        self.assertTrue(all(byte < 128 for byte in bat), "the .bat must stay pure ASCII")
+        command = SCRIPTS_DIR / "doc_md_gui.command"
+        self.assertTrue(os.access(command, os.X_OK))
+        self.assertEqual(subprocess.run(["bash", "-n", str(command)]).returncode, 0)
 
 
 if __name__ == "__main__":

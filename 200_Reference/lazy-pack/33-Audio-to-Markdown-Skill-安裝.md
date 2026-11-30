@@ -95,6 +95,11 @@ audio-to-md "/path/to/audio-or-video.mp4" --local-only
 - 06 月建立時沿用的腳本、啟動器與說明全部用自己的寫法重寫，旗標、輸出格式、骨架內容與 `check_proofread.py` 判斷都不變；本機路線實跑的骨架和改寫前一字不差。兩條路線共用的工具集中到 `audio_to_md_split.py`。
 - `place_desktop_launcher.ps1` 補上 BOM，Windows PowerShell 5.1 才會用 UTF-8 讀出「🎤 拖檔轉逐字稿」這個檔名。
 
+### 2026-11-30 新增：選檔視窗
+
+- 雙擊 `scripts/audio_md_gui.command`（Mac）或 `scripts/audio_md_gui.bat`（Windows）：選錄音或影片，勾「這些錄音不能上傳雲端，只用本機轉錄」或「這次同意上傳到 Groq」，選語言與輸出位置，按「開始轉錄」。視窗會顯示目前的雲端同意狀態，轉錄交給 `audio_to_md_auto.py`。
+- 視窗只需要帶 Tk 的 Python，轉錄仍用引擎 venv；Mac 的引擎 venv 若沒有 Tk，啟動檔會改用 uv 的 3.12 或系統 Python 開視窗。
+
 ## 注意事項
 
 - Phase 1 正式轉錄預設 Groq；沒有既有雲端上傳決定時先確認一次，Groq 無法使用或素材要求 local-only 時改用 faster-whisper。
@@ -288,6 +293,15 @@ python3 scripts/audio_to_md_auto.py "<音訊或影片>" -o "<輸出資料夾>" -
 > ⚠️ 第一次執行會下載 turbo 模型（約 1.5GB）。**在 Desktop 或網頁版的沙箱裡，這條一定失敗，別試——回頭用上面的本機啟動器。**
 
 ---
+
+### 不想打指令：選檔視窗
+
+`scripts/audio_md_gui.command`（Mac）和 `scripts/audio_md_gui.bat`（Windows）會打開一個小視窗：選錄音或影片（可多選，也可選整個資料夾），勾「這些錄音不能上傳雲端，只用本機轉錄」或（還沒同意雲端時）「這次同意上傳到 Groq」，選語言與輸出位置，再按「開始轉錄」。視窗會顯示目前的雲端同意狀態，轉錄一律交給 `audio_to_md_auto.py`，旗標和命令列相同；跑完可以按「打開輸出資料夾」，第二階段仍交給 Agent。
+
+- 視窗只需要帶 Tk 的 Python，轉錄用的是引擎 venv，所以引擎 venv 沒有 Tk 也能開。Mac 啟動檔依序試引擎 venv、uv 管理的 3.12、`python-tools-python`、`/usr/bin/python3`；Windows 用引擎 venv 的 `pythonw.exe`。
+- 找不到引擎時「開始轉錄」會停用，並提示先跑 `install.sh`／`install.bat`。
+- 要把檔案直接拖進清單，那個 Python 要另外裝 `tkinterdnd2`；沒裝也能用按鈕選檔。
+- Agent（Codex、Claude、AntiGravity 相同）：使用者要視窗時，Mac 用 `open "<skill>/scripts/audio_md_gui.command"` 幫他打開，Windows 請他雙擊 `audio_md_gui.bat`。自己轉錄時照樣用 router。`audio_md_gui.py --plan [選項] <檔案>` 只印出視窗會執行的指令、不轉錄也不上傳，`--check` 印出 Tk、引擎與雲端同意狀態。
 
 ## Step 2：執行 Phase 1（先 Groq，失敗自動改本機）
 
@@ -882,6 +896,515 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/references/usage-guide.md" <<'AGENT_LAZY
 
 本人 14 秒的參考錄音 `ref_voice.wav` 實測：本機 Whisper 沒有漏字，但輸出簡體，還把「清楚發音」聽成「清除發音」；Groq 直接輸出繁體，「清楚發音」也辨識正確。所以目前的正式路線是先 Groq，faster-whisper 當本機備援。
 AGENT_LAZYPACK_AUDIO_TO_MD_REFERENCES_USAGE_GUIDE_MD_08E0917ECC
+
+# audio-to-md/scripts/audio_md_gui.bat
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_md_gui.bat")"
+cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_md_gui.bat" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_MD_GUI_BAT_F53D68997F'
+@echo off
+rem audio-to-md file-picker window (Windows). Double-click to open it.
+rem Pure ASCII on purpose: a zh-TW console reads .bat files as Big5, and
+rem multibyte text would desync the line parsing. The window shows the Chinese.
+setlocal EnableExtensions
+set "GUI=%~dp0audio_md_gui.py"
+set "PYW=%USERPROFILE%\.audio-to-md\venv\Scripts\pythonw.exe"
+
+if not exist "%GUI%" goto no_gui
+if not exist "%PYW%" goto try_launcher
+start "" "%PYW%" "%GUI%"
+exit /b 0
+
+:try_launcher
+rem No engine venv yet: any Python from python.org has Tk, so the window can
+rem still open and tell the user to run install.bat.
+where pyw >nul 2>nul
+if errorlevel 1 goto no_python
+start "" pyw -3 "%GUI%"
+exit /b 0
+
+:no_python
+echo The audio-to-md engine is not installed yet.
+echo Run install.bat in this folder once, then open this file again.
+pause
+exit /b 1
+
+:no_gui
+echo audio_md_gui.py is missing next to this file: %~dp0
+pause
+exit /b 1
+AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_MD_GUI_BAT_F53D68997F
+
+# audio-to-md/scripts/audio_md_gui.command
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_md_gui.command")"
+cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_md_gui.command" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_MD_GUI_COMMAND_50DE6E36A0'
+#!/bin/bash
+# audio-to-md file-picker window (macOS). Double-click to open it.
+#
+# ASCII-only on purpose; the window itself shows the Chinese text. The window
+# only needs a Python with Tk (transcription itself runs in the engine venv),
+# so try the engine venv first, then the uv-managed 3.12, the shared
+# python-tools, and finally the system Python.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+GUI="$HERE/audio_md_gui.py"
+
+pick_python() {
+    local candidates=("$HOME/.codex/audio-to-md/venv/bin/python3")
+    if command -v uv >/dev/null 2>&1; then
+        candidates+=("$(uv python find 3.12 2>/dev/null)")
+    fi
+    candidates+=("$HOME/.local/share/agent-tools/python-tools/bin/python-tools-python" "/usr/bin/python3")
+    local py
+    for py in "${candidates[@]}"; do
+        if [ -n "$py" ] && [ -x "$py" ] && "$py" -c 'import tkinter' >/dev/null 2>&1; then
+            echo "$py"
+            return 0
+        fi
+    done
+    return 1
+}
+
+if [ ! -f "$GUI" ]; then
+    echo "audio_md_gui.py is missing next to this launcher: $HERE"
+    read -r -p "Press Enter to close..." _
+    exit 1
+fi
+if ! PY="$(pick_python)"; then
+    echo "No Python with Tk was found. Install uv (brew install uv) or Python from python.org, then try again."
+    read -r -p "Press Enter to close..." _
+    exit 1
+fi
+
+# The window runs on its own; this Terminal window can be closed.
+"$PY" "$GUI" >/dev/null 2>&1 &
+disown
+exit 0
+AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_MD_GUI_COMMAND_50DE6E36A0
+chmod +x "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_md_gui.command"
+
+# audio-to-md/scripts/audio_md_gui.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_md_gui.py")"
+cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_md_gui.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_MD_GUI_PY_7811D7A100'
+#!/usr/bin/env python3
+"""audio-to-md 選檔視窗：選好錄音或影片，按一下就跑第一階段轉錄。
+
+視窗只決定「轉哪些檔、能不能上傳雲端、輸出放哪」，轉錄一律交給同資料夾的
+audio_to_md_auto.py（和命令列 `audio-to-md` 同一條路，Groq 優先、失敗改本機）。
+校稿、段落摘要與全篇重點仍然交給 Codex、Claude 或 AntiGravity。
+
+視窗本身只用標準函式庫（tkinter），可以用任何帶 Tk 的 Python 開；
+真正轉錄時用本機引擎 venv 裡的 Python，所以引擎的 venv 不必帶 Tk。
+
+不開視窗的用法（給 Agent 與測試）：
+  audio_md_gui.py --check                印出直譯器、Tk、本機引擎與雲端同意狀態
+  audio_md_gui.py --plan [選項] 檔案…     只印出會執行的指令，不轉錄、不上傳
+"""
+from __future__ import annotations  # lets 3.9 (the macOS system Python) read the hints
+
+import os
+import sys
+import queue
+import shlex
+import argparse
+import threading
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROUTER = HERE / "audio_to_md_auto.py"
+sys.path.insert(0, str(HERE))
+
+try:  # standard-library module shared by both transcription routes
+    from audio_to_md_split import MEDIA_AUDIO, MEDIA_VIDEO
+except Exception:  # pragma: no cover - an older Python may not parse it; keep the same lists
+    MEDIA_AUDIO = frozenset({".mp3", ".m4a", ".wav", ".flac", ".aac", ".ogg", ".opus", ".wma", ".aiff"})
+    MEDIA_VIDEO = frozenset({".mp4", ".mov", ".mts", ".m2ts", ".mkv", ".webm", ".avi", ".flv", ".wmv", ".m4v"})
+MEDIA = set(MEDIA_AUDIO) | set(MEDIA_VIDEO)
+
+LANGUAGES = (("auto", "自動偵測"), ("zh", "中文"), ("en", "英文"), ("ja", "日文"))
+NEXT_STEP = ("第一階段完成。下一步：把 *_逐字稿知識庫.md 交給 Codex、Claude 或 AntiGravity，"
+             "請它校稿（逐字保留、不要摘要）並補段落摘要與全篇重點。")
+
+
+def runtime_python() -> str | None:
+    """The engine venv's Python (it has faster-whisper); None when the engine is not installed."""
+    for candidate in (Path.home() / ".codex" / "audio-to-md" / "venv" / "bin" / "python3",
+                      Path.home() / ".audio-to-md" / "venv" / "Scripts" / "python.exe"):
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+def cloud_consent() -> bool:
+    """Same standing-consent sources the router reads (env var or consent file)."""
+    if os.environ.get("AUDIO_TO_MD_ALLOW_CLOUD", "").lower() in {"1", "true", "yes"}:
+        return True
+    return any(p.is_file() for p in (Path.home() / ".codex" / "audio-to-md" / "cloud-upload-approved",
+                                     Path.home() / ".audio-to-md" / "cloud-upload-approved"))
+
+
+@dataclass
+class Options:
+    local_only: bool = False
+    allow_cloud_once: bool = False
+    language: str = "auto"
+    out_dir: str = ""        # empty: write beside each recording
+
+
+@dataclass
+class Job:
+    source: Path
+    argv: list
+    result_dir: Path
+
+
+def media_in(folder: Path) -> list:
+    """Recordings directly inside a folder (not its subfolders), sorted by name."""
+    return sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in MEDIA
+                  and not p.name.startswith("."))
+
+
+def plan_jobs(sources: list, opts: Options, python: str | None = None) -> tuple[list, list]:
+    """Turn chosen files into router commands; returns (jobs, skipped messages)."""
+    python = python or runtime_python() or sys.executable
+    jobs: list[Job] = []
+    skipped: list[str] = []
+    for raw in sources:
+        src = Path(raw).expanduser()
+        if not src.is_file():
+            skipped.append(f"找不到：{src}")
+            continue
+        if src.suffix.lower() not in MEDIA:
+            skipped.append(f"略過 {src.name}：不是支援的音訊或影片格式")
+            continue
+        result = Path(opts.out_dir) if opts.out_dir else src.parent
+        argv = [python, str(ROUTER), str(src), "-o", str(result)]
+        if opts.local_only:
+            argv.append("--local-only")
+        elif opts.allow_cloud_once:
+            argv.append("--allow-cloud")
+        if opts.language != "auto":
+            argv += ["--language", opts.language]
+        jobs.append(Job(src, argv, result))
+    return jobs, skipped
+
+
+def run_jobs(jobs: list, emit, stop: threading.Event | None = None) -> list:
+    """Run each job in turn, sending output lines to emit(text). Returns (job, exit code, engine) triples."""
+    stop = stop or threading.Event()
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    hidden = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    outcome = []
+    for number, job in enumerate(jobs, 1):
+        if stop.is_set():
+            break
+        emit(f"\n▶ ({number}/{len(jobs)}) {job.source.name}\n")
+        proc = subprocess.Popen(job.argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                encoding="utf-8", errors="replace", env=env, creationflags=hidden)
+        run_jobs.current = proc
+        engine = ""
+        for line in proc.stdout:
+            if line.startswith("engine_used="):
+                engine = line.strip().split("=", 1)[1]
+            emit(line)
+            if stop.is_set():
+                proc.terminate()
+                break
+        code = proc.wait()
+        outcome.append((job, code, engine))
+        label = {"groq": "Groq 雲端", "faster-whisper": "本機 faster-whisper"}.get(engine, engine or "未知引擎")
+        emit(f"   ✅ 完成（{label}）\n" if code == 0 else f"   ❌ 沒有成功（結束代碼 {code}）\n")
+    run_jobs.current = None
+    return outcome
+
+
+run_jobs.current = None
+
+
+def open_folder(folder: Path) -> None:
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", str(folder)])
+    elif os.name == "nt":
+        os.startfile(str(folder))  # type: ignore[attr-defined]
+    else:
+        subprocess.Popen(["xdg-open", str(folder)])
+
+
+# ── window ──────────────────────────────────────────────────────────────────
+
+def launch_window(preset: list | None = None, preset_local_only: bool = False,
+                  auto_close_after_run: bool = False) -> int:
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+    from tkinter.scrolledtext import ScrolledText
+
+    try:
+        from tkinterdnd2 import DND_FILES, TkinterDnD  # optional extra
+        root = TkinterDnD.Tk()
+    except Exception:
+        DND_FILES = None
+        root = tk.Tk()
+    root.title("audio-to-md｜錄音與影片轉逐字稿")
+    root.minsize(640, 560)
+
+    chosen: list[Path] = []
+    lines: queue.Queue = queue.Queue()
+    stop = threading.Event()
+    state = {"results": [], "exit": 0}
+    engine_py = runtime_python()
+    consent = cloud_consent()
+
+    local_only = tk.BooleanVar(value=preset_local_only)
+    allow_once = tk.BooleanVar(value=False)
+    language = tk.StringVar(value="auto")
+    where = tk.StringVar(value="beside")
+    target = tk.StringVar(value="")
+    status = tk.StringVar(value="選好要轉的錄音或影片，再按「開始轉錄」。")
+
+    frame = ttk.Frame(root, padding=12)
+    frame.pack(fill="both", expand=True)
+
+    box = ttk.LabelFrame(frame, text="1. 要轉的錄音或影片", padding=8)
+    box.pack(fill="x")
+    listing = tk.Listbox(box, height=6, selectmode="extended")
+    listing.pack(fill="x")
+    hint = "可以一次選好幾個檔；選資料夾會加入裡面所有的錄音與影片（不含子資料夾）。"
+    if DND_FILES:
+        hint += "也可以直接把檔案拖進上面的框。"
+    ttk.Label(box, text=hint, foreground="#555", wraplength=600).pack(anchor="w", pady=(4, 0))
+    row = ttk.Frame(box)
+    row.pack(fill="x", pady=(6, 0))
+
+    def refresh():
+        listing.delete(0, "end")
+        for item in chosen:
+            listing.insert("end", f"{item.name}　—　{item.parent}")
+
+    def add(paths):
+        for p in paths:
+            p = Path(p)
+            for item in (media_in(p) if p.is_dir() else [p]):
+                if item not in chosen:
+                    chosen.append(item)
+        refresh()
+
+    patterns = " ".join(f"*{ext}" for ext in sorted(MEDIA))
+
+    def pick_files():
+        add(filedialog.askopenfilenames(title="選要轉錄的錄音或影片",
+                                        filetypes=[("錄音與影片", patterns), ("所有檔案", "*")]))
+
+    def pick_folder():
+        name = filedialog.askdirectory(title="選一個放錄音或影片的資料夾")
+        if name:
+            add([name])
+
+    def remove_selected():
+        for index in reversed(listing.curselection()):
+            del chosen[index]
+        refresh()
+
+    ttk.Button(row, text="選檔案…", command=pick_files).pack(side="left")
+    ttk.Button(row, text="選資料夾…", command=pick_folder).pack(side="left", padx=6)
+    ttk.Button(row, text="移除選取的", command=remove_selected).pack(side="left")
+    if DND_FILES:
+        listing.drop_target_register(DND_FILES)
+        listing.dnd_bind("<<Drop>>", lambda event: add(root.tk.splitlist(event.data)))
+
+    cloud_box = ttk.LabelFrame(frame, text="2. 能不能上傳雲端", padding=8)
+    cloud_box.pack(fill="x", pady=(10, 0))
+    once = ttk.Checkbutton(cloud_box, text="這次同意上傳到 Groq 轉錄（比較快）", variable=allow_once)
+
+    def sync_cloud(*_):
+        once.configure(state="disabled" if local_only.get() else "normal")
+
+    ttk.Checkbutton(cloud_box, text="這些錄音不能上傳雲端，只用本機轉錄（學生、客戶、個資內容請勾）",
+                    variable=local_only, command=sync_cloud).pack(anchor="w")
+    if consent:
+        ttk.Label(cloud_box, foreground="#555", wraplength=600,
+                  text="目前設定：已同意一般錄音先上傳 Groq，失敗才改本機。沒勾上面那格就會上傳。").pack(anchor="w")
+    else:
+        once.pack(anchor="w")
+        ttk.Label(cloud_box, foreground="#555", wraplength=600,
+                  text="目前設定：還沒有同意雲端上傳；兩格都不勾的話，一律用本機轉錄。").pack(anchor="w")
+    sync_cloud()
+
+    more = ttk.LabelFrame(frame, text="3. 語言與輸出位置", padding=8)
+    more.pack(fill="x", pady=(10, 0))
+    lang_row = ttk.Frame(more)
+    lang_row.pack(fill="x")
+    ttk.Label(lang_row, text="語言：").pack(side="left")
+    for value, label in LANGUAGES:
+        ttk.Radiobutton(lang_row, text=label, value=value, variable=language).pack(side="left", padx=(0, 8))
+    ttk.Radiobutton(more, text="逐字稿放在原檔旁邊", value="beside", variable=where).pack(anchor="w")
+    pick_row = ttk.Frame(more)
+    pick_row.pack(fill="x")
+    ttk.Radiobutton(pick_row, text="放到指定資料夾：", value="chosen", variable=where).pack(side="left")
+    ttk.Label(pick_row, textvariable=target, foreground="#555").pack(side="left", fill="x", expand=True)
+
+    def pick_target():
+        name = filedialog.askdirectory(title="逐字稿要放在哪個資料夾")
+        if name:
+            target.set(name)
+            where.set("chosen")
+
+    ttk.Button(pick_row, text="選擇…", command=pick_target).pack(side="right")
+
+    actions = ttk.Frame(frame)
+    actions.pack(fill="x", pady=(10, 0))
+    start_btn = ttk.Button(actions, text="開始轉錄")
+    stop_btn = ttk.Button(actions, text="停止", state="disabled")
+    open_btn = ttk.Button(actions, text="打開輸出資料夾", state="disabled")
+    start_btn.pack(side="left")
+    stop_btn.pack(side="left", padx=6)
+    open_btn.pack(side="right")
+    ttk.Label(frame, textvariable=status, wraplength=600).pack(anchor="w", pady=(8, 4))
+    log = ScrolledText(frame, height=12, wrap="word", state="disabled")
+    log.pack(fill="both", expand=True)
+
+    def write(text):
+        log.configure(state="normal")
+        log.insert("end", text)
+        log.see("end")
+        log.configure(state="disabled")
+
+    if engine_py is None:
+        start_btn.configure(state="disabled")
+        status.set("找不到本機轉錄引擎。請先執行技能資料夾裡的 install.sh（Windows 是 install.bat），再重新開這個視窗。")
+
+    def pump():
+        try:
+            while True:
+                item = lines.get_nowait()
+                if isinstance(item, tuple):
+                    finish(item[1])
+                else:
+                    write(item)
+        except queue.Empty:
+            pass
+        root.after(100, pump)
+
+    def start():
+        if not chosen:
+            messagebox.showinfo("audio-to-md", "還沒有選錄音或影片。")
+            return
+        if where.get() == "chosen" and not target.get():
+            messagebox.showinfo("audio-to-md", "選了「放到指定資料夾」，請先按「選擇…」挑資料夾。")
+            return
+        opts = Options(local_only=local_only.get(), allow_cloud_once=allow_once.get(), language=language.get(),
+                       out_dir=target.get() if where.get() == "chosen" else "")
+        jobs, skipped = plan_jobs(list(chosen), opts, engine_py)
+        for message in skipped:
+            write(f"⚠️ {message}\n")
+        if not jobs:
+            status.set("沒有可以轉的檔案。")
+            return
+        stop.clear()
+        start_btn.configure(state="disabled")
+        stop_btn.configure(state="normal")
+        open_btn.configure(state="disabled")
+        route = "只用本機" if opts.local_only else ("可上傳 Groq" if (consent or opts.allow_cloud_once) else "本機")
+        status.set(f"轉錄中…（共 {len(jobs)} 個檔，{route}；第一次用本機會先下載約 1.5 GB 模型）")
+        threading.Thread(target=lambda: lines.put(("done", run_jobs(jobs, lines.put, stop))),
+                         daemon=True).start()
+
+    def halt():
+        stop.set()
+        proc = run_jobs.current
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+        status.set("已要求停止，等目前這個檔結束…")
+
+    def finish(results):
+        state["results"] = results
+        ok = sum(1 for _, code, _ in results if code == 0)
+        bad = len(results) - ok
+        state["exit"] = 1 if bad else 0
+        start_btn.configure(state="normal")
+        stop_btn.configure(state="disabled")
+        if results:
+            open_btn.configure(state="normal")
+        if stop.is_set():
+            status.set(f"已停止：完成 {ok} 個、沒成功 {bad} 個。")
+        elif bad:
+            status.set(f"完成 {ok} 個、沒成功 {bad} 個；原因在下方紀錄裡。")
+        else:
+            status.set(NEXT_STEP)
+        write(f"\n— 結束：完成 {ok} 個、沒成功 {bad} 個 —\n")
+        if auto_close_after_run:
+            root.after(300, root.destroy)
+
+    def open_results():
+        seen = []
+        for job, _, _ in state["results"]:
+            if job.result_dir not in seen and job.result_dir.is_dir():
+                seen.append(job.result_dir)
+        for folder in seen[:3]:
+            open_folder(folder)
+
+    start_btn.configure(command=start)
+    stop_btn.configure(command=halt)
+    open_btn.configure(command=open_results)
+    root.after(100, pump)
+    if preset:  # --demo: fill the list and press start without clicks
+        add(preset)
+        root.after(300, start)
+    root.mainloop()
+    return state["exit"]
+
+
+# ── command line ────────────────────────────────────────────────────────────
+
+def check() -> int:
+    print(f"gui_python={sys.executable}")
+    try:
+        import tkinter
+        print(f"tk={tkinter.TkVersion}")
+    except Exception as exc:  # noqa: BLE001
+        print(f"tk=missing ({exc})")
+    try:
+        import tkinterdnd2  # noqa: F401
+        print("drag_and_drop=yes")
+    except Exception:
+        print("drag_and_drop=no (pip install tkinterdnd2 to enable)")
+    print(f"engine_python={runtime_python() or 'missing (run install.sh / install.bat)'}")
+    print(f"router={ROUTER} exists={ROUTER.is_file()}")
+    print(f"cloud_consent={'yes' if cloud_consent() else 'no'}")
+    return 0
+
+
+def main(argv: list | None = None) -> int:
+    cli = argparse.ArgumentParser(description="不帶參數就直接開 audio-to-md 的選檔視窗。")
+    cli.add_argument("paths", nargs="*", help="和 --plan 或 --demo 一起用的檔案或資料夾")
+    cli.add_argument("--check", action="store_true", help="印出 Tk、本機引擎與雲端同意狀態後結束")
+    cli.add_argument("--plan", action="store_true", help="只印出會執行的指令，不轉錄、不開視窗")
+    cli.add_argument("--demo", action="store_true", help="開視窗、填好清單後自動開始，跑完自動關閉")
+    cli.add_argument("--local-only", action="store_true", help="只用本機轉錄，不上傳")
+    cli.add_argument("--allow-cloud", action="store_true", help="這次同意上傳到 Groq")
+    cli.add_argument("--language", choices=[c for c, _ in LANGUAGES], default="auto")
+    cli.add_argument("-o", "--out-dir", default="", help="輸出資料夾（預設放在原檔旁）")
+    args = cli.parse_args(argv)
+    if args.check:
+        return check()
+    expanded = []
+    for raw in args.paths:
+        p = Path(raw).expanduser()
+        expanded.extend(media_in(p) if p.is_dir() else [p])
+    if args.plan:
+        opts = Options(args.local_only, args.allow_cloud, args.language, args.out_dir)
+        jobs, skipped = plan_jobs(expanded, opts)
+        for message in skipped:
+            print(f"skip: {message}")
+        for job in jobs:
+            print(f"run: {shlex.join(job.argv)}")
+            print(f"result_dir: {job.result_dir}")
+        return 0 if jobs else 2
+    return launch_window(expanded if args.demo else None, preset_local_only=args.local_only,
+                         auto_close_after_run=args.demo)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_MD_GUI_PY_7811D7A100
 
 # audio-to-md/scripts/audio_to_md.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md.py")"
@@ -3740,6 +4263,76 @@ class WindowsScriptTests(unittest.TestCase):
         for name in ("audio_to_md.py", "audio_to_md_groq.py", "audio_to_md_auto.py", "audio_to_md_split.py",
                      "check_proofread.py", "requirements.txt", "transcribe.bat"):
             self.assertIn(name, text)
+
+
+
+class PickerWindowTests(unittest.TestCase):
+    """audio_md_gui.py plans router commands; the window itself is not opened here."""
+
+    def setUp(self):
+        import audio_md_gui
+        self.gui = audio_md_gui
+
+    def test_plan_keeps_local_only_and_cloud_choices_apart(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        talk, notes = tmp / "talk.m4a", tmp / "notes.txt"
+        talk.write_bytes(b"x")
+        notes.write_text("x", encoding="utf-8")
+        local, skipped = self.gui.plan_jobs([talk, notes], self.gui.Options(local_only=True, allow_cloud_once=True), "PY")
+        self.assertIn("--local-only", local[0].argv)
+        self.assertNotIn("--allow-cloud", local[0].argv)  # local-only always wins
+        self.assertEqual(len(skipped), 1)
+        cloud, _ = self.gui.plan_jobs([talk], self.gui.Options(allow_cloud_once=True, language="zh",
+                                                               out_dir=str(tmp / "out")), "PY")
+        self.assertIn("--allow-cloud", cloud[0].argv)
+        self.assertEqual(cloud[0].argv[cloud[0].argv.index("--language") + 1], "zh")
+        self.assertEqual(cloud[0].result_dir, tmp / "out")
+        plain, _ = self.gui.plan_jobs([talk], self.gui.Options(), "PY")
+        self.assertFalse({"--local-only", "--allow-cloud", "--language"} & set(plain[0].argv))
+        self.assertEqual(plain[0].result_dir, tmp)
+
+    def test_folder_adds_only_top_level_media(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        (tmp / "b.mp4").write_bytes(b"x")
+        (tmp / "a.wav").write_bytes(b"x")
+        (tmp / ".hidden.mp3").write_bytes(b"x")
+        (tmp / "readme.md").write_text("x", encoding="utf-8")
+        (tmp / "sub").mkdir()
+        (tmp / "sub" / "c.mp3").write_bytes(b"x")
+        self.assertEqual([p.name for p in self.gui.media_in(tmp)], ["a.wav", "b.mp4"])
+
+    def test_consent_follows_the_same_files_as_the_router(self):
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        env = {k: v for k, v in os.environ.items() if k != "AUDIO_TO_MD_ALLOW_CLOUD"}
+        env["HOME"] = str(home)
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertFalse(self.gui.cloud_consent())
+            consent = home / ".codex" / "audio-to-md" / "cloud-upload-approved"
+            consent.parent.mkdir(parents=True)
+            consent.write_text("approved", encoding="utf-8")
+            self.assertTrue(self.gui.cloud_consent())
+
+    def test_run_jobs_streams_router_output(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        talk = tmp / "talk.m4a"
+        talk.write_bytes(b"x")
+        jobs, _ = self.gui.plan_jobs([talk], self.gui.Options(local_only=True), sys.executable)
+        jobs[0].argv.append("--dry-run")  # never transcribe or upload in a unit test
+        seen = []
+        outcome = self.gui.run_jobs(jobs, seen.append)
+        self.assertEqual(outcome[0][1], 0)
+        self.assertTrue(any("local-only=yes upload=no" in line for line in seen))
+
+    def test_launchers(self):
+        bat = (SCRIPTS / "audio_md_gui.bat").read_bytes()
+        self.assertTrue(all(byte < 128 for byte in bat), "the .bat must stay pure ASCII")
+        command = SCRIPTS / "audio_md_gui.command"
+        self.assertTrue(os.access(command, os.X_OK))
+        self.assertEqual(subprocess.run(["bash", "-n", str(command)]).returncode, 0)
 
 
 if __name__ == "__main__":
