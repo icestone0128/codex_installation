@@ -98,7 +98,7 @@ audio-to-md "/path/to/audio-or-video.mp4" --local-only
 ### 2026-11-30 新增：選檔視窗
 
 - 雙擊 `scripts/audio_md_gui.command`（Mac）或 `scripts/audio_md_gui.bat`（Windows）：選錄音或影片，勾「這些錄音不能上傳雲端，只用本機轉錄」或「這次同意上傳到 Groq」，選語言與輸出位置，按「開始轉錄」。視窗會顯示目前的雲端同意狀態，轉錄交給 `audio_to_md_auto.py`。
-- 視窗只需要帶 Tk 的 Python，轉錄仍用引擎 venv；Mac 的引擎 venv 若沒有 Tk，啟動檔會改用 uv 的 3.12 或系統 Python 開視窗。
+- 可以直接把錄音、影片或資料夾拖進視窗：安裝程式會用選配步驟一起裝好 `tkinterdnd2`（裝不起來也不影響安裝）。視窗只需要帶 Tk 的 Python，轉錄仍用引擎 venv；Mac 的引擎 venv 沒有 Tk 時，安裝程式會另建只給視窗用的 `~/.codex/audio-to-md/gui-venv`。既有安裝要重跑一次 `install.sh`（Windows：`install.bat`）。
 
 ## 注意事項
 
@@ -300,7 +300,7 @@ python3 scripts/audio_to_md_auto.py "<音訊或影片>" -o "<輸出資料夾>" -
 
 - 視窗只需要帶 Tk 的 Python，轉錄用的是引擎 venv，所以引擎 venv 沒有 Tk 也能開。Mac 啟動檔依序試引擎 venv、uv 管理的 3.12、`python-tools-python`、`/usr/bin/python3`；Windows 用引擎 venv 的 `pythonw.exe`。
 - 找不到引擎時「開始轉錄」會停用，並提示先跑 `install.sh`／`install.bat`。
-- 要把檔案直接拖進清單，那個 Python 要另外裝 `tkinterdnd2`；沒裝也能用按鈕選檔。
+- 拖拉：安裝程式會一起裝 `tkinterdnd2`（`scripts/requirements-dnd.txt`，選配步驟，裝不起來也不會讓安裝失敗），錄音、影片或資料夾可以直接拖到視窗的拖放區、清單或紀錄區；拖進來的檔案不是錄音或影片會略過並說明。Mac 的引擎 venv 沒有 Tk（例如 Homebrew 的 Python）時，`install.sh` 會另建只給視窗用的 `~/.codex/audio-to-md/gui-venv`，啟動檔優先用它。沒裝成也能用按鈕選檔。
 - Agent（Codex、Claude、AntiGravity 相同）：使用者要視窗時，Mac 用 `open "<skill>/scripts/audio_md_gui.command"` 幫他打開，Windows 請他雙擊 `audio_md_gui.bat`。自己轉錄時照樣用 router。`audio_md_gui.py --plan [選項] <檔案>` 只印出視窗會執行的指令、不轉錄也不上傳，`--check` 印出 Tk、引擎與雲端同意狀態。
 
 ## Step 2：執行 Phase 1（先 Groq，失敗自動改本機）
@@ -940,24 +940,27 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_md_gui.command" <<'AGENT_L
 # audio-to-md file-picker window (macOS). Double-click to open it.
 #
 # ASCII-only on purpose; the window itself shows the Chinese text. The window
-# only needs a Python with Tk (transcription itself runs in the engine venv),
-# so try the engine venv first, then the uv-managed 3.12, the shared
-# python-tools, and finally the system Python.
+# only needs a Python with Tk (transcription itself runs in the engine venv).
+# One that also has tkinterdnd2 (install.sh puts it in the engine venv, or in a
+# small gui-venv when the engine's Python has no Tk) lets files be dragged in.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 GUI="$HERE/audio_md_gui.py"
 
 pick_python() {
-    local candidates=("$HOME/.codex/audio-to-md/venv/bin/python3")
+    # First pass wants Tk plus tkinterdnd2 (drag and drop); second pass settles for Tk alone.
+    local candidates=("$HOME/.codex/audio-to-md/gui-venv/bin/python3" "$HOME/.codex/audio-to-md/venv/bin/python3")
     if command -v uv >/dev/null 2>&1; then
         candidates+=("$(uv python find 3.12 2>/dev/null)")
     fi
     candidates+=("$HOME/.local/share/agent-tools/python-tools/bin/python-tools-python" "/usr/bin/python3")
-    local py
-    for py in "${candidates[@]}"; do
-        if [ -n "$py" ] && [ -x "$py" ] && "$py" -c 'import tkinter' >/dev/null 2>&1; then
-            echo "$py"
-            return 0
-        fi
+    local probe py
+    for probe in 'import tkinter, tkinterdnd2' 'import tkinter'; do
+        for py in "${candidates[@]}"; do
+            if [ -n "$py" ] && [ -x "$py" ] && "$py" -c "$probe" >/dev/null 2>&1; then
+                echo "$py"
+                return 0
+            fi
+        done
     done
     return 1
 }
@@ -1165,11 +1168,15 @@ def launch_window(preset: list | None = None, preset_local_only: bool = False,
 
     box = ttk.LabelFrame(frame, text="1. 要轉的錄音或影片", padding=8)
     box.pack(fill="x")
-    listing = tk.Listbox(box, height=6, selectmode="extended")
+    zone = None
+    if DND_FILES:
+        zone = tk.Label(box, text="把錄音、影片或資料夾拖到這裡放開", relief="groove", bd=2, pady=10, fg="#444")
+        zone.pack(fill="x", pady=(0, 6))
+    listing = tk.Listbox(box, height=5, selectmode="extended")
     listing.pack(fill="x")
     hint = "可以一次選好幾個檔；選資料夾會加入裡面所有的錄音與影片（不含子資料夾）。"
-    if DND_FILES:
-        hint += "也可以直接把檔案拖進上面的框。"
+    if not DND_FILES:
+        hint += "想用拖的：重新執行技能資料夾裡的安裝程式，會一起裝好拖拉功能。"
     ttk.Label(box, text=hint, foreground="#555", wraplength=600).pack(anchor="w", pady=(4, 0))
     row = ttk.Frame(box)
     row.pack(fill="x", pady=(6, 0))
@@ -1179,13 +1186,18 @@ def launch_window(preset: list | None = None, preset_local_only: bool = False,
         for item in chosen:
             listing.insert("end", f"{item.name}　—　{item.parent}")
 
-    def add(paths):
+    def add(paths) -> int:
+        """Add recordings (a folder adds its top-level recordings); returns how many items were not recordings."""
+        ignored = 0
         for p in paths:
             p = Path(p)
             for item in (media_in(p) if p.is_dir() else [p]):
-                if item not in chosen:
+                if item.suffix.lower() not in MEDIA:
+                    ignored += 1
+                elif item not in chosen:
                     chosen.append(item)
         refresh()
+        return ignored
 
     patterns = " ".join(f"*{ext}" for ext in sorted(MEDIA))
 
@@ -1206,9 +1218,20 @@ def launch_window(preset: list | None = None, preset_local_only: bool = False,
     ttk.Button(row, text="選檔案…", command=pick_files).pack(side="left")
     ttk.Button(row, text="選資料夾…", command=pick_folder).pack(side="left", padx=6)
     ttk.Button(row, text="移除選取的", command=remove_selected).pack(side="left")
-    if DND_FILES:
-        listing.drop_target_register(DND_FILES)
-        listing.dnd_bind("<<Drop>>", lambda event: add(root.tk.splitlist(event.data)))
+    def on_drop(event):
+        """Dropped paths arrive as one Tcl list; braces protect names with spaces."""
+        if str(start_btn["state"]) == "disabled" and engine_py is not None:
+            status.set("正在轉錄，等這一批跑完再拖新的檔案進來。")
+        else:
+            before = len(chosen)
+            ignored = add([p for p in root.tk.splitlist(event.data) if Path(p).exists()])
+            gained = len(chosen) - before
+            note = f"（略過 {ignored} 個不是錄音或影片的檔案）" if ignored else ""
+            status.set(f"加入 {gained} 個錄音或影片{note}；選好選項後按「開始轉錄」。" if gained
+                       else f"拖進來的不是支援的錄音或影片{note}。")
+        return getattr(event, "action", None)
+
+    root.picker_drop = on_drop  # lets tests feed a drop without a real drag
 
     cloud_box = ttk.LabelFrame(frame, text="2. 能不能上傳雲端", padding=8)
     cloud_box.pack(fill="x", pady=(10, 0))
@@ -1260,6 +1283,13 @@ def launch_window(preset: list | None = None, preset_local_only: bool = False,
     ttk.Label(frame, textvariable=status, wraplength=600).pack(anchor="w", pady=(8, 4))
     log = ScrolledText(frame, height=12, wrap="word", state="disabled")
     log.pack(fill="both", expand=True)
+    if DND_FILES:
+        try:  # drop anywhere useful: the zone, the list or the log
+            for widget in (zone, listing, log):
+                widget.drop_target_register(DND_FILES)
+                widget.dnd_bind("<<Drop>>", on_drop)
+        except Exception:  # tkdnd failed to load into this Tk: buttons still work
+            pass
 
     def write(text):
         log.configure(state="normal")
@@ -2874,6 +2904,10 @@ echo [3/4] Installing faster-whisper and its decoders (about 1-3 minutes)...
 "%ATM_PY%" -m pip install --upgrade -r "%ATM_SKILL%\scripts\requirements.txt" -q
 if errorlevel 1 ( echo    package install failed - take a screenshot for your teacher. & pause & exit /b 1 )
 echo    packages are in place
+rem Optional: drag-and-drop for the picker window. A failure only loses dragging; the buttons still work.
+if exist "%ATM_SKILL%\scripts\requirements-dnd.txt" "%ATM_PY%" -m pip install --upgrade -q -r "%ATM_SKILL%\scripts\requirements-dnd.txt"
+if errorlevel 1 echo    the optional drag-and-drop package did not install; the picker buttons still work.
+ver >nul
 
 rem Windows keeps copies of the scripts next to the engine. audio_to_md.py and audio_to_md_groq.py both
 rem import audio_to_md_split.py, so it has to be copied as well.
@@ -3130,6 +3164,41 @@ if [ -f "$SKILL_SRC/scripts/transcribe.command" ]; then
     chmod +x "$SKILL_SRC/scripts/transcribe.command"
 fi
 
+# ---- 選配：選檔視窗的拖拉功能（tkinterdnd2）-------------------------------
+# 要把檔案拖進視窗，開視窗的 Python 得有 Tk（8.6 以上）並裝好 tkinterdnd2。引擎 venv 有 Tk
+# 就直接裝進去；沒有（例如 Homebrew 的 Python）就另外建一個只給視窗用的 gui-venv。
+# 這一步失敗只會少了拖拉，按鈕選檔照常可用，所以不讓整個安裝失敗。
+[ -f "$SKILL_SRC/scripts/audio_md_gui.command" ] && chmod +x "$SKILL_SRC/scripts/audio_md_gui.command"
+has_tk() { "$1" -c 'import sys, tkinter; sys.exit(0 if tkinter.TkVersion >= 8.6 else 1)' >/dev/null 2>&1; }
+gui_py=""
+if [ -f "$SKILL_SRC/scripts/requirements-dnd.txt" ]; then
+    if has_tk "$VENV_PY"; then
+        gui_py="$VENV_PY"
+    elif [ -x "$INSTALL_DIR/gui-venv/bin/python3" ] && has_tk "$INSTALL_DIR/gui-venv/bin/python3"; then
+        gui_py="$INSTALL_DIR/gui-venv/bin/python3"
+    else
+        uv_py="$(command -v uv >/dev/null 2>&1 && uv python find 3.12 2>/dev/null || true)"
+        # uv's 3.12 first, then whatever newer-to-older python3.x is on PATH
+        for base in "$uv_py" $(for m in 13 12 11 10; do printf 'python3.%s ' "$m"; done) python3; do
+            [ -n "$base" ] || continue
+            if command -v "$base" >/dev/null 2>&1 && has_tk "$base"; then
+                rm -rf "$INSTALL_DIR/gui-venv"
+                if "$base" -m venv "$INSTALL_DIR/gui-venv"; then
+                    gui_py="$INSTALL_DIR/gui-venv/bin/python3"
+                fi
+                break
+            fi
+        done
+    fi
+fi
+if [ -z "$gui_py" ]; then
+    echo "   ⚠️  找不到帶 Tk 的 Python，選檔視窗先不裝拖拉功能（按鈕選檔照常可用）"
+elif "$gui_py" -m pip install --upgrade --quiet -r "$SKILL_SRC/scripts/requirements-dnd.txt" && "$gui_py" -c 'import tkinterdnd2' >/dev/null 2>&1; then
+    echo "   ✅ 選檔視窗可以直接拖拉檔案了"
+else
+    echo "   ⚠️  拖拉套件 tkinterdnd2 沒裝成功，選檔視窗照樣能用按鈕選檔"
+fi
+
 # 這台電腦已有三 Agent 共用的 Python 工具 loader（chezmoi 管理）時，不碰 shell profile：
 # 共用指令 audio-to-md 由 python-tools 的 bin/ 提供，PATH 交給 loader 處理。
 SHARED_LOADER="$HOME/.config/agent-tools/python-tools.env"
@@ -3228,6 +3297,14 @@ try {
     exit 0
 }
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_PLACE_DESKTOP_LAUNCHER_PS1_AEB4369737
+
+# audio-to-md/scripts/requirements-dnd.txt
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/requirements-dnd.txt")"
+cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/requirements-dnd.txt" <<'AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_REQUIREMENTS_DND_TXT_2B14A4A45F'
+# 選配：讓選檔視窗可以直接把檔案拖進來（tkdnd 的 Python 包裝）。
+# 裝不起來只會少了拖拉，按鈕選檔照常可用；不鎖版本。
+tkinterdnd2
+AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_REQUIREMENTS_DND_TXT_2B14A4A45F
 
 # audio-to-md/scripts/requirements.txt
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/scripts/requirements.txt")"
@@ -4333,6 +4410,20 @@ class PickerWindowTests(unittest.TestCase):
         command = SCRIPTS / "audio_md_gui.command"
         self.assertTrue(os.access(command, os.X_OK))
         self.assertEqual(subprocess.run(["bash", "-n", str(command)]).returncode, 0)
+
+    def test_drag_and_drop_is_an_optional_install_step(self):
+        requirement = (SCRIPTS / "requirements-dnd.txt").read_text(encoding="utf-8")
+        self.assertIn("tkinterdnd2", requirement)
+        self.assertNotRegex(requirement, r"tkinterdnd2\s*[=<>~]")
+        shell = (SCRIPTS / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("requirements-dnd.txt", shell)
+        self.assertIn("gui-venv", shell)
+        batch = (SCRIPTS / "install.bat").read_bytes()
+        self.assertIn(b"requirements-dnd.txt", batch)
+        self.assertTrue(all(byte < 128 for byte in batch))
+        launcher = (SCRIPTS / "audio_md_gui.command").read_text(encoding="utf-8")
+        self.assertLess(launcher.index("gui-venv"), launcher.index("/venv/bin/python3"))
+        self.assertIn("import tkinter, tkinterdnd2", launcher)
 
 
 if __name__ == "__main__":

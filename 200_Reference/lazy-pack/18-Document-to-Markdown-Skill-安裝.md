@@ -228,6 +228,23 @@ doc-to-md "scan.pdf" -o "<out>" --ocr off
 - `doc-to-md` 新增 `--max-side`（頁圖長邊，預設 2400），和 `--pages` 一樣要搭配 `--ocr force`。
 - 既有安裝要重跑一次 `install.sh --with-ocr`（Windows：`install.bat --with-ocr`）才會換上新腳本。
 
+### 2026-11-30 更新：圖表偵測開關與英文圖表標題（doc-to-md 1.8.2）
+
+- 自動分流（`doc-to-md`）與合併模式（`--output-mode combined`）也能調整向量圖表偵測：`--vector-threshold N`（一頁畫了 N 條以上向量線條就整頁存圖，預設 25，漏抓時調低到 20）、`--no-vector-pages`（只抽內嵌圖片）、`--raw-figures`（內嵌圖片照原檔取出）。以前只有直接跑 `vlm_prep.py` 才能用。
+- 合併輸出裡，以編號開頭的短行（`Exhibit 3`、`Figure 2.1`、`Table 4`、`圖 3`、`表二`）會變成 `###` 小標，沒有「第X章」的英文報告也有大綱。
+- 看圖規則補一句：`✅ 已檢視` 只代表這次真的開過那張圖，憑內文或記憶寫的不算。
+
+### 2026-11-30 改寫：與上游逐字相同的段落清零（doc-to-md 1.8.3）
+
+- 早期整合 vlm-to-md、doc-vlm-to-md 時沿用的程式與文件全部用自己的寫法重寫，功能、旗標、輸出檔名與格式不變；改寫前後用 30 多種輸入實跑比對，產出相同。
+- `install.bat` 開頭在切換 UTF-8 之前只留英文，避免繁中 Windows 的 Big5 主控台讀錯換行。
+
+### 2026-11-30 新增：選檔視窗與拖拉（doc-to-md 1.9.0）
+
+- 不想打指令的人可以雙擊 `scripts/doc_md_gui.command`（Mac）或 `scripts/doc_md_gui.bat`（Windows）：選檔案或整個資料夾（也可以直接拖進視窗），勾 OCR、單一圖文檔、保留原文用字、重轉已轉過的檔案與輸出位置，按「開始轉檔」。視窗交給 `doc_md_router.py` 轉檔，結果和命令列相同；跑完可以打開輸出資料夾，第二階段仍交給 Agent。
+- 拖拉靠 `tkinterdnd2`：安裝程式會用選配步驟一起裝好（`scripts/requirements-dnd.txt`），裝不起來也不影響安裝，按鈕選檔照常可用。Mac 的轉換器 venv 沒有 Tk 時，安裝程式會另建只給視窗用的 `~/.codex/doc-to-md/gui-venv`。
+- 既有安裝要重跑一次 `install.sh`（Windows：`install.bat`）才會裝上拖拉功能。
+
 <!-- BEGIN EMBEDDED_SKILLS -->
 
 ## 內建 Skill 完整安裝內容
@@ -433,8 +450,12 @@ belongs to the agent.
 - It needs a Python with Tk. The macOS launcher tries the converter venv, the
   uv-managed 3.12, `python-tools-python`, then `/usr/bin/python3`; Windows uses
   the venv's `pythonw.exe` (python.org builds include Tk).
-- Dragging files onto the list works only when `tkinterdnd2` is installed in
-  that Python; without it the buttons still work.
+- Drag and drop: the installers add `tkinterdnd2` (`scripts/requirements-dnd.txt`,
+  an optional step that never fails the install), so files or folders can be
+  dropped on the window's drop zone, list or log. On macOS, when the converter
+  venv has no Tk (for example a Homebrew Python), `install.sh` builds a small
+  `~/.codex/doc-to-md/gui-venv` from a Tk-capable Python just for the window, and
+  the launcher picks it first. Without the package the buttons still work.
 - Agent adapters (Codex, Claude, AntiGravity alike): when the user asks for a
   window, open it for them on macOS with `open "<skill>/scripts/doc_md_gui.command"`;
   on Windows ask them to double-click `doc_md_gui.bat`. For your own runs keep
@@ -2322,23 +2343,26 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/doc_md_gui.command" <<'AGENT_LAZYP
 # doc-to-md file-picker window (macOS). Double-click to open it.
 #
 # ASCII-only on purpose; the window itself shows the Chinese text. The window
-# needs a Python that ships Tk: the converter's own venv first, then the
-# uv-managed 3.12, the shared python-tools, and finally the system Python.
+# needs a Python that ships Tk; one that also has tkinterdnd2 (installed by
+# install.sh into the venv or a small gui-venv) lets files be dragged in.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 GUI="$HERE/doc_md_gui.py"
 
 pick_python() {
-    local candidates=("$HOME/.codex/doc-to-md/venv/bin/python3")
+    # First pass wants Tk plus tkinterdnd2 (drag and drop); second pass settles for Tk alone.
+    local candidates=("$HOME/.codex/doc-to-md/gui-venv/bin/python3" "$HOME/.codex/doc-to-md/venv/bin/python3")
     if command -v uv >/dev/null 2>&1; then
         candidates+=("$(uv python find 3.12 2>/dev/null)")
     fi
     candidates+=("$HOME/.local/share/agent-tools/python-tools/bin/python-tools-python" "/usr/bin/python3")
-    local py
-    for py in "${candidates[@]}"; do
-        if [ -n "$py" ] && [ -x "$py" ] && "$py" -c 'import tkinter' >/dev/null 2>&1; then
-            echo "$py"
-            return 0
-        fi
+    local probe py
+    for probe in 'import tkinter, tkinterdnd2' 'import tkinter'; do
+        for py in "${candidates[@]}"; do
+            if [ -n "$py" ] && [ -x "$py" ] && "$py" -c "$probe" >/dev/null 2>&1; then
+                echo "$py"
+                return 0
+            fi
+        done
     done
     return 1
 }
@@ -2556,12 +2580,16 @@ def launch_window(preset: list | None = None, auto_close_after_run: bool = False
 
     box = ttk.LabelFrame(frame, text="1. 要轉的檔案", padding=8)
     box.pack(fill="x")
-    listing = tk.Listbox(box, height=6, selectmode="extended")
+    zone = None
+    if DND_FILES:
+        zone = tk.Label(box, text="把檔案或資料夾拖到這裡放開", relief="groove", bd=2, pady=10, fg="#444")
+        zone.pack(fill="x", pady=(0, 6))
+    listing = tk.Listbox(box, height=5, selectmode="extended")
     listing.pack(fill="x")
     hint = "支援 PDF、EPUB、TXT、Word（.docx）、圖片，也可以選整個資料夾。"
-    if DND_FILES:
-        hint += "也可以直接把檔案或資料夾拖進上面的框。"
-    ttk.Label(box, text=hint, foreground="#555").pack(anchor="w", pady=(4, 0))
+    if not DND_FILES:
+        hint += "想用拖的：重新執行技能資料夾裡的安裝程式，會一起裝好拖拉功能。"
+    ttk.Label(box, text=hint, foreground="#555", wraplength=600).pack(anchor="w", pady=(4, 0))
     row = ttk.Frame(box)
     row.pack(fill="x", pady=(6, 0))
 
@@ -2598,9 +2626,18 @@ def launch_window(preset: list | None = None, auto_close_after_run: bool = False
     ttk.Button(row, text="選資料夾…", command=pick_folder).pack(side="left", padx=6)
     ttk.Button(row, text="移除選取的", command=remove_selected).pack(side="left")
 
-    if DND_FILES:
-        listing.drop_target_register(DND_FILES)
-        listing.dnd_bind("<<Drop>>", lambda event: add(root.tk.splitlist(event.data)))
+    def on_drop(event):
+        """Dropped paths arrive as one Tcl list; braces protect names with spaces."""
+        if str(start_btn["state"]) == "disabled":
+            status.set("正在轉檔，等這一批跑完再拖新的檔案進來。")
+        else:
+            dropped = [p for p in root.tk.splitlist(event.data) if Path(p).exists()]
+            add(dropped)
+            status.set(f"拖進 {len(dropped)} 項；選好選項後按「開始轉檔」。" if dropped
+                       else "拖進來的東西不是檔案或資料夾。")
+        return getattr(event, "action", None)
+
+    root.picker_drop = on_drop  # lets tests feed a drop without a real drag
 
     opts_box = ttk.LabelFrame(frame, text="2. 選項", padding=8)
     opts_box.pack(fill="x", pady=(10, 0))
@@ -2641,6 +2678,13 @@ def launch_window(preset: list | None = None, auto_close_after_run: bool = False
     ttk.Label(frame, textvariable=status, wraplength=600).pack(anchor="w", pady=(8, 4))
     log = ScrolledText(frame, height=12, wrap="word", state="disabled")
     log.pack(fill="both", expand=True)
+    if DND_FILES:
+        try:  # drop anywhere useful: the zone, the list or the log
+            for widget in (zone, listing, log):
+                widget.drop_target_register(DND_FILES)
+                widget.dnd_bind("<<Drop>>", on_drop)
+        except Exception:  # tkdnd failed to load into this Tk: buttons still work
+            pass
 
     def write(text):
         log.configure(state="normal")
@@ -4321,6 +4365,10 @@ if errorlevel 1 (
     goto :abort
 )
 echo    套件都裝好了
+rem 選配：選檔視窗的拖拉功能；裝不起來只會少了拖拉，按鈕選檔照常可用
+if exist "%PKG%\scripts\requirements-dnd.txt" "%VPY%" -m pip install --upgrade --quiet -r "%PKG%\scripts\requirements-dnd.txt"
+if errorlevel 1 echo    拖拉套件 tkinterdnd2 沒裝成功，選檔視窗照樣能用按鈕選檔。
+ver >nul
 
 rem OCR 相關檔案一律先放進去；有帶 --with-ocr 才安裝 OCR 套件並預熱模型
 for %%F in (ocr_to_md.py ocr_review.py requirements-ocr.txt) do (
@@ -4578,6 +4626,41 @@ done
 if [ "$ocr_extra" = 1 ]; then
     "$VPY" -m pip install --upgrade -r "$RT_HOME/requirements-ocr.txt"
     "$VPY" "$RT_HOME/ocr_to_md.py" --doctor --warmup
+fi
+
+# ---- 選配：選檔視窗的拖拉功能（tkinterdnd2）-------------------------------
+# 要把檔案拖進視窗，開視窗的 Python 得有 Tk（8.6 以上）並裝好 tkinterdnd2。引擎 venv 有 Tk
+# 就直接裝進去；沒有（例如 Homebrew 的 Python）就另外建一個只給視窗用的 gui-venv。
+# 這一步失敗只會少了拖拉，按鈕選檔照常可用，所以不讓整個安裝失敗。
+[ -f "$PKG/scripts/doc_md_gui.command" ] && chmod +x "$PKG/scripts/doc_md_gui.command"
+has_tk() { "$1" -c 'import sys, tkinter; sys.exit(0 if tkinter.TkVersion >= 8.6 else 1)' >/dev/null 2>&1; }
+gui_py=""
+if [ -f "$PKG/scripts/requirements-dnd.txt" ]; then
+    if has_tk "$VPY"; then
+        gui_py="$VPY"
+    elif [ -x "$RT_HOME/gui-venv/bin/python3" ] && has_tk "$RT_HOME/gui-venv/bin/python3"; then
+        gui_py="$RT_HOME/gui-venv/bin/python3"
+    else
+        uv_py="$(command -v uv >/dev/null 2>&1 && uv python find 3.12 2>/dev/null || true)"
+        # uv's 3.12 first, then whatever newer-to-older python3.x is on PATH
+        for base in "$uv_py" $(for m in 13 12 11 10; do printf 'python3.%s ' "$m"; done) python3; do
+            [ -n "$base" ] || continue
+            if command -v "$base" >/dev/null 2>&1 && has_tk "$base"; then
+                rm -rf "$RT_HOME/gui-venv"
+                if "$base" -m venv "$RT_HOME/gui-venv"; then
+                    gui_py="$RT_HOME/gui-venv/bin/python3"
+                fi
+                break
+            fi
+        done
+    fi
+fi
+if [ -z "$gui_py" ]; then
+    echo "   ⚠️  找不到帶 Tk 的 Python，選檔視窗先不裝拖拉功能（按鈕選檔照常可用）"
+elif "$gui_py" -m pip install --upgrade --quiet -r "$PKG/scripts/requirements-dnd.txt" && "$gui_py" -c 'import tkinterdnd2' >/dev/null 2>&1; then
+    echo "   ✅ 選檔視窗可以直接拖拉檔案了"
+else
+    echo "   ⚠️  拖拉套件 tkinterdnd2 沒裝成功，選檔視窗照樣能用按鈕選檔"
 fi
 
 # 每個啟動器只做一件事：用 venv 裡的 Python 執行對應腳本，參數原封不動往下傳
@@ -5611,6 +5694,14 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_PACKAGE_KB_PY_3F28BCD803
 chmod +x "{{SYNC_ROOT}}/skills/doc-to-md/scripts/package_kb.py"
+
+# doc-to-md/scripts/requirements-dnd.txt
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/requirements-dnd.txt")"
+cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/requirements-dnd.txt" <<'AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_REQUIREMENTS_DND_TXT_2B14A4A45F'
+# 選配：讓選檔視窗可以直接把檔案拖進來（tkdnd 的 Python 包裝）。
+# 裝不起來只會少了拖拉，按鈕選檔照常可用；不鎖版本。
+tkinterdnd2
+AGENT_LAZYPACK_DOC_TO_MD_SCRIPTS_REQUIREMENTS_DND_TXT_2B14A4A45F
 
 # doc-to-md/scripts/requirements-ocr.txt
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/doc-to-md/scripts/requirements-ocr.txt")"
@@ -6846,6 +6937,19 @@ class PickerWindowTests(unittest.TestCase):
         command = SCRIPTS_DIR / "doc_md_gui.command"
         self.assertTrue(os.access(command, os.X_OK))
         self.assertEqual(subprocess.run(["bash", "-n", str(command)]).returncode, 0)
+
+    def test_drag_and_drop_is_an_optional_install_step(self) -> None:
+        requirement = (SCRIPTS_DIR / "requirements-dnd.txt").read_text(encoding="utf-8")
+        self.assertIn("tkinterdnd2", requirement)
+        self.assertNotRegex(requirement, r"tkinterdnd2\s*[=<>~]")  # no version pin
+        shell = (SCRIPTS_DIR / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("requirements-dnd.txt", shell)
+        self.assertIn("gui-venv", shell)
+        batch = (SCRIPTS_DIR / "install.bat").read_text(encoding="utf-8")
+        self.assertIn("requirements-dnd.txt", batch)
+        launcher = (SCRIPTS_DIR / "doc_md_gui.command").read_text(encoding="utf-8")
+        self.assertLess(launcher.index("gui-venv"), launcher.index("/venv/bin/python3"))
+        self.assertIn("import tkinter, tkinterdnd2", launcher)
 
 
 if __name__ == "__main__":
