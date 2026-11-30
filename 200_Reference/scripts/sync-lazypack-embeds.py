@@ -486,6 +486,13 @@ def main(argv: list[str] | None = None) -> int:
     }
     emit_embedded_scripts(reporter, cloudflare_item, cloudflare_scripts)
 
+    # Item 07 carries a read-only checker for the NotebookLM CLI, login files and MCP configs.
+    notebooklm_item = LAZYPACK / "07-連接-NotebookLM.md"
+    notebooklm_scripts = {
+        "check_notebooklm.py": REPO / "200_Reference" / "scripts" / "notebooklm" / "check_notebooklm.py",
+    }
+    emit_embedded_scripts(reporter, notebooklm_item, notebooklm_scripts)
+
     ag_lazypack = ANTIGRAVITY_LAZYPACK / "01-antigravity-lazypack.md"
     ag_scripts = {
         "register_mcp.py": ANTIGRAVITY_REPO / "200_Reference" / "scripts" / "register_mcp.py",

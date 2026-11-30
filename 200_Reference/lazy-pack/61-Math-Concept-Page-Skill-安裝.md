@@ -215,8 +215,8 @@ metadata:
 | `scripts/classroom_kit.py` | 選用的第二來源：`math-classroom-kit` 的逐節上課教材（八上 1-1、2-2、2-3、3-1、3-2，九上 1-4、2-1、2-2）：投影片文字、選項與正解、各小題、教學備註、選擇題、作業（含附圖與課綱敘述）、評分規準（投影片與規準檔）、暖身、魔王戰題庫、步驟格鬥；課本原題只列標題（`references/content-sources.md`〈第二來源〉） |
 | `scripts/new_deck.py` | 產生教學頁骨架；`--ch-start 4` 指定章號、`--start-label 開始學習` 改封面按鈕、`--theme chalk` 黑板主題、`--mathjax-local` 讓數學式離線也能排版；目的地已有章節檔時拒絕覆寫 |
 | `assets/deck/templates.js` | 二十個常用樣板：代數磚、直式除法、十字交乘、和的平方、平方差、根式切正方形、影子相似；數線、長條圖、直方圖、圓形圖、盒狀圖、機率樹狀圖、枚舉表、兩欄證明、尺規作圖、展開圖、三視圖、線段圖、國小分數條（`references/toolkit.md`〈常用樣板〉） |
-| `scripts/verify_deck.js` | 不開瀏覽器的全面檢查：欄位、`\( \)` 成對、每個滑桿每個值、`SV.plot` 每個參數值、`SV.lens` 每個鏡頭（有 `check` 就在開關 × 滑桿值的每種組合核對讀數）、資料夾裡的 `svg.js` 是不是缺函式的舊副本、角弧翻成外側大弧、樣板、`animation` 影片、總結頁連結、版面與 `?v=`，並逐段驗算範例裡的等號鏈（`--show-chains` 列出明細） |
-| `scripts/check_in_browser.py` | 用無頭 Chromium 逐頁截圖（預設 1280×760 再加 1024×768），抓 console 錯誤、空白右欄、右欄被裁切；鏡頭頁每個鏡頭與每個開關翻轉各截一張 |
+| `scripts/verify_deck.js` | 不開瀏覽器的全面檢查：欄位、`\( \)` 成對、每個滑桿每個值、`SV.plot` 每個參數值、`SV.lens` 每個鏡頭（有 `check` 就在開關 × 滑桿值的每種組合核對讀數）、資料夾裡的 `svg.js` 是不是缺函式的舊副本、角弧翻成外側大弧、樣板、`animation` 影片、總結頁連結、老師備忘 `teacherNote`、版面與 `?v=`，並逐段驗算範例裡的等號鏈（`--show-chains` 列出明細） |
+| `scripts/check_in_browser.py` | 用無頭 Chromium 逐頁截圖（預設 1280×760 再加 1024×768），抓 console 錯誤、空白右欄、右欄被裁切；鏡頭頁每個鏡頭與每個開關翻轉各截一張；實測抽籤、倒數計時面板與老師備忘（`tools-*.png`、`-note.png`） |
 | `scripts/geometry_renderer.py` 等 | 幾何配圖，加上數線、統計圖、機率樹狀圖、三視圖、展開圖八種靜態圖；轉 PNG、插入 Word／PPT（`references/geometry.md`） |
 | `assets/deck/` | 引擎、樣式、`SV` 繪圖工具，以及新增的 `plot.js`（給算式就畫圖、參數變滑桿）、`lens.js`（一張圖多個重點鏡頭） |
 
@@ -228,7 +228,7 @@ Python 一律用三個 Agent 共用的 `python-tools-python`（shell 沒載入�
 1. **釘死範圍**：章節名稱照教材原文；每節要教的重點細到一頁一個；寫下「這次不教什麼」。課綱代碼與敘述用 `content_repo.py curriculum --code …` 查，不憑記憶；要放「先複習」頁時用 `prereq --code …` 看先備鏈，標「推測」的先對課本目錄。
 2. **先找既有內容**：`content_repo.py slides --book <冊> --keyword <單元>` 看使用者的複習簡報有沒有現成的頁；有就以它為起點改寫、補互動，不要從零重寫。再用 `concepts`、`notes` 找這個單元的常見錯誤，用 `questions` 找例題與類題；題目不夠時照 `content-sources.md`〈題型或題目不足時〉的順序找。單元在第二來源涵蓋的那幾節時，也用 `classroom_kit.py lesson <小節>` 看逐節上課的排頁、操作活動與教師備註當參考。
 3. **開骨架**：`python3 scripts/new_deck.py --out <資料夾> --title … --chapters "章名::4-1 平行,4-2 平行四邊形"`（要離線再加 `--mathjax-local`）。
-4. **寫章節檔**：格式照 `references/page-spec.md`；圖形工具見 `references/toolkit.md`；每頁挑互動時看 `references/interaction-patterns.md`。第一次教的新觀念照 `references/lesson-flow.md` 的十階段排頁並在每頁標 `phase`，考前複習用其中五段；B 模式照 `references/one-problem.md` 排 3～6 頁。有 `code-animation-video` 做的解說影片時，用投影片的 `animation` 欄位嵌入（預設看完解答才解鎖）。
+4. **寫章節檔**：格式照 `references/page-spec.md`；圖形工具見 `references/toolkit.md`；每頁挑互動時看 `references/interaction-patterns.md`。第一次教的新觀念照 `references/lesson-flow.md` 的十階段排頁並在每頁標 `phase`，考前複習用其中五段；B 模式照 `references/one-problem.md` 排 3～6 頁。有 `code-animation-video` 做的解說影片時，用投影片的 `animation` 欄位嵌入（預設看完解答才解鎖）。要給上課老師的提醒寫進選填的 `teacherNote`（按 N 才顯示，不是保密）；工具列內建抽籤與倒數計時（`page-spec.md`〈老師備忘與課堂工具〉）。
 5. **驗算內容**：每個範例、每個圖上的數字都要自己算過；可計算的用 Python 或第二種方法再驗一次。圖上的讀數（角度、交點）一律從實際畫出來的線的座標算，`SV.lens` 有「保持平行」這類破壞條件開關時，給鏡頭寫 `check`（`references/toolkit.md`）。
 6. **檢查**：`node scripts/verify_deck.js <資料夾>` 必須全綠；再跑 `check_in_browser.py` 截圖，並**親自打開截圖看**每一頁（字有沒有擠、圖有沒有被裁、讀數是否正確）。
 7. **交付**：說清楚資料夾在哪、怎麼打開（`references/deploy.md`）、有幾頁、哪些頁有互動。要上網分享屬於對外發布，先問使用者。
@@ -237,7 +237,7 @@ C 模式直接照 `references/geometry.md`：寫規格 → 產生 → 打開 PNG
 
 ## 瀏覽器實測的三個 Agent 做法
 
-- 共用步驟：`python-tools-python scripts/check_in_browser.py <資料夾> --out <截圖資料夾>`（預設跑 1280×760 與 1024×768 兩個尺寸），再逐張看截圖，包括 `page-NN@1024x768.png`、上下排時捲到右欄的 `-visual.png`，以及鏡頭頁的 `-lens-<鏡頭>.png` 與開關翻轉的 `-flip.png`。要測互動就在腳本之外，用瀏覽器實際拖一次滑桿、點一次鏡頭；有破壞條件開關的鏡頭頁，關掉開關再看一次讀數是不是從圖上量出來的。
+- 共用步驟：`python-tools-python scripts/check_in_browser.py <資料夾> --out <截圖資料夾>`（預設跑 1280×760 與 1024×768 兩個尺寸），再逐張看截圖，包括 `page-NN@1024x768.png`、上下排時捲到右欄的 `-visual.png`，以及鏡頭頁的 `-lens-<鏡頭>.png` 與開關翻轉的 `-flip.png`、課堂工具的 `tools-draw`／`tools-timer`／`tools-timeup` 與備忘的 `-note.png`；手機寬度另跑 `--mobile`。要測互動就在腳本之外，用瀏覽器實際拖一次滑桿、點一次鏡頭；有破壞條件開關的鏡頭頁，關掉開關再看一次讀數是不是從圖上量出來的。
 - Codex adapter：用上面的腳本；需要手動操作時用 `playwright` CLI 或 Codex 的瀏覽器能力開 `http://127.0.0.1:<埠>/`。
 - Claude adapter：上面的腳本；桌面版可以再用內建瀏覽器（Browser pane）開本機伺服器的網址實際操作。
 - AntiGravity adapter：上面的腳本；或用 AntiGravity 的瀏覽器工具開同一個本機網址。
@@ -312,7 +312,8 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/engine.js" <<'AGENT_LA
    engine.js — 簡報導覽與渲染引擎
    讀取 window.DECK（各章 push 進來），攤平成投影片序列。
    math-concept-page 新增：slide.phase（徽章後的階段名稱）、slide.animation（解說影片）、
-   slide.summary（本節重點總結頁）；新增的段落都標了「math-concept-page 新增」。
+   slide.summary（本節重點總結頁）、slide.teacherNote（老師備忘，按 N 才顯示）、
+   課堂工具（抽籤、倒數計時：index.html 有 #dkDraw／#dkTimer 按鈕才啟用）；新增的段落都標了「math-concept-page 新增」。
    ============================================================ */
 (function () {
   const DECK = window.DECK || [];
@@ -748,6 +749,33 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/engine.js" <<'AGENT_LA
     typesetAndFit(slideEl);
     slideEl.scrollTop = 0;
     if (typeof clearPen === 'function') clearPen(); // 換頁清除筆跡
+    paintNote();   // math-concept-page 新增：老師備忘跟著換頁
+  }
+
+  /* ---- math-concept-page 新增：老師備忘（slide.teacherNote）----
+     每頁選填一段字串（可含 HTML 與 \( \)），按 N 顯示／收起。每次開啟都從「隱藏」開始，不記住狀態，
+     投影時不會意外露出；隱藏時備忘不在畫面的 DOM 裡。這不是保密：學生打開原始檔仍看得到。
+     整份教學頁都沒有任何備忘時，N 鍵不做任何事（舊教學頁行為不變）。 */
+  const hasNotes = flat.some(s => typeof s.teacherNote === 'string' && s.teacherNote.trim());
+  let noteOn = false, noteEl = null;
+  function paintNote() {
+    if (!noteOn) { if (noteEl) { noteEl.remove(); noteEl = null; } return; }
+    if (!noteEl) {
+      noteEl = document.createElement('aside');
+      noteEl.id = 'teacherNote'; noteEl.className = 'tnote';
+      noteEl.setAttribute('aria-label', '老師備忘');
+      document.body.appendChild(noteEl);
+    }
+    const s = flat[idx] || {};
+    const txt = typeof s.teacherNote === 'string' && s.teacherNote.trim() ? s.teacherNote : '';
+    noteEl.innerHTML = `<div class="tnote-head">老師備忘<span class="tnote-key">N 收起</span></div>` +
+      (txt ? `<div class="tnote-body">${txt}</div>` : '<div class="tnote-body tnote-empty">這頁沒有備忘</div>');
+    if (txt) typeset(noteEl);
+  }
+  function toggleNote(force) {
+    if (!hasNotes) return;
+    noteOn = typeof force === 'boolean' ? force : !noteOn;
+    paintNote();
   }
 
   function go(i) {
@@ -769,7 +797,10 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/engine.js" <<'AGENT_LA
   prevBtn.onclick = prev;
   nextBtn.onclick = next;
   $('tocToggle').onclick = toggleSidebar;
-  $('homeBtn').onclick = () => { app.classList.add('hidden'); $('cover').classList.remove('hidden'); };
+  $('homeBtn').onclick = () => {
+    closeTools(); toggleNote(false);   // math-concept-page 新增：回封面時收掉工具面板與老師備忘
+    app.classList.add('hidden'); $('cover').classList.remove('hidden');
+  };
   $('startBtn').onclick = () => { $('cover').classList.add('hidden'); app.classList.remove('hidden'); fitPen(); render(); };
 
   /* ================= 授課教具 ================= */
@@ -913,15 +944,197 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/engine.js" <<'AGENT_LA
     // math-concept-page 新增：焦點在滑桿、輸入框或按鈕上時，方向鍵與空白鍵交給那個元件，不翻頁
     const tg = e.target && e.target.tagName;
     if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || (tg === 'BUTTON' && e.key === ' ')) return;
+    // math-concept-page 新增：焦點在課堂工具面板裡時，按鍵只給面板（Esc 由面板自己處理）
+    if (e.target && e.target.closest && e.target.closest('.tool-panel')) return;
     if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
     else if (e.key === 'Home') go(0);
     else if (e.key === 'End') go(flat.length - 1);
-    else if (e.key === 'Escape') { closeZoom(); setLaser(false); setPen(false); }
+    else if (e.key === 'Escape') { closeZoom(); setLaser(false); setPen(false); closeTools(); }
     else if (e.key === 'l' || e.key === 'L') setLaser(!laserOn);
     else if (e.key === 'p' || e.key === 'P') setPen(!penOn);
     else if (e.key === 'c' || e.key === 'C') clearPen();
+    else if ((e.key === 'n' || e.key === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey) toggleNote();   // math-concept-page 新增
   });
+
+  /* ================= math-concept-page 新增：課堂工具（抽籤、倒數計時） =================
+     index.html 的工具列有 #dkDraw／#dkTimer 按鈕才啟用；舊的 index.html 沒有這兩顆按鈕，什麼都不會出現。
+     按鈕打開浮動面板，同時只開一個；Esc 或再按一次按鈕關閉。設定記在 localStorage（讀寫都包 try/catch，
+     私密視窗或封鎖儲存時照常可用，只是不記得）。時間到只閃面板與頂端橫幅，預設不出聲；勾「時間到嗶一聲」才響。 */
+  const TOOL_KEY = 'mcp-deck-tools:' + location.pathname;
+  function loadTools() { try { return JSON.parse(localStorage.getItem(TOOL_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function saveTools(patch) {
+    try { localStorage.setItem(TOOL_KEY, JSON.stringify(Object.assign(loadTools(), patch))); } catch (e) { /* 不能存就算了 */ }
+  }
+  const toolBtns = { draw: $('dkDraw'), timer: $('dkTimer') };
+  const panels = {};
+  let openTool = null;
+  function closeTools() {
+    if (!openTool) return;
+    const name = openTool;
+    panels[name].classList.add('hidden');
+    toolBtns[name].classList.remove('active');
+    toolBtns[name].setAttribute('aria-expanded', 'false');
+    openTool = null;
+    if (document.activeElement && panels[name].contains(document.activeElement)) toolBtns[name].focus();
+  }
+  function showTool(name) {
+    if (openTool === name) { closeTools(); return; }
+    closeTools();
+    openTool = name;
+    panels[name].classList.remove('hidden');
+    toolBtns[name].classList.add('active');
+    toolBtns[name].setAttribute('aria-expanded', 'true');
+    const first = panels[name].querySelector('input') || panels[name].querySelector('button:not(.tp-x)');
+    if (first) first.focus();
+  }
+  function makePanel(name, title, html) {
+    const p = document.createElement('div');
+    p.id = name === 'draw' ? 'drawPanel' : 'timerPanel';
+    p.className = 'tool-panel hidden';
+    p.setAttribute('role', 'dialog');
+    p.setAttribute('aria-label', title);
+    p.innerHTML = `<div class="tp-head"><span>${title}</span><button type="button" class="tp-x" aria-label="關閉">✕</button></div>${html}`;
+    p.querySelector('.tp-x').onclick = closeTools;
+    p.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeTools(); } });
+    document.body.appendChild(p);
+    panels[name] = p;
+    toolBtns[name].setAttribute('aria-haspopup', 'dialog');
+    toolBtns[name].setAttribute('aria-expanded', 'false');
+    toolBtns[name].onclick = () => showTool(name);
+    return p;
+  }
+  const intOf = (el, lo, hi, dflt) => { const v = Math.round(+el.value); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dflt; };
+  // localStorage 可能被手改或來自舊版：逐欄檢查型別與範圍，不合的退回預設
+  const okInt = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
+  function cleanDraw(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    let min = okInt(r.min, 0, 999, 1), max = okInt(r.max, 0, 999, 30);
+    if (max < min) { min = 1; max = 30; }
+    const drawn = Array.isArray(r.drawn) ? [...new Set(r.drawn.filter(n => Number.isInteger(n) && n >= min && n <= max))] : [];
+    return { min, max, exclude: typeof r.exclude === 'boolean' ? r.exclude : true, drawn };
+  }
+  function cleanTimer(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    const m = okInt(r.m, 0, 99, 3), s = okInt(r.s, 0, 59, 0);
+    return { m: m || s ? m : 3, s: m || s ? s : 0, sound: r.sound === true };
+  }
+  function randBelow(n) {
+    try { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; } catch (e) { return Math.floor(Math.random() * n); }
+  }
+
+  // ---- 抽籤：座號範圍可調，可排除已抽過，可重置 ----
+  if (toolBtns.draw) {
+    const st = cleanDraw(loadTools().draw);
+    const p = makePanel('draw', '抽籤', `
+      <div class="tp-row"><label>座號 <input type="number" class="tp-num" id="drawMin" min="0" max="999" inputmode="numeric"></label>
+        <span>到</span><input type="number" class="tp-num" id="drawMax" min="1" max="999" inputmode="numeric" aria-label="最大座號"></div>
+      <label class="tp-check"><input type="checkbox" id="drawExclude"> 抽過的不再抽</label>
+      <div class="tp-big" id="drawResult" aria-live="polite">—</div>
+      <div class="tp-row tp-actions"><button type="button" class="tp-btn tp-main" id="drawGo">抽一個</button>
+        <button type="button" class="tp-btn" id="drawReset">重置</button></div>
+      <div class="tp-small" id="drawLog"></div>`);
+    const mn = p.querySelector('#drawMin'), mx = p.querySelector('#drawMax'), ex = p.querySelector('#drawExclude');
+    const res = p.querySelector('#drawResult'), log = p.querySelector('#drawLog');
+    mn.value = st.min; mx.value = st.max; ex.checked = !!st.exclude;
+    const paintLog = () => {
+      log.textContent = st.drawn.length ? `已抽 ${st.drawn.length} 個：${st.drawn.join('、')}` : '還沒抽';
+    };
+    const readRange = () => {
+      st.min = intOf(mn, 0, 999, 1); st.max = intOf(mx, 0, 999, 30);
+      if (st.max < st.min) [st.min, st.max] = [st.max, st.min];
+      mn.value = st.min; mx.value = st.max; st.exclude = ex.checked;
+      st.drawn = st.drawn.filter(n => n >= st.min && n <= st.max);
+      saveTools({ draw: st });
+    };
+    mn.onchange = mx.onchange = ex.onchange = () => { readRange(); paintLog(); };
+    p.querySelector('#drawGo').onclick = () => {
+      readRange();
+      const pool = [];
+      for (let n = st.min; n <= st.max; n++) if (!(st.exclude && st.drawn.includes(n))) pool.push(n);
+      if (!pool.length) { res.textContent = '全部抽過了'; res.classList.add('tp-done'); return; }
+      const n = pool[randBelow(pool.length)];
+      res.classList.remove('tp-done');
+      res.textContent = n + ' 號';
+      if (!st.drawn.includes(n)) st.drawn.push(n);
+      saveTools({ draw: st });
+      paintLog();
+    };
+    p.querySelector('#drawReset').onclick = () => {
+      st.drawn = []; res.textContent = '—'; res.classList.remove('tp-done');
+      saveTools({ draw: st }); paintLog();
+    };
+    paintLog();
+  }
+
+  // ---- 倒數計時：分、秒可設，開始／暫停／重置；時間到閃面板＋頂端橫幅，聲音預設關 ----
+  if (toolBtns.timer) {
+    const st = cleanTimer(loadTools().timer);
+    const p = makePanel('timer', '倒數計時', `
+      <div class="tp-row"><label><input type="number" class="tp-num" id="timerMin" min="0" max="99" inputmode="numeric"> 分</label>
+        <label><input type="number" class="tp-num" id="timerSec" min="0" max="59" inputmode="numeric"> 秒</label></div>
+      <div class="tp-big tp-clock" id="timerShow" role="timer" aria-live="off">00:00</div>
+      <div class="tp-row tp-actions"><button type="button" class="tp-btn tp-main" id="timerGo">開始</button>
+        <button type="button" class="tp-btn" id="timerReset">重置</button></div>
+      <label class="tp-check"><input type="checkbox" id="timerSound"> 時間到嗶一聲</label>`);
+    const im = p.querySelector('#timerMin'), is = p.querySelector('#timerSec'), show = p.querySelector('#timerShow');
+    const go = p.querySelector('#timerGo'), snd = p.querySelector('#timerSound');
+    im.value = st.m; is.value = st.s; snd.checked = !!st.sound;
+    const badge = document.createElement('span');
+    badge.className = 'dk-badge hidden';
+    toolBtns.timer.appendChild(badge);
+    const alertBar = document.createElement('div');
+    alertBar.id = 'timerAlert'; alertBar.className = 'timer-alert hidden';
+    alertBar.setAttribute('role', 'alert');
+    alertBar.innerHTML = '<span>⏰ 時間到！</span><button type="button" class="tp-btn" id="timerAlertX">知道了</button>';
+    document.body.appendChild(alertBar);
+    let left = 0, endAt = 0, tick = null, done = false;   // done：時間到後停在 00:00，直到重新開始或重置
+    const total = () => intOf(im, 0, 99, 3) * 60 + intOf(is, 0, 59, 0);
+    const fmt = ms => { const t = Math.ceil(ms / 1000); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+    const paint = () => {
+      // 沒在跑也沒暫停（剛打開、重置後、時間到後）顯示設定的時間
+      const ms = tick ? Math.max(0, endAt - Date.now()) : done ? 0 : (left || total() * 1000);
+      show.textContent = fmt(ms);
+      badge.textContent = fmt(ms);
+      badge.classList.toggle('hidden', !tick && !(left > 0 && left < total() * 1000));
+    };
+    function stopAlarm() { alertBar.classList.add('hidden'); p.classList.remove('timeup'); toolBtns.timer.classList.remove('timeup'); }
+    function beep() {
+      try {
+        const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+        const ac = new C(), o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.value = 880; g.gain.value = 0.15; o.connect(g); g.connect(ac.destination);
+        o.start(); o.stop(ac.currentTime + 0.6); o.onended = () => ac.close();
+      } catch (e) { /* 不能出聲就只閃畫面 */ }
+    }
+    function pause() { if (!tick) return; left = Math.max(0, endAt - Date.now()); clearInterval(tick); tick = null; go.textContent = '繼續'; paint(); }
+    function finish() {
+      clearInterval(tick); tick = null; left = 0; done = true; go.textContent = '開始'; paint();
+      alertBar.classList.remove('hidden'); p.classList.add('timeup'); toolBtns.timer.classList.add('timeup');
+      if (snd.checked) beep();
+    }
+    function start() {
+      stopAlarm(); done = false;
+      if (!left) left = total() * 1000;
+      if (!left) return;
+      endAt = Date.now() + left;
+      go.textContent = '暫停';
+      tick = setInterval(() => { if (Date.now() >= endAt) finish(); else paint(); }, 200);
+      paint();
+    }
+    function reset() { clearInterval(tick); tick = null; left = 0; done = false; go.textContent = '開始'; stopAlarm(); paint(); badge.classList.add('hidden'); }
+    go.onclick = () => (tick ? pause() : start());
+    p.querySelector('#timerReset').onclick = reset;
+    alertBar.querySelector('#timerAlertX').onclick = stopAlarm;
+    im.onchange = is.onchange = snd.onchange = () => {
+      st.m = intOf(im, 0, 99, 3); st.s = intOf(is, 0, 59, 0); st.sound = snd.checked;
+      im.value = st.m; is.value = st.s;
+      saveTools({ timer: st });
+      // 暫停中改了時間：丟掉剩下的時間，下次「開始」用新設定；跑的時候改，等這一輪結束或重置後才生效
+      if (!tick) { left = 0; done = false; go.textContent = '開始'; badge.classList.add('hidden'); paint(); }
+    };
+    paint();
+  }
 
   buildTOC();
 
@@ -1036,6 +1249,14 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/index.template.html" <
       </div>
       <button class="dbtn" id="dkClear" title="清除筆跡">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 21 6"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>
+      </button>
+      <div class="dsep"></div>
+      <!-- math-concept-page 新增：課堂工具（按了打開浮動面板；拿掉這兩顆按鈕就整個停用） -->
+      <button class="dbtn" id="dkDraw" title="抽籤（座號）" aria-label="抽籤">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>
+      </button>
+      <button class="dbtn" id="dkTimer" title="倒數計時" aria-label="倒數計時">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
       </button>
       <div class="dsep"></div>
       <button class="dbtn" id="dkFull" title="全螢幕">
@@ -2082,6 +2303,74 @@ svg .dim { fill: var(--muted); }
 .sum-link { font-size: 12.5px; font-weight: 700; color: var(--ct-text, var(--ct)); }
 .sum-caption { margin-top: 14px; }
 @media (max-width: 640px) { .sum-grid { grid-template-columns: 1fr; } }
+
+/* 課堂工具（抽籤、倒數計時）：工具列左邊的浮動面板，預設隱藏；index.html 沒有 #dkDraw／#dkTimer 就不會出現 */
+#dkDraw, #dkTimer { position: relative; }
+.dk-badge {
+  position: absolute; right: -6px; bottom: -6px; padding: 1px 5px; border-radius: 999px;
+  background: var(--ink); color: var(--panel); font-size: 10.5px; font-weight: 800; line-height: 1.5;
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
+#dkTimer.timeup { background: var(--rose); color: #fff; animation: tp-flash 0.8s ease-in-out infinite alternate; }
+.tool-panel {
+  position: fixed; right: 80px; top: 50%; transform: translateY(-50%); z-index: 1100;
+  width: min(300px, calc(100vw - 104px)); max-height: calc(100vh - 32px); overflow: auto;
+  padding: 12px 14px 14px; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.tp-head { display: flex; gap: 8px; align-items: center; font-weight: 900; font-size: 16px; }
+.tp-x { margin-left: auto; border: 0; background: transparent; color: var(--muted); font-size: 16px; width: 32px; height: 32px; border-radius: 8px; }
+.tp-x:hover { background: var(--paper); color: var(--ink); }
+.tp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 700; }
+.tp-row label { display: inline-flex; align-items: center; gap: 6px; }
+.tp-num {
+  width: 64px; padding: 6px 8px; font: inherit; font-weight: 800; text-align: center; color: var(--ink);
+  background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px;
+}
+.tp-check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.tp-big {
+  text-align: center; font-size: clamp(40px, 9vw, 64px); font-weight: 900; line-height: 1.15; color: var(--blue);
+  font-variant-numeric: tabular-nums; padding: 6px 0; border-radius: 12px; background: color-mix(in srgb, var(--blue) 7%, var(--panel));
+}
+.tp-big.tp-done { font-size: 22px; color: var(--muted); padding: 18px 0; }
+.tp-actions { justify-content: center; }
+.tp-btn {
+  min-height: 40px; padding: 6px 18px; border-radius: 999px; font-weight: 800; color: var(--ink);
+  background: var(--panel); border: 1.5px solid var(--line);
+}
+.tp-btn:hover { border-color: var(--blue); color: var(--blue); }
+.tp-main { background: var(--blue); border-color: var(--blue); color: #fff; }
+.tp-main:hover { color: #fff; filter: brightness(1.08); }
+.tp-small { font-size: 13px; color: var(--muted); line-height: 1.5; word-break: break-all; }
+.tool-panel :focus-visible, .dbtn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.tool-panel.timeup .tp-clock { color: #fff; background: var(--rose); animation: tp-flash 0.8s ease-in-out infinite alternate; }
+.timer-alert {
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 1300;
+  display: flex; align-items: center; gap: 16px; max-width: calc(100vw - 24px);
+  padding: 12px 18px 12px 24px; border-radius: 16px; background: var(--rose); color: #fff;
+  font-size: clamp(20px, 4vw, 30px); font-weight: 900; box-shadow: var(--shadow);
+  animation: tp-flash 0.8s ease-in-out infinite alternate;
+}
+/* fixed＋left:50% 時寬度只剩半個視窗，手機上字會被擠成直排：寬度改由內容決定、不換行 */
+.timer-alert { width: max-content; white-space: nowrap; }
+.timer-alert .tp-btn { font-size: 15px; flex: none; }
+@keyframes tp-flash { from { opacity: 1; } to { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  #dkTimer.timeup, .tool-panel.timeup .tp-clock, .timer-alert { animation: none; }
+}
+
+/* 老師備忘（slide.teacherNote）：按 N 才出現在左下角，隱藏時不在畫面上 */
+.tnote {
+  position: fixed; left: 14px; bottom: 74px; z-index: 1050;
+  width: min(460px, calc(100vw - 100px)); max-height: 42vh; overflow: auto;
+  padding: 10px 14px 12px; color: #3b2f05; background: #fff7d6;
+  border: 1.5px solid #e8c95a; border-radius: 14px; box-shadow: var(--shadow);
+  font-size: 15px; line-height: 1.6;
+}
+.tnote-head { display: flex; gap: 10px; font-weight: 900; font-size: 13px; color: #8a6a00; margin-bottom: 4px; }
+.tnote-key { margin-left: auto; font-weight: 700; opacity: 0.8; }
+.tnote-empty { color: #8a7a4a; }
 
 /* 黑板主題（new_deck.py --theme chalk 會在 <html> 加 data-theme="chalk"）。
    只覆蓋上面那些顏色變數；沒有指定主題時，所有變數都退回原本的值，預設外觀完全不變。 */
@@ -4446,6 +4735,7 @@ python3 scripts/classroom_kit.py quiz --section 3-2 --json         # 選擇題�
 python3 scripts/classroom_kit.py homework --code A-8-4 --json      # 依課綱代碼找作業題（整個代碼完全相同才算，不分大小寫）
 python3 scripts/classroom_kit.py rubrics g9-1-4a                   # 0～3 分規準：投影片活動＋規準檔（--json 看完整欄位）
 python3 scripts/classroom_kit.py homework --lesson g9-2-1a --json  # 作業題含附圖 figure、作答空間 space、課綱敘述
+python3 scripts/classroom_kit.py homework --lesson g9-2-1a --limit 3 --json --require-figures   # 檢查用：列出的題目裡有題幹說「如圖」卻沒附圖的，stderr 印 MISSING_FIGURES 筆數、結束碼 1；都有圖是 0；本機副本不在是 2（KIT_REPO missing）；條件寫錯撈到 0 題是 3（NO_ROWS），不會當成通過
 python3 scripts/classroom_kit.py warmups --section 8-2-2           # 暖身投影片
 python3 scripts/classroom_kit.py raids --lesson g8-2-2d --pool analysis   # 魔王戰分析題（提示、理由、詳解）
 python3 scripts/classroom_kit.py duels --lesson g8-2-2a --limit 3  # 步驟格鬥：每一步的規則與算式
@@ -4749,6 +5039,10 @@ visual: (h) => {
 
 - 有控制列的頁，`viewBox` 高度 300 以內、寬高比至少 1.35；引擎會把圖和控制列當成一組等比縮放。
 - 控制列的標籤要短，太長會換行把圖擠小。
+
+## 課堂工具不是互動頁
+
+抽籤與倒數計時在右側工具列，整份教學頁共用，不要在章節檔裡自己再做一個計時器或抽號碼的互動。要學生限時作答時，在 `teacherNote` 寫「計時 3 分鐘」，上課時用工具列的倒數計時（`page-spec.md`〈老師備忘與課堂工具〉）。
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_INTERACTION_PATTERNS_MD_35BF37D4D6
 
 # math-concept-page/references/lesson-flow.md
@@ -4910,6 +5204,7 @@ window.DECK = window.DECK || [];
   phase: '工作範例',                            // 選填：排頁流程的階段，徽章後面會顯示（名稱見 lesson-flow.md）
   id: 'cross',                                  // 選填：給總結頁連結用，整份教學頁內不能重複
   animation: { src: 'anim/x.mp4', poster: 'anim/x.png' },   // 選填：解說影片，見下方〈解說影片〉
+  teacherNote: '先問學生為什麼…；常見錯誤：…',   // 選填：老師備忘，按 N 才顯示，見下方〈老師備忘〉
 }
 ```
 
@@ -5024,6 +5319,26 @@ animation: {
 
 `new_deck.py --theme chalk` 產生黑板風格：深綠底、粉筆色文字，右欄圖形維持淺色紙面（圖裡的線條是深色畫的）。不加這個參數就是原本的淺色外觀。主題只換顏色，版面與互動完全一樣，章節檔不用改。
 
+## 老師備忘（`teacherNote`）與課堂工具
+
+`teacherNote` 是寫給上課老師自己看的一段字串：要先問的問題、預期學生會卡在哪、板書提示、時間分配。可以用 `<b>`、`<br>` 與 `\\( … \\)`。
+
+- 上課時按 **N** 才在左下角出現，再按一次收起；換頁會跟著換成那一頁的備忘。每次打開教學頁都從隱藏開始，投影時不會自己跑出來。
+- 整份教學頁都沒有 `teacherNote` 時，N 鍵什麼都不做，舊的教學頁行為不變。N 沒有和翻頁、L（雷射）、P（畫筆）、C（清除）、Esc 衝突。
+- **這不是保密**：備忘寫在章節檔裡，學生打開原始檔就看得到。不要放答案卷、學生名字或任何不能讓學生看到的東西；也不用前端密碼，那擋不住人。
+- 驗證器檢查它是非空字串、`\\( \\)` 成對；章節檔用了備忘、或 `index.html` 有課堂工具按鈕，資料夾裡的 `engine.js` 或 `style.css` 卻是舊版時會報錯（兩個一起從技能 `assets/deck/` 複製過去，改 `?v=`）。
+
+右側工具列另有兩個課堂工具（`new_deck.py` 產生的 `index.html` 都有；舊的 `index.html` 沒有這兩顆按鈕，換上新 `engine.js` 也不會多出來）：
+
+| 按鈕 | 做什麼 |
+| :-- | :-- |
+| 抽籤 | 設座號範圍（例如 1 到 30）抽一個號碼；勾「抽過的不再抽」就不重複，全部抽完會提示；「重置」清空已抽清單 |
+| 倒數計時 | 設分、秒，開始／暫停／重置；跑的時候工具列按鈕上有剩餘時間，面板關了也看得到；時間到面板停在 00:00、和頂端橫幅一起閃紅，按「知道了」收起。重置回到設定的時間。暫停中改分秒會丟掉剩下的時間，下次「開始」用新設定；跑的時候改，要等這一輪結束或重置。預設不出聲，勾「時間到嗶一聲」才響 |
+
+- 按鈕打開浮動面板，面板浮在工具列左邊、不推動投影片；同時只開一個，Esc、✕ 或再按一次按鈕關閉；按「回封面」會一起收掉面板與老師備忘。打開時焦點移到面板第一個輸入欄，Tab 可以走完所有控制項；焦點在面板裡時方向鍵與空白鍵不會翻頁。
+- 範圍、是否排除、已抽清單、計時長度與聲音開關記在瀏覽器的 localStorage（同一個網址）；私密視窗或封鎖儲存時照常可用，只是下次不記得；存的值型別或範圍不對（手改、舊版）就退回預設。
+- 不想要這兩個工具：刪掉 `index.html` 裡 `id="dkDraw"`、`id="dkTimer"` 的兩顆按鈕即可。
+
 ## 範圍紅線
 
 **跨章的先備觀念**：例如教 4-1 平行前一定要會同位角、內錯角的名稱，但課綱把它列在別章。放一頁「先複習」，檔頭註明它屬於哪個代碼、為什麼放進來；只複習名稱與判斷，不重教整節。
@@ -5039,7 +5354,7 @@ node scripts/verify_deck.js <資料夾> --forbid "判別式,斜率"
 1. `index.html` 裡所有 `?v=` 一起換成新的版本字串，不然瀏覽器會讀到舊檔。
 2. `node scripts/verify_deck.js <資料夾>` 全綠：它會執行每一頁的 `visual()`、把每個滑桿從最小拖到最大、掃過 `SV.plot` 每個參數值與 `SV.lens` 每個鏡頭。
 3. 範例題親手算過；數字題用第二種方法或 Python 驗算。驗證器的等號鏈驗算只是第二道保險，抓不到「寫對的算式解錯的題目」。
-4. 有 `animation` 或總結頁時，跑 `check_in_browser.py`：它會確認影片載得到、按「顯示解答」會解鎖、總結頁的卡片點得過去。
+4. 有 `animation` 或總結頁時，跑 `check_in_browser.py`：它會確認影片載得到、按「顯示解答」會解鎖、總結頁的卡片點得過去。它也會實測課堂工具（面板開關、在畫面內、抽籤不重複、計時時間到有提示）與老師備忘（沒按 N 不出現、按 N 出現），手機版加 `--mobile` 再跑一次。
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_PAGE_SPEC_MD_47409B6942
 
 # math-concept-page/references/toolkit.md
@@ -5368,7 +5683,14 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/check_in_browser.py" <<'AG
      每個尺寸都檢查右欄「圖＋控制列」有沒有被裁切（縮到下限還放不下）。
   6. （math-concept-page 新增）SV.lens 鏡頭頁：每個鏡頭各截一張 page-<i>-lens-<id>.png，
      每個開關切到相反狀態再截一張 page-<i>-lens-<id>-<開關>-flip.png，讓「破壞條件」下的讀數看得到。
-  7. 結尾印出 BROWSER_CHECK ok=… errors=…；有錯誤時 exit 1
+  7. （math-concept-page 新增）課堂工具：工具列有 #dkDraw／#dkTimer 時，每個尺寸在第 1 頁實測一次：
+     面板預設隱藏、按鈕打得開、焦點移進面板、整個面板在畫面內、不推動投影片；抽籤範圍設 1～2 連抽
+     不重複、第三次說全部抽過、重置清空；計時設 2 秒，跑的時候工具列有倒數、時間到出現頂端橫幅；
+     Esc 關得掉；焦點落在第一個輸入欄；重置回到設定時間、暫停後改秒數立刻生效；焦點在面板裡按方向鍵不翻頁；
+     回封面會收掉面板與備忘；localStorage 存了壞掉的設定也照常載入。
+     截圖 tools-draw、tools-timer（計時中）、tools-timeup（加尺寸後綴）。
+     老師備忘：有 teacherNote 的頁，沒按 N 不能出現；按 N 出現、在畫面內、截圖 page-<i>-note.png；再按 N 收起。
+  8. 結尾印出 BROWSER_CHECK ok=… errors=…；有錯誤時 exit 1
 截圖要自己打開看：這支腳本只抓「壞掉」，抓不到「醜」或「講錯」。
 """
 import argparse
@@ -5508,6 +5830,189 @@ SCROLL_JS = r"""() => {
 LENS_JS = r"""() => [...document.querySelectorAll('#slide .svl-chip')].map((b) => b.dataset.lens)"""
 
 
+# ---------- math-concept-page 新增：課堂工具與老師備忘 ----------
+BOX_JS = r"""(sel) => {
+  const e = document.querySelector(sel);
+  if (!e || !e.offsetParent && getComputedStyle(e).position !== 'fixed' || getComputedStyle(e).display === 'none') return null;
+  const r = e.getBoundingClientRect();
+  return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight,
+           sw: document.documentElement.scrollWidth, text: e.innerText,
+           focus: !!(document.activeElement && e.contains(document.activeElement)),
+           focusTag: document.activeElement ? document.activeElement.tagName : '' };
+}"""
+
+
+def visible_box(page, sel):
+    return page.evaluate(BOX_JS, sel)
+
+
+def inside(b):
+    return b and b["l"] >= -1 and b["t"] >= -1 and b["r"] <= b["w"] + 1 and b["b"] <= b["h"] + 1 and b["sw"] <= b["w"] + 1
+
+
+def check_tools(page, label, suffix, out, problems, notes, shots):
+    """課堂工具：面板開關、在畫面內、不推動投影片；抽籤不重複；計時時間到有提示。"""
+    if not page.evaluate("() => !!(document.querySelector('#dkDraw') || document.querySelector('#dkTimer'))"):
+        return
+    slide_before = page.evaluate("() => JSON.stringify(document.querySelector('#slide').getBoundingClientRect())")
+    for name, btn, sel in (("抽籤", "#dkDraw", "#drawPanel"), ("計時", "#dkTimer", "#timerPanel")):
+        if not page.query_selector(btn):
+            continue
+        if visible_box(page, sel):
+            problems.append(f"[{label}] {name}面板沒按按鈕就顯示")
+        page.click(btn)
+        page.wait_for_timeout(250)
+        b = visible_box(page, sel)
+        if not b:
+            problems.append(f"[{label}] 按了工具列的{name}按鈕，面板沒有出現")
+            continue
+        if not inside(b):
+            problems.append(f"[{label}] {name}面板超出畫面：左 {b['l']:.0f}、右 {b['r']:.0f}、上 {b['t']:.0f}、下 {b['b']:.0f}，"
+                            f"視窗 {b['w']}×{b['h']}，頁面寬 {b['sw']}；按鈕點不到，跳過這個面板的功能測試")
+            page.keyboard.press("Escape")
+            continue
+        if not b["focus"] or b["focusTag"] != "INPUT":
+            problems.append(f"[{label}] {name}面板打開後焦點不在第一個輸入欄（現在在 {b['focusTag'] or '面板外'}）")
+        if page.evaluate("() => JSON.stringify(document.querySelector('#slide').getBoundingClientRect())") != slide_before:
+            problems.append(f"[{label}] 打開{name}面板推動了投影片版面")
+        if sel == "#drawPanel":
+            page.fill("#drawMin", "1")
+            page.fill("#drawMax", "2")
+            got = []
+            for _ in range(2):
+                page.click("#drawGo")
+                got.append(page.inner_text("#drawResult").strip())
+            shot = out / f"tools-draw{suffix}.png"
+            page.screenshot(path=str(shot)); shots.append(shot)
+            page.click("#drawGo")
+            third = page.inner_text("#drawResult").strip()
+            if sorted(got) != ["1 號", "2 號"] or "全部抽過" not in third:
+                problems.append(f"[{label}] 抽籤 1～2 排除已抽：連抽得到 {got}、第三次「{third}」（應該 1、2 各一次，再來說全部抽過）")
+            page.click("#drawReset")
+            if "還沒抽" not in page.inner_text("#drawLog"):
+                problems.append(f"[{label}] 抽籤按了重置，已抽清單沒有清空")
+            notes.append(f"[{label}] 抽籤：{'、'.join(got)}；第三次「{third}」")
+        else:
+            page.fill("#timerMin", "0")
+            page.fill("#timerSec", "2")
+            page.click("#timerGo")
+            page.wait_for_timeout(500)
+            running = page.inner_text("#timerShow").strip()
+            badge = visible_box(page, "#dkTimer .dk-badge")
+            shot = out / f"tools-timer{suffix}.png"
+            page.screenshot(path=str(shot)); shots.append(shot)
+            if running not in ("00:02", "00:01"):
+                problems.append(f"[{label}] 計時 2 秒開始後顯示「{running}」")
+            if not badge:
+                problems.append(f"[{label}] 計時中工具列按鈕上看不到剩餘時間")
+            page.wait_for_timeout(2300)
+            alert = visible_box(page, "#timerAlert")
+            if not alert:
+                problems.append(f"[{label}] 倒數計時時間到沒有出現提示")
+            else:
+                if not inside(alert):
+                    problems.append(f"[{label}] 時間到的橫幅超出畫面")
+                # 用文字實際排出的行數判斷（不看高度：按鈕有 min-height）
+                lines = page.evaluate("""() => ['#timerAlert span', '#timerAlertX'].map((q) => {
+                    const e = document.querySelector(q); if (!e) return 0;
+                    const r = document.createRange(); r.selectNodeContents(e);
+                    return new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size; })""")
+                if max(lines) > 1:
+                    problems.append(f"[{label}] 時間到的橫幅文字被擠成多行（文字 {lines[0]} 行、按鈕 {lines[1]} 行），看不清楚")
+                shot = out / f"tools-timeup{suffix}.png"
+                page.screenshot(path=str(shot)); shots.append(shot)
+                page.click("#timerAlertX")
+                if visible_box(page, "#timerAlert"):
+                    problems.append(f"[{label}] 時間到的橫幅按「知道了」關不掉")
+            page.click("#timerReset")
+            after_reset = page.inner_text("#timerShow").strip()
+            if after_reset != "00:02":
+                problems.append(f"[{label}] 計時按重置後顯示「{after_reset}」，應該回到設定的 00:02")
+            # 暫停後改秒數：下次開始要用新的時間，畫面也要立刻顯示新的時間
+            page.click("#timerGo"); page.wait_for_timeout(1200); page.click("#timerGo")
+            page.fill("#timerSec", "5"); page.dispatch_event("#timerSec", "change")
+            after_edit = page.inner_text("#timerShow").strip()
+            if after_edit != "00:05":
+                problems.append(f"[{label}] 計時暫停後把秒數改成 5，顯示「{after_edit}」，新設定沒有生效")
+            # 焦點在面板按鈕上按方向鍵，不能翻頁
+            before = page.inner_text("#progressText")
+            page.focus("#timerGo"); page.keyboard.press("ArrowRight"); page.wait_for_timeout(200)
+            if page.inner_text("#progressText") != before:
+                problems.append(f"[{label}] 焦點在計時面板裡按 → 鍵，投影片翻頁了")
+            page.click("#timerReset")
+            notes.append(f"[{label}] 計時：開始後 {running}，時間到提示{'有' if alert else '沒有'}出現，重置後 {after_reset}，暫停改秒後 {after_edit}")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(150)
+        if visible_box(page, sel):
+            problems.append(f"[{label}] {name}面板按 Esc 關不掉")
+    check_tools_edges(page, label, problems)
+
+
+def check_tools_edges(page, label, problems):
+    """回封面要收掉面板與備忘；localStorage 存了壞掉的設定，引擎照常載入、抽籤照常可用。"""
+    btn = "#dkDraw" if page.query_selector("#dkDraw") else "#dkTimer"
+    sel = "#drawPanel" if btn == "#dkDraw" else "#timerPanel"
+    page.click(btn)
+    page.evaluate("() => document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+    page.keyboard.press("n")
+    page.click("#homeBtn")
+    page.wait_for_timeout(200)
+    left = [n for n, s in (("工具面板", sel), ("老師備忘", "#teacherNote")) if visible_box(page, s)]
+    if left:
+        problems.append(f"[{label}] 按「回封面」後{'、'.join(left)}還留在封面上")
+    page.click("#startBtn")
+    page.wait_for_timeout(200)
+    if not page.query_selector("#dkDraw"):
+        return
+    page.evaluate("""() => { for (const k of Object.keys(localStorage)) if (k.startsWith('mcp-deck-tools'))
+        localStorage.setItem(k, JSON.stringify({ draw: { min: 'x', max: null, drawn: null, exclude: 'yes' }, timer: { m: -4, s: 'a' } })); }""")
+    page.reload()
+    page.wait_for_timeout(800)
+    if not page.is_visible("#dkDraw"):
+        problems.append(f"[{label}] localStorage 存了壞掉的課堂工具設定後，教學頁沒有正常載入（引擎中途出錯）")
+        page.evaluate("() => { try { localStorage.clear(); } catch (e) {} }")
+        return
+    page.click("#dkDraw")
+    page.wait_for_timeout(150)
+    if not inside(visible_box(page, "#drawPanel")):   # 面板超出畫面已經報過，點不到就不測
+        page.evaluate("() => { try { localStorage.clear(); } catch (e) {} }")
+        page.keyboard.press("Escape")
+        return
+    page.click("#drawGo")
+    got = page.inner_text("#drawResult").strip()
+    if not got.endswith("號"):
+        problems.append(f"[{label}] localStorage 存了壞掉的抽籤設定後，抽籤得到「{got}」（應該照預設範圍抽出一個號碼）")
+    page.evaluate("() => { try { localStorage.clear(); } catch (e) {} }")
+    page.keyboard.press("Escape")
+
+
+def check_note(page, i, label, suffix, out, problems, shots):
+    """有 teacherNote 的頁：沒按 N 不出現；按 N 出現且在畫面內；再按 N 收起。"""
+    has = page.evaluate("""(i) => { const flat = []; (window.DECK || []).forEach((c) => { flat.push({});
+        (c.slides || []).forEach((s) => flat.push(s)); }); const s = flat[i];
+        return !!(s && typeof s.teacherNote === 'string' && s.teacherNote.trim()); }""", i)
+    if not has:
+        return
+    if visible_box(page, "#teacherNote"):
+        problems.append(f"p={i} [{label}] 老師備忘沒按 N 就顯示（投影時學生會看到）")
+        return
+    page.evaluate("() => document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+    page.keyboard.press("n")
+    page.wait_for_timeout(400)
+    b = visible_box(page, "#teacherNote")
+    if not b:
+        problems.append(f"p={i} [{label}] 按 N 沒有出現老師備忘")
+        return
+    if not inside(b):
+        problems.append(f"p={i} [{label}] 老師備忘超出畫面")
+    shot = out / f"page-{i:02d}{suffix}-note.png"
+    page.screenshot(path=str(shot)); shots.append(shot)
+    page.keyboard.press("n")
+    page.wait_for_timeout(200)
+    if visible_box(page, "#teacherNote"):
+        problems.append(f"p={i} [{label}] 再按一次 N，老師備忘沒有收起")
+
+
 def parse_viewport(text):
     try:
         w, h = (int(x) for x in text.lower().split("x"))
@@ -5632,10 +6137,17 @@ def main():
                         page.screenshot(path=str(shot))
                         shots.append(shot)
                         page.evaluate("() => { const s = document.querySelector('#slide'); if (s) s.scrollTop = 0; }")
+                    check_note(page, i, label, suffix, out, problems, shots)   # math-concept-page 新增
                     if first:
                         shoot_lenses(page, i, out, shots)                     # math-concept-page 新增
                         check_animation(page, i, out, problems, notes, shots)   # math-concept-page 新增
                         check_summary(page, i, problems)                         # math-concept-page 新增
+                # math-concept-page 新增：課堂工具每個尺寸實測一次（第 1 頁）
+                current["i"] = "tools"
+                page.goto(f"{base}#p={min(1, total - 1)}")
+                page.reload()
+                page.wait_for_timeout(a.wait)
+                check_tools(page, label, suffix, out, problems, notes, shots)
                 page.close()
             browser.close()
     finally:
@@ -5690,7 +6202,9 @@ Subcommands
   lessons [--grade 8|9] [--section 3-1] [--keyword K]
   lesson <id> [--json]                 e.g. g8-3-1a
   quiz [--lesson ID] [--section S] [--keyword K] [--limit N] [--json]   (--json includes inline SVG figures)
-  homework [--lesson ID] [--section S] [--code A-8-4] [--keyword K] [--limit N] [--json]   (same)
+  homework [--lesson ID] [--section S] [--code A-8-4] [--keyword K] [--limit N] [--json] [--require-figures]
+           (same; --require-figures exits 1 if a listed variant says 如圖 but has no figure,
+            2 if the copy is missing, 3 if nothing matched)
   rubrics <id> [--json]                rubrics of one lesson: slide activities, then written/ overrides
   warmups [--lesson ID] [--section S] [--json]
   raids [--lesson ID] [--section S] [--pool analysis] [--keyword K] [--limit N] [--json]
@@ -6025,7 +6539,12 @@ def cmd_quiz(a):
 
 
 def cmd_homework(a):
-    repo = need_repo(resolve_repo(a.repo))
+    repo = resolve_repo(a.repo)
+    if a.require_figures and not (repo / MARKER).is_dir():
+        # 檢查模式：副本不在是 2，和「有缺圖」的 1、「沒撈到題目」的 3 分開，排程才分得出是哪種問題
+        print(f"KIT_REPO missing path={repo} (run `classroom_kit.py sync` or pass --repo)", file=sys.stderr)
+        return 2
+    repo = need_repo(repo)
     code = (a.code or "").upper()
     rows = []
     for lid, d, slot in iter_slots(repo, "homework", a):
@@ -6045,12 +6564,28 @@ def cmd_homework(a):
                      "content": slot.get("content", []), "performance": slot.get("performance", []),
                      "curriculum": {c: texts[c] for c in codes if texts.get(c)},
                      "variants": variants})
-    return emit(rows[:a.limit], a.json, "homework")
+    rows = rows[:a.limit]
+    code = emit(rows, a.json, "homework")
+    if a.require_figures:
+        if not rows:
+            print("NO_ROWS no homework slot matched; nothing was checked (wrong --lesson/--section/--code?)", file=sys.stderr)
+            return 3
+        bare = sum(missing_figures(r) for r in rows)
+        if bare:
+            # 寫到 stderr：--json 的 stdout 仍是合法 JSON，每週檢查可以照常解析
+            print(f"MISSING_FIGURES {bare} variant(s) mention a figure but have none", file=sys.stderr)
+            return 1
+    return code
 
 
 # 題目指向附圖的說法（和 math-practice-kit/scripts/make_exam_docx.py 同一套）：排除「例如圖書館」「比如圖形」「以下圖形」「試圖中」這類日常用語。
 FIGURE_WORDS = re.compile(r"(?<![例比])如圖(?![書案])|(?<!以)[左右上下附]圖(?![書案形])|(?<![企試意])圖中|見圖(?![書案])"
                           r"|圖\s*[(（]")
+
+
+def missing_figures(row) -> int:
+    """題幹提到圖、卻沒有 figure 的變體數。"""
+    return sum(1 for v in row["variants"] if FIGURE_WORDS.search(str(v.get("stem", ""))) and not v.get("figure"))
 
 
 def emit(rows, as_json, kind):
@@ -6067,7 +6602,7 @@ def emit(rows, as_json, kind):
             print(f"   例：{v.get('stem', '')}")
         figs = sum(1 for v in r["variants"] if v.get("figure"))
         print(f"   變體 {len(r['variants'])} 題{f'，{figs} 題附 SVG 圖' if figs else ''}（--json 看答案、詳解與圖）")
-        bare = sum(1 for v in r["variants"] if FIGURE_WORDS.search(str(v.get("stem", ""))) and not v.get("figure"))
+        bare = missing_figures(r)
         if bare:
             print(f"   ⚠ {bare} 題題幹提到圖卻沒有附圖：不要原樣交出去，改題或自己畫圖")
     if kind == "quiz" and rows:
@@ -6299,6 +6834,8 @@ def main():
             s.add_argument("--keyword")
         if name == "homework":
             s.add_argument("--code")
+            s.add_argument("--require-figures", action="store_true",
+                           help="exit 1 when a listed variant mentions a figure but has none; 2 no copy; 3 no rows")
         if name == "raids":
             s.add_argument("--pool", choices=["attack", "shield", "ultimate", "analysis"])
     for name in ("warmups", "make"):
@@ -9293,6 +9830,8 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/verify_deck.js" <<'AGENT_L
  *   [讀數]   SV.lens 鏡頭的 check(s) 在每個滑桿值與開關狀態執行，圖上讀數和量到的值不一致就報錯
  *            （開關的開與關 × 每個滑桿取樣值的完整組合；超過 20000 種時改成每種開關組合 × 一次動一個滑桿，並註明）
  *   [版本]   資料夾裡的 svg.js 少了技能 assets/deck/svg.js 的函式（舊副本），或章節呼叫了 svg.js 沒有的 SV 函式
+ *   [備忘]   老師備忘 teacherNote 要是非空字串、\( \) 成對；用了備忘、或 index.html 有課堂工具按鈕，
+ *            但資料夾裡的 engine.js 或 style.css 是沒有對應程式碼／樣式的舊版就報錯
  */
 'use strict';
 
@@ -9805,6 +10344,18 @@ function checkAnimation(s, tag) {
   if (s.phase === '預測') warn(`${tag}：預測頁放了解說影片，答案會提早曝光；把影片移到下一頁`);
 }
 
+/* ---------- 老師備忘 teacherNote（math-concept-page 新增） ----------
+   選填、每頁一段字串（可含 HTML 與 \( \)），按 N 才顯示。不算進 points 字數、不做超綱詞檢查（那是給老師看的）。 */
+let usesTeacherNote = false;
+function checkTeacherNote(s, tag) {
+  if (s.teacherNote === undefined) return;
+  usesTeacherNote = true;
+  if (typeof s.teacherNote !== 'string') { err(`${tag}：teacherNote 要是字串（目前是 ${Array.isArray(s.teacherNote) ? '陣列' : typeof s.teacherNote}）；多段用 <br> 隔開`); return; }
+  if (!s.teacherNote.trim()) { err(`${tag}：teacherNote 是空字串；沒有備忘就整個欄位拿掉`); return; }
+  const o = (s.teacherNote.match(/\\\(/g) || []).length, c = (s.teacherNote.match(/\\\)/g) || []).length;
+  if (o !== c) err(`${tag}：teacherNote 的行內數學 \\( 有 ${o} 個、\\) 有 ${c} 個，不成對`);
+}
+
 /* ---------- 排頁流程 phase（math-concept-page 新增，名稱見 references/lesson-flow.md） ---------- */
 const PHASES = ['提取練習', '預測', '具體操作', '圖式連結', '工作範例', '半完成範例', '隨堂練習', '錯誤分析', '交錯練習', '出場券', '本節總結',
   '題目拆解', '關鍵觀念', '逐步解', '最常錯', '類題'];
@@ -9908,6 +10459,8 @@ if (deckSvApi) {
 
 const DECK = sandbox.window.DECK || [];
 if (!DECK.length) err('window.DECK 是空的——章節檔沒有成功 push');
+const readIf = (f) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), 'utf8') : '');
+const engineSrc = readIf('engine.js'), styleSrc = readIf('style.css'), indexSrc = readIf('index.html');
 
 /* ---------- 逐章逐頁檢查 ---------- */
 let slideCount = 0, interactive = 0, withExample = 0;
@@ -9949,6 +10502,7 @@ DECK.forEach((chap, ci) => {
     }
     if (s.summary) summaries.push({ s, tag, ch: chap.ch, nSlides: chap.slides.length, self: si + 1 });
     checkAnimation(s, tag);
+    checkTeacherNote(s, tag);
     if (s.example && !s.summary) checkExampleChains(s, tag);
 
     if (Array.isArray(s.points)) {
@@ -10090,6 +10644,17 @@ phaseBySec.forEach((set, key) => {
 });
 
 /* ---------- 重點總結頁的連結（math-concept-page 新增） ---------- */
+/* 老師備忘與課堂工具要 engine.js、style.css 兩個都是新版：只換一個，功能不會動或面板沒有樣式、直接疊在頁面上 */
+const COPY_NEW = '把技能 assets/deck/ 的 engine.js、style.css 複製過來覆蓋，再改 index.html 的 ?v= 版本號';
+if (usesTeacherNote) {
+  if (engineSrc && !engineSrc.includes('teacherNote')) err('章節檔用了老師備忘 teacherNote，但資料夾裡的 engine.js 是舊版、不認得這個欄位（按 N 不會出現）；' + COPY_NEW);
+  if (styleSrc && !styleSrc.includes('.tnote')) err('章節檔用了老師備忘 teacherNote，但資料夾裡的 style.css 是舊版、沒有備忘的樣式（按 N 會疊在頁面裡）；' + COPY_NEW);
+}
+if (/id=["']dk(Draw|Timer)["']/.test(indexSrc)) {
+  if (engineSrc && !(engineSrc.includes("'dkDraw'") && engineSrc.includes("'dkTimer'"))) err('index.html 有課堂工具按鈕（dkDraw／dkTimer），但資料夾裡的 engine.js 是舊版、沒有工具程式碼（按了沒反應）；' + COPY_NEW);
+  if (styleSrc && !styleSrc.includes('.tool-panel')) err('index.html 有課堂工具按鈕（dkDraw／dkTimer），但資料夾裡的 style.css 是舊版、沒有面板樣式；' + COPY_NEW);
+}
+
 summaries.forEach(({ s, tag, ch, nSlides, self }) => {
   const list = Array.isArray(s.summary) ? s.summary : [];
   if (!list.length) { err(`${tag}：summary 要是陣列，每條 { text: '重點', to: 'slide-id' 或本章第幾頁 }`); return; }
@@ -10177,6 +10742,8 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/run_verify_tests.js" <<'AGEN
  *   6. geometry-fail  角弧翻成大弧、鏡頭讀數用加常數、沒有 check、check 丟錯、開關 × 滑桿組合才錯：各自被抓到
  *   7. flow-fail      完整流程缺提取練習、出場券，預測頁標題寫出答案：提醒；精簡排法不提醒
  *   8. old-svg        資料夾裡的 svg.js 是沒有 angleAt 的舊版：報錯並提示更新
+ *   9. old-engine     章節檔用了老師備忘 teacherNote，資料夾裡的 engine.js 卻是舊版：報錯；
+ *                     style.css 沒有備忘樣式、index.html 有工具按鈕但 engine.js／style.css 是舊版：各自報錯
  * 另外跑 tests/svg_angle_test.js（svg.js 的角弧在瀏覽器以外直接算）。
  * 全部符合時印出 VERIFY_TESTS ok 並 exit 0。改了 verify_deck.js、svg.js 或 templates.js 之後跑一次。
  */
@@ -10196,7 +10763,7 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-verify-'));
 const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom', 'latin1'), Buffer.alloc(4), Buffer.from('isomavc1....moov', 'latin1')]);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
-function makeDeck(name, chapters, patchSvg) {
+function makeDeck(name, chapters, patchSvg, patchEngine, opts = {}) {
   const d = path.join(work, name);
   fs.mkdirSync(path.join(d, 'anim'), { recursive: true });
   ['engine.js', 'style.css', 'svg.js', 'plot.js', 'lens.js', 'templates.js'].forEach((f) => fs.copyFileSync(path.join(ASSETS, f), path.join(d, f)));
@@ -10204,12 +10771,16 @@ function makeDeck(name, chapters, patchSvg) {
   fs.writeFileSync(path.join(d, 'anim', 'clip.png'), PNG);
   fs.writeFileSync(path.join(d, 'anim', 'fake.mp4'), 'not a video');
   if (patchSvg) fs.writeFileSync(path.join(d, 'svg.js'), patchSvg(fs.readFileSync(path.join(d, 'svg.js'), 'utf8')));
+  if (patchEngine) fs.writeFileSync(path.join(d, 'engine.js'), patchEngine(fs.readFileSync(path.join(d, 'engine.js'), 'utf8')));
+  if (opts.patchStyle) fs.writeFileSync(path.join(d, 'style.css'), opts.patchStyle(fs.readFileSync(path.join(d, 'style.css'), 'utf8')));
+  // opts.dock：index.html 帶課堂工具的兩顆按鈕（new_deck.py 產生的頁都有）
+  const dock = opts.dock ? '<div id="dock"><button id="dkDraw"></button><button id="dkTimer"></button></div>\n' : '';
   const tags = chapters.map((c, i) => {
     fs.copyFileSync(path.join(FIX, c), path.join(d, `ch${i + 1}.js`));
     return `<script src="ch${i + 1}.js?v=t1"></script>`;
   });
   fs.writeFileSync(path.join(d, 'index.html'), `<!DOCTYPE html><html><head><link rel="stylesheet" href="style.css?v=t1"></head><body>
-<script src="svg.js?v=t1"></script><script src="plot.js?v=t1"></script><script src="lens.js?v=t1"></script><script src="templates.js?v=t1"></script>
+${dock}<script src="svg.js?v=t1"></script><script src="plot.js?v=t1"></script><script src="lens.js?v=t1"></script><script src="templates.js?v=t1"></script>
 ${tags.join('\n')}
 <script src="engine.js?v=t1"></script></body></html>`);
   return d;
@@ -10225,7 +10796,7 @@ const fails = [];
 const expect = (cond, msg, out) => { if (!cond) fails.push(msg + (out ? '\n' + out : '')); };
 
 // chains-pass 是第 1 章、features-pass 是第 2 章、geometry-pass 是第 3 章（檔名 ch1.js、ch2.js、ch3.js）
-const pass = run(makeDeck('pass', ['chains-pass.js', 'features-pass.js', 'geometry-pass.js']));
+const pass = run(makeDeck('pass', ['chains-pass.js', 'features-pass.js', 'geometry-pass.js'], null, null, { dock: true }));
 expect(pass.code === 0, 'chains-pass＋features-pass＋geometry-pass 應該全部通過，卻有錯誤', pass.out);
 expect(!pass.warns.some((l) => /角弧|check/.test(l)), 'geometry-pass 不該有角弧或 check 提醒', pass.out);
 expect(/P6 組合太多.*完整組合有 453962 種，超過上限 20000/.test(pass.out), 'geometry-pass：P6 組合超過上限沒有在輸出註明', pass.out);
@@ -10240,7 +10811,7 @@ expect(chainErr.length === 9, `chains-fail：應該剛好 9 則等號鏈錯誤�
 
 const ff = run(makeDeck('features-fail', ['features-fail.js']));
 expect(ff.code === 1, 'features-fail 應該 exit 1', ff.out);
-Array.from({ length: 18 }, (_, i) => 'G' + (i + 1)).forEach((k) => {
+Array.from({ length: 21 }, (_, i) => 'G' + (i + 1)).forEach((k) => {
   expect(ff.errors.some((l) => l.includes(`「${k} `)), `features-fail：${k} 沒有被抓到`, ff.out);
 });
 
@@ -10267,6 +10838,21 @@ expect(os2.code === 1, 'old-svg 應該 exit 1', os2.out);
 expect(os2.errors.some((l) => /svg\.js 是舊版，少了 SV\.angleAt/.test(l)), 'old-svg：舊版 svg.js 沒有被抓到', os2.out);
 expect(os2.errors.some((l) => /呼叫了 SV\.angleAt/.test(l)), 'old-svg：章節呼叫不存在的 SV.angleAt 沒有被抓到', os2.out);
 
+// 老師備忘（teacherNote）：章節檔用了，但資料夾裡的 engine.js 是不認得這個欄位的舊版 → 備忘按 N 也不會出現
+const oe = run(makeDeck('old-engine', ['features-pass.js'], null, (src) => src.replace(/teacherNote/g, 'oldNote')));
+expect(oe.code === 1, 'old-engine 應該 exit 1', oe.out);
+expect(oe.errors.some((l) => /teacherNote.*engine\.js 是舊版/.test(l)), 'old-engine：舊版 engine.js 不認得 teacherNote 沒有被抓到', oe.out);
+expect(!pass.errors.some((l) => /teacherNote|老師備忘|課堂工具/.test(l)), '寫對的老師備忘與課堂工具不該報錯', pass.out);
+// 只換了 engine.js、沒換 style.css：備忘與面板會沒有樣式（疊在頁面裡）
+const os3 = run(makeDeck('old-style-note', ['features-pass.js'], null, null, { patchStyle: (src) => src.replace(/\.tnote/g, '.oldnote') }));
+expect(os3.errors.some((l) => /teacherNote.*style\.css 是舊版/.test(l)), 'old-style-note：style.css 沒有老師備忘的樣式沒有被抓到', os3.out);
+// index.html 有課堂工具按鈕，但 engine.js 是沒有工具程式碼的舊版 → 按了沒反應
+const oe2 = run(makeDeck('dock-old-engine', ['chains-pass.js'], null, (src) => src.replace(/dkDraw|dkTimer/g, 'dkOld'), { dock: true }));
+expect(oe2.code === 1 && oe2.errors.some((l) => /課堂工具.*engine\.js 是舊版/.test(l)), 'dock-old-engine：index 有工具按鈕但 engine.js 舊沒有被抓到', oe2.out);
+const os4 = run(makeDeck('dock-old-style', ['chains-pass.js'], null, null, { dock: true, patchStyle: (src) => src.replace(/\.tool-panel/g, '.old-panel') }));
+expect(os4.code === 1 && os4.errors.some((l) => /課堂工具.*style\.css 是舊版/.test(l)), 'dock-old-style：index 有工具按鈕但 style.css 舊沒有被抓到', os4.out);
+expect(ff.errors.some((l) => l.includes('「G19 ') && /teacherNote 要是字串/.test(l)), 'features-fail：G19 的錯誤訊息要說明 teacherNote 要是字串', ff.out);
+
 const svgTest = spawnSync(process.execPath, [path.join(__dirname, 'svg_angle_test.js')], { encoding: 'utf8' });
 expect(svgTest.status === 0, 'svg_angle_test.js 沒有通過', svgTest.stdout + svgTest.stderr);
 
@@ -10277,7 +10863,7 @@ if (fails.length) {
   console.log(`VERIFY_TESTS failed=${fails.length}`);
   process.exit(1);
 }
-console.log('VERIFY_TESTS ok（8 份測試教學頁：不誤報、新功能通過、算錯的鏈、寫錯的設定、翻面的角弧、對不上的讀數（含開關 × 滑桿組合）、排頁流程與舊版 svg.js 都抓到；svg.js 角弧測試通過）');
+console.log('VERIFY_TESTS ok（12 份測試教學頁：不誤報、新功能通過、算錯的鏈、寫錯的設定、翻面的角弧、對不上的讀數（含開關 × 滑桿組合）、排頁流程、舊版 svg.js、老師備忘寫錯、舊版 engine.js／style.css 都抓到；svg.js 角弧測試通過）');
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_RUN_VERIFY_TESTS_JS_5E28AA0FA4
 
 # math-concept-page/tests/svg_angle_test.js
@@ -10394,6 +10980,8 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_check_in_browser.py" <<
 2. 角與讀數的正常頁（含 SV.lens 與「保持平行」開關）：0 個錯誤；
    1024×768 有自己的截圖；鏡頭頁每個鏡頭、每個開關翻轉都各有一張截圖
 3. --viewport 只跑指定尺寸
+4. 課堂工具與老師備忘（tools-note.js）：預設尺寸與 --mobile 都 0 錯誤，抽籤、計時中、時間到、
+   備忘顯示的截圖都有；面板被撐出畫面、備忘預設就顯示、時間到沒有提示，各自一定要報
 """
 import shutil
 import subprocess
@@ -10415,6 +11003,12 @@ OLD_TABLET_LAYOUT = """
   .slide-visual:has(.ictrl) .visual-host svg { max-height: none; }
 }
 """
+
+
+def patch(path: Path, old: str, new: str):
+    text = path.read_text(encoding="utf-8")
+    assert old in text, old
+    path.write_text(text.replace(old, new), encoding="utf-8")
 
 
 def make_deck(dest: Path, fixture: str) -> Path:
@@ -10480,6 +11074,39 @@ class CheckInBrowserTest(unittest.TestCase):
         self.assertIn("[1200x560] 右欄內容被裁切", out)
         self.assertNotIn("[1280x760]", out)
         self.assertTrue((self.tmp / "vp-shots" / "page-01.png").exists())
+
+    def test_tools_and_teacher_note_default_and_mobile(self):
+        deck = make_deck(self.tmp / "tools", "tools-note.js")
+        for extra, suffix in (((), ""), (("--mobile",), "")):
+            shots = self.tmp / ("tools-shots" + "-".join(extra))
+            code, out = run(deck, shots, *extra)
+            self.assertEqual(code, 0, out)
+            self.assertIn("errors=0", out)
+            self.assertIn("NOTE  [", out)
+            names = {p.name for p in shots.glob("*.png")}
+            for want in ("tools-draw.png", "tools-timer.png", "tools-timeup.png", "page-01-note.png"):
+                self.assertIn(want, names, out)
+            self.assertNotIn("page-02-note.png", names)        # 沒有備忘的頁不截
+
+    def test_tools_breakage_is_reported(self):
+        wide = make_deck(self.tmp / "wide", "tools-note.js")
+        with open(wide / "style.css", "a", encoding="utf-8") as fh:
+            fh.write("\n.tool-panel { width: 900px !important; right: 0 !important; }\n")
+        code, out = run(wide, self.tmp / "wide-shots", "--mobile")
+        self.assertEqual(code, 1, out)
+        self.assertIn("抽籤面板超出畫面", out)
+
+        shown = make_deck(self.tmp / "shown", "tools-note.js")
+        patch(shown / "engine.js", "let noteOn = false", "let noteOn = true")
+        code, out = run(shown, self.tmp / "shown-shots", "--viewport", "1280x760")
+        self.assertEqual(code, 1, out)
+        self.assertIn("老師備忘沒按 N 就顯示", out)
+
+        mute = make_deck(self.tmp / "mute", "tools-note.js")
+        patch(mute / "engine.js", "alertBar.classList.remove('hidden'); p.classList.add('timeup');", "")
+        code, out = run(mute, self.tmp / "mute-shots", "--viewport", "1280x760")
+        self.assertEqual(code, 1, out)
+        self.assertIn("時間到沒有出現提示", out)
 
 
 if __name__ == "__main__":
@@ -10593,6 +11220,43 @@ class ClassroomKitTest(unittest.TestCase):
         self.assertIn("1 題附 SVG 圖", out)
         self.assertIn("1 題題幹提到圖卻沒有附圖", out)
         self.assertIn("N-8-1：測試內容敘述", out)
+
+    def test_require_figures_fails_on_missing_figure_and_passes_otherwise(self):
+        code, out, err = self.run_kit("homework", "--lesson", "g8-2-2a", "--json", "--require-figures")
+        self.assertEqual(code, 1)
+        self.assertEqual(len(json.loads(out)), 1)               # 輸出照常，只是結束碼變 1
+        self.assertIn("MISSING_FIGURES 1", err)
+        code, out, err = self.run_kit("homework", "--lesson", "g8-2-2a", "--require-figures")
+        self.assertEqual(code, 1)
+        self.assertIn("MISSING_FIGURES 1", err)
+        code, out, err = self.run_kit("homework", "--lesson", "g9-2-2a", "--require-figures")
+        self.assertEqual(code, 0)
+        self.assertNotIn("MISSING_FIGURES", err)
+        code, _, _ = self.run_kit("homework", "--lesson", "g8-2-2a", "--json")   # 預設不變
+        self.assertEqual(code, 0)
+        code, _, _ = self.run_kit("homework", "--lesson", "g8-2-2a", "--limit", "1", "--require-figures")
+        self.assertEqual(code, 1)
+
+    def test_require_figures_only_counts_rows_inside_limit(self):
+        code, _, err = self.run_kit("homework", "--section", "2-2", "--limit", "1", "--require-figures")
+        # --section 2-2 依檔名排序第一筆是 g8-2-2a（缺圖）→ 1
+        self.assertEqual(code, 1, err)
+        code, _, err = self.run_kit("homework", "--lesson", "g8-3-1a", "--require-figures")
+        self.assertEqual(code, 0, err)
+
+    def test_require_figures_no_rows_and_missing_repo_have_own_codes(self):
+        code, out, err = self.run_kit("homework", "--lesson", "nope", "--json", "--require-figures")
+        self.assertEqual(code, 3, err)                          # 沒撈到任何題：不能當成「都有圖」
+        self.assertIn("NO_ROWS", err)
+        self.assertEqual(json.loads(out), [])
+        code, _, _ = self.run_kit("homework", "--lesson", "nope")    # 沒加旗標時行為不變
+        self.assertEqual(code, 0)
+        with tempfile.TemporaryDirectory() as d:
+            code, out, err = self.run_kit("homework", "--require-figures", repo=Path(d) / "none")
+            self.assertEqual(code, 2, out + err)                # 副本不在：和缺圖的 1 分開
+            self.assertIn("KIT_REPO missing", err)
+            code, _, _ = self.run_kit("homework", repo=Path(d) / "none")
+            self.assertEqual(code, 1)                           # 沒加旗標時照舊
 
     def test_rubrics_from_slides_and_written_override(self):
         code, out, _ = self.run_kit("rubrics", "g8-3-1a")
@@ -10881,6 +11545,9 @@ window.DECK = window.DECK || [];
       base('G16 四角錐斜高太短', (h) => SV.solidNet(h, { solid: 'squarePyramid', a: 6, s: 2 })),
       base('G17 枚舉表 op 寫錯', (h) => SV.outcomeGrid(h, { op: 'sum2' })),
       base('G18 分數條 mode 寫錯', (h) => SV.fractionBar(h, { mode: 'pie' })),
+      base('G19 老師備忘不是字串', fb, { teacherNote: ['先問學生'] }),
+      base('G20 老師備忘的數學式不成對', fb, { teacherNote: '提醒 \\(x 的意思' }),
+      base('G21 老師備忘是空字串', fb, { teacherNote: '  ' }),
     ],
   });
 })();
@@ -10955,6 +11622,9 @@ window.DECK = window.DECK || [];
           { text: '(a+b)² 中間有兩塊 ab', to: 'sq' },
           { text: '影子：高 ÷ 影長 相同', to: 12 },
         ] },
+      base('有老師備忘', (h) => { h.innerHTML = SV.fbox([{ tex: '4+4=8' }]); }, {
+        teacherNote: '先問學生 \\(x\\) 代表什麼；<b>常見錯誤</b>：把係數當成指數。',
+      }),
     ],
   });
 })();
@@ -11152,6 +11822,25 @@ window.DECK = window.DECK || [];
   });
 })();
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_LAYOUT_CLIP_JS_EE3B1DD30A
+
+# math-concept-page/tests/fixtures/tools-note.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/tools-note.js")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/tools-note.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_TOOLS_NOTE_JS_0AF8CB4377'
+/* 回歸測試：課堂工具（抽籤、倒數計時）與老師備忘 teacherNote。
+   第 1 頁有備忘、第 2 頁沒有；check_in_browser.py 要測面板開關、時間到、備忘按 N 才出現。 */
+window.DECK = window.DECK || [];
+(function () {
+  const fb = (tex) => (h) => { h.innerHTML = SV.fbox([{ tex }]); };
+  window.DECK.push({
+    ch: 1, title: '課堂工具', color: '#2563eb', sections: ['1-1 測試'],
+    slides: [
+      { sec: '1-1', secName: '測試', title: '有備忘的頁', points: ['學生看得到的重點。'], visual: fb('1+1=2'),
+        teacherNote: '先問學生 \\(x\\) 代表什麼；<b>常見錯誤</b>：把係數當成指數。' },
+      { sec: '1-1', secName: '測試', title: '沒有備忘的頁', points: ['第二頁。'], visual: fb('2+2=4') },
+    ],
+  });
+})();
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_TOOLS_NOTE_JS_0AF8CB4377
 
 test -f "{{SYNC_ROOT}}/skills/math-concept-page/SKILL.md" && echo "math-concept-page installed for Codex, Claude, and AntiGravity"
 ````

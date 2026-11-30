@@ -175,7 +175,7 @@ metadata:
 | `check_steps.py` | 等號鏈或解方程式逐行驗證，回報第一個不成立的那一行 |
 | `check_reasons.py` | 證明題理由對到 `proof-reasons.md` 的正式名稱，標缺理由、無效理由、方向用反、跳步、循環 |
 | `vote.py` | 多次判讀合併：多數決、平手取保守、算信心、標需覆核；`--out` 存檔 |
-| `redpen.py` | 紅筆疊在照片上，原圖雜湊不變；座標不合理就把文字列在圖下方 |
+| `redpen.py` | 紅筆疊在照片上，原圖雜湊不變；座標不合理就把文字列在圖下方。圈線預設量筆跡避字：壓到字就收緊成圓角框、改畫側邊直線，再不行就不圈；標籤、底線、勾叉也避字，標籤離得遠就畫引導線或配編號（`--no-ring-avoid` 全部回到舊畫法） |
 | `mask_photo.py` | 遮蔽姓名、座號、學號、班級、簽名區域，並去掉 EXIF |
 | `make_report.py` | `--check` 檢查 `GRADING.json`（含規準分數不是任何一級、超過滿分）；`--out` 檢查通過才存檔；產生 `GRADING.md` 與可列印的 `feedback.html` |
 | `mathparse.py` | 上面幾支共用的算式剖析（不經過 eval） |
@@ -207,7 +207,7 @@ metadata:
 - 模式 A：卷面每個痕跡不是歸到某題的 `marks`，就是在 `unassigned`；紅筆訂正沒有被當成學生作答。
 - `first_error.quote` 逐字出現在 `transcription` 那一行；`stopped_at` 標推測並寫依據。
 - 輸出沒有姓名、座號、學號、班級、簽名；要給別人的照片已經過 `mask_photo.py`。
-- 紅筆圖：`redpen.py` 回報 `input_unchanged: true`。
+- 紅筆圖：`redpen.py` 結束碼 0 且回報 `input_unchanged: true`（1＝原圖被改動，紅筆圖不要用；2＝輸入有問題，看 stderr）；`ring` 是 `skipped` 的圈，回饋單文字有寫到那一步。
 
 ## Gotchas
 
@@ -240,7 +240,7 @@ metadata:
 
 ## 來源與授權
 
-答案等價規則、紅筆步驟框的驗證、多次判讀投票與逐條規準的做法，改寫自 MIT 授權的 `mathruffian-dot/math-classroom-kit`（授權全文在 `LICENSE-math-classroom-kit`），程式為重新撰寫。另一個沒有授權檔的國中數學題庫 repo 只取想法（逐條判準、只轉寫核對、程式疊紅筆、回饋單版面），沒有使用其程式或文字。題庫、規準與官方樣卷不收進技能，執行時唯讀查詢。
+答案等價規則、紅筆步驟框的驗證與圈線避字、多次判讀投票與逐條規準的做法，改寫自 MIT 授權的 `mathruffian-dot/math-classroom-kit`（授權全文在 `LICENSE-math-classroom-kit`），程式為重新撰寫。另一個沒有授權檔的國中數學題庫 repo 只取想法（逐條判準、只轉寫核對、程式疊紅筆、回饋單版面），沒有使用其程式或文字。題庫、規準與官方樣卷不收進技能，執行時唯讀查詢。
 AGENT_LAZYPACK_HOMEWORK_GRADER_SKILL_MD_0E95F5A366
 
 # homework-grader/agents/openai.yaml
@@ -411,6 +411,12 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/grading-json.md" <<'AGENT
 ## 紅筆批註（redpen[]）
 
 給 `scripts/redpen.py` 用，格式見那支程式的說明：`{type: check｜cross｜circle｜underline｜note｜score, at: [x, y] 或 box: [左, 上, 右, 下], text}`。座標不可信時不要硬填，省略座標讓程式把文字列在圖下方。
+
+`box` 要框住整行字、不要切過字：太窄（寬不到 1.5%）、太矮（高不到 0.8%）、太高（超過 35%，多半框到好幾行）、面積不到 0.02% 或超過 25% 都不畫。
+`circle` 畫的時候會避開卷面筆跡：先試一般的橢圓與放大的橢圓，壓到字（包含被圈的那一行）就沿行距收成圓角框或方框、線條變細；
+還是不行就在那一行左側或右側畫一條直線；都放不下就不圈，`redpen.py` 輸出的 `drawn[].ring` 會是 `skipped` 並附 `ring_reason`，
+文字仍照常找空白寫。框切過字時（字超出框好幾像素）不會沿框收緊，所以框要留一點邊。
+標籤、底線、打勾、打叉也做同樣的檢查：標籤不放在任何一小格有明顯筆跡的地方；底線壓字就往下挪或不畫；勾叉壓字就挪到旁邊，放不下就列在圖下方。標籤離記號遠時畫細引導線連回去（`leader: line`），引導線也會壓字時改在記號旁與標籤前各寫同一個編號（`leader: tag`）。
 
 ## 存檔
 
@@ -3106,10 +3112,27 @@ marks.json 可以是批註陣列、{"marks": […]}，或 GRADING.json（讀每�
   {"type": "underline", "box": [左, 上, 右, 下], "text": "…"}
   {"type": "note",      "at": [x, y], "text": "過程清楚"}    只寫字
   {"type": "score",     "at": [x, y], "text": "3/5"}         分數
-座標缺漏、超出 0～1、左右或上下顛倒、框太小或太大（超過整張 30%）時不畫，改把文字列在圖下方，
-並在輸出的 JSON 寫明原因。字寫在空白處：圈的右、左、上、下依序找筆跡最少的位置，都找不到也改列在下方。
+座標缺漏、超出 0～1、左右或上下顛倒、框不合理時不畫，改把文字列在圖下方，並在輸出的 JSON 寫明原因。
+框的上下限（相對整張照片）：寬至少 1.5%、高至少 0.8%、高最多 35%、面積 0.02%～25%；
+加 --legacy-box-limits 改回舊上限（寬 1%、高 0.5%、面積最多 30%，不限高度與面積下限）。
+
+圈線避字（預設開啟）：先量原圖的筆跡，圈線的每個像素都不可以壓到字（包含被圈的那一行），
+也不可以碰到前面已畫的圈。依序試：原本的橢圓 → 放大到經過框四角的橢圓 → 依框四邊的空白收緊成
+圓角框、方框（線條逐步變細）→ 只在框的左或右側畫一條直線 → 都放不下就不圈（ring: skipped），
+文字照常找空白寫。JSON 每個圈都有 ring（實際畫法）與 ring_rect；--no-ring-avoid 回到舊行為
+（照外框畫橢圓，不檢查筆跡）。框切過字（字超出框好幾像素）時不沿框收緊，直接改用直線或不圈。
+字寫在空白處：圈的右、左、上、下依序找位置；標籤範圍切成小格，最密的一格筆跡超過 5% 就算壓字
+（一筆細線穿過也算），都找不到也改列在下方。底線壓到字時往下挪幾像素，挪不開就不畫（line: skipped）；
+打勾、打叉壓到字時往旁邊挪一到兩格（moved: true），哪裡都壓字就改列在圖下方。
+圈旁都放不下時掃全圖找最近的空白。標籤離記號超過約 4 倍線寬時畫一條細引導線連回記號
+（leader: line）；引導線檢查時兩側各留 3 像素，不壓字、不穿過別的批註、不從字縫鑽過。
+連不回去就在記號旁寫編號 (1)、(2)…，標籤前面加同一個編號（leader: tag, tag: 1）；
+記號旁連編號都放不下就列在圖下方（leader: below）。貼著記號的標籤是 leader: touching。
+--no-ring-avoid（同 --no-ink-avoid）把以上全部回到舊畫法：標籤只看整塊平均筆跡（4%），記號照座標畫。
 輸出一律 PNG；--out 和 --image 是同一個檔、或 --out 已存在（沒加 --force）時拒絕執行。
-結束碼：0 完成、2 輸入有問題。
+結束碼：0 完成；1 原圖跑前跑後雜湊不同（不該發生，紅筆圖不要用）；2 輸入有問題（找不到或不是圖片、
+批註讀不到或格式不對、--color 不合法、--out 已存在沒加 --force、--out 就是原圖，包含大小寫不同的同一個檔與硬連結）。
+輸出先寫到同資料夾的暫存檔，完成後才換上 --out，中途失敗不會留下半張圖。
 """
 from __future__ import annotations
 
@@ -3119,14 +3142,20 @@ import hashlib
 import json
 import math
 import os
+import re
 import sys
+import tempfile
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 RED = (214, 24, 36)
-BOX_LIMITS = {"min_w": 0.01, "min_h": 0.005, "max_area": 0.30}
-INK_LIMIT = 0.04
+# 一行手寫字合理的外框（相對整張照片），和 math-classroom-kit 的步驟外框一致；舊上限保留給 --legacy-box-limits
+BOX_LIMITS = {"min_area": 0.0002, "max_area": 0.25, "min_w": 0.015, "min_h": 0.008, "max_h": 0.35}
+LEGACY_BOX_LIMITS = {"min_area": 0.0, "max_area": 0.30, "min_w": 0.01, "min_h": 0.005, "max_h": 1.0}
+RING_OVERHANG = 4  # 被圈那一行的筆畫可以超出外框幾像素（含筆跡圖外擴的 1 像素）；超過就是框切過字
+INK_LIMIT = 0.04        # 舊規則（--no-ring-avoid）：整個標籤範圍的平均筆跡比例
+CELL_INK_LIMIT = 0.05   # 新規則：標籤範圍切成小格，最密那一格的筆跡比例；一筆細線穿過也算壓字
 FONT_CANDIDATES = [
     os.environ.get("HOMEWORK_GRADER_FONT", ""),
     "~/Library/Fonts/NotoSansTC-Regular.otf",
@@ -3154,7 +3183,8 @@ def find_font(explicit: str | None = None) -> str | None:
     return None
 
 
-def valid_box(box) -> tuple[bool, str]:
+def valid_box(box, limits: dict | None = None) -> tuple[bool, str]:
+    lim = limits or BOX_LIMITS
     if not isinstance(box, (list, tuple)) or len(box) != 4:
         return False, "box 不是四個數字"
     if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in box):
@@ -3165,9 +3195,11 @@ def valid_box(box) -> tuple[bool, str]:
     if x1 <= x0 or y1 <= y0:
         return False, "box 左右或上下顛倒"
     w, h = x1 - x0, y1 - y0
-    if w < BOX_LIMITS["min_w"] or h < BOX_LIMITS["min_h"]:
+    if w < lim["min_w"] or h < lim["min_h"] or w * h < lim["min_area"]:
         return False, "box 太小，可能只點了一個位置"
-    if w * h > BOX_LIMITS["max_area"]:
+    if h > lim["max_h"]:
+        return False, "box 太高，可能框到好幾行"
+    if w * h > lim["max_area"]:
         return False, "box 太大，可能框到整段或整頁"
     return True, ""
 
@@ -3180,17 +3212,38 @@ def valid_point(at) -> tuple[bool, str]:
     return True, ""
 
 
+class InputError(SystemExit):
+    """輸入有問題：命令列印出說明並以結束碼 2 結束。"""
+
+
 def load_marks(path: Path) -> list[dict]:
     data = json.loads(path.read_text(encoding="utf-8"))
-    if isinstance(data, list):
-        return data
-    if "marks" in data:
-        return data["marks"]
-    marks = []
-    for it in data.get("items", []):
-        for m in it.get("redpen", []) or []:
-            marks.append({**m, "item": m.get("item", it.get("id"))})
-    return marks
+    if isinstance(data, dict) and "marks" in data:
+        data = data["marks"]
+    if isinstance(data, dict):
+        items = data.get("items", [])
+        if not isinstance(items, list) or not all(isinstance(it, dict) for it in items):
+            raise InputError("GRADING.json 的 items 要是物件陣列")
+        marks = []
+        for it in items:
+            pens = it.get("redpen", []) or []
+            if not isinstance(pens, list) or not all(isinstance(m, dict) for m in pens):
+                raise InputError(f"第 {it.get('id')} 題的 redpen 要是物件陣列")
+            marks.extend({**m, "item": m.get("item", it.get("id"))} for m in pens)
+        return marks
+    if not isinstance(data, list) or not all(isinstance(m, dict) for m in data):
+        raise InputError("批註要是物件陣列、{\"marks\": [...]} 或 GRADING.json")
+    return data
+
+
+def same_file(a: Path, b: Path) -> bool:
+    """同一個檔：路徑相同，或兩個都存在且指向同一份資料（大小寫不同、硬連結、符號連結）。"""
+    if a.resolve() == b.resolve():
+        return True
+    try:
+        return a.exists() and b.exists() and os.path.samefile(a, b)
+    except OSError:
+        return False
 
 
 class Ink:
@@ -3209,18 +3262,183 @@ class Ink:
         hist = region.histogram()
         return hist[255] / max(1, (x1 - x0) * (y1 - y0))
 
+    def densest(self, rect, cell: int) -> float:
+        """範圍切成 cell×cell 的小格，回傳最密那一格的筆跡比例；超出照片算 1。"""
+        x0, y0, x1, y1 = [int(round(v)) for v in rect]
+        if x0 < 0 or y0 < 0 or x1 > self.w or y1 > self.h or x1 <= x0 or y1 <= y0:
+            return 1.0
+        region = self.mask.crop((x0, y0, x1, y1))
+        if region.width < cell or region.height < cell:
+            return self.fraction(rect)
+        return region.reduce(cell).getextrema()[1] / 255
+
+
+class RingPlanner:
+    """決定圈怎麼畫。每種畫法先畫在遮罩上，和筆跡圖、已畫的圈逐像素比對；碰到就換下一種。"""
+
+    def __init__(self, ink: Ink):
+        self.w, self.h = ink.w, ink.h
+        self.ink = ink.mask.filter(ImageFilter.MaxFilter(3))  # 筆跡外擴 1 像素當安全邊
+        self.taken = Image.new("L", (self.w, self.h), 0)       # 已畫的圈（外擴 2 像素）
+
+    @staticmethod
+    def render(draw: ImageDraw.ImageDraw, plan: dict, fill, dx: float = 0, dy: float = 0) -> None:
+        x0, y0, x1, y1 = plan["rect"]
+        r = (x0 + dx, y0 + dy, x1 + dx, y1 + dy)
+        if plan["kind"] == "fitted":
+            draw.rounded_rectangle(r, radius=plan["radius"], outline=fill, width=plan["width"])
+        elif plan["kind"] in ("bracket", "line"):
+            draw.line(r, fill=fill, width=plan["width"])
+        elif plan["kind"] == "check":
+            x0, y0, x1, y1 = r
+            pen = plan["width"] - 1
+            draw.line([(x0, (y0 + y1) / 2), ((x0 + x1) / 2 - pen, y1), (x1, y0)], fill=fill, width=plan["width"],
+                      joint="curve")
+        elif plan["kind"] == "cross":
+            x0, y0, x1, y1 = r
+            draw.line((x0, y0, x1, y1), fill=fill, width=plan["width"])
+            draw.line((x0, y1, x1, y0), fill=fill, width=plan["width"])
+        else:
+            draw.ellipse(r, outline=fill, width=plan["width"])
+
+    def _local(self, plan: dict):
+        g = plan["width"] + 2
+        ax, ay, bx, by = plan["rect"]
+        x0, x1, y0, y1 = min(ax, bx), max(ax, bx), min(ay, by), max(ay, by)  # 引導線可以朝任何方向
+        box = (max(0, math.floor(x0 - g)), max(0, math.floor(y0 - g)),
+               min(self.w, math.ceil(x1 + g)), min(self.h, math.ceil(y1 + g)))
+        if box[2] <= box[0] or box[3] <= box[1]:
+            return None, box
+        m = Image.new("L", (box[2] - box[0], box[3] - box[1]), 0)
+        self.render(ImageDraw.Draw(m), plan, 255, -box[0], -box[1])
+        return m, box
+
+    def collides(self, plan: dict) -> bool:
+        m, box = self._local(plan)
+        if m is None or m.getbbox() is None:
+            return True
+        return any(ImageChops.multiply(m, layer.crop(box)).getbbox() for layer in (self.ink, self.taken))
+
+    def commit(self, plan: dict) -> None:
+        m, box = self._local(plan)
+        if m is None:
+            return
+        grown = m.filter(ImageFilter.MaxFilter(5))
+        self.taken.paste(ImageChops.lighter(self.taken.crop(box), grown), box[:2])
+
+    def pixels(self, plan: dict, most: int = 400) -> list[tuple[int, int]]:
+        """這個畫法實際會畫到的像素（最多取 most 個，平均分布）。"""
+        m, box = self._local(plan)
+        if m is None:
+            return []
+        wd = m.width
+        pts = [(box[0] + i % wd, box[1] + i // wd) for i, v in enumerate(m.tobytes()) if v]
+        return pts[::max(1, len(pts) // most)]
+
+    def occupied(self, rect) -> bool:
+        """這個範圍有沒有碰到已畫的圈、記號或引導線。"""
+        x0, y0, x1, y1 = [int(round(v)) for v in rect]
+        x0, y0, x1, y1 = max(0, x0), max(0, y0), min(self.w, x1), min(self.h, y1)
+        return x1 > x0 and y1 > y0 and self.taken.crop((x0, y0, x1, y1)).getbbox() is not None
+
+    def _blocked(self, r) -> bool:
+        x0, y0, x1, y1 = r
+        if x0 < 0 or y0 < 0 or x1 > self.w or y1 > self.h or x1 <= x0 or y1 <= y0:
+            return True
+        return self.ink.crop(r).histogram()[255] > 0
+
+    def free_band(self, box, side: str, limit: int, across=None):
+        """框某一邊往外的空白帶 (start, end)：start 前是被圈那一行超出框的筆畫，end 起是相鄰筆跡。框切過字時回傳 None。"""
+        x0, y0, x1, y1 = box
+        ax0, ax1 = across or (x0, x1)
+        strip = {"left": lambda d: (x0 - 1 - d, y0, x0 - d, y1),
+                 "right": lambda d: (x1 + d, y0, x1 + d + 1, y1),
+                 "top": lambda d: (ax0, y0 - 1 - d, ax1, y0 - d),
+                 "bottom": lambda d: (ax0, y1 + d, ax1, y1 + d + 1)}[side]
+        d = 0
+        while self._blocked(strip(d)):
+            d += 1
+            if d > RING_OVERHANG:
+                return None
+        start = d
+        while d < limit:
+            if self._blocked(strip(d)):
+                return start, d
+            d += 1
+        return start, math.inf
+
+    @staticmethod
+    def _offset(band, pad: int, width: int):
+        """線放在空白帶裡：放得下原本的留白就用原本的，放不下就放中間；連線寬都放不下回傳 None。"""
+        if band is None:
+            return None
+        start, end = band
+        if end == math.inf:
+            return max(pad, start)
+        if start <= pad and pad + width <= end:
+            return pad
+        if start + width <= end:
+            return start + (end - start - width) // 2
+        return None
+
+    def plan(self, box, pen: int):
+        """回傳 (畫法, 原因)。畫法是 None 時表示怎麼收都會壓字：不圈。"""
+        x0, y0, x1, y1 = box
+        pad = pen * 3
+        tries = [{"kind": "ellipse", "width": pen, "rect": (x0 - pad, y0 - pad, x1 + pad, y1 + pad)}]
+        cx, cy, k = (x0 + x1) / 2, (y0 + y1) / 2, math.sqrt(2)
+        hw, hh = (x1 - x0) / 2 * k + pad, (y1 - y0) / 2 * k + pad
+        tries.append({"kind": "ellipse-wide", "width": pen, "rect": (cx - hw, cy - hh, cx + hw, cy + hh)})
+        for plan in tries:
+            if not self.collides(plan):
+                return plan, ""
+        widths = sorted({pen, max(1, round(pen * 0.75)), max(1, pen // 2)}, reverse=True)
+        for wd in widths:
+            limit = pad + wd * 2 + 2
+            lo = self._offset(self.free_band(box, "left", limit), pad, wd)
+            ro = self._offset(self.free_band(box, "right", limit), pad, wd)
+            if lo is None or ro is None:
+                continue
+            across = (x0 - lo - wd, x1 + ro + wd)
+            to = self._offset(self.free_band(box, "top", limit, across), pad, wd)
+            bo = self._offset(self.free_band(box, "bottom", limit, across), pad, wd)
+            if to is None or bo is None:
+                continue
+            rect = (x0 - lo - wd, y0 - to - wd, x1 + ro + wd - 1, y1 + bo + wd - 1)
+            short = min(rect[2] - rect[0], rect[3] - rect[1])
+            for ratio in (0.5, 0.25, 0.0):  # 由圓角框收到方框：四角才不會切過行頭行尾的字
+                plan = {"kind": "fitted", "width": wd, "rect": rect, "radius": int(short / 2 * ratio)}
+                if not self.collides(plan):
+                    return plan, "原本的圈會壓到字，改沿空白收緊"
+        for wd in widths:  # 圈不下：只在框的左或右側畫一條直線標出這一行
+            limit = pad + wd * 2 + 2
+            for side in ("left", "right"):
+                off = self._offset(self.free_band(box, side, limit), pad, wd)
+                if off is None:
+                    continue
+                x = x0 - off - (wd + 1) // 2 if side == "left" else x1 + off + wd // 2
+                plan = {"kind": "bracket", "width": wd, "rect": (x, y0, x, y1 - 1)}
+                if not self.collides(plan):
+                    return plan, "圈不下，改在旁邊畫直線"
+        return None, "圈線和直線都會壓到字，不圈，只留文字"
+
 
 def draw_marks(image_path: Path, marks: list[dict], out: Path, font_path: str | None, force: bool = False,
-               color: tuple = RED) -> dict:
-    if out.resolve() == image_path.resolve():
-        raise SystemExit("--out 不能和原圖同一個檔")
+               color: tuple = RED, ring_avoid: bool = True, box_limits: dict | None = None) -> dict:
+    if same_file(out, image_path):
+        raise InputError("--out 不能和原圖同一個檔（含大小寫不同或硬連結）")
     if out.exists() and not force:
-        raise SystemExit(f"{out} 已存在；要覆寫請加 --force")
+        raise InputError(f"{out} 已存在；要覆寫請加 --force")
     before = sha256(image_path)
-    with Image.open(image_path) as src:
-        base = ImageOps.exif_transpose(src).convert("RGB")
+    try:
+        with Image.open(image_path) as src:
+            base = ImageOps.exif_transpose(src).convert("RGB")
+    except (OSError, ValueError) as err:
+        raise InputError(f"讀不到圖（不是圖片或檔案壞了）：{err}") from None
     W, H = base.size
     ink = Ink(base)
+    planner = RingPlanner(ink) if ring_avoid else None
+    limits = box_limits or BOX_LIMITS
     pen = max(2, round(W / 380))
     size = max(16, round(W / 42))
     font = ImageFont.truetype(font_path, size) if font_path else None
@@ -3239,6 +3457,84 @@ def draw_marks(image_path: Path, marks: list[dict], out: Path, font_path: str | 
     def overlaps(rect):
         return any(not (rect[2] < p[0] or p[2] < rect[0] or rect[3] < p[1] or p[3] < rect[1]) for p in placed)
 
+    cell = max(6, round(size / 3))
+
+    def ink_ok(rect) -> bool:
+        if planner is None:
+            return ink.fraction(rect) <= INK_LIMIT
+        return ink.densest(rect, cell) <= CELL_INK_LIMIT and not planner.occupied(rect)
+
+    leader_min = pen * 4 + 1   # 標籤離記號在這個距離內算貼著，不用引導線
+    tags = [0]
+
+    def gap_to(rect, pt) -> float:
+        x, y = pt
+        return math.hypot(max(rect[0] - x, 0, x - rect[2]), max(rect[1] - y, 0, y - rect[3]))
+
+    def link(spot, anchor_pts, own):
+        """標籤連回記號：'touching'、一條不壓字的引導線，或 None（每條路都會碰到字或別的批註）。"""
+        if not anchor_pts:
+            return None
+        ranked = sorted(anchor_pts, key=lambda pt: gap_to(spot, pt))
+        if gap_to(spot, ranked[0]) <= leader_min:
+            return "touching"
+        lw = max(1, pen // 2)
+        others = [r for r in placed if r is not spot and r is not own]
+        for px, py in ranked[:120:4]:
+            lx, ly = min(max(px, spot[0]), spot[2]), min(max(py, spot[1]), spot[3])
+            length = math.hypot(px - lx, py - ly)
+            ux, uy = (px - lx) / length, (py - ly) / length
+            a, b = (lx + ux * 2, ly + uy * 2), (px - ux * (pen + 3), py - uy * (pen + 3))  # 兩端各留一點空
+            plan = {"kind": "line", "width": lw, "rect": (a[0], a[1], b[0], b[1])}
+            n = max(2, int(length // 3))
+            along = [(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n) for t in range(n + 1)]
+            if any(r[0] <= x <= r[2] and r[1] <= y <= r[3] for r in others for x, y in along):
+                continue
+            # 檢查時把線當成兩側各寬 3 像素：線很細，但不該從字和字的細縫鑽過去
+            if not planner.collides({**plan, "width": lw + 6}):
+                return plan
+        return None
+
+    def far_spots(text, anchor_rect, f):
+        """圈旁都放不下時，掃全圖的空白，由近到遠。"""
+        tw, th = text_size(text, f)
+        if not tw:
+            return []
+        cx, cy = (anchor_rect[0] + anchor_rect[2]) / 2, (anchor_rect[1] + anchor_rect[3]) / 2
+        out = []
+        for y in range(0, int(H - th - 6), max(8, H // 32)):
+            for x in range(0, int(W - tw - 4), max(8, W // 24)):
+                r = (x, y, x + tw + 4, y + th + 6)
+                if ink_ok(r) and not overlaps(r):
+                    out.append(r)
+        return sorted(out, key=lambda r: math.hypot((r[0] + r[2]) / 2 - cx, (r[1] + r[3]) / 2 - cy))[:40]
+
+    def label_with_link(text, anchor_rect, f, anchor_plan):
+        """放標籤並連回記號。回傳 (位置, 實際要寫的字, JSON 欄位)；位置是 None 時文字列在圖下方。"""
+        pts = planner.pixels(anchor_plan) if anchor_plan else []
+        near = place_text(text, anchor_rect, f)
+        for spot in ([near] if near else []) + far_spots(text, anchor_rect, f)[: 0 if near else 40]:
+            res = link(spot, pts, anchor_rect)
+            if res == "touching":
+                return spot, text, {"leader": "touching"}
+            if res:
+                planner.render(d, res, color)
+                planner.commit(res)
+                return spot, text, {"leader": "line"}
+        if not pts:
+            return near, text, {}
+        # 連不回去：在記號旁寫編號，標籤前面加同一個編號
+        tags[0] += 1
+        tag = f"({tags[0]})"
+        tag_spot = place_text(tag, anchor_rect, f)
+        if tag_spot is None:  # 記號旁連編號都放不下：文字列在圖下方
+            return None, text, {"leader": "below"}
+        d.text((tag_spot[0] + 2, tag_spot[1] + 1), tag, font=f, fill=color)
+        placed.append(tag_spot)
+        labelled = f"{tag} {text}"
+        spot = place_text(labelled, anchor_rect, f) or next(iter(far_spots(labelled, anchor_rect, f)), None)
+        return spot, labelled, {"leader": "tag", "tag": tags[0]}
+
     def place_text(text, anchor_rect, f):
         tw, th = text_size(text, f)
         if not tw:
@@ -3250,7 +3546,7 @@ def draw_marks(image_path: Path, marks: list[dict], out: Path, font_path: str | 
         for x, y in ((ax1 + gap, cy), (ax0 - gap - tw, cy), (cx, ay0 - gap - th), (cx, ay1 + gap),
                      (ax1 + gap, ay0 - gap - th), (ax1 + gap, ay1 + gap)):
             rect = (x - 2, y - 2, x + tw + 2, y + th + 4)
-            if ink.fraction(rect) <= INK_LIMIT and not overlaps(rect):
+            if ink_ok(rect) and not overlaps(rect):
                 return rect
         return None
 
@@ -3258,30 +3554,88 @@ def draw_marks(image_path: Path, marks: list[dict], out: Path, font_path: str | 
         kind = m.get("type", "note")
         text = str(m.get("text", "") or "").strip()[:40]
         if kind in ("circle", "underline"):
-            ok, why = valid_box(m.get("box"))
+            ok, why = valid_box(m.get("box"), limits)
         elif kind in ("check", "cross", "note", "score"):
             ok, why = valid_point(m.get("at"))
             if not ok and m.get("box") is not None:
-                ok, why = valid_box(m.get("box"))
+                ok, why = valid_box(m.get("box"), limits)
         else:
             ok, why = False, f"不認得的批註種類 {kind}"
         if not ok:
             text_only.append({"index": idx, "item": m.get("item"), "type": kind, "text": text, "reason": why})
             continue
-        if m.get("box") is not None and valid_box(m.get("box"))[0]:
+        if m.get("box") is not None and valid_box(m.get("box"), limits)[0]:
             x0, y0, x1, y1 = m["box"]
             rect = (x0 * W, y0 * H, x1 * W, y1 * H)
         else:
             x, y = m["at"]
             s = size * 1.2
             rect = (x * W - s / 2, y * H - s / 2, x * W + s / 2, y * H + s / 2)
-        if kind == "circle":
+        ring_info = {}
+        anchor_plan = None
+        if kind == "circle" and planner is None:  # --no-ring-avoid：舊行為，照外框畫橢圓
             pad = pen * 3
             rect = (rect[0] - pad, rect[1] - pad, rect[2] + pad, rect[3] + pad)  # 字要放在圈的外面
             d.ellipse(rect, outline=color, width=pen)
             placed.append(rect)
+            ring_info = {"ring": "ellipse-unchecked", "ring_rect": [round(v) for v in rect]}
+        elif kind == "circle":
+            px = (math.floor(rect[0]), math.floor(rect[1]), math.ceil(rect[2]), math.ceil(rect[3]))
+            plan, why_ring = planner.plan(px, pen)
+            if plan:
+                planner.render(d, plan, color)
+                planner.commit(plan)
+                anchor_plan = plan
+                g = plan["width"] / 2
+                x0, y0, x1, y1 = plan["rect"]
+                rect = (x0 - g, y0 - g, x1 + g, y1 + g) if plan["kind"] == "bracket" else plan["rect"]
+                ring_info = {"ring": plan["kind"], "ring_width": plan["width"], "ring_rect": [round(v) for v in rect]}
+            else:
+                ring_info = {"ring": "skipped"}
+            if why_ring:
+                ring_info["ring_reason"] = why_ring
+            placed.append(rect)
+        elif kind == "underline" and planner is not None:
+            base = rect[3] + pen * 2
+            ring_info = {"line": "skipped", "line_reason": "框下方到下一行之間放不下底線，不畫"}
+            for k, y in enumerate(base + dy for dy in range(0, pen * 5 + 1)):
+                plan = {"kind": "line", "width": pen, "rect": (rect[0], y, rect[2], y)}
+                if not planner.collides(plan):
+                    planner.render(d, plan, color)
+                    planner.commit(plan)
+                    anchor_plan = plan
+                    ring_info = {"line": "as-is" if k == 0 else "moved"}
+                    break
         elif kind == "underline":
             d.line((rect[0], rect[3] + pen * 2, rect[2], rect[3] + pen * 2), fill=color, width=pen)
+        elif kind in ("check", "cross") and planner is not None:
+            x0, y0, x1, y1 = rect
+            step = (x1 - x0) + pen * 2
+            spots = [(0, 0)] + [(dx * k, dy * k) for k in (1, 2) for dx, dy in
+                                ((1, 0), (-1, 0), (0, -1), (0, 1), (1, -1), (1, 1), (-1, -1), (-1, 1))]
+            hit = None
+            for dx, dy in spots:
+                cand = (x0 + dx * step, y0 + dy * step, x1 + dx * step, y1 + dy * step)
+                if cand[0] < 0 or cand[1] < 0 or cand[2] > W or cand[3] > H or overlaps(cand):
+                    continue
+                plan = {"kind": kind, "width": pen + 1, "rect": cand}
+                if not planner.collides(plan):
+                    hit = (plan, (dx, dy) != (0, 0))
+                    break
+            if hit is None:
+                label = "打勾" if kind == "check" else "打叉"
+                text_only.append({"index": idx, "item": m.get("item"), "type": kind,
+                                  "text": f"{label}：{text}" if text else label,
+                                  "reason": "記號放在哪裡都會壓到字，改列在圖下方"})
+                continue
+            plan, moved = hit
+            planner.render(d, plan, color)
+            planner.commit(plan)
+            anchor_plan = plan
+            rect = plan["rect"]
+            placed.append(rect)
+            if moved:
+                ring_info = {"moved": True}
         elif kind == "check":
             x0, y0, x1, y1 = rect
             d.line([(x0, (y0 + y1) / 2), ((x0 + x1) / 2 - pen, y1), (x1, y0)], fill=color, width=pen + 1, joint="curve")
@@ -3291,14 +3645,17 @@ def draw_marks(image_path: Path, marks: list[dict], out: Path, font_path: str | 
             d.line((x0, y0, x1, y1), fill=color, width=pen + 1)
             d.line((x0, y1, x1, y0), fill=color, width=pen + 1)
             placed.append(rect)
-        entry = {"index": idx, "item": m.get("item"), "type": kind}
+        entry = {"index": idx, "item": m.get("item"), "type": kind, **ring_info}
         if text or kind in ("note", "score"):
             f = big if kind == "score" else font
             if kind in ("note", "score"):
                 tw, th = text_size(text, f)
                 spot = (rect[0], rect[1], rect[0] + tw + 4, rect[1] + th + 6) if tw else None
-                if spot and (ink.fraction(spot) > INK_LIMIT or overlaps(spot)):
+                if spot and (not ink_ok(spot) or overlaps(spot)):
                     spot = place_text(text, rect, f)
+            elif planner is not None and text:
+                spot, text, link_info = label_with_link(text, rect, f, anchor_plan)
+                entry.update(link_info)
             else:
                 spot = place_text(text, rect, f)
             if spot:
@@ -3321,9 +3678,17 @@ def draw_marks(image_path: Path, marks: list[dict], out: Path, font_path: str | 
                 pd.text((pen * 6, H + line_h * (k + 0.5)), line, font=font, fill=color)
             canvas = panel
     out.parent.mkdir(parents=True, exist_ok=True)
-    canvas.save(out, format="PNG")
+    fd, tmp = tempfile.mkstemp(dir=out.parent, prefix=".redpen-", suffix=".png")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            canvas.save(fh, format="PNG")
+        os.replace(tmp, out)  # 換掉的是目錄項目，不會寫穿到連結的另一頭
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)  # 本程式自己建的暫存檔
     after = sha256(image_path)
     return {"out": str(out), "font": font_path, "drawn": drawn, "text_only": text_only,
+            "ring_avoid": ring_avoid, "box_limits": "legacy" if limits is LEGACY_BOX_LIMITS else "upstream",
             "input_sha256_before": before, "input_sha256_after": after, "input_unchanged": before == after}
 
 
@@ -3335,6 +3700,10 @@ def main(argv=None) -> int:
     ap.add_argument("--font", help="字型檔（預設依序找 Noto Sans TC、蘋方、黑體…）")
     ap.add_argument("--force", action="store_true", help="--out 已存在時覆寫")
     ap.add_argument("--color", default="#d61824", help="批註顏色；卷面已有老師紅筆時可改用別的顏色區分，例如 #1f5fbf")
+    ap.add_argument("--no-ring-avoid", "--no-ink-avoid", dest="no_ring_avoid", action="store_true",
+                    help="回到舊畫法：圈照外框畫橢圓、底線與勾叉照座標畫、標籤只看整塊平均筆跡（可能壓到學生的字）")
+    ap.add_argument("--legacy-box-limits", action="store_true",
+                    help="外框改用舊上限（寬 1%%、高 0.5%%、面積最多 30%%，不限高度與面積下限）")
     args = ap.parse_args(argv)
     image, out = Path(args.image), Path(args.out)
     if not image.is_file():
@@ -3342,19 +3711,30 @@ def main(argv=None) -> int:
         return 2
     try:
         marks = load_marks(Path(args.marks))
-    except (OSError, json.JSONDecodeError) as err:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
         print(f"讀不到批註：{err}", file=sys.stderr)
         return 2
-    font = find_font(args.font)
-    hexcolor = args.color.lstrip("#")
-    if len(hexcolor) != 6:
-        print("--color 要是 #RRGGBB", file=sys.stderr)
+    except InputError as err:
+        print(f"批註格式不對：{err}", file=sys.stderr)
         return 2
+    font = find_font(args.font)
+    if not re.fullmatch(r"#?[0-9a-fA-F]{6}", args.color):
+        print("--color 要是 #RRGGBB，例如 #d61824", file=sys.stderr)
+        return 2
+    hexcolor = args.color.lstrip("#")
     color = tuple(int(hexcolor[i:i + 2], 16) for i in (0, 2, 4))
-    report = draw_marks(image, marks, out, font, args.force, color)
+    try:
+        report = draw_marks(image, marks, out, font, args.force, color, ring_avoid=not args.no_ring_avoid,
+                            box_limits=LEGACY_BOX_LIMITS if args.legacy_box_limits else None)
+    except InputError as err:
+        print(err, file=sys.stderr)
+        return 2
     if not font:
         report["warning"] = "找不到中文字型：只畫記號，文字都列在 text_only"
     print(json.dumps(report, ensure_ascii=False, indent=1))
+    if not report["input_unchanged"]:
+        print("原圖跑前跑後雜湊不同：紅筆圖不要用，先檢查原圖", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -4297,6 +4677,333 @@ def test_malformed_input_exits_2_without_traceback(tmp_path):
         assert "Traceback" not in res.stderr, (name, res.stderr)
     assert _run_check(tmp_path, json.dumps(GOOD).encode()).returncode == 0
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_MAKE_REPORT_PY_E104167CD3
+
+# homework-grader/tests/test_redpen_ring.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/tests/test_redpen_ring.py")"
+cat > "{{SYNC_ROOT}}/skills/homework-grader/tests/test_redpen_ring.py" <<'AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_REDPEN_RING_PY_D908E61A71'
+"""redpen.py 的圈線避字與外框上限：圈線像素不可以壓到原圖的字跡像素（包含被圈的那一行）。"""
+import hashlib
+import json
+import random
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from PIL import Image, ImageChops, ImageDraw
+
+from redpen import LEGACY_BOX_LIMITS, draw_marks, valid_box
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+W, H = 900, 700
+
+
+def scribble_line(d: ImageDraw.ImageDraw, x0: int, x1: int, y0: int, h: int, seed: int) -> None:
+    """在 (x0..x1, y0..y0+h) 畫一行假的手寫字：一個個小折線「字」。"""
+    rnd = random.Random(seed)
+    x = x0
+    while x + 18 <= x1:
+        pts = [(x + rnd.randint(0, 18), y0 + rnd.randint(0, h)) for _ in range(5)]
+        d.line(pts, fill=(25, 25, 40), width=3)
+        x += 24
+
+
+def ink_mask(img: Image.Image) -> Image.Image:
+    return img.convert("L").point(lambda v: 255 if v < 110 else 0)
+
+
+def page(tmp_path: Path, rows: list[int], row_h: int = 30, name: str = "hw.png") -> tuple[Path, list[tuple]]:
+    img = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(img)
+    for k, y in enumerate(rows):
+        scribble_line(d, 80, 620, y, row_h, seed=k + 1)
+    p = tmp_path / name
+    img.save(p)
+    mask = ink_mask(img)
+    boxes = []
+    for y in rows:  # 每一行字實際的外框（像素）
+        bb = mask.crop((0, y - 4, W, y + row_h + 6)).getbbox()
+        boxes.append((bb[0], bb[1] + y - 4, bb[2], bb[3] + y - 4))
+    return p, boxes
+
+
+def rel(box) -> list[float]:
+    x0, y0, x1, y1 = box
+    return [x0 / W, y0 / H, x1 / W, y1 / H]
+
+
+def pressed_on_ink(src: Path, out: Path) -> int:
+    """紅筆圖和原圖不同的像素裡，有幾個落在原圖的字跡上。"""
+    with Image.open(src) as a, Image.open(out) as b:
+        base = a.convert("RGB")
+        red = b.convert("RGB").crop((0, 0, W, H))
+    changed = ImageChops.difference(base, red).convert("L").point(lambda v: 255 if v else 0)
+    both = ImageChops.multiply(changed, ink_mask(base))
+    return both.histogram()[255]
+
+
+def digest(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def test_box_limits_follow_upstream():
+    assert valid_box([0.1, 0.1, 0.5, 0.15])[0]
+    assert not valid_box([0.1, 0.1, 0.112, 0.2])[0]              # 寬 1.2% < 1.5%
+    assert not valid_box([0.1, 0.1, 0.5, 0.107])[0]              # 高 < 0.8%
+    assert not valid_box([0.1, 0.1, 0.15, 0.5])[0]               # 高 > 35%
+    assert not valid_box([0.1, 0.1, 0.116, 0.109])[0]            # 面積 < 0.02%
+    assert not valid_box([0.05, 0.1, 0.95, 0.4])[0]              # 面積 27%：> 25%
+    # 舊上限仍可指定（向下相容）
+    assert valid_box([0.05, 0.1, 0.95, 0.4], LEGACY_BOX_LIMITS)[0]
+    assert valid_box([0.1, 0.1, 0.15, 0.5], LEGACY_BOX_LIMITS)[0]
+
+
+def test_ring_does_not_press_on_writing(tmp_path):
+    p, boxes = page(tmp_path, [100, 175, 250, 325])
+    before = digest(p)
+    marks = [{"type": "circle", "box": rel(boxes[1]), "item": "2"}]
+    new = draw_marks(p, marks, tmp_path / "new.png", None)
+    assert new["input_unchanged"] and digest(p) == before
+    ring = new["drawn"][0]["ring"]
+    assert ring in ("ellipse", "ellipse-wide", "fitted", "bracket")
+    assert pressed_on_ink(p, tmp_path / "new.png") == 0
+    # 舊行為：圈照外框畫，橢圓的四角切過行頭行尾的字
+    old = draw_marks(p, marks, tmp_path / "old.png", None, ring_avoid=False)
+    assert old["drawn"][0]["ring"] == "ellipse-unchecked"
+    assert pressed_on_ink(p, tmp_path / "old.png") > 0
+
+
+def test_ring_tightens_between_close_lines(tmp_path):
+    p, boxes = page(tmp_path, [100, 146, 192], row_h=30)  # 行距只剩十幾像素
+    rep = draw_marks(p, [{"type": "circle", "box": rel(boxes[1])}], tmp_path / "o.png", None)
+    assert rep["drawn"][0]["ring"] in ("fitted", "bracket", "skipped")
+    assert pressed_on_ink(p, tmp_path / "o.png") == 0
+
+
+def test_ring_cancelled_when_no_room(tmp_path):
+    # 行與行幾乎黏在一起、左右也有字：圈與側邊直線都放不下，只能不畫
+    img = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(img)
+    for y in range(100, 400, 4):
+        d.line((20, y, 880, y), fill=(20, 20, 20), width=2)
+    p = tmp_path / "dense.png"
+    img.save(p)
+    rep = draw_marks(p, [{"type": "circle", "box": [0.3, 0.3, 0.6, 0.36], "text": "這裡錯"}], tmp_path / "o.png", None)
+    entry = rep["drawn"][0]
+    assert entry["ring"] == "skipped" and entry.get("ring_reason")
+    assert pressed_on_ink(p, tmp_path / "o.png") == 0
+
+
+def test_two_rings_do_not_touch(tmp_path):
+    p, boxes = page(tmp_path, [100, 175, 250])
+    marks = [{"type": "circle", "box": rel(boxes[0])}, {"type": "circle", "box": rel(boxes[1])}]
+    rep = draw_marks(p, marks, tmp_path / "o.png", None)
+    assert pressed_on_ink(p, tmp_path / "o.png") == 0
+    rects = [e["ring_rect"] for e in rep["drawn"] if e["ring"] not in ("skipped",)]
+    if len(rects) == 2:
+        a, b = rects
+        assert a[3] < b[1] or b[3] < a[1] or a[2] < b[0] or b[2] < a[0]
+
+
+def test_cli_flags(tmp_path):
+    p, boxes = page(tmp_path, [100, 175, 250])
+    mp = tmp_path / "m.json"
+    mp.write_text(json.dumps([{"type": "circle", "box": rel(boxes[1])}]), encoding="utf-8")
+    for extra, ring_ok in (([], lambda r: r != "ellipse-unchecked"),
+                           (["--no-ring-avoid", "--legacy-box-limits"], lambda r: r == "ellipse-unchecked")):
+        out = tmp_path / f"o{len(extra)}.png"
+        res = subprocess.run([sys.executable, str(SCRIPTS / "redpen.py"), "--image", str(p), "--marks", str(mp),
+                              "--out", str(out), *extra], capture_output=True, text=True)
+        assert res.returncode == 0, res.stderr
+        rep = json.loads(res.stdout)
+        assert rep["input_unchanged"] and ring_ok(rep["drawn"][0]["ring"])
+        assert rep["ring_avoid"] is (not extra) and rep["box_limits"] == ("legacy" if extra else "upstream")
+
+
+# ───── 標籤、底線、打勾打叉也不壓字 ─────
+from redpen import find_font  # noqa: E402
+
+
+def blank_with(strokes, name, tmp_path):
+    img = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(img)
+    for s in strokes:
+        d.rectangle(s, fill=(20, 20, 30))
+    p = tmp_path / name
+    img.save(p)
+    return p
+
+
+@pytest.mark.skipif(not find_font(), reason="沒有中文字型，標籤畫不出來")
+def test_label_checks_densest_cell(tmp_path):
+    # 一條細細的直筆畫穿過標籤位置：整塊平均不到 4%，但那一小格幾乎全黑
+    p = blank_with([(300, 190, 302, 240)], "thin.png", tmp_path)
+    marks = [{"type": "note", "at": [280 / W, 200 / H], "text": "國國國國國"}]
+    new = draw_marks(p, marks, tmp_path / "new.png", find_font())
+    assert pressed_on_ink(p, tmp_path / "new.png") == 0 and not new["text_only"]
+    draw_marks(p, marks, tmp_path / "old.png", find_font(), ring_avoid=False)
+    assert pressed_on_ink(p, tmp_path / "old.png") > 0
+
+
+def test_check_and_cross_move_off_writing(tmp_path):
+    p, boxes = page(tmp_path, [100, 175, 250])
+    x0, y0, x1, y1 = boxes[1]
+    at = [((x0 + x1) / 2) / W, ((y0 + y1) / 2) / H]  # 正好點在字上
+    marks = [{"type": "check", "at": at}, {"type": "cross", "at": [at[0] + 0.1, at[1]]}]
+    new = draw_marks(p, marks, tmp_path / "new.png", None)
+    assert pressed_on_ink(p, tmp_path / "new.png") == 0
+    assert all(e.get("moved") for e in new["drawn"])
+    draw_marks(p, marks, tmp_path / "old.png", None, ring_avoid=False)
+    assert pressed_on_ink(p, tmp_path / "old.png") > 0
+
+
+def test_check_listed_below_when_page_is_full(tmp_path):
+    p = blank_with([(0, 0, W - 1, H - 1)], "full.png", tmp_path)
+    rep = draw_marks(p, [{"type": "check", "at": [0.5, 0.5], "item": "7"}], tmp_path / "o.png", None)
+    assert not rep["drawn"] and rep["text_only"][0]["item"] == "7"
+    assert pressed_on_ink(p, tmp_path / "o.png") == 0
+
+
+def test_underline_avoids_writing(tmp_path):
+    # 底線預設畫在框下方幾像素，那裡剛好有下一行的字頂
+    p = blank_with([(100, 100, 400, 130), (100, 135, 400, 160)], "ul.png", tmp_path)
+    marks = [{"type": "underline", "box": [100 / W, 100 / H, 400 / W, 130 / H]}]
+    new = draw_marks(p, marks, tmp_path / "new.png", None)
+    assert pressed_on_ink(p, tmp_path / "new.png") == 0
+    assert new["drawn"][0].get("line") in ("moved", "skipped")
+    draw_marks(p, marks, tmp_path / "old.png", None, ring_avoid=False)
+    assert pressed_on_ink(p, tmp_path / "old.png") > 0
+
+
+# ───── 標籤離圈太遠：畫引導線；引導線也會壓字時改用編號對應 ─────
+def walled(tmp_path, name, corridor: bool):
+    """被圈的一行字四周都是字（只留圈的位置），空白只在右邊遠處；corridor=True 時留一條通往右邊的窄縫。"""
+    img = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 620, H - 1), fill=(20, 20, 30))
+    d.rectangle((270, 270, 575, 360), fill="white")          # 圈要用的空白（右邊放得下編號，放不下標籤）
+    if corridor:
+        d.rectangle((575, 304, 621, 326), fill="white")       # 只容得下一條線，放不下標籤
+    scribble_line(d, 300, 500, 300, 30, seed=9)               # 被圈的那一行
+    p = tmp_path / name
+    img.save(p)
+    return p
+
+
+@pytest.mark.skipif(not find_font(), reason="沒有中文字型，標籤畫不出來")
+def test_far_label_gets_leader_line(tmp_path):
+    p = walled(tmp_path, "corr.png", True)
+    marks = [{"type": "circle", "box": [300 / W, 298 / H, 502 / W, 333 / H], "text": "移項要變號"}]
+    rep = draw_marks(p, marks, tmp_path / "o.png", find_font())
+    e = rep["drawn"][0]
+    assert e["ring"] != "skipped" and e.get("leader") == "line", e
+    assert pressed_on_ink(p, tmp_path / "o.png") == 0 and not rep["text_only"]
+    old = draw_marks(p, marks, tmp_path / "old.png", find_font(), ring_avoid=False)
+    assert "leader" not in old["drawn"][0]
+
+
+@pytest.mark.skipif(not find_font(), reason="沒有中文字型，標籤畫不出來")
+def test_unlinkable_label_gets_number_tag(tmp_path):
+    p = walled(tmp_path, "nocorr.png", False)
+    marks = [{"type": "circle", "box": [300 / W, 298 / H, 502 / W, 333 / H], "text": "移項要變號"}]
+    rep = draw_marks(p, marks, tmp_path / "o.png", find_font())
+    e = rep["drawn"][0]
+    assert e.get("leader") == "tag" and e.get("tag") == 1, e
+    assert pressed_on_ink(p, tmp_path / "o.png") == 0
+
+
+@pytest.mark.skipif(not find_font(), reason="沒有中文字型，標籤畫不出來")
+def test_leader_does_not_squeeze_between_strokes(tmp_path):
+    # 通往右邊空白的縫只有 4 像素寬：線畫得進去，但會貼著字，不算可以走
+    img = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 620, H - 1), fill=(20, 20, 30))
+    d.rectangle((270, 270, 575, 360), fill="white")
+    d.rectangle((575, 313, 621, 316), fill="white")
+    scribble_line(d, 300, 500, 300, 30, seed=9)
+    p = tmp_path / "slit.png"
+    img.save(p)
+    marks = [{"type": "circle", "box": [300 / W, 298 / H, 502 / W, 333 / H], "text": "移項要變號"}]
+    rep = draw_marks(p, marks, tmp_path / "o.png", find_font())
+    assert rep["drawn"][0].get("leader") != "line"
+    assert pressed_on_ink(p, tmp_path / "o.png") == 0
+
+
+# ───── 原圖保護與結束碼（0 完成、1 原圖被改動、2 輸入有問題） ─────
+import os  # noqa: E402
+
+import redpen  # noqa: E402
+
+
+def run_cli(*args):
+    return subprocess.run([sys.executable, str(SCRIPTS / "redpen.py"), *map(str, args)], capture_output=True, text=True)
+
+
+@pytest.fixture()
+def small(tmp_path):
+    img = Image.new("RGB", (300, 200), "white")
+    ImageDraw.Draw(img).rectangle((50, 50, 150, 80), fill="black")
+    p = tmp_path / "b.jpg"
+    img.save(p)
+    m = tmp_path / "m.json"
+    m.write_text('[{"type": "check", "at": [0.8, 0.8]}]', encoding="utf-8")
+    return p, m
+
+
+def test_force_refuses_hardlink_to_original(small, tmp_path):
+    p, m = small
+    before = digest(p)
+    link = tmp_path / "hard.png"
+    os.link(p, link)
+    res = run_cli("--image", p, "--marks", m, "--out", link, "--force")
+    assert res.returncode == 2 and "Traceback" not in res.stderr and res.stderr.strip()
+    assert digest(p) == before
+
+
+def test_force_refuses_case_variant_of_original(small, tmp_path):
+    p, m = small
+    variant = tmp_path / "B.JPG"
+    if not variant.exists():
+        pytest.skip("檔案系統分大小寫")
+    before = digest(p)
+    res = run_cli("--image", p, "--marks", m, "--out", variant, "--force")
+    assert res.returncode == 2 and digest(p) == before
+
+
+@pytest.mark.parametrize("case", ["exists", "same", "bad_marks", "bad_color", "not_image", "marks_not_list"])
+def test_bad_input_exits_2_without_traceback(small, tmp_path, case):
+    p, m = small
+    out = tmp_path / "o.png"
+    args = ["--image", p, "--marks", m, "--out", out]
+    if case == "exists":
+        out.write_bytes(b"old")
+    elif case == "same":
+        args[-1] = p
+    elif case == "bad_marks":
+        m.write_text('["x"]', encoding="utf-8")
+    elif case == "marks_not_list":
+        m.write_text('42', encoding="utf-8")
+    elif case == "bad_color":
+        args += ["--color", "#zzzzzz"]
+    elif case == "not_image":
+        bad = tmp_path / "n.jpg"
+        bad.write_text("notimg", encoding="utf-8")
+        args[1] = bad
+    res = run_cli(*args)
+    assert res.returncode == 2, (case, res.returncode, res.stderr)
+    assert "Traceback" not in res.stderr and res.stderr.strip()
+    if case == "exists":
+        assert out.read_bytes() == b"old"
+
+
+def test_changed_original_exits_1(small, tmp_path, monkeypatch, capsys):
+    p, m = small
+    hashes = iter(["aaa", "bbb"])
+    monkeypatch.setattr(redpen, "sha256", lambda path: next(hashes))
+    rc = redpen.main(["--image", str(p), "--marks", str(m), "--out", str(tmp_path / "o.png")])
+    assert rc == 1
+    assert json.loads(capsys.readouterr().out)["input_unchanged"] is False
+AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_REDPEN_RING_PY_D908E61A71
 
 # homework-grader/tests/test_vote.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/tests/test_vote.py")"

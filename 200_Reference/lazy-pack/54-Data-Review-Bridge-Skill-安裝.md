@@ -209,6 +209,13 @@ RESULT reviewer=colab commit=7bb8f93 hook=ok tests=ok cli=ok login=yes
 - **`local make_fake_data` 不再能刪掉真資料夾**：上游會先把輸出資料夾整個刪掉（不進垃圾桶），`--out` 指到既有資料夾就會清空它；現在只放行不存在的資料夾或之前的假資料。`local deidentify` 跑完列出沒處理到的 PDF／Excel、沒給名冊時姓名不會換、地址一律不換，來源資料夾的名字也一起遮蔽。
 - **參數寫法不能繞過檢查**：上游的參數解析在同一個選項給兩次時只用最後一個，也接受縮寫。現在 `--endpoint`、`--asr`、`--out`、`--roster`、`--config` 等受檢查的選項給兩次就停下，`--crit`、`--ros` 這類縮寫照上游規則認得；`bridge --config 其他設定檔` 時，筆數核對、錄音關卡、遮蔽與 `stop` 後的確認都改讀那份設定檔；上游 `stop` 失敗時也照樣確認機器有沒有關。
 
+### 0.3.2：影片改判、補算略過、真模型實跑（2026-11-30）
+
+- **影片語音辨識失敗改判 `error`**：0.3.1 只列出編號當待人工，現在改成直接把那一筆改判 `error`、錯誤碼 `asr_failed`（與錄音辨識失敗同一個碼）。上游結果檔的格式不變：公開結果每筆的欄位和上游一樣，只改判定與錯誤碼；原判定留在這批 `summary.json` 新增的 `data_review_bridge` 欄、`details.jsonl` 那一筆的 `original_verdict`，以及沒動過的上游原始輸出 `private/runs/<id>/out/results_safe.jsonl`。`results`、`restore` 執行前會先改判，所以上游印的表與給使用者的 CSV 都是改判後的樣子；`--asr none`（刻意不聽聲音）不改判。
+- **打包時被跳過的隱藏檔、Office 暫存檔補算進「略過」**：上游跳過名字以 `.`、`~$` 開頭的檔案，卻不算進它印的「略過 N 個」。`pack`／`submit` 後補印件數、副檔名類別（不印檔名）與略過合計，並記進 `summary.json`。假資料的預期答案 `.expected.json` 不算。
+- **指令標頭也遮蔽**：腳本自己印的 `[data-review-bridge] bridge.py …` 那行原本把參數原樣印出，現在和上游輸出用同一套遮蔽；工具名、子指令、選項名稱與上游固定字詞（資料類型、判定、固定檔名）照常顯示。
+- **真模型實跑**（Mac mini 64GB，Q8_0，本機 127.0.0.1，假資料）：`server start` 15 秒載入、自我測試 yes／ok；上游 11 筆假資料 `review` 137 秒、`score_fake` 11/11，新檢查沒有任何誤報、結束碼 0。把語音伺服器指到沒開的埠再審一次：錄音照上游標 `asr_failed`；另做一支畫面乾淨、語音念假電話的影片，上游只看畫面判 `pass`，腳本改判 `error` 並保留原判定，CSV 也顯示 `asr_failed`；語音正常時同一支影片不改判。實跑時發現資料夾叫 `vid` 會把類型 `video` 遮成半截、`review_for_user.csv` 也被遮，已一併修正。`server stop` 後 `server status` 兩台都沒在跑、沒有殘留的 llama-server。
+
 ## 授權
 
 - `review_bridge_setup.py` 與 skill 結構：本 LazyPack 作者撰寫。
@@ -236,6 +243,7 @@ RESULT reviewer=colab commit=7bb8f93 hook=ok tests=ok cli=ok login=yes
 - **透過 skill 腳本執行時參數不能帶 `private/` 路徑**：hook 只放行上游的單行指令；`restore --deid-map private/...` 這類指令在工作資料夾直接用 `python3 bridge/bridge.py …`，或請使用者自己執行。
 - **Apple 上用 `bridge run --local` 會漏審錄音**：上游那條不做語音辨識，實測含學號與電話的語音留言被判通過；改用 `review`。0.3.1 起腳本直接擋下。
 - **上游的假資料工具會先刪掉輸出資料夾**：`make_fake_data --out` 指到既有資料夾會被整個清空；0.3.1 起只放行不存在的資料夾或之前的假資料。
+- **影片的語音辨識失敗會被當成只看畫面照判**：上游只把錄音標錯誤；0.3.2 起腳本把這種影片改判 `error`／`asr_failed`，原判定另外留存。
 - **上游的 Colab 等待迴圈沒有時限**：機器中途被收回時 `run` 會一直空等；進度很久沒變就另開 `bridge status`。
 - **macOS 的語音清單會帶語系括號**：`say -v ?` 依系統語言把 Meijia 列成 `Meijia (中文（台灣）)`，只比對完整名字會選到別的聲音；`say -v Meijia` 兩種情況都能用。
 - **macOS 的蘋方字型不在 `/System/Library/Fonts`**：新版 macOS 把它放到可下載的字型資產資料夾，上游的假圖片會退回英文字；改用系統內建的黑體。
@@ -261,7 +269,7 @@ name: data-review-bridge
 description: "觸發：批次審核學生資料、照片影片能否公開、檔案有沒有個資，又不讓 AI 讀到原始資料時。"
 metadata:
   short-description: "讓本機（NVIDIA 或 Apple Silicon）或 Colab 的千問照標準審核資料，Agent 只看得到編號與判定"
-  version: "0.3.1"
+  version: "0.3.2"
   last-updated: "2026-11-30"
 ---
 
@@ -355,10 +363,12 @@ python3 "$S" server stop              # 用完釋放記憶體
 - `--config`、`--endpoint`、`--asr`、`--inbox`、`--model`、`--deid-map`（`local` 的 `--out`、`--roster`）同一行給兩次會停下：上游只用最後一個，檢查卻可能看到前一個。子指令後面的縮寫（`--crit`、`--ros`）照上游規則認得。
 - `run`／`submit` 加 `--local`（NVIDIA 等自己起的伺服器）時不花單元、不需要 Colab CLI，但 `--endpoint` 要在這台電腦上（127.0.0.1、localhost），而且腳本會先查 `/models` 確認真的是相容 OpenAI 的審核伺服器。上游預設的 127.0.0.1:8000 常被別的服務佔用（本套設定的 Google Workspace MCP 就在這裡），本機伺服器請開在別的埠，例如 `--endpoint http://127.0.0.1:8012/v1`。`--endpoint` 指向別台機器等於把資料送出去，沒有 `--yes` 會停下。
 - 會呼叫 Colab CLI 的指令（`check`、`start`、`run`、`submit`、`stop`、`status`、`fetch-logs`）在沒登入時直接停下，避免 CLI 卡在等授權碼。
-- 上游印出的訊息轉給 Agent 之前，腳本會把 `private/`（與 `--inbox` 指定的資料夾）裡出現過的檔名、資料夾名換成 `<已遮蔽>`，因為上游的錯誤訊息會帶出完整路徑；`public/` 也有的名字、run_id 與 item 編號照常顯示。
+- 上游印出的訊息轉給 Agent 之前，腳本會把 `private/`（與 `--inbox` 指定的資料夾）裡出現過的檔名、資料夾名換成 `<已遮蔽>`，因為上游的錯誤訊息會帶出完整路徑；`public/` 也有的名字、run_id 與 item 編號照常顯示。腳本自己先印的那行 `[data-review-bridge] bridge.py …`／`local/…` 會重複 Agent 給的參數，也照同一套規則遮蔽（工具名、子指令與選項名稱照常顯示）。只出現在上游固定字詞裡的名字不遮，例如資料夾叫 `vid` 時不會把 `video` 印成 `<已遮蔽>eo`。
+- 上游 `pack` 會跳過名字以 `.` 或 `~$` 開頭的檔案（隱藏檔、Office 暫存檔），而且不算進它印的「略過 N 個」。`pack`／`submit` 之後腳本補一行：還有幾個這種檔、各是什麼副檔名（不印檔名）、略過合計幾個，並記進這批 `summary.json` 的 `data_review_bridge`。使用者若說「應該有 N 個檔」數字卻對不上，先看這一行；真要審的檔請使用者自己改名再打包。
 - 新標準先用假資料或使用者給的幾筆範例跑一輪，`local score_fake <run_id>` 對答案，請使用者看 `review_for_user.csv` 確認方向，再跑全部。寫法見 [references/criteria-guide.md](references/criteria-guide.md)。
 - 含個資的文字檔，先請使用者跑 `local deidentify <來源資料夾> --roster <名冊.csv>`；對照表留在本機，`restore --deid-map` 時再換回來。上游這支只換身分證、手機、有連字號的市話、信箱，姓名與學號要靠 `--roster`，地址一律不換，PDF、Excel 原樣複製（之後仍當文字送審），docx 裡被格式切開的姓名也可能漏掉。腳本跑完會逐項列出這些缺口；要徹底去識別化改用 `deid` 技能，再把乾淨版放進 `private/inbox/`。
-- 審完一批（`run`、`submit`、`review`、`results`）腳本會比對筆數：有項目沒有結果（審核中斷或格式不合被丟掉），或影片的語音辨識失敗、只看畫面就判了通過或待人工，會印出 `⚠` 與 item 編號，結束碼改成 1。這些編號一律當成待人工，不回報成通過。
+- 審完一批（`run`、`submit`、`review`、`results`）腳本會比對筆數：有項目沒有結果（審核中斷或格式不合被丟掉）就印出 `⚠` 與 item 編號，結束碼改成 1，這些編號一律當成待人工，不回報成通過。
+- 影片的語音辨識失敗（逐字稿是空值或整行沒有）而上游只看畫面判了 `pass` 或 `review` 時，腳本把那一筆改判 `error`、錯誤碼 `asr_failed`（和錄音辨識失敗用同一個碼），印出 `⚠` 與編號，結束碼 1。改判在 `run`／`submit`／`review` 之後，以及 `results`、`restore` 執行前做，所以上游印的表與使用者的 CSV 都是改判後的樣子。原判定保留在三個地方：`public/runs/<id>/summary.json` 的 `data_review_bridge.asr_failed_videos`（Agent 看得到，只有編號與原判定）、`details.jsonl` 那一筆加的 `original_verdict`、`private/runs/<id>/out/results_safe.jsonl`（上游原始輸出，不改）。公開結果檔每筆的欄位和上游完全相同。`--asr none` 是刻意不聽聲音（逐字稿是空字串），不改判。
 - `bridge stop` 之後腳本用 `colab sessions` 確認機器真的不在了；還列得出來就結束碼 1，照提示再關一次。Colab 的扣款會延後更新，當下印的餘額可能還沒扣完。
 - 語音辨識沒開（`run`／`submit --local` 沒加 `--asr real`、`review --asr none`）而這批有錄音時，腳本直接停下：錄音會被當成沒有人聲而通過。只有影片時照跑，但會提醒影片的聲音沒審到。
 - `local make_fake_data` 會先把輸出資料夾整個刪掉再寫（上游行為，不進垃圾桶）。腳本只放行不存在的資料夾或之前做過的假資料（裡面有 `.expected.json`），`--out` 指到 `private/inbox`、工作資料夾、家目錄或其他既有資料夾一律停下。
@@ -392,7 +402,7 @@ python3 "$S" server stop              # 用完釋放記憶體
 - macOS 上，上游的假錄音只有測試音（預期答案跟著降成 pass，語音辨識等於沒測），假圖片也因為找不到蘋方字型而退回英文字；本 skill 的 `local make_fake_data` 在 macOS 改用內建中文語音（Meijia）與系統黑體，預期答案才是真的。
 - `private/inbox/` 裡可能有使用者以前放的真資料：打包假資料時加 `--inbox private/inbox/fake`，`score_fake` 才不會混到別的檔案。
 - 127.0.0.1:8000 是 Google Workspace MCP，不是審核伺服器；本 skill 的伺服器在 8012、8013。
-- 影片的語音辨識失敗時，上游不會把那一筆標成錯誤，而是只看畫面照判（錄音才會標 `asr_failed`）。腳本會在結果後面列出這些影片，當成待人工。
+- 影片的語音辨識失敗時，上游不會把那一筆標成錯誤，而是只看畫面照判（錄音才會標 `asr_failed`）。腳本會把這些影片改判 `error`／`asr_failed` 並列出編號；要審聲音就修好語音辨識後重跑這一批（重跑會重新發布結果，腳本再核對一次）。
 - Colab 的 `run` 一直等進度：上游的等待迴圈沒有時限，機器中途被收回時會一直空等。進度很久沒變就另開一次 `bridge status`；機器已經沒了就重新 `start`，再跑這一批（結果檔只收到已完成的部分，腳本會列出缺哪些）。
 
 ## 驗收
@@ -459,7 +469,7 @@ cat > "{{SYNC_ROOT}}/skills/data-review-bridge/references/colab-and-local.md" <<
 - 上游的 `bridge run --local` 不能用在 Apple：它把語音辨識預設關掉，也沒辦法指定 Mac 上的語音辨識程式。`review` 改由 `scripts/local_review.py` 呼叫上游的審核程式，把語音辨識那一步交給 `scripts/asr_llama.py`（呼叫本機 Qwen3-ASR 伺服器），其餘步驟與結果檔都和上游相同。
 - Qwen3-ASR 輸出簡體，審核程式會用 OpenCC 轉台灣繁體；venv 要有 `opencc-python-reimplemented`（`install` 會裝）。
 - llama.cpp 2026-11-20 以前的版本會把語言標記（`language Chinese`）留在文字裡、11-22 以前可能漏掉錄音最後一小段；`asr_llama.py` 會去掉語言標記，並在每段錄音尾端補一秒靜音（補過的暫存檔放在這批的資料夾裡，用完就刪）。
-- 長錄音會切成 5 分鐘一段；只要有一段辨識失敗，那一筆的逐字稿整個不給，錄音因此標成 `asr_failed`（判定 error），不會拿缺一段的逐字稿去審。上游的寫法是有任何一段就照審，缺的那段可能正好念了電話。**影片例外**：上游的審核程式遇到影片沒有逐字稿時，仍會只看畫面照判，不會標成錯誤（Colab 也一樣）；`review` 與 `bridge results` 會在最後列出這些影片編號，當成待人工。
+- 長錄音會切成 5 分鐘一段；只要有一段辨識失敗，那一筆的逐字稿整個不給，錄音因此標成 `asr_failed`（判定 error），不會拿缺一段的逐字稿去審。上游的寫法是有任何一段就照審，缺的那段可能正好念了電話。**影片例外**：上游的審核程式遇到影片沒有逐字稿時，仍會只看畫面照判，不會標成錯誤（Colab 也一樣）。本 skill 的腳本在結果發布後把這些影片改判 `error`／`asr_failed`，原判定留在 `summary.json` 的 `data_review_bridge` 與 `details.jsonl` 的 `original_verdict`（細節見 `SKILL.md`〈日常用法〉）。
 - 送給本機伺服器的請求一律不經代理：`HTTP_PROXY` 或 macOS 系統代理沒把 127.0.0.1 列為例外時，Python 原本也會把本機請求送進代理，圖片、全文與錄音可能被代理程式記下來。
 - 模型下載用 Hugging Face 的公開網址，不用登入；下載中斷時重跑 `server download --yes` 會接著下載。
 - 為什麼不用 MLX：Hugging Face 也有 MLX 版（例如 `mlx-community/Qwen3.8-27B-4bit` 16GB、`mlx-community/Qwen3-ASR-1.7B-8bit`），但要另外裝兩套伺服器，結構化輸出也沒驗證過；llama.cpp 一套就能看圖、聽音、照 JSON 格式回答，而且這台本來就裝了。
@@ -539,6 +549,8 @@ cat > "{{SYNC_ROOT}}/skills/data-review-bridge/references/colab-and-local.md" <<
 | `server start` 啟動失敗或自我測試答錯 | 先 `server stop`；請使用者看 `private/logs/llama-*.log`。常見原因是記憶體不夠（先關掉其他大程式）或 llama.cpp 太舊（`brew upgrade llama.cpp`） |
 | `run` 的進度很久沒變 | 上游的等待迴圈沒有時限，機器被收回時會一直空等；另開 `bridge status` 看機器還在不在，不在就重新 `start` 再跑這批 |
 | 審完印出「N 筆沒有結果」 | 審核中斷或結果格式不合被丟掉；那些編號不算通過，重跑這批或請使用者自己看 |
+| 影片被改判 `error`（`asr_failed`） | 語音辨識沒給逐字稿，上游只看了畫面；Apple 先確認 `server status` 的語音伺服器在跑，再 `review` 重跑這批；Colab 用 `fetch-logs` 讓使用者看記錄 |
+| 打包後說「另有 N 個以 . 或 ~$ 開頭的檔案」 | 隱藏檔或 Office 暫存檔，上游不打包；真要審的檔請使用者自己改名再打包 |
 | `bridge stop` 說機器仍列在 `colab sessions` | 再跑一次 `bridge stop`；還在就請使用者到 Colab 網頁的「管理工作階段」關掉 |
 | `review` 說伺服器沒在跑 | 先 `server start`；Mac 重開機或 `server stop` 之後要重開 |
 | `server download` 說 sha256 不符 | 檔案已刪掉，稍後重跑；一直不符代表上游換了檔案，先確認再更新本 skill |
@@ -664,8 +676,8 @@ Agent 看得到的只有 `public/runs/<run>/` 與腳本印出的訊息；腳本�
 ## 本 skill 加上的保護
 
 - **加強 hook**（`scripts/private_guard.py`，Claude Code 與 Codex 共用）：擋下不寫出 `private/` 也會碰到它的讀法——`find`、`ls -R`、`tree`、`du`、`rg`／`grep -r`、`tar`、`cp -r` 這類從工作資料夾一路往下的指令；`pri*`、`*/inbox/*`、`**` 這類可能展開進 `private/` 的萬用字元；用引號、反斜線、`~` 或 `$HOME` 拼出來的路徑；行內程式碼（`python -c`、`node -e`、heredoc）裡的列目錄、打包、解碼與啟動其他程式；沒給路徑的 Grep／Glob；參數指到 `private/`、或會列出含 `private/` 資料夾的 MCP 工具；還有直接跑 `bridge/bridge.py` 會碰 Colab 的子指令。hook 自己出錯或 Python 啟動不了時一律擋（Windows 除外）。
-- **輸出遮蔽**：`bridge`、`local` 轉印上游訊息時，把 `private/` 裡出現過的檔名與資料夾名換成 `<已遮蔽>`。上游的錯誤訊息（例如打包時遇到沒有權限的檔案）會印出完整路徑，實測會帶出學生姓名當檔名的檔案。
-- **跑完會核對**：審完一批會比對筆數，沒有結果的編號、語音辨識失敗而只看畫面的影片會列出來；`bridge stop` 後確認 Colab 機器真的關了；語音辨識沒開又有錄音時不讓跑；`local deidentify` 跑完列出沒處理到的檔案類型與欄位；`local make_fake_data` 不讓上游刪掉既有的真資料夾。
+- **輸出遮蔽**：`bridge`、`local` 轉印上游訊息時，把 `private/` 裡出現過的檔名與資料夾名換成 `<已遮蔽>`。上游的錯誤訊息（例如打包時遇到沒有權限的檔案）會印出完整路徑，實測會帶出學生姓名當檔名的檔案。腳本自己先印、重複 Agent 參數的那行指令標頭也一起遮。
+- **跑完會核對**：審完一批會比對筆數，沒有結果的編號會列出來；語音辨識失敗而只看畫面的影片改判 `error`／`asr_failed`（原判定另外留存）；打包時被上游悄悄跳過的隱藏檔與 Office 暫存檔會補算數量（只列副檔名）；`bridge stop` 後確認 Colab 機器真的關了；語音辨識沒開又有錄音時不讓跑；`local deidentify` 跑完列出沒處理到的檔案類型與欄位；`local make_fake_data` 不讓上游刪掉既有的真資料夾。
 - **更新先審閱**：上游有新版時 `install` 先列出變更並停下，讀過、使用者同意後才換上新程式。
 - **本機審核也查去向**：`--local` 的 `--endpoint` 不在這台電腦上就要 `--yes`；在這台電腦上也要先確認真的是審核伺服器，避免資料送進佔用同一個埠的其他服務。
 - **Apple 本機伺服器只認自己開的**：`server start` 只綁 127.0.0.1、關掉網頁介面與 `/slots`、不在記憶體留提示詞快取、用 `--offline` 不連網，並濾掉呼叫者的 `LLAMA_*` 環境變數（其中一個會開點對點通道）；埠被別的程式佔用就停下。`review` 只把資料交給 `server start` 記錄的那兩個行程（核對行程與模型檔），送出時不經任何代理；語音辨識程式遇到不是本機的位址直接拒絕，某段錄音辨識失敗就整筆標成失敗，不拿殘缺的逐字稿去審。伺服器記錄寫在 `private/logs/`。防讀取 hook 沒有因為這條路線放寬任何一項。
@@ -673,7 +685,7 @@ Agent 看得到的只有 `public/runs/<run>/` 與腳本印出的訊息；腳本�
 ## 一定要知道的限制
 
 - **hook 只防不小心，不是安全邊界。** 上游 hook 加上加強 hook，擋得住上面列的常見讀法；擋不住刻意繞路，例如先寫一支會讀檔的程式再執行、用編碼或字串拼接組出路徑。Codex 要使用者信任專案與 hook 之後才會執行（實測沒信任前完全不擋）；AntiGravity 沒有驗證過的 hook，只能靠規則。
-- **輸出遮蔽只換名字。** 它認得的是 `private/` 裡實際存在的檔名與資料夾名；`public/` 也有的名字、run_id 與 item 編號不會遮。上游刻意只印固定代碼，資料內容本來就不該出現在畫面上。
+- **輸出遮蔽只換名字。** 它認得的是 `private/` 裡實際存在的檔名與資料夾名；`public/` 也有的名字、run_id 與 item 編號不會遮；只出現在上游固定字詞（資料類型、判定、`review_for_user.csv` 這類固定檔名）裡的名字也不遮，免得把 `video` 遮成半截。上游刻意只印固定代碼，資料內容本來就不該出現在畫面上。
 - **上游 hook 在 macOS／Linux 原本不會生效。** 設定用 `python` 啟動，而這些系統通常只有 `python3`；找不到指令時 Claude Code 只當成一般錯誤、照樣放行，上游自己的 `check` 也只檢查設定檔有沒有寫 hook。本 skill 的 `install` 會改成能執行的直譯器，並用模擬請求確認真的擋得下來。
 - **hook 的白名單只認上游的單行指令。** 透過本 skill 腳本執行時，參數裡不能帶 `private/` 開頭的路徑（例如 `restore --deid-map private/deid/...`），否則 hook 會擋。這種情況在工作資料夾直接用單行的 `python3 bridge/bridge.py …`，或請使用者自己執行。
 - **Google 看不看得到。** 上游查到的 Colab 條款與隱私權政策，沒有明確承諾 Google 不會存取機器內容；機器在美國或歐盟，不能指定台灣。
@@ -1505,7 +1517,7 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-SKILL_VERSION = "0.3.1"
+SKILL_VERSION = "0.3.2"
 REPO_NAME = "colab-qwen-review-bridge"
 REPO_URL = f"https://github.com/mathruffian-dot/{REPO_NAME}.git"
 COLAB_PACKAGE = "google-colab-cli"
@@ -2259,6 +2271,10 @@ def endpoint_problem(endpoint: str) -> tuple[bool, str | None]:
                   "--endpoint http://127.0.0.1:8012/v1。")
 
 
+FIXED_WORDS = ("text", "image", "video", "audio", "table", "pass", "fail", "review", "error", "skipped", "asr_failed",
+               "review_for_user.csv", "details.jsonl", "transcripts.jsonl", "results_safe.jsonl", "mapping.json",
+               "summary.json", "bundle.zip", "progress.json", "worker.log", "cli.log", "make_fake_data.py",
+               "deidentify.py", "score_fake.py")   # what upstream itself prints; never a person's name
 SAFE_NAME = re.compile(r"^(r\d{8}_\d{6}.*|item_\d+.*|inbox|runs|out|logs|deid|tmp|\..*)$", re.I)
 
 
@@ -2287,18 +2303,54 @@ def sensitive_names(ws: Path, extra_dirs: list[Path], cfg: Path | None = None) -
                     names.add(stem)
             if len(names) > 50000:
                 break
-    return sorted(names, key=len, reverse=True)
+    # A name that only occurs inside upstream's fixed words (folder "vid" in "video") would garble the output
+    # without hiding anything: those are left as they are.
+    return sorted((n for n in names if not any(n in w for w in FIXED_WORDS)), key=len, reverse=True)
+
+
+HEADER_WORDS = {"check", "lint", "preview", "pack", "start", "run", "submit", "results", "restore", "stop", "status",
+                "fetch-logs"}   # upstream bridge subcommands: shown as they are in the masked header
+
+
+# Every option the upstream tools (bridge.py, local/*.py) and this script accept; upstream has no short options
+# besides argparse's own -h.
+KNOWN_OPTIONS = ("--config", "--criteria", "--inbox", "--local", "--endpoint", "--model", "--asr", "--deid-map",
+                 "--roster", "--out", "--yes", "--help")
+
+
+def header_arg(arg: str, pattern) -> str:
+    """One argument of the masked header. Only a subcommand word or a known option name (abbreviations as argparse
+    accepts them) stays as written; a value after "=" and anything else, e.g. "-i王小明", is masked like any output."""
+    if not pattern or arg in HEADER_WORDS:
+        return arg
+    name, eq, value = arg.partition("=")
+    if arg.startswith("--") and len(name) >= 3 and any(o.startswith(name) for o in KNOWN_OPTIONS) or name == "-h":
+        return name + eq + pattern.sub("<已遮蔽>", value) if eq else name
+    return pattern.sub("<已遮蔽>", arg)
+
+
+def upstream_inbox(ws: Path, inbox: str) -> Path:
+    """The folder upstream pack reads for --inbox: Path(value).resolve() run from the workspace, so "~" is not
+    expanded (the shell does that before it gets here when it is unquoted)."""
+    return (ws / inbox).resolve()
 
 
 def run_masked(cmd: list[str], ws: Path, extra_dirs: list[Path], collect: list[str] | None = None,
-               cfg: Path | None = None) -> int:
+               cfg: Path | None = None, header: tuple[str, list[str], str] | None = None) -> int:
     """Run an upstream tool and pass on what it prints with private/ names replaced by <已遮蔽>.
 
     Upstream error messages can quote a path inside private/ (for example a permission error while
     packing), which would put a student's file name in front of the agent. `collect` receives the masked lines.
+    `header` = (fixed prefix, arguments, suffix) of this script's own "[data-review-bridge] …" line, which repeats
+    the arguments: those are masked the same way, except bare option names (--inbox) and the subcommand words this
+    script itself checked, so a private folder called "fake" does not turn "score_fake" into "score_<已遮蔽>".
     """
     names = sensitive_names(ws, extra_dirs, cfg)
     pattern = re.compile("|".join(re.escape(n) for n in names)) if names else None
+    if header is not None:
+        prefix, args, suffix = header
+        shown_args = [header_arg(a, pattern) for a in args]
+        print(" ".join([prefix, *shown_args]) + suffix, flush=True)
     stdin = None if sys.stdin and sys.stdin.isatty() else subprocess.DEVNULL
     proc = subprocess.Popen(cmd, cwd=str(ws), env=tool_env(), stdin=stdin, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1)
@@ -2367,9 +2419,39 @@ def result_gaps(ws: Path, run_id: str, cfg: Path | None = None) -> list[str]:
         shown = ", ".join(missing[:40]) + (" …" if len(missing) > 40 else "")
         warnings.append(f"⚠ {total - len(got)}/{total} 筆沒有結果（審核中斷，或結果格式不合被丟掉），"
                         f"不能當成通過，要重跑或請使用者自己看：{shown}")
-    deaf = []
+    deaf = deaf_videos(ws, run_id, got, cfg)
+    if deaf:
+        warnings.append(f"⚠ 這幾筆影片的語音辨識失敗，判定只看了畫面，聲音裡的個資沒有審到，請當成待人工："
+                        f"{', '.join(deaf)}")
+    marked = load_json(pub / "summary.json").get(BRIDGE_KEY, {}).get("asr_failed_videos") or {}
+    if marked:
+        warnings.append(f"⚠ 這幾筆影片的語音辨識失敗，上游只看畫面就判了通過或待人工，已改判 error（asr_failed）；"
+                        f"原判定記在 summary.json 的 {BRIDGE_KEY}。要重跑語音辨識或請使用者自己看：{', '.join(sorted(marked))}")
+    return warnings
+
+
+# ---------------------------------------------------------------- re-judging videos whose speech-to-text failed
+# Upstream worker.py (7bb8f93) judges such a video from its frames alone and may publish "pass". Arry decided
+# (2026-11-30) these become verdict "error" / error "asr_failed", the code upstream already uses for recordings.
+# Upstream's files keep their format: results_safe.jsonl records keep exactly the whitelisted fields, summary.json
+# gets one extra key, details.jsonl (private) gets "original_verdict". private/runs/<id>/out/results_safe.jsonl,
+# the worker's own output, is left as written, so the first verdict can always be traced.
+
+BRIDGE_KEY = "data_review_bridge"
+REJUDGE = ("pass", "review")
+
+
+def deaf_videos(ws: Path, run_id: str, got: dict, cfg: Path | None = None) -> list[str]:
+    """Video ids judged pass / review although their transcript is null or missing from transcripts.jsonl.
+
+    --asr none writes "" for every video (frames only by choice, warned before the run), so that is not a failure.
+    Without the private out/ folder nothing can be told, and nothing is reported."""
+    out = private_dir(ws, cfg) / "runs" / run_id / "out"
+    if not out.is_dir():
+        return []
+    heard: dict[str, object] = {}
     try:
-        tlines = (private_dir(ws, cfg) / "runs" / run_id / "out" / "transcripts.jsonl").read_text(encoding="utf-8").splitlines()
+        tlines = (out / "transcripts.jsonl").read_text(encoding="utf-8").splitlines()
     except OSError:
         tlines = []
     for line in tlines:
@@ -2377,16 +2459,127 @@ def result_gaps(ws: Path, run_id: str, cfg: Path | None = None) -> list[str]:
             t = json.loads(line)
         except ValueError:
             continue
-        rec = got.get(str(t.get("id")))
-        if rec and rec.get("type") == "video" and t.get("transcript") is None and rec.get("verdict") in ("pass", "review"):
-            deaf.append(rec["id"])
-    if deaf:
-        warnings.append(f"⚠ 這幾筆影片的語音辨識失敗，判定只看了畫面，聲音裡的個資沒有審到，請當成待人工："
-                        f"{', '.join(sorted(set(deaf)))}")
-    return warnings
+        if isinstance(t, dict):
+            heard[str(t.get("id"))] = t.get("transcript")
+    return sorted(i for i, r in got.items()
+                  if r.get("type") == "video" and r.get("verdict") in REJUDGE and heard.get(i) is None)
+
+
+def rewrite_jsonl(path: Path, change, ascii_only: bool = False) -> None:
+    """Apply change(record) -> record | None to every JSON line; unparsable lines stay as they are.
+    ascii_only matches how upstream wrote the file (results_safe.jsonl: json.dumps defaults)."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    new = []
+    for line in lines:
+        try:
+            r = json.loads(line)
+        except ValueError:
+            new.append(line)
+            continue
+        r2 = change(r) if isinstance(r, dict) else None
+        new.append(line if r2 is None else json.dumps(r2, ensure_ascii=ascii_only))
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text("".join(x + "\n" for x in new), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def mark_deaf_videos(ws: Path, run_id: str, cfg: Path | None = None) -> dict[str, str]:
+    """Re-judge videos whose speech-to-text failed as error / asr_failed. Returns {id: original verdict} for every
+    video so marked in this batch (earlier calls included); safe to call again."""
+    if not RUN_ID.match(run_id or ""):
+        return {}
+    pub = public_dir(ws, cfg) / "runs" / run_id
+    summ = load_json(pub / "summary.json")
+    if "verdicts" not in summ:
+        return {}
+    got: dict[str, dict] = {}
+    try:
+        for line in (pub / "results_safe.jsonl").read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(r, dict) and ITEM_ID.match(str(r.get("id", ""))):
+                got[r["id"]] = r
+    except OSError:
+        return {}
+    ours = summ.get(BRIDGE_KEY) if isinstance(summ.get(BRIDGE_KEY), dict) else {}
+    before = ours.get("asr_failed_videos") or {}
+    # an earlier mark stays only while the published record still carries it (a re-run republishes fresh results)
+    marked = {i: v for i, v in before.items() if isinstance(v, dict) and got.get(i, {}).get("type") == "video"
+              and got[i].get("verdict") == "error" and got[i].get("error") == "asr_failed"}
+    new = {i: got[i]["verdict"] for i in deaf_videos(ws, run_id, got, cfg)}
+    if not new and marked == before:
+        return {i: v.get("original_verdict") for i, v in marked.items()}
+
+    def to_error(r):
+        if r.get("id") in new and r.get("verdict") in REJUDGE:
+            return {**r, "verdict": "error", "error": "asr_failed"}
+        return None
+
+    def to_error_kept(r):
+        r2 = to_error(r)
+        return r2 and {**r2, "original_verdict": r["verdict"]}
+
+    rewrite_jsonl(pub / "results_safe.jsonl", to_error, ascii_only=True)   # same keys as upstream's safe_record, nothing added
+    rewrite_jsonl(private_dir(ws, cfg) / "runs" / run_id / "out" / "details.jsonl", to_error_kept)
+    for i, v in new.items():
+        marked[i] = {"original_verdict": v, "reason": "video_asr_failed"}
+    counts: dict[str, int] = {}
+    for r in got.values():
+        v = "error" if r["id"] in new else r.get("verdict")
+        counts[v] = counts.get(v, 0) + 1
+    summ["verdicts"] = dict(sorted(counts.items()))
+    summ[BRIDGE_KEY] = {**ours, "asr_failed_videos": dict(sorted(marked.items()))}
+    save_json(pub / "summary.json", summ)
+    return {i: v["original_verdict"] for i, v in sorted(marked.items())}
+
+
+FAKE_ANSWERS = ".expected.json"   # make_fake_data's answer key; meant to stay out of the bundle
+
+
+def hidden_skipped(inbox: Path) -> tuple[int, list[str]]:
+    """Files upstream pack drops without counting (name starts with "." or "~$"): (count, labels).
+    Labels carry only the kind and a plain extension, never the name, e.g. "Office 暫存檔 .docx×1"."""
+    kinds: dict[str, int] = {}
+    if inbox.is_dir():
+        for f in inbox.rglob("*"):
+            if not f.is_file() or not f.name.startswith((".", "~$")) or f.name == FAKE_ANSWERS:
+                continue
+            kind = "Office 暫存檔" if f.name.startswith("~$") else "隱藏檔"
+            rest = f.name[2:] if kind == "Office 暫存檔" else f.name[1:]
+            ext = Path(rest).suffix.lower() if "." in rest else ""
+            ext = ext if re.fullmatch(r"\.[a-z0-9]{1,10}", ext) else ("（無副檔名）" if not ext else "（其他）")
+            label = kind + (f" {ext}" if ext.startswith(".") else ext)
+            kinds[label] = kinds.get(label, 0) + 1
+    return sum(kinds.values()), [f"{k}×{n}" for k, n in sorted(kinds.items())]
+
+
+def report_hidden(ws: Path, inbox: Path, run_id: str | None, cfg: Path | None = None) -> None:
+    """After pack / submit: add the hidden and Office temporary files to upstream's 略過 N, and record it."""
+    n, labels = hidden_skipped(inbox)
+    if not n:
+        return
+    sp = public_dir(ws, cfg) / "runs" / run_id / "summary.json" if run_id else None
+    summ = load_json(sp) if sp else {}
+    up = summ.get("skipped_files")
+    total = f"；略過合計 {up + n} 個（上游報的 {up} 個加這 {n} 個）" if isinstance(up, int) else ""
+    print(f"[data-review-bridge] ⚠ 另有 {n} 個以「.」或「~$」開頭的檔案沒有打包，上游的「略過」沒算到它們："
+          f"{'、'.join(labels)}{total}。多半是隱藏檔或 Office 暫存檔；若有使用者要審的檔，請使用者自己改名後重新打包。",
+          flush=True)
+    if summ:
+        ours = summ.get(BRIDGE_KEY) if isinstance(summ.get(BRIDGE_KEY), dict) else {}
+        summ[BRIDGE_KEY] = {**ours, "skipped_hidden_files": n, "skipped_hidden_kinds": labels}
+        if isinstance(up, int):
+            summ[BRIDGE_KEY]["skipped_total"] = up + n
+        save_json(sp, summ)
 
 
 def report_gaps(ws: Path, run_id: str, cfg: Path | None = None) -> bool:
+    mark_deaf_videos(ws, run_id, cfg)
     gaps = result_gaps(ws, run_id, cfg)
     for g in gaps:
         print(f"[data-review-bridge] {g}", flush=True)
@@ -2554,14 +2747,19 @@ def cmd_bridge(rest: list[str]) -> int:
               "把這些告訴使用者、取得同意後，同一行加 --yes 再執行。")
         return 3
     cmd = py + [str(ws / "bridge" / "bridge.py")] + rest
-    print("[data-review-bridge] bridge.py " + " ".join(rest), flush=True)
     inbox = option_given(after, "--inbox")[1]
+    given_id = next((t for t in after if RUN_ID.match(t)), None)
+    if sub in ("results", "restore") and given_id:  # so upstream's table and the user's CSV show the re-judged videos
+        mark_deaf_videos(ws, given_id, cfg)
     shown: list[str] = []
-    code = run_masked(cmd, ws, [expand_path(ws / inbox)] if inbox else [], collect=shown, cfg=cfg)
+    inbox_dir = upstream_inbox(ws, inbox) if inbox else private_dir(ws, cfg) / "inbox"
+    code = run_masked(cmd, ws, [inbox_dir] if inbox else [], collect=shown, cfg=cfg,
+                      header=("[data-review-bridge] bridge.py", rest, ""))
+    packed_id = next((m.group(0) for line in shown for m in [re.search(r"\br\d{8}_\d{6}\b", line)] if m), None)
+    if sub in ("pack", "submit"):
+        report_hidden(ws, inbox_dir, packed_id, cfg)
     if sub in ("run", "submit", "results"):
-        run_id = next((t for t in after if RUN_ID.match(t)), None)
-        if sub == "submit":  # the run id only exists once pack has printed it
-            run_id = next((m.group(0) for line in shown for m in [re.search(r"\br\d{8}_\d{6}\b", line)] if m), None)
+        run_id = packed_id if sub == "submit" else given_id  # submit: the run id only exists once pack printed it
         if run_id and report_gaps(ws, run_id, cfg) and code == 0:
             code = 1
     if sub == "stop":  # also when upstream stop failed: the machine may still be up and billing
@@ -2608,9 +2806,8 @@ def cmd_local(rest: list[str]) -> int:
         # Upstream only speaks with the Windows zh-TW voice; elsewhere the recordings are a test tone.
         cmd = py + [str(Path(__file__).resolve().parent / "mac_fake_data.py"), "--workspace", str(ws),
                     "--voice", voice] + rest[1:]
-    print(f"[data-review-bridge] local/{rest[0]}.py " + " ".join(rest[1:])
-          + (f"（錄音用 macOS 中文語音 {voice}）" if voice else ""), flush=True)
-    code = run_masked(cmd, ws, extra)
+    code = run_masked(cmd, ws, extra, header=(f"[data-review-bridge] local/{rest[0]}.py", rest[1:],
+                                              f"（錄音用 macOS 中文語音 {voice}）" if voice else ""))
     if rest[0] == "deidentify" and code == 0:
         for note in deid_notes(ws, rest[1:]):
             print(f"[data-review-bridge] {note}", flush=True)
@@ -3492,6 +3689,189 @@ class OtherConfig(Base):
         code, out = self.call(["bridge", "--config", "nope.json", "status"])
         self.assertEqual(code, 2)
         self.assertNotIn("STUB", out)
+
+
+class HeaderMasked(Base):
+    """The script's own command header goes through the same masking as upstream output."""
+
+    def test_bridge_header_masks_private_names(self):
+        (self.ws / "private" / "inbox" / "王小明作業.txt").write_text("x", encoding="utf-8")
+        code, out = self.call(["bridge", "lint", "private/inbox/王小明作業.txt"])
+        self.assertIn("[data-review-bridge] bridge.py lint", out)
+        self.assertNotIn("王小明", out)
+
+    def test_tool_and_option_names_stay_readable(self):
+        fake = self.ws / "private" / "inbox" / "fake"   # a private folder named like part of a tool name
+        fake.mkdir()
+        (self.ws / "private" / "inbox" / "pack").mkdir()
+        (self.ws / "local").mkdir()
+        (self.ws / "local" / "score_fake.py").write_text("print('ok')\n", encoding="utf-8")
+        code, out = self.call(["local", "score_fake", "r20261130_100000"])
+        self.assertIn("[data-review-bridge] local/score_fake.py r20261130_100000", out)
+        (self.ws / "private" / "inbox" / "王小明").mkdir()
+        code, out = self.call(["bridge", "pack", "--inbox", "private/inbox/王小明"])
+        self.assertIn("[data-review-bridge] bridge.py pack --inbox private/inbox/<已遮蔽>", out)
+
+    def test_folder_inside_fixed_words_is_not_masked(self):
+        """Real run 2026-11-30: inbox folder "vid" turned the type "video" into "<已遮蔽>eo"."""
+        (self.ws / "private" / "inbox" / "vid").mkdir()
+        (self.ws / "private" / "runs" / "r1").mkdir()
+        (self.ws / "private" / "runs" / "r1" / "review_for_user.csv").write_text("x", encoding="utf-8")
+        (self.ws / "private" / "inbox" / "vid" / "王小明.mp4").write_text("x", encoding="utf-8")
+        names = rbs.sensitive_names(self.ws, [self.ws / "private" / "inbox" / "vid"])
+        for n in ("vid", "review_for_user.csv"):
+            self.assertNotIn(n, names)
+        self.assertIn("王小明", names)
+
+    def test_local_header_masks_source_folder(self):
+        src = self.ws.parent / "陳大文的資料"
+        src.mkdir()
+        (src / "a.txt").write_text("x", encoding="utf-8")
+        (self.ws / "local").mkdir()
+        (self.ws / "local" / "deidentify.py").write_text("print('ok')\n", encoding="utf-8")
+        code, out = self.call(["local", "deidentify", str(src), "--out", "private/inbox/deid"])
+        self.assertIn("[data-review-bridge] local/deidentify.py", out)
+        self.assertNotIn("陳大文", out)
+
+
+class HiddenSkipped(Base):
+    """Upstream pack drops names starting with '.' or '~$' without counting them in 略過 N."""
+
+    STUB_PACK = """import json, sys
+from pathlib import Path
+print("STUB " + " ".join(sys.argv[1:]))
+pub = Path("public/runs/r20261130_130000")
+pub.mkdir(parents=True, exist_ok=True)
+(pub / "summary.json").write_text(json.dumps({"run_id": "r20261130_130000", "items": 1, "skipped_files": 2}))
+print("打包完成 r20261130_130000：1 個項目，略過 2 個")
+"""
+
+    def setUp(self):
+        super().setUp()
+        (self.ws / "bridge" / "bridge.py").write_text(self.STUB_PACK, encoding="utf-8")
+
+    def test_count_and_extension_labels_only(self):
+        inbox = self.ws / "private" / "inbox"
+        for n in ("~$王小明報告.docx", ".~lock.林小華.xlsx#", ".DS_Store", "sub/.陳大文.TXT", "ok.txt"):
+            (inbox / n).parent.mkdir(parents=True, exist_ok=True)
+            (inbox / n).write_text("x", encoding="utf-8")
+        n, labels = rbs.hidden_skipped(inbox)
+        self.assertEqual(n, 4)
+        joined = "、".join(labels)
+        self.assertIn(".docx", joined)
+        self.assertIn(".txt", joined)
+        for name in ("王小明", "林小華", "陳大文", "lock", "DS_Store"):
+            self.assertNotIn(name, joined)
+
+    def test_pack_reports_total(self):
+        inbox = self.ws / "private" / "inbox"
+        (inbox / "~$王小明.docx").write_text("x", encoding="utf-8")
+        (inbox / ".hidden").write_text("x", encoding="utf-8")
+        code, out = self.call(["bridge", "pack", "--criteria", "criteria/t.json"])
+        self.assertEqual(code, 0)
+        self.assertIn("2 個以「.」或「~$」開頭", out)
+        self.assertIn("略過合計 4 個", out)
+        self.assertNotIn("王小明", out)
+        summ = json.loads((self.ws / "public" / "runs" / "r20261130_130000" / "summary.json").read_text())
+        self.assertEqual(summ["data_review_bridge"]["skipped_hidden_files"], 2)
+        self.assertEqual(summ["skipped_files"], 2)   # upstream's own number stays as it wrote it
+
+    def test_nothing_hidden_prints_nothing(self):
+        (self.ws / "private" / "inbox" / ".expected.json").write_text("{}", encoding="utf-8")  # fake-data answers
+        self.assertEqual(rbs.hidden_skipped(self.ws / "private" / "inbox"), (0, []))
+        code, out = self.call(["bridge", "pack", "--criteria", "criteria/t.json"])
+        self.assertNotIn("略過合計", out)
+
+
+class DeafVideo(Base):
+    """A video whose speech-to-text failed is re-judged error / asr_failed; the original verdict is kept."""
+
+    RID = "r20261130_100000"
+
+    def setUp(self):
+        super().setUp()
+        self.published(self.RID, 4, {"video": 3, "text": 1},
+                       [rec(1, "video", "pass"), rec(2, "video", "review"), rec(3, "video", "pass"), rec(4)],
+                       transcripts=[{"id": "item_0001", "transcript": None}, {"id": "item_0002", "transcript": None},
+                                    {"id": "item_0003", "transcript": "大家好"}])
+        out = self.ws / "private" / "runs" / self.RID / "out"
+        (out / "details.jsonl").write_text("".join(json.dumps({**rec(i, t, v), "checks": {"C1": {"answer": "no",
+                                           "reason": "r"}}}, ensure_ascii=False) + "\n"
+                                           for i, t, v in ((1, "video", "pass"), (2, "video", "review"),
+                                                           (3, "video", "pass"), (4, "text", "pass"))), encoding="utf-8")
+        self.pub = self.ws / "public" / "runs" / self.RID
+        self.out = out
+
+    def records(self):
+        return {r["id"]: r for r in map(json.loads, (self.pub / "results_safe.jsonl").read_text().splitlines())}
+
+    def test_rewrite_keeps_original_verdict(self):
+        changed = rbs.mark_deaf_videos(self.ws, self.RID)
+        self.assertEqual(changed, {"item_0001": "pass", "item_0002": "review"})
+        r = self.records()
+        self.assertEqual((r["item_0001"]["verdict"], r["item_0001"]["error"]), ("error", "asr_failed"))
+        self.assertEqual(r["item_0002"]["verdict"], "error")
+        self.assertEqual(r["item_0003"]["verdict"], "pass")
+        self.assertEqual(sorted(r["item_0001"]), sorted(rec(1)))   # same whitelisted fields as upstream
+        summ = json.loads((self.pub / "summary.json").read_text())
+        self.assertEqual(summ["verdicts"], {"error": 2, "pass": 2})
+        self.assertEqual(summ["data_review_bridge"]["asr_failed_videos"]["item_0001"]["original_verdict"], "pass")
+        det = {d["id"]: d for d in map(json.loads, (self.out / "details.jsonl").read_text().splitlines())}
+        self.assertEqual((det["item_0001"]["verdict"], det["item_0001"]["original_verdict"]), ("error", "pass"))
+        self.assertIn("checks", det["item_0001"])
+
+    def test_idempotent(self):
+        rbs.mark_deaf_videos(self.ws, self.RID)
+        before = (self.pub / "results_safe.jsonl").read_text()
+        self.assertEqual(rbs.mark_deaf_videos(self.ws, self.RID), {"item_0001": "pass", "item_0002": "review"})
+        self.assertEqual((self.pub / "results_safe.jsonl").read_text(), before)
+        det = {d["id"]: d for d in map(json.loads, (self.out / "details.jsonl").read_text().splitlines())}
+        self.assertEqual(det["item_0002"]["original_verdict"], "review")
+
+    def test_missing_transcript_line_counts_as_failed(self):
+        (self.out / "transcripts.jsonl").write_text(json.dumps({"id": "item_0003", "transcript": "x"}) + "\n")
+        self.assertEqual(set(rbs.mark_deaf_videos(self.ws, self.RID)), {"item_0001", "item_0002"})
+
+    def test_asr_none_empty_transcript_is_not_rewritten(self):
+        (self.out / "transcripts.jsonl").write_text("".join(json.dumps({"id": f"item_000{i}", "transcript": ""}) + "\n"
+                                                            for i in (1, 2, 3)))
+        self.assertEqual(rbs.mark_deaf_videos(self.ws, self.RID), {})
+
+    def test_results_command_rewrites_before_upstream_prints(self):
+        code, out = self.call(["bridge", "results", self.RID])
+        self.assertEqual(code, 1)
+        self.assertIn("已改判 error", out)
+        self.assertIn("item_0001", out)
+        self.assertEqual(self.records()["item_0001"]["verdict"], "error")
+
+
+class ReviewFixes(Base):
+    """Independent review 2026-11-30."""
+
+    def test_script_version_matches_skill_md(self):
+        import re
+        md = (SCRIPTS.parent / "SKILL.md").read_text(encoding="utf-8")
+        self.assertEqual(re.search(r'^  version: "([^"]+)"', md, re.M).group(1), rbs.SKILL_VERSION)
+
+    def test_inbox_resolved_like_upstream_in_both_places(self):
+        """Upstream: Path(a.inbox).resolve() from the workspace, no ~ expansion."""
+        self.assertEqual(rbs.upstream_inbox(self.ws, "~/x"), (self.ws / "~" / "x").resolve())
+        self.assertEqual(rbs.upstream_inbox(self.ws, "private/inbox"), (self.ws / "private" / "inbox").resolve())
+        lit = self.ws / "~" / "王小明班"
+        lit.mkdir(parents=True)
+        (lit / "~$暫存.docx").write_text("x", encoding="utf-8")
+        code, out = self.call(["bridge", "pack", "--inbox", "~/王小明班"])
+        self.assertIn("另有 1 個", out)
+        self.assertNotIn("王小明", out)
+
+    def test_glued_or_unknown_dash_arguments_are_masked(self):
+        (self.ws / "private" / "inbox" / "王小明.txt").write_text("x", encoding="utf-8")
+        code, out = self.call(["bridge", "lint", "-i王小明.txt", "--inbox=private/inbox/王小明.txt", "--crit",
+                               "--zz王小明"])
+        header = out.splitlines()[0]
+        self.assertNotIn("王小明", header)
+        self.assertIn("--inbox=private/inbox/<已遮蔽>", header)
+        self.assertIn(" --crit ", header + " ")
 
 
 class StopAfterFailure(Base):
