@@ -5,6 +5,7 @@
 - 開工部署檢查（11-30）：`startup-sync` 第 10–12 步改成讀專案 `AGENTS.md` 的部署宣告加標記檔，逐項唯讀檢查（對照表 `startup-sync/references/deployment-checks.md`：Pages、Firebase、Netlify、Cloudflare Pages／Workers／D1、Apps Script、Supabase、Railway）；`project-init-sync` 與 LazyPack 10 號同步改成每項服務都問、都記。19 個專案的 AGENTS.md 已補齊部署宣告並 commit（codex_installation `c08ef35`），實測線上狀態與宣告一致。
 - doc-to-md 1.9.0（11-30，1.9.0 新增選檔視窗 `scripts/doc_md_gui.command`／`.bat`，可拖拉檔案（安裝程式選配裝 `tkinterdnd2`）；上游安裝包 1.6.1／ocr-to-md 1.0.3／內附 OCR 核心 1.1.0 改寫整合；1.8.2 補自動分流與合併模式的向量圖表開關、英文圖表標題變小標；1.8.3 把舊整合留下的逐字段落全部改寫）：`.docx` 走 router（python-docx，依標題樣式切章節、表格與清單保留），資料夾批次輸出到 `<資料夾>_md/<相對路徑>/<檔名>_<副檔名>/`；繁體原文不再被 s2twp 改詞；OCR 補上混合頁只辨識影像區、原生字保留、亂碼文字層改送 OCR、零正文判失敗、模型雜湊檢查與 `--max-side`。53 項測試通過，本機已重跑安裝器；LazyPack 18 號已重建。`codex-skill-creator` 的 `check_source_overlap.py` 11-30 修正（原本漏讀 .py 來源，1.8.0 的「重疊 0」不成立），doc-to-md 整包 22 檔重量後已全部改到 0；`install.bat` 的改寫沒在 Windows 實跑。
 - audio-to-md 選檔視窗（11-30）：`scripts/audio_md_gui.command`／`.bat`，可拖拉檔案、可勾只用本機轉錄、顯示雲端同意狀態；Mac 引擎 venv（Homebrew 3.14）沒有 Tk，安裝程式另建 `~/.codex/audio-to-md/gui-venv` 給視窗用。真滑鼠從 Finder 拖拉尚未實測。兩個技能的 Windows 啟動檔都未實跑。
+- 同一創作者另三包（11-30）：rightproblem-coach、agent-dev-coach 沒有功能缺口；deid 補上出生日期隔一行漏遮（deid_program `171946f`，Item 49 已重建、`~/.deid` 已重裝）。三個技能與上游逐字相同的段落是否改寫待 Arry 決定（見 Next action）。
 - 轉 Markdown 家族五包總核對（11-30）：vlm-to-md、doc-vlm-to-md、audio-to-md 1.2.0 早已整合，功能逐項補齊（audio-to-md 兩條路線改共用校稿規則、舊旗標相容、解除安裝說明）。11-30 07:40 兩個技能已全部改寫到來源重疊 0（行為前後比對相同；Windows `.bat`／`.ps1` 未實跑）。出處與比對結果在 `knowledge/upstream-sources.md` 檔尾。
 - deid 讀檔防護（11-29 完成）：hook `deid/scripts/deid_guard_hook.py` 在三個 Agent 都已註冊並用假檔實測（Codex 已在 `/hooks` 信任）；Claude 另有 `agent-guardrails.json` 的 `forbidden_claude_paths` 原生拒讀。限制：萬用字元拼出檔名的指令擋不到、hook 不是完整 shell 解析器、Windows 要替換上游 `gen_voice.py` 才能完全擋（未做）；細節在駕駛艙 11-29 各段。
 - 台灣腔聲音收藏（11-29）：`codex_symlink/knowledge/arry-voice-profiles/tw-refs/`，總目錄 `README.md`。ElevenLabs 80、Breeze Blue 25、Fish 官方 4、Google 6 收原始試聽檔；Apple 14、Edge 3 用統一字稿生成（字稿在 `盤查紀錄/統一字稿.txt`）。每站一張表，D 欄音檔類型、E 欄 Arry 的取用註記；用途是自己聽、留檔、非營利，不拿去餵 AI。Narakeet 不追蹤、Fish 社群聲音與本機模型音檔不收。
@@ -38,6 +39,7 @@
 
 ## Next action
 
+- **待 Arry 決定**：rightproblem-coach（4 檔）、agent-dev-coach（12 檔）、deid（64 檔含測試，在 deid_program）與上游逐字相同的段落是否改寫到重疊 0。
 - **YuE 流程改用 ACE-Step 跑通（11-27 上午）**：照上游 Plan C（`ace_song.py`→`pick_song.py`→`song/`），對決迷你場與單首歌都在 Mac 跑通；新增 `film_mac_tools/ace_song.py`、`film_mac.py tool` 可在單首歌資料夾跑生歌挑歌工具。坑與實測在 `rap-battle`〈歌〉與 `100_Todo/backlog.md`。
 - **上游踩坑逐條對照與剩餘實測（11-27 早上完成）**：12 個上游影像 repo 的踩坑紀錄 516 條逐條對照，部分 66、缺 12 全部補進 skill（`media-asset-kit` 0.20.2、`local-ai-short-film` 0.23.2、`code-animation-video` 0.5.2、`rap-battle` 0.4.3、影片處理與製作）；可在 Mac 跑的實測全部跑完（原尺寸 H3 一鏡 1903 秒、聽寫 A/B 判定一致、借字可行要人聽等），明細在 `100_Todo/backlog.md`〈上游踩坑紀錄逐條對照與剩餘實測〉。49 鏡原尺寸已在 11-27～28 整場跑過一次（約 24 小時，見 backlog），11-29 Arry 決定不再重跑；Keynote 點播之後再看。
 - **影像類上游全面核對（11-27 完成）**：12 個上游影像 repo 逐項核對並整合，Mac 都有解法；逐項結果、沒實跑的項目與待決定事項在 `100_Todo/backlog.md`〈影像類上游全面核對（11-27 凌晨）〉。上游 `codex-review` 11-27 決定採用（預設模型 `gpt-6.1-sol`，交片前送一輪）；Blender MCP 11-27 已裝（三個 Agent，Item 02 安裝器）；cv2、Playwright 已進共用 python-tools；先前沒實跑的項目除了 Keynote／PowerPoint 點播都跑過了（Keynote 開檔與匯出已用 `soil-motion-deck` 0.2.2 的 `keynote_check.py` 驗過，要新版 Keynote；點播仍要人）。終端機 Claude CLI 11-27 已重新登入，`claude -p` 經 Blender MCP 驗過；MCP 變 13 個，超過門檻 12。
@@ -59,4 +61,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-30 08:36，Claude（Opus 5.5），device=Mac-mini；兩支 install.sh 實跑裝好拖拉、視窗以模擬拖放事件與截圖驗證；doc-to-md 64 項、audio-to-md 81 項（兩個直譯器）測試通過；LazyPack 18 號三段說明補回並在同步後確認仍在，技能內嵌 57 份 0 待改、Item 18／33 逐檔一致、0 version pin。
+- 2026-11-30 08:50，Claude（Opus 5.5），device=Mac-mini；deid `verify_project.sh` 9 支 831 PASS、skill 測試 47 項、不帶 SETUP_REPO 重裝 `~/.deid` 為 `TIER=full`；LazyPack 技能內嵌 57 份 0 待改、Item 49 `IDENTICAL=75`、知識內嵌 12 份 0 待改、0 version pin。
