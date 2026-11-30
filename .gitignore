@@ -71,3 +71,10 @@ Arry 助手/
 
 # 清理紀錄含本機完整路徑，只留本機與 Drive
 100_Todo/archive/cleanup/
+
+# 本機草稿（刻意不進 Git；2026-12-01 Arry 決定，讓收工標記能寫入）
+100_Todo/drafts/mac-mini-local-models/
+100_Todo/drafts/speak-human-tw-eval-20261129/
+100_Todo/drafts/上游對照清點-20261128/
+100_Todo/drafts/上游深度核對/
+100_Todo/drafts/技能自我檢查/
