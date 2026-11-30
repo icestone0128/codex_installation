@@ -39,10 +39,11 @@
 - Supabase MCP（12-01 三 Agent 全數唯讀連通）：Codex（OAuth）、Claude Code（Connected）、AntiGravity（2.36.0 原生遠端 OAuth 對 `api.supabase.com` 回傳 `Unrecognized client_id`，改用 `npx -y mcp-remote` 本機 stdio 橋接完成 OAuth 並實測 `tools/list` 11 個唯讀工具）；`tool-integration-workflow` 0.2.4 與 LazyPack Item 12／48 已補上 Antigravity App UI 授權入口（`Customizations → Installed → MCP Servers → Authenticate`）與 `mcp-remote` 橋接方案。
 
 - 11-30 晚上 A／B 清點：核對紀錄與 11-29、11-30 各份報告標「未修」的項目逐條查過，只剩 3 條真的沒修，都已修好：Item 12 的 `install_cli_anything.sh` 會搬走共用 `cli-anything` 並用上游安裝器重裝（A，改成只裝 CLI-Hub、偵測上游原版、9 個測試）；Items 02、12 安裝器的 uv 快取改回預設（B）；Item 12 手寫段過時複本改成指向內嵌清單（B）。兩輪獨立審查的中低風險項目都已修。紀錄檔 51 個單位 A／B 待修 0。舊的 `python-tools/.uv-cache`（1.1 GB）20:00 經 Arry 同意移到垃圾桶。
+- mathruffian 上游（12-01 00:35）：11-30 兩批共 16 個單位深度核對完，A／B 待修 0（核對紀錄已更新）；第二批 14 項提案與三個低嚴重度觀察都已實作（NotebookLM 唯讀診斷、開工停下、收工跳過檢查 `check_skip_sync.py record|check`、data-review-bridge 0.3.2、math-practice-kit 0.2.3、觀念頁課堂工具、紅筆避字）。
 
 ## Next action
 
-- **11-30 晚 mathruffian 第二批提案（23:55 Arry 決定全部實作，已完成）**：NotebookLM 唯讀診斷 `200_Reference/scripts/notebooklm/check_notebooklm.py`（內嵌進 Item 07）、AntiGravity 補 `NOTEBOOKLM_DOWNLOAD_DIR`、開工報告後停下等方向（startup-sync 第 14 步）、收工沒有實質變更跳過同步（`shutdown-sync/scripts/check_skip_sync.py record|check`）、三支腳本補測試、data-review-bridge 0.3.2（真模型本機跑過、影片語音失敗改判 error）、數對座位關、分數斜率、分類進框範本、`check_items.py` 非選題、觀念頁抽籤計時與老師備忘、紅筆避字與引導線、教材週檢查加附圖。**還要 Arry 做的**：①看 `100_Todo/drafts/上游深度核對/20261130-mathruffian/上游回報草稿-colab-qwen-review-bridge.md`，同意才開 issue（對外發布）；②data-review-bridge 的 Colab 端到端重測要花運算單元，同意才跑；③Supabase CLI 已於 12-01 重新登入（`supabase projects list` 結束碼 0，目前 0 個專案），三 Agent 的唯讀 Supabase MCP 也已全數連通。
+- **mathruffian 上游待 Arry 同意（12-01）**：①看 `100_Todo/drafts/上游深度核對/20261130-mathruffian/上游回報草稿-colab-qwen-review-bridge.md`，同意才開 issue（對外發布）；②data-review-bridge 的 Colab 端到端重測要花運算單元，同意才跑。
 - **11-30 mathruffian 上游追蹤的提案（等 Arry 決定）**：③ AntiGravity App 授權入口（`Customizations → Installed → MCP Servers → Authenticate`）與 `agy mcp add`（`serverUrl`）已實測，僅剩從 UI `Add MCP Server (+)` 按鈕安裝時實際寫入的鍵名（`serverUrl` 或 `httpUrl`）未測；④ Codex 現在設定 14 個 MCP（含剛加的 `supabase`），超過〈新增 MCP 前的檢查清單〉的日常 12 個，其中 `cloudflare-api`、`netlify`、`firebase` 都有 CLI（Item 46 的 Cloudflare MCP 也是全域安裝），要不要改成停用或只在用到的專案啟用。已處理：Supabase CLI 使用統計已關閉（11-30，Arry 決定）；uv cache 照 Item 34 維持預設位置（11-30 Arry 確認），Items 02、12 的安裝器不再改到 `python-tools/.uv-cache`（11-30）；Supabase hosted MCP 以唯讀、使用者層級加在三個 Agent，實際執行仍 CLI／API 優先；`ntcu-codex-workshop-video` 已移出追蹤清單；Cloudflare 判讀已做成 `check_wrangler_auth.py`。報告在 `100_Todo/drafts/上游深度核對/20261130-mathruffian/`。
 - **YuE 流程改用 ACE-Step 跑通（11-27 上午）**：照上游 Plan C（`ace_song.py`→`pick_song.py`→`song/`），對決迷你場與單首歌都在 Mac 跑通；新增 `film_mac_tools/ace_song.py`、`film_mac.py tool` 可在單首歌資料夾跑生歌挑歌工具。坑與實測在 `rap-battle`〈歌〉與 `100_Todo/backlog.md`。
 - **上游踩坑逐條對照與剩餘實測（11-27 早上完成）**：12 個上游影像 repo 的踩坑紀錄 516 條逐條對照，部分 66、缺 12 全部補進 skill（`media-asset-kit` 0.20.2、`local-ai-short-film` 0.23.2、`code-animation-video` 0.5.2、`rap-battle` 0.4.3、影片處理與製作）；可在 Mac 跑的實測全部跑完（原尺寸 H3 一鏡 1903 秒、聽寫 A/B 判定一致、借字可行要人聽等），明細在 `100_Todo/backlog.md`〈上游踩坑紀錄逐條對照與剩餘實測〉。49 鏡原尺寸已在 11-27～28 整場跑過一次（約 24 小時，見 backlog），11-29 Arry 決定不再重跑；Keynote 點播之後再看。
@@ -65,4 +66,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-01 00:24，AntiGravity（Gemini 4 Hydrogen），device=Mac-mini；AntiGravity 以 `mcp-remote` 完成唯讀 Supabase MCP OAuth（11 個唯讀工具、0 寫入工具），三個 Agent 全數連通；`tool-integration-workflow` 0.2.4、Item 12／48 已更新並驗過 sync `59 identical, 0 to change`、0 version pin；Obsidian 鏡像、索引與駕駛艙同步更新。
+- 2026-12-01 00:40，Claude Code（Opus 5.5），device=Mac-mini；收工：mathruffian 兩批深度核對與提案實作完成，各技能測試全過，LazyPack `59 identical, 0 to change`、0 version pin，懶人包與 Arry 助手鏡像 `diff -qr` 一致。
