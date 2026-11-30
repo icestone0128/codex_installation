@@ -94,8 +94,8 @@ name: homework-grader
 description: "觸發：批改作業、改考卷、批改練習、判讀考卷上學生寫了什麼、找哪一步錯、規準給分、證明與畫圖批改。逐題判讀並寫回饋。"
 metadata:
   short-description: "判讀考卷作答痕跡、批改練習與作業、規準給分、證明與畫圖批改"
-  version: "0.1.0"
-  last-updated: "2026-11-28"
+  version: "0.1.1"
+  last-updated: "2026-11-30"
 ---
 
 # 批改作業（homework-grader）
@@ -177,7 +177,7 @@ metadata:
 | `vote.py` | 多次判讀合併：多數決、平手取保守、算信心、標需覆核；`--out` 存檔 |
 | `redpen.py` | 紅筆疊在照片上，原圖雜湊不變；座標不合理就把文字列在圖下方 |
 | `mask_photo.py` | 遮蔽姓名、座號、學號、班級、簽名區域，並去掉 EXIF |
-| `make_report.py` | `--check` 檢查 `GRADING.json`；`--out` 檢查通過才存檔；產生 `GRADING.md` 與可列印的 `feedback.html` |
+| `make_report.py` | `--check` 檢查 `GRADING.json`（含規準分數不是任何一級、超過滿分）；`--out` 檢查通過才存檔；產生 `GRADING.md` 與可列印的 `feedback.html` |
 | `mathparse.py` | 上面幾支共用的算式剖析（不經過 eval） |
 
 測試：`python-tools-python -m pytest tests -q`。
@@ -376,7 +376,7 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/grading-json.md" <<'AGENT
 | `verdict` | 是 | `correct`、`incorrect`、`unreadable`、`blank` |
 | `check` | 否 | `check_answer.py` 的結果摘要：`{tool, type, result, note}` |
 | `score`、`max` | 否 | 有配分或規準時填 |
-| `criteria` | 模式 D | `[{id, label, score, max, evidence, why}]`；`evidence` 逐字引用學生那一行 |
+| `criteria` | 模式 D | `[{id, label, score, max, levels, evidence, why}]`；`evidence` 逐字引用學生那一行；`levels` 只寫規準允許的分數（例如會考 `[0, 1, 2, 3]`；規準的等級描述不貼進來），有寫時 `--check` 會擋下不在其中的分數；還沒給分的向度 `score` 寫 `null` |
 | `proof_lines` | 模式 D1 | `[{line, statement, reason, reason_code, verdict, why}]`；`verdict` 是 `ok`、`missing_reason`、`wrong_reason`、`skipped_step`、`circular` |
 | `drawing_checks` | 模式 D2 | `[{feature, expected, observed, met, evidence}]`；`met` 是 `true`、`false` 或看不清的 `null` |
 | `first_error` | 答錯時 | `{line, quote, why, fix}`：`line` 是 `transcription` 的第幾行（從 1 起），`quote` 必須逐字出現在那一行；對不上時刪掉 `line`、`quote`，只留文字 |
@@ -427,6 +427,7 @@ ERROR（要修到沒有）：
 - `confidence` 低於 0.7、或 `verdict` 是 `unreadable`，`needs_review` 卻不是 `true`。
 - `first_error.line` 超出 `transcription` 的行數，或 `quote` 沒有逐字出現在那一行。
 - 出現姓名、座號、學號、班級這類欄位名稱。
+- 分數不合規準：向度的 `score` 不是數字、是負數、超過那個向度的 `max`，或有 `levels` 卻不是其中一級（不給中間值）；整題 `score` 是負數或超過 `max`。
 
 WARNING（看過再決定）：
 
@@ -434,6 +435,10 @@ WARNING（看過再決定）：
 - 答對卻有 `first_error`。
 - `feedback` 超過 80 字。
 - 模式 A 的題目沒有 `marks`。
+- 整題 `score` 和各向度加總不同；向度沒有 `max` 也沒有 `levels`（檢查不了範圍）。
+- 文字欄位（`question`、`final`、`feedback`、`transcription`、`first_error`）含控制字元或看不見的字元（零寬、方向控制、軟連字號、變體選擇符、tag 字元）：逐字核對會對不上，畫面也會亂；刪掉再存。
+
+結束碼：0 通過、1 有 ERROR、2 輸入有問題（讀不到、不是 UTF-8 的 JSON、最外層不是物件、題目不是物件、`first_error`／`stopped_at` 不是物件、`transcription` 不是陣列、`quote` 不是字串）。分數是 `NaN` 或 `Infinity` 算「不是數字」，報 ERROR。
 
 ## 範例
 
@@ -731,6 +736,9 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/rubric-grading.md" <<'AGE
 
 - 使用者給的規準優先。
 - 數學課堂教材的規準：執行時唯讀查詢，例如 `python-tools-python ../math-concept-page/scripts/classroom_kit.py rubrics <課程 id>`；題庫、會考題與官方評分規準放在專案的題庫副本（專案 `AGENTS.md` 會寫題庫在哪），也是執行時唯讀打開。
+  - `rubrics` 只讀那一節的手寫題規準檔（`content/written/`），規準寫在投影片活動裡的（八上 3-1、3-2，九上 2-2，以及各節的出場券短答）目前查不到，會回「RUBRICS not found」。這代表查詢工具沒讀到，不代表沒有規準：照下面「找不到規準」處理，回報寫明是哪一節、哪一題。
+  - 同一題在手寫題規準檔與投影片都有規準時，以手寫題規準檔為準（上游建置時會用它換掉投影片裡的版本）。
+  - 拍照題的規準可能只管那一頁的某幾小題（上游檔案的 `items` 是第幾小題，從 0 起）；`rubrics` 目前不印這一欄，多小題的頁面要對回題目再確認規準管哪幾小題。
 - 規準、參考解答、官方樣卷都不複製進技能，也不整段貼進 `GRADING.json`，只引用向度代碼與等級分數。
 - 找不到規準：不要自己編一套當成正式規準。可以先依參考解答寫「暫定判準」給使用者確認，`GRADING.json` 的 `key_source` 寫 `rubric`，並在 `review_reason` 寫明是暫定的，所有題目 `needs_review: true`。
 
@@ -741,7 +749,7 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/rubric-grading.md" <<'AGE
 3. 級分取「所有判準都成立」的最高等級。卡在兩級之間、或某一條看不清時，取低的那一級並標需覆核（保守）。
 4. 學生用不同但正確的方法，一樣算對，不因方法和參考解答不同扣分。
 5. 會考 0～3 級分是整體給分：逐條判準只是幫你找證據，最後選「描述最符合」的那一級，並寫一句理由。
-6. 多向度規準：每個向度的分數必須是那個向度某一級的分數，不給中間值。
+6. 多向度規準：每個向度的分數必須是那個向度某一級的分數，不給中間值。把規準各級的分數寫進 `criteria[].levels`（會考就是 `[0, 1, 2, 3]`）、滿分寫進 `max`，`make_report.py --check` 會擋下中間值與超過滿分的分數。
 7. 判讀不穩（字跡、圖不清楚）時跑 2～3 次再用 `vote.py` 合併：每個向度取眾數，平手取低分。
 
 ### 其他科
@@ -2072,6 +2080,7 @@ import argparse
 import base64
 import html
 import json
+import math
 import mimetypes
 import re
 import sys
@@ -2099,6 +2108,34 @@ def _walk_keys(obj, path=""):
     elif isinstance(obj, list):
         for i, v in enumerate(obj):
             yield from _walk_keys(v, f"{path}[{i}]")
+
+
+def shape_problems(doc) -> list[str]:
+    """型別根本不對、check 沒辦法往下讀的輸入（結束碼 2，不是「檢查沒過」的 1）。"""
+    if not isinstance(doc, dict):
+        return [f"最外層要是物件 {{...}}，不是 {type(doc).__name__}"]
+    probs = []
+    for key in ("paper_marks", "unassigned"):
+        val = doc.get(key)
+        if val is not None and not (isinstance(val, list) and all(isinstance(x, dict) for x in val)):
+            probs.append(f"{key} 要是物件的陣列")
+    items = doc.get("items")
+    if not isinstance(items, list):
+        return probs  # items 缺少或不是陣列，check 會報 ERROR
+    for n, it in enumerate(items):
+        if not isinstance(it, dict):
+            probs.append(f"items[{n}] 要是物件，不是 {type(it).__name__}")
+            continue
+        for key, kind, name in (("first_error", dict, "物件"), ("stopped_at", dict, "物件"),
+                                ("transcription", list, "陣列"), ("marks", list, "陣列")):
+            if it.get(key) is not None and not isinstance(it[key], kind):
+                probs.append(f"items[{n}].{key} 要是{name}或 null，不是 {type(it[key]).__name__}")
+        fe = it.get("first_error")
+        if isinstance(fe, dict):
+            for key in ("quote", "why", "fix"):
+                if fe.get(key) is not None and not isinstance(fe[key], str):
+                    probs.append(f"items[{n}].first_error.{key} 要是字串，不是 {type(fe[key]).__name__}")
+    return probs
 
 
 def check(doc: dict) -> tuple[list[str], list[str]]:
@@ -2175,7 +2212,82 @@ def check(doc: dict) -> tuple[list[str], list[str]]:
         mode = it.get("mode") or doc.get("mode")
         if mode == "A" and not it.get("marks"):
             warnings.append(f"{tag}：模式 A 沒有 marks（作答痕跡）")
+        check_scores(it, tag, errors, warnings)
+        for field, text in _texts(it):
+            if HIDDEN_CHARS.search(text):
+                warnings.append(f"{tag}：{field} 含控制字元或看不見的字元（零寬、方向控制），逐字核對與畫面會出錯；刪掉再存")
     return errors, warnings
+
+
+# 控制字元、軟連字號 U+00AD、阿拉伯字母標記 U+061C、零寬與方向控制、變體選擇符（FE00–FE0F、E0100–E01EF）、tag 字元（E0000–E007F）
+HIDDEN_CHARS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e"
+                          "\u2060-\u206f\ufe00-\ufe0f\ufeff\U000e0000-\U000e007f\U000e0100-\U000e01ef]")
+
+
+def _texts(it: dict):
+    """學生看得到、或要逐字比對的文字欄位。"""
+    for key in ("question", "final", "feedback"):
+        if isinstance(it.get(key), str):
+            yield key, it[key]
+    for n, line in enumerate(it.get("transcription") or [], 1):
+        if isinstance(line, str):
+            yield f"transcription 第 {n} 行", line
+    for key in ("quote", "why", "fix"):
+        val = (it.get("first_error") or {}).get(key)
+        if isinstance(val, str):
+            yield f"first_error.{key}", val
+
+
+def _num(v) -> bool:
+    """有限的數字；bool、NaN、Infinity 都不算（json 會把 NaN／Infinity 讀成 float）。"""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def check_scores(it: dict, tag: str, errors: list, warnings: list) -> None:
+    """分數要落在規準允許的範圍：每個向度 0～max，有寫 levels 時一定是其中一級；整題不超過 max。"""
+    crits = it.get("criteria")
+    if crits is not None and not isinstance(crits, list):
+        errors.append(f"{tag}：criteria 要是陣列")
+        crits = []
+    total, complete = 0, bool(crits)
+    for c in crits or []:
+        cid = c.get("id", "?") if isinstance(c, dict) else "?"
+        if not isinstance(c, dict):
+            errors.append(f"{tag}：criteria 每一項要是物件")
+            complete = False
+            continue
+        score, cmax, levels = c.get("score"), c.get("max"), c.get("levels")
+        if score is None:
+            complete = False  # 還沒給分（例如只轉寫、等規準確認）
+            continue
+        if not _num(score):
+            errors.append(f"{tag}：向度 {cid} 的 score 要是數字")
+            complete = False
+            continue
+        if score < 0:
+            errors.append(f"{tag}：向度 {cid} 的 score={score} 是負數")
+        if cmax is not None and (not _num(cmax) or score > cmax):
+            errors.append(f"{tag}：向度 {cid} 的 score={score} 超過 max={cmax}")
+        if levels is not None:
+            allowed = [lv.get("score") if isinstance(lv, dict) else lv for lv in levels] if isinstance(levels, list) else []
+            if not allowed or not all(_num(v) for v in allowed):
+                errors.append(f"{tag}：向度 {cid} 的 levels 要是允許分數的串列，例如 [0, 1, 2, 3]")
+            elif score not in allowed:
+                errors.append(f"{tag}：向度 {cid} 的 score={score} 不是規準的任何一級（{allowed}），不給中間值")
+        elif cmax is None:
+            warnings.append(f"{tag}：向度 {cid} 沒有 max 也沒有 levels，檢查不了分數是否在規準範圍內")
+        total += score
+    score, imax = it.get("score"), it.get("max")
+    if score is not None:
+        if not _num(score):
+            errors.append(f"{tag}：score 要是數字")
+            return
+        if score < 0:
+            errors.append(f"{tag}：score={score} 是負數")
+        if imax is not None and (not _num(imax) or score > imax):
+            errors.append(f"{tag}：score={score} 超過 max={imax}")
+        if complete and score != total:
+            warnings.append(f"{tag}：score={score} 和各向度加總 {total} 不同")
 
 
 def summarize(items: list[dict]) -> dict:
@@ -2341,10 +2453,21 @@ def main(argv=None) -> int:
     try:
         doc = json.loads(Path(args.grading).read_text(encoding="utf-8"))
         images = json.loads(Path(args.images).read_text(encoding="utf-8")) if args.images else {}
-    except (OSError, json.JSONDecodeError) as err:
-        print(f"讀不到輸入：{err}", file=sys.stderr)
+    except (OSError, ValueError) as err:  # ValueError 含 JSONDecodeError、UnicodeDecodeError（例如 Big5 存檔）
+        print(f"讀不到輸入（要是 UTF-8 的 JSON）：{err}", file=sys.stderr)
         return 2
-    errors, warnings = check(doc)
+    probs = shape_problems(doc)
+    if not isinstance(images, dict):
+        probs.append("--images 要是 {\"題號\": \"圖片路徑\"} 物件")
+    if probs:
+        for p in probs:
+            print(f"輸入有問題：{p}", file=sys.stderr)
+        return 2
+    try:
+        errors, warnings = check(doc)
+    except (TypeError, AttributeError, KeyError, ValueError) as err:
+        print(f"輸入有問題（欄位型別不對）：{type(err).__name__}: {err}", file=sys.stderr)
+        return 2
     for e in errors:
         print(f"ERROR {e}")
     for w in warnings:
@@ -4071,6 +4194,108 @@ def test_cli_check_out_and_report(tmp_path):
     res = subprocess.run([sys.executable, str(SCRIPT), "--check", str(src), "--out", str(other)],
                          capture_output=True, text=True)
     assert res.returncode == 1 and not other.exists()
+
+
+def _rubric_doc(criteria, score=None, max_=None):
+    doc = copy.deepcopy(GOOD)
+    doc["mode"] = "D"
+    it = {"id": "w1", "final": "6√6", "verdict": "correct", "feedback": "理由清楚。", "confidence": 0.9,
+          "needs_review": False, "evidence": "第 2 行", "criteria": criteria}
+    if score is not None:
+        it["score"] = score
+    if max_ is not None:
+        it["max"] = max_
+    doc["items"] = [it]
+    return doc
+
+
+def test_rubric_scores_must_be_a_level():
+    ok = _rubric_doc([{"id": "kai", "score": 2, "max": 3, "levels": [0, 1, 2, 3]}], score=2, max_=3)
+    assert errors_of(ok) == []
+    # 中間值、超過 max、負數都是 ERROR
+    assert errors_of(_rubric_doc([{"id": "kai", "score": 1.5, "max": 3, "levels": [0, 1, 2, 3]}]))
+    assert errors_of(_rubric_doc([{"id": "kai", "score": 4, "max": 3}]))
+    assert errors_of(_rubric_doc([{"id": "kai", "score": -1, "max": 3}]))
+    # levels 也可以照規準寫成 [{score, description}]
+    lv = [{"score": 0}, {"score": 2}]
+    assert errors_of(_rubric_doc([{"id": "fix", "score": 1, "max": 2, "levels": lv}]))
+    assert errors_of(_rubric_doc([{"id": "fix", "score": 2, "max": 2, "levels": lv}])) == []
+    # 分數不是數字（包含 True）
+    assert errors_of(_rubric_doc([{"id": "kai", "score": "3", "max": 3}]))
+    assert errors_of(_rubric_doc([{"id": "kai", "score": True, "max": 3}]))
+
+
+def test_item_score_range_and_sum():
+    assert errors_of(_rubric_doc([{"id": "a", "score": 2, "max": 2}], score=5, max_=3))
+    errs, warns = check(_rubric_doc([{"id": "a", "score": 2, "max": 2}, {"id": "b", "score": 1, "max": 2}],
+                                    score=2, max_=4))
+    assert errs == [] and any("加總" in w for w in warns)
+    # 還沒給分的向度（score: null）不算加總、不報錯
+    errs, warns = check(_rubric_doc([{"id": "a", "score": None, "max": 2}]))
+    assert errs == [] and not any("加總" in w for w in warns)
+    # 沒有 max 也沒有 levels：提醒
+    errs, warns = check(_rubric_doc([{"id": "a", "score": 1}]))
+    assert errs == [] and any("max" in w for w in warns)
+
+
+def test_hidden_characters_warn():
+    doc = copy.deepcopy(GOOD)
+    doc["items"][1]["transcription"][1] = "2x=13​+3"
+    errs, warns = check(doc)
+    assert any("看不見" in w for w in warns)
+    doc = copy.deepcopy(GOOD)
+    doc["items"][0]["feedback"] = "很好‮"
+    assert any("看不見" in w for w in check(doc)[1])
+    assert not any("看不見" in w for w in check(GOOD)[1])
+
+
+def test_nan_and_infinity_scores_are_errors():
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        assert errors_of(_rubric_doc([{"id": "a", "score": bad, "max": 3}])), bad
+        assert errors_of(_rubric_doc([{"id": "a", "score": 1, "max": bad}])), bad
+        doc = copy.deepcopy(GOOD)
+        doc["items"][0]["score"] = bad
+        assert errors_of(doc), bad
+
+
+def test_more_hidden_characters_warn():
+    for ch in ("؜", "­", "️", "\U000e0041", "\U000e0100"):
+        doc = copy.deepcopy(GOOD)
+        doc["items"][0]["final"] = "C" + ch
+        assert any("看不見" in w for w in check(doc)[1]), hex(ord(ch))
+    doc = copy.deepcopy(GOOD)
+    doc["items"][0]["question"] = "求​x"
+    assert any("看不見" in w for w in check(doc)[1])
+
+
+def _run_check(tmp_path, payload: bytes):
+    src = tmp_path / "in.json"
+    src.write_bytes(payload)
+    return subprocess.run([sys.executable, str(SCRIPT), "--check", str(src)], capture_output=True, text=True)
+
+
+def _bad(mutate):
+    doc = copy.deepcopy(GOOD)
+    mutate(doc)
+    return json.dumps(doc, ensure_ascii=False).encode()
+
+
+def test_malformed_input_exits_2_without_traceback(tmp_path):
+    cases = {
+        "top_list": b"[1, 2]",
+        "item_str": _bad(lambda d: d["items"].append("oops")),
+        "first_error_str": _bad(lambda d: d["items"][1].__setitem__("first_error", "第2行")),
+        "quote_int": _bad(lambda d: d["items"][1]["first_error"].__setitem__("quote", 13)),
+        "transcription_str": _bad(lambda d: d["items"][1].__setitem__("transcription", "2x+3=13")),
+        "stopped_at_str": _bad(lambda d: d["items"][1].__setitem__("stopped_at", "第2步")),
+        "paper_marks_str": _bad(lambda d: d.__setitem__("paper_marks", ["85"])),
+        "big5": '{"a": "中文"}'.encode("big5"),
+    }
+    for name, payload in cases.items():
+        res = _run_check(tmp_path, payload)
+        assert res.returncode == 2, (name, res.returncode, res.stderr)
+        assert "Traceback" not in res.stderr, (name, res.stderr)
+    assert _run_check(tmp_path, json.dumps(GOOD).encode()).returncode == 0
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_MAKE_REPORT_PY_E104167CD3
 
 # homework-grader/tests/test_vote.py

@@ -172,7 +172,7 @@ name: math-practice-kit
 description: "觸發：國中數學段考或小考出題、雙向細目表、證明題、生活情境題、計算熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "國中數學出題（Word 題目卷＋答案卷＋雙向細目表、證明題）、熟練練習與單人練習／理解小遊戲"
-  version: "0.2.1"
+  version: "0.2.2"
   last-updated: "2026-11-30"
 ---
 
@@ -185,7 +185,7 @@ metadata:
 | A 段考／小考出題 | 「出一份七上一元一次方程式 10 題小考，附雙向細目表」「出三題全等證明：理由填空、排序、找錯」 | `references/exam-paper.md`（證明題、數線與統計圖附圖都在裡面） | `scripts/make_exam_docx.py`（JSON 規格 → 題目卷＋答案卷；`meta.bloom_levels` 4 或 6、`blueprint_rows: codes` 用學習內容當列、`time_minutes`；小題可各自標 `codes`；題目加 `proof` 印兩欄證明表；`--check --verify-codes` 先檢查） |
 | B 生活情境非選題 | 「出 5 題跟時事有關的情境題，含詳解」 | `references/context-questions.md` | `scripts/make_exam_docx.py` |
 | C 重點小遊戲 | 「把這份講義每個重點做成一個小遊戲」「上課前來個暖身」 | `references/minigames.md` | `assets/minigames/` 八型單檔：選擇、填充、配對、是非、排序、翻牌，以及暖身兩型「哪一個不一樣」「估一估」；雙擊就能玩 |
-| D 理解型單人遊戲 | 「做一個一步一步拖卡片解方程式的遊戲」「應用題列式練習」「做比例式連線消除」「坐標平面描點、畫直線的遊戲」「二次函數頂點、平移的遊戲」「十字交乘練習」「做一個單人闖關解謎」 | `references/game-design.md`，再看 `step-board.md`（T3 拖拉解題板，`?mode=rule` 先選規則再填下一行，`?content=word-problem` 應用題列式）／`chain-match.md`（T7 連線消除）／`coord-plane.md`（坐標平面 11 關＋九下二次函數 4 關）／`cross-factor.md`（八上十字交乘）／`solo-puzzle.md`（T5 闖關，範例 `radical-make.md` 根式湊數、`cipher-quest.md` 數學密碼關） | `assets/games/`（本機模式，不連任何後端）、`scripts/new_game.py`、`scripts/check_game.py`、`scripts/bundle_single.py` |
+| D 理解型單人遊戲 | 「做一個一步一步拖卡片解方程式的遊戲」「應用題列式練習」「做比例式連線消除」「坐標平面描點、畫直線的遊戲」「二次函數頂點、平移的遊戲」「十字交乘練習」「做一個單人闖關解謎」 | `references/game-design.md`，再看 `step-board.md`（T3 拖拉解題板，`?mode=rule` 先選規則再填下一行，`?content=word-problem` 應用題列式）／`chain-match.md`（T7 連線消除）／`coord-plane.md`（坐標平面 14 關＋九下二次函數 4 關）／`cross-factor.md`（八上十字交乘）／`solo-puzzle.md`（T5 闖關，範例 `radical-make.md` 根式湊數、`cipher-quest.md` 數學密碼關） | `assets/games/`（本機模式，不連任何後端）、`scripts/new_game.py`、`scripts/check_game.py`、`scripts/bundle_single.py` |
 | E 熟練練習 | 「整數四則算太慢，做大量練習」「分數、解方程式、乘法公式計時練習，會自己升級」 | `references/fluency-drill.md` | `new_game.py fluency-drill`：一回合 10 題隨機題、數字鍵作答、計時，又對又快升級、錯太多退一級；內建整數、分數、一元一次方程式、乘法公式 |
 
 `python3 scripts/new_game.py --list` 列出所有範本；`new_game.py <範本> <目的地> --slug <代碼>` 複製一份新的（目的地已存在就停，不覆寫）；同一個網站再加遊戲用 `--add`，共用同一份 `my-log.html`。
@@ -216,7 +216,9 @@ metadata:
 # 以下相對路徑在本 skill 資料夾內執行；在別處執行時改用完整路徑 {{SYNC_ROOT}}/skills/math-concept-page/scripts/…
 python3 ../math-concept-page/scripts/content_repo.py path            # 教材 repo 在不在
 python3 ../math-concept-page/scripts/content_repo.py questions --code A-7-3 --json
-python3 ../math-concept-page/scripts/classroom_kit.py homework --code A-8-4 --json   # 第二來源（選用）：作業與選擇題，含課綱代碼、詳解、SVG 圖
+python3 ../math-concept-page/scripts/classroom_kit.py homework --code A-8-4 --json   # 第二來源（選用）：作業與選擇題，含課綱代碼、詳解；附圖看輸出有沒有 figure（另有 space、objective、curriculum）
+python3 ../math-concept-page/scripts/classroom_kit.py raids --pool analysis --json  # 分析題範例；quiz／raids 的第一個選項就是正解，出卷或做遊戲前先洗牌
+# 跨年級同節號時用帶年級的寫法，例如 --section 8-2-2；凹多邊形或優角用 geometry_renderer 的 reflex_angles
 python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json out/fig/   # 幾何圖，以及數線、統計圖、樹狀圖、三視圖、展開圖
 ```
 
@@ -268,6 +270,7 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 - 證明題的 `points` 要真的符合題意（等腰就真的等腰、中點就真的在中間），`fact` 的頂點順序就是對應順序；腳本回報「未檢查理由」的步驟，代表那個理由沒有規則可驗，要自己核對。
 - 考卷要數線、統計圖、樹狀圖、三視圖、展開圖時呼叫 `math-concept-page` 的畫圖工具（`type` 名稱見 `references/exam-paper.md`〈圖〉）；它回報不認得那個 `type`，就請使用者更新 `math-concept-page`，不在本 skill 另寫畫圖程式。
 - 遊戲預設用暱稱登入；要「班級-座號」才加 `?ns=class`。遊戲和 `my-log.html` 要用同一個網址與連接埠開（`localhost` 和 `127.0.0.1` 算不同來源，紀錄會讀不到）。
+- 題目寫「如圖」「左圖」「圖中」「見圖」「圖(一)」卻沒有附圖不能交出去（「例如圖書館」「比如圖形」這類日常用語不算）。`classroom_kit.py homework --json` 的作業題通常在 `figure` 帶 SVG 附圖（放進試卷前先用 `svg_to_image.py` 轉成 PNG）；其他題庫抄來的題目常常只有文字：先看有沒有圖，沒有就用 `geometry_renderer.py` 自己畫，或改寫成不用看圖的題目。`make_exam_docx.py`（含 `--check`、每個變體）遇到這種題目一律 ERROR、不寫檔；遊戲、講義這類不經它的成品要自己檢查。
 - 設計誘答時比「值」不比「文字」：「15」和「+15」文字不同但值相同，放進某一格可能反而成立；內容包測試會檢查。
 - 複製遊戲範本做新遊戲時要改 `GAME_ID`，否則會和範本共用瀏覽器裡的進度資料；一律用 `new_game.py`，它也會改測試的路徑。
 - 排序與配對不要用 HTML5 拖放：iPhone、iPad 的觸控不支援；範本已改成點選交換。
@@ -4249,7 +4252,7 @@ import {
   GAME_ID, RANGE, mulberry32, newSeed, num, pt, samePt, inRange, clipLine, quadrantOf, taskScore,
   fire, lineAttack, won, sunk, slopeLine, lineText, BATTLE, parabolaY,
 } from './engine.js';
-import { LEVELS, getLevel, DEFAULT_LEVEL, kindLabel, GROUPS } from './content/index.js';
+import { LEVELS, getLevel, DEFAULT_LEVEL, kindLabel, GROUPS, hintsOf, nextSolution } from './content/index.js';
 
 const $ = (s) => document.querySelector(s);
 const ns = queryParam('ns') === 'class' ? 'class' : 'demo';
@@ -4261,8 +4264,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 const S = {
   be: null, player: null, levelId: fixedLevel || (onlyGroup ? SHOWN[0].id : DEFAULT_LEVEL), level: null,
-  seed: 0, task: null, item: '', taskNo: 0, score: 0, results: [], tally: {},
-  errors: 0, hints: 0, hintShown: false, done: false, sel: null, picks: [], wrongPts: [], drawLine: null,
+  seed: 0, task: null, item: '', taskNo: 0, score: 0, results: [], tally: {}, plan: null,
+  errors: 0, hints: 0, hintLevel: 0, hintShown: false, done: false, sel: null, picks: [], wrongPts: [], drawLine: null,
   matchEq: null, matched: new Set(), revealQuad: false, feedback: null,
   bs: { mode: 'coord', x: 0, y: 0, m: 1, k: 0, turns: 0, coordErrors: 0 },
 };
@@ -4275,6 +4278,8 @@ function toast(msg, ms = 2200) {
   toast.timer = setTimeout(() => t.classList.add('hidden'), ms);
 }
 function show(id) { for (const el of document.querySelectorAll('.screen')) el.classList.toggle('hidden', el.id !== id); }
+// 這一題的題型：題目自己帶 type 時以題目為準（綜合複習每題換一種）
+const T = () => S.task?.type || S.level.type;
 const log = (kind, payload) => logEvent({ game: GAME_ID, room: null, player: S.player, kind, payload: { v: 1, level: S.levelId, ...payload } });
 
 // ---------- 開始畫面 ----------
@@ -4314,15 +4319,17 @@ function startLevel(id) {
   S.levelId = id;
   S.level = getLevel(id);
   S.taskNo = 0; S.score = 0; S.results = []; S.tally = {};
-  log('level_start', { ns });
+  // 有 plan 的關卡先排好一局每題的種類（例如象限七類各一題），第 i 題照 plan[i] 出
+  S.plan = S.level.plan ? S.level.plan(mulberry32(newSeed())) : null;
+  log('level_start', { ns, plan: S.plan });
   show('screen-play');
   newTask();
 }
 function newTask() {
   S.seed = newSeed();
-  S.task = S.level.make(mulberry32(S.seed));
+  S.task = S.level.make(mulberry32(S.seed), S.plan ? S.plan[S.taskNo] : undefined);
   S.item = `${S.level.id}:${S.seed}`;
-  Object.assign(S, { errors: 0, hints: 0, hintShown: false, done: false, sel: null, picks: [], wrongPts: [], drawLine: null, matchEq: null, matched: new Set(), revealQuad: false, feedback: null });
+  Object.assign(S, { errors: 0, hints: 0, hintLevel: 0, hintShown: false, done: false, sel: null, picks: [], wrongPts: [], drawLine: null, matchEq: null, matched: new Set(), revealQuad: false, feedback: null });
   S.bs = { ...S.bs, mode: 'coord', x: 0, y: 0, turns: 0, coordErrors: 0 };
   render();
 }
@@ -4338,7 +4345,7 @@ function record(r, item, answer) {
 // ---------- 操作（畫面點擊與 debug 掛勾走同一條路） ----------
 function pickPoint(p) {
   if (S.done || !inRange(p)) return;
-  const type = S.level.type;
+  const type = T();
   if (type === 'choice') return;
   if (type === 'match') {
     const j = S.task.points.findIndex((q) => samePt(q, p));
@@ -4349,7 +4356,7 @@ function pickPoint(p) {
 }
 function choose(i) {
   if (S.done) return;
-  if (S.level.type === 'match') {
+  if (T() === 'match') {
     if (S.matched.has(i)) return;
     S.matchEq = S.matchEq === i ? null : i;
     render();
@@ -4363,11 +4370,12 @@ function choose(i) {
   if (r.ok) { o.correct = true; if (t.revealPoint) S.revealQuad = true; finishTask(r.msg); return; }
   o.disabled = true;
   setFeedback('err', errHtml(r));
+  autoHint();
   render();
 }
 function confirm() {
   if (S.done) return;
-  const type = S.level.type, t = S.task;
+  const type = T(), t = S.task;
   if (type === 'choice') { toast('直接點選一個答案'); return; }
   if (type === 'battle') return battleConfirm();
   if (type === 'match') {
@@ -4379,7 +4387,7 @@ function confirm() {
       S.matchEq = null; S.sel = null;
       if (S.matched.size === t.eqs.length) { finishTask('三組都配好了！'); return; }
       setFeedback('ok', esc(r.msg));
-    } else setFeedback('err', errHtml(r));
+    } else { setFeedback('err', errHtml(r)); autoHint(); }
     render();
     return;
   }
@@ -4391,12 +4399,7 @@ function confirm() {
   if (!r.ok) {
     S.wrongPts.push(p);
     setFeedback('err', errHtml(r));
-    // 錯兩次自動附上提示（不扣分），但保留這次的錯誤說明
-    if (S.errors >= 2 && !S.hintShown) {
-      S.hintShown = true;
-      S.feedback.html += `<br>提示：${esc(S.level.hint)}`;
-      log('hint', { item: S.item, cost: false });
-    }
+    autoHint();
     render();
     return;
   }
@@ -4410,18 +4413,57 @@ function confirm() {
   }
   finishTask(r.msg);
 }
+// 同一題錯兩次自動給第一層提示（不扣分），保留這次的錯誤說明；點、選擇、配對、軍艦棋都走這裡
+function autoHint() {
+  if (S.errors < 2 || S.hintLevel !== 0) return;
+  S.hintLevel = 1; S.hintShown = true;
+  S.feedback.html += `<br>提示：${esc(layers()[0])}`;
+  log('hint', { item: S.item, cost: false, layer: 1 });
+}
+// 三層提示：①方向 ②這一題的關鍵關係 ③幾乎給答案（盤面上標出位置，選擇題劃掉兩個錯的選項）；每按一次升一層
+const layers = () => hintsOf(S.level, S.task, { picks: S.picks });
 function showHint(cost = true) {
   if (S.done) return;
+  const hs = layers();
+  if (S.hintLevel >= hs.length) { toast('已經是最後一層提示了'); return; }
+  S.hintLevel++;
   if (cost) S.hints++;
   S.hintShown = true;
+  if (S.hintLevel >= 3 && T() === 'choice') {
+    for (const o of S.task.options.filter((x) => x.err && !x.disabled).slice(0, 2)) { o.disabled = true; o.struck = true; }
+  }
   const drawn = S.task.show?.linesOnHint || S.task.show?.curvesOnHint;
-  setFeedback('info', `提示：${esc(S.level.hint)}${drawn ? '（已把圖畫出來）' : ''}`);
-  log('hint', { item: S.item, cost });
+  setFeedback('info', `提示 ${S.hintLevel}/${hs.length}：${esc(hs[S.hintLevel - 1])}${drawn && S.hintLevel === 1 ? '（已把圖畫出來）' : ''}`);
+  log('hint', { item: S.item, cost, layer: S.hintLevel });
   render();
+}
+// 第三層提示在盤面上標的位置（check_game.py 會核對它指到正解）
+function hintMark() {
+  if (S.hintLevel < 3 || S.done) return null;
+  const t = S.task, type = T();
+  if (type === 'point') { const s = S.level.solve(t); return s.x !== 0 ? { col: s.x } : { row: s.y }; }
+  if (type === 'twopoint') { const s = nextSolution(S.level, t, S.picks); return s ? { pt: s } : null; }
+  if (type === 'match') {
+    const eq = S.matchEq ?? t.eqs.findIndex((_, i) => !S.matched.has(i));
+    return eq >= 0 ? { eq, point: t.points.findIndex((p) => p.eq === eq) } : null;
+  }
+  if (type === 'battle' && S.sel) return { guide: S.sel };
+  return null;
+}
+function hintMarkSvg(R) {
+  const m = hintMark();
+  if (!m) return '';
+  const lo = -R - 0.5, hi = R + 0.5;
+  if (m.col != null) return `<line class="hint-mark" data-col="${m.col}" x1="${X(m.col)}" y1="${Y(hi)}" x2="${X(m.col)}" y2="${Y(lo)}"/>`;
+  if (m.row != null) return `<line class="hint-mark" data-row="${m.row}" x1="${X(lo)}" y1="${Y(m.row)}" x2="${X(hi)}" y2="${Y(m.row)}"/>`;
+  if (m.pt) return `<circle class="hint-mark" data-px="${m.pt.x}" data-py="${m.pt.y}" cx="${X(m.pt.x)}" cy="${Y(m.pt.y)}" r="13"/>`;
+  if (m.eq != null) { const p = S.task.points[m.point]; return `<circle class="hint-mark" data-eq="${m.eq}" data-point="${m.point}" cx="${X(p.x)}" cy="${Y(p.y)}" r="13"/>`; }
+  const g = m.guide;
+  return `<g class="hint-mark" data-gx="${g.x}" data-gy="${g.y}"><line class="hint-guide" x1="${X(g.x)}" y1="${Y(g.y)}" x2="${X(g.x)}" y2="${Y(0)}"/><line class="hint-guide" x1="${X(g.x)}" y1="${Y(g.y)}" x2="${X(0)}" y2="${Y(g.y)}"/></g>`;
 }
 function finishTask(msg) {
   S.done = true;
-  const sc = S.level.type === 'battle'
+  const sc = T() === 'battle'
     ? Math.max(10, 100 - 4 * Math.max(0, S.bs.turns - BATTLE.ships.reduce((a, b) => a + b, 0)))
     : taskScore({ errors: S.errors, hints: S.hints });
   S.score += sc;
@@ -4456,7 +4498,7 @@ function battleConfirm() {
   const r = S.level.check(S.task, { intended: S.sel, entered });
   S.bs.turns++;
   record(r, `${S.item}:t${S.bs.turns}`, pt(entered));
-  if (!r.ok) { S.bs.coordErrors++; setFeedback('err', errHtml(r)); render(); return; }
+  if (!r.ok) { S.bs.coordErrors++; setFeedback('err', errHtml(r)); autoHint(); render(); return; }
   const f = fire(b, entered);
   S.drawLine = null;
   if (f.win) { finishTask(`${pt(entered)} 命中！三艘船全部擊沉，用了 ${S.bs.turns} 回合。`); return; }
@@ -4533,9 +4575,11 @@ function planeSvg() {
   const sh = t.show || {};
   const curvesOn = S.done || (sh.curvesOnHint ? S.hintShown : !sh.curvesOnDone);
   (sh.curves || []).forEach((c, i) => { if (c.onDone ? S.done : curvesOn) s += curveSvg(c.parab, i ? 'second' : ''); });
-  if (S.drawLine) s += lineSvg(S.drawLine, S.level.type === 'battle' ? 'preview' : '', '');
-  if (S.level.type === 'battle' && S.bs.mode === 'eq' && !S.done) s += lineSvg(slopeLine(S.bs.m, S.bs.k), 'preview', '');
-  if (S.level.type === 'battle') {
+  const type = T();
+  s += hintMarkSvg(R);
+  if (S.drawLine) s += lineSvg(S.drawLine, type === 'battle' ? 'preview' : '', '');
+  if (type === 'battle' && S.bs.mode === 'eq' && !S.done) s += lineSvg(slopeLine(S.bs.m, S.bs.k), 'preview', '');
+  if (type === 'battle') {
     const b = t.battle;
     for (const ship of b.ships) if (sunk(b, ship) || S.done) {
       const xs = ship.cells.map((c) => X(c.x)), ys = ship.cells.map((c) => Y(c.y));
@@ -4550,21 +4594,21 @@ function planeSvg() {
   if (S.revealQuad && t.target) s += `<circle class="pt" cx="${X(t.target.x)}" cy="${Y(t.target.y)}" r="7"/>`;
   for (const p of S.wrongPts) s += `<path class="pick-bad" d="M${X(p.x) - 7} ${Y(p.y) - 7}L${X(p.x) + 7} ${Y(p.y) + 7}M${X(p.x) + 7} ${Y(p.y) - 7}L${X(p.x) - 7} ${Y(p.y) + 7}"/>`;
   for (const p of S.picks) s += `<circle class="pick-ok" cx="${X(p.x)}" cy="${Y(p.y)}" r="8"/>`;
-  if (S.done && (S.level.type === 'point') && S.task.target) s += `<circle class="pick-ok" cx="${X(S.task.target.x)}" cy="${Y(S.task.target.y)}" r="8"/>`;
-  const sel = S.level.type === 'match' ? (S.sel != null ? S.task.points[S.sel] : null) : S.sel;
+  if (S.done && type === 'point' && S.task.target) s += `<circle class="pick-ok" cx="${X(S.task.target.x)}" cy="${Y(S.task.target.y)}" r="8"/>`;
+  const sel = type === 'match' ? (S.sel != null ? S.task.points[S.sel] : null) : S.sel;
   if (sel && !S.done) s += `<circle class="sel" cx="${X(sel.x)}" cy="${Y(sel.y)}" r="15"/>`;
   return s;
 }
 
 function render() {
-  const t = S.task, type = S.level.type;
+  const t = S.task, type = T();
   $('#st-level').textContent = S.level.title;
   $('#st-score').textContent = S.score;
   $('#st-task').textContent = `${S.taskNo + 1}/${S.level.tasks}`;
   $('#prompt').textContent = t.prompt;
   $('#plane').innerHTML = planeSvg();
   const ch = $('#choices');
-  if (type === 'choice') ch.innerHTML = t.options.map((o, i) => `<button type="button" class="choice ${o.correct ? 'correct' : ''} ${o.disabled ? 'wrong' : ''}" data-i="${i}" ${o.disabled || S.done ? 'disabled' : ''}>${esc(o.text)}</button>`).join('');
+  if (type === 'choice') ch.innerHTML = t.options.map((o, i) => `<button type="button" class="choice ${o.correct ? 'correct' : ''} ${o.struck ? 'struck' : o.disabled ? 'wrong' : ''}" data-i="${i}" ${o.disabled || S.done ? 'disabled' : ''}>${esc(o.text)}</button>`).join('');
   else if (type === 'match') ch.innerHTML = t.eqs.map((L, i) => `<button type="button" class="choice ${S.matched.has(i) ? 'done' : ''} ${S.matchEq === i ? 'sel' : ''}" data-i="${i}" ${S.matched.has(i) || S.done ? 'disabled' : ''}>${esc(lineText(L))}${S.matched.has(i) ? `　✓ ${esc(t.points.find((p) => p.eq === i).label)}` : ''}</button>`).join('');
   else ch.innerHTML = '';
   const bsOn = type === 'battle';
@@ -4589,6 +4633,7 @@ function render() {
   $('#confirm-btn').classList.toggle('hidden', S.done || type === 'choice');
   $('#confirm-btn').textContent = bsOn ? (S.bs.mode === 'eq' ? '方程式攻擊' : '開火') : '確定';
   $('#hint-btn').disabled = S.done;
+  $('#hint-btn').textContent = S.hintLevel ? `提示（${S.hintLevel}/${layers().length}）` : '提示';
   const nx = $('#next-btn');
   nx.classList.toggle('hidden', !S.done);
   nx.textContent = S.taskNo + 1 < S.level.tasks ? '下一題' : '看結果';
@@ -4611,7 +4656,7 @@ $('#again-btn').addEventListener('click', () => startLevel(S.levelId));
 $('#menu-btn').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('level'); location.href = u.pathname + u.search; });
 
 // ?debug=1：把狀態與操作掛到 window.__coordPlane（和畫面點擊走同一段程式），供瀏覽器自動化測試
-if (queryParam('debug') === '1') window.__coordPlane = { S, LEVELS, startLevel, pickPoint, choose, confirm, showHint, next, setBattleInput, setMode, kindLabel };
+if (queryParam('debug') === '1') window.__coordPlane = { S, LEVELS, startLevel, pickPoint, choose, confirm, showHint, next, setBattleInput, setMode, kindLabel, hintsOf, hintMark, type: T };
 initStart();
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_COORD_PLANE_APP_JS_E9650E86A1
 
@@ -4947,6 +4992,10 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 #plane .miss { fill: var(--muted); }
 #plane .ship { fill: none; stroke: var(--red); stroke-width: 2; stroke-dasharray: 4 3; }
 #plane .ship.sunk { stroke-dasharray: none; }
+/* 第三層提示：標出答案所在的格線或點（半透明、不擋點擊） */
+#plane .hint-mark { stroke: var(--warn); stroke-width: 8; opacity: .45; fill: none; pointer-events: none; }
+#plane circle.hint-mark { stroke-width: 4; opacity: .9; stroke-dasharray: 5 4; }
+#plane .hint-guide { stroke: var(--warn); stroke-width: 3; stroke-dasharray: 6 5; }
 
 .choices { display: grid; gap: 8px; }
 .choices:empty { display: none; }
@@ -4954,6 +5003,7 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 .choice.correct { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
 .choice.wrong { border-color: var(--red); background: var(--red-soft); color: var(--red); }
 .choice.sel { border-color: var(--accent); background: var(--blue-soft); }
+.choice.struck { text-decoration: line-through; opacity: .45; }
 .choice.done { border-color: var(--ok); color: var(--ok); }
 .feedback { margin-top: 10px; padding: 10px 14px; border-radius: 12px; font-size: 17px; }
 .feedback.ok { background: var(--ok-soft); color: var(--ok); }
@@ -4984,13 +5034,16 @@ AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_COORD_PLANE_STYLE_CSS_C
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/coord-plane/content/index.js")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/coord-plane/content/index.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_COORD_PLANE_CONTENT_INDEX_JS_8662234232'
 // 坐標平面的關卡清單與誤解代碼（本 skill 自行撰寫）。
-// 每一關：{ id, title, intro, hint, type, tasks, group?, make(rng), check(task, answer), solve(task), wrong(task) }
+// 每一關：{ id, title, intro, hint, hints?, plan?, type, tasks, group?, make(rng, variant?), check(task, answer), solve(task), wrong(task) }
 //   group：'linear'（七下 坐標與直線，省略時就是這個）或 'quadratic'（九下 二次函數）；網址 ?group=quadratic 只列二次函數關卡
 //   type：'point' 點一個格點；'twopoint' 點兩個格點（逐點驗）；'choice' 選一個選項；'match' 方程式配點；'battle' 軍艦棋
+//         題目自己帶 type 時以題目為準（綜合複習每題換一種）
+//   hints(task)：三層提示〔方向、這一題的關鍵關係、幾乎給答案〕；沒寫就只有 hint 一層
+//   plan(rng)：選填，開局時先排好一局每題的種類（例如象限七類各一題），第 i 題呼叫 make(rng, plan[i])；沒有 plan 時 make 自己抽
 //   check 回傳 { ok, err, msg }；wrong(task) 回傳畫面上做得到、會觸發各種誤解的答案（測試與瀏覽器檢查用）
 import {
   RANGE, randInt, pick, shuffle, nonzero, num, pt, samePt, inRange, lattice, diagnosePoint, quadrantOf, diagnoseQuadrant,
-  onLine, slopeLine, vline, hline, latticeOn, lineText, newBattle, diagnoseCoord,
+  onLine, sameLine, slopeLine, vline, hline, latticeOn, lineText, newBattle, diagnoseCoord,
   parabola, quadText, generalCoef, generalText, diagnoseVertex,
 } from '../engine.js';
 
@@ -5021,22 +5074,59 @@ export const kinds = {
   shift_h_sign: '左右平移的方向寫反',
   shift_v_sign: '上下平移的方向寫反',
   shift_swap: '左右和上下的平移量對調',
+  origin_axis: '原點和坐標軸上其他的點搞混',
+  hv_sign: '水平線或鉛垂線的位置正負號錯',
+  hv_off_by_one: '數格子差了一格',
+  forced_slope: '兩點同 x（或同 y），卻硬寫成 y = mx + k',
+  axis_cross_swap: '和 x 軸、y 軸的交點搞反',
+  not_on_axis: '點在直線上，但不在指定的坐標軸上',
 };
 export const GROUPS = { linear: '七下 坐標與直線', quadratic: '九下 二次函數' };
 export const kindLabel = (code) => kinds[code] || code;
+// 一題的提示層：有 hints(task) 用它，否則只有 hint 一層
+// ctx：畫面狀態（目前只有 picks＝兩點題已點對的點），讓第三層說的點和圖上標的點一致
+export const hintsOf = (level, task, ctx = {}) => (level.hints ? level.hints(task, ctx) : [level.hint]).filter(Boolean);
+// 兩點題第三層要標的解：盤面內、還沒被點過的第一個解
+export const nextSolution = (level, task, picks = []) => level.solve(task).concat(latticeOn(task.line || { a: 0, b: 0, c: 1 }))
+  .find((p) => !picks.some((q) => samePt(p, q))) || null;
+const STRIKE = '已劃掉兩個錯的選項，從剩下的再想一次。';
 
 const swap = (p) => ({ x: p.y, y: p.x });
+// a·x + b·y 代入一點的算式，例如 3×(−2) − (5) = −11（第二項是負的就寫成減，不寫「+ −」）
 const evalText = (L, p) => {
-  const parts = [];
-  if (L.a) parts.push(`${L.a === 1 ? '' : L.a === -1 ? '−' : num(L.a) + '×'}(${num(p.x)})`);
-  if (L.b) parts.push(`${L.b === 1 ? '' : L.b === -1 ? '−' : num(L.b) + '×'}(${num(p.y)})`);
-  return `${parts.join(' + ')} = ${num(L.a * p.x + L.b * p.y)}`;
+  const term = (c, v, first) => {
+    const mag = Math.abs(c) === 1 ? '' : `${Math.abs(c)}×`;
+    return `${c < 0 ? (first ? '−' : ' − ') : first ? '' : ' + '}${mag}(${num(v)})`;
+  };
+  const parts = (L.a ? term(L.a, p.x, true) : '') + (L.b ? term(L.b, p.y, !L.a) : '');
+  return `${parts} = ${num(L.a * p.x + L.b * p.y)}`;
 };
+// m·x + k 代入一個 x 的算式，例如 2×(−1) + 3 = 1
+const mxk = (m, k, x) => {
+  const head = m === 0 ? '' : m === 1 ? `(${num(x)})` : m === -1 ? `−(${num(x)})` : `${num(m)}×(${num(x)})`;
+  const tail = k === 0 ? '' : head ? (k < 0 ? ` − ${-k}` : ` + ${k}`) : num(k);
+  return `${head || ''}${tail || (head ? '' : '0')} = ${num(m * x + k)}`;
+};
+// 把點代進直線，寫出算式與比較；b = 1（y = mx + k）、b = 0（x = h）、其他用 a·x + b·y
+function subText(L, p) {
+  if (L.a === 0) return `${lineText(L)} 上每一點的 y 都是 ${num(L.c / L.b)}${p.y * L.b === L.c ? '' : `，這一點的 y 是 ${num(p.y)}`}`;
+  if (L.b === 1) {
+    const v = L.c - L.a * p.x;
+    return `x = ${num(p.x)} 代入 ${lineText(L)}，y = ${mxk(-L.a, L.c, p.x)}${v === p.y ? '' : `，不是 ${num(p.y)}`}`;
+  }
+  if (L.b === 0) return `${lineText(L)} 上每一點的 x 都是 ${num(L.c / L.a)}${p.x * L.a === L.c ? '' : `，這一點的 x 是 ${num(p.x)}`}`;
+  return `代入 ${lineText(L, 'std')}：${evalText(L, p)}${onLine(L, p) ? '' : `，不等於 ${num(L.c)}`}`;
+}
 const ok = (msg) => ({ ok: true, err: null, msg });
 const bad = (err, msg) => ({ ok: false, err, msg });
 const firstOther = (cands, test) => cands.find(test) || null;
 
 // ---------- 點的位置類 ----------
+const walk = (v, pos, neg) => (v === 0 ? '不用移動' : `往${v > 0 ? pos : neg}走 ${Math.abs(v)} 格`);
+// 第三層提示的文字；畫面上會在同一個位置畫出標記（app.js 的 hintMark：x 不是 0 標直的格線，否則標橫的格線）
+const markText = (p) => (p.x !== 0
+  ? `答案在 x = ${num(p.x)} 這一條直的格線上（圖上已標出），再沿著它數 y。`
+  : `答案在 y = ${num(p.y)} 這一條橫的格線上（圖上已標出），而且就在 y 軸上。`);
 function pointMsg(t, p, err) {
   const where = `你點的是 ${pt(p)}`;
   if (err === 'xy_swap') return `${where}：x、y 對調了。先看 x（左右），再看 y（上下）。`;
@@ -5049,6 +5139,9 @@ const plot = {
   id: 'plot', title: '描點', type: 'point', tasks: 5,
   intro: '在坐標平面上點出指定的點，按「確定」。',
   hint: '從原點出發：先依 x 左右走，再依 y 上下走。',
+  hints: (t) => ['從原點出發：先依 x 左右走，再依 y 上下走。',
+    `x 是 ${num(t.target.x)}：${walk(t.target.x, '右', '左')}；y 是 ${num(t.target.y)}：${walk(t.target.y, '上', '下')}。`,
+    markText(t.target)],
   make(rng) {
     let x, y;
     if (rng() < 0.15) { x = 0; y = nonzero(rng, -RANGE, RANGE); if (rng() < 0.5) [x, y] = [y, x]; }
@@ -5081,6 +5174,9 @@ const read = {
   id: 'read', title: '讀坐標', type: 'choice', tasks: 5,
   intro: '看點 P 的位置，選出它的坐標。',
   hint: '先看點在原點的左邊還是右邊（x 的正負），再看上面還是下面（y 的正負）。',
+  hints: (t) => ['先看點在原點的左邊還是右邊（x 的正負），再看上面還是下面（y 的正負）。',
+    `P 在原點的${t.target.x > 0 ? '右' : '左'}${t.target.y > 0 ? '上' : '下'}方：x 是${t.target.x > 0 ? '正' : '負'}的、y 是${t.target.y > 0 ? '正' : '負'}的；括號裡先寫 x。`,
+    STRIKE],
   make(rng) {
     let x, y;
     do { x = nonzero(rng, -RANGE, RANGE); y = nonzero(rng, -RANGE, RANGE); } while (Math.abs(x) === Math.abs(y));
@@ -5098,19 +5194,46 @@ const read = {
   wrong: choiceWrong,
 };
 
-const QNAMES = { I: '第一象限', II: '第二象限', III: '第三象限', IV: '第四象限', 'x-axis': 'x 軸上', 'y-axis': 'y 軸上' };
+const QNAMES = { I: '第一象限', II: '第二象限', III: '第三象限', IV: '第四象限', 'x-axis': 'x 軸上', 'y-axis': 'y 軸上', origin: '原點' };
+const QSIGNS = { I: [1, 1], II: [-1, 1], III: [-1, -1], IV: [1, -1] };
+const onAxes = (q) => q === 'x-axis' || q === 'y-axis' || q === 'origin';
+// 原點和「x 軸上／y 軸上」互選錯時另記一種；其餘照引擎的 diagnoseQuadrant
+const diagQuadrant = (correct, picked) => (correct !== picked && onAxes(correct) && onAxes(picked) && (correct === 'origin' || picked === 'origin')
+  ? 'origin_axis' : diagnoseQuadrant(correct, picked));
+function quadrantPoint(rng, want) {
+  const v = nonzero(rng, -RANGE, RANGE);
+  if (want === 'origin') return { x: 0, y: 0 };
+  if (want === 'x-axis') return { x: v, y: 0 };
+  if (want === 'y-axis') return { x: 0, y: v };
+  const [sx, sy] = QSIGNS[want];
+  return { x: sx * Math.abs(v), y: sy * randInt(rng, 1, RANGE) };
+}
+const quadrantWhere = (P, q) => (q === 'origin' ? `${pt(P)} 是原點：x、y 都是 0，在兩軸的交點，不屬於任何象限`
+  : `${pt(P)} 在${QNAMES[q]}${QSIGNS[q] ? `（x ${P.x > 0 ? '正' : '負'}、y ${P.y > 0 ? '正' : '負'}）` : '：有一個坐標是 0，不屬於任何象限'}`);
 const quadrant = {
-  id: 'quadrant', title: '象限判別', type: 'choice', tasks: 5,
-  intro: '這個點在哪一個象限？還是在坐標軸上？',
+  id: 'quadrant', title: '象限判別', type: 'choice', tasks: 7,
+  intro: '這個點在哪一個象限？還是在坐標軸上、在原點？',
   hint: '第一象限在右上，從那裡逆時針數：二、三、四。坐標軸上的點不屬於任何象限。',
-  make(rng) {
+  hints: (t) => ['第一象限在右上，從那裡逆時針數：二、三、四。坐標軸上的點不屬於任何象限。',
+    t.target.x === 0 || t.target.y === 0
+      ? `${pt(t.target)} 有坐標是 0：x 是 0 在 y 軸上、y 是 0 在 x 軸上，兩個都是 0 就是原點。`
+      : `${pt(t.target)}：x 是${t.target.x > 0 ? '正' : '負'}的（${t.target.x > 0 ? '右' : '左'}邊）、y 是${t.target.y > 0 ? '正' : '負'}的（${t.target.y > 0 ? '上' : '下'}面）。`,
+    STRIKE],
+  // 一局先排好：四個象限、兩軸、原點各一題，順序打亂
+  plan: (rng) => shuffle(['I', 'II', 'III', 'IV', 'x-axis', 'y-axis', 'origin'], rng),
+  make(rng, want) {
     let P;
-    if (rng() < 0.25) { const v = nonzero(rng, -RANGE, RANGE); P = rng() < 0.5 ? { x: v, y: 0 } : { x: 0, y: v }; }
-    else P = { x: nonzero(rng, -RANGE, RANGE), y: nonzero(rng, -RANGE, RANGE) };
+    if (want) P = quadrantPoint(rng, want);
+    else {
+      const r = rng();
+      if (r < 0.06) P = { x: 0, y: 0 };
+      else if (r < 0.3) { const v = nonzero(rng, -RANGE, RANGE); P = rng() < 0.5 ? { x: v, y: 0 } : { x: 0, y: v }; }
+      else P = { x: nonzero(rng, -RANGE, RANGE), y: nonzero(rng, -RANGE, RANGE) };
+    }
     const correct = quadrantOf(P);
     const options = Object.entries(QNAMES).map(([id, text]) => {
-      const err = diagnoseQuadrant(correct, id);
-      return { id, text, err, why: err ? `${pt(P)} 在${QNAMES[correct]}${correct.includes('axis') ? '' : `（x ${P.x > 0 ? '正' : '負'}、y ${P.y > 0 ? '正' : '負'}）`}。` : `對！${pt(P)} 在${QNAMES[correct]}。` };
+      const err = diagQuadrant(correct, id);
+      return { id, text, err, why: err ? `${quadrantWhere(P, correct)}。` : `對！${quadrantWhere(P, correct)}。` };
     });
     return { prompt: `點 ${pt(P)} 在哪裡？`, target: P, options, show: { points: [] }, revealPoint: true };
   },
@@ -5141,19 +5264,32 @@ function solutionWrong(L) {
   if (n) out.push({ answer: n, err: 'not_solution' });
   return out;
 }
+// 「y 留在一邊」的寫法：by = c − ax，提示第二層用
+const isolateY = (L) => `${L.b === 1 ? '' : L.b === -1 ? '−' : num(L.b)}y = ${num(L.c)} ${L.a > 0 ? '−' : '+'} ${Math.abs(L.a) === 1 ? '' : Math.abs(L.a)}x`;
+const solHints = (L, first) => [
+  '先挑一個 x，代進方程式算出 y；算出來是整數，那個點就是解。',
+  `把 y 留在一邊：${isolateY(L)}。x 換成整數，右邊要能被 ${Math.abs(L.b)} 整除，y 才是整數。`,
+  first];
 const solution = {
   id: 'solution', title: '方程式的解', type: 'point', tasks: 5,
   intro: '點出一個方程式的解（x、y 都是整數的格點）。',
   hint: '先挑一個 x，代進方程式算出 y；算出來是整數，那個點就是解。',
+  hints: (t) => solHints(t.line, markText(latticeOn(t.line)[0])),
   make(rng) { const L = stdLine(rng, 2); return { prompt: `點出一個 ${lineText(L, 'std')} 的解`, line: L, show: { points: [] } }; },
   check: (t, p) => solutionCheck(t.line, p),
   solve: (t) => latticeOn(t.line)[0],
   wrong: (t) => solutionWrong(t.line),
 };
+// 畫直線第三層要標的點：盤面內的格點解（截距不在盤面內也不會畫出界，因為 latticeOn 只找盤面內的點）
 const line2 = {
   id: 'line2', title: '畫直線圖形', type: 'twopoint', tasks: 4,
   intro: '點兩個不同的格點，每一點都要是方程式的解；兩點連起來就是它的圖形。',
   hint: '找兩個解：例如先令 x = 0 算 y，再令 y = 0 算 x（算不出整數就換別的 x）。',
+  hints(t, ctx = {}) {
+    const s = nextSolution(line2, t, ctx.picks);
+    return solHints(t.line, `圖上圈出的 ${pt(s)} 是一個解（代入：${evalText(t.line, s)}），再找另一個。`)
+      .map((h, i) => (i === 0 ? '找兩個解：例如先令 x = 0 算 y，再令 y = 0 算 x（算不出整數就換別的 x）。' : h));
+  },
   make(rng) { const L = stdLine(rng, 3); return { prompt: `點兩個格點，畫出 ${lineText(L, 'std')} 的圖形`, line: L, show: { points: [] } }; },
   check: (t, p) => solutionCheck(t.line, p),
   solve: (t) => latticeOn(t.line).slice(0, 2),
@@ -5163,6 +5299,9 @@ const hv = {
   id: 'hv', title: '水平線與鉛垂線', type: 'twopoint', tasks: 4,
   intro: '點兩個格點，畫出指定的水平線或鉛垂線。',
   hint: 'x = h 上每一點的 x 都是 h（鉛垂線）；y = h 上每一點的 y 都是 h（水平線）。',
+  hints: (t, ctx = {}) => ['x = h 上每一點的 x 都是 h（鉛垂線）；y = h 上每一點的 y 都是 h（水平線）。',
+    `${t.axis} = ${num(t.h)}：每一點的 ${t.axis} 都是 ${num(t.h)}，另一個坐標是多少都可以；這條線是${t.axis === 'x' ? '直的' : '橫的'}。`,
+    `圖上圈出的 ${pt(nextSolution(hv, t, ctx.picks))} 在這條線上，再找另一個。`],
   make(rng) {
     const axis = rng() < 0.5 ? 'x' : 'y', h = nonzero(rng, -4, 4);
     const L = axis === 'x' ? vline(h) : hline(h);
@@ -5185,32 +5324,90 @@ const hv = {
   },
 };
 
-// 直線選項：正解 y = mx + k，加上斜率變號、常數項錯、x 與 y 對調三種誘答
+// 水平線或鉛垂線的四選一。mode 'graph'：看圖上的線選（第四個誘答是差一格）；
+// mode 'points'：兩點同 x 或同 y 求方程式（第四個誘答是硬套 y = mx + k）
+function hvChoiceTask(rng, axis, mode) {
+  const h = nonzero(rng, -4, 4), other = axis === 'x' ? 'y' : 'x';
+  const L = axis === 'x' ? vline(h) : hline(h);
+  const [A, B] = shuffle(latticeOn(L), rng).slice(0, 2).sort((p, q) => p.x - q.x || p.y - q.y);
+  const kind = axis === 'x' ? '鉛垂線（直的）' : '水平線（橫的）';
+  const mk = (ax, v) => (ax === 'x' ? vline(v) : hline(v));
+  const right = `${axis} = ${num(h)}`;
+  const options = [
+    { text: right, err: null, line: L, why: `對！${pt(A)}、${pt(B)} 的 ${axis} 都是 ${num(h)}，這條線是${kind}。` },
+    { text: `${other} = ${num(h)}`, err: 'hv_swap', line: mk(other, h), why: `${other} = ${num(h)} 是${axis === 'x' ? '水平線' : '鉛垂線'}。這條線上每一點的 ${axis} 都是 ${num(h)}，例如 ${pt(A)}，所以要寫 ${right}。` },
+    { text: `${axis} = ${num(-h)}`, err: 'hv_sign', line: mk(axis, -h), why: `${pt(A)} 的 ${axis} 是 ${num(h)}，不是 ${num(-h)}：線在原點的${axis === 'x' ? (h > 0 ? '右' : '左') + '邊' : (h > 0 ? '上' : '下') + '方'}。` },
+  ];
+  if (mode === 'graph') {
+    const off = h + Math.sign(h);
+    options.push({ text: `${axis} = ${num(off)}`, err: 'hv_off_by_one', line: mk(axis, off), why: `數格子差了一格：線經過 ${pt(A)}，${axis} 是 ${num(h)}，不是 ${num(off)}。` });
+  } else {
+    const F = slopeLine(1, A.y - A.x), miss = onLine(F, A) ? B : A;
+    options.push({ text: lineText(F), err: 'forced_slope', line: F,
+      why: `A、B 的 ${axis} 一樣，連起來是${kind}，不能寫成 y = mx + k。代入 ${pt(miss)}：${subText(F, miss)}。` });
+  }
+  return { axis, h, line: L, A, B, options: shuffle(options, rng) };
+}
+const hvRead = {
+  id: 'hv_read', title: '看圖選水平線與鉛垂線', type: 'choice', tasks: 5,
+  intro: '看圖上的水平線或鉛垂線，選出它的方程式。',
+  hint: 'x = h 是鉛垂線（直的），y = h 是水平線（橫的）。',
+  hints: (t) => ['x = h 是鉛垂線（直的），y = h 是水平線（橫的）。',
+    `圖上的線經過 ${pt(t.A)} 和 ${pt(t.B)}：兩點哪一個坐標一樣？那個坐標就是方程式的左邊。`, STRIKE],
+  make(rng) {
+    const s = hvChoiceTask(rng, rng() < 0.5 ? 'x' : 'y', 'graph');
+    return { ...s, prompt: '圖上這條線的方程式是？', show: { points: [{ ...s.A }, { ...s.B }], lines: [{ line: s.line }] } };
+  },
+  check: choiceCheck,
+  solve: (t) => t.options.findIndex((o) => !o.err),
+  wrong: choiceWrong,
+};
+
+// 直線選項：正解 y = mx + k，加上斜率變號、常數項錯、x 與 y 對調三種誘答。
+// y = −x + k 和 y = x 時「x、y 對調」寫出來是同一條線，改用常數項差 1 當第三個誘答，題目照出。
+// y = x + k（k ≠ 0）時對調得 y = x − k，和「常數項變號」撞線，常數項誘答改成差 1。四個選項一定是四條不同的線。
 const swapText = (m, k) => `x = ${m === 1 ? '' : m === -1 ? '−' : num(m)}y${k === 0 ? '' : k < 0 ? ` − ${-k}` : ` + ${k}`}`;
+const slopeSub = (m, k, p) => `${pt(p)}：y = ${mxk(m, k, p.x)}`;
 function slopeTask(rng) {
   for (;;) {
     const m = pick(rng, [-3, -2, -1, 1, 2, 3]), k = randInt(rng, -4, 4);
-    // y = −x + k 和 x = −y + k 是同一條線（y = x 也一樣），「x、y 對調」的誘答會變成另一個正解，排除
-    if (m === -1 || (m === 1 && k === 0)) continue;
     const pts = latticeOn(slopeLine(m, k));
     if (pts.length < 2) continue;
     const [A, B] = shuffle(pts, rng).slice(0, 2).sort((p, q) => p.x - q.x);
-    const k2 = k !== 0 ? -k : pick(rng, [-1, 1]);
-    const right = lineText(slopeLine(m, k));
-    const options = shuffle([
-      { text: right, err: null, line: slopeLine(m, k), why: `對！A、B 代入 ${right} 都成立。` },
-      { text: lineText(slopeLine(-m, k)), err: 'slope_sign', line: slopeLine(-m, k), why: `${lineText(slopeLine(-m, k))} 的傾斜方向相反：從 A 到 B，x 變大時 y 是${m > 0 ? '變大' : '變小'}。` },
+    const SW = { a: 1, b: -m, c: k }, swapIsRight = sameLine(SW, slopeLine(m, k));
+    let k2 = k !== 0 ? -k : pick(rng, [-1, 1]);
+    if (!swapIsRight && sameLine(slopeLine(m, k2), SW)) k2 = [k + 1, k - 1].find((v) => !sameLine(slopeLine(m, v), SW));
+    const L = slopeLine(m, k), right = lineText(L);
+    const options = [
+      { text: right, err: null, line: L, why: `對！${slopeSub(m, k, A)}；${slopeSub(m, k, B)}，兩點都在線上。` },
+      { text: lineText(slopeLine(-m, k)), err: 'slope_sign', line: slopeLine(-m, k), why: `${lineText(slopeLine(-m, k))} 的傾斜方向相反：x 從 ${num(A.x)} 變到 ${num(B.x)}，y 從 ${num(A.y)} ${m > 0 ? '變大' : '變小'}到 ${num(B.y)}。` },
       { text: lineText(slopeLine(m, k2)), err: 'intercept_error', line: slopeLine(m, k2), why: `${lineText(slopeLine(m, k2))} 的常數項不對：代入 x = 0，直線和 y 軸交在 (0, ${num(k)})。` },
-      { text: swapText(m, k), err: 'xy_swap', line: { a: 1, b: -m, c: k }, why: `${swapText(m, k)} 把 x、y 寫反了：代入 A${pt(A)} 試試看。` },
-    ], rng);
-    return { m, k, line: slopeLine(m, k), A, B, options };
+    ];
+    if (swapIsRight) {
+      const k3 = [k + 1, k - 1].find((v) => v !== k2);
+      options.push({ text: lineText(slopeLine(m, k3)), err: 'intercept_error', line: slopeLine(m, k3), why: `${lineText(slopeLine(m, k3))} 的常數項差了 1：${slopeSub(m, k3, A)}，不是 ${num(A.y)}。` });
+    } else {
+      const F = onLine(SW, A) ? B : A;
+      options.push({ text: swapText(m, k), err: 'xy_swap', line: SW, why: `${swapText(m, k)} 把 x、y 寫反了：${pt(F)} 的 y = ${num(F.y)} 代進去，x = ${mxk(m, k, F.y)}，不是 ${num(F.x)}。` });
+    }
+    return { m, k, line: L, A, B, options: shuffle(options, rng) };
   }
 }
+const slopeHint2 = (t) => (t.axis
+  ? `${pt(t.A)} 和 ${pt(t.B)} 的 ${t.axis} 一樣都是 ${num(t.h)}：連線是${t.axis === 'x' ? '鉛垂線' : '水平線'}，方程式只有一個字母。`
+  : `從 ${pt(t.A)} 到 ${pt(t.B)}：x 增加 ${t.B.x - t.A.x}，y ${t.B.y >= t.A.y ? '增加' : '減少'} ${Math.abs(t.B.y - t.A.y)}，斜率 m = ${num(t.m)}；再用一個點算 k。`);
 const twoPoints = {
   id: 'two_points', title: '兩點求方程式', type: 'choice', tasks: 5,
   intro: '一條直線通過 A、B 兩點，選出它的方程式。',
   hint: '把 A、B 的坐標代進每個選項，兩點都成立的才是答案。',
-  make(rng) { const s = slopeTask(rng); return { ...s, prompt: `直線通過 A${pt(s.A)} 和 B${pt(s.B)}，方程式是？`, show: { points: [{ ...s.A, label: 'A' }, { ...s.B, label: 'B' }] } }; },
+  hints: (t) => ['把 A、B 的坐標代進每個選項，兩點都成立的才是答案。', slopeHint2(t), STRIKE],
+  // 一局五題裡穿插一題兩點同 x 或同 y（正解是 x = h 或 y = h）
+  plan: (rng) => shuffle(['slope', 'slope', 'slope', 'slope', 'hv'], rng),
+  make(rng, variant) {
+    const v = variant || (rng() < 0.2 ? 'hv' : 'slope');
+    const s = v === 'hv' ? hvChoiceTask(rng, rng() < 0.5 ? 'x' : 'y', 'points') : slopeTask(rng);
+    return { ...s, prompt: `直線通過 A${pt(s.A)} 和 B${pt(s.B)}，方程式是？`, show: { points: [{ ...s.A, label: 'A' }, { ...s.B, label: 'B' }] } };
+  },
   check: choiceCheck,
   solve: (t) => t.options.findIndex((o) => !o.err),
   wrong: choiceWrong,
@@ -5219,6 +5416,7 @@ const guessEq = {
   id: 'guess_eq', title: '看圖猜方程式', type: 'choice', tasks: 5,
   intro: '看圖上的直線，選出它的方程式。',
   hint: '從圖上讀出直線經過的兩個格點，代進選項檢查。',
+  hints: (t) => ['從圖上讀出直線經過的兩個格點，代進選項檢查。', `圖上標出的兩點是 ${pt(t.A)} 和 ${pt(t.B)}。${slopeHint2(t)}`, STRIKE],
   make(rng) { const s = slopeTask(rng); return { ...s, prompt: '圖上這條直線的方程式是？', show: { points: [{ ...s.A }, { ...s.B }], lines: [{ line: s.line }] } }; },
   check: choiceCheck,
   solve: (t) => t.options.findIndex((o) => !o.err),
@@ -5229,6 +5427,8 @@ const intersection = {
   id: 'intersection', title: '聯立方程式的交點', type: 'point', tasks: 4,
   intro: '點出兩條直線的交點（交點就是聯立方程式的解）。',
   hint: '交點要同時滿足兩條方程式。看提示會把兩條線畫出來。',
+  hints: (t) => ['交點要同時滿足兩條方程式。看提示會把兩條線畫出來。',
+    `${lineText(t.lines[0])} 和 ${lineText(t.lines[1])} 的 y 要一樣：讓兩邊相等，先解出 x。`, markText(t.target)],
   make(rng) {
     for (;;) {
       const P = { x: randInt(rng, -4, 4), y: randInt(rng, -4, 4) };
@@ -5243,9 +5443,9 @@ const intersection = {
   check(t, p) {
     const [L1, L2] = t.lines;
     const on1 = onLine(L1, p), on2 = onLine(L2, p);
-    if (on1 && on2) return ok(`對！${pt(p)} 同時在兩條線上。`);
+    if (on1 && on2) return ok(`對！${pt(p)} 同時在兩條線上：${subText(L1, p)}；${subText(L2, p)}。`);
     if (onLine(L1, swap(p)) && onLine(L2, swap(p))) return bad('xy_swap', `${pt(p)} 把 x、y 對調了；交點是 ${pt(swap(p))}。`);
-    if (on1 || on2) return bad('one_line_only', `${pt(p)} 只在 ${lineText(on1 ? L1 : L2)} 上，代入另一條不成立。`);
+    if (on1 || on2) return bad('one_line_only', `${pt(p)} 只在 ${lineText(on1 ? L1 : L2)} 上。代入另一條：${subText(on1 ? L2 : L1, p)}。`);
     return bad('not_intersection', `${pt(p)} 代入兩條方程式都不成立。`);
   },
   solve: (t) => t.target,
@@ -5262,10 +5462,56 @@ const intersection = {
   },
 };
 
+// 軸交點：給 ax + by = c，點出它和 x 軸（或 y 軸）的交點；兩個截距都是盤面內的整數、而且不相等
+function axisLine(rng) {
+  for (;;) {
+    const p = nonzero(rng, -4, 4), q = nonzero(rng, -4, 4);
+    if (p === q) continue;                          // 相等時「對調」和「兩軸搞反」會是同一個點
+    let a = q, b = p, c = p * q;                    // 通過 (p, 0) 和 (0, q)：q·x + p·y = p·q
+    const g = gcd(gcd(Math.abs(a), Math.abs(b)), Math.abs(c));
+    a /= g; b /= g; c /= g;
+    if (a < 0) { a = -a; b = -b; c = -c; }
+    return { L: { a, b, c }, X: { x: p, y: 0 }, Y: { x: 0, y: q } };
+  }
+}
+const gcd = (m, n) => (n ? gcd(n, m % n) : m);
+const axisCross = {
+  id: 'axis_cross', title: '直線和兩軸的交點', type: 'point', tasks: 5,
+  intro: '點出直線和指定坐標軸的交點，按「確定」。',
+  hint: '和 x 軸的交點 y 一定是 0；和 y 軸的交點 x 一定是 0。',
+  hints: (t) => ['和 x 軸的交點 y 一定是 0；和 y 軸的交點 x 一定是 0。',
+    `令 ${t.axis === 'x' ? 'y' : 'x'} = 0 代進 ${lineText(t.line, 'std')}，解出 ${t.axis}。`, markText(t.target)],
+  make(rng) {
+    const { L, X, Y } = axisLine(rng);
+    const axis = rng() < 0.5 ? 'x' : 'y';
+    return { prompt: `點出 ${lineText(L, 'std')} 和 ${axis} 軸的交點`, line: L, axis, target: axis === 'x' ? X : Y, other: axis === 'x' ? Y : X, show: { points: [] } };
+  },
+  check(t, p) {
+    if (samePt(p, t.target)) return ok(`對！${pt(p)} 在 ${t.axis} 軸上，${subText(t.line, p)}，成立。`);
+    const zero = t.axis === 'x' ? 'y' : 'x';
+    if (samePt(p, t.other)) return bad('axis_cross_swap', `${pt(p)} 是直線和 ${zero} 軸的交點。和 ${t.axis} 軸的交點要令 ${zero} = 0。`);
+    if (samePt(p, swap(t.target))) return bad('xy_swap', `${pt(p)} 把 x、y 對調了：在 ${t.axis} 軸上的點，${zero} 坐標是 0。`);
+    if (onLine(t.line, p)) return bad('not_on_axis', `${pt(p)} 在直線上，但 ${zero} 不是 0，不在 ${t.axis} 軸上。`);
+    return bad('not_on_line', `${pt(p)} 不在直線上：${subText(t.line, p)}。`);
+  },
+  solve: (t) => t.target,
+  wrong(t) {
+    const out = [{ answer: t.other, err: 'axis_cross_swap' }, { answer: swap(t.target), err: 'xy_swap' }];
+    const on = firstOther(latticeOn(t.line), (p) => p.x !== 0 && p.y !== 0);
+    if (on) out.push({ answer: on, err: 'not_on_axis' });
+    const off = firstOther(lattice(), (p) => !onLine(t.line, p) && !samePt(p, swap(t.target)));
+    if (off) out.push({ answer: off, err: 'not_on_line' });
+    return out;
+  },
+};
+
 const match = {
   id: 'match', title: '解對配對', type: 'match', tasks: 2,
   intro: '先點一個方程式，再點它的解（圖上的 A、B、C）。三組都配好就過關。',
   hint: '把點的坐標代進方程式，左右相等才配得起來。',
+  hints: (t) => ['把點的坐標代進方程式，左右相等才配得起來。',
+    `例如 ${lineText(t.eqs[0])}：把 A、B、C 的 x 代進去，算出的 y 要和那個點的 y 一樣。`,
+    '圖上圈出的點，就是目前選的方程式（沒選就是第一個還沒配好的）的解。'],
   make(rng) {
     for (;;) {
       const P = [];
@@ -5273,6 +5519,8 @@ const match = {
       const L = P.map((p) => { const m = pick(rng, [-2, -1, 1, 2]); return slopeLine(m, p.y - m * p.x); });
       if (L.some((l) => Math.abs(l.c) > 9)) continue;
       if (L.some((l, i) => P.some((p, j) => i !== j && onLine(l, p)))) continue;
+      // 至少要有一組「x、y 對調就成立」的錯配，誤解 xy_swap 才點得出來
+      if (!L.some((l, i) => P.some((p, j) => i !== j && onLine(l, swap(p))))) continue;
       const labels = shuffle(['A', 'B', 'C'], rng);
       const points = P.map((p, i) => ({ ...p, label: labels[i], eq: i }));
       return { prompt: '方程式和它的解配成對', eqs: L, points, show: { points: points.map((p) => ({ x: p.x, y: p.y, label: p.label })) } };
@@ -5282,18 +5530,36 @@ const match = {
     const L = t.eqs[ans.eq], p = t.points[ans.point];
     if (!L || !p) return bad('other', '先選方程式，再點一個點');
     if (onLine(L, p)) return ok(`對！${p.label}${pt(p)} 代入 ${lineText(L)} 成立。`);
-    if (onLine(L, swap(p))) return bad('xy_swap', `${p.label}${pt(p)} 代入不成立；你可能把 x、y 對調了。`);
-    return bad('not_solution', `${p.label}${pt(p)} 代入 ${lineText(L)}：${evalText(L, p)}，不等於 ${num(L.c)}。`);
+    if (onLine(L, swap(p))) return bad('xy_swap', `${p.label}${pt(p)} 代入不成立；把 x、y 對調的 ${pt(swap(p))} 才成立：${subText(L, swap(p))}。`);
+    return bad('not_solution', `${p.label}${pt(p)} 不是 ${lineText(L)} 的解：${subText(L, p)}。`);
   },
   solve: (t) => t.eqs.map((_, i) => ({ eq: i, point: t.points.findIndex((p) => p.eq === i) })),
-  wrong: (t) => t.eqs.map((_, i) => ({ answer: { eq: i, point: t.points.findIndex((p) => p.eq !== i) }, err: null }))
-    .map((w) => ({ ...w, err: match.check(t, w.answer).err })),
+  wrong(t) {
+    const out = t.eqs.map((_, i) => ({ answer: { eq: i, point: t.points.findIndex((p) => p.eq !== i) }, err: null }))
+      .map((w) => ({ ...w, err: match.check(t, w.answer).err }));
+    if (!out.some((w) => w.err === 'xy_swap')) {
+      for (const [i] of t.eqs.entries()) {
+        const j = t.points.findIndex((p) => p.eq !== i && match.check(t, { eq: i, point: t.points.indexOf(p) }).err === 'xy_swap');
+        if (j >= 0) { out.push({ answer: { eq: i, point: j }, err: 'xy_swap' }); break; }
+      }
+    }
+    if (!out.some((w) => w.err === 'not_solution')) {
+      for (const [i] of t.eqs.entries()) {
+        const j = t.points.findIndex((p) => match.check(t, { eq: i, point: t.points.indexOf(p) }).err === 'not_solution');
+        if (j >= 0) { out.push({ answer: { eq: i, point: j }, err: 'not_solution' }); break; }
+      }
+    }
+    return out;
+  },
 };
 
 const battle = {
   id: 'battle', title: '座標軍艦棋', type: 'battle', tasks: 1,
   intro: '電腦藏了 3 艘船（3、2、2 格）。先點想打的格子，再輸入它的坐標開火；也可以用方程式攻擊一整條斜線（限 3 次）。',
   hint: '輸入的坐標要和你點的格子一樣才會開火。方程式 y = mx + k 的 m 不能是 0。',
+  hints: () => ['輸入的坐標要和你點的格子一樣才會開火。方程式 y = mx + k 的 m 不能是 0。',
+    '從原點數：格子在右邊 x 是正的、在左邊是負的；在上面 y 是正的、在下面是負的。括號裡先寫 x。',
+    '點一個格子，圖上會從它畫兩條虛線到兩軸：碰到 x 軸的數字是 x，碰到 y 軸的數字是 y。'],
   make: (rng) => ({ prompt: '找出並擊沉 3 艘船', battle: newBattle(rng), show: { points: [] } }),
   check(t, { intended, entered }) {
     const err = diagnoseCoord(intended, entered);
@@ -5306,8 +5572,28 @@ const battle = {
   wrong: () => [
     { answer: { intended: { x: 2, y: 3 }, entered: { x: 3, y: 2 } }, err: 'xy_swap' },
     { answer: { intended: { x: 2, y: 3 }, entered: { x: -2, y: 3 } }, err: 'x_sign' },
+    { answer: { intended: { x: 2, y: 3 }, entered: { x: 2, y: -3 } }, err: 'y_sign' },
+    { answer: { intended: { x: 2, y: 3 }, entered: { x: -2, y: -3 } }, err: 'both_sign' },
     { answer: { intended: { x: 2, y: 3 }, entered: { x: 4, y: 1 } }, err: 'coord_mismatch' },
   ],
+};
+
+// 綜合複習：每題從前面幾關抽一種（一局先排好，各一題），不計時；check／solve／wrong 轉交原關
+const MIX = ['plot', 'quadrant', 'solution', 'hv_read', 'axis_cross', 'guess_eq'];
+const mixed = {
+  id: 'mixed', title: '綜合複習（不計時）', type: 'mixed', tasks: MIX.length,
+  intro: '前面幾關的題目混在一起，一題一種，不計時。',
+  hint: '先看這一題要你做什麼：點一個點，還是選一個答案。',
+  hints: (t, ctx) => hintsOf(getLevel(t.sub), t, ctx),
+  plan: (rng) => shuffle(MIX, rng),
+  make(rng, sub) {
+    const L = getLevel(sub || pick(rng, MIX));
+    const t = L.make(rng);
+    return { ...t, sub: L.id, type: L.type, prompt: `【${L.title}】${t.prompt}` };
+  },
+  check: (t, a) => getLevel(t.sub).check(t, a),
+  solve: (t) => getLevel(t.sub).solve(t),
+  wrong: (t) => getLevel(t.sub).wrong(t),
 };
 
 // ---------- 九下 二次函數（F-9-2：開口、頂點、對稱軸；平移） ----------
@@ -5324,6 +5610,8 @@ const qVertex = {
   id: 'q_vertex', group: 'quadratic', title: '找頂點', type: 'point', tasks: 5,
   intro: '在坐標平面上點出二次函數圖形的頂點，按「確定」。',
   hint: 'y = a(x − h)² + k 的頂點是 (h, k)：括號裡是「減 h」，所以 (x − 3)² 的 h 是 3，(x + 3)² 的 h 是 −3。',
+  hints: (t) => ['y = a(x − h)² + k 的頂點是 (h, k)：括號裡是「減 h」，所以 (x − 3)² 的 h 是 3，(x + 3)² 的 h 是 −3。',
+    `${quadText(t.parab)}：x = ${num(t.parab.h)} 時括號是 0；後面的常數是 ${num(t.parab.k)}。`, markText(t.target)],
   make(rng) {
     const P = vertexTask(rng);
     return { prompt: `點出 ${quadText(P)} 的頂點`, target: vertexPt(P), parab: P, show: { points: [], curves: [{ parab: P }], curvesOnDone: true } };
@@ -5352,6 +5640,8 @@ const qAxis = {
   id: 'q_axis', group: 'quadratic', title: '對稱軸', type: 'choice', tasks: 5,
   intro: '選出二次函數圖形的對稱軸。按「提示」會把圖形畫出來。',
   hint: 'y = ax² + bx + c 的對稱軸是 x = −b ÷ 2a；也可以配方成 y = a(x − h)² + k，對稱軸是 x = h。',
+  hints: (t) => { const G = generalCoef(t.parab); return ['y = ax² + bx + c 的對稱軸是 x = −b ÷ 2a；也可以配方成 y = a(x − h)² + k，對稱軸是 x = h。',
+    `這一題 a = ${num(G.a)}、b = ${num(G.b)}：先算 2a = ${num(2 * G.a)}，再算 −b ÷ 2a。`, STRIKE]; },
   make(rng) {
     const P = parabola(pick(rng, A_CHOICES), nonzero(rng, -3, 3), randInt(rng, -4, 4));
     const G = generalCoef(P), h = P.h;
@@ -5373,6 +5663,8 @@ const qGraph = {
   id: 'q_graph', group: 'quadratic', title: '開口方向與大小', type: 'choice', tasks: 5,
   intro: '看圖上的拋物線，選出它的函數。注意開口向上還是向下、寬還是窄。',
   hint: 'a > 0 開口向上、a < 0 開口向下；|a| 越大開口越窄。從頂點往右走 1 格，y 變化了 a。',
+  hints: (t) => ['a > 0 開口向上、a < 0 開口向下；|a| 越大開口越窄。從頂點往右走 1 格，y 變化了 a。',
+    `頂點是 (${num(t.parab.h)}, ${num(t.parab.k)})；從頂點往右 1 格，圖上的點 y 是 ${num(t.parab.k + t.parab.a)}。`, STRIKE],
   make(rng) {
     const P = parabola(pick(rng, A_CHOICES), nonzero(rng, -3, 3), randInt(rng, -3, 3));
     const w = Math.sign(P.a) * (3 - Math.abs(P.a));
@@ -5395,6 +5687,8 @@ const qShift = {
   id: 'q_shift', group: 'quadratic', title: '圖形平移', type: 'choice', tasks: 5,
   intro: '把拋物線平移，選出平移後的函數。',
   hint: '向右平移 h 單位：x 換成 (x − h)；向上平移 k 單位：整個函數加 k。頂點跟著從 (0, 0) 搬到 (h, k)。',
+  hints: (t) => ['向右平移 h 單位：x 換成 (x − h)；向上平移 k 單位：整個函數加 k。頂點跟著從 (0, 0) 搬到 (h, k)。',
+    `這一題頂點從 (0, 0) 搬到 (${num(t.parab.h)}, ${num(t.parab.k)})：x = ${num(t.parab.h)} 時括號要是 0。`, STRIKE],
   make(rng) {
     for (;;) {
       const a = pick(rng, A_CHOICES), dx = nonzero(rng, -4, 4), dy = nonzero(rng, -4, 4);
@@ -5417,7 +5711,7 @@ const qShift = {
   wrong: choiceWrong,
 };
 
-export const LEVELS = [plot, read, quadrant, solution, line2, hv, twoPoints, intersection, guessEq, match, battle,
+export const LEVELS = [plot, read, quadrant, solution, line2, hv, hvRead, twoPoints, intersection, axisCross, guessEq, match, battle, mixed,
   qVertex, qAxis, qGraph, qShift];
 export const DEFAULT_LEVEL = LEVELS[0].id;
 export const getLevel = (id) => LEVELS.find((l) => l.id === id) || null;
@@ -11485,6 +11779,227 @@ test('計分：錯一列 −5、提示 −10，最低 40', () => {
 });
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_CIPHER_QUEST_ENGINE_TEST_MJS_B13594FEC7
 
+# math-practice-kit/assets/games/tests/coord-plane/coverage.test.mjs
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/tests/coord-plane/coverage.test.mjs")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/tests/coord-plane/coverage.test.mjs" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_COORD_PLANE_COVERAGE_TEST_MJS_6C3B772A64'
+// 坐標平面：題型涵蓋、三層提示、診斷句帶數字（2026-11-30 補：原點、看圖選水平／鉛垂線、兩點同 x 或同 y、
+// y = −x + k、軸交點、綜合複習、一局題目先排好、match 與軍艦棋的每個代碼都點得出來）
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mulberry32, quadrantOf, onLine, sameLine, latticeOn, inRange } from '../../site/games/coord-plane/engine.js';
+import { LEVELS, kinds, getLevel, hintsOf } from '../../site/games/coord-plane/content/index.js';
+
+const satisfies = (L, p) => L.a * p.x + L.b * p.y - L.c === 0;
+const typeOf = (level, t) => t.type || level.type;
+
+test('象限：選項有「原點」，隨機出題會出到原點，選錯回報各自的代碼', () => {
+  const q = getLevel('quadrant');
+  let origin = 0;
+  const errs = new Set();
+  for (let s = 1; s <= 400; s++) {
+    const t = q.make(mulberry32(s));
+    assert.ok(t.options.some((o) => o.text === '原點'), '少了「原點」選項');
+    assert.equal(t.options.length, 7);
+    if (quadrantOf(t.target) === 'origin') {
+      origin++;
+      for (const o of t.options.filter((x) => x.err)) {
+        errs.add(o.err);
+        assert.doesNotMatch(o.why, /x (正|負)、y (正|負)/, '原點的說明不能附正負號');
+      }
+    }
+  }
+  assert.ok(origin >= 5, `400 題只出了 ${origin} 次原點`);
+  assert.ok(errs.has('origin_axis') && errs.has('axis_point'), [...errs].join());
+});
+
+test('象限：一局先排好題目，七類（四象限、兩軸、原點）各一題', () => {
+  const q = getLevel('quadrant');
+  assert.equal(typeof q.plan, 'function');
+  for (let s = 1; s <= 50; s++) {
+    const plan = q.plan(mulberry32(s));
+    assert.equal(plan.length, q.tasks);
+    assert.deepEqual([...plan].sort(), ['I', 'II', 'III', 'IV', 'origin', 'x-axis', 'y-axis']);
+    plan.forEach((want, i) => assert.equal(quadrantOf(q.make(mulberry32(s * 31 + i), want).target), want));
+  }
+});
+
+test('看圖選水平線與鉛垂線：鉛垂、水平都會出，誘答有寫反、正負號、差一格', () => {
+  const L = getLevel('hv_read');
+  assert.ok(L, '沒有 hv_read 關');
+  const dir = new Set(), errs = new Set();
+  for (let s = 1; s <= 400; s++) {
+    const t = L.make(mulberry32(s));
+    dir.add(t.line.b === 0 ? 'v' : 'h');
+    assert.ok(t.line.a === 0 || t.line.b === 0, '不是水平或鉛垂線');
+    assert.equal(t.show.lines.length, 1);
+    for (const o of t.options) if (o.err) errs.add(o.err);
+  }
+  assert.deepEqual([...dir].sort(), ['h', 'v']);
+  for (const k of ['hv_swap', 'hv_sign', 'hv_off_by_one']) assert.ok(errs.has(k), `沒出現 ${k}`);
+});
+
+test('兩點求方程式、看圖猜方程式：y = −x + k 與 y = x 會出現', () => {
+  const slopes = new Set();
+  let yx = 0;
+  for (const id of ['two_points', 'guess_eq']) {
+    for (let s = 1; s <= 2000; s++) {
+      const t = getLevel(id).make(mulberry32(s), 'slope');
+      if (t.line.b !== 1) continue;
+      slopes.add(-t.line.a);
+      if (t.line.a === -1 && t.line.c === 0) yx++;
+    }
+  }
+  assert.ok(slopes.has(-1), `斜率只有 ${[...slopes]}`);
+  assert.ok(yx > 0, 'y = x 從沒出現');
+});
+
+test('兩點求方程式、看圖猜方程式：斜線題四個選項是四條不同的線，只有一個正解（y = x + k 時寫反和常數項錯不能撞線）', () => {
+  let m1 = 0;
+  for (const id of ['two_points', 'guess_eq']) {
+    for (let s = 1; s <= 3000; s++) {
+      const t = getLevel(id).make(mulberry32(s), 'slope');
+      if (t.m === 1 && t.k !== 0) m1++;
+      const lines = t.options.map((o) => o.line);
+      for (let i = 0; i < lines.length; i++) {
+        for (let j = i + 1; j < lines.length; j++) {
+          assert.ok(!sameLine(lines[i], lines[j]), `${id} seed ${s}：${t.options[i].text} 和 ${t.options[j].text} 是同一條線`);
+        }
+      }
+      assert.equal(t.options.filter((o) => !o.err).length, 1);
+      for (const o of t.options.filter((x) => x.err)) {
+        assert.ok(!(onLine(o.line, t.A) && onLine(o.line, t.B)), `${id} seed ${s} 誘答 ${o.text} 也通過 A、B`);
+      }
+    }
+  }
+  assert.ok(m1 > 0, 'y = x + k（k ≠ 0）從沒出現，測不到');
+});
+
+test('兩點求方程式：同 x 或同 y 的兩點，2000 題每題剛好一個正解，誘答有「硬套斜線式」', () => {
+  const L = getLevel('two_points');
+  const errs = new Set(), axes = new Set();
+  for (let s = 1; s <= 2000; s++) {
+    const t = L.make(mulberry32(s), 'hv');
+    assert.ok(t.A.x === t.B.x || t.A.y === t.B.y, `seed ${s} 兩點不同 x 也不同 y`);
+    assert.ok(inRange(t.A) && inRange(t.B));
+    assert.ok(satisfies(t.line, t.A) && satisfies(t.line, t.B));
+    axes.add(t.A.x === t.B.x ? 'x' : 'y');
+    const texts = t.options.map((o) => o.text);
+    assert.equal(new Set(texts).size, 4, `seed ${s} 選項重複：${texts}`);
+    assert.equal(t.options.filter((o) => !o.err).length, 1);
+    for (const o of t.options.filter((x) => x.err)) {
+      assert.ok(!(satisfies(o.line, t.A) && satisfies(o.line, t.B)), `seed ${s} 誘答 ${o.text} 也通過 A、B`);
+      errs.add(o.err);
+    }
+    for (const w of L.wrong(t)) assert.equal(L.check(t, w.answer).err, w.err);
+  }
+  assert.deepEqual([...axes].sort(), ['x', 'y']);
+  for (const k of ['hv_swap', 'forced_slope', 'hv_sign']) assert.ok(errs.has(k), `沒出現 ${k}`);
+});
+
+test('兩點求方程式：一局先排好，五題裡有一題同 x 或同 y', () => {
+  const L = getLevel('two_points');
+  for (let s = 1; s <= 30; s++) {
+    const plan = L.plan(mulberry32(s));
+    assert.equal(plan.length, L.tasks);
+    assert.equal(plan.filter((v) => v === 'hv').length, 1);
+  }
+});
+
+test('診斷句帶這一題的數字：兩點求方程式、看圖猜方程式、交點', () => {
+  for (const id of ['two_points', 'guess_eq']) {
+    for (let s = 1; s <= 200; s++) {
+      const t = getLevel(id).make(mulberry32(s), 'slope');
+      const right = t.options.find((o) => !o.err);
+      for (const P of [t.A, t.B]) assert.ok(right.why.includes(`= ${String(P.y).replace('-', '−')}`), `${id} seed ${s} 答對的說明沒有寫出代入結果：${right.why}`);
+      const sw = t.options.find((o) => o.err === 'xy_swap');
+      if (sw) assert.match(sw.why, /=\s*−?\d+/, `xy_swap 說明沒有算式：${sw.why}`);
+    }
+  }
+  const I = getLevel('intersection');
+  for (let s = 1; s <= 200; s++) {
+    const t = I.make(mulberry32(s));
+    const val = (L, p) => String(L.c - L.a * p.x).replace('-', '−');   // 兩條都是 y = mx + k（b = 1）
+    const okMsg = I.check(t, t.target).msg;
+    for (const L of t.lines) assert.ok(okMsg.includes(val(L, t.target)) && okMsg.includes('代入') || L.a === 0, `交點答對沒有寫出代入結果：${okMsg}`);
+    for (const w of I.wrong(t).filter((x) => x.err === 'one_line_only')) {
+      const msg = I.check(t, w.answer).msg;
+      const off = t.lines.find((L) => L.a * w.answer.x + L.b * w.answer.y !== L.c);
+      assert.ok(msg.includes('代入另一條') && msg.includes(val(off, w.answer)), `只在一條線上的說明沒有寫出代入另一條的結果：${msg}`);
+    }
+  }
+});
+
+test('解對配對：每一題都點得出 xy_swap；軍艦棋的 y_sign、both_sign 也點得出', () => {
+  const M = getLevel('match');
+  for (let s = 1; s <= 200; s++) {
+    const t = M.make(mulberry32(s));
+    const ws = M.wrong(t);
+    assert.ok(ws.some((w) => w.err === 'xy_swap'), `seed ${s} match 點不出 xy_swap`);
+    assert.ok(ws.some((w) => w.err === 'not_solution'));
+  }
+  const B = getLevel('battle');
+  const errs = new Set(B.wrong(B.make(mulberry32(1))).map((w) => w.err));
+  for (const k of ['xy_swap', 'x_sign', 'y_sign', 'both_sign', 'coord_mismatch']) assert.ok(errs.has(k), `軍艦棋點不出 ${k}`);
+});
+
+test('軸交點：點出直線和 x 軸或 y 軸的交點', () => {
+  const L = getLevel('axis_cross');
+  assert.ok(L, '沒有 axis_cross 關');
+  const errs = new Set(), axes = new Set();
+  for (let s = 1; s <= 400; s++) {
+    const t = L.make(mulberry32(s));
+    axes.add(t.axis);
+    assert.ok(onLine(t.line, t.target));
+    assert.equal(t.axis === 'x' ? t.target.y : t.target.x, 0, '答案不在指定的軸上');
+    for (const w of L.wrong(t)) errs.add(w.err);
+  }
+  assert.deepEqual([...axes].sort(), ['x', 'y']);
+  for (const k of ['axis_cross_swap', 'xy_swap', 'not_on_axis', 'not_on_line']) assert.ok(errs.has(k), `沒出現 ${k}`);
+});
+
+test('綜合複習：一局六題各來自不同關，題型跟著換，check／solve／wrong 轉交原關', () => {
+  const X = getLevel('mixed');
+  assert.ok(X, '沒有 mixed 關');
+  const plan = X.plan(mulberry32(3));
+  assert.equal(plan.length, X.tasks);
+  assert.equal(new Set(plan).size, plan.length);
+  for (const [i, sub] of plan.entries()) {
+    const t = X.make(mulberry32(100 + i), sub);
+    assert.equal(t.sub, sub);
+    assert.equal(t.type, getLevel(sub).type);
+    const sol = X.solve(t);
+    assert.equal(X.check(t, Array.isArray(sol) ? sol[0] : sol).ok, true);
+    for (const w of X.wrong(t)) assert.equal(X.check(t, w.answer).err, w.err);
+  }
+});
+
+test('每一關都有三層提示（方向 → 關鍵關係 → 幾乎給答案），第二層以後帶這一題的內容', () => {
+  for (const level of LEVELS) {
+    for (let s = 1; s <= 30; s++) {
+      const t = level.make(mulberry32(s));
+      const hs = hintsOf(level, t);
+      assert.equal(hs.length, 3, `${level.id} 不是三層提示`);
+      for (const h of hs) assert.ok(typeof h === 'string' && h.length >= 8, `${level.id} 有一層提示是空的`);
+      assert.equal(new Set(hs).size, 3, `${level.id} 三層提示有重複`);
+    }
+  }
+  // 畫直線的第三層：標出的點一定是盤面內的解
+  const L2 = getLevel('line2');
+  for (let s = 1; s <= 200; s++) {
+    const t = L2.make(mulberry32(s));
+    const p = L2.solve(t)[0];
+    assert.ok(inRange(p) && onLine(t.line, p));
+    assert.ok(hintsOf(L2, t)[2].includes(`(${String(p.x).replace('-', '−')}, ${String(p.y).replace('-', '−')})`), '第三層沒有說出標出的解');
+  }
+});
+
+test('新代碼都有中文', () => {
+  for (const k of ['origin_axis', 'hv_sign', 'hv_off_by_one', 'forced_slope', 'axis_cross_swap', 'not_on_axis']) assert.ok(kinds[k], `${k} 沒有中文`);
+  assert.ok(sameLine({ a: 1, b: 1, c: 2 }, { a: 2, b: 2, c: 4 }));
+  assert.ok(latticeOn({ a: 0, b: 1, c: 2 }).length === 11);
+});
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_COORD_PLANE_COVERAGE_TEST_MJS_6C3B772A64
+
 # math-practice-kit/assets/games/tests/coord-plane/engine.test.mjs
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/tests/coord-plane/engine.test.mjs")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/tests/coord-plane/engine.test.mjs" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_COORD_PLANE_ENGINE_TEST_MJS_E1F7958D44'
@@ -11504,8 +12019,8 @@ const satisfies = (L, p) => L.a * p.x + L.b * p.y - L.c === 0;
 test('game id、範圍與關卡清單', () => {
   assert.match(GAME_ID, /^[a-z0-9-]{2,40}$/);
   assert.equal(RANGE, 5);
-  assert.deepEqual(LEVELS.map((l) => l.id), ['plot', 'read', 'quadrant', 'solution', 'line2', 'hv', 'two_points', 'intersection', 'guess_eq', 'match', 'battle',
-    'q_vertex', 'q_axis', 'q_graph', 'q_shift']);
+  assert.deepEqual(LEVELS.map((l) => l.id), ['plot', 'read', 'quadrant', 'solution', 'line2', 'hv', 'hv_read', 'two_points', 'intersection', 'axis_cross',
+    'guess_eq', 'match', 'battle', 'mixed', 'q_vertex', 'q_axis', 'q_graph', 'q_shift']);
   assert.ok(LEVELS.filter((l) => l.group === 'quadratic').length === 4);
   assert.equal(getLevel('nope'), null);
   assert.equal(kindLabel('xy_swap'), 'x、y 坐標對調');
@@ -11543,31 +12058,32 @@ for (const level of LEVELS) {
     const seen = new Set();
     for (let seed = 1; seed <= N; seed++) {
       const t = level.make(mulberry32(seed));
+      const type = t.type || level.type;
       assert.ok(t.prompt, '要有題目文字');
       for (const p of t.show?.points || []) assert.ok(inRange(p), `seed ${seed} 顯示的點超出盤面`);
-      if (level.type === 'choice') {
+      if (type === 'choice') {
         const texts = t.options.map((o) => o.text);
         assert.equal(new Set(texts).size, texts.length, `seed ${seed} 選項文字重複：${texts}`);
         assert.equal(t.options.filter((o) => !o.err).length, 1, `seed ${seed} 正解不是剛好一個`);
         for (const o of t.options) if (o.err) assert.ok(kinds[o.err], `代碼 ${o.err} 沒有中文`);
       }
-      if (level.type === 'point' || level.type === 'twopoint') {
-        const sol = level.type === 'point' ? [level.solve(t)] : level.solve(t);
+      if (type === 'point' || type === 'twopoint') {
+        const sol = type === 'point' ? [level.solve(t)] : level.solve(t);
         assert.ok(sol.length >= 1 && sol.every((p) => inRange(p)));
-        if (level.type === 'twopoint') assert.equal(sol.length, 2, `seed ${seed} 找不到兩個不同的解`);
+        if (type === 'twopoint') assert.equal(sol.length, 2, `seed ${seed} 找不到兩個不同的解`);
         for (const p of sol) assert.equal(level.check(t, p).ok, true, `seed ${seed} 正解 ${JSON.stringify(p)} 不被接受`);
         if (t.line) for (const p of sol) assert.ok(satisfies(t.line, p), '獨立驗算不成立');
         if (t.lines) for (const L of t.lines) assert.ok(satisfies(L, t.target), '交點不在兩條線上');
       }
-      if (level.type === 'choice') assert.equal(level.check(t, level.solve(t)).ok, true);
-      if (level.type === 'choice' && t.line) for (const p of [t.A, t.B]) assert.ok(satisfies(t.line, p), 'A、B 不在正解直線上');
-      if (level.type === 'choice' && t.line) for (const o of t.options.filter((x) => x.err)) assert.ok(!(satisfies(o.line, t.A) && satisfies(o.line, t.B)), `seed ${seed} 誘答 ${o.text} 也通過 A、B，等於第二個正解`);
-      if (level.type === 'match') {
+      if (type === 'choice') assert.equal(level.check(t, level.solve(t)).ok, true);
+      if (type === 'choice' && t.line) for (const p of [t.A, t.B]) assert.ok(satisfies(t.line, p), 'A、B 不在正解直線上');
+      if (type === 'choice' && t.line) for (const o of t.options.filter((x) => x.err)) assert.ok(!(satisfies(o.line, t.A) && satisfies(o.line, t.B)), `seed ${seed} 誘答 ${o.text} 也通過 A、B，等於第二個正解`);
+      if (type === 'match') {
         for (const a of level.solve(t)) assert.equal(level.check(t, a).ok, true);
         for (const [i, L] of t.eqs.entries()) assert.equal(t.points.filter((p) => satisfies(L, p)).length, 1, `seed ${seed} 方程式 ${i} 不是剛好配到一個點`);
       }
       for (const w of level.wrong(t)) {
-        const r = level.type === 'battle' ? level.check(t, w.answer) : level.check(t, w.answer);
+        const r = type === 'battle' ? level.check(t, w.answer) : level.check(t, w.answer);
         assert.equal(r.ok, false, `seed ${seed} 誘答 ${JSON.stringify(w.answer)} 竟然被接受`);
         assert.equal(r.err, w.err, `seed ${seed} 誘答預期 ${w.err}，實際 ${r.err}`);
         assert.ok(kinds[r.err], `代碼 ${r.err} 沒有中文`);
@@ -16463,7 +16979,7 @@ for fn in (q1, q2):
 - **幾何情境**（土地、建築、路線、容器）：用 `../math-concept-page/scripts/geometry_renderer.py <spec.json> <輸出資料夾>` 畫 SVG，再用 `../math-concept-page/scripts/svg_to_image.py in.svg out.png` 轉 PNG，寫進 `figure.path`。圖形種類見 `../math-concept-page/references/geometry.md`，要和題目數據同比例時指定頂點座標。
 - **數據**：用 `table`。
 - **其他**（氣氛插圖、照片感圖片）：不放。題目不靠圖也要讀得懂。
-- 題目寫「如圖」就一定要有 `figure`，腳本會檢查。
+- 題目寫「如圖」就一定要有 `figure`；沒有時 `make_exam_docx.py` 直接 ERROR、不寫檔。
 
 ### 9. 產出與驗收
 
@@ -16505,7 +17021,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/coord-plane.md" <<'AGEN
 
 ## 它在做什麼
 
-孩子直接在坐標平面上作答：點一下格點會出現圈圈（不顯示坐標，免得變成對答案），確認後按「確定」；選擇類關卡直接點選項。答錯時說出是哪一種誤解，並在圖上標出點錯的位置；同一題錯兩次會自動附上提示（不扣分）。不用拖曳，觸控與滑鼠都一樣。
+孩子直接在坐標平面上作答：點一下格點會出現圈圈（不顯示坐標，免得變成對答案），確認後按「確定」；選擇類關卡直接點選項。答錯時說出是哪一種誤解，並在圖上標出點錯的位置。每一關都有三層提示，按一次升一層：①方向 ②這一題的關鍵關係（帶這一題的數字）③幾乎給答案——點類關卡在盤面標出答案所在的直格線（答案在 y 軸上時改標橫格線），兩點類圈出一個還沒點過的解，配對圈出選中方程式的解，軍艦棋從選的格子畫虛線到兩軸，選擇類劃掉兩個錯的選項。同一題錯兩次會自動給第一層（不扣分；點格點、選選項、配對、軍艦棋都一樣，`check_game.py` 會實際點兩次錯的核對）；`hint` 事件記第幾層（`layer`）。不用拖曳，觸控與滑鼠都一樣。
 
 | 檔案（在 `assets/games/site/games/coord-plane/`） | 角色 |
 |---|---|
@@ -16519,17 +17035,22 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/coord-plane.md" <<'AGEN
 |---|---|---|---|
 | `plot` | 描點 | 點格點 | `xy_swap`、`x_sign`、`y_sign`、`both_sign`、`misplot` |
 | `read` | 讀坐標 | 四選一 | `xy_swap`、`x_sign`、`y_sign` |
-| `quadrant` | 象限判別 | 六個選項（四個象限＋兩軸） | `quadrant_order`、`x_sign`、`y_sign`、`both_sign`、`axis_point`、`axis_swap` |
+| `quadrant` | 象限判別 | 七個選項（四個象限、兩軸、原點）；一局 7 題先排好，七類各一題 | `quadrant_order`、`x_sign`、`y_sign`、`both_sign`、`axis_point`、`axis_swap`、`origin_axis` |
 | `solution` | 方程式的解 | 點一個解 | `not_solution`、`xy_swap` |
 | `line2` | 畫直線圖形 | 點兩個不同的解，逐點驗 | `not_solution`、`xy_swap` |
 | `hv` | 水平線與鉛垂線 | 點兩個格點 | `hv_swap`、`not_on_line` |
-| `two_points` | 兩點求方程式 | 四選一 | `slope_sign`、`intercept_error`、`xy_swap` |
+| `hv_read` | 看圖選水平線與鉛垂線 | 看圖上的 x = h 或 y = h，四選一 | `hv_swap`、`hv_sign`、`hv_off_by_one` |
+| `two_points` | 兩點求方程式 | 四選一；一局 5 題裡有 1 題兩點同 x 或同 y | 斜線：`slope_sign`、`intercept_error`、`xy_swap`；同 x／同 y：`hv_swap`、`hv_sign`、`forced_slope` |
 | `intersection` | 聯立方程式的交點 | 點交點（提示會畫出兩條線） | `one_line_only`、`not_intersection`、`xy_swap` |
+| `axis_cross` | 直線和兩軸的交點 | 給 ax + by = c，點出它和 x 軸（或 y 軸）的交點 | `axis_cross_swap`、`xy_swap`、`not_on_axis`、`not_on_line` |
 | `guess_eq` | 看圖猜方程式 | 四選一 | `slope_sign`、`intercept_error`、`xy_swap` |
-| `match` | 解對配對 | 點方程式，再點它的解 A／B／C | `not_solution`、`xy_swap` |
+| `match` | 解對配對 | 點方程式，再點它的解 A／B／C；每題都有一個「x、y 對調就成立」的陷阱點 | `not_solution`、`xy_swap` |
 | `battle` | 座標軍艦棋 | 先點想打的格子，再用 ± 鍵輸入它的坐標；或方程式攻擊 | `xy_swap`、`x_sign`、`y_sign`、`both_sign`、`coord_mismatch` |
+| `mixed` | 綜合複習（不計時） | 描點、象限、方程式的解、看圖選水平鉛垂線、軸交點、看圖猜方程式各一題，順序打亂 | 沿用各關的代碼 |
 
-以上 11 關對應七下第 2 章「直角坐標與二元一次方程式的圖形」，誤解可以先查：`python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --ch 2 --keyword 最常錯`。
+斜率 −1 的直線（y = −x + k）與 y = x 也會出：這時「x、y 對調」寫出來和正解是同一條線，第三個誘答改成常數項差 1。限時與連續答對加分刻意不做（分數不付給手速，計時練習用 `fluency-drill`）。
+
+以上 14 關對應七下第 2 章「直角坐標與二元一次方程式的圖形」，誤解可以先查：`python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --ch 2 --keyword 最常錯`。
 
 **九下 二次函數四關**（`group: 'quadratic'`，F-9-2、f-IV-3；這個版本的二次函數在九下 B6 第 1 章）：
 
@@ -16540,7 +17061,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/coord-plane.md" <<'AGEN
 | `q_graph` | 開口方向與大小 | 看圖（頂點與左右各一格的點）選函數 | `opening_sign`、`width_error`（\|a\| 越大越窄）、`h_sign` |
 | `q_shift` | 圖形平移 | y = ax² 向左右、上下平移，四選一；答對後畫出平移後的圖形 | `shift_h_sign`（向右 3 寫成 x + 3）、`shift_v_sign`、`shift_swap`（兩個平移量對調） |
 
-網址 `?level=<id>` 直接進某一關；`?group=quadratic` 讓開始畫面只列二次函數四關（`?group=linear` 只列七下 11 關）；不加就全部分組列出。二次函數的係數固定是整數、頂點在格點上、a 只用 ±1、±2，手機上的格子才看得出開口寬窄。
+網址 `?level=<id>` 直接進某一關；`?group=quadratic` 讓開始畫面只列二次函數四關（`?group=linear` 只列七下 14 關）；不加就全部分組列出。二次函數的係數固定是整數、頂點在格點上、a 只用 ±1、±2，手機上的格子才看得出開口寬窄。
 
 **座標軍艦棋**：電腦把 3 艘船（3、2、2 格）藏在格點上。坐標攻擊要先點想打的格子、再輸入那一格的坐標，兩者一致才開火；不一致時這一回合作廢，並診斷是 x、y 對調還是正負號錯。方程式攻擊輸入 `y = mx + k`（m 不能是 0，所以不能用水平或鉛垂線掃一整排），整條線上的格點一次打完，每局 3 次。分數＝100 減去超過 7 回合後每回合 4 分，最低 10。
 
@@ -16552,6 +17073,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/coord-plane.md" <<'AGEN
 const myLevel = {
   id: 'mirror', title: '對稱點', type: 'point', tasks: 5,       // type：point｜twopoint｜choice｜match｜battle
   intro: '點出 P 對 y 軸的對稱點。', hint: 'y 坐標不變，x 坐標變號。',
+  hints: (t) => ['方向', '這一題的關鍵關係（帶這一題的數字）', '幾乎給答案'],   // 選填，三層；沒寫就只有 hint 一層
   make(rng) { /* 只用 rng 出題 */ return { prompt, target, show: { points: [{ x, y, label: 'P' }] } }; },
   check(task, answer) { return { ok, err, msg }; },              // err 要登記在 kinds；msg 說明錯在哪
   solve(task) { /* 正解：point 回傳點、twopoint 回傳兩點、choice 回傳選項序號、match 回傳配對陣列 */ },
@@ -16559,6 +17081,9 @@ const myLevel = {
 };
 ```
 
+- 三層提示寫在 `hints(task)`：第一層是方向（通常就是 `hint`），第二層帶這一題的數字，第三層幾乎給答案；點類、兩點類、配對、軍艦棋的第三層由 `app.js` 在盤面標位置，選擇類由它劃掉兩個錯的選項，文字要和標的東西一致。
+- 一局要涵蓋固定幾類時加 `plan(rng)` 回傳每題的種類（長度等於 `tasks`），`make(rng, 種類)` 照著出；沒有 `plan` 時 `make(rng)` 自己抽，舊關卡不用改。
+- 一關裡每題題型不同時（像 `mixed`），題目物件自己帶 `type`，畫面與 `check_game.py` 都以題目的 `type` 為準。
 - `choice` 類：`make` 回傳 `options: [{ text, err, why }]`，正解的 `err` 是 `null`；用 `choiceCheck`、`choiceWrong` 就好。
 - 題目上要畫的東西放 `show.points`（可帶 `label`）、`show.lines`（`{ line, label }`）、`show.curves`（`{ parab: {a, h, k}, onDone? }`）；`show.linesOnHint: true` 表示直線按提示才畫，`curvesOnHint`／`curvesOnDone` 表示拋物線按提示或答對後才畫，單一條加 `onDone: true` 只在答對後出現。
 - 拋物線一律用頂點式 `parabola(a, h, k)`；`quadText` 寫成 y = 2(x − 3)² − 1，`generalCoef`／`generalText` 換成一般式，`diagnoseVertex` 診斷頂點點錯的方向。
@@ -16572,7 +17097,8 @@ const myLevel = {
 
 `tests/<代碼>/engine.test.mjs` 已經對每一關做：固定種子 400 題、顯示的點都在盤面內、選項文字不重複且正解剛好一個、正解一定被接受（點類用獨立的代入計算再驗一次）、`wrong()` 的每個答案都回報自己的代碼並附說明、所有登記的代碼至少觸發一次、軍艦棋的船不重疊且水平或鉛垂。新增一關時補上：
 
-- 誘答不可以是另一個正解。例如 `y = −x + k` 和 `x = −y + k` 是同一條線，「x、y 對調」的誘答在 m = −1（以及 y = x）時會變成第二個正解，所以出題時排除；測試會檢查每個誘答方程式沒有同時通過 A、B 兩點。
+- 誘答不可以是另一個正解。例如 `y = −x + k` 和 `x = −y + k` 是同一條線，「x、y 對調」的誘答在 m = −1（以及 y = x）時會變成第二個正解；出題時用 `sameLine` 偵測，換成別的誘答，不要整個跳過那種直線。測試會檢查每個誘答方程式沒有同時通過 A、B 兩點。
+- `tests/<代碼>/coverage.test.mjs` 另外驗：原點與七類象限、`hv_read`、同 x／同 y 的兩點題（2000 題每題剛好一個正解）、斜率 −1 會出現、診斷句帶這一題的數字、配對與軍艦棋每個代碼都點得出來、軸交點、綜合複習、每一關都有三層提示。
 - 需要兩個解的關卡，確認盤面內一定找得到兩個以上的格點解。
 
 ```bash
@@ -16588,11 +17114,11 @@ python-tools-python scripts/check_game.py <目的地> --game <代碼> --query "g
 python3 scripts/bundle_single.py <目的地>/games/<代碼> <目的地>/<代碼>.html && python-tools-python scripts/check_game.py <目的地>/<代碼>.html
 ```
 
-`check_game.py` 會以暱稱開始，每一關每一題先把 `wrong()` 的答案都實際點一次（點格點時真的點在 SVG 的那個位置，順便驗證點擊換算），確認出現錯誤回饋，再用 `solve()` 完成；軍艦棋把每艘船的格子打完。最後截圖 1280 寬與 390 寬、檢查橫向捲動、本機模式、console／page error 與外部請求。`?debug=1` 掛在 `window.__coordPlane` 的 `{ S, LEVELS, startLevel, pickPoint, choose, confirm, showHint, next, setBattleInput, setMode, kindLabel }` 和畫面點擊走同一段程式；`kindLabel` 讓 `check_game.py` 核對畫面上的誤解中文。
+`check_game.py` 會以暱稱開始，每一關的第一題先按三次「提示」，每一層都要看得見，第三層標的位置（或劃掉的選項）要真的指到正解；接著每一題把 `wrong()` 的答案都實際點一次（第三層已劃掉的選項除外；點格點時真的點在 SVG 的那個位置，順便驗證點擊換算），確認出現錯誤回饋，再用 `solve()` 完成；軍艦棋把每艘船的格子打完。最後截圖 1280 寬與 390 寬、檢查橫向捲動、本機模式、console／page error 與外部請求。`?debug=1` 掛在 `window.__coordPlane` 的 `{ S, LEVELS, startLevel, pickPoint, choose, confirm, showHint, next, setBattleInput, setMode, kindLabel, hintsOf, hintMark, type }` 和畫面點擊走同一段程式；`kindLabel` 讓 `check_game.py` 核對畫面上的誤解中文。2026-11-30 以前建立的坐標平面遊戲沒有 `hintsOf`，檢查會註明略過提示、其餘照舊。
 
 ## 留痕
 
-`answer` 事件帶 `item`（`關卡:種子`，兩點與配對類再加 `:p1`、`:eq1`）、`step`（關卡 id）、`ok`、`err`、`errLabel`、`answer`；另有 `level_start`、`hint`、`task_done`、`level_done`、`eq_attack`。my-log 的「步驟」表就是各關的首次正確率。每題 10 分，錯一次扣 3、看提示扣 2，答對最低 4 分。
+`answer` 事件帶 `item`（`關卡:種子`，兩點與配對類再加 `:p1`、`:eq1`）、`step`（關卡 id）、`ok`、`err`、`errLabel`、`answer`；另有 `level_start`（有 `plan` 的關卡帶整局的種類）、`hint`（帶 `layer`）、`task_done`、`level_done`、`eq_attack`。my-log 的「步驟」表就是各關的首次正確率。每題 10 分，錯一次扣 3、看提示扣 2，答對最低 4 分。
 
 ## 踩坑
 
@@ -16861,7 +17387,7 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 ```
 
 - **課綱代碼一律查表**：學習內容（如 `N-8-1`）與學習表現（如 `n-IV-5`）都要用 `curriculum --code` 確認存在，而且敘述真的對得上這一題。代碼存在不代表選對了；例如根式運算的學習表現是 `n-IV-5`，不是負數四則的 `n-IV-2`。產出時加 `--verify-codes` 讓腳本再核對一次。
-- **第二來源（選用）**：`python3 ../math-concept-page/scripts/classroom_kit.py homework --code A-8-4 --json` 與 `quiz --section 3-2 --json` 找同一節的作業與選擇題（作業每題有學習內容與學習表現代碼；選擇題約一半附 SVG 圖），只涵蓋八上 1-1、2-2、2-3、3-1、3-2 與九上 1-4、2-1、2-2。一樣只當參考、換數字換情境，`source` 寫 `math-classroom-kit g8-3-2a q8` 這種小節加題位。
+- **第二來源（選用）**：`python3 ../math-concept-page/scripts/classroom_kit.py homework --code A-8-4 --json` 與 `quiz --section 3-2 --json` 找同一節的作業與選擇題（作業每題有學習內容與學習表現代碼；選擇題約一半附 SVG 圖，作業題有沒有圖看輸出的 `figure`，題幹寫「如圖」卻沒有圖的不能直接用），只涵蓋八上 1-1、2-2、2-3、3-1、3-2 與九上 1-4、2-1、2-2。一樣只當參考、換數字換情境，`source` 寫 `math-classroom-kit g8-3-2a q8` 這種小節加題位。
 - **題庫只當參考**：用 `questions` 找同代碼的例題，看它考哪個觀念、難度怎麼定。`--json` 輸出一整個 JSON 陣列，用 `json.load` 一次讀完，不要逐行解析。題庫只有中繼資料與詳解，題目原文在 `img_path` 那張圖，需要時用讀檔工具看圖。命題時換情境、換數字、換問法；用到題庫時照〈出處〉寫在 `source`。
 - **干擾項的來源**：題庫的 `trap` 欄位與 `notes` 列出的觀念補強筆記，記錄了學生在那個單元最常犯的錯。每個干擾項挑一種這樣的錯，算出那個錯誤答案。
 - **題型骨架**：`會考題庫/data/templates_choice.json` 的 `meta` 列了選擇題的題幹骨架與選項規則；`會考題庫/命題模板/命題公式分析報告.md` 的〈八大題幹骨架〉〈選項與干擾項設計法則〉可以當選題型的選單。只看規則，不把模板內容貼進考卷或 skill。
@@ -17007,7 +17533,7 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 3. 題目標的層次和實際要做的事一致（照上面的判準）。
 4. `unit` 與課綱代碼都查過，代碼敘述對得上。
 5. 干擾項各自對應一種常見錯誤，不是隨便湊的數字。
-6. 題幹說「如圖」就一定附圖，圖上的標記和題幹一致；圖不依比例時要寫明。
+6. 題幹說「如圖」就一定附圖，圖上的標記和題幹一致；圖不依比例時要寫明。題幹、小題、證明的已知與求證、任何一個變體提到圖卻沒有 `figure`，腳本一律 ERROR、不寫檔（變體不沿用原題的圖，要自己帶）。
 7. 數學式都用大括號標記，沒有直接打 ²、√ 這類字元。
 8. 全卷：總分、各層次比例、各章節分量、正解字母分布都合理。
 9. 題目卷沒有洩題：不能出現答案、詳解、層次名稱（腳本產出後會掃描並 WARN）。
@@ -17346,13 +17872,13 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 |---|---|---|---|
 | step-board | 例題後第一次獨立做同類題；過程比答案重要 | 沒有步驟可拆的記憶題 | `references/step-board.md` |
 | chain-match | 學過一組關係後的熟練與辨別，一局 3 分鐘 | 只能辨認不能「串出來」的關係 | `references/chain-match.md` |
-| coord-plane | 七下坐標與二元一次方程式的圖形（10 種關卡＋軍艦棋）；九下二次函數 4 關 | 需要精確作圖、非整數的頂點 | `references/coord-plane.md` |
+| coord-plane | 七下坐標與二元一次方程式的圖形（12 種關卡＋軍艦棋＋綜合複習）；九下二次函數 4 關 | 需要精確作圖、非整數的頂點 | `references/coord-plane.md` |
 | fluency-drill | 已經會算、要練到又快又穩；一回合 10 題、計時、自動升降級 | 還在學、正確率還不穩的單元（先用 step-board） | `references/fluency-drill.md` |
 | T5 單人闖關 | 自學、暖身、補救；有可驗證解 | 題目無法自動驗證 | `references/solo-puzzle.md`；範例 `radical-make.md`、`cipher-quest.md` |
 | 十字交乘 | 八上因式分解的程序練習 | 不是二次三項式的因式分解 | `references/cross-factor.md` |
 | 八型小遊戲 | 一個重點一個小遊戲；記憶、理解、迷思澄清、暖身 | 要評量建構能力 | `references/minigames.md` |
 
-**範本已有的內容先用，不要重寫。** step-board 內建 `linear-equation`（七上一元一次方程式：移項、合併、係數化為 1）、`proportion`（比例式求未知數）、`poly-division`（八上多項式除法）、`word-problem`（七上應用題列式）；chain-match 內建 `math/ratio`（比例式）；coord-plane 的 11 關涵蓋七下第 2 章大部分內容，另有九下二次函數 4 關；fluency-drill 內建整數、分數、一元一次方程式、乘法公式四個內容。需求和內建題型一致時，從內建內容改（數字範圍、提示用語、誤解代碼、拿掉用不到的步驟），並在 `?content=` 指定它；只有題型不同（例如去括號、分數方程式、聯立方程式）才另寫新內容。判斷不了時，先打開內建內容檔看它的步驟拆法和 `kinds`，和需求逐條對照。
+**範本已有的內容先用，不要重寫。** step-board 內建 `linear-equation`（七上一元一次方程式：移項、合併、係數化為 1）、`proportion`（比例式求未知數）、`poly-division`（八上多項式除法）、`word-problem`（七上應用題列式）；chain-match 內建 `math/ratio`（比例式）；coord-plane 的 14 關涵蓋七下第 2 章大部分內容，另有九下二次函數 4 關；fluency-drill 內建整數、分數、一元一次方程式、乘法公式四個內容。需求和內建題型一致時，從內建內容改（數字範圍、提示用語、誤解代碼、拿掉用不到的步驟），並在 `?content=` 指定它；只有題型不同（例如去括號、分數方程式、聯立方程式）才另寫新內容。判斷不了時，先打開內建內容檔看它的步驟拆法和 `kinds`，和需求逐條對照。
 
 建立方式都一樣：`python3 scripts/new_game.py <範本> <目的地> --slug <代碼>`；同一個網站再加遊戲用 `--add`。目的地放專案工作資料夾（例如 `100_Todo/projects/<任務名>/`），不要放在 skill 資料夾裡。
 
@@ -17375,7 +17901,7 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 | 十字交乘 | 7 種都用真的點擊觸發；代碼表檢查同上 | 滑鼠拖一張、點選放一張；首項為負兩條路；第三層提示標的卡放進那格要是正確放法；四格也量 44px |
 | 根式湊數 | 5 種都用真的點擊觸發；代碼表檢查同上 | 第 1 關每一步都照第三層提示點，發亮的卡與運算要和獨立找到的下一步一致；看得見的「卡住了」、運算鍵鎖住、退一步回復 |
 | 拖拉解題板 | 每一步的每條誤解規則都用「點卡片再點空格」放好、按檢查，回饋要有那條規則的中文 | 一張用滑鼠拖；`?mode=rule` 選錯規則 |
-| 坐標平面 | 每題的每個誘答都點一次，回饋要有中文 | 正解完成每一關 |
+| 坐標平面 | 每題的每個誘答都點一次，回饋要有中文（第三層提示劃掉的選項除外）。誘答由各關 `wrong()` 提供，每個登記的代碼至少有一關點得出來；隨機出到的題目沒有該種誘答時那一題就不點 | 每一關第一題按到第三層提示，標的格線、點、虛線或劃掉的選項要指到正解；正解完成每一關 |
 | 連線消除 | **只抽驗**：一條不成立的鏈、每回合一條成立的鏈 | — |
 | 熟練練習 | **只抽驗**：每回合第一題輸入一個常見錯法，回饋要有中文、代碼對 | 其餘題目輸入正解到結算 |
 | 選擇、填充、是非、估一估 | 第一輪每題答對、「再玩一次」後每題答錯，每題的回饋與作答紀錄都核對 | 下載的誤解紀錄要包含剛答錯的代碼 |
@@ -18499,23 +19025,50 @@ def auto_chain_match(page, c: Check, rounds: int):
         page.wait_for_timeout(600)
 
 
+CP_TYPE = '() => { const P = window.__coordPlane; return P.type ? P.type() : P.S.level.type; }'
+
+
 def auto_coord_plane(page, c: Check, levels: list[str] | None):
+    """每一關：第一題（有 plan 時是第一個重複題型的題目）先按到第三層提示並核對它指到正解；同一題錯兩次要自動給第一層提示；每題把 wrong() 的答案都實際點一次（第三層劃掉的選項除外），
+    再用 solve() 完成。綜合複習每題題型不同，題型一律讀這一題的（P.type()）。"""
     page.wait_for_selector('#screen-play:not(.hidden)')
     ids = page.evaluate('() => window.__coordPlane.LEVELS.map((l) => l.id)')
+    has_hints = page.evaluate('() => typeof window.__coordPlane.hintsOf === "function"')
+    if not has_hints:
+        c.note('這份坐標平面是舊版範本（沒有三層提示的掛勾），略過提示檢查')
     for lid in (levels or ids):
         page.evaluate(f'() => window.__coordPlane.startLevel("{lid}")')
         tasks = page.evaluate('() => window.__coordPlane.S.level.tasks')
+        # 提示檢查會劃掉兩個誘答；一局裡只出一次的題型（例如兩點求方程式的同 x／同 y 題）若剛好排第一題，
+        # 它獨有的誤解就點不到，結果時有時無。有 plan 時改在「出現不只一次的題型」的第一題做提示檢查。
+        plan = page.evaluate('() => window.__coordPlane.S.plan') or []
+        keys = [json.dumps(v, sort_keys=True) for v in plan]
+        hint_t = next((i for i, k in enumerate(keys) if keys.count(k) > 1), 0)
         triggered = []
+        hint_ok = ''
+        auto_hint = None  # 同一題錯兩次要自動給第一層提示：None＝這關沒機會測、True＝測到而且有給
         for t in range(tasks):
+            ltype = page.evaluate(CP_TYPE)
+            if t == hint_t and has_hints:
+                hint_ok = '，三層提示的第三層指到正解' if coord_hint_check(page, c, lid, ltype) else ''
             wrong = page.evaluate('() => { const P = window.__coordPlane; return P.S.level.wrong(P.S.task); }')
-            ltype = page.evaluate('() => window.__coordPlane.S.level.type')
             for w in wrong:
+                if ltype == 'choice' and page.evaluate('(i) => !!window.__coordPlane.S.task.options[i].disabled', w['answer']):
+                    continue  # 第三層提示已劃掉這個選項，孩子點不到
+                before = page.evaluate('() => window.__coordPlane.S.hintLevel')
                 apply_coord_answer(page, ltype, w['answer'])
                 label = page.evaluate('(k) => window.__coordPlane.kindLabel(k)', w['err'])
                 if not label or label == w['err']:
                     c.fail(f'{lid}：誤解代碼「{w["err"]}」沒有中文名稱')
                 assert_fb(page, c, f'{lid} 誘答 {w["answer"]}', 'err', label if label != w['err'] else None)
                 triggered.append(w['err'])
+                errs, after = page.evaluate('() => [window.__coordPlane.S.errors, window.__coordPlane.S.hintLevel]')
+                if before == 0 and errs >= 2:
+                    if after == 1 and assert_fb(page, c, f'{lid} 錯兩次', 'err', '提示：'):
+                        auto_hint = auto_hint is not False
+                    else:
+                        c.fail(f'{lid} 第 {t + 1} 題錯了 {errs} 次，沒有自動給第一層提示（hintLevel {after}）')
+                        auto_hint = False
             if ltype == 'battle':
                 cells = page.evaluate('() => window.__coordPlane.S.task.battle.ships.flatMap((s) => s.cells)')
                 for cell in cells:
@@ -18537,7 +19090,49 @@ def auto_coord_plane(page, c: Check, levels: list[str] | None):
                 break
             page.click('#next-btn')
         page.wait_for_selector('#screen-result:not(.hidden)')
-        c.note(f'{lid}：玩完 {tasks} 題，觸發 {sorted(set(triggered))}')
+        auto_txt = {True: '，錯兩次自動給第一層提示', False: '，錯兩次沒有自動給提示', None: ''}[auto_hint]
+        c.note(f'{lid}：玩完 {tasks} 題{hint_ok}{auto_txt}，觸發 {sorted(set(triggered))}')
+
+
+def coord_hint_check(page, c: Check, lid: str, ltype: str):
+    """按「提示」到最後一層：要剛好三層、畫面看得到每一層；第三層標的位置（或劃掉的選項）要真的指到正解。"""
+    n = page.evaluate('() => { const P = window.__coordPlane; return P.hintsOf(P.S.level, P.S.task).length; }')
+    if n != 3:
+        c.fail(f'{lid}：提示不是三層（{n} 層）')
+        return False
+    if ltype == 'battle':
+        click_lattice(page, {'x': 2, 'y': 3})  # 先選一格，第三層才畫得出到兩軸的虛線
+    for k in range(1, n + 1):
+        page.click('#hint-btn')
+        assert_fb(page, c, f'{lid} 第 {k} 層提示', 'info', f'提示 {k}/{n}')
+    why = page.evaluate('''(ltype) => { const P = window.__coordPlane, S = P.S, t = S.task, svg = document.querySelector('#plane');
+      if (S.hintLevel !== 3) return `按了三次提示，hintLevel 是 ${S.hintLevel}`;
+      const m = svg.querySelector('.hint-mark'), num = (k) => Number(m.getAttribute(k));
+      if (ltype === 'choice') {
+        const struck = t.options.map((o, i) => [o, i]).filter(([o]) => o.struck);
+        const btn = (i) => document.querySelector(`#choices [data-i="${i}"]`);
+        if (struck.length < 1 || struck.length > 2) return `劃掉了 ${struck.length} 個選項`;
+        if (struck.some(([o]) => !o.err)) return '劃掉的選項裡有正解';
+        if (struck.some(([, i]) => !btn(i).disabled || !btn(i).classList.contains('struck'))) return '劃掉的選項在畫面上還能按，或沒有劃線';
+        if (btn(P.S.level.solve(t)).disabled) return '正解被鎖住了';
+        return '';
+      }
+      if (!m) return '第三層沒有在盤面上標出任何位置';
+      if (ltype === 'point') {
+        const s = S.level.solve(t);
+        if (m.hasAttribute('data-col')) return num('data-col') === s.x ? '' : `標的直線 x = ${num('data-col')}，正解是 (${s.x}, ${s.y})`;
+        return num('data-row') === s.y ? '' : `標的橫線 y = ${num('data-row')}，正解是 (${s.x}, ${s.y})`;
+      }
+      if (ltype === 'twopoint') { const p = { x: num('data-px'), y: num('data-py') }; return S.level.check(t, p).ok ? '' : `標的點 (${p.x}, ${p.y}) 不是解`; }
+      if (ltype === 'match') { const a = { eq: num('data-eq'), point: num('data-point') }; return S.level.check(t, a).ok ? '' : '標的點不是那個方程式的解'; }
+      if (ltype === 'battle') return num('data-gx') === S.sel.x && num('data-gy') === S.sel.y ? '' : '虛線不是從選的格子畫出來';
+      return ''; }''', ltype)
+    if why:
+        c.fail(f'{lid}：第三層提示沒有指到正解：{why}')
+        return False
+    if ltype == 'battle':
+        page.evaluate('() => { window.__coordPlane.S.sel = null; }')
+    return True
 
 
 def auto_fluency(page, c: Check, rounds: int):
@@ -19145,7 +19740,8 @@ def apply_coord_answer(page, ltype, ans):
     if ltype == 'choice':
         page.click(f'#choices [data-i="{ans}"]')
     elif ltype == 'match':
-        page.click(f'#choices [data-i="{ans["eq"]}"]')
+        if page.evaluate('(i) => window.__coordPlane.S.matchEq !== i', ans['eq']):  # 再點一次同一個方程式會取消選取
+            page.click(f'#choices [data-i="{ans["eq"]}"]')
         page.evaluate('(j) => { const P = window.__coordPlane; P.pickPoint(P.S.task.points[j]); }', ans['point'])
         page.click('#confirm-btn')
     elif ltype == 'battle':
@@ -19782,6 +20378,8 @@ def option_values(chk, options, evaluate=True):
 def check_one(q) -> str:
     """驗一題，通過時回傳一句說明，驗不過丟 CheckError。"""
     chk = q["check"]
+    if not isinstance(chk, dict):
+        raise CheckError(f"check 要寫成物件（例如 {{\"kind\": \"value\", \"expect\": \"...\"}}），收到{type(chk).__name__}「{chk}」")
     kind = chk.get("kind")
     if kind not in KINDS:
         raise CheckError(f"check.kind 必須是 {'／'.join(KINDS)}，收到「{kind}」")
@@ -19892,6 +20490,9 @@ def check_spec(spec):
             out.append((where, "ok", check_one(q)))
         except CheckError as e:
             out.append((where, "fail", str(e)))
+        except (TypeError, ValueError, AttributeError, KeyError) as e:
+            # check 欄位格式寫錯（型別不對、缺欄位）時回報成驗不過，不要整支程式 traceback
+            out.append((where, "fail", f"check 欄位格式有誤：{type(e).__name__}: {e}"))
     for where, proof in check_proof.iter_proofs(spec):
         try:
             notes = check_proof.verify_proof(proof)
@@ -20629,6 +21230,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/make_exam_docx.py" <<'AGEN
 
 每次執行（含 --check）都會用同資料夾的 check_items.py（SymPy）驗選擇題答案：有 check 欄位的題目
 驗不過就是 ERROR；沒有 check 的選擇題 WARN「未自動驗證」。check 的四種寫法見 check_items.py 開頭說明。
+題幹、小題、證明的已知與求證或任何變體寫了「如圖／右圖／下圖／附圖／圖(一)」卻沒有 figure，也是 ERROR（不寫檔）。
 
 輸出：<stem>_題目卷.docx、<stem>_答案卷.docx（詳解＋雙向細目表＋逐題對照＋答案分布），
       加 --separate-blueprint 時另有 <stem>_雙向細目表.docx。
@@ -20769,7 +21371,9 @@ BLOOM_ALIAS = {"評估": "評鑑", "評價": "評鑑", "創作": "創造", "reme
 ROW_MODES = {"unit": "unit", "單元": "unit", "codes": "codes", "code": "codes", "學習內容": "codes", "content": "codes"}
 LETTERS = "ABCD"
 RISKY_PLAIN = set("⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉√∼≈")
-FIGURE_WORDS = re.compile(r"如圖|右圖|下圖|附圖|圖\s*[(（]")
+# 題目指向附圖的說法。前後字排除日常用語：「例如圖書館」「比如圖形」「以下圖形」「上圖書館」「試圖中」不算。
+FIGURE_WORDS = re.compile(r"(?<![例比])如圖(?![書案])|(?<!以)[左右上下附]圖(?![書案形])|(?<![企試意])圖中|見圖(?![書案])"
+                          r"|圖\s*[(（]")
 LEAK_WORDS = ["答案", "詳解", "解析", "正解"] + [f"第{i}級" for i in range(1, 7)] + BLOOM6
 CODE_RE = re.compile(r"^[NASGFD]-[789]-\d{1,2}$")
 PERF_RE = re.compile(r"^[nasgfd]-IV-\d{1,2}$")
@@ -21185,6 +21789,27 @@ def apply_variant(spec, k, rep: Report):
             sec["questions"][n - 1] = merged
 
 
+def figure_gap(q) -> str:
+    """題目文字（題幹、小題、證明的已知與求證）提到圖，整題卻沒有任何 figure 時，回傳提到圖的那幾個字；否則回傳空字串。
+    題目從哪裡來都一樣擋（題庫、classroom_kit.py homework 抄來的作業題常寫「如圖」卻沒有附圖）。"""
+    parts = [p for p in (q.get("parts") or []) if isinstance(p, dict)]
+    if q.get("figure") or any(p.get("figure") for p in parts):
+        return ""
+    texts = [q.get("stem", "")] + [p.get("text", "") for p in parts]
+    for pf in [q.get("proof")] + [p.get("proof") for p in parts]:
+        if isinstance(pf, dict):
+            texts += [pf.get("given", ""), pf.get("prove", "")]
+    for tx in texts:
+        m = FIGURE_WORDS.search(str(tx or ""))
+        if m:
+            return m.group(0)
+    return ""
+
+
+def figure_gap_msg(where, word):
+    return f"{where}：題目提到圖（「{word}」）卻沒有附圖；補上 figure，或改寫成不需要看圖的題目，否則不能交出去"
+
+
 def check_variants(spec, mb, rep: Report):
     """--check 時把所有變體也檢查一遍：題幹、四個選項、答案字母、數學式語法。"""
     n_var = 0
@@ -21196,6 +21821,13 @@ def check_variants(spec, mb, rep: Report):
                 if not isinstance(v, dict):
                     rep.err(f"{where}：變體要寫成物件")
                     continue
+                merged = check_items.merge_variant(q, v)   # 變體不沿用原題的 figure，要自己帶
+                if q.get("parts"):
+                    vparts = v.get("parts") or []
+                    merged["parts"] = [{**qp, **(vparts[i] if i < len(vparts) else {})} for i, qp in enumerate(q["parts"])]
+                word = figure_gap(merged)
+                if word:
+                    rep.err(figure_gap_msg(where, word))
                 if sec.get("type") == "choice":
                     if not v.get("stem") or not v.get("options") or not v.get("answer"):
                         rep.err(f"{where}：選擇題變體要有自己的 stem、options、answer")
@@ -21286,8 +21918,6 @@ def load_spec(path: Path, rep: Report, variant: int = 0):
                     for o in q["options"]:
                         if "以上皆" in o:
                             rep.warn(f"{where}：選項不要用「以上皆是／以上皆非」")
-                    if FIGURE_WORDS.search(q.get("stem", "")) and not q.get("figure"):
-                        rep.warn(f"{where}：題幹提到圖，但沒有 figure")
                     items.append({"label": "", "unit": q["unit"], "bloom": q["bloom"], "points": q["points"],
                                   "codes": q.get("codes", []), "perf": q.get("perf", []),
                                   "answer": ans, "kind": "choice"})
@@ -21297,7 +21927,6 @@ def load_spec(path: Path, rep: Report, variant: int = 0):
                     if not parts:
                         rep.err(f"{where}：非選題要有 parts")
                     q["parts"] = []
-                    has_fig = bool(q.get("figure"))
                     for pi, p in enumerate(parts, 1):
                         p = dict(p)
                         pw = f"{where} 第 {pi} 小題"
@@ -21313,7 +21942,6 @@ def load_spec(path: Path, rep: Report, variant: int = 0):
                         if not p.get("answer") and not as_lines(p.get("solution")):
                             rep.warn(f"{pw}：沒有 answer 也沒有 solution")
                         check_figure(p.get("figure"), base, pw, rep)
-                        has_fig = has_fig or bool(p.get("figure"))
                         if p.get("rubric") is not None and (not isinstance(p["rubric"], list) or len(p["rubric"]) != 4):
                             rep.err(f"{pw}：rubric 要寫成 4 句，依序是 3、2、1、0 分的描述")
                         items.append({"label": "", "unit": q["unit"], "bloom": p["bloom"], "points": p["points"],
@@ -21321,9 +21949,9 @@ def load_spec(path: Path, rep: Report, variant: int = 0):
                                       "answer": "", "kind": "essay", "part": p["label"]})
                         p["_item"] = items[-1]
                         q["parts"].append(p)
-                    text_all = q.get("stem", "") + "".join(p.get("text", "") for p in q["parts"])
-                    if FIGURE_WORDS.search(text_all) and not has_fig:
-                        rep.warn(f"{where}：題目提到圖，但沒有 figure")
+                word = figure_gap(q)
+                if word:
+                    rep.err(figure_gap_msg(where, word))
                 code_sets = [(q.get("codes"), q.get("perf"))] + [(p.get("codes"), p.get("perf")) for p in q.get("parts", [])]
                 for codes, perf in code_sets:
                     for code in codes or []:
@@ -22296,7 +22924,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/new_game.py" <<'AGENT_LAZY
 範本：
   step-board   T3 拖拉解題板（可加 ?mode=rule：每一步先選規則再填下一行；?content=word-problem 是應用題列式）
   chain-match  T7 盤面連線消除
-  coord-plane  坐標平面（描點、讀坐標、象限、方程式的解、畫直線、交點、看圖猜方程式、配對、座標軍艦棋；
+  coord-plane  坐標平面（描點、讀坐標、象限、方程式的解、畫直線、水平鉛垂線、看圖選水平鉛垂線、兩點求方程式、交點、軸交點、看圖猜方程式、配對、
+               座標軍艦棋、綜合複習；
                九下二次函數：找頂點、對稱軸、開口方向與大小、圖形平移）
   cross-factor 十字交乘（八上因式分解）
   radical-make 根式湊數（T5 單人闖關）
@@ -22313,7 +22942,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/new_game.py" <<'AGENT_LAZY
 
 規則：
   - 目的地已存在就停下來報錯，不覆寫任何檔案。--add 只會新增 games/<slug>/ 與 tests/<slug>/，
-    shared/、my-log.html、tests/mylog/ 已存在就沿用、不覆蓋（缺的才補）。
+    shared/、my-log.html、tests/mylog/ 已存在就沿用、不覆蓋（缺的才補）。中途失敗時只移除這次新建的檔案與資料夾，
+    網站原有的東西不動，修好原因後可以直接重跑。
   - 遊戲範本會把 engine.js 的 GAME_ID 改成 slug（不改的話，同一個瀏覽器裡的紀錄與進度會和範本混在一起）；
     附帶的測試也會改成指向新資料夾。小遊戲會把資料區的 GAME.id 改成 slug。
   - slug 省略時用目的地的資料夾名或檔名；不合規則就請用 --slug 指定。mylog 是保留字（網站的 tests/mylog/ 已有用途）。
@@ -22337,7 +22967,7 @@ MINI = SKILL_DIR / "assets" / "minigames"
 BOARD_TEMPLATES = {
     "step-board": "T3 拖拉解題板：把卡片拖進算式空格，系統診斷誤解（?mode=rule 先選規則再填）",
     "chain-match": "T7 盤面連線消除：在盤面上串出成立的關係就消除（內容包制）",
-    "coord-plane": "坐標平面：直接點格點作答，七下 10 種關卡＋座標軍艦棋、九下二次函數 4 關（?group=quadratic）",
+    "coord-plane": "坐標平面：直接點格點作答，七下 12 種關卡＋座標軍艦棋＋綜合複習（三層提示）、九下二次函數 4 關（?group=quadratic）",
     "cross-factor": "十字交乘（八上）：先提公因數再把卡片放進十字圖，診斷乘積、正負號、上下排列錯誤",
     "radical-make": "根式湊數（T5 闖關）：兩兩合成湊出目標，選結果時診斷根式誤解，可退一步",
     "cipher-quest": "數學密碼關（T5 闖關）：圖形、等差入侵者、直線攔截、偏移四道鎖，答案唯一",
@@ -22421,9 +23051,34 @@ def rewrite_tests(folder: Path, template: str, slug: str) -> None:
         t.write_text(text, encoding="utf-8")
 
 
-def build_game(root: Path, template: str, slug: str, only_missing: bool) -> list[str]:
-    """把遊戲放進 root（網站根目錄）。only_missing=True 時 shared/ 等共用檔只補缺的。回傳新增的路徑。"""
+def note_new(p: Path, root: Path, created: list[Path]) -> None:
+    """建立 p 之前呼叫：記下 p 路徑上最上層還不存在的那一層（之後整層都是這次建的，失敗時可以整個拿掉）。"""
+    top, q = None, p
+    while q != root and not q.exists() and not q.is_symlink():
+        top, q = q, q.parent
+    if top is not None and top not in created:
+        created.append(top)
+
+
+def roll_back(created: list[Path]) -> list[str]:
+    """移除 note_new 記下的路徑（都是這次才建立的），回傳實際移除的清單。"""
+    removed = []
+    for p in reversed(created):
+        if p.is_dir() and not p.is_symlink():
+            shutil.rmtree(p, ignore_errors=True)
+        elif p.exists() or p.is_symlink():
+            p.unlink()
+        else:
+            continue
+        removed.append(str(p))
+    return removed
+
+
+def build_game(root: Path, template: str, slug: str, only_missing: bool, created: list[Path] | None = None) -> list[str]:
+    """把遊戲放進 root（網站根目錄）。only_missing=True 時 shared/ 等共用檔只補缺的。回傳新增的路徑。
+    created 會記下這次新建的最上層路徑，給 --add 失敗時復原用。"""
     added = []
+    created = [] if created is None else created
 
     def copy_tree(src: Path, dst: Path):
         for f in sorted(src.rglob("*")):
@@ -22434,21 +23089,27 @@ def build_game(root: Path, template: str, slug: str, only_missing: bool) -> list
                 if not only_missing:
                     fail(f"不應該出現的既有檔案：{target}")
                 continue
+            note_new(target, root, created)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(f, target)
             added.append(str(target.relative_to(root)))
 
     copy_tree(GAMES / "site" / "shared", root / "shared")
     if not (root / "my-log.html").exists():
+        note_new(root / "my-log.html", root, created)
         shutil.copy2(GAMES / "site" / "my-log.html", root / "my-log.html")
         added.append("my-log.html")
     if not (root / "LICENSE").exists():
+        note_new(root / "LICENSE", root, created)
         shutil.copy2(GAMES / "LICENSE", root / "LICENSE")
         added.append("LICENSE")
+    note_new(root / "games" / slug, root, created)
     shutil.copytree(GAMES / "site" / "games" / template, root / "games" / slug)
+    note_new(root / "tests" / slug, root, created)
     shutil.copytree(GAMES / "tests" / template, root / "tests" / slug)
     added += [f"games/{slug}/", f"tests/{slug}/"]
     if not (root / "tests" / "mylog").exists():
+        note_new(root / "tests" / "mylog", root, created)
         shutil.copytree(GAMES / "tests" / "mylog", root / "tests" / "mylog")
         rewrite_tests(root / "tests" / "mylog", "-", "-")
         added.append("tests/mylog/")
@@ -22491,7 +23152,15 @@ def copy_board(template: str, dest: Path, slug: str, add: bool) -> None:
         for p in (dest / "games" / slug, dest / "tests" / slug):
             if p.exists():
                 fail(f"已存在：{p}（不覆寫，請換一個 slug）")
-        added = build_game(dest, template, slug, only_missing=True)
+        created: list[Path] = []
+        try:
+            added = build_game(dest, template, slug, only_missing=True, created=created)
+        except (OSError, SystemExit) as e:
+            removed = roll_back(created)
+            why = e if isinstance(e, OSError) else "見上一行"
+            fail(f"加進網站途中失敗（{why}）。已移除這次新建的 {len(removed)} 個路徑"
+                 f"{'：' + '、'.join(str(Path(r).relative_to(dest)) for r in removed) if removed else ''}；"
+                 "網站原有的檔案沒有動，修好原因後可以重跑。")
         report_board(template, dest.resolve(), slug, added)
         return
     tmp = staging_dir(dest)
@@ -22577,6 +23246,65 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_NEW_GAME_PY_655874801C
+
+# math-practice-kit/scripts/tests/test_check_field_type.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_check_field_type.py")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_check_field_type.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_FIELD_TYPE_PY_583B102D8E'
+"""選擇題的 check 欄位寫成字串（不是物件）時，要變成一行 ERROR／FAIL，不能 traceback。
+
+make_exam_docx.py 的結束碼照檔頭：規格有錯是 1；check_items.py 驗不過也是 1。
+用 python-tools-python 執行（需要 SymPy；make_exam_docx 另需 python-docx）；缺少時略過。
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[2]
+MAKE = SKILL / 'scripts' / 'make_exam_docx.py'
+CHECK = SKILL / 'scripts' / 'check_items.py'
+
+try:
+    import docx  # noqa: F401
+    import sympy  # noqa: F401
+    HAVE_DEPS = True
+except ImportError:
+    HAVE_DEPS = False
+
+SPEC = {'meta': {'school_year': '115', 'semester': '一', 'grade': '八年級', 'exam_name': 't'},
+        'sections': [{'title': '一、選擇題', 'type': 'choice', 'points_each': 100, 'questions': [
+            {'stem': '1+1 等於多少？', 'options': ['{2}', '{3}', '{4}', '{5}'], 'answer': 'A', 'bloom': '應用',
+             'solution': '1+1=2', 'check': '1+1'}]}]}
+
+
+@unittest.skipUnless(HAVE_DEPS, '沒有 SymPy／python-docx（用 python-tools-python 跑）')
+class StringCheckField(unittest.TestCase):
+    def run_script(self, script, *extra):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'spec.json'
+            f.write_text(json.dumps(SPEC, ensure_ascii=False), encoding='utf-8')
+            return subprocess.run([sys.executable, str(script), str(f), *extra], capture_output=True, text=True, timeout=120)
+
+    def test_make_exam_reports_error_line(self):
+        p = self.run_script(MAKE, '--check')
+        self.assertNotIn('Traceback', p.stderr)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertTrue([ln for ln in p.stdout.splitlines() if ln.startswith('ERROR') and 'check' in ln], p.stdout)
+
+    def test_check_items_reports_fail_line(self):
+        p = self.run_script(CHECK)
+        self.assertNotIn('Traceback', p.stderr)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn('FAIL', p.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_FIELD_TYPE_PY_583B102D8E
 
 # math-practice-kit/scripts/tests/test_check_game.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_check_game.py")"
@@ -22716,6 +23444,44 @@ class RadicalMakeAuto(unittest.TestCase):
             p = run_check(site, 'rm-nounlock')
             self.assertEqual(p.returncode, 1, p.stdout)
             self.assertIn('第 2 關沒有打開', p.stdout)
+
+
+@unittest.skipUnless(HAVE_PLAYWRIGHT, '沒有 Python 的 playwright')
+class CoordPlaneAuto(unittest.TestCase):
+    """坐標平面：每一關第一題按到第三層提示，標的位置要指到正解；新代碼都要在瀏覽器裡點得出來。"""
+
+    def test_passes_with_three_layer_hints_and_new_kinds(self):
+        with tempfile.TemporaryDirectory() as d:
+            site = make_site(Path(d), 'coord-plane', 'cp-ok')
+            p = run_check(site, 'cp-ok')
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            self.assertIn('頁面類型：coord-plane', p.stdout)
+            for lid in ('plot', 'quadrant', 'line2', 'hv_read', 'two_points', 'axis_cross', 'match', 'battle', 'mixed', 'q_axis'):
+                self.assertRegex(p.stdout, rf'{lid}：玩完 \d+ 題，三層提示的第三層指到正解', lid)
+            for k in ('origin_axis', 'hv_off_by_one', 'forced_slope', 'axis_cross_swap', 'not_on_axis', 'both_sign'):
+                self.assertIn(f"'{k}'", p.stdout, k)
+            self.assertRegex(p.stdout, r"match：玩完 2 題.*'xy_swap'")
+            # 文件寫「同一題錯兩次會自動給第一層」：點、選擇、配對三種操作都要真的做到
+            for lid in ('plot', 'read', 'quadrant', 'match'):
+                self.assertRegex(p.stdout, rf'{lid}：玩完 \d+ 題[^\n]*錯兩次自動給第一層提示', lid)
+
+    def test_fails_when_choice_skips_auto_hint(self):
+        with tempfile.TemporaryDirectory() as d:
+            site = make_site(Path(d), 'coord-plane', 'cp-noauto')
+            patch(site / 'games/cp-noauto/app.js', "  setFeedback('err', errHtml(r));\n  autoHint();\n  render();\n}",
+                  "  setFeedback('err', errHtml(r));\n  render();\n}")
+            p = run_check(site, 'cp-noauto', '--levels', 'read')
+            self.assertEqual(p.returncode, 1, p.stdout)
+            self.assertIn('沒有自動給第一層提示', p.stdout)
+
+    def test_fails_when_hint_marks_the_wrong_column(self):
+        with tempfile.TemporaryDirectory() as d:
+            site = make_site(Path(d), 'coord-plane', 'cp-badhint')
+            patch(site / 'games/cp-badhint/app.js', 'return s.x !== 0 ? { col: s.x } : { row: s.y };',
+                  'return s.x !== 0 ? { col: s.x + 1 } : { row: s.y + 1 };')
+            p = run_check(site, 'cp-badhint', '--levels', 'plot,axis_cross')
+            self.assertEqual(p.returncode, 1, p.stdout)
+            self.assertIn('第三層提示沒有指到正解', p.stdout)
 
 
 def append(path: Path, text: str):
@@ -23035,12 +23801,141 @@ if __name__ == '__main__':
     unittest.main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_PROOF_RULES_PY_9490C2627D
 
+# math-practice-kit/scripts/tests/test_make_exam_figure.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_make_exam_figure.py")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_make_exam_figure.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_MAKE_EXAM_FIGURE_PY_D46C13AAC1'
+"""make_exam_docx.py：題目文字提到圖（如圖、左右上下圖、附圖、圖中、見圖、圖(一)；「例如圖書館」「比如圖形」不算）卻沒有附圖，一律 ERROR、不寫檔。
+
+起因：從題庫或 classroom_kit.py homework 抄來的作業題常寫「如圖」，但輸出沒有附圖；只給 WARN 時照樣出得了卷，
+學生拿到的是看不到圖的題目。檢查只看規格檔本身（題幹、小題、證明的已知與求證、每個變體），不管題目從哪裡來。
+
+用 python-tools-python 執行（需要 python-docx）；缺少時整份略過。
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[2]
+MAKE = SKILL / 'scripts' / 'make_exam_docx.py'
+FIG = SKILL / 'assets' / 'exam-sample-fig1.png'
+
+try:
+    import docx  # noqa: F401
+    HAVE_DOCX = True
+except ImportError:
+    HAVE_DOCX = False
+
+META = {'school_year': '115', 'semester': '一', 'grade': '八年級', 'exam_name': '圖檢查', 'total_points': 8,
+        'bloom_target': {'記憶': 0, '理解': 0, '應用': 100, '分析': 0}}
+
+
+def choice(stem, **extra):
+    q = {'unit': '畢氏定理', 'bloom': '應用', 'codes': ['S-8-6'], 'stem': stem,
+         'options': ['{10}', '{12}', '{14}', '{24}'], 'answer': 'D', 'solution': '6+8+10=24',
+         'check': {'kind': 'value', 'expect': '6+8+10'}}
+    q.update(extra)
+    return q
+
+
+def essay(stem, part_text, **extra):
+    q = {'unit': '畢氏定理', 'codes': ['S-8-6'], 'stem': stem,
+         'parts': [{'label': '(1)', 'bloom': '應用', 'points': 4, 'text': part_text, 'answer': '10'}]}
+    q.update(extra)
+    return q
+
+
+def spec(choices=(), essays=()):
+    secs = []
+    if choices:
+        secs.append({'title': '一、選擇題', 'type': 'choice', 'points_each': 4, 'questions': list(choices)})
+    if essays:
+        secs.append({'title': '二、非選擇題', 'type': 'essay', 'questions': list(essays)})
+    return {'meta': META, 'sections': secs}
+
+
+@unittest.skipUnless(HAVE_DOCX, '沒有 python-docx（用 python-tools-python 跑）')
+class FigureMentionNeedsFigure(unittest.TestCase):
+    def run_spec(self, data, *extra):
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(FIG, Path(d) / 'fig1.png')
+            f = Path(d) / 'spec.json'
+            f.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+            p = subprocess.run([sys.executable, str(MAKE), str(f), *extra], capture_output=True, text=True, timeout=120)
+            written = sorted(x.name for x in Path(d).glob('*.docx'))
+        return p, written
+
+    def assert_blocked(self, data, where):
+        p, written = self.run_spec(data)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertEqual(written, [], '提到圖卻沒有圖，不能寫出任何檔')
+        errs = [ln for ln in p.stdout.splitlines() if ln.startswith('ERROR') and '沒有附圖' in ln]
+        self.assertTrue(errs, p.stdout)
+        self.assertIn(where, errs[0])
+
+    def test_choice_stem_without_figure(self):
+        self.assert_blocked(spec([choice('如圖，直角三角形兩股為 6、8，周長為何？')]), '第 1 題')
+
+    def test_essay_part_without_figure(self):
+        self.assert_blocked(spec(essays=[essay('一個直角三角形', '右圖中斜邊長為多少？')]), '第 1 題')
+
+    def test_proof_given_without_figure(self):
+        q = essay('證明下列敘述', '寫出完整證明', proof={'mode': 'full', 'given': '如圖，{bar(AB)}={bar(AC)}', 'prove': '{angle B}={angle C}'})
+        self.assert_blocked(spec(essays=[q]), '第 1 題')
+
+    def test_variant_without_its_own_figure(self):
+        q = choice('直角三角形兩股為 6、8，周長為何？', variants=[
+            {'stem': '如圖(二)，直角三角形兩股為 5、12，周長為何？', 'options': ['{17}', '{30}', '{25}', '{60}'],
+             'answer': 'B', 'check': {'kind': 'value', 'expect': '5+12+13'}}])
+        self.assert_blocked(spec([q]), '變體 1')
+
+    def test_with_figure_passes(self):
+        fig = {'path': 'fig1.png', 'width_cm': 4}
+        q = choice('如圖，直角三角形兩股為 6、8，周長為何？', figure=fig)
+        e = essay('如下圖', '斜邊長為多少？', figure=fig)
+        p, _ = self.run_spec(spec([q], [e]), '--check')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn('沒有附圖', p.stdout)
+
+    def test_more_figure_words_blocked(self):
+        for stem in ('在左圖中，∠A＝50°，求∠B。', '圖中 ABCD 是正方形，求面積。', '見圖，求周長。', '上圖的三角形周長為何？'):
+            with self.subTest(stem=stem):
+                self.assert_blocked(spec([choice(stem)]), '第 1 題')
+
+    def test_everyday_words_with_圖_pass(self):
+        # 「例如圖書館」「比如圖形」「以下圖形」「地圖上」不是在指題目附圖
+        for stem in ('例如圖書館有 6 本、8 本、10 本書，共幾本？', '比如圖形的周長是 6+8+10，周長為何？',
+                     '以下圖形的周長 6+8+10 為何？', '小明上圖書館借了 6+8+10 本書，共幾本？'):
+            with self.subTest(stem=stem):
+                p, _ = self.run_spec(spec([choice(stem)]), '--check')
+                self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+                self.assertNotIn('沒有附圖', p.stdout)
+
+    def test_no_mention_no_figure_passes(self):
+        p, _ = self.run_spec(spec([choice('直角三角形兩股為 6、8，周長為何？')]), '--check')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main()
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_MAKE_EXAM_FIGURE_PY_D46C13AAC1
+
 # math-practice-kit/scripts/tests/test_new_game.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_new_game.py")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_new_game.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_NEW_GAME_PY_8503F61055'
-"""new_game.py 的保護：保留字 slug、遊戲範本不接受 .html 目的地；正常建立時誤解紀錄的測試資料夾還在。只用標準函式庫。"""
+"""new_game.py 的保護：保留字 slug、遊戲範本不接受 .html 目的地；正常建立時誤解紀錄的測試資料夾還在；
+--add 中途失敗時把這次新建的東西拿掉、既有的不動；檔頭的坐標平面關卡清單和範本一致。只用標準函式庫（關卡清單那條要 node）。"""
 from __future__ import annotations
 
+import json
+import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -23048,6 +23943,7 @@ import unittest
 from pathlib import Path
 
 NEW_GAME = Path(__file__).resolve().parents[1] / 'new_game.py'
+CP_CONTENT = Path(__file__).resolve().parents[2] / 'assets/games/site/games/coord-plane/content/index.js'
 
 
 def run(*args: str) -> subprocess.CompletedProcess:
@@ -23083,6 +23979,46 @@ class NewGameGuards(unittest.TestCase):
             p = run('mcq', str(dest))
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertTrue(dest.is_file())
+
+
+
+class AddRollsBackOnFailure(unittest.TestCase):
+    @unittest.skipIf(hasattr(os, 'geteuid') and os.geteuid() == 0, 'root 不受資料夾權限限制，模擬不出寫入失敗')
+    def test_failed_add_leaves_site_as_before(self):
+        with tempfile.TemporaryDirectory() as d:
+            site = Path(d) / 'site'
+            self.assertEqual(run('step-board', str(site), '--slug', 'base').returncode, 0)
+            (site / 'my-log.html').unlink()  # 這次 --add 會補回來；失敗時要一起拿掉
+            before = sorted(str(x.relative_to(site)) for x in site.rglob('*'))
+            (site / 'tests').chmod(0o555)  # tests/<slug> 寫不進去：games/<slug> 已經複製好之後才失敗
+            try:
+                p = run('coord-plane', str(site), '--add', '--slug', 'cp-two')
+            finally:
+                (site / 'tests').chmod(0o755)
+            self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+            self.assertNotIn('Traceback', p.stderr)
+            self.assertIn('已移除這次新建的', p.stderr)
+            self.assertFalse((site / 'games' / 'cp-two').exists(), '失敗後 games/cp-two 還在')
+            after = sorted(str(x.relative_to(site)) for x in site.rglob('*'))
+            self.assertEqual(after, before)
+            # 重跑（權限修好之後）要能成功，不會被殘留的資料夾擋住
+            self.assertEqual(run('coord-plane', str(site), '--add', '--slug', 'cp-two').returncode, 0)
+
+
+@unittest.skipUnless(shutil.which('node'), '沒有 node')
+class DocstringMatchesCoordPlane(unittest.TestCase):
+    def test_header_lists_every_grade7_level(self):
+        js = ("import(process.argv[1]).then((m) => console.log(JSON.stringify("
+              "m.LEVELS.filter((l) => !l.group && !['battle', 'mixed'].includes(l.id)).map((l) => l.id))))")
+        ids = json.loads(subprocess.run(['node', '-e', js, CP_CONTENT.as_uri()], capture_output=True, text=True,
+                                        check=True).stdout)
+        doc = NEW_GAME.read_text(encoding='utf-8')
+        m = re.search(r'coord-plane  坐標平面（(.+?)、\s*座標軍艦棋', doc, re.S)
+        self.assertTrue(m, '檔頭找不到坐標平面的關卡清單')
+        listed = [x for x in re.split(r'[、\s]+', m.group(1)) if x]
+        self.assertEqual(len(listed), len(ids), f'檔頭列了 {listed}，範本七下關卡有 {ids}')
+        self.assertIn('看圖選水平鉛垂線', listed)
+        self.assertIn(f'七下 {len(ids)} 種關卡', doc)
 
 
 if __name__ == '__main__':

@@ -52,14 +52,16 @@ command -v notebooklm-mcp
 
 ### 共用契約：登入信任邊界與有限修復
 
-這個第三方工具以專用瀏覽器的 Cookie session 連接 NotebookLM，不是 Google Workspace MCP 的 OAuth。兩者不能共用憑證或互相修復；本流程不提高 Google Workspace 的 permissions。
+這個第三方工具以專用瀏覽器的 Cookie session 連接 NotebookLM，不是 Google Workspace MCP 的 OAuth。兩者不能共用憑證或互相修復；本流程不提高 Google Workspace 的 permissions。Agent 介面上的 MCP OAuth／授權按鈕對它沒有作用，不要引導本人去按。
 
-1. 先唯讀檢查 `nlm --help`、`nlm login --help`、`nlm login --check`、`nlm auth storage status`（目前是 plain file 還是 protected）與三個 Agent 的既有 MCP command／下載設定。不要只看 server 名稱就認定缺少安裝。
+1. 先唯讀檢查 `nlm --help`、`nlm login --help`、`nlm login --check`、`nlm auth storage status`（目前是 plain file 還是 protected）與三個 Agent 的既有 MCP command／下載設定。不要只看 server 名稱就認定缺少安裝：任何 server 的 `command` 檔名是 `notebooklm-mcp` 就算已設定。AntiGravity 要看 `{{GEMINI_CONFIG}}/mcp_config.json`、`{{GEMINI_HOME}}/antigravity/mcp_config.json`，以及專案裡若有的 `.agents/mcp_config.json`。
+   - `nlm doctor` 可以補看安裝路徑、預設 profile、儲存模式與瀏覽器。它會載入登入資料（protected 模式可能跳鑰匙圈視窗）並印出帳號 email，回報時去敏；它的「AI Tool Configurations」段只檢查少數客戶端，不含 Codex 與 AntiGravity，那裡寫沒設定不能當成缺 MCP 的證據。
    - `nlm login --check` 失敗要看原因：「Credentials have expired」「No saved credentials」才是登入失效；「Could not verify NotebookLM credentials」是網路或連線問題，認證可能還有效，先查網路或稍後再試，不要因此要求重新登入。
-2. 只有驗證失效且本人同意時，執行一次可視 `nlm login`，由本人選帳號及完成授權；不讀取、複製或要求貼出 Cookie、瀏覽器 profile、登入畫面中的 token。用 Chrome 系瀏覽器登入前，請本人先把該瀏覽器完全結束（macOS 按 Cmd+Q），否則會出現 remote debugging 錯誤。不使用 `nlm login --manual`／`--file` 手動匯入 Cookie，也不用 MCP 的 `save_auth_tokens` 代貼 Cookie。
-3. 登入後只再跑一次 `nlm login --check`。仍失敗就停止，回報去敏後錯誤、CLI 路徑與已嘗試階段；不以反覆重裝、刪除 profile 或新增第二個 MCP 代替診斷。
+   - 已有登入資料、卻顯示失效時，重登前先請本人用平常的瀏覽器打開 NotebookLM（可能轉到 `notebook.google.com`），確認同一個帳號能正常使用。網站本身就進不去，多半是帳號年齡、地區或 Workspace 管理員政策擋下，這時停止並請本人找管理員，Agent 不設法繞過，也不重登。
+2. 只有驗證失效且本人同意時，執行一次可視 `nlm login`，由本人選帳號及完成授權。登入要在本人看得到的一般終端機視窗執行，不在 Agent 的背景、headless 或 sandbox 終端機裡反覆嘗試（那裡開不出登入瀏覽器，只會一再逾時）；本人登入完只要回一句「登入完成」。瀏覽器沒開或開錯瀏覽器時，可請本人用 `nlm config set auth.browser chrome`（或環境變數 `NLM_BROWSER`）指定後只重試一次，仍不行就停止並記下 CLI 原始錯誤。不讀取、複製或要求貼出 Cookie、瀏覽器 profile、登入畫面中的 token。用 Chrome 系瀏覽器登入前，請本人先把該瀏覽器完全結束（macOS 按 Cmd+Q），否則會出現 remote debugging 錯誤。不使用 `nlm login --manual`／`--file` 手動匯入 Cookie，也不用 MCP 的 `save_auth_tokens` 代貼 Cookie。
+3. 登入後只再跑一次 `nlm login --check`。仍失敗就停止，回報失敗在哪一階段、去敏後錯誤、CLI 路徑、已做過的檢查與唯一的下一步；不以反覆重裝、刪除 profile、新增第二個 MCP 或改用別的 NotebookLM 套件代替診斷，也不改成要本人搬運筆記本內容。
 4. CLI 通過但 Agent 工具未載入，合併原有設定並只重載受影響的 Agent；保留原下載位置與既有帳號，不另建立同義 server。
-5. 以工具可用性與本人指定的測試 notebook 做最小唯讀驗收；安裝成功不代表登入成功。
+5. 以工具可用性與本人指定的測試 notebook 做最小唯讀驗收；安裝成功不代表登入成功。列出筆記本時先只回報連線成功與數量，本人沒要求就不念出私人筆記本標題；建立、上傳來源、分享、下載或刪除前，先說明影響並取得同意。
 
 儲存選項以當前 `nlm login --help` 為準，支援時優先 OS keystore 的 protected storage；不擅自搬移既有認證。無人值守的 refresh 仍受同一失敗停止邊界約束，不把它當成無限重登迴圈。
 
@@ -129,6 +131,8 @@ claude mcp list
 }
 ```
 
+不用 `nlm setup add antigravity` 代替：它寫的是另一個檔 `{{GEMINI_HOME}}/antigravity/mcp_config.json`，寫入的項目沒有 `NOTEBOOKLM_DOWNLOAD_DIR`，而且只認得 `gemini-notebook-mcp`、`notebooklm-mcp`（以及 command 指向 `notebooklm-mcp` 的 `notebooklm`）這幾個名稱，自訂名稱的既有 server 會被當成沒設定而再加一份。`nlm setup add` 對其他客戶端同樣不設下載資料夾。若 `{{GEMINI_HOME}}/antigravity/mcp_config.json` 已經有 NotebookLM 項目，給它同樣的 `env`，讓兩份一致，不再新增第三份。
+
 ## 可選：安裝 NotebookLM 內容製作 Skills
 
 如果下載者要用 NotebookLM 做架構控制或簡報工作流，可安裝：
@@ -165,7 +169,7 @@ done
 
 1. 重載本次已設定的 Codex、Claude 或 AntiGravity adapter。
 2. 請當前 Agent 檢查 NotebookLM 工具是否可用。
-3. 測試列出 notebooks 或讀取一個測試 notebook。
+3. 測試列出 notebooks 或讀取一個測試 notebook；回報只寫成功與數量，不列私人標題。
 4. 用 MCP 下載成品時，確認檔案落在 `{{NOTEBOOKLM_OUTPUT}}` 對應子資料夾，而不是 `~/Downloads/gemini-notebook`。
 
 ## 踩坑修正

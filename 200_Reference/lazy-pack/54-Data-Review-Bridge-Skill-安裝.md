@@ -141,7 +141,7 @@ GitHub `mathruffian-dot/colab-qwen-review-bridge`，commit `7bb8f93`（2026-10-1
 
 ### 與本套設定既有規則的接法
 
-- **去識別化**：文字資料先用上游的 `local deidentify`（對照表留在本機，`restore --deid-map` 換回）；要把資料交給 AI 做其他事，用 Item 49 的 `deid`。
+- **去識別化**：上游的 `local deidentify` 只換身分證、手機、有連字號的市話、信箱，姓名學號要給 `--roster`，地址不換，PDF、Excel 原樣複製；對照表留在本機，`restore --deid-map` 換回。要徹底去識別化或把資料交給 AI 做其他事，用 Item 49 的 `deid`。
 - **付費與額度**：Colab 運算單元比照其他付費路線，每次開機前先報花費、取得同意。
 - **任務產物落點**：審核結果屬於使用者，留在本機工作資料夾的 `private/` 與 `public/runs/`；工作資料夾刻意不放在雲端同步資料夾，所以不搬進 Google Drive 的專案。
 
@@ -198,6 +198,17 @@ RESULT reviewer=colab commit=7bb8f93 hook=ok tests=ok cli=ok login=yes
 - **中**：指定 `-np 4` 時 llama.cpp 不會共用快取，每個處理位只剩 16K（改加 `--kv-unified`）；Python 連 127.0.0.1 也會走 `HTTP_PROXY` 或 macOS 系統代理（改成一律不經代理，在代理指向死埠的環境下重跑兩批，仍是 11/11、6/6）；llama-server 會從 `LLAMA_ARG_*` 讀命令列沒給的選項，包括點對點通道（改成啟動時濾掉，實測伺服器環境裡沒有 `LLAMA_ARG_CONNECT`、只聽 127.0.0.1:8012）。
 - **低**：預設每台多佔 8GB 的提示詞快取（改 `--cache-ram 0`）、關掉 `/slots`（實測回 501）、補靜音的暫存檔改放在這批的資料夾並用完即刪、審核程式失敗時保留記錄、第二台起不來時自動關掉第一台（用假的 `llama-server` 實測）、行程剛好先結束時不報錯、`say` 失敗時退回上游的測試音、沒有中文語音時提示語音辨識沒實測、`review` 先檢查 venv 是不是舊版。
 
+### 0.3.1：深度核對修正（2026-11-30）
+
+上游沒有新 commit，逐條對照上游實際執行的程式後補上五個檢查（`tests/` 新增 39 個離線測試，用暫存工作資料夾、假審核伺服器與自造假資料實跑）：
+
+- **審完核對筆數**：上游在審核中途當掉時，只發布已完成的部分，摘要裡的筆數和結果對不上也不提醒。現在 `run`、`submit`、`review`、`results` 之後會列出沒有結果的編號，結束碼 1。
+- **影片的語音辨識失敗**：上游只把錄音標成 `asr_failed`，影片照樣只看畫面判定（0.3.0 的紀錄說「整筆標成 `asr_failed`」只對錄音成立）。現在會列出這些影片，當成待人工；假語音伺服器回 500 時實測列出了被判「通過」的影片。
+- **語音辨識沒開不准審錄音**：`bridge run`／`submit --local` 沒加 `--asr real`、`review --asr none` 而這批有錄音時直接停下。
+- **`bridge stop` 之後確認機器真的關了**：上游不檢查就印「已釋放」；現在用 `colab sessions` 再看一次，還在就結束碼 1，並提醒扣款會延後更新。
+- **`local make_fake_data` 不再能刪掉真資料夾**：上游會先把輸出資料夾整個刪掉（不進垃圾桶），`--out` 指到既有資料夾就會清空它；現在只放行不存在的資料夾或之前的假資料。`local deidentify` 跑完列出沒處理到的 PDF／Excel、沒給名冊時姓名不會換、地址一律不換，來源資料夾的名字也一起遮蔽。
+- **參數寫法不能繞過檢查**：上游的參數解析在同一個選項給兩次時只用最後一個，也接受縮寫。現在 `--endpoint`、`--asr`、`--out`、`--roster`、`--config` 等受檢查的選項給兩次就停下，`--crit`、`--ros` 這類縮寫照上游規則認得；`bridge --config 其他設定檔` 時，筆數核對、錄音關卡、遮蔽與 `stop` 後的確認都改讀那份設定檔；上游 `stop` 失敗時也照樣確認機器有沒有關。
+
 ## 授權
 
 - `review_bridge_setup.py` 與 skill 結構：本 LazyPack 作者撰寫。
@@ -223,7 +234,9 @@ RESULT reviewer=colab commit=7bb8f93 hook=ok tests=ok cli=ok login=yes
 - **Codex 的 hook 沒信任就不執行**：專案要信任，hook 本身也要在 `/hooks` 審核信任；只寫進 `.codex/hooks.json` 等於沒有保護。
 - **127.0.0.1:8000 被 Google Workspace MCP 佔用**：上游本機審核的預設位置正好是它，不檢查就會把資料送進 MCP。
 - **透過 skill 腳本執行時參數不能帶 `private/` 路徑**：hook 只放行上游的單行指令；`restore --deid-map private/...` 這類指令在工作資料夾直接用 `python3 bridge/bridge.py …`，或請使用者自己執行。
-- **Apple 上用 `bridge run --local` 會漏審錄音**：上游那條不做語音辨識，實測含學號與電話的語音留言被判通過；改用 `review`。
+- **Apple 上用 `bridge run --local` 會漏審錄音**：上游那條不做語音辨識，實測含學號與電話的語音留言被判通過；改用 `review`。0.3.1 起腳本直接擋下。
+- **上游的假資料工具會先刪掉輸出資料夾**：`make_fake_data --out` 指到既有資料夾會被整個清空；0.3.1 起只放行不存在的資料夾或之前的假資料。
+- **上游的 Colab 等待迴圈沒有時限**：機器中途被收回時 `run` 會一直空等；進度很久沒變就另開 `bridge status`。
 - **macOS 的語音清單會帶語系括號**：`say -v ?` 依系統語言把 Meijia 列成 `Meijia (中文（台灣）)`，只比對完整名字會選到別的聲音；`say -v Meijia` 兩種情況都能用。
 - **macOS 的蘋方字型不在 `/System/Library/Fonts`**：新版 macOS 把它放到可下載的字型資產資料夾，上游的假圖片會退回英文字；改用系統內建的黑體。
 
@@ -248,8 +261,8 @@ name: data-review-bridge
 description: "觸發：批次審核學生資料、照片影片能否公開、檔案有沒有個資，又不讓 AI 讀到原始資料時。"
 metadata:
   short-description: "讓本機（NVIDIA 或 Apple Silicon）或 Colab 的千問照標準審核資料，Agent 只看得到編號與判定"
-  version: "0.3.0"
-  last-updated: "2026-11-25"
+  version: "0.3.1"
+  last-updated: "2026-11-30"
 ---
 
 # 私密資料審核橋接
@@ -338,12 +351,17 @@ python3 "$S" server stop              # 用完釋放記憶體
 - 伺服器的記錄寫在 `private/logs/llama-*.log`，只給使用者看。時間、記憶體與實測數字見 [references/colab-and-local.md](references/colab-and-local.md)。
 
 - `start`、`run`、`submit`（＝pack＋start＋run）沒有 `--yes` 會停下，印出花費與資料去向。把那段話告訴使用者，取得同意才加 `--yes`。
-- 子指令前面只能放完整的 `--config 檔案`（或 `--config=檔案`）。上游接受 `--conf` 這類縮寫，縮寫會讓腳本看錯子指令、繞過關卡，所以其他寫法一律停下。
+- 子指令前面只能放完整的 `--config 檔案`（或 `--config=檔案`）。上游接受 `--conf` 這類縮寫，縮寫會讓腳本看錯子指令、繞過關卡，所以其他寫法一律停下。給了 `--config` 時，筆數核對、錄音關卡、遮蔽與 `stop` 後的機器確認都讀那份設定檔；設定檔不存在就停下。
+- `--config`、`--endpoint`、`--asr`、`--inbox`、`--model`、`--deid-map`（`local` 的 `--out`、`--roster`）同一行給兩次會停下：上游只用最後一個，檢查卻可能看到前一個。子指令後面的縮寫（`--crit`、`--ros`）照上游規則認得。
 - `run`／`submit` 加 `--local`（NVIDIA 等自己起的伺服器）時不花單元、不需要 Colab CLI，但 `--endpoint` 要在這台電腦上（127.0.0.1、localhost），而且腳本會先查 `/models` 確認真的是相容 OpenAI 的審核伺服器。上游預設的 127.0.0.1:8000 常被別的服務佔用（本套設定的 Google Workspace MCP 就在這裡），本機伺服器請開在別的埠，例如 `--endpoint http://127.0.0.1:8012/v1`。`--endpoint` 指向別台機器等於把資料送出去，沒有 `--yes` 會停下。
 - 會呼叫 Colab CLI 的指令（`check`、`start`、`run`、`submit`、`stop`、`status`、`fetch-logs`）在沒登入時直接停下，避免 CLI 卡在等授權碼。
 - 上游印出的訊息轉給 Agent 之前，腳本會把 `private/`（與 `--inbox` 指定的資料夾）裡出現過的檔名、資料夾名換成 `<已遮蔽>`，因為上游的錯誤訊息會帶出完整路徑；`public/` 也有的名字、run_id 與 item 編號照常顯示。
 - 新標準先用假資料或使用者給的幾筆範例跑一輪，`local score_fake <run_id>` 對答案，請使用者看 `review_for_user.csv` 確認方向，再跑全部。寫法見 [references/criteria-guide.md](references/criteria-guide.md)。
-- 含個資的文字檔，先請使用者跑 `local deidentify …`，送出去的只剩代號；對照表留在本機，`restore --deid-map` 時再換回來。
+- 含個資的文字檔，先請使用者跑 `local deidentify <來源資料夾> --roster <名冊.csv>`；對照表留在本機，`restore --deid-map` 時再換回來。上游這支只換身分證、手機、有連字號的市話、信箱，姓名與學號要靠 `--roster`，地址一律不換，PDF、Excel 原樣複製（之後仍當文字送審），docx 裡被格式切開的姓名也可能漏掉。腳本跑完會逐項列出這些缺口；要徹底去識別化改用 `deid` 技能，再把乾淨版放進 `private/inbox/`。
+- 審完一批（`run`、`submit`、`review`、`results`）腳本會比對筆數：有項目沒有結果（審核中斷或格式不合被丟掉），或影片的語音辨識失敗、只看畫面就判了通過或待人工，會印出 `⚠` 與 item 編號，結束碼改成 1。這些編號一律當成待人工，不回報成通過。
+- `bridge stop` 之後腳本用 `colab sessions` 確認機器真的不在了；還列得出來就結束碼 1，照提示再關一次。Colab 的扣款會延後更新，當下印的餘額可能還沒扣完。
+- 語音辨識沒開（`run`／`submit --local` 沒加 `--asr real`、`review --asr none`）而這批有錄音時，腳本直接停下：錄音會被當成沒有人聲而通過。只有影片時照跑，但會提醒影片的聲音沒審到。
+- `local make_fake_data` 會先把輸出資料夾整個刪掉再寫（上游行為，不進垃圾桶）。腳本只放行不存在的資料夾或之前做過的假資料（裡面有 `.expected.json`），`--out` 指到 `private/inbox`、工作資料夾、家目錄或其他既有資料夾一律停下。
 
 ## Agent 的角色與絕對規則
 
@@ -374,11 +392,13 @@ python3 "$S" server stop              # 用完釋放記憶體
 - macOS 上，上游的假錄音只有測試音（預期答案跟著降成 pass，語音辨識等於沒測），假圖片也因為找不到蘋方字型而退回英文字；本 skill 的 `local make_fake_data` 在 macOS 改用內建中文語音（Meijia）與系統黑體，預期答案才是真的。
 - `private/inbox/` 裡可能有使用者以前放的真資料：打包假資料時加 `--inbox private/inbox/fake`，`score_fake` 才不會混到別的檔案。
 - 127.0.0.1:8000 是 Google Workspace MCP，不是審核伺服器；本 skill 的伺服器在 8012、8013。
+- 影片的語音辨識失敗時，上游不會把那一筆標成錯誤，而是只看畫面照判（錄音才會標 `asr_failed`）。腳本會在結果後面列出這些影片，當成待人工。
+- Colab 的 `run` 一直等進度：上游的等待迴圈沒有時限，機器中途被收回時會一直空等。進度很久沒變就另開一次 `bridge status`；機器已經沒了就重新 `start`，再跑這一批（結果檔只收到已完成的部分，腳本會列出缺哪些）。
 
 ## 驗收
 
-- 安裝：`RESULT` 的 `hook=ok tests=ok`；`status` 顯示同一個 commit，hook 實測每一項都是 ✓。
-- Colab：使用者登入後 `bridge check` 印出餘額；第一次跑假資料，`local score_fake <run_id>` 命中預期答案，`bridge stop` 後回報剩餘單元。
+- 安裝：`RESULT` 的 `hook=ok tests=ok`；`status` 顯示同一個 commit，hook 實測每一項都是 ✓。改過本 skill 的腳本後跑 `python3 -m unittest discover -s tests`（在本 skill 資料夾，離線、不連 Colab）。
+- Colab：使用者登入後 `bridge check` 印出餘額；第一次跑假資料，`local score_fake <run_id>` 命中預期答案，`bridge stop` 印出「已確認 Colab 上沒有這台機器」後回報剩餘單元。第一次在 Colab 跑成功後，提醒使用者上游建議把工作資料夾 `config.json` 的 `vllm_spec` 固定成當時的 vLLM 版本（改不改由使用者決定）。
 - Apple Silicon：`server download` 印出 `RESULT models=ok`、`server start` 印出 `RESULT server=ok`；假資料 `review <run_id>` 之後 `local score_fake <run_id>` 命中預期答案，`server stop` 兩個伺服器都關掉。
 - 一批真資料：使用者看過 `review_for_user.csv` 並填了自己的判斷；Agent 的回報只有編號、判定與項目代號。
 
@@ -439,7 +459,7 @@ cat > "{{SYNC_ROOT}}/skills/data-review-bridge/references/colab-and-local.md" <<
 - 上游的 `bridge run --local` 不能用在 Apple：它把語音辨識預設關掉，也沒辦法指定 Mac 上的語音辨識程式。`review` 改由 `scripts/local_review.py` 呼叫上游的審核程式，把語音辨識那一步交給 `scripts/asr_llama.py`（呼叫本機 Qwen3-ASR 伺服器），其餘步驟與結果檔都和上游相同。
 - Qwen3-ASR 輸出簡體，審核程式會用 OpenCC 轉台灣繁體；venv 要有 `opencc-python-reimplemented`（`install` 會裝）。
 - llama.cpp 2026-11-20 以前的版本會把語言標記（`language Chinese`）留在文字裡、11-22 以前可能漏掉錄音最後一小段；`asr_llama.py` 會去掉語言標記，並在每段錄音尾端補一秒靜音（補過的暫存檔放在這批的資料夾裡，用完就刪）。
-- 長錄音會切成 5 分鐘一段；只要有一段辨識失敗，那一筆整個標成 `asr_failed`（判定 error），不會拿缺一段的逐字稿去審。上游的寫法是有任何一段就照審，缺的那段可能正好念了電話。
+- 長錄音會切成 5 分鐘一段；只要有一段辨識失敗，那一筆的逐字稿整個不給，錄音因此標成 `asr_failed`（判定 error），不會拿缺一段的逐字稿去審。上游的寫法是有任何一段就照審，缺的那段可能正好念了電話。**影片例外**：上游的審核程式遇到影片沒有逐字稿時，仍會只看畫面照判，不會標成錯誤（Colab 也一樣）；`review` 與 `bridge results` 會在最後列出這些影片編號，當成待人工。
 - 送給本機伺服器的請求一律不經代理：`HTTP_PROXY` 或 macOS 系統代理沒把 127.0.0.1 列為例外時，Python 原本也會把本機請求送進代理，圖片、全文與錄音可能被代理程式記下來。
 - 模型下載用 Hugging Face 的公開網址，不用登入；下載中斷時重跑 `server download --yes` 會接著下載。
 - 為什麼不用 MLX：Hugging Face 也有 MLX 版（例如 `mlx-community/Qwen3.8-27B-4bit` 16GB、`mlx-community/Qwen3-ASR-1.7B-8bit`），但要另外裝兩套伺服器，結構化輸出也沒驗證過；llama.cpp 一套就能看圖、聽音、照 JSON 格式回答，而且這台本來就裝了。
@@ -485,7 +505,7 @@ cat > "{{SYNC_ROOT}}/skills/data-review-bridge/references/colab-and-local.md" <<
 | 閒置多久被收回 | 約 20 分鐘 |
 | 機房 | 美國或歐盟（荷蘭），30 次沒有一次在亞洲 |
 
-省單元：資料一次整批跑，跑完立刻 `stop`；重開一台就要重新安裝。
+省單元：資料一次整批跑，跑完立刻 `stop`；重開一台就要重新安裝。Colab 的扣款會延後更新，`stop` 當下印的餘額可能還沒扣完這次的用量。
 
 ## 模型
 
@@ -517,6 +537,9 @@ cat > "{{SYNC_ROOT}}/skills/data-review-bridge/references/colab-and-local.md" <<
 | 雲端安裝失敗 | `bridge fetch-logs` 把記錄抓回 `private/logs/`，由使用者自己看（記錄可能含資料片段） |
 | `server start` 說埠被佔用 | 8012 或 8013 有別的程式在聽；請使用者關掉它，不要把本 skill 的伺服器改到別的埠 |
 | `server start` 啟動失敗或自我測試答錯 | 先 `server stop`；請使用者看 `private/logs/llama-*.log`。常見原因是記憶體不夠（先關掉其他大程式）或 llama.cpp 太舊（`brew upgrade llama.cpp`） |
+| `run` 的進度很久沒變 | 上游的等待迴圈沒有時限，機器被收回時會一直空等；另開 `bridge status` 看機器還在不在，不在就重新 `start` 再跑這批 |
+| 審完印出「N 筆沒有結果」 | 審核中斷或結果格式不合被丟掉；那些編號不算通過，重跑這批或請使用者自己看 |
+| `bridge stop` 說機器仍列在 `colab sessions` | 再跑一次 `bridge stop`；還在就請使用者到 Colab 網頁的「管理工作階段」關掉 |
 | `review` 說伺服器沒在跑 | 先 `server start`；Mac 重開機或 `server stop` 之後要重開 |
 | `server download` 說 sha256 不符 | 檔案已刪掉，稍後重跑；一直不符代表上游換了檔案，先確認再更新本 skill |
 AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_REFERENCES_COLAB_AND_LOCAL_MD_2C29431025
@@ -642,6 +665,7 @@ Agent 看得到的只有 `public/runs/<run>/` 與腳本印出的訊息；腳本�
 
 - **加強 hook**（`scripts/private_guard.py`，Claude Code 與 Codex 共用）：擋下不寫出 `private/` 也會碰到它的讀法——`find`、`ls -R`、`tree`、`du`、`rg`／`grep -r`、`tar`、`cp -r` 這類從工作資料夾一路往下的指令；`pri*`、`*/inbox/*`、`**` 這類可能展開進 `private/` 的萬用字元；用引號、反斜線、`~` 或 `$HOME` 拼出來的路徑；行內程式碼（`python -c`、`node -e`、heredoc）裡的列目錄、打包、解碼與啟動其他程式；沒給路徑的 Grep／Glob；參數指到 `private/`、或會列出含 `private/` 資料夾的 MCP 工具；還有直接跑 `bridge/bridge.py` 會碰 Colab 的子指令。hook 自己出錯或 Python 啟動不了時一律擋（Windows 除外）。
 - **輸出遮蔽**：`bridge`、`local` 轉印上游訊息時，把 `private/` 裡出現過的檔名與資料夾名換成 `<已遮蔽>`。上游的錯誤訊息（例如打包時遇到沒有權限的檔案）會印出完整路徑，實測會帶出學生姓名當檔名的檔案。
+- **跑完會核對**：審完一批會比對筆數，沒有結果的編號、語音辨識失敗而只看畫面的影片會列出來；`bridge stop` 後確認 Colab 機器真的關了；語音辨識沒開又有錄音時不讓跑；`local deidentify` 跑完列出沒處理到的檔案類型與欄位；`local make_fake_data` 不讓上游刪掉既有的真資料夾。
 - **更新先審閱**：上游有新版時 `install` 先列出變更並停下，讀過、使用者同意後才換上新程式。
 - **本機審核也查去向**：`--local` 的 `--endpoint` 不在這台電腦上就要 `--yes`；在這台電腦上也要先確認真的是審核伺服器，避免資料送進佔用同一個埠的其他服務。
 - **Apple 本機伺服器只認自己開的**：`server start` 只綁 127.0.0.1、關掉網頁介面與 `/slots`、不在記憶體留提示詞快取、用 `--offline` 不連網，並濾掉呼叫者的 `LLAMA_*` 環境變數（其中一個會開點對點通道）；埠被別的程式佔用就停下。`review` 只把資料交給 `server start` 記錄的那兩個行程（核對行程與模型檔），送出時不經任何代理；語音辨識程式遇到不是本機的位址直接拒絕，某段錄音辨識失敗就整筆標成失敗，不拿殘缺的逐字稿去審。伺服器記錄寫在 `private/logs/`。防讀取 hook 沒有因為這條路線放寬任何一項。
@@ -662,7 +686,7 @@ Agent 看得到的只有 `public/runs/<run>/` 與腳本印出的訊息；腳本�
 | 資料 | 建議 |
 | :-- | :-- |
 | 沒有個資的文件、作品、風景照 | 可以送 Colab |
-| 含學生個資的文字或表格 | 先在本機跑 `local deidentify`，送出去的只剩代號 |
+| 含學生個資的文字或表格 | 先在本機去識別化。上游的 `local deidentify` 只換身分證、手機、有連字號的市話、信箱，姓名學號要給 `--roster`，地址不換，PDF、Excel 原樣送出；要徹底就用 `deid` 技能 |
 | 看得到臉的照片影片、聽得出是誰的錄音 | 建議不上 Colab，改用本機審核（見 [colab-and-local.md](colab-and-local.md)） |
 
 學校或公司對學生、客戶資料送到國外雲端可能有規定（個資法、內部規範、家長同意書），先請使用者確認。
@@ -1481,7 +1505,7 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-SKILL_VERSION = "0.3.0"
+SKILL_VERSION = "0.3.1"
 REPO_NAME = "colab-qwen-review-bridge"
 REPO_URL = f"https://github.com/mathruffian-dot/{REPO_NAME}.git"
 COLAB_PACKAGE = "google-colab-cli"
@@ -2173,17 +2197,47 @@ def bridge_subcommand(rest: list[str]) -> tuple[int | None, str | None]:
     return None, None
 
 
-def option_given(args: list[str], name: str) -> tuple[bool, str | None]:
-    """Whether a long option (or an abbreviation argparse would accept) is present, and its value."""
+def option_hits(args: list[str], name: str) -> list[str | None]:
+    """Every value given for a long option, in order, read the way upstream argparse reads it.
+
+    Matches the exact name, any abbreviation of it (--crit for --criteria, --ros for --roster) and the
+    --name=value form; stops at "--". A flag without a value (or at the end of the line) gives None.
+    """
+    hits: list[str | None] = []
     for k, tok in enumerate(args):
         if tok == "--":
             break
         key, eq, value = tok.partition("=")
         if len(key) >= 3 and key.startswith("--") and name.startswith(key):
-            if eq:
-                return True, value
-            return True, args[k + 1] if k + 1 < len(args) else None
-    return False, None
+            hits.append(value if eq else (args[k + 1] if k + 1 < len(args) else None))
+    return hits
+
+
+def option_given(args: list[str], name: str) -> tuple[bool, str | None]:
+    """Whether a long option is present, and its value. Like argparse, the last occurrence wins."""
+    hits = option_hits(args, name)
+    return (True, hits[-1]) if hits else (False, None)
+
+
+def repeated_option(args: list[str], names: tuple[str, ...]) -> str | None:
+    """The first guarded option given more than once. argparse keeps the last value, so a harmless first value
+    could pass a check while the second one is what runs: a repeated guarded option is refused, not guessed."""
+    return next((n for n in names if len(option_hits(args, n)) > 1), None)
+
+
+def bridge_config(ws: Path, before: list[str]) -> tuple[Path | None, str | None]:
+    """The config file upstream bridge.py will read (it resolves --config from its working folder, the
+    workspace), or (None, reason to stop). Without --config it is the workspace config.json."""
+    vals = [t.split("=", 1)[1] if t.startswith("--config=") else (before[k + 1] if k + 1 < len(before) else "")
+            for k, t in enumerate(before) if t == "--config" or t.startswith("--config=")]
+    if len(vals) > 1:
+        return None, "--config 給了不只一次（上游只用最後一個，檢查會看錯檔），只留一個"
+    if not vals:
+        return ws / "config.json", None
+    cfg = (ws / vals[0]).resolve()
+    if not vals[0] or not cfg.is_file():
+        return None, f"--config 指的設定檔不存在：{vals[0] or '（空白）'}"
+    return cfg, None
 
 
 def endpoint_problem(endpoint: str) -> tuple[bool, str | None]:
@@ -2208,19 +2262,21 @@ def endpoint_problem(endpoint: str) -> tuple[bool, str | None]:
 SAFE_NAME = re.compile(r"^(r\d{8}_\d{6}.*|item_\d+.*|inbox|runs|out|logs|deid|tmp|\..*)$", re.I)
 
 
-def sensitive_names(ws: Path, extra_dirs: list[Path]) -> list[str]:
-    """File and folder names from private/ (and an --inbox outside it) that must not reach the agent."""
-    root = Path(ws / "private")
-    try:
-        cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
-        root = (ws / cfg.get("private_root", "private")).resolve()
-    except (OSError, ValueError, AttributeError):
-        pass
+def sensitive_names(ws: Path, extra_dirs: list[Path], cfg: Path | None = None) -> list[str]:
+    """File and folder names from private/ (and an --inbox outside it) that must not reach the agent.
+
+    With bridge --config, the private folder that config names is masked too (as well as the default one).
+    """
+    roots = list(dict.fromkeys([private_dir(ws), private_dir(ws, cfg)]))
     public = set()
-    for base, dirs, files in os.walk(ws / "public"):
-        public.update(dirs + files)
+    for pub in dict.fromkeys([public_dir(ws), public_dir(ws, cfg)]):
+        for base, dirs, files in os.walk(pub):
+            public.update(dirs + files)
     names: set[str] = set()
-    for top in [root, *extra_dirs]:
+    for top in extra_dirs:  # a folder the user named (e.g. the source folder of deidentify) can itself carry a name
+        if top.name and top.name not in public and not SAFE_NAME.match(top.name) and len(top.name) >= 2:
+            names.add(top.name)
+    for top in [*roots, *extra_dirs]:
         for base, dirs, files in os.walk(top):
             for n in dirs + files:
                 if n in public or SAFE_NAME.match(n):
@@ -2234,21 +2290,194 @@ def sensitive_names(ws: Path, extra_dirs: list[Path]) -> list[str]:
     return sorted(names, key=len, reverse=True)
 
 
-def run_masked(cmd: list[str], ws: Path, extra_dirs: list[Path]) -> int:
+def run_masked(cmd: list[str], ws: Path, extra_dirs: list[Path], collect: list[str] | None = None,
+               cfg: Path | None = None) -> int:
     """Run an upstream tool and pass on what it prints with private/ names replaced by <已遮蔽>.
 
     Upstream error messages can quote a path inside private/ (for example a permission error while
-    packing), which would put a student's file name in front of the agent.
+    packing), which would put a student's file name in front of the agent. `collect` receives the masked lines.
     """
-    names = sensitive_names(ws, extra_dirs)
+    names = sensitive_names(ws, extra_dirs, cfg)
     pattern = re.compile("|".join(re.escape(n) for n in names)) if names else None
     stdin = None if sys.stdin and sys.stdin.isatty() else subprocess.DEVNULL
     proc = subprocess.Popen(cmd, cwd=str(ws), env=tool_env(), stdin=stdin, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1)
     assert proc.stdout is not None
     for line in proc.stdout:
-        print(pattern.sub("<已遮蔽>", line) if pattern else line, end="", flush=True)
+        shown = pattern.sub("<已遮蔽>", line) if pattern else line
+        if collect is not None:
+            collect.append(shown)
+        print(shown, end="", flush=True)
+    proc.stdout.close()
     return proc.wait()
+
+
+# ---------------------------------------------------------------- checks after upstream steps
+# Upstream gaps these close (all found by reading bridge.py / worker.py / local/*.py at 7bb8f93):
+# - a crashed or partly rejected batch is published with fewer results than items, and nothing says so;
+# - a video whose speech-to-text failed is still judged, from its frames alone;
+# - run --local leaves speech-to-text off unless --asr is given, so every recording reads as silence;
+# - stop prints "released" without checking that the session is gone;
+# - make_fake_data deletes its --out folder before writing; deidentify copies .pdf / .xlsx unchanged, replaces names
+#   only from a roster, and never touches addresses.
+
+ITEM_ID = re.compile(r"^item_\d{4,6}$")
+DEID_UNTOUCHED = {".pdf", ".xlsx"}   # reviewed as text, but upstream deidentify copies them as they are
+
+
+def config_root(ws: Path, cfg: Path | None, key: str, default: str) -> Path:
+    """public_root / private_root of a config, resolved from the config's own folder as upstream Ctx does."""
+    path = cfg or ws / "config.json"
+    return (path.parent / load_json(path).get(key, default)).resolve()
+
+
+def public_dir(ws: Path, cfg: Path | None = None) -> Path:
+    return config_root(ws, cfg, "public_root", "public")
+
+
+def option_values(args: list[str], name: str) -> list[str]:
+    """Every value of a repeatable long option (exact name, abbreviation or --name=value)."""
+    return [v for v in option_hits(args, name) if v is not None]
+
+
+def result_gaps(ws: Path, run_id: str, cfg: Path | None = None) -> list[str]:
+    """Warnings (ids only) about a reviewed batch: items without a result, videos judged without their speech."""
+    if not RUN_ID.match(run_id or ""):
+        return []
+    pub = public_dir(ws, cfg) / "runs" / run_id
+    summ = load_json(pub / "summary.json")
+    if "verdicts" not in summ:  # packed but not reviewed yet
+        return []
+    try:
+        lines = (pub / "results_safe.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        lines = []
+    got: dict[str, dict] = {}
+    for line in lines:
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict) and ITEM_ID.match(str(rec.get("id", ""))):
+            got[rec["id"]] = rec
+    warnings = []
+    total = summ.get("items")
+    if isinstance(total, int) and len(got) < total:
+        missing = sorted({f"item_{i:04d}" for i in range(1, total + 1)} - set(got))
+        shown = ", ".join(missing[:40]) + (" …" if len(missing) > 40 else "")
+        warnings.append(f"⚠ {total - len(got)}/{total} 筆沒有結果（審核中斷，或結果格式不合被丟掉），"
+                        f"不能當成通過，要重跑或請使用者自己看：{shown}")
+    deaf = []
+    try:
+        tlines = (private_dir(ws, cfg) / "runs" / run_id / "out" / "transcripts.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        tlines = []
+    for line in tlines:
+        try:
+            t = json.loads(line)
+        except ValueError:
+            continue
+        rec = got.get(str(t.get("id")))
+        if rec and rec.get("type") == "video" and t.get("transcript") is None and rec.get("verdict") in ("pass", "review"):
+            deaf.append(rec["id"])
+    if deaf:
+        warnings.append(f"⚠ 這幾筆影片的語音辨識失敗，判定只看了畫面，聲音裡的個資沒有審到，請當成待人工："
+                        f"{', '.join(sorted(set(deaf)))}")
+    return warnings
+
+
+def report_gaps(ws: Path, run_id: str, cfg: Path | None = None) -> bool:
+    gaps = result_gaps(ws, run_id, cfg)
+    for g in gaps:
+        print(f"[data-review-bridge] {g}", flush=True)
+    return bool(gaps)
+
+
+def asr_off_problem(ws: Path, run_id: str | None = None, criteria: list[str] = (),
+                    cfg: Path | None = None) -> tuple[str | None, str | None]:
+    """(reason to stop, warning) when a batch would be reviewed with speech-to-text off."""
+    types: dict = {}
+    if run_id:
+        types.update(load_json(public_dir(ws, cfg) / "runs" / run_id / "summary.json").get("by_type") or {})
+    for f in criteria:
+        p = Path(f) if Path(f).is_absolute() else ws / f
+        for t in load_json(p).get("applies_to") or []:
+            types[t] = types.get(t, 0) or 1
+    if types.get("audio"):
+        return ("這批有錄音，但語音辨識是關的（上游 --local 預設 --asr none）：每段錄音都會被當成沒有人聲、直接通過。"
+                "Apple Silicon 改用 review <run_id>；其他電腦的本機路線還不能審錄音，把錄音拿掉或改走 Colab。"), None
+    if types.get("video"):
+        return None, "這批有影片，語音辨識是關的：只看畫面，影片聲音裡念出的個資不會被審到。"
+    return None, None
+
+
+def session_still_up(ws: Path, cfg: Path | None = None) -> bool | None:
+    """After bridge stop: is the Colab session still listed? None when it cannot be checked."""
+    exe = colab_info()["path"]
+    if not exe:
+        return None
+    name = load_json(cfg or ws / "config.json").get("session_name", "review")
+    try:
+        done = subprocess.run([exe, "sessions"], capture_output=True, text=True, timeout=180, env=tool_env(),
+                              stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return f"[{name}]" in (done.stdout + done.stderr)
+
+
+def fake_out_problem(ws: Path, args: list[str]) -> str | None:
+    """Upstream make_fake_data removes its --out folder first (shutil.rmtree, no trash): only a folder that is
+    missing or holds an earlier fake dataset (.expected.json) may be used."""
+    _, out = option_given(args, "--out")
+    priv = private_dir(ws)
+    target = (ws / out).resolve() if out else (priv / "inbox" / "fake").resolve()
+    if not target.exists():
+        return None
+    guarded = {ws.resolve(), priv, priv / "inbox", priv / "runs", Path.home().resolve()}
+    if target in guarded or any(target in g.parents for g in guarded):
+        return f"--out 指到工作資料夾、private/、inbox 或家目錄這一層（{target.name}），上游會整個刪掉再寫假資料"
+    if not (target / ".expected.json").is_file():
+        return (f"--out 資料夾已存在，而且不是之前做的假資料（裡面沒有 .expected.json）；上游會先整個刪掉它（不進垃圾桶）。"
+                "換一個不存在的資料夾，或不加 --out")
+    return None
+
+
+DEID_VALUE_OPTS = ("--roster", "--out")
+
+
+def deid_source(ws: Path, args: list[str]) -> Path | None:
+    """The SRC_DIR of upstream deidentify: the first positional that is not the value of --roster / --out
+    (written in full, abbreviated like --ros, or as --roster=value)."""
+    skip = False
+    for k, a in enumerate(args):
+        if skip:
+            skip = False
+            continue
+        if a == "--":
+            return (ws / args[k + 1]).resolve() if k + 1 < len(args) else None
+        if a.startswith("-"):
+            key = a.partition("=")[0]
+            skip = "=" not in a and len(key) >= 3 and any(o.startswith(key) for o in DEID_VALUE_OPTS)
+            continue
+        return (ws / a).resolve()  # upstream resolves it from its working folder, the workspace
+    return None
+
+
+def deid_notes(ws: Path, args: list[str]) -> list[str]:
+    """What upstream deidentify leaves as it was, so nobody takes its output as fully de-identified."""
+    notes = []
+    root = deid_source(ws, args)
+    if root:
+        n = sum(1 for p in root.rglob("*") if p.is_file() and p.suffix.lower() in DEID_UNTOUCHED) if root.is_dir() else 0
+        if n:
+            notes.append(f"⚠ 有 {n} 個 PDF／Excel 檔沒有去識別化（上游只處理 txt、md、csv、tsv、json、docx），"
+                         "原樣複製後仍會被當成文字送審；先轉成文字檔再去識別化，或改用 deid 技能")
+    if not option_given(args, "--roster")[0]:
+        notes.append("⚠ 沒有給 --roster：姓名、學號不會被換掉，只換身分證、手機、有連字號的市話與信箱")
+    notes.append("提醒：地址一律不會被換掉；docx 裡被格式切開的姓名（例如姓氏加粗）也可能漏掉。要徹底去識別化用 deid 技能")
+    return notes
 
 
 def runtime() -> tuple[dict, Path, list[str]] | None:
@@ -2281,7 +2510,15 @@ def cmd_bridge(rest: list[str]) -> int:
     if not rt:
         return 2
     state, ws, py = rt
+    cfg, problem = bridge_config(ws, rest[:idx])
+    if problem:
+        print(f"STOP：{problem}。")
+        return 2
     after = rest[idx + 1:]
+    dup = repeated_option(after, ("--endpoint", "--asr", "--inbox", "--model", "--deid-map"))
+    if dup:
+        print(f"STOP：{dup} 給了不只一次；上游只用最後一個，檢查可能看的是另一個值。只留一個再執行。")
+        return 2
     local = sub in ("run", "submit") and option_given(after, "--local")[0]
     if local:
         given, endpoint = option_given(after, "--endpoint")
@@ -2295,6 +2532,14 @@ def cmd_bridge(rest: list[str]) -> int:
         if problem:
             print(f"STOP：{problem}")
             return 2
+        if (option_given(after, "--asr")[1] or "none") != "real":
+            run_id = next((t for t in after if RUN_ID.match(t)), None) if sub == "run" else None
+            stop, warn = asr_off_problem(ws, run_id, option_values(after, "--criteria"), cfg)
+            if stop:
+                print(f"STOP：{stop}")
+                return 2
+            if warn:
+                print(f"[data-review-bridge] ⚠ {warn}", flush=True)
     if sub in COLAB_CMDS and not local:
         cli = colab_info()
         if not cli["path"]:
@@ -2311,7 +2556,25 @@ def cmd_bridge(rest: list[str]) -> int:
     cmd = py + [str(ws / "bridge" / "bridge.py")] + rest
     print("[data-review-bridge] bridge.py " + " ".join(rest), flush=True)
     inbox = option_given(after, "--inbox")[1]
-    code = run_masked(cmd, ws, [expand_path(ws / inbox)] if inbox else [])
+    shown: list[str] = []
+    code = run_masked(cmd, ws, [expand_path(ws / inbox)] if inbox else [], collect=shown, cfg=cfg)
+    if sub in ("run", "submit", "results"):
+        run_id = next((t for t in after if RUN_ID.match(t)), None)
+        if sub == "submit":  # the run id only exists once pack has printed it
+            run_id = next((m.group(0) for line in shown for m in [re.search(r"\br\d{8}_\d{6}\b", line)] if m), None)
+        if run_id and report_gaps(ws, run_id, cfg) and code == 0:
+            code = 1
+    if sub == "stop":  # also when upstream stop failed: the machine may still be up and billing
+        up = session_still_up(ws, cfg)
+        if up:
+            print("[data-review-bridge] ⚠ 上游說已釋放，但 colab sessions 仍列出這台機器，還在花單元："
+                  "再跑一次 bridge stop；還在就請使用者到 Colab 網頁的「管理工作階段」手動關掉。", flush=True)
+            code = 1
+        elif up is False:
+            print("[data-review-bridge] 已確認 Colab 上沒有這台機器了。", flush=True)
+        else:
+            print("[data-review-bridge] 無法用 colab sessions 確認機器已關，請使用者到 Colab 網頁確認。", flush=True)
+        print("[data-review-bridge] Colab 的扣款會延後更新，上面的餘額可能還沒扣完這次的用量。", flush=True)
     if sub in BILLABLE and not local:
         print("[data-review-bridge] 提醒：審核做完就執行 bridge stop，回報剩餘單元。", flush=True)
     return code
@@ -2325,6 +2588,20 @@ def cmd_local(rest: list[str]) -> int:
     if not rt:
         return 2
     _, ws, py = rt
+    dup = repeated_option(rest[1:], ("--out", "--roster"))
+    if dup:
+        print(f"STOP：{dup} 給了不只一次；上游只用最後一個，檢查可能看的是另一個值。只留一個再執行。")
+        return 2
+    if rest[0] == "make_fake_data":
+        problem = fake_out_problem(ws, rest[1:])
+        if problem:
+            print(f"STOP：{problem}。")
+            return 2
+    extra: list[Path] = []
+    if rest[0] == "deidentify":  # the source folder is the user's raw data, often outside private/
+        src = deid_source(ws, rest[1:])
+        out = option_given(rest[1:], "--out")[1]
+        extra = [p for p in (src, (ws / out).resolve() if out else None) if p]
     cmd = py + [str(ws / "local" / f"{rest[0]}.py")] + rest[1:]
     voice = zh_tw_voice() if rest[0] == "make_fake_data" and platform.system() == "Darwin" else None
     if voice:
@@ -2333,7 +2610,11 @@ def cmd_local(rest: list[str]) -> int:
                     "--voice", voice] + rest[1:]
     print(f"[data-review-bridge] local/{rest[0]}.py " + " ".join(rest[1:])
           + (f"（錄音用 macOS 中文語音 {voice}）" if voice else ""), flush=True)
-    return run_masked(cmd, ws, [])
+    code = run_masked(cmd, ws, extra)
+    if rest[0] == "deidentify" and code == 0:
+        for note in deid_notes(ws, rest[1:]):
+            print(f"[data-review-bridge] {note}", flush=True)
+    return code
 
 
 def zh_tw_voice() -> str | None:
@@ -2476,9 +2757,8 @@ def server_download(quant: str, approved: bool) -> int:
     return 0
 
 
-def private_dir(ws: Path) -> Path:
-    cfg = load_json(ws / "config.json")
-    return (ws / cfg.get("private_root", "private")).resolve()
+def private_dir(ws: Path, cfg: Path | None = None) -> Path:
+    return config_root(ws, cfg, "private_root", "private")
 
 
 def proc_command(pid: int) -> str:
@@ -2711,6 +2991,13 @@ def cmd_review(rest: list[str]) -> int:
     if not rt:
         return 2
     _, ws, py = rt
+    if a.asr == "none":
+        stop, warn = asr_off_problem(ws, a.run_id)
+        if stop:
+            print(f"STOP：{stop.replace('Apple Silicon 改用 review <run_id>；', '先 server start 再用預設的 --asr real；')}")
+            return 2
+        if warn:
+            print(f"[data-review-bridge] ⚠ {warn}", flush=True)
     if run(py + ["-c", "import pypdf, openpyxl, opencc"]) is None:
         print("STOP：venv 少了本機審核要的 pypdf／openpyxl／OpenCC（0.2.0 以前裝的 venv）；先重跑 install。")
         return 2
@@ -2741,6 +3028,8 @@ def cmd_review(rest: list[str]) -> int:
     print(f"[data-review-bridge] 本機審核 {a.run_id}（Apple Silicon，llama.cpp {rev.get('quant')}；語音辨識 "
           f"{'開' if a.asr == 'real' else '關'}）", flush=True)
     code = run_masked(cmd, ws, [])
+    if report_gaps(ws, a.run_id) and code == 0:
+        code = 1
     print("[data-review-bridge] 提醒：這批審完、不再審了就執行 server stop 釋放記憶體。", flush=True)
     return code
 
@@ -2780,6 +3069,447 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_SCRIPTS_REVIEW_BRIDGE_SETUP_PY_932D7178FE
+
+# data-review-bridge/tests/test_review_bridge_setup.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/data-review-bridge/tests/test_review_bridge_setup.py")"
+cat > "{{SYNC_ROOT}}/skills/data-review-bridge/tests/test_review_bridge_setup.py" <<'AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_TESTS_TEST_REVIEW_BRIDGE_SETUP_PY_0E1B0BC6BE'
+"""Offline tests for the checks review_bridge_setup.py adds around the upstream tools.
+
+No network, no Colab, no models: the upstream bridge is replaced by a stub that prints what it was given, the
+reviewer endpoint by a tiny local HTTP server, and colab_info() by a stub. Run:
+  python3 -m unittest discover -s tests
+"""
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+spec = importlib.util.spec_from_file_location("rbs", SCRIPTS / "review_bridge_setup.py")
+rbs = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rbs)
+
+STUB_BRIDGE = """import sys
+from pathlib import Path
+args = sys.argv[1:]
+print("STUB " + " ".join(args))
+if "submit" in args:
+    print("打包完成 r20261130_120000：3 個項目")
+if Path("stub_fail").exists():  # cwd is the workspace
+    sys.exit(1)
+"""
+
+
+class Models(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        body = b'{"data":[{"id":"reviewer"}]}'
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.ws = (root / "ws").resolve()
+        for d in ("bridge", "private/inbox", "private/runs", "public/runs", "criteria"):
+            (self.ws / d).mkdir(parents=True)
+        (self.ws / "config.json").write_text(json.dumps({"private_root": "private", "public_root": "public",
+                                                         "session_name": "review"}), encoding="utf-8")
+        (self.ws / "bridge" / "bridge.py").write_text(STUB_BRIDGE, encoding="utf-8")
+        self.state = root / "state"
+        self.state.mkdir()
+        (self.state / "install-state.json").write_text(json.dumps(
+            {"workspace": {"path": str(self.ws)}, "venv": sys.executable}), encoding="utf-8")
+        self.env = mock_env({"DATA_REVIEW_STATE": str(self.state)})
+        self.env.__enter__()
+        self.saved_colab = rbs.colab_info
+
+    def tearDown(self):
+        rbs.colab_info = self.saved_colab
+        self.env.__exit__(None, None, None)
+        self.tmp.cleanup()
+
+    def published(self, run_id, items, by_type, records, transcripts=None, reviewed=True):
+        pub = self.ws / "public" / "runs" / run_id
+        pub.mkdir(parents=True, exist_ok=True)
+        summ = {"run_id": run_id, "items": items, "by_type": by_type}
+        if reviewed:
+            summ["verdicts"] = {}
+        (pub / "summary.json").write_text(json.dumps(summ), encoding="utf-8")
+        (pub / "results_safe.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+        if transcripts is not None:
+            out = self.ws / "private" / "runs" / run_id / "out"
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "transcripts.jsonl").write_text("".join(json.dumps(t) + "\n" for t in transcripts), encoding="utf-8")
+
+    def call(self, argv):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = rbs.main(argv)
+        return code, buf.getvalue()
+
+
+@contextlib.contextmanager
+def mock_env(values):
+    old = {k: os.environ.get(k) for k in values}
+    os.environ.update(values)
+    try:
+        yield
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def rec(i, typ="text", verdict="pass"):
+    return {"id": f"item_{i:04d}", "type": typ, "criteria": "c", "verdict": verdict, "failed": [], "unsure": [],
+            "error": None}
+
+
+class FakeOut(Base):
+    def test_missing_folder_is_fine(self):
+        self.assertIsNone(rbs.fake_out_problem(self.ws, []))
+        self.assertIsNone(rbs.fake_out_problem(self.ws, ["--out", "private/inbox/new_fake"]))
+
+    def test_earlier_fake_dataset_may_be_replaced(self):
+        d = self.ws / "private" / "inbox" / "fake"
+        d.mkdir()
+        (d / ".expected.json").write_text("{}", encoding="utf-8")
+        self.assertIsNone(rbs.fake_out_problem(self.ws, []))
+
+    def test_real_folder_is_refused(self):
+        d = self.ws / "private" / "inbox" / "students"
+        d.mkdir()
+        (d / "a.txt").write_text("x", encoding="utf-8")
+        self.assertIn("不是之前做的假資料", rbs.fake_out_problem(self.ws, ["--out", "private/inbox/students"]))
+        self.assertIn("不是之前做的假資料", rbs.fake_out_problem(self.ws, ["--out=private/inbox/students"]))
+
+    def test_inbox_workspace_and_home_are_refused_even_with_expected(self):
+        (self.ws / "private" / "inbox" / ".expected.json").write_text("{}", encoding="utf-8")
+        for out in ("private/inbox", "private", ".", str(Path.home())):
+            self.assertIn("整個刪掉", rbs.fake_out_problem(self.ws, ["--out", out]), out)
+
+    def test_local_command_stops_before_running_upstream(self):
+        d = self.ws / "private" / "inbox" / "fake"
+        d.mkdir()
+        (d / "keep.txt").write_text("x", encoding="utf-8")
+        code, out = self.call(["local", "make_fake_data"])
+        self.assertEqual(code, 2)
+        self.assertIn("STOP", out)
+        self.assertTrue((d / "keep.txt").is_file())
+
+
+class Deid(Base):
+    def test_source_is_first_positional_not_option_value(self):
+        self.assertEqual(rbs.deid_source(self.ws, ["--roster", "r.csv", "src"]), (self.ws / "src").resolve())
+        self.assertEqual(rbs.deid_source(self.ws, ["src", "--out", "o"]), (self.ws / "src").resolve())
+        self.assertIsNone(rbs.deid_source(self.ws, ["--roster", "r.csv"]))
+
+    def test_notes_pdf_xlsx_and_roster(self):
+        src = self.ws.parent / "raw"
+        (src / "sub").mkdir(parents=True)
+        for n in ("a.pdf", "sub/b.XLSX", "c.txt"):
+            (src / n).write_text("x", encoding="utf-8")
+        notes = "\n".join(rbs.deid_notes(self.ws, [str(src)]))
+        self.assertIn("有 2 個 PDF／Excel", notes)
+        self.assertIn("沒有給 --roster", notes)
+        self.assertIn("地址", notes)
+        notes = "\n".join(rbs.deid_notes(self.ws, ["--roster", "r.csv", str(src)]))
+        self.assertNotIn("沒有給 --roster", notes)
+
+    def test_source_folder_name_is_masked(self):
+        src = self.ws.parent / "王小明的作業"
+        src.mkdir()
+        (src / "陳大文.txt").write_text("x", encoding="utf-8")
+        names = rbs.sensitive_names(self.ws, [src])
+        self.assertIn("王小明的作業", names)
+        self.assertIn("陳大文", names)
+
+
+class Gaps(Base):
+    def test_not_reviewed_yet(self):
+        self.published("r20261130_100000", 2, {"text": 2}, [], reviewed=False)
+        self.assertEqual(rbs.result_gaps(self.ws, "r20261130_100000"), [])
+
+    def test_complete_run_has_no_warning(self):
+        self.published("r20261130_100000", 2, {"text": 2}, [rec(1), rec(2)])
+        self.assertEqual(rbs.result_gaps(self.ws, "r20261130_100000"), [])
+
+    def test_missing_items_are_named(self):
+        self.published("r20261130_100000", 3, {"text": 3}, [rec(1)])
+        g = rbs.result_gaps(self.ws, "r20261130_100000")
+        self.assertEqual(len(g), 1)
+        self.assertIn("2/3 筆沒有結果", g[0])
+        self.assertIn("item_0002, item_0003", g[0])
+
+    def test_video_without_speech_is_flagged(self):
+        self.published("r20261130_100000", 3, {"video": 2, "audio": 1},
+                       [rec(1, "video", "pass"), rec(2, "video", "fail"), rec(3, "audio", "error")],
+                       transcripts=[{"id": "item_0001", "transcript": None}, {"id": "item_0002", "transcript": None},
+                                    {"id": "item_0003", "transcript": None}])
+        g = rbs.result_gaps(self.ws, "r20261130_100000")
+        self.assertEqual(len(g), 1)
+        self.assertIn("item_0001", g[0])
+        self.assertNotIn("item_0002", g[0])   # already fail
+        self.assertNotIn("item_0003", g[0])   # audio: upstream already marks asr_failed
+
+    def test_bad_run_id(self):
+        self.assertEqual(rbs.result_gaps(self.ws, "../x"), [])
+
+    def test_results_command_turns_gap_into_exit_1(self):
+        self.published("r20261130_100000", 2, {"text": 2}, [rec(1)])
+        code, out = self.call(["bridge", "results", "r20261130_100000"])
+        self.assertEqual(code, 1)
+        self.assertIn("STUB results r20261130_100000", out)
+        self.assertIn("item_0002", out)
+
+
+class EndpointBase(Base):
+    """Base plus a tiny local reviewer endpoint answering GET /models."""
+
+    def setUp(self):
+        super().setUp()
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), Models)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.endpoint = f"http://127.0.0.1:{self.srv.server_address[1]}/v1"
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        super().tearDown()
+
+
+class AsrOff(EndpointBase):
+    def test_problem_from_run_summary(self):
+        self.published("r20261130_100000", 1, {"audio": 1}, [], reviewed=False)
+        stop, warn = rbs.asr_off_problem(self.ws, "r20261130_100000")
+        self.assertIn("錄音", stop)
+        self.published("r20261130_110000", 1, {"video": 1, "text": 2}, [], reviewed=False)
+        stop, warn = rbs.asr_off_problem(self.ws, "r20261130_110000")
+        self.assertIsNone(stop)
+        self.assertIn("影片", warn)
+
+    def test_problem_from_criteria(self):
+        (self.ws / "criteria" / "a.json").write_text(json.dumps({"applies_to": ["audio"]}), encoding="utf-8")
+        stop, _ = rbs.asr_off_problem(self.ws, None, ["criteria/a.json"])
+        self.assertIsNotNone(stop)
+
+    def test_run_local_without_asr_is_stopped(self):
+        self.published("r20261130_100000", 1, {"audio": 1}, [], reviewed=False)
+        code, out = self.call(["bridge", "run", "r20261130_100000", "--local", "--endpoint", self.endpoint])
+        self.assertEqual(code, 2)
+        self.assertIn("STOP", out)
+        self.assertNotIn("STUB", out)
+
+    def test_run_local_with_real_asr_passes_the_gate(self):
+        self.published("r20261130_100000", 1, {"audio": 1}, [], reviewed=False)
+        code, out = self.call(["bridge", "run", "r20261130_100000", "--local", "--endpoint", self.endpoint,
+                               "--asr", "real"])
+        self.assertEqual(code, 0)
+        self.assertIn("STUB run", out)
+
+    def test_text_only_run_is_not_stopped(self):
+        self.published("r20261130_100000", 1, {"text": 1}, [], reviewed=False)
+        code, out = self.call(["bridge", "run", "r20261130_100000", "--local", "--endpoint", self.endpoint])
+        self.assertEqual(code, 0)
+
+    def test_submit_reads_run_id_from_output(self):
+        (self.ws / "criteria" / "t.json").write_text(json.dumps({"applies_to": ["text"]}), encoding="utf-8")
+        self.published("r20261130_120000", 3, {"text": 3}, [rec(1), rec(2)])
+        code, out = self.call(["bridge", "submit", "--criteria", "criteria/t.json", "--local", "--endpoint",
+                               self.endpoint])
+        self.assertEqual(code, 1)
+        self.assertIn("item_0003", out)
+
+    def test_review_asr_none_with_audio_is_stopped(self):
+        self.published("r20261130_100000", 1, {"audio": 1}, [], reviewed=False)
+        code, out = self.call(["review", "r20261130_100000", "--asr", "none"])
+        self.assertEqual(code, 2)
+        self.assertIn("server start", out)
+
+
+class Stop(Base):
+    def fake_colab(self, listing):
+        exe = Path(self.tmp.name) / "colab"
+        exe.write_text("#!/bin/sh\necho '" + listing + "'\n", encoding="utf-8")
+        exe.chmod(0o755)
+        rbs.colab_info = lambda: {"path": str(exe), "logged_in": True}
+
+    @unittest.skipIf(os.name == "nt", "shell stub")
+    def test_session_still_listed(self):
+        self.fake_colab("[review] G4 running")
+        self.assertTrue(rbs.session_still_up(self.ws))
+        code, out = self.call(["bridge", "stop"])
+        self.assertEqual(code, 1)
+        self.assertIn("仍列出這台機器", out)
+        self.assertIn("延後更新", out)
+
+    @unittest.skipIf(os.name == "nt", "shell stub")
+    def test_session_gone(self):
+        self.fake_colab("No sessions")
+        self.assertFalse(rbs.session_still_up(self.ws))
+        code, out = self.call(["bridge", "stop"])
+        self.assertEqual(code, 0)
+        self.assertIn("已確認", out)
+
+    def test_no_cli(self):
+        rbs.colab_info = lambda: {"path": None, "logged_in": False}
+        self.assertIsNone(rbs.session_still_up(self.ws))
+
+
+class OptionValues(unittest.TestCase):
+    def test_repeated(self):
+        self.assertEqual(rbs.option_values(["--criteria", "a", "--criteria=b", "x", "--", "--criteria", "c"],
+                                           "--criteria"), ["a", "b"])
+
+    def test_abbreviations_count(self):
+        self.assertEqual(rbs.option_values(["--crit", "a", "--cri=b"], "--criteria"), ["a", "b"])
+
+    def test_last_value_wins_like_argparse(self):
+        self.assertEqual(rbs.option_given(["--out", "a", "--out", "b"], "--out"), (True, "b"))
+        self.assertEqual(rbs.repeated_option(["--asr", "real", "--as=none"], ("--endpoint", "--asr")), "--asr")
+        self.assertIsNone(rbs.repeated_option(["--asr", "real", "--endpoint", "x"], ("--endpoint", "--asr")))
+
+
+class Repeated(EndpointBase):
+    """A guarded option given twice: upstream argparse runs the last value, so the gate must not read the first."""
+
+    def test_second_endpoint_off_machine_is_stopped(self):
+        self.published("r20261130_100000", 1, {"text": 1}, [], reviewed=False)
+        code, out = self.call(["bridge", "run", "r20261130_100000", "--local", "--endpoint", self.endpoint,
+                               "--endpoint", "http://203.0.113.5:8000/v1"])
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("STUB", out)
+
+    def test_second_asr_none_is_stopped(self):
+        self.published("r20261130_100000", 1, {"audio": 1}, [], reviewed=False)
+        code, out = self.call(["bridge", "run", "r20261130_100000", "--local", "--endpoint", self.endpoint,
+                               "--asr", "real", "--asr", "none"])
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("STUB", out)
+
+    def test_abbreviated_criteria_still_checked(self):
+        (self.ws / "criteria" / "a.json").write_text(json.dumps({"applies_to": ["audio"]}), encoding="utf-8")
+        code, out = self.call(["bridge", "submit", "--crit", "criteria/a.json", "--local", "--endpoint",
+                               self.endpoint])
+        self.assertEqual(code, 2)
+        self.assertNotIn("STUB", out)
+
+    def test_second_out_cannot_dodge_folder_guard(self):
+        victim = self.ws.parent / "victim"
+        victim.mkdir()
+        (victim / "real.txt").write_text("x", encoding="utf-8")
+        self.assertIsNotNone(rbs.fake_out_problem(self.ws, ["--out", "new_folder", "--out", str(victim)]))
+        code, out = self.call(["local", "make_fake_data", "--out", "new_folder", "--out", str(victim)])
+        self.assertEqual(code, 2)
+        self.assertTrue((victim / "real.txt").is_file())
+
+    def test_repeated_config_is_stopped(self):
+        code, out = self.call(["bridge", "--config", "config.json", "--config=other.json", "status"])
+        self.assertEqual(code, 2)
+        self.assertNotIn("STUB", out)
+
+
+class DeidAbbrev(Base):
+    def test_abbreviated_roster_value_is_not_the_source(self):
+        src = self.ws.parent / "rawdata"
+        src.mkdir()
+        (src / "a.pdf").write_text("x", encoding="utf-8")
+        self.assertEqual(rbs.deid_source(self.ws, ["--ros", "roster.csv", str(src)]), src.resolve())
+        self.assertEqual(rbs.deid_source(self.ws, ["--o", "out", str(src)]), src.resolve())
+        self.assertEqual(rbs.deid_source(self.ws, ["--roster=roster.csv", str(src)]), src.resolve())
+        notes = "\n".join(rbs.deid_notes(self.ws, ["--ros", "roster.csv", str(src)]))
+        self.assertIn("有 1 個 PDF／Excel", notes)
+        self.assertNotIn("沒有給 --roster", notes)
+
+
+class OtherConfig(Base):
+    """bridge --config alt/config.json: every check must read the config upstream reads."""
+
+    def setUp(self):
+        super().setUp()
+        self.alt = self.ws / "alt"
+        self.alt.mkdir()
+
+    @unittest.skipIf(os.name == "nt", "shell stub")
+    def test_stop_checks_the_session_of_that_config(self):
+        (self.alt / "config.json").write_text(json.dumps({"session_name": "review2"}), encoding="utf-8")
+        exe = Path(self.tmp.name) / "colab"
+        exe.write_text("#!/bin/sh\necho '[review2] G4 running'\n", encoding="utf-8")
+        exe.chmod(0o755)
+        rbs.colab_info = lambda: {"path": str(exe), "logged_in": True}
+        code, out = self.call(["bridge", "--config", "alt/config.json", "stop"])
+        self.assertEqual(code, 1)
+        self.assertIn("仍列出這台機器", out)
+        self.assertNotIn("已確認", out)
+
+    def test_results_count_uses_that_public_root(self):
+        pub = self.alt / "public" / "runs" / "r20261130_100000"
+        pub.mkdir(parents=True)
+        (self.alt / "config.json").write_text(json.dumps({"public_root": "public", "private_root": "private"}),
+                                              encoding="utf-8")
+        (pub / "summary.json").write_text(json.dumps({"items": 3, "verdicts": {}}), encoding="utf-8")
+        (pub / "results_safe.jsonl").write_text("", encoding="utf-8")
+        code, out = self.call(["bridge", "--config=alt/config.json", "results", "r20261130_100000"])
+        self.assertEqual(code, 1)
+        self.assertIn("3/3 筆沒有結果", out)
+
+    def test_names_in_that_private_root_are_masked(self):
+        (self.alt / "config.json").write_text(json.dumps({"private_root": "private"}), encoding="utf-8")
+        (self.alt / "private" / "inbox").mkdir(parents=True)
+        (self.alt / "private" / "inbox" / "王小明.txt").write_text("x", encoding="utf-8")
+        self.assertIn("王小明", rbs.sensitive_names(self.ws, [], self.alt / "config.json"))
+        code, out = self.call(["bridge", "--config", "alt/config.json", "lint", "王小明.txt"])
+        stub = next(line for line in out.splitlines() if line.startswith("STUB"))
+        self.assertNotIn("王小明", stub)
+
+    def test_asr_gate_uses_that_public_root(self):
+        (self.alt / "config.json").write_text(json.dumps({"public_root": "public"}), encoding="utf-8")
+        pub = self.alt / "public" / "runs" / "r20261130_100000"
+        pub.mkdir(parents=True)
+        (pub / "summary.json").write_text(json.dumps({"items": 1, "by_type": {"audio": 1}}), encoding="utf-8")
+        stop, _ = rbs.asr_off_problem(self.ws, "r20261130_100000", [], self.alt / "config.json")
+        self.assertIsNotNone(stop)
+
+    def test_missing_config_file_is_stopped(self):
+        code, out = self.call(["bridge", "--config", "nope.json", "status"])
+        self.assertEqual(code, 2)
+        self.assertNotIn("STUB", out)
+
+
+class StopAfterFailure(Base):
+    @unittest.skipIf(os.name == "nt", "shell stub")
+    def test_session_checked_even_when_upstream_stop_fails(self):
+        exe = Path(self.tmp.name) / "colab"
+        exe.write_text("#!/bin/sh\necho '[review] G4 running'\n", encoding="utf-8")
+        exe.chmod(0o755)
+        rbs.colab_info = lambda: {"path": str(exe), "logged_in": True}
+        (self.ws / "stub_fail").write_text("", encoding="utf-8")
+        code, out = self.call(["bridge", "stop"])
+        self.assertNotEqual(code, 0)
+        self.assertIn("仍列出這台機器", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DATA_REVIEW_BRIDGE_TESTS_TEST_REVIEW_BRIDGE_SETUP_PY_0E1B0BC6BE
 
 test -f "{{SYNC_ROOT}}/skills/data-review-bridge/SKILL.md" && echo "data-review-bridge installed for Codex, Claude, and AntiGravity"
 ````
