@@ -3125,7 +3125,8 @@ marks.json 可以是批註陣列、{"marks": […]}，或 GRADING.json（讀每�
 （一筆細線穿過也算），都找不到也改列在下方。底線壓到字時往下挪幾像素，挪不開就不畫（line: skipped）；
 打勾、打叉壓到字時往旁邊挪一到兩格（moved: true），哪裡都壓字就改列在圖下方。
 圈旁都放不下時掃全圖找最近的空白。標籤離記號超過約 4 倍線寬時畫一條細引導線連回記號
-（leader: line）；引導線檢查時兩側各留 3 像素，不壓字、不穿過別的批註、不從字縫鑽過。
+（leader: line）；引導線檢查時兩側各留 3 像素，不壓字、不穿過別的批註、不從字縫鑽過；
+兩側都緊貼筆跡的路段加起來超過約 1.2 倍字高（在字與字之間的長直縫裡穿行，看起來像分隔線）也不用。
 連不回去就在記號旁寫編號 (1)、(2)…，標籤前面加同一個編號（leader: tag, tag: 1）；
 記號旁連編號都放不下就列在圖下方（leader: below）。貼著記號的標籤是 leader: touching。
 --no-ring-avoid（同 --no-ink-avoid）把以上全部回到舊畫法：標籤只看整塊平均筆跡（4%），記號照座標畫。
@@ -3465,6 +3466,30 @@ def draw_marks(image_path: Path, marks: list[dict], out: Path, font_path: str | 
         return ink.densest(rect, cell) <= CELL_INK_LIMIT and not planner.occupied(rect)
 
     leader_min = pen * 4 + 1   # 標籤離記號在這個距離內算貼著，不用引導線
+    # 引導線兩側各 side 像素內都有字的那幾段，加起來超過 squeeze_max 就算在字縫裡穿行：看起來像分隔線，不用
+    side, squeeze_max = max(10, round(size * 0.6)), max(24, round(size * 1.2))
+    inkpx = ink.mask.load()
+
+    def has_ink_along(x, y, nx, ny) -> bool:
+        for t in range(2, side + 1):
+            px, py = int(round(x + nx * t)), int(round(y + ny * t))
+            if 0 <= px < W and 0 <= py < H and inkpx[px, py]:
+                return True
+        return False
+
+    def squeezed(a, b) -> bool:
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        if length <= squeeze_max:
+            return False
+        nx, ny = -(b[1] - a[1]) / length, (b[0] - a[0]) / length
+        tight = 0.0
+        for k in range(int(length // 2) + 1):
+            x, y = a[0] + (b[0] - a[0]) * k * 2 / length, a[1] + (b[1] - a[1]) * k * 2 / length
+            if has_ink_along(x, y, nx, ny) and has_ink_along(x, y, -nx, -ny):
+                tight += 2
+                if tight > squeeze_max:
+                    return True
+        return False
     tags = [0]
 
     def gap_to(rect, pt) -> float:
@@ -3491,7 +3516,7 @@ def draw_marks(image_path: Path, marks: list[dict], out: Path, font_path: str | 
             if any(r[0] <= x <= r[2] and r[1] <= y <= r[3] for r in others for x, y in along):
                 continue
             # 檢查時把線當成兩側各寬 3 像素：線很細，但不該從字和字的細縫鑽過去
-            if not planner.collides({**plan, "width": lw + 6}):
+            if not planner.collides({**plan, "width": lw + 6}) and not squeezed(a, b):
                 return plan
         return None
 
@@ -5003,6 +5028,55 @@ def test_changed_original_exits_1(small, tmp_path, monkeypatch, capsys):
     rc = redpen.main(["--image", str(p), "--marks", str(m), "--out", str(tmp_path / "o.png")])
     assert rc == 1
     assert json.loads(capsys.readouterr().out)["input_unchanged"] is False
+
+
+# ───── 引導線不可以沿字與字之間的長直縫走（看起來像分隔線） ─────
+def slit_page(tmp_path, gap_w=16):
+    """整頁寫滿一行行的字，只有一條上下貫通的字縫通到最上方的空白；被圈的那一行周圍留出圈的空間。"""
+    img = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(img)
+    for y in range(60, H, 40):
+        d.rectangle((0, y, 378, y + 30), fill=(20, 20, 30))
+        d.rectangle((378 + gap_w, y, W - 1, y + 30), fill=(20, 20, 30))
+    d.rectangle((270, 270, 575, 360), fill="white")
+    scribble_line(d, 300, 500, 300, 30, seed=9)
+    p = tmp_path / "slit-col.png"
+    img.save(p)
+    return p
+
+
+@pytest.mark.skipif(not find_font(), reason="沒有中文字型，標籤畫不出來")
+def test_leader_rejects_long_slit_between_words(tmp_path):
+    p = slit_page(tmp_path)
+    marks = [{"type": "circle", "box": [300 / W, 298 / H, 502 / W, 333 / H], "text": "移項要變號"}]
+    rep = draw_marks(p, marks, tmp_path / "o.png", find_font())
+    e = rep["drawn"][0]
+    assert e.get("leader") in ("tag", "below"), e
+    assert pressed_on_ink(p, tmp_path / "o.png") == 0
+
+
+@pytest.mark.skipif(not find_font(), reason="沒有中文字型，標籤畫不出來")
+def test_short_leader_in_open_space_still_drawn(tmp_path):
+    from PIL import ImageFont
+    img = Image.new("RGB", (1000, 800), (250, 248, 240))
+    d = ImageDraw.Draw(img)
+    f = ImageFont.truetype(find_font(), 40)
+    boxes, y = [], 120
+    for t in ["2(x+3) = 4x - 2", "2x + 3 = 4x - 2", "5 = 2x", "x = 2.5"]:
+        d.text((100, y), t, font=f, fill=(30, 30, 70))
+        l, tp, r, b = d.textbbox((100, y), t, font=f)
+        boxes.append([l / 1000, tp / 800, r / 1000, b / 800])
+        y += 44
+    d.text((470, 166), "← 草稿 x=?", font=f, fill=(30, 30, 70))
+    p = tmp_path / "dense.png"
+    img.save(p)
+    marks = [{"type": "circle", "box": boxes[1], "text": "括號要分配"}, {"type": "circle", "box": boxes[3], "text": "跟著錯"}]
+    rep = draw_marks(p, marks, tmp_path / "o.png", find_font())
+    assert rep["drawn"][0].get("leader") == "line"
+    base = img.convert("L").point(lambda v: 255 if v < 110 else 0)
+    with Image.open(tmp_path / "o.png") as o:
+        changed = ImageChops.difference(img, o.convert("RGB").crop((0, 0, 1000, 800))).convert("L").point(lambda v: 255 if v else 0)
+    assert ImageChops.multiply(changed, base).histogram()[255] == 0
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_REDPEN_RING_PY_D908E61A71
 
 # homework-grader/tests/test_vote.py

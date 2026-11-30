@@ -34,8 +34,8 @@ claude mcp add --transport http --scope local supabase "https://mcp.supabase.com
 #   [mcp_servers.supabase]
 #   url = "https://mcp.supabase.com/mcp?project_ref=<ref>&read_only=true&features=database,docs"
 codex mcp login supabase
-# AntiGravity：只有全域設定，所以加好後平常停用，做這個專案時才 agy mcp enable supabase
-agy mcp add supabase "https://mcp.supabase.com/mcp?project_ref=<ref>&read_only=true&features=database,docs"
+# AntiGravity：只有全域設定，且原生遠端 OAuth 與 Supabase 不相容，改用 mcp-remote 本機橋接並平常停用，做這個專案時才 agy mcp enable supabase
+agy mcp add supabase -- npx -y mcp-remote "https://mcp.supabase.com/mcp?project_ref=<ref>&read_only=true&features=database,docs"
 agy mcp disable supabase
 ```
 
@@ -46,16 +46,16 @@ agy mcp disable supabase
 ```bash
 claude mcp add --transport http --scope user supabase "https://mcp.supabase.com/mcp?read_only=true&features=account,database,docs"
 codex mcp add supabase --url "https://mcp.supabase.com/mcp?read_only=true&features=account,database,docs"
-agy mcp add supabase "https://mcp.supabase.com/mcp?read_only=true&features=account,database,docs"
+agy mcp add supabase -- npx -y mcp-remote "https://mcp.supabase.com/mcp?read_only=true&features=account,database,docs"
 ```
 
 登入一律由本人在瀏覽器完成，過程中選擇要授權的組織，不需要 PAT：
 
 - Claude Code：在一般終端機執行 `claude`，輸入 `/mcp`，選 `supabase` → Authenticate。
 - Codex：`codex mcp add` 偵測到 OAuth 會立刻開始登入，並等瀏覽器回傳結果。當下不方便登入就按 Ctrl+C，設定已經寫好，之後再執行 `codex mcp login supabase`。唯讀網址申請的權限全是 `:read`，其中包含 `secrets:read`。
-- AntiGravity：`agy mcp` 沒有登入指令，第一次用到時照畫面提示登入（尚未實測）。
+- AntiGravity：`agy mcp` 沒有登入指令；2026-12-01 Antigravity App 實測直連 `serverUrl` 時，於左側欄 `Customizations → Installed → MCP Servers` 點 `Authenticate` 觸發原生 OAuth（`redirect_uri=https://antigravity.google/oauth-callback`）會被 `api.supabase.com` 退回 `{"message":"Unrecognized client_id"}`（授權端只宣告 `client_secret_basic`／`client_secret_post`）。改用上方 `npx -y mcp-remote` 本機 `stdio` 橋接後，第一次啟動會透過 `http://127.0.0.1:<port>/oauth/callback` 在瀏覽器完成授權並將憑證存進 `~/.mcp-auth/`（設定檔不留 secret），之後在 `Customizations → Installed → MCP Servers` 對 `supabase` 點 `More actions (⋮) → Restart`（或重開 App）即可載入唯讀工具清單。
 
-登入成功的判斷：`codex mcp list` 的 Auth 欄從 `Not logged in` 變成 `OAuth`；`claude mcp list` 的 `supabase` 從 `! Needs authentication` 變成 `✔ Connected`。
+登入成功的判斷：`codex mcp list` 的 Auth 欄從 `Not logged in` 變成 `OAuth`；`claude mcp list` 的 `supabase` 從 `! Needs authentication` 變成 `✔ Connected`；AntiGravity `agy mcp list` 顯示 `supabase` 為 `stdio | enabled`，並在該對話或新開對話可列出 11 個唯讀工具（不含建立、暫停或寫入 migration 工具）。
 
 移除：
 
@@ -65,7 +65,7 @@ codex mcp remove supabase
 agy mcp remove supabase
 ```
 
-最後到 Supabase 組織的 OAuth Apps 頁撤銷這個用戶端的授權。
+最後到 Supabase 組織的 OAuth Apps 頁撤銷這個用戶端的授權（AntiGravity 若曾走 `mcp-remote`，可一併清理 `~/.mcp-auth/` 對應快取）。
 
 ## 上游 Item 04 對照
 
