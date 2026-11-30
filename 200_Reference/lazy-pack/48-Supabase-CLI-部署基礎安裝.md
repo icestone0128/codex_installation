@@ -21,9 +21,9 @@
 2026-11-30 Arry 決定：**可以裝 Supabase MCP，但實際執行時 CLI 與 API 優先，做不到才改用 MCP。** 安裝前照 `{{SYNC_ROOT}}/knowledge/context-management-strategy.md`〈新增 MCP 前的檢查清單〉逐項確認，落到 Supabase 就是：
 
 1. **有 CLI 替代**：migration、部署、secrets、型別產生、`db push`／`pull` 一律用 CLI；MCP 只用在 CLI 與 Management API 都做不到、或需要互動探索的唯讀查詢。
-2. **偶爾才用**：沒有專案在用 Supabase 時不裝；專案結束或暫停就移除或停用。
+2. **偶爾才用**：沒有專案在用 Supabase 時預設不裝；想先備用就裝在使用者層級（見下方〈還沒有專案時〉），有專案後改成專案層級。專案結束或暫停就移除或停用。
 3. **限制工具數量**：用官方 hosted MCP（`https://mcp.supabase.com/mcp`，OAuth 登入），網址帶 `read_only=true`（拿掉會寫入的工具）與 `features=database,docs`（只開需要的功能組，真的要別的才加）。
-4. **只在該專案啟用**：網址帶 `project_ref=<專案 ref>` 只連一個專案；設定寫在專案層級，不寫全域。
+4. **有專案就只在該專案啟用**：網址帶 `project_ref=<專案 ref>` 只連一個專案；設定寫在專案層級，不寫全域。
 
 三個 Agent 的專案層級設定（`<ref>` 換成該專案的 project ref；OAuth 由各 Agent 自己管理，不經手 token）：
 
@@ -40,6 +40,32 @@ agy mcp disable supabase
 ```
 
 驗證：該 Agent 的 MCP 清單看得到 `supabase`；開新對話問「現在看得到哪些 Supabase 工具」，清單裡不應有會寫入的工具；各 Agent 日常啟用的 MCP 仍在 12 個以下。不用時：Claude 在專案資料夾 `claude mcp remove supabase`、Codex 刪掉專案設定那一段、AntiGravity `agy mcp disable supabase`。
+
+**還沒有專案時（使用者層級備用）**：不帶 `project_ref` 會看得到帳號下所有專案，所以 `read_only=true` 一定要帶；另外多開 `account` 功能組，Agent 才查得到有哪些專案。唯讀模式下，建立、暫停、恢復專案與套用 migration 都會從工具清單隱藏，硬叫也會被拒絕；`execute_sql` 以唯讀的資料庫身分執行。
+
+```bash
+claude mcp add --transport http --scope user supabase "https://mcp.supabase.com/mcp?read_only=true&features=account,database,docs"
+codex mcp add supabase --url "https://mcp.supabase.com/mcp?read_only=true&features=account,database,docs"
+agy mcp add supabase "https://mcp.supabase.com/mcp?read_only=true&features=account,database,docs"
+```
+
+登入一律由本人在瀏覽器完成，過程中選擇要授權的組織，不需要 PAT：
+
+- Claude Code：在一般終端機執行 `claude`，輸入 `/mcp`，選 `supabase` → Authenticate。
+- Codex：`codex mcp add` 偵測到 OAuth 會立刻開始登入，並等瀏覽器回傳結果。當下不方便登入就按 Ctrl+C，設定已經寫好，之後再執行 `codex mcp login supabase`。唯讀網址申請的權限全是 `:read`，其中包含 `secrets:read`。
+- AntiGravity：`agy mcp` 沒有登入指令，第一次用到時照畫面提示登入（尚未實測）。
+
+登入成功的判斷：`codex mcp list` 的 Auth 欄從 `Not logged in` 變成 `OAuth`；`claude mcp list` 的 `supabase` 從 `! Needs authentication` 變成 `✔ Connected`。
+
+移除：
+
+```bash
+claude mcp remove --scope user supabase
+codex mcp remove supabase
+agy mcp remove supabase
+```
+
+最後到 Supabase 組織的 OAuth Apps 頁撤銷這個用戶端的授權。
 
 ## 上游 Item 04 對照
 
@@ -262,9 +288,9 @@ scoped PAT 只給要用到的權限。每個指令需要哪些權限，寫在 `s
 
 | Agent | 共用做法 | 專屬設定 |
 | :-- | :-- | :-- |
-| Codex | 從專案終端機執行官方 CLI；以 `--dry-run` 先審查 | MCP 只在 CLI／API 做不到時用，寫在專案的 `.codex/config.toml`；不把 PAT 寫進任何 `config.toml` |
-| Claude Code | 從專案終端機執行相同 CLI 與 migration 檔 | MCP 只當備援，用 `--scope local` 加在專案資料夾；不當部署前提 |
-| AntiGravity | 從專案終端機執行相同 CLI 與 migration 檔 | MCP 只當備援，平常 `agy mcp disable supabase`；不當部署前提 |
+| Codex | 從專案終端機執行官方 CLI；以 `--dry-run` 先審查 | MCP 只在 CLI／API 做不到時用，寫在專案的 `.codex/config.toml`（還沒有專案時才用 `codex mcp add` 寫全域）；不把 PAT 寫進任何 `config.toml` |
+| Claude Code | 從專案終端機執行相同 CLI 與 migration 檔 | MCP 只當備援，用 `--scope local` 加在專案資料夾（還沒有專案時才用 `--scope user`）；不當部署前提 |
+| AntiGravity | 從專案終端機執行相同 CLI 與 migration 檔 | MCP 只當備援；專案層級的平常 `agy mcp disable supabase`，使用者層級備用的看日常啟用數決定；不當部署前提 |
 
 三者共用相同 repo 內的 `supabase/` migration／function 設定；CLI 登入狀態仍是每台電腦、每個 OS 使用者的本機憑證，不能同步或提交。
 

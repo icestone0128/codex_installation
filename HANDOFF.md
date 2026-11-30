@@ -39,7 +39,8 @@
 
 ## Next action
 
-- **11-30 mathruffian 上游追蹤的提案（等 Arry 決定）**：① 要不要 `supabase telemetry disable`；② uv cache 位置 Items 02／12 與 34 不一致，定一個；③ 有人在場時到 AntiGravity IDE 確認 MCP Store 寫入的鍵名與重新授權入口；④ Codex 現在設定 13 個 MCP，超過〈新增 MCP 前的檢查清單〉的日常 12 個，其中 `cloudflare-api`、`netlify`、`firebase` 都有 CLI（Item 46 的 Cloudflare MCP 也是全域安裝），要不要改成停用或只在用到的專案啟用。已決定：Supabase 可裝 hosted MCP 但 CLI／API 優先、只在用到的專案以唯讀加（目前沒有專案用 Supabase，所以沒裝）；`ntcu-codex-workshop-video` 已移出追蹤清單；Cloudflare 判讀已做成 `check_wrangler_auth.py`。報告在 `100_Todo/drafts/上游深度核對/20261130-mathruffian/`。
+- **Supabase MCP 待本人登入（11-30 已加）**：Claude 在一般終端機 `claude` → `/mcp` → supabase → Authenticate；Codex `codex mcp login supabase`；AntiGravity 第一次用到時登入。做法與移除見 Item 48〈還沒有專案時〉。
+- **11-30 mathruffian 上游追蹤的提案（等 Arry 決定）**：① 要不要 `supabase telemetry disable`；② uv cache 位置 Items 02／12 與 34 不一致，定一個；③ 有人在場時到 AntiGravity IDE 確認 MCP Store 寫入的鍵名與重新授權入口；④ Codex 現在設定 14 個 MCP（含剛加的 `supabase`），超過〈新增 MCP 前的檢查清單〉的日常 12 個，其中 `cloudflare-api`、`netlify`、`firebase` 都有 CLI（Item 46 的 Cloudflare MCP 也是全域安裝），要不要改成停用或只在用到的專案啟用。已決定：Supabase hosted MCP 以唯讀、使用者層級加在三個 Agent，實際執行仍 CLI／API 優先；`ntcu-codex-workshop-video` 已移出追蹤清單；Cloudflare 判讀已做成 `check_wrangler_auth.py`。報告在 `100_Todo/drafts/上游深度核對/20261130-mathruffian/`。
 - **YuE 流程改用 ACE-Step 跑通（11-27 上午）**：照上游 Plan C（`ace_song.py`→`pick_song.py`→`song/`），對決迷你場與單首歌都在 Mac 跑通；新增 `film_mac_tools/ace_song.py`、`film_mac.py tool` 可在單首歌資料夾跑生歌挑歌工具。坑與實測在 `rap-battle`〈歌〉與 `100_Todo/backlog.md`。
 - **上游踩坑逐條對照與剩餘實測（11-27 早上完成）**：12 個上游影像 repo 的踩坑紀錄 516 條逐條對照，部分 66、缺 12 全部補進 skill（`media-asset-kit` 0.20.2、`local-ai-short-film` 0.23.2、`code-animation-video` 0.5.2、`rap-battle` 0.4.3、影片處理與製作）；可在 Mac 跑的實測全部跑完（原尺寸 H3 一鏡 1903 秒、聽寫 A/B 判定一致、借字可行要人聽等），明細在 `100_Todo/backlog.md`〈上游踩坑紀錄逐條對照與剩餘實測〉。49 鏡原尺寸已在 11-27～28 整場跑過一次（約 24 小時，見 backlog），11-29 Arry 決定不再重跑；Keynote 點播之後再看。
 - **影像類上游全面核對（11-27 完成）**：12 個上游影像 repo 逐項核對並整合，Mac 都有解法；逐項結果、沒實跑的項目與待決定事項在 `100_Todo/backlog.md`〈影像類上游全面核對（11-27 凌晨）〉。上游 `codex-review` 11-27 決定採用（預設模型 `gpt-6.1-sol`，交片前送一輪）；Blender MCP 11-27 已裝（三個 Agent，Item 02 安裝器）；cv2、Playwright 已進共用 python-tools；先前沒實跑的項目除了 Keynote／PowerPoint 點播都跑過了（Keynote 開檔與匯出已用 `soil-motion-deck` 0.2.2 的 `keynote_check.py` 驗過，要新版 Keynote；點播仍要人）。終端機 Claude CLI 11-27 已重新登入，`claude -p` 經 Blender MCP 驗過；MCP 變 13 個，超過門檻 12。
@@ -61,4 +62,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-30 17:50，Claude（Opus 5.5），device=Mac-mini；`check_wrangler_auth.py` 40 測試（3.9 與目前版本）、兩輪審查複驗中等以上 0；sync `58 identical, 0 to change`、Item 12 內嵌一致、Item 46 內嵌與主版本逐字相同、0 version pin、對上游 0 重疊；懶人包與 Arry 助手鏡像一致。
+- 2026-11-30 19:00，Claude（Opus 5.5），device=Mac-mini；Supabase MCP 三個 Agent 的清單都看得到 `supabase`（唯讀網址，Claude Needs authentication、Codex Not logged in），設定與備份解析比對只多這一段；`tool-integration-workflow` 0.2.2 VALID、Codex truncated_shared=0；sync `58 identical, 0 to change`、Item 12 內嵌一致、0 version pin；懶人包與 Arry 助手鏡像一致。
