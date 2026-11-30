@@ -479,6 +479,13 @@ def main(argv: list[str] | None = None) -> int:
     }
     emit_embedded_scripts(reporter, python_tools_item, python_tool_scripts)
 
+    # Item 46 carries a read-only checker for the Wrangler auth state.
+    cloudflare_item = LAZYPACK / "46-Cloudflare-D1-OAuth-安裝.md"
+    cloudflare_scripts = {
+        "check_wrangler_auth.py": REPO / "200_Reference" / "scripts" / "cloudflare" / "check_wrangler_auth.py",
+    }
+    emit_embedded_scripts(reporter, cloudflare_item, cloudflare_scripts)
+
     ag_lazypack = ANTIGRAVITY_LAZYPACK / "01-antigravity-lazypack.md"
     ag_scripts = {
         "register_mcp.py": ANTIGRAVITY_REPO / "200_Reference" / "scripts" / "register_mcp.py",

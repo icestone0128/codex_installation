@@ -102,43 +102,33 @@ wrangler login --help
 wrangler login --scopes-list
 ```
 
-只檢查下列環境變數有沒有設定，不可印出值。清單涵蓋認證、Account、profile、儲存方式與 OAuth／API 端點覆寫（依目前版本的原始碼與官方文件整理）；清單外的變數在報告寫「未檢查」，不要寫成「沒有任何覆寫」。
+只檢查環境變數有沒有設定，不可印出值。Wrangler 除了 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_API_KEY`／`CLOUDFLARE_EMAIL`、`CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_AUTH_PROFILE`、`CLOUDFLARE_AUTH_USE_KEYRING`、`CLOUDFLARE_API_BASE_URL`、`WRANGLER_AUTH_DOMAIN`，還會讀舊名 `CF_API_TOKEN`、`CF_API_KEY`、`CF_EMAIL`、`CF_ACCOUNT_ID`、`CF_API_BASE_URL`，以及 `WRANGLER_API_ENVIRONMENT`、`WRANGLER_AUTH_URL`、`WRANGLER_TOKEN_URL`、`WRANGLER_CLIENT_ID`、`CLOUDFLARE_API_HEADERS`、`CLOUDFLARE_COMPLIANCE_REGION` 這類會改端點或帳號的變數（依目前版本原始碼）。新版還會再加，所以一律列出所有 `CLOUDFLARE_`、`CF_`、`WRANGLER_` 開頭的變數名稱：
 
 macOS、Linux、WSL：
 
 ```bash
-for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_AUTH_PROFILE CLOUDFLARE_AUTH_USE_KEYRING CLOUDFLARE_API_BASE_URL WRANGLER_AUTH_DOMAIN; do
-  if printenv "$name" >/dev/null; then
-    printf '%s=set\n' "$name"
-  else
-    printf '%s=unset\n' "$name"
-  fi
-done
-# 只列檔名、不開檔：Wrangler 也會從專案資料夾的 .env 讀這些變數
-find . -maxdepth 1 -name '.env*' -print
+# 只印變數名稱，不印值（代理伺服器變數會讓請求與 token 經過另一台主機，也一起列）
+env | grep -E '^((CLOUDFLARE|CF|WRANGLER)_[A-Za-z0-9_]*|[Hh][Tt][Tt][Pp][Ss]?_[Pp][Rr][Oo][Xx][Yy])=' | cut -d= -f1
+# 只列檔名、不開檔：Wrangler 也會從專案資料夾的 .env 讀這些變數；macOS、Windows 的檔名不分大小寫
+find . -maxdepth 1 -iname '.env*' -print
 ```
 
 Windows PowerShell：
 
 ```powershell
-$names = @(
-  "CLOUDFLARE_API_TOKEN",
-  "CLOUDFLARE_API_KEY",
-  "CLOUDFLARE_EMAIL",
-  "CLOUDFLARE_ACCOUNT_ID",
-  "CLOUDFLARE_AUTH_PROFILE",
-  "CLOUDFLARE_AUTH_USE_KEYRING",
-  "CLOUDFLARE_API_BASE_URL",
-  "WRANGLER_AUTH_DOMAIN"
-)
-$names | ForEach-Object {
-  $value = [Environment]::GetEnvironmentVariable($_)
-  if ($null -eq $value) { "$_=unset" } else { "$_=set" }
-}
+Get-ChildItem Env: | Where-Object Name -match '^((CLOUDFLARE|CF|WRANGLER)_|HTTPS?_PROXY$)' | Select-Object -ExpandProperty Name
 Get-ChildItem -Force -Name -Filter '.env*'
 ```
 
+沒有任何輸出就是全部沒設定。`WRANGLER_HIDE_BANNER`、`WRANGLER_SEND_METRICS`、`WRANGLER_LOG` 這類輸出與記錄開關，以及 Cloudflare Pages 建置與 Cloud Foundry 的 `CF_PAGES*`、`CF_INSTANCE_*` 可以不管；其他名稱的變數沒有檢查。
+
 任何一項是 `set`，或資料夾裡有 `.env` 檔，先釐清它是否指向目標帳號：不開檔、不回顯值，請使用者自己確認。依官方文件，`CLOUDFLARE_API_TOKEN` 與 `CLOUDFLARE_API_KEY`／`CLOUDFLARE_EMAIL` 優先於 `wrangler login` 存下的 OAuth；`CLOUDFLARE_AUTH_PROFILE` 會切到命名 profile；`.env` 是官方建議設定這些變數的地方之一。這些沒釐清前，後面的 `whoami` 與 D1 結果都不能代表 default OAuth。本文舊版列的 `WRANGLER_PROFILE` 在目前版本不存在，不要拿它判斷。
+
+也可以改用附錄〈唯讀檢查程式〉做同一件事：它列出所有這三種開頭的變數名稱與 `.env` 檔名，結束碼 0 是全部沒設定、3 是有變數或 `.env` 要本人確認（三個平台都能跑，Windows 把 `python3` 換成 `python`）：
+
+```bash
+python3 check_wrangler_auth.py env --dir .
+```
 
 ## 三、安裝 Wrangler
 
@@ -185,14 +175,13 @@ Cloudflare 另外推出了給 AI Agent 用的官方 CLI `cf`（open beta，之�
 ### 1. 先檢查既有授權
 
 ```bash
-wrangler whoami --json
-wrangler whoami
-wrangler auth list
+wrangler whoami --json | python3 check_wrangler_auth.py whoami --account-name "{{CLOUDFLARE_ACCOUNT_NAME}}"
+wrangler whoami | python3 check_wrangler_auth.py storage
 ```
 
-`whoami --json` 沒登入時以非 0 結束；它可能包含電子郵件與 Account ID，只在本機確認是否符合 `{{CLOUDFLARE_ACCOUNT_NAME}}`，報告只寫「相符」或「不相符」，不抄錄個資與 ID。同一份輸出的 `authType` 要是 `OAuth Token`，`tokenPermissions` 是這個 token 拿到的權限；`authType` 若是 API Token 或 Global API Key，代表環境變數或 `.env` 蓋過了 OAuth，回上一節釐清。不帶 `--json` 的 `whoami` 會印出 `Credentials are stored in:` 一行說明憑證放在哪。`auth list` 是 experimental，只列 profiles；不存在就跳過，不因此破壞現有授權。
+`whoami` 不論帶不帶 `--json`，單獨跑都會印出電子郵件、帳號名稱與 Account ID，不帶 `--json` 的還會印出含家目錄的憑證路徑；Agent 單獨跑，這些就會進對話紀錄。所以一律接到附錄的檢查程式，它只印「相符／不相符」、權限名稱與判定。不想讓帳號名稱留在指令紀錄裡，就把名稱寫進一個檔案、改用 `--account-name-file <檔案>`。`whoami --json` 沒登入時以非 0 結束，檢查程式會判成沒有登入。同一份輸出的 `authType` 要是 `OAuth Token`，`tokenPermissions` 是這個 token 拿到的權限；`authType` 若是 API Token 或 Global API Key，代表環境變數或 `.env` 蓋過了 OAuth，回上一節釐清。不帶 `--json` 的 `whoami` 會印出 `Credentials are stored in:` 一行說明憑證放在哪。要看有哪些 profile 時，由本人在自己的終端機跑 `wrangler auth list`（experimental；會印出每個 profile 綁定資料夾的完整路徑，不要讓 Agent 跑、也不要貼進對話）；用不用 default profile 由檢查程式的 `profile=` 判斷。
 
-若帳號、權限與加密儲存都正確，直接前往 D1 清單驗收。帳號與權限正確、只是憑證還是明文檔時，不要重新登入：依官方文件，第一次開啟 keychain 儲存時 Wrangler 會把既有明文檔加密成 `.enc` 並刪掉明文檔。先用 `wrangler auth keyring`（不帶參數只顯示目前設定與存放位置）說明現況，取得同意後跑 `wrangler auth keyring enable`，再用 `wrangler whoami` 看儲存那一行（依文件與 `--help`，未實跑）。若需取代現有授權，先說明 `wrangler logout` 會使當前 OAuth token 失效並刪除儲存憑證（keychain 模式連 keychain 項目一起刪），取得明確同意後才登出。
+若帳號、權限與加密儲存都正確，直接前往 D1 清單驗收。帳號與權限正確、只是憑證還是明文檔時，不要重新登入：依官方文件，第一次開啟 keychain 儲存時 Wrangler 會把既有明文檔加密成 `.enc` 並刪掉明文檔。先請本人在自己的終端機跑 `wrangler auth keyring`（不帶參數只顯示目前設定與存放位置；會印出含家目錄的路徑，Agent 只轉述是否已啟用），取得同意後跑 `wrangler auth keyring enable`，再用 `wrangler whoami | python3 check_wrangler_auth.py storage` 確認變成 `storage=encrypted`（依文件與 `--help`，未實跑）。若需取代現有授權，先說明 `wrangler logout` 會使當前 OAuth token 失效並刪除儲存憑證（keychain 模式連 keychain 項目一起刪），取得明確同意後才登出。
 
 ### 2. 確認權限名稱
 
@@ -256,8 +245,8 @@ Windows 補充：
 ### 5. 驗收 Wrangler
 
 ```bash
-wrangler whoami --json
-wrangler whoami
+wrangler whoami --json | python3 check_wrangler_auth.py whoami --account-name "{{CLOUDFLARE_ACCOUNT_NAME}}"
+wrangler whoami | python3 check_wrangler_auth.py storage
 wrangler d1 list --json
 ```
 
@@ -267,9 +256,10 @@ wrangler d1 list --json
 - `tokenPermissions` 除了 `offline_access`，只有 `account:read`、`user:read`、`d1:write`，和同意的範圍一致；多出別的權限就回報差異，不自行重登或撤權。
 - 限定 scopes 後，不帶 `--json` 的 `whoami` 會印 `Wrangler is missing some expected Oauth scopes`，列出一長串並建議重跑 `wrangler login`：它是拿全部預設 scopes 來比（原始碼確認），這是預期現象，不照做。
 - 不帶 `--json` 的 `whoami` 印出 `Credentials are stored in: Encrypted file (…) with key in macOS Keychain …`（Windows 是 Credential Manager，Linux 是 secret-tool）。報告分開寫兩件事：啟動登入時有沒有帶 `CLOUDFLARE_AUTH_USE_KEYRING=true`，以及最後實際存在哪裡。
-- 目前資料夾沒有綁到別的 profile（登入時沒有出現 profile 警告，`CLOUDFLARE_AUTH_PROFILE` 是 unset）。
+- 目前資料夾沒有綁到別的 profile：檢查程式 `storage` 印 `profile=default`，`env` 沒有列出 `CLOUDFLARE_AUTH_PROFILE`。
 - `d1 list --json` 呼叫成功。結果是 `[]` 或 0 個資料庫仍為成功。
 - 不為了證明 write scope 而建立測試資料庫。
+- 檢查程式三項都是結束碼 0：`env`、`whoami`（`auth_type=oauth`、`account=match`、只有三項權限加 `offline_access`）、`storage`（`profile=default`、`storage=encrypted`）。結束碼 2 是有問題、3 是要本人確認、4 是參數錯誤；不要為了讓它通過而改權限或重登。
 
 ## 五、Cloudflare API MCP
 
@@ -411,7 +401,7 @@ agy mcp add cloudflare-api https://mcp.cloudflare.com/mcp
 1. 不根據瀏覽器看到「核准」就宣告成功。
 2. 回到啟動 OAuth 的原終端，確認程序是成功、失敗、逾時，或仍在等待。
 3. 原程序仍在等待時不開第二個。
-4. 已結束才用狀態指令檢查：Wrangler 用 `wrangler whoami --json`；Codex 用 `codex mcp list`；Claude 用 `claude mcp get cloudflare-api`。
+4. 已結束才用狀態指令檢查：Wrangler 用 `wrangler whoami --json | python3 check_wrangler_auth.py whoami`（不要單獨跑 `whoami`，會印出個資）；Codex 用 `codex mcp list`；Claude 用 `claude mcp get cloudflare-api`。
 5. 若顯示未登入，先請使用者在同一個瀏覽器 profile 登入正確的 Cloudflare Dashboard。
 6. 重新預告通道、目標帳號、權限與儲存方式，取得一次新的重試同意。
 7. 只啟動一個新 flow，重新選六項權限，完成後再用原程序與狀態指令交叉驗證。
@@ -546,3 +536,333 @@ AntiGravity 從 `Settings` → `Customizations` → `Installed MCP Servers` 移�
 - [ ] 已準確回報「D1 Write scope 已授予，寫入行為未驗證」。
 - [ ] 未建立 D1、未執行 SQL/migration、未建立 binding、未部署 Worker。
 - [ ] 沒有任何 token、email、Account ID、callback code、實體家目錄或使用者專屬資料被寫入公開檔案。
+- [ ] 附錄檢查程式的 `env`、`whoami --account-name`、`storage` 三項結束碼都是 0。
+
+## 附錄：唯讀檢查程式
+
+`check_wrangler_auth.py` 只用 Python 標準函式庫（3.9 以上），只讀它拿到的輸入，不連網、不讀憑證檔，輸出不含 email、帳號名稱、Account ID、token 或檔案路徑，出錯也不印 traceback。三個子指令：`env`（所有 `CLOUDFLARE_`、`CF_`、`WRANGLER_` 開頭的變數有沒有設、`.env` 檔名）、`whoami`（判讀 `wrangler whoami --json`）、`storage`（判讀 `wrangler whoami` 用的是不是 default profile、憑證是不是加密檔）。結束碼：0 通過、1 讀不到輸入、2 有問題、3 要本人確認、4 參數錯誤或內部錯誤。
+
+使用方式：把下面的程式碼存成 `check_wrangler_auth.py`，放在專案資料夾以外的地方（例如自己的工具資料夾），用 `python3 <路徑>/check_wrangler_auth.py <子指令>` 執行；這台電腦的主版本在 `{{SETUP_REPO}}/200_Reference/scripts/cloudflare/check_wrangler_auth.py`，測試在同資料夾的 `tests/`。三個 Agent 都用同一支程式與同樣的指令；Windows 把 `python3` 換成 `python`。Windows PowerShell 5.1 的管線會把非 ASCII 字元換成 `?`（帳號名稱會比對不到），所以在 Windows 用 `cmd /c "wrangler whoami --json | python check_wrangler_auth.py whoami --account-name-file account.txt"`，或改用 PowerShell 7.4 以上（較早的版本管線仍會依主控台字碼頁轉碼）；`--account-name-file` 的檔案要存成 UTF-8（PowerShell 5.1 的 `Set-Content` 與 cmd 的 `echo >` 預設不是 UTF-8，中文帳號會比對不到）。程式本身用 UTF-8 讀入，也讀得懂帶 BOM 的 UTF-16 檔。
+
+<!-- BEGIN EMBEDDED_SCRIPT:check_wrangler_auth.py -->
+
+```python
+#!/usr/bin/env python3
+"""Read-only checks for the Cloudflare D1 OAuth setup (LazyPack Item 46).
+
+Three checks, each one reads only what it is given and prints a verdict that
+never contains an e-mail address, account name, account ID, token or file path:
+
+  env      Which variables Wrangler may read for auth, account, profile or API
+           endpoints are set (names only, never values): every CLOUDFLARE_*,
+           CF_* and WRANGLER_* variable and the proxy variables Wrangler
+           honours, plus the .env files in the project folder (names only; the
+           files are never opened). They can override the OAuth login or route
+           the token through another host. Variables outside those names are
+           not checked.
+  whoami   Judge the output of `wrangler whoami --json` (stdin or --file):
+           logged in, authType is "OAuth Token", the token holds exactly
+           account:read, user:read and d1:write (plus offline_access), and,
+           with an account name, whether that account is one of the accounts.
+  storage  Judge the plain `wrangler whoami` output (stdin or --file): the
+           default profile is in use, and the credentials are an encrypted file
+           with the key in the OS key store rather than a plaintext file.
+
+Pipe Wrangler straight into this script: run on their own, both whoami forms
+print the e-mail address and account IDs.
+
+Exit codes: 0 passed; 1 the input could not be read; 2 a problem was found;
+3 something the user has to confirm; 4 wrong arguments or an internal error.
+
+Examples:
+  python3 check_wrangler_auth.py env --dir .
+  wrangler whoami --json | python3 check_wrangler_auth.py whoami --account-name "My Account"
+  wrangler whoami | python3 check_wrangler_auth.py storage
+"""
+
+from __future__ import annotations  # "list[str] | None" hints on Python 3.9
+
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+PASSED, UNREADABLE, PROBLEM, CONFIRM, USAGE = 0, 1, 2, 3, 4
+
+# Named so a reader can see what is checked; any other CLOUDFLARE_*, CF_* or
+# WRANGLER_* variable that is set is reported too (Wrangler keeps adding them,
+# and the CF_* names are still read as deprecated aliases).
+KNOWN_VARIABLES = (
+    "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_API_KEY", "CLOUDFLARE_EMAIL", "CLOUDFLARE_ACCOUNT_ID",
+    "CLOUDFLARE_AUTH_PROFILE", "CLOUDFLARE_AUTH_USE_KEYRING", "CLOUDFLARE_API_BASE_URL",
+    "CLOUDFLARE_API_HEADERS", "CLOUDFLARE_COMPLIANCE_REGION", "WRANGLER_AUTH_DOMAIN",
+    "WRANGLER_AUTH_URL", "WRANGLER_TOKEN_URL", "WRANGLER_CLIENT_ID", "WRANGLER_API_ENVIRONMENT",
+    "WRANGLER_CF_AUTHORIZATION_TOKEN", "CF_API_TOKEN", "CF_API_KEY", "CF_EMAIL", "CF_ACCOUNT_ID",
+    "CF_API_BASE_URL",
+)
+WATCHED_PREFIXES = ("CLOUDFLARE_", "CF_", "WRANGLER_")
+# Wrangler sends its API requests, token included, through these when set.
+PROXY_VARIABLES = ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy")
+# Output and logging switches that cannot change who is logged in or where requests go.
+HARMLESS_VARIABLES = frozenset({
+    "WRANGLER_HIDE_BANNER", "WRANGLER_SEND_METRICS", "WRANGLER_LOG", "WRANGLER_LOG_PATH",
+    "WRANGLER_LOG_SANITIZE", "WRANGLER_OUTPUT_FILE_DIRECTORY", "WRANGLER_OUTPUT_FILE_PATH",
+})
+# Set by Cloudflare Pages builds and by Cloud Foundry; they share the CF_ prefix only.
+HARMLESS_PREFIXES = ("CF_PAGES", "CF_INSTANCE_")
+REQUIRED_SCOPES = frozenset({"account:read", "user:read", "d1:write"})
+ALLOWED_EXTRA_SCOPES = frozenset({"offline_access"})
+SCOPE_SHAPE = re.compile(r"[a-z0-9_.-]+(?::[a-z0-9_.-]+)?")
+OAUTH_AUTH_TYPE = "OAuth Token"
+STORAGE_MARKER = "credentials are stored in:"
+ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+KEY_STORES = (("macos keychain", "macOS Keychain"), ("windows credential manager", "Windows Credential Manager"),
+              ("secret-tool", "Linux secret-tool"), ("os keyring", "OS keyring"))
+TOKEN_FROM_ENV = ("the api token is read from", "global api key")
+
+
+def _say(out, line: str) -> None:
+    out.write(line + "\n")
+
+
+def check_env(folder: Path, environ, out) -> int:
+    """Report watched variables by name and the names of .env files in folder."""
+    flagged = []
+    for name in KNOWN_VARIABLES:
+        present = name in environ
+        _say(out, f"{name}={'set' if present else 'unset'}")
+        if present:
+            flagged.append(name)
+    for name in sorted(environ):
+        if name in KNOWN_VARIABLES or not name.upper().startswith(WATCHED_PREFIXES):
+            continue
+        if name.upper() in HARMLESS_VARIABLES or name.upper().startswith(HARMLESS_PREFIXES):
+            _say(out, f"{name}=set (not auth-related, ignored)")
+            continue
+        _say(out, f"{name}=set (other)")
+        flagged.append(name)
+    for name in PROXY_VARIABLES:
+        if name in environ:
+            _say(out, f"{name}=set (proxy: requests and the token pass through it)")
+            flagged.append(name)
+    try:
+        # macOS and Windows file names ignore case, so Wrangler also reads ".ENV".
+        dotenv = sorted(p.name for p in folder.iterdir() if p.name.lower().startswith(".env"))
+    except OSError as error:
+        _say(out, f"summary=UNREADABLE 讀不到資料夾（{type(error).__name__}）")
+        return UNREADABLE
+    for name in dotenv:
+        _say(out, f"dotenv_file={name}")
+    if not dotenv:
+        _say(out, "dotenv_file=none")
+    if flagged or dotenv:
+        _say(out, "summary=CONFIRM 有變數已設定或資料夾裡有 .env：請本人確認它們指向選定的帳號與官方端點"
+                  "（不要開檔、不要印出值）；沒釐清前，whoami 與 D1 結果不能代表 default OAuth")
+        return CONFIRM
+    _say(out, "summary=PASS 除了不影響認證的輸出開關，沒有設定 CLOUDFLARE_、CF_、WRANGLER_ 開頭的變數或代理伺服器，"
+              "資料夾沒有 .env（其他名稱的變數未檢查）")
+    return PASSED
+
+
+def check_whoami(text: str, account_name: str | None, out) -> int:
+    """Judge `wrangler whoami --json`; prints scope names but no personal data."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        _say(out, "summary=UNREADABLE 不是 JSON；請用 `wrangler whoami --json` 的輸出")
+        return UNREADABLE
+    if not isinstance(data, dict):
+        _say(out, "summary=UNREADABLE JSON 最外層不是物件")
+        return UNREADABLE
+    if data.get("loggedIn") is not True:
+        _say(out, "logged_in=no")
+        _say(out, "summary=PROBLEM 沒有登入；照〈Wrangler OAuth 讀寫授權〉登入，不要改用 API token")
+        return PROBLEM
+    _say(out, "logged_in=yes")
+    problems = []
+    auth_type = data.get("authType")
+    if auth_type == OAUTH_AUTH_TYPE:
+        _say(out, "auth_type=oauth")
+    else:
+        _say(out, f"auth_type={'missing' if auth_type is None else 'other'}")
+        problems.append("authType 不是 OAuth Token：環境變數或 .env 蓋過了 OAuth，先跑 env 檢查釐清")
+    raw_scopes = data.get("tokenPermissions")
+    if not isinstance(raw_scopes, list):
+        _say(out, "scopes=missing")
+        problems.append("輸出沒有 tokenPermissions 清單，無法核對權限範圍")
+    else:
+        # Wrangler prints plain scope strings; anything else is not something to trust or echo.
+        scopes = {s.strip() for s in raw_scopes if isinstance(s, str) and SCOPE_SHAPE.fullmatch(s.strip())}
+        odd = len(raw_scopes) - sum(1 for s in raw_scopes if isinstance(s, str) and SCOPE_SHAPE.fullmatch(s.strip()))
+        _say(out, "scopes=" + ",".join(sorted(scopes)))
+        if odd:
+            _say(out, f"scopes_unrecognized={odd}")
+            problems.append(f"有 {odd} 項權限不是一般的權限名稱，無法確認範圍")
+        missing = sorted(REQUIRED_SCOPES - scopes)
+        extra = sorted(scopes - REQUIRED_SCOPES - ALLOWED_EXTRA_SCOPES)
+        if missing:
+            problems.append("缺少權限：" + "、".join(missing))
+        if extra:
+            problems.append("多出權限：" + "、".join(extra) + "（回報差異，不自行重登或撤權）")
+    accounts = data.get("accounts")
+    accounts = accounts if isinstance(accounts, list) else []
+    _say(out, f"accounts={len(accounts)}")
+    if not accounts:
+        problems.append("這個登入看不到任何帳號")
+    if account_name is None:
+        _say(out, "account=not-checked")
+    else:
+        wanted = account_name.strip().casefold()
+        names = [a.get("name") for a in accounts if isinstance(a, dict)]
+        matched = bool(wanted) and any(isinstance(n, str) and n.strip().casefold() == wanted for n in names)
+        _say(out, f"account={'match' if matched else 'mismatch'}")
+        if not matched:
+            problems.append("選定的帳號不在這個登入可用的帳號裡")
+    if problems:
+        for problem in problems:
+            _say(out, f"problem={problem}")
+        _say(out, "summary=PROBLEM")
+        return PROBLEM
+    _say(out, "summary=PASS 已用 OAuth 登入，權限只有 account:read、user:read、d1:write（與 offline_access）")
+    return PASSED
+
+
+def _stored_file(where: str) -> str:
+    """File name inside 'Encrypted file (<path>) with key in …', or of the plaintext path.
+
+    The path may hold spaces or brackets (a Windows user folder such as
+    "Wang (Work)"), so the encrypted form is cut at " with key in ", and a
+    plaintext line is the whole path.
+    """
+    match = re.match(r"encrypted file \((.*)\) with key in ", where)
+    path = match.group(1) if match else where
+    return re.split(r"[\\/]", path.strip())[-1]
+
+
+def check_storage(text: str, out) -> int:
+    """Judge the profile and credential store that plain `wrangler whoami` reports."""
+    plain = ANSI.sub("", text)
+    lowered_text = plain.lower()
+    if "missing some expected oauth scopes" in lowered_text:
+        _say(out, "note=限定權限後出現 missing some expected Oauth scopes 是預期現象，不要照提示重新登入")
+    if any(marker in lowered_text for marker in TOKEN_FROM_ENV):
+        _say(out, "summary=PROBLEM 用的是 API token 或 Global API Key，不是 OAuth：先跑 env 檢查釐清")
+        return PROBLEM
+    line = next((ln for ln in plain.splitlines() if STORAGE_MARKER in ln.lower()), None)
+    if line is None:
+        _say(out, "summary=UNREADABLE 輸出沒有「Credentials are stored in:」：可能沒登入，或不是不帶 --json 的 whoami 輸出")
+        return UNREADABLE
+    where = line.lower().split(STORAGE_MARKER, 1)[1].strip()
+    problems = []
+    file_name = _stored_file(where)
+    account_field = re.search(r"account=([^,)\s]+)", where)
+    non_default = ("active profile:" in lowered_text
+                   or file_name not in ("default.enc", "default.toml")
+                   or (account_field is not None and account_field.group(1) != "default"))
+    _say(out, f"profile={'non-default' if non_default else 'default'}")
+    if non_default:
+        problems.append("用的不是 default profile（`CLOUDFLARE_AUTH_PROFILE`、目錄綁定或 API 環境切換）；"
+                        "先釐清，必要時在專案外的資料夾重跑")
+    if where.startswith("encrypted file") and " with key in " in where:
+        key_store = next((label for needle, label in KEY_STORES if needle in where), "other")
+        _say(out, "storage=encrypted")
+        _say(out, f"key_store={key_store}")
+    else:
+        _say(out, "storage=plaintext")
+        problems.append("憑證還是明文檔：先跑 `wrangler auth keyring` 說明現況，取得同意後才 "
+                        "`wrangler auth keyring enable`，不要重新登入")
+    if problems:
+        for problem in problems:
+            _say(out, f"problem={problem}")
+        _say(out, "summary=PROBLEM")
+        return PROBLEM
+    _say(out, "summary=PASS default profile，憑證是加密檔，金鑰放在系統的金鑰儲存")
+    return PASSED
+
+
+def _decode(raw: bytes) -> str:
+    """UTF-8 (with or without BOM) or UTF-16 with a BOM, whatever the console code page is."""
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", "replace")
+    return raw.decode("utf-8-sig", "replace")
+
+
+def _read_input(path: str | None) -> str | None:
+    try:
+        raw = Path(path).read_bytes() if path else sys.stdin.buffer.read()
+    except OSError:
+        return None
+    return _decode(raw)
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):  # argparse would exit 2, which means "problem found" here
+        self.print_usage(sys.stderr)
+        sys.stderr.write(f"參數錯誤：{message}\n")
+        raise SystemExit(USAGE)
+
+
+def _run(argv, out, environ) -> int:
+    cli = _Parser(description=(__doc__ or "").split("\n\n", 1)[0],
+                  epilog="結束碼：0 通過；1 讀不到輸入；2 有問題；3 要本人確認；4 參數錯誤或內部錯誤",
+                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = cli.add_subparsers(dest="check", parser_class=_Parser)
+    env_cli = sub.add_parser("env", help="列出 CLOUDFLARE_、CF_、WRANGLER_ 開頭的變數有沒有設定，以及 .env 檔名（不讀值、不開檔）")
+    env_cli.add_argument("--dir", default=".", help="要看 .env 的專案資料夾（預設目前資料夾）")
+    who_cli = sub.add_parser("whoami", help="判讀 `wrangler whoami --json`（從 stdin 或 --file）")
+    account_args = who_cli.add_mutually_exclusive_group()
+    account_args.add_argument("--account-name", help="選定的 Cloudflare 帳號名稱（不分大小寫）；只回報相符或不相符")
+    account_args.add_argument("--account-name-file",
+                              help="改從這個 UTF-8 檔案的第一行讀帳號名稱，名稱就不會留在指令紀錄裡")
+    who_cli.add_argument("--file", help="改從檔案讀（UTF-8 或帶 BOM 的 UTF-16）")
+    store_cli = sub.add_parser("storage", help="判讀不帶 --json 的 `wrangler whoami` 的 profile 與憑證存放位置")
+    store_cli.add_argument("--file", help="改從檔案讀（UTF-8 或帶 BOM 的 UTF-16）")
+    args = cli.parse_args(argv)
+    if args.check is None:
+        cli.error("要指定 env、whoami 或 storage")
+    if args.check == "env":
+        return check_env(Path(args.dir), os.environ if environ is None else environ, out)
+    text = _read_input(args.file)
+    if text is None or not text.strip():
+        _say(out, "summary=UNREADABLE 沒有讀到輸入")
+        return UNREADABLE
+    if args.check == "whoami":
+        account = args.account_name
+        if args.account_name_file:
+            try:
+                lines = _decode(Path(args.account_name_file).read_bytes()).splitlines()
+            except OSError:
+                lines = []
+            if not lines or not lines[0].strip():
+                _say(out, "summary=UNREADABLE 讀不到帳號名稱檔")
+                return UNREADABLE
+            account = lines[0]
+        return check_whoami(text, account, out)
+    return check_storage(text, out)
+
+
+def main(argv: list | None = None, out=None, environ=None) -> int:
+    if out is None:
+        reconfigure = getattr(sys.stdout, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8", errors="replace")  # a cp1252 console cannot print the verdicts
+            except (ValueError, OSError):
+                pass
+        out = sys.stdout
+    try:
+        return _run(argv, out, environ)
+    except SystemExit:
+        raise
+    except Exception as error:  # never let a traceback print local paths
+        _say(out, f"summary=ERROR 內部錯誤（{type(error).__name__}）")
+        return USAGE
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+```
+
+<!-- END EMBEDDED_SCRIPT:check_wrangler_auth.py -->

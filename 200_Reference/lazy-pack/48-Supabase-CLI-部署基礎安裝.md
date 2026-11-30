@@ -10,13 +10,36 @@
 - 讓本人透過 Supabase Dashboard 登入，再由 `supabase login` 將管理 token 存入本機原生憑證儲存。
 - 建立一條可重跑的「初始化 → 連結目標專案 → 預覽 migration → 取得確認後部署」路線。
 
-本 Item **不會**自動建立雲端 Supabase 專案、不會建立資料表或 Edge Function、不會部署前端，也不會安裝 Supabase MCP。Supabase CLI 部署的是資料庫 migration、設定與 Edge Functions；網站前端仍須用 Netlify、Cloudflare Pages、Vercel 或其他前端主機。
+本 Item **不會**自動建立雲端 Supabase 專案、不會建立資料表或 Edge Function、不會部署前端，也不會預先安裝 Supabase MCP（MCP 只當備援，條件見下一節）。Supabase CLI 部署的是資料庫 migration、設定與 Edge Functions；網站前端仍須用 Netlify、Cloudflare Pages、Vercel 或其他前端主機。
 
-## 為什麼不沿用上游的 MCP 與 `service_role` key
+## MCP 的定位：CLI／API 優先，做不到才用，而且只在該專案啟用
 
 上游 Item 04 的核心目標是讓 Agent 直接讀寫雲端資料庫，並要求把 `service_role` key 交給 MCP。這把可繞過 Row Level Security 的高權限憑證交給每一個 Agent 對話，和「先安全地建立未來部署能力」不是同一件事。
 
-此 Item 改用官方 CLI：登入 token 由 Supabase CLI 的原生憑證儲存管理，日後真正部署仍以 migration review、`--dry-run` 與明確確認為閘門。若未來確實需要 Supabase MCP，請另開任務，先界定目標專案、最小 scope、可用工具與資料風險；不得以 `service_role` key 當成預設答案。官方現在主推的是 hosted MCP（`https://mcp.supabase.com/mcp`，用 OAuth 登入，網址參數 `project_ref` 限定單一專案、`read_only=true` 只開唯讀工具）；上游寫的 `--supabase-url`、`--supabase-service-role-key` 旗標不在官方 MCP 說明裡，不要照抄。
+此 Item 以官方 CLI 為主：登入 token 由 Supabase CLI 的原生憑證儲存管理，部署以 migration review、`--dry-run` 與明確確認為閘門。上游寫的 `--supabase-url`、`--supabase-service-role-key` 旗標不照抄，也不得以 `service_role` key 當成任何 MCP 的預設答案。
+
+2026-11-30 Arry 決定：**可以裝 Supabase MCP，但實際執行時 CLI 與 API 優先，做不到才改用 MCP。** 安裝前照 `{{SYNC_ROOT}}/knowledge/context-management-strategy.md`〈新增 MCP 前的檢查清單〉逐項確認，落到 Supabase 就是：
+
+1. **有 CLI 替代**：migration、部署、secrets、型別產生、`db push`／`pull` 一律用 CLI；MCP 只用在 CLI 與 Management API 都做不到、或需要互動探索的唯讀查詢。
+2. **偶爾才用**：沒有專案在用 Supabase 時不裝；專案結束或暫停就移除或停用。
+3. **限制工具數量**：用官方 hosted MCP（`https://mcp.supabase.com/mcp`，OAuth 登入），網址帶 `read_only=true`（拿掉會寫入的工具）與 `features=database,docs`（只開需要的功能組，真的要別的才加）。
+4. **只在該專案啟用**：網址帶 `project_ref=<專案 ref>` 只連一個專案；設定寫在專案層級，不寫全域。
+
+三個 Agent 的專案層級設定（`<ref>` 換成該專案的 project ref；OAuth 由各 Agent 自己管理，不經手 token）：
+
+```bash
+# Claude Code：在專案資料夾執行；--scope local 只對這個資料夾、這個使用者生效，不會寫進 repo
+claude mcp add --transport http --scope local supabase "https://mcp.supabase.com/mcp?project_ref=<ref>&read_only=true&features=database,docs"
+# Codex：codex mcp add 一律寫全域設定，所以改在專案的 .codex/config.toml 手寫下面兩行（專案要是 Codex 信任的資料夾），再登入
+#   [mcp_servers.supabase]
+#   url = "https://mcp.supabase.com/mcp?project_ref=<ref>&read_only=true&features=database,docs"
+codex mcp login supabase
+# AntiGravity：只有全域設定，所以加好後平常停用，做這個專案時才 agy mcp enable supabase
+agy mcp add supabase "https://mcp.supabase.com/mcp?project_ref=<ref>&read_only=true&features=database,docs"
+agy mcp disable supabase
+```
+
+驗證：該 Agent 的 MCP 清單看得到 `supabase`；開新對話問「現在看得到哪些 Supabase 工具」，清單裡不應有會寫入的工具；各 Agent 日常啟用的 MCP 仍在 12 個以下。不用時：Claude 在專案資料夾 `claude mcp remove supabase`、Codex 刪掉專案設定那一段、AntiGravity `agy mcp disable supabase`。
 
 ## 上游 Item 04 對照
 
@@ -31,7 +54,7 @@
 | 建立、寫入、查詢再刪除 `test_table` | 不在安裝驗收中執行 | 尚未有測試 project；不為證明連線而修改雲端資料 |
 | 每週 cron／curl 防暫停 | 不自動建立 | 目前沒有 project；建立後應先核對當時方案政策與精確目標，避免無意義排程與長期憑證。project 已被暫停時怎麼判讀與恢復，見〈實際遇到的訊息與判讀〉 |
 | 免費方案額度表 | 不抄數字 | 額度會變；建立 project 前看官方〈方案與額度〉頁 |
-| MCP 刪除／重裝排錯 | 改為 PAT 撤銷、`supabase logout` 與 CLI 移除流程 | 本 Item 沒有安裝 MCP，因此不應留下不存在的元件 |
+| MCP 刪除／重裝排錯 | 改為 PAT 撤銷、`supabase logout` 與 CLI 移除流程 | 本 Item 不預先安裝 MCP；專案層級的 MCP 用完照〈MCP 的定位〉移除或停用 |
 
 ## 登入與憑證邊界
 
@@ -218,7 +241,7 @@ supabase functions deploy <FUNCTION_NAME>
 - 將目標環境、migration、測試角色、預期／實際結果與清理方式記錄在專案；證據去識別化，不印出 token 或真實學生資料。
 - 驗收需測試資料時先列 dry-run 與可逆清理計畫，取得專案層級同意再執行。production 不為測試而新增資料或放寬 policy。
 
-這些是未來部署的完成條件，不新增 Supabase MCP、帳號或任何現在的遠端寫入。
+這些是未來部署的完成條件，不新增帳號或任何現在的遠端寫入；需要 MCP 時照〈MCP 的定位〉只在該專案加唯讀版。
 
 ## CI/CD 路線（未在本 Item 自動建立）
 
@@ -239,9 +262,9 @@ scoped PAT 只給要用到的權限。每個指令需要哪些權限，寫在 `s
 
 | Agent | 共用做法 | 專屬設定 |
 | :-- | :-- | :-- |
-| Codex | 從專案終端機執行官方 CLI；以 `--dry-run` 先審查 | 不新增 MCP、不把 PAT 寫進 `config.toml` |
-| Claude Code | 從專案終端機執行相同 CLI 與 migration 檔 | 不新增 connector 或 MCP 作為部署前提 |
-| AntiGravity | 從專案終端機執行相同 CLI 與 migration 檔 | 不新增 MCP Store 項目作為部署前提 |
+| Codex | 從專案終端機執行官方 CLI；以 `--dry-run` 先審查 | MCP 只在 CLI／API 做不到時用，寫在專案的 `.codex/config.toml`；不把 PAT 寫進任何 `config.toml` |
+| Claude Code | 從專案終端機執行相同 CLI 與 migration 檔 | MCP 只當備援，用 `--scope local` 加在專案資料夾；不當部署前提 |
+| AntiGravity | 從專案終端機執行相同 CLI 與 migration 檔 | MCP 只當備援，平常 `agy mcp disable supabase`；不當部署前提 |
 
 三者共用相同 repo 內的 `supabase/` migration／function 設定；CLI 登入狀態仍是每台電腦、每個 OS 使用者的本機憑證，不能同步或提交。
 
