@@ -1,6 +1,6 @@
 # 28-Netlify Deploy Skill 安裝
 
-> 版本：2026-08-12
+> 版本：2026-11-30
 > 定位：Netlify MCP／CLI 、靜態前端部署，以及「已驗證 Apps Script Web App 後端」與 Netlify 前端的交接邊界。
 
 ## 2026-08-12 邊界調整
@@ -18,7 +18,7 @@
 
 ## 前置條件
 
-- 使用當前 `@netlify/mcp` package 要求的 Node.js 版本；不用舊文件的固定版本代替 live package 規格。
+- Node.js 版本依 Netlify 官方文件的需求（`@netlify/mcp` 套件本身沒有宣告 `engines`，`npm view` 查不到）；不用舊文件的固定版本代替。
 - Netlify 帳號。
 - 如要用 MCP，要用當前 Agent 支援的原生設定面加入 `npx -y @netlify/mcp`，改完後開新對話或重啟對應 App。
 - 如要串接 GAS，先完成 Item 41，並確認 Web App URL 與 HTTP contract。
@@ -56,13 +56,12 @@ npm 12 起預設擋下相依套件的安裝腳本，要用 `--allow-scripts` 明
 ## 唯讀驗證
 
 ```bash
-npm view @netlify/mcp version engines --json
-npx -y @netlify/mcp --help
+npm view @netlify/mcp version --json
 test -f "{{SYNC_ROOT}}/skills/netlify-deploy/SKILL.md"
 test -f "{{SYNC_ROOT}}/skills/netlify-deploy/references/clasp-netlify-pattern.md"
 ```
 
-npm 12 起 `npm view --json` 一律輸出陣列，`version` 與 `engines` 要從第一個元素讀。
+npm 12 起 `npm view --json` 一律輸出陣列，`version` 要從第一個元素讀。`@netlify/mcp` 沒有說明功能：`npx -y @netlify/mcp --help` 只會啟動 stdio 伺服器、什麼都不印，不能拿來驗證。
 
 實際登入、建立 site 或部署不是安裝驗收的必要條件。
 
@@ -70,6 +69,7 @@ npm 12 起 `npm view --json` 一律輸出陣列，`version` 與 `engines` 要從
 
 - 不把 Netlify PAT、`.env`、`.netlify/`、Google OAuth 或 `.clasprc.json` 寫入 LazyPack、Obsidian、repo 或對話摘要。
 - production 部署一律逐次確認。
+- MCP 的 `deploy-site` 沒有預覽選項，每次都直接上線；它會把指定資料夾連點檔一起上傳（`.env`、`.clasp.json` 都會進去），所以只傳建置好的前端輸出資料夾，不傳 repo 根目錄。要先看預覽就改用 CLI 的 `netlify deploy`（不加 `--prod`）。
 - GAS 專案目標、push 清單、deployment 與 OAuth 異常回到 Item 41 處理，不在 Item 28 重複實作。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
@@ -93,6 +93,8 @@ name: netlify-deploy
 description: "Use to install Netlify MCP or CLI, or deploy static and frontend projects to Netlify."
 metadata:
   short-description: Netlify deploy workflow
+  version: "0.2.0"
+  last-updated: "2026-11-30"
 ---
 
 # Netlify Deploy
@@ -127,6 +129,59 @@ tool_timeout_sec = 180
 - Use browser / CLI login as the default auth route. Use a PAT only as a temporary local workaround for MCP authentication issues, and remove it from local MCP config when it is no longer needed.
 - Do not copy Netlify auth state, local CLI preferences, `.netlify/`, `.env`, or token-bearing MCP config into LazyPack, Obsidian, screenshots, chat summaries, or a public repo.
 
+## Netlify MCP Tools
+
+`@netlify/mcp` groups its operations into one tool per domain, named
+`netlify-<domain>-services-reader` (read-only) or
+`netlify-<domain>-services-updater` (writes); the operation goes in the
+tool's `operation` field. In verbose mode each operation is a separate tool
+named `netlify-<domain>-<operation>`. Checked on 2026-11-30 against the
+package source and a hosted Netlify connector:
+
+| Task | Tool and operation |
+|---|---|
+| Account and teams | `netlify-user-services-reader` `get-user`; `netlify-team-services-reader` `get-teams` |
+| Find an existing site | `netlify-project-services-reader` `get-projects` / `get-project` |
+| Create a site | `netlify-project-services-updater` `create-new-project` (`name`, `teamSlug`) |
+| Environment variables | `netlify-project-services-updater` `manage-env-vars` |
+| Deploy | `netlify-deploy-services-updater` `deploy-site` |
+| Deploy status | `netlify-deploy-services-reader` `get-deploy` / `get-deploy-for-site` |
+
+Behavior that the tool descriptions do not make obvious:
+
+- `create-new-project` is not idempotent. Every call makes another site, and
+  a taken name is silently replaced by a suffixed one. Read the returned
+  name and site ID back to the user; never retry a create just because the
+  reply was unclear. Look the site up with `get-projects` first.
+- `deploy-site` has no draft or preview switch: every MCP deploy is published
+  to the live site. Treat it as a production deploy and get the same explicit
+  confirmation. For a preview, use the CLI (`netlify deploy --dir <folder>`
+  is a draft unless `--prod` is given).
+- Local MCP `deploy-site` takes `siteId` and `deployDirectory`. It zips the
+  whole directory, dotfiles included (it skips only `node_modules/`, `.git/`,
+  `.netlify/`, `.DS_Store`, a top-level `.env`, `coverage/`, and `tmp/`; a
+  `.env.local` or a `.env` in a subfolder is uploaded), and starts a build on
+  Netlify from that upload. Its parameter hint asks for the
+  repository root; ignore that when the root also holds an Apps Script
+  folder, `.clasp.json`, `.env.*` files, keys, or backend code, and pass the
+  confirmed frontend folder after checking its contents. Afterwards it writes
+  `.netlify/state.json` with the site ID into that folder; keep `.netlify/`
+  out of Git.
+- Without a `siteId` it reads `<deployDirectory>/.netlify/state.json`; when
+  that file does not exist the call fails with `ENOENT ... state.json`.
+- The hosted Netlify MCP (for example an account connector) takes only
+  `siteId` and returns a short-lived
+  `npx -y @netlify/mcp@latest --site-id <id> --proxy-path <url>` command.
+  That command zips and uploads its current working directory, so run it
+  from the confirmed frontend folder; running it is the production deploy,
+  and the same folder check and confirmation apply.
+- `@netlify/mcp` has no `--help`; `npx -y @netlify/mcp --help` just starts the
+  stdio server and prints nothing. Check the package with
+  `npm view @netlify/mcp version` instead.
+- A deploy call returns as soon as Netlify accepts the upload (deploy ID,
+  build ID, monitor URL). Poll `get-deploy` until the state is `ready` before
+  verifying the live site; an `error` state means the build failed.
+
 ## Prerequisites
 
 - Node.js 22.22.2 or newer on the 22 line, or 24.15.0+ / 26+ (the current npm requires `^22.22.2 || ^24.15.0 || >=26`; this also covers Netlify CLI 27+'s Node.js 22.13.0+ and Netlify MCP's Node.js 22+ prerequisites).
@@ -153,6 +208,13 @@ in `--allow-scripts`; without it, `netlify-cli`, `esbuild`, and `sharp` skip
 their install steps. Older npm ignores the flag with an unknown-config warning.
 If the install output still lists "install scripts blocked" packages, confirm
 they come from Netlify CLI's dependency tree and add them to the list.
+
+Every Netlify CLI start, including `netlify --version`, rewrites
+`~/Library/Preferences/netlify/config.json` (existing values are kept, only
+missing defaults are added). Its modification time therefore says nothing
+about whether a check changed account state. For checks that need no account
+(`--version`, `--help`), point the CLI at a throwaway home:
+`HOME="<temp-dir>" netlify --version`.
 
 Use `NPM_CONFIG_CACHE=/private/tmp/npm-cache` if npm cache permissions are
 broken or the current Codex sandbox has not been granted `~/.npm` write access.
@@ -200,15 +262,18 @@ Use CLI production deploys only after the user has confirmed `--prod`. For secre
 1. Check the project deployment target and output folder.
 2. Confirm there is no secret in frontend code, `.env`, build output, or config examples.
 3. Check whether Netlify CLI login is healthy when auth state is unknown or MCP auth is unstable: `netlify status` or `netlify login`.
-4. If Netlify MCP tools are available in the session, use the smallest safe action:
+4. If Netlify MCP tools are available in the session, use the smallest safe action
+   (tool names in Netlify MCP Tools):
    - read account / team status first;
-   - create a new site only after confirming the target name and team;
+   - look for an existing site before creating one; create a new site only
+     after confirming the target name and team, and report the returned name;
    - create or update environment variables only after confirming scope and context;
-   - deploy only the intended public output folder.
+   - deploy only the intended public output folder, and only after production
+     confirmation, because MCP `deploy-site` always publishes live.
 5. If MCP tools are not yet available, restart or open a fresh session in the active Agent after its native config edit.
 6. Use CLI fallback only when MCP tools are unavailable, when the user explicitly asks for terminal deployment, or when troubleshooting requires a direct CLI check.
 7. For static projects, deploy the built output folder such as `dist/`, `build/`, `public/`, or a confirmed frontend folder.
-8. After deployment, verify the live home page, intended assets and browser console before reporting the URL and production or draft/preview context. For a client-side history-routing SPA, also open a deep route directly and reload it. Add an appropriate rewrite only when that app needs one; preserve API/functions and real 404 routes. Do not impose a catch-all on ordinary multi-page sites. Redeploying after adding a rewrite is another production deploy: ask for the same `--prod` confirmation again. Read the console with the agent's browser tool: Claude uses its built-in browser pane or Claude in Chrome, Codex and AntiGravity use their own browser or the shared `playwright` skill; with none available, ask the user to open the browser's developer tools and report errors.
+8. Wait until the deploy reports `ready` (`get-deploy`, or the CLI output). Then verify the live home page, intended assets and browser console before reporting the URL and production or draft/preview context. For a client-side history-routing SPA, also open a deep route directly and reload it. Add an appropriate rewrite only when that app needs one; preserve API/functions and real 404 routes. Do not impose a catch-all on ordinary multi-page sites. Redeploying after adding a rewrite is another production deploy: ask for the same `--prod` confirmation again. Read the console with the agent's browser tool: Claude uses its built-in browser pane or Claude in Chrome, Codex and AntiGravity use their own browser or the shared `playwright` skill; with none available, ask the user to open the browser's developer tools and report errors.
 
 ## Compatibility and Availability Check
 
@@ -262,7 +327,9 @@ The detailed separation, HTTP, and verification checklist remains in
   boundary, deploy the same folder, and verify the same public URL and status.
 - Codex adapter: use the TOML example and narrow sandbox writable roots above.
 - Claude adapter: use Claude's verified native MCP configuration and permission
-  prompts; use the shared Netlify CLI when MCP tools are not loaded.
+  prompts; use the shared Netlify CLI when MCP tools are not loaded. A hosted
+  Netlify connector's `deploy-site` returns a command instead of uploading
+  (see Netlify MCP Tools).
 - AntiGravity adapter: use AntiGravity's verified native MCP configuration and
   permission prompts; use the shared Netlify CLI when MCP tools are not loaded.
 - Fallback: `netlify status`, `netlify link`, and preview/production deploy CLI
@@ -282,13 +349,25 @@ The detailed separation, HTTP, and verification checklist remains in
   sandbox only when the config change is not available.
 - If Netlify auth is unstable, verify with `netlify status` or `netlify login`; use PAT only as a temporary local workaround.
 - If using a PAT temporarily, store it only in local MCP config or local secret storage, restart the MCP client, and remove it after browser / CLI auth works again.
-- If Netlify MCP deploy says state data is missing, create or identify the target site first, then deploy with the site ID.
+- If Netlify MCP deploy fails with `ENOENT ... state.json`, no `siteId` was
+  passed and the folder has no `.netlify/state.json`. Find the site with
+  `get-projects` or create it with `create-new-project`, then deploy with
+  that site ID.
 - If Apps Script login, source, deployment, or URL retrieval is incomplete, stop
   Netlify work and return to `clasp-setup` instead of improvising a backend URL.
-- If Apps Script Web App `POST` requests redirect into a Google Drive "cannot
-  open this file" HTML page, switch lightweight frontend writes to `GET` +
-  JSONP or implement a server-side proxy. For public static Netlify frontends,
-  JSONP is often the smallest working path for simple upsert/list/delete APIs.
+- If calls to the Apps Script Web App come back as a Google "cannot open this
+  file" or sign-in page instead of data, check in this order before changing
+  transport: the owner finished the first-run authorization (see
+  `clasp-setup`); the deployment's `access` matches the audience
+  (`ANYONE_ANONYMOUS` for signed-out visitors); the result is the same in an
+  incognito window (several signed-in Google accounts confuse Apps Script).
+  Only if all three hold and `POST` still fails, choose between `GET` +
+  JSONP and a server-side proxy using `references/clasp-netlify-pattern.md`:
+  JSONP only for intentionally public, non-sensitive reads, never for
+  writes, deletes, or personal data.
+- If the frontend still sees old backend behavior after an Apps Script fix,
+  the Web App deployment was probably not updated after the push; return to
+  `clasp-setup` (Deploy A Web App) instead of changing the frontend.
 - If `netlify deploy --site <site-name>` returns `Project not found`, run
   `netlify sites:create --name <site-name>` or `netlify link` first, then deploy
   with the generated local `.netlify/state.json`.
@@ -317,7 +396,12 @@ Receive these facts from `clasp-setup` before changing or deploying the
 frontend:
 
 - the Web App URL returned by clasp's API-backed `open-web-app` command;
-- whether the endpoint is public, authenticated, or domain-restricted;
+- the deployment ID and the version it serves, confirmed after the last push
+  (a push alone does not change what `/exec` runs);
+- the manifest `access` level. A public site for visitors who are not signed
+  in to Google needs `ANYONE_ANONYMOUS`; with `ANYONE` or `DOMAIN` the
+  browser's cross-site request carries no Google session and gets a sign-in
+  redirect instead of data;
 - the supported actions, fields, response shape, and error shape;
 - whether the app executes as the owner or the accessing user;
 - a low-risk test case and the required test-data cleanup;
@@ -382,11 +466,16 @@ Before a Netlify production deploy:
 5. Remove temporary test data when the project requires it.
 6. Scan the frontend source and build output for credentials and unexpected
    internal identifiers.
-7. Deploy a preview first unless the user explicitly approved production.
+7. Deploy a preview first unless the user explicitly approved production. A
+   preview means the CLI draft deploy (`netlify deploy --dir <folder>` without
+   `--prod`); Netlify MCP `deploy-site` always publishes to the live site.
+   Whichever route is used, upload only the frontend folder, never the
+   repository root that also contains the Apps Script folder.
 
 After deploy:
 
-1. Confirm the Netlify site, team, URL, and preview/production context.
+1. Wait for the deploy state `ready`, then confirm the Netlify site, team,
+   URL, and preview/production context.
 2. Confirm the published assets reference the intended endpoint.
 3. Repeat the low-risk action in a clean or incognito browser session.
 4. Verify mobile and desktop error states and remove test data.
@@ -402,9 +491,9 @@ cat > "{{SYNC_ROOT}}/skills/netlify-deploy/references/source-adaptation.md" <<'A
 
 Source repo: `https://github.com/mathruffian-dot/clasp-netlify-mcp-guide`
 
-Source commit inspected: `460c86b Initialize clasp-netlify-mcp-guide with complete Agent setup instructions and troubleshooting tips`
+Source commit first inspected: `460c86b Initialize clasp-netlify-mcp-guide with complete Agent setup instructions and troubleshooting tips` (2026-06-03).
 
-Inspected date: 2026-06-03.
+Latest full audit: `c462722ad56f239858e1feb694158daac7e156d3` (clasp v3 command names, URL from `open-web-app --json`), audited line by line on 2026-11-30. The repository has no license file, so only ideas are used and all text is rewritten.
 
 ## What Was Kept
 
@@ -430,7 +519,7 @@ Inspected date: 2026-06-03.
 ## Codex Changes
 
 - Replaced client-specific wording with a shared Netlify workflow and native MCP adapters.
-- Replaced older tool names such as `netlify-project-services-updater` and `netlify-deploy-services-updater` with the current official Netlify MCP package, `@netlify/mcp`.
+- Kept the official Netlify MCP package, `@netlify/mcp`. The guide's tool names `netlify-project-services-updater` (`create-new-project`) and `netlify-deploy-services-updater` (`deploy-site`) are that package's own grouped tool names, not an older API; an earlier version of this note wrongly called them outdated. `SKILL.md` now lists them with their operations.
 - Kept Codex TOML as one adapter example and required Claude and AntiGravity to use their verified native MCP settings while sharing the same Netlify task contract.
 - Added npm cache isolation with `NPM_CONFIG_CACHE=/private/tmp/npm-cache`, matching this LazyPack's MCP pattern.
 - Added explicit restart/new-conversation guidance because new MCP servers load after config reload.
@@ -457,6 +546,27 @@ Official Netlify docs currently list Node.js 22+, a Netlify account, and an MCP 
 - Netlify's MCP docs recommend installing Netlify CLI so the MCP server can use it directly where possible, and they also suggest installing the MCP server locally at the project root when the client supports local MCP configuration.
 - A Netlify PAT is a temporary local workaround for MCP auth issues only. Do not commit it, embed it in LazyPack, or copy it into Obsidian notes.
 
+## 2026-11-30 Audit Notes
+
+- Taken over from the guide: create the site first and deploy with its ID
+  (the `state.json` error), test in an incognito window when several Google
+  accounts are signed in, and use the concrete MCP tool and operation names.
+- Added from the `@netlify/mcp` source: `create-new-project` is not
+  idempotent and renames on a name clash; `deploy-site` always publishes live;
+  the local tool zips the whole `deployDirectory` (dotfiles included) and
+  starts a Netlify build, while its hint asks for the repository root; the
+  hosted tool returns a command instead of uploading; deploys finish
+  asynchronously.
+- Added from the Netlify CLI source: every CLI start rewrites the global
+  `config.json`, so credential-free checks use a temporary `HOME`.
+- Corrected our own troubleshooting: a "cannot open this file" page is first
+  checked for missing owner authorization, a too-strict `access` level, and
+  multiple signed-in accounts; JSONP stays limited to public, non-sensitive
+  reads, matching `clasp-netlify-pattern.md`.
+- The clasp half of the guide (push change detection, redeploy after push,
+  login link relay, `ANYONE_ANONYMOUS` for external frontends) is handled in
+  `clasp-setup`.
+
 ## 2026-06-03 Compatibility Audit
 
 Audited surfaces:
@@ -479,7 +589,7 @@ cat > "{{SYNC_ROOT}}/skills/netlify-deploy/references/source-original-readme.md"
 
 Source repo: `https://github.com/mathruffian-dot/clasp-netlify-mcp-guide`
 
-Source commit inspected: `460c86b`.
+Source commit inspected: `460c86b`; re-audited at `c462722` on 2026-11-30, which renamed the clasp steps to the v3 commands and takes the Web App URL from `open-web-app --json` instead of building it.
 
 The source repo contains one main `README.md`. This reference preserves the source provenance and the original workflow concepts in a Codex-portable form. The operational instructions in `SKILL.md` and `source-adaptation.md` are the authoritative Codex version.
 

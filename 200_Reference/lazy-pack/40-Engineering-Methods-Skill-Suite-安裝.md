@@ -460,7 +460,7 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. |
 | `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. |
 | `prototype` | `skills/engineering/prototype` | engineering | model | Moves `LOGIC.md` (single-file HTML state prototype) and `UI.md` under `references/`; gates throwaway branch/commit creation. |
-| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference and adds three-Agent delegation fallback. |
+| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference (literature workflow from another upstream, see `knowledge/upstream-sources.md`) and its local citation checker `scripts/check_citations.py` with `tests/`; adds three-Agent delegation fallback. Upstream refreshes keep these local files. |
 | `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. Follows upstream's method: read the session's primary sources (adapter paths for all three agents), check the repo's existing guardrails first, push mechanical rules into checks, look for hidden dependencies between files, reviewer rules to remove or clarify and `AGENTS.md` instructions that belong in standards or checks, and present candidates most severe first. Codex sessions stored as `.jsonl.zst` are read through `zstd -dc`. Local addition: each candidate carries one recommended fix, and only the ones the user approves are applied, with backup and diff for rule-file edits. |
 | `tdd` | `skills/engineering/tdd` | engineering | model | Moves `tests.md` and `mocking.md` under `references/`; notes what each proposed seam catches and misses. |
 | `to-spec` | `skills/engineering/to-spec` | engineering | user | Routes setup to `$setup-engineering-methods`; confirms external tracker write targets. |
@@ -2919,15 +2919,1307 @@ cat > "{{SYNC_ROOT}}/skills/research/references/academic-evidence.md" <<'AGENT_L
 
 研究需要論文時使用本表，不將一般工程研究改成固定篇數或一律期刊優先。
 
-1. 先定義問題、對象、方法與時期；中英文同義詞一起查，不用固定年份代替「近年」。
-2. 每篇核對出版者／官方典藏的標題、作者、年份、版本、DOI或穩定識別碼；預印本、接受稿與正式出版版分清楚，勘誤／撤稿狀態一併查。
-3. 優先提供合法開放全文，例如出版者、作者機構典藏或明確的開放授權版本。找不到全文仍可列已核實書目，但註明只讀摘要，不裝作已讀全文。
-4. 引用欄保留原文書目與繁中重點、與問題的關聯、研究限制、來源定位及實際存取日期。數值主張須能回到表／圖／頁碼。
-5. 不依收錄資料庫、出版社或文章類型直接宣稱品質；方法與問題是否適配比固定階序重要。沒有足夠文獻就報不足，不補湊篇數。
-6. 無法證實存在的引文只能留在待查清單，不放進正式結論或參考文獻。APA等格式從核實metadata生成，不靠記憶補卷期頁碼。
+## 步驟
 
-輸出表建議：識別碼、核實書目、版本、全文狀態、支持的主張、限制、來源定位、引用格式。三Agent共用研究來源與核對標準；原生搜尋缺席時用同一份瀏覽器／API證據，不降低核實門檻。
+1. **界定問題**：先寫下問題、對象、方法與時期；中英文同義詞一起查，不用固定年份代替「近年」。使用者沒講清楚對象或情境時，委派前先問；背景研究 Agent 不能問人時，把採用的假設寫在結果開頭。
+2. **選檢索來源**：依〈依領域選來源〉挑兩到三個索引，每個都寫進檢索紀錄（第 8 步）。
+3. **核對 metadata**：每篇核對出版者／官方典藏的標題、作者、年份、版本、DOI或穩定識別碼；預印本、接受稿與正式出版版分清楚。勘誤與撤稿這樣查：
+   - 有 DOI：看 Crossref 紀錄的 `updated-by`（撤稿、更正、關注聲明都列在這裡，含 Retraction Watch 的資料），再看出版者文章頁有沒有公告。
+   - 生醫文章：PubMed 條目標了撤稿或撤稿公告就一併記下。
+   - arXiv：記下讀的是第幾版（例如 `v2`），並看條目有沒有標正式出版的 DOI 或期刊資訊。
+4. **找合法全文**：依序看出版者的開放版本、PubMed Central／Europe PMC、arXiv 或學科典藏、作者機構典藏、作者個人頁。找不到全文仍可列已核實書目，但全文狀態寫「只讀摘要」，不裝作已讀全文。
+   - 不引導到 Sci-Hub、LibGen 這類侵權來源。
+   - ResearchGate、Academia.edu 上的檔案不一定是作者有權公開的版本；要用先查出版者的自存政策（例如 Sherpa Romeo），不確定就只引用正式書目。
+5. **寫引用欄**：保留原文書目與繁中重點、與問題的關聯、研究限制、來源定位及實際存取日期。數值主張須能回到表／圖／頁碼。登記資料的標題是另一種語言時，核實書目一併寫上登記的標題。
+6. **判斷品質**：不依收錄資料庫、出版社或文章類型直接宣稱品質；方法與問題是否適配比固定階序重要。沒有足夠文獻就報不足，不補湊篇數。
+7. **未證實的引文**：無法證實存在的只能放在標題以「待查」開頭的段落（例如 `## 待查清單`；Obsidian 標籤 `#待查` 不算標題），不放進正式結論或參考文獻。APA等格式從核實metadata生成，不靠記憶補卷期頁碼。
+8. **檢索紀錄**：寫下查過的索引、檢索字串、篩選條件、查詢日期、命中與採用篇數，以及排除的主要理由。文獻不夠時，列出還沒查的索引與可以延伸的關鍵字，讓下一輪接著查。
+9. **交付前檢查**：照〈交付前檢查〉跑檢查程式，有 ERROR 就不交付。
+
+## 依領域選來源
+
+| 領域 | 先查 | 合法全文常在 | 注意 |
+| :-- | :-- | :-- | :-- |
+| 教育 | ERIC、華藝線上圖書館、臺灣博碩士論文知識加值系統、教育部與國家教育研究院出版品 | ERIC 標示可取得全文的條目、政府出版品 | 華藝多數全文要訂閱；學位論文只有作者授權的才有電子全文 |
+| 理工、資訊 | arXiv、IEEE Xplore、ACM Digital Library、dblp | arXiv、作者頁、出版者開放版本 | arXiv 是預印本，要查有沒有正式版 |
+| 醫療健康 | PubMed、Europe PMC、Cochrane Library | PubMed Central、Europe PMC | 撤稿標記一定要看 |
+| 社會人文 | JSTOR、ProQuest、學會期刊網站 | 機構典藏、作者頁 | JSTOR、ProQuest 大多要機構訂閱 |
+| 跨領域起點 | Crossref、Semantic Scholar、DOAJ、Google Scholar | DOAJ 收錄的期刊 | 見下方 |
+
+- Google Scholar 只在瀏覽器裡手動查：它的 `robots.txt` 不讓搜尋引擎爬取結果頁，所以一般網頁搜尋加 `site:scholar.google.com` 找不到論文。出現機器人驗證就停下來交給使用者，不設法繞過。
+- 要帳號、API key 或付費的資料庫（Scopus、Web of Science、機構訂閱全文）只在使用者已有權限、自己登入時使用；不代為登入、申請 key 或付費。
+- 不必 key 的公開查詢：Crossref、doi.org、arXiv API。OpenAlex 不帶 key 也能查，但回應標頭 `X-RateLimit-*` 有每日用量上限，只做少量查詢。Unpaywall API 要求附 email，不代填使用者的信箱。
+
+## 輸出表
+
+正式引用表的表頭固定如下（可以多加欄，不可少）：
+
+| 識別碼 | 核實書目 | 版本 | 全文狀態 | 重點與關聯 | 限制 | 來源定位 | 存取日期 | 引用格式 |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+
+- 識別碼：DOI、arXiv、PMID、PMCID、ISBN、ERIC 編號、hdl 或穩定網址，可以並列。
+- 全文狀態以「開放全文」「授權全文」（透過使用者的機構或訂閱讀過）「部分全文」（預覽或節錄）「只讀摘要」其中一個開頭，後面可加說明。只讀摘要的列，來源定位寫「摘要」，「重點與關聯」也不寫頁碼、表、圖或章節。
+- 每一列都寫完整，不寫「同上」「（略）」「無」「XXX」；研究沒有報告限制就寫「未報告」。
+- 存取日期用半形數字寫 `YYYY-MM-DD`。格子裡要出現 `|` 時寫成 `\|`。
+
+## 交付前檢查
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/research/scripts/check_citations.py" <研究筆記.md>
+python3 "{{SYNC_ROOT}}/skills/research/scripts/check_citations.py" <研究筆記.md> --online
+```
+
+- 離線檢查每次都跑：缺欄、空格與佔位字（如 `10.xxxxx`、待補、同上）、待查或待確認的列留在正式表、識別碼格式、doi.org 網址裡的 DOI 格式、ISBN 檢查碼、全文狀態用詞、只讀摘要卻寫了頁碼表號章節、只有 arXiv 卻沒標預印本或接受稿、存取日期格式與未來日期（容許時區差一天）；數值主張沒有頁碼、表、圖或章節位置時給 WARN。待查段落裡的表印成 `SKIP` 並附行號，確認沒有正式表被誤跳過。
+- 可以連網時加 `--online`：向 doi.org 確認 DOI 存在與登記機構；Crossref 的 DOI 比對標題、年份與撤稿／更正公告；arXiv 編號向 arXiv API 確認。只送出識別碼，不用 key、帳號或 email。非 Crossref 登記的 DOI（例如 DataCite）只確認存在，書目要自己到登記頁核對。
+- 結束代碼：0 通過（WARN 仍要處理或在結果說明）、1 有 ERROR、2 讀不到檔或沒有正式引用表、3 連線檢查沒跑完（不算通過，之後重跑或手動核對）。
+- 程式測試：`cd "{{SYNC_ROOT}}/skills/research" && python3 -m unittest discover -s tests`。
+
+## 三 Agent 執行
+
+- 共用步驟：上面九步與同一支檢查程式；核實門檻不因 Agent 不同而降低。
+- Claude adapter：用 WebSearch／WebFetch 查索引與出版者頁；Google Scholar 這類要互動的頁面改用瀏覽器工具。
+- Codex adapter：用內建網頁搜尋（有開時）或瀏覽器；沙盒不能連網時先跑離線檢查，`--online` 留到能連網的環境。
+- AntiGravity adapter：用內建搜尋與瀏覽器。
+- Fallback：沒有搜尋工具時，用 `curl` 查 Crossref、doi.org、arXiv 的公開 API，再跑檢查程式。
+- 驗證：交付時附上檢查程式最後一行 `summary=`。
+
+## 出處與取捨
+
+- 想法來源：`mathruffian-dot/academic-reference-finder`（MIT）。只取想法、用自己的話寫，沒有搬文字或程式，所以不附授權檔。
+- 保留（對應上面的步驟）：中英關鍵字並查（1）、依領域挑索引（2 與來源表）、合法開放全文優先且不走侵權來源（4）、每筆標全文狀態（輸出表）、不捏造引文與從核實資料產生引用格式（7）、文獻不足時給延伸查詢方向（8）。
+- 刻意不跟：固定的八級來源可信度階序與依類型分組呈現、固定篇數（至少 5 篇、期刊至少 3 篇）、固定「近 10 年／2014 年後」、無法證實的文獻照列再請讀者自己去驗證、把 ResearchGate 一律當合法免費來源、`site:scholar.google.com` 檢索字串、PowerShell 安裝指令。
 AGENT_LAZYPACK_RESEARCH_REFERENCES_ACADEMIC_EVIDENCE_MD_90DE5C2DB1
+
+# research/scripts/check_citations.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/research/scripts/check_citations.py")"
+cat > "{{SYNC_ROOT}}/skills/research/scripts/check_citations.py" <<'AGENT_LAZYPACK_RESEARCH_SCRIPTS_CHECK_CITATIONS_PY_3B479E707A'
+#!/usr/bin/env python3
+"""Check the citation table of a research note before it is delivered.
+
+The table is the one described in references/academic-evidence.md. Its header
+row must contain these columns (extra columns are allowed):
+
+  識別碼 | 核實書目 | 版本 | 全文狀態 | 重點與關聯 | 限制 | 來源定位 | 存取日期 | 引用格式
+
+Tables under a heading whose text starts with 「待查」 (ATX `## 待查清單`,
+setext, or a line that is only bold text) are the pending list: they are
+listed as SKIP with their line number but not checked. A heading that merely
+mentions 待查 in the middle does not count, and neither does an Obsidian tag
+such as `#待查`.
+
+Offline checks (always): missing columns, empty or placeholder cells (10.xxxxx,
+XXX, 第 X 頁, （略）, 同上, 待補, TODO), unverified rows left in the formal
+table, identifier format, doi.org links without a valid DOI, ISBN check digits,
+full-text status vocabulary, abstract-only rows that point at pages, tables,
+figures or chapters (in 來源定位 or 重點與關聯), arXiv-only rows not labelled
+as preprint or accepted manuscript, access dates that are malformed or more
+than one day in the future (one day of slack for time zones), and numeric
+claims without a locator (warning).
+
+Online checks (--online): every DOI is looked up at doi.org (does it exist,
+which registration agency); Crossref DOIs are compared with the Crossref record
+(title must appear in the bibliography, year should, retraction and correction
+notices); arXiv IDs are looked up on the arXiv API. Only the identifiers are
+sent. No API key, account or e-mail address is used.
+
+Exit codes: 0 pass (warnings may be printed), 1 at least one error,
+2 unreadable file or no citation table, 3 no errors but online lookups could
+not finish (the offline result is still printed).
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import re
+import sys
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+REQUIRED_COLUMNS = [
+    "識別碼",
+    "核實書目",
+    "版本",
+    "全文狀態",
+    "重點與關聯",
+    "限制",
+    "來源定位",
+    "存取日期",
+    "引用格式",
+]
+# Columns that describe the study's content may legitimately say a finding is
+# "unverified"; only the columns that describe the citation itself are
+# searched for pending markers.
+CITATION_COLUMNS = [c for c in REQUIRED_COLUMNS if c not in ("重點與關聯", "限制")]
+FULLTEXT_STATES = ("開放全文", "授權全文", "部分全文", "只讀摘要")
+
+EMPTY_VALUES = {"", "-", "—", "–", "n/a", "na", "none", "無", "沒有", "無資料", "略"}
+SAME_AS_ABOVE = {"同上", "同前", "仝上", "〃", "ibid", "ibid.", "same as above"}
+# A cell made only of placeholder characters: "XXX", "...", "？？", "x".
+WHOLE_PLACEHOLDER_RE = re.compile(r"^[xX×Ｘ*＊?？.…⋯·\s]+$")
+NOT_LATIN = r"(?<![A-Za-z0-9])"  # \b fails after Chinese characters
+PLACEHOLDER_RE = re.compile(
+    NOT_LATIN + r"10\.x+|/x{3,}(?![a-z])|(?<![a-z])x{4,}(?![a-z])|待補|"
+    r"(?<![a-z])(?:TODO|TBD|FIXME)(?![a-z])|\?{2,}|？{2,}|_{3,}|＿{2,}|[（(【\[]\s*略\s*[）)】\]]",
+    re.I,
+)
+LOCATOR_PLACEHOLDER_RE = re.compile(
+    r"第\s*[xX×Ｘ?？*＊]+\s*[頁章節]|[頁表圖]\s*[xX×Ｘ?？]+(?![A-Za-z0-9])"
+    r"|(?<![a-z])(?:pp?\.?|pages?|tab(?:le)?\.?|fig(?:ure)?\.?|chap(?:ter)?\.?)\s*[xX?？]+(?![a-z0-9])",
+    re.I,
+)
+PENDING_RE = re.compile(
+    r"待查|待確認|待核實|待驗證|待找|未核實|未確認|unverified|to be (?:verified|confirmed)", re.I
+)
+PREPRINT_LABEL_RE = re.compile(
+    r"(?<!非)(?<!不是)(?<!並非)(?:預印本|接受稿)|(?<!non-)(?<!non )(?<!not )(?<!not a )(?:preprint|accepted)",
+    re.I,
+)
+
+DOI_RE = re.compile(NOT_LATIN.replace("0-9", "0-9.") + r"(10\.\d{4,9}/[^\s|，。；、（）「」]+)", re.I)
+DOI_URL_RE = re.compile(r"(?<![A-Za-z0-9.])(?:dx\.)?doi\.org/([^\s|，。；、]*)", re.I)
+VALID_DOI_RE = re.compile(r"^10\.\d{4,9}/\S+$")
+ARXIV_RE = re.compile(
+    NOT_LATIN + r"(?:arxiv:\s*|arxiv\.org/(?:abs|pdf)/)"
+    r"(\d{4}\.\d{4,5}(?:v\d+)?|[a-z][a-z\-]*(?:\.[a-z]{2})?/\d{7}(?:v\d+)?)",
+    re.I,
+)
+ISBN_RE = re.compile(NOT_LATIN + r"ISBN(?:-1[03])?[:：\s]*([0-9][0-9\-]{8,16}[0-9Xx])", re.I)
+OTHER_ID_RE = re.compile(
+    NOT_LATIN + r"PMID[:：\s]*\d{1,9}(?!\d)|" + NOT_LATIN + r"PMC\d{4,9}(?!\d)|"
+    + NOT_LATIN + r"E[DJ]\d{6}(?!\d)|" + NOT_LATIN + r"hdl:\s*\S+|https?://\S+",
+    re.I,
+)
+ARXIV_DOI_RE = re.compile(r"^10\.48550/arxiv\.(.+)$", re.I)
+DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+
+CN_DIGITS = "0-9０-９一二三四五六七八九十百零〇兩"
+# Places in a full text: pages, tables, figures, chapters, sections. The
+# lookbehinds keep common words such as 代表、發表、試圖、地圖 out; 章／節
+# need 第 or a dotted number so "8 節課" in an abstract is not a locator.
+FULLTEXT_LOCATOR_RE = re.compile(
+    rf"第\s*[{CN_DIGITS}]+\s*[頁章節]|[0-9０-９]+\s*(?:[-–~～]\s*[0-9０-９]+\s*)?頁|\d+(?:\.\d+)+\s*[章節]"
+    r"|頁\s*[0-9０-９]"
+    rf"|(?<![代發列報圖外])表\s*[{CN_DIGITS}]+|(?<![企試意地藍版構貪])圖\s*[{CN_DIGITS}]+"
+    r"|(?<![a-z])(?:pp?\.?|pages?|tab(?:le)?s?\.?|fig(?:ure)?s?\.?|chap(?:ter)?s?\.?|ch\.|sec(?:tion)?s?\.?)\s*\d"
+    r"|§\s*\d",
+    re.I,
+)
+NUMERIC_CLAIM_RE = re.compile(
+    r"\d+(?:\.\d+)?\s*(?:%|％|倍|個百分點)|(?<![a-z])p\s*[<=＜]\s*0?\.\d+|(?<![a-z])[dr]\s*=\s*-?0?\.\d+",
+    re.I,
+)
+MAX_RESPONSE_BYTES = 5_000_000
+CORRECTION_NOTE_RE = re.compile(r"勘誤|更正|關注|correction|erratum|corrigendum|addendum|concern", re.I)
+YEAR_RE = re.compile(r"(?<!\d)(1[5-9]\d{2}|20\d{2})(?!\d)")
+
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+ATX_RE = re.compile(r"^ {0,3}#{1,6}(?:[ \t]+(.*?))?[ \t]*$")
+SETEXT_RE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
+BOLD_LINE_RE = re.compile(r"^\s*(\*\*|__)(.+?)\1\s*$")
+PENDING_HEADING_RE = re.compile(r"^[\W\d_]*待查")
+
+USER_AGENT = "research-citation-check/1.0"
+ARXIV_DELAY_SECONDS = 3.0
+DATE_SLACK = dt.timedelta(days=1)
+
+
+@dataclass
+class Finding:
+    level: str  # "ERROR" or "WARN"
+    where: str
+    message: str
+
+
+@dataclass
+class Row:
+    table: int
+    number: int
+    line: int
+    cells: dict[str, str]
+
+    @property
+    def where(self) -> str:
+        ident = self.cells.get("識別碼", "").strip()
+        short = ident if len(ident) <= 60 else ident[:57] + "..."
+        return f"表 {self.table} 第 {self.number} 列，第 {self.line} 行（{short or '無識別碼'}）"
+
+
+@dataclass
+class Table:
+    heading: str
+    line: int
+    header: list[str]
+    rows: list[tuple[int, list[str]]]
+
+
+@dataclass
+class Report:
+    rows: list[Row] = field(default_factory=list)
+    findings: list[Finding] = field(default_factory=list)
+    skipped: list[Table] = field(default_factory=list)
+    tables: int = 0
+    online: str = "skipped"
+
+    def error(self, where: str, message: str) -> None:
+        self.findings.append(Finding("ERROR", where, message))
+
+    def warn(self, where: str, message: str) -> None:
+        self.findings.append(Finding("WARN", where, message))
+
+    @property
+    def errors(self) -> int:
+        return sum(1 for f in self.findings if f.level == "ERROR")
+
+    @property
+    def warnings(self) -> int:
+        return sum(1 for f in self.findings if f.level == "WARN")
+
+    @property
+    def pending_tables(self) -> int:
+        return len(self.skipped)
+
+
+# ---------------------------------------------------------------- parsing
+
+
+def has_pipe(line: str) -> bool:
+    return bool(re.search(r"(?<!\\)\|", line))
+
+
+def split_cells(line: str) -> list[str]:
+    body = line.strip()
+    if body.startswith("|"):
+        body = body[1:]
+    if body.endswith("|") and not body.endswith("\\|"):
+        body = body[:-1]
+    marker = "\u0000"
+    return [cell.replace(marker, "|").strip() for cell in body.replace("\\|", marker).split("|")]
+
+
+def is_separator(line: str) -> bool:
+    cells = split_cells(line)
+    # GFM needs only one hyphen per delimiter cell; ":--" is common in these notes.
+    return bool(cells) and all(re.fullmatch(r":?-+:?", cell.replace(" ", "")) for cell in cells)
+
+
+def clean_header(cell: str) -> str:
+    return re.sub(r"^[*_`\s]+|[*_`\s]+$", "", cell)
+
+
+def parse_tables(text: str) -> list[Table]:
+    """GFM tables with the nearest heading above them (fenced code is ignored)."""
+    tables: list[Table] = []
+    lines = text.splitlines()
+    heading = ""
+    fence: tuple[str, int] | None = None
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        opener = FENCE_RE.match(line)
+        if fence:
+            # Only the same character, at least as long, with nothing after it closes.
+            if opener and opener.group(1)[0] == fence[0] and len(opener.group(1)) >= fence[1] \
+                    and not line.strip()[len(opener.group(1)):].strip():
+                fence = None
+            i += 1
+            continue
+        if opener:
+            fence = (opener.group(1)[0], len(opener.group(1)))
+            i += 1
+            continue
+        atx = ATX_RE.match(line)
+        if atx:
+            heading = re.sub(r"[ \t]+#+$", "", atx.group(1) or "").strip()
+            i += 1
+            continue
+        bold = BOLD_LINE_RE.match(line)
+        if bold and not has_pipe(line):
+            heading = bold.group(2).strip()
+            i += 1
+            continue
+        nxt = lines[i + 1] if i + 1 < len(lines) else ""
+        if has_pipe(line) and is_separator(nxt) and len(split_cells(nxt)) == len(split_cells(line)):
+            header = [clean_header(cell) for cell in split_cells(line)]
+            rows = []
+            j = i + 2
+            # GFM: the table runs until a blank line or another block starts,
+            # so rows without a leading pipe still belong to it.
+            while j < len(lines) and lines[j].strip() and not FENCE_RE.match(lines[j]) \
+                    and not ATX_RE.match(lines[j]) and not lines[j].lstrip().startswith(">"):
+                rows.append((j + 1, split_cells(lines[j])))
+                j += 1
+            tables.append(Table(heading, i + 1, header, rows))
+            i = j
+            continue
+        if line.strip() and not has_pipe(line) and SETEXT_RE.match(nxt):
+            heading = line.strip()
+            i += 2
+            continue
+        i += 1
+    return tables
+
+
+# ---------------------------------------------------------------- identifiers
+
+
+def strip_doi(raw: str) -> str:
+    doi = raw.split("](")[0]  # Markdown link: [10.x/y](https://doi.org/10.x/y)
+    while doi and (
+        doi[-1] in ".,;:）】」』"
+        or (doi[-1] == ")" and doi.count("(") < doi.count(")"))
+        or (doi[-1] == ">" and doi.count("<") < doi.count(">"))  # autolink <https://doi.org/...>
+        or (doi[-1] == "]" and doi.count("[") < doi.count("]"))
+    ):
+        doi = doi[:-1]
+    return doi
+
+
+def find_dois(text: str) -> list[str]:
+    seen: list[str] = []
+    for match in DOI_RE.finditer(text):
+        doi = strip_doi(match.group(1))
+        if "%" in doi:
+            doi = urllib.parse.unquote(doi)
+        if doi.lower() not in (d.lower() for d in seen):
+            seen.append(doi)
+    return seen
+
+
+def bad_doi_urls(text: str) -> list[str]:
+    """doi.org links whose path is not a DOI (e.g. https://doi.org/10.123/abc)."""
+    bad = []
+    for match in DOI_URL_RE.finditer(text):
+        path = urllib.parse.unquote(strip_doi(match.group(1)))
+        if not VALID_DOI_RE.match(path):
+            bad.append(match.group(0))
+    return bad
+
+
+def find_arxiv_ids(text: str) -> list[str]:
+    """arXiv IDs written directly or as 10.48550/arXiv.<id> DOIs, one per paper."""
+    found = [m.group(1) for m in ARXIV_RE.finditer(text)]
+    for doi in find_dois(text):
+        m = ARXIV_DOI_RE.match(doi)
+        if m:
+            found.append(m.group(1))
+    seen: list[str] = []
+    bases: set[str] = set()
+    for aid in found:
+        base = re.sub(r"v\d+$", "", aid).lower()
+        if base not in bases:
+            bases.add(base)
+            seen.append(aid)
+    return seen
+
+
+def isbn_valid(raw: str) -> bool:
+    digits = re.sub(r"[\s\-]", "", raw).upper()
+    if len(digits) == 10 and re.fullmatch(r"\d{9}[\dX]", digits):
+        total = sum((10 - i) * (10 if ch == "X" else int(ch)) for i, ch in enumerate(digits))
+        return total % 11 == 0
+    if len(digits) == 13 and digits.isdigit():
+        total = sum((1 if i % 2 == 0 else 3) * int(ch) for i, ch in enumerate(digits))
+        return total % 10 == 0
+    return False
+
+
+def has_identifier(text: str) -> bool:
+    return bool(find_dois(text) or find_arxiv_ids(text) or ISBN_RE.search(text) or OTHER_ID_RE.search(text))
+
+
+# ---------------------------------------------------------------- offline
+
+
+def check_row(row: Row, report: Report, today: dt.date) -> None:
+    c = row.cells
+    where = row.where
+    for column in REQUIRED_COLUMNS:
+        value = c.get(column, "").strip()
+        if value.casefold() in EMPTY_VALUES:
+            report.error(where, f"「{column}」是空的")
+            continue
+        if value.casefold() in SAME_AS_ABOVE:
+            report.error(where, f"「{column}」寫「{value}」；每一列都要寫完整")
+            continue
+        found = WHOLE_PLACEHOLDER_RE.match(value) or PLACEHOLDER_RE.search(value)
+        if column == "來源定位" and not found:
+            found = LOCATOR_PLACEHOLDER_RE.search(value)
+        if found:
+            report.error(where, f"「{column}」還有佔位字（{found.group(0).strip()}），核實後再填")
+    pending = PENDING_RE.search(" ".join(c.get(column, "") for column in CITATION_COLUMNS))
+    if pending:
+        report.error(where, f"有「{pending.group(0)}」：未核實的文獻要移到以「待查」開頭的段落，不放在正式引用表")
+
+    ident = c.get("識別碼", "")
+    if ident.strip() and not has_identifier(ident):
+        report.error(where, "「識別碼」認不出 DOI、arXiv、PMID、PMCID、ISBN、ERIC、hdl 或網址")
+    for url in bad_doi_urls(ident):
+        report.error(where, f"{url} 裡不是有效的 DOI（要是 10.<4–9 位數字>/…）")
+    for match in ISBN_RE.finditer(ident):
+        if not isbn_valid(match.group(1)):
+            report.error(where, f"ISBN {match.group(1).strip()} 檢查碼不對，回到書目頁重抄")
+
+    state_cell = c.get("全文狀態", "").strip()
+    state = next((s for s in FULLTEXT_STATES if state_cell.startswith(s)), None)
+    if state_cell and state is None:
+        report.error(where, "「全文狀態」要以「" + "」「".join(FULLTEXT_STATES) + "」其中一個開頭")
+
+    locator = c.get("來源定位", "")
+    summary = c.get("重點與關聯", "")
+    if state == "只讀摘要":
+        if not re.search(r"摘要|abstract", locator, re.I):
+            report.error(where, "只讀摘要的列，「來源定位」要寫「摘要」")
+        for column, value in (("來源定位", locator), ("重點與關聯", summary)):
+            hit = FULLTEXT_LOCATOR_RE.search(value)
+            if hit:
+                report.error(where, f"只讀摘要卻在「{column}」寫了全文位置（{hit.group(0).strip()}），等於宣稱讀過全文")
+    elif state and NUMERIC_CLAIM_RE.search(summary) and not FULLTEXT_LOCATOR_RE.search(locator):
+        report.warn(where, "「重點與關聯」有數值，「來源定位」要對到頁碼、表、圖或章節")
+
+    version = c.get("版本", "")
+    real_dois = [d for d in find_dois(ident) if not ARXIV_DOI_RE.match(d)]
+    if find_arxiv_ids(ident) and not real_dois and not PREPRINT_LABEL_RE.search(version):
+        report.error(where, "只有 arXiv 編號，「版本」要寫預印本或接受稿；有正式出版版就補它的 DOI")
+
+    date_cell = c.get("存取日期", "").strip()
+    if date_cell and date_cell.casefold() not in EMPTY_VALUES and not WHOLE_PLACEHOLDER_RE.match(date_cell):
+        if not DATE_RE.match(date_cell):
+            if DATE_RE.match(unicodedata.normalize("NFKC", date_cell)):
+                report.error(where, f"「存取日期」{date_cell} 要用半形數字（YYYY-MM-DD）")
+            else:
+                report.error(where, "「存取日期」格式要是 YYYY-MM-DD")
+        else:
+            try:
+                accessed = dt.date.fromisoformat(date_cell)
+            except ValueError:
+                report.error(where, f"「存取日期」{date_cell} 不是有效日期")
+            else:
+                if accessed > today + DATE_SLACK:
+                    report.error(where, f"「存取日期」{date_cell} 晚於今天（已容許時區差一天）")
+
+
+def check_text(text: str, today: dt.date) -> Report:
+    report = Report()
+    for table in parse_tables(text):
+        if "識別碼" not in table.header:
+            continue
+        if PENDING_HEADING_RE.match(table.heading):
+            report.skipped.append(table)
+            continue
+        report.tables += 1
+        table_no = report.tables
+        missing = [column for column in REQUIRED_COLUMNS if column not in table.header]
+        if missing:
+            # Row checks would only repeat "empty column" for every row.
+            report.error(f"表 {table_no}（第 {table.line} 行）", "缺少欄位：" + "、".join(missing))
+            continue
+        checked = 0
+        for number, (line, cells) in enumerate(table.rows, start=1):
+            if not any(cells):
+                continue
+            mapping = {name: cells[index] if index < len(cells) else "" for index, name in enumerate(table.header)}
+            row = Row(table_no, number, line, mapping)
+            report.rows.append(row)
+            check_row(row, report, today)
+            checked += 1
+        if not checked:
+            report.error(f"表 {table_no}（第 {table.line} 行）", "正式引用表沒有任何列")
+    return report
+
+
+# ---------------------------------------------------------------- online
+
+
+class LookupFailed(Exception):
+    """A network lookup could not be completed."""
+
+
+Fetcher = Callable[[str, float], tuple[int, bytes]]
+
+
+def default_fetch(url: str, timeout: float) -> tuple[int, bytes]:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(body) > MAX_RESPONSE_BYTES:
+                raise LookupFailed(f"answer larger than {MAX_RESPONSE_BYTES} bytes")
+            return response.status, body
+    except urllib.error.HTTPError as error:
+        return error.code, error.read(MAX_RESPONSE_BYTES)
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise LookupFailed(str(error)) from error
+
+
+def quote_id(identifier: str) -> str:
+    return urllib.parse.quote(identifier, safe="/():;.-_")
+
+
+def arxiv_query_id(arxiv_id: str) -> str:
+    """The form the arXiv API accepts: no version, no subject class.
+
+    math.GT/0309136 answers totalResults 0 while math/0309136 finds the paper.
+    """
+    base = re.sub(r"v\d+$", "", arxiv_id)
+    return re.sub(r"^([a-z][a-z\-]*)\.[a-z]{2}/", r"\1/", base, flags=re.I)
+
+
+class Lookup:
+    def __init__(self, fetch: Fetcher = default_fetch, sleep: Callable[[float], None] = time.sleep,
+                 timeout: float = 20.0):
+        self.fetch = fetch
+        self.sleep = sleep
+        self.timeout = timeout
+        self._arxiv_calls = 0
+
+    def doi_ra(self, doi: str) -> tuple[bool, str | None]:
+        code, body = self.fetch("https://doi.org/ra/" + quote_id(doi), self.timeout)
+        if code != 200:
+            raise LookupFailed(f"doi.org/ra HTTP {code}")
+        try:
+            data = json.loads(body.decode("utf-8"))[0]
+        except (ValueError, IndexError, KeyError) as error:
+            raise LookupFailed(f"doi.org/ra unreadable answer: {error}") from error
+        if "RA" in data:
+            return True, str(data["RA"])
+        status_text = str(data.get("status", ""))
+        if "does not exist" in status_text.lower():
+            return False, None
+        raise LookupFailed(f"doi.org/ra: {status_text or 'unknown answer'}")
+
+    def crossref(self, doi: str) -> dict | None:
+        code, body = self.fetch("https://api.crossref.org/works/" + quote_id(doi), self.timeout)
+        if code == 404:
+            return None
+        if code != 200:
+            raise LookupFailed(f"Crossref HTTP {code}")
+        try:
+            return json.loads(body.decode("utf-8"))["message"]
+        except (ValueError, KeyError) as error:
+            raise LookupFailed(f"Crossref unreadable answer: {error}") from error
+
+    def arxiv(self, arxiv_id: str) -> dict | None:
+        """None when arXiv has no such paper, {"error": ...} for a malformed ID."""
+        if self._arxiv_calls:
+            self.sleep(ARXIV_DELAY_SECONDS)
+        self._arxiv_calls += 1
+        code, body = self.fetch(
+            "https://export.arxiv.org/api/query?id_list=" + urllib.parse.quote(arxiv_query_id(arxiv_id), safe="/."),
+            self.timeout,
+        )
+        if code not in (200, 400):
+            raise LookupFailed(f"arXiv API HTTP {code}")
+        ns = {"a": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom",
+              "o": "http://a9.com/-/spec/opensearch/1.1/"}
+        # The Atom feed never needs a DTD; refuse one instead of letting the
+        # stdlib parser expand entities.
+        if b"<!DOCTYPE" in body.upper() or b"<!ENTITY" in body.upper():
+            raise LookupFailed("arXiv API answer contains a DTD; refused")
+        try:
+            root = ET.fromstring(body)
+        except ET.ParseError as error:
+            raise LookupFailed(f"arXiv API HTTP {code}, unreadable answer: {error}") from error
+        entry = root.find("a:entry", ns)
+        # A malformed ID answers HTTP 400 with one entry titled "Error" whose id
+        # points at /api/errors (and totalResults 1), not an empty feed.
+        if entry is not None and "/api/errors" in (entry.findtext("a:id", default="", namespaces=ns)):
+            return {"error": " ".join(entry.findtext("a:summary", default="", namespaces=ns).split())}
+        if code != 200:
+            raise LookupFailed(f"arXiv API HTTP {code}")
+        total = root.findtext("o:totalResults", default="0", namespaces=ns)
+        # A missing ID still answers HTTP 200; only totalResults tells.
+        if total.strip() == "0" or entry is None:
+            return None
+        return {
+            "title": " ".join((entry.findtext("a:title", default="", namespaces=ns)).split()),
+            "doi": (entry.findtext("arxiv:doi", default="", namespaces=ns) or "").strip(),
+            "journal_ref": (entry.findtext("arxiv:journal_ref", default="", namespaces=ns) or "").strip(),
+        }
+
+
+def normalise(text: str) -> str:
+    text = re.sub(r"<[^>]+>", "", text)
+    text = unicodedata.normalize("NFKC", text).casefold()
+    return "".join(ch for ch in text if ch.isalnum())
+
+
+def title_in(title: str, text: str) -> bool:
+    haystack = normalise(text)
+    plain = normalise(re.sub(r"^\s*retracted\s*[:：]\s*", "", title, flags=re.I))
+    return bool(plain) and (plain in haystack or normalise(title) in haystack)
+
+
+def record_years(message: dict) -> set[int]:
+    years = set()
+    for key in ("issued", "published-print", "published-online", "published"):
+        parts = (message.get(key) or {}).get("date-parts") or []
+        if parts and parts[0] and parts[0][0]:
+            years.add(int(parts[0][0]))
+    return years
+
+
+def check_crossref(row: Row, doi: str, message: dict, report: Report) -> None:
+    where = row.where
+    bib = row.cells.get("核實書目", "") + " " + row.cells.get("引用格式", "")
+    titles = [t for t in message.get("title") or [] if t]
+    if not titles:
+        report.warn(where, f"{doi} 的 Crossref 紀錄沒有標題，請在出版者頁面核對")
+    elif not any(title_in(t, bib) for t in titles):
+        report.error(where, f"書目找不到 {doi} 登記的標題「{titles[0]}」；可能抄錯 DOI 或標題")
+    years = record_years(message)
+    text_years = {int(y) for y in YEAR_RE.findall(bib)}
+    if years and not years & text_years:
+        report.warn(where, f"書目年份和 {doi} 登記的 {sorted(years)} 對不上")
+    for update in message.get("update-to") or []:
+        report.error(where, f"{doi} 是「{update.get('label') or update.get('type')}」公告本身，不是原文")
+    for update in message.get("updated-by") or []:
+        kind = str(update.get("type", "")).lower()
+        label = update.get("label") or kind
+        notice = update.get("DOI", "")
+        if "retraction" in kind or kind == "withdrawal" or kind == "removal":
+            report.error(where, f"{doi} 已被撤回（{label}，公告 {notice}），不能當支持證據")
+        elif not CORRECTION_NOTE_RE.search(row.cells.get("限制", "")):
+            report.warn(where, f"{doi} 有「{label}」公告 {notice}，在「限制」欄註明並核對內容")
+
+
+def check_arxiv(row: Row, arxiv_id: str, entry: dict | None, report: Report) -> None:
+    where = row.where
+    if entry is None:
+        report.error(where, f"arXiv 查不到 {arxiv_id}")
+        return
+    if "error" in entry:
+        report.error(where, f"arXiv 編號 {arxiv_id} 格式不對（arXiv 回：{entry['error'] or 'Error'}）")
+        return
+    bib = row.cells.get("核實書目", "") + " " + row.cells.get("引用格式", "")
+    if entry["title"] and not title_in(entry["title"], bib):
+        report.error(where, f"書目找不到 arXiv {arxiv_id} 的標題「{entry['title']}」")
+    row_dois = {d.lower() for d in find_dois(row.cells.get("識別碼", "")) if not ARXIV_DOI_RE.match(d)}
+    published = entry.get("doi", "")
+    if published:
+        if published.lower() not in row_dois:
+            report.warn(where, f"arXiv {arxiv_id} 標了正式出版版 DOI {published}，確認要引用哪個版本並寫進「版本」")
+    elif entry.get("journal_ref") and not row_dois:
+        report.warn(where, f"arXiv {arxiv_id} 標了正式出版資訊（{entry['journal_ref']}），確認要引用哪個版本並寫進「版本」")
+
+
+def check_online(report: Report, lookup: Lookup) -> None:
+    incomplete = False
+    for row in report.rows:
+        ident = row.cells.get("識別碼", "")
+        arxiv_ids = find_arxiv_ids(ident)
+        for doi in find_dois(ident):
+            try:
+                exists, agency = lookup.doi_ra(doi)
+                if not exists:
+                    report.error(row.where, f"doi.org 查不到 {doi}")
+                    continue
+                if agency == "Crossref":
+                    message = lookup.crossref(doi)
+                    if message is None:
+                        report.warn(row.where, f"{doi} 登記在 Crossref 卻查不到紀錄，請在出版者頁面核對")
+                    else:
+                        check_crossref(row, doi, message, report)
+                elif not ARXIV_DOI_RE.match(doi):
+                    report.warn(row.where, f"{doi} 登記在 {agency}，只確認存在；書目請在登記頁核對")
+            except LookupFailed as error:
+                incomplete = True
+                report.warn(row.where, f"{doi} 連線檢查沒有完成：{error}")
+        for arxiv_id in arxiv_ids:
+            try:
+                check_arxiv(row, arxiv_id, lookup.arxiv(arxiv_id), report)
+            except LookupFailed as error:
+                incomplete = True
+                report.warn(row.where, f"arXiv {arxiv_id} 連線檢查沒有完成：{error}")
+    report.online = "incomplete" if incomplete else "done"
+
+
+# ---------------------------------------------------------------- CLI
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Check the citation table of a research note (see references/academic-evidence.md).",
+        epilog="Exit codes: 0 pass, 1 errors, 2 unreadable file or no table, 3 online lookups incomplete.",
+    )
+    parser.add_argument("note", type=Path, help="Markdown research note that holds the citation table")
+    parser.add_argument("--online", action="store_true",
+                        help="also look identifiers up at doi.org, Crossref and arXiv (sends identifiers only)")
+    parser.add_argument("--today", help="date used for the future-date check (YYYY-MM-DD; default: today; "
+                                        "dates up to one day later are accepted for time zones)")
+    parser.add_argument("--timeout", type=float, default=20.0, help="seconds per online request (default 20)")
+    return parser
+
+
+def run(argv: list[str] | None = None, lookup: Lookup | None = None, out=None) -> int:
+    out = out or sys.stdout
+    args = build_parser().parse_args(argv)
+    try:
+        text = args.note.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"ERROR cannot read {args.note}: {error}", file=out)
+        return 2
+    try:
+        today = dt.date.fromisoformat(args.today) if args.today else dt.date.today()
+    except ValueError:
+        print("ERROR --today must be YYYY-MM-DD", file=out)
+        return 2
+    report = check_text(text, today)
+    for table in report.skipped:
+        print(f"SKIP 第 {table.line} 行的表在「{table.heading}」段落下，當作待查清單，未檢查（{len(table.rows)} 列）",
+              file=out)
+    if report.tables == 0:
+        print("ERROR 找不到含「識別碼」欄的正式引用表（以「待查」開頭的段落不算）", file=out)
+        print(f"summary=FAIL rows=0 errors=1 warnings=0 pending_tables={report.pending_tables} online=skipped",
+              file=out)
+        return 2
+    if args.online:
+        check_online(report, lookup or Lookup(timeout=args.timeout))
+    for finding in report.findings:
+        print(f"{finding.level} {finding.where}：{finding.message}", file=out)
+    verdict = "FAIL" if report.errors else ("INCOMPLETE" if report.online == "incomplete" else "PASS")
+    print(
+        f"summary={verdict} rows={len(report.rows)} errors={report.errors} warnings={report.warnings} "
+        f"pending_tables={report.pending_tables} online={report.online}",
+        file=out,
+    )
+    if report.errors:
+        return 1
+    if report.online == "incomplete":
+        return 3
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(run())
+AGENT_LAZYPACK_RESEARCH_SCRIPTS_CHECK_CITATIONS_PY_3B479E707A
+
+# research/tests/test_check_citations.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/research/tests/test_check_citations.py")"
+cat > "{{SYNC_ROOT}}/skills/research/tests/test_check_citations.py" <<'AGENT_LAZYPACK_RESEARCH_TESTS_TEST_CHECK_CITATIONS_PY_C47F821D0D'
+"""Tests for scripts/check_citations.py (offline; online lookups use a fake fetcher)."""
+
+from __future__ import annotations
+
+import datetime as dt
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+import check_citations as cc  # noqa: E402
+
+TODAY = dt.date(2026, 11, 30)
+HEADER = "| 識別碼 | 核實書目 | 版本 | 全文狀態 | 重點與關聯 | 限制 | 來源定位 | 存取日期 | 引用格式 |\n|---|---|---|---|---|---|---|---|---|\n"
+
+GOOD_ROW = (
+    "| https://doi.org/10.1016/S0140-6736(97)11096-0 | Wakefield, A. J. et al. (1998). Ileal-lymphoid-nodular "
+    "hyperplasia, non-specific colitis, and pervasive developmental disorder in children. The Lancet, 351(9103). "
+    "| 正式出版版 | 開放全文（出版者頁） | 示範列 | 個案系列，樣本小 | 第 637 頁 | 2026-11-29 | Wakefield (1998) |\n"
+)
+
+
+def table(*rows: str, header: str = HEADER, heading: str = "## 參考文獻") -> str:
+    return f"{heading}\n\n{header}" + "".join(rows)
+
+
+def row(**overrides: str) -> str:
+    cells = {
+        "識別碼": "https://doi.org/10.1234/abc.2021.1",
+        "核實書目": "王小華（2021）。示範標題。示範期刊，3(2)，1-10。",
+        "版本": "正式出版版",
+        "全文狀態": "開放全文",
+        "重點與關聯": "說明這篇和問題的關係",
+        "限制": "單一學校樣本",
+        "來源定位": "第 5 頁",
+        "存取日期": "2026-11-29",
+        "引用格式": "王小華（2021）。示範標題。示範期刊，3(2)，1-10。",
+    }
+    cells.update(overrides)
+    return "| " + " | ".join(cells[c] for c in cc.REQUIRED_COLUMNS) + " |\n"
+
+
+def messages(report: cc.Report, level: str | None = None) -> list[str]:
+    return [f.message for f in report.findings if level is None or f.level == level]
+
+
+class OfflineChecks(unittest.TestCase):
+    def check(self, text: str) -> cc.Report:
+        return cc.check_text(text, TODAY)
+
+    def test_good_row_passes(self):
+        report = self.check(table(row()))
+        self.assertEqual(report.errors, 0, messages(report))
+        self.assertEqual(len(report.rows), 1)
+
+    def test_missing_column(self):
+        header = "| 識別碼 | 核實書目 |\n|---|---|\n"
+        report = self.check(table("| 10.1234/abc | 標題 |\n", header=header))
+        self.assertEqual(messages(report, "ERROR"), [
+            "缺少欄位：版本、全文狀態、重點與關聯、限制、來源定位、存取日期、引用格式"])
+
+    def test_placeholder_doi_and_todo(self):
+        report = self.check(table(row(識別碼="https://doi.org/10.xxxxx"), row(引用格式="TODO")))
+        errors = messages(report, "ERROR")
+        self.assertTrue(any("佔位字" in m and "識別碼" in m for m in errors), errors)
+        self.assertTrue(any("佔位字" in m and "引用格式" in m for m in errors), errors)
+
+    def test_empty_cell(self):
+        report = self.check(table(row(限制="-")))
+        self.assertTrue(any("「限制」是空的" in m for m in messages(report, "ERROR")))
+
+    def test_pending_row_in_formal_table_is_error(self):
+        report = self.check(table(row(全文狀態="只讀摘要", 來源定位="摘要", 核實書目="王小華（2021）。示範標題（待查）。")))
+        self.assertTrue(any("待查" in m for m in messages(report, "ERROR")))
+        confirm = self.check(table(row(引用格式="王小華（2021）。待確認。")))
+        self.assertTrue(any("待確認" in m for m in messages(confirm, "ERROR")))
+
+    def test_study_content_columns_may_say_unverified(self):
+        # Review 1 item 8: limitations describe the study, not the citation.
+        report = self.check(table(row(限制="effects unverified by replication；效果待查證")))
+        self.assertEqual(report.errors, 0, messages(report))
+
+    def test_pending_section_is_skipped(self):
+        text = table(row()) + "\n" + table(row(識別碼="待補"), heading="## 待查清單")
+        report = self.check(text)
+        self.assertEqual(report.errors, 0, messages(report))
+        self.assertEqual(report.pending_tables, 1)
+
+    def test_unrecognised_identifier(self):
+        report = self.check(table(row(識別碼="教育部報告")))
+        self.assertTrue(any("認不出" in m for m in messages(report, "ERROR")))
+
+    def test_isbn_checksum(self):
+        good = self.check(table(row(識別碼="ISBN 978-0-306-40615-7")))
+        self.assertEqual(good.errors, 0, messages(good))
+        bad = self.check(table(row(識別碼="ISBN 978-0-306-40615-8")))
+        self.assertTrue(any("檢查碼" in m for m in messages(bad, "ERROR")))
+        ten = self.check(table(row(識別碼="ISBN-10: 0-306-40615-2 (2021)")))
+        self.assertEqual(ten.errors, 0, messages(ten))
+
+    def test_fulltext_state_vocabulary(self):
+        report = self.check(table(row(全文狀態="有")))
+        self.assertTrue(any("全文狀態" in m for m in messages(report, "ERROR")))
+
+    def test_abstract_only_cannot_point_to_pages(self):
+        bad = self.check(table(row(全文狀態="只讀摘要", 來源定位="表 2")))
+        errors = messages(bad, "ERROR")
+        self.assertTrue(any("要寫「摘要」" in m for m in errors), errors)
+        self.assertTrue(any("宣稱讀過全文" in m for m in errors), errors)
+        ok = self.check(table(row(全文狀態="只讀摘要（付費牆）", 來源定位="摘要")))
+        self.assertEqual(ok.errors, 0, messages(ok))
+
+    def test_arxiv_only_needs_preprint_label(self):
+        bad = self.check(table(row(識別碼="arXiv:1706.03762", 版本="正式出版版")))
+        self.assertTrue(any("預印本" in m for m in messages(bad, "ERROR")))
+        ok = self.check(table(row(識別碼="arXiv:1706.03762v7", 版本="預印本 v7")))
+        self.assertEqual(ok.errors, 0, messages(ok))
+        arxiv_doi = self.check(table(row(識別碼="https://doi.org/10.48550/arXiv.1706.03762", 版本="正式出版版")))
+        self.assertTrue(any("預印本" in m for m in messages(arxiv_doi, "ERROR")))
+        with_journal = self.check(table(row(識別碼="arXiv:1706.03762; 10.1234/abc.2021.1", 版本="正式出版版")))
+        self.assertEqual(with_journal.errors, 0, messages(with_journal))
+
+    def test_access_date(self):
+        future = self.check(table(row(存取日期="2026-12-02")))
+        self.assertTrue(any("晚於今天" in m for m in messages(future, "ERROR")))
+        malformed = self.check(table(row(存取日期="2026/11/29")))
+        self.assertTrue(any("YYYY-MM-DD" in m for m in messages(malformed, "ERROR")))
+        invalid = self.check(table(row(存取日期="2026-02-30")))
+        self.assertTrue(any("不是有效日期" in m for m in messages(invalid, "ERROR")))
+
+    def test_access_date_time_zone_slack_and_full_width(self):
+        # Review 1 item 8: a UTC machine is a day behind Taiwan before 08:00.
+        tomorrow = self.check(table(row(存取日期="2026-12-01")))
+        self.assertEqual(tomorrow.errors, 0, messages(tomorrow))
+        wide = self.check(table(row(存取日期="２０２６-１１-２９")))
+        self.assertEqual(messages(wide, "ERROR"), ["「存取日期」２０２６-１１-２９ 要用半形數字（YYYY-MM-DD）"])
+
+    def test_numeric_claim_needs_locator_warning(self):
+        report = self.check(table(row(重點與關聯="實驗組進步12%，效果量d=0.45", 來源定位="結論段")))
+        self.assertEqual(report.errors, 0)
+        self.assertTrue(any("數值" in m for m in messages(report, "WARN")))
+        located = self.check(table(row(重點與關聯="實驗組進步12%", 來源定位="見pp. 12")))
+        self.assertEqual(located.warnings, 0, messages(located))
+
+    def test_empty_formal_table(self):
+        report = self.check(table())
+        self.assertTrue(any("沒有任何列" in m for m in messages(report, "ERROR")))
+
+    def test_code_fence_tables_are_ignored(self):
+        text = "```\n" + table(row(識別碼="10.xxxxx")) + "```\n" + table(row())
+        report = self.check(text)
+        self.assertEqual(report.errors, 0, messages(report))
+        self.assertEqual(report.tables, 1)
+
+    # ---- review 1 regressions
+
+    def test_abstract_only_locator_variants(self):
+        # Item 1: every one of these points into the full text.
+        for locator in ("摘要；page 7", "摘要 p5", "摘要（Tab. 2）", "摘要，第三頁", "摘要，表二",
+                        "摘要 Chapter 3", "摘要 Fig.3", "摘要，第 2 章", "摘要 3.2 節"):
+            report = self.check(table(row(全文狀態="只讀摘要", 來源定位=locator)))
+            self.assertTrue(any("全文位置" in m for m in messages(report, "ERROR")), locator)
+
+    def test_abstract_only_summary_column_cannot_cite_tables(self):
+        report = self.check(table(row(全文狀態="只讀摘要", 來源定位="摘要", 重點與關聯="第 12 頁表 3 顯示實驗組進步 12%")))
+        self.assertTrue(any("「重點與關聯」寫了全文位置" in m for m in messages(report, "ERROR")))
+
+    def test_abstract_only_ordinary_words_are_not_locators(self):
+        summary = "實施 8 節課，代表十年來的變化，試圖三次改進，發表於 2021 年，進步 12%"
+        report = self.check(table(row(全文狀態="只讀摘要", 來源定位="摘要", 重點與關聯=summary)))
+        self.assertEqual(report.errors, 0, messages(report))
+
+    def test_obsidian_tag_is_not_a_heading(self):
+        # Item 2: "#待查" is a tag, so the formal table below it is checked.
+        text = "## 參考文獻\n\n#待查 #research\n\n" + HEADER + row(識別碼="10.xxxxx")
+        report = self.check(text)
+        self.assertEqual(report.tables, 1)
+        self.assertTrue(any("佔位字" in m for m in messages(report, "ERROR")))
+
+    def test_heading_must_start_with_pending(self):
+        text = table(row()) + "\n## 已核實文獻（原列待查，已補齊）\n\n" + HEADER + row(識別碼="10.xxxxx")
+        report = self.check(text)
+        self.assertEqual((report.tables, report.pending_tables), (2, 0))
+        self.assertTrue(any("佔位字" in m for m in messages(report, "ERROR")))
+        numbered = self.check(table(row(識別碼="待補"), heading="## 3. 待查清單"))
+        self.assertEqual(numbered.pending_tables, 1)
+
+    def test_setext_and_bold_headings_end_the_pending_section(self):
+        for new_heading in ("正式參考文獻\n----------", "正式參考文獻\n==========", "**正式參考文獻**"):
+            text = ("## 待查清單\n\n" + HEADER + row(識別碼="待補") + "\n" + new_heading + "\n\n"
+                    + HEADER + row(識別碼="10.xxxxx"))
+            report = self.check(text)
+            self.assertEqual((report.tables, report.pending_tables), (1, 1), new_heading)
+            self.assertTrue(any("佔位字" in m for m in messages(report, "ERROR")), new_heading)
+
+    def test_skipped_tables_are_listed_with_line_numbers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            note = Path(tmp) / "note.md"
+            note.write_text(table(row()) + "\n" + table(row(識別碼="待補"), heading="## 待查清單"), encoding="utf-8")
+            out = io.StringIO()
+            self.assertEqual(cc.run([str(note), "--today", "2026-11-30"], out=out), 0)
+        self.assertIn("SKIP 第 9 行的表在「待查清單」段落下", out.getvalue())
+
+    def test_rows_without_leading_pipe_stay_in_the_table(self):
+        # Item 3: GFM rows may omit the outer pipes.
+        bare = row().strip().strip("|").strip() + "\n"
+        report = self.check(table(row(), bare, row(識別碼="10.xxxxx")))
+        self.assertEqual(len(report.rows), 3)
+        self.assertTrue(any("佔位字" in m for m in messages(report, "ERROR")))
+        header_bare = " | ".join(cc.REQUIRED_COLUMNS) + "\n" + " | ".join(["---"] * 9) + "\n"
+        no_pipes = self.check("## 參考文獻\n\n" + header_bare + bare)
+        self.assertEqual((no_pipes.tables, len(no_pipes.rows), no_pipes.errors), (1, 1, 0), messages(no_pipes))
+
+    def test_tilde_fence_containing_backticks(self):
+        text = table(row()) + "\n~~~markdown\n```\n~~~\n\n## 補充\n\n" + HEADER + row(識別碼="10.xxxxx")
+        report = self.check(text)
+        self.assertEqual(report.tables, 2)
+        self.assertTrue(any("佔位字" in m for m in messages(report, "ERROR")))
+        inside = self.check(table(row()) + "\n~~~\n```\n" + table(row(識別碼="10.xxxxx")) + "```\n~~~\n")
+        self.assertEqual((inside.tables, inside.errors), (1, 0), messages(inside))
+
+    def test_identifiers_after_chinese_text(self):
+        # Item 4.
+        for ident in ("ERIC編號EJ123456", "書號ISBN 978-0-306-40615-7", "PMID：12345678", "見10.1234/abc.2021.1",
+                      "編號PMC1234567", "典藏hdl:11536/12345"):
+            report = self.check(table(row(識別碼=ident)))
+            self.assertEqual(report.errors, 0, (ident, messages(report)))
+        bad_isbn = self.check(table(row(識別碼="https://example.com/x 書號ISBN978-0-306-40615-8")))
+        self.assertTrue(any("檢查碼" in m for m in messages(bad_isbn, "ERROR")))
+
+    def test_doi_url_with_invalid_doi(self):
+        for ident in ("https://doi.org/10.123/abc", "https://dx.doi.org/abc", "https://doi.org/"):
+            report = self.check(table(row(識別碼=ident)))
+            self.assertTrue(any("不是有效的 DOI" in m for m in messages(report, "ERROR")), ident)
+        ok = self.check(table(row(識別碼="<https://doi.org/10.1234/abc.2021.1>")))
+        self.assertEqual(ok.errors, 0, messages(ok))
+
+    def test_placeholder_variants(self):
+        # Item 7.
+        for column, value in (("來源定位", "XXX"), ("來源定位", "第 X 頁"), ("來源定位", "p. ?"),
+                              ("核實書目", "王小華（略）"), ("來源定位", "同上"), ("限制", "無"),
+                              ("引用格式", "..."), ("引用格式", "…"), ("限制", "ibid.")):
+            report = self.check(table(row(**{column: value})))
+            self.assertGreater(report.errors, 0, (column, value))
+
+    def test_apa_ellipsis_and_roman_volume_are_not_placeholders(self):
+        citation = "Aa, A., Bb, B., ... Zz, Z. (2021). 示範標題. Journal, XXX(2), 1-10."
+        report = self.check(table(row(引用格式=citation, 核實書目=citation)))
+        self.assertEqual(report.errors, 0, messages(report))
+
+    def test_negated_preprint_label(self):
+        # Item 8.
+        for version in ("非預印本", "not a preprint", "non-preprint"):
+            report = self.check(table(row(識別碼="arXiv:1706.03762", 版本=version)))
+            self.assertTrue(any("預印本" in m for m in messages(report, "ERROR")), version)
+
+    def test_bold_header_cells(self):
+        header = "| " + " | ".join(f"**{c}**" for c in cc.REQUIRED_COLUMNS) + " |\n" + "|---" * 9 + "|\n"
+        report = self.check(table(row(), header=header))
+        self.assertEqual((report.tables, report.errors), (1, 0), messages(report))
+
+    def test_short_and_aligned_separators(self):
+        for separator in ("| :-- " * 9 + "|", "|:-:" * 9 + "|", "| - " * 9 + "|"):
+            header = "| " + " | ".join(cc.REQUIRED_COLUMNS) + " |\n" + separator + "\n"
+            report = self.check(table(row(), header=header))
+            self.assertEqual(report.tables, 1, separator)
+            self.assertEqual(report.errors, 0, messages(report))
+
+    def test_escaped_pipe_in_cell(self):
+        report = self.check(table(row(核實書目="A \\| B（2021）。示範標題。")))
+        self.assertEqual(report.errors, 0, messages(report))
+        self.assertIn("A | B", report.rows[0].cells["核實書目"])
+
+
+class IdentifierParsing(unittest.TestCase):
+    def test_doi_with_parentheses_and_trailing_punctuation(self):
+        self.assertEqual(cc.find_dois("見 https://doi.org/10.1016/S0140-6736(97)11096-0。"),
+                         ["10.1016/S0140-6736(97)11096-0"])
+        self.assertEqual(cc.find_dois("(10.1000/xyz123)."), ["10.1000/xyz123"])
+        self.assertEqual(cc.find_dois("10.1000/abc（2021）"), ["10.1000/abc"])
+
+    def test_sici_doi_keeps_angle_brackets(self):
+        # Review 1 item 5.
+        sici = "10.1002/(SICI)1097-4571(199806)49:8<693::AID-ASI4>3.0.CO;2-O"
+        self.assertEqual(cc.find_dois(f"https://doi.org/{sici}"), [sici])
+        self.assertEqual(cc.find_dois(f"<https://doi.org/{sici}>"), [sici])
+        self.assertEqual(cc.find_dois("<https://doi.org/10.1000/abc>"), ["10.1000/abc"])
+        self.assertEqual(cc.find_dois("[10.1000/abc](https://doi.org/10.1000/abc)"), ["10.1000/abc"])
+        self.assertEqual(cc.find_dois("https://doi.org/10.1002/%28SICI%291097"), ["10.1002/(SICI)1097"])
+
+    def test_arxiv_query_id_drops_version_and_subject_class(self):
+        # Review 1 item 6: math.GT/0309136 answers totalResults 0.
+        self.assertEqual(cc.arxiv_query_id("math.GT/0309136v2"), "math/0309136")
+        self.assertEqual(cc.arxiv_query_id("hep-th/9901001"), "hep-th/9901001")
+        self.assertEqual(cc.arxiv_query_id("1706.03762v7"), "1706.03762")
+
+    def test_arxiv_ids_deduplicate_versions_and_doi(self):
+        text = "arXiv:1706.03762v7 https://doi.org/10.48550/arXiv.1706.03762 arxiv.org/abs/math.GT/0309136"
+        self.assertEqual(cc.find_arxiv_ids(text), ["1706.03762v7", "math.GT/0309136"])
+
+
+def crossref_record(title: str, year: int, **extra) -> bytes:
+    message = {"title": [title], "issued": {"date-parts": [[year]]}}
+    message.update(extra)
+    return json.dumps({"status": "ok", "message": message}).encode()
+
+
+def arxiv_feed(total: int, title: str = "", doi: str = "", journal_ref: str = "") -> bytes:
+    entry = ""
+    if total:
+        entry = (
+            "<entry><title>" + title + "</title>"
+            + (f"<arxiv:doi>{doi}</arxiv:doi>" if doi else "")
+            + (f"<arxiv:journal_ref>{journal_ref}</arxiv:journal_ref>" if journal_ref else "")
+            + "</entry>"
+        )
+    return (
+        '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom" '
+        'xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">'
+        f"<opensearch:totalResults>{total}</opensearch:totalResults>{entry}</feed>"
+    ).encode()
+
+
+class FakeFetch:
+    def __init__(self, answers: dict[str, tuple[int, bytes]] | None = None, fail: bool = False):
+        self.answers = answers or {}
+        self.fail = fail
+        self.urls: list[str] = []
+
+    def __call__(self, url: str, timeout: float) -> tuple[int, bytes]:
+        self.urls.append(url)
+        if self.fail:
+            raise cc.LookupFailed("network down")
+        for key, answer in self.answers.items():
+            if url.endswith(key) or key in url:
+                return answer
+        raise AssertionError(f"unexpected URL {url}")
+
+
+def ra(agency: str | None) -> tuple[int, bytes]:
+    if agency is None:
+        return 200, json.dumps([{"DOI": "x", "status": "DOI does not exist"}]).encode()
+    return 200, json.dumps([{"DOI": "x", "RA": agency}]).encode()
+
+
+class OnlineChecks(unittest.TestCase):
+    def run_online(self, text: str, fetch: FakeFetch) -> cc.Report:
+        report = cc.check_text(text, TODAY)
+        sleeps: list[float] = []
+        cc.check_online(report, cc.Lookup(fetch=fetch, sleep=sleeps.append))
+        self.sleeps = sleeps
+        return report
+
+    def test_doi_does_not_exist(self):
+        fetch = FakeFetch({"doi.org/ra/10.1234/abc.2021.1": ra(None)})
+        report = self.run_online(table(row()), fetch)
+        self.assertTrue(any("doi.org 查不到" in m for m in messages(report, "ERROR")))
+
+    def test_crossref_match_passes(self):
+        fetch = FakeFetch({
+            "doi.org/ra/": ra("Crossref"),
+            "api.crossref.org/works/": (200, crossref_record("示範標題", 2021)),
+        })
+        report = self.run_online(table(row()), fetch)
+        self.assertEqual(report.errors + report.warnings, 0, messages(report))
+        self.assertEqual(report.online, "done")
+
+    def test_title_mismatch_is_error(self):
+        fetch = FakeFetch({
+            "doi.org/ra/": ra("Crossref"),
+            "api.crossref.org/works/": (200, crossref_record("A completely different paper", 2021)),
+        })
+        report = self.run_online(table(row()), fetch)
+        self.assertTrue(any("登記的標題" in m for m in messages(report, "ERROR")))
+
+    def test_year_mismatch_is_warning(self):
+        fetch = FakeFetch({
+            "doi.org/ra/": ra("Crossref"),
+            "api.crossref.org/works/": (200, crossref_record("示範標題", 2019)),
+        })
+        report = self.run_online(table(row()), fetch)
+        self.assertEqual(report.errors, 0)
+        self.assertTrue(any("年份" in m for m in messages(report, "WARN")))
+
+    def test_retraction_is_error_with_retracted_prefix_title(self):
+        record = crossref_record(
+            "RETRACTED: Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental "
+            "disorder in children", 1998,
+            **{"updated-by": [{"type": "retraction", "label": "Retraction", "DOI": "10.1016/s0140-6736(10)60175-4"}]},
+        )
+        fetch = FakeFetch({"doi.org/ra/": ra("Crossref"), "api.crossref.org/works/": (200, record)})
+        report = self.run_online(table(GOOD_ROW), fetch)
+        errors = messages(report, "ERROR")
+        self.assertTrue(any("撤回" in m for m in errors), errors)
+        self.assertFalse(any("登記的標題" in m for m in errors), errors)
+
+    def test_correction_needs_note_in_limits(self):
+        record = crossref_record("示範標題", 2021, **{"updated-by": [{"type": "correction", "label": "Correction",
+                                                                   "DOI": "10.1234/fix"}]})
+        fetch = FakeFetch({"doi.org/ra/": ra("Crossref"), "api.crossref.org/works/": (200, record)})
+        report = self.run_online(table(row()), fetch)
+        self.assertTrue(any("Correction" in m for m in messages(report, "WARN")))
+        noted = self.run_online(table(row(限制="2022 年有勘誤，已核對")), fetch)
+        self.assertEqual(noted.warnings, 0, messages(noted))
+
+    def test_notice_doi_is_error(self):
+        record = crossref_record("示範標題", 2021, **{"update-to": [{"type": "retraction", "label": "Retraction"}]})
+        fetch = FakeFetch({"doi.org/ra/": ra("Crossref"), "api.crossref.org/works/": (200, record)})
+        report = self.run_online(table(row()), fetch)
+        self.assertTrue(any("公告本身" in m for m in messages(report, "ERROR")))
+
+    def test_non_crossref_agency_is_warning(self):
+        fetch = FakeFetch({"doi.org/ra/": ra("DataCite")})
+        report = self.run_online(table(row()), fetch)
+        self.assertEqual(report.errors, 0)
+        self.assertTrue(any("DataCite" in m for m in messages(report, "WARN")))
+
+    def test_network_failure_is_incomplete_exit_3(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            note = Path(tmp) / "note.md"
+            note.write_text(table(row()), encoding="utf-8")
+            out = io.StringIO()
+            code = cc.run([str(note), "--online"], lookup=cc.Lookup(fetch=FakeFetch(fail=True)), out=out)
+        self.assertEqual(code, 3, out.getvalue())
+        self.assertIn("summary=INCOMPLETE", out.getvalue())
+
+    def test_arxiv_missing_id_answers_200(self):
+        fetch = FakeFetch({"export.arxiv.org/api/query": (200, arxiv_feed(0))})
+        report = self.run_online(table(row(識別碼="arXiv:2999.99999", 版本="預印本")), fetch)
+        self.assertTrue(any("arXiv 查不到" in m for m in messages(report, "ERROR")))
+
+    def test_arxiv_published_version_warning_and_delay(self):
+        fetch = FakeFetch({"export.arxiv.org/api/query": (200, arxiv_feed(1, "示範標題", doi="10.9999/pub.1"))})
+        text = table(row(識別碼="arXiv:1706.03762", 版本="預印本"), row(識別碼="arXiv:1801.00001", 版本="預印本"))
+        report = self.run_online(text, fetch)
+        self.assertEqual(report.errors, 0, messages(report))
+        self.assertTrue(any("10.9999/pub.1" in m for m in messages(report, "WARN")))
+        self.assertEqual(self.sleeps, [cc.ARXIV_DELAY_SECONDS])
+
+    def test_arxiv_doi_routes_to_arxiv_lookup_only(self):
+        fetch = FakeFetch({
+            "doi.org/ra/": ra("DataCite"),
+            "export.arxiv.org/api/query": (200, arxiv_feed(1, "示範標題")),
+        })
+        report = self.run_online(table(row(識別碼="https://doi.org/10.48550/arXiv.1706.03762", 版本="預印本")), fetch)
+        self.assertEqual(report.errors + report.warnings, 0, messages(report))
+
+    def test_arxiv_malformed_id_400_is_error_not_incomplete(self):
+        error_feed = (
+            '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom" '
+            'xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">'
+            "<opensearch:totalResults>1</opensearch:totalResults><entry>"
+            "<id>https://arxiv.org/api/errors#incorrect_id_format_for_math/9999999</id><title>Error</title>"
+            "<summary>incorrect id format for math/9999999</summary></entry></feed>"
+        ).encode()
+        fetch = FakeFetch({"export.arxiv.org/api/query": (400, error_feed)})
+        report = self.run_online(table(row(識別碼="arXiv:math.GT/9999999", 版本="預印本")), fetch)
+        self.assertEqual(report.online, "done")
+        self.assertTrue(any("格式不對" in m for m in messages(report, "ERROR")), messages(report))
+        self.assertTrue(fetch.urls[0].endswith("id_list=math/9999999"), fetch.urls)
+
+    def test_arxiv_rate_limit_is_incomplete(self):
+        fetch = FakeFetch({"export.arxiv.org/api/query": (429, b"Rate exceeded.")})
+        report = self.run_online(table(row(識別碼="arXiv:1706.03762", 版本="預印本")), fetch)
+        self.assertEqual((report.online, report.errors), ("incomplete", 0))
+
+    def test_arxiv_dtd_is_refused(self):
+        evil = b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><feed/>'
+        fetch = FakeFetch({"export.arxiv.org/api/query": (200, evil)})
+        report = self.run_online(table(row(識別碼="arXiv:1706.03762", 版本="預印本")), fetch)
+        self.assertEqual(report.online, "incomplete")
+
+
+class CommandLine(unittest.TestCase):
+    def test_help(self):
+        result = subprocess.run([sys.executable, str(SCRIPTS / "check_citations.py"), "--help"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("--online", result.stdout)
+
+    def test_missing_file_exit_2(self):
+        out = io.StringIO()
+        self.assertEqual(cc.run(["/nonexistent/note.md"], out=out), 2)
+
+    def test_no_table_exit_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            note = Path(tmp) / "note.md"
+            note.write_text("# 研究筆記\n\n沒有引用表。\n", encoding="utf-8")
+            out = io.StringIO()
+            self.assertEqual(cc.run([str(note)], out=out), 2)
+            self.assertIn("找不到", out.getvalue())
+
+    def test_errors_exit_1_and_pass_exit_0(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "bad.md"
+            bad.write_text(table(row(識別碼="10.xxxxx")), encoding="utf-8")
+            good = Path(tmp) / "good.md"
+            good.write_text(table(row()), encoding="utf-8")
+            out = io.StringIO()
+            self.assertEqual(cc.run([str(bad), "--today", "2026-11-30"], out=out), 1)
+            self.assertIn("summary=FAIL", out.getvalue())
+            out = io.StringIO()
+            self.assertEqual(cc.run([str(good), "--today", "2026-11-30"], out=out), 0)
+            self.assertIn("summary=PASS", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_RESEARCH_TESTS_TEST_CHECK_CITATIONS_PY_C47F821D0D
 
 test -f "{{SYNC_ROOT}}/skills/research/SKILL.md" && echo "research installed for Codex, Claude, and AntiGravity"
 

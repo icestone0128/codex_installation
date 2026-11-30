@@ -1,6 +1,6 @@
 # 41-Clasp + Apps Script Skill 安裝
 
-> 版本：2026-08-13
+> 版本：2026-11-30
 > 定位：用官方 clasp v3 安全管理 Google Apps Script 的既有專案、新專案、原始碼、manifest、push 與 Web App deployment。
 
 ## 為什麼新增獨立 Item
@@ -75,18 +75,22 @@ npx -y @google/clasp@latest create-script --type sheets --title "<title>"
 npx -y @google/clasp@latest create-script --title "<title>" --parentId "<drive-file-id>"
 ```
 
-`--type sheets|docs|slides|forms` 會新建 container 與 bound script；要綁定既有 Drive 檔案時，使用 `--parentId` 的 standalone 路線。clasp v3 help 文字雖提到 web app／API，實際實作不接受 `--type webapp|api`；Web App 要建 standalone project，再部署對應 entry point。
+`--type sheets|docs|slides|forms` 會新建 container 與 bound script；要綁定既有 Drive 檔案時，使用 `--parentId` 的 standalone 路線。`--type webapp|api` 會被接受，但只建出 standalone project 並印一段提示，不會設定 manifest 也不會部署；所以直接建 standalone，再自己設定 `webapp` 並部署對應 entry point。
 
 ### Push 安全閘門
 
 Clasp push 是整個線上專案的來源同步，不是單檔 patch。執行前要核對 `.clasp.json`、`.claspignore`、Git／備份基線與實際上傳清單：
 
 ```bash
-npx -y @google/clasp@latest show-file-status --json
-npx -y @google/clasp@latest push
+npx -y @google/clasp@latest show-file-status --json 2>&1 | python3 "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_output_check.py" file-status
+npx -y @google/clasp@latest push 2>&1 | python3 "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_output_check.py" push
 ```
 
-不為繞過 mismatch 直接使用 `push --force`。
+- 兩道都交給檢查程式判讀，不要只看 clasp 的結束代碼：結束碼 0 才往下，2 是有問題要停，3 是要使用者確認（例如推送清單有 `build/`、或有符號連結的程式檔會被 clasp 跳過）。不在專案資料夾執行時，file-status 加 `--project-dir <專案>`。
+- push 不要加 `--json`：clasp 跳過符號連結時只在一般模式印 `Security Warning: Skipping symbolic link`，檢查程式靠這行擋下；push 會整包取代線上檔案，被跳過的檔在線上會消失。
+- 非互動時 manifest 有變，clasp 會印 `Skipping push.` 並以 0 結束、什麼都沒傳，檢查程式會擋下。
+- clasp 只比本機檔和線上同名檔，線上多出來的檔不比；修好 `.claspignore` 後 push 可能回「已是最新」卻沒清掉線上的壞檔。這次一定要上傳時，檢查程式加 `--expect-upload`。
+- 不為繞過 mismatch 直接使用 `push --force`。
 
 ### Web App deployment
 
@@ -98,6 +102,8 @@ npx -y @google/clasp@latest update-deployment "<deployment-id>" --description "<
 ```
 
 以 `open-web-app` 回傳 URL；不將 script ID 當 deployment ID，不手動拼接 `/exec` URL。如要保留原 URL，更新已確認 deployment，不反覆新建。
+
+push 只更新 HEAD，`/exec` 網址仍停在部署當時的版本；push 之後要 `update-deployment`，再用 `list-deployments` 確認該 deployment 的版本號變大了，才算上線。
 
 ## 可選實驗性 MCP
 
@@ -131,6 +137,8 @@ name: clasp-setup
 description: "觸發：Apps Script、clasp、GAS Web App、把試算表做成網頁表單；用 clasp 連線、推送、部署與排錯。"
 metadata:
   short-description: Safe clasp v3 and Apps Script workflow
+  version: "0.2.0"
+  last-updated: "2026-11-30"
 ---
 
 # Clasp + Apps Script
@@ -252,8 +260,14 @@ npx -y @google/clasp@latest login
 npx -y @google/clasp@latest show-authorized-user --json
 ```
 
-- In a remote or headless environment, use `login --no-localhost` and wait for
-  the user to complete the displayed flow.
+- `login` keeps running until Google redirects back to its local callback, so an
+  Agent's foreground command can hit the tool timeout first. Start it in the
+  background (or ask the user to run it in their own terminal), and if no
+  browser window appeared, show the user the printed
+  `Authorize clasp by visiting this url:` link unchanged.
+- `login --no-localhost` is for a remote machine: it prints the link and then
+  asks for the redirect URL to be pasted at a prompt. An Agent shell has no
+  keyboard input, so run that variant only in a terminal the user types into.
 - Summarize login as authorized/not authorized and, when useful, Google-provided
   or custom client. Do not echo the email address or raw JSON unless requested.
 - Managed Workspace accounts are not categorically unsupported. If
@@ -327,9 +341,15 @@ npx -y @google/clasp@latest show-file-status --json 2>&1 | python3 "$CHECK" file
 ```
 
    Exit 2 means clasp reported an error, or the push set is empty, lacks
-   `appsscript.json`, or contains `node_modules` or `.git` paths; fix that
-   (usually `.claspignore`) first. Files it lists under "confirm with
-   the user" (build, test, or frontend paths) need an explicit yes.
+   `appsscript.json`, has no `.gs`/`.js` server file (the push would delete
+   the online code), or contains `node_modules` or `.git` paths; fix that
+   (usually `.claspignore`) first. Exit 3 means the set may go only after the
+   user explicitly confirms the listed paths: build, test, or frontend files
+   in the push set; code files that stay local (an online copy of them would
+   be deleted); and symbolic links, which clasp skips (replace them with real
+   files, or use clasp's `--allow-symlinks` only with the user's consent).
+   Run it from the Apps Script project folder, or pass `--project-dir`, so
+   the symbolic-link check can see the files.
 5. Confirm the target project and upload set with the user. If
    `appsscript.json` changed, show that diff too.
 6. Push without force first:
@@ -338,13 +358,29 @@ npx -y @google/clasp@latest show-file-status --json 2>&1 | python3 "$CHECK" file
 npx -y @google/clasp@latest push 2>&1 | python3 "$CHECK" push
 ```
 
-7. Exit 0 lists the pushed files, or says nothing differed. Exit 2 with
+7. Exit 0 lists the pushed files, or reports `up to date`, which means nothing
+   was uploaded; report it as "nothing pushed", never as a successful upload.
+   Exit 2 on `Security Warning: Skipping symbolic link` means the linked files
+   were left out of an upload that replaced the online set; fix the links and
+   push again. Do not add `--json` to push: in JSON mode clasp drops that
+   warning. Exit 2 with
    `push skipped` means clasp printed `Skipping push.` and uploaded nothing
    because the manifest changed in a non-interactive session; repeat with
    `push --force` only after the user approved the manifest diff. Exit 1 means
    the output was not recognised; read it before reporting anything. Report
    the pushed file set. Do not deploy automatically just because push
    succeeded.
+8. `Script is already up to date.` only means every local file matches its
+   online copy. clasp never compares files that exist only online, so after
+   files were removed from the push set (typically browser files uploaded
+   before `.claspignore` was fixed, which show up in the execution log as
+   `ReferenceError: document is not defined`), push uploads nothing and the
+   stray files stay. In that case pipe the push through
+   `python3 "$CHECK" push --expect-upload`, which fails on `up to date`; then
+   make a harmless edit to one file in the push set (a comment) and push
+   again. A real push sends the complete local set, which replaces the online
+   file list and drops the online-only files. To confirm the online file list,
+   run `clone-script` into a new empty temporary folder and list it.
 
 ## Deploy A Web App
 
@@ -360,6 +396,18 @@ npx -y @google/clasp@latest list-deployments
 npx -y @google/clasp@latest --json open-web-app "<deployment-id>" 2>&1 | python3 "$CHECK" web-app-url
 ```
 
+- A push changes only the project's HEAD, which the owner-only `/dev` test URL
+  runs. Each `/exec` deployment keeps serving the version it was given, so
+  pushed code is not live until that deployment is updated. Without
+  `--versionNumber`, both `create-deployment` and `update-deployment` first
+  create a new version from HEAD. After either, run `list-deployments` and
+  confirm the intended deployment ID shows a higher `@<version>` than before;
+  test the `/exec` URL only after that.
+- Match the manifest `access` to who calls the endpoint. A page on another site
+  (for example Netlify) whose visitors are not signed in to Google needs
+  `ANYONE_ANONYMOUS`; `ANYONE` means signed-in Google users only and `DOMAIN`
+  only the deployer's domain. Confirm the anonymous exposure with the user
+  first (see Safety Boundaries).
 - To preserve an existing URL, update the confirmed deployment instead of
   creating another one:
 
@@ -398,6 +446,12 @@ npx -y @google/clasp@latest update-deployment "<deployment-id>" --description "<
   Web App.
 - `Skipping push.`: the manifest changed in a non-interactive session and
   nothing was uploaded; follow step 7 of Edit And Push.
+- `Script is already up to date.` although online files had to be removed, or
+  `ReferenceError: document is not defined` in the execution log: follow step
+  8 of Edit And Push, then update the deployment.
+- The `/exec` URL still behaves like the old code after a successful push: the
+  deployment still points at an older version; update it and check
+  `list-deployments` (Deploy A Web App).
 - `Project file already exists.`: the folder already has `.clasp.json`; confirm
   whether it is the intended project instead of creating or cloning over it.
 - `Deployment ID is required`: list deployments and pass the intended ID in
@@ -424,8 +478,9 @@ npx -y @google/clasp@latest update-deployment "<deployment-id>" --description "<
 - Fallback: use the Apps Script browser editor with an explicit copy/paste and
   deployment checklist when CLI login or API access remains blocked.
 - Verification: every adapter must report the clasp version, auth state without
-  credential disclosure, intended project, exact push set, deployment ID, API-
-  returned URL, and low-risk end-to-end result.
+  credential disclosure, intended project, exact push set, deployment ID and
+  its version after the update, API-returned URL, and low-risk end-to-end
+  result.
 
 ## References
 
@@ -437,7 +492,11 @@ npx -y @google/clasp@latest update-deployment "<deployment-id>" --description "<
   ideas, and rejected assumptions.
 - `scripts/clasp_output_check.py`: judges file-status, push, and open-web-app
   output by text (standard library only; reads stdin or `--input`, never calls
-  clasp). Tests: `python3 -m unittest discover -s tests` in this folder.
+  clasp; `file-status` also reads the project folder to spot symbolic links).
+  Exit codes: 0 pass, 1 unrecognised output, 2 failure, 3 user confirmation
+  needed. `push --expect-upload` fails on `up to date`; `web-app-url` removes
+  an `authUser` account hint from the URL before printing it. Tests:
+  `python3 -m unittest discover -s tests` in this folder.
 AGENT_LAZYPACK_CLASP_SETUP_SKILL_MD_0E95F5A366
 
 # clasp-setup/agents/openai.yaml
@@ -617,11 +676,35 @@ Clasp replaces the remote source set. Before push:
    print `Skipping push.` (nothing with `--json`) and exit 0 without uploading.
    `--force` only skips that manifest-overwrite confirmation; use it after the
    user approved the manifest diff.
+8. Decide whether anything had to change online. clasp pushes only when some
+   local file is new or differs from its online copy; files present only
+   online are ignored by that comparison. When the goal is to remove online
+   files (for example browser files pushed before `.claspignore` was fixed),
+   use `--expect-upload`, edit one pushed file if it reports `up to date`, and
+   push again. The upload itself replaces the full online file list.
 
 ```bash
 # CHECK = this skill's scripts/clasp_output_check.py
 npx -y @google/clasp@latest show-file-status --json 2>&1 | python3 "$CHECK" file-status
 npx -y @google/clasp@latest push 2>&1 | python3 "$CHECK" push
+# when online-only files must disappear:
+npx -y @google/clasp@latest push 2>&1 | python3 "$CHECK" push --expect-upload
+```
+
+The file-status check exits 2 when the push set has no `.gs`/`.js` server
+file, and 3 when the user must confirm paths: build or test files in the set,
+code files that stay local, or symbolic links (clasp 3 skips them, and
+because a push replaces the online set, their online copies would be
+deleted; push prints `Security Warning: Skipping symbolic link ...`, which the
+push check turns into exit 2, except under `--json`, where the warning is not
+printed).
+
+`show-file-status` lists local files only, so it cannot reveal stray online
+files. To inspect the online list without touching the working folder, clone
+the project into a new empty temporary folder:
+
+```bash
+npx -y @google/clasp@latest clone-script "<script-id>" --rootDir "<empty-temp-dir>"
 ```
 
 A custom `.claspignore` replaces the default rules, including the
@@ -649,9 +732,22 @@ HTML or text output. The manifest `webapp` resource can define:
 }
 ```
 
-Choose values intentionally. `ANYONE_ANONYMOUS` exposes the endpoint without
-login and requires explicit confirmation. Explicit `oauthScopes` should be the
-least permissive set that supports the code.
+Choose values intentionally. Google's manifest reference defines the `access`
+levels as:
+
+| `access` | Who can call the Web App |
+|---|---|
+| `MYSELF` | Only the deploying user |
+| `DOMAIN` | Signed-in users in the deployer's domain |
+| `ANYONE` | Any signed-in Google user |
+| `ANYONE_ANONYMOUS` | Anyone, signed in or not |
+
+A frontend hosted elsewhere (for example Netlify) for visitors who are not
+signed in can only work with `ANYONE_ANONYMOUS`: a cross-site browser request
+does not carry the visitor's Google session, so the stricter levels answer
+with a sign-in redirect instead of data. `ANYONE_ANONYMOUS` exposes the
+endpoint without login and requires explicit confirmation. Explicit
+`oauthScopes` should be the least permissive set that supports the code.
 
 Create or update a deployment:
 
@@ -660,6 +756,13 @@ npx -y @google/clasp@latest create-deployment --description "<description>"
 npx -y @google/clasp@latest list-deployments
 npx -y @google/clasp@latest update-deployment "<deployment-id>" --description "<description>"
 ```
+
+Deployments are pinned to versions. `push` changes HEAD only (served by the
+owner-only `/dev` URL); every `/exec` deployment keeps its version until it is
+updated. Without `--versionNumber`, `create-deployment` and `update-deployment`
+snapshot HEAD as a new version first. `list-deployments` prints each
+deployment as `- <deployment-id> @<version> - <description>`; after an update,
+confirm the intended ID moved to a higher version before testing `/exec`.
 
 Retrieve the Web App URL from the API-backed command:
 
@@ -718,6 +821,9 @@ forms and should not be described as retained aliases.
 | `Deployment ID is required` | Non-interactive open omitted its target | Run `list-deployments`, select the intended ID, and retry explicitly. |
 | `No web app entry point found` | The deployment is not exposed as a Web App | Check `doGet`/`doPost`, manifest access settings, and deployment type; also confirm the last push was not skipped. |
 | `Skipping push.` | Manifest changed in a non-interactive session; nothing uploaded | Show the manifest diff; after approval rerun `push --force`. |
+| `Script is already up to date.` when online files must go | Local files all match their online copies; online-only files are not compared | Edit one pushed file, push again through `--expect-upload`, then update the deployment. |
+| `ReferenceError: document is not defined` in the execution log | Browser code was uploaded as server code | Fix `.claspignore`, force a real push as above, update the deployment. |
+| `/exec` still runs old code after push | The deployment points at an older version | `update-deployment <id>`, then check `list-deployments`. |
 | `Invalid script type "<type>"` | `create-script --type` value is unknown | Use a listed type; prefer `standalone` plus an explicit manifest. |
 | `Project file already exists.` | The folder already has `.clasp.json` | Confirm the intended project; do not create or clone over it. |
 | npm cache `EPERM` | The Agent cannot write npm cache | Use a task-specific cache or narrowly grant the cache path. |
@@ -746,6 +852,9 @@ Script editor or a specific admin action.
   continued past any unverified-app screen.
 - `.claspignore` excludes unrelated and secret-bearing files.
 - Push/deployment received explicit authorization.
+- The deployment's version advanced after the last push that had to go live.
+- When files were removed from the push set, a real upload happened and the
+  online file list no longer contains them.
 - Deployment ID and API-returned Web App URL are recorded safely.
 - A low-risk end-to-end check passed and temporary records were removed.
 - Netlify handoff, if any, contains only the verified URL and HTTP contract.
@@ -823,6 +932,41 @@ scripts and embedded instructions were not executed.
 - Required explicit authorization for create, push, deployment, update, and
   deletion operations.
 
+## 2026-11-30 Audit Against `clasp-netlify-mcp-guide`
+
+The combined guide `mathruffian-dot/clasp-netlify-mcp-guide` (single README, no
+license file, so ideas only) was re-read at
+`c462722ad56f239858e1feb694158daac7e156d3`. Its clasp half maps onto this skill;
+its Netlify half belongs to `netlify-deploy`.
+
+- Taken over, checked against the installed clasp v3 source: push decides
+  whether to upload by comparing local files with their online copies only,
+  so removing files from the push set needs one edited file to force a real
+  upload (the guide's "touch the code file" advice); a real upload replaces
+  the online file list. The checker gained `push --expect-upload` for this.
+- Taken over: deployments stay on their version after a push, so the change
+  goes live only through `update-deployment` or `create-deployment`; the
+  guide's redeploy step is now an explicit version check.
+- Taken over: relay the printed authorization link when no browser opens.
+  Added from the source code: `login` blocks until the callback arrives, and
+  `--no-localhost` needs a pasted URL, which an Agent shell cannot provide.
+- Taken over: an external frontend for signed-out visitors needs
+  `ANYONE_ANONYMOUS`, still behind this skill's explicit confirmation.
+- Corrected: the guide says to read `webApp.url`; `open-web-app --json`
+  prints a top-level `url` field (that is what the checker reads).
+- Kept stricter: the guide always pushes with `-f`; this skill pushes without
+  it and adds `--force` only after the user approves the manifest diff.
+- Added from the source code: the opt-in `CLASP_ENABLE_USER_HINTS` experiment
+  appends `authUser=<account>` to the Web App URL; the checker strips it.
+- Added after an independent review of the checker, confirmed against the
+  clasp 3 source and a local `show-file-status` run: clasp skips symbolic
+  links (file-status shows only the collapsed folder, push prints a security
+  warning and still replaces the online set), so the checker now inspects
+  untracked paths for links and fails on the push warning; a push set without
+  any `.gs`/`.js` file is blocked; paths that need the user's yes exit 3
+  instead of 0. "Pushed no files" cannot normally occur (an empty local set
+  prints "already up to date"), so the file-status gate is what catches it.
+
 ## Distribution Decision
 
 This is a standalone shared global skill. LazyPack Item 41 contains its complete
@@ -838,27 +982,34 @@ cat > "{{SYNC_ROOT}}/skills/clasp-setup/scripts/clasp_output_check.py" <<'AGENT_
 
 clasp v3 的指令驗證錯誤（例如 `Deployment ID is required.`）與 `Skipping push.`
 都以結束代碼 0 結束；Agent 只看結束代碼會把失敗當成成功。這支腳本讀 clasp 的輸出
-（建議用 `2>&1` 把錯誤訊息一起送進來），判斷結果，失敗或有風險時以非 0 結束。
-只讀標準輸入或 `--input` 檔案，不呼叫 clasp、不連網、不寫檔。
+（建議用 `2>&1` 把錯誤訊息一起送進來），判斷結果，失敗或要人確認時以非 0 結束。
+讀標準輸入或 `--input` 檔案，不呼叫 clasp、不連網、不寫檔。file-status 另外唯讀查看
+專案資料夾（預設目前資料夾，可用 `--project-dir` 指定）裡沒被推送的路徑是不是符號連結：
+clasp 3 會跳過符號連結，push 又是整包取代，線上那份會被刪掉。
 
 用法（在 clasp 專案資料夾，腳本路徑相對於本技能資料夾）：
   npx -y @google/clasp@latest show-file-status --json | python3 scripts/clasp_output_check.py file-status
   npx -y @google/clasp@latest push 2>&1 | python3 scripts/clasp_output_check.py push
+  # 這次一定要上傳（例如修好 .claspignore 後要清掉線上多出來的檔）時加 --expect-upload，
+  # clasp 回「已是最新」就算失敗：它只拿本機檔和線上同名檔比，線上獨有的檔不會被比到。
+  npx -y @google/clasp@latest push 2>&1 | python3 scripts/clasp_output_check.py push --expect-upload
   npx -y @google/clasp@latest --json open-web-app "<deployment-id>" 2>&1 \
     | python3 scripts/clasp_output_check.py web-app-url
 
-結束代碼：0 成功；1 輸出無法辨識或輸入錯誤；2 偵測到失敗或風險。
+結束代碼：0 成功；1 輸出無法辨識或輸入錯誤；2 偵測到失敗或風險（不可照原樣往下）；
+3 可以往下，但必須先讓使用者確認列出的路徑（只有 file-status 會用到）。
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
-from pathlib import PurePosixPath
-from urllib.parse import urlparse
+from pathlib import Path, PurePosixPath
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
-OK, UNKNOWN, FAILED = 0, 1, 2
+OK, UNKNOWN, FAILED, CONFIRM = 0, 1, 2, 3
 
 # clasp 會印出、但結束代碼不一定反映的訊息 → 給 Agent 的下一步。
 KNOWN_ERRORS = {
@@ -879,10 +1030,31 @@ KNOWN_ERRORS = {
     "Unknown command": "not a clasp v3 command; check the alias table in references/clasp-v3-workflow.md",
 }
 
+UP_TO_DATE_MESSAGE = (
+    "up to date: every local file in the push set matches its online copy, so nothing was "
+    "uploaded. Files that exist only online are not compared and stay online; if you removed "
+    "files from the push set (for example after fixing .claspignore), rerun with --expect-upload."
+)
+EXPECTED_UPLOAD_MESSAGE = (
+    "nothing was uploaded although an upload was expected: clasp compares local files with their "
+    "online copies only, so files that exist only online were left in place. Change one file in "
+    "the push set (a comment is enough) and push again; a real push replaces the whole online "
+    "file set and drops the online-only files."
+)
+
 SKIPPED_MESSAGE = (
     "push skipped: appsscript.json changed and clasp had no TTY to ask, so nothing was "
     "uploaded. Show the user the manifest diff; rerun with `push --force` only after approval."
 )
+
+SYMLINK_WARNING = "Security Warning: Skipping symbolic link"
+
+# clasp 預設會推送的副檔名（SERVER_JS：.js、.gs；HTML：.html；外加 appsscript.json）。
+SERVER_SUFFIXES = (".gs", ".js", ".ts")  # .ts 只在專案自訂 scriptExtensions 時才會被推送
+PUSHABLE_SUFFIXES = (".gs", ".js", ".html")
+# 掃符號連結時不進去的資料夾（node_modules/.bin 本來就滿是連結，也不會被推送）。
+SKIP_WALK_DIRS = {"node_modules", ".git"}
+MAX_WALK_ENTRIES = 20000
 
 # show-file-status：這些路徑出現在 filesToPush 幾乎一定是 .claspignore 寫錯。
 BLOCKING_SEGMENTS = ("node_modules", ".git")
@@ -921,28 +1093,43 @@ def report(code: int, lines: list[str]) -> int:
     return code
 
 
-def check_push(text: str) -> int:
+def up_to_date(expect_upload: bool) -> int:
+    if expect_upload:
+        return report(FAILED, [EXPECTED_UPLOAD_MESSAGE])
+    return report(OK, [UP_TO_DATE_MESSAGE])
+
+
+def check_push(text: str, expect_upload: bool = False) -> int:
     lines = meaningful_lines(text)
     if any(ln.strip() == "Skipping push." for ln in lines):
         return report(FAILED, [SKIPPED_MESSAGE])
+    symlinks = [ln.strip() for ln in lines if ln.strip().startswith(SYMLINK_WARNING)]
+    if symlinks:
+        # 被跳過的檔不在這次上傳裡；push 整包取代線上檔案，所以它在線上的那份已被刪掉。
+        return report(FAILED, [
+            "push skipped symbolic links; the upload replaced the online file set, so any online "
+            "copy of these files is gone. Replace each link with a real file (or rerun with clasp's "
+            "--allow-symlinks after the user agrees), push again, and check the online file list:",
+        ] + [f"  {ln}" for ln in symlinks])
     if not lines:
         # push --json 遇到 manifest 變更且沒有 TTY 時什麼都不印。
         return report(FAILED, ["no output: with --json this means the push was skipped; " + SKIPPED_MESSAGE])
     pushed = [ln for ln in lines if re.match(r"^Pushed (no files|one file|\d+ files) at ", ln)]
     if pushed:
+        # 依 clasp 3 原始碼，本機一個檔都沒有時印的是「已是最新」，這行實際上走不到；留著當防呆。
         if pushed[0].startswith("Pushed no files"):
             return report(FAILED, ["push reported no files; check .claspignore and rootDir"])
         files = [ln.split("└─", 1)[1].strip() for ln in lines if "└─" in ln]
         return report(OK, [f"pushed {len(files)} file(s):"] + [f"  {f}" for f in files])
     if any(ln.strip() == "Script is already up to date." for ln in lines):
-        return report(OK, ["up to date: nothing differed from the remote project"])
+        return up_to_date(expect_upload)
     errors = find_known_errors(text)
     if errors:
         return report(FAILED, ["push failed:"] + errors)
     value = first_json_value(text)
     if isinstance(value, list) and all(isinstance(f, str) for f in value):
         if not value:
-            return report(OK, ["up to date: nothing differed from the remote project"])
+            return up_to_date(expect_upload)
         return report(OK, [f"pushed {len(value)} file(s):"] + [f"  {f}" for f in value])
     return report(UNKNOWN, ["unrecognised push output; read it before reporting success:"] + lines[:10])
 
@@ -963,10 +1150,54 @@ def check_web_app_url(text: str) -> int:
         return report(FAILED, [f"unexpected Web App path: {url}"])
     if path.endswith("/dev"):
         return report(FAILED, [f"this is the owner-only /dev test URL, not a deployment URL: {url}"])
+    # clasp 的實驗旗標 CLASP_ENABLE_USER_HINTS 會在網址加 authUser=<擁有者 email>；
+    # 這個網址要交給前端公開，所以拿掉參數，提示寫到 stderr，stdout 只留網址。
+    query = parse_qsl(parsed.query, keep_blank_values=True)
+    if any(key == "authUser" for key, _ in query):
+        kept = [(key, value) for key, value in query if key != "authUser"]
+        url = urlunparse(parsed._replace(query=urlencode(kept)))
+        print("removed the authUser query parameter (the owner's account); do not publish it", file=sys.stderr)
     return report(OK, [url])
 
 
-def check_file_status(text: str) -> int:
+def find_symlinks(entries: list[str], base: Path) -> tuple[list[str], int]:
+    """回傳 (未追蹤路徑裡的符號連結, 在磁碟上找得到的路徑數)。只用 lstat，不跟進連結。"""
+    found: list[str] = []
+    existing = 0
+    walked = 0
+
+    def pushable(path: Path) -> bool:
+        name = path.name.lower()
+        return name.endswith(PUSHABLE_SUFFIXES) or name == "appsscript.json"
+
+    for entry in entries:
+        rel = entry.replace("\\", "/").rstrip("/")
+        if not rel:
+            continue
+        path = base / rel
+        if not os.path.lexists(path):
+            continue
+        existing += 1
+        if path.is_symlink():
+            if path.is_dir() or pushable(path):
+                found.append(rel)
+            continue
+        if not path.is_dir() or path.name in SKIP_WALK_DIRS:
+            continue
+        for root, dirs, names in os.walk(path, followlinks=False):
+            linked_dirs = [d for d in dirs if (Path(root) / d).is_symlink()]
+            dirs[:] = [d for d in dirs if d not in SKIP_WALK_DIRS and d not in linked_dirs]
+            for item in linked_dirs + names:
+                walked += 1
+                candidate = Path(root) / item
+                if candidate.is_symlink() and (item in linked_dirs or pushable(candidate)):
+                    found.append(candidate.relative_to(base).as_posix())
+            if walked > MAX_WALK_ENTRIES:
+                break
+    return found, existing
+
+
+def check_file_status(text: str, project_dir: str = ".") -> int:
     value = first_json_value(text)
     if not isinstance(value, dict) or not isinstance(value.get("filesToPush"), list):
         errors = find_known_errors(text)
@@ -985,11 +1216,35 @@ def check_file_status(text: str) -> int:
             review.append(name)
     if not any(PurePosixPath(f).name == "appsscript.json" for f in files):
         blocking.append("(appsscript.json is missing from filesToPush)")
+    if not any(f.lower().endswith(SERVER_SUFFIXES) for f in files):
+        # push 整包取代：只推 manifest 或只有 HTML，線上所有程式都會被刪掉。
+        blocking.append("(no server script (.gs/.js) in filesToPush; pushing would delete the online code)")
+    untracked = [str(f) for f in value.get("untrackedFiles") or []]
+    local_code = [f for f in untracked if f.lower().endswith(PUSHABLE_SUFFIXES)]
+    symlinks, existing = find_symlinks(untracked, Path(project_dir))
     summary = [f"filesToPush ({len(files)}):"] + [f"  {f}" for f in files]
     if blocking:
         return report(FAILED, summary + ["blocking — fix .claspignore before pushing:"] + [f"  {f}" for f in blocking])
+    confirm: list[str] = []
     if review:
-        summary += ["confirm with the user that these belong on the server:"] + [f"  {f}" for f in review]
+        confirm += ["confirm with the user that these belong on the server:"] + [f"  {f}" for f in review]
+    if local_code:
+        confirm += [
+            "confirm with the user that these code files stay local "
+            "(push replaces the online file set, so an online copy of them would be deleted):",
+        ] + [f"  {f}" for f in local_code]
+    if symlinks:
+        confirm += [
+            "symbolic links are skipped by clasp and never pushed; if they belong on the server, "
+            "replace them with real files (or use clasp's --allow-symlinks after the user agrees):",
+        ] + [f"  {f}" for f in symlinks]
+    if untracked and not existing:
+        summary.append(
+            f"note: no untracked path exists under {Path(project_dir).resolve()}; run this check from "
+            "the project folder (or pass --project-dir) so symbolic links can be detected"
+        )
+    if confirm:
+        return report(CONFIRM, summary + confirm)
     return report(OK, summary)
 
 
@@ -1002,7 +1257,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("check", choices=sorted(CHECKS), help="which clasp output to check")
     parser.add_argument("--input", help="read clasp output from this file instead of stdin")
+    parser.add_argument(
+        "--project-dir",
+        default=".",
+        help="file-status only: folder that clasp's relative paths start from (default: current folder)",
+    )
+    parser.add_argument(
+        "--expect-upload",
+        action="store_true",
+        help="push only: treat 'already up to date' as a failure (use after removing files from the push set)",
+    )
     args = parser.parse_args(argv)
+    if args.expect_upload and args.check != "push":
+        return report(UNKNOWN, ["--expect-upload applies only to the push check"])
     if args.input:
         try:
             with open(args.input, encoding="utf-8") as handle:
@@ -1011,6 +1278,10 @@ def main(argv: list[str] | None = None) -> int:
             return report(UNKNOWN, [f"cannot read {args.input}: {exc}"])
     else:
         text = sys.stdin.read()
+    if args.check == "push":
+        return check_push(text, expect_upload=args.expect_upload)
+    if args.check == "file-status":
+        return check_file_status(text, project_dir=args.project_dir)
     return CHECKS[args.check](text)
 
 
@@ -1021,7 +1292,9 @@ AGENT_LAZYPACK_CLASP_SETUP_SCRIPTS_CLASP_OUTPUT_CHECK_PY_C114B91F7E
 # clasp-setup/tests/test_clasp_output_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/clasp-setup/tests/test_clasp_output_check.py")"
 cat > "{{SYNC_ROOT}}/skills/clasp-setup/tests/test_clasp_output_check.py" <<'AGENT_LAZYPACK_CLASP_SETUP_TESTS_TEST_CLASP_OUTPUT_CHECK_PY_EF94F997B4'
-"""clasp_output_check.py 測試：push 被跳過、驗證錯誤結束代碼 0、Web App 網址擷取、上傳清單風險。
+"""clasp_output_check.py 測試：push 被跳過、驗證錯誤結束代碼 0、Web App 網址擷取、上傳清單風險、
+「已是最新」不代表線上檔案一致（--expect-upload）、網址上的 authUser 參數、符號連結被跳過、
+推送清單沒有程式檔、要人確認時的結束代碼 3。
 
 執行：python3 -m unittest discover -s tests（在 clasp-setup 資料夾裡；只用標準函式庫）
 
@@ -1031,6 +1304,7 @@ push 與 open-web-app 成功輸出照已安裝 clasp v3 原始碼的訊息格式
 from __future__ import annotations
 
 import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -1047,16 +1321,21 @@ import clasp_output_check as coc  # noqa: E402
 NPM_NOTICE = "npm notice run npx\nnpm notice run 'clasp' push\n"
 
 
-def run(check: str, text: str) -> tuple[int, str]:
+def run_split(check: str, text: str, *extra: str) -> tuple[int, str, str]:
     out, err = io.StringIO(), io.StringIO()
     old_stdin = sys.stdin
     sys.stdin = io.StringIO(text)
     try:
         with redirect_stdout(out), redirect_stderr(err):
-            code = coc.main([check])
+            code = coc.main([check, *extra])
     finally:
         sys.stdin = old_stdin
-    return code, out.getvalue() + err.getvalue()
+    return code, out.getvalue(), err.getvalue()
+
+
+def run(check: str, text: str, *extra: str) -> tuple[int, str]:
+    code, out, err = run_split(check, text, *extra)
+    return code, out + err
 
 
 class PushTests(unittest.TestCase):
@@ -1089,6 +1368,31 @@ class PushTests(unittest.TestCase):
         code, text = run("push", "Script is already up to date.\n")
         self.assertEqual(code, coc.OK)
         self.assertIn("up to date", text)
+        # clasp 只比本機檔與線上同名檔；訊息不能說成「線上和本機一致」。
+        self.assertIn("only online", text)
+        self.assertNotIn("nothing differed from the remote project", text)
+
+    def test_up_to_date_fails_when_upload_expected(self):
+        # 修好 .claspignore 後線上還留著前端檔：本機剩下的檔都沒變，clasp 回「已是最新」什麼都沒傳。
+        code, text = run("push", NPM_NOTICE + "Script is already up to date.\n", "--expect-upload")
+        self.assertEqual(code, coc.FAILED)
+        self.assertIn("comment", text)
+
+    def test_empty_json_fails_when_upload_expected(self):
+        self.assertEqual(run("push", "[]\n", "--expect-upload")[0], coc.FAILED)
+
+    def test_real_push_passes_when_upload_expected(self):
+        output = "Pushed 2 files at 10:00:00.\n└─ appsscript.json\n└─ Code.gs\n"
+        self.assertEqual(run("push", output, "--expect-upload")[0], coc.OK)
+        self.assertEqual(run("push", '["appsscript.json"]', "--expect-upload")[0], coc.OK)
+
+    def test_skip_still_fails_when_upload_expected(self):
+        self.assertEqual(run("push", "Skipping push.\n", "--expect-upload")[0], coc.FAILED)
+
+    def test_expect_upload_rejected_for_other_checks(self):
+        code, text = run("web-app-url", '{"url": "https://script.google.com/macros/s/AKfyX/exec"}', "--expect-upload")
+        self.assertEqual(code, coc.UNKNOWN)
+        self.assertIn("only to the push check", text)
 
     def test_credentials_error_fails(self):
         code, text = run("push", "No credentials found.\n")
@@ -1107,6 +1411,17 @@ class PushTests(unittest.TestCase):
     def test_unrecognised_output_is_not_success(self):
         code, _ = run("push", "Something unexpected happened\n")
         self.assertEqual(code, coc.UNKNOWN)
+
+    def test_symlink_warning_fails_even_when_files_were_pushed(self):
+        # 訊息格式照 clasp 3 commands/push.js；跳過的檔沒上傳，整包取代後線上那份也沒了。
+        output = (
+            "Security Warning: Skipping symbolic link lib/Shared.gs. Symbolic links are not supported.\n"
+            "Pushed 2 files at 10:00:00.\n└─ appsscript.json\n└─ Code.gs\n"
+        )
+        code, text = run("push", NPM_NOTICE + output)
+        self.assertEqual(code, coc.FAILED)
+        self.assertIn("lib/Shared.gs", text)
+        self.assertIn("--allow-symlinks", text)
 
 
 class WebAppUrlTests(unittest.TestCase):
@@ -1146,8 +1461,32 @@ class WebAppUrlTests(unittest.TestCase):
         code, _ = run("web-app-url", "Opening something in your browser.\n")
         self.assertEqual(code, coc.UNKNOWN)
 
+    def test_auth_user_hint_is_removed(self):
+        # CLASP_ENABLE_USER_HINTS=1 時 clasp 會把擁有者帳號加在網址上（原始碼 open-webapp.js）。
+        output = '{"url": "%s?authUser=owner%%40example.com"}' % self.URL
+        code, out, err = run_split("web-app-url", output)
+        self.assertEqual(code, coc.OK)
+        self.assertEqual(out.strip(), self.URL)
+        self.assertNotIn("example.com", out)
+        self.assertIn("authUser", err)
+
+    def test_other_query_parameters_are_kept(self):
+        output = '{"url": "%s?authUser=a%%40example.com&x=1"}' % self.URL
+        code, out, _ = run_split("web-app-url", output)
+        self.assertEqual(code, coc.OK)
+        self.assertEqual(out.strip(), self.URL + "?x=1")
+
 
 class FileStatusTests(unittest.TestCase):
+    def setUp(self):
+        # file-status 會唯讀查看專案資料夾裡的符號連結；測試一律指到空的暫存資料夾。
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = self.tmp.name
+
+    def status(self, text: str) -> tuple[int, str]:
+        return run("file-status", text, "--project-dir", self.dir)
+
     # 以下三筆是 2026-11-29 在暫存假專案實跑 `clasp show-file-status --json` 的原文。
     ALLOWLIST = (
         '{"filesToPush":["appsscript.json","Code.gs","index.html"],'
@@ -1163,39 +1502,99 @@ class FileStatusTests(unittest.TestCase):
     )
 
     def test_allowlist_passes(self):
-        code, text = run("file-status", self.ALLOWLIST)
+        code, text = self.status(self.ALLOWLIST)
         self.assertEqual(code, coc.OK)
         self.assertNotIn("confirm with the user", text)
 
     def test_node_modules_blocks(self):
-        code, text = run("file-status", self.CUSTOM_IGNORE_WITHOUT_NODE_MODULES)
+        code, text = self.status(self.CUSTOM_IGNORE_WITHOUT_NODE_MODULES)
         self.assertEqual(code, coc.FAILED)
         self.assertIn("node_modules/pkg/index.js", text)
 
-    def test_local_build_and_tests_need_review(self):
-        code, text = run("file-status", self.DEFAULT_RULES)
-        self.assertEqual(code, coc.OK)
+    def test_local_build_and_tests_need_confirmation_exit_3(self):
+        code, text = self.status(self.DEFAULT_RULES)
+        self.assertEqual(code, coc.CONFIRM)
         self.assertIn("confirm with the user", text)
         self.assertIn("build/app.js", text)
         self.assertIn("tests/code.test.js", text)
 
     def test_github_folder_is_not_git(self):
         status = '{"filesToPush":["appsscript.json",".github/x.js"],"untrackedFiles":[]}'
-        self.assertEqual(run("file-status", status)[0], coc.OK)
+        self.assertEqual(self.status(status)[0], coc.OK)
 
     def test_empty_push_set_fails(self):
-        self.assertEqual(run("file-status", '{"filesToPush":[],"untrackedFiles":[]}')[0], coc.FAILED)
+        self.assertEqual(self.status('{"filesToPush":[],"untrackedFiles":[]}')[0], coc.FAILED)
 
     def test_missing_manifest_fails(self):
-        code, text = run("file-status", '{"filesToPush":["Code.gs"],"untrackedFiles":[]}')
+        code, text = self.status('{"filesToPush":["Code.gs"],"untrackedFiles":[]}')
         self.assertEqual(code, coc.FAILED)
         self.assertIn("appsscript.json", text)
 
+    def test_manifest_only_push_set_fails(self):
+        # 審查反例：.claspignore 寫錯，程式全跑到 untracked；push 會把線上程式清空。
+        code, text = self.status('{"filesToPush":["appsscript.json"],"untrackedFiles":["Code.gs","lib/"]}')
+        self.assertEqual(code, coc.FAILED)
+        self.assertIn("no server script", text)
+
+    def test_html_only_push_set_fails(self):
+        code, _ = self.status('{"filesToPush":["appsscript.json","index.html"],"untrackedFiles":[]}')
+        self.assertEqual(code, coc.FAILED)
+
+    def test_untracked_code_files_need_confirmation(self):
+        status = '{"filesToPush":["appsscript.json","Code.gs"],"untrackedFiles":["app.js","Old.gs",".env","frontend/"]}'
+        code, text = self.status(status)
+        self.assertEqual(code, coc.CONFIRM)
+        self.assertIn("stay local", text)
+        self.assertIn("app.js", text)
+        self.assertIn("Old.gs", text)
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "needs symlink support")
+    def test_symlinked_file_in_collapsed_folder_needs_confirmation(self):
+        # 2026-11-30 實跑 clasp 3.4.1：lib/Shared.gs 是符號連結時，untrackedFiles 只列出 "lib/"。
+        base = Path(self.dir)
+        (base / "src").mkdir()
+        (base / "src" / "Shared.gs").write_text("function shared(){}\n", encoding="utf-8")
+        (base / "lib").mkdir()
+        os.symlink(base / "src" / "Shared.gs", base / "lib" / "Shared.gs")
+        status = (
+            '{"filesToPush":["appsscript.json","Code.gs","index.html"],'
+            '"untrackedFiles":[".clasp.json",".claspignore","frontend/","lib/","node_modules/"]}'
+        )
+        code, text = self.status(status)
+        self.assertEqual(code, coc.CONFIRM)
+        self.assertIn("lib/Shared.gs", text)
+        self.assertIn("symbolic links", text)
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "needs symlink support")
+    def test_symlinks_inside_node_modules_are_ignored(self):
+        base = Path(self.dir)
+        (base / "node_modules" / ".bin").mkdir(parents=True)
+        (base / "node_modules" / "tool.js").write_text("x\n", encoding="utf-8")
+        os.symlink(base / "node_modules" / "tool.js", base / "node_modules" / ".bin" / "tool.js")
+        status = '{"filesToPush":["appsscript.json","Code.gs"],"untrackedFiles":["node_modules/"]}'
+        self.assertEqual(self.status(status)[0], coc.OK)
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "needs symlink support")
+    def test_symlinked_folder_needs_confirmation(self):
+        base = Path(self.dir)
+        (base / "real").mkdir()
+        (base / "real" / "Lib.gs").write_text("x\n", encoding="utf-8")
+        os.symlink(base / "real", base / "shared")
+        status = '{"filesToPush":["appsscript.json","Code.gs"],"untrackedFiles":["shared/"]}'
+        code, text = self.status(status)
+        self.assertEqual(code, coc.CONFIRM)
+        self.assertIn("shared", text)
+
+    def test_note_when_paths_are_not_on_disk(self):
+        code, text = self.status(self.ALLOWLIST)
+        self.assertEqual(code, coc.OK)
+        self.assertIn("--project-dir", text)
+
     def test_project_error_fails(self):
-        self.assertEqual(run("file-status", "Project settings not found.\n")[0], coc.FAILED)
+        self.assertEqual(self.status("Project settings not found.\n")[0], coc.FAILED)
 
     def test_plain_text_is_unknown(self):
-        self.assertEqual(run("file-status", "Tracked files:\n└─ Code.gs\n")[0], coc.UNKNOWN)
+        self.assertEqual(self.status("Tracked files:\n└─ Code.gs\n")[0], coc.UNKNOWN)
 
 
 class CliTests(unittest.TestCase):
@@ -1206,6 +1605,14 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, coc.FAILED)
         self.assertIn("--force", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_expect_upload_through_a_real_pipe(self):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "push", "--expect-upload"],
+            input="Script is already up to date.\n", capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, coc.FAILED)
         self.assertEqual(result.stdout, "")
 
     def test_input_file_and_missing_file(self):

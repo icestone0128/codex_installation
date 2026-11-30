@@ -1,8 +1,8 @@
 # Codex 懶人包 #48：Supabase CLI 與部署基礎安裝
 
-> 版本：v1.2　更新日期：2026-11-08（部署指令改為 Supabase CLI v3 寫法）
+> 版本：v1.3　更新日期：2026-11-30（補 shell 的 `SUPABASE_YES` 閘門、新專案的 `config.jsonc`、v3 非 TTY 登入訊息、Edge Function secrets、遙測與暫停判讀）
 > 適用：macOS、Codex、Claude Code、AntiGravity 共用的 Supabase CLI 工作流
-> 上游參考：`mathruffian-dot/codex-lazy-packs` Item 04（MIT，最後比對 `574818e2d80b31807b74fcf62dd5b90b9e46ef3f`）。本 Item 依官方現況重寫，不直接複製上游內容。
+> 上游參考：`mathruffian-dot/codex-lazy-packs` Item 04（MIT，最後比對 `574818e2d80b31807b74fcf62dd5b90b9e46ef3f`，2026-11-30 深度核對）。本 Item 依官方現況重寫，不直接複製上游內容。
 
 ## 這個 Item 會完成什麼
 
@@ -16,7 +16,7 @@
 
 上游 Item 04 的核心目標是讓 Agent 直接讀寫雲端資料庫，並要求把 `service_role` key 交給 MCP。這把可繞過 Row Level Security 的高權限憑證交給每一個 Agent 對話，和「先安全地建立未來部署能力」不是同一件事。
 
-此 Item 改用官方 CLI：登入 token 由 Supabase CLI 的原生憑證儲存管理，日後真正部署仍以 migration review、`--dry-run` 與明確確認為閘門。若未來確實需要 Supabase MCP，請另開任務，先界定目標專案、最小 scope、可用工具與資料風險；不得以 `service_role` key 當成預設答案。
+此 Item 改用官方 CLI：登入 token 由 Supabase CLI 的原生憑證儲存管理，日後真正部署仍以 migration review、`--dry-run` 與明確確認為閘門。若未來確實需要 Supabase MCP，請另開任務，先界定目標專案、最小 scope、可用工具與資料風險；不得以 `service_role` key 當成預設答案。官方現在主推的是 hosted MCP（`https://mcp.supabase.com/mcp`，用 OAuth 登入，網址參數 `project_ref` 限定單一專案、`read_only=true` 只開唯讀工具）；上游寫的 `--supabase-url`、`--supabase-service-role-key` 旗標不在官方 MCP 說明裡，不要照抄。
 
 ## 上游 Item 04 對照
 
@@ -29,7 +29,8 @@
 | 把 Project URL 與 `service_role` key 交給 Agent | 不採用 | `service_role` 可繞過 RLS，不應成為一般安裝的預設憑證 |
 | 安裝 `@supabase/mcp-server-supabase` | 以官方 Supabase CLI 取代 | CLI 已足以完成 migration 與 Edge Function 部署，權限與審查路徑更清楚 |
 | 建立、寫入、查詢再刪除 `test_table` | 不在安裝驗收中執行 | 尚未有測試 project；不為證明連線而修改雲端資料 |
-| 每週 cron／curl 防暫停 | 不自動建立 | 目前沒有 project；建立後應先核對當時方案政策與精確目標，避免無意義排程與長期憑證 |
+| 每週 cron／curl 防暫停 | 不自動建立 | 目前沒有 project；建立後應先核對當時方案政策與精確目標，避免無意義排程與長期憑證。project 已被暫停時怎麼判讀與恢復，見〈實際遇到的訊息與判讀〉 |
+| 免費方案額度表 | 不抄數字 | 額度會變；建立 project 前看官方〈方案與額度〉頁 |
 | MCP 刪除／重裝排錯 | 改為 PAT 撤銷、`supabase logout` 與 CLI 移除流程 | 本 Item 沒有安裝 MCP，因此不應留下不存在的元件 |
 
 ## 登入與憑證邊界
@@ -39,7 +40,8 @@
 | Dashboard 帳號登入 | Supabase 支援的登入提供者 | 瀏覽器 session | 不把密碼、2FA、session 複製給 Agent |
 | CLI 管理權限 | `supabase login` 的 Personal Access Token（PAT） | OS 原生憑證儲存；沒有時才 fallback 到 `~/.supabase/access-token` | 不貼入 repo、`.env`、LazyPack、MCP、聊天或截圖 |
 | CI/CD | scoped PAT | GitHub Actions Secrets 或等效 secret store | 不把 token 寫進 workflow 原始碼 |
-| 資料庫連線 | database password / platform credential | 本機憑證儲存或執行時 secret | 不放入 `supabase/config.toml`、repo 或前端 |
+| 資料庫連線 | database password / platform credential | 本機憑證儲存或執行時 secret | 不放入 `supabase/config.jsonc`（舊專案是 `config.toml`）、repo 或前端；設定檔需要秘密值時寫成 `env(變數名)` 引用 |
+| Edge Function 呼叫的第三方 API key（例如 Gemini） | `supabase secrets set --env-file <repo 外的檔案>` | 該 Supabase project 的 Edge Function secrets；本機那份放 `{{CODEX_HOME}}/secrets/`、權限 600 | 不寫進 function 原始碼、前端或 repo 裡的 `.env`；`NAME=value` 直接打在指令上會留在 shell history。這也是改雲端專案，要先取得同意 |
 
 Dashboard 的登入選項會變動。2026-09-21 實測有 GitHub、ChatGPT、SSO、email/password；沒有 Google 按鈕。請選你實際可用的提供者。GitHub OAuth 當時要求讀取 `user:email`，本人應在同意頁核對後再授權；建立帳號、輸入密碼、2FA 與最後授權一律由本人完成。
 
@@ -75,6 +77,8 @@ supabase --help
 
 看到版本與指令說明才算安裝完成。這一步不需要 Docker；只有要在本機啟動完整 Supabase stack 時，才另行安裝並啟動 Docker 相容 container runtime。
 
+CLI 預設會送使用統計（官方文件寫明可以隨時退出）。不想送就執行 `supabase telemetry disable`（只改本機設定），再用 `supabase telemetry status` 確認；CI 或單次執行可改設環境變數 `SUPABASE_TELEMETRY_DISABLED=1` 或 `DO_NOT_TRACK=1`。
+
 ## Phase 3：登入 Dashboard 與 CLI
 
 1. 在瀏覽器前往 <https://supabase.com/dashboard>。
@@ -93,13 +97,13 @@ supabase projects list
 
 ### 非互動終端機／Agent 執行環境的登入備援
 
-有些 Agent 命令通道會強制 JSON 輸出，直接執行 `supabase login` 可能出現：
+Agent 的命令通道通常不是可互動的終端機（TTY）。CLI v3 在這種通道直接執行 `supabase login` 會出現：
 
 ```text
-Cannot prompt for input in JSON output mode
+Cannot use automatic login flow inside non-TTY environments. Please provide --token flag or set the SUPABASE_ACCESS_TOKEN environment variable.
 ```
 
-這不是帳號失敗，而是該通道不能顯示互動式提示。macOS 可採用下列安全流程：
+舊版 v2 在強制 JSON 輸出的通道則是 `Cannot prompt for input in JSON output mode`。兩者都不是帳號失敗，而是該通道不能開瀏覽器登入流程。macOS 可採用下列安全流程：
 
 1. 本人到 Supabase Dashboard 的 Account Tokens 頁面建立短效 PAT。
 2. 在頁面按 `Copy`；不要把 PAT 貼進聊天，也不要讓 Agent 讀取剪貼簿或重新擷取權杖頁面。
@@ -113,19 +117,26 @@ supabase projects list
 
 第一行的 shell history 只會保存 `$(pbpaste)`，不會保存展開後的 PAT；第二行在登入成功後清空剪貼簿。Linux／Windows 或無剪貼簿工具的環境，優先由本人在可互動終端機執行 `supabase login`，不要把 PAT 交給 Agent 中轉。
 
+上面這條在 2026-09 實測過。CLI v3 另外支援從標準輸入讀 token：不是 TTY 時，它依序找 `--token`、環境變數 `SUPABASE_ACCESS_TOKEN`，最後讀管線送進來的內容，所以也可以寫成 `pbpaste | supabase login`。這樣 PAT 連執行當下的行程參數都不會出現；這個寫法是依 CLI 原始碼的讀取順序，還沒用真的 PAT 實測。
+
 ### 實際遇到的訊息與判讀
 
 | 現象 | 判讀 | 解法 |
 | :-- | :-- | :-- |
 | Dashboard 沒有預期的 Google 登入按鈕 | 提供者與 UI 已變動 | 使用當下可見、屬於本人的 GitHub、ChatGPT、SSO 或 email/password；不要硬找舊按鈕 |
-| `Cannot prompt for input in JSON output mode` | Agent 終端機不能互動，不是 Supabase 帳號壞掉 | 使用上面的短效 PAT＋本機剪貼簿流程 |
+| `Cannot use automatic login flow inside non-TTY environments`（v3）或 `Cannot prompt for input in JSON output mode`（v2） | Agent 終端機不能互動，不是 Supabase 帳號壞掉 | 使用上面的短效 PAT＋本機剪貼簿流程 |
+| 錯誤訊息變成一行 JSON（`{"_tag":"Error",...}`） | CLI v3 偵測到在 Agent 裡執行（依原始碼，Claude Code、Codex、AntiGravity 都在偵測清單；Claude Code 已實測），自動改成機器可讀輸出、也不會跳確認 | 照 `error.code` 與 `message` 判讀即可；不要為了跳出確認畫面而加 `--agent no` 繞過閘門 |
 | 權杖頁面被 DOM、snapshot、截圖或 log 讀到完整 PAT | secret 已離開安全邊界 | 立即在 Account Tokens 撤銷，重新建立後只按 `Copy`，不要再擷取頁面內容 |
-| `Cannot find project ref. Have you run supabase link?`，後面仍是 `{"projects":[],"message":""}` 且 exit code 0 | CLI 已登入，但目前 repo 未 link、帳號也可能尚無 project | 空清單可視為唯讀登入驗收成功；等建立目標 project 後再 `supabase link` |
+| （2026-09 v2 實測）`supabase projects list` 印出 `Cannot find project ref. Have you run supabase link?`，後面仍是 `{"projects":[],"message":""}` 且 exit code 0 | CLI 已登入，但目前 repo 未 link、帳號也可能尚無 project | 空清單可視為唯讀登入驗收成功；等建立目標 project 後再 `supabase link` |
+| `ProjectRefNotLinkedError`（`Cannot find project ref. Have you run supabase link?`），exit code 1 | v3 在沒有 link 的 repo 下了 `--remote` 指令 | 先 `supabase link --project-ref <ref>`；在互動終端機不 link 直接下 `--remote` 會跳出專案選單，選之前核對 project ref |
 | Account Tokens 警告 token 可控制整個帳號 | 目前建立的是高權限管理 PAT | 使用短期限、只存本機；不再需要時先在 Dashboard 撤銷，再 `supabase logout` |
 | Agent 無法直接操作 macOS Terminal 視窗 | UI 安全限制，不代表 CLI 不可用 | 改用 Agent 的本機 shell 執行同一條不含明文 PAT 的 `pbpaste` 命令，或由本人在 Terminal 執行 |
-| `HostedMutationConsentRequiredError` | CLI v3 在非互動、JSON 或 Agent 通道遇到會改雲端專案的指令，沒有取得同意 | 先用 `--dry-run` 審查並取得本人同意，再由本人在互動終端機執行；確定要無人值守時才加 `--yes`。寫在 `.env` 的 `SUPABASE_YES` 或從 stdin 送 `y` 都不算同意 |
-| `[inbucket] in supabase/config.toml is no longer supported` | 舊專案的設定檔還有 v3 已移除的區段 | 把 `[inbucket]` 改名為 `[local_smtp]`，鍵不用改 |
-| `supabase db push` 沒推到雲端，或推到本機 | CLI v3 沒指定目標時預設打本機 | 改用 `supabase db push --remote`，並核對輸出的 `Target: …` |
+| `HostedMutationConsentRequiredError` | CLI v3 在非互動、JSON 或 Agent 通道遇到會改雲端專案的指令，沒有取得同意 | 先用 `--dry-run` 審查並取得本人同意，再由本人在互動終端機執行；確定要無人值守時才加 `--yes`。寫在 `.env` 的 `SUPABASE_YES` 或從 stdin 送 `y` 都不算同意；但 shell 裡 `export` 的 `SUPABASE_YES=1` 會被當成和 `--yes` 一樣，見 Phase 4 的部署前檢查 |
+| 改雲端的指令沒有問就直接執行 | shell、`~/.zshrc` 或 Agent 的環境設定裡有 `SUPABASE_YES` | 立刻 `unset SUPABASE_YES` 並從設定檔移除；回頭核對剛才實際改了哪個 project |
+| `inbucket in supabase/config.toml is no longer supported. Use local_smtp instead.`（Agent 通道裡是 `DbConfigLoadError` 或 `ConfigConvertLoadConfigError`） | 舊專案的設定檔還有 v3 已移除的區段 | 把 `[inbucket]` 改名為 `[local_smtp]`，鍵不用改（`config.json` 裡的 `inbucket` 也一樣） |
+| 新專案找不到 `supabase/config.toml` | CLI 3.1.0 起 `supabase init` 產生的是 `supabase/config.jsonc` | 新專案改看 `config.jsonc`；舊專案的 `config.toml` 仍可用，兩個檔並存時以 `config.jsonc` 為準 |
+| Dashboard 顯示 project 為 Paused，或原本正常的 `--remote` 指令連不上 | Free 方案的 project 一段時間活動很少會被自動暫停 | 由本人在 Dashboard 按 Restore，恢復後從 `--dry-run` 重來；不另建防暫停排程。規則以官方〈Project Pausing〉為準 |
+| `supabase db push` 沒推到雲端，或推到本機（輸出 `Target: local stack (127.0.0.1:54322)`） | CLI v3 沒指定目標時預設打本機 | 改用 `supabase db push --remote --dry-run` 核對輸出的 `Target: …`，再照 Phase 4 取得同意後正式推 |
 | `supabase` 找不到 | CLI 尚未安裝或 shell PATH 未重新載入 | 重跑 Homebrew 安裝並開新終端機；或在 Node.js 20+ 專案使用 `npx supabase` |
 
 ## 本次實測基線
@@ -157,15 +168,23 @@ supabase link --project-ref <YOUR_PROJECT_REF>
 supabase db push --remote --dry-run
 ```
 
-> **Supabase CLI v3 起，`db push`、`db pull`、`db reset`、`gen types`、`migration list` 這類指令沒指定目標時會打本機 stack，不是剛 link 的雲端專案。** 要對雲端專案操作一律加 `--remote`（指 link 的專案），或 `--remote=<ref|branch>` 指定其他專案或分支。舊的 `--linked`、`--db-url` 已棄用，只會印警告，新文件與腳本不要再用。
+> **Supabase CLI v3 起，`db push`、`db pull`、`db reset`、`gen types`、`migration list` 這類指令沒指定目標時會打本機 stack，不是剛 link 的雲端專案。** 要對雲端專案操作一律加 `--remote`（指 link 的專案），或 `--remote=<ref|branch>` 指定其他專案或分支；資料庫指令也接受 `--remote=<連線字串>`，取代舊的 `--db-url`。舊的 `--linked`、`--db-url` 已棄用，目前只印警告（`--linked is deprecated and will be removed in v4`），v4 會移除，新文件與腳本不要再用。
 
-先確認 `--dry-run` 印出的 `Target: …`、migration 清單與環境都正確，再取得明確同意才可執行：
+先確認 `--dry-run` 印出的 `Target: …`、migration 清單與環境都正確。`db push` 在套用 migration 前，還會把設定檔裡的 Vault secrets 更新到目標資料庫（加 `--skip-vault` 才略過），所以審查範圍也要包含設定檔的 `db.vault` 區段。
+
+**部署前確認 shell 沒有 `SUPABASE_YES`。** CLI v3 把 shell 裡 `export` 的 `SUPABASE_YES` 當成和 `--yes` 一樣的同意，設了就不會再問，下面「CLI 會再問一次」的閘門就失效了：
+
+```bash
+printenv SUPABASE_YES
+```
+
+沒有任何輸出才繼續；有輸出就先 `unset SUPABASE_YES`，並從 `~/.zshrc` 與各 Agent 的環境變數設定裡移除（CI 要同意時只在審查過的那一步加 `--yes`，不設成整個 job 的環境變數）。取得明確同意後才可執行：
 
 ```bash
 supabase db push --remote
 ```
 
-CLI 會再問一次是否變更雲端專案，預設答案是 No，直接按 Enter 等於取消。
+CLI 會再問一次是否變更雲端專案，預設答案是 No，直接按 Enter 等於取消。只有本人在互動終端機才會看到這個問題；Agent 與 CI 通道不會問，沒有 `--yes` 就直接以 `HostedMutationConsentRequiredError` 失敗。
 
 若有 Edge Functions，部署前先確認 function 名稱與目標 project，再執行（同樣會先詢問確認）：
 
@@ -173,13 +192,20 @@ CLI 會再問一次是否變更雲端專案，預設答案是 No，直接按 Ent
 supabase functions deploy <FUNCTION_NAME>
 ```
 
+- 一定寫 function 名稱：省略名稱會部署 `supabase/functions/` 底下全部的 function。
+- 不加 `--prune`：它會刪掉雲端有、本機沒有的 function。
+- `--no-verify-jwt` 會關掉這個 function 的 JWT 驗證，只用在確定不需要登入的公開入口（例如第三方 webhook），並在 function 內自行驗證來源。
+- 沒有 Docker 時可加 `--use-api`，改由伺服器端打包。
+- function 要呼叫第三方 API（例如把 Gemini key 藏在後端代理）時，key 用 `supabase secrets set --env-file <repo 外的檔案>` 設定，見〈登入與憑證邊界〉；不要寫進 function 原始碼或前端。
+
 **禁止對遠端 production 專案執行 `supabase db reset --remote`。** 該指令會清空遠端 schema 與資料後重放 migration，只適合可丟棄的開發／staging 環境。不加 `--remote` 的 `supabase db reset` 只重置本機 stack。
 
 ### 舊專案升到 CLI v3 前
 
 - `supabase/config.toml` 若還有 `[inbucket]` 區段（v2.108.0 以前 `supabase init` 產生的），先改名為 `[local_smtp]`，`[remotes.<name>.inbucket]` 也一樣；裡面的鍵不用改。沒改的話 `start`、`stop`、`status` 與 `db` 指令都會失敗。
-- 參數與 `SUPABASE_*` 環境變數現在會蓋過 `config.toml`（含 `[remotes.*]` 區塊）。CI 與專案的 `.env` 檔要先盤點 `SUPABASE_*` 變數，並在 CI 設好 `SUPABASE_ENV`，避免套到 `.env.development`。
-- `config.toml` 沒有 `project_id` 時，本機 container 與 volume 會改用資料夾名稱命名；升級前先 `supabase stop`，或補上 `project_id`。
+- 參數與 `SUPABASE_*` 環境變數現在會蓋過設定檔（含 `[remotes.*]` 區塊）。CI 與專案的 `.env` 檔要先盤點 `SUPABASE_*` 變數，並在 CI 設好 `SUPABASE_ENV`，避免套到 `.env.development`。`SUPABASE_PROJECT_ID` 不再單獨選定雲端專案，只決定不帶值的 `--remote` 指哪個專案。
+- 設定檔沒有 `project_id` 時，本機 container 與 volume 會改用資料夾名稱命名；升級前先 `supabase stop`，或補上 `project_id`。
+- CLI 3.1.0 起新專案的設定檔是 `supabase/config.jsonc`。舊專案不必轉；要轉時先把上面的 `[inbucket]` 改好（沒改會被拒絕），再 `supabase config convert --dry-run` 預覽，正式轉換會把原檔改名成 `config.toml.bak`。專案所有成員與 CI 的 CLI 都要 3.1.0 以上：更舊的版本會默默忽略 `config.jsonc`、改用預設值，不會報錯。
 - 完整差異見官方〈Migrating to v3〉。
 
 ### 未來 migration 的資料權限驗收
@@ -198,6 +224,17 @@ supabase functions deploy <FUNCTION_NAME>
 
 需要 GitHub Actions 時，將 scoped PAT 與 project ref 放進 GitHub Actions Secrets，分別命名為 `SUPABASE_ACCESS_TOKEN` 與 `SUPABASE_PROJECT_REF`。workflow 只應執行已審查的 migration 或 Edge Function 部署，指令要寫明 `--remote`；CLI v3 在 CI 中改雲端專案必須加 `--yes`，否則會以 `HostedMutationConsentRequiredError` 失敗，所以 `--yes` 只放在已通過審查的部署步驟。不要把 `service_role` key、database password 或 token 印到 log。
 
+scoped PAT 只給要用到的權限。每個指令需要哪些權限，寫在 `supabase <指令> --help` 最後的 PERMISSIONS 段，以當下輸出為準；2026-11-30 查到的是：
+
+| 指令 | 必要權限 |
+| :-- | :-- |
+| `supabase link` | `project_admin_read` |
+| `supabase db push --remote` | `database_write`、`database_pooling_config_read`、`projects_read`（用 `--password` 給資料庫密碼時可不需要 `database_write`） |
+| `supabase functions deploy` | `edge_functions_write`；加 `--prune` 時另需 `edge_functions_read`，沒有同時用 `--use-api` 與 `--no-verify-jwt` 時也可能需要 |
+| `supabase secrets set` | `edge_functions_secrets_write` |
+
+`supabase login` 與 `supabase whoami` 只接受 user-scoped token，所以 CI 用 project-scoped token 時，不要拿 `whoami` 當連線驗證。
+
 ## 三 Agent adapter
 
 | Agent | 共用做法 | 專屬設定 |
@@ -207,6 +244,10 @@ supabase functions deploy <FUNCTION_NAME>
 | AntiGravity | 從專案終端機執行相同 CLI 與 migration 檔 | 不新增 MCP Store 項目作為部署前提 |
 
 三者共用相同 repo 內的 `supabase/` migration／function 設定；CLI 登入狀態仍是每台電腦、每個 OS 使用者的本機憑證，不能同步或提交。
+
+三個 Agent 的環境變數設定都不要加 `SUPABASE_YES`（理由見 Phase 4）。CLI v3 會偵測自己是在 Agent 裡執行，這時不跳確認、錯誤改成 JSON；改雲端的指令沒有 `--yes` 就失敗，這是預期的閘門，交回本人在互動終端機執行，或經本人同意後再加 `--yes`。
+
+驗證（三者相同）：在該 Agent 的終端機跑 `printenv SUPABASE_YES` 沒有輸出；再到一個沒有 link 的空暫存資料夾跑 `supabase db push --remote --dry-run`，應得到一行 JSON 的 `ProjectRefNotLinkedError` 並以 1 結束，代表 CLI 認出 Agent 環境、也不會自己挑專案（還沒 link 就停在這一步，不碰雲端）。
 
 ## 驗收與撤銷
 
@@ -234,3 +275,7 @@ brew uninstall supabase
 - [資料庫 migration 部署](https://supabase.com/docs/guides/deployment/database-migrations)
 - [Edge Functions 部署](https://supabase.com/docs/guides/functions/deploy)
 - [Scoped Personal Access Tokens](https://supabase.com/docs/guides/platform/personal-access-tokens)
+- [Edge Function secrets](https://supabase.com/docs/guides/functions/secrets)
+- [Project Pausing（Free 方案自動暫停與恢復）](https://supabase.com/docs/guides/platform/free-project-pausing)
+- [方案與額度](https://supabase.com/pricing)
+- [Supabase MCP 官方 repo（hosted 版設定與 `read_only`）](https://github.com/supabase/mcp)

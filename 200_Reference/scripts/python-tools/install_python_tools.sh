@@ -1,6 +1,41 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+usage() {
+  cat <<'USAGE'
+Usage: install_python_tools.sh [--dry-run] [--help]
+
+Builds the shared Python runtime used by Codex, Claude Code and AntiGravity:
+  $PYTHON_TOOLS_HOME/teaching-file-tools/.venv  (Python 3.12, every package at its newest release)
+  $PYTHON_TOOLS_HOME/bin                       (python-tools-python and the other wrappers)
+then runs verify_python_tools.py --packages-only --smoke from the same folder.
+
+Options:
+  --dry-run   Print what would be installed, downloaded, written and moved; change nothing.
+  -h, --help  Show this help and exit without changing anything.
+
+Environment (defaults in brackets):
+  CODEX_HOME                  [~/.codex]
+  PYTHON_TOOLS_HOME           [$CODEX_HOME/python-tools]
+  UV_BIN                      [first uv found on PATH, ~/.local/bin, /opt/homebrew/bin, /usr/local/bin]
+  INSTALL_SYSTEM_TOOLS=1      macOS: brew install the OCR, PDF, FFmpeg Full, ImageMagick and cairo formulae
+  INSTALL_OFFICE_TOOLS=0      macOS: also brew install --cask libreoffice (soffice)
+  INSTALL_AUTO_EDITOR=1       download the newest official Auto-Editor binary and check its SHA-256
+  INSTALL_PLAYWRIGHT_BROWSER=0  download Playwright's headless Chromium (about 200 MB on disk)
+
+An existing venv built for another Python minor version stops the run before anything changes.
+USAGE
+}
+
+DRY_RUN=0
+for arg in "$@"; do
+  case "$arg" in
+    -h|--help) usage; exit 0 ;;
+    --dry-run) DRY_RUN=1 ;;
+    *) printf 'install_python_tools.sh: unknown option: %s\n\n' "$arg" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
 CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
 PYTHON_TOOLS_HOME="${PYTHON_TOOLS_HOME:-$CODEX_HOME/python-tools}"
 PYTHON_TOOLS_VENV="$PYTHON_TOOLS_HOME/teaching-file-tools/.venv"
@@ -8,12 +43,26 @@ UV_BIN="${UV_BIN:-}"
 INSTALL_SYSTEM_TOOLS="${INSTALL_SYSTEM_TOOLS:-1}"
 INSTALL_OFFICE_TOOLS="${INSTALL_OFFICE_TOOLS:-0}"
 INSTALL_AUTO_EDITOR="${INSTALL_AUTO_EDITOR:-1}"
-# Playwright's headless Chromium (~200 MB browser download into the Playwright cache) is opt-in,
+# Playwright's headless Chromium (about 200 MB once unpacked into the Playwright cache) is opt-in,
 # like LibreOffice: INSTALL_PLAYWRIGHT_BROWSER=1 downloads it after the pip step.
 INSTALL_PLAYWRIGHT_BROWSER="${INSTALL_PLAYWRIGHT_BROWSER:-0}"
-# Expanded with the ${arr[@]+"${arr[@]}"} guard below: under `set -u`, bash 3.2
-# (the macOS system bash) treats an empty array expansion as an unbound variable.
-EXTRA_PIP_PACKAGES=()
+# Python 3.12 is a compatibility ceiling, not a version pin: several teaching/media packages
+# do not yet ship wheels for the newest system Python. All packages below install latest.
+PYTHON_SERIES="3.12"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+VERIFY_SCRIPT="$SCRIPT_DIR/verify_python_tools.py"
+
+BREW_FORMULAE=(tesseract tesseract-lang ghostscript poppler ffmpeg-full imagemagick cairo)
+PIP_PACKAGES=(
+  python-docx docxcompose openpyxl xlsxwriter pandas python-pptx
+  pypdf PyMuPDF pdfplumber pdf2image reportlab fpdf2 pillow matplotlib
+  qrcode 'markitdown[pdf,docx,pptx,xlsx]' ocrmypdf docx2pdf edge-tts 'yt-dlp[default]' youtube-transcript-api
+  groq elevenlabs opencc-python-reimplemented opencv-python-headless playwright cairosvg sympy
+)
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) PIP_PACKAGES+=(pywin32) ;;
+esac
+VENV_COMMAND_WRAPPERS=(edge-tts markitdown ocrmypdf yt-dlp)
 
 log() {
   printf '[python-tools] %s\n' "$*"
@@ -22,6 +71,206 @@ log() {
 is_macos() {
   [ "$(uname -s)" = "Darwin" ]
 }
+
+# Minor series ("3.12") recorded in the venv's pyvenv.cfg; empty when there is no pyvenv.cfg.
+venv_python_series() {
+  cfg="$PYTHON_TOOLS_VENV/pyvenv.cfg"
+  [ -f "$cfg" ] || return 0
+  awk -F'=' '/^[[:space:]]*(version_info|version)[[:space:]]*=/ {
+    gsub(/[[:space:]]/, "", $2); split($2, part, "."); print part[1] "." part[2]; exit
+  }' "$cfg"
+}
+
+# uv venv --allow-existing rewrites pyvenv.cfg and bin/python for the new interpreter but keeps
+# the old lib/pythonX.Y tree, so a venv from another minor version would end up mixed.
+# Reads pyvenv.cfg only, so a venv whose base Python was removed can still be repaired in place.
+check_existing_venv() {
+  VENV_STATE="create"
+  [ -e "$PYTHON_TOOLS_VENV" ] || return 0
+  series="$(venv_python_series)"
+  if [ -z "$series" ]; then
+    if [ -d "$PYTHON_TOOLS_VENV" ] && [ -z "$(ls -A "$PYTHON_TOOLS_VENV")" ]; then
+      return 0
+    fi
+    printf 'Stop: %s exists but has no pyvenv.cfg naming a Python version, so it is not a usable virtual environment.\nNothing was changed. Move it to the Trash or elsewhere, then rerun.\n' "$PYTHON_TOOLS_VENV" >&2
+    return 1
+  fi
+  if [ "$series" != "$PYTHON_SERIES" ]; then
+    printf 'Stop: the existing venv %s was built for Python %s, not %s.\nNothing was changed. Move that .venv to the Trash, then rerun to rebuild it.\n' "$PYTHON_TOOLS_VENV" "$series" "$PYTHON_SERIES" >&2
+    return 1
+  fi
+  VENV_STATE="reuse"
+}
+
+find_uv() {
+  if [ -n "$UV_BIN" ]; then
+    printf '%s\n' "$UV_BIN"
+    return 0
+  fi
+  if command -v uv >/dev/null 2>&1; then
+    command -v uv
+    return 0
+  fi
+  # ~/.local/bin is where the official standalone uv installer puts it; a terminal opened
+  # before that install may not have it on PATH yet.
+  for candidate in "$HOME/.local/bin/uv" /opt/homebrew/bin/uv /usr/local/bin/uv; do
+    if [ -x "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 0
+}
+
+# Physical path of a directory (symlinks resolved); empty when it does not exist.
+physical_dir() {
+  (cd "$1" 2>/dev/null && pwd -P) || true
+}
+
+LEGACY_CLAIMED=" "
+
+# Move an old skill runtime folder to $CODEX_HOME/<name> unless that destination exists.
+# In plan mode a destination claimed by an earlier move counts as taken, so the plan
+# matches what the real run does when two old copies of the same runtime exist.
+legacy_dir() {
+  mode="$1"; src="$2"; name="$3"; dest="$CODEX_HOME/$name"
+  if [ ! -d "$src" ] || [ -L "$src" ]; then
+    return 0
+  fi
+  case "$LEGACY_CLAIMED" in
+    *" $name "*) taken=1 ;;
+    *) if [ -e "$dest" ]; then taken=1; else taken=0; fi ;;
+  esac
+  if [ "$taken" = "1" ]; then
+    printf 'keep %s (%s already exists; compare the two and remove the older one yourself)\n' "$src" "$dest"
+    return 0
+  fi
+  LEGACY_CLAIMED="$LEGACY_CLAIMED$name "
+  if [ "$mode" = "plan" ]; then
+    printf 'move %s -> %s\n' "$src" "$dest"
+  else
+    mkdir -p "$CODEX_HOME"
+    mv "$src" "$dest"
+  fi
+}
+
+# Drop an old compatibility symlink only when it points at $CODEX_HOME/<name> or at nothing.
+# A link to some other real install is left alone: removing it would cut the tool off.
+legacy_link() {
+  mode="$1"; link="$2"; name="$3"; dest="$CODEX_HOME/$name"
+  if [ ! -L "$link" ]; then
+    return 0
+  fi
+  target="$(physical_dir "$link")"
+  if [ ! -e "$link" ] || { [ -n "$target" ] && [ "$target" = "$(physical_dir "$dest")" ]; }; then
+    if [ "$mode" = "plan" ]; then
+      printf 'remove symlink %s (it points to %s or nowhere)\n' "$link" "$dest"
+    else
+      # rm on a symlink deletes only the link, never the folder it points to; the check above
+      # guarantees that folder is $CODEX_HOME/<name> itself, or that the link is dangling.
+      rm "$link"
+    fi
+    return 0
+  fi
+  printf 'leave symlink %s: it points to %s, not %s. Move that folder to %s yourself, then rerun.\n' \
+    "$link" "$(readlink "$link")" "$dest" "$dest"
+}
+
+# Same order as the original moves: each runtime's old home folder first, then its symlink.
+migrate_legacy_runtimes() {
+  mode="$1"
+  LEGACY_CLAIMED=" "
+  legacy_dir "$mode" "$HOME/.audio-to-md" audio-to-md
+  legacy_link "$mode" "$HOME/.audio-to-md" audio-to-md
+  legacy_dir "$mode" "$PYTHON_TOOLS_HOME/audio-to-md" audio-to-md
+  legacy_dir "$mode" "$PYTHON_TOOLS_HOME/voxcpm2-voice-cloner" voxcpm2-voice-cloner
+  legacy_dir "$mode" "$HOME/.doc-to-md" doc-to-md
+  legacy_link "$mode" "$HOME/.doc-to-md" doc-to-md
+  legacy_dir "$mode" "$HOME/.vlm-to-md" vlm-to-md
+  legacy_link "$mode" "$HOME/.vlm-to-md" vlm-to-md
+}
+
+# Homebrew's ffmpeg-full is keg-only, so its bin folder is never on PATH; the prefix differs
+# between Apple Silicon (/opt/homebrew) and Intel (/usr/local) Homebrew. Empty when not installed.
+ffmpeg_full_bin() {
+  brew_prefix=""
+  if command -v brew >/dev/null 2>&1; then
+    brew_prefix="$(brew --prefix ffmpeg-full 2>/dev/null || true)"
+  fi
+  for dir in ${brew_prefix:+"$brew_prefix/bin"} /opt/homebrew/opt/ffmpeg-full/bin /usr/local/opt/ffmpeg-full/bin; do
+    if [ -x "$dir/ffmpeg" ] && [ -x "$dir/ffprobe" ]; then
+      printf '%s\n' "$dir"
+      return 0
+    fi
+  done
+  return 0
+}
+
+print_plan() {
+  echo "Dry run: nothing is installed, downloaded, written or moved."
+  echo "Runtime home:  $PYTHON_TOOLS_HOME"
+  echo "Venv:          $PYTHON_TOOLS_VENV (Python $PYTHON_SERIES; $VENV_STATE)"
+  found_uv="$(find_uv)"
+  if [ -n "$found_uv" ]; then
+    echo "uv:            $found_uv"
+  elif is_macos && command -v brew >/dev/null 2>&1; then
+    echo "uv:            not found; would run: brew install uv"
+  else
+    echo "uv:            not found; the real run stops and asks you to install uv first"
+  fi
+  if [ "$INSTALL_SYSTEM_TOOLS" = "1" ] && is_macos; then
+    echo "Homebrew:      brew install ${BREW_FORMULAE[*]}"
+    if [ "$INSTALL_OFFICE_TOOLS" = "1" ]; then
+      echo "Homebrew cask: brew install --cask libreoffice"
+    fi
+  elif [ "$INSTALL_SYSTEM_TOOLS" = "1" ]; then
+    echo "Homebrew:      skipped (system tools are installed on macOS only)"
+  else
+    echo "Homebrew:      skipped (INSTALL_SYSTEM_TOOLS=$INSTALL_SYSTEM_TOOLS)"
+  fi
+  if [ "$INSTALL_AUTO_EDITOR" = "1" ]; then
+    echo "Auto-Editor:   newest GitHub release binary, checked against its published SHA-256"
+  else
+    echo "Auto-Editor:   skipped (INSTALL_AUTO_EDITOR=$INSTALL_AUTO_EDITOR)"
+  fi
+  echo "uv pip install --upgrade: ${PIP_PACKAGES[*]}"
+  if [ "$INSTALL_PLAYWRIGHT_BROWSER" = "1" ]; then
+    echo "Playwright:    python -m playwright install chromium-headless-shell"
+  else
+    echo "Playwright:    browser not downloaded (INSTALL_PLAYWRIGHT_BROWSER=$INSTALL_PLAYWRIGHT_BROWSER)"
+  fi
+  wrappers="python-tools-python ${VENV_COMMAND_WRAPPERS[*]}"
+  if [ "$INSTALL_AUTO_EDITOR" = "1" ] || [ -x "$PYTHON_TOOLS_HOME/bin/auto-editor" ]; then
+    wrappers="$wrappers auto-editor"
+  fi
+  echo "Wrappers:      $PYTHON_TOOLS_HOME/bin: $wrappers, plus wrappers for skill runtimes that exist"
+  ffmpeg_dir="$(ffmpeg_full_bin)"
+  if [ -n "$ffmpeg_dir" ]; then
+    echo "FFmpeg Full:   ffmpeg and ffprobe wrappers -> $ffmpeg_dir"
+  elif [ "$INSTALL_SYSTEM_TOOLS" = "1" ] && is_macos; then
+    echo "FFmpeg Full:   ffmpeg and ffprobe wrappers after brew installs ffmpeg-full"
+  else
+    echo "FFmpeg Full:   not found; no ffmpeg/ffprobe wrappers will be written"
+  fi
+  moves="$(migrate_legacy_runtimes plan)"
+  if [ -n "$moves" ]; then
+    echo "Legacy runtimes:"
+    printf '%s\n' "$moves" | sed 's/^/  /'
+  fi
+  if [ -f "$VERIFY_SCRIPT" ]; then
+    echo "Verify:        python-tools-python $VERIFY_SCRIPT --packages-only --smoke"
+  else
+    echo "Verify:        import check only ($VERIFY_SCRIPT not found next to this installer)"
+  fi
+}
+
+# Read-only and first: a mismatched venv stops the run before Homebrew or uv change anything.
+check_existing_venv
+
+if [ "$DRY_RUN" = "1" ]; then
+  print_plan
+  exit 0
+fi
 
 install_macos_system_tools() {
   if ! is_macos; then
@@ -33,8 +282,8 @@ install_macos_system_tools() {
     exit 1
   fi
 
-  log "installing macOS system tools: tesseract, language data, ghostscript, poppler, ffmpeg-full, ImageMagick, cairo"
-  brew install tesseract tesseract-lang ghostscript poppler ffmpeg-full imagemagick cairo
+  log "installing macOS system tools: ${BREW_FORMULAE[*]}"
+  brew install "${BREW_FORMULAE[@]}"
 
   if [ "$INSTALL_OFFICE_TOOLS" = "1" ]; then
     log "installing LibreOffice for soffice/docx conversion support"
@@ -46,30 +295,35 @@ if [ "$INSTALL_SYSTEM_TOOLS" = "1" ]; then
   install_macos_system_tools
 fi
 
+UV_BIN="$(find_uv)"
 if [ -z "$UV_BIN" ]; then
-  if command -v uv >/dev/null 2>&1; then
-    UV_BIN="$(command -v uv)"
-  elif [ -x /opt/homebrew/bin/uv ]; then
-    UV_BIN=/opt/homebrew/bin/uv
-  elif is_macos && command -v brew >/dev/null 2>&1; then
+  if is_macos && command -v brew >/dev/null 2>&1; then
     log "uv not found; installing uv with Homebrew"
     brew install uv
-    UV_BIN="$(command -v uv)"
+    UV_BIN="$(command -v uv || true)"
+    if [ -z "$UV_BIN" ] && [ -x "$(brew --prefix)/bin/uv" ]; then
+      UV_BIN="$(brew --prefix)/bin/uv"
+    fi
+    if [ -z "$UV_BIN" ]; then
+      echo "uv was installed, but this shell cannot find it. Open a new terminal or Agent conversation, then rerun." >&2
+      exit 1
+    fi
   else
     echo "uv is required. Install uv first, then rerun this script." >&2
     exit 1
   fi
 fi
+log "uv: $UV_BIN"
 
 mkdir -p "$PYTHON_TOOLS_HOME/bin" "$PYTHON_TOOLS_HOME/matplotlib-cache"
 
-# Python 3.12 is a compatibility ceiling, not a version pin: several teaching/media packages
-# do not yet ship wheels for the newest system Python. All packages below install latest.
-# --allow-existing reuses the venv instead of failing; uv refuses to recreate one.
-"$UV_BIN" venv --allow-existing --python 3.12 "$PYTHON_TOOLS_VENV"
+# --allow-existing reuses the venv instead of failing; uv refuses to recreate one without --clear.
+# check_existing_venv above already stopped the run if that venv belongs to another Python.
+"$UV_BIN" venv --allow-existing --python "$PYTHON_SERIES" "$PYTHON_TOOLS_VENV"
 
 # Resolve the newest stable GitHub release asset and its SHA-256 digest at install time.
-# Prints "<download-url> <sha256>"; refuses to continue when GitHub publishes no digest.
+# Prints "<download-url> <sha256> <tag>"; fails (non-zero) when the API cannot be read, the
+# asset is missing, or GitHub publishes no digest.
 github_latest_asset() {
   repo="$1"
   asset="$2"
@@ -79,7 +333,10 @@ github_latest_asset() {
     | "$PYTHON_TOOLS_VENV/bin/python" -c '
 import json, sys
 asset = sys.argv[1]
-release = json.load(sys.stdin)
+try:
+    release = json.load(sys.stdin)
+except ValueError:
+    sys.exit("could not read the GitHub release API (rate limit or network?)")
 for item in release.get("assets", []):
     if item.get("name") == asset:
         digest = (item.get("digest") or "").removeprefix("sha256:")
@@ -102,19 +359,24 @@ install_auto_editor() {
     Linux/x86_64) asset="auto-editor-linux-x86_64" ;;
     *)
       log "No official Auto-Editor binary for $os/$arch; install the official release manually."
-      return
+      return 0
       ;;
   esac
 
-  read -r url digest tag < <(github_latest_asset "WyattBlue/auto-editor" "$asset")
+  # Called from an `if`, where set -e is off, so every step checks its own result.
+  release_info="$(github_latest_asset "WyattBlue/auto-editor" "$asset")" || return 1
+  read -r url digest tag <<< "$release_info"
+  if [ -z "$url" ] || [ -z "$digest" ]; then
+    return 1
+  fi
   log "Auto-Editor latest release: $tag"
   target="$PYTHON_TOOLS_HOME/bin/auto-editor"
   # The installed binary is the release asset itself, so a matching digest means it is current.
   if [ -f "$target" ] && [ "$(sha256_of "$target")" = "$digest" ]; then
     log "Auto-Editor $tag already installed; skipping download"
-    return
+    return 0
   fi
-  temp_dir="$(mktemp -d)"
+  temp_dir="$(mktemp -d)" || return 1
   archive="$temp_dir/$asset"
   # Slow or flaky mirrors reset the connection mid-transfer; resume instead of starting over.
   attempt=1
@@ -133,7 +395,10 @@ install_auto_editor() {
     log "Auto-Editor SHA-256 mismatch; refusing to install"
     return 1
   fi
-  install -m 755 "$archive" "$target"
+  if ! install -m 755 "$archive" "$target"; then
+    rm -rf "$temp_dir"
+    return 1
+  fi
   rm -rf "$temp_dir"
 }
 
@@ -145,23 +410,17 @@ sha256_of() {
   fi
 }
 
+# A GitHub API limit or network hiccup must not stop the Python packages from installing;
+# the run carries on and ends with exit code 1 so the skipped Auto-Editor is not missed.
+AUTO_EDITOR_FAILED=0
 if [ "$INSTALL_AUTO_EDITOR" = "1" ]; then
-  install_auto_editor
+  if ! install_auto_editor; then
+    AUTO_EDITOR_FAILED=1
+    log "Auto-Editor skipped: the GitHub release lookup, download or SHA-256 check failed; continuing with the Python packages"
+  fi
 fi
 
-case "$(uname -s)" in
-  MINGW*|MSYS*|CYGWIN*)
-    EXTRA_PIP_PACKAGES+=(pywin32)
-    ;;
-esac
-
-"$UV_BIN" pip install --upgrade \
-  --python "$PYTHON_TOOLS_VENV/bin/python" \
-  python-docx docxcompose openpyxl xlsxwriter pandas python-pptx \
-  pypdf PyMuPDF pdfplumber pdf2image reportlab fpdf2 pillow matplotlib \
-  qrcode 'markitdown[pdf,docx,pptx,xlsx]' ocrmypdf docx2pdf edge-tts 'yt-dlp[default]' youtube-transcript-api \
-  groq elevenlabs opencc-python-reimplemented opencv-python-headless playwright cairosvg sympy \
-  ${EXTRA_PIP_PACKAGES[@]+"${EXTRA_PIP_PACKAGES[@]}"}
+"$UV_BIN" pip install --upgrade --python "$PYTHON_TOOLS_VENV/bin/python" "${PIP_PACKAGES[@]}"
 
 if [ "$INSTALL_PLAYWRIGHT_BROWSER" = "1" ]; then
   log "installing Playwright headless Chromium for HTML frame capture"
@@ -194,54 +453,25 @@ SH
   chmod +x "$PYTHON_TOOLS_HOME/bin/$command_name"
 }
 
-for command_name in edge-tts markitdown ocrmypdf yt-dlp; do
+for command_name in "${VENV_COMMAND_WRAPPERS[@]}"; do
   write_venv_command_wrapper "$command_name"
 done
 
-if [ -x /opt/homebrew/opt/ffmpeg-full/bin/ffmpeg ]; then
+FFMPEG_FULL_BIN="$(ffmpeg_full_bin)"
+if [ -n "$FFMPEG_FULL_BIN" ]; then
   for command_name in ffmpeg ffprobe; do
     cat > "$PYTHON_TOOLS_HOME/bin/$command_name" <<SH
 #!/usr/bin/env bash
 set -euo pipefail
-exec "/opt/homebrew/opt/ffmpeg-full/bin/$command_name" "\$@"
+exec "$FFMPEG_FULL_BIN/$command_name" "\$@"
 SH
     chmod +x "$PYTHON_TOOLS_HOME/bin/$command_name"
   done
+elif [ "$INSTALL_SYSTEM_TOOLS" = "1" ] && is_macos; then
+  log "ffmpeg-full not found after the Homebrew step; ffmpeg/ffprobe wrappers were not written"
 fi
 
-if [ -d "$HOME/.audio-to-md" ] && [ ! -L "$HOME/.audio-to-md" ]; then
-  if [ ! -e "$CODEX_HOME/audio-to-md" ]; then
-    mv "$HOME/.audio-to-md" "$CODEX_HOME/audio-to-md"
-  fi
-fi
-if [ -L "$HOME/.audio-to-md" ]; then
-  rm "$HOME/.audio-to-md"
-fi
-if [ -d "$PYTHON_TOOLS_HOME/audio-to-md" ] && [ ! -e "$CODEX_HOME/audio-to-md" ]; then
-  mv "$PYTHON_TOOLS_HOME/audio-to-md" "$CODEX_HOME/audio-to-md"
-fi
-
-if [ -d "$PYTHON_TOOLS_HOME/voxcpm2-voice-cloner" ] && [ ! -e "$CODEX_HOME/voxcpm2-voice-cloner" ]; then
-  mv "$PYTHON_TOOLS_HOME/voxcpm2-voice-cloner" "$CODEX_HOME/voxcpm2-voice-cloner"
-fi
-
-if [ -d "$HOME/.doc-to-md" ] && [ ! -L "$HOME/.doc-to-md" ]; then
-  if [ ! -e "$CODEX_HOME/doc-to-md" ]; then
-    mv "$HOME/.doc-to-md" "$CODEX_HOME/doc-to-md"
-  fi
-fi
-if [ -L "$HOME/.doc-to-md" ]; then
-  rm "$HOME/.doc-to-md"
-fi
-
-if [ -d "$HOME/.vlm-to-md" ] && [ ! -L "$HOME/.vlm-to-md" ]; then
-  if [ ! -e "$CODEX_HOME/vlm-to-md" ]; then
-    mv "$HOME/.vlm-to-md" "$CODEX_HOME/vlm-to-md"
-  fi
-fi
-if [ -L "$HOME/.vlm-to-md" ]; then
-  rm "$HOME/.vlm-to-md"
-fi
+migrate_legacy_runtimes apply
 
 if [ -d "$CODEX_HOME/audio-to-md" ]; then
   cat > "$PYTHON_TOOLS_HOME/bin/audio-to-md" <<SH
@@ -303,7 +533,19 @@ SH
   chmod +x "$PYTHON_TOOLS_HOME/bin/vlm-to-md"
 fi
 
-"$PYTHON_TOOLS_HOME/bin/python-tools-python" -c "import docx, docxcompose, openpyxl, xlsxwriter, pandas, pptx, pypdf, pymupdf, pdfplumber, pdf2image, reportlab, fpdf, PIL, matplotlib, qrcode, markitdown, mammoth, ocrmypdf; import edge_tts, yt_dlp, youtube_transcript_api, groq, elevenlabs, opencc, cv2, playwright; print('python teaching and video adapter tools ok')"
+# Import checks alone miss converters that load but cannot read a file, so when the verifier
+# sits next to this installer it also builds DOCX/XLSX/PPTX/PDF offline and reads them back.
+if [ -f "$VERIFY_SCRIPT" ]; then
+  log "verifying packages and running the offline document smoke test"
+  if ! PYTHON_TOOLS_HOME="$PYTHON_TOOLS_HOME" "$PYTHON_TOOLS_HOME/bin/python-tools-python" \
+      "$VERIFY_SCRIPT" --packages-only --smoke; then
+    printf 'Verification failed (see the FAIL lines above). The runtime and wrappers are in place.\nRerun this installer once to pick up fixed dependency releases; if it still fails, report the original error instead of trying other installs.\n' >&2
+    exit 1
+  fi
+else
+  log "verify_python_tools.py is not next to this installer; checking imports only (keep both scripts in one folder to also run the document smoke test)"
+  "$PYTHON_TOOLS_HOME/bin/python-tools-python" -c "import docx, docxcompose, openpyxl, xlsxwriter, pandas, pptx, pypdf, pymupdf, pdfplumber, pdf2image, reportlab, fpdf, PIL, matplotlib, qrcode, markitdown, mammoth, ocrmypdf; import edge_tts, yt_dlp, youtube_transcript_api, groq, elevenlabs, opencc, cv2, playwright, sympy; print('python teaching and video adapter tools ok')"
+fi
 
 echo "Python tools installed at: $PYTHON_TOOLS_HOME"
 echo "Shared command directory: $PYTHON_TOOLS_HOME/bin"
@@ -312,4 +554,8 @@ if [ -L "$HOME/.local/share/agent-tools/python-tools" ]; then
   echo "  . \"$HOME/.config/agent-tools/python-tools.env\""
 else
   echo "Next: run LazyPack Item 16 to create the Codex/Claude/AntiGravity bridge and shell loader."
+fi
+if [ "$AUTO_EDITOR_FAILED" = "1" ]; then
+  printf 'Done, except Auto-Editor: it was not installed or updated (see the log above). Rerun later; an older auto-editor, if present, was kept.\n' >&2
+  exit 1
 fi

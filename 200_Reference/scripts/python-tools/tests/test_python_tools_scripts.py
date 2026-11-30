@@ -1,0 +1,547 @@
+"""Tests for the Item 34 installer and verifier.
+
+Run with the shared runtime so the document smoke tests are not skipped:
+  PYTHONDONTWRITEBYTECODE=1 python-tools-python -m unittest discover -s 200_Reference/scripts/python-tools/tests
+Plain python3 also works; tests that need the document packages are skipped there.
+
+The installer is only ever run with --help, --dry-run, or against stub `brew`/`uv`/`curl`
+commands in a temporary HOME, so no test installs, downloads or touches the real runtime.
+"""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+INSTALLER = HERE.parent / "install_python_tools.sh"
+VERIFIER = HERE.parent / "verify_python_tools.py"
+
+
+def load_verifier():
+    spec = importlib.util.spec_from_file_location("verify_python_tools_under_test", VERIFIER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+verify = load_verifier()
+
+
+def have_document_packages() -> bool:
+    try:
+        for name in ("matplotlib", "pymupdf", "qrcode", "docx", "openpyxl", "pptx", "pypdf", "reportlab", "PIL"):
+            __import__(name)
+    except Exception:
+        return False
+    return True
+
+
+STUB = """#!/bin/sh
+echo "{name} $*" >> "{log}"
+{tail}
+"""
+
+
+class InstallerSandbox:
+    """Temporary HOME, runtime folder and stub commands that log every call."""
+
+    def __init__(self, uv_tail: str = "exit 0"):
+        self.root = Path(tempfile.mkdtemp(prefix="item34-installer-"))
+        self.home = self.root / "home"
+        self.home.mkdir()
+        self.codex_home = self.home / ".codex"
+        self.runtime = self.codex_home / "python-tools"
+        self.venv = self.runtime / "teaching-file-tools" / ".venv"
+        self.stub_dir = self.root / "stubs"
+        self.stub_dir.mkdir()
+        self.log = self.root / "calls.log"
+        self.log.write_text("", encoding="utf-8")
+        for name, tail in (("brew", "exit 0"), ("curl", "exit 9"), ("uv", uv_tail)):
+            path = self.stub_dir / name
+            path.write_text(STUB.format(name=name, log=self.log, tail=tail), encoding="utf-8")
+            path.chmod(path.stat().st_mode | stat.S_IXUSR)
+
+    def run(self, *args: str, shell: str = "/bin/bash", **env_overrides: str) -> subprocess.CompletedProcess:
+        env = {
+            "HOME": str(self.home),
+            "PATH": f"{self.stub_dir}:/usr/bin:/bin",
+            "CODEX_HOME": str(self.codex_home),
+            "LANG": "C",
+        }
+        env.update(env_overrides)
+        return subprocess.run([shell, str(INSTALLER), *args], env=env, capture_output=True, text=True, timeout=60)
+
+    def calls(self) -> list[str]:
+        return [line for line in self.log.read_text(encoding="utf-8").splitlines() if line]
+
+    def changing_calls(self) -> list[str]:
+        # `brew --prefix <formula>` only reads where a formula lives; everything else could change state.
+        return [line for line in self.calls() if not line.startswith("brew --prefix")]
+
+    def write_stub(self, name: str, body: str) -> None:
+        path = self.stub_dir / name
+        path.write_text(f'#!/bin/sh\necho "{name} $*" >> "{self.log}"\n{body}\n', encoding="utf-8")
+        path.chmod(0o755)
+
+    def write_pyvenv(self, line: str) -> None:
+        self.venv.mkdir(parents=True)
+        (self.venv / "pyvenv.cfg").write_text(f"home = /nowhere\n{line}\ninclude-system-site-packages = false\n", encoding="utf-8")
+
+    def cleanup(self) -> None:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+
+SHELLS = [s for s in dict.fromkeys(["/bin/bash", shutil.which("bash")]) if s and os.access(s, os.X_OK)]
+
+
+class InstallerTests(unittest.TestCase):
+    def setUp(self):
+        self.box = InstallerSandbox()
+        self.addCleanup(self.box.cleanup)
+
+    def test_help_exits_without_side_effects(self):
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                result = self.box.run("--help", shell=shell)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("Usage: install_python_tools.sh", result.stdout)
+                self.assertEqual(self.box.calls(), [])
+                self.assertEqual(list(self.box.home.iterdir()), [])
+
+    def test_unknown_option_exits_2_without_side_effects(self):
+        result = self.box.run("--yes")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unknown option: --yes", result.stderr)
+        self.assertEqual(self.box.calls(), [])
+        self.assertEqual(list(self.box.home.iterdir()), [])
+
+    def test_dry_run_prints_plan_and_changes_nothing(self):
+        (self.box.home / ".doc-to-md").mkdir()
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                result = self.box.run("--dry-run", shell=shell)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("Dry run: nothing is installed", result.stdout)
+                self.assertIn("(Python 3.12; create)", result.stdout)
+                self.assertIn("sympy", result.stdout)
+                self.assertIn("markitdown[pdf,docx,pptx,xlsx]", result.stdout)
+                self.assertIn(f"move {self.box.home / '.doc-to-md'} -> {self.box.codex_home / 'doc-to-md'}", result.stdout)
+                self.assertIn("--packages-only --smoke", result.stdout)
+                if sys.platform == "darwin":
+                    self.assertIn("brew install tesseract tesseract-lang ghostscript poppler ffmpeg-full imagemagick cairo", result.stdout)
+                self.assertEqual(self.box.changing_calls(), [])
+                self.assertFalse(self.box.codex_home.exists())
+                self.assertTrue((self.box.home / ".doc-to-md").is_dir())
+
+    def test_dry_run_reports_reuse_for_matching_venv(self):
+        self.box.write_pyvenv("version_info = 3.12")
+        result = self.box.run("--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("(Python 3.12; reuse)", result.stdout)
+
+    def test_venv_from_other_python_stops_before_brew_or_uv(self):
+        self.box.write_pyvenv("version_info = 3.14.1")
+        for args in ((), ("--dry-run",)):
+            with self.subTest(args=args):
+                result = self.box.run(*args, INSTALL_SYSTEM_TOOLS="1", UV_BIN=str(self.box.stub_dir / "uv"))
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("built for Python 3.14, not 3.12", result.stderr)
+                self.assertIn("Nothing was changed", result.stderr)
+                self.assertEqual(self.box.calls(), [])
+                self.assertFalse((self.box.runtime / "bin").exists())
+                self.assertTrue((self.box.venv / "pyvenv.cfg").is_file())
+
+    def test_folder_without_pyvenv_cfg_stops(self):
+        self.box.venv.mkdir(parents=True)
+        (self.box.venv / "notes.txt").write_text("keep me", encoding="utf-8")
+        result = self.box.run(INSTALL_SYSTEM_TOOLS="0", UV_BIN=str(self.box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no pyvenv.cfg", result.stderr)
+        self.assertEqual(self.box.calls(), [])
+        self.assertEqual((self.box.venv / "notes.txt").read_text(encoding="utf-8"), "keep me")
+
+    def test_matching_venv_reaches_uv_with_full_package_list(self):
+        box = InstallerSandbox(uv_tail='case "$1" in pip) exit 7 ;; esac\nexit 0')
+        self.addCleanup(box.cleanup)
+        for cfg_line in ("version_info = 3.12", "version = 3.12.9"):
+            with self.subTest(cfg=cfg_line):
+                shutil.rmtree(box.codex_home, ignore_errors=True)
+                box.log.write_text("", encoding="utf-8")
+                box.write_pyvenv(cfg_line)
+                result = box.run(INSTALL_SYSTEM_TOOLS="0", INSTALL_AUTO_EDITOR="0", UV_BIN=str(box.stub_dir / "uv"))
+                # The stub uv fails `pip install`, so set -e stops right after it.
+                self.assertEqual(result.returncode, 7, result.stderr)
+                calls = box.calls()
+                self.assertEqual(calls[0], f"uv venv --allow-existing --python 3.12 {box.venv}")
+                self.assertTrue(calls[1].startswith(f"uv pip install --upgrade --python {box.venv}/bin/python "))
+                for package in ("python-docx", "PyMuPDF", "markitdown[pdf,docx,pptx,xlsx]", "yt-dlp[default]", "cairosvg", "sympy"):
+                    self.assertIn(f" {package}", calls[1])
+                self.assertFalse(any(call.startswith(("brew", "curl")) for call in box.changing_calls()))
+
+    def _installer_with_fake_venv_python(self, python_exit: int) -> InstallerSandbox:
+        # The stub uv creates a venv whose `python` only logs its arguments, so the run reaches
+        # the wrappers and the final verification without installing anything.
+        box = InstallerSandbox()
+        self.addCleanup(box.cleanup)
+        (box.stub_dir / "uv").write_text(
+            "#!/bin/sh\n"
+            f'echo "uv $*" >> "{box.log}"\n'
+            'if [ "$1" = venv ]; then\n'
+            '  mkdir -p "$5/bin"\n'
+            f"  printf '#!/bin/sh\\necho \"venvpython $*\" >> \"{box.log}\"\\nexit {python_exit}\\n' > \"$5/bin/python\"\n"
+            '  chmod +x "$5/bin/python"\n'
+            "fi\n"
+            "exit 0\n",
+            encoding="utf-8",
+        )
+        return box
+
+    def test_install_ends_with_packages_only_smoke(self):
+        box = self._installer_with_fake_venv_python(0)
+        result = box.run(INSTALL_SYSTEM_TOOLS="0", INSTALL_AUTO_EDITOR="0", UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"venvpython {INSTALLER.parent / 'verify_python_tools.py'} --packages-only --smoke", box.calls())
+        self.assertIn("Python tools installed at:", result.stdout)
+        wrapper = box.runtime / "bin" / "python-tools-python"
+        self.assertTrue(os.access(wrapper, os.X_OK))
+
+    def test_failed_smoke_fails_the_install(self):
+        box = self._installer_with_fake_venv_python(1)
+        result = box.run(INSTALL_SYSTEM_TOOLS="0", INSTALL_AUTO_EDITOR="0", UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Verification failed", result.stderr)
+        self.assertNotIn("Python tools installed at:", result.stdout)
+
+    def test_installer_without_verifier_falls_back_to_imports(self):
+        box = self._installer_with_fake_venv_python(0)
+        lone = box.root / "lone"
+        lone.mkdir()
+        shutil.copy2(INSTALLER, lone / INSTALLER.name)
+        env = {"HOME": str(box.home), "PATH": f"{box.stub_dir}:/usr/bin:/bin", "CODEX_HOME": str(box.codex_home),
+               "INSTALL_SYSTEM_TOOLS": "0", "INSTALL_AUTO_EDITOR": "0", "UV_BIN": str(box.stub_dir / "uv")}
+        result = subprocess.run(["/bin/bash", str(lone / INSTALLER.name)], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("checking imports only", result.stdout)
+        self.assertTrue(any(call.startswith("venvpython -c import docx") for call in box.calls()))
+
+    def test_github_api_failure_skips_auto_editor_but_installs_packages(self):
+        # Review item 14: a failed release lookup used to abort the run before `uv pip install`.
+        box = self._installer_with_fake_venv_python(0)
+        result = box.run(INSTALL_SYSTEM_TOOLS="0", INSTALL_AUTO_EDITOR="1", UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        calls = box.calls()
+        self.assertTrue(any(call.startswith("curl ") for call in calls))
+        self.assertTrue(any(call.startswith("uv pip install --upgrade") for call in calls))
+        self.assertIn(f"venvpython {INSTALLER.parent / 'verify_python_tools.py'} --packages-only --smoke", calls)
+        self.assertIn("Auto-Editor skipped", result.stdout)
+        self.assertIn("Python tools installed at:", result.stdout)
+        self.assertIn("Done, except Auto-Editor", result.stderr)
+        self.assertFalse((box.runtime / "bin" / "auto-editor").exists())
+
+    def _fake_ffmpeg_prefix(self, box: InstallerSandbox) -> Path:
+        prefix = box.root / "cellar" / "ffmpeg-full"
+        (prefix / "bin").mkdir(parents=True)
+        for name in ("ffmpeg", "ffprobe"):
+            tool = prefix / "bin" / name
+            tool.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            tool.chmod(0o755)
+        box.write_stub("brew", f'if [ "$1" = --prefix ] && [ "$2" = ffmpeg-full ]; then echo "{prefix}"; fi\nexit 0')
+        return prefix
+
+    def test_ffmpeg_wrappers_follow_brew_prefix(self):
+        # Review item 15: the keg-only ffmpeg-full lives under whatever prefix Homebrew reports.
+        box = self._installer_with_fake_venv_python(0)
+        prefix = self._fake_ffmpeg_prefix(box)
+        plan = box.run("--dry-run", INSTALL_SYSTEM_TOOLS="0", INSTALL_AUTO_EDITOR="0")
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertIn(f"ffmpeg and ffprobe wrappers -> {prefix}/bin", plan.stdout)
+        self.assertNotIn("auto-editor", plan.stdout.split("Wrappers:", 1)[1].splitlines()[0])
+        result = box.run(INSTALL_SYSTEM_TOOLS="0", INSTALL_AUTO_EDITOR="0", UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name in ("ffmpeg", "ffprobe"):
+            self.assertIn(f'exec "{prefix}/bin/{name}"', (box.runtime / "bin" / name).read_text(encoding="utf-8"))
+
+    def test_dry_run_lists_one_move_per_destination(self):
+        # Review item 16: two old audio-to-md copies; only the first can move, as in the real run.
+        (self.box.home / ".audio-to-md").mkdir()
+        (self.box.runtime / "audio-to-md").mkdir(parents=True)
+        result = self.box.run("--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        dest = self.box.codex_home / "audio-to-md"
+        self.assertEqual(result.stdout.count(f"-> {dest}"), 1)
+        self.assertIn(f"move {self.box.home / '.audio-to-md'} -> {dest}", result.stdout)
+        self.assertIn(f"keep {self.box.runtime / 'audio-to-md'} ({dest} already exists", result.stdout)
+
+    def test_real_run_matches_dry_run_for_two_copies(self):
+        box = self._installer_with_fake_venv_python(0)
+        (box.home / ".audio-to-md").mkdir()
+        (box.home / ".audio-to-md" / "marker").write_text("home copy", encoding="utf-8")
+        (box.runtime / "audio-to-md").mkdir(parents=True)
+        result = box.run(INSTALL_SYSTEM_TOOLS="0", INSTALL_AUTO_EDITOR="0", UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((box.codex_home / "audio-to-md" / "marker").read_text(encoding="utf-8"), "home copy")
+        self.assertTrue((box.runtime / "audio-to-md").is_dir())
+        self.assertFalse((box.home / ".audio-to-md").exists())
+
+    def test_legacy_symlinks_removed_only_when_redundant(self):
+        # Review item 17: a link to some other real install must survive.
+        box = self._installer_with_fake_venv_python(0)
+        elsewhere = box.root / "tools" / "doc-to-md"
+        elsewhere.mkdir(parents=True)
+        (box.home / ".doc-to-md").symlink_to(elsewhere)
+        (box.codex_home / "audio-to-md").mkdir(parents=True)
+        (box.home / ".audio-to-md").symlink_to(box.codex_home / "audio-to-md")
+        (box.home / ".vlm-to-md").symlink_to(box.root / "gone")
+        plan = box.run("--dry-run")
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertIn(f"leave symlink {box.home / '.doc-to-md'}: it points to {elsewhere}", plan.stdout)
+        self.assertIn(f"remove symlink {box.home / '.audio-to-md'}", plan.stdout)
+        self.assertIn(f"remove symlink {box.home / '.vlm-to-md'}", plan.stdout)
+        self.assertTrue((box.home / ".audio-to-md").is_symlink())
+        result = box.run(INSTALL_SYSTEM_TOOLS="0", INSTALL_AUTO_EDITOR="0", UV_BIN=str(box.stub_dir / "uv"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((box.home / ".doc-to-md").is_symlink())
+        self.assertTrue(elsewhere.is_dir())
+        self.assertFalse((box.home / ".audio-to-md").is_symlink())
+        self.assertTrue((box.codex_home / "audio-to-md").is_dir())
+        self.assertFalse((box.home / ".vlm-to-md").is_symlink())
+        self.assertIn("leave symlink", result.stdout)
+
+    def test_fallback_import_list_matches_verifier(self):
+        text = INSTALLER.read_text(encoding="utf-8")
+        match = re.search(r'-c "(import docx[^"]+)"', text)
+        self.assertIsNotNone(match, "fallback import line not found")
+        names = set()
+        for statement in match.group(1).split(";"):
+            statement = statement.strip()
+            if statement.startswith("import "):
+                names.update(part.strip() for part in statement[len("import "):].split(","))
+        self.assertEqual(names, set(verify.IMPORTS))
+
+
+class VerifierCliTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="item34-verify-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        # An empty runtime home means no re-exec into the real shared runtime.
+        self.env = dict(os.environ, PYTHON_TOOLS_HOME=str(self.tmp / "runtime"), HOME=str(self.tmp))
+
+    def run_verifier(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(VERIFIER), *args], env=self.env,
+                              capture_output=True, text=True, timeout=300)
+
+    def test_help(self):
+        result = self.run_verifier("--help")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("--packages-only", result.stdout)
+        self.assertIn("--smoke", result.stdout)
+
+    def test_packages_only_skips_wrapper_and_system_sections(self):
+        result = self.run_verifier("--packages-only")
+        self.assertIn(result.returncode, (0, 1))
+        self.assertIn("Runtime: Python", result.stdout)
+        self.assertIn("Python packages:", result.stdout)
+        self.assertNotIn("Core wrappers:", result.stdout)
+        self.assertNotIn("Installed distributions", result.stdout)
+
+    def test_full_mode_fails_on_missing_wrappers(self):
+        result = self.run_verifier()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("MISSING python-tools-python", result.stdout)
+
+    def test_reexec_happens_once_even_if_wrapper_points_elsewhere(self):
+        # This wrapper runs a Python whose prefix is not the runtime venv; without the guard
+        # the verifier would exec itself through the wrapper forever.
+        bin_dir = self.tmp / "runtime" / "bin"
+        bin_dir.mkdir(parents=True)
+        wrapper = bin_dir / "python-tools-python"
+        wrapper.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
+        wrapper.chmod(0o755)
+        env = {k: v for k, v in self.env.items() if k != verify.REEXEC_FLAG}
+        result = subprocess.run([sys.executable, str(VERIFIER), "--packages-only"], env=env,
+                                capture_output=True, text=True, timeout=120)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout.count("Runtime: Python"), 1)
+        self.assertIn("FAIL runtime:", result.stdout)
+
+
+class VerifierHelperTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="item34-verify-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_parse_tesseract_languages(self):
+        listing = 'List of available languages in "/opt/homebrew/share/tessdata/" (4):\nchi_sim\nchi_tra\neng\nosd\n'
+        self.assertEqual(verify.parse_tesseract_languages(listing), {"chi_sim", "chi_tra", "eng", "osd"})
+
+    def test_prepare_refuses_folder_it_did_not_create(self):
+        foreign = self.tmp / "latest"
+        foreign.mkdir()
+        (foreign / "report.docx").write_text("user file", encoding="utf-8")
+        with self.assertRaises(verify.SmokeFolderConflict):
+            verify.prepare_smoke_folder(self.tmp)
+        self.assertEqual((foreign / "report.docx").read_text(encoding="utf-8"), "user file")
+
+    def test_prepare_refuses_foreign_result_json(self):
+        foreign = self.tmp / "latest"
+        foreign.mkdir()
+        (foreign / "result.json").write_text(json.dumps({"ok": True}), encoding="utf-8")
+        with self.assertRaises(verify.SmokeFolderConflict):
+            verify.prepare_smoke_folder(self.tmp)
+        self.assertTrue((foreign / "result.json").is_file())
+
+    def test_prepare_refuses_symlink_and_file(self):
+        target = self.tmp / "elsewhere"
+        target.mkdir()
+        (self.tmp / "latest").symlink_to(target)
+        with self.assertRaises(verify.SmokeFolderConflict):
+            verify.prepare_smoke_folder(self.tmp)
+        (self.tmp / "latest").unlink()
+        (self.tmp / "latest").write_text("x", encoding="utf-8")
+        with self.assertRaises(verify.SmokeFolderConflict):
+            verify.prepare_smoke_folder(self.tmp)
+
+    def test_prepare_replaces_its_own_earlier_result(self):
+        first = verify.prepare_smoke_folder(self.tmp)
+        (first / "chart.png").write_bytes(b"old")
+        second = verify.prepare_smoke_folder(self.tmp)
+        self.assertEqual(first, second)
+        self.assertFalse((second / "chart.png").exists())
+        self.assertTrue((second / verify.SMOKE_MARKER).is_file())
+
+    def test_prepare_replaces_legacy_result(self):
+        legacy = self.tmp / "latest"
+        legacy.mkdir()
+        (legacy / "result.json").write_text(json.dumps({"scope": verify.LEGACY_SMOKE_SCOPE}), encoding="utf-8")
+        (legacy / "qr.png").write_bytes(b"old")
+        fresh = verify.prepare_smoke_folder(self.tmp)
+        self.assertFalse((fresh / "qr.png").exists())
+
+    def _script(self, name: str, body: str) -> Path:
+        path = self.tmp / name
+        path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        path.chmod(0o755)
+        return path
+
+    def test_wrapper_status_runs_the_wrapper(self):
+        healthy = self._script("edge-tts", 'echo "edge-tts 9.9"')
+        dangling = self._script("markitdown", 'exec "/nonexistent/bin/markitdown" "$@"')
+        ffmpeg = self._script("ffmpeg", '[ "$1" = -version ] && echo "ffmpeg version x" && exit 0\nexit 1')
+        self.assertEqual(verify.wrapper_status(healthy)[0], "OK")
+        state, detail = verify.wrapper_status(dangling)
+        self.assertEqual(state, "BROKEN")
+        # macOS /bin/sh reports a missing exec target as 126, other shells as 127.
+        self.assertRegex(detail, "結束代碼 12[67]")
+        self.assertEqual(verify.wrapper_status(ffmpeg)[0], "OK")
+        self.assertEqual(verify.wrapper_status(self.tmp / "absent")[0], "MISSING")
+
+    def test_runtime_mismatch(self):
+        venv = self.tmp / "teaching-file-tools" / ".venv"
+        self.assertIn("不存在", verify.runtime_mismatch(venv))
+        venv.mkdir(parents=True)
+        self.assertIn("指向別的 Python", verify.runtime_mismatch(venv))
+        with mock.patch.object(sys, "prefix", str(venv)):
+            self.assertEqual(verify.runtime_mismatch(venv), "")
+
+    def test_tesseract_without_chi_tra_fails(self):
+        tess = self._script("tesseract", 'echo "List of available languages (2):"; echo eng; echo osd')
+        ok, text = verify.tesseract_language_status(str(tess))
+        self.assertFalse(ok)
+        self.assertIn("chi_tra", text)
+
+    def test_full_mode_counts_missing_system_tools_and_broken_wrappers(self):
+        env = {"PYTHON_TOOLS_HOME": str(self.tmp / "runtime"), "HOME": str(self.tmp)}
+        tools = {name: f"/fake/{name}" for name in verify.REQUIRED_SYSTEM_TOOLS}
+
+        def run(which, wrapper_state):
+            with mock.patch.dict(os.environ, env), \
+                    mock.patch.object(verify, "IMPORTS", []), \
+                    mock.patch.object(verify, "runtime_mismatch", return_value=""), \
+                    mock.patch.object(verify, "wrapper_status", return_value=(wrapper_state, "-")), \
+                    mock.patch.object(verify, "tesseract_language_status", return_value=(True, "OK")), \
+                    mock.patch.object(verify, "cairosvg_status", return_value="OK"), \
+                    mock.patch.object(verify.shutil, "which", side_effect=which), \
+                    mock.patch.object(sys, "argv", ["verify_python_tools.py"]), \
+                    mock.patch("builtins.print"):
+                return verify.main()
+
+        self.assertEqual(run(lambda name: tools.get(name), "OK"), 0)
+        self.assertEqual(run(lambda name: None if name == "tesseract" else tools.get(name), "OK"), 1)
+        self.assertEqual(run(lambda name: tools.get(name), "BROKEN"), 1)
+
+    def test_main_returns_1_when_smoke_reports_failure(self):
+        env = {"PYTHON_TOOLS_HOME": str(self.tmp / "runtime")}
+        failing = {"ok": False, "failures": ["document.docx：MarkItDown 回讀失敗 X"]}
+        passing = {"ok": True, "failures": []}
+        for smoke_result, expected in ((failing, 1), (passing, 0)):
+            with self.subTest(ok=smoke_result["ok"]), mock.patch.dict(os.environ, env), \
+                    mock.patch.object(verify, "IMPORTS", []), \
+                    mock.patch.object(verify, "runtime_mismatch", return_value=""), \
+                    mock.patch.object(verify, "run_smoke_test", return_value=smoke_result), \
+                    mock.patch.object(sys, "argv", ["verify_python_tools.py", "--packages-only", "--smoke", "--out", str(self.tmp)]), \
+                    mock.patch("builtins.print"):
+                self.assertEqual(verify.main(), expected)
+
+
+class _Text:
+    def __init__(self, text):
+        self.text_content = text
+
+
+class FakeConverter:
+    def __init__(self, broken=(), blank=()):
+        self.broken = broken
+        self.blank = blank
+
+    def convert(self, path):
+        suffix = Path(path).suffix
+        if suffix in self.broken:
+            raise RuntimeError("File conversion failed after 1 attempts:\n - converter threw ValueError: boom")
+        if suffix in self.blank:
+            return _Text("nothing useful")
+        return _Text("# Agent smoke test 4826\n")
+
+
+@unittest.skipUnless(have_document_packages(), "document packages missing; run with python-tools-python")
+class SmokeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="item34-smoke-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_all_formats_pass_and_pdf_is_rendered(self):
+        result = verify.run_smoke_test(self.tmp, converter_factory=FakeConverter)
+        self.assertTrue(result["ok"], result["failures"])
+        self.assertEqual(result["pdf"]["pypdf_pages"], 1)
+        self.assertEqual(result["pdf"]["rendered_page"], "pdf-page-1.png")
+        self.assertEqual(set(result["images"]), {"chart.png", "qr.png", "pdf-page-1.png"})
+        folder = Path(result["directory"])
+        for name in verify.READBACK_FILES:
+            self.assertTrue((folder / name).stat().st_size > 0)
+            self.assertTrue((folder / (name + ".md")).is_file())
+        saved = json.loads((folder / "result.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["generator"], verify.SMOKE_GENERATOR)
+
+    def test_every_broken_format_is_reported(self):
+        result = verify.run_smoke_test(self.tmp, converter_factory=lambda: FakeConverter(broken=(".docx",), blank=(".xlsx",)))
+        self.assertFalse(result["ok"])
+        by_file = {entry["file"]: entry for entry in result["documents"]}
+        self.assertFalse(by_file["document.docx"]["readback"])
+        self.assertIn("boom", by_file["document.docx"]["error"])
+        self.assertFalse(by_file["workbook.xlsx"]["readback"])
+        self.assertTrue(by_file["presentation.pptx"]["readback"])
+        self.assertTrue(by_file["document.pdf"]["readback"])
+        self.assertEqual(len(result["failures"]), 2)
+        saved = json.loads((Path(result["directory"]) / "result.json").read_text(encoding="utf-8"))
+        self.assertFalse(saved["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()

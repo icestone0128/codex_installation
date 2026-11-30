@@ -1,13 +1,20 @@
 # Cloudflare + D1 OAuth 讀寫安裝與驗收
 
-> 版本：1.0
-> 修訂日期：2026-09-15
+> 版本：1.1
+> 修訂日期：2026-11-30
 > 用途：讓 Wrangler CLI 與桌面 AI Agent 透過 Cloudflare 官方 OAuth 連上指定帳號的 D1，授予讀寫權限，但安裝驗收只進行唯讀查詢。
 > 實測環境：macOS arm64、zsh；Node.js、npm、Wrangler、Codex CLI 皆為安裝當下最新版（用各自的 `--version` 確認）。
 
 ## 來源與本版差異
 
-本文以 [mathruffian-dot/cloudflare-d1-oauth-agent-guide](https://github.com/mathruffian-dot/cloudflare-d1-oauth-agent-guide) v1.1 為主要轉換來源，實測時釘定 commit 為 `addbbadff948baec3bd8ca836dfc7f54a904e770`；上游採 MIT License。本 LazyPack 沒有逐字內嵌上游提示詞，而是保留其四層分工、階段式同意、憑證分級、最小權限與 OAuth 防重複原則，再加入這次實際安裝紀錄。
+本文的主要轉換來源是下列上游提示詞 v1.1（MIT License），實測時釘定的 commit 寫在同一個區塊：
+
+```text
+上游：https://github.com/mathruffian-dot/cloudflare-d1-oauth-agent-guide
+commit：addbbadff948baec3bd8ca836dfc7f54a904e770
+```
+
+本 LazyPack 沒有逐字內嵌上游提示詞，而是保留其四層分工、階段式同意、憑證分級、最小權限與 OAuth 防重複原則，再加入這次實際安裝紀錄。2026-11-30 對同一個 commit 做深度核對，補上 OAuth 啟動前檢核、環境變數與 `.env` 覆寫檢查、明文憑證遷移、命名 profile、Windows 執行細節與 Agent 工具逾時，並用 Wrangler 原始碼、`--help` 與官方文件重新查證旗標。
 
 上游預設是 D1 唯讀；本版的「實測複製設定」依使用者明確要求改為 D1 讀寫：
 
@@ -22,7 +29,7 @@
 | 層次 | 完成狀態 | 不代表什麼 |
 | --- | --- | --- |
 | Cloudflare 網站 | 使用者已在正確的 Dashboard 帳號與 Account | 不代表 CLI 或 MCP 已授權 |
-| Wrangler CLI | OAuth 有效、憑證使用 OS keychain、可列出 D1 | 不代表 Agent MCP 已連線 |
+| Wrangler CLI | OAuth 有效、憑證是加密檔且金鑰放在 OS keychain、可列出 D1 | 不代表 Agent MCP 已連線 |
 | Agent MCP | 官方 Cloudflare API MCP 已設定、OAuth 有效、六項權限已核准 | 不代表已建立 D1 或修改資料 |
 | 應用程式 | 本 Item 預設不執行 | 不代表 Worker 已有 D1 binding |
 
@@ -35,30 +42,39 @@
 - 登出、重新授權、覆蓋設定、改用其他帳號，都必須先說明影響並取得明確同意。
 - 寫入權限只是未來可用能力，不是當下執行寫入的同意。任何 D1 create、execute、migration、delete 或 binding 都要另行確認目標與變更內容。
 - 一次只保留一個正在等待的 OAuth 程序；不在舊程序還活著時重開新授權。
+- OAuth 失敗或被拒時，不改用 API token、Global API Key、別人的 token 或非官方外掛。Wrangler 在授權被拒時的錯誤訊息會建議改設 `CLOUDFLARE_API_TOKEN`，那不是本 Item 的路線，先停下來回報。
+- 不替 Wrangler 加全域旗標 `--install-skills`：它會把 Cloudflare 的 skills 寫進偵測到的各 Agent 全域 skills 資料夾。那些資料夾若是共用主版本的 symlink，就等於繞過自己的 skill 管理流程。官方 MCP 頁面推薦的 Cloudflare Skills plugin 也是另一件事，本 Item 不裝。
 
 ## 一、選擇使用模式
 
 在安裝或產生短效 OAuth URL 之前，先確定本次是哪一種：
 
-1. 首次註冊：使用者要以自己選定的 Google 帳號建立 Cloudflare 帳號。
+1. 首次註冊：使用者要以自己選定的 Google 帳號建立 Cloudflare 帳號。本機若已有別的帳號授權，先問清楚要保留、另開命名 profile，還是取代 default；釐清前只做辨識衝突用的狀態檢查，不列那個帳號的 D1。
 2. 沿用授權：已有 Cloudflare 帳號，先檢查現有 Wrangler 與 MCP 狀態。
-3. 重演授權：只重做 Wrangler、只重做 MCP，或兩者都重做。
+3. 重演授權：只重做 Wrangler、只重做 MCP、兩者都重做，或真的從零示範首次註冊。
 
 如果使用者沒有 Cloudflare 帳號，先開啟 [Cloudflare Dashboard](https://dash.cloudflare.com/) 由本人完成註冊。不要從 Gmail 地址推測是否已註冊，也不要因為本機有其他 Cloudflare 授權就自動覆蓋。
+
+選「從零示範首次註冊」時先講清楚：登出既有帳號重現不了首次註冊；無痕視窗只隔開網站登入，CLI 與 MCP 的授權還在；換個工作資料夾也隔不開全域憑證。要乾淨示範，需要另一個系統使用者或乾淨的測試環境，加上本人持有、還沒註冊過的 Google 帳號，要不要這樣做由使用者決定。
+
+命名 profile 的現況（2026-11-30 以 `--help` 與實跑確認）：`wrangler login` 不接受 `--profile`，只更新 default；命名 profile 要用 experimental 的 `wrangler auth create <name>`，而它沒有 `--device` 也沒有 `--use-keyring`（加 `--device` 會回 `Unknown argument: device`），加密儲存只能靠 `CLOUDFLARE_AUTH_USE_KEYRING=true` 或已開啟的 keychain 偏好。所以命名 profile 只在本人能於自己的終端機跑 localhost 回呼流程時才列為可選方案。`wrangler auth activate <name> [dir]` 會把 profile 綁到某個資料夾；之後在那個資料夾跑 `wrangler login`，Wrangler 會警告它只更新 default、不是綁定的那個 profile。
 
 ## 二、執行前只讀檢查
 
 ### 1. 查官方文件
 
-每次執行先核對：
+每次執行先核對下列官方頁面（網址放在區塊裡方便複製；頁面搬家就從官方文件導覽找新位置）：
 
-- [Wrangler 安裝與更新](https://developers.cloudflare.com/workers/wrangler/install-and-update/)
-- [Wrangler 通用指令、OAuth 與 keychain](https://developers.cloudflare.com/workers/wrangler/commands/general/)
-- [Wrangler D1 指令](https://developers.cloudflare.com/workers/wrangler/commands/d1/)
-- [Cloudflare 官方 MCP servers](https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/)
-- [Codex MCP 文件](https://developers.openai.com/codex/mcp)
-- [Claude Code MCP 文件](https://docs.anthropic.com/en/docs/claude-code/mcp)
-- [Google AntiGravity MCP 文件](https://antigravity.google/docs/mcp)
+```text
+Wrangler 安裝與更新：https://developers.cloudflare.com/workers/wrangler/install-and-update/
+Wrangler 通用指令、OAuth 與 keychain：https://developers.cloudflare.com/workers/wrangler/commands/general/
+Wrangler 系統環境變數：https://developers.cloudflare.com/workers/wrangler/system-environment-variables/
+Wrangler D1 指令：https://developers.cloudflare.com/workers/wrangler/commands/d1/
+Cloudflare 官方 MCP servers：https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/
+Codex MCP：https://learn.chatgpt.com/docs/extend/mcp?surface=cli
+Claude Code MCP：https://code.claude.com/docs/en/mcp
+Google AntiGravity MCP：https://antigravity.google/docs/mcp
+```
 
 Cloudflare 官方建議在 Worker 專案內以 dev dependency 安裝 Wrangler。這次為了讓多個專案共用 CLI，實測採全域安裝。下載者要複製本次效果就選全域路線；要固定單一 Worker 專案版本則選專案路線。
 
@@ -86,18 +102,20 @@ wrangler login --help
 wrangler login --scopes-list
 ```
 
-只檢查下列環境變數有沒有設定，不可印出值。
+只檢查下列環境變數有沒有設定，不可印出值。清單涵蓋認證、Account、profile、儲存方式與 OAuth／API 端點覆寫（依目前版本的原始碼與官方文件整理）；清單外的變數在報告寫「未檢查」，不要寫成「沒有任何覆寫」。
 
 macOS、Linux、WSL：
 
 ```bash
-for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_AUTH_USE_KEYRING WRANGLER_PROFILE; do
+for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_AUTH_PROFILE CLOUDFLARE_AUTH_USE_KEYRING CLOUDFLARE_API_BASE_URL WRANGLER_AUTH_DOMAIN; do
   if printenv "$name" >/dev/null; then
     printf '%s=set\n' "$name"
   else
     printf '%s=unset\n' "$name"
   fi
 done
+# 只列檔名、不開檔：Wrangler 也會從專案資料夾的 .env 讀這些變數
+find . -maxdepth 1 -name '.env*' -print
 ```
 
 Windows PowerShell：
@@ -108,16 +126,19 @@ $names = @(
   "CLOUDFLARE_API_KEY",
   "CLOUDFLARE_EMAIL",
   "CLOUDFLARE_ACCOUNT_ID",
+  "CLOUDFLARE_AUTH_PROFILE",
   "CLOUDFLARE_AUTH_USE_KEYRING",
-  "WRANGLER_PROFILE"
+  "CLOUDFLARE_API_BASE_URL",
+  "WRANGLER_AUTH_DOMAIN"
 )
 $names | ForEach-Object {
   $value = [Environment]::GetEnvironmentVariable($_)
   if ($null -eq $value) { "$_=unset" } else { "$_=set" }
 }
+Get-ChildItem -Force -Name -Filter '.env*'
 ```
 
-若 `CLOUDFLARE_API_TOKEN`、API key、email、Account ID 或 Profile 已設定，先釐清它們是否指向目標帳號。不要為了判斷而回顯 secret。
+任何一項是 `set`，或資料夾裡有 `.env` 檔，先釐清它是否指向目標帳號：不開檔、不回顯值，請使用者自己確認。依官方文件，`CLOUDFLARE_API_TOKEN` 與 `CLOUDFLARE_API_KEY`／`CLOUDFLARE_EMAIL` 優先於 `wrangler login` 存下的 OAuth；`CLOUDFLARE_AUTH_PROFILE` 會切到命名 profile；`.env` 是官方建議設定這些變數的地方之一。這些沒釐清前，後面的 `whoami` 與 D1 結果都不能代表 default OAuth。本文舊版列的 `WRANGLER_PROFILE` 在目前版本不存在，不要拿它判斷。
 
 ## 三、安裝 Wrangler
 
@@ -140,10 +161,17 @@ npm 12 起預設擋下相依套件的安裝腳本；Wrangler 需要 `esbuild`、
 ```bash
 cd "{{PROJECT_ROOT}}"
 npm install --save-dev wrangler@latest
-npx wrangler --version
+npm approve-scripts --allow-scripts-pending
+npm exec --no -- wrangler --version
 ```
 
-選這條後，下文所有 `wrangler` 指令都改成 `npx wrangler`。不要同時用全域與專案版而沒有記錄實際執行的來源。
+npm 12 起，專案內安裝會默默跳過相依套件的安裝腳本，只在最後列出被跳過的套件；在專案安裝加 `--allow-scripts` 會直接失敗（`EALLOWSCRIPTS`，2026-11-30 實跑）。`--allow-scripts-pending` 只列出還沒核准的套件、不改檔。確認名單是 `esbuild`、`workerd`（macOS 可能還有 `fsevents`）後，取得同意再跑 `npm approve-scripts <套件…>` 寫進 `package.json` 的 `allowScripts`，接著用 `npm rebuild <套件…>` 補跑它們的安裝腳本。
+
+選這條後，下文所有 `wrangler` 指令都改成 `npm exec --no -- wrangler`：
+
+- 不用 `npx wrangler`。依 npm 文件，標準輸入不是 TTY（Agent 執行時就是這樣）時 `npx` 會自動當成 `--yes`，找不到套件就直接下載，不會停下來問。
+- `--no` 讓 npm 找不到套件時直接失敗；`--` 不能省略，否則 `wrangler` 會被當成 `--no` 的值，`--version` 印出的變成 npm 自己的版本（2026-11-30 實跑）。
+- 在專案外執行時，`npm exec --no` 會改用全域安裝的 Wrangler；PATH 找不到 `wrangler` 也不代表專案裡沒裝。回報時寫明實際用的是專案版還是全域版，不要同時用兩種而沒有記錄來源。
 
 ### 與 Cloudflare 官方新 CLI `cf` 的關係（2026-10-24 補充）
 
@@ -158,12 +186,13 @@ Cloudflare 另外推出了給 AI Agent 用的官方 CLI `cf`（open beta，之�
 
 ```bash
 wrangler whoami --json
+wrangler whoami
 wrangler auth list
 ```
 
-`whoami --json` 可能包含電子郵件與 Account ID。只在本機確認是否符合 `{{CLOUDFLARE_ACCOUNT_NAME}}`，報告只寫「相符」或「不相符」，不抄錄個資與 ID。`auth list` 在當前版本是 experimental；不存在就跳過，不因此破壞現有授權。
+`whoami --json` 沒登入時以非 0 結束；它可能包含電子郵件與 Account ID，只在本機確認是否符合 `{{CLOUDFLARE_ACCOUNT_NAME}}`，報告只寫「相符」或「不相符」，不抄錄個資與 ID。同一份輸出的 `authType` 要是 `OAuth Token`，`tokenPermissions` 是這個 token 拿到的權限；`authType` 若是 API Token 或 Global API Key，代表環境變數或 `.env` 蓋過了 OAuth，回上一節釐清。不帶 `--json` 的 `whoami` 會印出 `Credentials are stored in:` 一行說明憑證放在哪。`auth list` 是 experimental，只列 profiles；不存在就跳過，不因此破壞現有授權。
 
-若已是正確帳號、權限與加密儲存，直接前往 D1 清單驗收。若需取代現有授權，先說明 `wrangler logout` 會使當前 OAuth token 失效並刪除儲存憑證，取得明確同意後才登出。
+若帳號、權限與加密儲存都正確，直接前往 D1 清單驗收。帳號與權限正確、只是憑證還是明文檔時，不要重新登入：依官方文件，第一次開啟 keychain 儲存時 Wrangler 會把既有明文檔加密成 `.enc` 並刪掉明文檔。先用 `wrangler auth keyring`（不帶參數只顯示目前設定與存放位置）說明現況，取得同意後跑 `wrangler auth keyring enable`，再用 `wrangler whoami` 看儲存那一行（依文件與 `--help`，未實跑）。若需取代現有授權，先說明 `wrangler logout` 會使當前 OAuth token 失效並刪除儲存憑證（keychain 模式連 keychain 項目一起刪），取得明確同意後才登出。
 
 ### 2. 確認權限名稱
 
@@ -177,9 +206,22 @@ wrangler login --scopes-list
 - `user:read`：讀取使用者基本資訊。
 - `d1:write`：查看與變更 D1 Databases。
 
-當前 Wrangler 如果不傳 `--scopes`，預設會要求全部可用 scopes，不符合這個安裝檔的限定範圍。
+當前 Wrangler 如果不傳 `--scopes`，預設會要求清單上的全部 scopes，其中包含可查看與修改帳單、付款方式的 `billing:write`，不符合這個安裝檔的限定範圍。Wrangler 會自己加上換新 token 用的 `offline_access`，不必另外列。
 
-### 3. 啟動一個可見的 device flow
+### 3. 啟動 OAuth 前檢核（MCP 也照做一次）
+
+下面每一項都成立，才產生短效代碼或授權網址。這是 Agent 自己的檢查，不是要使用者逐條再按一次同意；已取得、範圍也沒變的同意直接沿用。
+
+- 目標帳號與 Account 已確定；環境變數、`.env`、命名 profile 或既有授權的衝突已經釐清。
+- Wrangler 已安裝，版本與實際執行來源核對過；需要的下載（含 Windows 的 keychain 元件）在授權前做完，不在等待核准的那幾分鐘才下載。
+- 已向使用者列出要求的權限與用途，並講明 `d1:write` 是寫入權限。
+- 登入指令把 `CLOUDFLARE_AUTH_USE_KEYRING=true` 套在真正執行登入的那個程序上（見下方指令）。
+- 使用者已在平常用的瀏覽器與同一個設定檔登入目標 Dashboard，並回答「已登入，可以開始授權」。自動化瀏覽器、Agent 內建瀏覽器與無痕視窗都不會共用日常瀏覽器的登入狀態，不能拿來代替。
+- 跑登入的終端機使用者看得到。Agent 用自己的工具代跑時，工具逾時至少設十分鐘（例如 Claude Code 的 Bash 工具上限是 600000 毫秒），做不到就請使用者在自己的終端機跑。拉長工具逾時不會延長代碼的有效時間；啟動器結束也不等於登入程序結束。
+- 沒有另一個還在等待的 OAuth 程序。
+- MCP 的 OAuth 憑證由各客戶端自己保存，Agent 證實不了是否加密；啟動 MCP OAuth 前把這點講清楚，使用者接受了才繼續。
+
+### 4. 啟動一個可見的 device flow
 
 macOS、Linux、WSL：
 
@@ -187,22 +229,31 @@ macOS、Linux、WSL：
 CLOUDFLARE_AUTH_USE_KEYRING=true wrangler login --device --browser=false --use-keyring --scopes account:read --scopes user:read --scopes d1:write
 ```
 
+`--use-keyring` 只是記住偏好，keychain 不能用時會退回明文檔、只警告一次；`CLOUDFLARE_AUTH_USE_KEYRING=true` 會讓這一次在 keychain 不可用時直接報錯（官方文件與原始碼一致）。看到 `CLOUDFLARE_AUTH_USE_KEYRING is set but …` 就停下來回報，不要拿掉這個變數重跑。2026-11-30 用同一組旗標再加一個假的 scope 實跑，Wrangler 只指出假的那個無效，代表三個 scope 名稱與旗標寫法都被接受。
+
 Windows PowerShell：
 
 ```powershell
 $env:CLOUDFLARE_AUTH_USE_KEYRING = "true"
-wrangler login --device --browser=false --use-keyring --scopes account:read --scopes user:read --scopes d1:write
+wrangler.cmd login --device --browser=false --use-keyring --scopes account:read --scopes user:read --scopes d1:write
+Remove-Item Env:CLOUDFLARE_AUTH_USE_KEYRING
 ```
+
+Windows 補充：
+
+- 用 `wrangler.cmd`（`npm.cmd`、`npx.cmd` 同理），不先碰 `wrangler.ps1`。`.ps1` 被執行原則擋下是 shell 的問題，不是帳號或 OAuth 失敗；不改 Execution Policy，也不寫臨時 `.ps1` 包裝登入。
+- 環境變數只為這次登入設定，結束後用 `Remove-Item` 拿掉，不寫進使用者或系統的永久環境變數。
+- Windows 的 keychain 是 Credential Manager，要靠 `@napi-rs/keyring`。Wrangler 只在互動式終端機第一次開啟時自動安裝（約 2 MB，算下載，要先取得同意）；非互動執行（Agent 代跑）會直接報錯並印出手動安裝指令。所以 Windows 這一步由使用者在自己的終端機跑。
 
 操作原則：
 
 1. 終端必須保持開啟，不在背景靜默跑 OAuth。
-2. Wrangler 會印出驗證網址與短效代碼。開啟該網址，在 Cloudflare 官方頁面輸入代碼並由使用者核准。
+2. Wrangler 會印出驗證網址與短效代碼。開啟該網址，在 Cloudflare 官方頁面輸入代碼並由使用者核准；代碼是輸入網頁的代碼欄位，不是輸入終端機，也不是貼回聊天。
 3. 代碼不貼進聊天或截圖；瀏覽器已預填時只需核對後核准。
-4. 當前官方文件說明 device code 通常在五分鐘後停止輪詢。如果過期，先等原程序確定結束，再由使用者同意重試。
+4. Wrangler 最多等五分鐘，Cloudflare 給的期限更短就以更短為準（官方文件與原始碼一致）。如果過期，先等原程序確定結束，再由使用者同意重試。
 5. 只有原指令回報成功才算 OAuth 完成；使用者說「已核准」還需搭配 CLI 結果。
 
-### 4. 驗收 Wrangler
+### 5. 驗收 Wrangler
 
 ```bash
 wrangler whoami --json
@@ -212,8 +263,11 @@ wrangler d1 list --json
 
 驗收準則：
 
-- `whoami` 顯示的帳號與 Account 符合使用者選定目標。
-- 顯示 OAuth 憑證放在 OS keychain 或當前版本可驗證的加密儲存路徑。
+- `whoami` 顯示的帳號與 Account 符合使用者選定目標；`whoami --json` 的 `authType` 是 `OAuth Token`。
+- `tokenPermissions` 除了 `offline_access`，只有 `account:read`、`user:read`、`d1:write`，和同意的範圍一致；多出別的權限就回報差異，不自行重登或撤權。
+- 限定 scopes 後，不帶 `--json` 的 `whoami` 會印 `Wrangler is missing some expected Oauth scopes`，列出一長串並建議重跑 `wrangler login`：它是拿全部預設 scopes 來比（原始碼確認），這是預期現象，不照做。
+- 不帶 `--json` 的 `whoami` 印出 `Credentials are stored in: Encrypted file (…) with key in macOS Keychain …`（Windows 是 Credential Manager，Linux 是 secret-tool）。報告分開寫兩件事：啟動登入時有沒有帶 `CLOUDFLARE_AUTH_USE_KEYRING=true`，以及最後實際存在哪裡。
+- 目前資料夾沒有綁到別的 profile（登入時沒有出現 profile 警告，`CLOUDFLARE_AUTH_PROFILE` 是 unset）。
 - `d1 list --json` 呼叫成功。結果是 `[]` 或 0 個資料庫仍為成功。
 - 不為了證明 write scope 而建立測試資料庫。
 
@@ -225,7 +279,7 @@ wrangler d1 list --json
 https://mcp.cloudflare.com/mcp
 ```
 
-這是 Cloudflare API MCP，可搜尋並執行 Cloudflare API；不要誤用文件查詢端點 `https://docs.mcp.cloudflare.com/mcp` 或 Workers Bindings 端點 `https://bindings.mcp.cloudflare.com/mcp`。
+這是 Cloudflare API MCP：`search()`、`execute()` 用來找 API 與呼叫 API，另有 `docs()` 查官方文件。不要另外接文件查詢端點 `https://docs.mcp.cloudflare.com/mcp`；上游列過的 Workers Bindings 端點 `https://bindings.mcp.cloudflare.com/mcp` 已不在官方 MCP 頁面（標示 2026-10-27 更新）的清單上，也不要用。`docs()` 查文件成功只代表連上了 server，不代表帳號或 D1 可讀。
 
 ### 授權頁面要精確選六項
 
@@ -264,9 +318,11 @@ codex mcp login --help
 mkdir -p "{{BACKUP_ROOT}}"
 if [ -f "{{CODEX_CONFIG}}" ]; then
   stamp="$(date +%Y%m%d-%H%M%S)"
-  cp -p "{{CODEX_CONFIG}}" "{{BACKUP_ROOT}}/codex-config.toml.bak.$stamp"
+  cp "{{CODEX_CONFIG}}" "{{BACKUP_ROOT}}/codex-config.toml.bak.$stamp"
 fi
 ```
+
+備份不加 `-p`：讓備份檔的修改時間是備份當下，依修改時間清理舊備份時才不會被當成舊檔刪掉。
 
 3. 先查是否已有同名設定：
 
@@ -282,7 +338,7 @@ codex mcp get cloudflare-api
 codex mcp add cloudflare-api --url https://mcp.cloudflare.com/mcp
 ```
 
-`add` 可能當場啟動 OAuth。若已開始，就在同一個程序完成上述六項選權；不同時再跑 `login`。
+`add` 可能當場啟動 OAuth（`--oauth-client-registration` 的說明寫的就是「這次立即登入」），所以第四節〈啟動 OAuth 前檢核〉要在 `add` 之前完成。若已開始，就在同一個程序完成上述六項選權；不同時再跑 `login`。
 
 5. 只在設定已存在但狀態是未登入、而且沒有其他 OAuth 正在等待時，才執行：
 
@@ -290,7 +346,7 @@ codex mcp add cloudflare-api --url https://mcp.cloudflare.com/mcp
 codex mcp login cloudflare-api
 ```
 
-6. 由使用者在 Cloudflare 頁面選六項權限、登入正確帳號並核准。不轉傳完整 callback URL、`code`、`state` 或 PKCE 參數。
+6. 由使用者在 Cloudflare 頁面選六項權限、登入正確帳號並核准。不轉傳完整 callback URL、`code`、`state` 或 PKCE 參數。`codex mcp login --no-browser` 會要使用者把回呼網址貼回去：只貼回那個終端機的提示，不貼進聊天。
 
 7. 驗收本機設定：
 
@@ -317,13 +373,20 @@ claude mcp login cloudflare-api
 claude mcp get cloudflare-api
 ```
 
-如果 `add` 已啟動 OAuth，同樣不重複跑 `login`。在 Cloudflare 頁面仍選同一組六項權限。Claude 的 OAuth 儲存由 Claude Code 管理；不直接讀憑證檔來驗證。
+如果 `add` 已啟動 OAuth，同樣不重複跑 `login`。在 Cloudflare 頁面仍選同一組六項權限。Claude 的 OAuth 儲存由 Claude Code 管理；不直接讀憑證檔來驗證。依 `claude mcp --help`，`get` 與 `list` 會實際連線做健康檢查，瀏覽器還沒準備好之前不要拿它們反覆試；`login --no-browser` 要把轉址後的網址貼回終端機提示，同樣不貼進聊天。
 
 ### AntiGravity adapter（官方路徑已查證，本帳號未實做 Cloudflare OAuth）
 
 1. 在 AntiGravity 開啟 `Settings` → `Customizations` → `MCP Servers`。
 2. 先在 MCP Store 搜尋 Cloudflare；若已有官方項目，核對 endpoint 必須是 `https://mcp.cloudflare.com/mcp`。
-3. 若需自訂 server，用 `Manage MCP Servers` → `View raw config` 在 `{{GEMINI_CONFIG}}/mcp_config.json` 的既有 `mcpServers` 物件中合併下列項目，不覆蓋整份檔案：
+3. 若需自訂 server，可以用 AntiGravity CLI 新增（2026-11-30 在暫存 HOME 實跑，寫出的就是下方的 `serverUrl` 欄位；CLI 這一步本身沒有啟動 OAuth，App 重新整理或第一次連線時才會要求授權）：
+
+```bash
+agy mcp list
+agy mcp add cloudflare-api https://mcp.cloudflare.com/mcp
+```
+
+`agy mcp add` 是「新增或更新」，同名項目會被蓋掉，所以先用 `agy mcp list` 看有沒有同名設定；旗標要放在名稱前面。要手動編輯時，用 `Manage MCP Servers` → `View raw config` 在 `{{GEMINI_CONFIG}}/mcp_config.json` 的既有 `mcpServers` 物件中合併下列項目，不覆蓋整份檔案：
 
 ```json
 {
@@ -336,10 +399,10 @@ claude mcp get cloudflare-api
 ```
 
 4. 當前 AntiGravity 官方 schema 的遠端連線欄位是 `serverUrl`，不是舊式 `url` 或 `httpUrl`。
-5. 儲存後按 Refresh，對 `cloudflare-api` 按 Authenticate，完成瀏覽器授權並選六項權限。
+5. 第四節〈啟動 OAuth 前檢核〉都成立後，才按 Refresh、對 `cloudflare-api` 按 Authenticate，完成瀏覽器授權並選六項權限。
 6. 官方文件記載 OAuth token 由 AntiGravity 儲存在它的本機 token 檔；不開啟、不複製、不同步該檔到雲端或 Git。
 
-## 六、OAuth 逢時或跳回登入頁的處理
+## 六、OAuth 逾時或跳回登入頁的處理
 
 實際安裝遇過兩種相似情況：Wrangler device flow 在核准前逾時，以及 MCP 按 Continue 後先跳到 Cloudflare 登入驗證，導致原本的本機 callback 程序過期。
 
@@ -365,7 +428,8 @@ claude mcp get cloudflare-api
 2. 只列出 D1 資料庫清單與數量。
 3. 只允許 GET；不建立、修改、刪除資源，不執行 SQL。
 4. 清單為空仍視為連線與唯讀驗收成功。
-5. 回報實際使用的 HTTP method、完成與未驗證項目。
+5. 只有 docs() 查文件成功不算；要用 execute() 對目標 Account 實際列出 D1。
+6. 回報實際使用的 HTTP method、完成與未驗證項目。
 ```
 
 驗收必須與 Wrangler 交叉比對：
@@ -442,6 +506,12 @@ AntiGravity 從 `Settings` → `Customizations` → `Installed MCP Servers` 移�
 | 現在對話看不到新 MCP tools | 客戶端沒有動態載入 | 保留無敏感資料交接，開新對話進行唯讀驗收 |
 | D1 清單是空的 | 帳號尚無資料庫 | 這仍證明清單 API 可讀；不需建立測試 DB |
 | 已授 `D1 Write` 卻沒有寫入證據 | 本 Item 故意不對雲端做變更 | 回報「scope 已授予，write 行為尚未驗證」；不把授權說成寫入實測 |
+| `whoami` 印出 `Wrangler is missing some expected Oauth scopes` | 它拿全部預設 scopes 比對，本 Item 故意只要三項 | 預期現象，不重登；只核對三項目標權限都在 |
+| `CLOUDFLARE_AUTH_USE_KEYRING is set but …` | keychain 不可用（Linux 缺 secret-tool、Windows 缺 keyring 元件等） | 停下來回報，不拿掉變數改存明文 |
+| `whoami --json` 的 `authType` 不是 `OAuth Token` | 環境變數或 `.env` 的 API token／Global API Key 蓋過 OAuth | 回第二節，只看是否存在、不印值，由使用者處理 |
+| `npm error code EALLOWSCRIPTS` | 專案內安裝加了 `--allow-scripts` | 改用 `npm approve-scripts` 寫進 `package.json`，再 `npm rebuild` |
+| `Unknown argument: device`（`wrangler auth create`） | 命名 profile 指令沒有 device flow | 回第一節的命名 profile 說明，不硬套 `login` 的旗標 |
+| Windows 說 `.ps1` 無法載入 | PowerShell 執行原則擋下 npm 的 `.ps1` 包裝 | 改跑 `wrangler.cmd`，不改執行原則 |
 
 ## 十一、可直接交給 Agent 的執行提示詞
 
@@ -455,9 +525,9 @@ AntiGravity 從 `Settings` → `Customizations` → `Installed MCP Servers` 移�
 - MCP 授權頁面選 Custom、Deselect all，只留 User、Account、Offline access、D1 Metadata Read、D1 Read、D1 Write 六項。
 - 驗收只列出 D1；只允許 GET，不建立或修改資源，不執行 SQL。
 
-先判斷我是首次註冊、沿用授權或重演授權。已有正確授權就沿用，不強制重登。安裝、登出、覆蓋設定、啟動 CLI OAuth 和啟動 MCP OAuth 都要分別先說明影響與權限，但同一範圍已取得的同意不重複詢問。
+先判斷我是首次註冊、沿用授權或重演授權。已有正確授權就沿用，不強制重登。安裝、登出、覆蓋設定、啟動 CLI OAuth 和啟動 MCP OAuth 都要分別先說明影響與權限，但同一範圍已取得的同意不重複詢問。環境變數與 .env 只看是否存在，不印值、不開檔。每次啟動 OAuth 前先過一遍 Item 46〈啟動 OAuth 前檢核〉，等我回答「已登入，可以開始授權」才產生代碼。
 
-我會自己處理 Google 帳號選擇、密碼、MFA、條款與授權核准。不讀取或印出 token、cookie、keychain、OAuth code、Account ID 或完整 callback URL。一次只啟動一個 OAuth flow；逾時時先確認原程序已結束與實際狀態，再取得新的重試同意。
+我會自己處理 Google 帳號選擇、密碼、MFA、條款與授權核准。不讀取或印出 token、cookie、keychain、OAuth code、Account ID 或完整 callback URL。一次只啟動一個 OAuth flow；逾時時先確認原程序已結束與實際狀態，再取得新的重試同意。授權失敗不改用 API token；whoami 警告缺少其他 scopes 是預期現象，不重登。
 
 最後用「已實測／使用者確認／官方文件說明／尚未驗證」四級證據回報，並明確列出所用 Agent adapter、Wrangler 版本與來源、D1 數量、MCP HTTP method、未執行的寫入與應用 binding。
 ```
@@ -466,9 +536,10 @@ AntiGravity 從 `Settings` → `Customizations` → `Installed MCP Servers` 移�
 
 - [ ] 上游來源、commit、授權與本版差異已記錄。
 - [ ] Wrangler 參數已用當前 `--help` 核對，版本與實際 path 已記錄。
-- [ ] 環境只檢查 secret 名稱是否存在，沒有回顯值。
+- [ ] 環境只檢查變數名稱是否存在（含 `CLOUDFLARE_AUTH_PROFILE`），`.env` 只看檔名，沒有回顯值或開檔。
+- [ ] 每次啟動 OAuth 前，〈啟動 OAuth 前檢核〉逐項成立，使用者回答過「已登入，可以開始授權」。
 - [ ] Wrangler 使用 keychain、device flow 與三個限定 scopes。
-- [ ] Wrangler `whoami` 與 `d1 list --json` 實際通過，個資不寫入報告。
+- [ ] Wrangler `whoami` 與 `d1 list --json` 實際通過，`authType` 是 `OAuth Token`、權限除 `offline_access` 外只有三項，個資不寫入報告。
 - [ ] MCP endpoint 為 `https://mcp.cloudflare.com/mcp`。
 - [ ] MCP 只核准六項目標權限，其他產品權限為未選。
 - [ ] MCP 在新對話以 GET-only 列出 D1，並與 Wrangler 結果相容。
