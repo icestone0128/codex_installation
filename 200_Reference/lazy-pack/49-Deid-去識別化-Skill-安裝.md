@@ -1563,7 +1563,7 @@ def _make_cli() -> argparse.ArgumentParser:
 
     sub = with_session(subs.add_parser(
         "export", help="使用者確認之後，把加密的還原報告解密寫到指定位置"))
-    sub.add_argument("--out", help="寫出的位置", required=True)
+    sub.add_argument("--out", help="寫出的檔案路徑（含檔名，不是資料夾；旁邊會多一份 .diff.txt）", required=True)
     sub.set_defaults(func=cmd_export)
     return top
 
@@ -3786,7 +3786,7 @@ from .engine import Engine
 # 偵測結果的決議、替換、殘留驗證
 from .scanners import Scanner, resolve_entities, describe
 from .transform import apply as _apply_policy
-from .verify import _surrogate_ranges, residual_scan, _GATE_MIN, _fully_inside
+from .verify import _surrogate_ranges, _pseudonym_zones, residual_scan, _GATE_MIN, _fully_inside
 from . import cryptobox as _vault
 
 # 信心低於這個值的命中算「工具猜的」，要列進報告請使用者看一眼，而不是默默
@@ -3846,10 +3846,9 @@ def deid_text(text: str,  # 要處理的全文（只在記憶體裡）
     hits = _prune_overlaps(text, resolve_entities(hits))
 
     if engine is not None:
-        # 有選 LLM 檔位：把語意層的候選也併進來
-        from .detect_rules import merge
+        # 有選 LLM 檔位：語意層的候選只拿來補前面沒抓到的地方
         from .detect_llm import detect_semantic
-        hits = merge(hits + detect_semantic(text, engine))
+        hits = _settle_llm(hits, detect_semantic(text, engine))
 
     audit_key = _try_load_audit_key(sess)
     job = (text, hits, policy)
@@ -3901,6 +3900,27 @@ def _find_all(text: str, needle: str):
     while at != -1:
         yield at
         at = text.find(needle, at + 1)
+
+
+def _settle_llm(found: list[Span], proposed: list[Span]) -> list[Span]:
+    """把模型提的片段併進既有命中，但只補名冊、規則、人名補抓都沒碰到的地方。
+
+    實測 35B 模型把規則層已經認出的手機號碼另標成「地址」：同一段字有了兩個
+    代號，內文只換得掉一個，另一個卻留在對照表，報告就列出一筆內文裡找不到的
+    待確認。所以模型的片段只要和既有命中重疊（同一段、包住或部分交疊）就丟掉；
+    同一段字模型前後給了不同類別時，只留最先出現的那一個類別。
+    """
+    taken = [(sp.start, sp.end) for sp in found]
+    label_of: dict[str, str] = {}
+    extra: list[Span] = []
+    for sp in sorted(proposed, key=lambda s: (s.start, s.start - s.end)):
+        if any(sp.start < hi and lo < sp.end for lo, hi in taken):
+            continue
+        if label_of.setdefault(sp.text, sp.entity) != sp.entity:
+            continue
+        taken.append((sp.start, sp.end))
+        extra.append(sp)
+    return found + extra
 
 
 def _prune_overlaps(text: str, found: list[Span]) -> list[Span]:
@@ -3955,7 +3975,7 @@ def _run(text, marks, pol, book, model, tier, ws, detectors, audit_key):
     # 殘留閘門判成沒遮乾淨而整份不輸出；現在先把新猜到的也換掉並列入待確認，
     # 最多補幾輪，再交給閘門。閘門的標準沒有放鬆：補完還有殘留照樣不輸出。
     for _round in range(_SECOND_LOOK_ROUNDS):
-        fresh = _late_ner_pass(outcome.text, detectors, keep)
+        fresh = _late_ner_pass(outcome.text, detectors, keep, book)
         if not fresh:
             break
         before = outcome.text
@@ -3970,10 +3990,11 @@ def _run(text, marks, pol, book, model, tier, ws, detectors, audit_key):
 
 
 # 換完之後的補看
-def _late_ner_pass(out_text: str, detectors, keep_entities) -> list[Span]:
+def _late_ner_pass(out_text: str, detectors, keep_entities, book) -> list[Span]:
     """對已經換過的文字再跑一次 NER，只留下還沒換、也不在代號裡面的新候選。
     門檻沿用殘留閘門的 NER 門檻，兩邊的判斷才一致。"""
-    code_zones = _surrogate_ranges(out_text)
+    # 代號區間之外，剛換上去的人名假名也不能再被當成新的人名
+    code_zones = _surrogate_ranges(out_text) + _pseudonym_zones(out_text, book.all())
     floor = _GATE_MIN["ner"]
     picked: list[Span] = []
     for det in detectors:
@@ -5703,12 +5724,23 @@ def probe(base_url: str, timeout: float = 3.0) -> list[str]:
         return []
 
 
-# 沒指定檔位時依序探測的端點與對應檔位
-_AUTO_ORDER = ((_MLX_URL, "122b"), (_OLLAMA_URL, "14b"))
+def _auto_pick() -> Engine | None:
+    """沒指定檔位時，問每個端點實際掛著哪些模型，挑檔位表裡最前面、也真的在場的那一個。
+
+    不能只看端點有沒有回應：同一個 :8080 可能掛 122B 也可能掛 35B，用錯模型 id
+    會讓伺服器去找它沒有的模型。端點有回應、但列出的模型都不在檔位表裡時也不猜。
+    """
+    listed: dict[str, list[str]] = {}
+    for tier, url, model_id, _mlx in _TIER_TABLE:
+        if url not in listed:
+            listed[url] = probe(url)
+        if model_id in listed[url]:
+            return PROFILES[tier]
+    return None
 
 
 def resolve(flag: str | None = None) -> Engine | None:
-    """有指定檔位就照指定；沒指定時依序試 MLX、ollama，都沒有就是 None（只用規則）。"""
+    """有指定檔位就照指定；沒指定時找本機真的掛著的模型，都沒有就是 None（只用規則）。"""
     if flag:
         try:
             return PROFILES[flag]
@@ -5717,10 +5749,7 @@ def resolve(flag: str | None = None) -> Engine | None:
         choices = ", ".join(PROFILES)
         problem = f"未知 engine：{flag}（可用：{choices}）"
         raise EngineError(problem)
-    for url, tier in _AUTO_ORDER:
-        if probe(url):
-            return PROFILES[tier]
-    return None
+    return _auto_pick()
 
 
 _THINK_RE = re.compile(r"<think>.*?</think>", re.S)
@@ -7257,6 +7286,10 @@ _EXPORT_NOTE = "還原報告含真實個資 — 請妥善保管，用畢考慮 s
 
 
 def run_export(args) -> int:
+    if os.path.isdir(args.out):
+        # 給成資料夾時以前會直接冒出英文的 Is a directory
+        _err(f"--out 要給一個檔案路徑（含檔名與 .md），不是資料夾：{args.out}")
+        return 2
     ws = _open_reversible(args)
     if ws is None:
         return 2
@@ -7529,7 +7562,10 @@ _WHOLE = "(全文)"
 @dataclass
 class ChunkResult:
     """一個段落的處理結果。"""
-    heading: str         # 段落標題；沒有標題時是「(全文)」或「(前言)」
+    # 段落標題，取自 AI 交回的原稿（還是假名與代號的版本）：這份結果會印到終端機
+    # 給 Agent 看，從換回真名的文字取標題會把「# 個案摘要：<真名>」一起印出去。
+    # 沒有標題時是「(全文)」或「(前言)」
+    heading: str
     status: str          # untouched、smoothed、reverted、deterministic 其中之一
     note: str = ""
 
@@ -7568,7 +7604,12 @@ def run(draft, store, engine) -> RestoreResult:
     pieces: list[str] = []
     report_rows: list[ChunkResult] = []
     flagged = 0
-    for title, section in _split_headings(anchored):
+    parts = list(_split_headings(anchored))
+    shown = [title for title, _ in _split_headings(draft)]
+    if len(shown) != len(parts):
+        # 換回的原文裡多出換行、讓兩邊切出的段數不同時，改用段落序號
+        shown = [f"第 {n} 段" for n in range(1, len(parts) + 1)]
+    for title, (_real_title, section) in zip(shown, parts):
         related = _relevant_mappings(section, ordered)
         if not related:
             pieces.append(section)
@@ -7836,7 +7877,7 @@ def describe(scanners: list[Scanner]) -> list[str]:
 
 
 # 同一段文字被幾個來源同時抓到時，誰說了算：數字小的優先。
-_SOURCE_PRIORITY = {"roster": 0, "rule": 1, "ner": 2}
+_SOURCE_PRIORITY = {"roster": 0, "rule": 1, "ner": 2, "llm": 3}
 
 
 def _rank(span: Span) -> int:
@@ -7844,7 +7885,7 @@ def _rank(span: Span) -> int:
 
 
 def resolve_entities(spans: list[Span]) -> list[Span]:
-    """同一段文字只留最優先來源的命中（名冊 > 規則 > NER），其餘整筆丟掉。
+    """同一段文字只留最優先來源的命中（名冊 > 規則 > NER > 模型），其餘整筆丟掉。
 
     不只是類別不同才丟。舉例：名冊有「王小明」，規則層的稱謂候選也抓到
     「王小明」；兩筆類別相同，但若留下規則層那筆低信心命中，deid_core 只看
@@ -8564,10 +8605,58 @@ def _generalize(kind: str, value: str, engine: Engine | None,
     return _masked(kind), {"concept": kind}
 
 
+_ZH_DIGIT = {"零": 0, "〇": 0, "一": 1, "二": 2, "兩": 2, "三": 3, "四": 4,
+             "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+_ZH_SMALL_UNIT = {"十": 10, "百": 100, "千": 1000}
+_ZH_BIG_UNIT = {"萬": 10_000, "億": 100_000_000}
+_ZH_NUMBER = re.compile("[零〇一二兩三四五六七八九十百千萬億]+")
+_ARABIC_NUMBER = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*([十百千萬億]*)")
+
+
+def _zh_value(run: str) -> int:
+    """國字數字（例：一百八十萬、兩千五百、十二）換成整數。"""
+    total = section = digit = 0
+    for ch in run:
+        if ch in _ZH_DIGIT:
+            digit = _ZH_DIGIT[ch]
+        elif ch in _ZH_SMALL_UNIT:
+            section += (digit or 1) * _ZH_SMALL_UNIT[ch]
+            digit = 0
+        else:  # 萬、億
+            total += (section + digit) * _ZH_BIG_UNIT[ch]
+            section = digit = 0
+    return total + section + digit
+
+
+def _number_values(text: str) -> set[int]:
+    """文字裡出現的數值，不論寫成阿拉伯數字或國字、後面有沒有接十百千萬億。"""
+    values = set()
+    for num, units in _ARABIC_NUMBER.findall(text):
+        amount = float(num.replace(",", ""))
+        for unit in units:
+            amount *= _ZH_SMALL_UNIT.get(unit) or _ZH_BIG_UNIT[unit]
+        values.add(round(amount))
+    for run in _ZH_NUMBER.findall(text):
+        if any(ch in _ZH_DIGIT or ch in _ZH_SMALL_UNIT for ch in run):
+            values.add(_zh_value(run))
+    return values
+
+
+_FILLER = re.compile(r"[\s的之，、。,.]+")
+
+
 def _leaks(original: str, proposal: str) -> bool:
-    """提議的替身裡是否出現原文值本身，或它的簡稱變體。"""
+    """提議的替身是否洩漏原文：原文值本身、它的簡稱變體、只拿掉空白與「的」的
+    近乎原樣（實測「7 歲的雙胞胎女兒」被寫成「7 歲雙胞胎女兒」），或原文裡 10 以上
+    的精確數值換個寫法又出現（實測「180 萬」被寫成「一百八十萬」）。"""
     from .verify import name_variants
-    return original in proposal or any(v in proposal for v in name_variants(original))
+    if original in proposal or any(v in proposal for v in name_variants(original)):
+        return True
+    bare = _FILLER.sub("", original)
+    if bare and bare in _FILLER.sub("", proposal):
+        return True
+    exact = {v for v in _number_values(original) if v >= 10}
+    return bool(exact & _number_values(proposal))
 
 
 # 假名化時，下列類別產生「[代號123]」；其餘沒有專屬格式的產生「[替身123]」。
@@ -8710,6 +8799,28 @@ def _surrogate_ranges(content: str) -> list[tuple[int, int]]:
     return [m.span() for m in LABEL_TOKEN_RE.finditer(content)]
 
 
+def _pseudonym_zones(content: str, records) -> list[tuple[int, int]]:
+    """人名假名（例：馬春嬌）在文字裡出現的每一處。
+
+    假名沒有方括號可認，以前只有 NER 抓到的字串和假名一模一樣才放行；NER 只抓到
+    假名的一半（「馬春」）就被當成新的人名再換一次，可逆模式選了模型檔位時，
+    有人名的檔案都會被殘留閘門擋下（2026-11-30 用 35B 實測發現）。只收人名：
+    概化替身曾夾帶原本的專有名詞，那些照舊逐字檢查，不整段放行。
+    """
+    zones: list[tuple[int, int]] = []
+    for rec in records:
+        fake = rec.surrogate
+        if rec.entity_type != "person_name" or fake == rec.canonical:
+            continue
+        if not fake or LABEL_TOKEN_RE.fullmatch(fake):
+            continue
+        at = content.find(fake)
+        while at != -1:
+            zones.append((at, at + len(fake)))
+            at = content.find(fake, at + 1)
+    return zones
+
+
 def _fully_inside(a: int, b: int, spans) -> bool:
     """[a, b) 是否整段落在 spans 的某一個區間裡。"""
     for lo, hi in spans:
@@ -8747,7 +8858,10 @@ def residual_scan(output: str, store: MapStore,   # output：要輸出的去識�
     # 白名單只收真正換過的代號：處理方式是 keep 的紀錄 surrogate 就是原文，
     # 混進來會把真正的殘留一起放行（2026-07-21 用真實資料壓測時發現）
     real_codes = {r.surrogate for r in records if r.canonical != r.surrogate}
-    windows = _surrogate_ranges(output) if surrogate_ranges is None else surrogate_ranges
+    if surrogate_ranges is None:
+        windows = _surrogate_ranges(output) + _pseudonym_zones(output, records)
+    else:
+        windows = surrogate_ranges
 
     def _outside_codes(sp) -> bool:
         return sp.text not in real_codes and not _fully_inside(sp.start, sp.end, windows)
@@ -12053,6 +12167,29 @@ def phase1_restore_guard() -> None:
         expect(not allowed and (reason_word is None or reason_word in why), label)
 
 
+def phase1_restore_headings_stay_pseudonymous() -> None:
+    """還原結果會印到終端機給 Agent 看，段落標題要取自 AI 交回的假名版，
+    不能是換回真名之後的「# 個案摘要：<真名>」（2026-11-30 用 35B 實測發現）。"""
+    person = mapstore_mod.MappingRecord(
+        entity_type="person_name", canonical="林美惠", forms=["林美惠"], surrogate="馬春嬌")
+
+    class OneRecordStore:
+        def reverse(self):
+            return [person]
+
+    draft = "# 個案摘要：馬春嬌\n\n馬春嬌今天來訪。\n\n## 下次追蹤\n\n下週再約。\n"
+    real_smooth = restore_mod._smooth
+    restore_mod._smooth = lambda section, related, engine: section
+    try:
+        back = restore_mod.run(draft, OneRecordStore(), engine=object())
+    finally:
+        restore_mod._smooth = real_smooth
+    titles = [chunk.heading for chunk in back.chunks]
+    expect("林美惠" in back.text, "restore-title:text-restored")
+    expect(not any("林美惠" in title for title in titles), "restore-title:no-real-name")
+    expect(titles == ["# 個案摘要：馬春嬌", "## 下次追蹤"], "restore-title:pseudonym-titles")
+
+
 def phase2_table_columns() -> None:
     tabular = importlib.import_module("lib.readers.tabular")
 
@@ -12125,6 +12262,7 @@ def phase4_photo_metadata() -> None:
 
 def main() -> int:
     phase1_restore_guard()
+    phase1_restore_headings_stay_pseudonymous()
     phase2_table_columns()
     phase3_scanned_pdf()
     phase4_photo_metadata()
@@ -14497,6 +14635,93 @@ def test_dob_address_alias_and_overlapping_ner_spans():
             report("v111x:four-people", res.summary["entity_counts"].get("person_name") == 4)
 
 
+# ── 本機模型檔位：35B 實測抓到的三個問題 ─────────────────────────────
+
+def test_model_label_on_rule_hit_gives_one_code():
+    """模型把規則層已認出的手機另標成地址時，只留規則那筆：內文一個代號，
+    待確認清單也不能列出內文裡沒有的「地址」代號。"""
+    line = "受訪者手機 0933-246-810，週三下午有空。"
+    at = line.index("0933")
+    fake = [Span(at, at + 12, "0933-246-810", "address", 0.8, "llm")]
+    offline = llm_engine.Engine("35b", "http://127.0.0.1:9/v1", "offline-test", {})
+    from lib import detect_llm
+    with temp_session() as s, swapped(detect_llm, detect_semantic=lambda *_a, **_k: list(fake)):
+        res = deid_core.deid_text(line, sess=s, scanners=build_scanners(None, ner=False),
+                                  policy=policy_mod.load(), engine=offline)
+    report("llm-dup:phone-coded-once", res.clean.count("[電話①]") == 1)
+    report("llm-dup:no-address-code", "地址" not in res.clean)
+    report("llm-dup:review-only-visible-codes",
+           all(item.label in res.clean for item in res.review))
+    report("llm-dup:no-address-count", "address" not in res.summary["entity_counts"])
+
+
+def test_model_spans_only_fill_gaps():
+    """模型的片段碰到既有命中就丟；同一段字模型給兩種類別時只留先出現的。"""
+    text = "林小晴住在晴光市北區某某路，晴光市北區某某路的鄰居姓高。"
+    who = Span(0, 3, "林小晴", "person_name", 0.95, "roster")
+    road = "晴光市北區某某路"
+    first, second = text.index(road), text.rindex(road)
+    proposed = [Span(0, 5, "林小晴住在", "address", 0.8, "llm"),
+                Span(first, first + len(road), road, "address", 0.8, "llm"),
+                Span(second, second + len(road), road, "location", 0.8, "llm"),
+                Span(second, second + len(road), road, "address", 0.8, "llm")]
+    kept = deid_core._settle_llm([who], proposed)
+    llm_kept = [(sp.start, sp.entity) for sp in kept if sp.source == "llm"]
+    report("llm-gap:roster-kept", who in kept)
+    report("llm-gap:overlap-dropped", all(sp.start != 0 for sp in kept if sp.source == "llm"))
+    report("llm-gap:both-addresses-kept", llm_kept == [(first, "address"), (second, "address")])
+
+
+def test_leak_check_sees_rewritten_numbers():
+    """模型把「180 萬」改寫成「一百八十萬」當替身，數值一樣就算洩漏；
+    只是換成區間、模糊描述或個位數年齡的小幅改動不算。"""
+    cases = (("年收入大約 180 萬", "年收入約一百八十萬", True),
+             ("年收入大約 180 萬", "年收入約 180 萬", True),
+             ("月薪 52,000 元", "月薪約五萬二千元", True),
+             ("46 歲", "四十六歲左右", True),
+             ("7 歲的雙胞胎女兒", "7 歲雙胞胎女兒", True),
+             ("年收入大約 180 萬", "年收入約一百五十至兩百萬", False),
+             ("7 歲的雙胞胎", "兩個 5 歲孩子", False),
+             ("300 萬的壽險保單", "一份高額壽險保單", False))
+    for idx, (original, proposal, want) in enumerate(cases):
+        report(f"num-leak:{idx}", transform._leaks(original, proposal) is want)
+    report("num-leak:values", transform._number_values("一百八十萬、兩千五百、1.5萬")
+           == {1_800_000, 2500, 15_000})
+
+
+def test_reversible_pseudonym_is_not_rescanned_as_a_name():
+    """可逆模式選了模型檔位時人名換成假名；補看與殘留閘門不能把假名的一半
+    （「馬春嬌」裡的「馬春」）當成新的人名，否則每份有人名的檔案都被擋下。
+    假名由原文決定，「林美惠」會換成實測出事的「馬春嬌」，所以這裡用這個合成名字。"""
+    line = "受訪者：林美惠，手機 0933-246-810。\n她說最近很忙。\n"
+    offline = llm_engine.Engine("35b", "http://127.0.0.1:9/v1", "offline-test", {})
+    from lib import detect_llm
+    with scratch() as box, temp_session(reversible=True) as s, \
+            swapped(detect_llm, detect_semantic=lambda *_a, **_k: []):
+        roster = put_text(box, "roster.txt", "林小晴\n")
+        res = deid_core.deid_text(line, sess=s, scanners=build_scanners(roster, ner=True),
+                                  policy=policy_mod.load(), engine=offline)
+    head = res.clean.split("\n")[0]
+    report("pseudo-rescan:residual-ok", res.summary["residual_ok"])
+    report("pseudo-rescan:name-gone", "林美惠" not in res.clean)
+    report("pseudo-rescan:three-char-pseudonym", re.fullmatch(r"受訪者：\S{3}，手機 .+。", head) is not None)
+
+
+def test_auto_engine_follows_served_model():
+    """沒指定檔位時看伺服器實際掛的模型挑檔位，不是有回應就當 122B。"""
+    mlx, ollama = "http://127.0.0.1:8080/v1", "http://127.0.0.1:11434/v1"
+    served = {
+        "35b": {mlx: ["mlx-community/Qwen3.5-35B-A3B-4bit"]},
+        "122b": {mlx: ["mlx-community/Qwen3.5-122B-A10B-4bit", "mlx-community/Qwen3.5-35B-A3B-4bit"]},
+        "14b": {mlx: ["someone/Other-7B"], ollama: ["qwen3:14b"]},
+        None: {mlx: ["someone/Other-7B"]},
+    }
+    for want, listing in served.items():
+        with swapped(llm_engine, probe=lambda url, timeout=3.0, _l=listing: _l.get(url, [])):
+            got = llm_engine.resolve(None)
+        report(f"auto-engine:{want}", (got.name if got else None) == want)
+
+
 # ── 執行順序（照原本的先後；有些測試會改模組狀態，順序固定比較好查）──────
 
 SUITE = (
@@ -14591,6 +14816,11 @@ SUITE = (
     test_rules_only_notice_comes_from_message_table,
     test_ner_scanner_doc_is_current,
     test_dob_address_alias_and_overlapping_ner_spans,
+    test_model_label_on_rule_hit_gives_one_code,
+    test_model_spans_only_fill_gaps,
+    test_leak_check_sees_rewritten_numbers,
+    test_reversible_pseudonym_is_not_rescanned_as_a_name,
+    test_auto_engine_follows_served_model,
 )
 
 
