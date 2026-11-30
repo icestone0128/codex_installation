@@ -64,4 +64,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-30 19:45，Claude（Opus 5.5），device=Mac-mini；`test_install_cli_anything.py` 9 項（/bin/bash 3.2 與 Homebrew bash、Python 3.15 與 3.9）通過，舊版與 6 種退化寫法都被抓到；Google Workspace 安裝器以假 uv 實跑 rc=0、未設快取變數；sync `58 identical, 0 to change`、Item 12 內嵌 2／2 與 27／27 一致、0 version pin、衛生掃描 0 error、Codex truncated_shared=0；懶人包與 Arry 助手鏡像一致。
+- 2026-11-30 20:30，Claude（Opus 5.5），device=Mac-mini；收工檢查：sync `58 identical, 0 to change`、知識內嵌 12／12、0 version pin、懶人包與 Arry 助手鏡像 diff 一致；Codex 技能清單 add=0 remove_stale=0、truncated_shared=0；chezmoi status clean、MCP_PARITY required_missing=none；Supabase CLI telemetry disabled；`test_install_cli_anything.py` 9 項通過。
