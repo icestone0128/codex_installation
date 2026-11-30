@@ -245,6 +245,15 @@ doc-to-md "scan.pdf" -o "<out>" --ocr off
 - 拖拉靠 `tkinterdnd2`：安裝程式會用選配步驟一起裝好（`scripts/requirements-dnd.txt`），裝不起來也不影響安裝，按鈕選檔照常可用。Mac 的轉換器 venv 沒有 Tk 時，安裝程式會另建只給視窗用的 `~/.codex/doc-to-md/gui-venv`。
 - 既有安裝要重跑一次 `install.sh`（Windows：`install.bat`）才會裝上拖拉功能。
 
+### 2026-11-30 更新：圖片本機辨識、多頁 TIFF、摘要不改正文（doc-to-md 1.10.0）
+
+- 多頁 TIFF 以前在看圖流程只會被當成一張圖，第 2 頁以後沒有警告就不見了；現在每一頁拆成一張圖。動態 GIF 只取第一格，待解讀檔會寫明。
+- 截圖、照片、多頁 TIFF 加 `--ocr force` 就在本機辨識文字，不送雲端模型看圖、不花 token；圖片資料夾逐張辨識，文件資料夾批次裡的圖片也一樣。圖表、示意圖仍走看圖流程。
+- `--ocr always`：舊掃描 PDF 的文字層字形正常、內容卻錯時，每頁都不採用文字層、整頁重新辨識；原本的文字層留在 manifest，結果不同的頁標「請檢查」。
+- 一般兩欄頁會排成先左欄再右欄，標「請檢查」並提醒對照原圖；表格與混合版面維持原順序、標「需看圖」。
+- 文字知識庫轉檔時在 frontmatter 記下正文指紋（`body_sha256`、`body_lines`）；`validate_kb.py`、`package_kb.py` 發現摘要框以外的文字被改過就停下，確定要改正文才加 `--accept-body-changes`。
+- 選檔視窗的 OCR 選項改成「自動判斷／一定要本機 OCR／文字層也重新辨識／不用 OCR」。既有安裝要重跑一次 `install.sh --with-ocr`（Windows：`install.bat --with-ocr`）。
+
 <!-- BEGIN EMBEDDED_SKILLS -->
 
 ## 內建 Skill 完整安裝內容
@@ -265,7 +274,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.9.0"
+  version: "1.10.0"
   last-updated: "2026-11-30"
 ---
 
@@ -282,7 +291,8 @@ does not read itself.
   heading styles become the sections; tables become Markdown tables).
 - `doc_md_router.py` given a folder converts every document in it, each through
   the same routing, into one output folder per file.
-- `ocr_to_md.py` handles scanned/mixed PDFs with optional local RapidOCR;
+- `ocr_to_md.py` handles scanned/mixed PDFs, and with `--ocr force` also
+  screenshots, photos and multi-page TIFFs, with optional local RapidOCR;
   `ocr_review.py` protects original text and verifies page-level review.
 - `vlm_prep.py` handles the scanned-PDF fallback, screenshots/photos, and visual content
   such as charts, tables, framework diagrams, vector exhibits, and image-only
@@ -293,7 +303,8 @@ does not read itself.
   text from their source page, plus a deterministic manifest. It does not claim
   PDF-coordinate placement.
 - `validate_kb.py` rejects unfinished summaries, unchecked visual placeholders,
-  broken image links, and unsafe local image paths.
+  broken image links, unsafe local image paths, and text knowledge bases whose
+  body changed after conversion (`doc_to_md.py` stamps `body_sha256`).
 - `package_kb.py` packages a final visual knowledge base Markdown file together
   with its sibling `assets/` folder after strict validation.
 - In standard four-box projects, place generated Markdown and assets under
@@ -346,7 +357,7 @@ anydoc old-report.doc             # print Markdown to stdout
 | A folder of documents | `doc_md_router.py` | Each file routed separately; see Step 1 |
 | `.pdf` with a text layer | `anydoc` or `doc_md_router.py` | Router wins when visual signals matter |
 | `.pdf` scanned, photographed or mixed | `doc_md_router.py` | Local OCR when installed; VLM fallback otherwise |
-| Images, screenshots, image folders | `vlm_prep.py` | Unchanged |
+| Images, screenshots, image folders | `vlm_prep.py` (look at the image) or `doc_md_router.py --ocr force` (local OCR) | Local OCR keeps the picture on this computer |
 
 Rules:
 
@@ -393,14 +404,27 @@ Use `scripts/doc_md_router.py` first for normal user requests. It decides:
 - Text PDF with charts/images/vector exhibits: run `doc_to_md.py`, then
   `vlm_prep.py --mode figures`.
 - Text PDF without visual signals: run `doc_to_md.py` only.
-- Image file, or a folder holding only images: run `vlm_prep.py`.
+- Image file, or a folder holding only images: run `vlm_prep.py`, which hands
+  each picture to the assistant's own image reading (a cloud model). A
+  multi-page TIFF is split into one image per page; an animated GIF keeps only
+  its first frame and the scaffold says so.
+- With `--ocr force` (or `always`) an image, an image folder, or the images in a
+  document-folder batch go to local OCR instead: nothing is uploaded and no
+  tokens are spent. Prefer this for screenshots and photos of text that show
+  personal data; keep the vision route for charts, diagrams and photos whose
+  meaning is not in their text.
 - Folder holding documents: batch. Every PDF/EPUB/TXT/DOCX underneath is routed
   on its own into `<output>/<relative folder>/<file stem>_<extension>/`. Without
   `-o` the output is a sibling folder `<folder>_md`, so a rerun never reads its
   own results. A file whose output folder already has content is skipped; add
   `--overwrite` to redo it (the text converter backs up the old knowledge base
-  first). Images in a document folder, other Office files and unknown formats
-  are listed as skipped; hidden files and `~$` Office lock files are ignored.
+  first). Images in a document folder are skipped unless `--ocr force` or
+  `always` sends them to local OCR; other Office files and unknown formats are
+  listed as skipped; hidden files and `~$` Office lock files are ignored.
+- Old scanned PDF whose text layer looks normal but holds wrong words:
+  `--ocr always` re-reads every selected page and ignores the layer. The old
+  layer stays in the manifest (`replaced_text_layer`); a page whose new reading
+  differs from it is marked 請檢查.
   `--pages`/`--single-pass` are single-PDF options and stop a batch. The last
   `[BATCH] 完成：…` line has the counts; exit 1 means at least one file failed.
 
@@ -440,7 +464,8 @@ find . -name doc_md_router.py 2>/dev/null | head -3
 
 `scripts/doc_md_gui.command` (macOS) and `scripts/doc_md_gui.bat` (Windows) open
 a small window instead of a command line. The user picks files or a whole
-folder, chooses OCR (自動判斷／一定要 OCR／不用 OCR), whether PDFs become one
+folder, chooses OCR (自動判斷／一定要本機 OCR／文字層也重新辨識／不用 OCR; pictures
+go to local OCR only with the second or third choice), whether PDFs become one
 page-adjacent file, whether to keep the original wording, whether already
 converted files in a folder are redone, and where output goes, then presses
 「開始轉檔」. The window calls `doc_md_router.py` with the same flags the command
@@ -511,7 +536,11 @@ For local OCR, `[ROUTE] Local OCR selected` prints the candidate page numbers.
 Each `[OCR]` line records the page, method, and review status. When more than
 30% of pages need visual review, a final `[OCR]` line (also in `報告.txt`) says
 whether that looks like a poor scan worth rescanning or simply pages full of
-tables, columns and pictures. If no selected page yields any text, the run exits
+tables, columns and pictures. A plain two-column page (every line on one side
+of the middle, both columns side by side, mostly prose lines) is put in reading
+order, left column then right, and marked 請檢查 with a note to confirm the
+order; tables and mixed layouts keep the engine's order and stay 需看圖.
+If no selected page yields any text, the run exits
 1 with `[ERROR]` and cannot be approved or packaged; send photos and handwriting
 through `--ocr off` instead. Read
 `references/ocr-workflow.md` before editing an OCR draft: this output has
@@ -547,10 +576,10 @@ what happened:
 | `--output-mode combined` | PDF only: create one page-adjacent Markdown plus manifest |
 | `--bundled-only` | Ignore fixed installers and run the bundled scripts with the current Python |
 | `-o DIR` | Output directory (default: same folder as input) |
-| `--ocr auto\|force\|off` | Auto-select local OCR, require OCR, or keep existing VLM behavior |
-| `--pages 1-5,8` | OCR page subset; requires `--ocr force` |
-| `--single-pass` | Skip the scale-comparison pass; requires `--ocr force` |
-| `--max-side 3200` | OCR page-image long side (default 2400, 600–5000) for small print; requires `--ocr force` |
+| `--ocr auto\|force\|always\|off` | Auto-select local OCR; require it (PDF or images, nothing uploaded); require it and also re-read text-layer pages; or keep existing VLM behavior |
+| `--pages 1-5,8` | OCR page subset (PDF or multi-page TIFF); requires `--ocr force` or `always` |
+| `--single-pass` | Skip the scale-comparison pass; requires `--ocr force` or `always` |
+| `--max-side 3200` | OCR page-image long side (default 2400, 600–5000) for small print; requires `--ocr force` or `always` |
 | `--overwrite` | Folder batch: redo files that already have output |
 
 **Supported formats:** `.pdf` `.epub` `.txt` `.docx` plus images
@@ -620,7 +649,12 @@ Replace with real content based on the section text below each heading, e.g.:
 **Annotation rules:**
 - 摘要：2–4 句話，涵蓋本節核心論點（繁體中文）
 - 關鍵字：4–8 個詞，逗號分隔
-- Do NOT change any other content — only replace the placeholder lines inside the callout
+- Do NOT change any other content — only replace the placeholder lines inside the callout,
+  and keep every line of the callout starting with `>`. The converter stamped the
+  body (`body_sha256`, `body_lines` in the frontmatter); `validate_kb.py` and
+  `package_kb.py` stop when anything outside the summary boxes changed. Only when
+  the user asked for a body correction, rerun them with `--accept-body-changes`
+  and say which lines changed.
 - Keep all `^anchor-id` tags intact
 - If a section is very short (<200 chars), write 摘要：「本節內容過短，請參閱原文。」
 
@@ -1324,11 +1358,23 @@ doc-to-md "scan.pdf" -o "<out>" --ocr force --pages 1-5
 doc-to-md "mixed.pdf" -o "<out>" --output-mode combined
 doc-to-md "scan.pdf" -o "<out>" --ocr off
 doc-to-md "small-print.pdf" -o "<out>" --ocr force --max-side 3200
+doc-to-md "screenshot.png" -o "<out>" --ocr force
+doc-to-md "old-scan.pdf" -o "<out>" --ocr always
 ```
 
 依賴採安裝當下最新相容版本。首次暖機會下載公開模型到本機 `$AGENT_DATA_HOME/doc-to-md/ocr-models/`（未設定時位於 `~/.local/share/agent-tools/`）；文件不會傳給 OCR 服務。暖機完成後可離線辨識。
 
 模型檔每次載入引擎後都會核對 SHA-256，對照的是已安裝 RapidOCR 自帶的模型表，所以升級後跟著新表走，不在這裡寫死某一版。RapidOCR 只檢查已存在的快取檔，重新下載的檔案它不檢查，這一步補上；雜湊不符就停止並說明要刪哪個檔重抓。核對結果寫進 manifest 的 `engine_models` 和 `報告.txt`。
+
+## 圖片也能在本機辨識
+
+截圖、照片、多頁 TIFF 加 `--ocr force` 就走這裡，不交給雲端模型看圖、也不花 token；有個資的截圖優先用這條。圖片會先包成每頁一張圖的 PDF 再進同一套流程，所以頁圖、校對紀錄和鎖定規則都一樣。多頁 TIFF 每頁一頁，可配 `--pages`；動態 GIF 只辨識第一格，`報告.txt` 與 manifest 的 `source_notes` 會寫明。圖表、示意圖這類意思不在文字裡的圖，仍然走看圖流程（不加 `--ocr force`）。圖片資料夾會逐張辨識，文件資料夾批次裡的圖片也一樣。
+
+## 文字層也重新辨識
+
+舊掃描 PDF 的文字層有時字形正常、內容卻是錯的，路由偵測不到。這時用 `--ocr always`（直接跑 `ocr_to_md.py` 是 `--ignore-text-layer`）：每個選取頁都不採用文字層、整頁重新辨識。原本的文字層存在 manifest 的 `replaced_text_layer`，新結果和它不同的頁標 `請檢查`，`報告.txt` 會註明「和原文字層不同」；完全相同就照常分流。這會讓原本精確的數位文字也經過 OCR，只在確定文字層有問題時用。
+
+## 頁圖大小
 
 頁圖長邊預設 2400 px，可設 600～5000。小字、密集表格可以調高（例如 3200）；經 `doc-to-md` 時和 `--pages`、`--single-pass` 一樣要加 `--ocr force`，避免在非 OCR 路線被默默忽略。引擎設定已關掉 RapidOCR 自己縮到 2000 px 的預設，雙尺寸比對才有意義。
 
@@ -1358,6 +1404,7 @@ Mac／Linux 的腳本 Python 為 `~/.codex/doc-to-md/venv/bin/python3`；Windows
 
 - **文字層頁**（方法 `text`）直接擷取。若頁上有文字層沒涵蓋的圖片（面積至少佔頁面 2%，圖內的文字層少於 40 字），只把那幾塊圖交給 OCR，送進去前先把原生文字塗白，避免重讀；方法記為 `mixed`。圖中文字接在原生文字後面，實際位置要看圖調整，所以這種頁一律 `需看圖`。
 - **掃描頁**（方法 `ocr`；大圖蓋住半頁以上而文字層不到 80 字，或完全沒有文字層）以兩種尺寸辨識。頁上看得見的數位文字（頁碼、戳記、頁首）原樣保留、不經 OCR，否則 I／l／1、O／0 這類字會被猜錯；這些行列在 manifest 的 `native_lines`，依高度插進 OCR 行之間。看不見的舊 OCR 文字層不保留，整頁重新辨識。
+- **兩欄頁**：辨識引擎是一列一列讀，兩欄頁會左右交錯。每一行都落在頁面中線的同一側、兩邊各至少三行、兩欄高度大半重疊、而且多數是長句（不是表格的短格子）時，才排成先左欄再右欄，標 `請檢查` 並註明要對照原圖確認順序（`signals.columns_reordered`）。有跨欄標題、表格或混合版面的頁維持引擎順序、標 `需看圖`。
 - **亂碼文字層**：兩成以上是替代字元（U+FFFD）、私用區或控制字元時，路由會把整份 PDF 送進 OCR，該頁丟掉文字層、整頁辨識（`signals.unusable_text_layer`）。字形正常但內容錯的舊文字層偵測不到，靠 `需看圖` 頁的看圖校對把關。
 
 掃描與圖片區都用行級信心、雙尺寸差異與版面線索分流。`未見疑點`、`文字層`、`空白頁`的正文先鎖定；`請檢查`與`需看圖`需要對照來源影像。這是啟發式分流，沒有疑點仍可能有錯。
@@ -2414,7 +2461,8 @@ except Exception:  # pragma: no cover - keeps the window usable if the router mo
     IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
     ANYDOC_EXTS = {".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".rtf", ".odt"}
 
-OCR_CHOICES = (("auto", "自動判斷"), ("force", "一定要 OCR（掃描 PDF）"), ("off", "不用 OCR"))
+OCR_CHOICES = (("auto", "自動判斷"), ("force", "一定要本機 OCR"), ("always", "文字層也重新辨識"),
+               ("off", "不用 OCR"))
 NEXT_STEP = ("第一階段完成。下一步：把產生的 *_知識庫.md（或 *_VLM待解讀.md）交給 Codex、Claude "
              "或 AntiGravity，請它補上章節摘要與圖像解讀。")
 
@@ -2474,6 +2522,7 @@ def plan_jobs(sources: list, opts: Options, python: str | None = None) -> tuple[
             continue
         argv = [python, str(ROUTER), str(src)]
         is_pdf = src.suffix.lower() == ".pdf"
+        is_picture = src.suffix.lower() in IMG_EXTS
         if kind == "folder":
             base = Path(opts.out_dir) if opts.out_dir else src.parent
             result = base / f"{src.name}_md"
@@ -2487,7 +2536,9 @@ def plan_jobs(sources: list, opts: Options, python: str | None = None) -> tuple[
         else:
             result = src.parent
         argv += ["-o", str(result)]
-        if (kind == "folder" or is_pdf) and opts.ocr != "auto":
+        # Pictures only go local when asked; "auto" and "off" keep the look-at-image route.
+        if (kind == "folder" or is_pdf or (is_picture and opts.ocr in ("force", "always"))) \
+                and opts.ocr != "auto":
             argv += ["--ocr", opts.ocr]
         if (kind == "folder" or is_pdf) and opts.combined:
             argv += ["--output-mode", "combined"]
@@ -2633,9 +2684,13 @@ def launch_window(preset: list | None = None, auto_close_after_run: bool = False
     opts_box.pack(fill="x", pady=(10, 0))
     ocr_row = ttk.Frame(opts_box)
     ocr_row.pack(fill="x")
-    ttk.Label(ocr_row, text="掃描檔 OCR：").pack(side="left")
+    ttk.Label(ocr_row, text="本機 OCR：").pack(side="left")
     for value, label in OCR_CHOICES:
         ttk.Radiobutton(ocr_row, text=label, value=value, variable=ocr).pack(side="left", padx=(0, 8))
+    ttk.Label(opts_box, foreground="#555",
+              text="圖片選「一定要本機 OCR」就在這台電腦辨識，不送雲端模型看圖；"
+                   "「文字層也重新辨識」用在字看起來正常、內容卻錯的舊掃描 PDF。",
+              wraplength=600, justify="left").pack(anchor="w", pady=(2, 4))
     ttk.Checkbutton(opts_box, text="PDF 輸出成單一圖文檔（圖片排在該頁文字後面）", variable=combined).pack(anchor="w")
     ttk.Checkbutton(opts_box, text="保留原文用字，不做簡轉繁", variable=keep).pack(anchor="w")
     ttk.Checkbutton(opts_box, text="資料夾裡已經轉過的檔案也重新轉一次", variable=overwrite).pack(anchor="w")
@@ -2859,6 +2914,7 @@ ANYDOC_EXTS = {
     ".doc", ".docm", ".dotx", ".pptx", ".pptm", ".ppsx", ".ppsm", ".ppt", ".pps", ".pot",
     ".xlsx", ".xlsm", ".xlsb", ".xls", ".odt", ".ods", ".odp", ".rtf", ".csv",
 }
+LOCAL_OCR = ("force", "always")  # --ocr values that send work to the local engine
 SCANNED_CHARS_PER_PAGE = 80
 VECTOR_DRAW_THRESHOLD = 25
 # An embedded image smaller than this, or stretched thinner than 1:8, is treated as decoration.
@@ -3047,10 +3103,28 @@ def run_batch(args: argparse.Namespace, folder: Path, out_dir: Path,
         else:
             failed += 1
             print(f"[FAIL] {rel}（結束代碼 {code}）", file=sys.stderr, flush=True)
+    if args.ocr in LOCAL_OCR:
+        for img in images:
+            rel = img.relative_to(folder)
+            dest = out_dir / rel.parent / f"{rel.stem}_{img.suffix[1:].lower()}"
+            if dest.is_dir() and any(dest.iterdir()) and not args.overwrite:
+                skipped += 1
+                print(f"[SKIP] 已轉過（要重轉加 --overwrite）：{rel}", flush=True)
+                continue
+            cmd = [sys.executable, str(router), str(img), "-o", str(dest), "--ocr", args.ocr]
+            if args.no_convert_chinese:
+                cmd.append("--no-convert-chinese")
+            print(f"[BATCH] {rel}（本機 OCR）", flush=True)
+            if run(cmd) == 0:
+                done += 1
+            else:
+                failed += 1
+                print(f"[FAIL] {rel}", file=sys.stderr, flush=True)
+        images = []
     for img in images:
         print(f"[SKIP] 影像不在批次裡處理：{img.relative_to(folder)}", flush=True)
     if images:
-        print("[HINT] 影像要對所在資料夾另跑一次（視覺流程，要看圖）。", flush=True)
+        print("[HINT] 影像要另跑一次：對所在資料夾走看圖流程，或加 --ocr force 在本機辨識文字（圖不離開電腦）。", flush=True)
     for other in others:
         print(f"[SKIP] 不支援的格式（{other.suffix.lower() or '無副檔名'}）：{other.relative_to(folder)}", flush=True)
     if any(o.suffix.lower() in ANYDOC_EXTS for o in others):
@@ -3060,16 +3134,56 @@ def run_batch(args: argparse.Namespace, folder: Path, out_dir: Path,
     return 1 if failed else 0
 
 
+def local_ocr_images(args: argparse.Namespace, input_path: Path, out_dir: Path, scripts: Path) -> int:
+    """OCR one image, or every image directly inside a folder, on this computer.
+
+    The vision route hands pictures to a cloud model; this route keeps them
+    local, which matters for screenshots and photos that show personal data.
+    Each picture gets its own run folder from ocr_to_md.py.
+    """
+    from ocr_to_md import IMAGE_EXTS, engine_available
+    available, reason = engine_available()
+    if not available:
+        print(f"[ERROR] OCR unavailable: {reason}（裝 OCR：install.sh --with-ocr）", file=sys.stderr)
+        return 2
+    if input_path.is_dir():
+        pictures = sorted(p for p in input_path.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
+        if args.pages:
+            print("[ERROR] 圖片資料夾不支援 --pages；請對單一圖片（例如多頁 TIFF）使用", file=sys.stderr)
+            return 2
+    else:
+        pictures = [input_path]
+    if not pictures:
+        print(f"[ERROR] 資料夾裡沒有圖片：{input_path}", file=sys.stderr)
+        return 2
+    codes = []
+    for picture in pictures:
+        cmd = [sys.executable, str(scripts / "ocr_to_md.py"), str(picture), "-o", str(out_dir),
+               "--output-mode", args.output_mode]
+        if args.pages:
+            cmd += ["--pages", args.pages]
+        if args.single_pass:
+            cmd.append("--single-pass")
+        if args.max_side:
+            cmd += ["--max-side", str(args.max_side)]
+        if args.no_convert_chinese:
+            cmd.append("--no-convert-chinese")
+        print(f"[ROUTE] Local OCR for image: {picture.name}", flush=True)
+        codes.append(run(cmd))
+    return max(codes)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Auto-route PDF/EPUB/TXT/DOCX/images (or a whole folder) to doc_to_md.py and/or vlm_prep.py."
     )
     parser.add_argument("input", help="PDF, EPUB, TXT, DOCX, image file, image folder, or a folder of documents")
-    parser.add_argument("--ocr", choices=["auto", "force", "off"], default="auto",
-                        help="掃描／混合 PDF 優先本機 OCR；force 缺引擎時報錯；off 沿用 VLM")
-    parser.add_argument("--pages", help="OCR 選頁，例如 1-5,8；須搭配 --ocr force")
-    parser.add_argument("--max-side", help="OCR 頁圖長邊像素（預設 2400，可用 600–5000）；須搭配 --ocr force", type=int)
-    parser.add_argument("--single-pass", help="OCR 只辨識一次；須搭配 --ocr force", action="store_true")
+    parser.add_argument("--ocr", choices=["auto", *LOCAL_OCR, "off"], default="auto",
+                        help="auto：掃描／混合 PDF 優先本機 OCR；force：PDF 或圖片一定走本機 OCR，缺引擎時報錯"
+                             "（圖片不送雲端）；always：同 force，而且文字層也不採用、整頁重新辨識；off：沿用 VLM")
+    parser.add_argument("--pages", help="OCR 選頁，例如 1-5,8；須搭配 --ocr force 或 always")
+    parser.add_argument("--max-side", help="OCR 頁圖長邊像素（預設 2400，可用 600–5000）；須搭配 --ocr force 或 always", type=int)
+    parser.add_argument("--single-pass", help="OCR 只辨識一次；須搭配 --ocr force 或 always", action="store_true")
     parser.add_argument("-o", "--output", default=None, help="Output directory")
     parser.add_argument(
         "--visual",
@@ -3111,10 +3225,10 @@ def main() -> int:
                         action="store_true")
     args = parser.parse_args()
 
-    if args.ocr == "force" and (args.visual != "auto" or args.vlm_mode is not None):
-        parser.error("--ocr force 不可與明確視覺覆寫同時使用")
-    if (args.pages or args.single_pass or args.max_side) and args.ocr != "force":
-        parser.error("--pages／--single-pass／--max-side 須搭配 --ocr force，避免在其他路線被忽略")
+    if args.ocr in LOCAL_OCR and (args.visual != "auto" or args.vlm_mode is not None):
+        parser.error(f"--ocr {args.ocr} 不可與明確視覺覆寫同時使用")
+    if (args.pages or args.single_pass or args.max_side) and args.ocr not in LOCAL_OCR:
+        parser.error("--pages／--single-pass／--max-side 須搭配 --ocr force 或 always，避免在其他路線被忽略")
 
     input_path = Path(args.input).expanduser().resolve()
     if not input_path.exists():
@@ -3153,14 +3267,17 @@ def main() -> int:
     is_pdf = ext == ".pdf"
     is_text_doc = ext in {".epub", ".txt", ".docx"}
 
-    if args.ocr == "force" and not is_pdf:
-        parser.error("--ocr force 僅支援 PDF")
+    if args.ocr in LOCAL_OCR and not (is_pdf or is_image_input):
+        parser.error(f"--ocr {args.ocr} 只用在 PDF 與圖片")
 
     if args.output_mode == "combined" and not is_pdf:
         print("[ERROR] --output-mode combined currently supports PDF input only.", file=sys.stderr)
         return 2
 
     exit_codes: list[int] = []
+
+    if is_image_input and args.ocr in LOCAL_OCR:
+        return local_ocr_images(args, input_path, out_dir, scripts)
 
     if is_image_input:
         if args.visual == "off":
@@ -3198,7 +3315,7 @@ def main() -> int:
     if args.ocr != "off" and args.visual == "auto" and args.vlm_mode is None:
         from ocr_to_md import engine_available, scan_pages
         candidates = scan_pages(input_path)
-        if candidates or args.ocr == "force":
+        if candidates or args.ocr in LOCAL_OCR:
             available, reason = engine_available()
             if available:
                 cmd = [sys.executable, str(scripts / "ocr_to_md.py"), str(input_path),
@@ -3211,9 +3328,11 @@ def main() -> int:
                     cmd.extend(["--max-side", str(args.max_side)])
                 if args.no_convert_chinese:
                     cmd.append("--no-convert-chinese")
+                if args.ocr == "always":
+                    cmd.append("--ignore-text-layer")
                 print(f"[ROUTE] Local OCR selected; scan pages={candidates}", flush=True)
                 return run(cmd)
-            if args.ocr == "force":
+            if args.ocr in LOCAL_OCR:
                 print(f"[ERROR] OCR unavailable: {reason}", file=sys.stderr)
                 return 2
             print(f"[ROUTE] OCR unavailable; using existing VLM fallback: {reason}", flush=True)
@@ -3308,6 +3427,9 @@ import sys
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+
+# Same folder, standard library only: stamps the body that validate_kb.py checks later.
+from validate_kb import stamp_body
 
 def _utf8_console():
     """Windows and redirected shells may start in cp1252; switch stdout/stderr to UTF-8.
@@ -4171,6 +4293,8 @@ def process_file(source_path, out_dir, convert_chinese, force_convert=False):
         backup = target.with_name(f"{target.name}.bak-{datetime.now():%Y%m%d-%H%M%S}")
         shutil.copyfile(target, backup)
         print(f"[WARN] 已有同名知識庫，舊檔先備份到：{backup}")
+    # The fingerprint lets validate_kb.py notice a summary pass that also edited the text.
+    markdown = stamp_body(markdown)
     target.write_text(markdown, encoding='utf-8')
 
     to_fill = sum(1 for sec in outline if sec.get('callout', True))
@@ -4875,6 +4999,7 @@ from __future__ import annotations
 
 # Pillow, rapidocr and onnxruntime are imported lazily so --doctor runs without them.
 import argparse
+import io
 import json
 import math
 import datetime
@@ -4912,6 +5037,8 @@ ORT = "EngineConfig.onnxruntime."  # RapidOCR parameter prefix
 JUNK_SHARE = 0.2          # replacement/private-use share that makes a text layer noise
 MIN_PICTURE_SHARE = 0.02  # smaller pictures are logos and icons, not text to read
 READ_ALREADY = 40         # text-layer characters inside a picture meaning it was transcribed
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".gif"}
+PAGE_LIMIT = 14000        # points; a PDF page cannot be much larger than 200 inches
 
 
 def model_dir() -> Path:
@@ -5047,6 +5174,35 @@ class Engine:
         ]
 
 
+def open_source(path: Path):
+    """Return (document, notes). A PDF opens as is; an image becomes a PDF with one
+    page per picture, so the page pipeline below reads screenshots and photos too
+    and nothing leaves this computer.
+
+    A multi-page TIFF gives one page per page. An animated GIF gives only its
+    first frame, and the notes say so instead of dropping the rest silently.
+    """
+    if path.suffix.lower() == ".pdf":
+        return fitz.open(path), []
+    from PIL import Image
+    doc = fitz.open()
+    notes = []
+    with Image.open(path) as picture:
+        total = max(1, int(getattr(picture, "n_frames", 1)))
+        animated = path.suffix.lower() == ".gif" and total > 1
+        for index in range(1 if animated else total):
+            picture.seek(index)
+            frame = ocr_ready(picture.copy())
+            packed = io.BytesIO()
+            frame.save(packed, format="PNG")
+            shrink = min(1.0, PAGE_LIMIT / max(frame.width, frame.height))
+            page = doc.new_page(width=frame.width * shrink, height=frame.height * shrink)
+            page.insert_image(page.rect, stream=packed.getvalue())
+    if animated:
+        notes.append(f"動態 GIF 共 {total} 格，只辨識第一格")
+    return doc, notes
+
+
 def render(page, max_side: int):
     """Rasterise the page so its longer side is ``max_side`` pixels."""
     from PIL import Image
@@ -5178,6 +5334,48 @@ def read_pictures(engine, masked, page, boxes, scale: float, two_pass: bool):
     return lines, flagged, texts, empty
 
 
+def column_order(lines: list[dict], width: float) -> tuple[list[dict], bool]:
+    """Put a plain two-column page in reading order: all of the left column, then the right.
+
+    The engine reads row by row, so on a two-column page the columns come out
+    interleaved. Lines are regrouped only when every line stays on one side of
+    the page middle, each side has at least three lines, the two sides run
+    alongside each other for at least half their height and most lines are long
+    enough to be prose. Tables, captions across the gutter and mixed layouts
+    keep the engine's order and stay on visual review.
+    """
+    if len(lines) < 8:
+        return lines, False
+    middle = width / 2
+    left, right = [], []
+    for line in lines:
+        xs = [x for x, _ in line["box"]]
+        if max(xs) <= middle:
+            left.append(line)
+        elif min(xs) >= middle:
+            right.append(line)
+        else:
+            return lines, False
+    if min(len(left), len(right)) < 3:
+        return lines, False
+
+    def height_span(group):
+        ys = [y for line in group for _, y in line["box"]]
+        return min(ys), max(ys)
+
+    (l_top, l_end), (r_top, r_end) = height_span(left), height_span(right)
+    alongside = min(l_end, r_end) - max(l_top, r_top)
+    if alongside < 0.5 * min(l_end - l_top, r_end - r_top):
+        return lines, False
+    if sum(len(line["text"].strip()) <= 8 for line in lines) > 0.45 * len(lines):
+        return lines, False
+
+    def reading_key(line):
+        return min(y for _, y in line["box"]), min(x for x, _ in line["box"])
+
+    return sorted(left, key=reading_key) + sorted(right, key=reading_key), True
+
+
 def interleave(ocr_lines: list[dict], kept: list, page, scale: float) -> list[str]:
     """Slot kept text-layer lines among OCR lines by height; OCR order is untouched."""
     waiting = sorted(((sum(pixel_box(page, rect, scale)[1::2]) / 2, text) for text, rect in kept),
@@ -5204,6 +5402,11 @@ def page_notes(record: dict) -> list[str]:
         notes.append(f"{signals['regions_without_text']} 個圖片區沒有辨識出文字")
     if signals.get("no_text_found"):
         notes.append("沒有辨識出任何文字，可能是照片、手寫或字太淡，要看圖")
+    if signals.get("forced_ocr"):
+        same = "，結果和原文字層相同" if signals.get("matches_text_layer") else "，和原文字層不同，請對照原圖"
+        notes.append("依要求不採用文字層、整頁重新辨識" + same)
+    if signals.get("columns_reordered"):
+        notes.append("偵測到兩欄，已排成先左欄再右欄，請對照原圖確認順序")
     return notes
 
 
@@ -5229,8 +5432,13 @@ def choose_pages(spec: str | None, count: int) -> list[int]:
     return sorted(selected)
 
 
-def suspicious(first: list[dict], second: list[dict] | None, width: int, height: int) -> tuple[str, list[dict], dict]:
-    """Use confidence, scale disagreement and layout as review hints, not accuracy."""
+def suspicious(first: list[dict], second: list[dict] | None, width: int, height: int,
+               columns_resolved: bool = False) -> tuple[str, list[dict], dict]:
+    """Use confidence, scale disagreement and layout as review hints, not accuracy.
+
+    ``columns_resolved`` means column_order already regrouped a plain two-column
+    page; the page then asks for a check of the order instead of a full rebuild.
+    """
     flagged = []
     for i, line in enumerate(first):
         reasons = []
@@ -5265,7 +5473,9 @@ def suspicious(first: list[dict], second: list[dict] | None, width: int, height:
             if separated and vertical > min(max(ly) - min(ly), max(ry) - min(ry)) * 0.5:
                 column_pairs += 1
     columns = column_pairs >= 2
-    status = "需看圖" if not first or ratio >= 0.25 or grid or columns else "請檢查" if flagged else "未見疑點"
+    rebuild = columns and not columns_resolved
+    status = ("需看圖" if not first or ratio >= 0.25 or grid or rebuild
+              else "請檢查" if flagged or columns_resolved else "未見疑點")
     return status, flagged, {"flagged_ratio": round(ratio, 3), "grid_hint": grid,
                             "columns_hint": columns, "two_pass": second is not None}
 
@@ -5295,13 +5505,19 @@ def review_load_advice(records: list[dict]) -> str:
 
 def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str | None = None,
             max_side: int = 2400, two_pass: bool = True, convert_chinese: bool = True,
-            engine=None) -> tuple[Path, Path, bool]:
+            ignore_text_layer: bool = False, engine=None) -> tuple[Path, Path, bool]:
+    """``pdf`` may also be an image (see open_source). ``ignore_text_layer`` re-reads
+    every page with OCR instead of trusting its text layer, for old scans whose
+    layer looks normal but holds the wrong words; the old layer stays in the
+    manifest for comparison."""
     if not MAX_SIDE_RANGE[0] <= max_side <= MAX_SIDE_RANGE[1]:
         raise ValueError(f"--max-side 須介於 {MAX_SIDE_RANGE[0]} 與 {MAX_SIDE_RANGE[1]}")
     started = monotonic()
-    with fitz.open(pdf) as doc:
+    doc, source_notes = open_source(pdf)
+    with doc:
         selected = choose_pages(pages, len(doc))
-        needs_ocr = any(page_has_scan(doc[n - 1]) or uncovered_pictures(doc[n - 1]) for n in selected)
+        needs_ocr = ignore_text_layer or any(
+            page_has_scan(doc[n - 1]) or uncovered_pictures(doc[n - 1]) for n in selected)
         if needs_ocr and engine is None:
             engine = Engine()
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -5336,7 +5552,7 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
                 no_marks = image.convert("L").getextrema()[0] == 255
                 if not native_text and no_marks:
                     status, method = "空白頁", "blank"
-                elif not page_has_scan(page):
+                elif not ignore_text_layer and not page_has_scan(page):
                     status, method, raw = "文字層", "text", native_text
                     pictures = uncovered_pictures(page)
                     if pictures:
@@ -5357,11 +5573,20 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
                     # Visible digital text on a scan (stamp, header, page number) is exact:
                     # keep it and hide it from OCR, which would read I/l/1 or O/0 at random.
                     # Invisible spans are an older OCR guess and are re-read instead.
-                    kept = text_lines(page, visible_only=True) if usable else []
+                    kept = text_lines(page, visible_only=True) if usable and not ignore_text_layer else []
                     target = blank_out(image, page, [r for _, r in kept], scale) if kept else image
                     raw_lines, second = read_twice(engine, target, two_pass)
-                    status, flags, signals = suspicious(raw_lines, second, target.width, target.height)
+                    raw_lines, reordered = column_order(raw_lines, target.width)
+                    status, flags, signals = suspicious(raw_lines, second, target.width, target.height,
+                                                        columns_resolved=reordered)
                     raw = "\n".join(interleave(raw_lines, kept, page, scale))
+                    if reordered:
+                        signals["columns_reordered"] = True
+                    if ignore_text_layer and native_text:
+                        same = re.sub(r"\s", "", native_text) == re.sub(r"\s", "", raw)
+                        signals.update(forced_ocr=True, matches_text_layer=same)
+                        if status == "未見疑點" and not same:
+                            status = "請檢查"
                     if kept:
                         signals["native_lines"] = len(kept)
                     if not usable:
@@ -5391,6 +5616,8 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
             }
             if kept:
                 record["native_lines"] = [text for text, _ in kept]
+            if signals.get("forced_ocr"):
+                record["replaced_text_layer"] = native_text
             records.append(record)
             print(f"[OCR] page={n} method={method} status={status}", flush=True)
         # Nothing to proofread is not a draft: photos, handwriting or blank pages
@@ -5415,6 +5642,8 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
             "onnxruntime_version": version("onnxruntime") if used else "not-used",
             "engine_models": models or [], "error": run_error,
             "converted_to_tc": convert_chinese, "original": "review/original.md",
+            "source_kind": "pdf" if pdf.suffix.lower() == ".pdf" else "image",
+            "ignore_text_layer": ignore_text_layer, "source_notes": source_notes,
             "original_sha256": sha((run_dir / "review/original.md").read_bytes()),
             "review_state": "review/review.json", "page_results": records,
             "seconds": round(monotonic() - started, 3),
@@ -5424,7 +5653,7 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
                        f"ocr_manifest_sha256: {sha(manifest_path.read_bytes())}\nlayout: page-adjacent\n---\n\n")
         md.write_text(frontmatter + "\n".join(page_blocks), encoding="utf-8", newline="\n")
         report = ["OCR 草稿與校對紀錄", f"來源：{pdf.name}", f"選取頁碼：{selected}",
-                  "未見疑點不保證辨識正確；看不清的文字不可猜測。"]
+                  "未見疑點不保證辨識正確；看不清的文字不可猜測。", *source_notes]
         for r in records:
             extra = page_notes(r) + ([r["error"]] if r["error"] else [])
             report.append(f"第 {r['page']} 頁：{r['method']}／{r['status']}" + "".join(f"／{x}" for x in extra))
@@ -5469,7 +5698,7 @@ def doctor(warmup: bool = False) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="把掃描或混合 PDF 交給本機 OCR，產生草稿與逐頁校對紀錄")
+    ap = argparse.ArgumentParser(description="把掃描或混合 PDF、截圖或照片交給本機 OCR，產生草稿與逐頁校對紀錄")
     ap.add_argument("input", nargs="?", type=Path)
     ap.add_argument("-o", "--output", type=Path)
     ap.add_argument("--pages")
@@ -5478,17 +5707,20 @@ def main() -> int:
     ap.add_argument("--single-pass", help="只辨識一次，不做縮小比對", action="store_true")
     ap.add_argument("--no-convert-chinese", help="正文保留辨識字形，不轉繁體字形", action="store_true")
     ap.add_argument("--output-mode", choices=["separate", "combined"], default="separate")
+    ap.add_argument("--ignore-text-layer", action="store_true",
+                    help="文字層也不採用，整頁重新辨識（舊掃描 PDF 的文字層看起來正常、內容卻錯時用）")
     ap.add_argument("--doctor", action="store_true")
     ap.add_argument("--warmup", action="store_true", help="預先載入模型；首次可能下載公開模型，無文件上傳")
     a = ap.parse_args()
     try:
         if a.doctor:
             return doctor(a.warmup)
-        if not a.input or not a.input.is_file() or a.input.suffix.lower() != ".pdf":
-            ap.error("需要存在的 PDF")
+        if not a.input or not a.input.is_file() or a.input.suffix.lower() not in {".pdf", *IMAGE_EXTS}:
+            ap.error("需要存在的 PDF 或圖片（" + "、".join(sorted(IMAGE_EXTS)) + "）")
         md, manifest, ok = convert(a.input.resolve(), (a.output or a.input.parent).resolve(),
                                    output_mode=a.output_mode, pages=a.pages, max_side=a.max_side,
-                                   two_pass=not a.single_pass, convert_chinese=not a.no_convert_chinese)
+                                   two_pass=not a.single_pass, convert_chinese=not a.no_convert_chinese,
+                                   ignore_text_layer=a.ignore_text_layer)
         if ok:
             print(f"[DONE] OCR Markdown: {md}\n[DONE] Manifest: {manifest}")
             return 0
@@ -5559,6 +5791,8 @@ def _cli_options(argv=None) -> argparse.Namespace:
     cli.add_argument("--assets", help="圖片根資料夾（預設是 Markdown 同層的 assets/）")
     cli.add_argument("--allow-incomplete", action="store_true",
                      help="交付草稿用：放行摘要與圖像占位符，圖片斷鏈依然算失敗")
+    cli.add_argument("--accept-body-changes", action="store_true",
+                     help="正文是刻意改的：不因正文和轉檔時不同而停下")
     return cli.parse_args(argv)
 
 
@@ -5596,7 +5830,8 @@ def main():
     target = os.path.abspath(opts.output or os.path.join(md_dir, folder + ".zip"))
     asset_root = Path(opts.assets).expanduser().resolve() if opts.assets else None
 
-    problems, attachments = inspect_markdown(Path(source_md), asset_root, opts.allow_incomplete)
+    problems, attachments = inspect_markdown(Path(source_md), asset_root, opts.allow_incomplete,
+                                             opts.accept_body_changes)
     if problems:
         _fail(
             2,
@@ -5657,6 +5892,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/scripts/validate_kb.py" <<'AGENT_LAZYPACK_
 from __future__ import annotations  # "X | None" hints on Python 3.9 tooling
 
 import argparse
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -5688,6 +5924,82 @@ INCOMPLETE_MARKERS = (
 )
 
 
+SUMMARY_BOX = "> [!note] 章節摘要"
+BODY_STAMP = re.compile(r"^body_sha256: ([0-9a-f]{64})$", re.M)
+BODY_COUNT = re.compile(r"^body_lines: (\d+)$", re.M)
+
+
+def _split_frontmatter(text: str) -> tuple[str, list[str]]:
+    """Frontmatter block (without its fences) and the lines after it."""
+    lines = text.splitlines()
+    if lines and lines[0].strip() == "---":
+        for at in range(1, len(lines)):
+            if lines[at].strip() == "---":
+                return "\n".join(lines[1:at]), lines[at + 1:]
+    return "", lines
+
+
+def body_lines(text: str) -> list[str]:
+    """The converted text the summaries must leave alone.
+
+    Everything after the frontmatter except blank lines and the 章節摘要 boxes:
+    a box starts at its ``> [!note] 章節摘要`` line and runs over the ``>`` lines
+    right after it. Trailing spaces do not count. Ordinary quotes from the
+    source stay in, so an edit to them is noticed too.
+    """
+    kept, in_box = [], False
+    for raw in _split_frontmatter(text)[1]:
+        line = raw.rstrip()
+        if line.startswith(SUMMARY_BOX):
+            in_box = True
+            continue
+        if in_box and line.startswith(">"):
+            continue
+        in_box = False
+        if line:
+            kept.append(line)
+    return kept
+
+
+def body_fingerprint(text: str) -> tuple[str, int]:
+    """SHA-256 of the body lines and how many there are."""
+    kept = body_lines(text)
+    return hashlib.sha256("\n".join(kept).encode("utf-8")).hexdigest(), len(kept)
+
+
+def stamp_body(markdown: str) -> str:
+    """Add body_sha256 / body_lines to the frontmatter so validation can tell
+    whether anything outside the summary boxes changed after conversion."""
+    digest, count = body_fingerprint(markdown)
+    head, rest = _split_frontmatter(markdown)
+    if not head:
+        return markdown
+    head = BODY_COUNT.sub("", BODY_STAMP.sub("", head)).rstrip("\n")
+    tail = "\n".join(rest)
+    ending = "\n" if markdown.endswith("\n") else ""
+    return f"---\n{head}\nbody_sha256: {digest}\nbody_lines: {count}\n---\n{tail}".rstrip("\n") + ending
+
+
+def body_issue(text: str) -> str | None:
+    """None when the body still matches its conversion stamp, or there is no stamp."""
+    head = _split_frontmatter(text)[0]
+    stamp = BODY_STAMP.search(head)
+    if not stamp:
+        return None
+    digest, count = body_fingerprint(text)
+    if digest == stamp.group(1):
+        return None
+    was = BODY_COUNT.search(head)
+    if not was:
+        lines = ""
+    elif int(was.group(1)) == count:
+        lines = f"（行數一樣是 {count} 行，但有字被改）"
+    else:
+        lines = f"（轉檔時 {was.group(1)} 行，現在 {count} 行）"
+    return ("正文和轉檔時不一樣" + lines + "：章節摘要框以外的文字被改過。填摘要只能改摘要框，"
+            "每行都要以 > 開頭；正文確實要改時，驗證或打包加 --accept-body-changes")
+
+
 def _resolve_local_image(md_dir: Path, rel: str, assets_dir: Path | None) -> tuple[Path | None, str | None]:
     clean = unquote(rel.strip().strip("<>")).split("#", 1)[0]
     if not clean or clean.startswith(REMOTE_PREFIXES):
@@ -5715,10 +6027,18 @@ def inspect_markdown(
     md_path: Path,
     assets_dir: Path | None = None,
     allow_incomplete: bool = False,
+    accept_body_changes: bool = False,
 ) -> tuple[list[str], list[tuple[str, Path]]]:
-    """Return issues and portable local assets, including OCR review records."""
+    """Return issues and portable local assets, including OCR review records.
+
+    A knowledge base stamped by doc_to_md.py also has its body checked against
+    the stamp; ``accept_body_changes`` lets a deliberate edit through.
+    """
     text = md_path.read_text(encoding="utf-8")
     issues: list[str] = []
+    changed = body_issue(text)
+    if changed and not accept_body_changes:
+        issues.append(changed)
 
     if not allow_incomplete:
         for marker in INCOMPLETE_MARKERS:
@@ -5769,6 +6089,8 @@ def main() -> int:
         action="store_true",
         help="允許摘要或圖像占位符；圖片斷鏈仍會失敗",
     )
+    parser.add_argument("--accept-body-changes", action="store_true",
+                        help="正文是刻意改的（例如修正轉檔錯字）：不因正文和轉檔時不同而失敗")
     args = parser.parse_args()
 
     md_path = Path(args.md).expanduser().resolve()
@@ -5776,7 +6098,7 @@ def main() -> int:
         print(f"❌ 找不到 md：{md_path}", file=sys.stderr)
         return 1
     assets = Path(args.assets).expanduser().resolve() if args.assets else None
-    issues, images = inspect_markdown(md_path, assets, args.allow_incomplete)
+    issues, images = inspect_markdown(md_path, assets, args.allow_incomplete, args.accept_body_changes)
     if issues:
         print(f"❌ 驗證失敗，共 {len(issues)} 項：", file=sys.stderr)
         for issue in issues:
@@ -6091,16 +6413,64 @@ def _pixel_size(path: str) -> str:
         return "?"
 
 
+def _frame_count(path: str) -> int:
+    """How many pictures one file holds: a multi-page TIFF or an animated GIF has several."""
+    if not HAS_PIL:
+        return 1
+    try:
+        with Image.open(path) as picture:
+            return max(1, int(getattr(picture, "n_frames", 1)))
+    except Exception:
+        return 1
+
+
+def _save_frame(source: str, index: int, target: str) -> str:
+    """Write frame ``index`` of ``source`` as a PNG and return its pixel size."""
+    with Image.open(source) as picture:
+        picture.seek(index)
+        frame = picture.copy()
+    if frame.mode not in ("RGB", "RGBA", "L", "LA"):
+        frame = frame.convert("RGBA" if "transparency" in frame.info else "RGB")
+    frame.save(target, format="PNG")
+    return f"{frame.width}x{frame.height}"
+
+
 def collect_images(input_path: str | os.PathLike, stem: str, assets_dir: str | os.PathLike) -> list[dict]:
-    """Copy one image, or every image directly inside a folder, into assets as img_NNN.<ext>."""
+    """Copy one image, or every image directly inside a folder, into assets as img_NNN.<ext>.
+
+    A multi-page TIFF becomes one PNG per page (img_NNN_p01.png …): image viewers,
+    and the vision pass with them, show only its first page, so the other pages
+    used to disappear without a word. An animated GIF keeps only its first
+    frame, and the scaffold says so.
+    """
     folder = _asset_folder(assets_dir, stem)
     copied = []
+    slot = 0
     for number, source in enumerate(_image_sources(input_path), 1):
         original = os.path.basename(source)
-        name = f"img_{number:03d}{os.path.splitext(source)[1].lower()}"
+        ext = os.path.splitext(source)[1].lower()
+        frames = _frame_count(source)
+        if frames > 1 and ext != ".gif":
+            log(f"   📑 {original} 有 {frames} 頁，逐頁拆成圖檔")
+            for index in range(frames):
+                slot += 1
+                name = f"img_{number:03d}_p{index + 1:02d}.png"
+                size = _save_frame(source, index, os.path.join(folder, name))
+                copied.append(_entry("image", slot, name, stem, folder, size,
+                                     orig_name=f"{original} 第 {index + 1}/{frames} 頁"))
+            continue
+        slot += 1
+        if frames > 1:
+            name = f"img_{number:03d}.png"
+            size = _save_frame(source, 0, os.path.join(folder, name))
+            note = f"動態 GIF 共 {frames} 格，這裡只取第一格；其他格的內容沒有交給 AI"
+            copied.append(_entry("image", slot, name, stem, folder, size, orig_name=original, note=note))
+            log(f"   ⚠️  {original}：{note}")
+            continue
+        name = f"img_{number:03d}{ext}"
         target = os.path.join(folder, name)
         shutil.copy2(source, target)
-        copied.append(_entry("image", number, name, stem, folder, _pixel_size(target), orig_name=original))
+        copied.append(_entry("image", slot, name, stem, folder, _pixel_size(target), orig_name=original))
         log(f"   🖼️  圖片 {original} 複製為 {name}")
     return copied
 
@@ -6177,6 +6547,8 @@ def build_scaffold(title, source, kind_label, items, scanned):
         where, tag = _section_title(entry)
         pieces.append(f"## 圖像 {number:02d} — {where}（{entry['size']}）｜{tag}\n\n")
         pieces.append(f"![圖像 {number:02d}]({entry['rel_path']})\n\n")
+        if entry.get("note"):
+            pieces.append(_callout(f"⚠️ {entry['note']}"))
         pieces.append(f"{PLACEHOLDER}\n\n")
     return "".join(pieces)
 
@@ -6800,6 +7172,101 @@ class VisualScaffoldTests(unittest.TestCase):
 
 
 
+class PageSplitTests(unittest.TestCase):
+    """A multi-page TIFF used to reach the vision pass as one picture: pages 2+ vanished."""
+
+    def test_multipage_tiff_becomes_one_image_per_page(self) -> None:
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pages = [Image.new("RGB", (60, 40), colour) for colour in ("red", "green", "blue")]
+            pages[0].save(root / "fax.tif", save_all=True, append_images=pages[1:])
+            result = run_script(VISUAL, str(root / "fax.tif"), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            manifest = json.loads((root / "out" / "fax_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual([i["filename"] for i in manifest["items"]],
+                             ["img_001_p01.png", "img_001_p02.png", "img_001_p03.png"])
+            self.assertEqual(manifest["items"][1]["orig_name"], "fax.tif 第 2/3 頁")
+            for item in manifest["items"]:
+                self.assertTrue((root / "out" / item["rel_path"]).is_file())
+            text = (root / "out" / "fax_VLM待解讀.md").read_text(encoding="utf-8")
+            self.assertEqual(text.count("## 圖像 "), 3)
+
+    def test_animated_gif_keeps_first_frame_and_says_so(self) -> None:
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            frames = []
+            for step in range(3):  # each frame different, or Pillow folds them into one
+                frame = Image.new("RGB", (30, 30), "white")
+                frame.paste("black", (step * 8, 0, step * 8 + 6, 30))
+                frames.append(frame.convert("P"))
+            frames[0].save(root / "spin.gif", save_all=True, append_images=frames[1:], duration=80)
+            result = run_script(VISUAL, str(root / "spin.gif"), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            manifest = json.loads((root / "out" / "spin_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(manifest["items"]), 1)
+            self.assertIn("只取第一格", manifest["items"][0]["note"])
+            self.assertIn("動態 GIF 共 3 格", (root / "out" / "spin_VLM待解讀.md").read_text(encoding="utf-8"))
+
+
+class BodyStampTests(unittest.TestCase):
+    """Filling summaries must leave the converted text alone; validation notices if it does not."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+        import validate_kb
+        self.kb = validate_kb
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        source = root / "lesson.txt"
+        source.write_text("第一章 開場\n\n本章正文說明實驗共有 128 位學生參加，資料蒐集兩週。\n\n"
+                          "第二章 結果\n\n結果顯示平均分數為 76 分，標準差 8 分。\n", encoding="utf-8")
+        result = run_script(TEXT_CONVERTER, str(source), "-o", str(root / "kb"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.md = next((root / "kb").glob("*_知識庫.md"))
+
+    def fill(self, text: str) -> str:
+        return (text.replace("（AI 助手將在此填入本節摘要）", "本節交代實驗規模。")
+                    .replace("（AI 助手將在此填入關鍵字）", "實驗, 學生, 資料, 規模"))
+
+    def test_converted_file_carries_a_body_stamp(self) -> None:
+        head = self.md.read_text(encoding="utf-8").split("---")[1]
+        self.assertRegex(head, r"\nbody_sha256: [0-9a-f]{64}\n")
+        self.assertRegex(head, r"\nbody_lines: \d+\n")
+
+    def test_summaries_only_pass_and_a_body_edit_fails(self) -> None:
+        filled = self.fill(self.md.read_text(encoding="utf-8"))
+        self.md.write_text(filled, encoding="utf-8")
+        self.assertEqual(self.kb.inspect_markdown(self.md)[0], [])
+        self.md.write_text(filled.replace("128 位", "129 位"), encoding="utf-8")
+        issues = self.kb.inspect_markdown(self.md)[0]
+        self.assertTrue(any("正文和轉檔時不一樣" in issue for issue in issues))
+        self.assertEqual(self.kb.inspect_markdown(self.md, accept_body_changes=True)[0], [])
+        refused = run_script(PACKAGER, str(self.md))
+        self.assertEqual(refused.returncode, 2)
+        allowed = run_script(PACKAGER, str(self.md), "--accept-body-changes")
+        self.assertEqual(allowed.returncode, 0, allowed.stdout + allowed.stderr)
+
+    def test_a_summary_line_outside_the_box_counts_as_a_body_edit(self) -> None:
+        filled = self.fill(self.md.read_text(encoding="utf-8"))
+        broken = filled.replace("> **摘要**：本節交代實驗規模。", "> **摘要**：本節交代實驗規模。\n補充說明沒有加上大於符號。", 1)
+        self.md.write_text(broken, encoding="utf-8")
+        self.assertTrue(self.kb.inspect_markdown(self.md)[0])
+
+    def test_restamping_replaces_the_old_stamp_and_unstamped_files_are_not_checked(self) -> None:
+        text = self.md.read_text(encoding="utf-8")
+        again = self.kb.stamp_body(text)
+        self.assertEqual(again.count("body_sha256:"), 1)
+        self.assertEqual(again, text)
+        plain = Path(self.tmp.name) / "old.md"
+        plain.write_text("---\ntitle: 舊檔\n---\n\n# 舊檔\n\n正文。\n", encoding="utf-8")
+        self.assertIsNone(self.kb.body_issue(plain.read_text(encoding="utf-8")))
+
+
 class PickerWindowTests(unittest.TestCase):
     """doc_md_gui.py: the window only plans router commands; check those plans and the launchers."""
 
@@ -6829,6 +7296,15 @@ class PickerWindowTests(unittest.TestCase):
             self.assertEqual(by_name["a.pdf"].result_dir, root)
             self.assertEqual(len(skipped), 2)
             self.assertTrue(any("anydoc" in message for message in skipped))
+
+    def test_pictures_go_local_only_when_asked(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            shot = Path(tmp) / "shot.png"
+            shot.write_bytes(b"x")
+            for choice, expected in (("auto", None), ("off", None), ("force", "force"), ("always", "always")):
+                jobs, _ = self.gui.plan_jobs([shot], self.gui.Options(ocr=choice), python="PY")
+                argv = jobs[0].argv
+                self.assertEqual(argv[argv.index("--ocr") + 1] if "--ocr" in argv else None, expected, choice)
 
     def test_several_files_into_one_folder_get_a_subfolder_each(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -7483,6 +7959,180 @@ class RouterMaxSide(unittest.TestCase):
         result = subprocess.run([sys.executable, str(SCRIPTS / "doc_md_router.py"), str(self.pdf),
                                  "--max-side", "3200"], capture_output=True)
         self.assertEqual(result.returncode, 2)
+
+
+def prose_line(text, x, y, width=330):
+    return {"text": text, "score": 1.0, "box": [[x, y], [x + width, y], [x + width, y + 20], [x, y + 20]]}
+
+
+class ColumnOrder(unittest.TestCase):
+    """A plain two-column page is regrouped; anything that might be a table is not."""
+
+    def two_columns(self, rows=5):
+        lines = []
+        for row in range(rows):
+            y = 100 + row * 60
+            lines.append(prose_line(f"左欄第{row + 1}行的句子內容比較長", 60, y))
+            lines.append(prose_line(f"右欄第{row + 1}行的句子內容比較長", 560, y))
+        return lines
+
+    def test_plain_two_columns_read_left_then_right(self):
+        ordered, regrouped = ocr_to_md.column_order(self.two_columns(), 1000)
+        self.assertTrue(regrouped)
+        self.assertEqual([line["text"][:2] for line in ordered], ["左欄"] * 5 + ["右欄"] * 5)
+        status, _, signals = ocr_to_md.suspicious(ordered, None, 1000, 1400, columns_resolved=True)
+        self.assertEqual(status, "請檢查")
+        self.assertTrue(signals["columns_hint"])
+
+    def test_line_across_the_middle_short_cells_or_too_few_lines_keep_engine_order(self):
+        crossing = self.two_columns() + [prose_line("橫跨兩欄的標題文字也很長", 300, 40, width=400)]
+        cells = [prose_line(str(n), x, 100 + n * 40, width=60) for n in range(5) for x in (60, 560)]
+        for lines in (crossing, cells, self.two_columns(rows=3)):
+            ordered, regrouped = ocr_to_md.column_order(lines, 1000)
+            self.assertFalse(regrouped)
+            self.assertEqual(ordered, lines)
+
+    def test_side_by_side_must_overlap_in_height(self):
+        stacked = ([prose_line(f"上方左側段落第{n}行文字", 60, 100 + n * 40) for n in range(4)]
+                   + [prose_line(f"下方右側段落第{n}行文字", 560, 900 + n * 40) for n in range(4)])
+        self.assertFalse(ocr_to_md.column_order(stacked, 1000)[1])
+
+
+def inked(size, mark=0):
+    """A white picture with a dark bar, so the page is not taken for a blank one."""
+    from PIL import Image, ImageDraw
+    picture = Image.new("RGB", size, "white")
+    ImageDraw.Draw(picture).rectangle((10 + mark * 15, 10, 60 + mark * 15, 30), fill="black")
+    return picture
+
+
+class ImageAndTextLayerRoutes(unittest.TestCase):
+    """Pictures go through the same local pipeline; the text layer can be set aside on request."""
+
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    @staticmethod
+    def ledger(manifest_path):
+        """The run's manifest as a dict."""
+        return json.loads(Path(manifest_path).read_bytes())
+
+    def convert(self, source, engine, **kw):
+        with patch.object(ocr_to_md, "version", return_value="test-engine"):
+            return ocr_to_md.convert(source, self.root, engine=engine, max_side=800, **kw)
+
+    def test_png_is_read_locally_as_one_page(self):
+        shot = self.root / "shot.png"
+        inked((400, 200)).save(shot)
+        md, manifest, ok = self.convert(shot, FakeEngine())
+        self.assertTrue(ok)
+        data = self.ledger(manifest)
+        self.assertEqual(data["source_kind"], "image")
+        self.assertEqual([r["method"] for r in data["page_results"]], ["ocr"])
+        self.assertIn("掃描測試文字", md.read_text(encoding="utf-8"))
+
+    def test_multipage_tiff_gives_pages_and_gif_reads_first_frame_only(self):
+        pages = [inked((300, 200), n) for n in range(3)]
+        pages[0].save(self.root / "fax.tif", save_all=True, append_images=pages[1:])
+        _, manifest, ok = self.convert(self.root / "fax.tif", FakeEngine())
+        self.assertTrue(ok)
+        self.assertEqual(self.ledger(manifest)["converted"], [1, 2, 3])
+        _, manifest, ok = self.convert(self.root / "fax.tif", FakeEngine(), pages="2")
+        self.assertEqual(self.ledger(manifest)["converted"], [2])
+        frames = [inked((120, 80), n).convert("P") for n in range(2)]
+        frames[0].save(self.root / "spin.gif", save_all=True, append_images=frames[1:])
+        _, manifest, ok = self.convert(self.root / "spin.gif", FakeEngine())
+        data = self.ledger(manifest)
+        self.assertEqual(data["pages"], 1)
+        self.assertIn("只辨識第一格", data["source_notes"][0])
+
+    def text_pdf(self):
+        pdf = self.root / "layer.pdf"
+        with fitz.open() as doc:
+            doc.new_page().insert_text((72, 100), "Old layer says 1958 apples.", fontsize=18)
+            doc.save(pdf)
+        return pdf
+
+    def test_text_layer_is_trusted_by_default(self):
+        _, manifest, _ = self.convert(self.text_pdf(), NoCallEngine())
+        self.assertEqual(self.ledger(manifest)["page_results"][0]["method"], "text")
+
+    def test_ignore_text_layer_rereads_and_keeps_the_old_layer_for_comparison(self):
+        md, manifest, ok = self.convert(self.text_pdf(), FakeEngine(), ignore_text_layer=True)
+        self.assertTrue(ok)
+        record = self.ledger(manifest)["page_results"][0]
+        self.assertEqual(record["method"], "ocr")
+        self.assertEqual(record["status"], "請檢查")
+        self.assertTrue(record["signals"]["forced_ocr"])
+        self.assertFalse(record["signals"]["matches_text_layer"])
+        self.assertIn("1958 apples", record["replaced_text_layer"])
+        body = md.read_text(encoding="utf-8")
+        self.assertIn("掃描測試文字", body)
+        self.assertNotIn("1958 apples", body)
+        report = (md.parent / "報告.txt").read_text(encoding="utf-8")
+        self.assertIn("和原文字層不同", report)
+
+
+class RouterLocalOcr(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        from PIL import Image
+        self.png = self.root / "shot.png"
+        Image.new("RGB", (60, 40), "white").save(self.png)
+        self.pdf = self.root / "scan.pdf"
+        fixture(self.pdf)
+
+    def routed(self, *argv):
+        with patch.object(sys, "argv", ["doc-to-md", *argv, "--bundled-only"]), \
+                patch.object(ocr_to_md, "engine_available", return_value=(True, "")), \
+                patch.object(doc_md_router, "run", return_value=0) as run:
+            code = doc_md_router.main()
+        return code, [call.args[0] for call in run.call_args_list]
+
+    def test_image_with_force_goes_to_local_ocr_not_vision(self):
+        code, calls = self.routed(str(self.png), "--ocr", "force")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0][1].endswith("ocr_to_md.py"))
+        self.assertFalse(any("vlm_prep.py" in str(x) for x in calls[0]))
+        code, calls = self.routed(str(self.png))
+        self.assertTrue(any("vlm_prep.py" in str(x) for x in calls[0]))
+
+    def test_always_asks_ocr_to_ignore_the_text_layer(self):
+        code, calls = self.routed(str(self.pdf), "--ocr", "always")
+        self.assertEqual(code, 0)
+        self.assertIn("--ignore-text-layer", calls[0])
+        code, calls = self.routed(str(self.pdf), "--ocr", "force")
+        self.assertNotIn("--ignore-text-layer", calls[0])
+
+    def test_text_documents_reject_local_ocr_and_missing_engine_is_an_error(self):
+        note = self.root / "note.txt"
+        note.write_text("x", encoding="utf-8")
+        result = subprocess.run([sys.executable, str(SCRIPTS / "doc_md_router.py"), str(note), "--ocr", "force"],
+                                capture_output=True)
+        self.assertEqual(result.returncode, 2)
+        with patch.object(sys, "argv", ["doc-to-md", str(self.png), "--ocr", "force", "--bundled-only"]), \
+                patch.object(ocr_to_md, "engine_available", return_value=(False, "simulated")), \
+                patch.object(doc_md_router, "run", return_value=0) as run:
+            self.assertEqual(doc_md_router.main(), 2)
+            run.assert_not_called()
+
+    def test_folder_batch_sends_pictures_to_local_ocr_only_with_force(self):
+        folder = self.root / "batch"
+        (folder / "sub").mkdir(parents=True)
+        (folder / "a.pdf").write_bytes(self.pdf.read_bytes())
+        (folder / "sub" / "b.png").write_bytes(self.png.read_bytes())
+        code, calls = self.routed(str(folder), "--ocr", "force")
+        self.assertEqual(code, 0)
+        pictures = [c for c in calls if c[2].endswith("b.png")]
+        self.assertEqual(len(pictures), 1)
+        self.assertEqual(pictures[0][pictures[0].index("--ocr") + 1], "force")
+        code, calls = self.routed(str(folder))
+        self.assertFalse([c for c in calls if c[2].endswith("b.png")])
 
 
 class ReviewLoadAdvice(unittest.TestCase):
