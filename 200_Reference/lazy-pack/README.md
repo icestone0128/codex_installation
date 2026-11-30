@@ -419,7 +419,7 @@ Coach Skill 的四個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 5 | `shutdown-sync` | [[10-專案初始化工作模式]] | 必建／必更新 `HANDOFF.md`，執行 chezmoi status checkpoint，不自動 commit／push |
 | 6 | `arry-assistant` | [[09-個人助手設定]] | 個人助手模板；含 `agent-execution-strategy.md` 策略總入口，安裝時需改名與替換資料層路徑 |
 | 7 | `secondbrain-research-digest` | [[05-第二大腦設定指南]] | 需設定 `{{OBSIDIAN_VAULT}}` |
-| 8 | `tool-integration-workflow` / `cli-anything` | [[12-外部工具整合工作流]] | `tool-integration-workflow` 可直接安裝；`cli-anything` 透過 `200_Reference/scripts/cli-anything/install_cli_anything.sh` 將上游名為 `codex-skill` 的來源 package 安裝成三 Agent 共用 skill 與 CLI-Hub |
+| 8 | `tool-integration-workflow` / `cli-anything` | [[12-外部工具整合工作流]] | `tool-integration-workflow` 可直接安裝；`cli-anything` 同樣從 Item 12 文末內嵌內容安裝成三 Agent 共用 skill；`200_Reference/scripts/cli-anything/install_cli_anything.sh` 只裝 CLI-Hub 與參考用的上游原始碼，不動技能 |
 | 9 | `brainstorm` | [[13-Brainstorm-規劃模式]] | 可直接安裝；單一入口先選 Quick／RDQ，RDQ 含機構工程題庫 |
 | 10 | `heptabase-cli`／Explainer Studio | [[02-Codex-MCP-Essentials]] | 前者需 Heptabase 桌面版；後者有獨立 CLI 安裝器與外部官方依賴，三 Agent 共用 |
 | 10a | Excalidraw MCP | [[02-Codex-MCP-Essentials]] | 三 Agent 必裝；Item 02 附可重跑的安裝器；互動畫面需客戶端支援 MCP Apps |

@@ -62,7 +62,10 @@ mkdir -p "{{SYNC_ROOT}}/skills/brainstorm"
 如果你已經有同名 skill，先備份再覆蓋：
 
 ```bash
-cp -R "{{SYNC_ROOT}}/skills/brainstorm" "{{SYNC_ROOT}}/skills/brainstorm.backup.$(date +%Y%m%d-%H%M%S)"
+mkdir -p "{{SYNC_ROOT}}/backups"
+B="{{SYNC_ROOT}}/backups/brainstorm.bak.$(date +%Y%m%d-%H%M%S)"
+cp -R "{{SYNC_ROOT}}/skills/brainstorm" "$B" && touch "$B"
+# 備份放 backups/，不要放在 skills/ 裡：skills/ 底下每個資料夾都會被三個 Agent 當成一個技能。
 # 請使用本文文末「內建 Skill 完整安裝內容」；不需要額外複製舊版獨立 skills 子目錄。
 ```
 

@@ -37,10 +37,13 @@
 - Mac mini 本機模型（11-25～26）：十四個 Mac 本機元件全部接進 `media-asset-kit` 0.20.0 與 `local-ai-short-film` 0.23.0（Ming、Drama 3、Breeze TTS 2、Music 3、YuE2、ACE-Step、Qwen 生圖改圖、放大、H3 GGUF＋DMAD、`h3motion` 白模與動作／換角色 LoRA、`h3facerefine`、`vcswap`、`loratrain`）；上游 H3 工具經 `h3_upstream.py`、換字經 `vc_swap_mac.py` 原封不動地跑，ComfyUI 的 MPS 問題由 `comfy_mac_compat.py` 修補。11-26 晚加 `film_mac.py`：一個指令原封不動跑上游 `make_film.py`／`make_battle.py`（三鏡短片、對決迷你場、兩人白模都實測過；`rap-battle` 0.3.0 加 Mac 本機路線）。LazyPack 53 號新增〈Apple Silicon Mac 本機元件〉、50 號補 Mac 本機做片、60 號補 Mac 本機對決。踩坑：ad_hoc note `20261126-184200-Mac跑NVIDIA寫的AI工具的五個坑.md`；實測紀錄 `100_Todo/drafts/mac-mini-local-models/`（不進 Git）。
 - 本機整合：Excalidraw 官方遠端 MCP 已接三 Agent；Heptabase Explainer Studio CLI 已安裝，LazyPack Item 02 含兩者安裝步驟與安裝器。使用限制、實測與跨機待驗事項見專案駕駛艙。
 
+- 11-30 晚上 A／B 清點：核對紀錄與 11-29、11-30 各份報告標「未修」的項目逐條查過，只剩 3 條真的沒修，都已修好：Item 12 的 `install_cli_anything.sh` 會搬走共用 `cli-anything` 並用上游安裝器重裝（A，改成只裝 CLI-Hub、偵測上游原版、9 個測試）；Items 02、12 安裝器的 uv 快取改回預設（B）；Item 12 手寫段過時複本改成指向內嵌清單（B）。兩輪獨立審查的中低風險項目都已修。紀錄檔 51 個單位 A／B 待修 0。
+
 ## Next action
 
+- **舊 uv 快取待 Arry 同意清理**：`~/.codex/python-tools/.uv-cache`（約 1.1 GB）已沒有程式使用（Items 02、12 改用 uv 預設快取），同意後移到垃圾桶。
 - **Supabase MCP 待本人登入（11-30 已加）**：Claude 在一般終端機 `claude` → `/mcp` → supabase → Authenticate；Codex `codex mcp login supabase`；AntiGravity 第一次用到時登入。做法與移除見 Item 48〈還沒有專案時〉。
-- **11-30 mathruffian 上游追蹤的提案（等 Arry 決定）**：① 要不要 `supabase telemetry disable`；② uv cache 位置 Items 02／12 與 34 不一致，定一個；③ 有人在場時到 AntiGravity IDE 確認 MCP Store 寫入的鍵名與重新授權入口；④ Codex 現在設定 14 個 MCP（含剛加的 `supabase`），超過〈新增 MCP 前的檢查清單〉的日常 12 個，其中 `cloudflare-api`、`netlify`、`firebase` 都有 CLI（Item 46 的 Cloudflare MCP 也是全域安裝），要不要改成停用或只在用到的專案啟用。已決定：Supabase hosted MCP 以唯讀、使用者層級加在三個 Agent，實際執行仍 CLI／API 優先；`ntcu-codex-workshop-video` 已移出追蹤清單；Cloudflare 判讀已做成 `check_wrangler_auth.py`。報告在 `100_Todo/drafts/上游深度核對/20261130-mathruffian/`。
+- **11-30 mathruffian 上游追蹤的提案（等 Arry 決定）**：① 要不要 `supabase telemetry disable`；③ 有人在場時到 AntiGravity IDE 確認 MCP Store 寫入的鍵名與重新授權入口；④ Codex 現在設定 14 個 MCP（含剛加的 `supabase`），超過〈新增 MCP 前的檢查清單〉的日常 12 個，其中 `cloudflare-api`、`netlify`、`firebase` 都有 CLI（Item 46 的 Cloudflare MCP 也是全域安裝），要不要改成停用或只在用到的專案啟用。已處理：uv cache 照 Item 34 維持預設位置，Items 02、12 的安裝器不再改到 `python-tools/.uv-cache`（11-30）；Supabase hosted MCP 以唯讀、使用者層級加在三個 Agent，實際執行仍 CLI／API 優先；`ntcu-codex-workshop-video` 已移出追蹤清單；Cloudflare 判讀已做成 `check_wrangler_auth.py`。報告在 `100_Todo/drafts/上游深度核對/20261130-mathruffian/`。
 - **YuE 流程改用 ACE-Step 跑通（11-27 上午）**：照上游 Plan C（`ace_song.py`→`pick_song.py`→`song/`），對決迷你場與單首歌都在 Mac 跑通；新增 `film_mac_tools/ace_song.py`、`film_mac.py tool` 可在單首歌資料夾跑生歌挑歌工具。坑與實測在 `rap-battle`〈歌〉與 `100_Todo/backlog.md`。
 - **上游踩坑逐條對照與剩餘實測（11-27 早上完成）**：12 個上游影像 repo 的踩坑紀錄 516 條逐條對照，部分 66、缺 12 全部補進 skill（`media-asset-kit` 0.20.2、`local-ai-short-film` 0.23.2、`code-animation-video` 0.5.2、`rap-battle` 0.4.3、影片處理與製作）；可在 Mac 跑的實測全部跑完（原尺寸 H3 一鏡 1903 秒、聽寫 A/B 判定一致、借字可行要人聽等），明細在 `100_Todo/backlog.md`〈上游踩坑紀錄逐條對照與剩餘實測〉。49 鏡原尺寸已在 11-27～28 整場跑過一次（約 24 小時，見 backlog），11-29 Arry 決定不再重跑；Keynote 點播之後再看。
 - **影像類上游全面核對（11-27 完成）**：12 個上游影像 repo 逐項核對並整合，Mac 都有解法；逐項結果、沒實跑的項目與待決定事項在 `100_Todo/backlog.md`〈影像類上游全面核對（11-27 凌晨）〉。上游 `codex-review` 11-27 決定採用（預設模型 `gpt-6.1-sol`，交片前送一輪）；Blender MCP 11-27 已裝（三個 Agent，Item 02 安裝器）；cv2、Playwright 已進共用 python-tools；先前沒實跑的項目除了 Keynote／PowerPoint 點播都跑過了（Keynote 開檔與匯出已用 `soil-motion-deck` 0.2.2 的 `keynote_check.py` 驗過，要新版 Keynote；點播仍要人）。終端機 Claude CLI 11-27 已重新登入，`claude -p` 經 Blender MCP 驗過；MCP 變 13 個，超過門檻 12。
@@ -62,4 +65,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-11-30 19:00，Claude（Opus 5.5），device=Mac-mini；Supabase MCP 三個 Agent 的清單都看得到 `supabase`（唯讀網址，Claude Needs authentication、Codex Not logged in），設定與備份解析比對只多這一段；`tool-integration-workflow` 0.2.2 VALID、Codex truncated_shared=0；sync `58 identical, 0 to change`、Item 12 內嵌一致、0 version pin；懶人包與 Arry 助手鏡像一致。
+- 2026-11-30 19:45，Claude（Opus 5.5），device=Mac-mini；`test_install_cli_anything.py` 9 項（/bin/bash 3.2 與 Homebrew bash、Python 3.15 與 3.9）通過，舊版與 6 種退化寫法都被抓到；Google Workspace 安裝器以假 uv 實跑 rc=0、未設快取變數；sync `58 identical, 0 to change`、Item 12 內嵌 2／2 與 27／27 一致、0 version pin、衛生掃描 0 error、Codex truncated_shared=0；懶人包與 Arry 助手鏡像一致。

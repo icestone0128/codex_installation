@@ -36,7 +36,6 @@ INSTALL_LAUNCH_AGENT="${INSTALL_LAUNCH_AGENT:-1}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN_DIR="$PYTHON_TOOLS_HOME/bin"
 UV_TOOL_DIR="$PYTHON_TOOLS_HOME/google-workspace-mcp/uv-tools"
-UV_CACHE_DIR="$PYTHON_TOOLS_HOME/.uv-cache"
 RUNNER_SOURCE="$SCRIPT_DIR/run_google_workspace_mcp.sh"
 RUNNER_TARGET="$BIN_DIR/google-workspace-mcp-server"
 WORKSPACE_MCP_BIN="$BIN_DIR/workspace-mcp"
@@ -191,7 +190,6 @@ test -f "$LAUNCH_AGENT_TEMPLATE"
 mkdir -p \
   "$BIN_DIR" \
   "$UV_TOOL_DIR" \
-  "$UV_CACHE_DIR" \
   "$SECRETS_DIR/google_workspace_mcp_credentials" \
   "$LOG_DIR"
 chmod 700 \
@@ -201,10 +199,10 @@ chmod 700 \
 
 log "installing latest workspace-mcp"
 # Python 3.12 is a compatibility ceiling shared with the Item 34 runtime, not a package pin.
+# uv keeps its own default cache (Item 34); export UV_CACHE_DIR to use another one.
 env \
   UV_TOOL_DIR="$UV_TOOL_DIR" \
   UV_TOOL_BIN_DIR="$BIN_DIR" \
-  UV_CACHE_DIR="$UV_CACHE_DIR" \
   uv tool install --force --upgrade --python 3.12 workspace-mcp
 log "installed: $(env UV_TOOL_DIR="$UV_TOOL_DIR" UV_TOOL_BIN_DIR="$BIN_DIR" uv tool list 2>/dev/null | grep -m1 '^workspace-mcp ' || echo 'workspace-mcp (version unknown)')"
 

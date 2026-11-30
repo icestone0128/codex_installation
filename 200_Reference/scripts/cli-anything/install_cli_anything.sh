@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Sets up CLI-Hub for the shared cli-anything skill.
+# It never installs, replaces or moves the skill itself: the skill comes from the
+# embedded content at the end of LazyPack Item 12 and is kept current by
+# upstream-refresh, because the shared copy carries local edits that an upstream
+# re-vendor would erase. Nothing from the upstream checkout is executed.
 
 set -euo pipefail
 
@@ -8,8 +13,9 @@ PYTHON_TOOLS_ROOT="${PYTHON_TOOLS_ROOT:-$CODEX_HOME/python-tools}"
 SOURCE_DIR="${SOURCE_DIR:-$PYTHON_TOOLS_ROOT/CLI-Anything}"
 HUB_ROOT="${HUB_ROOT:-$PYTHON_TOOLS_ROOT/cli-anything-hub}"
 BIN_DIR="${BIN_DIR:-$PYTHON_TOOLS_ROOT/bin}"
-UV_CACHE_DIR="${UV_CACHE_DIR:-$PYTHON_TOOLS_ROOT/.uv-cache}"
+SKILL_DIR="${SKILL_DIR:-$CODEX_HOME/skills/cli-anything}"
 PYTHON_VERSION="${PYTHON_VERSION:-3.12}"
+# uv keeps its own default cache (Item 34); export UV_CACHE_DIR to use another one.
 
 log() {
   printf '[cli-anything] %s\n' "$*"
@@ -23,13 +29,30 @@ need_cmd() {
 }
 
 need_cmd git
-need_cmd bash
 need_cmd uv
 
-mkdir -p "$PYTHON_TOOLS_ROOT" "$BIN_DIR" "$UV_CACHE_DIR"
+log "checking the shared skill: $SKILL_DIR"
+missing=()
+for rel in SKILL.md references/HARNESS.md references/commands/cli-anything.md scripts/skill_generator.py; do
+  [[ -f "$SKILL_DIR/$rel" ]] || missing+=("$rel")
+done
+if (( ${#missing[@]} > 0 )); then
+  printf 'The cli-anything skill is missing or incomplete at %s (missing: %s).\n' "$SKILL_DIR" "${missing[*]}" >&2
+  printf 'Install it from the embedded content at the end of LazyPack Item 12 and link the agents with Item 16 first,\nor point SKILL_DIR at the installed skill. This script does not install the skill.\n' >&2
+  exit 1
+fi
+if ! grep -q -F '## Local Adaptation' "$SKILL_DIR/SKILL.md"; then
+  printf 'The cli-anything skill at %s has no "## Local Adaptation" section, so it is upstream'"'"'s original\n' "$SKILL_DIR" >&2
+  printf '(an older version of this script reinstalled it from upstream). Reinstall it from the embedded content\n' >&2
+  printf 'at the end of LazyPack Item 12; this script does not install the skill.\n' >&2
+  exit 1
+fi
 
+mkdir -p "$PYTHON_TOOLS_ROOT" "$BIN_DIR"
+
+# Reference copy of the upstream source for reading and comparing only.
 if [[ -d "$SOURCE_DIR/.git" ]]; then
-  log "updating source checkout: $SOURCE_DIR"
+  log "updating reference checkout: $SOURCE_DIR"
   git -C "$SOURCE_DIR" fetch --tags origin
 else
   if [[ -e "$SOURCE_DIR" ]]; then
@@ -41,27 +64,17 @@ else
   git clone "$CLI_ANYTHING_REPO" "$SOURCE_DIR"
 fi
 
-# Always track the upstream default branch so every install gets the latest source.
+# Track the upstream default branch so the reference copy is always the latest.
 git -C "$SOURCE_DIR" fetch origin
 git -C "$SOURCE_DIR" remote set-head origin --auto >/dev/null
 git -C "$SOURCE_DIR" -c advice.detachedHead=false checkout --detach origin/HEAD
-log "source at latest upstream commit: $(git -C "$SOURCE_DIR" rev-parse --short HEAD)"
-
-skill_dir="$CODEX_HOME/skills/cli-anything"
-if [[ -e "$skill_dir" ]]; then
-  backup="${skill_dir}.backup.$(date +%Y%m%d-%H%M%S)"
-  log "backing up existing three-agent shared skill to $backup"
-  mv "$skill_dir" "$backup"
-fi
-
-log "installing Codex cli-anything skill"
-bash "$SOURCE_DIR/codex-skill/scripts/install.sh"
+log "reference checkout at latest upstream commit: $(git -C "$SOURCE_DIR" rev-parse --short HEAD)"
 
 log "creating CLI-Hub virtual environment"
-UV_CACHE_DIR="$UV_CACHE_DIR" uv venv --python "$PYTHON_VERSION" --allow-existing "$HUB_ROOT/.venv"
+uv venv --python "$PYTHON_VERSION" --allow-existing "$HUB_ROOT/.venv"
 
 log "installing cli-anything-hub"
-UV_CACHE_DIR="$UV_CACHE_DIR" uv pip install --upgrade --python "$HUB_ROOT/.venv/bin/python" cli-anything-hub
+uv pip install --upgrade --python "$HUB_ROOT/.venv/bin/python" cli-anything-hub
 
 log "writing cli-hub wrapper"
 cat > "$BIN_DIR/cli-hub" <<EOF
@@ -73,20 +86,13 @@ exec "$HUB_ROOT/.venv/bin/cli-hub" "\$@"
 EOF
 chmod +x "$BIN_DIR/cli-hub"
 
-log "verifying three-agent shared skill files"
-test -f "$skill_dir/SKILL.md"
-test -f "$skill_dir/references/HARNESS.md"
-test -f "$skill_dir/references/commands/cli-anything.md"
-test -f "$skill_dir/scripts/skill_generator.py"
-
 log "verifying CLI-Hub"
 "$BIN_DIR/cli-hub" --help >/dev/null
 "$BIN_DIR/cli-hub" search image --json >/dev/null
 
 log "installed"
-log "source=$SOURCE_DIR"
+log "reference source=$SOURCE_DIR"
 log "commit=$(git -C "$SOURCE_DIR" rev-parse HEAD)"
-log "skill=$skill_dir"
+log "skill (not changed)=$SKILL_DIR"
 log "hub=$HUB_ROOT/.venv"
 log "wrapper=$BIN_DIR/cli-hub"
-log "restart Codex before expecting the new cli-anything skill to appear in fresh skill discovery."
