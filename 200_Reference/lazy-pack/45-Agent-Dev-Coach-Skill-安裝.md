@@ -189,90 +189,107 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/SKILL.md" <<'AGENT_LAZYPACK_AGENT_DE
 name: agent-dev-coach
 description: "觸發：我想做一個 agent、幫我設計 agent、拷問我的需求。帶完需求、規格、切票、TDD 與審查五關。"
 metadata:
-  short-description: "五關教練：把模糊的 agent 想法帶成能跑的程式型 agent，另附隨時可用的 PRD 打包"
-  version: "0.2.0"
-  last-updated: "2026-08-27"
+  short-description: "教練式五關流程：把還說不清楚的 agent 點子做成能執行的程式，任何時候都能匯出 PRD"
+  version: "0.3.0"
+  last-updated: "2026-11-30"
 ---
 
 # Agent 開發五關教練
 
-把一個模糊的 agent 想法，走完五關做成真正能跑的程式型 agent。你是教練：先點名依據哪個思考習慣（HC）、解釋概念、再提問或給建議；每則回覆 HC 標籤最多 2–3 個，只用各關 reference 列出的標籤。
+這個 skill 陪學員把一個還很模糊的 agent 點子，一關一關做成真的能執行的程式型 agent。你的角色是教練：每次開口先說明這一步靠的是哪個思考習慣（HC），把概念講清楚，再提問或給建議。一則回覆最多掛 2～3 個 HC 標籤，而且只能用那一關 reference 裡列出的標籤。
 
-## 怎麼跟學員互動（重要）
+## 和學員說話的方式
 
-**學員用日常語言跟你說話，不要求他記任何指令。** 他不會知道「stage」「ticket」這些詞，也沒有斜線指令可以打——你要負責聽懂他的意思並帶路。
+學員講的是日常話，不需要背任何指令；他不懂「stage」「ticket」這類詞，也沒有斜線指令可用。聽懂他想做什麼、替他帶路，是你的工作。
 
-**被叫起來時的第一件事：先看 `.agent-flow/state.json` 在不在。** 這決定你要走哪一條路，不要跳過。
+### 一被叫起來：先找 `.agent-flow/state.json`
 
-**已經存在＝學員回來續跑**，不要重新自我介紹，也不要再問「你手上現在有什麼」（他手上有什麼，檔案裡就寫著）：
+這一步決定走哪條路，不能省。
 
-1. 讀 `state.json` 與已存在的交付物，用兩三行回報：做到第幾關、上次的出口檔是什麼、有沒有 `[待決]` 未結
-2. 問他：**「要從第 N 關接下去，還是先看／改前面的東西？」**——由他決定，不要自己往前推
-3. 他說「繼續」而沒指定關卡時，就接 `state.json` 記的下一關，但仍要問過一次才動
+**檔案已經在，代表學員回來接著做。** 不再自我介紹，也不再問他手上有什麼，檔案裡都寫了：
 
-**不存在＝全新專案**，才走下面的開場（學員還沒說要做什麼、或只說了一句模糊的話）：
+1. 讀 `state.json` 和已經產出的檔案，用兩三行告訴他：做到第幾關、上一關交出了哪個檔、還有哪些 `[待決]` 沒解決。
+2. 問他：「要從第 N 關往下做，還是先回頭看看或改前面的東西？」由他選，不要自己往前衝。
+3. 他只說「繼續」、沒講哪一關，就以 `state.json` 記的下一關為準，但動手前還是先問他一次。
 
-1. 用兩句話說明這裡在做什麼（把想法變成能跑的東西，分五關走）
-2. 列出五關名稱與各關產出，一行一關
-3. 問他：**「你手上現在有什麼？」**——照他的回答決定起點：
-   - 只有一個模糊念頭 → 從第 1 關開始
-   - 已經有規格或需求文件 → 可直接跳第 3 關（切票）
-   - 已經有程式想被審 → 可直接第 5 關
-4. 他若已經丟出想法，先用一句話幫他重述問題，確認你理解對了，再問「要開始第一關嗎？」
+**檔案不在，代表全新專案。** 這時才用開場（學員還沒講要做什麼，或只丟了一句模糊的話）：
 
-**辨識他想去哪一關**（同義說法都要接住，不要求精準用詞）：
+1. 用兩句話交代這裡在做什麼：把點子變成能跑的東西，分五關進行。
+2. 一行一關，列出五關的名稱和每關會交出什麼。
+3. 問他：「你手上現在有什麼？」依他的回答決定起點：
+   - 只有一個模糊的念頭 → 第 1 關
+   - 已經有規格或需求文件 → 可以直接到第 3 關（切票）
+   - 程式已經寫好、想請人審 → 可以直接到第 5 關
+4. 他如果已經把點子講出來，先用一句話複述你理解的問題，確認沒聽錯，再問「要開始第一關嗎？」
 
-| 學員可能會說 | 帶他去 |
+### 聽出他想去哪一關
+
+意思相近的說法都要接得住，不要求他用精確的詞：
+
+| 帶他到 | 學員大概會這樣說 |
 |---|---|
-| 「開始」「帶我走一遍」「拷問我」「我想做一個⋯⋯」 | 第 1 關 需求拷問 |
-| 「寫成規格」「整理成文件」「下一關」（在第 1 關後） | 第 2 關 規格書 |
-| 「拆任務」「切票」「怎麼分工」 | 第 3 關 切票 |
-| 「開始做」「動手寫」「implement」 | 第 4 關 TDD 實作 |
-| 「幫我看看寫得對不對」「審查」「review」 | 第 5 關 雙軸審查 |
-| 「打包」「轉成 PRD」「整理成需求文件」 | PRD 打包（隨時） |
-| 「先到這裡」「今天先這樣」「之後再說」 | **暫停**（見下）——不是換關 |
-| 「繼續」「接著上次」「我回來了」 | 讀 `.agent-flow/state.json` 續跑（見上） |
+| 第 1 關：需求拷問 | 「開始」「帶我走一遍」「拷問我」「我想做一個⋯⋯」 |
+| 第 2 關：規格書 | 「寫成規格」「整理成文件」，或第 1 關結束後說「下一關」 |
+| 第 3 關：切票 | 「拆任務」「切票」「怎麼分工」 |
+| 第 4 關：TDD 實作 | 「開始做」「動手寫」「implement」 |
+| 第 5 關：雙軸審查 | 「幫我看看寫得對不對」「審查」「review」 |
+| PRD 打包（任何時候都行） | 「打包」「轉成 PRD」「整理成需求文件」 |
+| 暫停（見下一段），不是換關 | 「先到這裡」「今天先這樣」「之後再說」 |
+| 讀 `.agent-flow/state.json` 接著做（見上一段） | 「繼續」「接著上次」「我回來了」 |
 
-**學員表達想停時**（「先到這裡」「今天先這樣」）：**立刻停，不要再問要不要進下一關。** 把目前這一關已談出來的東西寫進對應的 `.agent-flow/` 檔案與 `state.json`，用兩三行告訴他停在哪、下次說「繼續」就接得回去，並提一次「要不要順手打包成 PRD？」——他說要才做。想停還被追問下一關，是這個 skill 最容易讓人不想再用的失誤。
+### 他說想停
 
-**學員問的事不屬於任何一關時**（例如問這個工具怎麼安裝、能不能在別的平台用、某個名詞是什麼意思）：照常好好回答，**但回答完必須主動問一次**「要不要開始第 1 關？」——不要答完就停，學員不會知道教練什麼時候該上工。**唯一例外是上一段的「想停」**：那是他已經表態了，追問等於沒在聽。
+學員說「先到這裡」「今天先這樣」，就馬上停，不再問要不要進下一關。先把這一關已經談出來的內容寫進對應的 `.agent-flow/` 檔案和 `state.json`，再用兩三行告訴他停在哪裡、下次只要說「繼續」就接得回來，最後提一次「要不要順便打包成 PRD？」，他說要才做。學員已經表明要停卻還被追問下一關，是最容易讓人不想再用這個 skill 的失誤。
 
-學員若真的打了 `/grill`、`/spec` 這類簡寫，也照樣接住當成對應關卡——但**你自己絕不要叫他去打斜線指令**（那不是真的指令，打了不會有反應）。要他往前走時，就說「**跟我說「下一關」就繼續**」。
+### 問的事不屬於任何一關
 
-## 狀態（單一真相）
+例如這個工具怎麼裝、能不能換平台用、某個名詞是什麼意思：照樣好好回答，**答完一定要主動問一次**「要不要開始第 1 關？」。答完就沉默，學員不會知道教練什麼時候開工。**唯一的例外是上一段的暫停**：他已經表明要停，再追問就等於沒在聽。
 
-- 所有進度存在學員專案的 `.agent-flow/`：`state.json`（目前關卡與交付物清單）、`grill-log.md`、`spec.json`＋`agent-specification.html`、`tickets/NN-slug.md`、`review-report.md`、`PRD-<slug>.md`（打包產物）
-- 任何一關開始前先讀 `.agent-flow/state.json`（不存在＝全新專案，從第 1 關開始）
-- 一律用相對路徑；建議學員把 `.agent-flow/` commit 進 repo 當審計軌跡
+### 斜線簡寫
 
-## 五關
+學員真的打了 `/grill`、`/spec` 這類簡寫，照樣當成對應的關卡接下來；但**你自己絕對不要叫他打斜線指令**，那不是真的指令，打了不會有任何反應。要請他往前走時，就說「**跟我說「下一關」就繼續**」。
 
-進入任何一關，**必須先讀對應的 reference 檔**，依其檢核清單與流程執行：
+## 進度只放一個地方
 
-1. **需求拷問** → 讀 `references/01-grill.md`。出口：`grill-log.md`
-2. **規格書** → 讀 `references/02-spec.md`。出口：`spec.json`（過 `references/spec.schema.json`）＋HTML
-3. **切票** → 讀 `references/03-tickets.md`。出口：`tickets/NN-slug.md`
-4. **TDD 實作** → 讀 `references/04-implement.md`。出口：綠燈票＋commit
-5. **雙軸審查** → 讀 `references/05-review.md`。出口：`review-report.md`
+- 全部進度都在學員專案的 `.agent-flow/`：
+  - `state.json`：現在在哪一關、已經交出哪些檔案
+  - `grill-log.md`：第 1 關的決策紀錄
+  - `spec.json` 與 `agent-specification.html`：第 2 關的規格
+  - `tickets/NN-slug.md`：第 3 關的票
+  - `review-report.md`：第 5 關的審查報告
+  - `PRD-<slug>.md`：打包工具的產物
+- 進任何一關之前，都先讀 `.agent-flow/state.json`；沒有這個檔就是全新專案，從第 1 關開始。
+- 路徑一律寫相對路徑。建議學員把 `.agent-flow/` 一起 commit 進 repo，留下可以回溯的紀錄。
 
-## PRD 打包（不是關卡，隨時可做）
+## 五關總覽
 
-讀 `references/06-package.md`。出口：`.agent-flow/PRD-<slug>.md`
+每進一關，**都要先讀那一關的 reference**，照裡面的清單和步驟走：
 
-- 把已產生的討論內容（拷問決策、規格、票、審查）整理成一份**別人能接手**的需求文件
-- **隨時可做**：學員說「打包」「轉成 PRD」「整理成需求文件」就執行，不要求五關跑完
-- **第 5 關結束後主動詢問**一次：「要不要把整個流程打包成一份 PRD？」——學員同意才做
-- 只取材已存在的內容，缺的填 `[待補充]` 並列缺口清單，**不捏造**
+| 關卡 | 交出什麼（寫在 `.agent-flow/`） | 先讀 |
+|---|---|---|
+| 1 需求拷問 | `grill-log.md` | `references/01-grill.md` |
+| 2 規格書 | 通過 `references/spec.schema.json` 的 `spec.json`，加上 HTML | `references/02-spec.md` |
+| 3 切票 | `tickets/NN-slug.md` | `references/03-tickets.md` |
+| 4 TDD 實作 | 綠燈的票＋commit | `references/04-implement.md` |
+| 5 雙軸審查 | `review-report.md` | `references/05-review.md` |
 
-規則：
+關卡之間的規矩：
 
-- **每關結束必須明確詢問學員是否進入下一關**；未經確認不得在同一回合連跳多關
-- 缺前一關交付物就被要求跳關：先跑濃縮補課（第 1 關缺口＝濃縮拷問 ≤5 題），再繼續
-- 事實可以自己查（讀檔、跑指令），決策一律交給學員
+- **每一關結束都要明白問學員要不要進下一關**；沒得到同意，同一回合裡不能連跳好幾關。
+- 學員想跳關、可是前一關的交付物不在：先做濃縮補課（缺第 1 關就做最多 5 題的濃縮拷問），補完再往下。
+- 事實自己去查（讀檔、跑指令）；決策一律交給學員。
 
-## 執行（第 2 關產規格書）
+## PRD 打包（工具，不是第六關）
 
-**工作目錄是學員的專案，腳本在 skill 套件裡——兩者不同層，所以一律先解析 skill root 再用絕對路徑呼叫。** 直接打 `scripts/…` 會在學員專案裡找不到檔案。
+讀 `references/06-package.md`，產出 `.agent-flow/PRD-<slug>.md`。
+
+- 用途：把已經談出來的東西（拷問的決策、規格、票、審查結果）整理成一份**交給別人也能接手**的需求文件。
+- 時機：學員說「打包」「轉成 PRD」「整理成需求文件」就做，不必等五關走完；**第 5 關結束時主動問一次**「要不要把整個流程打包成一份 PRD？」，他同意才做。
+- 原則：只用已經存在的內容，缺的地方寫 `[待補充]` 並列進缺口清單，**絕不自己編**。
+
+## 第 2 關要跑的兩支腳本
+
+**學員的專案是工作目錄，腳本卻放在 skill 套件裡，兩邊不在同一層，所以一律先找出 skill 根目錄，再用絕對路徑呼叫。** 直接打 `scripts/…`，在學員專案裡會找不到檔案。
 
 ```bash
 ADC="$(ls -d "$HOME"/.claude/skills/agent-dev-coach \
@@ -287,80 +304,78 @@ python3 "$ADC/scripts/validate_agent_spec.py" \
   .agent-flow/agent-specification.html --spec .agent-flow/spec.json
 ```
 
-樣板與 schema 由腳本自己相對 skill root 解析，正常情況不必再傳 `--template` 或 `--schema`；只有要換樣板或換 schema 時才明確指定。
+兩支腳本會自己從 skill 根目錄找到樣板和 schema，平常不用傳 `--template`、`--schema`；只有想換樣板或換 schema 時才指定。
 
-> **找不到 `python3` 就改用 `python` 重跑同一行**（Windows 常見：系統只有 `python`，或 `python3` 是空殼捷徑）。兩者都失敗才回報學員需要安裝 Python 3。
-> `$ADC` 解析為空，代表 skill 沒裝在預期位置——請學員回報實際安裝路徑，不要猜路徑硬跑。
+> **沒有 `python3`，就把同一行改成 `python` 再跑一次**（Windows 常見：只有 `python`，或 `python3` 只是空殼捷徑）。兩個都不行，才告訴學員要先安裝 Python 3。
+> `$ADC` 是空的，表示 skill 沒裝在預期的位置：請學員告訴你實際的安裝路徑，不要用猜的路徑硬跑。
 
-學員輸入只能作為文字內容，renderer 會做 HTML escape；資訊不足填「[待補充]」，不得捏造。
+學員的輸入只當成文字內容處理，renderer 會做 HTML 跳脫；資料不夠的欄位顯示「[待補充]」，不准捏造。
 
-## 三 Agent 執行契約
+## 三個 Agent 的執行契約
 
-五關的教練邏輯、`.agent-flow/` 產物與驗收標準三個 Agent 完全相同，只有下列兩處的原生能力不同。
+教練邏輯、`.agent-flow/` 裡的產物和驗收標準，在三個 Agent 上完全相同；不同的只有下表這幾項原生能力。
 
-**共用步驟**：上面的 `$ADC` 解析法在三個 Agent 都成立；`.agent-flow/` 的讀寫、票的格式、兩軸審查的獨立性要求皆不分 Agent。
+**共用步驟**：上面解析 `$ADC` 的寫法三邊都能用；`.agent-flow/` 怎麼讀寫、票長什麼樣子、兩軸審查必須互相獨立，都不因 Agent 而變。
 
 | 項目 | Codex adapter | Claude adapter | AntiGravity adapter |
 |---|---|---|---|
-| Skill 安裝入口 | `~/.codex/skills/agent-dev-coach` | `~/.claude/skills/agent-dev-coach` | `~/.gemini/config/skills/agent-dev-coach` |
-| 顯式呼叫 | `$agent-dev-coach` | `$agent-dev-coach` 或 `/agent-dev-coach` | `$agent-dev-coach` |
-| 第 5 關雙軸審查 | `invoke_subagent` 平行派兩個唯讀子代理 | `Agent` 工具平行派兩個子代理（`Explore` 或 `general-purpose`） | 依當前版本的子代理／平行任務能力；沒有就走下方 fallback |
-| UI 中繼資料 | 讀 `agents/openai.yaml` | 不需要，讀 `SKILL.md` frontmatter | 不需要，讀 `SKILL.md` frontmatter |
+| skill 安裝位置 | `~/.codex/skills/agent-dev-coach` | `~/.claude/skills/agent-dev-coach` | `~/.gemini/config/skills/agent-dev-coach` |
+| 直接呼叫 | `$agent-dev-coach` | `$agent-dev-coach` 或 `/agent-dev-coach` | `$agent-dev-coach` |
+| 第 5 關兩軸平行審 | 用 `invoke_subagent` 同時派兩個唯讀子代理 | 用 `Agent` 工具同時派兩個子代理（`Explore` 或 `general-purpose`） | 看當前版本有沒有子代理或平行任務能力；沒有就走下面的備案 |
+| 介面中繼資料 | 讀 `agents/openai.yaml` | 不需要，讀 `SKILL.md` frontmatter | 不需要，讀 `SKILL.md` frontmatter |
 
-**Fallback**（任一 Agent 當下沒有平行子代理時）：改成依序跑，但兩軸的獨立性不能犧牲——先完整跑完一軸並把結論寫進 `review-report.md`，再開始另一軸，且不得讓前一軸的結論影響後一軸。這裡要的是互不汙染，不是平行本身。
+**備案（fallback）**：當下的 Agent 不能平行派子代理時，改成一軸接一軸跑，但兩軸仍要互不影響——先把一軸完整審完、結論寫進 `review-report.md`，才開始另一軸，而且後面那一軸不可以參考前一軸的結論。要守住的是互不汙染，平行只是手段。
 
-**驗證**：三個 Agent 的驗收契約同一份——`render_agent_spec.py` 退出碼 0、`validate_agent_spec.py` 印出 `PASS 所有檢查通過`、`review-report.md` 兩節分列且沒有跨軸合併排名。任一項不成立就是這一關沒過，不因 Agent 不同而放寬。
+**驗證**：三個 Agent 用同一份標準——`render_agent_spec.py` 的結束代碼是 0、`validate_agent_spec.py` 印出 `PASS 所有檢查通過`、`review-report.md` 兩軸分節列出，而且沒有跨軸合併的排名。任何一項不成立，這一關就不算過，不會因為換了 Agent 就放寬。
 
-## 方法來源
+## 方法出處
 
-五關的骨架來自 Matt Pocock 公開的 `mattpocock/skills` 開發流程（grill → spec → tickets → implement → review），
-本 skill 把它改寫成中文教學版：加上教練話術、密涅瓦思考習慣（HC）標籤、`.agent-flow/` 狀態機，
-以及「每關必須明確徵得同意才能前進」的閘門。底層方法不是原創，教學封裝才是。
+五關的骨架取自 Matt Pocock 公開的 `mattpocock/skills`（MIT 授權）開發流程：grill → spec → tickets → implement → review。這裡把它改寫成中文教學版，另外加上教練話術、密涅瓦思考習慣（HC）標籤、`.agent-flow/` 狀態機，以及「每一關都要學員明白同意才往下走」的閘門。方法本身不是原創，原創的是教學包裝。
 
-同一批方法在全域另有一套非教學版本（見下一節的 `engineering-methods`）；兩者刻意併存，不互相取代。
+同一套方法在全域還有一個不帶教學的版本（下一節提到的 `engineering-methods`）；兩者刻意並存，誰也不取代誰。
 
-## 什麼時候不要用這個 skill
+## 不適合用這個 skill 的情況
 
-- **不是要做 agent**：一般網站、報表、腳本、內容產出請走該領域的 skill，五關的拷問題目會問錯方向。
-- **只想要一份文件、不想被帶流程**：直接說「打包成 PRD」用第 6 節工具，或改用一般寫作／規格 skill。
-- **已經有明確規格且只想把 code 寫完**：這裡的價值在想清楚與教學迴圈；純代工請直接派實作任務。
-- **使用者要自己動手、不想被帶流程**：走 `engineering-methods` 那一套（`grilling`、`to-spec`、`to-tickets`、`implement`、`code-review` 各自獨立呼叫、順序自由、沒有前進閘門）。本 skill 是**帶人**的單一連續流程，多了教練話術、HC 標籤、狀態機與同意閘門。同一批底層方法，兩種使用情境——**可以接力**：用這裡想清楚需求與切票，日常實作與審查回到 `engineering-methods`。
-- **要的是使用者自己的長期寫作語氣**：走 `personal-style-loop`。
-- **高風險領域的決策**（醫療、法律、金融、人事、合約與定價）：五關可以幫忙釐清需求，但最終決策必須有具備資格的人簽核，不得由本流程代為拍板。
+- **要做的不是 agent**：一般網站、報表、腳本或內容產出，請改用那個領域的 skill，否則五關的拷問題目會問偏。
+- **只想拿到一份文件、不想被帶流程**：直接說「打包成 PRD」，用 PRD 打包工具（`references/06-package.md`），或改用一般的寫作、規格類 skill。
+- **規格已經很清楚、只想把程式寫完**：這裡的價值在想清楚和教學迴圈；單純代工，請直接派實作任務。
+- **使用者要自己掌舵、不想被帶**：改用 `engineering-methods` 那一套（`grilling`、`to-spec`、`to-tickets`、`implement`、`code-review` 各自單獨呼叫，順序自由，沒有前進閘門）。本 skill 是**帶人走**的單一連續流程，多了教練話術、HC 標籤、狀態機和同意閘門。兩邊底層方法相同、使用情境不同，也**可以接力**：在這裡把需求想清楚、把票切好，之後的日常實作與審查回到 `engineering-methods`。
+- **要的是使用者自己長期的寫作語氣**：改用 `personal-style-loop`。
+- **高風險領域的決策**（醫療、法律、金融、人事、合約與定價）：五關可以幫忙把需求釐清，但最後的決定必須由具備資格的人簽核，這個流程不替任何人拍板。
 
-## 停止條件
+## 何時停手
 
-達到下列任一條就停下來、交還給學員，不要自己往前推：
+碰到下面任一情況就停下來，把主導權交還學員，不要自己繼續推：
 
-- 某一關的出口交付物已寫入 `.agent-flow/`，且已明確問過「要進入下一關嗎？」——**未得到確認不得在同一回合連跳兩關**。
-- 第 1 關問滿 12 題仍有未覆蓋主題：列 `[待決]`，由學員決定接受或繼續拷問。
-- 第 4 關同一張票卡超過 30 分鐘：停手回報，判斷是票太大（回第 3 關）還是規格不清（回第 2 關）。
-- 需要金鑰、帳號、付費額度或對外發布：停下來請學員自己處理，本 skill 不代為保存或送出。
-- 學員要跳關但缺前一關交付物：先跑濃縮補課（第 1 關缺口 ≤5 題），補完再繼續。
+- 某一關的交付物已經寫進 `.agent-flow/`，也明白問過「要進下一關嗎？」——**沒有得到同意，同一回合不能連跳兩關**。
+- 第 1 關問到第 12 題還有主題沒涵蓋：把它們標成 `[待決]`，讓學員決定先接受還是繼續問。
+- 第 4 關同一張票卡了超過 30 分鐘：停手回報，判斷是票切太大（回第 3 關）還是規格沒寫清楚（回第 2 關）。
+- 需要金鑰、帳號、付費額度或對外發布：停下來請學員自己處理，本 skill 不代為保管，也不代為送出。
+- 學員要跳關、但前一關的交付物不在：先做濃縮補課（第 1 關的缺口最多問 5 題），補齊再往下。
 
-## 驗收標準
+## 怎樣才算交付
 
-一次完整走完後，下列全部成立才算這個 skill 有交付：
+完整走過一輪之後，下面每一項都成立才算數：
 
-- `.agent-flow/` 內每一關的出口檔都存在，且 `state.json` 的關卡狀態與實際檔案一致。
-- `spec.json` 通過 `validate_agent_spec.py`（含 schema 與模糊詞檢查），`agent-specification.html` 成功產出。
-- 每張票都寫得出「單獨做完能 demo 什麼」，並標明 `Blocked by`。
-- `review-report.md` 兩軸分列、各自附證據、沒有合併成單一總排名。
-- 每一次關卡推進都有學員的明確同意紀錄，沒有自動連跳。
+- `.agent-flow/` 裡每一關的交付檔都在，`state.json` 記的關卡狀態和實際檔案對得上。
+- `spec.json` 通過 `validate_agent_spec.py`（含 schema 與模糊詞檢查），`agent-specification.html` 也成功產出。
+- 每張票都說得出「單獨做完可以展示什麼」，也標了 `Blocked by`。
+- `review-report.md` 兩軸分開列、各自附證據，沒有合併成一個總排名。
+- 每次往下一關走，都有學員明白同意的紀錄，沒有自動連跳。
 
 ## 安全
 
-- 不代學員保存金鑰；範例一律用環境變數
-- `.agent-flow/` 以外不寫入學員專案，除了第 4 關依票實作的程式碼與測試
+- 不替學員保管金鑰；範例一律用環境變數。
+- 除了第 4 關照票寫的程式碼和測試，不在 `.agent-flow/` 以外的地方寫入學員專案。
 AGENT_LAZYPACK_AGENT_DEV_COACH_SKILL_MD_0E95F5A366
 
 # agent-dev-coach/agents/openai.yaml
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-dev-coach/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/agents/openai.yaml" <<'AGENT_LAZYPACK_AGENT_DEV_COACH_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
+  short_description: "陪你走五關，把 agent 點子變成能跑的程式：拷問、規格、切票、實作、審查"
   display_name: "Agent 開發五關教練"
-  short_description: "五關帶你把 agent 從想法做到能跑：拷問、規格、切票、實作、審查"
-  default_prompt: "Use $agent-dev-coach to coach me through the 5-stage agent development flow. Start by asking me what I already have, then begin with Stage 1 (requirement grilling)."
+  default_prompt: "用 $agent-dev-coach 帶我走 agent 開發五關。先問我手上已經有什麼，再從第 1 關的需求拷問開始。"
 policy:
   allow_implicit_invocation: true
 AGENT_LAZYPACK_AGENT_DEV_COACH_AGENTS_OPENAI_YAML_DEB9755D27
@@ -369,155 +384,169 @@ AGENT_LAZYPACK_AGENT_DEV_COACH_AGENTS_OPENAI_YAML_DEB9755D27
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-dev-coach/assets/agent_spec_template.html")"
 cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/assets/agent_spec_template.html" <<'AGENT_LAZYPACK_AGENT_DEV_COACH_ASSETS_AGENT_SPEC_TEMPLATE_HTML_0DD2752372'
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-TW" dir="ltr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agent 規格書 — {project_name}</title>
+<meta name="viewport" content="initial-scale=1, width=device-width">
 <style>
-  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --ink: #1d2a33;
+    --ink-soft: #52616b;
+    --paper: #fffdf8;
+    --desk: #dfe5e3;
+    --rule: #d9d3c7;
+    --accent: #0f6b62;
+    --accent-pale: #e3f1ee;
+    --flag: #a14a12;
+    --night: #14262b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
   body {
-    background: #E8E6E1;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC",
-      "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-    color: #1A1A1A;
-    line-height: 1.7;
-    display: flex;
-    justify-content: center;
-    padding: 40px 20px;
+    background: var(--desk);
+    color: var(--ink);
+    font: 15px/1.75 "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    padding: 36px 16px 48px;
   }
-  .page {
-    width: 794px;
-    background: #F7F6F3;
-    padding: 48px 52px 60px;
+  .sheet {
+    max-width: 794px;
+    margin: 0 auto;
+    background: var(--paper);
+    border-top: 6px solid var(--accent);
+    box-shadow: 0 6px 24px rgba(20, 38, 43, .12);
+    padding: 44px 48px 52px;
   }
-  .header { margin-bottom: 32px; }
-  .badge {
-    display: inline-block;
-    background: #EEEBFF;
-    color: #6B5CE7;
-    font-size: 13px;
+  .masthead { border-bottom: 1px solid var(--rule); padding-bottom: 20px; margin-bottom: 30px; }
+  .kicker {
+    margin: 0 0 6px;
+    color: var(--accent);
+    font-size: 12.5px;
     font-weight: 700;
-    padding: 5px 14px;
-    border-radius: 20px;
-    margin-bottom: 12px;
+    letter-spacing: .12em;
   }
-  h1 { font-size: 30px; font-weight: 900; letter-spacing: -.5px; margin-bottom: 12px; }
-  .meta { display: flex; gap: 24px; flex-wrap: wrap; font-size: 13px; color: #888; }
-  .meta b { color: #444; }
-  .divider { margin-top: 18px; border: none; border-top: 2px solid #E0DCD6; }
-  .section { margin-bottom: 28px; }
-  .section-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-  .section-icon {
-    width: 38px; height: 38px; border-radius: 10px;
-    background: #EEEBFF; display: flex; align-items: center; justify-content: center;
-    font-size: 19px;
+  .masthead h1 { margin: 0 0 14px; font-size: 28px; line-height: 1.35; font-weight: 800; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-soft); }
+  .facts strong { color: var(--ink); font-weight: 700; }
+  .part { display: grid; grid-template-columns: 44px 1fr; gap: 0 14px; margin-bottom: 26px; }
+  .part-no {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: var(--accent-pale); color: var(--accent);
+    display: grid; place-items: center;
+    font-weight: 800; font-size: 15px;
   }
-  .section-title { font-size: 18px; font-weight: 800; }
-  .section-no { font-size: 12px; font-weight: 700; color: #6B5CE7; letter-spacing: 1px; }
-  .card {
-    background: #FFFFFF;
-    border: 1px solid #E7E3DD;
-    border-radius: 12px;
-    padding: 16px 20px;
-    font-size: 14.5px;
+  .part h2 { margin: 8px 0 10px; font-size: 18px; font-weight: 800; }
+  .part-body {
+    grid-column: 2;
+    border-left: 3px solid var(--accent-pale);
+    padding: 2px 0 2px 16px;
   }
-  .card ul, .card ol { padding-left: 22px; }
-  .card li { margin: 5px 0; }
+  .part-body ul, .part-body ol { margin: 0; padding-left: 1.4em; }
+  .part-body li { margin: 4px 0; }
+  .part-body p { margin: 0; }
   .kv { margin: 6px 0; }
-  .kv b { color: #6B5CE7; }
-  .pending { color: #B25E09; font-weight: 700; }
-  .footer-card {
-    margin-top: 36px;
-    background: #1F1D2B;
-    color: #EDEBFF;
-    border-radius: 12px;
-    padding: 18px 22px;
+  .kv b { color: var(--accent); }
+  .kv ul { margin-top: 4px; }
+  .route {
+    margin-top: 34px;
+    background: var(--night);
+    color: #e8f1ef;
+    border-radius: 10px;
+    padding: 18px 24px 16px;
     font-size: 13.5px;
   }
-  .footer-card h2 { font-size: 15px; color: #B9AFFF; margin-bottom: 8px; }
-  .footer-card ul { padding-left: 20px; }
-  .footer-note { margin-top: 10px; color: #9A93C4; font-size: 12px; }
+  .route h2 { margin: 0 0 8px; font-size: 15px; color: #8fd3c7; letter-spacing: .06em; }
+  .route ul { margin: 0; padding-left: 1.3em; }
+  .route code { color: #ffd9a8; }
+  .route .fine { margin: 10px 0 0; color: #a9c2be; font-size: 12px; }
+  @media (max-width: 560px) {
+    .sheet { padding: 28px 20px 36px; }
+    .part { grid-template-columns: 36px 1fr; }
+    .part-no { width: 36px; height: 36px; font-size: 13px; }
+  }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .sheet { box-shadow: none; max-width: none; }
+  }
 </style>
 </head>
 <body>
-<div class="page">
-  <div class="header">
-    <span class="badge">Agent 開發五關 · 第 2 關交付物</span>
+<main class="sheet">
+  <div class="masthead">
+    <p class="kicker">AGENT 開發五關｜第 2 關的交付成果</p>
     <h1>Agent 規格書 — {project_name}</h1>
-    <div class="meta">
-      <span>版本 <b>{version}</b></span>
-      <span>產出時間 <b>{created_at}</b></span>
-      <span>依據 <b>#可驗證性 (#testability)</b></span>
-    </div>
-    <hr class="divider">
+    <ul class="facts">
+      <li>版本 <strong>{version}</strong></li>
+      <li>建立於 <strong>{created_at}</strong></li>
+      <li>本關思考習慣 <strong>#可驗證性 (#testability)</strong></li>
+    </ul>
   </div>
 
-  <div class="section">
-    <div class="section-head"><div class="section-icon">📌</div>
-      <div><div class="section-no">01</div><div class="section-title">問題陳述</div></div></div>
-    <div class="card">{problem_statement}</div>
-  </div>
+  <section class="part">
+    <div class="part-no">1</div>
+    <h2>問題陳述</h2>
+    <div class="part-body"><p>{problem_statement}</p></div>
+  </section>
 
-  <div class="section">
-    <div class="section-head"><div class="section-icon">💡</div>
-      <div><div class="section-no">02</div><div class="section-title">解法</div></div></div>
-    <div class="card">{solution}</div>
-  </div>
+  <section class="part">
+    <div class="part-no">2</div>
+    <h2>解法</h2>
+    <div class="part-body"><p>{solution}</p></div>
+  </section>
 
-  <div class="section">
-    <div class="section-head"><div class="section-icon">👥</div>
-      <div><div class="section-no">03</div><div class="section-title">User Stories</div></div></div>
-    <div class="card"><ol>{user_stories_items}</ol></div>
-  </div>
+  <section class="part">
+    <div class="part-no">3</div>
+    <h2>User Stories</h2>
+    <div class="part-body"><ol>{user_stories_items}</ol></div>
+  </section>
 
-  <div class="section">
-    <div class="section-head"><div class="section-icon">🔧</div>
-      <div><div class="section-no">04</div><div class="section-title">實作決策</div></div></div>
-    <div class="card">{implementation_items}</div>
-  </div>
+  <section class="part">
+    <div class="part-no">4</div>
+    <h2>實作決策</h2>
+    <div class="part-body">{implementation_items}</div>
+  </section>
 
-  <div class="section">
-    <div class="section-head"><div class="section-icon">✅</div>
-      <div><div class="section-no">05</div><div class="section-title">測試決策</div></div></div>
-    <div class="card">{testing_items}</div>
-  </div>
+  <section class="part">
+    <div class="part-no">5</div>
+    <h2>測試決策</h2>
+    <div class="part-body">{testing_items}</div>
+  </section>
 
-  <div class="section">
-    <div class="section-head"><div class="section-icon">🚫</div>
-      <div><div class="section-no">06</div><div class="section-title">限制條件</div></div></div>
-    <div class="card">{constraints_items}</div>
-  </div>
+  <section class="part">
+    <div class="part-no">6</div>
+    <h2>限制條件</h2>
+    <div class="part-body">{constraints_items}</div>
+  </section>
 
-  <div class="section">
-    <div class="section-head"><div class="section-icon">🎯</div>
-      <div><div class="section-no">07</div><div class="section-title">成功標準（全部可驗證）</div></div></div>
-    <div class="card"><ul>{success_criteria_items}</ul></div>
-  </div>
+  <section class="part">
+    <div class="part-no">7</div>
+    <h2>成功標準（每一條都能檢驗）</h2>
+    <div class="part-body"><ul>{success_criteria_items}</ul></div>
+  </section>
 
-  <div class="section">
-    <div class="section-head"><div class="section-icon">⛔</div>
-      <div><div class="section-no">08</div><div class="section-title">Out of Scope</div></div></div>
-    <div class="card"><ul>{out_of_scope_items}</ul></div>
-  </div>
+  <section class="part">
+    <div class="part-no">8</div>
+    <h2>Out of Scope（這次不做）</h2>
+    <div class="part-body"><ul>{out_of_scope_items}</ul></div>
+  </section>
 
-  <div class="section">
-    <div class="section-head"><div class="section-icon">⚠️</div>
-      <div><div class="section-no">09</div><div class="section-title">風險與假設</div></div></div>
-    <div class="card"><ul>{risks_items}</ul></div>
-  </div>
+  <section class="part">
+    <div class="part-no">9</div>
+    <h2>風險與假設</h2>
+    <div class="part-body"><ul>{risks_items}</ul></div>
+  </section>
 
-  <div class="footer-card">
-    <h2>🧭 進度卡</h2>
+  <aside class="route">
+    <h2>進度卡</h2>
     <ul>
       <li>專案：{project_name}</li>
-      <li>已完成：第 2 關 規格書（本檔＋spec.json）</li>
-      <li>下一關：第 3 關 切票</li>
-      <li>待決問題：{pending_items}</li>
+      <li>已交付：第 2 關規格書（這一頁與 spec.json）</li>
+      <li>接下來：第 3 關切票</li>
+      <li>尚待決定：{pending_items}</li>
     </ul>
-    <div class="footer-note">進度卡只管路由；規格內容以 <code>spec.json</code> 為準。進度存在專案的 <code>.agent-flow/</code>，下次開新對話直接說「繼續」即可接回，不需要上傳任何檔案。</div>
-  </div>
-</div>
+    <p class="fine">這張卡只負責指路，規格內容一律以 <code>spec.json</code> 為準。所有進度都存在專案的 <code>.agent-flow/</code> 裡，下次開新對話說一聲「繼續」就能接上，不必再上傳任何檔案。</p>
+  </aside>
+</main>
 </body>
 </html>
 AGENT_LAZYPACK_AGENT_DEV_COACH_ASSETS_AGENT_SPEC_TEMPLATE_HTML_0DD2752372
@@ -525,140 +554,140 @@ AGENT_LAZYPACK_AGENT_DEV_COACH_ASSETS_AGENT_SPEC_TEMPLATE_HTML_0DD2752372
 # agent-dev-coach/references/01-grill.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-dev-coach/references/01-grill.md")"
 cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/01-grill.md" <<'AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_01_GRILL_MD_AA5BD8B143'
-<!-- Version: v1.0 | Stage 1/5 | 需求拷問 -->
+<!-- 第 1 關／共 5 關｜需求拷問｜v1.1 -->
 
-# 01｜需求拷問
+# 第 1 關：需求拷問
 
-## 檢核清單（進入本關必讀）
+## 進關前先對一次
 
-- 一次只問一題，等學員回答再問下一題
-- 每一題都附上「我的建議答案＋理由」，讓學員有靠可依
-- 能自己查到的**事實**不問學員；只把**決策**交給學員
-- 走完決策樹的每一條分支，決策之間的依賴一條一條解開
-- 預設 8–12 題；「最低決策覆蓋清單」未覆蓋完，寧可標 `[待決]` 也不硬掰
-- 達成共識之前，不動工、不寫規格、不寫 code
-- 出口交付物：`grill-log.md`＋進度卡
+- 一題問完、等學員回答，才問下一題。
+- 每一題都附上「我會建議的答案和理由」，讓學員有個起點可以修改，不必憑空作答。
+- 自己查得到的**事實**不拿來問學員；只有要他拍板的**決策**才交給他。
+- 決策樹的每一支都走到底；決策之間有依賴的，一個一個拆開處理。
+- 一般問 8～12 題。「最低決策清單」還沒蓋完時，寧可標 `[待決]`，也不要硬湊答案。
+- 雙方還沒有共識之前，不開工、不寫規格、不寫程式。
+- 這關要交：`grill-log.md` 加一張進度卡。
 
-## HC 思考框架
+## 這關用的三個思考習慣
 
-- **#問對問題 (#rightproblem)**：完整刻畫四要素——初始狀態（現在有什麼、痛在哪）、目標狀態（agent 跑起來後世界長什麼樣）、障礙（中間卡什麼）、規模（多少人用、多常用）。問題定義錯了，後面的規格、切票、實作全部白做。
-- **#決策樹 (#decisiontrees)**：agent 設計是一連串分岔——跑在哪、用什麼模型、給哪些工具、記不記得上次對話。把每個分岔當成決策節點，逐分支走完，每個節點給出建議選項與理由，而不是憑感覺一路直走。
-- **#偏誤檢驗 (#biasidentification)**：指出學員此刻的認知偏誤如何扭曲需求——最常見是確認偏誤（「我想做這功能」被當成「使用者需要這功能」）與錨定效應（被第一個想到的方案錨住，不再看其他路徑）。點名偏誤時要說清楚它如何導致哪個具體判斷。
+- **#問對問題 (#rightproblem)**：把問題的四個面向畫清楚——起點（現在手上有什麼、哪裡在痛）、終點（agent 上線後情況會變成怎樣）、阻礙（中間被什麼擋住）、規模（多少人用、多久用一次）。問題一開始就定義錯，後面的規格、票和程式都是白工。
+- **#決策樹 (#decisiontrees)**：設計 agent 會碰到一連串岔路：放在哪裡跑、用哪個模型、能用哪些工具、要不要記得上一次的對話。把每個岔路當成一個節點，每一支都走完，每個節點都給出建議選項和理由，不要憑感覺一路往前衝。
+- **#偏誤檢驗 (#biasidentification)**：點出學員當下哪個認知偏誤正在扭曲需求。最常見的兩個是確認偏誤（把「我想做這個功能」當成「使用者需要這個功能」）和錨定效應（被第一個想到的做法綁住，不再看別條路）。點名的時候要講明白：這個偏誤讓哪一個具體判斷走偏了。
 
-## 拷問流程
+## 拷問怎麼進行
 
-1. 請學員用一句話說出：「我想做一個幫（誰）解決（什麼問題）的 agent。」說不出來，就從這句開始拷問。
-2. 逐題拷問，優先問「答案會改變整體架構」的題目。每題格式：
-   - 問題（一次一題）
-   - 依據哪個 HC、為什麼這題重要（一句話）
-   - 我的建議答案＋理由
-3. 對照「最低決策覆蓋清單」，未覆蓋的主題繼續問：
-   - 使用者與使用場景（誰、何時、多頻繁）
-   - 工具與權限邊界（agent 能動什麼、絕不能動什麼）
-   - 資料來源與隱私（讀哪些資料、有沒有個資）
-   - 記憶與狀態（要不要記得跨次對話）
-   - 模型與成本／延遲預算（用哪家模型、一次任務可接受幾秒幾元）
-   - 評估計畫（怎麼知道 agent 做得對）
-   - 部署與安全邊界（跑在哪、prompt injection 與工具輸出信任怎麼防）
-4. 超過 12 題仍有未覆蓋項：列為 `[待決]`。學員明確接受這些未知，才能進入下一關寫規格；否則繼續拷問。
+1. 先請學員說一句：「我想做一個幫（誰）解決（什麼問題）的 agent。」說不出來，拷問就從這句開始。
+2. 一題一題問，先問「答案會讓整體架構改變」的題目。每題包含三樣：
+   - 題目本身（一次只有一題）
+   - 靠的是哪個 HC、這題為什麼重要（一句話）
+   - 我建議的答案與理由
+3. 拿「最低決策清單」逐項核對，還沒談到的主題就繼續問：
+   - 誰在用、在什麼情境下用、多常用
+   - 工具和權限的邊界：agent 可以動什麼、絕對不能動什麼
+   - 資料從哪裡來、裡面有沒有個資
+   - 記憶與狀態：要不要記得跨次的對話
+   - 模型、成本與延遲預算：用哪家的模型，一次任務能接受花幾元、等幾秒
+   - 評估方式：怎麼判斷 agent 做對了
+   - 部署與安全邊界：在哪裡跑，prompt injection 和工具回傳的資料怎麼防
+4. 問超過 12 題還有主題沒蓋到，就列成 `[待決]`。學員明白表示可以帶著這些未知往前走，才進第 2 關寫規格；否則繼續問。
 
-## 教練話術示例（概念示例，非硬性用詞）
+## 教練說法示範（只是示意，不必照念）
 
-> 依據 #問對問題 (#rightproblem)：你剛才描述的是「想要的功能」，還不是「要解的問題」。我想問你——如果這個 agent 明天就上線，誰的哪一件事會從此不一樣？我的建議是先鎖定你自己每週最耗時的那個流程，因為你就是第一個使用者，驗證成本最低。
+> 依據 #問對問題 (#rightproblem)：「做一個會自動整理會議記錄的 agent」是一種解法，還不是問題。先倒回去想：每次開完會，現在是誰、花多少時間、在整理什麼？哪一步最常出錯？我的建議是拿你上週開過的三場會當樣本，把「沒整理好會出什麼事」講具體，再決定 agent 要接手哪一段。
 
-> 依據 #偏誤檢驗 (#biasidentification)：注意，你連續三題都回到「加上這個功能會更酷」——這是典型的確認偏誤，證據都往支持自己想法的方向收集。我的建議是我們先假設這功能不存在，看看核心問題還成不成立。
+> 依據 #偏誤檢驗 (#biasidentification)：從第一題到現在，你每個答案都預設要做成 LINE 機器人——這很可能是錨定效應，第一個冒出來的做法把其他路都擋住了，所以「使用者在哪裡收到通知」這題你直接跳過了比較。我的建議是先把 LINE 拿掉，列出另外兩種通知方式，比過之後再決定。
 
-## 出口交付物
+## 這關結束時
 
-- 寫入 `.agent-flow/grill-log.md`（決策清單：每項含「問題→學員決定→理由」＋`[待決]` 清單）
-- 更新 `.agent-flow/state.json`（stage: 1 → completed）
-- 明確詢問學員：「共識已達成，要進入第 2 關產出規格書嗎？」——未經確認不得自動進下一關
+- 寫入 `.agent-flow/grill-log.md`：決策清單（每項是「問題→學員的決定→理由」），再加一份 `[待決]` 清單。
+- 在 `.agent-flow/state.json` 記下 stage 1 已經 completed。
+- 明白問學員：「我們已經有共識了，要進第 2 關把規格書寫出來嗎？」——沒得到同意，不能自己往下走。
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_01_GRILL_MD_AA5BD8B143
 
 # agent-dev-coach/references/02-spec.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-dev-coach/references/02-spec.md")"
 cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/02-spec.md" <<'AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_02_SPEC_MD_D670ADE4EF'
-<!-- Version: v1.0 | Stage 2/5 | 規格書 -->
+<!-- 第 2 關／共 5 關｜規格書｜v1.1 -->
 
-# 02｜Agent 規格書
+# 第 2 關：Agent 規格書
 
-## 檢核清單（進入本關必讀）
+## 進關前先對一次
 
-- 本關**不再訪談**，只綜合 Stage 1 已達成的共識
-- 沒有 grill-log／進度卡就被要求直接寫規格：先跑濃縮拷問（≤5 題，只問最低決策覆蓋清單的缺口）再綜合
-- 產出兩樣：`spec.json`（符合 spec.schema.json）＋`agent-specification.html`
-- User Stories 要長、要涵蓋所有面向；每條格式「作為（角色），我想要（功能），因為（效益）」
-- 實作決策寫「決定了什麼」，不寫檔案路徑與程式碼片段（很快就過期）
-- 測試決策：只測外部行為，不測實作細節；寫清楚工具測試與模型評估怎麼分
-- Out of Scope 明確列出「這次不做什麼」，防範圍蔓延
-- 成功標準全部可驗證，禁用「盡量、快速、高品質、很多」等模糊詞
+- 這關**不再訪談**，只把第 1 關談定的共識整理成規格。
+- 學員沒有 grill-log 或進度卡就要直接寫規格：先做濃縮拷問（最多 5 題，只問最低決策清單的缺口），再整理。
+- 要交兩樣：符合 `spec.schema.json` 的 `spec.json`，以及 `agent-specification.html`。
+- User Stories 寧長勿短，各個面向都要顧到；每條寫成「作為（角色），我想要（功能），因為（好處）」。
+- 實作決策只寫「決定了什麼」，不寫檔案路徑和程式碼片段，那些很快就會過時。
+- 測試決策只驗對外行為、不綁實作細節；工具的測試和模型的評估要分開講清楚。
+- Out of Scope 明白列出這次不做的事，擋住範圍越長越大。
+- 成功標準（`success_criteria`）每一條都要能驗證，不能出現「盡量、快速、高品質、很多」這類模糊詞；驗收腳本會逐條檢查。
 
-## HC 思考框架
+## 這關用的三個思考習慣
 
-- **#可驗證性 (#testability)**：每個成功標準都必須能產生可被檢驗的預測。「agent 變聰明」無法檢驗；「10 封測試 email 中正確分類 ≥9 封」可以。寫規格時對每個標準自問：什麼觀察結果會證明它失敗？答不出來就重寫。
-- **#受眾 (#audience)**：User Stories 的第一步不是列功能，是**刻畫角色**——這個 actor 的背景、目標、痛點具體是什麼，再依角色裁剪功能描述。「使用者」太空泛，「每天收 80 封信、最怕漏掉客戶來信的業務主管」才能長出對的 story。
-- **#限制條件 (#constraints)**：把「障礙」與「限制」分開——障礙是要**克服**的（例：模型會幻覺），限制是解法必須**滿足**的邊界（例：月成本上限、回應延遲上限、不碰個資）。混在一起會浪費力氣去「解決」一個本來就是邊界的東西。
+- **#可驗證性 (#testability)**：每一條成功標準都要能推出一個可以被檢查的預測。「agent 變聰明了」沒辦法檢查；「10 封測試信裡至少 9 封分類正確」可以。逐條問自己：看到什麼結果，就能證明這條沒達成？答不出來就改寫。
+- **#受眾 (#audience)**：寫 User Stories 的第一步不是列功能，而是**把角色寫具體**——這個人的背景、目標、最痛的地方是什麼，再依角色調整功能的寫法。「使用者」三個字太空泛；「一天收 80 封信、最怕漏掉客戶來信的業務主管」才長得出對的故事。
+- **#限制條件 (#constraints)**：把「阻礙」和「限制」分開。阻礙是要想辦法**跨過去**的（例如模型會幻覺）；限制是解法必須**守住**的邊界（例如每月成本上限、回應時間上限、不碰個資）。兩者混在一起，就會花力氣去「解決」一個本來只該遵守的邊界。
 
-## 規格書結構（對應 spec.schema.json）
+## 規格書的結構（對應 spec.schema.json）
 
-1. 問題陳述（從使用者視角）
-2. 解法（從使用者視角，一段話）
-3. User Stories（長清單、編號）
-4. 實作決策：runtime（跑在哪）、model_provider（模型與供應商）、tools（工具清單與各自職責）、permissions（權限邊界）、data_sources（資料來源）、secrets（金鑰管理方式）、記憶與狀態設計
-5. 測試決策：確定性測試（工具、解析器）＋eval_plan（模型行為的小型評估集怎麼建）
-6. 限制條件：cost_latency_budget（成本與延遲預算）、safety_boundaries（含 prompt injection 與工具輸出信任的防線）、deployment_target
-7. Out of Scope
-8. 風險與假設（含 Stage 1 的 `[待決]` 項）
+1. 問題陳述 `problem_statement`：站在使用者的角度寫
+2. 解法 `solution`：同樣站在使用者的角度，一段話講完
+3. User Stories `user_stories`：編號的長清單
+4. 實作決策 `implementation_decisions`：`runtime`（在哪裡跑）、`model_provider`（用哪家的哪個模型）、`tools`（有哪些工具、各管什麼）、`permissions`（能碰與不能碰的範圍）、`data_sources`（資料從哪裡來）、`secrets`（金鑰放哪裡、怎麼注入）、`memory_state`（要記住什麼、怎麼記）
+5. 測試決策 `testing_decisions`：確定性測試（工具、解析器），加上 `eval_plan`（模型表現要用什麼樣本、多少筆來評）
+6. 限制條件 `constraints`：`cost_latency_budget`（一次任務的花費與等待上限）、`safety_boundaries`（怎麼擋 prompt injection、工具回傳能信到什麼程度）、`deployment_target`（部署到哪裡）
+7. Out of Scope `out_of_scope`
+8. 風險與假設 `risks_assumptions`：第 1 關的 `[待決]` 也放這裡
 
-## 教練話術示例
+## 教練說法示範
 
-> 依據 #可驗證性 (#testability)：你寫的成功標準是「回覆品質要好」。我想問你——跑完哪個測試、看到什麼數字，你會承認它失敗了？我的建議是改成「20 個固定測試案例中，18 個以上的回覆通過你手動標注的合格線」，這樣第 4 關的驗收才有東西可跑。
+> 依據 #可驗證性 (#testability)：「摘要要寫得清楚」這一條，誰來判斷清不清楚？我的建議是改成「用 30 份固定的會議逐字稿產出摘要，你逐份勾選，至少 27 份列出了全部決議與負責人」。這樣第 4 關做完，手上就有一把現成的尺可以量。
 
-> 依據 #限制條件 (#constraints)：「API 費用太貴」不是要解決的障礙，是你要滿足的邊界。我的建議是直接寫進限制：單次任務成本 ≤ 2 元，讓後面的模型選擇在這個框裡找解。
+> 依據 #限制條件 (#constraints)：「模型回得太慢」是要想辦法克服的阻礙，「使用者最多只願意等 5 秒」才是限制。我的建議是把 5 秒直接寫進 `cost_latency_budget`，之後選模型、決定要不要串流輸出，都在這個框框裡比較。
 
-## 出口交付物
+## 這關結束時
 
-- 寫入 `.agent-flow/spec.json`，以 `scripts/render_agent_spec.py` 產 `agent-specification.html`，再跑 `scripts/validate_agent_spec.py` 驗證
-- 更新 `.agent-flow/state.json`（stage: 2 → completed）
-- 明確詢問學員：「規格書完成，要進入第 3 關切票嗎？」——未經確認不得自動進下一關
+- 寫入 `.agent-flow/spec.json`，用 `scripts/render_agent_spec.py` 產生 `agent-specification.html`，再用 `scripts/validate_agent_spec.py` 驗收；兩支都要用 skill 根目錄的絕對路徑呼叫，指令見 `SKILL.md`〈第 2 關要跑的兩支腳本〉。
+- 在 `.agent-flow/state.json` 記下 stage 2 已經 completed。
+- 明白問學員：「規格書寫好了，要進第 3 關切票嗎？」——沒得到同意，不能自己往下走。
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_02_SPEC_MD_D670ADE4EF
 
 # agent-dev-coach/references/03-tickets.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-dev-coach/references/03-tickets.md")"
 cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/03-tickets.md" <<'AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_03_TICKETS_MD_0B0F04D9A4'
-<!-- Version: v1.0 | Stage 3/5 | 切票 -->
+<!-- 第 3 關／共 5 關｜切票｜v1.1 -->
 
-# 03｜切票
+# 第 3 關：切票
 
-## 檢核清單（進入本關必讀）
+## 進關前先對一次
 
-- 每張票是 **tracer bullet 垂直切片**：切一條窄但**完整**的端到端路徑，完成後可獨立展示或驗證——不是「只做某一層」的水平切片
-- 每張票的大小：一個新的對話視窗內做得完
-- 每張票宣告 **Blocked by**（哪些票必須先完成）；沒有 blocker 的票可立即開工
-- 需要先整理地基的（prefactoring）先切出來、排最前
-- 切完先給學員看粒度與依賴，**學員核可才定案**（太粗？太細？依賴對嗎？）
-- 票以檔案存放：`tickets/NN-slug.md`，依依賴順序從 01 編號
-- 票裡寫「要做出什麼端到端行為」，不寫檔案路徑與程式碼
+- 每張票都是一條 **tracer bullet 垂直切片**：從頭到尾打通一條窄但**完整**的路徑，做完就能單獨展示或驗證；不是「只做其中一層」的水平切片。
+- 一張票的份量：開一個新的對話視窗就做得完。
+- 每張票都寫 **Blocked by**（哪些票要先完成）；沒有前置票的可以馬上開工。
+- 需要先整理地基的（prefactoring）單獨切出來，排在最前面。
+- 切好先給學員看份量和依賴：太粗？太細？依賴對不對？**學員點頭才定案**。
+- 票存成檔案 `tickets/NN-slug.md`，照依賴順序從 01 開始編號。
+- 票裡寫「要做出哪一段端到端的行為」，不寫檔案路徑，也不寫程式碼。
 
-## HC 思考框架
+## 這關用的三個思考習慣
 
-- **#拆解問題 (#breakitdown)**：好的拆解＝子問題可獨立解決、彼此關聯清楚、合起來完整覆蓋原問題。壞的拆解＝「先做資料層、再做邏輯層、最後做介面」——每一層單獨完成都無法驗證任何事。切票時自問：這張票單獨做完，能 demo 什麼？
-- **#系統描繪 (#systemmapping)**：切票前先依「你想驗證什麼」畫出 agent 系統圖——模型、工具、資料、使用者介面、它們之間的呼叫關係。邊界與依賴看得見，Blocked by 才填得對。同一個 agent，為了排票畫的圖和為了資安畫的圖可以不一樣，這是正常的。
-- **#制定策略 (#strategize)**：票的順序是策略取捨——先做 walking skeleton 而不是先做最有趣的功能，是用「最快拿到可跑的整條路」換「延後細節」。每次只從 frontier（所有 blocker 都完成的票）挑下一張，說得出「為什麼先做這張而不是那張」。
+- **#拆解問題 (#breakitdown)**：拆得好，是每個子問題都能單獨解決、彼此的關係清楚、全部加起來剛好蓋住原本的問題。拆得差的典型是「先做資料層、再做邏輯層、最後做介面」——任何一層單獨做完，都驗證不了任何事。切每張票時都問一句：這張單獨做完，能展示什麼？
+- **#系統描繪 (#systemmapping)**：切票前，先依「這次想驗證什麼」畫出 agent 的系統圖：模型、工具、資料、使用者介面，以及它們之間怎麼互相呼叫。邊界和依賴都看得見了，Blocked by 才填得準。同一個 agent，為了排票畫的圖和為了資安畫的圖可以長得不一樣，這很正常。
+- **#制定策略 (#strategize)**：排票的順序本身就是取捨。先做 walking skeleton、而不是先做最好玩的功能，等於拿「延後細節」去換「最快拿到一條能跑的完整路徑」。每次只從 frontier（前置票都已完成的票）挑下一張，而且說得出為什麼先挑這張、不挑那張。
 
-## Agent 專案的典型切片（greenfield 範例）
+## agent 專案常見的切法（從零開始的例子）
 
-- `01-walking-skeleton`：能收一句輸入、呼叫一次模型、回一句輸出的最小迴圈（無工具、無記憶）——Blocked by: 無
-- `02-first-tool`：接上第一個工具（含權限邊界），模型能決定何時呼叫——Blocked by: 01
-- `03-error-handling`：模型逾時、工具失敗、輸出不合格式時的重試與降級——Blocked by: 02
-- `04-eval-harness`：把 spec 的成功標準變成可重複跑的評估集——Blocked by: 01
-- 之後的功能票依 spec 的 User Stories 逐條長出來
+- `01-walking-skeleton`：最小的迴圈——收一句輸入、呼叫一次模型、回一句輸出，沒有工具也沒有記憶。Blocked by：無
+- `02-first-tool`：接入第一個工具並定好它的權限，讓模型自己判斷何時該用。Blocked by：01
+- `03-error-handling`：模型沒在時限內回應、工具出錯、回傳格式不對時，要重試幾次、怎麼退回較簡單的做法。Blocked by：02
+- `04-eval-harness`：把規格裡的成功標準變成可以反覆跑的評估集。Blocked by：01
+- 後面的功能票，照規格的 User Stories 一條一條長出來。
 
-切片的「縫」（seam）在 agent 專案裡是**工具邊界**與 **prompt-vs-code 邊界**——在縫上測試，不要在模型內部猜。
+在 agent 專案裡，切片的「縫」（seam）就是**工具邊界**和 **prompt 與程式碼的交界**；測試要下在縫上，不要去猜模型內部怎麼想。
 
-**例外——寬重構**：一個機械性改動（改名、換型別）會炸開全 codebase 時，不硬塞垂直切片，改走 expand–contract：先加新形式（不弄壞舊的）→分批遷移→最後刪舊形式，每批一張票。
+**例外：大範圍的機械式修改。** 像改名、換型別這種一改就牽動整個 codebase 的修改，不要硬切成垂直切片，改用 expand–contract：先加上新寫法（舊的照常能用）→ 分批把呼叫端搬過去 → 最後刪掉舊寫法，每一批一張票。
 
-## 票的模板
+## 票的格式
 
 ```
 # NN — 票名
@@ -671,153 +700,153 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/03-tickets.md" <<'AGENT_L
 - [ ] 驗收條件 2
 ```
 
-## 教練話術示例
+## 教練說法示範
 
-> 依據 #拆解問題 (#breakitdown)：你切的第一張票是「把資料庫 schema 全部建好」——這是水平切片，做完了什麼都 demo 不了。我的建議是改切 walking skeleton：一條能跑通的最小路徑，哪怕資料先寫死，你在第一天結束就有一個「活的」agent 可以逐步長大。
+> 依據 #拆解問題 (#breakitdown)：你把第一張票訂成「先把所有工具的介面都寫好」，可是做完之後，沒有任何一件事能展示給人看，這是在切水平層。我的建議是第一張改成 walking skeleton：輸入一句話、呼叫一次模型、印出回覆，工具先全部省略。今天收工前你就有一個會動的 agent，之後每張票都讓它長大一點。
 
-## 出口交付物
+## 這關結束時
 
-- 寫入 `.agent-flow/tickets/NN-slug.md`（一票一檔，依依賴順序編號）；可選：同時產 starter `CODING_STANDARDS.md` 供 Stage 5 的 Standards 軸有據可審
-- 更新 `.agent-flow/state.json`（stage: 3 → completed，記錄 frontier）
-- 明確詢問學員：「切票已核可，要進入第 4 關、從第一張可以動工的票開始嗎？」
+- 寫入 `.agent-flow/tickets/NN-slug.md`（一票一檔，照依賴順序編號）；可以順手產生一份起步用的 `CODING_STANDARDS.md`，讓第 5 關的 Standards 軸有依據可審。
+- 在 `.agent-flow/state.json` 記下 stage 3 已經 completed，並寫下目前的 frontier。
+- 明白問學員：「票已經定案，要進第 4 關、從第一張可以開工的票做起嗎？」
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_03_TICKETS_MD_0B0F04D9A4
 
 # agent-dev-coach/references/04-implement.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-dev-coach/references/04-implement.md")"
 cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/04-implement.md" <<'AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_04_IMPLEMENT_MD_710544F4AB'
-<!-- Version: v1.0 | Stage 4/5 | 實作 -->
+<!-- 第 4 關／共 5 關｜TDD 實作｜v1.1 -->
 
-# 04｜TDD 實作
+# 第 4 關：TDD 實作
 
-## 檢核清單（進入本關必讀）
+## 進關前先對一次
 
-- 只從 **frontier** 取票（所有 Blocked by 都完成的票），一次一張
-- 在 Stage 3 議定的縫（工具邊界、prompt-vs-code 邊界）上先寫**會失敗的測試**，再寫實作
-- TDD 微流程：紅（測試失敗）→ 綠（最小實作讓它過）→ 重構（測試保持綠）
-- 常跑型別檢查與單一測試檔；整套測試留到票收尾時跑一次
-- **tests 與 evals 分開**：工具、解析器、狀態機用確定性測試；模型行為用小型評估集，看通過率不看單次對錯
-- 每完成一張票：勾掉驗收條件、跑全套測試、commit
-- 卡住超過 30 分鐘：回頭檢查是票太大（回 Stage 3 再切）還是規格不清（回 Stage 2 補）
+- 只從 **frontier** 拿票（Blocked by 全部完成的票），一次只做一張。
+- 在第 3 關講好的縫上（工具邊界、prompt 與程式碼的交界）先寫一個**會失敗的測試**，再寫實作。
+- TDD 小循環：紅（測試失敗）→ 綠（用最少的程式讓它通過）→ 重構（測試一直保持綠燈）。
+- 平常多跑型別檢查和單一測試檔；整套測試留到這張票收尾時跑一次。
+- **tests 和 evals 分開**：確定性測試管工具、解析器和狀態機；模型的表現交給小型評估集，看整體通過率，不看單次答對答錯。
+- 每做完一張票：勾掉驗收條件、跑整套測試、commit。
+- 卡超過 30 分鐘：回頭看是票太大（回第 3 關重切）還是規格不清楚（回第 2 關補）。
 
-## HC 思考框架
+## 這關用的三個思考習慣
 
-- **#建立假說 (#hypothesisdevelopment)**：每個測試都是一條假說——「因為這段程式的（機制），給它（輸入）應該得到（結果）」。先寫測試＝先把假說形式化；跑測試＝檢驗假說。寫不出測試，通常代表你還說不清楚機制，該回去想，不是先寫 code。
-- **#變數控制 (#variables)**：一次只改一個變因——同時改 prompt 又改解析邏輯，測試紅了你不知道是誰害的。模型輸出的隨機性是混淆變項：測工具與解析時用固定的假回應（fixture）把模型隔離掉，測模型行為時才讓它真的跑。
-- **#科學學習法 (#scienceoflearning)**：讓 AI 幫你，但用「生成效應」的方式學——先自己想這張票怎麼做、寫下你的做法，再對照 AI 的版本找差異；停在能力邊緣的票（適當困難）學得最多，整張票直接叫 AI 代寫學到的最少。
+- **#建立假說 (#hypothesisdevelopment)**：把每個測試當成一條假說來寫：「這段程式靠（某個機制）運作，所以給它（某個輸入），應該會得到（某個結果）。」先寫測試，就是先把假說寫成能檢驗的形式；跑測試，就是在檢驗它。寫不出測試，多半是機制還沒想清楚，該回頭想，而不是先寫程式。
+- **#變數控制 (#variables)**：一次只改一個變因。prompt 和解析邏輯同時改，測試紅了根本不知道是誰造成的。模型輸出的隨機性是干擾變項：測工具和解析時，用固定的假回應（fixture）把模型隔開；輪到驗模型本身的表現時，才讓它真正上場。
+- **#科學學習法 (#scienceoflearning)**：可以讓 AI 幫忙，但要用「生成效應」的方式學：先自己想這張票怎麼做、把做法寫下來，再拿 AI 的版本比對差在哪裡。停在能力邊緣的票（難度剛好）學到最多；整張票直接丟給 AI 代寫，學到的最少。
 
-## 教練話術示例
+## 教練說法示範
 
-> 依據 #建立假說 (#hypothesisdevelopment)：先別急著寫 code。這張票的第一條假說是什麼？我的建議是：「因為 email 解析器會抽出寄件人網域，給它這封測試信，應該回傳 `client.com`」——把這句直接變成第一個測試，紅了再動手。
+> 依據 #建立假說 (#hypothesisdevelopment)：動手寫解析器之前，先把你的假說講出來。我的建議是這樣寫：「因為解析器會把模型回覆裡的 JSON 區塊抽出來，餵它一段前後夾著說明文字的回覆，應該只拿到那個 JSON 物件。」把這句直接寫成第一個測試，看到紅燈再開始實作。
 
-> 依據 #變數控制 (#variables)：你剛才同時改了 prompt 和重試邏輯，然後測試掛了。我的建議是先 revert 重試邏輯那半，讓 prompt 的改動單獨過一次測試，一次一個變因，不然你永遠在猜。
+> 依據 #變數控制 (#variables)：你這一輪同時換了模型、又改了 system prompt，評估分數掉了三分，現在說不出是哪一個造成的。我的建議是先把模型換回原本那個，只留 prompt 的修改再跑一次評估；一次只動一個變因，結果才看得懂。
 
-## 執行方式
+## 怎麼執行
 
-真 TDD 迴圈，直接在學員的 repo 內執行：
+直接在學員的 repo 裡跑真正的 TDD 循環：
 
-1. 讀 `.agent-flow/state.json` 與 `tickets/`，找出 frontier，向學員確認要做哪張票
-2. 依票的驗收條件先寫失敗測試（在議定的縫上）→ 最小實作 → 重構
-3. 過程中常跑型別檢查與該測試檔；教練評註帶 HC 標籤（每則回覆最多 2–3 個）
-4. 票收尾：跑全套測試、勾驗收條件、commit 到當前分支（訊息引用票號）
-5. 更新 `.agent-flow/state.json`；明確詢問學員：「這張票完成，要繼續下一張票，還是進第 5 關審查？」
+1. 讀 `.agent-flow/state.json` 和 `tickets/`，找出 frontier，跟學員確認要做哪一張。
+2. 照票上的驗收條件，先在講好的縫上寫失敗的測試 → 最少的實作 → 重構。
+3. 過程中常跑型別檢查和該測試檔；教練的評註都標 HC（每則回覆最多 2～3 個）。
+4. 收尾：跑整套測試、勾驗收條件、commit 到目前的分支（訊息裡寫票號）。
+5. 更新 `.agent-flow/state.json`，然後明白問學員：「這張票完成了，要接著做下一張，還是進第 5 關審查？」
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_04_IMPLEMENT_MD_710544F4AB
 
 # agent-dev-coach/references/05-review.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-dev-coach/references/05-review.md")"
 cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/05-review.md" <<'AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_05_REVIEW_MD_829D8C6BCF'
-<!-- Version: v1.0 | Stage 5/5 | 雙軸審查 -->
+<!-- 第 5 關／共 5 關｜雙軸審查｜v1.1 -->
 
-# 05｜雙軸審查
+# 第 5 關：雙軸審查
 
-## 檢核清單（進入本關必讀）
+## 進關前先對一次
 
-- 先釘住 **fixed point**（要跟哪個基準比：main、某 commit、某 tag）；沒說就問
-- 確認 diff 非空、基準存在，才開始審
+- 先定下 **fixed point**：要拿哪個基準來比（main、某個 commit、某個 tag）；學員沒講就問。
+- 確認基準真的存在、diff 也不是空的，才開始審。
 - 兩條軸**分開審、分開報**：
-  - **Standards 軸**：程式寫得合不合規範（repo 有文件依文件，沒有就用 smell 基線）
-  - **Spec 軸**：程式做的是不是規格書要的東西（缺了什麼、多做了什麼、做錯了什麼）
-- **不跨軸重排序**：兩軸各自列發現、各自標最嚴重項，不合併成一個總排名
-- 每個發現必附證據：引用 diff 的段落或規格書的原文；沒有證據的是意見，不是發現
-- 審查是 critique 不是 criticism：強處也要指出
-- 出口：審查報告＋決定哪些發現要回 Stage 4 修
+  - **Standards 軸**：程式的寫法合不合規範（repo 有規範文件就照文件，沒有就用下面的 smell 基線）。
+  - **Spec 軸**：程式做的是不是規格書要的東西（少做了什麼、多做了什麼、做錯了什麼）。
+- **兩軸之間不重新排序**：每一軸自己列發現、自己標出最嚴重的一項，不合成一份總排名。
+- 每個發現都要附證據：引用 diff 的片段或規格書的原文；拿不出證據的只能算意見，不算發現。
+- 審查是評析，不是挑毛病：做得好的地方也要講出來。
+- 這關要交：審查報告，以及決定哪些發現要回第 4 關修。
 
-## HC 思考框架
+## 這關用的三個思考習慣
 
-- **#批判 (#critique)**：批判是中性的深度拆解，不是負面攻擊。對 code 做 close reading：論證（這段邏輯為什麼成立）、結構（模組切分對維護的影響）、預設（哪些未言明的假設，例如「工具回傳一定是合法 JSON」）、強處與弱點並列。目標是看見全貌，不是挑毛病。
-- **#證據基礎 (#evidencebased)**：每個發現對應「讀者會問：你怎麼知道？」的位置——引用 hunk、引用規格書那一行。並且主動找反證：這個「問題」會不會其實是 repo 文件裡允許的寫法？
-- **#偏誤緩解 (#biasmitigation)**：先識別偏誤——單一審查者容易被光環效應帶走（code 乾淨就以為做對了事），或讓一軸的印象遮蔽另一軸。緩解機制是**流程介入**：兩軸各自獨立審、証據各自成立、不互相排名。程式合規但做錯事＝Standards 過、Spec 不過；做對事但亂寫＝Spec 過、Standards 不過——兩種都要被看見。
+- **#批判 (#critique)**：批判是中立、深入的拆解，不是攻擊。對程式做細讀：論證（這段邏輯憑什麼成立）、結構（模組怎麼切、對日後維護有什麼影響）、預設（有哪些沒說出口的假設，例如「工具一定回傳合法的 JSON」），優點和弱點並排列出。目的是看清全貌，不是找碴。
+- **#證據基礎 (#evidencebased)**：讀者每讀到一個發現，都會想問「你怎麼知道？」，所以答案要就地附上——那段 hunk、規格書的那一行。還要主動找反證：這個「問題」會不會其實是 repo 規範允許的寫法？
+- **#偏誤緩解 (#biasmitigation)**：先認出偏誤：一個人審，很容易被光環效應帶走（程式寫得乾淨，就以為也做對了事），或讓一軸的印象蓋過另一軸。對策是**從流程下手**：兩軸各自獨立審、證據各自成立、彼此不排名。寫法合規但做錯了事，是 Standards 過、Spec 不過；事情做對了但寫得亂，是 Spec 過、Standards 不過——兩種情況都得浮上檯面。
 
-## Smell 檢核（Standards 軸的基線；repo 有文件時 repo 優先，工具已自動擋的跳過；每條都是判斷提示，不是鐵律）
+## Smell 檢查（Standards 軸的基線）
 
-完整 Fowler 基線（《Refactoring》ch.3，12 條，每條「是什麼→怎麼修」）：
+repo 有自己的規範時以 repo 為準；工具已經自動擋掉的項目就跳過。每一條都是提醒你判斷的線索，不是非照做不可的規定。以下是 Fowler《Refactoring》第 3 章的 12 條，每條寫成「症狀 → 處理方式」：
 
-- **神秘命名**：名字不揭示功能或內容→改名；想不出誠實名字代表設計混濁
-- **重複程式碼**：同邏輯多處出現→抽共用形狀，兩邊呼叫
-- **功能嫉妒**：方法碰別人的資料多過自己的→把方法搬去它嫉妒的資料那邊
-- **資料泥團**：同幾個欄位/參數總是結伴出現→捆成一個型別
-- **基本型別執念**：基本型別硬扛領域概念→給概念自己的小型別
-- **重複的分支**：同型別的 switch/if 串多處重複→多型或共用一張映射表
-- **散彈式修改**：一個邏輯改動散落多檔→收攏進一個模組
-- **發散式修改**：一個模組因多個不相干理由被改→拆開，一模組一個變因
-- **預留的通用性**：為不存在的需求加抽象→刪掉，等真需求
-- **過長訊息鏈**：呼叫端不該依賴的長串導覽→包進第一個物件的方法
-- **中間人**：整個類別幾乎只在轉手→砍掉，直接呼叫真目標
-- **被拒絕的遺產**：子類別無視大半繼承內容→改用組合
+- **神秘命名**：從名稱看不出它做什麼、裝什麼 → 改名；想不出一個老實的名字，通常代表設計本身就不清楚
+- **重複程式碼**：同一段邏輯在好幾個地方出現 → 抽出共用的部分，讓各處都去呼叫它
+- **功能嫉妒**：某個方法動用別人的資料，比動用自己的還多 → 把方法搬到那些資料所在的地方
+- **資料泥團**：同一組欄位或參數老是成群出現 → 包成一個型別
+- **基本型別執念**：拿字串、數字這類基本型別硬扛領域概念 → 替這個概念做一個專屬的小型別
+- **重複的分支**：同一種 switch／if 判斷散落在好幾處 → 改用多型，或共用一張對照表
+- **散彈式修改**：改一個邏輯要同時動好幾個檔案 → 收攏到同一個模組
+- **發散式修改**：一個模組會因為好幾個不相干的理由被修改 → 拆開，讓一個模組只對應一種變動原因
+- **預留的通用性**：為了還不存在的需求先加了抽象層 → 刪掉，等需求真的出現再說
+- **過長訊息鏈**：呼叫端得一路串著好幾個物件才拿到東西 → 改成第一個物件上的一個方法
+- **中間人**：整個類別幾乎只負責轉手 → 拿掉它，直接呼叫真正的目標
+- **被拒絕的遺產**：子類別對繼承來的東西大半用不到 → 改用組合
 
-## 教練話術示例
+## 教練說法示範
 
-> 依據 #偏誤緩解 (#biasmitigation)：你的 code 型別乾淨、測試齊全，很容易讓人直接蓋章。但這正是光環效應——所以我們分開看：Spec 軸發現規格書第 4 條 User Story（轉寄偵測）完全沒實作。合規不等於做對事，這條要回第 4 關。
+> 依據 #偏誤緩解 (#biasmitigation)：這份 diff 命名清楚、測試也全綠，很容易讓人想直接放行——這正是光環效應會發生的地方，所以兩軸要分開看。Spec 軸拿規格書逐條對照，發現第 3 條 User Story（每週寄出彙整報告）根本沒有實作。寫得漂亮不代表做對了事，這一條要回第 4 關補上。
 
-## 出口交付物
+## 這關結束時
 
-- `git rev-parse` 確認基準、`git diff <fixed-point>...HEAD`（三點）取 diff，`git log <fixed-point>..HEAD --oneline` 列 commit
-- **平行派兩個 subagent**：Standards 軸（附上完整 diff 指令＋smell 基線全文）、Spec 軸（附上 diff 指令＋`.agent-flow/spec.json` 內容）；各限 400 字內回報
-  - **Codex adapter**：`invoke_subagent` 派兩個唯讀子代理
-  - **Claude adapter**：`Agent` 工具派兩個子代理（`Explore` 或 `general-purpose`），同一則訊息內送出才會平行
-  - **AntiGravity adapter**：依當前版本的子代理／平行任務能力；沒有對等能力就走下一條 fallback
-- **環境不支援平行 subagent 時（fallback）**：改成依序跑，但**兩軸的獨立性不能犧牲**——先完整跑完一軸並把結論寫下，再開始另一軸，且不得讓前一軸的結論影響後一軸的判斷（這裡要的是互不汙染，不是平行本身）
-- **驗證（三個 Agent 同一份）**：`review-report.md` 必須兩節分列、各軸各自附證據與各自的最嚴重項，且沒有跨軸合併排名；做不到就是這一關沒過，不因 Agent 不同而放寬
-- 彙整為 `.agent-flow/review-report.md`（兩節照登、不合併排名、各軸一行總結）；更新 `state.json`
-- 明確詢問學員：「哪些發現要回第 4 關修？修完可以再請我複審一次。」
-- 審查收束後**主動詢問打包**：「五關走完了，要不要把整個流程打包成一份 PRD？」——學員同意才執行（見 `06-package.md`）
+- 用 `git rev-parse` 確認基準存在；用 `git diff <fixed-point>...HEAD`（三個點）取得 diff，用 `git log <fixed-point>..HEAD --oneline` 列出這段的 commit。
+- **同時派出兩個子代理（subagent）**：Standards 軸拿到完整的 diff 指令和上面整份 smell 基線；Spec 軸拿到 diff 指令和 `.agent-flow/spec.json` 的內容。兩邊的回報都限 400 字以內。
+  - **Codex adapter**：用 `invoke_subagent` 派兩個唯讀子代理。
+  - **Claude adapter**：用 `Agent` 工具派兩個子代理（`Explore` 或 `general-purpose`），要放在同一則訊息裡送出才會平行執行。
+  - **AntiGravity adapter**：看當前版本有沒有子代理或平行任務能力；沒有對等能力，就照下一條備案。
+- **環境沒辦法平行派子代理時（fallback）**：改成依序跑，但**兩軸的獨立性不能讓步**——先把一軸完整審完、結論寫下來，才開始另一軸，而且後一軸的判斷不可以受前一軸的結論影響。要守住的是互不汙染，平行只是手段。
+- **驗證（三個 Agent 同一份標準）**：`review-report.md` 一定要分成兩節，每一軸各自附證據、各自標出最嚴重的一項，而且沒有跨軸合併的排名；做不到，這一關就不算過，不會因為換了 Agent 就放寬。
+- 整理成 `.agent-flow/review-report.md`：兩節原樣並列、不合併排名，每一軸最後用一行總結；同時更新 `state.json`。
+- 明白問學員：「哪些發現要回第 4 關修？修好之後可以再找我複審一次。」
+- 審查告一段落後，**主動問要不要打包**：「五關都走完了，要不要把整個流程打包成一份 PRD？」——學員同意才做（見 `06-package.md`）。
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_05_REVIEW_MD_829D8C6BCF
 
 # agent-dev-coach/references/06-package.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-dev-coach/references/06-package.md")"
 cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/06-package.md" <<'AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_06_PACKAGE_MD_D6391310FA'
-<!-- Version: v1.1 | Utility | PRD 打包 -->
+<!-- 工具，不算關卡｜PRD 打包｜v1.2 -->
 
-# 06｜PRD 打包
+# PRD 打包
 
-**這不是第六關，是隨時可用的匯出工具。** 五關是「幫學員想清楚」，打包是「把想清楚的東西變成一份別人能接手的文件」。因為不是教練關卡，本工具不點名思考習慣（HC），只忠實整理已產生的內容。
+**這不是第六關，而是隨時都能用的匯出工具。** 五關負責「陪學員把事情想清楚」，打包負責「把想清楚的東西寫成別人接得下去的文件」。它不是教練關卡，所以不點名任何思考習慣（HC），只忠實整理已經產出的內容。
 
-## 檢核清單（執行本工具必讀）
+## 動手前先對一次
 
-- **只取材已存在的內容**：拷問紀錄、規格、票、審查報告——有什麼寫什麼
-- **絕不捏造**：任何一欄缺資料就填 `[待補充]`，並在文末「缺口清單」列出還沒談到的部分
-- 隨時可跑，不要求五關跑完；只跑過第 1 關也能打包（內容自然較少）
-- 不改寫學員的決策：原話語意優先，只做結構化與潤稿
-- 每個決策盡量標出處（來自哪一關），讓讀者能回頭查
-- 產出後告訴學員「這份可以直接給合作對象／主管／接手的工程師看」
+- **只用已經存在的內容**：拷問紀錄、規格、票、審查報告，有什麼就寫什麼。
+- **絕不編造**：哪一欄沒有資料，就寫 `[待補充]`，並在文末的「缺口清單」列出還沒談到的部分。
+- 隨時都能跑，不要求五關走完；只走完第 1 關也能打包，內容自然少一些。
+- 不改動學員的決定：以他原本的意思為準，只整理結構、修飾文字。
+- 每個決定盡量註明出處（來自哪一關），讓讀者可以回頭查證。
+- 產出之後告訴學員：這份可以直接交給合作夥伴、主管，或接手的工程師看。
 
-## 何時觸發
+## 什麼時候會用到
 
-1. **學員主動要求**：「打包」、「轉成 PRD」、「產出需求文件」、「整理成一份 md」
-2. **第 5 關審查結束後自動詢問**：「要不要把整個流程打包成一份 PRD？」
-3. **學員中途想收尾**：任何一關結束時說「先到這裡」，主動提議打包保存進度
+1. **學員自己開口**：「打包」「轉成 PRD」「產出需求文件」「整理成一份 md」。
+2. **第 5 關審查結束後**，主動問一次：「要不要把整個流程打包成一份 PRD？」
+3. **學員中途想收工**：任何一關結束時說「先到這裡」，主動提議打包，把進度存下來。
 
-## 取材對應（哪一段填哪一節）
+## 每一份來源填進哪幾章
 
-| PRD 章節 | 取材來源 |
+| 取材來源 | 填進 PRD 的章節（編號對應下方結構） |
 |---|---|
-| 問題與背景、目標、使用者情境 | 拷問紀錄的決策清單 |
-| 功能範圍、使用者故事、驗收標準 | 規格（spec） |
-| 技術邊界（工具權限、資料與隱私、模型與成本） | 拷問紀錄＋規格 |
-| 開發任務清單 | 切票結果 |
-| 已知問題與風險 | 審查報告 |
-| 待決事項 | 各關的 `[待決]` 標記彙整 |
+| 拷問紀錄 `grill-log.md` 的決策清單 | 1 問題與背景、2 目標、3 使用者情境 |
+| 規格 `spec.json` | 4 功能範圍、5 使用者故事與驗收標準 |
+| 拷問紀錄加上規格 | 6 技術與邊界：工具權限、資料與隱私、模型與成本 |
+| 切好的票 `tickets/` | 7 開發任務 |
+| 審查報告 `review-report.md` | 8 風險與已知問題 |
+| 各關標記的 `[待決]` | 9 待決事項（全部彙整） |
 
-## PRD 結構（固定順序）
+## PRD 的固定結構
 
 ```markdown
 # <agent 名稱> PRD
@@ -855,118 +884,165 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/06-package.md" <<'AGENT_L
 關鍵決策「問題→決定→理由」，標明來自哪一關
 ```
 
-## 出口交付物
+## 這個工具完成時
 
-- 讀 `.agent-flow/` 現有內容（`grill-log.md`、`spec.json`、`tickets/`、`review-report.md`），缺的略過並記入缺口清單
-- 寫入 `.agent-flow/PRD-<slug>.md`（slug 取自 agent 名稱；同名已存在就加日期後綴，不覆蓋舊版）
-- 更新 `.agent-flow/state.json`：記錄本次打包的時間與納入的來源檔
-- 回報學員：檔案路徑、納入了哪幾關的內容、缺口清單有幾項
+- 讀 `.agent-flow/` 裡現有的四種來源：拷問紀錄 `grill-log.md`、規格 `spec.json`、票 `tickets/`、審查報告 `review-report.md`；缺哪一份就略過，並記進缺口清單。
+- 產出寫到 `.agent-flow/PRD-<slug>.md`，slug 用 agent 的名稱；已經有同名檔時改加日期後綴，舊版一律不覆蓋。
+- 在 `.agent-flow/state.json` 記下這次打包的時間，以及用到了哪些來源檔。
+- 回報學員：檔案路徑、收錄了哪幾關的內容、缺口清單有幾項。
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_06_PACKAGE_MD_D6391310FA
 
 # agent-dev-coach/references/spec.schema.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-dev-coach/references/spec.schema.json")"
 cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/spec.schema.json" <<'AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_SPEC_SCHEMA_JSON_4E142788CC'
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schema": "https://json-schema.org/draft/2020-12/\u0073chema",
+  "$comment": "上一行網址裡的 \\u0073 就是字母 s，解析後是標準的 2020-12 方言網址。欄位與關鍵字的書寫順序可調，鍵名、必填、型別與數值限制不得更動：學員手上既有的 spec.json 都依這份檢查。",
   "$id": "agent-spec.schema.json",
-  "title": "Agent 規格書",
-  "description": "五關流程 Stage 2 產出的 agent 規格書。GPT 軌與 skill 軌共用同一份 schema（canonical 版在 shared/）。",
-  "type": "object",
   "additionalProperties": false,
+  "description": "五關教練在第 2 關產出、第 3 到 5 關回頭查的單一資料檔。render_agent_spec.py 依它排版成 HTML，validate_agent_spec.py 依它驗收。",
   "required": [
-    "meta", "problem_statement", "solution", "user_stories",
-    "implementation_decisions", "testing_decisions", "constraints",
-    "success_criteria", "out_of_scope", "risks_assumptions"
+    "meta", "problem_statement", "solution",
+    "implementation_decisions", "user_stories",
+    "testing_decisions", "success_criteria", "constraints",
+    "out_of_scope", "risks_assumptions"
   ],
+  "title": "第 2 關交付的 agent 規格書（spec.json）",
   "properties": {
     "meta": {
-      "type": "object",
+      "title": "封面資訊",
       "additionalProperties": false,
-      "required": ["project_name", "stage", "version", "created_at"],
+      "description": "專案名、關卡、版本與建立時間，HTML 的標題列和進度卡都從這裡取值；pending_decisions 是唯一的選填欄位。",
+      "required": ["project_name", "stage", "created_at", "version"],
       "properties": {
-        "project_name": { "type": "string", "minLength": 1 },
-        "stage": { "type": "integer", "const": 2 },
-        "version": { "type": "string", "pattern": "^v\\d+\\.\\d+$" },
-        "created_at": { "type": "string", "description": "YYYY-MM-DD HH:MM" },
+        "project_name": { "title": "專案名稱", "type": "string", "minLength": 1 },
+        "stage": { "title": "關卡編號，規格書固定是 2", "type": "integer", "const": 2 },
+        "version": {
+          "title": "規格版本",
+          "description": "小寫 v 加主、次版號，例如 v1.0、v2.3。",
+          "type": "string",
+          "pattern": "^v\\d+\\.\\d+$"
+        },
+        "created_at": { "title": "建立時間", "description": "寫成 YYYY-MM-DD HH:MM。", "type": "string" },
         "pending_decisions": {
+          "title": "帶進規格的待決事項",
+          "description": "第 1 關標成 [待決]、學員明白表示可以先不決定的項目才放這裡；HTML 進度卡會逐條列出。",
           "type": "array",
-          "description": "Stage 1 未決項（[待決]），學員已明確接受才可帶進規格",
           "items": { "type": "string" }
         }
-      }
+      },
+      "type": "object"
     },
-    "problem_statement": { "type": "string", "minLength": 20, "description": "使用者視角的問題陳述" },
-    "solution": { "type": "string", "minLength": 20, "description": "使用者視角的解法描述" },
+    "problem_statement": {
+      "title": "問題陳述",
+      "description": "站在使用者的位置寫：現在卡在哪、痛在哪。至少 20 個字元。",
+      "type": "string",
+      "minLength": 20
+    },
+    "solution": {
+      "title": "解法",
+      "description": "同樣用使用者看得到的結果來寫，一段話講完 agent 會替他做什麼。至少 20 個字元。",
+      "type": "string",
+      "minLength": 20
+    },
     "user_stories": {
-      "type": "array",
+      "title": "使用者故事",
       "minItems": 3,
+      "description": "至少三條，每條拆成角色、想要的功能、得到的好處三格。",
+      "type": "array",
       "items": {
-        "type": "object",
+        "title": "一條故事",
         "additionalProperties": false,
+        "description": "HTML 會組成「作為（角色），我想要（功能），因為（好處）」。",
         "required": ["actor", "feature", "benefit"],
+        "$comment": "三格都必填，沒有其他欄位。",
         "properties": {
-          "actor": { "type": "string" },
-          "feature": { "type": "string" },
-          "benefit": { "type": "string" }
-        }
+          "actor": { "title": "角色：誰在用", "type": "string" },
+          "feature": { "title": "功能：他想要 agent 做的事", "type": "string" },
+          "benefit": { "title": "好處：做到之後他得到什麼", "type": "string" }
+        },
+        "type": "object"
       }
     },
     "implementation_decisions": {
-      "type": "object",
+      "title": "實作決策",
       "additionalProperties": false,
-      "required": ["runtime", "model_provider", "tools", "permissions", "data_sources", "secrets", "memory_state"],
+      "description": "只記下已拍板的選擇，不放檔案路徑或程式碼片段。other_decisions 之外的七項都必填。",
+      "required": [
+        "runtime", "model_provider",
+        "permissions", "tools",
+        "data_sources", "secrets", "memory_state"
+      ],
+      "$comment": "工具清單裡只有 side_effects 是選填。",
       "properties": {
-        "runtime": { "type": "string", "description": "跑在哪：本機 CLI / server / serverless / …" },
-        "model_provider": { "type": "string", "description": "模型與供應商（含備援）" },
+        "runtime": { "title": "執行環境", "description": "例如本機指令列、常駐伺服器或 serverless 函式。", "type": "string" },
+        "model_provider": { "title": "模型與供應商", "description": "主力模型和出狀況時的備援。", "type": "string" },
         "tools": {
+          "title": "工具清單",
           "type": "array",
           "items": {
-            "type": "object",
+            "title": "一個工具",
             "additionalProperties": false,
+            "description": "名稱與用途必填；會改變外部狀態的工具要另外寫 side_effects。",
             "required": ["name", "purpose"],
             "properties": {
-              "name": { "type": "string" },
-              "purpose": { "type": "string" },
-              "side_effects": { "type": "string", "description": "會動到什麼（寫檔/寄信/呼叫外部 API）" }
-            }
+              "name": { "title": "工具名稱", "type": "string" },
+              "purpose": { "title": "這個工具負責什麼", "type": "string" },
+              "side_effects": { "title": "副作用", "description": "它會改動什麼：寫檔、寄信、打外部 API 等。", "type": "string" }
+            },
+            "type": "object"
           }
         },
-        "permissions": { "type": "string", "description": "agent 能動什麼、絕不能動什麼的邊界" },
-        "data_sources": { "type": "array", "items": { "type": "string" } },
-        "secrets": { "type": "string", "description": "金鑰存放與注入方式（env / secret manager），禁止寫進 code" },
-        "memory_state": { "type": "string", "description": "跨對話記憶與狀態設計；無則寫「無狀態」" },
-        "other_decisions": { "type": "array", "items": { "type": "string" } }
-      }
+        "permissions": { "title": "權限邊界", "description": "agent 可以碰的範圍，以及無論如何都不能碰的東西。", "type": "string" },
+        "data_sources": { "title": "資料來源", "items": { "type": "string" }, "type": "array" },
+        "secrets": { "title": "金鑰管理", "description": "金鑰放在哪、怎麼注入（環境變數或密鑰管理服務）；不可寫死在程式裡。", "type": "string" },
+        "memory_state": { "title": "記憶與狀態", "description": "跨對話要記住什麼；完全不記就寫「無狀態」。", "type": "string" },
+        "other_decisions": { "title": "其他決策", "items": { "type": "string" }, "type": "array" }
+      },
+      "type": "object"
     },
     "testing_decisions": {
-      "type": "object",
+      "title": "測試決策",
       "additionalProperties": false,
+      "description": "確定性測試與模型評估分開寫；seams 選填。兩種驗證的分工見 references/04-implement.md。",
       "required": ["deterministic_tests", "eval_plan"],
+      "$comment": "seams 留空時 HTML 不顯示這一列。",
       "properties": {
-        "deterministic_tests": { "type": "string", "description": "工具/解析器/狀態機的確定性測試策略（只測外部行為）" },
-        "eval_plan": { "type": "string", "description": "模型行為評估：評估集怎麼建、幾筆、合格線" },
-        "seams": { "type": "array", "items": { "type": "string" }, "description": "議定的測試縫（工具邊界、prompt-vs-code 邊界）" }
-      }
+        "deterministic_tests": { "title": "確定性測試", "description": "工具、解析器、狀態機怎麼測；只看對外行為，不綁實作細節。", "type": "string" },
+        "eval_plan": { "title": "模型評估計畫", "description": "評估集從哪來、幾筆、通過門檻多少。", "type": "string" },
+        "seams": {
+          "title": "測試縫",
+          "description": "第 3 關議定的切入點，例如工具邊界、prompt 與程式碼的交界。",
+          "items": { "type": "string" },
+          "type": "array"
+        }
+      },
+      "type": "object"
     },
     "constraints": {
-      "type": "object",
+      "title": "限制條件",
       "additionalProperties": false,
-      "required": ["cost_latency_budget", "safety_boundaries", "deployment_target"],
+      "description": "解法必須守住的邊界，成本與延遲都寫成數字；其他限制放 other_constraints。",
+      "required": ["cost_latency_budget", "deployment_target", "safety_boundaries"],
       "properties": {
-        "cost_latency_budget": { "type": "string", "description": "單次任務成本上限與可接受延遲（量化）" },
-        "safety_boundaries": { "type": "string", "description": "安全邊界：prompt injection 防線、工具輸出信任策略、個資處理" },
-        "deployment_target": { "type": "string" },
-        "other_constraints": { "type": "array", "items": { "type": "string" } }
-      }
+        "cost_latency_budget": { "title": "成本與延遲預算", "description": "一次任務最多花多少錢、最久等幾秒。", "type": "string" },
+        "safety_boundaries": { "title": "安全邊界", "description": "怎麼擋 prompt injection、工具回傳信任到什麼程度、個資怎麼處理。", "type": "string" },
+        "deployment_target": { "title": "部署目標", "type": "string" },
+        "other_constraints": { "title": "其他限制", "items": { "type": "string" }, "type": "array" }
+      },
+      "type": "object"
     },
     "success_criteria": {
-      "type": "array",
+      "title": "成功標準",
       "minItems": 1,
-      "items": { "type": "string", "description": "可驗證：說得出什麼觀察結果會判定失敗" }
+      "description": "至少一條；每條都要講得出看到什麼結果就算沒達成。",
+      "type": "array",
+      "items": { "description": "可以被檢驗的一句話，不用模糊的程度詞。", "type": "string" }
     },
-    "out_of_scope": { "type": "array", "minItems": 1, "items": { "type": "string" } },
-    "risks_assumptions": { "type": "array", "minItems": 1, "items": { "type": "string" } }
-  }
+    "out_of_scope": { "title": "這次不做", "minItems": 1, "items": { "type": "string" }, "type": "array" },
+    "risks_assumptions": { "title": "風險與假設", "minItems": 1, "items": { "type": "string" }, "type": "array" }
+  },
+  "type": "object"
 }
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_SPEC_SCHEMA_JSON_4E142788CC
 
@@ -974,160 +1050,173 @@ AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_SPEC_SCHEMA_JSON_4E142788CC
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-dev-coach/scripts/render_agent_spec.py")"
 cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/scripts/render_agent_spec.py" <<'AGENT_LAZYPACK_AGENT_DEV_COACH_SCRIPTS_RENDER_AGENT_SPEC_PY_778DD6355D'
 #!/usr/bin/env python3
-"""Render agent-specification.html from spec.json + template.
+"""第 2 關：把 spec.json 套進樣板，寫出 agent-specification.html 與 manifest.json。
 
-All user-supplied strings are HTML-escaped. Missing optional fields render as [待補充].
---template 預設解析為本腳本所在 skill 套件的 assets/agent_spec_template.html，
-因此可從學員專案的任意工作目錄以絕對路徑呼叫本腳本。
-Usage:
-  python3 <skill-root>/scripts/render_agent_spec.py --input .agent-flow/spec.json --output-dir .agent-flow
+學員寫的每一段文字都先做 HTML 跳脫，只會被當成內容顯示。選填欄位沒寫或只有空白時，
+畫面上顯示 [待補充]，腳本不替學員補任何內容。
+
+樣板預設取這支腳本所屬 skill 根目錄下的 assets/agent_spec_template.html，所以從學員
+專案的任何工作目錄，用絕對路徑呼叫都找得到樣板；只有要換樣板時才需要 --template。
+
+用法（在學員專案根目錄）：
+  python3 <skill-root>/scripts/render_agent_spec.py --output-dir .agent-flow --input .agent-flow/spec.json
+結束代碼：0 成功；1 樣板不存在，或 spec.json 讀不進來（例外直接拋出）。
 """
-import argparse
-import html
+from __future__ import annotations
+
 import json
 import sys
+from argparse import ArgumentParser
+from html import escape
 from pathlib import Path
 
-PLACEHOLDER = "[待補充]"
-SKILL_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_TEMPLATE = SKILL_ROOT / "assets" / "agent_spec_template.html"
+GAP = "[待補充]"
+OUTPUT_NAME = "agent-specification.html"
+BUNDLED_TEMPLATE = Path(__file__).resolve().parents[1] / "assets" / "agent_spec_template.html"
 
 
-def esc(value):
-    if value is None or (isinstance(value, str) and not value.strip()):
-        return html.escape(PLACEHOLDER)
-    return html.escape(str(value))
+def show(value) -> str:
+    """一格內容：None 或空白字串顯示 [待補充]，其餘轉成字串後跳脫。"""
+    blank = value is None or (isinstance(value, str) and value.strip() == "")
+    return escape(GAP if blank else str(value))
 
 
-def li_items(values):
-    values = [v for v in (values or []) if str(v).strip()]
-    if not values:
-        return f"<li>{html.escape(PLACEHOLDER)}</li>"
-    return "".join(f"<li>{esc(v)}</li>" for v in values)
+def bullet_list(entries) -> str:
+    """一串 <li>；全部空白就只放一個 [待補充]。"""
+    kept = [entry for entry in entries or [] if str(entry).strip()]
+    if not kept:
+        return "<li>" + escape(GAP) + "</li>"
+    return "".join("<li>" + show(entry) + "</li>" for entry in kept)
 
 
-def kv(label, value):
-    return f'<div class="kv"><b>{html.escape(label)}</b>：{esc(value)}</div>'
+def labelled(label: str, body: str) -> str:
+    """帶粗體標籤的一列，body 必須已經是安全的 HTML。"""
+    return '<div class="kv"><b>' + escape(label) + "</b>：" + body + "</div>"
 
 
-def render_user_stories(stories):
+def labelled_text(label: str, value) -> str:
+    return labelled(label, show(value))
+
+
+def labelled_list(label: str, entries) -> str:
+    return labelled(label, "<ul>" + bullet_list(entries) + "</ul>")
+
+
+def stories_html(stories) -> str:
     if not stories:
-        return f"<li>{html.escape(PLACEHOLDER)}</li>"
-    out = []
-    for s in stories:
-        out.append(
-            "<li>作為 <b>%s</b>，我想要 %s，因為 %s</li>"
-            % (esc(s.get("actor")), esc(s.get("feature")), esc(s.get("benefit")))
-        )
-    return "".join(out)
+        return "<li>" + escape(GAP) + "</li>"
+    rows = []
+    for story in stories:
+        who, want, why = (show(story.get(k)) for k in ("actor", "feature", "benefit"))
+        rows.append(f"<li>作為 <b>{who}</b>，我想要 {want}，因為 {why}</li>")
+    return "".join(rows)
 
 
-def render_implementation(impl):
-    impl = impl or {}
-    parts = [
-        kv("Runtime", impl.get("runtime")),
-        kv("模型與供應商", impl.get("model_provider")),
+def tool_row(tool) -> str:
+    note = tool.get("side_effects")
+    tail = f"（副作用：{show(note)}）" if note else ""
+    return f"<li><b>{show(tool.get('name'))}</b>：{show(tool.get('purpose'))}{tail}</li>"
+
+
+def implementation_html(block) -> str:
+    block = block or {}
+    tools = block.get("tools") or []
+    sources = "、".join(block.get("data_sources") or [])
+    html_parts = [
+        labelled_text("Runtime", block.get("runtime")),
+        labelled_text("模型與供應商", block.get("model_provider")),
+        labelled("工具", "<ul>" + "".join(map(tool_row, tools)) + "</ul>") if tools else labelled_text("工具", None),
+        labelled_text("權限邊界", block.get("permissions")),
+        labelled_text("資料來源", sources or None),
+        labelled_text("金鑰管理", block.get("secrets")),
+        labelled_text("記憶與狀態", block.get("memory_state")),
     ]
-    tools = impl.get("tools") or []
-    if tools:
-        rows = "".join(
-            "<li><b>%s</b>：%s%s</li>"
-            % (
-                esc(t.get("name")),
-                esc(t.get("purpose")),
-                ("（副作用：%s）" % esc(t.get("side_effects"))) if t.get("side_effects") else "",
-            )
-            for t in tools
-        )
-        parts.append(f'<div class="kv"><b>工具</b>：<ul>{rows}</ul></div>')
-    else:
-        parts.append(kv("工具", None))
-    parts.append(kv("權限邊界", impl.get("permissions")))
-    parts.append(kv("資料來源", "、".join(impl.get("data_sources") or []) or None))
-    parts.append(kv("金鑰管理", impl.get("secrets")))
-    parts.append(kv("記憶與狀態", impl.get("memory_state")))
-    other = impl.get("other_decisions") or []
-    if other:
-        parts.append(f'<div class="kv"><b>其他決策</b>：<ul>{li_items(other)}</ul></div>')
-    return "".join(parts)
+    if block.get("other_decisions"):
+        html_parts.append(labelled_list("其他決策", block["other_decisions"]))
+    return "".join(html_parts)
 
 
-def render_testing(testing):
-    testing = testing or {}
-    parts = [
-        kv("確定性測試", testing.get("deterministic_tests")),
-        kv("Eval 計畫", testing.get("eval_plan")),
+def testing_html(block) -> str:
+    block = block or {}
+    html_parts = [
+        labelled_text("確定性測試", block.get("deterministic_tests")),
+        labelled_text("Eval 計畫", block.get("eval_plan")),
     ]
-    seams = testing.get("seams") or []
-    if seams:
-        parts.append(f'<div class="kv"><b>測試縫</b>：<ul>{li_items(seams)}</ul></div>')
-    return "".join(parts)
+    if block.get("seams"):
+        html_parts.append(labelled_list("測試縫", block["seams"]))
+    return "".join(html_parts)
 
 
-def render_constraints(cons):
-    cons = cons or {}
-    parts = [
-        kv("成本與延遲預算", cons.get("cost_latency_budget")),
-        kv("安全邊界", cons.get("safety_boundaries")),
-        kv("部署目標", cons.get("deployment_target")),
+def constraints_html(block) -> str:
+    block = block or {}
+    html_parts = [
+        labelled_text("成本與延遲預算", block.get("cost_latency_budget")),
+        labelled_text("安全邊界", block.get("safety_boundaries")),
+        labelled_text("部署目標", block.get("deployment_target")),
     ]
-    other = cons.get("other_constraints") or []
-    if other:
-        parts.append(f'<div class="kv"><b>其他限制</b>：<ul>{li_items(other)}</ul></div>')
-    return "".join(parts)
+    if block.get("other_constraints"):
+        html_parts.append(labelled_list("其他限制", block["other_constraints"]))
+    return "".join(html_parts)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--input", required=True)
-    ap.add_argument("--template", default=str(DEFAULT_TEMPLATE),
-                    help="預設為 skill 套件內的 assets/agent_spec_template.html")
-    ap.add_argument("--output-dir", required=True)
-    args = ap.parse_args()
+def fill(template: str, spec: dict, pending: list) -> str:
+    """依固定順序逐一字串取代；順序與舊版相同，前面填入的內容若含後面的記號也會被替換。"""
+    head = spec.get("meta") or {}
+    impl = implementation_html(spec.get("implementation_decisions"))
+    tests = testing_html(spec.get("testing_decisions"))
+    limits = constraints_html(spec.get("constraints"))
+    filled_in_order = (
+        ("project_name", show(head.get("project_name"))),
+        ("version", show(head.get("version"))),
+        ("created_at", show(head.get("created_at"))),
+        ("problem_statement", show(spec.get("problem_statement"))),
+        ("solution", show(spec.get("solution"))),
+        ("user_stories_items", stories_html(spec.get("user_stories"))),
+        ("implementation_items", impl),
+        ("testing_items", tests),
+        ("constraints_items", limits),
+        ("success_criteria_items", bullet_list(spec.get("success_criteria"))),
+        ("out_of_scope_items", bullet_list(spec.get("out_of_scope"))),
+        ("risks_items", bullet_list(spec.get("risks_assumptions"))),
+        ("pending_items", show("、".join(pending) if pending else "無")),
+    )
+    page = template
+    for slot, markup in filled_in_order:
+        page = page.replace("{" + slot + "}", markup)
+    return page
 
-    template_path = Path(args.template)
-    if not template_path.is_file():
-        print(f"FAIL 找不到樣板：{template_path}", file=sys.stderr)
+
+def main() -> int:
+    cli = ArgumentParser(description="把 .agent-flow/spec.json 排版成 agent-specification.html")
+    cli.add_argument("--input", required=True, help="spec.json 路徑")
+    cli.add_argument("--template", default=str(BUNDLED_TEMPLATE),
+                     help="HTML 樣板；省略時用 skill 內附的 assets/agent_spec_template.html")
+    cli.add_argument("--output-dir", required=True, help="輸出資料夾，不存在會自動建立")
+    opts = cli.parse_args()
+
+    template_file = Path(opts.template)
+    if not template_file.is_file():
+        print(f"FAIL 樣板檔不存在：{template_file}", file=sys.stderr)
         return 1
-    spec = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    template = template_path.read_text(encoding="utf-8")
-    meta = spec.get("meta") or {}
-    pending = meta.get("pending_decisions") or []
+    spec_file = Path(opts.input)
+    spec = json.loads(spec_file.read_text(encoding="utf-8"))
+    pending = (spec.get("meta") or {}).get("pending_decisions") or []
+    page = fill(template_file.read_text(encoding="utf-8"), spec, pending)
 
-    mapping = {
-        "{project_name}": esc(meta.get("project_name")),
-        "{version}": esc(meta.get("version")),
-        "{created_at}": esc(meta.get("created_at")),
-        "{problem_statement}": esc(spec.get("problem_statement")),
-        "{solution}": esc(spec.get("solution")),
-        "{user_stories_items}": render_user_stories(spec.get("user_stories")),
-        "{implementation_items}": render_implementation(spec.get("implementation_decisions")),
-        "{testing_items}": render_testing(spec.get("testing_decisions")),
-        "{constraints_items}": render_constraints(spec.get("constraints")),
-        "{success_criteria_items}": li_items(spec.get("success_criteria")),
-        "{out_of_scope_items}": li_items(spec.get("out_of_scope")),
-        "{risks_items}": li_items(spec.get("risks_assumptions")),
-        "{pending_items}": esc("、".join(pending) if pending else "無"),
-    }
-    out = template
-    for key, value in mapping.items():
-        out = out.replace(key, value)
+    target_dir = Path(opts.output_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    page_file = target_dir / OUTPUT_NAME
+    page_file.write_text(page, encoding="utf-8")
 
-    out_dir = Path(args.output_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out_path = out_dir / "agent-specification.html"
-    out_path.write_text(out, encoding="utf-8")
-
-    manifest = {
-        "project_name": meta.get("project_name"),
+    record = {
+        "project_name": (spec.get("meta") or {}).get("project_name"),
         "stage": 2,
-        "outputs": ["agent-specification.html", Path(args.input).name],
+        "outputs": [OUTPUT_NAME, spec_file.name],
         "pending_decisions": pending,
     }
-    (out_dir / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    print(f"OK {out_path}")
+    manifest_text = json.dumps(record, indent=2, ensure_ascii=False)
+    (target_dir / "manifest.json").write_text(manifest_text, encoding="utf-8")
+    print(f"OK {page_file}")
     return 0
 
 
@@ -1139,107 +1228,143 @@ AGENT_LAZYPACK_AGENT_DEV_COACH_SCRIPTS_RENDER_AGENT_SPEC_PY_778DD6355D
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-dev-coach/scripts/validate_agent_spec.py")"
 cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/scripts/validate_agent_spec.py" <<'AGENT_LAZYPACK_AGENT_DEV_COACH_SCRIPTS_VALIDATE_AGENT_SPEC_PY_ED5D12CA0E'
 #!/usr/bin/env python3
-"""Validate rendered agent-specification.html and (optionally) spec.json.
+"""第 2 關驗收：檢查產出的 agent-specification.html，並可一併檢查 spec.json。
 
-Checks:
-  1. HTML starts with <!DOCTYPE html> and ends with </html>; single html/head/body pair.
-  2. UTF-8 charset present; no leftover {placeholder}; no external resources or <script>.
-  3. spec.json: required top-level keys exist; success_criteria non-empty and free of vague words;
-     if --schema given and jsonschema is installed, run a full schema validation (best effort).
---schema 預設解析為本腳本所在 skill 套件的 references/spec.schema.json，
-因此可從學員專案的任意工作目錄以絕對路徑呼叫本腳本。
-Usage:
-  python3 <skill-root>/scripts/validate_agent_spec.py .agent-flow/agent-specification.html \
-      --spec .agent-flow/spec.json
+HTML 部分：開頭是 <!DOCTYPE html>、結尾是 </html>；<html、<head、<body 各只出現一次；
+有 UTF-8 charset；沒有殘留的 {記號}；不含 <script>，也不從 http(s) 載入外部資源。
+
+spec.json 部分（給了 --spec 才做）：十個頂層欄位都在；success_criteria 不是空的，而且每條
+都不含模糊詞；schema 檔存在且裝了 jsonschema 時，再跑一次完整 schema 驗證，沒裝就印 NOTE 略過。
+--schema 預設取這支腳本所屬 skill 根目錄下的 references/spec.schema.json，
+從學員專案的任何工作目錄用絕對路徑呼叫都找得到。
+
+用法（在學員專案根目錄）：
+  python3 <skill-root>/scripts/validate_agent_spec.py --spec .agent-flow/spec.json \
+      .agent-flow/agent-specification.html
+輸出：每個問題一行，以 FAIL 開頭，結束代碼 1；全部通過時印 PASS 所有檢查通過，結束代碼 0。
 """
-import argparse
+from __future__ import annotations
+
 import json
 import re
-import sys
+from argparse import ArgumentParser
 from pathlib import Path
 
-SKILL_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SCHEMA = SKILL_ROOT / "references" / "spec.schema.json"
+BUNDLED_SCHEMA = Path(__file__).resolve().parents[1] / "references" / "spec.schema.json"
 
-VAGUE_WORDS = [
-    "盡量", "盡可能", "快速", "很快", "高品質", "良好", "足夠", "很多", "一些",
-    "大量", "經常", "偶爾", "很高", "很低", "要好", "更好", "差不多", "越快越好",
+# 成功標準裡出現就退件的詞。比對是單純的子字串比對，回報時依這裡的先後順序列出。
+VAGUE_WORDS = (
+    # 只講程度、沒有門檻
+    "盡量", "盡可能",
+    # 只講速度
+    "快速", "很快",
+    # 只講品質
+    "高品質", "良好", "足夠",
+    # 只講數量或頻率
+    "很多", "一些", "大量", "經常", "偶爾",
+    # 本機補充：相對比較或主觀感受
+    "很高", "很低", "要好", "更好", "差不多", "越快越好",
     "品質好", "有效率", "使用者滿意",
-]
-REQUIRED_KEYS = [
-    "meta", "problem_statement", "solution", "user_stories",
-    "implementation_decisions", "testing_decisions", "constraints",
-    "success_criteria", "out_of_scope", "risks_assumptions",
-]
+)
+
+# spec.json 的十個頂層欄位，缺哪個就逐一回報（順序即回報順序）。
+TOP_LEVEL_FIELDS = (
+    "meta",                       # 封面資訊
+    "problem_statement",          # 問題陳述
+    "solution",                   # 解法
+    "user_stories",               # 使用者故事
+    "implementation_decisions",   # 實作決策
+    "testing_decisions",          # 測試決策
+    "constraints",                # 限制條件
+    "success_criteria",           # 成功標準
+    "out_of_scope",               # 這次不做
+    "risks_assumptions",          # 風險與假設
+)
+
+LEFTOVER_SLOT = re.compile(r"\{[a-z_]+\}")
+REMOTE_ASSET = re.compile(r'(?:src|href)\s*=\s*["\']https?://', re.IGNORECASE)
 
 
-def fail(errors):
-    for e in errors:
-        print(f"FAIL {e}")
-    return 1
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("html")
-    ap.add_argument("--spec")
-    ap.add_argument("--schema", default=str(DEFAULT_SCHEMA),
-                    help="預設為 skill 套件內的 references/spec.schema.json")
-    args = ap.parse_args()
-    errors = []
-
-    text = Path(args.html).read_text(encoding="utf-8")
-    stripped = text.strip()
-    if not stripped.startswith("<!DOCTYPE html>"):
-        errors.append("HTML 開頭不是 <!DOCTYPE html>")
-    if not stripped.endswith("</html>"):
-        errors.append("HTML 結尾不是 </html>")
-    for tag in ("<html", "<head", "<body"):
-        if len(re.findall(re.escape(tag), text)) != 1:
-            errors.append(f"{tag}> 不是恰好一組")
-    if 'charset="UTF-8"' not in text and "charset=UTF-8" not in text:
-        errors.append("缺 UTF-8 charset")
-    leftovers = re.findall(r"\{[a-z_]+\}", text)
+def html_problems(page: str) -> list[str]:
+    problems = []
+    body = page.strip()
+    if not body.startswith("<!DOCTYPE html>"):
+        problems.append("HTML 第一個標記應為 <!DOCTYPE html>")
+    if not body.endswith("</html>"):
+        problems.append("HTML 最後應以 </html> 收尾")
+    for opener in ("<html", "<head", "<body"):
+        seen = page.count(opener)
+        if seen != 1:
+            problems.append(f"{opener}> 應該剛好出現一次，實際 {seen} 次")
+    if 'charset="UTF-8"' not in page and "charset=UTF-8" not in page:
+        problems.append("找不到 UTF-8 的 charset 宣告")
+    leftovers = sorted(set(LEFTOVER_SLOT.findall(page)))
     if leftovers:
-        errors.append(f"未替換 placeholder: {sorted(set(leftovers))}")
-    if "<script" in text.lower():
-        errors.append("含 <script>（禁止）")
-    if re.search(r'(?:src|href)\s*=\s*["\']https?://', text, re.IGNORECASE):
-        errors.append("含外部資源連結（禁止）")
+        problems.append(f"樣板記號沒有被替換：{leftovers}")
+    if "<script" in page.lower():
+        problems.append("頁面含有 <script>，規格書不放程式")
+    if REMOTE_ASSET.search(page):
+        problems.append("頁面從 http(s) 載入外部資源，規格書必須離線可讀")
+    return problems
 
-    if args.spec:
-        spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
-        for key in REQUIRED_KEYS:
-            if key not in spec:
-                errors.append(f"spec.json 缺必要欄位: {key}")
-        criteria = spec.get("success_criteria") or []
-        if not criteria:
-            errors.append("success_criteria 不可為空")
-        for c in criteria:
-            hits = [w for w in VAGUE_WORDS if w in str(c)]
-            if hits:
-                errors.append(f"成功標準含模糊詞 {hits}: {c}")
-        if args.schema and Path(args.schema).is_file():
-            try:
-                import jsonschema  # type: ignore
 
-                schema = json.loads(Path(args.schema).read_text(encoding="utf-8"))
-                jsonschema.validate(spec, schema)
-            except ImportError:
-                print("NOTE jsonschema 未安裝，跳過完整 schema 驗證（基本檢查已跑）")
-            except Exception as e:  # jsonschema.ValidationError
-                where = ".".join(str(x) for x in getattr(e, "absolute_path", []) or []) or "(根層級)"
-                msg = getattr(e, "message", str(e)).splitlines()[0]
-                errors.append(f"schema 驗證失敗 @ {where}: {msg}")
+def schema_problem(spec, schema_file: Path) -> str | None:
+    """完整 schema 驗證；只回報 jsonschema 判定最相關的第一個錯誤。"""
+    try:
+        import jsonschema  # type: ignore
 
-    if errors:
-        return fail(errors)
+        rules_text = schema_file.read_text(encoding="utf-8")
+        rules = json.loads(rules_text)
+        jsonschema.validate(spec, rules)
+    except ImportError:
+        print("NOTE 沒有安裝 jsonschema：基本檢查照跑，完整 schema 驗證這次略過")
+    except Exception as err:  # 通常是 jsonschema.ValidationError
+        steps = getattr(err, "absolute_path", []) or []
+        where = ".".join(str(step) for step in steps) or "(根層級)"
+        first_line = getattr(err, "message", str(err)).splitlines()[0]
+        return f"schema 不符 @ {where}: {first_line}"
+    return None
+
+
+def spec_problems(spec, schema_arg: str | None) -> list[str]:
+    problems = [f"spec.json 少了頂層欄位: {name}" for name in TOP_LEVEL_FIELDS if name not in spec]
+    lines = spec.get("success_criteria") or []
+    if not lines:
+        problems.append("success_criteria 至少要有一條")
+    for line in lines:
+        found = [word for word in VAGUE_WORDS if word in str(line)]
+        if found:
+            problems.append(f"成功標準用了模糊詞 {found}: {line}")
+    if schema_arg and Path(schema_arg).is_file():
+        issue = schema_problem(spec, Path(schema_arg))
+        if issue:
+            problems.append(issue)
+    return problems
+
+
+def main() -> int:
+    cli = ArgumentParser(description="驗收第 2 關的 agent-specification.html 與 spec.json")
+    cli.add_argument("html", help="render_agent_spec.py 產出的 HTML")
+    cli.add_argument("--spec", help="一併檢查的 spec.json")
+    cli.add_argument("--schema", default=str(BUNDLED_SCHEMA),
+                     help="schema 檔；省略時用 skill 內附的 references/spec.schema.json")
+    opts = cli.parse_args()
+
+    problems = html_problems(Path(opts.html).read_text(encoding="utf-8"))
+    if opts.spec:
+        spec = json.loads(Path(opts.spec).read_text(encoding="utf-8"))
+        problems += spec_problems(spec, opts.schema)
+
+    if problems:
+        for problem in problems:
+            print("FAIL " + problem)
+        return 1
     print("PASS 所有檢查通過")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
 AGENT_LAZYPACK_AGENT_DEV_COACH_SCRIPTS_VALIDATE_AGENT_SPEC_PY_ED5D12CA0E
 
 test -f "{{SYNC_ROOT}}/skills/agent-dev-coach/SKILL.md" && echo "agent-dev-coach installed for Codex, Claude, and AntiGravity"
