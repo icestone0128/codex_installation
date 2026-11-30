@@ -416,7 +416,7 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/grading-json.md" <<'AGENT
 `circle` 畫的時候會避開卷面筆跡：先試一般的橢圓與放大的橢圓，壓到字（包含被圈的那一行）就沿行距收成圓角框或方框、線條變細；
 還是不行就在那一行左側或右側畫一條直線；都放不下就不圈，`redpen.py` 輸出的 `drawn[].ring` 會是 `skipped` 並附 `ring_reason`，
 文字仍照常找空白寫。框切過字時（字超出框好幾像素）不會沿框收緊，所以框要留一點邊。
-標籤、底線、打勾、打叉也做同樣的檢查：標籤不放在任何一小格有明顯筆跡的地方；底線壓字就往下挪或不畫；勾叉壓字就挪到旁邊，放不下就列在圖下方。標籤離記號遠時畫細引導線連回去（`leader: line`），引導線也會壓字時改在記號旁與標籤前各寫同一個編號（`leader: tag`）。
+標籤、底線、打勾、打叉也做同樣的檢查：標籤不放在任何一小格有明顯筆跡的地方；底線壓字就往下挪或不畫；勾叉壓字就挪到旁邊，放不下就列在圖下方。標籤離記號遠時畫細引導線連回去（`leader: line`；不走字與字之間的長窄縫，免得看起來像分隔線：兩側可走寬度不到約 1.6 倍字級（至少 24 像素）的路段合計超過約 1.2 倍字級（至少 24 像素）就不用。字級指紅筆標籤的字級，照片寬 ÷ 42、至少 16 像素，不是學生筆跡的高度），引導線也會壓字時改在記號旁與標籤前各寫同一個編號（`leader: tag`）。
 
 ## 存檔
 
@@ -3126,7 +3126,8 @@ marks.json 可以是批註陣列、{"marks": […]}，或 GRADING.json（讀每�
 打勾、打叉壓到字時往旁邊挪一到兩格（moved: true），哪裡都壓字就改列在圖下方。
 圈旁都放不下時掃全圖找最近的空白。標籤離記號超過約 4 倍線寬時畫一條細引導線連回記號
 （leader: line）；引導線檢查時兩側各留 3 像素，不壓字、不穿過別的批註、不從字縫鑽過；
-兩側都緊貼筆跡的路段加起來超過約 1.2 倍字高（在字與字之間的長直縫裡穿行，看起來像分隔線）也不用。
+線兩側到筆跡的距離相加不到約 1.6 倍字級（至少 24 像素）的路段，加起來超過約 1.2 倍字級（至少 24 像素）（在字縫或窄通道裡穿行，看起來像分隔線）也不用。
+這裡的「字級」是紅筆標籤的字級（照片寬 ÷ 42，至少 16 像素），不是學生筆跡的高度。
 連不回去就在記號旁寫編號 (1)、(2)…，標籤前面加同一個編號（leader: tag, tag: 1）；
 記號旁連編號都放不下就列在圖下方（leader: below）。貼著記號的標籤是 leader: touching。
 --no-ring-avoid（同 --no-ink-avoid）把以上全部回到舊畫法：標籤只看整塊平均筆跡（4%），記號照座標畫。
@@ -3466,30 +3467,32 @@ def draw_marks(image_path: Path, marks: list[dict], out: Path, font_path: str | 
         return ink.densest(rect, cell) <= CELL_INK_LIMIT and not planner.occupied(rect)
 
     leader_min = pen * 4 + 1   # 標籤離記號在這個距離內算貼著，不用引導線
-    # 引導線兩側各 side 像素內都有字的那幾段，加起來超過 squeeze_max 就算在字縫裡穿行：看起來像分隔線，不用
-    side, squeeze_max = max(10, round(size * 0.6)), max(24, round(size * 1.2))
+    # 引導線在窄縫裡穿行時看起來像分隔線：量每一點左右兩側到筆跡的距離相加（可走的寬度），
+    # 寬度不到 narrow 的路段加起來超過 squeeze_max 就不用這條線
+    narrow, squeeze_max = max(24, round(size * 1.6)), max(24, round(size * 1.2))
     inkpx = ink.mask.load()
 
-    def has_ink_along(x, y, nx, ny) -> bool:
-        for t in range(2, side + 1):
+    def ink_distance(x, y, nx, ny) -> int:
+        for t in range(1, narrow + 1):
             px, py = int(round(x + nx * t)), int(round(y + ny * t))
             if 0 <= px < W and 0 <= py < H and inkpx[px, py]:
-                return True
-        return False
+                return t
+        return narrow + 1
 
     def squeezed(a, b) -> bool:
         length = math.hypot(b[0] - a[0], b[1] - a[1])
         if length <= squeeze_max:
             return False
         nx, ny = -(b[1] - a[1]) / length, (b[0] - a[0]) / length
-        tight = 0.0
+        tight = 0
         for k in range(int(length // 2) + 1):
             x, y = a[0] + (b[0] - a[0]) * k * 2 / length, a[1] + (b[1] - a[1]) * k * 2 / length
-            if has_ink_along(x, y, nx, ny) and has_ink_along(x, y, -nx, -ny):
+            if ink_distance(x, y, nx, ny) + ink_distance(x, y, -nx, -ny) <= narrow:
                 tight += 2
                 if tight > squeeze_max:
                     return True
         return False
+
     tags = [0]
 
     def gap_to(rect, pt) -> float:
@@ -4916,12 +4919,13 @@ def walled(tmp_path, name, corridor: bool):
 
 
 @pytest.mark.skipif(not find_font(), reason="沒有中文字型，標籤畫不出來")
-def test_far_label_gets_leader_line(tmp_path):
+def test_narrow_corridor_leader_falls_back_to_tag(tmp_path):
+    # 穿過字牆的窄通道（比一行字還窄）：線畫得進去，但看起來像分隔線，改用編號對應
     p = walled(tmp_path, "corr.png", True)
     marks = [{"type": "circle", "box": [300 / W, 298 / H, 502 / W, 333 / H], "text": "移項要變號"}]
     rep = draw_marks(p, marks, tmp_path / "o.png", find_font())
     e = rep["drawn"][0]
-    assert e["ring"] != "skipped" and e.get("leader") == "line", e
+    assert e["ring"] != "skipped" and e.get("leader") == "tag", e
     assert pressed_on_ink(p, tmp_path / "o.png") == 0 and not rep["text_only"]
     old = draw_marks(p, marks, tmp_path / "old.png", find_font(), ring_avoid=False)
     assert "leader" not in old["drawn"][0]
@@ -5077,6 +5081,25 @@ def test_short_leader_in_open_space_still_drawn(tmp_path):
     with Image.open(tmp_path / "o.png") as o:
         changed = ImageChops.difference(img, o.convert("RGB").crop((0, 0, 1000, 800))).convert("L").point(lambda v: 255 if v else 0)
     assert ImageChops.multiply(changed, base).histogram()[255] == 0
+
+
+@pytest.mark.skipif(not find_font(), reason="沒有中文字型，標籤畫不出來")
+def test_wide_channel_far_label_gets_leader_line(tmp_path):
+    # 圈四周是字，只有一條 45 像素寬的直通道通到上方空白：標籤放不進通道，只能放遠處，
+    # 通道又比窄縫門檻寬，所以要畫引導線連回圈，而且不壓字
+    img = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 120, W - 1, H - 1), fill=(20, 20, 30))
+    d.rectangle((270, 270, 575, 360), fill="white")
+    d.rectangle((380, 120, 425, 270), fill="white")
+    scribble_line(d, 300, 500, 300, 30, seed=9)
+    p = tmp_path / "channel.png"
+    img.save(p)
+    marks = [{"type": "circle", "box": [300 / W, 298 / H, 502 / W, 333 / H], "text": "移項要變號"}]
+    rep = draw_marks(p, marks, tmp_path / "o.png", find_font())
+    e = rep["drawn"][0]
+    assert e["ring"] != "skipped" and e.get("leader") == "line", e
+    assert pressed_on_ink(p, tmp_path / "o.png") == 0 and not rep["text_only"]
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_REDPEN_RING_PY_D908E61A71
 
 # homework-grader/tests/test_vote.py
