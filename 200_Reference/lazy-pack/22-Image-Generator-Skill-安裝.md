@@ -371,7 +371,7 @@ python3 "$G" --prompt "Keep exactly the same person as <image1> ..." --ref perso
 
 - 這就是 Claude 生圖的正式路線，照用不必另外問；要問的是往下換引擎（Gemini、本機 Qwen）的時候。
 - 預設 `--engines codex`：只用使用者同意過的引擎。沒畫出來時印出原因和一行 `ASK：…` 並以 3 結束；Agent 照那行問使用者（等額度恢復、改用 Gemini、改用本機 Qwen，被擋就先改寫畫面），同意後才加 `--engines codex,gemini` 重跑。Gemini 由 `agy -p` 在 `--sandbox` 加 `--dangerously-skip-permissions` 的無人值守模式下、在新的暫存資料夾裡執行。
-- 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。`--shape` 選 `square`、`landscape`（16:9）、`portrait`（9:16）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg）。
+- 一次一張；`--ref` 可重複，依序對應 `<image1>`、`<image2>`…。**Codex 內建 image_gen 每次最多收 5 張參考圖**（2026-12-01 實測：給 6 張時 Codex 回 `referenced_image_paths must contain at most 5 paths`，整次沒畫，腳本只報「沒有生出圖」）；系列圖的風格樣張＋四個角色就滿了，身高對照圖改由樣張承擔或拿掉。`--shape` 選 `square`、`landscape`（16:9）、`portrait`（9:16）；要精確像素加 `--size 寬x高`，會置中裁切再縮放（要有 ffmpeg）。
 - 引擎存出來的檔要是讀得到尺寸的 PNG、JPEG 或 WebP 才算成功（擋下用程式畫的佔位文字檔）；格式和 `--out` 副檔名不同時（例如 JPEG 存成 image.png）用 ffmpeg 轉成副檔名的格式。`--no-overwrite` 會在 `--out` 已存在時停下（回 2），要求「不得覆寫同名檔」的流程加這個並用版本化檔名。沒加 `--size` 時，實際比例和 `--shape` 差超過 3% 會印 `WARN`（Codex 的橫圖常是 3:2）；需要剛好的比例就加 `--size`。
 - Codex 只負責畫，不叫它存檔或搬檔；腳本從這次執行自己的 session 資料夾（`$CODEX_HOME/generated_images/<session id>/`，id 印在 log 開頭）取圖。原因（2026-11-30 實測）：叫 Codex 自己把圖存成 `image.png` 時，它會去翻所有 session 的資料夾找最新的圖，好幾張同時跑時會搬到別張剛畫好的圖（媽媽的圖存成了女兒那張），也曾卡在找檔案 6 分鐘。改成只畫之後，一張約 20～25 秒。那個資料夾沒有圖時，失敗原因會寫明；工作資料夾裡若有 `image.png` 才退回用它。並行跑完後仍要比對檔案雜湊有沒有重複，並逐張看過人物有沒有放錯。
 - **核准閘門**：visual-prompt-kit 交來的正式圖（不含圖面示意）一律加 `--approval <類型>:<確認紀錄>`，類型是

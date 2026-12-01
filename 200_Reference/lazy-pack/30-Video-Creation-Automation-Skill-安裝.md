@@ -994,6 +994,7 @@ Inside the draft folder, produce or prepare:
   `codec_name=aac`。不符就重新編碼（`-c:v libx264 -pix_fmt yuv420p -c:a aac
   -movflags +faststart`），再檢查一次並用 QuickTime 實際打開。
 - 交付說明有「AI 參與」一段：旁白引擎、生成圖片／影片、音樂來源。
+- 有人聲的檔案（預覽也算）傳給使用者前，照 `voice-reply`〈Verify Before Delivery〉跑完驗證，`RESULT PASS` 才傳；交付說明附它的 RESULT 行與要人聽的句子。
 - 數學正確性（必過；畫面有算式、數字推導、幾何圖或函數圖時，Type 02 幾乎
   都有）：在草稿資料夾跑
 

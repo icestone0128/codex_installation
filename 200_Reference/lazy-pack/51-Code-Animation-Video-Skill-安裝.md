@@ -975,6 +975,7 @@ metadata:
 - 最後一版的 contact sheet 每一張都親眼看過：A 是每個子句落定的畫面，B 是開頭、中段、每個轉場、每段副歌與結尾。指定文字逐字正確，沒有簡體、缺字或豆腐字。
 - A：每個數字在畫面上標了宣稱或估算；照片的作者與授權、AI 生成的標示都在畫面上；字型只有一種且已瘦身。
 - 有數學（兩種模式都算）：最後一版的 `math_check.py verify` 是 `RESULT PASS`，`DELIVERY.md` 的「已渲染並檢查」抄了它的最後一行。
+- 有旁白的檔案（試片也算）交給使用者前，照 `voice-reply`〈Verify Before Delivery〉跑完驗證，`RESULT PASS` 才交；`DELIVERY.md` 抄它的 RESULT 行與要人聽的句子。
 - B：`lyrics_timeline.py check` 錯誤是 0，`needs-review` 的句子逐條列在 `DELIVERY.md`；SRT 與畫面字幕出自同一份 `timeline.json`；試片在全片之前算過也看過。
 - 交付物齊全：MP4、`project/` 原始專案、`ASSETS.md` 素材清單（含授權）、分鏡或逐鏡表、需要時的 SRT，以及 `DELIVERY.md`。
 

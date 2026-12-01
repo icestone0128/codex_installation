@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.5.0"
-  last-updated: "2026-11-28"
+  version: "0.6.0"
+  last-updated: "2026-12-01"
 ---
 
 # Voice Reply
@@ -685,6 +685,49 @@ public tutorial series by the team behind the `local-ai-short-film` workflow.)
    for another engine does not carry over, and step 1's transcript cannot show a
    wrong reading of the right character.
 
+## Verify Before Delivery (voiced files)
+
+The user's rule (2026-12-01): a file with a voice in it (narration, dialogue, a
+preview cut) reaches the user only after the agent has checked the voice; the user
+is never the first to hear a voice fault. A transcript alone is not that check: it
+swallows half a syllable left at a cut, and writes one character for both readings
+of a polyphonic word. Both reached the user once.
+
+After the last render and before sending anything, previews included:
+
+```bash
+python-tools-python {{SYNC_ROOT}}/skills/voice-reply/scripts/verify_voice_delivery.py \
+  --media <finished file> --script <script.txt> --engine <engine from mode=, e.g. ming> \
+  --hyperframes <project dir> --allow-cloud --loudness -16
+# without HyperFrames: --line <line.wav>@<start seconds> once per line
+```
+
+1. Heads and tails: each line file starts and ends quiet, and near either end no
+   speech comes back after a silent gap. That burst is the neighbouring sentence,
+   left when a long take was cut inside the next sentence; re-cut in the pause
+   (about 0.04 s before the first sound, 0.18 s after the last).
+2. Placement: each line sits once in the finished file, at its start time
+   (waveform match, not STT).
+3. Transcript: Misread Words step 1 on the finished file, after the reading-table
+   swaps recorded for `--engine`. Look at every remaining difference; an STT
+   homophone already checked goes in `--same-sound heard=script`, which excuses only
+   that spot.
+4. Listening list: Misread Words step 7; the script prints those lines.
+5. Loudness and true peak, when `--loudness` gives the target.
+
+Send only on `RESULT PASS` (exit 0); `CHECK` (exit 3) leaves differences to look at;
+`FAIL` (exit 1) means fix and render again. The delivery report gives the RESULT
+line, the STT engine and the listening list. Checks 1 and 2 need separate line files
+(assembled narration); dialogue spoken inside generated video clips (H3) gets 3–5.
+
+- Shared steps: one script and the same flags for all three agents.
+- Codex adapter: Groq needs the network; if the sandbox blocks it, rerun with
+  escalated permissions, or drop `--allow-cloud` to transcribe locally.
+- Claude adapter: run it through Bash. AntiGravity adapter: its terminal tool.
+- Fallback: no STT available → `--no-stt`, and say the transcript was not checked.
+- Verification: `python-tools-python -m unittest discover -s {{SYNC_ROOT}}/skills/voice-reply/scripts/tests -p 'test_verify*'`
+  (offline, synthetic audio).
+
 ## Command Reference
 
 The portable installer creates:
@@ -872,6 +915,7 @@ voice-reply --list-macos-voices
 voice-reply --voice-gender female --dry-run "逐家好，今仔日欲學啥物？"  # 預期 stop=taigi-ask、exit 3，不合成
 voice-reply --voice-gender female --dry-run --out /tmp/play-test.mp3 --play "存檔並播放測試"  # 預期 dry-run play=after-save
 python3 {{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py  # 離線單元測試：失敗原因、--no-fallback、臺語防呆與 --play，不呼叫任何 TTS 服務
+python-tools-python -m unittest discover -s {{SYNC_ROOT}}/skills/voice-reply/scripts/tests -p 'test_verify*'  # 交付前驗證腳本的離線測試：句尾殘音、重複出現、同音字豁免
 ```
 
 For a real playback smoke test:
@@ -2190,6 +2234,296 @@ function run(argv) {
   throw new Error("usage: check <voice-id> | speak <voice-id> <text-file> <out.caf>");
 }
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_MACOS_VOICE_JS_3829388D61
+
+# voice-reply/scripts/verify_voice_delivery.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/verify_voice_delivery.py")"
+cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/verify_voice_delivery.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_VERIFY_VOICE_DELIVERY_PY_181390A7CE'
+#!/usr/bin/env python3
+"""Check a voiced file before it goes to the user (voice-reply 〈Verify Before Delivery〉).
+
+A transcript alone misses two faults that reached a user in 2026-12: a line cut from a long
+take that still carries half a syllable of its neighbour (both STT engines swallow it), and a
+polyphonic character read the wrong way (STT writes the same character for both readings).
+This script runs the checks that do catch them:
+
+  1. heads/tails  every line file starts and ends quiet, and near either end no speech comes
+                  back after a silent gap (that burst is a piece of the neighbouring sentence)
+  2. placement    every line sits once in the finished media, at its start time (waveform match)
+  3. transcript   STT of the finished media against the script (Misread Words step 1), after
+                  applying the reading-table swaps recorded for --engine; differences listed
+  4. listen       script lines holding a word from the reading table's local records
+                  (Misread Words step 7): a person must hear these before delivery
+  5. loudness     integrated loudness and true peak, only when --loudness is given
+
+Inputs (all optional except that something must be checked):
+  --media FILE               finished audio or video
+  --hyperframes DIR          read line files and start times from DIR/index.html <audio> clips
+                             whose id starts with --audio-prefix (default "vo-")
+  --line WAV@START           a line file and its start time in seconds (repeatable)
+  --script TXT               the script, one sentence per line, same order as the lines
+  --engine NAME              apply reading-table swaps whose engine cell contains NAME (e.g. ming)
+  --same-sound A=B,...       STT homophones already checked (heard=script); excuses only a difference
+                             that is exactly A where the script has B, never a global replace
+  --allow-cloud              let the shared STT route use Groq (otherwise local faster-whisper)
+
+Exit: 0 PASS, 1 FAIL, 2 usage error, 3 CHECK (only transcript differences left to look at).
+The last line is always `RESULT PASS|CHECK|FAIL listen=<n> diffs=<n>`.
+Needs ffmpeg and numpy (`python-tools-python` has both).
+"""
+import argparse
+import difflib
+import html
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+try:
+    import numpy as np
+except ImportError:  # pragma: no cover
+    sys.exit("numpy is missing: run this with python-tools-python")
+
+HERE = Path(__file__).resolve().parent
+SYNC_ROOT = HERE.parents[2]
+DEFAULT_TABLE = SYNC_ROOT / "knowledge" / "讀音換字表.md"
+STT = SYNC_ROOT / "skills" / "video-processing-automation" / "scripts" / "transcribe_preferred.py"
+DIGITS = str.maketrans("0123456789臺", "〇一二三四五六七八九台")
+HALLUCINATIONS = ["字幕視聴", "ありがとうございました", "字幕由Amara.org社群提供", "請不吝點贊訂閱轉發打賞支持明鏡與點點欄目",
+                  "謝謝觀看", "作曲李宗盛", "詞・作曲・編曲初音ミク"]
+STEP = 0.02  # seconds per loudness frame
+
+
+def load(path, sr):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+                         capture_output=True).stdout
+    return np.frombuffer(raw, np.float32).astype(np.float64)
+
+
+def frames_db(x, sr):
+    n = int(STEP * sr)
+    if len(x) < n:
+        return np.array([0.0])
+    db = np.array([10 * np.log10(np.mean(x[i:i + n] ** 2) + 1e-12) for i in range(0, len(x) - n + 1, n)])
+    return db - db.max()
+
+
+def stray_burst(db, edge):
+    """Speech (> -25 dB) that follows a silent gap (< -30 dB for >= 0.14 s) within 0.7 s of an edge."""
+    w = int(0.7 / STEP)
+    seg = db[-w:] if edge == "tail" else db[:w][::-1]
+    gap = 0
+    for v in seg:
+        if v < -30:
+            gap += 1
+        elif v > -25:
+            if gap >= int(0.14 / STEP):
+                return True
+            gap = 0
+    return False
+
+
+def edge_faults(wav):
+    db = frames_db(load(wav, 16000), 16000)
+    faults = []
+    if db[:2].max() > -28:
+        faults.append("starts mid-sound")
+    if db[-1] > -26:
+        faults.append("ends mid-sound")
+    if stray_burst(db, "head"):
+        faults.append("stray speech at head")
+    if stray_burst(db, "tail"):
+        faults.append("stray speech at tail")
+    return faults
+
+
+def hyperframes_lines(folder, prefix):
+    page = (Path(folder) / "index.html").read_text(encoding="utf-8")
+    lines = []
+    for tag in re.findall(r"<audio\b[^>]*>", page):
+        attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
+        if attrs.get("id", "").startswith(prefix) and "src" in attrs and "data-start" in attrs:
+            lines.append((Path(folder) / html.unescape(attrs["src"]), float(attrs["data-start"])))
+    return sorted(lines, key=lambda x: x[1])
+
+
+def reading_table(path):
+    if not path.exists():
+        return []
+    section = path.read_text(encoding="utf-8").split("## 本機紀錄", 1)[-1].split("\n## ", 1)[0]
+    rows = []
+    for line in section.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 3 and cells[0] and not cells[0].startswith((":--", "原稿", "（")):
+            rows.append((cells[0], cells[1], cells[2]))
+    return rows
+
+
+def transcribe(media, allow_cloud):
+    with tempfile.TemporaryDirectory() as tmp:
+        wav, srt = Path(tmp) / "a.wav", Path(tmp) / "a.srt"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(media), "-vn", "-ac", "1", "-ar", "16000", str(wav)], check=True)
+        cmd = [sys.executable, str(STT), str(wav), "--out", str(srt), "--language", "zh", "--traditional", "--no-silence-align"]
+        if allow_cloud:
+            cmd.append("--allow-cloud")
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        engine = next((l for l in (r.stdout + r.stderr).splitlines() if "engine_used" in l), "engine_used=unknown")
+        if not srt.exists():
+            raise RuntimeError(f"STT failed: {(r.stderr or r.stdout).strip()[-300:]}")
+        text = "".join(l for l in srt.read_text(encoding="utf-8").splitlines()
+                       if l.strip() and not re.fullmatch(r"\d+", l.strip()) and "-->" not in l)
+    return text, engine.split()[0]
+
+
+def zh_number(m):
+    """Arabic integer -> Chinese numerals as said aloud (10 -> 十, 24 -> 二十四, 105 -> 一百零五)."""
+    n, d = int(m.group(0)), "零一二三四五六七八九"
+    if n == 0 or n >= 10000 or m.group(0).startswith("0"):
+        return m.group(0).translate(DIGITS)
+    out, zero = "", False
+    for value, unit in ((1000, "千"), (100, "百"), (10, "十"), (1, "")):
+        q, n = divmod(n, value)
+        if q:
+            out += ("零" if zero and out else "") + ("" if (unit == "十" and q == 1 and not out) else d[q]) + unit
+            zero = False
+        elif out:
+            zero = True
+    return out
+
+
+def norm(text):
+    t = re.sub(r"\d+", zh_number, text)          # numbers first: 3、2、1 must not merge into 321
+    return re.sub(r"[，。,.!！?？、：:；;「」『』“”\"'（）()\s…—-]", "", t).translate(DIGITS)
+
+
+def excused(want, got, i1, i2, j1, j2, pairs):
+    """True when this replaced span sits inside one listed homophone pair at the same place in both texts."""
+    for heard, script in pairs:
+        if (got[j1:j2], want[i1:i2]) == (heard, script):
+            return True
+        if len(heard) == len(script) and j2 - j1 <= len(heard):
+            for off in range(len(heard)):
+                if got[j1 - off:j1 - off + len(heard)] == heard and want[i1 - off:i1 - off + len(script)] == script \
+                        and j1 - off >= 0 and i1 - off >= 0:
+                    return True
+    return False
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--media")
+    ap.add_argument("--hyperframes")
+    ap.add_argument("--audio-prefix", default="vo-")
+    ap.add_argument("--line", action="append", default=[])
+    ap.add_argument("--script")
+    ap.add_argument("--engine")
+    ap.add_argument("--same-sound", default="")
+    ap.add_argument("--table", default=str(DEFAULT_TABLE))
+    ap.add_argument("--allow-cloud", action="store_true")
+    ap.add_argument("--no-stt", action="store_true")
+    ap.add_argument("--loudness", type=float)
+    ap.add_argument("--peak-max", type=float, default=-1.5)
+    a = ap.parse_args(argv)
+
+    lines = hyperframes_lines(a.hyperframes, a.audio_prefix) if a.hyperframes else []
+    for item in a.line:
+        wav, _, start = item.rpartition("@")
+        if not wav:
+            ap.error(f"--line needs WAV@START, got {item}")
+        lines.append((Path(wav), float(start)))
+    script = [l.strip() for l in Path(a.script).read_text(encoding="utf-8").splitlines() if l.strip()] if a.script else []
+    if not (lines or a.media or script):
+        ap.error("nothing to check: give --media, --hyperframes, --line or --script")
+    for wav, _ in lines:
+        if not wav.exists():
+            ap.error(f"line file not found: {wav}")
+
+    fail, diffs, listen = False, [], []
+    rows = reading_table(Path(a.table))
+
+    if lines:
+        print("1) heads and tails of each line")
+        for n, (wav, _) in enumerate(lines, 1):
+            faults = edge_faults(wav)
+            fail |= bool(faults)
+            print(f"   {n:02d} {wav.name}: {'ok' if not faults else 'FAIL ' + ', '.join(faults)}")
+
+    if lines and a.media:
+        print("2) each line once, at its start time")
+        sr = 8000
+        media = load(a.media, sr)
+        size = 1 << int(np.ceil(np.log2(len(media) * 2)))
+        fm = np.fft.rfft(media, size)
+        energy = np.cumsum(np.r_[0, media ** 2])
+        for n, (wav, start) in enumerate(lines, 1):
+            s = load(wav, sr)
+            if len(s) == 0 or len(s) > len(media):
+                print(f"   {n:02d} {wav.name}: FAIL line longer than the media or empty")
+                fail = True
+                continue
+            corr = np.fft.irfft(fm * np.conj(np.fft.rfft(s, size)), size)[:len(media) - len(s) + 1]
+            local = np.sqrt(energy[len(s):len(s) + len(corr)] - energy[:len(corr)] + 1e-9)
+            nc = corr / (local * np.linalg.norm(s) + 1e-9)
+            k = int(start * sr)
+            at = nc[max(0, k - 80):k + 80].max() if k < len(nc) else 0.0
+            mask = np.ones(len(nc), bool)
+            mask[max(0, k - sr):k + sr] = False
+            other = nc[mask].max() if mask.any() else 0.0
+            good = at >= 0.95 and other < 0.5
+            fail |= not good
+            print(f"   {n:02d} {wav.name} at {start:.2f}s: match {at:.2f}, best elsewhere {other:.2f} {'ok' if good else 'FAIL'}")
+
+    if script and a.media and not a.no_stt:
+        print("3) transcript against the script (voice-reply Misread Words step 1)")
+        heard, engine = transcribe(a.media, a.allow_cloud)
+        print(f"   {engine}")
+        sent = "".join(script)
+        if a.engine:
+            for word, sent_as, eng in rows:
+                if a.engine.lower() in eng.lower():
+                    sent = sent.replace(word, sent_as)
+        pairs = {tuple(p.split("=", 1)) for p in a.same_sound.split(",") if "=" in p}   # (heard, script)
+        want, got = norm(sent), norm(heard)
+        for h in HALLUCINATIONS:
+            if h in got:
+                print(f"   ignored STT hallucination on music: {h}")
+                got = got.replace(h, "")
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes():
+            if tag == "replace" and excused(want, got, i1, i2, j1, j2, pairs):
+                continue   # a homophone the caller already checked; only this spot is excused
+            if tag != "equal":
+                diffs.append(f"{tag}: script「{want[max(0, i1 - 4):i2 + 4]}」 heard「{got[max(0, j1 - 4):j2 + 4]}」")
+        for d in diffs:
+            print("   " + d)
+        print("   ok: transcript matches the script" if not diffs else
+              "   CHECK: listen to or reason about each difference; a homophone STT wrote differently can go in --same-sound")
+
+    if script:
+        print("4) lines a person must hear (reading-table local records, Misread Words step 7)")
+        listen = [(n, word, line, eng) for n, line in enumerate(script, 1) for word, _, eng in rows if word in line]
+        for n, word, line, eng in listen:
+            print(f"   {n:02d}「{word}」 {line}  [recorded on: {eng}]")
+        if not listen:
+            print("   none" if rows else f"   none (no local records in {a.table})")
+
+    if a.media and a.loudness is not None:
+        print("5) loudness")
+        out = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(a.media), "-af", "ebur128=peak=true", "-f", "null", "-"],
+                             capture_output=True, text=True).stderr.split("Summary:")[-1]
+        lufs = float(re.search(r"I:\s+(-?[\d.]+) LUFS", out).group(1))
+        peak = float(re.search(r"Peak:\s+(-?[\d.]+) dBFS", out).group(1))
+        good = abs(lufs - a.loudness) <= 1.0 and peak <= a.peak_max
+        fail |= not good
+        print(f"   {lufs} LUFS (target {a.loudness}±1), true peak {peak} dBFS (max {a.peak_max}) {'ok' if good else 'FAIL'}")
+
+    status = "FAIL" if fail else ("CHECK" if diffs else "PASS")
+    print(f"RESULT {status} listen={len(listen)} diffs={len(diffs)}")
+    return {"PASS": 0, "FAIL": 1, "CHECK": 3}[status]
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_VERIFY_VOICE_DELIVERY_PY_181390A7CE
 
 # voice-reply/scripts/voice_reply.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py")"
@@ -4141,6 +4475,140 @@ if __name__ == "__main__":
     raise SystemExit(asyncio.run(run()))
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_VOICE_REPLY_PY_AC7A3C8A16
 chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py"
+
+# voice-reply/scripts/tests/test_verify_voice_delivery.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_verify_voice_delivery.py")"
+cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_verify_voice_delivery.py" <<'AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_TESTS_TEST_VERIFY_VOICE_DELIVERY_PY_CDEFAF575F'
+"""Offline tests for verify_voice_delivery.py: synthetic audio only, no STT or TTS service is called.
+
+Run: python-tools-python -m unittest discover -s <voice-reply>/scripts/tests -p 'test_verify*'
+"""
+import importlib.util
+import sys
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("vvd", HERE.parent / "verify_voice_delivery.py")
+vvd = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(vvd)
+SR = 16000
+rng = np.random.default_rng(7)
+
+
+def speech(seconds):
+    """Noise shaped like syllables: unique enough for waveform matching."""
+    n = int(seconds * SR)
+    env = 0.5 + 0.5 * np.sin(np.linspace(0, seconds * 2 * np.pi * 4, n)) ** 2
+    return rng.standard_normal(n) * 0.2 * env
+
+
+def silence(seconds):
+    return rng.standard_normal(int(seconds * SR)) * 1e-4
+
+
+def write(path, x):
+    y = (np.clip(x, -1, 1) * 32767).astype("<i2")
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(y.tobytes())
+    return path
+
+
+class EdgeChecks(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def test_clean_line_passes(self):
+        f = write(self.tmp / "clean.wav", np.r_[silence(0.05), speech(2.0), silence(0.2)])
+        self.assertEqual(vvd.edge_faults(f), [])
+
+    def test_neighbour_left_at_tail_is_caught(self):
+        # the 2026-12 fault: sentence, pause, then half a syllable of the next sentence
+        f = write(self.tmp / "tail.wav", np.r_[silence(0.05), speech(2.0), silence(0.3), speech(0.15), silence(0.03)])
+        self.assertIn("stray speech at tail", vvd.edge_faults(f))
+
+    def test_neighbour_left_at_head_is_caught(self):
+        f = write(self.tmp / "head.wav", np.r_[speech(0.1), silence(0.3), speech(2.0), silence(0.2)])
+        faults = vvd.edge_faults(f)
+        self.assertIn("stray speech at head", faults)
+        self.assertIn("starts mid-sound", faults)
+
+
+class Placement(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.line = speech(1.5)
+        write(self.tmp / "line.wav", np.r_[silence(0.05), self.line, silence(0.1)])
+
+    def run_main(self, media, start):
+        return vvd.main(["--media", str(media), "--line", f"{self.tmp / 'line.wav'}@{start}"])
+
+    def test_line_once_at_its_slot_passes(self):
+        media = write(self.tmp / "once.wav", np.r_[silence(1.0), silence(0.05), self.line, silence(0.1), silence(2.0)])
+        self.assertEqual(self.run_main(media, 1.0), 0)
+
+    def test_line_heard_twice_fails(self):
+        clip = np.r_[silence(0.05), self.line, silence(0.1)]
+        media = write(self.tmp / "twice.wav", np.r_[silence(1.0), clip, silence(1.0), clip, silence(0.5)])
+        self.assertEqual(self.run_main(media, 1.0), 1)
+
+    def test_line_at_wrong_time_fails(self):
+        media = write(self.tmp / "late.wav", np.r_[silence(3.0), silence(0.05), self.line, silence(0.5)])
+        self.assertEqual(self.run_main(media, 1.0), 1)
+
+
+class TranscriptHelpers(unittest.TestCase):
+    def test_homophone_excused_only_at_its_spot(self):
+        # regression: a global replace of 進→敬 once turned a correct 一進房間 into a false difference
+        want, got = vvd.norm("一進房間，敬我們。"), vvd.norm("一進房間，進我們。")
+        ops = [op for op in __import__("difflib").SequenceMatcher(None, want, got, autojunk=False).get_opcodes() if op[0] != "equal"]
+        self.assertEqual(len(ops), 1)
+        tag, i1, i2, j1, j2 = ops[0]
+        self.assertTrue(vvd.excused(want, got, i1, i2, j1, j2, {("進", "敬")}))
+        self.assertFalse(vvd.excused(want, got, i1, i2, j1, j2, {("他們", "她們")}))
+
+    def test_pair_excuses_a_diff_inside_a_longer_word(self):
+        want, got = vvd.norm("她們長大"), vvd.norm("他們長大")
+        self.assertTrue(vvd.excused(want, got, 0, 1, 0, 1, {("他們", "她們")}))
+
+    def test_digits_become_chinese(self):
+        self.assertEqual(vvd.norm("下午4點"), "下午四點")
+
+    def test_numbers_read_as_said(self):
+        # regression: 10 was turned digit by digit into 一〇 and failed against the script's 十
+        self.assertEqual(vvd.norm("10秒"), "十秒")
+        self.assertEqual(vvd.norm("24號、105人、3、2、1"), "二十四號一百零五人三二一")
+
+
+class ReadingTable(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def test_missing_table_gives_no_rows(self):
+        self.assertEqual(vvd.reading_table(self.tmp / "none.md"), [])
+
+    def test_placeholder_row_is_ignored_and_real_row_read(self):
+        t = self.tmp / "t.md"
+        t.write_text("## 本機紀錄\n\n| 原稿字詞 | 送給引擎的寫法 | 引擎 |\n| :-- | :-- | :-- |\n| （還沒有） | | |\n"
+                     "| 姊妹 | 姐妹 | Ming 克隆 |\n\n## 其他團隊的紀錄\n\n| 嚶 | 英 | 影片未說明 |\n", encoding="utf-8")
+        self.assertEqual(vvd.reading_table(t), [("姊妹", "姐妹", "Ming 克隆")])
+
+    def test_nothing_to_check_is_a_usage_error(self):
+        with self.assertRaises(SystemExit) as e:
+            vvd.main([])
+        self.assertEqual(e.exception.code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_TESTS_TEST_VERIFY_VOICE_DELIVERY_PY_CDEFAF575F
 
 # voice-reply/scripts/tests/test_voice_reply.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py")"

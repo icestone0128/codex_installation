@@ -1051,6 +1051,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 本機 runtime：上游 `smoke_test.py` 全部 OK、示範片由人看過，並已執行 `record-runtime`；`groq-pick --status` 顯示 Groq 優先（實際用到時看 `asr_engine.json`）。
 - Colab：`RESULT` 帶 `cli=ok`；使用者登入後 `colab check` 印出剩餘單元；第一次開機後 `colab smoke --yes` 的結果下載到副本的 `setup/smoke_out_colab/`、每一步 OK（Linux 跳過 RTX VSR 是預期），用完 `colab stop` 並回報剩餘單元。
 - 一支片：劇本、生成前試映、參考音（走 `h3_ref` 時）與人工關卡 1–3 都有使用者確認、上游自審五遍跑完、片尾有 AI 生成標示，`TOOL_EVALUATION.md` 已通過驗證；codex-review 最後一輪沒有擋下類的意見；上架包 `check_pack.py` 通過；技術自審與使用者驗收分開記在 `out/review/acceptance.md`（沒量的寫「沒量」）；公開前已逐項查過授權並記下日期（production-flow〈交付前檢查〉〈審片與發布前的補充〉）。台詞走 `voice-reply` 時，`film_voice_reply.py check` 印出 `RESULT … ok=yes`，片尾名單寫的是它回報的實際引擎，有克隆角色時另列 AI 克隆聲音。
+- 人工關卡 2、3 與交付：有台詞的檔案交給使用者前，照 `voice-reply`〈Verify Before Delivery〉跑完驗證（H3 自念的台詞沒有單句檔，做第 3–5 項），`RESULT PASS` 才給。
 - 選用讀本試映（`voice-reply` 路線，不是首幀之前的生成前試映）：已有核准首幀與通過檢查的 `voice-reply` 音檔時，可用 `scripts/table_read.py` 本機輸出 16:9 MP4，先確認節奏與預計總長。它不合成聲音、不呼叫 H3，也不取代成片驗收；用法見 production-flow〈選用：voice-reply 路線的讀本試映〉。
 - 維護回歸：`python3 -m unittest discover -s <skill>/tests -v`，離線驗證舊報告／模式覆寫、runtime 未知、兩種修剪與檔案異動拒絕，不產生真實 TTS。
 
