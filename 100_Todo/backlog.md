@@ -171,7 +171,25 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 ## 外部教材整合後續（11-17）
 
 - **其他長流程 skill 的第 0 步**：`weekly-update-check`、`agent-weekly-review`、`upstream-refresh` 還沒加「先列步驟清單」。規則在 `codex-skill-creator`〈Design Quality Rules〉，下次修改那個 skill 時順便補，不必專程改。
-- **沒實測的項目**：Agent Teams 實際組隊、Claude Workflow、Codex `--worktree` 與 AntiGravity `Workspace: "branch"` 會不會帶未追蹤檔、AntiGravity hook 能不能擋下操作、AntiGravity 子代理之間能不能互傳訊息。文件裡都已標「未實測／未查證」，真的要用時再實測，結果回寫 `parallelization-strategy.md` 或 `agent-guardrails.md`。
+- **沒實測的項目**：Agent Teams 實際組隊、Claude Workflow、Codex `--worktree` 與 AntiGravity `Workspace: "branch"` 會不會帶未追蹤檔、AntiGravity hook 能不能擋下操作、AntiGravity 子代理之間能不能互傳訊息。文件裡都已標「未實測／未查證」，真的要用時再實測，結果回寫 `parallelization-strategy.md` 或 `agent-guardrails.md`。（12-02 更新：AntiGravity 的 deid hook 11-29 已實測能擋，見 `deid/references/install.md`；它不擋危險指令，見下節第 3 項。）
+
+## 外部教材週三深度核對提案（12-02，等 Arry 決定）
+
+本輪範圍內的缺口都已修好（細節在私有的 `codex_symlink/knowledge/upstream-sources.md` 檔尾）。下列要改權限、規則或本機設定，只提案：
+
+1. **補指令封鎖規則的變體（A 級）**：Codex 的封鎖清單擋不到 `git -C <dir> push --force`、`git push origin main --force`、`git clean --force`／`-fx`／`-xf`、`diskutil eraseVolume`／`partitionDisk`／`deleteVolume`、`reboot`（12-02 `codex execpolicy check` 實測都沒命中）；Claude 已有 `git push * --force*`，`git clean` 變體與 `diskutil` 抹除仍要補。改 `cross-device-sync/assets/agent-guardrails.json` 後跑 `apply-agent-guardrails.py --apply`，再實測。
+2. **移除 Codex 整類放行（A 級）**：`~/.codex/rules/default.rules` 第 9 行 `["perl", "-0pi", "-e"]` 放行任何 perl 單行改檔；另有多條 5 月留下的一次性放行（含 `rm -rf` 路徑）。`apply-agent-guardrails.py` 現在會把這類標成 `RISKY-ALLOW`。
+3. **AntiGravity 危險指令 hook**：AntiGravity 沒有封鎖清單，A 級操作只靠規則文字；可做一支共用的危險指令 `PreToolUse` hook 註冊到 AntiGravity（Codex 選配），裝前裝後實測。
+4. **第二道 secret 鎖**：禁止 Agent 讀 `.env*` 與 `~/.codex/secrets/**`（Claude deny、Codex／AntiGravity 對等設定）；要先確認需要讀金鑰的 MCP 啟動方式不受影響。
+5. **Codex 沙盒**：目前是 `danger-full-access`；評估改回有沙盒，或把不改的理由寫進 `agent-guardrails.md`。
+6. **Codex skills 入口**：外部教材說 `~/.codex/skills` 是舊路徑、新路徑是 `~/.agents/skills`（官方未查證；本機 Codex 兩條都讀）。`check_skill_budget.py` 現在會在共用技能沒被載入時警告，不急著搬。
+7. **週日 06:00 排程撞期**：每週更新（會重啟 MCP、關 Obsidian）和 Obsidian 每週重整、Waki Brain 更新同時段，要錯開或讓更新腳本先檢查其他 Agent。
+8. **共用資料層沒有獨立災難備份**：`codex_symlink` 只在 Drive、不在 git，誤刪會同步到每台電腦。
+9. **兩個技能的 Codex 規劃模式做法不同**：`brainstorm` 與 `personal-style-loop` 對「Codex 不在規劃模式」的處理不一致，要統一成哪一種。
+10. **AntiGravity 舊的 MCP 設定檔**：`~/.gemini/antigravity/mcp_config.json` 不是 AntiGravity 實際讀的檔（實際讀 `~/.gemini/config/mcp_config.json`）；netlify 只在舊檔，等於沒作用。要不要補進新檔、舊檔要不要移到垃圾桶。
+11. **Drive 衝突副本**：`codex_symlink/skills/.system (1)` 與 `.system` 內容相同（11-29 產生），可移到垃圾桶。
+12. **core-rules 小改**：〈不可逆操作邊界〉加一行指向 `prompt-defense-baseline.md`「被擋下不換寫法重試」；語音輸入正規化規則要不要放進 core-rules（安裝腳本現在會跳過共用主規則檔，不再直接寫入）；模型偏好要不要換到本機已有的 `gpt-6.2-*`。
+13. **選做**：新專案預設 `.gitattributes`（`* text=auto eol=lf`）；排程主 Agent 失敗時怎麼接手；shell 加 `alias rm='trash'`（只保護人自己打的指令）。
 
 ## 其他選做
 

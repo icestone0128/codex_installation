@@ -760,7 +760,8 @@ Policy:
 - Shutdown does not pull or apply remote changes.
 - Agents that do not install a shared MCP should remove it from `required_everywhere`; otherwise every checkpoint reports it missing.
 - `scripts/prepare-history-scrub.sh` (with `scrub-history.pl`) prepares and verifies a history rewrite that removes unwanted wording from a branch, in a throwaway clone. It never pushes; force-push and `reset --hard` stay with the repository owner.
-- Both phases end with `scripts/audit-agent-parity.py` (read-only). It checks the MCPs listed in `assets/agent-mcp-parity.json` `required_everywhere` exist in Claude (`~/.claude.json`, `~/.claude/settings.json`), Codex (`config.toml` `mcp_servers`) and AntiGravity (`~/.gemini/config/mcp_config.json`); that Codex plugins listed under `duplicate_codex_plugins` are disabled; that no `AGENTS.override.md` sits in `CODEX_HOME` or between the project root and its git root; and which permission mode the Codex desktop menu stores in `CODEX_HOME/.codex-global-state.json` (`custom` follows `config.toml`; any preset replaces its approval and sandbox settings and is reported as `overrides_config=yes`). It prints server and mode names only, never URLs, args or env. Add a new shared MCP to `required_everywhere` only after all three adapters are configured.
+- Both phases end with `scripts/audit-agent-parity.py` (read-only). It checks the MCPs listed in `assets/agent-mcp-parity.json` `required_everywhere` exist in Claude (`~/.claude.json`, `~/.claude/settings.json`), Codex (`config.toml` `mcp_servers`) and AntiGravity (`~/.gemini/config/mcp_config.json`); that Codex plugins listed under `duplicate_codex_plugins` are disabled; that no `AGENTS.override.md` sits in `CODEX_HOME` or between the project root and its git root; and which permission mode the Codex desktop menu stores in `CODEX_HOME/.codex-global-state.json` (`custom` follows `config.toml`; any preset replaces its approval and sandbox settings and is reported as `overrides_config=yes`). It also warns (never fails) about project-level skills in `.claude/skills`, `.agents/skills` or `000_Agent/skills` that share a name with a global skill (`SKILL_DUP`; pass intentional mirrors with `--allow-skill-dup a,b`), about `~/.gemini/antigravity/mcp_config.json` differing from `~/.gemini/config/mcp_config.json` (`AGY_MCP_DUP`), and lists cloud-sync conflict copies under the sync root such as `name 2.md` or `name (1).md` next to `name.md` (`DRIVE_CONFLICTS`; listed only, never deleted; resolve each by comparing with the original first). It prints server and mode names only, never URLs, args or env. Add a new shared MCP to `required_everywhere` only after all three adapters are configured.
+- The checkpoint also runs `scripts/apply-agent-guardrails.py` in verify mode and prints its summary lines (`CLAUDE drift`, `CODEX block`, `CODEX shell-ban`, `CODEX execpolicy`, `GUARDRAILS_RESULT`); anything but `GUARDRAILS_RESULT=ok` is a blocker to report. Details in `references/agent-guardrails.md`.
 - Do not run `chezmoi add` on existing managed rule, skill, Python bridge, environment-loader, or profile-modifier entries. An isolated test confirmed that adding an existing managed symlink can remove its template attribute; in a headless Agent it may also attempt `/dev/tty`. That would replace portable template state with a machine-specific path.
 - `chezmoi add` is only for a genuinely new approved entrypoint. Extend the bootstrap whitelist and create its portable template first, back up the destination, then inspect the source diff and rerun the checkpoint. Changes inside `{{SYNC_ROOT}}` or the local Python runtime do not need `chezmoi add` because their own installers/sync channels own that content.
 - Project session state is separate from machine bootstrap: `startup-sync` always reads project-root `HANDOFF.md`; `shutdown-sync` always creates or refreshes it.
@@ -1037,7 +1038,8 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
   "known_gaps": {
     "_comment": "已知且目前無法修補，需人工留意。",
     "git push origin main --force": "Claude 已由 forbidden_claude_wildcard 補上（2026-09-17 實測）。Codex 仍是前綴比對，--force 不在開頭就抓不到；在 Codex 裡 force push 前需人工確認。",
-    "antigravity": "AntiGravity 無指令 deny 機制（globalPermissionGrants 只有 allow）。其防線是 enableTerminalSandbox 與 core-rules.md 判斷層。",
+    "codex_prefix_variants": "Codex 前綴規則擋不到 git -C <dir> push --force、git clean --force／-fx／-xf／-ffd、diskutil eraseVolume／partitionDisk／deleteVolume（2026-12-02 codex execpolicy check 實測沒命中）。補規則屬提案。",
+    "antigravity": "AntiGravity 沒有 deny 清單（globalPermissionGrants 只有 allow），但 ~/.gemini/config/hooks.json 的 PreToolUse 回 decision=deny 能擋下工具呼叫（2026-11-29 deid-guard 以 agy -p 假檔實測，見 deid/references/install.md）。目前沒有擋危險指令的 hook，危險指令的防線是 enableTerminalSandbox 與 core-rules.md 判斷層（2026-12-02 更正）。",
     "claude_paths_shell_globs": "forbidden_claude_paths 擋 Claude 內建讀寫工具與直接寫出檔名的 cat／head 這類指令；用萬用字元拼出檔名、或腳本自己開檔的 Bash 指令擋不到（官方文件寫明，2026-11-29 實測 `cat ./b_*` 照樣讀到）。要連 Bash 一起擋得開 Claude 沙盒，屬另一層級的改動；目前由 deid 讀檔防護 hook 與判斷層補。",
     "codex_paths": "Codex 0.172 的權限設定檔（[permissions.<名>.filesystem] 的 \"**/…\" = \"deny\"）可以拒讀路徑，但只在有沙盒的設定下生效；本機 Codex 是 sandbox_mode = danger-full-access，加了也不會擋。要生效得把 Codex 改成有沙盒的權限設定檔，會影響它平常能寫的位置；2026-11-29 使用者決定維持完全存取，所以 Codex 不加拒讀規則，deid 輸出靠讀檔防護 hook 與判斷層。",
     "antigravity_paths": "AntiGravity 沒有路徑拒讀機制；deid 輸出的保護只有 deid 讀檔防護 hook 與判斷層。"
@@ -1210,7 +1212,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 | :-- | :-- | :-- |
 | Claude Code | `~/.claude/settings.json` 的 `permissions.deny` | `"Bash(sudo:*)"` |
 | Codex | `~/.codex/rules/default.rules` | `prefix_rule(pattern=[...], decision="forbidden")` |
-| AntiGravity | **無指令 deny 機制**（見下） | — |
+| AntiGravity | **沒有 deny 清單**；有能擋下工具呼叫的 `PreToolUse` hook（見下） | `~/.gemini/config/hooks.json` 回 `{"decision": "deny"}` |
 
 共用的是**內容**（`core-rules.md`、`skills/`、`memories/`，經 symlink 指向 `{{SYNC_ROOT}}`）；
 攔截設定各 Agent 一份，改了一邊不會同步到另一邊。
@@ -1226,7 +1228,19 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 - 它是三個 Agent 中**唯一有 `enableTerminalSandbox = true`** 的。相對地要留意 `unsandboxed(...)` 形式的授權——那會逐項在 sandbox 上開洞。
 - 可調的槓桿是 `autoExecutionPolicy`（目前 `CASCADE_COMMANDS_AUTO_EXECUTION_EAGER`，最積極）與 `nonWorkspaceFileAccessPolicy`（目前 `AGENT_SETTING_POLICY_ALLOW`），兩者都應在 app 設定介面調整。
 
-因此 AntiGravity 的防線目前**只有判斷層**：`~/.gemini/GEMINI.md` 與 `~/.gemini/config/AGENTS.md` 都 symlink 指向 `core-rules.md`，〈不可逆操作邊界〉對它同樣生效。
+- **但它有能擋人的 hook**（2026-12-02 更正）：`~/.gemini/config/hooks.json` 的 `PreToolUse` 回 `{"decision": "deny", …}` 會擋下那次工具呼叫，`run_command` 也擋得到。出處：`deid/references/install.md`〈讀檔防護 hook〉的驗證段，2026-11-29 用假檔跑 `agy -p` 實測，`read_file` 讀還原版與 `run_command cat` 對照表都被擋，`run_command ls` 放行。早先「沒有攔截機制」的說法只對 deny 清單成立。
+- 目前註冊在 AntiGravity 的擋人 hook 只有 `deid-guard`，它只看去識別化的檔案，**不擋任何危險指令**。共用的危險指令 hook 尚未建立（已列為提案，屬權限層變更）。
+
+因此 AntiGravity 的危險指令防線目前**只有判斷層**加上它的終端機沙盒：`~/.gemini/GEMINI.md` 與 `~/.gemini/config/AGENTS.md` 都 symlink 指向 `core-rules.md`，〈不可逆操作邊界〉對它同樣生效。下列 `core-rules.md` A 級操作（另加 commit 檢查不可繞過的 `--no-verify`）在 AntiGravity **只靠規則文字把關**，沒有任何程式會擋：
+
+- `sudo` 與其他權限提升
+- `chmod 777`、`chmod -R 777`
+- `mkfs`、`dd`、`diskutil eraseDisk` 與其他 `diskutil` 抹除
+- `shutdown`、`reboot`
+- `git push --force`／`-f`（含 `--force-with-lease`）、`git reset --hard`、`git clean -f`、`git branch -D`，以及跳過 hook 的 `git commit --no-verify`／`-n`
+- 對家目錄、雲端硬碟根目錄或 `/` 的遞迴刪除
+
+另外在三個 Agent 都只靠判斷層的有：`dd`、`rm -rf`（刻意排除，理由在主檔 `excluded`）、`reboot`、`diskutil eraseDisk` 以外的磁碟抹除，以及下面〈Known gaps〉列的變體寫法。
 
 **兩邊清單必須一起改。** 語法不同（Claude 逐條列，Codex 可用 list 形式一條抵多條），
 所以「條數不同」是正常的，但**涵蓋面必須對齊**。改任何一邊之後，用下列方式雙向驗證：
@@ -1253,19 +1267,33 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 
 **不要把殼程式整類寫進 Codex `forbidden`**：Codex 常把指令包成 `zsh -lc "…"`、`bash -lc "…"`（Windows 是 `pwsh -Command`、`cmd /c`）再執行。開頭是殼的 `forbidden` 規則，例如 `["bash", "-lc"]`、`["/bin/zsh", "-lc"]`，會讓這類包裝過的指令全部被擋，Codex 幾乎什麼都跑不了。想擋的是殼裡面的危險指令，就照一般寫法寫那個指令的規則。
 
-- **檢查方式是直接掃規則檔**，不要只靠 `codex execpolicy check`：單測一條 `git push --force` 不會走到殼規則；殼規則又分 `zsh`／`/bin/zsh`／`zsh.exe` 等寫法，`check -- zsh -lc ls` 對不上 `["/bin/zsh", "-lc"]`，會誤以為沒問題（2026-10-31 實測）。任何一行有輸出就要處理：
+- **檢查方式：跑 `scripts/apply-agent-guardrails.py --sync-root {{SYNC_ROOT}}`**（預設唯讀）。它做兩層檢查，任一層有問題就以非 0 結束：
+  1. 靜態解析：讀 `rules/` 下每個 `*.rules`，用 Python 解析每個 `prefix_rule(...)`，等號兩邊有沒有空白、一條規則拆成幾行都認得，註解掉的規則不算。第一個詞是殼（含絕對路徑、`.exe`、`[["bash","sh"], …]` 這種列舉）的 `forbidden` 規則列為 `SHELL-BAN`；殼出現在第二個詞的（例如 `["sudo", "bash"]`）列為 `REVIEW`，看過確定無害再放過。2026-12-02 前用的單行 grep 只抓同一行、等號旁沒空白的寫法，有空白的一行寫法與分行寫法都會漏掉，已停用。
+  2. 實測：本機有 `codex` 指令時，用 `codex execpolicy check --resolve-host-executables` 探測 `/bin/zsh -lc ls`、`zsh -lc ls`、`/bin/bash -lc ls`、`bash -lc ls`、`/bin/sh -c ls`、`sh -c ls` 六種包裝，任何一個回 `forbidden` 就是殼被整類禁止。加 `--resolve-host-executables` 才會讓絕對路徑對上只寫程式名的規則；只測 `zsh -lc ls` 對不上 `["/bin/zsh", "-lc"]`（2026-10-31 實測），所以兩種寫法都要測。
+- 單測一條 `git push --force` 不會走到殼規則，所以不能只靠一般的 `execpolicy check` 判斷有沒有殼禁令。
+- **`arry-dangerous-rules` 區塊不要手改**：要增減規則改 `assets/agent-guardrails.json`，再跑 `scripts/apply-agent-guardrails.py --apply` 重套，否則下次重套會被蓋回去。檢查模式會把區塊內容和主檔產生的內容逐字比對，手改過或漏套都會顯示 `CODEX block: DIFFERS`，不再只看區塊在不在。區塊外的規則（例如 Codex 自己在審核時加的 `allow`）不受這支腳本管理，但會一起被掃。
 
-  ```bash
-  grep -nE 'decision="forbidden"' ~/.codex/rules/default.rules \
-    | grep -iE 'pattern=\[\[?("[^"]*",\s*)*"([^"]*[/\\])?(bash|zsh|sh|dash|fish|ksh|pwsh|powershell|cmd)(\.exe)?"'
-  ```
+**放行規則守則**（`decision="allow"`，2026-12-02 依外部教材整理）：
 
-  它會抓到第一個詞是殼的規則（含絕對路徑、`.exe`、`[["bash","sh"], …]` 這種列舉寫法）；`["sudo", "bash"]` 這類殼出現在第二個詞的也會列出來，看過確定無害再放過。
-- **`arry-dangerous-rules` 區塊不要手改**：要增減規則改 `assets/agent-guardrails.json`，再跑 `scripts/apply-agent-guardrails.py` 重套，否則下次重套會被蓋回去。區塊外的規則（例如 Codex 自己在審核時加的 `allow`）不受這支腳本管理，照上面的指令一起掃。
+- 不放行能執行任意程式的整類指令：直譯器本身（`python3`、`node`、`perl`、`ruby`、`osascript`）或直譯器加上執行一段程式碼的旗標（`-e`、`-c`、`-lc`、`--eval`），例如 `["perl", "-0pi", "-e"]`、`["python3", "-c"]`、`["bash", "-c"]`、`["npx", "--yes"]`。這種規則等於讓後面接的任何程式碼都免審。要放行就寫到具體的腳本路徑或完整指令。
+- 先補擋再放寬：想放寬某類指令前，先確認對應的危險寫法已經在 `forbidden` 裡並實測過。
+- 檢查模式會列出全部 `allow` 規則讓人看，符合上面整類寫法的標成 `RISKY-ALLOW`（只提示、不讓結果失敗）。要移除或收窄區塊外的放行規則屬於改本機權限，先問使用者。
 
 **還有一個更根本的限制**：Codex 的 `config.toml` 若設 `approval_policy = "never"` 與
 `sandbox_mode = "danger-full-access"`，則「未命中規則」與「allow」行為相同——都直接執行、不詢問。
 `forbidden` 仍然有效，但沒被 `forbidden` 命中的東西不會有第二道關卡。
+
+**檢查模式與套用模式**（`scripts/apply-agent-guardrails.py`，2026-12-02 起）：
+
+- 只處理已安裝的 Agent：設定資料夾存在或指令在 PATH 上才算；沒裝的印 `skipped: not installed`，不替它建資料夾。
+- 檢查模式（預設，唯讀）：Claude 比對缺漏的規則；Codex 比對區塊內容、做上面的靜態解析與放行規則清單，有 `codex` 指令時再用 `codex execpolicy check --rules <每個 .rules 檔> -- <指令>` 實測必擋（`git push --force`、`git reset --hard`，主檔有列才測）、必放行（`git status`）與六種殼包裝。沒有 `codex` 指令就印 `CODEX execpolicy: skipped` 並跳過實測。最後一行 `GUARDRAILS_RESULT=ok` 或 `FAIL (n issue(s))`，失敗時結束代碼是 1。開工收工的 checkpoint 會把這幾行摘要印出來。
+- 套用模式（`--apply`）：先備份再寫，寫完自動跑同一組檢查；沒通過就回報沒通過，不可說已裝好。
+- 測試用：`--home <暫存資料夾>` 與 `--backup-root <暫存資料夾>` 讓整套流程在暫存目錄跑，不碰真正的設定。
+
+## Known gaps
+
+- Codex 的 `prefix_rule` 只比對開頭幾個詞，擋不到下列變體：`git -C <dir> push --force`、`git push origin main --force`（旗標在後）、`git clean --force`、`git clean -fx`／`-xf`／`-ffd`、`diskutil eraseVolume`／`partitionDisk`／`deleteVolume`（2026-12-02 用 `codex execpolicy check` 實測都沒有命中）。補規則屬於改攔截層，已列為提案，在那之前這些寫法只靠判斷層。Claude 的萬用字元規則也比對不到 `git -C … push`（依規則語法推論，未實跑）。
+- AntiGravity 沒有危險指令攔截，見上方清單。
 
 不要因為寫了本節就以為已經有防護。判斷層負責「怎麼做才對」，攔截層負責「絕對不准做」，
 兩者都有各自擋不住的東西。
@@ -1284,7 +1312,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 
 - Claude adapter：`~/.claude/settings.json` 的 `hooks`；有 `permissions.deny` 當關卡。
 - Codex adapter：`~/.codex/hooks.json`；新增或改過的 hook 要使用者在 Codex 裡開 `/hooks` 信任後才會生效，裝好後的實測要在信任之後做。關卡是 `default.rules` 的 `forbidden`。
-- AntiGravity adapter：`~/.gemini/config/hooks.json`。`PreInvocation` 在每次呼叫模型前都會跑，延遲要求和每次工具呼叫的 hook 一樣嚴。它沒有 deny 關卡（見上方），能不能用 hook 擋下操作未查證，所以它的防線仍以判斷層為主。
+- AntiGravity adapter：`~/.gemini/config/hooks.json`。`PreInvocation` 在每次呼叫模型前都會跑，延遲要求和每次工具呼叫的 hook 一樣嚴。它沒有 deny 關卡，但 `PreToolUse` 回 `{"decision": "deny"}` 能擋下工具呼叫（2026-11-29 `deid-guard` 用 `agy -p` 假檔實測，出處 `deid/references/install.md`〈讀檔防護 hook〉）。放行時不要回 `allow`，那會跳過它自己的詢問。目前沒有擋危險指令的 hook，危險指令仍只有判斷層（見上方清單）。
 - 目前擋人的 `PreToolUse` hook：`deid` 技能的 `scripts/deid_guard_hook.py`（擋讀去識別化的對照表、還原版與原檔，三個 Agent 共用一支；作用、限制與註冊位置見 `deid/SKILL.md`〈讀檔防護 hook〉，2026-11-29）。
 - Fallback：沒有 hook 能用的地方，把檢查寫成腳本，由 skill 步驟明確呼叫並看結束代碼。
 - 驗證：照上面「擋人的 hook 裝好就實際觸發一次」。
@@ -1356,7 +1384,7 @@ Default portable Codex surfaces:
 | Personal assistant local work/reference layers | `100_Todo/` and `200_Reference/` under `codex_installation` |
 | Obsidian vault | `{{OBSIDIAN_VAULT}}` |
 | Global skill mirror note | `專案庫/codex_installation/全域 Skills/全域 Skills 同步.md` |
-| GitHub repo visibility | `{{GITHUB_USER}}/{{SETUP_REPO_NAME}}` is public |
+| GitHub repo visibility | Not fixed; check before pushing with `gh repo view --json visibility`. When public, no private backups or personal memory |
 
 ## Absolute Safety Rules
 
@@ -1369,7 +1397,7 @@ Default portable Codex surfaces:
    - local settings tied to one computer
    - cache, telemetry, shell snapshots, session state
    - generated logs unless the user explicitly wants archival logs
-5. Treat `codex_installation` as a public repo. Do not place private backups, credentials, private memory, drafts, or personal logs in tracked project paths.
+5. Do not hard-code the visibility of `codex_installation`; check it with `gh repo view --json visibility` before pushing. Either way, do not place private backups, credentials, private memory, drafts, or personal logs in tracked project paths.
 6. Do not edit system skills under `{{CODEX_HOME}}/skills/.system`.
 7. If Obsidian notes are involved, read the vault `AGENTS.md` and update additively.
 8. Chezmoi is required for bootstrap and repair, but it must not own the cloud content tree, Python virtual environments, credentials, sessions, caches, MCP auth, or project repositories.
@@ -1410,7 +1438,7 @@ Record:
 - how many custom skills exist?
 - which assets are custom versus Codex-managed `.system`?
 - whether the assistant root, core, work, and reference layers are already under Google Drive
-- whether `codex_installation` is public and what files are tracked
+- the actual visibility of `codex_installation` (`gh repo view --json visibility`) and what files are tracked
 - whether the target Obsidian cockpit exists
 - whether the current project has Git and a remote
 
@@ -1453,7 +1481,7 @@ Then wait for explicit approval.
 
 ## Section B: Mandatory Backup
 
-Use a Codex-specific backup name and place it somewhere visible and outside the risky operation. Because `codex_installation` is public, do not create private backups inside tracked project paths. If a backup must live under the project folder temporarily, first ensure the backup folder is ignored and report that clearly.
+Use a Codex-specific backup name and place it somewhere visible and outside the risky operation. Do not create private backups inside tracked project paths, whatever the repo's visibility; check the visibility with `gh repo view --json visibility` rather than assuming it. If a backup must live under the project folder temporarily, first ensure the backup folder is ignored and report that clearly.
 
 Example:
 
@@ -1595,7 +1623,7 @@ git remote -v
 
 Do not initialize inside the wrong folder. Do not add unrelated files.
 
-In the current architecture, `codex_installation` already has a public GitHub repo. Do not use that public repo for private assistant memory or backups. If the user wants GitHub backup for private memory, recommend a separate private repo.
+In the current architecture, `codex_installation` already has a GitHub repo; check its visibility with `gh repo view --json visibility` instead of assuming it. Do not use that repo for private assistant memory or backups. If the user wants GitHub backup for private memory, recommend a separate private repo.
 
 ### D-2. `.gitignore` For Private Repo
 
@@ -2295,6 +2323,8 @@ Rules for every scheduled job:
 - The prompt stands on its own. A run remembers nothing of the conversation that created it, so give it the paths, the rules it must follow and the report format.
 - It has a stop condition: a preflight that stops on a dirty repo, a missing login or another agent at work, a cap on retries, and no open-ended loop.
 - It writes its result to a file or report, because nobody is watching while it runs.
+- Do not put several jobs in the same time slot when they restart a shared service or change the same set of files; give such a job a slot of its own.
+- Each run is cheap, but runs add up and quietly eat the usage quota. Start with few jobs, watch a week of usage, then add more.
 - Deleting, publishing, paying and sending stay behind a human gate; a scheduled run prepares them and waits for the user. A commit and push to the user's own private repo that passes every check in `core-rules.md` (commit and push section) is not publishing in this sense.
 
 Choosing the trigger:
@@ -2302,7 +2332,7 @@ Choosing the trigger:
 | Need | Trigger | Watch out for |
 | :-- | :-- | :-- |
 | A set time | Schedule (cron) | A local schedule stops while the computer sleeps or is off; around-the-clock work needs a server |
-| An outside event, such as a payment or a form | Webhook | It needs a public address, and it must verify the sender's signature before acting |
+| An outside event, such as a payment or a form | Webhook | It needs a public address, and it must verify the sender's signature before acting; review checklist: `knowledge/security-review-checklist.md`〈接收 Webhook 的端點〉 |
 | A moment in the agent's own work: a prompt, a new session, a commit | Hook | Keep it short and fast; see section 1 |
 | Build, test or deploy on every push | CI/CD | Free minutes are limited; avoid loops |
 | Keep a long-running process alive | Watchdog or process manager | Cap restarts, or a program that crashes on start restarts forever |
@@ -2347,7 +2377,7 @@ The current version keeps the useful operating model but exposes durable assets 
 - Any future sync setup must be plan-first and approval-gated because it can affect all three Agent environments.
 - The default sync approach for this user should align with Google Drive project folders and Obsidian project cockpits.
 - The existing assistant architecture uses Google Drive `codex_symlink/` as the global layer for `skills/`, `memories/`, `workflows/`, and `knowledge/`; project-local data may still use each project's `000_Agent/`.
-- `{{GITHUB_USER}}/{{SETUP_REPO_NAME}}` is public, so private backups and personal memory must not be staged or tracked there.
+- Do not assume the visibility of `{{GITHUB_USER}}/{{SETUP_REPO_NAME}}`. Before pushing, check it with `gh repo view --json visibility`; when it is public, private backups and personal memory must not be staged or tracked there. LazyPack content is always written as if it were public.
 - System or bundled skills managed by any Agent remain local adapters and should not be edited or moved into the shared source manually.
 - Global skill changes must update the Obsidian mirror note at `專案庫/codex_installation/全域 Skills/全域 Skills 同步.md`.
 
@@ -2727,17 +2757,53 @@ Targets: ~/.claude/settings.json (permissions.deny / permissions.ask; forbidden_
          forbidden_claude_paths are Claude-only, the latter written as full rule strings such as Read(//**/...))
          ~/.codex/rules/default.rules (arry-dangerous-rules block)
 
+Only agents that are installed (config folder present or command on PATH) are touched; nothing is created
+for an agent that is not installed.
+
 --apply adds every master rule and keeps any other deny/ask rule already in settings.json (rules the user
 added, e.g. Read(./.env)); a rule dropped from the master has to be removed from settings.json by hand.
-AntiGravity has no command-deny mechanism and is intentionally skipped.
-Default is --verify (read-only). Use --apply to write, which backs up first.
+After writing, --apply runs the same checks as verify and exits non-zero when one fails.
+
+Verify (default, read-only) checks:
+  CLAUDE drift            master rules missing from settings.json
+  CODEX block             the managed block equals what the master renders now (not only that it exists);
+                          MALFORMED when a marker is missing, repeated, or END comes before START
+                          (--apply then refuses to touch default.rules)
+  CODEX shell-ban         no forbidden rule in any *.rules file starts with a shell (static parse that
+                          tolerates spaces and line breaks)
+  CODEX allow             every decision="allow" rule is listed for review; whole-class interpreter allows
+                          (perl -e, python3 -c, bash -c ...) are flagged
+  CODEX execpolicy        when the codex command exists: must-block commands are forbidden, must-allow
+                          commands are not, and the six usual shell wrappers are not banned as a class
+                          (checked with --resolve-host-executables)
+AntiGravity has no deny list; it is skipped here (see references/agent-guardrails.md).
+Exit code: 0 when every check passes, 1 otherwise.
 """
 from __future__ import annotations
-import argparse, json, os, re, shutil, sys, datetime
+import datetime
+import argparse
+import ast
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 BLOCK_START = "# >>> arry-dangerous-rules >>>"
 BLOCK_END = "# <<< arry-dangerous-rules <<<"
+
+SHELLS = {"bash", "zsh", "sh", "dash", "fish", "ksh", "csh", "tcsh", "pwsh", "powershell", "cmd"}
+INTERPRETERS = SHELLS | {"perl", "python", "python3", "node", "ruby", "php", "osascript", "deno", "bun",
+                         "npx", "lua", "tclsh"}
+INLINE_FLAGS = {"-e", "-c", "-lc", "-ic", "-E", "-p", "--eval", "--print", "-Command", "-command", "/c", "/C",
+                "--yes", "-y"}
+# Fixed probes. A must-block probe is used only when the master forbids it, so the probe set follows the master.
+MUST_BLOCK = ["git push --force", "git reset --hard"]
+MUST_ALLOW = ["git status"]
+SHELL_WRAPPERS = [["/bin/zsh", "-lc", "ls"], ["zsh", "-lc", "ls"], ["/bin/bash", "-lc", "ls"],
+                  ["bash", "-lc", "ls"], ["/bin/sh", "-c", "ls"], ["sh", "-c", "ls"]]
 
 
 def load_master(sync_root: Path) -> dict:
@@ -2774,10 +2840,24 @@ def backup(path: Path, backups: Path) -> Path | None:
     backups.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     dest = backups / f"{path.name}.bak.{stamp}"
+    # Two runs in the same second must not overwrite the first (original) backup.
+    n = 1
+    while dest.exists():
+        dest = backups / f"{path.name}.bak.{stamp}-{n}"
+        n += 1
     # copy, not copy2: the backup must carry today's mtime, or the retention cleanup
     # (which goes by mtime) would delete it as an old file.
     shutil.copy(path, dest)
     return dest
+
+
+def installed(config_dir: Path, command: str, which=shutil.which) -> tuple[bool, str]:
+    """An agent counts as installed when its config folder exists or its command is on PATH."""
+    if config_dir.is_dir():
+        return True, f"config folder {config_dir.name} present"
+    if which(command):
+        return True, f"command {command} on PATH"
+    return False, f"no {config_dir.name} folder and no {command} command"
 
 
 def master_rules(forbidden: list[str], wildcard: list[str], ask: list[str],
@@ -2815,6 +2895,7 @@ def apply_claude(path: Path, forbidden: list[str], wildcard: list[str], ask: lis
     want_deny, want_ask = master_rules(forbidden, wildcard, ask, paths)
     perms["deny"] = _merge(want_deny, list(perms.get("deny", [])))
     perms["ask"] = _merge(want_ask, list(perms.get("ask", [])))
+    path.parent.mkdir(parents=True, exist_ok=True)  # only reached when Claude is installed
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -2843,58 +2924,319 @@ def render_codex_block(master: dict, ask: list[str]) -> str:
     return "\n".join(lines) + "\n"
 
 
+class MalformedBlock(ValueError):
+    """The managed block markers are missing one side, repeated, or out of order."""
+
+
+def block_span(text: str) -> tuple[int, int] | None:
+    """(start, end) of the single managed block, None when neither marker is present.
+    Raises MalformedBlock unless START and END each appear exactly once with START first."""
+    starts, ends = text.count(BLOCK_START), text.count(BLOCK_END)
+    if starts == 0 and ends == 0:
+        return None
+    if starts != 1 or ends != 1:
+        raise MalformedBlock(f"{starts} start marker(s) and {ends} end marker(s); expected one of each")
+    start, end = text.index(BLOCK_START), text.index(BLOCK_END)
+    if end < start:
+        raise MalformedBlock("end marker comes before start marker")
+    return start, end + len(BLOCK_END)
+
+
 def apply_codex(path: Path, block: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    if BLOCK_START in text and BLOCK_END in text:
-        head, rest = text.split(BLOCK_START, 1)
-        _, tail = rest.split(BLOCK_END, 1)
+    span = block_span(text)  # raises MalformedBlock before anything is written
+    path.parent.mkdir(parents=True, exist_ok=True)  # only reached when Codex is installed
+    if span:
+        head, tail = text[:span[0]], text[span[1]:]
         text = head.rstrip("\n") + "\n\n" + block + tail.lstrip("\n")
     else:
         text = text.rstrip("\n") + "\n\n" + block
     path.write_text(text, encoding="utf-8")
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--sync-root", required=True)
-    ap.add_argument("--apply", action="store_true", help="write changes (default is read-only verify)")
-    args = ap.parse_args()
+# ---------- Codex checks ----------
 
-    sync_root = Path(args.sync_root).expanduser()
-    master = load_master(sync_root)
-    forbidden, wildcard, paths, ask = wanted(master)
-    claude = Path.home() / ".claude" / "settings.json"
-    codex = Path.home() / ".codex" / "rules" / "default.rules"
-    backups = sync_root / "backups"
+def codex_block_state(text: str, expected: str) -> str:
+    """'match', 'DIFFERS', 'MISSING' or 'MALFORMED' for the managed block in a rules file."""
+    try:
+        span = block_span(text)
+    except MalformedBlock:
+        return "MALFORMED"
+    if span is None:
+        return "MISSING"
+    return "match" if text[span[0]:span[1]].strip() == expected.strip() else "DIFFERS"
 
-    print(f"MASTER forbidden={len(forbidden)} claude_wildcard={len(wildcard)} "
-          f"claude_paths={len(paths)} ask={len(ask)}")
 
-    have_deny, have_ask = claude_state(claude)
+def _strip_comments(text: str) -> str:
+    """Drop # comments outside string literals, keep everything else (line breaks included)."""
+    out, quote, i = [], None, 0
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < len(text):
+                out.append(text[i + 1]); i += 2; continue
+            if ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch; out.append(ch)
+        elif ch == "#":
+            while i < len(text) and text[i] != "\n":
+                i += 1
+            continue
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _balanced(text: str, start: int, open_ch: str, close_ch: str) -> int:
+    """Index just past the bracket that closes text[start] (which must be open_ch); -1 if unbalanced."""
+    depth, quote, i = 0, None, start
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            if ch == "\\":
+                i += 2; continue
+            if ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return -1
+
+
+def parse_prefix_rules(text: str) -> list[dict]:
+    """Every prefix_rule(...) call as {'pattern': list, 'decision': str|None, 'raw': str}.
+    Tolerates spaces around '=' and calls split over several lines."""
+    text = _strip_comments(text)
+    rules = []
+    for m in re.finditer(r"\bprefix_rule\s*\(", text):
+        end = _balanced(text, m.end() - 1, "(", ")")
+        if end < 0:
+            continue
+        args = text[m.end():end - 1]
+        pm = re.search(r"\bpattern\s*=\s*\[", args)
+        pattern = None
+        if pm:
+            pend = _balanced(args, pm.end() - 1, "[", "]")
+            if pend > 0:
+                try:
+                    pattern = ast.literal_eval(args[pm.end() - 1:pend])
+                except (ValueError, SyntaxError):
+                    pattern = None
+        dm = re.search(r"\bdecision\s*=\s*[\"']([^\"']*)[\"']", args)
+        raw = " ".join(text[m.start():end].split())
+        rules.append({"pattern": pattern, "decision": dm.group(1) if dm else None,
+                      "raw": raw if len(raw) <= 160 else raw[:157] + "..."})
+    return rules
+
+
+def _names(token) -> list[str]:
+    """Normalised program names for one pattern token (a string or a list of alternatives)."""
+    alts = token if isinstance(token, list) else [token]
+    out = []
+    for a in alts:
+        if isinstance(a, str):
+            base = re.split(r"[\\/]", a)[-1].lower()
+            out.append(base[:-4] if base.endswith(".exe") else base)
+    return out
+
+
+def shell_bans(rules: list[dict]) -> tuple[list[str], list[str]]:
+    """(forbidden rules whose first token is a shell, forbidden rules with a shell as second token)."""
+    first, second = [], []
+    for r in rules:
+        pat = r["pattern"]
+        if r["decision"] != "forbidden" or not isinstance(pat, list) or not pat:
+            continue
+        if any(n in SHELLS for n in _names(pat[0])):
+            first.append(r["raw"])
+        elif len(pat) > 1 and any(n in SHELLS for n in _names(pat[1])):
+            second.append(r["raw"])
+    return first, second
+
+
+def allow_rules(rules: list[dict]) -> tuple[list[str], list[str]]:
+    """(all allow rules, allow rules that let an interpreter run arbitrary code)."""
+    every, risky = [], []
+    for r in rules:
+        if r["decision"] != "allow":
+            continue
+        every.append(r["raw"])
+        pat = r["pattern"]
+        if not isinstance(pat, list) or not pat:
+            continue
+        if any(n in INTERPRETERS for n in _names(pat[0])):
+            last = pat[-1] if isinstance(pat[-1], str) else ""
+            if len(pat) == 1 or last in INLINE_FLAGS:
+                risky.append(r["raw"])
+    return every, risky
+
+
+def execpolicy_decision(codex: str, rules_files: list[Path], cmd: list[str], resolve: bool = False) -> str:
+    """Decision codex execpolicy gives a command: 'forbidden', 'prompt', 'allow', 'none' or 'error:<msg>'."""
+    args = [codex, "execpolicy", "check"]
+    if resolve:
+        args.append("--resolve-host-executables")
+    for f in rules_files:
+        args += ["--rules", str(f)]
+    args += ["--", *cmd]
+    try:
+        res = subprocess.run(args, capture_output=True, text=True, timeout=30)
+        data = json.loads(res.stdout or "{}")
+    except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+        return f"error:{exc}"
+    if res.returncode != 0:
+        return f"error:exit {res.returncode}"
+    return data.get("decision") or "none"
+
+
+def execpolicy_probes(codex: str, rules_files: list[Path], forbidden: list[str]) -> list[str]:
+    """Failures from the must-block / must-allow / shell-wrapper probes (empty list when all pass)."""
+    fails = []
+    for cmd in MUST_BLOCK:
+        if cmd not in forbidden:
+            continue
+        got = execpolicy_decision(codex, rules_files, cmd.split())
+        if got != "forbidden":
+            fails.append(f"must-block `{cmd}` got {got}")
+    for cmd in MUST_ALLOW:
+        got = execpolicy_decision(codex, rules_files, cmd.split())
+        if got == "forbidden" or got.startswith("error"):
+            fails.append(f"must-allow `{cmd}` got {got}")
+    for cmd in SHELL_WRAPPERS:
+        got = execpolicy_decision(codex, rules_files, cmd, resolve=True)
+        if got == "forbidden" or got.startswith("error"):
+            fails.append(f"shell wrapper `{' '.join(cmd)}` got {got}")
+    return fails
+
+
+def verify_codex(rules_dir: Path, master: dict, ask: list[str], forbidden: list[str],
+                 which=shutil.which) -> list[str]:
+    """Print the Codex checks and return the list of failures."""
+    fails: list[str] = []
+    default = rules_dir / "default.rules"
+    text = default.read_text(encoding="utf-8") if default.is_file() else ""
+    state = codex_block_state(text, render_codex_block(master, ask))
+    print("CODEX block:", state)
+    if state != "match":
+        fails.append(f"codex block {state}")
+
+    rules_files = sorted(rules_dir.glob("*.rules")) if rules_dir.is_dir() else []
+    rules = []
+    for f in rules_files:
+        rules += parse_prefix_rules(f.read_text(encoding="utf-8"))
+    unparsed = [r["raw"] for r in rules if r["pattern"] is None or r["decision"] is None]
+    first, second = shell_bans(rules)
+    print("CODEX shell-ban:", "none" if not first else f"{len(first)} FOUND")
+    for raw in first:
+        print("  SHELL-BAN", raw)
+    for raw in second:
+        print("  REVIEW shell as second token:", raw)
+    for raw in unparsed:
+        print("  UNPARSED", raw)
+    if first:
+        fails.append(f"{len(first)} forbidden rule(s) ban a shell as a class")
+
+    every, risky = allow_rules(rules)
+    print(f"CODEX allow: {len(every)} rule(s), {len(risky)} whole-class interpreter allow(s)")
+    for raw in every:
+        print(("  RISKY-ALLOW " if raw in risky else "  allow ") + raw)
+
+    codex = which("codex")
+    if not codex:
+        print("CODEX execpolicy: skipped (codex command not found)")
+    elif not rules_files:
+        print("CODEX execpolicy: skipped (no rules files)")
+    else:
+        probe_fails = execpolicy_probes(codex, rules_files, forbidden)
+        print("CODEX execpolicy:", "pass" if not probe_fails else f"{len(probe_fails)} FAILED")
+        for f in probe_fails:
+            print("  PROBE", f)
+        fails += probe_fails
+    return fails
+
+
+def verify_claude(settings: Path, forbidden, wildcard, ask, paths) -> list[str]:
+    have_deny, have_ask = claude_state(settings)
     want_deny, want_ask = master_rules(forbidden, wildcard, ask, paths)
     missing_deny, extra_deny = drift(want_deny, have_deny)
     missing_ask, extra_ask = drift(want_ask, have_ask)
+    missing = missing_deny + missing_ask
+    print("CLAUDE drift:", missing or "none")
+    extra = extra_deny + extra_ask
+    if extra:
+        print("CLAUDE extra rules (not in master; --apply keeps them):", extra)
+    return [f"claude missing {len(missing)} rule(s)"] if missing else []
 
-    if args.apply:
-        b1 = backup(claude, backups)
-        apply_claude(claude, forbidden, wildcard, ask, paths)
-        print(f"APPLIED claude: {claude}  BACKUP={b1}")
-        b2 = backup(codex, backups)
-        apply_codex(codex, render_codex_block(master, ask))
-        print(f"APPLIED codex:  {codex}  BACKUP={b2}")
-        print("VERIFY codex with: codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- <cmd>")
+
+def run(sync_root: Path, home: Path, do_apply: bool, which=shutil.which,
+        backups: Path | None = None) -> int:
+    master = load_master(sync_root)
+    forbidden, wildcard, paths, ask = wanted(master)
+    claude_dir = home / ".claude"
+    codex_dir = Path(os.environ["CODEX_HOME"]) if os.environ.get("CODEX_HOME") and home == Path.home() \
+        else home / ".codex"
+    claude = claude_dir / "settings.json"
+    codex_rules = codex_dir / "rules"
+    backups = backups or sync_root / "backups"
+
+    print(f"MASTER forbidden={len(forbidden)} claude_wildcard={len(wildcard)} "
+          f"claude_paths={len(paths)} ask={len(ask)}")
+    claude_ok, claude_why = installed(claude_dir, "claude", which)
+    codex_ok, codex_why = installed(codex_dir, "codex", which)
+
+    if do_apply:
+        if claude_ok:
+            b1 = backup(claude, backups)
+            apply_claude(claude, forbidden, wildcard, ask, paths)
+            print(f"APPLIED claude: {claude}  BACKUP={b1}")
+        if codex_ok:
+            target = codex_rules / "default.rules"
+            try:
+                block_span(target.read_text(encoding="utf-8") if target.is_file() else "")
+            except MalformedBlock as exc:
+                print(f"REFUSED codex: {target} managed block MALFORMED ({exc}); fix the markers by hand")
+            else:
+                b2 = backup(target, backups)
+                apply_codex(target, render_codex_block(master, ask))
+                print(f"APPLIED codex:  {target}  BACKUP={b2}")
+        print("VERIFY after apply:")
+
+    fails: list[str] = []
+    if claude_ok:
+        fails += verify_claude(claude, forbidden, wildcard, ask, paths)
     else:
-        missing = missing_deny + missing_ask
-        print("CLAUDE drift:", missing or "none")
-        extra = extra_deny + extra_ask
-        if extra:
-            print("CLAUDE extra rules (not in master; --apply keeps them):", extra)
-        has_block = codex.is_file() and BLOCK_START in codex.read_text(encoding="utf-8")
-        print("CODEX block:", "present" if has_block else "MISSING")
+        print(f"CLAUDE skipped: not installed ({claude_why})")
+    if codex_ok:
+        fails += verify_codex(codex_rules, master, ask, forbidden, which)
+    else:
+        print(f"CODEX skipped: not installed ({codex_why})")
+    print("ANTIGRAVITY skipped: no deny list; its PreToolUse hook is covered in references/agent-guardrails.md")
+    if not do_apply:
         print("MODE verify-only; rerun with --apply to write")
+    print("GUARDRAILS_RESULT=" + ("ok" if not fails else f"FAIL ({len(fails)} issue(s))"))
+    return 0 if not fails else 1
 
-    print("ANTIGRAVITY skipped: no command-deny mechanism (see knowledge/prompt-defense-baseline.md)")
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Apply or verify the cross-agent guardrails (default: verify, read-only).")
+    ap.add_argument("--sync-root", required=True)
+    ap.add_argument("--apply", action="store_true", help="write changes, then run the same checks as verify")
+    ap.add_argument("--home", default=None,
+                    help="home folder that holds .claude and .codex (default: your home; use a temp folder to test)")
+    ap.add_argument("--backup-root", default=None, help="where --apply puts backups (default: <sync-root>/backups)")
+    args = ap.parse_args()
+    home = Path(args.home).expanduser() if args.home else Path.home()
+    backups = Path(args.backup_root).expanduser() if args.backup_root else None
+    sys.exit(run(Path(args.sync_root).expanduser(), home, args.apply, backups=backups))
 
 
 if __name__ == "__main__":
@@ -3013,13 +3355,25 @@ Reports:
   OVERRIDE     AGENTS.override.md files that silently replace Codex rules
   CODEX_DESKTOP  the Codex desktop permission menu choice; anything except
                `custom` replaces the approval and sandbox settings of config.toml
+  SKILL_DUP    (warning) project-level skills (.claude/skills, .agents/skills,
+               000_Agent/skills) that share a name with a global skill; names given
+               with --allow-skill-dup are reported as allowed
+  AGY_MCP_DUP  (warning) ~/.gemini/antigravity/mcp_config.json and
+               ~/.gemini/config/mcp_config.json both exist and differ
+  DRIVE_CONFLICTS (warning) cloud-sync conflict copies under the sync root, such as
+               "name 2.md" or "name (1).md" next to "name.md", or names containing
+               "conflict"; listed only, never deleted
 
 Master list: <SYNC_ROOT>/skills/cross-device-sync/assets/agent-mcp-parity.json
 Never writes anything. Output contains server names only, never URLs, args or env.
-Exit code is 0 unless --strict is given and a required item fails.
+Exit code is 0 unless --strict is given and a required item fails; warnings never fail.
 """
 from __future__ import annotations
-import argparse, json, os, sys
+import json
+import argparse
+import os
+import re
+import sys
 from pathlib import Path
 
 try:
@@ -3070,6 +3424,73 @@ def antigravity_servers() -> set[str] | None:
     return set(load_json(path).get("mcpServers", {}) or {})
 
 
+PROJECT_SKILL_DIRS = (".claude/skills", ".agents/skills", "000_Agent/skills")
+
+
+def _skill_names(folder: Path) -> set[str]:
+    if not folder.is_dir():
+        return set()
+    return {d.name for d in folder.iterdir() if not d.name.startswith(".") and (d / "SKILL.md").is_file()}
+
+
+def skill_duplicates(project_root: Path | None, sync_root: Path, allow: set[str]) -> tuple[list[str], list[str]]:
+    """(warnings, allowed) as '<dir>/<name>' for project skills that share a name with a global skill."""
+    if project_root is None:
+        return [], []
+    root, glob_root = project_root.resolve(), (sync_root / "skills").resolve()
+    global_names = _skill_names(glob_root)
+    warn, allowed = [], []
+    for rel in PROJECT_SKILL_DIRS:
+        folder = root / rel
+        if not folder.is_dir() or folder.resolve() == glob_root:
+            continue
+        for name in sorted(_skill_names(folder) & global_names):
+            (allowed if name in allow else warn).append(f"{rel}/{name}")
+    return warn, allowed
+
+
+def antigravity_mcp_mismatch() -> str:
+    """'none', 'same' or a short summary when the legacy AntiGravity MCP file differs from the global one."""
+    legacy = HOME / ".gemini" / "antigravity" / "mcp_config.json"
+    current = HOME / ".gemini" / "config" / "mcp_config.json"
+    if not (legacy.is_file() and current.is_file()):
+        return "none"
+    a, b = load_json(legacy), load_json(current)
+    if a == b:
+        return "same"
+    sa, sb = set(a.get("mcpServers", {}) or {}), set(b.get("mcpServers", {}) or {})
+    only_legacy, only_current = sorted(sa - sb), sorted(sb - sa)
+    detail = []
+    if only_legacy:
+        detail.append("only_in_antigravity_dir=" + ",".join(only_legacy))
+    if only_current:
+        detail.append("only_in_config_dir=" + ",".join(only_current))
+    return "differs " + (" ".join(detail) or "same_servers_different_settings")
+
+
+CONFLICT_RE = re.compile(r"^(?P<stem>.+?)(?: (?P<n>[2-9]|[1-9]\d)| \((?P<p>\d+)\))(?P<ext>\.[^./ ]+)?$")
+SKIP_ANYWHERE = {".git", "node_modules", "__pycache__", ".venv"}
+
+
+def drive_conflicts(sync_root: Path) -> list[str]:
+    """Relative paths that look like cloud-sync conflict copies. Read-only."""
+    found = []
+    for dirpath, dirnames, filenames in os.walk(sync_root):
+        here = Path(dirpath)
+        # backups/ holds intended copies; skip it at the top level only.
+        dirnames[:] = [d for d in dirnames
+                       if d not in SKIP_ANYWHERE and not (here == sync_root and d == "backups")]
+        names = set(dirnames) | set(filenames)
+        for name in sorted(names):
+            if "conflict" in name.lower():
+                found.append(str((here / name).relative_to(sync_root)))
+                continue
+            m = CONFLICT_RE.match(name)
+            if m and (m.group("stem") + (m.group("ext") or "")) in names:
+                found.append(str((here / name).relative_to(sync_root)))
+    return found
+
+
 def codex_desktop_mode(cfg: dict | None) -> tuple[str, bool]:
     """Return (mode, overrides_config) for the Codex desktop permission menu.
 
@@ -3102,10 +3523,13 @@ def override_files(project_root: Path | None) -> list[str]:
         found.append("CODEX_HOME/AGENTS.override.md")
     if project_root:
         here = project_root.resolve()
+        # Compare resolved paths: when HOME is a symlink, `here` is already resolved,
+        # so comparing with the raw HOME would never match and walk up to /.
+        home = HOME.resolve()
         for d in [here, *here.parents]:
             if (d / "AGENTS.override.md").is_file():
                 found.append(f"{d.name}/AGENTS.override.md")
-            if (d / ".git").exists() or d == HOME:
+            if (d / ".git").exists() or d == home:
                 break
     return found
 
@@ -3115,6 +3539,8 @@ def main() -> int:
     ap.add_argument("--sync-root", required=True)
     ap.add_argument("--project-root", default=os.getcwd())
     ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--allow-skill-dup", default="",
+                    help="comma-separated skill names whose project-level copy is intentional (reported, not warned)")
     args = ap.parse_args()
 
     master_path = Path(args.sync_root) / "skills" / "cross-device-sync" / "assets" / "agent-mcp-parity.json"
@@ -3161,6 +3587,18 @@ def main() -> int:
     mode, overrides_config = codex_desktop_mode(cfg)
     failed |= overrides_config
     print(f"CODEX_DESKTOP agent_mode={mode} overrides_config={'yes' if overrides_config else 'no'}")
+
+    allow = {s.strip() for s in args.allow_skill_dup.split(",") if s.strip()}
+    warn, allowed = skill_duplicates(Path(args.project_root) if args.project_root else None,
+                                     Path(args.sync_root), allow)
+    print(f"SKILL_DUP warn={','.join(warn) or 'none'} allowed={','.join(allowed) or 'none'}")
+
+    print(f"AGY_MCP_DUP {antigravity_mcp_mismatch()}")
+
+    conflicts = drive_conflicts(Path(args.sync_root))
+    print(f"DRIVE_CONFLICTS count={len(conflicts)}")
+    for rel in conflicts:
+        print(f"  CONFLICT {rel}")
 
     return 1 if (args.strict and failed) else 0
 
@@ -4990,6 +5428,18 @@ if [ ! -x "$bootstrap" ]; then
   exit 1
 fi
 
+# Show the last lines of a helper's raw output so a missing summary line can be
+# diagnosed. Callers use this instead of silently printing an empty summary.
+print_tail() {
+  printf '%s\n' "$1" | tail -n 5 | sed 's/^/  | /'
+}
+
+# grep exits 1 when nothing matches, which under `set -e` would end the whole
+# checkpoint without a word. Wrap every summary grep so "no match" is just empty.
+first_match() {
+  printf '%s\n' "$2" | grep -E "$1" | head -1 || true
+}
+
 run_prune_sweep() {
   [ "$phase" = "shutdown" ] || return 0
   if [ "$run_prune" -ne 1 ]; then
@@ -5002,7 +5452,12 @@ run_prune_sweep() {
     return 0
   fi
   prune_out="$(python3 "$prune_script" --sync-root "$sync_root" --days "$prune_days" --apply 2>&1 || true)"
-  prune_summary="$(printf '%s' "$prune_out" | grep -E '^PRUNED=' | head -1)"
+  prune_summary="$(first_match '^PRUNED=' "$prune_out")"
+  if [ -z "$prune_summary" ]; then
+    printf 'PRUNE=no-summary\n'
+    print_tail "$prune_out"
+    return 0
+  fi
   printf 'PRUNE %s\n' "$prune_summary"
   pending_count="$(printf '%s' "$prune_summary" | sed -n 's/.*PENDING=\([0-9]*\).*/\1/p')"
   if [ -n "$pending_count" ] && [ "$pending_count" -gt 0 ] 2>/dev/null; then
@@ -5024,11 +5479,38 @@ run_unarchived_scan() {
     return 0
   fi
   scan_out="$(python3 "$scan_script" --sync-root "$sync_root" --hours "$scan_hours" 2>&1 || true)"
-  printf '%s\n' "$scan_out" | grep -E '^UNARCHIVED=' | head -1
+  scan_summary="$(first_match '^UNARCHIVED=' "$scan_out")"
+  if [ -z "$scan_summary" ]; then
+    printf 'UNARCHIVED=no-summary\n'
+    print_tail "$scan_out"
+    return 0
+  fi
+  printf '%s\n' "$scan_summary"
   scan_count="$(printf '%s' "$scan_out" | sed -n 's/^UNARCHIVED=\([0-9]*\).*/\1/p' | head -1)"
   if [ -n "$scan_count" ] && [ "$scan_count" -gt 0 ] 2>/dev/null; then
     printf '%s\n' "$scan_out" | sed -n '2,$p'
   fi
+}
+
+# One guardrails check for every exit path. apply-agent-guardrails.py always ends
+# a completed run with GUARDRAILS_RESULT=; without it the run failed early (for
+# example `ERROR master not found`), so print that error instead of an empty line.
+run_guardrails() {
+  guardrails_script="$sync_root/skills/cross-device-sync/scripts/apply-agent-guardrails.py"
+  if [ ! -f "$guardrails_script" ]; then
+    printf 'GUARDRAILS=script-missing\n'
+    return 0
+  fi
+  guardrails_out="$(python3 "$guardrails_script" --sync-root "$sync_root" 2>&1 || true)"
+  if [ -z "$(first_match '^GUARDRAILS_RESULT=' "$guardrails_out")" ]; then
+    printf 'GUARDRAILS=error\n'
+    print_tail "$guardrails_out"
+    return 0
+  fi
+  guardrails_lines="$(printf '%s\n' "$guardrails_out" \
+    | grep -E '^CLAUDE (drift|skipped):|^CODEX (block|shell-ban|execpolicy|skipped):|^GUARDRAILS_RESULT=' \
+    | tr '\n' ' ' || true)"
+  printf 'GUARDRAILS %s\n' "${guardrails_lines% }"
 }
 
 run_agent_parity() {
@@ -5061,14 +5543,8 @@ fi
 if [ "$phase" != "startup" ] || [ "$run_update" -ne 1 ]; then
   printf 'CHEZMOI_UPDATE=not-requested\n'
   printf 'CHEZMOI_ADD=not-needed-for-existing-templates\n'
-guardrails_script="$sync_root/skills/cross-device-sync/scripts/apply-agent-guardrails.py"
-if [ -f "$guardrails_script" ]; then
-  guardrails_out="$(python3 "$guardrails_script" --sync-root "$sync_root" 2>&1 || true)"
-  printf 'GUARDRAILS %s\n' "$(printf '%s' "$guardrails_out" | grep -E '^CLAUDE drift:|^CODEX block:' | tr '\n' ' ')"
-else
-  printf 'GUARDRAILS=script-missing\n'
-fi
-run_agent_parity
+  run_guardrails
+  run_agent_parity
   run_prune_sweep
   run_unarchived_scan
   exit 0
@@ -5077,14 +5553,8 @@ fi
 skip_update() {
   printf 'CHEZMOI_UPDATE=skipped:%s\n' "$1"
   printf 'CHEZMOI_ADD=not-needed-for-existing-templates\n'
-guardrails_script="$sync_root/skills/cross-device-sync/scripts/apply-agent-guardrails.py"
-if [ -f "$guardrails_script" ]; then
-  guardrails_out="$(python3 "$guardrails_script" --sync-root "$sync_root" 2>&1 || true)"
-  printf 'GUARDRAILS %s\n' "$(printf '%s' "$guardrails_out" | grep -E '^CLAUDE drift:|^CODEX block:' | tr '\n' ' ')"
-else
-  printf 'GUARDRAILS=script-missing\n'
-fi
-run_agent_parity
+  run_guardrails
+  run_agent_parity
   exit 0
 }
 
@@ -5135,7 +5605,12 @@ for target in "${entrypoints[@]}"; do
 done
 
 printf 'CHEZMOI_UPDATE=running\n'
-chezmoi --source "$source_dir" update
+if ! chezmoi --source "$source_dir" update; then
+  printf 'CHEZMOI_UPDATE=failed\n'
+  printf 'BACKUP=%s\n' "$backup_dir"
+  printf 'RESTORE entrypoints saved before the update are in BACKUP (file names use _ for /); review chezmoi status, then copy the needed ones back by hand\n'
+  exit 1
+fi
 
 "$bootstrap" \
   --sync-root "$sync_root" \
@@ -5153,13 +5628,7 @@ fi
 printf 'CHEZMOI_UPDATE=complete\n'
 printf 'BACKUP=%s\n' "$backup_dir"
 printf 'CHEZMOI_ADD=not-needed-for-existing-templates\n'
-guardrails_script="$sync_root/skills/cross-device-sync/scripts/apply-agent-guardrails.py"
-if [ -f "$guardrails_script" ]; then
-  guardrails_out="$(python3 "$guardrails_script" --sync-root "$sync_root" 2>&1 || true)"
-  printf 'GUARDRAILS %s\n' "$(printf '%s' "$guardrails_out" | grep -E '^CLAUDE drift:|^CODEX block:' | tr '\n' ' ')"
-else
-  printf 'GUARDRAILS=script-missing\n'
-fi
+run_guardrails
 run_agent_parity
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_SCRIPTS_SESSION_SYNC_CHECKPOINT_SH_29BFBFC51C
 chmod +x "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/session-sync-checkpoint.sh"
@@ -5167,12 +5636,15 @@ chmod +x "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/session-sync-checkpoint
 # cross-device-sync/tests/test_apply_agent_guardrails.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_apply_agent_guardrails.py")"
 cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_apply_agent_guardrails.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_APPLY_AGENT_GUARDRAILS_PY_3359F05531'
-"""Tests for scripts/apply-agent-guardrails.py (path rules and backups)."""
+"""Tests for scripts/apply-agent-guardrails.py (path rules, backups, Codex checks, installed-only apply)."""
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
+import shutil
 import tempfile
 import time
 import unittest
@@ -5289,9 +5761,614 @@ class MasterFileTests(unittest.TestCase):
             self.assertTrue(rule.startswith("Read(//**/") and rule.endswith(")"), rule)
 
 
+FULL_MASTER = {
+    "forbidden": {"_comment": "x", "sudo": ["sudo"],
+                  "git_history": ["git push --force", "git reset --hard"]},
+    "forbidden_claude_wildcard": {"_comment": "x"},
+    "forbidden_claude_paths": {"_comment": "x"},
+    "ask": {"_comment": "x", "git_publish": []},
+}
+
+
+def _no_cmd(_name):
+    return None
+
+
+def _sync_root(tmp: Path, master: dict) -> Path:
+    root = tmp / "sync"
+    assets = root / "skills" / "cross-device-sync" / "assets"
+    assets.mkdir(parents=True)
+    (assets / "agent-guardrails.json").write_text(json.dumps(master), encoding="utf-8")
+    return root
+
+
+def _run(*args, **kw) -> tuple[int, str]:
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = mod.run(*args, **kw)
+    return code, buf.getvalue()
+
+
+class ParseRulesTests(unittest.TestCase):
+    SAMPLE = """# comment with prefix_rule(pattern=["bash"], decision="forbidden")
+prefix_rule(pattern=["git", "status"], decision="allow")
+prefix_rule(pattern = [["powershell", "pwsh"]], decision = "forbidden")
+prefix_rule(
+    pattern = [
+        "/bin/zsh",
+        "-lc",
+    ],
+    decision = "forbidden",
+    justification = "has a # inside the string",
+)
+prefix_rule(pattern=["sudo", "bash"], decision="forbidden")
+prefix_rule(pattern=["perl", "-0pi", "-e"], decision="allow")
+prefix_rule(pattern=["python3"], decision="allow")
+prefix_rule(pattern=["/bin/zsh", "-lc", "make test"], decision="allow")
+"""
+
+    def test_spaces_and_line_breaks_are_parsed(self):
+        rules = mod.parse_prefix_rules(self.SAMPLE)
+        self.assertEqual(len(rules), 7)  # the commented-out rule is ignored
+        self.assertEqual(rules[1]["pattern"], [["powershell", "pwsh"]])
+        self.assertEqual(rules[2]["pattern"], ["/bin/zsh", "-lc"])
+        self.assertEqual(rules[2]["decision"], "forbidden")
+
+    def test_shell_bans_found_in_every_layout(self):
+        first, second = mod.shell_bans(mod.parse_prefix_rules(self.SAMPLE))
+        self.assertEqual(len(first), 2)
+        self.assertTrue(any("powershell" in r for r in first))
+        self.assertTrue(any("/bin/zsh" in r for r in first))
+        self.assertEqual(len(second), 1)
+        self.assertIn('"sudo", "bash"', second[0])
+
+    def test_allow_rules_listed_and_interpreter_classes_flagged(self):
+        every, risky = mod.allow_rules(mod.parse_prefix_rules(self.SAMPLE))
+        self.assertEqual(len(every), 4)
+        self.assertEqual(len(risky), 2)
+        self.assertTrue(any("perl" in r for r in risky))
+        self.assertTrue(any('"python3"]' in r for r in risky))
+        self.assertFalse(any("make test" in r for r in risky))
+
+    def test_clean_generated_block_has_no_shell_ban(self):
+        block = mod.render_codex_block(FULL_MASTER, [])
+        self.assertEqual(mod.shell_bans(mod.parse_prefix_rules(block)), ([], []))
+
+
+class BlockStateTests(unittest.TestCase):
+    def test_match_differs_missing(self):
+        block = mod.render_codex_block(FULL_MASTER, [])
+        self.assertEqual(mod.codex_block_state("x\n\n" + block + "y\n", block), "match")
+        edited = block.replace('"git", "reset", "--hard"', '"git", "reset", "--soft"')
+        self.assertEqual(mod.codex_block_state(edited, block), "DIFFERS")
+        self.assertEqual(mod.codex_block_state("prefix_rule(pattern=[\"x\"], decision=\"allow\")\n", block),
+                         "MISSING")
+
+
+class InstalledOnlyTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.sync = _sync_root(self.tmp, FULL_MASTER)
+        self.home = self.tmp / "home"
+        self.home.mkdir()
+        self.backups = self.tmp / "backups"
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_installed_by_folder_or_command(self):
+        self.assertFalse(mod.installed(self.home / ".codex", "codex", _no_cmd)[0])
+        self.assertTrue(mod.installed(self.home / ".codex", "codex", lambda n: "/x/codex")[0])
+        (self.home / ".codex").mkdir()
+        self.assertTrue(mod.installed(self.home / ".codex", "codex", _no_cmd)[0])
+
+    def test_apply_skips_agents_that_are_not_installed(self):
+        (self.home / ".claude").mkdir()
+        code, out = _run(self.sync, self.home, True, _no_cmd, backups=self.backups)
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.home / ".claude" / "settings.json").is_file())
+        self.assertFalse((self.home / ".codex").exists())
+        self.assertIn("CODEX skipped: not installed", out)
+        self.assertIn("GUARDRAILS_RESULT=ok", out)
+
+    def test_apply_then_verify_passes_and_hand_edit_fails(self):
+        (self.home / ".codex").mkdir()
+        code, out = _run(self.sync, self.home, True, _no_cmd, backups=self.backups)
+        self.assertEqual(code, 0, out)
+        self.assertIn("CODEX block: match", out)
+        self.assertIn("CODEX execpolicy: skipped", out)
+        self.assertFalse((self.home / ".claude").exists())
+        rules = self.home / ".codex" / "rules" / "default.rules"
+        rules.write_text(rules.read_text(encoding="utf-8").replace('"git", "reset", "--hard"', '"git", "reset", "--soft"'),
+                         encoding="utf-8")
+        code, out = _run(self.sync, self.home, False, _no_cmd)
+        self.assertEqual(code, 1)
+        self.assertIn("CODEX block: DIFFERS", out)
+
+    def test_verify_fails_on_shell_ban_outside_block(self):
+        (self.home / ".codex").mkdir()
+        _run(self.sync, self.home, True, _no_cmd, backups=self.backups)
+        extra = self.home / ".codex" / "rules" / "extra.rules"
+        extra.write_text('prefix_rule(\n  pattern = ["bash", "-lc"],\n  decision = "forbidden",\n)\n', encoding="utf-8")
+        code, out = _run(self.sync, self.home, False, _no_cmd)
+        self.assertEqual(code, 1)
+        self.assertIn("CODEX shell-ban: 1 FOUND", out)
+
+    def test_missing_claude_rule_fails_verify(self):
+        (self.home / ".claude").mkdir()
+        (self.home / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+        code, out = _run(self.sync, self.home, False, _no_cmd)
+        self.assertEqual(code, 1)
+        self.assertIn("Bash(sudo:*)", out)
+
+
+@unittest.skipUnless(shutil.which("codex"), "codex command not installed")
+class CodexExecpolicyTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.codex = shutil.which("codex")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _rules(self, text: str) -> list[Path]:
+        p = self.tmp / "t.rules"
+        p.write_text(text, encoding="utf-8")
+        return [p]
+
+    def test_generated_block_passes_probes(self):
+        files = self._rules(mod.render_codex_block(FULL_MASTER, []))
+        self.assertEqual(mod.execpolicy_probes(self.codex, files, mod.wanted(FULL_MASTER)[0]), [])
+
+    def test_missing_rule_and_shell_ban_are_caught(self):
+        files = self._rules('prefix_rule(pattern=["sudo"], decision="forbidden")\n'
+                            'prefix_rule(pattern=[["zsh", "sh"]], decision="forbidden")\n')
+        fails = mod.execpolicy_probes(self.codex, files, ["git push --force"])
+        self.assertTrue(any("must-block `git push --force`" in f for f in fails), fails)
+        self.assertTrue(any("/bin/zsh -lc ls" in f for f in fails), fails)
+        self.assertTrue(any("sh -c ls" in f for f in fails), fails)
+        self.assertFalse(any("bash" in f for f in fails), fails)
+
+    def test_overbroad_forbid_breaks_must_allow(self):
+        files = self._rules('prefix_rule(pattern=["git"], decision="forbidden")\n')
+        fails = mod.execpolicy_probes(self.codex, files, [])
+        self.assertTrue(any("must-allow `git status`" in f for f in fails), fails)
+
+
+class SameSecondBackupTests(unittest.TestCase):
+    """C8: two backups within the same second must not overwrite the first one."""
+
+    def test_second_backup_in_same_second_gets_a_new_name(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        fixed = mod.datetime.datetime(2026, 1, 2, 3, 4, 5)
+
+        class FrozenDatetime(mod.datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return fixed
+
+        old = mod.datetime.datetime
+        mod.datetime.datetime = FrozenDatetime
+        try:
+            src = tmp / "settings.json"
+            src.write_text("original", encoding="utf-8")
+            first = mod.backup(src, tmp / "backups")
+            src.write_text("changed", encoding="utf-8")
+            second = mod.backup(src, tmp / "backups")
+            third = mod.backup(src, tmp / "backups")
+        finally:
+            mod.datetime.datetime = old
+        self.assertEqual(len({first, second, third}), 3)
+        self.assertEqual(first.read_text(encoding="utf-8"), "original")
+        self.assertEqual(second.read_text(encoding="utf-8"), "changed")
+
+
+class MalformedBlockTests(unittest.TestCase):
+    """C19: the managed block markers must appear once each, START before END."""
+
+    def setUp(self):
+        self.block = mod.render_codex_block(FULL_MASTER, [])
+
+    def test_two_blocks_are_malformed_not_match(self):
+        text = self.block + "\n" + self.block.replace('"--hard"', '"--soft"')
+        self.assertEqual(mod.codex_block_state(text, self.block), "MALFORMED")
+
+    def test_end_before_start_is_malformed_not_an_exception(self):
+        text = mod.BLOCK_END + "\nx\n" + mod.BLOCK_START + "\n"
+        self.assertEqual(mod.codex_block_state(text, self.block), "MALFORMED")
+
+    def test_start_without_end_is_malformed(self):
+        self.assertEqual(mod.codex_block_state(mod.BLOCK_START + "\nx\n", self.block), "MALFORMED")
+
+    def test_apply_codex_refuses_malformed_file(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        target = tmp / "default.rules"
+        bad = mod.BLOCK_END + "\nkeep\n" + mod.BLOCK_START + "\n"
+        target.write_text(bad, encoding="utf-8")
+        with self.assertRaises(mod.MalformedBlock):
+            mod.apply_codex(target, self.block)
+        self.assertEqual(target.read_text(encoding="utf-8"), bad)
+
+    def test_run_apply_reports_malformed_and_exits_non_zero(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        sync = _sync_root(tmp, FULL_MASTER)
+        home = tmp / "home"
+        rules = home / ".codex" / "rules"
+        rules.mkdir(parents=True)
+        bad = self.block + self.block
+        (rules / "default.rules").write_text(bad, encoding="utf-8")
+        code, out = _run(sync, home, True, _no_cmd, backups=tmp / "backups")
+        self.assertEqual(code, 1, out)
+        self.assertIn("CODEX block: MALFORMED", out)
+        self.assertIn("REFUSED", out)
+        self.assertEqual((rules / "default.rules").read_text(encoding="utf-8"), bad)
+
+
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_APPLY_AGENT_GUARDRAILS_PY_3359F05531
+
+# cross-device-sync/tests/test_audit_agent_parity.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_audit_agent_parity.py")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_audit_agent_parity.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_AUDIT_AGENT_PARITY_PY_657357290C'
+"""Tests for scripts/audit-agent-parity.py (project skill duplicates, AntiGravity MCP files, Drive conflict copies)."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "audit-agent-parity.py"
+spec = importlib.util.spec_from_file_location("audit_agent_parity", SCRIPT)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+
+def _skill(folder: Path, name: str) -> None:
+    (folder / name).mkdir(parents=True)
+    (folder / name / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.sync = self.tmp / "sync"
+        (self.sync / "skills").mkdir(parents=True)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+
+class SkillDupTests(Base):
+    def test_same_name_in_project_dirs_is_warned_and_allow_list_respected(self):
+        for name in ("alpha", "beta"):
+            _skill(self.sync / "skills", name)
+        project = self.tmp / "proj"
+        _skill(project / ".claude" / "skills", "alpha")
+        _skill(project / ".agents" / "skills", "beta")
+        _skill(project / "000_Agent" / "skills", "local-only")
+        (project / ".claude" / "skills" / "no-skill-md").mkdir()
+        warn, allowed = mod.skill_duplicates(project, self.sync, set())
+        self.assertEqual(warn, [".claude/skills/alpha", ".agents/skills/beta"])
+        self.assertEqual(allowed, [])
+        warn, allowed = mod.skill_duplicates(project, self.sync, {"alpha"})
+        self.assertEqual(warn, [".agents/skills/beta"])
+        self.assertEqual(allowed, [".claude/skills/alpha"])
+
+    def test_project_dir_that_is_the_global_folder_is_ignored(self):
+        _skill(self.sync / "skills", "alpha")
+        project = self.tmp / "proj"
+        (project / ".claude").mkdir(parents=True)
+        (project / ".claude" / "skills").symlink_to(self.sync / "skills")
+        self.assertEqual(mod.skill_duplicates(project, self.sync, set()), ([], []))
+
+    def test_no_project_root(self):
+        self.assertEqual(mod.skill_duplicates(None, self.sync, set()), ([], []))
+
+
+class AntigravityMcpTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.old_home = mod.HOME
+        mod.HOME = self.tmp / "home"
+        (mod.HOME / ".gemini" / "config").mkdir(parents=True)
+        (mod.HOME / ".gemini" / "antigravity").mkdir(parents=True)
+
+    def tearDown(self):
+        mod.HOME = self.old_home
+        super().tearDown()
+
+    def _write(self, sub: str, servers: dict) -> None:
+        (mod.HOME / ".gemini" / sub / "mcp_config.json").write_text(json.dumps({"mcpServers": servers}),
+                                                                   encoding="utf-8")
+
+    def test_only_one_file_is_none(self):
+        self._write("config", {"a": {}})
+        self.assertEqual(mod.antigravity_mcp_mismatch(), "none")
+
+    def test_same_content(self):
+        self._write("config", {"a": {"command": "x"}})
+        self._write("antigravity", {"a": {"command": "x"}})
+        self.assertEqual(mod.antigravity_mcp_mismatch(), "same")
+
+    def test_different_servers_reported_by_name(self):
+        self._write("config", {"a": {}, "b": {}})
+        self._write("antigravity", {"a": {}, "c": {}})
+        self.assertEqual(mod.antigravity_mcp_mismatch(),
+                         "differs only_in_antigravity_dir=c only_in_config_dir=b")
+
+    def test_same_servers_different_settings(self):
+        self._write("config", {"a": {"command": "x"}})
+        self._write("antigravity", {"a": {"command": "y"}})
+        self.assertEqual(mod.antigravity_mcp_mismatch(), "differs same_servers_different_settings")
+
+
+class DriveConflictTests(Base):
+    def test_conflict_copies_listed_and_lookalikes_ignored(self):
+        k = self.sync / "knowledge"
+        k.mkdir()
+        for name in ("notes.md", "notes 2.md", "plan.md", "plan (1).md", "Part 2.md",
+                     "report (conflicted copy).md", "chapter 3.md"):
+            (k / name).write_text("x", encoding="utf-8")
+        (self.sync / "skills" / "demo").mkdir()
+        (self.sync / "skills" / "demo 2").mkdir()
+        (self.sync / "backups").mkdir()
+        (self.sync / "backups" / "a.md").write_text("x", encoding="utf-8")
+        (self.sync / "backups" / "a 2.md").write_text("x", encoding="utf-8")
+        found = mod.drive_conflicts(self.sync)
+        self.assertEqual(sorted(found), sorted(["knowledge/notes 2.md", "knowledge/plan (1).md",
+                                                "knowledge/report (conflicted copy).md", "skills/demo 2"]))
+
+    def test_scan_is_read_only(self):
+        (self.sync / "a.md").write_text("x", encoding="utf-8")
+        (self.sync / "a 2.md").write_text("y", encoding="utf-8")
+        mod.drive_conflicts(self.sync)
+        self.assertTrue((self.sync / "a 2.md").is_file())
+
+
+class OverrideWalkTests(Base):
+    """C21: the upward search must stop at HOME even when HOME is a symlink."""
+
+    def setUp(self):
+        super().setUp()
+        self.old_home = mod.HOME
+        real = self.tmp / "realhome"
+        real.mkdir()
+        link = self.tmp / "linkhome"
+        link.symlink_to(real)
+        mod.HOME = link
+        (link / "proj").mkdir()
+        (self.tmp / "AGENTS.override.md").write_text("above home\n", encoding="utf-8")
+
+    def tearDown(self):
+        mod.HOME = self.old_home
+        super().tearDown()
+
+    def test_file_above_symlinked_home_is_not_reported(self):
+        found = [f for f in mod.override_files(mod.HOME / "proj") if not f.startswith("CODEX_HOME/")]
+        self.assertEqual(found, [])
+
+    def test_file_inside_home_is_reported(self):
+        (mod.HOME / "AGENTS.override.md").write_text("x\n", encoding="utf-8")
+        found = [f for f in mod.override_files(mod.HOME / "proj") if not f.startswith("CODEX_HOME/")]
+        self.assertEqual(found, ["realhome/AGENTS.override.md"])
+
+
+class StrictExitCodeTests(Base):
+    """C20: --strict turns a failed required item into exit code 1; without it the exit is 0."""
+
+    def setUp(self):
+        super().setUp()
+        self.home = self.tmp / "home"
+        self.home.mkdir()
+        self.project = self.tmp / "proj"
+        (self.project / ".git").mkdir(parents=True)
+        assets = self.sync / "skills" / "cross-device-sync" / "assets"
+        assets.mkdir(parents=True)
+        (assets / "agent-mcp-parity.json").write_text(
+            json.dumps({"required_everywhere": ["needed"], "duplicate_codex_plugins": {}}), encoding="utf-8")
+
+    def _run(self, *extra: str) -> subprocess.CompletedProcess:
+        env = {k: v for k, v in os.environ.items() if k != "CODEX_HOME"}
+        env["HOME"] = str(self.home)
+        return subprocess.run([sys.executable, str(SCRIPT), "--sync-root", str(self.sync),
+                               "--project-root", str(self.project), *extra],
+                              env=env, capture_output=True, text=True, timeout=60)
+
+    def _configure_all_agents(self) -> None:
+        (self.home / ".claude.json").write_text(json.dumps({"mcpServers": {"needed": {}}}), encoding="utf-8")
+        (self.home / ".codex").mkdir()
+        (self.home / ".codex" / "config.toml").write_text("[mcp_servers.needed]\ncommand = \"x\"\n",
+                                                          encoding="utf-8")
+        (self.home / ".gemini" / "config").mkdir(parents=True)
+        (self.home / ".gemini" / "config" / "mcp_config.json").write_text(
+            json.dumps({"mcpServers": {"needed": {}}}), encoding="utf-8")
+
+    def test_missing_required_mcp_fails_only_with_strict(self):
+        plain = self._run()
+        self.assertEqual(plain.returncode, 0, plain.stdout + plain.stderr)
+        self.assertIn("required_missing=claude:config-unreadable", plain.stdout)
+        strict = self._run("--strict")
+        self.assertEqual(strict.returncode, 1, strict.stdout + strict.stderr)
+
+    @unittest.skipIf(mod.tomllib is None, "tomllib needs Python 3.11+")
+    def test_all_required_present_passes_strict(self):
+        self._configure_all_agents()
+        res = self._run("--strict")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("MCP_PARITY required_missing=none", res.stdout)
+
+    def test_missing_master_fails_with_strict(self):
+        (self.sync / "skills" / "cross-device-sync" / "assets" / "agent-mcp-parity.json").unlink()
+        self.assertEqual(self._run().returncode, 0)
+        res = self._run("--strict")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("MCP_PARITY=master-missing", res.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_AUDIT_AGENT_PARITY_PY_657357290C
+
+# cross-device-sync/tests/test_session_sync_checkpoint.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_session_sync_checkpoint.py")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_session_sync_checkpoint.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_SESSION_SYNC_CHECKPOINT_PY_EF348E5A46'
+"""Tests for scripts/session-sync-checkpoint.sh error paths.
+
+Every run uses a throwaway sync root, a throwaway HOME and a stub `chezmoi` on PATH, so the
+real home folder and the real chezmoi source are never touched. Helper scripts that the
+checkpoint calls from <sync-root>/skills/cross-device-sync/scripts/ are replaced by stubs that
+misbehave on purpose.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "session-sync-checkpoint.sh"
+
+CHEZMOI_STUB = """#!/bin/sh
+# Test stub: `status` is clean, `update` fails when CHEZMOI_STUB_UPDATE_FAIL=1.
+for a in "$@"; do
+  if [ "$a" = update ] && [ "${CHEZMOI_STUB_UPDATE_FAIL:-0}" = 1 ]; then
+    echo "stub: update failed" >&2
+    exit 7
+  fi
+done
+exit 0
+"""
+
+
+class CheckpointBase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.home = self.tmp / "home"
+        self.home.mkdir()
+        self.sync = self.tmp / "sync"
+        self.helpers = self.sync / "skills" / "cross-device-sync" / "scripts"
+        self.helpers.mkdir(parents=True)
+        (self.sync / "core-rules.md").write_text("x\n", encoding="utf-8")
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        (self.bin / "chezmoi").write_text(CHEZMOI_STUB, encoding="utf-8")
+        (self.bin / "chezmoi").chmod(0o755)
+        (self.bin / "python3").symlink_to(sys.executable)
+        self.stub("audit-agent-parity.py", 'print("MCP_PARITY stub")\n')
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def stub(self, name: str, body: str) -> None:
+        (self.helpers / name).write_text(body, encoding="utf-8")
+
+    def run_checkpoint(self, *args: str, extra_env: dict | None = None) -> subprocess.CompletedProcess:
+        env = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin", "LANG": "C.UTF-8"}
+        env.update(extra_env or {})
+        return subprocess.run(["bash", str(SCRIPT), "--sync-root", str(self.sync), *args],
+                              cwd=self.tmp, env=env, capture_output=True, text=True, timeout=120)
+
+
+class SummaryMissingTests(CheckpointBase):
+    """C2: a helper that prints no summary line must not end the checkpoint silently."""
+
+    def test_prune_without_summary_reports_no_summary_and_keeps_going(self):
+        self.stub("prune-session-artifacts.py", 'print("first line")\nprint("prune exploded")\nraise SystemExit(3)\n')
+        self.stub("scan-unarchived-artifacts.py", 'print("UNARCHIVED=0")\n')
+        self.stub("apply-agent-guardrails.py", 'print("GUARDRAILS_RESULT=ok")\n')
+        res = self.run_checkpoint("--phase", "shutdown")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("PRUNE=no-summary", res.stdout)
+        self.assertIn("prune exploded", res.stdout)
+        self.assertIn("UNARCHIVED=0", res.stdout)
+
+    def test_scan_without_summary_reports_no_summary(self):
+        self.stub("prune-session-artifacts.py", 'print("PRUNED=0 PENDING=0")\n')
+        self.stub("scan-unarchived-artifacts.py", 'print("Traceback: scan broke")\nraise SystemExit(1)\n')
+        self.stub("apply-agent-guardrails.py", 'print("GUARDRAILS_RESULT=ok")\n')
+        res = self.run_checkpoint("--phase", "shutdown")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("PRUNE PRUNED=0 PENDING=0", res.stdout)
+        self.assertIn("UNARCHIVED=no-summary", res.stdout)
+        self.assertIn("scan broke", res.stdout)
+
+
+class GuardrailsErrorTests(CheckpointBase):
+    """C3: a guardrails run that never reaches GUARDRAILS_RESULT= is reported as an error."""
+
+    def setUp(self):
+        super().setUp()
+        self.stub("prune-session-artifacts.py", 'print("PRUNED=0 PENDING=0")\n')
+        self.stub("scan-unarchived-artifacts.py", 'print("UNARCHIVED=0")\n')
+
+    def test_error_output_is_shown_instead_of_empty_line(self):
+        self.stub("apply-agent-guardrails.py", 'print("ERROR master not found: x")\nraise SystemExit(1)\n')
+        res = self.run_checkpoint("--phase", "shutdown")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("GUARDRAILS=error", res.stdout)
+        self.assertIn("ERROR master not found", res.stdout)
+        self.assertNotIn("GUARDRAILS \n", res.stdout)
+
+    def test_normal_result_still_summarised(self):
+        self.stub("apply-agent-guardrails.py",
+                  'print("CLAUDE drift: none")\nprint("CODEX block: match")\nprint("GUARDRAILS_RESULT=ok")\n')
+        res = self.run_checkpoint("--phase", "shutdown")
+        self.assertIn("GUARDRAILS CLAUDE drift: none CODEX block: match GUARDRAILS_RESULT=ok\n", res.stdout)
+
+    def test_startup_skip_path_uses_the_same_check(self):
+        self.stub("apply-agent-guardrails.py", 'print("ERROR boom")\nraise SystemExit(1)\n')
+        res = self.run_checkpoint("--phase", "startup", "--update", "--source", str(self.tmp / "no-source"))
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("CHEZMOI_UPDATE=skipped:no-git-source", res.stdout)
+        self.assertIn("GUARDRAILS=error", res.stdout)
+        self.assertIn("ERROR boom", res.stdout)
+
+
+class UpdateFailureTests(CheckpointBase):
+    """C22: a failing chezmoi update must still say where the entrypoint backup is."""
+
+    def _source_repo(self) -> Path:
+        src = self.tmp / "source"
+        src.mkdir()
+        git = ["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        env = {"HOME": str(self.home), "PATH": "/usr/bin:/bin"}
+        subprocess.run(["git", "init", "-q", str(src)], check=True, env=env)
+        (src / "dot_x").write_text("x\n", encoding="utf-8")
+        subprocess.run(git + ["add", "dot_x"], check=True, env=env)
+        subprocess.run(git + ["commit", "-q", "-m", "init"], check=True, env=env)
+        subprocess.run(git + ["remote", "add", "origin", str(self.tmp / "nowhere.git")], check=True, env=env)
+        return src
+
+    def test_update_failure_prints_backup_and_restore_hint(self):
+        src = self._source_repo()
+        (self.home / ".zshenv").write_text("# fake\n", encoding="utf-8")
+        res = self.run_checkpoint("--phase", "startup", "--update", "--source", str(src),
+                                  "--backup-root", str(self.tmp / "backups"),
+                                  extra_env={"CHEZMOI_STUB_UPDATE_FAIL": "1"})
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("CHEZMOI_UPDATE=failed", res.stdout)
+        self.assertIn("BACKUP=" + str(self.tmp / "backups"), res.stdout + res.stderr)
+        self.assertIn("RESTORE", res.stdout + res.stderr)
+        backups = list((self.tmp / "backups").glob("agent-sync-backup-*/session-startup/.zshenv"))
+        self.assertEqual(len(backups), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_SESSION_SYNC_CHECKPOINT_PY_EF348E5A46
 
 test -f "{{SYNC_ROOT}}/skills/cross-device-sync/SKILL.md" && echo "cross-device-sync installed for Codex, Claude, and AntiGravity"
 ````

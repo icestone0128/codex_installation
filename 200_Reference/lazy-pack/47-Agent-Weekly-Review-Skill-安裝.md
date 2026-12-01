@@ -115,8 +115,8 @@ name: agent-weekly-review
 description: "觸發：跑週報、每週復盤、這週做了什麼、盤點 AI 協作。數數字、分區，最多 3 件待拍板。"
 metadata:
   short-description: Weekly agent collaboration review
-  version: 0.3.0
-  last-updated: 2026-10-31
+  version: 0.3.2
+  last-updated: 2026-12-02
 ---
 
 # Agent Weekly Review
@@ -167,7 +167,7 @@ metadata:
      --transcripts
    ```
 
-   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小，以及 `~/.claude/settings.json` 的 `autoMemoryEnabled`／`autoMemoryDirectory`。`--transcripts` 另外讀本機的 Claude Code 與 Codex session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過，AntiGravity 的紀錄格式不公開，不讀。
+   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小，以及 `~/.claude/settings.json` 的 `autoMemoryEnabled`／`autoMemoryDirectory`。`AGY_MEMORY` 只數 AntiGravity 原生記憶的兩個位置有沒有東西：`~/.gemini/config/memory.txt` 的非空行數，以及 `~/.gemini/antigravity/knowledge/` 底下的檔數（不算 `.lock`），不印內容。`--transcripts` 另外讀本機的 Claude Code、Codex 與 AntiGravity session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過。AntiGravity 的對話存在 `~/.gemini/antigravity/conversations/*.db`（桌面）與 `~/.gemini/antigravity-cli/conversations/*.db`（CLI），是 sqlite 包 protobuf，腳本直接借用 `ai-level-check` 的 `scripts/collect.py` 讀法（2026-09 本機實測：步驟類型 14 是本人發言；有父對話參照的算子代理，不計入），不另寫一份；找不到 `ai-level-check` 時會印 `skipped: antigravity`，週報照實寫「沒讀到 AntiGravity」。
 3. **補人看得到、腳本看不到的部分**：使用者這週重複糾正了什麼、哪個流程每次都要重講。先看 `TRANSCRIPTS` 列出的疑似糾正句，回到該 session 讀前後文確認真的是糾正，再歸類；沒有 `--transcripts` 或讀不到時寫「沒有資料」。週報裡只引幾個字，不貼整段對話。
 4. **誠實回報缺口**：先數「7 天裡有幾天真的留下紀錄」，缺的日子直接寫出來。**絕對不要用推測補滿沒有紀錄的日子。**
 5. **找出該沉澱的東西**，每條都要附證據（哪一天、哪個檔案、哪個 commit）：
@@ -195,9 +195,10 @@ metadata:
 1. **常駐層是不是最小的高訊號集合**：每多一條，模型越難抓到重點。長內容改成「留路徑、需要時再讀」，提出搬家建議（任務流程搬進 skill、歷史搬進 T3、專案清單搬進索引檔），不要自己動手搬。
 2. **安全紅線撐不撐得過壓縮**：長對話會被壓縮，夾在長規則中間的紅線會先被稀釋。確認〈不可逆操作邊界〉仍是獨立、短的段落。
 3. **skill 觸發抽查**：抽 3～8 個這週有被用到或被改過的 skill，每個想 10～20 句使用者真的會說的話，看會不會選中它。結論分四種：改 `description`、拆成多個 skill、降級成檢查清單、封存。改 `description` 是 C 級提案。
-4. **自動記憶有沒有漏在共享層外**：Claude Code 會把它自己判斷值得記的事寫進 `~/.claude/projects/<專案>/memory/`。那裡只有 Claude 讀得到，Codex 和 AntiGravity 看不到，也不在 `{{SYNC_ROOT}}/memories` 的備份與鏡像裡。看 `AUTO_MEMORY`：
+4. **自動記憶有沒有漏在共享層外**：Claude Code 會把它自己判斷值得記的事寫進 `~/.claude/projects/<專案>/memory/`。那裡只有 Claude 讀得到，Codex 和 AntiGravity 看不到，也不在 `{{SYNC_ROOT}}/memories` 的備份與鏡像裡。AntiGravity 也有自己的原生記憶位置，同樣在共享層外。看 `AUTO_MEMORY` 與 `AGY_MEMORY`：
    - 有筆記的資料夾逐一讀過，判斷每則是跨專案偏好或踩坑（該進共享層），還是只對該專案有用（可以留，或移進該專案的 `000_Agent/memories/`）。
    - 該進共享層的，提案合併到 `{{SYNC_ROOT}}/memories/extensions/ad_hoc/notes/` 並在同層 `INDEX.md` 加一行；只有協作偏好才進 `MEMORY.md`。已經在共享層有同義內容的，提案刪除重複的那則。合併、刪除與要不要改 `autoMemoryEnabled`／`autoMemoryDirectory` 都會動到記憶路由，一律是待拍板，不自己做。
+   - `AGY_MEMORY` 顯示 `memory.txt` 有行數或 `knowledge` 有檔案時，照上面同樣的方式讀過判斷，該進共享層的列成待拍板；兩處都是 `missing` 或 0 就寫「AntiGravity 原生記憶沒有內容」。
    - `MEMORY.md` 標了「超過載入上限」：Claude Code 開場只讀前 200 行或 25KB，後面的條目等於不存在，提案精簡。
 5. **既有的機器檢查**：`MEMORY.md` 是否仍只有協作偏好與指標、`knowledge/` 是否有檔案沒被索引、skill `description` 是否超過 100 字元、開工 checkpoint 的 `MCP_PARITY`／`CODEX_DUP`／`OVERRIDE`／`CODEX_DESKTOP` 是否都正常。
 
@@ -229,7 +230,7 @@ metadata:
 - T0 常駐：[一句評語；變胖就附搬家建議]
 - 按需（skills）：[抽查了哪幾個、結論]
 - T3 封存：[一句評語]
-- 自動記憶：[幾個專案有筆記、本週新增幾則；該進共享層的列成待拍板，沒有就寫「沒有外漏」]
+- 自動記憶：[Claude 幾個專案有筆記、本週新增幾則；AntiGravity 原生記憶幾行／幾個檔；該進共享層的列成待拍板，沒有就寫「沒有外漏」]
 - 安全紅線：[是否仍獨立、短]
 
 ## 下週只做三件事
@@ -308,15 +309,20 @@ Usage:
                next-week items of the latest earlier report in the same folder, so the
                review can check what happened to them; it does not append.
 Always lists Claude Code's native auto-memory folders (~/.claude/projects/*/memory) that
-hold notes, since those stay outside the shared memory layer.
+hold notes, since those stay outside the shared memory layer, and counts what sits in
+AntiGravity's native memory spots (~/.gemini/config/memory.txt and
+~/.gemini/antigravity/knowledge/, lock files ignored). Counts only; nothing is read aloud.
 
---transcripts  also reads the local Claude Code (~/.claude/projects) and Codex
-               (~/.codex/sessions) transcripts in the window: user messages per day, and
-               short user lines that look like corrections. Missing folders are skipped.
-               Output stays on this machine; quote at most a few words in the report.
+--transcripts  also reads the local Claude Code (~/.claude/projects), Codex
+               (~/.codex/sessions) and AntiGravity (~/.gemini/antigravity{,-cli}/conversations)
+               transcripts in the window: user messages per day, and short user lines that
+               look like corrections. AntiGravity is read with the loader of the sibling
+               ai-level-check skill (scripts/collect.py), so both skills share one parser;
+               if that skill is missing, AntiGravity is skipped and says so. Missing folders
+               are skipped. Output stays on this machine; quote at most a few words in the report.
 """
 from __future__ import annotations
-import argparse, csv, datetime as dt, json, os, re, subprocess, sys
+import csv, argparse, datetime as dt, importlib.util, json, os, re, subprocess, sys
 from pathlib import Path
 
 WINDOW_FMT = "%Y-%m-%d"
@@ -343,8 +349,9 @@ def repo_activity(projects_root: Path, since: str) -> tuple[list[dict], set[str]
     rows, active_days = [], set()
     for repo in sorted(p for p in projects_root.iterdir() if (p / ".git").exists()):
         # A bare date makes git count from the current clock time, which drops most of the
-        # first day; anchor the window at local midnight instead.
-        log = git(repo, "log", f"--since={since} 00:00:00", "--date=short", "--pretty=format:%ad\t%s")
+        # first day; anchor the window at local midnight instead. --since filters on the
+        # committer date, so print that date too (%cd), not the author date.
+        log = git(repo, "log", f"--since={since} 00:00:00", "--date=short", "--pretty=format:%cd\t%s")
         commits = [l for l in log.splitlines() if l.strip()]
         days = {l.split("\t", 1)[0] for l in commits}
         active_days |= days
@@ -371,7 +378,11 @@ def skills_budget(sync_root: Path, budget: int = 100) -> dict:
         skill_file = entry / "SKILL.md"
         if not skill_file.is_file():
             continue
-        head = re.match(r"^---\n(.*?)\n---\n", skill_file.read_text(encoding="utf-8"), re.S)
+        try:
+            head = re.match(r"^---\n(.*?)\n---\n", skill_file.read_text(encoding="utf-8"), re.S)
+        except (OSError, UnicodeDecodeError):  # unreadable or not UTF-8: count it as invalid
+            invalid.append(entry.name)
+            continue
         if not head:
             invalid.append(entry.name)
             continue
@@ -391,16 +402,32 @@ def skills_budget(sync_root: Path, budget: int = 100) -> dict:
             "over_budget": [{"skill": n, "chars": l} for l, n in over], "invalid": invalid}
 
 
+# "第 N 次" with N of two or more; "第1次" is the first time, not a repeat.
+REPEAT_MARKER = re.compile(r"第\s*(?:[二三四五六七八九十]+|0*[2-9]|0*[1-9]\d+)\s*次|again|再次")
+NOTE_DATE = re.compile(r"^(\d{4})(\d{2})(\d{2})")
+
+
+def note_date(note: Path) -> dt.date:
+    """The date in a YYYYmmdd file-name prefix; files without one fall back to mtime."""
+    m = NOTE_DATE.match(note.name)
+    if m:
+        try:
+            return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            pass
+    return dt.date.fromtimestamp(note.stat().st_mtime)
+
+
 def pitfall_notes(sync_root: Path, since_date: dt.date) -> dict:
     notes_dir = sync_root / "memories" / "extensions" / "ad_hoc" / "notes"
     new_notes, repeated = [], []
     for note in sorted(notes_dir.glob("*.md")) if notes_dir.is_dir() else []:
         if note.name == "INDEX.md":
             continue
-        if dt.date.fromtimestamp(note.stat().st_mtime) >= since_date:
+        if note_date(note) >= since_date:
             new_notes.append(note.name)
         text = note.read_text(encoding="utf-8", errors="ignore")
-        hits = re.findall(r"第\s*([二三四五六七八九十\d]+)\s*次|again|再次", text)
+        hits = REPEAT_MARKER.findall(text)
         if hits:
             repeated.append({"note": note.name, "markers": len(hits)})
     return {"new_notes": new_notes, "repeated_pitfalls": repeated}
@@ -460,6 +487,63 @@ def auto_memory(since_date: dt.date) -> dict:
     return out
 
 
+def antigravity_memory(home: Path | None = None) -> dict:
+    """Count entries in AntiGravity's native memory spots; never prints their content."""
+    home = home or Path.home()
+    out = {}
+    mem = home / ".gemini" / "config" / "memory.txt"
+    if mem.is_file():
+        text = mem.read_text(encoding="utf-8", errors="ignore")
+        out["memory_txt"] = {"lines": len([l for l in text.splitlines() if l.strip()]),
+                             "bytes": len(text.encode("utf-8"))}
+    else:
+        out["memory_txt"] = None
+    knowledge = home / ".gemini" / "antigravity" / "knowledge"
+    if knowledge.is_dir():
+        files = [f for f in knowledge.rglob("*") if f.is_file() and not f.name.endswith(".lock")]
+        out["knowledge"] = {"files": len(files), "bytes": sum(f.stat().st_size for f in files)}
+    else:
+        out["knowledge"] = None
+    return out
+
+
+AI_LEVEL_COLLECT = Path(__file__).resolve().parents[2] / "ai-level-check" / "scripts" / "collect.py"
+
+
+def _load_ai_level_collect(path: Path = AI_LEVEL_COLLECT):
+    """Import ai-level-check's collect.py so AntiGravity uses its tested sqlite/protobuf reader."""
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("ai_level_check_collect", path)
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(mod)
+    except Exception:  # a broken sibling skill must not break the weekly review
+        return None
+    return mod if hasattr(mod, "load_antigravity") else None
+
+
+def _user_texts_antigravity(since_date: dt.date, collect=None):
+    """Yield (timestamp, text) for the person's own AntiGravity messages in the window.
+
+    Returns None when the reader is unavailable, so the caller can report the gap.
+    """
+    collect = collect if collect is not None else _load_ai_level_collect()
+    if collect is None:
+        return None
+    tz = dt.datetime.now().astimezone().tzinfo
+    since = dt.datetime.combine(since_date, dt.time.min, tzinfo=tz)
+    until = dt.datetime.combine(dt.date.today(), dt.time.max, tzinfo=tz)
+    rows = []
+    for sess in collect.load_antigravity(since, until):
+        if getattr(sess, "kind", "human") != "human":  # subagent runs are not the person typing
+            continue
+        for ts, text in sess.user_msgs:
+            if ts is not None:
+                rows.append((ts.isoformat(), text))
+    return rows
+
+
 def section(text: str, title: str) -> list[str]:
     lines, grab = [], False
     for line in text.splitlines():
@@ -509,7 +593,7 @@ def _user_texts_codex(f: Path):
             yield d.get("timestamp"), text
 
 
-def transcripts(since_date: dt.date, limit: int = 15) -> dict:
+def transcripts(since_date: dt.date, limit: int = 15, antigravity_collect=None) -> dict:
     sources = {
         "claude": (Path.home() / ".claude" / "projects", "*/*.jsonl", _user_texts_claude),
         "codex": (Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "sessions", "**/*.jsonl", _user_texts_codex),
@@ -542,8 +626,27 @@ def transcripts(since_date: dt.date, limit: int = 15) -> dict:
                 per_day[agent][day.isoformat()] += 1
                 if CORRECTION_CUES.search(text) and len(text) <= 400:
                     cues.append({"date": day.isoformat(), "agent": agent, "text": text[:100]})
+    skipped = []
+    agy_root = Path.home() / ".gemini"
+    if (agy_root / "antigravity" / "conversations").is_dir() or (agy_root / "antigravity-cli" / "conversations").is_dir():
+        rows = _user_texts_antigravity(since_date, antigravity_collect)
+        if rows is None:
+            skipped.append("antigravity (ai-level-check reader not found)")
+        else:
+            found.append("antigravity")
+            for stamp, text in rows:
+                text = " ".join((text or "").split())
+                if not text:
+                    continue
+                day = dt.datetime.fromisoformat(stamp).astimezone().date()
+                if day < since_date:
+                    continue
+                per_day.setdefault("antigravity", {}).setdefault(day.isoformat(), 0)
+                per_day["antigravity"][day.isoformat()] += 1
+                if CORRECTION_CUES.search(text) and len(text) <= 400:
+                    cues.append({"date": day.isoformat(), "agent": "antigravity", "text": text[:100]})
     cues.sort(key=lambda c: c["date"])
-    return {"agents": found, "user_messages_per_day": per_day,
+    return {"agents": found, "skipped": skipped, "user_messages_per_day": per_day,
             "correction_candidates": cues[-limit:], "correction_total": len(cues)}
 
 
@@ -554,12 +657,19 @@ def previous_trend(path: Path | None) -> dict | None:
     return rows[-1] if rows else None
 
 
+def positive_days(value: str) -> int:
+    days = int(value)
+    if days < 1:
+        raise argparse.ArgumentTypeError("--days must be 1 or more")
+    return days
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--projects-root", required=True)
     ap.add_argument("--sync-root", required=True)
     ap.add_argument("--vault")
-    ap.add_argument("--days", type=int, default=7, help="calendar days in the window, including today")
+    ap.add_argument("--days", type=positive_days, default=7, help="calendar days in the window, including today")
     ap.add_argument("--trend")
     ap.add_argument("--transcripts", action="store_true")
     ap.add_argument("--json", action="store_true")
@@ -588,6 +698,7 @@ def main() -> int:
         "previous_report": previous_report(trend, week),
         "t0_lines": t0_lines(sync_root),
         "auto_memory": auto_memory(since_date),
+        "antigravity_memory": antigravity_memory(),
         "transcripts": transcripts(since_date) if args.transcripts else None,
     }
     metrics = {
@@ -633,6 +744,12 @@ def main() -> int:
         flag = "  ! MEMORY.md 超過載入上限" if f["index_truncated"] else ""
         print(f"  {f['project'][-60:]}: notes={f['notes']} new={len(f['new_or_changed'])} "
               f"index={f['index_lines']}L/{f['index_bytes']}B{flag}")
+    agm = result["antigravity_memory"]
+    mt, kn = agm["memory_txt"], agm["knowledge"]
+    print("AGY_MEMORY "
+          f"memory.txt={'missing' if mt is None else str(mt['lines']) + 'L/' + str(mt['bytes']) + 'B'} "
+          f"knowledge={'missing' if kn is None else str(kn['files']) + ' files/' + str(kn['bytes']) + 'B'}"
+          "  (AntiGravity 原生記憶，只數筆數；有內容才讀過判斷要不要進共享層)")
     if result["previous_trend"]:
         print("PREVIOUS " + "  ".join(f"{k}={v}" for k, v in result["previous_trend"].items()))
     prev = result["previous_report"]
@@ -643,6 +760,8 @@ def main() -> int:
     tr = result["transcripts"]
     if tr is not None:
         print(f"TRANSCRIPTS agents={','.join(tr['agents']) or 'none'} correction_candidates={tr['correction_total']}")
+        for item in tr.get("skipped", []):
+            print(f"  skipped: {item}")
         for agent, days in tr["user_messages_per_day"].items():
             print(f"  {agent}: " + "  ".join(f"{d[5:]}={n}" for d, n in sorted(days.items())))
         for c in tr["correction_candidates"]:
@@ -655,6 +774,235 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_COLLECT_WEEKLY_SIGNALS_PY_4A3A8D8C2F
 chmod +x "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/collect_weekly_signals.py"
+
+# agent-weekly-review/tests/test_collect_weekly_signals.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_collect_weekly_signals.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_collect_weekly_signals.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_COLLECT_WEEKLY_SIGNALS_PY_98F2969BD6'
+"""collect_weekly_signals.py 的 AntiGravity 相關測試。
+
+執行：cd skills/agent-weekly-review && python3 -m unittest discover -s tests
+全部用暫存的假家目錄，不讀真正的 ~/.gemini。
+"""
+import datetime as dt
+import os
+import sqlite3
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+SCRIPT = HERE.parent / "scripts" / "collect_weekly_signals.py"
+sys.path.insert(0, str(SCRIPT.parent))
+import collect_weekly_signals as cws  # noqa: E402
+
+
+def varint(n: int) -> bytes:
+    out = bytearray()
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        out.append(b | (0x80 if n else 0))
+        if not n:
+            return bytes(out)
+
+
+def field_bytes(fn: int, data: bytes) -> bytes:
+    return varint((fn << 3) | 2) + varint(len(data)) + data
+
+
+def user_step_payload(text: str) -> bytes:
+    # 外層 field 1 包一個訊息：裡面 field 1 是 varint、field 2 是本人發言（對應 depth=1 field=2）。
+    inner = varint((1 << 3) | 0) + varint(1) + field_bytes(2, text.encode("utf-8"))
+    return field_bytes(1, inner)
+
+
+def make_agy_db(path: Path, messages: list[tuple[int, str]]) -> None:
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE steps (idx INTEGER, step_type INTEGER, metadata BLOB, step_payload BLOB)")
+    con.execute("CREATE TABLE parent_references (x TEXT)")
+    con.execute("CREATE TABLE gen_metadata (data BLOB)")
+    con.execute("CREATE TABLE trajectory_metadata_blob (data BLOB)")
+    for idx, (unix, text) in enumerate(messages):
+        meta = varint((1 << 3) | 0) + varint(unix)
+        con.execute("INSERT INTO steps VALUES (?, 14, ?, ?)", (idx, meta, user_step_payload(text)))
+    con.commit()
+    con.close()
+
+
+class AntigravityMemoryTest(unittest.TestCase):
+    def test_missing_spots_are_reported_as_missing(self):
+        with tempfile.TemporaryDirectory() as home:
+            self.assertEqual(cws.antigravity_memory(Path(home)), {"memory_txt": None, "knowledge": None})
+
+    def test_counts_lines_and_files_and_ignores_lock(self):
+        with tempfile.TemporaryDirectory() as home:
+            h = Path(home)
+            (h / ".gemini" / "config").mkdir(parents=True)
+            (h / ".gemini" / "config" / "memory.txt").write_text("偏好一\n\n偏好二\n", encoding="utf-8")
+            kn = h / ".gemini" / "antigravity" / "knowledge"
+            (kn / "topic").mkdir(parents=True)
+            (kn / "knowledge.lock").write_text("", encoding="utf-8")
+            (kn / "topic" / "note.md").write_text("abc", encoding="utf-8")
+            got = cws.antigravity_memory(h)
+            self.assertEqual(got["memory_txt"]["lines"], 2)
+            self.assertEqual(got["knowledge"], {"files": 1, "bytes": 3})
+
+    def test_only_lock_file_counts_as_zero(self):
+        with tempfile.TemporaryDirectory() as home:
+            kn = Path(home) / ".gemini" / "antigravity" / "knowledge"
+            kn.mkdir(parents=True)
+            (kn / "knowledge.lock").write_text("", encoding="utf-8")
+            self.assertEqual(cws.antigravity_memory(Path(home))["knowledge"], {"files": 0, "bytes": 0})
+
+
+@unittest.skipUnless(cws.AI_LEVEL_COLLECT.is_file(), "needs the ai-level-check skill installed next to this one")
+class AntigravityTranscriptsTest(unittest.TestCase):
+    def test_shared_reader_from_ai_level_check_is_found(self):
+        self.assertTrue(cws.AI_LEVEL_COLLECT.is_file(), cws.AI_LEVEL_COLLECT)
+        self.assertIsNotNone(cws._load_ai_level_collect())
+
+    def test_real_reader_counts_messages_per_day_and_cues(self):
+        collect = cws._load_ai_level_collect()
+        today = dt.datetime.now().astimezone().replace(hour=10, minute=0, second=0, microsecond=0)
+        old = today - dt.timedelta(days=30)
+        with tempfile.TemporaryDirectory() as home:
+            conv = Path(home) / ".gemini" / "antigravity" / "conversations"
+            conv.mkdir(parents=True)
+            make_agy_db(conv / "s1.db", [
+                (int(today.timestamp()), "幫我整理這週的筆記"),
+                (int(today.timestamp()) + 60, "不對，我說過要放在專案資料夾"),
+                (int(old.timestamp()), "很久以前的訊息"),
+            ])
+            with mock.patch.dict(os.environ, {"HOME": home}), \
+                    mock.patch.object(collect, "HOME", home):
+                tr = cws.transcripts(today.date() - dt.timedelta(days=6), antigravity_collect=collect)
+        self.assertIn("antigravity", tr["agents"])
+        self.assertEqual(tr["user_messages_per_day"]["antigravity"], {today.date().isoformat(): 2})
+        self.assertEqual([c["agent"] for c in tr["correction_candidates"]], ["antigravity"])
+
+    def test_missing_reader_is_reported_not_silent(self):
+        with tempfile.TemporaryDirectory() as home:
+            (Path(home) / ".gemini" / "antigravity-cli" / "conversations").mkdir(parents=True)
+            with mock.patch.dict(os.environ, {"HOME": home}), \
+                    mock.patch.object(cws, "_load_ai_level_collect", return_value=None):
+                tr = cws.transcripts(dt.date.today())
+        self.assertNotIn("antigravity", tr["agents"])
+        self.assertTrue(any("antigravity" in s for s in tr["skipped"]))
+
+    def test_no_antigravity_folder_means_no_entry(self):
+        with tempfile.TemporaryDirectory() as home:
+            with mock.patch.dict(os.environ, {"HOME": home}):
+                tr = cws.transcripts(dt.date.today())
+        self.assertEqual(tr["agents"], [])
+        self.assertEqual(tr["skipped"], [])
+
+    def test_subagent_sessions_are_not_counted(self):
+        class Sess:
+            def __init__(self, kind):
+                self.kind = kind
+                self.user_msgs = [(dt.datetime.now().astimezone(), "子代理的提示")]
+
+        class Fake:
+            @staticmethod
+            def load_antigravity(since, until):
+                return [Sess("subagent"), Sess("human")]
+
+        rows = cws._user_texts_antigravity(dt.date.today(), Fake)
+        self.assertEqual(len(rows), 1)
+
+
+
+class ReviewFindingsTest(unittest.TestCase):
+    """W6/W15/W16/W17/W18 regressions."""
+
+    def test_commit_day_uses_committer_date(self):
+        import shutil
+        import subprocess
+        if not shutil.which("git"):
+            self.skipTest("git not installed")
+        with tempfile.TemporaryDirectory() as root:
+            repo = Path(root) / "repo"
+            repo.mkdir()
+            env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+                   "GIT_AUTHOR_DATE": "2020-01-02T10:00:00", "GIT_CONFIG_GLOBAL": os.devnull,
+                   "GIT_CONFIG_NOSYSTEM": "1"}
+            env.pop("GIT_COMMITTER_DATE", None)
+            subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env)
+            (repo / "a.txt").write_text("x", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "a.txt"], check=True, env=env)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "rebased"], check=True, env=env)
+            since = (dt.date.today() - dt.timedelta(days=6)).isoformat()
+            rows, days = cws.repo_activity(Path(root), since)
+        self.assertEqual(rows[0]["commits"], 1)
+        self.assertNotIn("2020-01-02", days)
+        self.assertEqual(days, {dt.date.today().isoformat()})
+
+    def write_note(self, folder: Path, name: str, text: str, mtime: float | None = None) -> Path:
+        note = folder / name
+        note.write_text(text, encoding="utf-8")
+        if mtime is not None:
+            os.utime(note, (mtime, mtime))
+        return note
+
+    def notes_dir(self, root: str) -> Path:
+        d = Path(root) / "memories" / "extensions" / "ad_hoc" / "notes"
+        d.mkdir(parents=True)
+        return d
+
+    def test_first_time_marker_is_not_a_repeat(self):
+        with tempfile.TemporaryDirectory() as root:
+            d = self.notes_dir(root)
+            self.write_note(d, "20200101-a.md", "這是第1次遇到，也是第 一 次")
+            self.write_note(d, "20200101-b.md", "第2次又踩到")
+            self.write_note(d, "20200101-c.md", "第三次")
+            self.write_note(d, "20200101-d.md", "第12次")
+            got = cws.pitfall_notes(Path(root), dt.date(2030, 1, 1))["repeated_pitfalls"]
+        self.assertEqual(sorted(r["note"] for r in got), ["20200101-b.md", "20200101-c.md", "20200101-d.md"])
+
+    def test_new_note_judged_by_file_name_date_not_mtime(self):
+        with tempfile.TemporaryDirectory() as root:
+            d = self.notes_dir(root)
+            old_mtime = (dt.datetime.now() - dt.timedelta(days=60)).timestamp()
+            today = dt.date.today().strftime("%Y%m%d")
+            # An old note touched today (a sync or edit) must not count as new ...
+            self.write_note(d, "20200101-120000-舊筆記.md", "x")
+            # ... and a note dated today but with an old mtime (copied in) must.
+            self.write_note(d, f"{today}-090000-新筆記.md", "x", mtime=old_mtime)
+            # No date prefix: fall back to mtime.
+            self.write_note(d, "沒有日期.md", "x")
+            self.write_note(d, "沒有日期-舊.md", "x", mtime=old_mtime)
+            got = cws.pitfall_notes(Path(root), dt.date.today() - dt.timedelta(days=6))["new_notes"]
+        self.assertEqual(sorted(got), sorted([f"{today}-090000-新筆記.md", "沒有日期.md"]))
+
+    def test_days_must_be_positive(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as root:
+            for bad in ("0", "-3"):
+                run = subprocess.run([sys.executable, str(SCRIPT), "--projects-root", root,
+                                      "--sync-root", root, "--days", bad],
+                                     capture_output=True, text=True)
+                self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+                self.assertIn("--days", run.stderr)
+
+    def test_non_utf8_skill_is_invalid_not_a_crash(self):
+        with tempfile.TemporaryDirectory() as root:
+            good = Path(root) / "skills" / "good"
+            bad = Path(root) / "skills" / "bad"
+            good.mkdir(parents=True)
+            bad.mkdir(parents=True)
+            (good / "SKILL.md").write_text('---\nname: good\ndescription: "ok"\n---\n', encoding="utf-8")
+            (bad / "SKILL.md").write_bytes('---\nname: bad\ndescription: "壞"\n---\n'.encode("big5"))
+            got = cws.skills_budget(Path(root))
+        self.assertEqual(got["count"], 1)
+        self.assertEqual(got["invalid"], ["bad"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_COLLECT_WEEKLY_SIGNALS_PY_98F2969BD6
 
 test -f "{{SYNC_ROOT}}/skills/agent-weekly-review/SKILL.md" && echo "agent-weekly-review installed for Codex, Claude, and AntiGravity"
 ````

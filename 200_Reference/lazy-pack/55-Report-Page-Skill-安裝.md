@@ -86,8 +86,8 @@ name: report-page
 description: "觸發：做一頁給我看、比較這幾個方案、提案報告、成果報告、驗收報告。輸出單檔可離線的視覺化 HTML。"
 metadata:
   short-description: 把研究、方案比較或成果做成一頁視覺化 HTML
-  version: "0.1.0"
-  last-updated: "2026-10-17"
+  version: "0.1.2"
+  last-updated: "2026-12-02"
 ---
 
 # 一頁報告（report-page）
@@ -623,7 +623,7 @@ document.fonts.forEach(f => console.log(f.family, f.weight, f.status)); // 實�
 
 這些是生成式 UI 一眼就認得出來的習慣，避開：
 
-- 卡片、引言或表格列左邊加一條粗色邊。要強調改用細外框、整體浮起的陰影或一顆晶片。
+- 卡片、引言或表格列左邊加一條 3px 以上的彩色邊框來強調。要強調改用細外框、整體浮起的陰影或一顆晶片；時間軸那種 1～2px 的中性細線不算。`check_report.py` 看到左邊框寬 3px 以上會發 WARN（不擋交付），確認是不是這種強調手法。
 - 每張卡一個高飽和顏色。整頁用同一組色系，最多留一個暖色點綴。
 - 到處放提示框。一頁最多一兩個，只給真正的旁註。
 - 置中的大標題配巨大 emoji 圖示。
@@ -646,8 +646,11 @@ cat > "{{SYNC_ROOT}}/skills/report-page/scripts/check_report.py" <<'AGENT_LAZYPA
 """Check a report page against the report-page hard rules that a script can see.
 
 FAIL (exit 1):
-  - loads an external stylesheet, script, font, image, frame or media by http(s) URL
-    (links in <a href> are fine; they point readers at sources)
+  - loads an external stylesheet, script, font, image, frame or media by http(s) URL,
+    including SVG <image>/<use> href or xlink:href, CSS url() written with &quot; entities,
+    and an inline script that imports from or fetch()es a network URL
+    (links in <a href> are fine; they point readers at sources, and so are
+    <link rel="canonical"> / rel="alternate", which only name an address)
   - embeds audio or video as base64
   - uses font-feature-settings "palt"
   - lacks dark-mode tokens in all three places, or lacks a theme toggle
@@ -655,6 +658,12 @@ FAIL (exit 1):
 WARN:
   - file larger than 1.5 MB, or a single base64 image larger than 200 KB
   - a <details> whose <summary> only says "more" instead of what it reveals
+  - a left border 3px or wider (border-left, border-left-width, border-inline-start):
+    a thick coloured stripe used as emphasis; use a thin outline, a shadow or a chip
+
+HTML comments, and /* */ comments inside <style>, <script> and style="" attributes, are
+removed before checking, so a dark-mode block or toggle that exists only in a comment does
+not count, and a commented-out border does not warn.
 
 What it cannot see, and you still have to check by eye: horizontal scrolling at 375px,
 whether samples are really rendered, whether numbers were measured, whether each option
@@ -664,31 +673,98 @@ Usage: python3 check_report.py <report.html> [more.html ...]
 """
 from __future__ import annotations
 
+import html
 import re
 import sys
 from pathlib import Path
 
 NET = r"(?:https?:)?//"  # also catches protocol-relative //cdn.example.com
 EXTERNAL = [
-    (r"<link\b[^>]*\bhref\s*=\s*[\"']?" + NET, "external <link> (stylesheet, font or icon)"),
     (r"<script\b[^>]*\bsrc\s*=\s*[\"']?" + NET, "external <script>"),
     (r"<(?:img|iframe|video|audio|source|embed|object|track)\b[^>]*\b(?:src|data|poster)\s*=\s*[\"']?" + NET,
      "external media or frame"),
+    (r"<(?:image|use|feimage)\b[^>]*\b(?:xlink:)?href\s*=\s*[\"']?" + NET, "SVG <image>/<use> from the network"),
     (r"\bsrcset\s*=\s*[\"'][^\"']*" + NET, "srcset pointing at the network"),
     (r"@import\s+(?:url\()?\s*[\"']?" + NET, "CSS @import from the network"),
     (r"url\(\s*[\"']?" + NET, "CSS url() from the network"),
 ]
+# Checked only inside inline <script> bodies, so prose that mentions them is not caught.
+SCRIPT_NET = [
+    (r"\bimport\b[^;]*?\bfrom\s*[\"'`]" + NET + r"|\bimport\s*\(?\s*[\"'`]" + NET,
+     "inline script imports from the network"),
+    (r"\bfetch\s*\(\s*[\"'`]" + NET, "inline script fetch()es from the network"),
+]
+# <link rel=...> values that only name an address and load nothing.
+LINK_ADDRESS_ONLY = {"canonical", "alternate"}
+LINK_LOADS = {"stylesheet", "icon", "preload", "modulepreload", "prefetch", "manifest"}
+LINK_TAG = re.compile(r"<link\b[^>]*>", re.I)
+LINK_HREF = re.compile(r"\bhref\s*=\s*[\"']?" + NET, re.I)
+LINK_REL = re.compile(r"\brel\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))", re.I)
+HTML_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+BLOCK_COMMENT = re.compile(r"/\*.*?(?:\*/|\Z)", re.S)
+STYLE_OR_SCRIPT = re.compile(r"(<(style|script)\b[^>]*>)(.*?)(</\2\s*>)", re.I | re.S)
+STYLE_ATTR = re.compile(r"(\bstyle\s*=\s*)(\"[^\"]*\"|'[^']*')", re.I)
+ENTITY = re.compile(r"&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);?", re.I)
+SCRIPT_BODY = re.compile(r"<script\b(?![^>]*\bsrc\s*=)[^>]*>(.*?)</script\s*>", re.I | re.S)
+# border-left: 4px solid red / border-left-width: .25rem / border-inline-start: 3px solid ...
+LEFT_BORDER = re.compile(
+    r"border-(?:left|inline-start)(?:-width)?\s*:\s*([^;}\"'>]*)", re.I)
+WIDTH = re.compile(r"(?<![\w.-])(\d*\.?\d+)(px|rem|em)\b", re.I)
 VAGUE_SUMMARY = {"更多", "更多資訊", "詳情", "詳細", "展開", "more", "details", "show more", "click"}
+
+
+def decode_entities(text: str) -> str:
+    """Decode character references, but keep &lt; &gt; &amp; so escaped markup stays text."""
+    def one(match: re.Match) -> str:
+        char = html.unescape(match.group(0))
+        return match.group(0) if char in {"<", ">", "&"} else char
+    return ENTITY.sub(one, text)
+
+
+def strip_comments(text: str) -> str:
+    """Drop HTML comments, and /* */ comments inside <style>, <script> and style attributes."""
+    text = HTML_COMMENT.sub("", text)
+    text = STYLE_OR_SCRIPT.sub(
+        lambda m: m.group(1) + BLOCK_COMMENT.sub("", m.group(3)) + m.group(4), text)
+    return STYLE_ATTR.sub(lambda m: m.group(1) + BLOCK_COMMENT.sub("", m.group(2)), text)
+
+
+def prepare(text: str) -> str:
+    return decode_entities(strip_comments(text))
+
+
+def external_links(text: str) -> int:
+    """Count <link> tags that pull a resource from the network."""
+    count = 0
+    for tag in LINK_TAG.findall(text):
+        if not LINK_HREF.search(tag):
+            continue
+        rel_match = LINK_REL.search(tag)
+        rels = set((next((g for g in rel_match.groups() if g is not None), "") if rel_match else "")
+                   .lower().split())
+        if rels & LINK_ADDRESS_ONLY and not rels & LINK_LOADS:
+            continue
+        count += 1
+    return count
 
 
 def check(path: Path) -> tuple[list[str], list[str]]:
     fails: list[str] = []
     warns: list[str] = []
-    text = path.read_text(encoding="utf-8", errors="replace")
+    raw = path.read_text(encoding="utf-8", errors="replace")
+    text = prepare(raw)
     low = text.lower()
 
+    links = external_links(text)
+    if links:
+        fails.append(f"external <link> (stylesheet, font or icon): {links} found")
     for pattern, label in EXTERNAL:
         hits = re.findall(pattern, text, flags=re.I)
+        if hits:
+            fails.append(f"{label}: {len(hits)} found")
+    scripts = "\n".join(SCRIPT_BODY.findall(text))
+    for pattern, label in SCRIPT_NET:
+        hits = re.findall(pattern, scripts, flags=re.I)
         if hits:
             fails.append(f"{label}: {len(hits)} found")
     if re.search(r"data:(?:audio|video)/", low):
@@ -696,7 +772,7 @@ def check(path: Path) -> tuple[list[str], list[str]]:
     if re.search(r"font-feature-settings\s*:[^;]*palt", low):
         fails.append('font-feature-settings "palt" squeezes full-width punctuation; remove it')
 
-    if "prefers-color-scheme: dark" not in low and "prefers-color-scheme:dark" not in low:
+    if not re.search(r"prefers-color-scheme\s*:\s*dark", low):
         fails.append("no @media (prefers-color-scheme: dark) token block")
     elif not re.search(r":root:not\(\[data-theme=[\"']?light[\"']?\]\)", low):
         fails.append('system dark block lacks the :root:not([data-theme="light"]) guard, so the light switch cannot win')
@@ -704,7 +780,7 @@ def check(path: Path) -> tuple[list[str], list[str]]:
         fails.append('no :root[data-theme="dark"] token block for the manual switch')
     if not re.search(r"data-theme-toggle|setattribute\(\s*[\"']data-theme", low):
         fails.append("no theme toggle (button with data-theme-toggle, or script setting data-theme)")
-    if not re.search(r"<title>\s*[^<\s]", text, flags=re.I):
+    if not re.search(r"<title\b[^>]*>\s*[^<\s]", text, flags=re.I):
         fails.append("missing or empty <title>")
     if not re.search(r"<meta\b[^>]*name\s*=\s*[\"']?viewport", text, flags=re.I):
         fails.append("missing <meta name=viewport>; phones will render it zoomed out")
@@ -712,7 +788,7 @@ def check(path: Path) -> tuple[list[str], list[str]]:
     size = path.stat().st_size
     if size > 1_500_000:
         warns.append(f"file is {size / 1_000_000:.1f} MB; check for embedded media or unused fonts")
-    for match in re.finditer(r"data:image/[a-z+]+;base64,([A-Za-z0-9+/=]+)", text):
+    for match in re.finditer(r"data:image/[a-z+]+;base64,([A-Za-z0-9+/=]+)", raw):
         if len(match.group(1)) * 3 // 4 > 200_000:
             warns.append("a base64 image is larger than 200 KB; move it to assets/ and link it")
             break
@@ -720,7 +796,29 @@ def check(path: Path) -> tuple[list[str], list[str]]:
         plain = re.sub(r"<[^>]+>", "", summary).strip().lower()
         if plain in VAGUE_SUMMARY:
             warns.append(f'<summary> says only "{plain}"; say what opening it shows')
+    thick = thick_left_borders(text)
+    if thick:
+        warns.append(f"{len(thick)} left border(s) 3px or wider ({', '.join(thick[:3])}); "
+                     "a thick coloured left stripe reads as AI-made emphasis, use a thin outline, shadow or chip")
     return fails, warns
+
+
+def thick_left_borders(text: str) -> list[str]:
+    """Return the declarations whose left border is 3px or wider (em/rem counted at 16px)."""
+    found: list[str] = []
+    for match in LEFT_BORDER.finditer(text):
+        value = match.group(1).strip().lower()
+        if re.search(r"\b(?:none|hidden)\b|\btransparent\b", value):
+            continue
+        widths = [float(n) * (16 if unit.lower() in {"em", "rem"} else 1)
+                  for n, unit in WIDTH.findall(value)]
+        if not widths:
+            if re.search(r"\bthick\b|\bmedium\b", value):
+                found.append(match.group(0).strip())
+            continue
+        if widths[0] >= 3:
+            found.append(match.group(0).strip())
+    return found
 
 
 def main(argv: list[str]) -> int:
@@ -873,6 +971,249 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_REPORT_PAGE_SCRIPTS_SERVE_REPORT_PY_D1E67C1811
 chmod +x "{{SYNC_ROOT}}/skills/report-page/scripts/serve_report.py"
+
+# report-page/tests/test_check_report.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/report-page/tests/test_check_report.py")"
+cat > "{{SYNC_ROOT}}/skills/report-page/tests/test_check_report.py" <<'AGENT_LAZYPACK_REPORT_PAGE_TESTS_TEST_CHECK_REPORT_PY_01D457B727'
+"""check_report.py 的測試。執行：cd skills/report-page && python3 -m unittest discover -s tests"""
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SKILL = HERE.parent
+SCRIPT = SKILL / "scripts" / "check_report.py"
+SHELL = SKILL / "assets" / "report-shell.html"
+sys.path.insert(0, str(SCRIPT.parent))
+import check_report as cr  # noqa: E402
+
+BASE = """<!doctype html><html><head><meta charset="utf-8"><title>測試報告</title>
+<meta name="viewport" content="initial-scale=1, width=device-width">
+<style>
+:root{--text:#111}
+@media (prefers-color-scheme: dark){/* 跟隨系統 */ :root:not([data-theme="light"]){--text:#eee}}
+:root[data-theme="dark"]{--text:#eee}
+%s
+</style></head><body><button data-theme-toggle>切換</button>%s</body></html>
+"""
+
+
+def page(css: str = "", body: str = "") -> str:
+    return BASE % (css, body)
+
+
+class ThickLeftBorderTest(unittest.TestCase):
+    def test_four_px_coloured_stripe_warns(self):
+        self.assertEqual(len(cr.thick_left_borders(".card{border-left:4px solid #e11}")), 1)
+
+    def test_three_px_is_the_threshold(self):
+        self.assertEqual(len(cr.thick_left_borders(".a{border-left: 3px solid red}")), 1)
+        self.assertEqual(cr.thick_left_borders(".a{border-left: 2px solid red}"), [])
+
+    def test_width_property_and_logical_property(self):
+        self.assertEqual(len(cr.thick_left_borders(".a{border-left-width:5px}")), 1)
+        self.assertEqual(len(cr.thick_left_borders(".a{border-inline-start:6px solid blue}")), 1)
+
+    def test_rem_and_keyword_widths(self):
+        self.assertEqual(len(cr.thick_left_borders(".a{border-left:.25rem solid red}")), 1)
+        self.assertEqual(cr.thick_left_borders(".a{border-left:.1rem solid red}"), [])
+        self.assertEqual(len(cr.thick_left_borders(".a{border-left:thick solid red}")), 1)
+
+    def test_inline_style_attribute(self):
+        html = '<div style="border-left: 4px solid var(--accent)">x</div>'
+        self.assertEqual(len(cr.thick_left_borders(html)), 1)
+
+    def test_none_transparent_and_colour_only_are_ignored(self):
+        self.assertEqual(cr.thick_left_borders(".a{border-left:none}"), [])
+        self.assertEqual(cr.thick_left_borders(".a{border-left:4px solid transparent}"), [])
+        self.assertEqual(cr.thick_left_borders(".a{border-left-color:red}"), [])
+
+    def test_shell_timeline_two_px_line_is_fine(self):
+        text = SHELL.read_text(encoding="utf-8")
+        self.assertEqual(cr.thick_left_borders(text), [])
+
+
+class CheckIntegrationTest(unittest.TestCase):
+    def write(self, folder: str, html: str) -> Path:
+        path = Path(folder) / "report.html"
+        path.write_text(html, encoding="utf-8")
+        return path
+
+    def test_thick_border_is_warn_not_fail(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = self.write(folder, page(".note{border-left:4px solid #0a7}", '<p class="note">重點</p>'))
+            fails, warns = cr.check(path)
+            self.assertEqual(fails, [])
+            self.assertTrue(any("left border" in w for w in warns), warns)
+            run = subprocess.run([sys.executable, str(SCRIPT), str(path)],
+                                 capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertIn("WARN", run.stdout)
+            self.assertNotIn("FAIL", run.stdout)
+
+    def test_clean_page_is_ok(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = self.write(folder, page(".note{border:1px solid #ccc}", "<p>內容</p>"))
+            fails, warns = cr.check(path)
+            self.assertEqual((fails, warns), ([], []))
+
+    def test_shell_has_no_fail(self):
+        fails, _ = cr.check(SHELL)
+        self.assertEqual(fails, [])
+
+
+GOOD_HEAD = ('<title>測試報告</title><meta charset="utf-8">'
+             '<meta name="viewport" content="initial-scale=1, width=device-width">')
+GOOD_THEME = ('<style>:root{--t:#111} @media (prefers-color-scheme: dark){html:root:not([data-theme="light"]){--t:#eee}}'
+              ' :root[data-theme="dark"]{--t:#eee}</style>')
+
+
+def fails_of(html: str) -> list[str]:
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "report.html"
+        path.write_text(html, encoding="utf-8")
+        return cr.check(path)[0]
+
+
+class EveryFailRuleTest(unittest.TestCase):
+    """Each FAIL rule in the docstring has one page that trips it, and only it."""
+
+    def assert_only(self, html: str, needle: str):
+        got = fails_of(html)
+        self.assertEqual(len(got), 1, got)
+        self.assertIn(needle, got[0])
+
+    def test_external_stylesheet(self):
+        self.assert_only(page(body='<link rel="stylesheet" href="https://cdn.example/a.css">'), "external <link>")
+
+    def test_external_font_link(self):
+        self.assert_only(page(body='<link rel="preload" as="font" href="//fonts.example/f.woff2">'), "external <link>")
+
+    def test_external_script(self):
+        self.assert_only(page(body='<script src="https://cdn.example/x.js"></script>'), "external <script>")
+
+    def test_external_image_frame_and_media(self):
+        for tag in ('<img src="https://x.example/a.png">', '<iframe src="https://x.example/"></iframe>',
+                    '<video poster="https://x.example/p.jpg"></video>'):
+            with self.subTest(tag=tag):
+                self.assert_only(page(body=tag), "external media or frame")
+
+    def test_srcset(self):
+        self.assert_only(page(body='<img src="a.png" srcset="https://x.example/a2.png 2x">'), "srcset")
+
+    def test_css_import_and_url(self):
+        self.assertTrue(any("@import" in f for f in fails_of(page('@import "https://x.example/a.css";'))))
+        self.assert_only(page(".a{background:url(https://x.example/a.png)}"), "CSS url()")
+
+    def test_base64_audio_video(self):
+        self.assert_only(page(body='<audio src="data:audio/mpeg;base64,AAAA"></audio>'), "base64")
+
+    def test_palt(self):
+        self.assert_only(page('body{font-feature-settings:"palt"}'), "palt")
+
+    def test_no_dark_media_block(self):
+        html = (f'<html><head>{GOOD_HEAD}<style>:root[data-theme="dark"]{{--t:#eee}}</style></head>'
+                '<body><button data-theme-toggle>t</button></body></html>')
+        self.assert_only(html, "prefers-color-scheme")
+
+    def test_dark_media_block_without_light_guard(self):
+        html = (f'<html><head>{GOOD_HEAD}<style>@media (prefers-color-scheme: dark){{:root{{--t:#eee}}}}'
+                ' :root[data-theme="dark"]{--t:#eee}</style></head><body><button data-theme-toggle>t</button></body></html>')
+        self.assert_only(html, "guard")
+
+    def test_no_manual_dark_block(self):
+        html = (f'<html><head>{GOOD_HEAD}<style>@media (prefers-color-scheme: dark)'
+                '{html:root:not([data-theme="light"]){--t:#eee}}</style></head><body><button data-theme-toggle>t</button></body></html>')
+        self.assert_only(html, 'data-theme="dark"')
+
+    def test_no_toggle(self):
+        self.assert_only(f"<html><head>{GOOD_HEAD}{GOOD_THEME}</head><body>x</body></html>", "theme toggle")
+
+    def test_missing_title(self):
+        html = page().replace("<title>測試報告</title>", "<title> </title>")
+        self.assert_only(html, "<title>")
+
+    def test_missing_viewport(self):
+        html = page().replace('<meta name="viewport" content="initial-scale=1, width=device-width">', "")
+        self.assert_only(html, "viewport")
+
+
+class HiddenNetworkLoadTest(unittest.TestCase):
+    """R5: loads that used to slip through."""
+
+    def test_entity_quoted_css_url(self):
+        body = '<div style="background:url(&quot;https://x.example/a.png&quot;)"></div>'
+        self.assertTrue(any("CSS url()" in f for f in fails_of(page(body=body))))
+
+    def test_svg_image_href_and_xlink(self):
+        for tag in ('<svg><image href="https://x.example/a.png"/></svg>',
+                    '<svg><image xlink:href="https://x.example/a.png"/></svg>',
+                    '<svg><use href="https://x.example/s.svg#i"/></svg>'):
+            with self.subTest(tag=tag):
+                self.assertTrue(any("SVG" in f for f in fails_of(page(body=tag))))
+
+    def test_inline_script_import_and_fetch(self):
+        body = ('<script type="module">import x from "https://cdn.example/l.js";'
+                'const m = await import("https://cdn.example/m.js"); fetch(`https://api.example/`);</script>')
+        got = fails_of(page(body=body))
+        self.assertTrue(any("imports" in f and "2 found" in f for f in got), got)
+        self.assertTrue(any("fetch()" in f for f in got), got)
+
+    def test_local_import_and_fetch_are_fine(self):
+        body = '<script type="module">import x from "./l.js"; fetch("data.json");</script>'
+        self.assertEqual(fails_of(page(body=body)), [])
+
+    def test_prose_mentioning_fetch_is_fine(self):
+        self.assertEqual(fails_of(page(body='<p>fetch("https://api.example/") 是範例</p>')), [])
+
+    def test_dark_tokens_only_in_html_comment_fail(self):
+        html = (f'<html><head>{GOOD_HEAD}<!-- @media (prefers-color-scheme: dark) '
+                'html:root:not([data-theme="light"]) :root[data-theme="dark"] data-theme-toggle --></head><body></body></html>')
+        got = fails_of(html)
+        self.assertEqual(len(got), 3, got)
+
+    def test_dark_tokens_only_in_css_comment_fail(self):
+        html = (f'<html><head>{GOOD_HEAD}<style>/* :root[data-theme="dark"]{{--t:#eee}} */'
+                '@media (prefers-color-scheme: dark){html:root:not([data-theme="light"]){--t:#eee}}</style>'
+                '</head><body><button data-theme-toggle>t</button></body></html>')
+        self.assertEqual(len(fails_of(html)), 1)
+
+    def test_commented_out_thick_border_does_not_warn(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "report.html"
+            path.write_text(page("/* .a{border-left:4px solid red} */"), encoding="utf-8")
+            self.assertEqual(cr.check(path), ([], []))
+
+
+class FalseFailTest(unittest.TestCase):
+    """R13: valid pages that used to FAIL."""
+
+    def test_extra_space_in_media_query(self):
+        html = page().replace("prefers-color-scheme: dark", "prefers-color-scheme:  dark")
+        self.assertEqual(fails_of(html), [])
+
+    def test_title_with_attribute(self):
+        self.assertEqual(fails_of(page().replace("<title>", '<title lang="zh">')), [])
+
+    def test_canonical_and_alternate_links(self):
+        body = ('<link rel="canonical" href="https://example.com/r">'
+                '<link rel="alternate" hreflang="en" href="https://example.com/en">')
+        self.assertEqual(fails_of(page(body=body)), [])
+
+    def test_alternate_stylesheet_still_fails(self):
+        body = '<link rel="alternate stylesheet" href="https://example.com/a.css">'
+        self.assertTrue(any("external <link>" in f for f in fails_of(page(body=body))))
+
+    def test_escaped_markup_in_code_sample_is_text(self):
+        body = '<pre><code>&lt;script src="https://cdn.example/x.js"&gt;&lt;/script&gt;</code></pre>'
+        self.assertEqual(fails_of(page(body=body)), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_REPORT_PAGE_TESTS_TEST_CHECK_REPORT_PY_01D457B727
 
 test -f "{{SYNC_ROOT}}/skills/report-page/SKILL.md" && echo "report-page installed for Codex, Claude, and AntiGravity"
 ````
