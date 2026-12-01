@@ -40,11 +40,11 @@
 
 - 11-30 晚上 A／B 清點：核對紀錄與 11-29、11-30 各份報告標「未修」的項目逐條查過，只剩 3 條真的沒修，都已修好：Item 12 的 `install_cli_anything.sh` 會搬走共用 `cli-anything` 並用上游安裝器重裝（A，改成只裝 CLI-Hub、偵測上游原版、9 個測試）；Items 02、12 安裝器的 uv 快取改回預設（B）；Item 12 手寫段過時複本改成指向內嵌清單（B）。兩輪獨立審查的中低風險項目都已修。紀錄檔 51 個單位 A／B 待修 0。舊的 `python-tools/.uv-cache`（1.1 GB）20:00 經 Arry 同意移到垃圾桶。
 - mathruffian 上游（12-01 00:35）：11-30 兩批共 16 個單位深度核對完，A／B 待修 0（核對紀錄已更新）；第二批 14 項提案與三個低嚴重度觀察都已實作（NotebookLM 唯讀診斷、開工停下、收工跳過檢查 `check_skip_sync.py record|check`、data-review-bridge 0.3.2、math-practice-kit 0.2.3、觀念頁課堂工具、紅筆避字）。
-- mathruffian 上游週一排程（12-01 早）：51 個 repo 無新 commit，教材同步 0 失敗；深度核對 8 個單位（math-review-deck、math-graph-tool、teaching-exam-skills、math-game-templates、netlify-deploy、opencode-lazy-packs、rdq-skill、supabase-connect-skill），A 級修好 10 條、獨立審查 53 項成立的全修，全新 Agent 驗收通過；紀錄在 `knowledge/upstream-sources.md` 檔尾、報告在 `100_Todo/drafts/上游深度核對/20261201-mathruffian/`。
+- mathruffian 上游週一排程（12-01）：51 個 repo 無新 commit，教材同步 0 失敗；深度核對 8 個單位 A 級修好 10 條，Arry 同意的 8 項提案與剩餘 A／B／低級全部完成，兩輪獨立審查成立項全修、兩輪全新 Agent 驗收通過（commit 2118dad、92485aa）；紀錄在 `knowledge/upstream-sources.md` 檔尾、報告在 `100_Todo/drafts/上游深度核對/20261201-mathruffian/`。
 
 ## Next action
 
-- **12-01 mathruffian 上游提案**：Arry 08:05 同意全部 8 項並要求修完剩餘 A／B／低級，已全部完成（自願重玩、全範本 48px＋iPad＋320 寬、審題報告 Word、Supabase RLS CI 範本與開工／初始化提醒、netlify 點數查證、觀念頁手機表格與逐頁逾時、重疊檢查接受資料夾）；還做不到的：iPad／iPhone 實機觸控、CI 範本與 `supabase test db` 尚未在 GitHub／Docker 實跑（本機沒有 Docker）、CLI 草稿部署扣不扣點要登入部署才能確認。
+- **12-01 mathruffian 後續（要實機或環境）**：iPad／iPhone 實機觸控檢查 math-practice-kit 範本；第一個用 Supabase 的專案上 GitHub 後看 RLS CI 範本實跑結果再定案（本機沒有 Docker）；netlify CLI 草稿部署扣不扣點等下次真的部署時看用量頁。
 - **mathruffian 上游待 Arry 同意（12-01）**：data-review-bridge 的 Colab 端到端重測要花運算單元，同意才跑。上游 issue 12-01 Arry 決定不送（草稿留在本機 drafts 備查）。
 - **11-30 mathruffian 上游追蹤的提案（等 Arry 決定）**：③ AntiGravity App 授權入口（`Customizations → Installed → MCP Servers → Authenticate`）與 `agy mcp add`（`serverUrl`）已實測，僅剩從 UI `Add MCP Server (+)` 按鈕安裝時實際寫入的鍵名（`serverUrl` 或 `httpUrl`）未測；④ Codex 現在設定 14 個 MCP（含剛加的 `supabase`），超過〈新增 MCP 前的檢查清單〉的日常 12 個，其中 `cloudflare-api`、`netlify`、`firebase` 都有 CLI（Item 46 的 Cloudflare MCP 也是全域安裝），要不要改成停用或只在用到的專案啟用。已處理：Supabase CLI 使用統計已關閉（11-30，Arry 決定）；uv cache 照 Item 34 維持預設位置（11-30 Arry 確認），Items 02、12 的安裝器不再改到 `python-tools/.uv-cache`（11-30）；Supabase hosted MCP 以唯讀、使用者層級加在三個 Agent，實際執行仍 CLI／API 優先；`ntcu-codex-workshop-video` 已移出追蹤清單；Cloudflare 判讀已做成 `check_wrangler_auth.py`。報告在 `100_Todo/drafts/上游深度核對/20261130-mathruffian/`。
 - **YuE 流程改用 ACE-Step 跑通（11-27 上午）**：照上游 Plan C（`ace_song.py`→`pick_song.py`→`song/`），對決迷你場與單首歌都在 Mac 跑通；新增 `film_mac_tools/ace_song.py`、`film_mac.py tool` 可在單首歌資料夾跑生歌挑歌工具。坑與實測在 `rap-battle`〈歌〉與 `100_Todo/backlog.md`。
@@ -68,4 +68,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-01 00:40，Claude Code（Opus 5.5），device=Mac-mini；收工：mathruffian 兩批深度核對與提案實作完成，各技能測試全過，LazyPack `59 identical, 0 to change`、0 version pin，懶人包與 Arry 助手鏡像 `diff -qr` 一致。
+- 2026-12-01 10:05，Claude Code（Opus 5.5），device=Mac-mini；收工：mathruffian 週一排程與提案實作完成，改過的技能測試全過，LazyPack `59 identical, 0 to change`、0 version pin，懶人包（22 號為另一工作階段的變更除外）與 Arry 助手鏡像 `diff -qr` 一致。
