@@ -1,6 +1,6 @@
 # Codex 懶人包 #48：Supabase CLI 與部署基礎安裝
 
-> 版本：v1.4　更新日期：2026-12-01（補 MCP 使用時的安全規則與排錯、RLS 自動檢查 `db advisors --fail-on`、pgTAP 角色測試、暫停後的 Resume 與恢復期限）
+> 版本：v1.4　更新日期：2026-12-01（補 MCP 使用時的安全規則與排錯、RLS 自動檢查 `db advisors --fail-on`、pgTAP 角色測試、專案一開始就加的 GitHub Actions RLS 檢查、暫停後的 Resume 與恢復期限、Free 方案專案數查證）
 > 適用：macOS、Codex、Claude Code、AntiGravity 共用的 Supabase CLI 工作流
 > 上游參考：`mathruffian-dot/codex-lazy-packs` Item 04（MIT，最後比對 `574818e2d80b31807b74fcf62dd5b90b9e46ef3f`，2026-11-30 深度核對）；`mathruffian-dot/supabase-connect-skill`（MIT，最後比對 `362a77980eb8bea63494580d13bee2a4b5a5f097`，2026-12-01 深度核對）。本 Item 依官方現況重寫，不直接複製上游內容。
 
@@ -100,7 +100,7 @@ agy mcp remove supabase
 | 安裝 `@supabase/mcp-server-supabase` | 以官方 Supabase CLI 取代 | CLI 已足以完成 migration 與 Edge Function 部署，權限與審查路徑更清楚 |
 | 建立、寫入、查詢再刪除 `test_table` | 不在安裝驗收中執行 | 尚未有測試 project；不為證明連線而修改雲端資料 |
 | 每週 cron／curl 防暫停 | 不自動建立 | 目前沒有 project；建立後應先核對當時方案政策與精確目標，避免無意義排程與長期憑證。project 已被暫停時怎麼判讀與恢復，見〈實際遇到的訊息與判讀〉 |
-| 免費方案額度表 | 不抄數字 | 額度會變；建立 project 前看官方〈方案與額度〉頁 |
+| 免費方案額度表 | 只記會影響決定的幾項，並標查證日期（Phase 4 開頭） | 額度會變；建立 project 前仍以官方〈方案與額度〉頁為準。上游「兩個免費組織、各一個 active 專案」不精確：上限是所有組織合計 2 個 |
 | MCP 刪除／重裝排錯 | 改為 PAT 撤銷、`supabase logout` 與 CLI 移除流程 | 本 Item 不預先安裝 MCP；專案層級的 MCP 用完照〈MCP 的定位〉移除或停用 |
 
 ## 登入與憑證邊界
@@ -230,6 +230,8 @@ supabase projects list
 
 建立雲端專案會產生雲端資源，可能涉及額度、帳單與資料保存位置，因此要在有專案名稱、organization、region 與 database password 決定後，另行確認再做。
 
+建之前先看官方〈方案與額度〉與〈Billing on Supabase〉的當下數字。2026-12-01 查到的 Free 方案：免費專案總共 2 個，算的是你擔任 Owner 或 Administrator 的**所有** organization 加起來（兩個組織各一個，或一個組織兩個都可以；暫停中的不算），資料庫 500 MB，一週沒活動就暫停（見〈實際遇到的訊息與判讀〉）。同一個 organization 不能混用 Free 與付費方案。
+
 之後在**真正的應用程式 repo 根目錄**（不是本 LazyPack repo）採用下列流程：
 
 ```bash
@@ -308,6 +310,83 @@ supabase functions deploy <FUNCTION_NAME>
 
 這些是未來部署的完成條件，不新增帳號或任何現在的遠端寫入；需要 MCP 時照〈MCP 的定位〉只在該專案加唯讀版。
 
+### 專案一開始用 Supabase 就加的 CI 檢查
+
+**檢查點**：應用程式 repo 第一次出現 `supabase/` 資料夾（第一次 `supabase init`）時，同一個 commit 就把下面這份 workflow 存成 `.github/workflows/supabase-rls-check.yml`，並在 `supabase/tests/` 放至少一個 pgTAP 測試檔。之後開工判讀或整合工具時，看到 repo 有 `supabase/` 卻沒有這份檔，就提醒補上，不要等到第一次部署。
+
+它只在 GitHub 的執行機上起本機 Supabase stack，把 repo 裡的 migration 套上去，再跑安全檢查與 policy 測試；不連雲端專案，所以**不需要任何 secret**，PR 也能跑。任一步失敗（RLS 沒開、view 繞過 RLS、policy 測試沒過、沒有測試檔）workflow 就是紅的。
+
+```yaml
+name: supabase-rls-check
+
+on:
+  pull_request:
+    paths: ["supabase/**", ".github/workflows/supabase-rls-check.yml"]
+  push:
+    branches: [main]
+    paths: ["supabase/**", ".github/workflows/supabase-rls-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  rls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      DO_NOT_TRACK: "1"
+    steps:
+      - name: Check out this commit (plain git, no third-party action)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git init -q .
+          git -c http.extraheader="Authorization: basic $auth" \
+            fetch -q --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Install the latest Supabase CLI outside the repo
+        run: |
+          set -eu
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/supabase-cli" supabase@latest
+          echo "$RUNNER_TEMP/supabase-cli/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Require policy tests
+        run: |
+          set -eu
+          supabase --version
+          if ! find supabase/tests -type f -name '*.sql' -size +0 -print -quit 2>/dev/null | grep -q .; then
+            echo "::error::supabase/tests/ has no non-empty .sql pgTAP test; add one per exposed table"
+            exit 1
+          fi
+
+      - name: Start the local stack and apply migrations
+        id: start
+        run: supabase start -x studio,imgproxy,logflare,vector,mailpit,edge-runtime
+
+      - name: Security advisors (fails on RLS off, security definer views)
+        run: supabase db advisors --type security --level info --fail-on error
+
+      - name: Policy tests (pgTAP)
+        run: supabase test db
+
+      - name: Stop the local stack
+        if: always() && steps.start.outcome != 'skipped'
+        run: supabase stop --no-backup
+```
+
+設計上的取捨：
+
+- **沒有任何 `uses:`**。GitHub 的 action 一定要寫版本標記（例如 `@v4`），等於寫死版本，違反本 LazyPack「不寫死軟體版本」的規則，所以取出程式碼改用一般 `git`、CLI 改用 npm 的 `supabase@latest`（官方不支援 `npm install -g`，所以裝在 `$RUNNER_TEMP`、不碰 repo）。想改用 `actions/checkout`、`supabase/setup-cli` 的專案，要自己決定接受版本標記，並在專案文件寫明理由。
+- `--fail-on error` 一定要留：沒有它，advisors 找到問題也以 0 結束，CI 會綠燈過關。RLS 沒開、有 policy 卻沒開 RLS、`security definer` view 在官方規則裡都是 ERROR 級，會擋下來。`--level` 只決定印出哪些：「RLS 開了但沒有 policy」（`rls_enabled_no_policy`）是 INFO 級，所以用 `--level info` 讓它印出來給人看，但不擋（這種表對外是全部拒絕，不會外洩）。
+- `GH_TOKEN` 只放在取程式碼那一步的 `env`，後面的 npm 安裝腳本、PR 帶進來的 migration 與測試都拿不到它；收尾那一步只在啟動步驟有跑過時才執行，前面失敗不會多報 `supabase: command not found`。
+- `-x` 跳過用不到的服務（管理介面、圖片、log、郵件、Edge Runtime）讓啟動快一點；PostgREST 與 Auth 留著，因為 policy 常用 `auth.uid()`，advisors 也要知道哪些 schema 有對外開放。
+- 這份只檢查 repo 裡的 migration，不能證明雲端專案的狀態；雲端專案要另外在本人同意下跑 `supabase db advisors --remote --type security --fail-on error`（權限見下一節的表）。
+- 2026-12-01 只用 YAML 解析與 `bash -n` 驗過語法，本機沒有 Docker，還沒有在 GitHub 上實跑；第一個用到的專案要看第一次執行的結果再定案。
+
 ## CI/CD 路線（未在本 Item 自動建立）
 
 需要 GitHub Actions 時，將 scoped PAT 與 project ref 放進 GitHub Actions Secrets，分別命名為 `SUPABASE_ACCESS_TOKEN` 與 `SUPABASE_PROJECT_REF`。workflow 只應執行已審查的 migration 或 Edge Function 部署，指令要寫明 `--remote`；CLI v3 在 CI 中改雲端專案必須加 `--yes`，否則會以 `HostedMutationConsentRequiredError` 失敗，所以 `--yes` 只放在已通過審查的部署步驟。不要把 `service_role` key、database password 或 token 印到 log。
@@ -367,6 +446,7 @@ brew uninstall supabase
 - [Edge Function secrets](https://supabase.com/docs/guides/functions/secrets)
 - [Project Pausing（Free 方案自動暫停與恢復）](https://supabase.com/docs/guides/platform/free-project-pausing)
 - [方案與額度](https://supabase.com/pricing)
+- [Billing on Supabase（Free 方案專案數怎麼算）](https://supabase.com/docs/guides/platform/billing-on-supabase)
 - [Row Level Security（含 view 與 policy 測試）](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - [Database Advisors（安全與效能檢查）](https://supabase.com/docs/guides/database/database-advisors)
 - [資料庫測試（pgTAP、`supabase test db`）](https://supabase.com/docs/guides/local-development/testing/overview)

@@ -1,6 +1,6 @@
 # 28-Netlify Deploy Skill 安裝
 
-> 版本：2026-11-30
+> 版本：2026-12-01
 > 定位：Netlify MCP／CLI 、靜態前端部署，以及「已驗證 Apps Script Web App 後端」與 Netlify 前端的交接邊界。
 
 ## 2026-08-12 邊界調整
@@ -13,6 +13,7 @@
 ## 來源與轉換
 
 - 最初參考：[mathruffian-dot/clasp-netlify-mcp-guide](https://github.com/mathruffian-dot/clasp-netlify-mcp-guide)
+- CLI 路線另參考：[mathruffian-dot/netlify-deploy](https://github.com/mathruffian-dot/netlify-deploy)（MIT，只取想法、自己改寫；上游說「`netlify deploy` 會問要用哪個站」，在 Agent 的非互動 shell 裡不成立，見安全邊界）
 - Netlify 現行路線：官方 `@netlify/mcp` 與 Netlify CLI。
 - 三 Agent 共用目標、安全邊界與驗收；Codex、Claude、AntiGravity 只在各自原生 MCP 設定面有 adapter 差異。
 
@@ -41,6 +42,8 @@ netlify login
 netlify status
 ```
 
+`netlify login` 要在使用者自己的終端機跑；Agent 要登入時改用 `netlify login --request "<用途>"`，把印出的網址交給使用者授權，再跑 `netlify login --check <ticket-id>`。
+
 npm 12 起預設擋下相依套件的安裝腳本，要用 `--allow-scripts` 明列允許的套件；舊版 npm 會忽略這個參數並顯示 unknown config 警告，不影響安裝。npm 對 Node.js 的最低需求是 22 系列 22.22.2 以上，或 24.15.0 以上／26 以上。
 
 `login`、site 建立、link、環境變數與部署都會改變外部狀態；要先確認 team、site、output folder 與 preview／production。
@@ -59,6 +62,8 @@ npm 12 起預設擋下相依套件的安裝腳本，要用 `--allow-scripts` 明
 npm view @netlify/mcp version --json
 test -f "{{SYNC_ROOT}}/skills/netlify-deploy/SKILL.md"
 test -f "{{SYNC_ROOT}}/skills/netlify-deploy/references/clasp-netlify-pattern.md"
+cd "{{SYNC_ROOT}}/skills/netlify-deploy" && python3 -m unittest discover -s tests
+python3 "{{SYNC_ROOT}}/skills/netlify-deploy/scripts/check_deploy_folder.py" --help
 ```
 
 npm 12 起 `npm view --json` 一律輸出陣列，`version` 要從第一個元素讀。`@netlify/mcp` 沒有說明功能：`npx -y @netlify/mcp --help` 只會啟動 stdio 伺服器、什麼都不印，不能拿來驗證。
@@ -69,7 +74,11 @@ npm 12 起 `npm view --json` 一律輸出陣列，`version` 要從第一個元�
 
 - 不把 Netlify PAT、`.env`、`.netlify/`、Google OAuth 或 `.clasprc.json` 寫入 LazyPack、Obsidian、repo 或對話摘要。
 - production 部署一律逐次確認。
-- MCP 的 `deploy-site` 沒有預覽選項，每次都直接上線；它會把指定資料夾連點檔一起上傳（`.env`、`.clasp.json` 都會進去），所以只傳建置好的前端輸出資料夾，不傳 repo 根目錄。要先看預覽就改用 CLI 的 `netlify deploy`（不加 `--prod`）。
+- MCP 的 `deploy-site` 沒有預覽選項，每次都直接上線；它會把指定資料夾連點檔一起上傳（只排除最上層的 `.env`；`.env.local`、子資料夾裡的 `.env`、`.clasp.json` 都會進去），所以只傳建置好的前端輸出資料夾，不傳 repo 根目錄。要先看預覽就改用 CLI 的 `netlify deploy`（不加 `--prod`）。
+- 在 Agent 的 shell 裡（沒有 TTY）一律帶 `--site <site-id>`，或先 `netlify link --id <site-id>`，不跑裸的 `netlify deploy`：沒連結的資料夾會被 CLI 自動建一個隨機名稱的新站並部署上去，加了 `--prod` 就直接上正式站。要建新站時，先跟使用者確認名稱與 team，再用 `--site-name <名稱> --team <team-slug>`；名稱被佔用時 CLI 會自動加後綴，要把實際建好的名稱與 site ID 回報給使用者。
+- 不用 `--allow-anonymous`，除非使用者明確要求。沒登入時 CLI 的錯誤訊息會建議這個參數，但它會把資料夾發布成帳號以外的公開站，60 分鐘內要認領（出處：匿名部署後 CLI 自己印的警告，netlify-cli 27.20.1 原始碼 `dist/commands/deploy/deploy.js`；`--help` 沒寫時限）。
+- 每次部署前（MCP 或 CLI）先跑 `python3 "{{SYNC_ROOT}}/skills/netlify-deploy/scripts/check_deploy_folder.py" <資料夾> --route mcp|cli`，要印 `RESULT ok`，或剩下的每一行都經使用者接受。它會檢查最上層有沒有 `index.html`、會上傳的檔裡有沒有機密或後端程式、連結有沒有壞掉或大小寫不符，以及資料夾是不是原始碼根目錄。
+- 點數制的 Free 方案每月 300 點，一次正式部署扣 15 點，用完後帳號下所有專案都會暫停；反覆修改用草稿部署，最後才做一次正式部署（數字以官方價目頁為準，見技能〈Plan credits〉）。
 - GAS 專案目標、push 清單、deployment 與 OAuth 異常回到 Item 41 處理，不在 Item 28 重複實作。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
@@ -238,7 +247,9 @@ throwaway-`HOME` run on 2026-12-01):
   site ID back to the user. Look first with `netlify sites:list --json`.
 - When not logged in, the error suggests `--allow-anonymous`. Do not use it
   unless the user asks: it publishes the folder as a public site outside the
-  user's account that has to be claimed within 60 minutes.
+  user's account that has to be claimed within 60 minutes (the CLI's own
+  warning after an anonymous deploy, `dist/commands/deploy/deploy.js` in
+  netlify-cli 27.20.1; `--help` does not state the limit).
 - To log in from an Agent, run `netlify login --request "<what it is for>"`,
   give the printed URL to the user, then poll `netlify login --check <ticket-id>`.
   Plain `netlify login` waits for a browser flow; ask the user to run it in
@@ -263,14 +274,26 @@ before every deploy (see Use Workflow).
 
 ### Plan credits
 
-Netlify accounts created on or after 2025-09-04 use credit-based plans. On
-Free, 300 credits per month are a hard limit; a production deploy costs 15
-credits and bandwidth 20 credits per GB, and when the credits run out every
-project on the account shows "Site not available" until the next cycle.
-Deploy Previews are free. Older accounts stay on legacy plans with their own
-limits. (Netlify pricing page and billing docs, read 2026-12-01.) So iterate
-with draft deploys and make one production deploy at the end; tell the user
-when a task needs many production deploys.
+Checked 2026-12-01 against <https://www.netlify.com/pricing/> and
+<https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/>:
+
+- New accounts from 2025-09-04 on use credit-based plans; Free, Starter
+  and Pro accounts created before that date are legacy plans with their own
+  limits.
+- Free: 300 credits per month, a hard limit with no top-up. When they are
+  used up, every project on the account is paused and shows
+  "Site not available" until the next billing cycle.
+- A successful production deploy costs 15 credits; failed deploys and
+  rollbacks to an earlier production deploy cost nothing.
+- Bandwidth 20 credits per GB; web requests 2 credits per 10,000; compute
+  10 credits per GB-hour; form submissions are free.
+- Deploy Previews and branch deploys cost 0 credits. The docs do not name
+  CLI draft deploys (`netlify deploy` without `--prod`); treat their cost as
+  unconfirmed and check the team's usage page if it matters.
+
+So iterate with draft deploys, make one production deploy at the end, and
+tell the user when a task needs many production deploys. Re-check these
+numbers on the two pages above before quoting them.
 
 Use `NPM_CONFIG_CACHE=/private/tmp/npm-cache` if npm cache permissions are
 broken or the current Codex sandbox has not been granted `~/.npm` write access.
@@ -328,7 +351,11 @@ production deploys only after the user has confirmed `--prod`. For secrets, pref
    uploaded looks like a secret or backend code, or when a page links to a
    file that will not be published (missing, skipped by the upload rules, or
    spelled with different letter case: macOS ignores case, Netlify does not),
-   a path outside the folder, `file://`, or a local disk path.
+   a path outside the folder, `file://`, or a local disk path. It also flags
+   a folder that looks like a source tree (a `.git` at the top, or a
+   `package.json` with a `build` or `build:*` script) and a `package.json`
+   it cannot read or parse: deploy the build output instead, never `--dir=.`
+   from the repository root.
    Do not deploy until it prints `RESULT ok`, or the user has accepted each
    remaining line.
 3. Check whether Netlify CLI login is healthy when auth state is unknown or MCP auth is unstable: `netlify status --json` (in an Agent shell; `netlify status` in a terminal), and log in as described in Agent shells are non-interactive.
@@ -901,6 +928,35 @@ def check_refs(folder: Path, html_rel: str, uploads: set[str],
     return problems
 
 
+def project_root_signs(folder: Path) -> list[str]:
+    """Signs that the folder is a source tree, not a built output folder.
+
+    `netlify deploy --dir=.` from a repository root publishes source files
+    next to the site; deploy the build output instead.
+    """
+    signs: list[str] = []
+    if (folder / ".git").exists():
+        signs.append("folder is a Git repository root; deploy the built output folder instead")
+    pkg = folder / "package.json"
+    if pkg.is_file():
+        data = None
+        try:
+            # utf-8-sig: npm accepts a UTF-8 BOM; anything else that fails to
+            # decode or parse (UTF-16, a missing brace) is reported, not passed.
+            data = json.loads(pkg.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            data = None
+        if not isinstance(data, dict):
+            signs.append("package.json unreadable; confirm this is a build output folder")
+            return signs
+        scripts = data.get("scripts")
+        if isinstance(scripts, dict) and any(
+                name == "build" or name.startswith("build:") for name in scripts):
+            signs.append("package.json has a build script; deploy its output folder "
+                         "(for example dist/ or build/), not the source folder")
+    return signs
+
+
 def run(folder: Path, route: str, project_root: Path | None) -> dict:
     folder = folder.resolve()
     folder_is_root = project_root is None or project_root.resolve() == folder
@@ -922,6 +978,7 @@ def run(folder: Path, route: str, project_root: Path | None) -> dict:
     upload_set = set(uploads)
     if "index.html" not in upload_set:
         problems.append("index.html is missing at the top of the deploy folder")
+    problems.extend(project_root_signs(folder))
     for item in risky:
         problems.append(f"would upload {item}")
     for rel in uploads:
@@ -1158,6 +1215,58 @@ class CheckDeployFolderTests(unittest.TestCase):
         self.assertNotIn("../index.html", joined)
         self.assertIn("../../x.html", joined)
         self.assertIn("outside", joined)
+
+    def test_repository_root_is_flagged(self):
+        write(self.root, "index.html")
+        (self.root / ".git").mkdir()
+        write(self.root, "package.json", '{"scripts": {"build": "vite build"}}')
+        joined = "\n".join(cdf.run(self.root, "cli", None)["problems"])
+        self.assertIn("Git repository root", joined)
+        self.assertIn("build script", joined)
+
+    def test_package_json_without_build_is_fine(self):
+        write(self.root, "index.html")
+        write(self.root, "package.json", '{"scripts": {"start": "serve ."}}')
+        self.assertEqual(cdf.run(self.root, "cli", None)["problems"], [])
+        write(self.root, "package.json", '{"name": "x"}')
+        self.assertEqual(cdf.run(self.root, "cli", None)["problems"], [])
+        # a UTF-8 BOM is accepted by npm, so it must parse here too
+        (self.root / "package.json").write_bytes(b'\xef\xbb\xbf{"scripts": {"start": "x"}}')
+        self.assertEqual(cdf.run(self.root, "cli", None)["problems"], [])
+
+    def test_unreadable_package_json_is_a_problem(self):
+        write(self.root, "index.html")
+        unreadable = "package.json unreadable; confirm this is a build output folder"
+        for content in ['{"scripts": {"build": "vite build"}', "not json", "[1, 2]"]:
+            write(self.root, "package.json", content)
+            self.assertIn(unreadable, cdf.run(self.root, "cli", None)["problems"], content)
+        (self.root / "package.json").write_text('{"scripts": {"build": "x"}}', encoding="utf-16")
+        self.assertIn(unreadable, cdf.run(self.root, "cli", None)["problems"])
+
+    def test_package_json_without_read_permission(self):
+        import os
+        write(self.root, "index.html")
+        pkg = self.root / "package.json"
+        pkg.write_text('{"scripts": {"build": "x"}}', encoding="utf-8")
+        os.chmod(pkg, 0)
+        try:
+            if os.access(pkg, os.R_OK):  # e.g. running as root
+                self.skipTest("file stays readable for this user")
+            code, out, err = run_main(str(self.root))
+        finally:
+            os.chmod(pkg, 0o644)
+        self.assertEqual(code, 1)
+        self.assertIn("package.json unreadable", out)
+        self.assertNotIn("Traceback", err)
+
+    def test_build_variants_count_as_build_script(self):
+        write(self.root, "index.html")
+        for scripts in ['{"build:prod": "x"}', '{"build": "x"}', '{"build:css": "x", "start": "y"}']:
+            write(self.root, "package.json", '{"scripts": %s}' % scripts)
+            joined = "\n".join(cdf.run(self.root, "cli", None)["problems"])
+            self.assertIn("build script", joined, scripts)
+        write(self.root, "package.json", '{"scripts": {"prebuild": "x", "rebuild": "y"}}')
+        self.assertEqual(cdf.run(self.root, "cli", None)["problems"], [])
 
     def test_json_output_and_usage_error(self):
         write(self.root, "index.html")

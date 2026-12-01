@@ -76,7 +76,7 @@ is_macos() {
 
 # Minor series ("3.12") recorded in the venv's pyvenv.cfg; empty when there is no pyvenv.cfg.
 venv_python_series() {
-  cfg="$PYTHON_TOOLS_VENV/pyvenv.cfg"
+  local cfg="$PYTHON_TOOLS_VENV/pyvenv.cfg"
   [ -f "$cfg" ] || return 0
   awk -F'=' '/^[[:space:]]*(version_info|version)[[:space:]]*=/ {
     gsub(/[[:space:]]/, "", $2); split($2, part, "."); print part[1] "." part[2]; exit
@@ -89,6 +89,7 @@ venv_python_series() {
 check_existing_venv() {
   VENV_STATE="create"
   [ -e "$PYTHON_TOOLS_VENV" ] || return 0
+  local series
   series="$(venv_python_series)"
   if [ -z "$series" ]; then
     if [ -d "$PYTHON_TOOLS_VENV" ] && [ -z "$(ls -A "$PYTHON_TOOLS_VENV")" ]; then
@@ -105,6 +106,7 @@ check_existing_venv() {
 }
 
 find_uv() {
+  local candidate
   if [ -n "$UV_BIN" ]; then
     printf '%s\n' "$UV_BIN"
     return 0
@@ -135,7 +137,7 @@ LEGACY_CLAIMED=" "
 # In plan mode a destination claimed by an earlier move counts as taken, so the plan
 # matches what the real run does when two old copies of the same runtime exist.
 legacy_dir() {
-  mode="$1"; src="$2"; name="$3"; dest="$CODEX_HOME/$name"
+  local mode="$1" src="$2" name="$3" dest="$CODEX_HOME/$3" taken
   if [ ! -d "$src" ] || [ -L "$src" ]; then
     return 0
   fi
@@ -159,7 +161,7 @@ legacy_dir() {
 # Drop an old compatibility symlink only when it points at $CODEX_HOME/<name> or at nothing.
 # A link to some other real install is left alone: removing it would cut the tool off.
 legacy_link() {
-  mode="$1"; link="$2"; name="$3"; dest="$CODEX_HOME/$name"
+  local mode="$1" link="$2" name="$3" dest="$CODEX_HOME/$3" target
   if [ ! -L "$link" ]; then
     return 0
   fi
@@ -180,7 +182,7 @@ legacy_link() {
 
 # Same order as the original moves: each runtime's old home folder first, then its symlink.
 migrate_legacy_runtimes() {
-  mode="$1"
+  local mode="$1"
   LEGACY_CLAIMED=" "
   legacy_dir "$mode" "$HOME/.audio-to-md" audio-to-md
   legacy_link "$mode" "$HOME/.audio-to-md" audio-to-md
@@ -195,7 +197,7 @@ migrate_legacy_runtimes() {
 # Homebrew's ffmpeg-full is keg-only, so its bin folder is never on PATH; the prefix differs
 # between Apple Silicon (/opt/homebrew) and Intel (/usr/local) Homebrew. Empty when not installed.
 ffmpeg_full_bin() {
-  brew_prefix=""
+  local brew_prefix="" dir
   if command -v brew >/dev/null 2>&1; then
     brew_prefix="$(brew --prefix ffmpeg-full 2>/dev/null || true)"
   fi
@@ -212,6 +214,7 @@ print_plan() {
   echo "Dry run: nothing is installed, downloaded, written or moved."
   echo "Runtime home:  $PYTHON_TOOLS_HOME"
   echo "Venv:          $PYTHON_TOOLS_VENV (Python $PYTHON_SERIES; $VENV_STATE)"
+  local found_uv wrappers ffmpeg_dir moves
   found_uv="$(find_uv)"
   if [ -n "$found_uv" ]; then
     echo "uv:            $found_uv"
@@ -295,7 +298,8 @@ report_failed_steps() {
 # Deliberate exits set RUN_EXIT_HANDLED=1 first, after printing their own message.
 RUN_EXIT_HANDLED=0
 on_installer_exit() {
-  code=$?
+  # Expanded before `local` runs, so this is still the exit status the trap was called with.
+  local code=$?
   if [ "$code" -ne 0 ] && [ "$RUN_EXIT_HANDLED" != "1" ]; then
     printf 'Stopped: a step failed with exit code %s (see the output above); the steps after it did not run.\n' "$code" >&2
   fi
@@ -369,8 +373,7 @@ mkdir -p "$PYTHON_TOOLS_HOME/bin" "$PYTHON_TOOLS_HOME/matplotlib-cache"
 # Prints "<download-url> <sha256> <tag>"; fails (non-zero) when the API cannot be read, the
 # asset is missing, or GitHub publishes no digest.
 github_latest_asset() {
-  repo="$1"
-  asset="$2"
+  local repo="$1" asset="$2"
   curl --http1.1 -fsSL --retry 5 --retry-delay 2 \
     -H "Accept: application/vnd.github+json" \
     "https://api.github.com/repos/$repo/releases/latest" \
@@ -394,6 +397,8 @@ else:
 }
 
 install_auto_editor() {
+  # Declared apart from the assignments below so `|| return 1` still sees each command's status.
+  local os arch asset release_info url digest tag target temp_dir archive attempt
   os="$(uname -s)"
   arch="$(uname -m)"
   case "$os/$arch" in
@@ -484,7 +489,7 @@ SH
 chmod +x "$PYTHON_TOOLS_HOME/bin/python-tools-python"
 
 write_venv_command_wrapper() {
-  command_name="$1"
+  local command_name="$1"
   if [ ! -x "$PYTHON_TOOLS_VENV/bin/$command_name" ]; then
     return
   fi

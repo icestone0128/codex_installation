@@ -172,7 +172,7 @@ name: math-practice-kit
 description: "觸發：國中數學段考或小考出題、雙向細目表、證明題、生活情境題、計算熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "國中數學出題（Word 題目卷＋答案卷＋雙向細目表、證明題）、熟練練習與單人練習／理解小遊戲"
-  version: "0.2.4"
+  version: "0.3.0"
   last-updated: "2026-12-01"
 ---
 
@@ -182,7 +182,7 @@ metadata:
 
 | 模式 | 觸發例 | 讀 | 主要工具 |
 | :-- | :-- | :-- | :-- |
-| A 段考／小考出題 | 「出一份七上一元一次方程式 10 題小考，附雙向細目表」「出三題全等證明：理由填空、排序、找錯」 | `references/exam-paper.md`（證明題、數線與統計圖附圖都在裡面） | `scripts/make_exam_docx.py`（JSON 規格 → 題目卷＋答案卷；`meta.bloom_levels` 4 或 6、`blueprint_rows: codes` 用學習內容當列、`time_minutes`；小題可各自標 `codes`；題目加 `proof` 印兩欄證明表；`--check --verify-codes` 先檢查） |
+| A 段考／小考出題 | 「出一份七上一元一次方程式 10 題小考，附雙向細目表」「出三題全等證明：理由填空、排序、找錯」 | `references/exam-paper.md`（證明題、數線與統計圖附圖都在裡面） | `scripts/make_exam_docx.py`（JSON 規格 → 題目卷＋答案卷；`meta.bloom_levels` 4 或 6、`blueprint_rows: codes` 用學習內容當列、`time_minutes`；小題可各自標 `codes`；題目加 `proof` 印兩欄證明表；`--check --verify-codes` 先檢查；`--review-report` 另出審題報告） |
 | B 生活情境非選題 | 「出 5 題跟時事有關的情境題，含詳解」 | `references/context-questions.md` | `scripts/make_exam_docx.py` |
 | C 重點小遊戲 | 「把這份講義每個重點做成一個小遊戲」「上課前來個暖身」 | `references/minigames.md` | `assets/minigames/` 八型單檔：選擇、填充、配對、是非、排序、翻牌，以及暖身兩型「哪一個不一樣」「估一估」；雙擊就能玩 |
 | D 理解型單人遊戲 | 「做一個一步一步拖卡片解方程式的遊戲」「應用題列式練習」「做比例式連線消除」「坐標平面描點、畫直線的遊戲」「二次函數頂點、平移的遊戲」「十字交乘練習」「把方程式分類進框」「做一個單人闖關解謎」 | `references/game-design.md`，再看 `step-board.md`（T3 拖拉解題板，`?mode=rule` 先選規則再填下一行，`?content=word-problem` 應用題列式）／`chain-match.md`（T7 連線消除）／`coord-plane.md`（坐標平面 15 關，第一關是數對座位；另有九下二次函數 4 關）／`sort-bins.md`（分類進框：卡片放進互斥的類別框）／`cross-factor.md`（八上十字交乘）／`solo-puzzle.md`（T5 闖關，範例 `radical-make.md` 根式湊數、`cipher-quest.md` 數學密碼關） | `assets/games/`（本機模式，不連任何後端）、`scripts/new_game.py`、`scripts/check_game.py`、`scripts/bundle_single.py` |
@@ -192,7 +192,7 @@ metadata:
 
 - 需求和內建題型一致時（例如七上一元一次方程式用拖拉解題板內建的 `linear-equation`），從內建內容改，不要重寫。
 - 無法問使用者「要練習還是理解」時，照需求判斷，並在回報寫明判斷與理由（`references/game-design.md` 第 1 節）。
-- 每個遊戲完成後都要跑 `node --test` 與 `python-tools-python scripts/check_game.py`，看過截圖才回報；`check_game.py` 需要 Python 的 playwright 與 Chromium，不會自動安裝。八款遊戲範本與八型小遊戲照預設跑就會自己玩，回饋一律要「看得見、狀態對、有那個誤解的中文」才算數；各款驗到哪些、哪些只抽驗，照實列在 `references/game-design.md`〈check_game.py 各款驗到什麼〉，回報時照那張表寫，不要說成「每種誤解都驗過」。加 `--then my-log.html` 會再核對紀錄頁讀得到、匯出包含剛觸發的誤解。只有自己從零寫的 T5 遊戲要照 `references/solo-puzzle.md`〈瀏覽器實測〉寫步驟檔（至少一個 `expectText` 或帶 `expect` 的 `eval`），用 `--actions <步驟.json>` 跑，沒給同樣判未通過；`--actions none` 只查錯誤與截圖，結果檔的 `auto_misconceptions` 是 false，回報要寫明沒有自動觸發誤解。
+- 每個遊戲完成後都要跑 `node --test` 與 `python-tools-python scripts/check_game.py`，看過截圖才回報；`check_game.py` 需要 Python 的 playwright 與 Chromium，不會自動安裝。八款遊戲範本與八型小遊戲照預設跑就會自己玩，回饋一律要「看得見、狀態對、有那個誤解的中文」才算數；各款驗到哪些，照實列在 `references/game-design.md`〈check_game.py 各款驗到什麼〉，回報時照那張表寫，不要說成「每種誤解都驗過」。加 `--then my-log.html` 會再核對紀錄頁讀得到、匯出包含剛觸發的誤解。只有自己從零寫的 T5 遊戲要照 `references/solo-puzzle.md`〈瀏覽器實測〉寫步驟檔（至少一個 `expectText` 或帶 `expect` 的 `eval`），用 `--actions <步驟.json>` 跑，沒給同樣判未通過；`--actions none` 只查錯誤與截圖，結果檔的 `auto_misconceptions` 是 false，回報要寫明沒有自動觸發誤解。
 - 要讓學生雙擊就能玩：`scripts/bundle_single.py` 把遊戲打包成單一 HTML，再對單檔跑一次 `check_game.py`；伺服器版改了要重新打包，打包檔不手改。
 - 改了 `scripts/` 的檢查程式，跑 `python-tools-python -m unittest discover -s scripts/tests`（缺 playwright 時瀏覽器那幾個會略過，回報要寫明）。
 
@@ -1748,7 +1748,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/my-log.html" <<'
         if (players.includes(keep)) sel.value = keep;
         const f = filters();
         const attempts = MyLog.collect(localStorage, f);
-        current = MyLog.summarize(attempts, { source: 'my-log', player: f.player });
+        current = MyLog.summarize(attempts, { source: 'my-log', player: f.player, replays: MyLog.replays(MyLog.collectEvents(localStorage, { ...f, since: null }), { since: f.since }) });   // 期間前玩完的回合也算「玩完過」
         await labelsFor(current);
         $('#where').textContent = `讀取這個瀏覽器在 ${location.protocol === 'file:' ? '本機檔案（file://）' : location.origin} 底下的遊戲紀錄：共 ${events.length} 筆事件、${attempts.length} 次作答。換瀏覽器或清除網站資料後就看不到。`;
         render(current);
@@ -1780,6 +1780,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/my-log.html" <<'
               <span class="kpi">答對 <b>${g.correct}</b></span>
               <span class="kpi">第一次就對 <b>${pct(g.firstTry.rate)}</b>（${g.firstTry.correct}/${g.firstTry.items}）</span>
               ${g.firstTry.independent != null && g.firstTry.independent < g.firstTry.correct ? `<span class="kpi">其中沒看提示 <b>${pct(g.firstTry.independentRate)}</b>（${g.firstTry.independent}/${g.firstTry.items}）</span>` : ''}
+              ${g.replays ? `<span class="kpi">玩完 <b>${g.replays.rounds}</b> 回合、之後自己再玩 <b>${g.replays.replays}</b> 次</span>` : ''}
               <span class="kpi">${esc(when(g.range.from))} ～ ${esc(when(g.range.to))}</span>
             </div>
             ${g.mistakes.length ? `<div class="scroll"><table>
@@ -1818,7 +1819,7 @@ import { getBackend, logEvent } from '../../shared/backend.js';
 import { parsePlayer, remember, recall, queryParam } from '../../shared/identity.js';
 import {
   GAME_ID, mulberry32, newSeed, createBoard, canAppend, areAdjacent, judge, removeAndRefill, findMove,
-  applyResult, newStats, tilesOf, packDefaults,
+  applyResult, newStats, tilesOf, packDefaults, transposeBoard
 } from './engine.js';
 import { PACKS, getPack, DEFAULT_PACK } from './content/index.js';
 
@@ -1906,6 +1907,21 @@ async function start() {
     toast('連線失敗：' + (err.message || err));
     $('#start-btn').disabled = false;
   }
+}
+
+// 遊戲中途螢幕變窄或變寬（手機轉向、視窗縮放）：盤面跟著轉置，每格維持 ≥ 48px；正在串的鏈與提示清掉
+function relayoutForScreen() {
+  if (!S.started || S.ended || !S.board) return;
+  const want = packForScreen(getPack(S.packId)).board;
+  if (want.cols === S.board.cols && want.rows === S.board.rows) return;
+  if (want.cols !== S.board.rows || want.rows !== S.board.cols) return;
+  S.board = transposeBoard(S.board);
+  S.pack = { ...S.pack, board: { cols: S.board.cols, rows: S.board.rows } };
+  S.chain = []; S.failPath = []; S.hintPath = null;
+  buildBoard();
+  renderBoard(false);
+  renderChain();
+  updateStatus();
 }
 
 // ---------- 遊戲 ----------
@@ -2278,7 +2294,7 @@ function bind() {
   board.addEventListener('lostpointercapture', (e) => { if (dragging && e.pointerId === activePointer) onPointerUp(e); });
   board.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('blur', cancelDrag);
-  window.addEventListener('resize', () => { rectCache = null; });
+  window.addEventListener('resize', () => { rectCache = null; clearTimeout(S.relayoutTimer); S.relayoutTimer = setTimeout(relayoutForScreen, 150); });
   window.addEventListener('scroll', () => { rectCache = null; }, { passive: true });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') cancelDrag(); });
   $('#submit-btn').addEventListener('click', submit);
@@ -2367,6 +2383,8 @@ export function emptyBoard(cols, rows) {
 export const inBounds = (b, x, y) => x >= 0 && y >= 0 && x < b.cols && y < b.rows;
 export const tileAt = (b, p) => (inBounds(b, p.x, p.y) ? b.grid[p.y][p.x] : null);
 export const cloneBoard = (b) => ({ cols: b.cols, rows: b.rows, grid: b.grid.map((r) => r.slice()) });
+// 欄列對調（轉置）：(x, y) 的方塊搬到 (y, x)。8 方向相鄰關係不變，原本成立的鏈轉置後仍成立（換螢幕方向時用）
+export const transposeBoard = (b) => ({ cols: b.rows, rows: b.cols, grid: Array.from({ length: b.cols }, (_, y) => Array.from({ length: b.rows }, (_, x) => b.grid[x][y])) });
 export const tilesOf = (b, path) => path.map((p) => tileAt(b, p));
 
 export function areAdjacent(a, b) {
@@ -2915,7 +2933,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/chain-matc
 // 出處：mathruffian-dot/math-game-templates（MIT License，commit 2962322d），本 skill 的修改見 NOTICE.md
 // 英文內容包：構詞（字首＋字根＋字尾）
 // 規則：依序點選 2～3 個相鄰的詞素，組成合法單字（例 un + happy、care + ful、un + kind + ness）。
-// kind：wrong_prefix（否定字首用錯）／order（字首不在前或字尾不在後）／not_a_word（其他）／short（只選 1 塊，不計）
+// kind：wrong_prefix（否定字首用錯）／order（字首不在前或字尾不在後）／not_a_word（其他）／short（只選 1 塊，不計；介面送不出 1 塊，所以沒有登記在 misconceptions）
 // 只收國中常見、拼字「不需變形」的組合（happy → happiness 要把 y 改 i，不收）。
 // 為了不把真的單字判錯，下面列出這些詞素能拼出的所有常見合法字（不只 40 個核心字），
 // 其中 coincidence 標記的是「剛好拼成另一個字」（career、display、singly），可以消除但不會被種入盤面。
@@ -3089,7 +3107,8 @@ export default {
     wrong_prefix: '否定字首用錯：un-／im-／in-／dis- 混用（如 un-possible，應為 impossible）',
     order: '詞素位置錯：字首放到後面，或字尾放到前面',
     not_a_word: '不是單字：隨意拼湊，或需要改拼字（如 happy + ness）',
-    short: '只選 1 塊（可能手滑，不計入）',
+    // 不登記 short：最短 2 塊，介面不會送出 1 塊的鏈（點選湊不滿按不了判定、拖曳放開不到 2 格會取消），
+    // 學生永遠碰不到；登記了只會讓老師以為統計得到一種其實不存在的錯。check() 仍回傳 short（counted: false）當保險。
   },
   makeTile(rng) {
     const group = weighted(rng, [['root', 6], ['prefix', 2], ['suffix', 3]]);
@@ -4177,8 +4196,8 @@ h2 { font-size: 22px; margin: 0 0 4px; }
 .nums { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
 .n { min-width: 0; min-height: 52px; padding: 4px 0; font-size: 18px; }
 .n.picked { background: var(--accent); border-color: var(--accent); color: #fff; }
-/* 手機寬：間距 4px 時每格只有 42.6px（390 寬實測），縮小間距與左右留白讓七格都 ≥ 44px */
-@media (max-width: 430px) { .seq { padding: 8px 4px; } .nums { gap: 2px; } }
+/* 手機寬：縮小左右留白；欄數在檔尾的觸控尺寸設定裡改 */
+@media (max-width: 430px) { .seq { padding: 8px 4px; } }
 
 /* 攔截鎖 */
 .intercept { display: grid; gap: 12px; }
@@ -4230,6 +4249,12 @@ h2 { font-size: 22px; margin: 0 0 4px; }
   .row-btn .rn { grid-column: span 2; }
   .strip { grid-template-columns: repeat(9, minmax(0, 1fr)); }
 }
+
+/* 觸控尺寸（每顆鍵 ≥ 48px）。放在檔尾，才蓋得過前面的 7 欄設定。
+   數列一列 7 個數：手機寬放不下 7 格 48px，改成 4＋3 兩行（不用 6 欄，免得剩 1 個孤單掉到下一行）；
+   字母鍵：430 寬以下 6 欄、360 寬以下（例如 320 寬小手機）5 欄。2026-12-01 在 320、360、390、430 寬實測。 */
+@media (max-width: 430px) { .nums { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; } .abc { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (max-width: 360px) { .abc { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_CIPHER_QUEST_STYLE_CSS_7AC912C01F
 
 # math-practice-kit/assets/games/site/games/cipher-quest/words.js
@@ -6071,6 +6096,7 @@ function newProblem(seed = newSeed()) {
   S.uid = `L${S.levelId}:${S.seed}`;
   S.problemNo = S.problemsDone + 1;
   S.problemStart = Date.now();
+  log('round_start', { level: S.levelId, problemId: S.uid, problemNo: S.problemNo });   // 每一題開始；做完一題再按「下一題」算一次自願重玩（mistake-log.md）
   S.results = [];
   S.kChosen = null;
   S.kTried = [];
@@ -7049,6 +7075,9 @@ h2 { font-size: 22px; margin: 0 0 12px; }
   .card { font-size: 19px; min-width: 56px; padding: 6px 10px; }
   .kbtn { font-size: 18px; }
 }
+
+/* 小手機（360 寬以下，例如 320）：公因數鍵 5 欄只有約 41px，改 4 欄讓每顆 ≥ 48px（觸控目標下限，2026-12-01 在 320 寬實測） */
+@media (max-width: 360px) { .kopts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_CROSS_FACTOR_STYLE_CSS_45D498FCCF
 
 # math-practice-kit/assets/games/site/games/cross-factor/content/index.js
@@ -9925,6 +9954,7 @@ function newProblem() {
   S.problem.uid = `${S.contentId}:${S.seed}`;
   S.problemNo = S.problemsDone + 1;
   S.problemStart = Date.now();
+  log('round_start', { content: S.contentId, problemId: S.problem.uid, problemNo: S.problemNo });   // 每一題開始；做完一題再按「下一題」算一次自願重玩（mistake-log.md）
   S.stepIndex = 0;
   S.results = [];
   S.history = [];
@@ -11812,7 +11842,7 @@ function localBackend() {
   const KEY = 'mg-local-db-v1';
   const MAX_EVENTS = 3000; // 同一個網址來源（例如 localhost:8000）底下所有遊戲共用這個上限
   const load = () => {
-    try { return JSON.parse(localStorage.getItem(KEY)) || { events: [], scores: [] }; }
+    try { const db = JSON.parse(localStorage.getItem(KEY)); return db && typeof db === 'object' && !Array.isArray(db) ? db : { events: [], scores: [] }; }
     catch { return { events: [], scores: [] }; }
   };
   const save = (db) => localStorage.setItem(KEY, JSON.stringify(db));
@@ -11822,7 +11852,10 @@ function localBackend() {
     mode: 'local',
     async logEvent(evt) {
       const db = load();
-      db.events = (db.events || []).concat({ id: Date.now() * 100 + (nextId++ % 100), created_at: new Date().toISOString(), ...evt }).slice(-MAX_EVENTS);
+      // 補送的事件保留當初發生的時間（payload.t），不是補送那一刻；統計先後順序與自願重玩才不會錯
+      const t = Number(evt?.payload?.t);
+      const at = new Date(Number.isFinite(t) && t > 0 ? t : Date.now()).toISOString();
+      db.events = (Array.isArray(db.events) ? db.events : []).concat({ id: Date.now() * 100 + (nextId++ % 100), created_at: at, ...evt }).slice(-MAX_EVENTS);
       save(db);
     },
     async listEvents(game, room) { return (load().events || []).filter((e) => e.game === game && (!room || e.room === room)); },
@@ -11999,10 +12032,35 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/shared/mylog.js"
     return Number.isNaN(d.getTime()) ? null : d.toISOString();
   }
   const mylogKey = (a) => JSON.stringify([a.item, a.step]);
-  // 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
+  // 自願重玩：同一個遊戲玩完一回合（過關、一輪結束、做完一題）之後，又自己開始下一回合的次數。
+  // events 是本機事件（game、kind、created_at；沒有 created_at 就看 payload.t）；回傳 { 遊戲: { rounds: 玩完幾回合, replays: 之後又開始幾次 } }
+  // opts.since（ISO）：只數這個時間之後的完成與重新開始，但之前玩完的回合仍算「玩完過」（期間內第一次回來算重玩）
+  const MYLOG_DONE = new Set(['level_done', 'round_done', 'game_end', 'problem_done']);
+  const MYLOG_START = new Set(['session_start', 'join', 'level_start', 'round_start']);
+  function mylogReplays(events, opts) {
+    const ms = (e) => { const t = Date.parse(mylogTime(e.created_at) || mylogTime(e.payload && e.payload.t) || ''); return Number.isNaN(t) ? Infinity : t; };
+    const since = opts && opts.since ? Date.parse(opts.since) : -Infinity;
+    const out = {}, saw = new Map(), ids = new Set();
+    const list = (Array.isArray(events) ? events : []).filter((e) => {
+      if (!e || typeof e !== 'object' || !(MYLOG_DONE.has(e.kind) || MYLOG_START.has(e.kind))) return false;
+      if (e.id != null) { if (ids.has(e.id)) return false; ids.add(e.id); }   // 同一筆事件重複出現只算一次
+      return true;
+    });
+    for (const e of list.slice().sort((a, b) => ms(a) - ms(b))) {
+      const g = String(e.game || 'unknown'), who = g + '\u0000' + (e.player == null ? '' : String(e.player));
+      const inRange = ms(e) >= since;
+      const r = out[g] || (out[g] = { rounds: 0, replays: 0 });
+      if (MYLOG_DONE.has(e.kind)) { if (inRange) r.rounds++; saw.set(who, true); }
+      else if (saw.get(who)) { if (inRange) r.replays++; saw.set(who, false); }   // 一次回來只算一次（session_start＋level_start 不重複算）
+    }
+    for (const g of Object.keys(out)) if (!out[g].rounds && !out[g].replays) delete out[g];
+    return out;
+  }
+  // 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略；replays：mylogReplays 的結果，可省略
   function mylogSummarize(attempts, opts) {
     const o = opts || {};
     const labels = o.labels || {};
+    const reps = o.replays || null;
     const byGame = new Map();
     for (const a of attempts) {
       if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
@@ -12038,6 +12096,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/shared/mylog.js"
       const indep = f.filter((a) => a.ok && !a.hint).length;
       return {
         game,
+        replays: reps ? (reps[game] || { rounds: 0, replays: 0 }) : null,
         players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
         range: { from: list[0].at, to: list[list.length - 1].at },
         attempts: list.length,
@@ -12054,6 +12113,13 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/shared/mylog.js"
             firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
       };
     });
+    // 只有回合、沒有計分作答的遊戲（哪一個不一樣）也列出來，才看得到它的自願重玩
+    if (reps) for (const g of Object.keys(reps)) {
+      if (byGame.has(g) || !(reps[g] && (reps[g].rounds || reps[g].replays))) continue;
+      games.push({ game: g, replays: reps[g], players: [], range: { from: null, to: null }, attempts: 0, correct: 0,
+        firstTry: { items: 0, correct: 0, rate: null, independent: 0, independentRate: null }, mistakes: [], steps: [] });
+    }
+    games.sort((a, b) => (a.game < b.game ? -1 : a.game > b.game ? 1 : 0));
     const ats = all.map((a) => a.at).filter(Boolean).sort();
     return {
       format: MYLOG_FORMAT,
@@ -12088,6 +12154,12 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/shared/mylog.js"
       && (!f.player || a.player === f.player)
       && (!f.since || (a.at && a.at >= f.since)));
   }
+  // 篩選後的原始事件（算自願重玩用）；filter 同 collect
+  function collectEvents(storage, filter) {
+    const f = filter || {};
+    return readEvents(storage).filter((e) => (!f.game || e.game === f.game) && (!f.player || e.player === f.player)
+      && (!f.since || ((mylogTime(e.created_at) || '') >= f.since)));
+  }
   function download(obj, doc) {
     const d = doc || root.document;
     const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
@@ -12097,7 +12169,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/shared/mylog.js"
     d.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  root.MyLog = { FORMAT: MYLOG_FORMAT, VERSION: MYLOG_VERSION, attemptOf: mylogAttempt, summarize: mylogSummarize, fileName: mylogFileName, readEvents, collect, download };
+  root.MyLog = { FORMAT: MYLOG_FORMAT, VERSION: MYLOG_VERSION, attemptOf: mylogAttempt, summarize: mylogSummarize, replays: mylogReplays, collectEvents, fileName: mylogFileName, readEvents, collect, download };
 })(typeof window !== 'undefined' ? window : globalThis);
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_SHARED_MYLOG_JS_2A278319BF
 
@@ -12235,7 +12307,8 @@ test('not_a_word 與 short', () => {
   assert.equal(pack.check(T('kind', 'help')).kind, 'not_a_word');
   assert.equal(pack.check(T('re', 'kind')).kind, 'not_a_word');
   const s = pack.check(T('kind'));
-  assert.equal(s.kind, 'short'); assert.equal(s.counted, false);
+  assert.equal(s.kind, 'short'); assert.equal(s.counted, false);   // check 仍防 1 塊，但不計入也不登記
+  assert.ok(!('short' in pack.misconceptions));
 });
 
 test('方塊文字標出位置：字首 un-、字尾 -ful', () => {
@@ -12414,9 +12487,28 @@ test('內容包清單與誤解標籤', () => {
   assert.deepEqual(PACKS.map((p) => p.id), ['math/ratio', 'chinese/idiom', 'english/affix']);
   assert.match(kindLabel('reversed', 'math/ratio'), /順序/);
   assert.equal(kindLabel('zzz'), 'zzz');
-  for (const p of PACKS) assert.ok(p.misconceptions.short, `${p.id} 要說明 short`);
+  // short（太短）只在最短格數大於 2 的內容包碰得到（拖曳放開 2 格以上、不到最短格數）；最短 2 格的內容包介面送不出 1 格，不能登記
+  for (const p of PACKS) {
+    if ((p.minLen || 2) > 2) assert.ok(p.misconceptions.short, `${p.id} 要說明 short`);
+    else assert.ok(!('short' in p.misconceptions), `${p.id} 最短 2 格，玩家碰不到 short，不要登記`);
+  }
   const b = createBoard(ratio, mulberry32(1));
   assert.equal(tilesOf(b, [{ x: 0, y: 0 }])[0], b.grid[0][0]);
+});
+
+test('轉置盤面：欄列對調、方塊搬到 (y, x)，成立的鏈轉置後仍成立（手機轉向時用）', async () => {
+  const { transposeBoard, createBoard: cb, findMove: fm, judge: jg, mulberry32: mb } = await import('../../site/games/chain-match/engine.js');
+  for (const p of PACKS) {
+    const b = cb(p, mb(5));
+    const t = transposeBoard(b);
+    assert.equal(t.cols, b.rows); assert.equal(t.rows, b.cols);
+    for (let y = 0; y < b.rows; y++) for (let x = 0; x < b.cols; x++) assert.equal(t.grid[x][y], b.grid[y][x]);
+    const path = fm(p, b);
+    assert.ok(path, p.id);
+    const tp = path.map(({ x, y }) => ({ x: y, y: x }));
+    assert.equal(jg({ ...p, board: { cols: t.cols, rows: t.rows } }, t, tp).ok, true, p.id);
+    assert.deepEqual(transposeBoard(t).grid, b.grid);
+  }
 });
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_CHAIN_MATCH_ENGINE_TEST_MJS_404CDCABD1
 
@@ -13776,6 +13868,56 @@ test('八個小遊戲的整段紀錄程式（recordAttempt、downloadLog）彼�
   for (const f of files) assert.equal(block(readFileSync(dir + f, 'utf8')), ref, `${f} 的紀錄程式和 ${files[0]} 不一致`);
   assert.match(readFileSync(dir + 'odd.html', 'utf8'), /recordAttempt\(\{ item: `r\$\{ri \+ 1\}`, ok: true, counted: false,/);
 });
+
+test('自願重玩：玩完一回合之後又自己開始才算；session_start＋level_start 同一次回來只算一次；分人分遊戲', () => {
+  const M = load();
+  const e = (game, kind, at, player = 'A') => ({ game, kind, player, payload: {}, created_at: `2026-11-01T00:00:${String(at).padStart(2, '0')}.000Z` });
+  const evs = [
+    e('rad', 'session_start', 1), e('rad', 'level_start', 2),          // 第一次開始：不算重玩
+    e('rad', 'level_start', 3),                                       // 沒玩完就換關：不算
+    e('rad', 'level_done', 4),
+    e('rad', 'session_start', 5), e('rad', 'level_start', 6),          // 玩完後回來：算 1 次
+    e('rad', 'level_done', 7), e('rad', 'level_done', 8),
+    e('rad', 'level_start', 9),                                       // 再一次：算 1 次
+    e('rad', 'level_start', 10, 'B'),                                 // B 沒玩完過：不算
+    e('quiz', 'round_start', 11), e('quiz', 'round_done', 12), e('quiz', 'round_start', 13),
+    e('quiz', 'answer', 14), null, 'x',
+  ];
+  const r = JSON.parse(JSON.stringify(M.replays(evs)));
+  assert.deepEqual(r, { rad: { rounds: 3, replays: 2 }, quiz: { rounds: 1, replays: 1 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(M.replays({ a: 1 }))), {});
+  const atts = [{ game: 'quiz', player: null, item: 'q1', step: null, ok: true, hint: 0, code: null, label: null, at: '2026-11-01T00:00:14.000Z', detail: null }];
+  const out = JSON.parse(JSON.stringify(M.summarize(atts, { replays: r })));
+  assert.deepEqual(out.games[0].replays, { rounds: 1, replays: 1 });
+  assert.equal(JSON.parse(JSON.stringify(M.summarize(atts))).games[0].replays, null, '沒算就是 null，不是 0');
+  const filtered = M.collectEvents({ getItem: () => JSON.stringify({ events: evs.filter(Boolean) }) }, { player: 'B' });
+  assert.equal(filtered.length, 1);
+});
+
+test('自願重玩（第二輪審查）：期間篩選、沒有 created_at 用 payload.t、同一筆事件不重複算、只有回合的遊戲也列出', () => {
+  const M = load();
+  const e = (game, kind, s, extra = {}) => ({ game, kind, player: 'A', payload: {}, created_at: s == null ? undefined : `2026-11-01T00:00:${String(s).padStart(2, '0')}.000Z`, ...extra });
+  const evs = [e('q', 'round_start', 1), e('q', 'round_done', 5), e('q', 'round_start', 30)];
+  // 期間從 10 秒起：之前玩完的那一回合不算進 rounds，但期間內重新開始仍算重玩
+  assert.deepEqual(JSON.parse(JSON.stringify(M.replays(evs, { since: '2026-11-01T00:00:10.000Z' }))), { q: { rounds: 0, replays: 1 } });
+  // 沒有 created_at：用 payload.t 排順序
+  const t2 = Date.parse('2026-11-01T00:00:02Z');
+  assert.deepEqual(JSON.parse(JSON.stringify(M.replays([e('q', 'round_start', 1), e('q', 'round_done', null, { payload: { t: t2 } }), e('q', 'round_start', 3)]))), { q: { rounds: 1, replays: 1 } });
+  // 同一筆完成事件出現兩次只算一回合
+  const d = e('q', 'round_done', 2, { id: 77 });
+  assert.deepEqual(JSON.parse(JSON.stringify(M.replays([e('q', 'round_start', 1), d, d, e('q', 'round_start', 3)]))), { q: { rounds: 1, replays: 1 } });
+  // player 是 null 與空字串算同一人
+  assert.deepEqual(JSON.parse(JSON.stringify(M.replays([e('q', 'round_done', 1, { player: null }), e('q', 'round_start', 2, { player: '' })]))), { q: { rounds: 1, replays: 1 } });
+  // 只有 counted:false 作答的小遊戲（哪一個不一樣）：匯出仍列出這個遊戲，作答 0、帶重玩
+  const out = JSON.parse(JSON.stringify(M.summarize([{ game: 'odd', counted: false, ok: true }], { replays: { odd: { rounds: 2, replays: 1 } } })));
+  assert.equal(out.games.length, 1);
+  assert.deepEqual([out.games[0].game, out.games[0].attempts, out.games[0].replays], ['odd', 0, { rounds: 2, replays: 1 }]);
+  assert.equal(out.games[0].firstTry.rate, null);
+  // 有作答的遊戲依名稱排序，混在一起
+  const mix = JSON.parse(JSON.stringify(M.summarize([{ game: 'z', player: null, item: 'q', step: null, ok: true, hint: 0, code: null, label: null, at: '2026-11-01T00:00:00.000Z', detail: null }],
+    { replays: { a: { rounds: 1, replays: 0 }, z: { rounds: 1, replays: 1 } } })));
+  assert.deepEqual(mix.games.map((g) => g.game), ['a', 'z']);
+});
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_MYLOG_MYLOG_TEST_MJS_4C510FD5ED
 
 # math-practice-kit/assets/games/tests/radical-make/_exact.mjs
@@ -14948,6 +15090,7 @@ function showResult({ score, max, review = [] }) {
   $('#play').hidden = true;
   $('#result').hidden = false;
   $('#replay').focus();
+  logSession('round_done');
 }
 // ---------- 誤解紀錄：核心和 shared/mylog.js 一字不差，匯出格式相同（見 references/mistake-log.md） ----------
 /* MYLOG-CORE START */
@@ -14993,10 +15136,35 @@ function mylogTime(v) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 const mylogKey = (a) => JSON.stringify([a.item, a.step]);
-// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
+// 自願重玩：同一個遊戲玩完一回合（過關、一輪結束、做完一題）之後，又自己開始下一回合的次數。
+// events 是本機事件（game、kind、created_at；沒有 created_at 就看 payload.t）；回傳 { 遊戲: { rounds: 玩完幾回合, replays: 之後又開始幾次 } }
+// opts.since（ISO）：只數這個時間之後的完成與重新開始，但之前玩完的回合仍算「玩完過」（期間內第一次回來算重玩）
+const MYLOG_DONE = new Set(['level_done', 'round_done', 'game_end', 'problem_done']);
+const MYLOG_START = new Set(['session_start', 'join', 'level_start', 'round_start']);
+function mylogReplays(events, opts) {
+  const ms = (e) => { const t = Date.parse(mylogTime(e.created_at) || mylogTime(e.payload && e.payload.t) || ''); return Number.isNaN(t) ? Infinity : t; };
+  const since = opts && opts.since ? Date.parse(opts.since) : -Infinity;
+  const out = {}, saw = new Map(), ids = new Set();
+  const list = (Array.isArray(events) ? events : []).filter((e) => {
+    if (!e || typeof e !== 'object' || !(MYLOG_DONE.has(e.kind) || MYLOG_START.has(e.kind))) return false;
+    if (e.id != null) { if (ids.has(e.id)) return false; ids.add(e.id); }   // 同一筆事件重複出現只算一次
+    return true;
+  });
+  for (const e of list.slice().sort((a, b) => ms(a) - ms(b))) {
+    const g = String(e.game || 'unknown'), who = g + '\u0000' + (e.player == null ? '' : String(e.player));
+    const inRange = ms(e) >= since;
+    const r = out[g] || (out[g] = { rounds: 0, replays: 0 });
+    if (MYLOG_DONE.has(e.kind)) { if (inRange) r.rounds++; saw.set(who, true); }
+    else if (saw.get(who)) { if (inRange) r.replays++; saw.set(who, false); }   // 一次回來只算一次（session_start＋level_start 不重複算）
+  }
+  for (const g of Object.keys(out)) if (!out[g].rounds && !out[g].replays) delete out[g];
+  return out;
+}
+// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略；replays：mylogReplays 的結果，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
+  const reps = o.replays || null;
   const byGame = new Map();
   for (const a of attempts) {
     if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
@@ -15032,6 +15200,7 @@ function mylogSummarize(attempts, opts) {
     const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
+      replays: reps ? (reps[game] || { rounds: 0, replays: 0 }) : null,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
@@ -15048,6 +15217,13 @@ function mylogSummarize(attempts, opts) {
           firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
+  // 只有回合、沒有計分作答的遊戲（哪一個不一樣）也列出來，才看得到它的自願重玩
+  if (reps) for (const g of Object.keys(reps)) {
+    if (byGame.has(g) || !(reps[g] && (reps[g].rounds || reps[g].replays))) continue;
+    games.push({ game: g, replays: reps[g], players: [], range: { from: null, to: null }, attempts: 0, correct: 0,
+      firstTry: { items: 0, correct: 0, rate: null, independent: 0, independentRate: null }, mistakes: [], steps: [] });
+  }
+  games.sort((a, b) => (a.game < b.game ? -1 : a.game > b.game ? 1 : 0));
   const ats = all.map((a) => a.at).filter(Boolean).sort();
   return {
     format: MYLOG_FORMAT,
@@ -15067,6 +15243,20 @@ function mylogFileName(d) {
 }
 /* MYLOG-CORE END */
 const attempts = [];
+const sessions = [];   // 這一頁的開始／結算事件，算自願重玩用
+// 記一回合開始或結算；也寫進本機紀錄，my-log.html 一起統計
+function logSession(kind) {
+  const at = new Date().toISOString();
+  const ev = { id: Date.now() * 100 + (sessions.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind, payload: { t: Date.now() } };
+  sessions.push(ev);
+  try {
+    const KEY = 'mg-local-db-v1';
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat(ev).slice(-3000);
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch {}
+}
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
 function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
@@ -15083,7 +15273,7 @@ function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = 
   } catch {}
 }
 function downloadLog() {
-  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame' }), null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame', replays: mylogReplays(sessions) }), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = mylogFileName();
@@ -15094,8 +15284,9 @@ function init(typeName) {
   document.title = `${GAME.title}｜${typeName}`;
   $('#title').innerHTML = m(GAME.title);
   $('#intro').innerHTML = m(GAME.intro);
-  $('#replay').addEventListener('click', () => { attempts.length = 0; start(); });
+  $('#replay').addEventListener('click', () => { attempts.length = 0; logSession('round_start'); start(); });
   $('#dl-log').addEventListener('click', downloadLog);
+  logSession('round_start');
   start();
 }
 
@@ -15420,6 +15611,7 @@ function showResult({ score, max, review = [] }) {
   $('#play').hidden = true;
   $('#result').hidden = false;
   $('#replay').focus();
+  logSession('round_done');
 }
 // ---------- 誤解紀錄：核心和 shared/mylog.js 一字不差，匯出格式相同（見 references/mistake-log.md） ----------
 /* MYLOG-CORE START */
@@ -15465,10 +15657,35 @@ function mylogTime(v) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 const mylogKey = (a) => JSON.stringify([a.item, a.step]);
-// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
+// 自願重玩：同一個遊戲玩完一回合（過關、一輪結束、做完一題）之後，又自己開始下一回合的次數。
+// events 是本機事件（game、kind、created_at；沒有 created_at 就看 payload.t）；回傳 { 遊戲: { rounds: 玩完幾回合, replays: 之後又開始幾次 } }
+// opts.since（ISO）：只數這個時間之後的完成與重新開始，但之前玩完的回合仍算「玩完過」（期間內第一次回來算重玩）
+const MYLOG_DONE = new Set(['level_done', 'round_done', 'game_end', 'problem_done']);
+const MYLOG_START = new Set(['session_start', 'join', 'level_start', 'round_start']);
+function mylogReplays(events, opts) {
+  const ms = (e) => { const t = Date.parse(mylogTime(e.created_at) || mylogTime(e.payload && e.payload.t) || ''); return Number.isNaN(t) ? Infinity : t; };
+  const since = opts && opts.since ? Date.parse(opts.since) : -Infinity;
+  const out = {}, saw = new Map(), ids = new Set();
+  const list = (Array.isArray(events) ? events : []).filter((e) => {
+    if (!e || typeof e !== 'object' || !(MYLOG_DONE.has(e.kind) || MYLOG_START.has(e.kind))) return false;
+    if (e.id != null) { if (ids.has(e.id)) return false; ids.add(e.id); }   // 同一筆事件重複出現只算一次
+    return true;
+  });
+  for (const e of list.slice().sort((a, b) => ms(a) - ms(b))) {
+    const g = String(e.game || 'unknown'), who = g + '\u0000' + (e.player == null ? '' : String(e.player));
+    const inRange = ms(e) >= since;
+    const r = out[g] || (out[g] = { rounds: 0, replays: 0 });
+    if (MYLOG_DONE.has(e.kind)) { if (inRange) r.rounds++; saw.set(who, true); }
+    else if (saw.get(who)) { if (inRange) r.replays++; saw.set(who, false); }   // 一次回來只算一次（session_start＋level_start 不重複算）
+  }
+  for (const g of Object.keys(out)) if (!out[g].rounds && !out[g].replays) delete out[g];
+  return out;
+}
+// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略；replays：mylogReplays 的結果，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
+  const reps = o.replays || null;
   const byGame = new Map();
   for (const a of attempts) {
     if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
@@ -15504,6 +15721,7 @@ function mylogSummarize(attempts, opts) {
     const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
+      replays: reps ? (reps[game] || { rounds: 0, replays: 0 }) : null,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
@@ -15520,6 +15738,13 @@ function mylogSummarize(attempts, opts) {
           firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
+  // 只有回合、沒有計分作答的遊戲（哪一個不一樣）也列出來，才看得到它的自願重玩
+  if (reps) for (const g of Object.keys(reps)) {
+    if (byGame.has(g) || !(reps[g] && (reps[g].rounds || reps[g].replays))) continue;
+    games.push({ game: g, replays: reps[g], players: [], range: { from: null, to: null }, attempts: 0, correct: 0,
+      firstTry: { items: 0, correct: 0, rate: null, independent: 0, independentRate: null }, mistakes: [], steps: [] });
+  }
+  games.sort((a, b) => (a.game < b.game ? -1 : a.game > b.game ? 1 : 0));
   const ats = all.map((a) => a.at).filter(Boolean).sort();
   return {
     format: MYLOG_FORMAT,
@@ -15539,6 +15764,20 @@ function mylogFileName(d) {
 }
 /* MYLOG-CORE END */
 const attempts = [];
+const sessions = [];   // 這一頁的開始／結算事件，算自願重玩用
+// 記一回合開始或結算；也寫進本機紀錄，my-log.html 一起統計
+function logSession(kind) {
+  const at = new Date().toISOString();
+  const ev = { id: Date.now() * 100 + (sessions.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind, payload: { t: Date.now() } };
+  sessions.push(ev);
+  try {
+    const KEY = 'mg-local-db-v1';
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat(ev).slice(-3000);
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch {}
+}
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
 function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
@@ -15555,7 +15794,7 @@ function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = 
   } catch {}
 }
 function downloadLog() {
-  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame' }), null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame', replays: mylogReplays(sessions) }), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = mylogFileName();
@@ -15566,8 +15805,9 @@ function init(typeName) {
   document.title = `${GAME.title}｜${typeName}`;
   $('#title').innerHTML = m(GAME.title);
   $('#intro').innerHTML = m(GAME.intro);
-  $('#replay').addEventListener('click', () => { attempts.length = 0; start(); });
+  $('#replay').addEventListener('click', () => { attempts.length = 0; logSession('round_start'); start(); });
   $('#dl-log').addEventListener('click', downloadLog);
+  logSession('round_start');
   start();
 }
 
@@ -15853,6 +16093,7 @@ function showResult({ score, max, review = [] }) {
   $('#play').hidden = true;
   $('#result').hidden = false;
   $('#replay').focus();
+  logSession('round_done');
 }
 // ---------- 誤解紀錄：核心和 shared/mylog.js 一字不差，匯出格式相同（見 references/mistake-log.md） ----------
 /* MYLOG-CORE START */
@@ -15898,10 +16139,35 @@ function mylogTime(v) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 const mylogKey = (a) => JSON.stringify([a.item, a.step]);
-// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
+// 自願重玩：同一個遊戲玩完一回合（過關、一輪結束、做完一題）之後，又自己開始下一回合的次數。
+// events 是本機事件（game、kind、created_at；沒有 created_at 就看 payload.t）；回傳 { 遊戲: { rounds: 玩完幾回合, replays: 之後又開始幾次 } }
+// opts.since（ISO）：只數這個時間之後的完成與重新開始，但之前玩完的回合仍算「玩完過」（期間內第一次回來算重玩）
+const MYLOG_DONE = new Set(['level_done', 'round_done', 'game_end', 'problem_done']);
+const MYLOG_START = new Set(['session_start', 'join', 'level_start', 'round_start']);
+function mylogReplays(events, opts) {
+  const ms = (e) => { const t = Date.parse(mylogTime(e.created_at) || mylogTime(e.payload && e.payload.t) || ''); return Number.isNaN(t) ? Infinity : t; };
+  const since = opts && opts.since ? Date.parse(opts.since) : -Infinity;
+  const out = {}, saw = new Map(), ids = new Set();
+  const list = (Array.isArray(events) ? events : []).filter((e) => {
+    if (!e || typeof e !== 'object' || !(MYLOG_DONE.has(e.kind) || MYLOG_START.has(e.kind))) return false;
+    if (e.id != null) { if (ids.has(e.id)) return false; ids.add(e.id); }   // 同一筆事件重複出現只算一次
+    return true;
+  });
+  for (const e of list.slice().sort((a, b) => ms(a) - ms(b))) {
+    const g = String(e.game || 'unknown'), who = g + '\u0000' + (e.player == null ? '' : String(e.player));
+    const inRange = ms(e) >= since;
+    const r = out[g] || (out[g] = { rounds: 0, replays: 0 });
+    if (MYLOG_DONE.has(e.kind)) { if (inRange) r.rounds++; saw.set(who, true); }
+    else if (saw.get(who)) { if (inRange) r.replays++; saw.set(who, false); }   // 一次回來只算一次（session_start＋level_start 不重複算）
+  }
+  for (const g of Object.keys(out)) if (!out[g].rounds && !out[g].replays) delete out[g];
+  return out;
+}
+// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略；replays：mylogReplays 的結果，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
+  const reps = o.replays || null;
   const byGame = new Map();
   for (const a of attempts) {
     if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
@@ -15937,6 +16203,7 @@ function mylogSummarize(attempts, opts) {
     const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
+      replays: reps ? (reps[game] || { rounds: 0, replays: 0 }) : null,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
@@ -15953,6 +16220,13 @@ function mylogSummarize(attempts, opts) {
           firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
+  // 只有回合、沒有計分作答的遊戲（哪一個不一樣）也列出來，才看得到它的自願重玩
+  if (reps) for (const g of Object.keys(reps)) {
+    if (byGame.has(g) || !(reps[g] && (reps[g].rounds || reps[g].replays))) continue;
+    games.push({ game: g, replays: reps[g], players: [], range: { from: null, to: null }, attempts: 0, correct: 0,
+      firstTry: { items: 0, correct: 0, rate: null, independent: 0, independentRate: null }, mistakes: [], steps: [] });
+  }
+  games.sort((a, b) => (a.game < b.game ? -1 : a.game > b.game ? 1 : 0));
   const ats = all.map((a) => a.at).filter(Boolean).sort();
   return {
     format: MYLOG_FORMAT,
@@ -15972,6 +16246,20 @@ function mylogFileName(d) {
 }
 /* MYLOG-CORE END */
 const attempts = [];
+const sessions = [];   // 這一頁的開始／結算事件，算自願重玩用
+// 記一回合開始或結算；也寫進本機紀錄，my-log.html 一起統計
+function logSession(kind) {
+  const at = new Date().toISOString();
+  const ev = { id: Date.now() * 100 + (sessions.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind, payload: { t: Date.now() } };
+  sessions.push(ev);
+  try {
+    const KEY = 'mg-local-db-v1';
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat(ev).slice(-3000);
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch {}
+}
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
 function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
@@ -15988,7 +16276,7 @@ function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = 
   } catch {}
 }
 function downloadLog() {
-  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame' }), null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame', replays: mylogReplays(sessions) }), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = mylogFileName();
@@ -15999,8 +16287,9 @@ function init(typeName) {
   document.title = `${GAME.title}｜${typeName}`;
   $('#title').innerHTML = m(GAME.title);
   $('#intro').innerHTML = m(GAME.intro);
-  $('#replay').addEventListener('click', () => { attempts.length = 0; start(); });
+  $('#replay').addEventListener('click', () => { attempts.length = 0; logSession('round_start'); start(); });
   $('#dl-log').addEventListener('click', downloadLog);
+  logSession('round_start');
   start();
 }
 
@@ -16270,6 +16559,7 @@ function showResult({ score, max, review = [] }) {
   $('#play').hidden = true;
   $('#result').hidden = false;
   $('#replay').focus();
+  logSession('round_done');
 }
 // ---------- 誤解紀錄：核心和 shared/mylog.js 一字不差，匯出格式相同（見 references/mistake-log.md） ----------
 /* MYLOG-CORE START */
@@ -16315,10 +16605,35 @@ function mylogTime(v) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 const mylogKey = (a) => JSON.stringify([a.item, a.step]);
-// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
+// 自願重玩：同一個遊戲玩完一回合（過關、一輪結束、做完一題）之後，又自己開始下一回合的次數。
+// events 是本機事件（game、kind、created_at；沒有 created_at 就看 payload.t）；回傳 { 遊戲: { rounds: 玩完幾回合, replays: 之後又開始幾次 } }
+// opts.since（ISO）：只數這個時間之後的完成與重新開始，但之前玩完的回合仍算「玩完過」（期間內第一次回來算重玩）
+const MYLOG_DONE = new Set(['level_done', 'round_done', 'game_end', 'problem_done']);
+const MYLOG_START = new Set(['session_start', 'join', 'level_start', 'round_start']);
+function mylogReplays(events, opts) {
+  const ms = (e) => { const t = Date.parse(mylogTime(e.created_at) || mylogTime(e.payload && e.payload.t) || ''); return Number.isNaN(t) ? Infinity : t; };
+  const since = opts && opts.since ? Date.parse(opts.since) : -Infinity;
+  const out = {}, saw = new Map(), ids = new Set();
+  const list = (Array.isArray(events) ? events : []).filter((e) => {
+    if (!e || typeof e !== 'object' || !(MYLOG_DONE.has(e.kind) || MYLOG_START.has(e.kind))) return false;
+    if (e.id != null) { if (ids.has(e.id)) return false; ids.add(e.id); }   // 同一筆事件重複出現只算一次
+    return true;
+  });
+  for (const e of list.slice().sort((a, b) => ms(a) - ms(b))) {
+    const g = String(e.game || 'unknown'), who = g + '\u0000' + (e.player == null ? '' : String(e.player));
+    const inRange = ms(e) >= since;
+    const r = out[g] || (out[g] = { rounds: 0, replays: 0 });
+    if (MYLOG_DONE.has(e.kind)) { if (inRange) r.rounds++; saw.set(who, true); }
+    else if (saw.get(who)) { if (inRange) r.replays++; saw.set(who, false); }   // 一次回來只算一次（session_start＋level_start 不重複算）
+  }
+  for (const g of Object.keys(out)) if (!out[g].rounds && !out[g].replays) delete out[g];
+  return out;
+}
+// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略；replays：mylogReplays 的結果，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
+  const reps = o.replays || null;
   const byGame = new Map();
   for (const a of attempts) {
     if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
@@ -16354,6 +16669,7 @@ function mylogSummarize(attempts, opts) {
     const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
+      replays: reps ? (reps[game] || { rounds: 0, replays: 0 }) : null,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
@@ -16370,6 +16686,13 @@ function mylogSummarize(attempts, opts) {
           firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
+  // 只有回合、沒有計分作答的遊戲（哪一個不一樣）也列出來，才看得到它的自願重玩
+  if (reps) for (const g of Object.keys(reps)) {
+    if (byGame.has(g) || !(reps[g] && (reps[g].rounds || reps[g].replays))) continue;
+    games.push({ game: g, replays: reps[g], players: [], range: { from: null, to: null }, attempts: 0, correct: 0,
+      firstTry: { items: 0, correct: 0, rate: null, independent: 0, independentRate: null }, mistakes: [], steps: [] });
+  }
+  games.sort((a, b) => (a.game < b.game ? -1 : a.game > b.game ? 1 : 0));
   const ats = all.map((a) => a.at).filter(Boolean).sort();
   return {
     format: MYLOG_FORMAT,
@@ -16389,6 +16712,20 @@ function mylogFileName(d) {
 }
 /* MYLOG-CORE END */
 const attempts = [];
+const sessions = [];   // 這一頁的開始／結算事件，算自願重玩用
+// 記一回合開始或結算；也寫進本機紀錄，my-log.html 一起統計
+function logSession(kind) {
+  const at = new Date().toISOString();
+  const ev = { id: Date.now() * 100 + (sessions.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind, payload: { t: Date.now() } };
+  sessions.push(ev);
+  try {
+    const KEY = 'mg-local-db-v1';
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat(ev).slice(-3000);
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch {}
+}
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
 function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
@@ -16405,7 +16742,7 @@ function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = 
   } catch {}
 }
 function downloadLog() {
-  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame' }), null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame', replays: mylogReplays(sessions) }), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = mylogFileName();
@@ -16416,8 +16753,9 @@ function init(typeName) {
   document.title = `${GAME.title}｜${typeName}`;
   $('#title').innerHTML = m(GAME.title);
   $('#intro').innerHTML = m(GAME.intro);
-  $('#replay').addEventListener('click', () => { attempts.length = 0; start(); });
+  $('#replay').addEventListener('click', () => { attempts.length = 0; logSession('round_start'); start(); });
   $('#dl-log').addEventListener('click', downloadLog);
+  logSession('round_start');
   start();
 }
 
@@ -16655,6 +16993,7 @@ function showResult({ score, max, review = [] }) {
   $('#play').hidden = true;
   $('#result').hidden = false;
   $('#replay').focus();
+  logSession('round_done');
 }
 // ---------- 誤解紀錄：核心和 shared/mylog.js 一字不差，匯出格式相同（見 references/mistake-log.md） ----------
 /* MYLOG-CORE START */
@@ -16700,10 +17039,35 @@ function mylogTime(v) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 const mylogKey = (a) => JSON.stringify([a.item, a.step]);
-// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
+// 自願重玩：同一個遊戲玩完一回合（過關、一輪結束、做完一題）之後，又自己開始下一回合的次數。
+// events 是本機事件（game、kind、created_at；沒有 created_at 就看 payload.t）；回傳 { 遊戲: { rounds: 玩完幾回合, replays: 之後又開始幾次 } }
+// opts.since（ISO）：只數這個時間之後的完成與重新開始，但之前玩完的回合仍算「玩完過」（期間內第一次回來算重玩）
+const MYLOG_DONE = new Set(['level_done', 'round_done', 'game_end', 'problem_done']);
+const MYLOG_START = new Set(['session_start', 'join', 'level_start', 'round_start']);
+function mylogReplays(events, opts) {
+  const ms = (e) => { const t = Date.parse(mylogTime(e.created_at) || mylogTime(e.payload && e.payload.t) || ''); return Number.isNaN(t) ? Infinity : t; };
+  const since = opts && opts.since ? Date.parse(opts.since) : -Infinity;
+  const out = {}, saw = new Map(), ids = new Set();
+  const list = (Array.isArray(events) ? events : []).filter((e) => {
+    if (!e || typeof e !== 'object' || !(MYLOG_DONE.has(e.kind) || MYLOG_START.has(e.kind))) return false;
+    if (e.id != null) { if (ids.has(e.id)) return false; ids.add(e.id); }   // 同一筆事件重複出現只算一次
+    return true;
+  });
+  for (const e of list.slice().sort((a, b) => ms(a) - ms(b))) {
+    const g = String(e.game || 'unknown'), who = g + '\u0000' + (e.player == null ? '' : String(e.player));
+    const inRange = ms(e) >= since;
+    const r = out[g] || (out[g] = { rounds: 0, replays: 0 });
+    if (MYLOG_DONE.has(e.kind)) { if (inRange) r.rounds++; saw.set(who, true); }
+    else if (saw.get(who)) { if (inRange) r.replays++; saw.set(who, false); }   // 一次回來只算一次（session_start＋level_start 不重複算）
+  }
+  for (const g of Object.keys(out)) if (!out[g].rounds && !out[g].replays) delete out[g];
+  return out;
+}
+// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略；replays：mylogReplays 的結果，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
+  const reps = o.replays || null;
   const byGame = new Map();
   for (const a of attempts) {
     if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
@@ -16739,6 +17103,7 @@ function mylogSummarize(attempts, opts) {
     const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
+      replays: reps ? (reps[game] || { rounds: 0, replays: 0 }) : null,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
@@ -16755,6 +17120,13 @@ function mylogSummarize(attempts, opts) {
           firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
+  // 只有回合、沒有計分作答的遊戲（哪一個不一樣）也列出來，才看得到它的自願重玩
+  if (reps) for (const g of Object.keys(reps)) {
+    if (byGame.has(g) || !(reps[g] && (reps[g].rounds || reps[g].replays))) continue;
+    games.push({ game: g, replays: reps[g], players: [], range: { from: null, to: null }, attempts: 0, correct: 0,
+      firstTry: { items: 0, correct: 0, rate: null, independent: 0, independentRate: null }, mistakes: [], steps: [] });
+  }
+  games.sort((a, b) => (a.game < b.game ? -1 : a.game > b.game ? 1 : 0));
   const ats = all.map((a) => a.at).filter(Boolean).sort();
   return {
     format: MYLOG_FORMAT,
@@ -16774,6 +17146,20 @@ function mylogFileName(d) {
 }
 /* MYLOG-CORE END */
 const attempts = [];
+const sessions = [];   // 這一頁的開始／結算事件，算自願重玩用
+// 記一回合開始或結算；也寫進本機紀錄，my-log.html 一起統計
+function logSession(kind) {
+  const at = new Date().toISOString();
+  const ev = { id: Date.now() * 100 + (sessions.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind, payload: { t: Date.now() } };
+  sessions.push(ev);
+  try {
+    const KEY = 'mg-local-db-v1';
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat(ev).slice(-3000);
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch {}
+}
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
 function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
@@ -16790,7 +17176,7 @@ function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = 
   } catch {}
 }
 function downloadLog() {
-  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame' }), null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame', replays: mylogReplays(sessions) }), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = mylogFileName();
@@ -16801,8 +17187,9 @@ function init(typeName) {
   document.title = `${GAME.title}｜${typeName}`;
   $('#title').innerHTML = m(GAME.title);
   $('#intro').innerHTML = m(GAME.intro);
-  $('#replay').addEventListener('click', () => { attempts.length = 0; start(); });
+  $('#replay').addEventListener('click', () => { attempts.length = 0; logSession('round_start'); start(); });
   $('#dl-log').addEventListener('click', downloadLog);
+  logSession('round_start');
   start();
 }
 
@@ -17071,6 +17458,7 @@ function showResult({ score, max, review = [] }) {
   $('#play').hidden = true;
   $('#result').hidden = false;
   $('#replay').focus();
+  logSession('round_done');
 }
 // ---------- 誤解紀錄：核心和 shared/mylog.js 一字不差，匯出格式相同（見 references/mistake-log.md） ----------
 /* MYLOG-CORE START */
@@ -17116,10 +17504,35 @@ function mylogTime(v) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 const mylogKey = (a) => JSON.stringify([a.item, a.step]);
-// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
+// 自願重玩：同一個遊戲玩完一回合（過關、一輪結束、做完一題）之後，又自己開始下一回合的次數。
+// events 是本機事件（game、kind、created_at；沒有 created_at 就看 payload.t）；回傳 { 遊戲: { rounds: 玩完幾回合, replays: 之後又開始幾次 } }
+// opts.since（ISO）：只數這個時間之後的完成與重新開始，但之前玩完的回合仍算「玩完過」（期間內第一次回來算重玩）
+const MYLOG_DONE = new Set(['level_done', 'round_done', 'game_end', 'problem_done']);
+const MYLOG_START = new Set(['session_start', 'join', 'level_start', 'round_start']);
+function mylogReplays(events, opts) {
+  const ms = (e) => { const t = Date.parse(mylogTime(e.created_at) || mylogTime(e.payload && e.payload.t) || ''); return Number.isNaN(t) ? Infinity : t; };
+  const since = opts && opts.since ? Date.parse(opts.since) : -Infinity;
+  const out = {}, saw = new Map(), ids = new Set();
+  const list = (Array.isArray(events) ? events : []).filter((e) => {
+    if (!e || typeof e !== 'object' || !(MYLOG_DONE.has(e.kind) || MYLOG_START.has(e.kind))) return false;
+    if (e.id != null) { if (ids.has(e.id)) return false; ids.add(e.id); }   // 同一筆事件重複出現只算一次
+    return true;
+  });
+  for (const e of list.slice().sort((a, b) => ms(a) - ms(b))) {
+    const g = String(e.game || 'unknown'), who = g + '\u0000' + (e.player == null ? '' : String(e.player));
+    const inRange = ms(e) >= since;
+    const r = out[g] || (out[g] = { rounds: 0, replays: 0 });
+    if (MYLOG_DONE.has(e.kind)) { if (inRange) r.rounds++; saw.set(who, true); }
+    else if (saw.get(who)) { if (inRange) r.replays++; saw.set(who, false); }   // 一次回來只算一次（session_start＋level_start 不重複算）
+  }
+  for (const g of Object.keys(out)) if (!out[g].rounds && !out[g].replays) delete out[g];
+  return out;
+}
+// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略；replays：mylogReplays 的結果，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
+  const reps = o.replays || null;
   const byGame = new Map();
   for (const a of attempts) {
     if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
@@ -17155,6 +17568,7 @@ function mylogSummarize(attempts, opts) {
     const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
+      replays: reps ? (reps[game] || { rounds: 0, replays: 0 }) : null,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
@@ -17171,6 +17585,13 @@ function mylogSummarize(attempts, opts) {
           firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
+  // 只有回合、沒有計分作答的遊戲（哪一個不一樣）也列出來，才看得到它的自願重玩
+  if (reps) for (const g of Object.keys(reps)) {
+    if (byGame.has(g) || !(reps[g] && (reps[g].rounds || reps[g].replays))) continue;
+    games.push({ game: g, replays: reps[g], players: [], range: { from: null, to: null }, attempts: 0, correct: 0,
+      firstTry: { items: 0, correct: 0, rate: null, independent: 0, independentRate: null }, mistakes: [], steps: [] });
+  }
+  games.sort((a, b) => (a.game < b.game ? -1 : a.game > b.game ? 1 : 0));
   const ats = all.map((a) => a.at).filter(Boolean).sort();
   return {
     format: MYLOG_FORMAT,
@@ -17190,6 +17611,20 @@ function mylogFileName(d) {
 }
 /* MYLOG-CORE END */
 const attempts = [];
+const sessions = [];   // 這一頁的開始／結算事件，算自願重玩用
+// 記一回合開始或結算；也寫進本機紀錄，my-log.html 一起統計
+function logSession(kind) {
+  const at = new Date().toISOString();
+  const ev = { id: Date.now() * 100 + (sessions.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind, payload: { t: Date.now() } };
+  sessions.push(ev);
+  try {
+    const KEY = 'mg-local-db-v1';
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat(ev).slice(-3000);
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch {}
+}
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
 function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
@@ -17206,7 +17641,7 @@ function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = 
   } catch {}
 }
 function downloadLog() {
-  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame' }), null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame', replays: mylogReplays(sessions) }), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = mylogFileName();
@@ -17217,8 +17652,9 @@ function init(typeName) {
   document.title = `${GAME.title}｜${typeName}`;
   $('#title').innerHTML = m(GAME.title);
   $('#intro').innerHTML = m(GAME.intro);
-  $('#replay').addEventListener('click', () => { attempts.length = 0; start(); });
+  $('#replay').addEventListener('click', () => { attempts.length = 0; logSession('round_start'); start(); });
   $('#dl-log').addEventListener('click', downloadLog);
+  logSession('round_start');
   start();
 }
 
@@ -17459,6 +17895,7 @@ function showResult({ score, max, review = [] }) {
   $('#play').hidden = true;
   $('#result').hidden = false;
   $('#replay').focus();
+  logSession('round_done');
 }
 // ---------- 誤解紀錄：核心和 shared/mylog.js 一字不差，匯出格式相同（見 references/mistake-log.md） ----------
 /* MYLOG-CORE START */
@@ -17504,10 +17941,35 @@ function mylogTime(v) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 const mylogKey = (a) => JSON.stringify([a.item, a.step]);
-// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
+// 自願重玩：同一個遊戲玩完一回合（過關、一輪結束、做完一題）之後，又自己開始下一回合的次數。
+// events 是本機事件（game、kind、created_at；沒有 created_at 就看 payload.t）；回傳 { 遊戲: { rounds: 玩完幾回合, replays: 之後又開始幾次 } }
+// opts.since（ISO）：只數這個時間之後的完成與重新開始，但之前玩完的回合仍算「玩完過」（期間內第一次回來算重玩）
+const MYLOG_DONE = new Set(['level_done', 'round_done', 'game_end', 'problem_done']);
+const MYLOG_START = new Set(['session_start', 'join', 'level_start', 'round_start']);
+function mylogReplays(events, opts) {
+  const ms = (e) => { const t = Date.parse(mylogTime(e.created_at) || mylogTime(e.payload && e.payload.t) || ''); return Number.isNaN(t) ? Infinity : t; };
+  const since = opts && opts.since ? Date.parse(opts.since) : -Infinity;
+  const out = {}, saw = new Map(), ids = new Set();
+  const list = (Array.isArray(events) ? events : []).filter((e) => {
+    if (!e || typeof e !== 'object' || !(MYLOG_DONE.has(e.kind) || MYLOG_START.has(e.kind))) return false;
+    if (e.id != null) { if (ids.has(e.id)) return false; ids.add(e.id); }   // 同一筆事件重複出現只算一次
+    return true;
+  });
+  for (const e of list.slice().sort((a, b) => ms(a) - ms(b))) {
+    const g = String(e.game || 'unknown'), who = g + '\u0000' + (e.player == null ? '' : String(e.player));
+    const inRange = ms(e) >= since;
+    const r = out[g] || (out[g] = { rounds: 0, replays: 0 });
+    if (MYLOG_DONE.has(e.kind)) { if (inRange) r.rounds++; saw.set(who, true); }
+    else if (saw.get(who)) { if (inRange) r.replays++; saw.set(who, false); }   // 一次回來只算一次（session_start＋level_start 不重複算）
+  }
+  for (const g of Object.keys(out)) if (!out[g].rounds && !out[g].replays) delete out[g];
+  return out;
+}
+// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略；replays：mylogReplays 的結果，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
+  const reps = o.replays || null;
   const byGame = new Map();
   for (const a of attempts) {
     if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
@@ -17543,6 +18005,7 @@ function mylogSummarize(attempts, opts) {
     const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
+      replays: reps ? (reps[game] || { rounds: 0, replays: 0 }) : null,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
@@ -17559,6 +18022,13 @@ function mylogSummarize(attempts, opts) {
           firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
+  // 只有回合、沒有計分作答的遊戲（哪一個不一樣）也列出來，才看得到它的自願重玩
+  if (reps) for (const g of Object.keys(reps)) {
+    if (byGame.has(g) || !(reps[g] && (reps[g].rounds || reps[g].replays))) continue;
+    games.push({ game: g, replays: reps[g], players: [], range: { from: null, to: null }, attempts: 0, correct: 0,
+      firstTry: { items: 0, correct: 0, rate: null, independent: 0, independentRate: null }, mistakes: [], steps: [] });
+  }
+  games.sort((a, b) => (a.game < b.game ? -1 : a.game > b.game ? 1 : 0));
   const ats = all.map((a) => a.at).filter(Boolean).sort();
   return {
     format: MYLOG_FORMAT,
@@ -17578,6 +18048,20 @@ function mylogFileName(d) {
 }
 /* MYLOG-CORE END */
 const attempts = [];
+const sessions = [];   // 這一頁的開始／結算事件，算自願重玩用
+// 記一回合開始或結算；也寫進本機紀錄，my-log.html 一起統計
+function logSession(kind) {
+  const at = new Date().toISOString();
+  const ev = { id: Date.now() * 100 + (sessions.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind, payload: { t: Date.now() } };
+  sessions.push(ev);
+  try {
+    const KEY = 'mg-local-db-v1';
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat(ev).slice(-3000);
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch {}
+}
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
 function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
@@ -17594,7 +18078,7 @@ function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = 
   } catch {}
 }
 function downloadLog() {
-  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame' }), null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame', replays: mylogReplays(sessions) }), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = mylogFileName();
@@ -17605,8 +18089,9 @@ function init(typeName) {
   document.title = `${GAME.title}｜${typeName}`;
   $('#title').innerHTML = m(GAME.title);
   $('#intro').innerHTML = m(GAME.intro);
-  $('#replay').addEventListener('click', () => { attempts.length = 0; start(); });
+  $('#replay').addEventListener('click', () => { attempts.length = 0; logSession('round_start'); start(); });
   $('#dl-log').addEventListener('click', downloadLog);
+  logSession('round_start');
   start();
 }
 
@@ -17874,6 +18359,7 @@ function showResult({ score, max, review = [] }) {
   $('#play').hidden = true;
   $('#result').hidden = false;
   $('#replay').focus();
+  logSession('round_done');
 }
 // ---------- 誤解紀錄：核心和 shared/mylog.js 一字不差，匯出格式相同（見 references/mistake-log.md） ----------
 /* MYLOG-CORE START */
@@ -17919,10 +18405,35 @@ function mylogTime(v) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 const mylogKey = (a) => JSON.stringify([a.item, a.step]);
-// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略
+// 自願重玩：同一個遊戲玩完一回合（過關、一輪結束、做完一題）之後，又自己開始下一回合的次數。
+// events 是本機事件（game、kind、created_at；沒有 created_at 就看 payload.t）；回傳 { 遊戲: { rounds: 玩完幾回合, replays: 之後又開始幾次 } }
+// opts.since（ISO）：只數這個時間之後的完成與重新開始，但之前玩完的回合仍算「玩完過」（期間內第一次回來算重玩）
+const MYLOG_DONE = new Set(['level_done', 'round_done', 'game_end', 'problem_done']);
+const MYLOG_START = new Set(['session_start', 'join', 'level_start', 'round_start']);
+function mylogReplays(events, opts) {
+  const ms = (e) => { const t = Date.parse(mylogTime(e.created_at) || mylogTime(e.payload && e.payload.t) || ''); return Number.isNaN(t) ? Infinity : t; };
+  const since = opts && opts.since ? Date.parse(opts.since) : -Infinity;
+  const out = {}, saw = new Map(), ids = new Set();
+  const list = (Array.isArray(events) ? events : []).filter((e) => {
+    if (!e || typeof e !== 'object' || !(MYLOG_DONE.has(e.kind) || MYLOG_START.has(e.kind))) return false;
+    if (e.id != null) { if (ids.has(e.id)) return false; ids.add(e.id); }   // 同一筆事件重複出現只算一次
+    return true;
+  });
+  for (const e of list.slice().sort((a, b) => ms(a) - ms(b))) {
+    const g = String(e.game || 'unknown'), who = g + '\u0000' + (e.player == null ? '' : String(e.player));
+    const inRange = ms(e) >= since;
+    const r = out[g] || (out[g] = { rounds: 0, replays: 0 });
+    if (MYLOG_DONE.has(e.kind)) { if (inRange) r.rounds++; saw.set(who, true); }
+    else if (saw.get(who)) { if (inRange) r.replays++; saw.set(who, false); }   // 一次回來只算一次（session_start＋level_start 不重複算）
+  }
+  for (const g of Object.keys(out)) if (!out[g].rounds && !out[g].replays) delete out[g];
+  return out;
+}
+// 作答清單 → 匯出物件。labels：{ 遊戲: { 代碼: 中文 } }，可省略；replays：mylogReplays 的結果，可省略
 function mylogSummarize(attempts, opts) {
   const o = opts || {};
   const labels = o.labels || {};
+  const reps = o.replays || null;
   const byGame = new Map();
   for (const a of attempts) {
     if (!a || a.counted === false) continue;   // 沒有對錯的（哪一個不一樣）不算作答
@@ -17958,6 +18469,7 @@ function mylogSummarize(attempts, opts) {
     const indep = f.filter((a) => a.ok && !a.hint).length;
     return {
       game,
+      replays: reps ? (reps[game] || { rounds: 0, replays: 0 }) : null,
       players: [...new Set(list.map((a) => a.player).filter(Boolean))].sort(),
       range: { from: list[0].at, to: list[list.length - 1].at },
       attempts: list.length,
@@ -17974,6 +18486,13 @@ function mylogSummarize(attempts, opts) {
           firstTryIndependent: s.firstTryIndependent, independentRate: mylogRate(s.firstTryIndependent, s.items) })),
     };
   });
+  // 只有回合、沒有計分作答的遊戲（哪一個不一樣）也列出來，才看得到它的自願重玩
+  if (reps) for (const g of Object.keys(reps)) {
+    if (byGame.has(g) || !(reps[g] && (reps[g].rounds || reps[g].replays))) continue;
+    games.push({ game: g, replays: reps[g], players: [], range: { from: null, to: null }, attempts: 0, correct: 0,
+      firstTry: { items: 0, correct: 0, rate: null, independent: 0, independentRate: null }, mistakes: [], steps: [] });
+  }
+  games.sort((a, b) => (a.game < b.game ? -1 : a.game > b.game ? 1 : 0));
   const ats = all.map((a) => a.at).filter(Boolean).sort();
   return {
     format: MYLOG_FORMAT,
@@ -17993,6 +18512,20 @@ function mylogFileName(d) {
 }
 /* MYLOG-CORE END */
 const attempts = [];
+const sessions = [];   // 這一頁的開始／結算事件，算自願重玩用
+// 記一回合開始或結算；也寫進本機紀錄，my-log.html 一起統計
+function logSession(kind) {
+  const at = new Date().toISOString();
+  const ev = { id: Date.now() * 100 + (sessions.length % 100), created_at: at, game: GAME.id, room: null, player: null, kind, payload: { t: Date.now() } };
+  sessions.push(ev);
+  try {
+    const KEY = 'mg-local-db-v1';
+    let db = JSON.parse(localStorage.getItem(KEY));
+    if (!db || typeof db !== 'object' || Array.isArray(db)) db = { events: [], scores: [] };
+    db.events = (Array.isArray(db.events) ? db.events : []).concat(ev).slice(-3000);
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch {}
+}
 // 記一次作答；同時寫進這個網址來源的本機紀錄（mg-local-db-v1），和遊戲放在一起時 my-log.html 也看得到
 function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = true, detail = {} }) {
   const at = new Date().toISOString();
@@ -18009,7 +18542,7 @@ function recordAttempt({ item, step = null, ok, err = null, hint = 0, counted = 
   } catch {}
 }
 function downloadLog() {
-  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame' }), null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(mylogSummarize(attempts, { source: 'minigame', replays: mylogReplays(sessions) }), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = mylogFileName();
@@ -18020,8 +18553,9 @@ function init(typeName) {
   document.title = `${GAME.title}｜${typeName}`;
   $('#title').innerHTML = m(GAME.title);
   $('#intro').innerHTML = m(GAME.intro);
-  $('#replay').addEventListener('click', () => { attempts.length = 0; start(); });
+  $('#replay').addEventListener('click', () => { attempts.length = 0; logSession('round_start'); start(); });
   $('#dl-log').addEventListener('click', downloadLog);
+  logSession('round_start');
   start();
 }
 
@@ -18121,11 +18655,11 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/chain-match.md" <<'AGEN
 |---|---|---|
 | `id` | ✓ | `科目/主題`，只用英數、斜線、連字號 |
 | `subject`、`title`、`unit`、`instructions` | ✓ | 顯示在選單與盤面上方；`instructions` 是一句規則 |
-| `misconceptions` | ✓ | `kind` → 中文說明。**每個會回傳的 `kind` 都要登記，包括 `short`** |
+| `misconceptions` | ✓ | `kind` → 中文說明。**玩家碰得到的每個 `kind` 都要登記**；`short`（太短）只在 `minLen` 大於 2 時登記：介面不會送出 1 格的鏈（點選湊不滿按不了判定、拖曳放開不到 2 格會取消），`minLen` 是 2 的內容包登記 `short` 等於登記一種永遠不會出現的錯（英文構詞就是這樣拿掉的，`engine.test.mjs` 會擋） |
 | `makeTile(rng)` | ✓ | 抽一個方塊 `{ text, value?, tag? }`；`tag` 可為 `prefix`／`root`／`suffix`（只影響底色） |
 | `plant(rng)` | ✓ | 回傳一組「一定成立」的方塊，引擎用它保證盤面有解 |
 | `check(tiles)` | ✓ | 判定依序串起的方塊。成立回 `{ ok:true, gain, summary }`；不成立回 `{ ok:false, kind, reason, counted }` |
-| `board` | | 預設 `{ cols: 8, rows: 6 }`；手機直拿時欄列會自動對調，讓每格維持約 48px |
+| `board` | | 預設 `{ cols: 8, rows: 6 }`；螢幕寬不到 560px（手機直拿）時欄列自動對調，讓每格維持 ≥ 48px；遊戲中途轉向或縮放視窗也會把盤面轉置（成立的鏈轉置後仍成立，正在串的鏈清掉） |
 | `minLen`、`maxLen`、`lenRule` | | 鏈長範圍；`lenRule: 'even'` 只收偶數長度 |
 | `plantTrap(rng)` | | 一組「很像但不成立」的誘答方塊，必須回傳 `counted: true` 的失敗 |
 | `canExtend(tiles)` | | 前綴剪枝：這幾塊還有沒有可能接成成立的鏈。只能剪掉一定不成立的，不能剪掉成立鏈的前綴 |
@@ -18155,7 +18689,7 @@ export default {
     add_same: '分子分母同加一個數，以為值不變',
     inverted: '分子分母上下顛倒',
     not_equal: '值不相等',
-    short: '只選 1 格（不計入）',
+    // minLen 是 2：介面送不出 1 格的鏈，所以不登記 short（check 仍防 1 格）
   },
   makeTile(rng) {
     const [n, d] = pick(rng, BASE), k = pick(rng, K);
@@ -18301,7 +18835,7 @@ node --test assets/games/tests/cipher-quest/
 
 ## 瀏覽器實測
 
-1. 自動檢查：`python-tools-python scripts/check_game.py <目的地> --game <代碼> --then my-log.html --out <目的地>/check-output`。它用 `?debug=1` 開頁、以暱稱開始，確認選關只開第 1 道；每道鎖換種子（最多 40 題），用 `checkRow` 找出每種誤解的答案後**用真的點擊**填進去（偏移鎖用畫面上的數字鍵與字母鍵）、按「開鎖」，`#feedback` 要出現那個代碼的中文，13 種都出現才算過（回饋要看得見、是錯誤狀態；代碼表每個代碼都要有不重複的中文，引擎產生沒登記的代碼直接判失敗）；再按三次提示，第三層要指到第一個沒解開那一列的正解（畫的是那條線、亮的是那個入侵者或字母）；最後用正解開鎖，回選關畫面確認下一道的按鈕真的打開；每道鎖在 390×844 不能橫向捲動、作答區按鈕不小於 44px；本機事件七種都要有；`--then my-log.html` 再確認匯出的誤解紀錄。打包成單檔後，對單檔再跑一次。
+1. 自動檢查：`python-tools-python scripts/check_game.py <目的地> --game <代碼> --then my-log.html --out <目的地>/check-output`。它用 `?debug=1` 開頁、以暱稱開始，確認選關只開第 1 道；每道鎖換種子（最多 40 題），用 `checkRow` 找出每種誤解的答案後**用真的點擊**填進去（偏移鎖用畫面上的數字鍵與字母鍵）、按「開鎖」，`#feedback` 要出現那個代碼的中文，13 種都出現才算過（回饋要看得見、是錯誤狀態；代碼表每個代碼都要有不重複的中文，引擎產生沒登記的代碼直接判失敗）；再按三次提示，第三層要指到第一個沒解開那一列的正解（畫的是那條線、亮的是那個入侵者或字母）；最後用正解開鎖，回選關畫面確認下一道的按鈕真的打開；每道鎖在 390×844 與 iPad 直橫都不能橫向捲動、作答區按鈕不小於 48px；本機事件七種都要有；`--then my-log.html` 再確認匯出的誤解紀錄。打包成單檔後，對單檔再跑一次。
 2. 打開 `check-output` 裡的桌機與手機截圖看過一次。
 3. 想自己玩：`python3 -m http.server 8000 --bind 127.0.0.1 --directory <目的地>`，開 `http://127.0.0.1:8000/games/<代碼>/?ns=demo&debug=1`；`&room=3&seed=5` 直接進某道鎖的固定題目。`debug=1` 會掛 `window.__cipherQuest`：`S`、`startRoom(道, 種子)`、`setAnswer(列, 答案)`、`check`、`useHint`、`clearUnsolved`、`showMap`、`checkRow`、`hintFor`、`typeNumber`、`typeWord`，以及給檢查程式用的 `kinds`（全部誤解代碼）與 `kindLabel`。測完關掉伺服器。
 
@@ -18606,7 +19140,7 @@ python3 scripts/bundle_single.py <目的地>/games/<代碼> <目的地>/<代碼>
 
 ## 踩坑
 
-- 手機 390px 寬時格點間距大約 28px，數對座位圖的座位格也只有 28×28px（2026-12-01 實測），都比 48px 小。所以點擊會吸到最近的格點，並且一定要按「確定」才送出；選取的圈圈畫得比格點大。不要改成點一下就送出。
+- 手機 390px 寬時格點間距大約 28px，數對座位圖的座位格也只有 28×28px（2026-12-01 實測），都比 48px 小；座位格列在 `check_game.py` 的 `TAP_EXEMPT` 白名單（格點本身不是按鈕，點的是整張圖）。所以點擊會吸到最近的格點，並且一定要按「確定」才送出；選取的圈圈畫得比格點大。不要改成點一下就送出。
 - 不要在選取的圈圈旁顯示坐標，否則描點、找解都變成試到對為止。
 - 坐標軸數字只標整數；範圍固定 −5～5（`RANGE`），改大會讓手機上的格點更擠。
 - 拋物線是取樣畫的折線，用 `clip-path` 裁在盤面裡；不要拿掉 `<defs>` 裡的 `plane-clip`，否則曲線會畫出盤面、在手機上撐出橫向捲動。
@@ -18676,7 +19210,7 @@ node --test assets/games/tests/cross-factor/
 
 ## 瀏覽器實測
 
-1. 自動檢查：`python-tools-python scripts/check_game.py <目的地> --game <代碼> --then my-log.html --out <目的地>/check-output`（不用加 `--actions`）。它確認本機模式後：找一題首項為負、要先提公因數的題目，用真的點擊選出每一種公因數誤解、先提正的公因數、提出負號選錯一次再選對；十字用滑鼠真的拖一張、用「點卡片再點格子」放一張；再換題補齊四種十字誤解，每種放法都用點擊放進去；7 種誤解的中文都要出現在 `#feedback`；另一題走「直接提負的公因數」那條路，按三次提示要剛好標出一格與一張卡，而且那張卡放進那格是正確放法，放對後出現回顧、「下一題」換題；390×844（按鈕 ≥ 44px）、820×1180、1024×768 都不能橫向捲動；本機事件五種都要有。少一項就判未通過。打包成單檔後對單檔再跑一次。
+1. 自動檢查：`python-tools-python scripts/check_game.py <目的地> --game <代碼> --then my-log.html --out <目的地>/check-output`（不用加 `--actions`）。它確認本機模式後：找一題首項為負、要先提公因數的題目，用真的點擊選出每一種公因數誤解、先提正的公因數、提出負號選錯一次再選對；十字用滑鼠真的拖一張、用「點卡片再點格子」放一張；再換題補齊四種十字誤解，每種放法都用點擊放進去；7 種誤解的中文都要出現在 `#feedback`；另一題走「直接提負的公因數」那條路，按三次提示要剛好標出一格與一張卡，而且那張卡放進那格是正確放法，放對後出現回顧、「下一題」換題；390×844、820×1180、1180×820、1024×768 都不能橫向捲動，按鈕與格子 ≥ 48px；本機事件五種都要有。少一項就判未通過。打包成單檔後對單檔再跑一次。
 2. 打開 `check-output` 裡的截圖看過一次。
 3. 想自己玩：`python3 -m http.server 8000 --bind 127.0.0.1 --directory <目的地>`，開 `http://127.0.0.1:8000/games/<代碼>/?ns=demo&debug=1&level=3`。`debug=1` 會掛 `window.__crossFactor`：`S`（狀態）、`newProblem(種子)`、`chooseK`、`chooseSign`、`placeCard(卡片id, 格子)`、`removeCard`、`useHint`、`judgeCross`、`signOptions`、`fillValues`，以及給檢查程式用的 `judgeK`、`kinds`、`kindLabel`。測完關掉伺服器。
 
@@ -19038,7 +19572,7 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 9. 題目卷沒有洩題：不能出現答案、詳解、層次名稱（腳本產出後會掃描並 WARN）。
 10. 證明題：`check_proof.py` 每一步都通過，沒有「未檢查理由」；有的話自己確認那一步的依據，並在回報寫明。
 
-審題時在對話先列一張表：題號、20 字內題目摘要、單元、判定層次、判定理由，表下寫統計（各章節分數、各層次占比與目標差距）和有問題的題號與原因。
+審題時在對話先列一張表：題號、20 字內題目摘要、單元、判定層次、判定理由，表下寫統計（各章節分數、各層次占比與目標差距）和有問題的題號與原因。要交一份給老師的檔案時，把考卷整理成同一份 JSON，加 `--review-report` 另出 `<stem>_審題報告.docx`：總結、必須修正（ERROR）、要人工確認（WARN）、SymPy 逐題驗算、認知層次分布、答案分布、課綱代碼核對（沒加 `--verify-codes` 會寫明沒核對）、題目卷洩題掃描、逐題對照。規格有 ERROR 時題目卷與答案卷不寫，審題報告照樣寫（結束碼 1），錯在哪就是要交的結果；報告只整理腳本跑過的檢查，題意、干擾項、圖與題幹是否一致仍要人看。
 
 ## 數學標記
 
@@ -19101,12 +19635,13 @@ source ~/.config/agent-tools/python-tools.env
 python-tools-python scripts/make_exam_docx.py exam.json --check                 # 只檢查
 python-tools-python scripts/make_exam_docx.py exam.json --out-dir <輸出資料夾> --verify-codes
 python-tools-python scripts/make_exam_docx.py exam.json --out-dir <輸出資料夾> --variant 1   # 同型換數字的平行卷
+python-tools-python scripts/make_exam_docx.py exam.json --out-dir <輸出資料夾> --verify-codes --review-report   # 另出審題報告
 python-tools-python scripts/check_items.py exam.json                             # 只驗答案（選擇題、非選小題、證明題）
 python3 scripts/check_proof.py exam.json                                         # 只看證明題，逐步列出依據
 ```
 
 - JSON 格式寫在腳本開頭說明，可直接複製 `assets/exam-sample.json` 改。`figure.path` 相對於 JSON 所在資料夾。`layout.confidence_boxes: true` 會在每題選擇題後印「□ 有把握　□ 沒把握」（用法見 `diagnosis-items.md`）。
-- 輸出 `<stem>_題目卷.docx`、`<stem>_答案卷.docx`；檔案已存在時腳本停下來（exit 2），確定要蓋掉才加 `--force`。
+- 輸出 `<stem>_題目卷.docx`、`<stem>_答案卷.docx`；檔案已存在時腳本停下來（exit 2），確定要蓋掉才加 `--force`。卷子先寫在輸出資料夾裡的暫存資料夾，題目卷的洩題掃描通過才搬到正式檔名；掃到題目卷含有詳解就是 ERROR，一份卷子都不留。`--check` 也會在暫存題目卷上做同一個洩題掃描，所以 `--check` 通過、正式產出就不會因洩題失敗。規格最外層形狀不對（不是物件、`meta` 不是物件、`sections` 或 `questions` 不是陣列）時直接 ERROR，不會丟出程式錯誤；加 `--review-report` 會寫一份說明結構問題的審題報告。
 - 產出放專案 `100_Todo/projects/<任務名>/`（使用者指定別處就照指定），不要留在沙盒。
 
 **版面規格（腳本已內建）**：A4 直式、邊界 1.8 公分、中文標楷體＋英數字 Times New Roman 12 pt、方程式 Cambria Math；第一行標題（學年度、學期、年級科目、考試名稱，太長自動縮小字級），第二行卷別（題目卷／答案卷（教師用）），第三行範圍、作答時間（`meta.time_minutes`）與滿分，題目卷另有年班、座號、姓名欄；大題標題自動寫「每題 X 分，共 Y 分」；選擇題題號懸掛縮排，選項依長度自動排成一列 4 個、2 個或 1 個；非選小題後留空白行；頁尾「第 x 頁／共 y 頁」。
@@ -19282,7 +19817,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/game-design.md" <<'AGEN
 | 5 回饋計分 | 對錯怎麼立刻看見？分數給什麼？ | 即時回饋、高層次行為加分、錯誤有代價但有退路 |
 | 6 鷹架 | 卡住時怎麼幫？ | 表徵由具體到抽象；三層提示（方向→關鍵關係→幾乎給答案） |
 | 7 使用情境 | 何時、多久、在什麼裝置上玩？ | 例如睡前 10 分鐘、iPad 直拿、一局 3～5 分鐘 |
-| 8 留痕 | 玩完留下什麼？下次怎麼用？ | 本機事件、誤解次數、首次正確率；匯出給診斷（第 8 節） |
+| 8 留痕 | 玩完留下什麼？下次怎麼用？ | 本機事件、誤解次數、首次正確率、自願重玩次數；匯出給診斷（第 8 節） |
 
 ## 5. 誤解代碼怎麼設計
 
@@ -19390,7 +19925,7 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 ## 8. 練習 → 診斷閉環
 
 1. 遊戲用 `shared/backend.js` 的 `logEvent` 寫本機事件；作答事件帶 `ok`（或 `correct`）、`err`（或 `kind`）、`item`、`step`、`errLabel`，以及作答前用到第幾層提示 `hint`（`my-log` 靠它把「看了提示才對」和「自己第一次就對」分開）。
-2. 網站根目錄的 `my-log.html` 讀同一個網址來源底下所有遊戲的事件，依「遊戲 × 誤解代碼」統計次數與首次正確率，按鈕匯出 `我的誤解紀錄-<日期>.json`。
+2. 網站根目錄的 `my-log.html` 讀同一個網址來源底下所有遊戲的事件，依「遊戲 × 誤解代碼」統計次數與首次正確率，也算「玩完之後自己再玩幾次」（自願重玩，規則見 `mistake-log.md`），按鈕匯出 `我的誤解紀錄-<日期>.json`。
 3. 八型小遊戲是單檔，結算畫面有「下載本次誤解紀錄（JSON）」，格式相同；和遊戲放在同一個網站時，my-log 也看得到它們。
 4. 匯出的 JSON 交給診斷流程，決定下一輪要補的觀念與要出的題。格式與欄位定義在 `references/mistake-log.md`。
 
@@ -19402,21 +19937,21 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 
 | 範本 | 誤解怎麼觸發 | 另外驗 |
 | :-- | :-- | :-- |
-| 密碼關 | 每種誤解都用真的點擊觸發；代碼表要每個都有不重複的中文，引擎產生沒登記的代碼判失敗 | 第三層提示要指到正解；開鎖後回選關畫面看下一道真的打開；390 寬按鈕 ≥ 44px（偏移鎖數字鍵、字母鍵都量） |
-| 十字交乘 | 7 種都用真的點擊觸發；代碼表檢查同上 | 滑鼠拖一張、點選放一張；首項為負兩條路；第三層提示標的卡放進那格要是正確放法；四格也量 44px |
+| 密碼關 | 每種誤解都用真的點擊觸發；代碼表要每個都有不重複的中文，引擎產生沒登記的代碼判失敗 | 第三層提示要指到正解；開鎖後回選關畫面看下一道真的打開；390 寬按鈕 ≥ 48px（偏移鎖數字鍵、字母鍵都量；手機寬時數字鍵 6 欄、字母鍵 6 欄） |
+| 十字交乘 | 7 種都用真的點擊觸發；代碼表檢查同上 | 滑鼠拖一張、點選放一張；首項為負兩條路；第三層提示標的卡放進那格要是正確放法；四格也量 48px |
 | 根式湊數 | 5 種都用真的點擊觸發；代碼表檢查同上 | 第 1 關每一步都照第三層提示點，發亮的卡與運算要和獨立找到的下一步一致；看得見的「卡住了」、運算鍵鎖住、退一步回復 |
 | 拖拉解題板 | 每一步的每條誤解規則都用「點卡片再點空格」放好、按檢查，回饋要有那條規則的中文 | 一張用滑鼠拖；`?mode=rule` 選錯規則 |
 | 坐標平面 | 每題的每個誘答都點一次，回饋要有中文（第三層提示劃掉的選項除外；數對座位關真的點座位方框）。誘答由各關 `wrong()` 提供，每個登記的代碼至少有一關點得出來；隨機出到的題目沒有該種誘答時那一題就不點 | 每一關第一題按到第三層提示，標的格線、點、虛線或劃掉的選項要指到正解；正解完成每一關；只用鍵盤完成一題數對座位（方向鍵、Enter）與一題描點 |
-| 分類進框 | 每種誤解都用「點卡片再點框」真的放錯一次；代碼表檢查同密碼關；開始前先確認內容的框互斥（不互斥就判失敗） | 同一張卡錯兩次自動給第一層提示；第三層框出的框是那張卡的正確框；一張用滑鼠拖、其餘點選放完一回合看到結算；只用鍵盤選卡（aria-pressed、焦點不掉）再放進框；390 寬按鈕與框 ≥ 44px |
-| 連線消除 | **只抽驗**：一條不成立的鏈、每回合一條成立的鏈 | — |
-| 熟練練習 | **只抽驗**：每回合第一題輸入一個常見錯法，回饋要有中文、代碼對 | 其餘題目輸入正解到結算 |
+| 分類進框 | 每種誤解都用「點卡片再點框」真的放錯一次；代碼表檢查同密碼關；開始前先確認內容的框互斥（不互斥就判失敗） | 同一張卡錯兩次自動給第一層提示；第三層框出的框是那張卡的正確框；一張用滑鼠拖、其餘點選放完一回合看到結算；只用鍵盤選卡（aria-pressed、焦點不掉）再放進框；390 寬按鈕與框 ≥ 48px |
+| 連線消除 | 每個內容包換到網址 `?content=` 開一次，用遊戲自己的 `judge` 在盤面上找會觸發每種登記誤解的鏈，真的點出來送出（太短的鏈改用滑鼠拖），事件要記到那個代碼、回饋是錯誤狀態；找不到換盤面再找，最多 6 個盤面。只有 1 格才會出現的代碼介面不會送出，列為「玩家碰不到」不算漏（英文構詞原本登記了這種 `short`，2026-12-01 已拿掉，內容包測試會擋再登記） | 每回合一條成立的鏈 |
+| 熟練練習 | 每回合第一題輸入一個常見錯法；之後每個內容包的每一級都出題，遇到還沒觸發的誤解就輸入那個錯法（和按「確定」同一段程式），代碼要對、回饋要有中文，每個內容包登記的代碼都要觸發到 | 其餘題目輸入正解到結算 |
 | 選擇、填充、是非、估一估 | 第一輪每題答對、「再玩一次」後每題答錯，每題的回饋與作答紀錄都核對 | 下載的誤解紀錄要包含剛答錯的代碼 |
 | 配對、排序、翻牌 | 配對：誘答卡＋配錯一組；排序：每組先照打亂順序檢查；翻牌：陷阱組＋一組不相等 | 同上 |
 | 哪一個不一樣 | 沒有對錯：每輪選完要看到每張卡的理由 | — |
 
 加 `--then my-log.html`：玩過之後紀錄頁的下載鈕要可以按，匯出的 `mistakes[].code` 要包含剛剛觸發的誤解。
-- **觸控尺寸**：設計目標 48px；`check_game.py` 的下限是 44px，而且只在密碼關、十字交乘、根式湊數、分類進框量 390 寬的按鈕與放卡片的格子，其他範本與八型小遊戲只查橫向捲動。2026-12-01 實測（390×844，開始畫面與開始後畫面，單選鈕量整個 label）：八款範本與八型小遊戲的 HTML 按鈕、格子、輸入框全部 ≥ 48px；唯一例外是坐標平面「數對座位」的 SVG 座位格，390 寬只有 28×28px（8 欄座位圖放大到 48px 會塞不下畫面），所以門檻維持 44px，座位關靠「點了先框起來、按確定才送出」補償（`coord-plane.md`〈踩坑〉）。新增或改範本時照 48px 做，介於 44 與 48 之間要看截圖判斷。
-- 手動補一項 `check_game.py` 沒驗的：玩到一半重新整理頁面，分數、做到第幾題和暱稱要還在（範本用 `shared/identity.js` 的 `remember` 存進度）；自己改過存進度的程式就一定要試。
+- **觸控尺寸**：下限 48px（`check_game.py` 的 `MIN_TAP`），每個範本、八型小遊戲、紀錄頁與入口頁都量，開始畫面與結束畫面各一次，尺寸是手機 390×844、iPad 直拿 820×1180 與橫拿 1180×820；按鈕、放卡片的格子、連結、輸入框都算，單選鈕量整個 label，同時不能橫向捲動。四款範本（密碼關、十字交乘、根式湊數、分類進框）另外在作答中的畫面再量一次。量的元素：按鈕、`role=button`／`gridcell`、放卡片的格子、分類框、連結、輸入框、文字框、可以用 Tab 選到的元素。唯一的例外寫在 `TAP_EXEMPT` 白名單（依頁面類型，只在坐標平面套用）：「數對座位」的 SVG 座位格（390 寬只有 28×28px，8 欄座位圖放大到 48px 會塞不下畫面；點了先框起來、按確定才送出），量到時印一行「白名單例外」，不是把門檻放寬。新增例外要在白名單寫明頁面類型、選擇器與理由。坐標平面的格點不是一顆顆按鈕（點的是整張盤面，吸附最近格點、按確定才送出），寫在 `TAP_NOTES`，量到坐標平面時印出來。四款範本作答中的畫面另外加量 320 寬（小手機）。開始畫面是在按「開始」之前量的。
+- **重新整理**：`check_game.py` 玩完一輪後會重新整理頁面，暱稱要留在輸入框、`remember` 存的鍵一個都不能少，有存分數的範本（拖拉解題板、十字交乘）重新開始後畫面上的分數要接回存的分數。
 - `check_game.py` 用 Chromium 模擬手機寬，模擬不出 Safari 的觸控、輸入框放大與橫直切換。要給 iPad、iPhone 用的，交付前請使用者用實機開一次、玩一題，回報寫明有沒有實機測過。
 - 數的是人、碗、張這類一個一個算的量，或題目寫了「最多完整」「至少要」時，答案先照問法取整，誤答也照同一個問法設計；內容包測試要檢查答案是正整數（`word-problem` 的測試就是這樣寫）。題目問「最多能完整供應幾位」卻給「2 又 1/2 位」，是看過的遊戲裡真的出現過的錯。
 - step-board、chain-match、coord-plane 是 ES modules，雙擊 `file://` 開會整頁空白；用 `python3 -m http.server` 開，或用 `scripts/bundle_single.py` 打包成單一 HTML 給孩子雙擊。伺服器版改了要重新打包，打包檔不要手改。小遊戲本來就是單檔。
@@ -19546,7 +20081,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/minigames.md" <<'AGENT_
 
 ## 誤解紀錄
 
-每次作答都記一筆（作答的題目、對錯、誤解代碼、孩子的答案與正解）。結算畫面的「下載本次誤解紀錄（JSON）」匯出這一輪，格式和 my-log 完全相同（`references/mistake-log.md`）；同時寫進這個網址來源的本機紀錄，所以小遊戲和其他遊戲放在同一個網站時，`my-log.html` 也統計得到。記憶翻牌只記「配對成功」與「翻到陷阱組」，一般翻錯是記憶問題，不算誤解；哪一個不一樣只記選了哪張與理由，沒有對錯，事件標 `counted: false`，不進誤解統計與首次正確率（下載的紀錄是 0 個遊戲）。統計核心和 `assets/games/site/shared/mylog.js` 一字不差，`tests/mylog/mylog.test.mjs` 會比對；改統計方式要兩邊一起改。
+每次作答都記一筆（作答的題目、對錯、誤解代碼、孩子的答案與正解）；每一輪開始與結算也各記一筆，按「再玩一次」算一次自願重玩，下載的紀錄裡有 `replays`。結算畫面的「下載本次誤解紀錄（JSON）」匯出這一輪，格式和 my-log 完全相同（`references/mistake-log.md`）；同時寫進這個網址來源的本機紀錄，所以小遊戲和其他遊戲放在同一個網站時，`my-log.html` 也統計得到。記憶翻牌只記「配對成功」與「翻到陷阱組」，一般翻錯是記憶問題，不算誤解；哪一個不一樣只記選了哪張與理由，沒有對錯，事件標 `counted: false`，不進誤解統計與首次正確率（下載的紀錄是 0 個遊戲）。統計核心和 `assets/games/site/shared/mylog.js` 一字不差，`tests/mylog/mylog.test.mjs` 會比對；改統計方式要兩邊一起改。
 
 ## 數學式怎麼排
 
@@ -19620,6 +20155,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/mistake-log.md" <<'AGEN
 
 **新遊戲（包括之後新增的任何遊戲）照這樣記，就不用改 my-log**：每次作答呼叫 `logEvent({ game: GAME_ID, room: null, player, kind: 'answer', payload: { item, step, ok, hint, err, errLabel, answer } })`。`item` 用可以重現題目的寫法（例如 `內容id:種子`），`err` 用穩定的英文代碼，`hint` 寫這一題作答前用到第幾層提示（沒有提示功能就寫 0 或省略）。
 
+「自願重玩」：同一個遊戲同一個人，玩完一回合（`level_done`、`round_done`、`game_end`、`problem_done`）之後，又開始（`session_start`、`join`、`level_start`、`round_start`）就算一次；一次回來連著記好幾個開始事件只算一次，沒玩完就換關不算。八型小遊戲在開始與結算時各記一筆 `round_start`／`round_done`，按「再玩一次」就是重玩；拖拉解題板與十字交乘每一題開始時記 `round_start`，做完一題（`problem_done`）再按「下一題」算一次。新遊戲照這幾個事件名記就會被算到。紀錄頁選了期間時，期間前玩完的回合仍算「玩完過」，期間內第一次回來算重玩；同一筆事件（同一個 `id`）重複出現只算一次；事件沒有 `created_at` 時用 `payload.t` 排先後；只有回合、沒有計分作答的遊戲（哪一個不一樣）也會列在匯出裡（作答 0，帶 `replays`）。
+
 「第一次就對」：同一題（`item`）的同一步（`step`）第一次作答就成立，才算一次首次正確。其中作答前沒有看提示的另外算「沒看提示也對」（`independent`）：看了第三層提示才答對，和自己想出來的不能混在一起（2026-12-01 補，八款遊戲範本與填充題小遊戲都已把提示層數寫進作答事件）。
 
 ## 匯出格式（version 1）
@@ -19653,6 +20190,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/mistake-log.md" <<'AGEN
           ]
         }
       ],
+      "replays": { "rounds": 2, "replays": 1 },
       "steps": [
         { "step": "combine", "items": 1, "firstTryCorrect": 1, "rate": 1, "firstTryIndependent": 1, "independentRate": 1 },
         { "step": "move", "items": 1, "firstTryCorrect": 0, "rate": 0, "firstTryIndependent": 0, "independentRate": 0 }
@@ -19675,6 +20213,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/mistake-log.md" <<'AGEN
 | `games[].firstTry` | `items` 題步數、`correct` 第一次就對的數量、`rate` 比例（三位小數；沒有資料是 `null`）；`independent`、`independentRate` 是其中作答前沒看提示的數量與比例（2026-12-01 起才有，舊檔沒有這兩欄時當作沒用提示） |
 | `games[].mistakes[]` | 依次數由多到少：`code` 代碼、`label` 中文（可能是 `null`）、`count` 次數、`first`／`last` 時間、`items` 最多 20 筆「哪一題哪一步錯了幾次」與一個例子 |
 | `games[].steps[]` | 各步驟的首次正確率；`step` 是 `null` 代表不分步驟；`firstTryIndependent`、`independentRate` 同上 |
+| `games[].replays` | 自願重玩：`rounds` 玩完幾回合、`replays` 玩完之後又自己開始幾次（2026-12-01 起；`null` 代表沒算，舊檔沒有這欄） |
 
 格式規則：欄位只增加不改名、不改意思；要改意思就把 `version` 加 1。讀的一方遇到不認得的欄位直接忽略。
 
@@ -19761,8 +20300,8 @@ node --test assets/games/tests/radical-make/
 
 ## 瀏覽器實測
 
-1. 自動檢查：`python-tools-python scripts/check_game.py <目的地> --game <代碼> --then my-log.html --out <目的地>/check-output`（不用加 `--actions`）。它確認選關只開第 1 關；第 1 關每一步都按到第三層提示，發亮的卡片與運算鍵要和獨立找到的下一步一致，照著用真的點擊玩完，要出現過關畫面、回選關後第 2 關打開；接著在第 3～6 關（不夠再用第 2 關）往前最多走兩步，用 `resultOptions` 找出每種誤解出現的那一步，真的點卡、點運算、點卡，再點誤解選項，5 種的中文都要出現在 `#feedback`；用 `combine` 找一條會卡住的走法，要出現「卡住了」、運算鍵全部鎖住，按「退一步」後解鎖；選關與選結果的畫面在 390 寬不能橫向捲動、按鈕 ≥ 44px；本機事件八種都要有。少一項就判未通過。打包成單檔後對單檔再跑一次。
-2. 打開 `check-output` 裡的截圖看過一次；按鈕目標是 48px，檢查程式的下限是 44px，介於兩者之間要看截圖判斷。
+1. 自動檢查：`python-tools-python scripts/check_game.py <目的地> --game <代碼> --then my-log.html --out <目的地>/check-output`（不用加 `--actions`）。它確認選關只開第 1 關；第 1 關每一步都按到第三層提示，發亮的卡片與運算鍵要和獨立找到的下一步一致，照著用真的點擊玩完，要出現過關畫面、回選關後第 2 關打開；接著在第 3～6 關（不夠再用第 2 關）往前最多走兩步，用 `resultOptions` 找出每種誤解出現的那一步，真的點卡、點運算、點卡，再點誤解選項，5 種的中文都要出現在 `#feedback`；用 `combine` 找一條會卡住的走法，要出現「卡住了」、運算鍵全部鎖住，按「退一步」後解鎖；選關與選結果的畫面在 390 寬與 iPad 直橫不能橫向捲動、按鈕 ≥ 48px；本機事件八種都要有。少一項就判未通過。打包成單檔後對單檔再跑一次。
+2. 打開 `check-output` 裡的截圖看過一次；按鈕下限 48px，檢查程式會量。
 3. 想自己玩：`python3 -m http.server 8000 --bind 127.0.0.1 --directory <目的地>`，開 `http://127.0.0.1:8000/games/<代碼>/?ns=demo&debug=1`；`&level=5&seed=3` 可以直接進固定題目。`debug=1` 會掛 `window.__radicalMake`：`S`、`startLevel(關, 種子)`、`tapItem`、`tapOp`、`pick`、`doUndo`、`doReset`、`useHint`、`showMap`、`resultOptions`、`combine`、`Rad`，以及給檢查程式用的 `firstMove`、`kinds`、`kindLabel`。測完關掉伺服器。
 
 ## 踩坑
@@ -19884,7 +20423,7 @@ cp assets/games/site/my-log.html assets/games/LICENSE <目的地>/
  {"click": "#check-btn"}, {"expectText": ["#feedback", "對稱軸"]}, {"eval": "window.__puzzle.S.solved", "expect": true}]
 ```
 
-3. `python-tools-python scripts/check_game.py <目的地> --game <代碼> --actions 步驟.json --then my-log.html --out <目的地>/check-output`：會檢查 console／page error、404、外部請求，截圖 1280 寬與 390 寬並確認沒有橫向捲動。觸控目標 ≥ 48px 要看截圖確認（檢查程式只量四款範本、下限 44px，見 `game-design.md`〈9. 驗證與共通踩坑〉）。新遊戲不給 `--actions` 會判未通過（自動操作不認得它），不會只截圖就放行。步驟檔是空的、或沒有任何 `expectText`／帶 `expect` 的 `eval` 也判未通過；`expectText` 要那個元素看得見，只在 DOM 裡有字不算。
+3. `python-tools-python scripts/check_game.py <目的地> --game <代碼> --actions 步驟.json --then my-log.html --out <目的地>/check-output`：會檢查 console／page error、404、外部請求，截圖 1280 寬與 390 寬並確認沒有橫向捲動。觸控目標 ≥ 48px 檢查程式會量（開始與結束畫面，手機與 iPad 直橫；見 `game-design.md`〈9. 驗證與共通踩坑〉），作答中才出現的按鈕要在步驟檔停在那個畫面後看截圖確認。新遊戲不給 `--actions` 會判未通過（自動操作不認得它），不會只截圖就放行。步驟檔是空的、或沒有任何 `expectText`／帶 `expect` 的 `eval` 也判未通過；`expectText` 要那個元素看得見，只在 DOM 裡有字不算。
 4. 要給孩子雙擊玩，用 `scripts/bundle_single.py` 打包後再對單檔跑一次 `check_game.py`。
 
 ## 踩坑
@@ -20452,6 +20991,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -20467,6 +21007,63 @@ except ImportError:
 
 DESKTOP = {'width': 1280, 'height': 800}
 MOBILE = {'width': 390, 'height': 844}
+IPADS = ((820, 1180), (1180, 820))   # iPad 直拿、橫拿
+MIN_TAP = 48                        # 觸控目標下限（px）；不放寬，例外寫在 TAP_EXEMPT
+# 明確的例外白名單：頁面類型 → { 選擇器: 理由 }。只在那一種頁面、只有列出的元素可以小於 MIN_TAP，其他一律判失敗。
+TAP_EXEMPT = {
+    'coord-plane': {
+        '#plane [data-seat]': '數對座位圖的座位格：8 欄座位圖要整張放進畫面，座位格會依畫面寬度縮小（實際大小見前面的實測最小值）；點了先框起來、按「確定」才送出',
+    },
+}
+# 不是元素、量不到的觸控細節，量到那種頁面時印出來（理由寫清楚，不是放寬門檻）
+TAP_NOTES = {
+    'coord-plane': '坐標平面的格點不是一顆顆按鈕：點的是整張盤面（本身量得到、遠大於 48px），程式吸附最近的格點、框起來後按「確定」才送出；390 寬時格點間距約 28px',
+}
+TAP_SEL = ('button, [role=button], [role=gridcell], [data-slot], [data-bin], a[href], input:not([type=hidden]), select, textarea, '
+           '[tabindex]:not([tabindex="-1"])')
+TAP_JS = '''([sel, min, exempt]) => {
+  const seen = new Set(), small = [], skipped = {}, skipMin = {};
+  let measured = 0;
+  for (const b of document.querySelectorAll(sel)) {
+    const box = (b.type === 'radio' || b.type === 'checkbox') && b.closest('label') ? b.closest('label') : b;   // 單選鈕量整個 label
+    if (seen.has(box) || !box.getClientRects().length || getComputedStyle(box).visibility === 'hidden') continue;
+    seen.add(box);
+    const ex = exempt.find((s) => b.matches(s));
+    const r = box.getBoundingClientRect();
+    if (ex) { skipped[ex] = (skipped[ex] || 0) + 1; const m = Math.min(r.width, r.height); if (!(skipMin[ex] <= m)) skipMin[ex] = Math.round(m); continue; }
+    measured++;
+    if (r.width < min - 0.5 || r.height < min - 0.5)
+      small.push(`${(b.textContent || b.getAttribute('aria-label') || b.id || b.tagName).trim().slice(0, 8) || '?'} ${Math.round(r.width)}×${Math.round(r.height)}`);
+  }
+  return { scroll: document.documentElement.scrollWidth <= window.innerWidth, small, skipped, skipMin, measured };
+}'''
+
+
+def tap_check(page, c, label: str, sizes=None, scope: str = '', kind: str = ''):
+    """手機 390×844 與 iPad 直、橫：不能橫向捲動，看得到的按鈕、格子、連結、輸入框都 ≥ MIN_TAP（TAP_EXEMPT 例外）。
+    scope 給選擇器時只量那一塊（例如某個畫面）；量完回到桌機尺寸。"""
+    sel = f'{scope} :is({TAP_SEL})' if scope else TAP_SEL
+    passed, counts = [], []
+    for w, h in sizes or ((MOBILE['width'], MOBILE['height']), *IPADS):
+        page.set_viewport_size({'width': w, 'height': h})
+        page.wait_for_timeout(400)   # 有些頁面換尺寸後會重排（連線消除的盤面會轉置），等它排好再量
+        exempt = TAP_EXEMPT.get(kind, {})
+        info = page.evaluate(TAP_JS, [sel, MIN_TAP, list(exempt)])
+        if not info['scroll']:
+            c.fail(f'{label}：{w}×{h} 有橫向捲動')
+        if info['small']:
+            c.fail(f'{label}：{w}×{h} 有 {len(info["small"])} 個觸控目標小於 {MIN_TAP}px，例如 {info["small"][:3]}')
+        if info['scroll'] and not info['small']:
+            passed.append(f'{w}×{h}')
+            counts.append(info['measured'])
+        for s, n in info['skipped'].items():
+            c.note(f'{label}：{w}×{h} 白名單例外 {n} 個（實測最小 {info["skipMin"].get(s)}px；{exempt[s]}）')
+    if passed:   # 通過也印一行，分得出「量過、通過」和「沒量」
+        c.note(f'{label}：{"／".join(passed)} 觸控 ≥{MIN_TAP}px 通過、沒有橫向捲動（量了 {max(counts)} 個元素）')
+    if kind in TAP_NOTES:
+        c.note(f'{label}：{TAP_NOTES[kind]}')
+    page.set_viewport_size(DESKTOP)
+    page.wait_for_timeout(100)
 
 
 def free_port() -> int:
@@ -20502,6 +21099,10 @@ class Check:
 
 
 # ---------------- 各類遊戲的自動操作 ----------------
+def count_events(page, kind: str) -> int:
+    return page.evaluate("(k) => { try { return ((JSON.parse(localStorage.getItem('mg-local-db-v1')) || {}).events || []).filter((e) => e && e.kind === k).length; } catch (e) { return 0; } }", kind)
+
+
 def start_if_needed(page, c: Check):
     if page.locator('#player-input').count() and page.locator('#player-input').is_visible():
         page.fill('#player-input', '檢查員')
@@ -20567,9 +21168,12 @@ def auto_step_board(page, c: Check, rounds: int):
             page.click('#check-btn')
         page.wait_for_selector('#screen-review:not(.hidden)')
         c.note('完成一題，出現過程回顧')
-        if r + 1 < rounds:
-            page.click('#next-btn')
-            page.wait_for_selector('#screen-play:not(.hidden)')
+        n0 = count_events(page, 'round_start')
+        page.click('#next-btn')   # 做完再按「下一題」＝自願再做一題，要記 round_start（自願重玩靠它）
+        page.wait_for_selector('#screen-play:not(.hidden)')
+        page.wait_for_timeout(200)
+        if count_events(page, 'round_start') != n0 + 1:
+            c.fail('按「下一題」沒有記一筆 round_start，做完再做下一題不會算進自願重玩')
 
 
 def auto_chain_match(page, c: Check, rounds: int):
@@ -20609,6 +21213,91 @@ def auto_chain_match(page, c: Check, rounds: int):
         if assert_fb(page, c, '成立的鏈', 'ok'):
             c.note('成立的鏈：' + page.inner_text('#feedback').replace('\n', ' ')[:70])
         page.wait_for_timeout(600)
+    chain_all_kinds(page, c, tap)
+
+
+CM_SEARCH_JS = '''(want) => { const M = window.__chainMatch, S = M.S, B = S.board, P = S.pack, found = {};
+  const dirs = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+  const maxLen = Math.min(P.maxLen || 12, Math.max(P.minLen || 2, 2) + 3);
+  let budget = 60000;
+  const dfs = (path) => {
+    if (budget-- <= 0 || want.every((k) => found[k])) return;
+    if (path.length >= 2) { const r = M.judge(P, B, path); if (!r.ok && want.includes(r.kind) && !found[r.kind]) found[r.kind] = path.slice(); }
+    if (path.length >= maxLen) return;
+    const last = path[path.length - 1];
+    for (const [dx, dy] of dirs) {
+      const q = { x: last.x + dx, y: last.y + dy };
+      if (q.x < 0 || q.y < 0 || q.x >= B.cols || q.y >= B.rows || path.some((p) => p.x === q.x && p.y === q.y)) continue;
+      path.push(q); dfs(path); path.pop();
+    }
+  };
+  for (let y = 0; y < B.rows; y++) for (let x = 0; x < B.cols; x++) dfs([{ x, y }]);
+  return found; }'''
+
+
+def chain_all_kinds(page, c: Check, tap, boards: int = 6):
+    """每個內容包：在盤面上找會觸發每一種登記誤解的鏈（用遊戲自己的 judge 判），真的點出來送出；
+    回饋要是錯誤狀態、事件要記到那個代碼。找不到就換盤面（重新載入）再找；最後還缺的代碼判失敗。"""
+    base = page.url.split('?')[0]
+    packs = page.evaluate("() => [...document.querySelectorAll('input[name=pack]')].map((b) => b.value)") or []   # 開始畫面的內容包選項
+    if not packs:
+        packs = [page.evaluate('() => window.__chainMatch.S.pack.id')]
+    for pid in packs:
+        page.goto(f'{base}?debug=1&content={pid}')
+        page.wait_for_load_state('load')
+        start_if_needed(page, c)
+        page.wait_for_selector('#screen-play:not(.hidden)')
+        page.evaluate("() => window.__chainMatch.setMode('tap')")
+        want = page.evaluate('() => Object.keys(window.__chainMatch.S.pack.misconceptions || {})')
+        got, bad = set(), []
+        for b in range(boards):
+            if b:
+                page.reload()
+                page.wait_for_load_state('load')
+                start_if_needed(page, c)
+                page.wait_for_selector('#screen-play:not(.hidden)')
+                page.evaluate("() => window.__chainMatch.setMode('tap')")
+            found = page.evaluate(CM_SEARCH_JS, [k for k in want if k not in got])
+            min_len = page.evaluate('() => Math.max(2, window.__chainMatch.S.pack.minLen || 2)')
+            for kind, path in found.items():
+                n0 = page.evaluate("() => (JSON.parse(localStorage.getItem('mg-local-db-v1') || '{}').events || []).length")
+                if len(path) < min_len:
+                    # 點選模式按不了「判定」（格數不夠）；太短的鏈只會在拖曳放開時發生，改用滑鼠真的拖一次
+                    page.evaluate("() => window.__chainMatch.setMode('drag')")
+                    pts = [page.locator(f'.cell[data-x="{q["x"]}"][data-y="{q["y"]}"]').bounding_box() for q in path]
+                    page.mouse.move(pts[0]['x'] + pts[0]['width'] / 2, pts[0]['y'] + pts[0]['height'] / 2)
+                    page.mouse.down()
+                    for bb in pts[1:]:
+                        page.mouse.move(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2, steps=4)
+                    page.mouse.up()
+                    page.evaluate("() => window.__chainMatch.setMode('tap')")
+                else:
+                    tap(path)
+                page.wait_for_timeout(150)
+                ev = page.evaluate('''(n0) => { const e = (JSON.parse(localStorage.getItem('mg-local-db-v1') || '{}').events || []).slice(n0).filter((x) => x.kind === 'chain_fail').pop();
+                    return e ? e.payload.kind : null; }''', n0)
+                cls = page.evaluate("() => { const f = document.querySelector('#feedback'); return f && !f.hidden && f.offsetParent !== null ? f.className : ''; }")
+                if ev != kind:
+                    bad.append(f'{pid}：照 judge 應是 {kind} 的鏈，事件記成 {ev}')
+                elif 'err' not in cls:
+                    bad.append(f'{pid}：{kind} 的回饋看不見或不是錯誤狀態（{cls}）')
+                else:
+                    got.add(kind)
+            if all(k in got for k in want):
+                break
+        for x in bad[:3]:
+            c.fail('連線消除・' + x)
+        missing = [k for k in want if k not in got]
+        # 介面只送出 2 格以上的鏈（點選要湊滿最短格數、拖曳放開不到 2 格會取消）：只有 1 格才會出現的代碼不算漏
+        one = page.evaluate('''(ks) => { const M = window.__chainMatch, S = M.S;
+            return ks.filter((k) => M.judge(S.pack, S.board, [{ x: 0, y: 0 }]).kind === k); }''', missing) if missing else []
+        for k in one:
+            c.note(f'連線消除・{pid}：「{k}」只有 1 格的鏈會出現，介面不會送出 1 格的鏈，這個代碼玩家碰不到（不算漏）')
+        missing = [k for k in missing if k not in one]
+        if missing:
+            c.fail(f'連線消除・{pid}：登記的誤解 {missing} 在 {boards} 個盤面上都找不到會觸發的鏈')
+        else:
+            c.note(f'連線消除・{pid}：{len(got)}／{len(want)} 種誤解用真的點擊或拖曳觸發' + (f'（{len(one)} 種玩家碰不到）' if one else ''))
 
 
 CP_TYPE = '() => { const P = window.__coordPlane; return P.type ? P.type() : P.S.level.type; }'
@@ -20818,6 +21507,46 @@ def auto_fluency(page, c: Check, rounds: int):
         if r + 1 < rounds:
             page.click('#again-btn')
             page.wait_for_selector('#screen-play:not(.hidden)')
+    fluency_all_kinds(page, c)
+
+
+def fluency_all_kinds(page, c: Check, rounds_per_level: int = 6):
+    """每個內容包的每一級都出題，遇到還沒觸發過的誤解就輸入那個錯法（和按「確定」走同一段 submit）；
+    回饋要有那個誤解的中文。最後每個內容包登記的代碼都要至少觸發一次，否則判失敗。"""
+    res = page.evaluate('''(rpl) => { const F = window.__fluency, S = F.S, out = [];
+      for (const P of F.PACKS) {
+        const want = Object.keys(P.kinds || {}), got = new Set(), bad = [], unreg = new Set();
+        S.packId = P.id;
+        for (let L = 0; L < P.levels.length; L++) {
+          S.level = L;
+          for (let r = 0; r < rpl && (r === 0 || got.size < want.length); r++) {   // 每一級至少一回合，沒登記的錯法才看得到
+            F.startRound();
+            for (let k = 0; k < 9; k++) {
+              const it = S.item, t = (it.traps || []).find((x) => !got.has(x.err) && !unreg.has(x.err));
+              S.input = t ? F.ratInput(t.value) : F.ratInput(it.answer);
+              F.submit();
+              const last = S.results.at(-1);
+              if (t) {
+                const fb = document.querySelector('#feedback'), label = F.kindLabel(t.err);
+                if (!want.includes(t.err) || !label || label === t.err) unreg.add(t.err), bad.push(`${P.id} 第${L + 1}級 ${it.prompt} 的錯法代碼 ${t.err} 沒有登記在內容包的 kinds（沒有中文）`);
+                else if (last.err !== t.err) bad.push(`${P.id} 第${L + 1}級 ${it.prompt} 輸入 ${S.input} 應記 ${t.err}，實際 ${last.err}`);
+                else if (!fb || fb.hidden || !fb.textContent.includes(label)) bad.push(`${P.id} ${t.err} 的回饋看不到中文「${label}」`);
+                else got.add(t.err);
+              }
+              F.next();
+            }
+          }
+        }
+        out.push({ pack: P.id, want, got: [...got], missing: want.filter((k) => !got.has(k)), bad });
+      }
+      return out; }''', rounds_per_level)
+    for r in res:
+        for b in r['bad'][:3]:
+            c.fail(f'熟練練習・{b}')
+        if r['missing']:
+            c.fail(f'熟練練習・{r["pack"]}：登記的誤解 {r["missing"]} 在每一級各出 {rounds_per_level} 回合都沒有出現對應的錯法（traps）')
+        else:
+            c.note(f'熟練練習・{r["pack"]}：{len(r["want"])}／{len(r["want"])} 種誤解都觸發，回饋有中文')
 
 
 # ---- 數學密碼關（cipher-quest）----
@@ -20865,23 +21594,59 @@ def cq_fill(page, key: str, row: int, value):
             page.click(f'#room-body .ak[data-abc="{ch}"]')
 
 
+MG_KEYS_JS = "() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('mg:')).map((k) => [k, localStorage.getItem(k)]))"
+
+
+def reload_check(page, c, kind: str):
+    """玩到一半重新整理：暱稱還在輸入框、存進度的鍵一個都沒少；有存分數的範本，重新開始後畫面上的分數要接回存的分數。"""
+    before = page.evaluate(MG_KEYS_JS)
+    if not before:
+        c.note('重新整理：這個頁面沒有用 remember 存任何東西，略過')
+        return
+    # 開始畫面選的關卡／內容（單選鈕）先記下，重新整理後選回同一個，才比得到同一份進度
+    picked = page.evaluate('''() => { const out = [...document.querySelectorAll('input[type=radio]:checked')].map((r) => [r.name, r.value]);
+      // 自動操作可能經除錯掛勾直接換了關卡（十字交乘），以遊戲狀態裡的關卡為準
+      const S = Object.keys(window).filter((k) => k.startsWith('__')).map((k) => window[k] && window[k].S).find((s) => s && s.levelId != null);
+      if (S) { const i = out.findIndex(([n]) => n === 'level'); if (i >= 0) out[i][1] = String(S.levelId); else out.push(['level', String(S.levelId)]); }
+      return out; }''')
+    page.reload()
+    page.wait_for_load_state('load')
+    page.wait_for_timeout(500)
+    name = page.evaluate("() => { const i = document.querySelector('#player-input'); return i && i.offsetParent !== null ? i.value : null; }")
+    if name is not None and name != '檢查員':
+        c.fail(f'重新整理後暱稱沒有留在輸入框（看到「{name}」）')
+    after = page.evaluate(MG_KEYS_JS)
+    lost = [k for k in before if k not in after]
+    if lost:
+        c.fail(f'重新整理後存的進度不見了：{lost[:3]}')
+    page.evaluate('''(picked) => { for (const [n, v] of picked) { const r = [...document.querySelectorAll('input[type=radio]')].find((x) => x.name === n && x.value === v);
+      if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } } }''', picked)
+    start_if_needed(page, c)
+    page.wait_for_timeout(400)
+    saved = None
+    for k, v in after.items():
+        try:
+            o = json.loads(v)
+        except (TypeError, ValueError):
+            continue
+        if ':prog' in k and isinstance(o, dict) and isinstance(o.get('score'), (int, float)):
+            saved = o['score']
+    if saved is not None:
+        shown = page.evaluate("() => { const e = document.querySelector('#st-score'); return e ? e.textContent.trim() : null; }")
+        nums = re.findall(r'-?\d+(?:\.\d+)?', (shown or '').replace(',', ''))
+        if not nums or float(nums[0]) != float(saved):   # 抽出畫面上的數字比相等（不是子字串，存 2 時畫面 12 不能算對）
+            c.fail(f'重新整理再開始後分數沒有接回來（存的是 {saved}，畫面是 {shown}）')
+        else:
+            c.note(f'重新整理：暱稱還在、{len(after)} 個進度鍵都在，分數接回 {saved}')
+    else:
+        c.note(f'重新整理：暱稱還在、{len(after)} 個進度鍵都在')
+
+
 def mobile_check(page, c: Check, label: str, scope: str, also: tuple = ()):
-    """390×844：不能橫向捲動，scope 裡看得到的按鈕（含 role=button 與放卡片的格子）至少 44px；also 裡的其他尺寸只查橫向捲動。"""
-    for w, h in ((MOBILE['width'], MOBILE['height']), *also):
-        page.set_viewport_size({'width': w, 'height': h})
-        page.wait_for_timeout(150)
-        info = page.evaluate('''(scope) => {
-          const small = [...document.querySelectorAll(scope + ' :is(button, [role=button], [data-slot])')].filter((b) => b.offsetParent !== null)
-            .map((b) => [b.textContent.trim().slice(0, 8), b.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44)
-            .map(([t, r]) => `${t || '?'} ${Math.round(r.width)}×${Math.round(r.height)}`);
-          return { scroll: document.documentElement.scrollWidth <= window.innerWidth, small };
-        }''', scope)
-        if not info['scroll']:
-            c.fail(f'{label}：{w}px 寬有橫向捲動')
-        if w == MOBILE['width'] and info['small']:
-            c.fail(f'{label}：390px 寬有 {len(info["small"])} 個按鈕小於 44px，例如 {info["small"][:3]}')
-    page.set_viewport_size(DESKTOP)
-    page.wait_for_timeout(100)
+    """量某一個畫面（scope）：320×640（小手機）、390×844、iPad 直橫與 also 裡的尺寸，都不能橫向捲動、觸控目標 ≥ MIN_TAP（見 tap_check）。"""
+    sizes = [(320, 640), (MOBILE['width'], MOBILE['height']), *IPADS]
+    sizes += [s for s in also if s not in sizes]
+    tap_check(page, c, label, sizes, scope)
 
 
 def cq_mobile_check(page, c: Check, label: str):
@@ -21231,10 +21996,14 @@ def auto_cross_factor(page, c: Check, seeds: int = 300):
         return
     review = page.inner_text('#review').replace('\n', ' ')[:60]
     before = page.evaluate(f'() => window.{hook}.S.problemNo')
+    n0 = count_events(page, 'round_start')
     page.click('#next-btn')
     page.wait_for_selector('#screen-play:not(.hidden)')
     if page.evaluate(f'() => window.{hook}.S.problemNo') != before + 1:
         c.fail('按「下一題」沒有換題')
+    page.wait_for_timeout(200)
+    if count_events(page, 'round_start') != n0 + 1:
+        c.fail('按「下一題」沒有記一筆 round_start，做完再做下一題不會算進自願重玩')
     if set(all_kinds) - shown:
         c.fail(f'這些誤解代碼一次都沒有在畫面上出現：{sorted(set(all_kinds) - shown)}')
     kinds = require_events(page, c, {'join', 'card_move', 'step_check', 'hint', 'problem_done'})
@@ -21594,6 +22363,7 @@ def auto_minigame(page, c: Check):
     labels = mg_label_table(page, c, kind)
     codes: set[str] = set()
     wrongs = 0
+    replayed = kind in ('mcq', 'tf', 'fill', 'estimate')
     if kind in ('mcq', 'tf', 'fill', 'estimate'):
         for rnd in ('right', 'wrong'):
             n = page.evaluate('() => list.length')
@@ -21731,6 +22501,18 @@ def auto_minigame(page, c: Check):
     got = {m.get('code') for g in (data or {}).get('games', []) for m in g.get('mistakes', [])}
     if codes - got:
         c.fail(f'下載的誤解紀錄少了剛剛答錯的 {sorted(codes - got)}')
+    # 自願重玩：有按過「再玩一次」的型（選擇、填充、是非、估一估）要記到玩完 ≥1 回合、再玩 ≥1 次
+    reps = page.evaluate("() => (typeof mylogReplays === 'function' && typeof sessions !== 'undefined') ? mylogReplays(sessions)[GAME.id] || null : 'missing'")
+    if reps == 'missing':
+        c.fail('小遊戲沒有記錄回合（找不到 sessions／mylogReplays），算不出自願重玩')
+    elif not reps or reps.get('rounds', 0) < 1:
+        c.fail(f'玩完一輪卻沒有記到回合（round_done），算不出自願重玩（{reps}）')
+    elif replayed:
+        g0 = (data or {}).get('games') or [{}]
+        if not reps or reps.get('replays', 0) < 1 or (g0[0].get('replays') or {}).get('replays', 0) < 1:
+            c.fail(f'按過「再玩一次」，自願重玩卻沒有記到（頁面 {reps}，下載 {g0[0].get("replays")}）')
+        else:
+            c.note(f'自願重玩：玩完 {reps["rounds"]} 回合、再玩 {reps["replays"]} 次（下載的紀錄也有）')
 
 
 def auto_mylog(page, c: Check, played: dict | None = None):
@@ -21873,12 +22655,13 @@ def main():
             page.on('request', lambda r: external.append(r.url) if not (r.url.startswith(origin) or r.url.startswith('data:') or r.url.startswith('blob:')) else None)
             page.goto(url)
             page.wait_for_load_state('load')
-            start_if_needed(page, c)
             kind = page.evaluate('''() => window.__stepBoard ? 'step-board' : window.__chainMatch ? 'chain-match' : window.__coordPlane ? 'coord-plane'
                 : window.__fluency ? 'fluency-drill' : window.__cipherQuest ? 'cipher-quest'
                 : window.__crossFactor ? 'cross-factor' : window.__radicalMake ? 'radical-make' : window.__sortBins ? 'sort-bins'
                 : (window.MyLog && document.querySelector('#games')) ? 'my-log' : (typeof GAME !== 'undefined' && document.querySelector('#play')) ? 'minigame' : 'other' ''')
             c.note(f'頁面類型：{kind}')
+            tap_check(page, c, '開始畫面', kind=kind)   # 按「開始」之前量（全部範本、小遊戲、紀錄頁；手機與 iPad 直橫）
+            start_if_needed(page, c)
             badge = page.locator('#mode-badge')
             if badge.count():
                 local = badge.is_visible()
@@ -21886,6 +22669,7 @@ def main():
                 if not local:
                     c.fail('沒有進入本機模式（#mode-badge 沒顯示）')
             auto_mode = args.actions == 'auto' and kind not in ('other', 'my-log')
+            tap_check(page, c, '作答畫面', kind=kind)   # 按下開始之後
             try:
                 if args.actions == 'none':
                     c.note('--actions none：只檢查錯誤與截圖，沒有自動觸發誤解')
@@ -21930,10 +22714,16 @@ def main():
             page.wait_for_timeout(300)
             hs_mobile = page.evaluate('() => document.documentElement.scrollWidth <= window.innerWidth')
             page.screenshot(path=str(out / f'{name}-mobile.png'), full_page=True)
+            tap_check(page, c, '結束畫面', kind=kind)
             if not hs_desktop:
                 c.fail('桌機寬度有橫向捲動')
             if not hs_mobile:
                 c.fail('手機寬度（390px）有橫向捲動')
+            if server and auto_mode and kind != 'minigame':
+                try:
+                    reload_check(page, c, kind)
+                except Exception as e:
+                    c.fail(f'重新整理檢查失敗：{str(e).splitlines()[0][:200]}')
             if args.then:
                 played = played_summary(page) if (server and kind != 'my-log') else None
                 then_url = (origin + args.then) if server else Path(args.then).expanduser().resolve().as_uri()
@@ -23136,6 +23926,9 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/make_exam_docx.py" <<'AGEN
   --separate-blueprint   雙向細目表另存一份 <stem>_雙向細目表.docx，不附在答案卷後面
   --verify-codes         用 ../math-concept-page/scripts/content_repo.py curriculum 核對每個課綱代碼真的存在
   --variant K            每個題位改用第 K 個變體（variants），出一份同型換數字的平行卷，檔名加「_變體K」
+  --review-report        另出 <stem>_審題報告.docx：把這次跑過的檢查（SymPy 驗答案、Bloom 與答案分布、課綱代碼核對、
+                         洩題掃描、所有 WARN／ERROR）整理成給老師看的報告。規格有 ERROR 時題目卷與答案卷不寫，
+                         但審題報告照樣寫（審別人的考卷時，錯誤就是要交的結果），結束碼仍是 1
 
 每次執行（含 --check）都會用同資料夾的 check_items.py（SymPy）驗選擇題答案：有 check 欄位的題目
 驗不過就是 ERROR；沒有 check 的選擇題 WARN「未自動驗證」。check 的寫法見 check_items.py 開頭說明。
@@ -23143,7 +23936,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/make_exam_docx.py" <<'AGEN
 題幹、小題、證明的已知與求證或任何變體寫了「如圖／右圖／下圖／附圖／圖(一)」卻沒有 figure，也是 ERROR（不寫檔）。
 
 輸出：<stem>_題目卷.docx、<stem>_答案卷.docx（詳解＋雙向細目表＋逐題對照＋答案分布），
-      加 --separate-blueprint 時另有 <stem>_雙向細目表.docx。
+      加 --separate-blueprint 時另有 <stem>_雙向細目表.docx，加 --review-report 時另有 <stem>_審題報告.docx。
 exit code：0 成功（可能有 WARN）、1 規格有錯（ERROR）、2 輸出檔已存在。
 
 ──────────────── JSON 規格 ────────────────
@@ -23254,8 +24047,10 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -24723,13 +25518,96 @@ def leak_check(qpaper: Path, sections, rep: Report):
                     rep.err(f"題目卷含有詳解內容：{plain[:30]}")
 
 
-def run_answer_checks(raw, rep: Report):
-    """用 check_items.py 驗選擇題答案：驗不過是 ERROR，沒寫 check 的題目 WARN「未自動驗證」。"""
+def lit(s) -> str:
+    """把一段文字當純文字印（大括號不當數學式）。"""
+    return str(s).replace("{", "\\{").replace("}", "\\}")
+
+
+REVIEW_STATUS = {"ok": "驗過", "fail": "驗不過", "skip": "未自動驗證", "warn": "提醒"}
+
+
+def build_review_report(meta, layout, mb, info, rep: Report, note=None):
+    """審題報告：這次跑過的每一項檢查，整理成老師看得懂的一份 Word。只整理既有檢查的結果，不另做判斷。"""
+    w = Writer(meta, layout, mb)
+    w.title_block("審題報告（教師用）" + (f"・變體{info['variant']}" if info.get("variant") else ""), False)
+    items, checks = info["items"], info["checks"]
+    n_fail = sum(1 for _, s, _ in checks if s == "fail")
+    n_skip = sum(1 for _, s, _ in checks if s == "skip")
+    errs, warns = list(dict.fromkeys(rep.errors)), list(dict.fromkeys(rep.warns))
+    if errs:
+        verdict = f"有 {len(errs)} 個必須修正的問題，這份考卷還不能用。"
+    elif warns:
+        verdict = f"沒有錯誤；有 {len(warns)} 則提醒要人工確認。"
+    else:
+        verdict = "沒有錯誤也沒有提醒。"
+    w.para("一、總結", bold=True, before=6, after=2, keep=True)
+    w.para(verdict, bold=bool(errs), after=2)
+    if note:
+        w.para(lit(note), color="AA0000", after=2)
+    w.para(lit(f"計分單位 {len(items)} 個、總分 {fmt(info['total'])} 分；答案自動驗算：驗過 {info['verified']}、"
+               f"驗不過 {n_fail}、沒有 check 欄位而未驗 {n_skip}（未驗的要自己用 Python 或第二種解法驗）。"), after=6)
+
+    w.para("二、必須修正（ERROR）", bold=True, before=6, after=2, keep=True)
+    for m in errs or ["沒有。"]:
+        w.para(lit(("・" if errs else "") + m), size=w.size - 1, after=1)
+    w.para("三、要人工確認（WARN）", bold=True, before=6, after=2, keep=True)
+    for m in warns or ["沒有。"]:
+        w.para(lit(("・" if warns else "") + m), size=w.size - 1, after=1)
+
+    w.para("四、答案自動驗算（SymPy）", bold=True, before=6, after=2, keep=True)
+    if checks:
+        rows = [["位置", "結果", "說明"]] + [[lit(wh), REVIEW_STATUS.get(st, st), lit(str(msg)[:80])] for wh, st, msg in checks]
+        w.data_table(rows, keep=False)
+    else:
+        w.para("這份規格沒有可以自動驗算的題目（或找不到 SymPy）。", size=w.size - 1)
+
+    w.para("五、認知層次分布", bold=True, before=6, after=2, keep=True)
+    rows = [["層次", "配分", "占比", "目標", "差距"]]
+    for b, pts, pct, tgt, flag in info["bloom"]:
+        rows.append([b, fmt(pts), f"{pct:.0f}%", f"{tgt:.0f}%", "超過 10 個百分點" if flag else "—"])
+    w.data_table(rows, keep=False)
+
+    w.para("六、選擇題答案分布", bold=True, before=6, after=2, keep=True)
+    for ln in info["dist"] or ["沒有選擇題。"]:
+        w.para(lit(ln), size=w.size - 1, after=1)
+
+    w.para("七、課綱代碼核對", bold=True, before=6, after=2, keep=True)
+    if not info["codes"]:
+        w.para("題目沒有標課綱代碼。", size=w.size - 1)
+    elif not info["verify_codes"]:
+        w.para(lit("這次沒有加 --verify-codes，代碼沒有和課綱表核對：" + "、".join(info["codes"])), size=w.size - 1)
+    elif info["descs"] is None:
+        w.para("找不到 math-concept-page 的 content_repo.py，代碼沒有核對。", size=w.size - 1)
+    else:
+        rows = [["代碼", "核對結果"]] + [[c, lit((info["descs"].get(c) or "查不到（要改）")[:60])] for c in info["codes"]]
+        w.data_table(rows, keep=False)
+
+    w.para("八、洩題掃描（題目卷）", bold=True, before=6, after=2, keep=True)
+    if info["leak"] is None:
+        w.para("題目卷沒有產生，沒有掃描。", size=w.size - 1)
+    else:
+        for m in info["leak"] or ["題目卷沒有出現答案、詳解或層次名稱。"]:
+            w.para(lit(("・" if info["leak"] else "") + m), size=w.size - 1, after=1)
+
+    w.para("九、逐題對照", bold=True, before=6, after=2, keep=True)
+    rows = [["題號", "單元", "層次", "配分", "答案"]] + [
+        [lit(it["label"]), lit(it["unit"]), it["bloom"], fmt(it["points"]), lit(it["answer"] or "—")] for it in items]
+    w.data_table(rows, keep=False)
+    w.para("這份報告只整理腳本實際跑過的檢查；題意是否清楚、干擾項是否對準真實誤解、圖和題幹是否一致，仍要老師看過。",
+           size=w.size - 2, color="666666", before=6)
+    return w
+
+
+def run_answer_checks(raw, rep: Report, out: list | None = None):
+    """用 check_items.py 驗選擇題答案：驗不過是 ERROR，沒寫 check 的題目 WARN「未自動驗證」。
+    out 有給時把 [(位置, 狀態, 說明)] 放進去（審題報告用）。"""
     try:
         results = check_items.check_spec(raw)
     except RuntimeError as e:
         rep.warn(f"{e}；這次沒有自動驗答案")
         return 0
+    if out is not None:
+        out.extend(results)
     for where, status, msg in results:
         if status == "ok":
             print(f"OK 驗答案 {where}：{msg}")
@@ -24742,6 +25620,38 @@ def run_answer_checks(raw, rep: Report):
     return sum(1 for _, st, _ in results if st == "ok")
 
 
+def structure_errors(raw) -> list:
+    """規格最外層的形狀不對（不是物件、meta 不是物件、sections 不是陣列…）時，回傳說明；這種規格後面的檢查都跑不了。"""
+    if not isinstance(raw, dict):
+        return [f"規格最外層要是 JSON 物件（{{\"meta\": …, \"sections\": […]}}），收到 {type(raw).__name__}"]
+    errs = []
+    for k in ("meta", "layout"):
+        if k in raw and not isinstance(raw[k], dict):
+            errs.append(f"{k} 要是物件，收到 {type(raw[k]).__name__}")
+    secs = raw.get("sections")
+    if not isinstance(secs, list):
+        return errs + [f"sections 要是陣列，收到 {type(secs).__name__}"]
+    for si, sec in enumerate(secs, 1):
+        if not isinstance(sec, dict):
+            errs.append(f"第 {si} 個 section 要是物件")
+            continue
+        qs = sec.get("questions", [])
+        if not isinstance(qs, list):
+            errs.append(f"第 {si} 個 section 的 questions 要是陣列")
+            continue
+        for qi, q in enumerate(qs, 1):
+            if not isinstance(q, dict):
+                errs.append(f"第 {si} 個 section 第 {qi} 題要是物件")
+                continue
+            for k in ("parts", "options", "variants"):
+                if k in q and q[k] is not None and not isinstance(q[k], list):
+                    errs.append(f"第 {si} 個 section 第 {qi} 題的 {k} 要是陣列")
+            for k, part in enumerate(q.get("parts") or [], 1):
+                if isinstance(q.get("parts"), list) and not isinstance(part, dict):
+                    errs.append(f"第 {si} 個 section 第 {qi} 題第 {k} 小題要是物件")
+    return errs
+
+
 def main():
     ap = argparse.ArgumentParser(description="用 JSON 規格產生國中數學題目卷與答案卷（Word，原生方程式）。"
                                              "JSON 格式見本檔開頭說明。")
@@ -24752,18 +25662,48 @@ def main():
     ap.add_argument("--separate-blueprint", action="store_true", help="雙向細目表另存一份 docx")
     ap.add_argument("--verify-codes", action="store_true", help="用 content_repo.py 核對課綱代碼")
     ap.add_argument("--variant", type=int, default=0, help="改用每個題位的第 k 個變體出一份平行卷（k 從 1 起算）")
+    ap.add_argument("--review-report", action="store_true", help="另出一份審題報告 docx（檢查結果整理給老師看）")
     args = ap.parse_args()
 
     rep = Report()
     try:
         raw = json.loads(args.spec.resolve().read_text(encoding="utf-8"))
-        spec, meta, layout, sections, items, base = load_spec(args.spec.resolve(), rep, args.variant)
     except (OSError, json.JSONDecodeError) as e:
         sys.exit(f"ERROR 讀不到規格檔：{e}")
+    if args.check and args.review_report:
+        print("提醒：--check 不寫任何檔，審題報告也不寫；要報告請拿掉 --check")
+    bad_shape = structure_errors(raw)
+    if bad_shape:
+        for m in bad_shape:
+            rep.err(m)
+        if args.review_report and not args.check:
+            meta0 = dict(raw.get("meta")) if isinstance(raw, dict) and isinstance(raw.get("meta"), dict) else {}
+            meta0.setdefault("subject", "數學")
+            lay0 = {"font_cjk": "標楷體", "font_latin": "Times New Roman", "font_size": 12, "margin_cm": 1.8, "space_lines": 6}
+            out0 = (args.out_dir or args.spec.resolve().parent).resolve()
+            stem0 = re.sub(r'[\\/:*?"<>|\s]+', "_", str(meta0.get("file_stem") or args.spec.stem)).strip("_") or "exam"
+            path0 = out0 / f"{stem0}_審題報告.docx"
+            if path0.exists() and not args.force:
+                print("ERROR 輸出檔已存在：", path0)
+            else:
+                out0.mkdir(parents=True, exist_ok=True)
+                info0 = {"checks": [], "bloom": [], "dist": [], "total": 0, "items": [], "codes": [], "descs": None,
+                         "verify_codes": False, "verified": 0, "leak": None, "variant": args.variant}
+                build_review_report(meta0, lay0, MathBuilder(lay0["font_cjk"], 12.0), info0, rep,
+                                    "規格檔的結構不對，所以其他檢查（驗答案、分布、課綱、洩題）都沒有跑；先照下列說明修好規格。").save(path0)
+                print(f"OK {path0}（審題報告，{path0.stat().st_size // 1024} KB）")
+        for m in rep.errors:
+            print("ERROR", m)
+        sys.exit(1)
+    try:
+        spec, meta, layout, sections, items, base = load_spec(args.spec.resolve(), rep, args.variant)
+    except (AttributeError, TypeError, KeyError) as e:   # 結構檢查沒擋到的形狀問題：當成規格錯，不印 traceback
+        sys.exit(f"ERROR 規格格式不對：{type(e).__name__}: {e}")
     mb = MathBuilder(layout["font_cjk"], float(layout["font_size"]))
     n_math = check_texts(sections, mb, rep)
     n_var = check_variants(raw, mb, rep)
-    verified = run_answer_checks(raw, rep)
+    check_results = []
+    verified = run_answer_checks(raw, rep, check_results)
     dist_lines, bloom_rows, total = check_distribution(items, meta, rep)
     all_codes = sorted({str(c) for it in items for c in (it["codes"] or []) + (it["perf"] or [])})
     if args.verify_codes or (meta["_rows"] == "codes" and all_codes):
@@ -24782,6 +25722,19 @@ def main():
     targets = {"q": out_dir / f"{stem}_題目卷.docx", "a": out_dir / f"{stem}_答案卷.docx"}
     if args.separate_blueprint:
         targets["b"] = out_dir / f"{stem}_雙向細目表.docx"
+    review_path = out_dir / f"{stem}_審題報告.docx"
+    review_info = {"checks": check_results, "bloom": bloom_rows, "dist": dist_lines, "total": total, "items": items,
+                   "codes": all_codes, "descs": meta.get("_code_desc") if args.verify_codes else None,
+                   "verify_codes": args.verify_codes, "verified": verified, "leak": None, "variant": args.variant}
+
+    def write_review(note=None):
+        if review_path.exists() and not args.force:
+            print("ERROR 輸出檔已存在：", review_path)
+            return False
+        out_dir.mkdir(parents=True, exist_ok=True)
+        build_review_report(meta, layout, mb, review_info, rep, note).save(review_path)
+        print(f"OK {review_path}（審題報告，{review_path.stat().st_size // 1024} KB）")
+        return True
 
     print(f"題數：{sum(len(s['questions']) for s in sections)}　計分單位：{len(items)}　"
           f"總分：{fmt(total)}　數學式片段：{n_math}　變體：{n_var}　SymPy 驗過：{verified}")
@@ -24798,11 +25751,23 @@ def main():
         sys.exit(code)
 
     if rep.errors:
+        if args.review_report and not args.check:
+            write_review("規格有 ERROR，題目卷與答案卷沒有產生，所以沒有做洩題掃描；先修好下列問題再出卷。")
         finish(1)
     if args.check:
-        print("OK 檢查完成（--check 不寫檔）")
+        # --check 也做洩題掃描：題目卷先寫到暫存資料夾，掃完就刪，和正式產出的結果一致
+        with tempfile.TemporaryDirectory() as tmp:
+            qtmp = Path(tmp) / "q.docx"
+            wq = build_question_paper(meta, layout, sections, base, mb)
+            wq.save(qtmp)
+            for msg in dict.fromkeys(wq.warnings):
+                rep.warn(msg)
+            leak_check(qtmp, sections, rep)
+        if rep.errors:
+            finish(1)
+        print("OK 檢查完成（--check 不寫檔；洩題掃描已在暫存題目卷上做過）")
         finish(0)
-    existing = [p for p in targets.values() if p.exists()]
+    existing = [p for p in targets.values() if p.exists()] + ([review_path] if args.review_report and review_path.exists() else [])
     if existing and not args.force:
         for p in existing:
             print("ERROR 輸出檔已存在：", p)
@@ -24810,21 +25775,37 @@ def main():
         finish(2)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    bp = (meta, items, bloom_rows, dist_lines, total)
-    writers = [build_question_paper(meta, layout, sections, base, mb)]
-    writers[0].save(targets["q"])
-    writers.append(build_answer_paper(meta, layout, sections, base, mb, None if args.separate_blueprint else bp))
-    writers[1].save(targets["a"])
-    if args.separate_blueprint:
-        w = Writer(meta, layout, mb)
-        add_blueprint(w, bp)
-        w.save(targets["b"])
-    for msg in dict.fromkeys(m for wr in writers for m in wr.warnings):
-        rep.warn(msg)
-    leak_check(targets["q"], sections, rep)
+    # 先寫到同一個資料夾裡的暫存資料夾，洩題掃描通過才搬到正式檔名；有 ERROR 就一份卷子都不留
+    staging = Path(tempfile.mkdtemp(prefix=f".{stem}-staging-", dir=out_dir))
+    try:
+        staged = {k: staging / p.name for k, p in targets.items()}
+        bp = (meta, items, bloom_rows, dist_lines, total)
+        writers = [build_question_paper(meta, layout, sections, base, mb)]
+        writers[0].save(staged["q"])
+        writers.append(build_answer_paper(meta, layout, sections, base, mb, None if args.separate_blueprint else bp))
+        writers[1].save(staged["a"])
+        if args.separate_blueprint:
+            w = Writer(meta, layout, mb)
+            add_blueprint(w, bp)
+            w.save(staged["b"])
+        for msg in dict.fromkeys(m for wr in writers for m in wr.warnings):
+            rep.warn(msg)
+        nw, ne = len(rep.warns), len(rep.errors)
+        leak_check(staged["q"], sections, rep)
+        review_info["leak"] = rep.warns[nw:] + rep.errors[ne:]
+        if rep.errors:
+            if args.review_report:
+                write_review("洩題掃描發現題目卷含有詳解內容，題目卷與答案卷都沒有留下；修好後再出一次。")
+            finish(1)
+        for k, p in staged.items():
+            p.replace(targets[k])
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
     for key, p in targets.items():
         _, nm = docx_text(p)
         print(f"OK {p}（{p.stat().st_size // 1024} KB，方程式 {nm} 個）")
+    if args.review_report:
+        write_review()
     finish(1 if rep.errors else 0)
 
 
@@ -24866,6 +25847,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/new_game.py" <<'AGENT_LAZY
   - 遊戲範本會把 engine.js 的 GAME_ID 改成 slug（不改的話，同一個瀏覽器裡的紀錄與進度會和範本混在一起）；
     附帶的測試也會改成指向新資料夾。小遊戲會把資料區的 GAME.id 改成 slug。
   - slug 省略時用目的地的資料夾名或檔名；不合規則就請用 --slug 指定。mylog 是保留字（網站的 tests/mylog/ 已有用途）。
+  - 同一個資料夾裡已經有遊戲用了這個代碼（遊戲範本的 GAME_ID、小遊戲的 GAME.id）就停下來；代碼相同的遊戲會共用紀錄。
+  - 小遊戲放進已有入口頁（本腳本產生的 index.html）的資料夾時，入口頁會一起更新；副檔名 .HTML 大寫也收。
   - 八個遊戲範本的目的地要是資料夾，給 .html 檔名會停下來；要單一 HTML 請建好後用 bundle_single.py 打包。
   - 網站根目錄的 index.html 是入口頁（每個遊戲、單檔版與 my-log.html 的連結），建網站與 --add 後自動重做；
     已有不是本腳本產生的 index.html（沒有 math-practice-kit:index 標記）就不動它，只印提醒。
@@ -24922,6 +25905,26 @@ def _page_title(path: Path, fallback: str) -> str:
         return fallback
     title = _html.unescape(re.sub(r"\s+", " ", m.group(1))).strip() if m else ""
     return title or fallback
+
+
+_ID_RES = (re.compile(r"export const GAME_ID = '([^']+)'"), re.compile(r"const GAME = \{\s*id:\s*'([^']+)'"))
+
+
+def site_game_ids(root: Path) -> dict:
+    """資料夾裡已經用掉的遊戲代碼 → 哪個檔案（遊戲範本的 GAME_ID、小遊戲的 GAME.id）。代碼相同的遊戲會共用紀錄。"""
+    found = {}
+    cands = list(root.glob("games/*/engine.js")) + [f for f in root.iterdir() if f.is_file() and f.suffix.lower() == ".html"] \
+        + list(root.glob("*/index.html")) if root.is_dir() else []
+    for f in cands:
+        try:
+            txt = f.read_text(encoding="utf-8", errors="replace")[:200000]
+        except OSError:
+            continue
+        for rx in _ID_RES:
+            m = rx.search(txt)
+            if m:
+                found.setdefault(m.group(1), f)
+    return found
 
 
 def write_index(root: Path) -> str:
@@ -24991,7 +25994,7 @@ def fail(msg: str) -> None:
 
 
 def pick_slug(arg: str | None, dest: Path, reserved: set[str], add: bool = False) -> str:
-    slug = arg if arg is not None else (None if add else (dest.stem if dest.suffix == ".html" else dest.name))
+    slug = arg if arg is not None else (None if add else (dest.stem if dest.suffix.lower() == ".html" else dest.name))
     if slug is None:
         fail("加進既有網站（--add）時請用 --slug 指定新遊戲的代碼")
     if not SLUG_RE.fullmatch(slug):
@@ -25150,6 +26153,9 @@ def copy_board(template: str, dest: Path, slug: str, add: bool) -> None:
         for p in (dest / "games" / slug, dest / "tests" / slug):
             if p.exists():
                 fail(f"已存在：{p}（不覆寫，請換一個 slug）")
+        used = site_game_ids(dest)
+        if slug in used:
+            fail(f"代碼「{slug}」在這個網站已經被 {used[slug].relative_to(dest)} 用掉了；同代碼的遊戲會共用紀錄，請換一個 slug")
         created: list[Path] = []
         try:
             added = build_game(dest, template, slug, only_missing=True, created=created)
@@ -25178,7 +26184,11 @@ def copy_mini(template: str, dest: Path, slug: str) -> None:
     src = MINI / f"{template}.html"
     if not src.exists():
         fail(f"找不到範本檔案：{src}")
-    target = dest if dest.suffix == ".html" else dest / "index.html"
+    root = dest.parent
+    used = site_game_ids(root)
+    if slug in used:
+        fail(f"代碼「{slug}」在這個資料夾已經被 {used[slug].relative_to(root)} 用掉了；同代碼的遊戲會共用紀錄，請用 --slug 換一個")
+    target = dest if dest.suffix.lower() == ".html" else dest / "index.html"
     tmp = staging_dir(dest)
     try:
         staged = tmp / "index.html"
@@ -25187,7 +26197,7 @@ def copy_mini(template: str, dest: Path, slug: str) -> None:
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
-    if dest.suffix == ".html":
+    if dest.suffix.lower() == ".html":
         if dest.exists():
             shutil.rmtree(tmp, ignore_errors=True)
             fail(f"目的地在複製途中被建立了：{dest}。沒有覆寫，請重新執行。")
@@ -25197,6 +26207,9 @@ def copy_mini(template: str, dest: Path, slug: str) -> None:
         finalize(tmp, dest)
     path = target.resolve()
     print(f"已建立 {template} 小遊戲：{path}")
+    idx = root / "index.html"
+    if idx.is_file() and not idx.is_symlink() and INDEX_MARK in idx.read_text(encoding="utf-8", errors="replace"):
+        print("  " + write_index(root))   # 放進已有入口頁的資料夾（例如遊戲網站）時順便加進入口頁
     print(f"  GAME.id 已改成 {slug}；只要改檔案裡「題目資料區」的 GAME 物件。")
     print("  結算畫面有「下載本次誤解紀錄（JSON）」；和遊戲放在同一個網站時，my-log.html 也看得到。")
     print()
@@ -25253,7 +26266,7 @@ def main() -> None:
         if args.add:
             fail("--add 只用在 " + "、".join(BOARD_TEMPLATES) + "；小遊戲直接給新的檔名。")
         ensure_new(dest)
-        if dest.suffix != ".html" and dest.suffix:
+        if dest.suffix.lower() != ".html" and dest.suffix:
             fail("小遊戲的目的地請給 .html 檔名，或一個沒有副檔名的新資料夾。")
         slug = pick_slug(args.slug, dest, {f"minigame-{k}" for k in MINI_TEMPLATES} | set(BOARD_TEMPLATES))
         copy_mini(args.template, dest, slug)
@@ -25480,6 +26493,13 @@ class CoordPlaneAuto(unittest.TestCase):
             self.assertRegex(p.stdout, r"match：玩完 2 題.*'xy_swap'")
             self.assertIn('鍵盤：數對座位用方向鍵走到', p.stdout)
             self.assertIn('鍵盤：坐標平面用方向鍵移到', p.stdout)
+            self.assertRegex(p.stdout, r'作答畫面：390×844 白名單例外 48 個（實測最小 \d+px；數對座位圖')
+            self.assertRegex(p.stdout, r'作答畫面：820×1180 白名單例外 48 個（實測最小 \d+px；數對座位圖')
+            self.assertNotIn('390 寬只能', p.stdout)   # 理由不寫死某個寬度，各尺寸都適用
+            self.assertRegex(p.stdout, r'作答畫面：390×844／820×1180／1180×820 觸控 ≥48px 通過')   # 通過也要印，分得出量過與沒量
+            self.assertRegex(p.stdout, r'開始畫面：.*觸控 ≥48px 通過')
+            self.assertRegex(p.stdout, r'結束畫面：.*觸控 ≥48px 通過')   # 座位格走白名單，不是放寬門檻（開始畫面還沒有座位圖）
+            self.assertIn('開始畫面：坐標平面的格點不是一顆顆按鈕', p.stdout)
             # 文件寫「同一題錯兩次會自動給第一層」：點、選擇、配對三種操作都要真的做到
             for lid in ('seat', 'plot', 'read', 'quadrant', 'match'):
                 self.assertRegex(p.stdout, rf'{lid}：玩完 \d+ 題[^\n]*錯兩次自動給第一層提示', lid)
@@ -25615,10 +26635,64 @@ class BrokenGamesMustFail(unittest.TestCase):
             '發亮的不是')
 
     def test_cq_tiny_number_pad(self):
-        self.broken('cipher-quest', 'cq-p', [('games/{slug}/style.css', '.pk { min-height: 0 !important; height: 24px; padding: 0; }')], '小於 44px')
+        self.broken('cipher-quest', 'cq-p', [('games/{slug}/style.css', '.pk { min-height: 0 !important; height: 24px; padding: 0; }')], '小於 48px')
 
     def test_cf_tiny_slots(self):
-        self.broken('cross-factor', 'cf-t', [('games/{slug}/style.css', '.slot { height: 28px !important; }')], '小於 44px')
+        self.broken('cross-factor', 'cf-t', [('games/{slug}/style.css', '.slot { height: 28px !important; }')], '小於 48px')
+
+    def test_step_board_small_button_now_measured(self):
+        # 以前只量四款範本；現在每一款的開始與結束畫面都量（46px：舊門檻 44 會放過）
+        self.broken('step-board', 'sb-t', [('games/{slug}/style.css', 'button { min-height: 0 !important; height: 46px !important; }')], '小於 48px')
+
+    def test_progress_not_restored_after_reload(self):
+        # 重新整理再開始，分數要接回存的那一份；把讀回進度拿掉就要判失敗
+        self.broken('step-board', 'sb-r', [('games/{slug}/app.js', (
+            "  if (p) Object.assign(S, { score: p.score || 0,", "  if (false && p) Object.assign(S, { score: p.score || 0,"))],
+            '分數沒有接回來')
+
+    def test_fluency_every_kind_in_every_pack(self):
+        # 以前只抽驗每回合第一題；現在每個內容包每一級都要把每種誤解觸發一次（第 4 級才有的 neg_power 被記錯也要抓到）
+        self.broken('fluency-drill', 'fd-k', [('games/{slug}/engine.js', (
+            "return { ok: false, err: t ? t.err : 'other',", "return { ok: false, err: t ? (t.err === 'neg_power' ? 'order_ops' : t.err) : 'other',"))],
+            '應記 neg_power')
+
+    def test_chain_match_every_kind_in_every_pack(self):
+        # 以前只抽驗一條不成立的鏈；現在每個內容包的每種誤解都要點得出來（reversed 被併進 mismatch 就要判失敗）
+        self.broken('chain-match', 'cm-k', [('games/{slug}/content/math/ratio.js', (
+            "return { ok: false, kind: 'reversed', counted: true,", "return { ok: false, kind: 'mismatch', counted: true,"))],
+            "登記的誤解 ['reversed']")
+
+    def test_start_screen_measured_before_start(self):
+        # 開始鈕只在開始畫面看得到：要在按「開始」之前量，否則永遠量不到
+        self.broken('step-board', 'sb-s', [('games/{slug}/style.css', '#start-btn { min-height: 0 !important; height: 30px !important; padding: 0 !important; }')], '開始畫面：390×844 有')
+
+    def test_sort_bins_tiny_bins_now_measured(self):
+        self.broken('sort-bins', 'sbin-t', [('games/{slug}/style.css', '[data-bin] { min-height: 0 !important; height: 30px !important; padding: 0 !important; }')], '小於 48px')
+
+    def test_cipher_320_width(self):
+        # 小手機 320 寬：字母鍵若維持 6 欄只有約 42px，要判失敗
+        self.broken('cipher-quest', 'cq-320', [('games/{slug}/style.css', '@media (max-width: 360px) { .abc { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; } }')], '320×640 有')
+
+    def test_reload_score_compared_as_number(self):
+        # 存 21、畫面 211：子字串比對會放過，數字相等才算接回
+        self.broken('step-board', 'sb-n', [('games/{slug}/app.js', (
+            "  if (p) Object.assign(S, { score: p.score || 0,", "  if (p) Object.assign(S, { score: (p.score || 0) * 10 + 1,"))],
+            '分數沒有接回來')
+
+    def test_step_board_next_logs_round_start(self):
+        self.broken('step-board', 'sb-rs', [('games/{slug}/app.js', (
+            "  log('round_start', { content: S.contentId, problemId: S.problem.uid, problemNo: S.problemNo });", ""))],
+            '沒有記一筆 round_start')
+
+    def test_fluency_unregistered_trap_code(self):
+        # 錯法代碼沒登記在 kinds 時 kindLabel 會回傳代碼本身，不能算觸發
+        self.broken('fluency-drill', 'fd-u', [('games/{slug}/content/integer.js', (
+            "  neg_power: '(−a)² 和 −a² 搞混',\n", ""))],
+            '沒有登記在內容包的 kinds')
+
+    def test_ipad_landscape_horizontal_scroll(self):
+        # 只在寬螢幕撐破版面：390 寬看不到，iPad 橫拿 1180 才會橫向捲動
+        self.broken('sort-bins', 'sbin-w', [('games/{slug}/style.css', '@media (min-width: 1100px) and (max-width: 1200px) { body { min-width: 1500px; } }')], '1180×820 有橫向捲動')
 
     def test_cf_feedback_hidden_by_css(self):
         self.broken('cross-factor', 'cf-h', [('games/{slug}/style.css', '#feedback { display: none !important; }')], '看不見')
@@ -25644,6 +26718,53 @@ class BrokenGamesMustFail(unittest.TestCase):
                 self.assertIn(expect, p.stdout)
             out = json.loads((site / 'out' / 'my-puzzle-check.json').read_text(encoding='utf-8'))
             self.assertIs(out['auto_misconceptions'], False)
+
+    def test_minigame_small_button_and_seat_whitelist_is_explicit(self):
+        with tempfile.TemporaryDirectory() as d:
+            html = Path(d) / 'quiz.html'
+            subprocess.run([sys.executable, str(NEW_GAME), 'tf', str(html), '--slug', 'tf-small'], check=True, capture_output=True)
+            append(html, '<style>button { min-height: 0 !important; height: 40px !important; padding: 0 !important; }</style>')
+            p = run_file(html)
+            self.assertEqual(p.returncode, 1, p.stdout)
+            self.assertIn('小於 48px', p.stdout)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('cg', Path(__file__).resolve().parents[1] / 'check_game.py')
+        cg = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cg)
+        self.assertEqual(cg.MIN_TAP, 48)
+        self.assertEqual({k: list(v) for k, v in cg.TAP_EXEMPT.items()}, {'coord-plane': ['#plane [data-seat]']}, '白名單只能明確列出、只在坐標平面套用，不能放寬門檻')
+        for s in ('[role=gridcell]', '[data-bin]', 'textarea', '[tabindex]'):
+            self.assertIn(s, cg.TAP_SEL)
+        # 白名單依頁面類型：同樣的小座位格出現在別的頁面要判失敗
+        from playwright.sync_api import sync_playwright
+        html = Path(tempfile.mkdtemp()) / 'seat.html'
+        html.write_text('<!doctype html><meta name=viewport content="width=device-width"><svg id="plane" width="300" height="60">'
+                        '<rect data-seat="1-1" role="button" tabindex="0" x="0" y="0" width="28" height="28"/></svg>', encoding='utf-8')
+        class C:
+            def __init__(self): self.failures, self.notes = [], []
+            def fail(self, m): self.failures.append(m)
+            def note(self, m): self.notes.append(m)
+        with sync_playwright() as pw:
+            b = pw.chromium.launch(); pg = b.new_page(); pg.goto(html.as_uri())
+            c1 = C(); cg.tap_check(pg, c1, 't', kind='step-board')
+            c2 = C(); cg.tap_check(pg, c2, 't', kind='coord-plane')
+            b.close()
+        self.assertTrue(any('小於 48px' in m for m in c1.failures), c1.failures)
+        self.assertFalse(c2.failures, c2.failures)
+        self.assertTrue(any('白名單例外' in m for m in c2.notes))
+        self.assertTrue(any('格點不是一顆顆按鈕' in m for m in c2.notes))
+        self.assertTrue(any('觸控 ≥48px 通過' in m and '390×844' in m for m in c2.notes), c2.notes)
+        self.assertFalse(any('觸控 ≥48px 通過' in m and '390×844' in m for m in c1.notes), '有失敗的尺寸不能印通過')
+        self.assertEqual(cg.IPADS, ((820, 1180), (1180, 820)))
+
+    def test_minigame_without_round_done(self):
+        with tempfile.TemporaryDirectory() as d:
+            html = Path(d) / 'quiz.html'
+            subprocess.run([sys.executable, str(NEW_GAME), 'tf', str(html), '--slug', 'tf-nr'], check=True, capture_output=True)
+            patch(html, "  $('#replay').focus();\n  logSession('round_done');\n}", "  $('#replay').focus();\n}")
+            p = run_file(html)
+            self.assertEqual(p.returncode, 1, p.stdout)
+            self.assertIn('沒有記到回合', p.stdout)
 
     def test_mcq_feedback_hidden_and_always_right(self):
         with tempfile.TemporaryDirectory() as d:
@@ -26320,6 +27441,160 @@ if __name__ == '__main__':
     unittest.main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_MAKE_EXAM_FIGURE_PY_D46C13AAC1
 
+# math-practice-kit/scripts/tests/test_make_exam_review.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_make_exam_review.py")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_make_exam_review.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_MAKE_EXAM_REVIEW_PY_F9BD422099'
+"""make_exam_docx.py --review-report：另出一份審題報告 Word，把這次跑過的檢查整理給老師看。
+
+規格沒問題時三份都寫；有 ERROR 時題目卷與答案卷不寫、審題報告照樣寫而且列出錯在哪（結束碼 1）；
+報告已存在不加 --force 要停（結束碼 2）；--check 一個檔都不寫。用 python-tools-python 執行（需要 python-docx、SymPy）。
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[2]
+MAKE = SKILL / 'scripts' / 'make_exam_docx.py'
+SAMPLE = SKILL / 'assets' / 'exam-sample.json'
+FAIL = SKILL / 'assets' / 'exam-sample-check-fail.json'
+
+try:
+    import docx
+    import sympy  # noqa: F401
+    HAVE = True
+except ImportError:
+    HAVE = False
+
+
+def run(*args):
+    return subprocess.run([sys.executable, str(MAKE), *map(str, args)], capture_output=True, text=True, timeout=180)
+
+
+def text_of(path: Path) -> str:
+    d = docx.Document(str(path))
+    parts = [p.text for p in d.paragraphs]
+    for t in d.tables:
+        for row in t.rows:
+            parts.extend(c.text for c in row.cells)
+    return '\n'.join(parts)
+
+
+@unittest.skipUnless(HAVE, '缺 python-docx 或 SymPy')
+class ReviewReport(unittest.TestCase):
+    def test_clean_spec_writes_three_files_and_report_sections(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = run(SAMPLE, '--out-dir', d, '--review-report')
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            rep = Path(d) / 'exam-sample_審題報告.docx'
+            self.assertTrue((Path(d) / 'exam-sample_題目卷.docx').is_file())
+            self.assertTrue(rep.is_file())
+            txt = text_of(rep)
+            for h in ('審題報告（教師用）', '一、總結', '四、答案自動驗算', '五、認知層次分布', '六、選擇題答案分布',
+                      '七、課綱代碼核對', '八、洩題掃描', '九、逐題對照', '驗過'):
+                self.assertIn(h, txt)
+            self.assertIn('沒有加 --verify-codes', txt)   # 沒核對要寫明，不能假裝核對過
+            self.assertIn('題目卷沒有出現答案', txt)
+
+    def test_errors_still_write_the_report_but_no_papers(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = run(FAIL, '--out-dir', d, '--review-report')
+            self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+            files = sorted(x.name for x in Path(d).iterdir())
+            self.assertEqual(files, ['exam-sample-check-fail_審題報告.docx'])
+            txt = text_of(Path(d) / files[0])
+            self.assertIn('還不能用', txt)
+            self.assertIn('驗不過', txt)
+            self.assertIn('沒有掃描', txt)
+            self.assertIn('{6sqrt(3)}', txt)   # 訊息裡的大括號照字面印，不被當數學式吃掉
+
+    def test_existing_report_needs_force_and_check_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(run(SAMPLE, '--out-dir', d, '--check', '--review-report').returncode, 0)
+            self.assertEqual(list(Path(d).iterdir()), [])
+            (Path(d) / 'exam-sample_審題報告.docx').write_text('舊的', encoding='utf-8')
+            p = run(SAMPLE, '--out-dir', d, '--review-report')
+            self.assertEqual(p.returncode, 2, p.stdout)
+            self.assertEqual((Path(d) / 'exam-sample_審題報告.docx').read_text(encoding='utf-8'), '舊的')
+            self.assertFalse((Path(d) / 'exam-sample_題目卷.docx').exists())
+            self.assertEqual(run(SAMPLE, '--out-dir', d, '--review-report', '--force').returncode, 0)
+            self.assertIn('一、總結', text_of(Path(d) / 'exam-sample_審題報告.docx'))
+            # 有 ERROR 時報告已存在也不覆寫
+            spec = json.loads(FAIL.read_text(encoding='utf-8'))
+            spec.setdefault('meta', {})['file_stem'] = 'exam-sample'
+            f = Path(d) / 'bad.json'
+            f.write_text(json.dumps(spec, ensure_ascii=False), encoding='utf-8')
+            before = (Path(d) / 'exam-sample_審題報告.docx').read_bytes()
+            self.assertEqual(run(f, '--out-dir', d, '--review-report').returncode, 1)
+            self.assertEqual((Path(d) / 'exam-sample_審題報告.docx').read_bytes(), before)
+
+
+@unittest.skipUnless(HAVE, '缺 python-docx 或 SymPy')
+class ReviewReportRound2(unittest.TestCase):
+    def test_bad_shapes_are_errors_with_report_not_traceback(self):
+        for i, raw in enumerate(([], {'meta': 'x', 'sections': []}, {'meta': {}, 'sections': [{'questions': 'x'}]},
+                                 {'meta': {}, 'sections': 'x'}, {'meta': {}, 'sections': [{'questions': [{'parts': 'x'}]}]})):
+            with tempfile.TemporaryDirectory() as d:
+                f = Path(d) / f'bad{i}.json'
+                f.write_text(json.dumps(raw), encoding='utf-8')
+                p = run(f, '--out-dir', d, '--review-report')
+                self.assertEqual(p.returncode, 1, raw)
+                self.assertNotIn('Traceback', p.stdout + p.stderr, raw)
+                self.assertIn('ERROR', p.stdout)
+                rep = Path(d) / f'bad{i}_審題報告.docx'
+                self.assertTrue(rep.is_file(), raw)
+                self.assertIn('結構不對', text_of(rep))
+                self.assertNotIn('Traceback', run(f, '--check').stdout)
+
+    def test_check_with_review_report_says_no_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = run(SAMPLE, '--out-dir', d, '--check', '--review-report')
+            self.assertEqual(p.returncode, 0)
+            self.assertIn('審題報告也不寫', p.stdout)
+            self.assertEqual(list(Path(d).iterdir()), [])
+
+    def leak_spec(self, d):
+        spec = json.loads(SAMPLE.read_text(encoding='utf-8'))
+        for sec in spec['sections']:
+            for q in sec['questions']:
+                if q.get('stem') and not q.get('figure'):
+                    q['stem'] = '這是一段很長的題幹文字用來測試洩題掃描。' + q['stem']
+                    q['solution'] = '這是一段很長的題幹文字用來測試洩題掃描'
+                    break
+            break
+        for k in ('fig1', 'proof-bowtie', 'proof-iso'):
+            src = SKILL / 'assets' / f'exam-sample-{k}.png'
+            if src.exists():
+                (Path(d) / src.name).write_bytes(src.read_bytes())
+        f = Path(d) / 'leak.json'
+        f.write_text(json.dumps(spec, ensure_ascii=False), encoding='utf-8')
+        return f
+
+    def test_leak_error_leaves_no_papers_and_check_catches_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = self.leak_spec(d)
+            pc = run(f, '--check')
+            self.assertEqual(pc.returncode, 1, pc.stdout)
+            self.assertIn('題目卷含有詳解內容', pc.stdout)
+            out = Path(d) / 'out'
+            p = run(f, '--out-dir', out, '--review-report')
+            self.assertEqual(p.returncode, 1, p.stdout)
+            names = sorted(x.name for x in out.iterdir())
+            self.assertEqual(names, ['exam-sample_審題報告.docx'], '洩題時不能留下卷子，也不能留下暫存資料夾')
+            self.assertIn('題目卷含有詳解內容', text_of(out / names[0]))
+            p = run(f, '--out-dir', Path(d) / 'out2')
+            self.assertEqual(p.returncode, 1)
+            self.assertEqual(list((Path(d) / 'out2').iterdir()), [])
+
+
+if __name__ == '__main__':
+    unittest.main()
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_MAKE_EXAM_REVIEW_PY_F9BD422099
+
 # math-practice-kit/scripts/tests/test_new_game.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_new_game.py")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_new_game.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_NEW_GAME_PY_8503F61055'
@@ -26398,6 +27673,31 @@ class AddRollsBackOnFailure(unittest.TestCase):
             self.assertEqual(after, before)
             # 重跑（權限修好之後）要能成功，不會被殘留的資料夾擋住
             self.assertEqual(run('coord-plane', str(site), '--add', '--slug', 'cp-two').returncode, 0)
+
+
+class SlugConflictsAndUppercase(unittest.TestCase):
+    """同一個資料夾裡代碼不能重複（遊戲範本與小遊戲互相檢查）；小遊戲放進有入口頁的網站要更新入口頁；.HTML 大寫副檔名也收。"""
+
+    def test_conflicts_index_refresh_and_uppercase(self):
+        with tempfile.TemporaryDirectory() as d:
+            site = Path(d) / 'site'
+            self.assertEqual(run('step-board', str(site), '--slug', 'sb').returncode, 0)
+            p = run('mcq', str(site / 'q.html'), '--slug', 'sb')
+            self.assertEqual(p.returncode, 1)
+            self.assertIn('games/sb/engine.js', p.stderr)
+            self.assertFalse((site / 'q.html').exists())
+            p = run('mcq', str(site / 'Q2.HTML'), '--slug', 'q2')
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertTrue((site / 'Q2.HTML').is_file())
+            self.assertIn('href="Q2.HTML"', (site / 'index.html').read_text(encoding='utf-8'))
+            p = run('coord-plane', str(site), '--add', '--slug', 'q2')
+            self.assertEqual(p.returncode, 1)
+            self.assertIn('Q2.HTML', p.stderr)
+            self.assertFalse((site / 'games' / 'q2').exists())
+            # 自己寫的入口頁不會被小遊戲改掉
+            (site / 'index.html').write_text('<p>自己的</p>', encoding='utf-8')
+            self.assertEqual(run('tf', str(site / 't.html'), '--slug', 't-one').returncode, 0)
+            self.assertEqual((site / 'index.html').read_text(encoding='utf-8'), '<p>自己的</p>')
 
 
 class SiteIndex(unittest.TestCase):

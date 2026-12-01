@@ -17,6 +17,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from unittest import mock
 
@@ -97,6 +98,31 @@ class InstallerSandbox:
 
     def cleanup(self) -> None:
         shutil.rmtree(self.root, ignore_errors=True)
+
+
+def shell_local_problems(text: str) -> dict:
+    """{function: [lower-case names assigned without `local`, plus `local x=$(...)` lines]}."""
+    problems = {}
+    for name, body in re.findall(r"^([a-z_][a-z0-9_]*)\(\) \{\n(.*?)^\}", text, re.S | re.M):
+        body = re.sub(r"<<'?(\w+)'?\n.*?^\1$", "", body, flags=re.S | re.M)  # heredoc bodies
+        body = re.sub(r"-c '.*?'", "", body, flags=re.S)  # embedded Python programs
+        body = re.sub(r"(?m)^\s*#.*$", "", body)
+        found = []
+        declared = set()
+        for decl in re.findall(r"(?m)^\s*local ([^\n]+)", body):
+            if re.search(r"\b[a-z_][a-z0-9_]*=[^ ]*\$\(", decl):
+                found.append("local " + re.match(r"([a-z_][a-z0-9_]*)", decl).group(1) + "=$(...)")
+            declared.update(re.findall(r"([a-z_][a-z0-9_]*)(?:=|\s|$)", re.sub(r'"[^"]*"', "", decl)))
+        code = re.sub(r"(?m)^\s*local [^\n]*$", "", body)
+        code = re.sub(r'"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\'', '""', code)  # quoted text is not code
+        assigned = set(re.findall(r"(?:^|[\s;&|()])([a-z_][a-z0-9_]*)=(?!=)", code, re.M))
+        assigned |= set(re.findall(r"\bfor ([a-z_][a-z0-9_]*) in", code))
+        for names in re.findall(r"read -r ([a-z_ ]+?) <<<", code):
+            assigned |= set(names.split())
+        found += sorted(assigned - declared)
+        if found:
+            problems[name] = found
+    return problems
 
 
 SHELLS = [s for s in dict.fromkeys(["/bin/bash", shutil.which("bash")]) if s and os.access(s, os.X_OK)]
@@ -438,6 +464,36 @@ class InstallerTests(unittest.TestCase):
         missing = {pkg for pkg in packages
                    if pkg != "cairosvg" and import_names.get(pkg, pkg.replace("-", "_")) not in verify.IMPORTS}
         self.assertEqual(missing, set())
+
+
+    def test_function_variables_are_local(self):
+        # Review item 19: helpers shared global names (target, mode, command_name), so one call could
+        # change another's value. Lower-case names assigned inside a function must be declared local;
+        # upper-case names (VENV_STATE, LEGACY_CLAIMED, FAILED_STEPS) are deliberate globals.
+        text = INSTALLER.read_text(encoding="utf-8")
+        self.assertEqual(shell_local_problems(text), {})
+        self.assertGreater(text.count("  local "), 10)
+
+    def test_local_checker_catches_broken_copy(self):
+        # Second review item 6: assignments after `then`, `;`, `do` or a case label, and
+        # `local x="$(cmd)"` (which hides cmd's exit status) must all be reported.
+        broken = INSTALLER.read_text(encoding="utf-8")
+        broken = broken.replace('    Darwin/arm64) asset="auto-editor-macos-arm64" ;;',
+                                '    Darwin/arm64) leaked_case="auto-editor-macos-arm64" ;;')
+        broken += textwrap.dedent("""
+            broken_helper() {
+              local ok="$1"
+              if [ -n "$ok" ]; then leaked_then=1; fi
+              true; leaked_semicolon=2
+              for i in 1; do leaked_do=3; done
+              local masked="$(false)"
+              echo "not_an_assignment=$ok" 'quoted_x=1'
+            }
+            """)
+        problems = shell_local_problems(broken)
+        self.assertIn("leaked_case", problems.get("install_auto_editor", []))
+        self.assertEqual(sorted(problems["broken_helper"]),
+                         ["i", "leaked_do", "leaked_semicolon", "leaked_then", "local masked=$(...)"])
 
 
 class VerifierCliTests(unittest.TestCase):

@@ -602,7 +602,7 @@ Do not symlink `000_Agent/skills` into `{{SYNC_ROOT}}/skills`.
 
 Choose the branch before writing files:
 
-- Source-adapter mode: external or third-party skill material needs conversion into shared instructions and three native adapters. Read `references/codex-bootstrap-adapter.md`. Follow the global rule on third-party material: rewrite in your own words, then prove it. Keep a local copy of the source outside any repo (for a private GitHub source, fetch it with `gh api`), run `scripts/check_source_overlap.py --source <source copy> <adapted files>`, and rewrite every run it reports at 40 or more characters until it exits 0. Commands, paths and API names inside code fences of Markdown targets are ignored because they are facts; code files (`.py`, `.sh`, `.bat`, `.ps1`, `.js`) are compared in full on both sides. Read its `sources:` line: archives, images and Office files are listed as skipped and are not compared, so extract or convert them first; exit 2 means no source was readable, never a clean result. Record the source, path and compared commit in the private upstream registry, never in the skill or any repo.
+- Source-adapter mode: external or third-party skill material needs conversion into shared instructions and three native adapters. Read `references/codex-bootstrap-adapter.md`. Follow the global rule on third-party material: rewrite in your own words, then prove it. Keep a local copy of the source outside any repo (for a private GitHub source, fetch it with `gh api`), run `scripts/check_source_overlap.py --source <source copy> <adapted files or folders>` (a folder target is read recursively like a source, following symlinked folders once and skipping binaries and `.git`; files that are not UTF-8, such as Big5, are listed as skipped, so convert them first; no readable target at all exits 2), and rewrite every run it reports at 40 or more characters until it exits 0. Commands, paths and API names inside code fences of Markdown targets are ignored because they are facts; code files (`.py`, `.sh`, `.bat`, `.ps1`, `.js`) are compared in full on both sides. Read its `sources:` line: archives, images and Office files are listed as skipped and are not compared, so extract or convert them first; exit 2 means no source was readable, never a clean result. Record the source, path and compared commit in the private upstream registry, never in the skill or any repo.
 - Third-party installers: commands such as `npx skills add <owner>/<repo>`, a vendor's `skills install` or `setup agent`, and marketplace "install skill" buttons write straight into the agents' skills folders. In this setup those folders are links to the shared master, so an unreviewed skill would land in it for all three agents. Do not run these installers at all in this setup, not even into a project's own skills folder, since that bypasses the skill path allowlist: fetch the source into a scratch folder instead, read it as data, and bring it in through source-adapter mode. Then test it on a real task, not a quiz about what it knows.
 - Gem source adapter: when the supplied source is a Gem export, first read `references/gem-source-adapter.md`; this refines source-adapter mode without adding another skill root or reading the user's Drive by default.
 - Conversation-extraction mode: the user wants to turn a successful conversation, prompt, output style, debugging pattern, or repeated workflow into a reusable skill. Read `references/conversation-to-skill.md`.
@@ -1547,8 +1547,15 @@ Binary files (archives, images, Office documents, compiled files) and cache or V
 not compared; they are listed under "skipped" so a 0% result is never silent. Extract archives
 or convert documents to text first if they hold source wording.
 
-Exit codes: 0 no run reaches --max-run; 1 at least one does; 2 a source path is missing or no
-source file could be read.
+Targets: a target may be a file or a folder. Folders are read recursively with the same rules
+as sources (binary files and cache or VCS folders are listed as skipped, never compared).
+
+Text must be UTF-8 (or UTF-16 with a BOM); other encodings such as Big5 are listed as skipped.
+Symlinked folders are followed once. ~~~ fences count as code fences like ```.
+
+Exit codes: 0 no run reaches --max-run; 1 at least one does; 2 a source or target path is
+missing, no source or no target file could be read, a target folder holds no readable text
+file, or an option value is out of range.
 
 Example:
   python3 check_source_overlap.py --source ./upstream-copy --max-run 40 SKILL.md scripts/*.py
@@ -1584,49 +1591,74 @@ def normalise(text: str) -> tuple[str, list[int]]:
     return "".join(chars), index
 
 
+# ``` fences (also inline) as before, plus ~~~ fences, which CommonMark treats the same way.
+FENCE_RE = re.compile(r"```.*?```|^[ \t]*(~{3,})[^\n]*\n.*?^[ \t]*\1~*[ \t]*$", re.S | re.M)
+
+
 def strip_fences(text: str) -> str:
-    return re.sub(r"```.*?```", lambda m: " " * len(m.group(0)), text, flags=re.S)
+    return FENCE_RE.sub(lambda m: " " * len(m.group(0)), text)
+
+
+def decode(data: bytes) -> str:
+    """Strict decoding: UTF-16 with a BOM, else UTF-8. Raises UnicodeDecodeError otherwise, so a
+    Big5 or GBK file is reported instead of being compared with most of its characters dropped."""
+    if data.startswith(UTF16_BOMS):  # Windows editors often save .ps1/.bat as UTF-16
+        return data.decode("utf-16")
+    return data.decode("utf-8-sig")
 
 
 def read_text(path: Path) -> str:
-    data = path.read_bytes()
-    if data.startswith(UTF16_BOMS):  # Windows editors often save .ps1/.bat as UTF-16
-        return data.decode("utf-16", errors="ignore")
-    return data.decode("utf-8", errors="ignore")
+    return decode(path.read_bytes())
 
 
 def binary_reason(path: Path) -> str | None:
     if path.suffix.lower() in BINARY_SUFFIXES:
         return "binary"
+    if not path.is_file():  # checked before opening: reading a FIFO would block
+        return "not a regular file"
     try:
-        with path.open("rb") as fh:
-            head = fh.read(8192)
+        data = path.read_bytes()
     except OSError as exc:
         return f"unreadable ({exc.strerror or exc})"
-    if b"\0" in head and not head.startswith(UTF16_BOMS):
+    if b"\0" in data[:8192] and not data.startswith(UTF16_BOMS):
         return "binary"
+    try:
+        decode(data)
+    except UnicodeDecodeError:
+        return "not UTF-8 (convert to UTF-8 first, e.g. iconv -f BIG5 -t UTF-8)"
     return None
 
 
-def collect_sources(paths: list[str]) -> tuple[list[Path], list[tuple[str, str]]]:
-    """Return (text files to compare, [(shown path, reason)] for everything left out)."""
+def collect_sources(paths: list[str], full_names: bool = False) -> tuple[list[Path], list[tuple[str, str]]]:
+    """Return (text files to compare, [(shown path, reason)] for everything left out).
+
+    full_names shows folder members as <folder>/<relative path> (used for targets)."""
     read: list[Path] = []
     skipped: list[tuple[str, str]] = []
     for given in map(Path, paths):
-        if given.is_file():
+        if not given.is_dir():
+            # Regular files, and also /dev/null, FIFOs or sockets, which binary_reason reports.
             candidates = [(given, str(given))]
         else:
             candidates = []
-            for dirpath, dirnames, filenames in os.walk(given):
+            # Linked folders are followed (a copy behind a symlink must not escape the check);
+            # each real folder is walked once, so a link pointing back up cannot loop.
+            seen = {os.path.realpath(given)}
+            for dirpath, dirnames, filenames in os.walk(given, followlinks=True):
                 here = Path(dirpath)
                 kept = []
                 for d in sorted(dirnames):
+                    shown_dir = here / d if full_names else (here / d).relative_to(given)
+                    real = os.path.realpath(here / d)
                     if d in SKIP_DIRS:
-                        skipped.append((f"{(here / d).relative_to(given)}/", "cache or VCS folder"))
+                        skipped.append((f"{shown_dir}/", "cache or VCS folder"))
+                    elif real in seen:
+                        skipped.append((f"{shown_dir}/", "symlink to a folder already read"))
                     else:
+                        seen.add(real)
                         kept.append(d)
                 dirnames[:] = kept
-                candidates += [(here / f, str((here / f).relative_to(given)))
+                candidates += [(here / f, str(here / f if full_names else (here / f).relative_to(given)))
                                for f in sorted(filenames) if f not in QUIET_FILES]
         for path, shown in candidates:
             reason = binary_reason(path)
@@ -1653,12 +1685,32 @@ def main() -> int:
     ap.add_argument("--ngram", type=int, default=20, help="n-gram length in normalised characters (default 20)")
     ap.add_argument("--max-run", type=int, default=40, help="fail when a shared run reaches this length (default 40)")
     ap.add_argument("--show", type=int, default=8, help="longest runs to print per file (default 8)")
-    ap.add_argument("targets", nargs="+", help="adapted files to check")
+    ap.add_argument("targets", nargs="+", help="adapted files or folders to check (folders are read recursively)")
     args = ap.parse_args()
+    if args.ngram < 1 or args.max_run < 1 or args.show < 0:
+        ap.error("--ngram and --max-run must be at least 1, --show at least 0")
 
     missing = [p for p in args.source if not Path(p).exists()]
     if missing:
         print(f"ERROR source path not found: {', '.join(missing)}", file=sys.stderr)
+        return 2
+    missing_targets = [p for p in args.targets if not Path(p).exists()]
+    if missing_targets:
+        print(f"ERROR target path not found: {', '.join(missing_targets)}", file=sys.stderr)
+        return 2
+    targets: list[Path] = []
+    target_skipped: list[tuple[str, str]] = []
+    for given in args.targets:
+        found, left_out = collect_sources([given], full_names=True)
+        if Path(given).is_dir() and not found:
+            print(f"ERROR target folder has no readable text file: {given}", file=sys.stderr)
+            report_skipped(left_out, sys.stderr)
+            return 2
+        targets += found
+        target_skipped += left_out
+    if not targets:
+        print("ERROR no readable target file: nothing was compared", file=sys.stderr)
+        report_skipped(target_skipped, sys.stderr)
         return 2
     sources, skipped = collect_sources(args.source)
     if not sources:
@@ -1668,6 +1720,9 @@ def main() -> int:
         return 2
     print(f"sources: {len(sources)} read, {len(skipped)} skipped")
     report_skipped(skipped, sys.stdout)
+    if target_skipped:
+        print(f"targets: {len(targets)} read, {len(target_skipped)} skipped")
+        report_skipped(target_skipped, sys.stdout)
 
     k = args.ngram
     shingles: set[str] = set()
@@ -1676,7 +1731,7 @@ def main() -> int:
         shingles.update(t[i:i + k] for i in range(len(t) - k + 1))
 
     failed = False
-    for target in map(Path, args.targets):
+    for target in targets:
         raw = read_text(target)
         if target.suffix.lower() in MARKDOWN_SUFFIXES:
             raw = strip_fences(raw)
@@ -2060,6 +2115,7 @@ Run: python3 -m unittest discover -s scripts/tests -v   (from the skill folder)
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -2314,6 +2370,121 @@ class MarkdownBehaviourUnchanged(unittest.TestCase):
             target.write_text(prose, encoding="utf-8")
             result = run([str(root / "guide.md")], [target])
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+
+
+class FolderTargets(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.src = self.root / "upstream"
+        self.src.mkdir()
+        (self.src / "convert.py").write_text(UPSTREAM_PY, encoding="utf-8")
+        self.adapted = self.root / "adapted"
+        (self.adapted / "scripts").mkdir(parents=True)
+        (self.adapted / ".git").mkdir()
+        (self.adapted / ".git" / "copy.py").write_text(UPSTREAM_PY, encoding="utf-8")
+        (self.adapted / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00binary")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_folder_target_is_read_recursively(self):
+        (self.adapted / "scripts" / "copied.py").write_text(UPSTREAM_PY, encoding="utf-8")
+        (self.adapted / "SKILL.md").write_text("# Mine\n\nWritten from scratch.\n", encoding="utf-8")
+        result = run([str(self.src)], [self.adapted])
+        out = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 1, out)
+        self.assertNotIn("Traceback", out)
+        self.assertIn(str(self.adapted / "scripts" / "copied.py"), out)
+        self.assertIn("SKILL.md: chars=", out)
+        self.assertIn("logo.png", out)
+        self.assertIn(".git/", out)
+        self.assertNotIn("copy.py: chars=", out)
+
+    def test_clean_folder_target_passes(self):
+        (self.adapted / "scripts" / "mine.py").write_text(REWRITTEN_PY, encoding="utf-8")
+        result = run([str(self.src)], [self.adapted])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("mine.py: chars=", result.stdout)
+
+    def test_folder_without_text_files_is_an_error(self):
+        empty = self.root / "only-binary"
+        empty.mkdir()
+        (empty / "a.png").write_bytes(b"\x89PNG\x00")
+        result = run([str(self.src)], [empty])
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("no readable text file", result.stderr)
+
+    def test_missing_target_is_an_error_not_a_traceback(self):
+        result = run([str(self.src)], [self.root / "nope.md"])
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("target path not found", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+
+class SecondReviewFixes(unittest.TestCase):
+    PROSE = "這是一段很長的上游原文內容，用來測試重複片段偵測能不能抓到照抄的文字，而不是改寫過的內容。" * 2
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.src = self.root / "src.md"
+        self.src.write_text(self.PROSE, encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_copy_behind_symlinked_folder_is_compared(self):
+        real = self.root / "real"
+        real.mkdir()
+        (real / "copy.md").write_text(self.PROSE, encoding="utf-8")
+        adapted = self.root / "adapted"
+        adapted.mkdir()
+        (adapted / "mine.md").write_text("自己寫的短句。", encoding="utf-8")
+        (adapted / "linked").symlink_to(real, target_is_directory=True)
+        (adapted / "loop").symlink_to(adapted, target_is_directory=True)
+        result = run([str(self.src)], [adapted])
+        out = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 1, out)
+        self.assertIn("linked/copy.md: chars=", out)
+        self.assertIn("symlink to a folder already read", out)
+
+    def test_big5_file_is_reported_not_silently_passed(self):
+        big5 = self.root / "big5.md"
+        big5.write_bytes(self.PROSE.encode("big5"))
+        as_source = run([str(big5)], [self.src])
+        self.assertEqual(as_source.returncode, 2, as_source.stdout + as_source.stderr)
+        self.assertIn("not UTF-8", as_source.stderr)
+        mine = self.root / "mine.md"
+        mine.write_text("自己寫的短句。", encoding="utf-8")
+        as_target = run([str(self.src)], [mine, big5])
+        self.assertEqual(as_target.returncode, 0, as_target.stdout + as_target.stderr)
+        self.assertIn("big5.md  [not UTF-8", as_target.stdout)
+
+    def test_device_or_fifo_target_is_not_a_clean_result(self):
+        result = run([str(self.src)], [Path("/dev/null")])
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("not a regular file", result.stderr)
+        fifo = self.root / "pipe"
+        os.mkfifo(fifo)
+        result = subprocess.run([sys.executable, str(SCRIPT), "--source", str(self.src), str(fifo)],
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+
+    def test_ngram_must_be_positive(self):
+        for value in ("0", "-3"):
+            result = subprocess.run([sys.executable, str(SCRIPT), "--source", str(self.src), "--ngram", value,
+                                     str(self.src)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, value)
+            self.assertIn("at least 1", result.stderr)
+
+    def test_tilde_fence_in_markdown_target_is_ignored(self):
+        target = self.root / "target.md"
+        target.write_text("# 說明\n\n~~~text\n" + self.PROSE + "\n~~~\n\n自己寫的結尾。\n", encoding="utf-8")
+        result = run([str(self.src)], [target])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        target.write_text("# 說明\n\n" + self.PROSE + "\n", encoding="utf-8")
+        self.assertEqual(run([str(self.src)], [target]).returncode, 1)
 
 
 if __name__ == "__main__":
