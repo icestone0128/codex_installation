@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-12-03 更新：[[39-Coach-Skill-安裝]] 加入第五個教練 DiSC Coach（`disc-insight-coach`，外部 DiSC 課程提供給購課學員的課後助教）。和其他四個教練一樣只公開安裝器與驗證器；驗證器多檢查它的題庫、風格檢測與單元對照三個 reference 檔。課程內容不內嵌，其他購課學員照 Item 39 新增的〈其他購課學員怎麼裝 DiSC Coach〉放入自己取得的套件。
+
 2026-11-28 更新：新增 [[61-Math-Concept-Page-Skill-安裝]] 與 [[62-Math-Practice-Kit-Skill-安裝]]，以自己的話整合 `mathruffian-dot` 的國中數學教學與遊戲 repo（MIT 的照搬並保留授權，沒有授權檔的只取想法、程式重寫）：觀念教學頁（新寫的函數繪圖與一圖多鏡頭元件、七個視覺化樣板、可嵌入解說影片、等號鏈自動驗算）、出題（固定腳本產生 Word 題目卷與答案卷、SymPy 驗答案、Bloom 四級或六級）、單人遊戲（拖拉解題板、連線消除、坐標平面、十字交乘、根式湊數、密碼關、八型小遊戲）與「我的誤解紀錄」匯出。[[51-Code-Animation-Video-Skill-安裝]]（`code-animation-video` 0.5.4）新增數學錯題拆解卡做解題影片的說明；[[34-Python-Tools-全域工具包安裝]] 加入 `cairosvg` 與 Homebrew `cairo`（幾何圖 SVG 轉 PNG）。同日新增 [[63-AI-Study-Commander-Skill-安裝]]：各科讀書作戰計畫與錯題本質透視拆解。
 
 2026-11-28 更新（二）：新增 [[64-Homework-Grader-Skill-安裝]]（`homework-grader` 0.1.0，批改作業，只做判讀與批改一件事）。[[61-Math-Concept-Page-Skill-安裝]] 0.2.0 加數線、統計圖、機率樹狀圖、枚舉表、兩欄證明、尺規作圖、展開圖與三視圖、線段圖、分數條等互動樣板，八種考卷用靜態圖與先備知識查詢；[[62-Math-Practice-Kit-Skill-安裝]] 0.2.0 加證明題四種題型、計算熟練練習、二次函數關卡與應用題列式；[[51-Code-Animation-Video-Skill-安裝]] 0.6.0 加數學畫面元件庫。
@@ -354,7 +356,7 @@
 36：voice-input-normalization；語音輸入文字正規化跨 Agent 安裝，包含 Codex / Claude Code / AntiGravity-Gemini / OpenCode 的 dry-run、apply、remove、備份與 idempotent upsert；跨 Agent 全域設定規範已併入 Item 16 `cross-device-sync`
 37：voice-reply；三 Agent 共用的 macOS 語音回覆 skill，優先 ElevenLabs，無法使用時自動切換 Edge-TTS，女聲最後退到 macOS `say` 離線備援、男聲在 Apple Chenghan 之後停止；Breeze Blue 公開聲音只在指定 `--engine breeze` 時使用；經本人同意的克隆聲音用 `--breeze-profile` 指定，先走 Breeze 雲端克隆、不足時改走本機 VoxCPM2；本機 runtime 沿用 `{{CODEX_HOME}}/voice-reply/.venv` 與 `{{CODEX_HOME}}/python-tools/bin`，但三個 Agent 都呼叫同一 wrapper
 38：yaml-image-deck；通用 YAML-controlled image-first deck，不限定 SOIL；用固定視覺語法、受控版型、黃金樣張與逐頁 YAML 內容產生 NotebookLM-style 圖片式簡報
-39：Coach Skill；私人來源橋接型安裝群組，驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`；需要私人 `{{SYNC_ROOT}}`，公開 Item 不含四套私人 corpus
+39：Coach Skill；私人來源橋接型安裝群組，驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`、`disc-insight-coach`；需要私人 `{{SYNC_ROOT}}`，公開 Item 不含五套私人 corpus
 40：Engineering Methods Skill Suite；完整內嵌 `engineering-methods`、`grill-me` 與其他 25 個穩定工程／生產力 skills（共 27 個），追蹤 `mattpocock/skills` 全部 39 項來源，提供只讀更新檢查、跨 Agent adapters 與隔離驗證器
 41：clasp-setup；共用 clasp v3 CLI 管理 Apps Script clone／pull、manifest、push 與 Web App deployment，包含專案 target、備份、上傳清單、OAuth／憑證檔與公開存取安全閘門
 42：speak-human-tw；完整內嵌 MIT 授權上游 v1.4.0 的繁體中文去 AI 味 skill，含 38 種痕跡模式庫、誤殺邊界、台灣在地化層、五情境力度表、保護清單與 42 條 benchmark；強制「先列編號清單、等使用者勾選、才動筆或動檔案」
@@ -378,7 +380,7 @@
 60：rap-battle；兩位人物各唱一首互嗆的橫式饒舌對決影片，接上游副本的編劇技能與範本，加上聲音路線、人工關卡與 Colab 授權花費關卡；需 Items 09、50、53，以及本機 runtime、Colab 單元或統一記憶體 64GB 的 Apple Silicon Mac
 ```
 
-Coach Skill 的四個成員都屬擁有者的私人 Skill：`future-coach` 含個人身份與記憶路由，`voice-coach`、`waki-brain`、`productivity-coach` 含私人課程或購課內容。它們只存在私人 `{{SYNC_ROOT}}/skills` 與 Obsidian 全域索引；Item 39 只提供安裝／驗證橋接，不提供可重建 corpus。這是隱私與內容權利邊界，不是 Agent 相容性限制。
+Coach Skill 的五個成員都屬擁有者的私人 Skill：`future-coach` 含個人身份與記憶路由，`voice-coach`、`waki-brain`、`productivity-coach`、`disc-insight-coach` 含私人課程或購課內容。它們只存在私人 `{{SYNC_ROOT}}/skills` 與 Obsidian 全域索引；Item 39 只提供安裝／驗證橋接，不提供可重建 corpus。這是隱私與內容權利邊界，不是 Agent 相容性限制。
 
 路徑邊界固定如下：
 
@@ -448,7 +450,7 @@ Coach Skill 的四個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 33 | Taigi Teaching Agent | [[35-Taigi-Teaching-Agent-安裝]] | 可直接安裝；建立 `{{CODEX_HOME}}/python-tools/taigi-teaching-agent`、專用 Python 3.12 venv 與 `taigi-teaching-agent` wrapper，用於臺羅標音、臺語 TTS、教材檢核與範例教材生成 |
 | 34 | Voice Input Normalization | [[36-Voice-Input-Normalization]] | 可直接安裝；包含 `voice-input-normalization`，提供 Codex / Claude Code / AntiGravity-Gemini / OpenCode 的 dry-run、apply、remove、備份與 idempotent upsert；跨 Agent 全域設定規範歸 Item 16 `cross-device-sync` |
 | 35 | Voice Reply | [[37-Voice-Reply-Skill-安裝]] | 可直接安裝；三 Agent 共用 macOS 語音回覆 wrapper，優先 ElevenLabs，無法使用時自動切換 Edge-TTS，再用 Apple 神經語音；女聲最後退到 macOS `say`，男聲不退到 `say` |
-| 36 | Coach Skill | [[39-Coach-Skill-安裝]] | 私人來源橋接；先同步私人 `{{SYNC_ROOT}}`，再一次驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`，不從 public repo 下載私人 corpus |
+| 36 | Coach Skill | [[39-Coach-Skill-安裝]] | 私人來源橋接；先同步私人 `{{SYNC_ROOT}}`，再一次驗證並啟用 `future-coach`、`voice-coach`、`waki-brain`、`productivity-coach`、`disc-insight-coach`，不從 public repo 下載私人 corpus |
 | 37 | Engineering Methods Skill Suite | [[40-Engineering-Methods-Skill-Suite-安裝]] | 可直接安裝；27 個穩定工程／生產力 skills、跨 Agent adapters、完整上游 manifest 與只讀更新檢查；`grill-me` 是套件成員，`engineering-methods` 是統一路由 |
 | 38 | `clasp-setup` | [[41-Clasp-Apps-Script-Skill-安裝]] | 可直接安裝；clasp v3 CLI-first，支援 Apps Script 既有／新專案、原始碼同步、push 閘門、deployment 與 API 返回 Web App URL；MCP 僅為明確要求才評估的實驗路線 |
 | 39 | Cloudflare + D1 OAuth | [[46-Cloudflare-D1-OAuth-安裝]] | 互動式安裝 runbook；Wrangler 與 Cloudflare API MCP 取得 D1 讀寫權限，但驗收只列出 D1、只使用 GET；內含帳號衝突、keychain、六項選權、OAuth 逾時重試與三 Agent adapter |
@@ -539,9 +541,9 @@ rg -n "<舊使用者名稱>|<舊 GitHub 帳號>|<舊 Firebase project id>|<舊�
 - SOIL Image Deck skill 以 [[20-SOIL-Image-Deck-Skill-安裝]] 為準。
 - SOIL General Deck skill 以 [[21-SOIL-General-Deck-Skill-安裝]] 為準。
 - YAML Image Deck skill 以 [[38-YAML-Image-Deck-Skill-安裝]] 為準；它是通用 YAML 圖片式簡報，不取代 SOIL 三組 skills。
-- Coach Skill 私人教練安裝群組以 [[39-Coach-Skill-安裝]] 為準；公開文件只提供安裝與驗證橋接，四個私人 Skill 本體必須由擁有者的私人 `{{SYNC_ROOT}}` 同步。
+- Coach Skill 私人教練安裝群組以 [[39-Coach-Skill-安裝]] 為準；公開文件只提供安裝與驗證橋接，五個私人 Skill 本體必須由擁有者的私人 `{{SYNC_ROOT}}` 同步。
 - Image Generator skill 以 [[22-Image-Generator-Skill-安裝]] 為準。
-- 2026-05-24 起，公開可散布的有序號懶人包文件本身內嵌對應全域 skill 的完整安裝內容；Item 39 是私人來源例外，必須先取得擁有者自己的私人雲端 `{{SYNC_ROOT}}`，public repo 不提供四套私人 corpus。
+- 2026-05-24 起，公開可散布的有序號懶人包文件本身內嵌對應全域 skill 的完整安裝內容；Item 39 是私人來源例外，必須先取得擁有者自己的私人雲端 `{{SYNC_ROOT}}`，public repo 不提供五套私人 corpus。
 - Diary Interview Assistant Skill 以 [[24-Diary-Interview-Assistant-Skill-安裝]] 為準。
 - Gemini Free API Skill 以 [[25-Gemini-Free-API-Skill-安裝]] 為準。
 - HyperFrames Skill suite 以 [[26-HyperFrames-Skill-安裝]] 為準。

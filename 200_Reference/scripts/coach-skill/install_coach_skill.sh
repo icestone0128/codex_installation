@@ -19,14 +19,15 @@ Options:
                       Default: codex,claude,antigravity
   --dry-run           Validate private sources and preview Item 16 bootstrap
                       without changing Agent entrypoints (default)
-  --apply             Apply Item 16 bootstrap, then verify all four skills
+  --apply             Apply Item 16 bootstrap, then verify all five skills
   --verify-only       Verify current sources and Agent entrypoints only
   --install-chezmoi   Allow Item 16 to install chezmoi; requires --apply
   -h, --help          Show this help
 
 Coach Skill is a private-source bridge. It never downloads, embeds, uploads,
 or publishes the private course corpus. The selected sync root must already
-contain future-coach, voice-coach, waki-brain, and productivity-coach. Only
+contain future-coach, voice-coach, waki-brain, productivity-coach, and
+disc-insight-coach. Only
 use a trusted private sync root owned by the user.
 EOF
 }

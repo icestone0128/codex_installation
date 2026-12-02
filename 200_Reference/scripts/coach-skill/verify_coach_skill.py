@@ -17,6 +17,7 @@ SKILLS = (
     "voice-coach",
     "waki-brain",
     "productivity-coach",
+    "disc-insight-coach",
 )
 ALLOWED_AGENTS = {"codex", "claude", "antigravity"}
 
@@ -45,6 +46,12 @@ REQUIRED_FILES = {
         "references/notebooklm-workflow.md",
         "scripts/build_notebooklm_sources.py",
         "scripts/validate_productivity_coach.py",
+    ),
+    "disc-insight-coach": (
+        "SKILL.md",
+        "references/quiz-bank.md",
+        "references/course-units.md",
+        "references/style-test.md",
     ),
 }
 
