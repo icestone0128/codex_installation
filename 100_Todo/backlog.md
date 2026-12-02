@@ -189,10 +189,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 10. AntiGravity 舊 MCP 設定：netlify 補進 `~/.gemini/config/mcp_config.json`，舊檔移到垃圾桶（有備份）。
 11. 其他 B 級：`CLAUDE.md` 首行讀回檢查（找到 2 個缺檔的專案已補）、新專案 `.gitattributes`、Codex 規則截斷檢查、排程失敗人工接手步驟、Claude 自動記憶 160 行／20KB 預警、互動終端機 `rm` 改移到垃圾桶（新建 `~/.zshrc`，Agent 不受影響）。
 
-仍待 Arry：
-
-- `default.rules` 剩兩條 `READMOO_CODEX_TIMEOUT=900 …` 的一行指令放行，要不要也清掉。
-- core-rules：〈不可逆操作邊界〉加一行指向「被擋下不換寫法」、語音輸入正規化規則要不要放進 core-rules、模型偏好要不要換 `gpt-6.2-*`（不屬 A／B，未動）。
+12-03 Arry 指示「全部執行」後處理完畢：`.system (1)` 衝突副本移到垃圾桶；`default.rules` 兩條 readmoo 一行指令放行移除（下次 Codex 跑 readmoo 這兩條指令會交給自動審核，不再直接放行）；core-rules 新增〈語音輸入的理解〉、〈不可逆操作邊界〉加「被擋下不換寫法重試」、命令列 Codex 改 `gpt-6.2-sol`（6.2 沒有 terra，互動預設維持 `gpt-6.1-terra`；要改成 `gpt-6.2-astra` 另外決定）。
 
 ## 其他選做
 
