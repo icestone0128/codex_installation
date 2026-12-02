@@ -1028,7 +1028,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - Breeze TTS 2 只用在短劇的角色參考音（照上游 `voices` 階段：句子是角色的 `voice_sample`、描述是 `voice_design`、seed 用 `voice_<角色>`、預設 7，cfg 4）。`voice_design` 要寫明性別與年齡，沒寫就停下來問（`voice-design` 與 `film_mac.py` 的參考音階段都會以 `STOP：` 擋下）。設計出來的聲音由使用者試聽決定，不替使用者挑；不拿它當 Ming、Drama 3 或 `voice-reply` 旁白的參考音（2026-11-26 決定）。這段錄音之後若要當 BreezyVoice 的參考，內容要和 `voice_sample` 一字不差，聽寫念歪就換 seed（film.json `seeds` 加 `voice_<角色>`）刪檔重做。授權：權重與產出都只限研究與非商業使用，也不能拿產出訓練其他模型；營利作品改用本人同意、自己有權利的錄音。
 - MiniMax Music 3 只做純器樂配樂（照上游 `music_scenes.py`）：`media_kit.py score` 的歌詞欄放約 14 個 `[Instrumental]` 標籤、caption 寫明不要人聲，做 3 版後用人聲分離挑人聲殘留最低的那版（夾著像人聲的長音會蓋過台詞）；比需要的短時由後製循環接上。`code-animation-video` 沒有音訊時優先用它，不能用（不是 Apple Silicon Mac 又沒有上游 runtime、沒裝且使用者不同意下載、記憶體不夠）才用自己的 `synth_score.py`（2026-11-26 決定）；其他場合照 `knowledge/music-generation-options.md` 的方案表讓使用者選。授權：公開發布要清楚標示是 AI 生成，不論營利與否；營利作品另要在畫面或片尾標示「MiniMax-Music3」。
 - 本機生圖用 Qwen-Image 2.1（官方權重，載入時量化成 8-bit），預設 50 步照上游；只能非商業使用，營利用途不用，交付寫明。要角色長相穩定時照上游練角色 LoRA（`lora-dataset`＋`lora-train`，生圖加 `--lora`，不烘進模型），見 [references/components.md](references/components.md)〈角色 LoRA 訓練〉。`image` 只畫新圖，要沿用某張圖裡的人或物改用 `edit`。ACE-Step 伺服器開著時會停下來。
-- 本機 H3（Apple Silicon、64GB）：節點圖照上游 `h3_shot.py`，預設 DMAD 4 步，只有骨架舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿才加 `--full14`（2026-11-26 決定照上游，這台實測 4 步和 14 步畫面幾乎一樣、快約 45%）。寬高要是 32 的倍數。提示詞用上游官方六段格式，範本、編號規則、實測與踩坑都在 [references/h3-local.md](references/h3-local.md)。上游其他 H3 工具一律經 `h3_upstream.py` 跑（送出前把 NVIDIA 權重與注意力節點換成 Mac 可用的），不自己重寫節點圖；舞蹈與打鬥用白模動作參考，換角色用 `h3_edit`，遠景小臉在放大前用 `face_refine`。授權排除美國、歐盟、英國、南韓，公開要標示 AI 生成。
+- 本機 H3（Apple Silicon、64GB）：節點圖照上游 `h3_shot.py`，預設 DMAD 4 步，只有骨架舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿才加 `--full14`（2026-11-26 決定照上游，這台實測 4 步和 14 步畫面幾乎一樣、快約 45%）。短劇的模糊檢查必過：`film_mac.py run` 的 h3 自審發現 4 步鏡 p10 < 1.00，會自動改 14 步重拍（2026-12-02 Arry 規定，見 [references/film-mac.md](references/film-mac.md)〈模糊檢查必過〉）。寬高要是 32 的倍數。提示詞用上游官方六段格式，範本、編號規則、實測與踩坑都在 [references/h3-local.md](references/h3-local.md)。上游其他 H3 工具一律經 `h3_upstream.py` 跑（送出前把 NVIDIA 權重與注意力節點換成 Mac 可用的），不自己重寫節點圖；舞蹈與打鬥用白模動作參考，換角色用 `h3_edit`，遠景小臉在放大前用 `face_refine`。授權排除美國、歐盟、英國、南韓，公開要標示 AI 生成。
 - 影片放大照上游的分法（2026-11-26 決定）：近景、中景 `--shot near`／`medium` 用 Apple 內建放大（上游用 RTX VSR，秒級、不改表演；這台只有 4 倍，放大後再縮到 1080p）；全景、舞蹈 `--shot wide`／`dance` 用 FlashVSR+ turbo 2 倍（上游用 FlashVSR v1.1；這台實測 FlashVSR+ 較快、較不改臉），一樣要逐鏡看有沒有多畫細節。字幕不要先燒進低解析度的鏡頭再放大（字會糊）；遠景小臉放大救不回來，要在拍攝階段處理。細節見 [references/components.md](references/components.md)〈影片放大〉。
 - 本機改圖只改現有的圖，不從文字生成新圖；什麼時候走這條、怎麼驗收照 `image-generator`〈本機改圖〉。`edit` 裝好後完全離線、不在 PNG 寫入提示詞；ACE-Step 伺服器開著時會停下來（記憶體不夠兩個一起跑）。細節見 [references/components.md](references/components.md)〈本機改圖〉。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
@@ -1468,6 +1468,20 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 - 判讀上要注意的：成片的 `flashcheck.py` 加 `--thr 3`（上游逐鏡模式判定全圖閃的跳幅）和時間軸（剪接點前後 2 格不算），標頭的影格數大於 0 就要人看；短片的時間軸從 `out/post/edl.json` 轉，`framecheck.py` 也帶。`review.py` 的報告比成片舊就當沒跑（上游失敗只印 ⚠）；色度雜訊只算標 `WARN` 的鏡。片的 `review` 沒跑時，剪接關的自審等它跑完才做。BreezyVoice 念的台詞沒有比對分數，聽寫和原文不一樣就列出來。片有台詞卻找不到聲音檔，列要修。嘴部量測沒跑成、`voice_diff.py` 少了 `campplus.onnx` 聲紋模型，都列要人看（驗收紀錄寫「沒量」），不擋片。
 - STUTTER（每 4 格停一格）照上游用 `stutter.py fix` 修（光流補格，聲音不動）：原檔留在同一鏡的 `clip_before_stutter_fix.mp4`，修好的檔記在 `clip_stutter_fixed.json`（雜湊），之後重跑自審不會把原檔蓋掉；重拍出新的一條時，新的那條就是原檔。修完再查一次，還在的列為要修。
 - `--through-gates` 只在使用者這次明說「直接做到好」時加，同意只算那一次；每一關的自審照跑，要修的照樣停，要人看的寫在報告，交片前一定要看完。
+
+### 模糊檢查必過（片，2026-12-02 Arry 規定）
+
+- 每支片的 h3 自審一定跑 `blurcheck.py`，判斷用本機門檻 **p10 ≥ 1.00**（`film_mac_qa.BLUR_P10`；單次要調門檻用環境變數 `FILM_MAC_BLUR_P10`）。上游門檻 0.90 在〈這張，最完美〉只抓到 S07（0.89），Arry 看得出糊的 S10（0.93）、S16（0.96）、S04（0.98）都被放過。
+- **4 步鏡沒過**：判為要修。`film_mac.py run` 跑完 h3 的自審後，不問人，自動把這些鏡改 14 步重拍：
+  1. 現在這條改名成 `clip_take<N>*`、`meta_take<N>.json`、`spec_take<N>.json`，不刪檔。停格修過的標記也一起改名，新的那條會重新檢查。
+  2. `spec.json` 改成 `draft: false`、`steps: 14`，用上游 `h3_shot.py` 單拍那一鏡。上游短劇範本固定寫 `draft: true`，範本不改。
+  3. 再跑一次上游 `make_film.py h3`：每一鏡都有片，所以不會再拍，只重抓台詞與抽格。
+  4. 自審重跑一次。
+- **14 步也沒過**：判為要人看，不再自動重拍（避免無限重拍）。大面積動作本來就有動態模糊，放大逐格和 4 步舊版比對；那支片的 S10 分數只從 0.93 到 0.94，但放大看清楚很多。看不出改善時，改動作描述或首幀。
+- 時間：這台 14 步約每秒片長 18–19 分鐘，5 秒的鏡約 95 分鐘；4 步約 30 分鐘。有台詞的鏡重拍後，H3 會重念，台詞要再過一次聲音驗證（`voice-reply`〈Verify Before Delivery〉）。
+- 判斷用的是整段片段：最糊的那格就算落在之後會剪掉的尾巴，也算沒過。
+- 對決（battle）照舊只看上游的 BLUR 標記，不自動重拍。
+- 離線測試：`python3 -m unittest discover -s <media-asset-kit>/tests -p 'test_blur*'`。
 - 修完、重拍完用 `qa <片資料夾> <關卡>` 重跑那一關的自審（片：`voices`、`frames`、`h3`、`cut`；對決：`songs`、`audio`、`frames`、`h3`、`cut`）。已經交出去、不要再動的片加 `--check-only`，不修 STUTTER、不改任何片段；但報告照樣重寫（`out/review/qa/` 與各工具自己的輸出，例如 `out/review/clipcheck.json`，數字可能在小數點後差一點），所以要證明片沒被動過時，在 APFS 複本（`cp -cR <片> <暫存>/`，幾乎不佔空間）上跑，原資料夾前後算雜湊比對（2026-11-29 實測：h3 關卡重寫 5 個報告檔，片段一個都沒變）。Colab 做好、同步回這台的片也能直接跑 `qa`（不需要顯卡的工具）；片資料夾裡要有範本程式（`finger_sheet.py`、`poly_check.py` 等），缺的那支算沒跑成，`qa` 不拿上游範本裡那份來跑（那份會審、也會寫進上游資料夾的 `out/`，2026-11-29 修正）。
 - 版本：`run … --ver N`。對決把 `--ver` 交給上游（成片檔名帶 `_vN`、接觸表 `fc_vN`）；短片的範本沒有版號，`film_mac` 在 `cut` 之後把成片與手機版、自審之後把 `out/review/qa/` 複製到 `out/versions/v<N>/`（沒給 `--ver` 是 v1，`--ver 0` 也算），下一版不會蓋掉上一版。`v<N>` 裡已經有另一版成片時（同一個版號重剪），這一版放 `v<N>-2`、`v<N>-3`…，舊的不覆蓋；上游剪到一半的 `*_f.mp4`、`.lock` 不算版本。
 - 其他防護：短片的台詞是 voice-reply 產生的（有 `out/voice/vr/manifest.json`）時，含 `voices` 的 `run` 會擋下，`h3` 之後的階段要先過 `film_voice_reply.py check`（跟 `colab film` 一樣）。對決的 `image_backend` 是 `img25`（OpenAI 付費生圖）時，畫圖的階段先擋下，使用者同意張數與費用才加 `--allow-img25`。短片的片尾名單會依實際紀錄補上 Ming、真人錄音、`vc_swap` 換字、H3 FaceRefine。
@@ -2604,6 +2618,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -3100,6 +3115,18 @@ def cmd_run(args, home: Path) -> int:
                 kept = keep_version(folder, kind, 1 if args.ver is None else args.ver)
             if qa_due(gate, group, kind):
                 found = qa.run_gate(folder, kind, gate, env, lambda name: find_script(folder, kind, name, env, up))
+                blur = next((x for x in found if x.name == "blurcheck" and x.verdict == "fix" and x.items), None)
+                if gate == "h3" and kind == "film" and blur:
+                    # the user's rule (2026-12-02): the blur check is part of every film, and a 4-step shot that fails
+                    # it is re-shot at 14 steps without asking; then upstream's h3 stage re-harvests lines and sheets
+                    code = blur_retake(folder, kind, blur.items, env, up, root)
+                    if code:
+                        return code
+                    print(f"[film_mac] {k['script']} h3（14 步重拍後重抓台詞與抽格；每一鏡都有片，不會再拍）", flush=True)
+                    code = subprocess.call([py, str(folder / k["script"]), "h3", k["flag"], cfg_path.name], cwd=folder, env=env)
+                    if code:
+                        return code
+                    found = qa.run_gate(folder, kind, gate, env, lambda name: find_script(folder, kind, name, env, up))
                 qa.print_summary(folder, gate, found)
                 fix = [x.name for x in found if x.verdict == "fix"]
                 if fix:
@@ -3124,6 +3151,62 @@ def cmd_run(args, home: Path) -> int:
         done = sorted((folder / "out" / "cut").glob("*.mp4"))
         if done:
             print(f"[film_mac] 成片在 {folder / 'out' / 'cut'}；自審結果在 out/review/ 與 out/review/qa/，最後一定要人看完整成片。")
+    return 0
+
+
+TAKE_FILES = ("clip.mp4", "clip_before_stutter_fix.mp4", "clip_stutter_fixed.json", "clip_savevideo.mp4",
+              "meta.json", "workflow_api.json", "prompt.txt", "h3_lint.txt")
+
+
+def set_take_aside(shot: Path) -> int:
+    """Rename a shot's current take to *_take<N> (clip.mp4 -> clip_take<N>.mp4, meta.json -> meta_take<N>.json, spec
+    copied to spec_take<N>.json) so a new take can be shot in its place; nothing is deleted. Returns N."""
+    used = [int(m.group(1)) for f in shot.glob("clip_take*") for m in [re.match(r"clip_take(\d+)", f.name)] if m]
+    n = 1 + max(used or [0])
+    for name in TAKE_FILES:
+        src = shot / name
+        if src.exists():
+            stem, _, ext = name.partition(".")
+            src.rename(shot / (f"clip_take{n}{stem[4:]}.{ext}" if stem.startswith("clip") else f"{stem}_take{n}.{ext}"))
+    if (shot / "spec.json").exists():
+        shutil.copyfile(shot / "spec.json", shot / f"spec_take{n}.json")
+    return n
+
+
+def blur_retake(folder: Path, kind: str, ids: list[str], env: dict, up: Path, root: Path) -> int:
+    """Re-shoot film shots that failed the blur check at 14 steps (draft off), through upstream's h3_shot.py.
+
+    Upstream's film template always writes "draft": true (the DMAD 4-step LoRA) and has no per-shot override, so the
+    spec is edited and h3_shot.py runs the shot directly; the template stays untouched. The old take is kept as
+    clip_take<N>. Measured on this Mac (2026-12-02): about 18-19 minutes per second of clip at 14 steps."""
+    script = find_script(folder, kind, "h3_shot.py", env, up)
+    if script is None:
+        print("STOP：找不到 h3_shot.py，沒辦法自動改 14 步重拍；重跑 media_kit.py install h3local。", flush=True)
+        return 1
+    server = None
+    if not h3_local.server_up():
+        server = h3_local.start_server(root)
+    try:
+        for sid in ids:
+            shot = folder / "out" / "h3" / sid
+            spec_path = shot / "spec.json"
+            try:
+                spec = json.loads(spec_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                print(f"STOP：{sid} 沒有可讀的 spec.json，沒辦法自動改 14 步重拍。", flush=True)
+                return 5
+            n = set_take_aside(shot)
+            spec.update(draft=False, steps=14)
+            spec_path.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf-8")
+            minutes = round(float(spec.get("duration", 5)) * 18.5)
+            print(f"[film_mac] {sid} 模糊檢查沒過：自動改 14 步重拍（舊版留成 clip_take{n}；這台約 {minutes} 分鐘）", flush=True)
+            code = subprocess.call([env["PY_H3"], str(script), str(spec_path), "--out", str(shot)], cwd=folder, env=env)
+            if code or not (shot / "clip.mp4").exists():
+                print(f"STOP：{sid} 的 14 步重拍沒成功（回傳 {code}）；舊版在 clip_take{n}.mp4，看 {shot}。", flush=True)
+                return 5
+    finally:
+        if server:
+            server.terminate()
     return 0
 
 
@@ -3574,6 +3657,21 @@ class Result:
 
 def _shots(pattern: str, text: str) -> list[str]:
     return re.findall(pattern, text, re.M)
+
+
+# Film blur threshold on blurcheck's p10 (sharpness of the softest 10 % of frames against the clip's own median).
+# Upstream flags p10 < 0.90; on 2026-12-02 the user saw blur in shots at 0.93, 0.96 and 0.98, so a film shot must
+# reach 1.00 here. Override for one run with FILM_MAC_BLUR_P10.
+BLUR_P10 = float(os.environ.get("FILM_MAC_BLUR_P10", "1.0"))
+
+
+def full_steps(spec: Path) -> bool:
+    """True when the shot's spec.json asks for the full sampler (draft off, 14 steps or more), not the DMAD 4-step draft."""
+    try:
+        d = json.loads(spec.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return not d.get("draft", True) and int(d.get("steps", 0) or 0) >= 14
 
 
 def _listed(tag: str, text: str) -> list[str]:
@@ -4053,16 +4151,37 @@ class Runner:
         return res
 
     def blur(self) -> Result:
+        """Motion blur, judged against this setup's own threshold (film: BLUR_P10, battle: upstream's 0.90).
+
+        A film shot still on the 4-step draft that fails is a must-fix: `film_mac.py run` re-shoots it at 14 steps on
+        its own (blur_retake). A shot already at 14 steps that still fails is not re-shot again; a person looks."""
         # blurcheck reads --sheet only as its first argument, then --clips
         code, text, cmd = self.run("blurcheck", "blurcheck.py",
                                    ["--sheet", "out/review/qa/blurcheck.jpg", "--clips", "out", *self.clip_ids])
         if _crashed(code, text, "BLUR（p10"):
             return self.error("blurcheck", code, text, cmd)
-        bad = _shots(r"/h3/([^/\s]+)/clip\.mp4[^\n]*BLUR\s*$", text)
-        return Result("blurcheck", "fix" if bad else "ok",
-                      f"動作糊邊 {len(bad)} 鏡（p10 < 0.90；動作又快又大造成：action 改慢、道具拿穩、換 seed 重拍，快手勢用 14 步；"
-                      "群眾伸手、揮手的半透明殘影它抓不到，要放大逐格看；最糊的那格在 out/review/qa/blurcheck.jpg）"
-                      if bad else "沒有動作糊邊（群眾伸手、揮手的鏡仍要放大逐格看）", bad, cmd=cmd)
+        if self.kind != "film":
+            bad = _shots(r"/h3/([^/\s]+)/clip\.mp4[^\n]*BLUR\s*$", text)
+            return Result("blurcheck", "fix" if bad else "ok",
+                          f"動作糊邊 {len(bad)} 鏡（p10 < 0.90；動作又快又大造成：action 改慢、道具拿穩、換 seed 重拍，快手勢用 14 步；"
+                          "群眾伸手、揮手的半透明殘影它抓不到，要放大逐格看；最糊的那格在 out/review/qa/blurcheck.jpg）"
+                          if bad else "沒有動作糊邊（群眾伸手、揮手的鏡仍要放大逐格看）", bad, cmd=cmd)
+        p10 = {sid: float(v) for sid, v in re.findall(r"/h3/([^/\s]+)/clip\.mp4\s+p10\s+([\d.]+)", text)}
+        bad = [sid for sid, v in p10.items() if v < BLUR_P10]
+        redo = [sid for sid in bad if not full_steps(self.folder / "out" / "h3" / sid / "spec.json")]
+        held = [sid for sid in bad if sid not in redo]
+        show = lambda ids: "、".join(f"{s}（{p10[s]:.2f}）" for s in ids)
+        if redo:
+            return Result("blurcheck", "fix",
+                          f"動作糊邊 {len(bad)} 鏡（p10 < {BLUR_P10:.2f}，本機門檻比上游 0.90 嚴）：4 步拍的 {show(redo)} "
+                          "必須改 14 步重拍，`film_mac.py run` 的 h3 會自動重拍（舊版留成 clip_take<N>）"
+                          + (f"；已是 14 步仍未過的 {show(held)} 要人放大逐格看" if held else "")
+                          + "；最糊的那格在 out/review/qa/blurcheck.jpg", redo, cmd=cmd)
+        if held:
+            return Result("blurcheck", "look",
+                          f"14 步重拍後仍低於門檻 {BLUR_P10:.2f}：{show(held)}（不再自動重拍；大面積動作本來就有動態模糊，"
+                          "放大逐格比對 4 步舊版，看不出改善再改動作描述或首幀）；最糊的那格在 out/review/qa/blurcheck.jpg", held, cmd=cmd)
+        return Result("blurcheck", "ok", f"沒有動作糊邊（每鏡 p10 ≥ {BLUR_P10:.2f}；群眾伸手、揮手的鏡仍要放大逐格看）", cmd=cmd)
 
     def colordrift(self) -> Result:
         code, text, cmd = self.run("colordrift", "colordrift.py", ["out", *self.clip_ids])
@@ -10573,6 +10692,205 @@ for s in todo:   # one call per seed, so any seed list upstream gives (not only 
     if code:
         sys.exit(f"STOP：YuE2 seed {s} 失敗（media_kit.py song exit {code}）")
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_YUE_SONG_PY_15BDC27D82
+
+# media-asset-kit/tests/test_blur_retake.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_blur_retake.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_blur_retake.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_BLUR_RETAKE_PY_8EF84A12A2'
+"""Blur check as a required step of a film, with an automatic 14-step re-shoot (user's rule, 2026-12-02).
+
+Offline: blurcheck.py and the H3 renderer are stand-ins; nothing is rendered.
+Run: python3 -m unittest discover -s <media-asset-kit>/tests -p 'test_blur*'
+"""
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "scripts"))
+import film_mac  # noqa: E402
+import film_mac_qa as qa  # noqa: E402
+
+PY = {"PY_H3": sys.executable, "PY_VOICE": sys.executable, "AI_TOOLS": "/nowhere"}
+# the numbers the user judged on 2026-12-02: S07 0.89 (upstream also flags it), S10 0.93, S16 0.96, S04 0.98 (all blurry
+# to the eye), S11 1.05 (fine)
+BLUR_OUT = """\
+out/h3/S04/clip.mp4  p10 0.98  mean 1.02  moving 18%  frames 116  worst@0.5s
+out/h3/S07/clip.mp4  p10 0.89  mean 1.09  moving 45%  frames 122  worst@5.0s  BLUR
+out/h3/S10/clip.mp4  p10 0.93  mean 1.00  moving 32%  frames 122  worst@0.5s
+out/h3/S11/clip.mp4  p10 1.05  mean 1.11  moving 5%  frames 128  worst@4.5s
+BLUR（p10 < 0.9）：1 ['out/h3/S07/clip.mp4']
+"""
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name) / "film"
+        self.tools = Path(self.tmp.name) / "tools"
+        self.tools.mkdir(parents=True)
+        (self.folder / "out" / "h3").mkdir(parents=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def shot(self, sid, full=False):
+        d = self.folder / "out" / "h3" / sid
+        d.mkdir(parents=True, exist_ok=True)
+        spec = {"duration": 5.147, "seed": 7, "draft": not full, "steps": 14}
+        (d / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+        (d / "clip.mp4").write_bytes(b"x")
+        return d
+
+    def film(self, *ids):
+        (self.folder / "film.json").write_text(json.dumps({"shots": [{"id": i} for i in ids]}), encoding="utf-8")
+
+    def blurcheck(self, out=BLUR_OUT):
+        (self.tools / "blurcheck.py").write_text(f"print({out!r}, end='')\n", encoding="utf-8")
+
+    def runner(self, kind="film"):
+        return qa.Runner(self.folder, kind, dict(PY), lambda n: self.tools / n if (self.tools / n).exists() else None)
+
+
+class FilmThreshold(Base):
+    def test_shots_upstream_lets_through_are_caught_for_a_film(self):
+        # regression: upstream's 0.90 passed S04/S10 here; the old film_mac read only its BLUR flag (S07)
+        self.film("S04", "S07", "S10", "S11")
+        for s in ("S04", "S07", "S10", "S11"):
+            self.shot(s)
+        self.blurcheck()
+        r = self.runner().blur()
+        self.assertEqual(r.verdict, "fix")
+        self.assertEqual(sorted(r.items), ["S04", "S07", "S10"])
+        self.assertIn("14 步", r.summary)
+
+    def test_a_shot_already_at_14_steps_is_not_reshot_again(self):
+        self.film("S04", "S07", "S10", "S11")
+        self.shot("S04", full=True); self.shot("S07", full=True); self.shot("S10", full=True); self.shot("S11")
+        self.blurcheck()
+        r = self.runner().blur()
+        self.assertEqual(r.verdict, "look")           # a person looks; no endless re-shooting
+        self.assertEqual(sorted(r.items), ["S04", "S07", "S10"])
+
+    def test_mixed_reshoots_only_the_draft_shots(self):
+        self.film("S04", "S07", "S10", "S11")
+        self.shot("S04"); self.shot("S07", full=True); self.shot("S10"); self.shot("S11")
+        self.blurcheck()
+        r = self.runner().blur()
+        self.assertEqual((r.verdict, sorted(r.items)), ("fix", ["S04", "S10"]))
+        self.assertIn("S07", r.summary)                # the 14-step one is named for a person to look at
+
+    def test_all_sharp_passes(self):
+        self.film("S11")
+        self.shot("S11")
+        self.blurcheck("out/h3/S11/clip.mp4  p10 1.05  mean 1.11  moving 5%  frames 128  worst@4.5s\nBLUR（p10 < 0.9）：0 []\n")
+        self.assertEqual(self.runner().blur().verdict, "ok")
+
+    def test_threshold_can_be_overridden(self):
+        self.film("S04", "S07", "S10", "S11")
+        for s in ("S04", "S07", "S10", "S11"):
+            self.shot(s)
+        self.blurcheck()
+        with mock.patch.object(qa, "BLUR_P10", 0.90):
+            self.assertEqual(self.runner().blur().items, ["S07"])
+
+    def test_a_battle_keeps_upstreams_flag(self):
+        for s in ("S04", "S07"):
+            self.shot(s)
+        self.blurcheck()
+        self.assertEqual(self.runner("battle").blur().items, ["S07"])
+
+
+class SetTakeAside(Base):
+    def test_files_move_to_the_next_free_take_number(self):
+        d = self.shot("S10")
+        for name in ("meta.json", "workflow_api.json", "prompt.txt", "clip_stutter_fixed.json", "clip_before_stutter_fix.mp4"):
+            (d / name).write_text("x", encoding="utf-8")
+        (d / "clip_take1.mp4").write_bytes(b"old")
+        n = film_mac.set_take_aside(d)
+        self.assertEqual(n, 2)
+        names = sorted(p.name for p in d.iterdir())
+        for want in ("clip_take2.mp4", "clip_take2_before_stutter_fix.mp4", "clip_take2_stutter_fixed.json",
+                     "meta_take2.json", "workflow_api_take2.json", "prompt_take2.txt", "spec_take2.json", "spec.json", "clip_take1.mp4"):
+            self.assertIn(want, names)
+        self.assertNotIn("clip.mp4", names)        # the stutter markers moved too, so the new take is checked afresh
+
+
+class RunHook(Base):
+    def setUp(self):
+        super().setUp()
+        self.home = Path(self.tmp.name) / "home"
+        tpl = self.home / "h3" / "upstream" / "pipeline" / "template_local"
+        tpl.mkdir(parents=True)
+        (tpl / "make_film.py").write_text("", encoding="utf-8")
+        self.film("S04", "S11")
+        self.calls, self.gates, self.retakes = [], [], []
+
+    def run_cmd(self, verdicts, retake_code=0):
+        seq = iter(verdicts)
+
+        def fake_gate(folder, kind, gate, env, tool_path, fix_stutter=True):
+            self.gates.append(gate)
+            v, items = next(seq)
+            return [qa.Result("blurcheck", v, "test", items)]
+
+        def fake_call(cmd, **_k):
+            self.calls.append([c for c in cmd if c in film_mac.KINDS["film"]["stages"]])
+            return 0
+
+        def fake_retake(folder, kind, ids, env, up, root):
+            self.retakes.append(list(ids))
+            return retake_code
+        args = SimpleNamespace(folder=str(self.folder), stages=["h3"], engines="codex", h3_size=None, keep_server=False,
+                               allow_preview_clips=True, through_gates=False, ver=None, allow_img25=False, allow_edge_tts=False)
+        out = io.StringIO()
+        with mock.patch.object(film_mac, "missing_for", return_value={}), \
+                mock.patch.object(film_mac, "refresh_scripts"), \
+                mock.patch.object(film_mac, "breezyvoice_stages", return_value=[]), \
+                mock.patch.object(film_mac, "voice_reply_error", return_value=None), \
+                mock.patch.object(film_mac, "cloud_warning"), \
+                mock.patch.object(film_mac, "mac_json", return_value=self.folder / "film_mac.json"), \
+                mock.patch.object(film_mac, "build_env", return_value=dict(PY)), \
+                mock.patch.object(film_mac.h3_local, "server_up", return_value=True), \
+                mock.patch.object(film_mac.subprocess, "call", side_effect=fake_call), \
+                mock.patch.object(film_mac.qa, "run_gate", side_effect=fake_gate), \
+                mock.patch.object(film_mac.qa, "print_summary"), \
+                mock.patch.object(film_mac, "blur_retake", side_effect=fake_retake), \
+                contextlib.redirect_stdout(out):
+            code = film_mac.cmd_run(args, self.home)
+        return code, out.getvalue()
+
+    def test_blur_fix_reshoots_then_rechecks_and_goes_on(self):
+        code, text = self.run_cmd([("fix", ["S04"]), ("ok", [])])
+        self.assertEqual(self.retakes, [["S04"]])
+        self.assertEqual(self.calls, [["h3"], ["h3"]])     # the h3 stage, then again to re-harvest lines and sheets
+        self.assertEqual(self.gates, ["h3", "h3"])         # self-check before and after the re-shoot
+        self.assertEqual(code, 0, text)
+
+    def test_still_blurry_after_14_steps_waits_for_a_person_not_a_loop(self):
+        code, text = self.run_cmd([("fix", ["S04"]), ("look", ["S04"])])
+        self.assertEqual(len(self.retakes), 1)
+        self.assertEqual(code, 0, text)
+
+    def test_a_failed_reshoot_stops(self):
+        code, _ = self.run_cmd([("fix", ["S04"])], retake_code=5)
+        self.assertEqual(code, 5)
+        self.assertEqual(self.calls, [["h3"]])
+
+    def test_no_blur_no_reshoot(self):
+        code, _ = self.run_cmd([("ok", [])])
+        self.assertEqual((code, self.retakes, self.calls), (0, [], [["h3"]]))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_BLUR_RETAKE_PY_8EF84A12A2
 
 # media-asset-kit/tests/test_film_mac_extras.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_film_mac_extras.py")"
