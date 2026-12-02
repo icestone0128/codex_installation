@@ -2,6 +2,7 @@
 
 ## Current state
 
+- 安全防線（12-02～03）：Codex／Claude 封鎖規則補上 `git clean` 強制組合、`diskutil` 抹除、`reboot`、位置在後的 force push；AntiGravity 有共用危險指令 hook `cross-device-sync/scripts/agent-guardrails-hook.py`（註冊名 `arry-guardrails`，桌面版重開後載入）；讀金鑰與 `.env` 第二道鎖；Codex 過寬放行已清（剩 27 條，0 條整類）。`apply-agent-guardrails.py --sync-root <S>` 檢查模式必須 `GUARDRAILS_RESULT=ok`。共用資料層每週更新時做本機硬連結快照（`$AGENT_DATA_HOME/snapshots/codex_symlink/`）。每週更新排程改 04:30。命令列 Codex 改 `gpt-6.2-sol`（五個專案已同步）。細節：私有 `knowledge/upstream-sources.md` 2026-12-02 段、`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
 - 開工部署檢查（11-30）：`startup-sync` 第 10–12 步改成讀專案 `AGENTS.md` 的部署宣告加標記檔，逐項唯讀檢查（對照表 `startup-sync/references/deployment-checks.md`：Pages、Firebase、Netlify、Cloudflare Pages／Workers／D1、Apps Script、Supabase、Railway）；`project-init-sync` 與 LazyPack 10 號同步改成每項服務都問、都記。19 個專案的 AGENTS.md 已補齊部署宣告並 commit（codex_installation `c08ef35`），實測線上狀態與宣告一致。
 - doc-to-md 1.9.0（11-30，1.9.0 新增選檔視窗 `scripts/doc_md_gui.command`／`.bat`，可拖拉檔案（安裝程式選配裝 `tkinterdnd2`）；上游安裝包 1.6.1／ocr-to-md 1.0.3／內附 OCR 核心 1.1.0 改寫整合；1.8.2 補自動分流與合併模式的向量圖表開關、英文圖表標題變小標；1.8.3 把舊整合留下的逐字段落全部改寫）：`.docx` 走 router（python-docx，依標題樣式切章節、表格與清單保留），資料夾批次輸出到 `<資料夾>_md/<相對路徑>/<檔名>_<副檔名>/`；繁體原文不再被 s2twp 改詞；OCR 補上混合頁只辨識影像區、原生字保留、亂碼文字層改送 OCR、零正文判失敗、模型雜湊檢查與 `--max-side`。53 項測試通過，本機已重跑安裝器；LazyPack 18 號已重建。`codex-skill-creator` 的 `check_source_overlap.py` 11-30 修正（原本漏讀 .py 來源，1.8.0 的「重疊 0」不成立），doc-to-md 整包 22 檔重量後已全部改到 0；`install.bat` 的改寫沒在 Windows 實跑。
 - audio-to-md 選檔視窗（11-30）：`scripts/audio_md_gui.command`／`.bat`，可拖拉檔案、可勾只用本機轉錄、顯示雲端同意狀態；Mac 引擎 venv（Homebrew 3.14）沒有 Tk，安裝程式另建 `~/.codex/audio-to-md/gui-venv` 給視窗用。真滑鼠從 Finder 拖拉尚未實測。兩個技能的 Windows 啟動檔都未實跑。
@@ -69,4 +70,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-01 10:05，Claude Code（Opus 5.5），device=Mac-mini；收工：mathruffian 週一排程與提案實作完成，改過的技能測試全過，LazyPack `59 identical, 0 to change`、0 version pin，懶人包（22 號為另一工作階段的變更除外）與 Arry 助手鏡像 `diff -qr` 一致。
+- 2026-12-03 00:20，Claude Code（Opus 5.5），device=Mac-mini；收工：外部教材週三追蹤＋深度核對、A／B 級全修、core-rules 三件小改與五專案模型更新完成；各技能測試全過，`GUARDRAILS_RESULT=ok`，LazyPack 與 knowledge 內嵌 `0 to change`、0 version pin，Obsidian 鏡像一致。
