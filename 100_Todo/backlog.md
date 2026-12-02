@@ -191,7 +191,6 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 
 仍待 Arry：
 
-- `codex_symlink/skills/.system (1)`：與 `.system` 內容相同的 Drive 衝突副本資料夾，要不要移到垃圾桶。
 - `default.rules` 剩兩條 `READMOO_CODEX_TIMEOUT=900 …` 的一行指令放行，要不要也清掉。
 - core-rules：〈不可逆操作邊界〉加一行指向「被擋下不換寫法」、語音輸入正規化規則要不要放進 core-rules、模型偏好要不要換 `gpt-6.2-*`（不屬 A／B，未動）。
 
