@@ -35,7 +35,7 @@
 
 ## 每週更新檢查
 
-`200_Reference/scripts/weekly-update-check.sh` 是本機所有 CLI、MCP runtime 與 App 的更新入口；引擎是全域 skill `weekly-update-check`（LazyPack Item 58），本機專屬的安裝器、LaunchAgent 重啟、檢查項目與 npm 放行清單在同資料夾的 `weekly-update-check.conf`。要調整範圍或檢查改設定檔，不改引擎，改完先跑 `--print-config` 與 `--dry-run`。由 Claude 排程任務 `weekly-update-check` 每週日 06:00 執行；手動跑也一律用這支腳本，不自己下 brew／npm／uv 指令。
+`200_Reference/scripts/weekly-update-check.sh` 是本機所有 CLI、MCP runtime 與 App 的更新入口；引擎是全域 skill `weekly-update-check`（LazyPack Item 58），本機專屬的安裝器、LaunchAgent 重啟、檢查項目與 npm 放行清單在同資料夾的 `weekly-update-check.conf`。要調整範圍或檢查改設定檔，不改引擎，改完先跑 `--print-config` 與 `--dry-run`。由 Claude 排程任務 `weekly-update-check` 每週日 04:30 執行（2026-12-02 從 06:00 提前：它會重啟 MCP、關閉 Obsidian，避開 Codex 週日 06:00 的 Obsidian 重整與 Waki Brain 更新）；手動跑也一律用這支腳本，不自己下 brew／npm／uv 指令。
 
 規則（2026-09-23 使用者決定）：
 

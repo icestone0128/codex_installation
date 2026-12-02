@@ -184,8 +184,8 @@ name: personal-style-loop
 description: "想讓 AI 學你的語氣、訓練個人寫作風格，或覺得「這篇不像我」時使用。用校準題與保留題迴圈萃取。"
 metadata:
   short-description: 訓練個人寫作風格迴圈
-  version: "0.1.1"
-  last-updated: "2026-10-17"
+  version: "0.1.2"
+  last-updated: "2026-12-02"
 ---
 
 # 個人風格訓練迴圈（Personal Style Loop）
@@ -375,7 +375,7 @@ metadata:
 ## 三 Agent 執行
 
 - **共用步驟**：本 skill 全程是對話、閱讀與寫檔，三個 Agent 行為一致。
-- **Codex adapter**：`$personal-style-loop`。訪談尚未完成且不在規劃模式時，先教使用者開啟規劃模式再繼續；規劃模式只訪談、試寫與整理，不寫檔。brief 確認後把它連同交接紀錄當作最終方案送出，請使用者按「是，執行此計劃」開始建檔，不用手動切換模式；收到執行訊息先照交接紀錄重讀原檔。
+- **Codex adapter**：`$personal-style-loop`。Codex 不在規劃模式時，提醒使用者一次怎麼切到規劃模式（用 Codex 的模式切換；確切操作以當下介面為準），不重複催；使用者不切也可以繼續訪談，但在使用者確認計劃之前不寫任何檔。規劃模式只訪談、試寫與整理，不寫檔。brief 確認後把它連同交接紀錄當作最終方案送出，請使用者按「是，執行此計劃」開始建檔，不用手動切換模式；收到執行訊息先照交接紀錄重讀原檔。
 - **Claude adapter**：`/personal-style-loop`。使用原生選項式提問工具進行收斂式追問。若在 Claude Code 規劃模式中核准時選了清除上下文，同樣先照交接紀錄重讀原檔。
 - **AntiGravity adapter**：以自然語言觸發。無選項式提問時，改列編號選項請使用者回覆編號。
 - **Fallback**：任何 Agent 沒有選項式提問時，一律改用編號純文字選項，不因此改變流程或跳過收斂步驟。

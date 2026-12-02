@@ -173,23 +173,27 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - **其他長流程 skill 的第 0 步**：`weekly-update-check`、`agent-weekly-review`、`upstream-refresh` 還沒加「先列步驟清單」。規則在 `codex-skill-creator`〈Design Quality Rules〉，下次修改那個 skill 時順便補，不必專程改。
 - **沒實測的項目**：Agent Teams 實際組隊、Claude Workflow、Codex `--worktree` 與 AntiGravity `Workspace: "branch"` 會不會帶未追蹤檔、AntiGravity hook 能不能擋下操作、AntiGravity 子代理之間能不能互傳訊息。文件裡都已標「未實測／未查證」，真的要用時再實測，結果回寫 `parallelization-strategy.md` 或 `agent-guardrails.md`。（12-02 更新：AntiGravity 的 deid hook 11-29 已實測能擋，見 `deid/references/install.md`；它不擋危險指令，見下節第 3 項。）
 
-## 外部教材週三深度核對提案（12-02，等 Arry 決定）
+## 外部教材週三深度核對提案（12-02；Arry 07:07 指示「A B 級全修」，同日處理）
 
-本輪範圍內的缺口都已修好（細節在私有的 `codex_symlink/knowledge/upstream-sources.md` 檔尾）。下列要改權限、規則或本機設定，只提案：
+已完成（細節在私有的 `codex_symlink/knowledge/upstream-sources.md` 2026-12-02 段）：
 
-1. **補指令封鎖規則的變體（A 級）**：Codex 的封鎖清單擋不到 `git -C <dir> push --force`、`git push origin main --force`、`git clean --force`／`-fx`／`-xf`、`diskutil eraseVolume`／`partitionDisk`／`deleteVolume`、`reboot`（12-02 `codex execpolicy check` 實測都沒命中）；Claude 已有 `git push * --force*`，`git clean` 變體與 `diskutil` 抹除仍要補。改 `cross-device-sync/assets/agent-guardrails.json` 後跑 `apply-agent-guardrails.py --apply`，再實測。
-2. **移除 Codex 整類放行（A 級）**：`~/.codex/rules/default.rules` 第 9 行 `["perl", "-0pi", "-e"]` 放行任何 perl 單行改檔；另有多條 5 月留下的一次性放行（含 `rm -rf` 路徑）。`apply-agent-guardrails.py` 現在會把這類標成 `RISKY-ALLOW`。
-3. **AntiGravity 危險指令 hook**：AntiGravity 沒有封鎖清單，A 級操作只靠規則文字；可做一支共用的危險指令 `PreToolUse` hook 註冊到 AntiGravity（Codex 選配），裝前裝後實測。
-4. **第二道 secret 鎖**：禁止 Agent 讀 `.env*` 與 `~/.codex/secrets/**`（Claude deny、Codex／AntiGravity 對等設定）；要先確認需要讀金鑰的 MCP 啟動方式不受影響。
-5. **Codex 沙盒**：目前是 `danger-full-access`；評估改回有沙盒，或把不改的理由寫進 `agent-guardrails.md`。
-6. **Codex skills 入口**：外部教材說 `~/.codex/skills` 是舊路徑、新路徑是 `~/.agents/skills`（官方未查證；本機 Codex 兩條都讀）。`check_skill_budget.py` 現在會在共用技能沒被載入時警告，不急著搬。
-7. **週日 06:00 排程撞期**：每週更新（會重啟 MCP、關 Obsidian）和 Obsidian 每週重整、Waki Brain 更新同時段，要錯開或讓更新腳本先檢查其他 Agent。
-8. **共用資料層沒有獨立災難備份**：`codex_symlink` 只在 Drive、不在 git，誤刪會同步到每台電腦。
-9. **兩個技能的 Codex 規劃模式做法不同**：`brainstorm` 與 `personal-style-loop` 對「Codex 不在規劃模式」的處理不一致，要統一成哪一種。
-10. **AntiGravity 舊的 MCP 設定檔**：`~/.gemini/antigravity/mcp_config.json` 不是 AntiGravity 實際讀的檔（實際讀 `~/.gemini/config/mcp_config.json`）；netlify 只在舊檔，等於沒作用。要不要補進新檔、舊檔要不要移到垃圾桶。
-11. **Drive 衝突副本**：`codex_symlink/skills/.system (1)` 與 `.system` 內容相同（11-29 產生），可移到垃圾桶。
-12. **core-rules 小改**：〈不可逆操作邊界〉加一行指向 `prompt-defense-baseline.md`「被擋下不換寫法重試」；語音輸入正規化規則要不要放進 core-rules（安裝腳本現在會跳過共用主規則檔，不再直接寫入）；模型偏好要不要換到本機已有的 `gpt-6.2-*`。
-13. **選做**：新專案預設 `.gitattributes`（`* text=auto eol=lf`）；排程主 Agent 失敗時怎麼接手；shell 加 `alias rm='trash'`（只保護人自己打的指令）。
+1. 封鎖規則變體：`agent-guardrails.json` 補 `git clean` 各種強制組合、`diskutil` 抹除與 `newfs_*`、`reboot`／`halt`、`git push origin main --force` 這類位置；Claude 補 `git -C *` 寫法。`codex execpolicy check` 實測必擋都擋、`git status`／`git clean -n`／`diskutil list` 放行。
+2. Codex 整類放行：`default.rules` 移除 `perl -0pi -e` 整類放行與 5 月留下的一次性放行（共 10 條），另移除會連 `--delete` 一起放行的 `rsync -a`；`RISKY-ALLOW` 0。
+3. AntiGravity 危險指令 hook：`cross-device-sync/scripts/agent-guardrails-hook.py`（讀同一份 json、拆 `;`／`&&`／`$(…)`／`bash -c`、讀不到就擋），經 `apply-agent-guardrails.py` 註冊為 `arry-guardrails`；`agy -p` 真機實測擋下 `git reset --hard` 與 `cat .env`、放行 `git status`。AntiGravity 桌面版要重開才載入。第二輪獨立審查 31 項（含管線送進殼、heredoc、流程控制字、長選項縮寫、大小寫、`find -delete` 等繞過）全修，審查素材 80 筆全部符合預期。未實測：hook 腳本不存在或逾時時 AntiGravity 是擋還是放行（文件當作可能放行）；`manage_task` 沒有放進 matcher（工具行為未查證）。
+4. secret 第二道鎖：Claude 擋讀 `~/.codex/secrets/**`、`.env`、`.env.local`、`.env.*.local`（含 `cat`／`head`／`less` 等，規則在檔名前留邊界，不會誤擋 `python-tools.env` 這類檔），AntiGravity 由 hook 擋；Codex 沒有讀檔 deny，寫進已知缺口。需要金鑰的 MCP 由 Agent 程式啟動，不受影響。
+5. Codex 沙盒：維持 `danger-full-access`，理由與補強寫進 `agent-guardrails.md`。
+6. Codex skills 入口：實查 Codex 執行檔兩種來源都支援、沒有淘汰字樣，維持 `~/.codex/skills`；`check_skill_budget.py` 的 `missing_shared` 會發現失效。
+7. 週日排程撞期：每週更新改到 04:30（AGENTS.md 同步）。
+8. 共用資料層快照：`cross-device-sync/scripts/snapshot-data-layer.sh` 硬連結增量快照到本機（保留 8 份），每週更新 `--apply` 時執行；第一份 3268 檔已建立。
+9. 兩技能 Codex 規劃模式統一成同一句（提醒一次，不切也可訪談，確認前不寫檔）。
+10. AntiGravity 舊 MCP 設定：netlify 補進 `~/.gemini/config/mcp_config.json`，舊檔移到垃圾桶（有備份）。
+11. 其他 B 級：`CLAUDE.md` 首行讀回檢查（找到 2 個缺檔的專案已補）、新專案 `.gitattributes`、Codex 規則截斷檢查、排程失敗人工接手步驟、Claude 自動記憶 160 行／20KB 預警、互動終端機 `rm` 改移到垃圾桶（新建 `~/.zshrc`，Agent 不受影響）。
+
+仍待 Arry：
+
+- `codex_symlink/skills/.system (1)`：與 `.system` 內容相同的 Drive 衝突副本資料夾，要不要移到垃圾桶。
+- `default.rules` 剩兩條 `READMOO_CODEX_TIMEOUT=900 …` 的一行指令放行，要不要也清掉。
+- core-rules：〈不可逆操作邊界〉加一行指向「被擋下不換寫法」、語音輸入正規化規則要不要放進 core-rules、模型偏好要不要換 `gpt-6.2-*`（不屬 A／B，未動）。
 
 ## 其他選做
 

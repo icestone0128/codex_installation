@@ -115,7 +115,7 @@ name: agent-weekly-review
 description: "觸發：跑週報、每週復盤、這週做了什麼、盤點 AI 協作。數數字、分區，最多 3 件待拍板。"
 metadata:
   short-description: Weekly agent collaboration review
-  version: 0.3.2
+  version: 0.3.4
   last-updated: 2026-12-02
 ---
 
@@ -167,7 +167,7 @@ metadata:
      --transcripts
    ```
 
-   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小，以及 `~/.claude/settings.json` 的 `autoMemoryEnabled`／`autoMemoryDirectory`。`AGY_MEMORY` 只數 AntiGravity 原生記憶的兩個位置有沒有東西：`~/.gemini/config/memory.txt` 的非空行數，以及 `~/.gemini/antigravity/knowledge/` 底下的檔數（不算 `.lock`），不印內容。`--transcripts` 另外讀本機的 Claude Code、Codex 與 AntiGravity session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過。AntiGravity 的對話存在 `~/.gemini/antigravity/conversations/*.db`（桌面）與 `~/.gemini/antigravity-cli/conversations/*.db`（CLI），是 sqlite 包 protobuf，腳本直接借用 `ai-level-check` 的 `scripts/collect.py` 讀法（2026-09 本機實測：步驟類型 14 是本人發言；有父對話參照的算子代理，不計入），不另寫一份；找不到 `ai-level-check` 時會印 `skipped: antigravity`，週報照實寫「沒讀到 AntiGravity」。
+   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`；`~/.claude/settings.json` 有設 `autoMemoryDirectory` 時，也掃那個資料夾，標成 `autoMemoryDirectory`，只認絕對路徑或 `~/` 開頭）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小（位元組照檔案實際大小算），以及 `autoMemoryEnabled`／`autoMemoryDirectory` 的設定值。`AGY_MEMORY` 只數 AntiGravity 原生記憶的兩個位置有沒有東西：`~/.gemini/config/memory.txt` 的非空行數，以及 `~/.gemini/antigravity/knowledge/` 底下的檔數（不算 `.lock`），不印內容。`--transcripts` 另外讀本機的 Claude Code、Codex 與 AntiGravity session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過。AntiGravity 的對話存在 `~/.gemini/antigravity/conversations/*.db`（桌面）與 `~/.gemini/antigravity-cli/conversations/*.db`（CLI），是 sqlite 包 protobuf，腳本直接借用 `ai-level-check` 的 `scripts/collect.py` 讀法（2026-09 本機實測：步驟類型 14 是本人發言；有父對話參照的算子代理，不計入），不另寫一份；找不到 `ai-level-check` 時會印 `skipped: antigravity`，週報照實寫「沒讀到 AntiGravity」。
 3. **補人看得到、腳本看不到的部分**：使用者這週重複糾正了什麼、哪個流程每次都要重講。先看 `TRANSCRIPTS` 列出的疑似糾正句，回到該 session 讀前後文確認真的是糾正，再歸類；沒有 `--transcripts` 或讀不到時寫「沒有資料」。週報裡只引幾個字，不貼整段對話。
 4. **誠實回報缺口**：先數「7 天裡有幾天真的留下紀錄」，缺的日子直接寫出來。**絕對不要用推測補滿沒有紀錄的日子。**
 5. **找出該沉澱的東西**，每條都要附證據（哪一天、哪個檔案、哪個 commit）：
@@ -199,7 +199,7 @@ metadata:
    - 有筆記的資料夾逐一讀過，判斷每則是跨專案偏好或踩坑（該進共享層），還是只對該專案有用（可以留，或移進該專案的 `000_Agent/memories/`）。
    - 該進共享層的，提案合併到 `{{SYNC_ROOT}}/memories/extensions/ad_hoc/notes/` 並在同層 `INDEX.md` 加一行；只有協作偏好才進 `MEMORY.md`。已經在共享層有同義內容的，提案刪除重複的那則。合併、刪除與要不要改 `autoMemoryEnabled`／`autoMemoryDirectory` 都會動到記憶路由，一律是待拍板，不自己做。
    - `AGY_MEMORY` 顯示 `memory.txt` 有行數或 `knowledge` 有檔案時，照上面同樣的方式讀過判斷，該進共享層的列成待拍板；兩處都是 `missing` 或 0 就寫「AntiGravity 原生記憶沒有內容」。
-   - `MEMORY.md` 標了「超過載入上限」：Claude Code 開場只讀前 200 行或 25KB，後面的條目等於不存在，提案精簡。
+   - `MEMORY.md` 標了「超過載入上限」：Claude Code 開場只讀前 200 行或 25KB，後面的條目等於不存在；標記會寫出從第幾行起讀不到，提案精簡或把那幾行之後的條目搬進個別筆記。標了「接近載入上限」（超過 160 行或 20KB）：還讀得到，但再加幾條就會被截掉，提案先整理。這兩個標記只看 Claude 自動記憶資料夾裡的 `MEMORY.md`，不套用到共享層的 `{{SYNC_ROOT}}/memories/MEMORY.md`。
 5. **既有的機器檢查**：`MEMORY.md` 是否仍只有協作偏好與指標、`knowledge/` 是否有檔案沒被索引、skill `description` 是否超過 100 字元、開工 checkpoint 的 `MCP_PARITY`／`CODEX_DUP`／`OVERRIDE`／`CODEX_DESKTOP` 是否都正常。
 
 ## 輸出格式
@@ -308,7 +308,8 @@ Usage:
 --trend        prints the previous row of an existing trend CSV, and the decisions and
                next-week items of the latest earlier report in the same folder, so the
                review can check what happened to them; it does not append.
-Always lists Claude Code's native auto-memory folders (~/.claude/projects/*/memory) that
+Always lists Claude Code's native auto-memory folders (~/.claude/projects/*/memory, plus
+the folder named by autoMemoryDirectory in ~/.claude/settings.json when set) that
 hold notes, since those stay outside the shared memory layer, and counts what sits in
 AntiGravity's native memory spots (~/.gemini/config/memory.txt and
 ~/.gemini/antigravity/knowledge/, lock files ignored). Counts only; nothing is read aloud.
@@ -456,34 +457,77 @@ def t0_lines(sync_root: Path) -> dict:
 
 
 AUTO_MEMORY_LINES, AUTO_MEMORY_BYTES = 200, 25_000  # Claude Code loads only this much of MEMORY.md
+# Early warning at 80% of the limit, so the index gets trimmed before entries start to vanish.
+AUTO_MEMORY_WARN_LINES, AUTO_MEMORY_WARN_BYTES = 160, 20_000
+
+
+def memory_index_status(data: bytes | str) -> dict:
+    """Size of a Claude auto-memory MEMORY.md against the load limit.
+
+    `first_unread_line` is the 1-based line Claude Code no longer reads at session start:
+    the 201st line, or the line that pushes the file past 25KB, whichever comes first.
+    Pass the file's raw bytes (`read_bytes`) so the byte count matches the file on disk;
+    decoding first would drop invalid bytes and miscount. Only meant for the auto-memory
+    index, not the shared `memories/MEMORY.md`.
+    """
+    raw = data.encode("utf-8") if isinstance(data, str) else data
+    lines = raw.splitlines(keepends=True)
+    size = len(raw)
+    first_unread = None
+    total = 0
+    for number, line in enumerate(lines, 1):
+        total += len(line)
+        if number > AUTO_MEMORY_LINES or total > AUTO_MEMORY_BYTES:
+            first_unread = number
+            break
+    truncated = first_unread is not None
+    return {
+        "index_lines": len(lines), "index_bytes": size,
+        "index_truncated": truncated,
+        "index_near_limit": not truncated and (len(lines) > AUTO_MEMORY_WARN_LINES
+                                               or size > AUTO_MEMORY_WARN_BYTES),
+        "index_first_unread_line": first_unread,
+    }
+
+
+def _memory_folder(mem: Path, label: str, since_date: dt.date) -> dict | None:
+    notes = [f for f in mem.glob("*.md") if f.name != "MEMORY.md"]
+    index = mem / "MEMORY.md"
+    if not notes and not index.is_file():
+        return None
+    data = index.read_bytes() if index.is_file() else b""
+    recent = [f.name for f in notes
+              if dt.date.fromtimestamp(f.stat().st_mtime) >= since_date]
+    return {"project": label, "notes": len(notes), "new_or_changed": recent, **memory_index_status(data)}
 
 
 def auto_memory(since_date: dt.date) -> dict:
     """Claude Code auto-memory folders that hold notes outside the shared memory layer."""
     out = {"settings": {}, "folders": []}
-    settings = Path.home() / ".claude" / "settings.json"
+    home = Path.home()
+    settings = home / ".claude" / "settings.json"
     try:
         data = json.loads(settings.read_text(encoding="utf-8"))
         out["settings"] = {k: data[k] for k in ("autoMemoryEnabled", "autoMemoryDirectory") if k in data}
     except (OSError, ValueError):
         pass
-    root = Path.home() / ".claude" / "projects"
-    if not root.is_dir():
-        return out
-    for mem in sorted(root.glob("*/memory")):
-        notes = [f for f in mem.glob("*.md") if f.name != "MEMORY.md"]
-        index = mem / "MEMORY.md"
-        if not notes and not index.is_file():
-            continue
-        text = index.read_text(encoding="utf-8", errors="ignore") if index.is_file() else ""
-        lines, size = len(text.splitlines()), len(text.encode("utf-8"))
-        recent = [f.name for f in notes
-                  if dt.date.fromtimestamp(f.stat().st_mtime) >= since_date]
-        out["folders"].append({
-            "project": mem.parent.name, "notes": len(notes), "new_or_changed": recent,
-            "index_lines": lines, "index_bytes": size,
-            "index_truncated": lines > AUTO_MEMORY_LINES or size > AUTO_MEMORY_BYTES,
-        })
+    seen: set[Path] = set()
+    root = home / ".claude" / "projects"
+    if root.is_dir():
+        for mem in sorted(root.glob("*/memory")):
+            seen.add(mem.resolve())
+            folder = _memory_folder(mem, mem.parent.name, since_date)
+            if folder:
+                out["folders"].append(folder)
+    # A custom autoMemoryDirectory moves the notes out of ~/.claude/projects; scan it as well.
+    custom = out["settings"].get("autoMemoryDirectory")
+    if isinstance(custom, str) and custom.strip():
+        mem = Path(custom.strip()).expanduser()
+        # Only absolute or ~ paths: a relative one has no agreed base, so it is not guessed.
+        if mem.is_absolute() and mem.is_dir() and mem.resolve() not in seen:
+            folder = _memory_folder(mem, "autoMemoryDirectory", since_date)
+            if folder:
+                out["folders"].append(folder)
     return out
 
 
@@ -493,9 +537,9 @@ def antigravity_memory(home: Path | None = None) -> dict:
     out = {}
     mem = home / ".gemini" / "config" / "memory.txt"
     if mem.is_file():
-        text = mem.read_text(encoding="utf-8", errors="ignore")
-        out["memory_txt"] = {"lines": len([l for l in text.splitlines() if l.strip()]),
-                             "bytes": len(text.encode("utf-8"))}
+        raw = mem.read_bytes()
+        out["memory_txt"] = {"lines": len([l for l in raw.splitlines() if l.strip()]),
+                             "bytes": len(raw)}
     else:
         out["memory_txt"] = None
     knowledge = home / ".gemini" / "antigravity" / "knowledge"
@@ -741,7 +785,13 @@ def main() -> int:
     shown = "  ".join(f"{k}={v}" for k, v in am["settings"].items()) or "settings=unset"
     print(f"AUTO_MEMORY folders={len(am['folders'])} {shown}  (Claude 原生自動記憶，在共享層外；合併是提案)")
     for f in am["folders"]:
-        flag = "  ! MEMORY.md 超過載入上限" if f["index_truncated"] else ""
+        if f["index_truncated"]:
+            flag = f"  ! MEMORY.md 超過載入上限，第 {f['index_first_unread_line']} 行起讀不到"
+        elif f["index_near_limit"]:
+            flag = (f"  ! MEMORY.md 接近載入上限（預警 {AUTO_MEMORY_WARN_LINES} 行／"
+                    f"{AUTO_MEMORY_WARN_BYTES // 1000}KB，上限 {AUTO_MEMORY_LINES} 行／{AUTO_MEMORY_BYTES // 1000}KB）")
+        else:
+            flag = ""
         print(f"  {f['project'][-60:]}: notes={f['notes']} new={len(f['new_or_changed'])} "
               f"index={f['index_lines']}L/{f['index_bytes']}B{flag}")
     agm = result["antigravity_memory"]
@@ -998,6 +1048,99 @@ class ReviewFindingsTest(unittest.TestCase):
             got = cws.skills_budget(Path(root))
         self.assertEqual(got["count"], 1)
         self.assertEqual(got["invalid"], ["bad"])
+
+
+class AutoMemoryLimitTest(unittest.TestCase):
+    """Claude 自動記憶 MEMORY.md 的預警與截斷行號；全用假家目錄。"""
+
+    def test_small_index_has_no_flag(self):
+        st = cws.memory_index_status("- a\n" * 160)
+        self.assertFalse(st["index_near_limit"])
+        self.assertFalse(st["index_truncated"])
+        self.assertIsNone(st["index_first_unread_line"])
+
+    def test_161_lines_is_near_limit(self):
+        st = cws.memory_index_status("- a\n" * 161)
+        self.assertTrue(st["index_near_limit"])
+        self.assertFalse(st["index_truncated"])
+
+    def test_over_20kb_is_near_limit(self):
+        st = cws.memory_index_status(("x" * 999 + "\n") * 21)
+        self.assertEqual(st["index_lines"], 21)
+        self.assertTrue(st["index_near_limit"])
+
+    def test_201_lines_reports_line_201(self):
+        st = cws.memory_index_status("- a\n" * 250)
+        self.assertTrue(st["index_truncated"])
+        self.assertFalse(st["index_near_limit"])
+        self.assertEqual(st["index_first_unread_line"], 201)
+
+    def test_byte_limit_reports_the_line_that_crosses_25kb(self):
+        # 每行 1000 bytes：前 25 行剛好 25,000 bytes 還讀得到，第 26 行起讀不到。
+        st = cws.memory_index_status(("x" * 999 + "\n") * 30)
+        self.assertTrue(st["index_truncated"])
+        self.assertEqual(st["index_first_unread_line"], 26)
+
+    def test_auto_memory_folder_and_printed_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            mem = home / ".claude" / "projects" / "-demo" / "memory"
+            mem.mkdir(parents=True)
+            (mem / "MEMORY.md").write_text("- a\n" * 170, encoding="utf-8")
+            with mock.patch.object(Path, "home", return_value=home):
+                out = cws.auto_memory(dt.date.today())
+            folder = out["folders"][0]
+            self.assertTrue(folder["index_near_limit"])
+            self.assertEqual(folder["index_lines"], 170)
+
+    def test_bytes_counted_from_disk_not_decoded_text(self):
+        # CRLF 與無效 UTF-8 位元組都要照檔案實際大小算。
+        raw = b"- a\r\n- \xff\xfe\r\n"
+        st = cws.memory_index_status(raw)
+        self.assertEqual(st["index_bytes"], len(raw))
+        self.assertEqual(st["index_lines"], 2)
+
+    def test_custom_auto_memory_directory_is_scanned(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".claude").mkdir()
+            custom = home / "elsewhere" / "mem"
+            custom.mkdir(parents=True)
+            (custom / "note.md").write_text("x\n", encoding="utf-8")
+            (custom / "MEMORY.md").write_bytes(b"- note\r\n")
+            (home / ".claude" / "settings.json").write_text(
+                '{"autoMemoryDirectory": "~/elsewhere/mem"}', encoding="utf-8")
+            with mock.patch.object(Path, "home", return_value=home), \
+                    mock.patch.dict(os.environ, {"HOME": str(home)}):
+                out = cws.auto_memory(dt.date.today())
+            self.assertEqual(len(out["folders"]), 1)
+            folder = out["folders"][0]
+            self.assertEqual(folder["project"], "autoMemoryDirectory")
+            self.assertEqual(folder["notes"], 1)
+            self.assertEqual(folder["index_bytes"], 8)
+
+    def test_custom_directory_inside_projects_not_double_counted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            mem = home / ".claude" / "projects" / "-demo" / "memory"
+            mem.mkdir(parents=True)
+            (mem / "MEMORY.md").write_text("- a\n", encoding="utf-8")
+            (home / ".claude" / "settings.json").write_text(
+                '{"autoMemoryDirectory": "%s"}' % mem, encoding="utf-8")
+            with mock.patch.object(Path, "home", return_value=home):
+                out = cws.auto_memory(dt.date.today())
+            self.assertEqual(len(out["folders"]), 1)
+
+
+class AntigravityMemoryBytesTest(unittest.TestCase):
+    def test_memory_txt_bytes_match_disk(self):
+        with tempfile.TemporaryDirectory() as home:
+            h = Path(home)
+            (h / ".gemini" / "config").mkdir(parents=True)
+            raw = b"pref\r\n\xff\n"
+            (h / ".gemini" / "config" / "memory.txt").write_bytes(raw)
+            got = cws.antigravity_memory(h)["memory_txt"]
+            self.assertEqual(got, {"lines": 2, "bytes": len(raw)})
 
 
 if __name__ == "__main__":

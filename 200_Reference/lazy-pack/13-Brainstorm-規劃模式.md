@@ -250,7 +250,7 @@ name: brainstorm
 description: "觸發：brainstorm、$brainstorm、規劃模式、用 RDQ、需求訪談、先訪談我、先想清楚再動手。先選 Quick 或 RDQ 再實作。"
 metadata:
   short-description: 先選 Quick 或 RDQ，再確認需求與計劃
-  version: "0.3.1"
+  version: "0.3.2"
 ---
 
 # Brainstorm：Quick／RDQ 規劃模式
@@ -492,7 +492,7 @@ RDQ 原始來源中的 `lesson` 教材領域已移除，替換為 `mechanical` �
 - Shared steps: 三個 Agent 共用相同的 Quick／RDQ 選擇題、硬性閘門、RDQ 四象限、機構工程題庫、規格卡、計劃格式與驗收標準。
 - 判斷執行環境: 目前是哪個 Agent、是否在規劃模式，依系統訊息與這次對話實際可用的工具判斷；不以專案裡有沒有 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 或某個技能資料夾來推論，因為三個 Agent 共用同一份專案檔。
 - Q6.5 接手者檢查: Claude 用 Agent／Task 工具開新子代理；Codex 與 AntiGravity 有原生子代理或可用 `claude -p`／`codex exec`／`agy -p` 非互動互調時用之，只帶計劃本文與檢查提示；都不可用時照 Q6.5 第 4 步自己讀。三者的分堆方式與一輪提問上限相同。
-- Codex adapter: 有結構化提問 UI 時可用；沒有時使用純文字編號選項。訪談與計劃在規劃模式進行、不寫檔；確認閘門依 Q7 交給「是，執行此計劃」按鈕，執行端先讀交接紀錄。`agents/openai.yaml` 只提供 Codex／ChatGPT UI metadata，不改變共用流程。
+- Codex adapter: 有結構化提問 UI 時可用；沒有時使用純文字編號選項。訪談與計劃在規劃模式進行、不寫檔。Codex 不在規劃模式時，提醒使用者一次怎麼切到規劃模式（用 Codex 的模式切換；確切操作以當下介面為準），不重複催；使用者不切也可以繼續訪談，但在使用者確認計劃之前不寫任何檔。確認閘門依 Q7 交給「是，執行此計劃」按鈕，執行端先讀交接紀錄。`agents/openai.yaml` 只提供 Codex／ChatGPT UI metadata，不改變共用流程。
 - Claude adapter: 可使用原生結構化單選／多選提問能力；不可把該工具名稱寫成共用流程的必要依賴。使用 Claude Code 規劃模式且使用者選了會清除上下文的核准選項時，同樣先照交接紀錄重讀原檔。專案狀態以 `AGENTS.md` 與薄 `CLAUDE.md` adapter 為準。
 - AntiGravity adapter: 使用可用的原生選項介面；沒有時使用相同的純文字編號格式。專案狀態以 `AGENTS.md` 與 `GEMINI.md` 入口為準。
 - 視覺輔助: 三個 Agent 共用 `scripts/visual_companion.py`；Claude 直接 `start`（自己丟到背景），Codex 與 AntiGravity 遇到背景行程被回收時改用 `start --foreground` 搭配可長駐的終端機或背景執行機制；都不行就退回文字草圖。細節見 `references/visual-companion.md`〈三個 Agent 怎麼開〉。

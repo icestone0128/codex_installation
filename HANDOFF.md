@@ -44,7 +44,7 @@
 
 ## Next action
 
-- **12-02 外部教材週三深度核對的提案（等 Arry 決定）**：補封鎖規則變體、移除 Codex `perl -0pi -e` 整類放行（兩項 A 級）、AntiGravity 危險指令 hook、secret 第二道鎖、排程撞期等 13 項：`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
+- **12-02 外部教材深度核對**：A／B 級已全修（Arry 07:07 指示）；剩 `.system (1)` 衝突副本、兩條 readmoo 放行、core-rules 小改三件等 Arry：`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
 - **12-01 mathruffian 後續（要實機或環境）**：iPad／iPhone 實機觸控檢查 math-practice-kit 範本；第一個用 Supabase 的專案上 GitHub 後看 RLS CI 範本實跑結果再定案（本機沒有 Docker）；netlify CLI 草稿部署扣不扣點等下次真的部署時看用量頁。
 - **mathruffian 上游待 Arry 同意（12-01）**：data-review-bridge 的 Colab 端到端重測要花運算單元，同意才跑。上游 issue 12-01 Arry 決定不送（草稿留在本機 drafts 備查）。
 - **11-30 mathruffian 上游追蹤的提案（等 Arry 決定）**：③ AntiGravity App 授權入口（`Customizations → Installed → MCP Servers → Authenticate`）與 `agy mcp add`（`serverUrl`）已實測，僅剩從 UI `Add MCP Server (+)` 按鈕安裝時實際寫入的鍵名（`serverUrl` 或 `httpUrl`）未測；④ Codex 現在設定 14 個 MCP（含剛加的 `supabase`），超過〈新增 MCP 前的檢查清單〉的日常 12 個，其中 `cloudflare-api`、`netlify`、`firebase` 都有 CLI（Item 46 的 Cloudflare MCP 也是全域安裝），要不要改成停用或只在用到的專案啟用。已處理：Supabase CLI 使用統計已關閉（11-30，Arry 決定）；uv cache 照 Item 34 維持預設位置（11-30 Arry 確認），Items 02、12 的安裝器不再改到 `python-tools/.uv-cache`（11-30）；Supabase hosted MCP 以唯讀、使用者層級加在三個 Agent，實際執行仍 CLI／API 優先；`ntcu-codex-workshop-video` 已移出追蹤清單；Cloudflare 判讀已做成 `check_wrangler_auth.py`。報告在 `100_Todo/drafts/上游深度核對/20261130-mathruffian/`。
