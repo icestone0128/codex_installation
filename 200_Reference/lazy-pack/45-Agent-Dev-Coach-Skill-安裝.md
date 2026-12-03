@@ -761,7 +761,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/05-review.md" <<'AGENT_LA
 ## 進關前先對一次
 
 - 先定下 **fixed point**：要拿哪個基準來比（main、某個 commit、某個 tag）；學員沒講就問。
-- 確認基準真的存在、diff 也不是空的，才開始審。
+- 確認基準真的存在、而且有東西可審（已追蹤檔的差異或還沒追蹤的新檔，至少一項），才開始審；做法見文末〈這關結束時〉。
 - 兩條軸**分開審、分開報**：
   - **Standards 軸**：程式的寫法合不合規範（repo 有規範文件就照文件，沒有就用下面的 smell 基線）。
   - **Spec 軸**：程式做的是不是規格書要的東西（少做了什麼、多做了什麼、做錯了什麼）。
@@ -799,8 +799,8 @@ repo 有自己的規範時以 repo 為準；工具已經自動擋掉的項目就
 
 ## 這關結束時
 
-- 用 `git rev-parse` 確認基準存在；用 `git diff <fixed-point>...HEAD`（三個點）取得 diff，用 `git log <fixed-point>..HEAD --oneline` 列出這段的 commit。
-- **同時派出兩個子代理（subagent）**：Standards 軸拿到完整的 diff 指令和上面整份 smell 基線；Spec 軸拿到 diff 指令和 `.agent-flow/spec.json` 的內容。兩邊的回報都限 400 字以內。
+- 用 `git rev-parse --verify '<fixed-point>^{commit}'` 確認基準存在。要審的變更用兩條指令取得：`git diff --merge-base <fixed-point>`（從分岔點到目前工作目錄，已 commit、已 staged、還沒 staged 的都在內），加上 `git ls-files --others --exclude-standard`（還沒被 Git 追蹤的新檔，第一條看不到）。兩條都是空的就停在這裡，不派子代理。用 `git log <fixed-point>..HEAD --oneline` 列出這段的 commit；工作全部還沒 commit 時它是空的，不算錯。
+- **同時派出兩個子代理（subagent）**：Standards 軸拿到上面兩條變更指令和整份 smell 基線；Spec 軸拿到同樣兩條指令和 `.agent-flow/spec.json` 的內容。兩邊的回報都限 400 字以內。
   - **Codex adapter**：用 `invoke_subagent` 派兩個唯讀子代理。
   - **Claude adapter**：用 `Agent` 工具派兩個子代理（`Explore` 或 `general-purpose`），要放在同一則訊息裡送出才會平行執行。
   - **AntiGravity adapter**：看當前版本有沒有子代理或平行任務能力；沒有對等能力，就照下一條備案。

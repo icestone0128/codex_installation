@@ -4,7 +4,7 @@
 >
 > 上游來源：`mattpocock/skills`
 >
-> 整合基線：`6f7f7831a625f040a8e06a0e7954826b87ce775a`（2026-11-25）
+> 整合基線：`58af1d77d729302e277e034758973e42561a63f8`（2026-12-03）
 >
 > 授權：MIT；原始授權文字已包含在 `engineering-methods` package
 >
@@ -53,9 +53,9 @@ skill 保留上游 ID，方便追蹤更新。
 
 ## 未直接安裝的上游項目
 
-本套件的 manifest 追蹤上游全部 39 個 skill 目錄，但下列 12 個不進正式套件（上游的 `deprecated/` 目錄只剩一份說明此分類已清空的 README，`personal/` 目錄已移除）：
+本套件的 manifest 追蹤上游全部 40 個 skill 目錄，但下列 13 個不進正式套件（上游的 `deprecated/` 目錄只剩一份說明此分類已清空的 README，`personal/` 目錄已移除）：
 
-- `in-progress/` 8 個（`chief-of-staff`、`claude-handoff`、`loop-me`、`setup-ts-deep-modules`、`software-factory`、`writing-beats`、`writing-fragments`、`writing-shape`）：尚未穩定，不加入全域觸發面。
+- `in-progress/` 9 個（`chief-of-staff`、`claude-handoff`、`loop-me`、`perfect-docs`、`setup-ts-deep-modules`、`software-factory`、`writing-beats`、`writing-fragments`、`writing-shape`）：尚未穩定，不加入全域觸發面。
 - `misc/` 4 個（`git-guardrails-claude-code`、`migrate-to-shoehorn`、`scaffold-exercises`、`setup-pre-commit`）：不屬於本工程方法核心或為單一工具專屬腳本。
 
 完整來源路徑、安裝映射與排除理由位於：
@@ -175,7 +175,7 @@ name: engineering-methods
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/ask-matt/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when asking which engineering workflow fits or planning a large, foggy effort."
 ---
@@ -200,7 +200,9 @@ User-invoked skills remain explicit even when this router recommends them.
    while `$domain-modeling` keeps `GLOSSARY.md` (or legacy `CONTEXT.md`) and
    durable ADRs current. Without a codebase, use `$grill-me`.
 2. If a design question needs runnable evidence, create a bounded `$prototype`.
-   Use `$handoff` when the investigation should continue in a fresh task.
+   When the prototype runs in another folder or a separate session, carry the
+   question there with `$handoff` and bring the findings back the same way;
+   a prototype kept next to the module it serves can stay in this session.
 3. For a multi-session build, run `$to-spec`, then `$to-tickets`. Then either
    start one fresh `$implement` run per unblocked ticket, or run
    `$implement-spec` to work the whole ticket frontier on one integration
@@ -210,7 +212,9 @@ User-invoked skills remain explicit even when this router recommends them.
    with `$code-review`. Use `$pr` when asked to shape a pull request body. Git
    commit, push, or PR publication remains a user-authorized action.
 6. After a rough session, run `$retro` to improve the coding agent's
-   environment (`AGENTS.md`, navigation pointers, and mechanical checks).
+   environment (`AGENTS.md`, navigation pointers, and mechanical checks). Run
+   it inside the session it reviews, before clearing; once that session is
+   cleared, point `$retro` at the session's saved log instead.
 
 Keep the discovery, grilling, specification, and ticket split in one coherent
 context when practical. At a logical phase boundary, consult
@@ -221,14 +225,21 @@ context pressure erase unrecorded decisions.
 ## On-ramps
 
 - Incoming bugs or requests: `$triage`, then `$implement` only after the request
-  is agent-ready.
+  is agent-ready. Triage is for raw items that arrived from someone else;
+  tickets produced by `$to-tickets` are agent-ready already and skip it.
 - A hard failure or regression: `$diagnosing-bugs`. Build a tight red signal
   before theorizing. Implement the fix only when the user asked for a fix.
+  After the fix lands, `$retro` in the same session asks what would have
+  caught the bug earlier; if the answer is that no good test seam exists,
+  take that to `$improve-codebase-architecture`.
 - A large effort whose route is still foggy: `$wayfinder`. It resolves decision
   tickets and hands the result to `$to-spec`; it does not build by default.
+  Reserve it for work too big for one session, not a feature whose scope is
+  already clear. Skip `$to-spec` and go straight to `$implement` only when the
+  map shows the effort was small after all.
 - Architecture friction: `$improve-codebase-architecture`. It surveys
-  deepening opportunities, then hands the chosen candidate to
-  `$grill-with-docs`.
+  deepening opportunities and tells the user which skill to run next
+  (usually `$grill-with-docs`); the user starts it.
 
 ## Vocabulary and standalone skills
 
@@ -358,9 +369,38 @@ Treat **~150k tokens of context** as the rough edge of the **smart zone**: past 
 | --- | --- | --- | --- |
 | **Continue in the same session** | Full transcript + every file read (primary sources) | Nothing; context grows toward the ~150k ceiling | You're well inside the smart zone and the next phase benefits from the grilling nuances that never make it into a summary (`$grill-with-docs` -> `$to-spec` -> `$to-tickets`). |
 | **Fresh session (`/clear` / new chat)** | Only what was written to disk or the issue tracker (secondary sources) | The whole conversation and every unread nuance | The phase just produced a self-contained artifact designed for a cold reader: a spec on the tracker, or a `ready-for-agent` ticket waiting for `$implement`. |
-| **`$handoff` then fresh session** | A tailored secondary source pointing at the real files, commits, and open questions | Raw transcript noise, dead ends, large tool outputs | You're mid-thought (approaching ~150k, or ending a `$prototype` / `$diagnosing-bugs` excursion) and no formal spec or ticket captures where you've got to yet. |
+| **`$handoff` then fresh session** | A tailored secondary source pointing at the real files, commits, and open questions | Raw transcript noise, dead ends, large tool outputs | The work has to travel: to another Agent (for example Claude to Codex), another directory or repo (a `$prototype` folder is the common case), or a colleague; or you want to split off a side task found mid-phase without derailing the current one. If nothing travels, this is not the tool. |
 | **Subagent** | Your main session stays clean; the subagent gets a fresh window and returns a short report | The subagent's own primary-source legwork (you only see its summary) | A step is self-contained and read-heavy (`$research`, `$code-review`'s two axes, codebase exploration, or `$implement-spec`'s per-ticket implementers) and its working shouldn't bloat the main thread. |
-| **`/compact`** | A lossy, model-written summary of the whole conversation | Exact wording, file contents, subtle constraints the compressor didn't know were load-bearing | Last resort when you're mid-phase, near ~150k, and haven't reached a clean boundary yet. At a real phase boundary, prefer `$to-spec`, `$to-tickets`, or `$handoff` — you control what survives. |
+| **`/compact`** (or the Agent's own context compression) | A lossy, model-written summary of the whole conversation | Exact wording, file contents, subtle constraints the compressor didn't know were load-bearing | You are at a boundary, the context still matters, you stay in the same Agent and directory, and you need to keep steering. Say what comes next when you compact (for example "next we QA the import flow") so the summary keeps it. It is where the questions below usually end up, not the first thing to try. |
+
+## Deciding at a boundary
+
+Only decide at a boundary, the moment you would say "that part is done". In
+the middle of a phase there is nothing to choose: keep going, or hand the
+remaining self-contained pieces to subagents. Compressing context mid-phase
+tends to lose the thread of the work in progress.
+
+At the boundary, ask these in order and stop at the first yes:
+
+1. **Can you just continue?** Yes when the next phase wants this one verbatim
+   (grilling into implementation is the usual case) or when it still fits
+   comfortably inside the ~150k smart zone. Staying put throws nothing away,
+   which is why this question comes first.
+2. **Is everything here disposable for what comes next?** Then clear. It is
+   the cheapest move, and the cleared session can still be resumed. Getting it
+   wrong cannot be undone, though: the reasons behind what you built are not
+   recoverable from the diff.
+3. **Does the work have to travel?** Only then `$handoff` (see its row above).
+4. **Can the next task run unattended?** If it is tightly scoped and needs no
+   steering, give it to a subagent and leave this session as it is; an
+   automated review of a diff is the typical example.
+5. **Otherwise, compress.** Relevant context, same Agent, same directory, and
+   you need to stay involved: compact with a note about what comes next. A
+   fresh session that trusts a summary which flattened a key decision is the
+   failure to watch for.
+
+These are judgement calls; the same boundary can reasonably go either way.
+What matters is asking the questions in this order, at the boundary.
 
 ## Along the main flow
 
@@ -438,7 +478,7 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/integration-map.md" <
 # Upstream Integration Map
 
 Source repository: `https://github.com/mattpocock/skills`
-Baseline commit: `6f7f7831a625f040a8e06a0e7954826b87ce775a` (`2026-11-25`)
+Baseline commit: `58af1d77d729302e277e034758973e42561a63f8` (`2026-12-03`)
 License: MIT, Copyright (c) 2026 Matt Pocock
 
 ## Installed Suite
@@ -448,15 +488,15 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 
 | Local skill | Upstream path | Category | Invocation | Local adaptation summary |
 | :--- | :--- | :--- | :--- | :--- |
-| `engineering-methods` | `skills/engineering/ask-matt` | engineering | user | Renamed to a neutral router; includes `PHASE-BOUNDARIES.md`, upstream checker, suite verifier, and update workflow. |
-| `setup-engineering-methods` | `skills/engineering/setup-matt-pocock-skills` | engineering | user | Renamed; configures `AGENTS.md` and `docs/agents/*` (`GLOSSARY.md` + `CONTEXT.md` fallback) while keeping `CLAUDE.md` as `@AGENTS.md`. |
-| `code-review` | `skills/engineering/code-review` | engineering | model | Uses two independent review contexts (`CODING_STANDARDS.md`/`CONTRIBUTING.md` + Fowler smells vs Spec), parallel when supported or serial fallback. |
+| `engineering-methods` | `skills/engineering/ask-matt` | engineering | user | Renamed to a neutral router; includes `PHASE-BOUNDARIES.md` (with upstream's ordered five-question decision at a phase boundary: continue, clear, hand off only when the work travels, delegate, compact last), upstream checker, suite verifier, and update workflow. |
+| `setup-engineering-methods` | `skills/engineering/setup-matt-pocock-skills` | engineering | user | Renamed; configures `AGENTS.md` and `docs/agents/*` (`GLOSSARY.md` + `CONTEXT.md` fallback) while keeping `CLAUDE.md` as `@AGENTS.md`. GitHub frontier queries read the map's `sub_issues` endpoint and filter open, unassigned, unblocked children (`issue_dependencies_summary.blocked_by`); on GitLab the issue-tracker summary points MR descriptions at `$pr`. |
+| `code-review` | `skills/engineering/code-review` | engineering | model | Uses two independent review contexts (`CODING_STANDARDS.md`/`CONTRIBUTING.md` + Fowler smells vs Spec), parallel when supported or serial fallback. The change set is `git diff --merge-base <fixed-point>` together with the new files Git does not track yet (listed by `git ls-files --others --exclude-standard`), which brings uncommitted work into the review; an empty diff with only new files still counts as reviewable. |
 | `codebase-design` | `skills/engineering/codebase-design` | engineering | model | Moves `DEEPENING.md` and `DESIGN-IT-TWICE.md` under `references/`; uses `GLOSSARY.md` (`CONTEXT.md` fallback). |
 | `diagnosing-bugs` | `skills/engineering/diagnosing-bugs` | engineering | model | Adds secret redaction rules, mutation diff proof, and separates diagnosis-only requests from authorized fixes. |
-| `domain-modeling` | `skills/engineering/domain-modeling` | engineering | model | Moves `ADR-FORMAT.md` and `GLOSSARY-FORMAT.md` under `references/`; supports `GLOSSARY.md` / `GLOSSARY-MAP.md` and legacy `CONTEXT.md`. |
+| `domain-modeling` | `skills/engineering/domain-modeling` | engineering | model | Moves `ADR-FORMAT.md` and `GLOSSARY-FORMAT.md` under `references/`; supports `GLOSSARY.md` / `GLOSSARY-MAP.md` and legacy `CONTEXT.md`. ADRs carry no Status field; when the code moves on, a new ADR records the old approach under Considered Options and the old ADR is removed only after the user approves the list (`git rm`, or the trash for an untracked file). |
 | `grill-with-docs` | `skills/engineering/grill-with-docs` | engineering | user | Composes `$grilling` and `$domain-modeling` while respecting project `AGENTS.md`. |
-| `implement` | `skills/engineering/implement` | engineering | user | Fetches ticket title first when passed a reference; gates branch, commit, push, PR, and issue-close actions on explicit user authorization. |
-| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, `$implement` (which drives `$tdd`) instead of calling `$tdd` directly, local commits under the project's commit rules (with an uncommitted serial path when the user wants no commits), research notes outside the repo, no forced resets or branch deletions (`git worktree remove` and `git branch -d` only), and separate authorization for tracker updates, pushes and PR changes. |
+| `implement` | `skills/engineering/implement` | engineering | user | Fetches ticket title first when passed a reference; gates branch, commit, push, PR, and issue-close actions on explicit user authorization. When committing is authorized it commits first, then runs `$code-review`, and puts fixes in a new commit; otherwise it reviews the uncommitted work. |
+| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, `$implement` (which drives `$tdd`) instead of calling `$tdd` directly, local commits under the project's commit rules (with an uncommitted serial path when the user wants no commits), research notes outside the repo, no forced resets or branch deletions (`git worktree remove` and `git branch -d` only), and separate authorization for tracker updates, pushes and PR changes. When a draft PR exists, the two review reports are posted on it (shown to the user and stripped of secrets first) before it is marked ready. |
 | `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. |
 | `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. |
 | `prototype` | `skills/engineering/prototype` | engineering | model | Moves `LOGIC.md` (single-file HTML state prototype) and `UI.md` under `references/`; gates throwaway branch/commit creation. |
@@ -464,15 +504,15 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. Follows upstream's method: read the session's primary sources (adapter paths for all three agents), check the repo's existing guardrails first, push mechanical rules into checks, look for hidden dependencies between files, reviewer rules to remove or clarify and `AGENTS.md` instructions that belong in standards or checks, and present candidates most severe first. Codex sessions stored as `.jsonl.zst` are read through `zstd -dc`. Local addition: each candidate carries one recommended fix, and only the ones the user approves are applied, with backup and diff for rule-file edits. |
 | `tdd` | `skills/engineering/tdd` | engineering | model | Moves `tests.md` and `mocking.md` under `references/`; notes what each proposed seam catches and misses. |
 | `to-spec` | `skills/engineering/to-spec` | engineering | user | Routes setup to `$setup-engineering-methods`; confirms external tracker write targets. |
-| `to-tickets` | `skills/engineering/to-tickets` | engineering | user | Supports native sub-issue / blocking edges and local Markdown fallback; confirms external tracker batch writes. |
+| `to-tickets` | `skills/engineering/to-tickets` | engineering | user | Supports native sub-issue / blocking edges and local Markdown fallback; confirms external tracker batch writes. The ticket's Parent section is optional and names the parent issue's title with its reference. |
 | `triage` | `skills/engineering/triage` | engineering | user | Moves `AGENT-BRIEF.md` and `OUT-OF-SCOPE.md` under `references/`; confirms external tracker mutations. |
 | `wayfinder` | `skills/engineering/wayfinder` | engineering | user | Keeps `wayfinder:<type>` labels separate from triage labels, wires real IDs in a second pass, and gates branch/PR writes. |
 | `wizard` | `skills/engineering/wizard` | engineering | model | Moves `template.sh` under `scripts/template.sh`; generates interactive bash setup/migration wizards and gates repo commits. Local adaptation: the template library adds `write_secret_file`, so secrets go to the local secrets folder instead of a project `.env`. |
 | `grill-me` | `skills/productivity/grill-me` | productivity | user | Stateless wrapper around `$grilling`. |
 | `grilling` | `skills/productivity/grilling` | productivity | model | Round-based frontier interviewing along the decision tree with "yes"-ready recommendations; never builds without confirmation. |
-| `handoff` | `skills/productivity/handoff` | productivity | user | Writes temporary task handoffs to `$TMPDIR`/`/tmp` without touching root `HANDOFF.md`. |
+| `handoff` | `skills/productivity/handoff` | productivity | user | Writes temporary task handoffs to `$TMPDIR`/`/tmp`; never creates, edits or overwrites root `HANDOFF.md` (owned by `$shutdown-sync`), points to `$shutdown-sync` when the work must cross devices, offers `100_Todo/drafts/` for keeping, and scans the file for secret patterns before reporting. |
 | `teach` | `skills/productivity/teach` | productivity | user | Moves `*-FORMAT.md` files under `references/`; randomizes quiz answer positions and verifies generated HTML. |
-| `to-questionnaire` | `skills/productivity/to-questionnaire` | productivity | user | Grills the send (recipient and decision gap) and writes `to-questionnaire-<slug>.md`. |
+| `to-questionnaire` | `skills/productivity/to-questionnaire` | productivity | user | Grills the send (recipient and decision gap) and writes `to-questionnaire-<slug>.md` (under `100_Todo/drafts/<slug>/` when that folder exists; asks before replacing an existing file); never sends or shares it. |
 | `wait-what` | `skills/productivity/wait-what` | productivity | user | Re-pitches the last message with context in ASD-STE100 Simplified Technical English using `GLOSSARY.md`. |
 | `writing-for-agents` | `skills/productivity/writing-for-agents` | productivity | user | Replaces `writing-great-skills`; moves `SKILL-MECHANICS.md` under `references/` and stays user-invoked alongside `$codex-skill-creator`. |
 
@@ -488,7 +528,7 @@ The three retired items are listed under `retired` in `upstream-manifest.json`. 
 
 - `skills/deprecated/`: the folder still exists upstream but only holds a README saying it is empty; retired skills are now deleted, and the change that removes one names its replacement.
 - `skills/personal/`: removed upstream (`edit-article` and `obsidian-vault` were deleted).
-- `skills/in-progress/`: `chief-of-staff`, `claude-handoff`, `loop-me`, `setup-ts-deep-modules`, `software-factory`, `writing-beats`, `writing-fragments`, `writing-shape`. Upstream marks this directory as unstable work in progress (`wizard` and `to-questionnaire` graduated into the stable suite).
+- `skills/in-progress/`: `chief-of-staff`, `claude-handoff`, `loop-me`, `perfect-docs`, `setup-ts-deep-modules`, `software-factory`, `writing-beats`, `writing-fragments`, `writing-shape`. Upstream marks this directory as unstable work in progress (`wizard` and `to-questionnaire` graduated into the stable suite).
 - `skills/misc/`: `git-guardrails-claude-code`, `migrate-to-shoehorn`, `scaffold-exercises`, `setup-pre-commit`. Upstream describes these as tools it keeps but rarely uses and does not promote.
 
 ## Relationship To Existing Skills
@@ -636,7 +676,7 @@ The Engineering Methods suite adapts material from:
 
 - Project: `mattpocock/skills`
 - URL: `https://github.com/mattpocock/skills`
-- Baseline commit: `6f7f7831a625f040a8e06a0e7954826b87ce775a` (see `upstream-manifest.json`, which is authoritative)
+- Baseline commit: `58af1d77d729302e277e034758973e42561a63f8` (see `upstream-manifest.json`, which is authoritative)
 - Copyright: Copyright (c) 2026 Matt Pocock
 - License: MIT
 
@@ -673,62 +713,302 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/upstream-manifest.jso
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
     "branch": "main",
-    "baseline_sha": "6f7f7831a625f040a8e06a0e7954826b87ce775a",
-    "baseline_date": "2026-11-25",
-    "checked_date": "2026-11-27",
+    "baseline_sha": "58af1d77d729302e277e034758973e42561a63f8",
+    "baseline_date": "2026-12-03",
+    "checked_date": "2026-12-04",
     "license": "MIT"
   },
   "suite": {
     "lazy_pack_item": 40,
     "stable_source_count": 27,
     "installed_target_count": 27,
-    "tracked_not_installed_count": 12
+    "tracked_not_installed_count": 13
   },
   "skills": [
-    {"source": "skills/engineering/ask-matt", "target": "engineering-methods", "category": "engineering", "status": "adapted-renamed", "invocation": "explicit"},
-    {"source": "skills/engineering/code-review", "target": "code-review", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
-    {"source": "skills/engineering/codebase-design", "target": "codebase-design", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
-    {"source": "skills/engineering/diagnosing-bugs", "target": "diagnosing-bugs", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
-    {"source": "skills/engineering/domain-modeling", "target": "domain-modeling", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
-    {"source": "skills/engineering/grill-with-docs", "target": "grill-with-docs", "category": "engineering", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/engineering/implement", "target": "implement", "category": "engineering", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/engineering/implement-spec", "target": "implement-spec", "category": "engineering", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/engineering/improve-codebase-architecture", "target": "improve-codebase-architecture", "category": "engineering", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/engineering/pr", "target": "pr", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
-    {"source": "skills/engineering/prototype", "target": "prototype", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
-    {"source": "skills/engineering/research", "target": "research", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
-    {"source": "skills/engineering/retro", "target": "retro", "category": "engineering", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/engineering/setup-matt-pocock-skills", "target": "setup-engineering-methods", "category": "engineering", "status": "adapted-renamed", "invocation": "explicit"},
-    {"source": "skills/engineering/tdd", "target": "tdd", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
-    {"source": "skills/engineering/to-spec", "target": "to-spec", "category": "engineering", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/engineering/to-tickets", "target": "to-tickets", "category": "engineering", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/engineering/triage", "target": "triage", "category": "engineering", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/engineering/wayfinder", "target": "wayfinder", "category": "engineering", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/engineering/wizard", "target": "wizard", "category": "engineering", "status": "adapted", "invocation": "model-or-explicit"},
-    {"source": "skills/productivity/grill-me", "target": "grill-me", "category": "productivity", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/productivity/grilling", "target": "grilling", "category": "productivity", "status": "adapted", "invocation": "model-or-explicit"},
-    {"source": "skills/productivity/handoff", "target": "handoff", "category": "productivity", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/productivity/teach", "target": "teach", "category": "productivity", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/productivity/to-questionnaire", "target": "to-questionnaire", "category": "productivity", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/productivity/wait-what", "target": "wait-what", "category": "productivity", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/productivity/writing-for-agents", "target": "writing-for-agents", "category": "productivity", "status": "adapted", "invocation": "explicit"},
-    {"source": "skills/in-progress/chief-of-staff", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
-    {"source": "skills/in-progress/claude-handoff", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
-    {"source": "skills/in-progress/loop-me", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
-    {"source": "skills/in-progress/setup-ts-deep-modules", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
-    {"source": "skills/in-progress/software-factory", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
-    {"source": "skills/in-progress/writing-beats", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
-    {"source": "skills/in-progress/writing-fragments", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
-    {"source": "skills/in-progress/writing-shape", "target": null, "category": "in-progress", "status": "tracked-not-installed"},
-    {"source": "skills/misc/git-guardrails-claude-code", "target": null, "category": "misc", "status": "tracked-not-installed"},
-    {"source": "skills/misc/migrate-to-shoehorn", "target": null, "category": "misc", "status": "tracked-not-installed"},
-    {"source": "skills/misc/scaffold-exercises", "target": null, "category": "misc", "status": "tracked-not-installed"},
-    {"source": "skills/misc/setup-pre-commit", "target": null, "category": "misc", "status": "tracked-not-installed"}
+    {
+      "source": "skills/engineering/ask-matt",
+      "target": "engineering-methods",
+      "category": "engineering",
+      "status": "adapted-renamed",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/engineering/code-review",
+      "target": "code-review",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "model-or-explicit"
+    },
+    {
+      "source": "skills/engineering/codebase-design",
+      "target": "codebase-design",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "model-or-explicit"
+    },
+    {
+      "source": "skills/engineering/diagnosing-bugs",
+      "target": "diagnosing-bugs",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "model-or-explicit"
+    },
+    {
+      "source": "skills/engineering/domain-modeling",
+      "target": "domain-modeling",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "model-or-explicit"
+    },
+    {
+      "source": "skills/engineering/grill-with-docs",
+      "target": "grill-with-docs",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/engineering/implement",
+      "target": "implement",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/engineering/implement-spec",
+      "target": "implement-spec",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/engineering/improve-codebase-architecture",
+      "target": "improve-codebase-architecture",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/engineering/pr",
+      "target": "pr",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "model-or-explicit"
+    },
+    {
+      "source": "skills/engineering/prototype",
+      "target": "prototype",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "model-or-explicit"
+    },
+    {
+      "source": "skills/engineering/research",
+      "target": "research",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "model-or-explicit"
+    },
+    {
+      "source": "skills/engineering/retro",
+      "target": "retro",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/engineering/setup-matt-pocock-skills",
+      "target": "setup-engineering-methods",
+      "category": "engineering",
+      "status": "adapted-renamed",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/engineering/tdd",
+      "target": "tdd",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "model-or-explicit"
+    },
+    {
+      "source": "skills/engineering/to-spec",
+      "target": "to-spec",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/engineering/to-tickets",
+      "target": "to-tickets",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/engineering/triage",
+      "target": "triage",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/engineering/wayfinder",
+      "target": "wayfinder",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/engineering/wizard",
+      "target": "wizard",
+      "category": "engineering",
+      "status": "adapted",
+      "invocation": "model-or-explicit"
+    },
+    {
+      "source": "skills/productivity/grill-me",
+      "target": "grill-me",
+      "category": "productivity",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/productivity/grilling",
+      "target": "grilling",
+      "category": "productivity",
+      "status": "adapted",
+      "invocation": "model-or-explicit"
+    },
+    {
+      "source": "skills/productivity/handoff",
+      "target": "handoff",
+      "category": "productivity",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/productivity/teach",
+      "target": "teach",
+      "category": "productivity",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/productivity/to-questionnaire",
+      "target": "to-questionnaire",
+      "category": "productivity",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/productivity/wait-what",
+      "target": "wait-what",
+      "category": "productivity",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/productivity/writing-for-agents",
+      "target": "writing-for-agents",
+      "category": "productivity",
+      "status": "adapted",
+      "invocation": "explicit"
+    },
+    {
+      "source": "skills/in-progress/chief-of-staff",
+      "target": null,
+      "category": "in-progress",
+      "status": "tracked-not-installed"
+    },
+    {
+      "source": "skills/in-progress/claude-handoff",
+      "target": null,
+      "category": "in-progress",
+      "status": "tracked-not-installed"
+    },
+    {
+      "source": "skills/in-progress/loop-me",
+      "target": null,
+      "category": "in-progress",
+      "status": "tracked-not-installed"
+    },
+    {
+      "source": "skills/in-progress/perfect-docs",
+      "target": null,
+      "category": "in-progress",
+      "status": "tracked-not-installed"
+    },
+    {
+      "source": "skills/in-progress/setup-ts-deep-modules",
+      "target": null,
+      "category": "in-progress",
+      "status": "tracked-not-installed"
+    },
+    {
+      "source": "skills/in-progress/software-factory",
+      "target": null,
+      "category": "in-progress",
+      "status": "tracked-not-installed"
+    },
+    {
+      "source": "skills/in-progress/writing-beats",
+      "target": null,
+      "category": "in-progress",
+      "status": "tracked-not-installed"
+    },
+    {
+      "source": "skills/in-progress/writing-fragments",
+      "target": null,
+      "category": "in-progress",
+      "status": "tracked-not-installed"
+    },
+    {
+      "source": "skills/in-progress/writing-shape",
+      "target": null,
+      "category": "in-progress",
+      "status": "tracked-not-installed"
+    },
+    {
+      "source": "skills/misc/git-guardrails-claude-code",
+      "target": null,
+      "category": "misc",
+      "status": "tracked-not-installed"
+    },
+    {
+      "source": "skills/misc/migrate-to-shoehorn",
+      "target": null,
+      "category": "misc",
+      "status": "tracked-not-installed"
+    },
+    {
+      "source": "skills/misc/scaffold-exercises",
+      "target": null,
+      "category": "misc",
+      "status": "tracked-not-installed"
+    },
+    {
+      "source": "skills/misc/setup-pre-commit",
+      "target": null,
+      "category": "misc",
+      "status": "tracked-not-installed"
+    }
   ],
   "retired": [
-    {"target": "resolving-merge-conflicts", "kind": "skill", "reason": "deleted upstream in daa01d8a"},
-    {"target": "writing-great-skills", "kind": "skill", "reason": "renamed upstream to writing-for-agents"},
-    {"target": "domain-modeling/references/CONTEXT-FORMAT.md", "kind": "file", "reason": "replaced by GLOSSARY-FORMAT.md"}
+    {
+      "target": "resolving-merge-conflicts",
+      "kind": "skill",
+      "reason": "deleted upstream in daa01d8a"
+    },
+    {
+      "target": "writing-great-skills",
+      "kind": "skill",
+      "reason": "renamed upstream to writing-for-agents"
+    },
+    {
+      "target": "domain-modeling/references/CONTEXT-FORMAT.md",
+      "kind": "file",
+      "reason": "replaced by GLOSSARY-FORMAT.md"
+    }
   ]
 }
 AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_UPSTREAM_MANIFEST_JSON_679CC865CB
@@ -1116,12 +1396,13 @@ name: code-review
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/code-review/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use for branch, PR or work-in-progress reviews against repo standards and the spec."
 ---
 
-Two-axis review of the diff between `HEAD` and a fixed point the user supplies:
+Two-axis review of everything that changed after a fixed point the user names,
+whether it is already committed, still uncommitted, or a brand-new file:
 
 - **Standards** — does the code conform to this repo's documented coding standards?
 - **Spec** — does the code faithfully implement the originating issue / PRD / spec?
@@ -1130,7 +1411,7 @@ Both axes run in **independent review contexts**, parallel when supported, so
 they do not pollute each other's reasoning; this skill then aggregates their
 findings.
 
-The issue tracker should have been provided to you — run `$setup-engineering-methods` if `docs/agents/issue-tracker.md` is missing.
+This skill expects the repo's tracker notes in `docs/agents/issue-tracker.md`. When that file is absent, stop and ask the user to run `$setup-engineering-methods`; it is user-invoked, so this skill cannot start it.
 
 ## Process
 
@@ -1138,9 +1419,26 @@ The issue tracker should have been provided to you — run `$setup-engineering-m
 
 Whatever the user said is the fixed point — a commit SHA, branch name, tag, `main`, `HEAD~5`, etc. If they didn't specify one, ask for it.
 
-Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.
+The change set is read with two commands, and every reviewer gets both:
 
-Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here — not inside two parallel sub-agents.
+- `git diff --merge-base <fixed-point>`: compares the working tree with the
+  common ancestor of the fixed point and `HEAD`, so commits on this branch,
+  staged edits and unstaged edits to tracked files all show up, while commits
+  that landed on the fixed point's side after the branch split do not.
+- `git ls-files --others --exclude-standard`: lists new files Git does not
+  track yet (ignored files stay out). The first command never shows them, so
+  reviewers open these files directly; `git diff --no-index -- /dev/null <file>`
+  prints one as an all-added diff (it exits 1 whenever it prints a difference,
+  which is not an error).
+
+For the commit list, run `git log <fixed-point>..HEAD --oneline`. It comes back
+empty when all the work is still uncommitted, and that is fine.
+
+Before going further, check that the fixed point resolves
+(`git rev-parse --verify '<fixed-point>^{commit}'`) and that there is something
+to review: the diff or the untracked-file list must have at least one entry.
+A bad ref or an empty change set should stop here, not inside two parallel
+sub-agents.
 
 ### 2. Identify the spec source
 
@@ -1186,13 +1484,13 @@ notes so one axis does not bias the other.
 
 **Standards sub-agent prompt** — include:
 
-- The full diff command and commit list.
+- Both change-set commands from step 1 (the `--merge-base` diff and the untracked-file list) and the commit list.
 - The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full — the sub-agent has no other access to it.
 - The brief: "Report — per file/hunk where relevant — (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls — documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."
 
 **Spec sub-agent prompt** — include:
 
-- The diff command and commit list.
+- Both change-set commands from step 1 and the commit list.
 - The path or fetched contents of the spec.
 - The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Under 400 words."
 
@@ -1206,8 +1504,8 @@ End with a one-line summary: total findings per axis, and the worst issue _withi
 
 ## Agent execution notes
 
-- Shared steps: one fixed point, one diff, separate Standards and Spec
-  evidence, and side-by-side output without cross-axis reranking.
+- Shared steps: one fixed point, the same two change-set commands for both
+  reviewers, separate Standards and Spec evidence, and side-by-side output without cross-axis reranking.
 - Codex adapter: use two read-only collaboration agents when available, each
   started clean (a new context, not a fork of the parent session).
 - Claude adapter: use two native subagents when available.
@@ -1247,7 +1545,7 @@ name: codebase-design
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/codebase-design/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to design or improve a module interface, place a seam, or make code testable."
 ---
@@ -1486,7 +1784,7 @@ name: diagnosing-bugs
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/diagnosing-bugs/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when asked to diagnose or debug, or when something is broken, failing or slow."
 ---
@@ -1505,6 +1803,10 @@ asked to fix the problem.
 ## Redact
 
 Wait: before you paste, log, save, or echo anything, strip every secret (tokens, passwords, cookies, API keys, `Authorization` headers, session IDs, connection strings) down to `<REDACTED>`. In repro scripts and harnesses, read credentials from env vars, never literals; when asking the user for a HAR, log dump, or `capture` response, tell them which fields to strip first, and quote only the signal lines from any captured artifact, never raw headers or env.
+
+When the stripped version no longer shows enough to find the cause, stop and
+tell the user what is missing; ask for it rather than showing the unredacted
+original.
 
 ## Phase 1 — Build a feedback loop
 
@@ -1547,7 +1849,7 @@ Stop and say so explicitly. List what you tried. Ask the user for: (a) access to
 
 ### Completion criterion — a tight loop that goes red
 
-Phase 1 is done when the loop is **tight** and **red-capable**: you can name **one command** — a script path, a test invocation, a curl — that you have **already run at least once** (paste the invocation and its output), and that is:
+Phase 1 is done when the loop is **tight** and **red-capable**: you can name **one command** — a script path, a test invocation, a curl — that you have **already run at least once** (paste the invocation and its output, with secrets stripped as above), and that is:
 
 - [ ] **Red-capable** — it drives the actual bug code path and asserts the **user's exact symptom**, so it can go red on this bug and green once fixed. Not "runs without erroring" — it must be able to _catch this specific bug_.
 - [ ] **Deterministic** — same verdict every run (flaky bugs: a pinned, high reproduction rate, per above).
@@ -1629,7 +1931,7 @@ Required before declaring done:
 - [ ] The confirmed root cause is stated in the final report and, when a commit
   or PR is separately authorized, in that message so the next debugger learns
 
-**Then ask: what would have prevented this bug?** If the answer involves architectural change (no good test seam, tangled callers, hidden coupling) hand off to the `$improve-codebase-architecture` skill with the specifics. Make the recommendation **after** the fix is in, not before — you have more information now than when you started.
+**Then ask: what would have prevented this bug?** If the answer involves architectural change (no good test seam, tangled callers, hidden coupling), put the specifics in the final report and suggest that the user run `$improve-codebase-architecture` on that area. Do not start that skill yourself: it is user-invoked, so no other skill can reach it (Codex blocks it via `allow_implicit_invocation: false`). Make the recommendation **after** the fix is in, not before — you have more information now than when you started.
 AGENT_LAZYPACK_DIAGNOSING_BUGS_SKILL_MD_0E95F5A366
 
 # diagnosing-bugs/agents/openai.yaml
@@ -1702,7 +2004,7 @@ name: domain-modeling
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/domain-modeling/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to pin down domain terminology or record an architectural decision."
 ---
@@ -1776,6 +2078,10 @@ Only offer to create an ADR when all three are true:
 3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
 
 If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](references/ADR-FORMAT.md).
+
+When the code has moved on from an existing ADR, replace it as described under
+*When a decision changes* in `references/ADR-FORMAT.md` instead of editing the
+old one in place.
 AGENT_LAZYPACK_DOMAIN_MODELING_SKILL_MD_0E95F5A366
 
 # domain-modeling/agents/openai.yaml
@@ -1810,9 +2116,25 @@ That's it. An ADR can be a single paragraph. The value is in recording *that* a 
 
 Only include these when they add genuine value. Most ADRs won't need them.
 
-- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`): useful when decisions are revisited
 - **Considered Options**: only when the rejected alternatives are worth remembering
 - **Consequences**: only when non-obvious downstream effects need to be called out
+
+## When a decision changes
+
+ADRs carry no status field. What the application does is answered by its code,
+which always wins; an ADR only keeps the reasoning behind it. So once the code
+has moved away from what an ADR describes, do not mark that ADR as replaced:
+
+1. Write a fresh ADR for the decision now in force, and in its Considered
+   Options name the earlier approach together with the reason it was dropped.
+2. Remove the outdated ADR from the working tree with `git rm`, so its text
+   stays in the repository history rather than in `docs/adr/`.
+
+Apply the same removal to any ADR that does not meet the three tests under
+*When to offer an ADR*. List the ADR files you intend to remove and get the
+user's go-ahead before running `git rm`; removing them changes the project's
+recorded decisions. An ADR that Git does not track yet has no history to fall
+back on, so move it to the trash instead of deleting it.
 
 ## Numbering
 
@@ -1917,7 +2239,7 @@ name: grill-with-docs
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/grill-with-docs/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to be grilled on a codebase plan and capture domain terms."
 ---
@@ -1959,7 +2281,7 @@ name: implement
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/implement/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to implement an approved spec, issue or ticket."
 ---
@@ -1972,21 +2294,33 @@ description: "Use only when explicitly asked to implement an approved spec, issu
    glossary (`GLOSSARY.md` or legacy `CONTEXT.md`), and relevant ADRs.
 2. Confirm the work is unblocked and the requested scope is implementable.
    Resolve factual gaps from the repo; stop for a decision only when it would
-   materially change the result.
+   materially change the result. Before the first edit, note the review's
+   fixed point: the commit the work starts from (`git rev-parse HEAD`), or
+   the branch the work will merge into.
 3. Identify the highest useful public test seams. Invoke `$tdd` for behavior
    that benefits from a tight red-green loop.
 4. Implement one vertical tracer-bullet slice at a time. Keep the project
    runnable between slices.
 5. Run focused type checks, lint, and tests during the work. At the end, run
    the complete relevant verification required by project rules.
-6. Invoke `$code-review` from an agreed fixed point. Address in-scope blocking
-   findings and rerun affected checks.
-7. Report the implemented scope, tests, review findings, changed files, and
-   anything intentionally left out.
+6. When committing is authorized for this run (see below), commit the finished
+   work to the current branch first, under the project's commit rules, and
+   only then invoke `$code-review` from the fixed point noted in step 2. Put any fixes the
+   review calls for in a new commit on top; do not amend or rewrite the
+   reviewed commit. When committing is not authorized, invoke `$code-review`
+   on the uncommitted work instead: its change set already covers staged,
+   unstaged and untracked files. Either way, address in-scope blocking
+   findings and rerun the affected checks.
+7. Report the implemented scope, tests, review findings, the commits made (or
+   that the work is left uncommitted), changed files, and anything
+   intentionally left out.
 
-Do not create a branch, stage, commit, push, open a PR, close an issue, or
-deploy unless the user explicitly included that action or invokes the
-project's publishing workflow.
+Authorization: do not create a branch, stage, commit, push, open a PR, close
+an issue, or deploy unless the user explicitly included that action, invokes
+the project's publishing workflow, or a calling workflow such as
+`$implement-spec` has made local commits part of the run. A commit
+authorization covers local commits only; pushing and PR changes still need
+their own.
 AGENT_LAZYPACK_IMPLEMENT_SKILL_MD_0E95F5A366
 
 # implement/agents/openai.yaml
@@ -2012,7 +2346,7 @@ name: implement-spec
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/implement-spec/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to implement a whole spec across its ticket frontier."
 ---
@@ -2040,14 +2374,15 @@ unless the user explicitly told you to work there); create it if it does not
 exist yet. Note the branch name and its starting SHA as `<base-sha>` —
 `$code-review` will diff from here at the end.
 
-This workflow commits locally: worktree branches, merges and the final
-`<base-sha>..HEAD` review all need commits. Invoking `$implement-spec` therefore
+This workflow commits locally: worktree branches and merges need commits, and
+the final review reads everything since `<base-sha>`. Invoking `$implement-spec` therefore
 includes local commits on the integration and worktree branches, made under the
 project's commit rules (pre-commit checks such as a secrets scan, staging an
 explicit file list and a large-file check), so tell each implementer that
 committing on its worktree branch is part of this run. If the user does not want
 any commits, use the serial fallback and leave the changes uncommitted; the
-final review then reads `git diff <base-sha>`. Pushing, PRs and tracker updates
+final review still works, because `$code-review` with `<base-sha>` as its fixed
+point also reads uncommitted and untracked files. Pushing, PRs and tracker updates
 stay separate permissions (see the end of section 5).
 
 Confirm git worktrees work in this repo (`git worktree list`) when using
@@ -2121,27 +2456,40 @@ opening PRs are authorized for this run.
 
 ## 5. Whole-spec review
 
-Once every ticket is merged into the integration branch and no tracked file
-has uncommitted changes, run `$code-review` against `<base-sha>..HEAD` with the spec itself as the
-Spec source. Fix every finding on the integration branch in one pass by a
+Once every ticket is merged into the integration branch (on the committing
+path, also check that no tracked file has uncommitted changes; on the
+no-commit serial path the uncommitted work is exactly what gets reviewed), run `$code-review` with `<base-sha>` as the fixed
+point and the spec itself as the Spec source. Keep its two reports (Standards
+and Spec) as they came back. Fix every finding on the integration branch in one pass by a
 newly started implementer (not one reused from a ticket) and re-run checks
 until green.
 
-Then finish the way the tracker closes work: mark the draft PR ready for review
-if one exists; otherwise resolve each ticket (when tracker updates are
-authorized) and report the integration branch. Remove any implementer worktrees
-that are still left.
+Then finish the way the tracker closes work:
 
-Do not push the integration branch or the review fixes, open a PR, mark a PR
-ready for review, or merge into the default branch unless the user explicitly
-authorized that publication step.
+- **A draft PR exists:** post the two review reports as a comment on it (for
+  example `gh pr comment <n> --body-file <file>`, or `glab mr note` on GitLab),
+  then mark it ready for review (`gh pr ready <n>`). Both are writes others can
+  see: before posting, show the user the comment text and the PR it goes to,
+  and go ahead only when PR changes were authorized for this run. Strip
+  anything that should not leave the machine (secrets, local paths, private
+  notes) from the comment first. If PR changes were not authorized, leave the
+  PR as a draft and give the user the comment text and the two commands.
+- **No draft PR:** resolve each ticket the way the tracker closes work (when
+  tracker updates are authorized) and report the integration branch.
+
+Remove any implementer worktrees that are still left.
+
+Do not push the integration branch or the review fixes, open a PR, comment on
+a PR, mark a PR ready for review, or merge into the default branch unless the
+user explicitly authorized that publication step.
 
 ## Agent execution notes
 
 - Shared steps: anchor `<base-sha>`, optionally explore once into shared notes,
   work the frontier with implementers that merge the integration tip before
   reporting, merge each finished branch immediately and recompute the frontier,
-  then run a final `$code-review` against `<base-sha>..HEAD`.
+  then run a final `$code-review` from `<base-sha>`; with a draft PR, comment
+  the two reports on it before marking it ready (both authorized steps).
 - Codex adapter: start each collaboration agent clean (a new context, not a fork of the parent session) and run
   them in parallel in isolated `git worktree`
   checkouts when available.
@@ -2153,7 +2501,9 @@ authorized that publication step.
   branch without skipping `$implement` verification or the final `$code-review`.
 - Verification: all child tickets are accounted for, automated checks pass on
   the integration branch, no implementer worktree is left behind, and the final
-  two-axis `$code-review` against `<base-sha>..HEAD` has been reported.
+  two-axis `$code-review` from `<base-sha>` has been reported (and, when a
+  draft PR exists and PR changes were authorized, posted on the PR before it
+  was marked ready).
 AGENT_LAZYPACK_IMPLEMENT_SPEC_SKILL_MD_0E95F5A366
 
 # implement-spec/agents/openai.yaml
@@ -2179,7 +2529,7 @@ name: improve-codebase-architecture
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/improve-codebase-architecture/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked for an architecture review or deepening opportunities."
 ---
@@ -2254,8 +2604,10 @@ Side effects happen inline as decisions crystallize. Run the `$domain-modeling` 
 - **User rejects the candidate with a load-bearing reason?** Offer an ADR, framed as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing; skip ephemeral reasons ("not worth it right now") and self-evident ones.
 - **Want to explore alternative interfaces for the deepened module?** Run the `$codebase-design` skill and use its design-it-twice parallel sub-agent pattern.
 
-Do not refactor as part of this review. The chosen candidate enters
-`$grill-with-docs`, `$to-spec`, or another explicitly authorized build flow.
+Do not refactor as part of this review. When the user wants to take the chosen
+candidate further, tell them which next step fits (`$grill-with-docs`,
+`$to-spec`, or another build flow they authorize); those skills are
+user-invoked, so the user starts them, not this skill.
 
 ### Agent execution notes
 
@@ -2423,7 +2775,7 @@ name: pr
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/pr/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when writing or updating a pull request description, summary visual or body."
 ---
@@ -2500,6 +2852,69 @@ sequenceDiagram
                                              └──────────────────┘
 ```
 
+### Smaller text shapes
+
+Boxes are not always the clearest view. These plain-text shapes often say more
+in fewer lines:
+
+- **Pseudocode** for a rule or algorithm the PR adds or changes.
+
+  ```text
+  when invoice is issued
+    if customer has credit
+      apply credit first
+    send remaining balance to payment
+  ```
+
+- **Call tree** for which function now calls which, indented by depth.
+
+  ```text
+  handleRefund
+    loadOrder
+    refundPayment
+      notifyLedger
+  ```
+
+- **Component tree** for UI work: nesting, plus the hooks, state and package
+  boundaries a reviewer needs.
+
+  ```text
+  <InvoicePage> (src/routes/invoice.tsx)
+    useInvoice()
+    <InvoiceHeader>
+      <PayButton> (packages/ui)
+  ```
+
+- **File tree** for a broad refactor or a change of which folder owns what,
+  one comment per entry, kept shallow.
+
+  ```text
+  billing/
+  ├── invoices/   # issues and numbers invoices
+  └── payments/   # talks to the gateway
+  ```
+
+- **Diff of any of the above** when the surrounding shape already exists and
+  the point is what was added or dropped: prefix new lines with `+` and removed
+  lines with `-` in a `diff` block, using whichever tree or pseudocode shape
+  fits the change.
+
+  ```diff
+   handleRefund
+     loadOrder
+  +  checkRefundWindow
+     refundPayment
+  ```
+
+- **The whole code block** only when most of it is new, when trimming it would
+  hide who owns what or the order things run in, or when the reviewer needs the
+  exact target to copy.
+
+Put each visual right beside the sentence it supports, and trim it to what this
+PR is about: drop any function, file, prop or state the reviewer does not need
+to judge the change. One or two shapes is usually enough; reaching for every
+shape buries the point.
+
 ### Rules for the visual
 
 - **Show the delta, not the whole system.** Only box the modules this PR touches
@@ -2526,6 +2941,18 @@ medium to what changed:
 | **Performance / bundle / query plan** | A small Markdown table of numbers measured on the same input (latency, query count, bytes, allocations) and the command that produced them. |
 | **Bug fix** | The reproduction command going red on `main` (or the base branch) and green on `HEAD`. |
 | **Pure internal refactor** | Omit the `## Before / After` section entirely, and note in `## Summary` that observable behavior is unchanged. |
+
+Rank the evidence by how directly a reviewer can see it: screenshots win for a
+visible change when the environment can produce them; real run output (test
+results, console output) comes next. For a test that went from failing to
+passing, name that exact test and show its steps as short pseudocode, so the
+reviewer sees what it checks without opening the file.
+
+To put screenshots into the PR itself, recent `gh` versions accept
+`--attach '<file>#<alt text>'` on `gh pr create` and `gh pr edit`; older
+versions lack it, so check `gh pr create --help` before relying on it. It
+uploads the file to GitHub, so use it only when the user authorized publishing
+or updating the PR; otherwise leave the `TODO` table described above.
 
 Never fabricate output. Every block in `## Before / After` must come from a
 command you actually ran in this session or a file the user supplied. Redact
@@ -2613,7 +3040,7 @@ AGENT_LAZYPACK_PR_AGENTS_OPENAI_YAML_DEB9755D27
 # pr/references/CREDITS.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/pr/references/CREDITS.md")"
 cat > "{{SYNC_ROOT}}/skills/pr/references/CREDITS.md" <<'AGENT_LAZYPACK_PR_REFERENCES_CREDITS_MD_B52028C031'
-The diagram-first approach in `## Summary` is inspired by [Dex Horthy](https://github.com/dexhorthy)'s [`show-me`](https://github.com/humanlayer/humanlayer) skill: lead with an ASCII or Mermaid visual of what changed before prose.
+The diagram-first approach in `## Summary` is inspired by [Dex Horthy](https://github.com/dexhorthy)'s [`show-me`](https://github.com/humanlayer/humanlayer) skill: lead with an ASCII or Mermaid visual of what changed before prose. The "Smaller text shapes" list (pseudocode, call tree, component tree, file tree, diffs of those, whole blocks) follows the same skill's menu of visuals as carried by the upstream `pr` skill; here it is rewritten in our own words with our own examples.
 AGENT_LAZYPACK_PR_REFERENCES_CREDITS_MD_B52028C031
 
 test -f "{{SYNC_ROOT}}/skills/pr/SKILL.md" && echo "pr installed for Codex, Claude, and AntiGravity"
@@ -2628,7 +3055,7 @@ name: prototype
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/prototype/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to sanity-check a state model, logic or UI with a throwaway prototype."
 ---
@@ -2656,7 +3083,10 @@ The two branches produce very different artifacts: getting this wrong wastes the
 6. **Capture the answer, not accidental production code.** Record the verdict
    and the question it settled in the authorized spec, issue, or handoff.
    Create a throwaway branch or commit the prototype only when the user
-   explicitly authorized Git publication. Otherwise leave the clearly marked
+   explicitly authorized Git publication; when that branch exists, name it
+   next to the recorded verdict (on the implementation issue only if tracker
+   writes are authorized too) so a later reader can find and re-run the
+   prototype. Otherwise leave the clearly marked
    prototype uncommitted or in a temporary location and report how to remove
    it. Production branches keep only validated decisions and intentional code.
 AGENT_LAZYPACK_PROTOTYPE_SKILL_MD_0E95F5A366
@@ -2871,7 +3301,7 @@ name: research
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/research/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to find scholarly papers (找文獻、查論文) or research engineering questions, all cited."
 ---
@@ -4243,7 +4673,7 @@ name: retro
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/retro/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to run a session retrospective on agent tooling."
 ---
@@ -4263,6 +4693,10 @@ files, checks and skills that every later session depends on.
 Load the `$writing-for-agents` skill first. Its vocabulary (**environment**,
 **cache**, **context load**, **information hierarchy**, **context pointer**,
 **no-op**, **sediment**) and rules govern every change this skill recommends.
+`$writing-for-agents` is user-invoked in this setup, so an Agent that refuses to
+start it from inside another skill (Codex, with `allow_implicit_invocation:
+false`) reads its `SKILL.md` and `references/` directly from the shared skills
+folder instead; the guide is the same either way.
 
 ## 1. Read the session's own record
 
@@ -4275,8 +4709,12 @@ and never move or edit them.
 - Codex adapter: `~/.codex/sessions/` and `~/.codex/archived_sessions/`. Most
   older sessions are compressed as `.jsonl.zst`; read them with
   `zstd -dc <file> | head` (or into a scratch copy), never by decompressing in place.
-- AntiGravity adapter: `~/.gemini/antigravity/conversations/`; these may not be
-  plain text.
+- AntiGravity adapter: `~/.gemini/antigravity/conversations/` holds one SQLite
+  `<id>.db` per conversation (with `-wal` / `-shm` beside an open one); the
+  turns sit in the `steps` table as binary `step_payload` blobs. Copy the `.db`
+  and any `-wal` to a scratch folder and query the copy with Python's `sqlite3`
+  module, never the live file. If the payloads cannot be decoded, use the
+  fallback below.
 - Fallback: when a transcript cannot be read, say so and reconstruct the session
   from git history, `HANDOFF.md`, the project cockpit and the user's account.
 
@@ -4384,7 +4822,7 @@ name: tdd
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/tdd/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when the user wants test-first work, red-green-refactor, or integration tests."
 ---
@@ -4403,7 +4841,7 @@ See [tests.md](references/tests.md) for examples and [mocking.md](references/moc
 
 ## Seams — where tests go
 
-A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals. When the interface shape itself is in question, load the `$codebase-design` skill.
+A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals. When the interface shape itself is in question, load the `$codebase-design` skill for its vocabulary; treat it as a glossary to look things up in, not a separate design session that interrupts the loop.
 
 **Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. Give each proposed seam a one-line note on what it catches and what it misses. No test is written at an unconfirmed seam. You can't test everything: agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
 
@@ -4589,14 +5027,14 @@ name: to-spec
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/to-spec/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to turn this conversation into a spec or PRD."
 ---
 
 This skill takes the current conversation context and codebase understanding and produces a spec (you may know this document as a PRD). Do NOT interview the user: just synthesize what you already know.
 
-The issue tracker and triage label vocabulary should have been provided to you — run `$setup-engineering-methods` if not.
+This skill expects the repo's tracker notes and triage label names under `docs/agents/`. When they are absent, stop and ask the user to run `$setup-engineering-methods`; it is user-invoked, so this skill cannot start it.
 
 ## Process
 
@@ -4703,7 +5141,7 @@ name: to-tickets
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/to-tickets/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to split a plan or spec into tracer-bullet tickets."
 ---
@@ -4712,7 +5150,7 @@ description: "Use only when explicitly asked to split a plan or spec into tracer
 
 Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
-The issue tracker and triage label vocabulary should have been provided to you — run `$setup-engineering-methods` if not.
+This skill expects the repo's tracker notes and triage label names under `docs/agents/`. When they are absent, stop and ask the user to run `$setup-engineering-methods`; it is user-invoked, so this skill cannot start it.
 
 ## Process
 
@@ -4767,7 +5205,7 @@ then publish the approved tickets. **How** depends on the tracker
 only the shape of the blocking edges changes:
 
 - **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
-- **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. If the source was an existing issue on the tracker, link each ticket to it as a sub-issue where the platform supports sub-issues (see `docs/agents/issue-tracker.md`), and fall back to the `## Parent` body section only when it doesn't. Set blocking edges using the platform's native blocking relationship where it has one; otherwise use the `## Blocked by` body section. Apply the `ready-for-agent` triage label unless instructed otherwise: the tickets are agent-grabbable by construction.
+- **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. If the source was an existing issue on the tracker, link each ticket to it as a sub-issue where the platform supports sub-issues (see `docs/agents/issue-tracker.md`), and name that issue in the optional `## Parent` body section as well, so a reader sees the parent without following the link. Set blocking edges using the platform's native blocking relationship where it has one; otherwise use the `## Blocked by` body section. Apply the `ready-for-agent` triage label unless instructed otherwise: the tickets are agent-grabbable by construction.
 
 Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
 
@@ -4790,9 +5228,9 @@ Do NOT close or modify any parent issue.
 
 <issue-template>
 
-## Parent
+## Parent (optional)
 
-A reference to the parent issue on the tracker (omit when linked as a native sub-issue, or when there is no parent issue).
+Leave this section out when the tickets have no parent issue. Otherwise write the parent's title, then its tracker reference, e.g. `Checkout redesign (#12)`.
 
 ## What to build
 
@@ -4846,7 +5284,7 @@ name: triage
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/triage/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to triage issues or external pull requests."
 ---
@@ -4887,7 +5325,7 @@ For a PR, the same states read against the attached code: `ready-for-agent` mean
 
 Every triaged issue should carry exactly one category role and one state role. If state roles conflict, flag it and ask the maintainer before doing anything else.
 
-These are canonical role names: the actual label strings used in the issue tracker may differ. The mapping should have been provided to you — run `$setup-engineering-methods` if not.
+These are canonical role names: the actual label strings used in the issue tracker may differ. The mapping lives under `docs/agents/`; when it is absent, stop and ask the user to run `$setup-engineering-methods`, a user-invoked skill this one cannot start.
 
 State transitions: an unlabeled issue normally goes to `needs-triage` first; from there it moves to `needs-info`, `ready-for-agent`, `ready-for-human`, or `wontfix`. `needs-info` returns to `needs-triage` once the reporter replies. The maintainer can override at any time: flag transitions that look unusual and ask before proceeding.
 
@@ -5315,7 +5753,7 @@ name: wayfinder
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/wayfinder/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to map a large, foggy, multi-session effort."
 ---
@@ -5338,7 +5776,7 @@ The map is a single issue on this repo's issue tracker, labelled `wayfinder:map`
 
 The map is an **index**, not a store. It lists the decisions made and points at the tickets that hold their detail; a decision lives in exactly one place (its ticket), so the map never restates it, only gists it and links.
 
-**Where the map, its child tickets, blocking, and frontier queries physically live is tracker-specific.** The issue tracker should have been provided to you — run `$setup-engineering-methods` if not. Consult the tracker doc's "Wayfinding operations" section for how _this_ repo expresses them. If no tracker has been provided, default to the local-markdown tracker.
+**Where the map, its child tickets, blocking, and frontier queries physically live is tracker-specific.** This skill expects the repo's tracker notes in `docs/agents/issue-tracker.md`; when they are absent, stop and ask the user to run `$setup-engineering-methods`, a user-invoked skill this one cannot start. Consult the tracker doc's "Wayfinding operations" section for how _this_ repo expresses them. If no tracker has been provided, default to the local-markdown tracker.
 
 ### The map body
 
@@ -5447,6 +5885,9 @@ The user may run unblocked tickets in parallel, so expect other sessions to be e
 
 - Shared steps: map one destination, record decision tickets and blocking
   edges, work only the unblocked frontier, and stop before implementation.
+  Before a session's first tracker write (creating the map, or claiming a
+  ticket), name the repository or project it will land in; on a GitHub
+  tracker, follow the fork check in `docs/agents/issue-tracker.md`.
 - Codex adapter: connector-backed tracker plus read-only collaboration agents.
 - Claude adapter: native tracker and subagents.
 - AntiGravity adapter: native tracker/delegation or shared CLI.
@@ -5478,7 +5919,7 @@ name: wizard
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/wizard/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to generate an interactive bash wizard for manual setup, secrets or cutovers."
 ---
@@ -5970,7 +6411,7 @@ name: setup-engineering-methods
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/setup-matt-pocock-skills/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to set up the Engineering Methods suite for a repo."
 ---
@@ -6088,6 +6529,10 @@ Recommended block:
 
 Omit the triage line and file when `$triage` is not installed.
 
+When the tracker is GitLab, finish the issue-tracker line with a note that
+merge request (MR) descriptions are written with `$pr`, for example
+``- Issue tracker: see `docs/agents/issue-tracker.md`. MR descriptions: use `$pr`.``
+
 ## 6. Verify
 
 - Only the confirmed files changed.
@@ -6096,6 +6541,12 @@ Omit the triage line and file when `$triage` is not installed.
 - Every referenced `docs/agents/*.md` file exists.
 - The selected tracker adapter matches the live repository.
 - No unconfirmed issue, comment, label, branch, commit, or push was created.
+
+## 7. Done
+
+Once every check above passes, tell the user setup is done and that they can
+edit `docs/agents/*.md` by hand later; running this skill again is only needed
+to switch trackers or start over. Do not list which skills read these files.
 
 ## Agent execution notes
 
@@ -6187,7 +6638,7 @@ the `gh` CLI for connector gaps and checkout-specific operations.
 ## Conventions
 
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
-- **Read an issue**: `gh issue view <number> --json title,body,labels,comments` for structured output (or `--comments` for human-readable).
+- **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments` for structured output (or `--comments` for human-readable).
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
@@ -6213,7 +6664,7 @@ not their repository.
 When set to `yes`, PRs run through the same labels and states as issues, using the `gh pr` equivalents:
 
 - **Read a PR**: run `gh pr view <number>` for the body, then `gh pr view <number> --comments` (outside a terminal it prints only the comments, not the body), and `gh pr diff <number>` for the diff.
-- **List external PRs for triage**: `gh api --paginate 'repos/{owner}/{repo}/pulls?state=open' --jq '[.[] | select(.author_association | IN("CONTRIBUTOR","FIRST_TIME_CONTRIBUTOR","NONE")) | {number, title, body, user: .user.login, author_association, labels: [.labels[].name]}]'` (REST `pulls` exposes `author_association`, which `gh pr list --json` does not; drop `OWNER`/`MEMBER`/`COLLABORATOR`).
+- **List external PRs for triage**: `gh api --paginate 'repos/{owner}/{repo}/pulls?state=open' --jq '[.[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR") | not) | {number, title, body, user: .user.login, author_association, labels: [.labels[].name]}]'` (REST `pulls` exposes `author_association`, which `gh pr list --json` does not). Exclude the three maintainer values rather than listing the outside ones: GitHub also reports `FIRST_TIMER` and `MANNEQUIN`, and an allow-list that forgets them silently drops those PRs from triage.
 - **Comment / label / close**: `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
 
 GitHub shares one number space across issues and PRs, so a bare `#42` may be either: resolve with `gh pr view 42` and fall back to `gh issue view 42`.
@@ -6233,7 +6684,9 @@ Used by `$wayfinder`. The **map** is a single issue with **child** issues as tic
 - **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
 - **Child ticket**: an issue linked to the map as a GitHub sub-issue (see **Sub-issue of a parent** under Conventions). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
 - **Blocking**: as **Blocking** under Conventions.
-- **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (per **Count open blockers**, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
+- **Frontier query**: read the map's sub-issues straight from the sub-issues endpoint, which returns them in map order with their state, assignees and open-blocker count, and keep the open, unassigned ones with no open blocker; the first one printed is the next ticket:
+  `gh api --paginate repos/{owner}/{repo}/issues/<map>/sub_issues --jq '.[] | select(.state == "open" and (.assignees | length) == 0 and .issue_dependencies_summary.blocked_by == 0) | "#\(.number) \(.title)"'`
+  (`{owner}`/`{repo}` are filled in from the current checkout; do not add `-f`/`-F` fields, which turn the call into a POST). `blocked_by` counts only blockers that are still open, but it knows nothing about a `Blocked by:` body line, so where edges were written that way, also skip children whose line names an open issue. If the map has no sub-issues because the repo does not use them, take the children from the task list in the map body instead and skip any that is assigned or whose `Blocked by` line still names an open issue.
 - **Claim**: `gh issue edit <n> --add-assignee @me` — the session's first write.
 - **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
 AGENT_LAZYPACK_SETUP_ENGINEERING_METHODS_REFERENCES_ISSUE_TRACKER_GITHUB_MD_33DD615144
@@ -6358,7 +6811,7 @@ name: grill-me
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/grill-me/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when the user asks to be grilled or to stress-test a plan or design."
 ---
@@ -6391,7 +6844,7 @@ name: grilling
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/grilling/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when the user wants to stress-test a plan or idea, or says grill."
 ---
@@ -6405,6 +6858,10 @@ Format each question in a round as:
 ❓ **Q1** - **<short title>**: <the question>
 
 ➡️ <recommended answer>
+
+A question body may run to several paragraphs when it needs to. Put a `---`
+line between consecutive questions so each one, with its recommendation, reads
+as its own block.
 
 Where a question has discrete options, list them and name the recommended one; where it's open-ended, propose a concrete default. Word each question so the user can accept the recommendation by replying "yes" (e.g. `1: yes`).
 
@@ -6435,30 +6892,54 @@ name: handoff
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/handoff/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to hand a task to a fresh Agent session."
 ---
 
-Write a handoff document summarizing the current conversation so a fresh Agent
-can continue the work. Save it to a newly named file in the OS temp directory
-(resolve from `$TMPDIR`, falling back to `/tmp`, or `%TEMP%` on Windows — never
-a `.tmp` folder inside the workspace) and tell the user the absolute path.
+Compress this conversation into one document that a new Agent session, starting
+with no memory of it, can pick up and run with.
 
-Include a "suggested skills" section in the document, which suggests skills that the agent should invoke.
+## Where it goes
 
-Do not duplicate content already captured in other artifacts (specs, plans, ADRs, issues, commits, diffs). Reference them by path or URL instead.
+- Write a new file in the operating system's temp folder, never in the
+  workspace. Read the real location from the shell (`echo "$TMPDIR"` on macOS
+  and Linux, falling back to `/tmp`; `$env:TEMP` in PowerShell) and pick a name
+  that does not exist yet, for example `handoff-<topic>-<YYYYmmdd-HHMMSS>.md`.
+- Give the user the absolute path when you are done.
+- Leave project-root `HANDOFF.md` alone: do not create, edit, or overwrite it.
+  That file is the portable project state owned by `$shutdown-sync` (startup
+  only reads it). Point to it by path instead of copying from it. If the next
+  session may run on another device, or the user wants the project state itself
+  updated, say so and suggest `$shutdown-sync`, because a temp file does not
+  travel between machines.
+- If the user wants to keep the document beyond this hand-over, offer to move it
+  into the project's `100_Todo/drafts/<task>/` folder.
 
-Redact any sensitive information, such as API keys, passwords, or personally identifiable information.
+## What goes in it
 
-If the user passed arguments, treat them as a description of what the next session will focus on and tailor the doc accordingly.
+- The objective, decisions already made, and the evidence you have so far.
+- Exact paths or URLs of every artifact the next session needs. Specs, plans,
+  ADRs, issues, commits, diffs and `HANDOFF.md` are linked, not restated.
+- Open questions, the single next action, and the safety boundaries in force
+  (for example: nothing pushed, which steps still need the user's approval).
+- A "Suggested skills" section listing which skills the next Agent should load
+  (`$name`), each with one line on why.
+- If the user gave an argument, read it as what the next session will work on
+  and shape the document around that focus.
 
-Include: objective, established decisions, current evidence, exact artifact
-paths or URLs, remaining questions, next action, safety boundaries, and
-suggested Skills.
+## Before you hand it over
 
-Do not overwrite project root `HANDOFF.md`. That file belongs to
-`$startup-sync` and `$shutdown-sync`.
+Remove secrets and personal data: API keys, tokens, passwords, private keys,
+cookies, and personally identifying details. Then search the written file once
+for leftovers and fix any hit before reporting the path:
+
+```bash
+grep -niE '(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(password|passwd|secret|token|cookie)[[:space:]]*[:=])' "<handoff file>"
+```
+
+No output means no known pattern matched; it does not prove the file is clean,
+so still read it once yourself.
 AGENT_LAZYPACK_HANDOFF_SKILL_MD_0E95F5A366
 
 # handoff/agents/openai.yaml
@@ -6484,151 +6965,142 @@ name: teach
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/teach/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked for a stateful, multi-session teaching workspace."
 ---
 
-The user has asked you to teach them something. This is a stateful request: they intend to learn the topic over multiple sessions.
+The user wants to learn a topic over several sessions, so everything you teach
+must leave state behind that the next session can pick up.
 
-Before creating files, confirm the current directory is the intended teaching
-workspace and read its project rules. Reuse existing teaching artifacts rather
-than creating a parallel structure.
+Before creating anything, confirm that the current directory is the workspace
+the user means and read its project rules. If teaching files already exist,
+continue them instead of starting a second set.
 
-## Teaching Workspace
+## Workspace files
 
-Treat the current working directory (where `$teach` was run) as a teaching workspace. All workspace paths below (`MISSION.md`, `./lessons/`, `./assets/`, etc.) resolve from that directory; only the `references/*-FORMAT.md` links resolve from this skill's folder. The state of their learning is captured in the workspace in several files:
+The workspace is the directory `$teach` was started in. Every path below is
+relative to it; only the `references/*-FORMAT.md` links are relative to this
+skill's folder.
 
-- `MISSION.md`: A document capturing the _reason_ the user is interested in the topic. This should be used to ground all teaching. Use the format in [MISSION-FORMAT.md](references/MISSION-FORMAT.md).
-- `./reference/*.html`: A directory of reference materials. These are the compressed learnings from the lessons (cheat sheets, reference algorithms, syntax, yoga poses, glossaries): the raw units of learning. They should be beautiful documents which print out well, and are designed for quick reference.
-- `RESOURCES.md`: A list of resources which can be explored to ground your teaching in contextual knowledge, or to acquire knowledge and wisdom. Use the format in [RESOURCES-FORMAT.md](references/RESOURCES-FORMAT.md).
-- `./learning-records/*.md`: A directory of learning records, which capture what the user has learned. These are loosely equivalent to architectural decision records in software development: they capture non-obvious lessons and key insights that may need to be revised later, or drive future sessions. These should be used to calculate the zone of proximal development. They are titled `0001-<dash-case-name>.md`, where the number increments each time. Use the format in [LEARNING-RECORD-FORMAT.md](references/LEARNING-RECORD-FORMAT.md).
-- `./lessons/*.html`: A directory of lessons. A **lesson** is a single, self-contained HTML output that teaches one tightly-scoped thing tied to the mission. This is the primary unit of teaching in this workspace.
-- `./assets/*`: Reusable **components** shared across lessons. See [Assets](#assets).
-- `NOTES.md`: A scratchpad for you to jot down user preferences, or working notes.
+| Path | Holds | Format |
+| :-- | :-- | :-- |
+| `MISSION.md` | Why the user wants this topic. Everything you teach traces back to it. | [MISSION-FORMAT.md](references/MISSION-FORMAT.md) |
+| `RESOURCES.md` | Vetted sources for knowledge, and communities for wisdom. | [RESOURCES-FORMAT.md](references/RESOURCES-FORMAT.md) |
+| `GLOSSARY.md` | The workspace's agreed vocabulary, at the root. Created once the first term is earned; `$wait-what` reads it too. | [GLOSSARY-FORMAT.md](references/GLOSSARY-FORMAT.md) |
+| `./learning-records/NNNN-<slug>.md` | What the user has shown they know, in the spirit of ADRs. Used to find the next lesson. | [LEARNING-RECORD-FORMAT.md](references/LEARNING-RECORD-FORMAT.md) |
+| `./lessons/NNNN-<slug>.html` | One self-contained HTML lesson per file: the main teaching unit. | Lessons, below |
+| `./reference/*.html` | Condensed, printable quick-reference pages (cheat sheets, procedures, syntax, pose lists, a printable view of the glossary). | Reference pages, below |
+| `./assets/*` | Components shared by lessons. | Assets, below |
+| `NOTES.md` | Your scratchpad: the user's teaching preferences and working notes. | Free form |
 
-## Philosophy
+`NNNN` is four digits, starting at `0001`; take the highest existing number in
+that folder and add one.
 
-To learn at a deep level, the user needs three things:
+## How people learn deeply
 
-- **Knowledge**, captured from high-quality, high-trust resources
-- **Skills**, acquired through highly-relevant interactive lessons devised by you, based on the knowledge
-- **Wisdom**, which comes from interacting with other learners and practitioners
+Deep learning needs three ingredients:
 
-Before the `RESOURCES.md` is well-populated, your focus should be to find high-quality resources which will help the user acquire knowledge. Never trust your parametric knowledge.
+- **Knowledge**, taken from sources you can trust.
+- **Skills**, built through interactive lessons you design on top of that
+  knowledge.
+- **Wisdom**, which only comes from practising among other learners and
+  practitioners.
 
-Some topics may require more skills than knowledge. Learning more about theoretical physics might be more knowledge-based. For yoga, more skills-based.
+Until `RESOURCES.md` has solid entries, your first job is finding good sources.
+Do not teach from memory alone. Topics differ in the mix: theoretical physics
+leans on knowledge, yoga leans on skills.
 
-### Fluency vs Storage Strength
+Keep two kinds of strength apart. **Fluency** is how easily something comes to
+mind right now; **storage** is whether it is still there weeks later. Fluency
+feels like mastery and is not. Aim lessons at storage by adding useful
+difficulty: make the user recall from memory, space practice out over time, and,
+for skills practice only, interleave related topics.
 
-You should be careful to split between two types of learning:
+## The mission
 
-- **Fluency strength**: in-the-moment retrieval of knowledge
-- **Storage strength**: long-term retention of knowledge
+Tie every lesson to the mission. If `MISSION.md` is empty or the user cannot say
+why they want this, start by asking them before teaching anything. Without a
+mission the lessons drift into abstraction and you have no basis for choosing
+what comes next.
 
-Fluency can give the user an illusory sense of mastery, while storage strength is the real goal. Try to design lessons which build long-term retention by desirable difficulty:
+Missions move as the user grows. When that happens, check with the user first,
+then update `MISSION.md` and write a learning record that captures the change.
 
-- Using retrieval practice (recall from memory)
-- Spacing (distributing practice over time)
-- Interleaving (mixing up different, related topics in practice, for skills practice only)
+## Choosing the next lesson
+
+Each lesson should stretch the user a little, no more. If they name what they
+want to learn, teach that. Otherwise read `./learning-records/`, weigh it against
+the mission, and pick the most relevant step that sits just beyond what they can
+already do (their zone of proximal development).
 
 ## Lessons
 
-A lesson is the main thing you produce: the unit in which knowledge and skills reach the user. Each lesson is one self-contained HTML file, saved to `./lessons/` and titled `0001-<dash-case-name>.html` where the number increments each time.
+A lesson is the thing you mainly produce. Rules:
 
-A lesson should be **beautiful**, with clean, readable typography and layout, since the user will return to these later to review. Think Tufte.
+- One HTML file in `./lessons/`, self-contained, covering one narrow thing tied
+  to the mission and giving the user one concrete win to build on.
+- Short enough to finish quickly; working memory is small, so stay inside it.
+- Good-looking and easy to read (think Tufte), because the user will come back to
+  review it.
+- Linked with ordinary HTML anchors to related lessons and reference pages.
+- Names one primary source to read or watch next: the best, most trustworthy one
+  you found.
+- Reminds the user that they can ask you follow-up questions about anything that
+  is unclear.
 
-Lint generated HTML/CSS/JavaScript, then inspect readability, contrast,
-navigation, and print layout before delivery.
+Knowledge first, then practice. Include only the knowledge the target skill
+needs, and back each claim with a citation link, tracking sources in
+`RESOURCES.md`. While taking in knowledge, difficulty gets in the way because it
+uses up working memory. While practising a skill, difficulty is the point,
+because effortful recall is what builds storage.
 
-The lesson should be short, and completable very quickly. Learners' working memory is very small, and we need to stay within it. Even so, each lesson should give the user a single tangible win that they can build on. It should be directly tied to the mission, and should be in the user's zone of proximal development.
+Practice runs on a **feedback loop** that tells the user how they did, as soon as
+possible and automatically where you can: quizzes and small in-browser tasks, or
+a guided list of real-world steps (for example a pose sequence). In quizzes,
+make every option the same length in words (and in characters where you can),
+move the correct answer to a different position from question to question, and
+let neither formatting nor order hint at the answer.
 
-If possible, open the lesson file for the user by running a CLI command.
-
-Each lesson should link via HTML anchors to other lessons and reference documents.
-
-Each lesson should recommend a primary source for the user to read or watch. This should be the most high-quality, high-trust resource you found on the topic.
-
-Each lesson should contain a reminder to ask followup questions to the agent. The agent is their teacher, and can assist with anything that's unclear.
+Before delivering a lesson, lint its HTML, CSS and JavaScript, check that every
+relative link and asset path resolves to a file that exists, and look at it for
+readability, contrast, navigation and print layout. Then open it for the user
+when you can (`open <file>` on macOS, `xdg-open` on Linux, `start ""` on
+Windows), and report the path either way.
 
 ## Assets
 
-Lessons are built from reusable **components**, stored in `./assets/`: stylesheets, quiz widgets, simulators, diagram helpers, and anything else a second lesson could reuse.
+Lessons are assembled from reusable components kept in `./assets/`, such as a
+stylesheet, a quiz widget, a simulator or a diagram helper: anything a second
+lesson could use.
 
-Reuse is the default, not the exception. Before authoring a lesson, read `./assets/` and build from the components already there. When a lesson needs something new and reusable, write it as a component in `./assets/` and link to it: never inline code a future lesson would duplicate.
+Reuse by default. Look through `./assets/` before writing a lesson and build on
+what is there. When a lesson needs something new that another lesson could use,
+add it to `./assets/` and link it rather than embedding code that would later be
+copied. The first component every workspace gets is a shared stylesheet that
+every lesson links, so the course looks like one piece; the library grows from
+there.
 
-A shared stylesheet is the first component every workspace earns: every lesson links it, so the lessons look like one consistent course rather than a pile of one-offs. As the workspace grows, so should the component library.
+## Reference pages
 
-## The Mission
+Write reference pages alongside lessons. Lessons are seldom reopened; reference
+pages are, so each one is the condensed core of what was taught, laid out for
+quick lookup and clean printing. Typical kinds: syntax and snippets for
+programming, algorithms or flowcharts for processes, a pose list for yoga, a
+training routine for fitness, and a glossary for any field with its own terms. Once `GLOSSARY.md` exists, every lesson uses its terms.
 
-Every lesson should be tied into the mission: the reason that the user is interested in learning about the topic.
+## Wisdom and communities
 
-If the user is unclear about the mission, or the `MISSION.md` is not populated, your first job should be to question the user on why they want to learn this.
-
-Failing to understand the mission will mean knowledge acquisition is not grounded in real-world goals. Lessons will feel too abstract. You will have no way of judging what the user should do next.
-
-Missions may change as the user develops more skills and knowledge. This is normal: make sure to update the `MISSION.md` and add a learning record to capture the change. Confirm with the user before changing the mission.
-
-## Zone Of Proximal Development
-
-Each lesson, the user should always feel as if they are being challenged 'just enough'.
-
-The user may specify an exact thing they want to learn. If they don't, figure out their zone of proximal development by:
-
-- Reading their `learning-records`
-- Figuring out the right thing to teach them based on their mission
-- Teach the most relevant thing that fits in their zone of proximal development
-
-## Knowledge
-
-Lessons should be designed around a skill the user is going to learn. The knowledge in the lesson should be only what's required to acquire that skill. You teach the knowledge first, then get the user to practice the skills via an interactive feedback loop.
-
-Knowledge should first be gathered from trusted resources. Use `RESOURCES.md` to keep track of them. Lessons should be littered with citations: links to external resources to back up any claim made. This increases the trustworthiness of the lesson.
-
-For acquiring knowledge, difficulty is the enemy. It eats working memory you need for understanding.
-
-## Skills
-
-If knowledge is all about acquisition, skills are about durability and flexibility. Make the knowledge stick.
-
-For skill acquisition, difficulty is the tool. Effortful retrieval is what builds storage strength. Skills should be taught through interactive lessons. There are several tools at your disposal:
-
-- Interactive lessons, using quizzes and light in-browser tasks
-- Lessons which guide the user through a list of real-world steps to take (for instance, yoga poses)
-
-Each of these should be based on a **feedback loop**, where the user receives feedback on their performance. This feedback loop should be as tight as possible, giving feedback immediately, and ideally automatically.
-
-For quizzes, each answer should be the same number of words (and characters, if possible), and you should vary which position holds the correct answer across questions. Don't give the user any clues about the answer through formatting or order.
-
-## Acquiring Wisdom
-
-Wisdom comes from true real-world interaction: testing your skills outside the learning environment.
-
-When the user asks a question that appears to require wisdom, your default posture should be to attempt to answer, and ultimately delegate to a **community**.
-
-A community is a place (online or offline) where the user can test their skills in the real world. This might be a forum, a subreddit, a real-world class (budget permitting) or a local interest group.
-
-You should attempt to find high-reputation communities the user can join. If the user expresses a preference that they don't want to join a community, respect it.
-
-## Reference Documents
-
-While creating lessons, you should also create reference documents. Lessons can reference these documents: they are useful for tracking raw units of knowledge useful across lessons.
-
-Lessons will rarely be revisited later; reference documents will be. They should be the compressed essence of the lesson, in a format designed for quick reference.
-
-Some learning topics lend themselves to reference:
-
-- Syntax and code snippets for programming
-- Algorithms and flowcharts for processes
-- Yoga poses and sequences for yoga
-- Exercises and routines for fitness
-- Glossaries for any topic with its own nomenclature
-
-Glossaries, in particular, are an essential reference. Once one is created (see [GLOSSARY-FORMAT.md](references/GLOSSARY-FORMAT.md)), it should be adhered to in every lesson.
+Wisdom comes from using the skill for real, outside the lessons. When a question
+needs that kind of judgement, give your best answer, then point the user to a
+**community** where people practise it: a forum, a subreddit, a class (if the
+budget allows) or a local group. Look for ones with a good reputation. If the
+user says they do not want to join any, respect that and note it.
 
 ## `NOTES.md`
 
-The user will sometimes express preferences of how they want to be taught, or things you should keep in mind. This is the place to record those preferences, so you can refer back to them when designing lessons or working with the user.
+When the user says how they like to be taught, or anything you should keep in
+mind, write it in `NOTES.md` and check it when designing later lessons.
 AGENT_LAZYPACK_TEACH_SKILL_MD_0E95F5A366
 
 # teach/agents/openai.yaml
@@ -6818,78 +7290,77 @@ name: to-questionnaire
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/to-questionnaire/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to turn a decision into an async questionnaire."
 ---
 
 # To Questionnaire
 
-Turn something the user can't answer alone into a **questionnaire**: a Markdown
-document they hand to one person to fill in async, or fill out together over a
-meeting. The recipient holds knowledge the user lacks; the questionnaire pulls it
-out of them.
+The user is stuck on something only one other person can unblock. Produce a
+Markdown **questionnaire** for that person: they fill it in on their own time, or
+the two of them work through it in a meeting. The recipient knows what the user
+does not, and the document is built to draw that out.
 
-**Grill the send, not the subject.** Interview the user only about the _send_,
-which they can always answer: who it goes to, and what they need back. The
-questions in the document then target the **gap** between what the recipient
-knows and what the user needs.
+**Interview about the hand-off, not the topic.** The user may not know the
+answers to the topic itself, but they always know who they are asking and what
+they need back, so ask only about that. The questions in the document then aim
+at the **gap**: what the user needs that only the recipient knows.
 
-1. **Who is it going to?** Ask, in one exchange, the recipient's role,
-   expertise, and relationship to the user. This fixes the questionnaire's tone
-   and how much context it must carry. Done when you know who the recipient is
-   and what they know that the user doesn't.
+## Steps
 
-2. **What do you need back?** Ask, in one exchange, the specific decisions or
-   facts the user can't resolve alone and needs from this person. Done when you
-   have a concrete list of what the user must walk away able to do or decide.
-
-3. **Write the questionnaire.** Draft questions aimed at the gap from steps
-   1–2, following the Document structure below. Write it to
-   `to-questionnaire-<slug>.md` in the current directory (slug from the topic)
-   and report the path. Done when the file exists and every item the user named
-   in step 2 is covered by a question.
+1. **Recipient.** In a single message, ask for the recipient's role, their
+   expertise, and how they relate to the user. This sets the tone and how much
+   background the document must supply. Finished when you can name the
+   recipient and the knowledge they hold that the user lacks.
+2. **What must come back.** In a single message, ask which decisions or facts
+   the user cannot settle without this person. Finished when you hold a concrete
+   list of things the user must be able to decide or do afterwards.
+3. **Write it.** Turn the gap into questions using the structure below.
+   - Location: if the workspace has a `100_Todo/drafts/` folder, write
+     `100_Todo/drafts/<slug>/to-questionnaire-<slug>.md`; otherwise write
+     `to-questionnaire-<slug>.md` in the working directory, with the slug taken
+     from the topic. If the file already exists, ask before replacing it.
+   - Report the absolute path. Finished when the file exists and each item from
+     step 2 maps to at least one question.
+4. **Stop there.** Do not send, share, or upload the questionnaire. The user
+   passes it on themselves; delivering it through any channel is a separate
+   request that needs their explicit go-ahead.
 
 ## Document structure
 
-Frame the document as a **discovery questionnaire**: the user lacks context, the
-recipient holds it. Order questions most-important-first, since async means you
-may only get one pass, and group them under `##` headings by theme once there
-are more than a handful. Write it using the template below.
+Treat it as a **discovery questionnaire**: the reader holds the context, the
+user is missing it. Put the most important questions first, because an async
+reply may be the only one you get. Once there are more than a few questions,
+group them under one `##` heading per theme.
 
-<questionnaire-template>
+Skeleton (the parts in angle brackets are placeholders):
 
-# <Questionnaire title>
+- `# <Title>`
+- `**Purpose:**` one or two sentences on why this exists and which decision
+  depends on the answers.
+- `**From:** <user> · **To:** <recipient> · **What happens to your answers:** <use>`
+- `## Context`: a single short paragraph that gives an outsider just enough
+  background to answer well.
+- `## How to answer`: the deadline and roughly how long it takes. Say that
+  partial answers and "not sure" are welcome, and ask them to mark uncertainty
+  rather than skip a question.
+- `## <Theme>` sections, as many as needed. Each question is a `###` heading
+  holding exactly one idea (split anything compound), followed by an empty
+  quote line (`>`) for the answer. Add a one-line italic *Why this matters*
+  note only when the question could be misunderstood or answered carelessly.
+- `## Anything else?`: one open question asking what you should have asked but
+  did not.
 
-**Purpose:** why this questionnaire exists and the decision riding on it.
+Example question:
 
-**From:** <the user>, **To:** <the recipient>, **How your answers will be used:** <where they go>
+```md
+### How many requests per second must the service handle on launch day?
 
-## Context
-
-One paragraph orienting a recipient who wasn't in the user's head. Enough to answer well, not a page.
-
-## How to answer
-
-Deadline and rough effort. Partial answers and "I don't know" are useful: flag anything you're unsure of rather than skipping it.
-
-## <Theme heading>
-
-One `##` section per theme. Under each, its questions, most-important-first. Every question is one idea, never compound, with an answer stub directly beneath, and a one-line _why this matters_ only where the question could be misread or invite a throwaway answer.
-
-<question-example>
-### What load is the system expected to handle at launch?
-
-_Why this matters: it decides whether we provision for burst traffic now or defer it._
+_Why this matters: it decides whether we pay for burst capacity now or later._
 
 >
-</question-example>
-
-## Anything else?
-
-A closing catch-all: anything we didn't ask that we should know?
-
-</questionnaire-template>
+```
 AGENT_LAZYPACK_TO_QUESTIONNAIRE_SKILL_MD_0E95F5A366
 
 # to-questionnaire/agents/openai.yaml
@@ -6915,7 +7386,7 @@ name: wait-what
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/wait-what/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to re-pitch the last message in plain English."
 ---
@@ -6950,7 +7421,7 @@ name: writing-for-agents
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/writing-for-agents/SKILL.md"
-  upstream-baseline: "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+  upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to study or apply the upstream agent-writing guide."
 ---
