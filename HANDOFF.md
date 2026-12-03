@@ -45,7 +45,7 @@
 
 ## Next action
 
-- **12-04 Engineering Methods 上游（等 Arry 決定）**：（`implement-spec` 子代理改跟上游直接用 `$tdd`，12-04 Arry 決定並已完成）① `writing-for-agents` 上游是 model-invoked，本機設成 user-invoked（`retro` 已補直接讀檔的做法），要不要改回；② GitLab 標 MR ready 的指令（`glab`）與 `$pr` 的 GitLab 寫法，本機沒裝 glab，未實跑也未補。核對報告 `100_Todo/drafts/上游深度核對/20261204-engineering/`。
+- **12-04 Engineering Methods 上游**：三項提案都已處理（implement-spec 子代理改用 `$tdd`、`writing-for-agents` 改回模型可自行載入、GitLab 的 `glab` 指令已補但本機沒裝 glab 未實跑）；兩個核對單位 A／B 級待修 0。核對報告 `100_Todo/drafts/上游深度核對/20261204-engineering/`。
 - **12-02 外部教材深度核對**：A／B 級已全修（Arry 07:07 指示）；`.system (1)` 衝突副本 12-03 已移到垃圾桶（Arry 同意）；12-03 Arry 指示「全部執行」：兩條 readmoo 一行指令放行已移除，core-rules 新增〈語音輸入的理解〉、〈不可逆操作邊界〉加「被擋下不換寫法」、命令列 Codex 改 `gpt-6.2-sol`：`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
 - **12-01 mathruffian 後續（要實機或環境）**：iPad／iPhone 實機觸控檢查 math-practice-kit 範本；第一個用 Supabase 的專案上 GitHub 後看 RLS CI 範本實跑結果再定案（本機沒有 Docker）；netlify CLI 草稿部署扣不扣點等下次真的部署時看用量頁。
 - **mathruffian 上游待 Arry 同意（12-01）**：data-review-bridge 的 Colab 端到端重測要花運算單元，同意才跑。上游 issue 12-01 Arry 決定不送（草稿留在本機 drafts 備查）。

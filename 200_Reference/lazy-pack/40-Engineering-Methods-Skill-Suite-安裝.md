@@ -514,7 +514,7 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `teach` | `skills/productivity/teach` | productivity | user | Moves `*-FORMAT.md` files under `references/`; randomizes quiz answer positions and verifies generated HTML. |
 | `to-questionnaire` | `skills/productivity/to-questionnaire` | productivity | user | Grills the send (recipient and decision gap) and writes `to-questionnaire-<slug>.md` (under `100_Todo/drafts/<slug>/` when that folder exists; asks before replacing an existing file); never sends or shares it. |
 | `wait-what` | `skills/productivity/wait-what` | productivity | user | Re-pitches the last message with context in ASD-STE100 Simplified Technical English using `GLOSSARY.md`. |
-| `writing-for-agents` | `skills/productivity/writing-for-agents` | productivity | user | Replaces `writing-great-skills`; moves `SKILL-MECHANICS.md` under `references/` and stays user-invoked alongside `$codex-skill-creator`. |
+| `writing-for-agents` | `skills/productivity/writing-for-agents` | productivity | model | Replaces `writing-great-skills`; moves `SKILL-MECHANICS.md` under `references/`. Model-invoked as upstream has it (Arry 2026-12-04), so `$retro` and skill-writing work can load it; `$codex-skill-creator` stays the mandatory route for creating or changing skills. |
 
 ## Retired Upstream Skills
 
@@ -912,7 +912,7 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/upstream-manifest.jso
       "target": "writing-for-agents",
       "category": "productivity",
       "status": "adapted",
-      "invocation": "explicit"
+      "invocation": "model-or-explicit"
     },
     {
       "source": "skills/in-progress/chief-of-staff",
@@ -2531,8 +2531,12 @@ Then finish the way the tracker closes work:
 - **A draft PR exists:** push the integration branch first so the PR carries
   every merge and the review fixes (the same push authorization as opening
   it), then post the two review reports as a comment on it (for
-  example `gh pr comment <n> --body-file <file>`, or `glab mr note` on GitLab),
-  then mark it ready for review (`gh pr ready <n>`). Both are writes others can
+  example `gh pr comment <n> --body-file <file>`; on GitLab
+  `glab mr note create <n> --resolvable=false < <file>`, which reads the body
+  from standard input, is marked experimental in the glab docs and needs a
+  recent glab, so check `glab mr note --help` first; `--resolvable=false`
+  keeps the note from blocking a merge that requires resolved threads), then mark it ready for review
+  (`gh pr ready <n>`, or `glab mr update <n> --ready --yes`). Both are writes others can
   see: before posting, show the user the comment text and the PR it goes to,
   and go ahead only when PR changes were authorized for this run. Strip
   anything that should not leave the machine (secrets, local paths, private
@@ -3087,6 +3091,12 @@ breakdown.
 
 - Shared steps: inspect `git diff <base>...HEAD`, draft the three sections from
   real symbols and real command evidence, and redact any secrets.
+- GitLab: the same body becomes the merge request description. With
+  publishing authorized, `glab mr create --draft --title <title>
+  --description-file <file> --yes` opens it (`--yes` skips the confirmation
+  prompt a non-interactive Agent cannot answer) and `glab mr update <n>
+  --description-file <file> --yes` replaces the description later; check
+  `glab mr create --help` first, since flags differ between glab versions.
 - Codex adapter: use the connected GitHub tool or `gh pr create` / `gh pr edit`
   when the user authorized publishing or updating the PR.
 - Claude adapter: use native GitHub integration or `gh pr`.
@@ -4764,10 +4774,8 @@ files, checks and skills that every later session depends on.
 Load the `$writing-for-agents` skill first. Its vocabulary (**environment**,
 **cache**, **context load**, **information hierarchy**, **context pointer**,
 **no-op**, **sediment**) and rules govern every change this skill recommends.
-`$writing-for-agents` is user-invoked in this setup, so an Agent that refuses to
-start it from inside another skill (Codex, with `allow_implicit_invocation:
-false`) reads its `SKILL.md` and `references/` directly from the shared skills
-folder instead; the guide is the same either way.
+If an Agent cannot load it as a skill, read its `SKILL.md` and `references/`
+straight from the shared skills folder; the guide is the same either way.
 
 ## 1. Read the session's own record
 
@@ -7494,7 +7502,7 @@ metadata:
   upstream-path: "skills/productivity/writing-for-agents/SKILL.md"
   upstream-baseline: "58af1d77d729302e277e034758973e42561a63f8"
   adaptation: "Codex-Claude-AntiGravity shared package"
-description: "Use only when explicitly asked to study or apply the upstream agent-writing guide."
+description: "Use when writing or editing skills, AGENTS.md, CLAUDE.md or other docs that agents read."
 ---
 
 Reference for writing any document an agent consumes: a skill, an `AGENTS.md` /
@@ -7588,8 +7596,6 @@ interface:
   display_name: "Writing For Agents"
   short_description: "Write predictable skills, AGENTS.md rules, and agent docs"
   default_prompt: "Use $writing-for-agents to review or refine a skill, AGENTS.md, or agent reference document."
-policy:
-  allow_implicit_invocation: false
 AGENT_LAZYPACK_WRITING_FOR_AGENTS_AGENTS_OPENAI_YAML_DEB9755D27
 
 # writing-for-agents/references/SKILL-MECHANICS.md
