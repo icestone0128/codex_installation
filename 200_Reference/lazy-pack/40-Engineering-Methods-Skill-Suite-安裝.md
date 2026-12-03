@@ -405,7 +405,7 @@ What matters is asking the questions in this order, at the boundary.
 ## Along the main flow
 
 - **`$grill-with-docs` -> `$to-spec` -> `$to-tickets`**: stay in **one session** if you're inside ~150k. `$to-spec` and `$to-tickets` both synthesize from the grilling conversation; resetting between them forces them to reconstruct from a secondary source what they just knew first-hand.
-- **`$to-tickets` -> `$implement`**: **fresh session per ticket** (or run `$implement-spec`, which spawns a fresh subagent per ticket). A ticket is written to be a complete brief for a cold agent, and each vertical slice wants the full smart zone for code, tests, and `$code-review`.
+- **`$to-tickets` -> `$implement`**: **fresh session per ticket** (or run `$implement-spec`, which spawns a fresh subagent per ticket and reviews the whole spec once at the end). A ticket is written to be a complete brief for a cold agent, and each vertical slice wants the full smart zone for its code and tests; a standalone `$implement` run also fits its `$code-review` in that window.
 - **`$prototype` -> back to the flow**: if the prototype ran in the same session and blew the context on framework churn, write the decision into the spec/issue (or `$handoff`) and **start fresh**; the validated logic or screenshot is the primary source that matters, not the build log.
 AGENT_LAZYPACK_ENGINEERING_METHODS_REFERENCES_PHASE_BOUNDARIES_MD_44C1845CF6
 
@@ -496,7 +496,7 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `domain-modeling` | `skills/engineering/domain-modeling` | engineering | model | Moves `ADR-FORMAT.md` and `GLOSSARY-FORMAT.md` under `references/`; supports `GLOSSARY.md` / `GLOSSARY-MAP.md` and legacy `CONTEXT.md`. ADRs carry no Status field; when the code moves on, a new ADR records the old approach under Considered Options and the old ADR is removed only after the user approves the list (`git rm`, or the trash for an untracked file). |
 | `grill-with-docs` | `skills/engineering/grill-with-docs` | engineering | user | Composes `$grilling` and `$domain-modeling` while respecting project `AGENTS.md`. |
 | `implement` | `skills/engineering/implement` | engineering | user | Fetches ticket title first when passed a reference; gates branch, commit, push, PR, and issue-close actions on explicit user authorization. When committing is authorized it commits first, then runs `$code-review`, and puts fixes in a new commit; otherwise it reviews the uncommitted work. |
-| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, `$implement` (which drives `$tdd`) instead of calling `$tdd` directly, local commits under the project's commit rules (with an uncommitted serial path when the user wants no commits), research notes outside the repo, no forced resets or branch deletions (`git worktree remove` and `git branch -d` only), and separate authorization for tracker updates, pushes and PR changes. When a draft PR exists, the two review reports are posted on it (shown to the user and stripped of secrets first) before it is marked ready. |
+| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, implementers that build each ticket with `$tdd` and its checks (as upstream does; `$implement` stays user-started and is not routed through, Arry 2026-12-04) and leave the review to one whole-spec `$code-review`, local commits under the project's commit rules (with an uncommitted serial path when the user wants no commits), research notes outside the repo, no forced resets or branch deletions (`git worktree remove` and `git branch -d` only), and separate authorization for tracker updates, pushes and PR changes. When a draft PR exists, the two review reports are posted on it (shown to the user and stripped of secrets first) before it is marked ready. |
 | `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. |
 | `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. |
 | `prototype` | `skills/engineering/prototype` | engineering | model | Moves `LOGIC.md` (single-file HTML state prototype) and `UI.md` under `references/`; gates throwaway branch/commit creation. |
@@ -2316,11 +2316,9 @@ description: "Use only when explicitly asked to implement an approved spec, issu
    intentionally left out.
 
 Authorization: do not create a branch, stage, commit, push, open a PR, close
-an issue, or deploy unless the user explicitly included that action, invokes
-the project's publishing workflow, or a calling workflow such as
-`$implement-spec` has made local commits part of the run. A commit
-authorization covers local commits only; pushing and PR changes still need
-their own.
+an issue, or deploy unless the user explicitly included that action or invokes
+the project's publishing workflow. A commit authorization covers local commits
+only; pushing and PR changes still need their own.
 AGENT_LAZYPACK_IMPLEMENT_SKILL_MD_0E95F5A366
 
 # implement/agents/openai.yaml
@@ -2357,8 +2355,9 @@ Implement a whole spec on one **integration branch**: keep working the ready
 ticket **frontier** until every child ticket is merged into the integration
 branch, then close with `$code-review`.
 
-You need the project's issue tracker for this. If `docs/agents/issue-tracker.md`
-is missing, run `$setup-engineering-methods` first.
+You need the project's issue tracker for this. When `docs/agents/issue-tracker.md`
+is absent, stop and ask the user to run `$setup-engineering-methods`; it is
+user-invoked, so this skill cannot start it.
 
 The tickets are not a list of steps but a **task graph** with blocking edges, so
 there is always a frontier of tickets ready to start. Keep messages to and from
@@ -2371,16 +2370,24 @@ conversation.
 
 Confirm you are on the integration branch for this spec (not the default branch,
 unless the user explicitly told you to work there); create it if it does not
-exist yet. Note the branch name and its starting SHA as `<base-sha>` —
-`$code-review` will diff from here at the end.
+exist yet, unless the user wants no commits (see below), in which case ask
+first. Note the branch name and its starting SHA as `<base-sha>` —
+`$code-review` will diff from here at the end. Check `git status` first: if
+the working tree already has changes, tracked or untracked, show them to the user and ask how to
+handle them, because the final review reads uncommitted work too and would
+mix them in.
 
 This workflow commits locally: worktree branches and merges need commits, and
 the final review reads everything since `<base-sha>`. Invoking `$implement-spec` therefore
-includes local commits on the integration and worktree branches, made under the
+includes creating the integration branch and the per-ticket worktree branches,
+and local commits on them, made under the
 project's commit rules (pre-commit checks such as a secrets scan, staging an
 explicit file list and a large-file check), so tell each implementer that
 committing on its worktree branch is part of this run. If the user does not want
-any commits, use the serial fallback and leave the changes uncommitted; the
+any commits, use the serial fallback and leave the changes uncommitted; ask
+whether the integration branch may still be created, and if not, work on the
+current branch and take its `HEAD` as `<base-sha>`; if that current branch is
+the default branch, ask before working on it. The
 final review still works, because `$code-review` with `<base-sha>` as its fixed
 point also reads uncommitted and untracked files. Pushing, PRs and tracker updates
 stay separate permissions (see the end of section 5).
@@ -2396,8 +2403,18 @@ Fetch the spec and all of its child tickets (created by `$to-tickets`) from the
 configured issue tracker. Build the dependency graph from each ticket's blocking
 edges.
 
-The **frontier** is the set of open tickets whose blockers are all closed (or
-already merged into the integration branch).
+Keep your own list of the tickets **done in this run**: merged into the
+integration branch, or, on the no-commit serial path, finished on the working
+branch. The tracker is not enough on its own, because without authorization
+for tracker updates a finished ticket still shows as open there.
+
+A ticket is **in flight** from the moment it is handed to an implementer until
+it is merged (or, on the serial path, finished), including the gap after its
+implementer reports and before the merge.
+
+The **frontier** is the set of tickets that are not closed on the tracker, not
+done in this run and not in flight, and whose blockers are all closed or done in
+this run.
 
 ## 3. Explore once, if the tickets need it (optional)
 
@@ -2411,62 +2428,109 @@ implementation instead of exploration.
 
 ## 4. Work the frontier
 
-Keep going until no open tickets remain:
+Keep going until every ticket of the spec is closed or done in this run:
 
-1. **Compute the current frontier.** If open tickets remain but the frontier is
-   empty, the blocking graph has a cycle or an external blocker — stop and
-   report it to the user.
+1. **Compute the current frontier.** An empty frontier while tickets are in
+   flight just means waiting for the next report. Only when tickets remain, the
+   frontier is empty and nothing is in flight does the blocking graph have a
+   cycle or an external blocker — stop and report it to the user.
 2. **Start a new implementer sub-agent for every frontier ticket** (never hand
    a second ticket to an implementer that already finished one), in the background
    and in parallel when the active Agent and git worktrees support it, each in
    its own worktree branched off the current integration branch HEAD.
    Otherwise execute one frontier ticket at a time serially on the integration
-   branch. Give each implementer:
+   branch (or the working branch chosen in section 1): there is no worktree,
+   so the worktree-start check, merging the integration tip in, the merger
+   step and worktree removal below do not apply; commit each finished ticket
+   straight onto that branch (or leave it uncommitted on the no-commit path),
+   add it to the done list, and handle the tracker as in step 3. Give each
+   implementer:
    - the ticket reference, the integration branch name and any research-note
      pointer;
    - the instruction to confirm its worktree starts from the integration branch
      tip (if not, stop and have the worktree recreated from that tip rather than
-     resetting it), invoke `$implement` on the ticket (which drives `$tdd`), and
-     commit its work to its worktree branch, which is part of this run;
+     resetting it), then read the ticket, its blockers, the project rules, the
+     domain glossary (`GLOSSARY.md` or legacy `CONTEXT.md`) and any ADRs it
+     touches;
+   - the agreed test seams for the ticket. `$tdd` writes tests only at seams
+     the user has agreed, and a background implementer cannot ask, so settle
+     them before dispatch, ideally for every ticket of the spec in one exchange
+     at the start so later tickets do not wait on the user: seams the ticket or spec already names count as
+     agreed; for a ticket that names none, propose seams (one line each on what
+     they catch and miss), confirm them with the user, and pass them in. If an
+     implementer still needs a seam nobody agreed, or hits a choice that would
+     materially change the result, it stops and reports instead of guessing,
+     and you ask the user and start a fresh implementer with the answer (the
+     ticket stays in flight; give the new implementer a fresh branch name;
+     keep or remove the stopped worktree as the user prefers, and if its branch holds unmerged commits, report the branch
+     instead of deleting it, since `git branch -d` refuses). Tell
+     the implementer that the seams you pass are already agreed, so `$tdd` does
+     not pause to ask again;
+   - the instruction to build the ticket with `$tdd` at those seams, run the
+     project's typecheck, lint and tests for what it changed, and commit its
+     work to its worktree branch, which is part of this run, under the project's
+     commit rules (secrets scan, an explicit list of files to stage, the
+     large-file check; no `--no-verify`). It does not go through `$implement`
+     and does not run its own `$code-review`: `$implement` is a skill only the
+     user starts, and the review runs once over the whole spec in section 5;
    - the instruction to merge the current integration branch tip into its own
      branch and re-run the checks before reporting done, so conflicts are solved
      where the ticket's context is, and **not** to merge back or close the
      tracker issue itself;
-   - the instruction to report its worktree branch, changed files, test
-     results and any review findings.
+   - the instruction to report its worktree branch, changed files and test
+     results.
 3. **Merge each finished branch as soon as it reports**, one at a time, with a
    **merger sub-agent** (or serially yourself) on the integration branch:
    - merge the worktree branch into the integration branch; if it still
      conflicts with a ticket merged earlier, resolve the conflict from both
-     tickets' intent and re-run the project's automated checks (typecheck,
-     tests, lint);
+     tickets' intent. Re-run the project's automated checks (typecheck, tests,
+     lint) after every merge, conflict or not: two tickets that each passed
+     alone can still break together, and the next implementers start from this
+     tip. If the checks fail, fix them on the integration branch before
+     dispatching anything new. A merge commit does not run the pre-commit hook, so run the
+     project's secrets scan over what the merge brings in before moving on;
    - remove the worktree with `git worktree remove <path>` (no `--force`) and
      its merged temporary branch with `git branch -d <branch>`; if either
      refuses, report it instead of forcing;
-   - mark the ticket done on the configured tracker only when tracker updates
-     were authorized for this run, so the next frontier calculation sees it.
+   - add the ticket to the done list, and mark it done on the configured
+     tracker only when tracker updates were authorized for this run. If the run
+     is resumed in a new session without tracker updates, rebuild the done list
+     before computing the frontier: from the integration branch's merge history
+     on the parallel path, from its commits on the serial path, and by asking
+     the user on the no-commit path.
 4. **Recompute the frontier after every merge** and start implementers for any
    newly unblocked tickets right away instead of waiting for the rest of the
    batch.
 
-If the tracker closes work through pull requests, or the user asks for one, open
-a draft PR for the integration branch after the first merge (a branch with no
-commits ahead of the default branch cannot open one) — only when pushing and
-opening PRs are authorized for this run.
+If the tracker closes work through pull requests, or the user asks for one, push
+the integration branch and open a draft PR for it after the first merge (a
+branch with no
+commits ahead of the default branch cannot open one), marked as closing the
+spec and its tickets — only when pushing and opening PRs are authorized for
+this run.
 
 ## 5. Whole-spec review
 
-Once every ticket is merged into the integration branch (on the committing
-path, also check that no tracked file has uncommitted changes; on the
+Once every ticket is closed or done in this run and nothing is in flight (on
+the committing path, also check that no file has uncommitted changes and no
+untracked file is lying around, and if one does, show it to the user and ask whether to commit it, leave it out
+of the review, or stop; on the
 no-commit serial path the uncommitted work is exactly what gets reviewed), run `$code-review` with `<base-sha>` as the fixed
 point and the spec itself as the Spec source. Keep its two reports (Standards
-and Spec) as they came back. Fix every finding on the integration branch in one pass by a
-newly started implementer (not one reused from a ticket) and re-run checks
-until green.
+and Spec) as they came back. Fix every finding in one pass by a newly started implementer (not one reused
+from a ticket; on the serial path without subagents, do it yourself), working
+directly on the integration branch (or the working branch from section 1)
+rather than in a worktree, so the fixes land there without a separate merge.
+Brief it like a ticket implementer except for the worktree steps: confirm with the user, before dispatch, the seams for any
+finding that changes behaviour and pass them in as agreed; `$tdd` at those seams, the project's
+checks until green, and commits under the project's commit rules (or left
+uncommitted on the no-commit path).
 
 Then finish the way the tracker closes work:
 
-- **A draft PR exists:** post the two review reports as a comment on it (for
+- **A draft PR exists:** push the integration branch first so the PR carries
+  every merge and the review fixes (the same push authorization as opening
+  it), then post the two review reports as a comment on it (for
   example `gh pr comment <n> --body-file <file>`, or `glab mr note` on GitLab),
   then mark it ready for review (`gh pr ready <n>`). Both are writes others can
   see: before posting, show the user the comment text and the PR it goes to,
@@ -2474,10 +2538,14 @@ Then finish the way the tracker closes work:
   anything that should not leave the machine (secrets, local paths, private
   notes) from the comment first. If PR changes were not authorized, leave the
   PR as a draft and give the user the comment text and the two commands.
-- **No draft PR:** resolve each ticket the way the tracker closes work (when
-  tracker updates are authorized) and report the integration branch.
+- **No draft PR:** report the integration branch. Tickets were already marked
+  done at merge time when tracker updates were authorized; if they were not,
+  list every ticket (and the spec itself) that the user still has to close by
+  hand. Close the spec only when tracker updates were authorized.
 
-Remove any implementer worktrees that are still left.
+Remove any implementer worktrees that are still left (no `--force`); a
+stopped worktree the user chose to keep, and any stopped branch left with
+unmerged commits, is listed in the report instead.
 
 Do not push the integration branch or the review fixes, open a PR, comment on
 a PR, mark a PR ready for review, or merge into the default branch unless the
@@ -2487,9 +2555,10 @@ user explicitly authorized that publication step.
 
 - Shared steps: anchor `<base-sha>`, optionally explore once into shared notes,
   work the frontier with implementers that merge the integration tip before
-  reporting, merge each finished branch immediately and recompute the frontier,
-  then run a final `$code-review` from `<base-sha>`; with a draft PR, comment
-  the two reports on it before marking it ready (both authorized steps).
+  reporting, merge each finished branch immediately, re-run the checks, and
+  recompute the frontier, then run a final `$code-review` from `<base-sha>`;
+  with a draft PR, push, comment the two reports on it, then mark it ready
+  (all authorized steps).
 - Codex adapter: start each collaboration agent clean (a new context, not a fork of the parent session) and run
   them in parallel in isolated `git worktree`
   checkouts when available.
@@ -2498,9 +2567,11 @@ user explicitly authorized that publication step.
 - AntiGravity adapter: use native subagents with isolated worktrees or the
   serial fallback.
 - Fallback: work the frontier one ticket at a time serially on the integration
-  branch without skipping `$implement` verification or the final `$code-review`.
+  branch, still building each ticket with `$tdd` and its checks, and keep the
+  final `$code-review`.
 - Verification: all child tickets are accounted for, automated checks pass on
-  the integration branch, no implementer worktree is left behind, and the final
+  the integration branch after the last merge, no implementer worktree is left
+  behind (except a stopped one the user chose to keep, listed in the report), and the final
   two-axis `$code-review` from `<base-sha>` has been reported (and, when a
   draft PR exists and PR changes were authorized, posted on the PR before it
   was marked ready).
