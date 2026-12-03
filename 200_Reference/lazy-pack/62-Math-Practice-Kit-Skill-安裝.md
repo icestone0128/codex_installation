@@ -172,8 +172,8 @@ name: math-practice-kit
 description: "觸發：國中數學段考或小考出題、雙向細目表、證明題、生活情境題、計算熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "國中數學出題（Word 題目卷＋答案卷＋雙向細目表、證明題）、熟練練習與單人練習／理解小遊戲"
-  version: "0.3.0"
-  last-updated: "2026-12-01"
+  version: "0.3.1"
+  last-updated: "2026-12-03"
 ---
 
 # 國中數學出題與單人練習遊戲（math-practice-kit）
@@ -207,6 +207,7 @@ metadata:
 - 需要 API key、Wayground、雲端部署或 GitHub token 的流程：不走這些路線。要上線分享屬於對外發布，先問使用者，再交給 `netlify-deploy`。
 - 自動批改學生作答、成績分析：不在範圍內，也不讀任何學生資料。
 - 批改作業、改考卷、證明題與畫圖題的批改 → `homework-grader`（本 skill 只出題、寫模範答案與 0～3 分規準）。
+- 蒐集歷屆試題建題庫、分析出題規律、做題型卡 → `question-bank-builder`；它的 `題型卡/cards.json`（骨架、誘答規則、難度）可以當本 skill 出題的題型來源。
 
 ## 相依：math-concept-page
 

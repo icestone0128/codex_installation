@@ -6,6 +6,8 @@
 
 2026-12-03 更新：[[39-Coach-Skill-安裝]] 加入第五個教練 DiSC Coach（`disc-insight-coach`，外部 DiSC 課程提供給購課學員的課後助教）。和其他四個教練一樣只公開安裝器與驗證器；驗證器多檢查它的題庫、風格檢測與單元對照三個 reference 檔。課程內容不內嵌，其他購課學員照 Item 39 新增的〈其他購課學員怎麼裝 DiSC Coach〉放入自己取得的套件。
 
+2026-12-03 更新（二）：新增 [[65-Question-Bank-Builder-Skill-安裝]]（`question-bank-builder` 0.1.0，題庫建置，各科通用）：依來源順序蒐集歷屆試題、整理成固定格式題庫、程式算卷面藍圖與出題率、做有佐證題號的題型卡，交給出卷、批改與讀書規劃技能。[[62-Math-Practice-Kit-Skill-安裝]] 0.3.1 加上指向它的一行。
+
 2026-11-28 更新：新增 [[61-Math-Concept-Page-Skill-安裝]] 與 [[62-Math-Practice-Kit-Skill-安裝]]，以自己的話整合 `mathruffian-dot` 的國中數學教學與遊戲 repo（MIT 的照搬並保留授權，沒有授權檔的只取想法、程式重寫）：觀念教學頁（新寫的函數繪圖與一圖多鏡頭元件、七個視覺化樣板、可嵌入解說影片、等號鏈自動驗算）、出題（固定腳本產生 Word 題目卷與答案卷、SymPy 驗答案、Bloom 四級或六級）、單人遊戲（拖拉解題板、連線消除、坐標平面、十字交乘、根式湊數、密碼關、八型小遊戲）與「我的誤解紀錄」匯出。[[51-Code-Animation-Video-Skill-安裝]]（`code-animation-video` 0.5.4）新增數學錯題拆解卡做解題影片的說明；[[34-Python-Tools-全域工具包安裝]] 加入 `cairosvg` 與 Homebrew `cairo`（幾何圖 SVG 轉 PNG）。同日新增 [[63-AI-Study-Commander-Skill-安裝]]：各科讀書作戰計畫與錯題本質透視拆解。
 
 2026-11-28 更新（二）：新增 [[64-Homework-Grader-Skill-安裝]]（`homework-grader` 0.1.0，批改作業，只做判讀與批改一件事）。[[61-Math-Concept-Page-Skill-安裝]] 0.2.0 加數線、統計圖、機率樹狀圖、枚舉表、兩欄證明、尺規作圖、展開圖與三視圖、線段圖、分數條等互動樣板，八種考卷用靜態圖與先備知識查詢；[[62-Math-Practice-Kit-Skill-安裝]] 0.2.0 加證明題四種題型、計算熟練練習、二次函數關卡與應用題列式；[[51-Code-Animation-Video-Skill-安裝]] 0.6.0 加數學畫面元件庫。
@@ -478,6 +480,7 @@ Coach Skill 的五個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 61 | `math-practice-kit` | [[62-Math-Practice-Kit-Skill-安裝]] | 需先安裝 Item 61（幾何配圖與教材查詢的唯一版本）；國中數學出題（Word＋雙向細目表＋SymPy 驗答案）、八型小遊戲、六款單人理解型遊戲與誤解紀錄匯出；Item 34 的 python-docx、LibreOffice、Node.js；不需要 API key |
 | 62 | `ai-study-commander` | [[63-AI-Study-Commander-Skill-安裝]] | 可直接安裝；純對話，不需要外部套件。各科讀書作戰計畫（戰場總覽、80/20 戰情室、SOP、逆推番茄鐘排程）與錯題本質透視拆解 |
 | 63 | `homework-grader` | [[64-Homework-Grader-Skill-安裝]] | 可直接安裝；批改作業：考卷作答痕跡判讀（老師紅筆分開）、練習批改、作業與規準批改、證明題與學生畫圖的批改；答案等價由程式判斷，看不清不猜、低信心標需覆核；Item 34 的 sympy、Pillow；不需要 API key |
+| 64 | `question-bank-builder` | [[65-Question-Bank-Builder-Skill-安裝]] | 可直接安裝；各科題庫建置：依來源順序蒐集歷屆試題（下載前先問）、整理成固定格式題庫、程式算卷面藍圖與出題率、做有佐證題號的題型卡並試產驗卡；只用 Python 標準函式庫；不需要 API key |
 
 ## 共用前置條件
 
