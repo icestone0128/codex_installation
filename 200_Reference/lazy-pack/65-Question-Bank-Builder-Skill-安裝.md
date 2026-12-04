@@ -11,6 +11,8 @@
 - 出題統計：卷面藍圖、出題最多的代碼、每年都出現的代碼、各冊比重、通過率分布，一律由程式算出，報告裡的數字都找得到出處。
 - 題型卡：把同一種考法抽成可以重複出題的規則（題幹骨架、可替換的變數、誘答規則與對應迷思、難度、評分規準），每張卡有佐證題號，並試產 1 題交給另一個 Agent 獨立驗證；和原題連續 20 字相同會被擋下。
 - 誘答熱點（2026-12-04 新增）：題庫有官方選項分析時，`bank.py traps` 找出吸走最多待加強學生的錯誤選項，給出題、批改與觀念頁用；`subtopic`（細項）給代碼太粗的科目，`content_none` 給官方寫「學習內容：無」的探究題；`new --fill-missing` 在匯入程式先產生題目時補設定檔。各科會考卷型與題型規律已用官方 103～115 年資料核對。
+- 會考官方檔案匯入（2026-12-04 新增，`scripts/cap_import.py`）：國文、英語、社會、自然從心測中心公開檔案一路做到題庫——`list` 列出各年檔案與大小（只讀網頁）、使用者同意後 `download`、解析參考答案表、通過率表與試題分析（111 年起含官方代碼與選項分析）、逐題切圖與題組；整批標記（題型卡號、細項）重建時保留。需要 [[34-Python-Tools-全域工具包安裝]] 的 PyMuPDF 與 poppler。
+- 題型卡流程：先訂分類並把每題歸類、再寫卡、試產並盲測；代碼分散的科目以「骨架＋材料」成卡，只考探究能力的題型可以只寫學習表現；`stats` 會列每張卡的題數與通過率。
 - 國中與高中都能建：內附國文、英語、數學、社會、自然的官方課綱（國中第四學習階段，以及高中第五學習階段的學習內容），`bank.py curriculum` 匯入；學測、分科等高中題庫用 `--stage 高中`，高中內容不擋。
 
 只產出題庫、分析報告與題型卡，交給其他技能使用：出卷交給 [[62-Math-Practice-Kit-Skill-安裝]]（數學），批改交給 [[64-Homework-Grader-Skill-安裝]]，讀書規劃交給 [[63-AI-Study-Commander-Skill-安裝]]。
@@ -146,7 +148,7 @@ name: question-bank-builder
 description: "觸發：建題庫、整理歷屆考題或考古題、分析出題規律或出題率、做題型卡；會考、學測、段考各科都可用。"
 metadata:
   short-description: "各科蒐集歷屆考題、整理成固定格式題庫、分析出題規律並做題型卡，交給出卷、批改與讀書規劃技能"
-  version: "0.5.0"
+  version: "0.6.0"
   last-updated: "2026-12-04"
 ---
 
@@ -218,10 +220,10 @@ metadata:
 5. **逐題整理**：照 `references/bank-schema.md` 填每一題；答案逐年和官方參考答案核對；課綱代碼用官方領綱核對；題組從題本文字判斷後寫進 `groups_*.json`；有官方通過率才填 `pass_rate`；分科的科目填 `strand`。
 6. **檢查**：`python3 scripts/bank.py check <題庫>` 要 `errors=0`；每一條 WARN 都看過。
 7. **統計與分析**：`python3 scripts/bank.py stats <題庫> --last 5 --md … --json …`，照 `references/analysis-report.md` 寫 `命題分析報告.md`；數字只從 stats 來。
-8. **題型卡**：照 `references/card-schema.md` 寫 `題型卡/cards.json`；每張卡試產 1 題交給另一個 Agent 獨立作答，答案要和 `answer_rule` 一致；`python3 scripts/bank.py cards <題庫>` 要 `errors=0`；做完回填題目的 `skeleton`。
+8. **題型卡**：先訂分類（每類寫可操作的判準）並把每一題歸類，再照 `references/card-schema.md` 寫 `題型卡/cards.json`；每張卡試產 1 題交給另一個 Agent 獨立作答，答案要和 `answer_rule` 一致；`python3 scripts/bank.py cards <題庫>` 要 `errors=0`；做完回填題目的 `skeleton`。
 9. **交接與回報**：寫〈交接〉段落；列出缺漏（哪幾年缺答案、規準、通過率）與仍需人看的題目。
 
-只要分析時做 1、6、7、9；只補新一年做 1～7。
+只要分析時做 1、6、7、9；只補新一年做 1～7。會考四科用 `scripts/cap_import.py` 做第 2～5 步（見〈會考官方檔案匯入〉）。
 
 ## 工具（`scripts/bank.py`，只用標準函式庫）
 
@@ -233,10 +235,26 @@ metadata:
 | `traps <題庫> [--code] [--years] [--min-low 35] [--min-all 25] [--json]` | 誘答熱點：從官方選項分析（`options_pct`）找出吸走最多待加強或全體考生的錯誤選項，只輸出題號、代碼與比例；出題的誘答設計、批改的常見錯誤、觀念頁先講哪個誤解都從這裡拿 |
 | `lookup --subject <科目> --code <代碼>` | 查課綱代碼的官方敘述，不需要題庫（國中、高中都查） |
 | `check <題庫>` | 必填欄位、id 重複、答案格式、易中難、課綱代碼與冊別、分科、題組題號、通過率範圍、題目圖存在、非選有沒有規準、`subtopic` 格式；官方學習內容為「無」的題目（`content_none`）有學習表現就只提醒；連題型卡一起查。國中題庫用到高中代碼只提醒、不擋（2026-12-04 Arry：高中內容不需要擋）；`stage` 是高中的題庫不提醒 |
-| `stats <題庫> [--years 113-115 \| --last N] [--top N] [--include-mock] [--md] [--json]` | 卷面藍圖（難度依題型分開）、分科題數、出題最多的代碼（同分全列）、每年都出現的代碼、細項（`subtopic`）、只考學習表現的題目、各冊題數、通過率分布；預設只算官方試題 |
+| `stats <題庫> [--years 113-115 \| --last N] [--top N] [--include-mock] [--md] [--json]` | 卷面藍圖（難度依題型分開）、分科題數、出題最多的代碼（同分全列）、每年都出現的代碼、題型卡（依題目的 `skeleton` 算每張卡的題數、各年題數、平均與待加強通過率）、細項（`subtopic`）、只考學習表現的題目、各冊題數、通過率分布；預設只算官方試題 |
 | `cards <題庫> [--copy-len 20]` | 題型卡必填欄位、佐證題號存在、誘答至少 3 條、非選要有 `rubric.levels`、和原題連續 20 字相同就報錯 |
 
-測試：在技能資料夾執行 `python3 -m unittest discover -s scripts/tests`。
+## 會考官方檔案匯入（`scripts/cap_import.py`）
+
+國中教育會考國文、英語、社會、自然：從心測中心公開檔案一路做到本技能格式的題庫。需要 PyMuPDF（`python-tools-python`）、poppler 的 `pdftotext` 與 `curl`；官方檔案根用 `--official`、題庫根用 `--banks`（或環境變數 `CAP_OFFICIAL`、`CAP_BANKS`）。
+
+| 指令 | 做什麼 |
+| :-- | :-- |
+| `list [--years 103-115] [--out 清單.json]` | 只讀各年「題本及相關檔案」頁，列出每個檔案與大小（含試題分析資料夾）；拿這份清單去問使用者要不要下載 |
+| `download [--from-list 清單.json]` | 使用者同意後才跑：下載到 `<官方根>/<年>/`，Drive 大檔的確認頁會處理，寫 `MANIFEST.json`（sha256、檔案類型）；無人值守時不跑 |
+| `extract-zip --year 103` | 解出「無浮水印題本」壓縮包（103 年浮水印題本只有圖、沒有文字層） |
+| `build --year Y --subject 科`、`build-all` | 解析參考答案表、各題通過率表、試題分析（111 年起：評量目標、學習表現與學習內容、各程度通過率、選項比例）與題本（逐題切圖、題組），組成 `questions_<年>.json`、`groups_<年>.json`；再套用 `<官方根>/_labels/<科目>.json`（整批標記：題型卡號、細項、舊年份代碼）與 `_overrides.json`（逐題修正，要寫理由） |
+| `derive-science` | 自然 111～112 年沒有逐題分科、冊別標記時，用 113～115 年同代碼的多數決推回（註明不是官方） |
+| `analysis`、`tables`、`split` | 單獨看解析結果，除錯用 |
+
+- 參考答案是掃描圖時（103 年），工具讀不到：人工逐格抄成 `<年>P_Answer-transcribed.json`，並用 OCR 或字形比對交叉核對，寫明核對方法。
+- 試題著作權屬心測中心：官方檔案根與題庫資料夾都不進 Git、不公開、不放進技能；技能只放工具。
+
+測試：在技能資料夾執行 `python3 -m unittest discover -s scripts/tests`（`cap_import.py` 的測試用自編的假版面，不需要官方檔案）。
 
 ## 輸出
 
@@ -7406,6 +7424,8 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/card-schema.md" <<'
 - 同一組學習內容代碼＋同一種題幹骨架＋同一種材料（圖表、文本、實驗…），出現 2 題以上，才做成卡；只出現 1 題的先記在分析報告的〈零星題型〉，不做卡。
 - 骨架是「學生要做的動作」：讀圖比較、依定義判斷、列式求值、找錯誤說法、推論原因、排序事件…；不是題目主題。
 - 同一種骨架在不同難度差很多時，拆成兩張卡（例如「單一步驟讀圖」與「讀圖後再推論」）。
+- **代碼分散的科目**（社會、自然：會考 5 年用了 113～147 個學習內容代碼，單一代碼常常只考一兩次）：「同一組代碼」湊不起來，改以「同一種骨架＋同一種材料」成卡，可以跨分科；`codes` 列佐證題的官方代碼，另加 `strands` 寫會出現的分科。代碼很粗的科目（英語、國文）反過來，同一個代碼底下要依動作拆成好幾張卡，並在 `subtopic` 寫細項。
+- 每一題都要歸進一張卡或「零星」：先訂分類（每類寫可操作的判準，照順序判），再把題庫每一題歸類，做完卡回填題目的 `skeleton`（卡號）。
 
 ## 共同欄位
 
@@ -7414,7 +7434,9 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/card-schema.md" <<'
 | `id` | 是 | `<科目縮寫>-<C/G/E/W/L><兩位序號>`，例如 `SCI-C03` |
 | `kind` | 是 | `choice`、`group`（題組）、`essay`（非選）、`writing`（寫作）、`listening` |
 | `skeleton` | 是 | 骨架名稱（分析報告〈題幹骨架〉那張表的名稱） |
-| `codes` | 是 | 學習內容代碼 |
+| `codes` | 是 | 學習內容代碼；只考學習表現的探究題型（佐證題官方學習內容都是「無」）可以留空，改填 `perf` 並寫 `"content_none_ok": true` |
+| `strands` | 分科的科目建議 | 這張卡會出現在哪些分科（社會 歷史／地理／公民，自然 生物／理化／地科） |
+| `subtopic` | 代碼粗的科目建議 | 給學習診斷用的細項，和題目的 `subtopic` 同一套寫法 |
 | `perf` | 建議 | 學習表現代碼 |
 | `books` | 建議 | 可以出在哪幾冊 |
 | `difficulty` | 是 | 易／中／難 |
@@ -7496,7 +7518,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/sources.md" <<'AGEN
 1. **專案自己指定的來源**：專案 `AGENTS.md` 有〈題庫來源優先順序〉之類的規定就照它，前一層找得到合用的就不往下。
 2. **已經有的題庫**：題庫根底下已有這個考試＋科目的資料夾，就從缺的地方補，不重建。數學會考已有完整題庫時直接跳到分析或題型卡。
 3. **官方來源**（上網時第一優先）：
-   - 國中教育會考（國立臺灣師範大學心理與教育測驗研究發展中心，cap.rcpet.edu.tw）：歷屆試題、參考答案、非選擇題與寫作測驗評分規準（含各級分樣卷說明）、等級加權分數門檻；有公布的試題分析（各題通過率等）。111 年起每科另有逐題「試題分析」PDF：題目、評量目標、學習表現與學習內容代碼（官方命題依據）、精熟／基礎／待加強通過率、各選項選答比例，直接當代碼與誘答的依據，不用自己標；103～110 年沒有，代碼要自己對。歷屆檔案多放在 Google Drive 分享連結，年份頁是 `exam/<年>/<年>exam.html`。
+   - 國中教育會考（國立臺灣師範大學心理與教育測驗研究發展中心，cap.rcpet.edu.tw）：歷屆試題、參考答案、非選擇題與寫作測驗評分規準（含各級分樣卷說明）、等級加權分數門檻；有公布的試題分析（各題通過率等）。111 年起每科另有逐題「試題分析」PDF：題目、評量目標、學習表現與學習內容代碼（官方命題依據）、精熟／基礎／待加強通過率、各選項選答比例，直接當代碼與誘答的依據，不用自己標；103～110 年沒有，代碼要自己對。歷屆檔案多放在 Google Drive 分享連結，年份頁是 `exam/<年>/<年>exam.html`；`scripts/cap_import.py list` 會列出各年全部檔案與大小，`download` 在使用者同意後下載。
    - 108 課綱各領域課程綱要（教育部、國家教育研究院公布的正式版）：學習表現與學習內容代碼。國中國文、英語、數學、社會、自然已內附在技能的 `assets/curriculum/`（國教院原檔整理，附下載日期與 SHA-256），用 `bank.py curriculum` 匯入，不用再找。
    - 高中：大學入學考試中心（ceec.edu.tw）公布的學測、分科測驗歷屆試題、參考答案、非選擇題評分原則與試題分析。
    - 教科書出版社公開的單元表、進度表（冊別章節對照用）。
@@ -7903,6 +7925,9 @@ def check_cards(bank: Path, rep: Report, items: list[dict] | None = None, copy_l
             continue
         for k in REQUIRED_CARD:
             if k not in c or c[k] in ("", None, []):
+                if k == "codes" and c.get("content_none_ok") and c.get("perf"):
+                    rep.warn(f"{where}：只考學習表現的題型（content_none_ok），用 perf {','.join(c['perf'])} 追蹤")
+                    continue
                 rep.err(f"{where}：缺少 {k}")
         if cid in seen:
             rep.err(f"{where}：id 重複")
@@ -7998,6 +8023,26 @@ def compute_stats(bank: Path, years_spec: str | None, last: int | None, include_
     subtopic_count = collections.Counter(f"{'、'.join(q.get('codes') or q.get('perf') or ['—'])}｜{q['subtopic']}"
                                          for q in sel if q.get("subtopic"))
     content_none = [q for q in sel if q.get("content_none")]
+    card_names = {}
+    cp = cards_path(bank)
+    if cp.exists():
+        for c in load_json(cp) or []:
+            if isinstance(c, dict) and c.get("id"):
+                card_names[c["id"]] = c.get("skeleton", "")
+    sk_rows = collections.defaultdict(list)
+    for q in sel:
+        if q.get("skeleton"):
+            sk_rows[q["skeleton"]].append(q)
+
+    def _mean(vals):
+        vals = [v for v in vals if isinstance(v, (int, float))]
+        return round(sum(vals) / len(vals), 3) if vals else None
+    skeletons = [{"skeleton": k, "name": card_names.get(k, ""), "count": len(v),
+                  "per_year": {y: sum(1 for q in v if q["year"] == y) for y in years},
+                  "mean_pass": _mean(q.get("pass_rate") for q in v),
+                  "mean_pass_low": _mean((q.get("pass_by_level") or {}).get("待加強") for q in v)}
+                 for k, v in sorted(sk_rows.items(), key=lambda kv: (-len(kv[1]), kv[0]))]
+    unassigned = sum(1 for q in sel if not q.get("skeleton"))
 
     def top_with_ties(counter: collections.Counter) -> list[tuple[str, int]]:
         ranked = counter.most_common()
@@ -8045,6 +8090,7 @@ def compute_stats(bank: Path, years_spec: str | None, last: int | None, include_
         "strands": dict(collections.Counter(q.get("strand") for q in sel if q.get("strand"))),
         "every_year_codes": [{"code": c, "desc": desc(c)} for c in every_year],
         "subtopics": [{"subtopic": k, "count": n} for k, n in subtopic_count.most_common()],
+        "skeletons": skeletons, "skeleton_unassigned": unassigned,
         "content_none": {"count": len(content_none),
                          "perf": dict(collections.Counter(c for q in content_none for c in q.get("perf") or []).most_common())},
         "books": dict(sorted(book_count.items(), key=lambda kv: str(kv[0]))),
@@ -8077,6 +8123,13 @@ def stats_markdown(s: dict) -> str:
     out += [f"| {r['code']} | {r['count']} | {r['desc'][:40]} |" for r in s["top_codes"]]
     out += ["", f"## 每年都出現的學習內容（{len(s['every_year_codes'])} 個）", ""]
     out += [f"- {r['code']}　{r['desc'][:40]}" for r in s["every_year_codes"]] or ["- （只選了一年，或沒有）"]
+    if s.get("skeletons"):
+        out += ["", f"## 題型卡（skeleton，沒有歸類 {s.get('skeleton_unassigned', 0)} 題）", "",
+                "| 卡號 | 題型 | 題數 | " + " | ".join(str(y) for y in s["years"]) + " | 平均通過率 | 待加強通過率 |",
+                "| :-- | :-- | --: | " + " | ".join("--:" for _ in s["years"]) + " | --: | --: |"]
+        for r in s["skeletons"]:
+            out.append(f"| {r['skeleton']} | {r['name']} | {r['count']} | " + " | ".join(str(r["per_year"].get(y, 0)) for y in s["years"])
+                       + f" | {r['mean_pass'] if r['mean_pass'] is not None else '—'} | {r['mean_pass_low'] if r['mean_pass_low'] is not None else '—'} |")
     if s.get("subtopics"):
         out += ["", "## 細項（subtopic）", "", "| 代碼｜細項 | 次數 |", "| :-- | --: |"]
         out += [f"| {r['subtopic']} | {r['count']} |" for r in s["subtopics"][: s["top"] * 2]]
@@ -8402,6 +8455,833 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_BANK_PY_744EADB341
 
+# question-bank-builder/scripts/cap_import.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/cap_import.py")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/cap_import.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_CAP_IMPORT_PY_F51C1FDB85'
+#!/usr/bin/env python3
+"""國中教育會考官方檔案 → question-bank-builder 題庫（國文、英語、社會、自然）。
+
+心測中心（cap.rcpet.edu.tw）公開的歷屆題本、參考答案、各題通過率表與試題分析，整理成本技能格式的題庫：
+每題文字、逐題圖（含圖表；跨頁會拼接）、答案、全國通過率、題組；111 年起另有官方評量目標、學習表現、
+學習內容、各程度通過率與選項分析（`traps` 用）。試題著作權屬心測中心：官方檔案與題庫資料夾只供自己讀書練習，
+不進 Git、不公開、不放進技能。
+
+  list     --official <官方檔案根> [--years 103-115]        列出各年頁面上的檔案與大小（只讀網頁，不下載）
+  download --official <官方檔案根> [--years 103-115]        下載 list 列出的檔案；下載前一定要先問使用者（檔名、來源、大小）
+  extract-zip --official <根> --year 103                    解出「無浮水印題本」壓縮包（103 年浮水印題本只有圖）
+  analysis <試題分析.pdf>                                    解析官方試題分析
+  tables   --official <根> <年>                              解析參考答案與各題通過率表
+  split    <題本.pdf> --year Y --subject 科 --out <圖檔資料夾> 逐題切圖與題本文字
+  build    --official <根> --banks <題庫根> --year Y --subject 科
+  build-all --official <根> --banks <題庫根> [--subjects 國文,英語,社會,自然] [--years 103-115]
+  derive-science --official <根> --banks <題庫根>            自然 111～112 的分科、冊別用 113～115 同代碼多數決推回
+
+官方檔案根的結構：`<根>/<年>/…`（download 產生），另有選填的
+`<根>/_overrides.json`（逐題人工修正，每筆寫理由）、`<根>/_labels/<科目>.json`（整批標記：題型卡號 skeleton、
+細項 subtopic、舊年份代碼等；官方給的代碼不會被覆蓋）、`<根>/_upstream/official-item-analysis.json`
+（alenhu2005/taiwan-cap-exam 的逐題標記，MIT）。`--official`／`--banks` 也可以用環境變數 `CAP_OFFICIAL`／`CAP_BANKS`。
+
+需要 PyMuPDF（python-tools-python 有）、poppler 的 pdftotext、curl。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+OFFICIAL = Path(os.environ.get("CAP_OFFICIAL", "cap-official"))
+BANKS = Path(os.environ.get("CAP_BANKS", "."))
+SITE = "https://cap.rcpet.edu.tw"
+CLIENT = ["-A", "cap-import/1.0"]
+SUBJECTS = {
+    "國文": {"bank": "cap-chinese", "file": ("Chinese",), "zh": "國文", "analysis": "國文科"},
+    "英語": {"bank": "cap-english", "file": ("English",), "zh": "英語閱讀", "analysis": "英語（閱讀）"},
+    "社會": {"bank": "cap-social", "file": ("Society", "Social"), "zh": "社會", "analysis": "社會科"},
+    "自然": {"bank": "cap-science", "file": ("Nature", "Science"), "zh": "自然", "analysis": "自然科"},
+}
+VOLUME_TO_BOOK = {"七上": "B1", "七下": "B2", "八上": "B3", "八下": "B4", "九上": "B5", "九下": "B6"}
+DASH = r"(?:～|~|至|-|－|–|—)"
+GROUP_RES = [
+    re.compile(rf"回答\s*第?\s*(\d+)\s*{DASH}\s*(\d+)\s*題"),
+    re.compile(rf"第\s*(\d+)\s*{DASH}\s*(\d+)\s*題(?:選文|為題組)"),
+    re.compile(rf"^\(\s*(\d+)\s*{DASH}\s*(\d+)\s*\)$"),  # older English booklets: "(16-17)"
+]
+ITEM_HEAD = re.compile(r"^\s*第\s*(\d+)\s*題\s*$", re.M)
+NUM = r"(?:0?\.\d+|1\.0+|1|0)"
+
+
+def fitz():
+    try:
+        import pymupdf as m  # type: ignore
+    except ImportError:
+        import fitz as m  # type: ignore
+    return m
+
+
+def pdftext(pdf: Path) -> str:
+    return subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
+
+
+def ascii_code(c: str) -> str:
+    return c.replace("Ⅳ", "IV").replace("Ⅴ", "V").replace("Ⅲ", "III").strip()
+
+
+def split_codes(s: str) -> list[str]:
+    s = re.sub(r"([歷地公社])\s+(?=[A-Za-z\d])", r"\1", s)  # 社會: "地 Ac-Ⅳ-4" -> "地Ac-Ⅳ-4"
+    parts = re.split(r"[、,，;；\s]+", s.strip())
+    return [ascii_code(p) for p in parts if re.search(r"[A-Za-z\d]-(?:I|V|Ⅳ|Ⅴ|Ⅲ)", p)]
+
+
+def clean_block(lines: list[str]) -> str:
+    out = []
+    for ln in lines:
+        if re.fullmatch(r"\s*\d{1,3}\s*", ln):
+            continue  # page number
+        ln = re.sub(r"^(\s*)題目(\s{2,}|$)", r"\1", ln)
+        out.append(ln.rstrip())
+    while out and not out[0].strip():
+        out.pop(0)
+    while out and not out[-1].strip():
+        out.pop()
+    if not out:
+        return ""
+    ind = min(len(l) - len(l.lstrip()) for l in out if l.strip())
+    return "\n".join(l[ind:] if l.strip() else "" for l in out)
+
+
+# ---------------------------------------------------------------- analysis
+def parse_analysis(pdf: Path) -> dict:
+    out = parse_analysis_text(pdftext(pdf))
+    out["file"] = pdf.name
+    return out
+
+
+def parse_analysis_text(t: str) -> dict:
+    """試題分析（pdftotext -layout 的文字）→ 每題題目、評量目標、代碼、答案與通過率、選項比例，以及題組引文。"""
+    heads = list(ITEM_HEAD.finditer(t))
+    items, groups = [], []
+    for i, h in enumerate(heads):
+        num = int(h.group(1))
+        seg_end = heads[i + 1].start() if i + 1 < len(heads) else len(t)
+        seg = t[h.end():seg_end]
+        # text before this head (after previous item's table) may hold a group heading + stimulus
+        pre_start = heads[i - 1].end() if i else 0
+        pre = t[pre_start:h.start()]
+        k = pre.rfind("100.00")
+        pre = pre[k + 6:] if k >= 0 else pre
+        for line_no, line in enumerate(pre.splitlines()):
+            if "題組：" in line or "題組:" in line:
+                continue
+            for rx in GROUP_RES:
+                m = rx.search(line)
+                if m:
+                    a, b = int(m.group(1)), int(m.group(2))
+                    stim = clean_block(pre.splitlines()[line_no + 1:])
+                    groups.append({"nums": list(range(a, b + 1)), "heading": line.strip(), "stimulus_text": stim})
+                    break
+            else:
+                continue
+            break
+        lines = seg.splitlines()
+        j_goal = next((j for j, l in enumerate(lines) if "評量目標" in l), None)
+        stem = clean_block(lines[:j_goal]) if j_goal is not None else clean_block(lines)
+        rest = "\n".join(lines[j_goal:]) if j_goal is not None else ""
+        goal = ""
+        mg = re.search(r"評量目標[：:]\s*(.*?)\s*(?=命題依據|學習表現|$)", rest, re.S)
+        if mg:
+            goal = re.sub(r"\s+", "", mg.group(1))
+        mp = re.search(r"學習表現[：:]\s*(.*?)(?=學習內容|試題分析結果|$)", rest, re.S)
+        mc = re.search(r"學習內容[：:]\s*(.*?)(?=試題分析結果|$)", rest, re.S)
+        perf = split_codes(mp.group(1)) if mp else []
+        codes = split_codes(mc.group(1)) if mc else []
+        ans = None
+        ma = re.search(rf"^\s*([A-D](?:\s*[、,，]\s*[A-D])*|[^\s\d][^\s]*)\s+({NUM})\s+(-?{NUM}|--)\s+({NUM})\s+({NUM})\s+({NUM})\s*$", rest, re.M)
+        if ma:
+            ans = {"answer": re.sub(r"\s", "", ma.group(1)), "p": float(ma.group(2)),
+                   "d": None if ma.group(3) == "--" else float(ma.group(3)),
+                   "p_high": float(ma.group(4)), "p_mid": float(ma.group(5)), "p_low": float(ma.group(6))}
+        opts = {}
+        for mo in re.finditer(r"^\D{0,4}?\s*([A-D])\s+(\d+)\s+([\d.]+)\s+(\d+)\s+([\d.]+)\s+(\d+)\s+([\d.]+)\s+(\d+)\s+([\d.]+)\s*$", rest, re.M):
+            opts[mo.group(1)] = {"全體": float(mo.group(3)), "精熟": float(mo.group(5)), "基礎": float(mo.group(7)), "待加強": float(mo.group(9))}
+        content_none = bool(mc and re.match(r"\s*無", mc.group(1)))
+        items.append({"num": num, "text": stem, "goal": goal, "perf": perf, "codes": codes, "content_none": content_none,
+                      "stats": ans, "options_pct": opts})
+    return {"items": items, "groups": groups}
+
+
+# ---------------------------------------------------------------- answer / pass-rate tables
+LABEL_RX = re.compile(r"國文|英語[（(]?(?:聽力|閱讀)?[)）]?|聽力|閱讀|數學|社會|自然")
+
+
+def _label_key(s: str) -> str:
+    if "聽力" in s:
+        return "聽力"
+    if "閱讀" in s or s.startswith("英語"):
+        return "英語"
+    return s
+
+
+def _rows(words):
+    rows: list[list] = []  # cluster words whose vertical centres are within 4 pt
+    for w in sorted(words, key=lambda w: (w[1] + w[3]) / 2):
+        yc = (w[1] + w[3]) / 2
+        if rows and abs(yc - rows[-1][0]) <= 4:
+            rows[-1][1].append(w)
+        else:
+            rows.append([yc, [w]])
+    for r in rows:
+        r[1].sort(key=lambda w: w[0])
+    return rows
+
+
+def _table(pdf: Path) -> dict[str, dict[int, str]]:
+    """Read a numbered table (題號 + one cell per subject).
+
+    Column order comes from the header text (it may be split over two rows, or glued into one
+    word such as 英語聽力英語閱讀); column positions come from the data row with the most cells."""
+    m = fitz()
+    return table_from_pages([page.get_text("words") for page in m.open(str(pdf))])
+
+
+def table_from_pages(pages_words: list[list]) -> dict[str, dict[int, str]]:
+    """每頁的 words（x0, y0, x1, y1, text, …）→ {欄名: {題號: 內容}}。"""
+    pages = []
+    for words in pages_words:
+        rows = _rows(words)
+        hdr = [r for r in rows if not re.fullmatch(r"\d{1,2}", r[1][0][4]) and LABEL_RX.search("".join(w[4] for w in r[1]))]
+        hwords = sorted([w for r in hdr for w in r[1]], key=lambda w: w[0])
+        labels = []
+        for w in hwords:
+            for mm in LABEL_RX.finditer(w[4]):
+                k = _label_key(mm.group(0))
+                if k not in labels:
+                    labels.append(k)
+        data = [(int(r[1][0][4]), r[1][1:]) for r in rows if re.fullmatch(r"\d{1,2}", r[1][0][4]) and len(r[1]) > 1]
+        pages.append((labels, data))
+    ref_labels = max((p[0] for p in pages), key=len, default=[])
+    ref = None
+    for labels, data in pages:
+        for _, cells in data:
+            if len(cells) == len(ref_labels) and (ref is None):
+                ref = [(c[0] + c[2]) / 2 for c in cells]
+    out: dict[str, dict[int, str]] = {k: {} for k in ref_labels}
+    if not ref:
+        return out
+    for labels, data in pages:
+        for num, cells in data:
+            for c in cells:
+                x = (c[0] + c[2]) / 2
+                i = min(range(len(ref)), key=lambda i: abs(ref[i] - x))
+                if abs(ref[i] - x) < 30:
+                    out[ref_labels[i]][num] = c[4]
+    return out
+
+
+def parse_tables(year: int) -> dict:
+    d = OFFICIAL / str(year)
+    ans_pdf = next(iter(sorted(d.glob(f"{year}P_Answer*.pdf"))), None)
+    pass_pdf = next(iter(sorted([p for p in d.glob("*.pdf") if "通過率" in p.name])), None)
+    if pass_pdf is None:  # some years use opaque names (e.g. 113Table4.pdf): look the label up in MANIFEST.json
+        man = json.loads((OFFICIAL / "MANIFEST.json").read_text(encoding="utf-8"))
+        hit = next((f for f in man["files"] if f["year"] == year and "通過率" in f.get("label", "") and not f.get("folder")), None)
+        pass_pdf = OFFICIAL / hit["path"] if hit else None
+    res = {"year": year, "answers": {}, "pass": {}, "files": [str(p.name) if p else None for p in (ans_pdf, pass_pdf)]}
+    if ans_pdf:
+        res["answers"] = {k: v for k, v in _table(ans_pdf).items()}
+    tr = d / f"{year}P_Answer-transcribed.json"  # scanned answer keys (103) were transcribed and cross-checked by hand
+    if not any(res["answers"].values()) and tr.exists():
+        res["answers"] = {k: {int(n): a for n, a in v.items()} for k, v in json.loads(tr.read_text(encoding="utf-8"))["answers"].items()}
+        res["files"][0] = tr.name
+    if pass_pdf:
+        res["pass"] = {k: {n: float(v) for n, v in vs.items() if re.fullmatch(r"\d?\.\d+", v)}
+                       for k, vs in _table(pass_pdf).items()}
+    return res
+
+
+# ---------------------------------------------------------------- booklet split
+NOWM_NAMES = {"國文": "國文科", "英語": "英語閱讀", "社會": "社會科", "自然": "自然科"}
+
+
+def has_text(pdf: Path, pages: int = 4) -> bool:
+    m = fitz()
+    doc = m.open(str(pdf))
+    return sum(len(doc[i].get_text()) for i in range(1, min(len(doc), pages + 1))) > 800
+
+
+def booklet_path(year: int, subject: str) -> Path | None:
+    """題本：優先用有文字層的版本；浮水印題本只有圖（103 年）時改用 extract-zip 解出的「無浮水印」題本。"""
+    d = OFFICIAL / str(year)
+    nowm = d / "無浮水印" / f"{year}{NOWM_NAMES[subject]}.pdf"
+    keys = SUBJECTS[subject]["file"]
+    main = next((p for p in sorted(d.glob(f"{year}P_*.pdf")) if any(k in p.name for k in keys) and "Listening" not in p.name), None)
+    if main and has_text(main):
+        return main
+    if nowm.exists():
+        return nowm
+    return main
+
+
+def split_booklet(pdf: Path, year: int, subject: str, out_dir: Path, expected: int | None = None, start: int = 1) -> dict:
+    """Crop each numbered item (and each group stimulus) to PNG; return text per item."""
+    m = fitz()
+    doc = m.open(str(pdf))
+    marks = []  # (page, y, kind, value, x0)
+    lines_by_page = []
+    for pno, page in enumerate(doc):
+        H = page.rect.height
+        lines = []
+        for b in page.get_text("dict")["blocks"]:
+            for l in b.get("lines", []):
+                if tuple(round(v, 2) for v in l["dir"]) != (1.0, 0.0):
+                    continue
+                txt = "".join(s["text"] for s in l["spans"]).strip()
+                if not txt:
+                    continue
+                x0, y0, x1, y1 = l["bbox"]
+                if y0 > H - 75 or y1 < 40:  # footer / header
+                    continue
+                if re.fullmatch(r"\d{3}年國中教育會考.*", txt) and len(txt) > 30:
+                    continue
+                lines.append((y0, x0, y1, txt))
+        lines.sort()
+        lines_by_page.append(lines)
+    nxt = start
+    for pno, lines in enumerate(lines_by_page):
+        if pno == 0:
+            continue  # cover / instructions
+        for (y0, x0, y1, txt) in lines:
+            g = None
+            for rx in GROUP_RES:
+                mm = rx.search(txt)
+                if mm and x0 < 140:
+                    g = (int(mm.group(1)), int(mm.group(2)))
+                    break
+            if g and g[0] == nxt:
+                marks.append((pno, y0, "group", g, x0))
+                continue
+            mm = re.match(r"^(\d{1,2})\s*[.．](?!\d)", txt)  # "5." but not a decimal such as 5.57
+            W = doc[pno].rect.width
+            left = x0 < 110
+            right_col = x0 > W * 0.45 and not re.match(r"^\d{1,2}\s*[.．]\s*[\d.%]+\s*$", txt)
+            if mm and int(mm.group(1)) == nxt and (left or right_col):  # older English booklets put questions in a right column
+                marks.append((pno, y0, "item", nxt, x0))
+                nxt += 1
+    found = nxt - start
+    out_dir.mkdir(parents=True, exist_ok=True)
+    results = {"items": {}, "groups": [], "found": found, "expected": expected, "pdf": pdf.name}
+
+    def content_bottom(pno):
+        ls = lines_by_page[pno]
+        return (max(l[2] for l in ls) + 4) if ls else doc[pno].rect.height - 80
+
+    def content_top(pno):
+        ls = lines_by_page[pno]
+        return (min(l[0] for l in ls) - 4) if ls else 40
+
+    def crop(a, b):
+        """a, b = (page, y). Return list of (page, y0, y1) parts."""
+        parts = []
+        p, y = a
+        while True:
+            end_y = b[1] if p == b[0] else content_bottom(p)
+            if end_y > y + 2:
+                parts.append((p, y, end_y))
+            if p >= b[0]:
+                break
+            p += 1
+            y = content_top(p)
+        return parts
+
+    def render(parts, path: Path, xr=None):
+        pix = []
+        for (p, y0, y1) in parts:
+            page = doc[p]
+            x_a, x_b = xr if xr else (30, page.rect.width - 30)
+            clip = m.Rect(x_a, max(0, y0 - 4), x_b, min(page.rect.height, y1 + 2))
+            px = page.get_pixmap(clip=clip, dpi=150, alpha=False)
+            if px.colorspace.n != 3:
+                px = m.Pixmap(m.csRGB, px)
+            pix.append(px)
+        if len(pix) == 1:
+            pix[0].save(str(path))
+            return
+        canvas = m.Pixmap(m.csRGB, m.IRect(0, 0, max(p.width for p in pix), sum(p.height for p in pix)), False)
+        canvas.clear_with(255)
+        y = 0
+        for px in pix:  # stack the parts of an item that runs onto the next page
+            px.set_origin(0, y)
+            canvas.copy(px, px.irect)
+            y += px.height
+        canvas.save(str(path))
+
+    def text_of(parts, xr=None):
+        out = []
+        for (p, y0, y1) in parts:
+            for (ly0, lx0, ly1, txt) in lines_by_page[p]:
+                if ly0 >= y0 - 1 and ly0 < y1 - 1 and (xr is None or lx0 >= xr[0] - 2):
+                    out.append(txt)
+        return "\n".join(out)
+
+    end_mark = (len(doc) - 1, content_bottom(len(doc) - 1))
+    for k, mk in enumerate(marks):
+        pno, y, kind, val, x0 = mk
+        if kind == "group":  # the whole group block: up to the next group or the first item after it
+            nxt_mark = next((mm for mm in marks[k + 1:] if mm[2] == "group" or (mm[2] == "item" and mm[3] > val[1])), None)
+        else:
+            nxt_mark = marks[k + 1] if k + 1 < len(marks) else None
+        b = (nxt_mark[0], nxt_mark[1] - 2) if nxt_mark else end_mark
+        parts = crop((pno, y - 2), b)
+        if not parts:
+            results.setdefault("problems", []).append(f"{kind} {val}: empty region")
+            continue
+        W = doc[pno].rect.width
+        xr = (x0 - 12, W - 25) if (kind == "item" and x0 > W * 0.4) else None  # right-column question
+        if kind == "item":
+            name = f"{year}_Q{val:02d}.png"
+            render(parts, out_dir / name, xr)
+            txt = text_of(parts, xr)
+            txt = re.sub(r"^\d{1,2}\s*[.．]\s*", "", txt)
+            results["items"][val] = {"img": name, "text": txt, "pages": sorted({p for p, _, _ in parts})}
+        else:
+            name = f"{year}_G{val[0]:02d}-{val[1]:02d}.png"
+            render(parts, out_dir / name)
+            results["groups"].append({"nums": list(range(val[0], val[1] + 1)), "img": name, "text": text_of(parts)})
+    return results
+
+
+# ---------------------------------------------------------------- build
+def difficulty(p: float | None) -> str:
+    if p is None:
+        return ""
+    return "易" if p >= 0.7 else ("中" if p >= 0.4 else "難")
+
+
+def overrides() -> dict:
+    p = OFFICIAL / "_overrides.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def labels(subject: str) -> dict:
+    p = OFFICIAL / "_labels" / f"{subject}.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def upstream_labels() -> dict:
+    p = OFFICIAL / "_upstream" / "official-item-analysis.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def strand_from_code(subject: str, code: str) -> str | None:
+    if subject == "社會":
+        return {"歷": "歷史", "地": "地理", "公": "公民"}.get(code[:1])
+    return None
+
+
+def build(year: int, subject: str, bank: Path | None = None, verbose=True) -> dict:
+    info = SUBJECTS[subject]
+    bank = bank or BANKS / info["bank"]
+    data = bank / "data"
+    data.mkdir(parents=True, exist_ok=True)
+    img_dir = bank / "01_題目圖片" / str(year)
+    tables = parse_tables(year)
+    tkey = "英語" if subject == "英語" else subject
+    answers = tables["answers"].get(tkey, {})
+    passes = tables["pass"].get(tkey, {})
+    ana_pdf = OFFICIAL / str(year) / "試題分析" / f"{year}P{info['analysis']}試題分析.pdf"
+    ana = parse_analysis(ana_pdf) if ana_pdf.exists() else None
+    expected = len(answers) or (len(ana["items"]) if ana else None)
+    bk = booklet_path(year, subject)
+    listening_nums = set(range(1, 21)) if (subject == "英語" and year == 103) else set()  # 103: 聽力 1-20 and 閱讀 21-60 share one answer column
+    sp = split_booklet(bk, year, subject, img_dir, expected, start=21 if listening_nums else 1) if bk else {"items": {}, "groups": [], "found": 0}
+    up = upstream_labels()
+    up_subj = (up.get(subject) or {}).get(str(year))
+    questions, warnings = [], []
+    nums = sorted(set(answers) | set((i["num"] for i in ana["items"]) if ana else []) | set(sp["items"]))
+    ana_by = {i["num"]: i for i in ana["items"]} if ana else {}
+    groups_src = (ana["groups"] if ana and ana["groups"] else sp["groups"])
+    num_to_group = {}
+    groups_out = []
+    for gi, g in enumerate(groups_src, 1):
+        gid = f"{year}-G{gi}"
+        img = next((s["img"] for s in sp["groups"] if s["nums"][0] == g["nums"][0]), None)
+        stext = g.get("stimulus_text") or g.get("text") or ""
+        groups_out.append({"id": gid, "nums": g["nums"], "stimulus_img": f"01_題目圖片/{year}/{img}" if img else "",
+                           "stimulus_text": stext, "topic": ""})
+        for n in g["nums"]:
+            num_to_group[n] = gid
+    for n in nums:
+        a = ana_by.get(n)
+        s = sp["items"].get(n)
+        st = (a or {}).get("stats") or {}
+        ans = answers.get(n) or st.get("answer") or ""
+        if a and answers.get(n) and st.get("answer") and answers[n] != st["answer"]:
+            warnings.append(f"{year}-{n:02d} 參考答案 {answers[n]} 與試題分析 {st['answer']} 不同")
+        p = passes.get(n, st.get("p"))
+        q = {"id": f"{year}-L{n:02d}" if n in listening_nums else f"{year}-{n:02d}", "year": year, "num": n,
+             "type": "listening" if n in listening_nums else "choice", "answer": ans,
+             "codes": (a or {}).get("codes") or [], "perf": (a or {}).get("perf") or [],
+             "book": "", "difficulty": difficulty(p)}
+        if s:
+            q["img"] = f"01_題目圖片/{year}/{s['img']}"
+        txt = (a or {}).get("text") or (s or {}).get("text") or ""
+        if txt:
+            q["text"] = txt
+        if a and a.get("goal"):
+            q["topic"] = a["goal"]
+        if p is not None:
+            q["pass_rate"] = p
+        if st.get("d") is not None:
+            q["discrimination"] = st["d"]
+        if st:
+            q["pass_by_level"] = {"精熟": st["p_high"], "基礎": st["p_mid"], "待加強": st["p_low"]}
+        if a and a.get("options_pct"):
+            q["options_pct"] = a["options_pct"]
+        if n in num_to_group:
+            q["group"] = num_to_group[n]
+        notes = []
+        # strand / book
+        strands = {strand_from_code(subject, c) for c in q["codes"]} - {None}
+        if len(strands) == 1:
+            q["strand"] = strands.pop()
+        elif len(strands) > 1:
+            q["strand"] = "跨科"
+        if subject in ("國文", "英語"):
+            q["book"] = "全冊"
+        if subject == "自然" and isinstance(up_subj, list):
+            lab = next((x for x in up_subj if x.get("number") == n), None)
+            if lab:
+                q["book"] = VOLUME_TO_BOOK.get(lab.get("volume"), "")
+                q["strand"] = {"地球科學": "地科"}.get(lab.get("domain"), lab.get("domain"))
+                q["form"] = lab.get("form")
+                notes.append("冊別、分科、題型依 taiwan-cap-exam 逐題標記（維護者判斷，非官方）")
+        if subject == "國文" and isinstance(up_subj, list) and n <= len(up_subj):
+            q["form"] = up_subj[n - 1]
+        if subject == "英語" and isinstance(up_subj, dict):
+            singles = up_subj.get("singles") or []
+            grp = up_subj.get("groups") or []
+            pic = up_subj.get("picture_item") or 0
+            if n <= len(singles):
+                q["form"] = singles[n - 1]
+            elif n <= len(singles) + pic:
+                q["form"] = "看圖"
+            elif n - len(singles) - pic <= len(grp):
+                q["form"] = grp[n - len(singles) - pic - 1]
+        if not q["book"]:
+            q["book"] = "未判定"
+            notes.append("冊別未判定")
+        if a and a.get("content_none"):
+            q["content_none"] = True
+            notes.append("官方命題依據的學習內容為「無」（只考學習表現）")
+        elif not q["codes"]:
+            notes.append("沒有官方試題分析（111 年起才有），課綱代碼待標")
+        if year < 111:
+            notes.append("舊課綱（九年一貫）時期試題")
+        lb = labels(subject).get(q["id"])
+        if lb:  # 整批標記：官方沒有的欄位才補；skeleton、subtopic 一律套用
+            for k in ("skeleton", "subtopic"):
+                if lb.get(k):
+                    q[k] = lb[k]
+            if not q["codes"] and not q.get("content_none"):
+                for k in ("codes", "perf"):
+                    if lb.get(k):
+                        q[k] = lb[k]
+                if lb.get("codes"):
+                    notes[:] = [n for n in notes if "課綱代碼待標" not in n]
+                    notes.append(lb.get("note") or "課綱代碼為人工或 Agent 判斷，舊課綱試題對到最接近的 108 課綱代碼")
+                    ss = {strand_from_code(subject, c) for c in q["codes"]} - {None}
+                    if len(ss) == 1:
+                        q["strand"] = ss.pop()
+                    elif len(ss) > 1:
+                        q["strand"] = "跨科"
+            for k in ("strand", "book"):
+                if lb.get(k) and (not q.get(k) or q.get(k) == "未判定"):
+                    q[k] = lb[k]
+                    notes[:] = [n for n in notes if n != "冊別未判定"]
+        ov = overrides().get(subject, {}).get(q["id"])
+        if ov:
+            q.update({k: v for k, v in ov.items() if k != "note"})
+            notes.append(ov.get("note", "人工修正"))
+        if notes:
+            q["notes"] = "；".join(notes)
+        questions.append(q)
+    if expected and len(questions) != expected:
+        warnings.append(f"題數 {len(questions)} 與參考答案 {expected} 不同")
+    for pr in sp.get("problems", []):
+        warnings.append(f"切圖：{pr}")
+    if bk and sp["found"] != len(questions) - len(listening_nums):
+        warnings.append(f"題本切出 {sp['found']} 題，題庫 {len(questions)} 題")
+    (data / f"questions_{year}.json").write_text(json.dumps(questions, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if groups_out:
+        (data / f"groups_{year}.json").write_text(json.dumps(groups_out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    rep = {"year": year, "subject": subject, "questions": len(questions), "groups": len(groups_out),
+           "split": sp.get("found"), "analysis": bool(ana), "with_codes": sum(1 for q in questions if q["codes"]),
+           "with_pass": sum(1 for q in questions if "pass_rate" in q), "warnings": warnings}
+    if verbose:
+        print(json.dumps(rep, ensure_ascii=False))
+    return rep
+
+
+def derive_science(verbose=True) -> dict:
+    """自然 111-112 沒有逐題分科／冊別標籤：用 113-115 已標記題目的「代碼主題（前兩碼）→ 分科、代碼 → 冊別」多數決推回去。"""
+    import collections
+    data = BANKS / SUBJECTS["自然"]["bank"] / "data"
+    pre_s, code_b = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
+    for y in (113, 114, 115):
+        for q in json.loads((data / f"questions_{y}.json").read_text(encoding="utf-8")):
+            if q.get("form") is None:
+                continue
+            for c in q["codes"]:
+                pre_s[c[:2]][q.get("strand")] += 1
+                code_b[c][q.get("book")] += 1
+    filled = collections.Counter()
+    for y in (111, 112):
+        p = data / f"questions_{y}.json"
+        qs = json.loads(p.read_text(encoding="utf-8"))
+        for q in qs:
+            if q.get("form") is not None or not q["codes"]:
+                continue
+            votes = collections.Counter()
+            for c in q["codes"]:
+                votes.update(pre_s.get(c[:2], {}))
+            if votes:
+                top, n = votes.most_common(1)[0]
+                if n / sum(votes.values()) >= 0.75 and top:
+                    q["strand"] = top
+                    filled["strand"] += 1
+            bv = collections.Counter()
+            for c in q["codes"]:
+                bv.update(code_b.get(c, {}))
+            if bv:
+                top, n = bv.most_common(1)[0]
+                if n / sum(bv.values()) >= 0.75 and top and top != "未判定":
+                    q["book"] = top
+                    filled["book"] += 1
+            if q.get("strand") or q["book"] != "未判定":
+                note = "分科／冊別依 113-115 年同代碼的標記多數決推得（不是官方，也不是逐題判斷）"
+                q["notes"] = "；".join([n for n in q.get("notes", "").split("；") if n and n != "冊別未判定"] + [note]) if q["book"] != "未判定" else (q.get("notes", "") + "；" + note).strip("；")
+        p.write_text(json.dumps(qs, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if verbose:
+        print(json.dumps({"filled": filled, "prefixes": len(pre_s), "codes": len(code_b)}, ensure_ascii=False))
+    return filled
+
+
+def years_arg(s: str) -> list[int]:
+    out = []
+    for part in s.split(","):
+        if "-" in part:
+            a, b = part.split("-")
+            out += list(range(int(a), int(b) + 1))
+        else:
+            out.append(int(part))
+    return out
+
+
+# ---------------------------------------------------------------- list / download（下載前要先問使用者）
+def _curl(args: list[str], text: bool = True):
+    return subprocess.run(["curl", "-sSL", "--retry", "3", *CLIENT, *args], capture_output=True, text=text)
+
+
+def year_links(year: int) -> list[dict]:
+    """各年「題本及相關檔案」頁上的連結：Google Drive 檔案、試題分析資料夾、官網直連壓縮包與說明頁。"""
+    import html as _html
+    page = _curl([f"{SITE}/exam/{year}/{year}exam.html"]).stdout
+    out = []
+    for h, txt in re.findall(r'<a\s[^>]*?href="([^"]+)"[^>]*>(.*?)</a>', page, re.S):
+        label = re.sub(r"\s+", " ", _html.unescape(re.sub(r"<[^>]+>", "", txt))).strip()
+        if "drive.google.com/file" in h:
+            out.append({"year": year, "kind": "file", "id": re.search(r"/d/([^/?]+)", h).group(1), "label": label})
+        elif "folders" in h:
+            fid = re.search(r"folders/([^?/]+)", h).group(1)
+            view = _curl([f"https://drive.google.com/embeddedfolderview?id={fid}"]).stdout
+            for fh, fn in re.findall(r'<a href="(https://drive\.google\.com/[^"]+)"[^>]*>.*?<div class="flip-entry-title">(.*?)</div>', view, re.S):
+                m = re.search(r"/d/([^/?]+)", fh)
+                if m:
+                    out.append({"year": year, "kind": "file", "id": m.group(1), "label": _html.unescape(fn).strip(), "folder": label})
+        elif h.lower().endswith((".pdf", ".zip")) or (h.startswith("../../") and h.endswith(".html") and "survey" not in h):
+            from urllib.parse import urljoin
+            out.append({"year": year, "kind": "direct", "url": urljoin(f"{SITE}/exam/{year}/", h), "label": label})
+    return out
+
+
+def _drive_url(fid: str) -> str:
+    return f"https://drive.usercontent.google.com/download?id={fid}&export=download"
+
+
+def _head(url: str) -> dict:
+    from urllib.parse import unquote
+    r = subprocess.run(["curl", "-sIL", *CLIENT, url], capture_output=True, text=True).stdout.split("HTTP/")[-1]
+    g = lambda k: ((re.search(rf"^{k}:\s*(.+)$", r, re.I | re.M) or [None, ""])[1] or "").strip()
+    m = re.search(r"filename\*=UTF-8''([^;\r\n]+)", g("content-disposition")) or re.search(r'filename="([^"]+)"', g("content-disposition"))
+    return {"size": int(g("content-length") or 0), "ctype": g("content-type"), "filename": unquote(m.group(1)).strip() if m else ""}
+
+
+def cmd_list(years: list[int], out: Path | None) -> list[dict]:
+    rows = []
+    for y in years:
+        for l in year_links(y):
+            if l["kind"] == "file":
+                l.update(_head(_drive_url(l["id"])))
+            rows.append(l)
+    total = sum(r.get("size", 0) for r in rows)
+    for y in years:
+        ys = [r for r in rows if r["year"] == y]
+        print(f"{y}\t{len(ys)} 個\t{sum(r.get('size', 0) for r in ys) / 1e6:.1f} MB")
+    unknown = [r for r in rows if r["kind"] == "file" and not r.get("size")]
+    print(f"LIST files={len(rows)} known_MB={total / 1e6:.1f} size_unknown={len(unknown)}（Drive 對大檔會先回確認頁，下載時另外處理）")
+    if out:
+        out.write_text(json.dumps(rows, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return rows
+
+
+def _safe_name(name: str) -> str:
+    name = os.path.basename(name.replace("\\", "/")).strip()
+    return re.sub(r'[\x00-\x1f<>:"|?*]', "_", name) or "unnamed"
+
+
+def cmd_download(rows: list[dict], dest: Path) -> dict:
+    """下載 list 的結果到 <dest>/<年>/；寫 MANIFEST.json（sha256、file 類型）。下載的檔案只當資料，不執行。"""
+    import hashlib
+    import html as _html
+    from urllib.parse import urlencode, urlparse
+    dest.mkdir(parents=True, exist_ok=True)
+    done, problems = [], []
+    for r in rows:
+        d = dest / str(r["year"]) / ("試題分析" if r.get("folder") else "")
+        if r["kind"] == "direct" and r["url"].endswith(".html"):
+            d = dest / str(r["year"]) / "網頁"
+        d.mkdir(parents=True, exist_ok=True)
+        if r["kind"] == "file":
+            name = _safe_name(r.get("filename") or f"{r['year']}_{r['label']}.pdf")
+            url = _drive_url(r["id"])
+        else:
+            name = _safe_name(os.path.basename(urlparse(r["url"]).path))
+            url = r["url"]
+        p = (d / name).resolve()
+        if not str(p).startswith(str(dest.resolve()) + os.sep):
+            problems.append(f"{name}：路徑不在下載資料夾內，略過")
+            continue
+        if not (p.exists() and r.get("size") and p.stat().st_size == r["size"]):
+            res = _curl(["-o", str(p), url])
+            ftype = subprocess.run(["file", "-b", str(p)], capture_output=True, text=True).stdout
+            if r["kind"] == "file" and ftype.startswith("HTML"):  # Drive 大檔的病毒掃描確認頁
+                page = p.read_text(encoding="utf-8", errors="replace")
+                form = re.search(r'<form[^>]+action="([^"]+)"(.*?)</form>', page, re.S)
+                if form:
+                    params = {k: _html.unescape(v) for k, v in re.findall(r'name="([^"]+)"\s+value="([^"]*)"', form.group(2))}
+                    res = _curl(["-o", str(p), _html.unescape(form.group(1)) + "?" + urlencode(params)])
+            if res.returncode:
+                problems.append(f"{name}：{res.stderr[-120:]}")
+                continue
+        ftype = subprocess.run(["file", "-b", str(p)], capture_output=True, text=True).stdout.strip()
+        if r["kind"] == "file" and ftype.startswith("HTML"):
+            problems.append(f"{name}：下載到的是網頁不是檔案")
+        done.append({**r, "path": str(p.relative_to(dest)), "bytes": p.stat().st_size,
+                     "sha256": hashlib.sha256(p.read_bytes()).hexdigest(), "type": ftype})
+    import datetime
+    man = {"source": f"{SITE}/examination.html（各年 exam/<年>/<年>exam.html）",
+           "downloaded": datetime.datetime.now().isoformat(timespec="seconds"),
+           "copyright": "試題、樣卷與統計著作權屬國立臺灣師範大學心理與教育測驗研究發展中心；只供自己讀書與練習，不進 Git、不公開",
+           "files": done}
+    (dest / "MANIFEST.json").write_text(json.dumps(man, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"DOWNLOAD files={len(done)} MB={sum(f['bytes'] for f in done) / 1e6:.1f} problems={len(problems)}")
+    for pr in problems:
+        print(f"PROBLEM {pr}")
+    return man
+
+
+def cmd_extract_zip(year: int) -> list[str]:
+    """解出 <年>_cap.zip（無浮水印題本）到 <年>/無浮水印/；壓縮包檔名是 Big5（cp950）。"""
+    import zipfile
+    d = OFFICIAL / str(year)
+    out = d / "無浮水印"
+    out.mkdir(parents=True, exist_ok=True)
+    made = []
+    for z in sorted(d.glob(f"{year}_cap.zip")):
+        for i in zipfile.ZipFile(z).infolist():
+            raw = i.filename.encode("cp437") if not (i.flag_bits & 0x800) else i.filename.encode("utf-8")
+            try:
+                n = raw.decode("cp950")
+            except UnicodeDecodeError:
+                n = raw.decode("utf-8", "replace")
+            n = _safe_name(n)
+            if not n.lower().endswith(".pdf"):
+                continue
+            p = (out / n).resolve()
+            if str(p).startswith(str(out.resolve()) + os.sep):
+                p.write_bytes(zipfile.ZipFile(z).read(i))
+                made.append(n)
+    print(f"EXTRACT {year} {len(made)} 個：{'、'.join(made)}")
+    return made
+
+
+def main(argv=None):
+    global OFFICIAL, BANKS
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def common(p, banks=False):
+        p.add_argument("--official", default=os.environ.get("CAP_OFFICIAL"), help="官方檔案根（<根>/<年>/…）")
+        if banks:
+            p.add_argument("--banks", default=os.environ.get("CAP_BANKS"), help="題庫根（cap-chinese 等資料夾的上一層）")
+        return p
+    l = common(sub.add_parser("list")); l.add_argument("--years", default="103-115"); l.add_argument("--out")
+    dl = common(sub.add_parser("download")); dl.add_argument("--years", default="103-115"); dl.add_argument("--from-list")
+    ez = common(sub.add_parser("extract-zip")); ez.add_argument("--year", type=int, required=True)
+    a = sub.add_parser("analysis"); a.add_argument("pdf")
+    t = common(sub.add_parser("tables")); t.add_argument("year", type=int)
+    s = sub.add_parser("split"); s.add_argument("pdf"); s.add_argument("--year", type=int, required=True)
+    s.add_argument("--subject", required=True, choices=SUBJECTS); s.add_argument("--out", required=True)
+    b = common(sub.add_parser("build"), banks=True); b.add_argument("--year", type=int, required=True)
+    b.add_argument("--subject", required=True, choices=SUBJECTS); b.add_argument("--bank")
+    ba = common(sub.add_parser("build-all"), banks=True); ba.add_argument("--subjects", default="國文,英語,社會,自然")
+    ba.add_argument("--years", default="103-115")
+    common(sub.add_parser("derive-science"), banks=True)
+    args = ap.parse_args(argv)
+    if getattr(args, "official", None):
+        OFFICIAL = Path(args.official)
+    if getattr(args, "banks", None):
+        BANKS = Path(args.banks)
+    if args.cmd in ("tables", "build", "build-all", "extract-zip", "download", "list") and not getattr(args, "official", None):
+        ap.error("需要 --official（或環境變數 CAP_OFFICIAL）")
+    if args.cmd in ("build", "build-all", "derive-science") and not getattr(args, "banks", None):
+        ap.error("需要 --banks（或環境變數 CAP_BANKS）")
+    if args.cmd == "list":
+        cmd_list(years_arg(args.years), Path(args.out) if args.out else None)
+    elif args.cmd == "download":
+        rows = json.loads(Path(args.from_list).read_text(encoding="utf-8")) if args.from_list else cmd_list(years_arg(args.years), None)
+        cmd_download(rows, OFFICIAL)
+    elif args.cmd == "extract-zip":
+        cmd_extract_zip(args.year)
+    elif args.cmd == "analysis":
+        print(json.dumps(parse_analysis(Path(args.pdf)), ensure_ascii=False, indent=1))
+    elif args.cmd == "tables":
+        print(json.dumps(parse_tables(args.year), ensure_ascii=False, indent=1))
+    elif args.cmd == "split":
+        r = split_booklet(Path(args.pdf), args.year, args.subject, Path(args.out))
+        print(json.dumps({k: v for k, v in r.items() if k != "items"} | {"items": len(r["items"])}, ensure_ascii=False))
+    elif args.cmd == "build":
+        build(args.year, args.subject, Path(args.bank) if args.bank else None)
+    elif args.cmd == "build-all":
+        bad = 0
+        for subj in args.subjects.split(","):
+            for y in years_arg(args.years):
+                r = build(y, subj)
+                bad += bool(r["warnings"])
+        if "自然" in args.subjects and set(years_arg(args.years)) >= {111, 112, 113, 114, 115}:
+            derive_science()
+        print(f"done warnings_in={bad}")
+    elif args.cmd == "derive-science":
+        derive_science()
+
+
+if __name__ == "__main__":
+    main()
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_CAP_IMPORT_PY_F51C1FDB85
+
 # question-bank-builder/scripts/tests/test_bank.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_bank.py")"
 cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_bank.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_BANK_PY_1AC62D1850'
@@ -8712,6 +9592,25 @@ class NewFieldsTest(_Base):
         code, out = run("traps", str(self.bank), "--code", "Bb-IV-2")
         self.assertIn("matched=0", out)
 
+    def test_card_content_none_ok(self):
+        c = self.good_card(codes=[], perf=["pe-IV-2"], content_none_ok=True)
+        self.cards([c])
+        code, out = run("cards", str(self.bank))
+        self.assertEqual(code, 0, out)
+        self.assertIn("content_none_ok", out)
+        self.cards([self.good_card(codes=[])])
+        code, out = run("cards", str(self.bank))
+        self.assertEqual(code, 1)
+        self.assertIn("缺少 codes", out)
+
+    def test_stats_skeleton_table(self):
+        self.cards([self.good_card()])
+        self.write("questions_115.json", [q("115-01", 115, 1, skeleton="SCI-C01", pass_rate=0.6),
+                                          q("115-02", 115, 2, "Bb-IV-2", "B2", skeleton="SCI-C01", pass_rate=0.4)])
+        code, out = run("stats", str(self.bank), "--years", "114-115")
+        self.assertIn("題型卡（skeleton，沒有歸類 4 題）", out)
+        self.assertIn("| SCI-C01 | 圖表判讀 | 2 | 0 | 2 | 0.5 |", out)
+
     def test_traps_needs_option_analysis(self):
         code, out = run("traps", str(self.bank))
         self.assertEqual(code, 1)
@@ -8722,6 +9621,167 @@ class NewFieldsTest(_Base):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_BANK_PY_1AC62D1850
+
+# question-bank-builder/scripts/tests/test_cap_import.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_cap_import.py")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_cap_import.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_CAP_IMPORT_PY_FD1533654F'
+"""cap_import.py 的測試：用自己編的假資料模擬官方試題分析的版面與答案表座標（不含任何官方原文）。
+
+執行：python3 -m unittest discover -s scripts/tests（在技能資料夾）
+"""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import cap_import as ci  # noqa: E402
+
+FAKE_ANALYSIS = """
+                                   第1題
+       小安把冰塊放進杯子裡，十分鐘後杯外出現水珠，下列哪一個說法最合理？
+       (A)水從杯子裡滲出來
+  題目   (B)空氣中的水氣遇冷凝結
+       (C)冰塊直接變成水蒸氣
+       (D)杯子本身會產生水
+評量目標：能解釋凝結現象
+命題依據
+學習表現：tr-Ⅳ-1
+學習內容：Ab-Ⅳ-1
+試題分析結果：
+                全體                精熟                   基礎                 待加強
+  答案
+         通過率       鑑別度          通過率                   通過率                 通過率
+   B     0.7000      0.45        0.9500               0.8000              0.3500
+        考生人次       百分比    考生人次         百分比    考生人次          百分比    考生人次         百分比
+選 複選         0       0.00     0          0.00      0          0.00     0          0.00
+項    A    2000     20.00   100          2.00    800         10.00   1100        40.00
+分    B    7000     70.00  4750         95.00   6400         80.00   1750        35.00
+析    C     600      6.00   100          2.00    500          6.00    500        15.00
+     D     400      4.00    50          1.00    300          4.00    500        10.00
+   全體   10000    100.00  5000       100.00   8000       100.00   5000       100.00
+
+                             7
+請閱讀以下資訊，並回答 2～3 題：
+  某地圖書館統計一週借書數量，週末明顯比平日多。
+                                   第2題
+       依上述資訊，下列推論何者最恰當？
+  題目   (A)週末開館時間較短
+       (B)週末借書的人較多
+       (C)平日沒有人借書
+       (D)週末只開放兒童
+評量目標：能根據資料推論
+命題依據
+學習表現：社 1b-Ⅳ-1
+學習內容：地 Ac-Ⅳ-2 ；公 Ba-Ⅳ-1
+試題分析結果：
+   B     0.6000      0.40        0.9000               0.7000              0.3000
+   全體   10000    100.00  5000       100.00   8000       100.00   5000       100.00
+                                   第3題
+       某位同學設計實驗比較兩種肥料，哪一個是操縱變因？
+  題目   (A)肥料種類 (B)澆水量 (C)日照 (D)盆子大小
+評量目標：能了解實驗的操縱變因
+命題依據
+學習表現：pe-Ⅳ-1
+學習內容：無
+試題分析結果：
+   A     0.5500      0.50        0.9000               0.6000              0.2000
+"""
+
+
+def word(x0, y0, text, w=12, h=10):
+    return (x0, y0, x0 + w, y0 + h, text, 0, 0, 0)
+
+
+class AnalysisTest(unittest.TestCase):
+    def setUp(self):
+        self.r = ci.parse_analysis_text(FAKE_ANALYSIS)
+        self.items = {i["num"]: i for i in self.r["items"]}
+
+    def test_items_codes_and_stats(self):
+        self.assertEqual(sorted(self.items), [1, 2, 3])
+        q1 = self.items[1]
+        self.assertEqual(q1["codes"], ["Ab-IV-1"])
+        self.assertEqual(q1["perf"], ["tr-IV-1"])
+        self.assertEqual(q1["goal"], "能解釋凝結現象")
+        self.assertEqual(q1["stats"]["answer"], "B")
+        self.assertAlmostEqual(q1["stats"]["p_low"], 0.35)
+        self.assertEqual(q1["options_pct"]["A"]["待加強"], 40.0)
+        self.assertNotIn("題目", q1["text"].splitlines()[2])  # 左欄的「題目」標籤要拿掉
+
+    def test_social_prefix_kept(self):
+        self.assertEqual(self.items[2]["codes"], ["地Ac-IV-2", "公Ba-IV-1"])
+        self.assertEqual(self.items[2]["perf"], ["社1b-IV-1"])
+
+    def test_content_none(self):
+        q3 = self.items[3]
+        self.assertTrue(q3["content_none"])
+        self.assertEqual(q3["codes"], [])
+        self.assertEqual(q3["perf"], ["pe-IV-1"])
+
+    def test_group_heading_and_stimulus(self):
+        g = self.r["groups"]
+        self.assertEqual(g[0]["nums"], [2, 3])
+        self.assertIn("借書", g[0]["stimulus_text"])
+
+
+class TableTest(unittest.TestCase):
+    def test_header_split_over_two_rows(self):
+        page = [word(140, 130, "國文"), word(240, 116, "英語"), word(210, 150, "閱讀"), word(280, 150, "聽力"),
+                word(340, 130, "數學"), word(410, 130, "社會"), word(476, 130, "自然")]
+        xs = [158, 225, 292, 359, 425, 492]
+        for n, letters in ((1, "BACDAB"), (2, "CCBDDA")):
+            y = 170 + n * 20
+            page.append(word(95, y, str(n)))
+            page += [word(x, y + 1, ch, w=8) for x, ch in zip(xs, letters)]
+        t = ci.table_from_pages([page])
+        self.assertEqual(t["國文"], {1: "B", 2: "C"})
+        self.assertEqual(t["英語"], {1: "A", 2: "C"})
+        self.assertEqual(t["聽力"], {1: "C", 2: "B"})
+        self.assertEqual(t["自然"], {1: "B", 2: "A"})
+
+    def test_glued_header_and_short_last_page(self):
+        p1 = [word(68, 84, "題序"), word(128, 84, "國文"), word(173, 84, "英語聽力英語閱讀", w=60), word(307, 84, "數學")]
+        xs = [130, 189, 249, 309]
+        for n in (1, 2):
+            y = 100 + n * 18
+            p1.append(word(78, y, str(n)))
+            p1 += [word(x, y, v, w=20) for x, v in zip(xs, ("0.91", "0.82", "0.73", "0.64"))]
+        p2 = [word(68, 84, "題序"), word(128, 84, "國文"), word(173, 84, "英語聽力英語閱讀", w=60), word(307, 84, "數學"),
+              word(78, 118, "30"), word(130, 118, "0.55", w=20), word(249, 118, "0.44", w=20)]  # 30 題只剩國文與閱讀
+        t = ci.table_from_pages([p1, p2])
+        self.assertEqual(t["聽力"], {1: "0.82", 2: "0.82"})
+        self.assertEqual(t["英語"][30], "0.44")
+        self.assertEqual(t["國文"][30], "0.55")
+        self.assertNotIn(30, t["數學"])
+
+
+class HelpersTest(unittest.TestCase):
+    def test_split_codes_and_years(self):
+        self.assertEqual(ci.split_codes("歷 1b-Ⅳ-2、地 Ac-Ⅳ-4"), ["歷1b-IV-2", "地Ac-IV-4"])
+        self.assertEqual(ci.years_arg("103-105,115"), [103, 104, 105, 115])
+        self.assertEqual(ci.difficulty(0.7), "易")
+        self.assertEqual(ci.difficulty(0.39), "難")
+
+    def test_group_regexes(self):
+        for line, nums in (("請閱讀以下短文，並回答 24～25 題：", (24, 25)), ("閱讀下列選文，回答第 44 至 45 題：", (44, 45)),
+                           ("第 20-21 題選文", (20, 21)), ("(16-17)", (16, 17))):
+            m = next(rx.search(line) for rx in ci.GROUP_RES if rx.search(line))
+            self.assertEqual((int(m.group(1)), int(m.group(2))), nums, line)
+
+    def test_labels_file_is_read(self):
+        with tempfile.TemporaryDirectory() as d:
+            ci.OFFICIAL = Path(d)
+            (Path(d) / "_labels").mkdir()
+            (Path(d) / "_labels" / "英語.json").write_text(json.dumps({"115-01": {"skeleton": "ENG-C01"}}), "utf-8")
+            self.assertEqual(ci.labels("英語")["115-01"]["skeleton"], "ENG-C01")
+            self.assertEqual(ci.labels("國文"), {})
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_CAP_IMPORT_PY_FD1533654F
 
 test -f "{{SYNC_ROOT}}/skills/question-bank-builder/SKILL.md" && echo "question-bank-builder installed for Codex, Claude, and AntiGravity"
 ````
